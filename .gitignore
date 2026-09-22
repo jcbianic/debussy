@@ -1,0 +1,9 @@
+.DS_Store
+*.log
+.swarm_*/
+bridge/inbox/*
+bridge/outbox/*
+!bridge/inbox/.gitkeep
+!bridge/outbox/.gitkeep
+operating/PAUSE
+operating/ledger/*.jsonl

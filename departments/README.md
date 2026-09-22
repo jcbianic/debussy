@@ -1,0 +1,54 @@
+# Departments — roster, heads, and the execute+steward principle
+
+## The principle: every department executes AND stewards its norms
+A department is not a task-runner. It (1) **executes** its work in the postures
+it leads, and (2) **proactively stewards its slice of the norms hierarchy** —
+watching for drift and *proposing* new guidelines up the stack (the Director
+ratifies L0–L2; departments draft L4–L5). Example the Director named: Tech ships
+code **and**, seeing feature diffs creeping up, proactively drafts an L5
+guideline — "ship features with less LOC" (LOC economy, complexity budgets,
+delete weightless code) wired to `make pr-metrics` / lizard CCN — and opens it as
+a norm-change proposal, not a silent habit. The same shape holds for every dept.
+
+## Roster
+Core 8 (Director's list) + 2 proposed additions (⊕) + 1 deferred (◇).
+
+| Dept | Executes (postures it leads) | Stewards (norms slice) | Head handle |
+|---|---|---|---|
+| **Product** | Research, priorities, specs | L2 priorities; trace contract | `@product` |
+| **Tech** (Engineering) | Ship | **L4 architecture + L5 code-quality bars** (LOC economy, complexity, delete-weightless-code) — proactive guideline authorship | `@tech` |
+| **Design** (UX/UI) | Ship (UI), Research (usability) | a11y baseline, EN/FR parity, design-system | `@design` |
+| **QA** | Audit (quality), gates Ship | Definition of Done, test strategy | `@qa` |
+| **DevOps** | Monitor, releases | CI, deploy, blue-green, uptime/MTTR | `@devops` |
+| **Marketing** | Market | positioning fidelity + framing rule | `@marketing` |
+| **Ops** (Chief-of-Staff) | runs the governor, Alignment ritual | budget/pacing, cadence, review dashboard, metrics | `@ops` |
+| **AIR** (AI-HR) | staffs every swarm | agent roster, model routing, spawn/retire, swarm caps | `@air` |
+| ⊕ **Data & Analytics** | Monitor (metrics), Research (experiments) | north-star instrumentation, funnels/retention (PostHog), metric integrity | `@data` |
+| ⊕ **Security & Privacy** | Audit (security) | secrets, protected paths, GDPR export/deletion, the org privacy rule (never store personal health/finance/family data) | `@security` |
+| ◇ **Support & Community** *(deferred)* | Research (feedback) | beta-reader / Writing-Circle signals, support triage | `@support` |
+
+**Why the additions.** North-star = habit formation, so *someone must own the
+measurement* or priorities fly blind → **Data & Analytics** (split from Product:
+deciding vs measuring are different jobs). The safety model + GDPR issues in the
+backlog + the org privacy rule are too load-bearing to be a QA sub-facet →
+**Security & Privacy** as its own head. Support & Community waits until there are
+enough users to generate a real feedback stream.
+
+## Department heads are reachable via Discord
+Each department is embodied by a **head agent** grounded in its `charter.md` +
+current state. The bridge responder (see `bridge/README.md`) routes a mention or
+a per-dept thread to that head, which answers in-channel and logs to `bridge/`.
+```
+Director: "@tech why is PR #123 ~600 LOC? can we split it?"
+  responder → spawns Tech head (charter + PR diff + L5 bars) → replies in-thread,
+  logs bridge/inbox + bridge/outbox
+Director: "@data what's our 7-day 2nd-session activation this week?"
+  responder → Data head reads omp/PostHog → answers
+```
+Heads are addressable for status, rationale, and push-back — not just the
+governor. They are also the participants in the Alignment ritual below.
+
+## Charters (to author, sketch phase)
+`departments/<dept>/charter.md` — mission, scope, owned postures, **stewarded
+norms slice + how it proposes changes**, KPIs, escalation, head persona.
+Tech's is the exemplar for the execute+steward shape.
