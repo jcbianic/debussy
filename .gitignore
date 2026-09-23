@@ -7,3 +7,4 @@ bridge/outbox/*
 !bridge/outbox/.gitkeep
 operating/PAUSE
 operating/ledger/*.jsonl
+runtime/

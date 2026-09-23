@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+# guildery — session control plane (ADR 0009 D26).
+# Every session is started through here so runtime/sessions/ stays true.
+set -euo pipefail
+. "$(dirname "$(readlink -f "$0")")/../guildery.conf"
+mkdir -p "$SESSIONS" "$LOGS" "$MAILBOXES"
+
+usage() {
+  cat <<'EOF'
+guildery ps [-a]                       running sessions (-a: all)
+guildery spawn <role> [opts] -- <prompt…>
+    --model scout|default|slow        AIR model role (default: default)
+    --cwd DIR                          working dir (default: guildery home)
+    --agent NAME                       Claude Code agent to run as
+    --prompt-file FILE                 read prompt from FILE instead of args
+    --budget USD                       per-session cap (default: conf)
+guildery stop <id>                     stop a session (SIGTERM its group)
+guildery logs <id>                     session log / result
+guildery send <agent> <message…>       drop a md message in its mailbox
+guildery reconcile                     mark sessions whose process died
+EOF
+}
+
+now() { date -Iseconds; }
+
+# Atomic jq update of a session record.
+update() { # id jq-filter [jq args…]
+  local f="$SESSIONS/$1.json"; shift
+  ( flock 9; jq "$@" "$f" > "$f.tmp" && mv "$f.tmp" "$f" ) 9>"$f.lock"
+}
+
+resolve() { # id prefix → full id
+  local m; m=$(ls "$SESSIONS" | grep -E "^$1.*\.json$" || true)
+  [ "$(printf '%s\n' "$m" | grep -c .)" = 1 ] || { echo "no unique session: $1" >&2; exit 1; }
+  basename "$m" .json
+}
+
+cmd_ps() {
+  local all=${1:-}
+  printf '%-8s %-10s %-9s %-7s %-8s %-19s %s\n' ID ROLE STATUS MODEL COST STARTED TITLE
+  for f in "$SESSIONS"/*.json; do
+    [ -e "$f" ] || continue
+    jq -r --arg all "$all" '
+      select($all == "-a" or .status == "running")
+      | [ .id[0:8], .role, .status, .model, ((.cost_usd // 0) | tostring | .[0:6]),
+          .started_at[0:19], (.title // "")[0:50] ] | @tsv' "$f"
+  done | sort -t$'\t' -k6 | awk -F'\t' '{ printf "%-8s %-10s %-9s %-7s %-8s %-19s %s\n", $1,$2,$3,$4,$5,$6,$7 }'
+}
+
+cmd_spawn() {
+  local role=${1:?role required}; shift
+  local model_role=default cwd="$GUILDERY_HOME" agent="" pfile="" budget="$SESSION_BUDGET_USD"
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --model) model_role=$2; shift 2 ;;
+      --cwd) cwd=$2; shift 2 ;;
+      --agent) agent=$2; shift 2 ;;
+      --prompt-file) pfile=$2; shift 2 ;;
+      --budget) budget=$2; shift 2 ;;
+      --) shift; break ;;
+      *) echo "unknown option: $1" >&2; exit 2 ;;
+    esac
+  done
+  local model_var="MODEL_$model_role" model
+  model=${!model_var:?unknown model role: $model_role}
+
+  local id; id=$(cat /proc/sys/kernel/random/uuid)
+  local prompt="$SESSIONS/$id.prompt.md"
+  if [ -n "$pfile" ]; then cp "$pfile" "$prompt"; else printf '%s\n' "$*" > "$prompt"; fi
+  [ -s "$prompt" ] || { echo "empty prompt" >&2; exit 2; }
+  local title; title=$(head -c 200 "$prompt" | tr '\n' ' ')
+
+  jq -n --arg id "$id" --arg role "$role" --arg model "$model" --arg mr "$model_role" \
+        --arg cwd "$cwd" --arg agent "$agent" --arg title "$title" --arg t "$(now)" \
+    '{id:$id, role:$role, model:$model, model_role:$mr, cwd:$cwd, agent:$agent,
+      title:$title, status:"running", started_at:$t, pid:null}' > "$SESSIONS/$id.json"
+
+  local args=(-p --output-format json --session-id "$id" --model "$model"
+              --permission-mode "$PERMISSION_MODE" --max-budget-usd "$budget"
+              --name "guildery:$role" --add-dir "$GUILDERY_HOME")
+  if [ -n "$agent" ]; then args+=(--agent "$agent"); fi
+
+  # Runner: own process group (setsid) so `stop` can kill the whole tree.
+  GUILDERY_SESSION_ID="$id" setsid bash -c '
+    self=$1; id=$2; cwd=$3; prompt=$4; out=$5; err=$6; shift 6
+    cd "$cwd" && claude "$@" < "$prompt" > "$out" 2> "$err"; rc=$?
+    "$self" _finish "$id" "$rc"
+  ' _ "$(readlink -f "$0")" "$id" "$cwd" "$prompt" "$LOGS/$id.json" "$LOGS/$id.err" "${args[@]}" \
+    </dev/null >/dev/null 2>&1 9>&- &
+  update "$id" --argjson pid "$!" '.pid = $pid'
+  echo "$id"
+}
+
+cmd__finish() { # internal: called by the runner when claude exits
+  local id=$1 rc=$2 out="$LOGS/$1.json" cur
+  cur=$(jq -r .status "$SESSIONS/$id.json")
+  [ "$cur" = stopped ] && return 0
+  local status=done; [ "$rc" = 0 ] || status=failed
+  if jq -e . "$out" >/dev/null 2>&1; then
+    update "$id" --arg s "$status" --arg t "$(now)" --argjson rc "$rc" --slurpfile r "$out" '
+      .status = (if $r[0].is_error then "failed" else $s end) | .ended_at = $t | .exit_code = $rc
+      | .cost_usd = ($r[0].total_cost_usd // 0) | .turns = $r[0].num_turns
+      | .result = (($r[0].result // "") | .[0:2000])'
+  else
+    update "$id" --arg s "$status" --arg t "$(now)" --argjson rc "$rc" \
+      '.status = $s | .ended_at = $t | .exit_code = $rc'
+  fi
+}
+
+cmd_stop() {
+  local id; id=$(resolve "${1:?id required}")
+  local pid; pid=$(jq -r '.pid // empty' "$SESSIONS/$id.json")
+  update "$id" --arg t "$(now)" '.status = "stopped" | .ended_at = $t'
+  if [ -n "$pid" ]; then kill -TERM -- "-$pid" 2>/dev/null || true; fi
+  echo "stopped $id"
+}
+
+cmd_logs() {
+  local id; id=$(resolve "${1:?id required}")
+  jq . "$SESSIONS/$id.json"
+  [ -s "$LOGS/$id.err" ] && { echo "--- stderr"; tail -n 50 "$LOGS/$id.err"; }
+  return 0
+}
+
+cmd_send() {
+  local to=${1:?agent required}; shift
+  mkdir -p "$MAILBOXES/$to"
+  local f; f="$MAILBOXES/$to/$(date +%Y%m%dT%H%M%S)-$$.md"
+  printf -- '---\nfrom: %s\nat: %s\n---\n%s\n' "${GUILDERY_SESSION_ID:-director}" "$(now)" "$*" > "$f"
+  echo "$f"
+}
+
+cmd_reconcile() {
+  for f in "$SESSIONS"/*.json; do
+    [ -e "$f" ] || continue
+    local id pid; id=$(basename "$f" .json)
+    [ "$(jq -r .status "$f")" = running ] || continue
+    pid=$(jq -r '.pid // empty' "$f")
+    if [ -z "$pid" ] || ! kill -0 "$pid" 2>/dev/null; then
+      update "$id" --arg t "$(now)" '.status = "lost" | .ended_at = $t'
+      echo "lost $id"
+    fi
+  done
+}
+
+case ${1:-} in
+  ps) shift; cmd_ps "$@" ;;
+  spawn) shift; cmd_spawn "$@" ;;
+  stop) shift; cmd_stop "$@" ;;
+  logs) shift; cmd_logs "$@" ;;
+  send) shift; cmd_send "$@" ;;
+  reconcile) cmd_reconcile ;;
+  _finish) shift; cmd__finish "$@" ;;
+  ""|-h|--help|help) usage ;;
+  *) echo "unknown command: $1" >&2; usage; exit 2 ;;
+esac

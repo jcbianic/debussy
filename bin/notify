@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# notify — post a message to the Director's Discord webhook (ADR 0009 D28).
+# Usage: notify "text"   |   notify < file.md
+# Without DISCORD_WEBHOOK_URL it only logs, so the loop never depends on it.
+set -euo pipefail
+. "$(dirname "$(readlink -f "$0")")/../guildery.conf"
+
+msg=${1:-$(cat)}
+msg=${msg:0:1900}   # Discord content limit is 2000
+if [ -z "${DISCORD_WEBHOOK_URL:-}" ]; then
+  echo "[notify:no-webhook] ${msg:0:200}" >> "$LOGS/notify.log"
+  exit 0
+fi
+jq -n --arg c "$msg" '{content:$c, username:"The Guildery"}' |
+  curl -fsS -H 'Content-Type: application/json' -d @- "$DISCORD_WEBHOOK_URL" >/dev/null

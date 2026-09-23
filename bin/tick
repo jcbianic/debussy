@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# tick — the 15-min heartbeat (ADR 0009 D25). Bash first: zero tokens when idle.
+# It wakes the LLM governor only when the gate finds work.
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+. "$here/../guildery.conf"
+mkdir -p "$LOGS" "$INBOX/processed" "$OUTBOX/sent" "$MAILBOXES/governor"
+
+exec 9>"$RUNTIME/tick.lock"
+flock -n 9 || { echo "$(date -Iseconds) skip: previous tick still running" >> "$LOGS/tick.log"; exit 0; }
+
+log() { echo "$(date -Iseconds) $*" >> "$LOGS/tick.log"; }
+G="$here/guildery"
+
+# 1. Registry truth: sessions whose process died → lost.
+"$G" reconcile | while read -r l; do log "$l"; done
+
+# 2. Outbound: flush bridge/outbox/*.md to Discord (works even if paused).
+for f in "$OUTBOX"/*.md; do
+  [ -e "$f" ] || continue
+  "$here/notify" < "$f" && mv "$f" "$OUTBOX/sent/" && log "sent $(basename "$f")"
+done
+
+# 3. Kill-switch.
+if [ -f "$PAUSE_FILE" ]; then log "paused"; exit 0; fi
+
+# 4. Budget proxy: USD-equivalent spent this ISO week across sessions.
+week_start=$(date -d "$(date +%Y-%m-%d) -$(( $(date +%u) - 1 )) days" +%Y-%m-%d)
+spent=$(find "$SESSIONS" -maxdepth 1 -name '*.json' -exec cat {} + |
+  jq -s --arg w "$week_start" '[.[] | select(.started_at >= $w) | .cost_usd // 0] | add // 0')
+if awk -v s="$spent" -v h="$WEEKLY_HARD_USD" 'BEGIN{exit !(s>=h)}'; then
+  echo "budget hard-stop: \$$spent >= \$$WEEKLY_HARD_USD this week" > "$PAUSE_FILE"
+  "$here/notify" "⛔ Guildery paused — weekly budget hard-stop (\$$spent / \$$WEEKLY_HARD_USD)."
+  log "hard-stop spent=$spent"; exit 0
+fi
+soft=$(awk -v s="$spent" -v w="$WEEKLY_SOFT_USD" 'BEGIN{print (s>=w)?1:0}')
+
+# 5. Gate: is there work for the governor?
+inbox=$(find "$INBOX" -maxdepth 1 -type f -name '*.md' | wc -l)
+mail=$(find "$MAILBOXES/governor" -maxdepth 1 -type f -name '*.md' 2>/dev/null | wc -l)
+running=$("$G" ps | awk 'NR>1 && $2=="governor"' | wc -l)
+
+reason=""
+if [ "$inbox" -gt 0 ]; then reason="inbox=$inbox"; fi
+if [ "$mail" -gt 0 ]; then reason="${reason:+$reason }mail=$mail"; fi
+
+if [ -z "$reason" ]; then log "idle spent=$spent"; exit 0; fi
+if [ "$running" -gt 0 ]; then log "busy: governor running ($reason)"; exit 0; fi
+
+model=default; if [ "$soft" = 1 ]; then model=scout; fi
+id=$("$G" spawn governor --model "$model" --prompt-file "$GUILDERY_HOME/operating/prompts/governor.md")
+log "wake governor $id ($reason) spent=$spent model=$model"
