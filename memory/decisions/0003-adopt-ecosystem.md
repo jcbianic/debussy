@@ -1,7 +1,7 @@
 # ADR 0003 — Adopt ecosystem infrastructure over hand-rolled orchestration
 
 Date: 2026-09-21
-Status: Accepted (pending director confirmation of chassis + params)
+Status: Partly superseded by ADR 0009 (D10–D11)
 Deciders: Director + collective
 Supersedes: ADR 0002 §D5 (launchd Conductor — retired: mac-only)
 Detail: `operating/ecosystem.md`, `operating/orchestration.md`

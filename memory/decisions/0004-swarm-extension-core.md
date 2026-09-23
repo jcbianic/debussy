@@ -1,7 +1,7 @@
 # ADR 0004 — swarm-extension is the orchestration core
 
 Date: 2026-09-21
-Status: Accepted (pending director confirmation of chassis + params)
+Status: Superseded by ADR 0009 (swarm-extension removed upstream 2026-08-05)
 Deciders: Director + collective
 Supersedes: ADR 0003 §D10 (robomp as primary chassis → now optional phase-2),
             §D13 (cron sidecar → supervisor)
