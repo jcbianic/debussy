@@ -15,6 +15,8 @@ guildery spawn <role> [opts] -- <prompt…>
     --prompt-file FILE                 read prompt from FILE instead of args
     --budget USD                       per-session cap (default: conf)
     --force                            spawn even when ahead of weekly pace
+    --resume ID                        continue session ID (forked, with its
+                                       cwd and model unless given) with the prompt
 guildery stop <id>                     stop a session (SIGTERM its group)
 guildery logs <id>                     session log / result
 guildery send <agent> <message…>       drop a md message in its mailbox
@@ -50,7 +52,7 @@ cmd_ps() {
 
 cmd_spawn() {
   local role=${1:?role required}; shift
-  local model_role=default cwd="$GUILDERY_HOME" agent="" pfile="" budget="$SESSION_BUDGET_USD" force=""
+  local model_role="" cwd="" agent="" pfile="" budget="$SESSION_BUDGET_USD" force="" resume=""
   while [ $# -gt 0 ]; do
     case $1 in
       --model) model_role=$2; shift 2 ;;
@@ -59,6 +61,7 @@ cmd_spawn() {
       --prompt-file) pfile=$2; shift 2 ;;
       --budget) budget=$2; shift 2 ;;
       --force) force=1; shift ;;
+      --resume) resume=$(resolve "$2"); shift 2 ;;
       --) shift; break ;;
       *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
@@ -69,6 +72,11 @@ cmd_spawn() {
     echo "refusing to spawn: $("$here/usage") (usage check rc=$rc; --force overrides)" >&2
     exit 3
   fi
+  if [ -n "$resume" ]; then
+    local prev="$SESSIONS/$resume.json"
+    : "${cwd:=$(jq -r .cwd "$prev")}" "${model_role:=$(jq -r .model_role "$prev")}"
+  fi
+  : "${cwd:=$GUILDERY_HOME}" "${model_role:=default}"
   local model_var="MODEL_$model_role" model
   model=${!model_var:?unknown model role: $model_role}
 
@@ -80,16 +88,21 @@ cmd_spawn() {
 
   jq -n --arg id "$id" --arg role "$role" --arg model "$model" --arg mr "$model_role" \
         --arg cwd "$cwd" --arg agent "$agent" --arg title "$title" --arg t "$(now)" \
+        --arg from "$resume" \
     '{id:$id, role:$role, model:$model, model_role:$mr, cwd:$cwd, agent:$agent,
-      title:$title, status:"running", started_at:$t, pid:null}' > "$SESSIONS/$id.json"
+      title:$title, status:"running", started_at:$t, pid:null}
+     + (if $from == "" then {} else {resumed_from:$from} end)' > "$SESSIONS/$id.json"
 
   local args=(-p --output-format json --session-id "$id" --model "$model"
               --permission-mode "$PERMISSION_MODE" --max-budget-usd "$budget"
               --name "guildery:$role" --add-dir "$GUILDERY_HOME")
   if [ -n "$agent" ]; then args+=(--agent "$agent"); fi
+  if [ -n "$resume" ]; then args+=(--resume "$resume" --fork-session); fi
 
   # Runner: own process group (setsid) so `stop` can kill the whole tree.
-  GUILDERY_SESSION_ID="$id" setsid bash -c '
+  # A -p session ends with its last turn and takes background jobs with it, so
+  # long gates (make ci-fast) must fit a foreground Bash call: raise its cap.
+  GUILDERY_SESSION_ID="$id" BASH_DEFAULT_TIMEOUT_MS=600000 BASH_MAX_TIMEOUT_MS=3600000 setsid bash -c '
     self=$1; id=$2; cwd=$3; prompt=$4; out=$5; err=$6; shift 6
     cd "$cwd" && claude "$@" < "$prompt" > "$out" 2> "$err"; rc=$?
     "$self" _finish "$id" "$rc"

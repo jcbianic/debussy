@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# build — start one builder: a worktree on the release branch + a builder session.
+#   bin/build <issue#> <branch> <specialist> [spawn opts…]
+#   bin/build 1902 1902-fix-continue-writing-owned frontend-dev --model slow --budget 10
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+. "$here/../guildery.conf"
+
+issue=${1:?issue number required}; branch=${2:?branch required}; specialist=${3:?specialist required}
+shift 3
+: "${RELEASE_BRANCH:?RELEASE_BRANCH not set in guildery.conf}"
+wt="$INKLYNE_DIR/.claude/worktrees/$branch"
+
+git -C "$INKLYNE_DIR" fetch -q origin "$RELEASE_BRANCH"
+if [ ! -d "$wt" ]; then
+  git -C "$INKLYNE_DIR" worktree add -q -b "$branch" "$wt" "origin/$RELEASE_BRANCH"
+fi
+
+prompt=$(mktemp)
+trap 'rm -f "$prompt"' EXIT
+{
+  printf 'Build inklyne #%s on %s (%s)\n\n' "$issue" "$branch" "$specialist"
+  cat "$GUILDERY_HOME/operating/prompts/builder.md"
+} > "$prompt"
+
+"$here/guildery" spawn "build-$issue" --cwd "$wt" --prompt-file "$prompt" "$@"

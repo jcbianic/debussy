@@ -2,8 +2,11 @@
 
 - [x] 2026-09-24 v1.3.10 SHAPE, 14 asks: answered 22:49 (see
       `bridge/meetings/2026-09-24/proposal-v1.3.10.md` § Director decisions).
-- [ ] 2026-09-24 **Go for BUILD** on the revised v1.3.10: PRs #1, #2, #9 (#1877),
-      then #3, then #4; P03 (#5–#8) on hold. The release item "R" came back without
-      an answer.
-- [ ] 2026-09-24 P03: tell us when the challenged #1875 plan settles, and where it lives.
+- [x] 2026-09-24 **Go for BUILD** on the revised v1.3.10: given 2026-09-25 (chat).
+      Issues #1902, #1903, #1904, #1905 + #1877, milestone `1.3.10`, branch
+      `release/1.3.10`.
+- [x] 2026-09-24 P03: #1875 is built by the Director in a **separate session**
+      (2026-09-25). The Guildery only tracks the PR and integrates it at the end.
+- [ ] 2026-09-25 #1877 presentation: built as option 1 (aggregate only, no timeline
+      row). Say so at review if you want option 2.
 - [ ] 2026-09-24 Discord webhook URL into `~/.config/guildery/secrets.env` (outbound pings).
