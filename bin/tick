@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 # tick — the 15-min heartbeat (ADR 0009 D25). Bash first: zero tokens when idle.
 # It wakes the LLM governor only when the gate finds work.
+#   tick               regular heartbeat (systemd timer, or the responder on a message)
+#   tick --followup    run by the governor's runner when it ends: post its reply now,
+#                      and go on to a full tick only if messages arrived meanwhile
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 . "$here/../guildery.conf"
 mkdir -p "$LOGS" "$INBOX/processed" "$OUTBOX/sent" "$MAILBOXES/governor/processed"
+followup=""; [ "${1:-}" = --followup ] && followup=1
 
 exec 9>"$RUNTIME/tick.lock"
 flock -n 9 || { echo "$(date -Iseconds) skip: previous tick still running" >> "$LOGS/tick.log"; exit 0; }
@@ -15,11 +19,21 @@ G="$here/guildery"
 # 1. Registry truth: sessions whose process died → lost.
 "$G" reconcile | while read -r l; do log "$l"; done
 
-# 2. Outbound: flush bridge/outbox/*.md to Discord (works even if paused).
-for f in "$OUTBOX"/*.md; do
-  [ -e "$f" ] || continue
+# 2. Outbound: flush bridge/outbox/*.md to Discord (works even if paused),
+#    oldest first by mtime (file names are written by models).
+find "$OUTBOX" -maxdepth 1 -type f -name '*.md' -printf '%T@ %p\n' | sort -n | cut -d' ' -f2- |
+while read -r f; do
   "$here/notify" < "$f" && mv "$f" "$OUTBOX/sent/" && log "sent $(basename "$f")"
 done
+
+# What the governor was woken for. After it ends, only new arrivals re-wake it:
+# an inbox it failed to drain waits for the next regular tick (no hot loop).
+pending() { find "$INBOX" "$MAILBOXES/governor" -maxdepth 1 -type f -name '*.md' -printf '%f\n' | sort; }
+snapshot="$RUNTIME/governor.pending"
+if [ -n "$followup" ]; then
+  if [ -z "$(comm -13 <(sort "$snapshot" 2>/dev/null) <(pending))" ]; then exit 0; fi
+  log "followup: new messages while the governor ran"
+fi
 
 # 3. Kill-switch.
 if [ -f "$PAUSE_FILE" ]; then log "paused"; exit 0; fi
@@ -46,8 +60,10 @@ if [ "$mail" -gt 0 ]; then reason="${reason:+$reason }mail=$mail"; fi
 if [ -z "$reason" ]; then log "idle ($pace)"; exit 0; fi
 if [ "$running" -gt 0 ]; then log "busy: governor running ($reason)"; exit 0; fi
 
-# Ahead of pace (1) or quota unknown (4): the governor still triages, on scout.
-model=default; if [ "$rc" != 0 ]; then model=scout; fi
+# Director messages always get the default model: a wrong or empty answer costs
+# more than the tokens. Agent mail only, ahead of pace (1) or quota unknown (4):
+# scout.
+model=default; if [ "$rc" != 0 ] && [ "$inbox" -eq 0 ]; then model=scout; fi
 # Pre-approve exactly what the governor prompt allows. Required, not optional:
 # auto mode does not apply on haiku (scout), so without these rules every
 # write is denied in -p, the inbox never drains, and each tick re-wakes it.
@@ -64,8 +80,31 @@ allow=(
   "Bash(mv $INBOX/* $INBOX/processed*)"
   "Bash(mv runtime/mailboxes/governor/* runtime/mailboxes/governor/processed*)"
   "Bash(mv $MAILBOXES/governor/* $MAILBOXES/governor/processed*)"
+  # Read-only fact checks for status answers.
+  "Bash(bin/guildery ps:*)"
+  "Bash(gh pr list:*)"
+  "Bash(gh pr view:*)"
+  "Bash(gh issue view:*)"
+  "Bash(gh issue list:*)"
+  "Bash(git -C $INKLYNE_DIR log:*)"
+  "Bash(git -C $INKLYNE_DIR branch:*)"
 )
 allow_args=(); for r in "${allow[@]}"; do allow_args+=(--allow "$r"); done
-id=$("$G" spawn governor --force --model "$model" "${allow_args[@]}" \
-       --prompt-file "$GUILDERY_HOME/operating/prompts/governor.md")
+
+# The governor starts blank each run: hand it the clock, the recent conversation
+# and the new messages, so it answers in context instead of from scratch.
+prompt="$RUNTIME/governor.prompt.md"
+{
+  cat "$GUILDERY_HOME/operating/prompts/governor.md"
+  printf '\n## Now\n%s UTC · %s Paris\n' "$(date -u '+%F %H:%M')" "$(LC_ALL=C TZ=Europe/Paris date '+%a %F %H:%M')"
+  printf -- '- Release branch: `%s` · product repo: `%s` (`gh -R %s …`), checkout `%s`\n' \
+    "$RELEASE_BRANCH" "$INKLYNE_REPO" "$INKLYNE_REPO" "$INKLYNE_DIR"
+  printf -- '- Latest journal: `%s`\n' "$(ls "$GUILDERY_HOME"/memory/journal/*.md | sort | tail -n 1 | sed "s|^$GUILDERY_HOME/||")"
+  printf '\n## Conversation so far (oldest first, already answered)\n\n'
+  "$here/conversation" 12
+  printf '\n## New messages to handle\n\n'
+  "$here/conversation" --pending
+} > "$prompt"
+pending > "$snapshot"
+id=$("$G" spawn governor --force --model "$model" "${allow_args[@]}" --prompt-file "$prompt")
 log "wake governor $id ($reason) model=$model ($pace)"

@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# conversation — the Director ⇄ Guildery chat as persisted in bridge/, oldest first.
+#   conversation [N]          last N messages (default 12) from inbox/processed + outbox/sent
+#   conversation --pending    messages not handled yet (inbox + governor mailbox), in full
+# Order is file mtime: names are written by models and are not reliable timestamps.
+set -euo pipefail
+. "$(dirname "$(readlink -f "$0")")/../guildery.conf"
+
+render() { # file max-chars
+  local f=$1 max=$2 when who id body
+  when=$(LC_ALL=C TZ=Europe/Paris date -d "@$(stat -c %Y "$f")" '+%a %F %H:%M')
+  id=$(awk 'NR==1 && !/^---/ {exit} NR>1 && /^---/ {exit} /^[[:space:]]*message_id:/ {print $2; exit}' "$f")
+  case $f in
+    "$INBOX"/*) who="Director${id:+ · message_id $id}" ;;
+    "$MAILBOXES"/*) who="agent $(awk '/^from:/ {print $2; exit}' "$f")" ;;
+    *) who="Guildery" ;;
+  esac
+  body=$(awk 'NR==1 && /^---[[:space:]]*$/ {fm=1; next}
+    fm && /^---[[:space:]]*$/ {fm=0; next} !fm' "$f" | sed '/./,$!d')
+  [ "${#body}" -gt "$max" ] && body="${body:0:$max} […]"
+  printf '[%s, %s]\n%s\n\n' "$who" "$when" "$body"
+}
+
+files() { find "$@" -maxdepth 1 -type f -name '*.md' -printf '%T@ %p\n' 2>/dev/null | sort -n | cut -d' ' -f2-; }
+
+if [ "${1:-}" = --pending ]; then
+  files "$INBOX" "$MAILBOXES/governor" | while read -r f; do
+    printf '### %s\n' "${f#"$GUILDERY_HOME"/}"; render "$f" 4000
+  done
+else
+  files "$INBOX/processed" "$OUTBOX/sent" | tail -n "${1:-12}" | while read -r f; do render "$f" 800; done
+fi

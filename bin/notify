@@ -1,18 +1,46 @@
 #!/usr/bin/env bash
-# notify — post a message to the Director's Discord webhook (ADR 0009 D28).
+# notify — post a message to the Director's Discord channel (ADR 0009 D28).
 # Usage: notify "text"   |   notify < file.md
-# Without DISCORD_WEBHOOK_URL it only logs, so the loop never depends on it.
+#
+# Posts as the responder's bot (REST, no gateway, so it works while the responder
+# is down): the Director sees one author, and `reply_to:` in the frontmatter
+# threads the answer under the message it answers. Falls back to the webhook,
+# then to a log line, so the loop never depends on Discord.
+#
+# Optional frontmatter (metadata, never posted):
+#   ---
+#   reply_to: <Director message_id>
+#   chat_id: <channel id>        # default DISCORD_CHANNEL_ID
+#   ---
 set -euo pipefail
 . "$(dirname "$(readlink -f "$0")")/../guildery.conf"
 
-msg=${1:-$(cat)}
-# Outbox files sometimes open with md frontmatter: metadata, not message.
-body=$(printf '%s\n' "$msg" | awk 'NR==1 && /^---[[:space:]]*$/ {fm=1; next}
+raw=${1:-$(cat)}
+fm=$(printf '%s\n' "$raw" | awk 'NR==1 && /^---[[:space:]]*$/ {fm=1; next}
+  fm && /^---[[:space:]]*$/ {exit} fm')
+body=$(printf '%s\n' "$raw" | awk 'NR==1 && /^---[[:space:]]*$/ {fm=1; next}
   fm && /^---[[:space:]]*$/ {fm=0; next} !fm')
-[ -n "$body" ] && msg=$body
+msg=$raw; [ -n "$fm" ] && [ -n "$body" ] && msg=$body
 msg=${msg:0:1900}   # Discord content limit is 2000
+
+field() { printf '%s\n' "$fm" | sed -n "s/^[[:space:]]*$1:[[:space:]]*[\"']*\([0-9]*\).*/\1/p" | head -n 1; }
+reply_to=$(field reply_to)
+chat=$(field chat_id); chat=${chat:-${DISCORD_CHANNEL_ID:-}}
+
+# Scoped to this process: sessions must not inherit the bot token.
+if [ -f "${DISCORD_BOT_ENV:-}" ]; then . "$DISCORD_BOT_ENV"; fi
+
+if [ -n "${DISCORD_BOT_TOKEN:-}" ] && [ -n "$chat" ]; then
+  if jq -n --arg c "$msg" --arg r "$reply_to" '{content: $c, allowed_mentions: {parse: []}}
+       + (if $r == "" then {} else {message_reference: {message_id: $r, fail_if_not_exists: false}} end)' |
+     curl -fsS -H "Authorization: Bot $DISCORD_BOT_TOKEN" -H 'Content-Type: application/json' \
+       -d @- "https://discord.com/api/v10/channels/$chat/messages" >/dev/null; then
+    exit 0
+  fi
+  echo "$(date -Iseconds) [notify] bot post failed, trying the webhook" >> "$LOGS/notify.log"
+fi
 if [ -z "${DISCORD_WEBHOOK_URL:-}" ]; then
-  echo "[notify:no-webhook] ${msg:0:200}" >> "$LOGS/notify.log"
+  echo "$(date -Iseconds) [notify:undelivered] ${msg:0:200}" >> "$LOGS/notify.log"
   exit 0
 fi
 jq -n --arg c "$msg" '{content:$c, username:"The Guildery"}' |

@@ -11,7 +11,8 @@ Implements ADR 0009. Everything is bash + `claude -p`. State lives in
 | `bin/tick` | 15-min heartbeat. Bash gate, zero tokens when idle (see below) |
 | `bin/guildery` | control plane: `ps`, `spawn`, `stop`, `logs`, `send`, `reconcile` |
 | `bin/usage` | real subscription quota (weekly + 5-hour) and the weekly pace check |
-| `bin/notify` | posts to the Discord webhook; only logs if none is configured |
+| `bin/notify` | posts to `#guildery` as the responder's bot (threaded via `reply_to:` frontmatter); webhook fallback, then log only |
+| `bin/conversation` | the Director ⇄ Guildery chat from `bridge/`, oldest first (`--pending`: not handled yet); the tick feeds it to the governor |
 | `bin/review` | opens a decision batch (`*.json`) in the browser; answers land in `bridge/inbox/` (see `bridge/review/README.md`) |
 | `bin/build` | `bin/build <issue> <branch> <specialist> [spawn opts]`: worktree on `RELEASE_BRANCH` + builder session (`operating/prompts/builder.md`) |
 | `bin/pr-review` | `bin/pr-review <pr> [spawn opts]`: reviewer session in the PR's worktree; posts one "Guildery review" comment (`operating/prompts/reviewer.md`) |
@@ -23,14 +24,23 @@ Implements ADR 0009. Everything is bash + `claude -p`. State lives in
 
 ## What a tick does
 1. `reconcile`: running sessions whose process died are marked `lost`.
-2. Flush `bridge/outbox/*.md` to Discord, then move them to `outbox/sent/`. This
-   still happens while paused.
+2. Flush `bridge/outbox/*.md` to Discord, oldest first by mtime, then move them
+   to `outbox/sent/`. This still happens while paused.
 3. `operating/PAUSE` present → stop here.
 4. Pacing on the real quota (`bin/usage check`): weekly quota ≥ `WEEKLY_HARD_PCT`
    → write `PAUSE` and alert. 5-hour window ≥ `FIVE_HOUR_HOLD_PCT` → hold until it
-   rolls. Ahead of the weekly pace → the governor runs on `scout`.
+   rolls. Ahead of the weekly pace → a governor woken by agent mail only runs on
+   `scout`; Director messages always get `default`.
 5. Gate: something in `bridge/inbox/` or `runtime/mailboxes/governor/`, and no
-   governor running → `guildery spawn governor`. Otherwise log `idle` or `busy`.
+   governor running → `guildery spawn governor` with a generated prompt
+   (`runtime/governor.prompt.md`): `governor.md` + the time, release branch,
+   latest journal, the last 12 chat messages and the new ones. Otherwise log
+   `idle` or `busy`.
+
+When the governor ends, its runner calls `tick --followup`: the reply is posted
+at once, and if messages arrived while it ran (not in `runtime/governor.pending`)
+the tick goes on and wakes it again. An inbox it failed to drain waits for the
+next regular tick, so a failing governor never loops.
 
 The tick is `flock`-guarded, so ticks never overlap. Spawned sessions get their
 own process group, and `stop` kills the whole tree. The tick unit uses
@@ -52,12 +62,14 @@ can't be read, spawn is allowed and the tick drops the governor to `scout`.
 
 ## Responder (inbound Discord)
 For each Director message, the responder either flips `operating/PAUSE`
-(`PAUSE`/`RESUME`), replies with `guildery ps` (`status`), or writes the message
-to `bridge/inbox/` and starts `guildery-tick.service` right away. Replies from the
-governor still go out through `bridge/outbox/`, which the tick posts via the
-webhook. The responder never posts the outbox itself. It runs without the
-claude.ai connectors (`ENABLE_CLAUDEAI_MCP_SERVERS=false`). Permission prompts
-are relayed to the Director's Discord DM.
+(`PAUSE`/`RESUME`), replies with `guildery ps` (the literal `status`/`ps`), or
+writes the message to `bridge/inbox/` and starts `guildery-tick.service` right
+away. The governor's reply goes out through `bridge/outbox/` and `bin/notify`,
+posted by the same bot and threaded under the Director's message, typically a
+minute or two later. The responder never posts the outbox itself. It runs without
+the claude.ai connectors (`ENABLE_CLAUDEAI_MCP_SERVERS=false`). Permission prompts
+are relayed to the Director's Discord DM. Its prompt is read at startup:
+`systemctl --user restart guildery-responder.service` after editing it.
 
 ## Everyday use
 ```bash
@@ -77,9 +89,10 @@ systemctl --user list-timers guildery-tick.timer
 ```
 
 ## Secrets
-- `~/.config/guildery/secrets.env` (outside the repo, mode 600): `DISCORD_WEBHOOK_URL="https://discord.com/api/webhooks/…"`
-- `~/.claude/channels/discord/.env` (written by `/discord:configure`): `DISCORD_BOT_TOKEN=…`
+- `~/.config/guildery/secrets.env` (outside the repo, mode 600): `DISCORD_WEBHOOK_URL="https://discord.com/api/webhooks/…"` (fallback when the bot post fails)
+- `~/.claude/channels/discord/.env` (written by `/discord:configure`): `DISCORD_BOT_TOKEN=…`. `bin/notify` sources it itself, so sessions never inherit the token.
 - `~/.claude/channels/discord/access.json`: allowlist + channel opt-ins (`/discord:access`)
+- The channel id (`DISCORD_CHANNEL_ID`) is not a secret: `guildery.conf`.
 
 ## Discord setup (one-time)
 1. Create a private server with a `#guildery` channel. Turn on Developer Mode
@@ -113,5 +126,6 @@ systemctl --user list-timers guildery-tick.timer
 - The responder is not in `runtime/sessions/`: it is interactive, so it does not
   report cost. `@dept` messages go to the inbox with `to: <dept>`; department
   heads are not wired yet.
-- Governor replies reach Discord at the next tick after the governor finishes
-  (≤ 15 min).
+- Governor replies reach Discord when the governor ends (claude -p start + one
+  run, usually 1–2 min). The responder's own `status` replies are not persisted,
+  so the governor does not see them in the conversation.

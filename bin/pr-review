@@ -7,7 +7,7 @@ here=$(dirname "$(readlink -f "$0")")
 
 pr=${1:?PR number required}; shift
 : "${RELEASE_BRANCH:?RELEASE_BRANCH not set in guildery.conf}"
-branch=$(gh -R jcbianic/inklyne pr view "$pr" --json headRefName --jq .headRefName)
+branch=$(gh -R "$INKLYNE_REPO" pr view "$pr" --json headRefName --jq .headRefName)
 issue=${branch%%-*}
 wt="$INKLYNE_DIR/.claude/worktrees/$branch"
 [ -d "$wt" ] || { echo "no worktree for $branch at $wt" >&2; exit 1; }
@@ -18,8 +18,8 @@ trap 'rm -f "$prompt"' EXIT
 {
   printf 'Review inklyne PR #%s (%s)\n\n' "$pr" "$branch"
   cat "$GUILDERY_HOME/operating/prompts/reviewer.md"
-  printf '\n## This run\n- GUILDERY_HOME: %s\n- PR: #%s (jcbianic/inklyne)\n- Issue: #%s\n- Branch: %s (worktree: %s)\n- Release branch: %s\n' \
-    "$GUILDERY_HOME" "$pr" "$issue" "$branch" "$wt" "$RELEASE_BRANCH"
+  printf '\n## This run\n- GUILDERY_HOME: %s\n- PR: #%s (%s)\n- Issue: #%s\n- Branch: %s (worktree: %s)\n- Release branch: %s\n' \
+    "$GUILDERY_HOME" "$pr" "$INKLYNE_REPO" "$issue" "$branch" "$wt" "$RELEASE_BRANCH"
 } > "$prompt"
 
 "$here/guildery" spawn "review-$pr" --cwd "$wt" --prompt-file "$prompt" "$@"

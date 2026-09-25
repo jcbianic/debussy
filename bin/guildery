@@ -119,8 +119,9 @@ cmd_spawn() {
 }
 
 cmd__finish() { # internal: called by the runner when claude exits
-  local id=$1 rc=$2 out="$LOGS/$1.json" cur
+  local id=$1 rc=$2 out="$LOGS/$1.json" cur role
   cur=$(jq -r .status "$SESSIONS/$id.json")
+  role=$(jq -r .role "$SESSIONS/$id.json")
   [ "$cur" = stopped ] && return 0
   local status=done; [ "$rc" = 0 ] || status=failed
   if jq -e . "$out" >/dev/null 2>&1; then
@@ -131,6 +132,11 @@ cmd__finish() { # internal: called by the runner when claude exits
   else
     update "$id" --arg s "$status" --arg t "$(now)" --argjson rc "$rc" \
       '.status = $s | .ended_at = $t | .exit_code = $rc'
+  fi
+  # The Director is waiting on the governor's reply: post it now, not at the
+  # next 15-min tick (and pick up messages that arrived while it ran).
+  if [ "$role" = governor ]; then
+    "$(dirname "$(readlink -f "$0")")/tick" --followup || true
   fi
 }
 

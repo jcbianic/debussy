@@ -19,7 +19,7 @@ The bridge connects the Director to the collective over a chat channel, while
  Director ──Discord msg──▶ responder session ──writes──▶ bridge/inbox/<ts>.md
                                                           (governor drains next iteration)
 
- swarm publisher/governor ──writes──▶ bridge/outbox/<ts>.md ──responder posts──▶ Discord
+ swarm publisher/governor ──writes──▶ bridge/outbox/<ts>.md ──bin/notify, as the bot──▶ Discord
                                        bridge/meetings/<date>/dashboard.html (link posted)
 ```
 Every message is persisted as md on the way through, so the channel is transport,
@@ -49,4 +49,5 @@ meetings and any off-hours incident can be reviewed from mobile, while the
 dashboard link opens the full templated review surface on desktop.
 
 > Implemented in v0 per ADR 0009 D28: `bin/responder` (inbound) + `bin/notify`
-> webhook (outbound). Setup and limits: `operating/runtime.md`.
+> (outbound, as the same bot and threaded under the Director's message; webhook
+> fallback). Setup and limits: `operating/runtime.md`.
