@@ -26,16 +26,23 @@ fresh() { [ -s "$cache" ] && [ $(( $(date -u +%s) - $(jq -r .fetched_at "$cache"
 fresh || fetch || true
 
 # Pace: the allowance at any moment is (elapsed hours + 24) / 168 of the week,
-# i.e. each day's seventh is available from the start of that day.
+# i.e. each day's seventh is available from the start of that day. With
+# PACE_UNTIL inside the current week, 168 becomes the hours up to PACE_UNTIL.
 pace() {
   [ -s "$cache" ] || return 1
-  jq --argjson now "$(date -u +%s)" '
+  local pu=null
+  if [ -n "${PACE_UNTIL:-}" ]; then pu=$(date -u -d "$PACE_UNTIL" +%s); fi
+  jq --argjson now "$(date -u +%s)" --argjson pu "$pu" '
     (.seven_day.resets_at | sub("\\.[0-9]+"; "") | sub("\\+00:00$"; "Z") | fromdateiso8601) as $reset
-    | (($now - ($reset - 604800)) / 3600) as $elapsed_h
+    | ($reset - 604800) as $start
+    | (($now - $start) / 3600) as $elapsed_h
+    | (if $pu != null and $pu > $start and $pu <= $reset
+       then ($pu - $start) / 3600 else 168 end) as $week_h
     | . + { week_used: .seven_day.utilization,
             five_hour_used: .five_hour.utilization,
             elapsed_h: ($elapsed_h * 10 | round / 10),
-            allowance: ([100, (($elapsed_h + 24) / 168 * 100)] | min | . * 10 | round / 10),
+            allowance: ([100, (($elapsed_h + 24) / $week_h * 100)] | min | . * 10 | round / 10),
+            pace_h: ($week_h * 10 | round / 10),
             resets_at: .seven_day.resets_at,
             stale_s: ($now - .fetched_at) }' "$cache"
 }
@@ -53,6 +60,7 @@ case ${1:-} in
     p=$(pace) || { echo "quota unknown (no credentials or endpoint unreachable)"; exit 4; }
     jq -r '"week \(.week_used)% used / \(.allowance)% allowed at +\(.elapsed_h)h"
       + (if .week_used > .allowance then " — AHEAD OF PACE" else " — on pace" end)
+      + (if .pace_h < 168 then " (paced over \(.pace_h)h)" else "" end)
       + " · 5h window \(.five_hour_used)% · resets \(.resets_at[0:16])Z"' <<<"$p" ;;
   *) echo "usage: usage [--json|check]" >&2; exit 2 ;;
 esac

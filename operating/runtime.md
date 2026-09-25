@@ -43,6 +43,8 @@ may use about 1/7 of it. `bin/usage` reads the same quota Claude Code's `/usage`
 shows (OAuth usage endpoint, token from `~/.claude/.credentials.json`, cached
 5 min in `runtime/usage.json`). At +N hours into the week the allowance is
 `(N+24)/168`, so each day's seventh is available from that day's start.
+`PACE_UNTIL` in `guildery.conf` compresses one week: 168 becomes the hours up to
+that time, and it is ignored once the week resets past it.
 `guildery spawn` refuses to start a session when the week is ahead of pace
 (`--force` overrides, and the tick uses it for the scout governor). If the quota
 can't be read, spawn is allowed and the tick drops the governor to `scout`.
@@ -93,7 +95,9 @@ systemctl --user list-timers guildery-tick.timer
    `/discord:configure <token>`, restart `bin/responder`, DM the bot,
    `/discord:access pair <code>`, `/discord:access policy allowlist`,
    `/discord:access group add <#guildery channel id> --no-mention --allow <your user id>`.
-   Quit.
+   Quit. (Equivalent without pairing: write `access.json` directly with
+   `dmPolicy: "allowlist"`, your user ID in `allowFrom`, and the channel under
+   `groups` with `requireMention: false`; the server re-reads it on every message.)
 5. `systemctl --user enable --now guildery-responder.service`.
    To attach: `tmux -L guildery attach -t responder` (detach with `C-b d`).
 
@@ -101,11 +105,11 @@ systemctl --user list-timers guildery-tick.timer
 - The quota endpoint is undocumented (it's what Claude Code's `/usage` reads).
   If it changes, `bin/usage` reports "unknown" and pacing stops being enforced.
 - The governor only triages: it spawns no work and does not touch inklyne.
-- **Responder parked:** Claude Code channels are disabled in the org settings
-  (2026-09-24), so `guildery-responder.service` stays disabled. The plugin is
-  disabled too (`claude plugin enable discord@claude-plugins-official` before setup
-  step 4), otherwise every session tries to start its MCP server and fails. The
-  outbound webhook does not depend on channels. Status: `memory/journal/2026-09-24.md`.
+- **Responder live since 2026-09-25** (org channels now allowed). Before that it
+  was parked, see `memory/journal/2026-09-24.md`. The plugin stays **disabled at
+  user scope**; `bin/responder` enables it via `--settings`. Every enabled copy
+  logs into the bot gateway, so enabling it globally would make every session
+  (builders, reviewers, your own) ack Director messages and hold Discord tools.
 - The responder is not in `runtime/sessions/`: it is interactive, so it does not
   report cost. `@dept` messages go to the inbox with `to: <dept>`; department
   heads are not wired yet.

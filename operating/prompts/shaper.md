@@ -32,7 +32,10 @@ Write `$GUILDERY_HOME/bridge/meetings/<today YYYY-MM-DD>/shape-<priority id>.md`
    (≤ ~400 net LOC, ≤ ~15 files) and has:
    - title in inklyne style (`fix(domain): …`, `feat(domain): …`)
    - labels: `priority:* type:* effort:* domain:* decision:*`
-   - the trace block (copy it from L2 for your priority)
+   - a trace block **for this issue**, never the L2 priority's copied as-is. Keep
+     `priority:`. Claim `persona:` / `north_star:` only if this issue's own change
+     reaches that persona (one line: how). If the visible effect ships in another
+     issue, write `kind: enabler` + `why:` (the engineering gain) instead.
    - user-visible acceptance criteria
    - files/modules likely touched, and whether it hits protected paths (auth,
      billing, migrations, infra, AI prompts)

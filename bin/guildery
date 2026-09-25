@@ -15,6 +15,8 @@ guildery spawn <role> [opts] -- <prompt…>
     --prompt-file FILE                 read prompt from FILE instead of args
     --budget USD                       per-session cap (default: conf)
     --force                            spawn even when ahead of weekly pace
+    --allow RULE                       pre-approve a tool rule (repeatable),
+                                       e.g. 'Edit(./bridge/outbox/**)'
     --resume ID                        continue session ID (forked, with its
                                        cwd and model unless given) with the prompt
 guildery stop <id>                     stop a session (SIGTERM its group)
@@ -53,6 +55,7 @@ cmd_ps() {
 cmd_spawn() {
   local role=${1:?role required}; shift
   local model_role="" cwd="" agent="" pfile="" budget="$SESSION_BUDGET_USD" force="" resume=""
+  local -a allow=()
   while [ $# -gt 0 ]; do
     case $1 in
       --model) model_role=$2; shift 2 ;;
@@ -61,6 +64,7 @@ cmd_spawn() {
       --prompt-file) pfile=$2; shift 2 ;;
       --budget) budget=$2; shift 2 ;;
       --force) force=1; shift ;;
+      --allow) allow+=("$2"); shift 2 ;;
       --resume) resume=$(resolve "$2"); shift 2 ;;
       --) shift; break ;;
       *) echo "unknown option: $1" >&2; exit 2 ;;
@@ -98,6 +102,8 @@ cmd_spawn() {
               --name "guildery:$role" --add-dir "$GUILDERY_HOME")
   if [ -n "$agent" ]; then args+=(--agent "$agent"); fi
   if [ -n "$resume" ]; then args+=(--resume "$resume" --fork-session); fi
+  # Last: --allowedTools is variadic.
+  if [ ${#allow[@]} -gt 0 ]; then args+=(--allowedTools "${allow[@]}"); fi
 
   # Runner: own process group (setsid) so `stop` can kill the whole tree.
   # A -p session ends with its last turn and takes background jobs with it, so

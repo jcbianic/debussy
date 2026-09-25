@@ -21,7 +21,10 @@ allowed=(
   "Bash(systemctl --user start --no-block guildery-tick.service)"
 )
 
+# The plugin stays disabled at user scope: every enabled copy logs into the bot
+# gateway (server.ts client.login), so other sessions would ack/see messages too.
 exec claude --channels plugin:discord@claude-plugins-official \
+  --settings '{"enabledPlugins":{"discord@claude-plugins-official":true}}' \
   --model "$MODEL_default" --permission-mode "$PERMISSION_MODE" \
   --name guildery:responder \
   --allowedTools "${allowed[@]}" \

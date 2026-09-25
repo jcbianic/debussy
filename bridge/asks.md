@@ -9,4 +9,5 @@
       (2026-09-25). The Guildery only tracks the PR and integrates it at the end.
 - [ ] 2026-09-25 #1877 presentation: built as option 1 (aggregate only, no timeline
       row). Say so at review if you want option 2.
-- [ ] 2026-09-24 Discord webhook URL into `~/.config/guildery/secrets.env` (outbound pings).
+- [x] 2026-09-24 Discord webhook URL into `~/.config/guildery/secrets.env` (outbound pings):
+      set, `bin/notify` verified 2026-09-25.

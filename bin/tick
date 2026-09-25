@@ -4,7 +4,7 @@
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 . "$here/../guildery.conf"
-mkdir -p "$LOGS" "$INBOX/processed" "$OUTBOX/sent" "$MAILBOXES/governor"
+mkdir -p "$LOGS" "$INBOX/processed" "$OUTBOX/sent" "$MAILBOXES/governor/processed"
 
 exec 9>"$RUNTIME/tick.lock"
 flock -n 9 || { echo "$(date -Iseconds) skip: previous tick still running" >> "$LOGS/tick.log"; exit 0; }
@@ -48,5 +48,24 @@ if [ "$running" -gt 0 ]; then log "busy: governor running ($reason)"; exit 0; fi
 
 # Ahead of pace (1) or quota unknown (4): the governor still triages, on scout.
 model=default; if [ "$rc" != 0 ]; then model=scout; fi
-id=$("$G" spawn governor --force --model "$model" --prompt-file "$GUILDERY_HOME/operating/prompts/governor.md")
+# Pre-approve exactly what the governor prompt allows. Required, not optional:
+# auto mode does not apply on haiku (scout), so without these rules every
+# write is denied in -p, the inbox never drains, and each tick re-wakes it.
+allow=(
+  "Edit(./bridge/outbox/**)"
+  "Edit(./bridge/asks.md)"
+  "Edit(./memory/journal/**)"
+  "Edit(./operating/PAUSE)"
+  "Bash(rm -f operating/PAUSE)"
+  "Bash(rm -f $PAUSE_FILE)"
+  # Models often use absolute paths; legacy `mv <abs>/:*` rules never match
+  # them, the space-wildcard form does. Destination pinned to processed/.
+  "Bash(mv bridge/inbox/* bridge/inbox/processed*)"
+  "Bash(mv $INBOX/* $INBOX/processed*)"
+  "Bash(mv runtime/mailboxes/governor/* runtime/mailboxes/governor/processed*)"
+  "Bash(mv $MAILBOXES/governor/* $MAILBOXES/governor/processed*)"
+)
+allow_args=(); for r in "${allow[@]}"; do allow_args+=(--allow "$r"); done
+id=$("$G" spawn governor --force --model "$model" "${allow_args[@]}" \
+       --prompt-file "$GUILDERY_HOME/operating/prompts/governor.md")
 log "wake governor $id ($reason) model=$model ($pace)"

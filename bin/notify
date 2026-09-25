@@ -6,6 +6,10 @@ set -euo pipefail
 . "$(dirname "$(readlink -f "$0")")/../guildery.conf"
 
 msg=${1:-$(cat)}
+# Outbox files sometimes open with md frontmatter: metadata, not message.
+body=$(printf '%s\n' "$msg" | awk 'NR==1 && /^---[[:space:]]*$/ {fm=1; next}
+  fm && /^---[[:space:]]*$/ {fm=0; next} !fm')
+[ -n "$body" ] && msg=$body
 msg=${msg:0:1900}   # Discord content limit is 2000
 if [ -z "${DISCORD_WEBHOOK_URL:-}" ]; then
   echo "[notify:no-webhook] ${msg:0:200}" >> "$LOGS/notify.log"
