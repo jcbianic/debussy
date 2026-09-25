@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# usage — real Claude subscription quota + weekly pacing (Director rule 2026-09-24:
+# every 24h of the week may use ~1/7 of the weekly limit; it resets Thu 21:00).
+#   usage          human summary
+#   usage --json   cached raw quota + computed pace
+#   usage check    exit 0 ok | 1 ahead of pace | 2 5-hour window full
+#                       | 3 weekly hard cap | 4 quota unknown
+# Source: the OAuth usage endpoint Claude Code's /usage reads, with the token
+# Claude Code keeps in ~/.claude/.credentials.json. Cached for USAGE_TTL_S.
+set -euo pipefail
+. "$(dirname "$(readlink -f "$0")")/../guildery.conf"
+mkdir -p "$RUNTIME"
+cache="$RUNTIME/usage.json"
+
+fetch() {
+  local tok
+  tok=$(jq -r '.claudeAiOauth.accessToken // empty' "$CLAUDE_CREDENTIALS" 2>/dev/null) || return 1
+  [ -n "$tok" ] || return 1
+  curl -fsS -m 15 https://api.anthropic.com/api/oauth/usage \
+    -H "Authorization: Bearer $tok" -H 'anthropic-beta: oauth-2025-04-20' |
+    jq --arg t "$(date -u +%s)" '{fetched_at: ($t | tonumber), five_hour, seven_day}' > "$cache.tmp" &&
+    mv "$cache.tmp" "$cache"
+}
+
+fresh() { [ -s "$cache" ] && [ $(( $(date -u +%s) - $(jq -r .fetched_at "$cache") )) -lt "$USAGE_TTL_S" ]; }
+fresh || fetch || true
+
+# Pace: the allowance at any moment is (elapsed hours + 24) / 168 of the week,
+# i.e. each day's seventh is available from the start of that day.
+pace() {
+  [ -s "$cache" ] || return 1
+  jq --argjson now "$(date -u +%s)" '
+    (.seven_day.resets_at | sub("\\.[0-9]+"; "") | sub("\\+00:00$"; "Z") | fromdateiso8601) as $reset
+    | (($now - ($reset - 604800)) / 3600) as $elapsed_h
+    | . + { week_used: .seven_day.utilization,
+            five_hour_used: .five_hour.utilization,
+            elapsed_h: ($elapsed_h * 10 | round / 10),
+            allowance: ([100, (($elapsed_h + 24) / 168 * 100)] | min | . * 10 | round / 10),
+            resets_at: .seven_day.resets_at,
+            stale_s: ($now - .fetched_at) }' "$cache"
+}
+
+case ${1:-} in
+  --json) pace || { echo '{"error":"quota unknown"}'; exit 4; } ;;
+  check)
+    p=$(pace) || exit 4
+    [ "$(jq '.stale_s' <<<"$p")" -lt 3600 ] || exit 4
+    jq -e --argjson h "$WEEKLY_HARD_PCT" '.week_used >= $h' <<<"$p" >/dev/null && exit 3
+    jq -e --argjson f "$FIVE_HOUR_HOLD_PCT" '.five_hour_used >= $f' <<<"$p" >/dev/null && exit 2
+    jq -e '.week_used > .allowance' <<<"$p" >/dev/null && exit 1
+    exit 0 ;;
+  "")
+    p=$(pace) || { echo "quota unknown (no credentials or endpoint unreachable)"; exit 4; }
+    jq -r '"week \(.week_used)% used / \(.allowance)% allowed at +\(.elapsed_h)h"
+      + (if .week_used > .allowance then " — AHEAD OF PACE" else " — on pace" end)
+      + " · 5h window \(.five_hour_used)% · resets \(.resets_at[0:16])Z"' <<<"$p" ;;
+  *) echo "usage: usage [--json|check]" >&2; exit 2 ;;
+esac

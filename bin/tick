@@ -24,16 +24,15 @@ done
 # 3. Kill-switch.
 if [ -f "$PAUSE_FILE" ]; then log "paused"; exit 0; fi
 
-# 4. Budget proxy: USD-equivalent spent this ISO week across sessions.
-week_start=$(date -d "$(date +%Y-%m-%d) -$(( $(date +%u) - 1 )) days" +%Y-%m-%d)
-spent=$(find "$SESSIONS" -maxdepth 1 -name '*.json' -exec cat {} + |
-  jq -s --arg w "$week_start" '[.[] | select(.started_at >= $w) | .cost_usd // 0] | add // 0')
-if awk -v s="$spent" -v h="$WEEKLY_HARD_USD" 'BEGIN{exit !(s>=h)}'; then
-  echo "budget hard-stop: \$$spent >= \$$WEEKLY_HARD_USD this week" > "$PAUSE_FILE"
-  "$here/notify" "⛔ Guildery paused — weekly budget hard-stop (\$$spent / \$$WEEKLY_HARD_USD)."
-  log "hard-stop spent=$spent"; exit 0
-fi
-soft=$(awk -v s="$spent" -v w="$WEEKLY_SOFT_USD" 'BEGIN{print (s>=w)?1:0}')
+# 4. Weekly pacing on the real quota (bin/usage).
+pace=$("$here/usage" 2>&1 || true)
+rc=0; "$here/usage" check || rc=$?
+case $rc in
+  3) echo "quota hard-stop: $pace" > "$PAUSE_FILE"
+     "$here/notify" "⛔ Guildery paused — weekly quota ≥ $WEEKLY_HARD_PCT%. $pace"
+     log "hard-stop $pace"; exit 0 ;;
+  2) log "hold: 5h window ≥ $FIVE_HOUR_HOLD_PCT% ($pace)"; exit 0 ;;
+esac
 
 # 5. Gate: is there work for the governor?
 inbox=$(find "$INBOX" -maxdepth 1 -type f -name '*.md' | wc -l)
@@ -44,9 +43,10 @@ reason=""
 if [ "$inbox" -gt 0 ]; then reason="inbox=$inbox"; fi
 if [ "$mail" -gt 0 ]; then reason="${reason:+$reason }mail=$mail"; fi
 
-if [ -z "$reason" ]; then log "idle spent=$spent"; exit 0; fi
+if [ -z "$reason" ]; then log "idle ($pace)"; exit 0; fi
 if [ "$running" -gt 0 ]; then log "busy: governor running ($reason)"; exit 0; fi
 
-model=default; if [ "$soft" = 1 ]; then model=scout; fi
-id=$("$G" spawn governor --model "$model" --prompt-file "$GUILDERY_HOME/operating/prompts/governor.md")
-log "wake governor $id ($reason) spent=$spent model=$model"
+# Ahead of pace (1) or quota unknown (4): the governor still triages, on scout.
+model=default; if [ "$rc" != 0 ]; then model=scout; fi
+id=$("$G" spawn governor --force --model "$model" --prompt-file "$GUILDERY_HOME/operating/prompts/governor.md")
+log "wake governor $id ($reason) model=$model ($pace)"

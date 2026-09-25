@@ -48,4 +48,5 @@ Discord runs on the Linux host and on the Director's phone — so the fixed-hour
 meetings and any off-hours incident can be reviewed from mobile, while the
 dashboard link opens the full templated review surface on desktop.
 
-> Sketch only. No plugin installed on this machine yet (we are sketching here).
+> Implemented in v0 per ADR 0009 D28: `bin/responder` (inbound) + `bin/notify`
+> webhook (outbound). Setup and limits: `operating/runtime.md`.

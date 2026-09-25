@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# review — open a Director decision batch in the browser and bring the answers
+# back as plain md in bridge/inbox/ (the governor drains it).
+# Usage: review <request.json>     (schema: bridge/review/README.md)
+# UI: debussy's feedback page (bridge/review/, vendored unmodified), served by
+# bridge/review/serve.py on $REVIEW_BIND:$REVIEW_PORT behind a per-session token.
+set -euo pipefail
+. "$(dirname "$(readlink -f "$0")")/../guildery.conf"
+req=$(readlink -f "${1:?usage: review <request.json>}")
+jq -e '.title and .actions and .groups' "$req" >/dev/null || { echo "invalid request: $req" >&2; exit 2; }
+
+ws="$RUNTIME/reviews/$(basename "$req" .json)-$(date +%Y%m%dT%H%M%S)"
+mkdir -p "$ws"
+cp "$req" "$ws/request.json"
+token=$(head -c 18 /dev/urandom | base64 | tr '+/' '-_')
+python3 "$GUILDERY_HOME/bridge/review/serve.py" "$ws/request.json" "$REVIEW_BIND" "$REVIEW_PORT" "$token" >> "$ws/server.log" 2>&1 &
+server=$!
+trap 'kill $server 2>/dev/null || true' EXIT
+for _ in $(seq 50); do [ -s "$ws/server.port" ] && break; sleep 0.1; done
+[ -s "$ws/server.port" ] || { cat "$ws/server.log" >&2; exit 1; }
+port=$(cat "$ws/server.port")
+hosts=127.0.0.1
+if [ "$REVIEW_BIND" != 127.0.0.1 ]; then
+  lan=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i=1;i<NF;i++) if ($i=="src") print $(i+1)}')
+  ts=$(tailscale ip -4 2>/dev/null | head -1 || true)
+  hosts="${ts:+$ts }${lan:-$REVIEW_BIND}"
+fi
+for h in $hosts; do echo "Review: http://$h:$port/?t=$token"; done
+echo "(waiting for Send Feedback; Ctrl+C to abandon)"
+
+while [ ! -s "$ws/response.json" ]; do sleep 1; done
+
+out="$INBOX/$(date +%Y%m%dT%H%M%S)-director-decisions.md"
+jq -r --slurpfile q "$ws/request.json" '
+  ($q[0]) as $r
+  | ($r.actions | map({(.id): .label}) | add) as $label
+  | [$r.groups[].items[]] as $items
+  | "---\nfrom: director\nvia: review\nrequest: \($r.title)\nat: \(.submitted_at)\n---\n# Decisions: \($r.title)\n",
+    ($items[] as $it | .decisions[$it.id] as $d
+     | "- **\($it.ref // $it.id)** \($it.title): "
+       + (if $d.action then $label[$d.action] + (if $it.options[$d.action] then " — " + $it.options[$d.action] else "" end)
+          else "PENDING (no decision)" end)
+       + (if ($d.comment // "") != "" then "\n  > " + ($d.comment | gsub("\n"; "\n  > ")) else "" end))
+' "$ws/response.json" > "$out"
+echo "Answers → $out"
+cat "$out"

@@ -8,3 +8,4 @@ bridge/outbox/*
 operating/PAUSE
 operating/ledger/*.jsonl
 runtime/
+__pycache__/

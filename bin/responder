@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# responder — always-on Discord ⇄ bridge/ relay (ADR 0009 D28).
+# Interactive Claude Code session with the official discord channel plugin.
+# Run by guildery-responder.service inside tmux (socket "guildery"); attach with
+#   tmux -L guildery attach -t responder
+set -euo pipefail
+. "$(dirname "$(readlink -f "$0")")/../guildery.conf"
+export PATH="$HOME/.bun/bin:$PATH"   # the plugin's MCP server runs on bun
+export ENABLE_CLAUDEAI_MCP_SERVERS=false  # no Gmail/Drive/Notion in a chat-driven session
+cd "$GUILDERY_HOME"
+
+# Pre-approve exactly what the responder prompt allows; anything else goes
+# through auto mode, and permission prompts are relayed to the Director's DM.
+allowed=(
+  mcp__plugin_discord_discord
+  "Edit(./bridge/inbox/**)"
+  "Edit(./operating/PAUSE)"
+  "Bash(rm -f operating/PAUSE)"
+  "Bash(bin/guildery ps:*)"
+  "Bash(tail -n 5 runtime/logs/tick.log)"
+  "Bash(systemctl --user start --no-block guildery-tick.service)"
+)
+
+exec claude --channels plugin:discord@claude-plugins-official \
+  --model "$MODEL_default" --permission-mode "$PERMISSION_MODE" \
+  --name guildery:responder \
+  --allowedTools "${allowed[@]}" \
+  --append-system-prompt "$(cat "$GUILDERY_HOME/operating/prompts/responder.md")"
