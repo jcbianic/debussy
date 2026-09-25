@@ -3,7 +3,7 @@
 Author: the collective. Reader: the Director. Date: 2026-09-21.
 Status: **shape approved; four founding decisions locked (see §10).** Runtime v0
 (heartbeat, control plane, triage governor) is live on the Linux host; see
-`operating/runtime.md`. Current state and next steps: `memory/journal/2026-09-24.md`.
+`operating/runtime.md`. Current state and next steps: `memory/journal/2026-09-25.md`.
 
 ---
 

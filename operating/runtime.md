@@ -13,6 +13,8 @@ Implements ADR 0009. Everything is bash + `claude -p`. State lives in
 | `bin/usage` | real subscription quota (weekly + 5-hour) and the weekly pace check |
 | `bin/notify` | posts to the Discord webhook; only logs if none is configured |
 | `bin/review` | opens a decision batch (`*.json`) in the browser; answers land in `bridge/inbox/` (see `bridge/review/README.md`) |
+| `bin/build` | `bin/build <issue> <branch> <specialist> [spawn opts]`: worktree on `RELEASE_BRANCH` + builder session (`operating/prompts/builder.md`) |
+| `bin/pr-review` | `bin/pr-review <pr> [spawn opts]`: reviewer session in the PR's worktree; posts one "Guildery review" comment (`operating/prompts/reviewer.md`) |
 | `bin/responder` | always-on Claude Code session with the `discord` channel plugin (inbound) |
 | `operating/prompts/governor.md` | governor instructions (v0: triage only) |
 | `operating/prompts/responder.md` | responder instructions (relay only) |
@@ -61,6 +63,9 @@ bin/usage                                  # week used vs allowed, 5h window
 bin/guildery ps -a                         # what ran / is running, with cost
 bin/guildery spawn tech --model slow --cwd "$INKLYNE_DIR" --agent backend-lead -- "…"
 bin/guildery stop 575b                     # id prefix is enough
+bin/guildery spawn build-1903 --resume 8cea57ea -- "follow-up for the builder"   # forks it, same cwd/model
+bin/build 1904 1904-feat-margin-current-worklist backend-dev --model slow --budget 12
+bin/pr-review 1906 --model slow --budget 4
 bin/guildery logs 575b
 bin/guildery send governor "reprioritize: …"
 echo "…" > bridge/inbox/$(date +%Y%m%dT%H%M%S)-director.md   # talk to the governor
