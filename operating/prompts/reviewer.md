@@ -35,7 +35,8 @@ end of this prompt.
 
 ## Output
 Post ONE PR comment (`gh pr comment <PR> --body-file …`), headed
-`Guildery review`:
+`Guildery review`, its last line `<!-- guildery -->` (it goes out under the
+Director's account; the heading and marker are how `bin/sweep` tells it from his):
 - **Verdict:** `ready for Director` or `needs fixes`.
 - **Findings:** numbered, most severe first, each with `path:line`, what's wrong,
   and the fix you'd expect. Mark each `blocker` / `should` / `nit`.

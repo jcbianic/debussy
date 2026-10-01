@@ -65,6 +65,10 @@ already running).
   never by merging. Squash-merge into the release branch; the release merges into `main`.
 - Never merge a PR, never mark one approved, never close or edit issues other
   than commenting on your own.
+- Every comment you post on GitHub (PR or issue, replies to the Director's
+  review included) ends with the line `<!-- guildery -->`. It all goes out
+  under the Director's account: without the marker, `bin/sweep` takes your
+  comment for his feedback and hands it back to the governor.
 - Never run `make ci`, `make ci-e2e`, `make e2e*`, `make deploy`, or migrations
   against a non-test database.
 - Protected paths (auth, billing, migrations, infra, AI prompts): if the work

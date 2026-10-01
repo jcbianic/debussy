@@ -17,7 +17,7 @@ Implements ADR 0009. Everything is bash + `claude -p`. State lives in
 | `bin/build` | `bin/build <issue> <branch> <specialist> [--release release/<id>] [spawn opts]`: worktree on the release branch (default `RELEASE_BRANCH`; a missing one is cut from `main`) + builder session (`operating/prompts/builder.md`) |
 | `bin/pr-review` | `bin/pr-review <pr> [spawn opts]`: reviewer session in the PR's worktree, against the PR's own base; posts one "Guildery review" comment (`operating/prompts/reviewer.md`) |
 | `bin/pr-size` | `bin/pr-size <pr> [--update]`: the size box (app code added/removed without tests, docs, tooling, comments, blank lines; whole diff; caps `PR_MAX_*`), upserted under the PR's TL;DR. `--local [base]` for a builder's worktree |
-| `bin/sweep` | bash-only, run every tick over open PRs on every `release/*` branch: refreshes each PR's size box when its head moves; flags stalls (review posted blockers / commits pushed, no follow-up session since) and PRs newly ready for the Director as one `runtime/mailboxes/governor/` message each, dedup'd per trigger |
+| `bin/sweep` | bash-only, run every tick over open PRs on every `release/*` branch: refreshes each PR's size box when its head moves; flags stalls (review posted blockers / commits pushed, no follow-up session since), PRs newly ready for the Director, and the Director's own GitHub feedback on any open PR, as one `runtime/mailboxes/governor/` message each, dedup'd per trigger |
 | `bin/stack` | live stacks, one per open `release/*` branch: `ls`, `up`, `down`, `rm`, `refresh` (tick), `url` (portal link). See *Live stacks* |
 | `bin/stack-portal` | the portal behind `bin/stack url`: logs the Director into a stack as a demo writer or a new one, which is how he switches release |
 | `bin/serve-demo` | `bin/serve-demo [ttl-min]` (default 120): serves `bridge/review/` files read-only on `0.0.0.0:8904` behind a secret token, stops itself at the ttl, prints one link per file. Director-authorised (2026-10-01) for sending demos (videos, screenshots) since Discord can't carry attachments |
@@ -56,6 +56,13 @@ Implements ADR 0009. Everything is bash + `claude -p`. State lives in
    timestamp) dedupe; a newer commit/review re-arms them. This is what closed
    the 2026-09-26 gap where an overnight "needs fixes" review sat for hours
    because no governor run noticed (see that day's journal).
+   Feedback the Director leaves on GitHub (a review, inline comments, PR
+   comments) on any open PR, release or `main`, goes to the governor verbatim
+   as one `*-feedback.md` per new batch (one GraphQL call for all PRs; marker
+   `pr<N>.feedback` = newest item handed over). Everything goes out under his
+   account, so author can't tell him from us: Guildery comments are headed
+   `Guildery review` or end with `<!-- guildery -->` (builder, reviewer and
+   governor prompts), and everything else counts as his.
    5b. `bin/stack refresh`: stacks whose release branch moved are redeployed by
    one background job; stacks whose release reached `main` are removed.
    5c. Drive (Director 2026-09-27: the governor must move releases, not only

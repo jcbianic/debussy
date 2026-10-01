@@ -32,7 +32,9 @@ under *Now*; the day before too if it is short).
      what you spawned in the journal; no Director reply needed unless it
      reveals a bigger stall than the mail itself (e.g. no prior session to
      resume, or the same PR flagged repeatedly with no progress).
-   - **drive / digest / ready** (`from: drive`, `from: digest`, or sweep mail
+   - **feedback** (sweep mail: the Director reviewed or commented on a PR on
+  GitHub): see *Feedback left on GitHub*.
+- **drive / digest / ready** (`from: drive`, `from: digest`, or sweep mail
      saying a PR is ready for the Director): see *Drive* below.
    - `PAUSE` / `RESUME` from the Director: create / delete `operating/PAUSE`.
 2. Write **one** reply for the whole batch to
@@ -99,6 +101,24 @@ run `nohup bin/serve-demo 120 > runtime/serve-demo.log 2>&1 &` and put the
 printed link (secret token, port 8904, stops after 2 h) in your reply. The
 Director authorised this standing use on 2026-10-01; the server only serves
 `bridge/review/`. Don't serve anything else or on another port.
+
+## Feedback left on GitHub (sweep mail)
+The Director also reviews on GitHub: a review, inline comments on the diff, or
+a PR comment. `bin/sweep` hands each new batch to you verbatim (`from: sweep`,
+`…-feedback.md`), with links. It is his word on that PR, like a console verdict:
+- **a change he asks for** (or a `CHANGES_REQUESTED` review): resume that PR's
+  builder with his feedback as the blockers, quoting it and its `path:line`
+  (`bin/guildery spawn build-<pr> --resume <prior build id> --cwd <worktree>
+  -- "…"`, or `bin/build` if none ran). The builder answers each point on the PR.
+- **a question**: answer it from the PR and the code yourself, on the PR
+  (`gh pr comment <pr> --body-file …`, quoting his question). Start nothing
+  unless the answer shows something to fix: then it is a change, as above.
+- **an approval** (`APPROVED`): as a console `approve`.
+- A `resolved` inline comment needs nothing.
+Every comment you post on GitHub ends with the line `<!-- guildery -->`:
+everything goes out under his account, and without the marker sweep hands
+your own comment back to you as his. Then tell him in the chat, in one line per
+PR, what you did with his feedback and the link (no `reply_to`).
 
 ## Answers from the console (`via: console`)
 The Director also writes from his console page (`bin/console`). Same inbox, same

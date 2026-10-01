@@ -104,3 +104,41 @@ while IFS=$'\t' read -r pr branch base head has_tldr; do
     esac
   } > "$msg"
 done
+
+# 4. Director feedback on GitHub (Director 2026-10-01): reviews, inline review
+#    comments and PR comments he leaves on any open PR become one governor
+#    message per batch, verbatim. Everything runs as his account, so authorship
+#    can't tell him from us: what the Guildery posts is a "Guildery review" or
+#    carries the <!-- guildery --> marker, and anything else is his.
+#    Marker pr<N>.feedback = the newest feedback already handed over.
+owner=${INKLYNE_REPO%/*} name=${INKLYNE_REPO#*/}
+gh api graphql -f owner="$owner" -f name="$name" -f query='
+query($owner:String!, $name:String!) { repository(owner:$owner, name:$name) {
+  pullRequests(states:OPEN, first:100) { nodes { number headRefName baseRefName
+    reviews(last:30) { nodes { state submittedAt url body } }
+    reviewThreads(last:50) { nodes { isResolved comments(last:20) { nodes { createdAt url path line originalLine body } } } }
+    comments(last:50) { nodes { createdAt url body } } } } } }' \
+  --jq '.data.repository.pullRequests.nodes[] | {number, head: .headRefName, base: .baseRefName, items: (
+      [.reviews.nodes[] | select(.state != "COMMENTED" or (.body | length) > 0)
+        | {at: .submittedAt, kind: "review", state, url, where: "", body}]
+    + [.reviewThreads.nodes[] | .isResolved as $r | .comments.nodes[]
+        | {at: .createdAt, kind: "inline comment", state: (if $r then "resolved" else "" end), url,
+           where: "\(.path):\(.line // .originalLine // "")", body}]
+    + [.comments.nodes[] | {at: .createdAt, kind: "comment", state: "", url, where: "", body}]
+    | map(select((.body | test("^\\s*#*\\s*Guildery review"; "i") or contains("<!-- guildery -->")) | not))
+    | sort_by(.at))} | select(.items | length > 0) | @json' |
+while IFS= read -r pr_json; do
+  pr=$(jq -r .number <<<"$pr_json")
+  marker="$flagged_dir/pr$pr.feedback"
+  seen=$(cat "$marker" 2>/dev/null || true)
+  new=$(jq -c --arg seen "$seen" '.items | map(select(.at > $seen))' <<<"$pr_json")
+  [ "$(jq length <<<"$new")" -gt 0 ] || continue
+  jq -r '.[-1].at' <<<"$new" > "$marker"
+  {
+    printf 'from: sweep\n\n'
+    jq -r '"The Director left feedback on GitHub on PR #\(.number) (\(.head), onto \(.base)):\n"' <<<"$pr_json"
+    jq -r '.[] | "- \(.kind)\(if .state != "" then " (\(.state))" else "" end)\(if .where != "" then " on \(.where)" else "" end), \(.at) UTC, \(.url)\n"
+                 + (.body | split("\n") | map("  > " + .) | join("\n")) + "\n"' <<<"$new"
+    printf '\nTreat it as his word on this PR (see governor.md, Feedback left on GitHub).\n'
+  } > "$(mail "$pr" feedback)"
+done
