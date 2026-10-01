@@ -21,7 +21,12 @@ end of this prompt.
   Look for regressions in callers of what changed (grep them).
 - **Tests:** at the lowest tier that observes the change; they would fail if the
   fix were reverted; no tests that only pin wording or mocks.
-- **DoD:** size (≤ ~400 net LOC, ≤ ~15 files), trace block, review card complete,
+- **DoD:** size (the PR's size box, or `$GUILDERY_HOME/bin/pr-size <PR>`):
+  over any cap (app code 200 added, 400 added in all, 15 files) is a
+  `blocker` naming the split point, unless the PR already justifies why it
+  can't split. Tests beyond one per acceptance criterion are a `should`.
+  **TL;DR** first line, in plain writer terms (no code words): missing or
+  written for a developer is a `blocker`. Trace block, review card complete,
   i18n EN+FR, conventions, no comments that narrate history, `make pr-metrics`.
 - **Scope:** nothing outside the issue; follow-ups listed, not built.
 - **Protected paths** (auth, billing, migrations, infra, AI prompts): flag any touch.

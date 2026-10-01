@@ -22,7 +22,14 @@ fetch() {
     mv "$cache.tmp" "$cache"
 }
 
-fresh() { [ -s "$cache" ] && [ $(( $(date -u +%s) - $(jq -r .fetched_at "$cache") )) -lt "$USAGE_TTL_S" ]; }
+# A cache read before the weekly reset is stale the moment the reset passes
+# (2026-10-01 21:00:04: a 96% reading from 20:58 re-paused the new week at 0%).
+fresh() {
+  [ -s "$cache" ] && [ $(( $(date -u +%s) - $(jq -r .fetched_at "$cache") )) -lt "$USAGE_TTL_S" ] &&
+    jq -e --argjson now "$(date -u +%s)" \
+      '(.seven_day.resets_at // "" | sub("\\.[0-9]+"; "") | sub("\\+00:00$"; "Z") | fromdateiso8601? // 0) > $now' \
+      "$cache" >/dev/null
+}
 fresh || fetch || true
 
 # Pace: the allowance at any moment is (elapsed hours + 24) / 168 of the week,
@@ -53,14 +60,24 @@ case ${1:-} in
     p=$(pace) || exit 4
     [ "$(jq '.stale_s' <<<"$p")" -lt 3600 ] || exit 4
     jq -e --argjson h "$WEEKLY_HARD_PCT" '.week_used >= $h' <<<"$p" >/dev/null && exit 3
-    jq -e --argjson f "$FIVE_HOUR_HOLD_PCT" '.five_hour_used >= $f' <<<"$p" >/dev/null && exit 2
+    hold=$FIVE_HOUR_HOLD_PCT
+    read -r ws we <<<"${WORK_HOURS:-9 18}"
+    dow=$(TZ=Europe/Paris date +%u); hr=$(TZ=Europe/Paris date +%-H)
+    if [ "$dow" -le 5 ] && [ "$hr" -ge "$ws" ] && [ "$hr" -lt "$we" ]; then hold=${WORK_HOLD_PCT:-$hold}; fi
+    jq -e --argjson f "$hold" '.five_hour_used >= $f' <<<"$p" >/dev/null && exit 2
+    # Director "use it all" instruction (guildery.conf § budget): no weekly pace.
+    [ -n "${BUDGET_NO_PACE:-}" ] && exit 0
     jq -e '.week_used > .allowance' <<<"$p" >/dev/null && exit 1
     exit 0 ;;
   "")
     p=$(pace) || { echo "quota unknown (no credentials or endpoint unreachable)"; exit 4; }
-    jq -r '"week \(.week_used)% used / \(.allowance)% allowed at +\(.elapsed_h)h"
+    jq -j '"week \(.week_used)% used / \(.allowance)% allowed at +\(.elapsed_h)h"
       + (if .week_used > .allowance then " — AHEAD OF PACE" else " — on pace" end)
       + (if .pace_h < 168 then " (paced over \(.pace_h)h)" else "" end)
-      + " · 5h window \(.five_hour_used)% · resets \(.resets_at[0:16])Z"' <<<"$p" ;;
+      + " · 5h window \(.five_hour_used)% · resets \(.resets_at[0:16])Z"' <<<"$p"
+    if [ -n "$BUDGET_MODE" ]; then
+      printf ' · Director budget: %s until %s Paris' "$BUDGET_MODE" "$(LC_ALL=C TZ=Europe/Paris date -d "$BUDGET_UNTIL" '+%a %H:%M')"
+    fi
+    echo ;;
   *) echo "usage: usage [--json|check]" >&2; exit 2 ;;
 esac

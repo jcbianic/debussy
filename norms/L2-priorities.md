@@ -45,6 +45,32 @@ Move forward on the **public page that shows the hours put into making a text**
   `activation-2nd-session`. Strategy: trust & authenticity, the proof-of-human
   counterpart to the coach's "never writes for you" guarantee. Confirmed 2026-09-24.
 
+## Release v1.3.11 — set by the Director 2026-09-28
+
+### P-2026-W40-01 — Mobile audit: horizontal scroll, Prima Lectio readability, rung-choice modal
+Three mobile UX complaints, given together as one direction (Director,
+2026-09-28) — shape into separate issues as warranted:
+1. Some screens still scroll horizontally on mobile — at least the project
+   screen and/or the story screen. Audit which, and why.
+2. Prima Lectio isn't readable on mobile — needs a way to expand its
+   components.
+3. The rung-choice screen/modal doesn't display well on mobile — audit it.
+- trace: mission `habit-formation` (mobile is where a habit session actually
+  happens for a writer on the move). persona / north_star: not set by the
+  Director at this level — the shaper claims them per issue only where that
+  issue's own change reaches that persona (see `operating/prompts/shaper.md`).
+  Strategy: direction given 2026-09-28 (chat), not a SHAPE-meeting trace.
+
+## Standing rule — work while no priority is open (Director, 2026-09-27)
+While there is budget, the Guildery keeps work in flight. When the Director has
+set no product priority for the next release yet, **bugs, then refactors** are
+the default candidates (open `type:bug`, then `type:refactor` / `tech-debt`
+issues), each one PR under the L5 size caps, built onto the next release branch.
+The governor also asks the Director for his priorities and suggests some; it
+doesn't wait idle for the answer.
+- trace for such issues: mission `habit-formation` · `kind: bugfix` (a bug
+  writers hit) or `kind: enabler` (engineering gain), with a one-line `why:`.
+
 ## Pacing for this release
 The weekly quota resets Thursday 21:00. Each 24h may use about 1/7 of it
 (enforced by `bin/usage`, see `operating/runtime.md`).

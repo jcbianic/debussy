@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# committee — run a steering committee the Director convened (console).
+#   committee <convocation.md>     a file of bridge/inbox/to-committee/
+# Frontmatter: thread, message_id, departments (comma-separated ids or "all");
+# body: the topic. One chair session (slow) runs one subagent per department and
+# writes the minutes to bridge/meetings/<day>/, asks to bridge/asks.md, actions
+# to the governor (operating/prompts/committee.md).
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+. "$here/../guildery.conf"
+f=$(readlink -f "${1:?usage: committee <convocation.md>}")
+roster="$GUILDERY_HOME/departments/roster.json"
+depts=$(awk '/^departments:/ {sub(/^departments:[ \t]*/, ""); print; exit}' "$f")
+case ${depts:-all} in all) ids=$(jq -r '.departments[].id' "$roster") ;; *) ids=$(tr ',' '\n' <<<"$depts" | tr -d ' ') ;; esac
+prompt="$RUNTIME/committee-$(basename "$f" .md).prompt.md"
+{
+  cat "$GUILDERY_HOME/operating/prompts/committee.md"
+  printf '\n## Now\n%s UTC · %s Paris · product repo `%s`, checkout `%s`\n' \
+    "$(date -u '+%F %H:%M')" "$(LC_ALL=C TZ=Europe/Paris date '+%a %F %H:%M')" "$INKLYNE_REPO" "$INKLYNE_DIR"
+  printf '\n## Convocation (`%s`)\n' "${f#"$GUILDERY_HOME"/}"; cat "$f"
+  printf '\n## Invited departments\n'
+  for id in $ids; do
+    printf '\n### %s\n```json\n' "$id"
+    jq --arg id "$id" '.departments[] | select(.id == $id)' "$roster"
+    printf '```\nSignals:\n```json\n'
+    jq --arg id "$id" '.[$id] // {}' "$RUNTIME/signals.json" 2>/dev/null || echo '{}'
+    printf '```\n'
+  done
+} > "$prompt"
+allow=(
+  "Agent" "Edit(./bridge/outbox/**)" "Write(./bridge/outbox/**)" "Edit(./bridge/asks.md)"
+  "Edit(./bridge/meetings/**)" "Write(./bridge/meetings/**)"
+  "Bash(mv bridge/inbox/to-committee/* bridge/inbox/processed*)" "Bash(mv $INBOX/to-committee/* $INBOX/processed*)"
+  "Bash(bin/guildery send governor:*)" "Bash(bin/guildery ps:*)" "Bash(bin/observe stats:*)" "Bash(bin/stack ls:*)"
+  "Bash(gh pr list:*)" "Bash(gh pr view:*)" "Bash(gh issue view:*)" "Bash(gh issue list:*)"
+  "Bash(git -C $INKLYNE_DIR log:*)"
+)
+args=(); for r in "${allow[@]}"; do args+=(--allow "$r"); done
+"$here/guildery" spawn "committee" --force --model slow --budget 8 "${args[@]}" --prompt-file "$prompt"

@@ -25,15 +25,21 @@ the end of this prompt.
    (e.g. `backend-dev`, `frontend-dev`); verify each diff yourself, then `/commit`
    it. TDD where the tier allows. Stay inside the issue's acceptance criteria.
    Anything else you find → note it for a follow-up issue, don't build it.
+   Keep tests proportionate: one per acceptance criterion at the lowest tier
+   that observes it. Check the size as you go with `$GUILDERY_HOME/bin/pr-size
+   --local <release branch>`; the caps are in the DoD (app code ≤ 200 added,
+   ≤ 400 added in all, ≤ 15 files).
 4. **Green:** `make ci-fast` must pass. Wherever these skills say `origin/main`,
    use `origin/<release branch>`. Run it in the **foreground** (Bash timeout up to
    3600000 ms). Never `run_in_background` anything: this session ends with your
    last turn and its background jobs die with it, so nothing will notify you.
 5. **Ready:** push, then promote the PR (`gh pr ready`, label `pr:ready-for-review`,
-   keep other labels). Put the **review card** at the top of the PR body:
+   keep other labels). The PR body starts with the **TL;DR** line (DoD review
+   card: what changes for the writer, plain words), then the review card:
    What / Why / Aligns-with (trace block from the issue) / How to test / Risk /
    Screenshots. Add `Closes #<issue>`. List follow-ups and `make pr-metrics`
-   warnings (justified) under the card.
+   warnings (justified) under the card. Don't write a size section: the
+   heartbeat adds the size box under the TL;DR.
 
 ## Shared machine: serialize the heavy parts
 Several builders run at once on one host with one test Postgres (`:5334`,
@@ -46,18 +52,25 @@ already running).
 - Never start, stop or reset Docker, the database or a dev stack. Never boot
   servers. If a live stack is already answering you MAY run `yarn screens`;
   otherwise write "screens owed (no live stack)" in the Screenshots line.
+  For frontend changes you can always run `yarn screens:mock`
+  (`frontend/tests/screens-mock/`, see its README): it self-hosts its own SPA
+  server and mocks the API, so it never touches the shared Postgres or a
+  booted stack — use it for the Screenshots line instead of "owed" whenever a
+  scenario exists or is easy to add.
 
 ## Hard limits
 - Touch only your worktree. Never touch the Director's checkout (the repo root),
-  other worktrees, `main` or the release branch. Never rebase onto or push to them.
+  other worktrees, `main` or the release branch. Never push to them.
+- Git flow (`norms/L5-quality.md`): update a branch by **rebasing** (`--force-with-lease`),
+  never by merging. Squash-merge into the release branch; the release merges into `main`.
 - Never merge a PR, never mark one approved, never close or edit issues other
   than commenting on your own.
 - Never run `make ci`, `make ci-e2e`, `make e2e*`, `make deploy`, or migrations
   against a non-test database.
 - Protected paths (auth, billing, migrations, infra, AI prompts): if the work
   turns out to need one, do it, and say so in the Risk line.
-- If the DoD size limit (≤ ~400 net LOC, ≤ ~15 files) can't hold, stop at a clean
-  split point, ship that as the PR, and describe the rest as a follow-up.
+- If the size caps can't hold, stop at a clean split point, ship that as the
+  PR, and describe the rest as a follow-up.
 - No personal data. One run, then stop.
 
 ## Final message (≤ 8 lines)

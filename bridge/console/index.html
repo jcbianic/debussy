@@ -1,0 +1,813 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guildery · console</title>
+<link rel="icon" href="/logo.png">
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+<style>
+:root{
+  --bg:#f6f5f2;--panel:#fff;--panel2:#faf9f7;--ink:#1d1c1a;--muted:#6d6a64;--line:#e4e1db;
+  --accent:#3b5bdb;--accent-soft:#e7ecfd;--ok:#2b8a3e;--ok-soft:#e3f4e6;--warn:#b35c00;--warn-soft:#fdf0e1;
+  --bad:#c92a2a;--bad-soft:#fde7e7;--violet:#7048e8;--violet-soft:#efeafd;--chip:#efede9;
+  --shadow:0 1px 2px rgba(0,0,0,.05),0 2px 8px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#141413;--panel:#1d1c1b;--panel2:#232220;--ink:#ecebe8;--muted:#9b978f;--line:#33312e;
+  --accent:#8ca3ff;--accent-soft:#232b48;--ok:#69c47a;--ok-soft:#1d3322;--warn:#f0a050;--warn-soft:#3a2a16;
+  --bad:#ff7b7b;--bad-soft:#3d1f1f;--violet:#b39bff;--violet-soft:#2c2442;--chip:#2a2926;--shadow:none}}
+:root[data-theme="dark"]{
+  --bg:#141413;--panel:#1d1c1b;--panel2:#232220;--ink:#ecebe8;--muted:#9b978f;--line:#33312e;
+  --accent:#8ca3ff;--accent-soft:#232b48;--ok:#69c47a;--ok-soft:#1d3322;--warn:#f0a050;--warn-soft:#3a2a16;
+  --bad:#ff7b7b;--bad-soft:#3d1f1f;--violet:#b39bff;--violet-soft:#2c2442;--chip:#2a2926;--shadow:none}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--chip);padding:0 .25em;border-radius:3px}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:.3rem .65rem}
+button:hover{border-color:var(--muted)}button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.danger{color:var(--bad)}button.small{padding:.15rem .45rem;font-size:12px}
+button[disabled]{opacity:.5;cursor:default}
+textarea,input{font:inherit;width:100%;border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:6px;padding:.45rem .55rem}
+textarea{min-height:3.2rem;resize:vertical}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar{max-width:1400px;margin:0 auto;padding:.6rem 16px;display:flex;gap:.8rem;align-items:center;flex-wrap:wrap}
+.brand{font-weight:700;font-size:16px;margin-right:.4rem;display:inline-flex;align-items:center;gap:.45rem}
+.brand img{height:28px;width:28px;object-fit:contain;border-radius:6px}
+.chip{display:inline-flex;gap:.3rem;align-items:center;background:var(--chip);border-radius:999px;padding:.1rem .55rem;font-size:12px;white-space:nowrap}
+.chip.ok{background:var(--ok-soft);color:var(--ok)}.chip.warn{background:var(--warn-soft);color:var(--warn)}
+.chip.bad{background:var(--bad-soft);color:var(--bad)}.chip.acc{background:var(--accent-soft);color:var(--accent)}
+.chip.vio{background:var(--violet-soft);color:var(--violet)}
+.dot{width:7px;height:7px;border-radius:50%;background:currentColor;display:inline-block}
+.dot.live{animation:pulse 1.4s infinite}@keyframes pulse{50%{opacity:.25}}
+.meter{display:flex;align-items:center;gap:.4rem;font-size:12px;color:var(--muted)}
+.meter .track{width:90px;height:6px;background:var(--chip);border-radius:3px;overflow:hidden;position:relative}
+.meter .fill{height:100%;background:var(--accent)}.meter .fill.hot{background:var(--warn)}.meter .fill.red{background:var(--bad)}
+.meter .mark{position:absolute;top:-2px;width:2px;height:10px;background:var(--ink);opacity:.5}
+.spacer{flex:1}
+nav.tabs{max-width:1400px;margin:0 auto;padding:0 16px;display:flex;gap:.2rem;overflow-x:auto}
+nav.tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:.5rem .7rem;color:var(--muted);white-space:nowrap}
+nav.tabs button.on{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+nav.tabs .n{background:var(--accent);color:#fff;border-radius:999px;font-size:11px;padding:0 .4rem;margin-left:.25rem}
+main{max-width:1400px;margin:0 auto;padding:16px}
+.muted{color:var(--muted)}.small{font-size:12px}.right{text-align:right}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)}
+.release{margin-bottom:20px}
+.rel-head{padding:.8rem 1rem;display:flex;gap:.6rem 1rem;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.rel-head h2{margin:0;font-size:18px}
+.progress{flex:0 0 160px;height:8px;background:var(--chip);border-radius:4px;overflow:hidden;display:flex}
+.progress i{display:block;height:100%}
+.pipeline{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0}
+.col{border-right:1px solid var(--line);min-height:90px;padding:.5rem}.col:last-child{border-right:0}
+.col h3{margin:.1rem 0 .5rem;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between}
+.col.you{background:var(--accent-soft)}.col.you h3{color:var(--accent)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:.5rem .55rem;margin-bottom:.45rem;font-size:13px}
+.card .t{font-weight:600;line-height:1.3}.card .meta{display:flex;flex-wrap:wrap;gap:.25rem;margin-top:.3rem}
+.card .why{color:var(--muted);font-size:12px;margin-top:.25rem}
+.card details{margin-top:.3rem}.card summary{cursor:pointer;color:var(--muted);font-size:12px}
+.card .acts{display:flex;flex-wrap:wrap;gap:.25rem;margin-top:.45rem}
+.issue{font-size:12.5px;padding:.3rem .45rem;border:1px dashed var(--line);border-radius:6px;margin-bottom:.35rem}
+.rel-foot{display:grid;grid-template-columns:1fr 1fr;gap:1rem;padding:.8rem 1rem;border-top:1px solid var(--line)}
+.ask{padding:.7rem .85rem;border:1px solid var(--line);border-radius:8px;margin-bottom:.6rem;background:var(--panel)}
+.ask .q{font-weight:600}.ask .ctx{color:var(--muted);font-size:12.5px;margin-top:.2rem}
+.opts{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.5rem}
+.opts button{text-align:left;max-width:100%}.opts button.sel{border-color:var(--accent);background:var(--accent-soft)}
+.form{margin-top:.5rem;display:grid;gap:.4rem}
+.sent{margin-top:.45rem;font-size:12.5px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px}
+h2.sec{font-size:15px;margin:0 0 .6rem}
+.chat{display:flex;flex-direction:column;gap:.6rem;padding:1rem;max-height:calc(100vh - 290px);overflow-y:auto}
+.msg{max-width:min(760px,88%);padding:.55rem .75rem;border-radius:10px;border:1px solid var(--line);background:var(--panel)}
+.msg.director{align-self:flex-end;background:var(--accent-soft);border-color:transparent}
+.msg .h{font-size:11.5px;color:var(--muted);margin-bottom:.2rem;display:flex;gap:.4rem;flex-wrap:wrap}
+.md p{margin:.3rem 0}.md ul,.md ol{margin:.3rem 0;padding-left:1.3rem}.md pre{overflow-x:auto;background:var(--chip);padding:.5rem;border-radius:6px}
+.md table{border-collapse:collapse;font-size:13px}.md td,.md th{border:1px solid var(--line);padding:.2rem .4rem}
+.md h1{font-size:18px}.md h2{font-size:16px}.md h3{font-size:14px}.md img{max-width:100%}
+.composer{border-top:1px solid var(--line);padding:.7rem 1rem;display:flex;gap:.5rem;align-items:flex-end}
+table.list{width:100%;border-collapse:collapse;font-size:13px}
+table.list td,table.list th{padding:.35rem .5rem;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+table.list th{font-size:11px;text-transform:uppercase;color:var(--muted);font-weight:600}
+.ev{display:grid;grid-template-columns:52px 130px minmax(0,1fr);gap:.5rem;font-size:12.5px;padding:.22rem 0;border-bottom:1px dashed var(--line)}
+.ev .k{font-family:ui-monospace,monospace;font-size:11.5px}
+.docs{display:grid;grid-template-columns:240px minmax(0,1fr);gap:16px}
+.doclist button{display:block;width:100%;text-align:left;border:0;border-radius:6px;padding:.3rem .5rem;background:none}
+.doclist button.on{background:var(--accent-soft);color:var(--accent)}
+.demos{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.demos figure{margin:0;padding:.5rem}.demos img,.demos video{width:100%;border-radius:6px;background:var(--chip)}
+.empty{color:var(--muted);font-style:italic;font-size:12.5px}
+.banner{padding:.6rem 1rem;border-radius:8px;margin-bottom:12px}
+.banner.bad{background:var(--bad-soft);color:var(--bad)}.banner.warn{background:var(--warn-soft);color:var(--warn)}
+.prop{padding:.8rem .9rem;border:1px solid var(--line);border-radius:8px;margin-bottom:.7rem;background:var(--panel)}
+.prop .t{font-weight:600}.prop dl{display:grid;grid-template-columns:110px minmax(0,1fr);gap:.2rem .6rem;margin:.5rem 0;font-size:13px}
+.prop dt{color:var(--muted)}.prop dd{margin:0}
+.rel-head h2 button{all:unset;cursor:pointer}
+.caret{display:inline-block;transition:transform .15s;color:var(--muted);font-size:12px;width:1em}
+.release.closed .caret{transform:rotate(-90deg)}.release.closed .rel-head{border-bottom:0}
+.release.closed .pipeline,.release.closed .rel-foot{display:none}
+.talk{border:0;background:none;color:var(--muted);padding:.1rem .3rem;font-size:12px}.talk:hover{color:var(--accent)}
+.talk .n{background:var(--accent);color:#fff;border-radius:999px;font-size:10px;padding:0 .35rem;margin-left:.15rem}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(460px,100vw);background:var(--panel);border-left:1px solid var(--line);
+  z-index:20;display:flex;flex-direction:column;box-shadow:-8px 0 24px rgba(0,0,0,.12)}
+.drawer .dh{padding:.8rem 1rem;border-bottom:1px solid var(--line);display:flex;gap:.5rem;align-items:flex-start}
+.drawer .dh h3{margin:0;font-size:15px;flex:1}.drawer .chat{flex:1;max-height:none}
+.budget{padding:1rem;margin-bottom:16px}.budget .modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
+.budget .modes button{text-align:left;padding:.6rem .7rem}.budget .modes button.sel{border-color:var(--accent);background:var(--accent-soft)}
+.budget .row{display:flex;gap:.6rem;flex-wrap:wrap;align-items:end;margin-top:.7rem}.budget label{font-size:12px;color:var(--muted);display:grid;gap:.2rem}
+.budget input{width:auto}
+.depts{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.dept{padding:.85rem .95rem;display:flex;flex-direction:column;gap:.45rem}
+.dept h3{margin:0;font-size:15px;display:flex;align-items:center;gap:.4rem}
+.sig{display:flex;justify-content:space-between;gap:.6rem;font-size:13px;padding:.15rem 0;border-bottom:1px dashed var(--line)}
+.sig b{white-space:nowrap}.sig.warn b{color:var(--warn)}.sig.bad b{color:var(--bad)}.sig.ok b{color:var(--ok)}
+.last{font-size:12.5px;color:var(--muted);background:var(--panel2);border-radius:6px;padding:.4rem .5rem}
+.deptpage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px;align-items:start}
+.deptpage .chat{max-height:calc(100vh - 330px);min-height:320px}
+@media (max-width:1000px){.deptpage{grid-template-columns:minmax(0,1fr)}.deptpage .convo{order:-1}}
+.clickable{cursor:pointer}.clickable:hover{border-color:var(--muted)}
+.emb{width:28px;height:28px;object-fit:contain;flex:0 0 auto}.emb.big{width:72px;height:72px}.emb.av{width:18px;height:18px;vertical-align:-4px}
+.detail{padding:.8rem 1rem;border-bottom:1px solid var(--line);overflow-y:auto;max-height:55vh}
+.detail .t{font-weight:600;font-size:15px;margin-bottom:.3rem}.detail .meta{display:flex;flex-wrap:wrap;gap:.3rem;margin:.35rem 0}
+.chk{display:inline-flex;align-items:center;gap:.3rem;font-size:12px;color:var(--muted)}.chk input{width:auto}
+@media (max-width:1000px){.pipeline{grid-template-columns:repeat(3,minmax(0,1fr))}.col:nth-child(3n){border-right:0}
+  .col{border-bottom:1px solid var(--line)}.grid2,.rel-foot,.docs{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){html,body{overflow-x:hidden}.pipeline{grid-template-columns:minmax(0,1fr)}
+  .card,.issue,.ask,.prop,.msg,.banner,.dept,.sig span{overflow-wrap:anywhere}.chip{white-space:normal}
+  .grid2,.rel-foot,.docs{grid-template-columns:minmax(0,1fr)}.prop dl{grid-template-columns:minmax(0,1fr)}.prop dt{margin-top:.3rem}
+  .ev{grid-template-columns:40px minmax(0,1fr)}.col{border-right:0}.col.empty-col{display:none}.meter .track{width:56px}
+  .bar{gap:.4rem .5rem;padding:.5rem 12px}.bar .hide-m{display:none}.brand{font-size:15px}
+  main{padding:12px}.rel-head{padding:.7rem .75rem}.progress{flex-basis:100%;order:9}.rel-foot{padding:.7rem .75rem}
+  .budget .modes{grid-template-columns:1fr}.drawer{width:100vw}.msg{max-width:94%}
+  .composer{position:sticky;bottom:0;background:var(--panel)}.depts{grid-template-columns:1fr}
+  .doclist{display:flex;gap:.3rem;overflow-x:auto;white-space:nowrap}.doclist button{display:inline-block;width:auto}
+  .doclist>div{display:none}table.list td,table.list th{padding:.3rem .3rem}
+  .ev{grid-template-columns:44px minmax(0,1fr)}.ev .k{grid-column:2}.ev .d{grid-column:2}.chat{max-height:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar" id="bar"><span class="brand">Guildery</span><span class="muted">chargement…</span></div>
+  <nav class="tabs" id="tabs"></nav>
+</header>
+<main id="main"></main>
+<script>
+"use strict";
+const TABS = [["releases","Releases"],["decisions","Décisions"],["departments","Départements"],["chat","Conversation"],["activity","Activité"],["journal","Journal"],["demos","Démos"]];
+const STAGES = [
+  ["todo","À construire","Issues du milestone sans PR"],
+  ["building","En construction","Builder en cours ou brouillon"],
+  ["review","Revue Guildery","Commits pas encore revus"],
+  ["fixes","Corrections","Revue « needs fixes »"],
+  ["ready","Pour toi","Revue OK, rien poussé depuis"],
+  ["merged","Intégrées","Dans la branche release"],
+];
+let S = null, tab = location.hash.slice(1) || "releases", doc = null, docText = "", live = false;
+let thread = null, budgetOpen = false;   // thread: {id, to, title}
+const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); localStorage.setItem(k, JSON.stringify(v)); } catch { return null; } };
+const collapsed = store("collapsed") || {};
+const drafts = {}, opened = {}, choice = {}, busy = {};
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const md = s => {
+  if (window.marked && window.DOMPurify) return DOMPurify.sanitize(marked.parse(String(s ?? ""), {breaks: true}));
+  return "<p>" + esc(s).replace(/\n/g, "<br>") + "</p>";
+};
+const linkify = (s, repo) => esc(s).replace(/#(\d{3,5})\b/g, `<a href="https://github.com/${repo}/issues/$1" target="_blank">#$1</a>`);
+const t = iso => { if (!iso) return ""; const d = new Date(iso); return isNaN(d) ? "" : d; };
+const hm = iso => { const d = t(iso); return d ? d.toLocaleTimeString("fr-FR", {hour:"2-digit", minute:"2-digit", timeZone:"Europe/Paris"}) : ""; };
+const dayhm = iso => { const d = t(iso); if (!d) return ""; const today = new Date().toDateString() === d.toDateString();
+  return today ? hm(iso) : d.toLocaleString("fr-FR", {weekday:"short", day:"numeric", hour:"2-digit", minute:"2-digit", timeZone:"Europe/Paris"}); };
+const ago = iso => { const d = t(iso); if (!d) return ""; const m = Math.round((Date.now() - d) / 60000);
+  return m < 1 ? "à l'instant" : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m/60)} h` : `il y a ${Math.round(m/1440)} j`; };
+const usd = n => n == null ? "" : "$" + Number(n).toFixed(n < 10 ? 2 : 0);
+const dur = (a, b) => { const x = t(a), y = b ? t(b) : new Date(); if (!x || !y) return ""; const m = Math.round((y - x) / 60000);
+  return m < 60 ? `${m} min` : `${Math.floor(m/60)} h ${String(m%60).padStart(2,"0")}`; };
+
+async function post(path, body) {
+  const r = await fetch(path, {method:"POST", headers:{"Content-Type":"application/json","X-Guildery":"1"}, body:JSON.stringify(body)});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+async function send(key, path, body, after) {
+  if (busy[key]) return;
+  busy[key] = true; render();
+  try { await post(path, body); after && after(); }
+  catch (e) { alert(e.message); }
+  finally { busy[key] = false; render(); }
+}
+
+// ------------------------------------------------------------- derived state
+
+function sessionsFor(nums) {
+  const set = new Set(nums.map(String));
+  return (S.running || []).filter(s => { const m = /^(build|review|fix)-(\d+)/.exec(s.role || ""); return m && set.has(m[2]); });
+}
+function prStage(pr) {
+  if (pr.state === "MERGED") return ["merged", "intégrée " + dayhm(pr.merged)];
+  const runs = sessionsFor([pr.number, ...(pr.issues || [])]);
+  const b = runs.find(s => s.role.startsWith("build") || s.role.startsWith("fix"));
+  if (b) return ["building", `builder en cours depuis ${dur(b.started_at)}`];
+  const r = runs.find(s => s.role.startsWith("review"));
+  if (r) return ["review", `revue en cours depuis ${dur(r.started_at)}`];
+  if (pr.draft) return ["building", "brouillon"];
+  const rev = pr.review;
+  if (!rev) return ["review", "jamais revue par la Guildery"];
+  if (pr.last_commit && t(pr.last_commit) > t(rev.at)) return ["review", `commits poussés ${ago(pr.last_commit)}, pas encore revus`];
+  if (rev.needs_fixes) return ["fixes", `revue du ${dayhm(rev.at)} : corrections demandées`];
+  return ["ready", `revue OK ${ago(rev.at)}`];
+}
+function relAsks(rel) {
+  const nums = new Set([...rel.prs.flatMap(p => [p.number, ...(p.issues || [])]), ...rel.issues.map(i => i.number)].map(String));
+  return (S.asks.open || []).filter(a => {
+    if (a.raw.includes(rel.version)) return true;
+    return [...a.raw.matchAll(/#(\d{3,5})/g)].some(m => nums.has(m[1]));
+  });
+}
+function counts() {
+  const rels = S.releases || [];
+  let ready = 0;
+  rels.forEach(r => r.prs.forEach(p => { if (prStage(p)[0] === "ready" && !S.verdicts[p.number]) ready++; }));
+  const asks = (S.asks.open || []).filter(a => !a.reply).length;
+  const props = (S.proposals || []).filter(p => !p.reply && !p.expired).length;
+  const chat = (S.messages || []).filter(m => m.who === "guildery").filter(m => t(m.at) > t(lastSeenChat())).length;
+  return {releases: ready, decisions: asks + props, chat};
+}
+function lastSeenChat() {
+  try { let v = localStorage.getItem("chatSeen"); if (!v) { v = new Date().toISOString(); localStorage.setItem("chatSeen", v); } return v; }
+  catch { return new Date().toISOString(); }
+}
+function markChatSeen() { try { localStorage.setItem("chatSeen", new Date().toISOString()); } catch {} }
+
+// ------------------------------------------------------------- header
+
+function renderBar() {
+  const q = S.quota || {}, w = q.week || {}, f = q.five_hour || {};
+  const meter = (label, pct, title, mark) => {
+    const cls = pct >= 90 ? "red" : pct >= 70 ? "hot" : "";
+    return `<span class="meter" title="${esc(title)}">${label}<span class="track"><span class="fill ${cls}" style="width:${Math.min(100, pct || 0)}%"></span>${mark != null ? `<span class="mark" style="left:${mark}%"></span>` : ""}</span>${pct == null ? "?" : Math.round(pct) + "%"}</span>`;
+  };
+  const allowed = (/(\d+)% allowed/.exec(q.pace || "") || [])[1];
+  const g = S.governor;
+  const gov = g.running ? `<span class="chip acc"><span class="dot live"></span>gouverneur au travail</span>`
+    : g.inbox ? `<span class="chip warn">${g.inbox} message${g.inbox > 1 ? "s" : ""} en attente</span>`
+    : `<span class="chip">gouverneur au repos <button class="talk" style="padding:0 .1rem" title="Réveiller le gouverneur maintenant : il fait un tour de drive" onclick="wakeGov()">⏰ réveiller</button></span>`;
+  const workers = (S.running || []).filter(s => /^(build|review|fix)-/.test(s.role)).length;
+  document.getElementById("bar").innerHTML = `
+    <span class="brand"><img src="/logo.png" alt="" onerror="this.remove()">Guildery</span>
+    ${S.paused.on ? `<span class="chip bad"><span class="dot"></span>en pause</span>` : `<span class="chip ok"><span class="dot ${live ? "live" : ""}"></span>actif</span>`}
+    ${gov}
+    <span class="chip hide-m" title="sessions builder/reviewer en cours, plafond du drive">${workers}/${esc(S.max_workers)} chantiers</span>
+    <button class="talk" style="padding:0" onclick="budgetOpen=!budgetOpen;render()" title="Consignes de budget">${meter("semaine", w.utilization, (q.pace || "") + (w.resets_at ? " · remise à zéro " + dayhm(w.resets_at) : ""), allowed ? Math.min(100, +allowed) : null)}
+    ${meter("5 h", f.utilization, f.resets_at ? "fenêtre de 5 h, remise à zéro " + hm(f.resets_at) : "")}</button>
+    <span class="chip hide-m" title="coût des sessions démarrées aujourd'hui">${usd(S.cost_today)} aujourd'hui</span>
+    ${budgetChip()}
+    <span class="spacer"></span>
+    <span class="small muted hide-m" title="dernière mise à jour">${live ? "en direct" : "hors ligne"} · ${hm(S.now)}</span>
+    <button class="${S.paused.on ? "primary" : "danger"} small" onclick="togglePause()">${S.paused.on ? "Reprendre" : "Pause"}</button>`;
+  const c = counts();
+  document.getElementById("tabs").innerHTML = TABS.map(([k, l]) =>
+    `<button class="${tab === k || (k === "departments" && tab.startsWith("dept/")) ? "on" : ""}" onclick="go('${k}')">${l}${c[k] ? `<span class="n">${c[k]}</span>` : ""}</button>`).join("");
+}
+function wakeGov() {
+  if (S.paused.on) return alert("La Guildery est en pause : clique d'abord sur Reprendre.");
+  send("wake", "/api/wake", {});
+}
+function togglePause() {
+  const on = !S.paused.on;
+  if (on && !confirm("Mettre la Guildery en pause ? Rien de nouveau ne démarre (les sessions en cours continuent).")) return;
+  send("pause", "/api/pause", {on});
+}
+function go(k) { tab = k; location.hash = k; if (k === "chat") markChatSeen(); render(); window.scrollTo(0, 0); }
+
+// ------------------------------------------------------------- releases
+
+function verdictBox(pr, rel) {
+  const v = S.verdicts[pr.number];
+  const key = "pr" + pr.number, sel = choice[key];
+  const labels = {approve: "Bon pour la release", changes: "Changements…", question: "Question…", hold: "En attente"};
+  if (v && !sel) {
+    return `<div class="sent ${v.handled ? "muted" : ""}">→ ${esc(labels[v.verdict] || v.verdict).replace("…", "")} · ${dayhm(v.at)} ${v.handled ? "(transmis au gouverneur)" : "(en attente du gouverneur)"}
+      <button class="small" onclick="choice['${key}']='approve';render()">changer</button></div>`;
+  }
+  const btn = (k) => `<button class="small ${sel === k ? "sel" : ""}" onclick="choice['${key}']=${sel === k ? "null" : `'${k}'`};render()">${labels[k]}</button>`;
+  return `<div class="acts">${["approve", "changes", "question", "hold"].map(btn).join("")}</div>
+    ${sel ? `<div class="form">
+      <textarea data-draft="${key}" placeholder="${sel === "approve" || sel === "hold" ? "Note (facultative)" : "Ta note (requise)"}"></textarea>
+      <div><button class="primary small" ${busy[key] ? "disabled" : ""} onclick="sendVerdict(${pr.number},'${esc(rel.version)}')">Envoyer</button>
+      <button class="small" onclick="choice['${key}']=null;render()">annuler</button></div></div>` : ""}`;
+}
+function sendVerdict(n, version) {
+  const key = "pr" + n;
+  send(key, "/api/pr", {pr: n, verdict: choice[key], note: drafts[key] || "", release: version},
+       () => { delete drafts[key]; choice[key] = null; });
+}
+function prCard(pr, rel) {
+  const [st, why] = prStage(pr);
+  const ci = {failing: `<span class="chip bad" title="${esc((pr.ci_failing || []).join(", "))}">CI rouge</span>`,
+              pending: `<span class="chip warn">CI en cours</span>`, ok: `<span class="chip ok">CI ok</span>`}[pr.ci] || "";
+  const runs = sessionsFor([pr.number, ...(pr.issues || [])]);
+  const k = "pr-d-" + pr.number;
+  const issues = (pr.issues || []).map(n => `<a href="https://github.com/${S.repo}/issues/${n}" target="_blank">#${n}</a>`).join(" ");
+  return `<div class="card clickable" ${cardClick({id: "pr-" + pr.number, to: "governor", title: "PR #" + pr.number})}>
+    <div class="t"><a href="${esc(pr.url)}" target="_blank">#${pr.number}</a> ${esc(pr.title)} ${talk("pr-" + pr.number, "governor", "PR #" + pr.number)}</div>
+    <div class="meta"><span class="chip" title="lignes ajoutées / supprimées">+${pr.additions} −${pr.deletions}</span>${ci}
+      ${runs.map(s => `<span class="chip acc" title="${esc(s.id)}"><span class="dot live"></span>${esc(s.role)} · ${esc(s.model)}</span>`).join("")}
+      ${issues ? `<span class="small muted">${issues}</span>` : ""}</div>
+    <div class="why">${esc(why)}</div>
+    ${st === "ready" || S.verdicts[pr.number] || choice["pr" + pr.number] ? verdictBox(pr, rel) : ""}
+    ${st !== "merged" ? `<details data-open="${k}" ${opened[k] ? "open" : ""}><summary>détails${st !== "ready" ? " · verdict" : ""}</summary>
+      ${pr.tldr ? `<div class="small" style="margin-top:.3rem"><b>TL;DR</b> ${esc(pr.tldr)}</div>` : `<div class="small muted">Pas de TL;DR.</div>`}
+      ${pr.size ? `<div class="small muted" style="margin-top:.2rem">${esc(pr.size)}</div>` : ""}
+      ${pr.review ? `<div class="small" style="margin-top:.2rem"><a href="${esc(pr.review.url)}" target="_blank">Revue Guildery</a> · ${esc(pr.review.verdict)}</div>` : ""}
+      ${st !== "ready" && !S.verdicts[pr.number] && !choice["pr" + pr.number] ? verdictBox(pr, rel) : ""}
+    </details>` : ""}
+  </div>`;
+}
+function renderReleases() {
+  if (!S.releases) return `<div class="panel" style="padding:1rem">${S.gh_error ? `<div class="banner bad">GitHub : ${esc(S.gh_error)}</div>` : "Lecture de GitHub…"}</div>`;
+  const head = S.gh_error ? `<div class="banner warn">GitHub ne répond pas (${esc(S.gh_error)}). Données du ${dayhm(S.gh_at)}.</div>` : "";
+  if (!S.releases.length) return head + `<div class="panel" style="padding:1rem" class="empty">Aucune branche release ouverte.</div>`;
+  return head + S.releases.map(rel => {
+    const stack = (S.stacks || []).find(s => s.branch === rel.branch);
+    const cols = Object.fromEntries(STAGES.map(([k]) => [k, []]));
+    rel.prs.forEach(p => cols[prStage(p)[0]].push(p));
+    const covered = new Set(rel.prs.flatMap(p => p.issues || []));
+    const todo = rel.issues.filter(i => i.state === "OPEN" && !covered.has(i.number));
+    const ms = rel.milestone;
+    const n = rel.prs.length || 1;
+    const seg = (k, color) => `<i style="width:${cols[k].length / n * 100}%;background:var(${color})"></i>`;
+    const asks = relAsks(rel);
+    const shipped = rel.prs.length && !rel.prs.some(p => p.state === "OPEN") && !todo.length;
+    const stackChip = stack ? `<span class="chip ${stack.status === "up" ? "ok" : stack.status === "building" ? "warn" : "bad"}" title="${esc(stack.detail)}">stack ${esc(stack.status)} · ${dayhm(stack.at)}</span>
+      ${S.portal && (stack.status === "up" || stack.deployed) ? `<a href="${esc(S.portal)}" target="_blank">tester →</a>` : ""}` : `<span class="chip">pas de stack</span>`;
+    const current = rel.branch === S.release_branch ? `<span class="chip vio" title="RELEASE_BRANCH de guildery.conf : la base par défaut de bin/build">en construction par défaut</span>` : "";
+    const ship = rel.to_main ? `<a class="chip acc" href="${esc(rel.to_main.url)}" target="_blank">PR vers main #${rel.to_main.number}</a>`
+      : shipped ? `<span class="chip ok">complète : à toi de merger ${esc(rel.branch)} → main</span>` : "";
+    const shut = collapsed[rel.branch] ?? false;
+    const forYou = cols.ready.filter(p => !S.verdicts[p.number]).length;
+    return `<section class="panel release ${shut ? "closed" : ""}">
+      <div class="rel-head">
+        <h2><button onclick="toggleRel('${esc(rel.branch)}')" aria-expanded="${!shut}"><span class="caret">▼</span> ${esc(rel.version)}</button></h2><code class="hide-m">${esc(rel.branch)}</code>${current}
+        ${shut && forYou ? `<span class="chip acc">${forYou} pour toi</span>` : ""}${shut && asks.length ? `<span class="chip warn">${asks.length} décision${asks.length > 1 ? "s" : ""}</span>` : ""}
+        <span class="progress" title="${cols.merged.length} intégrées · ${cols.ready.length} pour toi · ${cols.fixes.length} en correction · ${cols.review.length + cols.building.length} en cours">
+          ${seg("merged", "--ok")}${seg("ready", "--accent")}${seg("fixes", "--warn")}${seg("review", "--violet")}${seg("building", "--muted")}</span>
+        <span class="small muted">${cols.merged.length}/${rel.prs.length} PRs intégrées${ms ? ` · milestone <a href="${esc(ms.url)}" target="_blank">${esc(ms.title)}</a> ${ms.closed}/${ms.open + ms.closed} issues fermées` : " · pas de milestone"}</span>
+        <span class="spacer"></span>${ship} ${stackChip} ${talk("release-" + rel.version, "governor", "Release " + rel.version)}
+      </div>
+      <div class="pipeline">${STAGES.map(([k, label, hint]) => {
+        const items = k === "todo" ? todo.map(i => `<div class="issue clickable" ${cardClick({id: "issue-" + i.number, to: "governor", title: "Issue #" + i.number})}><a href="${esc(i.url)}" target="_blank">#${i.number}</a> ${esc(i.title)} ${talk("issue-" + i.number, "governor", "Issue #" + i.number)}
+            ${(i.labels || []).slice(0, 2).map(l => `<span class="chip">${esc(l.name)}</span>`).join(" ")}</div>`)
+          : cols[k].sort((a, b) => (b.merged || b.updated || "").localeCompare(a.merged || a.updated || "")).map(p => prCard(p, rel));
+        const shown = k === "merged" && !opened["m" + rel.branch] ? items.slice(0, 4) : items;
+        return `<div class="col ${k === "ready" ? "you" : ""} ${items.length ? "" : "empty-col"}"><h3 title="${esc(hint)}"><span>${label}</span><span>${items.length || ""}</span></h3>
+          ${shown.join("") || `<div class="empty">—</div>`}
+          ${shown.length < items.length ? `<button class="small" onclick="opened['m${esc(rel.branch)}']=1;render()">+ ${items.length - shown.length} autres</button>` : ""}</div>`;
+      }).join("")}</div>
+      <div class="rel-foot">
+        <div><h2 class="sec">Décisions liées ${asks.length ? `<span class="chip warn">${asks.length}</span>` : ""}</h2>
+          ${asks.map(askCard).join("") || `<div class="empty">Aucune ask ouverte ne mentionne cette release.</div>`}</div>
+        <div><h2 class="sec">Message sur ${esc(rel.version)}</h2>
+          <div class="form"><textarea data-draft="rel-${esc(rel.version)}" placeholder="Direction, priorité, retour de test… (le gouverneur le reçoit avec la release en contexte)"></textarea>
+          <div><button class="primary small" ${busy["rel-" + rel.version] ? "disabled" : ""} onclick="sendRelease('${esc(rel.version)}')">Envoyer</button></div></div></div>
+      </div></section>`;
+  }).join("") + `<p class="small muted">GitHub lu ${dayhm(S.gh_at)} · <button class="small" onclick="post('/api/refresh',{})">relire</button></p>`;
+}
+function toggleRel(b) { collapsed[b] = !(collapsed[b] ?? false); store("collapsed", collapsed); render(); }
+function sendRelease(v) {
+  const key = "rel-" + v, text = (drafts[key] || "").trim();
+  if (!text) return;
+  send(key, "/api/message", {text: `[Release ${v}] ${text}`, release: v}, () => delete drafts[key]);
+}
+
+// ------------------------------------------------------------- decisions
+
+function askCard(a) {
+  const key = "ask" + a.key, sel = choice[key];
+  if (a.reply && !sel) {
+    return `<div class="ask"><div class="small muted">${esc(a.date)}</div><div class="q">${linkify(a.question, S.repo)}</div>
+      <div class="sent">→ réponse envoyée ${dayhm(a.reply.at)} ${a.reply.handled ? "· transmise, le gouverneur va cocher l'ask" : "· en attente du gouverneur"}
+      <button class="small" onclick="choice['${key}']='other';render()">répondre à nouveau</button></div></div>`;
+  }
+  const opts = a.options.map(o => `<button class="${sel === o.key ? "sel" : ""}" onclick="choice['${key}']=${sel === o.key ? "null" : `'${o.key}'`};render()"><b>${esc(o.key)}</b> ${linkify(o.label, S.repo)}</button>`).join("");
+  return `<div class="ask clickable" ${cardClick({id: "ask-" + a.key, to: "governor", title: "Ask du " + a.date})}><div class="small muted">${esc(a.date)} · ${ago(a.date + "T12:00:00")} ${talk("ask-" + a.key, "governor", "Ask du " + a.date)}</div>
+    <div class="q">${linkify(a.question || a.raw, S.repo)}</div>
+    ${a.context ? `<div class="ctx">${linkify(a.context, S.repo)}</div>` : ""}
+    <div class="opts">${opts}
+      <button class="${sel === "other" ? "sel" : ""}" onclick="choice['${key}']=${sel === "other" ? "null" : "'other'"};render()">Autre / recadrer</button>
+      <button class="${sel === "later" ? "sel" : ""}" onclick="choice['${key}']=${sel === "later" ? "null" : "'later'"};render()">Pas maintenant</button></div>
+    ${sel ? `<div class="form"><textarea data-draft="${key}" placeholder="${sel === "other" ? "Ta réponse (requise)" : "Note (facultative)"}"></textarea>
+      <div><button class="primary small" ${busy[key] ? "disabled" : ""} onclick="sendAsk('${a.key}')">Envoyer</button>
+      <button class="small" onclick="choice['${key}']=null;render()">annuler</button></div></div>` : ""}</div>`;
+}
+function sendAsk(k) {
+  const key = "ask" + k;
+  send(key, "/api/ask", {key: k, choice: choice[key], note: drafts[key] || ""}, () => { delete drafts[key]; choice[key] = null; });
+}
+function propCard(p) {
+  const key = "prop" + p.id, sel = choice[key];
+  const labels = {go: "Go", later: "Pas maintenant", reframe: "Recadrer…", close: "Fermer"};
+  const status = p.reply ? `<div class="sent">→ ${esc((labels[p.reply.answer] || p.reply.answer).replace("…", ""))} · ${dayhm(p.reply.at)} ${p.reply.handled ? "(transmis)" : "(en attente du gouverneur)"}</div>`
+    : p.expired ? `<div class="sent muted">Expirée sans réponse : la rétro suivante la réinstruira si elle est toujours fondée.</div>` : "";
+  return `<div class="prop clickable" ${cardClick({id: "proposal-" + p.id, to: "ops", title: "Proposition " + p.id})}><div class="small muted">${esc(p.id)} · semaine du ${esc(p.week)} · taille ${esc(p.size || "?")} ${talk("proposal-" + p.id, "ops", "Proposition " + p.id)}</div>
+    <div class="t">${esc(p.title)}</div>
+    <dl><dt>Problème</dt><dd>${linkify(p.problem, S.repo)}</dd>
+      <dt>Changement</dt><dd>${linkify(p.change, S.repo)} ${(p.files || []).map(f => `<code>${esc(f)}</code>`).join(" ")}</dd>
+      <dt>Effet attendu</dt><dd>${esc(p.expected_effect)}</dd><dt>Risque</dt><dd>${esc(p.risk)}</dd></dl>
+    ${(p.evidence || []).length ? `<details data-open="${key}" ${opened[key] ? "open" : ""}><summary class="small muted">preuves (${p.evidence.length})</summary>
+      <ul class="small">${p.evidence.map(e => `<li>${linkify(e, S.repo)}</li>`).join("")}</ul></details>` : ""}
+    ${status}
+    ${!p.reply || sel ? `<div class="opts">${Object.entries(labels).map(([k, l]) => `<button class="${sel === k ? "sel" : ""}" onclick="choice['${key}']=${sel === k ? "null" : `'${k}'`};render()">${l}</button>`).join("")}</div>` : `<button class="small" onclick="choice['${key}']='go';render()">changer</button>`}
+    ${sel ? `<div class="form"><textarea data-draft="${key}" placeholder="${sel === "reframe" ? "Comment la recadrer (requis)" : "Note (facultative)"}"></textarea>
+      <div><button class="primary small" ${busy[key] ? "disabled" : ""} onclick="sendProp('${esc(p.id)}')">Envoyer</button>
+      <button class="small" onclick="choice['${key}']=null;render()">annuler</button></div></div>` : ""}</div>`;
+}
+function sendProp(id) {
+  const key = "prop" + id;
+  send(key, "/api/proposal", {id, answer: choice[key], note: drafts[key] || ""}, () => { delete drafts[key]; choice[key] = null; });
+}
+function renderDecisions() {
+  const open = S.asks.open || [];
+  const waiting = open.filter(a => !a.reply), sent = open.filter(a => a.reply);
+  const props = S.proposals || [];
+  return `<div class="grid2">
+    <div><h2 class="sec">Asks ouvertes (${open.length})</h2>
+      ${waiting.map(askCard).join("") || `<div class="empty">Rien n'attend ta décision.</div>`}
+      ${sent.length ? `<h2 class="sec" style="margin-top:1rem">Répondues, pas encore cochées</h2>${sent.map(askCard).join("")}` : ""}
+      <details data-open="closed-asks" ${opened["closed-asks"] ? "open" : ""} style="margin-top:1rem"><summary class="muted">Dernières asks fermées</summary>
+        ${(S.asks.closed || []).map(a => `<div class="small" style="padding:.35rem 0;border-bottom:1px solid var(--line)">${linkify(a.raw, S.repo)}</div>`).join("")}</details>
+    </div>
+    <div><h2 class="sec">Améliorations proposées</h2>
+      <p class="small muted">La rétro du jeudi soir lit le journal de la semaine et propose de petits changements à la Guildery elle-même (prompts, scripts, réglages). Un Go est appliqué par le gouverneur. Une proposition expire au bout de 7 jours.</p>
+      ${props.map(propCard).join("") || `<div class="empty">Pas encore de rétro hebdomadaire (première le jeudi soir, ou <code>bin/compact weekly</code>).</div>`}
+    </div></div>`;
+}
+
+// ------------------------------------------------------------- conversation
+
+function renderChat() {
+  const msgs = S.messages || [];
+  const byId = Object.fromEntries(msgs.filter(m => m.message_id).map(m => [m.message_id, m]));
+  return `<div class="panel">
+    <div class="chat" id="chat">${msgs.map(m => {
+      const parent = m.reply_to && byId[m.reply_to];
+      const tags = [m.via && `<span class="chip">${esc(m.via)}</span>`,
+        m.who === "director" && !m.handled && `<span class="chip warn">pas encore lu par le gouverneur</span>`,
+        m.who === "guildery" && !m.handled && `<span class="chip">pas encore posté sur Discord</span>`,
+        m.ask && `<span class="chip vio">réponse à une ask</span>`, m.pr && `<span class="chip vio">PR #${esc(m.pr)}</span>`,
+        m.proposal && `<span class="chip vio">proposition ${esc(m.proposal)}</span>`].filter(Boolean).join("");
+      return `<div class="msg ${m.who}"><div class="h"><b>${m.who === "director" ? "Toi" : "Guildery"}</b>${dayhm(m.at)}${tags}
+        ${parent ? `<span>↳ ${esc(parent.body.slice(0, 60))}…</span>` : ""}</div><div class="md">${md(m.body)}</div></div>`;
+    }).join("") || `<div class="empty">Pas encore de message.</div>`}
+    ${S.governor.running ? `<div class="msg"><div class="h"><span class="dot live"></span> le gouverneur rédige…</div></div>` : ""}</div>
+    <div class="composer"><textarea data-draft="chat" placeholder="Écris au gouverneur (Ctrl+Entrée pour envoyer). PAUSE et RESUME passent par le bouton en haut."
+      onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter')sendChat()"></textarea>
+      <button class="primary" ${busy.chat ? "disabled" : ""} onclick="sendChat()">Envoyer</button></div></div>
+    <p class="small muted">Les messages Discord et ceux de la console arrivent au même endroit (bridge/inbox) : c'est une seule conversation, et les réponses partent aussi sur Discord. Les discussions privées (💬 sur une carte, un département) restent dans la console.</p>`;
+}
+function sendChat() {
+  const text = (drafts.chat || "").trim();
+  if (!text) return;
+  send("chat", "/api/message", {text}, () => delete drafts.chat);
+}
+
+// ------------------------------------------------------------- activity
+
+const EV = {
+  "session.start": ["▶", "démarre"], "session.end": ["■", "termine"], "message.director": ["✉", "toi"],
+  "message.guildery": ["✉", "Guildery"], "mail.governor": ["✉", "courrier interne"], "handled.director": ["✓", "lu"],
+  "handled.guildery": ["✓", "posté"], "handled.governor": ["✓", "traité"],
+  "tick.wake": ["⏰", "réveil du gouverneur"], "tick.hold": ["⏸", "attente quota"], "tick.error": ["⚠", "erreur"],
+  "pr.opened": ["⇡", "PR ouverte"], "pr.pushed": ["⇡", "commits poussés"], "pr.reviewed": ["✎", "revue Guildery"],
+  "pr.merged": ["⇣", "PR intégrée"], "pr.closed": ["✕", "PR fermée"], "ask.open": ["?", "ask ouverte"],
+  "ask.closed": ["✓", "ask fermée"], "pause.on": ["⏸", "pause"], "pause.off": ["▶", "reprise"], "quota.sample": ["%", "quota"],
+};
+function evText(e) {
+  switch (e.kind) {
+    case "session.start": return `<b>${esc(e.role)}</b> <span class="muted">${esc(e.model)} · ${esc(e.id)}</span>`;
+    case "session.end": return `<b>${esc(e.role)}</b> ${esc(e.status)} · ${usd(e.cost_usd)} · ${e.duration_s ? Math.round(e.duration_s / 60) + " min" : ""} <span class="muted">${esc((e.result || "").slice(0, 140))}</span>`;
+    case "tick.wake": return `${esc(e.reason)} · ${esc(e.model)}`;
+    case "pr.reviewed": return `#${e.pr} → ${esc(e.verdict)}`;
+    case "quota.sample": return `semaine ${e.week_pct}% · 5 h ${e.five_hour_pct}%`;
+    default: return linkify(e.title || e.excerpt || e.text || e.detail || e.stack || e.from || e.file || "", S.repo) + (e.pr && !e.title ? ` #${e.pr}` : "");
+  }
+}
+let evFilter = "all";
+function renderActivity() {
+  const run = S.running || [];
+  const groups = {all: () => true, sessions: e => e.kind.startsWith("session"), prs: e => e.kind.startsWith("pr."),
+    bridge: e => /^(message|mail|handled|ask)/.test(e.kind), loop: e => /^(tick|pause|quota|stack)/.test(e.kind)};
+  const evs = (S.events || []).filter(groups[evFilter]).slice().reverse();
+  return `<div class="grid2"><div>
+    <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">En cours (${run.length})</h2>
+      ${run.length ? `<table class="list"><tr><th>Rôle</th><th>Modèle</th><th>Depuis</th><th>Dossier</th></tr>${run.map(s =>
+        `<tr><td><b>${esc(s.role)}</b><div class="small muted">${esc(s.id.slice(0, 8))}</div></td><td>${esc(s.model)}</td><td>${dur(s.started_at)}</td>
+          <td class="small muted">${esc((s.cwd || "").split("/").slice(-1)[0])}</td></tr>`).join("")}</table>` : `<div class="empty">Aucune session en cours.</div>`}</section>
+    <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Sessions récentes</h2>
+      <table class="list"><tr><th>Rôle</th><th>Statut</th><th class="right">Coût</th><th>Durée</th></tr>${(S.sessions || []).slice(0, 30).map(s => {
+        const k = "s" + s.id;
+        return `<tr><td><b>${esc(s.role)}</b> <span class="small muted">${esc(s.model)} · ${dayhm(s.started_at)}</span>
+          ${s.result ? `<details data-open="${k}" ${opened[k] ? "open" : ""}><summary class="small muted">résultat</summary><div class="md small">${md(s.result)}</div></details>` : ""}</td>
+          <td><span class="chip ${s.status === "done" ? "ok" : s.status === "failed" || s.status === "lost" ? "bad" : ""}">${esc(s.status)}</span></td>
+          <td class="right">${usd(s.cost_usd)}</td><td class="small">${dur(s.started_at, s.ended_at)}</td></tr>`;
+      }).join("")}</table></section>
+    <section class="panel" style="padding:1rem"><h2 class="sec">Battement (tick.log)</h2>
+      <pre class="small" style="white-space:pre-wrap;margin:0">${esc((S.tick || []).join("\n"))}</pre></section>
+  </div><div>
+    <section class="panel" style="padding:1rem"><h2 class="sec">Journal des événements (aujourd'hui et hier)</h2>
+      <div class="opts" style="margin:0 0 .6rem">${Object.keys(groups).map(g => `<button class="small ${evFilter === g ? "sel" : ""}" onclick="evFilter='${g}';render()">${{all: "tout", sessions: "sessions", prs: "PRs", bridge: "échanges", loop: "boucle"}[g]}</button>`).join("")}</div>
+      ${evs.map(e => `<div class="ev"><span class="muted">${hm(e.ts)}</span><span class="k">${(EV[e.kind] || ["·"])[0]} ${esc((EV[e.kind] || [, e.kind])[1])}</span><span class="d">${evText(e)}</span></div>`).join("") || `<div class="empty">Rien d'enregistré.</div>`}
+      <p class="small muted">Écrit par <code>bin/observe</code> à chaque battement et à chaque changement vu par la console. Compacté chaque soir (revue du jour), puis chaque jeudi (rétro et propositions).</p></section>
+  </div></div>`;
+}
+
+// ------------------------------------------------------------- journal, demos
+
+async function openDoc(path) {
+  doc = path; docText = "chargement…"; render();
+  const r = await fetch("/api/doc?path=" + encodeURIComponent(path));
+  docText = r.ok ? (await r.json()).text : "Introuvable.";
+  render();
+}
+function renderJournal() {
+  const ds = S.docs || [];
+  if (!doc && ds.length) { const first = ds.find(d => d.kind === "daily") || ds.find(d => d.kind === "journal") || ds[0]; setTimeout(() => openDoc(first.path)); doc = first.path; }
+  const sec = (kind, label) => {
+    const items = ds.filter(d => d.kind === kind);
+    return `<div class="small muted" style="margin:.6rem 0 .2rem;text-transform:uppercase;font-size:11px">${label}</div>` +
+      (items.map(d => `<button class="${doc === d.path ? "on" : ""}" onclick="openDoc('${esc(d.path)}')">${esc(d.name)}</button>`).join("") || `<div class="empty">—</div>`);
+  };
+  return `<div class="docs"><div class="panel doclist" style="padding:.6rem">
+      ${sec("committee", "Comités de pilotage")}${sec("weekly", "Rétros hebdomadaires")}${sec("daily", "Revues du soir")}${sec("meeting", "Réunions")}${sec("journal", "Journal du gouverneur")}</div>
+    <article class="panel md" style="padding:1rem 1.3rem;min-width:0">${md(docText)}</article></div>`;
+}
+function renderDemos() {
+  const ds = S.demos || [];
+  return `<p class="small muted">Les fichiers de <code>bridge/review/</code>, servis ici directement : plus besoin de lien temporaire pour une vidéo ou une capture.</p>
+    <div class="demos">${ds.map(d => `<figure class="panel">
+      ${d.kind === "video" ? `<video src="/files/${esc(d.path)}" controls preload="metadata"></video>`
+        : d.kind === "image" ? `<a href="/files/${esc(d.path)}" target="_blank"><img src="/files/${esc(d.path)}" alt="${esc(d.name)}" loading="lazy"></a>`
+        : `<button class="small" onclick="go('journal');openDoc('${esc(d.path)}')">lire</button>`}
+      <figcaption class="small"><b>${esc(d.name)}</b> <span class="muted">${dayhm(d.mtime)}</span></figcaption></figure>`).join("") || `<div class="empty">Aucune démo.</div>`}</div>`;
+}
+
+// ------------------------------------------------------------- budget
+
+function budgetChip() {
+  const b = S.budget;
+  if (b && b.active) return `<button class="chip ${b.mode === "burn" ? "warn" : "acc"}" style="border:0" onclick="budgetOpen=!budgetOpen;render()">${b.mode === "burn" ? "🔥 tout consommer" : "🌙 économe"} → ${dayhm(b.until_local)}</button>`;
+  return `<button class="chip" style="border:0" onclick="budgetOpen=!budgetOpen;render()">budget</button>`;
+}
+function nextReset() {   // the weekly reset, else tonight 21:00 Paris
+  const r = S.quota.week && S.quota.week.resets_at;
+  const d = r ? new Date(r) : new Date();
+  const p = new Intl.DateTimeFormat("sv-SE", {timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"}).format(d);
+  return p.replace(" ", "T");
+}
+function parisToIso(local) {   // "YYYY-MM-DDTHH:MM" in Paris → ISO with offset
+  const guess = new Date(local + ":00Z");
+  const off = new Date(guess.toLocaleString("en-US", {timeZone: "Europe/Paris"})) - new Date(guess.toLocaleString("en-US", {timeZone: "UTC"}));
+  return new Date(guess - off).toISOString();
+}
+function renderBudget() {
+  const b = S.budget && S.budget.active ? S.budget : null;
+  const mode = choice.budget || (b ? b.mode : "normal");
+  if (drafts["budget-until"] == null) drafts["budget-until"] = b ? b.until_local.slice(0, 16) : nextReset();
+  const m = (k, title, txt) => `<button class="${mode === k ? "sel" : ""}" onclick="choice.budget='${k}';render()"><b>${title}</b><div class="small muted">${txt}</div></button>`;
+  return `<section class="panel budget"><div style="display:flex;gap:.5rem;align-items:center;margin-bottom:.6rem">
+      <h2 class="sec" style="margin:0;flex:1">Consigne de budget</h2><button class="small" onclick="budgetOpen=false;render()">fermer</button></div>
+    <p class="small muted" style="margin-top:0">${esc(S.quota.pace || "")}${b ? ` · en vigueur : <b>${esc(b.mode)}</b> jusqu'à ${dayhm(b.until_local)}${b.note ? " — " + esc(b.note) : ""}` : " · rythme normal"}</p>
+    <div class="modes">
+      ${m("burn", "🔥 Tout consommer", "Pas de rythme hebdo ni de réserve en journée, arrêt à 99 %, drive à chaque battement.")}
+      ${m("normal", "Rythme normal", "Les règles de guildery.conf : 1/7 par jour, réserve en heures de travail, arrêt à 95 %.")}
+      ${m("frugal", "🌙 Économe", "Plus de drive : la Guildery répond seulement. Plafond hebdo facultatif.")}
+    </div>
+    ${mode !== "normal" ? `<div class="row">
+      <label>Jusqu'à (Paris)<input type="datetime-local" data-draft="budget-until"></label>
+      ${mode === "burn" ? `<label>Chantiers en parallèle<input type="number" min="1" max="12" data-draft="budget-workers" placeholder="${esc(S.max_workers)}" style="width:6rem"></label>` : ""}
+      ${mode === "frugal" ? `<label>Plafond semaine (%)<input type="number" min="1" max="99" data-draft="budget-cap" placeholder="95" style="width:6rem"></label>` : ""}
+    </div>` : ""}
+    <div class="form"><textarea data-draft="budget-note" placeholder="Consigne pour le gouverneur (facultatif) : « pas de contrainte, on essaie de tout consommer jusqu'à 21h, priorité aux bugs de 1.3.12 »"></textarea>
+      <div><button class="primary" ${busy.budget ? "disabled" : ""} onclick="sendBudget()">Appliquer</button>
+      <span class="small muted">Appliqué tout de suite par la boucle (comme la pause) ; le gouverneur reçoit aussi la consigne. Expire seul à l'échéance.</span></div></div>
+  </section>`;
+}
+function sendBudget() {
+  const mode = choice.budget || (S.budget && S.budget.active ? S.budget.mode : "normal");
+  const body = {mode, note: drafts["budget-note"] || ""};
+  if (mode !== "normal") {
+    if (!drafts["budget-until"]) return alert("Choisis une échéance.");
+    body.until = parisToIso(drafts["budget-until"]);
+    body.max_workers = drafts["budget-workers"] || "";
+    body.week_cap_pct = drafts["budget-cap"] || "";
+  }
+  send("budget", "/api/budget", body, () => { delete drafts["budget-note"]; delete drafts["budget-until"]; choice.budget = null; budgetOpen = false; });
+}
+
+// ------------------------------------------------------------- clickable cards
+
+const emblem = (id, cls = "") => `<img class="emb ${cls}" src="/departments/${esc(id)}.png" alt="" onerror="this.remove()">`;
+function findPR(n) { for (const r of S.releases || []) { const p = r.prs.find(x => x.number === n); if (p) return [p, r]; } return [null, null]; }
+function findIssue(n) { for (const r of S.releases || []) { const i = r.issues.find(x => x.number === n); if (i) return [i, r]; } return [null, null]; }
+// A click on a card opens its detail + private thread, unless it hit a control.
+function openCard(ev, t) {
+  if (ev.target.closest("a,button,summary,details,textarea,input,label,select")) return;
+  openThread(t);
+}
+const cardClick = t => `onclick="openCard(event, ${esc(JSON.stringify(t))})"`;
+function renderDetail(t) {
+  const [kind, ref] = [t.id.split("-")[0], t.id.slice(t.id.indexOf("-") + 1)];
+  if (kind === "pr") {
+    const [pr, rel] = findPR(+ref);
+    if (!pr) return "";
+    const [st, why] = prStage(pr);
+    return `<div class="detail"><div class="t"><a href="${esc(pr.url)}" target="_blank">#${pr.number}</a> ${esc(pr.title)}</div>
+      <div class="meta"><span class="chip">${esc(rel.version)}</span><span class="chip">${esc(STAGES.find(x => x[0] === st)[1])}</span>
+        <span class="chip">+${pr.additions} −${pr.deletions}${pr.files ? ` · ${pr.files} fichiers` : ""}</span>
+        ${pr.ci === "failing" ? `<span class="chip bad">CI rouge : ${esc((pr.ci_failing || []).join(", "))}</span>` : pr.ci === "ok" ? `<span class="chip ok">CI ok</span>` : ""}
+        ${(pr.issues || []).map(n => `<a class="chip" href="https://github.com/${S.repo}/issues/${n}" target="_blank">#${n}</a>`).join("")}</div>
+      <div class="small muted">${esc(why)} · branche <code>${esc(pr.head)}</code></div>
+      ${pr.tldr ? `<p class="small"><b>TL;DR</b> ${esc(pr.tldr)}</p>` : `<p class="small muted">Pas de TL;DR dans la PR.</p>`}
+      ${pr.size ? `<div class="small muted">${esc(pr.size)}</div>` : ""}
+      ${pr.review ? `<p class="small"><a href="${esc(pr.review.url)}" target="_blank">Revue Guildery</a> du ${dayhm(pr.review.at)} · ${esc(pr.review.verdict)}</p>` : ""}
+      ${st !== "merged" ? verdictBox(pr, rel) : `<div class="small muted">Intégrée ${dayhm(pr.merged)}.</div>`}</div>`;
+  }
+  if (kind === "issue") {
+    const [i, rel] = findIssue(+ref);
+    if (!i) return "";
+    const bk = "build" + i.number;
+    return `<div class="detail"><div class="t"><a href="${esc(i.url)}" target="_blank">#${i.number}</a> ${esc(i.title)}</div>
+      <div class="meta"><span class="chip">${esc(rel.version)}</span><span class="chip">${esc(i.state === "OPEN" ? "ouverte" : "fermée")}</span>${(i.labels || []).map(l => `<span class="chip">${esc(l.name)}</span>`).join("")}</div>
+      <div class="small muted">Aucune PR ne la traite encore.</div>
+      <div class="acts" style="margin-top:.5rem"><button class="small primary" ${busy[bk] ? "disabled" : ""} onclick="send('${bk}','/api/message',{text:'Lance la construction de #${i.number} sur ${esc(rel.branch)} maintenant (bin/build), ou dis-moi ce qui bloque.', release:'${esc(rel.version)}'})">Lancer la construction</button></div></div>`;
+  }
+  if (kind === "ask") { const a = (S.asks.open || []).find(x => x.key === ref); return a ? `<div class="detail">${askCard(a)}</div>` : ""; }
+  if (kind === "proposal") { const p = (S.proposals || []).find(x => x.id === ref); return p ? `<div class="detail">${propCard(p)}</div>` : ""; }
+  if (kind === "release") {
+    const rel = (S.releases || []).find(r => r.version === ref);
+    if (!rel) return "";
+    const open = rel.prs.filter(p => p.state === "OPEN");
+    return `<div class="detail"><div class="t">Release ${esc(rel.version)}</div>
+      <div class="small">${rel.prs.length - open.length}/${rel.prs.length} PRs intégrées${rel.milestone ? ` · milestone ${rel.milestone.closed}/${rel.milestone.open + rel.milestone.closed}` : ""}${rel.to_main ? ` · <a href="${esc(rel.to_main.url)}" target="_blank">PR vers main #${rel.to_main.number}</a>` : ""}</div>
+      <ul class="small">${open.map(p => `<li><a href="#" onclick="event.preventDefault();openThread(${esc(JSON.stringify({id: "pr-" + p.number, to: "governor", title: "PR #" + p.number}))})">#${p.number}</a> ${esc(p.title)} — <span class="muted">${esc(prStage(p)[1])}</span></li>`).join("")}</ul></div>`;
+  }
+  return "";
+}
+
+// ------------------------------------------------------------- private threads
+
+function threadMsgs(id) { return (S.threads || []).filter(m => m.thread === id); }
+function talk(id, to, title) {
+  const n = threadMsgs(id).length;
+  return `<button class="talk" title="Discussion privée" onclick="openThread(${esc(JSON.stringify({id, to, title}))})">💬${n ? `<span class="n">${n}</span>` : ""}</button>`;
+}
+function openThread(t) { thread = t; render(); }
+function renderDrawer() {
+  if (!thread) return "";
+  const msgs = threadMsgs(thread.id);
+  const dept = (S.roster || []).find(d => d.id === thread.to);
+  const working = (S.running_roles || []).includes(thread.to === "committee" ? "committee" : dept ? "dept-" + dept.id : "governor");
+  const waiting = msgs.some(m => m.who === "director" && !m.handled);
+  const k = "th-" + thread.id;
+  return `<aside class="drawer"><div class="dh">${dept ? emblem(dept.id) : ""}<div style="flex:1"><h3>${esc(thread.title)}</h3>
+      <div class="small muted">Discussion privée avec ${dept ? esc(dept.name) : thread.to === "committee" ? "le comité" : "le gouverneur"} · reste dans la console, pas sur Discord</div></div>
+      <button class="small" onclick="thread=null;render()">fermer</button></div>
+    ${renderDetail(thread)}
+    <div class="chat" id="tchat">${msgs.map(m => `<div class="msg ${m.who}"><div class="h">${m.who !== "director" && dept ? emblem(dept.id, "av") : ""}<b>${m.who === "director" ? "Toi" : esc(m.from || "Guildery")}</b>${dayhm(m.at)}
+        ${m.who === "director" && !m.handled ? `<span class="chip warn">pas encore lu</span>` : ""}</div><div class="md">${md(m.body)}</div></div>`).join("")
+      || `<div class="empty">Pose ta question : la réponse s'appuie sur ${thread.id.startsWith("pr-") ? "la PR, sa revue et son code" : thread.id.startsWith("dept-") ? "ce que le département voit" : "cet élément"}.</div>`}
+      ${working && waiting ? `<div class="msg"><div class="h"><span class="dot live"></span> rédige…</div></div>` : waiting ? `<div class="small muted">Message reçu : la réponse arrive au prochain réveil (une à deux minutes).</div>` : ""}</div>
+    <div class="composer"><textarea data-draft="${k}" placeholder="Écris… (Ctrl+Entrée)" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter')sendThread()"></textarea>
+      <button class="primary" ${busy[k] ? "disabled" : ""} onclick="sendThread()">Envoyer</button></div></aside>`;
+}
+function sendThread() {
+  const k = "th-" + thread.id, text = (drafts[k] || "").trim();
+  if (!text) return;
+  const ctx = thread.id.startsWith("dept-") ? "" : `[${thread.title}] `;
+  send(k, "/api/message", {text: ctx + text, thread: thread.id, to: thread.to || "governor"}, () => delete drafts[k]);
+}
+
+// ------------------------------------------------------------- departments
+
+function renderDepartments() {
+  const ro = S.roster || [], sig = S.signals || {};
+  if (!choice.committee) choice.committee = {};
+  const sel = choice.committee;
+  const committees = [...new Set((S.threads || []).filter(m => m.thread.startsWith("committee-")).map(m => m.thread))].sort().reverse();
+  return `<section class="panel" style="padding:1rem;margin-bottom:16px">
+      <h2 class="sec">Convoquer un comité de pilotage</h2>
+      <p class="small muted" style="margin-top:0">Chaque département invité fait son point (état chiffré, ce qui compte cette semaine, risques, ce qu'il te demande). Le président fait la synthèse : compte rendu dans le Journal, décisions dans Décisions, actions au gouverneur.</p>
+      <div class="opts" style="margin:0 0 .5rem">${ro.map(d => `<label class="chk"><input type="checkbox" ${sel[d.id] ? "checked" : ""} onchange="choice.committee['${d.id}']=this.checked;render()">${emblem(d.id, "av")}${esc(d.name)}</label>`).join("")}
+        <button class="small" onclick="${ro.map(d => `choice.committee['${d.id}']=true`).join(";")};render()">tous</button>
+        <button class="small" onclick="choice.committee={};render()">aucun</button></div>
+      <div class="form"><textarea data-draft="committee" placeholder="Sujet : « bilan de la semaine et priorités 1.3.13 », « pourquoi les revues tournent en rond sur 1.3.10 »…"></textarea>
+        <div><button class="primary" ${busy.committee ? "disabled" : ""} onclick="sendCommittee()">Convoquer</button>
+        <span class="small muted">Une session opus et un sous-agent par département : compte quelques dollars.</span></div></div>
+      ${committees.length ? `<div style="margin-top:.8rem">${committees.map(c => { const first = threadMsgs(c)[0], done = threadMsgs(c).some(m => m.who === "guildery");
+        return `<div class="sig"><span>${esc(c.replace("committee-", "Comité du "))} · <span class="muted">${esc((first && first.body.split("\n")[0] || "").replace(/\*/g, "").slice(0, 90))}</span></span>
+          <span><span class="chip ${done ? "ok" : "warn"}">${done ? "tenu" : (S.running_roles || []).includes("committee") ? "en séance" : "convoqué"}</span> ${talk(c, "committee", "Comité " + c.slice(10))}</span></div>`; }).join("")}</div>` : ""}
+    </section>
+    <div class="depts">${ro.map(d => {
+      const th = "dept-" + d.id, msgs = threadMsgs(th), last = msgs[msgs.length - 1];
+      const busyDept = (S.running_roles || []).includes("dept-" + d.id);
+      return `<section class="panel dept clickable" onclick="if(!event.target.closest('a,button,input,label'))location.hash='dept/${esc(d.id)}'"><h3>${emblem(d.id)}<a href="#dept/${esc(d.id)}">${esc(d.name)}</a> ${busyDept ? `<span class="chip acc"><span class="dot live"></span>répond</span>` : ""}
+          <span class="spacer"></span><label class="chk" title="inviter au comité"><input type="checkbox" ${sel[d.id] ? "checked" : ""} onchange="choice.committee['${d.id}']=this.checked;render()">comité</label></h3>
+        <div class="small muted">${esc(d.executes)} · veille sur ${esc(d.stewards)}</div>
+        <div>${(sig[d.id] || []).map(x => `<div class="sig ${x.level || ""}" title="${esc(x.detail || "")}"><span>${esc(x.label)}${x.detail ? ` <span class="muted small">${linkify(String(x.detail).slice(0, 80), S.repo)}</span>` : ""}</span><b>${esc(x.value)}</b></div>`).join("")
+          || `<div class="empty">Pas de signal automatique : demande-lui directement.</div>`}</div>
+        ${last ? `<div class="last"><b>${last.who === "director" ? "Toi" : esc(d.name)}</b> · ${dayhm(last.at)} — ${esc(last.body.replace(/[*#>_]/g, "").slice(0, 160))}…</div>` : ""}
+        <div><button class="small" onclick="openThread(${esc(JSON.stringify({id: th, to: d.id, title: d.name}))})">💬 Discuter${msgs.length ? ` (${msgs.length})` : ""}</button>
+          <span class="small muted">KPI : ${esc(d.kpi)}</span></div>
+      </section>`; }).join("")}</div>`;
+}
+function sendCommittee() {
+  const depts = Object.keys(choice.committee || {}).filter(k => choice.committee[k]);
+  const topic = (drafts.committee || "").trim();
+  if (!depts.length) return alert("Coche au moins un département.");
+  if (!topic) return alert("Donne un sujet au comité.");
+  send("committee", "/api/committee", {departments: depts, topic}, () => { delete drafts.committee; choice.committee = {}; });
+}
+
+// ------------------------------------------------------------- one department
+
+function renderDeptPage(id) {
+  const d = (S.roster || []).find(x => x.id === id);
+  if (!d) return `<p>Département inconnu. <a href="#departments">← Départements</a></p>`;
+  const th = "dept-" + id, msgs = threadMsgs(th), k = "th-" + th;
+  const working = (S.running_roles || []).includes("dept-" + id);
+  const waiting = msgs.some(m => m.who === "director" && !m.handled);
+  const asks = (S.asks.open || []).filter(a => a.raw.toLowerCase().includes("[@" + id + "]"));
+  const sess = [...(S.running || []), ...(S.sessions || [])].filter(x => x.role === "dept-" + id).slice(0, 8);
+  const committees = [...new Set((S.threads || []).filter(m => m.thread.startsWith("committee-") &&
+      (m.departments === "all" || (m.departments || "").split(",").includes(id))).map(m => m.thread))];
+  return `<p class="small"><a href="#departments">← Départements</a></p>
+    <div class="deptpage">
+      <div>
+        <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec" style="font-size:18px;display:flex;align-items:center;gap:.6rem">${emblem(d.id, "big")}${esc(d.name)} ${working ? `<span class="chip acc"><span class="dot live"></span>répond</span>` : ""}</h2>
+          <div class="small"><b>Exécute</b> ${esc(d.executes)}</div><div class="small"><b>Veille sur</b> ${esc(d.stewards)}</div>
+          <div class="small muted" style="margin-bottom:.6rem"><b>KPI</b> ${esc(d.kpi)}</div>
+          ${((S.signals || {})[id] || []).map(x => `<div class="sig ${x.level || ""}"><span>${esc(x.label)}${x.detail ? ` <span class="muted small">${linkify(String(x.detail), S.repo)}</span>` : ""}</span><b>${esc(x.value)}</b></div>`).join("")
+            || `<div class="empty">Pas de signal automatique : demande-lui directement.</div>`}</section>
+        <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Ce qu'il te demande</h2>
+          ${asks.map(askCard).join("") || `<div class="empty">Aucune décision ouverte de sa part.</div>`}</section>
+        <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Comités</h2>
+          ${committees.map(c => `<div class="sig"><span>${esc(c.replace("committee-", "Comité du "))}</span>${talk(c, "committee", "Comité " + c.slice(10))}</div>`).join("") || `<div class="empty">Pas encore convoqué.</div>`}
+          <div style="margin-top:.5rem"><button class="small" onclick="choice.committee={'${esc(id)}':true};go('departments')">Convoquer avec ${esc(d.name)}…</button></div></section>
+        <section class="panel" style="padding:1rem"><h2 class="sec">Ses sessions</h2>
+          ${sess.map(x => `<div class="sig"><span>${dayhm(x.started_at)} · ${esc(x.status)} ${x.result ? `<span class="muted small">${esc(x.result.slice(0, 90))}</span>` : ""}</span><b>${usd(x.cost_usd)}</b></div>`).join("") || `<div class="empty">Aucune pour l'instant.</div>`}</section>
+      </div>
+      <section class="panel convo"><div class="chat" id="chat">${msgs.map(m => `<div class="msg ${m.who}"><div class="h">${m.who !== "director" ? emblem(d.id, "av") : ""}<b>${m.who === "director" ? "Toi" : esc(d.name)}</b>${dayhm(m.at)}
+          ${m.who === "director" && !m.handled ? `<span class="chip warn">${working ? "en lecture" : "en file"}</span>` : ""}</div><div class="md">${md(m.body)}</div></div>`).join("")
+        || `<div class="empty">Demande-lui ce qui compte pour ${esc(d.name)} cette semaine, ou pousse une question précise.</div>`}
+        ${waiting ? `<div class="msg"><div class="h"><span class="dot live"></span> ${working ? `${esc(d.name)} rédige…` : "reçu : le responsable démarre (moins d'une minute)"}</div></div>` : ""}</div>
+        <div class="composer"><textarea data-draft="${k}" placeholder="Écris à ${esc(d.name)}… (Ctrl+Entrée)" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter')sendDept('${esc(id)}')"></textarea>
+          <button class="primary" ${busy[k] ? "disabled" : ""} onclick="sendDept('${esc(id)}')">Envoyer</button></div></section>
+    </div>`;
+}
+function sendDept(id) {
+  const k = "th-dept-" + id, text = (drafts[k] || "").trim();
+  if (!text) return;
+  send(k, "/api/message", {text, thread: "dept-" + id, to: id}, () => delete drafts[k]);
+}
+
+// ------------------------------------------------------------- render loop
+
+function render() {
+  if (!S) return;
+  // Keep what the Director is typing, where the caret is, and what is unfolded.
+  const a = document.activeElement, focusKey = a && a.dataset && a.dataset.draft, sel = focusKey ? [a.selectionStart, a.selectionEnd] : null;
+  const chat = document.getElementById("chat"), atBottom = !chat || chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40;
+  renderBar();
+  const views = {releases: renderReleases, decisions: renderDecisions, departments: renderDepartments, chat: renderChat, activity: renderActivity, journal: renderJournal, demos: renderDemos};
+  const tc = document.getElementById("tchat"), tAtBottom = !tc || tc.scrollHeight - tc.scrollTop - tc.clientHeight < 40;
+  document.getElementById("main").innerHTML = (S.paused.on ? `<div class="banner bad"><b>En pause.</b> ${esc(S.paused.text)} <button class="small" onclick="togglePause()">Reprendre</button></div>` : "")
+    + (budgetOpen ? renderBudget() : "") + (tab.startsWith("dept/") ? renderDeptPage(tab.slice(5)) : (views[tab] || renderReleases)()) + renderDrawer();
+  document.querySelectorAll("[data-draft]").forEach(el => {
+    const k = el.dataset.draft;
+    if (drafts[k] != null) el.value = drafts[k];
+    el.addEventListener("input", () => drafts[k] = el.value);
+    if (k === focusKey) { el.focus(); if (sel) el.setSelectionRange(sel[0], sel[1]); }
+  });
+  document.querySelectorAll("details[data-open]").forEach(el => el.addEventListener("toggle", () => opened[el.dataset.open] = el.open));
+  const c2 = document.getElementById("chat");
+  if (c2 && atBottom) c2.scrollTop = c2.scrollHeight;
+  const t2 = document.getElementById("tchat");
+  if (t2 && tAtBottom) t2.scrollTop = t2.scrollHeight;
+  if (tab === "chat") markChatSeen();
+}
+
+function connect() {
+  const once = new URLSearchParams(location.search).has("once");
+  const load = () => fetch("/api/state").then(r => r.json()).then(j => { S = j; render(); });
+  if (once || !window.EventSource) { load(); return; }
+  const es = new EventSource("/api/events");
+  es.addEventListener("state", e => { S = JSON.parse(e.data); live = true; render(); });
+  es.onerror = () => { live = false; if (S) renderBar(); };
+}
+window.addEventListener("hashchange", () => { const k = location.hash.slice(1); if (k && k !== tab) { tab = k; thread = null; render(); window.scrollTo(0, 0); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && thread) { thread = null; render(); } });
+connect();
+</script>
+</body>
+</html>

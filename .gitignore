@@ -6,6 +6,23 @@ bridge/outbox/*
 !bridge/inbox/.gitkeep
 !bridge/outbox/.gitkeep
 operating/PAUSE
+operating/budget.json
 operating/ledger/*.jsonl
 runtime/
 __pycache__/
+
+# Operational state: lives on the host, never in version control
+# (Director 2026-10-01). The repo holds how the Guildery works, not what it did.
+memory/journal/
+memory/log/
+bridge/asks.md
+bridge/meetings/
+operating/ledger/
+# Demos (screenshots, videos, notes) produced for the Director; the review UI code stays.
+bridge/review/*
+!bridge/review/README.md
+!bridge/review/serve.py
+!bridge/review/feedback-server.py
+!bridge/review/feedback.html
+# Source images the console assets were cut from.
+bridge/console/*-source.*

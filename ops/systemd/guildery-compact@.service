@@ -1,0 +1,9 @@
+[Unit]
+Description=The Guildery — %i compaction of the event log (bin/compact %i)
+
+[Service]
+Type=oneshot
+Environment=PATH=%h/.nvm/versions/node/v24.12.0/bin:%h/.yarn/bin:%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+# bin/compact spawns its session (setsid) and exits: only reap the main process.
+KillMode=process
+ExecStart=/media/jcbianic/FastData/jcbianic/Projets/guildery/bin/compact %i

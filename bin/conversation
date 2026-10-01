@@ -2,6 +2,7 @@
 # conversation — the Director ⇄ Guildery chat as persisted in bridge/, oldest first.
 #   conversation [N]          last N messages (default 12) from inbox/processed + outbox/sent
 #   conversation --pending    messages not handled yet (inbox + governor mailbox), in full
+#   conversation --thread ID  one private console thread (a card, a department)
 # Order is file mtime: names are written by models and are not reliable timestamps.
 set -euo pipefail
 . "$(dirname "$(readlink -f "$0")")/../guildery.conf"
@@ -23,10 +24,17 @@ render() { # file max-chars
 
 files() { find "$@" -maxdepth 1 -type f -name '*.md' -printf '%T@ %p\n' 2>/dev/null | sort -n | cut -d' ' -f2-; }
 
-if [ "${1:-}" = --pending ]; then
+if [ "${1:-}" = --thread ]; then
+  files "$INBOX/processed" "$OUTBOX/sent" "$OUTBOX" | while read -r f; do
+    grep -qm1 "^thread:[[:space:]]*${2:?thread id}\$" "$f" && echo "$f"; done | tail -n 12 |
+    while read -r f; do render "$f" 1500; done
+elif [ "${1:-}" = --pending ]; then
   files "$INBOX" "$MAILBOXES/governor" | while read -r f; do
     printf '### %s\n' "${f#"$GUILDERY_HOME"/}"; render "$f" 4000
   done
 else
-  files "$INBOX/processed" "$OUTBOX/sent" | tail -n "${1:-12}" | while read -r f; do render "$f" 800; done
+  # Private console threads (cards, departments, committees) are not the main
+  # chat: `conversation --thread <id>` shows one.
+  files "$INBOX/processed" "$OUTBOX/sent" | while read -r f; do grep -qm1 '^thread:' "$f" || echo "$f"; done |
+    tail -n "${1:-12}" | while read -r f; do render "$f" 800; done
 fi

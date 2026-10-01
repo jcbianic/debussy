@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# sweep — bash-only pass over open PRs on every release/* branch (ADR 0009 D25
+# extension), run by each tick. Three jobs, each once per trigger:
+#  1. Size box: when a PR's head moves, bin/pr-size rewrites the app-code size
+#     box in its body (Director 2026-09-27: every PR shows the app code it adds).
+#  2. Stalls: "review posts blockers -> someone fixes them" used to happen only
+#     if a governor run noticed (2026-09-26 overnight gap, see memory/journal).
+#     A needs-fixes review or pushed commits with no follow-up session since
+#     become one governor mailbox message.
+#  3. Ready: a PR whose latest Guildery review says ready for Director becomes
+#     one governor message, so the Director hears about it without asking.
+# The governor decides what to do; this script only detects and flags.
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+. "$here/../guildery.conf"
+
+flagged_dir="$RUNTIME/sweep-flagged"
+size_dir="$RUNTIME/pr-size"
+mkdir -p "$flagged_dir" "$size_dir" "$MAILBOXES/governor"
+
+epoch() { date -d "$1" +%s 2>/dev/null || echo 0; }
+mail() { # pr kind → path of a new governor message
+  printf '%s/%s-sweep-pr%s-%s.md' "$MAILBOXES/governor" "$(date -u +%Y%m%dT%H%M%S)" "$1" "$2"
+}
+
+gh pr list -R "$INKLYNE_REPO" --state open --limit 100 \
+    --json number,headRefName,baseRefName,headRefOid,body \
+    --jq '.[] | select(.baseRefName | startswith("release/"))
+          | [.number, .headRefName, .baseRefName, .headRefOid,
+             ((.body // "") | test("(^|\n)[ \t>*_#]*TL;?DR"; "i"))] | @tsv' |
+while IFS=$'\t' read -r pr branch base head has_tldr; do
+  if [ "$(cat "$size_dir/pr$pr.sha" 2>/dev/null)" != "$head" ]; then
+    if "$here/pr-size" "$pr" --update >/dev/null 2>>"$LOGS/tick.log"; then
+      echo "$head" > "$size_dir/pr$pr.sha"
+    else
+      echo "$(date -Iseconds) sweep: pr-size $pr failed" >> "$LOGS/tick.log"
+    fi
+  fi
+
+  wt="$INKLYNE_DIR/.claude/worktrees/$branch"
+  [ -d "$wt" ] || continue   # not built via bin/build (e.g. Director's own session): not ours to chase
+
+  last_commit_at=$(gh pr view "$pr" -R "$INKLYNE_REPO" --json commits \
+    --jq '.commits[-1].committedDate // empty')
+  [ -n "$last_commit_at" ] || continue   # no commits yet, nothing to chase
+
+  last_review_json=$(gh pr view "$pr" -R "$INKLYNE_REPO" --json comments \
+    --jq '[.comments[] | select(.body | test("^## ?Guildery review"; "i"))] | last // empty')
+  review_at=""; review_verdict="ready"
+  if [ -n "$last_review_json" ]; then
+    review_at=$(jq -r '.createdAt' <<<"$last_review_json")
+    jq -r '.body' <<<"$last_review_json" | grep -qi 'verdict.*needs fixes' && review_verdict="needs fixes"
+  fi
+
+  # Trigger = the newest unresolved step: commits with no review since them,
+  # or a "needs fixes" review with no newer commit fixing it.
+  trigger_at="" trigger_kind=""
+  if [ -z "$review_at" ] || [ "$(epoch "$last_commit_at")" -gt "$(epoch "$review_at")" ]; then
+    trigger_at="$last_commit_at"; trigger_kind="unreviewed commits"
+  elif [ "$review_verdict" = "needs fixes" ]; then
+    trigger_at="$review_at"; trigger_kind="needs-fixes review"
+  fi
+  if [ -z "$trigger_at" ]; then
+    # Ready for Director: tell him once per review.
+    [ -n "$review_at" ] || continue
+    marker="$flagged_dir/pr$pr.ready"
+    [ -f "$marker" ] && [ "$(cat "$marker")" = "$review_at" ] && continue
+    echo "$review_at" > "$marker"
+    {
+      printf 'from: sweep\n\n'
+      printf 'PR #%s (%s, onto %s) is ready for the Director: the Guildery review of %s UTC says so and nothing was pushed since.\n' \
+        "$pr" "$branch" "$base" "$review_at"
+      [ "$has_tldr" = true ] || printf 'Its body has no TL;DR yet: write one (what changes for the writer, plain words) with gh pr edit before telling him.\n'
+      printf 'Tell the Director now (no reply_to): the TL;DR, the app-code size from the PR box, the link, and where to test it (bin/stack ls, once %s has it).\n' "$base"
+    } > "$(mail "$pr" ready)"
+    continue
+  fi
+
+  # Already actioned: a session in this PR's worktree started after the trigger.
+  acted=""
+  for f in "$SESSIONS"/*.json; do
+    [ -e "$f" ] || continue
+    ts=$(jq -r --arg wt "$wt" 'select(.cwd == $wt) | .started_at' "$f")
+    [ -n "$ts" ] && [ "$(epoch "$ts")" -gt "$(epoch "$trigger_at")" ] && { acted=1; break; }
+  done
+  [ -n "$acted" ] && continue
+
+  # Flag once per trigger: skip if already flagged for this exact trigger_at.
+  marker="$flagged_dir/pr$pr.flagged"
+  [ -f "$marker" ] && [ "$(cat "$marker")" = "$trigger_at" ] && continue
+  echo "$trigger_at" > "$marker"
+
+  msg=$(mail "$pr" stalled)
+  {
+    printf 'from: sweep\n\n'
+    printf 'PR #%s (%s) looks stalled: %s at %s UTC, nothing since (no session ' \
+      "$pr" "$branch" "$trigger_kind" "$trigger_at"
+    printf 'in its worktree since).\n'
+    case "$trigger_kind" in
+      "needs-fixes review")
+        printf 'Last Guildery review said needs fixes. Spawn a follow-up builder on it (bin/guildery spawn build-%s --resume <prior id> --cwd %s -- "…the blockers…"), or bin/build if none ran yet.\n' "$pr" "$wt" ;;
+      "unreviewed commits")
+        printf 'No Guildery review posted since. Run bin/pr-review %s.\n' "$pr" ;;
+    esac
+  } > "$msg"
+done

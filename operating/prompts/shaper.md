@@ -28,8 +28,9 @@ checkout. The Guildery home is `$GUILDERY_HOME`, given at the end of this prompt
 Write `$GUILDERY_HOME/bridge/meetings/<today YYYY-MM-DD>/shape-<priority id>.md`:
 1. **Understanding:** what happens today, why, with evidence. Numbers if measured.
 2. **Options:** at most 2–3, with tradeoffs. Recommend one.
-3. **Issue drafts:** 1–4 issues. Each must be a PR that fits the DoD
-   (≤ ~400 net LOC, ≤ ~15 files) and has:
+3. **Issue drafts:** 1–4 issues. Each must be one behavior change whose PR fits
+   the DoD size caps (≤ 200 lines of app code added, ≤ 400 added in all tests
+   included, ≤ 15 files); split anything bigger into more issues. Each has:
    - title in inklyne style (`fix(domain): …`, `feat(domain): …`)
    - labels: `priority:* type:* effort:* domain:* decision:*`
    - a trace block **for this issue**, never the L2 priority's copied as-is. Keep
@@ -40,7 +41,7 @@ Write `$GUILDERY_HOME/bridge/meetings/<today YYYY-MM-DD>/shape-<priority id>.md`
    - files/modules likely touched, and whether it hits protected paths (auth,
      billing, migrations, infra, AI prompts)
    - test tier (vitest / ui-integration / pytest / e2e-live)
-   - estimated net LOC and Director review-minutes
+   - estimated app-code LOC, test LOC, and Director review-minutes
    - dependency order between the drafts
 4. **Director asks:** decisions only the Director can make, each as
    `Decide: A / B — context`. Keep it to what really blocks.

@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# compact — turn the event log (bin/observe) into reviews the Guildery learns from.
+#   compact daily  [YYYY-MM-DD]   that day (default today, Paris) → memory/log/daily/<day>.md
+#   compact weekly [YYYY-MM-DD]   the 7 days ending there (default today)
+#                                 → memory/log/weekly/<day>.md + memory/log/proposals/<day>.json
+# Timers: daily 23:40 Paris, weekly Thursday 23:55 (after that day's daily).
+# The numbers are computed in Python (observe stats); the model only reads them,
+# the raw events and the journals, and writes prose. Weekly proposals are never
+# applied here: the Director answers them in the console (Go / Pas maintenant /
+# Recadrer / Fermer) and the governor applies a Go (governor.md § Improvements).
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+. "$here/../guildery.conf"
+LOGDIR="$GUILDERY_HOME/memory/log"
+mode=${1:?usage: compact daily|weekly [YYYY-MM-DD]}
+day=${2:-$(TZ=Europe/Paris date +%F)}
+mkdir -p "$LOGDIR/daily" "$LOGDIR/weekly" "$LOGDIR/proposals" "$RUNTIME/compact"
+
+"$here/observe" || true   # flush what happened since the last tick
+
+events() { # day days → the raw events, oldest first, trimmed to fit a prompt
+  local d=$1 n=$2 i
+  for i in $(seq $((n - 1)) -1 0); do
+    cat "$LOGDIR/events/$(date -d "$d -$i day" +%F).jsonl" 2>/dev/null || true
+  done | jq -c 'del(.week_resets) | if .result then .result |= .[0:160] else . end' | tail -c 150000
+}
+
+prompt="$RUNTIME/compact/$mode-$day.prompt.md"
+case $mode in
+  daily)
+    out="memory/log/daily/$day.md"
+    {
+      cat "$GUILDERY_HOME/operating/prompts/compact-daily.md"
+      printf '\n## Day\n%s (Paris). Write `%s`.\n\n## Stats (computed, trust these numbers)\n```json\n' "$day" "$out"
+      "$here/observe" stats "$day" 1
+      printf '```\n\n## Governor journal for the day\n'
+      cat "$GUILDERY_HOME/memory/journal/$day.md" 2>/dev/null || echo "(none)"
+      printf '\n\n## Events (JSON lines, oldest first)\n```\n'
+      events "$day" 1
+      printf '```\n'
+    } > "$prompt"
+    model=default budget=2 allow=("Edit(./memory/log/daily/**)" "Write(./memory/log/daily/**)") ;;
+  weekly)
+    out="memory/log/weekly/$day.md"; props="memory/log/proposals/$day.json"
+    {
+      cat "$GUILDERY_HOME/operating/prompts/compact-weekly.md"
+      printf '\n## Week\n7 days ending %s (Paris). Write `%s` and `%s`.\n\n## Stats (computed, trust these numbers)\n```json\n' \
+        "$day" "$out" "$props"
+      "$here/observe" stats "$day" 7
+      printf '```\n\n## Daily reviews\n'
+      for i in 6 5 4 3 2 1 0; do
+        f="$LOGDIR/daily/$(date -d "$day -$i day" +%F).md"
+        [ -f "$f" ] && { printf '\n---\n'; cat "$f"; }
+      done
+      printf '\n\n## Earlier proposals and the Director'"'"'s answers\n'
+      for f in $(ls "$LOGDIR"/proposals/*.json 2>/dev/null | sort | tail -n 4); do
+        jq -r '.proposals[] | "- \(.id): \(.title)"' "$f" 2>/dev/null || true
+      done
+      grep -rh -A3 '^proposal:' "$INBOX" "$INBOX/processed" 2>/dev/null | grep -E '^(proposal|answer):' | paste - - || true
+      printf '\n## Events (JSON lines, oldest first, may be trimmed)\n```\n'
+      events "$day" 7 | grep -v '"quota.sample"' || true
+      printf '```\n'
+    } > "$prompt"
+    model=slow budget=5 allow=("Edit(./memory/log/weekly/**)" "Write(./memory/log/weekly/**)"
+                                "Edit(./memory/log/proposals/**)" "Write(./memory/log/proposals/**)") ;;
+  *) echo "usage: compact daily|weekly [YYYY-MM-DD]" >&2; exit 2 ;;
+esac
+
+allow_args=(); for r in "${allow[@]}"; do allow_args+=(--allow "$r"); done
+# --force: a few dollars of reflection a day is part of the budget, not optional.
+id=$("$here/guildery" spawn "compact-$mode" --force --model "$model" --budget "$budget" \
+  "${allow_args[@]}" --prompt-file "$prompt")
+echo "$(date -Iseconds) compact $mode $day → $out (session $id)" >> "$LOGS/compact.log"
+echo "$id"

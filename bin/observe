@@ -1,0 +1,362 @@
+#!/usr/bin/env python3
+"""observe — the Guildery's event log. Deterministic, no LLM.
+
+Diffs the state the Guildery already keeps in files (sessions, bridge messages,
+asks, PAUSE, stacks, tick.log) and, with gh, the PRs on release branches, then
+appends what changed as dated events to memory/log/events/<Paris date>.jsonl.
+Nothing has to call it at the right moment: whoever changed the state (a
+session, the Director, a script), the next pass records it.
+
+  observe              full pass (bin/tick, every run)
+  observe --no-gh      files only (bin/console, on every state change)
+  observe stats DAY [DAYS]   deterministic stats over DAYS days ending DAY (JSON)
+
+The first pass backfills sessions and messages from their own timestamps, so
+the log starts with the Guildery's history, not empty.
+Compaction (bin/compact) turns these events into daily and weekly reviews.
+"""
+import fcntl
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+from collections import Counter, defaultdict
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+HOME = Path(__file__).resolve().parent.parent
+PARIS = ZoneInfo("Europe/Paris")
+RUNTIME = HOME / "runtime"
+EVENTS = HOME / "memory/log/events"
+STATE = RUNTIME / "observe.json"
+INBOX, OUTBOX = HOME / "bridge/inbox", HOME / "bridge/outbox"
+MAIL = RUNTIME / "mailboxes/governor"
+REPO = "jcbianic/inklyne"
+
+
+def conf(name: str) -> str:
+    out = subprocess.run(["bash", "-c", f'. "{HOME}/guildery.conf"; printf %s "${name}"'],
+                         capture_output=True, text=True)
+    return out.stdout
+
+
+def iso(ts: float) -> str:
+    return datetime.fromtimestamp(ts, timezone.utc).astimezone(PARIS).isoformat(timespec="seconds")
+
+
+def parse_ts(s: str) -> datetime | None:
+    try:
+        d = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        return d if d.tzinfo else d.replace(tzinfo=PARIS)
+    except (ValueError, AttributeError):
+        return None
+
+
+def frontmatter(text: str) -> tuple[dict, str]:
+    if not text.startswith("---"):
+        return {}, text
+    head, sep, body = text[3:].partition("\n---")
+    if not sep:
+        return {}, text
+    meta = {}
+    for line in head.splitlines():
+        k, s, v = line.partition(":")
+        if s and k.strip():
+            meta[k.strip()] = v.split("#")[0].strip().strip("\"'")
+    return meta, body.lstrip("\n")
+
+
+def ask_blocks(text: str) -> list[tuple[bool, str]]:
+    """(done, first line) of every `- [ ]` / `- [x]` entry in asks.md."""
+    out = []
+    for m in re.finditer(r"^- \[( |x)\] (.+)$", text, re.M):
+        out.append((m.group(1) == "x", m.group(2).strip()))
+    return out
+
+
+def ask_key(first_line: str) -> str:
+    # Keyed on the date and the question only: the governor appends
+    # "(answered …)" to the first line when it ticks it.
+    core = re.sub(r"\s*\(answered[^)]*\)", "", first_line)
+    return hashlib.sha1(core[:90].encode()).hexdigest()[:10]
+
+
+class Log:
+    def __init__(self):
+        self.n = 0
+        EVENTS.mkdir(parents=True, exist_ok=True)
+
+    def __call__(self, ts: str, kind: str, **data):
+        d = parse_ts(ts) or datetime.now(PARIS)
+        day = d.astimezone(PARIS).date().isoformat()
+        line = json.dumps({"ts": d.astimezone(PARIS).isoformat(timespec="seconds"), "kind": kind, **data},
+                          ensure_ascii=False)
+        with open(EVENTS / f"{day}.jsonl", "a") as f:
+            f.write(line + "\n")
+        self.n += 1
+
+
+def md_files(*dirs: Path):
+    for d in dirs:
+        if d.is_dir():
+            for p in d.glob("*.md"):
+                yield p
+
+
+def observe_files(st: dict, log: Log, now: str):
+    # Sessions: start and end, with cost and duration.
+    seen = st.setdefault("sessions", {})
+    for f in (RUNTIME / "sessions").glob("*.json"):
+        try:
+            s = json.loads(f.read_text())
+        except (OSError, ValueError):
+            continue
+        sid, status = s.get("id", f.stem), s.get("status")
+        prev = seen.get(sid)
+        base = {"id": sid[:8], "role": s.get("role"), "model": s.get("model")}
+        if prev is None:
+            log(s.get("started_at") or now, "session.start", **base,
+                **({"resumed_from": s["resumed_from"][:8]} if s.get("resumed_from") else {}))
+        if status != "running" and prev in (None, "running"):
+            a, b = parse_ts(s.get("started_at", "")), parse_ts(s.get("ended_at", ""))
+            log(s.get("ended_at") or now, "session.end", **base, status=status,
+                cost_usd=round(s.get("cost_usd") or 0, 4), turns=s.get("turns"),
+                duration_s=int((b - a).total_seconds()) if a and b else None,
+                result=(s.get("result") or "")[:300])
+        seen[sid] = status
+
+    # Messages: Director (inbox), Guildery (outbox), agent mail (sweep, drive,
+    # digest). Keyed by name; a move to processed/ or sent/ is the same message.
+    msgs = st.setdefault("messages", {})
+    for kind, dirs in (("message.director", (INBOX, INBOX / "processed", *sorted(INBOX.glob("to-*")))),
+                       ("message.guildery", (OUTBOX, OUTBOX / "sent")),
+                       ("mail.governor", (MAIL, MAIL / "processed"))):
+        for p in md_files(*dirs):
+            key = f"{kind}:{p.name}"
+            handled = p.parent.name in ("processed", "sent")
+            prev = msgs.get(key)
+            if prev is None:
+                try:
+                    meta, body = frontmatter(p.read_text(errors="replace"))
+                except OSError:
+                    continue
+                extra = {k: meta[k] for k in ("via", "to", "from", "thread", "ask", "pr", "verdict", "proposal",
+                                              "release", "budget", "departments") if k in meta}
+                frm = meta.get("from") or (body.split("\n", 1)[0][6:].strip() if body.startswith("from: ") else "")
+                if kind == "mail.governor":
+                    m = re.search(r"-(drive|digest|sweep-pr\d+-\w+)\.md$", p.name)
+                    extra["from"] = frm or (m.group(1) if m else "agent")
+                log(meta.get("at") or iso(p.stat().st_mtime), kind, file=p.name,
+                    chars=len(body), excerpt=re.sub(r"\s+", " ", body)[:160], **extra)
+            if handled and prev != "handled":
+                if prev is not None:  # seen pending before: record when it was handled
+                    log(iso(p.stat().st_mtime), kind.replace("message", "handled").replace("mail", "handled"),
+                        file=p.name)
+                msgs[key] = "handled"
+            elif prev is None:
+                msgs[key] = "pending"
+
+    # Asks: opened, answered (ticked).
+    asks = st.setdefault("asks", {})
+    try:
+        text = (HOME / "bridge/asks.md").read_text()
+    except OSError:
+        text = ""
+    for done, first in ask_blocks(text):
+        k = ask_key(first)
+        prev = asks.get(k)
+        if prev is None and not done:
+            log(now, "ask.open", key=k, text=first[:200])
+        if done and prev == "open":
+            log(now, "ask.closed", key=k, text=first[:200])
+        asks[k] = "done" if done else "open"
+
+    # Kill-switch.
+    pause = HOME / "operating/PAUSE"
+    on = pause.exists()
+    if on != st.get("paused", False):
+        why = pause.read_text().strip()[:200] if on else ""
+        log(iso(pause.stat().st_mtime) if on else now, "pause.on" if on else "pause.off", reason=why)
+    st["paused"] = on
+
+    # Live stacks.
+    stacks = st.setdefault("stacks", {})
+    for f in (RUNTIME / "stacks").glob("*/status.json"):
+        try:
+            s = json.loads(f.read_text())
+        except (OSError, ValueError):
+            continue
+        sig = f'{s.get("status")}|{s.get("detail", "")[:8]}'
+        if stacks.get(f.parent.name) != sig:
+            log(s.get("at") or now, "stack." + str(s.get("status")), stack=f.parent.name,
+                detail=s.get("detail", "")[:120])
+        stacks[f.parent.name] = sig
+
+    # Tick decisions that live only in tick.log (wakes, holds, failures).
+    tick_log = RUNTIME / "logs/tick.log"
+    if tick_log.exists():
+        off = st.get("tick_off", 0)
+        size = tick_log.stat().st_size
+        if size < off:
+            off = 0
+        if st.get("tick_off") is None:
+            off = size  # no backfill of tick.log: too noisy, holds are inferable
+        with open(tick_log, errors="replace") as f:
+            f.seek(off)
+            for line in f:
+                ts, _, msg = line.strip().partition(" ")
+                if m := re.match(r"wake governor (\S+) \((.*?)\) model=(\w+)", msg):
+                    log(ts, "tick.wake", id=m.group(1)[:8], reason=m.group(2), model=m.group(3))
+                elif msg.startswith("hold:"):
+                    log(ts, "tick.hold", detail=msg[5:].strip()[:160])
+                elif msg.startswith("hard-stop"):
+                    log(ts, "tick.hardstop", detail=msg[:160])
+                elif "failed" in msg:
+                    log(ts, "tick.error", detail=msg[:200])
+            st["tick_off"] = f.tell()
+
+    # Quota, one sample per hour.
+    try:
+        u = json.loads((RUNTIME / "usage.json").read_text())
+        hour = datetime.now(PARIS).strftime("%F %H")
+        if st.get("quota_hour") != hour:
+            log(now, "quota.sample", week_pct=u["seven_day"]["utilization"],
+                five_hour_pct=u["five_hour"]["utilization"], week_resets=u["seven_day"]["resets_at"])
+            st["quota_hour"] = hour
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+
+
+def observe_prs(st: dict, log: Log, now: str):
+    """PRs on release branches and release → main: opened, pushed, reviewed by
+    the Guildery (verdict), merged, closed."""
+    fields = "number,title,state,isDraft,baseRefName,headRefName,headRefOid,mergedAt,closedAt,createdAt,additions,deletions"
+    out = subprocess.run(["gh", "pr", "list", "-R", REPO, "--state", "all", "--limit", "150", "--json", fields],
+                         capture_output=True, text=True, timeout=60)
+    if out.returncode != 0:
+        return
+    prs = st.setdefault("prs", {})
+    for p in json.loads(out.stdout):
+        rel = p["baseRefName"].startswith("release/") or p["headRefName"].startswith("release/")
+        if not rel:
+            continue
+        n = str(p["number"])
+        prev = prs.get(n)
+        base = {"pr": p["number"], "base": p["baseRefName"]}
+        if prev is None:
+            # First sight: backfill the last two weeks, record older ones silently.
+            created = parse_ts(p["createdAt"])
+            if p["state"] != "OPEN" and (not created or created < datetime.now(PARIS) - timedelta(days=14)):
+                prs[n] = {"state": p["state"], "head": p["headRefOid"]}
+                continue
+            log(p["createdAt"], "pr.opened", **base, title=p["title"][:120],
+                additions=p["additions"], deletions=p["deletions"])
+            prev = {"state": "OPEN", "head": p["headRefOid"]}
+        if p["state"] == "OPEN" and prev.get("head") != p["headRefOid"]:
+            log(now, "pr.pushed", **base, additions=p["additions"], deletions=p["deletions"])
+        if p["state"] != prev.get("state"):
+            if p["state"] == "MERGED":
+                log(p["mergedAt"] or now, "pr.merged", **base, title=p["title"][:120])
+            elif p["state"] == "CLOSED":
+                log(p["closedAt"] or now, "pr.closed", **base, title=p["title"][:120])
+        prs[n] = {"state": p["state"], "head": p["headRefOid"], "review": prev.get("review")}
+
+    # Guildery review verdicts on open release PRs (one call each, open only).
+    for n, v in prs.items():
+        if v["state"] != "OPEN":
+            continue
+        out = subprocess.run(["gh", "pr", "view", n, "-R", REPO, "--json", "comments", "--jq",
+                              '[.comments[] | select(.body | test("^## ?Guildery review"; "i"))] | last // empty'
+                              ' | [.createdAt, (.body | test("verdict.*needs fixes"; "i"))] | @tsv'],
+                             capture_output=True, text=True, timeout=30)
+        line = out.stdout.strip()
+        if out.returncode == 0 and line and line != v.get("review"):
+            at, fixes = line.split("\t")
+            log(at, "pr.reviewed", pr=int(n), verdict="needs fixes" if fixes == "true" else "ready")
+            v["review"] = line
+
+
+def stats(day: str, days: int = 1) -> dict:
+    """Deterministic numbers the compaction prompts start from."""
+    end = datetime.fromisoformat(day).date()
+    evs = []
+    for i in range(days):
+        f = EVENTS / f"{(end - timedelta(days=i)).isoformat()}.jsonl"
+        if f.exists():
+            evs += [json.loads(l) for l in f.read_text().splitlines() if l.strip()]
+    evs.sort(key=lambda e: e["ts"])
+    kinds = Counter(e["kind"] for e in evs)
+    ends = [e for e in evs if e["kind"] == "session.end"]
+    fam = lambda r: re.match(r"[a-z]*", r or "").group(0) or "?"
+    cost = defaultdict(float); count = Counter(); status = Counter(); dur = defaultdict(list)
+    for e in ends:
+        r = fam(e.get("role")); cost[r] += e.get("cost_usd") or 0; count[r] += 1
+        status[e.get("status")] += 1
+        if e.get("duration_s"):
+            dur[r].append(e["duration_s"])
+    wakes = Counter(re.sub(r"=\d+", "", e.get("reason", "")) for e in evs if e["kind"] == "tick.wake")
+    # Director message → first Guildery message after it.
+    latency = []
+    outs = [parse_ts(e["ts"]) for e in evs if e["kind"] == "message.guildery"]
+    for e in evs:
+        if e["kind"] == "message.director":
+            t = parse_ts(e["ts"])
+            nxt = next((o for o in outs if o and t and o >= t), None)
+            if nxt:
+                latency.append(int((nxt - t).total_seconds() // 60))
+    reviews = Counter(e["pr"] for e in evs if e["kind"] == "pr.reviewed")
+    fixes = Counter(e["pr"] for e in evs if e["kind"] == "pr.reviewed" and e.get("verdict") == "needs fixes")
+    q = [e for e in evs if e["kind"] == "quota.sample"]
+    return {
+        "window": {"end": day, "days": days, "events": len(evs)},
+        "events_by_kind": dict(kinds.most_common()),
+        "sessions": {"by_family": {r: {"n": count[r], "cost_usd": round(cost[r], 2),
+                                       "median_min": round(sorted(dur[r])[len(dur[r]) // 2] / 60, 1) if dur[r] else None}
+                                   for r in sorted(count, key=lambda r: -cost[r])},
+                     "by_status": dict(status), "total_cost_usd": round(sum(cost.values()), 2)},
+        "governor_wakes_by_reason": dict(wakes.most_common()),
+        "director": {"messages": kinds["message.director"],
+                     "reply_latency_min": {"median": sorted(latency)[len(latency) // 2] if latency else None,
+                                           "max": max(latency) if latency else None}},
+        "guildery_messages": kinds["message.guildery"],
+        "prs": {"opened": kinds["pr.opened"], "merged": kinds["pr.merged"], "closed": kinds["pr.closed"],
+                "pushes": kinds["pr.pushed"], "reviews": sum(reviews.values()),
+                "needs_fixes_by_pr": dict(fixes.most_common(10))},
+        "asks": {"opened": kinds["ask.open"], "closed": kinds["ask.closed"]},
+        "holds": kinds["tick.hold"], "errors": kinds["tick.error"],
+        "quota": {"week_pct_first": q[0]["week_pct"], "week_pct_last": q[-1]["week_pct"]} if q else None,
+    }
+
+
+def main():
+    args = sys.argv[1:]
+    if args[:1] == ["stats"]:
+        day = args[1] if len(args) > 1 else datetime.now(PARIS).date().isoformat()
+        print(json.dumps(stats(day, int(args[2]) if len(args) > 2 else 1), indent=1, ensure_ascii=False))
+        return
+    RUNTIME.mkdir(exist_ok=True)
+    with open(RUNTIME / "observe.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            st = json.loads(STATE.read_text())
+        except (OSError, ValueError):
+            st = {}
+        log, now = Log(), datetime.now(PARIS).isoformat(timespec="seconds")
+        observe_files(st, log, now)
+        if "--no-gh" not in args:
+            try:
+                observe_prs(st, log, now)
+            except (subprocess.TimeoutExpired, OSError, ValueError) as e:
+                log(now, "observe.error", detail=str(e)[:200])
+        tmp = STATE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(st))
+        os.replace(tmp, STATE)
+    if log.n and sys.stdout.isatty():
+        print(f"{log.n} events")
+
+
+if __name__ == "__main__":
+    main()

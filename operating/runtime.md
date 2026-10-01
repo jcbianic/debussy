@@ -11,16 +11,30 @@ Implements ADR 0009. Everything is bash + `claude -p`. State lives in
 | `bin/tick` | 15-min heartbeat. Bash gate, zero tokens when idle (see below) |
 | `bin/guildery` | control plane: `ps`, `spawn`, `stop`, `logs`, `send`, `reconcile` |
 | `bin/usage` | real subscription quota (weekly + 5-hour) and the weekly pace check |
-| `bin/notify` | posts to `#guildery` as the responder's bot (threaded via `reply_to:` frontmatter); webhook fallback, then log only |
+| `bin/notify` | posts to `#guildery` as the responder's bot (threaded via `reply_to:` frontmatter), notifying the Director: a reply mentions him, any other post starts with `@Director` (`ping: false` opts out); webhook fallback, then log only |
 | `bin/conversation` | the Director ⇄ Guildery chat from `bridge/`, oldest first (`--pending`: not handled yet); the tick feeds it to the governor |
 | `bin/review` | opens a decision batch (`*.json`) in the browser; answers land in `bridge/inbox/` (see `bridge/review/README.md`) |
-| `bin/build` | `bin/build <issue> <branch> <specialist> [spawn opts]`: worktree on `RELEASE_BRANCH` + builder session (`operating/prompts/builder.md`) |
-| `bin/pr-review` | `bin/pr-review <pr> [spawn opts]`: reviewer session in the PR's worktree; posts one "Guildery review" comment (`operating/prompts/reviewer.md`) |
+| `bin/build` | `bin/build <issue> <branch> <specialist> [--release release/<id>] [spawn opts]`: worktree on the release branch (default `RELEASE_BRANCH`; a missing one is cut from `main`) + builder session (`operating/prompts/builder.md`) |
+| `bin/pr-review` | `bin/pr-review <pr> [spawn opts]`: reviewer session in the PR's worktree, against the PR's own base; posts one "Guildery review" comment (`operating/prompts/reviewer.md`) |
+| `bin/pr-size` | `bin/pr-size <pr> [--update]`: the size box (app code added/removed without tests, docs, tooling, comments, blank lines; whole diff; caps `PR_MAX_*`), upserted under the PR's TL;DR. `--local [base]` for a builder's worktree |
+| `bin/sweep` | bash-only, run every tick over open PRs on every `release/*` branch: refreshes each PR's size box when its head moves; flags stalls (review posted blockers / commits pushed, no follow-up session since) and PRs newly ready for the Director as one `runtime/mailboxes/governor/` message each, dedup'd per trigger |
+| `bin/stack` | live stacks, one per open `release/*` branch: `ls`, `up`, `down`, `rm`, `refresh` (tick), `url` (portal link). See *Live stacks* |
+| `bin/stack-portal` | the portal behind `bin/stack url`: logs the Director into a stack as a demo writer or a new one, which is how he switches release |
+| `bin/serve-demo` | `bin/serve-demo [ttl-min]` (default 120): serves `bridge/review/` files read-only on `0.0.0.0:8904` behind a secret token, stops itself at the ttl, prints one link per file. Director-authorised (2026-10-01) for sending demos (videos, screenshots) since Discord can't carry attachments |
 | `bin/responder` | always-on Claude Code session with the `discord` channel plugin (inbound) |
-| `operating/prompts/governor.md` | governor instructions (v0: triage only) |
+| `bin/console` | the Director's management page (see *Console*): `bin/console url` prints the link |
+| `bin/observe` | the event log (see *Event log*): diffs the file state + release PRs into `memory/log/events/<day>.jsonl`; `observe stats <day> [days]` |
+| `bin/dept` | `bin/dept <id>`: a department head answers its waiting messages (`bridge/inbox/to-<id>/`) |
+| `bin/committee` | `bin/committee <file>`: a steering committee convened from the console |
+| `bin/compact` | `compact daily [day]` / `compact weekly [day]`: nightly review and weekly retrospective with improvement proposals |
+| `operating/prompts/governor.md` | governor instructions: triage, act on sweep mail, drive (keep work in flight, digests, ready notices) |
 | `operating/prompts/responder.md` | responder instructions (relay only) |
 | `ops/systemd/guildery-tick.{service,timer}` | user timer `*:0/15`, symlinked into `~/.config/systemd/user/` |
 | `ops/systemd/guildery-responder.service` | runs `bin/responder` in tmux (socket `guildery`), `Restart=always` |
+| `ops/systemd/guildery-stack@.service` | one live stack (`bin/stack run <slug>`: backend + frontend), restarted by `bin/stack up` |
+| `ops/systemd/guildery-stack-portal.service` | the portal, `Restart=always` |
+| `ops/systemd/guildery-console.service` | the console, `Restart=always` |
+| `ops/systemd/guildery-compact@.service` + `guildery-compact-{daily,weekly}.timer` | nightly 23:40 Paris, weekly Thursday 23:55 |
 
 ## What a tick does
 1. `reconcile`: running sessions whose process died are marked `lost`.
@@ -31,7 +45,26 @@ Implements ADR 0009. Everything is bash + `claude -p`. State lives in
    → write `PAUSE` and alert. 5-hour window ≥ `FIVE_HOUR_HOLD_PCT` → hold until it
    rolls. Ahead of the weekly pace → a governor woken by agent mail only runs on
    `scout`; Director messages always get `default`.
-5. Gate: something in `bridge/inbox/` or `runtime/mailboxes/governor/`, and no
+5. `bin/sweep`: open PRs on any `release/*` branch. Each PR's size box is
+   rewritten when its head moves (`runtime/pr-size/pr<N>.sha`). PRs whose
+   pipeline stalled — a "needs fixes" review with no builder session in that
+   PR's worktree since, or commits pushed with no reviewer session since — get
+   one `runtime/mailboxes/governor/*-sweep-pr<N>-stalled.md` message each; a PR
+   whose latest review says ready for the Director, with nothing pushed since,
+   gets one `*-ready.md` (once per review) so the governor tells him. Markers in
+   `runtime/sweep-flagged/` (`pr<N>.flagged`, `pr<N>.ready`: the trigger's
+   timestamp) dedupe; a newer commit/review re-arms them. This is what closed
+   the 2026-09-26 gap where an overnight "needs fixes" review sat for hours
+   because no governor run noticed (see that day's journal).
+   5b. `bin/stack refresh`: stacks whose release branch moved are redeployed by
+   one background job; stacks whose release reached `main` are removed.
+   5c. Drive (Director 2026-09-27: the governor must move releases, not only
+   answer): once per `DIGEST_HOURS` slot (Paris, 13h and 21h) a `from: digest`
+   mail; and every `DRIVE_EVERY_MIN` while the week is on pace (`usage check`
+   rc 0) and fewer than `DRIVE_MAX_WORKERS` build-/review- sessions run, a
+   `from: drive` mail. Both carry a bash snapshot (sessions, release PRs, open
+   asks, stacks, quota). State in `runtime/drive/`.
+6. Gate: something in `bridge/inbox/` or `runtime/mailboxes/governor/`, and no
    governor running → `guildery spawn governor` with a generated prompt
    (`runtime/governor.prompt.md`): `governor.md` + the time, release branch,
    latest journal, the last 12 chat messages and the new ones. Otherwise log
@@ -59,6 +92,132 @@ that time, and it is ignored once the week resets past it.
 (`--force` overrides, and the tick uses it for the scout governor). If the quota
 can't be read, spawn is allowed and the tick drops the governor to `scout`.
 `SESSION_BUDGET_USD` stays as a per-session runaway cap.
+
+## Live stacks
+One stack per open `release/*` branch (not yet merged to `main`), so the
+Director tests a release from his own machine (Director 2026-09-26/27):
+- **Open:** `bin/stack url` prints the portal link (`http://<LAN IP>:8903/?t=…`;
+  the token is remembered by a cookie after the first visit). Each release has
+  "open as" buttons: the demo writers seeded on its first deploy, or a brand-new
+  writer (onboarding). A click signs in on that stack and lands on
+  `<same host>:<its port>`. Cookies are per host, not per port, so a browser
+  holds one release at a time: switching is opening another one from the portal.
+- **Where:** portal on `STACK_PORTAL_PORT`, frontends on `STACK_FE_BASE+n`
+  (3200, 3201, …), on `STACK_BIND` (all interfaces: the Director is on the LAN);
+  each frontend proxies `/api/v1` server-side to its backend on
+  `127.0.0.1:STACK_BE_BASE+n`, never reachable off the host.
+- **Off the LAN:** `STACK_BIND=127.0.0.1` and `STACK_HOST=localhost` in
+  `guildery.conf`, restart the portal and stack units, then run on his machine
+  the command `bin/stack tunnel` prints (`ssh -N -L 8903:… -L 3200:… …`; it
+  lists every stack's port, re-run after a new release appears).
+- **What:** a detached worktree `$INKLYNE_DIR/.claude/worktrees/live-<slug>` at
+  the branch tip, a `nuxt build` (production, like `make qa`), uvicorn without
+  reload, DB `live_<release>` on the dev Postgres (`:5334`). The backend reads
+  the Director's `backend/.env` for third-party keys (AI, Stripe test, Google)
+  and gets its own DB, `SECRET_KEY`, URLs and `DEBUG_ENDPOINT_SECRET` inline;
+  only the portal knows that secret, so only the portal can mint sessions.
+- **Data:** base seeds + app/journal demos on a fresh DB (each demo that seeds
+  becomes a portal login); kept across redeploys. If the branch's migrations no
+  longer apply (rewritten history), the DB is rebuilt and reseeded.
+- **Refresh:** each tick, `bin/stack refresh` compares the branch tip with the
+  deployed commit; a moved branch is redeployed in the background, one build
+  at a time (`runtime/stacks/build.lock`), and the running build keeps serving
+  until the new one answers. A commit that failed to deploy is retried only
+  once the branch moves again. Up/failed/removed are posted to Discord without
+  a ping. Merged or deleted releases are torn down (worktree, DB, state).
+- **By hand:** `bin/stack up 1.3.10`, `bin/stack down 1.3.10`, `bin/stack rm
+  1.3.10`. Logs: `runtime/stacks/<slug>/deploy.log`, `run.log`,
+  `runtime/logs/stack.log`. State: `runtime/stacks/<slug>/{env,status.json,deployed}`.
+- Builders and reviewers never touch these stacks (builder.md hard limits).
+
+## Console
+`bin/console` serves one page on `CONSOLE_BIND:CONSOLE_PORT` (default the stack
+portal's reach, port 8905). `bin/console url` prints the link; the token is kept
+by a cookie after the first visit, as for the portal. Off the LAN, add
+`-L 8905:localhost:8905` to the `bin/stack tunnel` command.
+It is a **view on the files**, never a second source of truth (Mauricio's rule):
+- **Releases** (default): each open `release/*` branch as a pipeline — milestone
+  issues without a PR, building (a `build-<n>` session runs, or draft), Guildery
+  review (no review yet, or commits since the last one), fixes (last review
+  "needs fixes"), **for the Director** (review ready, nothing pushed since),
+  integrated (merged into the release). Live stack, PR to `main`, and the asks
+  that mention the release or one of its numbers. GitHub is read every 2 min
+  (one GraphQL call for open PRs).
+- **Décisions**: open asks with their options as buttons; weekly improvement
+  proposals (Go / Pas maintenant / Recadrer / Fermer).
+- **Conversation**: the same chat as Discord (`bridge/inbox` + `bridge/outbox`).
+- **Activité**: running and recent sessions with cost, the event log, tick.log.
+- **Journal**: weekly retros, nightly reviews, the governor's journal.
+- **Démos**: `bridge/review/` served in place (no temporary link needed).
+
+**The page never acts.** Every click is written to `bridge/inbox/` as a Director
+message (`via: console`, plus `ask:`/`answer:`, `pr:`/`verdict:`,
+`proposal:`/`answer:` or `release:` in the frontmatter) and wakes the tick; the
+governor applies it with a trace (`governor.md` § *Answers from the console*).
+The only direct write is `operating/PAUSE` (the kill-switch). Updates are pushed
+(server-sent events) a second or two after any file changes; `?once` loads once
+without the live connection, for headless screenshots. POSTs need the
+`X-Guildery: 1` header and a same-host `Origin`, so another site can't post.
+Discord keeps working in parallel: same inbox, and replies are posted there too.
+
+### Private threads, departments, committees
+- **💬 on any card** (PR, issue, release, ask, proposal) opens a private thread
+  (`thread: pr-1998`, `channel: console`). It stays in the console: bin/tick
+  files `channel: console` replies without posting them to Discord, and
+  `bin/conversation` keeps them out of the main chat (`--thread <id>` shows one).
+  The governor answers each thread in its own outbox file.
+- **Départements**: one card per `departments/roster.json` entry with the
+  signals the console computes for it (also written to `runtime/signals.json`),
+  its last exchange and 💬 *Discuter*. A message `to: <id>` (console, or
+  Discord `@<id> …`) is routed by bin/tick into `bridge/inbox/to-<id>/` and
+  answered by that head (`bin/dept <id>`, sonnet, $2 cap,
+  `operating/prompts/department.md`), never by the governor. A head answers,
+  can ask (asks.md) and hand work to the governor; it can't spawn or edit code.
+- **Comité de pilotage**: pick departments + a topic → `to: committee` →
+  `bin/committee` (opus, $8 cap, `operating/prompts/committee.md`): one
+  subagent per department, a chair's synthesis, minutes in
+  `bridge/meetings/<day>/committee-<HHMM>.md` (Journal tab), decisions in
+  asks.md, actions to the governor. One committee at a time.
+- A head or committee session that ends without filing its messages is not
+  relaunched on the same ones (`runtime/to-<id>.spawned`); a new message is.
+
+### Budget instructions
+The quota meters (or the *budget* chip) open **Consigne de budget**: *Tout
+consommer* (no weekly pace, no working-hours reserve, hard stop 99%, drive every
+tick, optional worker cap), *Rythme normal*, *Économe* (no drive wakes,
+optional weekly cap), until a deadline (default: the weekly reset). It writes
+`operating/budget.json`, which `guildery.conf` applies to every script until
+`until` (then it is ignored: it expires by itself), and sends the governor the
+instruction with `budget: <mode>`. `bin/usage` prints the instruction in force.
+Like PAUSE it is a direct control of the deterministic loop, not an answer.
+Note: a quota hard-stop still writes `operating/PAUSE`, which stays after the
+weekly reset until the Director resumes (console banner: *Reprendre*).
+
+## Event log
+`bin/observe` records what happens in the Guildery as dated JSON lines in
+`memory/log/events/<Paris day>.jsonl`. It is deterministic (no LLM) and diffs the
+state already kept in files, so nobody has to remember to log: sessions
+(start, end with cost/turns/duration), Director and Guildery messages and when
+they were handled, agent mail (drive, digest, sweep), asks opened/closed, PAUSE,
+stack status, tick decisions read from `tick.log` (wakes and why, holds,
+errors), an hourly quota sample, and with gh the release PRs (opened, pushed,
+Guildery verdict, merged, closed). State between passes: `runtime/observe.json`.
+Each tick runs it in the background; the console runs `observe --no-gh` on every
+file change. Its first pass backfilled sessions and messages from 2026-09-19.
+
+**Compaction.** `observe stats <day> [days]` computes the numbers (cost and
+median duration per session family, wakes by reason, reply latency, review
+rounds per PR, asks, holds). On top of them:
+- nightly 23:40, `bin/compact daily` → `memory/log/daily/<day>.md` (sonnet,
+  $2 cap, `operating/prompts/compact-daily.md`): numbers, what moved, frictions
+  with evidence, signals for the week;
+- Thursday 23:55, `bin/compact weekly` → `memory/log/weekly/<day>.md` and
+  `memory/log/proposals/<day>.json` (opus, $5 cap,
+  `operating/prompts/compact-weekly.md`): the week's frictions and 0–4 small,
+  measurable improvements to the Guildery itself, each with its evidence and
+  the number it should move. They appear in the console; a Go is applied by an
+  `improve-<id>` session the governor spawns, never committed by it.
+Logs: `runtime/logs/compact.log`, `runtime/logs/observe.log`.
 
 ## Responder (inbound Discord)
 For each Director message, the responder either flips `operating/PAUSE`
@@ -117,7 +276,10 @@ systemctl --user list-timers guildery-tick.timer
 ## Known v0 limits
 - The quota endpoint is undocumented (it's what Claude Code's `/usage` reads).
   If it changes, `bin/usage` reports "unknown" and pacing stops being enforced.
-- The governor only triages: it spawns no work and does not touch inklyne.
+- **Governor can spawn work since 2026-09-26 09:42** (Director lifted the
+  no-repo-write rule): it edits/tags PRs, merges, and spawns builder/reviewer
+  sessions in inklyne. `bin/sweep` (added same day) feeds it stalled PRs; since
+  2026-09-27 the drive/digest wakes make it start work and report on its own.
 - **Responder live since 2026-09-25** (org channels now allowed). Before that it
   was parked, see `memory/journal/2026-09-24.md`. The plugin stays **disabled at
   user scope**; `bin/responder` enables it via `--settings`. Every enabled copy
@@ -126,6 +288,14 @@ systemctl --user list-timers guildery-tick.timer
 - The responder is not in `runtime/sessions/`: it is interactive, so it does not
   report cost. `@dept` messages go to the inbox with `to: <dept>`; department
   heads are not wired yet.
+- **Plugin death is silent.** If the Discord MCP server exits (e.g. login fails),
+  `claude` keeps running without a channel and the unit stays `active`, so
+  `Restart=` never fires. Symptom: no reply to Director messages, no
+  "Channels (experimental)" banner in the pane, no `bun server.ts` under
+  `claude`. Log: `~/.cache/claude-cli-nodejs/<cwd>/mcp-logs-plugin-discord-discord/`.
+  Fix: `systemctl --user restart guildery-responder.service`. The boot-time
+  case (DNS not up yet: user units cannot wait on `network-online.target`) is
+  handled by `bin/responder`, which waits for `discord.com` to resolve.
 - Governor replies reach Discord when the governor ends (claude -p start + one
   run, usually 1–2 min). The responder's own `status` replies are not persisted,
   so the governor does not see them in the conversation.

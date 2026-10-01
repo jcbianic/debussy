@@ -10,8 +10,21 @@ for how work is packaged for the Director.
    outside it goes to a follow-up issue.
 2. **Traced:** the PR body carries the trace block (mission / strategy /
    priority / persona / north_star). No trace → it doesn't enter a release.
-3. **Sized for review:** ≤ ~400 net LOC and ≤ ~15 files. Bigger → split, or stack
-   only when the layers really are dependency-ordered.
+3. **Sized for review:** one behavior change per PR, and at most **200 lines of
+   app code added** (product code: no tests, docs, tooling, comments or blank
+   lines), **400 added lines in all** (lockfiles excluded) and **15 files**
+   (Director 2026-09-27: "+800 for the smallest behavior change won't last").
+   `bin/pr-size` measures it; the size box it keeps at the top of every release
+   PR shows it to the Director. Tests count toward the 400: one test per
+   acceptance criterion at the lowest tier that observes it, not a suite per
+   branch. Bigger → split at a clean point, stacked only when the layers really
+   are dependency-ordered.
+   **One-off waiver (Director 2026-09-30):** the 1.3.10 hardening batch (P1–P8,
+   children of #1974/#1975/#1976, see
+   `bridge/meetings/2026-09-30/hardening-1.3.10.md`) is grouped by area and
+   exempt from the size caps above. Don't split it. `bin/pr-size` still reports
+   the size, and reviewers don't raise size as a finding on these PRs. Every other
+   rule still applies.
 4. **Green:** `make ci-fast` passes on the branch (the only PR gate; no remote CI
    runs on PRs). `make ci` is the Director's release gate, and agents never run it.
 5. **Tested at the lowest tier that can observe the change:** vitest,
@@ -28,8 +41,23 @@ for how work is packaged for the Director.
 9. **Plans are ephemeral:** `docs/plans/{feature}/` is deleted by the PR that ships
    the work.
 
-## Review card (every PR answers six lines)
+## Review card (every PR)
+First line of the body, above everything: **TL;DR** — one or two plain
+sentences on what changes for the writer using Inklyne (what they see or can
+do now that they couldn't), no code words. Internal-only change: say "No
+visible change for writers" and what it makes possible. Then the size box
+(`bin/sweep` keeps it current), then six lines:
 **What / Why / Aligns-with (trace) / How to test / Risk / Screenshots**
+"How to test" says where: the release's live stack once the PR is merged into
+it (`bin/stack ls`), and the steps to follow there.
+
+## Git flow (Director 2026-09-28, applies to every agent)
+- **Never merge to update a branch.** To bring in a newer base (`main` into a
+  release branch, a release branch into a feature branch), always **rebase**
+  and push with `--force-with-lease`. No merge commits, ever.
+- Feature PRs are **squash-merged** into the release branch.
+- The release branch itself is **merged into `main`** (the Director does it),
+  not squashed and not rebased.
 
 ## Protected paths (never auto-merge, even onto `release/<id>`)
 auth, billing, migrations, infra, AI prompts.

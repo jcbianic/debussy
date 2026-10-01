@@ -19,11 +19,30 @@ G="$here/guildery"
 # 1. Registry truth: sessions whose process died → lost.
 "$G" reconcile | while read -r l; do log "$l"; done
 
+# 1b. Event log (bin/observe): record what changed since the last pass, PRs
+#     included. In the background (gh takes ~20 s) with its own lock; it keeps
+#     running while paused, so the log shows the pause too.
+nohup "$here/observe" >/dev/null 2>>"$LOGS/observe.log" 9>&- &   # 9>&-: not the tick lock
+
 # 2. Outbound: flush bridge/outbox/*.md to Discord (works even if paused),
 #    oldest first by mtime (file names are written by models).
 find "$OUTBOX" -maxdepth 1 -type f -name '*.md' -printf '%T@ %p\n' | sort -n | cut -d' ' -f2- |
 while read -r f; do
+  # A reply in a private console thread (card, department, committee) stays in
+  # the console: it is "sent" once filed, never posted to Discord.
+  if grep -qm1 '^channel:[[:space:]]*console' "$f"; then mv "$f" "$OUTBOX/sent/" && log "filed $(basename "$f") (console thread)"; continue; fi
   "$here/notify" < "$f" && mv "$f" "$OUTBOX/sent/" && log "sent $(basename "$f")"
+done
+
+# 2b. Route Director messages addressed to a department head (`to: <id>` of
+#     departments/roster.json) or to a steering committee (`to: committee`)
+#     into bridge/inbox/to-<id>/. The governor only reads bridge/inbox/*.md, so
+#     it never answers them twice; bin/dept / bin/committee do (step 4b).
+roster_ids=" $(jq -r '[.departments[].id] | join(" ")' "$GUILDERY_HOME/departments/roster.json" 2>/dev/null) committee "
+for f in "$INBOX"/*.md; do
+  [ -e "$f" ] || continue
+  to=$(awk 'NR==1 && !/^---/ {exit} NR>1 && /^---/ {exit} /^to:/ {print $2; exit}' "$f" | tr -d "\"'@")
+  case $roster_ids in *" $to "*) mkdir -p "$INBOX/to-$to"; mv "$f" "$INBOX/to-$to/" && log "routed $(basename "$f") → $to" ;; esac
 done
 
 # What the governor was woken for. After it ends, only new arrivals re-wake it:
@@ -45,10 +64,76 @@ case $rc in
   3) echo "quota hard-stop: $pace" > "$PAUSE_FILE"
      "$here/notify" "⛔ Guildery paused — weekly quota ≥ $WEEKLY_HARD_PCT%. $pace"
      log "hard-stop $pace"; exit 0 ;;
-  2) log "hold: 5h window ≥ $FIVE_HOUR_HOLD_PCT% ($pace)"; exit 0 ;;
+  2) log "hold: 5h window over its hold threshold ($pace)"; exit 0 ;;
 esac
 
-# 5. Gate: is there work for the governor?
+# 4b. Department heads and steering committees: one session per department with
+#     messages waiting, one committee at a time. The Director waits on these,
+#     so they run even ahead of pace (like his messages to the governor).
+running_roles=$("$G" ps | awk 'NR>1 {print $2}')
+for d in "$INBOX"/to-*/; do
+  [ -d "$d" ] || continue
+  id=${d%/}; id=${id##*/to-}
+  ls "$d"*.md >/dev/null 2>&1 || continue
+  # A session that ended without filing its messages is not relaunched on the
+  # same ones every tick (no hot loop): only new messages wake it again.
+  seen="$RUNTIME/to-$id.spawned"; waiting=$(ls "$d"*.md | sort)
+  [ -z "$(comm -13 <(sort "$seen" 2>/dev/null) <(printf '%s\n' "$waiting"))" ] && continue
+  if [ "$id" = committee ]; then
+    grep -qx committee <<<"$running_roles" && continue
+    first=$(ls -tr "$d"*.md | head -n 1)
+    if sid=$("$here/committee" "$first" 2>>"$LOGS/tick.log"); then log "committee $(basename "$first") → $sid"; else log "committee $(basename "$first") failed rc=$?"; fi
+    printf '%s\n' "$first" >> "$seen"
+  else
+    grep -qx "dept-$id" <<<"$running_roles" && continue
+    if sid=$("$here/dept" "$id" 2>>"$LOGS/tick.log"); then log "dept $id → ${sid##*$'\n'}"; else log "dept $id failed rc=$?"; fi
+    printf '%s\n' "$waiting" > "$seen"
+  fi
+done
+
+# 5. Bash-only stalled-work scan: a "needs fixes" review or a pushed fix with
+#    no follow-up session in that PR's worktree becomes one mailbox message
+#    (dedup'd per trigger, see bin/sweep), so the gate below wakes on stalled
+#    product state, not only on messages arriving.
+"$here/sweep" 2>>"$LOGS/tick.log" || log "sweep failed rc=$?"
+
+# 5b. Live stacks (bin/stack): redeploy the ones whose release branch moved, in
+#     the background; drop the ones merged to main. Bash only.
+"$here/stack" refresh 2>>"$LOGS/tick.log" || log "stack refresh failed rc=$?"
+
+# 5c. Drive (Director 2026-09-27): the governor's job is to move releases, not
+#     only to answer. Two self-generated wakes, as governor mail:
+#     - digest: once per meeting slot (DIGEST_HOURS, Paris), a status update;
+#     - drive: every DRIVE_EVERY_MIN while the week is on pace and fewer than
+#       DRIVE_MAX_WORKERS builder/reviewer sessions run: put budget to work.
+drive_dir="$RUNTIME/drive"; mkdir -p "$drive_dir"
+workers=$("$G" ps | awk 'NR>1 && $2 ~ /^(build|review)-/' | wc -l)
+snapshot_body() {
+  printf 'Snapshot (bash, %s UTC): %s builder/reviewer sessions running (cap %s). Quota: %s.\n' \
+    "$(date -u '+%F %H:%M')" "$workers" "$DRIVE_MAX_WORKERS" "$pace"
+  printf '\nOpen PRs on release branches:\n'
+  gh pr list -R "$INKLYNE_REPO" --state open --limit 100 --json number,title,baseRefName,isDraft \
+    --jq '.[] | select(.baseRefName | startswith("release/")) | "- #\(.number) → \(.baseRefName)\(if .isDraft then " (draft)" else "" end): \(.title)"' \
+    2>/dev/null || echo "- (gh unavailable)"
+  printf '\nOpen asks for the Director: %s (bridge/asks.md)\n' "$(grep -c '^- \[ \]' "$GUILDERY_HOME/bridge/asks.md" || true)"
+  printf '\nLive stacks:\n'; "$here/stack" ls 2>/dev/null | sed 's/^/    /'
+}
+paris_hour=$(TZ=Europe/Paris date +%-H); slot=""
+for h in $DIGEST_HOURS; do [ "$paris_hour" -ge "$h" ] && slot="$(TZ=Europe/Paris date +%F)T$h"; done
+if [ -n "$slot" ] && [ "$(cat "$drive_dir/digest.last" 2>/dev/null)" != "$slot" ]; then
+  echo "$slot" > "$drive_dir/digest.last"
+  { printf 'from: digest\n\nMeeting slot %s (Paris): send the Director his status digest (governor.md § Drive).\n\n' "${slot#*T}h"
+    snapshot_body; } > "$MAILBOXES/governor/$(date -u +%Y%m%dT%H%M%S)-digest.md"
+fi
+last_drive=$(stat -c %Y "$drive_dir/drive.last" 2>/dev/null || echo 0)
+if [ "$rc" = 0 ] && [ "$workers" -lt "$DRIVE_MAX_WORKERS" ] &&
+   [ $(( $(date +%s) - last_drive )) -ge $(( DRIVE_EVERY_MIN * 60 )) ]; then
+  touch "$drive_dir/drive.last"
+  { printf 'from: drive\n\nBudget is on pace and the pipeline has room: put work in flight (governor.md § Drive).\n\n'
+    snapshot_body; } > "$MAILBOXES/governor/$(date -u +%Y%m%dT%H%M%S)-drive.md"
+fi
+
+# 6. Gate: is there work for the governor?
 inbox=$(find "$INBOX" -maxdepth 1 -type f -name '*.md' | wc -l)
 mail=$(find "$MAILBOXES/governor" -maxdepth 1 -type f -name '*.md' 2>/dev/null | wc -l)
 running=$("$G" ps | awk 'NR>1 && $2=="governor"' | wc -l)
@@ -82,12 +167,26 @@ allow=(
   "Bash(mv $MAILBOXES/governor/* $MAILBOXES/governor/processed*)"
   # Read-only fact checks for status answers.
   "Bash(bin/guildery ps:*)"
+  "Bash(bin/stack ls:*)"
+  "Bash(bin/stack url:*)"
+  "Bash(bin/pr-size:*)"
   "Bash(gh pr list:*)"
   "Bash(gh pr view:*)"
+  "Bash(gh pr diff:*)"
   "Bash(gh issue view:*)"
   "Bash(gh issue list:*)"
   "Bash(git -C $INKLYNE_DIR log:*)"
   "Bash(git -C $INKLYNE_DIR branch:*)"
+  # Drive: keep the pipeline moving (governor.md § job "act", § Drive). The
+  # scout model has no auto mode, so these must be explicit.
+  "Bash(bin/build:*)"
+  "Bash(bin/pr-review:*)"
+  "Bash(bin/guildery spawn:*)"
+  "Bash(gh issue create:*)"
+  "Bash(gh issue comment:*)"
+  "Bash(gh issue edit:*)"
+  "Bash(gh pr edit:*)"
+  "Bash(gh pr comment:*)"
 )
 allow_args=(); for r in "${allow[@]}"; do allow_args+=(--allow "$r"); done
 
@@ -104,6 +203,9 @@ prompt="$RUNTIME/governor.prompt.md"
   "$here/conversation" 12
   printf '\n## New messages to handle\n\n'
   "$here/conversation" --pending
+  for t in $(grep -h '^thread:' "$INBOX"/*.md 2>/dev/null | awk '{print $2}' | sort -u); do
+    printf '\n## Private thread `%s` so far\n\n' "$t"; "$here/conversation" --thread "$t"
+  done
 } > "$prompt"
 pending > "$snapshot"
 id=$("$G" spawn governor --force --model "$model" "${allow_args[@]}" --prompt-file "$prompt")

@@ -1,19 +1,33 @@
 #!/usr/bin/env bash
-# build — start one builder: a worktree on the release branch + a builder session.
-#   bin/build <issue#> <branch> <specialist> [spawn opts…]
+# build — start one builder: a worktree on a release branch + a builder session.
+#   bin/build <issue#> <branch> <specialist> [--release release/<id>] [spawn opts…]
 #   bin/build 1902 1902-fix-continue-writing-owned frontend-dev --model slow --budget 10
+# --release defaults to RELEASE_BRANCH. A release branch that doesn't exist yet
+# is cut from origin/main and pushed (the Guildery owns release/*, README §5).
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 . "$here/../guildery.conf"
 
 issue=${1:?issue number required}; branch=${2:?branch required}; specialist=${3:?specialist required}
 shift 3
-: "${RELEASE_BRANCH:?RELEASE_BRANCH not set in guildery.conf}"
+release=$RELEASE_BRANCH; spawn_opts=()
+while [ $# -gt 0 ]; do
+  case $1 in
+    --release) release=${2:?--release needs a branch}; shift 2 ;;
+    *) spawn_opts+=("$1"); shift ;;
+  esac
+done
+case $release in release/*) ;; *) release="release/$release" ;; esac
 wt="$INKLYNE_DIR/.claude/worktrees/$branch"
 
-git -C "$INKLYNE_DIR" fetch -q origin "$RELEASE_BRANCH"
+git -C "$INKLYNE_DIR" fetch -q origin main
+if ! git -C "$INKLYNE_DIR" fetch -q origin "$release" 2>/dev/null; then
+  git -C "$INKLYNE_DIR" push -q origin "origin/main:refs/heads/$release"
+  git -C "$INKLYNE_DIR" fetch -q origin "$release"
+  echo "cut $release from origin/main" >&2
+fi
 if [ ! -d "$wt" ]; then
-  git -C "$INKLYNE_DIR" worktree add -q -b "$branch" "$wt" "origin/$RELEASE_BRANCH"
+  git -C "$INKLYNE_DIR" worktree add -q -b "$branch" "$wt" "origin/$release"
 fi
 
 prompt=$(mktemp)
@@ -21,6 +35,8 @@ trap 'rm -f "$prompt"' EXIT
 {
   printf 'Build inklyne #%s on %s (%s)\n\n' "$issue" "$branch" "$specialist"
   cat "$GUILDERY_HOME/operating/prompts/builder.md"
+  printf '\n## This run\n- GUILDERY_HOME: %s\n- Issue: #%s (%s)\n- Branch: %s (worktree: %s)\n- Release branch: %s\n- Specialist: %s\n' \
+    "$GUILDERY_HOME" "$issue" "$INKLYNE_REPO" "$branch" "$wt" "$release" "$specialist"
 } > "$prompt"
 
-"$here/guildery" spawn "build-$issue" --cwd "$wt" --prompt-file "$prompt" "$@"
+"$here/guildery" spawn "build-$issue" --cwd "$wt" --prompt-file "$prompt" "${spawn_opts[@]}"
