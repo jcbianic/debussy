@@ -10,6 +10,7 @@ usage() {
 guildery ps [-a]                       running sessions (-a: all)
 guildery spawn <role> [opts] -- <prompt…>
     --model scout|default|slow        AIR model role (default: default)
+    --effort low|medium|high|xhigh|max reasoning effort (default: Claude Code's)
     --cwd DIR                          working dir (default: guildery home)
     --agent NAME                       Claude Code agent to run as
     --prompt-file FILE                 read prompt from FILE instead of args
@@ -19,6 +20,8 @@ guildery spawn <role> [opts] -- <prompt…>
                                        e.g. 'Edit(./bridge/outbox/**)'
     --resume ID                        continue session ID (forked, with its
                                        cwd and model unless given) with the prompt
+    --thread ID                        the Director conversation this turn serves
+                                       (bin/converse): recorded, context watched
 guildery stop <id>                     stop a session (SIGTERM its group)
 guildery logs <id>                     session log / result
 guildery send <agent> <message…>       drop a md message in its mailbox
@@ -54,11 +57,12 @@ cmd_ps() {
 
 cmd_spawn() {
   local role=${1:?role required}; shift
-  local model_role="" cwd="" agent="" pfile="" budget="$SESSION_BUDGET_USD" force="" resume=""
+  local model_role="" cwd="" agent="" pfile="" budget="$SESSION_BUDGET_USD" force="" resume="" thread="" effort=""
   local -a allow=()
   while [ $# -gt 0 ]; do
     case $1 in
       --model) model_role=$2; shift 2 ;;
+      --effort) case $2 in low|medium|high|xhigh|max) effort=$2 ;; *) echo "unknown effort: $2" >&2; exit 2 ;; esac; shift 2 ;;
       --cwd) cwd=$2; shift 2 ;;
       --agent) agent=$2; shift 2 ;;
       --prompt-file) pfile=$2; shift 2 ;;
@@ -66,6 +70,7 @@ cmd_spawn() {
       --force) force=1; shift ;;
       --allow) allow+=("$2"); shift 2 ;;
       --resume) resume=$(resolve "$2"); shift 2 ;;
+      --thread) thread=$2; shift 2 ;;
       --) shift; break ;;
       *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
@@ -92,15 +97,18 @@ cmd_spawn() {
 
   jq -n --arg id "$id" --arg role "$role" --arg model "$model" --arg mr "$model_role" \
         --arg cwd "$cwd" --arg agent "$agent" --arg title "$title" --arg t "$(now)" \
-        --arg from "$resume" \
+        --arg from "$resume" --arg thread "$thread" --arg effort "$effort" \
     '{id:$id, role:$role, model:$model, model_role:$mr, cwd:$cwd, agent:$agent,
       title:$title, status:"running", started_at:$t, pid:null}
-     + (if $from == "" then {} else {resumed_from:$from} end)' > "$SESSIONS/$id.json"
+     + (if $from == "" then {} else {resumed_from:$from} end)
+     + (if $thread == "" then {} else {thread:$thread} end)
+     + (if $effort == "" then {} else {effort:$effort} end)' > "$SESSIONS/$id.json"
 
   local args=(-p --output-format json --session-id "$id" --model "$model"
               --permission-mode "$PERMISSION_MODE" --max-budget-usd "$budget"
               --name "guildery:$role" --add-dir "$GUILDERY_HOME")
   if [ -n "$agent" ]; then args+=(--agent "$agent"); fi
+  if [ -n "$effort" ]; then args+=(--effort "$effort"); fi
   if [ -n "$resume" ]; then args+=(--resume "$resume" --fork-session); fi
   # Last: --allowedTools is variadic.
   if [ ${#allow[@]} -gt 0 ]; then args+=(--allowedTools "${allow[@]}"); fi
@@ -133,12 +141,54 @@ cmd__finish() { # internal: called by the runner when claude exits
     update "$id" --arg s "$status" --arg t "$(now)" --argjson rc "$rc" \
       '.status = $s | .ended_at = $t | .exit_code = $rc'
   fi
+  context "$id"
+  local thread; thread=$(jq -r '.thread // empty' "$SESSIONS/$id.json")
+  [ -z "$thread" ] || warn_context "$id" "$thread"
   # The Director is waiting on the reply (governor, a department head, a
   # committee): post or file it now, not at the next 15-min tick (and pick up
   # messages that arrived while it ran).
   if [ "$role" = governor ] || [[ $role == dept-* ]] || [ "$role" = committee ]; then
     "$(dirname "$(readlink -f "$0")")/tick" --followup || true
   fi
+}
+
+# How full the context was at the last turn: what the next resume re-reads.
+# From the session transcript (main chain only: subagents have their own), the
+# window from the result's modelUsage (the model that cost the most).
+context() { # id
+  local id=$1 out="$LOGS/$1.json" tr ctx
+  tr=$(ls "$HOME"/.claude/projects/*/"$id".jsonl 2>/dev/null | head -n 1 || true)
+  [ -n "$tr" ] && jq -e . "$out" >/dev/null 2>&1 || return 0
+  ctx=$(jq -n '[inputs | select(.type == "assistant" and (.isSidechain | not)) | .message.usage // empty] | last // {}
+    | (.input_tokens // 0) + (.cache_read_input_tokens // 0) + (.cache_creation_input_tokens // 0) + (.output_tokens // 0)' "$tr")
+  update "$id" --argjson c "$ctx" --slurpfile r "$out" '
+    ($r[0].modelUsage // {} | to_entries | max_by(.value.costUSD // 0)) as $m
+    | .context_tokens = $c | .model_id = ($m.key // .model) | .context_window = ($m.value.contextWindow // null)'
+}
+
+# Past CONTEXT_WARN_PCT, tell the Director once, in the conversation itself.
+warn_context() { # id thread
+  local s="$SESSIONS/$1.json" thread=$2 pct prev=0 from model ctx win channel f
+  ctx=$(jq -r '.context_tokens // 0' "$s"); win=$(jq -r '.context_window // 0' "$s")
+  [ "$win" -gt 0 ] 2>/dev/null || return 0
+  pct=$(( ctx * 100 / win ))
+  from=$(jq -r '.resumed_from // empty' "$s")
+  if [ -n "$from" ] && [ -f "$SESSIONS/$from.json" ]; then
+    prev=$(jq -r 'if (.context_window // 0) > 0 then ((.context_tokens // 0) * 100 / .context_window | floor) else 0 end' "$SESSIONS/$from.json")
+  fi
+  [ "$pct" -ge "$CONTEXT_WARN_PCT" ] && [ "$prev" -lt "$CONTEXT_WARN_PCT" ] || return 0
+  model=$(jq -r '.model_id // .model' "$s")
+  # Same channel as the conversation: a console thread stays in the console.
+  f=$(grep -l "^thread: $thread\$" "$INBOX"/processed/*.md 2>/dev/null | xargs -r ls -t | head -n 1 || true)
+  channel=""; [ -n "$f" ] && grep -qm1 '^channel:[[:space:]]*console' "$f" && channel=$'channel: console\n'
+  mkdir -p "$OUTBOX"
+  {
+    printf -- '---\nfrom: guildery\nthread: %s\n%sping: false\ncontext: %s\n---\n' "$thread" "$channel" "$pct"
+    printf '⚠️ Cette conversation remplit %s %% du contexte de %s (%sk sur %sk tokens) : chaque réponse relit tout cet historique, elle devient plus lente et plus chère. ' \
+      "$pct" "$model" "$(( ctx / 1000 ))" "$(( win / 1000 ))"
+    if [ -n "$channel" ]; then printf 'Démarre une nouvelle conversation (＋ Nouvelle conversation).\n'
+    else printf 'Démarre une nouvelle conversation : ＋ dans la console, ou écris `/new` ici.\n'; fi
+  } > "$OUTBOX/$(date -u +%Y%m%dT%H%M%S)-context-warning.md"
 }
 
 cmd_stop() {

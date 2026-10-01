@@ -1,20 +1,25 @@
 #!/usr/bin/env bash
-# conversation — the Director ⇄ Guildery chat as persisted in bridge/, oldest first.
-#   conversation [N]          last N messages (default 12) from inbox/processed + outbox/sent
-#   conversation --pending    messages not handled yet (inbox + governor mailbox), in full
-#   conversation --thread ID  one private console thread (a card, a department)
-# Order is file mtime: names are written by models and are not reliable timestamps.
+# conversation — Director ⇄ Guildery conversations as persisted in bridge/, oldest first.
+#   conversation [N]                      last N messages (default 12) of the governor's current conversation
+#   conversation --thread ID [N]          last N messages of one conversation
+#   conversation --thread ID --since T    its Guildery posts filed after epoch T (what a resumed session missed)
+#   conversation --current SUBJECT        the current conversation of a subject (dept-<id>, pr-<n>, release-<x>, …)
+#   conversation --pending                agent mail waiting for the governor's ops run, in full
+# A thread id is <subject> or <subject>-<YYYYmmdd-HHMMSS> (one subject, several
+# conversations). Messages from before threads existed (no `thread:`) belong to
+# `dept-governor`, the main chat. Order is file mtime: names are written by
+# models and are not reliable timestamps.
 set -euo pipefail
 . "$(dirname "$(readlink -f "$0")")/../guildery.conf"
 
 render() { # file max-chars
-  local f=$1 max=$2 when who id body
+  local f=$1 max=$2 when who id body from
   when=$(LC_ALL=C TZ=Europe/Paris date -d "@$(stat -c %Y "$f")" '+%a %F %H:%M')
-  id=$(awk 'NR==1 && !/^---/ {exit} NR>1 && /^---/ {exit} /^[[:space:]]*message_id:/ {print $2; exit}' "$f")
+  id=$(fm "$f" message_id); from=$(fm "$f" from)
   case $f in
     "$INBOX"/*) who="Director${id:+ · message_id $id}" ;;
-    "$MAILBOXES"/*) who="agent $(awk '/^from:/ {print $2; exit}' "$f")" ;;
-    *) who="Guildery" ;;
+    "$MAILBOXES"/*) who="agent ${from:-?}" ;;
+    *) who="${from:-Guildery}" ;;
   esac
   body=$(awk 'NR==1 && /^---[[:space:]]*$/ {fm=1; next}
     fm && /^---[[:space:]]*$/ {fm=0; next} !fm' "$f" | sed '/./,$!d')
@@ -22,19 +27,43 @@ render() { # file max-chars
   printf '[%s, %s]\n%s\n\n' "$who" "$when" "$body"
 }
 
-files() { find "$@" -maxdepth 1 -type f -name '*.md' -printf '%T@ %p\n' 2>/dev/null | sort -n | cut -d' ' -f2-; }
+fm() { awk -v k="$2" 'NR==1 && !/^---/ {exit} NR>1 && /^---/ {exit} $1 == k":" {print $2; exit}' "$1"; }
+files() { find "$@" -maxdepth 1 -type f -name '*.md' -printf '%T@ %p\n' 2>/dev/null | sort -n; }
+done_boxes() { echo "$INBOX/processed" "$OUTBOX/sent" "$OUTBOX"; }
 
-if [ "${1:-}" = --thread ]; then
-  files "$INBOX/processed" "$OUTBOX/sent" "$OUTBOX" | while read -r f; do
-    grep -qm1 "^thread:[[:space:]]*${2:?thread id}\$" "$f" && echo "$f"; done | tail -n 12 |
-    while read -r f; do render "$f" 1500; done
-elif [ "${1:-}" = --pending ]; then
-  files "$INBOX" "$MAILBOXES/governor" | while read -r f; do
-    printf '### %s\n' "${f#"$GUILDERY_HOME"/}"; render "$f" 4000
+in_thread() { # thread < "mtime path" lines → same lines, filtered
+  local t=$1 m p th
+  while read -r m p; do
+    th=$(fm "$p" thread)
+    if [ "$th" = "$t" ] || { [ -z "$th" ] && [ "$t" = dept-governor ]; }; then echo "$m $p"; fi
   done
-else
-  # Private console threads (cards, departments, committees) are not the main
-  # chat: `conversation --thread <id>` shows one.
-  files "$INBOX/processed" "$OUTBOX/sent" | while read -r f; do grep -qm1 '^thread:' "$f" || echo "$f"; done |
-    tail -n "${1:-12}" | while read -r f; do render "$f" 800; done
-fi
+}
+
+archived() { [ -f "$CONVERSATIONS/$1.json" ] && jq -e '.archived // .deleted // empty' "$CONVERSATIONS/$1.json" >/dev/null 2>&1; }
+
+case ${1:-} in
+  --current)
+    # The latest conversation of the subject with activity, archived ones
+    # skipped; none left → a new one.
+    s=${2:?subject}
+    # shellcheck disable=SC2046
+    t=$(files $(done_boxes) "$INBOX" "$INBOX"/to-*/ | sort -rn | cut -d' ' -f2- | while read -r p; do
+          th=$(fm "$p" thread); [[ $th =~ ^${s//./\\.}(-[0-9]{8}-[0-9]{6})?$ ]] && ! archived "$th" && { echo "$th"; break; }; done || true)
+    if [ -z "$t" ]; then t=$s; archived "$s" && t="$s-$(TZ=Europe/Paris date +%Y%m%d-%H%M%S)"; fi
+    echo "$t" ;;
+  --thread)
+    t=${2:?thread id}
+    if [ "${3:-}" = --since ]; then
+      files "$OUTBOX/sent" "$OUTBOX" | in_thread "$t" | awk -v s="${4:?epoch}" '$1 > s' | cut -d' ' -f2- |
+        while read -r f; do render "$f" 4000; done
+    else
+      # shellcheck disable=SC2046
+      files $(done_boxes) | in_thread "$t" | tail -n "${3:-12}" | cut -d' ' -f2- | while read -r f; do render "$f" 1500; done
+    fi ;;
+  --pending)
+    files "$MAILBOXES/governor" | cut -d' ' -f2- | while read -r f; do
+      printf '### %s\n' "${f#"$GUILDERY_HOME"/}"; render "$f" 4000
+    done ;;
+  *)
+    "$0" --thread "$("$0" --current dept-governor)" "${1:-12}" ;;
+esac

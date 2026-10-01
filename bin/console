@@ -2,7 +2,8 @@
 """console — the Director's management page for the Guildery.
 
   console          serve (systemd: guildery-console.service)
-  console url      print the link (with its token)
+  console url      print the link
+  console passwd   set the login (asked off loopback); logs every device out
 
 A view on the state the Guildery keeps in files, never a second source of
 truth. Releases first: each open release/* branch with its milestone issues,
@@ -18,10 +19,12 @@ then applied). The one exception is PAUSE, the kill-switch, which is the file.
 
 Updates are pushed (server-sent events) as soon as the state changes; `?once`
 loads once without the live connection (headless screenshots). Off loopback the
-page needs its token: open the link once, a cookie carries it (same scheme as
-bin/stack-portal). POSTs also need the X-Guildery header and a same-host Origin.
+page asks for the login set with `console passwd` (LAN only: plain HTTP), then
+a signed cookie keeps the device in for 90 days. POSTs also need the X-Guildery
+header and a same-host Origin.
 """
 import hashlib
+import hmac
 import http.cookies
 import http.server
 import json
@@ -50,29 +53,92 @@ def conf(*names: str) -> dict:
 
 
 C = conf("INKLYNE_REPO", "INKLYNE_DIR", "RELEASE_BRANCH", "STACK_BIND", "STACK_HOST", "STACK_PORTAL_PORT",
-         "CONSOLE_BIND", "CONSOLE_PORT", "DRIVE_MAX_WORKERS", "WEEKLY_HARD_PCT", "PR_MAX_TOTAL_LOC")
+         "CONSOLE_BIND", "CONSOLE_PORT", "DRIVE_MAX_WORKERS", "WEEKLY_HARD_PCT", "PR_MAX_TOTAL_LOC",
+         "MODEL_default", "CONTEXT_WARN_PCT")
 REPO = C["INKLYNE_REPO"]
 RUNTIME = HOME / "runtime"
 INBOX, OUTBOX = HOME / "bridge/inbox", HOME / "bridge/outbox"
 MAIL = RUNTIME / "mailboxes/governor"
+CONVERSATIONS = HOME / "bridge/conversations"   # per conversation: model, effort, archived (guildery.conf)
+SUMMARIES = HOME / "memory/log/conversations"
+MODELS = {"scout": "haiku", "default": "sonnet", "slow": "opus"}   # AIR roles, guildery.conf MODEL_*
+EFFORTS = ("low", "medium", "high", "xhigh", "max")
 SESSIONS = RUNTIME / "sessions"
 PAUSE = HOME / "operating/PAUSE"
 BUDGET = HOME / "operating/budget.json"   # read by guildery.conf: the same numbers for every script
 LOG = HOME / "memory/log"
 PAGE = HOME / "bridge/console/index.html"
-TOKEN_FILE = RUNTIME / "console.token"
+AUTH_FILE = RUNTIME / "console.auth"   # {user, salt, hash, secret}: bin/console passwd
+COOKIE, COOKIE_DAYS = "guildery_console", 90
 BIND = C["CONSOLE_BIND"] or C["STACK_BIND"] or "127.0.0.1"
 PORT = int(C["CONSOLE_PORT"] or 8905)
 # Files the page may show: demos, meeting material, journals, the event log.
 SERVABLE = ("bridge/review/", "bridge/meetings/", "memory/journal/", "memory/log/", "norms/")
 
 
-def token() -> str:
+def auth() -> dict | None:
+    try:
+        return json.loads(AUTH_FILE.read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def pw_hash(password: str, salt: str) -> str:
+    return hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), 300_000).hex()
+
+
+def passwd() -> None:
+    import getpass
+    user = input("Identifiant [director] : ").strip() or "director"
+    pw = getpass.getpass("Mot de passe : ")
+    if len(pw) < 8:
+        sys.exit("8 caractères au moins.")
+    if getpass.getpass("Encore une fois : ") != pw:
+        sys.exit("Les deux saisies diffèrent.")
+    if not re.fullmatch(r"[\w-]{1,32}", user):
+        sys.exit("Identifiant : lettres, chiffres, _ ou -.")
+    salt = secrets.token_hex(16)
     RUNTIME.mkdir(exist_ok=True)
-    if not TOKEN_FILE.exists():
-        TOKEN_FILE.write_text(secrets.token_urlsafe(18))
-        TOKEN_FILE.chmod(0o600)
-    return TOKEN_FILE.read_text().strip()
+    tmp = AUTH_FILE.with_suffix(".part")
+    tmp.unlink(missing_ok=True)
+    tmp.touch(mode=0o600)
+    tmp.write_text(json.dumps({"user": user, "salt": salt, "hash": pw_hash(pw, salt), "secret": secrets.token_hex(32)}))
+    os.replace(tmp, AUTH_FILE)
+    print(f"Login enregistré pour « {user} ». Les appareils déjà connectés doivent se reconnecter.")
+
+
+def session_cookie(a: dict) -> str:
+    """<user>.<expiry>.<hmac>: signed with the secret passwd rotates, so a new
+    password logs every device out; nothing to store server-side."""
+    exp = str(int(time.time()) + COOKIE_DAYS * 86400)
+    sig = hmac.new(bytes.fromhex(a["secret"]), f'{a["user"]}.{exp}'.encode(), "sha256").hexdigest()
+    return f'{a["user"]}.{exp}.{sig}'
+
+
+def cookie_ok(value: str) -> bool:
+    a = auth()
+    user, _, rest = (value or "").partition(".")
+    exp, _, sig = rest.partition(".")
+    if not (a and user == a["user"] and exp.isdigit() and int(exp) > time.time()):
+        return False
+    good = hmac.new(bytes.fromhex(a["secret"]), f"{user}.{exp}".encode(), "sha256").hexdigest()
+    return hmac.compare_digest(sig, good)
+
+
+def login_page(error: str = "") -> bytes:
+    msg = error or ("" if auth() else "Aucun login n'est défini : lance <code>bin/console passwd</code> sur la machine de la Guildery.")
+    return f"""<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Guildery · connexion</title>
+<style>body{{font:15px/1.4 system-ui,sans-serif;background:#16181d;color:#e7e9ee;display:grid;place-items:center;min-height:100vh;margin:0}}
+form{{background:#1f2229;border:1px solid #2e323b;border-radius:10px;padding:1.4rem;width:min(320px,88vw);display:grid;gap:.7rem}}
+h1{{font-size:18px;margin:0;display:flex;gap:.5rem;align-items:center}}h1 img{{height:28px}}
+input{{font:inherit;padding:.55rem .6rem;border-radius:6px;border:1px solid #2e323b;background:#16181d;color:inherit}}
+button{{font:inherit;padding:.55rem;border:0;border-radius:6px;background:#5b7cfa;color:#fff}}.err{{color:#f08a8a;font-size:13px}}</style></head>
+<body><form method="post" action="/login"><h1><img src="/logo.png" alt="" onerror="this.remove()">Guildery</h1>
+{f'<div class="err">{msg}</div>' if msg else ""}
+<input name="user" placeholder="Identifiant" autocomplete="username" autocapitalize="none" required>
+<input name="password" type="password" placeholder="Mot de passe" autocomplete="current-password" required>
+<button>Se connecter</button></form></body></html>""".encode()
 
 
 def lan_host() -> str:
@@ -164,8 +230,15 @@ def parse_asks() -> dict:
     return out
 
 
+def subject(thread: str) -> str:
+    """What a conversation is about: its thread id without the -YYYYmmdd-HHMMSS
+    of a second, third… conversation on the same subject."""
+    return re.sub(r"-\d{8}-\d{6}$", "", thread)
+
+
 def messages() -> list[dict]:
-    """The conversation: Director (inbox), Guildery (outbox), newest last."""
+    """Every conversation message: Director (inbox), Guildery (outbox), oldest
+    first. Messages from before threads existed belong to the main chat."""
     files = []
     boxes = [(INBOX, "director", False), (INBOX / "processed", "director", True),
              (OUTBOX, "guildery", False), (OUTBOX / "sent", "guildery", True)]
@@ -187,22 +260,24 @@ def messages() -> list[dict]:
                     "message_id": meta.get("message_id", ""), "reply_to": meta.get("reply_to", ""),
                     "ask": meta.get("ask", ""), "pr": meta.get("pr", ""), "verdict": meta.get("verdict", ""),
                     "proposal": meta.get("proposal", ""), "answer": meta.get("answer", ""),
-                    "release": meta.get("release", ""), "thread": meta.get("thread", ""),
+                    "release": meta.get("release", ""), "thread": meta.get("thread", "") or "dept-governor",
                     "channel": meta.get("channel", ""), "to": meta.get("to", ""), "from": meta.get("from", ""),
+                    "model": meta.get("model", ""), "context": meta.get("context", ""), "effort": meta.get("effort", ""),
+                    "summary": meta.get("summary", ""), "summarize": meta.get("summarize", ""),
                     "departments": meta.get("departments", ""), "body": body.strip()})
     out.sort(key=lambda m: m["mtime"])
     return out
 
 
-def thread_index(msgs: list[dict]) -> list[dict]:
-    """One entry per private thread (card, department conversation, committee),
-    most recently active first. msgs is oldest first."""
+def thread_index(msgs: list[dict], sess: list[dict]) -> list[dict]:
+    """One entry per conversation, most recently active first, with who answers
+    it (agent), the model and context fill of its last turn and its cost.
+    msgs is oldest first, sess newest first."""
     idx: dict[str, dict] = {}
     for i, m in enumerate(msgs):
-        if not m["thread"]:
-            continue
-        t = idx.setdefault(m["thread"], {"id": m["thread"], "to": "", "departments": "", "count": 0,
-                                         "started": m["at"], "title": "", "replied": False})
+        t = idx.setdefault(m["thread"], {"id": m["thread"], "subject": subject(m["thread"]), "to": "",
+                                         "departments": "", "count": 0, "started": m["at"], "title": "",
+                                         "replied": False})
         t["count"] += 1
         t["last"], t["_i"] = m["at"], i
         t["replied"] = t["replied"] or m["who"] == "guildery"
@@ -210,10 +285,41 @@ def thread_index(msgs: list[dict]) -> list[dict]:
             t["to"] = t["to"] or m["to"]
             t["departments"] = t["departments"] or m["departments"]
             t["title"] = t["title"] or re.sub(r"[*#>_`]", "", m["body"]).strip().split("\n")[0][:90]
+    turns: dict[str, list[dict]] = {}
+    for s in sess:
+        if s.get("thread"):
+            turns.setdefault(s["thread"], []).append(s)
     out = sorted(idx.values(), key=lambda t: t["_i"], reverse=True)
     for t in out:
         del t["_i"]
+        s = t["subject"]
+        t["agent"] = t["to"] or (s[5:] if s.startswith("dept-") else "committee" if s.startswith("committee-") else "governor")
+        ts = turns.get(t["id"], [])
+        done = next((x for x in ts if x["status"] != "running" and x.get("context_window")), None)
+        st = conv_settings(t["id"])
+        t |= {"turns": len(ts), "running": any(x["status"] == "running" for x in ts),
+              "cost": round(sum(x.get("cost_usd") or 0 for x in ts), 2),
+              "model": (ts[0].get("model_id") or ts[0].get("model")) if ts else "",
+              "effort": ts[0].get("effort") or "" if ts else "",
+              "context_tokens": done and done.get("context_tokens"), "context_window": done and done.get("context_window"),
+              "context_pct": done and int((done.get("context_tokens") or 0) * 100 / done["context_window"]),
+              "archived": st.get("archived", ""), "archive_after_summary": bool(st.get("archive_after_summary")),
+              "summary": f"memory/log/conversations/{t['id']}.md" if (SUMMARIES / f"{t['id']}.md").exists() else ""}
     return out
+
+
+def conv_settings(thread: str) -> dict:
+    try:
+        return json.loads((CONVERSATIONS / f"{thread}.json").read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def save_settings(thread: str, st: dict) -> None:
+    CONVERSATIONS.mkdir(parents=True, exist_ok=True)
+    tmp = CONVERSATIONS / f".{thread}.json.part"
+    tmp.write_text(json.dumps(st, ensure_ascii=False))
+    os.replace(tmp, CONVERSATIONS / f"{thread}.json")
 
 
 def sessions() -> list[dict]:
@@ -223,8 +329,9 @@ def sessions() -> list[dict]:
             s = json.loads(f.read_text())
         except (OSError, ValueError):
             continue
-        rows.append({k: s.get(k) for k in ("id", "role", "status", "model", "cost_usd", "turns",
-                                           "started_at", "ended_at", "cwd", "resumed_from")}
+        rows.append({k: s.get(k) for k in ("id", "role", "status", "model", "model_id", "cost_usd", "turns",
+                                           "started_at", "ended_at", "cwd", "resumed_from", "thread",
+                                           "context_tokens", "context_window", "effort")}
                     | {"result": (s.get("result") or "")[:700]})
     rows.sort(key=lambda s: s.get("started_at") or "", reverse=True)
     return rows
@@ -273,7 +380,7 @@ def roster() -> list[dict]:
 def signals(rels, sess, evs, asks, stks, q) -> dict:
     """What each department head watches, from live state (roster `signals`).
     Each signal: {label, value, level: ok|warn|bad|info, detail}. Also written to
-    runtime/signals.json for bin/dept and bin/committee."""
+    runtime/signals.json for bin/converse and bin/committee."""
     today = now_iso()[:10]
     open_prs = [p for r in rels or [] for p in r["prs"] if p["state"] == "OPEN"]
     cap = int(C["PR_MAX_TOTAL_LOC"] or 400)
@@ -293,6 +400,7 @@ def signals(rels, sess, evs, asks, stks, q) -> dict:
     for s in ended:
         by_model[s["model"]] = round(by_model.get(s["model"], 0) + (s.get("cost_usd") or 0), 2)
     week = (q.get("week") or {}).get("utilization")
+    dbl = (CACHE.get("roadmap") or {}).get("doubles") or []
     defs = {
         "asks": lambda: {"label": "Asks ouvertes", "value": len(asks["open"]), "level": lvl(0, len(asks["open"]) > 3)},
         "milestones": lambda: {"label": "Releases ouvertes", "value": len(rels or []),
@@ -327,6 +435,8 @@ def signals(rels, sess, evs, asks, stks, q) -> dict:
                              "level": lvl(0, any(s["status"] in ("failed", "lost") for s in ended))},
         "running": lambda: {"label": "Sessions en cours", "value": sum(s["status"] == "running" for s in sess)},
         "events": lambda: {"label": "Événements (aujourd'hui)", "value": len(ev_today)},
+        "claims": lambda: {"label": "Doubles claims roadmap", "value": len(dbl), "level": lvl(0, dbl),
+                           "detail": " ".join(f'#{i["number"]} ({"+".join(i["depts"])})' for i in dbl)},
         "security_prs": lambda: {"label": "PRs sensibles ouvertes", "value": len(sec), "detail": " ".join(f'#{p["number"]}' for p in sec)},
     }
     out = {}
@@ -391,12 +501,23 @@ def docs() -> list[dict]:
 
 
 def demos() -> list[dict]:
+    """Media and notes under bridge/review/, subfolders included (not their
+    `src-*` build sources). The name says what a file shows: `pr-<n>-…` (a PR or
+    issue number, the page resolves which) and `release-<x.y.z>…`; a subfolder
+    (`promo/`) is a collection of its own."""
+    root = HOME / "bridge/review"
     out = []
-    for p in sorted((HOME / "bridge/review").iterdir(), key=lambda p: -p.stat().st_mtime):
-        if p.is_file() and p.suffix.lower() in (".png", ".jpg", ".jpeg", ".gif", ".webp", ".webm", ".mp4", ".md") \
-                and p.name != "README.md":
-            out.append({"path": str(p.relative_to(HOME)), "name": p.name, "mtime": iso(p.stat().st_mtime),
-                        "kind": "video" if p.suffix in (".webm", ".mp4") else "md" if p.suffix == ".md" else "image"})
+    for p in sorted(root.rglob("*"), key=lambda p: -p.stat().st_mtime):
+        rel = p.relative_to(root)
+        if not p.is_file() or p.name == "README.md" or any(d.startswith(("src-", "__")) for d in rel.parts[:-1]) \
+                or p.suffix.lower() not in (".png", ".jpg", ".jpeg", ".gif", ".webp", ".webm", ".mp4", ".md"):
+            continue
+        num = re.search(r"(?:^|[-_])(?:pr|issue)-?(\d{3,5})(?=\D|$)", p.stem, re.I)
+        ver = re.search(r"release-(\d+\.\d+(?:\.\d+)?)", p.stem, re.I)
+        out.append({"path": str(p.relative_to(HOME)), "name": p.name, "mtime": iso(p.stat().st_mtime),
+                    "kind": "video" if p.suffix.lower() in (".webm", ".mp4") else "md" if p.suffix.lower() == ".md" else "image",
+                    "num": int(num.group(1)) if num else None, "release": ver.group(1) if ver else None,
+                    "folder": "/".join(rel.parts[:-1])})
     return out
 
 
@@ -407,7 +528,7 @@ def tick_tail(n=12) -> list[str]:
 
 # ---------------------------------------------------------------- GitHub
 
-CACHE: dict = {"gh": None, "gh_at": 0, "gh_error": "", "pace": ""}
+CACHE: dict = {"gh": None, "gh_at": 0, "gh_error": "", "pace": "", "roadmap": None, "roadmap_error": ""}
 GH_LOCK = threading.Lock()
 
 
@@ -479,11 +600,10 @@ def open_release_prs() -> list[dict]:
     return out
 
 
-def fetch_releases():
+def fetch_releases(open_prs: list[dict]):
     """Open release branches, their milestone issues and PRs (open + merged)."""
     refs = gh("api", f"repos/{REPO}/git/matching-refs/heads/release/")
     branches = [r["ref"].removeprefix("refs/heads/") for r in refs or []]
-    open_prs = open_release_prs()
     done_prs = gh("pr", "list", "-R", REPO, "--state", "merged", "--limit", "120", "--json",
                   "number,title,baseRefName,headRefName,url,additions,deletions,mergedAt,closingIssuesReferences,body")
     milestones = gh("api", f"repos/{REPO}/milestones?state=all&per_page=100&sort=due_on&direction=desc")
@@ -533,12 +653,51 @@ def fetch_releases():
     return releases
 
 
+PRIORITY = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+
+
+def fetch_roadmap(open_prs: list[dict]) -> dict:
+    """Per-department roadmap: issues labelled `roadmap` + `dept:<id>` (one call).
+    State is derived: closed = livré, open with an open PR referencing it = en
+    cours, else à venir. An issue with two dept:* labels is a double claim."""
+    issues = gh("issue", "list", "-R", REPO, "--label", "roadmap", "--state", "all", "--limit", "300",
+                "--search", "sort:updated-desc", "--json", "number,title,state,labels,milestone,url,closedAt")
+    prs_of = {}
+    for p in open_prs:
+        for n in linked_issues(p):
+            prs_of.setdefault(n, []).append({"number": p["number"], "url": p["url"], "draft": p["isDraft"]})
+    out = {d["id"]: {"todo": [], "doing": [], "done": []} for d in roster()}
+    doubles = []
+    for i in issues or []:
+        names = [l["name"] for l in i.get("labels") or []]
+        depts = sorted(n[5:] for n in names if n.startswith("dept:"))
+        prio = next((n[9:] for n in names if n.startswith("priority:")), "")
+        item = {"number": i["number"], "title": i["title"], "url": i["url"], "priority": prio,
+                "milestone": (i.get("milestone") or {}).get("title", ""), "closed": i.get("closedAt"),
+                "prs": prs_of.get(i["number"], []), "depts": depts}
+        state = "done" if i["state"] == "CLOSED" else "doing" if item["prs"] else "todo"
+        if len(depts) > 1 and state != "done":
+            doubles.append(item)
+        for d in depts:
+            out.setdefault(d, {"todo": [], "doing": [], "done": []})[state].append(item)
+    for r in out.values():
+        r["todo"].sort(key=lambda x: (PRIORITY.get(x["priority"], 9), x["number"]))
+        r["done"] = sorted(r["done"], key=lambda x: x["closed"] or "", reverse=True)[:10]
+    return {"depts": out, "doubles": doubles}
+
+
 def refresh_gh():
     if not GH_LOCK.acquire(blocking=False):
         return
     try:
-        CACHE["gh"] = fetch_releases()
+        open_prs = open_release_prs()
+        CACHE["gh"] = fetch_releases(open_prs)
         CACHE["gh_error"] = ""
+        try:   # its own failure (label search, rate limit) keeps the last roadmap, not the releases
+            CACHE["roadmap"] = fetch_roadmap(open_prs)
+            CACHE["roadmap_error"] = ""
+        except Exception as e:
+            CACHE["roadmap_error"] = str(e)[:300]
     except Exception as e:   # gh down, auth, rate limit: keep the last good data
         CACHE["gh_error"] = str(e)[:300]
     finally:
@@ -558,8 +717,8 @@ def watched_signature(include_events: bool) -> str:
     h = hashlib.sha1()
     paths = [HOME / "bridge/asks.md", PAUSE, BUDGET, RUNTIME / "usage.json", RUNTIME / "logs/tick.log"]
     dirs = [INBOX, INBOX / "processed", OUTBOX, OUTBOX / "sent", MAIL, SESSIONS, LOG / "proposals",
-            LOG / "daily", LOG / "weekly", HOME / "memory/journal", HOME / "bridge/review"]
-    dirs += list((RUNTIME / "stacks").glob("*"))
+            LOG / "daily", LOG / "weekly", HOME / "memory/journal", HOME / "bridge/review", CONVERSATIONS, SUMMARIES]
+    dirs += list((RUNTIME / "stacks").glob("*")) + list(INBOX.glob("to-*"))
     if include_events:
         dirs.append(LOG / "events")
     for p in paths:
@@ -596,7 +755,7 @@ def build_state() -> dict:
     pending_mail = len(list(MAIL.glob("*.md"))) if MAIL.is_dir() else 0
     ev, stks, q = events(), stacks(), quota()
     live = conf("DRIVE_MAX_WORKERS", "WEEKLY_HARD_PCT")   # the budget instruction can change them
-    index = thread_index(msgs)
+    index = thread_index(msgs, sess)
     recent = {t["id"] for t in index[:40]}
     for t in index:
         t["loaded"] = t["id"] in recent
@@ -608,16 +767,23 @@ def build_state() -> dict:
         "cost_today": round(sum(s.get("cost_usd") or 0 for s in sess
                                 if (s.get("started_at") or "")[:10] == now_iso()[:10]), 2),
         "governor": {"running": any(s["role"] == "governor" for s in running),
-                     "inbox": sum(1 for m in msgs if m["who"] == "director" and not m["handled"] and not m["thread"]),
+                     "inbox": sum(1 for m in msgs if m["who"] == "director" and not m["handled"]
+                                  and subject(m["thread"]) == "dept-governor"),
                      "mail": pending_mail},
-        "messages": [m for m in msgs if not m["thread"]][-80:],
+        # Conversations: who answers before a first turn shows it, and past what
+        # fill a conversation should start over (guildery.conf).
+        "default_model": C["MODEL_default"], "context_warn_pct": int(C["CONTEXT_WARN_PCT"] or 50),
         # Whole threads, the 40 most recently active; older ones are listed in
         # thread_index and loaded on demand (/api/thread).
         "threads": [m for m in msgs if m["thread"] in recent],
         "thread_index": index,
+        # The Director's per-conversation settings, new (empty) conversations included.
+        "conversations": {p.stem: conv_settings(p.stem) for p in CONVERSATIONS.glob("*.json")},
+        "models": MODELS, "efforts": EFFORTS,
         "roster": roster(), "signals": signals(CACHE["gh"], sess, ev, asks, stks, q),
         "running_roles": [s["role"] for s in running], "asks": asks, "verdicts": verdicts, "proposals": proposals(msgs),
         "releases": CACHE["gh"], "gh_at": CACHE["gh_at"] and iso(CACHE["gh_at"]), "gh_error": CACHE["gh_error"],
+        "roadmap": CACHE["roadmap"], "roadmap_error": CACHE["roadmap_error"],
         "stacks": stks,
         "portal": f"http://{lan_host()}:{C['STACK_PORTAL_PORT']}/?t={read(RUNTIME / 'stacks/portal.token').strip()}"
                   if (RUNTIME / "stacks/portal.token").exists() else "",
@@ -727,7 +893,11 @@ def act(path: str, d: dict) -> dict:
         if d.get("thread"):
             if not re.fullmatch(r"[a-z]+-[\w.\-]{1,60}", str(d["thread"])):
                 raise ValueError("fil invalide")
-            meta["thread"], meta["channel"] = d["thread"], "console"
+            meta["thread"] = d["thread"]
+            # The governor's main chat is the Discord one; every other
+            # conversation stays in the console.
+            if subject(d["thread"]) != "dept-governor":
+                meta["channel"] = "console"
         if d.get("release"):
             meta["release"] = one_line(d["release"], 40)
         if d.get("reply_to"):
@@ -790,6 +960,67 @@ def act(path: str, d: dict) -> dict:
                 + lines[answer] + (f"\n\nNote : {note}" if note else ""))
         return {"id": write_inbox({"proposal": pid, "answer": answer}, body)}
 
+    if path == "/api/conversation":
+        # Settings of one conversation (model, effort, archived): a direct control
+        # of the loop, like the budget, read by bin/converse at the next turn.
+        tid = str(d.get("thread") or "")
+        if not re.fullmatch(r"[a-z]+-[\w.\-]{1,60}", tid):
+            raise ValueError("conversation invalide")
+        st = conv_settings(tid)
+        if "model" in d:
+            if d["model"] not in ("", *MODELS):
+                raise ValueError("modèle inconnu")
+            st["model"] = d["model"]
+        if "effort" in d:
+            if d["effort"] not in ("", *EFFORTS):
+                raise ValueError("effort inconnu")
+            st["effort"] = d["effort"]
+        if "archived" in d:
+            st["archived"] = now_iso() if d["archived"] else ""
+            st.pop("archive_after_summary", None)
+        save_settings(tid, {k: v for k, v in st.items() if v})
+        STATE.bump()
+        return {"ok": True}
+
+    if path == "/api/conversation/summarize":
+        # A summary is a turn of the conversation itself (it knows what was said):
+        # a message with `summarize: true`, see bin/converse. Optionally archived
+        # once the summary is written (bin/tick).
+        tid = str(d.get("thread") or "")
+        idx = next((t for t in thread_index(messages(), sessions()) if t["id"] == tid), None)
+        if not idx or idx["agent"] == "committee":
+            raise ValueError("conversation introuvable")
+        meta = {"to": idx["agent"], "thread": tid, "summarize": "true"}
+        if subject(tid) != "dept-governor":
+            meta["channel"] = "console"
+        mid = write_inbox(meta, "📝 Résume cette conversation et consigne le résumé.")
+        if d.get("archive"):
+            st = conv_settings(tid)
+            st["archive_after_summary"] = True
+            save_settings(tid, st)
+        return {"id": mid}
+
+    if path == "/api/conversation/delete":
+        # Deletes its messages (bridge/), not its summary (memory/log/) nor the
+        # sessions' cost records. A tombstone keeps a later conversation with
+        # the same id from resuming the deleted one's session.
+        tid = str(d.get("thread") or "")
+        idx = next((t for t in thread_index(messages(), sessions()) if t["id"] == tid), None)
+        if not idx:
+            raise ValueError("conversation introuvable")
+        if idx["running"] or any(m["thread"] == tid and m["who"] == "director" and not m["handled"] for m in messages()):
+            raise ValueError("une réponse est en cours : attends-la avant de supprimer")
+        n = 0
+        for box in (INBOX / "processed", OUTBOX / "sent", OUTBOX):
+            for p in box.glob("*.md"):
+                meta, _ = frontmatter(read(p))
+                if (meta.get("thread") or "dept-governor") == tid:
+                    p.unlink(missing_ok=True)
+                    n += 1
+        save_settings(tid, {"deleted": now_iso()})
+        STATE.bump()
+        return {"deleted": n}
+
     if path == "/api/pause":
         if d.get("on"):
             PAUSE.write_text(f"paused by Director via console {now_iso()}\n")
@@ -800,7 +1031,7 @@ def act(path: str, d: dict) -> dict:
         return {"paused": PAUSE.exists()}
 
     if path == "/api/committee":
-        ids = [r["id"] for r in roster()]
+        ids = [r["id"] for r in roster() if r["id"] != "governor"]   # it gets the actions, it doesn't sit
         depts = [x for x in d.get("departments") or [] if x in ids]
         topic = clean(d.get("topic"), 3000)
         if not depts:
@@ -881,48 +1112,73 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
-    def authorized(self, query) -> str | None:
+    def authorized(self) -> bool:
         if self.client_address[0] == "127.0.0.1" and BIND == "127.0.0.1":
-            return "ok"
-        if secrets.compare_digest(query.get("t", [""])[0], TOKEN):
-            return "set-cookie"
-        c = http.cookies.SimpleCookie(self.headers.get("Cookie", "")).get("guildery_console")
-        return "ok" if c and secrets.compare_digest(c.value, TOKEN) else None
+            return True
+        c = http.cookies.SimpleCookie(self.headers.get("Cookie", "")).get(COOKIE)
+        return bool(c and cookie_ok(c.value))
 
-    def send(self, code: int, body: bytes, ctype="application/json; charset=utf-8", extra=()):
+    def send(self, code: int, body: bytes, ctype="application/json; charset=utf-8", extra=(), referrer="no-referrer"):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Referrer-Policy", referrer)
         for k, v in extra:
             self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
 
     def gate(self):
+        """(url, query) when the request may go on; else answered here: the
+        login page for a page, 401 for the API (the page then reloads)."""
         url = urlsplit(self.path)
         q = parse_qs(url.query)
-        auth = self.authorized(q)
-        if not auth:
-            self.send(403, b"Open the console link with its token once (bin/console url).", "text/plain")
-            return None
-        if auth == "set-cookie":
-            rest = "&".join(f"{k}={v[0]}" for k, v in q.items() if k != "t")
+        if self.authorized() or url.path in ("/logo.png", "/favicon.ico"):
+            return url, q
+        if url.path.startswith("/api/"):
+            self.send(401, b'{"error":"login required"}')
+        else:
+            self.login_page()
+        return None
+
+    def login_page(self, code=200, error=""):
+        # same-origin, not no-referrer: a form POST from a no-referrer page
+        # carries `Origin: null`, and the login checks the Origin.
+        self.send(code, login_page(error), "text/html; charset=utf-8", referrer="same-origin")
+
+    def same_origin(self) -> bool:
+        origin = self.headers.get("Origin", "")
+        return not origin or urlsplit(origin).netloc == self.headers.get("Host", "")
+
+    def login(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        form = parse_qs(self.rfile.read(min(n, 4000)).decode(errors="replace"))
+        a = auth()
+        user, pw = form.get("user", [""])[0].strip(), form.get("password", [""])[0]
+        if a and self.same_origin() and hmac.compare_digest(user.encode(), a["user"].encode()) \
+                and hmac.compare_digest(pw_hash(pw, a["salt"]), a["hash"]):
             self.send_response(303)
-            self.send_header("Set-Cookie", f"guildery_console={TOKEN}; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000")
-            self.send_header("Location", (url.path or "/") + (f"?{rest}" if rest else ""))
+            self.send_header("Set-Cookie", f"{COOKIE}={session_cookie(a)}; HttpOnly; SameSite=Lax; Path=/; "
+                                           f"Max-Age={COOKIE_DAYS * 86400}")
+            self.send_header("Location", "/")
             self.end_headers()
-            return None
-        return url, q
+            return
+        time.sleep(1)   # LAN, but no free guessing
+        self.login_page(401, "Identifiant ou mot de passe incorrect." if a else "")
 
     def do_GET(self):
         g = self.gate()
         if not g:
             return
         url, q = g
-        if url.path == "/":
+        if url.path == "/logout":
+            self.send_response(303)
+            self.send_header("Set-Cookie", f"{COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0")
+            self.send_header("Location", "/")
+            self.end_headers()
+        elif url.path == "/":
             self.send(200, read(PAGE).encode(), "text/html; charset=utf-8",
                       [("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline' "
                         "https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: "
@@ -991,15 +1247,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
 
     def do_POST(self):
+        if urlsplit(self.path).path == "/login":
+            return self.login()
         g = self.gate()
         if not g:
             return
         url, _ = g
         # CSRF: a custom header forces a CORS preflight, which we never grant,
         # and the Origin (when sent) must be this host.
-        origin = self.headers.get("Origin", "")
-        host = self.headers.get("Host", "")
-        if self.headers.get("X-Guildery") != "1" or (origin and urlsplit(origin).netloc != host):
+        if self.headers.get("X-Guildery") != "1" or not self.same_origin():
             self.send(403, b'{"error":"cross-site request refused"}')
             return
         try:
@@ -1021,13 +1277,15 @@ class Server(ThreadingMixIn, http.server.HTTPServer):
     allow_reuse_address = True
 
 
-TOKEN = token()
-
 if __name__ == "__main__":
     if sys.argv[1:2] == ["url"]:
-        print(f"http://{lan_host()}:{PORT}/?t={TOKEN}")
+        print(f"http://{lan_host()}:{PORT}/")
+        sys.exit(0)
+    if sys.argv[1:2] == ["passwd"]:
+        passwd()
         sys.exit(0)
     threading.Thread(target=watcher, daemon=True).start()
     srv = Server((BIND, PORT), Handler)
-    print(f"console on {BIND}:{PORT} → http://{lan_host()}:{PORT}/?t={TOKEN}", flush=True)
+    print(f"console on {BIND}:{PORT} → http://{lan_host()}:{PORT}/"
+          + ("" if auth() or BIND == "127.0.0.1" else " (no login yet: bin/console passwd)"), flush=True)
     srv.serve_forever()

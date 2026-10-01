@@ -1,20 +1,61 @@
 #!/usr/bin/env bash
 # tick — the 15-min heartbeat (ADR 0009 D25). Bash first: zero tokens when idle.
-# It wakes the LLM governor only when the gate finds work.
+# It runs a conversation turn when the Director wrote (bin/converse), and wakes
+# the governor's ops run only when agent mail waits (sweep, drive, digest).
 #   tick               regular heartbeat (systemd timer, or the responder on a message)
-#   tick --followup    run by the governor's runner when it ends: post its reply now,
-#                      and go on to a full tick only if messages arrived meanwhile
+#   tick --followup    run by a session's runner when it ends: post its reply now,
+#                      start the next waiting conversation turn, and go on to a
+#                      full tick only if agent mail arrived meanwhile
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 . "$here/../guildery.conf"
+. "$here/lib/allow.sh"
 mkdir -p "$LOGS" "$INBOX/processed" "$OUTBOX/sent" "$MAILBOXES/governor/processed"
 followup=""; [ "${1:-}" = --followup ] && followup=1
 
 exec 9>"$RUNTIME/tick.lock"
-flock -n 9 || { echo "$(date -Iseconds) skip: previous tick still running" >> "$LOGS/tick.log"; exit 0; }
+# A followup waits for a running tick (the next turn must not wait 15 min);
+# a regular tick just skips.
+if [ -n "$followup" ]; then flock -w 300 9; else flock -n 9; fi ||
+  { echo "$(date -Iseconds) skip: previous tick still running" >> "$LOGS/tick.log"; exit 0; }
 
 log() { echo "$(date -Iseconds) $*" >> "$LOGS/tick.log"; }
 G="$here/guildery"
+roster="$GUILDERY_HOME/departments/roster.json"
+fm() { awk -v k="$2" 'NR==1 && !/^---/ {exit} NR>1 && /^---/ {exit} $1 == k":" {print $2; exit}' "$1"; }
+fm_add() { # file key value: add a frontmatter line (and the frontmatter if missing)
+  # mtime kept: it orders conversations and tells a resumed turn what it missed.
+  local m; m=$(stat -c %Y "$1")
+  if head -n 1 "$1" | grep -q '^---[[:space:]]*$'; then sed -i "1a $2: $3" "$1"
+  else sed -i "1i ---\n$2: $3\n---" "$1"; fi
+  touch -d "@$m" "$1"
+}
+body() { awk 'NR==1 && /^---[[:space:]]*$/ {fm=1; next} fm && /^---[[:space:]]*$/ {fm=0; next} !fm' "$1"; }
+# The session that wrote a reply: the thread's latest turn started before the
+# file (ops posts: the latest governor run without a thread). Fields: started,
+# id, model, context %, effort; "-" when unknown (tab-separated `read` would
+# collapse empty fields).
+writer() { # thread|"" mtime
+  jq -r --arg t "$1" --arg m "$(date -d "@$2" -Iseconds)" '
+    select((if $t == "" then .role == "governor" and (.thread == null) else .thread == $t end) and .started_at <= $m)
+    | [.started_at, .id, (.model_id // .model),
+       (if (.context_window // 0) > 0 and .status != "running" then ((.context_tokens // 0) * 100 / .context_window | floor | tostring) else "-" end),
+       (.effort // "-")]
+    | @tsv' "$SESSIONS"/*.json 2>/dev/null | sort -r | head -n 1
+}
+# A summary the Director asked for gets a line in today's journal, where the
+# governor and the nightly review read.
+journal_summary() { # reply file
+  local s day; s=$(fm "$1" summary); [ -n "$s" ] && [ -f "$GUILDERY_HOME/$s" ] || return 0
+  day="$GUILDERY_HOME/memory/journal/$(TZ=Europe/Paris date +%F).md"
+  printf '\n## %s (Paris %s) — résumé de conversation\n%s · `%s` : %s\n' "$(TZ=Europe/Paris date +%H:%M)" \
+    "$(TZ=Europe/Paris date +%m-%d)" "$(fm "$1" from)" "$(fm "$1" thread)" "$s" >> "$day"
+  # « Résumer et archiver »: archived once the summary exists.
+  local st; st="$CONVERSATIONS/$(fm "$1" thread).json"
+  if [ -f "$st" ] && jq -e '.archive_after_summary' "$st" >/dev/null 2>&1; then
+    jq --arg t "$(date -Iseconds)" '.archived = $t | del(.archive_after_summary)' "$st" > "$st.tmp" && mv "$st.tmp" "$st"
+  fi
+}
 
 # 1. Registry truth: sessions whose process died → lost.
 "$G" reconcile | while read -r l; do log "$l"; done
@@ -24,35 +65,60 @@ G="$here/guildery"
 #     running while paused, so the log shows the pause too.
 nohup "$here/observe" >/dev/null 2>>"$LOGS/observe.log" 9>&- &   # 9>&-: not the tick lock
 
-# 2. Outbound: flush bridge/outbox/*.md to Discord (works even if paused),
-#    oldest first by mtime (file names are written by models).
+# 2. Route every Director message to its agent's box, bridge/inbox/to-<id>/
+#    (`to:` of departments/roster.json, the governor by default, or a steering
+#    committee). A message without a conversation joins the agent's current
+#    one; `/new` (Discord) opens a new one, and alone it only opens it.
+ids=" $(jq -r '[.departments[].id] | join(" ")' "$roster" 2>/dev/null) committee "
+for f in "$INBOX"/*.md; do
+  [ -e "$f" ] || continue
+  to=$(fm "$f" to | tr -d "\"'@"); case $ids in *" $to "*) ;; *) to=governor ;; esac
+  if [ "$to" != committee ] && [ -z "$(fm "$f" thread)" ]; then
+    text=$(body "$f" | sed '/./,$!d' | sed -E '1s/^@[A-Za-z]+[[:space:]]+//')
+    if [[ $text =~ ^/new([[:space:]]|$) ]]; then
+      th="dept-$to-$(TZ=Europe/Paris date +%Y%m%d-%H%M%S)"; fm_add "$f" thread "$th"
+      if [ -z "$(sed -E '1s#^/new##' <<<"$text" | tr -d '[:space:]')" ]; then
+        name=$(jq -r --arg id "$to" '.departments[] | select(.id == $id) | .name' "$roster")
+        printf -- '---\nfrom: guildery\nthread: %s\nreply_to: %s\nping: false\n---\nNouvelle conversation avec %s (modèle %s) : elle repart de zéro.\n' \
+          "$th" "$(fm "$f" message_id)" "$name" "$MODEL_default" > "$OUTBOX/$(date -u +%Y%m%dT%H%M%S)-new-$to.md"
+        mv "$f" "$INBOX/processed/" && log "new conversation $th"; continue
+      fi
+    else
+      fm_add "$f" thread "$("$here/conversation" --current "dept-$to")"
+    fi
+  fi
+  mkdir -p "$INBOX/to-$to"; mv "$f" "$INBOX/to-$to/" && log "routed $(basename "$f") → $to"
+done
+
+# 2b. Outbound: flush bridge/outbox/*.md to Discord (works even if paused),
+#     oldest first by mtime (file names are written by models). Each reply is
+#     stamped first: its conversation (an ops post without one joins the
+#     governor's current chat) and the model of the session that wrote it, so
+#     the console and the Discord footer show who answered.
 find "$OUTBOX" -maxdepth 1 -type f -name '*.md' -printf '%T@ %p\n' | sort -n | cut -d' ' -f2- |
 while read -r f; do
+  th=$(fm "$f" thread)
+  if [ -z "$(fm "$f" model)" ]; then
+    sid="" model="" ctx="" effort=""
+    IFS=$'\t' read -r _ sid model ctx effort <<<"$(writer "$th" "$(stat -c %Y "$f")")" || true
+    if [ -n "$sid" ]; then
+      fm_add "$f" session "$sid"; fm_add "$f" model "$model"
+      [ "$effort" = - ] || fm_add "$f" effort "$effort"
+      [ "$ctx" = - ] || [ -n "$(fm "$f" context)" ] || fm_add "$f" context "$ctx"
+    fi
+  fi
+  journal_summary "$f"
+  [ -n "$th" ] || fm_add "$f" thread "$("$here/conversation" --current dept-governor)"
   # A reply in a private console thread (card, department, committee) stays in
   # the console: it is "sent" once filed, never posted to Discord.
   if grep -qm1 '^channel:[[:space:]]*console' "$f"; then mv "$f" "$OUTBOX/sent/" && log "filed $(basename "$f") (console thread)"; continue; fi
   "$here/notify" < "$f" && mv "$f" "$OUTBOX/sent/" && log "sent $(basename "$f")"
 done
 
-# 2b. Route Director messages addressed to a department head (`to: <id>` of
-#     departments/roster.json) or to a steering committee (`to: committee`)
-#     into bridge/inbox/to-<id>/. The governor only reads bridge/inbox/*.md, so
-#     it never answers them twice; bin/dept / bin/committee do (step 4b).
-roster_ids=" $(jq -r '[.departments[].id] | join(" ")' "$GUILDERY_HOME/departments/roster.json" 2>/dev/null) committee "
-for f in "$INBOX"/*.md; do
-  [ -e "$f" ] || continue
-  to=$(awk 'NR==1 && !/^---/ {exit} NR>1 && /^---/ {exit} /^to:/ {print $2; exit}' "$f" | tr -d "\"'@")
-  case $roster_ids in *" $to "*) mkdir -p "$INBOX/to-$to"; mv "$f" "$INBOX/to-$to/" && log "routed $(basename "$f") → $to" ;; esac
-done
-
-# What the governor was woken for. After it ends, only new arrivals re-wake it:
-# an inbox it failed to drain waits for the next regular tick (no hot loop).
-pending() { find "$INBOX" "$MAILBOXES/governor" -maxdepth 1 -type f -name '*.md' -printf '%f\n' | sort; }
+# What the governor's ops run was woken for. After it ends, only new mail
+# re-wakes it: mail it failed to drain waits for the next regular tick.
+pending() { find "$MAILBOXES/governor" -maxdepth 1 -type f -name '*.md' -printf '%f\n' | sort; }
 snapshot="$RUNTIME/governor.pending"
-if [ -n "$followup" ]; then
-  if [ -z "$(comm -13 <(sort "$snapshot" 2>/dev/null) <(pending))" ]; then exit 0; fi
-  log "followup: new messages while the governor ran"
-fi
 
 # 3. Kill-switch.
 if [ -f "$PAUSE_FILE" ]; then log "paused"; exit 0; fi
@@ -67,29 +133,44 @@ case $rc in
   2) log "hold: 5h window over its hold threshold ($pace)"; exit 0 ;;
 esac
 
-# 4b. Department heads and steering committees: one session per department with
-#     messages waiting, one committee at a time. The Director waits on these,
-#     so they run even ahead of pace (like his messages to the governor).
+# 4b. Conversation turns (bin/converse): per agent (governor included), one
+#     turn at a time, on the conversation with the oldest waiting message; the
+#     turn's end re-runs this (--followup) for the next. Steering committees:
+#     one at a time (bin/committee). The Director waits on these, so they run
+#     even ahead of pace.
+dispatch() {
 running_roles=$("$G" ps | awk 'NR>1 {print $2}')
 for d in "$INBOX"/to-*/; do
   [ -d "$d" ] || continue
   id=${d%/}; id=${id##*/to-}
   ls "$d"*.md >/dev/null 2>&1 || continue
-  # A session that ended without filing its messages is not relaunched on the
-  # same ones every tick (no hot loop): only new messages wake it again.
-  seen="$RUNTIME/to-$id.spawned"; waiting=$(ls "$d"*.md | sort)
-  [ -z "$(comm -13 <(sort "$seen" 2>/dev/null) <(printf '%s\n' "$waiting"))" ] && continue
+  # A turn that ended without filing its messages is not relaunched on the same
+  # ones every tick (no hot loop): only new messages wake it again.
+  seen="$RUNTIME/to-$id.spawned"; touch "$seen"
   if [ "$id" = committee ]; then
     grep -qx committee <<<"$running_roles" && continue
-    first=$(ls -tr "$d"*.md | head -n 1)
+    first=$(ls -tr "$d"*.md | grep -vxFf "$seen" | head -n 1 || true)
+    [ -n "$first" ] || continue
     if sid=$("$here/committee" "$first" 2>>"$LOGS/tick.log"); then log "committee $(basename "$first") → $sid"; else log "committee $(basename "$first") failed rc=$?"; fi
     printf '%s\n' "$first" >> "$seen"
-  else
-    grep -qx "dept-$id" <<<"$running_roles" && continue
-    if sid=$("$here/dept" "$id" 2>>"$LOGS/tick.log"); then log "dept $id → ${sid##*$'\n'}"; else log "dept $id failed rc=$?"; fi
-    printf '%s\n' "$waiting" > "$seen"
+    continue
   fi
+  role="dept-$id"; [ "$id" = governor ] && role=governor
+  grep -qx "$role" <<<"$running_roles" && continue
+  first=$(ls -tr "$d"*.md | grep -vxFf "$seen" | head -n 1 || true)
+  [ -n "$first" ] || continue
+  th=$(fm "$first" thread)
+  if sid=$("$here/converse" "$id" "$th" 2>>"$LOGS/tick.log"); then log "converse $id $th → ${sid##*$'\n'}"; else log "converse $id $th failed rc=$?"; fi
+  { cat "$seen"; grep -lx "thread: $th" "$d"*.md || true; } | sort -u | while read -r f; do [ -e "$f" ] && echo "$f"; done > "$seen.tmp" || true
+  mv "$seen.tmp" "$seen"
 done
+}
+dispatch
+
+if [ -n "$followup" ]; then
+  if [ -z "$(comm -13 <(sort "$snapshot" 2>/dev/null) <(pending))" ]; then exit 0; fi
+  log "followup: new agent mail while the governor ran"
+fi
 
 # 5. Bash-only stalled-work scan: a "needs fixes" review or a pushed fix with
 #    no follow-up session in that PR's worktree becomes one mailbox message
@@ -133,65 +214,23 @@ if [ "$rc" = 0 ] && [ "$workers" -lt "$DRIVE_MAX_WORKERS" ] &&
     snapshot_body; } > "$MAILBOXES/governor/$(date -u +%Y%m%dT%H%M%S)-drive.md"
 fi
 
-# 6. Gate: is there work for the governor?
-inbox=$(find "$INBOX" -maxdepth 1 -type f -name '*.md' | wc -l)
+# 6. Gate: agent mail for the governor's ops run? (The Director's messages are
+#    conversation turns, step 4b; both are the `governor` role, one at a time.)
+#    A turn may have ended during steps 5: the Director goes first.
+dispatch
 mail=$(find "$MAILBOXES/governor" -maxdepth 1 -type f -name '*.md' 2>/dev/null | wc -l)
 running=$("$G" ps | awk 'NR>1 && $2=="governor"' | wc -l)
-
-reason=""
-if [ "$inbox" -gt 0 ]; then reason="inbox=$inbox"; fi
-if [ "$mail" -gt 0 ]; then reason="${reason:+$reason }mail=$mail"; fi
+reason=""; [ "$mail" -gt 0 ] && reason="mail=$mail"
 
 if [ -z "$reason" ]; then log "idle ($pace)"; exit 0; fi
 if [ "$running" -gt 0 ]; then log "busy: governor running ($reason)"; exit 0; fi
 
-# Director messages always get the default model: a wrong or empty answer costs
-# more than the tokens. Agent mail only, ahead of pace (1) or quota unknown (4):
-# scout.
-model=default; if [ "$rc" != 0 ] && [ "$inbox" -eq 0 ]; then model=scout; fi
-# Pre-approve exactly what the governor prompt allows. Required, not optional:
-# auto mode does not apply on haiku (scout), so without these rules every
-# write is denied in -p, the inbox never drains, and each tick re-wakes it.
-allow=(
-  "Edit(./bridge/outbox/**)"
-  "Edit(./bridge/asks.md)"
-  "Edit(./memory/journal/**)"
-  "Edit(./operating/PAUSE)"
-  "Bash(rm -f operating/PAUSE)"
-  "Bash(rm -f $PAUSE_FILE)"
-  # Models often use absolute paths; legacy `mv <abs>/:*` rules never match
-  # them, the space-wildcard form does. Destination pinned to processed/.
-  "Bash(mv bridge/inbox/* bridge/inbox/processed*)"
-  "Bash(mv $INBOX/* $INBOX/processed*)"
-  "Bash(mv runtime/mailboxes/governor/* runtime/mailboxes/governor/processed*)"
-  "Bash(mv $MAILBOXES/governor/* $MAILBOXES/governor/processed*)"
-  # Read-only fact checks for status answers.
-  "Bash(bin/guildery ps:*)"
-  "Bash(bin/stack ls:*)"
-  "Bash(bin/stack url:*)"
-  "Bash(bin/pr-size:*)"
-  "Bash(gh pr list:*)"
-  "Bash(gh pr view:*)"
-  "Bash(gh pr diff:*)"
-  "Bash(gh issue view:*)"
-  "Bash(gh issue list:*)"
-  "Bash(git -C $INKLYNE_DIR log:*)"
-  "Bash(git -C $INKLYNE_DIR branch:*)"
-  # Drive: keep the pipeline moving (governor.md § job "act", § Drive). The
-  # scout model has no auto mode, so these must be explicit.
-  "Bash(bin/build:*)"
-  "Bash(bin/pr-review:*)"
-  "Bash(bin/guildery spawn:*)"
-  "Bash(gh issue create:*)"
-  "Bash(gh issue comment:*)"
-  "Bash(gh issue edit:*)"
-  "Bash(gh pr edit:*)"
-  "Bash(gh pr comment:*)"
-)
+# Agent mail only: ahead of pace (1) or quota unknown (4) → scout.
+model=default; if [ "$rc" != 0 ]; then model=scout; fi
+mapfile -t allow < <(allow_governor)
 allow_args=(); for r in "${allow[@]}"; do allow_args+=(--allow "$r"); done
 
-# The governor starts blank each run: hand it the clock, the recent conversation
-# and the new messages, so it answers in context instead of from scratch.
+# The ops run starts blank: hand it the clock, the main chat so far and the mail.
 prompt="$RUNTIME/governor.prompt.md"
 {
   cat "$GUILDERY_HOME/operating/prompts/governor.md"
@@ -199,13 +238,10 @@ prompt="$RUNTIME/governor.prompt.md"
   printf -- '- Release branch: `%s` · product repo: `%s` (`gh -R %s …`), checkout `%s`\n' \
     "$RELEASE_BRANCH" "$INKLYNE_REPO" "$INKLYNE_REPO" "$INKLYNE_DIR"
   printf -- '- Latest journal: `%s`\n' "$(ls "$GUILDERY_HOME"/memory/journal/*.md | sort | tail -n 1 | sed "s|^$GUILDERY_HOME/||")"
-  printf '\n## Conversation so far (oldest first, already answered)\n\n'
+  printf '\n## Main chat so far (oldest first, already answered)\n\n'
   "$here/conversation" 12
-  printf '\n## New messages to handle\n\n'
+  printf '\n## Agent mail to handle (ops run)\n\n'
   "$here/conversation" --pending
-  for t in $(grep -h '^thread:' "$INBOX"/*.md 2>/dev/null | awk '{print $2}' | sort -u); do
-    printf '\n## Private thread `%s` so far\n\n' "$t"; "$here/conversation" --thread "$t"
-  done
 } > "$prompt"
 pending > "$snapshot"
 id=$("$G" spawn governor --force --model "$model" "${allow_args[@]}" --prompt-file "$prompt")

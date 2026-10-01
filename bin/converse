@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# converse — one turn of a Director conversation: the common machinery behind
+# the governor's chat (Discord + console), a department, a release, a card.
+#   converse <agent> <thread>
+# agent: an id of departments/roster.json (`governor` included); thread: the
+# conversation (see bin/conversation). Its waiting messages sit in
+# bridge/inbox/to-<agent>/, routed there by bin/tick, which runs one turn per
+# agent at a time.
+# A turn resumes the thread's previous session (forked: --resume), so the agent
+# keeps what it read and said, and only gets the time, what was posted in the
+# thread since, and the new messages. The first turn of a thread, or one whose
+# transcript is gone, starts fresh: the agent's prompt, the conversation
+# protocol (operating/prompts/conversation.md) and the last 12 messages.
+# bin/guildery records the model and the context fill of each turn.
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")")
+. "$here/../guildery.conf"
+. "$here/lib/allow.sh"
+agent=${1:?usage: converse <agent> <thread>}; thread=${2:?usage: converse <agent> <thread>}
+roster="$GUILDERY_HOME/departments/roster.json"
+row=$(jq -c --arg id "$agent" '.departments[] | select(.id == $id)' "$roster")
+[ -n "$row" ] || { echo "unknown agent: $agent" >&2; exit 2; }
+box="$INBOX/to-$agent"
+mapfile -t msgs < <(grep -lx "thread: $thread" "$box"/*.md 2>/dev/null | xargs -r ls -tr)
+[ ${#msgs[@]} -gt 0 ] || { echo "nothing for $agent in $thread"; exit 0; }
+
+if [ "$agent" = governor ]; then
+  role=governor budget=$SESSION_BUDGET_USD persona="$GUILDERY_HOME/operating/prompts/governor.md"
+  mapfile -t rules < <(allow_governor)
+else
+  role="dept-$agent" budget=$DEPT_BUDGET_USD persona="$GUILDERY_HOME/operating/prompts/department.md"
+  mapfile -t rules < <(allow_department "$agent")
+fi
+
+# The Director's settings for this conversation (console): model role, effort.
+settings="$CONVERSATIONS/$thread.json"
+mrole=$(jq -r '.model // "default"' "$settings" 2>/dev/null || echo default)
+effort=$(jq -r '.effort // empty' "$settings" 2>/dev/null || true)
+# A summary asked for (console: Résumer): the whole history, not the last 12.
+summarize=""; grep -qx 'summarize: true' "${msgs[@]}" && summarize=1
+history=12; [ -n "$summarize" ] && history=200 && mkdir -p "$SUMMARIES"
+
+# The thread's last finished turn whose transcript is still on disk (none from
+# before the Director deleted a conversation of the same id).
+deleted=$(jq -r '.deleted // ""' "$settings" 2>/dev/null || true)
+prev=$(jq -r --arg t "$thread" --arg d "$deleted" 'select(.thread == $t and .status != "running" and .started_at > $d) | "\(.started_at) \(.id)"' \
+         "$SESSIONS"/*.json 2>/dev/null | sort -r | while read -r _ id; do
+         ls "$HOME"/.claude/projects/*/"$id".jsonl >/dev/null 2>&1 && { echo "$id"; break; }; done || true)
+
+subject=$thread; [[ $thread =~ ^(.*)-[0-9]{8}-[0-9]{6}$ ]] && subject=${BASH_REMATCH[1]}
+case $subject in
+  dept-governor) about="the main chat with the Director (Discord and the console's Conversation tab): your replies are posted to Discord" ;;
+  dept-*) about="the Director's conversation with the $(jq -r .name <<<"$row") department" ;;
+  pr-*) about="PR #${subject#pr-} (\`gh pr view ${subject#pr-} -R $INKLYNE_REPO\`, its review and its code)" ;;
+  issue-*) about="issue #${subject#issue-} (\`gh issue view ${subject#issue-} -R $INKLYNE_REPO\`)" ;;
+  release-*) about="release ${subject#release-} (branch \`release/${subject#release-}\`, its milestone and PRs)" ;;
+  ask-*) about="the open ask \`${subject#ask-}\` of bridge/asks.md" ;;
+  proposal-*) about="the improvement proposal \`${subject#proposal-}\` (memory/log/proposals/)" ;;
+  *) about="\`$subject\`" ;;
+esac
+
+now() {
+  printf '\n## Now\n%s UTC · %s Paris · release branch `%s` · product repo `%s` (`gh -R %s …`), checkout `%s`\n' \
+    "$(date -u '+%F %H:%M')" "$(LC_ALL=C TZ=Europe/Paris date '+%a %F %H:%M')" "$RELEASE_BRANCH" \
+    "$INKLYNE_REPO" "$INKLYNE_REPO" "$INKLYNE_DIR"
+  printf -- '- Latest journal: `%s`\n' "$(ls "$GUILDERY_HOME"/memory/journal/*.md | sort | tail -n 1 | sed "s|^$GUILDERY_HOME/||")"
+}
+signals() {
+  [ "$agent" = governor ] && return 0
+  printf '\n## Signals (computed by the console from live state)\n```json\n'
+  jq --arg id "$agent" '.[$id] // {}' "$RUNTIME/signals.json" 2>/dev/null || echo '{}'
+  printf '```\n'
+}
+
+prompt="$RUNTIME/converse-$agent.prompt.md"
+{
+  if [ -n "$prev" ]; then
+    printf '# Next turn of this conversation\nSame thread (`%s`), resumed: your earlier turns are above. Live state may have moved since: check sources again before any status answer.\n' "$thread"
+    now; signals
+    since=$(date -d "$(jq -r '.ended_at // .started_at' "$SESSIONS/$prev.json")" +%s)
+    posted=$("$here/conversation" --thread "$thread" --since "$since")
+    [ -z "$posted" ] || printf '\n## Posted in this conversation since your last turn\n\n%s\n' "$posted"
+  else
+    cat "$persona"; printf '\n'; cat "$GUILDERY_HOME/operating/prompts/conversation.md"
+    now
+    if [ "$agent" != governor ]; then
+      printf '\n## Your department\n```json\n%s\n```\n' "$(jq . <<<"$row")"
+      charter="$GUILDERY_HOME/departments/$agent/charter.md"
+      if [ -f "$charter" ]; then printf '\n## Charter\n'; cat "$charter"; else printf '\n(No charter written yet: departments/README.md is the reference.)\n'; fi
+      signals
+    fi
+    printf '\n## This conversation\nThread `%s`, about %s. You answer as `%s`; your inbox for it is `%s/`.\n' \
+      "$thread" "$about" "$agent" "${box#"$GUILDERY_HOME"/}"
+    printf '\n## Conversation so far (oldest first, already answered)\n\n'
+    "$here/conversation" --thread "$thread" "$history"
+  fi
+  printf '\n## New messages to handle\n\n'
+  for f in "${msgs[@]}"; do printf '### %s\n' "${f#"$GUILDERY_HOME"/}"; cat "$f"; echo; done
+  if [ -n "$summarize" ]; then
+    printf '\n## Summary requested\nThe Director asked for a summary of this whole conversation (the message with `summarize: true`). Write it to `%s/%s.md`, in French, factual, at most 400 words, from the conversation itself and the sources you checked in it:\n' \
+      "${SUMMARIES#"$GUILDERY_HOME"/}" "$thread"
+    printf '```\n# <what it was about> — %s, <first day> → <last day>\n## Décidé\n## Ouvert\n## Actions (qui, quoi)\n## Références (PR/issues, asks, fichiers)\n```\n' "$agent"
+    printf 'Then reply in the thread as usual, with `summary: %s/%s.md` in the frontmatter and the gist in three lines.\n' \
+      "${SUMMARIES#"$GUILDERY_HOME"/}" "$thread"
+  fi
+} > "$prompt"
+
+args=(); for r in "${rules[@]}"; do args+=(--allow "$r"); done
+# --force: the Director is waiting on this answer.
+"$here/guildery" spawn "$role" --thread "$thread" ${prev:+--resume "$prev"} --force --model "$mrole" \
+  ${effort:+--effort "$effort"} --budget "$budget" "${args[@]}" --prompt-file "$prompt"

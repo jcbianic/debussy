@@ -18,6 +18,7 @@ memory/log/
 bridge/asks.md
 bridge/meetings/
 operating/ledger/
+bridge/conversations/
 # Demos (screenshots, videos, notes) produced for the Director; the review UI code stays.
 bridge/review/*
 !bridge/review/README.md

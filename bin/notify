@@ -12,6 +12,9 @@
 #   reply_to: <Director message_id>
 #   chat_id: <channel id>        # default DISCORD_CHANNEL_ID
 #   ping: false                  # don't notify the Director
+#   model: <model id>            # stamped by bin/tick: shown as a small footer,
+#   effort: <level>              #   with the effort and
+#   context: <pct>               #   the conversation's context fill
 #   ---
 # The Director is notified by default (DISCORD_DIRECTOR_ID): a reply mentions
 # the author it answers, any other post starts with an @mention. Without it,
@@ -25,7 +28,11 @@ fm=$(printf '%s\n' "$raw" | awk 'NR==1 && /^---[[:space:]]*$/ {fm=1; next}
 body=$(printf '%s\n' "$raw" | awk 'NR==1 && /^---[[:space:]]*$/ {fm=1; next}
   fm && /^---[[:space:]]*$/ {fm=0; next} !fm')
 msg=$raw; [ -n "$fm" ] && [ -n "$body" ] && msg=$body
-msg=${msg:0:1900}   # Discord content limit is 2000
+msg=${msg:0:1850}   # Discord content limit is 2000 (mention and footer included)
+model=$(printf '%s\n' "$fm" | sed -n 's/^[[:space:]]*model:[[:space:]]*//p' | head -n 1)
+ctx=$(printf '%s\n' "$fm" | sed -n 's/^[[:space:]]*context:[[:space:]]*\([0-9]*\).*/\1/p' | head -n 1)
+effort=$(printf '%s\n' "$fm" | sed -n 's/^[[:space:]]*effort:[[:space:]]*\([a-z]*\).*/\1/p' | head -n 1)
+[ -z "$model" ] || msg="$msg"$'\n'"-# $model${effort:+ · effort $effort}${ctx:+ · contexte $ctx %}"
 
 field() { printf '%s\n' "$fm" | sed -n "s/^[[:space:]]*$1:[[:space:]]*[\"']*\([0-9]*\).*/\1/p" | head -n 1; }
 reply_to=$(field reply_to)

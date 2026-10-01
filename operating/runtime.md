@@ -12,7 +12,9 @@ Implements ADR 0009. Everything is bash + `claude -p`. State lives in
 | `bin/guildery` | control plane: `ps`, `spawn`, `stop`, `logs`, `send`, `reconcile` |
 | `bin/usage` | real subscription quota (weekly + 5-hour) and the weekly pace check |
 | `bin/notify` | posts to `#guildery` as the responder's bot (threaded via `reply_to:` frontmatter), notifying the Director: a reply mentions him, any other post starts with `@Director` (`ping: false` opts out); webhook fallback, then log only |
-| `bin/conversation` | the Director ⇄ Guildery chat from `bridge/`, oldest first (`--pending`: not handled yet); the tick feeds it to the governor |
+| `bin/conversation` | conversations from `bridge/`, oldest first: `--thread <id> [N]`, `--thread <id> --since <epoch>` (what a resumed turn missed), `--current <subject>`, `--pending` (governor mail); bare = the governor's current chat |
+| `bin/converse` | `bin/converse <agent> <thread>`: one turn of a Director conversation, resuming the thread's previous session (see *Conversations*) |
+| `bin/lib/allow.sh` | pre-approved tool rules for the governor and department heads (sourced by tick and converse) |
 | `bin/review` | opens a decision batch (`*.json`) in the browser; answers land in `bridge/inbox/` (see `bridge/review/README.md`) |
 | `bin/build` | `bin/build <issue> <branch> <specialist> [--release release/<id>] [spawn opts]`: worktree on the release branch (default `RELEASE_BRANCH`; a missing one is cut from `main`) + builder session (`operating/prompts/builder.md`) |
 | `bin/pr-review` | `bin/pr-review <pr> [spawn opts]`: reviewer session in the PR's worktree, against the PR's own base; posts one "Guildery review" comment (`operating/prompts/reviewer.md`) |
@@ -22,9 +24,8 @@ Implements ADR 0009. Everything is bash + `claude -p`. State lives in
 | `bin/stack-portal` | the portal behind `bin/stack url`: logs the Director into a stack as a demo writer or a new one, which is how he switches release |
 | `bin/serve-demo` | `bin/serve-demo [ttl-min]` (default 120): serves `bridge/review/` files read-only on `0.0.0.0:8904` behind a secret token, stops itself at the ttl, prints one link per file. Director-authorised (2026-10-01) for sending demos (videos, screenshots) since Discord can't carry attachments |
 | `bin/responder` | always-on Claude Code session with the `discord` channel plugin (inbound) |
-| `bin/console` | the Director's management page (see *Console*): `bin/console url` prints the link |
+| `bin/console` | the Director's management page (see *Console*): `bin/console url` prints the link, `bin/console passwd` sets its login |
 | `bin/observe` | the event log (see *Event log*): diffs the file state + release PRs into `memory/log/events/<day>.jsonl`; `observe stats <day> [days]` |
-| `bin/dept` | `bin/dept <id>`: a department head answers its waiting messages (`bridge/inbox/to-<id>/`) |
 | `bin/committee` | `bin/committee <file>`: a steering committee convened from the console |
 | `bin/compact` | `compact daily [day]` / `compact weekly [day]`: nightly review and weekly retrospective with improvement proposals |
 | `operating/prompts/governor.md` | governor instructions: triage, act on sweep mail, drive (keep work in flight, digests, ready notices) |
@@ -38,13 +39,25 @@ Implements ADR 0009. Everything is bash + `claude -p`. State lives in
 
 ## What a tick does
 1. `reconcile`: running sessions whose process died are marked `lost`.
-2. Flush `bridge/outbox/*.md` to Discord, oldest first by mtime, then move them
-   to `outbox/sent/`. This still happens while paused.
+2. Route each Director message of `bridge/inbox/*.md` to its agent's box
+   `bridge/inbox/to-<id>/` (`to:` of the roster, the governor by default, or
+   `committee`). A message without `thread:` joins that agent's current
+   conversation; one starting with `/new` (Discord) opens a new one, and alone
+   it only opens it (a confirmation is posted).
+2b. Flush `bridge/outbox/*.md`, oldest first by mtime, then move them to
+   `outbox/sent/`: each reply is first stamped with its conversation (an ops
+   post without one joins the governor's current chat) and the `session:`,
+   `model:` and `context:` of the turn that wrote it; `channel: console` replies
+   are only filed, the others go to Discord with the model as a footer. This
+   still happens while paused.
 3. `operating/PAUSE` present → stop here.
 4. Pacing on the real quota (`bin/usage check`): weekly quota ≥ `WEEKLY_HARD_PCT`
    → write `PAUSE` and alert. 5-hour window ≥ `FIVE_HOUR_HOLD_PCT` → hold until it
-   rolls. Ahead of the weekly pace → a governor woken by agent mail only runs on
-   `scout`; Director messages always get `default`.
+   rolls. Ahead of the weekly pace → the governor's ops run uses `scout`;
+   conversation turns always get `default`.
+4b. Conversation turns: per agent (the governor included), one `bin/converse`
+   at a time, on the conversation with the oldest waiting message; its end
+   (`tick --followup`) starts the next. Committees: one `bin/committee` at a time.
 5. `bin/sweep`: open PRs on any `release/*` branch. Each PR's size box is
    rewritten when its head moves (`runtime/pr-size/pr<N>.sha`). PRs whose
    pipeline stalled — a "needs fixes" review with no builder session in that
@@ -71,16 +84,17 @@ Implements ADR 0009. Everything is bash + `claude -p`. State lives in
    rc 0) and fewer than `DRIVE_MAX_WORKERS` build-/review- sessions run, a
    `from: drive` mail. Both carry a bash snapshot (sessions, release PRs, open
    asks, stacks, quota). State in `runtime/drive/`.
-6. Gate: something in `bridge/inbox/` or `runtime/mailboxes/governor/`, and no
-   governor running → `guildery spawn governor` with a generated prompt
-   (`runtime/governor.prompt.md`): `governor.md` + the time, release branch,
-   latest journal, the last 12 chat messages and the new ones. Otherwise log
-   `idle` or `busy`.
+6. Gate: agent mail in `runtime/mailboxes/governor/` and no `governor` session
+   running (ops run or conversation turn) → the **ops run**: `guildery spawn
+   governor` with `runtime/governor.prompt.md` = `governor.md` + the time,
+   release branch, latest journal, the main chat's last 12 messages and the
+   mail. Otherwise log `idle` or `busy`.
 
-When the governor ends, its runner calls `tick --followup`: the reply is posted
-at once, and if messages arrived while it ran (not in `runtime/governor.pending`)
-the tick goes on and wakes it again. An inbox it failed to drain waits for the
-next regular tick, so a failing governor never loops.
+When a turn or an ops run ends, its runner calls `tick --followup`: replies are
+posted at once, the next waiting conversation turn starts, and the rest of the
+tick runs only if mail arrived meanwhile (not in `runtime/governor.pending`).
+Mail it failed to drain waits for the next regular tick, so a failing governor
+never loops.
 
 The tick is `flock`-guarded, so ticks never overlap. Spawned sessions get their
 own process group, and `stop` kills the whole tree. The tick unit uses
@@ -139,9 +153,11 @@ Director tests a release from his own machine (Director 2026-09-26/27):
 
 ## Console
 `bin/console` serves one page on `CONSOLE_BIND:CONSOLE_PORT` (default the stack
-portal's reach, port 8905). `bin/console url` prints the link; the token is kept
-by a cookie after the first visit, as for the portal. Off the LAN, add
-`-L 8905:localhost:8905` to the `bin/stack tunnel` command.
+portal's reach, port 8905). `bin/console url` prints the link. Off loopback it
+asks for the login set with `bin/console passwd` (identifier + password,
+PBKDF2 in `runtime/console.auth`); a signed cookie then keeps the device in for
+90 days, and a new password logs every device out. Plain HTTP: LAN only. Off
+the LAN, add `-L 8905:localhost:8905` to the `bin/stack tunnel` command.
 It is a **view on the files**, never a second source of truth (Mauricio's rule):
 - **Releases** (default): each open `release/*` branch as a pipeline — milestone
   issues without a PR, building (a `build-<n>` session runs, or draft), Guildery
@@ -152,10 +168,13 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   (one GraphQL call for open PRs).
 - **Décisions**: open asks with their options as buttons; weekly improvement
   proposals (Go / Pas maintenant / Recadrer / Fermer).
-- **Conversation**: the same chat as Discord (`bridge/inbox` + `bridge/outbox`).
+- **Conversation**: the governor's main chat, the same as Discord (see below).
 - **Activité**: running and recent sessions with cost, the event log, tick.log.
 - **Journal**: weekly retros, nightly reviews, the governor's journal.
 - **Démos**: `bridge/review/` served in place (no temporary link needed).
+- **Départements → roadmap**: a head claims an inklyne issue with
+  `gh issue edit N -R jcbianic/inklyne --add-label dept:<id>,roadmap`; its page
+  lists it as à venir / en cours / livré (rules: `departments/README.md` § *Roadmap claims*).
 
 **The page never acts.** Every click is written to `bridge/inbox/` as a Director
 message (`via: console`, plus `ask:`/`answer:`, `pr:`/`verdict:`,
@@ -167,19 +186,56 @@ without the live connection, for headless screenshots. POSTs need the
 `X-Guildery: 1` header and a same-host `Origin`, so another site can't post.
 Discord keeps working in parallel: same inbox, and replies are posted there too.
 
-### Private threads, departments, committees
-- **💬 on any card** (PR, issue, release, ask, proposal) opens a private thread
-  (`thread: pr-1998`, `channel: console`). It stays in the console: bin/tick
-  files `channel: console` replies without posting them to Discord, and
-  `bin/conversation` keeps them out of the main chat (`--thread <id>` shows one).
-  The governor answers each thread in its own outbox file.
-- **Départements**: one card per `departments/roster.json` entry with the
-  signals the console computes for it (also written to `runtime/signals.json`),
-  its last exchange and 💬 *Discuter*. A message `to: <id>` (console, or
-  Discord `@<id> …`) is routed by bin/tick into `bridge/inbox/to-<id>/` and
-  answered by that head (`bin/dept <id>`, sonnet, $2 cap,
-  `operating/prompts/department.md`), never by the governor. A head answers,
-  can ask (asks.md) and hand work to the governor; it can't spawn or edit code.
+### Conversations (governor, departments, releases, cards)
+One machinery for every Director conversation: the governor's main chat
+(Discord + the Conversation tab), each department (the governor is one, first
+in `departments/roster.json`), a release, a card (💬 on a PR, issue, ask,
+proposal). A **subject** (`dept-<id>`, `pr-<n>`, `release-<x.y.z>`, …) holds any
+number of conversations: thread `<subject>` (the first; messages from before
+threads existed are `dept-governor`) and `<subject>-<YYYYmmdd-HHMMSS>`.
+- **Resumed sessions.** `bin/converse` resumes the thread's previous session
+  (`guildery spawn --resume`, forked) when its transcript still exists: the
+  agent keeps what it read and said, and the turn only adds the time, what was
+  posted in the thread since (`conversation --since`) and the new messages. A
+  first turn starts from the agent's prompt (`governor.md` or `department.md` +
+  the department, charter, signals), `operating/prompts/conversation.md` (the
+  reply protocol) and the last 12 messages. A new conversation starts blank.
+- **Who answers.** Sessions carry `thread`, `model_id`, `context_tokens` and
+  `context_window` (bin/guildery reads the transcript's last turn when it
+  ends). The console shows per conversation the model, the context fill and
+  the cost, and the model of each reply; Discord replies get a `-# model ·
+  contexte N %` footer.
+- **Context warning.** When a turn crosses `CONTEXT_WARN_PCT` (50) of the
+  model's window, a warning is posted in the conversation (Discord too for the
+  main chat), and the console shows a banner with *＋ Nouvelle conversation*.
+  Each reply re-reads the whole history: after the 5-min prompt cache expires,
+  a resumed turn re-writes it all to the cache (1.25× input price).
+- **Starting one.** Console: *＋ Nouvelle* in any conversation header, the
+  history lists the older ones. Discord: `/new` (alone, or before the message).
+  The current conversation is the latest one with activity, not archived.
+- **Model and effort** (🤖 … ⚙ in the header): per conversation, in
+  `bridge/conversations/<thread>.json` (`model`: scout|default|slow, `effort`:
+  low…max), written by the console as a direct control and read by bin/converse
+  at the next turn (`guildery spawn --model … --effort …`). A resumed session
+  can change model; the next turn then re-reads the whole history once. Haiku
+  is refused past 180k tokens (its window is 200k).
+- **Archive**: hides it from the history (listed under *Archivées*) and from
+  `conversation --current`; writing in it again un-archives it.
+- **Summarize** (*Résumer*, *Résumer et archiver*): a turn of the conversation
+  itself (a message with `summarize: true`, the whole history if it starts
+  fresh) writes `memory/log/conversations/<thread>.md` and replies with
+  `summary:`; bin/tick adds a line to today's journal and, if asked, archives
+  it then.
+- **Delete**: removes its messages from `bridge/` (refused while a reply is
+  due); its summary stays in `memory/log/`, the sessions' cost records stay,
+  and a `deleted` tombstone keeps a later conversation of the same id from
+  resuming the deleted session.
+- Department heads (sonnet, `DEPT_BUDGET_USD`) answer, can ask (asks.md) and
+  hand work to the governor; they can't spawn or edit code. Card and release
+  conversations are the governor's (`channel: console`: never on Discord).
+- The console state carries the 40 most recently active conversations in full
+  and an index of all of them (`thread_index`); older ones load on demand
+  (`GET /api/thread?id=`).
 - **Comité de pilotage**: pick departments + a topic → `to: committee` →
   `bin/committee` (opus, $8 cap, `operating/prompts/committee.md`): one
   subagent per department, a chair's synthesis, minutes in
@@ -293,8 +349,8 @@ systemctl --user list-timers guildery-tick.timer
   logs into the bot gateway, so enabling it globally would make every session
   (builders, reviewers, your own) ack Director messages and hold Discord tools.
 - The responder is not in `runtime/sessions/`: it is interactive, so it does not
-  report cost. `@dept` messages go to the inbox with `to: <dept>`; department
-  heads are not wired yet.
+  report cost. `@dept` messages go to the inbox with `to: <dept>`; bin/tick
+  routes them to that head's current conversation.
 - **Plugin death is silent.** If the Discord MCP server exits (e.g. login fails),
   `claude` keeps running without a channel and the unit stays `active`, so
   `Restart=` never fires. Symptom: no reply to Director messages, no

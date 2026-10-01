@@ -11,7 +11,8 @@ here=$(dirname "$(readlink -f "$0")")
 f=$(readlink -f "${1:?usage: committee <convocation.md>}")
 roster="$GUILDERY_HOME/departments/roster.json"
 depts=$(awk '/^departments:/ {sub(/^departments:[ \t]*/, ""); print; exit}' "$f")
-case ${depts:-all} in all) ids=$(jq -r '.departments[].id' "$roster") ;; *) ids=$(tr ',' '\n' <<<"$depts" | tr -d ' ') ;; esac
+# The governor is in the roster but not a committee member: it gets the actions.
+case ${depts:-all} in all) ids=$(jq -r '.departments[] | select(.id != "governor") | .id' "$roster") ;; *) ids=$(tr ',' '\n' <<<"$depts" | tr -d ' ') ;; esac
 prompt="$RUNTIME/committee-$(basename "$f" .md).prompt.md"
 {
   cat "$GUILDERY_HOME/operating/prompts/committee.md"
