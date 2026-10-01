@@ -166,7 +166,16 @@ h2.sec{font-size:15px;font-weight:650;margin:0 0 12px;display:flex;align-items:c
 .caret{display:inline-grid;place-items:center;transition:transform .15s;color:var(--muted);width:18px}
 .release.closed .caret{transform:rotate(-90deg)}.release.closed .rel-head{border-bottom:0}
 .release.closed .pipeline,.release.closed .rel-foot{display:none}
-.pipeline{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+.pipeline{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2fr) minmax(0,1fr)}
+.pipeline.mfold{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2.4fr) minmax(120px,.5fr)}
+.col.you>.card{max-width:none}
+.col.wip{padding:0}.col.wip .sub{padding:10px 8px 12px;border-bottom:1px solid var(--line)}.col.wip .sub:last-child{border-bottom:0}
+.col.wip .sub>.empty{padding:2px 4px;border:0}
+.prnums{display:flex;flex-wrap:wrap;gap:4px;padding:0 4px 8px;font-size:12px;font-variant-numeric:tabular-nums}
+.prnums a{padding:1px 7px;border-radius:999px;background:var(--chip);color:var(--ink2)}.prnums a:hover{text-decoration:none;color:var(--accent)}
+.col.merged>button{margin:0 4px}
+.reltools{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-bottom:10px}
+.reltools button{display:inline-flex;align-items:center;gap:6px}
 .col{border-right:1px solid var(--line);min-height:96px;padding:10px 8px 12px}.col:last-child{border-right:0}
 .col h3{margin:0 0 8px;padding:0 4px;font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);
   display:flex;justify-content:space-between;align-items:center;min-height:20px}
@@ -279,11 +288,17 @@ article.md{padding:20px 28px;min-width:0}article.md>*{max-width:82ch}
 .detail .demos{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin-top:8px}
 
 /* Drawer, budget, detail */
-.drawer{position:fixed;top:0;right:0;bottom:0;width:min(480px,100vw);background:var(--panel);border-left:1px solid var(--line);
-  z-index:20;display:flex;flex-direction:column;box-shadow:var(--shadow-3)}
+.scrim{position:fixed;inset:0;z-index:19;background:rgba(0,0,0,.28)}
+.drawer{position:fixed;left:0;right:0;bottom:0;height:min(80vh,920px);background:var(--panel);border-top:1px solid var(--line);
+  border-radius:var(--r3) var(--r3) 0 0;z-index:20;display:flex;flex-direction:column;box-shadow:var(--shadow-3);animation:sheet .18s ease-out}
+@keyframes sheet{from{transform:translateY(24px);opacity:.6}}
+.drawer .db{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
+.drawer .db>.detail{max-height:none;border-bottom:0;border-right:1px solid var(--line)}
+.drawer .dconv{grid-column:-2;display:flex;flex-direction:column;min-height:0}
+.drawer .db>.dconv:only-child{grid-column:1 / -1}
 .drawer .dh{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:flex-start}
 .drawer .dh h3{margin:0;font-size:15px;font-weight:650}
-.drawer .chat{flex:1;max-height:none;min-height:180px}
+.drawer .chat{flex:1;max-height:none;min-height:0}
 .drawer .composer{border-radius:0}
 .detail{padding:14px 16px;border-bottom:1px solid var(--line);overflow-y:auto;max-height:40vh}
 .detail .t{font-weight:600;font-size:15px;line-height:1.35;margin-bottom:6px}.detail .meta{display:flex;flex-wrap:wrap;gap:4px 6px;margin:8px 0}
@@ -328,7 +343,9 @@ header.tworow nav.tabs button{min-height:44px}
 @media (prefers-reduced-motion:reduce){.dot.live{animation:none}*{transition:none!important}}
 @media (max-width:1000px){
   .deptpage{grid-template-columns:minmax(0,1fr)}.deptpage .convo{order:-1}
-  .pipeline{grid-template-columns:repeat(3,minmax(0,1fr))}.col:nth-child(3n){border-right:0}
+  .pipeline,.pipeline.mfold{grid-template-columns:repeat(2,minmax(0,1fr))}.col.you{grid-column:1 / -1;order:-1;border-right:0}
+  .drawer .db{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  .drawer .db>.detail{max-height:34vh;border-right:0;border-bottom:1px solid var(--line)}.drawer .dconv{grid-column:1}
   .col{border-bottom:1px solid var(--line)}.grid2,.rel-foot,.docs{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:600px){html,body{overflow-x:hidden}
   .hide-m{display:none}.show-m{display:inline}
@@ -344,13 +361,13 @@ header.tworow nav.tabs button{min-height:44px}
   nav.tabs button{padding:0 10px}
   textarea,select,input:not([type=checkbox]):not([type=radio]){font-size:16px}
   button.primary,.opts button,.acts button{min-height:40px}
-  .pipeline{grid-template-columns:minmax(0,1fr)}
+  .pipeline,.pipeline.mfold{grid-template-columns:minmax(0,1fr)}
   .card,.issue,.ask,.prop,.msg,.banner,.dept,.sig span{overflow-wrap:anywhere}.chip{white-space:normal}
   .grid2,.rel-foot,.docs{grid-template-columns:minmax(0,1fr)}.prop dl{grid-template-columns:minmax(0,1fr);gap:2px}.prop dt{margin-top:6px}
-  .col{border-right:0;padding:10px 12px 12px}.col.empty-col{display:none}
+  .col{border-right:0;padding:10px 12px 12px}.col.empty-col,.col.wip .sub.empty-sub{display:none}.col.wip{padding:0}
   main{padding:12px 12px 40px}.rel-head{padding:12px}.rel-title h2{font-size:18px}.rel-acts{margin-left:0}
   .progress{flex:1 1 100%;order:-1}.rel-foot{padding:12px}
-  .budget .modes{grid-template-columns:1fr}.drawer{width:100vw}.msg{max-width:94%}
+  .budget .modes{grid-template-columns:1fr}.drawer{height:92vh}.msg{max-width:94%}
   .composer{position:sticky;bottom:0;padding:10px 12px}.depts{grid-template-columns:1fr}
   .doclist{display:flex;gap:4px;overflow-x:auto;white-space:nowrap;padding:6px}.doclist button{display:inline-block;width:auto}
   .doclist>div{display:none}table.list td,table.list th{padding:6px 4px}
@@ -466,6 +483,7 @@ let stateOpen = false;
 const ICON = {
   pause: '<path d="M6 3.5v9M10 3.5v9"/>',
   chev: '<path d="M4 6l4 4 4-4"/>',
+  refresh: '<path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.8h-2.8"/>',
   chat: '<path d="M3 3.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H8.2L5 14v-2.5H3a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z"/>',
   alarm: '<circle cx="8" cy="9" r="4.6"/><path d="M8 6.8V9l1.5 1.1M2.6 4.3l2.1-1.8M13.4 4.3l-2.1-1.8"/>',
   offline: '<path d="M2.5 2.5l11 11M6 9.2a3 3 0 0 1 2-.7M3.4 6.6A6.6 6.6 0 0 1 6 5.1M12.6 6.6a6.6 6.6 0 0 0-2.5-1.4M8 12h.01"/>',
@@ -609,7 +627,9 @@ function prCard(pr, rel) {
 }
 function renderReleases() {
   if (!S.releases) return `<div class="panel" style="padding:1rem">${S.gh_error ? `<div class="banner bad">GitHub : ${esc(S.gh_error)}</div>` : "Lecture de GitHub…"}</div>`;
-  const head = S.gh_error ? `<div class="banner warn">GitHub ne répond pas (${esc(S.gh_error)}). Données du ${dayhm(S.gh_at)}.</div>` : "";
+  const head = `<div class="reltools"><span class="small muted">GitHub lu ${dayhm(S.gh_at)}</span>
+      <button class="small" ${busy.refresh ? "disabled" : ""} onclick="send('refresh','/api/refresh',{})">${ico("refresh")} ${busy.refresh ? "Lecture…" : "Rafraîchir"}</button></div>`
+    + (S.gh_error ? `<div class="banner warn">GitHub ne répond pas (${esc(S.gh_error)}). Données du ${dayhm(S.gh_at)}.</div>` : "");
   if (!S.releases.length) return head + `<div class="panel" style="padding:1rem" class="empty">Aucune branche release ouverte.</div>`;
   return head + S.releases.map(rel => {
     const stack = (S.stacks || []).find(s => s.branch === rel.branch);
@@ -643,15 +663,7 @@ function renderReleases() {
           <span><b class="num">${cols.merged.length}/${rel.prs.length}</b> PRs intégrées${ms ? ` · milestone <a href="${esc(ms.url)}" target="_blank">${esc(ms.title)}</a> ${ms.closed}/${ms.open + ms.closed} issues fermées` : " · pas de milestone"}</span>
         </div>
       </div>
-      <div class="pipeline">${STAGES.map(([k, label, hint]) => {
-        const items = k === "todo" ? todo.map(i => `<div class="issue clickable" ${cardClick({id: "issue-" + i.number, to: "governor", title: "Issue #" + i.number})}><a href="${esc(i.url)}" target="_blank">#${i.number}</a> ${esc(i.title)} ${talk("issue-" + i.number, "governor", "Issue #" + i.number)} ${demoChip(i.number)}
-            ${(i.labels || []).slice(0, 2).map(l => `<span class="chip">${esc(l.name)}</span>`).join(" ")}</div>`)
-          : cols[k].sort((a, b) => (b.merged || b.updated || "").localeCompare(a.merged || a.updated || "")).map(p => prCard(p, rel));
-        const shown = k === "merged" && !opened["m" + rel.branch] ? items.slice(0, 4) : items;
-        return `<div class="col ${k === "ready" ? "you" : ""} ${items.length ? "" : "empty-col"}"><h3 title="${esc(hint)}"><span>${label}</span><span>${items.length || ""}</span></h3>
-          ${shown.join("") || `<div class="empty">—</div>`}
-          ${shown.length < items.length ? `<button class="small" onclick="opened['m${esc(rel.branch)}']=1;render()">+ ${items.length - shown.length} autres</button>` : ""}</div>`;
-      }).join("")}</div>
+      ${pipeline(rel, cols, todo)}
       <div class="rel-foot">
         <div><h2 class="sec">Décisions liées ${asks.length ? `<span class="chip warn">${asks.length}</span>` : ""}</h2>
           ${asks.map(askCard).join("") || `<div class="empty">Aucune ask ouverte ne mentionne cette release.</div>`}</div>
@@ -659,7 +671,30 @@ function renderReleases() {
           <div class="form"><textarea data-draft="rel-${esc(rel.version)}" placeholder="Direction, priorité, retour de test… (le gouverneur le reçoit avec la release en contexte)"></textarea>
           <div><button class="primary small" ${busy["rel-" + rel.version] ? "disabled" : ""} onclick="sendRelease('${esc(rel.version)}')">Envoyer</button></div></div></div>
       </div></section>`;
-  }).join("") + `<p class="small muted">GitHub lu ${dayhm(S.gh_at)} · <button class="small" onclick="post('/api/refresh',{})">relire</button></p>`;
+  }).join("");
+}
+// Four columns, most room to "Pour toi": the work in progress (building, review,
+// fixes) stacks in one column, "Intégrées" folds to a list of PR numbers.
+function pipeline(rel, cols, todo) {
+  const byDate = (a, b) => (b.merged || b.updated || "").localeCompare(a.merged || a.updated || "");
+  const stage = k => STAGES.find(x => x[0] === k);
+  const sec = (k, items) => `<h3 title="${esc(stage(k)[2])}"><span>${stage(k)[1]}</span><span>${items.length || ""}</span></h3>
+    ${items.join("") || `<div class="empty">—</div>`}`;
+  const issues = todo.map(i => `<div class="issue clickable" ${cardClick({id: "issue-" + i.number, to: "governor", title: "Issue #" + i.number})}><a href="${esc(i.url)}" target="_blank">#${i.number}</a> ${esc(i.title)} ${talk("issue-" + i.number, "governor", "Issue #" + i.number)} ${demoChip(i.number)}
+      ${(i.labels || []).slice(0, 2).map(l => `<span class="chip">${esc(l.name)}</span>`).join(" ")}</div>`);
+  const cards = k => cols[k].sort(byDate).map(p => prCard(p, rel));
+  const wip = ["building", "review", "fixes"], nwip = wip.reduce((a, k) => a + cols[k].length, 0);
+  const merged = cols.merged.sort(byDate), mk = "m" + rel.branch, mopen = opened[mk];
+  const toggle = `<button class="small" onclick="opened['${esc(mk)}']=${mopen ? 0 : 1};render()">${mopen ? "replier" : "déplier"}</button>`;
+  const prLink = p => `<a href="${esc(p.url)}" target="_blank" title="${esc(p.title)}" onclick="event.preventDefault();openThread(${esc(JSON.stringify({id: "pr-" + p.number, to: "governor", title: "PR #" + p.number}))})">#${p.number}</a>`;
+  return `<div class="pipeline ${mopen ? "" : "mfold"}">
+    <div class="col ${issues.length ? "" : "empty-col"}">${sec("todo", issues)}</div>
+    <div class="col wip ${nwip ? "" : "empty-col"}">${wip.map(k => `<div class="sub ${cols[k].length ? "" : "empty-sub"}">${sec(k, cards(k))}</div>`).join("")}</div>
+    <div class="col you">${sec("ready", cards("ready"))}</div>
+    <div class="col merged ${merged.length ? "" : "empty-col"}"><h3 title="${esc(stage("merged")[2])}"><span>${stage("merged")[1]}</span><span>${merged.length || ""}</span></h3>
+      ${!merged.length ? `<div class="empty">—</div>` : mopen ? merged.map(p => prCard(p, rel)).join("") + toggle
+        : `<div class="prnums">${merged.map(prLink).join("")}</div>${toggle}`}</div>
+  </div>`;
 }
 function relDemos(rel) {
   const n = demoIndex().filter(d => d.release === rel.version && d.kind !== "md").length;
@@ -1249,11 +1284,10 @@ function openThread(t) { thread = t; render(); }   // t: {id: subject, to, title
 function renderDrawer() {
   if (!thread) return "";
   const agent = agentOf(thread.id), dept = deptOf(agent), main = thread.id === "dept-governor";
-  return `<aside class="drawer"><div class="dh">${dept ? emblem(dept.id) : ""}<div style="flex:1"><h3>${esc(thread.title)}</h3>
+  return `<div class="scrim" onclick="thread=null;render()"></div><aside class="drawer"><div class="dh">${dept ? emblem(dept.id) : ""}<div style="flex:1"><h3>${esc(thread.title)}</h3>
       <div class="small muted">${main ? "Ta conversation avec le gouverneur · aussi sur Discord" : `Discussion privée avec ${esc(nameOf(agent))} · reste dans la console, pas sur Discord`}</div></div>
       <button class="small" onclick="thread=null;render()">fermer</button></div>
-    ${renderDetail(thread)}
-    ${convPanel(thread.id, {chatId: "tchat", empty: `Pose ta question : la réponse s'appuie sur ${thread.id.startsWith("pr-") ? "la PR, sa revue et son code" : thread.id.startsWith("dept-") ? "ce que le département voit" : "cet élément"}.`})}</aside>`;
+    <div class="db">${renderDetail(thread)}<div class="dconv">${convPanel(thread.id, {chatId: "tchat", empty: `Pose ta question : la réponse s'appuie sur ${thread.id.startsWith("pr-") ? "la PR, sa revue et son code" : thread.id.startsWith("dept-") ? "ce que le département voit" : "cet élément"}.`})}</div></div></aside>`;
 }
 
 // ------------------------------------------------------------- departments
