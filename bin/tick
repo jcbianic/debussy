@@ -197,6 +197,11 @@ fi
 #    product state, not only on messages arriving.
 "$here/sweep" 2>>"$LOGS/tick.log" || log "sweep failed rc=$?"
 
+# 5a. Decision cards (bin/brief, Director 2026-10-01): a reader session reads
+#     each new open ask as the Director would and writes its card; the console
+#     shows the card, a card it can't make decidable goes back to the governor.
+"$here/brief" scan >>"$LOGS/tick.log" 2>&1 || log "brief scan failed rc=$?"
+
 # 5b. Live stacks (bin/stack): redeploy the ones whose release branch moved, in
 #     the background; drop the ones merged to main. Bash only.
 "$here/stack" refresh 2>>"$LOGS/tick.log" || log "stack refresh failed rc=$?"

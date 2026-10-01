@@ -46,6 +46,7 @@ from zoneinfo import ZoneInfo
 HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
 import factory as FACTORY   # noqa: E402  (the Usine tab: bin/lib/factory.py)
+from asks import BRIEFS, parse_asks, read_brief   # noqa: E402  (bridge/asks.md, bridge/briefs/)
 PARIS = ZoneInfo("Europe/Paris")
 
 
@@ -217,46 +218,6 @@ def read(p: Path) -> str:
 
 
 # ---------------------------------------------------------------- file state
-
-def ask_key(first_line: str) -> str:
-    core = re.sub(r"\s*\(answered[^)]*\)", "", first_line)
-    return hashlib.sha1(core[:90].encode()).hexdigest()[:10]   # same key as bin/observe
-
-
-def parse_asks() -> dict:
-    """asks.md entries: `- [ ] <date> <question> — options: A) … / B) … — context: …`
-    followed by indented continuation lines."""
-    text = read(HOME / "bridge/asks.md")
-    entries, cur = [], None
-    for line in text.splitlines():
-        m = re.match(r"^- \[( |x)\] (.*)$", line)
-        if m:
-            cur = {"done": m.group(1) == "x", "first": m.group(2).strip(), "lines": [m.group(2)]}
-            entries.append(cur)
-        elif cur and (line.startswith("  ") or not line.strip()):
-            cur["lines"].append(line.strip())
-        else:
-            cur = None
-    out = {"open": [], "closed": []}
-    for e in entries:
-        raw = " ".join(l for l in e["lines"] if l).strip()
-        first = re.sub(r"\s+", " ", raw)
-        date = first[:10] if re.match(r"\d{4}-\d{2}-\d{2}", first) else ""
-        rest = first[len(date):].strip()
-        question, _, tail = rest.partition(" — options:")
-        options_s, _, context = tail.partition(" — context:")
-        options = []
-        if options_s.strip():
-            for part in re.split(r"\s+/\s+(?=[A-D](?:\)|\s|$))", options_s.strip()):
-                m = re.match(r"([A-D])\)?\s*[:\-—]?\s*(.*)", part.strip(), re.S)
-                if m:
-                    options.append({"key": m.group(1), "label": m.group(2).strip(" .") or m.group(1)})
-        item = {"key": ask_key(e["first"]), "date": date, "question": question.strip(),
-                "options": options, "context": context.strip(), "raw": raw}
-        out["closed" if e["done"] else "open"].append(item)
-    out["closed"] = out["closed"][-8:][::-1]
-    return out
-
 
 def subject(thread: str) -> str:
     """What a conversation is about: its thread id without the -YYYYmmdd-HHMMSS
@@ -748,7 +709,7 @@ def watched_signature(include_events: bool) -> str:
     paths = [HOME / "bridge/asks.md", PAUSE, BUDGET, RUNTIME / "usage.json", RUNTIME / "logs/tick.log",
              RUNTIME / "drive/state.json", RUNTIME / "drive/verdict.json"]
     dirs = [INBOX, INBOX / "processed", OUTBOX, OUTBOX / "sent", MAIL, SESSIONS, LOG / "proposals",
-            LOG / "daily", LOG / "weekly", HOME / "memory/journal", HOME / "bridge/review", CONVERSATIONS, SUMMARIES]
+            LOG / "daily", LOG / "weekly", HOME / "memory/journal", BRIEFS, HOME / "bridge/review", CONVERSATIONS, SUMMARIES]
     dirs += list((RUNTIME / "stacks").glob("*")) + list(INBOX.glob("to-*"))
     if include_events:
         dirs.append(LOG / "events")
@@ -787,6 +748,8 @@ def build_state() -> dict:
             answered[m["ask"]] = {"at": m["at"], "handled": m["handled"], "body": m["body"]}
     for a in asks["open"]:
         a["reply"] = answered.get(a["key"])
+        a["brief"] = read_brief(a["key"])   # the Director's reader (bin/brief)
+        a["redo"] = (BRIEFS / f"{a['key']}.redo").exists()
     verdicts = {}
     for m in msgs:
         if m["pr"] and m["verdict"]:
@@ -1032,6 +995,8 @@ def act(path: str, d: dict) -> dict:
             raise ValueError("ask introuvable (déjà fermée ?)")
         choice, note = one_line(d.get("choice"), 20), clean(d.get("note"), 3000)
         opt = next((o for o in a["options"] if o["key"] == choice), None)
+        if not a["options"] and not opt:   # options only in the reader's card
+            opt = next((o for o in (read_brief(a["key"]) or {}).get("options", []) if o.get("key") == choice), None)
         if choice == "later":
             line = "**Pas maintenant.** Garde l'ask ouverte, sans relancer avant que je revienne dessus."
         elif choice == "other":
@@ -1047,6 +1012,19 @@ def act(path: str, d: dict) -> dict:
             body += f"\n\nNote : {note}"
         body += "\n\nCoche l'ask dans bridge/asks.md avec cette réponse, puis applique-la."
         return {"id": write_inbox({"ask": a["key"], "answer": choice}, body)}
+
+    if path == "/api/brief":
+        # "Pas assez clair": the next tick's bin/brief re-reads the ask with
+        # his note (a request file, like an inbox message; the page acts on nothing).
+        key = one_line(d.get("key"), 20)
+        if not any(x["key"] == key for x in parse_asks()["open"]):
+            raise ValueError("ask introuvable (déjà fermée ?)")
+        note = clean(d.get("note"), 2000)
+        if not note:
+            raise ValueError("dis au lecteur ce qui te manque")
+        BRIEFS.mkdir(parents=True, exist_ok=True)
+        (BRIEFS / f"{key}.redo").write_text(note + "\n")
+        return {"key": key}
 
     if path == "/api/pr":
         pr = int(d.get("pr"))

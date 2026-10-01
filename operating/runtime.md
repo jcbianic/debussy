@@ -84,6 +84,13 @@ Implements ADR 0009. Everything is bash + `claude -p`. State lives in
    rc 0) and fewer than `DRIVE_MAX_WORKERS` build-/review- sessions run, a
    `from: drive` mail. Both carry a bash snapshot (sessions, release PRs, open
    asks, stacks, quota). State in `runtime/drive/`.
+   5d. `bin/brief scan` (Director 2026-10-01): each open ask without a card
+   gets a reader session (`brief-<key>`, sonnet, $1,
+   `operating/prompts/director-reader.md`, at most 2 per tick, 2 tries) that
+   reads it as the Director would and writes `bridge/briefs/<key>.json`:
+   enough context to decide, ~250 words at most. A card it can't make
+   decidable is `bounced` and mailed back to the governor. The console's
+   « Pas assez clair » writes `<key>.redo` with his note: re-read next tick.
 6. Gate: agent mail in `runtime/mailboxes/governor/` and no `governor` session
    running (ops run or conversation turn) → the **ops run**: `guildery spawn
    governor` with `runtime/governor.prompt.md` = `governor.md` + the time,
@@ -178,8 +185,11 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   drive verdict (`runtime/drive/verdict.json`, `governor.md` § *Drive*), the
   governor's mailbox and the inbox boxes, and every open PR and release with
   what it waits for and who must act (gouverneur / toi / en cours).
-- **Décisions**: open asks with their options as buttons; weekly improvement
-  proposals (Go / Pas maintenant / Recadrer / Fermer).
+- **Décisions**: open asks, each shown as the reader's card (title, why now,
+  situation, each option's effect, recommendation, links; the raw ask folded
+  below), its options as buttons, plus « Pas assez clair » to have it redone.
+- **Améliorations**: weekly improvement proposals (Go / Pas maintenant /
+  Recadrer / Fermer).
 - **Conversation**: the governor's main chat, the same as Discord (see below).
 - **Activité**: running and recent sessions with cost, the event log, tick.log.
 - **Journal**: weekly retros, nightly reviews, the governor's journal.

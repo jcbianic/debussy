@@ -16,6 +16,7 @@ __pycache__/
 memory/journal/
 memory/log/
 bridge/asks.md
+bridge/briefs/
 bridge/meetings/
 operating/ledger/
 bridge/conversations/

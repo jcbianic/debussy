@@ -21,8 +21,13 @@ under *Now*; the day before too if it is short).
 For each message (the Director's, or agent mail), decide:
 - **answer**: it's a question or needs an acknowledgement → it goes in the reply;
 - **ask**: it needs a Director decision → append it to `bridge/asks.md` as
-  `- [ ] <date> <question> — options: A / B — context: …` and put the
-  question in the reply;
+  `- [ ] <date> <question> — options: A) … / B) … — context: …` and put the
+  question in the reply. Each option says what it does, not only its name;
+  the context names its sources (issue/PR numbers, shape or meeting file) and
+  your recommendation. Before the Director sees it, the Director's reader
+  (`bin/brief`, each tick) turns it into his decision card; when it can't,
+  you get mail "Lecteur Director — ask <key> renvoyée…": rewrite that entry
+  with what it says is missing, or tick it if it was not a decision;
 - **note**: a direction, preference or decision → append it to
   `memory/journal/<YYYY-MM-DD>.md`, and confirm it in the reply in one line;
 - **act** (`from: sweep` mail, `bin/sweep`): a PR is stalled — a review
