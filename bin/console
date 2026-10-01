@@ -797,9 +797,12 @@ def build_state() -> dict:
 
 
 class State:
+    """The state every page shows. A rebuild that changes nothing but the clock
+    keeps its version: no push, the pages are not redrawn for nothing (a live
+    session's transcript bumps the watcher every 15 s)."""
     def __init__(self):
         self.cond = threading.Condition()
-        self.version, self.json, self.dirty = 0, b"{}", True
+        self.version, self.json, self.core, self.dirty = 0, b"{}", b"", True
 
     def bump(self):
         with self.cond:
@@ -810,8 +813,13 @@ class State:
         with self.cond:
             if self.dirty:
                 self.dirty = False
-                self.json = json.dumps(build_state(), ensure_ascii=False).encode()
-                self.version += 1
+                st = build_state()
+                now = st.pop("now")
+                core = json.dumps(st, ensure_ascii=False).encode()
+                if core != self.core:
+                    self.core = core
+                    self.json = json.dumps({"now": now} | st, ensure_ascii=False).encode()
+                    self.version += 1
             return self.version, self.json
 
     def wait(self, version: int, timeout: float) -> bool:

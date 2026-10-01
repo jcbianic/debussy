@@ -73,7 +73,7 @@ function sessionCard(h) {
   const k = "tr-" + h.session_id, last = h.last;
   const quiet = h.headless && h.quiet;
   const tr = transcripts[h.session_id];
-  return `<div class="panel" style="padding:.7rem;margin-bottom:.6rem">
+  return `<div class="panel" data-key="s-${esc(h.pid)}" style="padding:.7rem;margin-bottom:.6rem">
     <div><b>${esc(h.role || h.title || "session interactive")}</b>
       ${h.busy ? `<span class="chip acc" title="le modèle travaille : sa dernière étape n'est pas une réponse"><span class="dot live"></span>au travail</span>`
         : h.headless ? "" : `<span class="chip" title="a répondu, attend son utilisateur"><span class="dot"></span>en attente</span>`}

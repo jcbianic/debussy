@@ -520,7 +520,7 @@ function renderBar() {
     : {cls: g.cls, icon: `<span class="dot ${g.pulse ? "live" : ""}"></span>`, long: g.long, short: g.short};
   const hdr = document.querySelector("header");
   hdr.classList.toggle("paused", paused);
-  document.getElementById("bar").innerHTML = `<span class="brand"><img src="/logo.png" alt="" onerror="this.remove()"><span class="bn">Guildery</span></span>
+  morph(document.getElementById("bar"), `<span class="brand"><img src="/logo.png" alt="" onerror="this.remove()"><span class="bn">Guildery</span></span>
     <span class="cluster">
       <button class="summary" aria-expanded="${stateOpen}" onclick="stateOpen=!stateOpen;render()" title="État, quota et consigne de budget">
         <span class="head ${head.cls}">${head.icon}<span class="hide-m">${head.long}</span><span class="show-m">${head.short}</span></span>
@@ -530,12 +530,12 @@ function renderBar() {
         ${ico("chev", "chev")}</button>
       <button class="power" role="switch" aria-checked="${!paused}" onclick="togglePause()"
         title="${paused ? "En pause : clique pour reprendre" : "En marche : clique pour mettre en pause (rien de nouveau ne démarre)"}"><span class="sw"></span><span class="hide-m">${paused ? "En pause" : "En marche"}</span><span class="show-m">${paused ? "Pause" : "Marche"}</span></button>
-    </span>`;
+    </span>`);
   const c = counts(), tabs = document.getElementById("tabs");
-  tabs.innerHTML = TABS.map(([k, l]) => {
+  morph(tabs, TABS.map(([k, l]) => {
     const on = tab === k || (k === "departments" && tab.startsWith("dept/")) || (k === "demos" && tab.startsWith("demos/"));
     return `<button class="${on ? "on" : ""}" ${on ? 'aria-current="page"' : ""} onclick="go('${k}')">${l}${c[k] ? `<span class="n">${c[k]}</span>` : ""}</button>`;
-  }).join("");
+  }).join(""));
   hdr.classList.remove("tworow");   // one row while the tabs fit beside the summary
   if (tabs.scrollWidth > tabs.clientWidth + 1) hdr.classList.add("tworow");
   document.documentElement.style.setProperty("--barh", tabs.offsetTop + "px");
@@ -925,7 +925,7 @@ function demoChip(n, label) {
   return k ? `<a class="chip acc" href="#demos/pr-${n}" title="Voir les démos">▶ ${k} ${label || "démo" + (k > 1 ? "s" : "")}</a>` : "";
 }
 function demoFig(d) {
-  return `<figure class="panel">${d.kind === "video" ? `<video src="/files/${esc(d.path)}" controls preload="metadata"></video>`
+  return `<figure class="panel" data-key="demo-${esc(d.path)}">${d.kind === "video" ? `<video src="/files/${esc(d.path)}" controls preload="metadata"></video>`
       : `<a href="/files/${esc(d.path)}" target="_blank"><img src="/files/${esc(d.path)}" alt="${esc(d.name)}" loading="lazy"></a>`}
     <figcaption class="small"><b>${esc(d.name)}</b> <span class="muted">${dayhm(d.mtime)}</span></figcaption></figure>`;
 }
@@ -1193,7 +1193,7 @@ function convPanel(subj, o = {}) {
       : t && t.archive_after_summary ? `<div class="banner small" style="margin:.5rem 1rem 0">Résumé demandé : la conversation sera archivée une fois le résumé écrit.</div>` : ""}
     ${warn && !(t && t.archived) ? `<div class="banner warn small" style="margin:.5rem 1rem 0">Cette conversation remplit ${pct} % du contexte de ${esc(model)} : chaque réponse relit tout l'historique, elle devient plus lente et plus chère.
       <button class="small" onclick="summarizeConv(${q(id)}, true)">📝 Résumer et archiver</button> <button class="small" onclick="newConv('${esc(subj)}');render()">＋ Nouvelle conversation</button></div>` : ""}
-    <div class="chat" id="${o.chatId || "chat"}">${msgs.map(m => { const parent = main && m.reply_to && byId[m.reply_to];
+    <div class="chat" id="${o.chatId || "chat"}" data-conv="${esc(id)}">${msgs.map(m => { const parent = main && m.reply_to && byId[m.reply_to];
       return `<div class="msg ${m.who}"><div class="h">${m.who !== "director" && dept ? emblem(m.from && deptOf(m.from) ? m.from : dept.id, "av") : ""}<b>${esc(author(m))}</b>${dayhm(m.at)}${tags(m)}
         ${parent ? `<span>↳ ${esc(parent.body.slice(0, 60))}…</span>` : ""}</div><div class="md">${md(m.attachments && m.attachments.length ? m.body.replace(/\n*📎 Pièces jointes[^\n]*(\n- .*)*$/, "") : m.body)}</div>${attList(m)}</div>`; }).join("")
       || `<div class="empty">${esc(o.empty || "Pose ta question.")}</div>`}
@@ -1387,27 +1387,69 @@ function roadmapPanel(id) {
 
 // ------------------------------------------------------------- render loop
 
+// Every render patches the page in place instead of replacing it (innerHTML):
+// what the Director is looking at keeps its scroll (a conversation he is
+// reading back, a transcript), focus, text selection, a playing video.
+// Siblings pair by position, or by id / data-key when they have one (a list
+// whose items come and go). Form state follows the markup, except the field
+// being typed in (drafts carry it).
+function morph(el, html) {
+  const tpl = document.createElement("template");
+  tpl.innerHTML = html;
+  patchChildren(el, tpl.content);
+}
+const nodeKey = n => n.nodeType === 1 ? n.id || n.getAttribute("data-key") || "" : "";
+function patchChildren(from, to) {
+  const keyed = new Map();
+  for (const c of from.childNodes) { const k = nodeKey(c); if (k) keyed.set(k, c); }
+  let cur = from.firstChild;
+  for (const n of [...to.childNodes]) {
+    const k = nodeKey(n);
+    let old = k ? keyed.get(k) : cur && !nodeKey(cur) ? cur : null;
+    if (old && old.nodeName !== n.nodeName) old = null;
+    if (!old) { from.insertBefore(n, cur); continue; }
+    if (k) keyed.delete(k);
+    if (old === cur) cur = cur.nextSibling; else from.insertBefore(old, cur);
+    patchNode(old, n);
+  }
+  while (cur) { const next = cur.nextSibling; cur.remove(); cur = next; }
+}
+function patchNode(a, b) {
+  if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+  for (const {name} of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
+  for (const {name, value} of b.attributes) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
+  if (a.nodeName === "INPUT" && a.type !== "file") {
+    a.checked = b.hasAttribute("checked");
+    if (a !== document.activeElement && !a.dataset.draft) a.value = b.getAttribute("value") ?? "";
+  } else if (a.nodeName === "OPTION") a.selected = b.hasAttribute("selected");
+  if (a.nodeName !== "TEXTAREA") patchChildren(a, b);
+}
+// Bound once: rendered elements outlive a render now.
+document.addEventListener("input", e => { const k = e.target.dataset && e.target.dataset.draft; if (k) drafts[k] = e.target.value; });
+document.addEventListener("toggle", e => { const k = e.target.dataset && e.target.dataset.open; if (k) opened[k] = e.target.open; }, true);
+
 function render() {
   if (!S) return;
   // Keep what the Director is typing, where the caret is, and what is unfolded.
   const a = document.activeElement, focusKey = a && a.dataset && a.dataset.draft, sel = focusKey ? [a.selectionStart, a.selectionEnd] : null;
-  const chat = document.getElementById("chat"), atBottom = !chat || chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40;
+  // A conversation sticks to its last message while read at the bottom, and
+  // opens at it; scrolled back, it stays where the Director is reading.
+  const chats = ["chat", "tchat"].map(id => { const c = document.getElementById(id);
+    return [id, c && c.dataset.conv, !c || c.scrollHeight - c.scrollTop - c.clientHeight < 40]; });
   renderBar();
   const views = {releases: renderReleases, factory: renderFactory, decisions: renderDecisions, improvements: renderImprovements, departments: renderDepartments, chat: renderChat, activity: renderActivity, journal: renderJournal, demos: renderDemos};
-  const tc = document.getElementById("tchat"), tAtBottom = !tc || tc.scrollHeight - tc.scrollTop - tc.clientHeight < 40;
-  document.getElementById("main").innerHTML = (S.paused.on ? `<div class="banner bad"><b>En pause.</b> ${esc(S.paused.text)} <button class="small" onclick="togglePause()">Reprendre</button></div>` : "")
-    + (budgetOpen ? renderBudget() : "") + (tab.startsWith("dept/") ? renderDeptPage(tab.slice(5)) : tab.startsWith("demos/") ? renderDemos(tab.slice(6)) : (views[tab] || renderReleases)()) + renderDrawer() + statePanel();
+  morph(document.getElementById("main"), (S.paused.on ? `<div class="banner bad"><b>En pause.</b> ${esc(S.paused.text)} <button class="small" onclick="togglePause()">Reprendre</button></div>` : "")
+    + (budgetOpen ? renderBudget() : "") + (tab.startsWith("dept/") ? renderDeptPage(tab.slice(5)) : tab.startsWith("demos/") ? renderDemos(tab.slice(6)) : (views[tab] || renderReleases)()) + renderDrawer() + statePanel());
   document.querySelectorAll("[data-draft]").forEach(el => {
     const k = el.dataset.draft;
-    if (drafts[k] != null) el.value = drafts[k];
-    el.addEventListener("input", () => drafts[k] = el.value);
-    if (k === focusKey) { el.focus(); if (sel) el.setSelectionRange(sel[0], sel[1]); }
+    const v = drafts[k] ?? "";   // a patched field may have held another draft (one conversation's composer reused for the next)
+    if (el.value !== v) el.value = v;
+    if (k === focusKey && el !== document.activeElement) { el.focus(); if (sel) el.setSelectionRange(sel[0], sel[1]); }
   });
-  document.querySelectorAll("details[data-open]").forEach(el => el.addEventListener("toggle", () => opened[el.dataset.open] = el.open));
-  const c2 = document.getElementById("chat");
-  if (c2 && atBottom) c2.scrollTop = c2.scrollHeight;
-  const t2 = document.getElementById("tchat");
-  if (t2 && tAtBottom) t2.scrollTop = t2.scrollHeight;
+  for (const [id, conv, atBottom] of chats) {
+    const c = document.getElementById(id);
+    if (c && (atBottom || c.dataset.conv !== conv)) c.scrollTop = c.scrollHeight;
+  }
   if (tab === "chat") markChatSeen();
 }
 
@@ -1423,6 +1465,7 @@ function connect() {
 window.addEventListener("hashchange", () => { const k = location.hash.slice(1); if (k && k !== tab) { tab = k; thread = null; render(); window.scrollTo(0, 0); } });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && thread) { thread = null; render(); } });
 connect();
+setInterval(render, 30000);   // « il y a 3 min », « depuis 12 min »: the state is only pushed when it changes
 </script>
 </body>
 </html>

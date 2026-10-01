@@ -209,7 +209,9 @@ message (`via: console`, plus `ask:`/`answer:`, `pr:`/`verdict:`,
 `proposal:`/`answer:` or `release:` in the frontmatter) and wakes the tick; the
 governor applies it with a trace (`governor.md` § *Answers from the console*).
 The only direct write is `operating/PAUSE` (the kill-switch). Updates are pushed
-(server-sent events) a second or two after any file changes; `?once` loads once
+(server-sent events) a second or two after any file changes, only when the state
+itself changed (the clock aside); the page patches itself in place, so scroll,
+focus, selection and a playing video survive a push. `?once` loads once
 without the live connection, for headless screenshots. POSTs need the
 `X-Guildery: 1` header and a same-host `Origin`, so another site can't post.
 Discord keeps working in parallel: same inbox, and replies are posted there too.
