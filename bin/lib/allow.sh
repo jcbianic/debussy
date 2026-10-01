@@ -8,7 +8,7 @@
 allow_governor() {
   printf '%s\n' \
     "Edit(./bridge/outbox/**)" "Write(./bridge/outbox/**)" \
-    "Edit(./bridge/asks.md)" \
+    "Edit(./bridge/asks.md)" "Write(./runtime/drive/verdict.json)" "Edit(./runtime/drive/verdict.json)" \
     "Edit(./memory/journal/**)" "Write(./memory/log/conversations/**)" "Edit(./memory/log/conversations/**)" \
     "Edit(./operating/PAUSE)" "Bash(rm -f operating/PAUSE)" "Bash(rm -f $PAUSE_FILE)" \
     "Bash(mv runtime/mailboxes/governor/* runtime/mailboxes/governor/processed*)" \

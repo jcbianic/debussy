@@ -1,0 +1,139 @@
+// Usine (factory) tab: what runs, what waits, and why nothing else moves.
+// Loaded before the page script; uses its globals (S, esc, md, dur, ago, hm,
+// dayhm, usd, opened, prStage, sessionsFor, render) at call time only.
+"use strict";
+
+const WHO = {director: ["toi", "warn"], governor: ["gouverneur", "acc"], builder: ["builder", ""], reviewer: ["relecteur", ""],
+  ci: ["CI", "bad"], budget: ["budget", "bad"], external: ["extérieur", ""], guildery: ["en cours", "ok"]};
+const TICK = {paused: ["En pause", "bad"], "hard-stop": ["Quota de la semaine atteint", "bad"], hold: ["Fenêtre de 5 h pleine", "bad"],
+  idle: ["Rien à faire pour le gouverneur", ""], busy: ["Gouverneur déjà au travail", "acc"], wake: ["Gouverneur réveillé", "ok"]};
+const transcripts = {};
+
+const whoChip = w => { const [l, c] = WHO[w] || [w, ""]; return `<span class="chip ${c}">${esc(l)}</span>`; };
+const isWorker = r => /^(build|review|fix)-/.test(r || "");
+
+// Where one open PR is stuck, and who has to act. Same stages as the release
+// board (prStage), plus what the board doesn't show: conflicts, red CI, and
+// the Director's feedback or verdict still in the governor's queue.
+function prBlock(pr) {
+  const [stage, why] = prStage(pr);
+  const runs = sessionsFor([pr.number, ...(pr.issues || [])]);
+  if (runs.length) return {who: "guildery", why};
+  const mail = ((S.factory || {}).queues || {}).governor || [];
+  if (mail.some(m => m.name.includes(`pr${pr.number}-`))) return {who: "governor", why: "ton retour GitHub attend le gouverneur (dans sa boîte)"};
+  const v = S.verdicts[pr.number];
+  if (v && !v.handled) return {who: "governor", why: `ton verdict « ${v.verdict} » attend le gouverneur`};
+  if (pr.mergeable === "CONFLICTING") return {who: "governor", why: "conflits avec la branche release : rebase à lancer"};
+  if (pr.ci === "failing") return {who: "governor", why: "CI rouge : " + (pr.ci_failing || []).join(", ")};
+  if (pr.draft) return {who: "governor", why: "brouillon, aucun builder en cours"};
+  if (stage === "review") return {who: "governor", why: why + " : revue à lancer"};
+  if (stage === "fixes") return {who: "governor", why: why + ", aucun builder en cours"};
+  return {who: "director", why: why + " : à toi de merger ou de commenter"};
+}
+
+function releaseBlocks(rel) {
+  const out = [];
+  const open = rel.prs.filter(p => p.state === "OPEN");
+  const covered = new Set(rel.prs.flatMap(p => p.issues || []));
+  const free = (rel.issues || []).filter(i => i.state === "OPEN" && !covered.has(i.number));
+  if (free.length) out.push({item: rel.version, who: "governor",
+    why: `${free.length} issue${free.length > 1 ? "s" : ""} du milestone sans PR : ${free.slice(0, 5).map(i => "#" + i.number).join(", ")}`});
+  if (!open.length && !free.length)
+    out.push({item: rel.version, who: "director", why: rel.to_main ? `tout est intégré : merger la release (#${rel.to_main.number})` : "rien à construire : priorités ?"});
+  open.forEach(p => out.push({item: "#" + p.number, url: p.url, title: p.title, ...prBlock(p)}));
+  return out;
+}
+
+function tickPanel() {
+  const f = S.factory || {}, k = f.tick;
+  if (!k) return `<div class="empty">Pas encore de décision enregistrée (le prochain battement l'écrit).</div>`;
+  const [label, cls] = TICK[k.decision] || [k.decision, ""];
+  const b = k.budget || {};
+  const rows = [
+    ["Décision", `<span class="chip ${cls}">${esc(label)}</span> <span class="small muted">${esc(k.reason)} · ${ago(k.at)}</span>`],
+    ["Drive", esc(k.drive || "—")],
+    ["Chantiers", `${k.workers}/${k.cap}` + (k.workers >= k.cap ? ` <span class="chip warn">plafond</span>` : "")],
+    ["Rythme", esc(k.pace || "—")],
+    ["Budget", b.mode && b.mode !== "normal" ? `${esc(b.mode)} jusqu'à ${dayhm(b.until)}` : "normal" + (S.budget && !S.budget.active ? ` <span class="small muted">(consigne ${esc(S.budget.mode)} expirée ${dayhm(S.budget.until)})</span>` : "")],
+    ["Cadence", `toutes les ${k.drive_every_min} min · dernier ${dayhm(k.last_drive) || "jamais"} · prochain ${dayhm(k.next_drive) || "au prochain battement"}`],
+  ];
+  return `<table class="list">${rows.map(([a, v]) => `<tr><th style="width:7rem">${a}</th><td>${v}</td></tr>`).join("")}</table>`;
+}
+
+function verdictPanel() {
+  const v = (S.factory || {}).verdict;
+  if (!v) return `<div class="empty">Le gouverneur n'a pas encore écrit de verdict (runtime/drive/verdict.json, après chaque drive).</div>`;
+  return `<p class="small muted">${esc(v.wake || "")} · ${dayhm(v.at)} (${ago(v.at)})</p>
+    ${(v.started || []).length ? `<h3 class="small">Lancé</h3><ul>${v.started.map(s => `<li><b>${esc(s.role)}</b> ${esc(s.what)}</li>`).join("")}</ul>` : ""}
+    ${(v.left || []).length ? `<h3 class="small">Laissé</h3><table class="list">${v.left.map(l =>
+      `<tr><td><b>${linkify(l.item, S.repo)}</b></td><td>${esc(l.why)}</td><td>${whoChip(l.waiting_on)}</td></tr>`).join("")}</table>` : ""}`;
+}
+
+function sessionCard(h) {
+  const k = "tr-" + h.session_id, last = h.last;
+  const quiet = h.headless && h.quiet;
+  const tr = transcripts[h.session_id];
+  return `<div class="panel" style="padding:.7rem;margin-bottom:.6rem">
+    <div><b>${esc(h.role || "session interactive")}</b>
+      ${h.governed ? "" : `<span class="chip warn" title="lancée hors de bin/guildery : ni budget ni registre">hors gouvernance</span>`}
+      <span class="small muted">${esc(h.model || "")} · ${h.headless ? "sans tête" : esc(h.entrypoint || "interactive")} · pid ${h.pid} · depuis ${dur(h.started_at)}</span>
+      ${quiet ? `<span class="chip bad">silencieuse depuis ${ago(h.active_at).replace("il y a ", "")}</span>` : ""}</div>
+    <div class="small muted">${esc(h.cwd.replace(/^.*\/Projets\//, ""))}</div>
+    ${last ? `<div class="small" style="margin-top:.3rem">${last.kind === "tool" ? "🔧" : last.kind === "error" ? "⚠️" : last.kind === "say" ? "💬" : "↩"} ${esc(last.text)} <span class="muted">${ago(h.active_at)}</span></div>` : ""}
+    <div class="acts" style="margin-top:.4rem"><button class="small ${opened[k] ? "sel" : ""}" onclick="toggleTranscript('${esc(h.session_id)}')">${opened[k] ? "masquer" : "voir le fil"}</button>
+      <code class="small" style="user-select:all" title="reprendre dans un terminal (une copie : --resume fork la session)">${esc(h.resume)}</code></div>
+    ${opened[k] ? `<div class="small" style="max-height:24rem;overflow:auto;margin-top:.4rem">${tr == null ? "chargement…" : tr.length ? tr.map(e =>
+      `<div class="ev"><span class="muted">${hm(e.at)}</span><span class="k">${{tool: "🔧", error: "⚠️", say: "💬", result: "↩", prompt: "👤"}[e.kind] || "·"}</span><span class="d">${esc(e.text)}</span></div>`).join("") : "Pas de fil."}</div>` : ""}
+  </div>`;
+}
+function toggleTranscript(id) {
+  const k = "tr-" + id;
+  opened[k] = !opened[k];
+  if (opened[k]) fetch("/api/session?id=" + encodeURIComponent(id)).then(r => r.ok ? r.json() : [])
+    .then(j => { transcripts[id] = j; render(); }).catch(() => { transcripts[id] = []; render(); });
+  render();
+}
+
+function queuePanel() {
+  const q = (S.factory || {}).queues || {};
+  const gov = q.governor || [], boxes = q.inbox || [];
+  if (!gov.length && !boxes.length) return `<div class="empty">Aucune file d'attente.</div>`;
+  return (gov.length ? `<h3 class="small">Boîte du gouverneur (${gov.length})</h3><table class="list">${gov.map(m =>
+      `<tr><td class="small muted" style="white-space:nowrap">${hm(m.at)}</td><td><b>${esc(m.from)}</b> <span class="small">${linkify(m.text, S.repo)}</span></td></tr>`).join("")}</table>` : "")
+    + boxes.map(b => `<h3 class="small">Pour ${esc(b.agent)} (${b.count}, la plus ancienne ${ago(b.oldest)})
+        ${b.stuck ? `<span class="chip bad" title="un tour a tourné sans les classer : seul un nouveau message le relance">${b.stuck} sans suite</span>` : ""}</h3>
+      <table class="list">${b.items.map(m => `<tr><td class="small muted">${hm(m.at)}</td><td class="small">${esc(m.text)}</td></tr>`).join("")}</table>`).join("");
+}
+
+function renderFactory() {
+  const f = S.factory || {}, host = f.host || [];
+  const workers = host.filter(h => h.governed && isWorker(h.role));
+  const others = host.filter(h => !(h.governed && isWorker(h.role)));
+  const blocks = (S.releases || []).map(r => [r, releaseBlocks(r)]);
+  const all = blocks.flatMap(([, b]) => b);
+  const n = w => all.filter(b => b.who === w).length;
+  const k = f.tick || {};
+  const why = [];
+  if (S.paused.on) why.push(["bad", "La Guildery est en pause."]);
+  if (["hold", "hard-stop"].includes(k.decision)) why.push(["bad", k.reason]);
+  if (k.workers < k.cap && /no drive wake/.test(k.drive || "")) why.push(["", k.drive.replace("no drive wake: ", "Pas de drive : ")]);
+  if (n("governor")) why.push(["acc", `${n("governor")} élément${n("governor") > 1 ? "s" : ""} attendent le gouverneur (rebase, revue, corrections, ton retour).`]);
+  if (n("director")) why.push(["warn", `${n("director")} élément${n("director") > 1 ? "s" : ""} attendent ta décision.`]);
+  return `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Pourquoi ça n'avance pas</h2>
+      ${why.length ? `<ul>${why.map(([c, s]) => `<li><span class="chip ${c}">●</span> ${esc(s)}</li>`).join("")}</ul>` : `<div class="empty">Rien ne bloque.</div>`}</section>
+    <div class="grid2"><div>
+      <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Chantiers (${workers.length}/${esc(S.max_workers)})</h2>
+        ${workers.map(sessionCard).join("") || `<div class="empty">Aucun builder ni relecteur en cours.</div>`}</section>
+      <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Autres sessions Claude sur la machine (${others.length})</h2>
+        ${others.map(sessionCard).join("") || `<div class="empty">Aucune.</div>`}</section>
+      <section class="panel" style="padding:1rem"><h2 class="sec">Files d'attente</h2>${queuePanel()}</section>
+    </div><div>
+      <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Dernier battement</h2>${tickPanel()}</section>
+      <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Bloqué, et par qui</h2>
+        ${blocks.map(([r, b]) => `<h3 class="small">${esc(r.version)}</h3><table class="list">${b.map(x =>
+          `<tr><td style="white-space:nowrap">${x.url ? `<a href="${esc(x.url)}" target="_blank">${esc(x.item)}</a>` : `<b>${esc(x.item)}</b>`}</td>
+            <td class="small">${x.title ? `<span class="muted">${esc(x.title.slice(0, 70))}</span><br>` : ""}${esc(x.why)}</td><td>${whoChip(x.who)}</td></tr>`).join("")}</table>`).join("")
+          || `<div class="empty">GitHub pas encore lu.</div>`}</section>
+      <section class="panel" style="padding:1rem"><h2 class="sec">Dernier verdict du gouverneur</h2>${verdictPanel()}</section>
+    </div></div>`;
+}

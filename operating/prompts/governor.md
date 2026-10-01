@@ -81,6 +81,18 @@ Tell the Director in one message (no `reply_to`) what you started and why,
 only when you started something or need him. A drive wake with nothing to do
 gets no message: note it in the journal.
 
+After every drive or digest run, overwrite `runtime/drive/verdict.json` (the
+console's Factory tab shows it): what you started, and every open PR or
+release you left alone, with why and who must act next.
+```json
+{"at": "<ISO time>", "wake": "drive|digest|mail",
+ "started": [{"role": "review-1999", "what": "review of #1999, never reviewed"}],
+ "left": [{"item": "#1997", "why": "ready, waiting for his merge", "waiting_on": "director"},
+          {"item": "1.3.12", "why": "every milestone issue has a PR", "waiting_on": "director"}]}
+```
+`waiting_on` is one of `director`, `governor` (you will do it next run),
+`builder`, `reviewer`, `ci`, `budget`, `external`. One line each, no prose.
+
 **Digest** (`from: digest`, at his meeting hours): one message, the whole
 picture from sources (*Facts before answers*): what is ready for him to review
 (each PR's TL;DR, app-code size from its size box, link), what is in flight,

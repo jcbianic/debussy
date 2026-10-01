@@ -168,9 +168,10 @@ table.list th{font-size:11px;text-transform:uppercase;color:var(--muted);font-we
   <nav class="tabs" id="tabs"></nav>
 </header>
 <main id="main"></main>
+<script src="/factory.js"></script>
 <script>
 "use strict";
-const TABS = [["releases","Releases"],["decisions","Décisions"],["departments","Départements"],["chat","Conversation"],["activity","Activité"],["journal","Journal"],["demos","Démos"]];
+const TABS = [["releases","Releases"],["factory","Usine"],["decisions","Décisions"],["departments","Départements"],["chat","Conversation"],["activity","Activité"],["journal","Journal"],["demos","Démos"]];
 const STAGES = [
   ["todo","À construire","Issues du milestone sans PR"],
   ["building","En construction","Builder en cours ou brouillon"],
@@ -276,7 +277,7 @@ function renderBar() {
     <span class="brand"><img src="/logo.png" alt="" onerror="this.remove()">Guildery</span>
     ${S.paused.on ? `<span class="chip bad"><span class="dot"></span>en pause</span>` : `<span class="chip ok"><span class="dot ${live ? "live" : ""}"></span>actif</span>`}
     ${gov}
-    <span class="chip hide-m" title="sessions builder/reviewer en cours, plafond du drive">${workers}/${esc(S.max_workers)} chantiers</span>
+    <button class="chip hide-m" style="cursor:pointer" title="sessions builder/reviewer en cours, plafond du drive : voir l'Usine" onclick="go('factory')">${workers}/${esc(S.max_workers)} chantiers</button>
     <button class="talk" style="padding:0" onclick="budgetOpen=!budgetOpen;render()" title="Consignes de budget">${meter("semaine", w.utilization, (q.pace || "") + (w.resets_at ? " · remise à zéro " + dayhm(w.resets_at) : ""), allowed ? Math.min(100, +allowed) : null)}
     ${meter("5 h", f.utilization, f.resets_at ? "fenêtre de 5 h, remise à zéro " + hm(f.resets_at) : "")}</button>
     <span class="chip hide-m" title="coût des sessions démarrées aujourd'hui">${usd(S.cost_today)} aujourd'hui</span>
@@ -994,7 +995,7 @@ function render() {
   const a = document.activeElement, focusKey = a && a.dataset && a.dataset.draft, sel = focusKey ? [a.selectionStart, a.selectionEnd] : null;
   const chat = document.getElementById("chat"), atBottom = !chat || chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40;
   renderBar();
-  const views = {releases: renderReleases, decisions: renderDecisions, departments: renderDepartments, chat: renderChat, activity: renderActivity, journal: renderJournal, demos: renderDemos};
+  const views = {releases: renderReleases, factory: renderFactory, decisions: renderDecisions, departments: renderDepartments, chat: renderChat, activity: renderActivity, journal: renderJournal, demos: renderDemos};
   const tc = document.getElementById("tchat"), tAtBottom = !tc || tc.scrollHeight - tc.scrollTop - tc.clientHeight < 40;
   document.getElementById("main").innerHTML = (S.paused.on ? `<div class="banner bad"><b>En pause.</b> ${esc(S.paused.text)} <button class="small" onclick="togglePause()">Reprendre</button></div>` : "")
     + (budgetOpen ? renderBudget() : "") + (tab.startsWith("dept/") ? renderDeptPage(tab.slice(5)) : tab.startsWith("demos/") ? renderDemos(tab.slice(6)) : (views[tab] || renderReleases)()) + renderDrawer();

@@ -43,6 +43,8 @@ from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
 HOME = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(HOME / "bin/lib"))
+import factory as FACTORY   # noqa: E402  (the Usine tab: bin/lib/factory.py)
 PARIS = ZoneInfo("Europe/Paris")
 
 
@@ -574,7 +576,7 @@ def size_box(body: str) -> str:
 
 OPEN_PRS_QUERY = """
 query($q: String!) { search(query: $q, type: ISSUE, first: 100) { nodes { ... on PullRequest {
-  number title isDraft baseRefName headRefName url additions deletions changedFiles updatedAt createdAt body
+  number title isDraft mergeable baseRefName headRefName url additions deletions changedFiles updatedAt createdAt body
   closingIssuesReferences(first: 10) { nodes { number } }
   commits(last: 1) { nodes { commit { committedDate
     statusCheckRollup { contexts(first: 30) { nodes {
@@ -630,7 +632,7 @@ def fetch_releases(open_prs: list[dict]):
             pending = [c for c in checks if (c.get("status") or "").upper() in ("IN_PROGRESS", "QUEUED", "PENDING")]
             prs.append({"number": p["number"], "title": p["title"], "url": p["url"], "draft": p["isDraft"],
                         "head": p["headRefName"], "additions": p["additions"], "deletions": p["deletions"],
-                        "files": p.get("changedFiles"), "updated": p["updatedAt"], "created": p["createdAt"],
+                        "files": p.get("changedFiles"), "mergeable": p.get("mergeable"), "updated": p["updatedAt"], "created": p["createdAt"],
                         "issues": linked_issues(p),
                         "last_commit": commits[-1]["committedDate"] if commits else None,
                         "review": guildery_review(p.get("comments")), "tldr": tldr(p.get("body")),
@@ -715,12 +717,21 @@ def refresh_pace():
 
 def watched_signature(include_events: bool) -> str:
     h = hashlib.sha1()
-    paths = [HOME / "bridge/asks.md", PAUSE, BUDGET, RUNTIME / "usage.json", RUNTIME / "logs/tick.log"]
+    paths = [HOME / "bridge/asks.md", PAUSE, BUDGET, RUNTIME / "usage.json", RUNTIME / "logs/tick.log",
+             RUNTIME / "drive/state.json", RUNTIME / "drive/verdict.json"]
     dirs = [INBOX, INBOX / "processed", OUTBOX, OUTBOX / "sent", MAIL, SESSIONS, LOG / "proposals",
             LOG / "daily", LOG / "weekly", HOME / "memory/journal", HOME / "bridge/review", CONVERSATIONS, SUMMARIES]
     dirs += list((RUNTIME / "stacks").glob("*")) + list(INBOX.glob("to-*"))
     if include_events:
         dirs.append(LOG / "events")
+        # Live Claude processes and what they do (Usine tab): a new process at
+        # once, a transcript that grows at most every 15 s (not an observe event).
+        dirs.append(FACTORY.CLAUDE / "sessions")
+        for tr in FACTORY.watched():
+            try:
+                h.update(f"{tr}:{int(tr.stat().st_mtime) // 15};".encode())
+            except OSError:
+                pass
     for p in paths:
         try:
             st = p.stat(); h.update(f"{p}:{st.st_mtime_ns}:{st.st_size};".encode())
@@ -788,6 +799,7 @@ def build_state() -> dict:
         "portal": f"http://{lan_host()}:{C['STACK_PORTAL_PORT']}/?t={read(RUNTIME / 'stacks/portal.token').strip()}"
                   if (RUNTIME / "stacks/portal.token").exists() else "",
         "events": ev, "docs": docs(), "demos": demos(), "tick": tick_tail(),
+        "factory": FACTORY.factory(sess, HOME, RUNTIME, MAIL, INBOX),
     }
 
 
@@ -1195,6 +1207,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.send(200, logo.read_bytes(), "image/png", [("Cache-Control", "max-age=3600")])
             else:
                 self.send(404, b"", "text/plain")
+        elif url.path == "/factory.js":
+            self.send(200, read(HOME / "bridge/console/factory.js").encode(), "text/javascript; charset=utf-8")
+        elif url.path == "/api/session":   # a live or past transcript, condensed (Usine tab)
+            tr = FACTORY.transcript(q.get("id", [""])[0])
+            self.send(200, json.dumps(FACTORY.events(tr, limit=200, tail_bytes=8_000_000) if tr else []).encode())
         elif url.path == "/api/state":
             self.send(200, STATE.current()[1])
         elif url.path == "/api/thread":

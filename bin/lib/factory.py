@@ -1,0 +1,193 @@
+"""factory — what the console's Usine tab reads (imported by bin/console).
+
+The tab answers three questions without opening tick.log: what is running and
+what is each session doing right now, what waits in a queue, and why nothing
+else starts. Sources, all files:
+
+- Claude Code's own registry of live processes, ~/.claude/sessions/<pid>.json,
+  so sessions started outside the Guildery (the Director's own terminal, a
+  plugin) show too, marked as such. Their transcripts are
+  ~/.claude/projects/<slug>/<session id>.jsonl, written as they go.
+- runtime/sessions/*.json: the Guildery's sessions (role, budget, title).
+- runtime/drive/state.json: the tick's last decision and its reason (bin/tick).
+- runtime/drive/verdict.json: the governor's last drive verdict (governor.md).
+- the governor's mailbox and the inbox's per-agent boxes.
+"""
+import json
+import os
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+
+CLAUDE = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+TAIL_BYTES = 256_000
+QUIET_S = 600   # a running session silent this long is flagged
+
+
+def _read_json(p: Path):
+    try:
+        return json.loads(p.read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def _iso(ts: float) -> str:
+    return datetime.fromtimestamp(ts, timezone.utc).astimezone().isoformat(timespec="seconds")
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+def _cmdline(pid: int) -> list[str]:
+    try:
+        return Path(f"/proc/{pid}/cmdline").read_bytes().decode(errors="replace").split("\0")
+    except OSError:
+        return []
+
+
+def transcript(session_id: str) -> Path | None:
+    if not re.fullmatch(r"[0-9a-f-]{36}", session_id or ""):
+        return None
+    hits = list((CLAUDE / "projects").glob(f"*/{session_id}.jsonl"))
+    return max(hits, key=lambda p: p.stat().st_mtime) if hits else None
+
+
+def _one_line(s, n=200) -> str:
+    return re.sub(r"\s+", " ", str(s or "")).strip()[:n]
+
+
+def _tool_text(name: str, inp: dict) -> str:
+    """The part of a tool call that says what it does."""
+    inp = inp or {}
+    for k in ("description", "command", "file_path", "pattern", "prompt", "url", "query"):
+        if inp.get(k):
+            return f"{name}: {_one_line(inp[k], 160)}"
+    return name
+
+
+def events(path: Path, limit: int = 40, tail_bytes: int = TAIL_BYTES) -> list[dict]:
+    """The last `limit` meaningful steps of a transcript: what the model said,
+    each tool call and a short form of its result."""
+    try:
+        with path.open("rb") as f:
+            f.seek(0, 2)
+            size = f.tell()
+            f.seek(max(0, size - tail_bytes))
+            raw = f.read().decode(errors="replace").splitlines()
+    except OSError:
+        return []
+    if size > tail_bytes:
+        raw = raw[1:]   # first line is cut
+    out = []
+    for line in raw:
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        typ, at = e.get("type"), e.get("timestamp")
+        content = (e.get("message") or {}).get("content")
+        if typ not in ("assistant", "user") or content is None:
+            continue
+        if isinstance(content, str):
+            if typ == "user" and not e.get("isMeta"):
+                out.append({"at": at, "kind": "prompt", "text": _one_line(content, 400)})
+            continue
+        for c in content:
+            k = c.get("type")
+            if k == "text" and c.get("text", "").strip():
+                out.append({"at": at, "kind": "say" if typ == "assistant" else "prompt", "text": _one_line(c["text"], 400)})
+            elif k == "tool_use":
+                out.append({"at": at, "kind": "tool", "text": _tool_text(c.get("name", "?"), c.get("input"))})
+            elif k == "tool_result":
+                r = c.get("content")
+                if isinstance(r, list):
+                    r = " ".join(x.get("text", "") for x in r if isinstance(x, dict))
+                out.append({"at": at, "kind": "error" if c.get("is_error") else "result", "text": _one_line(r, 160)})
+    return out[-limit:]
+
+
+def host_sessions(guildery_sessions: list[dict], home: Path) -> list[dict]:
+    """Every live Claude Code process on this machine, Guildery or not."""
+    ours = {s["id"]: s for s in guildery_sessions}
+    rows = []
+    for f in (CLAUDE / "sessions").glob("*.json"):
+        reg = _read_json(f) or {}
+        pid, sid = reg.get("pid"), reg.get("sessionId")
+        if not pid or not sid or not _alive(int(pid)):
+            continue
+        argv = _cmdline(int(pid))
+        if argv and "claude" not in os.path.basename(argv[0]) and not any("claude" in a for a in argv[:2]):
+            continue   # pid reused by something else
+        name = next((argv[i + 1] for i, a in enumerate(argv[:-1]) if a == "--name"), "")
+        g = ours.get(sid)
+        cwd = reg.get("cwd") or ""
+        tr = transcript(sid)
+        last = events(tr, limit=1, tail_bytes=64_000) if tr else []
+        mtime = tr.stat().st_mtime if tr else None
+        rows.append({
+            "pid": pid, "session_id": sid, "cwd": cwd, "kind": reg.get("kind"), "entrypoint": reg.get("entrypoint"),
+            "started_at": _iso(reg["startedAt"] / 1000) if reg.get("startedAt") else None,
+            "governed": bool(g), "role": g["role"] if g else (name.removeprefix("guildery:") or None),
+            "model": (g or {}).get("model") or next((argv[i + 1] for i, a in enumerate(argv[:-1]) if a == "--model"), ""),
+            "headless": "-p" in argv, "in_home": cwd.startswith(str(home)),
+            "last": last[-1] if last else None, "active_at": mtime and _iso(mtime),
+            "quiet": bool(mtime and datetime.now().timestamp() - mtime > QUIET_S),
+            "resume": f"cd {cwd} && claude --resume {sid}",
+        })
+    # Guildery sessions first (workers before conversations), then the rest.
+    rows.sort(key=lambda r: (not r["governed"], not re.match(r"(build|review|fix)-", r["role"] or ""), r["started_at"] or ""))
+    return rows
+
+
+def _mail_item(p: Path) -> dict:
+    try:
+        text = p.read_text(errors="replace")
+    except OSError:
+        text = ""
+    m = re.search(r"^from:\s*(\S+)", text, re.M)
+    body = re.sub(r"^---\n.*?\n---\n", "", text, flags=re.S)
+    body = re.sub(r"^from:.*\n", "", body).strip()
+    return {"name": p.name, "from": m.group(1) if m else "", "at": _iso(p.stat().st_mtime),
+            "text": _one_line(body.split("\n\n")[0], 240)}
+
+
+def queues(mail: Path, inbox: Path, runtime: Path) -> dict:
+    gov = sorted(mail.glob("*.md"), key=lambda p: p.stat().st_mtime) if mail.is_dir() else []
+    boxes = []
+    for d in sorted(inbox.glob("to-*")):
+        files = sorted(d.glob("*.md"), key=lambda p: p.stat().st_mtime)
+        if not files:
+            continue
+        agent = d.name[3:]
+        spawned = set((runtime / f"to-{agent}.spawned").read_text().split()) if (runtime / f"to-{agent}.spawned").exists() else set()
+        boxes.append({"agent": agent, "count": len(files), "oldest": _iso(files[0].stat().st_mtime),
+                      "stuck": sum(1 for f in files if str(f) in spawned),   # a turn ran and left them unfiled
+                      "items": [_mail_item(f) for f in files[:5]]})
+    return {"governor": [_mail_item(p) for p in gov], "inbox": boxes}
+
+
+def factory(guildery_sessions: list[dict], home: Path, runtime: Path, mail: Path, inbox: Path) -> dict:
+    return {
+        "host": host_sessions(guildery_sessions, home),
+        "tick": _read_json(runtime / "drive/state.json"),
+        "verdict": _read_json(runtime / "drive/verdict.json"),
+        "queues": queues(mail, inbox, runtime),
+    }
+
+
+def watched() -> list[Path]:
+    """Files whose change should push a new state: live transcripts."""
+    out = []
+    for f in (CLAUDE / "sessions").glob("*.json"):
+        reg = _read_json(f) or {}
+        if reg.get("sessionId") and reg.get("pid") and _alive(int(reg["pid"])):
+            if tr := transcript(reg["sessionId"]):
+                out.append(tr)
+    return out

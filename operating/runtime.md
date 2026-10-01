@@ -166,6 +166,18 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   integrated (merged into the release). Live stack, PR to `main`, and the asks
   that mention the release or one of its numbers. GitHub is read every 2 min
   (one GraphQL call for open PRs).
+- **Usine** (`bin/lib/factory.py`, `bridge/console/factory.js`): why nothing
+  moves. Every live Claude Code process on the host, from Claude Code's own
+  registry `~/.claude/sessions/<pid>.json`; one not in `runtime/sessions/` is
+  marked *hors gouvernance* (no budget, no registry). Each one shows its last
+  step from its transcript (`~/.claude/projects/*/<id>.jsonl`), the full thread
+  on demand (`/api/session?id=`), its `claude --resume` line, and a flag when a
+  headless one has been silent 10 min. Also: the tick's last decision
+  (`runtime/drive/state.json`, written at every exit of a regular tick: paused,
+  hold, idle, busy, wake, and why no drive mail went out), the governor's last
+  drive verdict (`runtime/drive/verdict.json`, `governor.md` § *Drive*), the
+  governor's mailbox and the inbox boxes, and every open PR and release with
+  what it waits for and who must act (gouverneur / toi / en cours).
 - **Décisions**: open asks with their options as buttons; weekly improvement
   proposals (Go / Pas maintenant / Recadrer / Fermer).
 - **Conversation**: the governor's main chat, the same as Discord (see below).
