@@ -8,6 +8,9 @@ else starts. Sources, all files:
   so sessions started outside the Guildery (the Director's own terminal, a
   plugin) show too, marked as such. Their transcripts are
   ~/.claude/projects/<slug>/<session id>.jsonl, written as they go.
+- omp (oh-my-pi) processes, which keep no pid registry: found in /proc, their
+  transcript is the session file they hold open,
+  ~/.omp/agent/sessions/<slug>/<timestamp>_<session id>.jsonl.
 - runtime/sessions/*.json: the Guildery's sessions (role, budget, title).
 - runtime/drive/state.json: the tick's last decision and its reason (bin/tick).
 - runtime/drive/verdict.json: the governor's last drive verdict (governor.md).
@@ -20,6 +23,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 CLAUDE = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+OMP = Path(os.environ.get("PI_CODING_AGENT_DIR") or Path.home() / ".omp/agent")
 TAIL_BYTES = 256_000
 QUIET_S = 600   # a running session silent this long is flagged
 
@@ -55,7 +59,7 @@ def _cmdline(pid: int) -> list[str]:
 def transcript(session_id: str) -> Path | None:
     if not re.fullmatch(r"[0-9a-f-]{36}", session_id or ""):
         return None
-    hits = list((CLAUDE / "projects").glob(f"*/{session_id}.jsonl"))
+    hits = list((CLAUDE / "projects").glob(f"*/{session_id}.jsonl")) + list((OMP / "sessions").glob(f"*/*_{session_id}.jsonl"))
     return max(hits, key=lambda p: p.stat().st_mtime) if hits else None
 
 
@@ -66,7 +70,7 @@ def _one_line(s, n=200) -> str:
 def _tool_text(name: str, inp: dict) -> str:
     """The part of a tool call that says what it does."""
     inp = inp or {}
-    for k in ("description", "command", "file_path", "pattern", "prompt", "url", "query"):
+    for k in ("description", "i", "command", "file_path", "path", "pattern", "prompt", "url", "query"):
         if inp.get(k):
             return f"{name}: {_one_line(inp[k], 160)}"
     return name
@@ -92,6 +96,9 @@ def events(path: Path, limit: int = 40, tail_bytes: int = TAIL_BYTES) -> list[di
         except ValueError:
             continue
         typ, at = e.get("type"), e.get("timestamp")
+        if typ == "message":   # omp: role user | assistant | toolResult | developer (harness reminders)
+            out += _omp_steps(e.get("message") or {}, at)
+            continue
         content = (e.get("message") or {}).get("content")
         if typ not in ("assistant", "user") or content is None:
             continue
@@ -113,8 +120,121 @@ def events(path: Path, limit: int = 40, tail_bytes: int = TAIL_BYTES) -> list[di
     return out[-limit:]
 
 
+def _omp_steps(m: dict, at) -> list[dict]:
+    role, content = m.get("role"), m.get("content")
+    if isinstance(content, str):
+        content = [{"type": "text", "text": content}]
+    if role not in ("user", "assistant", "toolResult") or not isinstance(content, list):
+        return []
+    if role == "toolResult":
+        r = " ".join(c.get("text", "") for c in content if isinstance(c, dict))
+        return [{"at": at, "kind": "error" if m.get("isError") else "result", "text": _one_line(r, 160)}]
+    out = []
+    for c in content:
+        k = c.get("type")
+        if k == "text" and c.get("text", "").strip():
+            out.append({"at": at, "kind": "say" if role == "assistant" else "prompt", "text": _one_line(c["text"], 400)})
+        elif k == "toolCall":
+            out.append({"at": at, "kind": "tool", "text": _tool_text(c.get("name", "?"), c.get("arguments"))})
+    return out
+
+
+def _proc_start(pid: int) -> float | None:
+    """Epoch start time of a process, from /proc (stat field 22, in clock ticks since boot)."""
+    try:
+        ticks = int(Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[19])
+        btime = next(int(l.split()[1]) for l in Path("/proc/stat").read_text().splitlines() if l.startswith("btime "))
+    except (OSError, ValueError, IndexError, StopIteration):
+        return None
+    return btime + ticks / os.sysconf("SC_CLK_TCK")
+
+
+def _omp_processes() -> list[tuple[int, list[str], Path | None]]:
+    """Live omp agents (not their __omp_worker_* helpers), each with the session
+    file it holds open (None with --no-session)."""
+    root = OMP / "sessions"
+    out = []
+    for d in Path("/proc").iterdir():
+        if not d.name.isdigit():
+            continue
+        argv = _cmdline(int(d.name))
+        if not any(os.path.basename(a) == "omp" for a in argv[:2]) or any(a.startswith("__omp_") for a in argv):
+            continue
+        files = []
+        try:
+            for fd in (d / "fd").iterdir():
+                t = Path(os.readlink(fd))
+                if t.suffix == ".jsonl" and t.parent.parent == root:   # not a subagent's <session>/<Agent>.jsonl
+                    files.append(t)
+        except OSError:
+            pass
+        out.append((int(d.name), argv, max(files, key=lambda p: p.stat().st_mtime) if files else None))
+    return out
+
+
+def _omp_meta(path: Path) -> dict:
+    """id, cwd and title from the session header; the model last switched to."""
+    meta = {}
+    try:
+        with path.open("rb") as f:
+            head = f.read(32_000).decode(errors="replace").splitlines()[:-1]
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 64_000))
+            tail = f.read().decode(errors="replace").splitlines()[1:]
+    except OSError:
+        return meta
+    for line in head + tail:
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        t = e.get("type")
+        if t == "session":
+            meta.update(id=e.get("id"), cwd=e.get("cwd"), title=meta.get("title") or e.get("title"))
+        elif t in ("title", "title_change") and e.get("title"):
+            meta["title"] = e["title"]
+        elif t == "model_change" and e.get("model"):
+            meta["model"] = e["model"].rsplit("/", 1)[-1]
+    return meta
+
+
+def _omp_rows(home: Path) -> list[dict]:
+    rows = []
+    for pid, argv, tr in _omp_processes():
+        meta = _omp_meta(tr) if tr else {}
+        try:
+            cwd = meta.get("cwd") or os.readlink(f"/proc/{pid}/cwd")
+        except OSError:
+            cwd = ""
+        sid = meta.get("id") or ""
+        start = _proc_start(pid)
+        rows.append({
+            "pid": pid, "session_id": sid, "cwd": cwd, "agent": "omp", "kind": None, "entrypoint": None,
+            "started_at": start and _iso(start), "title": meta.get("title"),
+            "governed": False, "role": None,
+            "model": meta.get("model") or next((argv[i + 1] for i, a in enumerate(argv[:-1]) if a == "--model"), ""),
+            "headless": "-p" in argv or "--print" in argv, "in_home": cwd.startswith(str(home)),
+            **_activity(tr),
+            "resume": f"cd {cwd} && omp --resume {sid}" if sid else "",
+        })
+    return rows
+
+
+def _activity(tr: Path | None) -> dict:
+    """What a live session's transcript says about now. busy: the model owes
+    the next step (its last step is a tool call, a tool result or a prompt, not
+    its own answer) and the transcript moved within QUIET_S; otherwise it waits
+    for its user (or is stuck: see quiet)."""
+    last = events(tr, limit=1, tail_bytes=64_000) if tr else []
+    mtime = tr.stat().st_mtime if tr else None
+    quiet = bool(mtime and datetime.now().timestamp() - mtime > QUIET_S)
+    last = last[-1] if last else None
+    return {"last": last, "active_at": mtime and _iso(mtime), "quiet": quiet,
+            "busy": bool(last and last["kind"] != "say" and not quiet)}
+
+
 def host_sessions(guildery_sessions: list[dict], home: Path) -> list[dict]:
-    """Every live Claude Code process on this machine, Guildery or not."""
+    """Every live Claude Code or omp process on this machine, Guildery or not."""
     ours = {s["id"]: s for s in guildery_sessions}
     rows = []
     for f in (CLAUDE / "sessions").glob("*.json"):
@@ -129,18 +249,16 @@ def host_sessions(guildery_sessions: list[dict], home: Path) -> list[dict]:
         g = ours.get(sid)
         cwd = reg.get("cwd") or ""
         tr = transcript(sid)
-        last = events(tr, limit=1, tail_bytes=64_000) if tr else []
-        mtime = tr.stat().st_mtime if tr else None
         rows.append({
-            "pid": pid, "session_id": sid, "cwd": cwd, "kind": reg.get("kind"), "entrypoint": reg.get("entrypoint"),
-            "started_at": _iso(reg["startedAt"] / 1000) if reg.get("startedAt") else None,
+            "pid": pid, "session_id": sid, "cwd": cwd, "agent": "claude", "kind": reg.get("kind"), "entrypoint": reg.get("entrypoint"),
+            "started_at": _iso(reg["startedAt"] / 1000) if reg.get("startedAt") else None, "title": (g or {}).get("title"),
             "governed": bool(g), "role": g["role"] if g else (name.removeprefix("guildery:") or None),
             "model": (g or {}).get("model") or next((argv[i + 1] for i, a in enumerate(argv[:-1]) if a == "--model"), ""),
             "headless": "-p" in argv, "in_home": cwd.startswith(str(home)),
-            "last": last[-1] if last else None, "active_at": mtime and _iso(mtime),
-            "quiet": bool(mtime and datetime.now().timestamp() - mtime > QUIET_S),
+            **_activity(tr),
             "resume": f"cd {cwd} && claude --resume {sid}",
         })
+    rows += _omp_rows(home)
     # Guildery sessions first (workers before conversations), then the rest.
     rows.sort(key=lambda r: (not r["governed"], not re.match(r"(build|review|fix)-", r["role"] or ""), r["started_at"] or ""))
     return rows
@@ -190,4 +308,5 @@ def watched() -> list[Path]:
         if reg.get("sessionId") and reg.get("pid") and _alive(int(reg["pid"])):
             if tr := transcript(reg["sessionId"]):
                 out.append(tr)
+    out += [tr for _, _, tr in _omp_processes() if tr]
     return out

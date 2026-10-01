@@ -74,14 +74,16 @@ function sessionCard(h) {
   const quiet = h.headless && h.quiet;
   const tr = transcripts[h.session_id];
   return `<div class="panel" style="padding:.7rem;margin-bottom:.6rem">
-    <div><b>${esc(h.role || "session interactive")}</b>
+    <div><b>${esc(h.role || h.title || "session interactive")}</b>
+      ${h.busy ? `<span class="chip acc" title="le modèle travaille : sa dernière étape n'est pas une réponse"><span class="dot live"></span>au travail</span>`
+        : h.headless ? "" : `<span class="chip" title="a répondu, attend son utilisateur"><span class="dot"></span>en attente</span>`}
       ${h.governed ? "" : `<span class="chip warn" title="lancée hors de bin/guildery : ni budget ni registre">hors gouvernance</span>`}
-      <span class="small muted">${esc(h.model || "")} · ${h.headless ? "sans tête" : esc(h.entrypoint || "interactive")} · pid ${h.pid} · depuis ${dur(h.started_at)}</span>
+      <span class="small muted">${esc(h.model || "")} · ${h.agent === "omp" ? "omp · " : ""}${h.headless ? "sans tête" : esc(h.entrypoint || "interactive")} · pid ${h.pid} · depuis ${dur(h.started_at)}</span>
       ${quiet ? `<span class="chip bad">silencieuse depuis ${ago(h.active_at).replace("il y a ", "")}</span>` : ""}</div>
     <div class="small muted">${esc(h.cwd.replace(/^.*\/Projets\//, ""))}</div>
     ${last ? `<div class="small" style="margin-top:.3rem">${last.kind === "tool" ? "🔧" : last.kind === "error" ? "⚠️" : last.kind === "say" ? "💬" : "↩"} ${esc(last.text)} <span class="muted">${ago(h.active_at)}</span></div>` : ""}
-    <div class="acts" style="margin-top:.4rem"><button class="small ${opened[k] ? "sel" : ""}" onclick="toggleTranscript('${esc(h.session_id)}')">${opened[k] ? "masquer" : "voir le fil"}</button>
-      <code class="small" style="user-select:all" title="reprendre dans un terminal (une copie : --resume fork la session)">${esc(h.resume)}</code></div>
+    <div class="acts" style="margin-top:.4rem">${h.session_id ? `<button class="small ${opened[k] ? "sel" : ""}" onclick="toggleTranscript('${esc(h.session_id)}')">${opened[k] ? "masquer" : "voir le fil"}</button>
+      <code class="small" style="user-select:all" title="${h.agent === "omp" ? "reprendre dans un terminal (la même session, pas une copie)" : "reprendre dans un terminal (une copie : --resume fork la session)"}">${esc(h.resume)}</code>` : `<span class="small muted">sans fichier de session</span>`}</div>
     ${opened[k] ? `<div class="small" style="max-height:24rem;overflow:auto;margin-top:.4rem">${tr == null ? "chargement…" : tr.length ? tr.map(e =>
       `<div class="ev"><span class="muted">${hm(e.at)}</span><span class="k">${{tool: "🔧", error: "⚠️", say: "💬", result: "↩", prompt: "👤"}[e.kind] || "·"}</span><span class="d">${esc(e.text)}</span></div>`).join("") : "Pas de fil."}</div>` : ""}
   </div>`;
@@ -124,7 +126,7 @@ function renderFactory() {
     <div class="grid2"><div>
       <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Chantiers (${workers.length}/${esc(S.max_workers)})</h2>
         ${workers.map(sessionCard).join("") || `<div class="empty">Aucun builder ni relecteur en cours.</div>`}</section>
-      <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Autres sessions Claude sur la machine (${others.length})</h2>
+      <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Autres sessions sur la machine (Claude Code, omp) (${others.length})</h2>
         ${others.map(sessionCard).join("") || `<div class="empty">Aucune.</div>`}</section>
       <section class="panel" style="padding:1rem"><h2 class="sec">Files d'attente</h2>${queuePanel()}</section>
     </div><div>

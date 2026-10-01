@@ -175,11 +175,17 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   (one GraphQL call for open PRs).
 - **Usine** (`bin/lib/factory.py`, `bridge/console/factory.js`): why nothing
   moves. Every live Claude Code process on the host, from Claude Code's own
-  registry `~/.claude/sessions/<pid>.json`; one not in `runtime/sessions/` is
+  registry `~/.claude/sessions/<pid>.json`, and every live omp process (no
+  registry: found in `/proc`, its transcript is the session file it holds open
+  under `~/.omp/agent/sessions/`); one not in `runtime/sessions/` is
   marked *hors gouvernance* (no budget, no registry). Each one shows its last
-  step from its transcript (`~/.claude/projects/*/<id>.jsonl`), the full thread
-  on demand (`/api/session?id=`), its `claude --resume` line, and a flag when a
-  headless one has been silent 10 min. Also: the tick's last decision
+  step from its transcript (`~/.claude/projects/*/<id>.jsonl` or
+  `~/.omp/agent/sessions/*/*_<id>.jsonl`), the full thread on demand
+  (`/api/session?id=`), its `claude --resume` / `omp --resume` line, a pulsing
+  *au travail* chip while the model owes the next step (last step a tool call,
+  tool result or prompt, transcript moved in the last 10 min) or *en attente*
+  once it answered, and a flag
+  when a headless one has been silent 10 min. Also: the tick's last decision
   (`runtime/drive/state.json`, written at every exit of a regular tick: paused,
   hold, idle, busy, wake, and why no drive mail went out), the governor's last
   drive verdict (`runtime/drive/verdict.json`, `governor.md` § *Drive*), the
