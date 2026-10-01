@@ -28,3 +28,9 @@ token is removed from the URL. Without the token, every request gets a 403,
 including the submit call. The token changes every run, and the server stops as
 soon as answers are sent. `REVIEW_BIND=127.0.0.1` keeps it local.
 It only listens on IPv4; the host's global IPv6 addresses are not bound.
+
+## Demos
+The console's Démos tab (and each PR/issue card) shows the media and notes here,
+subfolders included except `src-*`. The file name links a demo to its ticket:
+`pr-<n>-<what>.<ext>` (PR or issue number), `pr-<n>.md` for its note,
+`release-<x.y.z>…` for a release-wide file; a subfolder is a collection.

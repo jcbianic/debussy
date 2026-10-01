@@ -18,6 +18,17 @@ mkdir -p "$LOGDIR/daily" "$LOGDIR/weekly" "$LOGDIR/proposals" "$RUNTIME/compact"
 
 "$here/observe" || true   # flush what happened since the last tick
 
+# Purge the Director's console attachments (bin/console): uploads never sent
+# after a day, a message's files after ATTACH_KEEP_DAYS unless the message is
+# still waiting for its turn. The message keeps naming the (gone) path.
+attach="$INBOX/attachments"
+find "$attach/.staging" -mindepth 1 -maxdepth 1 -type d -mmin +1440 -exec rm -rf {} + 2>/dev/null || true
+{ find "$attach" -mindepth 1 -maxdepth 1 -type d -name 'console-*' -mtime +"${ATTACH_KEEP_DAYS:-30}" 2>/dev/null || true; } |
+while read -r d; do
+  grep -qsx "message_id: ${d##*/}" "$INBOX"/*.md "$INBOX"/to-*/*.md && continue
+  rm -rf "$d" && echo "$(date -Iseconds) compact purged ${d#"$GUILDERY_HOME"/}" >> "$LOGS/compact.log"
+done
+
 events() { # day days → the raw events, oldest first, trimmed to fit a prompt
   local d=$1 n=$2 i
   for i in $(seq $((n - 1)) -1 0); do

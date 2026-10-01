@@ -85,7 +85,12 @@ h2.sec{font-size:15px;margin:0 0 .6rem}
 .md p{margin:.3rem 0}.md ul,.md ol{margin:.3rem 0;padding-left:1.3rem}.md pre{overflow-x:auto;background:var(--chip);padding:.5rem;border-radius:6px}
 .md table{border-collapse:collapse;font-size:13px}.md td,.md th{border:1px solid var(--line);padding:.2rem .4rem}
 .md h1{font-size:18px}.md h2{font-size:16px}.md h3{font-size:14px}.md img{max-width:100%}
-.composer{border-top:1px solid var(--line);padding:.7rem 1rem;display:flex;gap:.5rem;align-items:flex-end}
+.composer{border-top:1px solid var(--line);padding:.7rem 1rem;display:flex;gap:.5rem;align-items:flex-end;flex-wrap:wrap}
+.composer textarea{flex:1 1 200px;width:auto}.composer.drop{outline:2px dashed var(--accent);outline-offset:-4px}
+.composer .atts{flex-basis:100%;display:flex;flex-wrap:wrap;gap:.35rem}.composer .atts:empty{display:none}
+.att{display:inline-flex;gap:.3rem;align-items:center;font-size:12px;padding:.15rem .45rem;border-radius:6px;background:var(--chip);color:inherit;text-decoration:none}
+.att.err{color:#f08a8a}.att button{border:0;background:none;padding:0 .1rem;color:inherit;cursor:pointer}
+.msg .atts{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.35rem}.msg .atts img{max-height:120px;max-width:200px;border-radius:6px;display:block}
 table.list{width:100%;border-collapse:collapse;font-size:13px}
 table.list td,table.list th{padding:.35rem .5rem;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 table.list th{font-size:11px;text-transform:uppercase;color:var(--muted);font-weight:600}
@@ -185,6 +190,7 @@ let thread = null, budgetOpen = false;   // thread: {id, to, title}
 const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); localStorage.setItem(k, JSON.stringify(v)); } catch { return null; } };
 const collapsed = store("collapsed") || {};
 const drafts = {}, opened = {}, choice = {}, busy = {};
+const atts = {};   // composer key → [{id, name, size, kind, up, error}]: files staged by /api/upload
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const md = s => {
@@ -809,9 +815,11 @@ function convPanel(subj, o = {}) {
   const waiting = msgs.some(m => m.who === "director" && !m.handled);
   const working = (t && t.running) || (waiting && (S.running_roles || []).includes(role));
   const pct = t && t.context_pct != null ? t.context_pct : null, warn = pct != null && pct >= S.context_warn_pct;
-  // What the next reply runs on: the Director's setting, else what answered last, else the default.
-  const st = settingsOf(id), models = S.models || {};
-  const model = st.model ? models[st.model] : (t && t.model) || S.default_model, effort = st.effort || (t && t.effort) || "";
+  // What the next reply runs on (bin/converse): the conversation's setting, else
+  // the department's default, else guildery.conf's.
+  const st = settingsOf(id), models = S.models || {}, dd = (S.dept_defaults || {})[agent] || {};
+  const model = models[st.model || dd.model] || S.default_model, effort = st.effort || dd.effort || "";
+  const ddLabel = dd.model || dd.effort ? ` du département (${[dd.model ? models[dd.model] : S.default_model, dd.effort].filter(Boolean).join(" · ")})` : "";
   const byId = Object.fromEntries(msgs.filter(m => m.message_id).map(m => [m.message_id, m]));
   const author = m => m.who === "director" ? "Toi" : m.from && m.from !== "guildery" && m.from !== "governor" ? nameOf(m.from) : main || agent === "governor" ? "Gouverneur" : nameOf(agent);
   const tags = m => [main && m.via && `<span class="chip">${esc(m.via)}</span>`,
@@ -834,8 +842,8 @@ function convPanel(subj, o = {}) {
         ${t && t.summary ? `<button class="chip acc" style="border:0" onclick="openSummary('${esc(t.summary)}')">📄 résumé</button>` : ""}
         ${committee ? "" : `<button class="small" ${t ? "" : "disabled"} onclick="newConv('${esc(subj)}');render()">＋ Nouvelle</button>`}</span></div>
     ${cfg && !committee ? `<div class="convcfg small">
-      <label>Modèle ${sel("model", st.model, [["", `par défaut (${t && t.model ? "comme la dernière réponse" : S.default_model})`], ...Object.entries(models).map(([r, m]) => [r, m])])}</label>
-      <label>Effort ${sel("effort", st.effort, [["", "par défaut"], ...(S.efforts || []).map(e => [e, e])])}</label>
+      <label>Modèle ${sel("model", st.model, [["", `par défaut${ddLabel || ` (${S.default_model})`}`], ...Object.entries(models).map(([r, m]) => [r, m])])}</label>
+      <label>Effort ${sel("effort", st.effort, [["", `par défaut${dd.effort ? ` (${dd.effort})` : ""}`], ...(S.efforts || []).map(e => [e, e])])}</label>
       <span class="muted">pour les prochaines réponses${t ? " (changer de modèle relit tout l'historique une fois)" : ""}</span>
       ${t ? `<span class="acts"><button class="small" onclick="summarizeConv(${q(id)}, false)">📝 Résumer</button>
         <button class="small" onclick="summarizeConv(${q(id)}, true)">📝 Résumer et archiver</button>
@@ -849,12 +857,60 @@ function convPanel(subj, o = {}) {
       <button class="small" onclick="summarizeConv(${q(id)}, true)">📝 Résumer et archiver</button> <button class="small" onclick="newConv('${esc(subj)}');render()">＋ Nouvelle conversation</button></div>` : ""}
     <div class="chat" id="${o.chatId || "chat"}">${msgs.map(m => { const parent = main && m.reply_to && byId[m.reply_to];
       return `<div class="msg ${m.who}"><div class="h">${m.who !== "director" && dept ? emblem(m.from && deptOf(m.from) ? m.from : dept.id, "av") : ""}<b>${esc(author(m))}</b>${dayhm(m.at)}${tags(m)}
-        ${parent ? `<span>↳ ${esc(parent.body.slice(0, 60))}…</span>` : ""}</div><div class="md">${md(m.body)}</div></div>`; }).join("")
+        ${parent ? `<span>↳ ${esc(parent.body.slice(0, 60))}…</span>` : ""}</div><div class="md">${md(m.attachments && m.attachments.length ? m.body.replace(/\n*📎 Pièces jointes[^\n]*(\n- .*)*$/, "") : m.body)}</div>${attList(m)}</div>`; }).join("")
       || `<div class="empty">${esc(o.empty || "Pose ta question.")}</div>`}
       ${waiting ? `<div class="msg"><div class="h"><span class="dot live"></span> ${working ? `${esc(nameOf(agent))} rédige…` : "reçu : la réponse démarre au prochain battement (moins d'une minute)"}</div></div>` : ""}</div>
-    ${committee ? "" : `<div class="composer"><textarea data-draft="${k}" placeholder="${esc(o.placeholder || "Écris… (Ctrl+Entrée)")}" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter')sendConv('${esc(subj)}')"></textarea>
-      <button class="primary" ${busy[k] ? "disabled" : ""} onclick="sendConv('${esc(subj)}')">Envoyer</button></div>`}`;
+    ${committee ? "" : `<div class="composer" data-attach="${k}"><div class="atts">${(atts[k] || []).map((a, i) =>
+        `<span class="att ${a.error ? "err" : ""}" title="${esc(a.error || "")}">${a.kind === "image" ? "🖼" : "📄"} ${esc(a.name)} <span class="muted">${a.up ? "envoi…" : a.error ? "refusé" : fsize(a.size)}</span><button title="retirer" onclick="dropAtt('${k}', ${i})">✕</button></span>`).join("")}</div>
+      <textarea data-draft="${k}" placeholder="${esc(o.placeholder || "Écris… (Ctrl+Entrée)")}" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter')sendConv('${esc(subj)}')"></textarea>
+      <label class="small" style="cursor:pointer" title="Joindre un fichier (images, pdf, md, txt, csv · 5 Mo, 5 fichiers) : ou glisse-le ici"><input type="file" multiple hidden accept="${ATT_ACCEPT}" onchange="addAtts('${k}', this.files); this.value=''">📎</label>
+      <button class="primary" ${busy[k] || (atts[k] || []).some(a => a.up) ? "disabled" : ""} onclick="sendConv('${esc(subj)}')">Envoyer</button></div>`}`;
 }
+// Attachments (console only): each file is uploaded on pick or drop to
+// /api/upload, which checks its type (extension and content) and size and
+// stages it; the message then names the staged ids. The server re-checks all.
+const ATT_ACCEPT = ".png,.jpg,.jpeg,.gif,.webp,.pdf,.md,.txt,.csv", ATT_MAX = 5, ATT_BYTES = 5 * 1024 * 1024;
+const fsize = n => n >= 1048576 ? (n / 1048576).toFixed(1) + " Mo" : Math.max(1, Math.round(n / 1024)) + " Ko";
+function attList(m) {
+  if (!m.attachments || !m.attachments.length) return "";
+  return `<div class="atts">${m.attachments.map(p => { const name = p.split("/").pop(), url = "/files/" + p.split("/").map(encodeURIComponent).join("/");
+    return /\.(png|jpe?g|gif|webp)$/i.test(name) ? `<a href="${esc(url)}" target="_blank" rel="noopener" title="${esc(name)}"><img src="${esc(url)}" alt="${esc(name)}"></a>`
+      : `<a class="att" href="${esc(url)}" target="_blank" rel="noopener">📄 ${esc(name)}</a>`; }).join("")}</div>`;
+}
+function addAtts(k, files) {
+  const list = atts[k] = (atts[k] || []).filter(a => !a.error);
+  for (const f of files) {
+    if (list.length >= ATT_MAX) { alert(`${ATT_MAX} pièces jointes au plus par message.`); break; }
+    const a = {name: f.name, size: f.size, kind: /^image\//.test(f.type) ? "image" : "file", up: true};
+    if (!ATT_ACCEPT.split(",").some(x => f.name.toLowerCase().endsWith(x))) Object.assign(a, {up: false, error: "type refusé : images, pdf, md, txt, csv"});
+    else if (f.size > ATT_BYTES) Object.assign(a, {up: false, error: "trop gros : 5 Mo au plus"});
+    list.push(a);
+    if (!a.up) continue;
+    fetch("/api/upload?name=" + encodeURIComponent(f.name), {method: "POST", headers: {"Content-Type": "application/octet-stream", "X-Guildery": "1"}, body: f})
+      .then(async r => { if (r.status === 401) return location.reload(); const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || r.statusText); Object.assign(a, j, {up: false}); })
+      .catch(e => Object.assign(a, {up: false, error: e.message})).finally(render);
+  }
+  render();
+}
+function dropAtt(k, i) { (atts[k] || []).splice(i, 1); render(); }
+for (const ev of ["dragover", "dragleave", "drop"]) document.addEventListener(ev, e => {
+  const c = e.target.closest && e.target.closest(".composer[data-attach]");
+  if (!c || !e.dataTransfer || ![...e.dataTransfer.types].includes("Files")) return;
+  e.preventDefault();
+  c.classList.toggle("drop", ev === "dragover");
+  if (ev === "drop") addAtts(c.dataset.attach, e.dataTransfer.files);
+});
+// A department's default model and effort (bin/console /api/department).
+function deptDefaults(did) {
+  const dd = (S.dept_defaults || {})[did] || {}, models = S.models || {};
+  const sel = (name, cur, opts) => `<select onchange="send('dd-${esc(did)}', '/api/department', {id: '${esc(did)}', ${name}: this.value})">${opts.map(([v, l]) =>
+    `<option value="${esc(v)}" ${v === (cur || "") ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+  return `<label>Modèle ${sel("model", dd.model, [["", `par défaut (${S.default_model})`], ...Object.entries(models)])}</label>
+    <label>Effort ${sel("effort", dd.effort, [["", "par défaut"], ...(S.efforts || []).map(e => [e, e])])}</label>`;
+}
+const deptModelChip = did => { const dd = (S.dept_defaults || {})[did] || {};
+  return dd.model || dd.effort ? `<span class="chip" title="réglage par défaut de ses conversations">🤖 ${esc([dd.model ? (S.models || {})[dd.model] : S.default_model, dd.effort].filter(Boolean).join(" · "))}</span>` : ""; };
 // Settings and housekeeping (bin/console /api/conversation*): direct controls,
 // applied by bin/converse at the next turn.
 function setConv(id, patch) {
@@ -873,12 +929,14 @@ function deleteConv(subj, id, n) {
 function openSummary(path) { thread = null; go("journal"); openDoc(path); }
 function sendConv(subj) {
   const id = curConv(subj), k = "th-" + id, text = (drafts[k] || "").trim();
-  if (!text) return;
+  const files = (atts[k] || []).filter(a => a.id && !a.error).map(a => a.id);
+  if ((atts[k] || []).some(a => a.up)) return;
+  if (!text && !files.length) return;
   convCur[subj] = id;   // stay on this conversation even when another one moves on
   if ((threadInfo(id) || {}).archived) post("/api/conversation", {thread: id, archived: false});   // writing in it brings it back
   // A card's subject goes with the text, so the governor knows what it is about.
   const ctx = subj.startsWith("dept-") || !thread || thread.id !== subj ? "" : `[${thread.title}] `;
-  send(k, "/api/message", {text: ctx + text, thread: id, to: agentOf(subj)}, () => delete drafts[k]);
+  send(k, "/api/message", {text: text ? ctx + text : "", thread: id, to: agentOf(subj), attachments: files}, () => { delete drafts[k]; delete atts[k]; });
 }
 function talk(subj, to, title) {
   const n = convsOf(subj).reduce((a, t) => a + t.count, 0);
@@ -927,7 +985,7 @@ function renderDepartments() {
         ${last ? `<div class="last"><b>${last.who === "director" ? "Toi" : esc(d.name)}</b> · ${dayhm(last.at)} — ${esc(last.body.replace(/[*#>_]/g, "").slice(0, 160))}…</div>` : ""}
         <div><button class="small" onclick="openThread(${esc(JSON.stringify({id: subj, to: d.id, title: d.name}))})">💬 Discuter</button>
           ${list.length ? `<a class="small" href="#dept/${esc(d.id)}">${list.length} conversation${list.length > 1 ? "s" : ""}</a>` : ""}
-          <span class="small muted">KPI : ${esc(d.kpi)}</span></div>
+          ${deptModelChip(d.id)}<span class="small muted">KPI : ${esc(d.kpi)}</span></div>
       </section>`; }).join("")}</div>`;
 }
 function sendCommittee() {
@@ -958,6 +1016,9 @@ function renderDeptPage(id) {
           ${((S.signals || {})[id] || []).map(x => `<div class="sig ${x.level || ""}"><span>${esc(x.label)}${x.detail ? ` <span class="muted small">${linkify(String(x.detail), S.repo)}</span>` : ""}</span><b>${esc(x.value)}</b></div>`).join("")
             || `<div class="empty">Pas de signal automatique : demande-lui directement.</div>`}</section>
         ${id === "governor" ? "" : roadmapPanel(id)}
+        <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Réglages par défaut</h2>
+          <div class="convcfg small" style="background:none;border:0;padding:0">${deptDefaults(id)}</div>
+          <div class="small muted" style="margin-top:.4rem">Pour toutes ses conversations, sauf celles réglées à part (🤖 ⚙ dans la conversation)${id === "governor" ? ", et ses tours de drive (haiku quand la semaine est en avance)" : ""}.</div></section>
         <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Ce qu'il te demande</h2>
           ${asks.map(askCard).join("") || `<div class="empty">Aucune décision ouverte de sa part.</div>`}</section>
         ${id === "governor" ? "" : `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Comités</h2>
