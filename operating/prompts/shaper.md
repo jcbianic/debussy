@@ -43,9 +43,20 @@ Write `$GUILDERY_HOME/bridge/meetings/<today YYYY-MM-DD>/shape-<priority id>.md`
    - test tier (vitest / ui-integration / pytest / e2e-live)
    - estimated app-code LOC, test LOC, and Director review-minutes
    - dependency order between the drafts
-4. **Director asks:** decisions only the Director can make, each as
+4. **Grille (blocking gate, Director 2026-10-01).** For EACH issue draft,
+   answer in writing before it may reach a builder:
+   - **Cycle de vie:** create / edit / delete / expire / revoke / re-share /
+     retry: what happens at each step, what state is left behind?
+   - **Abus:** what can a malicious or careless user, or a leaked link, do
+     with it? Rate limits, ownership checks, enumeration, data exposure.
+   - **Décision produit:** any product choice not settled by L2 or the
+     issue itself? Each one is a Director ask (section 5), not a builder guess.
+   Verdict per issue: `GRID: PASS` or `GRID: BLOCKED (<reason>)`. A builder is
+   started only on `PASS`; a draft with an open product decision stays
+   BLOCKED until the Director answers.
+5. **Director asks:** decisions only the Director can make, each as
    `Decide: A / B — context`. Keep it to what really blocks.
-5. **Risks and unknowns.**
+6. **Risks and unknowns.**
 
 Keep it dense: the Director reads it in a 1–2h review slot.
 
