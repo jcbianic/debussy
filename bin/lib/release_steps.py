@@ -1,0 +1,188 @@
+"""release_steps — the two steps that frame a release (Director 2026-10-02).
+
+At the beginning, the **grill** (bin/grill): the Guildery's plan put to the
+Director as questions. Nothing is built on a release until its grill passes:
+every high-stakes question has an answer that settles it (not « plus tard » or
+« à creuser ») and the governor has applied it (`grill_gate`, enforced by
+bin/build), unless the Director waived it for that release: bridge/grills/
+<x.y.z>.waived, his reason (a release already built before the gate existed).
+Once every PR is integrated, the **review** (bin/release-review):
+product direction, implementation, technical debt, refactoring.
+
+Each step is a session the Director asks for from the console: a request file
+bridge/<step dir>/<x.y.z>.request (his note), the step's document
+<x.y.z>.json, a <x.y.z>.failed when the spawn fails. His answers are inbox
+messages in the step's conversation (thread <step>-<x.y.z>), applied by the
+governor. Imported by bin/console, bin/grill and bin/release-review.
+"""
+import json
+import re
+import subprocess
+import tempfile
+from pathlib import Path
+
+HOME = Path(__file__).resolve().parent.parent.parent
+INBOX, OUTBOX = HOME / "bridge/inbox", HOME / "bridge/outbox"
+SESSIONS = HOME / "runtime/sessions"
+GRILLS = HOME / "bridge/grills"            # bin/grill
+REVIEWS = HOME / "bridge/release-reviews"  # bin/release-review
+VERSION = re.compile(r"[\w.\-]{1,40}")
+UNSETTLED = ("later", "dig")   # an answer that leaves the question open
+TALK_MAX_CHARS = 60_000
+
+
+def conf(*names: str) -> dict:
+    script = f'. "{HOME}/guildery.conf"; ' + "; ".join(f'printf "%s\\0" "${n}"' for n in names)
+    vals = subprocess.run(["bash", "-c", script], capture_output=True, text=True).stdout.split("\0")
+    return dict(zip(names, vals))
+
+
+def frontmatter(text: str) -> tuple[dict, str]:
+    if not text.startswith("---"):
+        return {}, text
+    head, sep, body = text[3:].partition("\n---")
+    if not sep:
+        return {}, text
+    meta = {}
+    for line in head.splitlines():
+        k, s, v = line.partition(":")
+        if s and k.strip():
+            meta[k.strip()] = v.split(" #")[0].strip().strip("\"'")
+    return meta, body.strip()
+
+
+def read_doc(d: Path, version: str, items: str):
+    """A step's document, or None (not written yet, unreadable, or without its
+    `items` list: questions for a grill, findings for a review)."""
+    try:
+        doc = json.loads((d / f"{version}.json").read_text())
+    except (OSError, ValueError):
+        return None
+    return doc if isinstance(doc, dict) and isinstance(doc.get(items), list) else None
+
+
+def box_messages() -> list[dict]:
+    """Every conversation message in bridge/, oldest first: its frontmatter
+    plus `body`, `mtime`, `who` and `handled` (filed: processed/ or sent/)."""
+    boxes = [(INBOX, False), (INBOX / "processed", True), (OUTBOX, False), (OUTBOX / "sent", True)]
+    boxes += [(d, False) for d in INBOX.glob("to-*")]
+    out = []
+    for d, handled in boxes:
+        for p in d.glob("*.md") if d.is_dir() else ():
+            try:
+                meta, body = frontmatter(p.read_text(errors="replace"))
+                mtime = p.stat().st_mtime
+            except OSError:
+                continue
+            who = "director" if d.is_relative_to(INBOX) else "guildery"
+            out.append(meta | {"body": body, "mtime": mtime, "who": who, "handled": handled, "file": p.name})
+    out.sort(key=lambda m: m["mtime"])
+    return out
+
+
+def answers(msgs: list[dict], step: str, version: str, key: str) -> dict:
+    """{item id: {answer, at, handled}}: the Director's latest answer to each
+    question (`step` grill, `key` question) or finding (review, finding).
+    msgs: oldest first, flat dicts (box_messages, or bin/console's messages)."""
+    out = {}
+    for m in msgs:
+        if m.get(step) == version and m.get(key):
+            out[m[key]] = {"answer": m.get("answer", ""), "at": m.get("at", ""), "handled": bool(m.get("handled"))}
+    return out
+
+
+def grill_waiver(version: str) -> str:
+    """The Director's waiver of a release's grill (his reason), or ""."""
+    try:
+        return (GRILLS / f"{version}.waived").read_text().strip() or "levé par le Directeur"
+    except OSError:
+        return ""
+
+
+def grill_gate(doc, ans: dict, waived: str = "") -> dict:
+    """Whether a release may be built: the Director waived its grill, or a grill
+    exists and each high-stakes question has a settling answer the governor has
+    handled."""
+    if waived:
+        return {"open": True, "reason": "", "waived": waived, "unanswered": [], "pending": []}
+    if not doc:
+        return {"open": False, "reason": "pas encore de grill", "unanswered": [], "pending": []}
+    unanswered, pending = [], []
+    for q in doc["questions"]:
+        if not isinstance(q, dict) or q.get("stakes") != "high" or not q.get("id"):
+            continue
+        a = ans.get(q["id"])
+        if not a or a["answer"] in UNSETTLED:
+            unanswered.append(q["id"])
+        elif not a["handled"]:
+            pending.append(q["id"])
+    parts = ([f"sans réponse tranchée : {', '.join(unanswered)}"] if unanswered else []) \
+        + ([f"réponse pas encore appliquée par le gouverneur : {', '.join(pending)}"] if pending else [])
+    return {"open": not parts, "reason": "questions à enjeu fort " + " ; ".join(parts) if parts else "",
+            "unanswered": unanswered, "pending": pending}
+
+
+def conversation(msgs: list[dict], subject: str) -> str:
+    """A step's conversations (thread <subject>[-<stamp>]) for a prompt, oldest
+    first, answers not yet handled included."""
+    pat = re.compile(rf"{re.escape(subject)}(-\d{{8}}-\d{{6}})?")
+    lines = [f"[{'Director' if m['who'] == 'director' else m.get('from') or 'Guildery'}, {m.get('at') or m['file']}]\n"
+             f"{m['body'][:3000]}\n" for m in msgs if pat.fullmatch(m.get("thread", ""))]
+    return "\n".join(lines)[-TALK_MAX_CHARS:]
+
+
+def running_roles() -> set[str]:
+    out = set()
+    for f in SESSIONS.glob("*.json"):
+        try:
+            s = json.loads(f.read_text())
+        except (OSError, ValueError):
+            continue
+        if s.get("status") == "running":
+            out.add(s.get("role", ""))
+    return out
+
+
+def milestone(repo: str, version: str) -> str:
+    """The milestone's title (`1.3.11` or `v1.3.11`), "" if none or GitHub fails."""
+    out = subprocess.run(["gh", "api", f"repos/{repo}/milestones?state=all&per_page=100"],
+                         capture_output=True, text=True, timeout=60)
+    try:
+        return next((m["title"] for m in json.loads(out.stdout) if m["title"].lstrip("v") == version), "")
+    except (ValueError, TypeError, KeyError):
+        return ""
+
+
+def spawn(d: Path, version: str, role: str, prompt: str, opts: list[str]) -> str:
+    """One step session for a release: consumes its request; a refused spawn
+    leaves <x.y.z>.failed with the error. --force: the Director asked for it."""
+    req, failed = d / f"{version}.request", d / f"{version}.failed"
+    with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as f:
+        f.write(prompt)
+    try:
+        out = subprocess.run([str(HOME / "bin/guildery"), "spawn", role, *opts, "--force", "--prompt-file", f.name],
+                             capture_output=True, text=True)
+    finally:
+        Path(f.name).unlink(missing_ok=True)
+    req.unlink(missing_ok=True)
+    if out.returncode != 0:
+        err = out.stderr.strip() or f"spawn rc={out.returncode}"
+        failed.write_text(err[:500] + "\n")
+        raise RuntimeError(err)
+    failed.unlink(missing_ok=True)
+    return out.stdout.strip().splitlines()[-1]
+
+
+def scan(d: Path, role_prefix: str, start) -> None:
+    """Each tick: start the oldest requested step whose session isn't running
+    (one per tick: an opus run each). start(version) spawns it."""
+    busy = running_roles()
+    for req in sorted(d.glob("*.request"), key=lambda p: p.stat().st_mtime):
+        version = req.stem
+        if f"{role_prefix}{version}" in busy:
+            continue   # the running one ends first; the request waits
+        try:
+            print(f"{role_prefix}{version} → {start(version)}")
+        except RuntimeError as e:
+            print(f"{role_prefix}{version}: {e}")
+        return

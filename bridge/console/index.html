@@ -165,6 +165,8 @@ h2.sec{font-size:15px;font-weight:650;margin:0 0 12px;display:flex;align-items:c
 .progress{flex:0 0 220px;height:6px;background:var(--line);border-radius:3px;overflow:hidden;display:flex}
 .progress i{display:block;height:100%}
 .caret{display:inline-grid;place-items:center;transition:transform .15s;color:var(--muted);width:18px}
+.relsum{padding:12px 16px;border-bottom:1px solid var(--line);display:grid;gap:6px}.relsum p{margin:0;line-height:1.5}.relsum .rs-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.relsum button{display:inline-flex;align-items:center;gap:6px}
+.release.closed .relsum{display:none}
 .release.closed .caret{transform:rotate(-90deg)}.release.closed .rel-head{border-bottom:0}
 .release.closed .pipeline,.release.closed .rel-foot{display:none}
 .pipeline{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2fr) minmax(0,1fr)}
@@ -357,6 +359,29 @@ html.galopen{overflow:hidden}
 .sig.conv{cursor:pointer}.sig.conv:hover span{color:var(--accent)}.sig.conv.on span{color:var(--accent);font-weight:600}
 .deptpage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:20px;align-items:start}
 .deptpage .chat{max-height:calc(100vh - 340px);min-height:320px}
+/* Release grill (#grill/<x.y.z>): the plan and its questions, the conversation beside */
+.grillpage{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;align-items:start}
+.grillpage>div>.panel{margin-bottom:16px}
+.grill-head,.grill-sec{padding:1rem}.grill-head h2.sec{margin-bottom:6px}.grill-head p{line-height:1.55}
+.grill-sec p{margin:.2rem 0 .6rem;line-height:1.55}.grill-sec ul,.grill-sec ol{margin:.3rem 0 .7rem;padding-left:1.3em;font-size:13.5px}.grill-sec li{margin:.2em 0}
+.grill-sum .relsum{border-bottom:0}
+.grill-conv{position:sticky;top:calc(var(--hdrh, 56px) + 16px)}
+.grill-conv .chat{max-height:calc(100vh - var(--hdrh, 56px) - 260px);min-height:280px}
+.gq-theme{font-size:12.5px;font-weight:650;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);margin:18px 0 8px;display:flex;gap:8px}
+.gq-meta{display:flex;gap:4px 10px;align-items:center;flex-wrap:wrap}
+.ask.gq.done{box-shadow:none;background:var(--panel2)}
+.grill-src{margin:4px 0 16px}.grill-src .links{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px}
+.banner.ok{background:var(--ok-soft);color:var(--ok)}
+/* The four steps of a release: grill → construction → review → shipping */
+.steps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.step{display:grid;gap:1px;padding:5px 11px;border:1px solid var(--line);border-radius:var(--r2);font-size:12px;line-height:1.35;min-width:120px;color:var(--muted);background:var(--panel)}
+.step:hover{text-decoration:none;border-color:var(--line2)}.step b{font-weight:650;color:var(--ink)}
+.step.ok{border-color:var(--ok)}.step.ok span{color:var(--ok)}.step.cur{border-color:var(--accent)}.step.cur span{color:var(--accent)}
+.step.bad{border-color:var(--bad)}.step.bad span{color:var(--bad)}.step.on{box-shadow:var(--ring, 0 0 0 3px rgba(59,91,219,.22))}
+.dims{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:6px}
+.dim{border:1px solid var(--line);border-left:3px solid var(--line2);border-radius:var(--r1);padding:8px 10px;display:grid;gap:4px}
+.dim.ok{border-left-color:var(--ok)}.dim.warn{border-left-color:var(--warn)}.dim.bad{border-left-color:var(--bad)}
+.ask .ev{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.ask .ev code{font-size:11.5px}
 .emb{width:28px;height:28px;object-fit:contain;flex:0 0 auto}.emb.big{width:72px;height:72px}.emb.av{width:18px;height:18px;vertical-align:-4px}
 .dept h3 .emb{width:32px;height:32px}
 .chk{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink2);cursor:pointer}
@@ -378,6 +403,7 @@ header.tworow nav.tabs button{min-height:44px}
 @media (prefers-reduced-motion:reduce){.dot.live{animation:none}*{transition:none!important}}
 @media (max-width:1000px){
   .deptpage{grid-template-columns:minmax(0,1fr)}.deptpage .convo{order:-1}
+  .grillpage{grid-template-columns:minmax(0,1fr)}.grill-conv{position:static}
   .pipeline,.pipeline.mfold{grid-template-columns:repeat(2,minmax(0,1fr))}.col.you{grid-column:1 / -1;order:-1;border-right:0}
   .drawer .db{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
   .drawer .db>.detail{max-height:34vh;border-right:0;border-bottom:1px solid var(--line)}.drawer .dconv{grid-column:1}
@@ -461,7 +487,7 @@ async function post(path, body) {
 async function send(key, path, body, after) {
   if (busy[key]) return;
   busy[key] = true; render();
-  try { await post(path, body); after && after(); }
+  try { const j = await post(path, body); after && after(j); }
   catch (e) { alert(e.message); }
   finally { busy[key] = false; render(); }
 }
@@ -482,9 +508,10 @@ function sessionsOn(keys, from = S.running, pr = null) {
   const set = new Set(keys.map(String));
   return (from || []).filter(s => ((s.scope || {}).items || []).some(k => set.has(k) || set.has(itemNum(k))) && (!pr || prOwns(pr, s)));
 }
-// Workers only: what moves a card between stages.
-function sessionsFor(nums, pr) { return sessionsOn(nums, S.running, pr).filter(s => /^(build|review|fix)-/.test(s.role || "")); }
-const hostOf = id => ((S.factory || {}).host || []).find(h => h.session_id === id);
+// Workers (chantiers, bin/guildery's `worker`) only: what moves a card between stages.
+function sessionsFor(nums, pr) { return sessionsOn(nums, S.running, pr).filter(s => s.worker); }
+// A record's live process: an omp row names its running record (gid), a legacy Claude row has its id.
+const hostOf = id => { const host = (S.factory || {}).host || []; return host.find(h => h.gid === id) || host.find(h => h.session_id === id); };
 const STEP = {tool: "🔧", error: "⚠️", say: "💬", result: "↩", prompt: "👤"};
 function prStage(pr) {
   if (pr.state === "MERGED") return ["merged", "intégrée " + dayhm(pr.merged)];
@@ -539,7 +566,7 @@ const ICON = {
 };
 const ico = (n, cls = "") => `<svg class="ico ${cls}" viewBox="0 0 16 16" aria-hidden="true">${ICON[n]}</svg>`;
 const heat = pct => pct >= 90 ? "red" : pct >= 70 ? "hot" : "";
-const workers = () => (S.running || []).filter(s => /^(build|review|fix)-/.test(s.role)).length;
+const workers = () => (S.running || []).filter(s => s.worker).length;
 const budgetMode = () => S.budget && S.budget.active ? S.budget : null;
 function quota() {
   const q = S.quota || {}, w = q.week || {}, f = q.five_hour || {};
@@ -582,7 +609,7 @@ function renderBar() {
     </span>`);
   const c = counts(), tabs = document.getElementById("tabs");
   morph(tabs, TABS.map(([k, l]) => {
-    const on = tab === k || (k === "departments" && tab.startsWith("dept/")) || (k === "demos" && tab.startsWith("demos/"));
+    const on = tab === k || (k === "departments" && tab.startsWith("dept/")) || (k === "demos" && tab.startsWith("demos/")) || (k === "releases" && /^(grill|review)\//.test(tab));
     return `<button class="${on ? "on" : ""}" ${on ? 'aria-current="page"' : ""} onclick="go('${k}')">${l}${c[k] ? `<span class="n">${c[k]}</span>` : ""}</button>`;
   }).join(""));
   hdr.classList.remove("tworow");   // one row while the tabs fit beside the summary
@@ -604,7 +631,7 @@ function statePanel() {
     <div class="sp-row"><span>Gouverneur</span><b class="${g.cls}">${g.pulse ? `<span class="dot live"></span>` : ""}${g.long}
       ${g.wake ? `<button class="small" title="Réveiller le gouverneur maintenant : il fait un tour de drive" onclick="wakeGov()">${ico("alarm")} Réveiller</button>` : ""}</b></div>
     <div class="sp-row"><span>Chantiers</span><b>${workers()}/${esc(S.max_workers)}
-      <button class="small" title="sessions builder/reviewer en cours, plafond du drive" onclick="stateOpen=false;go('factory')">voir l'Usine</button></b></div>
+      <button class="small" title="chantiers en cours, plafond du drive" onclick="stateOpen=false;go('factory')">voir l'Usine</button></b></div>
     <div class="sp-row"><span>Coût aujourd'hui</span><b>${usd(S.cost_today)}</b></div>
     <div class="sp-row"><span>Connexion</span><b class="${live ? "" : "stale"}">${live ? "en direct" : "hors ligne"} · ${hm(S.now)}</b></div>
     <div class="sp-h">Quota</div>
@@ -684,6 +711,15 @@ function prCard(pr, rel) {
     </details>` : ""}
   </div>`;
 }
+// What the release changes for the user, written by the scout model (bin/console).
+function relSummary(rel) {
+  const m = rel.summary || {}, key = "sum-" + rel.version, run = m.busy || busy[key];
+  const state = run ? "Rédaction…" : m.generated_at ? `rédigé ${dayhm(m.generated_at)}${m.stale ? " · le contenu a changé depuis" : ""}` : "pas encore rédigé";
+  return `<div class="relsum"><p class="${m.text ? "" : "muted small"}">${m.text ? esc(m.text) : run ? "Rédaction du résumé…" : "Aucun résumé pour cette release."}</p>
+    <div class="rs-foot small muted"><span>Ce que ça change pour l'utilisateur · ${state}</span>
+      ${m.error ? `<span class="chip warn" title="${esc(m.error)}">dernière tentative en échec</span>` : ""}
+      <button class="small" ${run ? "disabled" : ""} onclick="send('${key}','/api/release-summary',{version:'${esc(rel.version)}'})">${ico("refresh")} Régénérer</button></div></div>`;
+}
 function renderReleases() {
   if (!S.releases) return `<div class="panel" style="padding:1rem">${S.gh_error ? `<div class="banner bad">GitHub : ${esc(S.gh_error)}</div>` : "Lecture de GitHub…"}</div>`;
   const head = `<div class="reltools"><span class="small muted">GitHub lu ${dayhm(S.gh_at)}</span>
@@ -721,7 +757,9 @@ function renderReleases() {
             ${seg("merged", "--ok")}${seg("ready", "--accent")}${seg("fixes", "--warn")}${seg("review", "--violet")}${seg("building", "--gray")}</span>
           <span><b class="num">${cols.merged.length}/${rel.prs.length}</b> PRs intégrées${ms ? ` · milestone <a href="${esc(ms.url)}" target="_blank">${esc(ms.title)}</a> ${ms.closed}/${ms.open + ms.closed} issues fermées` : " · pas de milestone"}</span>
         </div>
+        ${relSteps(rel)}
       </div>
+      ${relSummary(rel)}
       ${pipeline(rel, cols, todo)}
       <div class="rel-foot">
         <div><h2 class="sec">Décisions liées ${asks.length ? `<span class="chip warn">${asks.length}</span>` : ""}</h2>
@@ -765,6 +803,259 @@ function sendRelease(v) {
   const key = "rel-" + v, text = (drafts[key] || "").trim();
   if (!text) return;
   send(key, "/api/message", {text: `[Release ${v}] ${text}`, release: v}, () => delete drafts[key]);
+}
+
+// ------------------------------------------------------------- release grill
+
+// The Guildery's plan for one release put to the Director as questions (#grill/<x.y.z>,
+// bin/grill → bridge/grills/<x.y.z>.json): what is planned, how the Guildery goes
+// about it, then each question with its context, the Guildery's approach and the
+// answer it recommends. An answer goes into the grill's conversation (grill-<x.y.z>,
+// beside), where the governor applies it and replies; a new series reads them.
+const GRILL_THEMES = [["portee", "Portée"], ["approche", "Approche"], ["produit", "Décisions produit"], ["ordre", "Ordre et dépendances"],
+  ["risques", "Risques et abus"], ["qualite", "Qualité et preuves"], ["revue", "Ta revue"], ["apres", "Après cette release"]];
+const GRILL_ANSWERS = {agree: "D'accord", other: "Autrement", dig: "À creuser", later: "Plus tard"};
+const SERVED = ["bridge/review/", "bridge/meetings/", "memory/journal/", "memory/log/", "norms/"];   // bin/console SERVABLE
+const grillRun = v => (S.running || []).find(s => s.role === "grill-" + v);
+const grillOpen = rel => { const G = rel.grill || {}, qs = (G.doc && G.doc.questions) || [];
+  return qs.filter(q => q && !(G.answers || {})[q.id]).length; };
+const reviewRun = v => (S.running || []).find(s => s.role === "release-review-" + v);
+// Blockers of the review still standing: not resolved by a later round, not accepted by him.
+const reviewBlockers = rel => { const R = rel.review || {}, fs = (R.doc && R.doc.findings) || [];
+  return fs.filter(f => f && f.severity === "blocker" && f.status !== "resolved" && ((R.answers || {})[f.id] || {}).answer !== "accept").length; };
+// The release's four steps (Director 2026-10-02): the grill at the beginning
+// (bin/build refuses the release until it passes), the construction, the review
+// once every PR is integrated, then his merge into main.
+function relSteps(rel, on = "") {
+  const v = rel.version, G = rel.grill || {}, R = rel.review || {}, gate = G.gate || {};
+  const merged = rel.prs.filter(p => p.state === "MERGED").length, todo = (R.todo || []).length, n = reviewBlockers(rel);
+  const grill = gate.waived ? ["ok", "levé"] : gate.open ? ["ok", "passé"] : grillRun(v) ? ["cur", "série en préparation"] : !G.doc ? ["todo", G.requested != null ? "demandé" : "à faire"]
+    : ["cur", `${(gate.unanswered || []).length + (gate.pending || []).length} question${(gate.unanswered || []).length + (gate.pending || []).length > 1 ? "s" : ""} à fort enjeu`];
+  const build = R.integrated ? ["ok", `${merged}/${rel.prs.length} intégrées`] : !gate.open && todo ? ["bad", `${todo} issue${todo > 1 ? "s" : ""} bloquée${todo > 1 ? "s" : ""} par le grill`]
+    : ["cur", `${merged}/${rel.prs.length} intégrées${todo ? ` · ${todo} à construire` : ""}`];
+  const verdict = {ready: ["ok", "prête"], "fix-first": ["bad", `${n} bloquant${n > 1 ? "s" : ""}`], rethink: ["bad", "à repenser"]};
+  const review = reviewRun(v) ? ["cur", "en cours"] : R.requested != null ? ["cur", "demandée"]
+    : R.doc ? (n === 0 && R.doc.verdict !== "rethink" ? ["ok", R.stale ? "faite · la branche a bougé" : "prête"] : verdict[R.doc.verdict] || ["bad", `${n} bloquants`])
+    : R.integrated ? ["cur", "à lancer"] : ["todo", "après intégration"];
+  const ship = rel.to_main ? ["cur", `PR #${rel.to_main.number} vers main`] : R.integrated ? ["todo", "à toi de merger"] : ["todo", "plus tard"];
+  const step = (k, i, label, [cls, state], href) => `<a class="step ${cls} ${on === k ? "on" : ""}" href="${esc(href)}" ${href.startsWith("http") ? 'target="_blank" rel="noopener"' : ""}><b>${i} · ${label}</b><span>${esc(state)}</span></a>`;
+  return `<nav class="steps" aria-label="Étapes de la release">${step("grill", 1, "Grill", grill, "#grill/" + v)}${step("build", 2, "Construction", build, "#releases")}
+    ${step("review", 3, "Revue", review, "#review/" + v)}${step("ship", 4, "Livraison", ship, rel.to_main ? rel.to_main.url : "#review/" + v)}</nav>`;
+}
+// A requested step starts at the next tick, unless the tick holds (5-hour window,
+// pause, quota): then the chip says why it waits (runtime/drive/state.json).
+function requestedChip(what) {
+  const t = (S.factory || {}).tick || {}, held = ["hold", "hard-stop", "paused"].includes(t.decision);
+  return held ? `<span class="chip warn" title="${esc(t.reason || "")}">${what} · en attente : ${esc(t.decision === "hold" ? "fenêtre de 5 h au-dessus du seuil" : t.decision === "paused" ? "Guildery en pause" : "quota de la semaine atteint")}</span>`
+    : `<span class="chip">${what} · démarre au prochain battement</span>`;
+}
+function ghRef(n) { n = parseInt(n, 10); return Number.isFinite(n) ? `<a href="https://github.com/${S.repo}/issues/${n}" target="_blank" rel="noopener">#${n}</a>` : ""; }
+function grillAnswerLabel(q, a) {
+  const o = (q.options || []).find(x => x && x.key === a);
+  return o ? `${o.key} — ${o.label}` : GRILL_ANSWERS[a] || a;
+}
+function grillCard(v, q, a) {
+  const key = `gq-${v}-${q.id}`, sel = choice[key], rec = q.recommendation || {};
+  const opts = (Array.isArray(q.options) ? q.options : []).filter(o => o && o.key);
+  const pick = k => `onclick="choice['${esc(key)}']=${sel === k ? "null" : `'${esc(k)}'`};render()"`;
+  const stakes = q.stakes === "high" ? `<span class="chip warn">enjeu fort</span>` : q.stakes === "low" ? `<span class="chip">enjeu faible</span>` : "";
+  const deps = (q.depends_on || []).length ? `<span>après ${q.depends_on.map(esc).join(", ")}</span>` : "";
+  const head = `<div class="small muted gq-meta"><b>${esc(q.id)}</b>${q.round > 1 ? `<span>série ${esc(q.round)}</span>` : ""}${stakes}${(q.refs || []).map(ghRef).join(" ")}${deps}</div>
+    <div class="q">${linkify(q.question, S.repo)}</div>
+    ${q.context ? `<div class="why">${linkify(q.context, S.repo)}</div>` : ""}
+    ${q.approach ? `<div class="why"><b>Approche de la Guildery :</b> ${linkify(q.approach, S.repo)}</div>` : ""}`;
+  if (a && !sel) return `<div class="ask gq done" id="${esc(key)}">${head}
+    <div class="sent">→ ${esc(grillAnswerLabel(q, a.answer))} · ${dayhm(a.at)} ${a.handled ? "· transmise au gouverneur" : "· en attente du gouverneur"}
+      <button class="small" onclick="choice['${esc(key)}']='other';render()">répondre à nouveau</button></div></div>`;
+  const optBtns = opts.map(o => `<button class="${sel === o.key ? "sel" : ""} ${rec.key === o.key ? "rec" : ""}" ${pick(o.key)}><b>${esc(o.key)}</b>
+      <span>${linkify(o.label, S.repo)}${rec.key === o.key ? `<span class="rec-tag">recommandé</span>` : ""}</span>
+      ${o.effect ? `<span class="eff">${linkify(o.effect, S.repo)}</span>` : ""}</button>`).join("");
+  const ph = {other: "Ce que tu veux à la place (requis)", dig: "Ce qui te manque pour trancher (facultatif)"}[sel] || "Note (facultative)";
+  return `<div class="ask gq" id="${esc(key)}">${head}
+    ${opts.length ? `<div class="opts stack">${optBtns}</div>` : ""}
+    ${rec.text ? `<div class="recwhy"><b>${opts.length ? "Pourquoi " + esc(rec.key || "") : "Recommandé"} :</b> ${linkify(rec.text, S.repo)}</div>` : ""}
+    <div class="opts">${opts.length ? "" : `<button class="${sel === "agree" ? "sel" : ""}" ${pick("agree")} ${rec.text ? "" : "disabled"}>D'accord</button>`}
+      <button class="${sel === "other" ? "sel" : ""}" ${pick("other")}>Autrement…</button>
+      <button class="${sel === "dig" ? "sel" : ""}" ${pick("dig")} title="Le gouverneur t'explique dans la conversation, sans rien changer">À creuser</button>
+      <button class="${sel === "later" ? "sel" : ""}" ${pick("later")}>Plus tard</button></div>
+    ${sel ? `<div class="form"><textarea data-draft="${esc(key)}" placeholder="${ph}"></textarea>
+      <div><button class="primary small" ${busy[key] ? "disabled" : ""} onclick="sendGrill('${esc(v)}','${esc(q.id)}')">Envoyer</button>
+      <button class="small" onclick="choice['${esc(key)}']=null;render()">annuler</button></div></div>` : ""}</div>`;
+}
+function sendGrill(v, id) {
+  const key = `gq-${v}-${id}`, c = choice[key], note = (drafts[key] || "").trim();
+  if (c === "other" && !note) return alert("Dis ce que tu veux à la place.");
+  send(key, "/api/grill/answer", {version: v, question: id, choice: c, note, thread: curConv("grill-" + v)},
+       () => { delete drafts[key]; choice[key] = null; });
+}
+function askGrill(v) {
+  const k = "grill-focus-" + v;
+  send(k, "/api/grill", {version: v, note: drafts[k] || ""}, () => delete drafts[k]);
+}
+function grillSource(s) {
+  if (/^https?:\/\//.test(s.url || "")) return `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label || s.url)}</a>`;
+  const p = String(s.path || "");
+  return SERVED.some(x => p.startsWith(x)) && !p.includes("..") ? `<a href="/files/${p.split("/").map(encodeURIComponent).join("/")}" target="_blank" rel="noopener">${esc(s.label || p)}</a>`
+    : `<span>${esc(s.label || "")} <code>${esc(p)}</code></span>`;
+}
+function renderGrill(v) {
+  const back = `<p class="small"><a href="#releases">← Releases</a></p>`;
+  if (!S.releases) return back + `<div class="panel" style="padding:1rem">Lecture de GitHub…</div>`;
+  const rel = S.releases.find(r => r.version === v);
+  if (!rel) return back + `<div class="empty">Pas de release ${esc(v)} ouverte (livrée, ou pas encore lue sur GitHub).</div>`;
+  const G = rel.grill || {}, g = G.doc, ans = G.answers || {}, run = grillRun(v), fk = "grill-focus-" + v;
+  const waiting = run || G.requested != null || busy[fk];
+  const qs = ((g && g.questions) || []).filter(q => q && q.id), answered = qs.filter(q => ans[q.id]).length;
+  const merged = rel.prs.filter(p => p.state === "MERGED").length, ms = rel.milestone;
+  const state = run ? `<span class="chip acc"><span class="dot live"></span>série ${(g && g.round || 0) + 1} en préparation · ${dur(run.started_at)}</span>`
+    : G.requested != null ? requestedChip("série demandée")
+    : g ? `<span class="chip">série ${esc(g.round || 1)} · préparée ${dayhm(g.generated_at)}</span>` : "";
+  const head = `<section class="panel grill-head">
+      <h2 class="sec" style="font-size:18px">Grill · release ${esc(v)} <code class="hide-m" style="font-size:12px">${esc(rel.branch)}</code> ${state}</h2>
+      <div class="small muted">${merged}/${rel.prs.length} PRs intégrées${ms ? ` · milestone <a href="${esc(ms.url)}" target="_blank" rel="noopener">${esc(ms.title)}</a> ${ms.closed}/${ms.open + ms.closed} issues fermées` : " · pas de milestone"}${g && g.plan && g.plan.review_minutes ? ` · ~${esc(g.plan.review_minutes)} min de revue prévues` : ""}</div>
+      ${relSteps(rel, "grill")}
+      <div class="banner small ${(G.gate || {}).open ? "ok" : "warn"}" style="margin:.6rem 0 0">${(G.gate || {}).open
+        ? (G.gate.waived ? `Grill levé par toi pour cette release : ${esc(G.gate.waived)}. bin/build ne la bloque pas.` : "Construction ouverte : chaque question à fort enjeu est tranchée et appliquée par le gouverneur.")
+        : `Construction bloquée (bin/build refuse cette release) : ${esc((G.gate || {}).reason || "pas encore de grill")}. Elle s'ouvre quand chaque question à fort enjeu a une réponse tranchée (pas « plus tard » ni « à creuser ») que le gouverneur a appliquée.`}</div>
+      ${G.failed ? `<div class="banner bad small" style="margin:.6rem 0 0">Le lancement de la série a échoué : ${esc(G.failed)}</div>` : ""}
+      ${G.uncovered && G.uncovered.length ? `<div class="banner warn small" style="margin:.6rem 0 0">La release a bougé depuis cette série : ${G.uncovered.map(ghRef).join(" ")} n'y ${G.uncovered.length > 1 ? "sont" : "est"} pas. Une nouvelle série les lira.</div>` : ""}
+      ${g ? "" : `<p class="small">Le grill met sous tes yeux le plan de la Guildery pour cette release : ce qui est prévu, comment elle s'y prend, puis 12 à 20 questions, chacune avec son contexte, l'approche prévue et la réponse que la Guildery recommande. Tu réponds question par question ; le gouverneur applique tes réponses et te répond dans la conversation du grill. Une série suivante creuse ce que tes réponses ont ouvert. Une série = une session opus (3 $ au plus).</p>`}
+      <div class="form"><textarea data-draft="${esc(fk)}" placeholder="Sur quoi insister (facultatif) : « les cas d'abus du lien public », « l'ordre des PRs »…"></textarea>
+        <div><button class="primary small" ${waiting ? "disabled" : ""} onclick="askGrill('${esc(v)}')">${g ? "Nouvelle série de questions" : "Préparer le grill"}</button>
+        ${g && g.focus ? `<span class="small muted">Focus de cette série : ${esc(g.focus)}</span>` : ""}</div></div>
+    </section>`;
+  const sum = `<section class="panel grill-sum">${relSummary(rel)}</section>`;
+  if (!g) return back + `<div class="grillpage"><div>${head}${sum}</div>${grillConv(v)}</div>`;
+  const p = g.plan || {}, ap = g.approach || {}, list = (xs, tag = "ul") => (xs || []).length ? `<${tag}>${xs.map(x => `<li>${linkify(x, S.repo)}</li>`).join("")}</${tag}>` : "";
+  const plan = `<section class="panel grill-sec"><h2 class="sec">Ce qui est prévu</h2>
+      ${p.goal ? `<p>${linkify(p.goal, S.repo)}</p>` : ""}${p.nature ? `<p class="small muted">${linkify(p.nature, S.repo)}</p>` : ""}
+      ${(p.scope || []).map(s => `<div class="sig"><span>${ghRef(s.ref)} <b>${esc(s.title || "")}</b> ${s.what ? `<span class="muted">· ${linkify(s.what, S.repo)}</span>` : ""}</span>${s.status ? `<b class="muted">${esc(s.status)}</b>` : ""}</div>`).join("")}
+      ${(p.out_of_scope || []).length ? `<div class="small muted" style="margin-top:.6rem">Hors de cette release</div>${list(p.out_of_scope)}` : ""}
+    </section>
+    <section class="panel grill-sec"><h2 class="sec">Comment la Guildery s'y prend</h2>
+      ${ap.summary ? `<p>${linkify(ap.summary, S.repo)}</p>` : ""}
+      ${(ap.steps || []).length ? `<div class="small muted">Étapes</div>${list(ap.steps, "ol")}` : ""}
+      ${(ap.assumptions || []).length ? `<div class="small muted">Ce que le plan tient pour acquis</div>${list(ap.assumptions)}` : ""}
+      ${(ap.risks || []).length ? `<div class="small muted">Risques</div>${list(ap.risks)}` : ""}
+    </section>`;
+  const all = opened["grill-all-" + v], shown = qs.filter(q => all || !ans[q.id] || choice[`gq-${v}-${q.id}`]);
+  const themes = [...GRILL_THEMES, ...[...new Set(qs.map(q => q.theme))].filter(t => !GRILL_THEMES.some(([k]) => k === t)).map(t => [t, t || "Autres"])];
+  const groups = themes.map(([k, label]) => { const items = shown.filter(q => q.theme === k);
+    return items.length ? `<h3 class="gq-theme">${esc(label)} <span class="muted">${qs.filter(q => q.theme === k && ans[q.id]).length}/${qs.filter(q => q.theme === k).length}</span></h3>${items.map(q => grillCard(v, q, ans[q.id])).join("")}` : ""; }).join("");
+  const questions = `<section class="grill-qs"><h2 class="sec">Questions <span class="chip ${answered === qs.length ? "ok" : "acc"}">${answered}/${qs.length} répondues</span>
+      ${answered ? `<button class="small" onclick="opened['grill-all-${esc(v)}']=${all ? 0 : 1};render()">${all ? "masquer les répondues" : answered > 1 ? `voir aussi les ${answered} répondues` : "voir aussi la répondue"}</button>` : ""}</h2>
+      ${g.done ? `<div class="banner small">${linkify(g.done, S.repo)}</div>` : ""}
+      ${groups || `<div class="empty">${qs.length ? "Tout est répondu. Une nouvelle série creusera ce que tes réponses ont ouvert." : "Aucune question dans cette série."}</div>`}</section>`;
+  const sources = (g.sources || []).length ? `<details class="small grill-src" data-open="grill-src-${esc(v)}" ${opened["grill-src-" + v] ? "open" : ""}><summary class="muted">Sources lues (${g.sources.length})</summary>
+      <div class="links">${g.sources.map(grillSource).join("")}</div></details>` : "";
+  return back + `<div class="grillpage"><div>${head}${sum}${plan}${questions}${sources}</div>${grillConv(v)}</div>`;
+}
+function grillConv(v) {
+  return `<section class="panel convo grill-conv">${convPanel("grill-" + v, {title: "Conversation du grill",
+    placeholder: "Conteste l'approche, pousse une question… (Ctrl+Entrée)",
+    empty: "Tes réponses aux questions arrivent ici : le gouverneur les applique au plan de la release et te dit ce qu'il a changé."})}</section>`;
+}
+
+// ------------------------------------------------------------- release review
+
+// The review of the whole release once every PR is integrated (#review/<x.y.z>,
+// bin/release-review → bridge/release-reviews/<x.y.z>.json): a verdict, seven
+// dimensions, the findings with their proposals. He triages each finding (fix
+// in this release, follow-up issue, accept, dig) into the review's conversation
+// (review-<x.y.z>, beside), where the governor acts on it; a later round reads
+// the commits since and marks what they resolved.
+const REVIEW_DIMS = [["direction", "Direction produit"], ["implementation", "Implémentation"], ["debt", "Dette technique"],
+  ["refactoring", "Refactorisations"], ["tests", "Tests"], ["risks", "Risques"], ["readiness", "Prête pour main"]];
+const REVIEW_ANSWERS = {fix: "Corriger dans la release", "follow-up": "Issue de suivi", accept: "Accepter", dig: "À creuser"};
+const SEVERITY = {blocker: ["bad", "bloquant", "Bloquants"], should: ["warn", "à faire", "À faire"], nit: ["", "détail", "Détails"]};
+const DIM_VERDICT = {ok: ["ok", "ok"], concern: ["warn", "à surveiller"], blocker: ["bad", "bloquant"]};
+function findingCard(v, f, a) {
+  const key = `rf-${v}-${f.id}`, sel = choice[key], [scls, slabel] = SEVERITY[f.severity] || ["", f.severity || ""];
+  const dim = (REVIEW_DIMS.find(([k]) => k === f.dimension) || [0, f.dimension || ""])[1];
+  const pick = k => `onclick="choice['${esc(key)}']=${sel === k ? "null" : `'${esc(k)}'`};render()"`;
+  const resolved = f.status === "resolved";
+  const head = `<div class="small muted gq-meta"><b>${esc(f.id)}</b><span class="chip ${scls}">${esc(slabel)}</span><span>${esc(dim)}</span>
+      ${f.effort ? `<span>effort ${esc(f.effort)}</span>` : ""}${f.round > 1 ? `<span>passe ${esc(f.round)}</span>` : ""}${(f.refs || []).map(ghRef).join(" ")}
+      ${resolved ? `<span class="chip ok">résolu</span>` : ""}</div>
+    <div class="q">${linkify(f.title, S.repo)}</div>
+    ${f.detail ? `<div class="why">${linkify(f.detail, S.repo)}</div>` : ""}
+    ${(f.evidence || []).length ? `<div class="ev">${f.evidence.map(e => `<code>${esc(e)}</code>`).join(" ")}</div>` : ""}
+    ${f.proposal ? `<div class="why"><b>Proposition :</b> ${linkify(f.proposal, S.repo)}</div>` : ""}`;
+  if (resolved && !sel) return `<div class="ask gq done" id="${esc(key)}">${head}</div>`;
+  if (a && !sel) return `<div class="ask gq done" id="${esc(key)}">${head}
+    <div class="sent">→ ${esc(REVIEW_ANSWERS[a.answer] || a.answer)} · ${dayhm(a.at)} ${a.handled ? "· transmis au gouverneur" : "· en attente du gouverneur"}
+      <button class="small" onclick="choice['${esc(key)}']='fix';render()">changer</button></div></div>`;
+  const ph = {dig: "Ce qui te manque pour trancher (facultatif)", fix: "Précision pour le builder (facultatif)"}[sel] || "Note (facultative)";
+  return `<div class="ask gq" id="${esc(key)}">${head}
+    <div class="opts">${Object.entries(REVIEW_ANSWERS).map(([k, l]) => `<button class="${sel === k ? "sel" : ""} ${f.recommendation === k ? "rec" : ""}" ${pick(k)}>${l}${f.recommendation === k ? `<span class="rec-tag">recommandé</span>` : ""}</button>`).join("")}</div>
+    ${sel ? `<div class="form"><textarea data-draft="${esc(key)}" placeholder="${ph}"></textarea>
+      <div><button class="primary small" ${busy[key] ? "disabled" : ""} onclick="sendFinding('${esc(v)}','${esc(f.id)}')">Envoyer</button>
+      <button class="small" onclick="choice['${esc(key)}']=null;render()">annuler</button></div></div>` : ""}</div>`;
+}
+function sendFinding(v, id) {
+  const key = `rf-${v}-${id}`;
+  send(key, "/api/review/answer", {version: v, finding: id, choice: choice[key], note: (drafts[key] || "").trim(), thread: curConv("review-" + v)},
+       () => { delete drafts[key]; choice[key] = null; });
+}
+function askReview(v) {
+  const k = "review-note-" + v;
+  send(k, "/api/review", {version: v, note: drafts[k] || ""}, () => delete drafts[k]);
+}
+function renderReview(v) {
+  const back = `<p class="small"><a href="#releases">← Releases</a></p>`;
+  if (!S.releases) return back + `<div class="panel" style="padding:1rem">Lecture de GitHub…</div>`;
+  const rel = S.releases.find(r => r.version === v);
+  if (!rel) return back + `<div class="empty">Pas de release ${esc(v)} ouverte (livrée, ou pas encore lue sur GitHub).</div>`;
+  const R = rel.review || {}, r = R.doc, ans = R.answers || {}, run = reviewRun(v), nk = "review-note-" + v;
+  const waiting = run || R.requested != null || busy[nk];
+  const state = run ? `<span class="chip acc"><span class="dot live"></span>passe ${(r && r.round || 0) + 1} en cours · ${dur(run.started_at)}</span>`
+    : R.requested != null ? requestedChip("demandée")
+    : r ? `<span class="chip">passe ${esc(r.round || 1)} · ${dayhm(r.generated_at)}</span>` : "";
+  const why = R.integrated ? "" : [R.open_prs && R.open_prs.length ? `PRs pas encore intégrées : ${R.open_prs.map(ghRef).join(" ")}` : "",
+    R.todo && R.todo.length ? `issues sans PR : ${R.todo.map(ghRef).join(" ")}` : "", rel.prs.length ? "" : "aucune PR"].filter(Boolean).join(" · ");
+  const rv = r && r.reviewed || {};
+  const head = `<section class="panel grill-head">
+      <h2 class="sec" style="font-size:18px">Revue · release ${esc(v)} <code class="hide-m" style="font-size:12px">${esc(rel.branch)}</code> ${state}</h2>
+      ${r ? `<div class="small muted">Revu ${esc(rv.base || "origin/main")}…<code>${esc(String(rv.head || "").slice(0, 8))}</code>${rv.commits ? ` · ${esc(rv.commits)} commits` : ""}${rv.files ? ` · ${esc(rv.files)} fichiers` : ""}${rv.additions != null ? ` · +${esc(rv.additions)} −${esc(rv.deletions)}` : ""}${(rv.prs || []).length ? ` · ${rv.prs.length} PRs` : ""}</div>` : ""}
+      ${relSteps(rel, "review")}
+      ${R.stale ? `<div class="banner warn small" style="margin:.6rem 0 0">La branche a bougé depuis cette passe (<code>${esc(String(rel.head || "").slice(0, 8))}</code>) : une nouvelle passe relit ce qui a changé et marque ce qui est résolu.</div>` : ""}
+      ${R.failed ? `<div class="banner bad small" style="margin:.6rem 0 0">Le lancement de la revue a échoué : ${esc(R.failed)}</div>` : ""}
+      ${r ? "" : `<p class="small">La revue lit la release entière une fois toutes ses PRs intégrées : va-t-elle dans la direction produit voulue (L2, décisions du grill), est-elle bien implémentée, augmente-t-elle la dette technique, laisse-t-elle des refactorisations à faire ? Chaque constat vient avec sa preuve et une proposition ; tu choisis de le corriger dans la release, d'en faire une issue de suivi ou de l'accepter. Une passe = une session opus (5 $ au plus).</p>`}
+      ${why ? `<div class="banner small" style="margin:.6rem 0 0">Pas encore : ${why}.</div>` : ""}
+      <div class="form"><textarea data-draft="${esc(nk)}" placeholder="Sur quoi insister (facultatif) : « la dette du module sharing », « la cohérence mobile »…"></textarea>
+        <div><button class="primary small" ${waiting || !R.integrated ? "disabled" : ""} onclick="askReview('${esc(v)}')">${r ? "Nouvelle passe" : "Lancer la revue"}</button></div></div>
+    </section>`;
+  const sum = `<section class="panel grill-sum">${relSummary(rel)}</section>`;
+  if (!r) return back + `<div class="grillpage"><div>${head}${sum}</div>${reviewConv(v)}</div>`;
+  const [vcls, vlabel] = {ready: ["ok", "Prête pour main"], "fix-first": ["bad", "À corriger d'abord"], rethink: ["bad", "À repenser"]}[r.verdict] || ["", r.verdict || ""];
+  const dims = r.dimensions || [], list = xs => (xs || []).length ? `<ul>${xs.map(x => `<li>${linkify(x, S.repo)}</li>`).join("")}</ul>` : "";
+  const overview = `<section class="panel grill-sec"><h2 class="sec">Verdict <span class="chip ${vcls}">${esc(vlabel)}</span></h2>
+      ${r.summary ? `<p>${linkify(r.summary, S.repo)}</p>` : ""}
+      <div class="dims">${REVIEW_DIMS.map(([k, l]) => { const d = dims.find(x => x && x.id === k); if (!d) return "";
+        const [c, t] = DIM_VERDICT[d.verdict] || ["", d.verdict || ""];
+        return `<div class="dim ${c}"><div><b>${esc(l)}</b> <span class="chip ${c}">${esc(t)}</span></div><div class="small">${linkify(d.summary || "", S.repo)}</div></div>`; }).join("")}</div>
+    </section>
+    ${(r.debt && ((r.debt.added || []).length || (r.debt.removed || []).length)) ? `<section class="panel grill-sec"><h2 class="sec">Dette technique</h2>
+      ${(r.debt.added || []).length ? `<div class="small muted">Ajoutée par la release</div>${list(r.debt.added)}` : ""}
+      ${(r.debt.removed || []).length ? `<div class="small muted">Retirée</div>${list(r.debt.removed)}` : ""}</section>` : ""}`;
+  const fs = (r.findings || []).filter(f => f && f.id), all = opened["review-all-" + v];
+  const settled = f => f.status === "resolved" || ans[f.id];
+  const shown = fs.filter(f => all || !settled(f) || choice[`rf-${v}-${f.id}`]), nset = fs.filter(settled).length;
+  const groups = Object.entries(SEVERITY).map(([k, [, , l]]) => { const items = shown.filter(f => f.severity === k);
+    return items.length ? `<h3 class="gq-theme">${esc(l)} <span class="muted">${fs.filter(f => f.severity === k && settled(f)).length}/${fs.filter(f => f.severity === k).length}</span></h3>${items.map(f => findingCard(v, f, ans[f.id])).join("")}` : ""; }).join("");
+  const findings = `<section class="grill-qs"><h2 class="sec">Constats <span class="chip ${nset === fs.length ? "ok" : "acc"}">${nset}/${fs.length} tranchés</span>
+      ${nset ? `<button class="small" onclick="opened['review-all-${esc(v)}']=${all ? 0 : 1};render()">${all ? "masquer les tranchés" : nset > 1 ? `voir aussi les ${nset} tranchés` : "voir aussi le tranché"}</button>` : ""}</h2>
+      ${groups || `<div class="empty">${fs.length ? "Tout est tranché." : "Aucun constat."}</div>`}</section>`;
+  const extra = [(r.checked || []).length && `<details class="small grill-src" data-open="rv-ok-${esc(v)}" ${opened["rv-ok-" + v] ? "open" : ""}><summary class="muted">Vérifié et correct (${r.checked.length})</summary>${list(r.checked)}</details>`,
+    (r.metrics || []).length && `<details class="small grill-src" data-open="rv-m-${esc(v)}" ${opened["rv-m-" + v] ? "open" : ""}><summary class="muted">Mesures (${r.metrics.length})</summary>${list(r.metrics)}</details>`,
+    (r.sources || []).length && `<details class="small grill-src" data-open="rv-src-${esc(v)}" ${opened["rv-src-" + v] ? "open" : ""}><summary class="muted">Sources lues (${r.sources.length})</summary><div class="links">${r.sources.map(grillSource).join("")}</div></details>`]
+    .filter(Boolean).join("");
+  return back + `<div class="grillpage"><div>${head}${overview}${findings}${extra}</div>${reviewConv(v)}</div>`;
+}
+function reviewConv(v) {
+  return `<section class="panel convo grill-conv">${convPanel("review-" + v, {title: "Conversation de la revue",
+    placeholder: "Conteste un constat, demande une précision… (Ctrl+Entrée)",
+    empty: "Tes choix sur les constats arrivent ici : le gouverneur ouvre les issues, lance les corrections et te dit où elles en sont."})}</section>`;
 }
 
 // ------------------------------------------------------------- decisions
@@ -1240,7 +1531,7 @@ function sendBudget() {
 
 // ------------------------------------------------------------- clickable cards
 
-const emblem = (id, cls = "") => `<img class="emb ${cls}" src="${id === "governor" ? "/logo.png" : `/departments/${esc(id)}.png`}" alt="" onerror="this.remove()">`;
+const emblem = (id, cls = "") => `<img class="emb ${cls}" src="${id === "governor" ? "/logo.png" : id === "director" ? "/director.png" : `/departments/${esc(id)}.png`}" alt="" onerror="this.remove()">`;
 function findPR(n) { for (const r of S.releases || []) { const p = r.prs.find(x => x.number === n); if (p) return [p, r]; } return [null, null]; }
 function findIssue(n) { for (const r of S.releases || []) { const i = r.issues.find(x => x.number === n); if (i) return [i, r]; } return [null, null]; }
 // A click on a card opens its detail + private thread, unless it hit a control.
@@ -1354,6 +1645,7 @@ function convPanel(subj, o = {}) {
     m.who === "director" && !m.handled && `<span class="chip warn">${working ? "en lecture" : "en file"}</span>`,
     main && m.who === "guildery" && !m.handled && `<span class="chip">pas encore posté sur Discord</span>`,
     m.ask && `<span class="chip vio">réponse à une ask</span>`, m.pr && `<span class="chip vio">PR #${esc(m.pr)}</span>`,
+    m.grill && `<span class="chip vio">grill · ${esc(m.question)}</span>`, m.review && `<span class="chip vio">revue · ${esc(m.finding)}</span>`,
     m.proposal && `<span class="chip vio">proposition ${esc(m.proposal)}</span>`].filter(Boolean).join("");
   const committee = agent === "committee";   // minutes, not a conversation: read only
   const cfg = opened["cfg-" + id], q = s => esc(JSON.stringify(s));
@@ -1382,7 +1674,7 @@ function convPanel(subj, o = {}) {
     ${warn && !(t && t.archived) ? `<div class="banner warn small" style="margin:.5rem 1rem 0">Cette conversation remplit ${pct} % du contexte de ${esc(model)} : chaque réponse relit tout l'historique, elle devient plus lente et plus chère.
       <button class="small" onclick="summarizeConv(${q(id)}, true)">📝 Résumer et archiver</button> <button class="small" onclick="newConv('${esc(subj)}');render()">＋ Nouvelle conversation</button></div>` : ""}
     <div class="chat" id="${o.chatId || "chat"}" data-conv="${esc(id)}">${msgs.map(m => { const parent = main && m.reply_to && byId[m.reply_to];
-      return `<div class="msg ${m.who}"><div class="h">${m.who !== "director" && dept ? emblem(m.from && deptOf(m.from) ? m.from : dept.id, "av") : ""}<b>${esc(author(m))}</b>${dayhm(m.at)}${tags(m)}
+      return `<div class="msg ${m.who}"><div class="h">${m.who === "director" ? emblem("director", "av") : dept ? emblem(m.from && deptOf(m.from) ? m.from : dept.id, "av") : ""}<b>${esc(author(m))}</b>${dayhm(m.at)}${tags(m)}
         ${parent ? `<span>↳ ${esc(parent.body.slice(0, 60))}…</span>` : ""}</div><div class="md">${md(m.attachments && m.attachments.length ? m.body.replace(/\n*📎 Pièces jointes[^\n]*(\n- .*)*$/, "") : m.body)}</div>${attList(m)}</div>`; }).join("")
       || `<div class="empty">${esc(o.empty || "Pose ta question.")}</div>`}
       ${waiting ? `<div class="msg"><div class="h"><span class="dot live"></span> ${working ? `${esc(nameOf(agent))} rédige…` : "reçu : la réponse démarre au prochain battement (moins d'une minute)"}</div></div>` : ""}</div>
@@ -1534,6 +1826,9 @@ function renderDeptPage(id) {
   const working = convsOf("dept-" + id).some(t => t.running);
   const asks = (S.asks.open || []).filter(a => a.raw.toLowerCase().includes("[@" + id + "]"));
   const sess = [...(S.running || []), ...(S.sessions || [])].filter(x => x.role === role).slice(0, 8);
+  // Running now: its own (scope or role); the governor also gets those no department claims.
+  const live = (S.running || []).filter(s => (s.scope || {}).dept === id || s.role === "dept-" + id
+    || id === "governor" && (s.role === "governor" || !(s.scope || {}).dept));
   const committees = (S.thread_index || []).filter(t => t.id.startsWith("committee-") &&
       (t.departments === "all" || (t.departments || "").split(",").includes(id))).map(t => t.id);
   return `<p class="small"><a href="#departments">← Départements</a></p>
@@ -1544,6 +1839,9 @@ function renderDeptPage(id) {
           <div class="small muted" style="margin-bottom:.6rem"><b>KPI</b> ${esc(d.kpi)}</div>
           ${((S.signals || {})[id] || []).map(x => `<div class="sig ${x.level || ""}"><span>${esc(x.label)}${x.detail ? ` <span class="muted small">${linkify(String(x.detail), S.repo)}</span>` : ""}</span><b>${esc(x.value)}</b></div>`).join("")
             || `<div class="empty">Pas de signal automatique : demande-lui directement.</div>`}</section>
+        <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">En cours</h2>
+          ${live.map(s => (id === "governor" && !(s.scope || {}).dept ? `<div class="small"><span class="chip warn">sans département</span></div>` : "") + liveSession(s)).join("")
+            || `<div class="empty">Aucune session en cours.</div>`}</section>
         ${id === "governor" ? "" : roadmapPanel(id)}
         <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Réglages par défaut</h2>
           <div class="convcfg small" style="background:none;border:0;padding:0">${deptDefaults(id)}</div>
@@ -1554,7 +1852,8 @@ function renderDeptPage(id) {
           ${committees.map(c => `<div class="sig"><span>${esc(c.replace("committee-", "Comité du "))}</span>${talk(c, "committee", "Comité " + c.slice(10))}</div>`).join("") || `<div class="empty">Pas encore convoqué.</div>`}
           <div style="margin-top:.5rem"><button class="small" onclick="choice.committee={'${esc(id)}':true};go('departments')">Convoquer avec ${esc(d.name)}…</button></div></section>`}
         <section class="panel" style="padding:1rem"><h2 class="sec">Ses sessions</h2>
-          ${sess.map(x => `<div class="sig"><span>${dayhm(x.started_at)} · ${esc(x.status)} ${x.thread ? "" : `<span class="chip">ops</span>`} ${x.result ? `<span class="muted small">${esc(x.result.slice(0, 90))}</span>` : ""}</span><b>${usd(x.cost_usd)}</b></div>`).join("") || `<div class="empty">Aucune pour l'instant.</div>`}</section>
+          ${sess.map(x => `<div class="sig"><span>${dayhm(x.started_at)} · ${esc(x.status)} ${x.thread ? "" : `<span class="chip">ops</span>`} ${x.result ? `<span class="muted small">${esc(x.result.slice(0, 90))}</span>` : ""}${x.status === "running" ? "" : " " + msgToggle(x)}</span><b>${usd(x.cost_usd)}</b></div>
+            ${opened["msg-" + x.id] && !x.thread && x.status !== "running" ? sessionMsg(x) : ""}`).join("") || `<div class="empty">Aucune pour l'instant.</div>`}</section>
       </div>
       <section class="panel convo">${convPanel("dept-" + id, {placeholder: `Écris à ${d.name}… (Ctrl+Entrée)`,
         empty: id === "governor" ? "Pas encore de message." : `Demande-lui ce qui compte pour ${d.name} cette semaine, ou pousse une question précise.`})}</section>
@@ -1631,7 +1930,9 @@ function render() {
   renderBar();
   const views = {releases: renderReleases, factory: renderFactory, decisions: renderDecisions, improvements: renderImprovements, departments: renderDepartments, chat: renderChat, activity: renderActivity, journal: renderJournal, demos: renderDemos};
   morph(document.getElementById("main"), (S.paused.on ? `<div class="banner bad"><b>En pause.</b> ${esc(S.paused.text)} <button class="small" onclick="togglePause()">Reprendre</button></div>` : "")
-    + (budgetOpen ? renderBudget() : "") + (tab.startsWith("dept/") ? renderDeptPage(tab.slice(5)) : tab.startsWith("demos/") ? renderDemos(tab.slice(6)) : (views[tab] || renderReleases)()) + renderDrawer() + statePanel() + renderGallery());
+    + (budgetOpen ? renderBudget() : "") + (tab.startsWith("dept/") ? renderDeptPage(tab.slice(5)) : tab.startsWith("demos/") ? renderDemos(tab.slice(6))
+      : tab.startsWith("grill/") ? renderGrill(tab.slice(6)) : tab.startsWith("review/") ? renderReview(tab.slice(7))
+      : (views[tab] || renderReleases)()) + renderDrawer() + statePanel() + renderGallery());
   document.querySelectorAll("[data-draft]").forEach(el => {
     const k = el.dataset.draft;
     const v = drafts[k] ?? "";   // a patched field may have held another draft (one conversation's composer reused for the next)

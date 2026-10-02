@@ -45,7 +45,7 @@ Move forward on the **public page that shows the hours put into making a text**
   `activation-2nd-session`. Strategy: trust & authenticity, the proof-of-human
   counterpart to the coach's "never writes for you" guarantee. Confirmed 2026-09-24.
 
-## Release v1.3.11 — set by the Director 2026-09-28
+## Release v1.3.12 (asked for v1.3.11, built in milestone 1.3.12) — set by the Director 2026-09-28
 
 ### P-2026-W40-01 — Mobile audit: horizontal scroll, Prima Lectio readability, rung-choice modal
 Three mobile UX complaints, given together as one direction (Director,

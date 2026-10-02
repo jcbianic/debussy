@@ -6,7 +6,7 @@
 # conversation (see bin/conversation). Its waiting messages sit in
 # bridge/inbox/to-<agent>/, routed there by bin/tick, which runs one turn per
 # agent at a time.
-# A turn resumes the thread's previous session (forked: --resume), so the agent
+# A turn resumes the thread's previous omp session (in place: --resume), so the agent
 # keeps what it read and said, and only gets the time, what was posted in the
 # thread since, and the new messages. The first turn of a thread, or one whose
 # transcript is gone, starts fresh: the agent's prompt, the conversation
@@ -15,7 +15,6 @@
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 . "$here/../guildery.conf"
-. "$here/lib/allow.sh"
 agent=${1:?usage: converse <agent> <thread>}; thread=${2:?usage: converse <agent> <thread>}
 roster="$GUILDERY_HOME/departments/roster.json"
 row=$(jq -c --arg id "$agent" '.departments[] | select(.id == $id)' "$roster")
@@ -26,10 +25,8 @@ mapfile -t msgs < <(grep -lx "thread: $thread" "$box"/*.md 2>/dev/null | xargs -
 
 if [ "$agent" = governor ]; then
   role=governor budget=$SESSION_BUDGET_USD persona="$GUILDERY_HOME/operating/prompts/governor.md"
-  mapfile -t rules < <(allow_governor)
 else
   role="dept-$agent" budget=$DEPT_BUDGET_USD persona="$GUILDERY_HOME/operating/prompts/department.md"
-  mapfile -t rules < <(allow_department "$agent")
 fi
 
 # Model role and effort: the Director's setting for this conversation, else his
@@ -45,12 +42,13 @@ effort=$(pick effort)
 summarize=""; grep -qx 'summarize: true' "${msgs[@]}" && summarize=1
 history=12; [ -n "$summarize" ] && history=200 && mkdir -p "$SUMMARIES"
 
-# The thread's last finished turn whose transcript is still on disk (none from
-# before the Director deleted a conversation of the same id).
+# The thread's last finished turn whose omp session file is still on disk (none
+# from before the Director deleted a conversation of the same id; a Claude Code
+# turn from before the omp cutover can't be resumed: the history below carries it).
 deleted=$(jq -r '.deleted // ""' "$settings" 2>/dev/null || true)
-prev=$(jq -r --arg t "$thread" --arg d "$deleted" 'select(.thread == $t and .status != "running" and .started_at > $d) | "\(.started_at) \(.id)"' \
-         "$SESSIONS"/*.json 2>/dev/null | sort -r | while read -r _ id; do
-         ls "$HOME"/.claude/projects/*/"$id".jsonl >/dev/null 2>&1 && { echo "$id"; break; }; done || true)
+prev=$(jq -r --arg t "$thread" --arg d "$deleted" 'select(.thread == $t and .status != "running" and .started_at > $d and .transcript != null)
+         | "\(.started_at) \(.id) \(.transcript)"' "$SESSIONS"/*.json 2>/dev/null | sort -r | while read -r _ id tr; do
+         [ -f "$tr" ] && { echo "$id"; break; }; done || true)
 
 subject=$thread; [[ $thread =~ ^(.*)-[0-9]{8}-[0-9]{6}$ ]] && subject=${BASH_REMATCH[1]}
 case $subject in
@@ -59,6 +57,8 @@ case $subject in
   pr-*) about="PR #${subject#pr-} (\`gh pr view ${subject#pr-} -R $INKLYNE_REPO\`, its review and its code)" ;;
   issue-*) about="issue #${subject#issue-} (\`gh issue view ${subject#issue-} -R $INKLYNE_REPO\`)" ;;
   release-*) about="release ${subject#release-} (branch \`release/${subject#release-}\`, its milestone and PRs)" ;;
+  grill-*) about="the grill of release ${subject#grill-} (\`bridge/grills/${subject#grill-}.json\`: the plan and the questions put to the Director; branch \`release/${subject#grill-}\`, its milestone and PRs). His answers to its questions arrive here as \`grill:\` messages" ;;
+  review-*) about="the review of release ${subject#review-} (\`bridge/release-reviews/${subject#review-}.json\`: its verdict and findings; branch \`release/${subject#review-}\`, its milestone and PRs). His triage of each finding arrives here as \`review:\` messages" ;;
   ask-*) about="the open ask \`${subject#ask-}\` of bridge/asks.md" ;;
   proposal-*) about="the improvement proposal \`${subject#proposal-}\` (memory/log/proposals/)" ;;
   *) about="\`$subject\`" ;;
@@ -110,7 +110,6 @@ prompt="$RUNTIME/converse-$agent.prompt.md"
   fi
 } > "$prompt"
 
-args=(); for r in "${rules[@]}"; do args+=(--allow "$r"); done
 # --force: the Director is waiting on this answer.
 "$here/guildery" spawn "$role" --thread "$thread" --dept "$agent" ${prev:+--resume "$prev"} --force --model "$mrole" \
-  ${effort:+--effort "$effort"} --budget "$budget" "${args[@]}" --prompt-file "$prompt"
+  ${effort:+--effort "$effort"} --budget "$budget" --prompt-file "$prompt"

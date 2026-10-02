@@ -1,20 +1,21 @@
 # Runtime — heartbeat, sessions, bridge (v0)
 
-Implements ADR 0009. Everything is bash + `claude -p`. State lives in
+Implements ADR 0009. Everything is bash + `omp -p` (since 2026-10-02, Director:
+every session runs on omp; only the Discord responder stays Claude Code, for its
+channel plugin). State lives in
 `runtime/`, which is gitignored and ephemeral. Durable conversation lives in
 `bridge/` and `memory/`.
 
 ## Pieces
 | File | Role |
 |---|---|
-| `guildery.conf` | paths, AIR model roles (`scout`→haiku, `default`→sonnet, `slow`→opus), permission mode, budgets |
+| `guildery.conf` | paths, AIR model roles (`scout`→haiku, `default`→sonnet, `slow`→opus, omp model names), budgets |
 | `bin/tick` | 15-min heartbeat. Bash gate, zero tokens when idle (see below) |
-| `bin/guildery` | control plane: `ps`, `spawn`, `stop`, `logs`, `send`, `reconcile`. Each spawn records the session's **scope** in `runtime/sessions/<id>.json`, the ledger the console reads: `items` (`pr-<n>`, `issue-<n>`, `release-<v>`, `ask-<key>`, `proposal-<id>`; from `--item`, and a `--thread`'s subject), `release` (`--release`), `dept` (`--dept`, a roster id); `--resume` inherits and adds. `bin/build`, `bin/pr-review`, `bin/converse`, `bin/brief`, `bin/tick` and `bin/compact` declare theirs; the console guesses one from the role for older records |
+| `bin/guildery` | control plane: `ps [--workers]`, `spawn`, `tell`, `stop`, `logs`, `send`, `reconcile`. A session is one `omp -p --mode json` run (`--auto-approve`); its record `runtime/sessions/<id>.json` holds omp's `session` id and `transcript` (`~/.omp/agent/sessions/*/*_<session>.jsonl`), `budget_usd` (omp has no cap: a watcher next to the run stops it past the budget, from omp's per-message cost) and `worker`: whether it is a **chantier**, decided at spawn: every session except the Guildery's upkeep (a conversation turn, `governor`, `dept-<roster id>`, `committee`, `brief-*`, `compact-*`, `improve-*`); the drive's cap and the Usine count those. `--resume` continues the same omp session in place (one record per run; refused while a run of it goes). Each spawn records the session's **scope**, the ledger the console reads: `items` (`pr-<n>`, `issue-<n>`, `release-<v>`, `ask-<key>`, `proposal-<id>`; from `--item`, and a `--thread`'s subject), `release` (`--release`), `dept` (`--dept`, a roster id); `--resume` inherits and adds. `bin/build`, `bin/pr-review`, `bin/converse`, `bin/brief`, `bin/tick` and `bin/compact` declare theirs; the console guesses one from the role for older records. Records from before the cutover are Claude Code's (no `agent`; transcript `~/.claude/projects/*/<id>.jsonl`); resuming one starts a fresh omp session from its transcript path and last result |
 | `bin/usage` | real subscription quota (weekly + 5-hour) and the weekly pace check |
 | `bin/notify` | posts to `#guildery` as the responder's bot (threaded via `reply_to:` frontmatter), notifying the Director: a reply mentions him, any other post starts with `@Director` (`ping: false` opts out); webhook fallback, then log only |
 | `bin/conversation` | conversations from `bridge/`, oldest first: `--thread <id> [N]`, `--thread <id> --since <epoch>` (what a resumed turn missed), `--current <subject>`, `--pending` (governor mail); bare = the governor's current chat |
 | `bin/converse` | `bin/converse <agent> <thread>`: one turn of a Director conversation, resuming the thread's previous session (see *Conversations*) |
-| `bin/lib/allow.sh` | pre-approved tool rules for the governor and department heads (sourced by tick and converse) |
 | `bin/review` | opens a decision batch (`*.json`) in the browser; answers land in `bridge/inbox/` (see `bridge/review/README.md`) |
 | `bin/build` | `bin/build <issue> <branch> <specialist> [--release release/<id>] [spawn opts]`: worktree on the release branch (default `RELEASE_BRANCH`; a missing one is cut from `main`) + builder session (`operating/prompts/builder.md`) |
 | `bin/pr-review` | `bin/pr-review <pr> [spawn opts]`: reviewer session in the PR's worktree, against the PR's own base; posts one "Guildery review" comment (`operating/prompts/reviewer.md`) |
@@ -81,7 +82,7 @@ Implements ADR 0009. Everything is bash + `claude -p`. State lives in
    5c. Drive (Director 2026-09-27: the governor must move releases, not only
    answer): once per `DIGEST_HOURS` slot (Paris, 13h and 21h) a `from: digest`
    mail; and every `DRIVE_EVERY_MIN` while the week is on pace (`usage check`
-   rc 0) and fewer than `DRIVE_MAX_WORKERS` build-/review- sessions run, a
+   rc 0) and fewer than `DRIVE_MAX_WORKERS` chantiers run (`guildery ps --workers`), a
    `from: drive` mail. Both carry a bash snapshot (sessions, release PRs, open
    asks, stacks, quota). State in `runtime/drive/`.
    5d. `bin/brief scan` (Director 2026-10-01): each open ask without a card
@@ -91,6 +92,31 @@ Implements ADR 0009. Everything is bash + `claude -p`. State lives in
    enough context to decide, ~250 words at most. A card it can't make
    decidable is `bounced` and mailed back to the governor. The console's
    « Pas assez clair » writes `<key>.redo` with his note: re-read next tick.
+   5e. `bin/grill scan` (Director 2026-10-02): a release grill the Director
+   asked for from the console (`bridge/grills/<x.y.z>.request`, his focus)
+   gets a griller session (`grill-<x.y.z>`, opus, high effort, $3, `--force`,
+   `operating/prompts/griller.md`, one per tick) that writes
+   `bridge/grills/<x.y.z>.json`: what the release plans, how the Guildery
+   approaches it, and 12–20 questions (later series: what his answers opened).
+   A failed spawn leaves `<x.y.z>.failed`, shown by the console. **The gate**
+   (`bin/grill gate <x.y.z>`, `bin/lib/release_steps.py`): `bin/build` refuses
+   a release until every high-stakes question has a settling answer (not
+   `later`/`dig`) that the governor has handled (its message filed in
+   `processed/`). Every release, in-flight ones included, unless the Director
+   waived it for one (`bridge/grills/<x.y.z>.waived`, his reason: 1.3.10, built
+   before the gate existed; the console shows « Grill : levé »).
+   5f. `bin/release-review scan` (Director 2026-10-02): a release review the
+   Director asked for (`bridge/release-reviews/<x.y.z>.request`; the console
+   only allows it once every PR is integrated and no milestone issue lacks a
+   PR) gets a reviewer session (`release-review-<x.y.z>`, opus, high effort,
+   $5, `--force`, `operating/prompts/release-reviewer.md`, one per tick) in
+   its own detached worktree of the release branch
+   (`<checkout>/.claude/worktrees/release-review-<x.y.z>`, moved to the new
+   head each round). It writes `bridge/release-reviews/<x.y.z>.json`: verdict,
+   seven dimensions (direction, implementation, debt, refactoring, tests,
+   risks, readiness), findings with evidence and proposal, debt added and
+   removed. A later round keeps the finding ids and marks what the commits
+   since resolved.
 6. Gate: agent mail in `runtime/mailboxes/governor/` and no `governor` session
    running (ops run or conversation turn) → the **ops run**: `guildery spawn
    governor` with `runtime/governor.prompt.md` = `governor.md` + the time,
@@ -119,7 +145,8 @@ that time, and it is ignored once the week resets past it.
 `guildery spawn` refuses to start a session when the week is ahead of pace
 (`--force` overrides, and the tick uses it for the scout governor). If the quota
 can't be read, spawn is allowed and the tick drops the governor to `scout`.
-`SESSION_BUDGET_USD` stays as a per-session runaway cap.
+`SESSION_BUDGET_USD` stays as a per-session runaway cap (`--budget`; a resume
+keeps the previous run's).
 
 ## Live stacks
 One stack per open `release/*` branch (not yet merged to `main`), so the
@@ -183,17 +210,46 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   on demand. Live stack, PR to `main`, and the asks
   that mention the release or one of its numbers. GitHub is read every 2 min
   (one GraphQL call for open PRs).
+- **Release steps** (Director 2026-10-02): each release shows its four steps
+  under its header (and atop its grill and review pages): *Grill* (à faire,
+  N questions à fort enjeu, passé), *Construction* (integrated PRs, issues
+  blocked by the grill), *Revue* (à lancer once integrated, verdict, standing
+  blockers, « la branche a bougé »), *Livraison* (the PR to `main`).
+- **Grill** (`#grill/<x.y.z>`, step 1): the release's plan
+  put to the Director as questions (Director 2026-10-02). « Préparer le grill »
+  (then « Nouvelle série de questions », with an optional focus) writes
+  `bridge/grills/<x.y.z>.request` for `bin/grill`. The page shows what is
+  planned (goal, scope per issue, out of scope), how the Guildery goes about it
+  (steps, assumptions, risks), then the questions by theme (portée, approche,
+  décisions produit, ordre, risques, qualité, ta revue, après), each with its
+  context, the Guildery's approach and recommended answer; the grill is
+  flagged once the release gains numbers it didn't read. An answer (an option,
+  D'accord, Autrement…, À creuser, Plus tard) is a message with `grill:` +
+  `question:` + `answer:` in the grill's conversation (`grill-<x.y.z>`,
+  console only, beside the questions), where the governor applies it and
+  replies; the next series reads the answers. A banner says whether building
+  is open or what the gate waits on.
+- **Revue** (`#review/<x.y.z>`, step 3): « Lancer la revue » (then « Nouvelle
+  passe », optional note) writes `bridge/release-reviews/<x.y.z>.request` for
+  `bin/release-review`; refused while a PR is open or a milestone issue has
+  none. The page shows the reviewed range, the verdict, the seven dimensions,
+  debt added and removed, then the findings by severity, each with evidence,
+  proposal and recommendation; « Corriger dans la release », « Issue de
+  suivi », « Accepter », « À creuser » send a message with `review:` +
+  `finding:` + `answer:` in the review's conversation (`review-<x.y.z>`,
+  beside), where the governor opens the issues and starts the fixes. What
+  was checked and found fine, the measures and the sources fold below.
 - **Usine** (`bin/lib/factory.py`, `bridge/console/factory.js`): why nothing
-  moves. Every live Claude Code process on the host, from Claude Code's own
-  registry `~/.claude/sessions/<pid>.json`, and every live omp process (no
-  registry: found in `/proc`, its transcript is the session file it holds open
-  under `~/.omp/agent/sessions/`); one not in `runtime/sessions/` is
-  marked *hors gouvernance* (no budget, no registry). A Guildery one shows its
-  scope: the item it works on (opens the card's drawer), its release and
-  department. Each one shows its last
-  step from its transcript (`~/.claude/projects/*/<id>.jsonl` or
-  `~/.omp/agent/sessions/*/*_<id>.jsonl`), the full thread on demand
-  (`/api/session?id=`), its `claude --resume` / `omp --resume` line, a pulsing
+  moves. *Chantiers* (records with `worker`) first, then every other live
+  process on the host: Claude Code ones from Claude Code's own registry
+  `~/.claude/sessions/<pid>.json`, omp ones (no registry: found in `/proc`, its
+  transcript is the session file it holds open under `~/.omp/agent/sessions/`;
+  matched to the running record with that `session`); one not in
+  `runtime/sessions/` is marked *hors gouvernance* (no budget, no registry). A
+  Guildery one shows its scope: the item it works on (opens the card's
+  drawer), its release and department. Each one shows its last step from its
+  transcript, the full thread on demand (`/api/session?id=`, a record id or a
+  session id), its `omp --resume` / `claude --resume` line, a pulsing
   *au travail* chip while the model owes the next step (last step a tool call,
   tool result or prompt, transcript moved in the last 10 min) or *en attente*
   once it answered, and a flag
@@ -213,6 +269,18 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   Recadrer / Fermer).
 - **Conversation**: the governor's main chat, the same as Discord (see below).
 - **Activité**: running and recent sessions with cost, the event log, tick.log.
+- **Écrire à une session** (Director 2026-10-02): every Guildery session that is
+  not a conversation turn has a box, live (Usine, card drawers, department
+  pages) or finished (« écrire » on its row). `POST /api/session/message` runs
+  `guildery tell <id> -- <text>`: with no run of that omp session going, it is
+  resumed now with the message; while one goes, the message waits in
+  `runtime/tell/<session>/` (chip « N message(s) en attente ») and the run's end
+  (or `reconcile` finding it lost) resumes it with everything waiting, oldest
+  first; delivered ones move to `sent/`. A stopped session keeps its messages
+  until the next one. A conversation turn is answered in its conversation.
+- **Départements** (one page each): *En cours*, its running sessions (scope
+  `dept`, or its head's turns; the governor's page also lists running ones
+  with no department, flagged « sans département »), with the same card and box.
 - **Journal**: weekly retros, nightly reviews, the governor's journal.
 - **Démos**: `bridge/review/` served in place (no temporary link needed). A
   click on a capture or video (here or in a card's drawer) opens the gallery
@@ -226,7 +294,9 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
 
 **The page never acts.** Every click is written to `bridge/inbox/` as a Director
 message (`via: console`, plus `ask:`/`answer:`, `pr:`/`verdict:`,
-`proposal:`/`answer:` or `release:` in the frontmatter) and wakes the tick; the
+`proposal:`/`answer:`, `grill:`/`question:`/`answer:`, `review:`/`finding:`/`answer:`
+or `release:` in the
+frontmatter) and wakes the tick; the
 governor applies it with a trace (`governor.md` § *Answers from the console*).
 The only direct write is `operating/PAUSE` (the kill-switch). Updates are pushed
 (server-sent events) a second or two after any file changes, only when the state
@@ -243,8 +313,8 @@ in `departments/roster.json`), a release, a card (💬 on a PR, issue, ask,
 proposal). A **subject** (`dept-<id>`, `pr-<n>`, `release-<x.y.z>`, …) holds any
 number of conversations: thread `<subject>` (the first; messages from before
 threads existed are `dept-governor`) and `<subject>-<YYYYmmdd-HHMMSS>`.
-- **Resumed sessions.** `bin/converse` resumes the thread's previous session
-  (`guildery spawn --resume`, forked) when its transcript still exists: the
+- **Resumed sessions.** `bin/converse` resumes the thread's previous omp session
+  (`guildery spawn --resume`, in place) when its session file still exists: the
   agent keeps what it read and said, and the turn only adds the time, what was
   posted in the thread since (`conversation --since`) and the new messages. A
   first turn starts from the agent's prompt (`governor.md` or `department.md` +
@@ -272,7 +342,7 @@ threads existed are `dept-governor`) and `<subject>-<YYYYmmdd-HHMMSS>`.
 - **Department defaults** (department page, *Réglages par défaut*): model and
   effort for all of a department's conversations not set on their own, in
   `bridge/conversations/defaults.json` (`{<id>: {model, effort}}`). Order:
-  conversation, then department, then `guildery.conf` (sonnet, Claude Code's
+  conversation, then department, then `guildery.conf` (sonnet, omp's
   effort). The governor's default also applies to its card and release
   conversations and to its ops runs (still scout when ahead of pace). A head's
   turn keeps its `DEPT_BUDGET_USD` cap whatever the model.
@@ -373,9 +443,10 @@ are relayed to the Director's Discord DM. Its prompt is read at startup:
 ```bash
 bin/usage                                  # week used vs allowed, 5h window
 bin/guildery ps -a                         # what ran / is running, with cost
-bin/guildery spawn tech --model slow --cwd "$INKLYNE_DIR" --agent backend-lead -- "…"
+bin/guildery spawn fix-journey-split --dept tech --release 1.4.0 --model slow --cwd "$INKLYNE_DIR" -- "…"
 bin/guildery stop 575b                     # id prefix is enough
-bin/guildery spawn build-1903 --resume 8cea57ea -- "follow-up for the builder"   # forks it, same cwd/model
+bin/guildery spawn build-1903 --resume 8cea57ea -- "follow-up for the builder"   # same omp session, cwd, model
+bin/guildery tell 8cea57ea -- "…"           # the Director's way in: now, or when its run ends
 bin/build 1904 1904-feat-margin-current-worklist backend-dev --model slow --budget 12
 bin/pr-review 1906 --model slow --budget 4
 bin/guildery logs 575b
@@ -435,6 +506,6 @@ systemctl --user list-timers guildery-tick.timer
   Fix: `systemctl --user restart guildery-responder.service`. The boot-time
   case (DNS not up yet: user units cannot wait on `network-online.target`) is
   handled by `bin/responder`, which waits for `discord.com` to resolve.
-- Governor replies reach Discord when the governor ends (claude -p start + one
+- Governor replies reach Discord when the governor ends (omp -p start + one
   run, usually 1–2 min). The responder's own `status` replies are not persisted,
   so the governor does not see them in the conversation.

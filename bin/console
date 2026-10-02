@@ -9,7 +9,9 @@ A view on the state the Guildery keeps in files, never a second source of
 truth. Releases first: each open release/* branch with its milestone issues,
 its PRs and where each one is in the pipeline (building → Guildery review →
 fixes → ready for the Director → in the release), its live stack and the asks
-that mention it. Then decisions (asks, weekly improvement proposals), the
+that mention it, and its two steps: the grill at the beginning (the plan put
+to the Director as questions, bin/grill) and the review once everything is
+integrated (bin/release-review). Then decisions (asks, weekly improvement proposals), the
 conversation, activity (sessions, event log) and the journals.
 
 The page never acts. Every answer (a message, an ask answer, a verdict on a PR,
@@ -47,6 +49,7 @@ HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
 import factory as FACTORY   # noqa: E402  (the Usine tab: bin/lib/factory.py)
 from asks import BRIEFS, parse_asks, read_brief   # noqa: E402  (bridge/asks.md, bridge/briefs/)
+import release_steps as RS   # noqa: E402  (the grill and the review of a release, bin/lib/release_steps.py)
 PARIS = ZoneInfo("Europe/Paris")
 
 
@@ -58,7 +61,7 @@ def conf(*names: str) -> dict:
 
 C = conf("INKLYNE_REPO", "INKLYNE_DIR", "RELEASE_BRANCH", "STACK_BIND", "STACK_HOST", "STACK_PORTAL_PORT",
          "CONSOLE_BIND", "CONSOLE_PORT", "DRIVE_MAX_WORKERS", "WEEKLY_HARD_PCT", "PR_MAX_TOTAL_LOC",
-         "MODEL_default", "CONTEXT_WARN_PCT")
+         "MODEL_scout", "MODEL_default", "MODEL_slow", "CONTEXT_WARN_PCT")
 REPO = C["INKLYNE_REPO"]
 RUNTIME = HOME / "runtime"
 INBOX, OUTBOX = HOME / "bridge/inbox", HOME / "bridge/outbox"
@@ -66,9 +69,10 @@ MAIL = RUNTIME / "mailboxes/governor"
 CONVERSATIONS = HOME / "bridge/conversations"   # per conversation: model, effort, archived (guildery.conf)
 SUMMARIES = HOME / "memory/log/conversations"
 DEPT_DEFAULTS = CONVERSATIONS / "defaults.json"   # {<dept id>: {model, effort}}: defaults of its conversations
-MODELS = {"scout": "haiku", "default": "sonnet", "slow": "opus"}   # AIR roles, guildery.conf MODEL_*
+MODELS = {r: C[f"MODEL_{r}"] for r in ("scout", "default", "slow")}   # AIR roles → model ids (guildery.conf)
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 SESSIONS = RUNTIME / "sessions"
+TELL = RUNTIME / "tell"   # the Director's messages to a running session (bin/guildery tell)
 PAUSE = HOME / "operating/PAUSE"
 BUDGET = HOME / "operating/budget.json"   # read by guildery.conf: the same numbers for every script
 LOG = HOME / "memory/log"
@@ -248,6 +252,8 @@ def messages() -> list[dict]:
                     "via": meta.get("via", "discord" if who == "director" else ""),
                     "message_id": meta.get("message_id", ""), "reply_to": meta.get("reply_to", ""),
                     "ask": meta.get("ask", ""), "pr": meta.get("pr", ""), "verdict": meta.get("verdict", ""),
+                    "grill": meta.get("grill", ""), "question": meta.get("question", ""),
+                    "review": meta.get("review", ""), "finding": meta.get("finding", ""),
                     "proposal": meta.get("proposal", ""), "answer": meta.get("answer", ""),
                     "release": meta.get("release", ""), "thread": meta.get("thread", "") or "dept-governor",
                     "channel": meta.get("channel", ""), "to": meta.get("to", ""), "from": meta.get("from", ""),
@@ -338,16 +344,25 @@ def scope_of(s: dict) -> dict:
 
 
 def sessions() -> list[dict]:
+    """bin/guildery's records, newest first. queued: the Director's messages
+    bin/guildery tell holds for the session until its running turn ends
+    (runtime/tell/<omp session id, or a legacy record's id>/*.md)."""
+    queued = {}
+    if TELL.is_dir():
+        queued = {d.name: sum(1 for _ in d.glob("*.md")) for d in TELL.iterdir() if d.is_dir()}
     rows = []
     for f in SESSIONS.glob("*.json"):
         try:
             s = json.loads(f.read_text())
         except (OSError, ValueError):
             continue
+        key = s.get("session") if s.get("agent") else s.get("id")
         rows.append({k: s.get(k) for k in ("id", "role", "status", "model", "model_id", "cost_usd", "turns",
                                            "started_at", "ended_at", "cwd", "resumed_from", "thread",
-                                           "context_tokens", "context_window", "effort")}
-                    | {"result": (s.get("result") or "")[:700], "scope": scope_of(s)})
+                                           "context_tokens", "context_window", "effort", "title",
+                                           "agent", "session", "transcript", "budget_usd")}
+                    | {"result": (s.get("result") or "")[:700], "scope": scope_of(s), "worker": bool(s.get("worker")),
+                       "queued": queued.get(key, 0) if key else 0})
     rows.sort(key=lambda s: s.get("started_at") or "", reverse=True)
     return rows
 
@@ -364,7 +379,7 @@ def ledger(sess: list[dict], per_item: int = 20) -> dict:
             m = re.match(r"(?:pr|issue)-(\d+)$", item)
             rows = out.setdefault(f"#{m[1]}" if m else item, [])
             if len(rows) < per_item:
-                rows.append({k: s.get(k) for k in ("id", "role", "status", "model", "cost_usd", "started_at", "ended_at", "thread", "cwd", "scope")})
+                rows.append({k: s.get(k) for k in ("id", "role", "status", "model", "cost_usd", "started_at", "ended_at", "thread", "cwd", "scope", "queued")})
     return out
 
 
@@ -634,10 +649,15 @@ def open_release_prs() -> list[dict]:
 def fetch_releases(open_prs: list[dict]):
     """Open release branches, their milestone issues and PRs (open + merged)."""
     refs = gh("api", f"repos/{REPO}/git/matching-refs/heads/release/")
-    branches = [r["ref"].removeprefix("refs/heads/") for r in refs or []]
+    heads = {r["ref"].removeprefix("refs/heads/"): (r.get("object") or {}).get("sha", "") for r in refs or []}
+    branches = list(heads)
     done_prs = gh("pr", "list", "-R", REPO, "--state", "merged", "--limit", "120", "--json",
                   "number,title,baseRefName,headRefName,url,additions,deletions,mergedAt,closingIssuesReferences,body")
     milestones = gh("api", f"repos/{REPO}/milestones?state=all&per_page=100&sort=due_on&direction=desc")
+    try:
+        moves = json.loads((HOME / "operating/release-moves.json").read_text()).get("prs", {})
+    except (OSError, ValueError):
+        moves = {}
     releases = []
     for br in branches:
         ver = br.removeprefix("release/")
@@ -669,11 +689,11 @@ def fetch_releases(open_prs: list[dict]):
                         "ci": "failing" if failing else "pending" if pending else "ok" if checks else "none",
                         "ci_failing": failing[:4], "state": "OPEN"})
         for p in done_prs:
-            if p["baseRefName"] == br:
+            if moves.get(str(p["number"]), p["baseRefName"]) == br:
                 prs.append({"number": p["number"], "title": p["title"], "url": p["url"], "head": p["headRefName"],
                             "additions": p["additions"], "deletions": p["deletions"], "merged": p["mergedAt"],
                             "issues": linked_issues(p), "state": "MERGED"})
-        releases.append({"branch": br, "version": ver, "milestone": ms and {
+        releases.append({"branch": br, "version": ver, "head": heads[br], "milestone": ms and {
             "title": ms["title"], "url": ms["html_url"], "open": ms["open_issues"], "closed": ms["closed_issues"],
             "due": ms.get("due_on")}, "issues": issues, "prs": prs,
             "to_main": to_main and {"number": to_main["number"], "url": to_main["url"], "title": to_main["title"]}})
@@ -742,6 +762,165 @@ def refresh_pace():
     CACHE["pace"] = out.stdout.strip()
 
 
+# ---------------------------------------------------------------- release summaries
+
+# « Ce que ça change pour l'utilisateur », one per release, written by the scout
+# model from the milestone's issues (with their L2 trace) and PRs. Stored with
+# the release: {<version>: {text, generated_at, fingerprint, attempted_at, error}}.
+# A change of the milestone's content (fingerprint) regenerates it on its own,
+# under pacing; the Régénérer button skips the pacing. Never on the render path.
+RELSUM = HOME / "operating/release-summaries.json"
+RELSUM_EVERY_S = 3600       # at most one automatic attempt per release and hour
+RELSUM_LOCK, RELSUM_BUSY = threading.Lock(), set()   # one model call at a time; versions in flight
+
+
+def relsum_load() -> dict:
+    try:
+        return json.loads(read(RELSUM)).get("releases", {})
+    except (ValueError, AttributeError):
+        return {}
+
+
+def relsum_save(version: str, entry: dict):
+    with RELSUM_LOCK:
+        cur = relsum_load()
+        cur[version] = cur.get(version, {}) | entry
+        tmp = RELSUM.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"_doc": "Release summaries written by bin/console (scout model). Fingerprint = "
+                                   "the milestone's issues and PRs (number, title, state).", "releases": cur},
+                                  ensure_ascii=False, indent=1))
+        os.replace(tmp, RELSUM)
+
+
+def relsum_fingerprint(rel: dict) -> str:
+    items = sorted([("i", i["number"], i["title"], i["state"]) for i in rel["issues"]]
+                   + [("p", p["number"], p["title"], p["state"]) for p in rel["prs"]])
+    return hashlib.sha1(json.dumps(items, ensure_ascii=False).encode()).hexdigest()[:16]
+
+
+def relsum_view(rel: dict) -> dict:
+    e = relsum_load().get(rel["version"], {})
+    return {"text": e.get("text", ""), "generated_at": e.get("generated_at"), "error": e.get("error", ""),
+            "stale": bool(e.get("text")) and e.get("fingerprint") != relsum_fingerprint(rel),
+            "busy": rel["version"] in RELSUM_BUSY}
+
+
+def relsum_prompt(rel: dict) -> str:
+    bodies = {}
+    if rel["milestone"]:
+        try:
+            for i in gh("issue", "list", "-R", REPO, "--milestone", rel["milestone"]["title"], "--state", "all",
+                        "--limit", "100", "--json", "number,body"):
+                m = re.search(r"Trace:.*", i.get("body") or "", re.S)   # the L2 trace the shaper writes
+                bodies[i["number"]] = re.sub(r"\s+", " ", m.group(0)).strip()[:500] if m else ""
+        except Exception:
+            pass   # titles alone still make a summary
+    lines = [f"- {i['title']} ({'terminé' if i['state'] == 'CLOSED' else 'en cours'}) {bodies.get(i['number'], '')}".rstrip()
+             for i in rel["issues"]]
+    known = {i["number"] for i in rel["issues"]}
+    lines += [f"- {p['title']}" for p in rel["prs"] if not known & set(p.get("issues") or [])]
+    return ("Tu rédiges, pour la version %s de l'application d'écriture, le résumé « ce que ça change pour "
+            "l'utilisateur ». Le lecteur est une personne qui écrit : pas de jargon technique.\n"
+            "Règles : 3 à 5 phrases, en français, un seul paragraphe de texte brut (ni liste, ni titre, ni markdown), "
+            "AUCUN numéro d'issue, de PR ou de ticket, aucun nom de branche. Dis ce que la personne pourra faire "
+            "de nouveau ou de mieux, pas ce qui a été codé. Ignore les travaux purement internes sans effet visible. "
+            "Réponds par le résumé seul.\n\nTravaux de la release :\n%s") % (rel["version"], "\n".join(lines)[:12000])
+
+
+def relsum_generate(version: str):
+    """Writes the summary of one release now (blocking: run it in a thread)."""
+    rel = next((r for r in CACHE["gh"] or [] if r["version"] == version), None)
+    if not rel or version in RELSUM_BUSY:
+        return
+    RELSUM_BUSY.add(version)
+    STATE.bump()
+    fp, entry = relsum_fingerprint(rel), {"attempted_at": now_iso()}
+    try:
+        out = subprocess.run(["omp", "-p", "--mode", "json", "--model", MODELS["scout"], "--no-tools", "--no-session", "--no-title"],
+                             input=relsum_prompt(rel), capture_output=True, text=True, timeout=180, cwd=HOME)
+        # JSON lines: the answer is the last assistant message_end.
+        msg = {}
+        for line in out.stdout.splitlines():
+            try:
+                e = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(e, dict) and e.get("type") == "message_end" and (e.get("message") or {}).get("role") == "assistant":
+                msg = e["message"]
+        text = " ".join(c.get("text") or "" for c in msg.get("content") or [] if isinstance(c, dict) and c.get("type") == "text")
+        text = re.sub(r"\s*\n\s*", " ", text).strip()
+        if out.returncode or msg.get("stopReason") == "error" or not text:
+            raise RuntimeError(one_line(msg.get("errorMessage") or text or out.stderr, 200) or "pas de réponse du modèle")
+        entry |= {"text": text, "generated_at": now_iso(), "fingerprint": fp, "error": ""}
+    except Exception as e:
+        entry["error"] = one_line(e, 200)   # the previous text, if any, stays
+    finally:
+        relsum_save(version, entry)
+        RELSUM_BUSY.discard(version)
+        STATE.bump()
+
+
+def relsum_auto():
+    """Regenerates the summaries whose milestone changed, when the pace allows:
+    not in frugal mode, not paused, not ahead of the weekly pace (burn lifts that),
+    one attempt per release and hour, one release per call."""
+    b = budget()
+    burn = bool(b and b["active"] and b["mode"] == "burn")
+    if (b and b["active"] and b["mode"] == "frugal") or PAUSE.exists():
+        return
+    if not burn and subprocess.run([str(HOME / "bin/usage"), "check"], capture_output=True).returncode != 0:
+        return
+    saved = relsum_load()
+    for rel in CACHE["gh"] or []:
+        e = saved.get(rel["version"], {})
+        tried = parse_ts(e.get("attempted_at", ""))
+        if e.get("fingerprint") == relsum_fingerprint(rel) or rel["version"] in RELSUM_BUSY or not (rel["issues"] or rel["prs"]):
+            continue
+        if tried and (datetime.now(PARIS) - tried).total_seconds() < RELSUM_EVERY_S:
+            continue
+        relsum_generate(rel["version"])
+        return
+
+
+# ---------------------------------------------------------------- release steps
+
+# The two steps of a release (bin/lib/release_steps.py). The grill, at the
+# beginning: the Guildery's plan put to the Director as questions
+# (bridge/grills/<x.y.z>.json, bin/grill); `gate` says whether bin/build may
+# build on the release; `uncovered`: its numbers the grill didn't read (the
+# milestone moved since). The review, once every PR is integrated
+# (bridge/release-reviews/<x.y.z>.json, bin/release-review); `stale`: the branch
+# moved past the head it reviewed. Answers are messages with `grill:` +
+# `question:` / `review:` + `finding:`, the latest per item counts.
+def step_files(d: Path, version: str) -> dict:
+    req = d / f"{version}.request"
+    return {"requested": read(req).strip() if req.exists() else None, "failed": read(d / f"{version}.failed").strip()}
+
+
+def grill_view(rel: dict, msgs: list[dict]) -> dict:
+    v = rel["version"]
+    g = RS.read_doc(RS.GRILLS, v, "questions")
+    ans = RS.answers(msgs, "grill", v, "question")
+    nums = {i["number"] for i in rel["issues"]} | {p["number"] for p in rel["prs"]}
+    covers = {int(x) for x in (g or {}).get("covers") or [] if str(x).isdigit()}
+    return {"doc": g, "answers": ans, "gate": RS.grill_gate(g, ans, RS.grill_waiver(v)),
+            "uncovered": sorted(nums - covers) if g else []} | step_files(RS.GRILLS, v)
+
+
+def review_view(rel: dict, msgs: list[dict]) -> dict:
+    v = rel["version"]
+    doc = RS.read_doc(RS.REVIEWS, v, "findings")
+    seen = str(((doc or {}).get("reviewed") or {}).get("head") or "")
+    head = rel.get("head") or ""
+    covered = {n for p in rel["prs"] for n in p.get("issues") or []}
+    open_prs = [p["number"] for p in rel["prs"] if p["state"] == "OPEN"]
+    todo = [i["number"] for i in rel["issues"] if i["state"] == "OPEN" and i["number"] not in covered]
+    return {"doc": doc, "answers": RS.answers(msgs, "review", v, "finding"),
+            "stale": bool(doc and head and len(seen) >= 7 and not head.startswith(seen)),
+            "integrated": bool(rel["prs"]) and not open_prs and not todo, "open_prs": open_prs, "todo": todo} \
+        | step_files(RS.REVIEWS, v)
+
+
 # ---------------------------------------------------------------- state + push
 
 def watched_signature(include_events: bool) -> str:
@@ -749,11 +928,12 @@ def watched_signature(include_events: bool) -> str:
     paths = [HOME / "bridge/asks.md", PAUSE, BUDGET, RUNTIME / "usage.json", RUNTIME / "logs/tick.log",
              RUNTIME / "drive/state.json", RUNTIME / "drive/verdict.json"]
     dirs = [INBOX, INBOX / "processed", OUTBOX, OUTBOX / "sent", MAIL, SESSIONS, LOG / "proposals",
-            LOG / "daily", LOG / "weekly", HOME / "memory/journal", BRIEFS, HOME / "bridge/review", CONVERSATIONS, SUMMARIES]
-    dirs += list((RUNTIME / "stacks").glob("*")) + list(INBOX.glob("to-*"))
+            LOG / "daily", LOG / "weekly", HOME / "memory/journal", BRIEFS, HOME / "bridge/review", CONVERSATIONS, SUMMARIES,
+            RS.GRILLS, RS.REVIEWS]
+    dirs += list((RUNTIME / "stacks").glob("*")) + list(INBOX.glob("to-*")) + [TELL] + list(TELL.glob("*"))
     if include_events:
         dirs.append(LOG / "events")
-        # Live Claude processes and what they do (Usine tab): a new process at
+        # Live Claude Code and omp processes and what they do (Usine tab): a new process at
         # once, a transcript that grows at most every 15 s (not an observe event).
         dirs.append(FACTORY.CLAUDE / "sessions")
         for tr in FACTORY.watched():
@@ -827,7 +1007,10 @@ def build_state() -> dict:
         "models": MODELS, "efforts": EFFORTS,
         "roster": roster(), "signals": signals(CACHE["gh"], sess, ev, asks, stks, q),
         "running_roles": [s["role"] for s in running], "asks": asks, "verdicts": verdicts, "proposals": proposals(msgs),
-        "releases": CACHE["gh"], "gh_at": CACHE["gh_at"] and iso(CACHE["gh_at"]), "gh_error": CACHE["gh_error"],
+        "releases": [r | {"summary": relsum_view(r), "grill": grill_view(r, msgs), "review": review_view(r, msgs)}
+                     for r in CACHE["gh"] or []]
+                    if CACHE["gh"] is not None else None,
+        "gh_at": CACHE["gh_at"] and iso(CACHE["gh_at"]), "gh_error": CACHE["gh_error"],
         "roadmap": CACHE["roadmap"], "roadmap_error": CACHE["roadmap_error"],
         "stacks": stks,
         "portal": f"http://{lan_host()}:{C['STACK_PORTAL_PORT']}/?t={read(RUNTIME / 'stacks/portal.token').strip()}"
@@ -875,7 +1058,7 @@ def watcher():
     """Polls file signatures; a change rebuilds the state for every page, and
     (debounced) records the change in the event log (bin/observe --no-gh)."""
     sig_state = sig_events = ""
-    last_observe = last_gh = last_pace = 0.0
+    last_observe = last_gh = last_pace = last_sum = 0.0
     pending_observe = False
     while True:
         s1, s2 = watched_signature(False), watched_signature(True)
@@ -892,6 +1075,9 @@ def watcher():
         if t - last_gh > 120:
             last_gh = t
             threading.Thread(target=refresh_gh, daemon=True).start()
+        if t - last_gh < 60 and t - last_sum > 60:   # right after a GitHub read
+            last_sum = t
+            threading.Thread(target=relsum_auto, daemon=True).start()
         if t - last_pace > 300:
             last_pace = t
             threading.Thread(target=lambda: (refresh_pace(), STATE.bump()), daemon=True).start()
@@ -1268,6 +1454,134 @@ def act(path: str, d: dict) -> dict:
         STATE.bump()
         return {"ok": True}
 
+    if path == "/api/release-summary":
+        version = one_line(d.get("version"), 40)
+        if not any(r["version"] == version for r in CACHE["gh"] or []):
+            raise ValueError("release inconnue")
+        if version not in RELSUM_BUSY:
+            threading.Thread(target=relsum_generate, args=(version,), daemon=True).start()
+        return {"ok": True}
+
+    if path in ("/api/grill", "/api/review"):
+        # A new grill series or review round: a request file (his note) that the
+        # next tick's bin/grill or bin/release-review turns into a session; the
+        # page acts on nothing.
+        version = one_line(d.get("version"), 40)
+        rel = next((r for r in CACHE["gh"] or [] if r["version"] == version), None)
+        if not rel:
+            raise ValueError("release inconnue")
+        grill = path == "/api/grill"
+        folder, role = (RS.GRILLS, f"grill-{version}") if grill else (RS.REVIEWS, f"release-review-{version}")
+        if any(s["role"] == role and s["status"] == "running" for s in sessions()):
+            raise ValueError("déjà en préparation")
+        if not grill and not review_view(rel, [])["integrated"]:
+            raise ValueError("la release n'est pas entièrement intégrée (PRs ouvertes ou issues sans PR)")
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / f"{version}.failed").unlink(missing_ok=True)
+        (folder / f"{version}.request").write_text(clean(d.get("note"), 2000) + "\n")
+        wake()
+        STATE.bump()
+        return {"ok": True}
+
+    if path == "/api/grill/answer":
+        # His answer to one grill question, in the grill's own conversation: the
+        # governor applies it to the release's plan and replies there.
+        version, qid = one_line(d.get("version"), 40), one_line(d.get("question"), 20)
+        if not re.fullmatch(r"[\w.\-]{1,40}", version):
+            raise ValueError("release inconnue")
+        q = next((x for x in (RS.read_doc(RS.GRILLS, version, "questions") or {}).get("questions", [])
+                  if isinstance(x, dict) and x.get("id") == qid), None)
+        if not q:
+            raise ValueError("question introuvable (le grill a changé ?)")
+        choice, note = one_line(d.get("choice"), 20), clean(d.get("note"), 3000)
+        opts = {o.get("key"): o for o in q.get("options") or [] if isinstance(o, dict) and o.get("key")}
+        rec = q.get("recommendation") if isinstance(q.get("recommendation"), dict) else {}
+        apply = "Applique-la au plan de la release, puis dis-moi dans ce fil ce que tu as changé."
+        if choice in opts:
+            line, tail = f"**{choice}** — {one_line(opts[choice].get('label'), 300)}", apply
+        elif choice == "agree":
+            line, tail = "**D'accord** avec la recommandation de la Guildery.", apply
+        elif choice == "other":
+            if not note:
+                raise ValueError("une note est requise pour répondre autrement")
+            line, tail = "**Autrement** : ma note remplace l'approche de la Guildery.", apply
+        elif choice == "dig":
+            line, tail = "**À creuser.**", "Explique-moi d'abord, depuis les sources, dans ce fil. Ne change rien au plan tant que je n'ai pas tranché."
+        elif choice == "later":
+            line, tail = "**Plus tard** : laisse ce point ouvert.", "Ne change rien au plan."
+        else:
+            raise ValueError("choix inconnu")
+        body = f"Grill de la release {version} · question {qid} ({one_line(q.get('theme'), 20)}) : « {one_line(q.get('question'), 400)} »\n\n"
+        if q.get("approach"):
+            body += f"Approche de la Guildery : {one_line(q['approach'], 800)}\n"
+        if rec.get("text"):
+            body += f"Recommandation{' ' + str(rec['key']) if rec.get('key') else ''} : {one_line(rec['text'], 800)}\n"
+        body += f"\n{line}" + (f"\n\nNote : {note}" if note else "") + f"\n\n{tail}"
+        th = str(d.get("thread") or "")
+        if not re.fullmatch(rf"grill-{re.escape(version)}(-\d{{8}}-\d{{6}})?", th):
+            th = f"grill-{version}"
+        return {"id": write_inbox({"grill": version, "question": qid, "answer": choice, "release": version,
+                                   "thread": th, "channel": "console"}, body)}
+
+    if path == "/api/review/answer":
+        # His triage of one finding of the release review, in the review's own
+        # conversation: the governor acts on it and replies there.
+        version, fid = one_line(d.get("version"), 40), one_line(d.get("finding"), 20)
+        if not RS.VERSION.fullmatch(version):
+            raise ValueError("release inconnue")
+        f = next((x for x in (RS.read_doc(RS.REVIEWS, version, "findings") or {}).get("findings", [])
+                  if isinstance(x, dict) and x.get("id") == fid), None)
+        if not f:
+            raise ValueError("constat introuvable (la revue a changé ?)")
+        choice, note = one_line(d.get("choice"), 20), clean(d.get("note"), 3000)
+        lines = {
+            "fix": ("**À corriger dans cette release.**",
+                    f"Ouvre une issue dans le milestone {version} avec ce constat et la proposition, lance sa construction "
+                    f"sur release/{version}, puis dis-moi dans ce fil où elle en est."),
+            "follow-up": ("**Issue de suivi.**",
+                          "Ouvre une issue pour plus tard (hors de ce milestone) avec ce constat et la proposition, "
+                          "et donne-moi son lien dans ce fil."),
+            "accept": ("**Accepté tel quel.**", "Note-le au journal ; ne change rien."),
+            "dig": ("**À creuser.**", "Explique-moi d'abord, depuis le code, dans ce fil. Ne lance rien tant que je n'ai pas tranché."),
+        }
+        if choice not in lines:
+            raise ValueError("choix inconnu")
+        line, tail = lines[choice]
+        body = (f"Revue de la release {version} · constat {fid} ({one_line(f.get('severity'), 20)}, "
+                f"{one_line(f.get('dimension'), 20)}) : « {one_line(f.get('title'), 200)} »\n\n{one_line(f.get('detail'), 1200)}\n")
+        if f.get("evidence"):
+            body += "Preuves : " + ", ".join(one_line(e, 160) for e in f["evidence"][:8] if isinstance(e, str)) + "\n"
+        if f.get("proposal"):
+            body += f"Proposition : {one_line(f['proposal'], 800)}\n"
+        if f.get("recommendation"):
+            body += f"Recommandation de la revue : {one_line(f['recommendation'], 20)}\n"
+        body += f"\n{line}" + (f"\n\nNote : {note}" if note else "") + f"\n\n{tail}"
+        th = str(d.get("thread") or "")
+        if not re.fullmatch(rf"review-{re.escape(version)}(-\d{{8}}-\d{{6}})?", th):
+            th = f"review-{version}"
+        return {"id": write_inbox({"review": version, "finding": fid, "answer": choice, "release": version,
+                                   "thread": th, "channel": "console"}, body)}
+
+    if path == "/api/session/message":
+        # The Director writes to one governed session: bin/guildery tell resumes
+        # it with his message now, or queues it until its running turn ends.
+        sid, text = str(d.get("id") or ""), clean(d.get("text"))
+        if not re.fullmatch(r"[0-9a-f-]{8,36}", sid):
+            raise ValueError("session inconnue")
+        if not text:
+            raise ValueError("message vide")
+        try:
+            out = subprocess.run([str(HOME / "bin/guildery"), "tell", sid, "--", text],
+                                 capture_output=True, text=True, timeout=30, cwd=HOME)
+        except subprocess.TimeoutExpired:
+            raise ValueError("bin/guildery tell n'a pas répondu en 30 s")
+        finally:
+            STATE.bump()
+        m = re.search(r"^(queued|resumed) (\S+)\s*\Z", out.stdout, re.M)
+        if out.returncode or not m:
+            raise ValueError(one_line(out.stderr or out.stdout, 300) or "bin/guildery tell a échoué")
+        return {"ok": True, "status": m[1], "id": m[2]}
+
     if path == "/api/refresh":
         threading.Thread(target=refresh_gh, daemon=True).start()
         return {"ok": True}
@@ -1307,7 +1621,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         login page for a page, 401 for the API (the page then reloads)."""
         url = urlsplit(self.path)
         q = parse_qs(url.query)
-        if self.authorized() or url.path in ("/logo.png", "/favicon.ico"):
+        if self.authorized() or url.path in ("/logo.png", "/favicon.ico", "/director.png"):
             return url, q
         if url.path.startswith("/api/"):
             self.send(401, b'{"error":"login required"}')
@@ -1361,8 +1675,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.send(200, f.read_bytes(), "image/png", [("Cache-Control", "max-age=3600")])
             else:
                 self.send(404, b"", "text/plain")
-        elif url.path in ("/logo.png", "/favicon.ico"):
-            logo = HOME / "bridge/console/logo.png"
+        elif url.path in ("/logo.png", "/favicon.ico", "/director.png"):
+            logo = HOME / "bridge/console" / ("director.png" if url.path == "/director.png" else "logo.png")
             if logo.is_file():
                 self.send(200, logo.read_bytes(), "image/png", [("Cache-Control", "max-age=3600")])
             else:

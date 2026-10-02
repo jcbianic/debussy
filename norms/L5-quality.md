@@ -59,6 +59,23 @@ it (`bin/stack ls`), and the steps to follow there.
 - The release branch itself is **merged into `main`** (the Director does it),
   not squashed and not rebased.
 
+## Release gates (Director 2026-10-02, every release, in-flight ones included)
+1. **Grill before building.** A release's grill (`#grill/<x.y.z>`, `bin/grill`)
+   puts its plan to the Director as questions. `bin/build` refuses the release
+   until every high-stakes question has an answer that settles it (not
+   « plus tard » or « à creuser ») and the governor has applied it
+   (`bin/grill gate <x.y.z>`). Fixes on existing PRs aren't new builds.
+   **One-off waiver (Director 2026-10-02):** 1.3.10 was fully built before the
+   gate existed; its grill is waived (`bridge/grills/1.3.10.waived`, which
+   `bin/grill gate` reads), so its review and the fixes it calls for go on.
+2. **Review before shipping.** Once every PR is integrated and no milestone
+   issue is left without one, the Director starts the release review
+   (`#review/<x.y.z>`, `bin/release-review`): product direction,
+   implementation across PRs, technical debt added and removed, refactoring
+   left to do, tests, risks, readiness for `main`. Each finding is fixed in
+   the release, turned into a follow-up issue, or accepted by him; the release
+   PR to `main` stays a draft while a blocker he hasn't accepted is open.
+
 ## Protected paths (never auto-merge, even onto `release/<id>`)
 auth, billing, migrations, infra, AI prompts.
 

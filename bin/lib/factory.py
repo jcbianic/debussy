@@ -7,12 +7,16 @@ else starts. Sources, all files:
 - Claude Code's own registry of live processes, ~/.claude/sessions/<pid>.json,
   so sessions started outside the Guildery (the Director's own terminal, a
   plugin) show too, marked as such. Their transcripts are
-  ~/.claude/projects/<slug>/<session id>.jsonl, written as they go.
+  ~/.claude/projects/<slug>/<session id>.jsonl, written as they go. A legacy
+  Guildery record (no `agent`) is one of them: its id is the Claude session id.
 - omp (oh-my-pi) processes, which keep no pid registry: found in /proc, their
   transcript is the session file they hold open,
-  ~/.omp/agent/sessions/<slug>/<timestamp>_<session id>.jsonl.
-- runtime/sessions/*.json: the Guildery's sessions (role, budget, title, and
-  scope: the item, release and department each works for).
+  ~/.omp/agent/sessions/<slug>/<timestamp>_<session id>.jsonl. A Guildery
+  record of omp (`agent: omp`) names that session (`session`, several runs of
+  one session share it, one running at most) and its file (`transcript`).
+- runtime/sessions/*.json: the Guildery's sessions (role, budget, title,
+  `worker`: a chantier the drive caps, and scope: the item, release and
+  department each works for).
 - runtime/drive/state.json: the tick's last decision and its reason (bin/tick).
 - runtime/drive/verdict.json: the governor's last drive verdict (governor.md).
 - the governor's mailbox and the inbox's per-agent boxes.
@@ -25,6 +29,7 @@ from pathlib import Path
 
 CLAUDE = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
 OMP = Path(os.environ.get("PI_CODING_AGENT_DIR") or Path.home() / ".omp/agent")
+RECORDS = Path(__file__).resolve().parents[2] / "runtime/sessions"   # bin/guildery's session records
 TAIL_BYTES = 256_000
 QUIET_S = 600   # a running session silent this long is flagged
 
@@ -57,10 +62,19 @@ def _cmdline(pid: int) -> list[str]:
         return []
 
 
-def transcript(session_id: str) -> Path | None:
-    if not re.fullmatch(r"[0-9a-f-]{36}", session_id or ""):
+def transcript(sid: str) -> Path | None:
+    """The transcript of a Guildery record id (an omp record: its session's
+    file), an omp session id, or a Claude Code session id (a legacy record's id)."""
+    if not re.fullmatch(r"[0-9a-f-]{36}", sid or ""):
         return None
-    hits = list((CLAUDE / "projects").glob(f"*/{session_id}.jsonl")) + list((OMP / "sessions").glob(f"*/*_{session_id}.jsonl"))
+    rec = _read_json(RECORDS / f"{sid}.json") or {}
+    if rec.get("agent") == "omp":
+        if rec.get("transcript") and Path(rec["transcript"]).is_file():
+            return Path(rec["transcript"])
+        sid = rec.get("session") or ""
+        if not re.fullmatch(r"[0-9a-f-]{36}", sid):
+            return None
+    hits = list((CLAUDE / "projects").glob(f"*/{sid}.jsonl")) + list((OMP / "sessions").glob(f"*/*_{sid}.jsonl"))
     return max(hits, key=lambda p: p.stat().st_mtime) if hits else None
 
 
@@ -199,7 +213,8 @@ def _omp_meta(path: Path) -> dict:
     return meta
 
 
-def _omp_rows(home: Path) -> list[dict]:
+def _omp_rows(home: Path, ours: dict) -> list[dict]:
+    """ours: the running Guildery records by omp session id."""
     rows = []
     for pid, argv, tr in _omp_processes():
         meta = _omp_meta(tr) if tr else {}
@@ -208,12 +223,14 @@ def _omp_rows(home: Path) -> list[dict]:
         except OSError:
             cwd = ""
         sid = meta.get("id") or ""
+        g = ours.get(sid) if sid else None
         start = _proc_start(pid)
         rows.append({
             "pid": pid, "session_id": sid, "cwd": cwd, "agent": "omp", "kind": None, "entrypoint": None,
-            "started_at": start and _iso(start), "title": meta.get("title"),
-            "governed": False, "role": None, "scope": {},
-            "model": meta.get("model") or next((argv[i + 1] for i, a in enumerate(argv[:-1]) if a == "--model"), ""),
+            "started_at": start and _iso(start), "title": (g or {}).get("title") or meta.get("title"),
+            "governed": bool(g), "role": (g or {}).get("role"), "scope": (g or {}).get("scope") or {},
+            "worker": bool((g or {}).get("worker")), "gid": (g or {}).get("id"),
+            "model": (g or {}).get("model") or meta.get("model") or next((argv[i + 1] for i, a in enumerate(argv[:-1]) if a == "--model"), ""),
             "headless": "-p" in argv or "--print" in argv, "in_home": cwd.startswith(str(home)),
             **_activity(tr),
             "resume": f"cd {cwd} && omp --resume {sid}" if sid else "",
@@ -235,8 +252,11 @@ def _activity(tr: Path | None) -> dict:
 
 
 def host_sessions(guildery_sessions: list[dict], home: Path) -> list[dict]:
-    """Every live Claude Code or omp process on this machine, Guildery or not."""
-    ours = {s["id"]: s for s in guildery_sessions}
+    """Every live Claude Code or omp process on this machine, Guildery or not.
+    A Claude process is a legacy record's by id; an omp process is the running
+    record's of its session. gid: that record's id."""
+    ours = {s["id"]: s for s in guildery_sessions if not s.get("agent")}
+    by_session = {s["session"]: s for s in guildery_sessions if s.get("agent") and s.get("session") and s.get("status") == "running"}
     rows = []
     for f in (CLAUDE / "sessions").glob("*.json"):
         reg = _read_json(f) or {}
@@ -255,14 +275,15 @@ def host_sessions(guildery_sessions: list[dict], home: Path) -> list[dict]:
             "started_at": _iso(reg["startedAt"] / 1000) if reg.get("startedAt") else None, "title": (g or {}).get("title"),
             "governed": bool(g), "role": g["role"] if g else (name.removeprefix("guildery:") or None),
             "scope": (g or {}).get("scope") or {},
+            "worker": bool((g or {}).get("worker")), "gid": (g or {}).get("id"),
             "model": (g or {}).get("model") or next((argv[i + 1] for i, a in enumerate(argv[:-1]) if a == "--model"), ""),
             "headless": "-p" in argv, "in_home": cwd.startswith(str(home)),
             **_activity(tr),
             "resume": f"cd {cwd} && claude --resume {sid}",
         })
-    rows += _omp_rows(home)
+    rows += _omp_rows(home, by_session)
     # Guildery sessions first (workers before conversations), then the rest.
-    rows.sort(key=lambda r: (not r["governed"], not re.match(r"(build|review|fix)-", r["role"] or ""), r["started_at"] or ""))
+    rows.sort(key=lambda r: (not r["governed"], not r["worker"], r["started_at"] or ""))
     return rows
 
 

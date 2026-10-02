@@ -1,25 +1,29 @@
 #!/usr/bin/env bash
 # guildery — session control plane (ADR 0009 D26).
 # Every session is started through here so runtime/sessions/ stays true.
+# Sessions run on omp (`omp -p --mode json`) since 2026-10-02 (Director): the
+# record's `session` is omp's id, its `transcript` omp's session file, and a
+# resume continues that same session in place (one record per run).
 set -euo pipefail
 . "$(dirname "$(readlink -f "$0")")/../guildery.conf"
-mkdir -p "$SESSIONS" "$LOGS" "$MAILBOXES"
+OMP_DIR=${PI_CODING_AGENT_DIR:-$HOME/.omp/agent}
+TELL="$RUNTIME/tell"   # Director messages waiting for a session's run to end
+mkdir -p "$SESSIONS" "$LOGS" "$MAILBOXES" "$TELL"
 
 usage() {
   cat <<'EOF'
-guildery ps [-a]                       running sessions (-a: all)
+guildery ps [-a] [--workers]           running sessions (-a: all; --workers: chantiers only)
 guildery spawn <role> [opts] -- <prompt…>
     --model scout|default|slow        AIR model role (default: default)
-    --effort low|medium|high|xhigh|max reasoning effort (default: Claude Code's)
+    --effort low|medium|high|xhigh|max thinking level (default: omp's)
     --cwd DIR                          working dir (default: guildery home)
-    --agent NAME                       Claude Code agent to run as
     --prompt-file FILE                 read prompt from FILE instead of args
-    --budget USD                       per-session cap (default: conf)
+    --budget USD                       per-session cap (default: conf; a resume
+                                       keeps the previous run's)
     --force                            spawn even when ahead of weekly pace
-    --allow RULE                       pre-approve a tool rule (repeatable),
-                                       e.g. 'Edit(./bridge/outbox/**)'
-    --resume ID                        continue session ID (forked, with its
-                                       cwd and model unless given) with the prompt
+    --resume ID                        continue session ID's omp session in place
+                                       (its cwd, model and scope unless given);
+                                       refused while a run of it is going: use tell
     --thread ID                        the Director conversation this turn serves
                                        (bin/converse): recorded, context watched
     --item KEY                         what the session works on (repeatable):
@@ -31,6 +35,8 @@ guildery spawn <role> [opts] -- <prompt…>
                                        session's scope, kept in its record (the
                                        ledger the console reads); --resume
                                        inherits the previous session's.
+guildery tell <id> -- <message…>       the Director's message to a session: resumes
+                                       it now, or when its current run ends
 guildery stop <id>                     stop a session (SIGTERM its group)
 guildery logs <id>                     session log / result
 guildery send <agent> <message…>       drop a md message in its mailbox
@@ -52,13 +58,35 @@ resolve() { # id prefix → full id
   basename "$m" .json
 }
 
+# A chantier (worker): what the drive caps (DRIVE_MAX_WORKERS) and the console
+# lists as such. Everything but the Guildery's own upkeep: a conversation turn,
+# the governor's runs, a department head, the committee, a brief, compaction,
+# applying a proposal. Decided once, here, and kept in the record.
+is_worker() { # role thread
+  [ -z "$2" ] || return 1
+  case $1 in governor|committee|brief-*|grill-*|release-review-*|compact-*|improve-*) return 1 ;; esac
+  if [[ $1 == dept-* ]] && jq -e --arg d "${1#dept-}" 'any(.departments[]; .id == $d)' \
+       "$GUILDERY_HOME/departments/roster.json" >/dev/null; then return 1; fi
+  return 0
+}
+
+# The omp session a record runs on (legacy Claude Code records: their own id).
+key_of() { jq -r '.session // .id' "$SESSIONS/$1.json"; }
+running_on() { # key → the running record on that session, if any
+  jq -r --arg k "$1" 'select(.status == "running" and ((.session // .id) == $k)) | .id' \
+    "$SESSIONS"/*.json 2>/dev/null | head -n 1
+}
+
 cmd_ps() {
-  local all=${1:-}
+  local all="" workers=""
+  for a in "$@"; do
+    case $a in -a) all=1 ;; --workers) workers=1 ;; *) echo "unknown option: $a" >&2; exit 2 ;; esac
+  done
   printf '%-8s %-10s %-9s %-7s %-8s %-19s %-16s %s\n' ID ROLE STATUS MODEL COST STARTED SCOPE TITLE
   for f in "$SESSIONS"/*.json; do
     [ -e "$f" ] || continue
-    jq -r --arg all "$all" '
-      select($all == "-a" or .status == "running")
+    jq -r --arg all "$all" --arg w "$workers" '
+      select($all != "" or .status == "running") | select($w == "" or .worker == true)
       | [ .id[0:8], .role, .status, .model, ((.cost_usd // 0) | tostring | .[0:6]),
           .started_at[0:19], ((.scope.items // []) | join(",") | if . == "" then "-" else . end),
           (.title // "")[0:50] ] | @tsv' "$f"
@@ -67,19 +95,17 @@ cmd_ps() {
 
 cmd_spawn() {
   local role=${1:?role required}; shift
-  local model_role="" cwd="" agent="" pfile="" budget="$SESSION_BUDGET_USD" force="" resume="" thread="" effort=""
+  local model_role="" cwd="" pfile="" budget="" force="" resume="" thread="" effort=""
   local rel="" dept=""
-  local -a allow=() items=()
+  local -a items=()
   while [ $# -gt 0 ]; do
     case $1 in
       --model) model_role=$2; shift 2 ;;
       --effort) case $2 in low|medium|high|xhigh|max) effort=$2 ;; *) echo "unknown effort: $2" >&2; exit 2 ;; esac; shift 2 ;;
       --cwd) cwd=$2; shift 2 ;;
-      --agent) agent=$2; shift 2 ;;
       --prompt-file) pfile=$2; shift 2 ;;
       --budget) budget=$2; shift 2 ;;
       --force) force=1; shift ;;
-      --allow) allow+=("$2"); shift 2 ;;
       --resume) resume=$(resolve "$2"); shift 2 ;;
       --thread) thread=$2; shift 2 ;;
       --item) items+=("$2"); shift 2 ;;
@@ -95,19 +121,32 @@ cmd_spawn() {
     echo "refusing to spawn: $("$here/usage") (usage check rc=$rc; --force overrides)" >&2
     exit 3
   fi
+  local osession="" otranscript="" carry=""
   if [ -n "$resume" ]; then
     local prev="$SESSIONS/$resume.json"
-    : "${cwd:=$(jq -r .cwd "$prev")}" "${model_role:=$(jq -r .model_role "$prev")}"
+    : "${cwd:=$(jq -r .cwd "$prev")}" "${model_role:=$(jq -r .model_role "$prev")}" \
+      "${budget:=$(jq -r '.budget_usd // empty' "$prev")}"
+    osession=$(jq -r '.session // empty' "$prev"); otranscript=$(jq -r '.transcript // empty' "$prev")
+    if [ -n "$osession" ]; then
+      local busy; busy=$(running_on "$osession")
+      [ -z "$busy" ] || { echo "session $osession is running ($busy): guildery tell $resume -- …" >&2; exit 4; }
+    else
+      # A Claude Code session (before the omp cutover): omp can't resume it, so
+      # a fresh omp session starts from its transcript and last result.
+      carry=$(jq -r --arg tr "$(ls "$HOME"/.claude/projects/*/"$resume".jsonl 2>/dev/null | head -n 1)" '
+        "You continue Claude Code session \(.id) (role \(.role)), which omp cannot resume. Its full transcript is \(if $tr == "" then "gone" else $tr end); its last result:\n\n\(.result // "(none)")\n\n---\n"' "$prev")
+    fi
   fi
-  : "${cwd:=$GUILDERY_HOME}" "${model_role:=default}"
+  : "${cwd:=$GUILDERY_HOME}" "${model_role:=default}" "${budget:=$SESSION_BUDGET_USD}"
   local model_var="MODEL_$model_role" model
   model=${!model_var:?unknown model role: $model_role}
 
   local id; id=$(cat /proc/sys/kernel/random/uuid)
   local prompt="$SESSIONS/$id.prompt.md"
-  if [ -n "$pfile" ]; then cp "$pfile" "$prompt"; else printf '%s\n' "$*" > "$prompt"; fi
+  { [ -z "$carry" ] || printf '%s\n' "$carry"
+    if [ -n "$pfile" ]; then cat "$pfile"; else printf '%s\n' "$*"; fi; } > "$prompt"
   [ -s "$prompt" ] || { echo "empty prompt" >&2; exit 2; }
-  local title; title=$(head -c 200 "$prompt" | tr '\n' ' ')
+  local title; title=$( { if [ -n "$pfile" ]; then cat "$pfile"; else printf '%s\n' "$*"; fi; } | head -c 200 | tr '\n' ' ')
   # Scope: what was declared, the thread's subject (a department's own chat is
   # no item), then whatever the resumed session had.
   local subj=${thread%-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]}
@@ -120,46 +159,104 @@ cmd_spawn() {
     scope=$(jq -c --argjson s "$scope" '(.scope // {}) as $p
       | $p + $s + {items: (($p.items // []) + ($s.items // []) | unique)} | with_entries(select(.value != []))' "$SESSIONS/$resume.json")
   fi
+  local worker=false; if is_worker "$role" "$thread"; then worker=true; fi
 
   jq -n --arg id "$id" --arg role "$role" --arg model "$model" --arg mr "$model_role" \
-        --arg cwd "$cwd" --arg agent "$agent" --arg title "$title" --arg t "$(now)" \
+        --arg cwd "$cwd" --arg title "$title" --arg t "$(now)" \
         --arg from "$resume" --arg thread "$thread" --arg effort "$effort" --argjson scope "$scope" \
-    '{id:$id, role:$role, model:$model, model_role:$mr, cwd:$cwd, agent:$agent,
-      title:$title, scope:$scope, status:"running", started_at:$t, pid:null}
+        --arg os "$osession" --arg otr "$otranscript" --argjson worker "$worker" --argjson budget "$budget" \
+    '{id:$id, role:$role, agent:"omp", model:$model, model_role:$mr, cwd:$cwd,
+      title:$title, scope:$scope, worker:$worker, budget_usd:$budget, status:"running", started_at:$t, pid:null,
+      session:(if $os == "" then null else $os end), transcript:(if $otr == "" then null else $otr end)}
      + (if $from == "" then {} else {resumed_from:$from} end)
      + (if $thread == "" then {} else {thread:$thread} end)
      + (if $effort == "" then {} else {effort:$effort} end)' > "$SESSIONS/$id.json"
 
-  local args=(-p --output-format json --session-id "$id" --model "$model"
-              --permission-mode "$PERMISSION_MODE" --max-budget-usd "$budget"
-              --name "guildery:$role" --add-dir "$GUILDERY_HOME")
-  if [ -n "$agent" ]; then args+=(--agent "$agent"); fi
-  if [ -n "$effort" ]; then args+=(--effort "$effort"); fi
-  if [ -n "$resume" ]; then args+=(--resume "$resume" --fork-session); fi
-  # Last: --allowedTools is variadic.
-  if [ ${#allow[@]} -gt 0 ]; then args+=(--allowedTools "${allow[@]}"); fi
+  local args=(-p --mode json --model "$model" --no-title --auto-approve --add-dir "$GUILDERY_HOME")
+  if [ -n "$effort" ]; then args+=(--thinking "$effort"); fi
+  if [ -n "$osession" ]; then args+=(--resume "${otranscript:-$osession}"); fi
 
-  # Runner: own process group (setsid) so `stop` can kill the whole tree.
-  # A -p session ends with its last turn and takes background jobs with it, so
-  # long gates (make ci-fast) must fit a foreground Bash call: raise its cap.
-  GUILDERY_SESSION_ID="$id" BASH_DEFAULT_TIMEOUT_MS=600000 BASH_MAX_TIMEOUT_MS=3600000 setsid bash -c '
+  # Runner: own process group (setsid) so `stop` can kill the whole tree. The
+  # watcher records omp's session id and enforces the budget (omp has no cap).
+  GUILDERY_SESSION_ID="$id" setsid bash -c '
     self=$1; id=$2; cwd=$3; prompt=$4; out=$5; err=$6; shift 6
-    cd "$cwd" && claude "$@" < "$prompt" > "$out" 2> "$err"; rc=$?
+    # Drop inherited descriptors: a spawning omp session (the governor) would
+    # otherwise pass its own session file down, and the Usine reads which
+    # session file each omp process holds open.
+    for fd in /proc/self/fd/*; do n=${fd##*/}; [ "$n" -gt 2 ] 2>/dev/null && eval "exec $n>&-" 2>/dev/null; done
+    rc=1
+    if cd "$cwd"; then
+      omp "$@" < "$prompt" > "$out" 2> "$err" & pid=$!
+      "$self" _watch "$id" "$pid" &
+      wait "$pid"; rc=$?
+    fi
     "$self" _finish "$id" "$rc"
-  ' _ "$(readlink -f "$0")" "$id" "$cwd" "$prompt" "$LOGS/$id.json" "$LOGS/$id.err" "${args[@]}" \
+  ' _ "$(readlink -f "$0")" "$id" "$cwd" "$prompt" "$LOGS/$id.jsonl" "$LOGS/$id.err" "${args[@]}" \
     </dev/null >/dev/null 2>&1 9>&- &
   update "$id" --argjson pid "$!" '.pid = $pid'
   echo "$id"
 }
 
-cmd__finish() { # internal: called by the runner when claude exits
-  local id=$1 rc=$2 out="$LOGS/$1.json" cur role
-  cur=$(jq -r .status "$SESSIONS/$id.json")
-  role=$(jq -r .role "$SESSIONS/$id.json")
+# omp's json mode: one event per line, the first `session` carries its id.
+learn_session() { # id: record .session and .transcript once omp has started
+  local f="$SESSIONS/$1.json" out="$LOGS/$1.jsonl" sid tr
+  [ -z "$(jq -r '.transcript // empty' "$f")" ] || return 0
+  sid=$(jq -R -r 'fromjson? | select(.type == "session") | .id' "$out" 2>/dev/null | head -n 1)
+  [ -n "$sid" ] || return 0
+  tr=$(ls "$OMP_DIR"/sessions/*/*_"$sid".jsonl 2>/dev/null | head -n 1 || true)
+  update "$1" --arg s "$sid" --arg tr "$tr" '.session = $s | .transcript = (if $tr == "" then null else $tr end)'
+}
+
+# What a run cost and said, from its events (main agent's assistant messages).
+run_summary() { # events file
+  jq -R -n '[inputs | fromjson?] as $e
+    | [$e[] | select(.type == "message_end" and .message.role == "assistant") | .message] as $a
+    | ($a | last) as $m
+    | {cost: ([$a[] | .usage.cost.total // 0] | add // 0),
+       turns: ([$e[] | select(.type == "turn_end")] | length),
+       error: (($m.stopReason // "") == "error"),
+       result: (if $m == null then ""
+                elif $m.stopReason == "error" then ($m.errorMessage // "error")
+                else ([$m.content[]? | select(.type == "text") | .text] | join("\n")) end)}' "$1" 2>/dev/null \
+    || echo '{"cost":0,"turns":0,"error":true,"result":""}'
+}
+
+cmd__watch() { # internal: id pid, run next to omp by the runner
+  local id=$1 pid=$2 budget cost
+  budget=$(jq -r '.budget_usd // empty' "$SESSIONS/$id.json")
+  while kill -0 "$pid" 2>/dev/null; do
+    learn_session "$id"
+    if [ -n "$budget" ]; then
+      cost=$(run_summary "$LOGS/$id.jsonl" | jq -r .cost)
+      if jq -n -e --argjson c "$cost" --argjson b "$budget" '$c > $b' >/dev/null; then
+        update "$id" --argjson c "$cost" '.budget_exceeded = $c'
+        kill -TERM "$pid" 2>/dev/null || true
+        return 0
+      fi
+    fi
+    # Every second until omp's session is known (the console matches the live
+    # process by it), then every 10 s.
+    if [ -n "$(jq -r '.transcript // empty' "$SESSIONS/$id.json")" ]; then sleep 10; else sleep 1; fi
+  done
+}
+
+cmd__finish() { # internal: called by the runner when omp exits
+  local id=$1 rc=$2 f="$SESSIONS/$1.json" cur role
+  cur=$(jq -r .status "$f")
+  role=$(jq -r .role "$f")
   [ "$cur" = stopped ] && return 0
   local status=done; [ "$rc" = 0 ] || status=failed
-  if jq -e . "$out" >/dev/null 2>&1; then
-    update "$id" --arg s "$status" --arg t "$(now)" --argjson rc "$rc" --slurpfile r "$out" '
+  if [ "$(jq -r '.agent // ""' "$f")" = omp ]; then
+    learn_session "$id"
+    update "$id" --arg s "$status" --arg t "$(now)" --argjson rc "$rc" --argjson r "$(run_summary "$LOGS/$id.jsonl")" '
+      .status = (if $r.error or .budget_exceeded then "failed" else $s end) | .ended_at = $t | .exit_code = $rc
+      | .cost_usd = $r.cost | .turns = $r.turns
+      | .result = ((if .budget_exceeded then "Stopped: budget cap reached ($\(.budget_exceeded * 100 | round / 100) of $\(.budget_usd)). " else "" end)
+                   + $r.result | .[0:2000])'
+    context "$id"
+  elif jq -e . "$LOGS/$id.json" >/dev/null 2>&1; then
+    # A Claude Code run started before the omp cutover (2026-10-02), ending now.
+    update "$id" --arg s "$status" --arg t "$(now)" --argjson rc "$rc" --slurpfile r "$LOGS/$id.json" '
       .status = (if $r[0].is_error then "failed" else $s end) | .ended_at = $t | .exit_code = $rc
       | .cost_usd = ($r[0].total_cost_usd // 0) | .turns = $r[0].num_turns
       | .result = (($r[0].result // "") | .[0:2000])'
@@ -167,9 +264,9 @@ cmd__finish() { # internal: called by the runner when claude exits
     update "$id" --arg s "$status" --arg t "$(now)" --argjson rc "$rc" \
       '.status = $s | .ended_at = $t | .exit_code = $rc'
   fi
-  context "$id"
-  local thread; thread=$(jq -r '.thread // empty' "$SESSIONS/$id.json")
+  local thread; thread=$(jq -r '.thread // empty' "$f")
   [ -z "$thread" ] || warn_context "$id" "$thread"
+  deliver "$id"
   # The Director is waiting on the reply (governor, a department head, a
   # committee): post or file it now, not at the next 15-min tick (and pick up
   # messages that arrived while it ran).
@@ -179,17 +276,19 @@ cmd__finish() { # internal: called by the runner when claude exits
 }
 
 # How full the context was at the last turn: what the next resume re-reads.
-# From the session transcript (main chain only: subagents have their own), the
-# window from the result's modelUsage (the model that cost the most).
+# From the omp session file (main agent only: subagents have their own), the
+# window from omp's model catalog.
 context() { # id
-  local id=$1 out="$LOGS/$1.json" tr ctx
-  tr=$(ls "$HOME"/.claude/projects/*/"$id".jsonl 2>/dev/null | head -n 1 || true)
-  [ -n "$tr" ] && jq -e . "$out" >/dev/null 2>&1 || return 0
-  ctx=$(jq -n '[inputs | select(.type == "assistant" and (.isSidechain | not)) | .message.usage // empty] | last // {}
-    | (.input_tokens // 0) + (.cache_read_input_tokens // 0) + (.cache_creation_input_tokens // 0) + (.output_tokens // 0)' "$tr")
-  update "$id" --argjson c "$ctx" --slurpfile r "$out" '
-    ($r[0].modelUsage // {} | to_entries | max_by(.value.costUSD // 0)) as $m
-    | .context_tokens = $c | .model_id = ($m.key // .model) | .context_window = ($m.value.contextWindow // null)'
+  local f="$SESSIONS/$1.json" tr last win
+  tr=$(jq -r '.transcript // empty' "$f")
+  [ -f "$tr" ] || return 0
+  last=$(jq -c -n '[inputs | select(.type == "message" and .message.role == "assistant") | .message] | last // empty
+    | {tokens: (.usage | (.input // 0) + (.cacheRead // 0) + (.cacheWrite // 0) + (.output // 0)), model, provider}' "$tr")
+  [ -n "$last" ] || return 0
+  win=$(omp models "$(jq -r '.provider // ""' <<<"$last")" --json 2>/dev/null \
+    | jq --arg m "$(jq -r .model <<<"$last")" 'first(.. | objects | select(.id? == $m and has("contextWindow")) | .contextWindow) // null' 2>/dev/null || echo null)
+  update "$1" --argjson l "$last" --argjson w "${win:-null}" \
+    '.context_tokens = $l.tokens | .model_id = ($l.model // .model) | .context_window = $w'
 }
 
 # Past CONTEXT_WARN_PCT, tell the Director once, in the conversation itself.
@@ -215,6 +314,54 @@ warn_context() { # id thread
     if [ -n "$channel" ]; then printf 'Démarre une nouvelle conversation (＋ Nouvelle conversation).\n'
     else printf 'Démarre une nouvelle conversation : ＋ dans la console, ou écris `/new` ici.\n'; fi
   } > "$OUTBOX/$(date -u +%Y%m%dT%H%M%S)-context-warning.md"
+}
+
+# The Director's messages to a session (console « Écris à cette session »),
+# queued per omp session in runtime/tell/<key>/ while one of its runs goes,
+# delivered as one resume when none does. Under the key's lock, so a message
+# arriving as a run ends is either seen by that run's deliver or delivers itself.
+cmd_tell() {
+  local id; id=$(resolve "${1:?id required}"); shift
+  [ "${1:-}" != -- ] || shift
+  local msg="$*"
+  [ -n "${msg//[[:space:]]/}" ] || { echo "empty message" >&2; exit 2; }
+  [ -z "$(jq -r '.thread // empty' "$SESSIONS/$id.json")" ] ||
+    { echo "a conversation turn: answer it in its conversation" >&2; exit 2; }
+  local key; key=$(key_of "$id"); mkdir -p "$TELL/$key"
+  (
+    flock 8
+    printf -- '---\nfrom: director\nat: %s\nto: %s\n---\n%s\n' "$(now)" "$id" "$msg" > "$TELL/$key/$(date +%Y%m%dT%H%M%S%N).md"
+    if [ -n "$(running_on "$key")" ]; then echo "queued $key"; else deliver_locked "$key"; fi
+  ) 8>"$TELL/$key.lock"
+}
+
+deliver() { # id: after a run ends, resume its session with what waits
+  local key; key=$(key_of "$1")
+  compgen -G "$TELL/$key/*.md" >/dev/null || return 0
+  ( flock 8; deliver_locked "$key" ) 8>"$TELL/$key.lock" || true
+}
+
+deliver_locked() { # key (lock held): resume the session's latest run with its queued messages
+  local key=$1 last p new
+  local -a msgs; mapfile -t msgs < <(ls "$TELL/$key"/*.md 2>/dev/null | sort)
+  [ ${#msgs[@]} -gt 0 ] || return 0
+  [ -z "$(running_on "$key")" ] || return 0
+  last=$(jq -r --arg k "$key" 'select((.session // .id) == $k) | "\(.started_at) \(.id)"' "$SESSIONS"/*.json | sort | tail -n 1 | cut -d' ' -f2)
+  p=$(mktemp)
+  {
+    printf 'The Director wrote to you from the console (oldest first). Act on it, then end with a short answer to him (French, plain).\n'
+    for m in "${msgs[@]}"; do
+      printf '\n## %s\n%s\n' "$(awk '$1 == "at:" {print $2; exit}' "$m")" "$(awk 'NR==1 && /^---/ {fm=1; next} fm && /^---/ {fm=0; next} !fm' "$m")"
+    done
+  } > "$p"
+  # 8>&-: the new run must not inherit (and hold) this key's lock.
+  if new=$("$(readlink -f "$0")" spawn "$(jq -r .role "$SESSIONS/$last.json")" --resume "$last" --force --prompt-file "$p" 8>&-); then
+    mkdir -p "$TELL/$key/sent"; mv "${msgs[@]}" "$TELL/$key/sent/"
+    echo "resumed $new"
+  else
+    rm -f "$p"; echo "resume of $last failed: messages stay queued" >&2; return 1
+  fi
+  rm -f "$p"
 }
 
 cmd_stop() {
@@ -249,6 +396,7 @@ cmd_reconcile() {
     if [ -z "$pid" ] || ! kill -0 "$pid" 2>/dev/null; then
       update "$id" --arg t "$(now)" '.status = "lost" | .ended_at = $t'
       echo "lost $id"
+      deliver "$id"
     fi
   done
 }
@@ -256,10 +404,12 @@ cmd_reconcile() {
 case ${1:-} in
   ps) shift; cmd_ps "$@" ;;
   spawn) shift; cmd_spawn "$@" ;;
+  tell) shift; cmd_tell "$@" ;;
   stop) shift; cmd_stop "$@" ;;
   logs) shift; cmd_logs "$@" ;;
   send) shift; cmd_send "$@" ;;
   reconcile) cmd_reconcile ;;
+  _watch) shift; cmd__watch "$@" ;;
   _finish) shift; cmd__finish "$@" ;;
   ""|-h|--help|help) usage ;;
   *) echo "unknown command: $1" >&2; usage; exit 2 ;;

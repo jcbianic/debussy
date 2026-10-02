@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""grill — the release grill (Director 2026-10-02): the Guildery puts its plan
+for one release to the Director as questions, with the context to answer them.
+Required at the beginning: nothing is built on a release until it passes.
+
+  grill scan          each tick: start a griller on a release whose grill was asked for
+  grill <x.y.z>       start one now
+  grill gate <x.y.z>  exit 0 if the release may be built, else 1 and why (bin/build)
+
+The console's « Préparer le grill » / « Nouvelle série » writes
+bridge/grills/<x.y.z>.request (his focus for the series, may be empty). A
+griller session (operating/prompts/griller.md, role grill-<x.y.z>, opus) reads
+the release (milestone, PRs, shape files, L2, asks, the code where a question
+hinges on it) and writes bridge/grills/<x.y.z>.json: what is planned, how the
+Guildery approaches it, and the questions. His answers are console messages in
+the grill's conversation (thread grill-<x.y.z>), applied by the governor; the
+next series reads the previous file and that conversation and asks what they
+opened. The gate opens once every high-stakes question has an answer that
+settles it and the governor has handled it (bin/lib/release_steps.py).
+"""
+import json
+import sys
+from pathlib import Path
+
+HOME = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(HOME / "bin/lib"))
+import release_steps as RS   # noqa: E402
+
+C = RS.conf("INKLYNE_REPO", "INKLYNE_DIR")
+
+
+def gate(version: str) -> dict:
+    doc = RS.read_doc(RS.GRILLS, version, "questions")
+    return RS.grill_gate(doc, RS.answers(RS.box_messages(), "grill", version, "question"), RS.grill_waiver(version))
+
+
+def start(version: str) -> str:
+    req = RS.GRILLS / f"{version}.request"
+    focus = req.read_text().strip() if req.exists() else ""
+    prev = RS.read_doc(RS.GRILLS, version, "questions")
+    talk = RS.conversation(RS.box_messages(), f"grill-{version}")
+    ms = RS.milestone(C["INKLYNE_REPO"], version)
+    rnd = int((prev or {}).get("round") or 0) + 1
+    lines = [(HOME / "operating/prompts/griller.md").read_text(), "\n## This run",
+             f"- GUILDERY_HOME: {HOME} (your working directory)",
+             f"- Product repo: {C['INKLYNE_REPO']} (`gh -R {C['INKLYNE_REPO']} …`); the Director's checkout, read only: {C['INKLYNE_DIR']}",
+             f"- Release: `{version}`, branch `release/{version}`, "
+             + (f"milestone `{ms}`" if ms else "no milestone found (read its PRs)"),
+             f"- Write `bridge/grills/{version}.json`: series (round) {rnd}"]
+    if focus:
+        lines += ["\n## The Director's focus for this series\n", focus]
+    if prev:
+        lines += ["\n## The previous series (keep its questions: see *A later series*)\n",
+                  "```json", json.dumps(prev, ensure_ascii=False, indent=1), "```"]
+    if talk:
+        lines += ["\n## The grill's conversation so far (his answers, the governor's replies)\n", talk]
+    return RS.spawn(RS.GRILLS, version, f"grill-{version}", "\n".join(lines) + "\n",
+                    ["--item", f"grill-{version}", "--release", version, "--dept", "governor",
+                     "--model", "slow", "--effort", "high", "--budget", "3"])
+
+
+def main(argv: list[str]) -> int:
+    RS.GRILLS.mkdir(parents=True, exist_ok=True)
+    if argv[:1] == ["scan"]:
+        RS.scan(RS.GRILLS, "grill-", start)
+        return 0
+    if len(argv) == 2 and argv[0] == "gate" and RS.VERSION.fullmatch(argv[1].removeprefix("release/")):
+        version = argv[1].removeprefix("release/")
+        g = gate(version)
+        if g["open"]:
+            return 0
+        print(f"grill of {version} not passed: {g['reason']} (console #grill/{version})", file=sys.stderr)
+        return 1
+    if len(argv) == 1 and RS.VERSION.fullmatch(argv[0]):
+        print(start(argv[0]))
+        return 0
+    print(__doc__.split("\n\n")[1], file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

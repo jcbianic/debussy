@@ -144,7 +144,8 @@ def observe_files(st: dict, log: Log, now: str):
                 except OSError:
                     continue
                 extra = {k: meta[k] for k in ("via", "to", "from", "thread", "ask", "pr", "verdict", "proposal",
-                                              "release", "budget", "departments") if k in meta}
+                                              "grill", "question", "review", "finding", "release", "budget",
+                                              "departments") if k in meta}
                 frm = meta.get("from") or (body.split("\n", 1)[0][6:].strip() if body.startswith("from: ") else "")
                 if kind == "mail.governor":
                     m = re.search(r"-(drive|digest|sweep-pr\d+-\w+)\.md$", p.name)

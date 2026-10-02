@@ -25,7 +25,7 @@ Each turn:
    to Discord too. Who answered (the model) and how full this conversation is
    are added by the heartbeat: don't write them.
 3. Move each message you handled to `bridge/inbox/processed/`, one plain `mv`
-   per file (no `&&` chains: only single `mv` commands are pre-approved).
+   per file (no `&&` chains).
 
 **Attachments** (`attachments:` in a console message, listed under 📎 in its
 body, files in `bridge/inbox/attachments/<message_id>/`): the Director's files,

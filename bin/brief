@@ -64,15 +64,10 @@ def spawn(ask: dict) -> str:
         lines += ["\n## Re-read asked by the Director", "He read your previous card and wrote:\n",
                   f"> {note}", "\nYour previous card (fix what he points at; don't grow it past the budget "
                   "unless his note asks for more):\n", "```json", json.dumps(prev, ensure_ascii=False, indent=1), "```"]
-    allow = [f"Write(./bridge/briefs/{key}.json)", f"Edit(./bridge/briefs/{key}.json)",
-             "Bash(bin/guildery send governor:*)", "Bash(gh issue view:*)", "Bash(gh issue list:*)",
-             "Bash(gh pr view:*)", "Bash(gh pr list:*)", "Bash(gh pr diff:*)"]
     with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as f:
         f.write("\n".join(lines) + "\n")
     cmd = [str(HOME / "bin/guildery"), "spawn", f"brief-{key}", "--item", f"ask-{key}", "--dept", "governor", "--model", "default", "--effort", "high",
            "--budget", "1", "--prompt-file", f.name]
-    for r in allow:
-        cmd += ["--allow", r]
     try:
         out = subprocess.run(cmd, capture_output=True, text=True)
     finally:

@@ -1,6 +1,6 @@
 // Usine (factory) tab: what runs, what waits, and why nothing else moves.
 // Loaded before the page script; uses its globals (S, esc, md, dur, ago, hm,
-// dayhm, usd, opened, prStage, sessionsFor, sessionsOn, prKeys, hostOf, itemNum, findPR, findIssue,
+// dayhm, usd, opened, drafts, busy, send, prStage, sessionsFor, sessionsOn, prKeys, hostOf, itemNum, findPR, findIssue,
 // deptOf, openThread, render) at call time only.
 "use strict";
 
@@ -8,10 +8,9 @@ const WHO = {director: ["toi", "warn"], governor: ["gouverneur", "acc"], builder
   ci: ["CI", "bad"], budget: ["budget", "bad"], external: ["extérieur", ""], guildery: ["en cours", "ok"]};
 const TICK = {paused: ["En pause", "bad"], "hard-stop": ["Quota de la semaine atteint", "bad"], hold: ["Fenêtre de 5 h pleine", "bad"],
   idle: ["Rien à faire pour le gouverneur", ""], busy: ["Gouverneur déjà au travail", "acc"], wake: ["Gouverneur réveillé", "ok"]};
-const transcripts = {}, trAt = {};
+const transcripts = {}, trAt = {}, told = {};   // told: record id → what became of the Director's last message
 
 const whoChip = w => { const [l, c] = WHO[w] || [w, ""]; return `<span class="chip ${c}">${esc(l)}</span>`; };
-const isWorker = r => /^(build|review|fix)-/.test(r || "");
 
 // Where one open PR is stuck, and who has to act. Same stages as the release
 // board (prStage), plus what the board doesn't show: conflicts, red CI, and
@@ -72,6 +71,7 @@ function verdictPanel() {
 
 function sessionCard(h) {
   const k = "tr-" + h.session_id, last = h.last;
+  const rec = h.governed && h.gid && (S.running || []).find(s => s.id === h.gid);
   const quiet = h.headless && h.quiet;
   const tr = transcripts[h.session_id];
   return `<div class="panel" data-key="s-${esc(h.pid)}" style="padding:.7rem;margin-bottom:.6rem">
@@ -86,8 +86,43 @@ function sessionCard(h) {
     ${last ? `<div class="small" style="margin-top:.3rem">${last.kind === "tool" ? "🔧" : last.kind === "error" ? "⚠️" : last.kind === "say" ? "💬" : "↩"} ${esc(last.text)} <span class="muted">${ago(h.active_at)}</span></div>` : ""}
     <div class="acts" style="margin-top:.4rem">${h.session_id ? `<button class="small ${opened[k] ? "sel" : ""}" onclick="toggleTranscript('${esc(h.session_id)}')">${opened[k] ? "masquer" : "voir le fil"}</button>
       <code class="small" style="user-select:all" title="${h.agent === "omp" ? "reprendre dans un terminal (la même session, pas une copie)" : "reprendre dans un terminal (une copie : --resume fork la session)"}">${esc(h.resume)}</code>` : `<span class="small muted">sans fichier de session</span>`}</div>
+    ${rec ? sessionMsg(rec) : ""}
     ${transcriptBlock(h.session_id)}
   </div>`;
+}
+// The Director's word to a governed session (bin/guildery tell): it resumes
+// with it, right away or at the end of its running turn. A conversation turn
+// is answered in its conversation.
+function queuedChip(rec) {
+  const n = rec.queued || 0;
+  return n ? `<span class="chip warn" title="remis à la session à la fin de son tour">${n} message${n > 1 ? "s" : ""} en attente</span>` : "";
+}
+function sessionMsg(rec) {
+  if (rec.thread) return `<div class="small muted" style="margin-top:.3rem">réponds dans sa conversation</div>`;
+  const k = "msg-" + rec.id;
+  return `<div class="form" style="margin-top:.4rem">${queuedChip(rec)}
+    <textarea data-draft="${k}" rows="2" placeholder="Écris à cette session : elle reprend avec ton message (à la fin de son tour si elle tourne)"></textarea>
+    <div><button class="primary small" ${busy[k] ? "disabled" : ""} onclick="sendSessionMsg('${esc(rec.id)}')">Envoyer</button></div>
+    ${told[rec.id] ? `<div class="sent">→ ${esc(told[rec.id])}</div>` : ""}</div>`;
+}
+// A finished session's row: its box on demand.
+function msgToggle(rec) {
+  if (rec.thread) return `<span class="small muted">réponds dans sa conversation</span>`;
+  const k = "msg-" + rec.id;
+  return `${queuedChip(rec)}<button class="small ${opened[k] ? "sel" : ""}" onclick="opened['${k}']=!opened['${k}'];render()">écrire</button>`;
+}
+function sendSessionMsg(id) {
+  const k = "msg-" + id, text = (drafts[k] || "").trim();
+  if (!text) return;
+  send(k, "/api/session/message", {id, text}, r => {
+    delete drafts[k];
+    told[id] = r.status === "queued" ? "message en attente : la session le reçoit à la fin de son tour" : "session relancée avec ton message";
+  });
+}
+// A running record: its card, or a line while its process is not seen yet.
+function liveSession(s) {
+  const h = hostOf(s.id);
+  return h ? sessionCard(h) : `<div class="small"><span class="chip acc"><span class="dot live"></span>${esc(s.role)}</span> démarre… ${dur(s.started_at)}${sessionMsg(s)}</div>`;
 }
 function transcriptBlock(id) {
   if (!opened["tr-" + id]) return "";
@@ -151,13 +186,13 @@ function itemSessions(keys, pr) {
   if (!live.length && !past.length) return "";
   const st = {done: "ok", failed: "bad", lost: "bad", stopped: "warn"};
   return `<div style="margin:.8rem 0"><b class="small">Sessions</b>
-    ${live.map(s => { const h = hostOf(s.id); return h ? sessionCard(h)
-      : `<div class="small"><span class="chip acc"><span class="dot live"></span>${esc(s.role)}</span> démarre… ${dur(s.started_at)}</div>`; }).join("")}
+    ${live.map(liveSession).join("")}
     ${past.length ? `<table class="list">${past.map(s => `<tr><td class="small" style="white-space:nowrap">${dayhm(s.started_at)}</td>
       <td class="small"><b>${esc(s.thread ? "conversation" : s.role)}</b> · ${esc(s.model || "")}${s.ended_at ? ` · ${esc(dur(s.started_at, s.ended_at))}` : ""}${s.cost_usd ? ` · ${usd(s.cost_usd)}` : ""}</td>
       <td><span class="chip ${st[s.status] || ""}">${esc(s.status)}</span></td>
-      <td><button class="small ${opened["tr-" + s.id] ? "sel" : ""}" onclick="toggleTranscript('${esc(s.id)}')">${opened["tr-" + s.id] ? "masquer" : "fil"}</button></td></tr>
-      ${opened["tr-" + s.id] ? `<tr><td colspan="4">${transcriptBlock(s.id)}</td></tr>` : ""}`).join("")}</table>` : ""}</div>`;
+      <td><button class="small ${opened["tr-" + s.id] ? "sel" : ""}" onclick="toggleTranscript('${esc(s.id)}')">${opened["tr-" + s.id] ? "masquer" : "fil"}</button> ${msgToggle(s)}</td></tr>
+      ${opened["tr-" + s.id] ? `<tr><td colspan="4">${transcriptBlock(s.id)}</td></tr>` : ""}
+      ${opened["msg-" + s.id] && !s.thread ? `<tr><td colspan="4">${sessionMsg(s)}</td></tr>` : ""}`).join("")}</table>` : ""}</div>`;
 }
 
 function queuePanel() {
@@ -173,8 +208,8 @@ function queuePanel() {
 
 function renderFactory() {
   const f = S.factory || {}, host = f.host || [];
-  const workers = host.filter(h => h.governed && isWorker(h.role));
-  const others = host.filter(h => !(h.governed && isWorker(h.role)));
+  const workers = host.filter(h => h.worker);
+  const others = host.filter(h => !h.worker);
   const blocks = (S.releases || []).map(r => [r, releaseBlocks(r)]);
   const all = blocks.flatMap(([, b]) => b);
   const n = w => all.filter(b => b.who === w).length;
@@ -189,7 +224,7 @@ function renderFactory() {
       ${why.length ? `<ul>${why.map(([c, s]) => `<li><span class="chip ${c}">●</span> ${esc(s)}</li>`).join("")}</ul>` : `<div class="empty">Rien ne bloque.</div>`}</section>
     <div class="grid2"><div>
       <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Chantiers (${workers.length}/${esc(S.max_workers)})</h2>
-        ${workers.map(sessionCard).join("") || `<div class="empty">Aucun builder ni relecteur en cours.</div>`}</section>
+        ${workers.map(sessionCard).join("") || `<div class="empty">Aucun chantier en cours.</div>`}</section>
       <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Autres sessions sur la machine (Claude Code, omp) (${others.length})</h2>
         ${others.map(sessionCard).join("") || `<div class="empty">Aucune.</div>`}</section>
       <section class="panel" style="padding:1rem"><h2 class="sec">Files d'attente</h2>${queuePanel()}</section>

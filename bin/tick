@@ -9,7 +9,6 @@
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 . "$here/../guildery.conf"
-. "$here/lib/allow.sh"
 mkdir -p "$LOGS" "$INBOX/processed" "$OUTBOX/sent" "$MAILBOXES/governor/processed"
 followup=""; [ "${1:-}" = --followup ] && followup=1
 
@@ -25,7 +24,7 @@ G="$here/guildery"
 # Written at every exit of a regular tick, so the console never has to guess
 # from tick.log why nothing is moving.
 drive_dir="$RUNTIME/drive"; mkdir -p "$drive_dir"
-workers_now() { "$G" ps | awk 'NR>1 && $2 ~ /^(build|review|fix)-/' | wc -l; }
+workers_now() { "$G" ps --workers | awk 'NR>1' | wc -l; }
 drive_state() { # decision reason [drive note]
   local last; last=$(stat -c %Y "$drive_dir/drive.last" 2>/dev/null || echo 0)
   jq -n --arg at "$(date -Iseconds)" --arg decision "$1" --arg reason "$2" --arg drive "${3:-}" \
@@ -202,6 +201,13 @@ fi
 #     shows the card, a card it can't make decidable goes back to the governor.
 "$here/brief" scan >>"$LOGS/tick.log" 2>&1 || log "brief scan failed rc=$?"
 
+# 5a'. The two steps of a release (Director 2026-10-02), each asked for from the
+#     console: its grill at the beginning (bin/grill: the plan put to the
+#     Director as questions; bin/build refuses a release until it passes), its
+#     review once every PR is integrated (bin/release-review).
+"$here/grill" scan >>"$LOGS/tick.log" 2>&1 || log "grill scan failed rc=$?"
+"$here/release-review" scan >>"$LOGS/tick.log" 2>&1 || log "release-review scan failed rc=$?"
+
 # 5b. Live stacks (bin/stack): redeploy the ones whose release branch moved, in
 #     the background; drop the ones merged to main. Bash only.
 "$here/stack" refresh 2>>"$LOGS/tick.log" || log "stack refresh failed rc=$?"
@@ -210,11 +216,12 @@ fi
 #     only to answer. Two self-generated wakes, as governor mail:
 #     - digest: once per meeting slot (DIGEST_HOURS, Paris), a status update;
 #     - drive: every DRIVE_EVERY_MIN while the week is on pace and fewer than
-#       DRIVE_MAX_WORKERS builder/reviewer sessions run: put budget to work.
+#       DRIVE_MAX_WORKERS chantiers (worker sessions, bin/guildery) run: put budget to work.
 workers=$(workers_now)
 snapshot_body() {
-  printf 'Snapshot (bash, %s UTC): %s builder/reviewer sessions running (cap %s). Quota: %s.\n' \
+  printf 'Snapshot (bash, %s UTC): %s chantiers running (cap %s). Quota: %s.\n' \
     "$(date -u '+%F %H:%M')" "$workers" "$DRIVE_MAX_WORKERS" "$pace"
+  "$G" ps --workers | awk 'NR>1 {print "    " $0}'
   printf '\nOpen PRs on release branches:\n'
   # Conflicts and "never reviewed" are drive level 1 (Unblock): name them here,
   # the governor doesn't look them up by itself (#1996, #1999 on 2026-10-01).
@@ -280,8 +287,6 @@ if [ "$running" -gt 0 ]; then log "busy: governor running ($reason)"; drive_stat
 model=$(jq -r '.governor.model // "default"' "$DEPT_DEFAULTS" 2>/dev/null || echo default)
 effort=$(jq -r '.governor.effort // empty' "$DEPT_DEFAULTS" 2>/dev/null || true)
 if [ "$rc" != 0 ]; then model=scout; fi
-mapfile -t allow < <(allow_governor)
-allow_args=(); for r in "${allow[@]}"; do allow_args+=(--allow "$r"); done
 
 # The ops run starts blank: hand it the clock, the main chat so far and the mail.
 prompt="$RUNTIME/governor.prompt.md"
@@ -297,6 +302,6 @@ prompt="$RUNTIME/governor.prompt.md"
   "$here/conversation" --pending
 } > "$prompt"
 pending > "$snapshot"
-id=$("$G" spawn governor --dept governor --force --model "$model" ${effort:+--effort "$effort"} "${allow_args[@]}" --prompt-file "$prompt")
+id=$("$G" spawn governor --dept governor --force --model "$model" ${effort:+--effort "$effort"} --prompt-file "$prompt")
 log "wake governor $id ($reason) model=$model ($pace)"
 drive_state wake "governor woken ($reason, model $model)" "$drive_note"

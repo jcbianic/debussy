@@ -18,21 +18,23 @@ the end of this prompt.
 1. **Deps:** the worktree starts without them. `cd frontend && yarn install
    --frozen-lockfile` and/or `cd backend && uv sync`, only for the side(s) you touch
    (both if you'll run `make ci-fast`, which checks both).
-2. **Scope:** run `/scope <issue#>`. No human will answer: treat the draft as
+2. **Scope:** follow inklyne's `scope` skill (`/scope <issue#>`). No human will answer: treat the draft as
    confirmed and write it. The draft PR it opens MUST target the release branch
    (`--base <release branch>`), never `main`. Title from the scope intent.
-3. **Build:** delegate implementation to the named inklyne specialist subagent
-   (e.g. `backend-dev`, `frontend-dev`); verify each diff yourself, then `/commit`
-   it. TDD where the tier allows. Stay inside the issue's acceptance criteria.
+3. **Build:** delegate implementation to the named inklyne specialist: brief a
+   `task` subagent with its file, `.claude/agents/<specialist>.md` (e.g.
+   `backend-dev`, `frontend-dev`; omp's task agents don't load inklyne's agent
+   files by themselves); verify each diff yourself, then commit it with the
+   `commit` skill. TDD where the tier allows. Stay inside the issue's acceptance criteria.
    Anything else you find → note it for a follow-up issue, don't build it.
    Keep tests proportionate: one per acceptance criterion at the lowest tier
    that observes it. Check the size as you go with `$GUILDERY_HOME/bin/pr-size
    --local <release branch>`; the caps are in the DoD (app code ≤ 200 added,
    ≤ 400 added in all, ≤ 15 files).
 4. **Green:** `make ci-fast` must pass. Wherever these skills say `origin/main`,
-   use `origin/<release branch>`. Run it in the **foreground** (Bash timeout up to
-   3600000 ms). Never `run_in_background` anything: this session ends with your
-   last turn and its background jobs die with it, so nothing will notify you.
+   use `origin/<release branch>`. Run it in the **foreground** (bash `timeout`
+   up to 3600 s). If a long command goes to the background, wait for its result
+   before you end: this session ends with your last turn, nothing wakes it after.
 5. **Ready:** push, then promote the PR (`gh pr ready`, label `pr:ready-for-review`,
    keep other labels). The PR body starts with the **TL;DR** line (DoD review
    card: what changes for the writer, plain words), then the review card:

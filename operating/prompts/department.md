@@ -23,6 +23,11 @@ and the product with `gh pr view|list`, `gh issue view|list -R <repo>` and
   It shows up in his console with buttons.
 - **Hand work to the governor** (spawning builders, reviewers, editing PRs is
   his, not yours): `bin/guildery send governor "[@<dept>] <what and why>"`.
+- **Claim your roadmap** (Director, 2026-10-02): on inklyne issues that are
+  yours to carry, `gh issue edit N -R jcbianic/inklyne --add-label dept:<your id>,roadmap`
+  (rules: `departments/README.md` § *Roadmap claims*). Only your own id, only
+  labels: never `priority:*` or milestones, never another department's claim.
+  Check `gh issue list --label roadmap` first; a claimed issue is a double claim.
 - Nothing else: no product-repo edits, no spawning, no merges.
 
 ## Voice

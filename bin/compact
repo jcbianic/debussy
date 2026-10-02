@@ -50,7 +50,7 @@ case $mode in
       events "$day" 1
       printf '```\n'
     } > "$prompt"
-    model=default budget=2 allow=("Edit(./memory/log/daily/**)" "Write(./memory/log/daily/**)") ;;
+    model=default budget=2 ;;
   weekly)
     out="memory/log/weekly/$day.md"; props="memory/log/proposals/$day.json"
     {
@@ -72,14 +72,11 @@ case $mode in
       events "$day" 7 | grep -v '"quota.sample"' || true
       printf '```\n'
     } > "$prompt"
-    model=slow budget=5 allow=("Edit(./memory/log/weekly/**)" "Write(./memory/log/weekly/**)"
-                                "Edit(./memory/log/proposals/**)" "Write(./memory/log/proposals/**)") ;;
+    model=slow budget=5 ;;
   *) echo "usage: compact daily|weekly [YYYY-MM-DD]" >&2; exit 2 ;;
 esac
 
-allow_args=(); for r in "${allow[@]}"; do allow_args+=(--allow "$r"); done
 # --force: a few dollars of reflection a day is part of the budget, not optional.
-id=$("$here/guildery" spawn "compact-$mode" --dept ops --force --model "$model" --budget "$budget" \
-  "${allow_args[@]}" --prompt-file "$prompt")
+id=$("$here/guildery" spawn "compact-$mode" --dept ops --force --model "$model" --budget "$budget" --prompt-file "$prompt")
 echo "$(date -Iseconds) compact $mode $day → $out (session $id)" >> "$LOGS/compact.log"
 echo "$id"

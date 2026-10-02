@@ -4,8 +4,8 @@ roster rows and the console's signals for each are below.
 
 ## How the committee runs
 1. **Each department speaks for itself.** Launch one subagent per invited
-   department, all in the same message so they run in parallel (Agent tool,
-   `model: "sonnet"`). Give each its roster row, its signals, the topic, and this
+   department, all in one `task` call so they run in parallel (`task` agent).
+   Give each its roster row, its signals, the topic, and this
    brief: "You are the head of <dept>. From sources (files of this repo, `gh`
    read-only on <repo>, `memory/log/`, `bridge/asks.md`, the latest journal),
    report in ≤ 250 words: 1) state of your slice now, with numbers; 2) the one

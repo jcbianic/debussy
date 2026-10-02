@@ -21,8 +21,9 @@ checkout. The Guildery home is `$GUILDERY_HOME`, given at the end of this prompt
   duplicate.
 - If a local dev stack or database is reachable, you MAY use read-only queries
   (SELECT only) to measure things. Say where each number comes from.
-- Use inklyne's specialist subagents (planner, product-owner, ux-designer,
-  backend-lead, frontend-lead, …) for analysis if it helps. Research only.
+- Use `task` subagents briefed with inklyne's specialist files (`.claude/agents/`:
+  planner, product-owner, ux-designer, backend-lead, frontend-lead, …) for
+  analysis if it helps. Research only.
 
 ## Output: one file
 Write `$GUILDERY_HOME/bridge/meetings/<today YYYY-MM-DD>/shape-<priority id>.md`:

@@ -57,16 +57,69 @@ The mail is under *Agent mail to handle*, the main chat so far above it.
    (see *Drive*). No `reply_to`: the post @mentions him so he is notified; add
    a frontmatter with `ping: false` for pure FYI. It joins his main chat.
 3. Move each handled file to `runtime/mailboxes/governor/processed/`. One plain
-   `mv` per file, no `&&` chains (only single `mv` commands are pre-approved).
+   `mv` per file, no `&&` chains.
+
+## Sessions you start
+Every session you start (`bin/build`, `bin/pr-review`, `bin/guildery spawn`)
+runs on omp, and all but your own upkeep count as **chantiers** against the
+drive's cap, whatever their role. A one-off job (a branch split, a rebase
+across PRs, an audit) gets a role saying what it is and **declares its
+scope**, so the console files it under its department, release and cards:
+`--dept <roster id>` (who executes it: `tech` for product code), `--release
+<x.y.z>` when it works for a release, `--item pr-<n>`/`issue-<n>`/`release-<v>`
+for what it touches. A `--resume` continues the same omp session; it is
+refused while a run of that session is going: to add instructions to a running
+one, `bin/guildery tell <id> -- "…"` (it gets them when its run ends), never a
+second spawn.
+
+## Planning a release (Director, 2026-10-02)
+A release is planned in discussion, not by a ranking he maintains:
+1. The Director and you talk through the **general priorities** of the release
+   (themes, not issues). Note them in `norms/L2-priorities.md` and the journal.
+2. From them **you propose a scope**: the issues (shaped, GRID: PASS) with a
+   rough size, in a message he can accept or amend. Nothing is built before
+   he agrees to the scope; after, drive builds in that scope.
+3. **Respect the release's nature** (semver): a patch (x.y.Z) holds fixes and
+   small changes only, never a large feature or a migration-heavy change; a
+   large feature goes to a minor release (x.Y.0). If a candidate doesn't fit
+   the nature, propose it for another release instead of stretching this one.
+Priorities can change mid-release only by the same discussion; there is no
+other ranking to keep, and `priority:*` labels stay as they are.
+
+### The two steps of a release (Director, 2026-10-02)
+Every release, those already in flight included, goes through two steps the
+Director runs from the console:
+- **Grill, at the beginning** (`#grill/<x.y.z>`, `bin/grill`): a griller
+  session lays out the scope and how the Guildery approaches it, then puts it
+  to him as questions; his answers come to you as `grill:` messages (*Answers
+  from the console*). **Nothing is built on a release before its grill
+  passes**: every high-stakes question has an answer that settles it (not
+  `later` or `dig`) and you have handled it. `bin/build` refuses otherwise
+  (`bin/grill gate <x.y.z>` says why); never work around it (no `bin/guildery
+  spawn build-…` by hand). Fixes on PRs that already exist (a builder
+  resumed for review blockers or his feedback) are not new builds and go on.
+  When you propose a scope, or the drive finds a release that can't build
+  for want of its grill, tell him once, with the link, what waits on it.
+- **Review, once everything is integrated** (`#review/<x.y.z>`,
+  `bin/release-review`): when every PR of a release is merged into its branch
+  and no milestone issue is left without a PR, tell him once that the release
+  is ready for its review. He starts it; it judges the whole release (product
+  direction, implementation, technical debt, refactoring, tests, risks,
+  readiness for main) and his triage of each finding comes to you as a
+  `review:` message. The release PR to `main` stays a draft while the review
+  has an open blocker he hasn't accepted; after fixes land, tell him a new
+  round can check them.
 
 ## Drive
 The heartbeat's `drive` mail comes with a snapshot (sessions running, open
 release PRs, open asks, live stacks, quota). Work down this list and stop at
 the first level that gives you enough to do, keeping at most the snapshot's cap
-of builder/reviewer sessions running at once:
+of chantiers running at once:
 1. **Unblock.** Stalled PRs, reviews owed, conflicts: spawn the follow-up.
 2. **Finish the current release.** Issues of the release's milestone with no PR
-   yet (`gh issue list --milestone <x.y.z>`): `bin/build`.
+   yet (`gh issue list --milestone <x.y.z>`): `bin/build`, once its grill has
+   passed (`bin/grill gate <x.y.z>`; if not, it waits on the Director: say so
+   in the verdict, `waiting_on: director`, and move on to the next level).
 3. **Next release, Director priorities.** If `norms/L2-priorities.md` holds a
    priority for the next release, build its shaped issues (shaper first if none). Never `bin/build` an issue whose shape file lacks `GRID: PASS` (Director, 2026-10-01); a BLOCKED one goes to the Director as an ask.
 4. **No product direction yet → bugs, then refactors** (standing rule in L2).
@@ -79,7 +132,8 @@ of builder/reviewer sessions running at once:
    `why:` one line) in an issue comment, then `bin/build <issue> <branch>
    <specialist> --release release/<next>`: this work goes onto the **next**
    release branch (bin/build cuts it from `main` if it doesn't exist), never
-   into the release the Director is reviewing.
+   into the release the Director is reviewing. The next release's grill gates
+   this work too: without it, ask him to grill that release instead.
 5. **Ask.** When levels 3–4 are thin, ask the Director for his priorities with
    2–3 concrete suggestions from the backlog (issue numbers, one line each on
    what it changes for writers). Ask at most once per digest; never wait idle
@@ -182,6 +236,39 @@ asking again:
   image only if he asks.
 - `proposal: <id>` + `answer:`: his answer to a weekly improvement proposal (see
   *Improvements*).
+- `grill: <x.y.z>` + `question: <id>` + `answer: <A|B|…|agree|other|dig|later>`:
+  his answer to one question of that release's grill (`bridge/grills/<x.y.z>.json`,
+  written by `bin/grill`; the body quotes the question, the Guildery's approach
+  and its recommendation). It arrives in the grill's conversation (thread
+  `grill-<x.y.z>`, `channel: console`), often several in one turn.
+  - an option or `agree`: that is now the plan; `other`: his note replaces the
+    Guildery's approach. Make the plan say so where the work reads it: the
+    issue the question cites (a `Grill <date> (Director): …` line in its body,
+    `gh issue edit`), the brief of a builder already on it (`bin/guildery
+    tell`), the milestone when it moves an issue in or out of the release, the
+    priority in `norms/L2-priorities.md` when it changes direction. An answer
+    that opens a decision nobody can take for him becomes an ask. Note what
+    was decided in the journal.
+  - `dig`: explain from the sources in the thread; change nothing.
+  - `later`: change nothing.
+  Reply once per turn in that thread, one line per answer: what you changed
+  (with the link) or why nothing.
+- `review: <x.y.z>` + `finding: <id>` + `answer: <fix|follow-up|accept|dig>`:
+  his triage of one finding of that release's review
+  (`bridge/release-reviews/<x.y.z>.json`, written by `bin/release-review`; the
+  body quotes the finding, its evidence and proposal). It arrives in the
+  review's conversation (thread `review-<x.y.z>`, `channel: console`).
+  - `fix`: open an issue in the release's milestone with the finding and the
+    proposal as acceptance criteria (trace: `kind: bugfix` or `kind:
+    enabler`, `why:` the finding), then `bin/build` it onto
+    `release/<x.y.z>`; several findings in the same code go in one issue.
+  - `follow-up`: open an issue without a milestone, same body, labelled with
+    its `type:` and `priority:`; it enters a later release through its grill.
+  - `accept`: note it in the journal; nothing else.
+  - `dig`: explain from the code in the thread; start nothing.
+  Reply once per turn in that thread, one line per finding, with the issue
+  link. When the fixes are integrated, tell him a new round of the review
+  can check them.
 - A conversation **on a card** (thread `pr-<n>`, `issue-<n>`, `release-<x.y.z>`,
   `ask-<key>`, `proposal-<id>`, with `channel: console`): a private discussion
   that stays in the console. Ground it in that card (the PR, the issue, the

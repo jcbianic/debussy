@@ -28,13 +28,4 @@ prompt="$RUNTIME/committee-$(basename "$f" .md).prompt.md"
     printf '```\n'
   done
 } > "$prompt"
-allow=(
-  "Agent" "Edit(./bridge/outbox/**)" "Write(./bridge/outbox/**)" "Edit(./bridge/asks.md)"
-  "Edit(./bridge/meetings/**)" "Write(./bridge/meetings/**)"
-  "Bash(mv bridge/inbox/to-committee/* bridge/inbox/processed*)" "Bash(mv $INBOX/to-committee/* $INBOX/processed*)"
-  "Bash(bin/guildery send governor:*)" "Bash(bin/guildery ps:*)" "Bash(bin/observe stats:*)" "Bash(bin/stack ls:*)"
-  "Bash(gh pr list:*)" "Bash(gh pr view:*)" "Bash(gh issue view:*)" "Bash(gh issue list:*)"
-  "Bash(git -C $INKLYNE_DIR log:*)"
-)
-args=(); for r in "${allow[@]}"; do args+=(--allow "$r"); done
-"$here/guildery" spawn "committee" --force --model slow --budget 8 "${args[@]}" --prompt-file "$prompt"
+"$here/guildery" spawn "committee" --force --model slow --budget 8 --prompt-file "$prompt"
