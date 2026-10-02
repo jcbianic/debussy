@@ -56,7 +56,7 @@ concern only on material drift, blocker only when continuing wastes work.
 The advisor is blind to the *whole*: it sees turn deltas, not "this release is
 drifting from the roadmap" or "Tech and Product now conflict." That is the weekly
 **Alignment posture** (`operating/postures.md`): heads self-check with full
-context, Ops+AIR synthesize cross-dept conflicts, and the **Director signs off**.
+context, AIOps+AIR synthesize cross-dept conflicts, and the **Director signs off**.
 The Director owns intent — the advisor reduces obvious drift; it does not replace
 the ritual or the Director.
 

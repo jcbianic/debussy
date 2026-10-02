@@ -14,12 +14,12 @@ posture-selector**: each iteration it reads priorities (L2), state, budget pace
 |---|---|---|---|---|
 | **Ship** | `release.yaml` (Diamond) | Tech · Product · Design | ready, traced build work + budget OK | stacked PRs on `release/<id>`, screenshots, QA plan |
 | **Audit** | `audit.yaml` (fan-in) | QA · Security · DevOps | cadence / on trigger / risk signal | prioritized findings report + proposed issues (no code) |
-| **Monitor** | `monitor.yaml` (light) | DevOps · Ops | always-on minimal slice | prod health + error/uptime/web-vitals + budget-burn status; raises incidents |
+| **Monitor** | `monitor.yaml` (light) | DevOps · AIOps | always-on minimal slice | prod health + error/uptime/web-vitals + budget-burn status; raises incidents |
 | **Research** | `research.yaml` | Product | cadence / on trigger | user/competitor/problem-space insight briefs → candidate L1/L2 updates |
 | **Market** | `marketing.yaml` | Marketing | on trigger / campaign window | positioning/framing-rule check, campaign plan, landing copy, social schedule drafts |
 | **Ask** | *(no pipeline — a state)* | whoever is blocked | blocked on direction or material-tradeoff decision | batched decisions in the dashboard's decisions panel; no autonomous work on the blocked track |
 | **Idle/Reserve** | *(park)* | — | budget HOLD or review-queue full | nothing; only Monitor keeps running |
-| **Alignment** | `alignment.yaml` (fan-in of heads) | Ops (arbiter) · AIR · all heads | weekly + on drift signal / on-demand | cross-dept + director alignment report; conflicts & drift as Ask decisions |
+| **Alignment** | `alignment.yaml` (fan-in of heads) | AIOps (arbiter) · AIR · all heads | weekly + on drift signal / on-demand | cross-dept + director alignment report; conflicts & drift as Ask decisions |
 
 ## How selection works (the governor as posture state machine)
 ```
@@ -57,7 +57,7 @@ Two levels keep departments aligned with each other and the Director:
   a drift signal, is a fan-in of the department **heads**:
   1. each head writes a self-check to `signals/align/<dept>.md` — "am I still
      serving L0/L1/L2? where am I drifting? conflicts with other depts?";
-  2. the **Ops arbiter** (with AIR) synthesizes cross-department conflicts, drift
+  2. the **AIOps arbiter** (with AIR) synthesizes cross-department conflicts, drift
      from Director intent, and any proposed norm changes;
   3. output is an **alignment report** to the dashboard, with unresolved conflicts
      and priority realignments surfaced as **Ask** decisions for the Director to

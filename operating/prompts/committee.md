@@ -13,7 +13,7 @@ roster rows and the console's signals for each are below.
    you need from the Director (a decision with options, or nothing); 5) one norm
    change you'd propose, if any. Facts only, cite PR/issue numbers. Read only:
    edit nothing, spawn nothing."
-2. **Synthesize** as chair (you are Ops, the Chief-of-Staff): where departments
+2. **Synthesize** as chair (you are AIOps, the Chief-of-Staff): where departments
    agree, where they conflict (name the trade-off), and what you recommend.
 
 ## What you write

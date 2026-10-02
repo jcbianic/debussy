@@ -1,0 +1,179 @@
+// Auto-amélioration tab: the Guildery improving itself (departments/ops/charter.md).
+// Its board (an idea dropped → framed by AIOps → applied → landed, bin/console
+// improvements()), the activity and the journals it learns from, and the
+// Director's use of this console, the input of its UI/UX proposals (bin/lib/ux.py).
+// Loaded before the page script; uses its globals (S, tab, esc, md, linkify, dayhm,
+// ago, choice, drafts, busy, opened, send, store, render, go, cardClick, talk,
+// convsOf, curConv, openThread, itemSessions, whoChip, renderActivity,
+// renderJournal) at call time only.
+"use strict";
+
+const SELF_TABS = [["board", "Tableau"], ["activity", "Activité"], ["journal", "Journal"], ["usage", "Usage"]];
+const IMP_STAGES = [
+  ["dropped", "Déposées", "Une idée, pas encore cadrée : AIOps la cadre"],
+  ["framed", "Cadrées", "Problème, changement, effet attendu, risque : à toi de dire Go"],
+  ["building", "En cours", "Go donné : une session l'applique dans un worktree, puis la merge dans main"],
+  ["landed", "Livrées", "Dans main (30 derniers jours)"],
+];
+const IMP_SRC = {retro: "rétro du jeudi", director: "ton idée", ux: "ton usage de la console"};
+const IMP_ANSWERS = {go: "Go", later: "Pas maintenant", reframe: "Recadrer…", close: "Fermer"};
+
+function renderSelf(sub) {
+  sub = SELF_TABS.some(([k]) => k === sub) ? sub : "board";
+  const b = S.improvements || [], mine = b.filter(i => i.who === "director").length;
+  const open = b.filter(i => i.stage !== "landed" && i.stage !== "closed").length;
+  const daily = (S.docs || []).find(d => d.kind === "daily");
+  const hint = {board: mine ? `${mine} pour toi · ${open} ouverte${open > 1 ? "s" : ""}` : `${open} ouverte${open > 1 ? "s" : ""}`,
+    activity: `${(S.running || []).length} session${(S.running || []).length > 1 ? "s" : ""} en cours`,
+    journal: daily ? `revue du ${daily.name}` : "revues, rétros, comités", usage: uxOn() ? "suivi actif ici" : "suivi coupé ici"};
+  return `<nav class="steps selftabs" role="tablist" aria-label="Auto-amélioration">${SELF_TABS.map(([k, l]) =>
+      `<button role="tab" aria-selected="${sub === k}" class="step ${sub === k ? "on" : ""}" onclick="go('self/${k}')"><b>${l}</b><span>${esc(hint[k])}</span></button>`).join("")}</nav>`
+    + {board: renderBoard, activity: renderActivity, journal: renderJournal, usage: renderUsage}[sub]();
+}
+
+// ------------------------------------------------------------- the board
+
+function renderBoard() {
+  const b = S.improvements || [], closed = b.filter(i => i.stage === "closed");
+  const empty = {dropped: "Aucune idée en attente de cadrage.", framed: "Rien à décider.", building: "Rien en cours.", landed: "Rien de livré ces 30 jours."};
+  return `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Déposer une idée</h2>
+      <p class="small muted" style="margin-top:0">Une gêne, un geste de trop, une règle qui manque. AIOps la cadre (problème, changement, effet attendu, risque) en te posant ses questions dans la carte, puis elle attend ton Go ; le gouverneur la fait appliquer et merger dans main. La rétro du jeudi et ton usage de la console en déposent aussi.</p>
+      <div class="form"><textarea data-draft="idea" placeholder="« Le tiroir d'une PR devrait montrer ses démos avant la discussion »…"></textarea>
+        <div><button class="primary" ${busy.idea ? "disabled" : ""} onclick="sendIdea()">Déposer</button></div></div></section>
+    <section class="panel kanban">${IMP_STAGES.map(([k, l, sub]) => { const items = b.filter(i => i.stage === k);
+      return `<div class="col ${items.length ? "" : "empty-col"}"><h3 title="${esc(sub)}"><span>${l}</span><span>${items.length || ""}</span></h3>
+        ${items.map(impCard).join("") || `<div class="empty">${empty[k]}</div>`}</div>`; }).join("")}</section>
+    ${closed.length ? `<details data-open="imp-closed" ${opened["imp-closed"] ? "open" : ""} style="margin-top:1rem"><summary class="muted">Fermées et expirées (${closed.length}, 30 derniers jours)</summary>
+      ${closed.map(i => `<div class="sig"><span><a href="#" onclick="event.preventDefault();openImp('${esc(i.id)}')">${esc(i.id)}</a> ${esc(i.title)}</span><b class="small muted">${esc(i.why)}</b></div>`).join("")}</details>` : ""}`;
+}
+const impSubj = id => "proposal-" + id;
+const impThread = id => ({id: impSubj(id), to: "ops", title: "Amélioration " + id});
+function openImp(id) { openThread(impThread(id)); }
+function impCard(i) {
+  const t = impThread(i.id), live = convsOf(t.id).some(c => c.running) || (i.run && i.run.status === "running");
+  return `<div class="card clickable ${i.who === "director" ? "mine" : ""}" ${cardClick(t)}>
+    <div class="small muted">${esc(i.id)} · ${esc(IMP_SRC[i.source] || i.source)}${i.size ? ` · taille ${esc(i.size)}` : ""} ${talk(t.id, "ops", t.title)}</div>
+    <div class="t">${esc(i.title)}</div>
+    <div class="meta">${i.kind === "ux" ? `<span class="chip vio">UI/UX</span>` : ""}${i.who ? whoChip(i.who) : ""}${live ? `<span class="chip acc"><span class="dot live"></span>au travail</span>` : ""}</div>
+    <div class="why">${esc(i.why)} · ${esc(ago(i.done_at || i.framed_at || i.since))}</div></div>`;
+}
+// The card's drawer: the idea, its framing, his answer, its sessions.
+function impDetail(i) {
+  const key = "prop" + i.id, sel = choice[key];
+  const allowed = {dropped: ["close"], framed: ["go", "later", "reframe", "close"], building: ["close"]}[i.stage] || [];
+  const stage = (IMP_STAGES.find(([k]) => k === i.stage) || [, "Fermée"])[1];
+  const r = i.reply, ev = i.evidence || [];
+  return `<div class="detail impd"><div class="t">${esc(i.title)}</div>
+    <div class="meta"><span class="chip">${esc(stage)}</span><span class="chip">${esc(IMP_SRC[i.source] || i.source)}</span>${i.kind === "ux" ? `<span class="chip vio">UI/UX</span>` : ""}${i.who ? whoChip(i.who) : ""}</div>
+    <div class="small muted">${esc(i.id)} · ${esc(i.why)}</div>
+    ${i.idea ? `<div class="small" style="margin-top:.6rem"><b>L'idée</b> <span class="muted">déposée ${esc(dayhm(i.dropped_at))}</span></div><div class="md small">${md(i.idea)}</div>` : ""}
+    ${i.problem ? `<dl><dt>Problème</dt><dd>${linkify(i.problem, S.repo)}</dd>
+      <dt>Changement</dt><dd>${linkify(i.change, S.repo)} ${(i.files || []).map(f => `<code>${esc(f)}</code>`).join(" ")}</dd>
+      <dt>Effet attendu</dt><dd>${esc(i.expected_effect)}</dd><dt>Risque</dt><dd>${esc(i.risk)}</dd></dl>`
+      : i.stage === "dropped" ? `<p class="small muted">AIOps la cadre : ses questions et son cadrage arrivent dans la discussion à côté.</p>` : ""}
+    ${ev.length ? `<details data-open="ev${key}" ${opened["ev" + key] ? "open" : ""}><summary class="small muted">preuves (${ev.length})</summary>
+      <ul class="small">${ev.map(e => `<li>${linkify(e, S.repo)}</li>`).join("")}</ul></details>` : ""}
+    ${r ? `<div class="sent">→ ${esc((IMP_ANSWERS[r.answer] || r.answer).replace("…", ""))} · ${dayhm(r.at)} ${r.handled ? "(transmis)" : "(en attente)"}</div>` : ""}
+    ${allowed.length ? `<div class="opts">${allowed.map(k => `<button class="${sel === k ? "sel" : ""}" onclick="choice['${key}']=${sel === k ? "null" : `'${k}'`};render()">${IMP_ANSWERS[k]}</button>`).join("")}</div>` : ""}
+    ${sel ? `<div class="form"><textarea data-draft="${key}" placeholder="${sel === "reframe" ? "Comment la recadrer (requis) : AIOps réécrit son cadrage" : "Note (facultative)"}"></textarea>
+      <div><button class="primary small" ${busy[key] ? "disabled" : ""} onclick="sendProp('${esc(i.id)}')">Envoyer</button>
+      <button class="small" onclick="choice['${key}']=null;render()">annuler</button></div></div>` : ""}
+    ${itemSessions([impSubj(i.id)])}</div>`;
+}
+function sendProp(id) {
+  const key = "prop" + id;
+  send(key, "/api/proposal", {id, answer: choice[key], note: drafts[key] || "", thread: curConv(impSubj(id))},
+    () => { delete drafts[key]; choice[key] = null; });
+}
+function sendIdea() {
+  const text = (drafts.idea || "").trim();
+  if (!text) return alert("Écris ton idée.");
+  // Its conversation is `proposal-<id>` (bin/console /api/idea): picked before the state brings it.
+  send("idea", "/api/idea", {text}, j => { delete drafts.idea; convCur[impSubj(j.id)] = impSubj(j.id); openImp(j.id); });
+}
+
+// ------------------------------------------------------------- the Director's use of the console
+
+// What he does here, never what he writes: tab views and their time, clicks on
+// buttons and links (label and section), drawers opened, API errors. Batched to
+// POST /api/ux (memory/log/ux/), off per device. The digits are masked server-side.
+const UXQ = [];
+let uxView = null, uxStats = null, uxAt = 0;
+const uxOn = () => !store("uxOff");
+const uxTab = k => (k === "self" ? "self/board" : String(k || "releases")).replace(/\d[\d.]*/g, "N");
+// A control's name without its badges and hints: its aria-label, its own text,
+// else its first child's (a sub-tab's <b>), else all of it.
+const uxLabel = el => (el.getAttribute("aria-label") || [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(" ").trim()
+  || (el.firstElementChild && el.firstElementChild.textContent) || el.textContent || el.title || "").trim().slice(0, 60);
+function ux(e) {
+  if (!uxOn()) return;
+  UXQ.push({...e, at: new Date().toISOString()});
+  if (UXQ.length >= 40) uxFlush();
+}
+function uxFlush() {
+  if (!UXQ.length) return;
+  fetch("/api/ux", {method: "POST", keepalive: true, headers: {"Content-Type": "application/json", "X-Guildery": "1"},
+    body: JSON.stringify({events: UXQ.splice(0), device: matchMedia("(max-width:600px)").matches ? "mobile" : "desktop"})}).catch(() => {});
+}
+// A view lasts while its tab is shown and the page visible (render calls uxSeen).
+function uxSeen(k) {
+  if (document.hidden) return;
+  k = uxTab(k);
+  if (uxView && uxView.tab === k) return;
+  uxEnd();
+  uxView = {tab: k, since: Date.now()};
+}
+function uxEnd() { if (uxView) { ux({k: "view", tab: uxView.tab, ms: Date.now() - uxView.since}); uxView = null; } }
+document.addEventListener("visibilitychange", () => { if (document.hidden) { uxEnd(); uxFlush(); } else uxSeen(tab); });
+window.addEventListener("pagehide", () => { uxEnd(); uxFlush(); });
+setInterval(uxFlush, 60000);
+document.addEventListener("click", e => {
+  const el = e.target.closest && e.target.closest("button,a,summary,[role=tab]");
+  if (!el) return;
+  const box = el.closest("header") ? null : el.closest(".drawer,section,.panel,.col,.card,.ask,.prop");
+  const head = box && box.querySelector("h2,h3");
+  ux({k: "click", tab: uxTab(tab), label: uxLabel(el),
+      area: el.closest("header") ? "en-tête" : head ? head.textContent.trim().slice(0, 60) : ""});
+}, true);
+window.addEventListener("DOMContentLoaded", () => ux({k: "load", tab: uxTab(location.hash.slice(1))}));   // after the page script (store)
+
+function uxToggle() {
+  if (uxOn()) { uxEnd(); uxFlush(); store("uxOff", true); } else { store("uxOff", null); uxSeen(tab); }
+  render();
+}
+function uxRequest() {
+  // In the AIOps conversation he has open (or its first), pinned before the state brings it.
+  send("uxreq", "/api/ux/request", {note: drafts.uxreq || "", thread: curConv("dept-ops")}, j => {
+    delete drafts.uxreq; convCur["dept-ops"] = j.thread; openThread({id: "dept-ops", to: "ops", title: "AIOps"}); });
+}
+function renderUsage() {
+  if (Date.now() - uxAt > 60000) {
+    uxAt = Date.now();
+    fetch("/api/ux/stats?days=7").then(r => r.ok ? r.json() : null).then(j => { if (j) { uxStats = j; render(); } }).catch(() => {});
+  }
+  const s = uxStats, on = uxOn();
+  const rows = (list, cols) => list && list.length ? `<table class="list">${list.map(x => `<tr>${cols.map(c => `<td class="small">${esc(x[c])}</td>`).join("")}<td class="right num">${x.n}</td></tr>`).join("")}</table>` : `<div class="empty">Rien.</div>`;
+  const views = s ? Object.entries(s.views) : [];
+  return `<div class="grid2"><div>
+    <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Suivi de ton usage</h2>
+      <div class="sig"><span>Sur cet appareil</span><b><span class="chip ${on ? "ok" : "warn"}">${on ? "actif" : "coupé"}</span>
+        <button class="small" onclick="uxToggle()">${on ? "Couper ici" : "Rallumer"}</button></b></div>
+      <p class="small">Enregistré : les onglets que tu ouvres et le temps passé, les boutons et liens cliqués (leur libellé, chiffres masqués, et la section), les cartes ouvertes, les erreurs. <b>Jamais ce que tu écris.</b> Dans <code>memory/log/ux/</code>, sur la machine, jamais versionné.</p>
+      <p class="small muted">La rétro du jeudi le lit avec le journal et peut proposer une amélioration de la console ; AIOps aussi, quand tu le lui demandes.</p></section>
+    <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Demander des propositions à AIOps</h2>
+      <p class="small muted" style="margin-top:0">AIOps lit ton usage des 7 derniers jours et la console, et dépose 0 à 2 améliorations d'UI/UX cadrées sur le Tableau.</p>
+      <div class="form"><textarea data-draft="uxreq" placeholder="Facultatif : « regarde surtout le tiroir des PR sur mobile »"></textarea>
+        <div><button class="primary" ${busy.uxreq ? "disabled" : ""} onclick="uxRequest()">Demander</button></div></div></section>
+    <section class="panel" style="padding:1rem"><h2 class="sec">Clics les plus fréquents</h2>${s ? rows(s.clicks, ["tab", "area", "label"]) : "chargement…"}</section>
+  </div><div>
+    <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">7 derniers jours</h2>
+      ${!s ? "chargement…" : `<div class="small muted" style="margin-bottom:.5rem">${s.loads} ouverture${s.loads > 1 ? "s" : ""} de la console · ${Object.entries(s.devices).map(([d, n]) => `${esc(d)} ${n}`).join(" · ") || "aucun appareil"} · ${s.window.events} événements</div>
+      ${views.length ? `<table class="list"><tr><th>Onglet</th><th class="right">Vues</th><th class="right">Temps</th><th class="right">Médiane</th><th class="right" title="vues de moins de 4 s">Rebonds</th></tr>
+        ${views.map(([k, v]) => `<tr><td class="small"><code>${esc(k)}</code></td><td class="right num">${v.n}</td><td class="right small">${v.total_min} min</td><td class="right small">${v.median_s} s</td><td class="right small">${s.bounces[k] || ""}</td></tr>`).join("")}</table>` : `<div class="empty">Rien d'enregistré encore.</div>`}`}</section>
+    <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Signes de friction</h2>
+      ${!s ? "chargement…" : `<h3 class="small">Clics répétés (3 en 2 s sur la même cible)</h3>${rows(s.rage, ["tab", "area", "label"])}
+      <h3 class="small">Allers-retours (A → B → A en moins de 20 s)</h3>${rows(s.back_and_forth, ["a", "b"])}
+      <h3 class="small">Erreurs</h3>${rows(s.errors, ["path", "msg"])}
+      <h3 class="small">Cartes ouvertes</h3>${Object.keys(s.opens).length ? `<div class="small">${Object.entries(s.opens).map(([k, n]) => `${esc(k)} ${n}`).join(" · ")}</div>` : `<div class="empty">Rien.</div>`}`}</section>
+  </div></div>`;
+}

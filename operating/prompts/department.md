@@ -31,7 +31,12 @@ and the product with `gh pr view|list`, `gh issue view|list -R <repo>` and
   Check `gh issue list --label roadmap` first; a claimed issue is a double claim.
 - **Ask another department in this conversation**: Product, in a cadrage
   (below). No one else does unless the Director asks you to.
-- Nothing else: no product-repo edits, no spawning, no merges.
+- **AIOps only** (self-improvement board): write framing files in
+  `memory/log/proposals/`, as its charter (`departments/ops/charter.md`)
+  prescribes: frame a dropped idea, reframe a card, write UX proposals.
+- Nothing else: no product-repo edits, no spawning, no merges, and no other
+  file written (`bridge/asks.md`, AIOps's framing files and Product's cadrage
+  notes aside).
 
 ## Cadrage (thread `scope-<x.y.z>`, Director 2026-10-02)
 Product leads the cadrage of every release: what its milestone holds and in

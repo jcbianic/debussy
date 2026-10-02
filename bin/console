@@ -15,8 +15,9 @@ questions, bin/grill), construction, review once everything is integrated
 (bin/release-review), mise au carré (bin/straighten) and shipping (his merge
 into main, the images on GHCR, then his archive with its post-mortem,
 bin/postmortem). Archives: the releases he parked and their post-mortems. Then
-decisions (asks, weekly improvement proposals), the
-conversation, activity (sessions, event log) and the journals.
+decisions (asks), Auto-amélioration (the board of the Guildery's own
+improvements, activity: sessions and event log, the journals, the Director's
+use of the console), the conversation.
 
 The page never acts. Every answer (a message, an ask answer, a verdict on a PR,
 a reply to a proposal) is written to bridge/inbox/ like a Discord message, and
@@ -57,6 +58,7 @@ sys.path.insert(0, str(HOME / "bin/lib"))
 import factory as FACTORY   # noqa: E402  (the Usine tab: bin/lib/factory.py)
 from asks import BRIEFS, parse_asks, read_brief   # noqa: E402  (bridge/asks.md, bridge/briefs/)
 import release_steps as RS   # noqa: E402  (the grill and the review of a release, bin/lib/release_steps.py)
+import ux as UX   # noqa: E402  (the Director's use of the console: bin/lib/ux.py)
 PARIS = ZoneInfo("Europe/Paris")
 
 
@@ -269,7 +271,7 @@ def messages() -> list[dict]:
                     "grill": meta.get("grill", ""), "question": meta.get("question", ""),
                     "review": meta.get("review", ""), "finding": meta.get("finding", ""),
                     "scope": meta.get("scope", ""), "covers": meta.get("covers", ""),
-                    "proposal": meta.get("proposal", ""), "answer": meta.get("answer", ""),
+                    "proposal": meta.get("proposal", ""), "answer": meta.get("answer", ""), "idea": meta.get("idea", ""),
                     "release": meta.get("release", ""), "thread": meta.get("thread", "") or "dept-governor",
                     "channel": meta.get("channel", ""), "to": meta.get("to", ""), "from": meta.get("from", ""),
                     "model": meta.get("model", ""), "context": meta.get("context", ""), "effort": meta.get("effort", ""),
@@ -307,7 +309,8 @@ def thread_index(msgs: list[dict], sess: list[dict]) -> list[dict]:
         s = t["subject"]
         # A cadrage has several voices; Product leads it, whoever spoke first.
         t["agent"] = "product" if s.startswith("scope-") else t["to"] or (
-            s[5:] if s.startswith("dept-") else "committee" if s.startswith("committee-") else "governor")
+            s[5:] if s.startswith("dept-") else "committee" if s.startswith("committee-")
+            else "ops" if s.startswith("proposal-") else "governor")
         ts = turns.get(t["id"], [])
         done = next((x for x in ts if x["status"] != "running" and x.get("context_window")), None)
         st = conv_settings(t["id"])
@@ -344,7 +347,7 @@ ROLE_ITEM = [(r"(build|fix|demo|shots)-(\d+)\b", "issue-{1}"), (r"review-(\d+)$"
              (r"brief-(.+)$", "ask-{0}"), (r"improve-(.+)$", "proposal-{0}")]
 ROLE_DEPT = [(r"(build|fix)-", "tech"), (r"review-", "qa"), (r"release-review-", "qa"), (r"grill-", "governor"),
              (r"straighten-", "devops"), (r"governor$", "governor"), (r"brief-", "governor"), (r"compact-", "ops"),
-             (r"improve-", "air"), (r"postmortem-", "ops")]
+             (r"improve-", "ops"), (r"postmortem-", "ops")]
 
 
 def scope_of(s: dict) -> dict:
@@ -469,7 +472,7 @@ def model_family(m: str | None) -> str:
     return next((f for f in MODEL_FAMILIES if f in m), m or "?")
 
 
-def signals(rels, sess, evs, asks, stks, q) -> dict:
+def signals(rels, sess, evs, asks, stks, q, board) -> dict:
     """What each department head watches, from live state (roster `signals`).
     Each signal: {label, value, level: ok|warn|bad|info, detail}. Also written to
     runtime/signals.json for bin/converse and bin/committee."""
@@ -532,6 +535,12 @@ def signals(rels, sess, evs, asks, stks, q) -> dict:
         "claims": lambda: {"label": "Doubles claims roadmap", "value": len(dbl), "level": lvl(0, dbl),
                            "detail": " ".join(f'#{i["number"]} ({"+".join(i["depts"])})' for i in dbl)},
         "security_prs": lambda: {"label": "PRs sensibles ouvertes", "value": len(sec), "detail": " ".join(f'#{p["number"]}' for p in sec)},
+        "improvements": lambda: {"label": "Auto-amélioration", "value": " · ".join(f"{n} {l}" for n, l in (
+                                     (sum(i["stage"] == "dropped" for i in board), "à cadrer"),
+                                     (sum(i["who"] == "director" for i in board), "pour toi"),
+                                     (sum(i["stage"] == "building" for i in board), "en cours")) if n) or "rien en attente",
+                                 "level": lvl(0, any(i["stage"] == "dropped" and i["age_h"] > 24 for i in board)),
+                                 "detail": " ".join(i["id"] for i in board if i["stage"] in ("dropped", "building"))},
     }
     out = {}
     for d in roster():
@@ -545,25 +554,130 @@ def signals(rels, sess, evs, asks, stks, q) -> dict:
     return out
 
 
-def proposals(msgs: list[dict]) -> list[dict]:
-    answers = {}
-    for m in msgs:
-        if m["proposal"]:
-            answers[m["proposal"]] = {"answer": m["answer"], "at": m["at"], "handled": m["handled"],
-                                      "note": m["body"]}
-    out = []
-    for f in sorted((LOG / "proposals").glob("*.json"), reverse=True)[:6]:
-        try:
-            doc = json.loads(f.read_text())
-        except ValueError:
+# The Auto-amélioration board (departments/ops/charter.md): every improvement of
+# the Guildery itself, whoever had it, and where it stands. Derived, never
+# stored: the weekly retro's proposals and AIOps's framings
+# (memory/log/proposals/*.json), the Director's ideas and answers (inbox
+# messages `idea:`, `proposal:` + `answer:`), the improve-<id> sessions, and
+# main's git (an applied change lands once merged into main, AGENTS.md).
+# dropped → framed → building → landed; closed beside. `who` acts next.
+BOARD_KEEP_DAYS = 30   # landed and closed items stay this long
+RETRO_TTL_DAYS = 7     # a retro proposal unanswered (or « pas maintenant ») this long expires
+IDEA_LOCK = threading.Lock()
+IDEA_TAIL = "\n\n— Idée déposée sur le tableau Auto-amélioration"   # the request to AIOps after the idea itself
+_LANDED: dict[str, str] = {}      # improve run id → the commit time that landed it (final)
+_UNLANDED: dict[str, float] = {}  # improve run id → when git last found nothing
+
+
+def hgit(*args, timeout=10) -> str | None:
+    """git in the Guildery home (not the product checkout: igit)."""
+    try:
+        out = subprocess.run(["git", "-C", str(HOME), *args], capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return out.stdout if out.returncode == 0 else None
+
+
+def landed_at(run: dict, files: list[str]) -> str | None:
+    """The first commit on main touching the proposal's files since its improve
+    run started: the run commits in its worktree and merges (AGENTS.md)."""
+    rid = run["id"]
+    if rid in _LANDED:
+        return _LANDED[rid]
+    if time.time() - _UNLANDED.get(rid, 0) < 60:
+        return None
+    since = run.get("started_at")
+    out = since and hgit("log", "--format=%cI", f"--since={since}", "--", *files)
+    if out and out.strip():
+        _LANDED[rid] = out.split()[-1]
+        return _LANDED[rid]
+    _UNLANDED[rid] = time.time()
+    return None
+
+
+def improvements(msgs: list[dict], sess: list[dict]) -> list[dict]:
+    now = datetime.now(PARIS)
+    answers, ideas = {}, {}
+    for m in msgs:   # oldest first: his latest answer counts
+        if m["who"] != "director":
             continue
-        week = doc.get("week_ending") or f.stem
-        expired = (parse_ts(week + "T23:59:00") or datetime.now(PARIS)) < datetime.now(PARIS) - timedelta(days=7)
-        for p in doc.get("proposals", []):
+        if m["proposal"]:
+            answers[m["proposal"]] = {"answer": m["answer"], "at": m["at"], "handled": m["handled"], "note": m["body"]}
+        if m["idea"]:
+            ideas.setdefault(m["idea"], {"text": m["body"].split(IDEA_TAIL)[0].strip(), "at": m["at"], "thread": m["thread"]})
+    framed = {}
+    for f in (LOG / "proposals").glob("*.json"):
+        try:
+            doc, mtime = json.loads(f.read_text()), f.stat().st_mtime
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        week = str(doc.get("week_ending") or doc.get("framed_at") or f.stem)[:10]
+        for p in doc.get("proposals") or []:
             if isinstance(p, dict) and p.get("id"):
-                out.append(p | {"week": week, "reply": answers.get(p["id"]),
-                                "expired": expired and p["id"] not in answers})
+                framed[str(p["id"])] = p | {"source": doc.get("source") or "retro", "week": week, "framed_at": iso(mtime)}
+    runs = {}
+    for s in sess:   # newest first: the latest run of each
+        m = re.match(r"improve-(.+)$", s.get("role") or "")
+        if m:
+            runs.setdefault(m[1], s)
+    out = []
+    for pid in framed.keys() | ideas.keys():
+        p, idea, a, run = framed.get(pid) or {}, ideas.get(pid), answers.get(pid), runs.get(pid)
+        ans = (a or {}).get("answer")
+        if run and ans == "go" and (parse_ts(a["at"]) or now) > (parse_ts(run["started_at"]) or now):
+            run = None   # a new Go since that run: the governor applies it again
+        files = [str(x) for x in p.get("files") or [] if isinstance(x, str)]
+        since = idea["at"] if idea else p.get("week", "")[:10] + "T23:59:00"
+        stage, why, who, done_at = "framed", "à décider", "director", None
+        if ans == "close":
+            stage, why, who, done_at = "closed", "fermée", "", a["at"]
+        elif run and run["status"] == "running":
+            stage, why, who = "building", f"application en cours depuis {(run.get('started_at') or '')[11:16]}", "guildery"
+        elif run and run["status"] == "done":
+            # Landed once a commit on main touches its files since the run
+            # started (a later edit of the same files doesn't take it back).
+            done_at = landed_at(run, files) if files else run.get("ended_at")
+            if done_at:
+                stage, why, who = "landed", "livrée", ""
+            else:
+                stage, why, who = "building", "appliquée, mais rien dans main sur ses fichiers : le gouverneur vérifie", "governor"
+        elif run:
+            st = {"failed": "échouée", "lost": "perdue", "stopped": "arrêtée"}.get(run["status"], run["status"])
+            stage, why, who = "building", f"application {st} : le gouverneur reprend", "governor"
+        elif ans == "go":
+            stage, why, who = "building", "Go " + ("transmis : le gouverneur la fait appliquer" if a["handled"] else "en attente du gouverneur"), "governor"
+        elif not p:
+            stage, why, who = "dropped", "AIOps la cadre", "ops"
+        elif p["source"] == "retro" and ans in (None, "later") \
+                and (parse_ts(p["week"] + "T23:59:00") or now) < now - timedelta(days=RETRO_TTL_DAYS):
+            stage, why, who, done_at = "closed", "expirée sans Go", "", p["week"]
+        elif ans == "reframe" and (parse_ts(a["at"]) or now) >= (parse_ts(p["framed_at"]) or now):
+            why, who = "recadrage demandé à AIOps", "ops"
+        elif ans == "later":
+            why, who = "pas maintenant", ""
+        if stage in ("landed", "closed") and (parse_ts(done_at) or now) < now - timedelta(days=BOARD_KEEP_DAYS):
+            continue
+        text = (idea or {}).get("text", "")
+        out.append({"id": pid, "stage": stage, "why": why, "who": who, "done_at": done_at,
+                    "source": p.get("source") or "director", "kind": p.get("kind") or "process",
+                    "title": p.get("title") or re.sub(r"[*#>_`]", "", text).strip().split("\n")[0][:90] or pid,
+                    "idea": text, "dropped_at": idea and idea["at"], "week": p.get("week") or since[:10],
+                    "framed_at": p.get("framed_at"), "since": since,
+                    "age_h": int((now - (parse_ts(since) or now)).total_seconds() // 3600),
+                    **{k: p.get(k) for k in ("problem", "evidence", "change", "files", "expected_effect", "size", "risk")},
+                    "reply": a, "run": run and {k: run.get(k) for k in ("id", "status", "started_at", "ended_at", "cost_usd")}})
+    out.sort(key=lambda i: i["done_at"] or i["since"] or "", reverse=True)
     return out
+
+
+def next_idea_id(msgs: list[dict]) -> str:
+    day = datetime.now(PARIS).date().isoformat()
+    taken = {m["idea"] for m in msgs if m["idea"]} | {f.stem for f in (LOG / "proposals").glob(f"{day}-d*.json")}
+    n = 1 + max((int(x[len(day) + 2:]) for x in taken if re.fullmatch(rf"{day}-d\d+", x)), default=0)
+    return f"{day}-d{n}"
+
 
 
 def events(limit=200) -> list[dict]:
@@ -1607,6 +1721,7 @@ def build_state() -> dict:
             verdicts[m["pr"]] = {"verdict": m["verdict"], "at": m["at"], "handled": m["handled"]}
     pending_mail = len(list(MAIL.glob("*.md"))) if MAIL.is_dir() else 0
     ev, stks, q = events(), stacks(), quota()
+    board = improvements(msgs, sess)
     live = conf("DRIVE_MAX_WORKERS", "WEEKLY_HARD_PCT")   # the budget instruction can change them
     index = thread_index(msgs, sess)
     recent = {t["id"] for t in index[:40]}
@@ -1637,8 +1752,8 @@ def build_state() -> dict:
         "conversations": {p.stem: conv_settings(p.stem) for p in CONVERSATIONS.glob("*.json") if p != DEPT_DEFAULTS},
         "dept_defaults": conv_settings("defaults"),
         "models": MODELS, "efforts": EFFORTS,
-        "roster": roster(), "signals": signals(CACHE["gh"], sess, ev, asks, stks, q),
-        "running_roles": [s["role"] for s in running], "asks": asks, "verdicts": verdicts, "proposals": proposals(msgs),
+        "roster": roster(), "signals": signals(CACHE["gh"], sess, ev, asks, stks, q, board),
+        "running_roles": [s["role"] for s in running], "asks": asks, "verdicts": verdicts, "improvements": board,
         "releases": [release_view(r, msgs, stks, {s["role"] for s in running}) for r in CACHE["gh"] or []] if CACHE["gh"] is not None else None,
         "archives": archives_view({s["role"] for s in running}),
         "gh_at": CACHE["gh_at"] and iso(CACHE["gh_at"]), "gh_error": CACHE["gh_error"],
@@ -1915,21 +2030,72 @@ def act(path: str, d: dict) -> dict:
         return {"id": write_inbox({"pr": pr, "verdict": verdict, "release": one_line(d.get("release"), 40)}, body)}
 
     if path == "/api/proposal":
+        # His answer to an item of the Auto-amélioration board. Go, later and
+        # close go to the governor (he spawns the improve-<id> session); a
+        # reframe goes to AIOps, in the item's own conversation, where it
+        # rewrites the framing and replies.
         pid, answer, note = one_line(d.get("id"), 40), one_line(d.get("answer"), 20), clean(d.get("note"), 3000)
-        p = next((x for x in proposals(messages()) if x["id"] == pid), None)
+        p = next((x for x in improvements(messages(), sessions()) if x["id"] == pid), None)
         if not p:
-            raise ValueError("proposition introuvable")
+            raise ValueError("amélioration introuvable")
         lines = {"go": "**Go.** Fais-la appliquer (governor.md § Improvements) et dis-moi ce qui a changé.",
                  "later": "**Pas maintenant.** Ne la repropose pas avant qu'elle expire.",
-                 "reframe": "**Recadrer.** Réinstruis-la avec la note ci-dessous et repropose-la.",
+                 "reframe": "**Recadrer.** Réécris son cadrage avec la note ci-dessous, même id "
+                            "(charte AIOps § Reframe), puis dis-moi en trois lignes ce qui change.",
                  "close": "**Fermer.** Ne la repropose pas."}
         if answer not in lines:
             raise ValueError("réponse inconnue")
         if answer == "reframe" and not note:
             raise ValueError("une note est requise pour recadrer")
-        body = (f"Proposition d'amélioration {pid} (semaine du {p['week']}) : « {one_line(p.get('title'), 200)} »\n\n"
+        if p["stage"] == "dropped" and answer != "close":
+            raise ValueError("pas encore cadrée : AIOps la cadre d'abord")
+        if p["stage"] in ("landed", "closed"):
+            raise ValueError("déjà livrée ou fermée")
+        origin = {"retro": f"rétro de la semaine du {p['week']}", "ux": f"usage de la console, {p['week']}"}.get(
+            p["source"], f"ton idée du {p['week']}")
+        body = (f"Amélioration {pid} ({origin}) : « {one_line(p['title'], 200)} »\n\n"
                 + lines[answer] + (f"\n\nNote : {note}" if note else ""))
-        return {"id": write_inbox({"proposal": pid, "answer": answer}, body)}
+        meta = {"proposal": pid, "answer": answer}
+        if answer == "reframe":
+            th = str(d.get("thread") or "")
+            if not re.fullmatch(rf"proposal-{re.escape(pid)}(-\d{{8}}-\d{{6}})?", th):
+                th = f"proposal-{pid}"
+            meta |= {"to": "ops", "thread": th, "channel": "console"}
+        return {"id": write_inbox(meta, body)}
+
+    if path == "/api/idea":
+        # An idea dropped on the board: AIOps frames it in the item's own
+        # conversation (questions there if it is unclear), then it waits for his Go.
+        text = clean(d.get("text"), 4000)
+        if not text:
+            raise ValueError("idée vide")
+        with IDEA_LOCK:
+            pid = next_idea_id(messages())
+            body = (f"{text}{IDEA_TAIL} ({pid}). Cadre-la (charte AIOps § Frame an idea) : si elle n'est pas claire, "
+                    f"pose-moi tes questions ici ; sinon écris `memory/log/proposals/{pid}.json` et dis-moi en trois "
+                    "lignes ce que tu proposes.")
+            write_inbox({"to": "ops", "thread": f"proposal-{pid}", "channel": "console", "idea": pid}, body)
+        return {"id": pid}
+
+    if path == "/api/ux":
+        # The page's record of his use of the console (bin/lib/ux.py): a log,
+        # like the event log, not an answer. Nothing to push.
+        return {"kept": UX.record(d.get("events"), one_line(d.get("device"), 10))}
+
+    if path == "/api/ux/request":
+        # UX proposals on demand: AIOps reads his use of the console and puts
+        # 0–2 framed proposals on the board (charter § UX proposals on demand),
+        # in AIOps's conversation he has open (the page sends it).
+        note = clean(d.get("note"), 2000)
+        th = str(d.get("thread") or "")
+        if not re.fullmatch(r"dept-ops(-\d{8}-\d{6})?", th):
+            th = "dept-ops"
+        day = datetime.now(PARIS).date().isoformat()
+        body = (f"Lis mon usage de la console des 7 derniers jours (`python3 bin/lib/ux.py stats {day} 7`) et propose-moi "
+                f"0 à 2 améliorations de son UI/UX (charte AIOps § UX proposals on demand, ids `{day}-u<n>`) : elles "
+                "arrivent cadrées sur le tableau Auto-amélioration." + (f"\n\nNote : {note}" if note else ""))
+        write_inbox({"to": "ops", "ux": "request", "thread": th, "channel": "console"}, body)
+        return {"thread": th}
 
     if path == "/api/department":
         # Default model and effort of a department's conversations (the governor
@@ -2473,11 +2639,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.send(200, logo.read_bytes(), "image/png", [("Cache-Control", "max-age=3600")])
             else:
                 self.send(404, b"", "text/plain")
-        elif url.path == "/factory.js":
-            self.send(200, read(HOME / "bridge/console/factory.js").encode(), "text/javascript; charset=utf-8")
+        elif url.path in ("/factory.js", "/selfimprove.js"):   # the Usine and Auto-amélioration tabs
+            self.send(200, read(HOME / "bridge/console" / url.path[1:]).encode(), "text/javascript; charset=utf-8")
         elif url.path == "/api/session":   # a live or past transcript, condensed (Usine tab)
             tr = FACTORY.transcript(q.get("id", [""])[0])
             self.send(200, json.dumps(FACTORY.events(tr, limit=200, tail_bytes=8_000_000) if tr else []).encode())
+        elif url.path == "/api/ux/stats":   # Auto-amélioration › Usage
+            days = q.get("days", ["7"])[0]
+            self.send(200, json.dumps(UX.stats(None, max(1, min(int(days) if days.isdigit() else 7, 60)))).encode())
         elif url.path == "/api/state":
             self.send(200, STATE.current()[1])
         elif url.path == "/api/thread":

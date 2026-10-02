@@ -4,10 +4,13 @@
 #   compact weekly [YYYY-MM-DD]   the 7 days ending there (default today)
 #                                 → memory/log/weekly/<day>.md + memory/log/proposals/<day>.json
 # Timers: daily 23:40 Paris, weekly Thursday 23:55 (after that day's daily).
-# The numbers are computed in Python (observe stats); the model only reads them,
-# the raw events and the journals, and writes prose. Weekly proposals are never
-# applied here: the Director answers them in the console (Go / Pas maintenant /
-# Recadrer / Fermer) and the governor applies a Go (governor.md § Improvements).
+# The numbers are computed in Python (observe stats, lib/ux.py stats for the
+# console usage); the model only reads them, the raw events and the journals,
+# and writes prose. Weekly proposals are never applied here: they join the
+# Auto-amélioration board, the Director answers them in the console (Go / Pas
+# maintenant / Recadrer / Fermer; a reframe goes to AIOps) and the governor
+# applies a Go (governor.md § Improvements). The prompt also lists the whole
+# board (proposals of the last 35 days, all sources) to avoid re-proposing.
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 . "$here/../guildery.conf"
@@ -58,14 +61,17 @@ case $mode in
       printf '\n## Week\n7 days ending %s (Paris). Write `%s` and `%s`.\n\n## Stats (computed, trust these numbers)\n```json\n' \
         "$day" "$out" "$props"
       "$here/observe" stats "$day" 7
+      printf '```\n\n## Console usage (computed, trust these numbers)\n```json\n'
+      ux=$(python3 "$here/lib/ux.py" stats "$day" 7 2>/dev/null) || ux='{}'
+      printf '%s\n' "$ux"
       printf '```\n\n## Daily reviews\n'
       for i in 6 5 4 3 2 1 0; do
         f="$LOGDIR/daily/$(date -d "$day -$i day" +%F).md"
         [ -f "$f" ] && { printf '\n---\n'; cat "$f"; }
       done
-      printf '\n\n## Earlier proposals and the Director'"'"'s answers\n'
-      for f in $(ls "$LOGDIR"/proposals/*.json 2>/dev/null | sort | tail -n 4); do
-        jq -r '.proposals[] | "- \(.id): \(.title)"' "$f" 2>/dev/null || true
+      printf '\n\n## Earlier proposals and the Director'"'"'s answers\nThe whole board: every proposal file touched in the last 35 days, all sources.\n'
+      for f in $(find "$LOGDIR/proposals" -maxdepth 1 -name '*.json' -mtime -35 2>/dev/null | sort || true); do
+        jq -r '(.source // "retro") as $s | .proposals[]? | "- \(.id) [\($s)/\(.kind // "process")]: \(.title)"' "$f" 2>/dev/null || true
       done
       grep -rh -A3 '^proposal:' "$INBOX" "$INBOX/processed" 2>/dev/null | grep -E '^(proposal|answer):' | paste - - || true
       printf '\n## Events (JSON lines, oldest first, may be trimmed)\n```\n'

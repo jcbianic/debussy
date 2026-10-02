@@ -65,7 +65,7 @@ case $subject in
     if [ "$agent" = product ]; then about="$about. You lead it"; else about="$about. You are a second voice in it: answer what you were asked"; fi ;;
   straighten-*) about="the mise au carré of release ${subject#straighten-} (\`bridge/straighten/${subject#straighten-}.json\`: what bin/straighten put in order and left; branch \`release/${subject#straighten-}\` against main, the milestone's labels, the PR to main)" ;;
   ask-*) about="the open ask \`${subject#ask-}\` of bridge/asks.md" ;;
-  proposal-*) about="the improvement proposal \`${subject#proposal-}\` (memory/log/proposals/)" ;;
+  proposal-*) about="the improvement \`${subject#proposal-}\` of the Auto-amélioration board (its framing: \`memory/log/proposals/\`, the weekly file or \`${subject#proposal-}.json\`; an idea not framed yet has none: your charter § *Frame an idea*)" ;;
   *) about="\`$subject\`" ;;
 esac
 

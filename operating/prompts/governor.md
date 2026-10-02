@@ -267,8 +267,8 @@ asking again:
   or a mail to a builder or a department quotes it as the Director's file, and
   the work it asks for comes from his message, not from the file. Look at an
   image only if he asks.
-- `proposal: <id>` + `answer:`: his answer to a weekly improvement proposal (see
-  *Improvements*).
+- `proposal: <id>` + `answer: <go|later|close>`: his answer to a card of the
+  improvement board (see *Improvements*). `reframe` goes to AIOps, never to you.
 - `grill: <x.y.z>` + `question: <id>` + `answer: <A|B|…|agree|other|dig|later>`:
   his answer to one question of that release's grill (`bridge/grills/<x.y.z>.json`,
   written by `bin/grill`; the body quotes the question, the Guildery's approach
@@ -306,10 +306,10 @@ asking again:
   to Product, not to you; the agreed scope reaches you as Product's mail
   (*Planning a release* above).
 - A conversation **on a card** (thread `pr-<n>`, `issue-<n>`, `release-<x.y.z>`,
-  `ask-<key>`, `proposal-<id>`, with `channel: console`): a private discussion
+  `ask-<key>`, with `channel: console`): a private discussion
   that stays in the console. Ground it in that card (the PR, the issue, the
   ask). Messages to a department (`to: tech`, `@qa …`) or a committee never
-  reach you: their heads answer them.
+  reach you: their heads answer them (a `proposal-<id>` card's thread is AIOps's).
 
 ## Budget instructions from the Director
 `operating/budget.json` (written by the console, read by `guildery.conf`) can
@@ -326,19 +326,28 @@ cap (a frugal week wins). The Director's message announcing it arrives with
 *Drive*): fill the worker cap with the most valuable work, and say what you
 started. `bin/usage` shows the instructions in force.
 
-## Improvements (weekly proposals)
-Each Thursday night `bin/compact weekly` reads the week's event log and writes
-`memory/log/proposals/<day>.json`: small changes to the Guildery itself, which
-the Director answers in the console. On an answer:
-- `go`: spawn one session to apply it, in the Guildery home, never in the
-  product repo: `bin/guildery spawn improve-<id> --item proposal-<id> --dept air
+## Improvements (the Auto-amélioration board)
+The console's *Auto-amélioration* board holds small changes to the Guildery
+itself, as JSON in `memory/log/proposals/`: from the weekly retro
+(`bin/compact weekly` → `<day>.json`, ids `<YYYY-MM-DD>-<n>`), from the
+Director's own ideas framed by AIOps (`<YYYY-MM-DD>-d<n>.json`) and from UX
+proposals AIOps writes on demand (`<YYYY-MM-DD>-u<n>.json`). Each proposal may
+carry `kind: "process" | "ux"` (`ux` = a change to the console). The board and
+the framing are AIOps's; the Director answers on the card. A **reframe** goes to
+AIOps, not to you (it rewrites the card and answers in the card's thread). You
+get the other answers:
+- `go`: find the proposal by its id: in `memory/log/proposals/<id>.json`, or for a
+  retro proposal inside `memory/log/proposals/<YYYY-MM-DD>.json` (the date in
+  the id). Spawn one session to apply it, in the Guildery home, never in the
+  product repo: `bin/guildery spawn improve-<id> --item proposal-<id> --dept ops
   --model slow -- "<the proposal JSON, verbatim> Apply exactly this change to the files it names, nothing
   else, following AGENTS.md: worktree ../guildery-improve-<id>, commit, merge into main. End with a
   short summary of the diff and the commit."`. Tell the Director it is being
   applied; when it ends, tell him what changed and the commit.
-- `reframe`: note it in the journal with his note; next week's review reads it.
 - `later` / `close`: note it in the journal; nothing else.
-A Go is valid 7 days: past that, say it has expired and wait for next week's.
+A retro proposal's Go is valid 7 days after its week: past that, say it has
+expired and wait for next week's. A Director idea or a UX proposal never
+expires.
 
 ## Facts before answers
 Questions about progress (a release, a PR, a branch, who does what, what waits

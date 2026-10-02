@@ -349,15 +349,38 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   hold, idle, busy, wake, and why no drive mail went out), the governor's last
   drive verdict (`runtime/drive/verdict.json`, `governor.md` § *Drive*), the
   governor's mailbox and the inbox boxes, and every open PR and release with
-  what it waits for and who must act (gouverneur / toi / en cours).
+  what it waits for and who must act (gouverneur / toi / en cours). An
+  *Auto-amélioration* section lists the sessions working on `proposal-*`
+  items, `improve-*` and `compact-*` (the retro and the nightly review), with
+  the board's waiting counts (to frame, to decide, in progress).
 - **Décisions**: open asks, each shown as the reader's card (title, why now,
   situation, each option's effect, recommendation, links; the raw ask folded
   below), its options as buttons, plus « Pas assez clair » to have it redone.
   An answer goes into the ask's own conversation (`ask-<key>`, console only):
   the drawer opens on it, the governor replies there, and the 💬 stays on the
   card once answered and in « Dernières asks fermées » once ticked.
-- **Améliorations**: weekly improvement proposals (Go / Pas maintenant /
-  Recadrer / Fermer).
+- **Auto-amélioration** (`#self`; Director 2026-10-02): the Guildery's
+  self-improvement, four sub-tabs. **Tableau** (`#self/board`): a kanban of
+  improvement ideas, *déposée* → *cadrée* → *en cours* → *livrée* (plus *fermée*),
+  derived from the files, never stored; the cards are the proposals of
+  `memory/log/proposals/*.json` (weekly retro, `<day>.json`; the Director's
+  ideas, `<day>-d<n>.json`; UX proposals, `<day>-u<n>.json`). « Déposer une
+  idée » sends AIOps (`to: ops`, thread `proposal-<id>`, `idea: <id>`) the idea
+  to frame: it asks in the thread if unclear, else writes the framing file
+  (`departments/ops/charter.md`). On a framed card, *Go / Pas maintenant /
+  Fermer* go to the governor (`proposal:` + `answer:`), *Recadrer* to AIOps
+  (same thread; it rewrites the card in place); *Fermer* is also allowed on a
+  dropped idea. A Go has the governor spawn `improve-<id>`
+  (`--dept ops`, `--item proposal-<id>`), which applies it in a worktree and
+  merges it (AGENTS.md); it stays *en cours* while the session runs or fails,
+  and until a commit on `main` touches its `files`, then *livrée*. A retro proposal unanswered (or put on hold)
+  7 days after its week is *fermée* (expired); Director and UX items never
+  expire. **Activité** (`#self/activity`): running and recent sessions with
+  cost, the event log, tick.log. **Journal** (`#self/journal`): weekly retros,
+  nightly reviews, the governor's journal. **Usage** (`#self/usage`): the
+  console usage log (below), its per-device switches, the aggregates, and
+  « Demander des propositions à AIOps » (message `to: ops`, `ux: request`, in
+  AIOps's current `dept-ops` conversation).
 - **Conversation**: the governor's main chat, the same as Discord (see below).
   Its *Discord* switch, or `DISCORD OFF` on Discord (the responder), writes
   `operating/DISCORD_OFF`: nothing is posted to Discord any more, the replies
@@ -366,7 +389,6 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   back on. Posts filed meanwhile are not replayed.
   *Comment ça marche* beside it explains the flow (responder, tick, turn,
   outbox, publication) in the page.
-- **Activité**: running and recent sessions with cost, the event log, tick.log.
 - **Écrire à une session** (Director 2026-10-02): every Guildery session that is
   not a conversation turn has a box, live (Usine, card drawers, department
   pages) or finished (« écrire » on its row). `POST /api/session/message` runs
@@ -379,7 +401,6 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
 - **Départements** (one page each): *En cours*, its running sessions (scope
   `dept`, or its head's turns; the governor's page also lists running ones
   with no department, flagged « sans département »), with the same card and box.
-- **Journal**: weekly retros, nightly reviews, the governor's journal.
 - **Démos**: `bridge/review/` served in place (no temporary link needed). A
   click on a capture or video (here or in a card's drawer) opens the gallery
   over the demos around it: ←/→ or the strip switch, « Côte à côte » shows A
@@ -392,7 +413,9 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
 
 **The page never acts.** Every click is written to `bridge/inbox/` as a Director
 message (`via: console`, plus `ask:`/`answer:`, `pr:`/`verdict:`,
-`proposal:`/`answer:`, `grill:`/`question:`/`answer:`, `review:`/`finding:`/`answer:`
+`proposal:`/`answer:` (`reframe` to AIOps, the rest to the governor),
+`idea:` (a dropped idea, to AIOps), `ux: request` (to AIOps),
+`grill:`/`question:`/`answer:`, `review:`/`finding:`/`answer:`
 or `release:` in the
 frontmatter) and wakes the tick; the
 governor applies it with a trace (`governor.md` § *Answers from the console*).
@@ -409,7 +432,7 @@ Discord keeps working in parallel: same inbox, and replies are posted there too.
 One machinery for every Director conversation: the governor's main chat
 (Discord + the Conversation tab), each department (the governor is one, first
 in `departments/roster.json`), a release, a card (💬 on a PR, issue, ask,
-proposal). A **subject** (`dept-<id>`, `pr-<n>`, `release-<x.y.z>`, …) holds any
+proposal; a proposal's thread `proposal-<id>` is AIOps's). A **subject** (`dept-<id>`, `pr-<n>`, `release-<x.y.z>`, …) holds any
 number of conversations: thread `<subject>` (the first; messages from before
 threads existed are `dept-governor`) and `<subject>-<YYYYmmdd-HHMMSS>`.
 - **Resumed sessions.** `bin/converse` resumes the thread's previous omp session
@@ -532,11 +555,33 @@ rounds per PR, asks, holds). On top of them:
 - Thursday 23:55, `bin/compact weekly` → `memory/log/weekly/<day>.md` and
   `memory/log/proposals/<day>.json` (opus, $5 cap,
   `operating/prompts/compact-weekly.md`): the week's frictions and 0–4 small,
-  measurable improvements to the Guildery itself, each with its evidence and
-  the number it should move. They appear in the console; a Go is applied by an
-  `improve-<id>` session the governor spawns, in a worktree merged into `main`
-  (`AGENTS.md`, like every change to the Guildery itself).
+  measurable improvements to the Guildery itself (plus at most one
+  `kind: "ux"` when the console usage stats earn it), each with its evidence and
+  the number it should move. Its inputs are the stats above, the console usage
+  stats (`bin/lib/ux.py stats`, *Console usage log* below) and the board's
+  earlier proposals (last 35 days, all sources). They join the
+  *Auto-amélioration* board of the console; a Go is applied by an
+  `improve-<id>` session the governor spawns (`--dept ops`, owned by AIOps),
+  in a worktree merged into `main` (`AGENTS.md`, like every change to the
+  Guildery itself).
 Logs: `runtime/logs/compact.log`, `runtime/logs/observe.log`.
+
+### Console usage log
+Director 2026-10-02: the Guildery proposes UI/UX improvements to itself from how
+the Director uses the console. The page records its own use as JSON lines in
+`memory/log/ux/<Paris day>.jsonl` (host state, git-ignored): page loads (device
+mobile/desktop), tab views with their dwell time, clicks on buttons and links
+(label ≤ 40 chars with digits masked, and the section heading it sits in),
+drawer opens (the card's kind), and API errors (endpoint and server message).
+**Never what he types**, never content text beyond a button's label (the
+privacy rule: no personal data). The page records per device (mobile,
+desktop) and the Usage sub-tab of *Auto-amélioration* switches each one off
+(browser `localStorage`). `python3 bin/lib/ux.py stats <YYYY-MM-DD> <days>`
+prints the aggregates as JSON: loads and devices, views (count, total minutes,
+median seconds) and bounces (< 4 s) per tab, drawer opens per kind, top clicks,
+rage clicks (≥ 3 on one target within 2 s), errors, and back-and-forth
+(A→B→A within 20 s). Its readers: the Usage sub-tab, AIOps's UX proposals
+(`ux: request`, `departments/ops/charter.md`) and the weekly retro.
 
 ## Responder (inbound Discord)
 For each Director message, the responder either flips `operating/PAUSE`

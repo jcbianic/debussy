@@ -5,7 +5,10 @@
 "use strict";
 
 const WHO = {director: ["toi", "warn"], governor: ["gouverneur", "acc"], builder: ["builder", ""], reviewer: ["relecteur", ""],
-  ci: ["CI", "bad"], budget: ["budget", "bad"], external: ["extérieur", ""], guildery: ["en cours", "ok"]};
+  ci: ["CI", "bad"], budget: ["budget", "bad"], external: ["extérieur", ""], guildery: ["en cours", "ok"], ops: ["AIOps", "vio"]};
+// The Guildery working on itself (Auto-amélioration): applying an improvement,
+// AIOps framing one in its card, the nightly review and the weekly retro.
+const selfWork = h => /^(improve|compact)-/.test(h.role || "") || ((h.scope || {}).items || []).some(k => k.startsWith("proposal-"));
 const TICK = {paused: ["En pause", "bad"], "hard-stop": ["Quota de la semaine atteint", "bad"], hold: ["Fenêtre de 5 h pleine", "bad"],
   idle: ["Rien à faire pour le gouverneur", ""], busy: ["Gouverneur déjà au travail", "acc"], wake: ["Gouverneur réveillé", "ok"]};
 const transcripts = {}, trAt = {}, told = {};   // told: record id → what became of the Director's last message
@@ -83,7 +86,7 @@ function sessionCard(h) {
   const quiet = h.headless && h.quiet;
   const tr = transcripts[h.session_id];
   return `<div class="panel" data-key="s-${esc(h.pid)}" style="padding:.7rem;margin-bottom:.6rem">
-    <div><b>${esc(h.role || h.title || "session interactive")}</b>
+    <div><b>${esc(h.role || h.title || "session interactive")}</b>${selfWork(h) ? ` <span class="chip vio" title="la Guildery travaille sur elle-même">auto-amélioration</span>` : ""}
       ${h.busy ? `<span class="chip acc" title="le modèle travaille : sa dernière étape n'est pas une réponse"><span class="dot live"></span>au travail</span>`
         : h.headless ? "" : `<span class="chip" title="a répondu, attend son utilisateur"><span class="dot"></span>en attente</span>`}
       ${h.governed ? "" : `<span class="chip warn" title="lancée hors de bin/guildery : ni budget ni registre">hors gouvernance</span>`}
@@ -167,8 +170,9 @@ function itemLabel(k) {
     return [p ? "PR #" + n : "#" + n, x && x.title, p ? "pr-" + n : "issue-" + n]; }
   const [kind, ref] = [k.split("-")[0], k.slice(k.indexOf("-") + 1)];
   const step = STEP_ITEM[kind] && (REL_STEPS.find(([s]) => s === STEP_ITEM[kind]) || [])[1];
-  const pre = {release: "Release ", ask: "Décision ", proposal: "Proposition "}[kind];
-  return [step ? `${step} ${ref}` : pre ? pre + ref : k, "", k];
+  const pre = {release: "Release ", ask: "Décision ", proposal: "Amélioration "}[kind];
+  const imp = kind === "proposal" && (S.improvements || []).find(i => i.id === ref);
+  return [step ? `${step} ${ref}` : pre ? pre + ref : k, imp ? imp.title : "", k];
 }
 function openItem(k) {
   const kind = k.split("-")[0], ref = k.slice(k.indexOf("-") + 1);
@@ -244,7 +248,9 @@ function queuePanel() {
 function renderFactory() {
   const f = S.factory || {}, host = f.host || [];
   const workers = host.filter(h => h.worker);
-  const others = host.filter(h => !h.worker);
+  const selfs = host.filter(h => !h.worker && selfWork(h));
+  const others = host.filter(h => !h.worker && !selfWork(h));
+  const board = S.improvements || [], nb = f => board.filter(f).length;
   const blocks = (S.releases || []).map(r => [r, releaseBlocks(r)]);
   const all = blocks.flatMap(([, b]) => b);
   const n = w => all.filter(b => b.who === w).length;
@@ -255,11 +261,16 @@ function renderFactory() {
   if (k.workers < k.cap && /no drive wake/.test(k.drive || "")) why.push(["", k.drive.replace("no drive wake: ", "Pas de drive : ")]);
   if (n("governor")) why.push(["acc", `${n("governor")} élément${n("governor") > 1 ? "s" : ""} attendent le gouverneur (rebase, revue, corrections, ton retour).`]);
   if (n("director")) why.push(["warn", `${n("director")} élément${n("director") > 1 ? "s" : ""} attendent ta décision.`]);
+  if (nb(i => i.who === "director")) why.push(["warn", `${nb(i => i.who === "director")} amélioration${nb(i => i.who === "director") > 1 ? "s" : ""} de la Guildery attendent ton Go ou ton commit (Auto-amélioration).`]);
   return `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Pourquoi ça n'avance pas</h2>
       ${why.length ? `<ul>${why.map(([c, s]) => `<li><span class="chip ${c}">●</span> ${esc(s)}</li>`).join("")}</ul>` : `<div class="empty">Rien ne bloque.</div>`}</section>
     <div class="grid2"><div>
       <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Chantiers (${workers.length}/${esc(S.max_workers)})</h2>
         ${workers.map(sessionCard).join("") || `<div class="empty">Aucun chantier en cours.</div>`}</section>
+      <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Auto-amélioration (${selfs.length})</h2>
+        <div class="small muted" style="margin-bottom:.5rem">La Guildery sur elle-même : ${nb(i => i.stage === "dropped")} idée(s) à cadrer par AIOps ·
+          ${nb(i => i.who === "director")} pour toi · ${nb(i => i.stage === "building")} en cours · <a href="#self/board">le tableau</a></div>
+        ${selfs.map(sessionCard).join("") || `<div class="empty">Aucune session sur la Guildery elle-même.</div>`}</section>
       <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Autres sessions sur la machine (Claude Code, omp) (${others.length})</h2>
         ${others.map(sessionCard).join("") || `<div class="empty">Aucune.</div>`}</section>
       <section class="panel" style="padding:1rem"><h2 class="sec">Files d'attente</h2>${queuePanel()}</section>

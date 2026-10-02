@@ -21,7 +21,7 @@ Core 8 (Director's list) + 2 proposed additions (⊕) + 1 deferred (◇).
 | **QA** | Audit (quality), gates Ship | Definition of Done, test strategy | `@qa` |
 | **DevOps** | Monitor, releases | CI, deploy, blue-green, uptime/MTTR | `@devops` |
 | **Marketing** | Market | positioning fidelity + framing rule | `@marketing` |
-| **Ops** (Chief-of-Staff) | runs the governor, Alignment ritual | budget/pacing, cadence, review dashboard, metrics | `@ops` |
+| **AIOps** (Chief-of-Staff; was Ops) | runs the governor, Alignment ritual, the self-improvement board | budget/pacing, cadence, review dashboard (the console and its UX), metrics, self-improvement | `@ops` |
 | **AIR** (AI-HR) | staffs every swarm | agent roster, model routing, spawn/retire, swarm caps | `@air` |
 | ⊕ **Data & Analytics** | Monitor (metrics), Research (experiments) | north-star instrumentation, funnels/retention (PostHog), metric integrity | `@data` |
 | ⊕ **Security & Privacy** | Audit (security) | secrets, protected paths, GDPR export/deletion, the org privacy rule (never store personal health/finance/family data) | `@security` |
@@ -33,6 +33,24 @@ deciding vs measuring are different jobs). The safety model + GDPR issues in the
 backlog + the org privacy rule are too load-bearing to be a QA sub-facet →
 **Security & Privacy** as its own head. Support & Community waits until there are
 enough users to generate a real feedback stream.
+
+Renamed **Ops → AIOps** (Director 2026-10-02): it now owns the Guildery's own
+self-improvement. The id, the handle `@ops` and the inbox `to-ops` are unchanged.
+
+## Self-improvement (AIOps)
+The console's *Auto-amélioration* tab holds the **board** of improvement ideas
+(cards = JSON in `memory/log/proposals/`). They come from the weekly retro
+(`kind: process | ux`), from the Director (« Déposer une idée ») and from UX
+proposals AIOps writes on demand from the console usage log.
+- **Stages**, derived by the console: *déposée* → *cadrée* (AIOps wrote the
+  framing: problem, evidence, change, files, size, risk) → *en cours* (his Go;
+  an `improve-<id>` session, `--dept ops`, applies it in a worktree and merges
+  it, AGENTS.md) → *livrée* (in `main`).
+  *Fermée*: he closed it, or a retro proposal went unanswered for 7 days.
+- AIOps frames ideas and reframes cards (conversation `proposal-<id>`, charter
+  `departments/ops/charter.md`); a Go, *Pas maintenant* or *Fermer* goes to the
+  governor, who spawns the session. AIOps never spawns or edits outside the
+  framing files. AIR keeps the roster and model routing.
 
 ## Department heads are reachable via Discord
 Each department is embodied by a **head agent** grounded in its `charter.md` +

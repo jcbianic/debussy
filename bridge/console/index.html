@@ -228,8 +228,12 @@ h2.sec{font-size:15px;font-weight:650;margin:0 0 12px;display:flex;align-items:c
 .opts button{text-align:left;max-width:100%;font-weight:400}
 .opts button>b:first-child{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 4px;margin-right:6px;border-radius:5px;background:var(--chip);color:var(--ink);font-size:11px}
 .opts button.sel>b:first-child{background:var(--accent);color:var(--on-accent)}
-.prop dl{display:grid;grid-template-columns:110px minmax(0,1fr);gap:6px 12px;margin:10px 0;font-size:13px}
-.prop dt{color:var(--muted)}.prop dd{margin:0}
+.prop dl,.impd dl{display:grid;grid-template-columns:110px minmax(0,1fr);gap:6px 12px;margin:10px 0;font-size:13px}
+.prop dt,.impd dt{color:var(--muted)}.prop dd,.impd dd{margin:0}
+/* Auto-amélioration: its sub-tabs, the board's four columns, the cards waiting on him */
+.selftabs{margin:0 0 16px}
+.kanban{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:0;overflow:hidden}
+.card.mine{border-left:3px solid var(--accent)}
 .ask .qq{font-size:13.5px;margin-top:4px}
 .ask .why{font-size:13px;color:var(--ink2);margin-top:6px}
 .ask ul.sit{margin:8px 0 0;padding-left:18px;font-size:13px;color:var(--ink2)}.ask ul.sit li{margin:2px 0}
@@ -438,7 +442,7 @@ header.tworow nav.tabs button{min-height:44px}
 @media (max-width:1000px){
   .deptpage{grid-template-columns:minmax(0,1fr)}.deptpage .convo{order:-1}
   .grillpage{grid-template-columns:minmax(0,1fr)}.grill-conv{position:static}
-  .pipeline,.pipeline.mfold{grid-template-columns:repeat(2,minmax(0,1fr))}.col.you{grid-column:1 / -1;order:-1;border-right:0}
+  .pipeline,.pipeline.mfold,.kanban{grid-template-columns:repeat(2,minmax(0,1fr))}.col.you{grid-column:1 / -1;order:-1;border-right:0}
   .drawer .db{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
   .drawer .db>.detail{max-height:34vh;border-right:0;border-bottom:1px solid var(--line)}.drawer .dconv{grid-column:1}
   .col{border-bottom:1px solid var(--line)}.grid2,.rel-foot,.docs{grid-template-columns:minmax(0,1fr)}}
@@ -456,9 +460,9 @@ header.tworow nav.tabs button{min-height:44px}
   nav.tabs button{padding:0 10px}
   textarea,select,input:not([type=checkbox]):not([type=radio]){font-size:16px}
   button.primary,.opts button,.acts button{min-height:40px}
-  .pipeline,.pipeline.mfold{grid-template-columns:minmax(0,1fr)}
+  .pipeline,.pipeline.mfold,.kanban{grid-template-columns:minmax(0,1fr)}
   .card,.issue,.ask,.prop,.msg,.banner,.dept,.sig span{overflow-wrap:anywhere}.chip{white-space:normal}
-  .grid2,.rel-foot,.docs{grid-template-columns:minmax(0,1fr)}.prop dl{grid-template-columns:minmax(0,1fr);gap:2px}.prop dt{margin-top:6px}
+  .grid2,.rel-foot,.docs{grid-template-columns:minmax(0,1fr)}.prop dl,.impd dl{grid-template-columns:minmax(0,1fr);gap:2px}.prop dt,.impd dt{margin-top:6px}
   .col{border-right:0;padding:10px 12px 12px}.col.empty-col,.col.wip .sub.empty-sub{display:none}.col.wip{padding:0}
   main{padding:12px 12px 40px}.rel-head{padding:12px}.rel-title h2{font-size:18px}.rel-acts{margin-left:0}
   .progress{flex:1 1 100%;order:-1}.rel-foot{padding:12px}
@@ -477,9 +481,10 @@ header.tworow nav.tabs button{min-height:44px}
 </header>
 <main id="main"></main>
 <script src="/factory.js"></script>
+<script src="/selfimprove.js"></script>
 <script>
 "use strict";
-const TABS = [["releases","Releases"],["archives","Archives"],["factory","Usine"],["decisions","Décisions"],["improvements","Améliorations"],["departments","Départements"],["chat","Conversation"],["activity","Activité"],["journal","Journal"],["demos","Démos"]];
+const TABS = [["releases","Releases"],["archives","Archives"],["factory","Usine"],["decisions","Décisions"],["self","Auto-amélioration"],["departments","Départements"],["chat","Conversation"],["demos","Démos"]];
 const STAGES = [
   ["todo","À construire","Issues du milestone sans PR"],
   ["building","En construction","Builder en cours ou brouillon"],
@@ -522,7 +527,7 @@ async function send(key, path, body, after) {
   if (busy[key]) return;
   busy[key] = true; render();
   try { const j = await post(path, body); after && after(j); }
-  catch (e) { alert(e.message); }
+  catch (e) { ux({k: "error", tab: uxTab(tab), path, msg: e.message}); alert(e.message); }
   finally { busy[key] = false; render(); }
 }
 
@@ -573,9 +578,9 @@ function counts() {
   let ready = 0;
   rels.forEach(r => r.prs.forEach(p => { if (prStage(p)[0] === "ready" && !S.verdicts[p.number]) ready++; }));
   const asks = (S.asks.open || []).filter(a => !a.reply).length;
-  const props = (S.proposals || []).filter(p => !p.reply && !p.expired).length;
+  const self = (S.improvements || []).filter(i => i.who === "director").length;   // waiting on him: a Go, a commit
   const chat = (S.threads || []).filter(m => m.who === "guildery" && subjectOf(m.thread) === "dept-governor" && t(m.at) > t(lastSeenChat())).length;
-  return {releases: ready, decisions: asks, improvements: props, chat};
+  return {releases: ready, decisions: asks, self, chat};
 }
 function lastSeenChat() {
   try { let v = localStorage.getItem("chatSeen"); if (!v) { v = new Date().toISOString(); localStorage.setItem("chatSeen", v); } return v; }
@@ -654,7 +659,7 @@ function renderBar() {
   const c = counts(), tabs = document.getElementById("tabs");
   morph(tabs, TABS.map(([k, l]) => {
     const on = tab === k || (k === "departments" && tab.startsWith("dept/")) || (k === "demos" && tab.startsWith("demos/")) || (k === "releases" && tab.startsWith("releases/"))
-      || (k === "archives" && tab.startsWith("archives/"));
+      || (k === "self" && tab.startsWith("self/")) || (k === "archives" && tab.startsWith("archives/"));
     return `<button class="${on ? "on" : ""}" ${on ? 'aria-current="page"' : ""} onclick="go('${k}')">${l}${c[k] ? `<span class="n">${c[k]}</span>` : ""}</button>`;
   }).join(""));
   hdr.classList.remove("tworow");   // one row while the tabs fit beside the summary
@@ -1469,28 +1474,6 @@ function sendAsk(k) {
     delete drafts[key]; choice[key] = null; openThread({id: subj, to: "governor", title: "Ask du " + (a.date || "")});
   });
 }
-function propCard(p) {
-  const key = "prop" + p.id, sel = choice[key];
-  const labels = {go: "Go", later: "Pas maintenant", reframe: "Recadrer…", close: "Fermer"};
-  const status = p.reply ? `<div class="sent">→ ${esc((labels[p.reply.answer] || p.reply.answer).replace("…", ""))} · ${dayhm(p.reply.at)} ${p.reply.handled ? "(transmis)" : "(en attente du gouverneur)"}</div>`
-    : p.expired ? `<div class="sent muted">Expirée sans réponse : la rétro suivante la réinstruira si elle est toujours fondée.</div>` : "";
-  return `<div class="prop clickable" ${cardClick({id: "proposal-" + p.id, to: "ops", title: "Proposition " + p.id})}><div class="small muted">${esc(p.id)} · semaine du ${esc(p.week)} · taille ${esc(p.size || "?")} ${talk("proposal-" + p.id, "ops", "Proposition " + p.id)}</div>
-    <div class="t">${esc(p.title)}</div>
-    <dl><dt>Problème</dt><dd>${linkify(p.problem, S.repo)}</dd>
-      <dt>Changement</dt><dd>${linkify(p.change, S.repo)} ${(p.files || []).map(f => `<code>${esc(f)}</code>`).join(" ")}</dd>
-      <dt>Effet attendu</dt><dd>${esc(p.expected_effect)}</dd><dt>Risque</dt><dd>${esc(p.risk)}</dd></dl>
-    ${(p.evidence || []).length ? `<details data-open="${key}" ${opened[key] ? "open" : ""}><summary class="small muted">preuves (${p.evidence.length})</summary>
-      <ul class="small">${p.evidence.map(e => `<li>${linkify(e, S.repo)}</li>`).join("")}</ul></details>` : ""}
-    ${status}
-    ${!p.reply || sel ? `<div class="opts">${Object.entries(labels).map(([k, l]) => `<button class="${sel === k ? "sel" : ""}" onclick="choice['${key}']=${sel === k ? "null" : `'${k}'`};render()">${l}</button>`).join("")}</div>` : `<button class="small" onclick="choice['${key}']='go';render()">changer</button>`}
-    ${sel ? `<div class="form"><textarea data-draft="${key}" placeholder="${sel === "reframe" ? "Comment la recadrer (requis)" : "Note (facultative)"}"></textarea>
-      <div><button class="primary small" ${busy[key] ? "disabled" : ""} onclick="sendProp('${esc(p.id)}')">Envoyer</button>
-      <button class="small" onclick="choice['${key}']=null;render()">annuler</button></div></div>` : ""}</div>`;
-}
-function sendProp(id) {
-  const key = "prop" + id;
-  send(key, "/api/proposal", {id, answer: choice[key], note: drafts[key] || ""}, () => { delete drafts[key]; choice[key] = null; });
-}
 function renderDecisions() {
   const open = S.asks.open || [];
   const waiting = open.filter(a => !a.reply), sent = open.filter(a => a.reply);
@@ -1501,14 +1484,6 @@ function renderDecisions() {
     ${sent.length ? `<h2 class="sec" style="margin-top:1rem">Répondues, pas encore cochées</h2>${sent.map(askCard).join("")}` : ""}
     <details data-open="closed-asks" ${opened["closed-asks"] ? "open" : ""} style="margin-top:1rem"><summary class="muted">Dernières asks fermées</summary>
       ${(S.asks.closed || []).map(a => `<div class="small" style="padding:.35rem 0;border-bottom:1px solid var(--line)">${convsOf("ask-" + a.key).length ? talk("ask-" + a.key, "governor", "Ask du " + a.date) + " " : ""}${linkify(a.raw, S.repo)}</div>`).join("")}</details>
-  </div>`;
-}
-function renderImprovements() {
-  const props = S.proposals || [];
-  return `<div class="dec">
-    <p class="small muted">La rétro du jeudi soir lit le journal de la semaine et propose de petits changements à la Guildery elle-même (prompts, scripts, réglages). Un Go est appliqué par le gouverneur. Une proposition expire au bout de 7 jours.</p>
-    <h2 class="sec">Améliorations proposées</h2>
-    ${props.map(propCard).join("") || `<div class="empty">Pas encore de rétro hebdomadaire (première le jeudi soir, ou <code>bin/compact weekly</code>).</div>`}
   </div>`;
 }
 
@@ -1952,7 +1927,7 @@ function renderDetail(t) {
     const c = (S.asks.closed || []).find(x => x.key === ref);   // ticked: the conversation goes on
     return c ? `<div class="detail"><div class="meta"><span class="chip ok">ask fermée</span></div><div class="small">${linkify(c.raw, S.repo)}</div></div>` : "";
   }
-  if (kind === "proposal") { const p = (S.proposals || []).find(x => x.id === ref); return p ? `<div class="detail">${propCard(p)}${itemSessions([t.id])}</div>` : ""; }
+  if (kind === "proposal") { const i = (S.improvements || []).find(x => x.id === ref); return i ? impDetail(i) : ""; }
   if (kind === "release") {
     const rel = (S.releases || []).find(r => r.version === ref);
     if (!rel) return "";
@@ -1999,7 +1974,7 @@ function newConv(subj) {
 const liveConvs = subj => convsOf(subj).filter(t => !t.archived);
 const curConv = subj => convCur[subj] || (liveConvs(subj)[0] || {}).id || newConv(subj);
 function pickConv(subj, id) { convCur[subj] = id; render(); }
-const agentOf = subj => subj.startsWith("dept-") ? subj.slice(5) : subj.startsWith("committee-") ? "committee" : subj.startsWith("scope-") ? "product" : "governor";
+const agentOf = subj => subj.startsWith("dept-") ? subj.slice(5) : subj.startsWith("committee-") ? "committee" : subj.startsWith("scope-") ? "product" : subj.startsWith("proposal-") ? "ops" : "governor";
 // Conversations with several voices: the lead (agentOf) answers by default; he
 // picks another voice above the composer or starts with « @<id> ». A cadrage:
 // Product leads, Tech, QA and Marketing give their view (department.md *Cadrage*);
@@ -2137,7 +2112,7 @@ function deleteConv(subj, id, n) {
   if (!confirm(`Supprimer cette conversation et ses ${n} messages ? C'est définitif (un résumé déjà écrit reste dans le journal).`)) return;
   send("del-" + id, "/api/conversation/delete", {thread: id}, () => { delete convCur[subj]; opened["cfg-" + id] = false; });
 }
-function openSummary(path) { thread = null; go("journal"); openDoc(path); }
+function openSummary(path) { thread = null; go("self/journal"); openDoc(path); }
 function sendConv(subj) {
   const id = curConv(subj), k = "th-" + id, text = (drafts[k] || "").trim();
   const files = (atts[k] || []).filter(a => a.id && !a.error).map(a => a.id);
@@ -2156,7 +2131,7 @@ function talk(subj, to, title) {
   const convs = convsOf(subj), n = convs.reduce((a, t) => a + t.count, 0), live = convs.some(t => t.running);
   return `<button class="talk ${live ? "live" : ""}" title="${live ? "Discussion privée · réponse en cours" : "Discussion privée"}" aria-label="Discussion privée" onclick="openThread(${esc(JSON.stringify({id: subj, to, title}))})">${live ? `<span class="dot live"></span>` : ""}${ico("chat")}${n ? `<span class="n">${n}</span>` : ""}</button>`;
 }
-function openThread(t) { thread = t; render(); }   // t: {id: subject, to, title}
+function openThread(t) { thread = t; ux({k: "open", tab: uxTab(tab), what: t.id.split("-")[0]}); render(); }   // t: {id: subject, to, title}
 function renderDrawer() {
   if (!thread) return "";
   const agent = agentOf(thread.id), dept = deptOf(agent), main = thread.id === "dept-governor";
@@ -2324,10 +2299,12 @@ function render() {
   // opens at it; scrolled back, it stays where the Director is reading.
   const chats = [...document.querySelectorAll(".chat[id]")].map(c => [c.id, c.dataset.conv, c.scrollHeight - c.scrollTop - c.clientHeight < 40]);
   renderBar();
-  const views = {releases: renderReleases, archives: renderArchives, factory: renderFactory, decisions: renderDecisions, improvements: renderImprovements, departments: renderDepartments, chat: renderChat, activity: renderActivity, journal: renderJournal, demos: renderDemos};
+  uxSeen(tab);
+  const views = {releases: renderReleases, archives: renderArchives, factory: renderFactory, decisions: renderDecisions, self: renderSelf, departments: renderDepartments, chat: renderChat, demos: renderDemos};
   morph(document.getElementById("main"), (S.paused.on ? `<div class="banner bad"><b>En pause.</b> ${esc(S.paused.text)} <button class="small" onclick="togglePause()">Reprendre</button></div>` : "")
     + (budgetOpen ? renderBudget() : "") + (tab.startsWith("dept/") ? renderDeptPage(tab.slice(5)) : tab.startsWith("demos/") ? renderDemos(tab.slice(6))
       : tab.startsWith("releases/") ? renderReleases(tab.slice(9)) : tab.startsWith("archives/") ? renderArchives(tab.slice(9))
+      : tab.startsWith("self/") ? renderSelf(tab.slice(5))
       : (views[tab] || renderReleases)()) + renderDrawer() + statePanel() + renderGallery());
   document.querySelectorAll("[data-draft]").forEach(el => {
     const k = el.dataset.draft;
