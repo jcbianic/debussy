@@ -171,6 +171,12 @@ h2.sec{font-size:15px;font-weight:650;margin:0 0 12px;display:flex;align-items:c
 .release.closed .relsum{display:none}
 .relprio{display:flex;align-items:center;gap:10px;padding:8px 16px;border-bottom:1px solid var(--line)}.relprio input{flex:1 1 auto;width:auto;min-width:0}
 .release.closed .relprio{display:none}
+/* « Nouvelle release »: nature, version, direction (suggestions), note for Product */
+.newrel{padding:14px 16px;margin-bottom:16px}.newrel .form{margin-top:0}
+.newrel input.nr-version{width:7em}.newrel input.nr-text{flex:1 1 320px;width:auto;min-width:0}
+.newrel .form>.nr-sugg{display:grid;gap:6px;align-items:stretch}
+.nr-card{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r2)}
+.nr-card.on{border-color:var(--accent);background:var(--accent-soft)}.nr-card>div{display:grid;gap:3px}
 /* Archives: one parked release per card, its post-mortem inside */
 .archive{margin-bottom:16px}
 .archive>summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:12px 16px;cursor:pointer;list-style:none}
@@ -823,11 +829,13 @@ function renderReleases(arg) {
   if (arg) {
     const [v, k] = arg.split("/");
     if (REL_STEPS.some(([x]) => x === k) && relTab[v] !== k) { relTab[v] = k; store("relTab", relTab); }
-    if (relScrolled !== arg) { relScrolled = arg; setTimeout(() => { const el = document.getElementById("rel-" + v); el && el.scrollIntoView({block: "start"}); }); }
+    if (relScrolled !== arg) setTimeout(() => { const el = document.getElementById("rel-" + v); if (el) { relScrolled = arg; el.scrollIntoView({block: "start"}); } });   // a release just launched shows up a read later
   }
   const head = relViews("open") + `<div class="reltools"><span class="small muted">GitHub lu ${dayhm(S.gh_at)}</span>
-      <button class="small" ${busy.refresh ? "disabled" : ""} onclick="send('refresh','/api/refresh',{})">${ico("refresh")} ${busy.refresh ? "Lecture…" : "Rafraîchir"}</button></div>`
-    + (S.gh_error ? `<div class="banner warn">GitHub ne répond pas (${esc(S.gh_error)}). Données du ${dayhm(S.gh_at)}.</div>` : "");
+      <button class="small" ${busy.refresh ? "disabled" : ""} onclick="send('refresh','/api/refresh',{})">${ico("refresh")} ${busy.refresh ? "Lecture…" : "Rafraîchir"}</button>
+      <button class="small ${choice.newrel ? "" : "primary"}" aria-expanded="${!!choice.newrel}" onclick="toggleNewRelease()">${choice.newrel ? "Fermer" : "＋ Nouvelle release"}</button></div>`
+    + (S.gh_error ? `<div class="banner warn">GitHub ne répond pas (${esc(S.gh_error)}). Données du ${dayhm(S.gh_at)}.</div>` : "")
+    + (choice.newrel ? newRelease() : "");
   if (!S.releases.length) return head + `<div class="panel" style="padding:1rem" class="empty">Aucune branche release ouverte.</div>`;
   return head + S.releases.map(rel => {
     const stack = (S.stacks || []).find(s => s.branch === rel.branch);
@@ -873,6 +881,70 @@ function renderReleases(arg) {
       ${relSummary(rel)}${relPriority(rel)}
       ${body}</section>`;
   }).join("");
+}
+// « Nouvelle release »: he picks the nature, the console proposes the next free
+// version of it (or a milestone already planned), suggests directions on demand
+// (/api/release/suggest, the default model) and, on « Lancer », cuts
+// release/<x.y.z> from main, opens its milestone, records the direction and
+// opens the cadrage with Product (/api/release/new).
+const NATURES = {patch: ["Patch", "des corrections et de petits changements, jamais une grosse fonctionnalité ni une migration lourde"],
+  minor: ["Mineure", "de nouvelles fonctionnalités autour d'un thème"],
+  major: ["Majeure", "une rupture : refonte, changements incompatibles, migration lourde"]};
+const natureOf = v => { const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(v || ""); return !m ? "" : +m[3] ? "patch" : +m[2] ? "minor" : "major"; };
+function toggleNewRelease() {
+  if (choice.newrel) delete choice.newrel;
+  else { choice.newrel = {picks: []}; delete drafts["nr-version"]; }
+  render();
+}
+function newRelease() {
+  const N = S.new_release, c = choice.newrel;
+  if (!N) return `<section class="panel newrel"><div class="small muted">Lecture de GitHub…</div></section>`;
+  if (drafts["nr-version"] == null) drafts["nr-version"] = N.proposals.patch;
+  const v = drafts["nr-version"].trim(), nat = natureOf(v), G = N.suggest || {}, mine = G.version === v;
+  const setV = x => `drafts['nr-version']='${esc(x)}';render()`;
+  const kinds = Object.entries(NATURES).map(([k, [label]]) => `<button class="${nat === k && v === N.proposals[k] ? "sel" : ""}" onclick="${setV(N.proposals[k])}">${label} <span class="num">${esc(N.proposals[k])}</span></button>`).join("");
+  const planned = (N.planned || []).map(p => `<button class="small ${v === p.version ? "primary" : ""}" onclick="${setV(p.version)}" title="milestone ouvert sur GitHub, sans branche">${esc(p.version)} · ${p.issues} issue${p.issues > 1 ? "s" : ""}</button>`).join(" ");
+  const open = S.releases || [];
+  const sugg = !G.version ? "" : `<div class="nr-sugg">
+      <div class="small muted">Suggestions pour ${esc(G.version)}${G.at ? ` · ${dayhm(G.at)}` : ""}${!mine && G.version ? " (une autre version que celle choisie)" : ""}</div>
+      ${G.busy ? `<div class="small"><span class="dot live"></span> Réflexion à partir de L2, de la feuille de route de Product et des issues sans milestone…</div>` : ""}
+      ${G.error ? `<div class="banner warn small">${esc(G.error)}</div>` : ""}
+      ${(G.items || []).map((s, i) => `<div class="nr-card ${drafts["nr-text"] === s.text ? "on" : ""}">
+        <div><b>${esc(s.text)}</b>${s.why ? `<div class="small muted">${esc(s.why)}</div>` : ""}
+          ${(s.issues || []).length ? `<div class="small">${s.issues.map(ghRef).join(" ")}</div>` : ""}</div>
+        <button class="small" onclick="takeSuggestion(${i})">Prendre</button></div>`).join("")}</div>`;
+  return `<section class="panel newrel">
+    <h2 class="sec" style="font-size:18px">Nouvelle release</h2>
+    <div class="form">
+      <div><span class="seg" role="group" aria-label="Nature">${kinds}</span>
+        <label class="small muted" for="nr-version">Version</label>
+        <input id="nr-version" class="nr-version" type="text" maxlength="20" data-draft="nr-version" oninput="drafts['nr-version']=this.value;render()"></div>
+      ${planned ? `<div><span class="small muted">Milestones prévus sans branche :</span> ${planned}</div>` : ""}
+      <div class="small ${nat ? "muted" : ""}">${nat ? `Release ${esc(NATURES[nat][0].toLowerCase())} : ${esc(NATURES[nat][1])}.` : `<span class="chip warn">version x.y.z attendue</span>`}
+        ${open.length ? ` Déjà ${open.length} en cours : ${open.map(r => esc(r.version)).join(", ")}.` : ""}</div>
+      <div><label class="small muted" for="nr-text">Direction</label>
+        <input id="nr-text" class="nr-text" type="text" maxlength="200" data-draft="nr-text" placeholder="Direction générale : « Améliorer la densité des annotations »… (vide : Product t'aide à la définir)">
+        <button class="small" ${G.busy || busy["nr-suggest"] || !nat ? "disabled" : ""} onclick="send('nr-suggest','/api/release/suggest',{version:'${esc(v)}'})">${G.busy ? "Suggestions…" : mine && (G.items || []).length ? "D'autres suggestions" : "Suggérer des directions"}</button></div>
+      ${sugg}
+      ${(c.picks || []).length ? `<div class="small">Pistes transmises à Product : ${c.picks.map(ghRef).join(" ")} <button class="small" onclick="choice.newrel.picks=[];render()">retirer</button></div>` : ""}
+      <textarea data-draft="nr-note" placeholder="Pour Product (facultatif) : ce que tu veux y voir, ce qui doit attendre, une échéance…"></textarea>
+      <div><button class="primary small" ${busy["nr-launch"] || !nat ? "disabled" : ""} onclick="launchRelease()">${busy["nr-launch"] ? "Lancement…" : `Lancer la release ${esc(v)}`}</button>
+        <span class="small muted">Coupe <code>release/${esc(v)}</code> de main, ouvre son milestone et démarre le cadrage avec Product.</span></div>
+    </div></section>`;
+}
+function takeSuggestion(i) {
+  const s = ((S.new_release || {}).suggest || {}).items[i];
+  if (!s) return;
+  drafts["nr-text"] = s.text; choice.newrel.picks = s.issues || []; render();
+}
+function launchRelease() {
+  const v = (drafts["nr-version"] || "").trim();
+  if (!confirm(`Lancer la release ${v} ? La branche release/${v} est coupée de main et son milestone ouvert sur GitHub.`)) return;
+  send("nr-launch", "/api/release/new", {version: v, text: drafts["nr-text"] || "", note: drafts["nr-note"] || "", issues: choice.newrel.picks || []}, () => {
+    ["nr-version", "nr-text", "nr-note"].forEach(k => delete drafts[k]);
+    delete choice.newrel;
+    go(`releases/${v}/scope`);
+  });
 }
 // Four columns, most room to "Pour toi": the work in progress (building, review,
 // fixes) stacks in one column, "Intégrées" folds to a list of PR numbers.
@@ -1221,8 +1293,7 @@ function reviewConv(v) {
 const PRIO_CLS = {critical: "bad", high: "warn", medium: "acc", low: ""};
 function scopeBody(rel) {
   const v = rel.version, P = rel.scope || {}, rows = P.issues || [], a = P.agreed, k = "scope-note-" + v;
-  const nature = {patch: "patch : des corrections et de petits changements, jamais une grosse fonctionnalité ni une migration lourde",
-    minor: "mineure : de nouvelles fonctionnalités ont leur place"}[P.nature] || "";
+  const nature = NATURES[P.nature] ? `${NATURES[P.nature][0].toLowerCase()} : ${NATURES[P.nature][1]}` : "";
   const dept = id => { const d = deptOf(id); return `<span class="chip">${d ? emblem(d.id) : ""}${esc(d ? d.name : id)}</span>`; };
   const table = rows.length ? `<table class="list">${rows.map(i => `<tr>
       <td style="white-space:nowrap">${ghRef(i.number)}</td>

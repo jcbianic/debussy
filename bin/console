@@ -24,7 +24,9 @@ a reply to a proposal) is written to bridge/inbox/ like a Discord message, and
 the governor applies it with a trace (Mauricio's rule: an answer is recorded,
 then applied). The exceptions: PAUSE, the kill-switch, and DISCORD_OFF, which
 are files; his merge of a release into main from the Livraison tab, done by the
-page once every check is green, the trace in the release's conversation.
+page once every check is green, the trace in the release's conversation; his
+launch of a new release (« Nouvelle release »: its branch cut from main and its
+milestone), the trace in the cadrage's conversation.
 
 Updates are pushed (server-sent events) as soon as the state changes; `?once`
 loads once without the live connection (headless screenshots). Off loopback the
@@ -773,7 +775,7 @@ def tick_tail(n=12) -> list[str]:
 
 # ---------------------------------------------------------------- GitHub
 
-CACHE: dict = {"gh": None, "gh_at": 0, "gh_error": "", "pace": "", "roadmap": None, "roadmap_error": ""}
+CACHE: dict = {"gh": None, "gh_at": 0, "gh_error": "", "pace": "", "roadmap": None, "roadmap_error": "", "newrel": None}
 GH_LOCK = threading.Lock()
 
 
@@ -951,12 +953,14 @@ def ship_facts(head: str, ver: str) -> dict:
     return out
 
 
-def fetch_releases(open_prs: list[dict]):
+def fetch_releases(open_prs: list[dict]) -> tuple[list[dict], dict]:
     """Open release branches, their milestone issues and PRs (open + merged),
     how far the branch stands from main, its PR to main, and the milestone of
     the issues its PRs work on outside its own milestone. A release merged into
     main comes back from its merged PR (GitHub deletes its branch at the merge)
-    until refresh_gh archives it."""
+    until refresh_gh archives it. Also the versions already taken (a branch or
+    a milestone) and the open milestones planned without a branch, for the
+    « Nouvelle release » form."""
     refs = gh("api", f"repos/{REPO}/git/matching-refs/heads/release/")
     heads = {r["ref"].removeprefix("refs/heads/"): (r.get("object") or {}).get("sha", "") for r in refs or []}
     done_prs = gh("pr", "list", "-R", REPO, "--state", "merged", "--limit", "120", "--json",
@@ -1044,7 +1048,11 @@ def fetch_releases(open_prs: list[dict]):
         r["foreign"] = {str(n): foreign[n] for p in r["prs"] for n in p["issues"] if n in foreign}
 
     releases.sort(key=lambda r: version_key(r["version"]))
-    return releases
+    taken = {b.removeprefix("release/") for b in branches} | {m["title"].lstrip("v") for m in milestones or []}
+    planned = [{"version": v, "url": m["html_url"], "issues": m["open_issues"] + m["closed_issues"]}
+               for m in milestones or [] if m["state"] == "open" and semver(v := m["title"].lstrip("v"), exact=True)
+               and f"release/{v}" not in branches and not (RS.ARCHIVES / f"{v}.release.json").exists()]
+    return releases, {"taken": sorted(taken), "planned": sorted(planned, key=lambda p: version_key(p["version"]))}
 
 
 def version_key(v: str) -> list[int]:
@@ -1089,11 +1097,12 @@ def refresh_gh():
         return
     try:
         open_prs = open_release_prs()
-        rels = fetch_releases(open_prs)
+        rels, versions = fetch_releases(open_prs)
         for r in rels:
             if r["merged_main"]:   # merged into main: archived, its post-mortem asked for
                 archive(r)
         CACHE["gh"] = [r for r in rels if not r["merged_main"]]
+        CACHE["newrel"] = new_release_proposals(versions)
         CACHE["gh_error"] = ""
         try:   # its own failure (label search, rate limit) keeps the last roadmap, not the releases
             CACHE["roadmap"] = fetch_roadmap(open_prs)
@@ -1226,6 +1235,25 @@ def relsum_prompt(rel: dict) -> str:
     return head + "Travaux de la release :\n" + "\n".join(lines)[:12000]
 
 
+def model_text(prompt: str, model: str, timeout: int = 180) -> str:
+    """One answer of a model, without tools nor session: its text, else RuntimeError."""
+    out = subprocess.run(["omp", "-p", "--mode", "json", "--model", model, "--no-tools", "--no-session", "--no-title"],
+                         input=prompt, capture_output=True, text=True, timeout=timeout, cwd=HOME)
+    # JSON lines: the answer is the last assistant message_end.
+    msg = {}
+    for line in out.stdout.splitlines():
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(e, dict) and e.get("type") == "message_end" and (e.get("message") or {}).get("role") == "assistant":
+            msg = e["message"]
+    text = " ".join(c.get("text") or "" for c in msg.get("content") or [] if isinstance(c, dict) and c.get("type") == "text").strip()
+    if out.returncode or msg.get("stopReason") == "error" or not text:
+        raise RuntimeError(one_line(msg.get("errorMessage") or text or out.stderr, 200) or "pas de réponse du modèle")
+    return text
+
+
 def relsum_generate(version: str):
     """Writes the summary of one release now (blocking: run it in a thread)."""
     rel = next((r for r in CACHE["gh"] or [] if r["version"] == version), None)
@@ -1235,21 +1263,7 @@ def relsum_generate(version: str):
     STATE.bump()
     fp, entry = relsum_fingerprint(rel), {"attempted_at": now_iso()}
     try:
-        out = subprocess.run(["omp", "-p", "--mode", "json", "--model", MODELS["scout"], "--no-tools", "--no-session", "--no-title"],
-                             input=relsum_prompt(rel), capture_output=True, text=True, timeout=180, cwd=HOME)
-        # JSON lines: the answer is the last assistant message_end.
-        msg = {}
-        for line in out.stdout.splitlines():
-            try:
-                e = json.loads(line)
-            except ValueError:
-                continue
-            if isinstance(e, dict) and e.get("type") == "message_end" and (e.get("message") or {}).get("role") == "assistant":
-                msg = e["message"]
-        text = " ".join(c.get("text") or "" for c in msg.get("content") or [] if isinstance(c, dict) and c.get("type") == "text")
-        text = re.sub(r"\s*\n\s*", " ", text).strip()
-        if out.returncode or msg.get("stopReason") == "error" or not text:
-            raise RuntimeError(one_line(msg.get("errorMessage") or text or out.stderr, 200) or "pas de réponse du modèle")
+        text = re.sub(r"\s*\n\s*", " ", model_text(relsum_prompt(rel), MODELS["scout"]))
         entry |= {"text": text, "generated_at": now_iso(), "fingerprint": fp, "error": ""}
     except Exception as e:
         entry["error"] = one_line(e, 200)   # the previous text, if any, stays
@@ -1278,6 +1292,145 @@ def relsum_auto():
             continue
         relsum_generate(rel["version"])
         return
+
+
+# ---------------------------------------------------------------- new release
+
+# « Nouvelle release » (Releases › En cours): the Director picks the nature
+# (semver), the console proposes the next free version of it and, on demand,
+# directions for it (the default model: L2, Product's roadmap, the open and
+# the last shipped releases, the open issues without a milestone). His launch
+# cuts release/<x.y.z> from main, opens its milestone (or takes the one
+# planned), records his direction (release-priorities.json) and opens the
+# cadrage with Product (scope-<x.y.z>), which proposes the scope from there.
+SEMVER = re.compile(r"v?(\d+)\.(\d+)\.(\d+)")
+NATURE_FR = {"patch": "patch", "minor": "mineure", "major": "majeure"}
+NATURE_RULE = {"patch": "des corrections et de petits changements seulement, jamais une grosse fonctionnalité "
+                        "ni une migration lourde (un patch = fiabilité, sans feature)",
+               "minor": "de nouvelles fonctionnalités autour d'un thème (une mineure = un thème)",
+               "major": "une rupture : refonte, changements incompatibles ou migration lourde"}
+SUGGEST = {"version": "", "busy": False, "items": [], "at": None, "error": ""}   # the last suggestions asked for
+SUGGEST_LOCK = threading.Lock()
+
+
+def semver(s, exact: bool = False) -> tuple[int, int, int] | None:
+    """(x, y, z) of `x.y.z`; not exact, a milestone title's head (`0.14.1 - Bugfix`)."""
+    m = (SEMVER.fullmatch if exact else SEMVER.match)(str(s or "").strip())
+    return tuple(map(int, m.groups())) if m else None
+
+
+def nature(version: str) -> str:
+    t = semver(version, exact=True)
+    return "" if not t else "patch" if t[2] else "minor" if t[1] else "major"
+
+
+def new_release_proposals(versions: dict) -> dict:
+    """The next free version of each nature. A patch follows the line of the
+    latest release shipped (archives, tags v*), after every version of that
+    line already taken; a minor and a major follow the highest version known."""
+    shipped = {t for p in RS.ARCHIVES.glob("*.release.json") if (t := semver(p.name.removesuffix(".release.json"), exact=True))}
+    try:
+        shipped |= {t for x in igit("tag", "-l", "v*").split() if (t := semver(x, exact=True))}
+    except (RuntimeError, subprocess.TimeoutExpired):
+        pass
+    known = shipped | {t for v in versions["taken"] if (t := semver(v))}
+    top = max(known, default=(0, 0, 0))
+    line = max(shipped, default=top)[:2]
+    patch = 1 + max((t[2] for t in known if t[:2] == line), default=0)
+    fmt = lambda t: ".".join(map(str, t))   # noqa: E731
+    return {"proposals": {"patch": fmt((*line, patch)), "minor": fmt((top[0], top[1] + 1, 0)), "major": fmt((top[0] + 1, 0, 0))},
+            "planned": versions["planned"]}
+
+
+def suggest_prompt(version: str) -> tuple[str, set[int]]:
+    """The prompt for directions of a new release, and the issue numbers it may cite."""
+    nat = nature(version)
+    issues = gh("issue", "list", "-R", REPO, "--state", "open", "--search", "no:milestone sort:updated-desc",
+                "--limit", "150", "--json", "number,title,labels")
+    cands = {i["number"] for i in issues or []}
+    backlog = [f"- #{i['number']} {i['title']}" + (f" [{', '.join(ls)}]" if (ls := label_names(i)) else "") for i in issues or []]
+    prio = relprio_load()
+    rels = [f"- {r['version']} ({NATURE_FR.get(nature(r['version']), '?')}) · direction : "
+            f"{prio.get(r['version'], {}).get('text') or '(aucune)'} · issues : "
+            + ("; ".join(f"#{i['number']} {i['title']}" for i in r["issues"][:25]) or "(aucune)") for r in CACHE["gh"] or []]
+    past = []
+    for p in sorted(RS.ARCHIVES.glob("*.release.json"), key=lambda p: version_key(p.name.removesuffix(".release.json")))[-3:]:
+        try:
+            a = json.loads(p.read_text())
+        except (OSError, ValueError):
+            continue
+        past.append(f"- {a.get('version')} · direction : {a.get('priority') or '(aucune)'} · {one_line(a.get('summary'), 600)}")
+    return (f"Tu aides le Director d'Inklyne (une application d'écriture avec un coach IA) à choisir la direction "
+            f"de sa prochaine release, la {version}, une {NATURE_FR[nat]} : {NATURE_RULE[nat]}.\n"
+            "Propose 3 ou 4 directions nettement différentes, chacune ancrée dans les priorités L2, la feuille de route "
+            "de Product et les issues ouvertes sans milestone ci-dessous. Aucune ne reprend ce que porte déjà une release "
+            "ouverte. Chacune tient dans la nature de la release.\n"
+            "Réponds par du JSON seul, sans texte autour ni bloc de code :\n"
+            '{"suggestions": [{"text": "la direction en une phrase courte (160 caractères au plus), à la manière de '
+            '« Améliorer la densité des annotations »", "why": "une phrase : pourquoi maintenant, quel persona ou quelle '
+            'priorité elle sert", "issues": [les numéros des issues de la liste qui la portent, 6 au plus]}]}\n\n'
+            f"## Priorités L2 (norms/L2-priorities.md)\n{read(HOME / 'norms/L2-priorities.md')[:9000]}\n\n"
+            f"## Feuille de route de Product (brouillon)\n{read(HOME / 'departments/product/roadmap.md')[:6000]}\n\n"
+            "## Releases ouvertes\n" + ("\n".join(rels) or "(aucune)") + "\n\n"
+            "## Dernières releases livrées\n" + ("\n".join(past) or "(aucune)") + "\n\n"
+            "## Issues ouvertes sans milestone (les plus récemment actives d'abord)\n" + ("\n".join(backlog) or "(aucune)"),
+            cands)
+
+
+def suggest_generate(version: str):
+    """Writes SUGGEST for one version now (blocking: run it in a thread)."""
+    try:
+        prompt, cands = suggest_prompt(version)
+        raw = model_text(prompt, MODELS["default"], timeout=300)
+        m = re.search(r"\{.*\}", raw, re.S)
+        items = []
+        for s in (json.loads(m.group(0)) if m else {}).get("suggestions") or []:
+            text = one_line(s.get("text"), RELPRIO_MAX) if isinstance(s, dict) else ""
+            if text:
+                items.append({"text": text, "why": one_line(s.get("why"), 300),
+                              "issues": [n for n in s.get("issues") or [] if isinstance(n, int) and n in cands][:6]})
+        if not items:
+            raise RuntimeError("pas de suggestion lisible dans la réponse du modèle")
+        SUGGEST.update(items=items[:4], at=now_iso(), error="")
+    except Exception as e:
+        SUGGEST.update(error=one_line(e, 200))
+    finally:
+        SUGGEST["busy"] = False
+        STATE.bump()
+
+
+def launch_release(version: str, text: str, note: str, picks: list[int]) -> None:
+    """Cuts release/<version> from main and opens its milestone on GitHub, then
+    records his direction and opens the cadrage with Product. ValueError when
+    the version is taken or GitHub refuses."""
+    nat, br = nature(version), f"release/{version}"
+    if (RS.ARCHIVES / f"{version}.release.json").exists():
+        raise ValueError(f"{version} est déjà livrée (Archives)")
+    try:
+        if igit("tag", "-l", f"v{version}").strip():
+            raise ValueError(f"le tag v{version} existe déjà")
+        if any(r["ref"] == f"refs/heads/{br}" for r in gh("api", f"repos/{REPO}/git/matching-refs/heads/{br}") or []):
+            raise ValueError(f"la branche {br} existe déjà")
+        ms = next((m for m in gh("api", f"repos/{REPO}/milestones?state=all&per_page=100") or []
+                   if m["title"].lstrip("v") == version), None)
+        if ms and ms["state"] != "open":
+            raise ValueError(f"le milestone {ms['title']} est fermé : rouvre-le sur GitHub ou prends une autre version")
+        planned = bool(ms)
+        if not ms:
+            gh("api", "-X", "POST", f"repos/{REPO}/milestones", "-f", f"title={version}")
+        sha = gh("api", f"repos/{REPO}/git/ref/heads/main")["object"]["sha"]
+        gh("api", "-X", "POST", f"repos/{REPO}/git/refs", "-f", f"ref=refs/heads/{br}", "-f", f"sha={sha}")
+    except RuntimeError as e:
+        raise ValueError(f"GitHub : {e}")
+    if text:
+        relprio_save(version, text)
+    body = [f"J'ouvre la release {version}, une {NATURE_FR[nat]} : branche `{br}` coupée de main ({sha[:8]}), "
+            f"milestone {version}{' (celui qui était prévu)' if planned else ''}.",
+            f"Direction : {text}" if text else "Pas encore de direction : aide-moi à la définir.",
+            *([f"Pistes que je retiens pour commencer : {', '.join(f'#{n}' for n in picks)}."] if picks else []),
+            *([f"\n{note}"] if note else []),
+            f"\nMène le cadrage : propose-moi un périmètre dans cette direction qui tienne dans une {NATURE_FR[nat]}."]
+    write_inbox({"to": "product", "thread": f"scope-{version}", "release": version, "channel": "console"}, "\n".join(body))
 
 
 # ---------------------------------------------------------------- release steps
@@ -1344,9 +1497,8 @@ def scope_view(rel: dict, msgs: list[dict]) -> dict:
             agreed = {"at": m["at"], "handled": m["handled"],
                       "covers": [int(x) for x in m.get("covers", "").split(",") if x.strip().isdigit()]}
     nums = {r["number"] for r in rows}
-    m = re.fullmatch(r"\d+\.\d+\.(\d+)", v)
     return {"issues": rows, "agreed": agreed, "moved": sorted(nums ^ set(agreed["covers"])) if agreed else [],
-            "nature": ("patch" if m[1] != "0" else "minor") if m else ""}
+            "nature": nature(v)}
 
 
 STATE_LABELS = {"pr:in-progress", "pr:ready-for-review"}   # an open PR's state (builder.md), stale once merged
@@ -1740,6 +1892,8 @@ def build_state() -> dict:
         "roster": roster(), "signals": signals(CACHE["gh"], sess, ev, asks, stks, q, board),
         "running_roles": [s["role"] for s in running], "asks": asks, "verdicts": verdicts, "improvements": board,
         "releases": [release_view(r, msgs, stks, {s["role"] for s in running}) for r in CACHE["gh"] or []] if CACHE["gh"] is not None else None,
+        # The « Nouvelle release » form: proposed versions, planned milestones, the last suggestions.
+        "new_release": CACHE["newrel"] and CACHE["newrel"] | {"suggest": dict(SUGGEST)},
         "archives": archives_view({s["role"] for s in running}),
         "gh_at": CACHE["gh_at"] and iso(CACHE["gh_at"]), "gh_error": CACHE["gh_error"],
         "roadmap": CACHE["roadmap"], "roadmap_error": CACHE["roadmap_error"],
@@ -2284,6 +2438,37 @@ def act(path: str, d: dict) -> dict:
         relprio_save(version, text)
         STATE.bump()
         return {"ok": True, "priority": relprio_view({"version": version})}
+
+    if path == "/api/release/suggest":
+        # Directions for a new release, by the default model (a thread; the
+        # page shows them when SUGGEST changes). Nothing is written.
+        version = one_line(d.get("version"), 20)
+        if not nature(version):
+            raise ValueError("version invalide : x.y.z attendu")
+        with SUGGEST_LOCK:
+            if SUGGEST["busy"]:
+                raise ValueError("des suggestions sont déjà en cours")
+            SUGGEST.update(version=version, busy=True, items=[], at=None, error="")
+        threading.Thread(target=suggest_generate, args=(version,), daemon=True).start()
+        STATE.bump()
+        return {"ok": True}
+
+    if path == "/api/release/new":
+        # His launch of a new release: on GitHub its branch, cut from main, and
+        # its milestone; here his direction and the cadrage's first message, to
+        # Product. Then GitHub is read again, so the release is on the board.
+        version = one_line(d.get("version"), 20)
+        if not nature(version):
+            raise ValueError("version invalide : x.y.z attendu")
+        text = one_line(d.get("text"), RELPRIO_MAX + 1)
+        if len(text) > RELPRIO_MAX:
+            raise ValueError(f"direction trop longue ({RELPRIO_MAX} caractères au plus)")
+        picks = sorted({int(n) for n in d.get("issues") or [] if str(n).isdigit()})[:12]
+        launch_release(version, text, clean(d.get("note"), 3000), picks)
+        with GH_LOCK:   # a read in flight finishes first
+            pass
+        refresh_gh()
+        return {"ok": True, "version": version}
 
     if path in ("/api/grill", "/api/review", "/api/straighten"):
         # A new grill series, review round or mise au carré: a request file (his

@@ -50,14 +50,20 @@ session of the thread, so it remembers what it said.
    (his short free text, set from the console: yours to read, never to write;
    a release without one: ask him for it), `norms/L2-priorities.md`,
    `departments/product/roadmap.md`, the milestone (`gh issue list -R
-   jcbianic/inklyne --milestone <x.y.z> --state all`).
+   jcbianic/inklyne --milestone <x.y.z> --state all`). A release he launches
+   from the console (« Nouvelle release ») opens this thread with his message:
+   its nature, its direction (or his ask to help him define one), the issues
+   he keeps to start from, his note; the milestone is yours to fill (new, or
+   one already planned that may hold issues).
 2. **General priorities first**: talk through the themes of the release with
    him, not issues. Note what he settles in `norms/L2-priorities.md` (you
    steward L2) and in the latest journal.
 3. **Propose a scope**: the issues (shaped, GRID: PASS) with a rough size, in
    a reply he can accept or amend. Respect the release's nature (semver): a
    patch (x.y.Z) holds fixes and small changes only, never a large feature
-   or a migration-heavy change; a large feature goes to a minor (x.Y.0). A
+   or a migration-heavy change; a large feature goes to a minor (x.Y.0); a
+   major (X.0.0) is a break: a redesign, incompatible changes, a heavy
+   migration. A
    candidate that doesn't fit goes to another release, it doesn't stretch this
    one. **Put the issues in the milestone as you propose them**, so the tab
    *Cadrage* shows what he validates: `gh issue edit N -R jcbianic/inklyne

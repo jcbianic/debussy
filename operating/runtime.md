@@ -248,6 +248,23 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   merged PR, and flags those the PR to `main` would not close. GitHub is read
   every 2 min (one GraphQL call for open PRs, one compare against `main` per
   release, one call for the issues its PRs cite outside its milestone).
+- **Nouvelle release** (button above the releases, `/api/release/new`): the
+  Director picks the nature (patch, mineure, majeure) and the console proposes
+  the next free version (`new_release_proposals`: a patch follows the line of
+  the latest release shipped, archives and `v*` tags, after every version of it
+  taken by a branch or a milestone; a minor or a major follows the highest
+  version known), or an open milestone planned without a branch; the version
+  stays editable. « Suggérer des directions » asks the default model
+  (`/api/release/suggest`, in a thread, nothing written) for 3–4 directions
+  from L2, Product's roadmap, the open and last shipped releases and the open
+  issues without a milestone, each with its why and candidate issues; « Prendre »
+  fills the direction and keeps the issues. « Lancer » refuses a version
+  archived, tagged, with a branch or a closed milestone, then opens the
+  milestone (or takes the planned one), cuts `release/<x.y.z>` from `main` on
+  GitHub, records the direction in `operating/release-priorities.json` and
+  opens the cadrage: a message to Product in `scope-<x.y.z>` (nature,
+  direction, kept issues, his note), then reads GitHub again and opens the
+  release's *Cadrage* tab.
 - **Release steps** (Director 2026-10-02): six tabs under each release's
   header, each with its state, a pulsing dot while a session works on it,
   and the step's sessions shown first in the tab, thread open
@@ -424,8 +441,10 @@ message (`via: console`, plus `ask:`/`answer:`, `pr:`/`verdict:`,
 or `release:` in the
 frontmatter) and wakes the tick; the
 governor applies it with a trace (`governor.md` § *Answers from the console*).
-The only direct writes are `operating/PAUSE` (the kill-switch) and
-`operating/DISCORD_OFF` (*Couper Discord*). Updates are pushed
+The only direct writes are `operating/PAUSE` (the kill-switch),
+`operating/DISCORD_OFF` (*Couper Discord*), his merge of a release into `main`
+(*Livraison*) and his launch of a new release (branch and milestone, the trace
+in the cadrage's conversation). Updates are pushed
 (server-sent events) a second or two after any file changes, only when the state
 itself changed (the clock aside); the page patches itself in place, so scroll,
 focus, selection and a playing video survive a push. `?once` loads once
