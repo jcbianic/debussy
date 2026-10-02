@@ -26,7 +26,11 @@ for how work is packaged for the Director.
    the size, and reviewers don't raise size as a finding on these PRs. Every other
    rule still applies.
 4. **Green:** `make ci-fast` passes on the branch (the only PR gate; no remote CI
-   runs on PRs). `make ci` is the Director's release gate, and agents never run it.
+   runs on PRs). Agents get it through the verification queue, one run at a time
+   on the machine: `bin/verify request <pr> --wait`, never `make ci-fast` by hand.
+   A commit already green is answered from the ledger without running. `make ci` is the Director's release gate, run at the end of the release chain, and
+   agents never run it. No remote CI anywhere: everything runs locally (Director
+   2026-10-02; queue design in `operating/verify-queue.md`).
 5. **Tested at the lowest tier that can observe the change:** vitest,
    ui-integration, backend pytest (TDD, integration first), or an e2e-live journey
    (see inklyne `/create-pr` Step 2). New service/composable/store logic ships
@@ -60,7 +64,7 @@ it (`bin/stack ls`), and the steps to follow there.
   not squashed and not rebased.
 
 ## Release gates (Director 2026-10-02, every release, in-flight ones included)
-1. **Grill before building.** A release's grill (`#grill/<x.y.z>`, `bin/grill`)
+1. **Grill before building.** A release's grill (tab *Grill*, `bin/grill`)
    puts its plan to the Director as questions. `bin/build` refuses the release
    until every high-stakes question has an answer that settles it (not
    « plus tard » or « à creuser ») and the governor has applied it
@@ -70,14 +74,52 @@ it (`bin/stack ls`), and the steps to follow there.
    `bin/grill gate` reads), so its review and the fixes it calls for go on.
 2. **Review before shipping.** Once every PR is integrated and no milestone
    issue is left without one, the Director starts the release review
-   (`#review/<x.y.z>`, `bin/release-review`): product direction,
+   (tab *Revue*, `bin/release-review`): product direction,
    implementation across PRs, technical debt added and removed, refactoring
    left to do, tests, risks, readiness for `main`. Each finding is fixed in
    the release, turned into a follow-up issue, or accepted by him; the release
    PR to `main` stays a draft while a blocker he hasn't accepted is open.
+3. **In order before shipping.** The release's *Mise au carré* (tab, checks
+   read from GitHub, `bin/straighten` for the fixes): the branch rebased on
+   `main`, every milestone issue with one `dept:*` and a `type:*` and a merged
+   PR, every PR at the release's milestone without a stale `pr:*` state
+   label, the PR to `main` closing every milestone issue (`Closes #N`: GitHub
+   closes an issue only on a merge into `main`) and its notes naming every
+   merged PR, the live stack on the branch head. Then the Director merges.
+4. **Release notes (Director 2026-10-02, from 1.3.11).** Marketing writes
+   the notes (FR + EN, `frontend/content/release-notes/v<x.y.z>.md` and
+   `.en.md`) from the merged PRs, after the scope is frozen; Product
+   validates that each bullet matches the code (a bullet with no merged PR
+   blocks the release). The governor no longer writes or rewrites them: it
+   opens the work for Marketing and Product (`--dept marketing`, then
+   `--dept product`) once the release's PRs are integrated.
 
 ## Protected paths (never auto-merge, even onto `release/<id>`)
 auth, billing, migrations, infra, AI prompts.
 
 ## Director review verbs
 Approve · Request-changes · Decide(A|B) · Push-back(with-context)
+
+## Norms from the 1.3.10 review (Director 2026-10-02, option A of ask 633af36efb)
+Source: `bridge/meetings/2026-10-02/committee-1849.md`, decision 9. Core of five;
+the other five proposals (blocking screenshots, 600-line files, `north_star:`
+source, notes lint, security validation at the grill) are not adopted. The
+committee suggests making screenshots blocking once #1942 and #1552 are settled:
+that comes back to the Director then.
+1. **Scope frozen at the grill.** Once a release's grill has passed, its scope
+   is frozen. After review round 1, only blockers enter the release; everything
+   else becomes a follow-up issue for a later release.
+2. **Default-state test in the DoD.** A PR that adds or changes a setting, a
+   toggle or a stored preference ships a test of the default state, with a
+   blank setting and with a remembered one (1.3.10 f1: the AI layer off by
+   default showed nothing). Reviewers raise a missing one as a blocker.
+3. **`make ci` logged, `main` green.** The Director's `make ci` run is logged
+   (commit, date, result) and linked in the release PR to `main`. No release →
+   `main` PR is opened for merge on a red `main`.
+4. **A session is resumed only by its own role.** `--resume` continues a
+   session with the same role that started it (a builder resumes a builder, a
+   reviewer a reviewer); another role starts a new session with the prior
+   one's output as input.
+5. **Security follow-ups become issues.** Any security finding left as a
+   follow-up is an issue labelled `dept:security` before the release merges,
+   never only a line in a review or a journal.

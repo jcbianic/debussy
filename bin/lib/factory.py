@@ -20,12 +20,15 @@ else starts. Sources, all files:
 - runtime/drive/state.json: the tick's last decision and its reason (bin/tick).
 - runtime/drive/verdict.json: the governor's last drive verdict (governor.md).
 - the governor's mailbox and the inbox's per-agent boxes.
+- runtime/verify/: the verification queue (bin/verify): depth, the run in the slot, waits.
 """
 import json
 import os
 import re
 from datetime import datetime, timezone
 from pathlib import Path
+
+import verify_queue as VQ   # bin/lib/verify_queue.py: the single-slot verification queue
 
 CLAUDE = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
 OMP = Path(os.environ.get("PI_CODING_AGENT_DIR") or Path.home() / ".omp/agent")
@@ -311,7 +314,7 @@ def queues(mail: Path, inbox: Path, runtime: Path) -> dict:
         boxes.append({"agent": agent, "count": len(files), "oldest": _iso(files[0].stat().st_mtime),
                       "stuck": sum(1 for f in files if str(f) in spawned),   # a turn ran and left them unfiled
                       "items": [_mail_item(f) for f in files[:5]]})
-    return {"governor": [_mail_item(p) for p in gov], "inbox": boxes}
+    return {"governor": [_mail_item(p) for p in gov], "inbox": boxes, "verify": VQ.snapshot(runtime)}
 
 
 def factory(guildery_sessions: list[dict], home: Path, runtime: Path, mail: Path, inbox: Path) -> dict:

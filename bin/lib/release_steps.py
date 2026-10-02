@@ -1,4 +1,4 @@
-"""release_steps — the two steps that frame a release (Director 2026-10-02).
+"""release_steps — the steps of a release run as sessions (Director 2026-10-02).
 
 At the beginning, the **grill** (bin/grill): the Guildery's plan put to the
 Director as questions. Nothing is built on a release until its grill passes:
@@ -7,13 +7,17 @@ every high-stakes question has an answer that settles it (not « plus tard » or
 bin/build), unless the Director waived it for that release: bridge/grills/
 <x.y.z>.waived, his reason (a release already built before the gate existed).
 Once every PR is integrated, the **review** (bin/release-review):
-product direction, implementation, technical debt, refactoring.
+product direction, implementation, technical debt, refactoring. Before
+shipping, the **mise au carré** (bin/straighten): the branch rebased on main,
+issues and PRs tagged, the PR to main ready and up to date.
 
 Each step is a session the Director asks for from the console: a request file
 bridge/<step dir>/<x.y.z>.request (his note), the step's document
-<x.y.z>.json, a <x.y.z>.failed when the spawn fails. His answers are inbox
-messages in the step's conversation (thread <step>-<x.y.z>), applied by the
-governor. Imported by bin/console, bin/grill and bin/release-review.
+<x.y.z>.json, a <x.y.z>.failed when the spawn fails. Each one is a chantier
+(bin/guildery's `worker`): it starts once one of the drive's DRIVE_MAX_WORKERS
+slots is free. His answers are inbox messages in the step's conversation
+(thread <step>-<x.y.z>), applied by the governor. Imported by bin/console,
+bin/grill, bin/release-review and bin/straighten.
 """
 import json
 import re
@@ -26,6 +30,7 @@ INBOX, OUTBOX = HOME / "bridge/inbox", HOME / "bridge/outbox"
 SESSIONS = HOME / "runtime/sessions"
 GRILLS = HOME / "bridge/grills"            # bin/grill
 REVIEWS = HOME / "bridge/release-reviews"  # bin/release-review
+STRAIGHTEN = HOME / "bridge/straighten"    # bin/straighten
 VERSION = re.compile(r"[\w.\-]{1,40}")
 UNSETTLED = ("later", "dig")   # an answer that leaves the question open
 TALK_MAX_CHARS = 60_000
@@ -131,16 +136,37 @@ def conversation(msgs: list[dict], subject: str) -> str:
     return "\n".join(lines)[-TALK_MAX_CHARS:]
 
 
-def running_roles() -> set[str]:
-    out = set()
+def running_records() -> list[dict]:
+    out = []
     for f in SESSIONS.glob("*.json"):
         try:
             s = json.loads(f.read_text())
         except (OSError, ValueError):
             continue
         if s.get("status") == "running":
-            out.add(s.get("role", ""))
+            out.append(s)
     return out
+
+
+def git(*args, cwd) -> str:
+    out = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True)
+    if out.returncode != 0:
+        raise RuntimeError(f"git {' '.join(args)}: {out.stderr.strip()[:300]}")
+    return out.stdout.strip()
+
+
+def worktree(checkout: str, version: str, name: str) -> tuple[Path, str]:
+    """A step's own worktree of the release branch (<checkout>/.claude/worktrees/
+    <name>), detached at the branch's head, moved there at each run."""
+    branch = f"release/{version}"
+    git("fetch", "-q", "origin", "main", branch, cwd=checkout)
+    head = git("rev-parse", f"origin/{branch}", cwd=checkout)
+    wt = Path(checkout) / ".claude/worktrees" / name
+    if wt.is_dir():
+        git("checkout", "-q", "--detach", head, cwd=wt)
+    else:
+        git("worktree", "add", "-q", "--detach", str(wt), head, cwd=checkout)
+    return wt, head
 
 
 def milestone(repo: str, version: str) -> str:
@@ -174,13 +200,22 @@ def spawn(d: Path, version: str, role: str, prompt: str, opts: list[str]) -> str
 
 
 def scan(d: Path, role_prefix: str, start) -> None:
-    """Each tick: start the oldest requested step whose session isn't running
-    (one per tick: an opus run each). start(version) spawns it."""
-    busy = running_roles()
-    for req in sorted(d.glob("*.request"), key=lambda p: p.stat().st_mtime):
+    """Each tick: start the oldest requested step whose session isn't running,
+    once a chantier slot is free (one per tick: a session each). start(version)
+    spawns it."""
+    reqs = sorted(d.glob("*.request"), key=lambda p: p.stat().st_mtime)
+    if not reqs:
+        return
+    running = running_records()
+    busy = {s.get("role", "") for s in running}
+    workers, cap = sum(1 for s in running if s.get("worker")), int(conf("DRIVE_MAX_WORKERS")["DRIVE_MAX_WORKERS"] or 0)
+    for req in reqs:
         version = req.stem
         if f"{role_prefix}{version}" in busy:
             continue   # the running one ends first; the request waits
+        if workers >= cap:
+            print(f"{role_prefix}{version}: waits for a chantier ({workers}/{cap})")
+            return
         try:
             print(f"{role_prefix}{version} → {start(version)}")
         except RuntimeError as e:

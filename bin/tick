@@ -83,6 +83,11 @@ journal_summary() { # reply file
 #     running while paused, so the log shows the pause too.
 nohup "$here/observe" >/dev/null 2>>"$LOGS/observe.log" 9>&- &   # 9>&-: not the tick lock
 
+# 1c. Verification queue (bin/verify, operating/verify-queue.md): a worker for
+#     requests that wait with none running (it exits once the queue is empty;
+#     the flock on runtime/verify/slot.lock makes a second start a no-op).
+nohup "$here/verify" worker >/dev/null 2>>"$LOGS/verify.log" 9>&- &
+
 # 2. Route every Director message to its agent's box, bridge/inbox/to-<id>/
 #    (`to:` of departments/roster.json, the governor by default, or a steering
 #    committee). A message without a conversation joins the agent's current
@@ -202,12 +207,16 @@ fi
 #     shows the card, a card it can't make decidable goes back to the governor.
 "$here/brief" scan >>"$LOGS/tick.log" 2>&1 || log "brief scan failed rc=$?"
 
-# 5a'. The two steps of a release (Director 2026-10-02), each asked for from the
-#     console: its grill at the beginning (bin/grill: the plan put to the
-#     Director as questions; bin/build refuses a release until it passes), its
-#     review once every PR is integrated (bin/release-review).
+# 5a'. The steps of a release run as sessions (Director 2026-10-02), each asked
+#     for from the console and each a chantier (it waits for a free slot): its
+#     grill at the beginning (bin/grill: the plan put to the Director as
+#     questions; bin/build refuses a release until it passes), its review once
+#     every PR is integrated (bin/release-review), its mise au carré before
+#     shipping (bin/straighten: rebase on main, tags, the PR to main). Before
+#     the drive, so a freed slot goes to what he asked for first.
 "$here/grill" scan >>"$LOGS/tick.log" 2>&1 || log "grill scan failed rc=$?"
 "$here/release-review" scan >>"$LOGS/tick.log" 2>&1 || log "release-review scan failed rc=$?"
+"$here/straighten" scan >>"$LOGS/tick.log" 2>&1 || log "straighten scan failed rc=$?"
 
 # 5b. Live stacks (bin/stack): redeploy the ones whose release branch moved, in
 #     the background; drop the ones merged to main. Bash only.

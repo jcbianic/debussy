@@ -2,6 +2,7 @@
 # usage — real Claude subscription quota + weekly pacing (Director rule 2026-09-24:
 # every 24h of the week may use ~1/7 of the weekly limit; it resets Thu 21:00).
 #   usage          human summary
+#   usage refresh  fetch now (ignore the cache), then the human summary
 #   usage --json   cached raw quota + computed pace
 #   usage check    exit 0 ok | 1 ahead of pace | 2 5-hour window full
 #                       | 3 weekly hard cap | 4 quota unknown
@@ -22,15 +23,25 @@ fetch() {
     mv "$cache.tmp" "$cache"
 }
 
-# A cache read before the weekly reset is stale the moment the reset passes
-# (2026-10-01 21:00:04: a 96% reading from 20:58 re-paused the new week at 0%).
+# A cache read before a reset is stale the moment the reset passes
+# (2026-10-01 21:00:04: a 96% reading from 20:58 re-paused the new week at 0%),
+# and so is one read before the credentials changed (another account, another
+# quota). A 5-hour window with no reset date has not started: nothing to pass.
 fresh() {
-  [ -s "$cache" ] && [ $(( $(date -u +%s) - $(jq -r .fetched_at "$cache") )) -lt "$USAGE_TTL_S" ] &&
-    jq -e --argjson now "$(date -u +%s)" \
-      '(.seven_day.resets_at // "" | sub("\\.[0-9]+"; "") | sub("\\+00:00$"; "Z") | fromdateiso8601? // 0) > $now' \
+  [ -s "$cache" ] && [ ! "$CLAUDE_CREDENTIALS" -nt "$cache" ] &&
+    [ $(( $(date -u +%s) - $(jq -r .fetched_at "$cache") )) -lt "$USAGE_TTL_S" ] &&
+    jq -e --argjson now "$(date -u +%s)" '
+      def ts: sub("\\.[0-9]+"; "") | sub("\\+00:00$"; "Z") | fromdateiso8601? // 0;
+      (.seven_day.resets_at // "" | ts) > $now
+      and (.five_hour.resets_at == null or (.five_hour.resets_at | ts) > $now)' \
       "$cache" >/dev/null
 }
-fresh || fetch || true
+if [ "${1:-}" = refresh ]; then
+  fetch || { echo "quota fetch failed (no credentials or endpoint unreachable)" >&2; exit 4; }
+  set --
+else
+  fresh || fetch || true
+fi
 
 # Pace: the allowance at any moment is (elapsed hours + 24) / 168 of the week,
 # i.e. each day's seventh is available from the start of that day. With
@@ -60,11 +71,7 @@ case ${1:-} in
     p=$(pace) || exit 4
     [ "$(jq '.stale_s' <<<"$p")" -lt 3600 ] || exit 4
     jq -e --argjson h "$WEEKLY_HARD_PCT" '.week_used >= $h' <<<"$p" >/dev/null && exit 3
-    hold=$FIVE_HOUR_HOLD_PCT
-    read -r ws we <<<"${WORK_HOURS:-9 18}"
-    dow=$(TZ=Europe/Paris date +%u); hr=$(TZ=Europe/Paris date +%-H)
-    if [ "$dow" -le 5 ] && [ "$hr" -ge "$ws" ] && [ "$hr" -lt "$we" ]; then hold=${WORK_HOLD_PCT:-$hold}; fi
-    jq -e --argjson f "$hold" '.five_hour_used >= $f' <<<"$p" >/dev/null && exit 2
+    jq -e --argjson f "$FIVE_HOUR_HOLD_PCT" '.five_hour_used >= $f' <<<"$p" >/dev/null && exit 2
     # Director "use the week" instruction (guildery.conf § budget): no weekly pace.
     [ -n "${BUDGET_NO_PACE:-}" ] && exit 0
     jq -e '.week_used > .allowance' <<<"$p" >/dev/null && exit 1
@@ -82,5 +89,5 @@ case ${1:-} in
       printf ' · Director budget: %s' "${lv[0]}"; [ ${#lv[@]} -gt 1 ] && printf ', %s' "${lv[1]}"; printf ' Paris'
     fi
     echo ;;
-  *) echo "usage: usage [--json|check]" >&2; exit 2 ;;
+  *) echo "usage: usage [refresh|--json|check]" >&2; exit 2 ;;
 esac

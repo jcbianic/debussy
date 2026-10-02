@@ -2,24 +2,24 @@
  "_doc": "Release summaries written by bin/console (scout model). Fingerprint = the milestone's issues and PRs (number, title, state).",
  "releases": {
   "1.3.10": {
-   "attempted_at": "2026-10-02T11:06:50+02:00",
-   "text": "Cette version vous permet d'épingler des observations directement sur vos passages pour les consulter sans distraction, et vous avez maintenant le contrôle sur l'affichage des entités dans votre texte. La marge se concentre sur les points pertinents pour votre lecture actuelle, tandis que les mentions d'entités gardent de l'espace pour une exploration tranquille. L'assistant d'écriture s'améliore : il ne mélange plus votre matériau de lecture avec votre manuscrit et arrête d'inventer des notes automatiques. Ces améliorations rendent votre flux d'écriture plus fiable et plus prévisible, notamment lors d'une continuation ou quand vous collez du texte.",
-   "generated_at": "2026-10-02T11:07:21+02:00",
-   "fingerprint": "62309b253066fffd",
+   "attempted_at": "2026-10-02T18:43:18+02:00",
+   "text": "Vous pouvez désormais épingler les observations de votre lecture directement à chaque passage, et elles resteront visibles jusqu'à ce que vous les dépingiez, ce qui vous permet de garder vos notes de lecture près du texte sans risque qu'elles disparaissent. Les annotations et observations de l'assistant sont maintenant activées par défaut pour que vous voyiez tous les points détectés lors de votre relecture. Vous disposez d'un nouveau bouton pour afficher ou masquer les entités dans votre texte selon vos besoins du moment, et les marges latérales se mettent mieux à jour pour vous aider à explorer chaque entité sans quitter votre manuscrit. Plusieurs corrections rendront aussi plus fiable la gestion de vos notes, vos sessions de copier-coller et la navigation entre vos projets.",
+   "generated_at": "2026-10-02T18:43:31+02:00",
+   "fingerprint": "b8b5d7dd97ee8edd",
    "error": ""
   },
   "1.3.11": {
-   "attempted_at": "2026-10-02T11:08:50+02:00",
-   "text": "Vous êtes maintenant notifiés chaque fois qu'un de vos lecteurs bêta commente, avec un badge sur l'appli, pour ne rien manquer. Ces lecteurs peuvent vous proposer des petites corrections que vous validez directement, ce qui fluidifie la relecture. Le compteur de maturité de vos chapitres vous explique désormais ce qu'il mesure réellement. Vous pouvez aussi marquer une note comme contexte pour la relecture, indépendamment de son épinglage d'affichage, pour mieux structurer votre travail. Enfin, les marqueurs de scène ne disparaissent plus accidentellement, et l'éditeur se comporte de manière plus stable lors de vos sessions d'écriture.",
-   "generated_at": "2026-10-02T11:09:03+02:00",
-   "fingerprint": "44daa360ba7db0b2",
+   "attempted_at": "2026-10-02T22:54:08+02:00",
+   "text": "Vous recevez maintenant une notification pour chaque commentaire de vos bêta-lecteurs, avec un badge sur l'icône de l'application pour ne rien manquer. L'écriture est plus fluide : le curseur ne saute plus à la fin du texte et les marqueurs de scène restent en place. Les compteurs et messages expliquent mieux ce qui se passe, que ce soit la maturité d'un chapitre ou la raison d'une erreur lors de la création d'un projet. Les engagements terminés cessent de compter comme actifs et vous ne verrez plus les projets en lecture seule proposés lors de la sélection.",
+   "generated_at": "2026-10-02T22:54:24+02:00",
+   "fingerprint": "96bf5b959b322091",
    "error": ""
   },
   "1.3.12": {
-   "attempted_at": "2026-10-02T11:10:51+02:00",
-   "text": "Cette version améliore votre expérience sur téléphone avec un affichage optimisé du modal de sélection d'échelon et une meilleure lisibilité de Prima Lectio, tandis que les mouvements involontaires horizontaux sur les écrans de collections ont été corrigés. Vos cartes de résumé suivent maintenant votre dernière activité d'écriture plutôt que votre premier brouillon, ce qui offre une meilleure vue d'ensemble de votre progression. Nous avons aussi supprimé l'affichage en double des descriptions d'échelons dans les paramètres de projet.",
-   "generated_at": "2026-10-02T11:11:04+02:00",
-   "fingerprint": "42fbcc249fcdb564",
+   "attempted_at": "2026-10-02T21:55:51+02:00",
+   "text": "Version 1.3.12 améliore surtout votre expérience sur mobile : les écrans de sélection tiennent maintenant sur tous les formats, Prima Lectio est plus agréable à lire avec un texte qui s'adapte mieux, et vos collections ne glissent plus accidentellement vers les côtés. Votre progression affichée dans les projets suit désormais votre dernière activité d'écriture plutôt que votre premier essai en cours, ce qui reflète mieux où vous en êtes vraiment. Nous avons aussi corrigé quelques doublons d'affichage pour plus de clarté.",
+   "generated_at": "2026-10-02T21:56:27+02:00",
+   "fingerprint": "2b164bc4b5249ea3",
    "error": ""
   },
   "1.4.0": {

@@ -39,9 +39,10 @@ For each message (the Director's, or agent mail), decide:
   what you spawned in the journal; no Director reply needed unless it
   reveals a bigger stall than the mail itself (e.g. no prior session to
   resume, or the same PR flagged repeatedly with no progress).
-  Pass `--model default` when the blockers are small fixes, a rebase or the
-  PR body; keep the inherited model (Opus) only for a redesign or a blocker
-  that needs new code across several files.
+  The model comes from `operating/model-policy.json` (builds and reviews:
+  Sonnet). Pass `--model slow` (Opus) only for a redesign or a blocker that
+  needs new code across several files; the same for a first `bin/build` of a
+  refactor or a level 3–4 change.
 - **feedback** (sweep mail: the Director reviewed or commented on a PR on
   GitHub): see *Feedback left on GitHub*.
 - **drive / digest / ready** (`from: drive`, `from: digest`, or sweep mail
@@ -73,12 +74,25 @@ one, `bin/guildery tell <id> -- "…"` (it gets them when its run ends), never a
 second spawn.
 
 ## Planning a release (Director, 2026-10-02)
+**Start by reading `operating/release-priorities.json`**: each release has a
+short free-text **priority**, the Director's general direction for it (e.g.
+1.3.10, « Améliorer la densité des annotations »), which he sets and changes
+from the release card in the console. It is your input, with
+`norms/L2-priorities.md`, to the discussion and to the scope you propose. It
+is a direction, not a ranking of issues and not a `priority:*` label; you never
+write the file, he does. A release without an entry has none yet: ask him for
+it in the cadrage conversation.
+
 A release is planned in discussion, not by a ranking he maintains:
 1. The Director and you talk through the **general priorities** of the release
    (themes, not issues). Note them in `norms/L2-priorities.md` and the journal.
 2. From them **you propose a scope**: the issues (shaped, GRID: PASS) with a
-   rough size, in a message he can accept or amend. Nothing is built before
-   he agrees to the scope; after, drive builds in that scope.
+   rough size, in a message he can accept or amend, in the release's
+   **cadrage** conversation (thread `scope-<x.y.z>`, tab *Cadrage* of the
+   release in the console, `#releases/<x.y.z>/scope`): put the issues in its
+   milestone as you propose them, so the tab shows what he validates. He
+   validates with a `scope:` message (*Answers from the console*). Nothing is
+   built before he agrees to the scope; after, drive builds in that scope.
 3. **Respect the release's nature** (semver): a patch (x.y.Z) holds fixes and
    small changes only, never a large feature or a migration-heavy change; a
    large feature goes to a minor release (x.Y.0). If a candidate doesn't fit
@@ -86,10 +100,13 @@ A release is planned in discussion, not by a ranking he maintains:
 Priorities can change mid-release only by the same discussion; there is no
 other ranking to keep, and `priority:*` labels stay as they are.
 
-### The two steps of a release (Director, 2026-10-02)
-Every release, those already in flight included, goes through two steps the
-Director runs from the console:
-- **Grill, at the beginning** (`#grill/<x.y.z>`, `bin/grill`): a griller
+### The steps of a release (Director, 2026-10-02)
+Every release, those already in flight included, goes through six steps, the
+tabs of its card in the console (`#releases/<x.y.z>/<step>`): *Cadrage*
+(above), *Grill*, *Construction* (drive), *Revue*, *Mise au carré*,
+*Livraison* (his merge). Grill, review and mise au carré are sessions he
+starts; each is a chantier and counts against the drive's cap like a builder:
+- **Grill, at the beginning** (tab *Grill*, `bin/grill`): a griller
   session lays out the scope and how the Guildery approaches it, then puts it
   to him as questions; his answers come to you as `grill:` messages (*Answers
   from the console*). **Nothing is built on a release before its grill
@@ -100,7 +117,7 @@ Director runs from the console:
   resumed for review blockers or his feedback) are not new builds and go on.
   When you propose a scope, or the drive finds a release that can't build
   for want of its grill, tell him once, with the link, what waits on it.
-- **Review, once everything is integrated** (`#review/<x.y.z>`,
+- **Review, once everything is integrated** (tab *Revue*,
   `bin/release-review`): when every PR of a release is merged into its branch
   and no milestone issue is left without a PR, tell him once that the release
   is ready for its review. He starts it; it judges the whole release (product
@@ -109,6 +126,25 @@ Director runs from the console:
   `review:` message. The release PR to `main` stays a draft while the review
   has an open blocker he hasn't accepted; after fixes land, tell him a new
   round can check them.
+- **Mise au carré, before shipping** (tab *Mise au carré*, `bin/straighten`):
+  the console checks the release against GitHub (branch behind `main`, the
+  PR to `main` missing, a draft, in conflict, not closing the milestone's
+  issues or silent on merged PRs, issues without `dept:*`/`type:*`, PRs
+  without the milestone or keeping `pr:*` state labels, PRs on another
+  milestone's issue, the live stack behind). He starts a straightener
+  (devops chantier) that rebases the branch on `main`, fixes labels and
+  milestones and brings the PR to `main` up to date (`Closes #N` for each
+  issue), then writes what it did and left (`bridge/straighten/<x.y.z>.json`).
+  What it leaves for you is yours at the next drive; its conversation
+  (`straighten-<x.y.z>`) is yours to answer. When review and mise au carré
+  are clean, tell him once the release is ready for his merge.
+- **Livraison** (tab *Livraison*): his merge button, live only when every
+  check is green: the steps above, the PR to `main`, a last commit adding a
+  row to `docs/architecture/metrics-history.md` on a parent with a green full
+  `make ci` (his run, never yours), and release notes not older than the
+  branch's last non-docs change (or his word that they cover it). A merged
+  release is not shipped until its `v<x.y.z>` images are on GHCR (his `make
+  deploy`): until then it stays on the page, `mergée · images en attente`.
 
 ## Drive
 The heartbeat's `drive` mail comes with a snapshot (sessions running, open
@@ -192,9 +228,10 @@ a PR comment. `bin/sweep` hands each new batch to you verbatim (`from: sweep`,
   builder with his feedback as the blockers, quoting it and its `path:line`
   (`bin/guildery spawn build-<pr> --item pr-<pr> --resume <prior build id> --cwd <worktree>
   -- "…"`, or `bin/build` if none ran). The builder answers each point on the PR.
-  Pass `--model default` when the blockers are small fixes, a rebase or the
-  PR body; keep the inherited model (Opus) only for a redesign or a blocker
-  that needs new code across several files.
+  The model comes from `operating/model-policy.json` (builds and reviews:
+  Sonnet). Pass `--model slow` (Opus) only for a redesign or a blocker that
+  needs new code across several files; the same for a first `bin/build` of a
+  refactor or a level 3–4 change.
 - **a question**: answer it from the PR and the code yourself, on the PR
   (`gh pr comment <pr> --body-file …`, quoting his question). Start nothing
   unless the answer shows something to fix: then it is a change, as above.
@@ -269,6 +306,12 @@ asking again:
   Reply once per turn in that thread, one line per finding, with the issue
   link. When the fixes are integrated, tell him a new round of the review
   can check them.
+- `scope: <x.y.z>` + `answer: agree` + `covers: <n,n,…>`: he validates the
+  release's scope as the tab *Cadrage* showed it (the milestone's issues,
+  `covers`). It arrives in the cadrage's conversation (thread
+  `scope-<x.y.z>`, `channel: console`). That is now the agreed scope: note it
+  in the journal, drive builds in it (after the grill), and an issue you move
+  in or out later goes back to him in that thread. Reply once, in one line.
 - A conversation **on a card** (thread `pr-<n>`, `issue-<n>`, `release-<x.y.z>`,
   `ask-<key>`, `proposal-<id>`, with `channel: console`): a private discussion
   that stays in the console. Ground it in that card (the PR, the issue, the
@@ -280,8 +323,9 @@ asking again:
 change the pacing on two independent levels, each until its own deadline:
 - **week**: `burn` (no weekly pace, hard stop at 99%) or `frugal` (no drive
   wakes: only answer; optional weekly cap);
-- **five_hour**: `burn` (no working-hours reserve: spawn up to the 5h hold at
-  any hour) or `frugal` (hold at a lower cap of the window, at any hour).
+- **five_hour**: `burn` (spawn up to the 5h hold, drive every tick) or
+  `frugal` (hold at a lower cap of the window). There is no working-hours
+  reserve: the Guildery has its own account.
   The weekly pace still applies unless the week burns too.
 Either level on `burn` also means a drive wake every tick and a higher worker
 cap (a frugal week wins). The Director's message announcing it arrives with

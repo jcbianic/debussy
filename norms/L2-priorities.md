@@ -74,3 +74,12 @@ doesn't wait idle for the answer.
 ## Pacing for this release
 The weekly quota resets Thursday 21:00. Each 24h may use about 1/7 of it
 (enforced by `bin/usage`, see `operating/runtime.md`).
+
+## Release v1.3.11 — direction set by the Director 2026-10-02
+Patch « fiabilité » : correctifs seulement, pas de grosse feature. Outillage des captures d'écran
+sans serveur (#1942, #1552) en tête. #1977, #1336, #1369 sortent vers une mineure (destination à
+trancher, grill q20); #1405 (drill de restauration) = piste devops hors release.
+
+## Release branches open at once — Director 2026-10-02 (ask a0ea554952, A)
+Up to three release branches may be open in parallel: 1.3.11, 1.3.12 and 1.4.0. Each still needs its
+own cadrage and grill before anything is built on it; parallel branches do not lift that gate.

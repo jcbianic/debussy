@@ -10,12 +10,26 @@ OMP_DIR=${PI_CODING_AGENT_DIR:-$HOME/.omp/agent}
 TELL="$RUNTIME/tell"   # Director messages waiting for a session's run to end
 mkdir -p "$SESSIONS" "$LOGS" "$MAILBOXES" "$TELL"
 
+# Model policy per kind of session (operating/model-policy.json, Director
+# 2026-10-02): the entry whose key is the role or its '<key>-' prefix (longest
+# wins) gives model, effort, advisor, plan and smol. {} when none.
+POLICY="$GUILDERY_HOME/operating/model-policy.json"
+policy() { # role → JSON object
+  [ -f "$POLICY" ] || { echo '{}'; return; }
+  jq -c --arg r "$1" '[to_entries[] | select(.key | startswith("_") | not) | .key as $k
+      | select($r == $k or ($r | startswith($k + "-")))] | sort_by(.key | length) | (last // {value: {}}).value' "$POLICY"
+}
+model_id() { # AIR role → omp model id
+  local v="MODEL_$1"; printf '%s' "${!v:?unknown model role: $1}"
+}
+
 usage() {
   cat <<'EOF'
 guildery ps [-a] [--workers]           running sessions (-a: all; --workers: chantiers only)
 guildery spawn <role> [opts] -- <prompt…>
-    --model scout|default|slow        AIR model role (default: default)
-    --effort low|medium|high|xhigh|max thinking level (default: omp's)
+    --model scout|default|slow        AIR model role (default: operating/model-policy.json
+                                       for the role, else default)
+    --effort low|medium|high|xhigh|max thinking level (default: the policy's, else omp's)
     --cwd DIR                          working dir (default: guildery home)
     --prompt-file FILE                 read prompt from FILE instead of args
     --budget USD                       per-session cap (default: conf; a resume
@@ -61,10 +75,12 @@ resolve() { # id prefix → full id
 # A chantier (worker): what the drive caps (DRIVE_MAX_WORKERS) and the console
 # lists as such. Everything but the Guildery's own upkeep: a conversation turn,
 # the governor's runs, a department head, the committee, a brief, compaction,
-# applying a proposal. Decided once, here, and kept in the record.
+# applying a proposal. A release's steps (grill-, release-review-,
+# straighten-) are chantiers (Director 2026-10-02). Decided once, here, and
+# kept in the record.
 is_worker() { # role thread
   [ -z "$2" ] || return 1
-  case $1 in governor|committee|brief-*|grill-*|release-review-*|compact-*|improve-*) return 1 ;; esac
+  case $1 in governor|committee|brief-*|compact-*|improve-*) return 1 ;; esac
   if [[ $1 == dept-* ]] && jq -e --arg d "${1#dept-}" 'any(.departments[]; .id == $d)' \
        "$GUILDERY_HOME/departments/roster.json" >/dev/null; then return 1; fi
   return 0
@@ -116,6 +132,14 @@ cmd_spawn() {
     esac
   done
   local here; here=$(dirname "$(readlink -f "$0")")
+  # Policy for this kind of session fills what the command line left out.
+  local pol advisor="" plan="" smol=""
+  pol=$(policy "$role")
+  : "${model_role:=$(jq -r '.model // empty' <<<"$pol")}"
+  : "${effort:=$(jq -r '.effort // empty' <<<"$pol")}"
+  case $effort in ""|low|medium|high|xhigh|max) ;; *) echo "unknown effort in $POLICY for $role: $effort" >&2; exit 2 ;; esac
+  plan=$(jq -r '.plan // empty' <<<"$pol"); smol=$(jq -r '.smol // empty' <<<"$pol")
+  [ "$(jq -r '.advisor // false' <<<"$pol")" = true ] && advisor=1
   local rc=0; "$here/usage" check || rc=$?
   if [ "$rc" != 0 ] && [ "$rc" != 4 ] && [ -z "$force" ]; then
     echo "refusing to spawn: $("$here/usage") (usage check rc=$rc; --force overrides)" >&2
@@ -146,7 +170,7 @@ cmd_spawn() {
   { [ -z "$carry" ] || printf '%s\n' "$carry"
     if [ -n "$pfile" ]; then cat "$pfile"; else printf '%s\n' "$*"; fi; } > "$prompt"
   [ -s "$prompt" ] || { echo "empty prompt" >&2; exit 2; }
-  local title; title=$( { if [ -n "$pfile" ]; then cat "$pfile"; else printf '%s\n' "$*"; fi; } | head -c 200 | tr '\n' ' ')
+  local title; title=$( { if [ -n "$pfile" ]; then head -c 200 "$pfile"; else printf '%.200s\n' "$*"; fi; } | head -c 200 | tr '\n' ' ')
   # Scope: what was declared, the thread's subject (a department's own chat is
   # no item), then whatever the resumed session had.
   local subj=${thread%-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]}
@@ -159,21 +183,43 @@ cmd_spawn() {
     scope=$(jq -c --argjson s "$scope" '(.scope // {}) as $p
       | $p + $s + {items: (($p.items // []) + ($s.items // []) | unique)} | with_entries(select(.value != []))' "$SESSIONS/$resume.json")
   fi
+  # Release the session's cost is summed under: the declared one (--release,
+  # the thread's release-*, or inherited by --resume), else the one the ledger
+  # already records for its PR/issue items, when all agree on a single release.
+  # Otherwise left out: no guessing.
+  local release; release=$(jq -r '.release // empty' <<<"$scope")
+  if [ -z "$release" ]; then
+    # One stream through jq -s: jaq (/usr/bin/jq here) runs a multi-file filter once per file.
+    release=$(find "$SESSIONS" -maxdepth 1 -name '*.json' -exec cat {} + | jq -sr --argjson s "$scope" '
+      [($s.items // [])[] | select(test("^(pr|issue)-[0-9]+$"))] as $it
+      | if ($it | length) == 0 then empty else
+          [.[] | (.scope | objects) | select((.release // "") != "" and any((.items // [])[]; . as $i | any($it[]; . == $i))) | .release]
+          | unique | if length == 1 then .[0] else empty end
+        end')
+  fi
   local worker=false; if is_worker "$role" "$thread"; then worker=true; fi
 
   jq -n --arg id "$id" --arg role "$role" --arg model "$model" --arg mr "$model_role" \
         --arg cwd "$cwd" --arg title "$title" --arg t "$(now)" \
         --arg from "$resume" --arg thread "$thread" --arg effort "$effort" --argjson scope "$scope" \
         --arg os "$osession" --arg otr "$otranscript" --argjson worker "$worker" --argjson budget "$budget" \
+        --arg release "$release" --arg plan "$plan" --arg smol "$smol" --argjson advisor "${advisor:-0}" \
     '{id:$id, role:$role, agent:"omp", model:$model, model_role:$mr, cwd:$cwd,
       title:$title, scope:$scope, worker:$worker, budget_usd:$budget, status:"running", started_at:$t, pid:null,
       session:(if $os == "" then null else $os end), transcript:(if $otr == "" then null else $otr end)}
      + (if $from == "" then {} else {resumed_from:$from} end)
      + (if $thread == "" then {} else {thread:$thread} end)
-     + (if $effort == "" then {} else {effort:$effort} end)' > "$SESSIONS/$id.json"
+     + (if $effort == "" then {} else {effort:$effort} end)
+     + (if $release == "" then {} else {release:$release} end)
+     + (if $plan == "" then {} else {plan_role:$plan} end)
+     + (if $smol == "" then {} else {smol_role:$smol} end)
+     + (if $advisor == 1 then {advisor:true} else {} end)' > "$SESSIONS/$id.json"
 
   local args=(-p --mode json --model "$model" --no-title --auto-approve --add-dir "$GUILDERY_HOME")
   if [ -n "$effort" ]; then args+=(--thinking "$effort"); fi
+  if [ -n "$plan" ]; then args+=(--plan "$(model_id "$plan")"); fi
+  if [ -n "$smol" ]; then args+=(--smol "$(model_id "$smol")"); fi
+  if [ -n "$advisor" ]; then args+=(--advisor); fi
   if [ -n "$osession" ]; then args+=(--resume "${otranscript:-$osession}"); fi
 
   # Runner: own process group (setsid) so `stop` can kill the whole tree. The

@@ -56,7 +56,7 @@ def start(version: str) -> str:
         lines += ["\n## The grill's conversation so far (his answers, the governor's replies)\n", talk]
     return RS.spawn(RS.GRILLS, version, f"grill-{version}", "\n".join(lines) + "\n",
                     ["--item", f"grill-{version}", "--release", version, "--dept", "governor",
-                     "--model", "slow", "--effort", "high", "--budget", "3"])
+                     "--budget", "3"])
 
 
 def main(argv: list[str]) -> int:
@@ -69,7 +69,7 @@ def main(argv: list[str]) -> int:
         g = gate(version)
         if g["open"]:
             return 0
-        print(f"grill of {version} not passed: {g['reason']} (console #grill/{version})", file=sys.stderr)
+        print(f"grill of {version} not passed: {g['reason']} (console #releases/{version}/grill)", file=sys.stderr)
         return 1
     if len(argv) == 1 and RS.VERSION.fullmatch(argv[0]):
         print(start(argv[0]))

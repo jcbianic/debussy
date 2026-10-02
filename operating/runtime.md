@@ -10,9 +10,10 @@ channel plugin). State lives in
 | File | Role |
 |---|---|
 | `guildery.conf` | paths, AIR model roles (`scout`→haiku, `default`→sonnet, `slow`→opus, omp model names), budgets |
+| `operating/model-policy.json` | Model policy per kind of session (Director 2026-10-02): for a role equal to a key or starting with `<key>-` (longest wins) `bin/guildery spawn` takes `model` (scout/default/slow), `effort`, `advisor` (omp `--advisor`), `plan` (omp `--plan` model role) and `smol` (omp `--smol`: titles, commit messages) when the command line doesn't give them; a flag always wins, a role with no key is unchanged. Today: grill, shaper, release-review, committee = opus (high effort except committee); build = sonnet, opus for plan mode, haiku smol; review = sonnet high; straighten = sonnet; demo = sonnet low. Edit the file, the next spawn applies it. Recorded on the session (`effort`, `plan_role`, `smol_role`, `advisor`). |
 | `bin/tick` | 15-min heartbeat. Bash gate, zero tokens when idle (see below) |
-| `bin/guildery` | control plane: `ps [--workers]`, `spawn`, `tell`, `stop`, `logs`, `send`, `reconcile`. A session is one `omp -p --mode json` run (`--auto-approve`); its record `runtime/sessions/<id>.json` holds omp's `session` id and `transcript` (`~/.omp/agent/sessions/*/*_<session>.jsonl`), `budget_usd` (omp has no cap: a watcher next to the run stops it past the budget, from omp's per-message cost) and `worker`: whether it is a **chantier**, decided at spawn: every session except the Guildery's upkeep (a conversation turn, `governor`, `dept-<roster id>`, `committee`, `brief-*`, `compact-*`, `improve-*`); the drive's cap and the Usine count those. `--resume` continues the same omp session in place (one record per run; refused while a run of it goes). Each spawn records the session's **scope**, the ledger the console reads: `items` (`pr-<n>`, `issue-<n>`, `release-<v>`, `ask-<key>`, `proposal-<id>`; from `--item`, and a `--thread`'s subject), `release` (`--release`), `dept` (`--dept`, a roster id); `--resume` inherits and adds. `bin/build`, `bin/pr-review`, `bin/converse`, `bin/brief`, `bin/tick` and `bin/compact` declare theirs; the console guesses one from the role for older records. Records from before the cutover are Claude Code's (no `agent`; transcript `~/.claude/projects/*/<id>.jsonl`); resuming one starts a fresh omp session from its transcript path and last result |
-| `bin/usage` | real subscription quota (weekly + 5-hour) and the weekly pace check |
+| `bin/guildery` | control plane: `ps [--workers]`, `spawn`, `tell`, `stop`, `logs`, `send`, `reconcile`. A session is one `omp -p --mode json` run (`--auto-approve`); its record `runtime/sessions/<id>.json` holds omp's `session` id and `transcript` (`~/.omp/agent/sessions/*/*_<session>.jsonl`), `budget_usd` (omp has no cap: a watcher next to the run stops it past the budget, from omp's per-message cost) and `worker`: whether it is a **chantier**, decided at spawn: every session except the Guildery's upkeep (a conversation turn, `governor`, `dept-<roster id>`, `committee`, `brief-*`, `compact-*`, `improve-*`); the drive's cap and the Usine count those. `release` (only when known: `--release`, a `release-*` thread, an inherited `--resume` scope, or the single release the other records give the same `pr-`/`issue-` item; never guessed) lets cost be summed per release. Console aggregates by model (`Coût par modèle`) group by family (`sonnet`/`opus`/`haiku`, from `model_id` else `model`); the record keeps the raw ids. `--resume` continues the same omp session in place (one record per run; refused while a run of it goes). Each spawn records the session's **scope**, the ledger the console reads: `items` (`pr-<n>`, `issue-<n>`, `release-<v>`, `ask-<key>`, `proposal-<id>`; from `--item`, and a `--thread`'s subject), `release` (`--release`), `dept` (`--dept`, a roster id); `--resume` inherits and adds. `bin/build`, `bin/pr-review`, `bin/converse`, `bin/brief`, `bin/tick` and `bin/compact` declare theirs; the console guesses one from the role for older records. Records from before the cutover are Claude Code's (no `agent`; transcript `~/.claude/projects/*/<id>.jsonl`); resuming one starts a fresh omp session from its transcript path and last result |
+| `bin/usage` | real subscription quota (weekly + 5-hour) and the weekly pace check; `refresh` re-reads it now, past the cache (console: *Actualiser* in État) |
 | `bin/notify` | posts to `#guildery` as the responder's bot (threaded via `reply_to:` frontmatter), notifying the Director: a reply mentions him, any other post starts with `@Director` (`ping: false` opts out); webhook fallback, then log only |
 | `bin/conversation` | conversations from `bridge/`, oldest first: `--thread <id> [N]`, `--thread <id> --since <epoch>` (what a resumed turn missed), `--current <subject>`, `--pending` (governor mail); bare = the governor's current chat |
 | `bin/converse` | `bin/converse <agent> <thread>`: one turn of a Director conversation, resuming the thread's previous session (see *Conversations*) |
@@ -94,7 +95,7 @@ channel plugin). State lives in
    « Pas assez clair » writes `<key>.redo` with his note: re-read next tick.
    5e. `bin/grill scan` (Director 2026-10-02): a release grill the Director
    asked for from the console (`bridge/grills/<x.y.z>.request`, his focus)
-   gets a griller session (`grill-<x.y.z>`, opus, high effort, $3, `--force`,
+   gets a griller session (`grill-<x.y.z>`, model per `operating/model-policy.json`, $3, `--force`,
    `operating/prompts/griller.md`, one per tick) that writes
    `bridge/grills/<x.y.z>.json`: what the release plans, how the Guildery
    approaches it, and 12–20 questions (later series: what his answers opened).
@@ -108,7 +109,7 @@ channel plugin). State lives in
    5f. `bin/release-review scan` (Director 2026-10-02): a release review the
    Director asked for (`bridge/release-reviews/<x.y.z>.request`; the console
    only allows it once every PR is integrated and no milestone issue lacks a
-   PR) gets a reviewer session (`release-review-<x.y.z>`, opus, high effort,
+   PR) gets a reviewer session (`release-review-<x.y.z>`, model per `operating/model-policy.json`,
    $5, `--force`, `operating/prompts/release-reviewer.md`, one per tick) in
    its own detached worktree of the release branch
    (`<checkout>/.claude/worktrees/release-review-<x.y.z>`, moved to the new
@@ -117,6 +118,20 @@ channel plugin). State lives in
    risks, readiness), findings with evidence and proposal, debt added and
    removed. A later round keeps the finding ids and marks what the commits
    since resolved.
+   5g. `bin/straighten scan` (Director 2026-10-02): a mise au carré the
+   Director asked for (`bridge/straighten/<x.y.z>.request`, his note, and
+   `<x.y.z>.checks.json`, the console's checks when he asked) gets a
+   straightener session (`straighten-<x.y.z>`, sonnet, $2, `--force`, dept
+   devops, `operating/prompts/straightener.md`, one per tick) in its own
+   detached worktree (`<checkout>/.claude/worktrees/straighten-<x.y.z>`): it
+   rebases the release branch on `main` (`--force-with-lease`, open PRs onto
+   it after), fixes `dept:*`/`type:*` labels, milestones and stale `pr:*`
+   state labels, brings the PR to `main` up to date (notes, `Closes #N`, ready
+   once the review has no standing blocker), never merges, and writes
+   `bridge/straighten/<x.y.z>.json` (done, left and for whom).
+   5e–5g are chantiers (`worker`): each waits for a free slot under
+   `DRIVE_MAX_WORKERS` and runs before the drive, so a freed slot goes to
+   what he asked for first.
 6. Gate: agent mail in `runtime/mailboxes/governor/` and no `governor` session
    running (ops run or conversation turn) → the **ops run**: `guildery spawn
    governor` with `runtime/governor.prompt.md` = `governor.md` + the time,
@@ -135,10 +150,12 @@ own process group, and `stop` kills the whole tree. The tick unit uses
 spawned as soon as the tick exits.
 
 ## Weekly pacing
-Director rule (2026-09-24): the weekly quota resets Thursday 21:00, and each 24h
+Director rule (2026-09-24): the weekly quota resets at the account's own reset
+(`seven_day.resets_at`; Monday 17:00 Paris on the Guildery's account since 2026-10-02), and each 24h
 may use about 1/7 of it. `bin/usage` reads the same quota Claude Code's `/usage`
 shows (OAuth usage endpoint, token from `~/.claude/.credentials.json`, cached
-5 min in `runtime/usage.json`). At +N hours into the week the allowance is
+5 min in `runtime/usage.json`; re-read sooner when either reset passes or the
+credentials file changes, i.e. another account). At +N hours into the week the allowance is
 `(N+24)/168`, so each day's seventh is available from that day's start.
 `PACE_UNTIL` in `guildery.conf` compresses one week: 168 becomes the hours up to
 that time, and it is ignored once the week resets past it.
@@ -208,14 +225,29 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   header and shows its live sessions whole, before the demos, with
   the thread following as it goes, then its last 20 finished ones, each thread
   on demand. Live stack, PR to `main`, and the asks
-  that mention the release or one of its numbers. GitHub is read every 2 min
-  (one GraphQL call for open PRs).
-- **Release steps** (Director 2026-10-02): each release shows its four steps
-  under its header (and atop its grill and review pages): *Grill* (à faire,
-  N questions à fort enjeu, passé), *Construction* (integrated PRs, issues
-  blocked by the grill), *Revue* (à lancer once integrated, verdict, standing
-  blockers, « la branche a bougé »), *Livraison* (the PR to `main`).
-- **Grill** (`#grill/<x.y.z>`, step 1): the release's plan
+  that mention the release or one of its numbers. The milestone line counts
+  issues only (GitHub's milestone counters mix in PRs), says how many have a
+  merged PR, and flags those the PR to `main` would not close. GitHub is read
+  every 2 min (one GraphQL call for open PRs, one compare against `main` per
+  release, one call for the issues its PRs cite outside its milestone).
+- **Release steps** (Director 2026-10-02): six tabs under each release's
+  header, each with its state, a pulsing dot while a session works on it,
+  and the step's sessions shown first in the tab, thread open
+  (`#releases/<x.y.z>/<step>` links straight to one): *Cadrage* (validé,
+  à valider, changed since), *Grill* (à faire, N questions à fort enjeu,
+  passé), *Construction* (the pipeline above; integrated PRs, issues blocked
+  by the grill), *Revue* (à lancer once integrated, verdict, standing
+  blockers, « la branche a bougé »), *Mise au carré* (N points à reprendre,
+  en ordre), *Livraison* (N points avant le merge, à toi de merger, mergée ·
+  images en attente). The release's drawer shows every
+  session running for it, whatever the step. Grill, review and mise au carré
+  sessions are chantiers: a request waits for a free slot (the chip says so).
+- **Cadrage** (step 1): the milestone's issues by priority, with department,
+  type and PR, the release's semver nature, the cadrage's conversation
+  (`scope-<x.y.z>`) beside. « Valider ce périmètre » sends a message with
+  `scope:` + `answer: agree` + `covers:` (the numbers shown); the tab says
+  when the milestone moved since.
+- **Grill** (step 2): the release's plan
   put to the Director as questions (Director 2026-10-02). « Préparer le grill »
   (then « Nouvelle série de questions », with an optional focus) writes
   `bridge/grills/<x.y.z>.request` for `bin/grill`. The page shows what is
@@ -229,7 +261,7 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   console only, beside the questions), where the governor applies it and
   replies; the next series reads the answers. A banner says whether building
   is open or what the gate waits on.
-- **Revue** (`#review/<x.y.z>`, step 3): « Lancer la revue » (then « Nouvelle
+- **Revue** (step 4): « Lancer la revue » (then « Nouvelle
   passe », optional note) writes `bridge/release-reviews/<x.y.z>.request` for
   `bin/release-review`; refused while a PR is open or a milestone issue has
   none. The page shows the reviewed range, the verdict, the seven dimensions,
@@ -239,6 +271,35 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   `finding:` + `answer:` in the review's conversation (`review-<x.y.z>`,
   beside), where the governor opens the issues and starts the fixes. What
   was checked and found fine, the measures and the sources fold below.
+- **Mise au carré** (step 5): checks read from GitHub and the live stack
+  (`straight_view`): the branch behind `main`, the PR to `main` (missing,
+  conflict, draft while the review has no standing blocker, issues it won't
+  close, merged PRs its notes don't name), issues without one `dept:*` or a
+  `type:*` (a missing `priority:*` is his), PRs without the milestone or with
+  a stale `pr:*` state label, PRs on another milestone's issue, the stack
+  behind the branch. « Mettre au carré » writes
+  `bridge/straighten/<x.y.z>.request` and `.checks.json` (what he saw) for
+  `bin/straighten`, whose report (`<x.y.z>.json`: done, left and for whom)
+  shows below; its conversation (`straighten-<x.y.z>`) beside.
+- **Livraison** (step 6, `ship_view`): every condition of his merge, each a
+  check: the five earlier steps, the PR to `main` (not a draft, `CLEAN` on
+  GitHub), the **ledger** (the branch head is a commit touching only
+  `docs/architecture/metrics-history.md` and adding a row to it, on a parent
+  with a green full `make ci` on a clean tree: `logs/ci/runs/<sha>.full` in
+  any worktree of `INKLYNE_DIR`), the **release notes**
+  (`frontend/content/release-notes/v<x.y.z>.md` + `.en.md` present, no commit
+  changing more than docs since their last edit; « Les notes couvrent ces
+  changements » records his word for those in
+  `operating/release-notes-ok.json`, by PR number and sha). The console
+  fetches the release branches into `INKLYNE_DIR` at each GitHub read. «
+  Merger » is live only when all are green: `/api/ship/merge` reads GitHub
+  again, re-checks, then `gh pr merge --merge --match-head-commit <head he
+  saw>` (a merge commit, never squash) and leaves the trace in the release's
+  conversation. A merged release stays on the page (from its merged PR:
+  GitHub deletes the branch) until its images `v<x.y.z>` (`inklyne-backend`,
+  `-frontend`, `-mcp`) are on GHCR, pushed by `make deploy`: only then is it
+  shipped. Reading GHCR needs `gh auth refresh -h github.com -s read:packages`
+  once; without it the tab says the images are unreadable.
 - **Usine** (`bin/lib/factory.py`, `bridge/console/factory.js`): why nothing
   moves. *Chantiers* (records with `worker`) first, then every other live
   process on the host: Claude Code ones from Claude Code's own registry
@@ -246,8 +307,9 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   transcript is the session file it holds open under `~/.omp/agent/sessions/`;
   matched to the running record with that `session`); one not in
   `runtime/sessions/` is marked *hors gouvernance* (no budget, no registry). A
-  Guildery one shows its scope: the item it works on (opens the card's
-  drawer), its release and department. Each one shows its last step from its
+  Guildery one says whose it is: its department (emblem), its release and
+  step (opens that tab) and the item it works on (opens the card's drawer).
+  Each one shows its last step from its
   transcript, the full thread on demand (`/api/session?id=`, a record id or a
   session id), its `omp --resume` / `claude --resume` line, a pulsing
   *au travail* chip while the model owes the next step (last step a tool call,
@@ -397,9 +459,10 @@ independent levels, each with its own deadline:
   pace, hard stop 99%), *Rythme normal*, *Économe* (no drive wakes, optional
   weekly cap);
 - **Fenêtre de 5 h** (default deadline: the window's reset): *Tout consommer*
-  (no working-hours reserve: hold at `FIVE_HOUR_HOLD_PCT` at all hours),
-  *Règles normales*, *Garder la fenêtre* (hold at a cap, default
-  `WORK_HOLD_PCT`, at all hours). The weekly pace still applies: a normal week
+  (drive every tick, hold at `FIVE_HOUR_HOLD_PCT`), *Règles normales* (hold at
+  `FIVE_HOUR_HOLD_PCT` at all hours: no working-hours reserve since the Guildery
+  has its own account, 2026-10-02), *Garder la fenêtre* (hold at a cap, default
+  `FIVE_HOUR_FRUGAL_PCT`). The weekly pace still applies: a normal week
   with a burning window spends the window only while the week is on pace.
 Either level on *Tout consommer*: drive every tick (unchanged pipeline
 included), optional worker cap; an *Économe* week still stops the drive. It

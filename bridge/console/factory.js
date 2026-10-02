@@ -1,7 +1,7 @@
 // Usine (factory) tab: what runs, what waits, and why nothing else moves.
 // Loaded before the page script; uses its globals (S, esc, md, dur, ago, hm,
 // dayhm, usd, opened, drafts, busy, send, prStage, sessionsFor, sessionsOn, prKeys, hostOf, itemNum, findPR, findIssue,
-// deptOf, openThread, render) at call time only.
+// deptOf, emblem, subjectOf, REL_STEPS, reviewBlockers, straightRun, openThread, render) at call time only.
 "use strict";
 
 const WHO = {director: ["toi", "warn"], governor: ["gouverneur", "acc"], builder: ["builder", ""], reviewer: ["relecteur", ""],
@@ -38,8 +38,14 @@ function releaseBlocks(rel) {
   const free = (rel.issues || []).filter(i => i.state === "OPEN" && !covered.has(i.number));
   if (free.length) out.push({item: rel.version, who: "governor",
     why: `${free.length} issue${free.length > 1 ? "s" : ""} du milestone sans PR : ${free.slice(0, 5).map(i => "#" + i.number).join(", ")}`});
-  if (!open.length && !free.length)
-    out.push({item: rel.version, who: "director", why: rel.to_main ? `tout est intégré : merger la release (#${rel.to_main.number})` : "rien à construire : priorités ?"});
+  if (!open.length && !free.length) {
+    const X = rel.straight || {}, n = reviewBlockers(rel), busyX = straightRun(rel.version) || X.requested != null;
+    out.push(!rel.prs.length ? {item: rel.version, who: "director", why: "rien à construire : priorités ? (onglet Cadrage)"}
+      : n ? {item: rel.version, who: "director", why: `la revue garde ${n} bloquant${n > 1 ? "s" : ""} : à trancher (onglet Revue)`}
+      : X.open ? {item: rel.version, who: busyX ? "guildery" : "director", why: busyX ? `mise au carré en cours (${X.open} point${X.open > 1 ? "s" : ""})`
+        : `mise au carré à lancer : ${X.open} point${X.open > 1 ? "s" : ""} (rebase, étiquettes, PR vers main)`}
+      : {item: rel.version, who: "director", why: rel.to_main ? `tout est en ordre : merger la release (#${rel.to_main.number})` : "tout est intégré : la PR vers main manque"});
+  }
   open.forEach(p => out.push({item: "#" + p.number, url: p.url, title: p.title, ...prBlock(p)}));
   return out;
 }
@@ -83,7 +89,7 @@ function sessionCard(h) {
       ${h.governed ? "" : `<span class="chip warn" title="lancée hors de bin/guildery : ni budget ni registre">hors gouvernance</span>`}
       <span class="small muted">${esc(h.model || "")} · ${h.agent === "omp" ? "omp · " : ""}${h.headless ? "sans tête" : esc(h.entrypoint || "interactive")} · pid ${h.pid} · depuis ${dur(h.started_at)}</span>
       ${quiet ? `<span class="chip bad">silencieuse depuis ${ago(h.active_at).replace("il y a ", "")}</span>` : ""}</div>
-    ${scopeLine(h.scope)}
+    ${ownerLine(h.scope, h.role, rec && rec.thread)}
     <div class="small muted">${esc(h.cwd.replace(/^.*\/Projets\//, ""))}</div>
     ${last ? `<div class="small" style="margin-top:.3rem">${last.kind === "tool" ? "🔧" : last.kind === "error" ? "⚠️" : last.kind === "say" ? "💬" : "↩"} ${esc(last.text)} <span class="muted">${ago(h.active_at)}</span></div>` : ""}
     <div class="acts" style="margin-top:.4rem">${h.session_id ? `<button class="small ${opened[k] ? "sel" : ""}" onclick="toggleTranscript('${esc(h.session_id)}')">${opened[k] ? "masquer" : "voir le fil"}</button>
@@ -124,7 +130,7 @@ function sendSessionMsg(id) {
 // A running record: its card, or a line while its process is not seen yet.
 function liveSession(s) {
   const h = hostOf(s.id);
-  return h ? sessionCard(h) : `<div class="small"><span class="chip acc"><span class="dot live"></span>${esc(s.role)}</span> démarre… ${dur(s.started_at)}${sessionMsg(s)}</div>`;
+  return h ? sessionCard(h) : `<div class="small"><span class="chip acc"><span class="dot live"></span>${esc(s.role)}</span> démarre… ${dur(s.started_at)}${ownerLine(s.scope, s.role, s.thread)}${sessionMsg(s)}</div>`;
 }
 function transcriptBlock(id) {
   if (!opened["tr-" + id]) return "";
@@ -153,28 +159,45 @@ function refreshTranscripts() {
 }
 
 // What a session works for, from the ledger: the item (opens its card), the
-// release, the department.
+// release and its step (opens that tab), the department.
+const STEP_ITEM = {scope: "scope", grill: "grill", review: "review", straighten: "straight"};   // item prefix → step tab
 function itemLabel(k) {
   const n = itemNum(k);
   if (n) { const [p] = findPR(+n), [i] = p ? [null] : findIssue(+n), x = p || i;
     return [p ? "PR #" + n : "#" + n, x && x.title, p ? "pr-" + n : "issue-" + n]; }
   const [kind, ref] = [k.split("-")[0], k.slice(k.indexOf("-") + 1)];
+  const step = STEP_ITEM[kind] && (REL_STEPS.find(([s]) => s === STEP_ITEM[kind]) || [])[1];
   const pre = {release: "Release ", ask: "Décision ", proposal: "Proposition "}[kind];
-  return [pre ? pre + ref : k, "", k];
+  return [step ? `${step} ${ref}` : pre ? pre + ref : k, "", k];
 }
 function openItem(k) {
+  const kind = k.split("-")[0], ref = k.slice(k.indexOf("-") + 1);
+  if (STEP_ITEM[kind]) { location.hash = `releases/${ref}/${STEP_ITEM[kind]}`; return; }
   const [label, , key] = itemLabel(k);
   openThread({id: key, to: key.startsWith("proposal-") ? "ops" : "governor", title: label});
 }
-function scopeLine(sc) {
+// The step of a release a session works on, from its conversation or its role.
+function stepOf(role, th) {
+  const subj = th ? subjectOf(th) : "", r = role || "";
+  const m = /^(scope|grill|review|straighten)-\d/.exec(subj) || (/^release-review-/.test(r) ? [0, "review"] : /^(grill|straighten)-/.exec(r));
+  if (m) return STEP_ITEM[m[1]];
+  return /^(build|fix|demo|shots)-|^review-\d+$/.test(r) ? "build" : "";
+}
+// Whose chantier it is: its department, its release and step, its item.
+function ownerLine(sc, role, th) {
   sc = sc || {};
-  const items = (sc.items || []).map(k => { const [label, title] = itemLabel(k);
-    return `<a class="chip vio" href="#" title="${esc(title || "")}" onclick="event.preventDefault();openItem('${esc(k)}')">${esc(label)}</a>${title ? ` <span class="small">${esc(title.slice(0, 70))}</span>` : ""}`; });
+  const stepItem = (sc.items || []).find(k => STEP_ITEM[k.split("-")[0]] && /^[a-z]+-\d/.test(k));
+  const v = String(sc.release || "").replace(/^release\//, "").replace(/^v/, "") || (stepItem ? stepItem.slice(stepItem.indexOf("-") + 1) : "");
+  const step = stepOf(role, th), stepName = (REL_STEPS.find(([k]) => k === step) || [])[1];
   const d = sc.dept && deptOf(sc.dept);
-  if (!items.length && !d && !sc.release) return "";
-  return `<div style="margin-top:.3rem;display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center">
-    ${items.join(" ")}
-    ${sc.release ? `<span class="chip">${esc(sc.release)}</span>` : ""}${d ? `<span class="chip">${esc(d.name)}</span>` : sc.dept ? `<span class="chip">${esc(sc.dept)}</span>` : ""}</div>`;
+  const items = (sc.items || []).filter(k => k !== stepItem).map(k => { const [label, title] = itemLabel(k);
+    return `<a class="chip vio" href="#" title="${esc(title || "")}" onclick="event.preventDefault();openItem('${esc(k)}')">${esc(label)}</a>${title ? ` <span class="small">${esc(title.slice(0, 70))}</span>` : ""}`; });
+  if (!items.length && !sc.dept && !v) return "";
+  return `<div class="own">
+    ${sc.dept ? `<span class="k">département</span> ${d ? emblem(d.id) : ""}<b>${esc(d ? d.name : sc.dept)}</b>` : ""}
+    ${v ? `<span class="k">release</span> <a href="#releases/${esc(v)}${step ? "/" + step : ""}"><b>${esc(v)}</b></a>` : ""}
+    ${stepName ? `<span class="k">étape</span> <b>${esc(stepName)}</b>` : ""}
+    ${items.length ? `<span class="k">sur</span> ${items.join(" ")}` : ""}</div>`;
 }
 
 // A card's drawer: its sessions, live (whole card, thread on demand) then the
@@ -197,11 +220,21 @@ function itemSessions(keys, pr) {
       ${opened["msg-" + s.id] && !s.thread ? `<tr><td colspan="4">${sessionMsg(s)}</td></tr>` : ""}`).join("")}</table>` : ""}</div>`;
 }
 
+function verifyQueue(v) {
+  if (!v.depth) return "";
+  const t = s => s == null ? "-" : s >= 60 ? `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s` : `${s} s`;
+  const c = v.current;
+  return `<h3 class="small">Vérification (make ci-fast, un seul créneau) : ${v.depth}
+      <span class="muted">· attente moyenne avant un lancement ${t(v.avg_wait_s)}</span></h3>
+    <table class="list">${c ? `<tr><td class="small"><b>PR #${esc(c.pr)}</b> ${esc(c.sha.slice(0, 8))}</td><td class="small">en cours depuis ${t(c.running_s)}</td></tr>` : ""}
+      ${(v.queued || []).map(r => `<tr><td class="small">PR #${esc(r.pr)} ${esc(r.sha.slice(0, 8))}</td><td class="small">attend depuis ${t(r.waiting_s)}</td></tr>`).join("")}</table>`;
+}
+
 function queuePanel() {
   const q = (S.factory || {}).queues || {};
-  const gov = q.governor || [], boxes = q.inbox || [];
-  if (!gov.length && !boxes.length) return `<div class="empty">Aucune file d'attente.</div>`;
-  return (gov.length ? `<h3 class="small">Boîte du gouverneur (${gov.length})</h3><table class="list">${gov.map(m =>
+  const gov = q.governor || [], boxes = q.inbox || [], vq = q.verify || {};
+  if (!gov.length && !boxes.length && !vq.depth) return `<div class="empty">Aucune file d'attente.</div>`;
+  return verifyQueue(vq) + (gov.length ? `<h3 class="small">Boîte du gouverneur (${gov.length})</h3><table class="list">${gov.map(m =>
       `<tr><td class="small muted" style="white-space:nowrap">${hm(m.at)}</td><td><b>${esc(m.from)}</b> <span class="small">${linkify(m.text, S.repo)}</span></td></tr>`).join("")}</table>` : "")
     + boxes.map(b => `<h3 class="small">Pour ${esc(b.agent)} (${b.count}, la plus ancienne ${ago(b.oldest)})
         ${b.stuck ? `<span class="chip bad" title="un tour a tourné sans les classer : seul un nouveau message le relance">${b.stuck} sans suite</span>` : ""}</h3>

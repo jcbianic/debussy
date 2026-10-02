@@ -32,6 +32,11 @@ end of this prompt.
 - **Protected paths** (auth, billing, migrations, infra, AI prompts): flag any touch.
 - You MAY run targeted tests (vitest files, `flock /tmp/inklyne-pg-tests.lock`
   around any pytest). Never `make ci`, e2e tiers, servers, Docker or the DB.
+- The PR gate is `make ci-fast`, and you never run it yourself: ask the queue,
+  `$GUILDERY_HOME/bin/verify request <PR#> --wait` (foreground, bash `timeout`
+  3600 s). A commit already green is answered at once from the ledger; exit 0
+  green, 1 red (a `blocker` with its `failures_tail`), 2 refused (dirty
+  worktree: say so, don't clean it), 3 not verified (request again).
 
 ## Output
 Post ONE PR comment (`gh pr comment <PR> --body-file …`), headed

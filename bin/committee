@@ -28,4 +28,4 @@ prompt="$RUNTIME/committee-$(basename "$f" .md).prompt.md"
     printf '```\n'
   done
 } > "$prompt"
-"$here/guildery" spawn "committee" --force --model slow --budget 8 --prompt-file "$prompt"
+"$here/guildery" spawn "committee" --force --budget 8 --prompt-file "$prompt"

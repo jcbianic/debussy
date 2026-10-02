@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""straighten — the mise au carré of a release before shipping (Director
+2026-10-02): the branch rebased on main, issues and PRs tagged, the PR to main
+ready and up to date.
+
+  straighten scan      each tick: start a straightener the Director asked for
+  straighten <x.y.z>   start one now
+
+The console's « Mettre au carré » writes bridge/straighten/<x.y.z>.request (his
+note) and <x.y.z>.checks.json (the checks it showed him). A straightener
+session (operating/prompts/straightener.md, role straighten-<x.y.z>, devops)
+runs in its own worktree of the release branch, detached at its head
+(<checkout>/.claude/worktrees/straighten-<x.y.z>), and writes
+bridge/straighten/<x.y.z>.json: what it put in order, what it left and for whom.
+"""
+import json
+import sys
+from pathlib import Path
+
+HOME = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(HOME / "bin/lib"))
+import release_steps as RS   # noqa: E402
+
+C = RS.conf("INKLYNE_REPO", "INKLYNE_DIR")
+
+
+def start(version: str) -> str:
+    req = RS.STRAIGHTEN / f"{version}.request"
+    note = req.read_text().strip() if req.exists() else ""
+    try:
+        wt, head = RS.worktree(C["INKLYNE_DIR"], version, f"straighten-{version}")
+    except RuntimeError as e:
+        (RS.STRAIGHTEN / f"{version}.failed").write_text(str(e)[:500] + "\n")
+        req.unlink(missing_ok=True)
+        raise
+    msgs = RS.box_messages()
+    try:
+        checks = json.loads((RS.STRAIGHTEN / f"{version}.checks.json").read_text())
+    except (OSError, ValueError):
+        checks = None
+    prev = RS.read_doc(RS.STRAIGHTEN, version, "done")
+    review = RS.read_doc(RS.REVIEWS, version, "findings")
+    ms = RS.milestone(C["INKLYNE_REPO"], version)
+    lines = [(HOME / "operating/prompts/straightener.md").read_text(), "\n## This run",
+             f"- GUILDERY_HOME: {HOME}",
+             f"- Product repo: {C['INKLYNE_REPO']} (`gh -R {C['INKLYNE_REPO']} …`)",
+             f"- Release: `{version}`, branch `release/{version}`, head `{head}`, "
+             + (f"milestone `{ms}`" if ms else "no milestone found (say so in `left`)"),
+             f"- Your worktree (working directory): {wt}",
+             f"- Write `{RS.STRAIGHTEN}/{version}.json` (absolute: your working directory is the worktree)"]
+    if note:
+        lines += ["\n## What the Director asks\n", note]
+    if checks:
+        lines += ["\n## The console's checks when he asked\n", "```json", json.dumps(checks, ensure_ascii=False, indent=1), "```"]
+    if review:
+        lines += ["\n## The release review (its verdict and findings decide the draft state)\n",
+                  "```json", json.dumps({k: review.get(k) for k in ("round", "verdict", "reviewed", "findings")},
+                                        ensure_ascii=False, indent=1), "```"]
+        talk = RS.conversation(msgs, f"review-{version}")
+        if talk:
+            lines += ["\n## The review's conversation (his triage: an `accept` lifts a blocker)\n", talk]
+    if prev:
+        lines += ["\n## Your previous run\n", "```json", json.dumps(prev, ensure_ascii=False, indent=1), "```"]
+    talk = RS.conversation(msgs, f"straighten-{version}")
+    if talk:
+        lines += ["\n## The mise au carré's conversation (his instructions, the governor's replies)\n", talk]
+    return RS.spawn(RS.STRAIGHTEN, version, f"straighten-{version}", "\n".join(lines) + "\n",
+                    ["--item", f"straighten-{version}", "--release", version, "--dept", "devops", "--cwd", str(wt),
+                     "--budget", "2"])
+
+
+def main(argv: list[str]) -> int:
+    RS.STRAIGHTEN.mkdir(parents=True, exist_ok=True)
+    if argv[:1] == ["scan"]:
+        RS.scan(RS.STRAIGHTEN, "straighten-", start)
+        return 0
+    if len(argv) == 1 and RS.VERSION.fullmatch(argv[0]):
+        print(start(argv[0]))
+        return 0
+    print(__doc__.split("\n\n")[1], file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

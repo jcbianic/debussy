@@ -1,0 +1,11 @@
+{
+  "_doc": "Model policy per kind of session (Director, 2026-10-02). bin/guildery spawn reads it when --model/--effort are not given on the command line (a flag always wins). A key matches a session role equal to it or starting with '<key>-' (longest key wins): 'build' covers build-2026, 'release-review' covers release-review-1.3.10. Fields, all optional: model (scout=haiku | default=sonnet | slow=opus, see guildery.conf), effort (low|medium|high|xhigh|max), advisor (true: omp --advisor, a second model reviews each turn), plan (model role omp uses in plan mode), smol (model role omp uses for lightweight tasks: titles, commit messages). A role with no key is unchanged. Edit this file to change a kind; the next spawn picks it up.",
+  "grill":          {"model": "slow",    "effort": "high", "advisor": false},
+  "shaper":         {"model": "slow",    "effort": "high", "advisor": false},
+  "release-review": {"model": "slow",    "effort": "high", "advisor": false},
+  "committee":      {"model": "slow",    "advisor": false},
+  "build":          {"model": "default", "plan": "slow", "smol": "scout", "advisor": false},
+  "review":         {"model": "default", "effort": "high", "advisor": false},
+  "straighten":     {"model": "default", "smol": "scout", "advisor": false},
+  "demo":           {"model": "default", "effort": "low", "advisor": false}
+}

@@ -59,6 +59,8 @@ case $subject in
   release-*) about="release ${subject#release-} (branch \`release/${subject#release-}\`, its milestone and PRs)" ;;
   grill-*) about="the grill of release ${subject#grill-} (\`bridge/grills/${subject#grill-}.json\`: the plan and the questions put to the Director; branch \`release/${subject#grill-}\`, its milestone and PRs). His answers to its questions arrive here as \`grill:\` messages" ;;
   review-*) about="the review of release ${subject#review-} (\`bridge/release-reviews/${subject#review-}.json\`: its verdict and findings; branch \`release/${subject#review-}\`, its milestone and PRs). His triage of each finding arrives here as \`review:\` messages" ;;
+  scope-*) about="the scoping of release ${subject#scope-} (cadrage et priorisation: which issues the milestone \`${subject#scope-}\` holds, their \`priority:*\` and \`dept:*\` labels, the release's semver nature; governor.md *Planning a release*). His validation of the scope arrives here as a \`scope:\` message" ;;
+  straighten-*) about="the mise au carré of release ${subject#straighten-} (\`bridge/straighten/${subject#straighten-}.json\`: what bin/straighten put in order and left; branch \`release/${subject#straighten-}\` against main, the milestone's labels, the PR to main)" ;;
   ask-*) about="the open ask \`${subject#ask-}\` of bridge/asks.md" ;;
   proposal-*) about="the improvement proposal \`${subject#proposal-}\` (memory/log/proposals/)" ;;
   *) about="\`$subject\`" ;;

@@ -9,15 +9,20 @@ A view on the state the Guildery keeps in files, never a second source of
 truth. Releases first: each open release/* branch with its milestone issues,
 its PRs and where each one is in the pipeline (building → Guildery review →
 fixes → ready for the Director → in the release), its live stack and the asks
-that mention it, and its two steps: the grill at the beginning (the plan put
-to the Director as questions, bin/grill) and the review once everything is
-integrated (bin/release-review). Then decisions (asks, weekly improvement proposals), the
+that mention it, and its six steps, the tabs of its card: cadrage (scope and
+priorities, validated by the Director), grill (the plan put to him as
+questions, bin/grill), construction, review once everything is integrated
+(bin/release-review), mise au carré (bin/straighten) and shipping (his merge
+into main, then the images on GHCR). Then
+decisions (asks, weekly improvement proposals), the
 conversation, activity (sessions, event log) and the journals.
 
 The page never acts. Every answer (a message, an ask answer, a verdict on a PR,
 a reply to a proposal) is written to bridge/inbox/ like a Discord message, and
 the governor applies it with a trace (Mauricio's rule: an answer is recorded,
-then applied). The one exception is PAUSE, the kill-switch, which is the file.
+then applied). The exceptions: PAUSE, the kill-switch, which is the file; his
+merge of a release into main from the Livraison tab, done by the page once
+every check is green, the trace in the release's conversation.
 
 Updates are pushed (server-sent events) as soon as the state changes; `?once`
 loads once without the live connection (headless screenshots). Off loopback the
@@ -39,6 +44,7 @@ import subprocess
 import sys
 import threading
 import time
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from socketserver import ThreadingMixIn
@@ -254,6 +260,7 @@ def messages() -> list[dict]:
                     "ask": meta.get("ask", ""), "pr": meta.get("pr", ""), "verdict": meta.get("verdict", ""),
                     "grill": meta.get("grill", ""), "question": meta.get("question", ""),
                     "review": meta.get("review", ""), "finding": meta.get("finding", ""),
+                    "scope": meta.get("scope", ""), "covers": meta.get("covers", ""),
                     "proposal": meta.get("proposal", ""), "answer": meta.get("answer", ""),
                     "release": meta.get("release", ""), "thread": meta.get("thread", "") or "dept-governor",
                     "channel": meta.get("channel", ""), "to": meta.get("to", ""), "from": meta.get("from", ""),
@@ -323,9 +330,11 @@ def save_settings(thread: str, st: dict) -> None:
 # --dept, the thread's subject); for a record from before the ledger or a spawn
 # that declared nothing, guessed from its role and thread.
 ROLE_ITEM = [(r"(build|fix|demo|shots)-(\d+)\b", "issue-{1}"), (r"review-(\d+)$", "pr-{0}"),
-             (r"release-review-(.+)$", "release-{0}"), (r"brief-(.+)$", "ask-{0}"), (r"improve-(.+)$", "proposal-{0}")]
-ROLE_DEPT = [(r"(build|fix)-", "tech"), (r"review-", "qa"), (r"governor$", "governor"),
-             (r"brief-", "governor"), (r"compact-", "ops"), (r"improve-", "air")]
+             (r"release-review-(.+)$", "review-{0}"), (r"(grill|straighten)-(.+)$", "{0}-{1}"),
+             (r"brief-(.+)$", "ask-{0}"), (r"improve-(.+)$", "proposal-{0}")]
+ROLE_DEPT = [(r"(build|fix)-", "tech"), (r"review-", "qa"), (r"release-review-", "qa"), (r"grill-", "governor"),
+             (r"straighten-", "devops"), (r"governor$", "governor"), (r"brief-", "governor"), (r"compact-", "ops"),
+             (r"improve-", "air")]
 
 
 def scope_of(s: dict) -> dict:
@@ -440,6 +449,16 @@ def roster() -> list[dict]:
         return []
 
 
+MODEL_FAMILIES = ("sonnet", "opus", "haiku")
+
+
+def model_family(m: str | None) -> str:
+    """'claude-sonnet-5-5' and 'sonnet' are one family. Aggregates by model use
+    this; records keep the raw id. model_id (what answered) wins over model."""
+    m = (m or "").lower()
+    return next((f for f in MODEL_FAMILIES if f in m), m or "?")
+
+
 def signals(rels, sess, evs, asks, stks, q) -> dict:
     """What each department head watches, from live state (roster `signals`).
     Each signal: {label, value, level: ok|warn|bad|info, detail}. Also written to
@@ -448,7 +467,7 @@ def signals(rels, sess, evs, asks, stks, q) -> dict:
     open_prs = [p for r in rels or [] for p in r["prs"] if p["state"] == "OPEN"]
     cap = int(C["PR_MAX_TOTAL_LOC"] or 400)
     ended = [s for s in sess if (s.get("started_at") or "")[:10] == today and s["status"] != "running"]
-    ev_today = [e for e in evs if e.get("ts", "")[:10] == today]
+    kinds = day_kinds(today)   # the whole day's log, not the capped events() window
     lvl = lambda bad, warn=0: "bad" if bad else "warn" if warn else "ok"
     fixes = [p for p in open_prs if (p.get("review") or {}).get("needs_fixes")]
     rounds = {}
@@ -461,13 +480,15 @@ def signals(rels, sess, evs, asks, stks, q) -> dict:
                if i["state"] == "OPEN" and i["number"] not in {n for p in r["prs"] for n in p.get("issues") or []})
     by_model = {}
     for s in ended:
-        by_model[s["model"]] = round(by_model.get(s["model"], 0) + (s.get("cost_usd") or 0), 2)
+        fam = model_family(s.get("model_id") or s.get("model"))
+        by_model[fam] = round(by_model.get(fam, 0) + (s.get("cost_usd") or 0), 2)
     week = (q.get("week") or {}).get("utilization")
     dbl = (CACHE.get("roadmap") or {}).get("doubles") or []
     defs = {
         "asks": lambda: {"label": "Asks ouvertes", "value": len(asks["open"]), "level": lvl(0, len(asks["open"]) > 3)},
-        "milestones": lambda: {"label": "Releases ouvertes", "value": len(rels or []),
-                               "detail": ", ".join(f'{r["version"]} {sum(p["state"] == "MERGED" for p in r["prs"])}/{len(r["prs"])} PRs' for r in rels or [])},
+        "milestones": lambda: {"label": "Releases ouvertes", "value": sum(1 for r in rels or [] if not r.get("merged_main")),
+                               "detail": ", ".join(f'{r["version"]} {sum(p["state"] == "MERGED" for p in r["prs"])}/{len(r["prs"])} PRs'
+                                                   + (" · mergée, images en attente" if r.get("merged_main") else "") for r in rels or [])},
         "todo": lambda: {"label": "Issues sans PR", "value": todo, "level": lvl(0, todo > 5)},
         "open_prs": lambda: {"label": "PRs ouvertes", "value": len(open_prs)},
         "oversize": lambda: {"label": f"PRs > {cap} lignes", "value": sum(p["additions"] > cap for p in open_prs),
@@ -486,18 +507,18 @@ def signals(rels, sess, evs, asks, stks, q) -> dict:
                            "level": lvl(any(s.get("status") == "failed" for s in stks))},
         "to_main": lambda: {"label": "PRs release → main", "value": sum(1 for r in rels or [] if r.get("to_main")),
                             "detail": " ".join(f'#{r["to_main"]["number"]}' for r in rels or [] if r.get("to_main"))},
-        "errors": lambda: {"label": "Erreurs de boucle (aujourd'hui)", "value": sum(e["kind"] == "tick.error" for e in ev_today),
-                           "level": lvl(0, any(e["kind"] == "tick.error" for e in ev_today))},
+        "errors": lambda: {"label": "Erreurs de boucle (aujourd'hui)", "value": kinds["tick.error"],
+                           "level": lvl(0, kinds["tick.error"])},
         "quota": lambda: {"label": "Semaine", "value": f"{week:.0f} %" if week is not None else "?",
                           "level": lvl(week is not None and week >= 95, week is not None and week >= 80), "detail": q.get("pace", "")},
         "cost": lambda: {"label": "Coût aujourd'hui", "value": f'${sum(s.get("cost_usd") or 0 for s in ended):.0f}'},
-        "wakes": lambda: {"label": "Réveils du gouverneur", "value": sum(e["kind"] == "tick.wake" for e in ev_today)},
-        "holds": lambda: {"label": "Attentes quota", "value": sum(e["kind"] == "tick.hold" for e in ev_today)},
+        "wakes": lambda: {"label": "Réveils du gouverneur", "value": kinds["tick.wake"]},
+        "holds": lambda: {"label": "Attentes quota", "value": kinds["tick.hold"]},
         "models": lambda: {"label": "Coût par modèle", "value": len(by_model), "detail": ", ".join(f"{k} ${v}" for k, v in by_model.items())},
         "failures": lambda: {"label": "Sessions en échec", "value": sum(s["status"] in ("failed", "lost") for s in ended),
                              "level": lvl(0, any(s["status"] in ("failed", "lost") for s in ended))},
         "running": lambda: {"label": "Sessions en cours", "value": sum(s["status"] == "running" for s in sess)},
-        "events": lambda: {"label": "Événements (aujourd'hui)", "value": len(ev_today)},
+        "events": lambda: {"label": "Événements (aujourd'hui)", "value": sum(kinds.values())},
         "claims": lambda: {"label": "Doubles claims roadmap", "value": len(dbl), "level": lvl(0, dbl),
                            "detail": " ".join(f'#{i["number"]} ({"+".join(i["depts"])})' for i in dbl)},
         "security_prs": lambda: {"label": "PRs sensibles ouvertes", "value": len(sec), "detail": " ".join(f'#{p["number"]}' for p in sec)},
@@ -546,6 +567,37 @@ def events(limit=200) -> list[dict]:
                 pass
     out.sort(key=lambda e: e.get("ts", ""))
     return out[-limit:]
+
+
+_DAY_KINDS: dict[str, tuple[int, Counter]] = {}   # day -> (bytes consumed, events per kind)
+_DAY_LOCK = threading.Lock()
+
+
+def day_kinds(day: str) -> Counter:
+    """Events per kind over the whole day's log. Incremental: only the bytes
+    appended since the last call are parsed, so a large log costs one pass per
+    day, not one per request."""
+    p = LOG / "events" / f"{day}.jsonl"
+    with _DAY_LOCK:
+        for stale in [d for d in _DAY_KINDS if d != day]:
+            del _DAY_KINDS[stale]
+        off, kinds = _DAY_KINDS.get(day, (0, Counter()))
+        try:
+            with p.open("rb") as f:
+                if os.fstat(f.fileno()).st_size < off:   # rewritten or truncated: recount
+                    off, kinds = 0, Counter()
+                f.seek(off)
+                chunk = f.read()
+        except OSError:
+            return Counter()
+        end = chunk.rfind(b"\n") + 1   # a line still being written waits for its newline
+        for line in chunk[:end].splitlines():
+            try:
+                kinds[json.loads(line).get("kind")] += 1
+            except (ValueError, AttributeError):
+                pass
+        _DAY_KINDS[day] = (off + end, kinds)
+        return Counter(kinds)
 
 
 def docs() -> list[dict]:
@@ -637,8 +689,9 @@ def size_box(body: str) -> str:
 
 OPEN_PRS_QUERY = """
 query($q: String!) { search(query: $q, type: ISSUE, first: 100) { nodes { ... on PullRequest {
-  number title isDraft mergeable baseRefName headRefName url additions deletions changedFiles updatedAt createdAt body
-  closingIssuesReferences(first: 10) { nodes { number } }
+  number title isDraft mergeable mergeStateStatus baseRefName headRefName url additions deletions changedFiles updatedAt createdAt body
+  milestone { title } labels(first: 20) { nodes { name } }
+  closingIssuesReferences(first: 50) { nodes { number } }
   commits(last: 1) { nodes { commit { committedDate
     statusCheckRollup { contexts(first: 30) { nodes {
       ... on CheckRun { name conclusion status }
@@ -659,34 +712,184 @@ def open_release_prs() -> list[dict]:
         checks = ((commit.get("statusCheckRollup") or {}).get("contexts") or {}).get("nodes") or []
         out.append(n | {"closingIssuesReferences": n["closingIssuesReferences"]["nodes"],
                         "commits": [{"committedDate": commit["committedDate"]}] if commit else [],
-                        "statusCheckRollup": checks, "comments": n["comments"]["nodes"]})
+                        "statusCheckRollup": checks, "comments": n["comments"]["nodes"],
+                        "labels": n["labels"]["nodes"]})
     return out
 
 
+def foreign_issues(nums: set[int]) -> dict[int, dict]:
+    """{n: {state, milestone}} for issues the release's PRs work on that its
+    milestone doesn't hold (one GraphQL call, aliases). A PR number is skipped."""
+    if not nums:
+        return {}
+    owner, name = REPO.split("/", 1)
+    fields = " ".join(f"n{n}: issueOrPullRequest(number: {n}) {{ ... on Issue {{ number state milestone {{ title }} }} }}"
+                      for n in sorted(nums)[:80])
+    data = gh("api", "graphql", "-f", f'query=query {{ repository(owner: "{owner}", name: "{name}") {{ {fields} }} }}')
+    out = {}
+    for v in ((data or {}).get("data") or {}).get("repository", {}).values():
+        if v and v.get("number"):
+            out[v["number"]] = {"state": v["state"], "milestone": (v.get("milestone") or {}).get("title", "")}
+    return out
+
+
+def label_names(p: dict) -> list[str]:
+    return [l["name"] for l in p.get("labels") or [] if l.get("name")]
+
+
+# ---------------------------------------------------------------- shipping facts
+
+# What the Livraison tab checks beyond the earlier steps, read from the
+# Director's checkout (fetched at each GitHub read) and from GHCR:
+# - the metrics ledger: the release's head is a commit that adds a row to
+#   docs/architecture/metrics-history.md (the `_in preparation_` row a full
+#   `make ci` writes, or the frozen `v<x.y.z>` one) and touches nothing else,
+#   on a parent with a green full `make ci` run on a clean tree (the record
+#   scripts/ci.sh writes in logs/ci/runs/<sha>.full of the worktree it runs
+#   in, any worktree of the checkout);
+# - the release notes (frontend/content/release-notes/v<x.y.z>.md + .en.md):
+#   both present, and no commit since their last edit that changes more than
+#   docs, unless he said the notes cover it (operating/release-notes-ok.json);
+# - once merged into main, the images v<x.y.z> on GHCR (infra/scripts/ship.sh
+#   pushes them at `make deploy`): only then is the release shipped.
+METRICS_LEDGER = "docs/architecture/metrics-history.md"
+NOTES_DIR = "frontend/content/release-notes"
+IMAGES = ("inklyne-backend", "inklyne-frontend", "inklyne-mcp")
+PACKAGES_SCOPE_FIX = "gh auth refresh -h github.com -s read:packages"
+
+
+def igit(*args, timeout=30) -> str:
+    out = subprocess.run(["git", "-C", C["INKLYNE_DIR"], *args], capture_output=True, text=True, timeout=timeout)
+    if out.returncode != 0:
+        raise RuntimeError(f"git {args[0]}: {out.stderr.strip()[:200]}")
+    return out.stdout
+
+
+def docs_only(paths: list[str]) -> bool:
+    """Paths no build or test consumes: scripts/ci-run-status.sh's allowlist
+    (frontend/content ships, so it is not docs)."""
+    return bool(paths) and all(p.startswith(("docs/", ".scopes/", ".claude/")) or ("/" not in p and p.endswith(".md"))
+                               for p in paths)
+
+
+def ci_run(sha: str) -> dict | None:
+    """The full `make ci` record of a commit, from whichever worktree ran it; a
+    green run on a clean tree wins over a red or dirty one."""
+    found = []
+    for line in igit("worktree", "list", "--porcelain").splitlines():
+        if not line.startswith("worktree "):
+            continue
+        p = Path(line[9:]) / "logs/ci/runs" / f"{sha}.full"
+        if p.is_file():
+            rec = dict(l.partition("=")[::2] for l in read(p).splitlines() if "=" in l)
+            found.append({"result": rec.get("result", ""), "dirty": rec.get("dirty") != "false", "date": rec.get("date", ""),
+                          "failed": rec.get("failed", ""), "tree": Path(line[9:]).name})
+    return max(found, key=lambda r: (r["result"] == "green" and not r["dirty"], r["date"])) if found else None
+
+
+def ledger_facts(head: str, ver: str) -> dict:
+    files = [f for f in igit("diff-tree", "--no-commit-id", "--name-only", "-r", head).splitlines() if f]
+    patch = igit("show", "--format=", head, "--", METRICS_LEDGER)
+    parent = igit("rev-parse", f"{head}^").strip()
+    row = re.search(r"^\+\| (_in preparation_|v\d[\w.\-]*) \|", patch, re.M)   # `make ci`'s pending row, or the frozen one
+    return {"commit": head, "only_ledger": files == [METRICS_LEDGER], "row": row[1] if row else "",
+            "parent": parent, "run": ci_run(parent)}
+
+
+def notes_facts(head: str, ver: str) -> dict:
+    """The release notes at the head, and the commits since their last edit that
+    change more than docs ({sha, pr, subject}, oldest first)."""
+    paths = [f"{NOTES_DIR}/v{ver}.md", f"{NOTES_DIR}/v{ver}.en.md"]
+    present = set(igit("ls-tree", "--name-only", head, "--", *paths).split())
+    last = igit("log", "-1", "--format=%H", head, "--", *paths).strip()
+    after = []
+    if last:
+        for chunk in igit("log", "--reverse", "--format=%x1e%H%x1f%s", "--name-only", f"{last}..{head}").split("\x1e")[1:]:
+            line, _, names = chunk.partition("\n")
+            sha, _, subj = line.partition("\x1f")
+            files = [f for f in names.splitlines() if f.strip()]
+            if not files or docs_only(files):
+                continue
+            nums = re.findall(r"\(#(\d+)\)", subj)
+            after.append({"sha": sha, "pr": int(nums[-1]) if nums else None, "subject": subj[:140]})
+    return {"missing": [p.rsplit("/", 1)[1] for p in paths if p not in present], "last": last, "after": after}
+
+
+def ship_facts(head: str, ver: str) -> dict:
+    out = {}
+    for key, fn in (("ledger", ledger_facts), ("notes", notes_facts)):
+        try:
+            out[key] = fn(head, ver)
+        except (RuntimeError, subprocess.TimeoutExpired) as e:
+            out[key] = {"error": str(e)[:200]}
+    return out
+
+
+def image_tags() -> dict:
+    """{package: set of tags} for the release images on GHCR, or {"error"}: the
+    packages API wants the read:packages scope on gh's token. The 100 newest
+    versions of each package: a release being shipped is among them."""
+    owner = REPO.split("/", 1)[0]
+    try:
+        return {pkg: set(gh("api", f"/users/{owner}/packages/container/{pkg}/versions?per_page=100",
+                            "--jq", "[.[].metadata.container.tags[]]") or []) for pkg in IMAGES}
+    except RuntimeError as e:
+        return {"error": str(e)[:200]}
+
+
+
 def fetch_releases(open_prs: list[dict]):
-    """Open release branches, their milestone issues and PRs (open + merged)."""
+    """Open release branches, their milestone issues and PRs (open + merged),
+    how far the branch stands from main, its PR to main, and the milestone of
+    the issues its PRs work on outside its own milestone. A release merged into
+    main stays until its images are on GHCR (GitHub deletes its branch at the
+    merge: it comes back from its merged PR)."""
     refs = gh("api", f"repos/{REPO}/git/matching-refs/heads/release/")
     heads = {r["ref"].removeprefix("refs/heads/"): (r.get("object") or {}).get("sha", "") for r in refs or []}
-    branches = list(heads)
     done_prs = gh("pr", "list", "-R", REPO, "--state", "merged", "--limit", "120", "--json",
-                  "number,title,baseRefName,headRefName,url,additions,deletions,mergedAt,closingIssuesReferences,body")
+                  "number,title,baseRefName,headRefName,headRefOid,mergeCommit,url,additions,deletions,mergedAt,"
+                  "closingIssuesReferences,body,milestone,labels")
+    shipped = {}   # branch → its merge into main, newest first
+    for p in done_prs:
+        if p["baseRefName"] == "main" and p["headRefName"].startswith("release/"):
+            shipped.setdefault(p["headRefName"], p)
+    branches = list(heads) + [b for b in shipped if b not in heads]
     milestones = gh("api", f"repos/{REPO}/milestones?state=all&per_page=100&sort=due_on&direction=desc")
     try:
         moves = json.loads((HOME / "operating/release-moves.json").read_text()).get("prs", {})
     except (OSError, ValueError):
         moves = {}
+    try:   # the heads the ledger and notes checks read; a failed fetch leaves the last one
+        igit("fetch", "-q", "--prune", "origin", "main", "+refs/heads/release/*:refs/remotes/origin/release/*", timeout=90)
+    except (RuntimeError, subprocess.TimeoutExpired):
+        pass
+    tags = None
     releases = []
     for br in branches:
         ver = br.removeprefix("release/")
         to_main = next((p for p in open_prs if p["headRefName"] == br and p["baseRefName"] == "main"), None)
-        merged_main = next((p for p in done_prs if p["headRefName"] == br and p["baseRefName"] == "main"), None)
-        if merged_main and not to_main:
-            continue   # shipped
+        merged_main = None if to_main else shipped.get(br)
+        images = {}
+        if merged_main:
+            tags = tags if tags is not None else image_tags()
+            if "error" not in tags:
+                images = {pkg: f"v{ver}" in tags[pkg] for pkg in IMAGES}
+                if all(images.values()):
+                    continue   # shipped
+        head = heads.get(br) or (merged_main or {}).get("headRefOid", "")
         ms = next((m for m in milestones or [] if m["title"].lstrip("v") == ver), None)
         issues = []
         if ms:
             issues = gh("issue", "list", "-R", REPO, "--milestone", ms["title"], "--state", "all", "--limit", "100",
                         "--json", "number,title,state,labels,url")
+        if merged_main:
+            vs_main = {"error": "branche mergée dans main"}
+        else:
+            try:   # main…branch: commits the branch lacks (to rebase) and brings
+                cmp = gh("api", f"repos/{REPO}/compare/main...{br}")
+                vs_main = {"ahead": cmp.get("ahead_by"), "behind": cmp.get("behind_by"), "status": cmp.get("status")}
+            except RuntimeError as e:
+                vs_main = {"error": str(e)[:200]}
         prs = []
         for p in open_prs:
             if p["baseRefName"] != br:
@@ -699,7 +902,7 @@ def fetch_releases(open_prs: list[dict]):
             prs.append({"number": p["number"], "title": p["title"], "url": p["url"], "draft": p["isDraft"],
                         "head": p["headRefName"], "additions": p["additions"], "deletions": p["deletions"],
                         "files": p.get("changedFiles"), "mergeable": p.get("mergeable"), "updated": p["updatedAt"], "created": p["createdAt"],
-                        "issues": linked_issues(p),
+                        "issues": linked_issues(p), "milestone": (p.get("milestone") or {}).get("title", ""), "labels": label_names(p),
                         "last_commit": commits[-1]["committedDate"] if commits else None,
                         "review": guildery_review(p.get("comments")), "tldr": tldr(p.get("body")),
                         "size": size_box(p.get("body")),
@@ -709,11 +912,30 @@ def fetch_releases(open_prs: list[dict]):
             if moves.get(str(p["number"]), p["baseRefName"]) == br:
                 prs.append({"number": p["number"], "title": p["title"], "url": p["url"], "head": p["headRefName"],
                             "additions": p["additions"], "deletions": p["deletions"], "merged": p["mergedAt"],
-                            "issues": linked_issues(p), "state": "MERGED"})
-        releases.append({"branch": br, "version": ver, "head": heads[br], "milestone": ms and {
+                            "issues": linked_issues(p), "milestone": (p.get("milestone") or {}).get("title", ""),
+                            "labels": label_names(p), "state": "MERGED"})
+        releases.append({"branch": br, "version": ver, "head": head, "milestone": ms and {
             "title": ms["title"], "url": ms["html_url"], "open": ms["open_issues"], "closed": ms["closed_issues"],
-            "due": ms.get("due_on")}, "issues": issues, "prs": prs,
-            "to_main": to_main and {"number": to_main["number"], "url": to_main["url"], "title": to_main["title"]}})
+            "due": ms.get("due_on")}, "issues": issues, "prs": prs, "vs_main": vs_main,
+            "to_main": to_main and {"number": to_main["number"], "url": to_main["url"], "title": to_main["title"],
+                                    "draft": to_main["isDraft"], "mergeable": to_main.get("mergeable"),
+                                    "merge_state": to_main.get("mergeStateStatus"), "updated": to_main["updatedAt"],
+                                    "closes": sorted(i["number"] for i in to_main["closingIssuesReferences"]),
+                                    "mentions": sorted({int(n) for n in re.findall(r"#(\d+)", to_main.get("body") or "")}),
+                                    "labels": label_names(to_main)},
+            "merged_main": merged_main and {"number": merged_main["number"], "url": merged_main["url"],
+                                            "merged": merged_main["mergedAt"],
+                                            "commit": (merged_main.get("mergeCommit") or {}).get("oid", "")},
+            "images": images, "images_error": (tags or {}).get("error", "") if merged_main else "",
+            "ship_facts": {} if merged_main or not head else ship_facts(head, ver)})
+    held = {i["number"] for r in releases for i in r["issues"]}
+    outside = {n for r in releases for p in r["prs"] for n in p["issues"]} - held
+    try:
+        foreign = foreign_issues(outside)
+    except RuntimeError:
+        foreign = {}
+    for r in releases:
+        r["foreign"] = {str(n): foreign[n] for p in r["prs"] for n in p["issues"] if n in foreign}
 
     def vkey(r):
         return [int(x) if x.isdigit() else 0 for x in re.split(r"[.\-]", r["version"])]
@@ -774,9 +996,52 @@ def refresh_gh():
         STATE.bump()
 
 
-def refresh_pace():
-    out = subprocess.run([str(HOME / "bin/usage")], capture_output=True, text=True, timeout=60)
+def refresh_pace(force: bool = False):
+    out = subprocess.run([str(HOME / "bin/usage"), *(["refresh"] if force else [])],
+                         capture_output=True, text=True, timeout=60)
+    if force and out.returncode:
+        raise ValueError(one_line(out.stderr or out.stdout, 300) or "bin/usage refresh a échoué")
     CACHE["pace"] = out.stdout.strip()
+
+
+# ---------------------------------------------------------------- release priorities
+
+# « Priorité » of a release: a short free text for its general direction
+# (« Améliorer la densité des annotations »), set by the Director from the
+# release card. Not a ranking of issues, not a `priority:*` label. Stored like
+# the summaries: {<version>: {text, updated_at}}; an emptied field drops the
+# entry. The governor reads the file (governor.md *Planning a release*) and the
+# summary prompt gets the text as orientation.
+RELPRIO = HOME / "operating/release-priorities.json"
+RELPRIO_MAX = 200
+RELPRIO_LOCK = threading.Lock()
+
+
+def relprio_load() -> dict:
+    try:
+        return json.loads(read(RELPRIO)).get("releases", {})
+    except (ValueError, AttributeError):
+        return {}
+
+
+def relprio_save(version: str, text: str):
+    with RELPRIO_LOCK:
+        cur = relprio_load()
+        if text:
+            cur[version] = {"text": text, "updated_at": now_iso()}
+        else:
+            cur.pop(version, None)
+        tmp = RELPRIO.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"_doc": "General direction of each release, set by the Director from the console "
+                                   "(short free text; not a ranking of issues, not priority:* labels). Read by the "
+                                   "governor (governor.md, Planning a release) and the release summary prompt.",
+                                   "releases": cur}, ensure_ascii=False, indent=1))
+        os.replace(tmp, RELPRIO)
+
+
+def relprio_view(rel: dict) -> dict:
+    e = relprio_load().get(rel["version"], {})
+    return {"text": e.get("text", ""), "updated_at": e.get("updated_at")}
 
 
 # ---------------------------------------------------------------- release summaries
@@ -836,12 +1101,17 @@ def relsum_prompt(rel: dict) -> str:
              for i in rel["issues"]]
     known = {i["number"] for i in rel["issues"]}
     lines += [f"- {p['title']}" for p in rel["prs"] if not known & set(p.get("issues") or [])]
-    return ("Tu rédiges, pour la version %s de l'application d'écriture, le résumé « ce que ça change pour "
+    prio = relprio_load().get(rel["version"], {}).get("text", "")
+    head = ("Tu rédiges, pour la version %s de l'application d'écriture, le résumé « ce que ça change pour "
             "l'utilisateur ». Le lecteur est une personne qui écrit : pas de jargon technique.\n"
             "Règles : 3 à 5 phrases, en français, un seul paragraphe de texte brut (ni liste, ni titre, ni markdown), "
             "AUCUN numéro d'issue, de PR ou de ticket, aucun nom de branche. Dis ce que la personne pourra faire "
             "de nouveau ou de mieux, pas ce qui a été codé. Ignore les travaux purement internes sans effet visible. "
-            "Réponds par le résumé seul.\n\nTravaux de la release :\n%s") % (rel["version"], "\n".join(lines)[:12000])
+            "Réponds par le résumé seul.\n\n") % rel["version"]
+    if prio:
+        head += ("Orientation générale de la release (contexte pour choisir ce qui compte ; ne la recopie pas telle "
+                 "quelle, ne la cite pas) : " + prio + "\n\n")
+    return head + "Travaux de la release :\n" + "\n".join(lines)[:12000]
 
 
 def relsum_generate(version: str):
@@ -890,7 +1160,8 @@ def relsum_auto():
     for rel in CACHE["gh"] or []:
         e = saved.get(rel["version"], {})
         tried = parse_ts(e.get("attempted_at", ""))
-        if e.get("fingerprint") == relsum_fingerprint(rel) or rel["version"] in RELSUM_BUSY or not (rel["issues"] or rel["prs"]):
+        if e.get("fingerprint") == relsum_fingerprint(rel) or rel["version"] in RELSUM_BUSY or not (rel["issues"] or rel["prs"]) \
+                or rel.get("merged_main"):
             continue
         if tried and (datetime.now(PARIS) - tried).total_seconds() < RELSUM_EVERY_S:
             continue
@@ -900,13 +1171,17 @@ def relsum_auto():
 
 # ---------------------------------------------------------------- release steps
 
-# The two steps of a release (bin/lib/release_steps.py). The grill, at the
+# The steps of a release (bin/lib/release_steps.py). The cadrage, first: the
+# milestone's issues, their labels, his validation of the scope (a `scope:`
+# message, `covers:` the numbers he saw). The grill, at the
 # beginning: the Guildery's plan put to the Director as questions
 # (bridge/grills/<x.y.z>.json, bin/grill); `gate` says whether bin/build may
 # build on the release; `uncovered`: its numbers the grill didn't read (the
 # milestone moved since). The review, once every PR is integrated
 # (bridge/release-reviews/<x.y.z>.json, bin/release-review); `stale`: the branch
-# moved past the head it reviewed. Answers are messages with `grill:` +
+# moved past the head it reviewed. The mise au carré, before shipping: checks
+# read from GitHub and the live stack, fixed by bin/straighten
+# (bridge/straighten/<x.y.z>.json). Answers are messages with `grill:` +
 # `question:` / `review:` + `finding:`, the latest per item counts.
 def step_files(d: Path, version: str) -> dict:
     req = d / f"{version}.request"
@@ -937,6 +1212,279 @@ def review_view(rel: dict, msgs: list[dict]) -> dict:
         | step_files(RS.REVIEWS, v)
 
 
+def issue_labels(i: dict) -> dict:
+    names = [l["name"] for l in i.get("labels") or []]
+    pick = lambda pre: [n[len(pre):] for n in names if n.startswith(pre)]   # noqa: E731
+    return {"priority": (pick("priority:") or [""])[0], "type": (pick("type:") or [""])[0], "depts": pick("dept:")}
+
+
+def scope_view(rel: dict, msgs: list[dict]) -> dict:
+    """The release's issues by priority, with their labels and PR; his latest
+    validation of the scope and the numbers that moved since."""
+    v = rel["version"]
+    merged = {n for p in rel["prs"] if p["state"] == "MERGED" for n in p["issues"]}
+    building = {n for p in rel["prs"] if p["state"] == "OPEN" for n in p["issues"]}
+    rows = [{"number": i["number"], "title": i["title"], "url": i["url"], "state": i["state"], **issue_labels(i),
+             "pr": "merged" if i["number"] in merged else "open" if i["number"] in building else ""} for i in rel["issues"]]
+    rows.sort(key=lambda r: (r["state"] != "OPEN", PRIORITY.get(r["priority"], 9), r["number"]))
+    agreed = None
+    for m in msgs:
+        if m.get("scope") == v and m.get("answer") == "agree":
+            agreed = {"at": m["at"], "handled": m["handled"],
+                      "covers": [int(x) for x in m.get("covers", "").split(",") if x.strip().isdigit()]}
+    nums = {r["number"] for r in rows}
+    m = re.fullmatch(r"\d+\.\d+\.(\d+)", v)
+    return {"issues": rows, "agreed": agreed, "moved": sorted(nums ^ set(agreed["covers"])) if agreed else [],
+            "nature": ("patch" if m[1] != "0" else "minor") if m else ""}
+
+
+STATE_LABELS = {"pr:in-progress", "pr:ready-for-review"}   # an open PR's state (builder.md), stale once merged
+
+
+def standing_blockers(rv: dict) -> list[str]:
+    """The review's blockers not resolved by a later round nor accepted by him."""
+    ans = rv.get("answers") or {}
+    return [f["id"] for f in (rv.get("doc") or {}).get("findings") or []
+            if isinstance(f, dict) and f.get("severity") == "blocker" and f.get("status") != "resolved"
+            and (ans.get(f.get("id")) or {}).get("answer") != "accept"]
+
+
+def straight_view(rel: dict, stk: dict | None, rv: dict) -> dict:
+    """The mise au carré: what stands between the release and a clean merge
+    into main. Each check {id, level ok|info|warn|bad, label, nums, detail};
+    the ids are the straightener's (operating/prompts/straightener.md)."""
+    v, ms = rel["version"], (rel.get("milestone") or {}).get("title", "")
+    prs = rel["prs"]
+    merged = [p for p in prs if p["state"] == "MERGED"]
+    open_issues = [i for i in rel["issues"] if i["state"] == "OPEN"]
+    covered = {n for p in merged for n in p["issues"]}
+    checks = []
+    s = lambda n: "s" if n > 1 else ""   # noqa: E731
+
+    def add(cid, level, label, nums=(), detail=""):
+        checks.append({"id": cid, "level": level, "label": label, "nums": sorted(nums), "detail": detail})
+
+    vm = rel.get("vs_main") or {}
+    if vm.get("behind") is None:
+        add("rebase", "warn", "Écart avec main inconnu", detail=vm.get("error", ""))
+    elif vm["behind"]:
+        add("rebase", "bad", f"{vm['behind']} commit{s(vm['behind'])} de main absent{s(vm['behind'])} de la branche : à rebaser",
+            detail=f"{vm.get('ahead')} commits d'avance")
+    else:
+        add("rebase", "ok", "Rebasée sur main", detail=f"{vm.get('ahead')} commits d'avance, aucun de retard")
+    tm = rel.get("to_main")
+    if not tm:
+        add("merge_pr", "warn", "Pas encore de PR vers main")
+    else:
+        st = tm.get("merge_state") or ""
+        if tm.get("mergeable") == "CONFLICTING" or st == "DIRTY":
+            add("merge_pr_state", "bad", "PR vers main en conflit", [tm["number"]])
+        elif st in ("BEHIND", "BLOCKED", "UNSTABLE"):
+            add("merge_pr_state", "warn", {"BEHIND": "PR vers main en retard sur main", "BLOCKED": "PR vers main bloquée (checks ou revue requis)",
+                                           "UNSTABLE": "PR vers main : des checks échouent"}[st], [tm["number"]])
+        elif st in ("CLEAN", "HAS_HOOKS"):
+            add("merge_pr_state", "ok", "PR vers main fusionnable", [tm["number"]])
+        else:
+            add("merge_pr_state", "info", "Fusionnabilité pas encore calculée par GitHub", [tm["number"]])
+        blockers = standing_blockers(rv)
+        if not tm.get("draft"):
+            add("merge_pr_state", "ok", "PR vers main sortie du brouillon", [tm["number"]])
+        elif blockers or not rv.get("doc"):
+            add("merge_pr_state", "info", "PR vers main en brouillon", [tm["number"]],
+                f"elle le reste tant que la revue a {len(blockers)} bloquant{s(len(blockers))} ouvert{s(len(blockers))}" if blockers
+                else "elle le reste jusqu'à la revue de la release")
+        else:
+            add("merge_pr_state", "warn", "PR vers main en brouillon alors que la revue n'a plus de bloquant", [tm["number"]])
+        miss = [i["number"] for i in open_issues if i["number"] not in tm.get("closes", [])]
+        if miss:
+            add("merge_pr_closes", "bad", f"{len(miss)} issue{s(len(miss))} ne se fermer{'ont' if len(miss) > 1 else 'a'} pas au merge : "
+                f"la PR vers main ne {'les' if len(miss) > 1 else 'la'} clôt pas (Closes #N)", miss)
+        elif open_issues:
+            add("merge_pr_closes", "ok", f"Le merge fermera les {len(open_issues)} issues du milestone")
+        silent = [p["number"] for p in merged if p["number"] not in tm.get("mentions", [])]
+        if silent:
+            add("merge_pr_notes", "warn", f"Description de la PR vers main muette sur {len(silent)} PR{s(len(silent))} intégrée{s(len(silent))}", silent)
+        else:
+            add("merge_pr_notes", "ok", "Description de la PR vers main à jour des PRs intégrées")
+    uncov = [i["number"] for i in open_issues if i["number"] not in covered]
+    if uncov:
+        add("issues_covered", "warn", f"{len(uncov)} issue{s(len(uncov))} du milestone sans PR intégrée", uncov)
+    elif open_issues:
+        add("issues_covered", "ok", "Chaque issue ouverte a sa PR intégrée")
+    lab = {i["number"]: issue_labels(i) for i in rel["issues"]}
+    nodept = [n for n, l in lab.items() if len(l["depts"]) != 1]
+    notype = [n for n, l in lab.items() if not l["type"]]
+    noprio = [n for n, l in lab.items() if not l["priority"]]
+    if nodept:
+        add("issue_labels", "warn", f"{len(nodept)} issue{s(len(nodept))} sans un seul dept:*", nodept)
+    if notype:
+        add("issue_labels", "warn", f"{len(notype)} issue{s(len(notype))} sans type:*", notype)
+    if noprio:
+        add("issue_priority", "info", f"{len(noprio)} issue{s(len(noprio))} sans priority:* (à toi de la donner)", noprio)
+    if rel["issues"] and not (nodept or notype):
+        add("issue_labels", "ok", "Issues étiquetées (type, département)")
+    no_ms = [p["number"] for p in prs if p.get("milestone") != ms]
+    if ms and no_ms:
+        add("pr_milestone", "warn", f"{len(no_ms)} PR{s(len(no_ms))} sans le milestone {ms}", no_ms)
+    elif ms and prs:
+        add("pr_milestone", "ok", f"PRs au milestone {ms}")
+    stale = [p["number"] for p in merged if set(p.get("labels") or []) & STATE_LABELS]
+    if stale:
+        add("pr_state_labels", "warn", f"{len(stale)} PR{s(len(stale))} intégrée{s(len(stale))} garde{'nt' if len(stale) > 1 else ''} une étiquette d'état (pr:in-progress, pr:ready-for-review)", stale)
+    # An issue of another release's milestone: two releases claim the work. One
+    # without a milestone: often only cited (Refs #N), worth a look.
+    foreign = [(p["number"], n, f["milestone"]) for p in prs for n in p["issues"]
+               if (f := (rel.get("foreign") or {}).get(str(n))) and f["milestone"] != ms]
+    for other, level, label in ((True, "warn", "sur une issue d'un autre milestone"), (False, "info", "sur une issue sans milestone")):
+        xs = [x for x in foreign if bool(x[2]) == other]
+        if xs:
+            add("pr_foreign_issue", level, f"{len(xs)} PR{s(len(xs))} travaille{'nt' if len(xs) > 1 else ''} {label}",
+                {p for p, _, _ in xs}, " · ".join(f"#{p} → #{n}" + (f" ({m})" if m else "") for p, n, m in xs))
+    unlinked = [p["number"] for p in prs if not p["issues"]]
+    if unlinked:
+        add("pr_unlinked", "info", f"{len(unlinked)} PR{s(len(unlinked))} sans issue liée", unlinked)
+    head = rel.get("head") or ""
+    if not stk:
+        add("stack", "warn", "Pas de stack live pour cette release")
+    elif stk.get("status") == "building":
+        add("stack", "info", "Stack en déploiement", detail=stk.get("detail", ""))
+    elif stk.get("status") != "up":
+        add("stack", "bad", f"Stack {stk.get('status')}", detail=stk.get("detail", ""))
+    elif stk.get("deployed") and head.startswith(stk["deployed"]):
+        add("stack", "ok", f"Stack à jour ({stk['deployed']})")
+    else:
+        add("stack", "warn", "Stack en retard sur la branche", detail=f"déployée {stk.get('deployed') or '?'}, branche {head[:8]}")
+    rank = {"ok": 0, "info": 1, "warn": 2, "bad": 3}
+    return {"checks": checks, "doc": RS.read_doc(RS.STRAIGHTEN, v, "done"),
+            "level": max((c["level"] for c in checks), key=rank.get, default="ok"),
+            "open": sum(1 for c in checks if c["level"] in ("warn", "bad"))} | step_files(RS.STRAIGHTEN, v)
+
+
+# His statement that the release notes cover the commits since their last edit
+# (those that change nothing for writers), from the Livraison tab:
+# {<version>: {prs: [n], shas: [sha], at}}, cumulative. A commit counts as
+# covered by its PR number (a rebase keeps it) or its sha.
+NOTES_OK = HOME / "operating/release-notes-ok.json"
+NOTES_OK_LOCK = threading.Lock()
+
+
+def notes_ok_load() -> dict:
+    try:
+        return json.loads(read(NOTES_OK)).get("releases", {})
+    except (ValueError, AttributeError):
+        return {}
+
+
+def notes_left(rel: dict) -> list[dict]:
+    """The commits since the notes' last edit he hasn't said they cover."""
+    ok = notes_ok_load().get(rel["version"], {})
+    return [c for c in ((rel.get("ship_facts") or {}).get("notes") or {}).get("after") or []
+            if c["pr"] not in (ok.get("prs") or []) and c["sha"] not in (ok.get("shas") or [])]
+
+
+def ship_view(rel: dict, views: dict, running: set) -> dict:
+    """The Livraison tab: every condition of his merge into main, each a check
+    {id, level ok|warn|bad, label, detail, step, nums}; `ready` when all are ok
+    (the merge button, re-checked by /api/ship/merge). Once merged: the images
+    the release waits for before it counts as shipped."""
+    v, tm, f = rel["version"], rel.get("to_main"), rel.get("ship_facts") or {}
+    checks = []
+    s = lambda n: "s" if n > 1 else ""   # noqa: E731
+
+    def add(cid, level, label, detail="", step="", nums=()):
+        checks.append({"id": cid, "level": level, "label": label, "detail": detail, "step": step, "nums": sorted(nums)})
+
+    if rel.get("merged_main"):
+        if rel.get("images_error"):
+            add("images", "warn", "Images sur GHCR illisibles", f"{rel['images_error']} · une fois : `{PACKAGES_SCOPE_FIX}`")
+        for pkg, ok in (rel.get("images") or {}).items():
+            add("images", "ok" if ok else "warn", f"ghcr.io/{REPO.split('/', 1)[0]}/{pkg}:v{v} " + ("publiée" if ok else "pas encore publiée"),
+                f"https://github.com/{REPO}/pkgs/container/{pkg}")
+        return {"checks": checks, "ready": False, "head": rel["head"], "notes_left": []}
+
+    P, G, R, X = views["scope"], views["grill"], views["review"], views["straight"]
+    moved = P.get("moved") or []
+    if not P.get("agreed"):
+        add("scope", "warn", "Cadrage à valider", step="scope")
+    elif moved:
+        add("scope", "warn", f"Cadrage : {len(moved)} changement{s(len(moved))} depuis ta validation", step="scope", nums=moved)
+    else:
+        add("scope", "ok", f"Cadrage validé ({len(P['agreed']['covers'])} issues)", step="scope")
+    gate = G.get("gate") or {}
+    add("grill", "ok" if gate.get("open") else "warn",
+        ("Grill levé" if gate.get("waived") else "Grill passé") if gate.get("open") else f"Grill : {gate.get('reason') or 'à faire'}", step="grill")
+    merged = sum(1 for p in rel["prs"] if p["state"] == "MERGED")
+    if R.get("integrated"):
+        add("build", "ok", f"Construction : {merged}/{len(rel['prs'])} PRs intégrées", step="build")
+    else:
+        add("build", "warn", f"Construction : {len(R.get('open_prs') or [])} PR ouverte(s), {len(R.get('todo') or [])} issue(s) sans PR",
+            step="build", nums=(R.get("open_prs") or []) + (R.get("todo") or []))
+    blockers, doc = standing_blockers(R), R.get("doc")
+    if f"release-review-{v}" in running or R.get("requested") is not None:
+        add("review", "warn", "Revue en cours", step="review")
+    elif not doc:
+        add("review", "warn", "Revue pas encore faite", step="review")
+    elif blockers or doc.get("verdict") == "rethink":
+        add("review", "bad", f"Revue : {len(blockers)} bloquant{s(len(blockers))}" if blockers else "Revue : à repenser", step="review")
+    else:
+        add("review", "ok", "Revue sans bloquant" + (" (la branche a bougé depuis)" if R.get("stale") else ""), step="review")
+    if f"straighten-{v}" in running or X.get("requested") is not None:
+        add("straight", "warn", "Mise au carré en cours", step="straight")
+    elif X.get("open"):
+        add("straight", "bad" if X.get("level") == "bad" else "warn", f"Mise au carré : {X['open']} point{s(X['open'])} à reprendre", step="straight")
+    else:
+        add("straight", "ok", "Mise au carré en ordre", step="straight")
+    if not tm:
+        add("to_main", "warn", "Pas encore de PR vers main", "la mise au carré la crée", step="straight")
+    elif tm.get("draft"):
+        add("to_main", "warn", f"PR vers main #{tm['number']} en brouillon", step="straight")
+    elif tm.get("merge_state") not in ("CLEAN", "HAS_HOOKS"):
+        add("to_main", "warn", f"PR vers main #{tm['number']} pas fusionnable ({(tm.get('merge_state') or 'pas encore calculé').lower()})", step="straight")
+    else:
+        add("to_main", "ok", f"PR vers main #{tm['number']} fusionnable")
+
+    L = f.get("ledger") or {}
+    redo = "`make ci` sur le dernier commit de la branche, puis un commit du seul ledger (la ligne que le run y écrit)"
+    if not L or L.get("error"):
+        add("ledger", "warn", "Ledger illisible", L.get("error", "pas de tête de branche"))
+    elif not (L["only_ledger"] and L["row"]):
+        add("ledger", "warn", f"Le dernier commit de la branche n'ajoute pas de ligne au ledger ({METRICS_LEDGER})", redo)
+    elif not L["run"]:
+        add("ledger", "warn", f"Ligne « {L['row']} » au ledger, mais aucun `make ci` complet trouvé sur {L['parent'][:8]}",
+            f"le commit d'avant le ledger : pas de logs/ci/runs/{L['parent'][:8]}….full dans les worktrees de {C['INKLYNE_DIR']}. "
+            "Lance `make ci` sur ce commit depuis l'un d'eux, ou refais le run et le commit du ledger sur la tête")
+    elif L["run"]["result"] != "green":
+        add("ledger", "bad", f"`make ci` rouge sur {L['parent'][:8]} ({L['run']['failed'] or '?'} échec(s), {L['run']['date']})", redo)
+    elif L["run"]["dirty"]:
+        add("ledger", "bad", f"`make ci` vert sur {L['parent'][:8]}, mais l'arbre était modifié", redo)
+    else:
+        add("ledger", "ok", f"Ligne « {L['row']} » au ledger sur un `make ci` vert ({L['parent'][:8]}, {L['run']['date'][:16].replace('T', ' ')} UTC)",
+            f"worktree {L['run']['tree']}")
+
+    N, left = f.get("notes") or {}, notes_left(rel)
+    if not N or N.get("error"):
+        add("notes", "warn", "Release notes illisibles", N.get("error", "pas de tête de branche"))
+    elif N["missing"]:
+        add("notes", "bad", f"Release notes absentes : {', '.join(N['missing'])}", f"{NOTES_DIR}/, skill /release-notes")
+    elif left:
+        add("notes", "warn", f"Release notes plus anciennes que {len(left)} changement{s(len(left))}",
+            f"dernière édition des notes : {N['last'][:8]} ; les changements depuis, hors docs :", nums=[c["pr"] for c in left if c["pr"]])
+    else:
+        add("notes", "ok", "Release notes à jour de la branche"
+            + (f" ({len(N['after'])} changement{s(len(N['after']))} couvert{s(len(N['after']))} selon toi)" if N["after"] else ""))
+    return {"checks": checks, "ready": all(c["level"] == "ok" for c in checks), "head": rel["head"],
+            "notes_left": [{"sha": c["sha"], "pr": c["pr"], "subject": c["subject"]} for c in left]}
+
+
+def release_view(rel: dict, msgs: list[dict], stks: list[dict], running: set = frozenset()) -> dict:
+    """One release as the page shows it: GitHub's data and each step's view.
+    `running`: the roles of the running sessions (a step in progress)."""
+    rv = review_view(rel, msgs)
+    stk = next((s for s in stks if s.get("branch") == rel["branch"]), None)
+    views = {"scope": scope_view(rel, msgs), "grill": grill_view(rel, msgs), "review": rv, "straight": straight_view(rel, stk, rv)}
+    return rel | {"summary": relsum_view(rel), "priority": relprio_view(rel), **views, "ship": ship_view(rel, views, running)}
+
+
 # ---------------------------------------------------------------- state + push
 
 def watched_signature(include_events: bool) -> str:
@@ -945,7 +1493,7 @@ def watched_signature(include_events: bool) -> str:
              RUNTIME / "drive/state.json", RUNTIME / "drive/verdict.json"]
     dirs = [INBOX, INBOX / "processed", OUTBOX, OUTBOX / "sent", MAIL, SESSIONS, LOG / "proposals",
             LOG / "daily", LOG / "weekly", HOME / "memory/journal", BRIEFS, HOME / "bridge/review", CONVERSATIONS, SUMMARIES,
-            RS.GRILLS, RS.REVIEWS]
+            RS.GRILLS, RS.REVIEWS, RS.STRAIGHTEN]
     dirs += list((RUNTIME / "stacks").glob("*")) + list(INBOX.glob("to-*")) + [TELL] + list(TELL.glob("*"))
     if include_events:
         dirs.append(LOG / "events")
@@ -1023,9 +1571,7 @@ def build_state() -> dict:
         "models": MODELS, "efforts": EFFORTS,
         "roster": roster(), "signals": signals(CACHE["gh"], sess, ev, asks, stks, q),
         "running_roles": [s["role"] for s in running], "asks": asks, "verdicts": verdicts, "proposals": proposals(msgs),
-        "releases": [r | {"summary": relsum_view(r), "grill": grill_view(r, msgs), "review": review_view(r, msgs)}
-                     for r in CACHE["gh"] or []]
-                    if CACHE["gh"] is not None else None,
+        "releases": [release_view(r, msgs, stks, {s["role"] for s in running}) for r in CACHE["gh"] or []] if CACHE["gh"] is not None else None,
         "gh_at": CACHE["gh_at"] and iso(CACHE["gh_at"]), "gh_error": CACHE["gh_error"],
         "roadmap": CACHE["roadmap"], "roadmap_error": CACHE["roadmap_error"],
         "stacks": stks,
@@ -1427,7 +1973,7 @@ def act(path: str, d: dict) -> dict:
         labels = {"week": {"burn": "on consomme la semaine (plus de rythme hebdo, arrêt à 99 %)",
                            "frugal": "économe : pas de drive, seulement répondre",
                            "normal": "rythme normal"},
-                  "five_hour": {"burn": "on consomme la fenêtre (plus de réserve en heures de travail)",
+                  "five_hour": {"burn": "on consomme la fenêtre",
                                 "frugal": "on garde la fenêtre",
                                 "normal": "règles normales"}}
         doc, lines, now = {}, [], datetime.now(PARIS)
@@ -1494,26 +2040,115 @@ def act(path: str, d: dict) -> dict:
             threading.Thread(target=relsum_generate, args=(version,), daemon=True).start()
         return {"ok": True}
 
-    if path in ("/api/grill", "/api/review"):
-        # A new grill series or review round: a request file (his note) that the
-        # next tick's bin/grill or bin/release-review turns into a session; the
-        # page acts on nothing.
+    if path == "/api/release-priority":
+        # The Director's one-line direction for a release; empty clears it.
+        version = one_line(d.get("version"), 40)
+        if not any(r["version"] == version for r in CACHE["gh"] or []):
+            raise ValueError("release inconnue")
+        text = one_line(d.get("text"), RELPRIO_MAX + 1)
+        if len(text) > RELPRIO_MAX:
+            raise ValueError(f"priorité trop longue ({RELPRIO_MAX} caractères au plus)")
+        relprio_save(version, text)
+        STATE.bump()
+        return {"ok": True, "priority": relprio_view({"version": version})}
+
+    if path in ("/api/grill", "/api/review", "/api/straighten"):
+        # A new grill series, review round or mise au carré: a request file (his
+        # note) that the next tick's bin/grill, bin/release-review or
+        # bin/straighten turns into a session once a chantier is free; the page
+        # acts on nothing.
         version = one_line(d.get("version"), 40)
         rel = next((r for r in CACHE["gh"] or [] if r["version"] == version), None)
         if not rel:
             raise ValueError("release inconnue")
-        grill = path == "/api/grill"
-        folder, role = (RS.GRILLS, f"grill-{version}") if grill else (RS.REVIEWS, f"release-review-{version}")
+        folder, role = {"/api/grill": (RS.GRILLS, f"grill-{version}"), "/api/review": (RS.REVIEWS, f"release-review-{version}"),
+                        "/api/straighten": (RS.STRAIGHTEN, f"straighten-{version}")}[path]
         if any(s["role"] == role and s["status"] == "running" for s in sessions()):
-            raise ValueError("déjà en préparation")
-        if not grill and not review_view(rel, [])["integrated"]:
+            raise ValueError("déjà en cours")
+        if path == "/api/review" and not review_view(rel, [])["integrated"]:
             raise ValueError("la release n'est pas entièrement intégrée (PRs ouvertes ou issues sans PR)")
         folder.mkdir(parents=True, exist_ok=True)
         (folder / f"{version}.failed").unlink(missing_ok=True)
+        if path == "/api/straighten":   # what he saw: the straightener's starting point
+            checks = release_view(rel, messages(), stacks())["straight"]["checks"]
+            (folder / f"{version}.checks.json").write_text(json.dumps(checks, ensure_ascii=False))
         (folder / f"{version}.request").write_text(clean(d.get("note"), 2000) + "\n")
         wake()
         STATE.bump()
         return {"ok": True}
+
+    if path == "/api/ship/notes-ok":
+        # He says the release notes cover the commits since their last edit:
+        # those he saw (recomputed here, never the page's list), kept by PR
+        # number and sha. A direct write, like the release priority.
+        version = one_line(d.get("version"), 40)
+        rel = next((r for r in CACHE["gh"] or [] if r["version"] == version), None)
+        if not rel:
+            raise ValueError("release inconnue")
+        left = notes_left(rel)
+        if not left:
+            raise ValueError("rien à valider : les notes sont à jour")
+        with NOTES_OK_LOCK:
+            cur = notes_ok_load()
+            e = cur.get(version, {})
+            cur[version] = {"prs": sorted(set(e.get("prs") or []) | {c["pr"] for c in left if c["pr"]}),
+                            "shas": sorted(set(e.get("shas") or []) | {c["sha"] for c in left}), "at": now_iso()}
+            tmp = NOTES_OK.with_suffix(".part")
+            tmp.write_text(json.dumps({"releases": cur}, ensure_ascii=False, indent=1) + "\n")
+            os.replace(tmp, NOTES_OK)
+        STATE.bump()
+        return {"ok": True}
+
+    if path == "/api/ship/merge":
+        # His merge of the release into main, from the Livraison tab: a merge
+        # commit (L5 *Git flow*), only when every check of the tab is green on
+        # GitHub's state read now, and on the head he saw. The other exception
+        # to « the page never acts », with PAUSE; the governor gets the trace.
+        version, seen = one_line(d.get("version"), 40), one_line(d.get("head"), 40)
+        with GH_LOCK:   # a read in flight finishes first
+            pass
+        refresh_gh()
+        if CACHE["gh_error"]:
+            raise ValueError(f"GitHub ne répond pas : {CACHE['gh_error']}")
+        rel = next((r for r in CACHE["gh"] or [] if r["version"] == version), None)
+        if not rel or not rel.get("to_main"):
+            raise ValueError("release inconnue ou sans PR vers main")
+        if not seen or rel["head"] != seen:
+            raise ValueError(f"la branche a bougé ({rel['head'][:8]}) depuis ton écran : relis la Livraison")
+        running = {s["role"] for s in sessions() if s["status"] == "running"}
+        sv = release_view(rel, messages(), stacks(), running)["ship"]
+        if not sv["ready"]:
+            raise ValueError("pas tout vert : " + " ; ".join(c["label"] for c in sv["checks"] if c["level"] != "ok"))
+        tm = rel["to_main"]
+        out = subprocess.run(["gh", "pr", "merge", str(tm["number"]), "-R", REPO, "--merge", "--match-head-commit", rel["head"]],
+                             capture_output=True, text=True, timeout=120, cwd=HOME)
+        if out.returncode != 0:
+            raise ValueError(f"GitHub refuse le merge : {(out.stderr or out.stdout).strip()[:300]}")
+        write_inbox({"release": version, "thread": f"release-{version}", "channel": "console"},
+                    f"Release {version} mergée dans main depuis la console (#{tm['number']}, merge commit, tête {rel['head'][:8]}). "
+                    f"Elle sera livrée quand les images v{version} seront sur GHCR (`make deploy` depuis main).")
+        threading.Thread(target=refresh_gh, daemon=True).start()
+        return {"ok": True}
+
+    if path == "/api/scope/agree":
+        # He validates the release's scope (cadrage): the issues of its
+        # milestone as he saw them, in the cadrage's conversation, where the
+        # governor takes it as the agreed scope (governor.md *Planning a release*).
+        version = one_line(d.get("version"), 40)
+        rel = next((r for r in CACHE["gh"] or [] if r["version"] == version), None)
+        if not rel:
+            raise ValueError("release inconnue")
+        nums = sorted(i["number"] for i in rel["issues"])
+        if not nums:
+            raise ValueError("le milestone n'a pas d'issue")
+        note = clean(d.get("note"), 3000)
+        th = str(d.get("thread") or "")
+        if not re.fullmatch(rf"scope-{re.escape(version)}(-\d{{8}}-\d{{6}})?", th):
+            th = f"scope-{version}"
+        body = f"Cadrage de la release {version} validé : {len(nums)} issues ({', '.join(f'#{n}' for n in nums)})." \
+            + (f"\n\nNote : {note}" if note else "")
+        return {"id": write_inbox({"scope": version, "answer": "agree", "covers": ",".join(map(str, nums)),
+                                   "release": version, "thread": th, "channel": "console"}, body)}
 
     if path == "/api/grill/answer":
         # His answer to one grill question, in the grill's own conversation: the
@@ -1616,6 +2251,15 @@ def act(path: str, d: dict) -> dict:
 
     if path == "/api/refresh":
         threading.Thread(target=refresh_gh, daemon=True).start()
+        return {"ok": True}
+
+    if path == "/api/quota/refresh":
+        # « Actualiser » in État: re-read the quota now, past the cache (another
+        # account, a window that just reset).
+        try:
+            refresh_pace(force=True)
+        finally:
+            STATE.bump()
         return {"ok": True}
 
     raise KeyError(path)

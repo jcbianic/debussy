@@ -18,7 +18,6 @@ review-<x.y.z>), applied by the governor; a later round reads it and the
 commits since the reviewed head.
 """
 import json
-import subprocess
 import sys
 from pathlib import Path
 
@@ -29,31 +28,11 @@ import release_steps as RS   # noqa: E402
 C = RS.conf("INKLYNE_REPO", "INKLYNE_DIR")
 
 
-def git(*args, cwd=None) -> str:
-    out = subprocess.run(["git", "-C", str(cwd or C["INKLYNE_DIR"]), *args], capture_output=True, text=True)
-    if out.returncode != 0:
-        raise RuntimeError(f"git {' '.join(args)}: {out.stderr.strip()[:300]}")
-    return out.stdout.strip()
-
-
-def worktree(version: str) -> tuple[Path, str]:
-    """The reviewer's worktree, detached at the release branch's head."""
-    branch = f"release/{version}"
-    git("fetch", "-q", "origin", "main", branch)
-    head = git("rev-parse", f"origin/{branch}")
-    wt = Path(C["INKLYNE_DIR"]) / ".claude/worktrees" / f"release-review-{version}"
-    if wt.is_dir():
-        git("checkout", "-q", "--detach", head, cwd=wt)
-    else:
-        git("worktree", "add", "-q", "--detach", str(wt), head)
-    return wt, head
-
-
 def start(version: str) -> str:
     req = RS.REVIEWS / f"{version}.request"
     note = req.read_text().strip() if req.exists() else ""
     try:
-        wt, head = worktree(version)
+        wt, head = RS.worktree(C["INKLYNE_DIR"], version, f"release-review-{version}")
     except RuntimeError as e:
         (RS.REVIEWS / f"{version}.failed").write_text(str(e)[:500] + "\n")
         req.unlink(missing_ok=True)
@@ -87,7 +66,7 @@ def start(version: str) -> str:
             lines += ["\n## The review's conversation (his triage, the governor's replies)\n", talk]
     return RS.spawn(RS.REVIEWS, version, f"release-review-{version}", "\n".join(lines) + "\n",
                     ["--item", f"review-{version}", "--release", version, "--dept", "qa", "--cwd", str(wt),
-                     "--model", "slow", "--effort", "high", "--budget", "5"])
+                     "--budget", "5"])
 
 
 def main(argv: list[str]) -> int:
