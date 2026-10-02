@@ -6,6 +6,7 @@ bridge/outbox/*
 !bridge/inbox/.gitkeep
 !bridge/outbox/.gitkeep
 operating/PAUSE
+operating/DISCORD_OFF
 operating/budget.json
 operating/ledger/*.jsonl
 runtime/

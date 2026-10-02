@@ -45,13 +45,16 @@ channel plugin). State lives in
    `bridge/inbox/to-<id>/` (`to:` of the roster, the governor by default, or
    `committee`). A message without `thread:` joins that agent's current
    conversation; one starting with `/new` (Discord) opens a new one, and alone
-   it only opens it (a confirmation is posted).
+   it only opens it (a confirmation is posted). A message written on Discord
+   (`via: discord`) removes `operating/DISCORD_OFF`: he is back there.
 2b. Flush `bridge/outbox/*.md`, oldest first by mtime, then move them to
    `outbox/sent/`: each reply is first stamped with its conversation (an ops
    post without one joins the governor's current chat) and the `session:`,
    `model:` and `context:` of the turn that wrote it; `channel: console` replies
-   are only filed, the others go to Discord with the model as a footer. This
-   still happens while paused.
+   are only filed, the others go to Discord with the model as a footer, unless
+   `operating/DISCORD_OFF` exists (console switch *Couper Discord*): then every
+   reply is only filed, and direct `bin/notify` posts (stacks, hard-stop) only
+   go to `runtime/logs/notify.log`. This still happens while paused.
 3. `operating/PAUSE` present → stop here.
 4. Pacing on the real quota (`bin/usage check`): weekly quota ≥ `WEEKLY_HARD_PCT`
    → write `PAUSE` and alert. 5-hour window ≥ `FIVE_HOUR_HOLD_PCT` → hold until it
@@ -330,6 +333,10 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
 - **Améliorations**: weekly improvement proposals (Go / Pas maintenant /
   Recadrer / Fermer).
 - **Conversation**: the governor's main chat, the same as Discord (see below).
+  *Couper Discord* (also in État) writes `operating/DISCORD_OFF`: nothing is
+  posted to Discord any more, the replies stay in the console (driving the
+  Guildery from the console at night). *Rallumer Discord*, or any message he
+  writes on Discord, turns it back on. Posts filed meanwhile are not replayed.
 - **Activité**: running and recent sessions with cost, the event log, tick.log.
 - **Écrire à une session** (Director 2026-10-02): every Guildery session that is
   not a conversation turn has a box, live (Usine, card drawers, department
@@ -360,7 +367,8 @@ message (`via: console`, plus `ask:`/`answer:`, `pr:`/`verdict:`,
 or `release:` in the
 frontmatter) and wakes the tick; the
 governor applies it with a trace (`governor.md` § *Answers from the console*).
-The only direct write is `operating/PAUSE` (the kill-switch). Updates are pushed
+The only direct writes are `operating/PAUSE` (the kill-switch) and
+`operating/DISCORD_OFF` (*Couper Discord*). Updates are pushed
 (server-sent events) a second or two after any file changes, only when the state
 itself changed (the clock aside); the page patches itself in place, so scroll,
 focus, selection and a playing video survive a push. `?once` loads once
@@ -525,6 +533,7 @@ bin/guildery logs 575b
 bin/guildery send governor "reprioritize: …"
 echo "…" > bridge/inbox/$(date +%Y%m%dT%H%M%S)-director.md   # talk to the governor
 touch operating/PAUSE                      # kill-switch;  rm to resume
+touch operating/DISCORD_OFF                # nothing posted to Discord;  rm to turn it back on
 tail -f runtime/logs/tick.log
 systemctl --user list-timers guildery-tick.timer
 ```

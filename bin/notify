@@ -44,6 +44,12 @@ mentions=$(jq -nc --arg d "$director" --arg r "$reply_to" \
   '{parse: []} + (if $d == "" then {} else {users: [$d]} end)
    + (if $d != "" and $r != "" then {replied_user: true} else {} end)')
 
+# Discord off (DISCORD_OFF_FILE, console switch): the post is only logged.
+if [ -f "${DISCORD_OFF_FILE:-}" ]; then
+  echo "$(date -Iseconds) [notify:discord-off] ${msg:0:200}" >> "$LOGS/notify.log"
+  exit 0
+fi
+
 # Scoped to this process: sessions must not inherit the bot token.
 if [ -f "${DISCORD_BOT_ENV:-}" ]; then . "$DISCORD_BOT_ENV"; fi
 

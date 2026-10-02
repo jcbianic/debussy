@@ -96,6 +96,11 @@ ids=" $(jq -r '[.departments[].id] | join(" ")' "$roster" 2>/dev/null) committee
 for f in "$INBOX"/*.md; do
   [ -e "$f" ] || continue
   to=$(fm "$f" to | tr -d "\"'@"); case $ids in *" $to "*) ;; *) to=governor ;; esac
+  # He wrote on Discord: he's back there, so Discord goes back on (his replies
+  # would otherwise only reach the console).
+  if [ -f "$DISCORD_OFF_FILE" ] && [ "$(fm "$f" via)" = discord ]; then
+    rm -f "$DISCORD_OFF_FILE" && log "discord back on: the Director wrote there"
+  fi
   if [ "$to" != committee ] && [ -z "$(fm "$f" thread)" ]; then
     text=$(body "$f" | sed '/./,$!d' | sed -E '1s/^@[A-Za-z]+[[:space:]]+//')
     if [[ $text =~ ^/new([[:space:]]|$) ]]; then
@@ -132,9 +137,10 @@ while read -r f; do
   fi
   journal_summary "$f"
   [ -n "$th" ] || fm_add "$f" thread "$("$here/conversation" --current dept-governor)"
-  # A reply in a private console thread (card, department, committee) stays in
-  # the console: it is "sent" once filed, never posted to Discord.
+  # A reply in a private console thread (card, department, committee), or any
+  # reply while Discord is off, stays in the console: "sent" once filed.
   if grep -qm1 '^channel:[[:space:]]*console' "$f"; then mv "$f" "$OUTBOX/sent/" && log "filed $(basename "$f") (console thread)"; continue; fi
+  if [ -f "$DISCORD_OFF_FILE" ]; then mv "$f" "$OUTBOX/sent/" && log "filed $(basename "$f") (discord off)"; continue; fi
   "$here/notify" < "$f" && mv "$f" "$OUTBOX/sent/" && log "sent $(basename "$f")"
 done
 

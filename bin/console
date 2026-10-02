@@ -20,9 +20,9 @@ conversation, activity (sessions, event log) and the journals.
 The page never acts. Every answer (a message, an ask answer, a verdict on a PR,
 a reply to a proposal) is written to bridge/inbox/ like a Discord message, and
 the governor applies it with a trace (Mauricio's rule: an answer is recorded,
-then applied). The exceptions: PAUSE, the kill-switch, which is the file; his
-merge of a release into main from the Livraison tab, done by the page once
-every check is green, the trace in the release's conversation.
+then applied). The exceptions: PAUSE, the kill-switch, and DISCORD_OFF, which
+are files; his merge of a release into main from the Livraison tab, done by the
+page once every check is green, the trace in the release's conversation.
 
 Updates are pushed (server-sent events) as soon as the state changes; `?once`
 loads once without the live connection (headless screenshots). Off loopback the
@@ -67,7 +67,7 @@ def conf(*names: str) -> dict:
 
 C = conf("INKLYNE_REPO", "INKLYNE_DIR", "RELEASE_BRANCH", "STACK_BIND", "STACK_HOST", "STACK_PORTAL_PORT",
          "CONSOLE_BIND", "CONSOLE_PORT", "DRIVE_MAX_WORKERS", "WEEKLY_HARD_PCT", "PR_MAX_TOTAL_LOC",
-         "MODEL_scout", "MODEL_default", "MODEL_slow", "CONTEXT_WARN_PCT")
+         "MODEL_scout", "MODEL_default", "MODEL_slow", "CONTEXT_WARN_PCT", "DISCORD_OFF_FILE")
 REPO = C["INKLYNE_REPO"]
 RUNTIME = HOME / "runtime"
 INBOX, OUTBOX = HOME / "bridge/inbox", HOME / "bridge/outbox"
@@ -80,6 +80,7 @@ EFFORTS = ("low", "medium", "high", "xhigh", "max")
 SESSIONS = RUNTIME / "sessions"
 TELL = RUNTIME / "tell"   # the Director's messages to a running session (bin/guildery tell)
 PAUSE = HOME / "operating/PAUSE"
+DISCORD_OFF = Path(C["DISCORD_OFF_FILE"])   # nothing posted to Discord while it exists (bin/notify, bin/tick)
 BUDGET = HOME / "operating/budget.json"   # read by guildery.conf: the same numbers for every script
 LOG = HOME / "memory/log"
 PAGE = HOME / "bridge/console/index.html"
@@ -1489,7 +1490,7 @@ def release_view(rel: dict, msgs: list[dict], stks: list[dict], running: set = f
 
 def watched_signature(include_events: bool) -> str:
     h = hashlib.sha1()
-    paths = [HOME / "bridge/asks.md", PAUSE, BUDGET, RUNTIME / "usage.json", RUNTIME / "logs/tick.log",
+    paths = [HOME / "bridge/asks.md", PAUSE, DISCORD_OFF, BUDGET, RUNTIME / "usage.json", RUNTIME / "logs/tick.log",
              RUNTIME / "drive/state.json", RUNTIME / "drive/verdict.json"]
     dirs = [INBOX, INBOX / "processed", OUTBOX, OUTBOX / "sent", MAIL, SESSIONS, LOG / "proposals",
             LOG / "daily", LOG / "weekly", HOME / "memory/journal", BRIEFS, HOME / "bridge/review", CONVERSATIONS, SUMMARIES,
@@ -1548,6 +1549,7 @@ def build_state() -> dict:
     return {
         "now": now_iso(), "release_branch": C["RELEASE_BRANCH"], "repo": REPO,
         "paused": {"on": PAUSE.exists(), "text": read(PAUSE).strip()[:300]},
+        "discord_off": {"on": DISCORD_OFF.exists(), "text": read(DISCORD_OFF).strip()[:300]},
         "budget": budget(), "quota": q, "max_workers": live["DRIVE_MAX_WORKERS"], "weekly_hard_pct": live["WEEKLY_HARD_PCT"],
         "running": running, "sessions": [s for s in sess if s["status"] != "running"][:40],
         "ledger": ledger(sess),
@@ -1948,6 +1950,15 @@ def act(path: str, d: dict) -> dict:
             wake()
         STATE.bump()
         return {"paused": PAUSE.exists()}
+
+    if path == "/api/discord":
+        # Like PAUSE, a switch the loop reads: off, replies stay in the console.
+        if d.get("off"):
+            DISCORD_OFF.write_text(f"discord off by Director via console {now_iso()}\n")
+        else:
+            DISCORD_OFF.unlink(missing_ok=True)
+        STATE.bump()
+        return {"discord_off": DISCORD_OFF.exists()}
 
     if path == "/api/committee":
         ids = [r["id"] for r in roster() if r["id"] != "governor"]   # it gets the actions, it doesn't sit

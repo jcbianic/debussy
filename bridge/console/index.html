@@ -655,6 +655,8 @@ function statePanel() {
       <button class="small" title="chantiers en cours, plafond du drive" onclick="stateOpen=false;go('factory')">voir l'Usine</button></b></div>
     <div class="sp-row"><span>Coût aujourd'hui</span><b>${usd(S.cost_today)}</b></div>
     <div class="sp-row"><span>Connexion</span><b class="${live ? "" : "stale"}">${live ? "en direct" : "hors ligne"} · ${hm(S.now)}</b></div>
+    <div class="sp-row"><span>Discord</span><b class="${S.discord_off.on ? "wait" : "ok"}">${S.discord_off.on ? "coupé" : "actif"}
+      <button class="small" onclick="toggleDiscord()">${S.discord_off.on ? "Rallumer" : "Couper"}</button></b></div>
     <div class="sp-h">Quota</div>
     <div class="meters">${meter("semaine", w.utilization, wTitle, allowed)}${meter("5 h", f.utilization, fTitle)}</div>
     <div class="sp-note">${allowed != null ? `Permis à ce stade de la semaine : ${allowed} % (repère sur la jauge). ` : ""}${w.resets_at ? `Semaine remise à zéro ${dayhm(w.resets_at)}. ` : ""}${f.resets_at ? `Fenêtre de 5 h remise à zéro ${dayhm(f.resets_at)}.` : w.resets_at ? "Fenêtre de 5 h pas encore entamée." : ""}</div>
@@ -679,6 +681,9 @@ function togglePause() {
   if (on && !confirm("Mettre la Guildery en pause ? Rien de nouveau ne démarre (les sessions en cours continuent).")) return;
   send("pause", "/api/pause", {on});
 }
+// Discord off: the replies stay in the console (bin/notify, bin/tick). Writing
+// on Discord turns it back on.
+function toggleDiscord() { send("discord", "/api/discord", {off: !S.discord_off.on}); }
 function go(k) { tab = k; location.hash = k; if (k === "chat") markChatSeen(); render(); window.scrollTo(0, 0); }
 
 // ------------------------------------------------------------- releases
@@ -1404,8 +1409,12 @@ function renderImprovements() {
 // The governor's main chat: the same conversations as Discord.
 const subjectOf = id => id.replace(/-\d{8}-\d{6}$/, "");
 function renderChat() {
+  const off = S.discord_off.on;
   return `<div class="panel convo">${convPanel("dept-governor", {placeholder: "Écris au gouverneur (Ctrl+Entrée pour envoyer). PAUSE et RESUME passent par le bouton en haut."})}</div>
-    <p class="small muted">Discord et la console partagent ces conversations : les réponses partent aussi sur Discord (écris <code>/new</code> sur Discord pour en ouvrir une). Les discussions privées (${ico("chat")} sur une carte, un département) restent dans la console.</p>`;
+    <p class="small muted">${off
+      ? `<b>Discord coupé</b> : les réponses restent dans la console, rien n'est posté sur Discord (un message que tu y écris le rallume). <button class="small" onclick="toggleDiscord()">Rallumer Discord</button>`
+      : `Discord et la console partagent ces conversations : les réponses partent aussi sur Discord (écris <code>/new</code> sur Discord pour en ouvrir une). <button class="small" title="La nuit, quand tu pilotes depuis la console : plus rien n'est posté sur Discord" onclick="toggleDiscord()">Couper Discord</button>`}
+      Les discussions privées (${ico("chat")} sur une carte, un département) restent dans la console.</p>`;
 }
 
 // ------------------------------------------------------------- activity
