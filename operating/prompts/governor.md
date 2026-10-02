@@ -97,12 +97,15 @@ tabs of its card in the console (`#releases/<x.y.z>/<step>`): *Cadrage*
 (above), *Grill*, *Construction* (drive), *Revue*, *Mise au carré*,
 *Livraison* (his merge). Grill, review and mise au carré are sessions he
 starts; each is a chantier and counts against the drive's cap like a builder:
-- **Grill, at the beginning** (tab *Grill*, `bin/grill`): a griller
-  session lays out the scope and how the Guildery approaches it, then puts it
-  to him as questions; his answers come to you as `grill:` messages (*Answers
-  from the console*). **Nothing is built on a release before its grill
-  passes**: every high-stakes question has an answer that settles it (not
-  `later` or `dig`) and you have handled it. `bin/build` refuses otherwise
+- **Grill, at the beginning** (tab *Grill*, `bin/grill`): Product's griller
+  session lays out the scope and how the Guildery approaches it, consulting
+  the other departments, then puts it to him as questions; his answers go to
+  Product, which applies them (`department.md` *Grill*), not to you. Product
+  sends you what changes for a builder already on an issue (`[@product] grill
+  <x.y.z> <qid> : …`): relay it with `bin/guildery tell`. **Nothing is built
+  on a release before its grill passes**: every high-stakes question has an
+  answer that settles it (not `later` or `dig`) and Product has handled it.
+  `bin/build` refuses otherwise
   (`bin/grill gate <x.y.z>` says why); never work around it (no `bin/guildery
   spawn build-…` by hand). Fixes on PRs that already exist (a builder
   resumed for review blockers or his feedback) are not new builds and go on.
@@ -269,23 +272,9 @@ asking again:
   image only if he asks.
 - `proposal: <id>` + `answer: <go|later|close>`: his answer to a card of the
   improvement board (see *Improvements*). `reframe` goes to AIOps, never to you.
-- `grill: <x.y.z>` + `question: <id>` + `answer: <A|B|…|agree|other|dig|later>`:
-  his answer to one question of that release's grill (`bridge/grills/<x.y.z>.json`,
-  written by `bin/grill`; the body quotes the question, the Guildery's approach
-  and its recommendation). It arrives in the grill's conversation (thread
-  `grill-<x.y.z>`, `channel: console`), often several in one turn.
-  - an option or `agree`: that is now the plan; `other`: his note replaces the
-    Guildery's approach. Make the plan say so where the work reads it: the
-    issue the question cites (a `Grill <date> (Director): …` line in its body,
-    `gh issue edit`), the brief of a builder already on it (`bin/guildery
-    tell`), the milestone when it moves an issue in or out of the release, the
-    priority in `norms/L2-priorities.md` when it changes direction. An answer
-    that opens a decision nobody can take for him becomes an ask. Note what
-    was decided in the journal.
-  - `dig`: explain from the sources in the thread; change nothing.
-  - `later`: change nothing.
-  Reply once per turn in that thread, one line per answer: what you changed
-  (with the link) or why nothing.
+- `grill: <x.y.z>`: his answers to a grill go to Product (or to the
+  question's owner for a `dig`), not to you; what changes for a builder
+  reaches you as Product's mail (*The steps of a release* above).
 - `review: <x.y.z>` + `finding: <id>` + `answer: <fix|follow-up|accept|dig>`:
   his triage of one finding of that release's review
   (`bridge/release-reviews/<x.y.z>.json`, written by `bin/release-review`; the

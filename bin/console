@@ -239,6 +239,12 @@ def subject(thread: str) -> str:
     return re.sub(r"-\d{8}-\d{6}$", "", thread)
 
 
+def product_led(subj: str) -> str:
+    """"product" for the conversations Product leads (department.md: the cadrage
+    scope-<x.y.z> and the grill grill-<x.y.z>), else ""."""
+    return "product" if subj.startswith(("scope-", "grill-")) else ""
+
+
 def messages() -> list[dict]:
     """Every conversation message: Director (inbox), Guildery (outbox), oldest
     first. Messages from before threads existed belong to the main chat. An
@@ -307,8 +313,8 @@ def thread_index(msgs: list[dict], sess: list[dict]) -> list[dict]:
     for t in out:
         del t["_i"]
         s = t["subject"]
-        # A cadrage has several voices; Product leads it, whoever spoke first.
-        t["agent"] = "product" if s.startswith("scope-") else t["to"] or (
+        # A cadrage or a grill has several voices; Product leads it, whoever spoke first.
+        t["agent"] = product_led(s) or t["to"] or (
             s[5:] if s.startswith("dept-") else "committee" if s.startswith("committee-")
             else "ops" if s.startswith("proposal-") else "governor")
         ts = turns.get(t["id"], [])
@@ -345,7 +351,7 @@ def save_settings(thread: str, st: dict) -> None:
 ROLE_ITEM = [(r"(build|fix|demo|shots)-(\d+)\b", "issue-{1}"), (r"review-(\d+)$", "pr-{0}"),
              (r"release-review-(.+)$", "review-{0}"), (r"(grill|straighten|postmortem)-(.+)$", "{0}-{1}"),
              (r"brief-(.+)$", "ask-{0}"), (r"improve-(.+)$", "proposal-{0}")]
-ROLE_DEPT = [(r"(build|fix)-", "tech"), (r"review-", "qa"), (r"release-review-", "qa"), (r"grill-", "governor"),
+ROLE_DEPT = [(r"(build|fix)-", "tech"), (r"review-", "qa"), (r"release-review-", "qa"), (r"grill-", "product"),
              (r"straighten-", "devops"), (r"governor$", "governor"), (r"brief-", "governor"), (r"compact-", "ops"),
              (r"improve-", "ops"), (r"postmortem-", "ops")]
 
@@ -1960,6 +1966,10 @@ def act(path: str, d: dict) -> dict:
             if not re.fullmatch(r"[a-z]+-[\w.\-]{1,60}", str(d["thread"])):
                 raise ValueError("fil invalide")
             meta["thread"] = d["thread"]
+            # A cadrage or a grill is Product's: a page loaded before that
+            # (its JS still says governor) doesn't send it back to the governor.
+            if to == "governor" and product_led(subject(d["thread"])):
+                meta["to"] = "product"
             # The governor's main chat is the Discord one; every other
             # conversation stays in the console.
             if subject(d["thread"]) != "dept-governor":
@@ -2433,8 +2443,8 @@ def act(path: str, d: dict) -> dict:
                                    "release": version, "thread": th, "channel": "console"}, body)}
 
     if path == "/api/grill/answer":
-        # His answer to one grill question, in the grill's own conversation: the
-        # governor applies it to the release's plan and replies there.
+        # His answer to one grill question, in the grill's own conversation:
+        # Product applies it (with the question's owner) and replies there.
         version, qid = one_line(d.get("version"), 40), one_line(d.get("question"), 20)
         if not re.fullmatch(r"[\w.\-]{1,40}", version):
             raise ValueError("release inconnue")
@@ -2469,8 +2479,15 @@ def act(path: str, d: dict) -> dict:
         th = str(d.get("thread") or "")
         if not re.fullmatch(rf"grill-{re.escape(version)}(-\d{{8}}-\d{{6}})?", th):
             th = f"grill-{version}"
-        return {"id": write_inbox({"grill": version, "question": qid, "answer": choice, "release": version,
-                                   "thread": th, "channel": "console"}, body)}
+        # « À creuser » goes straight to the department that owns the question
+        # (it explains, with its memory of the thread); every other answer to
+        # Product, which applies it (department.md *Grill*).
+        owner = one_line(q.get("owner"), 20)
+        owner = owner if owner in {r["id"] for r in roster()} - {"governor"} else "product"
+        if owner != "product":
+            body += f"\n\nPorteur de la question : {owner}."
+        return {"id": write_inbox({"to": owner if choice == "dig" else "product", "grill": version, "question": qid,
+                                   "answer": choice, "release": version, "thread": th, "channel": "console"}, body)}
 
     if path == "/api/review/answer":
         # His triage of one finding of the release review, in the review's own

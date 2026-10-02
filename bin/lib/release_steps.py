@@ -3,7 +3,7 @@
 At the beginning, the **grill** (bin/grill): the Guildery's plan put to the
 Director as questions. Nothing is built on a release until its grill passes:
 every high-stakes question has an answer that settles it (not « plus tard » or
-« à creuser ») and the governor has applied it (`grill_gate`, enforced by
+« à creuser ») and Product has applied it (`grill_gate`, enforced by
 bin/build), unless the Director waived it for that release: bridge/grills/
 <x.y.z>.waived, his reason (a release already built before the gate existed).
 Once every PR is integrated, the **review** (bin/release-review):
@@ -19,7 +19,8 @@ bridge/<step dir>/<x.y.z>.request (his note), the step's document
 <x.y.z>.json, a <x.y.z>.failed when the spawn fails. Each one is a chantier
 (bin/guildery's `worker`): it starts once one of the drive's DRIVE_MAX_WORKERS
 slots is free. His answers are inbox messages in the step's conversation
-(thread <step>-<x.y.z>), applied by the governor. Imported by bin/console,
+(thread <step>-<x.y.z>), applied by Product for the grill, by the governor for
+the other steps. Imported by bin/console,
 bin/grill, bin/release-review, bin/straighten and bin/postmortem.
 """
 import json
@@ -83,7 +84,8 @@ def box_messages() -> list[dict]:
                 mtime = p.stat().st_mtime
             except OSError:
                 continue
-            who = "director" if d.is_relative_to(INBOX) else "guildery"
+            # A department asking another in the thread writes to the inbox too.
+            who = "director" if d.is_relative_to(INBOX) and meta.get("from", "director") == "director" else "guildery"
             out.append(meta | {"body": body, "mtime": mtime, "who": who, "handled": handled, "file": p.name})
     out.sort(key=lambda m: m["mtime"])
     return out
@@ -110,7 +112,7 @@ def grill_waiver(version: str) -> str:
 
 def grill_gate(doc, ans: dict, waived: str = "") -> dict:
     """Whether a release may be built: the Director waived its grill, or a grill
-    exists and each high-stakes question has a settling answer the governor has
+    exists and each high-stakes question has a settling answer Product has
     handled."""
     if waived:
         return {"open": True, "reason": "", "waived": waived, "unanswered": [], "pending": []}
@@ -126,7 +128,7 @@ def grill_gate(doc, ans: dict, waived: str = "") -> dict:
         elif not a["handled"]:
             pending.append(q["id"])
     parts = ([f"sans réponse tranchée : {', '.join(unanswered)}"] if unanswered else []) \
-        + ([f"réponse pas encore appliquée par le gouverneur : {', '.join(pending)}"] if pending else [])
+        + ([f"réponse pas encore appliquée par Product : {', '.join(pending)}"] if pending else [])
     return {"open": not parts, "reason": "questions à enjeu fort " + " ; ".join(parts) if parts else "",
             "unanswered": unanswered, "pending": pending}
 
@@ -135,7 +137,8 @@ def conversation(msgs: list[dict], subject: str) -> str:
     """A step's conversations (thread <subject>[-<stamp>]) for a prompt, oldest
     first, answers not yet handled included."""
     pat = re.compile(rf"{re.escape(subject)}(-\d{{8}}-\d{{6}})?")
-    lines = [f"[{'Director' if m['who'] == 'director' else m.get('from') or 'Guildery'}, {m.get('at') or m['file']}]\n"
+    lines = [f"[{'Director' if m['who'] == 'director' else m.get('from') or 'Guildery'}"
+             f"{' → ' + m['to'] if m.get('to') and m['to'] not in ('governor', 'product') else ''}, {m.get('at') or m['file']}]\n"
              f"{m['body'][:3000]}\n" for m in msgs if pat.fullmatch(m.get("thread", ""))]
     return "\n".join(lines)[-TALK_MAX_CHARS:]
 

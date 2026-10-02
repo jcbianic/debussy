@@ -13,10 +13,13 @@ griller session (operating/prompts/griller.md, role grill-<x.y.z>, opus) reads
 the release (milestone, PRs, shape files, L2, asks, the code where a question
 hinges on it) and writes bridge/grills/<x.y.z>.json: what is planned, how the
 Guildery approaches it, and the questions. His answers are console messages in
-the grill's conversation (thread grill-<x.y.z>), applied by the governor; the
-next series reads the previous file and that conversation and asks what they
-opened. The gate opens once every high-stakes question has an answer that
-settles it and the governor has handled it (bin/lib/release_steps.py).
+the grill's conversation (thread grill-<x.y.z>), applied by Product (the
+department that owns a question explains it when he asks to dig); the next
+series reads the previous file and that conversation and asks what they
+opened. The griller is Product's session: it consults Tech, QA, Design,
+Security and Marketing on their themes and reads the cadrage's conversation.
+The gate opens once every high-stakes question has an answer that settles it
+and Product has handled it (bin/lib/release_steps.py).
 """
 import json
 import sys
@@ -38,7 +41,9 @@ def start(version: str) -> str:
     req = RS.GRILLS / f"{version}.request"
     focus = req.read_text().strip() if req.exists() else ""
     prev = RS.read_doc(RS.GRILLS, version, "questions")
-    talk = RS.conversation(RS.box_messages(), f"grill-{version}")
+    msgs = RS.box_messages()
+    talk = RS.conversation(msgs, f"grill-{version}")
+    scope = RS.conversation(msgs, f"scope-{version}")
     ms = RS.milestone(C["INKLYNE_REPO"], version)
     rnd = int((prev or {}).get("round") or 0) + 1
     lines = [(HOME / "operating/prompts/griller.md").read_text(), "\n## This run",
@@ -52,11 +57,13 @@ def start(version: str) -> str:
     if prev:
         lines += ["\n## The previous series (keep its questions: see *A later series*)\n",
                   "```json", json.dumps(prev, ensure_ascii=False, indent=1), "```"]
+    if scope:
+        lines += ["\n## The cadrage's conversation (what was settled there: don't ask it again)\n", scope]
     if talk:
-        lines += ["\n## The grill's conversation so far (his answers, the governor's replies)\n", talk]
+        lines += ["\n## The grill's conversation so far (his answers, the departments' replies)\n", talk]
     return RS.spawn(RS.GRILLS, version, f"grill-{version}", "\n".join(lines) + "\n",
-                    ["--item", f"grill-{version}", "--release", version, "--dept", "governor",
-                     "--budget", "3"])
+                    ["--item", f"grill-{version}", "--release", version, "--dept", "product",
+                     "--budget", "6"])
 
 
 def main(argv: list[str]) -> int:

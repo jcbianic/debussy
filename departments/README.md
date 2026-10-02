@@ -89,8 +89,11 @@ the Director, proposes the scope, puts the issues in the milestone and asks
 them) in the same thread. Each voice answers with its own session of the thread;
 the Director can address any of them directly. Their views inform, Product
 names the disagreements, the Director decides; Product hands the agreed scope
-to the governor, which builds in it. Details: `operating/prompts/department.md`
-§ *Cadrage*.
+to the governor, which builds in it. Product leads the release's **grill** the
+same way (thread `grill-<x.y.z>`): its griller session consults the departments
+and gives each question an owner, Product applies his answers, the owner explains
+when he asks to dig. Details: `operating/prompts/department.md` § *Cadrage*,
+§ *Grill*.
 
 ## Charters (to author, sketch phase)
 `departments/<dept>/charter.md` — mission, scope, owned postures, **stewarded

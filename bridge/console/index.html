@@ -1013,12 +1013,13 @@ function grillCard(v, q, a) {
   const pick = k => `onclick="choice['${esc(key)}']=${sel === k ? "null" : `'${esc(k)}'`};render()"`;
   const stakes = q.stakes === "high" ? `<span class="chip warn">enjeu fort</span>` : q.stakes === "low" ? `<span class="chip">enjeu faible</span>` : "";
   const deps = (q.depends_on || []).length ? `<span>après ${q.depends_on.map(esc).join(", ")}</span>` : "";
-  const head = `<div class="small muted gq-meta"><b>${esc(q.id)}</b>${q.round > 1 ? `<span>série ${esc(q.round)}</span>` : ""}${stakes}${(q.refs || []).map(ghRef).join(" ")}${deps}</div>
+  const owner = q.owner && deptOf(q.owner) ? `<span class="chip" title="département qui porte la question">${emblem(q.owner, "av")}${esc(nameOf(q.owner))}</span>` : "";
+  const head = `<div class="small muted gq-meta"><b>${esc(q.id)}</b>${q.round > 1 ? `<span>série ${esc(q.round)}</span>` : ""}${stakes}${owner}${(q.refs || []).map(ghRef).join(" ")}${deps}</div>
     <div class="q">${linkify(q.question, S.repo)}</div>
     ${q.context ? `<div class="why">${linkify(q.context, S.repo)}</div>` : ""}
     ${q.approach ? `<div class="why"><b>Approche de la Guildery :</b> ${linkify(q.approach, S.repo)}</div>` : ""}`;
   if (a && !sel) return `<div class="ask gq done" id="${esc(key)}">${head}
-    <div class="sent">→ ${esc(grillAnswerLabel(q, a.answer))} · ${dayhm(a.at)} ${a.handled ? "· transmise au gouverneur" : "· en attente du gouverneur"}
+    <div class="sent">→ ${esc(grillAnswerLabel(q, a.answer))} · ${dayhm(a.at)} ${a.handled ? "· traitée" : `· en attente ${a.answer === "dig" && q.owner ? "de " + esc(nameOf(q.owner)) : "de Product"}`}
       <button class="small" onclick="choice['${esc(key)}']='other';render()">répondre à nouveau</button></div></div>`;
   const optBtns = opts.map(o => `<button class="${sel === o.key ? "sel" : ""} ${rec.key === o.key ? "rec" : ""}" ${pick(o.key)}><b>${esc(o.key)}</b>
       <span>${linkify(o.label, S.repo)}${rec.key === o.key ? `<span class="rec-tag">recommandé</span>` : ""}</span>
@@ -1029,7 +1030,7 @@ function grillCard(v, q, a) {
     ${rec.text ? `<div class="recwhy"><b>${opts.length ? "Pourquoi " + esc(rec.key || "") : "Recommandé"} :</b> ${linkify(rec.text, S.repo)}</div>` : ""}
     <div class="opts">${opts.length ? "" : `<button class="${sel === "agree" ? "sel" : ""}" ${pick("agree")} ${rec.text ? "" : "disabled"}>D'accord</button>`}
       <button class="${sel === "other" ? "sel" : ""}" ${pick("other")}>Autrement…</button>
-      <button class="${sel === "dig" ? "sel" : ""}" ${pick("dig")} title="Le gouverneur t'explique dans la conversation, sans rien changer">À creuser</button>
+      <button class="${sel === "dig" ? "sel" : ""}" ${pick("dig")} title="${esc(nameOf(q.owner || "product"))} t'explique dans la conversation, sans rien changer">À creuser</button>
       <button class="${sel === "later" ? "sel" : ""}" ${pick("later")}>Plus tard</button></div>
     ${sel ? `<div class="form"><textarea data-draft="${esc(key)}" placeholder="${ph}"></textarea>
       <div><button class="primary small" ${busy[key] ? "disabled" : ""} onclick="sendGrill('${esc(v)}','${esc(q.id)}')">Envoyer</button>
@@ -1063,11 +1064,11 @@ function grillBody(rel) {
       <h2 class="sec" style="font-size:18px">Grill ${state}</h2>
       ${g && g.plan && g.plan.review_minutes ? `<div class="small muted">~${esc(g.plan.review_minutes)} min de revue prévues</div>` : ""}
       <div class="banner small ${(G.gate || {}).open ? "ok" : "warn"}" style="margin:.6rem 0 0">${(G.gate || {}).open
-        ? (G.gate.waived ? `Grill levé par toi pour cette release : ${esc(G.gate.waived)}. bin/build ne la bloque pas.` : "Construction ouverte : chaque question à fort enjeu est tranchée et appliquée par le gouverneur.")
-        : `Construction bloquée (bin/build refuse cette release) : ${esc((G.gate || {}).reason || "pas encore de grill")}. Elle s'ouvre quand chaque question à fort enjeu a une réponse tranchée (pas « plus tard » ni « à creuser ») que le gouverneur a appliquée.`}</div>
+        ? (G.gate.waived ? `Grill levé par toi pour cette release : ${esc(G.gate.waived)}. bin/build ne la bloque pas.` : "Construction ouverte : chaque question à fort enjeu est tranchée et appliquée par Product.")
+        : `Construction bloquée (bin/build refuse cette release) : ${esc((G.gate || {}).reason || "pas encore de grill")}. Elle s'ouvre quand chaque question à fort enjeu a une réponse tranchée (pas « plus tard » ni « à creuser ») que Product a appliquée.`}</div>
       ${G.failed ? `<div class="banner bad small" style="margin:.6rem 0 0">Le lancement de la série a échoué : ${esc(G.failed)}</div>` : ""}
       ${G.uncovered && G.uncovered.length ? `<div class="banner warn small" style="margin:.6rem 0 0">La release a bougé depuis cette série : ${G.uncovered.map(ghRef).join(" ")} n'y ${G.uncovered.length > 1 ? "sont" : "est"} pas. Une nouvelle série les lira.</div>` : ""}
-      ${g ? "" : `<p class="small">Le grill met sous tes yeux le plan de la Guildery pour cette release : ce qui est prévu, comment elle s'y prend, puis 12 à 20 questions, chacune avec son contexte, l'approche prévue et la réponse que la Guildery recommande. Tu réponds question par question ; le gouverneur applique tes réponses et te répond dans la conversation du grill. Une série suivante creuse ce que tes réponses ont ouvert. Une série = une session opus (3 $ au plus).</p>`}
+      ${g ? "" : `<p class="small">Le grill met sous tes yeux le plan de la Guildery pour cette release : ce qui est prévu, comment elle s'y prend, puis 12 à 20 questions, chacune avec son contexte, l'approche prévue, la réponse recommandée et le département qui la porte (Product, Tech, QA, Design, Security, Marketing). Product prépare la série en consultant chaque département, applique tes réponses et te répond dans la conversation du grill ; « À creuser » va au porteur de la question, qui t'explique. Une série suivante creuse ce que tes réponses ont ouvert. Une série = une session opus (6 $ au plus).</p>`}
       <div class="form"><textarea data-draft="${esc(fk)}" placeholder="Sur quoi insister (facultatif) : « les cas d'abus du lien public », « l'ordre des PRs »…"></textarea>
         <div><button class="primary small" ${waiting ? "disabled" : ""} onclick="askGrill('${esc(v)}')">${g ? "Nouvelle série de questions" : "Préparer le grill"}</button>
         ${g && g.focus ? `<span class="small muted">Focus de cette série : ${esc(g.focus)}</span>` : ""}</div></div>
@@ -1099,8 +1100,8 @@ function grillBody(rel) {
 }
 function grillConv(v) {
   return `<section class="panel convo grill-conv">${convPanel("grill-" + v, {chatId: "chat-grill-" + v, title: "Conversation du grill",
-    placeholder: "Conteste l'approche, pousse une question… (Ctrl+Entrée)",
-    empty: "Tes réponses aux questions arrivent ici : le gouverneur les applique au plan de la release et te dit ce qu'il a changé."})}</section>`;
+    placeholder: "Conteste l'approche, pousse une question… « @tech … » pour t'adresser à Tech (Ctrl+Entrée)",
+    empty: "Tes réponses aux questions arrivent ici : Product les applique au plan de la release, avec le département qui porte la question, et te dit ce qui a changé. « À creuser » va droit au porteur."})}</section>`;
 }
 
 // ------------------------------------------------------------- release review
@@ -1974,16 +1975,17 @@ function newConv(subj) {
 const liveConvs = subj => convsOf(subj).filter(t => !t.archived);
 const curConv = subj => convCur[subj] || (liveConvs(subj)[0] || {}).id || newConv(subj);
 function pickConv(subj, id) { convCur[subj] = id; render(); }
-const agentOf = subj => subj.startsWith("dept-") ? subj.slice(5) : subj.startsWith("committee-") ? "committee" : subj.startsWith("scope-") ? "product" : subj.startsWith("proposal-") ? "ops" : "governor";
+const agentOf = subj => subj.startsWith("dept-") ? subj.slice(5) : subj.startsWith("committee-") ? "committee" : /^(scope|grill)-/.test(subj) ? "product" : subj.startsWith("proposal-") ? "ops" : "governor";
 // Conversations with several voices: the lead (agentOf) answers by default; he
-// picks another voice above the composer or starts with « @<id> ». A cadrage:
-// Product leads, Tech, QA and Marketing give their view (department.md *Cadrage*);
-// any other department that spoke in the thread joins the list.
-const SCOPE_VOICES = ["product", "tech", "qa", "marketing"];
+// picks another voice above the composer or starts with « @<id> ». A cadrage or
+// a grill: Product leads, the others give their view (department.md *Cadrage*,
+// *Grill*); any other department that spoke in the thread joins the list.
+const VOICES = {scope: ["product", "tech", "qa", "marketing"], grill: ["product", "tech", "qa", "design", "security", "marketing"]};
 function voicesOf(subj, msgs) {
-  if (!subj.startsWith("scope-")) return [];
+  const base = VOICES[subj.split("-")[0]];
+  if (!base) return [];
   const spoke = msgs.flatMap(m => [m.from, m.to]).filter(id => id && id !== "governor" && deptOf(id));
-  return [...new Set([...SCOPE_VOICES, ...spoke])];
+  return [...new Set([...base, ...spoke])];
 }
 const convTo = {};   // conversation → the voice picked for the next message (memory only)
 const roleOf = a => a === "governor" ? "governor" : a === "committee" ? "committee" : "dept-" + a;

@@ -98,14 +98,17 @@ channel plugin). State lives in
    « Pas assez clair » writes `<key>.redo` with his note: re-read next tick.
    5e. `bin/grill scan` (Director 2026-10-02): a release grill the Director
    asked for from the console (`bridge/grills/<x.y.z>.request`, his focus)
-   gets a griller session (`grill-<x.y.z>`, model per `operating/model-policy.json`, $3, `--force`,
-   `operating/prompts/griller.md`, one per tick) that writes
+   gets Product's griller session (`grill-<x.y.z>`, `--dept product`, model per `operating/model-policy.json`, $6, `--force`,
+   `operating/prompts/griller.md`, one per tick; it consults Tech, QA and, when
+   the release touches them, Design, Security, Marketing as parallel read-only
+   subagents, and reads the cadrage's conversation) that writes
    `bridge/grills/<x.y.z>.json`: what the release plans, how the Guildery
-   approaches it, and 12–20 questions (later series: what his answers opened).
+   approaches it, and 12–20 questions, each with its `owner` department (later
+   series: what his answers opened).
    A failed spawn leaves `<x.y.z>.failed`, shown by the console. **The gate**
    (`bin/grill gate <x.y.z>`, `bin/lib/release_steps.py`): `bin/build` refuses
    a release until every high-stakes question has a settling answer (not
-   `later`/`dig`) that the governor has handled (its message filed in
+   `later`/`dig`) that Product has handled (its message filed in
    `processed/`). Every release, in-flight ones included, unless the Director
    waived it for one (`bridge/grills/<x.y.z>.waived`, his reason: 1.3.10, built
    before the gate existed; the console shows « Grill : levé »).
@@ -273,12 +276,14 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   planned (goal, scope per issue, out of scope), how the Guildery goes about it
   (steps, assumptions, risks), then the questions by theme (portée, approche,
   décisions produit, ordre, risques, qualité, ta revue, après), each with its
-  context, the Guildery's approach and recommended answer; the grill is
+  context, the Guildery's approach, recommended answer and owner; the grill is
   flagged once the release gains numbers it didn't read. An answer (an option,
   D'accord, Autrement…, À creuser, Plus tard) is a message with `grill:` +
   `question:` + `answer:` in the grill's conversation (`grill-<x.y.z>`,
-  console only, beside the questions), where the governor applies it and
-  replies; the next series reads the answers. A banner says whether building
+  console only, beside the questions), to Product, which applies it and
+  replies; « À creuser » goes to the question's owner, which explains. The
+  conversation has several voices like the cadrage's (« À : » chips, « @qa … »).
+  The next series reads the answers. A banner says whether building
   is open or what the gate waits on.
 - **Revue** (step 4): « Lancer la revue » (then « Nouvelle
   passe », optional note) writes `bridge/release-reviews/<x.y.z>.request` for
