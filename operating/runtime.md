@@ -391,13 +391,22 @@ threads existed are `dept-governor`) and `<subject>-<YYYYmmdd-HHMMSS>`.
   relaunched on the same ones (`runtime/to-<id>.spawned`); a new message is.
 
 ### Budget instructions
-The quota meters (or the *budget* chip) open **Consigne de budget**: *Tout
-consommer* (no weekly pace, no working-hours reserve, hard stop 99%, drive every
-tick, optional worker cap), *Rythme normal*, *Économe* (no drive wakes,
-optional weekly cap), until a deadline (default: the weekly reset). It writes
-`operating/budget.json`, which `guildery.conf` applies to every script until
-`until` (then it is ignored: it expires by itself), and sends the governor the
-instruction with `budget: <mode>`. `bin/usage` prints the instruction in force.
+The quota meters (or the *budget* chip) open **Consigne de budget**, two
+independent levels, each with its own deadline:
+- **Semaine** (default deadline: the weekly reset): *Tout consommer* (no weekly
+  pace, hard stop 99%), *Rythme normal*, *Économe* (no drive wakes, optional
+  weekly cap);
+- **Fenêtre de 5 h** (default deadline: the window's reset): *Tout consommer*
+  (no working-hours reserve: hold at `FIVE_HOUR_HOLD_PCT` at all hours),
+  *Règles normales*, *Garder la fenêtre* (hold at a cap, default
+  `WORK_HOLD_PCT`, at all hours). The weekly pace still applies: a normal week
+  with a burning window spends the window only while the week is on pace.
+Either level on *Tout consommer*: drive every tick (unchanged pipeline
+included), optional worker cap; an *Économe* week still stops the drive. It
+writes `operating/budget.json` (`week`, `five_hour`, `max_workers`), which
+`guildery.conf` applies to every script, each level until its `until` (then it
+is ignored: it expires by itself), and sends the governor the instruction with
+`budget: week=<mode> five_hour=<mode>`. `bin/usage` prints the instructions in force.
 Like PAUSE it is a direct control of the deterministic loop, not an answer.
 Note: a quota hard-stop still writes `operating/PAUSE`, which stays after the
 weekly reset until the Director resumes (console banner: *Reprendre*).

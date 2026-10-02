@@ -54,7 +54,9 @@ function tickPanel() {
     ["Drive", esc(k.drive || "—")],
     ["Chantiers", `${k.workers}/${k.cap}` + (k.workers >= k.cap ? ` <span class="chip warn">plafond</span>` : "")],
     ["Rythme", esc(k.pace || "—")],
-    ["Budget", b.mode && b.mode !== "normal" ? `${esc(b.mode)} jusqu'à ${dayhm(b.until)}` : "normal" + (S.budget && !S.budget.active ? ` <span class="small muted">(consigne ${esc(S.budget.mode)} expirée ${dayhm(S.budget.until)})</span>` : "")],
+    ["Budget", BUDGET_KEYS.map(lk => { const lv = b[lk] || {}, sv = S.budget && S.budget[lk];
+      return `${BLV[lk]} : ` + (lv.mode && lv.mode !== "normal" ? `${esc(budgetTitle(lk, lv.mode))} jusqu'à ${dayhm(lv.until)}`
+        : "normal" + (sv && !sv.active ? ` <span class="small muted">(consigne ${esc(budgetTitle(lk, sv.mode))} expirée ${dayhm(sv.until)})</span>` : "")); }).join("<br>")],
     ["Cadence", `toutes les ${k.drive_every_min} min · dernier ${dayhm(k.last_drive) || "jamais"} · prochain ${dayhm(k.next_drive) || "au prochain battement"}`],
   ];
   return `<table class="list">${rows.map(([a, v]) => `<tr><th style="width:7rem">${a}</th><td>${v}</td></tr>`).join("")}</table>`;

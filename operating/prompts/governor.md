@@ -277,12 +277,17 @@ asking again:
 
 ## Budget instructions from the Director
 `operating/budget.json` (written by the console, read by `guildery.conf`) can
-change the pacing until a deadline: `burn` (no constraint: no weekly pace, no
-working-hours reserve, hard stop at 99%, a drive wake every tick, a higher
-worker cap) or `frugal` (no drive wakes: only answer). The Director's message
-announcing it arrives with `budget: <mode>`. On `burn`, drive at once (see
+change the pacing on two independent levels, each until its own deadline:
+- **week**: `burn` (no weekly pace, hard stop at 99%) or `frugal` (no drive
+  wakes: only answer; optional weekly cap);
+- **five_hour**: `burn` (no working-hours reserve: spawn up to the 5h hold at
+  any hour) or `frugal` (hold at a lower cap of the window, at any hour).
+  The weekly pace still applies unless the week burns too.
+Either level on `burn` also means a drive wake every tick and a higher worker
+cap (a frugal week wins). The Director's message announcing it arrives with
+`budget: week=<mode> five_hour=<mode>`. On a `burn`, drive at once (see
 *Drive*): fill the worker cap with the most valuable work, and say what you
-started. `bin/usage` shows the instruction in force.
+started. `bin/usage` shows the instructions in force.
 
 ## Improvements (weekly proposals)
 Each Thursday night `bin/compact weekly` reads the week's event log and writes

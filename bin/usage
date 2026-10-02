@@ -65,7 +65,7 @@ case ${1:-} in
     dow=$(TZ=Europe/Paris date +%u); hr=$(TZ=Europe/Paris date +%-H)
     if [ "$dow" -le 5 ] && [ "$hr" -ge "$ws" ] && [ "$hr" -lt "$we" ]; then hold=${WORK_HOLD_PCT:-$hold}; fi
     jq -e --argjson f "$hold" '.five_hour_used >= $f' <<<"$p" >/dev/null && exit 2
-    # Director "use it all" instruction (guildery.conf § budget): no weekly pace.
+    # Director "use the week" instruction (guildery.conf § budget): no weekly pace.
     [ -n "${BUDGET_NO_PACE:-}" ] && exit 0
     jq -e '.week_used > .allowance' <<<"$p" >/dev/null && exit 1
     exit 0 ;;
@@ -75,8 +75,11 @@ case ${1:-} in
       + (if .week_used > .allowance then " — AHEAD OF PACE" else " — on pace" end)
       + (if .pace_h < 168 then " (paced over \(.pace_h)h)" else "" end)
       + " · 5h window \(.five_hour_used)% · resets \(.resets_at[0:16])Z"' <<<"$p"
-    if [ -n "$BUDGET_MODE" ]; then
-      printf ' · Director budget: %s until %s Paris' "$BUDGET_MODE" "$(LC_ALL=C TZ=Europe/Paris date -d "$BUDGET_UNTIL" '+%a %H:%M')"
+    lv=()
+    [ -n "$BUDGET_WEEK" ] && lv+=("week $BUDGET_WEEK until $(LC_ALL=C TZ=Europe/Paris date -d "$BUDGET_WEEK_UNTIL" '+%a %H:%M')")
+    [ -n "$BUDGET_5H" ] && lv+=("5h $BUDGET_5H until $(LC_ALL=C TZ=Europe/Paris date -d "$BUDGET_5H_UNTIL" '+%a %H:%M')")
+    if [ ${#lv[@]} -gt 0 ]; then
+      printf ' · Director budget: %s' "${lv[0]}"; [ ${#lv[@]} -gt 1 ] && printf ', %s' "${lv[1]}"; printf ' Paris'
     fi
     echo ;;
   *) echo "usage: usage [--json|check]" >&2; exit 2 ;;

@@ -118,7 +118,7 @@ nav.tabs button:focus-visible{outline-offset:-4px;border-radius:var(--r2)}
 .ring b{font-weight:650;color:var(--ink2)}.ring small{color:var(--muted);font-size:11px}
 /* One row is the compact form (crest alone, bare gauges); with the tabs on their own row there is room for the names. */
 .brand .bn,.ring small{display:none}header.tworow .brand .bn,header.tworow .ring small{display:inline}
-.bmode{font-size:13px;line-height:1}
+.bmode{font-size:13px;line-height:1}.bmode small{font-size:10px;margin-left:1px;color:var(--muted)}
 .power{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:4px 14px 4px 6px;border-radius:999px;font-weight:600;white-space:nowrap}
 .power .sw{position:relative;width:36px;height:22px;border-radius:999px;background:var(--ok);flex:0 0 auto;transition:background-color .15s}
 .power .sw::after{content:"";position:absolute;top:3px;left:17px;width:16px;height:16px;border-radius:50%;background:#fff;
@@ -343,6 +343,7 @@ html.galopen{overflow:hidden}
 .budget .modes button{text-align:left;padding:10px 12px;font-weight:400;line-height:1.4}.budget .modes button b{display:block;margin-bottom:2px;color:var(--ink)}
 .budget .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-top:12px}
 .budget label{font-size:12px;color:var(--muted);display:grid;gap:4px}.budget input{width:auto}
+.budget h3.lvl{font-size:13px;font-weight:600;margin:16px 0 8px}.budget h3.lvl:first-of-type{margin-top:4px}
 .bstats{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
 
 /* Departments */
@@ -567,7 +568,17 @@ const ICON = {
 const ico = (n, cls = "") => `<svg class="ico ${cls}" viewBox="0 0 16 16" aria-hidden="true">${ICON[n]}</svg>`;
 const heat = pct => pct >= 90 ? "red" : pct >= 70 ? "hot" : "";
 const workers = () => (S.running || []).filter(s => s.worker).length;
-const budgetMode = () => S.budget && S.budget.active ? S.budget : null;
+const BUDGET_KEYS = ["week", "five_hour"], BLV = {week: "Semaine", five_hour: "Fenêtre de 5 h"};
+const BMODES = {
+  week: [["burn", "🔥 Tout consommer", "Plus de rythme hebdo, arrêt à 99 %."],
+         ["normal", "Rythme normal", "Les règles de guildery.conf : 1/7 par jour, arrêt à 95 %."],
+         ["frugal", "🌙 Économe", "Plus de drive : la Guildery répond seulement. Plafond hebdo facultatif."]],
+  five_hour: [["burn", "🔥 Tout consommer", "Plus de réserve en heures de travail : on lance jusqu'à 90 % de la fenêtre. Le rythme hebdo reste, sauf si la semaine brûle aussi."],
+              ["normal", "Règles normales", "Réserve en heures de travail : plus de lancement à 40 % de la fenêtre (9 h–18 h), 90 % sinon."],
+              ["frugal", "🌙 Garder la fenêtre", "Plus de lancement passé un plafond de la fenêtre, à toute heure (40 % par défaut)."]],
+};
+const budgetLevel = k => S.budget && S.budget[k] && S.budget[k].active ? S.budget[k] : null;
+const budgetTitle = (k, mode) => (BMODES[k].find(([m]) => m === mode) || [0, mode])[1];
 function quota() {
   const q = S.quota || {}, w = q.week || {}, f = q.five_hour || {};
   const a = (/(\d+(?:\.\d+)?)% allowed/.exec(q.pace || "") || [])[1];   // "15.4% allowed"
@@ -590,7 +601,7 @@ const ring = (label, pct, title, mark) => `<span class="ring ${heat(pct)}" title
   <b>${pct == null ? "?" : Math.round(pct) + " %"}</b><small>${label}</small></span>`;
 
 function renderBar() {
-  const {w, f, allowed, wTitle, fTitle} = quota(), g = gov(), paused = S.paused.on, b = budgetMode();
+  const {w, f, allowed, wTitle, fTitle} = quota(), g = gov(), paused = S.paused.on;
   const head = paused ? {cls: "bad", icon: ico("pause"), long: "En pause", short: "En pause"}
     : !live ? {cls: "stale", icon: ico("offline"), long: "Hors ligne", short: "Hors ligne"}
     : {cls: g.cls, icon: `<span class="dot ${g.pulse ? "live" : ""}"></span>`, long: g.long, short: g.short};
@@ -602,7 +613,7 @@ function renderBar() {
         <span class="head ${head.cls}">${head.icon}<span class="hide-m">${head.long}</span><span class="show-m">${head.short}</span></span>
         <span class="sep"></span>
         <span class="rings">${ring("semaine", w.utilization, wTitle, allowed)}${ring("5 h", f.utilization, fTitle)}</span>
-        ${b ? `<span class="bmode" title="consigne ${esc(b.mode)} jusqu'à ${dayhm(b.until_local)}">${b.mode === "burn" ? "🔥" : "🌙"}</span>` : ""}
+        ${BUDGET_KEYS.map(k => { const l = budgetLevel(k); return l ? `<span class="bmode" title="${BLV[k]} : ${esc(budgetTitle(k, l.mode))} jusqu'à ${dayhm(l.until_local)}">${l.mode === "burn" ? "🔥" : "🌙"}${k === "five_hour" ? "<small>5h</small>" : ""}</span>` : ""; }).join("")}
         ${ico("chev", "chev")}</button>
       <button class="power" role="switch" aria-checked="${!paused}" onclick="togglePause()"
         title="${paused ? "En pause : clique pour reprendre" : "En marche : clique pour mettre en pause (rien de nouveau ne démarre)"}"><span class="sw"></span><span class="hide-m">${paused ? "En pause" : "En marche"}</span><span class="show-m">${paused ? "Pause" : "Marche"}</span></button>
@@ -624,7 +635,7 @@ function renderBar() {
 }
 function statePanel() {
   if (!stateOpen) return "";
-  const {w, f, allowed, wTitle, fTitle} = quota(), g = gov(), paused = S.paused.on, b = budgetMode();
+  const {w, f, allowed, wTitle, fTitle} = quota(), g = gov(), paused = S.paused.on;
   return `<div class="statepanel panel" role="dialog" aria-label="État de la Guildery">
     <div class="sp-h">État</div>
     <div class="sp-row"><span>Guildery</span><b class="${paused ? "bad" : "ok"}">${paused ? "En pause" : "En marche"}</b></div>
@@ -638,8 +649,9 @@ function statePanel() {
     <div class="meters">${meter("semaine", w.utilization, wTitle, allowed)}${meter("5 h", f.utilization, fTitle)}</div>
     <div class="sp-note">${allowed != null ? `Permis à ce stade de la semaine : ${allowed} % (repère sur la jauge). ` : ""}${w.resets_at ? `Remise à zéro ${dayhm(w.resets_at)}.` : ""}</div>
     <div class="sp-h">Consigne de budget</div>
-    <div class="sp-row"><span>${b ? `${b.mode === "burn" ? "🔥 Tout consommer" : "🌙 Économe"} jusqu'à ${dayhm(b.until_local)}` : "Rythme normal"}</span>
-      <b><button class="small" onclick="stateOpen=false;budgetOpen=true;render()">Régler…</button></b></div>
+    ${BUDGET_KEYS.map(k => { const l = budgetLevel(k);
+      return `<div class="sp-row"><span>${BLV[k]}</span><b>${l ? `${esc(budgetTitle(k, l.mode))} jusqu'à ${dayhm(l.until_local)}` : "normal"}</b></div>`; }).join("")}
+    <div class="sp-row"><span></span><b><button class="small" onclick="stateOpen=false;budgetOpen=true;render()">Régler…</button></b></div>
   </div>`;
 }
 // « État » closes like a menu: Escape or a click elsewhere.
@@ -1480,53 +1492,61 @@ window.addEventListener("keydown", e => {
 
 // ------------------------------------------------------------- budget
 
-function nextReset() {   // the weekly reset, else tonight 21:00 Paris
-  const r = S.quota.week && S.quota.week.resets_at;
-  const d = r ? new Date(r) : new Date();
-  const p = new Intl.DateTimeFormat("sv-SE", {timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"}).format(d);
-  return p.replace(" ", "T");
+const parisLocal = d => new Intl.DateTimeFormat("sv-SE", {timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"}).format(d).replace(" ", "T");
+function budgetDeadline(k) {   // the level's own reset: the week's, else the 5-hour window's (else now + 5 h)
+  const r = k === "week" ? S.quota.week && S.quota.week.resets_at : S.quota.five_hour && S.quota.five_hour.resets_at;
+  return parisLocal(r ? new Date(r) : new Date(Date.now() + 5 * 3600e3));
 }
 function parisToIso(local) {   // "YYYY-MM-DDTHH:MM" in Paris → ISO with offset
   const guess = new Date(local + ":00Z");
   const off = new Date(guess.toLocaleString("en-US", {timeZone: "Europe/Paris"})) - new Date(guess.toLocaleString("en-US", {timeZone: "UTC"}));
   return new Date(guess - off).toISOString();
 }
+const budgetChoice = k => choice["budget-" + k] || (budgetLevel(k) ? budgetLevel(k).mode : "normal");
+// One level of the instruction: its three modes, its deadline, its cap.
+function budgetLevelForm(k) {
+  const cur = budgetLevel(k), mode = budgetChoice(k), dk = "budget-" + k;
+  if (drafts[dk + "-until"] == null) drafts[dk + "-until"] = cur ? cur.until_local.slice(0, 16) : budgetDeadline(k);
+  if (drafts[dk + "-cap"] == null && cur && cur.cap_pct) drafts[dk + "-cap"] = String(cur.cap_pct);
+  return `<h3 class="lvl">${BLV[k]} <span class="small muted" style="font-weight:400">${cur ? `· en vigueur : ${esc(budgetTitle(k, cur.mode))} jusqu'à ${dayhm(cur.until_local)}` : "· normal"}</span></h3>
+    <div class="modes">${BMODES[k].map(([m, t, txt]) => `<button class="${mode === m ? "sel" : ""}" onclick="choice['${dk}']='${m}';render()"><b>${t}</b><div class="small muted">${txt}</div></button>`).join("")}</div>
+    ${mode !== "normal" ? `<div class="row">
+      <label>Jusqu'à (Paris)<input type="datetime-local" data-draft="${dk}-until"></label>
+      ${mode === "frugal" ? `<label>Plafond ${k === "week" ? "semaine" : "fenêtre"} (%)<input type="number" min="1" max="99" data-draft="${dk}-cap" placeholder="${k === "week" ? 95 : 40}" style="width:6rem"></label>` : ""}
+    </div>` : ""}`;
+}
 function renderBudget() {
-  const b = S.budget && S.budget.active ? S.budget : null;
-  const mode = choice.budget || (b ? b.mode : "normal");
-  if (drafts["budget-until"] == null) drafts["budget-until"] = b ? b.until_local.slice(0, 16) : nextReset();
-  const m = (k, title, txt) => `<button class="${mode === k ? "sel" : ""}" onclick="choice.budget='${k}';render()"><b>${title}</b><div class="small muted">${txt}</div></button>`;
+  const burn = BUDGET_KEYS.some(k => budgetChoice(k) === "burn"), note = S.budget && S.budget.note;
+  if (drafts["budget-workers"] == null && S.budget && S.budget.max_workers && BUDGET_KEYS.some(budgetLevel)) drafts["budget-workers"] = String(S.budget.max_workers);
   return `<section class="panel budget"><div style="display:flex;gap:.5rem;align-items:center;margin-bottom:.6rem">
       <h2 class="sec" style="margin:0;flex:1">Consigne de budget</h2><button class="small" onclick="budgetOpen=false;render()">fermer</button></div>
     <div class="bstats"><span class="chip ${S.paused.on ? "bad" : "ok"}">${S.paused.on ? "en pause" : "actif"}</span><span class="chip">${esc(gov().long)}</span>
       <span class="chip">${workers()}/${esc(S.max_workers)} chantiers</span><span class="chip">${usd(S.cost_today)} aujourd'hui</span>
       <span class="chip ${live ? "" : "warn"}">${live ? "en direct" : "hors ligne"} · ${hm(S.now)}</span></div>
-    <p class="small muted" style="margin-top:0">${esc(S.quota.pace || "")}${b ? ` · en vigueur : <b>${esc(b.mode)}</b> jusqu'à ${dayhm(b.until_local)}${b.note ? " — " + esc(b.note) : ""}` : " · rythme normal"}</p>
-    <div class="modes">
-      ${m("burn", "🔥 Tout consommer", "Pas de rythme hebdo ni de réserve en journée, arrêt à 99 %, drive à chaque battement.")}
-      ${m("normal", "Rythme normal", "Les règles de guildery.conf : 1/7 par jour, réserve en heures de travail, arrêt à 95 %.")}
-      ${m("frugal", "🌙 Économe", "Plus de drive : la Guildery répond seulement. Plafond hebdo facultatif.")}
-    </div>
-    ${mode !== "normal" ? `<div class="row">
-      <label>Jusqu'à (Paris)<input type="datetime-local" data-draft="budget-until"></label>
-      ${mode === "burn" ? `<label>Chantiers en parallèle<input type="number" min="1" max="12" data-draft="budget-workers" placeholder="${esc(S.max_workers)}" style="width:6rem"></label>` : ""}
-      ${mode === "frugal" ? `<label>Plafond semaine (%)<input type="number" min="1" max="99" data-draft="budget-cap" placeholder="95" style="width:6rem"></label>` : ""}
-    </div>` : ""}
-    <div class="form"><textarea data-draft="budget-note" placeholder="Consigne pour le gouverneur (facultatif) : « pas de contrainte, on essaie de tout consommer jusqu'à 21h, priorité aux bugs de 1.3.12 »"></textarea>
+    <p class="small muted" style="margin-top:0">${esc(S.quota.pace || "")}${note && BUDGET_KEYS.some(budgetLevel) ? ` — ${esc(note)}` : ""}</p>
+    ${BUDGET_KEYS.map(budgetLevelForm).join("")}
+    ${burn ? `<div class="row"><label>Chantiers en parallèle<input type="number" min="1" max="12" data-draft="budget-workers" placeholder="${esc(S.max_workers)}" style="width:6rem"></label>
+      <span class="small muted">Tant qu'un niveau est sur « Tout consommer » : drive à chaque battement${budgetChoice("week") === "frugal" ? " (sauf semaine économe)" : ""}.</span></div>` : ""}
+    <div class="form"><textarea data-draft="budget-note" placeholder="Consigne pour le gouverneur (facultatif) : « on consomme la fenêtre jusqu'à 15h, priorité aux bugs de 1.3.12 »"></textarea>
       <div><button class="primary" ${busy.budget ? "disabled" : ""} onclick="sendBudget()">Appliquer</button>
-      <span class="small muted">Appliqué tout de suite par la boucle (comme la pause) ; le gouverneur reçoit aussi la consigne. Expire seul à l'échéance.</span></div></div>
+      <span class="small muted">Appliqué tout de suite par la boucle (comme la pause) ; le gouverneur reçoit aussi la consigne. Chaque niveau expire seul à son échéance.</span></div></div>
   </section>`;
 }
 function sendBudget() {
-  const mode = choice.budget || (S.budget && S.budget.active ? S.budget.mode : "normal");
-  const body = {mode, note: drafts["budget-note"] || ""};
-  if (mode !== "normal") {
-    if (!drafts["budget-until"]) return alert("Choisis une échéance.");
-    body.until = parisToIso(drafts["budget-until"]);
-    body.max_workers = drafts["budget-workers"] || "";
-    body.week_cap_pct = drafts["budget-cap"] || "";
+  const body = {note: drafts["budget-note"] || "", max_workers: drafts["budget-workers"] || ""};
+  for (const k of BUDGET_KEYS) {
+    const mode = budgetChoice(k);
+    body[k] = {mode};
+    if (mode === "normal") continue;
+    if (!drafts[`budget-${k}-until`]) return alert(`Choisis une échéance pour « ${BLV[k]} ».`);
+    body[k].until = parisToIso(drafts[`budget-${k}-until`]);
+    body[k].cap_pct = mode === "frugal" ? drafts[`budget-${k}-cap`] || "" : "";
   }
-  send("budget", "/api/budget", body, () => { delete drafts["budget-note"]; delete drafts["budget-until"]; choice.budget = null; budgetOpen = false; });
+  send("budget", "/api/budget", body, () => {
+    for (const d of ["note", "workers", ...BUDGET_KEYS.flatMap(k => [k + "-until", k + "-cap"])]) delete drafts["budget-" + d];
+    BUDGET_KEYS.forEach(k => { choice["budget-" + k] = null; });
+    budgetOpen = false;
+  });
 }
 
 // ------------------------------------------------------------- clickable cards

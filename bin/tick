@@ -29,13 +29,14 @@ drive_state() { # decision reason [drive note]
   local last; last=$(stat -c %Y "$drive_dir/drive.last" 2>/dev/null || echo 0)
   jq -n --arg at "$(date -Iseconds)" --arg decision "$1" --arg reason "$2" --arg drive "${3:-}" \
     --arg pace "${pace:-}" --arg rc "${rc:-}" --argjson workers "$(workers_now)" --argjson cap "$DRIVE_MAX_WORKERS" \
-    --argjson every "$DRIVE_EVERY_MIN" --argjson last "$last" --arg mode "${BUDGET_MODE:-normal}" --arg until "${BUDGET_UNTIL:-}" \
+    --argjson every "$DRIVE_EVERY_MIN" --argjson last "$last" \
+    --arg wmode "${BUDGET_WEEK:-normal}" --arg wuntil "${BUDGET_WEEK_UNTIL:-}" --arg fmode "${BUDGET_5H:-normal}" --arg funtil "${BUDGET_5H_UNTIL:-}" \
     --argjson mail "$(find "$MAILBOXES/governor" -maxdepth 1 -type f -name '*.md' | wc -l)" \
     '{at: $at, decision: $decision, reason: $reason, drive: $drive, pace: $pace,
       pace_rc: (if $rc == "" then null else ($rc | tonumber) end), workers: $workers, cap: $cap, mail: $mail,
       drive_every_min: $every, last_drive: (if $last > 0 then ($last | todate) else null end),
       next_drive: (if $last > 0 then ($last + $every * 60 | todate) else null end),
-      budget: {mode: $mode, until: $until}}' > "$drive_dir/state.json.tmp" &&
+      budget: {week: {mode: $wmode, until: $wuntil}, five_hour: {mode: $fmode, until: $funtil}}}' > "$drive_dir/state.json.tmp" &&
     mv "$drive_dir/state.json.tmp" "$drive_dir/state.json"
 }
 roster="$GUILDERY_HOME/departments/roster.json"
@@ -247,7 +248,8 @@ last_drive=$(stat -c %Y "$drive_dir/drive.last" 2>/dev/null || echo 0)
 # changed" (2026-09-30/10-01: ~10 such wakes a day). The hash leaves out the
 # snapshot's first line (clock, workers, quota) and adds the open issues on
 # release milestones; an unchanged pipeline still gets a drive every 4 h.
-# Burn mode and a console wake (its drive mail waiting) skip the check.
+# A burn instruction (either level: BUDGET_EAGER) and a console wake (its drive
+# mail waiting) skip the check.
 if [ "$rc" = 0 ] && [ "$workers" -lt "$DRIVE_MAX_WORKERS" ] &&
    [ $(( $(date +%s) - last_drive )) -ge $(( DRIVE_EVERY_MIN * 60 )) ]; then
   drive_body=$(snapshot_body)
@@ -255,7 +257,7 @@ if [ "$rc" = 0 ] && [ "$workers" -lt "$DRIVE_MAX_WORKERS" ] &&
     gh issue list -R "$INKLYNE_REPO" --state open --limit 200 --json number,milestone \
       --jq '[.[] | select(.milestone != null) | .number] | sort | map(tostring) | join(" ")' 2>/dev/null || echo "(gh unavailable)"
   } | sha256sum | cut -d' ' -f1)
-  if [ "${BUDGET_MODE:-}" != burn ] &&
+  if [ -z "${BUDGET_EAGER:-}" ] &&
      ! grep -qs 'asked for a wake from the console' "$MAILBOXES/governor/"*-drive.md &&
      [ "$drive_hash" = "$(cat "$drive_dir/drive.hash" 2>/dev/null)" ] &&
      [ $(( $(date +%s) - last_drive )) -lt $(( 4 * 3600 )) ]; then

@@ -406,14 +406,31 @@ def quota() -> dict:
             "fetched_at": u.get("fetched_at"), "pace": CACHE.get("pace", "")}
 
 
+BUDGET_LEVELS = ("week", "five_hour")
+
+
 def budget() -> dict | None:
+    """operating/budget.json with each level (week, five_hour) marked active
+    until its own deadline; an expired level stays, shown as expired."""
     try:
         b = json.loads(read(BUDGET))
     except ValueError:
         return None
-    until = parse_ts(b.get("until", ""))
-    return b | {"active": bool(until and until > datetime.now(PARIS)),
-                "until_local": until and until.astimezone(PARIS).isoformat(timespec="minutes")}
+    out = {k: b.get(k) for k in ("max_workers", "note", "by", "at")}
+    for k in BUDGET_LEVELS:
+        lv = b.get(k)
+        if not isinstance(lv, dict):
+            out[k] = None
+            continue
+        until = parse_ts(lv.get("until", ""))
+        out[k] = lv | {"active": bool(until and until > datetime.now(PARIS)),
+                       "until_local": until and until.astimezone(PARIS).isoformat(timespec="minutes")}
+    return out
+
+
+def budget_mode(level: str) -> str:
+    lv = (budget() or {}).get(level)
+    return lv["mode"] if lv and lv["active"] else "normal"
 
 
 def roster() -> list[dict]:
@@ -862,13 +879,12 @@ def relsum_generate(version: str):
 
 def relsum_auto():
     """Regenerates the summaries whose milestone changed, when the pace allows:
-    not in frugal mode, not paused, not ahead of the weekly pace (burn lifts that),
+    not in frugal mode, not paused, not ahead of the weekly pace (a week burn lifts that),
     one attempt per release and hour, one release per call."""
-    b = budget()
-    burn = bool(b and b["active"] and b["mode"] == "burn")
-    if (b and b["active"] and b["mode"] == "frugal") or PAUSE.exists():
+    week = budget_mode("week")
+    if week == "frugal" or PAUSE.exists():
         return
-    if not burn and subprocess.run([str(HOME / "bin/usage"), "check"], capture_output=True).returncode != 0:
+    if week != "burn" and subprocess.run([str(HOME / "bin/usage"), "check"], capture_output=True).returncode != 0:
         return
     saved = relsum_load()
     for rel in CACHE["gh"] or []:
@@ -1405,39 +1421,55 @@ def act(path: str, d: dict) -> dict:
     if path == "/api/budget":
         # Like PAUSE, a control the deterministic loop reads (guildery.conf), so
         # it is written directly; the governor also gets the instruction as a
-        # message, to drive accordingly and confirm.
-        mode, note = one_line(d.get("mode"), 10), clean(d.get("note"), 1000)
-        labels = {"burn": "aucune contrainte, on consomme tout", "frugal": "économe : pas de drive, seulement répondre",
-                  "normal": "retour au rythme normal"}
-        if mode not in labels:
-            raise ValueError("mode inconnu")
-        if mode == "normal":
-            BUDGET.unlink(missing_ok=True)
-            body = "**Budget : retour au rythme normal** (guildery.conf)."
-        else:
-            until = parse_ts(clean(d.get("until"), 40))
-            if not until or until <= datetime.now(PARIS) or until > datetime.now(PARIS) + timedelta(days=8):
-                raise ValueError("échéance invalide (dans le futur, 8 jours au plus)")
-            doc = {"mode": mode, "until": until.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                   "note": note, "by": "director via console", "at": now_iso()}
-            if mode == "burn" and str(d.get("max_workers") or "").isdigit():
-                doc["max_workers"] = min(int(d["max_workers"]), 12)
-            if mode == "frugal" and str(d.get("week_cap_pct") or "").isdigit():
-                doc["week_cap_pct"] = min(int(d["week_cap_pct"]), 99)
+        # message, to drive accordingly and confirm. Two independent levels,
+        # each with its own deadline: the week's pace and the 5-hour window.
+        note = clean(d.get("note"), 1000)
+        labels = {"week": {"burn": "on consomme la semaine (plus de rythme hebdo, arrêt à 99 %)",
+                           "frugal": "économe : pas de drive, seulement répondre",
+                           "normal": "rythme normal"},
+                  "five_hour": {"burn": "on consomme la fenêtre (plus de réserve en heures de travail)",
+                                "frugal": "on garde la fenêtre",
+                                "normal": "règles normales"}}
+        doc, lines, now = {}, [], datetime.now(PARIS)
+        for k in BUDGET_LEVELS:
+            lv = d.get(k) if isinstance(d.get(k), dict) else {}
+            mode = one_line(lv.get("mode") or "normal", 10)
+            if mode not in labels[k]:
+                raise ValueError("mode inconnu")
+            name = "Semaine" if k == "week" else "Fenêtre de 5 h"
+            if mode == "normal":
+                lines.append(f"- {name} : {labels[k][mode]}.")
+                continue
+            until = parse_ts(clean(lv.get("until"), 40))
+            if not until or until <= now or until > now + timedelta(days=8):
+                raise ValueError(f"échéance invalide pour « {name} » (dans le futur, 8 jours au plus)")
+            doc[k] = {"mode": mode, "until": until.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+            if mode == "frugal" and str(lv.get("cap_pct") or "").isdigit():
+                doc[k]["cap_pct"] = max(1, min(int(lv["cap_pct"]), 99))
+            cap = f", plafond {doc[k]['cap_pct']} %" if "cap_pct" in doc[k] else ""
+            lines.append(f"- {name} jusqu'à {until.astimezone(PARIS).strftime('%a %d %H:%M')} (Paris) : {labels[k][mode]}{cap}.")
+        burn = any(v["mode"] == "burn" for v in doc.values())
+        if burn and str(d.get("max_workers") or "").isdigit():
+            doc["max_workers"] = max(1, min(int(d["max_workers"]), 12))
+        if doc:
+            doc |= {"note": note, "by": "director via console", "at": now_iso()}
             tmp = BUDGET.with_suffix(".tmp")
             tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1))
             os.replace(tmp, BUDGET)
-            when = until.astimezone(PARIS).strftime("%a %d %H:%M")
-            body = f"**Consigne budget jusqu'à {when} (Paris) : {labels[mode]}.**"
-            if mode == "burn":
-                body += (" Plus de rythme hebdo ni de réserve en heures de travail, arrêt à 99 %, drive à chaque"
-                         f" battement, jusqu'à {doc.get('max_workers', C['DRIVE_MAX_WORKERS'])} chantiers."
-                         " Mets du travail en route dès maintenant (governor.md § Drive) et dis-moi ce que tu lances.")
-            else:
-                body += " Pas de nouveau chantier de toi-même ; réponds seulement à mes messages."
+            body = "**Consigne budget** (guildery.conf) :\n" + "\n".join(lines)
+        else:
+            BUDGET.unlink(missing_ok=True)
+            body = "**Budget : retour au rythme normal** (guildery.conf), semaine et fenêtre de 5 h."
+        week = doc.get("week", {}).get("mode", "normal")
+        if burn and week != "frugal":
+            body += (f"\n\nDrive à chaque battement, jusqu'à {doc.get('max_workers', C['DRIVE_MAX_WORKERS'])} chantiers"
+                     + ("" if week == "burn" else ", tant que la semaine reste dans le rythme") + "."
+                     " Mets du travail en route dès maintenant (governor.md § Drive) et dis-moi ce que tu lances.")
+        elif week == "frugal":
+            body += "\n\nPas de nouveau chantier de toi-même ; réponds seulement à mes messages."
         if note:
             body += f"\n\nNote : {note}"
-        write_inbox({"budget": mode}, body)
+        write_inbox({"budget": " ".join(f"{k}={doc.get(k, {}).get('mode', 'normal')}" for k in BUDGET_LEVELS)}, body)
         return {"budget": budget()}
 
     if path == "/api/wake":
