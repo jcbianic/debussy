@@ -333,10 +333,12 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
 - **Améliorations**: weekly improvement proposals (Go / Pas maintenant /
   Recadrer / Fermer).
 - **Conversation**: the governor's main chat, the same as Discord (see below).
-  *Couper Discord* (also in État) writes `operating/DISCORD_OFF`: nothing is
-  posted to Discord any more, the replies stay in the console (driving the
-  Guildery from the console at night). *Rallumer Discord*, or any message he
-  writes on Discord, turns it back on. Posts filed meanwhile are not replayed.
+  Its *Discord* switch writes `operating/DISCORD_OFF`: nothing is posted to
+  Discord any more, the replies stay in the console (driving the Guildery from
+  the console at night). The switch again, or any message he writes on
+  Discord, turns it back on. Posts filed meanwhile are not replayed.
+  *Comment ça marche* beside it explains the flow (responder, tick, turn,
+  outbox, publication) in the page.
 - **Activité**: running and recent sessions with cost, the event log, tick.log.
 - **Écrire à une session** (Director 2026-10-02): every Guildery session that is
   not a conversation turn has a box, live (Usine, card drawers, department

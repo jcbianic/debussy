@@ -254,6 +254,14 @@ a.att:hover{text-decoration:none;color:var(--accent)}.att.err{background:var(--b
 .convlist{padding:6px 16px;border-bottom:1px solid var(--line)}
 .convlist .sig span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .convo{overflow:hidden}
+/* Conversation tab: the Discord switch, and how the conversation works */
+.chatbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-bottom:12px}
+.how{padding:14px 18px;margin-bottom:12px}.how h2.sec{margin-bottom:8px}
+.how .flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 12px;font-size:12.5px}
+.how .flow b{font-weight:600;padding:3px 9px;border:1px solid var(--line2);border-radius:999px;background:var(--panel2)}.how .flow span{color:var(--muted)}
+.how dl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 14px;margin:0;font-size:13px;line-height:1.5}
+.how dt{color:var(--muted);font-weight:600}.how dd{margin:0}
+@media (max-width:600px){.how dl{grid-template-columns:minmax(0,1fr);gap:2px}.how dt{margin-top:8px}}
 .md{line-height:1.55}.md>:first-child{margin-top:0}.md>:last-child{margin-bottom:0}
 .md p{margin:.4em 0}.md ul,.md ol{margin:.4em 0;padding-left:1.4em}.md li{margin:.15em 0}
 .md pre{overflow-x:auto;background:var(--sunken);padding:10px 12px;border-radius:var(--r1)}.md pre code{background:none;padding:0}
@@ -627,8 +635,6 @@ function renderBar() {
         <span class="rings">${ring("semaine", w.utilization, wTitle, allowed)}${ring("5 h", f.utilization, fTitle)}</span>
         ${BUDGET_KEYS.map(k => { const l = budgetLevel(k); return l ? `<span class="bmode" title="${BLV[k]} : ${esc(budgetTitle(k, l.mode))} jusqu'à ${dayhm(l.until_local)}">${l.mode === "burn" ? "🔥" : "🌙"}${k === "five_hour" ? "<small>5h</small>" : ""}</span>` : ""; }).join("")}
         ${ico("chev", "chev")}</button>
-      <button class="power discord" role="switch" aria-checked="${!S.discord_off.on}" onclick="toggleDiscord()"
-        title="${S.discord_off.on ? "Discord coupé : les réponses restent dans la console. Clique pour rallumer (un message écrit sur Discord le rallume aussi)" : "Discord actif : les réponses partent aussi sur Discord. Clique pour couper (la nuit, quand tu pilotes depuis la console)"}"><span class="sw"></span>Discord</button>
       <button class="power" role="switch" aria-checked="${!paused}" onclick="togglePause()"
         title="${paused ? "En pause : clique pour reprendre" : "En marche : clique pour mettre en pause (rien de nouveau ne démarre)"}"><span class="sw"></span><span class="hide-m">${paused ? "En pause" : "En marche"}</span><span class="show-m">${paused ? "Pause" : "Marche"}</span></button>
     </span>`);
@@ -659,7 +665,6 @@ function statePanel() {
       <button class="small" title="chantiers en cours, plafond du drive" onclick="stateOpen=false;go('factory')">voir l'Usine</button></b></div>
     <div class="sp-row"><span>Coût aujourd'hui</span><b>${usd(S.cost_today)}</b></div>
     <div class="sp-row"><span>Connexion</span><b class="${live ? "" : "stale"}">${live ? "en direct" : "hors ligne"} · ${hm(S.now)}</b></div>
-    <div class="sp-row"><span>Discord</span><b class="${S.discord_off.on ? "wait" : "ok"}">${S.discord_off.on ? "coupé : les réponses restent dans la console" : "actif"}</b></div>
     <div class="sp-h">Quota</div>
     <div class="meters">${meter("semaine", w.utilization, wTitle, allowed)}${meter("5 h", f.utilization, fTitle)}</div>
     <div class="sp-note">${allowed != null ? `Permis à ce stade de la semaine : ${allowed} % (repère sur la jauge). ` : ""}${w.resets_at ? `Semaine remise à zéro ${dayhm(w.resets_at)}. ` : ""}${f.resets_at ? `Fenêtre de 5 h remise à zéro ${dayhm(f.resets_at)}.` : w.resets_at ? "Fenêtre de 5 h pas encore entamée." : ""}</div>
@@ -1413,11 +1418,32 @@ function renderImprovements() {
 const subjectOf = id => id.replace(/-\d{8}-\d{6}$/, "");
 function renderChat() {
   const off = S.discord_off.on;
-  return `<div class="panel convo">${convPanel("dept-governor", {placeholder: "Écris au gouverneur (Ctrl+Entrée pour envoyer). PAUSE et RESUME passent par le bouton en haut."})}</div>
-    <p class="small muted">${off
-      ? `<b>Discord coupé</b> : les réponses restent dans la console, rien n'est posté sur Discord (un message que tu y écris le rallume). <button class="small" onclick="toggleDiscord()">Rallumer Discord</button>`
-      : `Discord et la console partagent ces conversations : les réponses partent aussi sur Discord (écris <code>/new</code> sur Discord pour en ouvrir une). <button class="small" title="La nuit, quand tu pilotes depuis la console : plus rien n'est posté sur Discord" onclick="toggleDiscord()">Couper Discord</button>`}
-      Les discussions privées (${ico("chat")} sur une carte, un département) restent dans la console.</p>`;
+  return `<div class="chatbar">
+      <button class="power discord" role="switch" aria-checked="${!off}" onclick="toggleDiscord()"
+        title="${off ? "Clique pour rallumer Discord" : "Clique pour couper Discord (la nuit, quand tu pilotes depuis la console)"}"><span class="sw"></span>Discord</button>
+      <span class="small ${off ? "" : "muted"}">${off ? "<b>Coupé</b> : les réponses restent ici, rien n'est posté sur Discord. Un message que tu y écris le rallume."
+        : "Les réponses partent aussi sur Discord."}</span>
+      <span class="spacer"></span>
+      <button class="small ${opened["chat-how"] ? "sel" : ""}" aria-expanded="${!!opened["chat-how"]}" onclick="opened['chat-how']=!opened['chat-how'];render()">Comment ça marche</button>
+    </div>
+    ${opened["chat-how"] ? chatHow(off) : ""}
+    <div class="panel convo">${convPanel("dept-governor", {placeholder: "Écris au gouverneur (Ctrl+Entrée pour envoyer). PAUSE et RESUME passent par le bouton en haut."})}</div>`;
+}
+// How the main chat works, for the Director to come back to (operating/runtime.md has the details).
+function chatHow(off) {
+  const flow = (...xs) => `<div class="flow">${xs.map((x, i) => i % 2 ? `<span>${x}</span>` : `<b>${x}</b>`).join("")}</div>`;
+  return `<section class="panel how"><h2 class="sec">Comment ça marche</h2>
+    ${flow("Toi, sur Discord", "→", "Responder", "→", "bridge/inbox/", "←", "Toi, dans la console")}
+    ${flow("Battement", "→", "Tour du gouverneur", "→", "bridge/outbox/", "→", "Battement", "→", off ? "Console seulement (Discord coupé)" : "Discord + console")}
+    <dl>
+      <dt>Le responder</dt><dd>Une session Claude Code toujours allumée, avec le plugin Discord (service <code>guildery-responder</code>, tmux <code>guildery</code>). Il ne fait que <b>relayer</b> : il recopie ton message tel quel dans <code>bridge/inbox/</code> et réveille le battement. Il ne répond lui-même qu'à <code>PAUSE</code>, <code>RESUME</code> et <code>status</code>. Il ne mène pas les conversations et ne poste jamais les réponses.</dd>
+      <dt>La console</dt><dd>Écrit ton message directement dans <code>bridge/inbox/</code>, sans passer par Discord.</dd>
+      <dt>Le battement</dt><dd><code>bin/tick</code>, toutes les 15 min ou aussitôt réveillé. Il range chaque message dans sa conversation (<code>/new</code> en ouvre une nouvelle, <code>@tech …</code> va au département), lance un tour, puis publie les réponses.</dd>
+      <dt>Un tour</dt><dd><code>bin/converse</code> : une session omp du gouverneur, reprise à chaque message de la même conversation, donc elle garde le fil. Elle écrit sa réponse dans <code>bridge/outbox/</code>. Ces sessions tournent à côté du responder, une conversation à la fois par agent.</dd>
+      <dt>La publication</dt><dd>Le battement poste chaque réponse sur Discord avec le bot (<code>bin/notify</code>), en fil sous ton message, puis la range dans <code>bridge/outbox/sent/</code>. La console lit <code>bridge/</code> : elle montre tout, posté ou non.</dd>
+      <dt>Discord coupé</dt><dd>L'interrupteur ci-dessus (fichier <code>operating/DISCORD_OFF</code>). Plus rien n'est posté : les réponses restent dans la console et ne sont pas renvoyées quand tu rallumes. Les annonces des stacks et l'alerte de quota ne vont alors que dans <code>runtime/logs/notify.log</code>. Un message que tu écris sur Discord le rallume tout seul ; le responder répond toujours à PAUSE, RESUME et status.</dd>
+      <dt>Privé</dt><dd>Les discussions d'une carte, d'un département ou d'une étape de release (${ico("chat")}) restent toujours dans la console.</dd>
+    </dl></section>`;
 }
 
 // ------------------------------------------------------------- activity
