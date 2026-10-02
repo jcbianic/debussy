@@ -171,6 +171,18 @@ h2.sec{font-size:15px;font-weight:650;margin:0 0 12px;display:flex;align-items:c
 .release.closed .relsum{display:none}
 .relprio{display:flex;align-items:center;gap:10px;padding:8px 16px;border-bottom:1px solid var(--line)}.relprio input{flex:1 1 auto;width:auto;min-width:0}
 .release.closed .relprio{display:none}
+/* Archives: one parked release per card, its post-mortem inside */
+.archive{margin-bottom:16px}
+.archive>summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:12px 16px;cursor:pointer;list-style:none}
+.archive>summary::-webkit-details-marker{display:none}
+.archive>summary h2{margin:0;font-size:18px;display:flex;align-items:center;gap:4px}
+.archive:not([open]) .caret{transform:rotate(-90deg)}
+.archive[open]>summary{border-bottom:1px solid var(--line)}
+.archive .relsum{border-bottom:0;padding:0}
+.arch-body{padding:14px 16px;display:grid;gap:14px}.arch-body section h2.sec{margin-bottom:6px}
+.arch-body p{margin:.2rem 0 .5rem;line-height:1.55}.arch-body ul,.arch-body ol{margin:.2rem 0 .4rem;padding-left:1.3em;font-size:13.5px}.arch-body li{margin:.2em 0}
+.pm-item{border-left:3px solid var(--line2);padding:2px 0 2px 10px;margin:.5rem 0;font-size:13.5px;line-height:1.5}
+.pm-item.bad{border-color:var(--bad)}.pm-item.ok{border-color:var(--ok)}
 .release.closed .caret{transform:rotate(-90deg)}.release.closed .rel-head{border-bottom:0}
 .release.closed .pipeline,.release.closed .rel-foot{display:none}
 .pipeline{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2fr) minmax(0,1fr)}
@@ -467,7 +479,7 @@ header.tworow nav.tabs button{min-height:44px}
 <script src="/factory.js"></script>
 <script>
 "use strict";
-const TABS = [["releases","Releases"],["factory","Usine"],["decisions","Décisions"],["improvements","Améliorations"],["departments","Départements"],["chat","Conversation"],["activity","Activité"],["journal","Journal"],["demos","Démos"]];
+const TABS = [["releases","Releases"],["archives","Archives"],["factory","Usine"],["decisions","Décisions"],["improvements","Améliorations"],["departments","Départements"],["chat","Conversation"],["activity","Activité"],["journal","Journal"],["demos","Démos"]];
 const STAGES = [
   ["todo","À construire","Issues du milestone sans PR"],
   ["building","En construction","Builder en cours ou brouillon"],
@@ -641,7 +653,8 @@ function renderBar() {
     </span>`);
   const c = counts(), tabs = document.getElementById("tabs");
   morph(tabs, TABS.map(([k, l]) => {
-    const on = tab === k || (k === "departments" && tab.startsWith("dept/")) || (k === "demos" && tab.startsWith("demos/")) || (k === "releases" && tab.startsWith("releases/"));
+    const on = tab === k || (k === "departments" && tab.startsWith("dept/")) || (k === "demos" && tab.startsWith("demos/")) || (k === "releases" && tab.startsWith("releases/"))
+      || (k === "archives" && tab.startsWith("archives/"));
     return `<button class="${on ? "on" : ""}" ${on ? 'aria-current="page"' : ""} onclick="go('${k}')">${l}${c[k] ? `<span class="n">${c[k]}</span>` : ""}</button>`;
   }).join(""));
   hdr.classList.remove("tworow");   // one row while the tabs fit beside the summary
@@ -813,7 +826,7 @@ function renderReleases(arg) {
     const stackChip = stack ? `<span class="chip ${stack.status === "up" ? "ok" : stack.status === "building" ? "warn" : "bad"}" title="${esc(stack.detail)}"><span class="dot ${stack.status === "building" ? "live" : ""}"></span>stack ${esc(stack.status)} · ${dayhm(stack.at)}</span>
       ${S.portal && (stack.status === "up" || stack.deployed) ? `<a href="${esc(S.portal)}" target="_blank">tester →</a>` : ""}` : `<span class="chip">pas de stack</span>`;
     const current = rel.branch === S.release_branch ? `<span class="chip vio" title="RELEASE_BRANCH de guildery.conf : la base par défaut de bin/build">en construction par défaut</span>` : "";
-    const ship = rel.merged_main ? `<a class="chip warn" href="#releases/${esc(rel.version)}/ship">mergée · images en attente</a>`
+    const ship = rel.merged_main ? `<a class="chip warn" href="#releases/${esc(rel.version)}/ship">mergée · à archiver</a>`
       : rel.to_main ? `<a class="chip acc" href="${esc(rel.to_main.url)}" target="_blank">PR vers main #${rel.to_main.number}</a>`
       : shipped ? `<span class="chip ok">complète : à toi de merger ${esc(rel.branch)} → main</span>` : "";
     const shut = collapsed[rel.branch] ?? false;
@@ -946,7 +959,7 @@ function stepStates(rel) {
   const straight = straightRun(v) ? ["cur", "en cours"] : X.requested != null ? ["cur", "demandée"]
     : !X.open ? ["ok", "en ordre"] : [X.level === "bad" ? "bad" : "cur", `${pl(X.open, "point")} à reprendre`];
   const tm = rel.to_main, Sh = rel.ship || {}, open = (Sh.checks || []).filter(c => c.level !== "ok");
-  const ship = rel.merged_main ? ["cur", "mergée · images en attente"] : Sh.ready ? ["ok", "tout est vert : à toi de merger"]
+  const ship = rel.merged_main ? ["cur", "mergée · à archiver"] : Sh.ready ? ["ok", "tout est vert : à toi de merger"]
     : !tm ? ["todo", R.integrated ? "pas de PR vers main" : "plus tard"]
     : [open.some(c => c.level === "bad") ? "bad" : "cur", `${pl(open.length, "point")} avant le merge`];
   return {scope, grill, build, review, straight, ship};
@@ -1266,7 +1279,8 @@ function askStraighten(v) {
 // condition bin/console ship_view checks (the earlier steps, the PR to main, the
 // ledger line on a green `make ci`, the release notes), and the merge button,
 // live only when all are green (the server checks again). Merged, the release
-// waits for its images on GHCR (`make deploy`): only then is it shipped.
+// waits for its images on GHCR (`make deploy`), then for his archive: it leaves
+// the board for the Archives tab and bin/postmortem writes how it went.
 function shipBody(rel) {
   const v = rel.version, tm = rel.to_main, Sh = rel.ship || {}, M = rel.merged_main, k = "merge-" + v;
   const stack = (S.stacks || []).find(s => s.branch === rel.branch);
@@ -1283,7 +1297,7 @@ function shipBody(rel) {
       <p><a class="chip ok" href="${esc(M.url)}" target="_blank" rel="noopener">mergée dans main #${M.number}</a>
         <span class="small muted">${dayhm(M.merged)}${M.commit ? ` · merge commit <code>${esc(M.commit.slice(0, 8))}</code>` : ""}</span></p>
       ${checks}
-      <div class="banner small" style="margin-top:.6rem">Pas encore livrée : elle l'est quand les images <code>v${esc(v)}</code> sont sur GHCR (<code>make deploy</code> depuis main).</div></section>`;
+      ${archiveForm(v)}</section>`;
   const head = tm ? `<p><a class="chip acc" href="${esc(tm.url)}" target="_blank" rel="noopener">PR vers main #${tm.number}</a> ${esc(tm.title)}
       <span class="small muted">${esc((tm.merge_state || "").toLowerCase())} · fermera ${(tm.closes || []).length}/${rel.issues.filter(i => i.state === "OPEN").length} issues · tête <code>${esc((rel.head || "").slice(0, 8))}</code></span></p>`
     : `<div class="banner warn small">Pas encore de PR vers main : la mise au carré la crée en brouillon.</div>`;
@@ -1292,7 +1306,91 @@ function shipBody(rel) {
       ${stack && S.portal ? `<p class="small">Dernier essai sur la stack live (${esc(stack.status)} · ${esc(stack.deployed || "")}) : <a href="${esc(S.portal)}" target="_blank">tester →</a></p>` : ""}
       <div class="form" style="margin-top:.6rem"><div><button class="primary small" ${Sh.ready && tm && !busy[k] ? "" : "disabled"} onclick="mergeRelease('${esc(v)}')">${busy[k] ? "Merge…" : `Merger ${esc(rel.branch)} dans main`}</button>
         <span class="small muted">${Sh.ready ? "merge commit, ni squash ni rebase" : `${open} point${open > 1 ? "s" : ""} encore ouvert${open > 1 ? "s" : ""} ci-dessus`}</span></div></div>
-      <div class="banner small" style="margin-top:.6rem">Livrée une fois les images <code>v${esc(v)}</code> sur GHCR (<code>make deploy</code> depuis main, après le merge).</div></section>`;
+      <div class="banner small" style="margin-top:.6rem">Une fois mergée et déployée (images <code>v${esc(v)}</code> sur GHCR, <code>make deploy</code> depuis main), tu l'archives ici avec son post-mortem.</div></section>`;
+}
+function archiveForm(v) {
+  const k = "archive-" + v;
+  return `<div class="form" style="margin-top:.6rem"><textarea data-draft="${esc(k)}" placeholder="Ce que le post-mortem doit regarder (facultatif) : « pourquoi les revues ont tourné en rond »…"></textarea>
+      <div><button class="primary small" ${busy[k] ? "disabled" : ""} onclick="archiveRelease('${esc(v)}')">Archiver avec un post-mortem</button>
+      <span class="small muted">Une fois déployée. Elle quitte cette page pour l'onglet Archives, où une session AIOps (opus, 3 $ au plus) écrit comment elle s'est passée.</span></div></div>`;
+}
+function archiveRelease(v) {
+  const k = "archive-" + v;
+  if (!confirm(`Archiver ${v} ? Elle quitte la page Releases ; son post-mortem s'écrit dans l'onglet Archives.`)) return;
+  send(k, "/api/archive", {version: v, note: drafts[k] || ""}, () => { delete drafts[k]; go("archives/" + v); });
+}
+
+// ------------------------------------------------------------- archives
+
+// The releases he archived once merged into main and deployed (/api/archive →
+// bridge/archives/<x.y.z>.release.json, the release as the board last showed
+// it) and the post-mortem of each (bin/postmortem → <x.y.z>.json), newest
+// first. #archives/<x.y.z> opens one.
+const PM_VERDICT = {smooth: ["ok", "sans accroc"], bumpy: ["warn", "avec des détours"], rough: ["bad", "difficile"]};
+const postmortemRun = v => (S.running || []).find(s => s.role === "postmortem-" + v);
+let archScrolled = "";
+function renderArchives(arg) {
+  const A = S.archives || [];
+  if (arg && archScrolled !== arg) {
+    archScrolled = arg; opened["arch-" + arg] = true;
+    setTimeout(() => { const el = document.getElementById("arch-" + arg); el && el.scrollIntoView({block: "start"}); });
+  }
+  if (!A.length) return `<div class="empty">Aucune release archivée. Une release mergée dans main et déployée s'archive depuis son onglet Livraison : elle quitte la page Releases et son post-mortem s'écrit ici.</div>`;
+  return `<p class="small muted" style="margin:0 0 12px">Les releases mergées dans main et déployées, archivées depuis leur onglet Livraison, chacune avec son post-mortem. La plus récente en premier.</p>`
+    + A.map((a, i) => archiveCard(a, i === 0)).join("");
+}
+function archiveCard(a, first) {
+  const v = a.version, pm = a.postmortem, M = a.merged_main || {}, ss = a.sessions || {}, key = "arch-" + v, nk = "pm-note-" + v;
+  const run = postmortemRun(v), waiting = run || a.requested != null || busy[nk];
+  const prs = a.prs || [], iss = a.issues || [], merged = prs.filter(p => p.state === "MERGED").length, closed = iss.filter(i => i.state !== "OPEN").length;
+  const [vc, vl] = pm ? PM_VERDICT[pm.verdict] || ["", pm.verdict || ""] : ["", ""];
+  const state = run ? `<span class="chip acc"><span class="dot live"></span>post-mortem en cours · ${dur(run.started_at)}</span>`
+    : a.requested != null ? requestedChip("post-mortem demandé")
+    : pm ? `<span class="chip ${vc}">${esc(vl)}</span>` : a.failed ? `<span class="chip bad">post-mortem en échec</span>` : `<span class="chip">pas de post-mortem</span>`;
+  const list = xs => (xs || []).length ? `<ul>${xs.map(x => `<li>${linkify(x, S.repo)}</li>`).join("")}</ul>` : "";
+  const owner = o => o === "director" ? "Directeur" : ((S.roster || []).find(d => d.id === o) || {}).name || o;
+  const why = x => `<li>${x.ref ? ghRef(x.ref) + " " : ""}${linkify(x.why || x.title || "", S.repo)}</li>`;
+  const facts = `<section><div class="small">
+      ${M.url ? `<a class="chip ok" href="${esc(M.url)}" target="_blank" rel="noopener">mergée dans main #${esc(M.number)}</a>` : ""}
+      ${a.milestone ? `<a class="chip" href="${esc(a.milestone.url)}" target="_blank" rel="noopener">milestone ${esc(a.milestone.title)}</a>` : ""}
+      <span class="chip" title="${esc(Object.entries(ss.by_kind || {}).map(([k, x]) => `${k} : ${x.count} · ${usd(x.cost_usd)}`).join("\n"))}">${ss.count || 0} session${ss.count > 1 ? "s" : ""} enregistrée${ss.count > 1 ? "s" : ""} · ${usd(ss.cost_usd || 0)}</span>
+      ${relDemos(a)}${talk("release-" + v, "governor", "Release " + v)}</div>
+      ${a.priority ? `<p class="small"><b>Priorité :</b> ${esc(a.priority)}</p>` : ""}
+      ${a.summary ? `<div class="relsum"><p>${esc(a.summary)}</p><div class="small muted">Ce que ça a changé pour l'utilisateur</div></div>` : ""}
+      ${a.note ? `<p class="small muted">Ta note à l'archivage : ${esc(a.note)}</p>` : ""}</section>`;
+  const report = !pm ? "" : `<section><h2 class="sec">Post-mortem <span class="chip ${vc}">${esc(vl)}</span><span class="small muted">${dayhm(pm.generated_at)}</span></h2>
+      ${pm.summary ? `<p>${linkify(pm.summary, S.repo)}</p>` : ""}</section>
+    ${pm.delivery ? `<section><h2 class="sec">Livré</h2><p class="small">${esc(pm.delivery.shipped ?? "?")} livrés sur ${esc(pm.delivery.planned ?? "?")} prévus</p>
+      ${(pm.delivery.out || []).length ? `<div class="small muted">Sortis de la release</div><ul>${pm.delivery.out.map(why).join("")}</ul>` : ""}
+      ${(pm.delivery.unplanned || []).length ? `<div class="small muted">Entrés sans être prévus</div><ul>${pm.delivery.unplanned.map(why).join("")}</ul>` : ""}</section>` : ""}
+    ${(pm.went_well || []).length ? `<section><h2 class="sec">Ce qui a bien marché</h2>${list(pm.went_well)}</section>` : ""}
+    ${(pm.went_wrong || []).length ? `<section><h2 class="sec">Ce qui a coincé</h2>${pm.went_wrong.map(x => `<div class="pm-item bad"><b>${linkify(x.what || "", S.repo)}</b>
+        ${x.impact ? `<div><span class="muted">Coût :</span> ${linkify(x.impact, S.repo)}</div>` : ""}
+        ${x.cause ? `<div><span class="muted">Cause :</span> ${linkify(x.cause, S.repo)}</div>` : ""}
+        ${(x.evidence || []).length ? `<div class="small muted">${x.evidence.map(e => linkify(e, S.repo)).join(" · ")}</div>` : ""}</div>`).join("")}</section>` : ""}
+    ${(pm.lessons || []).length ? `<section><h2 class="sec">Leçons</h2>${pm.lessons.map(l => `<div class="pm-item ok"><b>${esc(l.id || "")}</b> ${linkify(l.lesson || "", S.repo)}
+        ${l.action ? `<div><span class="muted">À changer :</span> ${linkify(l.action, S.repo)}</div>` : ""}
+        <div class="small muted">${l.owner ? `<span class="chip">${esc(owner(l.owner))}</span> ` : ""}${l.kind ? esc(l.kind) : ""}${l.target ? ` · <code>${esc(l.target)}</code>` : ""}</div></div>`).join("")}</section>` : ""}
+    ${(pm.follow_ups || []).length ? `<section><h2 class="sec">Reste à faire</h2><ul>${pm.follow_ups.map(why).join("")}</ul></section>` : ""}
+    ${[(pm.timeline || []).length && `<details class="small grill-src" data-open="pm-tl-${esc(v)}" ${opened["pm-tl-" + v] ? "open" : ""}><summary class="muted">Chronologie (${pm.timeline.length})</summary><ol>${pm.timeline.map(e => `<li><b>${esc(e.at || "")}</b> ${linkify(e.event || "", S.repo)}</li>`).join("")}</ol></details>`,
+      (pm.numbers || []).length && `<details class="small grill-src" data-open="pm-n-${esc(v)}" ${opened["pm-n-" + v] ? "open" : ""}><summary class="muted">Chiffres (${pm.numbers.length})</summary>${list(pm.numbers)}</details>`,
+      (pm.gaps || []).length && `<details class="small grill-src" data-open="pm-g-${esc(v)}" ${opened["pm-g-" + v] ? "open" : ""}><summary class="muted">Pas vérifié (${pm.gaps.length})</summary>${list(pm.gaps)}</details>`,
+      (pm.sources || []).length && `<details class="small grill-src" data-open="pm-s-${esc(v)}" ${opened["pm-s-" + v] ? "open" : ""}><summary class="muted">Sources lues (${pm.sources.length})</summary><div class="links">${pm.sources.map(grillSource).join("")}</div></details>`]
+      .filter(Boolean).join("")}`;
+  const ask = `<section>${a.failed ? `<div class="banner bad small">Le lancement du post-mortem a échoué : ${esc(a.failed)}</div>` : ""}
+      ${!pm && !waiting && !a.failed ? `<div class="banner small">Pas encore de post-mortem.</div>` : ""}
+      <div class="form"><textarea data-draft="${esc(nk)}" placeholder="${pm ? "Pourquoi le réécrire, sur quoi insister (facultatif)…" : "Sur quoi insister (facultatif)…"}"></textarea>
+      <div><button class="small ${pm ? "" : "primary"}" ${waiting ? "disabled" : ""} onclick="askPostmortem('${esc(v)}')">${pm ? "Réécrire le post-mortem" : "Lancer le post-mortem"}</button></div></div></section>`;
+  const prList = prs.length ? `<details class="small grill-src" data-open="pm-pr-${esc(v)}" ${opened["pm-pr-" + v] ? "open" : ""}><summary class="muted">PRs (${merged}/${prs.length} intégrées) · issues (${closed}/${iss.length} fermées)</summary>
+      <ul>${prs.map(p => `<li><a href="${esc(p.url)}" target="_blank" rel="noopener">#${esc(p.number)}</a> ${esc(p.title)}${p.state !== "MERGED" ? ` <span class="chip warn">${esc(String(p.state).toLowerCase())}</span>` : ""}</li>`).join("")}</ul></details>` : "";
+  return `<details class="panel archive" id="arch-${esc(v)}" data-open="${esc(key)}" ${opened[key] ?? first ? "open" : ""}>
+    <summary><h2><span class="caret">${ico("chev")}</span>${esc(v)}</h2>${state}
+      <span class="small muted">mergée ${dayhm(M.merged)} · ${merged} PRs · ${closed}/${iss.length} issues fermées · archivée ${dayhm(a.archived_at)}</span></summary>
+    <div class="arch-body">${facts}${report}${prList}${ask}</div></details>`;
+}
+function askPostmortem(v) {
+  const k = "pm-note-" + v;
+  send(k, "/api/postmortem", {version: v, note: drafts[k] || ""}, () => delete drafts[k]);
 }
 function notesOk(v) { send("notes-" + v, "/api/ship/notes-ok", {version: v}); }
 function mergeRelease(v) {
@@ -2226,10 +2324,11 @@ function render() {
   // opens at it; scrolled back, it stays where the Director is reading.
   const chats = [...document.querySelectorAll(".chat[id]")].map(c => [c.id, c.dataset.conv, c.scrollHeight - c.scrollTop - c.clientHeight < 40]);
   renderBar();
-  const views = {releases: renderReleases, factory: renderFactory, decisions: renderDecisions, improvements: renderImprovements, departments: renderDepartments, chat: renderChat, activity: renderActivity, journal: renderJournal, demos: renderDemos};
+  const views = {releases: renderReleases, archives: renderArchives, factory: renderFactory, decisions: renderDecisions, improvements: renderImprovements, departments: renderDepartments, chat: renderChat, activity: renderActivity, journal: renderJournal, demos: renderDemos};
   morph(document.getElementById("main"), (S.paused.on ? `<div class="banner bad"><b>En pause.</b> ${esc(S.paused.text)} <button class="small" onclick="togglePause()">Reprendre</button></div>` : "")
     + (budgetOpen ? renderBudget() : "") + (tab.startsWith("dept/") ? renderDeptPage(tab.slice(5)) : tab.startsWith("demos/") ? renderDemos(tab.slice(6))
-      : tab.startsWith("releases/") ? renderReleases(tab.slice(9)) : (views[tab] || renderReleases)()) + renderDrawer() + statePanel() + renderGallery());
+      : tab.startsWith("releases/") ? renderReleases(tab.slice(9)) : tab.startsWith("archives/") ? renderArchives(tab.slice(9))
+      : (views[tab] || renderReleases)()) + renderDrawer() + statePanel() + renderGallery());
   document.querySelectorAll("[data-draft]").forEach(el => {
     const k = el.dataset.draft;
     const v = drafts[k] ?? "";   // a patched field may have held another draft (one conversation's composer reused for the next)

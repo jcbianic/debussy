@@ -81,7 +81,7 @@ resolve() { # id prefix → full id
 # lists as such. Everything but the Guildery's own upkeep: a conversation turn,
 # the governor's runs, a department head, the committee, a brief, compaction,
 # applying a proposal. A release's steps (grill-, release-review-,
-# straighten-) are chantiers (Director 2026-10-02). Decided once, here, and
+# straighten-, postmortem-) are chantiers (Director 2026-10-02). Decided once, here, and
 # kept in the record.
 is_worker() { # role thread
   [ -z "$2" ] || return 1

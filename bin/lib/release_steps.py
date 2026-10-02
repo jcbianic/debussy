@@ -9,7 +9,10 @@ bin/build), unless the Director waived it for that release: bridge/grills/
 Once every PR is integrated, the **review** (bin/release-review):
 product direction, implementation, technical debt, refactoring. Before
 shipping, the **mise au carré** (bin/straighten): the branch rebased on main,
-issues and PRs tagged, the PR to main ready and up to date.
+issues and PRs tagged, the PR to main ready and up to date. Once merged into
+main and deployed, the **post-mortem** (bin/postmortem): the Director archives
+the release, which leaves the Releases board for the Archives, and a session
+writes how it went.
 
 Each step is a session the Director asks for from the console: a request file
 bridge/<step dir>/<x.y.z>.request (his note), the step's document
@@ -17,7 +20,7 @@ bridge/<step dir>/<x.y.z>.request (his note), the step's document
 (bin/guildery's `worker`): it starts once one of the drive's DRIVE_MAX_WORKERS
 slots is free. His answers are inbox messages in the step's conversation
 (thread <step>-<x.y.z>), applied by the governor. Imported by bin/console,
-bin/grill, bin/release-review and bin/straighten.
+bin/grill, bin/release-review, bin/straighten and bin/postmortem.
 """
 import json
 import re
@@ -31,6 +34,7 @@ SESSIONS = HOME / "runtime/sessions"
 GRILLS = HOME / "bridge/grills"            # bin/grill
 REVIEWS = HOME / "bridge/release-reviews"  # bin/release-review
 STRAIGHTEN = HOME / "bridge/straighten"    # bin/straighten
+ARCHIVES = HOME / "bridge/archives"        # bin/postmortem: <x.y.z>.release.json parks a release
 VERSION = re.compile(r"[\w.\-]{1,40}")
 UNSETTLED = ("later", "dig")   # an answer that leaves the question open
 TALK_MAX_CHARS = 60_000

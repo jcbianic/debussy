@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""postmortem — how a release went, once merged into main and deployed
+(Director 2026-10-02): what it delivered against its plan, what went well,
+what went wrong and why, what to change for the next one.
+
+  postmortem scan      each tick: start a post-mortem the Director asked for
+  postmortem <x.y.z>   start one now
+
+The console's « Archiver » parks the release: bridge/archives/<x.y.z>.release.json
+(the release as the board last showed it, the sessions that worked on it) takes
+it off the Releases tab and into the Archives tab, and <x.y.z>.request (his
+note) asks for the post-mortem. A session (operating/prompts/postmortem.md, role
+postmortem-<x.y.z>, AIOps) reads that record, the release's steps and their
+conversations, and writes bridge/archives/<x.y.z>.json. No worktree: the
+release branch is gone once merged; the session reads main and GitHub.
+"""
+import json
+import sys
+from pathlib import Path
+
+HOME = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(HOME / "bin/lib"))
+import release_steps as RS   # noqa: E402
+
+C = RS.conf("INKLYNE_REPO", "INKLYNE_DIR")
+
+
+def block(title: str, doc) -> list[str]:
+    return [f"\n## {title}\n", "```json", json.dumps(doc, ensure_ascii=False, indent=1), "```"] if doc else []
+
+
+def start(version: str) -> str:
+    req = RS.ARCHIVES / f"{version}.request"
+    note = req.read_text().strip() if req.exists() else ""
+    try:
+        rel = json.loads((RS.ARCHIVES / f"{version}.release.json").read_text())
+    except (OSError, ValueError) as e:
+        (RS.ARCHIVES / f"{version}.failed").write_text(f"release non archivée : {e}"[:500] + "\n")
+        req.unlink(missing_ok=True)
+        raise RuntimeError(f"{version} is not archived: {e}") from e
+    msgs = RS.box_messages()
+    m = rel.get("merged_main") or {}
+    lines = [(HOME / "operating/prompts/postmortem.md").read_text(), "\n## This run",
+             f"- GUILDERY_HOME: {HOME}",
+             f"- Product repo: {C['INKLYNE_REPO']} (`gh -R {C['INKLYNE_REPO']} …`); its checkout, read-only: "
+             f"`git -C {C['INKLYNE_DIR']} …` (fetch is fine, nothing else that writes)",
+             f"- Release: `{version}`, merged into main by #{m.get('number', '?')} on {m.get('merged', '?')}, "
+             f"merge commit `{m.get('commit', '?')}`; milestone `{(rel.get('milestone') or {}).get('title', 'none')}`",
+             f"- Archived by the Director on {rel.get('archived_at', '?')}",
+             f"- Write `{RS.ARCHIVES}/{version}.json`"]
+    if note:
+        lines += ["\n## What the Director asks you to look at\n", note]
+    lines += block("The release as the console last showed it (bridge/archives/<x.y.z>.release.json)", rel)
+    waiver = RS.grill_waiver(version)
+    if waiver:
+        lines += ["\n## The grill was waived by the Director\n", waiver]
+    lines += block("The grill (the plan as put to the Director)", RS.read_doc(RS.GRILLS, version, "questions"))
+    lines += block("The release review (last round)", RS.read_doc(RS.REVIEWS, version, "findings"))
+    lines += block("The last mise au carré", RS.read_doc(RS.STRAIGHTEN, version, "done"))
+    for subject, title in ((f"scope-{version}", "cadrage"), (f"grill-{version}", "grill"), (f"review-{version}", "review"),
+                           (f"straighten-{version}", "mise au carré"), (f"release-{version}", "release")):
+        talk = RS.conversation(msgs, subject)
+        if talk:
+            lines += [f"\n## The {title} conversation (thread {subject})\n", talk]
+    lines += block("Your previous post-mortem (rewrite it: see *A new run*)", RS.read_doc(RS.ARCHIVES, version, "lessons"))
+    return RS.spawn(RS.ARCHIVES, version, f"postmortem-{version}", "\n".join(lines) + "\n",
+                    ["--item", f"postmortem-{version}", "--release", version, "--dept", "ops", "--budget", "3"])
+
+
+def main(argv: list[str]) -> int:
+    RS.ARCHIVES.mkdir(parents=True, exist_ok=True)
+    if argv[:1] == ["scan"]:
+        RS.scan(RS.ARCHIVES, "postmortem-", start)
+        return 0
+    if len(argv) == 1 and RS.VERSION.fullmatch(argv[0]):
+        print(start(argv[0]))
+        return 0
+    print(__doc__.split("\n\n")[1], file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

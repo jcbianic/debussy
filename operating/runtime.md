@@ -10,7 +10,7 @@ channel plugin). State lives in
 | File | Role |
 |---|---|
 | `guildery.conf` | paths, AIR model roles (`scout`→haiku, `default`→sonnet, `slow`→opus, omp model names), budgets |
-| `operating/model-policy.json` | Model policy per kind of session (Director 2026-10-02): for a role equal to a key or starting with `<key>-` (longest wins) `bin/guildery spawn` takes `model` (scout/default/slow), `effort`, `advisor` (omp `--advisor`), `plan` (omp `--plan` model role) and `smol` (omp `--smol`: titles, commit messages) when the command line doesn't give them; a flag always wins, a role with no key is unchanged. Today: grill, shaper, release-review, committee = opus (high effort except committee); build = sonnet, opus for plan mode, haiku smol; review = sonnet high; straighten = sonnet; demo = sonnet low. Edit the file, the next spawn applies it. Recorded on the session (`effort`, `plan_role`, `smol_role`, `advisor`). |
+| `operating/model-policy.json` | Model policy per kind of session (Director 2026-10-02): for a role equal to a key or starting with `<key>-` (longest wins) `bin/guildery spawn` takes `model` (scout/default/slow), `effort`, `advisor` (omp `--advisor`), `plan` (omp `--plan` model role) and `smol` (omp `--smol`: titles, commit messages) when the command line doesn't give them; a flag always wins, a role with no key is unchanged. Today: grill, shaper, release-review, postmortem, committee = opus (high effort except committee); build = sonnet, opus for plan mode, haiku smol; review = sonnet high; straighten = sonnet; demo = sonnet low. Edit the file, the next spawn applies it. Recorded on the session (`effort`, `plan_role`, `smol_role`, `advisor`). |
 | `bin/tick` | 15-min heartbeat. Bash gate, zero tokens when idle (see below) |
 | `bin/guildery` | control plane: `ps [--workers]`, `spawn`, `tell`, `stop`, `logs`, `send`, `reconcile`. A session is one `omp -p --mode json` run (`--auto-approve`); its record `runtime/sessions/<id>.json` holds omp's `session` id and `transcript` (`~/.omp/agent/sessions/*/*_<session>.jsonl`), `budget_usd` (omp has no cap: a watcher next to the run stops it past the budget, from omp's per-message cost) and `worker`: whether it is a **chantier**, decided at spawn: every session except the Guildery's upkeep (a conversation turn, `governor`, `dept-<roster id>`, `committee`, `brief-*`, `compact-*`, `improve-*`); the drive's cap and the Usine count those. `release` (only when known: `--release`, a `release-*` thread, an inherited `--resume` scope, or the single release the other records give the same `pr-`/`issue-` item; never guessed) lets cost be summed per release. Console aggregates by model (`Coût par modèle`) group by family (`sonnet`/`opus`/`haiku`, from `model_id` else `model`); the record keeps the raw ids. `--resume` continues the same omp session in place (one record per run; refused while a run of it goes). Each spawn records the session's **scope**, the ledger the console reads: `items` (`pr-<n>`, `issue-<n>`, `release-<v>`, `ask-<key>`, `proposal-<id>`; from `--item`, and a `--thread`'s subject), `release` (`--release`), `dept` (`--dept`, a roster id); `--resume` inherits and adds. `bin/build`, `bin/pr-review`, `bin/converse`, `bin/brief`, `bin/tick` and `bin/compact` declare theirs; the console guesses one from the role for older records. Records from before the cutover are Claude Code's (no `agent`; transcript `~/.claude/projects/*/<id>.jsonl`); resuming one starts a fresh omp session from its transcript path and last result |
 | `bin/usage` | real subscription quota (weekly + 5-hour) and the weekly pace check; `refresh` re-reads it now, past the cache (console: *Actualiser* in État) |
@@ -132,7 +132,17 @@ channel plugin). State lives in
    state labels, brings the PR to `main` up to date (notes, `Closes #N`, ready
    once the review has no standing blocker), never merges, and writes
    `bridge/straighten/<x.y.z>.json` (done, left and for whom).
-   5e–5g are chantiers (`worker`): each waits for a free slot under
+   5h. `bin/postmortem scan` (Director 2026-10-02): a release he archived
+   (`bridge/archives/<x.y.z>.release.json`, written by the console: the
+   release as the board last showed it and the sessions recorded on it) with
+   a post-mortem request (`<x.y.z>.request`, his note) gets a post-mortem
+   session (`postmortem-<x.y.z>`, opus, $3, `--force`, dept ops,
+   `operating/prompts/postmortem.md`, one per tick, no worktree: the branch
+   is gone) that reads the record, the grill, review and mise au carré with
+   their conversations, the journals and meetings, and writes
+   `bridge/archives/<x.y.z>.json` (verdict, timeline, delivery, what went well
+   and wrong, lessons, follow-ups). Read-only everywhere else.
+   5e–5h are chantiers (`worker`): each waits for a free slot under
    `DRIVE_MAX_WORKERS` and runs before the drive, so a freed slot goes to
    what he asked for first.
 6. Gate: agent mail in `runtime/mailboxes/governor/` and no `governor` session
@@ -242,7 +252,7 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   by the grill), *Revue* (à lancer once integrated, verdict, standing
   blockers, « la branche a bougé »), *Mise au carré* (N points à reprendre,
   en ordre), *Livraison* (N points avant le merge, à toi de merger, mergée ·
-  images en attente). The release's drawer shows every
+  à archiver). The release's drawer shows every
   session running for it, whatever the step. Grill, review and mise au carré
   sessions are chantiers: a request waits for a free slot (the chip says so).
 - **Cadrage** (step 1): the milestone's issues by priority, with department,
@@ -305,10 +315,20 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   again, re-checks, then `gh pr merge --merge --match-head-commit <head he
   saw>` (a merge commit, never squash) and leaves the trace in the release's
   conversation. A merged release stays on the page (from its merged PR:
-  GitHub deletes the branch) until its images `v<x.y.z>` (`inklyne-backend`,
-  `-frontend`, `-mcp`) are on GHCR, pushed by `make deploy`: only then is it
-  shipped. Reading GHCR needs `gh auth refresh -h github.com -s read:packages`
-  once; without it the tab says the images are unreadable.
+  GitHub deletes the branch), with whether its images `v<x.y.z>`
+  (`inklyne-backend`, `-frontend`, `-mcp`) are on GHCR (pushed by `make
+  deploy`; reading GHCR needs `gh auth refresh -h github.com -s
+  read:packages` once, without it the tab says they are unreadable), until he
+  archives it: « Archiver avec un post-mortem » (optional note, `/api/archive`,
+  merged releases only) writes `bridge/archives/<x.y.z>.release.json` and
+  `.request`; `fetch_releases` skips an archived version from then on.
+- **Archives** (tab, `#archives/<x.y.z>`): the archived releases, newest
+  first, each from its record (merge PR, milestone, summary, priority, PRs and
+  issues, sessions recorded on it and their cost) with its post-mortem
+  (`bin/postmortem`: verdict, summary, delivery, what went well, what went
+  wrong with cause and evidence, lessons with owner and target, follow-ups,
+  timeline, numbers, gaps, sources). « Lancer » / « Réécrire le
+  post-mortem » (optional note, `/api/postmortem`) asks for a new one.
 - **Usine** (`bin/lib/factory.py`, `bridge/console/factory.js`): why nothing
   moves. *Chantiers* (records with `worker`) first, then every other live
   process on the host: Claude Code ones from Claude Code's own registry

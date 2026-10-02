@@ -134,8 +134,13 @@ starts; each is a chantier and counts against the drive's cap like a builder:
   row to `docs/architecture/metrics-history.md` on a parent with a green full
   `make ci` (his run, never yours), and release notes not older than the
   branch's last non-docs change (or his word that they cover it). A merged
-  release is not shipped until its `v<x.y.z>` images are on GHCR (his `make
-  deploy`): until then it stays on the page, `mergée · images en attente`.
+  release stays on the page, `mergée · à archiver`, until he archives it from
+  this tab once deployed (his `make deploy`, images `v<x.y.z>` on GHCR): it
+  leaves the board for the *Archives* tab, and a post-mortem session
+  (`bin/postmortem`, AIOps chantier) writes how it went
+  (`bridge/archives/<x.y.z>.json`: delivery, what went well and wrong, lessons
+  with the change each calls for). Read the last post-mortems when you plan a
+  release; a lesson is adopted only when he decides it.
 
 ## Drive
 The heartbeat's `drive` mail comes with a snapshot (sessions running, open

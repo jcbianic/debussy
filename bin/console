@@ -13,7 +13,8 @@ that mention it, and its six steps, the tabs of its card: cadrage (scope and
 priorities, validated by the Director), grill (the plan put to him as
 questions, bin/grill), construction, review once everything is integrated
 (bin/release-review), mise au carré (bin/straighten) and shipping (his merge
-into main, then the images on GHCR). Then
+into main, the images on GHCR, then his archive with its post-mortem,
+bin/postmortem). Archives: the releases he parked and their post-mortems. Then
 decisions (asks, weekly improvement proposals), the
 conversation, activity (sessions, event log) and the journals.
 
@@ -339,11 +340,11 @@ def save_settings(thread: str, st: dict) -> None:
 # --dept, the thread's subject); for a record from before the ledger or a spawn
 # that declared nothing, guessed from its role and thread.
 ROLE_ITEM = [(r"(build|fix|demo|shots)-(\d+)\b", "issue-{1}"), (r"review-(\d+)$", "pr-{0}"),
-             (r"release-review-(.+)$", "review-{0}"), (r"(grill|straighten)-(.+)$", "{0}-{1}"),
+             (r"release-review-(.+)$", "review-{0}"), (r"(grill|straighten|postmortem)-(.+)$", "{0}-{1}"),
              (r"brief-(.+)$", "ask-{0}"), (r"improve-(.+)$", "proposal-{0}")]
 ROLE_DEPT = [(r"(build|fix)-", "tech"), (r"review-", "qa"), (r"release-review-", "qa"), (r"grill-", "governor"),
              (r"straighten-", "devops"), (r"governor$", "governor"), (r"brief-", "governor"), (r"compact-", "ops"),
-             (r"improve-", "air")]
+             (r"improve-", "air"), (r"postmortem-", "ops")]
 
 
 def scope_of(s: dict) -> dict:
@@ -497,7 +498,7 @@ def signals(rels, sess, evs, asks, stks, q) -> dict:
         "asks": lambda: {"label": "Asks ouvertes", "value": len(asks["open"]), "level": lvl(0, len(asks["open"]) > 3)},
         "milestones": lambda: {"label": "Releases ouvertes", "value": sum(1 for r in rels or [] if not r.get("merged_main")),
                                "detail": ", ".join(f'{r["version"]} {sum(p["state"] == "MERGED" for p in r["prs"])}/{len(r["prs"])} PRs'
-                                                   + (" · mergée, images en attente" if r.get("merged_main") else "") for r in rels or [])},
+                                                   + (" · mergée, à archiver" if r.get("merged_main") else "") for r in rels or [])},
         "todo": lambda: {"label": "Issues sans PR", "value": todo, "level": lvl(0, todo > 5)},
         "open_prs": lambda: {"label": "PRs ouvertes", "value": len(open_prs)},
         "oversize": lambda: {"label": f"PRs > {cap} lignes", "value": sum(p["additions"] > cap for p in open_prs),
@@ -760,7 +761,8 @@ def label_names(p: dict) -> list[str]:
 #   both present, and no commit since their last edit that changes more than
 #   docs, unless he said the notes cover it (operating/release-notes-ok.json);
 # - once merged into main, the images v<x.y.z> on GHCR (infra/scripts/ship.sh
-#   pushes them at `make deploy`): only then is the release shipped.
+#   pushes them at `make deploy`); the release stays on the board until he
+#   archives it.
 METRICS_LEDGER = "docs/architecture/metrics-history.md"
 NOTES_DIR = "frontend/content/release-notes"
 IMAGES = ("inklyne-backend", "inklyne-frontend", "inklyne-mcp")
@@ -851,8 +853,9 @@ def fetch_releases(open_prs: list[dict]):
     """Open release branches, their milestone issues and PRs (open + merged),
     how far the branch stands from main, its PR to main, and the milestone of
     the issues its PRs work on outside its own milestone. A release merged into
-    main stays until its images are on GHCR (GitHub deletes its branch at the
-    merge: it comes back from its merged PR)."""
+    main stays until the Director archives it (bridge/archives/<x.y.z>.release.json,
+    the Archives tab); GitHub deletes its branch at the merge: it comes back
+    from its merged PR."""
     refs = gh("api", f"repos/{REPO}/git/matching-refs/heads/release/")
     heads = {r["ref"].removeprefix("refs/heads/"): (r.get("object") or {}).get("sha", "") for r in refs or []}
     done_prs = gh("pr", "list", "-R", REPO, "--state", "merged", "--limit", "120", "--json",
@@ -876,6 +879,8 @@ def fetch_releases(open_prs: list[dict]):
     releases = []
     for br in branches:
         ver = br.removeprefix("release/")
+        if (RS.ARCHIVES / f"{ver}.release.json").exists():
+            continue   # parked: the Archives tab shows it from its record
         to_main = next((p for p in open_prs if p["headRefName"] == br and p["baseRefName"] == "main"), None)
         merged_main = None if to_main else shipped.get(br)
         images = {}
@@ -883,8 +888,6 @@ def fetch_releases(open_prs: list[dict]):
             tags = tags if tags is not None else image_tags()
             if "error" not in tags:
                 images = {pkg: f"v{ver}" in tags[pkg] for pkg in IMAGES}
-                if all(images.values()):
-                    continue   # shipped
         head = heads.get(br) or (merged_main or {}).get("headRefOid", "")
         ms = next((m for m in milestones or [] if m["title"].lstrip("v") == ver), None)
         issues = []
@@ -946,10 +949,12 @@ def fetch_releases(open_prs: list[dict]):
     for r in releases:
         r["foreign"] = {str(n): foreign[n] for p in r["prs"] for n in p["issues"] if n in foreign}
 
-    def vkey(r):
-        return [int(x) if x.isdigit() else 0 for x in re.split(r"[.\-]", r["version"])]
-    releases.sort(key=vkey)
+    releases.sort(key=lambda r: version_key(r["version"]))
     return releases
+
+
+def version_key(v: str) -> list[int]:
+    return [int(x) if x.isdigit() else 0 for x in re.split(r"[.\-]", v)]
 
 
 PRIORITY = {"critical": 0, "high": 1, "medium": 2, "low": 3}
@@ -1394,8 +1399,8 @@ def notes_left(rel: dict) -> list[dict]:
 def ship_view(rel: dict, views: dict, running: set) -> dict:
     """The Livraison tab: every condition of his merge into main, each a check
     {id, level ok|warn|bad, label, detail, step, nums}; `ready` when all are ok
-    (the merge button, re-checked by /api/ship/merge). Once merged: the images
-    the release waits for before it counts as shipped."""
+    (the merge button, re-checked by /api/ship/merge). Once merged: whether its
+    images are on GHCR, before he archives it (/api/archive)."""
     v, tm, f = rel["version"], rel.get("to_main"), rel.get("ship_facts") or {}
     checks = []
     s = lambda n: "s" if n > 1 else ""   # noqa: E731
@@ -1494,6 +1499,59 @@ def release_view(rel: dict, msgs: list[dict], stks: list[dict], running: set = f
     return rel | {"summary": relsum_view(rel), "priority": relprio_view(rel), **views, "ship": ship_view(rel, views, running)}
 
 
+# ---------------------------------------------------------------- archives
+
+# A release merged into main and deployed leaves the board when the Director
+# archives it (/api/archive, Livraison tab): bridge/archives/<x.y.z>.release.json
+# keeps it as the board last showed it, with the sessions that worked on it,
+# and fetch_releases skips it from then on. Its post-mortem (bin/postmortem,
+# operating/prompts/postmortem.md) is <x.y.z>.json; <x.y.z>.request and
+# .failed as for the other steps. The Archives tab shows them, newest first.
+def release_sessions(rel: dict, sess: list[dict]) -> dict:
+    """The recorded sessions that worked on a release: scoped to it, to one of
+    its PRs or issues, or to one of its steps. Scopes are recorded since
+    2026-10-02: earlier work is missing."""
+    v = rel["version"]
+    nums = {p["number"] for p in rel["prs"]} | {i["number"] for i in rel["issues"]}
+    keys = {f"{k}-{n}" for k in ("pr", "issue") for n in nums} \
+        | {f"{k}-{v}" for k in ("release", "scope", "grill", "review", "straighten")}
+    rows = [s for s in sess if str(s["scope"].get("release") or "").removeprefix("release/").lstrip("v") == v
+            or keys & set(s["scope"].get("items") or [])]
+    kinds: dict[str, dict] = {}
+    for s in rows:
+        k = kinds.setdefault(re.sub(rf"-({re.escape(v)}|\d+)$", "", s.get("role") or "?"), {"count": 0, "cost_usd": 0.0})
+        k["count"] += 1
+        k["cost_usd"] = round(k["cost_usd"] + (s.get("cost_usd") or 0), 2)
+    starts = sorted(s["started_at"] for s in rows if s.get("started_at"))
+    return {"count": len(rows), "cost_usd": round(sum(s.get("cost_usd") or 0 for s in rows), 2), "by_kind": kinds,
+            "first": starts[0] if starts else None, "last": starts[-1] if starts else None}
+
+
+def archive_record(rel: dict, sess: list[dict], note: str) -> dict:
+    names = lambda x: [l["name"] if isinstance(l, dict) else l for l in x.get("labels") or []]   # noqa: E731
+    return {"version": rel["version"], "branch": rel["branch"], "archived_at": now_iso(), "note": note,
+            "milestone": rel["milestone"], "merged_main": rel["merged_main"], "images": rel.get("images") or {},
+            "summary": relsum_view(rel)["text"], "priority": relprio_view(rel)["text"],
+            "issues": [{"number": i["number"], "title": i["title"], "state": i["state"], "url": i["url"], "labels": names(i)}
+                       for i in rel["issues"]],
+            "prs": [{k: p.get(k) for k in ("number", "title", "url", "state", "merged", "additions", "deletions",
+                                           "issues", "milestone", "labels")} for p in rel["prs"]],
+            "sessions": release_sessions(rel, sess)}
+
+
+def archives_view(running: set) -> list[dict]:
+    out = []
+    for p in RS.ARCHIVES.glob("*.release.json"):
+        try:
+            rec = json.loads(p.read_text())
+        except (OSError, ValueError):
+            continue
+        v = p.name.removesuffix(".release.json")
+        out.append(rec | {"version": v, "postmortem": RS.read_doc(RS.ARCHIVES, v, "lessons"),
+                          "running": f"postmortem-{v}" in running} | step_files(RS.ARCHIVES, v))
+    return sorted(out, key=lambda r: version_key(r["version"]), reverse=True)
+
+
 # ---------------------------------------------------------------- state + push
 
 def watched_signature(include_events: bool) -> str:
@@ -1502,7 +1560,7 @@ def watched_signature(include_events: bool) -> str:
              RUNTIME / "drive/state.json", RUNTIME / "drive/verdict.json"]
     dirs = [INBOX, INBOX / "processed", OUTBOX, OUTBOX / "sent", MAIL, SESSIONS, LOG / "proposals",
             LOG / "daily", LOG / "weekly", HOME / "memory/journal", BRIEFS, HOME / "bridge/review", CONVERSATIONS, SUMMARIES,
-            RS.GRILLS, RS.REVIEWS, RS.STRAIGHTEN]
+            RS.GRILLS, RS.REVIEWS, RS.STRAIGHTEN, RS.ARCHIVES]
     dirs += list((RUNTIME / "stacks").glob("*")) + list(INBOX.glob("to-*")) + [TELL] + list(TELL.glob("*"))
     if include_events:
         dirs.append(LOG / "events")
@@ -1582,6 +1640,7 @@ def build_state() -> dict:
         "roster": roster(), "signals": signals(CACHE["gh"], sess, ev, asks, stks, q),
         "running_roles": [s["role"] for s in running], "asks": asks, "verdicts": verdicts, "proposals": proposals(msgs),
         "releases": [release_view(r, msgs, stks, {s["role"] for s in running}) for r in CACHE["gh"] or []] if CACHE["gh"] is not None else None,
+        "archives": archives_view({s["role"] for s in running}),
         "gh_at": CACHE["gh_at"] and iso(CACHE["gh_at"]), "gh_error": CACHE["gh_error"],
         "roadmap": CACHE["roadmap"], "roadmap_error": CACHE["roadmap_error"],
         "stacks": stks,
@@ -2096,6 +2155,43 @@ def act(path: str, d: dict) -> dict:
         STATE.bump()
         return {"ok": True}
 
+    if path == "/api/archive":
+        # He archives a release merged into main and deployed: its record parks
+        # it (off the board, into Archives) and its request asks bin/postmortem
+        # for the post-mortem. The record is written last: it is the park mark.
+        version = one_line(d.get("version"), 40)
+        rel = next((r for r in CACHE["gh"] or [] if r["version"] == version), None)
+        if not rel:
+            raise ValueError("release inconnue")
+        if not rel.get("merged_main"):
+            raise ValueError("seule une release mergée dans main s'archive")
+        note = clean(d.get("note"), 2000)
+        RS.ARCHIVES.mkdir(parents=True, exist_ok=True)
+        rec = RS.ARCHIVES / f"{version}.release.json"
+        tmp = rec.with_suffix(".tmp")
+        tmp.write_text(json.dumps(archive_record(rel, sessions(), note), ensure_ascii=False, indent=1))
+        (RS.ARCHIVES / f"{version}.failed").unlink(missing_ok=True)
+        (RS.ARCHIVES / f"{version}.request").write_text(note + "\n")
+        os.replace(tmp, rec)
+        CACHE["gh"] = [r for r in CACHE["gh"] if r["version"] != version]
+        wake()
+        STATE.bump()
+        return {"ok": True}
+
+    if path == "/api/postmortem":
+        # A new post-mortem of an archived release (a failed spawn, or he wants
+        # it rewritten): a request, like the other steps.
+        version = one_line(d.get("version"), 40)
+        if not RS.VERSION.fullmatch(version) or not (RS.ARCHIVES / f"{version}.release.json").exists():
+            raise ValueError("release non archivée")
+        if any(s["role"] == f"postmortem-{version}" and s["status"] == "running" for s in sessions()):
+            raise ValueError("déjà en cours")
+        (RS.ARCHIVES / f"{version}.failed").unlink(missing_ok=True)
+        (RS.ARCHIVES / f"{version}.request").write_text(clean(d.get("note"), 2000) + "\n")
+        wake()
+        STATE.bump()
+        return {"ok": True}
+
     if path == "/api/ship/notes-ok":
         # He says the release notes cover the commits since their last edit:
         # those he saw (recomputed here, never the page's list), kept by PR
@@ -2145,7 +2241,7 @@ def act(path: str, d: dict) -> dict:
             raise ValueError(f"GitHub refuse le merge : {(out.stderr or out.stdout).strip()[:300]}")
         write_inbox({"release": version, "thread": f"release-{version}", "channel": "console"},
                     f"Release {version} mergée dans main depuis la console (#{tm['number']}, merge commit, tête {rel['head'][:8]}). "
-                    f"Elle sera livrée quand les images v{version} seront sur GHCR (`make deploy` depuis main).")
+                    f"Une fois les images v{version} sur GHCR (`make deploy` depuis main), il l'archivera avec son post-mortem.")
         threading.Thread(target=refresh_gh, daemon=True).start()
         return {"ok": True}
 
