@@ -49,13 +49,17 @@ fm_add() { # file key value: add a frontmatter line (and the frontmatter if miss
   touch -d "@$m" "$1"
 }
 body() { awk 'NR==1 && /^---[[:space:]]*$/ {fm=1; next} fm && /^---[[:space:]]*$/ {fm=0; next} !fm' "$1"; }
-# The session that wrote a reply: the thread's latest turn started before the
-# file (ops posts: the latest governor run without a thread). Fields: started,
-# id, model, context %, effort; "-" when unknown (tab-separated `read` would
-# collapse empty fields).
-writer() { # thread|"" mtime
-  jq -r --arg t "$1" --arg m "$(date -d "@$2" -Iseconds)" '
-    select((if $t == "" then .role == "governor" and (.thread == null) else .thread == $t end) and .started_at <= $m)
+# The session that wrote a reply: the thread's latest turn of its author
+# (`from:`; a cadrage thread has several voices) started before the file (ops
+# posts: the latest governor run without a thread). Fields: started, id, model,
+# context %, effort; "-" when unknown (tab-separated `read` would collapse
+# empty fields).
+writer() { # thread|"" mtime from
+  local role=""
+  case $3 in governor) role=governor ;; ""|guildery|director|committee) ;; *) role="dept-$3" ;; esac
+  jq -r --arg t "$1" --arg m "$(date -d "@$2" -Iseconds)" --arg r "$role" '
+    select((if $t == "" then .role == "governor" and (.thread == null) else .thread == $t end)
+           and ($r == "" or .role == $r) and .started_at <= $m)
     | [.started_at, .id, (.model_id // .model),
        (if (.context_window // 0) > 0 and .status != "running" then ((.context_tokens // 0) * 100 / .context_window | floor | tostring) else "-" end),
        (.effort // "-")]
@@ -90,8 +94,10 @@ nohup "$here/verify" worker >/dev/null 2>>"$LOGS/verify.log" 9>&- &
 
 # 2. Route every Director message to its agent's box, bridge/inbox/to-<id>/
 #    (`to:` of departments/roster.json, the governor by default, or a steering
-#    committee). A message without a conversation joins the agent's current
-#    one; `/new` (Discord) opens a new one, and alone it only opens it.
+#    committee), and every message a department sent another in a thread
+#    (bin/guildery send --thread). A message without a conversation joins the
+#    agent's current one; `/new` (Discord) opens a new one, and alone it only
+#    opens it.
 ids=" $(jq -r '[.departments[].id] | join(" ")' "$roster" 2>/dev/null) committee "
 for f in "$INBOX"/*.md; do
   [ -e "$f" ] || continue
@@ -128,7 +134,7 @@ while read -r f; do
   th=$(fm "$f" thread)
   if [ -z "$(fm "$f" model)" ]; then
     sid="" model="" ctx="" effort=""
-    IFS=$'\t' read -r _ sid model ctx effort <<<"$(writer "$th" "$(stat -c %Y "$f")")" || true
+    IFS=$'\t' read -r _ sid model ctx effort <<<"$(writer "$th" "$(stat -c %Y "$f")" "$(fm "$f" from)")" || true
     if [ -n "$sid" ]; then
       fm_add "$f" session "$sid"; fm_add "$f" model "$model"
       [ "$effort" = - ] || fm_add "$f" effort "$effort"

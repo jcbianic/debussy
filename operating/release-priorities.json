@@ -1,5 +1,5 @@
 {
- "_doc": "General direction of each release, set by the Director from the console (short free text; not a ranking of issues, not priority:* labels). Read by the governor (governor.md, Planning a release) and the release summary prompt.",
+ "_doc": "General direction of each release, set by the Director from the console (short free text; not a ranking of issues, not priority:* labels). Read by Product for the cadrage (department.md, Cadrage) and the release summary prompt.",
  "releases": {
   "1.3.10": {
    "text": "Améliorer la densité des annotations",

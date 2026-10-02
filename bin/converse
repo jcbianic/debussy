@@ -42,11 +42,13 @@ effort=$(pick effort)
 summarize=""; grep -qx 'summarize: true' "${msgs[@]}" && summarize=1
 history=12; [ -n "$summarize" ] && history=200 && mkdir -p "$SUMMARIES"
 
-# The thread's last finished turn whose omp session file is still on disk (none
-# from before the Director deleted a conversation of the same id; a Claude Code
-# turn from before the omp cutover can't be resumed: the history below carries it).
+# The thread's last finished turn of this agent whose omp session file is still
+# on disk (none from before the Director deleted a conversation of the same id;
+# a Claude Code turn from before the omp cutover can't be resumed: the history
+# below carries it). Per agent: a cadrage thread has several voices, each with
+# its own session.
 deleted=$(jq -r '.deleted // ""' "$settings" 2>/dev/null || true)
-prev=$(jq -r --arg t "$thread" --arg d "$deleted" 'select(.thread == $t and .status != "running" and .started_at > $d and .transcript != null)
+prev=$(jq -r --arg t "$thread" --arg d "$deleted" --arg r "$role" 'select(.thread == $t and .role == $r and .status != "running" and .started_at > $d and .transcript != null)
          | "\(.started_at) \(.id) \(.transcript)"' "$SESSIONS"/*.json 2>/dev/null | sort -r | while read -r _ id tr; do
          [ -f "$tr" ] && { echo "$id"; break; }; done || true)
 
@@ -59,7 +61,8 @@ case $subject in
   release-*) about="release ${subject#release-} (branch \`release/${subject#release-}\`, its milestone and PRs)" ;;
   grill-*) about="the grill of release ${subject#grill-} (\`bridge/grills/${subject#grill-}.json\`: the plan and the questions put to the Director; branch \`release/${subject#grill-}\`, its milestone and PRs). His answers to its questions arrive here as \`grill:\` messages" ;;
   review-*) about="the review of release ${subject#review-} (\`bridge/release-reviews/${subject#review-}.json\`: its verdict and findings; branch \`release/${subject#review-}\`, its milestone and PRs). His triage of each finding arrives here as \`review:\` messages" ;;
-  scope-*) about="the scoping of release ${subject#scope-} (cadrage et priorisation: which issues the milestone \`${subject#scope-}\` holds, their \`priority:*\` and \`dept:*\` labels, the release's semver nature; governor.md *Planning a release*). His validation of the scope arrives here as a \`scope:\` message" ;;
+  scope-*) about="the cadrage of release ${subject#scope-} (which issues the milestone \`${subject#scope-}\` holds, their \`priority:*\` and \`dept:*\` labels, the release's semver nature; department.md *Cadrage*). Product leads it; other departments speak in it when Product or the Director asks them. His validation of the scope arrives here as a \`scope:\` message"
+    if [ "$agent" = product ]; then about="$about. You lead it"; else about="$about. You are a second voice in it: answer what you were asked"; fi ;;
   straighten-*) about="the mise au carré of release ${subject#straighten-} (\`bridge/straighten/${subject#straighten-}.json\`: what bin/straighten put in order and left; branch \`release/${subject#straighten-}\` against main, the milestone's labels, the PR to main)" ;;
   ask-*) about="the open ask \`${subject#ask-}\` of bridge/asks.md" ;;
   proposal-*) about="the improvement proposal \`${subject#proposal-}\` (memory/log/proposals/)" ;;

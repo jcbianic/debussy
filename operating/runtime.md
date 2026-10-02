@@ -247,9 +247,15 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   sessions are chantiers: a request waits for a free slot (the chip says so).
 - **Cadrage** (step 1): the milestone's issues by priority, with department,
   type and PR, the release's semver nature, the cadrage's conversation
-  (`scope-<x.y.z>`) beside. « Valider ce périmètre » sends a message with
-  `scope:` + `answer: agree` + `covers:` (the numbers shown); the tab says
-  when the milestone moved since.
+  (`scope-<x.y.z>`) beside. « Valider ce périmètre » sends Product a message
+  with `scope:` + `answer: agree` + `covers:` (the numbers shown); the tab says
+  when the milestone moved since. The conversation has several voices
+  (`department.md` *Cadrage*): Product leads it and moves the issues, and asks
+  Tech, QA and Marketing in the thread (`bin/guildery send <dept> --thread
+  scope-<x.y.z> "…"`, at most `THREAD_AGENT_MAX` agent messages since the
+  Director's last one); their replies wake no one. The composer's « À : »
+  chips, or « @tech … » first, address one voice; each answers with its own
+  session of the thread (`bin/converse` resumes per agent).
 - **Grill** (step 2): the release's plan
   put to the Director as questions (Director 2026-10-02). « Préparer le grill »
   (then « Nouvelle série de questions », with an optional focus) writes
@@ -508,7 +514,8 @@ rounds per PR, asks, holds). On top of them:
   `operating/prompts/compact-weekly.md`): the week's frictions and 0–4 small,
   measurable improvements to the Guildery itself, each with its evidence and
   the number it should move. They appear in the console; a Go is applied by an
-  `improve-<id>` session the governor spawns, never committed by it.
+  `improve-<id>` session the governor spawns, in a worktree merged into `main`
+  (`AGENTS.md`, like every change to the Guildery itself).
 Logs: `runtime/logs/compact.log`, `runtime/logs/observe.log`.
 
 ## Responder (inbound Discord)

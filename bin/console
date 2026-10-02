@@ -238,7 +238,10 @@ def subject(thread: str) -> str:
 
 def messages() -> list[dict]:
     """Every conversation message: Director (inbox), Guildery (outbox), oldest
-    first. Messages from before threads existed belong to the main chat."""
+    first. Messages from before threads existed belong to the main chat. An
+    inbox message `from:` a department (one asking another in a thread, bin/
+    guildery send --thread) is the Guildery's; `inbound` marks what waits for a
+    turn until handled."""
     files = []
     boxes = [(INBOX, "director", False), (INBOX / "processed", "director", True),
              (OUTBOX, "guildery", False), (OUTBOX / "sent", "guildery", True)]
@@ -254,7 +257,10 @@ def messages() -> list[dict]:
             continue
         meta, body = frontmatter(read(p))
         at = parse_ts(meta["at"]) if meta.get("at") else None
-        out.append({"file": p.name, "who": who, "handled": handled, "mtime": st.st_mtime,
+        inbound = who == "director"
+        if inbound and meta.get("from", "director") != "director":
+            who = "guildery"
+        out.append({"file": p.name, "who": who, "handled": handled, "mtime": st.st_mtime, "inbound": inbound,
                     "at": iso(at.timestamp()) if at else iso(st.st_mtime),
                     "via": meta.get("via", "discord" if who == "director" else ""),
                     "message_id": meta.get("message_id", ""), "reply_to": meta.get("reply_to", ""),
@@ -285,7 +291,7 @@ def thread_index(msgs: list[dict], sess: list[dict]) -> list[dict]:
                                          "replied": False})
         t["count"] += 1
         t["last"], t["_i"] = m["at"], i
-        t["replied"] = t["replied"] or m["who"] == "guildery"
+        t["replied"] = t["replied"] or (m["who"] == "guildery" and not m["inbound"])
         if m["who"] == "director":
             t["to"] = t["to"] or m["to"]
             t["departments"] = t["departments"] or m["departments"]
@@ -298,7 +304,9 @@ def thread_index(msgs: list[dict], sess: list[dict]) -> list[dict]:
     for t in out:
         del t["_i"]
         s = t["subject"]
-        t["agent"] = t["to"] or (s[5:] if s.startswith("dept-") else "committee" if s.startswith("committee-") else "governor")
+        # A cadrage has several voices; Product leads it, whoever spoke first.
+        t["agent"] = "product" if s.startswith("scope-") else t["to"] or (
+            s[5:] if s.startswith("dept-") else "committee" if s.startswith("committee-") else "governor")
         ts = turns.get(t["id"], [])
         done = next((x for x in ts if x["status"] != "running" and x.get("context_window")), None)
         st = conv_settings(t["id"])
@@ -1011,8 +1019,8 @@ def refresh_pace(force: bool = False):
 # (« Améliorer la densité des annotations »), set by the Director from the
 # release card. Not a ranking of issues, not a `priority:*` label. Stored like
 # the summaries: {<version>: {text, updated_at}}; an emptied field drops the
-# entry. The governor reads the file (governor.md *Planning a release*) and the
-# summary prompt gets the text as orientation.
+# entry. Product reads the file to lead a release's cadrage (department.md
+# *Cadrage*) and the summary prompt gets the text as orientation.
 RELPRIO = HOME / "operating/release-priorities.json"
 RELPRIO_MAX = 200
 RELPRIO_LOCK = threading.Lock()
@@ -1034,8 +1042,8 @@ def relprio_save(version: str, text: str):
             cur.pop(version, None)
         tmp = RELPRIO.with_suffix(".tmp")
         tmp.write_text(json.dumps({"_doc": "General direction of each release, set by the Director from the console "
-                                   "(short free text; not a ranking of issues, not priority:* labels). Read by the "
-                                   "governor (governor.md, Planning a release) and the release summary prompt.",
+                                   "(short free text; not a ranking of issues, not priority:* labels). Read by "
+                                   "Product for the cadrage (department.md, Cadrage) and the release summary prompt.",
                                    "releases": cur}, ensure_ascii=False, indent=1))
         os.replace(tmp, RELPRIO)
 
@@ -1230,7 +1238,7 @@ def scope_view(rel: dict, msgs: list[dict]) -> dict:
     rows.sort(key=lambda r: (r["state"] != "OPEN", PRIORITY.get(r["priority"], 9), r["number"]))
     agreed = None
     for m in msgs:
-        if m.get("scope") == v and m.get("answer") == "agree":
+        if m.get("scope") == v and m.get("answer") == "agree" and m["who"] == "director":
             agreed = {"at": m["at"], "handled": m["handled"],
                       "covers": [int(x) for x in m.get("covers", "").split(",") if x.strip().isdigit()]}
     nums = {r["number"] for r in rows}
@@ -1927,7 +1935,7 @@ def act(path: str, d: dict) -> dict:
         idx = next((t for t in thread_index(messages(), sessions()) if t["id"] == tid), None)
         if not idx:
             raise ValueError("conversation introuvable")
-        if idx["running"] or any(m["thread"] == tid and m["who"] == "director" and not m["handled"] for m in messages()):
+        if idx["running"] or any(m["thread"] == tid and m["inbound"] and not m["handled"] for m in messages()):
             raise ValueError("une réponse est en cours : attends-la avant de supprimer")
         n = 0
         for box in (INBOX / "processed", OUTBOX / "sent", OUTBOX):
@@ -2143,8 +2151,9 @@ def act(path: str, d: dict) -> dict:
 
     if path == "/api/scope/agree":
         # He validates the release's scope (cadrage): the issues of its
-        # milestone as he saw them, in the cadrage's conversation, where the
-        # governor takes it as the agreed scope (governor.md *Planning a release*).
+        # milestone as he saw them, in the cadrage's conversation, where Product
+        # takes it as the agreed scope and hands it to the governor
+        # (department.md *Cadrage*).
         version = one_line(d.get("version"), 40)
         rel = next((r for r in CACHE["gh"] or [] if r["version"] == version), None)
         if not rel:
@@ -2158,7 +2167,7 @@ def act(path: str, d: dict) -> dict:
             th = f"scope-{version}"
         body = f"Cadrage de la release {version} validé : {len(nums)} issues ({', '.join(f'#{n}' for n in nums)})." \
             + (f"\n\nNote : {note}" if note else "")
-        return {"id": write_inbox({"scope": version, "answer": "agree", "covers": ",".join(map(str, nums)),
+        return {"id": write_inbox({"to": "product", "scope": version, "answer": "agree", "covers": ",".join(map(str, nums)),
                                    "release": version, "thread": th, "channel": "console"}, body)}
 
     if path == "/api/grill/answer":

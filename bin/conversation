@@ -2,7 +2,7 @@
 # conversation — Director ⇄ Guildery conversations as persisted in bridge/, oldest first.
 #   conversation [N]                      last N messages (default 12) of the governor's current conversation
 #   conversation --thread ID [N]          last N messages of one conversation
-#   conversation --thread ID --since T    its Guildery posts filed after epoch T (what a resumed session missed)
+#   conversation --thread ID --since T    what was posted in it after epoch T, handled messages included (what a resumed session missed)
 #   conversation --current SUBJECT        the current conversation of a subject (dept-<id>, pr-<n>, release-<x>, …)
 #   conversation --pending                agent mail waiting for the governor's ops run, in full
 # A thread id is <subject> or <subject>-<YYYYmmdd-HHMMSS> (one subject, several
@@ -13,11 +13,14 @@ set -euo pipefail
 . "$(dirname "$(readlink -f "$0")")/../guildery.conf"
 
 render() { # file max-chars
-  local f=$1 max=$2 when who id body from
+  local f=$1 max=$2 when who id body from to
   when=$(LC_ALL=C TZ=Europe/Paris date -d "@$(stat -c %Y "$f")" '+%a %F %H:%M')
-  id=$(fm "$f" message_id); from=$(fm "$f" from)
+  id=$(fm "$f" message_id); from=$(fm "$f" from); to=$(fm "$f" to)
   case $f in
-    "$INBOX"/*) who="Director${id:+ · message_id $id}" ;;
+    # A department asking another in a thread (bin/guildery send --thread)
+    # writes to the inbox too: `from:` says who.
+    "$INBOX"/*) [ -n "$from" ] && [ "$from" != director ] || from=Director
+                who="$from${to:+ → $to}${id:+ · message_id $id}" ;;
     "$MAILBOXES"/*) who="agent ${from:-?}" ;;
     *) who="${from:-Guildery}" ;;
   esac
@@ -54,7 +57,9 @@ case ${1:-} in
   --thread)
     t=${2:?thread id}
     if [ "${3:-}" = --since ]; then
-      files "$OUTBOX/sent" "$OUTBOX" | in_thread "$t" | awk -v s="${4:?epoch}" '$1 > s' | cut -d' ' -f2- |
+      # What the others posted: replies, and messages handled by another agent
+      # of the thread (the Director asking Tech directly in a cadrage).
+      files "$INBOX/processed" "$OUTBOX/sent" "$OUTBOX" | in_thread "$t" | awk -v s="${4:?epoch}" '$1 > s' | cut -d' ' -f2- |
         while read -r f; do render "$f" 4000; done
     else
       # shellcheck disable=SC2046

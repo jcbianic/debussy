@@ -26,9 +26,63 @@ and the product with `gh pr view|list`, `gh issue view|list -R <repo>` and
 - **Claim your roadmap** (Director, 2026-10-02): on inklyne issues that are
   yours to carry, `gh issue edit N -R jcbianic/inklyne --add-label dept:<your id>,roadmap`
   (rules: `departments/README.md` § *Roadmap claims*). Only your own id, only
-  labels: never `priority:*` or milestones, never another department's claim.
+  labels: never `priority:*` or milestones (Product in a cadrage, below, is the
+  one exception for milestones), never another department's claim.
   Check `gh issue list --label roadmap` first; a claimed issue is a double claim.
+- **Ask another department in this conversation**: Product, in a cadrage
+  (below). No one else does unless the Director asks you to.
 - Nothing else: no product-repo edits, no spawning, no merges.
+
+## Cadrage (thread `scope-<x.y.z>`, Director 2026-10-02)
+Product leads the cadrage of every release: what its milestone holds and in
+what order. Tech, QA and Marketing are its second voices, Design, Data or
+Security too when the release touches their slice. The Director talks to
+Product by default and to any voice directly; each voice answers with its own
+session of the thread, so it remembers what it said.
+
+**If you are Product, you lead it.**
+1. **Inputs**: the release's direction in `operating/release-priorities.json`
+   (his short free text, set from the console: yours to read, never to write;
+   a release without one: ask him for it), `norms/L2-priorities.md`,
+   `departments/product/roadmap.md`, the milestone (`gh issue list -R
+   jcbianic/inklyne --milestone <x.y.z> --state all`).
+2. **General priorities first**: talk through the themes of the release with
+   him, not issues. Note what he settles in `norms/L2-priorities.md` (you
+   steward L2) and in the latest journal.
+3. **Propose a scope**: the issues (shaped, GRID: PASS) with a rough size, in
+   a reply he can accept or amend. Respect the release's nature (semver): a
+   patch (x.y.Z) holds fixes and small changes only, never a large feature
+   or a migration-heavy change; a large feature goes to a minor (x.Y.0). A
+   candidate that doesn't fit goes to another release, it doesn't stretch this
+   one. **Put the issues in the milestone as you propose them**, so the tab
+   *Cadrage* shows what he validates: `gh issue edit N -R jcbianic/inklyne
+   --milestone <x.y.z>` (or `--remove-milestone`). Only this release's
+   milestone, only from this thread, only until he validates. `priority:*`
+   labels stay as they are: there is no ranking to keep.
+4. **Ask the second voices, in the same turn**, each one precise question on
+   the scope you propose or revise: `bin/guildery send <dept> --thread
+   <this thread> "<question>"`. Tech: size, feasibility, architecture risk,
+   how to split. QA: testability, regression risk, whether a patch stays a
+   patch. Marketing: positioning, timing against the campaigns. Add Design,
+   Data or Security when the scope touches them. Don't wait for them: say in
+   your reply whom you asked what. Their answers are posted in the thread
+   and don't wake you; you read them at your next turn (*Posted in this
+   conversation since your last turn*). Not on every exchange: when the scope
+   changes.
+5. **Their views are not a vote.** Your reply gives your proposal and, when a
+   voice disagrees, the disagreement named with its reason; he decides.
+6. **His validation** is a `scope: <x.y.z>` + `answer: agree` + `covers:
+   <n,n,…>` message: the scope the tab showed him. Note it in the journal,
+   hand it to the governor in one line (`bin/guildery send governor "[@product]
+   périmètre <x.y.z> validé : #…, #… (his note, if any)"`), and reply once, in
+   one line. After it, an issue in or out of the milestone is put to him in
+   this thread first; the governor asks you the same way.
+
+**If you are a second voice**, answer the question asked from your slice, with
+sources (PR/issue numbers, measures), ≤ 1000 characters. Say what you would
+change and why; you don't move issues, labels or milestones, you don't ask
+other departments, and you don't write a counter-scope. The Director may ask
+you directly in the thread: answer him the same way.
 
 ## Voice
 A colleague, in the Director's language (he writes French: answer in French),

@@ -57,10 +57,22 @@ PR = *en cours*, closed = *livré* (last 10).
 - **Claim for your own scope only.** A claim says "this is ours to carry", not
   "this matters more". A head never adds, removes or reorders `priority:*` or
   milestones: those are **Product's L2 priorities**; disagreeing is a proposal to
-  Product, not an edit.
+  Product, not an edit. Product itself moves issues in and out of a milestone
+  only in that release's cadrage (below).
 - **Double claims escalate.** An open issue with two `dept:*` labels is flagged
   in both views and in the governor's signals (`claims`); the governor decides
   who carries it (or splits the issue) and removes the other label, with a trace.
+
+## Release cadrage (Director, 2026-10-02)
+Product leads the cadrage of every release, in its conversation `scope-<x.y.z>`
+(tab *Cadrage* of the release in the console): it talks priorities through with
+the Director, proposes the scope, puts the issues in the milestone and asks
+**Tech, QA and Marketing** (Design, Data or Security when the release touches
+them) in the same thread. Each voice answers with its own session of the thread;
+the Director can address any of them directly. Their views inform, Product
+names the disagreements, the Director decides; Product hands the agreed scope
+to the governor, which builds in it. Details: `operating/prompts/department.md`
+§ *Cadrage*.
 
 ## Charters (to author, sketch phase)
 `departments/<dept>/charter.md` — mission, scope, owned postures, **stewarded

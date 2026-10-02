@@ -54,6 +54,11 @@ guildery tell <id> -- <message…>       the Director's message to a session: re
 guildery stop <id>                     stop a session (SIGTERM its group)
 guildery logs <id>                     session log / result
 guildery send <agent> <message…>       drop a md message in its mailbox
+guildery send <agent> --thread ID <message…>
+                                       ask <agent> in a Director conversation, as
+                                       your department: a turn of <agent> answers
+                                       there (refused past THREAD_AGENT_MAX agent
+                                       messages since the Director's last one)
 guildery reconcile                     mark sessions whose process died
 EOF
 }
@@ -427,9 +432,38 @@ cmd_logs() {
 
 cmd_send() {
   local to=${1:?agent required}; shift
+  if [ "${1:-}" = --thread ]; then shift; send_thread "$to" "${1:?thread id required}" "${@:2}"; return; fi
   mkdir -p "$MAILBOXES/$to"
   local f; f="$MAILBOXES/$to/$(date +%Y%m%dT%H%M%S)-$$.md"
   printf -- '---\nfrom: %s\nat: %s\n---\n%s\n' "${GUILDERY_SESSION_ID:-director}" "$(now)" "$*" > "$f"
+  echo "$f"
+}
+
+# A message to another agent inside a Director conversation (a cadrage: Product
+# asks Tech). It goes through the inbox like his, `from:` the sender's
+# department, and bin/tick runs that agent's turn in the thread. The answer is a
+# reply in the thread, which wakes no one: the Director keeps the tempo. Past
+# THREAD_AGENT_MAX such messages since his last one in the thread: refused, so
+# agents can't keep each other going.
+send_thread() {
+  local to=$1 thread=$2; shift 2
+  local roster="$GUILDERY_HOME/departments/roster.json" from=director rec="$SESSIONS/${GUILDERY_SESSION_ID:-none}.json"
+  [ -f "$rec" ] && from=$(jq -r 'if .role == "governor" then "governor" else (.scope.dept // "?") end' "$rec")
+  jq -e --arg id "$to" 'any(.departments[]; .id == $id)' "$roster" >/dev/null || { echo "unknown agent: $to" >&2; return 2; }
+  [ "$to" != "$from" ] || { echo "refused: a message to yourself" >&2; return 2; }
+  [[ $thread =~ ^[a-z]+-[A-Za-z0-9._-]{1,60}$ ]] || { echo "invalid thread: $thread" >&2; return 2; }
+  [ -n "$*" ] || { echo "empty message" >&2; return 2; }
+  local n=0 f fr
+  while read -r f; do
+    fr=$(awk 'NR==1 && !/^---/ {exit} NR>1 && /^---/ {exit} $1 == "from:" {print $2; exit}' "$f")
+    if [ -z "$fr" ] || [ "$fr" = director ]; then n=0; else n=$((n + 1)); fi
+  done < <(grep -lx "thread: $thread" "$INBOX"/*.md "$INBOX"/processed/*.md "$INBOX"/to-*/*.md 2>/dev/null | xargs -r ls -tr)
+  [ "$n" -lt "${THREAD_AGENT_MAX:-6}" ] ||
+    { echo "refused: $n agent messages in $thread since the Director's last one (THREAD_AGENT_MAX)" >&2; return 3; }
+  local stamp; stamp=$(date -u +%Y%m%dT%H%M%S)
+  f="$INBOX/$stamp-$from-to-$to-$$.md"
+  printf -- '---\nfrom: %s\nto: %s\nthread: %s\nchannel: console\nmessage_id: %s\nat: %s\n---\n%s\n' \
+    "$from" "$to" "$thread" "$stamp-$from-$$" "$(now)" "$*" > "$f"
   echo "$f"
 }
 

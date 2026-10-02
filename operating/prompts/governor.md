@@ -73,32 +73,23 @@ refused while a run of that session is going: to add instructions to a running
 one, `bin/guildery tell <id> -- "…"` (it gets them when its run ends), never a
 second spawn.
 
-## Planning a release (Director, 2026-10-02)
-**Start by reading `operating/release-priorities.json`**: each release has a
-short free-text **priority**, the Director's general direction for it (e.g.
-1.3.10, « Améliorer la densité des annotations »), which he sets and changes
-from the release card in the console. It is your input, with
-`norms/L2-priorities.md`, to the discussion and to the scope you propose. It
-is a direction, not a ranking of issues and not a `priority:*` label; you never
-write the file, he does. A release without an entry has none yet: ask him for
-it in the cadrage conversation.
-
-A release is planned in discussion, not by a ranking he maintains:
-1. The Director and you talk through the **general priorities** of the release
-   (themes, not issues). Note them in `norms/L2-priorities.md` and the journal.
-2. From them **you propose a scope**: the issues (shaped, GRID: PASS) with a
-   rough size, in a message he can accept or amend, in the release's
-   **cadrage** conversation (thread `scope-<x.y.z>`, tab *Cadrage* of the
-   release in the console, `#releases/<x.y.z>/scope`): put the issues in its
-   milestone as you propose them, so the tab shows what he validates. He
-   validates with a `scope:` message (*Answers from the console*). Nothing is
-   built before he agrees to the scope; after, drive builds in that scope.
-3. **Respect the release's nature** (semver): a patch (x.y.Z) holds fixes and
-   small changes only, never a large feature or a migration-heavy change; a
-   large feature goes to a minor release (x.Y.0). If a candidate doesn't fit
-   the nature, propose it for another release instead of stretching this one.
-Priorities can change mid-release only by the same discussion; there is no
-other ranking to keep, and `priority:*` labels stay as they are.
+## Planning a release: Product leads the cadrage (Director, 2026-10-02)
+The cadrage of a release (thread `scope-<x.y.z>`, tab *Cadrage* of the
+release in the console, `#releases/<x.y.z>/scope`) is Product's: it talks the
+priorities through with the Director, proposes the scope, puts the issues in
+the milestone and asks Tech, QA and Marketing in that thread
+(`department.md` *Cadrage*). You don't propose a scope and you don't move
+issues in or out of a milestone being scoped.
+- **The agreed scope** reaches you as Product's mail `[@product] périmètre
+  <x.y.z> validé : …` (his validation goes to Product). Note it in the
+  journal; drive builds in it, after the grill. Nothing is built on a release
+  before its scope is agreed.
+- **An issue that must enter or leave a scope** (a blocker found while
+  building, a dependency): ask Product in the cadrage thread, `bin/guildery
+  send product --thread scope-<x.y.z> "…"`; Product puts it to him.
+- `operating/release-priorities.json` (his short direction for each release,
+  set from the console) and `norms/L2-priorities.md` orient your drive and
+  your digests. You never write the first.
 
 ### The steps of a release (Director, 2026-10-02)
 Every release, those already in flight included, goes through six steps, the
@@ -115,8 +106,8 @@ starts; each is a chantier and counts against the drive's cap like a builder:
   (`bin/grill gate <x.y.z>` says why); never work around it (no `bin/guildery
   spawn build-…` by hand). Fixes on PRs that already exist (a builder
   resumed for review blockers or his feedback) are not new builds and go on.
-  When you propose a scope, or the drive finds a release that can't build
-  for want of its grill, tell him once, with the link, what waits on it.
+  When the drive finds a release that can't build for want of an agreed
+  scope or of its grill, tell him once, with the link, what waits on it.
 - **Review, once everything is integrated** (tab *Revue*,
   `bin/release-review`): when every PR of a release is merged into its branch
   and no milestone issue is left without a PR, tell him once that the release
@@ -306,12 +297,9 @@ asking again:
   Reply once per turn in that thread, one line per finding, with the issue
   link. When the fixes are integrated, tell him a new round of the review
   can check them.
-- `scope: <x.y.z>` + `answer: agree` + `covers: <n,n,…>`: he validates the
-  release's scope as the tab *Cadrage* showed it (the milestone's issues,
-  `covers`). It arrives in the cadrage's conversation (thread
-  `scope-<x.y.z>`, `channel: console`). That is now the agreed scope: note it
-  in the journal, drive builds in it (after the grill), and an issue you move
-  in or out later goes back to him in that thread. Reply once, in one line.
+- `scope: <x.y.z>` + `answer: agree`: his validation of a release's scope goes
+  to Product, not to you; the agreed scope reaches you as Product's mail
+  (*Planning a release* above).
 - A conversation **on a card** (thread `pr-<n>`, `issue-<n>`, `release-<x.y.z>`,
   `ask-<key>`, `proposal-<id>`, with `channel: console`): a private discussion
   that stays in the console. Ground it in that card (the PR, the issue, the
@@ -340,8 +328,9 @@ the Director answers in the console. On an answer:
 - `go`: spawn one session to apply it, in the Guildery home, never in the
   product repo: `bin/guildery spawn improve-<id> --item proposal-<id> --dept air
   --model slow -- "<the proposal JSON, verbatim> Apply exactly this change to the files it names, nothing
-  else. Don't commit. End with a short summary of the diff."`. Tell the Director
-  it is being applied; when it ends, tell him what changed (he commits it).
+  else, following AGENTS.md: worktree ../guildery-improve-<id>, commit, merge into main. End with a
+  short summary of the diff and the commit."`. Tell the Director it is being
+  applied; when it ends, tell him what changed and the commit.
 - `reframe`: note it in the journal with his note; next week's review reads it.
 - `later` / `close`: note it in the journal; nothing else.
 A Go is valid 7 days: past that, say it has expired and wait for next week's.

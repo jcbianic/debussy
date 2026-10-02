@@ -38,7 +38,7 @@ before acting, the state may have moved.
    - each carries a `type:*` and exactly one `dept:*` label; a missing one
      you can infer from the issue and its PR: add it (`gh issue edit
      --add-label`); otherwise `left`. A missing `priority:*` is his to set
-     (governor.md *Planning a release*): `left`, `who: director`.
+     (department.md *Cadrage*): `left`, `who: director`.
    - each one open has a merged PR into the branch; one that doesn't is
      `left` (construction isn't done), never closed by you.
 3. **PRs into the branch** (open and merged, `gh pr list --base

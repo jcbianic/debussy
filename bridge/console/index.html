@@ -243,6 +243,7 @@ h2.sec{font-size:15px;font-weight:650;margin:0 0 12px;display:flex;align-items:c
 .composer>label:hover{background:var(--sunken)}.composer>label:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 .composer.drop{outline:2px dashed var(--accent);outline-offset:-4px}
 .composer .atts{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px}.composer .atts:empty{display:none}
+.composer .voices{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.composer .voices button{min-height:0;cursor:pointer}
 .att{display:inline-flex;gap:6px;align-items:center;font-size:12px;padding:3px 8px;border-radius:var(--r1);background:var(--chip);color:var(--ink2);text-decoration:none}
 a.att:hover{text-decoration:none;color:var(--accent)}.att.err{background:var(--bad-soft);color:var(--bad)}
 .att button{border:0;background:none;padding:0 2px;min-height:0;color:inherit;font-size:12px}.att button:hover{background:none;color:var(--ink)}
@@ -759,7 +760,7 @@ function relSummary(rel) {
 }
 // The release's general direction (« Priorité »), set by the Director: a short
 // free text stored by bin/console in operating/release-priorities.json, read by
-// the governor and the summary writer. Not a ranking of issues.
+// Product for the cadrage and by the summary writer. Not a ranking of issues.
 function relPriority(rel) {
   const m = rel.priority || {}, key = "prio-" + rel.version, v = esc(rel.version);
   if (drafts[key] == null) drafts[key] = m.text || "";
@@ -1183,10 +1184,11 @@ function reviewConv(v) {
 
 // ------------------------------------------------------------- cadrage
 
-// The release's scope (governor.md *Planning a release*): its milestone's issues
-// by priority with their department and PR, the release's nature, and his
-// validation (a `scope:` message, `covers:` the numbers he saw). The governor
-// discusses it and moves issues in the cadrage's conversation (scope-<x.y.z>).
+// The release's scope (department.md *Cadrage*): its milestone's issues by
+// priority with their department and PR, the release's nature, and his
+// validation (a `scope:` message, `covers:` the numbers he saw). Product leads
+// the cadrage's conversation (scope-<x.y.z>) and moves the issues; Tech, QA and
+// Marketing speak in it when Product or he asks them (SCOPE_VOICES).
 const PRIO_CLS = {critical: "bad", high: "warn", medium: "acc", low: ""};
 function scopeBody(rel) {
   const v = rel.version, P = rel.scope || {}, rows = P.issues || [], a = P.agreed, k = "scope-note-" + v;
@@ -1200,21 +1202,21 @@ function scopeBody(rel) {
       <td>${i.depts.length ? i.depts.map(dept).join(" ") : `<span class="chip warn">sans département</span>`}${i.depts.length > 1 ? ` <span class="chip bad">double</span>` : ""}</td>
       <td class="small muted">${esc(i.type || "")}</td>
       <td>${i.pr === "merged" ? `<span class="chip ok">PR intégrée</span>` : i.pr === "open" ? `<span class="chip acc">PR en cours</span>` : `<span class="chip">à construire</span>`}</td></tr>`).join("")}</table>`
-    : `<div class="empty">Le milestone ${esc(v)} n'a pas encore d'issue : propose-en dans la conversation, le gouverneur les y range.</div>`;
-  const status = a ? `<div class="banner small ${(P.moved || []).length ? "warn" : "ok"}" style="margin:.6rem 0 0">Périmètre validé ${dayhm(a.at)} (${a.covers.length} issues)${a.handled ? "" : " · en attente du gouverneur"}${(P.moved || []).length
+    : `<div class="empty">Le milestone ${esc(v)} n'a pas encore d'issue : propose-en dans la conversation, Product les y range.</div>`;
+  const status = a ? `<div class="banner small ${(P.moved || []).length ? "warn" : "ok"}" style="margin:.6rem 0 0">Périmètre validé ${dayhm(a.at)} (${a.covers.length} issues)${a.handled ? "" : " · en attente de Product"}${(P.moved || []).length
       ? ` · a bougé depuis : ${P.moved.map(ghRef).join(" ")}. Valide à nouveau quand il te convient.` : "."}</div>` : "";
   const head = `<section class="panel grill-head">
       <h2 class="sec" style="font-size:18px">Cadrage et priorisation ${nature ? `<span class="chip">${esc(P.nature)}</span>` : ""}</h2>
       ${nature ? `<div class="small muted">Release ${esc(nature)}.</div>` : ""}
-      <p class="small">Ce que la release contient et dans quel ordre, avant son grill : tu en discutes avec le gouverneur (priorités générales, issues à ajouter ou à sortir, ordre), il range le milestone ; tu valides le périmètre quand il te convient. Rien n'est construit avant (governor.md).</p>
+      <p class="small">Ce que la release contient et dans quel ordre, avant son grill : tu en discutes avec Product (priorités générales, issues à ajouter ou à sortir, ordre), qui demande leur avis à Tech, QA et Marketing dans la conversation et range le milestone. Tu peux t'adresser à chacun directement. Tu valides le périmètre quand il te convient ; rien n'est construit avant.</p>
       ${status}
       <div class="form"><textarea data-draft="${esc(k)}" placeholder="Note avec ta validation (facultatif) : « #1922 peut glisser à la suivante si ça coince »…"></textarea>
         <div><button class="primary small" ${busy[k] || !rows.length ? "disabled" : ""} onclick="agreeScope('${esc(v)}')">${a ? "Valider à nouveau ce périmètre" : "Valider ce périmètre"}</button></div></div>
     </section>
     <section class="panel grill-sec"><h2 class="sec">Issues du milestone <span class="chip">${rows.length}</span></h2>${table}</section>`;
   return `<div class="grillpage"><div>${head}</div><section class="panel convo grill-conv">${convPanel("scope-" + v, {chatId: "chat-scope-" + v, title: "Conversation du cadrage",
-    placeholder: "Priorités, issues à ajouter ou sortir, ordre… (Ctrl+Entrée)",
-    empty: "Dis au gouverneur ce que doit porter cette release : il propose un périmètre, range le milestone et te répond ici."})}</section></div>`;
+    placeholder: "Priorités, issues à ajouter ou sortir, ordre… « @tech … » pour t'adresser à Tech (Ctrl+Entrée)",
+    empty: "Dis à Product ce que doit porter cette release : il propose un périmètre, demande leur avis à Tech, QA et Marketing, range le milestone et te répond ici."})}</section></div>`;
 }
 function agreeScope(v) {
   const k = "scope-note-" + v;
@@ -1899,16 +1901,29 @@ function newConv(subj) {
 const liveConvs = subj => convsOf(subj).filter(t => !t.archived);
 const curConv = subj => convCur[subj] || (liveConvs(subj)[0] || {}).id || newConv(subj);
 function pickConv(subj, id) { convCur[subj] = id; render(); }
-const agentOf = subj => subj.startsWith("dept-") ? subj.slice(5) : subj.startsWith("committee-") ? "committee" : "governor";
+const agentOf = subj => subj.startsWith("dept-") ? subj.slice(5) : subj.startsWith("committee-") ? "committee" : subj.startsWith("scope-") ? "product" : "governor";
+// Conversations with several voices: the lead (agentOf) answers by default; he
+// picks another voice above the composer or starts with « @<id> ». A cadrage:
+// Product leads, Tech, QA and Marketing give their view (department.md *Cadrage*);
+// any other department that spoke in the thread joins the list.
+const SCOPE_VOICES = ["product", "tech", "qa", "marketing"];
+function voicesOf(subj, msgs) {
+  if (!subj.startsWith("scope-")) return [];
+  const spoke = msgs.flatMap(m => [m.from, m.to]).filter(id => id && id !== "governor" && deptOf(id));
+  return [...new Set([...SCOPE_VOICES, ...spoke])];
+}
+const convTo = {};   // conversation → the voice picked for the next message (memory only)
+const roleOf = a => a === "governor" ? "governor" : a === "committee" ? "committee" : "dept-" + a;
 const deptOf = id => (S.roster || []).find(d => d.id === id);
 const nameOf = id => id === "committee" ? "le comité" : (deptOf(id) || {}).name || id;
 const settingsOf = id => (S.conversations || {})[id] || {};
 function convPanel(subj, o = {}) {
   const id = curConv(subj), t = threadInfo(id), msgs = threadMsgs(id), list = liveConvs(subj), arch = convsOf(subj).filter(c => c.archived);
   const agent = agentOf(subj), dept = deptOf(agent), k = "th-" + id, main = subj === "dept-governor";
-  const role = agent === "governor" ? "governor" : agent === "committee" ? "committee" : "dept-" + agent;
-  const waiting = msgs.some(m => m.who === "director" && !m.handled);
-  const working = (t && t.running) || (waiting && (S.running_roles || []).includes(role));
+  const voices = voicesOf(subj, msgs), to = convTo[id] || agent;
+  // Who has a message waiting for its turn (in a cadrage, possibly several voices at once).
+  const pend = [...new Set(msgs.filter(m => m.inbound && !m.handled).map(m => m.to || agent))], waiting = pend.length > 0;
+  const working = (t && t.running) || pend.some(a => (S.running_roles || []).includes(roleOf(a)));
   const pct = t && t.context_pct != null ? t.context_pct : null, warn = pct != null && pct >= S.context_warn_pct;
   // What the next reply runs on (bin/converse): the conversation's setting, else
   // the department's default, else guildery.conf's.
@@ -1916,12 +1931,13 @@ function convPanel(subj, o = {}) {
   const model = models[st.model || dd.model] || S.default_model, effort = st.effort || dd.effort || "";
   const ddLabel = dd.model || dd.effort ? ` du département (${[dd.model ? models[dd.model] : S.default_model, dd.effort].filter(Boolean).join(" · ")})` : "";
   const byId = Object.fromEntries(msgs.filter(m => m.message_id).map(m => [m.message_id, m]));
-  const author = m => m.who === "director" ? "Toi" : m.from && m.from !== "guildery" && m.from !== "governor" ? nameOf(m.from) : main || agent === "governor" ? "Gouverneur" : nameOf(agent);
+  const author = m => m.who === "director" ? "Toi" : m.from && m.from !== "guildery" ? nameOf(m.from) : main || agent === "governor" ? "Gouverneur" : nameOf(agent);
   const tags = m => [main && m.via && `<span class="chip">${esc(m.via)}</span>`,
     m.model && `<span class="chip" title="modèle de cette réponse">🤖 ${esc(m.model)}${m.effort ? " · " + esc(m.effort) : ""}</span>`,
     m.summary && `<button class="chip acc" style="border:0" onclick="openSummary('${esc(m.summary)}')">📄 résumé</button>`,
-    m.who === "director" && !m.handled && `<span class="chip warn">${working ? "en lecture" : "en file"}</span>`,
-    main && m.who === "guildery" && !m.handled && `<span class="chip">pas encore posté sur Discord</span>`,
+    m.to && m.to !== agent && `<span class="chip" title="adressé à">→ ${esc(nameOf(m.to))}</span>`,
+    m.inbound && !m.handled && `<span class="chip warn">${working ? "en lecture" : "en file"}</span>`,
+    main && !m.inbound && m.who === "guildery" && !m.handled && `<span class="chip">pas encore posté sur Discord</span>`,
     m.ask && `<span class="chip vio">réponse à une ask</span>`, m.pr && `<span class="chip vio">PR #${esc(m.pr)}</span>`,
     m.grill && `<span class="chip vio">grill · ${esc(m.question)}</span>`, m.review && `<span class="chip vio">revue · ${esc(m.finding)}</span>`,
     m.proposal && `<span class="chip vio">proposition ${esc(m.proposal)}</span>`].filter(Boolean).join("");
@@ -1955,8 +1971,9 @@ function convPanel(subj, o = {}) {
       return `<div class="msg ${m.who}"><div class="h">${m.who === "director" ? emblem("director", "av") : dept ? emblem(m.from && deptOf(m.from) ? m.from : dept.id, "av") : ""}<b>${esc(author(m))}</b>${dayhm(m.at)}${tags(m)}
         ${parent ? `<span>↳ ${esc(parent.body.slice(0, 60))}…</span>` : ""}</div><div class="md">${md(m.attachments && m.attachments.length ? m.body.replace(/\n*📎 Pièces jointes[^\n]*(\n- .*)*$/, "") : m.body)}</div>${attList(m)}</div>`; }).join("")
       || `<div class="empty">${esc(o.empty || "Pose ta question.")}</div>`}
-      ${waiting ? `<div class="msg"><div class="h"><span class="dot live"></span> ${working ? `${esc(nameOf(agent))} rédige…` : "reçu : la réponse démarre au prochain battement (moins d'une minute)"}</div></div>` : ""}</div>
-    ${committee ? "" : `<div class="composer" data-attach="${k}"><div class="atts">${(atts[k] || []).map((a, i) =>
+      ${waiting ? `<div class="msg"><div class="h"><span class="dot live"></span> ${working ? `${esc(pend.map(nameOf).join(", "))} ${pend.length > 1 ? "rédigent" : "rédige"}…` : "reçu : la réponse démarre au prochain battement (moins d'une minute)"}</div></div>` : ""}</div>
+    ${committee ? "" : `<div class="composer" data-attach="${k}">${voices.length ? `<div class="voices small"><span class="muted">À :</span>${voices.map(a =>
+        `<button class="chip ${a === to ? "acc" : ""}" style="border:0" onclick="convTo['${esc(id)}']='${esc(a)}';render()">${emblem(a, "av")}${esc(nameOf(a))}</button>`).join("")}</div>` : ""}<div class="atts">${(atts[k] || []).map((a, i) =>
         `<span class="att ${a.error ? "err" : ""}" title="${esc(a.error || "")}">${a.kind === "image" ? "🖼" : "📄"} ${esc(a.name)} <span class="muted">${a.up ? "envoi…" : a.error ? "refusé" : fsize(a.size)}</span><button title="retirer" onclick="dropAtt('${k}', ${i})">✕</button></span>`).join("")}</div>
       <textarea data-draft="${k}" placeholder="${esc(o.placeholder || "Écris… (Ctrl+Entrée)")}" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter')sendConv('${esc(subj)}')"></textarea>
       <label class="small" style="cursor:pointer" title="Joindre un fichier (images, pdf, md, txt, csv · 5 Mo, 5 fichiers) : ou glisse-le ici"><input type="file" multiple hidden accept="${ATT_ACCEPT}" onchange="addAtts('${k}', this.files); this.value=''">📎</label>
@@ -2032,7 +2049,10 @@ function sendConv(subj) {
   if ((threadInfo(id) || {}).archived) post("/api/conversation", {thread: id, archived: false});   // writing in it brings it back
   // A card's subject goes with the text, so the governor knows what it is about.
   const ctx = subj.startsWith("dept-") || !thread || thread.id !== subj ? "" : `[${thread.title}] `;
-  send(k, "/api/message", {text: text ? ctx + text : "", thread: id, to: agentOf(subj), attachments: files}, () => { delete drafts[k]; delete atts[k]; });
+  // A conversation with several voices: « @<id> » first, else the voice picked, else its lead.
+  const voices = voicesOf(subj, threadMsgs(id)), at = /^@(\w+)\b/.exec(text), named = at && at[1].toLowerCase();
+  const to = named && voices.includes(named) ? named : convTo[id] || agentOf(subj);
+  send(k, "/api/message", {text: text ? ctx + text : "", thread: id, to, attachments: files}, () => { delete drafts[k]; delete atts[k]; delete convTo[id]; });
 }
 function talk(subj, to, title) {
   const convs = convsOf(subj), n = convs.reduce((a, t) => a + t.count, 0), live = convs.some(t => t.running);
