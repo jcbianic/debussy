@@ -69,7 +69,7 @@ def spawn(ask: dict) -> str:
              "Bash(gh pr view:*)", "Bash(gh pr list:*)", "Bash(gh pr diff:*)"]
     with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as f:
         f.write("\n".join(lines) + "\n")
-    cmd = [str(HOME / "bin/guildery"), "spawn", f"brief-{key}", "--model", "default", "--effort", "high",
+    cmd = [str(HOME / "bin/guildery"), "spawn", f"brief-{key}", "--item", f"ask-{key}", "--dept", "governor", "--model", "default", "--effort", "high",
            "--budget", "1", "--prompt-file", f.name]
     for r in allow:
         cmd += ["--allow", r]

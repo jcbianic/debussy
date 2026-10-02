@@ -112,5 +112,5 @@ prompt="$RUNTIME/converse-$agent.prompt.md"
 
 args=(); for r in "${rules[@]}"; do args+=(--allow "$r"); done
 # --force: the Director is waiting on this answer.
-"$here/guildery" spawn "$role" --thread "$thread" ${prev:+--resume "$prev"} --force --model "$mrole" \
+"$here/guildery" spawn "$role" --thread "$thread" --dept "$agent" ${prev:+--resume "$prev"} --force --model "$mrole" \
   ${effort:+--effort "$effort"} --budget "$budget" "${args[@]}" --prompt-file "$prompt"

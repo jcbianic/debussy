@@ -76,10 +76,14 @@ while IFS=$'\t' read -r pr branch base head has_tldr; do
     continue
   fi
 
-  # Already actioned: a session in this PR's worktree started after the trigger.
+  # Already actioned: a session in this PR's worktree started after the trigger,
+  # or one is still running there (a builder's own commits always postdate its
+  # start). No marker in that case, so the next tick re-checks once it ends.
   acted=""
   for f in "$SESSIONS"/*.json; do
     [ -e "$f" ] || continue
+    st=$(jq -r --arg wt "$wt" 'select(.cwd == $wt) | .status' "$f")
+    [ "$st" = "running" ] && { acted=1; break; }
     ts=$(jq -r --arg wt "$wt" 'select(.cwd == $wt) | .started_at' "$f")
     [ -n "$ts" ] && [ "$(epoch "$ts")" -gt "$(epoch "$trigger_at")" ] && { acted=1; break; }
   done

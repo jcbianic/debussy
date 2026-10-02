@@ -30,7 +30,8 @@
   --ok:#6cc77d;--ok-soft:#1b3121;--warn:#f0a456;--warn-soft:#362813;--bad:#ff8080;--bad-soft:#3b1d1d;--on-bad:#2a0d0d;
   --violet:#b7a0ff;--violet-soft:#2b2440;--gray:#77736c;
   --shadow:none;--shadow-2:0 6px 20px rgba(0,0,0,.45);--shadow-3:-16px 0 48px rgba(0,0,0,.55);--ring:0 0 0 3px rgba(142,165,255,.32)}}
-:root[data-theme="dark"]{color-scheme:dark;
+/* The demo gallery is always dark: media read best on it. */
+:root[data-theme="dark"],.gal{color-scheme:dark;
   --bg:#121211;--panel:#1b1a19;--panel2:#201f1d;--sunken:#161514;--chip:#2a2927;
   --ink:#edebe7;--ink2:#cfccc5;--muted:#a19d95;--line:#2f2d2a;--line2:#403d39;
   --accent:#8ea5ff;--accent-ink:#a9baff;--accent-soft:#222a45;--on-accent:#0e1430;--you:#1c2033;
@@ -77,7 +78,7 @@ a.chip:hover{text-decoration:none;filter:brightness(.97)}
 .dot{width:7px;height:7px;border-radius:50%;background:currentColor;display:inline-block;flex:0 0 auto}
 .dot.live{animation:pulse 1.6s ease-in-out infinite}@keyframes pulse{50%{opacity:.25}}
 .talk{border:0;background:none;color:var(--muted);padding:2px 5px;min-height:0;font-size:12px;border-radius:var(--r1);display:inline-flex;align-items:center;gap:3px;vertical-align:middle}
-.talk:hover{color:var(--accent);background:var(--accent-soft)}
+.talk:hover{color:var(--accent);background:var(--accent-soft)}.talk.live{color:var(--accent)}
 .talk .n,nav.tabs .n{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--accent);color:var(--on-accent);
   font-size:11px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
 .talk .n{min-width:16px;height:16px;font-size:10px}
@@ -187,6 +188,9 @@ h2.sec{font-size:15px;font-weight:650;margin:0 0 12px;display:flex;align-items:c
 .card .t{font-weight:600;line-height:1.35}
 .card .meta{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:8px;align-items:center}
 .card .why{color:var(--muted);font-size:12px;margin-top:6px}
+.runs{display:grid;gap:4px;margin-top:6px}
+.run{display:flex;gap:6px;align-items:center;min-width:0;font-size:12px}
+.run .chip{flex:none}.run .step{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .card details{margin-top:8px;padding-top:6px;border-top:1px solid var(--line)}
 .card summary,.convlist summary,details>summary.small{cursor:pointer;color:var(--muted);font-size:12px}
 .card summary:hover{color:var(--ink)}
@@ -277,6 +281,10 @@ article.md{padding:20px 28px;min-width:0}article.md>*{max-width:82ch}
 .demos{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;align-items:start}
 .demos figure{margin:0;padding:8px}.demos img,.demos video{display:block;width:100%;border-radius:var(--r1);background:var(--chip)}
 .demos figcaption{margin-top:6px;padding:0 2px}
+.dthumb{display:block;position:relative;width:100%;padding:0;border:0;min-height:0;background:none;border-radius:var(--r1);cursor:zoom-in}
+.dthumb:hover{background:none}.dthumb:hover img,.dthumb:hover video{filter:brightness(.92)}
+.play{position:absolute;inset:0;margin:auto;width:40px;height:40px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;
+  display:grid;place-items:center;font-size:15px;pointer-events:none}
 .dbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;margin-bottom:16px}
 .dbar input{flex:1 1 200px;max-width:320px;width:auto;min-width:0;padding:5px 10px}
 .seg{display:inline-flex;gap:2px;padding:2px;background:var(--sunken);border:1px solid var(--line);border-radius:var(--r2)}
@@ -286,6 +294,33 @@ article.md{padding:20px 28px;min-width:0}article.md>*{max-width:82ch}
 .dgroup h3{margin:0 0 8px;font-size:14px;font-weight:600;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .dnote{margin-bottom:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.dnote .md{flex:1 0 100%;padding:12px 16px;margin-top:4px}
 .detail .demos{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin-top:8px}
+
+/* Demo gallery: one demo full screen, or A beside B, or B wiped over A */
+html.galopen{overflow:hidden}
+.gal{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;background:var(--bg);color:var(--ink)}
+.gal-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}
+.gal-stage{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:8px}
+.gal-stage.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.gal-pane{display:flex;flex-direction:column;min-width:0;min-height:0;border:1px solid var(--line);border-radius:var(--r2);background:var(--panel);overflow:hidden}
+.gal-pane.on{border-color:var(--accent);box-shadow:var(--ring)}
+.gal-ph{display:flex;gap:6px;align-items:center;padding:4px 8px;font-size:12px;border-bottom:1px solid var(--line);min-width:0}
+.gal-ph b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.gal-ph .muted{white-space:nowrap}
+.gal-media{flex:1;min-height:0;container-type:size;overflow:auto;display:flex}
+.gal-media>img,.gal-media>video,.gal-wipe>img:first-child{display:block;margin:auto;max-width:100cqw;max-height:100cqh}
+.gal-wipe{position:relative;margin:auto;cursor:ew-resize;touch-action:none;user-select:none}
+.gal.full .gal-media>img,.gal.full .gal-wipe>img:first-child{max-width:none;max-height:none}
+.gal-wipe>img+img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:left top;clip-path:inset(0 0 0 var(--x))}
+.gal-wipe>i{position:absolute;top:0;bottom:0;left:var(--x);width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.4);pointer-events:none}
+.gal-wipe>.chip{position:absolute;top:8px;pointer-events:none}.gal-wipe>.chip.acc{left:8px}.gal-wipe>.chip.vio{right:8px}
+.gal-strip{display:flex;gap:6px;overflow-x:auto;padding:8px 12px 10px;border-top:1px solid var(--line)}
+.gal-strip button{position:relative;flex:0 0 auto;height:64px;padding:0;border:2px solid transparent;border-radius:var(--r1);background:var(--chip);min-height:0;overflow:hidden;opacity:.7}
+.gal-strip button:hover,.gal-strip button.a,.gal-strip button.b{opacity:1}
+.gal-strip button.a{border-color:var(--accent)}.gal-strip button.b{border-color:var(--violet)}
+.gal-strip img,.gal-strip video{display:block;height:100%;width:auto;max-width:150px;object-fit:cover}
+.gal-strip .play{width:24px;height:24px;font-size:10px}
+.gal-strip .tag{position:absolute;left:3px;top:3px;padding:0 5px;border-radius:999px;font-size:10px;font-weight:700;line-height:16px;background:var(--accent);color:var(--on-accent)}
+.gal-strip .tag.b{background:var(--violet);color:var(--bg)}
+@media (orientation:portrait){.gal-stage.two{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}}
 
 /* Drawer, budget, detail */
 .scrim{position:fixed;inset:0;z-index:19;background:rgba(0,0,0,.28)}
@@ -433,13 +468,27 @@ async function send(key, path, body, after) {
 
 // ------------------------------------------------------------- derived state
 
-function sessionsFor(nums) {
-  const set = new Set(nums.map(String));
-  return (S.running || []).filter(s => { const m = /^(build|review|fix)-(\d+)/.exec(s.role || ""); return m && set.has(m[2]); });
+// The ledger: each session's scope as bin/guildery spawn recorded it (items
+// pr-<n>, issue-<n>, release-<v>, ask-<key>, proposal-<id>). PR and issue
+// numbers share GitHub's namespace, so a number matches either.
+const itemNum = k => { const m = /^(?:pr|issue)-(\d+)$/.exec(k || ""); return m && m[1]; };
+// An umbrella issue has several PRs, each on its own branch: a session that
+// reaches a PR only through such an issue is its own if it runs in the PR's
+// worktree (or in none, a conversation about the issue).
+const prOwns = (pr, s) => ((s.scope || {}).items || []).some(k => itemNum(k) === String(pr.number))
+  || !/\/worktrees\//.test(s.cwd || "") || (s.cwd || "").endsWith("/" + pr.head);
+const prKeys = pr => [pr.number, ...(pr.issues || [])];
+function sessionsOn(keys, from = S.running, pr = null) {
+  const set = new Set(keys.map(String));
+  return (from || []).filter(s => ((s.scope || {}).items || []).some(k => set.has(k) || set.has(itemNum(k))) && (!pr || prOwns(pr, s)));
 }
+// Workers only: what moves a card between stages.
+function sessionsFor(nums, pr) { return sessionsOn(nums, S.running, pr).filter(s => /^(build|review|fix)-/.test(s.role || "")); }
+const hostOf = id => ((S.factory || {}).host || []).find(h => h.session_id === id);
+const STEP = {tool: "🔧", error: "⚠️", say: "💬", result: "↩", prompt: "👤"};
 function prStage(pr) {
   if (pr.state === "MERGED") return ["merged", "intégrée " + dayhm(pr.merged)];
-  const runs = sessionsFor([pr.number, ...(pr.issues || [])]);
+  const runs = sessionsFor(prKeys(pr), pr);
   const b = runs.find(s => s.role.startsWith("build") || s.role.startsWith("fix"));
   if (b) return ["building", `builder en cours depuis ${dur(b.started_at)}`];
   const r = runs.find(s => s.role.startsWith("review"));
@@ -603,19 +652,29 @@ function sendVerdict(n, version) {
   send(key, "/api/pr", {pr: n, verdict: choice[key], note: drafts[key] || "", release: version},
        () => { delete drafts[key]; choice[key] = null; });
 }
+// Every session running on a card, with its last step (the Usine tab reads
+// the same transcripts); the card's drawer has the whole thread.
+function liveRuns(keys, pr) {
+  const runs = sessionsOn(keys, S.running, pr);
+  return runs.length ? `<div class="runs">${runs.map(s => { const h = hostOf(s.id) || {}, l = h.last;
+    return `<div class="run" title="${esc(s.role)} · ${esc(s.id)}"><span class="chip ${h.quiet ? "bad" : "acc"}"><span class="dot ${h.busy ? "live" : ""}"></span>${esc(s.thread ? "réponse" : s.role)} · ${esc(s.model)}</span>
+      <span class="step">${l ? `${STEP[l.kind] || "·"} ${esc(l.text)}` : `démarre… ${dur(s.started_at)}`}</span></div>`; }).join("")}</div>` : "";
+}
+function issueCard(i) {
+  return `<div class="issue clickable" ${cardClick({id: "issue-" + i.number, to: "governor", title: "Issue #" + i.number})}><a href="${esc(i.url)}" target="_blank">#${i.number}</a> ${esc(i.title)} ${talk("issue-" + i.number, "governor", "Issue #" + i.number)} ${demoChip(i.number)}
+      ${(i.labels || []).slice(0, 2).map(l => `<span class="chip">${esc(l.name)}</span>`).join(" ")}${liveRuns([i.number])}</div>`;
+}
 function prCard(pr, rel) {
   const [st, why] = prStage(pr);
   const ci = {failing: `<span class="chip bad" title="${esc((pr.ci_failing || []).join(", "))}">CI rouge</span>`,
               pending: `<span class="chip warn">CI en cours</span>`, ok: `<span class="chip ok">CI ok</span>`}[pr.ci] || "";
-  const runs = sessionsFor([pr.number, ...(pr.issues || [])]);
   const k = "pr-d-" + pr.number;
   const issues = (pr.issues || []).map(n => `<a href="https://github.com/${S.repo}/issues/${n}" target="_blank">#${n}</a>`).join(" ");
   return `<div class="card clickable" ${cardClick({id: "pr-" + pr.number, to: "governor", title: "PR #" + pr.number})}>
     <div class="t"><a href="${esc(pr.url)}" target="_blank">#${pr.number}</a> ${esc(pr.title)} ${talk("pr-" + pr.number, "governor", "PR #" + pr.number)}</div>
     <div class="meta"><span class="chip" title="lignes ajoutées / supprimées">+${pr.additions} −${pr.deletions}</span>${ci}
-      ${runs.map(s => `<span class="chip acc" title="${esc(s.id)}"><span class="dot live"></span>${esc(s.role)} · ${esc(s.model)}</span>`).join("")}
       ${issues ? `<span class="small muted">${issues}</span>` : ""}${demoChip(pr.number)}</div>
-    <div class="why">${esc(why)}</div>
+    <div class="why">${esc(why)}</div>${liveRuns(prKeys(pr), pr)}
     ${st === "ready" || S.verdicts[pr.number] || choice["pr" + pr.number] ? verdictBox(pr, rel) : ""}
     ${st !== "merged" ? `<details data-open="${k}" ${opened[k] ? "open" : ""}><summary>détails${st !== "ready" ? " · verdict" : ""}</summary>
       ${pr.tldr ? `<div class="small" style="margin-top:.3rem"><b>TL;DR</b> ${esc(pr.tldr)}</div>` : `<div class="small muted">Pas de TL;DR.</div>`}
@@ -680,16 +739,17 @@ function pipeline(rel, cols, todo) {
   const stage = k => STAGES.find(x => x[0] === k);
   const sec = (k, items) => `<h3 title="${esc(stage(k)[2])}"><span>${stage(k)[1]}</span><span>${items.length || ""}</span></h3>
     ${items.join("") || `<div class="empty">—</div>`}`;
-  const issues = todo.map(i => `<div class="issue clickable" ${cardClick({id: "issue-" + i.number, to: "governor", title: "Issue #" + i.number})}><a href="${esc(i.url)}" target="_blank">#${i.number}</a> ${esc(i.title)} ${talk("issue-" + i.number, "governor", "Issue #" + i.number)} ${demoChip(i.number)}
-      ${(i.labels || []).slice(0, 2).map(l => `<span class="chip">${esc(l.name)}</span>`).join(" ")}</div>`);
-  const cards = k => cols[k].sort(byDate).map(p => prCard(p, rel));
-  const wip = ["building", "review", "fixes"], nwip = wip.reduce((a, k) => a + cols[k].length, 0);
+  // An issue whose builder runs before its PR exists is already in construction.
+  const started = todo.filter(i => sessionsFor([i.number]).length);
+  const issues = todo.filter(i => !started.includes(i)).map(issueCard);
+  const cards = k => (k === "building" ? started.map(issueCard) : []).concat(cols[k].sort(byDate).map(p => prCard(p, rel)));
+  const wip = ["building", "review", "fixes"], nwip = wip.reduce((a, k) => a + cols[k].length, started.length);
   const merged = cols.merged.sort(byDate), mk = "m" + rel.branch, mopen = opened[mk];
   const toggle = `<button class="small" onclick="opened['${esc(mk)}']=${mopen ? 0 : 1};render()">${mopen ? "replier" : "déplier"}</button>`;
   const prLink = p => `<a href="${esc(p.url)}" target="_blank" title="${esc(p.title)}" onclick="event.preventDefault();openThread(${esc(JSON.stringify({id: "pr-" + p.number, to: "governor", title: "PR #" + p.number}))})">#${p.number}</a>`;
   return `<div class="pipeline ${mopen ? "" : "mfold"}">
     <div class="col ${issues.length ? "" : "empty-col"}">${sec("todo", issues)}</div>
-    <div class="col wip ${nwip ? "" : "empty-col"}">${wip.map(k => `<div class="sub ${cols[k].length ? "" : "empty-sub"}">${sec(k, cards(k))}</div>`).join("")}</div>
+    <div class="col wip ${nwip ? "" : "empty-col"}">${wip.map(k => { const c = cards(k); return `<div class="sub ${c.length ? "" : "empty-sub"}">${sec(k, c)}</div>`; }).join("")}</div>
     <div class="col you">${sec("ready", cards("ready"))}</div>
     <div class="col merged ${merged.length ? "" : "empty-col"}"><h3 title="${esc(stage("merged")[2])}"><span>${stage("merged")[1]}</span><span>${merged.length || ""}</span></h3>
       ${!merged.length ? `<div class="empty">—</div>` : mopen ? merged.map(p => prCard(p, rel)).join("") + toggle
@@ -723,7 +783,8 @@ function askCard(a) {
   const key = "ask" + a.key, sel = choice[key], b = a.brief;
   const title = b?.title || a.question || a.raw;
   if (a.reply && !sel) {
-    return `<div class="ask"><div class="small muted">${esc(a.date)}</div><div class="q">${linkify(title, S.repo)}</div>
+    return `<div class="ask clickable" ${cardClick({id: "ask-" + a.key, to: "governor", title: "Ask du " + a.date})}>
+      <div class="small muted">${esc(a.date)} ${talk("ask-" + a.key, "governor", "Ask du " + a.date)}</div><div class="q">${linkify(title, S.repo)}</div>
       <div class="sent">→ réponse envoyée ${dayhm(a.reply.at)} ${a.reply.handled ? "· transmise, le gouverneur va cocher l'ask" : "· en attente du gouverneur"}
       <button class="small" onclick="choice['${key}']='other';render()">répondre à nouveau</button></div></div>`;
   }
@@ -768,7 +829,12 @@ function sendUnclear(k) {
 }
 function sendAsk(k) {
   const key = "ask" + k;
-  send(key, "/api/ask", {key: k, choice: choice[key], note: drafts[key] || ""}, () => { delete drafts[key]; choice[key] = null; });
+  // The answer goes into the ask's conversation: the drawer opens on it, where
+  // the governor replies and the discussion goes on.
+  const subj = "ask-" + k, a = (S.asks.open || []).find(x => x.key === k) || {};
+  send(key, "/api/ask", {key: k, choice: choice[key], note: drafts[key] || "", thread: curConv(subj)}, () => {
+    delete drafts[key]; choice[key] = null; openThread({id: subj, to: "governor", title: "Ask du " + (a.date || "")});
+  });
 }
 function propCard(p) {
   const key = "prop" + p.id, sel = choice[key];
@@ -801,7 +867,7 @@ function renderDecisions() {
     ${waiting.map(askCard).join("") || `<div class="empty">Rien n'attend ta décision.</div>`}
     ${sent.length ? `<h2 class="sec" style="margin-top:1rem">Répondues, pas encore cochées</h2>${sent.map(askCard).join("")}` : ""}
     <details data-open="closed-asks" ${opened["closed-asks"] ? "open" : ""} style="margin-top:1rem"><summary class="muted">Dernières asks fermées</summary>
-      ${(S.asks.closed || []).map(a => `<div class="small" style="padding:.35rem 0;border-bottom:1px solid var(--line)">${linkify(a.raw, S.repo)}</div>`).join("")}</details>
+      ${(S.asks.closed || []).map(a => `<div class="small" style="padding:.35rem 0;border-bottom:1px solid var(--line)">${convsOf("ask-" + a.key).length ? talk("ask-" + a.key, "governor", "Ask du " + a.date) + " " : ""}${linkify(a.raw, S.repo)}</div>`).join("")}</details>
   </div>`;
 }
 function renderImprovements() {
@@ -924,9 +990,12 @@ function demoChip(n, label) {
   const k = demosOf(n).filter(d => d.kind !== "md").length;
   return k ? `<a class="chip acc" href="#demos/pr-${n}" title="Voir les démos">▶ ${k} ${label || "démo" + (k > 1 ? "s" : "")}</a>` : "";
 }
+// A demo in a list is a thumbnail: a click opens it in the gallery.
+const demoThumb = d => d.kind === "video"
+  ? `<video src="/files/${esc(d.path)}#t=0.1" muted playsinline preload="metadata"></video><span class="play">▶</span>`
+  : `<img src="/files/${esc(d.path)}" alt="${esc(d.name)}" loading="lazy">`;
 function demoFig(d) {
-  return `<figure class="panel" data-key="demo-${esc(d.path)}">${d.kind === "video" ? `<video src="/files/${esc(d.path)}" controls preload="metadata"></video>`
-      : `<a href="/files/${esc(d.path)}" target="_blank"><img src="/files/${esc(d.path)}" alt="${esc(d.name)}" loading="lazy"></a>`}
+  return `<figure class="panel" data-key="demo-${esc(d.path)}"><button class="dthumb" data-demo="${esc(d.path)}" onclick="openGallery(this)" title="Ouvrir dans la galerie">${demoThumb(d)}</button>
     <figcaption class="small"><b>${esc(d.name)}</b> <span class="muted">${dayhm(d.mtime)}</span></figcaption></figure>`;
 }
 const demoDocs = {};
@@ -1001,8 +1070,122 @@ function renderDemos(arg) {
       `<section class="panel drel"><h2 class="sec">${r ? `Release ${esc(r)} ${(S.releases || []).some(x => x.version === r) ? "" : `<span class="chip">livrée</span>`}` : "Hors release"}
         <span class="small muted">${g.length} fichiers</span></h2>${tickets(g)}</section>`).join("");
   else body = `<section class="panel drel">${tickets(ds)}</section>`;
-  return bar + body;
+  return bar + `<div class="demoview">${body}</div>`;
 }
+
+// ------------------------------------------------------------- demo gallery
+
+// The demos shown around the one clicked (the filtered Démos view, or the
+// ticket's in a card's drawer), in their order. ←/→ or the strip switch the
+// active pane; « Côte à côte » shows A beside B, « Superposer » wipes B over A
+// (two captures: before/after, light/dark).
+let gal = null, galSeen = "";   // gal: {paths, a, b, on: "a"|"b", mode: "one"|"two"|"wipe", full, x}
+function openGallery(el) {
+  const scope = el.closest(".detail, .demoview") || document;
+  const paths = [...new Set([...scope.querySelectorAll("[data-demo]")].map(e => e.dataset.demo))];
+  gal = {paths, a: el.dataset.demo, b: null, on: "a", mode: "one", full: false, x: 50};
+  render();
+}
+function galItems() {
+  const by = new Map(demoIndex().map(d => [d.path, d]));
+  return gal.paths.map(p => by.get(p)).filter(Boolean);
+}
+function galNext(from, dir, ok = () => true) {   // the next item after `from` that passes ok, wrapping; `from` itself if none
+  const ds = galItems(), i = ds.findIndex(d => d.path === from);
+  for (let s = 1; s < ds.length; s++) { const d = ds[(i + dir * s + ds.length * s) % ds.length]; if (ok(d)) return d.path; }
+  return from;
+}
+function galStep(dir, pane = gal.on) {   // superposed, only captures can take a pane
+  gal[pane] = galNext(gal[pane], dir, d => gal.mode !== "wipe" || d.kind === "image"); gal.on = pane; render();
+}
+function galPick(path, other) {   // the strip: the active pane, or the other one (Shift)
+  const pane = gal.mode === "one" ? "a" : other ? (gal.on === "a" ? "b" : "a") : gal.on;
+  gal[pane] = path; gal.on = pane; render();
+}
+function galFocus(pane) { if (gal.mode !== "one" && gal.on !== pane) { gal.on = pane; render(); } }
+function galMode(m) {
+  const kind = p => (galItems().find(d => d.path === p) || {}).kind;
+  if (m === "one") { if (gal.on === "b") [gal.a, gal.b] = [gal.b, gal.a]; gal.on = "a"; }
+  else if (m === "wipe" && (kind(gal.b) !== "image" || gal.b === gal.a)) { gal.b = galNext(gal.a, 1, d => d.kind === "image"); gal.on = "b"; }
+  else if (!gal.b || gal.b === gal.a) { gal.b = galNext(gal.a, 1); gal.on = "b"; }
+  gal.mode = m; render();
+}
+function galSwap() { [gal.a, gal.b] = [gal.b, gal.a]; render(); }
+function galClose() { gal = null; render(); }
+function galWipe(ev, el, down) {
+  if (down) el.setPointerCapture(ev.pointerId);
+  else if (!ev.buttons) return;
+  const r = el.getBoundingClientRect();
+  gal.x = Math.round(Math.min(100, Math.max(0, (ev.clientX - r.left) / r.width * 100)) * 10) / 10;
+  el.style.setProperty("--x", gal.x + "%");
+}
+function galPlayBoth() { document.querySelectorAll(".gal-media video").forEach(v => { v.currentTime = 0; v.play().catch(() => {}); }); }
+// Side by side, the panes scroll together (two full-page captures at 100 %).
+// A pane moved by the other one doesn't echo back: a shorter one would pull the first up.
+const galQuiet = new Set();
+function galSync(el) {
+  if (galQuiet.delete(el)) return;
+  document.querySelectorAll(".gal-media").forEach(m => {
+    if (m === el) return;
+    const was = [m.scrollTop, m.scrollLeft];
+    m.scrollTop = el.scrollTop; m.scrollLeft = el.scrollLeft;
+    if (m.scrollTop !== was[0] || m.scrollLeft !== was[1]) galQuiet.add(m);
+  });
+}
+function renderGallery() {
+  if (!gal) return "";
+  const items = galItems();
+  if (!items.length) { gal = null; return ""; }
+  const get = p => items.find(d => d.path === p);
+  if (!get(gal.a)) gal.a = items[0].path;
+  if (gal.b && !get(gal.b)) gal.b = galNext(gal.a, 1);
+  const A = get(gal.a), B = gal.mode !== "one" ? get(gal.b) : null;
+  const mode = !B ? "one" : gal.mode === "wipe" && (A.kind !== "image" || B.kind !== "image") ? "two" : gal.mode;
+  const two = mode !== "one", cur = gal[gal.on] || gal.a;
+  const src = d => `/files/${esc(d.path)}`;
+  const ref = d => d.nums.length ? `<span class="chip">#${d.nums[0]}</span>` : d.folder ? `<span class="chip">${esc(d.folder)}</span>` : "";
+  const media = (d, k) => d.kind === "video"
+    ? `<video data-key="gal-${k}-${esc(d.path)}" src="${src(d)}" controls playsinline preload="metadata"></video>`
+    : `<img data-key="gal-${k}-${esc(d.path)}" src="${src(d)}" alt="${esc(d.name)}">`;
+  const pane = (d, k) => `<section class="gal-pane ${two && gal.on === k ? "on" : ""}" data-key="gal-pane-${k}" onclick="galFocus('${k}')">
+      <div class="gal-ph">${two ? `<span class="chip ${k === "a" ? "acc" : "vio"}">${k.toUpperCase()}</span>` : ""}
+        <b title="${esc(d.path)}">${esc(d.name)}</b><span class="muted hide-m">${dayhm(d.mtime)}</span>${ref(d)}<span class="spacer"></span>
+        <button class="small" onclick="galStep(-1,'${k}')" title="précédente (←)">‹</button><button class="small" onclick="galStep(1,'${k}')" title="suivante (→)">›</button>
+        <a class="small" href="${src(d)}" target="_blank" title="ouvrir le fichier seul">↗</a></div>
+      <div class="gal-media" onscroll="galSync(this)">${media(d, k)}</div></section>`;
+  const wipe = () => `<section class="gal-pane" data-key="gal-pane-wipe">
+      <div class="gal-ph"><span class="chip acc">A</span><b title="${esc(A.path)}">${esc(A.name)}</b><span class="spacer"></span>
+        <span class="muted hide-m">glisse sur l'image</span><span class="spacer"></span><b title="${esc(B.path)}">${esc(B.name)}</b><span class="chip vio">B</span></div>
+      <div class="gal-media"><div class="gal-wipe" style="--x:${gal.x}%" onpointerdown="galWipe(event,this,true)" onpointermove="galWipe(event,this)">
+        <img data-key="gal-wa-${esc(A.path)}" src="${src(A)}" alt="A" draggable="false"><img data-key="gal-wb-${esc(B.path)}" src="${src(B)}" alt="B" draggable="false"><i></i>
+        <span class="chip acc">A</span><span class="chip vio">B</span></div></div></section>`;
+  const seg = (val, label, off, tip) => `<button class="small ${mode === val ? "sel" : ""}" ${off ? "disabled" : ""} title="${tip}" onclick="galMode('${val}')">${label}</button>`;
+  const images = items.filter(d => d.kind === "image").length;
+  const shown = two ? [A, B] : [A];
+  const top = `<div class="gal-top">
+      <span class="seg">${seg("one", "Une", false, "une démo à la fois")}${seg("two", "Côte à côte", items.length < 2, "A à gauche, B à droite")}${seg("wipe", "Superposer", A.kind !== "image" || images < 2, "B glissé sur A (deux captures)")}</span>
+      ${shown.some(d => d.kind === "image") ? `<span class="seg"><button class="small ${gal.full ? "" : "sel"}" onclick="gal.full=false;render()" title="l'image entière à l'écran">Ajuster</button><button class="small ${gal.full ? "sel" : ""}" onclick="gal.full=true;render()" title="taille réelle, défilement synchronisé">100 %</button></span>` : ""}
+      ${two ? `<button class="small" onclick="galSwap()" title="échanger A et B">⇄ A/B</button>` : ""}
+      ${two && A.kind === "video" && B.kind === "video" ? `<button class="small" onclick="galPlayBoth()">▶ A et B depuis 0</button>` : ""}
+      <span class="spacer"></span>
+      <span class="small muted hide-m">${two ? "vignette : panneau actif · Maj+clic : l'autre · " : ""}← → · Échap</span>
+      <span class="small muted">${items.findIndex(d => d.path === cur) + 1} / ${items.length}</span>
+      <button class="small" onclick="galClose()" title="fermer (Échap)">✕</button></div>`;
+  const strip = items.map(d => {
+    const t = d.path === gal.a ? "a" : two && d.path === gal.b ? "b" : "";
+    return `<button class="${t} ${d.path === cur ? "cur" : ""}" data-key="gs-${esc(d.path)}" data-gal="${esc(d.path)}" title="${esc(d.name)}" onclick="galPick(this.dataset.gal, event.shiftKey)">${demoThumb(d)}${two && t ? `<span class="tag ${t}">${t.toUpperCase()}</span>` : ""}</button>`;
+  }).join("");
+  return `<div class="gal ${gal.full ? "full" : ""}" role="dialog" aria-modal="true" aria-label="Galerie des démos" data-key="gal">${top}
+    <div class="gal-stage ${mode === "two" ? "two" : ""}">${mode === "wipe" ? wipe() : pane(A, "a") + (two ? pane(B, "b") : "")}</div>
+    ${items.length > 1 ? `<div class="gal-strip">${strip}</div>` : ""}</div>`;
+}
+// Before the page's own Escape (which closes a drawer the gallery may sit on).
+window.addEventListener("keydown", e => {
+  if (!gal) return;
+  if (e.key === "Escape") { e.stopImmediatePropagation(); galClose(); return; }
+  if (e.target.closest && e.target.closest("input,textarea,select,video")) return;   // a focused video seeks with the arrows
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); galStep(e.key === "ArrowLeft" ? -1 : 1); }
+}, true);
 
 // ------------------------------------------------------------- budget
 
@@ -1085,7 +1268,7 @@ function renderDetail(t) {
       ${pr.tldr ? `<p class="small"><b>TL;DR</b> ${esc(pr.tldr)}</p>` : `<p class="small muted">Pas de TL;DR dans la PR.</p>`}
       ${pr.size ? `<div class="small muted">${esc(pr.size)}</div>` : ""}
       ${pr.review ? `<p class="small"><a href="${esc(pr.review.url)}" target="_blank">Revue Guildery</a> du ${dayhm(pr.review.at)} · ${esc(pr.review.verdict)}</p>` : ""}
-      ${ticketDemos(pr.number)}
+      ${itemSessions(prKeys(pr), pr)}${ticketDemos(pr.number)}
       ${st !== "merged" ? verdictBox(pr, rel) : `<div class="small muted">Intégrée ${dayhm(pr.merged)}.</div>`}</div>`;
   }
   if (kind === "issue") {
@@ -1094,18 +1277,23 @@ function renderDetail(t) {
     const bk = "build" + i.number;
     return `<div class="detail"><div class="t"><a href="${esc(i.url)}" target="_blank">#${i.number}</a> ${esc(i.title)}</div>
       <div class="meta"><span class="chip">${esc(rel.version)}</span><span class="chip">${esc(i.state === "OPEN" ? "ouverte" : "fermée")}</span>${(i.labels || []).map(l => `<span class="chip">${esc(l.name)}</span>`).join("")}</div>
-      <div class="small muted">Aucune PR ne la traite encore.</div>${ticketDemos(i.number)}
+      <div class="small muted">Aucune PR ne la traite encore.</div>${itemSessions([i.number])}${ticketDemos(i.number)}
       <div class="acts" style="margin-top:.5rem"><button class="small primary" ${busy[bk] ? "disabled" : ""} onclick="send('${bk}','/api/message',{text:'Lance la construction de #${i.number} sur ${esc(rel.branch)} maintenant (bin/build), ou dis-moi ce qui bloque.', release:'${esc(rel.version)}'})">Lancer la construction</button></div></div>`;
   }
-  if (kind === "ask") { const a = (S.asks.open || []).find(x => x.key === ref); return a ? `<div class="detail">${askCard(a)}</div>` : ""; }
-  if (kind === "proposal") { const p = (S.proposals || []).find(x => x.id === ref); return p ? `<div class="detail">${propCard(p)}</div>` : ""; }
+  if (kind === "ask") {
+    const a = (S.asks.open || []).find(x => x.key === ref);
+    if (a) return `<div class="detail">${askCard(a)}${itemSessions([t.id])}</div>`;
+    const c = (S.asks.closed || []).find(x => x.key === ref);   // ticked: the conversation goes on
+    return c ? `<div class="detail"><div class="meta"><span class="chip ok">ask fermée</span></div><div class="small">${linkify(c.raw, S.repo)}</div></div>` : "";
+  }
+  if (kind === "proposal") { const p = (S.proposals || []).find(x => x.id === ref); return p ? `<div class="detail">${propCard(p)}${itemSessions([t.id])}</div>` : ""; }
   if (kind === "release") {
     const rel = (S.releases || []).find(r => r.version === ref);
     if (!rel) return "";
     const open = rel.prs.filter(p => p.state === "OPEN");
     return `<div class="detail"><div class="t">Release ${esc(rel.version)}</div>
       <div class="small">${rel.prs.length - open.length}/${rel.prs.length} PRs intégrées${rel.milestone ? ` · milestone ${rel.milestone.closed}/${rel.milestone.open + rel.milestone.closed}` : ""}${rel.to_main ? ` · <a href="${esc(rel.to_main.url)}" target="_blank">PR vers main #${rel.to_main.number}</a>` : ""}</div>
-      <ul class="small">${open.map(p => `<li><a href="#" onclick="event.preventDefault();openThread(${esc(JSON.stringify({id: "pr-" + p.number, to: "governor", title: "PR #" + p.number}))})">#${p.number}</a> ${esc(p.title)} — <span class="muted">${esc(prStage(p)[1])}</span></li>`).join("")}</ul></div>`;
+      <ul class="small">${open.map(p => `<li><a href="#" onclick="event.preventDefault();openThread(${esc(JSON.stringify({id: "pr-" + p.number, to: "governor", title: "PR #" + p.number}))})">#${p.number}</a> ${esc(p.title)} — <span class="muted">${esc(prStage(p)[1])}</span></li>`).join("")}</ul>${itemSessions([t.id])}</div>`;
   }
   return "";
 }
@@ -1277,14 +1465,18 @@ function sendConv(subj) {
   send(k, "/api/message", {text: text ? ctx + text : "", thread: id, to: agentOf(subj), attachments: files}, () => { delete drafts[k]; delete atts[k]; });
 }
 function talk(subj, to, title) {
-  const n = convsOf(subj).reduce((a, t) => a + t.count, 0);
-  return `<button class="talk" title="Discussion privée" aria-label="Discussion privée" onclick="openThread(${esc(JSON.stringify({id: subj, to, title}))})">${ico("chat")}${n ? `<span class="n">${n}</span>` : ""}</button>`;
+  const convs = convsOf(subj), n = convs.reduce((a, t) => a + t.count, 0), live = convs.some(t => t.running);
+  return `<button class="talk ${live ? "live" : ""}" title="${live ? "Discussion privée · réponse en cours" : "Discussion privée"}" aria-label="Discussion privée" onclick="openThread(${esc(JSON.stringify({id: subj, to, title}))})">${live ? `<span class="dot live"></span>` : ""}${ico("chat")}${n ? `<span class="n">${n}</span>` : ""}</button>`;
 }
 function openThread(t) { thread = t; render(); }   // t: {id: subject, to, title}
 function renderDrawer() {
   if (!thread) return "";
   const agent = agentOf(thread.id), dept = deptOf(agent), main = thread.id === "dept-governor";
-  return `<div class="scrim" onclick="thread=null;render()"></div><aside class="drawer"><div class="dh">${dept ? emblem(dept.id) : ""}<div style="flex:1"><h3>${esc(thread.title)}</h3>
+  // Sessions running on the opened item (workers and conversation turns), pinned in the header.
+  const pr = /^pr-\d+$/.test(thread.id) ? findPR(+itemNum(thread.id))[0] : null;
+  const runs = thread.id.startsWith("dept-") ? [] : sessionsOn(pr ? prKeys(pr) : [thread.id, itemNum(thread.id)].filter(Boolean), S.running, pr);
+  const pin = runs.length ? ` <span class="chip acc" title="${esc(runs.map(s => s.thread ? "réponse" : s.role).join(", "))}"><span class="dot live"></span>${runs.length} session${runs.length > 1 ? "s" : ""} en cours</span>` : "";
+  return `<div class="scrim" onclick="thread=null;render()"></div><aside class="drawer"><div class="dh">${dept ? emblem(dept.id) : ""}<div style="flex:1"><h3>${esc(thread.title)}${pin}</h3>
       <div class="small muted">${main ? "Ta conversation avec le gouverneur · aussi sur Discord" : `Discussion privée avec ${esc(nameOf(agent))} · reste dans la console, pas sur Discord`}</div></div>
       <button class="small" onclick="thread=null;render()">fermer</button></div>
     <div class="db">${renderDetail(thread)}<div class="dconv">${convPanel(thread.id, {chatId: "tchat", empty: `Pose ta question : la réponse s'appuie sur ${thread.id.startsWith("pr-") ? "la PR, sa revue et son code" : thread.id.startsWith("dept-") ? "ce que le département voit" : "cet élément"}.`})}</div></div></aside>`;
@@ -1439,7 +1631,7 @@ function render() {
   renderBar();
   const views = {releases: renderReleases, factory: renderFactory, decisions: renderDecisions, improvements: renderImprovements, departments: renderDepartments, chat: renderChat, activity: renderActivity, journal: renderJournal, demos: renderDemos};
   morph(document.getElementById("main"), (S.paused.on ? `<div class="banner bad"><b>En pause.</b> ${esc(S.paused.text)} <button class="small" onclick="togglePause()">Reprendre</button></div>` : "")
-    + (budgetOpen ? renderBudget() : "") + (tab.startsWith("dept/") ? renderDeptPage(tab.slice(5)) : tab.startsWith("demos/") ? renderDemos(tab.slice(6)) : (views[tab] || renderReleases)()) + renderDrawer() + statePanel());
+    + (budgetOpen ? renderBudget() : "") + (tab.startsWith("dept/") ? renderDeptPage(tab.slice(5)) : tab.startsWith("demos/") ? renderDemos(tab.slice(6)) : (views[tab] || renderReleases)()) + renderDrawer() + statePanel() + renderGallery());
   document.querySelectorAll("[data-draft]").forEach(el => {
     const k = el.dataset.draft;
     const v = drafts[k] ?? "";   // a patched field may have held another draft (one conversation's composer reused for the next)
@@ -1451,6 +1643,10 @@ function render() {
     if (c && (atBottom || c.dataset.conv !== conv)) c.scrollTop = c.scrollHeight;
   }
   if (tab === "chat") markChatSeen();
+  document.documentElement.classList.toggle("galopen", !!gal);
+  const cur = document.querySelector(".gal-strip .cur"), seen = gal ? gal.on + gal[gal.on] : "";
+  if (cur && seen !== galSeen) cur.scrollIntoView({block: "nearest", inline: "nearest"});
+  galSeen = seen;
 }
 
 function connect() {
@@ -1458,11 +1654,11 @@ function connect() {
   const load = () => fetch("/api/state").then(r => { if (r.status === 401) location.reload(); return r.json(); }).then(j => { S = j; render(); });
   if (once || !window.EventSource) { load(); return; }
   const es = new EventSource("/api/events");
-  es.addEventListener("state", e => { S = JSON.parse(e.data); live = true; render(); });
+  es.addEventListener("state", e => { S = JSON.parse(e.data); live = true; refreshTranscripts(); render(); });
   // A dropped stream may be a logged-out device: one plain fetch tells (401 → login page).
   es.onerror = () => { live = false; if (S) renderBar(); fetch("/api/state").then(r => { if (r.status === 401) location.reload(); }).catch(() => {}); };
 }
-window.addEventListener("hashchange", () => { const k = location.hash.slice(1); if (k && k !== tab) { tab = k; thread = null; render(); window.scrollTo(0, 0); } });
+window.addEventListener("hashchange", () => { const k = location.hash.slice(1); if (k && k !== tab) { tab = k; thread = null; gal = null; render(); window.scrollTo(0, 0); } });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && thread) { thread = null; render(); } });
 connect();
 setInterval(render, 30000);   // « il y a 3 min », « depuis 12 min »: the state is only pushed when it changes

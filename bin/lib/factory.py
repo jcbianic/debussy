@@ -11,7 +11,8 @@ else starts. Sources, all files:
 - omp (oh-my-pi) processes, which keep no pid registry: found in /proc, their
   transcript is the session file they hold open,
   ~/.omp/agent/sessions/<slug>/<timestamp>_<session id>.jsonl.
-- runtime/sessions/*.json: the Guildery's sessions (role, budget, title).
+- runtime/sessions/*.json: the Guildery's sessions (role, budget, title, and
+  scope: the item, release and department each works for).
 - runtime/drive/state.json: the tick's last decision and its reason (bin/tick).
 - runtime/drive/verdict.json: the governor's last drive verdict (governor.md).
 - the governor's mailbox and the inbox's per-agent boxes.
@@ -211,7 +212,7 @@ def _omp_rows(home: Path) -> list[dict]:
         rows.append({
             "pid": pid, "session_id": sid, "cwd": cwd, "agent": "omp", "kind": None, "entrypoint": None,
             "started_at": start and _iso(start), "title": meta.get("title"),
-            "governed": False, "role": None,
+            "governed": False, "role": None, "scope": {},
             "model": meta.get("model") or next((argv[i + 1] for i, a in enumerate(argv[:-1]) if a == "--model"), ""),
             "headless": "-p" in argv or "--print" in argv, "in_home": cwd.startswith(str(home)),
             **_activity(tr),
@@ -253,6 +254,7 @@ def host_sessions(guildery_sessions: list[dict], home: Path) -> list[dict]:
             "pid": pid, "session_id": sid, "cwd": cwd, "agent": "claude", "kind": reg.get("kind"), "entrypoint": reg.get("entrypoint"),
             "started_at": _iso(reg["startedAt"] / 1000) if reg.get("startedAt") else None, "title": (g or {}).get("title"),
             "governed": bool(g), "role": g["role"] if g else (name.removeprefix("guildery:") or None),
+            "scope": (g or {}).get("scope") or {},
             "model": (g or {}).get("model") or next((argv[i + 1] for i, a in enumerate(argv[:-1]) if a == "--model"), ""),
             "headless": "-p" in argv, "in_home": cwd.startswith(str(home)),
             **_activity(tr),

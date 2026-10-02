@@ -22,6 +22,15 @@ guildery spawn <role> [opts] -- <prompt…>
                                        cwd and model unless given) with the prompt
     --thread ID                        the Director conversation this turn serves
                                        (bin/converse): recorded, context watched
+    --item KEY                         what the session works on (repeatable):
+                                       pr-<n>, issue-<n>, release-<v>, ask-<key>,
+                                       proposal-<id>; a --thread's subject is one
+    --release V                        the release it works for (v1.3.10)
+    --dept ID                          the department it acts for (roster id)
+                                       Item, release and department are the
+                                       session's scope, kept in its record (the
+                                       ledger the console reads); --resume
+                                       inherits the previous session's.
 guildery stop <id>                     stop a session (SIGTERM its group)
 guildery logs <id>                     session log / result
 guildery send <agent> <message…>       drop a md message in its mailbox
@@ -45,20 +54,22 @@ resolve() { # id prefix → full id
 
 cmd_ps() {
   local all=${1:-}
-  printf '%-8s %-10s %-9s %-7s %-8s %-19s %s\n' ID ROLE STATUS MODEL COST STARTED TITLE
+  printf '%-8s %-10s %-9s %-7s %-8s %-19s %-16s %s\n' ID ROLE STATUS MODEL COST STARTED SCOPE TITLE
   for f in "$SESSIONS"/*.json; do
     [ -e "$f" ] || continue
     jq -r --arg all "$all" '
       select($all == "-a" or .status == "running")
       | [ .id[0:8], .role, .status, .model, ((.cost_usd // 0) | tostring | .[0:6]),
-          .started_at[0:19], (.title // "")[0:50] ] | @tsv' "$f"
-  done | sort -t$'\t' -k6 | awk -F'\t' '{ printf "%-8s %-10s %-9s %-7s %-8s %-19s %s\n", $1,$2,$3,$4,$5,$6,$7 }'
+          .started_at[0:19], ((.scope.items // []) | join(",") | if . == "" then "-" else . end),
+          (.title // "")[0:50] ] | @tsv' "$f"
+  done | sort -t$'\t' -k6 | awk -F'\t' '{ printf "%-8s %-10s %-9s %-7s %-8s %-19s %-16s %s\n", $1,$2,$3,$4,$5,$6,$7,$8 }'
 }
 
 cmd_spawn() {
   local role=${1:?role required}; shift
   local model_role="" cwd="" agent="" pfile="" budget="$SESSION_BUDGET_USD" force="" resume="" thread="" effort=""
-  local -a allow=()
+  local rel="" dept=""
+  local -a allow=() items=()
   while [ $# -gt 0 ]; do
     case $1 in
       --model) model_role=$2; shift 2 ;;
@@ -71,6 +82,9 @@ cmd_spawn() {
       --allow) allow+=("$2"); shift 2 ;;
       --resume) resume=$(resolve "$2"); shift 2 ;;
       --thread) thread=$2; shift 2 ;;
+      --item) items+=("$2"); shift 2 ;;
+      --release) rel=${2#release/}; shift 2 ;;
+      --dept) dept=$2; shift 2 ;;
       --) shift; break ;;
       *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
@@ -94,12 +108,24 @@ cmd_spawn() {
   if [ -n "$pfile" ]; then cp "$pfile" "$prompt"; else printf '%s\n' "$*" > "$prompt"; fi
   [ -s "$prompt" ] || { echo "empty prompt" >&2; exit 2; }
   local title; title=$(head -c 200 "$prompt" | tr '\n' ' ')
+  # Scope: what was declared, the thread's subject (a department's own chat is
+  # no item), then whatever the resumed session had.
+  local subj=${thread%-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]}
+  [ -z "$subj" ] || [[ $subj == dept-* ]] || items+=("$subj")
+  if [[ $subj == release-* ]]; then : "${rel:=${subj#release-}}"; fi
+  local scope
+  scope=$(jq -n --args '{items: ($ARGS.positional | unique), release: $rel, dept: $dept} | with_entries(select(.value != "" and .value != []))' \
+            --arg rel "$rel" --arg dept "$dept" "${items[@]}")
+  if [ -n "$resume" ]; then
+    scope=$(jq -c --argjson s "$scope" '(.scope // {}) as $p
+      | $p + $s + {items: (($p.items // []) + ($s.items // []) | unique)} | with_entries(select(.value != []))' "$SESSIONS/$resume.json")
+  fi
 
   jq -n --arg id "$id" --arg role "$role" --arg model "$model" --arg mr "$model_role" \
         --arg cwd "$cwd" --arg agent "$agent" --arg title "$title" --arg t "$(now)" \
-        --arg from "$resume" --arg thread "$thread" --arg effort "$effort" \
+        --arg from "$resume" --arg thread "$thread" --arg effort "$effort" --argjson scope "$scope" \
     '{id:$id, role:$role, model:$model, model_role:$mr, cwd:$cwd, agent:$agent,
-      title:$title, status:"running", started_at:$t, pid:null}
+      title:$title, scope:$scope, status:"running", started_at:$t, pid:null}
      + (if $from == "" then {} else {resumed_from:$from} end)
      + (if $thread == "" then {} else {thread:$thread} end)
      + (if $effort == "" then {} else {effort:$effort} end)' > "$SESSIONS/$id.json"

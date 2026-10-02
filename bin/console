@@ -313,6 +313,30 @@ def save_settings(thread: str, st: dict) -> None:
     os.replace(tmp, CONVERSATIONS / f"{thread}.json")
 
 
+# A session's scope as bin/guildery spawn recorded it (--item, --release,
+# --dept, the thread's subject); for a record from before the ledger or a spawn
+# that declared nothing, guessed from its role and thread.
+ROLE_ITEM = [(r"(build|fix|demo|shots)-(\d+)\b", "issue-{1}"), (r"review-(\d+)$", "pr-{0}"),
+             (r"release-review-(.+)$", "release-{0}"), (r"brief-(.+)$", "ask-{0}"), (r"improve-(.+)$", "proposal-{0}")]
+ROLE_DEPT = [(r"(build|fix)-", "tech"), (r"review-", "qa"), (r"governor$", "governor"),
+             (r"brief-", "governor"), (r"compact-", "ops"), (r"improve-", "air")]
+
+
+def scope_of(s: dict) -> dict:
+    sc = dict(s.get("scope") or {})
+    role, th = s.get("role") or "", s.get("thread")
+    if not sc.get("items"):
+        subj = th and subject(th)
+        if subj and not subj.startswith("dept-"):
+            sc["items"] = [subj]
+        else:
+            sc["items"] = [f.format(*m.groups()) for r, f in ROLE_ITEM if (m := re.match(r, role))][:1]
+    if not sc.get("dept"):
+        m = re.match(r"dept-(.+)$", role)
+        sc["dept"] = m[1] if m else next((d for r, d in ROLE_DEPT if re.match(r, role)), None)
+    return sc
+
+
 def sessions() -> list[dict]:
     rows = []
     for f in SESSIONS.glob("*.json"):
@@ -323,9 +347,25 @@ def sessions() -> list[dict]:
         rows.append({k: s.get(k) for k in ("id", "role", "status", "model", "model_id", "cost_usd", "turns",
                                            "started_at", "ended_at", "cwd", "resumed_from", "thread",
                                            "context_tokens", "context_window", "effort")}
-                    | {"result": (s.get("result") or "")[:700]})
+                    | {"result": (s.get("result") or "")[:700], "scope": scope_of(s)})
     rows.sort(key=lambda s: s.get("started_at") or "", reverse=True)
     return rows
+
+
+def ledger(sess: list[dict], per_item: int = 20) -> dict:
+    """The finished sessions of each item, newest first (a card's drawer), from
+    the scope bin/guildery spawn records. PR and issue numbers share GitHub's
+    namespace: both key as #<n>."""
+    out: dict[str, list] = {}
+    for s in sess:
+        if s["status"] == "running":
+            continue
+        for item in s["scope"].get("items") or []:
+            m = re.match(r"(?:pr|issue)-(\d+)$", item)
+            rows = out.setdefault(f"#{m[1]}" if m else item, [])
+            if len(rows) < per_item:
+                rows.append({k: s.get(k) for k in ("id", "role", "status", "model", "cost_usd", "started_at", "ended_at", "thread", "cwd", "scope")})
+    return out
 
 
 def stacks() -> list[dict]:
@@ -766,6 +806,7 @@ def build_state() -> dict:
         "paused": {"on": PAUSE.exists(), "text": read(PAUSE).strip()[:300]},
         "budget": budget(), "quota": q, "max_workers": live["DRIVE_MAX_WORKERS"], "weekly_hard_pct": live["WEEKLY_HARD_PCT"],
         "running": running, "sessions": [s for s in sess if s["status"] != "running"][:40],
+        "ledger": ledger(sess),
         "cost_today": round(sum(s.get("cost_usd") or 0 for s in sess
                                 if (s.get("started_at") or "")[:10] == now_iso()[:10]), 2),
         "governor": {"running": any(s["role"] == "governor" for s in running),
@@ -1019,7 +1060,12 @@ def act(path: str, d: dict) -> dict:
         if note:
             body += f"\n\nNote : {note}"
         body += "\n\nCoche l'ask dans bridge/asks.md avec cette réponse, puis applique-la."
-        return {"id": write_inbox({"ask": a["key"], "answer": choice}, body)}
+        # The answer opens (or joins) the ask's own conversation, so the
+        # governor's reply and the follow-up stay on the card.
+        th = str(d.get("thread") or "")
+        if not re.fullmatch(rf"ask-{a['key']}(-\d{{8}}-\d{{6}})?", th):
+            th = f"ask-{a['key']}"
+        return {"id": write_inbox({"ask": a["key"], "answer": choice, "thread": th, "channel": "console"}, body)}
 
     if path == "/api/brief":
         # "Pas assez clair": the next tick's bin/brief re-reads the ask with
@@ -1243,11 +1289,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         c = http.cookies.SimpleCookie(self.headers.get("Cookie", "")).get(COOKIE)
         return bool(c and cookie_ok(c.value))
 
-    def send(self, code: int, body: bytes, ctype="application/json; charset=utf-8", extra=(), referrer="no-referrer"):
+    def send(self, code: int, body: bytes, ctype="application/json; charset=utf-8", extra=(), referrer="no-referrer",
+             cache="no-store"):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", referrer)
         for k, v in extra:
@@ -1344,7 +1391,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             ctype = mimetypes.guess_type(p.name)[0] or "application/octet-stream"
             if ctype.startswith("text/") or p.suffix == ".md":
                 ctype = "text/plain; charset=utf-8"
-            self.send(200, p.read_bytes(), ctype)
+            self.send_file(p, ctype)
         else:
             self.send(404, b"not found", "text/plain")
 
@@ -1356,6 +1403,32 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send(404, b"not found", "text/plain")
             return None
         return p
+
+    def send_file(self, p: Path, ctype: str):
+        """A file the page shows: revalidated by its ETag, so the demo gallery
+        switching back to a capture doesn't download it again, and cut by Range,
+        so a video seeks (one range; anything else gets the whole file)."""
+        st = p.stat()
+        tag = f'"{st.st_mtime_ns:x}-{st.st_size:x}"'
+        head = [("ETag", tag), ("Accept-Ranges", "bytes")]
+        cache = "private, no-cache"
+        if tag in (t.strip() for t in self.headers.get("If-None-Match", "").split(",")):
+            self.send_response(304)
+            for k, v in [*head, ("Cache-Control", cache)]:
+                self.send_header(k, v)
+            self.end_headers()
+            return
+        m = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range", "").strip())
+        if not m or not (m[1] or m[2]):
+            return self.send(200, p.read_bytes(), ctype, extra=head, cache=cache)
+        size = st.st_size
+        start, end = (int(m[1]), min(int(m[2] or size - 1), size - 1)) if m[1] else (max(0, size - int(m[2])), size - 1)
+        if start > end:
+            return self.send(416, b"", ctype, extra=[*head, ("Content-Range", f"bytes */{size}")])
+        with p.open("rb") as f:
+            f.seek(start)
+            body = f.read(end - start + 1)
+        self.send(206, body, ctype, extra=[*head, ("Content-Range", f"bytes {start}-{end}/{size}")], cache=cache)
 
     def stream(self):
         self.send_response(200)

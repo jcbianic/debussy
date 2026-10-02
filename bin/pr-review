@@ -21,4 +21,6 @@ trap 'rm -f "$prompt"' EXIT
     "$GUILDERY_HOME" "$pr" "$INKLYNE_REPO" "$issue" "$branch" "$wt" "$base"
 } > "$prompt"
 
-"$here/guildery" spawn "review-$pr" --cwd "$wt" --prompt-file "$prompt" "$@"
+scope=(--item "pr-$pr" --release "$base" --dept qa)
+[[ $issue =~ ^[0-9]+$ ]] && scope+=(--item "issue-$issue")
+"$here/guildery" spawn "review-$pr" "${scope[@]}" --cwd "$wt" --prompt-file "$prompt" "$@"

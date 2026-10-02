@@ -39,4 +39,5 @@ trap 'rm -f "$prompt"' EXIT
     "$GUILDERY_HOME" "$issue" "$INKLYNE_REPO" "$branch" "$wt" "$release" "$specialist"
 } > "$prompt"
 
-"$here/guildery" spawn "build-$issue" --cwd "$wt" --prompt-file "$prompt" "${spawn_opts[@]}"
+"$here/guildery" spawn "build-$issue" --item "issue-$issue" --release "$release" --dept tech \
+  --cwd "$wt" --prompt-file "$prompt" "${spawn_opts[@]}"

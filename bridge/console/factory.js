@@ -1,13 +1,14 @@
 // Usine (factory) tab: what runs, what waits, and why nothing else moves.
 // Loaded before the page script; uses its globals (S, esc, md, dur, ago, hm,
-// dayhm, usd, opened, prStage, sessionsFor, render) at call time only.
+// dayhm, usd, opened, prStage, sessionsFor, sessionsOn, prKeys, hostOf, itemNum, findPR, findIssue,
+// deptOf, openThread, render) at call time only.
 "use strict";
 
 const WHO = {director: ["toi", "warn"], governor: ["gouverneur", "acc"], builder: ["builder", ""], reviewer: ["relecteur", ""],
   ci: ["CI", "bad"], budget: ["budget", "bad"], external: ["extérieur", ""], guildery: ["en cours", "ok"]};
 const TICK = {paused: ["En pause", "bad"], "hard-stop": ["Quota de la semaine atteint", "bad"], hold: ["Fenêtre de 5 h pleine", "bad"],
   idle: ["Rien à faire pour le gouverneur", ""], busy: ["Gouverneur déjà au travail", "acc"], wake: ["Gouverneur réveillé", "ok"]};
-const transcripts = {};
+const transcripts = {}, trAt = {};
 
 const whoChip = w => { const [l, c] = WHO[w] || [w, ""]; return `<span class="chip ${c}">${esc(l)}</span>`; };
 const isWorker = r => /^(build|review|fix)-/.test(r || "");
@@ -17,7 +18,7 @@ const isWorker = r => /^(build|review|fix)-/.test(r || "");
 // the Director's feedback or verdict still in the governor's queue.
 function prBlock(pr) {
   const [stage, why] = prStage(pr);
-  const runs = sessionsFor([pr.number, ...(pr.issues || [])]);
+  const runs = sessionsFor(prKeys(pr), pr);
   if (runs.length) return {who: "guildery", why};
   const mail = ((S.factory || {}).queues || {}).governor || [];
   if (mail.some(m => m.name.includes(`pr${pr.number}-`))) return {who: "governor", why: "ton retour GitHub attend le gouverneur (dans sa boîte)"};
@@ -80,20 +81,83 @@ function sessionCard(h) {
       ${h.governed ? "" : `<span class="chip warn" title="lancée hors de bin/guildery : ni budget ni registre">hors gouvernance</span>`}
       <span class="small muted">${esc(h.model || "")} · ${h.agent === "omp" ? "omp · " : ""}${h.headless ? "sans tête" : esc(h.entrypoint || "interactive")} · pid ${h.pid} · depuis ${dur(h.started_at)}</span>
       ${quiet ? `<span class="chip bad">silencieuse depuis ${ago(h.active_at).replace("il y a ", "")}</span>` : ""}</div>
+    ${scopeLine(h.scope)}
     <div class="small muted">${esc(h.cwd.replace(/^.*\/Projets\//, ""))}</div>
     ${last ? `<div class="small" style="margin-top:.3rem">${last.kind === "tool" ? "🔧" : last.kind === "error" ? "⚠️" : last.kind === "say" ? "💬" : "↩"} ${esc(last.text)} <span class="muted">${ago(h.active_at)}</span></div>` : ""}
     <div class="acts" style="margin-top:.4rem">${h.session_id ? `<button class="small ${opened[k] ? "sel" : ""}" onclick="toggleTranscript('${esc(h.session_id)}')">${opened[k] ? "masquer" : "voir le fil"}</button>
       <code class="small" style="user-select:all" title="${h.agent === "omp" ? "reprendre dans un terminal (la même session, pas une copie)" : "reprendre dans un terminal (une copie : --resume fork la session)"}">${esc(h.resume)}</code>` : `<span class="small muted">sans fichier de session</span>`}</div>
-    ${opened[k] ? `<div class="small" style="max-height:24rem;overflow:auto;margin-top:.4rem">${tr == null ? "chargement…" : tr.length ? tr.map(e =>
-      `<div class="ev"><span class="muted">${hm(e.at)}</span><span class="k">${{tool: "🔧", error: "⚠️", say: "💬", result: "↩", prompt: "👤"}[e.kind] || "·"}</span><span class="d">${esc(e.text)}</span></div>`).join("") : "Pas de fil."}</div>` : ""}
+    ${transcriptBlock(h.session_id)}
   </div>`;
+}
+function transcriptBlock(id) {
+  if (!opened["tr-" + id]) return "";
+  const tr = transcripts[id];
+  return `<div class="small" style="max-height:24rem;overflow:auto;margin-top:.4rem">${tr == null ? "chargement…" : tr.length ? tr.map(e =>
+      `<div class="ev"><span class="muted">${hm(e.at)}</span><span class="k">${STEP[e.kind] || "·"}</span><span class="d">${esc(e.text)}</span></div>`).join("") : "Pas de fil."}</div>`;
+}
+function fetchTranscript(id) {
+  fetch("/api/session?id=" + encodeURIComponent(id)).then(r => r.ok ? r.json() : [])
+    .then(j => { transcripts[id] = j; render(); }).catch(() => { transcripts[id] = []; render(); });
 }
 function toggleTranscript(id) {
   const k = "tr-" + id;
   opened[k] = !opened[k];
-  if (opened[k]) fetch("/api/session?id=" + encodeURIComponent(id)).then(r => r.ok ? r.json() : [])
-    .then(j => { transcripts[id] = j; render(); }).catch(() => { transcripts[id] = []; render(); });
+  if (opened[k]) fetchTranscript(id);
   render();
+}
+// An open thread follows its session: refetched when its transcript moved
+// (each push carries the live sessions' last activity).
+function refreshTranscripts() {
+  for (const k in opened) {
+    if (!k.startsWith("tr-") || !opened[k]) continue;
+    const id = k.slice(3), h = hostOf(id);
+    if (h && h.active_at && h.active_at !== trAt[id]) { if (trAt[id] !== undefined) fetchTranscript(id); trAt[id] = h.active_at; }
+  }
+}
+
+// What a session works for, from the ledger: the item (opens its card), the
+// release, the department.
+function itemLabel(k) {
+  const n = itemNum(k);
+  if (n) { const [p] = findPR(+n), [i] = p ? [null] : findIssue(+n), x = p || i;
+    return [p ? "PR #" + n : "#" + n, x && x.title, p ? "pr-" + n : "issue-" + n]; }
+  const [kind, ref] = [k.split("-")[0], k.slice(k.indexOf("-") + 1)];
+  const pre = {release: "Release ", ask: "Décision ", proposal: "Proposition "}[kind];
+  return [pre ? pre + ref : k, "", k];
+}
+function openItem(k) {
+  const [label, , key] = itemLabel(k);
+  openThread({id: key, to: key.startsWith("proposal-") ? "ops" : "governor", title: label});
+}
+function scopeLine(sc) {
+  sc = sc || {};
+  const items = (sc.items || []).map(k => { const [label, title] = itemLabel(k);
+    return `<a class="chip vio" href="#" title="${esc(title || "")}" onclick="event.preventDefault();openItem('${esc(k)}')">${esc(label)}</a>${title ? ` <span class="small">${esc(title.slice(0, 70))}</span>` : ""}`; });
+  const d = sc.dept && deptOf(sc.dept);
+  if (!items.length && !d && !sc.release) return "";
+  return `<div style="margin-top:.3rem;display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center">
+    ${items.join(" ")}
+    ${sc.release ? `<span class="chip">${esc(sc.release)}</span>` : ""}${d ? `<span class="chip">${esc(d.name)}</span>` : sc.dept ? `<span class="chip">${esc(sc.dept)}</span>` : ""}</div>`;
+}
+
+// A card's drawer: its sessions, live (whole card, thread on demand) then the
+// finished ones the ledger keeps for it.
+const ledgerKey = k => { const n = itemNum(k) || (/^\d+$/.test(String(k)) ? String(k) : null); return n ? "#" + n : String(k); };
+function itemSessions(keys, pr) {
+  const live = sessionsOn(keys, S.running, pr);
+  const seen = new Set(live.map(s => s.id));
+  const past = sessionsOn(keys, keys.flatMap(k => (S.ledger || {})[ledgerKey(k)] || []), pr).filter(s => !seen.has(s.id) && seen.add(s.id))
+    .sort((a, b) => (b.started_at || "").localeCompare(a.started_at || ""));
+  if (!live.length && !past.length) return "";
+  const st = {done: "ok", failed: "bad", lost: "bad", stopped: "warn"};
+  return `<div style="margin:.8rem 0"><b class="small">Sessions</b>
+    ${live.map(s => { const h = hostOf(s.id); return h ? sessionCard(h)
+      : `<div class="small"><span class="chip acc"><span class="dot live"></span>${esc(s.role)}</span> démarre… ${dur(s.started_at)}</div>`; }).join("")}
+    ${past.length ? `<table class="list">${past.map(s => `<tr><td class="small" style="white-space:nowrap">${dayhm(s.started_at)}</td>
+      <td class="small"><b>${esc(s.thread ? "conversation" : s.role)}</b> · ${esc(s.model || "")}${s.ended_at ? ` · ${esc(dur(s.started_at, s.ended_at))}` : ""}${s.cost_usd ? ` · ${usd(s.cost_usd)}` : ""}</td>
+      <td><span class="chip ${st[s.status] || ""}">${esc(s.status)}</span></td>
+      <td><button class="small ${opened["tr-" + s.id] ? "sel" : ""}" onclick="toggleTranscript('${esc(s.id)}')">${opened["tr-" + s.id] ? "masquer" : "fil"}</button></td></tr>
+      ${opened["tr-" + s.id] ? `<tr><td colspan="4">${transcriptBlock(s.id)}</td></tr>` : ""}`).join("")}</table>` : ""}</div>`;
 }
 
 function queuePanel() {

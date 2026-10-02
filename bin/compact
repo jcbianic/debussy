@@ -79,7 +79,7 @@ esac
 
 allow_args=(); for r in "${allow[@]}"; do allow_args+=(--allow "$r"); done
 # --force: a few dollars of reflection a day is part of the budget, not optional.
-id=$("$here/guildery" spawn "compact-$mode" --force --model "$model" --budget "$budget" \
+id=$("$here/guildery" spawn "compact-$mode" --dept ops --force --model "$model" --budget "$budget" \
   "${allow_args[@]}" --prompt-file "$prompt")
 echo "$(date -Iseconds) compact $mode $day → $out (session $id)" >> "$LOGS/compact.log"
 echo "$id"

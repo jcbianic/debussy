@@ -236,12 +236,29 @@ if [ -n "$slot" ] && [ "$(cat "$drive_dir/digest.last" 2>/dev/null)" != "$slot" 
     snapshot_body; } > "$MAILBOXES/governor/$(date -u +%Y%m%dT%H%M%S)-digest.md"
 fi
 last_drive=$(stat -c %Y "$drive_dir/drive.last" 2>/dev/null || echo 0)
+# A drive on an unchanged pipeline only wakes the governor to write "nothing
+# changed" (2026-09-30/10-01: ~10 such wakes a day). The hash leaves out the
+# snapshot's first line (clock, workers, quota) and adds the open issues on
+# release milestones; an unchanged pipeline still gets a drive every 4 h.
+# Burn mode and a console wake (its drive mail waiting) skip the check.
 if [ "$rc" = 0 ] && [ "$workers" -lt "$DRIVE_MAX_WORKERS" ] &&
    [ $(( $(date +%s) - last_drive )) -ge $(( DRIVE_EVERY_MIN * 60 )) ]; then
-  touch "$drive_dir/drive.last"
-  { printf 'from: drive\n\nBudget is on pace and the pipeline has room: put work in flight (governor.md § Drive).\n\n'
-    snapshot_body; } > "$MAILBOXES/governor/$(date -u +%Y%m%dT%H%M%S)-drive.md"
-  drive_note="drive mail sent"
+  drive_body=$(snapshot_body)
+  drive_hash=$({ tail -n +2 <<<"$drive_body"
+    gh issue list -R "$INKLYNE_REPO" --state open --limit 200 --json number,milestone \
+      --jq '[.[] | select(.milestone != null) | .number] | sort | map(tostring) | join(" ")' 2>/dev/null || echo "(gh unavailable)"
+  } | sha256sum | cut -d' ' -f1)
+  if [ "${BUDGET_MODE:-}" != burn ] &&
+     ! grep -qs 'asked for a wake from the console' "$MAILBOXES/governor/"*-drive.md &&
+     [ "$drive_hash" = "$(cat "$drive_dir/drive.hash" 2>/dev/null)" ] &&
+     [ $(( $(date +%s) - last_drive )) -lt $(( 4 * 3600 )) ]; then
+    drive_note="no drive wake: nothing changed since $(TZ=Europe/Paris date -d "@$last_drive" +%H:%M)"
+  else
+    touch "$drive_dir/drive.last"; echo "$drive_hash" > "$drive_dir/drive.hash"
+    { printf 'from: drive\n\nBudget is on pace and the pipeline has room: put work in flight (governor.md § Drive).\n\n'
+      printf '%s\n' "$drive_body"; } > "$MAILBOXES/governor/$(date -u +%Y%m%dT%H%M%S)-drive.md"
+    drive_note="drive mail sent"
+  fi
 elif [ "$rc" != 0 ]; then drive_note="no drive wake: $([ "$rc" = 1 ] && echo "ahead of weekly pace" || echo "quota unknown (usage rc=$rc)")"
 elif [ "$workers" -ge "$DRIVE_MAX_WORKERS" ]; then drive_note="no drive wake: $workers/$DRIVE_MAX_WORKERS workers, cap reached"
 else drive_note="no drive wake: next one $(TZ=Europe/Paris date -d "@$(( last_drive + DRIVE_EVERY_MIN * 60 ))" +%H:%M) Paris (every $DRIVE_EVERY_MIN min)"
@@ -280,6 +297,6 @@ prompt="$RUNTIME/governor.prompt.md"
   "$here/conversation" --pending
 } > "$prompt"
 pending > "$snapshot"
-id=$("$G" spawn governor --force --model "$model" ${effort:+--effort "$effort"} "${allow_args[@]}" --prompt-file "$prompt")
+id=$("$G" spawn governor --dept governor --force --model "$model" ${effort:+--effort "$effort"} "${allow_args[@]}" --prompt-file "$prompt")
 log "wake governor $id ($reason) model=$model ($pace)"
 drive_state wake "governor woken ($reason, model $model)" "$drive_note"

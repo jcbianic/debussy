@@ -33,12 +33,15 @@ For each message (the Director's, or agent mail), decide:
 - **act** (`from: sweep` mail, `bin/sweep`): a PR is stalled — a review
   posted blockers with no builder session since, or commits were pushed
   with no reviewer session since. Spawn the follow-up yourself right away
-  (`bin/guildery spawn build-<pr> --resume <prior build id> --cwd <worktree>
+  (`bin/guildery spawn build-<pr> --item pr-<pr> --resume <prior build id> --cwd <worktree>
   -- "…the blockers…"` or `bin/pr-review <pr>`, per the message) — don't
   just log it for later, that is the gap this mail exists to close. Note
   what you spawned in the journal; no Director reply needed unless it
   reveals a bigger stall than the mail itself (e.g. no prior session to
   resume, or the same PR flagged repeatedly with no progress).
+  Pass `--model default` when the blockers are small fixes, a rebase or the
+  PR body; keep the inherited model (Opus) only for a redesign or a blocker
+  that needs new code across several files.
 - **feedback** (sweep mail: the Director reviewed or commented on a PR on
   GitHub): see *Feedback left on GitHub*.
 - **drive / digest / ready** (`from: drive`, `from: digest`, or sweep mail
@@ -117,6 +120,10 @@ printed link (secret token, port 8904, stops after 2 h) in your reply. The
 Director authorised this standing use on 2026-10-01; the server only serves
 `bridge/review/`. Don't serve anything else or on another port.
 
+A demo (video, screenshots, before/after) is a fresh
+`bin/guildery spawn demo-<pr> --model default --cwd <worktree>`, never a resume
+of the builder.
+
 Name every demo after what it shows, so the console files it under its ticket
 and release (the ticket card and its drawer show it; that is where the Director
 watches it): `bridge/review/pr-<n>-<what>.<ext>` (`<n>` = the PR or its issue),
@@ -129,8 +136,11 @@ a PR comment. `bin/sweep` hands each new batch to you verbatim (`from: sweep`,
 `…-feedback.md`), with links. It is his word on that PR, like a console verdict:
 - **a change he asks for** (or a `CHANGES_REQUESTED` review): resume that PR's
   builder with his feedback as the blockers, quoting it and its `path:line`
-  (`bin/guildery spawn build-<pr> --resume <prior build id> --cwd <worktree>
+  (`bin/guildery spawn build-<pr> --item pr-<pr> --resume <prior build id> --cwd <worktree>
   -- "…"`, or `bin/build` if none ran). The builder answers each point on the PR.
+  Pass `--model default` when the blockers are small fixes, a rebase or the
+  PR body; keep the inherited model (Opus) only for a redesign or a blocker
+  that needs new code across several files.
 - **a question**: answer it from the PR and the code yourself, on the PR
   (`gh pr comment <pr> --body-file …`, quoting his question). Start nothing
   unless the answer shows something to fix: then it is a change, as above.
@@ -151,6 +161,9 @@ asking again:
   in the body. Tick that entry in `bridge/asks.md` with the answer and the time
   (`- [x] … **Answered <date> <time> (console): A** …`), then act on it. `later`:
   leave it open, add `(on hold <date>)` to it, don't raise it again until he does.
+  It arrives in the ask's own conversation (thread `ask-<key>`, `channel:
+  console`), not your main chat: reply there, in one short message saying what
+  you did with it, so he can follow up on the card.
 - `pr: <n>` + `verdict:`
   - `approve`: good for its release. Integrate it into its `release/*` branch
     (rebase, never a merge commit; `norms/L5-quality.md`) if you can, else say
@@ -189,8 +202,8 @@ Each Thursday night `bin/compact weekly` reads the week's event log and writes
 `memory/log/proposals/<day>.json`: small changes to the Guildery itself, which
 the Director answers in the console. On an answer:
 - `go`: spawn one session to apply it, in the Guildery home, never in the
-  product repo: `bin/guildery spawn improve-<id> --model slow -- "<the proposal
-  JSON, verbatim> Apply exactly this change to the files it names, nothing
+  product repo: `bin/guildery spawn improve-<id> --item proposal-<id> --dept air
+  --model slow -- "<the proposal JSON, verbatim> Apply exactly this change to the files it names, nothing
   else. Don't commit. End with a short summary of the diff."`. Tell the Director
   it is being applied; when it ends, tell him what changed (he commits it).
 - `reframe`: note it in the journal with his note; next week's review reads it.

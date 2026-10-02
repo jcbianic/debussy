@@ -9,7 +9,7 @@ Implements ADR 0009. Everything is bash + `claude -p`. State lives in
 |---|---|
 | `guildery.conf` | paths, AIR model roles (`scout`→haiku, `default`→sonnet, `slow`→opus), permission mode, budgets |
 | `bin/tick` | 15-min heartbeat. Bash gate, zero tokens when idle (see below) |
-| `bin/guildery` | control plane: `ps`, `spawn`, `stop`, `logs`, `send`, `reconcile` |
+| `bin/guildery` | control plane: `ps`, `spawn`, `stop`, `logs`, `send`, `reconcile`. Each spawn records the session's **scope** in `runtime/sessions/<id>.json`, the ledger the console reads: `items` (`pr-<n>`, `issue-<n>`, `release-<v>`, `ask-<key>`, `proposal-<id>`; from `--item`, and a `--thread`'s subject), `release` (`--release`), `dept` (`--dept`, a roster id); `--resume` inherits and adds. `bin/build`, `bin/pr-review`, `bin/converse`, `bin/brief`, `bin/tick` and `bin/compact` declare theirs; the console guesses one from the role for older records |
 | `bin/usage` | real subscription quota (weekly + 5-hour) and the weekly pace check |
 | `bin/notify` | posts to `#guildery` as the responder's bot (threaded via `reply_to:` frontmatter), notifying the Director: a reply mentions him, any other post starts with `@Director` (`ping: false` opts out); webhook fallback, then log only |
 | `bin/conversation` | conversations from `bridge/`, oldest first: `--thread <id> [N]`, `--thread <id> --since <epoch>` (what a resumed turn missed), `--current <subject>`, `--pending` (governor mail); bare = the governor's current chat |
@@ -167,10 +167,20 @@ PBKDF2 in `runtime/console.auth`); a signed cookie then keeps the device in for
 the LAN, add `-L 8905:localhost:8905` to the `bin/stack tunnel` command.
 It is a **view on the files**, never a second source of truth (Mauricio's rule):
 - **Releases** (default): each open `release/*` branch as a pipeline — milestone
-  issues without a PR, building (a `build-<n>` session runs, or draft), Guildery
+  issues without a PR, building (a `build-<n>` session runs, or draft; an issue
+  whose builder runs before its PR exists sits here too), Guildery
   review (no review yet, or commits since the last one), fixes (last review
   "needs fixes"), **for the Director** (review ready, nothing pushed since),
-  integrated (merged into the release). Live stack, PR to `main`, and the asks
+  integrated (merged into the release). A card lists every session running on
+  it (from the ledger: its number, or one of its issues), each with its last
+  step, and a pulsing dot on its discussion button while a turn of one of its
+  conversations (`pr-<n>`, `issue-<n>`) runs; only worker sessions
+  (`build-`, `review-`, `fix-`) move the card. An umbrella issue shared by
+  several PRs counts for a PR only from that PR's worktree. The card's drawer
+  (also for a release, an ask, a proposal) pins "N sessions en cours" in its
+  header and shows its live sessions whole, before the demos, with
+  the thread following as it goes, then its last 20 finished ones, each thread
+  on demand. Live stack, PR to `main`, and the asks
   that mention the release or one of its numbers. GitHub is read every 2 min
   (one GraphQL call for open PRs).
 - **Usine** (`bin/lib/factory.py`, `bridge/console/factory.js`): why nothing
@@ -178,7 +188,9 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   registry `~/.claude/sessions/<pid>.json`, and every live omp process (no
   registry: found in `/proc`, its transcript is the session file it holds open
   under `~/.omp/agent/sessions/`); one not in `runtime/sessions/` is
-  marked *hors gouvernance* (no budget, no registry). Each one shows its last
+  marked *hors gouvernance* (no budget, no registry). A Guildery one shows its
+  scope: the item it works on (opens the card's drawer), its release and
+  department. Each one shows its last
   step from its transcript (`~/.claude/projects/*/<id>.jsonl` or
   `~/.omp/agent/sessions/*/*_<id>.jsonl`), the full thread on demand
   (`/api/session?id=`), its `claude --resume` / `omp --resume` line, a pulsing
@@ -194,12 +206,20 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
 - **Décisions**: open asks, each shown as the reader's card (title, why now,
   situation, each option's effect, recommendation, links; the raw ask folded
   below), its options as buttons, plus « Pas assez clair » to have it redone.
+  An answer goes into the ask's own conversation (`ask-<key>`, console only):
+  the drawer opens on it, the governor replies there, and the 💬 stays on the
+  card once answered and in « Dernières asks fermées » once ticked.
 - **Améliorations**: weekly improvement proposals (Go / Pas maintenant /
   Recadrer / Fermer).
 - **Conversation**: the governor's main chat, the same as Discord (see below).
 - **Activité**: running and recent sessions with cost, the event log, tick.log.
 - **Journal**: weekly retros, nightly reviews, the governor's journal.
-- **Démos**: `bridge/review/` served in place (no temporary link needed).
+- **Démos**: `bridge/review/` served in place (no temporary link needed). A
+  click on a capture or video (here or in a card's drawer) opens the gallery
+  over the demos around it: ←/→ or the strip switch, « Côte à côte » shows A
+  beside B (scroll in sync at 100 %, « ▶ A et B » starts two videos together),
+  « Superposer » wipes capture B over A. Files are served with an ETag and
+  byte ranges, so switching back costs nothing and videos seek.
 - **Départements → roadmap**: a head claims an inklyne issue with
   `gh issue edit N -R jcbianic/inklyne --add-label dept:<id>,roadmap`; its page
   lists it as à venir / en cours / livré (rules: `departments/README.md` § *Roadmap claims*).
