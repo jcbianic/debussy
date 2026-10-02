@@ -10,9 +10,9 @@ Once every PR is integrated, the **review** (bin/release-review):
 product direction, implementation, technical debt, refactoring. Before
 shipping, the **mise au carré** (bin/straighten): the branch rebased on main,
 issues and PRs tagged, the PR to main ready and up to date. Once merged into
-main and deployed, the **post-mortem** (bin/postmortem): the Director archives
-the release, which leaves the Releases board for the Archives, and a session
-writes how it went.
+main, the **post-mortem** (bin/postmortem): the console archives the release
+on its own, which leaves the Releases board for its Archives view, and a
+session writes how it went.
 
 Each step is a session the Director asks for from the console: a request file
 bridge/<step dir>/<x.y.z>.request (his note), the step's document

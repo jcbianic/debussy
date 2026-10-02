@@ -225,7 +225,8 @@ fi
 #     questions; bin/build refuses a release until it passes), its review once
 #     every PR is integrated (bin/release-review), its mise au carré before
 #     shipping (bin/straighten: rebase on main, tags, the PR to main), its
-#     post-mortem once he archives it, merged and deployed (bin/postmortem).
+#     post-mortem once merged into main (bin/postmortem; the console archives
+#     the release at the merge and asks for it).
 #     Before the drive, so a freed slot goes to what he asked for first.
 "$here/grill" scan >>"$LOGS/tick.log" 2>&1 || log "grill scan failed rc=$?"
 "$here/release-review" scan >>"$LOGS/tick.log" 2>&1 || log "release-review scan failed rc=$?"

@@ -1,8 +1,8 @@
 You are writing the **post-mortem** of ONE release of The Guildery. It is
-merged into `main` and deployed; the Director archived it (Director,
-2026-10-02: "archive them, and for that produce a form of post-mortem on how
-the release went"). The release has left the Releases board; your document is
-what the Archives tab shows of it, and what the next releases learn from.
+merged into `main`, which archived it (Director, 2026-10-02: "produce a form
+of post-mortem on how the release went"; 2026-10-03: it starts on its own at
+the merge). The release has left the Releases board; your document is what
+its Archives view shows of it, and what the next releases learn from.
 
 You look back; you don't act. Blameless: name what happened and why, never
 who to blame. A builder session, a reviewer, the governor, a norm, a script

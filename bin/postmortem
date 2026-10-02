@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
-"""postmortem — how a release went, once merged into main and deployed
-(Director 2026-10-02): what it delivered against its plan, what went well,
+"""postmortem — how a release went, once merged into main (Director
+2026-10-02, 2026-10-03): what it delivered against its plan, what went well,
 what went wrong and why, what to change for the next one.
 
-  postmortem scan      each tick: start a post-mortem the Director asked for
+  postmortem scan      each tick: start a requested post-mortem
   postmortem <x.y.z>   start one now
 
-The console's « Archiver » parks the release: bridge/archives/<x.y.z>.release.json
+At its merge into main the console archives the release on its own (bin/console
+archive, at the GitHub read that sees the merge): bridge/archives/<x.y.z>.release.json
 (the release as the board last showed it, the sessions that worked on it) takes
-it off the Releases tab and into the Archives tab, and <x.y.z>.request (his
-note) asks for the post-mortem. A session (operating/prompts/postmortem.md, role
-postmortem-<x.y.z>, AIOps) reads that record, the release's steps and their
-conversations, and writes bridge/archives/<x.y.z>.json. No worktree: the
-release branch is gone once merged; the session reads main and GitHub.
+it off the Releases board into its Archives view, and <x.y.z>.request asks for
+the post-mortem (the Director's note when he asks for a new one). A session
+(operating/prompts/postmortem.md, role postmortem-<x.y.z>, AIOps) reads that
+record, the release's steps and their conversations, and writes
+bridge/archives/<x.y.z>.json. No worktree: the release branch is gone once
+merged; the session reads main and GitHub.
 """
 import json
 import sys
@@ -46,7 +48,7 @@ def start(version: str) -> str:
              f"`git -C {C['INKLYNE_DIR']} …` (fetch is fine, nothing else that writes)",
              f"- Release: `{version}`, merged into main by #{m.get('number', '?')} on {m.get('merged', '?')}, "
              f"merge commit `{m.get('commit', '?')}`; milestone `{(rel.get('milestone') or {}).get('title', 'none')}`",
-             f"- Archived by the Director on {rel.get('archived_at', '?')}",
+             f"- Archived at its merge on {rel.get('archived_at', '?')}",
              f"- Write `{RS.ARCHIVES}/{version}.json`"]
     if note:
         lines += ["\n## What the Director asks you to look at\n", note]

@@ -135,10 +135,12 @@ channel plugin). State lives in
    state labels, brings the PR to `main` up to date (notes, `Closes #N`, ready
    once the review has no standing blocker), never merges, and writes
    `bridge/straighten/<x.y.z>.json` (done, left and for whom).
-   5h. `bin/postmortem scan` (Director 2026-10-02): a release he archived
-   (`bridge/archives/<x.y.z>.release.json`, written by the console: the
-   release as the board last showed it and the sessions recorded on it) with
-   a post-mortem request (`<x.y.z>.request`, his note) gets a post-mortem
+   5h. `bin/postmortem scan` (Director 2026-10-02, automatic since
+   2026-10-03): a release merged into `main` is archived by the console at the
+   GitHub read that sees the merge (`archive` in `refresh_gh`, which wakes the
+   tick): `bridge/archives/<x.y.z>.release.json` (the release as the board
+   last showed it and the sessions recorded on it) and a post-mortem request
+   (`<x.y.z>.request`; his note when he asks for a new one). It gets a post-mortem
    session (`postmortem-<x.y.z>`, opus, $3, `--force`, dept ops,
    `operating/prompts/postmortem.md`, one per tick, no worktree: the branch
    is gone) that reads the record, the grill, review and mise au carré with
@@ -254,8 +256,8 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   passé), *Construction* (the pipeline above; integrated PRs, issues blocked
   by the grill), *Revue* (à lancer once integrated, verdict, standing
   blockers, « la branche a bougé »), *Mise au carré* (N points à reprendre,
-  en ordre), *Livraison* (N points avant le merge, à toi de merger, mergée ·
-  à archiver). The release's drawer shows every
+  en ordre), *Livraison* (N points avant le merge, à toi de merger). The
+  release's drawer shows every
   session running for it, whatever the step. Grill, review and mise au carré
   sessions are chantiers: a request waits for a free slot (the chip says so).
 - **Cadrage** (step 1): the milestone's issues by priority, with department,
@@ -319,17 +321,15 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   Merger » is live only when all are green: `/api/ship/merge` reads GitHub
   again, re-checks, then `gh pr merge --merge --match-head-commit <head he
   saw>` (a merge commit, never squash) and leaves the trace in the release's
-  conversation. A merged release stays on the page (from its merged PR:
-  GitHub deletes the branch), with whether its images `v<x.y.z>`
-  (`inklyne-backend`, `-frontend`, `-mcp`) are on GHCR (pushed by `make
-  deploy`; reading GHCR needs `gh auth refresh -h github.com -s
-  read:packages` once, without it the tab says they are unreadable), until he
-  archives it: « Archiver avec un post-mortem » (optional note, `/api/archive`,
-  merged releases only) writes `bridge/archives/<x.y.z>.release.json` and
-  `.request`; `fetch_releases` skips an archived version from then on.
-- **Archives** (tab, `#archives/<x.y.z>`): the archived releases, newest
-  first, each from its record (merge PR, milestone, summary, priority, PRs and
-  issues, sessions recorded on it and their cost) with its post-mortem
+  conversation, then reads GitHub again. At that read (or the next one, for a
+  merge made on GitHub), `refresh_gh` archives every release merged into
+  `main` (`archive`: the record `bridge/archives/<x.y.z>.release.json`, then
+  `.request` for `bin/postmortem`, then a tick wake) and keeps it off the
+  board; `fetch_releases` skips an archived version from then on.
+- **Archives** (*Releases › Archives*, the second view under the Releases tab,
+  `#releases/archives[/<x.y.z>]`): the archived releases, newest first, each
+  from its record (merge PR, milestone, summary, priority, PRs and issues,
+  sessions recorded on it and their cost) with its post-mortem
   (`bin/postmortem`: verdict, summary, delivery, what went well, what went
   wrong with cause and evidence, lessons with owner and target, follow-ups,
   timeline, numbers, gaps, sources). « Lancer » / « Réécrire le

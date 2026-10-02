@@ -484,7 +484,7 @@ header.tworow nav.tabs button{min-height:44px}
 <script src="/selfimprove.js"></script>
 <script>
 "use strict";
-const TABS = [["releases","Releases"],["archives","Archives"],["factory","Usine"],["decisions","Décisions"],["self","Auto-amélioration"],["departments","Départements"],["chat","Conversation"],["demos","Démos"]];
+const TABS = [["releases","Releases"],["factory","Usine"],["decisions","Décisions"],["self","Auto-amélioration"],["departments","Départements"],["chat","Conversation"],["demos","Démos"]];
 const STAGES = [
   ["todo","À construire","Issues du milestone sans PR"],
   ["building","En construction","Builder en cours ou brouillon"],
@@ -659,7 +659,7 @@ function renderBar() {
   const c = counts(), tabs = document.getElementById("tabs");
   morph(tabs, TABS.map(([k, l]) => {
     const on = tab === k || (k === "departments" && tab.startsWith("dept/")) || (k === "demos" && tab.startsWith("demos/")) || (k === "releases" && tab.startsWith("releases/"))
-      || (k === "self" && tab.startsWith("self/")) || (k === "archives" && tab.startsWith("archives/"));
+      || (k === "self" && tab.startsWith("self/"));
     return `<button class="${on ? "on" : ""}" ${on ? 'aria-current="page"' : ""} onclick="go('${k}')">${l}${c[k] ? `<span class="n">${c[k]}</span>` : ""}</button>`;
   }).join(""));
   hdr.classList.remove("tworow");   // one row while the tabs fit beside the summary
@@ -807,14 +807,25 @@ function issueLine(rel) {
     + (lost ? ` <a class="chip bad" href="#releases/${esc(rel.version)}/straight" title="la PR vers main ne les clôt pas : voir Mise au carré">${pl(lost, "issue")} ne se fermer${lost > 1 ? "ont" : "a"} pas au merge</a>` : "");
 }
 let relScrolled = "";   // the deep link (#releases/<x.y.z>/<step>) already scrolled to
+// Two views under the tab: the releases in progress, and the archives
+// (#releases/archives[/<x.y.z>]): the releases merged into main, each with
+// its post-mortem.
+function relViews(on) {
+  const A = S.archives || [], run = A.filter(a => postmortemRun(a.version) || a.requested != null).length;
+  const hint = {open: S.releases ? `${S.releases.length} en cours` : "lecture de GitHub…",
+    archives: run ? `${A.length} · ${run} post-mortem en cours` : `${A.length} mergée${A.length > 1 ? "s" : ""} dans main`};
+  return `<nav class="steps selftabs" role="tablist" aria-label="Releases">${[["open", "En cours", "releases"], ["archives", "Archives", "releases/archives"]].map(([k, l, h]) =>
+    `<button role="tab" aria-selected="${on === k}" class="step ${on === k ? "on" : ""}" onclick="go('${h}')"><b>${l}</b><span>${esc(hint[k])}</span></button>`).join("")}</nav>`;
+}
 function renderReleases(arg) {
-  if (!S.releases) return `<div class="panel" style="padding:1rem">${S.gh_error ? `<div class="banner bad">GitHub : ${esc(S.gh_error)}</div>` : "Lecture de GitHub…"}</div>`;
+  if (arg === "archives" || (arg || "").startsWith("archives/")) return relViews("archives") + renderArchives(arg.slice(9));
+  if (!S.releases) return relViews("open") + `<div class="panel" style="padding:1rem">${S.gh_error ? `<div class="banner bad">GitHub : ${esc(S.gh_error)}</div>` : "Lecture de GitHub…"}</div>`;
   if (arg) {
     const [v, k] = arg.split("/");
     if (REL_STEPS.some(([x]) => x === k) && relTab[v] !== k) { relTab[v] = k; store("relTab", relTab); }
     if (relScrolled !== arg) { relScrolled = arg; setTimeout(() => { const el = document.getElementById("rel-" + v); el && el.scrollIntoView({block: "start"}); }); }
   }
-  const head = `<div class="reltools"><span class="small muted">GitHub lu ${dayhm(S.gh_at)}</span>
+  const head = relViews("open") + `<div class="reltools"><span class="small muted">GitHub lu ${dayhm(S.gh_at)}</span>
       <button class="small" ${busy.refresh ? "disabled" : ""} onclick="send('refresh','/api/refresh',{})">${ico("refresh")} ${busy.refresh ? "Lecture…" : "Rafraîchir"}</button></div>`
     + (S.gh_error ? `<div class="banner warn">GitHub ne répond pas (${esc(S.gh_error)}). Données du ${dayhm(S.gh_at)}.</div>` : "");
   if (!S.releases.length) return head + `<div class="panel" style="padding:1rem" class="empty">Aucune branche release ouverte.</div>`;
@@ -831,8 +842,7 @@ function renderReleases(arg) {
     const stackChip = stack ? `<span class="chip ${stack.status === "up" ? "ok" : stack.status === "building" ? "warn" : "bad"}" title="${esc(stack.detail)}"><span class="dot ${stack.status === "building" ? "live" : ""}"></span>stack ${esc(stack.status)} · ${dayhm(stack.at)}</span>
       ${S.portal && (stack.status === "up" || stack.deployed) ? `<a href="${esc(S.portal)}" target="_blank">tester →</a>` : ""}` : `<span class="chip">pas de stack</span>`;
     const current = rel.branch === S.release_branch ? `<span class="chip vio" title="RELEASE_BRANCH de guildery.conf : la base par défaut de bin/build">en construction par défaut</span>` : "";
-    const ship = rel.merged_main ? `<a class="chip warn" href="#releases/${esc(rel.version)}/ship">mergée · à archiver</a>`
-      : rel.to_main ? `<a class="chip acc" href="${esc(rel.to_main.url)}" target="_blank">PR vers main #${rel.to_main.number}</a>`
+    const ship = rel.to_main ? `<a class="chip acc" href="${esc(rel.to_main.url)}" target="_blank">PR vers main #${rel.to_main.number}</a>`
       : shipped ? `<span class="chip ok">complète : à toi de merger ${esc(rel.branch)} → main</span>` : "";
     const shut = collapsed[rel.branch] ?? false;
     const forYou = cols.ready.filter(p => !S.verdicts[p.number]).length;
@@ -964,7 +974,7 @@ function stepStates(rel) {
   const straight = straightRun(v) ? ["cur", "en cours"] : X.requested != null ? ["cur", "demandée"]
     : !X.open ? ["ok", "en ordre"] : [X.level === "bad" ? "bad" : "cur", `${pl(X.open, "point")} à reprendre`];
   const tm = rel.to_main, Sh = rel.ship || {}, open = (Sh.checks || []).filter(c => c.level !== "ok");
-  const ship = rel.merged_main ? ["cur", "mergée · à archiver"] : Sh.ready ? ["ok", "tout est vert : à toi de merger"]
+  const ship = Sh.ready ? ["ok", "tout est vert : à toi de merger"]
     : !tm ? ["todo", R.integrated ? "pas de PR vers main" : "plus tard"]
     : [open.some(c => c.level === "bad") ? "bad" : "cur", `${pl(open.length, "point")} avant le merge`];
   return {scope, grill, build, review, straight, ship};
@@ -1285,10 +1295,10 @@ function askStraighten(v) {
 // condition bin/console ship_view checks (the earlier steps, the PR to main, the
 // ledger line on a green `make ci`, the release notes), and the merge button,
 // live only when all are green (the server checks again). Merged, the release
-// waits for its images on GHCR (`make deploy`), then for his archive: it leaves
-// the board for the Archives tab and bin/postmortem writes how it went.
+// leaves the board for Releases › Archives on its own and bin/postmortem writes
+// how it went.
 function shipBody(rel) {
-  const v = rel.version, tm = rel.to_main, Sh = rel.ship || {}, M = rel.merged_main, k = "merge-" + v;
+  const v = rel.version, tm = rel.to_main, Sh = rel.ship || {}, k = "merge-" + v;
   const stack = (S.stacks || []).find(s => s.branch === rel.branch);
   const txt = s => linkify(s, S.repo).replace(/`([^`]+)`/g, "<code>$1</code>");
   const left = Sh.notes_left || [];
@@ -1297,13 +1307,8 @@ function shipBody(rel) {
       <button class="small" style="margin-top:.3rem" ${busy["notes-" + v] ? "disabled" : ""} onclick="notesOk('${esc(v)}')">Les notes couvrent ${left.length > 1 ? "ces changements" : "ce changement"}</button></div>` : "";
   const row = c => `<div class="ck ${c.level === "ok" ? "ok" : c.level === "bad" ? "bad" : "warn"}"><span class="ic">${CK_ICON[c.level] || "!"}</span><span>${c.step
       ? `<a href="#" onclick="event.preventDefault();pickStep('${esc(v)}','${esc(c.step)}')">${esc(c.label)}</a>` : txt(c.label)}${c.detail
-      ? `<div class="small muted">${/^https:\/\//.test(c.detail) ? `<a href="${esc(c.detail)}" target="_blank" rel="noopener">page du package →</a>` : txt(c.detail)}</div>` : ""}${c.id === "notes" ? ack : ""}</span></div>`;
+      ? `<div class="small muted">${txt(c.detail)}</div>` : ""}${c.id === "notes" ? ack : ""}</span></div>`;
   const checks = `<div class="checks">${(Sh.checks || []).map(row).join("")}</div>`;
-  if (M) return `<section class="panel grill-sec"><h2 class="sec">Livraison</h2>
-      <p><a class="chip ok" href="${esc(M.url)}" target="_blank" rel="noopener">mergée dans main #${M.number}</a>
-        <span class="small muted">${dayhm(M.merged)}${M.commit ? ` · merge commit <code>${esc(M.commit.slice(0, 8))}</code>` : ""}</span></p>
-      ${checks}
-      ${archiveForm(v)}</section>`;
   const head = tm ? `<p><a class="chip acc" href="${esc(tm.url)}" target="_blank" rel="noopener">PR vers main #${tm.number}</a> ${esc(tm.title)}
       <span class="small muted">${esc((tm.merge_state || "").toLowerCase())} · fermera ${(tm.closes || []).length}/${rel.issues.filter(i => i.state === "OPEN").length} issues · tête <code>${esc((rel.head || "").slice(0, 8))}</code></span></p>`
     : `<div class="banner warn small">Pas encore de PR vers main : la mise au carré la crée en brouillon.</div>`;
@@ -1312,26 +1317,15 @@ function shipBody(rel) {
       ${stack && S.portal ? `<p class="small">Dernier essai sur la stack live (${esc(stack.status)} · ${esc(stack.deployed || "")}) : <a href="${esc(S.portal)}" target="_blank">tester →</a></p>` : ""}
       <div class="form" style="margin-top:.6rem"><div><button class="primary small" ${Sh.ready && tm && !busy[k] ? "" : "disabled"} onclick="mergeRelease('${esc(v)}')">${busy[k] ? "Merge…" : `Merger ${esc(rel.branch)} dans main`}</button>
         <span class="small muted">${Sh.ready ? "merge commit, ni squash ni rebase" : `${open} point${open > 1 ? "s" : ""} encore ouvert${open > 1 ? "s" : ""} ci-dessus`}</span></div></div>
-      <div class="banner small" style="margin-top:.6rem">Une fois mergée et déployée (images <code>v${esc(v)}</code> sur GHCR, <code>make deploy</code> depuis main), tu l'archives ici avec son post-mortem.</div></section>`;
-}
-function archiveForm(v) {
-  const k = "archive-" + v;
-  return `<div class="form" style="margin-top:.6rem"><textarea data-draft="${esc(k)}" placeholder="Ce que le post-mortem doit regarder (facultatif) : « pourquoi les revues ont tourné en rond »…"></textarea>
-      <div><button class="primary small" ${busy[k] ? "disabled" : ""} onclick="archiveRelease('${esc(v)}')">Archiver avec un post-mortem</button>
-      <span class="small muted">Une fois déployée. Elle quitte cette page pour l'onglet Archives, où une session AIOps (opus, 3 $ au plus) écrit comment elle s'est passée.</span></div></div>`;
-}
-function archiveRelease(v) {
-  const k = "archive-" + v;
-  if (!confirm(`Archiver ${v} ? Elle quitte la page Releases ; son post-mortem s'écrit dans l'onglet Archives.`)) return;
-  send(k, "/api/archive", {version: v, note: drafts[k] || ""}, () => { delete drafts[k]; go("archives/" + v); });
+      <div class="banner small" style="margin-top:.6rem">Une fois mergée, elle passe d'elle-même dans Releases › Archives et son post-mortem s'écrit.</div></section>`;
 }
 
 // ------------------------------------------------------------- archives
 
-// The releases he archived once merged into main and deployed (/api/archive →
+// The releases merged into main, archived at the merge (bin/console archive →
 // bridge/archives/<x.y.z>.release.json, the release as the board last showed
 // it) and the post-mortem of each (bin/postmortem → <x.y.z>.json), newest
-// first. #archives/<x.y.z> opens one.
+// first. #releases/archives/<x.y.z> opens one.
 const PM_VERDICT = {smooth: ["ok", "sans accroc"], bumpy: ["warn", "avec des détours"], rough: ["bad", "difficile"]};
 const postmortemRun = v => (S.running || []).find(s => s.role === "postmortem-" + v);
 let archScrolled = "";
@@ -1341,8 +1335,8 @@ function renderArchives(arg) {
     archScrolled = arg; opened["arch-" + arg] = true;
     setTimeout(() => { const el = document.getElementById("arch-" + arg); el && el.scrollIntoView({block: "start"}); });
   }
-  if (!A.length) return `<div class="empty">Aucune release archivée. Une release mergée dans main et déployée s'archive depuis son onglet Livraison : elle quitte la page Releases et son post-mortem s'écrit ici.</div>`;
-  return `<p class="small muted" style="margin:0 0 12px">Les releases mergées dans main et déployées, archivées depuis leur onglet Livraison, chacune avec son post-mortem. La plus récente en premier.</p>`
+  if (!A.length) return `<div class="empty">Aucune release archivée. Une release mergée dans main passe ici d'elle-même et son post-mortem s'écrit.</div>`;
+  return `<p class="small muted" style="margin:0 0 12px">Les releases mergées dans main, archivées au merge, chacune avec son post-mortem. La plus récente en premier.</p>`
     + A.map((a, i) => archiveCard(a, i === 0)).join("");
 }
 function archiveCard(a, first) {
@@ -2302,10 +2296,10 @@ function render() {
   const chats = [...document.querySelectorAll(".chat[id]")].map(c => [c.id, c.dataset.conv, c.scrollHeight - c.scrollTop - c.clientHeight < 40]);
   renderBar();
   uxSeen(tab);
-  const views = {releases: renderReleases, archives: renderArchives, factory: renderFactory, decisions: renderDecisions, self: renderSelf, departments: renderDepartments, chat: renderChat, demos: renderDemos};
+  const views = {releases: renderReleases, factory: renderFactory, decisions: renderDecisions, self: renderSelf, departments: renderDepartments, chat: renderChat, demos: renderDemos};
   morph(document.getElementById("main"), (S.paused.on ? `<div class="banner bad"><b>En pause.</b> ${esc(S.paused.text)} <button class="small" onclick="togglePause()">Reprendre</button></div>` : "")
     + (budgetOpen ? renderBudget() : "") + (tab.startsWith("dept/") ? renderDeptPage(tab.slice(5)) : tab.startsWith("demos/") ? renderDemos(tab.slice(6))
-      : tab.startsWith("releases/") ? renderReleases(tab.slice(9)) : tab.startsWith("archives/") ? renderArchives(tab.slice(9))
+      : tab.startsWith("releases/") ? renderReleases(tab.slice(9))
       : tab.startsWith("self/") ? renderSelf(tab.slice(5))
       : (views[tab] || renderReleases)()) + renderDrawer() + statePanel() + renderGallery());
   document.querySelectorAll("[data-draft]").forEach(el => {

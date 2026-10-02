@@ -505,9 +505,9 @@ def signals(rels, sess, evs, asks, stks, q, board) -> dict:
     dbl = (CACHE.get("roadmap") or {}).get("doubles") or []
     defs = {
         "asks": lambda: {"label": "Asks ouvertes", "value": len(asks["open"]), "level": lvl(0, len(asks["open"]) > 3)},
-        "milestones": lambda: {"label": "Releases ouvertes", "value": sum(1 for r in rels or [] if not r.get("merged_main")),
+        "milestones": lambda: {"label": "Releases ouvertes", "value": len(rels or []),
                                "detail": ", ".join(f'{r["version"]} {sum(p["state"] == "MERGED" for p in r["prs"])}/{len(r["prs"])} PRs'
-                                                   + (" · mergée, à archiver" if r.get("merged_main") else "") for r in rels or [])},
+                                                   for r in rels or [])},
         "todo": lambda: {"label": "Issues sans PR", "value": todo, "level": lvl(0, todo > 5)},
         "open_prs": lambda: {"label": "PRs ouvertes", "value": len(open_prs)},
         "oversize": lambda: {"label": f"PRs > {cap} lignes", "value": sum(p["additions"] > cap for p in open_prs),
@@ -870,7 +870,7 @@ def label_names(p: dict) -> list[str]:
 # ---------------------------------------------------------------- shipping facts
 
 # What the Livraison tab checks beyond the earlier steps, read from the
-# Director's checkout (fetched at each GitHub read) and from GHCR:
+# Director's checkout (fetched at each GitHub read):
 # - the metrics ledger: the release's head is a commit that adds a row to
 #   docs/architecture/metrics-history.md (the `_in preparation_` row a full
 #   `make ci` writes, or the frozen `v<x.y.z>` one) and touches nothing else,
@@ -879,14 +879,9 @@ def label_names(p: dict) -> list[str]:
 #   in, any worktree of the checkout);
 # - the release notes (frontend/content/release-notes/v<x.y.z>.md + .en.md):
 #   both present, and no commit since their last edit that changes more than
-#   docs, unless he said the notes cover it (operating/release-notes-ok.json);
-# - once merged into main, the images v<x.y.z> on GHCR (infra/scripts/ship.sh
-#   pushes them at `make deploy`); the release stays on the board until he
-#   archives it.
+#   docs, unless he said the notes cover it (operating/release-notes-ok.json).
 METRICS_LEDGER = "docs/architecture/metrics-history.md"
 NOTES_DIR = "frontend/content/release-notes"
-IMAGES = ("inklyne-backend", "inklyne-frontend", "inklyne-mcp")
-PACKAGES_SCOPE_FIX = "gh auth refresh -h github.com -s read:packages"
 
 
 def igit(*args, timeout=30) -> str:
@@ -956,26 +951,12 @@ def ship_facts(head: str, ver: str) -> dict:
     return out
 
 
-def image_tags() -> dict:
-    """{package: set of tags} for the release images on GHCR, or {"error"}: the
-    packages API wants the read:packages scope on gh's token. The 100 newest
-    versions of each package: a release being shipped is among them."""
-    owner = REPO.split("/", 1)[0]
-    try:
-        return {pkg: set(gh("api", f"/users/{owner}/packages/container/{pkg}/versions?per_page=100",
-                            "--jq", "[.[].metadata.container.tags[]]") or []) for pkg in IMAGES}
-    except RuntimeError as e:
-        return {"error": str(e)[:200]}
-
-
-
 def fetch_releases(open_prs: list[dict]):
     """Open release branches, their milestone issues and PRs (open + merged),
     how far the branch stands from main, its PR to main, and the milestone of
     the issues its PRs work on outside its own milestone. A release merged into
-    main stays until the Director archives it (bridge/archives/<x.y.z>.release.json,
-    the Archives tab); GitHub deletes its branch at the merge: it comes back
-    from its merged PR."""
+    main comes back from its merged PR (GitHub deletes its branch at the merge)
+    until refresh_gh archives it."""
     refs = gh("api", f"repos/{REPO}/git/matching-refs/heads/release/")
     heads = {r["ref"].removeprefix("refs/heads/"): (r.get("object") or {}).get("sha", "") for r in refs or []}
     done_prs = gh("pr", "list", "-R", REPO, "--state", "merged", "--limit", "120", "--json",
@@ -995,7 +976,6 @@ def fetch_releases(open_prs: list[dict]):
         igit("fetch", "-q", "--prune", "origin", "main", "+refs/heads/release/*:refs/remotes/origin/release/*", timeout=90)
     except (RuntimeError, subprocess.TimeoutExpired):
         pass
-    tags = None
     releases = []
     for br in branches:
         ver = br.removeprefix("release/")
@@ -1003,11 +983,6 @@ def fetch_releases(open_prs: list[dict]):
             continue   # parked: the Archives tab shows it from its record
         to_main = next((p for p in open_prs if p["headRefName"] == br and p["baseRefName"] == "main"), None)
         merged_main = None if to_main else shipped.get(br)
-        images = {}
-        if merged_main:
-            tags = tags if tags is not None else image_tags()
-            if "error" not in tags:
-                images = {pkg: f"v{ver}" in tags[pkg] for pkg in IMAGES}
         head = heads.get(br) or (merged_main or {}).get("headRefOid", "")
         ms = next((m for m in milestones or [] if m["title"].lstrip("v") == ver), None)
         issues = []
@@ -1058,7 +1033,6 @@ def fetch_releases(open_prs: list[dict]):
             "merged_main": merged_main and {"number": merged_main["number"], "url": merged_main["url"],
                                             "merged": merged_main["mergedAt"],
                                             "commit": (merged_main.get("mergeCommit") or {}).get("oid", "")},
-            "images": images, "images_error": (tags or {}).get("error", "") if merged_main else "",
             "ship_facts": {} if merged_main or not head else ship_facts(head, ver)})
     held = {i["number"] for r in releases for i in r["issues"]}
     outside = {n for r in releases for p in r["prs"] for n in p["issues"]} - held
@@ -1115,7 +1089,11 @@ def refresh_gh():
         return
     try:
         open_prs = open_release_prs()
-        CACHE["gh"] = fetch_releases(open_prs)
+        rels = fetch_releases(open_prs)
+        for r in rels:
+            if r["merged_main"]:   # merged into main: archived, its post-mortem asked for
+                archive(r)
+        CACHE["gh"] = [r for r in rels if not r["merged_main"]]
         CACHE["gh_error"] = ""
         try:   # its own failure (label search, rate limit) keeps the last roadmap, not the releases
             CACHE["roadmap"] = fetch_roadmap(open_prs)
@@ -1294,8 +1272,7 @@ def relsum_auto():
     for rel in CACHE["gh"] or []:
         e = saved.get(rel["version"], {})
         tried = parse_ts(e.get("attempted_at", ""))
-        if e.get("fingerprint") == relsum_fingerprint(rel) or rel["version"] in RELSUM_BUSY or not (rel["issues"] or rel["prs"]) \
-                or rel.get("merged_main"):
+        if e.get("fingerprint") == relsum_fingerprint(rel) or rel["version"] in RELSUM_BUSY or not (rel["issues"] or rel["prs"]):
             continue
         if tried and (datetime.now(PARIS) - tried).total_seconds() < RELSUM_EVERY_S:
             continue
@@ -1519,22 +1496,13 @@ def notes_left(rel: dict) -> list[dict]:
 def ship_view(rel: dict, views: dict, running: set) -> dict:
     """The Livraison tab: every condition of his merge into main, each a check
     {id, level ok|warn|bad, label, detail, step, nums}; `ready` when all are ok
-    (the merge button, re-checked by /api/ship/merge). Once merged: whether its
-    images are on GHCR, before he archives it (/api/archive)."""
+    (the merge button, re-checked by /api/ship/merge)."""
     v, tm, f = rel["version"], rel.get("to_main"), rel.get("ship_facts") or {}
     checks = []
     s = lambda n: "s" if n > 1 else ""   # noqa: E731
 
     def add(cid, level, label, detail="", step="", nums=()):
         checks.append({"id": cid, "level": level, "label": label, "detail": detail, "step": step, "nums": sorted(nums)})
-
-    if rel.get("merged_main"):
-        if rel.get("images_error"):
-            add("images", "warn", "Images sur GHCR illisibles", f"{rel['images_error']} · une fois : `{PACKAGES_SCOPE_FIX}`")
-        for pkg, ok in (rel.get("images") or {}).items():
-            add("images", "ok" if ok else "warn", f"ghcr.io/{REPO.split('/', 1)[0]}/{pkg}:v{v} " + ("publiée" if ok else "pas encore publiée"),
-                f"https://github.com/{REPO}/pkgs/container/{pkg}")
-        return {"checks": checks, "ready": False, "head": rel["head"], "notes_left": []}
 
     P, G, R, X = views["scope"], views["grill"], views["review"], views["straight"]
     moved = P.get("moved") or []
@@ -1647,16 +1615,27 @@ def release_sessions(rel: dict, sess: list[dict]) -> dict:
             "first": starts[0] if starts else None, "last": starts[-1] if starts else None}
 
 
-def archive_record(rel: dict, sess: list[dict], note: str) -> dict:
+def archive(rel: dict) -> None:
+    """Parks a release merged into main: its post-mortem request, then its
+    record (written last: it is the park mark), which bin/postmortem reads."""
     names = lambda x: [l["name"] if isinstance(l, dict) else l for l in x.get("labels") or []]   # noqa: E731
-    return {"version": rel["version"], "branch": rel["branch"], "archived_at": now_iso(), "note": note,
-            "milestone": rel["milestone"], "merged_main": rel["merged_main"], "images": rel.get("images") or {},
-            "summary": relsum_view(rel)["text"], "priority": relprio_view(rel)["text"],
-            "issues": [{"number": i["number"], "title": i["title"], "state": i["state"], "url": i["url"], "labels": names(i)}
-                       for i in rel["issues"]],
-            "prs": [{k: p.get(k) for k in ("number", "title", "url", "state", "merged", "additions", "deletions",
-                                           "issues", "milestone", "labels")} for p in rel["prs"]],
-            "sessions": release_sessions(rel, sess)}
+    v = rel["version"]
+    rec = {"version": v, "branch": rel["branch"], "archived_at": now_iso(), "note": "",
+           "milestone": rel["milestone"], "merged_main": rel["merged_main"],
+           "summary": relsum_view(rel)["text"], "priority": relprio_view(rel)["text"],
+           "issues": [{"number": i["number"], "title": i["title"], "state": i["state"], "url": i["url"], "labels": names(i)}
+                      for i in rel["issues"]],
+           "prs": [{k: p.get(k) for k in ("number", "title", "url", "state", "merged", "additions", "deletions",
+                                          "issues", "milestone", "labels")} for p in rel["prs"]],
+           "sessions": release_sessions(rel, sessions())}
+    RS.ARCHIVES.mkdir(parents=True, exist_ok=True)
+    path = RS.ARCHIVES / f"{v}.release.json"
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(rec, ensure_ascii=False, indent=1))
+    (RS.ARCHIVES / f"{v}.failed").unlink(missing_ok=True)
+    (RS.ARCHIVES / f"{v}.request").write_text("\n")
+    os.replace(tmp, path)
+    wake()
 
 
 def archives_view(running: set) -> list[dict]:
@@ -2331,29 +2310,6 @@ def act(path: str, d: dict) -> dict:
         STATE.bump()
         return {"ok": True}
 
-    if path == "/api/archive":
-        # He archives a release merged into main and deployed: its record parks
-        # it (off the board, into Archives) and its request asks bin/postmortem
-        # for the post-mortem. The record is written last: it is the park mark.
-        version = one_line(d.get("version"), 40)
-        rel = next((r for r in CACHE["gh"] or [] if r["version"] == version), None)
-        if not rel:
-            raise ValueError("release inconnue")
-        if not rel.get("merged_main"):
-            raise ValueError("seule une release mergée dans main s'archive")
-        note = clean(d.get("note"), 2000)
-        RS.ARCHIVES.mkdir(parents=True, exist_ok=True)
-        rec = RS.ARCHIVES / f"{version}.release.json"
-        tmp = rec.with_suffix(".tmp")
-        tmp.write_text(json.dumps(archive_record(rel, sessions(), note), ensure_ascii=False, indent=1))
-        (RS.ARCHIVES / f"{version}.failed").unlink(missing_ok=True)
-        (RS.ARCHIVES / f"{version}.request").write_text(note + "\n")
-        os.replace(tmp, rec)
-        CACHE["gh"] = [r for r in CACHE["gh"] if r["version"] != version]
-        wake()
-        STATE.bump()
-        return {"ok": True}
-
     if path == "/api/postmortem":
         # A new post-mortem of an archived release (a failed spawn, or he wants
         # it rewritten): a request, like the other steps.
@@ -2417,7 +2373,7 @@ def act(path: str, d: dict) -> dict:
             raise ValueError(f"GitHub refuse le merge : {(out.stderr or out.stdout).strip()[:300]}")
         write_inbox({"release": version, "thread": f"release-{version}", "channel": "console"},
                     f"Release {version} mergée dans main depuis la console (#{tm['number']}, merge commit, tête {rel['head'][:8]}). "
-                    f"Une fois les images v{version} sur GHCR (`make deploy` depuis main), il l'archivera avec son post-mortem.")
+                    f"Elle est archivée et son post-mortem démarre (bin/postmortem, onglet Releases › Archives).")
         threading.Thread(target=refresh_gh, daemon=True).start()
         return {"ok": True}
 
