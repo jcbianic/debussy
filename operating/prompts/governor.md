@@ -333,6 +333,12 @@ get the other answers:
   else, following AGENTS.md: worktree ../guildery-improve-<id>, commit, merge into main. End with a
   short summary of the diff and the commit."`. Tell the Director it is being
   applied; when it ends, tell him what changed and the commit.
+- An `improve-<id>` session **done without landing** (the card stays *en cours*,
+  « rien dans main sur ses fichiers », you are its `who`): look at its
+  worktree `../guildery-improve-<id>` and branch `improve-<id>`, finish the
+  merge per AGENTS.md (a conflict with uncommitted home changes: stop and tell
+  the Director), or tell him why it can't land. Failed or lost: respawn it once,
+  then tell him.
 - `later` / `close`: note it in the journal; nothing else.
 A retro proposal's Go is valid 7 days after its week: past that, say it has
 expired and wait for next week's. A Director idea or a UX proposal never
