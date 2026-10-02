@@ -333,10 +333,11 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
 - **Améliorations**: weekly improvement proposals (Go / Pas maintenant /
   Recadrer / Fermer).
 - **Conversation**: the governor's main chat, the same as Discord (see below).
-  Its *Discord* switch writes `operating/DISCORD_OFF`: nothing is posted to
-  Discord any more, the replies stay in the console (driving the Guildery from
-  the console at night). The switch again, or any message he writes on
-  Discord, turns it back on. Posts filed meanwhile are not replayed.
+  Its *Discord* switch, or `DISCORD OFF` on Discord (the responder), writes
+  `operating/DISCORD_OFF`: nothing is posted to Discord any more, the replies
+  stay in the console (driving the Guildery from the console at night). The
+  switch again, `DISCORD ON`, or any message he writes on Discord turns it
+  back on. Posts filed meanwhile are not replayed.
   *Comment ça marche* beside it explains the flow (responder, tick, turn,
   outbox, publication) in the page.
 - **Activité**: running and recent sessions with cost, the event log, tick.log.
@@ -512,7 +513,9 @@ Logs: `runtime/logs/compact.log`, `runtime/logs/observe.log`.
 
 ## Responder (inbound Discord)
 For each Director message, the responder either flips `operating/PAUSE`
-(`PAUSE`/`RESUME`), replies with `guildery ps` (the literal `status`/`ps`), or
+(`PAUSE`/`RESUME`) or `operating/DISCORD_OFF` (`DISCORD OFF`/`DISCORD ON`, not
+persisted: a Discord message in the inbox would turn it back on), replies with
+`guildery ps` (the literal `status`/`ps`), or
 writes the message to `bridge/inbox/` and starts `guildery-tick.service` right
 away. The governor's reply goes out through `bridge/outbox/` and `bin/notify`,
 posted by the same bot and threaded under the Director's message, typically a

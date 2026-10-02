@@ -16,6 +16,8 @@ allowed=(
   "Edit(./bridge/inbox/**)"
   "Edit(./operating/PAUSE)"
   "Bash(rm -f operating/PAUSE)"
+  "Edit(./operating/DISCORD_OFF)"
+  "Bash(rm -f operating/DISCORD_OFF)"
   "Bash(bin/guildery ps:*)"
   "Bash(tail -n 5 runtime/logs/tick.log)"
   "Bash(systemctl --user start --no-block guildery-tick.service)"
