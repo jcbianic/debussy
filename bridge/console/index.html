@@ -154,7 +154,14 @@ h2.sec{font-size:15px;font-weight:650;margin:0 0 12px;display:flex;align-items:c
 .sent{margin-top:8px;font-size:12.5px;color:var(--ink2);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 
 /* Releases */
-.release{margin-bottom:20px;scroll-margin-top:calc(var(--hdrh, 56px) + 12px)}
+.release,.archive{scroll-margin-top:calc(var(--hdrh, 56px) + 12px)}.release{margin-bottom:20px}
+/* The rail: one entry per release beside the list, sticky under the header; the one in view is lit. */
+.relgrid{display:grid;grid-template-columns:200px minmax(0,1fr);gap:20px;align-items:start}
+.relrail{position:sticky;top:calc(var(--hdrh, 56px) + 12px);max-height:calc(100vh - var(--hdrh, 56px) - 24px);overflow-y:auto;display:grid;gap:2px;padding:6px}
+.relrail a{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;padding:7px 10px;border-radius:var(--r1);border-left:3px solid transparent;color:var(--ink2)}
+.relrail a:hover{text-decoration:none;background:var(--panel2)}
+.relrail a b{font-weight:650;font-variant-numeric:tabular-nums;margin-right:auto}
+.relrail a.on{background:var(--accent-soft);border-left-color:var(--accent);color:var(--ink)}
 .rel-head{padding:14px 16px;display:grid;gap:10px;border-bottom:1px solid var(--line)}
 .rel-title{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap}
 .rel-title h2{margin:0;font-size:19px;font-weight:700;letter-spacing:-.015em}
@@ -451,7 +458,8 @@ header.tworow nav.tabs button{min-height:44px}
   .pipeline,.pipeline.mfold,.kanban{grid-template-columns:repeat(2,minmax(0,1fr))}.col.you{grid-column:1 / -1;order:-1;border-right:0}
   .drawer .db{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
   .drawer .db>.detail{max-height:34vh;border-right:0;border-bottom:1px solid var(--line)}.drawer .dconv{grid-column:1}
-  .col{border-bottom:1px solid var(--line)}.grid2,.rel-foot,.docs{grid-template-columns:minmax(0,1fr)}}
+  .col{border-bottom:1px solid var(--line)}.grid2,.rel-foot,.docs{grid-template-columns:minmax(0,1fr)}
+  .relgrid{display:block}.relrail{display:none}}
 @media (max-width:600px){html,body{overflow-x:hidden}
   .hide-m{display:none}.show-m{display:inline}
   /* The first row scrolls away, the tabs stay: --barh is set by renderBar. */
@@ -813,6 +821,59 @@ function issueLine(rel) {
     + (lost ? ` <a class="chip bad" href="#releases/${esc(rel.version)}/straight" title="la PR vers main ne les clôt pas : voir Mise au carré">${pl(lost, "issue")} ne se fermer${lost > 1 ? "ont" : "a"} pas au merge</a>` : "");
 }
 let relScrolled = "";   // the deep link (#releases/<x.y.z>/<step>) already scrolled to
+// The rail beside two releases or more (En cours, Archives): one entry per
+// release, its badges; a click scrolls to its card like the deep link
+// (#releases/[archives/]<x.y.z>), the card in view is lit (railWatch). Hidden
+// under 1000 px. railSeen is the lit card's id, so a render keeps it lit.
+let railSeen = "", railAt = 0, railObs = null, railCards = [], railTop = 0;
+function relRail(kind, entries, list) {
+  if (entries.length < 2) return list;
+  return `<div class="relgrid"><nav class="panel relrail" aria-label="Releases">${entries.map(([v, badges]) => {
+    const id = kind + "-" + v, on = railSeen === id;
+    return `<a href="#releases/${kind === "arch" ? "archives/" : ""}${esc(v)}" data-rail="${esc(id)}" class="${on ? "on" : ""}" ${on ? `aria-current="true"` : ""}
+      aria-label="Aller à ${esc(v)}" onclick="return railGo(event,'${kind}','${esc(v)}')"><b>${esc(v)}</b>${badges}</a>`; }).join("")}</nav>
+    <div class="rellist">${list}</div></div>`;
+}
+function railGo(e, kind, v) {
+  if (e.button || e.ctrlKey || e.metaKey || e.shiftKey) return true;   // a new tab follows the link
+  const id = kind + "-" + v;
+  tab = "releases/" + (kind === "arch" ? "archives/" : "") + v;
+  if (kind === "arch") { archScrolled = v; opened[id] = true; } else relScrolled = v;
+  history.replaceState(null, "", "#" + tab);
+  railMark(id); railAt = Date.now();
+  render();
+  const el = document.getElementById(id);
+  if (el) el.scrollIntoView({block: "start"});
+  return false;
+}
+function railMark(id) {
+  railSeen = id;
+  document.querySelectorAll(".relrail a").forEach(a => {
+    const on = a.dataset.rail === id;
+    a.classList.toggle("on", on);
+    if (on) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
+  });
+}
+// Called after each render: the card in view is the first one crossing the
+// band under the header. The observer outlives the renders that keep the same
+// cards (morph keeps them), else a re-render would relight what a click lit.
+// A click's own scroll is left to the click (the last card may not reach the top).
+function railWatch() {
+  const rail = document.querySelector(".relrail");
+  const cards = rail && window.IntersectionObserver ? [...rail.querySelectorAll("a")].map(a => document.getElementById(a.dataset.rail)).filter(Boolean) : [];
+  const top = Math.round((parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--hdrh")) || 56) + 12);
+  if (top === railTop && cards.length === railCards.length && cards.every((c, i) => c === railCards[i])) return;
+  if (railObs) { railObs.disconnect(); railObs = null; }
+  railCards = cards; railTop = top;
+  if (!cards.length) return;
+  const seen = new Set();
+  railObs = new IntersectionObserver(es => {
+    es.forEach(x => x.isIntersecting ? seen.add(x.target) : seen.delete(x.target));
+    const cur = cards.find(c => seen.has(c));
+    if (cur && cur.id !== railSeen && Date.now() - railAt > 400) railMark(cur.id);
+  }, {rootMargin: `-${top}px 0px -55% 0px`});
+  cards.forEach(c => railObs.observe(c));
+}
 // Two views under the tab: the releases in progress, and the archives
 // (#releases/archives[/<x.y.z>]): the releases merged into main, each with
 // its post-mortem.
@@ -837,7 +898,8 @@ function renderReleases(arg) {
     + (S.gh_error ? `<div class="banner warn">GitHub ne répond pas (${esc(S.gh_error)}). Données du ${dayhm(S.gh_at)}.</div>` : "")
     + (choice.newrel ? newRelease() : "");
   if (!S.releases.length) return head + `<div class="panel" style="padding:1rem" class="empty">Aucune branche release ouverte.</div>`;
-  return head + S.releases.map(rel => {
+  const rail = [];
+  const list = S.releases.map(rel => {
     const stack = (S.stacks || []).find(s => s.branch === rel.branch);
     const cols = Object.fromEntries(STAGES.map(([k]) => [k, []]));
     rel.prs.forEach(p => cols[prStage(p)[0]].push(p));
@@ -854,6 +916,8 @@ function renderReleases(arg) {
       : shipped ? `<span class="chip ok">complète : à toi de merger ${esc(rel.branch)} → main</span>` : "";
     const shut = collapsed[rel.branch] ?? false;
     const forYou = cols.ready.filter(p => !S.verdicts[p.number]).length;
+    const badges = (forYou ? `<span class="chip acc">${forYou} pour toi</span>` : "") + (asks.length ? `<span class="chip warn">${asks.length} décision${asks.length > 1 ? "s" : ""}</span>` : "");
+    rail.push([rel.version, badges]);
     const on = relTab[rel.version] || "build";
     const body = on === "build" ? `${pipeline(rel, cols, todo)}
       <div class="rel-foot">
@@ -868,7 +932,7 @@ function renderReleases(arg) {
         <div class="rel-title">
           <h2><button onclick="toggleRel('${esc(rel.branch)}')" aria-expanded="${!shut}"><span class="caret">${ico("chev")}</span>${esc(rel.version)}</button></h2>
           <code class="hide-m">${esc(rel.branch)}</code>${current}
-          ${shut && forYou ? `<span class="chip acc">${forYou} pour toi</span>` : ""}${shut && asks.length ? `<span class="chip warn">${asks.length} décision${asks.length > 1 ? "s" : ""}</span>` : ""}
+          ${shut ? badges : ""}
           <span class="rel-acts">${relDemos(rel)}${ship}${stackChip}${talk("release-" + rel.version, "governor", "Release " + rel.version)}</span>
         </div>
         <div class="rel-sub">
@@ -881,6 +945,7 @@ function renderReleases(arg) {
       ${relSummary(rel)}${relPriority(rel)}
       ${body}</section>`;
   }).join("");
+  return head + relRail("rel", rail, list);
 }
 // « Nouvelle release »: he picks the nature, the console proposes the next free
 // version of it (or a milestone already planned), suggests directions on demand
@@ -1408,7 +1473,8 @@ function renderArchives(arg) {
   }
   if (!A.length) return `<div class="empty">Aucune release archivée. Une release mergée dans main passe ici d'elle-même et son post-mortem s'écrit.</div>`;
   return `<p class="small muted" style="margin:0 0 12px">Les releases mergées dans main, archivées au merge, chacune avec son post-mortem. La plus récente en premier.</p>`
-    + A.map((a, i) => archiveCard(a, i === 0)).join("");
+    + relRail("arch", A.map(a => { const [vc, vl] = a.postmortem ? PM_VERDICT[a.postmortem.verdict] || ["", a.postmortem.verdict || ""] : ["", ""];
+        return [a.version, vl ? `<span class="chip ${vc}">${esc(vl)}</span>` : ""]; }), A.map((a, i) => archiveCard(a, i === 0)).join(""));
 }
 function archiveCard(a, first) {
   const v = a.version, pm = a.postmortem, M = a.merged_main || {}, ss = a.sessions || {}, key = "arch-" + v, nk = "pm-note-" + v;
@@ -2389,6 +2455,7 @@ function render() {
   const cur = document.querySelector(".gal-strip .cur"), seen = gal ? gal.on + gal[gal.on] : "";
   if (cur && seen !== galSeen) cur.scrollIntoView({block: "nearest", inline: "nearest"});
   galSeen = seen;
+  railWatch();
 }
 
 function connect() {
