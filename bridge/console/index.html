@@ -309,8 +309,15 @@ h2.sec{font:600 17px/1.25 var(--serif);margin:0 0 12px;display:flex;align-items:
 .selftabs.compact{position:relative;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
 .selftabs.compact .step{flex:0 0 auto;min-width:0;padding:6px 12px;white-space:nowrap}
 .kanban{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:0;gap:12px;background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
-.card.mine{box-shadow:var(--shadow),inset 0 0 0 1.5px color-mix(in srgb,var(--accent) 55%,transparent)}
-.card.mine:hover{box-shadow:var(--shadow-2),inset 0 0 0 1.5px color-mix(in srgb,var(--accent) 55%,transparent)}
+/* Waiting on the Director: a light running round its edge (the prototype's sweep ring). Only its
+   own masked layer repaints; it sits on the card's border, never on its content or its clicks. */
+@property --sweep{syntax:"<angle>";inherits:false;initial-value:0deg}
+.card.mine{position:relative}
+.card.mine::before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1.5px;pointer-events:none;will-change:transform;
+  background:conic-gradient(from var(--sweep,0deg),transparent 0deg 210deg,var(--accent) 320deg,transparent 360deg);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;animation:sweep 2.4s linear infinite}
+@keyframes sweep{to{--sweep:360deg}}
 .ask .qq{font-size:13.5px;margin-top:4px}
 .ask .why{font-size:13px;color:var(--ink2);margin-top:6px}
 .ask ul.sit{margin:8px 0 0;padding-left:18px;font-size:13px;color:var(--ink2)}.ask ul.sit li{margin:2px 0}
@@ -525,7 +532,8 @@ header.tworow nav.tabs button{min-height:44px}
 .toast button{background:none;border:0;padding:2px 4px;min-height:0;color:inherit;font-weight:650;text-decoration:underline;text-underline-offset:2px}
 .toast button:hover{background:none;opacity:.8}
 @keyframes toast{from{transform:translateY(8px);opacity:0}}
-@media (prefers-reduced-motion:reduce){.dot.live{animation:none}*{transition:none!important}}
+@media (prefers-reduced-motion:reduce){.dot.live,.card.mine::before{animation:none}*{transition:none!important}
+  .card.mine::before{background:var(--accent);opacity:.5}}
 @media (max-width:1000px){
   .deptpage{grid-template-columns:minmax(0,1fr)}.deptpage .convo{order:-1}
   .grillpage{grid-template-columns:minmax(0,1fr)}.grill-conv{position:static}
@@ -1124,11 +1132,12 @@ function prCard(pr, rel) {
               pending: `<span class="chip warn">CI en cours</span>`, ok: `<span class="chip ok">CI ok</span>`}[pr.ci] || "";
   const k = "pr-d-" + pr.number;
   const issues = (pr.issues || []).map(n => `<a href="https://github.com/${S.repo}/issues/${n}" target="_blank">#${n}</a>`).join(" ");
-  return `<div class="card clickable" ${cardClick({id: "pr-" + pr.number, to: "governor", title: "PR #" + pr.number})}>
+  const mine = st === "ready" && !S.verdicts[pr.number];   // waiting on his verdict
+  return `<div class="card clickable ${mine ? "mine" : ""}" ${cardClick({id: "pr-" + pr.number, to: "governor", title: "PR #" + pr.number})}>
     <div class="t"><a href="${esc(pr.url)}" target="_blank">#${pr.number}</a> ${esc(pr.title)} ${talk("pr-" + pr.number, "governor", "PR #" + pr.number)}</div>
     <div class="meta"><span class="chip" title="lignes ajoutées / supprimées">+${pr.additions} −${pr.deletions}</span>${ci}
       ${pr.stacked_on ? `<a class="chip warn" href="https://github.com/${S.repo}/pull/${pr.stacked_on}" target="_blank" title="sa base est la branche de #${pr.stacked_on} : à merger après elle, puis à recibler sur ${esc(rel.branch)}">empilée sur #${pr.stacked_on}</a>` : ""}
-      ${issues ? `<span class="small muted">${issues}</span>` : ""}${demoChip(pr.number)}</div>
+      ${issues ? `<span class="small muted">${issues}</span>` : ""}${demoChip(pr.number)}${mine ? whoChip("director") : ""}</div>
     <div class="why">${esc(why)}</div>${liveRuns(prKeys(pr), pr)}
     ${st === "ready" || S.verdicts[pr.number] || choice["pr" + pr.number] ? verdictBox(pr, rel) : ""}
     ${st !== "merged" ? `<details data-open="${k}" ${opened[k] ? "open" : ""}><summary>détails${st !== "ready" ? " · verdict" : ""}</summary>

@@ -4,7 +4,7 @@
 // deptOf, emblem, subjectOf, REL_STEPS, reviewBlockers, straightRun, openThread, render, subNav) at call time only.
 "use strict";
 
-const WHO = {director: ["toi", "warn"], governor: ["gouverneur", "acc"], builder: ["builder", ""], reviewer: ["relecteur", ""],
+const WHO = {director: ["Directeur", "warn"], governor: ["gouverneur", "acc"], builder: ["builder", ""], reviewer: ["relecteur", ""],
   ci: ["CI", "bad"], budget: ["budget", "bad"], external: ["extérieur", ""], guildery: ["en cours", "ok"], ops: ["AIOps", "vio"]};
 // The Guildery working on itself (Auto-amélioration): applying an improvement,
 // AIOps framing one in its card, the nightly review and the weekly retro.
