@@ -289,6 +289,9 @@ h2.sec{font:600 17px/1.25 var(--serif);margin:0 0 12px;display:flex;align-items:
 .acts .v-approve:not(.sel){color:var(--ok);font-weight:600}
 .issue{font-size:12.5px;padding:8px 10px;border:1px dashed var(--line2);border-radius:var(--r2);margin-bottom:8px;line-height:1.45}
 .issue .chip{margin-top:4px}
+.issue.mine{border-style:solid;border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
+.issue .why,.issued .why{color:var(--muted);font-size:12px;margin-top:4px}
+.issue .why q,.issued .why q{display:block;color:var(--ink2);margin-top:2px}
 .rel-foot{display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:16px;border-top:1px solid var(--line);background:var(--panel2);border-radius:0 0 var(--r3) var(--r3)}
 
 /* Decisions */
@@ -1097,9 +1100,23 @@ function liveRuns(keys, pr) {
     return `<div class="run" title="${esc(s.role)} · ${esc(s.id)}"><span class="chip ${h.quiet ? "bad" : "acc"}"><span class="dot ${h.busy ? "live" : ""}"></span>${esc(s.thread ? "réponse" : s.role)} · ${esc(s.model)}</span>
       <span class="step">${l ? `${STEP[l.kind] || "·"} ${esc(l.text)}` : `démarre… ${dur(s.started_at)}`}</span></div>`; }).join("")}</div>` : "";
 }
+// Where it stands and who acts next: bin/console issue_state (his request in
+// its conversation, the governor's reply, its build-<n> session).
+const issueWhy = i => i.why ? `<div class="why">${esc(i.why)}${i.at ? ` · ${esc(ago(i.at))}` : ""}${i.reply ? `<q>${esc(i.reply)}</q>` : ""}</div>` : "";
 function issueCard(i) {
-  return `<div class="issue clickable" ${cardClick({id: "issue-" + i.number, to: "governor", title: "Issue #" + i.number})}><a href="${esc(i.url)}" target="_blank">#${i.number}</a> ${esc(i.title)} ${talk("issue-" + i.number, "governor", "Issue #" + i.number)} ${demoChip(i.number)}
-      ${(i.labels || []).slice(0, 2).map(l => `<span class="chip">${esc(l.name)}</span>`).join(" ")}${liveRuns([i.number])}</div>`;
+  return `<div class="issue clickable ${i.who === "director" ? "mine" : ""}" ${cardClick({id: "issue-" + i.number, to: "governor", title: "Issue #" + i.number})}><a href="${esc(i.url)}" target="_blank">#${i.number}</a> ${esc(i.title)} ${talk("issue-" + i.number, "governor", "Issue #" + i.number)} ${demoChip(i.number)}
+      ${(i.labels || []).slice(0, 2).map(l => `<span class="chip">${esc(l.name)}</span>`).join(" ")}${i.who ? whoChip(i.who) : ""}${liveRuns([i.number])}${issueWhy(i)}</div>`;
+}
+// « Lancer la construction »: in the card's conversation (the governor answers
+// there), once: while his request waits for the governor, and between its
+// sending and the state that carries it (askedBuild), the button is off.
+const askedBuild = {};   // issue → the message id of his last request
+const buildWaits = i => i.stage === "requested" || !!askedBuild[i.number] && askedBuild[i.number] !== i.ask_id;
+function askBuild(n) {
+  const [i, rel] = findIssue(n);
+  if (!i || buildWaits(i)) return;
+  send("build" + n, "/api/message", {text: `Lance la construction de #${n} sur ${rel.branch} maintenant (bin/build), ou dis-moi ce qui bloque.`,
+    release: rel.version, thread: curConv("issue-" + n)}, j => { askedBuild[n] = j.id; });
 }
 function prCard(pr, rel) {
   const [st, why] = prStage(pr);
@@ -2481,11 +2498,11 @@ function renderDetail(t) {
   if (kind === "issue") {
     const [i, rel] = findIssue(+ref);
     if (!i) return "";
-    const bk = "build" + i.number;
-    return `<div class="detail"><div class="t"><a href="${esc(i.url)}" target="_blank">#${i.number}</a> ${esc(i.title)}</div>
-      <div class="meta"><span class="chip">${esc(rel.version)}</span><span class="chip">${esc(i.state === "OPEN" ? "ouverte" : "fermée")}</span>${(i.labels || []).map(l => `<span class="chip">${esc(l.name)}</span>`).join("")}</div>
-      <div class="small muted">Aucune PR ne la traite encore.</div>${itemSessions([i.number])}${ticketDemos(i.number)}
-      <div class="acts" style="margin-top:.5rem"><button class="small primary" ${busy[bk] ? "disabled" : ""} onclick="send('${bk}','/api/message',{text:'Lance la construction de #${i.number} sur ${esc(rel.branch)} maintenant (bin/build), ou dis-moi ce qui bloque.', release:'${esc(rel.version)}'})">Lancer la construction</button></div></div>`;
+    const bk = "build" + i.number, wait = buildWaits(i);
+    return `<div class="detail issued"><div class="t"><a href="${esc(i.url)}" target="_blank">#${i.number}</a> ${esc(i.title)}</div>
+      <div class="meta"><span class="chip">${esc(rel.version)}</span><span class="chip">${esc(i.state === "OPEN" ? "ouverte" : "fermée")}</span>${(i.labels || []).map(l => `<span class="chip">${esc(l.name)}</span>`).join("")}${i.who ? whoChip(i.who) : ""}</div>
+      <div class="small muted">Aucune PR ne la traite encore.</div>${issueWhy(i)}${itemSessions([i.number])}${ticketDemos(i.number)}
+      <div class="acts" style="margin-top:.5rem"><button class="small primary" ${busy[bk] || wait ? "disabled" : ""} ${wait ? `title="Demande envoyée : en attente du gouverneur"` : ""} onclick="askBuild(${i.number})">Lancer la construction</button></div></div>`;
   }
   if (kind === "ask") {
     const a = (S.asks.open || []).find(x => x.key === ref);

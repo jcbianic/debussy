@@ -2120,13 +2120,53 @@ def ship_view(rel: dict, views: dict, running: set) -> dict:
             "notes_left": [{"sha": c["sha"], "pr": c["pr"], "subject": c["subject"]} for c in left]}
 
 
-def release_view(rel: dict, msgs: list[dict], stks: list[dict], running: set = frozenset()) -> dict:
+# An issue of a release that no PR handles yet, as its card shows it: where it
+# stands and who acts next (bridge/console issueCard). Derived like the
+# Auto-amélioration board (improvements()), never stored: its conversations
+# (issue-<n>, where « Lancer la construction » asks the governor) and its
+# build-<n> sessions. A finished run older than his latest message in the card
+# doesn't count: he asked again.
+def issue_state(issue: dict, msgs: list[dict], sess: list[dict]) -> dict:
+    """msgs oldest first, sess newest first (those of other items are skipped)."""
+    n, now = issue["number"], datetime.now(PARIS)
+    hm = lambda s: (parse_ts(s) or now).astimezone(PARIS).strftime("%H:%M")   # noqa: E731
+    ask = reply = None
+    for m in msgs:   # oldest first: his latest message in the card, the reply after it
+        if subject(m["thread"]) != f"issue-{n}":
+            continue
+        if m["who"] == "director":
+            ask, reply = m, None
+        elif ask and not m["inbound"]:
+            reply = m
+    run = next((s for s in sess if re.match(rf"build-{n}\b", s.get("role") or "")), None)
+    asked = ask and parse_ts(ask["at"])
+    if run and run["status"] != "running" and asked and asked > (parse_ts(run.get("started_at")) or asked):
+        run = None
+    stage, why, who, at = "todo", "à construire", "", None
+    if run and run["status"] == "running":
+        stage, why, who, at = "building", f"builder en cours depuis {hm(run.get('started_at'))}", "guildery", run.get("started_at")
+    elif run and run["status"] in ("failed", "lost"):
+        stage, why, who, at = "failed", "construction échouée : le gouverneur reprend", "governor", run.get("ended_at") or run.get("started_at")
+    elif ask and not ask["handled"]:
+        stage, why, who, at = "requested", f"construction demandée {hm(ask['at'])} : en attente du gouverneur", "governor", ask["at"]
+    elif reply and not run:   # no build-<n> since his request
+        stage, why, who, at = "answered", "le gouverneur a répondu sans lancer", "director", reply["at"]
+    return {"stage": stage, "why": why, "who": who, "at": at, "ask_id": ask and ask["message_id"],
+            "reply": stage == "answered" and re.sub(r"^[#>\s]+|[*`]", "", reply["body"].strip().split("\n")[0])[:200] or "",
+            "run": run and {k: run.get(k) for k in ("id", "status", "started_at", "ended_at")}}
+
+
+def release_view(rel: dict, msgs: list[dict], stks: list[dict], running: set = frozenset(), sess: list[dict] = ()) -> dict:
     """One release as the page shows it: GitHub's data and each step's view.
-    `running`: the roles of the running sessions (a step in progress)."""
+    `running`: the roles of the running sessions (a step in progress); `sess`:
+    the sessions, for each issue's state (issue_state)."""
     rv = review_view(rel, msgs)
     stk = next((s for s in stks if s.get("branch") == rel["branch"]), None)
     views = {"scope": scope_view(rel, msgs), "grill": grill_view(rel, msgs), "review": rv, "straight": straight_view(rel, stk, rv)}
-    return rel | {"summary": relsum_view(rel), "priority": relprio_view(rel), **views, "ship": ship_view(rel, views, running)}
+    cards = [m for m in msgs if m["thread"].startswith("issue-")]
+    builds = [s for s in sess if (s.get("role") or "").startswith("build-")]
+    return rel | {"summary": relsum_view(rel), "priority": relprio_view(rel), **views, "ship": ship_view(rel, views, running),
+                  "issues": [i | issue_state(i, cards, builds) for i in rel["issues"]]}
 
 
 # ---------------------------------------------------------------- archives
@@ -2602,7 +2642,7 @@ def build_state() -> dict:
         "models": MODELS, "efforts": EFFORTS,
         "roster": roster(), "signals": signals(CACHE["gh"], sess, ev, asks, stks, q, board),
         "running_roles": [s["role"] for s in running], "asks": asks, "verdicts": verdicts, "improvements": board,
-        "releases": [release_view(r, msgs, stks, {s["role"] for s in running}) for r in CACHE["gh"] or []] if CACHE["gh"] is not None else None,
+        "releases": [release_view(r, msgs, stks, {s["role"] for s in running}, sess) for r in CACHE["gh"] or []] if CACHE["gh"] is not None else None,
         # The « Nouvelle release » form: proposed versions, planned milestones, the last suggestions.
         "new_release": CACHE["newrel"] and CACHE["newrel"] | {"suggest": dict(SUGGEST)},
         "archives": archives_view({s["role"] for s in running}),
