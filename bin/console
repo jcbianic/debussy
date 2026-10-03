@@ -47,7 +47,9 @@ cookie is Secure. Never Strict-Transport-Security: the stacks, the portal and
 the review stay in plain HTTP on the same host. Either file missing = plain HTTP.
 Dictation (secure context only): POST /api/transcribe hands a recording to
 bin/voice (Whisper on the GPU) and returns its text for the draft; the audio
-is never kept, neither it nor its text is logged.
+is never kept, neither it nor its text is logged. Read-aloud: POST /api/speak
+has bin/voice (Piper, GPU by default) read one of the Guildery's messages, the
+console's own copy, and streams the audio sentence by sentence, kept nowhere.
 """
 import hashlib
 import hmac
@@ -94,7 +96,7 @@ def conf(*names: str) -> dict:
 C = conf("INKLYNE_REPO", "INKLYNE_DIR", "RELEASE_BRANCH", "STACK_BIND", "STACK_HOST", "STACK_PORTAL_PORT",
          "CONSOLE_BIND", "CONSOLE_PORT", "CONSOLE_TLS_CERT", "CONSOLE_TLS_KEY", "WEEKLY_HARD_PCT", "PR_MAX_TOTAL_LOC",
          "MODEL_scout", "MODEL_default", "MODEL_slow", "CONTEXT_WARN_PCT", "DISCORD_OFF_FILE", "EXPOSED_OK",
-         "LAN_NET", "REMOTE_DEVICES", "REMOTE_IDLE_MIN")
+         "LAN_NET", "REMOTE_DEVICES", "REMOTE_IDLE_MIN", "VOICE_TTS", "VOICE_TTS_DEVICE")
 REPO = C["INKLYNE_REPO"]
 RUNTIME = HOME / "runtime"
 INBOX, OUTBOX = HOME / "bridge/inbox", HOME / "bridge/outbox"
@@ -144,6 +146,16 @@ VOICE = HOME / "bin/voice"
 VOICE_MAX_BYTES, VOICE_TIMEOUT = 4 * 1024 * 1024, 60   # 3 min of audio at most: bin/voice refuses longer (code 4)
 VOICE_TMP = "/dev/shm" if os.path.isdir("/dev/shm") else None
 VOICE_LOCK = threading.Lock()
+# Read-aloud (proposal 2026-10-03-d53): POST /api/speak has bin/voice speak read
+# a Guildery message as the console has it on disk (never a text from the page),
+# its markdown removed (speakable), the audio streamed to the page as Piper
+# finishes each sentence, held in memory only; one reading at a time.
+TTS_VOICES = ("fr_FR-siwis-medium", "fr_FR-upmc-medium", "fr_FR-tom-medium")   # bin/voice VOICES
+VOICE_TTS = C["VOICE_TTS"] if C["VOICE_TTS"] in TTS_VOICES else TTS_VOICES[0]
+VOICE_TTS_DEVICE = C["VOICE_TTS_DEVICE"] if C["VOICE_TTS_DEVICE"] in ("cuda", "cpu") else "cuda"
+TTS_SAMPLE = "Bonjour, je suis la voix de la Guildery. Voici le point de la journée."   # a voice's sample (the page's choice)
+SPEAK_TIMEOUT = 300   # s; 1 528 characters took 1.6 s on the GPU, 8 to 21 s on the CPU (runtime.md)
+SPEAK_LOCK = threading.Lock()
 
 
 def auth() -> dict | None:
@@ -330,6 +342,31 @@ def messages() -> list[dict]:
                     "body": body.strip()})
     out.sort(key=lambda m: m["mtime"])
     return out
+
+
+def speakable(md: str) -> str:
+    """A message as it is read aloud (POST /api/speak): code blocks, images,
+    URLs, HTML tags, emoji and markup dropped, links read as their text; each
+    heading, list item or table row a sentence of its own, so Piper pauses."""
+    t = re.sub(r"\n*📎 Pièces jointes[^\n]*(\n- .*)*$", "", md)   # the attachments' list, hidden by the page too
+    t = re.sub(r"```.*?(```|\Z)", "\n", t, flags=re.S)
+    t = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", t)
+    t = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", t)
+    t = re.sub(r"<https?://[^>]*>|https?://\S+|</?[a-zA-Z][^>]*>", "", t)
+    out = []
+    for line in t.splitlines():
+        s = line.strip()
+        if re.fullmatch(r"[-*_=|:\s]*", s):   # blank, rule, table separator
+            continue
+        s = re.sub(r"^(#{1,6}\s+|>\s*|[-*+]\s+(\[[ xX]\]\s+)?|\d+[.)]\s+)+", "", s)   # heading, quote, list item
+        if s.startswith("|"):
+            s = ", ".join(c.strip() for c in s.strip("|").split("|") if c.strip())
+        s = re.sub(r"`([^`]*)`", r"\1", s).replace("**", "").replace("__", "").replace("~~", "").replace("*", "")
+        s = re.sub(r"(?<!\w)_([^_]+)_(?!\w)", r"\1", s)
+        s = " ".join("".join(c for c in s if unicodedata.category(c) != "So" and c not in "\ufe0f\u200d").split())
+        if s:
+            out.append(s if s[-1] in ".!?…:;," else s + ".")
+    return " ".join(out)
 
 
 def thread_index(msgs: list[dict], sess: list[dict]) -> list[dict]:
@@ -2643,6 +2680,7 @@ def build_state() -> dict:
         # Conversations: who answers before a first turn shows it, and past what
         # fill a conversation should start over (guildery.conf).
         "default_model": C["MODEL_default"], "context_warn_pct": int(C["CONTEXT_WARN_PCT"] or 50),
+        "voice_tts": VOICE_TTS,   # the read-aloud's default voice (guildery.conf), the page's choice over it
         # Whole threads, the 40 most recently active; older ones are listed in
         # thread_index and loaded on demand (/api/thread).
         "threads": [m for m in msgs if m["thread"] in recent],
@@ -3886,6 +3924,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.upload(q)
         if url.path == "/api/transcribe":
             return self.transcribe()
+        if url.path == "/api/speak":
+            return self.speak()
         try:
             n = int(self.headers.get("Content-Length") or 0)
             data = json.loads(self.rfile.read(min(n, 64_000)) or b"{}")
@@ -3959,6 +3999,97 @@ class Handler(http.server.BaseHTTPRequestHandler):
                        "timeout": (504, f"transcription trop longue (plus de {VOICE_TIMEOUT} s)")}.get(
             code, (500, why or "transcription impossible"))
         self.send(status, json.dumps({"error": why or "transcription impossible"}, ensure_ascii=False).encode())
+
+    def speak(self):
+        """POST /api/speak {thread, message, voice?}: the Guildery's message
+        `message` (its file name) of conversation `thread`, read from the
+        console's files, read aloud by bin/voice speak; {sample: true, voice?}:
+        TTS_SAMPLE. 200: a WAV in HTTP/1.1 chunks as each sentence is ready, the
+        closing chunk only when bin/voice ended well (else the page sees a cut
+        stream). voice.speak records lengths, device and times, no content."""
+        err = lambda status, msg: self.send(status, json.dumps({"error": msg}, ensure_ascii=False).encode())   # noqa: E731
+        try:
+            d = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 4000)) or b"{}")
+        except ValueError:
+            return err(400, "requête illisible")
+        if not isinstance(d, dict):
+            return err(400, "requête illisible")
+        voice, sample = str(d.get("voice") or VOICE_TTS), bool(d.get("sample"))
+        if voice not in TTS_VOICES:
+            return err(400, f"voix inconnue : {voice}")
+        if sample:
+            text = TTS_SAMPLE
+        else:
+            tid, name = str(d.get("thread") or ""), str(d.get("message") or "")
+            m = next((m for m in messages() if m["thread"] == tid and m["file"] == name and m["who"] == "guildery"), None)
+            if not m:
+                return err(404, "message introuvable")
+            text = speakable(m["body"])
+            if not text:
+                return err(400, "rien à lire dans ce message")
+        if not SPEAK_LOCK.acquire(timeout=5):   # the previous reading ends when its page stops reading
+            return err(429, "une lecture est déjà en cours : réessaie dans un instant")
+        t0, proc, code, ttfb, errs, killed = time.monotonic(), None, None, None, [], []
+        try:
+            try:
+                proc = subprocess.Popen([str(VOICE), "speak", "--voice", voice, "--device", VOICE_TTS_DEVICE,
+                                         "--format", "wav", "--stats"],
+                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            except OSError:   # bin/voice not executable
+                code = "oserror"
+            if proc:
+                reader = threading.Thread(target=lambda: errs.extend(proc.stderr.read().decode(errors="replace")
+                                                                     .splitlines()), daemon=True)
+                reader.start()
+                timer = threading.Timer(SPEAK_TIMEOUT, lambda: (killed.append(1), proc.kill()))
+                timer.start()
+                try:
+                    proc.stdin.write(text.encode())
+                    proc.stdin.close()
+                except OSError:   # bin/voice ended before reading: its exit code says why
+                    pass
+                data = proc.stdout.read1(65536)
+                if data:
+                    ttfb = time.monotonic() - t0
+                    self.protocol_version = "HTTP/1.1"   # chunked; the connection still closes after
+                    self.send_response(200)
+                    for k, v in (("Content-Type", "audio/wav"), ("Transfer-Encoding", "chunked"),
+                                 ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
+                                 ("Connection", "close")):
+                        self.send_header(k, v)
+                    self.end_headers()
+                    self.close_connection = True
+                    try:
+                        while data:
+                            self.wfile.write(b"%x\r\n%s\r\n" % (len(data), data))
+                            data = proc.stdout.read1(65536)
+                        if proc.wait() == 0:
+                            self.wfile.write(b"0\r\n\r\n")
+                    except OSError:   # the page stopped listening
+                        code = "stopped"
+                timer.cancel()
+                if proc.poll() is None:
+                    proc.kill()
+                code = code or ("timeout" if killed else proc.wait())
+                reader.join(5)
+        finally:
+            if proc and proc.poll() is None:
+                proc.kill()
+                proc.wait()
+            SPEAK_LOCK.release()
+        try:   # bin/voice --stats: its last stderr line
+            st = json.loads(next((x for x in reversed(errs) if x.startswith("{")), "{}"))
+        except ValueError:
+            st = {}
+        why = next((x.removeprefix("voice: ")[:300] for x in reversed(errs) if x.startswith("voice: ")), "")
+        log_event("voice.speak", voice=voice, sample=sample, chars=len(text), device=st.get("device"),
+                  fallback=any(x.endswith("synthèse sur CPU") for x in errs), load_s=st.get("load_s"),
+                  first_s=st.get("first_s"), total_s=st.get("total_s"), audio_s=st.get("audio_s"),
+                  ttfb_s=round(ttfb, 2) if ttfb else None, secs=round(time.monotonic() - t0, 2), code=code)
+        if ttfb is None:   # nothing sent yet: an error the page can show
+            status = {2: 503, "timeout": 504}.get(code, 500)
+            err(status, f"lecture trop longue (plus de {SPEAK_TIMEOUT} s)" if code == "timeout"
+                else why or "lecture impossible")
 
     def do_OPTIONS(self):
         self.send(403, b"")

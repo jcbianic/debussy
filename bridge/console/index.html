@@ -2634,6 +2634,7 @@ function convPanel(subj, o = {}) {
   return `<div class="convh"><span class="small">${t ? `<b>${esc(o.title || t.title || "Conversation")}</b> <span class="muted">· depuis ${dayhm(t.started)}</span>`
         : `<b>Nouvelle conversation</b> <span class="muted">· ${esc(nameOf(agent))} repart de zéro</span>`}</span>
       <span class="chips">${committee ? "" : `<button class="chip" style="border:0" title="Modèle et effort de la prochaine réponse : cliquer pour changer" onclick="opened['cfg-${esc(id)}']=!opened['cfg-${esc(id)}'];render()">🤖 ${esc(model)}${effort ? " · " + esc(effort) : ""} ⚙</button>`}
+        <button class="chip" style="border:0" title="Voix de « écouter » : cliquer pour entendre les trois et choisir" onclick="opened.tts=!opened.tts;render()">🔊 ${esc(ttsName(ttsVoice()))}</button>
         ${pct != null ? `<span class="chip ${warn ? "warn" : ""}" title="${Math.round((t.context_tokens || 0) / 1000)}k / ${Math.round((t.context_window || 0) / 1000)}k tokens relus à chaque réponse">contexte ${pct} %</span>` : ""}
         ${t && t.cost ? `<span class="chip" title="${t.turns} tour${t.turns > 1 ? "s" : ""}">${usd(t.cost)}</span>` : ""}
         ${t && t.summary ? `<button class="chip acc" style="border:0" onclick="openSummary('${esc(t.summary)}')">📄 résumé</button>` : ""}
@@ -2646,6 +2647,7 @@ function convPanel(subj, o = {}) {
         <button class="small" onclick="summarizeConv(${q(id)}, true)">📝 Résumer et archiver</button>
         <button class="small" onclick="setConv(${q(id)}, {archived: ${!t.archived}})">${t.archived ? "Désarchiver" : "🗄 Archiver"}</button>
         <button class="small danger" onclick="deleteConv(${q(subj)}, ${q(id)}, ${t.count})">🗑 Supprimer</button></span>` : ""}</div>` : ""}
+    ${opened.tts ? ttsPanel() : ""}
     ${list.length > 1 || (list.length && !t) || arch.length ? `<details class="convlist" data-open="convs-${esc(subj)}" ${opened["convs-" + subj] ? "open" : ""}><summary class="small muted">Historique · ${list.length} conversation${list.length > 1 ? "s" : ""}${arch.length ? ` · ${arch.length} archivée${arch.length > 1 ? "s" : ""}` : ""}</summary>
       ${list.map(row).join("")}${arch.length ? `<div class="small muted" style="margin-top:.4rem">Archivées</div>${arch.map(row).join("")}` : ""}</details>` : ""}
     ${t && t.archived ? `<div class="banner small" style="margin:.5rem 1rem 0">Archivée le ${dayhm(t.archived)}. Y écrire la désarchive.</div>`
@@ -2653,7 +2655,7 @@ function convPanel(subj, o = {}) {
     ${warn && !(t && t.archived) ? `<div class="banner warn small" style="margin:.5rem 1rem 0">Cette conversation remplit ${pct} % du contexte de ${esc(model)} : chaque réponse relit tout l'historique, elle devient plus lente et plus chère.
       <button class="small" onclick="summarizeConv(${q(id)}, true)">📝 Résumer et archiver</button> <button class="small" onclick="newConv('${esc(subj)}');render()">＋ Nouvelle conversation</button></div>` : ""}
     <div class="chat" id="${o.chatId || "chat"}" data-conv="${esc(id)}">${msgs.map(m => { const parent = main && m.reply_to && byId[m.reply_to];
-      return `<div class="msg ${m.who}"><div class="h">${m.who === "director" ? emblem("director", "av") : dept ? emblem(m.from && deptOf(m.from) ? m.from : dept.id, "av") : ""}<b>${esc(author(m))}</b>${dayhm(m.at)}${tags(m)}
+      return `<div class="msg ${m.who}"><div class="h">${m.who === "director" ? emblem("director", "av") : dept ? emblem(m.from && deptOf(m.from) ? m.from : dept.id, "av") : ""}<b>${esc(author(m))}</b>${dayhm(m.at)}${tags(m)}${m.who === "guildery" && m.body ? speakBtn({thread: m.thread, message: m.file}, "🔊 écouter") : ""}
         ${parent ? `<span>↳ ${esc(parent.body.slice(0, 60))}…</span>` : ""}</div><div class="md">${md(m.attachments && m.attachments.length ? m.body.replace(/\n*📎 Pièces jointes[^\n]*(\n- .*)*$/, "") : m.body)}</div>${attList(m)}</div>`; }).join("")
       || `<div class="empty">${esc(o.empty || "Pose ta question.")}</div>`}
       ${waiting ? `<div class="msg"><div class="h"><span class="dot live"></span> ${working ? `${esc(pend.map(nameOf).join(", "))} ${pend.length > 1 ? "rédigent" : "rédige"}…` : "reçu : la réponse démarre au prochain battement (moins d'une minute)"}</div></div>` : ""}</div>
@@ -2757,6 +2759,74 @@ function dictInsert(k, text) {   // at the caret (or the end), spaced from its n
   const ins = (pre && !/\s$/.test(pre) ? " " : "") + text + (post && !/^\s/.test(post) ? " " : "");
   drafts[k] = pre + ins + post;
   if (el) { el.value = drafts[k]; el.focus(); el.setSelectionRange(pre.length + ins.length, pre.length + ins.length); }
+}
+// Read-aloud (proposal 2026-10-03-d53): « écouter » on the Guildery's messages
+// in the conversations. POST /api/speak {thread, message, voice}: the console
+// reads its own copy of the message (Piper, on the host's GPU by default) and
+// streams a WAV sentence by sentence; each piece plays as it arrives (Web Audio,
+// plain http too), kept nowhere. One reading at a time: « stop », or « écouter »
+// elsewhere, ends it. The voice, chosen by ear from three one-sentence samples
+// (🔊 in a conversation's header), is kept in this browser.
+const TTS = [["fr_FR-siwis-medium", "Siwis"], ["fr_FR-upmc-medium", "UPMC"], ["fr_FR-tom-medium", "Tom"]];
+let speech = null;   // {key, ctl, ctx, playing}: the reading under way
+const ttsVoice = () => store("ttsVoice") || S.voice_tts || TTS[0][0];
+const ttsName = v => (TTS.find(x => x[0] === v) || [v, v])[1];
+const speechKey = r => r.sample ? "sample:" + r.voice : r.thread + "/" + r.message;
+function speakBtn(req, label) {   // req: {thread, message} or {sample: true, voice}
+  const on = speech && speech.key === speechKey(req);
+  return `<button class="chip ${on ? "acc" : ""}" style="border:0;cursor:pointer" data-speak="${esc(JSON.stringify(req))}" title="${on ? "Arrêter la lecture" : req.sample ? "Entendre cette voix" : `Écouter ce message (voix ${esc(ttsName(ttsVoice()))})`}">${on ? (speech.playing ? "■ stop" : "… stop") : label}</button>`;
+}
+function ttsPanel() {
+  const cur = ttsVoice();
+  return `<div class="convcfg small"><span class="muted">Voix de « écouter » :</span>${TTS.map(([v, n]) =>
+    `<label><input type="radio" name="ttsv" ${v === cur ? "checked" : ""} onchange="store('ttsVoice', '${v}');render()"> ${n}</label>${speakBtn({sample: true, voice: v}, "▶ échantillon")}`).join("")}
+    <span class="muted">gardée dans ce navigateur</span></div>`;
+}
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("button[data-speak]"); if (b) listen(JSON.parse(b.dataset.speak)); });
+function stopSpeech() { const sp = speech; speech = null; if (sp) { sp.ctl.abort(); sp.ctx.close().catch(() => {}); render(); } }
+const cat = (a, b) => { const c = new Uint8Array(a.length + b.length); c.set(a); c.set(b, a.length); return c; };
+async function listen(req) {
+  const key = speechKey(req), again = speech && speech.key === key;
+  stopSpeech();
+  if (again) return;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) { toast("Lecture : ce navigateur ne joue pas l'audio (Web Audio)."); return; }
+  const ctx = new AC(), sp = speech = {key, ctl: new AbortController(), ctx, playing: false};   // made in the click: allowed to sound
+  ctx.resume().catch(() => {});
+  render();
+  try {
+    const r = await fetch("/api/speak", {method: "POST", signal: sp.ctl.signal, headers: {"Content-Type": "application/json", "X-Guildery": "1"},
+      body: JSON.stringify(req.sample ? req : {...req, voice: ttsVoice()})});
+    if (r.status === 401) { location.reload(); return; }
+    if (!r.ok) { const j = await r.json().catch(() => ({})); if (r.status === 403 && j.remote) { location.reload(); return; } throw new Error(j.error || r.statusText); }
+    const rd = r.body.getReader();
+    let head = new Uint8Array(0), rate = 0, odd = null, at = 0, last = null;
+    for (;;) {
+      const {done, value} = await rd.read();
+      if (done || speech !== sp) break;   // stopped: nothing more is scheduled
+      let b = value;
+      if (!rate) {   // bin/voice's WAV header: 44 bytes, the sample rate at 24, then 16-bit mono PCM
+        head = cat(head, b);
+        if (head.length < 44) continue;
+        rate = new DataView(head.buffer).getUint32(24, true); b = head.subarray(44);
+      }
+      if (odd) { b = cat(odd, b); odd = null; }
+      if (b.length % 2) { odd = b.slice(-1); b = b.subarray(0, b.length - 1); }
+      if (!b.length) continue;
+      const pcm = new Int16Array(b.slice().buffer), buf = ctx.createBuffer(1, pcm.length, rate), ch = buf.getChannelData(0);
+      for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 32768;
+      const src = ctx.createBufferSource();
+      src.buffer = buf; src.connect(ctx.destination);
+      at = Math.max(at, ctx.currentTime + 0.05); src.start(at); at += buf.duration; last = src;
+      if (!sp.playing) { sp.playing = true; render(); }
+    }
+    if (last && speech === sp) await new Promise(res => { last.onended = res; });   // the button stays « stop » until the end
+  } catch (e) {
+    if (speech === sp) {   // not a stop
+      const msg = e.name === "TypeError" ? "lecture interrompue" : e.message;
+      ux({k: "error", tab: uxTab(tab), path: "/api/speak", msg}); toast("Lecture : " + msg);
+    }
+  } finally { if (speech === sp) stopSpeech(); }
 }
 // A department's default model and effort (bin/console /api/department).
 function deptDefaults(did) {

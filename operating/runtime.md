@@ -29,7 +29,7 @@ channel plugin). State lives in
 | `bin/responder` | always-on Claude Code session with the `discord` channel plugin (inbound) |
 | `bin/console` | the Director's management page (see *Console*): `bin/console url` prints the link, `bin/console passwd` sets its login |
 | `bin/tls` | the console's HTTPS (see *Console*): creates the local authority once, signs the server certificate (397 days); `bin/tls renew` signs a new one |
-| `bin/voice` | the console's dictation (see *Console*): `bin/voice setup` installs Whisper once under `VOICE_DIR`; `bin/voice transcribe <file>` prints the text |
+| `bin/voice` | the console's voice (see *Console*): `bin/voice setup` installs Whisper and the three Piper voices once under `VOICE_DIR`; `bin/voice transcribe <file>` prints the text; `bin/voice speak [--voice V] [--device cuda\|cpu] [--format wav\|opus] < text` writes the audio sentence by sentence |
 | `bin/observe` | the event log (see *Event log*): diffs the file state + release PRs into `memory/log/events/<day>.jsonl`; `observe stats <day> [days]` |
 | `bin/committee` | `bin/committee <file>`: a steering committee convened from the console |
 | `bin/compact` | `compact daily [day]` / `compact weekly [day]`: nightly review and weekly retrospective with improvement proposals |
@@ -281,10 +281,34 @@ with 60 s at most (504), `{text}` back. `bin/voice`: faster-whisper 1.2.1
 jargon as `initial_prompt`, `HF_HUB_OFFLINE=1`; it refuses (503, the reason
 shown) when not set up or when another process holds more than 8 GB of the GPU,
 never falls back to the CPU. Setup, once: `bin/voice setup` (uv; venv, uv/pip/
-Hugging Face caches, model and temp files all under `VOICE_DIR`, default
-`runtime/voice`, a symlink to FastData: ~4.4 GB, nothing under `~` or `/`).
+Hugging Face caches, models, voices and temp files all under `VOICE_DIR`,
+default `runtime/voice`, a symlink to FastData: ~5.3 GB, nothing under `~` or `/`).
 **Privacy:** no audio and no transcript in any file, log or event; the event
 `voice.transcribe` holds the audio length, the time and the exit code only.
+**Read-aloud** (proposal 2026-10-03-d53): « 🔊 écouter » on each Guildery
+message of a conversation (« ■ stop » while it plays; another « écouter »
+stops the first). `POST /api/speak {thread, message, voice}` (login, remote gate
+and `X-Guildery` like every POST): the console reads the message from its own
+files (`who` guildery only, 404 else; never a text from the page), removes the
+markdown (`speakable`: code blocks, URLs, images, emoji dropped, links as their
+text, each heading/list item/table row a sentence), runs `bin/voice speak`
+(Piper 1.8.0, onnxruntime-gpu 1.26 for CUDA 12) and streams a WAV in HTTP/1.1
+chunks as each sentence is ready; the page plays each piece as it arrives (Web
+Audio, plain http too). One reading at a time (429 after 5 s), 300 s at most
+(504); a stream cut before its last chunk is a failed reading. The voice:
+🔊 in a conversation's header opens the three voices (Siwis, UPMC, Tom), each
+with a one-sentence sample (`{sample: true, voice}`, a fixed sentence), the
+choice kept in the browser's localStorage; default `VOICE_TTS` (guildery.conf).
+`VOICE_TTS_DEVICE=cuda` (default) or `cpu`: on cuda, `bin/voice` falls back to
+the CPU, saying so on stderr, when CUDA fails to load or another process holds
+more than 8 GB of the GPU. Measured 2026-10-03 (study's 1 528-character answer,
+via the console, load ~4): GPU load 1.9–2.4 s, first sentence 0.3–0.6 s, total
+1.2–2.5 s, first byte 2.3–3.1 s after the request, ~0.7 GiB of VRAM; CPU load
+2.5–2.9 s, first sentence 0.2 s, total 10–18 s, first byte 2.8–3.2 s. Audio
+only in memory (pipes, the page's buffers); the event `voice.speak` holds the
+voice, sample or not, the character count, the device, fallback, load/first
+sentence/total/audio seconds, time to first byte, total time and exit code,
+never the text.
 It is a **view on the files**, never a second source of truth (Mauricio's rule):
 - **Releases** (default): each open `release/*` branch as a pipeline — milestone
   issues without a PR, building (a `build-<n>` session runs, or draft; an issue
