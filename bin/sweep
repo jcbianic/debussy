@@ -14,6 +14,17 @@ set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 . "$here/../guildery.conf"
 
+# GitHub GraphQL quota (5000 points/h): followup ticks fire at every session end,
+# so at most one pass per SWEEP_MIN_INTERVAL_MIN minutes (improve 2026-10-03-d2).
+# The stamp is touched before any gh call, so a pass failing on quota is not
+# retried at every tick.
+stamp="$RUNTIME/sweep.last"
+if [ -e "$stamp" ] &&
+   [ $(( $(date +%s) - $(stat -c %Y "$stamp") )) -lt $(( SWEEP_MIN_INTERVAL_MIN * 60 )) ]; then
+  exit 0
+fi
+mkdir -p "$RUNTIME" && touch "$stamp"
+
 flagged_dir="$RUNTIME/sweep-flagged"
 size_dir="$RUNTIME/pr-size"
 mkdir -p "$flagged_dir" "$size_dir" "$MAILBOXES/governor"
