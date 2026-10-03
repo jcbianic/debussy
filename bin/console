@@ -91,6 +91,7 @@ BUDGET = HOME / "operating/budget.json"   # read by guildery.conf: the same numb
 WORKERS = HOME / "operating/workers.json"   # read by guildery.conf: the chantiers' cap, the builders' profile and budget
 LOG = HOME / "memory/log"
 PAGE = HOME / "bridge/console/index.html"
+PROTOTYPE = HOME / "bridge/console/prototype.html"   # « Atelier » direction, fictional data (proposal 2026-10-03-d21)
 AUTH_FILE = RUNTIME / "console.auth"   # {user, salt, hash, secret}: bin/console passwd
 COOKIE, COOKIE_DAYS = "guildery_console", 90
 BIND = C["CONSOLE_BIND"] or C["STACK_BIND"] or "127.0.0.1"
@@ -2995,6 +2996,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                       [("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline' "
                         "https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: "
                         "https://avatars.githubusercontent.com; media-src 'self'; connect-src 'self'; frame-ancestors 'none'")])
+        elif url.path == "/prototype":   # static, self-contained: no request but /logo.png, fonts inline
+            self.send(200, read(PROTOTYPE).encode(), "text/html; charset=utf-8",
+                      [("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+                        "font-src data:; img-src 'self'; frame-ancestors 'none'")])
         elif re.fullmatch(r"/departments/[a-z]+\.png", url.path):
             f = HOME / "bridge/console" / url.path.lstrip("/")
             if f.is_file():
