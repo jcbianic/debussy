@@ -3290,7 +3290,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif url.path == "/":
             self.send(200, read(PAGE).encode(), "text/html; charset=utf-8",
                       [("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline' "
-                        "https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: "
+                        "https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; font-src data:; img-src 'self' data: "
                         "https://avatars.githubusercontent.com; media-src 'self'; connect-src 'self'; frame-ancestors 'none'")])
         elif url.path == "/prototype":   # static, self-contained: no request but /logo.png, fonts inline
             self.send(200, read(PROTOTYPE).encode(), "text/html; charset=utf-8",
