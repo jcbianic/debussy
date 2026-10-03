@@ -74,7 +74,7 @@ def conf(*names: str) -> dict:
 
 C = conf("INKLYNE_REPO", "INKLYNE_DIR", "RELEASE_BRANCH", "STACK_BIND", "STACK_HOST", "STACK_PORTAL_PORT",
          "CONSOLE_BIND", "CONSOLE_PORT", "WEEKLY_HARD_PCT", "PR_MAX_TOTAL_LOC",
-         "MODEL_scout", "MODEL_default", "MODEL_slow", "CONTEXT_WARN_PCT", "DISCORD_OFF_FILE")
+         "MODEL_scout", "MODEL_default", "MODEL_slow", "CONTEXT_WARN_PCT", "DISCORD_OFF_FILE", "EXPOSED_OK")
 REPO = C["INKLYNE_REPO"]
 RUNTIME = HOME / "runtime"
 INBOX, OUTBOX = HOME / "bridge/inbox", HOME / "bridge/outbox"
@@ -606,12 +606,48 @@ def _host_gpu() -> list[dict]:
     return [_GPU["v"]] if _GPU["v"] else []
 
 
+EXPOSED_OK = [(int(lo), int(hi or lo)) for lo, _, hi in (r.partition("-") for r in C["EXPOSED_OK"].split())]
+
+
+def _host_exposure(tables: tuple = (Path("/proc/net/tcp"), Path("/proc/net/tcp6"))) -> list[dict]:
+    """TCP ports listening off loopback, which the LAN (so the Freebox VPN) reaches; bad if one is
+    outside EXPOSED_OK. Read from /proc without root; a dual-stack port counts once; UDP not covered."""
+    ports = set()
+    for t in tables:
+        if t.name == "tcp6" and not t.exists():   # kernel without IPv6: nothing listens there
+            continue
+        for f in (line.split() for line in t.read_text().splitlines()[1:]):
+            if len(f) < 4 or f[3] != "0A":   # 0A: LISTEN
+                continue
+            addr, _, port = f[1].partition(":")   # address as 32-bit words in host byte order, port big-endian
+            raw = b"".join(int(addr[i:i + 8], 16).to_bytes(4, sys.byteorder) for i in range(0, len(addr), 8))
+            loopback = (raw[0] == 127) if len(raw) == 4 else (
+                raw == bytes(15) + b"\1" or (raw[:12] == bytes(10) + b"\xff\xff" and raw[12] == 127))
+            if not loopback:
+                ports.add(int(port, 16))
+
+    def runs(ps: list[int]) -> str:   # [22, 3201, 3202, 3203] → "22, 3201–3203"
+        out = []
+        for p in ps:
+            if out and out[-1][1] == p - 1:
+                out[-1][1] = p
+            else:
+                out.append([p, p])
+        return ", ".join(f"{a}–{b}" if b > a else str(a) for a, b in out)
+    ok = sorted(p for p in ports if any(lo <= p <= hi for lo, hi in EXPOSED_OK))
+    bad = sorted(ports - set(ok))
+    parts = ([runs(ok)] if ok else []) + ([f"imprévu : {runs(bad)}"] if bad else [])
+    return [{"key": "exposure", "label": "Exposition", "ports": sorted(ports), "unexpected": bad,
+             "value": " · ".join(parts) or "aucun port ouvert au réseau",
+             "short": f"exposé {runs(bad)}" if bad else "exposition prévue", "level": "bad" if bad else "ok"}]
+
+
 def host() -> dict:
     """The measures, the worst level and which measure it is (cached HOST_TTL s)."""
     if _HOST["v"] and time.time() - _HOST["at"] < HOST_TTL:
         return _HOST["v"]
     ms = []
-    for reader in (_host_cpu, _host_mem, _host_disks, _host_temps, _host_gpu):
+    for reader in (_host_cpu, _host_mem, _host_disks, _host_temps, _host_gpu, _host_exposure):
         try:
             ms += reader()
         except Exception:   # a reading that fails is left out
