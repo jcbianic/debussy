@@ -30,8 +30,9 @@ end of this prompt.
   i18n EN+FR, conventions, no comments that narrate history, `make pr-metrics`.
 - **Scope:** nothing outside the issue; follow-ups listed, not built.
 - **Protected paths** (auth, billing, migrations, infra, AI prompts): flag any touch.
-- You MAY run targeted tests (vitest files, `flock /tmp/inklyne-pg-tests.lock`
-  around any pytest). Never `make ci`, e2e tiers, servers, Docker or the DB.
+- You MAY run targeted tests (vitest files, pytest), each prefixed by
+  `$GUILDERY_HOME/bin/testrun --` (it takes the Postgres lock for pytest itself:
+  no `flock`). Never `make ci`, e2e tiers, servers, Docker or the DB.
 - The PR gate is `make ci-fast`, and you never run it yourself: ask the queue,
   `$GUILDERY_HOME/bin/verify request <PR#> --wait` (foreground, bash `timeout`
   3600 s). A commit already green is answered at once from the ledger; exit 0

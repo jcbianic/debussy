@@ -89,8 +89,10 @@ nohup "$here/observe" >/dev/null 2>>"$LOGS/observe.log" 9>&- &   # 9>&-: not the
 
 # 1c. Verification queue (bin/verify, operating/verify-queue.md): a worker for
 #     requests that wait with none running (it exits once the queue is empty;
-#     the flock on runtime/verify/slot.lock makes a second start a no-op).
+#     the flock on runtime/verify/slot.lock makes a second start a no-op), and
+#     the Director's make ci runs read back from inklyne's ledgers for the Labo.
 nohup "$here/verify" worker >/dev/null 2>>"$LOGS/verify.log" 9>&- &
+"$here/verify" import-full 2>>"$LOGS/verify.log" 9>&- || log "verify import-full failed (see verify.log)"
 
 # 2. Route every Director message to its agent's box, bridge/inbox/to-<id>/
 #    (`to:` of departments/roster.json, the governor by default, or a steering

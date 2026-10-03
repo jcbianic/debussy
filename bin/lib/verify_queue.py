@@ -1,11 +1,16 @@
-"""verify_queue — state of the single-slot verification queue (bin/verify).
+"""verify_queue — state of the verification runs: the single-slot queue (bin/verify),
+the Director's make ci (bin/verify import-full) and the agents' targeted runs (bin/testrun).
 
 Design: operating/verify-queue.md. Everything is a file under runtime/verify/:
 
   queue/<id>.json     a request waiting its turn (FIFO by id, ids start with a ns timestamp)
   current.json        the request the worker is running now
-  results/<id>.json   the answer, written once, never edited (`mode` fast; `profile`: the load
-                      run_profiled() measured); bin/compact deletes it after VERIFY_KEEP_DAYS
+  results/<id>.json   an answer, written once, never edited; `mode` names its type:
+                        fast      <ns>-pr<N>-<sha8>.json, a make ci-fast of the queue
+                        full      full-<sha>-<date>.json, a make ci ledger copied by import-full
+                        targeted  <ns>-targeted-<sha8>.json, a bin/testrun run
+                      `profile`: the load run_profiled() measured (fast and targeted runs).
+                      bin/compact deletes it after VERIFY_KEEP_DAYS
   logs/<id>.log       a run's output: inklyne's scripts/ci.sh prints `[STATE] <check>` lines
                       (WAITING → RUNNING → SUCCESS|FAIL|WARN|SKIP) as each check moves
   slot.lock           flock held by the one worker; its pid is written inside
@@ -14,7 +19,7 @@ Design: operating/verify-queue.md. Everything is a file under runtime/verify/:
 A finished run also has inklyne's ledger (the result's `ledger`, logs/ci/runs/<sha>.fast
 in the PR's worktree): check_<slug>=<STATE>|<seconds> per check, fact_<slug>=<text>.
 
-bin/verify writes this state; the console (Usine, Labo) reads it through snapshot().
+bin/verify and bin/testrun write this state; the console (Usine, Labo) reads it through snapshot().
 """
 import json
 import os
@@ -84,30 +89,36 @@ def machine_sample() -> dict:
     return s
 
 
-def session_rss(sid: int) -> int:
-    """Bytes resident, summed over the processes of session `sid` (the run's whole tree:
-    run_profiled starts it as a session leader). Shared pages count once per process."""
-    total = 0
+def tree_rss(root: int) -> int:
+    """Bytes resident, summed over `root` and its descendants (the run's tree; a process
+    that detached from it is lost). Shared pages count once per process."""
+    kids: dict[int, list[int]] = {}
+    rss: dict[int, int] = {}
     for d in os.listdir("/proc"):
         if not d.isdigit():
             continue
         try:
             with open(f"/proc/{d}/stat", "rb") as f:
                 st = f.read()
-            fields = st[st.rindex(b")") + 2:].split()   # from field 3 (state): session is 6, rss (pages) is 24
-            if int(fields[3]) == sid:
-                total += int(fields[21]) * PAGE
+            fields = st[st.rindex(b")") + 2:].split()   # from field 3 (state): ppid is 4, rss (pages) is 24
+            kids.setdefault(int(fields[1]), []).append(int(d))
+            rss[int(d)] = int(fields[21]) * PAGE
         except (OSError, ValueError, IndexError):
             continue   # gone meanwhile
+    total, todo = 0, [root]
+    while todo:
+        p = todo.pop()
+        total += rss.get(p, 0)
+        todo += kids.get(p, [])
     return total
 
 
-def _kill_group(proc: subprocess.Popen) -> None:
-    """SIGTERM the run's process group, then SIGKILL it (after KILL_GRACE_S if the leader
-    lingers): a member that outlived the leader's exit is killed too. Reaps the leader."""
+def _stop(proc: subprocess.Popen, group: bool) -> None:
+    """SIGTERM the run (its whole process group when it leads one), then SIGKILL (after
+    KILL_GRACE_S if it lingers): a group member that outlived the leader is killed too."""
     for sig in (signal.SIGTERM, signal.SIGKILL):
         try:
-            os.killpg(proc.pid, sig)
+            os.killpg(proc.pid, sig) if group else proc.send_signal(sig)
         except ProcessLookupError:
             pass
         try:
@@ -116,28 +127,34 @@ def _kill_group(proc: subprocess.Popen) -> None:
             pass
 
 
-def run_profiled(cmd: list[str], cwd, env: dict, out, timeout: float | None = None) -> tuple[int | None, dict]:
-    """Run argv `cmd` in `cwd` as a new session, stdout and stderr to the file object `out`,
-    and sample the load while it runs: every POLL_S, faster during its first seconds so a
-    short run is measured too. Returns (exit code, profile); exit code None = cut after
-    `timeout` s (its whole group killed), negative = killed by that signal.
-    Any other way out before the run ended (an exception, a signal the caller turned into
-    one) kills its group too and lets the exception through: never an orphan run.
+def run_profiled(cmd: list[str], cwd, env: dict, out, timeout: float | None = None,
+                 new_session: bool = True) -> tuple[int | None, dict]:
+    """Run argv `cmd` in `cwd`, stdout and stderr to the file object `out`, and sample the
+    load while it runs: every POLL_S, faster during its first seconds so a short run is
+    measured too. Returns (exit code, profile); exit code None = cut after `timeout` s,
+    negative = killed by that signal.
+    new_session (the queue's worker): the run leads its own session, a timeout kills its
+    whole group. new_session=False (bin/testrun): it stays in the caller's process group,
+    so a signal to that group (an agent's bash timeout, Ctrl-C) reaches it as before;
+    no timeout then. Any other way out before the run ended (an exception, a signal the
+    caller turned into one) stops it too and lets the exception through: never an orphan.
 
     profile, the run itself: cpu_s (user+sys of the waited children, getrusage),
-    cores_avg (cpu_s / wall time), rss_peak_gib (peak of the summed RSS of its session).
+    cores_avg (cpu_s / wall time), rss_peak_gib (peak of the summed RSS of its tree).
     The whole machine during the run, other work included: load_peak (1-min load average),
     cpu_wait_peak_pct (PSI cpu some avg10), mem_stall_peak_pct (PSI memory full avg10),
     mem_avail_min_gib (MemAvailable)."""
+    if timeout is not None and not new_session:
+        raise ValueError("a timeout needs new_session: only a group of its own can be killed whole")
     ru0 = resource.getrusage(resource.RUSAGE_CHILDREN)
     t0 = time.monotonic()
     proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=out,
-                            stderr=subprocess.STDOUT, start_new_session=True)
+                            stderr=subprocess.STDOUT, start_new_session=new_session)
     samples: list[dict] = []
     rss_peak, rc, step = 0, None, 0.25
     try:
         while True:
-            rss_peak = max(rss_peak, session_rss(proc.pid))
+            rss_peak = max(rss_peak, tree_rss(proc.pid))
             samples.append(machine_sample())
             left = None if timeout is None else t0 + timeout - time.monotonic()
             if left is not None and left <= 0:
@@ -150,7 +167,7 @@ def run_profiled(cmd: list[str], cwd, env: dict, out, timeout: float | None = No
             step = min(POLL_S, step * 2)
     finally:
         if proc.returncode is None:
-            _kill_group(proc)
+            _stop(proc, new_session)
     wall = time.monotonic() - t0
     ru1 = resource.getrusage(resource.RUSAGE_CHILDREN)
     cpu = (ru1.ru_utime + ru1.ru_stime) - (ru0.ru_utime + ru0.ru_stime)
@@ -253,16 +270,17 @@ def mode_of(name: str) -> str:
 
 def result_row(r: dict) -> dict:
     """One answer for the Labo: its checks in failure from the ledger, else (worktree gone,
-    ledger rewritten by a later run of the commit) from the run's own [FAIL] lines."""
+    ledger rewritten by a later run of the commit) from the run's own [FAIL] lines; a make ci
+    copied by import-full carries its own (`failed`, `facts`: its ledger may be gone)."""
     led = read_ledger(r.get("ledger"))
     if led and led.get("result") != r.get("status"):
         led = None
-    failed = [{"check": c, "seconds": x["seconds"]} for c, x in led["checks"].items() if x["state"] == "FAIL"] if led else []
+    failed = [{"check": c, "seconds": x["seconds"]} for c, x in led["checks"].items() if x["state"] == "FAIL"] if led else r.get("failed") or []
     if r.get("status") == "red" and not failed and r.get("output_log"):
         failed = [{"check": c["check"], "seconds": None} for c in log_checks(Path(r["output_log"])) if c["state"] == "FAIL"]
     return {**{k: r.get(k) for k in ("id", "pr", "branch", "sha", "status", "source", "requester", "requested_at",
                                      "finished_at", "wait_s", "duration_s", "reason", "failures_tail", "profile", "command")},
-            "mode": r.get("mode") or "fast", "failed": failed, "facts": led["facts"] if led else {}}
+            "mode": r.get("mode") or "fast", "failed": failed, "facts": led["facts"] if led else r.get("facts") or {}}
 
 
 def snapshot(runtime: Path) -> dict:

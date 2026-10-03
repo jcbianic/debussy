@@ -53,9 +53,46 @@ concurrent runs share it]. Result: timeouts, flaky reds, 10+ minute runs.
   green meanwhile → answered without a run). A run past 3600 s is killed (`error`); a worker
   that died mid-run is recovered by the next one. Started by `bin/tick` (step 1c) and by
   `request` itself; the flock makes any number of starts harmless.
-- `status [--json]`: depth, the run in the slot, the queue, wait times (last 20 runs).
+- `status [--json]`: depth, the run in the slot, the queue, wait times (last 50 ci-fast answers).
 - Console: Usine tab, « Files d'attente », shows depth, the run in the slot and the average wait.
 - Briefs: `norms/L5-quality.md` §4, `operating/prompts/builder.md`, `operating/prompts/reviewer.md`.
+
+## Three types of runs in the Labo (2026-10-03, improve-2026-10-03-d23)
+Every type lands in `runtime/verify/results/` (`bin/lib/verify_queue.py` for the file names);
+the console's Labo lists the last 50 of each, with a type chip and filter, who asked
+(`requester_role`/`requester_dept` from `runtime/sessions/<id>.json`; « toi » for the
+Director, « à la main » for a shell without a Guildery session) and the load.
+- **ci-fast** (`mode: fast`): the queue above. The worker runs it through
+  `verify_queue.run_profiled()`, which samples while it runs and stores `profile`.
+- **make ci** (`mode: full`, `source: ledger`, `requester: director`): still run by hand by the
+  Director. `bin/verify import-full`, called by `bin/tick` each pass, copies every new
+  `logs/ci/runs/<sha>.full` of any inklyne worktree into `results/full-<sha>-<date>.json`
+  (result, branch, duration, dirty, checks in failure, facts) so it outlives the worktree;
+  the file's mtime is the run's end. No profile: the Guildery doesn't run it (running it
+  from the console through the queue in mode full is a separate decision).
+- **Targeted** (`mode: targeted`): an agent's pytest or vitest, run as
+  `$GUILDERY_HOME/bin/testrun -- <command>` (builder, reviewer, release-reviewer briefs).
+  Not queued: targeted runs stay parallel. For any pytest and the full vitest suite
+  (vitest or `yarn test` with no file or path argument) testrun takes
+  `/tmp/inklyne-pg-tests.lock` itself (`wait_s` = time waiting for it) and sets
+  `NODE_OPTIONS=--max-old-space-size=8192`; it streams the output, exits with the command's
+  code (128+N when a signal N killed it), and records requester (`GUILDERY_SESSION_ID`),
+  branch, sha, PR (gh, best effort), command (200 characters), exit_code, duration, profile,
+  and on red the output's tail. A failure to record never changes the exit code.
+
+`profile`, from `run_profiled()` (sampled every 3 s, faster in the first seconds): the run
+itself, `cpu_s` (user+sys of its processes, getrusage), `cores_avg` (cpu_s / wall time),
+`rss_peak_gib` (peak of the summed RSS of its process tree); the **whole machine** during the
+run, other work included, `load_peak` (1-min load average), `cpu_wait_peak_pct` (PSI cpu
+`some avg10`), `mem_stall_peak_pct` (PSI memory `full avg10`), `mem_avail_min_gib`
+(MemAvailable). The Labo's « Charge » column shows the run's cores and memory and the
+machine's load, the rest on hover.
+
+Retention: `bin/compact` (daily) deletes `runtime/verify/results/*.json` and
+`runtime/verify/logs/*.log` older than `VERIFY_KEEP_DAYS` (30 days), never `current.json`
+nor `queue/`; `import-full` doesn't bring back a ledger older than that.
+Follow-up measure: the share of the day's builder and reviewer sessions with at least one
+targeted result (target > 80 % after a week; below, agents forget the prefix).
 
 Still open: mode full through the queue (Director's flag, not built); a second slot (needs
 Postgres isolated per slot, measure first); the red-run retry policy (a red commit requested

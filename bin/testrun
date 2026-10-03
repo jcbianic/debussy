@@ -1,0 +1,229 @@
+#!/usr/bin/env python3
+"""testrun — run a targeted test and record it for the Labo (design: operating/verify-queue.md).
+
+  testrun -- <command> [args…]
+
+Runs the command in the current directory, its output shown as it comes, and exits
+with its exit code (128+N if a signal N killed it). Outside the queue: targeted runs
+stay parallel. When the command runs pytest or the full vitest suite (vitest with no
+file or path argument, `yarn test`), testrun first takes the shared test Postgres lock
+itself (/tmp/inklyne-pg-tests.lock, the one `make ci-fast` takes) and sets
+NODE_OPTIONS=--max-old-space-size=8192; a command that names the lock keeps its own.
+A shell construct goes through `bash -c '…'`.
+
+Then writes runtime/verify/results/<ns>-targeted-<sha8>.json: mode targeted, requester
+($GUILDERY_SESSION_ID, else manual), branch, sha, PR (gh, best effort), command (200
+characters), exit_code, wait_s (time waiting for the lock), duration_s, profile
+(verify_queue.run_profiled()), and when red the tail of the output. Recording never
+changes the exit code: a failure to record is only a warning on stderr.
+"""
+from __future__ import annotations
+
+import fcntl
+import os
+import re
+import shlex
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+HOME = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(HOME / "bin/lib"))
+import verify_queue as VQ  # noqa: E402
+
+CMD_CHARS = 200
+TAIL_LINES, TAIL_CHARS = 80, 8000
+NODE_HEAP = "--max-old-space-size=8192"
+SHELL_OPS = {"&&", "||", ";", "|", "&"}
+VITEST_SCRIPTS = {"test", "test:coverage"}   # inklyne frontend/package.json: `vitest run …`
+PACKAGE_RUNNERS = {"yarn", "npm", "pnpm", "run"}
+# An argument that picks test files: a path, or a file name (`Foo.spec.ts`, `bar.test.js`, `x.vue`).
+FILE_ARG = re.compile(r"/|\.(spec|test)\.|\.(m?[jt]sx?|vue)$")
+
+
+class Interrupted(Exception):
+    def __init__(self, signum: int):
+        super().__init__(signal.Signals(signum).name)
+        self.signum = signum
+
+
+def words(argv: list[str]) -> list[str]:
+    """The command's words; an argument holding a shell script (`bash -c '…'`) is split too."""
+    out: list[str] = []
+    for a in argv:
+        if any(c.isspace() for c in a):
+            try:
+                out += shlex.split(a)
+            except ValueError:
+                out += a.split()
+        else:
+            out.append(a)
+    return out
+
+
+def full_vitest(ws: list[str]) -> bool:
+    """vitest (or the frontend's `test` script) with no argument naming test files."""
+    for i, w in enumerate(ws):
+        if not (os.path.basename(w) == "vitest" or (w in VITEST_SCRIPTS and i and ws[i - 1] in PACKAGE_RUNNERS)):
+            continue
+        args = []
+        for a in ws[i + 1:]:
+            if a in SHELL_OPS:
+                break
+            args.append(a)
+        if not any(not a.startswith("-") and FILE_ARG.search(a) for a in args):
+            return True
+    return False
+
+
+def heavy(argv: list[str]) -> bool:
+    """Needs the Postgres lock and the large Node heap: any pytest, the whole vitest suite."""
+    ws = words(argv)
+    return any(re.search(r"\bpytest\b", w) for w in ws) or full_vitest(ws)
+
+
+def conf() -> dict:
+    keys = ["RUNTIME", "INKLYNE_REPO"]
+    out = subprocess.run(["bash", "-c", f'. "{HOME}/guildery.conf" >/dev/null && printf "%s\\n" ' + " ".join(f'"${k}"' for k in keys)],
+                         check=True, capture_output=True, text=True).stdout.splitlines()
+    return dict(zip(keys, out))
+
+
+def git(*args: str) -> str:
+    p = subprocess.run(["git", *args], capture_output=True, text=True)
+    return p.stdout.strip() if p.returncode == 0 else ""
+
+
+def tail_of(p: str) -> str | None:
+    try:
+        text = "\n".join(Path(p).read_text(errors="replace").splitlines()[-TAIL_LINES:])
+    except OSError:
+        return None
+    return text[-TAIL_CHARS:] or None
+
+
+def warn(msg: str) -> None:
+    print(f"testrun: {msg}", file=sys.stderr, flush=True)
+
+
+def run_it(argv: list[str], env: dict, take_lock: bool, log: str, run: dict) -> int:
+    """Run the command (after the lock if asked); fill `run`; return testrun's exit code."""
+    def interrupt(signum, _frame):
+        raise Interrupted(signum)
+    for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+        signal.signal(sig, interrupt)
+    lock_fd = tee = None
+    try:
+        t0 = time.monotonic()
+        if take_lock:
+            lock_fd = open(VQ.PG_LOCK, "a")
+            fcntl.flock(lock_fd, fcntl.LOCK_EX)
+        run["wait_s"], run["started_at"] = round(time.monotonic() - t0), VQ.now_iso()
+        # tee -i: the output reaches the caller as it comes, whole even on Ctrl-C.
+        tee = subprocess.Popen(["tee", "-i", log], stdin=subprocess.PIPE)
+        t1 = time.monotonic()
+        try:
+            rc, run["profile"] = VQ.run_profiled(argv, os.getcwd(), env, tee.stdin, new_session=False)
+        except FileNotFoundError:
+            warn(f"{argv[0]}: command not found")
+            run["skip"] = True
+            return 127
+        except PermissionError:
+            warn(f"{argv[0]}: permission denied")
+            run["skip"] = True
+            return 126
+        run["duration_s"], run["exit_code"] = round(time.monotonic() - t1), rc
+        run["status"] = "green" if rc == 0 else "red"
+        if rc < 0:
+            run["reason"] = f"killed by {signal.Signals(-rc).name}"
+            return 128 - rc
+        return rc
+    except Interrupted as e:
+        run["reason"] = f"testrun interrupted by {e}"
+        return 128 + e.signum
+    finally:
+        for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+            signal.signal(sig, signal.SIG_IGN)   # clean up and record, whatever comes now
+        if lock_fd:
+            lock_fd.close()
+        if tee:
+            try:
+                tee.stdin.close()
+                tee.wait(timeout=5)
+            except OSError:
+                pass
+            except subprocess.TimeoutExpired:
+                tee.kill()   # a process the command left behind still holds the pipe
+
+
+def record(runtime: Path, argv: list[str], ctx: dict, run: dict, log: str, pr_proc) -> None:
+    pr = None
+    if pr_proc:
+        try:
+            out, _ = pr_proc.communicate(timeout=0 if run.get("reason") else 10)
+            pr = int(out.strip()) if out.strip().isdigit() else None
+        except subprocess.TimeoutExpired:
+            pr_proc.kill()
+    sha = ctx["sha"]
+    rid = f"{time.time_ns()}-targeted-{sha[:8] or 'nosha'}"
+    results = VQ.vdir(runtime) / "results"
+    results.mkdir(parents=True, exist_ok=True)
+    VQ.write_json(results / f"{rid}.json", {
+        "id": rid, "mode": "targeted", "source": "run", "status": run["status"], "reason": run["reason"],
+        "requester": os.environ.get("GUILDERY_SESSION_ID") or "manual", "requested_at": ctx["requested_at"],
+        "started_at": run["started_at"], "finished_at": VQ.now_iso(),
+        "pr": pr, "branch": ctx["branch"] or None, "sha": sha or None, "worktree": os.getcwd(),
+        "command": shlex.join(argv)[:CMD_CHARS], "locked": ctx["locked"], "exit_code": run["exit_code"],
+        "wait_s": run["wait_s"], "duration_s": run["duration_s"], "profile": run["profile"],
+        "failures_tail": tail_of(log) if run["status"] != "green" else None})
+
+
+def main() -> int:
+    argv = sys.argv[1:]
+    if argv[:1] == ["--"]:
+        argv = argv[1:]
+    if not argv:
+        print(__doc__.split("\n\n")[1], file=sys.stderr)
+        return 2
+
+    ctx = {"requested_at": VQ.now_iso(), "branch": git("rev-parse", "--abbrev-ref", "HEAD"), "sha": git("rev-parse", "HEAD")}
+    try:
+        c = conf()
+    except (subprocess.CalledProcessError, OSError) as e:
+        c = {}
+        warn(f"cannot read guildery.conf ({e}): this run is not recorded")
+    pr_proc = None
+    if c.get("INKLYNE_REPO") and ctx["branch"] not in ("", "HEAD"):
+        try:   # in parallel with the run: no added latency
+            pr_proc = subprocess.Popen(["gh", "-R", c["INKLYNE_REPO"], "pr", "view", ctx["branch"], "--json", "number", "--jq", ".number"],
+                                       stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        except OSError:
+            pr_proc = None
+
+    big = heavy(argv)
+    env = dict(os.environ)
+    if big and "--max-old-space-size" not in env.get("NODE_OPTIONS", ""):
+        env["NODE_OPTIONS"] = f"{env.get('NODE_OPTIONS', '')} {NODE_HEAP}".strip()
+    ctx["locked"] = big and VQ.PG_LOCK not in " ".join(argv)   # a command naming the lock takes it itself
+
+    log = tempfile.NamedTemporaryFile(prefix="testrun-", suffix=".log", delete=False).name
+    run = {"status": "error", "reason": None, "exit_code": None, "profile": None, "wait_s": 0, "duration_s": 0, "started_at": None}
+    try:
+        code = run_it(argv, env, ctx["locked"], log, run)
+        if c.get("RUNTIME") and not run.get("skip"):
+            try:
+                record(Path(c["RUNTIME"]), argv, ctx, run, log, pr_proc)
+            except Exception as e:   # the record never changes the run's outcome
+                warn(f"cannot record this run: {e!r}")
+        return code
+    finally:
+        if pr_proc and pr_proc.returncode is None:
+            pr_proc.kill()
+        Path(log).unlink(missing_ok=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

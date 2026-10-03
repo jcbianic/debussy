@@ -53,11 +53,13 @@ the end of this prompt.
 ## Shared machine: serialize the heavy parts
 Several builders run at once on one host with one test Postgres (`:5334`,
 already running).
-- Wrap **every** backend pytest run and the **full** vitest suite
-  in `flock /tmp/inklyne-pg-tests.lock …`, and give them
-  `NODE_OPTIONS=--max-old-space-size=8192`: on this 4-CPU host vitest workers
-  otherwise hit the heap limit (#1915, not your PR). Targeted vitest files and
-  eslint need neither.
+- Prefix **every** pytest and vitest run, targeted or full, with
+  `$GUILDERY_HOME/bin/testrun --` (e.g. `cd backend && $GUILDERY_HOME/bin/testrun
+  -- uv run pytest tests/x.py`). For any pytest and the **full** vitest suite it
+  takes `/tmp/inklyne-pg-tests.lock` and `NODE_OPTIONS=--max-old-space-size=8192`
+  itself (on this 4-CPU host vitest workers otherwise hit the heap limit, #1915):
+  no `flock` of your own. It exits with the test's code and records the run in
+  the Labo. eslint needs nothing.
 - Never start, stop or reset Docker, the database or a dev stack. Never boot
   servers. If a live stack is already answering you MAY run `yarn screens`;
   otherwise write "screens owed (no live stack)" in the Screenshots line.

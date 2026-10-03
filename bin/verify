@@ -11,6 +11,8 @@ ledger, the same commit queued twice is one run.
                                            and `request` does; flock on runtime/verify/slot.lock
                                            makes any number of starts harmless)
   verify status [--json]                   queue depth, the run in the slot, wait times
+  verify import-full                       copy each new make ci ledger (logs/ci/runs/<sha>.full of
+                                           any inklyne worktree) into the results (bin/tick, each pass)
 
 Exit codes of `request`: 0 green · 1 red · 2 refused at once (dirty worktree, no
 worktree, mode full) · 3 not verified (stale commit, worker error, timeout).
@@ -18,7 +20,9 @@ Result: runtime/verify/results/<id>.json — sha, status (green|red|refused|stal
 source (run|ledger), wait_s, duration_s, ledger (logs/ci/runs/<sha>.fast), failures_tail,
 profile (a run's load, verify_queue.run_profiled()).
 
-Mode full (`make ci`) is the Director's release gate: V1 only knows mode fast.
+Mode full (`make ci`) is the Director's release gate: the queue only runs mode fast. His
+runs are only read back from their ledger (import-full): mode full, source ledger,
+requester director, no profile (the Guildery doesn't run them).
 """
 from __future__ import annotations
 
@@ -54,6 +58,8 @@ TAIL_LINES = 80
 TAIL_CHARS = 8000
 # Same dirtiness as inklyne's scripts/ci.sh git_dirty(): the metrics ledger a run rewrites is not a change.
 DIRTY_PATHSPEC = ["--", ".", ":!docs/architecture/metrics-history.md"]
+# bin/compact purges results past it: import-full must not bring an older ledger back.
+KEEP_DAYS = int(os.environ.get("VERIFY_KEEP_DAYS") or 30)
 
 
 def log(msg: str) -> None:
@@ -296,6 +302,44 @@ def cmd_worker(_: argparse.Namespace) -> int:
             return 0
 
 
+# ---- import-full ---------------------------------------------------------------
+
+def cmd_import_full(_: argparse.Namespace) -> int:
+    """Copy each new make ci ledger (logs/ci/runs/<sha>.full in any worktree of inklyne)
+    into results/full-<sha>-<date>.json, so the Labo lists the Director's runs and they
+    outlive the worktree. Its file's mtime is the run's end: the Labo's order, the purge's age."""
+    RESULTS.mkdir(parents=True, exist_ok=True)
+    wts = [Path(line[9:]) for line in git(INKLYNE, "worktree", "list", "--porcelain").stdout.splitlines()
+           if line.startswith("worktree ")]
+    oldest = time.time() - KEEP_DAYS * 86400
+    for wt in wts:
+        for f in sorted((wt / "logs/ci/runs").glob("*.full")):
+            led = VQ.read_ledger(str(f))
+            try:
+                end = datetime.fromisoformat(led["date"].replace("Z", "+00:00"))
+            except (TypeError, KeyError, ValueError):
+                log(f"import-full: {f}: no readable date, skipped")
+                continue
+            sha = led.get("commit") or f.stem
+            dst = RESULTS / f"full-{sha}-{end.strftime('%Y%m%dT%H%M%SZ')}.json"
+            if end.timestamp() < oldest or dst.exists():
+                continue
+            dur = int(led["duration"]) if str(led.get("duration", "")).isdigit() else None
+            res = {"id": dst.stem, "mode": "full", "source": "ledger", "requester": "director",
+                   "status": led.get("result") if led.get("result") in ("green", "red") else "error",
+                   "pr": None, "branch": led.get("branch"), "worktree": str(wt), "sha": sha,
+                   "requested_at": None, "started_at": datetime.fromtimestamp(end.timestamp() - dur).astimezone().isoformat(timespec="seconds") if dur is not None else None,
+                   "finished_at": end.astimezone().isoformat(timespec="seconds"), "wait_s": None, "duration_s": dur,
+                   "dirty": led.get("dirty") == "true", "ledger": None, "ledger_copy_of": str(f),
+                   "failed": [{"check": c, "seconds": x["seconds"]} for c, x in led["checks"].items() if x["state"] == "FAIL"],
+                   "facts": led["facts"], "failures_tail": None,
+                   "reason": "worktree dirty during the run: it does not describe the commit alone" if led.get("dirty") == "true" else None}
+            VQ.write_json(dst, res)
+            os.utime(dst, (end.timestamp(), end.timestamp()))
+            log(f"import-full: {sha[:8]} {res['status']} ({led.get('branch')}, {end.isoformat()}) from {f}")
+    return 0
+
+
 # ---- status ------------------------------------------------------------------
 
 def fmt_s(s: int | None) -> str:
@@ -331,6 +375,7 @@ def main() -> int:
     s = sub.add_parser("status")
     s.add_argument("--json", action="store_true")
     s.set_defaults(fn=cmd_status)
+    sub.add_parser("import-full").set_defaults(fn=cmd_import_full)
     a = ap.parse_args()
     return a.fn(a)
 

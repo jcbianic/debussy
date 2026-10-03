@@ -157,7 +157,7 @@ for the release as it is now.
   merges, GitHub writes, labels, issues or comments; never edit
   `bridge/asks.md` or the norms; never spawn sessions.
 - Never `make ci`, `make ci-fast`, e2e tiers, servers, Docker or the database.
-  You MAY run a targeted test file to confirm a suspicion (`flock
-  /tmp/inklyne-pg-tests.lock` around any pytest).
+  You MAY run a targeted test file to confirm a suspicion, prefixed by
+  `$GUILDERY_HOME/bin/testrun --` (it takes the Postgres lock for pytest itself).
 - No personal data.
 - One run, then stop. Final message, one line: verdict, blockers, shoulds.
