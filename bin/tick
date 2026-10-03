@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # tick — the 15-min heartbeat (ADR 0009 D25). Bash first: zero tokens when idle.
-# It runs a conversation turn when the Director wrote (bin/converse), and wakes
-# the governor's ops run only when agent mail waits (sweep, drive, digest).
+# It runs a conversation turn when the Director wrote (bin/converse), lands the
+# finished improve-<id> branches (bin/land), and wakes the governor's ops run
+# only when agent mail waits (sweep, drive, digest, land refusals).
 #   tick               regular heartbeat (systemd timer, or the responder on a message)
 #   tick --followup    run by a session's runner when it ends: post its reply now,
 #                      start the next waiting conversation turn, and go on to a
@@ -151,6 +152,62 @@ while read -r f; do
   if [ -f "$DISCORD_OFF_FILE" ]; then mv "$f" "$OUTBOX/sent/" && log "filed $(basename "$f") (discord off)"; continue; fi
   "$here/notify" < "$f" && mv "$f" "$OUTBOX/sent/" && log "sent $(basename "$f")"
 done
+
+# 2c. Landing (improve 2026-10-03-d43): every finished improve-<id> branch goes
+#     into main through bin/land (AGENTS.md § Procedure), no governor wake.
+#     Guildery upkeep, not a chantier and no tokens: before the kill-switch,
+#     whatever PAUSE, NO_BUILD or the quota say; regular ticks only (a followup
+#     stays quick for the Director). One branch per pass, the longest-waiting
+#     first, LAND_LOCK_WAIT_S=0 (a busy lock: next pass). A branch is left alone
+#     while a session of its role runs, if its latest run isn't `done` (failed,
+#     lost, stopped: the governor's), if it has no commit ahead of main, if
+#     runtime/land.hold/<slug> exists (the governor reads it first and lands it
+#     by hand), or if it was refused at its current head. runtime/land/<slug>
+#     keeps "<code> <head>" of its last refusal: exit 1 is retried next pass;
+#     4 (the home's changes) is one notice to the Director; any other code
+#     (2 conflict, 3 check, 5 reverted) one `from: land` mail to the governor,
+#     which wakes him at step 6. Once per slug, code and head: the branch
+#     moving (a fix, a rebase) re-arms it. A failure here never stops the tick.
+land_dir="$RUNTIME/land"
+land_improvements() {
+  local -A last=() running=()
+  local r s slug head st out code err
+  local -a ready=()
+  mkdir -p "$land_dir"
+  # Each improve role's latest run (started_at order) and whether one still runs.
+  while IFS=$'\t' read -r r _ s; do
+    [ -n "$r" ] || continue
+    last[$r]=$s; [ "$s" = running ] && running[$r]=1
+  done < <(jq -r 'select((.role // "") | startswith("improve-")) | [.role, .started_at, .status] | @tsv' \
+             "$SESSIONS"/*.json 2>/dev/null | sort)
+  while read -r slug head; do
+    case $slug in */*) continue ;; esac
+    [ -z "${running[$slug]:-}" ] && [ "${last[$slug]:-}" = done ] || continue
+    [ -e "$RUNTIME/land.hold/$slug" ] && continue
+    [ "$(git -C "$GUILDERY_HOME" rev-list --count "main..$head" 2>/dev/null || echo 0)" -gt 0 ] || continue
+    st=$(cat "$land_dir/$slug" 2>/dev/null || true)
+    [ -n "$st" ] && [ "${st%% *}" != 1 ] && [ "${st#* }" = "$head" ] && continue
+    ready+=("$(stat -c %Y "$land_dir/$slug" 2>/dev/null || echo 0) $slug")
+  done < <(git -C "$GUILDERY_HOME" for-each-ref --format='%(refname:short) %(objectname)' 'refs/heads/improve-*')
+  [ ${#ready[@]} -gt 0 ] || return 0
+  slug=$(printf '%s\n' "${ready[@]}" | sort -n | awk 'NR == 1 {print $2}')
+  code=0; out=$(LAND_LOCK_WAIT_S=0 "$here/land" "$slug" 2>&1 9>&-) || code=$?
+  printf '%s\n' "$out" | sed 's/^/    /' >> "$LOGS/tick.log"
+  head=$(git -C "$GUILDERY_HOME" rev-parse -q --verify "refs/heads/$slug" || true)
+  err=$(grep -m1 ': refused (' <<<"$out" || tail -n 1 <<<"$out")
+  # The state first: whatever happens next, this head is not tried again.
+  if [ "$code" = 0 ]; then rm -f "$land_dir/$slug"; else echo "$code $head" > "$land_dir/$slug"; fi
+  case $code in
+    0|1) ;;
+    4) "$here/notify" "bin/land $slug (amélioration) refusé, code 4 : $err — rien de fusionné (ou le stash est resté dans la home). Nettoie la home, puis bin/land $slug : le tick ne le retente pas tant que la branche n'a pas bougé." 9>&- \
+         || log "land: notify failed for $slug" ;;
+    *) { printf 'from: land\n\n`bin/land %s` refused, exit %s, at %s: %s\n\n' "$slug" "$code" "${head:0:12}" "$err"
+         printf 'The tick leaves this head alone until the branch moves (governor.md § Improvements).\n'
+       } > "$MAILBOXES/governor/$(date -u +%Y%m%dT%H%M%S)-land-$slug.md" ;;
+  esac
+  log "land: $([ "$code" = 0 ] && echo 1 || echo 0) landed ($slug exit $code), $(( ${#ready[@]} - 1 )) more ready"
+}
+[ -n "$followup" ] || ( land_improvements ) || log "land step failed rc=$?"
 
 # What the governor's ops run was woken for. After it ends, only new mail
 # re-wakes it: mail it failed to drain waits for the next regular tick.
