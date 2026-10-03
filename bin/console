@@ -473,20 +473,21 @@ def budget_mode(level: str) -> str:
     return lv["mode"] if lv and lv["active"] else "normal"
 
 
-WORKERS_CONF = ("WORKERS_MAX", "BUILD_MODEL", "BUILD_EFFORT", "BUILD_ALERT_USD", "BUILD_HARD_USD")
+WORKERS_CONF = ("WORKERS_MAX", "DRIVE_EVERY_SET", "BUILD_MODEL", "BUILD_EFFORT", "BUILD_ALERT_USD", "BUILD_HARD_USD")
+DRIVE_EVERY = (15, 30, 60, 120)   # minutes between two drive wakes (guildery.conf accepts these only)
 
 
 def workers_cfg(live: dict | None = None) -> dict:
     """The settings in force for the chantiers (operating/workers.json over
-    guildery.conf's defaults): the drive's cap without a budget instruction's,
-    the builders' model, effort, alert and safety stop (None: never)."""
+    guildery.conf's defaults): the drive's cap and period without a budget
+    instruction's, the builders' model, effort, alert and safety stop (None: never)."""
     try:
         w = json.loads(read(WORKERS))
     except ValueError:
         w = {}
     num = lambda s: float(s) if s else None   # noqa: E731
     live = live or conf(*WORKERS_CONF)
-    return {"max_workers": int(live["WORKERS_MAX"] or 0),
+    return {"max_workers": int(live["WORKERS_MAX"] or 0), "drive_every_min": int(live["DRIVE_EVERY_SET"] or 0),
             "build": {"model": live["BUILD_MODEL"], "effort": live["BUILD_EFFORT"],
                       "alert_usd": num(live["BUILD_ALERT_USD"]), "hard_usd": num(live["BUILD_HARD_USD"])},
             "by": w.get("by"), "at": w.get("at")}
@@ -2155,7 +2156,7 @@ def build_state() -> dict:
     pending_mail = len(list(MAIL.glob("*.md"))) if MAIL.is_dir() else 0
     ev, stks, q = events(), stacks(), quota()
     board = improvements(msgs, sess)
-    live = conf("DRIVE_MAX_WORKERS", "WEEKLY_HARD_PCT", *WORKERS_CONF)   # the budget instruction and the Usine's settings change them
+    live = conf("DRIVE_MAX_WORKERS", "DRIVE_EVERY_MIN", "WEEKLY_HARD_PCT", *WORKERS_CONF)   # the budget instruction and the Usine's settings change them
     index = thread_index(msgs, sess)
     recent = {t["id"] for t in index[:40]}
     for t in index:
@@ -2165,7 +2166,8 @@ def build_state() -> dict:
         "paused": {"on": PAUSE.exists(), "text": read(PAUSE).strip()[:300]},
         "discord_off": {"on": DISCORD_OFF.exists(), "text": read(DISCORD_OFF).strip()[:300]},
         "build_off": {"on": NO_BUILD.exists(), "text": read(NO_BUILD).strip()[:300]},
-        "budget": budget(), "quota": q, "max_workers": live["DRIVE_MAX_WORKERS"], "weekly_hard_pct": live["WEEKLY_HARD_PCT"],
+        "budget": budget(), "quota": q, "max_workers": live["DRIVE_MAX_WORKERS"], "drive_every_min": live["DRIVE_EVERY_MIN"],
+        "weekly_hard_pct": live["WEEKLY_HARD_PCT"],
         "workers_cfg": workers_cfg(live),
         "host": host(),   # the machine's vital signs (État › Machine)
         "running": running, "sessions": [s for s in sess if s["status"] != "running"][:40],
@@ -2715,13 +2717,16 @@ def act(path: str, d: dict) -> dict:
         return {"budget": budget()}
 
     if path == "/api/workers":
-        # The chantiers' cap and the builders' model, effort, alert and safety
-        # stop (Usine): like the budget, a control the loop reads (guildery.conf),
-        # written directly; it applies to the next chantiers.
+        # The chantiers' cap, the drive's period and the builders' model,
+        # effort, alert and safety stop (Usine): like the budget, a control the
+        # loop reads (guildery.conf), written directly; it applies to the next chantiers.
         amount = lambda v: str(v if v is not None else "").strip()   # noqa: E731
         n, alert, hard = amount(d.get("max_workers")), amount(d.get("alert_usd")), amount(d.get("hard_usd"))
+        every = amount(d.get("drive_every_min"))
         if not n.isdigit() or not 1 <= int(n) <= 12:
             raise ValueError("de 1 à 12 chantiers")
+        if not every.isdigit() or int(every) not in DRIVE_EVERY:
+            raise ValueError("drive : toutes les " + ", ".join(map(str, DRIVE_EVERY)) + " min")
         if d.get("model") not in MODELS or d.get("effort") not in EFFORTS:
             raise ValueError("modèle ou effort inconnu")
         if not re.fullmatch(r"\d+(\.\d+)?", alert) or float(alert) <= 0:
@@ -2729,7 +2734,7 @@ def act(path: str, d: dict) -> dict:
         if hard and (not re.fullmatch(r"\d+(\.\d+)?", hard) or float(hard) < float(alert)):
             raise ValueError("arrêt de sécurité : un montant au moins égal à l'alerte, ou vide (jamais)")
         usd = lambda s: int(float(s)) if float(s).is_integer() else float(s)   # noqa: E731
-        doc = {"max_workers": int(n),
+        doc = {"max_workers": int(n), "drive_every_min": int(every),
                "build": {"model": d["model"], "effort": d["effort"], "alert_usd": usd(alert),
                          "hard_usd": usd(hard) if hard else None},
                "by": "director via console", "at": now_iso()}

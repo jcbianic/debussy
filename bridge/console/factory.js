@@ -249,19 +249,21 @@ function queuePanel() {
 }
 
 // Réglages des chantiers (bin/console /api/workers → operating/workers.json,
-// read by guildery.conf): the drive's cap and the builders' model, effort,
-// budget alert and safety stop, for the next chantiers.
-const WK = ["max_workers", "model", "effort", "alert_usd", "hard_usd"];
+// read by guildery.conf): the drive's cap and period and the builders' model,
+// effort, budget alert and safety stop, for the next chantiers.
+const WK = ["max_workers", "drive_every_min", "model", "effort", "alert_usd", "hard_usd"];
 function workersPanel() {
   const w = S.workers_cfg;
   if (!w) return "";
-  const b = w.build || {}, cur = {max_workers: w.max_workers, model: b.model, effort: b.effort, alert_usd: b.alert_usd, hard_usd: b.hard_usd};
+  const b = w.build || {}, cur = {max_workers: w.max_workers, drive_every_min: w.drive_every_min, model: b.model, effort: b.effort, alert_usd: b.alert_usd, hard_usd: b.hard_usd};
   for (const k of WK) if (drafts["wk-" + k] == null) drafts["wk-" + k] = cur[k] == null ? "" : String(cur[k]);
   const sel = (k, opts) => `<select data-draft="wk-${k}">${opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("")}</select>`;
   const burn = String(S.max_workers) !== String(w.max_workers);
+  const every = Number(S.drive_every_min), driveForced = String(S.drive_every_min) !== String(w.drive_every_min);
   return `<section class="panel budget" id="workers-cfg"><h2 class="sec">Réglages des chantiers</h2>
     <div class="row">
       <label>Chantiers en parallèle<input type="number" min="1" max="12" step="1" data-draft="wk-max_workers" style="width:6rem"></label>
+      <label>Drive toutes les${sel("drive_every_min", [15, 30, 60, 120].map(m => [m, m + " min"]))}</label>
       <label>Modèle des builders${sel("model", Object.entries(S.models || {}))}</label>
       <label>Effort${sel("effort", (S.efforts || []).map(e => [e, e]))}</label>
       <label>Alerte budget ($)<input type="number" min="0" step="any" data-draft="wk-alert_usd" style="width:6rem"></label>
@@ -271,6 +273,8 @@ function workersPanel() {
     <p class="small muted" style="margin-bottom:0">S'applique aux prochains chantiers. Un builder planifie puis exécute avec ce modèle ;
       au-delà de l'alerte il continue et le gouverneur est prévenu, l'arrêt de sécurité le coupe (vide : jamais).
       ${burn ? `Une consigne « Tout consommer » fixe ${esc(S.max_workers)} chantiers jusqu'à son échéance.` : ""}
+      ${!driveForced ? "" : every >= 100000 ? "Une semaine « Économe » coupe le drive jusqu'à son échéance."
+        : `Une consigne « Tout consommer » réveille le gouverneur toutes les ${esc(every)} min jusqu'à son échéance.`}
       ${w.at ? `Réglé ${dayhm(w.at)}.` : "Réglages par défaut (guildery.conf)."}</p>
   </section>`;
 }

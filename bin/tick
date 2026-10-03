@@ -316,9 +316,11 @@ last_drive=$(stat -c %Y "$drive_dir/drive.last" 2>/dev/null || echo 0)
 # release milestones; an unchanged pipeline still gets a drive every 4 h.
 # A burn instruction (either level: BUDGET_EAGER) and a console wake (its drive
 # mail waiting) skip the check.
+# One minute of slack on DRIVE_EVERY_MIN: drive.last is touched at tick time and
+# the timer runs every 15 min, so a tick a few seconds early put 60 min at 75.
 if [ -n "$no_build" ]; then drive_note="no drive wake: chantiers off (operating/NO_BUILD)"
 elif [ "$rc" = 0 ] && [ "$workers" -lt "$DRIVE_MAX_WORKERS" ] &&
-   [ $(( $(date +%s) - last_drive )) -ge $(( DRIVE_EVERY_MIN * 60 )) ]; then
+   [ $(( $(date +%s) - last_drive )) -ge $(( DRIVE_EVERY_MIN * 60 - 60 )) ]; then
   drive_body=$(snapshot_body)
   drive_hash=$({ tail -n +2 <<<"$drive_body"
     gh issue list -R "$INKLYNE_REPO" --state open --limit 200 --json number,milestone \
@@ -338,7 +340,7 @@ elif [ "$rc" = 0 ] && [ "$workers" -lt "$DRIVE_MAX_WORKERS" ] &&
   fi
 elif [ "$rc" != 0 ]; then drive_note="no drive wake: $([ "$rc" = 1 ] && echo "ahead of weekly pace" || echo "quota unknown (usage rc=$rc)")"
 elif [ "$workers" -ge "$DRIVE_MAX_WORKERS" ]; then drive_note="no drive wake: $workers/$DRIVE_MAX_WORKERS workers, cap reached"
-else drive_note="no drive wake: next one $(TZ=Europe/Paris date -d "@$(( last_drive + DRIVE_EVERY_MIN * 60 ))" +%H:%M) Paris (every $DRIVE_EVERY_MIN min)"
+else drive_note="no drive wake: next one $(TZ=Europe/Paris date -d "@$(( last_drive + DRIVE_EVERY_MIN * 60 - 60 ))" +%H:%M) Paris (every $DRIVE_EVERY_MIN min)"
 fi
 
 # 6. Gate: agent mail for the governor's ops run? (The Director's messages are
