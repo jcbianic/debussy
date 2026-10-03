@@ -7,7 +7,9 @@ every high-stakes question has an answer that settles it (not « plus tard » or
 bin/build), unless the Director waived it for that release: bridge/grills/
 <x.y.z>.waived, his reason (a release already built before the gate existed).
 Once every PR is integrated, the **review** (bin/release-review):
-product direction, implementation, technical debt, refactoring. Before
+product direction, implementation, technical debt, refactoring; earlier, once
+every issue has its PR and no builder runs, an automatic **pre-review** of the
+release with its open PRs merged locally (`worktree_preview`). Before
 shipping, the **mise au carré** (bin/straighten): the branch rebased on main,
 issues and PRs tagged, the PR to main ready and up to date. Once merged into
 main, the **post-mortem** (bin/postmortem): the console archives the release
@@ -174,6 +176,45 @@ def worktree(checkout: str, version: str, name: str) -> tuple[Path, str]:
     else:
         git("worktree", "add", "-q", "--detach", str(wt), head, cwd=checkout)
     return wt, head
+
+
+def worktree_preview(checkout: str, version: str, name: str, prs: list[int]) -> tuple[Path, str, dict, dict]:
+    """The release as if its open PRs were merged (the pre-review, Director
+    2026-10-03): `worktree` at the branch's head, then each PR's head fetched
+    (pull/<N>/head) and merged --no-ff on top, by increasing number, locally,
+    never pushed. A PR that doesn't merge cleanly is aborted and left out.
+    Returns (worktree, release head, {N: fetched head}, {N: why left out})."""
+    wt, head = worktree(checkout, version, name)
+    heads, left = {}, {}
+    for n in sorted(prs):
+        try:
+            git("fetch", "-q", "origin", f"pull/{n}/head", cwd=wt)
+            heads[n] = git("rev-parse", "FETCH_HEAD", cwd=wt)
+        except RuntimeError as e:
+            left[n] = f"fetch failed: {e}"
+            continue
+        try:   # no hooks, a fixed identity: a local commit nobody pushes
+            git("-c", "user.name=Guildery pre-review", "-c", "user.email=guildery@localhost",
+                "merge", "-q", "--no-ff", "--no-edit", "--no-verify", heads[n], cwd=wt)
+        except RuntimeError as e:
+            files = subprocess.run(["git", "-C", str(wt), "diff", "--name-only", "--diff-filter=U"],
+                                   capture_output=True, text=True).stdout.split()
+            subprocess.run(["git", "-C", str(wt), "merge", "--abort"], capture_output=True)
+            left[n] = (f"conflicts with the PRs merged before it in {', '.join(files[:20])}" if files
+                       else f"does not merge: {e}")
+    return wt, head, heads, left
+
+
+def linked_issues(p: dict) -> list[int]:
+    """Issues a PR works on. closingIssuesReferences is only filled for PRs onto
+    the default branch, so also read `Closes #N` in the body and the issue
+    number bin/build puts at the head of the branch name (`2004-fix-…`)."""
+    nums = {i["number"] for i in p.get("closingIssuesReferences") or []}
+    nums |= {int(n) for n in re.findall(r"(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?|part of)\s+#(\d+)",
+                                         p.get("body") or "")}
+    if m := re.match(r"(\d{3,5})-", p.get("headRefName") or ""):
+        nums.add(int(m.group(1)))
+    return sorted(nums - {p.get("number")})
 
 
 def milestone(repo: str, version: str) -> str:
