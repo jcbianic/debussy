@@ -135,6 +135,51 @@ def grill_gate(doc, ans: dict, waived: str = "") -> dict:
             "unanswered": unanswered, "pending": pending}
 
 
+def grill_answer(version: str, q: dict, choice: str, note: str = "", signed: str = "Note") -> tuple[dict, str]:
+    """One answer to a grill question as the inbox message Product applies:
+    (frontmatter fields, body). `signed` heads the note: the Director's « Note »,
+    or the judge's « Réponse autonome (juge Opus) » with its reason (bin/grill
+    auto). ValueError on a choice the question doesn't take."""
+    def line(s, n):
+        return re.sub(r"\s+", " ", str(s or "")).strip()[:n]
+    qid = line(q.get("id"), 20)
+    opts = {o.get("key"): o for o in q.get("options") or [] if isinstance(o, dict) and o.get("key")}
+    rec = q.get("recommendation") if isinstance(q.get("recommendation"), dict) else {}
+    apply = "Applique-la au plan de la release, puis dis-moi dans ce fil ce que tu as changé."
+    if choice in opts:
+        head, tail = f"**{choice}** — {line(opts[choice].get('label'), 300)}", apply
+    elif choice == "agree":
+        head, tail = "**D'accord** avec la recommandation de la Guildery.", apply
+    elif choice == "other":
+        if not note:
+            raise ValueError("une note est requise pour répondre autrement")
+        head, tail = "**Autrement** : ma note remplace l'approche de la Guildery.", apply
+    elif choice == "dig":
+        head, tail = "**À creuser.**", "Explique-moi d'abord, depuis les sources, dans ce fil. Ne change rien au plan tant que je n'ai pas tranché."
+    elif choice == "later":
+        head, tail = "**Plus tard** : laisse ce point ouvert.", "Ne change rien au plan."
+    else:
+        raise ValueError("choix inconnu")
+    body = f"Grill de la release {version} · question {qid} ({line(q.get('theme'), 20)}) : « {line(q.get('question'), 400)} »\n\n"
+    if q.get("approach"):
+        body += f"Approche de la Guildery : {line(q['approach'], 800)}\n"
+    if rec.get("text"):
+        body += f"Recommandation{' ' + str(rec['key']) if rec.get('key') else ''} : {line(rec['text'], 800)}\n"
+    body += f"\n{head}" + (f"\n\n{signed} : {note}" if note else "") + f"\n\n{tail}"
+    # « À creuser » goes straight to the department that owns the question;
+    # every other answer to Product, which applies it (department.md *Grill*).
+    try:
+        roster = {d["id"] for d in json.loads((HOME / "departments/roster.json").read_text())["departments"]}
+    except (OSError, ValueError, KeyError, TypeError):
+        roster = set()
+    owner = line(q.get("owner"), 20)
+    owner = owner if owner in roster - {"governor"} else "product"
+    if owner != "product":
+        body += f"\n\nPorteur de la question : {owner}."
+    return ({"to": owner if choice == "dig" else "product", "grill": version, "question": qid,
+             "answer": choice, "release": version}, body)
+
+
 def conversation(msgs: list[dict], subject: str) -> str:
     """A step's conversations (thread <subject>[-<stamp>]) for a prompt, oldest
     first, answers not yet handled included."""

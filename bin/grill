@@ -3,9 +3,12 @@
 for one release to the Director as questions, with the context to answer them.
 Required at the beginning: nothing is built on a release until it passes.
 
-  grill scan          each tick: start a griller on a release whose grill was asked for
-  grill <x.y.z>       start one now
-  grill gate <x.y.z>  exit 0 if the release may be built, else 1 and why (bin/build)
+  grill scan                  each tick: start a griller on a release whose grill was asked for,
+                              the judge on a series it hasn't seen; in auto, post its answers
+  grill <x.y.z>               start one now
+  grill gate <x.y.z>          exit 0 if the release may be built, else 1 and why (bin/build)
+  grill auto <x.y.z> [N|off]  the Director's switch: auto for N series (1–3, default 1), off = shadow
+  grill calib [x.y.z]         the judge against the Director, added to operating/grill-calibration.md
 
 The console's « Préparer le grill » / « Nouvelle série » writes
 bridge/grills/<x.y.z>.request (his focus for the series, may be empty). A
@@ -20,9 +23,25 @@ opened. The griller is Product's session: it consults Tech, QA, Design,
 Security and Marketing on their themes and reads the cadrage's conversation.
 The gate opens once every high-stakes question has an answer that settles it
 and Product has handled it (bin/lib/release_steps.py).
+
+The judge (Director 2026-10-03, operating/prompts/grill-judge.md, role
+grill-judge-<x.y.z>, opus, read-only): after each series, on every release,
+it answers the questions nobody answered yet as the Director would, or
+escalates them to him, in bridge/grills/<x.y.z>.auto.json. In shadow (a
+release absent from operating/auto-mode.json, the default) nothing is posted.
+In auto (`grill auto`, his switch, per release) each non-escalated answer is
+posted as the console's answer message, `from: grill-judge`, `auto: true`, its
+reason in the body: Product applies it, the gate counts it, and his own later
+answer overrides it. While the series is below N and Product has handled every
+answer, the next series is asked without waiting for him. `grill calib`
+measures the judge against his answers (and his re-answers in auto).
 """
 import json
+import os
+import re
+import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 HOME = Path(__file__).resolve().parent.parent
@@ -30,6 +49,13 @@ sys.path.insert(0, str(HOME / "bin/lib"))
 import release_steps as RS   # noqa: E402
 
 C = RS.conf("INKLYNE_REPO", "INKLYNE_DIR")
+AUTO_MODE = HOME / "operating/auto-mode.json"
+PRIORITIES = HOME / "operating/release-priorities.json"
+CALIB = HOME / "operating/grill-calibration.md"
+JUDGE = "grill-judge"
+JUDGE_DIR = RS.GRILLS / "judge"   # <x.y.z>.failed when the judge's spawn fails
+ROUNDS_MAX = 3
+SIGNED = "Réponse autonome (juge Opus)"
 
 
 def gate(version: str) -> dict:
@@ -66,10 +92,300 @@ def start(version: str) -> str:
                      "--budget", "6"])
 
 
+# ---- the judge ------------------------------------------------------------
+
+def read_json(p: Path) -> dict:
+    try:
+        v = json.loads(p.read_text())
+    except (OSError, ValueError):
+        return {}
+    return v if isinstance(v, dict) else {}
+
+
+def write_json(p: Path, data: dict) -> None:
+    tmp = p.with_name(f".{p.name}.part")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
+    os.replace(tmp, p)
+
+
+def series(doc) -> int:
+    return int((doc or {}).get("round") or 1) if doc else 0
+
+
+def questions(doc) -> dict:
+    return {q["id"]: q for q in (doc or {}).get("questions") or [] if isinstance(q, dict) and q.get("id")}
+
+
+def verdicts(version: str, doc) -> dict:
+    """{question id: entry} from bridge/grills/<x.y.z>.auto.json, for the
+    grill's questions. An entry that isn't a valid answer (unknown key, a
+    choice the judge must not make, `agree` without a recommendation) is an
+    escalation: never posted."""
+    qs, out = questions(doc), {}
+    for e in read_json(RS.GRILLS / f"{version}.auto.json").get("answers") or []:
+        if not isinstance(e, dict) or e.get("id") not in qs:
+            continue
+        q = qs[e["id"]]
+        rec = q.get("recommendation") if isinstance(q.get("recommendation"), dict) else {}
+        keys = {o.get("key") for o in q.get("options") or [] if isinstance(o, dict) and o.get("key")}
+        if (rec.get("key") or rec.get("text")):
+            keys.add("agree")
+        e = dict(e, reason=str(e.get("reason") or "").strip())
+        if not e.get("escalate") and e.get("choice") not in keys:
+            e = dict(e, escalate=True, reason=f"réponse invalide du juge ({e.get('choice')!r}) : {e['reason']}")
+        out[e["id"]] = e
+    return out
+
+
+def judge_tried(version: str, since: float) -> bool:
+    """A judge session already ran on this series (it ended without its file)."""
+    for f in RS.SESSIONS.glob("*.json"):
+        s = read_json(f)
+        if s.get("role") == f"{JUDGE}-{version}":
+            try:
+                if datetime.fromisoformat(s.get("started_at") or "").timestamp() >= since:
+                    return True
+            except ValueError:
+                continue
+    return False
+
+
+def direction(version: str) -> str:
+    rel = (read_json(PRIORITIES).get("releases") or {}).get(version)
+    return str(rel.get("text") or "").strip() if isinstance(rel, dict) else ""
+
+
+def judge(version: str, doc: dict, todo: list[str], msgs: list[dict]) -> str:
+    rnd = series(doc)
+    talk = RS.conversation(msgs, f"grill-{version}")
+    scope = RS.conversation(msgs, f"scope-{version}")
+    lines = [(HOME / "operating/prompts/grill-judge.md").read_text(), "\n## This run",
+             f"- GUILDERY_HOME: {HOME} (your working directory)",
+             f"- Product repo: {C['INKLYNE_REPO']} (`gh -R {C['INKLYNE_REPO']} …`, read only); the Director's checkout, read only: {C['INKLYNE_DIR']}",
+             f"- Release: `{version}`; the grill: `bridge/grills/{version}.json`, series (round) {rnd}",
+             f"- His direction for the release: {direction(version) or '(none written)'}",
+             f"- Write `bridge/grills/{version}.auto.json`: round {rnd}",
+             f"- The questions to judge ({len(todo)}): {', '.join(todo)}"]
+    if scope:
+        lines += ["\n## The cadrage's conversation (his decisions on the scope)\n", scope]
+    if talk:
+        lines += ["\n## The grill's conversation so far (his earlier answers, the departments' replies)\n", talk]
+    JUDGE_DIR.mkdir(exist_ok=True)
+    return RS.spawn(JUDGE_DIR, version, f"{JUDGE}-{version}", "\n".join(lines) + "\n",
+                    ["--item", f"grill-{version}", "--release", version, "--budget", "3"])
+
+
+def judge_scan(msgs: list[dict]) -> None:
+    """Each tick, every release: the judge on a series it hasn't judged, once
+    the griller is done and a chantier slot is free (one per tick). A series
+    whose questions are all answered already is marked judged without a session."""
+    running = RS.running_records()
+    busy = {s.get("role", "") for s in running}
+    workers = sum(1 for s in running if s.get("worker"))
+    for p in sorted(RS.GRILLS.glob("*.json"), key=lambda p: p.stat().st_mtime):
+        version = p.stem
+        doc = RS.read_doc(RS.GRILLS, version, "questions")
+        if not doc or not RS.VERSION.fullmatch(version):
+            continue
+        rnd, auto_p = series(doc), RS.GRILLS / f"{version}.auto.json"
+        auto = read_json(auto_p)
+        if int(auto.get("round") or 0) >= rnd or {f"grill-{version}", f"{JUDGE}-{version}"} & busy:
+            continue
+        since, failed = p.stat().st_mtime, JUDGE_DIR / f"{version}.failed"
+        if (failed.exists() and failed.stat().st_mtime >= since) or judge_tried(version, since):
+            continue   # tried on this series: the next one tries again
+        ans, seen = RS.answers(msgs, "grill", version, "question"), verdicts(version, doc)
+        todo = [qid for qid in questions(doc) if qid not in ans and qid not in seen]
+        if not todo:
+            write_json(auto_p, {"version": version, "answers": [], **auto, "round": rnd})
+            continue
+        cap = int(RS.conf("DRIVE_MAX_WORKERS")["DRIVE_MAX_WORKERS"] or 0)
+        if workers >= cap:
+            print(f"{JUDGE}-{version}: waits for a chantier ({workers}/{cap})")
+            return
+        try:
+            print(f"{JUDGE}-{version} → {judge(version, doc, todo, msgs)}")
+        except RuntimeError as e:
+            print(f"{JUDGE}-{version}: {e}")
+        return
+
+
+# ---- auto mode ------------------------------------------------------------
+
+def modes() -> dict:
+    """{version: {"mode": "auto", "rounds": N}}: the releases the Director
+    switched to auto. Absent = shadow."""
+    return {v: e for v, e in read_json(AUTO_MODE).items()
+            if not v.startswith("_") and isinstance(e, dict) and e.get("mode") == "auto"}
+
+
+def post(meta: dict, body: str) -> str:
+    """An inbox message in the console's format (bin/tick routes it to Product)."""
+    RS.INBOX.mkdir(parents=True, exist_ok=True)
+    now = datetime.now(timezone.utc)
+    stamp = now.strftime("%Y%m%dT%H%M%S")
+    mid = f"{JUDGE}-{stamp}-{meta['question']}"
+    head = {"from": JUDGE, "via": "auto", "message_id": mid, "at": now.strftime("%Y-%m-%dT%H:%M:%SZ")} | meta
+    text = "---\n" + "".join(f"{k}: {v}\n" for k, v in head.items() if v not in (None, "")) + "---\n" + body.strip() + "\n"
+    name = f"{stamp}-{JUDGE}-{meta['question']}.md"
+    tmp = RS.INBOX / f".{name}.part"   # bin/tick only reads *.md
+    tmp.write_text(text)
+    os.replace(tmp, RS.INBOX / name)
+    return mid
+
+
+def thread(version: str) -> str:
+    out = subprocess.run([str(HOME / "bin/conversation"), "--current", f"grill-{version}"],
+                         capture_output=True, text=True)
+    th = out.stdout.strip()
+    return th if re.fullmatch(rf"grill-{re.escape(version)}(-\d{{8}}-\d{{6}})?", th) else f"grill-{version}"
+
+
+def auto_scan(msgs: list[dict]) -> None:
+    """Each tick, the releases in auto: post the judge's answers to questions
+    nobody answered, then ask the next series once Product handled them."""
+    busy = {s.get("role", "") for s in RS.running_records()}
+    for version, mode in modes().items():
+        if not RS.VERSION.fullmatch(version) or RS.grill_waiver(version) \
+                or {f"grill-{version}", f"{JUDGE}-{version}"} & busy:
+            continue
+        doc = RS.read_doc(RS.GRILLS, version, "questions")
+        qs, ans, vs = questions(doc), RS.answers(msgs, "grill", version, "question"), verdicts(version, doc)
+        th, posted = "", 0
+        for qid, e in vs.items():
+            if e.get("escalate") or qid in ans:
+                continue   # his, or already answered: an auto answer never follows another answer
+            th = th or thread(version)
+            meta, body = RS.grill_answer(version, qs[qid], e["choice"], e["reason"] or "—", SIGNED)
+            post(meta | {"thread": th, "channel": "console", "auto": "true", "round": e.get("round") or series(doc)}, body)
+            posted += 1
+        if posted:
+            print(f"{JUDGE}-{version}: {posted} answer(s) posted (auto)")
+            continue   # Product handles them first
+        rounds = min(int(mode.get("rounds") or 1), ROUNDS_MAX)
+        req, failed = RS.GRILLS / f"{version}.request", RS.GRILLS / f"{version}.failed"
+        if series(doc) >= rounds or (doc or {}).get("done") or req.exists() or failed.exists():
+            continue
+        if doc and (int(read_json(RS.GRILLS / f"{version}.auto.json").get("round") or 0) < series(doc)
+                    or any(not a["handled"] for qid, a in ans.items() if qid in qs)):
+            continue   # not judged yet, or Product hasn't applied every answer
+        req.write_text("\n")   # no focus: the griller asks what the answers opened
+        print(f"grill-{version}: series {series(doc) + 1}/{rounds} asked (auto)")
+
+
+def switch(version: str, arg: str) -> int:
+    modes_all = read_json(AUTO_MODE)
+    if arg == "off":
+        modes_all.pop(version, None)
+        write_json(AUTO_MODE, modes_all)
+        print(f"{version}: shadow (the judge answers nothing)")
+        return 0
+    if not arg.isdigit() or not 1 <= int(arg) <= ROUNDS_MAX:
+        print(f"series: 1 to {ROUNDS_MAX}, or off", file=sys.stderr)
+        return 2
+    if not direction(version):
+        print(f"{version}: no direction written in operating/release-priorities.json: auto refused", file=sys.stderr)
+        return 1
+    modes_all[version] = {"mode": "auto", "rounds": int(arg),
+                          "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    write_json(AUTO_MODE, modes_all)
+    print(f"{version}: auto for {arg} series (the judge's answers are posted, escalations wait for the Director)")
+    return 0
+
+
+# ---- calibration ----------------------------------------------------------
+
+def same(q: dict, a: str, b: str) -> bool:
+    rk = (q.get("recommendation") or {}).get("key") if isinstance(q.get("recommendation"), dict) else None
+    norm = lambda x: rk if x == "agree" and rk else x   # noqa: E731
+    return norm(a) == norm(b)
+
+
+def note_of(m: dict) -> str:
+    n = re.search(r"\n\nNote : (.*?)(\n\n|$)", m.get("body") or "", re.S)
+    return f" : « {re.sub(r'\s+', ' ', n.group(1)).strip()[:300]} »" if n else ""
+
+
+def calibrate(versions: list[str]) -> tuple[list[str], dict]:
+    """The judge against the Director: (report lines, totals). Shadow: his
+    latest settled answer (dig/later are not one yet). Auto: his answer after
+    the judge's, compared with it; none = tacit agreement."""
+    msgs = RS.box_messages()
+    tot = {"judged": 0, "escalated": 0, "agree": 0, "tacit": 0, "disagree": 0, "pending": 0}
+    rows, disagree, escalated = [], [], []
+    for v in versions:
+        doc = RS.read_doc(RS.GRILLS, v, "questions")
+        qs, vs = questions(doc), verdicts(v, doc)
+        his, auto = {}, {}
+        for m in msgs:
+            if m.get("grill") == v and m.get("question"):
+                if m["who"] == "director":
+                    his[m["question"]] = m
+                elif m.get("from") == JUDGE:
+                    auto.setdefault(m["question"], m)
+        n = dict.fromkeys(tot, 0)
+        for qid, e in vs.items():
+            q, d, a = qs[qid], his.get(qid), auto.get(qid)
+            n["judged"] += 1
+            tag = f"`{v} {qid}` ({q.get('theme', '?')}, {q.get('stakes', '?')})"
+            if e.get("escalate"):
+                n["escalated"] += 1
+                escalated.append(f"- escalade {tag} : {e['reason'][:300]} → Directeur : "
+                                 + (f"**{d['answer']}**{note_of(d)}" if d else "pas encore répondu"))
+                continue
+            if a and (not d or d["mtime"] < a["mtime"]):
+                n["agree"] += 1
+                n["tacit"] += 1
+                continue
+            if not d or (not a and d["answer"] in RS.UNSETTLED):
+                n["pending"] += 1
+                continue
+            if same(q, e["choice"], d["answer"]):
+                n["agree"] += 1
+                continue
+            n["disagree"] += 1
+            disagree.append(f"- désaccord {tag}{' (auto, répondu à nouveau)' if a else ''} : juge **{e['choice']}** "
+                            f"({e['reason'][:300]}) → Directeur **{d['answer']}**{note_of(d)}")
+        for k in tot:
+            tot[k] += n[k]
+        rows.append(f"- {v}{' (auto)' if v in modes() else ''} : " + summary(n))
+    lines = rows + ([f"- Total : {summary(tot)}"] if len(rows) > 1 else [])
+    return lines, {"totals": tot, "disagree": disagree, "escalated": escalated}
+
+
+def summary(n: dict) -> str:
+    pct = lambda a, b: f"{round(100 * a / b)} %" if b else "—"   # noqa: E731
+    decided = n["agree"] + n["disagree"]
+    return (f"{n['judged']} questions jugées, {n['escalated']} escalades ({pct(n['escalated'], n['judged'])}) ; "
+            f"accord {n['agree']}/{decided} hors escalades ({pct(n['agree'], decided)})"
+            + (f", dont {n['tacit']} tacite{'s' if n['tacit'] > 1 else ''}" if n["tacit"] else "")
+            + (f" ; {n['pending']} sans réponse tranchée de sa part" if n["pending"] else ""))
+
+
+def calib(versions: list[str]) -> int:
+    if not versions:
+        print("nothing to calibrate: no bridge/grills/*.auto.json yet")
+        return 0
+    lines, r = calibrate(versions)
+    known = CALIB.read_text() if CALIB.exists() else ""
+    new = [x for x in r["disagree"] + r["escalated"] if x.split(" : ")[0] not in known]
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    out = [f"\n### {today} · bin/grill calib {' '.join(versions)}", *lines]
+    out += [f"\nNouveaux désaccords et escalades ({len(new)}) :", *new] if new else []
+    text = "\n".join(out) + "\n"
+    with CALIB.open("a") as f:
+        f.write(text)
+    print(text.strip())
+    return 0
+
+
 def main(argv: list[str]) -> int:
     RS.GRILLS.mkdir(parents=True, exist_ok=True)
     if argv[:1] == ["scan"]:
         RS.scan(RS.GRILLS, "grill-", start)
+        msgs = RS.box_messages()
+        judge_scan(msgs)
+        auto_scan(msgs)
         return 0
     if len(argv) == 2 and argv[0] == "gate" and RS.VERSION.fullmatch(argv[1].removeprefix("release/")):
         version = argv[1].removeprefix("release/")
@@ -78,6 +394,11 @@ def main(argv: list[str]) -> int:
             return 0
         print(f"grill of {version} not passed: {g['reason']} (console #releases/{version}/grill)", file=sys.stderr)
         return 1
+    if argv[:1] == ["auto"] and len(argv) in (2, 3) and RS.VERSION.fullmatch(argv[1]):
+        return switch(argv[1], argv[2] if len(argv) == 3 else "1")
+    if argv[:1] == ["calib"] and len(argv) <= 2:
+        vs = argv[1:] or sorted(p.name.removesuffix(".auto.json") for p in RS.GRILLS.glob("*.auto.json"))
+        return calib([v for v in vs if RS.VERSION.fullmatch(v)])
     if len(argv) == 1 and RS.VERSION.fullmatch(argv[0]):
         print(start(argv[0]))
         return 0
