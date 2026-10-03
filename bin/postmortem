@@ -17,6 +17,7 @@ bridge/archives/<x.y.z>.json. No worktree: the release branch is gone once
 merged; the session reads main and GitHub.
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -29,6 +30,47 @@ C = RS.conf("INKLYNE_REPO", "INKLYNE_DIR")
 
 def block(title: str, doc) -> list[str]:
     return [f"\n## {title}\n", "```json", json.dumps(doc, ensure_ascii=False, indent=1), "```"] if doc else []
+
+
+ANSWERS = {"agree": "d'accord avec la recommandation", "other": "autrement (sa note remplace l'approche)",
+           "dig": "à creuser (ouvert)", "later": "plus tard (ouvert)"}
+NOTE = re.compile(r"\n\nNote : (.*?)(?:\n\n(?:Applique-la au plan|Explique-moi d'abord|Ne change rien au plan)[^\n]*"
+                  r"(?:\n\nPorteur de la question : [^\n]*)?)?\Z", re.S)
+
+
+def director_note(m: dict) -> str:
+    """The Director's own note in an answer the console wrote, or ""."""
+    hit = NOTE.search(m["body"])
+    return hit.group(1).strip() if hit else ""
+
+
+def decisions(msgs: list[dict], version: str) -> dict | None:
+    """Every decision the Director took for the release from the bridge, whole
+    (no conversation cap): each grill question with every answer he gave it,
+    oldest first (the last one stands, RS.answers), and his scope validations."""
+    doc = RS.read_doc(RS.GRILLS, version, "questions") or {"questions": []}
+    mine = [m for m in msgs if m["who"] == "director"]
+    latest = RS.answers(mine, "grill", version, "question")
+    grill = []
+    for q in doc["questions"]:
+        if not isinstance(q, dict) or not q.get("id"):
+            continue
+        opts = {o.get("key"): o.get("label", "") for o in q.get("options") or [] if isinstance(o, dict)}
+        given = [{"answer": m.get("answer", ""),
+                  "meaning": f"{m['answer']} — {opts[m['answer']]}" if m.get("answer") in opts
+                  else ANSWERS.get(m.get("answer"), m.get("answer", "")),
+                  "at": m.get("at") or m["file"], "note": director_note(m), "message": m["file"]}
+                 for m in mine if m.get("grill") == version and m.get("question") == q["id"]]
+        rec = q.get("recommendation") if isinstance(q.get("recommendation"), dict) else {}
+        rk = rec.get("key")
+        grill.append({"id": q["id"], "round": q.get("round"), "theme": q.get("theme"), "stakes": q.get("stakes"),
+                      "question": q.get("question"),
+                      "recommendation": (f"{rk} — {opts.get(rk, '')} : " if rk else "") + rec.get("text", ""),
+                      "refs": q.get("refs") or [],
+                      "answer": (latest.get(q["id"]) or {}).get("answer"), "answers": given})
+    scope = [{"at": m.get("at") or m["file"], "covers": m.get("covers", ""), "note": director_note(m), "message": m["file"]}
+             for m in mine if m.get("scope") == version and m.get("answer") == "agree"]
+    return {"grill": grill, "scope": scope} if grill or scope else None
 
 
 def start(version: str) -> str:
@@ -57,6 +99,8 @@ def start(version: str) -> str:
     if waiver:
         lines += ["\n## The grill was waived by the Director\n", waiver]
     lines += block("The grill (the plan as put to the Director)", RS.read_doc(RS.GRILLS, version, "questions"))
+    lines += block("The Director's decisions (every grill answer and scope validation, from the bridge; "
+                   "the conversations below may be cut, this is whole)", decisions(msgs, version))
     lines += block("The release review (last round)", RS.read_doc(RS.REVIEWS, version, "findings"))
     lines += block("The last mise au carré", RS.read_doc(RS.STRAIGHTEN, version, "done"))
     for subject, title in ((f"scope-{version}", "cadrage"), (f"grill-{version}", "grill"), (f"review-{version}", "review"),

@@ -21,6 +21,10 @@ retro proposes a change to the Guildery.
    section, if any), the grill and its conversation (or the Director's
    waiver), the cadrage conversation, the shape files of its priorities
    (`bridge/meetings/*/shape-*.md`), the asks about it in `bridge/asks.md`.
+   *The Director's decisions* under *This run* holds every answer he gave
+   the grill (each question, its recommendation, his answers oldest first
+   with his notes) and his scope validations, whole: the conversations may
+   be cut at their start, this block never is.
 2. How it went: the release review (every round's findings, his triage),
    the mise au carré, the release conversation; the journals
    (`memory/journal/<day>.md`, `memory/log/daily/`) and meetings
@@ -65,6 +69,9 @@ UTF-8, JSON only:
   "generated_at": "<ISO 8601 with offset>",
   "verdict": "smooth | bumpy | rough",
   "summary": "3–5 sentences: what the release delivered against its plan, how it went, the one thing to change",
+  "decisions": [{"theme": "…", "summary": "1–2 phrases : ce qui a été décidé et pourquoi",
+                 "items": [{"decision": "une ligne", "at": "2026-10-02", "from": "grill q12 | périmètre | ask",
+                            "answer": "his answer as given: the option and his note, verbatim", "refs": [1942]}]}],
   "timeline": [{"at": "2026-09-24", "event": "one line"}],
   "delivery": {"planned": 12, "shipped": 10,
                "out": [{"ref": 1875, "why": "moved to 1.4.0: …"}],
@@ -86,6 +93,16 @@ UTF-8, JSON only:
 - `verdict`: `smooth` (shipped as planned, no surprise), `bumpy` (shipped,
   with detours worth learning from), `rough` (late, scope lost, or a
   defect reached users).
+- `decisions`: what the Director decided for this release and why, from
+  *The Director's decisions* (grill answers, scope validations) and the
+  asks about it he closed in `bridge/asks.md`. 3–8 themes (fewer when he
+  decided little), each high-stakes grill question in one item; close
+  answers merged into one item, which cites each of its sources in `from`
+  (`grill q3, q7`). A `later` or `dig` never settled afterwards is left out
+  or written as still open; an answer that replaced an earlier one (or a
+  decision that reversed another) says so in its `decision`. `answer`
+  quotes what he answered, so a summary that betrays it shows. Empty list
+  when he decided nothing (a waived grill, no scope validation, no ask).
 - `timeline`: 5–15 events, oldest first, dates as precise as the source.
 - `lessons`: 1–5, the ones worth a change; each has an `action`. Nothing is
   adopted by your writing it: the Director decides.

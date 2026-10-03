@@ -1487,6 +1487,10 @@ function archiveCard(a, first) {
   const list = xs => (xs || []).length ? `<ul>${xs.map(x => `<li>${linkify(x, S.repo)}</li>`).join("")}</ul>` : "";
   const owner = o => o === "director" ? "Directeur" : ((S.roster || []).find(d => d.id === o) || {}).name || o;
   const why = x => `<li>${x.ref ? ghRef(x.ref) + " " : ""}${linkify(x.why || x.title || "", S.repo)}</li>`;
+  const arr = x => Array.isArray(x) ? x : [], decided = arr(pm && pm.decisions).filter(g => g && typeof g === "object");
+  const decision = (x, k) => `<details class="small" data-open="${esc(k)}" ${opened[k] ? "open" : ""}><summary>${linkify(x.decision || "", S.repo)}</summary>
+      ${x.answer ? `<div><span class="muted">Ta réponse :</span> ${linkify(x.answer, S.repo)}</div>` : ""}
+      <div class="muted">${[x.from && esc(x.from), x.at && esc(x.at), ...arr(x.refs).map(ghRef)].filter(Boolean).join(" · ")}</div></details>`;
   const facts = `<section><div class="small">
       ${M.url ? `<a class="chip ok" href="${esc(M.url)}" target="_blank" rel="noopener">mergée dans main #${esc(M.number)}</a>` : ""}
       ${a.milestone ? `<a class="chip" href="${esc(a.milestone.url)}" target="_blank" rel="noopener">milestone ${esc(a.milestone.title)}</a>` : ""}
@@ -1497,6 +1501,9 @@ function archiveCard(a, first) {
       ${a.note ? `<p class="small muted">Ta note à l'archivage : ${esc(a.note)}</p>` : ""}</section>`;
   const report = !pm ? "" : `<section><h2 class="sec">Post-mortem <span class="chip ${vc}">${esc(vl)}</span><span class="small muted">${dayhm(pm.generated_at)}</span></h2>
       ${pm.summary ? `<p>${linkify(pm.summary, S.repo)}</p>` : ""}</section>
+    ${decided.length ? `<section><h2 class="sec">Décisions</h2>${decided.map((g, i) => `<div class="pm-item"><b>${esc(g.theme || "")}</b>
+        ${g.summary ? `<p>${linkify(g.summary, S.repo)}</p>` : ""}
+        ${arr(g.items).map((x, j) => decision(x || {}, `pm-d-${v}-${i}-${j}`)).join("")}</div>`).join("")}</section>` : ""}
     ${pm.delivery ? `<section><h2 class="sec">Livré</h2><p class="small">${esc(pm.delivery.shipped ?? "?")} livrés sur ${esc(pm.delivery.planned ?? "?")} prévus</p>
       ${(pm.delivery.out || []).length ? `<div class="small muted">Sortis de la release</div><ul>${pm.delivery.out.map(why).join("")}</ul>` : ""}
       ${(pm.delivery.unplanned || []).length ? `<div class="small muted">Entrés sans être prévus</div><ul>${pm.delivery.unplanned.map(why).join("")}</ul>` : ""}</section>` : ""}
