@@ -28,7 +28,16 @@ for how work is packaged for the Director.
 4. **Green:** `make ci-fast` passes on the branch (the only PR gate; no remote CI
    runs on PRs). Agents get it through the verification queue, one run at a time
    on the machine: `bin/verify request <pr> --wait`, never `make ci-fast` by hand.
-   A commit already green is answered from the ledger without running. `make ci` is the Director's release gate, run at the end of the release chain, and
+   A commit already green is answered from the ledger without running.
+   **Repeated runs** (Director, grill 1.3.13 q13, 2026-10-03): a test PR of 1.3.13
+   (a flake fix) proves itself with `bin/verify request <pr> --wait --repeat 3`:
+   three runs of its head commit in a row through the same queue, each recorded
+   on its own (sha, `source: run`, duration), never answered from the ledger. The
+   builder reads `Errors` in each run's journal (its `checks_log`, that run's copy
+   of `logs/ci/*.log`) and pastes the three results in the PR: status, duration,
+   `Errors` found or none. Fallback if `--repeat` is not available: three empty
+   commits (`git commit --allow-empty`), one request each. `make ci` is the
+   Director's release gate, run at the end of the release chain, and
    agents never run it. No remote CI anywhere: everything runs locally (Director
    2026-10-02; queue design in `operating/verify-queue.md`).
 5. **Tested at the lowest tier that can observe the change:** vitest,

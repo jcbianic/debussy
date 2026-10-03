@@ -5,8 +5,12 @@ Agents ask the queue for `make ci-fast` on a PR instead of running it: one run
 at a time on the machine, a commit already green is answered from inklyne's CI
 ledger, the same commit queued twice is one run.
 
-  verify request <pr> [--wait|--no-wait]   queue the PR's worktree HEAD (default --no-wait).
+  verify request <pr> [--wait|--no-wait] [--repeat N]
+                                           queue the PR's worktree HEAD (default --no-wait).
                                            --wait blocks until the result and prints it.
+                                           --repeat N: N runs of that commit in a row, each its own
+                                           answer (source run), never answered from the ledger nor
+                                           merged with another request; --wait prints them as a list.
   verify worker                            take requests FIFO and run them (bin/tick starts it,
                                            and `request` does; flock on runtime/verify/slot.lock
                                            makes any number of starts harmless)
@@ -15,10 +19,13 @@ ledger, the same commit queued twice is one run.
                                            any inklyne worktree) into the results (bin/tick, each pass)
 
 Exit codes of `request`: 0 green · 1 red · 2 refused at once (dirty worktree, no
-worktree, mode full) · 3 not verified (stale commit, worker error, timeout).
+worktree, mode full) · 3 not verified (stale commit, worker error, timeout). With
+--repeat: 0 all green · 1 one red at least · 3 otherwise one not verified.
 Result: runtime/verify/results/<id>.json — sha, status (green|red|refused|stale|error),
 source (run|ledger), wait_s, duration_s, ledger (logs/ci/runs/<sha>.fast), failures_tail,
-profile (a run's load, verify_queue.run_profiled()).
+profile (a run's load, verify_queue.run_profiled()); a --repeat run adds repeat {run, of,
+series} and checks_log (runtime/verify/logs/<id>.checks.log: the per-check logs of that run,
+logs/ci/*.log and failures.md, which the next run of the series overwrites in the worktree).
 
 Mode full (`make ci`) is the Director's release gate: the queue only runs mode fast. His
 runs are only read back from their ledger (import-full): mode full, source ledger,
@@ -145,6 +152,8 @@ def cmd_request(a: argparse.Namespace) -> int:
     base = {"pr": int(a.pr), "branch": branch, "worktree": str(wt), "sha": sha, "mode": a.mode,
             "requester": os.environ.get("GUILDERY_SESSION_ID", "manual"), "requested_at": VQ.now_iso()}
 
+    if a.repeat is not None:
+        return request_series(a, base, sha)
     rid = f"{time.time_ns()}-pr{a.pr}-{sha[:8]}"
     green, note = ledger_green(wt, sha)
     if green:
@@ -169,17 +178,40 @@ def cmd_request(a: argparse.Namespace) -> int:
         print(json.dumps({"id": rid, "status": "queued", "depth": s["depth"], "sha": sha,
                           "result": str(RESULTS / f"{rid}.json")}))
         return 0
-    return wait_for(rid)
+    return finish(wait_for(rid))
 
 
-def wait_for(rid: str) -> int:
+def request_series(a: argparse.Namespace, base: dict, sha: str) -> int:
+    """--repeat N: N requests of one commit, queued together so they run in a row (the queue
+    is FIFO by id), each answered by its own run: no ledger answer, no merge with a request
+    already queued. Proof that a flake is fixed needs runs, not the ledger's « déjà vert »."""
+    with Locked(QLOCK):
+        t = time.time_ns()
+        rids = [f"{t + i}-pr{a.pr}-{sha[:8]}" for i in range(a.repeat)]
+        for i, rid in enumerate(rids, 1):
+            VQ.write_json(QUEUE / f"{rid}.json", {**base, "id": rid, "repeat": {"run": i, "of": a.repeat, "series": rids[0]}})
+        log(f"#{a.pr} {sha[:8]}: {a.repeat} runs queued as {rids[0]} (series)")
+    kick_worker()
+
+    if not a.wait:
+        s = VQ.snapshot(RUNTIME)
+        print(json.dumps({"ids": rids, "status": "queued", "repeat": a.repeat, "depth": s["depth"], "sha": sha,
+                          "results": [str(RESULTS / f"{rid}.json") for rid in rids]}))
+        return 0
+    results = [wait_for(rid) for rid in rids]
+    print(json.dumps(results, indent=2, ensure_ascii=False))
+    statuses = [r["status"] for r in results]
+    return 1 if "red" in statuses else 0 if all(s == "green" for s in statuses) else 3
+
+
+def wait_for(rid: str) -> dict:
     path, last_kick = RESULTS / f"{rid}.json", time.monotonic()
     while not (res := VQ.read_json(path)):
         time.sleep(POLL_S)
         if time.monotonic() - last_kick > KICK_EVERY_S:   # the worker died or was never started
             kick_worker()
             last_kick = time.monotonic()
-    return finish(res)
+    return res
 
 
 def finish(res: dict) -> int:
@@ -212,6 +244,24 @@ def tail_of(p: Path) -> str | None:
     return text[-TAIL_CHARS:]
 
 
+def save_check_logs(wt: Path, since: float, dst: Path) -> str | None:
+    """A series run's per-check logs (logs/ci/*.log and failures.md written since it started)
+    in one file, `==> logs/ci/<name> <==` before each: the next run of the series rewrites
+    them in the worktree, and the brief reads each run's (vitest's `Errors`)."""
+    d = wt / "logs/ci"
+    parts = []
+    for p in sorted(d.glob("*.log")) + [d / "failures.md"]:
+        try:
+            if p.stat().st_mtime >= since:
+                parts.append(f"==> logs/ci/{p.name} <==\n{p.read_text(errors='replace')}")
+        except OSError:
+            continue
+    if not parts:
+        return None
+    dst.write_text("\n".join(parts))
+    return str(dst)
+
+
 def run_one(req: dict) -> None:
     """Run one request and answer it. current.json is released on every way out: an
     exception becomes an `error` answer and the worker goes on with the queue."""
@@ -235,7 +285,7 @@ def _run_one(req: dict) -> None:
     started = req["started_at"]
     res = {**{k: req[k] for k in ("id", "pr", "branch", "worktree", "sha", "mode", "requester", "requested_at")},
            "started_at": started, "source": "run", "wait_s": int((datetime.fromisoformat(started) - datetime.fromisoformat(req["requested_at"])).total_seconds()),
-           "duration_s": 0, "ledger": None, "failures_tail": None}
+           "duration_s": 0, "ledger": None, "failures_tail": None, **({"repeat": req["repeat"]} if req.get("repeat") else {})}
 
     def done(status: str, **kw) -> None:
         res.update(status=status, finished_at=VQ.now_iso(), **kw)
@@ -249,17 +299,20 @@ def _run_one(req: dict) -> None:
         return done("stale", reason=f"{wt} is no longer at {sha[:8]}: request again")
     if is_dirty(wt):
         return done("refused", reason=f"{wt} is dirty: commit or stash, then request again")
-    green, note = ledger_green(wt, sha)   # went green while this waited (another run, the Director)
-    if green:
-        return done("green", source="ledger", wait_s=res["wait_s"], ledger=ledger_path(wt, sha), ledger_note=note)
+    if not req.get("repeat"):   # a series run is run even on a green commit: it exists to count runs
+        green, note = ledger_green(wt, sha)   # went green while this waited (another run, the Director)
+        if green:
+            return done("green", source="ledger", wait_s=res["wait_s"], ledger=ledger_path(wt, sha), ledger_note=note)
 
-    t0 = time.monotonic()
+    t0, since = time.monotonic(), time.time()
     out = RUNLOGS / f"{req['id']}.log"
     # Same wrapper the builder brief prescribes: the test Postgres is shared with agents' targeted runs.
     env = {**os.environ, "NODE_OPTIONS": "--max-old-space-size=8192"}
     with open(out, "w") as f:
         rc, profile = VQ.run_profiled(["flock", VQ.PG_LOCK, "make", "ci-fast"], wt, env, f, RUN_TIMEOUT_S)
     extra = {"duration_s": round(time.monotonic() - t0), "output_log": str(out), "profile": profile}
+    if req.get("repeat"):
+        extra["checks_log"] = save_check_logs(wt, since, RUNLOGS / f"{req['id']}.checks.log")
     if rc is None:
         return done("error", reason=f"timed out after {RUN_TIMEOUT_S} s", **extra)
     extra.update(exit_code=rc, ledger=ledger_path(wt, sha))
@@ -361,6 +414,13 @@ def cmd_status(a: argparse.Namespace) -> int:
     return 0
 
 
+def positive_int(s: str) -> int:
+    n = int(s)
+    if n < 1:
+        raise argparse.ArgumentTypeError(f"{s}: N must be 1 or more")
+    return n
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(prog="verify", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -370,6 +430,8 @@ def main() -> int:
     g.add_argument("--wait", dest="wait", action="store_true")
     g.add_argument("--no-wait", dest="wait", action="store_false")
     r.add_argument("--mode", default="fast")
+    r.add_argument("--repeat", type=positive_int, metavar="N",
+                   help="N runs of the commit in a row, never answered from the ledger (default: one request)")
     r.set_defaults(fn=cmd_request, wait=False)
     sub.add_parser("worker").set_defaults(fn=cmd_worker)
     s = sub.add_parser("status")

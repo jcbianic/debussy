@@ -30,7 +30,8 @@ concurrent runs share it]. Result: timeouts, flaky reds, 10+ minute runs.
   `runtime/verify/results/<id>.json`.
 - Agent side: `bin/verify request <pr> --wait` blocks until its result (or `--no-wait`
   and read later); a request for a commit already green is answered from the ledger
-  (`make ci-status`) without running. Same commit queued twice = one run.
+  (`make ci-status`) without running. Same commit queued twice = one run, unless asked
+  with `--repeat N` (below).
 - `full` mode stays Director-only until he decides to hand it over; the worker refuses it
   unless the request carries his flag.
 - The console shows queue depth and wait time (so the cost of the single slot is visible).
@@ -93,6 +94,34 @@ Retention: `bin/compact` (daily) deletes `runtime/verify/results/*.json` and
 nor `queue/`; `import-full` doesn't bring back a ledger older than that.
 Follow-up measure: the share of the day's builder and reviewer sessions with at least one
 targeted result (target > 80 % after a week; below, agents forget the prefix).
+
+## Repeated runs (2026-10-03, Director, grill 1.3.13 q13)
+vitest flakes turned 38 of the 92 ci-fast runs of 09-25 → 10-03 red, so a flake fix proves
+itself with three green runs in a row, without `Errors` (`norms/L2-priorities.md`, 1.3.13).
+- `bin/verify request <pr> --repeat N [--wait]` (N ≥ 1; without the flag a request stays one
+  request, as above): N requests of the worktree's HEAD queued together under `queue.lock`,
+  consecutive ids, so FIFO runs them in a row. Each is its own run: never answered from the
+  ledger (neither at request nor when the worker takes it), never merged into a request already
+  queued; a plain request for the same commit arriving meanwhile shares one of them. The
+  queue stays the only launcher of `make ci-fast`: same slot, same Postgres lock, same checks
+  (stale, dirty).
+- Each answer is a normal `mode: fast` result (`<ns>-pr<N>-<sha8>.json`, sha, `source: run`,
+  `duration_s`, profile) plus `repeat: {run, of, series}` (`series` = id of run 1) and
+  `checks_log`: `runtime/verify/logs/<id>.checks.log`, the `logs/ci/*.log` and `failures.md`
+  that run wrote, copied before the next run of the series overwrites them in the worktree.
+  That is where the builder reads vitest's `Errors` for each run. `bin/compact` purges it
+  with the other `*.log`.
+- `--wait` prints the N results as a JSON list; exit 0 all green, 1 one red at least, 3
+  otherwise one not verified. `--no-wait` prints the ids and result paths.
+- Modes (d23): `--repeat` is mode fast only (`--mode full` stays refused); targeted runs and
+  `import-full` are untouched. It doesn't read the ledger, so the tree credit of #2034 (mode
+  full only, grill 1.3.13 q12) can't answer it.
+- Fallback, if `--repeat` is not available: three empty commits (`git commit --allow-empty`),
+  one request each; each new commit has no ledger entry so it runs (this holds because #2034
+  credits trees in mode full only). Erased at squash.
+- The Labo's « Derniers résultats » lists each run as a ci-fast row. Its checks in failure
+  come from the commit's ledger when its result matches, and that ledger is the last run's:
+  an earlier red run of a series whose last run is also red shows the last run's checks.
 
 Still open: mode full through the queue (Director's flag, not built); a second slot (needs
 Postgres isolated per slot, measure first); the red-run retry policy (a red commit requested

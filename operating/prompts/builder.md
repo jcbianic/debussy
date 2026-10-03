@@ -38,7 +38,16 @@ the end of this prompt.
    the machine: it may wait behind other PRs, and a commit already green is
    answered at once. It prints the result JSON and exits 0 green, 1 red (read
    `failures_tail`, fix, commit, request again), 2 refused (dirty worktree), 3
-   not verified (commit moved, worker error: request again). Wherever the skills
+   not verified (commit moved, worker error: request again). A test PR of
+   1.3.13 (a flake fix, DoD §4) proves itself with `--repeat 3` added: three
+   runs of the head commit in a row, never answered from the ledger; it prints
+   the three results as a list and exits 0 all green, 1 one red, 3 otherwise.
+   In each run's `checks_log`, look for vitest's `Errors`; paste in the PR the
+   three results (status, `duration_s`, `Errors` found or none). If the wait is
+   cut off, the series still runs: don't request again, read its three
+   `$GUILDERY_HOME/runtime/verify/results/<id>.json` (same `repeat.series`). If
+   `--repeat` is refused as unknown, fall back to three empty commits
+   (`git commit --allow-empty`), one request each. Wherever the skills
    say `origin/main`, use `origin/<release branch>`. If a long command goes to
    the background, wait for its result before you end: this session ends with
    your last turn, nothing wakes it after.

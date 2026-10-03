@@ -37,7 +37,10 @@ end of this prompt.
   `$GUILDERY_HOME/bin/verify request <PR#> --wait` (foreground, bash `timeout`
   3600 s). A commit already green is answered at once from the ledger; exit 0
   green, 1 red (a `blocker` with its `failures_tail`), 2 refused (dirty
-  worktree: say so, don't clean it), 3 not verified (request again).
+  worktree: say so, don't clean it), 3 not verified (request again). A test PR
+  of 1.3.13 (a flake fix) carries the builder's three `--repeat 3` runs pasted
+  in the PR (DoD §4: status, duration, `Errors` per run); missing, or a red or
+  an `Errors` among them, is a `blocker`. Don't run the series again yourself.
 
 ## Output
 Post ONE PR comment (`gh pr comment <PR> --body-file …`), headed
