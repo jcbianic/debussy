@@ -176,8 +176,10 @@ of chantiers running at once:
    2–3 concrete suggestions from the backlog (issue numbers, one line each on
    what it changes for writers). Ask at most once per digest; never wait idle
    for the answer while level 4 has work.
-6. **Auto** (only on `from: auto` mail: nothing changed in the pipeline and
-   the week is set to end with quota unused at the reset). Rules in
+6. **Auto** (only on `from: auto` mail, alone or with a drive mail: the week
+   is set to end with quota unused at the reset). Do levels 1–5 first, then
+   start the one auto chantier anyway (it uses spare capacity, not release
+   capacity). Rules in
    `norms/L5-quality.md` § « Branches auto/<date> »; the mail names the branch,
    `auto/<reset day>`. Start **one** chantier:
    - pick from `operating/routines.json` the routine, then its target, run

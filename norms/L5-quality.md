@@ -109,8 +109,8 @@ auth, billing, migrations, infra, AI prompts.
 ## Branches auto/<date> (Director 2026-10-03, proposal 2026-10-03-d17)
 Work with no product stake runs on its own when the week would otherwise end
 with quota unused, and the Director validates the whole batch once.
-1. **When.** The tick mails the governor `from: auto` only when a drive is
-   skipped because nothing changed, `bin/usage` projects at least
+1. **When.** The tick mails the governor `from: auto` when a drive is due
+   (whether its drive mail goes or nothing changed), `bin/usage` projects at least
    `AUTO_MIN_LOST_PCT` of the week lost at the reset at the last 24 h's rate,
    the 5-hour window is under its hold, chantiers are on (no `NO_BUILD`) and
    fewer than `AUTO_MAX` auto chantiers run (`guildery.conf`).
