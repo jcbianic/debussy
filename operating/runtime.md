@@ -11,8 +11,8 @@ channel plugin). State lives in
 |---|---|
 | `guildery.conf` | paths, AIR model roles (`scout`→haiku, `default`→sonnet, `slow`→opus, omp model names), budgets |
 | `operating/model-policy.json` | Model policy per kind of session (Director 2026-10-02): for a role equal to a key or starting with `<key>-` (longest wins) `bin/guildery spawn` takes `model` (scout/default/slow), `effort`, `advisor` (omp `--advisor`), `plan` (omp `--plan` model role) and `smol` (omp `--smol`: titles, commit messages) when the command line doesn't give them; a flag always wins, a role with no key is unchanged. Today: grill, shaper, release-review, postmortem, committee = opus (high effort except committee); build = sonnet, opus for plan mode, haiku smol; review = sonnet high; straighten = sonnet; demo = sonnet low. Edit the file, the next spawn applies it. Recorded on the session (`effort`, `plan_role`, `smol_role`, `advisor`). |
-| `operating/workers.json` | Chantiers and builders, set from the console (Usine › *Réglages des chantiers*, Director 2026-10-03; host state, git-ignored): `max_workers` (the drive's cap, `DRIVE_MAX_WORKERS`), `drive_every_min` (the drive's period, `DRIVE_EVERY_MIN`: 15, 30, 60 or 120) and `build` {`model`, `effort`, `alert_usd`, `hard_usd`}. `guildery.conf` reads it over its defaults (10 chantiers, a drive every 15 min, opus, high, alert $10, stop $30) at every run. See *Chantiers and builders* |
-| `bin/tick` | 15-min heartbeat. Bash gate, zero tokens when idle (see below) |
+| `operating/workers.json` | Chantiers and builders, set from the console (Usine › *Réglages des chantiers*, Director 2026-10-03; host state, git-ignored): `max_workers` (the drive's cap, `DRIVE_MAX_WORKERS`), `drive_every_min` (the drive's period, `DRIVE_EVERY_MIN`: an integer from 1 to 120) and `build` {`model`, `effort`, `alert_usd`, `hard_usd`}. `guildery.conf` reads it over its defaults (10 chantiers, a drive every 15 min, opus, high, alert $10, stop $30) at every run. See *Chantiers and builders* |
+| `bin/tick` | the heartbeat, every minute. Bash gate, zero tokens when idle (see below) |
 | `bin/guildery` | control plane: `ps [--workers]`, `spawn`, `tell`, `stop`, `logs`, `send`, `reconcile`. A session is one `omp -p --mode json` run (`--auto-approve`); its record `runtime/sessions/<id>.json` holds omp's `session` id and `transcript` (`~/.omp/agent/sessions/*/*_<session>.jsonl`), `budget_usd` (omp has no cap: a watcher next to the run stops it past the budget, from omp's per-message cost) and `worker`: whether it is a **chantier**, decided at spawn: every session except the Guildery's upkeep (a conversation turn, `governor`, `dept-<roster id>`, `committee`, `brief-*`, `compact-*`, `improve-*`); the drive's cap and the Usine count those. `release` (only when known: `--release`, a `release-*` thread, an inherited `--resume` scope, or the single release the other records give the same `pr-`/`issue-` item; never guessed) lets cost be summed per release. Console aggregates by model (`Coût par modèle`) group by family (`sonnet`/`opus`/`haiku`, from `model_id` else `model`); the record keeps the raw ids. `--resume` continues the same omp session in place (one record per run; refused while a run of it goes). Each spawn records the session's **scope**, the ledger the console reads: `items` (`pr-<n>`, `issue-<n>`, `release-<v>`, `ask-<key>`, `proposal-<id>`; from `--item`, and a `--thread`'s subject), `release` (`--release`), `dept` (`--dept`, a roster id); `--resume` inherits and adds. `bin/build`, `bin/pr-review`, `bin/converse`, `bin/brief`, `bin/tick` and `bin/compact` declare theirs; the console guesses one from the role for older records. Records from before the cutover are Claude Code's (no `agent`; transcript `~/.claude/projects/*/<id>.jsonl`); resuming one starts a fresh omp session from its transcript path and last result |
 | `bin/usage` | real subscription quota (weekly + 5-hour) and the weekly pace check; `refresh` re-reads it now, past the cache (console: *Actualiser* in État) |
 | `bin/notify` | posts to `#guildery` as the responder's bot (threaded via `reply_to:` frontmatter), notifying the Director: a reply mentions him, any other post starts with `@Director` (`ping: false` opts out); webhook fallback, then log only |
@@ -35,7 +35,7 @@ channel plugin). State lives in
 | `bin/compact` | `compact daily [day]` / `compact weekly [day]`: nightly review and weekly retrospective with improvement proposals |
 | `operating/prompts/governor.md` | governor instructions: triage, act on sweep mail, drive (keep work in flight, digests, ready notices) |
 | `operating/prompts/responder.md` | responder instructions (relay only) |
-| `ops/systemd/guildery-tick.{service,timer}` | user timer `*:0/15`, symlinked into `~/.config/systemd/user/` |
+| `ops/systemd/guildery-tick.{service,timer}` | user timer `minutely` (`AccuracySec=5s`), symlinked into `~/.config/systemd/user/`: after a change to the timer, `systemctl --user daemon-reload` (`bin/land` doesn't reload systemd) |
 | `ops/systemd/guildery-responder.service` | runs `bin/responder` in tmux (socket `guildery`), `Restart=always` |
 | `ops/systemd/guildery-stack@.service` | one live stack (`bin/stack run <slug>`: backend + frontend), restarted by `bin/stack up` |
 | `ops/systemd/guildery-stack-portal.service` | the portal, `Restart=always` |
@@ -94,12 +94,16 @@ channel plugin). State lives in
    one background job; stacks whose release reached `main` are removed.
    5c. Drive (Director 2026-09-27: the governor must move releases, not only
    answer): once per `DIGEST_HOURS` slot (Paris, 13h and 21h) a `from: digest`
-   mail; and every `DRIVE_EVERY_MIN` (default 15, set from the Usine; one
-   minute of slack, since `drive.last` is touched at tick time: a 15-min drive
-   goes at every tick, a 60-min one every 60 min, not 75) while the week is on pace (`usage check`
+   mail; and every `DRIVE_EVERY_MIN` (default 15, 1 to 120 set from the Usine)
+   while the week is on pace (`usage check`
    rc 0) and fewer than `DRIVE_MAX_WORKERS` chantiers run (`guildery ps --workers`), a
    `from: drive` mail. Both carry a bash snapshot (sessions, release PRs, open
-   asks, stacks, quota). State in `runtime/drive/`. No drive mail while
+   asks, stacks, quota). State in `runtime/drive/`. The period runs from the
+   last due check (`drive.check`, stamped at the tick's start whether the mail
+   went or the unchanged pipeline skipped it), with a quarter of it as slack, at
+   most 30 s: a check is due again at the minute's tick `DRIVE_EVERY_MIN` later,
+   never the one before, and an unchanged pipeline costs its two `gh` calls once
+   per period, not every minute. No drive mail while
    `operating/NO_BUILD` exists; the digest still goes out.
    5d. `bin/brief scan` (Director 2026-10-01): each open ask without a card
    gets a reader session (`brief-<key>`, sonnet, $1,
@@ -621,15 +625,17 @@ weekly reset until the Director resumes (console banner: *Reprendre*).
 ### Chantiers and builders
 **Réglages des chantiers**, at the top of the Usine (the État panel's
 *Chantiers* row links to it): how many chantiers at once (1–12), how often
-the drive wakes the governor (every 15, 30, 60 or 120 min), the builders'
+the drive wakes the governor (every 1 to 120 min, an integer), the builders'
 model and effort (the department settings' selectors), their budget alert and
 their safety stop (empty: never). `POST /api/workers` checks them (known model
-and effort, a listed drive period, amounts > 0, stop ≥ alert) and writes `operating/workers.json`;
-`guildery.conf` turns it into `DRIVE_MAX_WORKERS` and `DRIVE_EVERY_MIN` (before
-the budget instruction, whose `max_workers` and drive every 10 min win while a
+and effort, a drive period from 1 to 120, amounts > 0, stop ≥ alert) and writes `operating/workers.json`;
+`guildery.conf` turns it into `DRIVE_MAX_WORKERS` and `DRIVE_EVERY_MIN` with
+the same rule (another period is ignored, the default stays), before
+the budget instruction, whose `max_workers` win and whose drive goes every
+10 min at most (a shorter setting stays) while a
 level is on *Tout consommer*, and whose *Économe* week stops the drive; the
-panel says so, from `WORKERS_MAX` and `DRIVE_EVERY_SET`, the settings themselves)
-and `BUILD_MODEL`, `BUILD_EFFORT`, `BUILD_ALERT_USD`, `BUILD_HARD_USD`;
+panel says so, from `WORKERS_MAX` and `DRIVE_EVERY_SET`, the settings themselves,
+and into `BUILD_MODEL`, `BUILD_EFFORT`, `BUILD_ALERT_USD`, `BUILD_HARD_USD`;
 without the file its defaults apply (Director's Go, 2026-10-03: 10 chantiers,
 a drive every 15 min, opus, high, $10, $30). It applies to the next chantiers: a running one keeps
 what it started with.
@@ -655,7 +661,9 @@ they were handled, agent mail (drive, digest, sweep), asks opened/closed, PAUSE
 stack status, tick decisions read from `tick.log` (wakes and why, holds,
 errors), an hourly quota sample, and with gh the release PRs (opened, pushed,
 Guildery verdict, merged, closed). State between passes: `runtime/observe.json`.
-Each tick runs it in the background; the console runs `observe --no-gh` on every
+Each tick runs it in the background, with the release PRs at most once per
+`SWEEP_MIN_INTERVAL_MIN` (`runtime/observe-gh.last`; `--no-gh` in between); the
+console runs `observe --no-gh` on every
 file change. Its first pass backfilled sessions and messages from 2026-09-19.
 
 **Compaction.** `observe stats <day> [days]` computes the numbers (cost and

@@ -263,7 +263,7 @@ function workersPanel() {
   return `<section class="panel budget" id="workers-cfg"><h2 class="sec">Réglages des chantiers</h2>
     <div class="row">
       <label>Chantiers en parallèle<input type="number" min="1" max="12" step="1" data-draft="wk-max_workers" style="width:6rem"></label>
-      <label>Drive toutes les${sel("drive_every_min", [15, 30, 60, 120].map(m => [m, m + " min"]))}</label>
+      <label>Drive toutes les<input type="number" min="1" max="120" step="1" data-draft="wk-drive_every_min" style="width:5rem"> min</label>
       <label>Modèle des builders${sel("model", Object.entries(S.models || {}))}</label>
       <label>Effort${sel("effort", (S.efforts || []).map(e => [e, e]))}</label>
       <label>Alerte budget ($)<input type="number" min="0" step="any" data-draft="wk-alert_usd" style="width:6rem"></label>

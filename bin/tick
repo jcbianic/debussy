@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# tick — the 15-min heartbeat (ADR 0009 D25). Bash first: zero tokens when idle.
+# tick — the heartbeat, every minute (ADR 0009 D25, improve 2026-10-03-d50).
+# Bash first: zero tokens when idle.
 # It runs a conversation turn when the Director wrote (bin/converse), lands the
 # finished improve-<id> branches (bin/land), and wakes the governor's ops run
 # only when agent mail waits (sweep, drive, digest, land refusals).
@@ -14,10 +15,14 @@ mkdir -p "$LOGS" "$INBOX/processed" "$OUTBOX/sent" "$MAILBOXES/governor/processe
 followup=""; [ "${1:-}" = --followup ] && followup=1
 
 exec 9>"$RUNTIME/tick.lock"
-# A followup waits for a running tick (the next turn must not wait 15 min);
+# A followup waits for a running tick (the next turn must not wait for the next one);
 # a regular tick just skips.
 if [ -n "$followup" ]; then flock -w 300 9; else flock -n 9; fi ||
   { echo "$(date -Iseconds) skip: previous tick still running" >> "$LOGS/tick.log"; exit 0; }
+# The tick's start, once it holds the lock: the clock of the throttled steps
+# (observe's PR pass, the drive). A tick takes 1–2 min: a stamp taken when a
+# step is reached would move the period with the load.
+tick_at=$(date +%s)
 
 log() { echo "$(date -Iseconds) $*" >> "$LOGS/tick.log"; }
 G="$here/guildery"
@@ -27,16 +32,17 @@ G="$here/guildery"
 drive_dir="$RUNTIME/drive"; mkdir -p "$drive_dir"
 workers_now() { "$G" ps --workers | awk 'NR>1' | wc -l; }
 drive_state() { # decision reason [drive note]
-  local last; last=$(stat -c %Y "$drive_dir/drive.last" 2>/dev/null || echo 0)
+  local last check; last=$(stat -c %Y "$drive_dir/drive.last" 2>/dev/null || echo 0)
+  check=$(stat -c %Y "$drive_dir/drive.check" 2>/dev/null || echo "$last")
   jq -n --arg at "$(date -Iseconds)" --arg decision "$1" --arg reason "$2" --arg drive "${3:-}" \
     --arg pace "${pace:-}" --arg rc "${rc:-}" --argjson workers "$(workers_now)" --argjson cap "$DRIVE_MAX_WORKERS" \
-    --argjson every "$DRIVE_EVERY_MIN" --argjson last "$last" \
+    --argjson every "$DRIVE_EVERY_MIN" --argjson last "$last" --argjson check "$check" \
     --arg wmode "${BUDGET_WEEK:-normal}" --arg wuntil "${BUDGET_WEEK_UNTIL:-}" --arg fmode "${BUDGET_5H:-normal}" --arg funtil "${BUDGET_5H_UNTIL:-}" \
     --argjson mail "$(find "$MAILBOXES/governor" -maxdepth 1 -type f -name '*.md' | wc -l)" \
     '{at: $at, decision: $decision, reason: $reason, drive: $drive, pace: $pace,
       pace_rc: (if $rc == "" then null else ($rc | tonumber) end), workers: $workers, cap: $cap, mail: $mail,
       drive_every_min: $every, last_drive: (if $last > 0 then ($last | todate) else null end),
-      next_drive: (if $last > 0 then ($last + $every * 60 | todate) else null end),
+      next_drive: (if $check > 0 then ($check + $every * 60 | todate) else null end),
       budget: {week: {mode: $wmode, until: $wuntil}, five_hour: {mode: $fmode, until: $funtil}}}' > "$drive_dir/state.json.tmp" &&
     mv "$drive_dir/state.json.tmp" "$drive_dir/state.json"
 }
@@ -85,8 +91,14 @@ journal_summary() { # reply file
 
 # 1b. Event log (bin/observe): record what changed since the last pass, PRs
 #     included. In the background (gh takes ~20 s) with its own lock; it keeps
-#     running while paused, so the log shows the pause too.
-nohup "$here/observe" >/dev/null 2>>"$LOGS/observe.log" 9>&- &   # 9>&-: not the tick lock
+#     running while paused, so the log shows the pause too. The files at every
+#     tick, the PRs (gh pr list, gh pr view per open release PR) at most once
+#     per SWEEP_MIN_INTERVAL_MIN like bin/sweep: an idle minute calls no GitHub.
+obs_gh="$RUNTIME/observe-gh.last"; obs=(--no-gh)
+if [ ! -e "$obs_gh" ] || [ $(( tick_at - $(stat -c %Y "$obs_gh") )) -ge $(( SWEEP_MIN_INTERVAL_MIN * 60 )) ]; then
+  touch -d "@$tick_at" "$obs_gh"; obs=()
+fi
+nohup "$here/observe" "${obs[@]}" >/dev/null 2>>"$LOGS/observe.log" 9>&- &   # 9>&-: not the tick lock
 
 # 1c. Verification queue (bin/verify, operating/verify-queue.md): a worker for
 #     requests that wait with none running (it exits once the queue is empty;
@@ -352,7 +364,7 @@ auto_wake() { # sets auto_note; 0 = mail sent
   if [ "$n" -ge "$AUTO_MAX" ]; then auto_note="no auto: $n/$AUTO_MAX auto chantiers running"; return 1; fi
   if ls "$MAILBOXES/governor/"*-auto.md >/dev/null 2>&1; then auto_note="no auto: an auto mail is already waiting"; return 1; fi
   local day; day=$(TZ=Europe/Paris date -d "$resets" +%F)
-  touch "$drive_dir/drive.last"
+  touch -d "@$tick_at" "$drive_dir/drive.last"
   { printf 'from: auto\n\nThe week is set to end with ~%s %% unused at the reset (%s UTC): start one auto chantier on `auto/%s` (governor.md § Drive, level 6 « Auto »).\n\n' \
       "$lost" "${resets:0:16}" "$day"
     printf 'Routines registry, last 5 runs (memory/log/routines.jsonl):\n'
@@ -375,11 +387,17 @@ last_drive=$(stat -c %Y "$drive_dir/drive.last" 2>/dev/null || echo 0)
 # release milestones; an unchanged pipeline still gets a drive every 4 h.
 # A burn instruction (either level: BUDGET_EAGER) and a console wake (its drive
 # mail waiting) skip the check.
-# One minute of slack on DRIVE_EVERY_MIN: drive.last is touched at tick time and
-# the timer runs every 15 min, so a tick a few seconds early put 60 min at 75.
+# The period runs from the last due check (drive.check, the tick's start, mail
+# sent or skipped as unchanged): an unchanged pipeline costs its two gh calls
+# once per DRIVE_EVERY_MIN, not at every minute's tick. Slack: a quarter of the
+# period, at most 30 s (half the timer's minute), so a check is due again at
+# the tick DRIVE_EVERY_MIN minutes later, never at the one before (60 s put a
+# 4-min drive at 3), and a tick starting a few seconds early still counts.
+last_check=$(stat -c %Y "$drive_dir/drive.check" 2>/dev/null || echo "$last_drive")
+drive_due=$(( last_check + DRIVE_EVERY_MIN * 60 - (DRIVE_EVERY_MIN * 15 < 30 ? DRIVE_EVERY_MIN * 15 : 30) ))
 if [ -n "$no_build" ]; then drive_note="no drive wake: chantiers off (operating/NO_BUILD)"
-elif [ "$rc" = 0 ] && [ "$workers" -lt "$DRIVE_MAX_WORKERS" ] &&
-   [ $(( $(date +%s) - last_drive )) -ge $(( DRIVE_EVERY_MIN * 60 - 60 )) ]; then
+elif [ "$rc" = 0 ] && [ "$workers" -lt "$DRIVE_MAX_WORKERS" ] && [ "$tick_at" -ge "$drive_due" ]; then
+  touch -d "@$tick_at" "$drive_dir/drive.check"
   drive_body=$(snapshot_body)
   drive_hash=$({ tail -n +2 <<<"$drive_body"
     gh issue list -R "$INKLYNE_REPO" --state open --limit 200 --json number,milestone \
@@ -388,10 +406,10 @@ elif [ "$rc" = 0 ] && [ "$workers" -lt "$DRIVE_MAX_WORKERS" ] &&
   if [ -z "${BUDGET_EAGER:-}" ] &&
      ! grep -qs 'asked for a wake from the console' "$MAILBOXES/governor/"*-drive.md &&
      [ "$drive_hash" = "$(cat "$drive_dir/drive.hash" 2>/dev/null)" ] &&
-     [ $(( $(date +%s) - last_drive )) -lt $(( 4 * 3600 )) ]; then
+     [ $(( tick_at - last_drive )) -lt $(( 4 * 3600 )) ]; then
     drive_note="no drive wake: nothing changed since $(TZ=Europe/Paris date -d "@$last_drive" +%H:%M)"
   else
-    touch "$drive_dir/drive.last"; echo "$drive_hash" > "$drive_dir/drive.hash"
+    touch -d "@$tick_at" "$drive_dir/drive.last"; echo "$drive_hash" > "$drive_dir/drive.hash"
     { printf 'from: drive\n\nBudget is on pace and the pipeline has room: put work in flight (governor.md § Drive).\n\n'
       printf '%s\n' "$drive_body"; } > "$MAILBOXES/governor/$(date -u +%Y%m%dT%H%M%S)-drive.md"
     drive_note="drive mail sent"
@@ -399,7 +417,7 @@ elif [ "$rc" = 0 ] && [ "$workers" -lt "$DRIVE_MAX_WORKERS" ] &&
   auto_note=""; auto_wake || true; drive_note="$drive_note; $auto_note"
 elif [ "$rc" != 0 ]; then drive_note="no drive wake: $([ "$rc" = 1 ] && echo "ahead of weekly pace" || echo "quota unknown (usage rc=$rc)")"
 elif [ "$workers" -ge "$DRIVE_MAX_WORKERS" ]; then drive_note="no drive wake: $workers/$DRIVE_MAX_WORKERS workers, cap reached"
-else drive_note="no drive wake: next one $(TZ=Europe/Paris date -d "@$(( last_drive + DRIVE_EVERY_MIN * 60 - 60 ))" +%H:%M) Paris (every $DRIVE_EVERY_MIN min)"
+else drive_note="no drive wake: next one $(TZ=Europe/Paris date -d "@$(( last_check + DRIVE_EVERY_MIN * 60 ))" +%H:%M) Paris (every $DRIVE_EVERY_MIN min)"
 fi
 
 # 6. Gate: agent mail for the governor's ops run? (The Director's messages are

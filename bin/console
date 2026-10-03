@@ -509,7 +509,7 @@ def budget_mode(level: str) -> str:
 
 
 WORKERS_CONF = ("WORKERS_MAX", "DRIVE_EVERY_SET", "BUILD_MODEL", "BUILD_EFFORT", "BUILD_ALERT_USD", "BUILD_HARD_USD")
-DRIVE_EVERY = (15, 30, 60, 120)   # minutes between two drive wakes (guildery.conf accepts these only)
+DRIVE_EVERY = (1, 120)   # minutes between two drive wakes, an integer within these bounds (guildery.conf, same rule)
 
 
 def workers_cfg(live: dict | None = None) -> dict:
@@ -3207,8 +3207,8 @@ def act(path: str, d: dict) -> dict:
         every = amount(d.get("drive_every_min"))
         if not n.isdigit() or not 1 <= int(n) <= 12:
             raise ValueError("de 1 à 12 chantiers")
-        if not every.isdigit() or int(every) not in DRIVE_EVERY:
-            raise ValueError("drive : toutes les " + ", ".join(map(str, DRIVE_EVERY)) + " min")
+        if not re.fullmatch(r"[0-9]+", every) or not DRIVE_EVERY[0] <= int(every) <= DRIVE_EVERY[1]:
+            raise ValueError(f"drive : de {DRIVE_EVERY[0]} à {DRIVE_EVERY[1]} min")
         if d.get("model") not in MODELS or d.get("effort") not in EFFORTS:
             raise ValueError("modèle ou effort inconnu")
         if not re.fullmatch(r"\d+(\.\d+)?", alert) or float(alert) <= 0:
