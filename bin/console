@@ -439,7 +439,7 @@ def quota() -> dict:
     except ValueError:
         u = {}
     return {"week": u.get("seven_day") or {}, "five_hour": u.get("five_hour") or {},
-            "fetched_at": u.get("fetched_at"), "pace": CACHE.get("pace", "")}
+            "fetched_at": u.get("fetched_at"), "pace": CACHE.get("pace", ""), "lost_at_reset": CACHE.get("lost")}
 
 
 BUDGET_LEVELS = ("week", "five_hour")
@@ -666,6 +666,7 @@ def signals(rels, sess, evs, asks, stks, q, board) -> dict:
         fam = model_family(s.get("model_id") or s.get("model"))
         by_model[fam] = round(by_model.get(fam, 0) + (s.get("cost_usd") or 0), 2)
     week = (q.get("week") or {}).get("utilization")
+    lost = q.get("lost_at_reset")
     dbl = (CACHE.get("roadmap") or {}).get("doubles") or []
     defs = {
         "asks": lambda: {"label": "Asks ouvertes", "value": len(asks["open"]), "level": lvl(0, len(asks["open"]) > 3)},
@@ -692,7 +693,8 @@ def signals(rels, sess, evs, asks, stks, q, board) -> dict:
                             "detail": " ".join(f'#{r["to_main"]["number"]}' for r in rels or [] if r.get("to_main"))},
         "errors": lambda: {"label": "Erreurs de boucle (aujourd'hui)", "value": kinds["tick.error"],
                            "level": lvl(0, kinds["tick.error"])},
-        "quota": lambda: {"label": "Semaine", "value": f"{week:.0f} %" if week is not None else "?",
+        "quota": lambda: {"label": "Semaine", "value": (f"{week:.0f} %" if week is not None else "?")
+                          + (f" · ~{lost:.0f} % perdus au reset" if week is not None and lost is not None else ""),
                           "level": lvl(week is not None and week >= 95, week is not None and week >= 80), "detail": q.get("pace", "")},
         "cost": lambda: {"label": "Coût aujourd'hui", "value": f'${sum(s.get("cost_usd") or 0 for s in ended):.0f}'},
         "wakes": lambda: {"label": "Réveils du gouverneur", "value": kinds["tick.wake"]},
@@ -1274,6 +1276,11 @@ def refresh_pace(force: bool = False):
     if force and out.returncode:
         raise ValueError(one_line(out.stderr or out.stdout, 300) or "bin/usage refresh a échoué")
     CACHE["pace"] = out.stdout.strip()
+    try:
+        p = json.loads(subprocess.run([str(HOME / "bin/usage"), "--json"], capture_output=True, text=True, timeout=60).stdout)
+    except ValueError:
+        p = {}
+    CACHE["lost"] = p.get("lost_at_reset")
 
 
 # ---------------------------------------------------------------- release priorities
