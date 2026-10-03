@@ -896,6 +896,7 @@ function prCard(pr, rel) {
   return `<div class="card clickable" ${cardClick({id: "pr-" + pr.number, to: "governor", title: "PR #" + pr.number})}>
     <div class="t"><a href="${esc(pr.url)}" target="_blank">#${pr.number}</a> ${esc(pr.title)} ${talk("pr-" + pr.number, "governor", "PR #" + pr.number)}</div>
     <div class="meta"><span class="chip" title="lignes ajoutées / supprimées">+${pr.additions} −${pr.deletions}</span>${ci}
+      ${pr.stacked_on ? `<a class="chip warn" href="https://github.com/${S.repo}/pull/${pr.stacked_on}" target="_blank" title="sa base est la branche de #${pr.stacked_on} : à merger après elle, puis à recibler sur ${esc(rel.branch)}">empilée sur #${pr.stacked_on}</a>` : ""}
       ${issues ? `<span class="small muted">${issues}</span>` : ""}${demoChip(pr.number)}</div>
     <div class="why">${esc(why)}</div>${liveRuns(prKeys(pr), pr)}
     ${st === "ready" || S.verdicts[pr.number] || choice["pr" + pr.number] ? verdictBox(pr, rel) : ""}

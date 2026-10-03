@@ -1249,10 +1249,16 @@ def fetch_releases(open_prs: list[dict]) -> tuple[list[dict], dict]:
                 vs_main = {"ahead": cmp.get("ahead_by"), "behind": cmp.get("behind_by"), "status": cmp.get("status")}
             except RuntimeError as e:
                 vs_main = {"error": str(e)[:200]}
+        # Its open PRs, then those stacked on them (base = the head of a PR
+        # already here, improve 2026-10-03-d34): their issues are being built
+        # and they keep the release non-integrated.
+        stack, members = {br: None}, {}   # head → its PR number; PR number → (PR, the PR it stacks on)
+        while more := [p for p in open_prs if p["baseRefName"] in stack and p["number"] not in members]:
+            for p in more:
+                members[p["number"]] = (p, stack[p["baseRefName"]])
+                stack.setdefault(p["headRefName"], p["number"])
         prs = []
-        for p in open_prs:
-            if p["baseRefName"] != br:
-                continue
+        for p, on in members.values():
             commits = p.get("commits") or []
             checks = p.get("statusCheckRollup") or []
             failing = [c.get("name") or c.get("context") for c in checks
@@ -1266,7 +1272,7 @@ def fetch_releases(open_prs: list[dict]) -> tuple[list[dict], dict]:
                         "review": guildery_review(p.get("comments")), "tldr": tldr(p.get("body")),
                         "size": size_box(p.get("body")),
                         "ci": "failing" if failing else "pending" if pending else "ok" if checks else "none",
-                        "ci_failing": failing[:4], "state": "OPEN"})
+                        "ci_failing": failing[:4], "state": "OPEN"} | ({"stacked_on": on} if on else {}))
         for p in done_prs:
             if moves.get(str(p["number"]), p["baseRefName"]) == br:
                 prs.append({"number": p["number"], "title": p["title"], "url": p["url"], "head": p["headRefName"],
