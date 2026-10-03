@@ -87,7 +87,7 @@ textarea,select,input:not([type=checkbox]):not([type=radio]){font:inherit;font-s
   border-radius:var(--r1);padding:8px 10px;transition:border-color .12s,box-shadow .12s}
 textarea:focus,select:focus,input:focus{outline:none;border-color:var(--accent);box-shadow:var(--ring)}
 ::placeholder{color:var(--muted);opacity:1}
-textarea{min-height:3.4rem;resize:vertical;line-height:1.45}
+textarea{min-height:3.4rem;max-height:50vh;resize:vertical;line-height:1.45}
 select{width:auto;padding:4px 8px;min-height:32px}
 input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px;margin:0}
 .chip{display:inline-flex;gap:5px;align-items:center;background:var(--chip);color:var(--ink2);border-radius:999px;padding:2px 10px;
@@ -2871,8 +2871,26 @@ function patchNode(a, b) {
   } else if (a.nodeName === "OPTION") a.selected = b.hasAttribute("selected");
   if (a.nodeName !== "TEXTAREA") patchChildren(a, b);
 }
+// A text field grows with its content up to half the screen, then scrolls
+// inside. Collapsing it to measure may shorten the page for an instant: the
+// scrolled ancestors (the window included) get their position back.
+function fit(el) {
+  if (!el.offsetParent) { el._fit = null; return; }   // hidden: measured once shown
+  const kept = [];
+  for (let p = el.parentElement; p; p = p.parentElement) if (p.scrollTop) kept.push([p, p.scrollTop]);
+  el.style.height = "auto";
+  const cs = getComputedStyle(el), h = el.scrollHeight + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth), cap = innerHeight / 2;
+  el.style.height = Math.min(h, cap) + "px";
+  el.style.overflowY = h > cap ? "auto" : "hidden";
+  for (const [p, t] of kept) p.scrollTop = t;
+  el._fit = [el.value, el.style.height, el.style.overflowY, el.clientWidth];
+}
 // Bound once: rendered elements outlive a render now.
-document.addEventListener("input", e => { const k = e.target.dataset && e.target.dataset.draft; if (k) drafts[k] = e.target.value; });
+document.addEventListener("input", e => {
+  const k = e.target.dataset && e.target.dataset.draft;
+  if (k) drafts[k] = e.target.value;
+  if (e.target.nodeName === "TEXTAREA") fit(e.target);
+});
 document.addEventListener("toggle", e => { const k = e.target.dataset && e.target.dataset.open; if (k) opened[k] = e.target.open; }, true);
 
 function render() {
@@ -2897,8 +2915,11 @@ function render() {
     const k = el.dataset.draft;
     const v = drafts[k] ?? "";   // a patched field may have held another draft (one conversation's composer reused for the next)
     if (el.value !== v) el.value = v;
+    // morph drops the inline height: put back the measured one, measure again only for another text
+    if (el.nodeName === "TEXTAREA") { if (el._fit && el._fit[0] === el.value) [, el.style.height, el.style.overflowY] = el._fit; else fit(el); }
     if (k === focusKey && el !== document.activeElement) { el.focus(); if (sel) el.setSelectionRange(sel[0], sel[1]); }
   });
+  document.querySelectorAll("textarea[data-draft]").forEach(el => { if (!el._fit || el._fit[3] !== el.clientWidth) fit(el); });   // shown since, or rewrapped by a new width
   const before = new Map(chats.map(([id, conv, atBottom]) => [id, [conv, atBottom]]));
   document.querySelectorAll(".chat[id]").forEach(c => {
     const [conv, atBottom] = before.get(c.id) || [null, true];
