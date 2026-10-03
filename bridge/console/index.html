@@ -457,6 +457,13 @@ header.tworow{grid-template-columns:auto minmax(0,1fr)}
 header.tworow .cluster{grid-column:2;justify-content:flex-end}
 header.tworow nav.tabs{grid-column:1 / -1;grid-row:2;margin:0 -8px}
 header.tworow nav.tabs button{min-height:44px}
+/* Toasts: a short notice, bottom right, stacked; above the drawer. */
+.toasts{position:fixed;z-index:40;right:16px;bottom:16px;display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-width:min(420px,calc(100% - 24px));pointer-events:none}
+.toast{pointer-events:auto;display:flex;align-items:center;gap:12px;padding:10px 12px 10px 14px;background:var(--ink);color:var(--bg);border-radius:var(--r2);
+  box-shadow:var(--shadow-2);font-size:13px;cursor:pointer;animation:toast .16s ease-out}
+.toast button{background:none;border:0;padding:2px 4px;min-height:0;color:inherit;font-weight:650;text-decoration:underline;text-underline-offset:2px}
+.toast button:hover{background:none;opacity:.8}
+@keyframes toast{from{transform:translateY(8px);opacity:0}}
 @media (prefers-reduced-motion:reduce){.dot.live{animation:none}*{transition:none!important}}
 @media (max-width:1000px){
   .deptpage{grid-template-columns:minmax(0,1fr)}.deptpage .convo{order:-1}
@@ -553,6 +560,26 @@ async function send(key, path, body, after) {
   try { const j = await post(path, body); after && after(j); }
   catch (e) { ux({k: "error", tab: uxTab(tab), path, msg: e.message}); alert(e.message); }
   finally { busy[key] = false; render(); }
+}
+
+// A short notice, bottom right, gone after ~5 s or on a click; action {label, run}: a link in it.
+function toast(msg, action) {
+  let box = document.getElementById("toasts");
+  if (!box) {
+    box = document.createElement("div");
+    Object.assign(box, {id: "toasts", className: "toasts"});
+    box.setAttribute("role", "status");
+    document.body.append(box);
+  }
+  const el = document.createElement("div"), m = document.createElement("span");
+  el.className = "toast"; m.textContent = msg; el.append(m);
+  if (action) {
+    const b = document.createElement("button");
+    b.textContent = action.label; b.onclick = () => action.run(); el.append(b);
+  }
+  const timer = setTimeout(() => el.remove(), 5000);
+  el.onclick = () => { clearTimeout(timer); el.remove(); };
+  box.append(el);
 }
 
 // ------------------------------------------------------------- derived state

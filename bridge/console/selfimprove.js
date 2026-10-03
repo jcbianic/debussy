@@ -128,7 +128,8 @@ function sendIdea() {
   const text = (drafts.idea || "").trim();
   if (!text) return alert("Écris ton idée.");
   // Its conversation is `proposal-<id>` (bin/console /api/idea): picked before the state brings it.
-  send("idea", "/api/idea", {text}, j => { delete drafts.idea; convCur[impSubj(j.id)] = impSubj(j.id); openImp(j.id); });
+  send("idea", "/api/idea", {text}, j => { delete drafts.idea; convCur[impSubj(j.id)] = impSubj(j.id);
+    toast(`Idée déposée (${j.id}) · AIOps la cadre`, {label: "Ouvrir", run: () => openImp(j.id)}); });
 }
 
 // ------------------------------------------------------------- the Director's use of the console
