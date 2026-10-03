@@ -157,6 +157,10 @@ snapshot="$RUNTIME/governor.pending"
 
 # 3. Kill-switch.
 if [ -f "$PAUSE_FILE" ]; then log "paused"; drive_state paused "$(head -c 300 "$PAUSE_FILE")"; exit 0; fi
+# Usine à l'arrêt (console switch « Chantiers »): steps 1–4b and 6 run, so the
+# Director keeps talking to the departments; no release-step scan (5a'), no
+# drive mail (5c), and bin/guildery refuses any chantier spawn.
+no_build=""; [ -f "$GUILDERY_HOME/operating/NO_BUILD" ] && no_build=1
 
 # 4. Weekly pacing on the real quota (bin/usage).
 pace=$("$here/usage" 2>&1 || true)
@@ -228,10 +232,13 @@ fi
 #     post-mortem once merged into main (bin/postmortem; the console archives
 #     the release at the merge and asks for it).
 #     Before the drive, so a freed slot goes to what he asked for first.
-"$here/grill" scan >>"$LOGS/tick.log" 2>&1 || log "grill scan failed rc=$?"
-"$here/release-review" scan >>"$LOGS/tick.log" 2>&1 || log "release-review scan failed rc=$?"
-"$here/straighten" scan >>"$LOGS/tick.log" 2>&1 || log "straighten scan failed rc=$?"
-"$here/postmortem" scan >>"$LOGS/tick.log" 2>&1 || log "postmortem scan failed rc=$?"
+if [ -n "$no_build" ]; then log "build off: release-step scans skipped (operating/NO_BUILD)"
+else
+  "$here/grill" scan >>"$LOGS/tick.log" 2>&1 || log "grill scan failed rc=$?"
+  "$here/release-review" scan >>"$LOGS/tick.log" 2>&1 || log "release-review scan failed rc=$?"
+  "$here/straighten" scan >>"$LOGS/tick.log" 2>&1 || log "straighten scan failed rc=$?"
+  "$here/postmortem" scan >>"$LOGS/tick.log" 2>&1 || log "postmortem scan failed rc=$?"
+fi
 
 # 5b. Live stacks (bin/stack): redeploy the ones whose release branch moved, in
 #     the background; drop the ones merged to main. Bash only.
@@ -274,7 +281,8 @@ last_drive=$(stat -c %Y "$drive_dir/drive.last" 2>/dev/null || echo 0)
 # release milestones; an unchanged pipeline still gets a drive every 4 h.
 # A burn instruction (either level: BUDGET_EAGER) and a console wake (its drive
 # mail waiting) skip the check.
-if [ "$rc" = 0 ] && [ "$workers" -lt "$DRIVE_MAX_WORKERS" ] &&
+if [ -n "$no_build" ]; then drive_note="no drive wake: chantiers off (operating/NO_BUILD)"
+elif [ "$rc" = 0 ] && [ "$workers" -lt "$DRIVE_MAX_WORKERS" ] &&
    [ $(( $(date +%s) - last_drive )) -ge $(( DRIVE_EVERY_MIN * 60 )) ]; then
   drive_body=$(snapshot_body)
   drive_hash=$({ tail -n +2 <<<"$drive_body"
@@ -305,7 +313,12 @@ mail=$(find "$MAILBOXES/governor" -maxdepth 1 -type f -name '*.md' 2>/dev/null |
 running=$("$G" ps | awk 'NR>1 && $2=="governor"' | wc -l)
 reason=""; [ "$mail" -gt 0 ] && reason="mail=$mail"
 
-if [ -z "$reason" ]; then log "idle ($pace)"; drive_state idle "no agent mail for the governor" "$drive_note"; exit 0; fi
+if [ -z "$reason" ]; then
+  log "idle ($pace)"
+  if [ -n "$no_build" ]; then drive_state build-off "chantiers off (operating/NO_BUILD): no chantier starts" "$drive_note"
+  else drive_state idle "no agent mail for the governor" "$drive_note"; fi
+  exit 0
+fi
 if [ "$running" -gt 0 ]; then log "busy: governor running ($reason)"; drive_state busy "governor already running ($reason)" "$drive_note"; exit 0; fi
 
 # Agent mail only: the Director's default for the governor (console), but ahead

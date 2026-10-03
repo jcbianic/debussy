@@ -154,6 +154,13 @@ cmd_spawn() {
     esac
   done
   local here; here=$(dirname "$(readlink -f "$0")")
+  # Usine à l'arrêt (operating/NO_BUILD, console switch « Chantiers »): no
+  # chantier starts, a resume included, --force or not; the Guildery's upkeep
+  # (conversations, governor, committee, briefs, compaction, improve-*) runs.
+  if [ -f "$GUILDERY_HOME/operating/NO_BUILD" ] && is_worker "$role" "$thread"; then
+    echo "refusing to spawn $role: usine à l'arrêt (operating/NO_BUILD): no chantier starts until the Director turns chantiers back on; wait for it, don't retry" >&2
+    exit 3
+  fi
   # Policy for this kind of session fills what the command line left out.
   local pol advisor="" plan="" smol="" plan_yolo="" plan_yolo_into=""
   local explicit_role=$model_role

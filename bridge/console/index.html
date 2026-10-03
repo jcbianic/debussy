@@ -127,6 +127,8 @@ nav.tabs button:focus-visible{outline-offset:-4px;border-radius:var(--r2)}
 .power[aria-checked="false"] .sw{background:var(--bad)}.power[aria-checked="false"] .sw::after{left:3px}
 .power.discord[aria-checked="false"]{border-color:var(--warn);background:var(--warn-soft);color:var(--warn)}
 .power.discord[aria-checked="false"] .sw{background:var(--warn)}
+.power.build[aria-checked="false"]{border-color:var(--warn);background:var(--warn-soft);color:var(--warn)}
+.power.build[aria-checked="false"] .sw{background:var(--warn)}
 .statepanel{position:fixed;z-index:15;top:calc(var(--hdrh, 60px) + 8px);right:max(12px,calc((100% - 1400px) / 2 + 16px));width:min(420px,calc(100% - 24px));
   padding:8px 16px 16px;box-shadow:var(--shadow-2);max-height:calc(100vh - var(--hdrh, 60px) - 24px);overflow-y:auto}
 .sp-h{margin:14px 0 6px;font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
@@ -671,6 +673,8 @@ function renderBar() {
         ${ico("chev", "chev")}</button>
       <button class="power" role="switch" aria-checked="${!paused}" onclick="togglePause()"
         title="${paused ? "En pause : clique pour reprendre" : "En marche : clique pour mettre en pause (rien de nouveau ne démarre)"}"><span class="sw"></span><span class="hide-m">${paused ? "En pause" : "En marche"}</span><span class="show-m">${paused ? "Pause" : "Marche"}</span></button>
+      <button class="power build" role="switch" aria-checked="${!S.build_off.on}" onclick="toggleBuild()"
+        title="${S.build_off.on ? "Usine à l'arrêt : clique pour relancer les chantiers" : "Chantiers en marche : clique pour arrêter l'usine (aucun chantier ne démarre, les conversations continuent)"}"><span class="sw"></span>Chantiers</button>
     </span>`);
   const c = counts(), tabs = document.getElementById("tabs");
   morph(tabs, TABS.map(([k, l]) => {
@@ -723,6 +727,13 @@ function togglePause() {
   const on = !S.paused.on;
   if (on && !confirm("Mettre la Guildery en pause ? Rien de nouveau ne démarre (les sessions en cours continuent).")) return;
   send("pause", "/api/pause", {on});
+}
+// Usine à l'arrêt (operating/NO_BUILD): no chantier starts (bin/guildery, bin/tick),
+// the conversations go on, so AIOps and AIR can repair the factory.
+function toggleBuild() {
+  const off = !S.build_off.on;
+  if (off && !confirm("Arrêter l'usine ? Aucun chantier ne démarre (les sessions en cours finissent) ; les conversations continuent.")) return;
+  send("build", "/api/build", {off});
 }
 // Discord off: the replies stay in the console (bin/notify, bin/tick). Writing
 // on Discord turns it back on.
@@ -1145,9 +1156,9 @@ function stepRunsBlock(rel, k) {
 // one), unless the tick holds (5-hour window, pause, quota): then the chip says
 // why it waits (runtime/drive/state.json).
 function requestedChip(what) {
-  const t = (S.factory || {}).tick || {}, held = ["hold", "hard-stop", "paused"].includes(t.decision);
+  const t = (S.factory || {}).tick || {}, nob = S.build_off.on, held = nob || ["hold", "hard-stop", "paused"].includes(t.decision);
   const workers = (S.running || []).filter(s => s.worker).length, cap = +S.max_workers || 0;
-  return held ? `<span class="chip warn" title="${esc(t.reason || "")}">${what} · en attente : ${esc(t.decision === "hold" ? "fenêtre de 5 h au-dessus du seuil" : t.decision === "paused" ? "Guildery en pause" : "quota de la semaine atteint")}</span>`
+  return held ? `<span class="chip warn" title="${esc(nob ? S.build_off.text : t.reason || "")}">${what} · en attente : ${esc(nob ? "usine à l'arrêt" : t.decision === "hold" ? "fenêtre de 5 h au-dessus du seuil" : t.decision === "paused" ? "Guildery en pause" : "quota de la semaine atteint")}</span>`
     : cap && workers >= cap ? `<span class="chip warn" title="une étape de release prend un chantier : elle démarre quand l'un d'eux finit">${what} · en attente d'un chantier libre (${workers}/${cap})</span>`
     : `<span class="chip">${what} · démarre au prochain battement</span>`;
 }
@@ -1672,6 +1683,7 @@ const EV = {
   "pr.opened": ["⇡", "PR ouverte"], "pr.pushed": ["⇡", "commits poussés"], "pr.reviewed": ["✎", "revue Guildery"],
   "pr.merged": ["⇣", "PR intégrée"], "pr.closed": ["✕", "PR fermée"], "ask.open": ["?", "ask ouverte"],
   "ask.closed": ["✓", "ask fermée"], "pause.on": ["⏸", "pause"], "pause.off": ["▶", "reprise"], "quota.sample": ["%", "quota"],
+  "build.off": ["⏸", "usine à l'arrêt"], "build.on": ["▶", "chantiers relancés"],
 };
 function evText(e) {
   switch (e.kind) {
@@ -1687,7 +1699,7 @@ let evFilter = "all";
 function renderActivity() {
   const run = S.running || [];
   const groups = {all: () => true, sessions: e => e.kind.startsWith("session"), prs: e => e.kind.startsWith("pr."),
-    bridge: e => /^(message|mail|handled|ask)/.test(e.kind), loop: e => /^(tick|pause|quota|stack)/.test(e.kind)};
+    bridge: e => /^(message|mail|handled|ask)/.test(e.kind), loop: e => /^(tick|pause|build|quota|stack)/.test(e.kind)};
   const evs = (S.events || []).filter(groups[evFilter]).slice().reverse();
   return `<div class="grid2"><div>
     <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">En cours (${run.length})</h2>
@@ -2447,6 +2459,9 @@ function render() {
   uxSeen(tab);
   const views = {releases: renderReleases, factory: renderFactory, decisions: renderDecisions, self: renderSelf, departments: renderDepartments, chat: renderChat, demos: renderDemos};
   morph(document.getElementById("main"), (S.paused.on ? `<div class="banner bad"><b>En pause.</b> ${esc(S.paused.text)} <button class="small" onclick="togglePause()">Reprendre</button></div>` : "")
+    + (S.build_off.on ? `<div class="banner warn"><b>Usine à l'arrêt :</b> rien ne part en chantier, les sessions en cours finissent.
+      <button class="small" onclick="go('dept/ops')">${ico("chat")} Parler à AIOps</button><button class="small" onclick="go('dept/air')">${ico("chat")} Parler à AIR</button>
+      <button class="small" onclick="toggleBuild()">Relancer</button></div>` : "")
     + (budgetOpen ? renderBudget() : "") + (tab.startsWith("dept/") ? renderDeptPage(tab.slice(5)) : tab.startsWith("demos/") ? renderDemos(tab.slice(6))
       : tab.startsWith("releases/") ? renderReleases(tab.slice(9))
       : tab.startsWith("self/") ? renderSelf(tab.slice(5))

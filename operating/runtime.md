@@ -57,6 +57,12 @@ channel plugin). State lives in
    reply is only filed, and direct `bin/notify` posts (stacks, hard-stop) only
    go to `runtime/logs/notify.log`. This still happens while paused.
 3. `operating/PAUSE` present → stop here.
+   `operating/NO_BUILD` present (console switch *Chantiers*, « usine à
+   l'arrêt »; Director 2026-10-03) → steps 1–4b and 6 still run, so the
+   conversations (AIOps and AIR repairing the factory included) and the
+   governor go on; steps 5e–5h (release-step scans: their requests wait as for
+   a free slot) and the 5c drive mail are skipped, `runtime/drive/state.json`
+   says `build-off` when idle, and `guildery spawn` refuses every chantier.
 4. Pacing on the real quota (`bin/usage check`): weekly quota ≥ `WEEKLY_HARD_PCT`
    → write `PAUSE` and alert. 5-hour window ≥ `FIVE_HOUR_HOLD_PCT` → hold until it
    rolls. Ahead of the weekly pace → the governor's ops run uses `scout`;
@@ -89,7 +95,8 @@ channel plugin). State lives in
    mail; and every `DRIVE_EVERY_MIN` while the week is on pace (`usage check`
    rc 0) and fewer than `DRIVE_MAX_WORKERS` chantiers run (`guildery ps --workers`), a
    `from: drive` mail. Both carry a bash snapshot (sessions, release PRs, open
-   asks, stacks, quota). State in `runtime/drive/`.
+   asks, stacks, quota). State in `runtime/drive/`. No drive mail while
+   `operating/NO_BUILD` exists; the digest still goes out.
    5d. `bin/brief scan` (Director 2026-10-01): each open ask without a card
    gets a reader session (`brief-<key>`, sonnet, $1,
    `operating/prompts/director-reader.md`, at most 2 per tick, 2 tries) that
@@ -184,6 +191,11 @@ can't be read, spawn is allowed and the tick drops the governor to `scout`.
 `SESSION_BUDGET_USD` stays as a per-session runaway cap (`--budget`; a resume
 keeps the previous run's). Builders (`build-*`) have their own alert and stop
 instead (*Chantiers and builders*).
+While `operating/NO_BUILD` exists, `guildery spawn` (a resume and `tell`
+included) refuses every chantier (`is_worker`: everything but conversation
+turns, the governor, department heads, the committee, `brief-*`, `compact-*`,
+`improve-*`), `--force` or not, with « usine à l'arrêt (operating/NO_BUILD) »:
+the caller waits, it doesn't retry.
 
 ## Live stacks
 One stack per open `release/*` branch (not yet merged to `main`), so the
@@ -413,6 +425,12 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   back on. Posts filed meanwhile are not replayed.
   *Comment ça marche* beside it explains the flow (responder, tick, turn,
   outbox, publication) in the page.
+- **Chantiers** (header switch beside *En marche / En pause*, Director
+  2026-10-03): *En marche / En pause* stops everything, *Chantiers* only the
+  builds. Off, it writes `operating/NO_BUILD` (`POST /api/build {off}`): no
+  chantier starts, the running ones finish, the conversations go on. A banner
+  « Usine à l'arrêt » offers *Parler à AIOps* (`#dept/ops`), *Parler à AIR*
+  (`#dept/air`), their existing conversations, and *Relancer*.
 - **Écrire à une session** (Director 2026-10-02): every Guildery session that is
   not a conversation turn has a box, live (Usine, card drawers, department
   pages) or finished (« écrire » on its row). `POST /api/session/message` runs
@@ -444,7 +462,7 @@ or `release:` in the
 frontmatter) and wakes the tick; the
 governor applies it with a trace (`governor.md` § *Answers from the console*).
 The only direct writes are `operating/PAUSE` (the kill-switch),
-`operating/DISCORD_OFF` (*Couper Discord*), his merge of a release into `main`
+`operating/DISCORD_OFF` (*Couper Discord*), `operating/NO_BUILD` (*Chantiers*), his merge of a release into `main`
 (*Livraison*) and his launch of a new release (branch and milestone, the trace
 in the cadrage's conversation). Updates are pushed
 (server-sent events) a second or two after any file changes, only when the state
@@ -589,7 +607,8 @@ what it started with.
 `memory/log/events/<Paris day>.jsonl`. It is deterministic (no LLM) and diffs the
 state already kept in files, so nobody has to remember to log: sessions
 (start, end with cost/turns/duration), Director and Guildery messages and when
-they were handled, agent mail (drive, digest, sweep), asks opened/closed, PAUSE,
+they were handled, agent mail (drive, digest, sweep), asks opened/closed, PAUSE
+(`pause.on`/`pause.off`) and NO_BUILD (`build.off`/`build.on`),
 stack status, tick decisions read from `tick.log` (wakes and why, holds,
 errors), an hourly quota sample, and with gh the release PRs (opened, pushed,
 Guildery verdict, merged, closed). State between passes: `runtime/observe.json`.
@@ -661,6 +680,7 @@ bin/guildery send governor "reprioritize: …"
 echo "…" > bridge/inbox/$(date +%Y%m%dT%H%M%S)-director.md   # talk to the governor
 touch operating/PAUSE                      # kill-switch;  rm to resume
 touch operating/DISCORD_OFF                # nothing posted to Discord;  rm to turn it back on
+touch operating/NO_BUILD                   # usine à l'arrêt: no chantier starts;  rm to relaunch
 tail -f runtime/logs/tick.log
 systemctl --user list-timers guildery-tick.timer
 ```

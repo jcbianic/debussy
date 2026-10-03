@@ -22,8 +22,8 @@ use of the console), the conversation.
 The page never acts. Every answer (a message, an ask answer, a verdict on a PR,
 a reply to a proposal) is written to bridge/inbox/ like a Discord message, and
 the governor applies it with a trace (Mauricio's rule: an answer is recorded,
-then applied). The exceptions: PAUSE, the kill-switch, and DISCORD_OFF, which
-are files; his merge of a release into main from the Livraison tab, done by the
+then applied). The exceptions: PAUSE, the kill-switch, DISCORD_OFF and NO_BUILD
+(« Chantiers »), which are files; his merge of a release into main from the Livraison tab, done by the
 page once every check is green, the trace in the release's conversation; his
 launch of a new release (« Nouvelle release »: its branch cut from main and its
 milestone), the trace in the cadrage's conversation.
@@ -86,6 +86,7 @@ SESSIONS = RUNTIME / "sessions"
 TELL = RUNTIME / "tell"   # the Director's messages to a running session (bin/guildery tell)
 PAUSE = HOME / "operating/PAUSE"
 DISCORD_OFF = Path(C["DISCORD_OFF_FILE"])   # nothing posted to Discord while it exists (bin/notify, bin/tick)
+NO_BUILD = HOME / "operating/NO_BUILD"   # usine à l'arrêt: no chantier spawns (bin/guildery, bin/tick)
 BUDGET = HOME / "operating/budget.json"   # read by guildery.conf: the same numbers for every script
 WORKERS = HOME / "operating/workers.json"   # read by guildery.conf: the chantiers' cap, the builders' profile and budget
 LOG = HOME / "memory/log"
@@ -1829,7 +1830,7 @@ def archives_view(running: set) -> list[dict]:
 
 def watched_signature(include_events: bool) -> str:
     h = hashlib.sha1()
-    paths = [HOME / "bridge/asks.md", PAUSE, DISCORD_OFF, BUDGET, RUNTIME / "usage.json", RUNTIME / "logs/tick.log",
+    paths = [HOME / "bridge/asks.md", PAUSE, DISCORD_OFF, NO_BUILD, BUDGET, RUNTIME / "usage.json", RUNTIME / "logs/tick.log",
              RUNTIME / "drive/state.json", RUNTIME / "drive/verdict.json"]
     dirs = [INBOX, INBOX / "processed", OUTBOX, OUTBOX / "sent", MAIL, SESSIONS, LOG / "proposals",
             LOG / "daily", LOG / "weekly", HOME / "memory/journal", BRIEFS, HOME / "bridge/review", CONVERSATIONS, SUMMARIES,
@@ -1890,6 +1891,7 @@ def build_state() -> dict:
         "now": now_iso(), "release_branch": C["RELEASE_BRANCH"], "repo": REPO,
         "paused": {"on": PAUSE.exists(), "text": read(PAUSE).strip()[:300]},
         "discord_off": {"on": DISCORD_OFF.exists(), "text": read(DISCORD_OFF).strip()[:300]},
+        "build_off": {"on": NO_BUILD.exists(), "text": read(NO_BUILD).strip()[:300]},
         "budget": budget(), "quota": q, "max_workers": live["DRIVE_MAX_WORKERS"], "weekly_hard_pct": live["WEEKLY_HARD_PCT"],
         "workers_cfg": workers_cfg(live),
         "running": running, "sessions": [s for s in sess if s["status"] != "running"][:40],
@@ -2358,6 +2360,15 @@ def act(path: str, d: dict) -> dict:
             DISCORD_OFF.unlink(missing_ok=True)
         STATE.bump()
         return {"discord_off": DISCORD_OFF.exists()}
+
+    if path == "/api/build":
+        # Like PAUSE, a switch the loop reads: off, no chantier starts, the conversations run.
+        if d.get("off"):
+            NO_BUILD.write_text(f"chantiers off by Director via console {now_iso()}\n")
+        else:
+            NO_BUILD.unlink(missing_ok=True)
+        STATE.bump()
+        return {"build_off": NO_BUILD.exists()}
 
     if path == "/api/committee":
         ids = [r["id"] for r in roster() if r["id"] != "governor"]   # it gets the actions, it doesn't sit

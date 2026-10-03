@@ -2,7 +2,7 @@
 """observe — the Guildery's event log. Deterministic, no LLM.
 
 Diffs the state the Guildery already keeps in files (sessions, bridge messages,
-asks, PAUSE, stacks, tick.log) and, with gh, the PRs on release branches, then
+asks, PAUSE, NO_BUILD, stacks, tick.log) and, with gh, the PRs on release branches, then
 appends what changed as dated events to memory/log/events/<Paris date>.jsonl.
 Nothing has to call it at the right moment: whoever changed the state (a
 session, the Director, a script), the next pass records it.
@@ -182,6 +182,14 @@ def observe_files(st: dict, log: Log, now: str):
         why = pause.read_text().strip()[:200] if on else ""
         log(iso(pause.stat().st_mtime) if on else now, "pause.on" if on else "pause.off", reason=why)
     st["paused"] = on
+
+    # Usine à l'arrêt (operating/NO_BUILD): no chantier starts, conversations run.
+    nob = HOME / "operating/NO_BUILD"
+    on = nob.exists()
+    if on != st.get("build_off", False):
+        why = nob.read_text().strip()[:200] if on else ""
+        log(iso(nob.stat().st_mtime) if on else now, "build.off" if on else "build.on", reason=why)
+    st["build_off"] = on
 
     # Live stacks.
     stacks = st.setdefault("stacks", {})
