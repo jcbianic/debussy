@@ -596,6 +596,7 @@ async function post(path, body) {
   const r = await fetch(path, {method:"POST", headers:{"Content-Type":"application/json","X-Guildery":"1"}, body:JSON.stringify(body)});
   if (r.status === 401) { location.reload(); return {}; }   // logged out: the login page
   const j = await r.json().catch(() => ({}));
+  if (r.status === 403 && j.remote) { location.reload(); return {}; }   // remote access closed: its 403 page
   if (!r.ok) throw new Error(j.error || r.statusText);
   return j;
 }
@@ -857,11 +858,34 @@ function statePanel() {
     ${quotaCharts()}
     <div class="sp-h">Machine</div>
     ${hostRows()}
+    ${remoteRows()}
     <div class="sp-h">Consigne de budget</div>
     ${BUDGET_KEYS.map(k => { const l = budgetLevel(k);
       return `<div class="sp-row"><span>${BLV[k]}</span><b>${l ? `${esc(budgetTitle(k, l.mode))} jusqu'à ${dayhm(l.until_local)}` : "normal"}</b></div>`; }).join("")}
     <div class="sp-row"><span></span><b><button class="small" onclick="stateOpen=false;budgetOpen=true;render()">Régler…</button></b></div>
   </div>`;
+}
+// Accès distant (class Remote in bin/console): opened on Discord only (`REMOTE ON`),
+// closed by « Couper », by Discord (`REMOTE OFF`) or after idle_min without a remote request.
+const REMOTE_ACTIVE_MIN = 5;   // a device is « actif » with a request in the last 5 min
+const REMOTE_WHY = {closed: "accès fermé", unknown: "adresse inconnue"};
+function remoteRows() {
+  const r = S.remote;
+  if (!r) return "";
+  const active = d => d.last && Date.now() - new Date(d.last) < REMOTE_ACTIVE_MIN * 60000;
+  return `<div class="sp-h">Accès distant</div>
+    <div class="sp-row"><span>VPN</span><b class="${r.on ? "warn" : "ok"}">${r.on ? `Ouvert depuis ${dayhm(r.since)}` : "Fermé"}
+      ${r.on ? `<button class="small" title="Fermer l'accès distant maintenant ; seul Discord le rouvre (REMOTE ON)" ${busy.remote ? "disabled" : ""} onclick="closeRemote()">Couper</button>` : ""}</b></div>
+    ${r.on ? `<div class="sp-row"><span>Fermeture</span><b>${left(r.until) ? `dans ${left(r.until)} sans usage` : "imminente"}</b></div>` : ""}
+    ${r.devices.map(d => `<div class="sp-row"><span>${esc(d.name)} <span class="small muted">${esc(d.ip)}</span></span><b class="${active(d) ? "ok" : ""}">${active(d) ? "actif · " : ""}${d.last ? ago(d.last) : "jamais vu"}</b></div>`).join("")
+      || `<div class="sp-row"><span class="small muted">aucun appareil déclaré (REMOTE_DEVICES) : l'accès distant est fermé à tous</span></div>`}
+    ${r.recent.length ? `<div class="sp-note">Refus récents : ${r.recent.slice(0, 5).map(x => `${esc(x.device || x.ip)} ${dayhm(x.at)} (${REMOTE_WHY[x.reason] || esc(x.reason)})`).join(" · ")}</div>` : ""}
+    ${r.unknown.length ? `<div class="sp-note">Adresses inconnues refusées : ${r.unknown.map(x => `${esc(x.ip)} × ${x.count}`).join(" · ")}</div>` : ""}
+    <div class="sp-note">Ouverture depuis Discord seulement (REMOTE ON), fermeture après ${r.idle_min} min sans usage.</div>`;
+}
+function closeRemote() {
+  if (!confirm("Couper l'accès distant ? Seul Discord le rouvre (REMOTE ON).")) return;
+  send("remote", "/api/remote/close", {});
 }
 // « État » closes like a menu: Escape or a click elsewhere.
 document.addEventListener("keydown", e => { if (e.key === "Escape" && stateOpen) { stateOpen = false; render(); } });
@@ -2740,8 +2764,8 @@ function connect() {
   if (once || !window.EventSource) { load(); return; }
   const es = new EventSource("/api/events");
   es.addEventListener("state", e => { S = JSON.parse(e.data); live = true; refreshTranscripts(); render(); });
-  // A dropped stream may be a logged-out device: one plain fetch tells (401 → login page).
-  es.onerror = () => { live = false; if (S) renderBar(); fetch("/api/state").then(r => { if (r.status === 401) location.reload(); }).catch(() => {}); };
+  // A dropped stream may be a logged-out device (401 → login page) or a remote one whose access closed (403).
+  es.onerror = () => { live = false; if (S) renderBar(); fetch("/api/state").then(r => { if (r.status === 401 || r.status === 403) location.reload(); }).catch(() => {}); };
 }
 window.addEventListener("hashchange", () => { const k = location.hash.slice(1); if (k && k !== tab) { tab = k; thread = null; gal = null; render(); window.scrollTo(0, 0); } });
 document.addEventListener("keydown", e => {

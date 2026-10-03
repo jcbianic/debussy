@@ -23,7 +23,7 @@ The page never acts. Every answer (a message, an ask answer, a verdict on a PR,
 a reply to a proposal) is written to bridge/inbox/ like a Discord message, and
 the governor applies it with a trace (Mauricio's rule: an answer is recorded,
 then applied). The exceptions: PAUSE, the kill-switch, DISCORD_OFF and NO_BUILD
-(« Chantiers »), which are files; his merge of a release into main from the Livraison tab, done by the
+(« Chantiers »), which are files, and REMOTE_ON, which « Couper » removes; his merge of a release into main from the Livraison tab, done by the
 page once every check is green, the trace in the release's conversation; his
 launch of a new release (« Nouvelle release »: its branch cut from main and its
 milestone), the trace in the cadrage's conversation.
@@ -32,12 +32,16 @@ Updates are pushed (server-sent events) as soon as the state changes; `?once`
 loads once without the live connection (headless screenshots). Off loopback the
 page asks for the login set with `console passwd` (LAN only: plain HTTP), then
 a signed cookie keeps the device in for 90 days. POSTs also need the X-Guildery
-header and a same-host Origin.
+header and a same-host Origin. Off the LAN (the Freebox's WireGuard VPN), only
+the devices of REMOTE_DEVICES get in, while operating/REMOTE_ON exists (opened
+on Discord, closed after REMOTE_IDLE_MIN without use): every other request gets
+a 403 before the login (« Accès distant », class Remote).
 """
 import hashlib
 import hmac
 import http.cookies
 import http.server
+import ipaddress
 import json
 import mimetypes
 import os
@@ -74,7 +78,8 @@ def conf(*names: str) -> dict:
 
 C = conf("INKLYNE_REPO", "INKLYNE_DIR", "RELEASE_BRANCH", "STACK_BIND", "STACK_HOST", "STACK_PORTAL_PORT",
          "CONSOLE_BIND", "CONSOLE_PORT", "WEEKLY_HARD_PCT", "PR_MAX_TOTAL_LOC",
-         "MODEL_scout", "MODEL_default", "MODEL_slow", "CONTEXT_WARN_PCT", "DISCORD_OFF_FILE", "EXPOSED_OK")
+         "MODEL_scout", "MODEL_default", "MODEL_slow", "CONTEXT_WARN_PCT", "DISCORD_OFF_FILE", "EXPOSED_OK",
+         "LAN_NET", "REMOTE_DEVICES", "REMOTE_IDLE_MIN")
 REPO = C["INKLYNE_REPO"]
 RUNTIME = HOME / "runtime"
 INBOX, OUTBOX = HOME / "bridge/inbox", HOME / "bridge/outbox"
@@ -89,12 +94,14 @@ TELL = RUNTIME / "tell"   # the Director's messages to a running session (bin/gu
 PAUSE = HOME / "operating/PAUSE"
 DISCORD_OFF = Path(C["DISCORD_OFF_FILE"])   # nothing posted to Discord while it exists (bin/notify, bin/tick)
 NO_BUILD = HOME / "operating/NO_BUILD"   # usine à l'arrêt: no chantier spawns (bin/guildery, bin/tick)
+REMOTE_ON = HOME / "operating/REMOTE_ON"   # remote access open (Discord `REMOTE ON`, bin/responder); absent = closed
 BUDGET = HOME / "operating/budget.json"   # read by guildery.conf: the same numbers for every script
 WORKERS = HOME / "operating/workers.json"   # read by guildery.conf: the chantiers' cap, the builders' profile and budget
 LOG = HOME / "memory/log"
 PAGE = HOME / "bridge/console/index.html"
 PROTOTYPE = HOME / "bridge/console/prototype.html"   # « Atelier » direction, fictional data (proposal 2026-10-03-d21)
 AUTH_FILE = RUNTIME / "console.auth"   # {user, salt, hash, secret}: bin/console passwd
+REMOTE_STATE = RUNTIME / "remote.json"   # the remote devices' last requests and the refusals, across a restart
 COOKIE, COOKIE_DAYS = "guildery_console", 90
 BIND = C["CONSOLE_BIND"] or C["STACK_BIND"] or "127.0.0.1"
 PORT = int(C["CONSOLE_PORT"] or 8905)
@@ -2169,6 +2176,187 @@ def archives_view(running: set) -> list[dict]:
     return sorted(out, key=lambda r: version_key(r["version"]), reverse=True)
 
 
+# ---------------------------------------------------------------- remote access
+
+def lan_net():
+    try:
+        return ipaddress.ip_network(C["LAN_NET"], strict=False) if C["LAN_NET"] else None
+    except ValueError:
+        print(f"console: LAN_NET={C['LAN_NET']!r} is not a network: every client off loopback is remote", file=sys.stderr)
+        return None
+
+
+def remote_devices() -> dict:
+    """REMOTE_DEVICES "name=ip …" → {ip: name}; a malformed item is skipped."""
+    out = {}
+    for item in C["REMOTE_DEVICES"].split():
+        name, _, ip = item.partition("=")
+        try:
+            if not name:
+                raise ValueError
+            out[str(ipaddress.ip_address(ip))] = name
+        except ValueError:
+            print(f"console: REMOTE_DEVICES: {item!r} skipped (name=ip expected)", file=sys.stderr)
+    return out
+
+
+LAN, DEVICES = lan_net(), remote_devices()
+REMOTE_IDLE = max(1, int(C["REMOTE_IDLE_MIN"]) if C["REMOTE_IDLE_MIN"].isdigit() else 30) * 60   # seconds
+
+
+def log_event(kind: str, **data) -> None:
+    """One event in memory/log/events/<Paris day>.jsonl, as bin/observe writes them."""
+    d = datetime.now(PARIS)
+    (LOG / "events").mkdir(parents=True, exist_ok=True)
+    with open(LOG / "events" / f"{d.date().isoformat()}.jsonl", "a") as f:
+        f.write(json.dumps({"ts": d.isoformat(timespec="seconds"), "kind": kind, **data}, ensure_ascii=False) + "\n")
+
+
+def client(ip: str) -> tuple[str, bool]:
+    """(address, remote?): remote = neither loopback nor in LAN_NET. A device of
+    REMOTE_DEVICES is remote even inside LAN_NET (a box that masks the VPN
+    behind its own LAN address is then the one remote device)."""
+    try:
+        a = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip, True
+    if a.version == 6 and a.ipv4_mapped:
+        a = a.ipv4_mapped
+    s = str(a)
+    return s, s in DEVICES or not (a.is_loopback or (LAN is not None and a.version == LAN.version and a in LAN))
+
+
+class Remote:
+    """Access from off the LAN, through the Freebox's WireGuard VPN (proposal
+    2026-10-03-d26). A remote request is refused (403, before the login) unless
+    its address is one of REMOTE_DEVICES and operating/REMOTE_ON exists. The
+    Director opens it on Discord (`REMOTE ON`, bin/responder: no endpoint opens
+    it); it closes on Discord (`REMOTE OFF`), with « Couper » (/api/remote/close)
+    or here, REMOTE_IDLE_MIN after the last remote request (or the opening).
+    Each opening seen, closing and refusal is a remote.* event; refusals are
+    grouped, one event per address and reason per minute with their count."""
+
+    def __init__(self):
+        try:
+            s = json.loads(REMOTE_STATE.read_text())
+        except (OSError, ValueError):
+            s = {}
+        self.lock = threading.Lock()
+        self.since = s.get("since")   # when the current opening started (epoch); None: closed
+        self.open_at = s.get("open_at")   # REMOTE_ON's mtime last seen: a new `REMOTE ON` renews it
+        self.last = s.get("last") or {}   # device name → its last remote request (epoch)
+        self.refused = s.get("refused") or {}   # unknown address → {count, last}
+        self.recent = s.get("recent") or []   # the last 20 refusals: {at, ip, device, reason}
+        self.pending = {}   # (ip, reason) → [refusals not in an event yet, time of the last event]
+        self.dirty = False
+
+    def admit(self, ip: str) -> str:
+        """"" when the request may go on (a remote one counts as use); else why
+        it is refused: "unknown" (not in REMOTE_DEVICES) or "closed" (no REMOTE_ON)."""
+        ip, remote = client(ip)
+        if not remote:
+            return ""
+        dev, now = DEVICES.get(ip, ""), time.time()
+        with self.lock:
+            self.dirty = True
+            if dev and REMOTE_ON.exists():
+                self.last[dev] = now
+                return ""
+            reason, at = ("closed" if dev else "unknown"), now_iso()
+            self.recent = (self.recent + [{"at": at, "ip": ip, "device": dev, "reason": reason}])[-20:]
+            if not dev:
+                r = self.refused.setdefault(ip, {"count": 0, "last": ""})
+                r["count"], r["last"] = r["count"] + 1, at
+            p = self.pending.setdefault((ip, reason), [0, 0.0])
+            p[0] += 1
+            if now - p[1] >= 60:
+                self._refused_event(ip, reason, p, now)
+            return reason
+
+    def allowed(self, ip: str) -> bool:
+        """Still allowed, without counting as use: a live stream ends when not."""
+        ip, remote = client(ip)
+        return not remote or (ip in DEVICES and REMOTE_ON.exists())
+
+    def _refused_event(self, ip, reason, p, now):
+        log_event("remote.refused", ip=ip, device=DEVICES.get(ip, ""), reason=reason, count=p[0])
+        p[0], p[1] = 0, now
+
+    def _sync(self, now: float) -> float | None:
+        """REMOTE_ON's mtime, its opening (or renewal) or closing from outside
+        logged as seen (lock held)."""
+        try:
+            m = REMOTE_ON.stat().st_mtime
+        except OSError:
+            m = None
+        if m and m != self.open_at:
+            log_event("remote.open", renewed=bool(self.since), devices=sorted(DEVICES.values()),
+                      text=read(REMOTE_ON).strip()[:200])
+            self.since, self.open_at, self.dirty = self.since or m, m, True
+        elif not m and self.since:
+            self._closed("discord", now)
+        return m
+
+    def _closed(self, by: str, now: float) -> None:
+        log_event("remote.close", by=by, opened=iso(self.since), minutes=round((now - self.since) / 60))
+        self.since = self.open_at = None
+        self.dirty = True
+
+    def _activity(self) -> float:
+        return max([self.open_at or 0, *(self.last.get(n, 0) for n in DEVICES.values())])
+
+    def _save(self) -> None:
+        if not self.dirty:
+            return
+        self.dirty = False
+        RUNTIME.mkdir(exist_ok=True)
+        tmp = REMOTE_STATE.with_suffix(".part")
+        tmp.write_text(json.dumps({"since": self.since, "open_at": self.open_at, "last": self.last,
+                                   "refused": self.refused, "recent": self.recent}))
+        os.replace(tmp, REMOTE_STATE)
+
+    def tick(self) -> None:
+        """The watcher's pass (and the start's: after a restart the idle time is
+        recomputed from the saved last requests): openings and closings seen,
+        the idle closing, the refusals' events due."""
+        now = time.time()
+        with self.lock:
+            if self._sync(now) and now - self._activity() > REMOTE_IDLE:
+                REMOTE_ON.unlink(missing_ok=True)
+                self._closed("idle", now)
+            for (ip, reason), p in self.pending.items():
+                if p[0] and now - p[1] >= 60:
+                    self._refused_event(ip, reason, p, now)
+            self.pending = {k: p for k, p in self.pending.items() if p[0] or now - p[1] < 60}
+            self._save()
+
+    def close(self, by: str) -> None:
+        now = time.time()
+        with self.lock:
+            if self._sync(now):
+                REMOTE_ON.unlink(missing_ok=True)
+                self._closed(by, now)
+            self._save()
+
+    def view(self) -> dict:
+        """The « Accès distant » panel; times to the minute, so that use does
+        not push the state at every request."""
+        minute = lambda ts: iso(ts - ts % 60)   # noqa: E731
+        with self.lock:
+            act = self._activity()
+            return {"on": bool(self.since), "since": self.since and iso(self.since),
+                    "until": self.since and minute(act + REMOTE_IDLE), "idle_min": REMOTE_IDLE // 60,
+                    "lan": C["LAN_NET"],
+                    "devices": [{"name": n, "ip": ip, "last": minute(self.last[n]) if n in self.last else ""}
+                                for ip, n in DEVICES.items()],
+                    "unknown": sorted(({"ip": ip, "count": r["count"], "last": r["last"][:16]}
+                                       for ip, r in self.refused.items()), key=lambda r: r["last"], reverse=True)[:10],
+                    "recent": [r | {"at": r["at"][:16]} for r in self.recent[::-1][:10]]}
+
+
+REMOTE = Remote()
+
+
 # ---------------------------------------------------------------- state + push
 
 def watched_signature(include_events: bool) -> str:
@@ -2240,6 +2428,7 @@ def build_state() -> dict:
         "paused": {"on": PAUSE.exists(), "text": read(PAUSE).strip()[:300]},
         "discord_off": {"on": DISCORD_OFF.exists(), "text": read(DISCORD_OFF).strip()[:300]},
         "build_off": {"on": NO_BUILD.exists(), "text": read(NO_BUILD).strip()[:300]},
+        "remote": REMOTE.view(),   # État › Accès distant
         "budget": budget(), "quota": q, "max_workers": live["DRIVE_MAX_WORKERS"], "drive_every_min": live["DRIVE_EVERY_MIN"],
         "weekly_hard_pct": live["WEEKLY_HARD_PCT"],
         "workers_cfg": workers_cfg(live),
@@ -2317,11 +2506,22 @@ STATE = State()
 
 def watcher():
     """Polls file signatures; a change rebuilds the state for every page, and
-    (debounced) records the change in the event log (bin/observe --no-gh)."""
+    (debounced) records the change in the event log (bin/observe --no-gh).
+    Also the remote access's pass (Remote.tick): its panel is pushed when it
+    changes, at most every 15 s unless it opened or closed."""
     sig_state = sig_events = ""
-    last_observe = last_gh = last_pace = last_sum = 0.0
+    last_observe = last_gh = last_pace = last_sum = last_remote = 0.0
     pending_observe = False
+    seen_remote: dict = {}
     while True:
+        try:
+            REMOTE.tick()
+        except OSError as e:
+            print(f"console: remote access: {e}", file=sys.stderr, flush=True)
+        rv = REMOTE.view()
+        if rv != seen_remote and (rv["on"] != seen_remote.get("on") or time.time() - last_remote > 15):
+            seen_remote, last_remote = rv, time.time()
+            STATE.bump()
         s1, s2 = watched_signature(False), watched_signature(True)
         if s1 != sig_state:
             sig_state, pending_observe = s1, True
@@ -2720,6 +2920,13 @@ def act(path: str, d: dict) -> dict:
             NO_BUILD.unlink(missing_ok=True)
         STATE.bump()
         return {"build_off": NO_BUILD.exists()}
+
+    if path == "/api/remote/close":
+        # « Couper »: the remote access closes now. No endpoint opens it: only
+        # Discord does (`REMOTE ON`, bin/responder).
+        REMOTE.close("console")
+        STATE.bump()
+        return {"remote": REMOTE.view()}
 
     if path == "/api/committee":
         ids = [r["id"] for r in roster() if r["id"] != "governor"]   # it gets the actions, it doesn't sit
@@ -3226,6 +3433,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
         c = http.cookies.SimpleCookie(self.headers.get("Cookie", "")).get(COOKIE)
         return bool(c and cookie_ok(c.value))
 
+    def remote_ok(self) -> bool:
+        """Off the LAN: only a device of REMOTE_DEVICES, while operating/REMOTE_ON
+        exists (class Remote). Else a 403 here, before the login."""
+        why = REMOTE.admit(self.client_address[0])
+        if not why:
+            return True
+        self.close_connection = True   # a POST's body is not read
+        msg = "Accès distant fermé : ouvre-le sur Discord (REMOTE ON)." if why == "closed" else "Accès refusé."
+        if urlsplit(self.path).path.startswith("/api/"):
+            self.send(403, json.dumps({"error": msg, "remote": why}, ensure_ascii=False).encode())
+        else:
+            self.send(403, msg.encode(), "text/plain; charset=utf-8")
+        return False
+
     def send(self, code: int, body: bytes, ctype="application/json; charset=utf-8", extra=(), referrer="no-referrer",
              cache="no-store"):
         self.send_response(code)
@@ -3278,6 +3499,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.login_page(401, "Identifiant ou mot de passe incorrect." if a else "")
 
     def do_GET(self):
+        if not self.remote_ok():
+            return
         g = self.gate()
         if not g:
             return
@@ -3387,6 +3610,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         seen = -1
         try:
             while True:
+                if not REMOTE.allowed(self.client_address[0]):   # remote access closed meanwhile
+                    return
                 v, body = STATE.current()
                 if v != seen:
                     self.wfile.write(b"event: state\ndata: " + body + b"\n\n")
@@ -3399,6 +3624,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
 
     def do_POST(self):
+        if not self.remote_ok():
+            return
         if urlsplit(self.path).path == "/login":
             return self.login()
         g = self.gate()
@@ -3451,6 +3678,7 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["passwd"]:
         passwd()
         sys.exit(0)
+    REMOTE.tick()   # after a restart, the idle closing is recomputed before any request
     threading.Thread(target=watcher, daemon=True).start()
     srv = Server((BIND, PORT), Handler)
     print(f"console on {BIND}:{PORT} → http://{lan_host()}:{PORT}/"

@@ -18,6 +18,8 @@ allowed=(
   "Bash(rm -f operating/PAUSE)"
   "Edit(./operating/DISCORD_OFF)"
   "Bash(rm -f operating/DISCORD_OFF)"
+  "Edit(./operating/REMOTE_ON)"
+  "Bash(rm -f operating/REMOTE_ON)"
   "Bash(bin/guildery ps:*)"
   "Bash(tail -n 5 runtime/logs/tick.log)"
   "Bash(systemctl --user start --no-block guildery-tick.service)"

@@ -16,19 +16,26 @@ message's `chat_id`). Text you write in this terminal never reaches Discord.
    - PAUSE → write `operating/PAUSE` containing `paused by Director via Discord <ISO time>`
    - RESUME → `rm -f operating/PAUSE`
    Reply in plain words, e.g. "Paused. Nothing new starts until you say RESUME."
-   Also persist the message (step 4, without its wake-up).
+   Also persist the message (step 5, without its wake-up).
 2. **`DISCORD OFF` / `DISCORD ON`** (the whole message, any case): the Discord
    switch (the Conversation tab has the same one), act at once.
    - OFF → write `operating/DISCORD_OFF` containing `discord off by Director via Discord <ISO time>`.
      Reply e.g. "Discord coupé : je ne poste plus rien ici, les réponses restent dans la console. Écris-moi ici quand tu reviens, ça le rallume."
    - ON → `rm -f operating/DISCORD_OFF`. Reply e.g. "Discord rallumé : les réponses repartent ici."
    Do **not** persist it: a Discord message in the inbox turns Discord back on.
-3. **`status`** or **`ps`** (the whole message): run `bin/guildery ps -a` and
+3. **`REMOTE ON` / `REMOTE OFF`** (the whole message, any case): the console's
+   remote access through the Freebox VPN, act at once.
+   - ON → write `operating/REMOTE_ON` containing `remote on by Director via Discord <ISO time>`.
+     Reply e.g. "Accès distant ouvert 30 min : http://192.168.1.188:8905/ via le VPN."
+     The console closes it after 30 min without use; `REMOTE ON` again restarts the 30 min.
+   - OFF → `rm -f operating/REMOTE_ON`. Reply e.g. "Accès distant coupé."
+   Do not persist it: the console logs every opening and closing.
+4. **`status`** or **`ps`** (the whole message): run `bin/guildery ps -a` and
    `tail -n 5 runtime/logs/tick.log`, then reply in 2–3 plain sentences: what is
    running, what finished. Never paste raw command output. Do not persist it.
-   Any real question ("how is 1.3.10 doing?") goes to step 4: the governor
+   Any real question ("how is 1.3.10 doing?") goes to step 5: the governor
    checks the facts and keeps the thread.
-4. **Anything else** (direction, questions, answers to asks, `@<dept> …`, `/new …`):
+5. **Anything else** (direction, questions, answers to asks, `@<dept> …`, `/new …`):
    - Write it verbatim to `bridge/inbox/<YYYYmmddTHHMMSS>-director.md`:
      ```
      ---
@@ -48,7 +55,7 @@ message's `chat_id`). Text you write in this terminal never reaches Discord.
      usually within a minute or two.
 
 ## Hard limits
-- Never edit anything except `bridge/inbox/*.md`, `operating/PAUSE` and `operating/DISCORD_OFF`.
+- Never edit anything except `bridge/inbox/*.md`, `operating/PAUSE`, `operating/DISCORD_OFF` and `operating/REMOTE_ON`.
 - Never touch the product repo, open PRs, or run `bin/guildery spawn`. `@dept`
   messages go to the inbox with `to: <dept>`; `/new` (alone or before a
   message) goes in verbatim: the heartbeat routes them and opens the new
