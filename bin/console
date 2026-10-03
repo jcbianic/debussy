@@ -1846,6 +1846,11 @@ def watched_signature(include_events: bool) -> str:
                 h.update(f"{tr}:{int(tr.stat().st_mtime) // 15};".encode())
             except OSError:
                 pass
+        # The verification queue (Labo tab): a request queued, taken or answered (its
+        # directories' mtimes), a check moving in the running run's log.
+        vq = FACTORY.VQ.vdir(RUNTIME)
+        cur = FACTORY.VQ.read_json(vq / "current.json") or {}
+        paths += [vq / "current.json", vq / "queue", vq / "results", vq / "logs" / f"{cur.get('id')}.log"]
     for p in paths:
         try:
             st = p.stat(); h.update(f"{p}:{st.st_mtime_ns}:{st.st_size};".encode())
@@ -2856,7 +2861,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.send(200, logo.read_bytes(), "image/png", [("Cache-Control", "max-age=3600")])
             else:
                 self.send(404, b"", "text/plain")
-        elif url.path in ("/factory.js", "/selfimprove.js"):   # the Usine and Auto-amélioration tabs
+        elif url.path in ("/factory.js", "/selfimprove.js", "/lab.js"):   # the Usine, Auto-amélioration and Labo tabs
             self.send(200, read(HOME / "bridge/console" / url.path[1:]).encode(), "text/javascript; charset=utf-8")
         elif url.path == "/api/session":   # a live or past transcript, condensed (Usine tab)
             tr = FACTORY.transcript(q.get("id", [""])[0])

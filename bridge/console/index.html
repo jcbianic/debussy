@@ -500,9 +500,10 @@ header.tworow nav.tabs button{min-height:44px}
 <main id="main"></main>
 <script src="/factory.js"></script>
 <script src="/selfimprove.js"></script>
+<script src="/lab.js"></script>
 <script>
 "use strict";
-const TABS = [["releases","Releases"],["factory","Usine"],["decisions","Décisions"],["self","Auto-amélioration"],["departments","Départements"],["chat","Conversation"],["demos","Démos"]];
+const TABS = [["releases","Releases"],["factory","Usine"],["lab","Labo"],["decisions","Décisions"],["self","Auto-amélioration"],["departments","Départements"],["chat","Conversation"],["demos","Démos"]];
 const STAGES = [
   ["todo","À construire","Issues du milestone sans PR"],
   ["building","En construction","Builder en cours ou brouillon"],
@@ -2459,7 +2460,7 @@ function render() {
   const chats = [...document.querySelectorAll(".chat[id]")].map(c => [c.id, c.dataset.conv, c.scrollHeight - c.scrollTop - c.clientHeight < 40]);
   renderBar();
   uxSeen(tab);
-  const views = {releases: renderReleases, factory: renderFactory, decisions: renderDecisions, self: renderSelf, departments: renderDepartments, chat: renderChat, demos: renderDemos};
+  const views = {releases: renderReleases, factory: renderFactory, lab: renderLab, decisions: renderDecisions, self: renderSelf, departments: renderDepartments, chat: renderChat, demos: renderDemos};
   morph(document.getElementById("main"), (S.paused.on ? `<div class="banner bad"><b>En pause.</b> ${esc(S.paused.text)} <button class="small" onclick="togglePause()">Reprendre</button></div>` : "")
     + (S.build_off.on ? `<div class="banner warn"><b>Usine à l'arrêt :</b> rien ne part en chantier, les sessions en cours finissent.
       <button class="small" onclick="go('dept/ops')">${ico("chat")} Parler à AIOps</button><button class="small" onclick="go('dept/air')">${ico("chat")} Parler à AIR</button>

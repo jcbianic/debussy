@@ -232,7 +232,7 @@ function verifyQueue(v) {
   const t = s => s == null ? "-" : s >= 60 ? `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s` : `${s} s`;
   const c = v.current;
   return `<h3 class="small">Vérification (make ci-fast, un seul créneau) : ${v.depth}
-      <span class="muted">· attente moyenne avant un lancement ${t(v.avg_wait_s)}</span></h3>
+      <span class="muted">· attente moyenne avant un lancement ${t(v.avg_wait_s)} · checks et erreurs : <a href="#lab">le Labo</a></span></h3>
     <table class="list">${c ? `<tr><td class="small"><b>PR #${esc(c.pr)}</b> ${esc(c.sha.slice(0, 8))}</td><td class="small">en cours depuis ${t(c.running_s)}</td></tr>` : ""}
       ${(v.queued || []).map(r => `<tr><td class="small">PR #${esc(r.pr)} ${esc(r.sha.slice(0, 8))}</td><td class="small">attend depuis ${t(r.waiting_s)}</td></tr>`).join("")}</table>`;
 }
