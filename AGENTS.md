@@ -18,16 +18,34 @@ The product repo (inklyne) has its own flow (`norms/L5-quality.md`).
    `GUILDERY_HOME` to it (`guildery.conf`): an empty runtime and bridge, a safe
    place for smoke tests that never reaches the live Guildery. `gh` still
    writes to the real GitHub.
-3. **Merge into `main`**: `git rebase main` in the worktree, then in the home
-   `git merge --ff-only <slug>`. The home may hold uncommitted changes (another
-   task, the Director's): never discard them. If the merge refuses because a
-   file it touches is modified there, stash only those files
-   (`git stash push -- <files>`), merge, `git stash pop`; a conflict on the pop:
-   stop, leave the stash, tell the Director.
-4. **Reload what runs the changed code**: `systemctl --user restart
-   guildery-console` for `bin/console`, `bin/lib/` or `bridge/console/`;
-   `guildery-responder` for `bin/responder`. The tick, `bin/converse` and the
-   other `bin/` scripts pick the change up at their next run.
-5. **Clean up**: `git worktree remove ../guildery-<slug>`, `git branch -d <slug>`.
+3. **Land it: `bin/land <slug>`** (from the home or the worktree; the home is
+   always the main checkout). One landing at a time (`runtime/land.lock`, 5 min
+   wait at most); it rebases the branch on `main` in its worktree, checks the
+   files the branch touches (`bash -n`, `python3 -m py_compile`, `node --check`
+   on `bridge/console/*.js`, `jq empty` on `*.json`), fast-forwards `main`,
+   setting aside only the touched files the home has modified (the home's
+   other uncommitted changes, another task's or the Director's, are never
+   touched), restarts `guildery-console` (`bin/console`, `bin/lib/`,
+   `bridge/console/`) or `guildery-responder` (`bin/responder`) and checks they
+   are active, then removes the worktree and the branch. The tick,
+   `bin/converse` and the other `bin/` scripts pick the change up at their next
+   run. Each run is a `land.ok` / `land.refused` event in `memory/log/events/`.
+   The checks are a floor: your own smoke test is still required. Exit codes:
+   - `0` landed and cleaned up.
+   - `1` refused before anything (no branch or worktree, uncommitted work in the
+     worktree, the home not on a clean `main`, nothing to land, lock timeout):
+     fix the cause, rerun.
+   - `2` the rebase conflicts: aborted, files listed. The session that wrote
+     the change resolves it in its worktree (`git rebase main`) and reruns.
+   - `3` a check failed: nothing merged; fix in the worktree, commit, rerun.
+   - `4` the home's uncommitted changes conflict with the branch: nothing
+     merged (or, if the pop after the merge still conflicts, the stash is
+     left): tell the Director.
+   - `5` a service was not active after the restart: the landing is reverted by
+     a new commit and the service restarted; worktree and branch stay. To land
+     again: rebase, revert the revert, fix, rerun.
+
+   `bin/land` never resets or forces; on `1`–`4` before the merge, `main` and
+   the home are left as found.
 
 One commit message line per change, like the log: what changed and why.

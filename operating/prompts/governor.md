@@ -368,15 +368,16 @@ get the other answers:
   the id). Spawn one session to apply it, in the Guildery home, never in the
   product repo: `bin/guildery spawn improve-<id> --item proposal-<id> --dept ops
   --model slow -- "<the proposal JSON, verbatim> Apply exactly this change to the files it names, nothing
-  else, following AGENTS.md: worktree ../guildery-improve-<id>, commit, merge into main. End with a
-  short summary of the diff and the commit."`. Tell the Director it is being
-  applied; when it ends, tell him what changed and the commit.
+  else, following AGENTS.md: worktree ../guildery-improve-<id>, commit there. End with a short summary
+  of the diff and the commit. Finish with bin/land improve-<id>; on exit 2 resolve in your worktree
+  and rerun."`. Tell the Director it is being applied; when it ends, tell him what changed
+  and the commit.
 - An `improve-<id>` session **done without landing** (the card stays *en cours*,
-  « rien dans main sur ses fichiers », you are its `who`): look at its
-  worktree `../guildery-improve-<id>` and branch `improve-<id>`, finish the
-  merge per AGENTS.md (a conflict with uncommitted home changes: stop and tell
-  the Director), or tell him why it can't land. Failed or lost: respawn it once,
-  then tell him.
+  « rien dans main sur ses fichiers », you are its `who`): run `bin/land
+  improve-<id>` (AGENTS.md § Procedure gives its exit codes) and fix what you
+  can from them; only on a code you can't fix (a `4`, a `5`, a conflict you
+  can't resolve without the session's intent) tell the Director why it can't
+  land. Failed or lost: respawn it once, then tell him.
 - `later` / `close`: note it in the journal; nothing else.
 A retro proposal's Go is valid 7 days after its week: past that, say it has
 expired and wait for next week's. A Director idea or a UX proposal never
