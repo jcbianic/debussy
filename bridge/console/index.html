@@ -344,6 +344,10 @@ h2.sec{font:600 17px/1.25 var(--serif);margin:0 0 12px;display:flex;align-items:
 .composer.drop{outline:2px dashed var(--accent);outline-offset:-4px}
 .composer .atts{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px}.composer .atts:empty{display:none}
 .composer .voices{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.composer .voices button{min-height:0;cursor:pointer}
+.dict{display:block;position:relative;min-width:0}.composer .dict{flex:1 1 200px}.dict textarea{padding-right:46px}.composer .dict textarea{width:100%}
+.dict .mic{position:absolute;right:6px;bottom:8px;min-height:30px;padding:3px 8px;border:0;border-radius:999px;background:none;font-size:15px;line-height:1;white-space:nowrap}
+.dict .mic:hover{background:var(--sunken)}.dict .mic.rec{background:var(--bad);color:var(--on-bad);animation:pulse 1.6s ease-in-out infinite}
+.dict .mic.busy{font-size:12px;color:var(--muted);background:var(--chip);opacity:1}
 .att{display:inline-flex;gap:6px;align-items:center;font-size:12px;padding:3px 10px;border-radius:999px;background:var(--chip);color:var(--ink2);text-decoration:none}
 a.att:hover{text-decoration:none;color:var(--accent)}.att.err{background:var(--bad-soft);color:var(--bad)}
 .att button{border:0;background:none;padding:0 2px;min-height:0;color:inherit;font-size:12px}.att button:hover{background:none;color:var(--ink)}
@@ -2688,6 +2692,65 @@ for (const ev of ["dragover", "dragleave", "drop"]) document.addEventListener(ev
   c.classList.toggle("drop", ev === "dragover");
   if (ev === "drop") addAtts(c.dataset.attach, e.dataTransfer.files);
 });
+// Dictation (proposal 2026-10-03-d52): a mic in the corner of every draft
+// textarea, only in a secure context (HTTPS, bin/tls; on plain http the browser
+// has no microphone). Click = record, click again = stop (3 min at most);
+// bin/console /api/transcribe returns the text (Whisper on the host's GPU), put
+// in the draft at the caret, never sent on its own. One recording at a time.
+const MIC = !!(window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+const MIC_MAX_MS = 180000, MIC_MAX_BYTES = 4 * 1024 * 1024;
+let dict = null;   // {k, rec, busy}: the recording under way, then its transcription
+function micWrap(t) {   // in a rendered template, before the patch
+  const w = document.createElement("span"), b = document.createElement("button"), k = t.dataset.draft;
+  const on = dict && dict.k === k, busy = on && dict.busy;
+  w.className = "dict"; t.replaceWith(w); w.append(t, b);
+  b.type = "button"; b.dataset.mic = k; b.className = "mic" + (busy ? " busy" : on ? " rec" : "");
+  b.title = busy ? "Transcription en cours" : on ? "Arrêter et transcrire" : "Dicter : le texte arrive dans le brouillon, à relire";
+  b.setAttribute("aria-label", b.title);
+  b.disabled = !!dict && (!on || busy);
+  b.textContent = busy ? "transcription…" : on ? "■" : "🎙";
+}
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("button[data-mic]"); if (b) dictate(b.dataset.mic); });
+function micError(msg) { ux({k: "error", tab: uxTab(tab), path: "/api/transcribe", msg}); toast("Dictée : " + msg); }
+async function dictate(k) {
+  if (dict) { if (dict.k === k && !dict.busy && dict.rec && dict.rec.state === "recording") dict.rec.stop(); return; }
+  let stream;
+  dict = {k, busy: false};   // no second recording while the permission prompt is open
+  try { stream = await navigator.mediaDevices.getUserMedia({audio: true}); }
+  catch (e) { dict = null; render(); micError(e.name === "NotAllowedError" ? "micro refusé par le navigateur" : "pas de micro (" + e.name + ")"); return; }
+  const type = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "";
+  const rec = new MediaRecorder(stream, type ? {mimeType: type} : {}), parts = [];
+  const timer = setTimeout(() => rec.state === "recording" && rec.stop(), MIC_MAX_MS);
+  dict.rec = rec;
+  rec.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
+  rec.onstop = async () => {
+    clearTimeout(timer); stream.getTracks().forEach(t => t.stop());
+    dict.busy = true; render();
+    try {
+      const blob = new Blob(parts.splice(0), {type: (rec.mimeType || "audio/webm").split(";")[0]});
+      if (blob.size > MIC_MAX_BYTES) throw new Error("enregistrement trop gros (4 Mo au plus)");
+      const r = await fetch("/api/transcribe", {method: "POST", headers: {"Content-Type": blob.type, "X-Guildery": "1"}, body: blob});
+      if (r.status === 401) { location.reload(); return; }
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 403 && j.remote) { location.reload(); return; }
+      if (!r.ok) throw new Error(j.error || r.statusText);
+      dictInsert(k, j.text || "");
+    } catch (e) { micError(e.message); }
+    finally { dict = null; render(); }
+  };
+  rec.start();
+  render();
+}
+function dictInsert(k, text) {   // at the caret (or the end), spaced from its neighbours
+  text = text.trim();
+  if (!text) { toast("Dictée : rien entendu."); return; }
+  const v = drafts[k] ?? "", el = document.querySelector(`textarea[data-draft="${CSS.escape(k)}"]`);
+  const at = el && el.value === v ? [el.selectionStart, el.selectionEnd] : [v.length, v.length];
+  const pre = v.slice(0, at[0]), post = v.slice(at[1]);
+  const ins = (pre && !/\s$/.test(pre) ? " " : "") + text + (post && !/^\s/.test(post) ? " " : "");
+  drafts[k] = pre + ins + post;
+  if (el) { el.value = drafts[k]; el.focus(); el.setSelectionRange(pre.length + ins.length, pre.length + ins.length); }
+}
 // A department's default model and effort (bin/console /api/department).
 function deptDefaults(did) {
   const dd = (S.dept_defaults || {})[did] || {}, models = S.models || {};
@@ -2897,6 +2960,7 @@ function roadmapPanel(id) {
 function morph(el, html) {
   const tpl = document.createElement("template");
   tpl.innerHTML = html;
+  if (MIC) tpl.content.querySelectorAll("textarea[data-draft]").forEach(micWrap);
   patchChildren(el, tpl.content);
 }
 const nodeKey = n => n.nodeType === 1 ? n.id || n.getAttribute("data-key") || "" : "";

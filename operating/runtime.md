@@ -29,6 +29,7 @@ channel plugin). State lives in
 | `bin/responder` | always-on Claude Code session with the `discord` channel plugin (inbound) |
 | `bin/console` | the Director's management page (see *Console*): `bin/console url` prints the link, `bin/console passwd` sets its login |
 | `bin/tls` | the console's HTTPS (see *Console*): creates the local authority once, signs the server certificate (397 days); `bin/tls renew` signs a new one |
+| `bin/voice` | the console's dictation (see *Console*): `bin/voice setup` installs Whisper once under `VOICE_DIR`; `bin/voice transcribe <file>` prints the text |
 | `bin/observe` | the event log (see *Event log*): diffs the file state + release PRs into `memory/log/events/<day>.jsonl`; `observe stats <day> [days]` |
 | `bin/committee` | `bin/committee <file>`: a steering committee convened from the console |
 | `bin/compact` | `compact daily [day]` / `compact weekly [day]`: nightly review and weekly retrospective with improvement proposals |
@@ -258,6 +259,28 @@ days: `bin/tls renew` and a console restart, nothing to redo on the devices. Nev
 the review, still plain HTTP; the portal link stays `http://`). Either file
 missing = plain HTTP, LAN only. Off the LAN, add `-L 8905:localhost:8905` to
 the `bin/stack tunnel` command.
+**Dictation** (proposal 2026-10-03-d52, study `departments/ops/voice-study.md`):
+a 🎙 in the corner of every draft textarea (`textarea[data-draft]`). Click =
+record (`MediaRecorder`, `audio/webm;codecs=opus`), click again = stop (3 min
+at most), « transcription… », then the text lands in the draft at the caret,
+to reread and send as usual: it is never sent on its own. **Only in a secure
+context**: on plain `http://<LAN IP>:8905` the browser offers no microphone and
+the button does not show. To get it: `bin/tls` then
+`systemctl --user restart guildery-console` (once), install the authority on
+each device (`http://<LAN IP>:8905/ca.crt`, steps printed by `bin/tls`), open
+`https://<LAN IP>:8905/`; `http://localhost:8905` on the host is secure too.
+`POST /api/transcribe` (login, remote gate and `X-Guildery` like every POST):
+4 MB and 3 min at most (413), one transcription at a time (429), the audio in
+a 0600 temp file in `/dev/shm` deleted in a `finally`, `bin/voice transcribe`
+with 60 s at most (504), `{text}` back. `bin/voice`: faster-whisper 1.2.1
+(`av<16`), large-v3-turbo, float16 on the GPU, French, beam 5, the Guildery's
+jargon as `initial_prompt`, `HF_HUB_OFFLINE=1`; it refuses (503, the reason
+shown) when not set up or when another process holds more than 8 GB of the GPU,
+never falls back to the CPU. Setup, once: `bin/voice setup` (uv; venv, uv/pip/
+Hugging Face caches, model and temp files all under `VOICE_DIR`, default
+`runtime/voice`, a symlink to FastData: ~4.4 GB, nothing under `~` or `/`).
+**Privacy:** no audio and no transcript in any file, log or event; the event
+`voice.transcribe` holds the audio length, the time and the exit code only.
 It is a **view on the files**, never a second source of truth (Mauricio's rule):
 - **Releases** (default): each open `release/*` branch as a pipeline — milestone
   issues without a PR, building (a `build-<n>` session runs, or draft; an issue

@@ -45,6 +45,9 @@ authority installed once per device): on the same port, a request in clear is
 redirected to https, but for GET /ca.crt (the authority, no login), and the
 cookie is Secure. Never Strict-Transport-Security: the stacks, the portal and
 the review stay in plain HTTP on the same host. Either file missing = plain HTTP.
+Dictation (secure context only): POST /api/transcribe hands a recording to
+bin/voice (Whisper on the GPU) and returns its text for the draft; the audio
+is never kept, neither it nor its text is logged.
 """
 import hashlib
 import hmac
@@ -61,6 +64,7 @@ import socket
 import ssl
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import unicodedata
@@ -133,6 +137,13 @@ STAGING = ATTACH / ".staging"
 ATTACH_MAX_BYTES, ATTACH_MAX_FILES = 5 * 1024 * 1024, 5
 ATTACH_KINDS = {".png": "image", ".jpg": "image", ".jpeg": "image", ".gif": "image", ".webp": "image",
                 ".pdf": "pdf", ".md": "text", ".txt": "text", ".csv": "text"}
+# Dictation (proposal 2026-10-03-d52): POST /api/transcribe runs bin/voice on the
+# recording, one at a time (the GPU's), the audio in a temp file in memory
+# (/dev/shm) deleted in a finally; nothing of it or of its text is logged.
+VOICE = HOME / "bin/voice"
+VOICE_MAX_BYTES, VOICE_TIMEOUT = 4 * 1024 * 1024, 60   # 3 min of audio at most: bin/voice refuses longer (code 4)
+VOICE_TMP = "/dev/shm" if os.path.isdir("/dev/shm") else None
+VOICE_LOCK = threading.Lock()
 
 
 def auth() -> dict | None:
@@ -3873,6 +3884,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         if url.path == "/api/upload":
             return self.upload(q)
+        if url.path == "/api/transcribe":
+            return self.transcribe()
         try:
             n = int(self.headers.get("Content-Length") or 0)
             data = json.loads(self.rfile.read(min(n, 64_000)) or b"{}")
@@ -3896,6 +3909,56 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send(200, json.dumps(res).encode())
         except (ValueError, TypeError) as e:
             self.send(400, json.dumps({"error": str(e)}).encode())
+
+    def transcribe(self):
+        """POST /api/transcribe, the recording as the body (webm/opus from
+        MediaRecorder): {text}, which the page puts in the draft, never sent on
+        its own. voice.transcribe records its length, time and exit code only."""
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = -1
+        if not 0 < n <= VOICE_MAX_BYTES:
+            self.close_connection = True   # the body is not read
+            return self.send(413 if n > 0 else 400, json.dumps(
+                {"error": "enregistrement trop gros (4 Mo au plus)" if n > 0 else "enregistrement vide"},
+                ensure_ascii=False).encode())
+        audio = self.rfile.read(n)
+        if not VOICE_LOCK.acquire(blocking=False):
+            return self.send(429, json.dumps({"error": "une transcription est déjà en cours : réessaie dans un instant"},
+                                             ensure_ascii=False).encode())
+        t0, tmp, code, out = time.monotonic(), None, None, None
+        try:
+            try:
+                fd, tmp = tempfile.mkstemp(prefix="voice-", dir=VOICE_TMP)   # 0600
+                with os.fdopen(fd, "wb") as f:
+                    f.write(audio)
+                del audio
+                out = subprocess.run([str(VOICE), "transcribe", "--json", tmp], capture_output=True, text=True,
+                                     timeout=VOICE_TIMEOUT, stdin=subprocess.DEVNULL)
+                code = out.returncode
+            except subprocess.TimeoutExpired:
+                code = "timeout"
+            except OSError:   # /dev/shm full, bin/voice not executable
+                code = "oserror"
+        finally:
+            if tmp:
+                Path(tmp).unlink(missing_ok=True)
+            VOICE_LOCK.release()
+        res = {}
+        if code == 0:
+            try:
+                res = json.loads(out.stdout)
+            except ValueError:
+                code = "badoutput"
+        log_event("voice.transcribe", audio_s=res.get("audio_s"), secs=round(time.monotonic() - t0, 2), code=code)
+        if code == 0:
+            return self.send(200, json.dumps({"text": res.get("text", "")}, ensure_ascii=False).encode())
+        why = (out.stderr.strip().splitlines() or [""])[-1].removeprefix("voice: ")[:300] if out and code != 0 else ""
+        status, why = {2: (503, why), 3: (503, why), 4: (413, why),
+                       "timeout": (504, f"transcription trop longue (plus de {VOICE_TIMEOUT} s)")}.get(
+            code, (500, why or "transcription impossible"))
+        self.send(status, json.dumps({"error": why or "transcription impossible"}, ensure_ascii=False).encode())
 
     def do_OPTIONS(self):
         self.send(403, b"")

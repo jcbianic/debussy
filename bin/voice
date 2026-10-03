@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""voice — the console's dictation (proposal 2026-10-03-d52): faster-whisper
+large-v3-turbo on the host's GPU, in its own venv (departments/ops/voice-study.md).
+
+  voice setup                     create the venv with uv (faster-whisper 1.2.1,
+                                  av<16, cuBLAS and cuDNN wheels), download the model once
+  voice transcribe [--json] FILE  the French text of an audio file on stdout, offline
+                                  (--json: {"text", "audio_s", "secs"}: bin/console)
+
+Everything under VOICE_DIR (default runtime/voice, on FastData): venv, uv, pip
+and Hugging Face caches, temp files; nothing under ~ or /. transcribe exits 0
+(text), 2 not set up, 3 GPU missing or taken (another process holds more than
+8 GB), 4 audio longer than 3 min, 1 anything else (unreadable audio…): one
+French line on stderr, never the audio or the text.
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HOME = Path(__file__).resolve().parent.parent
+DIR = Path(os.environ.get("VOICE_DIR") or HOME / "runtime/voice").absolute()
+VENV = DIR / "venv"
+PY = VENV / "bin/python"
+MODEL = "large-v3-turbo"
+GPU_MAX_MIB = 8 * 1024   # another process above this: refuse, never compete with it
+MAX_S = 180              # 3 min (the page stops recording there; 1 s of encoder slack)
+# The Guildery's jargon as initial_prompt: 48 terms recognised out of 56 instead of 36, at no cost (study § 1).
+PROMPT = ("Guildery, inklyne, AIOps, gouverneur, Directeur, grill, tick, worktree, builder, board, console, "
+          "release, rebase, main, stack, pull request, PR, merge, tokens, HTTPS.")
+
+
+def env(**extra) -> dict:
+    """Every cache and temp file under DIR."""
+    return dict(os.environ, UV_CACHE_DIR=str(DIR / "cache/uv"), PIP_CACHE_DIR=str(DIR / "cache/pip"),
+                XDG_CACHE_HOME=str(DIR / "cache"), UV_PYTHON_INSTALL_DIR=str(DIR / "python"),
+                HF_HOME=str(DIR / "hf"), HF_HUB_DISABLE_TELEMETRY="1", TMPDIR=str(DIR / "tmp"),
+                PYTHONIOENCODING="utf-8", **extra)
+
+
+def fail(code: int, msg: str):
+    print(f"voice: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def setup() -> None:
+    if not shutil.which("uv"):
+        fail(1, "uv introuvable (https://docs.astral.sh/uv/)")
+    for d in ("cache", "hf", "tmp"):
+        (DIR / d).mkdir(parents=True, exist_ok=True)
+    e = env()
+    step = lambda *cmd: subprocess.run(cmd, env=e, check=True)   # noqa: E731
+    if not PY.exists():
+        step("uv", "venv", "--python", sys.executable, str(VENV))
+    step("uv", "pip", "install", "--python", str(PY), "faster-whisper==1.2.1", "av<16",
+         "nvidia-cublas-cu12", "nvidia-cudnn-cu12==9.*")
+    step(str(PY), "-c", f"from faster_whisper import download_model; print(download_model({MODEL!r}))")
+    print(f"Dictée installée dans {DIR}. Essai : bin/voice transcribe <fichier audio>")
+
+
+def gpu_refusal() -> str:
+    """Why the GPU can't take a transcription now, or ""."""
+    smi = shutil.which("nvidia-smi")
+    if not smi:
+        return "pas de GPU NVIDIA (nvidia-smi absent) ; la dictée ne tourne pas sur CPU"
+    try:
+        r = subprocess.run([smi, "--query-compute-apps=pid,used_memory", "--format=csv,noheader,nounits"],
+                           capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return "nvidia-smi ne répond pas"
+    if r.returncode:
+        return "GPU indisponible (nvidia-smi a échoué)"
+    for line in r.stdout.splitlines():
+        pid, _, mib = (x.strip() for x in line.partition(","))
+        if mib.isdigit() and int(mib) > GPU_MAX_MIB:
+            return f"GPU occupé : le processus {pid} y tient {int(mib) / 1024:.1f} Gio (plus de 8), réessaie plus tard"
+    return ""
+
+
+def transcribe(args: list[str]) -> None:
+    """Checks with the system python, then the venv's python takes over (_run)."""
+    files = [a for a in args if a != "--json"]
+    if len(files) != 1:
+        fail(1, "usage: voice transcribe [--json] <fichier>")
+    if not PY.exists() or not any((DIR / "hf/hub").glob(f"models--*{MODEL}")):
+        fail(2, f"dictée non installée ({DIR}) : bin/voice setup")
+    if why := gpu_refusal():
+        fail(3, why)
+    libs = sorted(str(p) for p in VENV.glob("lib/python3*/site-packages/nvidia/*/lib"))   # cuBLAS, cuDNN
+    e = env(HF_HUB_OFFLINE="1", LD_LIBRARY_PATH=":".join(filter(None, [*libs, os.environ.get("LD_LIBRARY_PATH")])))
+    os.execve(PY, [str(PY), str(Path(__file__).resolve()), "_run", "1" if "--json" in args else "0", files[0]], e)
+
+
+def run(as_json: bool, path: str) -> None:
+    t0 = time.monotonic()
+    from faster_whisper import WhisperModel
+    from faster_whisper.audio import decode_audio
+    try:
+        audio = decode_audio(path)   # 16 kHz mono
+    except Exception as ex:   # noqa: BLE001  (a type, never the content)
+        fail(1, f"audio illisible ({type(ex).__name__})")
+    audio_s = round(len(audio) / 16000, 2)
+    if audio_s > MAX_S + 1:
+        fail(4, f"enregistrement de {audio_s:.0f} s : 3 min au plus")
+    try:
+        model = WhisperModel(MODEL, device="cuda", compute_type="float16")
+        # vad_filter: silence alone came back as « Thank you. » (Whisper's hallucination); trimmed, it gives "".
+        segments, _ = model.transcribe(audio, language="fr", beam_size=5, initial_prompt=PROMPT, vad_filter=True)
+        text = " ".join(s.text.strip() for s in segments).strip()
+    except Exception as ex:   # noqa: BLE001
+        msg = str(ex).splitlines()[0][:200] if str(ex) else type(ex).__name__
+        fail(3 if any(w in msg for w in ("CUDA", "cuDNN", "cuBLAS", "GPU")) else 1, f"transcription impossible : {msg}")
+    secs = round(time.monotonic() - t0, 2)
+    print(json.dumps({"text": text, "audio_s": audio_s, "secs": secs}, ensure_ascii=False) if as_json else text)
+
+
+if __name__ == "__main__":
+    cmd, rest = (sys.argv[1:2] or [""])[0], sys.argv[2:]
+    if cmd == "setup":
+        setup()
+    elif cmd == "transcribe":
+        transcribe(rest)
+    elif cmd == "_run" and len(rest) == 2:
+        run(rest[0] == "1", rest[1])
+    else:
+        fail(1, "usage: voice setup | voice transcribe [--json] <fichier>")
