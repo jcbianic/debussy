@@ -1775,7 +1775,10 @@ def issue_labels(i: dict) -> dict:
 
 def scope_view(rel: dict, msgs: list[dict]) -> dict:
     """The release's issues by priority, with their labels and PR; his latest
-    validation of the scope and the numbers that moved since."""
+    validation of the scope and the numbers that moved since: `added` (in the
+    milestone, not in what he saw) and `removed` (he saw it, the milestone no
+    longer has it: its title and milestone found in the other releases, if
+    any); `change_summary`: the last summary of those changes he asked for."""
     v = rel["version"]
     merged = {n for p in rel["prs"] if p["state"] == "MERGED" for n in p["issues"]}
     building = {n for p in rel["prs"] if p["state"] == "OPEN" for n in p["issues"]}
@@ -1787,9 +1790,69 @@ def scope_view(rel: dict, msgs: list[dict]) -> dict:
         if m.get("scope") == v and m.get("answer") == "agree" and m["who"] == "director":
             agreed = {"at": m["at"], "handled": m["handled"],
                       "covers": [int(x) for x in m.get("covers", "").split(",") if x.strip().isdigit()]}
-    nums = {r["number"] for r in rows}
-    return {"issues": rows, "agreed": agreed, "moved": sorted(nums ^ set(agreed["covers"])) if agreed else [],
-            "nature": nature(v)}
+    titles = {r["number"]: r["title"] for r in rows}
+    moved = sorted(titles.keys() ^ set(agreed["covers"])) if agreed else []
+    elsewhere = {i["number"]: {"title": i["title"], "milestone": (r.get("milestone") or {}).get("title") or r["version"]}
+                 for r in CACHE["gh"] or [] if r["version"] != v for i in r["issues"]}
+    added = [{"number": n, "title": titles[n]} for n in moved if n in titles]
+    removed = [{"number": n, **elsewhere.get(n, {"title": "", "milestone": ""})} for n in moved if n not in titles]
+    cs = SCOPESUM.get(v)
+    return {"issues": rows, "agreed": agreed, "moved": moved, "added": added, "removed": removed,
+            "change_summary": cs and dict(cs), "nature": nature(v)}
+
+
+# The summary of what moved in the scope since his validation (/api/scope/summary):
+# written by the default model only when he asks, from the titled entries and
+# exits and the cadrage's and grill's messages posted after his validation.
+# Kept in memory (lost on restart) with the moved numbers it covers: stale once
+# they differ from the current ones.
+SCOPESUM: dict[str, dict] = {}   # version -> {text, at, moved, busy, error}
+SCOPESUM_LOCK = threading.Lock()
+SCOPESUM_TALK_MAX = 40000        # characters of conversation, the latest kept
+
+
+def scope_summary_prompt(v: str, view: dict, msgs: list[dict]) -> str:
+    since = datetime.fromisoformat(view["agreed"]["at"])
+    th = re.compile(rf"(scope|grill)-{re.escape(v)}(-\d{{8}}-\d{{6}})?")
+    after = sorted((m for m in msgs if th.fullmatch(m["thread"]) and datetime.fromisoformat(m["at"]) > since),
+                   key=lambda m: datetime.fromisoformat(m["at"]))
+    talk = [f"[{m['at']}] {m['from'] or ('Director' if m['who'] == 'director' else 'Guildery')} "
+            f"({m['thread']}) :\n{m['body'][:4000]}" for m in after]
+    while len("\n\n".join(talk)) > SCOPESUM_TALK_MAX and len(talk) > 1:
+        talk.pop(0)
+    ins = [f"- + #{a['number']} {a['title']}" for a in view["added"]]
+    outs = [f"- − #{r['number']} {r['title'] or '(titre inconnu)'}"
+            + (f" (désormais au milestone {r['milestone']})" if r["milestone"] else " (dans aucune autre release ouverte)")
+            for r in view["removed"]]
+    return (f"Le Director d'Inklyne a validé le périmètre de la release {v} le {view['agreed']['at']}. Depuis, le "
+            "milestone a bougé. Écris-lui en français un résumé de 2 à 4 phrases : ce qui est entré, ce qui est sorti, "
+            "et pourquoi, d'après les messages ci-dessous seulement. N'invente rien : quand aucun message ne donne la "
+            "raison d'un changement, écris « raison non trouvée dans la conversation » pour lui. Un message qui cite "
+            "un numéro pour autre chose n'est pas une raison. Réponds par le résumé seul, sans titre ni liste.\n\n"
+            "## Entrées\n" + ("\n".join(ins) or "(aucune)") + "\n\n"
+            "## Sorties\n" + ("\n".join(outs) or "(aucune)") + "\n\n"
+            "## Messages des conversations du cadrage et du grill depuis sa validation\n"
+            + ("\n\n".join(talk) or "(aucun)"))
+
+
+def scope_summary_generate(v: str, prompt: str):
+    """Writes SCOPESUM[v] now (blocking: run it in a thread)."""
+    try:
+        text = one_line(model_text(prompt, MODELS["default"]), 1500)
+        if not text:
+            raise RuntimeError("réponse vide du modèle")
+        SCOPESUM[v].update(text=text, at=now_iso(), error="")
+    except Exception as e:
+        SCOPESUM[v].update(error=one_line(e, 200))
+    finally:
+        SCOPESUM[v]["busy"] = False
+        STATE.bump()
+
+
+def scope_summary_seen(view: dict, at) -> str:
+    """The summary he had on screen (its `at`), if it covers the current moves."""
+    cs = view.get("change_summary") or {}
+    return cs.get("text", "") if at and cs.get("at") == at and not cs.get("busy") and cs.get("moved") == view["moved"] else ""
 
 
 STATE_LABELS = {"pr:in-progress", "pr:ready-for-review"}   # an open PR's state (builder.md), stale once merged
@@ -2931,6 +2994,27 @@ def act(path: str, d: dict) -> dict:
         threading.Thread(target=refresh_gh, daemon=True).start()
         return {"ok": True}
 
+    if path == "/api/scope/summary":
+        # A summary of what moved in the scope since his validation, by the
+        # default model, on his click only (a thread; the page shows it when
+        # SCOPESUM changes). Nothing is written.
+        version = one_line(d.get("version"), 40)
+        rel = next((r for r in CACHE["gh"] or [] if r["version"] == version), None)
+        if not rel:
+            raise ValueError("release inconnue")
+        msgs = messages()
+        view = scope_view(rel, msgs)
+        if not view["moved"]:
+            raise ValueError("rien n'a bougé depuis ta validation")
+        prompt = scope_summary_prompt(version, view, msgs)
+        with SCOPESUM_LOCK:
+            if (SCOPESUM.get(version) or {}).get("busy"):
+                raise ValueError("un résumé est déjà en cours")
+            SCOPESUM[version] = {"text": "", "at": None, "moved": view["moved"], "busy": True, "error": ""}
+        threading.Thread(target=scope_summary_generate, args=(version, prompt), daemon=True).start()
+        STATE.bump()
+        return {"ok": True}
+
     if path == "/api/scope/agree":
         # He validates the release's scope (cadrage): the issues of its
         # milestone as he saw them, in the cadrage's conversation, where Product
@@ -2947,8 +3031,9 @@ def act(path: str, d: dict) -> dict:
         th = str(d.get("thread") or "")
         if not re.fullmatch(rf"scope-{re.escape(version)}(-\d{{8}}-\d{{6}})?", th):
             th = f"scope-{version}"
+        seen = scope_summary_seen(scope_view(rel, messages()), d.get("summary_at"))
         body = f"Cadrage de la release {version} validé : {len(nums)} issues ({', '.join(f'#{n}' for n in nums)})." \
-            + (f"\n\nNote : {note}" if note else "")
+            + (f"\n\nChangements vus : {seen}" if seen else "") + (f"\n\nNote : {note}" if note else "")
         return {"id": write_inbox({"to": "product", "scope": version, "answer": "agree", "covers": ",".join(map(str, nums)),
                                    "release": version, "thread": th, "channel": "console"}, body)}
 

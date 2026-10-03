@@ -1576,24 +1576,34 @@ function scopeBody(rel) {
       <td class="small muted">${esc(i.type || "")}</td>
       <td>${i.pr === "merged" ? `<span class="chip ok">PR intégrée</span>` : i.pr === "open" ? `<span class="chip acc">PR en cours</span>` : `<span class="chip">à construire</span>`}</td></tr>`).join("")}</table>`
     : `<div class="empty">Le milestone ${esc(v)} n'a pas encore d'issue : propose-en dans la conversation, Product les y range.</div>`;
-  const status = a ? `<div class="banner small ${(P.moved || []).length ? "warn" : "ok"}" style="margin:.6rem 0 0">Périmètre validé ${dayhm(a.at)} (${a.covers.length} issues)${a.handled ? "" : " · en attente de Product"}${(P.moved || []).length
-      ? ` · a bougé depuis : ${P.moved.map(ghRef).join(" ")}. Valide à nouveau quand il te convient.` : "."}</div>` : "";
+  // What moved since his validation: + #N / − #N titled (always there), and on his click a summary by the
+  // default model (/api/scope/summary), « périmé » once the moved numbers differ from the ones it covers.
+  const M = P.moved || [], C = P.change_summary, ks = "scope-sum-" + v;
+  const fresh = !!(C && C.text && !C.busy && JSON.stringify(C.moved) === JSON.stringify(M));
+  const moves = [...(P.added || []).map(i => `<li>+ ${ghRef(i.number)} ${esc(i.title)}</li>`),
+    ...(P.removed || []).map(i => `<li>− ${ghRef(i.number)} ${esc(i.title || "(titre inconnu)")} <span class="muted">${i.milestone ? `→ milestone ${esc(i.milestone)}` : "· dans aucune autre release ouverte"}</span></li>`)].join("");
+  const sum = C && C.text && !C.busy ? `<div style="margin:.3rem 0 0">${fresh ? "" : `<span class="chip warn" title="écrit pour ${(C.moved || []).map(n => "#" + n).join(" ")}">périmé</span> `}${linkify(C.text, S.repo)} <span class="muted">· ${dayhm(C.at)}</span></div>` : "";
+  const since = a && M.length ? `<div style="flex-basis:100%">Depuis ta validation du ${esc(t(a.at).toLocaleString("fr-FR", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris"}))} (${a.covers.length} issues${a.handled ? "" : ", en attente de Product"}) :
+      <ul style="margin:.3rem 0;padding-left:.4rem;list-style:none">${moves}</ul>
+      <div><button class="small" ${busy[ks] || (C && C.busy) ? "disabled" : ""} onclick="send('${esc(ks)}','/api/scope/summary',{version:'${esc(v)}'})">${C && C.busy ? "Résumé en cours…" : C && C.text ? (fresh ? "Refaire le résumé" : "Refaire le résumé (périmé)") : "Résumer les changements"}</button>${C && C.error && !C.busy ? ` <span class="chip bad">Le résumé a échoué : ${esc(C.error)}</span>` : ""}</div>
+      ${sum}<div style="margin:.3rem 0 0">Valide à nouveau quand il te convient.</div></div>` : "";
+  const status = a ? `<div class="banner small ${M.length ? "warn" : "ok"}" style="margin:.6rem 0 0">${since || `Périmètre validé ${dayhm(a.at)} (${a.covers.length} issues)${a.handled ? "" : " · en attente de Product"}.`}</div>` : "";
   const head = `<section class="panel grill-head">
       <h2 class="sec" style="font-size:18px">Cadrage et priorisation ${nature ? `<span class="chip">${esc(P.nature)}</span>` : ""}</h2>
       ${nature ? `<div class="small muted">Release ${esc(nature)}.</div>` : ""}
       <p class="small">Ce que la release contient et dans quel ordre, avant son grill : tu en discutes avec Product (priorités générales, issues à ajouter ou à sortir, ordre), qui demande leur avis à Tech, QA et Marketing dans la conversation et range le milestone. Tu peux t'adresser à chacun directement. Tu valides le périmètre quand il te convient ; rien n'est construit avant.</p>
       ${status}
       <div class="form"><textarea data-draft="${esc(k)}" placeholder="Note avec ta validation (facultatif) : « #1922 peut glisser à la suivante si ça coince »…"></textarea>
-        <div><button class="primary small" ${busy[k] || !rows.length ? "disabled" : ""} onclick="agreeScope('${esc(v)}')">${a ? "Valider à nouveau ce périmètre" : "Valider ce périmètre"}</button></div></div>
+        <div><button class="primary small" ${busy[k] || !rows.length ? "disabled" : ""} onclick="agreeScope('${esc(v)}','${fresh ? esc(C.at) : ""}')">${a ? "Valider à nouveau ce périmètre" : "Valider ce périmètre"}</button></div></div>
     </section>
     <section class="panel grill-sec"><h2 class="sec">Issues du milestone <span class="chip">${rows.length}</span></h2>${table}</section>`;
   return `<div class="grillpage"><div>${head}</div><section class="panel convo grill-conv">${convPanel("scope-" + v, {chatId: "chat-scope-" + v, title: "Conversation du cadrage",
     placeholder: "Priorités, issues à ajouter ou sortir, ordre… « @tech … » pour t'adresser à Tech (Ctrl+Entrée)",
     empty: "Dis à Product ce que doit porter cette release : il propose un périmètre, demande leur avis à Tech, QA et Marketing, range le milestone et te répond ici."})}</section></div>`;
 }
-function agreeScope(v) {
+function agreeScope(v, summaryAt) {
   const k = "scope-note-" + v;
-  send(k, "/api/scope/agree", {version: v, note: drafts[k] || "", thread: curConv("scope-" + v)}, () => delete drafts[k]);
+  send(k, "/api/scope/agree", {version: v, note: drafts[k] || "", thread: curConv("scope-" + v), summary_at: summaryAt || ""}, () => delete drafts[k]);
 }
 
 // ------------------------------------------------------------- mise au carré
