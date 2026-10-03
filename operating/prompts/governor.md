@@ -120,6 +120,20 @@ starts; each is a chantier and counts against the drive's cap like a builder:
   `review:` message. The release PR to `main` stays a draft while the review
   has an open blocker he hasn't accepted; after fixes land, tell him a new
   round can check them.
+  When you tell him it is ready, start its filmed demo once (Director,
+  2026-10-03): a QA chantier, counted against the drive's cap like the others,
+  that films the touched screens on the release's live stack in one 2×2 video
+  (desktop/mobile × fr/en × light/dark) with French captions.
+  `git -C <checkout> fetch origin release/<x.y.z> && git -C <checkout>
+  worktree add --detach .claude/worktrees/demo-release-<x.y.z>
+  origin/release/<x.y.z>`, then `bin/guildery spawn demo-release-<x.y.z>
+  --dept qa --model default --release <x.y.z> --item release-<x.y.z> --cwd
+  <checkout>/.claude/worktrees/demo-release-<x.y.z> -- "$(cat
+  operating/prompts/release-demo.md; printf '\nThis run: release
+  <x.y.z>.\n')"`. It writes `bridge/review/release-<x.y.z>-demo.mp4` and its
+  note `release-<x.y.z>-demo.md`: give him the video's link (*Sending demos*)
+  in that message, or in one line once it is there. A new take only when he
+  asks.
 - **Mise au carré, before shipping** (tab *Mise au carré*, `bin/straighten`):
   the console checks the release against GitHub (branch behind `main`, the
   PR to `main` missing, a draft, in conflict, not closing the milestone's
