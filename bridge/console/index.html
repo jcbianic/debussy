@@ -410,7 +410,7 @@ html.galopen{overflow:hidden}
 
 /* Drawer, budget, detail */
 .scrim{position:fixed;inset:0;z-index:19;background:rgba(28,20,14,.28);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
-.drawer{position:fixed;left:12px;right:12px;bottom:12px;height:min(80vh,920px);background:var(--glass-top);border:1px solid var(--glass-line);overflow:hidden;
+.drawer{position:fixed;left:0;right:0;margin-inline:auto;width:min(1400px,100% - 24px);bottom:12px;height:min(80vh,920px);background:var(--glass-top);border:1px solid var(--glass-line);overflow:hidden;
   border-radius:var(--r3);z-index:20;display:flex;flex-direction:column;box-shadow:var(--shadow-3);animation:sheet .18s ease-out;
   -webkit-backdrop-filter:blur(28px) saturate(1.6);backdrop-filter:blur(28px) saturate(1.6)}
 @keyframes sheet{from{transform:translateY(24px);opacity:.6}}
@@ -532,12 +532,27 @@ header.tworow nav.tabs button{min-height:44px}
   .col{padding:10px 12px 12px}.col.empty-col,.col.wip .sub.empty-sub{display:none}.col.wip{padding:0}
   main{padding:12px 12px 40px}.rel-head{padding:12px}.rel-title h2{font-size:18px}.rel-acts{margin-left:0}
   .progress{flex:1 1 100%;order:-1}.rel-foot{padding:12px}
-  .budget .modes{grid-template-columns:1fr}.drawer{height:92vh}.msg{max-width:94%}
+  .budget .modes{grid-template-columns:1fr}.msg{max-width:94%}
   .composer{position:sticky;bottom:0;padding:10px 12px}.depts{grid-template-columns:1fr}
   .doclist{display:flex;gap:4px;overflow-x:auto;white-space:nowrap;padding:6px}.doclist button{display:inline-block;width:auto}
   .doclist>div{display:none}table.list td,table.list th{padding:6px 4px}
   article.md{padding:16px}
-  .ev{grid-template-columns:44px minmax(0,1fr)}.ev .k{grid-column:2}.ev .d{grid-column:2}.chat{max-height:none;padding:12px}}
+  .ev{grid-template-columns:44px minmax(0,1fr)}.ev .k{grid-column:2}.ev .d{grid-column:2}.chat{max-height:none;padding:12px}
+  /* A drawer takes the whole screen, opaque, the page behind locked; one scroll (.db): the header stays on top,
+     the composer at the bottom. Title on one line; the ‹ › filters folded under ‹ n/N ›, one line that scrolls sideways. */
+  html:has(.drawer){overflow:hidden}
+  .drawer{inset:0;width:auto;height:100vh;height:100dvh;margin:0;border:0;border-radius:0;box-shadow:none;background:var(--panel);
+    -webkit-backdrop-filter:none;backdrop-filter:none;overscroll-behavior:contain}
+  .drawer .dh{position:sticky;top:0;flex:none;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 12px;background:var(--panel)}
+  .drawer .dh>div:first-of-type{min-width:0}.drawer .dh>button:last-child{flex:none}
+  .drawer .dh h3{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .drawer .dh h3+.small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .drawer .dh>div:nth-of-type(2){display:contents!important}
+  .drawer .dh .dnav[role=group]{order:1;flex:1 0 100%;flex-wrap:nowrap!important;justify-content:flex-start!important;overflow-x:auto;scrollbar-width:none}
+  .drawer .db{display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain}
+  .drawer .db>.detail{flex:none;max-height:none;overflow:visible}
+  .drawer .dconv{flex:1 0 auto;min-height:auto}.drawer .chat{flex:1 0 auto;overflow:visible}
+  .drawer .composer{padding-bottom:calc(10px + env(safe-area-inset-bottom, 0px))}}
 </style>
 <style id="fonts">
 /* Fraunces 600, Inter variable 100–900, JetBrains Mono 400: latin subsets of @fontsource 5.3.0, SIL OFL 1.1. */
