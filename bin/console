@@ -23,7 +23,9 @@ The page never acts. Every answer (a message, an ask answer, a verdict on a PR,
 a reply to a proposal) is written to bridge/inbox/ like a Discord message, and
 the governor applies it with a trace (Mauricio's rule: an answer is recorded,
 then applied). The exceptions: PAUSE, the kill-switch, DISCORD_OFF and NO_BUILD
-(« Chantiers »), which are files, and REMOTE_ON, which « Couper » removes; his merge of a release into main from the Livraison tab, done by the
+(« Chantiers »), which are files, and the remote access (« Ouvrir » writes
+REMOTE_ON, « Couper » removes it, « Autoriser… »/« Retirer » edit
+operating/remote-devices.json); his merge of a release into main from the Livraison tab, done by the
 page once every check is green, the trace in the release's conversation; his
 launch of a new release (« Nouvelle release »: its branch cut from main and its
 milestone), the trace in the cadrage's conversation.
@@ -33,9 +35,10 @@ loads once without the live connection (headless screenshots). Off loopback the
 page asks for the login set with `console passwd` (LAN only: plain HTTP), then
 a signed cookie keeps the device in for 90 days. POSTs also need the X-Guildery
 header and a same-host Origin. Off the LAN (the Freebox's WireGuard VPN), only
-the devices of REMOTE_DEVICES get in, while operating/REMOTE_ON exists (opened
-on Discord, closed after REMOTE_IDLE_MIN without use): every other request gets
-a 403 before the login (« Accès distant », class Remote).
+the authorised devices get in (REMOTE_DEVICES and operating/remote-devices.json),
+while operating/REMOTE_ON exists (opened on Discord or from the console on the
+LAN, closed after REMOTE_IDLE_MIN without use): every other request gets a 403
+before the login (« Accès distant », class Remote).
 """
 import hashlib
 import hmac
@@ -94,7 +97,8 @@ TELL = RUNTIME / "tell"   # the Director's messages to a running session (bin/gu
 PAUSE = HOME / "operating/PAUSE"
 DISCORD_OFF = Path(C["DISCORD_OFF_FILE"])   # nothing posted to Discord while it exists (bin/notify, bin/tick)
 NO_BUILD = HOME / "operating/NO_BUILD"   # usine à l'arrêt: no chantier spawns (bin/guildery, bin/tick)
-REMOTE_ON = HOME / "operating/REMOTE_ON"   # remote access open (Discord `REMOTE ON`, bin/responder); absent = closed
+REMOTE_ON = HOME / "operating/REMOTE_ON"   # remote access open (Discord `REMOTE ON`, bin/responder, or « Ouvrir »); absent = closed
+DEVICES_FILE = HOME / "operating/remote-devices.json"   # {ip: name}: the remote devices authorised from the console (0600)
 BUDGET = HOME / "operating/budget.json"   # read by guildery.conf: the same numbers for every script
 WORKERS = HOME / "operating/workers.json"   # read by guildery.conf: the chantiers' cap, the builders' profile and budget
 LOG = HOME / "memory/log"
@@ -2186,7 +2190,7 @@ def lan_net():
         return None
 
 
-def remote_devices() -> dict:
+def conf_devices() -> dict:
     """REMOTE_DEVICES "name=ip …" → {ip: name}; a malformed item is skipped."""
     out = {}
     for item in C["REMOTE_DEVICES"].split():
@@ -2200,8 +2204,83 @@ def remote_devices() -> dict:
     return out
 
 
-LAN, DEVICES = lan_net(), remote_devices()
+LAN, CONF_DEVICES = lan_net(), conf_devices()
 REMOTE_IDLE = max(1, int(C["REMOTE_IDLE_MIN"]) if C["REMOTE_IDLE_MIN"].isdigit() else 30) * 60   # seconds
+
+
+def device_ip(ip) -> str:
+    """The canonical form of an address a device may be authorised for from the
+    console; else ValueError. One unicast address (no /mask, not unspecified,
+    multicast, reserved or broadcast), neither loopback nor in LAN_NET: a local
+    address is never remote, authorising it would mean nothing."""
+    try:
+        a = ipaddress.ip_address(ip.strip() if isinstance(ip, str) else "")
+    except ValueError:
+        raise ValueError("adresse IP invalide : une seule adresse, sans /masque")
+    if a.version == 6 and a.ipv4_mapped:
+        a = a.ipv4_mapped
+    if a.is_unspecified or a.is_multicast or a.is_reserved or a == ipaddress.ip_address("255.255.255.255"):
+        raise ValueError(f"{a} n'est pas l'adresse d'un appareil")
+    if a.is_loopback or (LAN is not None and a.version == LAN.version and a in LAN):
+        raise ValueError(f"{a} est une adresse locale (loopback ou LAN_NET) : jamais distante")
+    return str(a)
+
+
+def device_name(name) -> str:
+    n = re.sub(r"\s+", " ", name).strip() if isinstance(name, str) else ""
+    if not n or len(n) > 40 or not n.isprintable():
+        raise ValueError("nom de l'appareil : 1 à 40 caractères imprimables")
+    return n
+
+
+_devices: tuple = (None, {}, CONF_DEVICES)   # (the file's stat key, its devices, all the devices)
+
+
+def file_devices() -> dict:
+    """operating/remote-devices.json {ip: name}, re-read when its stat changes.
+    Missing, unreadable or not a JSON object: no device (closed, never open); an
+    entry device_ip or device_name refuses is skipped."""
+    global _devices
+    try:
+        st = DEVICES_FILE.stat()
+        key = (st.st_mtime_ns, st.st_ino, st.st_size)
+    except OSError:
+        key = None
+    if key != _devices[0]:
+        out = {}
+        try:
+            raw = json.loads(DEVICES_FILE.read_text()) if key else {}
+        except (OSError, ValueError):
+            raw = None
+        if not isinstance(raw, dict):
+            print(f"console: {DEVICES_FILE.name} unreadable or not an object: no device from it", file=sys.stderr)
+            raw = {}
+        for ip, name in raw.items():
+            try:
+                out[device_ip(ip)] = device_name(name)
+            except ValueError as e:
+                print(f"console: {DEVICES_FILE.name}: {ip!r} skipped ({e})", file=sys.stderr)
+        _devices = (key, out, out | CONF_DEVICES)
+    return _devices[1]
+
+
+def devices() -> dict:
+    """The authorised remote devices {ip: name}: REMOTE_DEVICES (its name wins)
+    and the ones authorised from the console."""
+    file_devices()
+    return _devices[2]
+
+
+def write_devices(d: dict) -> None:
+    """operating/remote-devices.json replaced at once (a .part file, 0600)."""
+    DEVICES_FILE.parent.mkdir(exist_ok=True)
+    tmp = DEVICES_FILE.with_name(DEVICES_FILE.name + ".part")
+    tmp.unlink(missing_ok=True)
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
+        json.dump(d, f, ensure_ascii=False, indent=1, sort_keys=True)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, DEVICES_FILE)
 
 
 def log_event(kind: str, **data) -> None:
@@ -2213,9 +2292,11 @@ def log_event(kind: str, **data) -> None:
 
 
 def client(ip: str) -> tuple[str, bool]:
-    """(address, remote?): remote = neither loopback nor in LAN_NET. A device of
-    REMOTE_DEVICES is remote even inside LAN_NET (a box that masks the VPN
-    behind its own LAN address is then the one remote device)."""
+    """(address, remote?) from the connection's peer address (never a header):
+    remote = neither loopback nor in LAN_NET. A device of REMOTE_DEVICES is
+    remote even inside LAN_NET (a box that masks the VPN behind its own LAN
+    address is then the one remote device); the console's devices are never
+    local (device_ip)."""
     try:
         a = ipaddress.ip_address(ip)
     except ValueError:
@@ -2223,18 +2304,25 @@ def client(ip: str) -> tuple[str, bool]:
     if a.version == 6 and a.ipv4_mapped:
         a = a.ipv4_mapped
     s = str(a)
-    return s, s in DEVICES or not (a.is_loopback or (LAN is not None and a.version == LAN.version and a in LAN))
+    return s, s in CONF_DEVICES or not (a.is_loopback or (LAN is not None and a.version == LAN.version and a in LAN))
 
 
 class Remote:
-    """Access from off the LAN, through the Freebox's WireGuard VPN (proposal
-    2026-10-03-d26). A remote request is refused (403, before the login) unless
-    its address is one of REMOTE_DEVICES and operating/REMOTE_ON exists. The
-    Director opens it on Discord (`REMOTE ON`, bin/responder: no endpoint opens
-    it); it closes on Discord (`REMOTE OFF`), with « Couper » (/api/remote/close)
-    or here, REMOTE_IDLE_MIN after the last remote request (or the opening).
-    Each opening seen, closing and refusal is a remote.* event; refusals are
-    grouped, one event per address and reason per minute with their count."""
+    """Access from off the LAN, through the Freebox's WireGuard VPN (proposals
+    2026-10-03-d26, d44). A remote request is refused (403, before the login)
+    unless its address is an authorised device (REMOTE_DEVICES, or authorised
+    from the console: operating/remote-devices.json) and operating/REMOTE_ON
+    exists. The Director opens it on Discord (`REMOTE ON`, bin/responder) or
+    from the console on the LAN (« Ouvrir », /api/remote/open); it closes on
+    Discord (`REMOTE OFF`), with « Couper » (/api/remote/close) or here,
+    REMOTE_IDLE_MIN after the last remote request (or the opening). He
+    authorises and removes devices from the console on the LAN
+    (/api/remote/device, /api/remote/device/remove): those three endpoints are
+    refused to any remote client (Handler.do_POST), so a remote device can
+    neither authorise itself nor reopen. Each opening seen, closing, device
+    change and refusal is a remote.* event (a console action with its source
+    address, src); refusals are grouped, one event per address and reason per
+    minute with their count."""
 
     def __init__(self):
         try:
@@ -2252,11 +2340,11 @@ class Remote:
 
     def admit(self, ip: str) -> str:
         """"" when the request may go on (a remote one counts as use); else why
-        it is refused: "unknown" (not in REMOTE_DEVICES) or "closed" (no REMOTE_ON)."""
+        it is refused: "unknown" (not an authorised device) or "closed" (no REMOTE_ON)."""
         ip, remote = client(ip)
         if not remote:
             return ""
-        dev, now = DEVICES.get(ip, ""), time.time()
+        dev, now = devices().get(ip, ""), time.time()
         with self.lock:
             self.dirty = True
             if dev and REMOTE_ON.exists():
@@ -2276,22 +2364,22 @@ class Remote:
     def allowed(self, ip: str) -> bool:
         """Still allowed, without counting as use: a live stream ends when not."""
         ip, remote = client(ip)
-        return not remote or (ip in DEVICES and REMOTE_ON.exists())
+        return not remote or (ip in devices() and REMOTE_ON.exists())
 
     def _refused_event(self, ip, reason, p, now):
-        log_event("remote.refused", ip=ip, device=DEVICES.get(ip, ""), reason=reason, count=p[0])
+        log_event("remote.refused", ip=ip, device=devices().get(ip, ""), reason=reason, count=p[0])
         p[0], p[1] = 0, now
 
-    def _sync(self, now: float) -> float | None:
+    def _sync(self, now: float, **src) -> float | None:
         """REMOTE_ON's mtime, its opening (or renewal) or closing from outside
-        logged as seen (lock held)."""
+        logged as seen, with src when the console opened it (lock held)."""
         try:
             m = REMOTE_ON.stat().st_mtime
         except OSError:
             m = None
         if m and m != self.open_at:
-            log_event("remote.open", renewed=bool(self.since), devices=sorted(DEVICES.values()),
-                      text=read(REMOTE_ON).strip()[:200])
+            log_event("remote.open", renewed=bool(self.since), devices=sorted(devices().values()),
+                      text=read(REMOTE_ON).strip()[:200], **src)
             self.since, self.open_at, self.dirty = self.since or m, m, True
         elif not m and self.since:
             self._closed("discord", now)
@@ -2303,7 +2391,7 @@ class Remote:
         self.dirty = True
 
     def _activity(self) -> float:
-        return max([self.open_at or 0, *(self.last.get(n, 0) for n in DEVICES.values())])
+        return max([self.open_at or 0, *(self.last.get(n, 0) for n in devices().values())])
 
     def _save(self) -> None:
         if not self.dirty:
@@ -2338,17 +2426,63 @@ class Remote:
                 self._closed(by, now)
             self._save()
 
+    def open(self, src: str) -> None:
+        """« Ouvrir » (from the LAN): REMOTE_ON written as by Discord's `REMOTE
+        ON`, text « console »; the same idle closing."""
+        with self.lock:
+            REMOTE_ON.parent.mkdir(exist_ok=True)
+            REMOTE_ON.write_text("console\n")
+            self._sync(time.time(), src=src)
+            self._save()
+
+    def authorise(self, ip, name, src: str) -> None:
+        """« Autoriser… » (from the LAN): a device added to the console's file."""
+        ip, name = device_ip(ip), device_name(name)
+        with self.lock:
+            known = devices()
+            if ip in known:
+                raise ValueError(f"{ip} est déjà autorisé ({known[ip]})")
+            if name in known.values():
+                raise ValueError(f"le nom « {name} » est déjà pris")
+            write_devices(file_devices() | {ip: name})
+            self.refused.pop(ip, None)
+            self.dirty = True
+            log_event("remote.device", action="add", ip=ip, name=name, src=src)
+            self._save()
+
+    def revoke(self, ip, src: str) -> None:
+        """« Retirer » (from the LAN): a device removed from the console's file
+        (a REMOTE_DEVICES one is removed in guildery.conf)."""
+        try:
+            a = ipaddress.ip_address(ip.strip() if isinstance(ip, str) else "")
+        except ValueError:
+            raise ValueError("adresse IP invalide")
+        ip = str(a.ipv4_mapped or a) if a.version == 6 else str(a)
+        with self.lock:
+            mine = file_devices()
+            if ip not in mine:
+                raise ValueError(f"{ip} est déclaré dans guildery.conf (REMOTE_DEVICES) : à retirer là"
+                                 if ip in CONF_DEVICES else f"{ip} n'est pas un appareil autorisé")
+            name = mine[ip]
+            write_devices({k: v for k, v in mine.items() if k != ip})
+            self.last.pop(name, None)
+            self.dirty = True
+            log_event("remote.device", action="remove", ip=ip, name=name, src=src)
+            self._save()
+
     def view(self) -> dict:
         """The « Accès distant » panel; times to the minute, so that use does
-        not push the state at every request."""
+        not push the state at every request. A device's source: "conf"
+        (REMOTE_DEVICES) or "console" (« Retirer » possible)."""
         minute = lambda ts: iso(ts - ts % 60)   # noqa: E731
         with self.lock:
             act = self._activity()
             return {"on": bool(self.since), "since": self.since and iso(self.since),
                     "until": self.since and minute(act + REMOTE_IDLE), "idle_min": REMOTE_IDLE // 60,
                     "lan": C["LAN_NET"],
-                    "devices": [{"name": n, "ip": ip, "last": minute(self.last[n]) if n in self.last else ""}
-                                for ip, n in DEVICES.items()],
+                    "devices": [{"name": n, "ip": ip, "last": minute(self.last[n]) if n in self.last else "",
+                                 "source": "conf" if ip in CONF_DEVICES else "console"}
+                                for ip, n in devices().items()],
                     "unknown": sorted(({"ip": ip, "count": r["count"], "last": r["last"][:16]}
                                        for ip, r in self.refused.items()), key=lambda r: r["last"], reverse=True)[:10],
                     "recent": [r | {"at": r["at"][:16]} for r in self.recent[::-1][:10]]}
@@ -2922,8 +3056,8 @@ def act(path: str, d: dict) -> dict:
         return {"build_off": NO_BUILD.exists()}
 
     if path == "/api/remote/close":
-        # « Couper »: the remote access closes now. No endpoint opens it: only
-        # Discord does (`REMOTE ON`, bin/responder).
+        # « Couper »: the remote access closes now (a remote device may too).
+        # It opens on Discord (`REMOTE ON`) or with « Ouvrir » (remote_act).
         REMOTE.close("console")
         STATE.bump()
         return {"remote": REMOTE.view()}
@@ -3419,6 +3553,25 @@ def act(path: str, d: dict) -> dict:
     raise KeyError(path)
 
 
+# Opening the remote access, authorising or removing a device: from the LAN or
+# loopback only (Handler.do_POST answers 403 to a remote client before this).
+REMOTE_LAN_ONLY = ("/api/remote/open", "/api/remote/device", "/api/remote/device/remove")
+
+
+def remote_act(path: str, d: dict, src: str) -> dict:
+    """« Ouvrir », « Autoriser… », « Retirer » (État › Accès distant); src: the
+    LAN or loopback address that asked, in the remote.* event."""
+    d = d if isinstance(d, dict) else {}
+    if path == "/api/remote/open":
+        REMOTE.open(src)
+    elif path == "/api/remote/device":
+        REMOTE.authorise(d.get("ip"), d.get("name"), src)
+    else:
+        REMOTE.revoke(d.get("ip"), src)
+    STATE.bump()
+    return {"remote": REMOTE.view()}
+
+
 # ---------------------------------------------------------------- HTTP
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -3434,13 +3587,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return bool(c and cookie_ok(c.value))
 
     def remote_ok(self) -> bool:
-        """Off the LAN: only a device of REMOTE_DEVICES, while operating/REMOTE_ON
-        exists (class Remote). Else a 403 here, before the login."""
+        """Off the LAN: only an authorised device, while operating/REMOTE_ON
+        exists (class Remote). Else a 403 here, before the login; an unknown
+        device is told the address the console saw, nothing else."""
         why = REMOTE.admit(self.client_address[0])
         if not why:
             return True
         self.close_connection = True   # a POST's body is not read
-        msg = "Accès distant fermé : ouvre-le sur Discord (REMOTE ON)." if why == "closed" else "Accès refusé."
+        msg = "Accès distant fermé : ouvre-le sur Discord (REMOTE ON)." if why == "closed" else \
+            f"Appareil non autorisé ({client(self.client_address[0])[0]}) : à autoriser depuis la console du desktop, " \
+            "État › Accès distant."
         if urlsplit(self.path).path.startswith("/api/"):
             self.send(403, json.dumps({"error": msg, "remote": why}, ensure_ascii=False).encode())
         else:
@@ -3544,7 +3700,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             days = q.get("days", ["30"])[0]
             self.send(200, json.dumps(quota_history(max(1, min(int(days) if days.isdigit() else 30, 60)))).encode())
         elif url.path == "/api/state":
-            self.send(200, STATE.current()[1])
+            self.send(200, self.client_state()(STATE.current()[1]))
         elif url.path == "/api/thread":
             tid = q.get("id", [""])[0]
             self.send(200, json.dumps([m for m in messages() if m["thread"] == tid]).encode())
@@ -3607,14 +3763,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Accel-Buffering", "no")
         self.end_headers()
-        seen = -1
+        seen, mine = -1, self.client_state()
         try:
             while True:
                 if not REMOTE.allowed(self.client_address[0]):   # remote access closed meanwhile
                     return
                 v, body = STATE.current()
                 if v != seen:
-                    self.wfile.write(b"event: state\ndata: " + body + b"\n\n")
+                    self.wfile.write(b"event: state\ndata: " + mine(body) + b"\n\n")
                     seen = v
                 else:
                     self.wfile.write(b": ping\n\n")
@@ -3623,10 +3779,25 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, OSError):
             return
 
+    def client_state(self):
+        """The shared state → this client's: `client.remote` first (from the
+        peer address), so that the page hides the LAN-only buttons from a remote
+        device (REMOTE_LAN_ONLY refuses it anyway)."""
+        head = b'{"client":{"remote":%s},' % (b"true" if client(self.client_address[0])[1] else b"false")
+        return lambda body: head + body[1:]
+
     def do_POST(self):
         if not self.remote_ok():
             return
-        if urlsplit(self.path).path == "/login":
+        path = urlsplit(self.path).path
+        if path in REMOTE_LAN_ONLY and client(self.client_address[0])[1]:
+            # The connection's peer address, never a header: a remote device can
+            # neither open the access nor authorise itself (the body is not read).
+            self.close_connection = True
+            self.send(403, json.dumps({"error": "Depuis le LAN seulement (console du desktop)."},
+                                      ensure_ascii=False).encode())
+            return
+        if path == "/login":
             return self.login()
         g = self.gate()
         if not g:
@@ -3642,7 +3813,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         try:
             n = int(self.headers.get("Content-Length") or 0)
             data = json.loads(self.rfile.read(min(n, 64_000)) or b"{}")
-            res = act(url.path, data)
+            res = remote_act(url.path, data, client(self.client_address[0])[0]) if url.path in REMOTE_LAN_ONLY \
+                else act(url.path, data)
             self.send(200, json.dumps(res).encode())
         except KeyError:
             self.send(404, b'{"error":"not found"}')

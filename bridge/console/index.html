@@ -142,6 +142,7 @@ nav.tabs button:focus-visible{outline-offset:-4px;border-radius:var(--r2)}
 /* One row is the compact form (crest alone, bare gauges); with the tabs on their own row there is room for the names. */
 .brand .bn,.ring small{display:none}header.tworow .brand .bn,header.tworow .ring small{display:inline}
 .bmode{font-size:13px;line-height:1}.bmode small{font-size:10px;margin-left:1px;color:var(--muted)}
+.bremote{font-size:11.5px;font-weight:600;line-height:18px;padding:0 7px;border-radius:999px;background:var(--warn-soft);color:var(--warn);white-space:nowrap}
 .power{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:4px 14px 4px 6px;border-radius:999px;font-weight:600;white-space:nowrap}
 .power .sw{position:relative;width:36px;height:22px;border-radius:999px;background:var(--ok);flex:0 0 auto;transition:background-color .15s}
 .power .sw::after{content:"";position:absolute;top:3px;left:17px;width:16px;height:16px;border-radius:50%;background:#fff;
@@ -760,11 +761,12 @@ function renderBar() {
   hdr.classList.toggle("paused", paused);
   morph(document.getElementById("bar"), `<span class="brand"><img src="/logo.png" alt="" onerror="this.remove()"><span class="bn">Guildery</span></span>
     <span class="cluster">
-      <button class="summary" aria-expanded="${stateOpen}" onclick="stateOpen=!stateOpen;render()" title="État, quota, machine et consigne de budget${hb.length ? " · machine : " + esc(hb.map(m => m.short).join(", ")) : ""}">
+      <button class="summary" aria-expanded="${stateOpen}" onclick="stateOpen=!stateOpen;render()" title="État, quota, machine et consigne de budget${hb.length ? " · machine : " + esc(hb.map(m => m.short).join(", ")) : ""}${S.remote && S.remote.on ? " · accès distant ouvert" : ""}">
         <span class="head ${head.cls}">${head.icon}<span class="hide-m">${head.long}</span><span class="show-m">${head.short}</span></span>
         <span class="sep"></span>
         <span class="rings">${ring("semaine", w.utilization, wTitle, {mark: allowed, sub: left(w.resets_at)})}${ring("5 h", f.utilization, fTitle, {sub: left(f.resets_at)})}${ring("chantiers", S.max_workers ? workers() / S.max_workers * 100 : null, "chantiers en cours / plafond", {text: `${workers()}/${S.max_workers ?? "?"}`, cls: "occ"})}</span>
         ${BUDGET_KEYS.map(k => { const l = budgetLevel(k); return l ? `<span class="bmode" title="${BLV[k]} : ${esc(budgetTitle(k, l.mode))} jusqu'à ${dayhm(l.until_local)}">${l.mode === "burn" ? "🔥" : "🌙"}${k === "five_hour" ? "<small>5h</small>" : ""}</span>` : ""; }).join("")}
+        ${S.remote && S.remote.on ? `<span class="bremote" title="Accès distant ouvert depuis ${dayhm(S.remote.since)}${left(S.remote.until) ? `, fermé dans ${left(S.remote.until)} sans usage` : ""} : État › Accès distant">VPN ouvert</span>` : ""}
         ${ico("chev", "chev")}</button>
       <button class="power" role="switch" aria-checked="${!paused}" onclick="togglePause()"
         title="${paused ? "En pause : clique pour reprendre" : "En marche : clique pour mettre en pause (rien de nouveau ne démarre)"}"><span class="sw"></span><span class="hide-m">${paused ? "En pause" : "En marche"}</span><span class="show-m">${paused ? "Pause" : "Marche"}</span></button>
@@ -880,27 +882,47 @@ function statePanel() {
     <div class="sp-row"><span></span><b><button class="small" onclick="stateOpen=false;budgetOpen=true;render()">Régler…</button></b></div>
   </div>`;
 }
-// Accès distant (class Remote in bin/console): opened on Discord only (`REMOTE ON`),
-// closed by « Couper », by Discord (`REMOTE OFF`) or after idle_min without a remote request.
+// Accès distant (class Remote in bin/console): opened by « Ouvrir » (desktop, on the LAN) or on Discord
+// (`REMOTE ON`), closed by « Couper », by Discord (`REMOTE OFF`) or after idle_min without a remote request.
+// « Ouvrir », « Autoriser… » and « Retirer » are LAN-only (the console refuses them to a remote client):
+// hidden when the page is served to one (S.client.remote, from the connection's address).
 const REMOTE_ACTIVE_MIN = 5;   // a device is « actif » with a request in the last 5 min
 const REMOTE_WHY = {closed: "accès fermé", unknown: "adresse inconnue"};
 function remoteRows() {
   const r = S.remote;
   if (!r) return "";
+  const lan = S.client && S.client.remote === false, off = busy.remote ? "disabled" : "";
   const active = d => d.last && Date.now() - new Date(d.last) < REMOTE_ACTIVE_MIN * 60000;
   return `<div class="sp-h">Accès distant</div>
     <div class="sp-row"><span>VPN</span><b class="${r.on ? "warn" : "ok"}">${r.on ? `Ouvert depuis ${dayhm(r.since)}` : "Fermé"}
-      ${r.on ? `<button class="small" title="Fermer l'accès distant maintenant ; seul Discord le rouvre (REMOTE ON)" ${busy.remote ? "disabled" : ""} onclick="closeRemote()">Couper</button>` : ""}</b></div>
+      ${r.on ? `<button class="small" title="Fermer l'accès distant maintenant ; « Ouvrir » (desktop) ou Discord (REMOTE ON) le rouvre" ${off} onclick="closeRemote()">Couper</button>`
+        : lan && r.devices.length ? `<button class="small" title="Ouvrir l'accès distant aux appareils autorisés ; fermé après ${r.idle_min} min sans usage" ${off} onclick="openRemote()">Ouvrir</button>` : ""}</b></div>
     ${r.on ? `<div class="sp-row"><span>Fermeture</span><b>${left(r.until) ? `dans ${left(r.until)} sans usage` : "imminente"}</b></div>` : ""}
-    ${r.devices.map(d => `<div class="sp-row"><span>${esc(d.name)} <span class="small muted">${esc(d.ip)}</span></span><b class="${active(d) ? "ok" : ""}">${active(d) ? "actif · " : ""}${d.last ? ago(d.last) : "jamais vu"}</b></div>`).join("")
-      || `<div class="sp-row"><span class="small muted">aucun appareil déclaré (REMOTE_DEVICES) : l'accès distant est fermé à tous</span></div>`}
+    ${r.devices.map(d => `<div class="sp-row"><span>${esc(d.name)} <span class="small muted">${esc(d.ip)}</span></span><b class="${active(d) ? "ok" : ""}">${active(d) ? "actif · " : ""}${d.last ? ago(d.last) : "jamais vu"}
+      ${lan && d.source === "console" ? `<button class="small" title="Retirer cet appareil des appareils autorisés" ${off} onclick="revokeRemote('${esc(d.ip)}')">Retirer</button>` : ""}</b></div>`).join("")
+      || `<div class="sp-row"><span class="small muted">aucun appareil autorisé : l'accès distant est fermé à tous${lan && r.unknown.length ? " (autorise une adresse refusée ci-dessous)" : ""}</span></div>`}
     ${r.recent.length ? `<div class="sp-note">Refus récents : ${r.recent.slice(0, 5).map(x => `${esc(x.device || x.ip)} ${dayhm(x.at)} (${REMOTE_WHY[x.reason] || esc(x.reason)})`).join(" · ")}</div>` : ""}
-    ${r.unknown.length ? `<div class="sp-note">Adresses inconnues refusées : ${r.unknown.map(x => `${esc(x.ip)} × ${x.count}`).join(" · ")}</div>` : ""}
-    <div class="sp-note">Ouverture depuis Discord seulement (REMOTE ON), fermeture après ${r.idle_min} min sans usage.</div>`;
+    ${r.unknown.length ? `<div class="sp-note">Adresses inconnues refusées</div>${r.unknown.map(x => `<div class="sp-row"><span>${esc(x.ip)} <span class="small muted">× ${x.count} · ${dayhm(x.last)}</span></span><b>
+      ${lan ? `<button class="small" title="Autoriser cet appareil (un nom te sera demandé) ; il entre tant que l'accès est ouvert" ${off} onclick="authoriseRemote('${esc(x.ip)}')">Autoriser…</button>` : ""}</b></div>`).join("")}` : ""}
+    <div class="sp-note">Ouverture depuis la console du desktop (LAN) ou Discord (REMOTE ON), fermeture après ${r.idle_min} min sans usage.</div>`;
 }
 function closeRemote() {
-  if (!confirm("Couper l'accès distant ? Seul Discord le rouvre (REMOTE ON).")) return;
+  if (!confirm("Couper l'accès distant ? « Ouvrir » (desktop) ou Discord (REMOTE ON) le rouvre.")) return;
   send("remote", "/api/remote/close", {});
+}
+function openRemote() {
+  if (!confirm(`Ouvrir l'accès distant aux appareils autorisés ? Il se ferme après ${S.remote.idle_min} min sans usage.`)) return;
+  send("remote", "/api/remote/open", {});
+}
+function authoriseRemote(ip) {
+  const name = prompt(`Autoriser ${ip} : nom de l'appareil (ex. téléphone)`);
+  if (name == null || !name.trim()) return;
+  send("remote", "/api/remote/device", {ip, name: name.trim()});
+}
+function revokeRemote(ip) {
+  const d = S.remote.devices.find(x => x.ip === ip);
+  if (!confirm(`Retirer ${d ? d.name + " " : ""}(${ip}) des appareils autorisés ?`)) return;
+  send("remote", "/api/remote/device/remove", {ip});
 }
 // « État » closes like a menu: Escape or a click elsewhere.
 document.addEventListener("keydown", e => { if (e.key === "Escape" && stateOpen) { stateOpen = false; render(); } });
