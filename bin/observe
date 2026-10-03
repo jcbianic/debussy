@@ -28,6 +28,8 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 HOME = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(HOME / "bin/lib"))
+from usage_split import split as usage_split   # noqa: E402  (what each session's cost went to)
 PARIS = ZoneInfo("Europe/Paris")
 RUNTIME = HOME / "runtime"
 EVENTS = HOME / "memory/log/events"
@@ -116,7 +118,8 @@ def observe_files(st: dict, log: Log, now: str):
             continue
         sid, status = s.get("id", f.stem), s.get("status")
         prev = seen.get(sid)
-        base = {"id": sid[:8], "role": s.get("role"), "model": s.get("model")}
+        base = {"id": sid[:8], "role": s.get("role"), "model": s.get("model"),
+                **({"thread": s["thread"]} if s.get("thread") else {})}
         if prev is None:
             log(s.get("started_at") or now, "session.start", **base,
                 **({"resumed_from": s["resumed_from"][:8]} if s.get("resumed_from") else {}))
@@ -325,7 +328,10 @@ def stats(day: str, days: int = 1) -> dict:
         "sessions": {"by_family": {r: {"n": count[r], "cost_usd": round(cost[r], 2),
                                        "median_min": round(sorted(dur[r])[len(dur[r]) // 2] / 60, 1) if dur[r] else None}
                                    for r in sorted(count, key=lambda r: -cost[r])},
-                     "by_status": dict(status), "total_cost_usd": round(sum(cost.values()), 2)},
+                     "by_status": dict(status), "total_cost_usd": round(sum(cost.values()), 2),
+                     # by purpose (bin/lib/usage_split.py): events logged before improve-2026-10-03-d33
+                     # carry no thread, so their governor conversations count as auto-guidage.
+                     "by_purpose": usage_split(ends)},
         "governor_wakes_by_reason": dict(wakes.most_common()),
         "director": {"messages": kinds["message.director"],
                      "reply_latency_min": {"median": sorted(latency)[len(latency) // 2] if latency else None,
