@@ -116,6 +116,7 @@ nav.tabs button:focus-visible{outline-offset:-4px;border-radius:var(--r2)}
 .ring circle{fill:none;stroke-width:3.2}.ring .bg{stroke:var(--line)}.ring .fg{stroke:var(--accent);stroke-linecap:round}
 .ring.hot .fg{stroke:var(--warn)}.ring.red .fg{stroke:var(--bad)}.ring .mk{stroke:var(--ink);opacity:.6}
 .ring b{font-weight:650;color:var(--ink2)}.ring small{color:var(--muted);font-size:11px}
+.ring .rv{display:inline-flex;flex-direction:column;line-height:1.1}.ring .rv i{font-style:normal;font-size:10px;color:var(--muted)}
 /* One row is the compact form (crest alone, bare gauges); with the tabs on their own row there is room for the names. */
 .brand .bn,.ring small{display:none}header.tworow .brand .bn,header.tworow .ring small{display:inline}
 .bmode{font-size:13px;line-height:1}.bmode small{font-size:10px;margin-left:1px;color:var(--muted)}
@@ -471,7 +472,7 @@ header.tworow nav.tabs button{min-height:44px}
   .brand{padding:8px 0}.brand img{width:28px;height:28px}header.tworow .brand .bn{display:none}
   .cluster{gap:8px}
   .summary{flex:1 1 auto;gap:8px;padding:4px 8px 4px 10px}.summary .head{flex:1 1 auto;min-width:0;max-width:none}
-  .summary .rings{gap:6px}.ring b,header.tworow .ring small,.summary .chev{display:none}
+  .summary .rings{gap:6px}.ring .rv,.ring.occ,header.tworow .ring small,.summary .chev{display:none}
   .power{padding:4px 10px 4px 5px}
   .statepanel{right:12px}
   nav.tabs,header.tworow nav.tabs{margin:0 -12px;padding:0 32px 0 4px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
@@ -531,6 +532,9 @@ const dayhm = iso => { const d = t(iso); if (!d) return ""; const today = new Da
   return today ? hm(iso) : d.toLocaleString("fr-FR", {weekday:"short", day:"numeric", hour:"2-digit", minute:"2-digit", timeZone:"Europe/Paris"}); };
 const ago = iso => { const d = t(iso); if (!d) return ""; const m = Math.round((Date.now() - d) / 60000);
   return m < 1 ? "à l'instant" : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m/60)} h` : `il y a ${Math.round(m/1440)} j`; };
+const left = iso => { const d = t(iso); if (!d) return ""; const m = Math.ceil((d - Date.now()) / 60000);   // time until: "2 j 5 h", "5 h 12", "40 min"
+  if (m <= 0) return ""; const j = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mn = m % 60;
+  return j ? `${j} j${h ? ` ${h} h` : ""}` : h ? `${h} h ${String(mn).padStart(2, "0")}` : `${mn} min`; };
 const usd = n => n == null ? "" : "$" + Number(n).toFixed(n < 10 ? 2 : 0);
 const dur = (a, b) => { const x = t(a), y = b ? t(b) : new Date(); if (!x || !y) return ""; const m = Math.round((y - x) / 60000);
   return m < 60 ? `${m} min` : `${Math.floor(m/60)} h ${String(m%60).padStart(2,"0")}`; };
@@ -652,10 +656,10 @@ function gov() {
 const meter = (label, pct, title, mark) => `<span class="meter" title="${esc(title)}"><span class="ml">${label}</span>
   <span class="track"><span class="fill ${heat(pct)}" style="width:${Math.min(100, pct || 0)}%"></span>${mark != null ? `<span class="mark" style="left:${mark}%"></span>` : ""}</span>
   <span class="mv">${pct == null ? "?" : Math.round(pct) + " %"}</span></span>`;
-const ring = (label, pct, title, mark) => `<span class="ring ${heat(pct)}" title="${esc(title)}"><svg viewBox="0 0 20 20" aria-hidden="true">
+const ring = (label, pct, title, {mark, text, sub, cls} = {}) => `<span class="ring ${cls ?? heat(pct)}" title="${esc(title)}"><svg viewBox="0 0 20 20" aria-hidden="true">
     <circle class="bg" cx="10" cy="10" r="7.5"/><circle class="fg" cx="10" cy="10" r="7.5" pathLength="100" stroke-dasharray="${Math.max(.01, Math.min(100, pct || 0))} 100"/>
     ${mark != null ? `<circle class="mk" cx="10" cy="10" r="7.5" pathLength="100" stroke-dasharray="1.5 100" stroke-dashoffset="${-(mark - .75)}"/>` : ""}</svg>
-  <b>${pct == null ? "?" : Math.round(pct) + " %"}</b><small>${label}</small></span>`;
+  <span class="rv"><b>${text != null ? esc(text) : pct == null ? "?" : Math.round(pct) + " %"}</b>${sub ? `<i>${esc(sub)}</i>` : ""}</span><small>${label}</small></span>`;
 
 function renderBar() {
   const {w, f, allowed, wTitle, fTitle} = quota(), g = gov(), paused = S.paused.on;
@@ -669,7 +673,7 @@ function renderBar() {
       <button class="summary" aria-expanded="${stateOpen}" onclick="stateOpen=!stateOpen;render()" title="État, quota et consigne de budget">
         <span class="head ${head.cls}">${head.icon}<span class="hide-m">${head.long}</span><span class="show-m">${head.short}</span></span>
         <span class="sep"></span>
-        <span class="rings">${ring("semaine", w.utilization, wTitle, allowed)}${ring("5 h", f.utilization, fTitle)}</span>
+        <span class="rings">${ring("semaine", w.utilization, wTitle, {mark: allowed, sub: left(w.resets_at)})}${ring("5 h", f.utilization, fTitle, {sub: left(f.resets_at)})}${ring("chantiers", S.max_workers ? workers() / S.max_workers * 100 : null, "chantiers en cours / plafond", {text: `${workers()}/${S.max_workers ?? "?"}`, cls: "occ"})}</span>
         ${BUDGET_KEYS.map(k => { const l = budgetLevel(k); return l ? `<span class="bmode" title="${BLV[k]} : ${esc(budgetTitle(k, l.mode))} jusqu'à ${dayhm(l.until_local)}">${l.mode === "burn" ? "🔥" : "🌙"}${k === "five_hour" ? "<small>5h</small>" : ""}</span>` : ""; }).join("")}
         ${ico("chev", "chev")}</button>
       <button class="power" role="switch" aria-checked="${!paused}" onclick="togglePause()"
@@ -707,7 +711,7 @@ function statePanel() {
     <div class="sp-row"><span>Connexion</span><b class="${live ? "" : "stale"}">${live ? "en direct" : "hors ligne"} · ${hm(S.now)}</b></div>
     <div class="sp-h">Quota</div>
     <div class="meters">${meter("semaine", w.utilization, wTitle, allowed)}${meter("5 h", f.utilization, fTitle)}</div>
-    <div class="sp-note">${allowed != null ? `Permis à ce stade de la semaine : ${allowed} % (repère sur la jauge). ` : ""}${w.resets_at ? `Semaine remise à zéro ${dayhm(w.resets_at)}. ` : ""}${f.resets_at ? `Fenêtre de 5 h remise à zéro ${dayhm(f.resets_at)}.` : w.resets_at ? "Fenêtre de 5 h pas encore entamée." : ""}</div>
+    <div class="sp-note">${allowed != null ? `Permis à ce stade de la semaine : ${allowed} % (repère sur la jauge). ` : ""}${w.resets_at ? `Semaine remise à zéro ${dayhm(w.resets_at)}${left(w.resets_at) ? ` (dans ${left(w.resets_at)})` : ""}. ` : ""}${f.resets_at ? `Fenêtre de 5 h remise à zéro ${dayhm(f.resets_at)}${left(f.resets_at) ? ` (dans ${left(f.resets_at)})` : ""}.` : w.resets_at ? "Fenêtre de 5 h pas encore entamée." : ""}</div>
     <div class="sp-row"><span class="small muted">${S.quota && S.quota.fetched_at ? `lu ${dayhm(S.quota.fetched_at * 1000)}` : "jamais lu"}</span><b>
       <button class="small" title="Relire le quota maintenant, sans attendre le cache (changement de compte, fenêtre remise à zéro)" ${busy.quota ? "disabled" : ""} onclick="send('quota','/api/quota/refresh',{})">${ico("refresh")} ${busy.quota ? "Lecture…" : "Actualiser"}</button></b></div>
     <div class="sp-h">Consigne de budget</div>
