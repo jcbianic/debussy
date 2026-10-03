@@ -528,7 +528,7 @@ const STAGES = [
   ["todo","À construire","Issues du milestone sans PR"],
   ["building","En construction","Builder en cours ou brouillon"],
   ["review","Revue Guildery","Commits pas encore revus"],
-  ["fixes","Corrections","Revue « needs fixes »"],
+  ["fixes","Corrections","Revue « needs fixes » ou bloquée par la base"],
   ["ready","Pour toi","Revue OK, rien poussé depuis"],
   ["merged","Intégrées","Dans la branche release"],
 ];
@@ -625,6 +625,7 @@ function prStage(pr) {
   const rev = pr.review;
   if (!rev) return ["review", "jamais revue par la Guildery"];
   if (pr.last_commit && t(pr.last_commit) > t(rev.at)) return ["review", `commits poussés ${ago(pr.last_commit)}, pas encore revus`];
+  if (rev.base_blocked) return ["fixes", `bloquée par la base, ${rev.base_wait ? "attend " + rev.base_wait : "attend un correctif"}`];
   if (rev.needs_fixes) return ["fixes", `revue du ${dayhm(rev.at)} : corrections demandées`];
   return ["ready", `revue OK ${ago(rev.at)}`];
 }

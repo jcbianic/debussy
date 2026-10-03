@@ -6,7 +6,9 @@
 #  2. Stalls: "review posts blockers -> someone fixes them" used to happen only
 #     if a governor run noticed (2026-09-26 overnight gap, see memory/journal).
 #     A needs-fixes review or pushed commits with no follow-up session since
-#     become one governor mailbox message.
+#     become one governor mailbox message. A review "blocked by base" (gate red
+#     outside the diff, improve 2026-10-03-d32) is no stall: no builder to
+#     relaunch; one message once the base's head is no longer the reviewed one.
 #  3. Ready: a PR whose latest Guildery review says ready for Director becomes
 #     one governor message, so the Director hears about it without asking. If it
 #     is still draft (a resumed builder doesn't redo builder.md step 5), sweep
@@ -72,10 +74,17 @@ while IFS=$'\t' read -r pr branch base head has_tldr is_draft release parent lab
 
   last_review_json=$(gh pr view "$pr" -R "$INKLYNE_REPO" --json comments \
     --jq '[.comments[] | select(.body | test("^## ?Guildery review"; "i"))] | last // empty')
-  review_at=""; review_verdict="ready"
+  review_at=""; review_verdict="ready"; verdict_line=""; base_ref=""
   if [ -n "$last_review_json" ]; then
     review_at=$(jq -r '.createdAt' <<<"$last_review_json")
-    jq -r '.body' <<<"$last_review_json" | grep -qi 'verdict.*needs fixes' && review_verdict="needs fixes"
+    review_body=$(jq -r '.body' <<<"$last_review_json")
+    if grep -qi 'verdict.*needs fixes' <<<"$review_body"; then
+      review_verdict="needs fixes"
+    elif verdict_line=$(grep -i -m1 'verdict.*blocked by base' <<<"$review_body"); then
+      review_verdict="blocked by base"   # "… @ <base head>, attend #N"
+      base_ref=$(grep -oE '@[[:space:]`]*[0-9a-f]{7,40}' <<<"$verdict_line" | grep -oE '[0-9a-f]{7,40}' || true)
+      base_ref=${base_ref%%$'\n'*}
+    fi
   fi
 
   # Trigger = the newest unresolved step: commits with no review since them,
@@ -85,6 +94,32 @@ while IFS=$'\t' read -r pr branch base head has_tldr is_draft release parent lab
     trigger_at="$last_commit_at"; trigger_kind="unreviewed commits"
   elif [ "$review_verdict" = "needs fixes" ]; then
     trigger_at="$review_at"; trigger_kind="needs-fixes review"
+  fi
+  if [ -z "$trigger_at" ] && [ "$review_verdict" = "blocked by base" ]; then
+    # Nothing for a builder to fix. Marker pr<N>.base = "<review_at> <base head
+    # the review saw> [mailed]"; a review naming no head takes the first seen.
+    now_head=$(git -C "$INKLYNE_DIR" ls-remote origin "refs/heads/$base" 2>>"$LOGS/tick.log" | cut -f1) || now_head=""
+    if [ -z "$now_head" ]; then
+      echo "$(date -Iseconds) sweep: git ls-remote $base failed (PR $pr blocked by base)" >> "$LOGS/tick.log"
+      continue
+    fi
+    marker="$flagged_dir/pr$pr.base"
+    m_at="" m_ref="" m_mailed=""
+    [ -f "$marker" ] && read -r m_at m_ref m_mailed < "$marker" || true
+    [ "$m_at" = "$review_at" ] || { m_ref=${base_ref:-$now_head}; m_mailed=""; }
+    if [ -z "$m_mailed" ] && [[ $now_head != "$m_ref"* ]]; then
+      m_mailed=mailed
+      {
+        printf 'from: sweep\n\n'
+        printf 'PR #%s (%s, onto %s) was blocked by its base: the Guildery review of %s UTC says « %s ».\n' \
+          "$pr" "$branch" "$base" "$review_at" "$(tr -d '*`' <<<"$verdict_line" | sed 's/^[[:space:]>-]*//')"
+        printf 'The base has moved since: %s is now @ %s (the review saw %s).\n' "$base" "${now_head:0:8}" "${m_ref:0:8}"
+        printf 'base bougée : rebase + bin/verify + bin/pr-review #%s (rebase in %s, bin/verify request %s --wait, then bin/pr-review %s).\n' \
+          "$pr" "$wt" "$pr" "$pr"
+      } > "$(mail "$pr" base-moved)"
+    fi
+    echo "$review_at $m_ref $m_mailed" > "$marker"
+    continue
   fi
   if [ -z "$trigger_at" ]; then
     # Ready for Director: tell him once per review.

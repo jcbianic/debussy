@@ -41,12 +41,27 @@ end of this prompt.
   of 1.3.13 (a flake fix) carries the builder's three `--repeat 3` runs pasted
   in the PR (DoD §4: status, duration, `Errors` per run); missing, or a red or
   an `Errors` among them, is a `blocker`. Don't run the series again yourself.
+- **Red because of the base.** The gate is still red, so the PR is not ready
+  (green required, no flake accepted). But when every failure is in a spec the
+  diff does not touch (`git diff --name-only origin/<release branch>...HEAD`)
+  and, if a ledger has the base's head (`logs/ci/runs/<sha>.fast` in an inklyne
+  worktree, or a `$GUILDERY_HOME/runtime/verify/results/` answer for that sha),
+  it was red there too, the builder has nothing to fix: the verdict is
+  `blocked by base`, not `needs fixes`. Base head: `git ls-remote origin
+  refs/heads/<release branch>`. Find the issue or PR that repairs the base
+  (`gh pr list`/`gh issue list --search` on the failing spec). The red gate
+  stays a `blocker` finding, naming the base. Any other blocker, or a failure
+  in a spec the diff touches, and the verdict is `needs fixes`.
 
 ## Output
 Post ONE PR comment (`gh pr comment <PR> --body-file …`), headed
 `Guildery review`, its last line `<!-- guildery -->` (it goes out under the
 Director's account; the heading and marker are how `bin/sweep` tells it from his):
-- **Verdict:** `ready for Director` or `needs fixes`.
+- **Verdict:** `ready for Director`, `needs fixes`, or `blocked by base — <release
+  branch> @ <base head, 8 chars>, attend #<issue/PR that repairs it>` (none
+  found: `attend un correctif`), e.g. `blocked by base — release/1.3.12 @
+  2400e5d1, attend #1962`, all on the Verdict line: `bin/sweep` and the console
+  read the base head and the `#` there.
 - **Findings:** numbered, most severe first, each with `path:line`, what's wrong,
   and the fix you'd expect. Mark each `blocker` / `should` / `nit`.
 - **AC check:** one line per acceptance criterion: met / not met, with evidence.

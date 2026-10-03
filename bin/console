@@ -1053,7 +1053,12 @@ def guildery_review(comments: list) -> dict | None:
     c = revs[-1]
     body = c.get("body") or ""
     m = re.search(r"^.*verdict.*$", body, re.I | re.M)
-    return {"at": c.get("createdAt"), "needs_fixes": bool(re.search(r"verdict.*needs fixes", body, re.I)),
+    needs_fixes = bool(re.search(r"verdict.*needs fixes", body, re.I))
+    # « blocked by base — release/x @ <head>, attend #N » (reviewer.md): red gate outside the diff.
+    base = None if needs_fixes else re.search(r"^.*verdict.*blocked by base.*$", body, re.I | re.M)
+    wait = re.findall(r"#\d+", base.group(0)) if base else []
+    return {"at": c.get("createdAt"), "needs_fixes": needs_fixes, "base_blocked": bool(base),
+            "base_wait": wait[-1] if wait else "",
             "verdict": re.sub(r"[*_`#>]+", "", m.group(0)).strip()[:200] if m else "", "url": c.get("url")}
 
 

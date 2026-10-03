@@ -282,12 +282,15 @@ def observe_prs(st: dict, log: Log, now: str):
             continue
         out = subprocess.run(["gh", "pr", "view", n, "-R", REPO, "--json", "comments", "--jq",
                               '[.comments[] | select(.body | test("^## ?Guildery review"; "i"))] | last // empty'
-                              ' | [.createdAt, (.body | test("verdict.*needs fixes"; "i"))] | @tsv'],
+                              ' | [.createdAt, (if (.body | test("verdict.*needs fixes"; "i")) then "needs fixes"'
+                              ' elif (.body | test("verdict.*blocked by base"; "i")) then "blocked by base"'
+                              ' else "ready" end)] | @tsv'],
                              capture_output=True, text=True, timeout=30)
         line = out.stdout.strip()
-        if out.returncode == 0 and line and line != v.get("review"):
-            at, fixes = line.split("\t")
-            log(at, "pr.reviewed", pr=int(n), verdict="needs fixes" if fixes == "true" else "ready")
+        # One event per review (its createdAt): states stored before improve-2026-10-03-d32 read "<at>\ttrue|false".
+        if out.returncode == 0 and line and line.split("\t")[0] != (v.get("review") or "").split("\t")[0]:
+            at, verdict = line.split("\t")
+            log(at, "pr.reviewed", pr=int(n), verdict=verdict)
             v["review"] = line
 
 
@@ -321,6 +324,7 @@ def stats(day: str, days: int = 1) -> dict:
                 latency.append(int((nxt - t).total_seconds() // 60))
     reviews = Counter(e["pr"] for e in evs if e["kind"] == "pr.reviewed")
     fixes = Counter(e["pr"] for e in evs if e["kind"] == "pr.reviewed" and e.get("verdict") == "needs fixes")
+    based = Counter(e["pr"] for e in evs if e["kind"] == "pr.reviewed" and e.get("verdict") == "blocked by base")
     q = [e for e in evs if e["kind"] == "quota.sample"]
     return {
         "window": {"end": day, "days": days, "events": len(evs)},
@@ -339,7 +343,7 @@ def stats(day: str, days: int = 1) -> dict:
         "guildery_messages": kinds["message.guildery"],
         "prs": {"opened": kinds["pr.opened"], "merged": kinds["pr.merged"], "closed": kinds["pr.closed"],
                 "pushes": kinds["pr.pushed"], "reviews": sum(reviews.values()),
-                "needs_fixes_by_pr": dict(fixes.most_common(10))},
+                "needs_fixes_by_pr": dict(fixes.most_common(10)), "blocked_by_base_by_pr": dict(based.most_common(10))},
         "asks": {"opened": kinds["ask.open"], "closed": kinds["ask.closed"]},
         "holds": kinds["tick.hold"], "errors": kinds["tick.error"],
         "quota": {"week_pct_first": q[0]["week_pct"], "week_pct_last": q[-1]["week_pct"]} if q else None,
