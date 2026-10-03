@@ -4,7 +4,8 @@ Design: operating/verify-queue.md. Everything is a file under runtime/verify/:
 
   queue/<id>.json     a request waiting its turn (FIFO by id, ids start with a ns timestamp)
   current.json        the request the worker is running now
-  results/<id>.json   the answer, written once, never edited
+  results/<id>.json   the answer, written once, never edited (`mode` fast; `profile`: the load
+                      run_profiled() measured); bin/compact deletes it after VERIFY_KEEP_DAYS
   logs/<id>.log       a run's output: inklyne's scripts/ci.sh prints `[STATE] <check>` lines
                       (WAITING → RUNNING → SUCCESS|FAIL|WARN|SKIP) as each check moves
   slot.lock           flock held by the one worker; its pid is written inside
@@ -18,13 +19,26 @@ bin/verify writes this state; the console (Usine, Labo) reads it through snapsho
 import json
 import os
 import re
+import resource
+import signal
+import subprocess
+import time
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
 from statistics import median
 
-HISTORY = 20   # finished runs the waits are taken over; results the Labo lists
+HISTORY = 50   # per mode: finished answers the Labo lists; the ci-fast waits and red rate are taken over them
 STATE_LINE = re.compile(r"\[(WAITING|RUNNING|SUCCESS|FAIL|WARN|SKIP)\] (.+)")
+MODES = ("fast", "full", "targeted")
+# Who asked, when it is not a governed session (runtime/sessions/<id>.json names its role).
+REQUESTER_LABEL = {"director": "toi", "manual": "à la main"}
+# Every pytest and full vitest on the machine takes it: they share the test Postgres.
+PG_LOCK = "/tmp/inklyne-pg-tests.lock"
+POLL_S = 3          # run_profiled's sampling period once a run is past its first seconds
+KILL_GRACE_S = 5    # SIGTERM → SIGKILL when a run is cut short
+GIB = 1024 ** 3
+PAGE = os.sysconf("SC_PAGE_SIZE")
 
 
 def vdir(runtime: Path) -> Path:
@@ -40,6 +54,116 @@ def secs_since(iso: str | None, now: datetime | None = None) -> int | None:
         return max(0, int(((now or datetime.now().astimezone()) - datetime.fromisoformat(iso)).total_seconds()))
     except (TypeError, ValueError):
         return None
+
+
+# ---- load profile of a run -----------------------------------------------------
+
+def _proc_text(path: str) -> str:
+    try:
+        with open(path) as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def machine_sample() -> dict:
+    """The whole machine now, other work included: 1-min load average, CPU pressure
+    (`some avg10`: % of time a runnable task waited for a core), memory pressure
+    (`full avg10`: % of time every task stalled on memory), MemAvailable in bytes.
+    A source the kernel lacks (no PSI) is just missing from the sample."""
+    s: dict = {}
+    try:
+        s["load"] = float(_proc_text("/proc/loadavg").split()[0])
+    except (IndexError, ValueError):
+        pass
+    for key, path, kind in (("cpu_wait", "/proc/pressure/cpu", "some"), ("mem_stall", "/proc/pressure/memory", "full")):
+        if m := re.search(rf"^{kind} avg10=([0-9.]+)", _proc_text(path), re.M):
+            s[key] = float(m[1])
+    if m := re.search(r"^MemAvailable:\s+(\d+) kB", _proc_text("/proc/meminfo"), re.M):
+        s["mem_avail"] = int(m[1]) * 1024
+    return s
+
+
+def session_rss(sid: int) -> int:
+    """Bytes resident, summed over the processes of session `sid` (the run's whole tree:
+    run_profiled starts it as a session leader). Shared pages count once per process."""
+    total = 0
+    for d in os.listdir("/proc"):
+        if not d.isdigit():
+            continue
+        try:
+            with open(f"/proc/{d}/stat", "rb") as f:
+                st = f.read()
+            fields = st[st.rindex(b")") + 2:].split()   # from field 3 (state): session is 6, rss (pages) is 24
+            if int(fields[3]) == sid:
+                total += int(fields[21]) * PAGE
+        except (OSError, ValueError, IndexError):
+            continue   # gone meanwhile
+    return total
+
+
+def _kill_group(proc: subprocess.Popen) -> None:
+    """SIGTERM the run's process group, then SIGKILL it (after KILL_GRACE_S if the leader
+    lingers): a member that outlived the leader's exit is killed too. Reaps the leader."""
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        try:
+            os.killpg(proc.pid, sig)
+        except ProcessLookupError:
+            pass
+        try:
+            proc.wait(timeout=KILL_GRACE_S if sig == signal.SIGTERM else None)
+        except subprocess.TimeoutExpired:
+            pass
+
+
+def run_profiled(cmd: list[str], cwd, env: dict, out, timeout: float | None = None) -> tuple[int | None, dict]:
+    """Run argv `cmd` in `cwd` as a new session, stdout and stderr to the file object `out`,
+    and sample the load while it runs: every POLL_S, faster during its first seconds so a
+    short run is measured too. Returns (exit code, profile); exit code None = cut after
+    `timeout` s (its whole group killed), negative = killed by that signal.
+    Any other way out before the run ended (an exception, a signal the caller turned into
+    one) kills its group too and lets the exception through: never an orphan run.
+
+    profile, the run itself: cpu_s (user+sys of the waited children, getrusage),
+    cores_avg (cpu_s / wall time), rss_peak_gib (peak of the summed RSS of its session).
+    The whole machine during the run, other work included: load_peak (1-min load average),
+    cpu_wait_peak_pct (PSI cpu some avg10), mem_stall_peak_pct (PSI memory full avg10),
+    mem_avail_min_gib (MemAvailable)."""
+    ru0 = resource.getrusage(resource.RUSAGE_CHILDREN)
+    t0 = time.monotonic()
+    proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=out,
+                            stderr=subprocess.STDOUT, start_new_session=True)
+    samples: list[dict] = []
+    rss_peak, rc, step = 0, None, 0.25
+    try:
+        while True:
+            rss_peak = max(rss_peak, session_rss(proc.pid))
+            samples.append(machine_sample())
+            left = None if timeout is None else t0 + timeout - time.monotonic()
+            if left is not None and left <= 0:
+                break   # timed out: the finally kills it
+            try:
+                rc = proc.wait(timeout=step if left is None else min(step, left))
+                break
+            except subprocess.TimeoutExpired:
+                pass
+            step = min(POLL_S, step * 2)
+    finally:
+        if proc.returncode is None:
+            _kill_group(proc)
+    wall = time.monotonic() - t0
+    ru1 = resource.getrusage(resource.RUSAGE_CHILDREN)
+    cpu = (ru1.ru_utime + ru1.ru_stime) - (ru0.ru_utime + ru0.ru_stime)
+
+    def peak(k: str):
+        vals = [s[k] for s in samples if k in s]
+        return max(vals) if vals else None
+
+    avail = [s["mem_avail"] for s in samples if "mem_avail" in s]
+    return rc, {"cpu_s": round(cpu, 1), "cores_avg": round(cpu / wall, 2) if wall > 0 else None,
+                "rss_peak_gib": round(rss_peak / GIB, 2), "load_peak": peak("load"),
+                "cpu_wait_peak_pct": peak("cpu_wait"), "mem_stall_peak_pct": peak("mem_stall"),
+                "mem_avail_min_gib": round(min(avail) / GIB, 2) if avail else None, "samples": len(samples)}
 
 
 def read_json(p: Path):
@@ -109,6 +233,24 @@ def read_ledger(path: str | None) -> dict | None:
     return led
 
 
+def requester_of(runtime: Path, rid: str | None, cache: dict) -> dict:
+    """requester_role / requester_dept of a request: « toi » for the Director, « à la main »
+    for a shell without a Guildery session, else its session record's role and department."""
+    if rid in REQUESTER_LABEL:
+        return {"requester_role": REQUESTER_LABEL[rid], "requester_dept": None}
+    if rid not in cache:
+        s = read_json(runtime / "sessions" / f"{rid}.json") if rid and "/" not in rid else None
+        s = s if isinstance(s, dict) else {}
+        cache[rid] = {"requester_role": s.get("role"), "requester_dept": s.get("dept") or (s.get("scope") or {}).get("dept")}
+    return cache[rid]
+
+
+def mode_of(name: str) -> str:
+    """A result's mode from its file name, so snapshot() reads only the answers it lists:
+    full-<sha>-<date>.json (a make ci ledger), <ns>-targeted-….json, else a ci-fast request."""
+    return "full" if name.startswith("full-") else "targeted" if "-targeted" in name else "fast"
+
+
 def result_row(r: dict) -> dict:
     """One answer for the Labo: its checks in failure from the ledger, else (worktree gone,
     ledger rewritten by a later run of the commit) from the run's own [FAIL] lines."""
@@ -119,32 +261,43 @@ def result_row(r: dict) -> dict:
     if r.get("status") == "red" and not failed and r.get("output_log"):
         failed = [{"check": c["check"], "seconds": None} for c in log_checks(Path(r["output_log"])) if c["state"] == "FAIL"]
     return {**{k: r.get(k) for k in ("id", "pr", "branch", "sha", "status", "source", "requester", "requested_at",
-                                     "finished_at", "wait_s", "duration_s", "reason", "failures_tail")},
-            "failed": failed, "facts": led["facts"] if led else {}}
+                                     "finished_at", "wait_s", "duration_s", "reason", "failures_tail", "profile", "command")},
+            "mode": r.get("mode") or "fast", "failed": failed, "facts": led["facts"] if led else {}}
 
 
 def snapshot(runtime: Path) -> dict:
-    """Depth, the run in the slot with its checks, the waits and the last HISTORY answers,
-    for `bin/verify status` and the console."""
+    """Depth, the run in the slot with its checks, the waits, the last HISTORY answers of
+    each mode (newest first) and, over the ci-fast ones, the red rate and the top failing
+    check; for `bin/verify status` and the console."""
     now = datetime.now().astimezone()
     v = vdir(runtime)
-    waiting = [{**r, "waiting_s": secs_since(r.get("requested_at"), now)} for r in queued(runtime)]
+    who: dict = {}
+    waiting = [{**r, "waiting_s": secs_since(r.get("requested_at"), now), **requester_of(runtime, r.get("requester"), who)}
+               for r in queued(runtime)]
     cur = read_json(v / "current.json")
     if cur:
         cur = {**cur, "running_s": secs_since(cur.get("started_at"), now),
-               "checks": log_checks(v / "logs" / f"{cur.get('id')}.log")}
-    done = [r for p in sorted((v / "results").glob("*.json"), key=lambda p: p.stat().st_mtime) if (r := read_json(p))]
-    waits = [r["wait_s"] for r in done if r.get("source") == "run" and r.get("wait_s") is not None][-HISTORY:]
-    rows = [result_row(r) for r in done[-HISTORY:]][::-1]
-    runs = [x for x in rows if x["source"] == "run" and x["status"] in ("green", "red")]
+               "checks": log_checks(v / "logs" / f"{cur.get('id')}.log"), **requester_of(runtime, cur.get("requester"), who)}
+    files: dict[str, list] = {m: [] for m in MODES}
+    for p in (v / "results").glob("*.json"):
+        try:
+            files[mode_of(p.name)].append((p.stat().st_mtime, p))
+        except OSError:
+            continue   # purged meanwhile
+    done = sorted(((t, r) for m in MODES for t, p in sorted(files[m])[-HISTORY:] if (r := read_json(p))),
+                  key=lambda x: x[0], reverse=True)
+    rows = [{**result_row(r), **requester_of(runtime, r.get("requester"), who)} for _, r in done]
+    fast = [x for x in rows if x["mode"] == "fast"]
+    waits = [x["wait_s"] for x in fast if x["source"] == "run" and x["wait_s"] is not None][::-1]
+    runs = [x for x in fast if x["source"] == "run" and x["status"] in ("green", "red")]
     red = sum(x["status"] == "red" for x in runs)
-    top = Counter(f["check"] for x in rows for f in x["failed"]).most_common(1)
+    top = Counter(f["check"] for x in fast for f in x["failed"]).most_common(1)
     return {"depth": len(waiting) + (1 if cur else 0), "queued": waiting, "current": cur,
             "worker_pid": worker_pid(runtime),
             "avg_wait_s": round(sum(waits) / len(waits)) if waits else None,
             "median_wait_s": round(median(waits)) if waits else None,
             "last_wait_s": waits[-1] if waits else None,
             "max_wait_s": max(waits) if waits else None, "runs_counted": len(waits),
-            "recent": {"results": rows, "runs": len(runs), "red": red,
+            "recent": {"results": rows, "history": HISTORY, "fast": len(fast), "runs": len(runs), "red": red,
                        "red_rate": round(red / len(runs), 2) if runs else None,
                        "top_failing": {"check": top[0][0], "count": top[0][1]} if top else None}}

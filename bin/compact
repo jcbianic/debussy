@@ -32,6 +32,17 @@ while read -r d; do
   rm -rf "$d" && echo "$(date -Iseconds) compact purged ${d#"$GUILDERY_HOME"/}" >> "$LOGS/compact.log"
 done
 
+# Purge the verification queue's answers and run logs (bin/verify, bin/testrun)
+# after VERIFY_KEEP_DAYS: results/*.json and logs/*.log only, never current.json
+# nor queue/ (a run in progress, requests waiting their turn).
+purged=$(for sub in results:json logs:log; do
+  find "$RUNTIME/verify/${sub%%:*}" -mindepth 1 -maxdepth 1 -type f -name "*.${sub#*:}" \
+    -mmin +$(( ${VERIFY_KEEP_DAYS:-30} * 1440 )) -print -delete 2>/dev/null || true
+done | wc -l)
+if [ "$purged" -gt 0 ]; then
+  echo "$(date -Iseconds) compact purged $purged verify results/logs older than ${VERIFY_KEEP_DAYS:-30} days" >> "$LOGS/compact.log"
+fi
+
 events() { # day days → the raw events, oldest first, trimmed to fit a prompt
   local d=$1 n=$2 i
   for i in $(seq $((n - 1)) -1 0); do

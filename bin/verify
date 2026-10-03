@@ -15,7 +15,8 @@ ledger, the same commit queued twice is one run.
 Exit codes of `request`: 0 green · 1 red · 2 refused at once (dirty worktree, no
 worktree, mode full) · 3 not verified (stale commit, worker error, timeout).
 Result: runtime/verify/results/<id>.json — sha, status (green|red|refused|stale|error),
-source (run|ledger), wait_s, duration_s, ledger (logs/ci/runs/<sha>.fast), failures_tail.
+source (run|ledger), wait_s, duration_s, ledger (logs/ci/runs/<sha>.fast), failures_tail,
+profile (a run's load, verify_queue.run_profiled()).
 
 Mode full (`make ci`) is the Director's release gate: V1 only knows mode fast.
 """
@@ -25,7 +26,6 @@ import argparse
 import fcntl
 import json
 import os
-import signal
 import subprocess
 import sys
 import time
@@ -207,6 +207,24 @@ def tail_of(p: Path) -> str | None:
 
 
 def run_one(req: dict) -> None:
+    """Run one request and answer it. current.json is released on every way out: an
+    exception becomes an `error` answer and the worker goes on with the queue."""
+    try:
+        _run_one(req)
+    except Exception as e:
+        log(f"{req.get('id')}: worker error: {e!r}")
+        if not (RESULTS / f"{req.get('id')}.json").exists():
+            try:
+                VQ.write_json(RESULTS / f"{req['id']}.json", {**req, "status": "error", "source": "run", "duration_s": 0,
+                              "finished_at": VQ.now_iso(), "failures_tail": None, "ledger": None,
+                              "reason": f"worker error: {e!r}: request again"})
+            except Exception as e2:
+                log(f"{req.get('id')}: cannot write its error answer: {e2!r}")
+    finally:
+        CURRENT.unlink(missing_ok=True)
+
+
+def _run_one(req: dict) -> None:
     wt, sha = Path(req["worktree"]), req["sha"]
     started = req["started_at"]
     res = {**{k: req[k] for k in ("id", "pr", "branch", "worktree", "sha", "mode", "requester", "requested_at")},
@@ -234,17 +252,11 @@ def run_one(req: dict) -> None:
     # Same wrapper the builder brief prescribes: the test Postgres is shared with agents' targeted runs.
     env = {**os.environ, "NODE_OPTIONS": "--max-old-space-size=8192"}
     with open(out, "w") as f:
-        proc = subprocess.Popen(["flock", "/tmp/inklyne-pg-tests.lock", "make", "ci-fast"], cwd=wt, env=env,
-                                stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, start_new_session=True)
-        try:
-            rc = proc.wait(timeout=RUN_TIMEOUT_S)
-        except subprocess.TimeoutExpired:
-            os.killpg(proc.pid, signal.SIGKILL)
-            proc.wait()
-            return done("error", duration_s=round(time.monotonic() - t0), output_log=str(out),
-                        reason=f"timed out after {RUN_TIMEOUT_S} s")
-    extra = {"duration_s": round(time.monotonic() - t0), "exit_code": rc, "output_log": str(out),
-             "ledger": ledger_path(wt, sha)}
+        rc, profile = VQ.run_profiled(["flock", VQ.PG_LOCK, "make", "ci-fast"], wt, env, f, RUN_TIMEOUT_S)
+    extra = {"duration_s": round(time.monotonic() - t0), "output_log": str(out), "profile": profile}
+    if rc is None:
+        return done("error", reason=f"timed out after {RUN_TIMEOUT_S} s", **extra)
+    extra.update(exit_code=rc, ledger=ledger_path(wt, sha))
     if rc == 0:
         done("green", **extra)
     else:
