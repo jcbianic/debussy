@@ -6,19 +6,21 @@ buttons and links (their label, digits masked, and the section they sit in),
 drawers opened (the card's kind), API errors (endpoint and the server's
 message). bin/console's POST /api/ux hands each batch to record(); one JSON
 line per event in memory/log/ux/<YYYY-MM-DD>.jsonl (Paris day, git-ignored
-like the event log). The Director turns it off per device (Usage sub-tab).
+like the event log). The Director turns it off per device (Analytics sub-tab).
 
-stats() is what reads it: the console's Usage sub-tab, the weekly retro
-(bin/compact) and AIOps's UX proposals (departments/ops/charter.md).
+stats() is what reads it: the console's Analytics sub-tab (key `usage`), the
+weekly retro (bin/compact) and AIOps's UX proposals (departments/ops/charter.md).
+With a tab, the views, bounces, clicks (and their repeats), back-and-forths and
+drawers opened keep only that tab; by_day and by_hour always cover the window.
 
-  python3 bin/lib/ux.py stats [YYYY-MM-DD] [days]
+  python3 bin/lib/ux.py stats [YYYY-MM-DD] [days] [tab]
 """
 import json
 import re
 import sys
 import threading
 from collections import Counter, defaultdict
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -100,11 +102,26 @@ def _load(day: str, days: int) -> list[dict]:
     return out
 
 
-def stats(day: str | None = None, days: int = 7) -> dict:
+def _minutes(views, start: datetime, end: datetime):
+    """Each view's time split over the Paris days and hours it spans (it is
+    recorded when it ends), clipped to [start, end): (day, hour, minutes)."""
+    for e in views:
+        ts = _ts(e["ts"])
+        t, t1 = max(ts - timedelta(milliseconds=e.get("ms") or 0), start), min(ts, end)
+        while t < t1:   # hour by hour in UTC: Paris's offsets are whole hours, its DST days aren't 24 h
+            nxt = min(t.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0) + timedelta(hours=1), t1)
+            p = t.astimezone(PARIS)
+            yield p.date().isoformat(), p.hour, (nxt - t).total_seconds() / 60
+            t = nxt
+
+
+def stats(day: str | None = None, days: int = 7, tab: str | None = None) -> dict:
     day = day or datetime.now(PARIS).date().isoformat()
     evs = _load(day, days)
-    views = [e for e in evs if e["k"] == "view"]
-    clicks = [e for e in evs if e["k"] == "click"]
+    all_views = [e for e in evs if e["k"] == "view"]
+    mine = (lambda e: (e.get("tab") or "?") == tab) if tab else (lambda e: True)   # noqa: E731
+    views = [e for e in all_views if mine(e)]
+    clicks = [e for e in evs if e["k"] == "click" and mine(e)]
     per_tab: dict[str, list[int]] = defaultdict(list)
     for e in views:
         per_tab[e.get("tab") or "?"].append(e.get("ms") or 0)
@@ -122,13 +139,31 @@ def stats(day: str | None = None, days: int = 7) -> dict:
         if len(burst) == RAGE[0]:
             rage[k] += 1
     # Back and forth: A → B → A, the return within RETURN_S of leaving A.
-    seq = [(e.get("tab") or "?", _ts(e["ts"]), e.get("ms") or 0) for e in views]
+    seq = [(e.get("tab") or "?", _ts(e["ts"]), e.get("ms") or 0) for e in all_views]
     bf = Counter()
     for (a, ta, _), (b, tb, msb), (c, _, _) in zip(seq, seq[1:], seq[2:]):
-        if a == c and a != b and msb <= RETURN_S * 1000:
+        if a == c and a != b and msb <= RETURN_S * 1000 and (not tab or tab in (a, b)):
             bf[(a, b)] += 1
     errors = Counter((e.get("path") or "", e.get("msg") or "") for e in evs if e["k"] == "error")
     rows = lambda c, names, n: [dict(zip(names, k)) | {"n": v} for k, v in c.most_common(n)]   # noqa: E731
+    # The window, day by day and hour by hour (Paris), whatever the tab.
+    end = datetime.fromisoformat(day).date()
+    span = [(end - timedelta(days=i)).isoformat() for i in range(days - 1, -1, -1)]
+    t0 = datetime.fromisoformat(span[0]).replace(tzinfo=PARIS)
+    t1 = datetime.fromisoformat((end + timedelta(days=1)).isoformat()).replace(tzinfo=PARIS)
+    by_day = {d: {"day": d, "events": 0, "view_min": 0.0, "loads": 0} for d in span}
+    by_hour = [0.0] * 24
+    for e in evs:
+        d = by_day.get(_ts(e["ts"]).astimezone(PARIS).date().isoformat())
+        if d:
+            d["events"] += 1
+            d["loads"] += e["k"] == "load"
+    for d, h, m in _minutes(all_views, t0, t1):
+        if d in by_day:
+            by_day[d]["view_min"] += m
+            by_hour[h] += m
+    for d in by_day.values():
+        d["view_min"] = round(d["view_min"], 1)
     return {
         "window": {"end": day, "days": days, "events": len(evs),
                    "first": evs[0]["ts"] if evs else None, "last": evs[-1]["ts"] if evs else None},
@@ -136,16 +171,19 @@ def stats(day: str | None = None, days: int = 7) -> dict:
         "devices": dict(Counter(e.get("dev") or "?" for e in evs if e["k"] == "load")),
         "views": view_stats,
         "bounces": dict(bounces.most_common()),
-        "opens": dict(Counter(e.get("what") or "?" for e in evs if e["k"] == "open").most_common()),
-        "clicks": rows(Counter(map(key, clicks)), ("tab", "area", "label"), 25),
+        "opens": dict(Counter(e.get("what") or "?" for e in evs if e["k"] == "open" and mine(e)).most_common()),
+        "clicks": rows(Counter(map(key, clicks)), ("tab", "area", "label"), 200 if tab else 25),
         "rage": rows(rage, ("tab", "area", "label"), 10),
         "errors": rows(errors, ("path", "msg"), 10),
         "back_and_forth": rows(bf, ("a", "b"), 10),
+        "by_day": list(by_day.values()),
+        "by_hour": [round(m, 1) for m in by_hour],
     }
 
 
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a[:1] != ["stats"]:
-        sys.exit("usage: ux.py stats [YYYY-MM-DD] [days]")
-    print(json.dumps(stats(a[1] if len(a) > 1 else None, int(a[2]) if len(a) > 2 else 7), indent=1, ensure_ascii=False))
+        sys.exit("usage: ux.py stats [YYYY-MM-DD] [days] [tab]")
+    print(json.dumps(stats(a[1] if len(a) > 1 else None, int(a[2]) if len(a) > 2 else 7, a[3] if len(a) > 3 else None),
+                     indent=1, ensure_ascii=False))

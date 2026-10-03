@@ -8,7 +8,7 @@
 // renderJournal) at call time only.
 "use strict";
 
-const SELF_TABS = [["board", "Tableau"], ["activity", "Activité"], ["journal", "Journal"], ["usage", "Usage"]];
+const SELF_TABS = [["board", "Tableau"], ["activity", "Activité"], ["journal", "Journal"], ["usage", "Analytics"]];
 const IMP_STAGES = [
   ["dropped", "Déposées", "Une idée, pas encore cadrée : AIOps la cadre"],
   ["framed", "Cadrées", "Problème, changement, effet attendu, risque : à toi de dire Go"],
@@ -186,15 +186,40 @@ function uxRequest() {
   send("uxreq", "/api/ux/request", {note: drafts.uxreq || "", thread: curConv("dept-ops")}, j => {
     delete drafts.uxreq; convCur["dept-ops"] = j.thread; openThread({id: "dept-ops", to: "ops", title: "AIOps"}); });
 }
+// Analytics (sub-tab key `usage`, kept for the log's continuity): a period, a
+// curve of the minutes viewed, and one tab picked in the table filters the rest.
+const UX_PERIODS = [[1, "Aujourd'hui"], [7, "7 j"], [30, "30 j"]];
+let uxDays = 7, uxOnly = null, uxGot = "", uxWant = "";
+function uxPick(days, only) { uxDays = days; uxOnly = only || null; render(); }
+// Minutes viewed per day, or per Paris hour on « Aujourd'hui »: all the tabs, whatever the filter.
+function uxChart(s) {
+  const hours = uxDays === 1, dm = d => d.slice(8, 10) + "/" + d.slice(5, 7);
+  const pts = hours ? s.by_hour.map((m, h) => [`${h} h`, m]) : s.by_day.map(d => [dm(d.day), d.view_min, d]);
+  const max = Math.max(0, ...pts.map(p => p[1]));
+  if (!max) return `<div class="empty">Aucune minute vue sur cette période.</div>`;
+  const H = 80, n = pts.length, ends = hours ? ["0 h", "6 h", "12 h", "18 h", "23 h"] : [pts[0][0], pts[n >> 1][0], pts[n - 1][0]];
+  const bars = pts.map(([l, m, d], i) => { const h = m ? Math.max(2, m / max * (H - 2)) : 1;
+    return `<rect x="${i * 10 + 1}" y="${H - h}" width="8" height="${h}" style="fill:var(${m ? "--accent" : "--line"})"><title>${esc(l)} : ${m} min${d ? ` · ${d.loads} ouverture${d.loads > 1 ? "s" : ""} · ${d.events} événements` : ""}</title></rect>`; }).join("");
+  return `<svg viewBox="0 0 ${n * 10} ${H}" preserveAspectRatio="none" width="100%" height="${H}" role="img" aria-label="Minutes vues par ${hours ? "heure" : "jour"}">${bars}</svg>
+    <div class="small muted" style="display:flex;justify-content:space-between">${ends.map(l => `<span>${esc(l)}</span>`).join("")}</div>
+    <div class="small muted">Minutes vues par ${hours ? "heure aujourd'hui" : "jour"}, tous onglets · max ${max} min</div>`;
+}
 function renderUsage() {
-  if (Date.now() - uxAt > 60000) {
-    uxAt = Date.now();
-    fetch("/api/ux/stats?days=7").then(r => r.ok ? r.json() : null).then(j => { if (j) { uxStats = j; render(); } }).catch(() => {});
+  const want = `days=${uxDays}${uxOnly ? "&tab=" + encodeURIComponent(uxOnly) : ""}`;
+  if (want !== uxWant || Date.now() - uxAt > 60000) {
+    uxWant = want; uxAt = Date.now();
+    fetch("/api/ux/stats?" + want).then(r => r.ok ? r.json() : null).then(j => { if (j && want === uxWant) { uxStats = j; uxGot = want; render(); } }).catch(() => {});
   }
-  const s = uxStats, on = uxOn();
+  const s = uxGot === want ? uxStats : null, on = uxOn();
   const rows = (list, cols) => list && list.length ? `<table class="list">${list.map(x => `<tr>${cols.map(c => `<td class="small">${esc(x[c])}</td>`).join("")}<td class="right num">${x.n}</td></tr>`).join("")}</table>` : `<div class="empty">Rien.</div>`;
-  const views = s ? Object.entries(s.views) : [];
-  return `<div class="grid2"><div>
+  const views = s ? Object.entries(s.views) : [], only = uxOnly ? ` · onglet <code>${esc(uxOnly)}</code>` : "";
+  return `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Ton usage de la console</h2>
+    <div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:.75rem">
+      <span class="seg" role="group" aria-label="Période">${UX_PERIODS.map(([d, l]) => `<button class="small ${uxDays === d ? "sel" : ""}" onclick="uxPick(${d}, uxOnly)">${l}</button>`).join("")}</span>
+      ${uxOnly ? `<button class="chip acc" style="border:0;min-height:0" title="Revenir à tous les onglets" onclick="uxPick(uxDays, null)">onglet : ${esc(uxOnly)} ✕</button>` : `<span class="small muted">Clique un onglet du tableau pour n'en garder que lui.</span>`}
+      ${s ? `<span class="small muted">${s.loads} ouverture${s.loads > 1 ? "s" : ""} de la console · ${Object.entries(s.devices).map(([d, n]) => `${esc(d)} ${n}`).join(" · ") || "aucun appareil"} · ${s.window.events} événements</span>` : ""}</div>
+    ${!s ? "chargement…" : uxChart(s)}</section>
+  <div class="grid2"><div>
     <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Suivi de ton usage</h2>
       <div class="sig"><span>Sur cet appareil</span><b><span class="chip ${on ? "ok" : "warn"}">${on ? "actif" : "coupé"}</span>
         <button class="small" onclick="uxToggle()">${on ? "Couper ici" : "Rallumer"}</button></b></div>
@@ -204,16 +229,16 @@ function renderUsage() {
       <p class="small muted" style="margin-top:0">AIOps lit ton usage des 7 derniers jours et la console, et dépose 0 à 2 améliorations d'UI/UX cadrées sur le Tableau.</p>
       <div class="form"><textarea data-draft="uxreq" placeholder="Facultatif : « regarde surtout le tiroir des PR sur mobile »"></textarea>
         <div><button class="primary" ${busy.uxreq ? "disabled" : ""} onclick="uxRequest()">Demander</button></div></div></section>
-    <section class="panel" style="padding:1rem"><h2 class="sec">Clics les plus fréquents</h2>${s ? rows(s.clicks, ["tab", "area", "label"]) : "chargement…"}</section>
+    <section class="panel" style="padding:1rem"><h2 class="sec">Clics les plus fréquents</h2>${s ? `<div style="max-height:480px;overflow:auto">${rows(s.clicks, ["tab", "area", "label"])}</div>` : "chargement…"}</section>
   </div><div>
-    <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">7 derniers jours</h2>
-      ${!s ? "chargement…" : `<div class="small muted" style="margin-bottom:.5rem">${s.loads} ouverture${s.loads > 1 ? "s" : ""} de la console · ${Object.entries(s.devices).map(([d, n]) => `${esc(d)} ${n}`).join(" · ") || "aucun appareil"} · ${s.window.events} événements</div>
-      ${views.length ? `<table class="list"><tr><th>Onglet</th><th class="right">Vues</th><th class="right">Temps</th><th class="right">Médiane</th><th class="right" title="vues de moins de 4 s">Rebonds</th></tr>
-        ${views.map(([k, v]) => `<tr><td class="small"><code>${esc(k)}</code></td><td class="right num">${v.n}</td><td class="right small">${v.total_min} min</td><td class="right small">${v.median_s} s</td><td class="right small">${s.bounces[k] || ""}</td></tr>`).join("")}</table>` : `<div class="empty">Rien d'enregistré encore.</div>`}`}</section>
+    <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Onglets</h2>
+      ${!s ? "chargement…" : views.length ? `<table class="list"><tr><th>Onglet</th><th class="right">Vues</th><th class="right">Temps</th><th class="right">Médiane</th><th class="right" title="vues de moins de 4 s">Rebonds</th></tr>
+        ${views.map(([k, v]) => `<tr class="clickable" data-tab="${esc(k)}" onclick="uxPick(uxDays, this.dataset.tab === uxOnly ? null : this.dataset.tab)" title="${uxOnly ? "Revenir à tous les onglets" : "N'afficher que cet onglet"}">
+          <td class="small"><button class="small" style="all:unset;cursor:pointer"><code>${esc(k)}</code></button></td><td class="right num">${v.n}</td><td class="right small">${v.total_min} min</td><td class="right small">${v.median_s} s</td><td class="right small">${s.bounces[k] || ""}</td></tr>`).join("")}</table>` : `<div class="empty">Rien d'enregistré sur cette période${uxOnly ? " pour cet onglet" : ""}.</div>`}</section>
     <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Signes de friction</h2>
-      ${!s ? "chargement…" : `<h3 class="small">Clics répétés (3 en 2 s sur la même cible)</h3>${rows(s.rage, ["tab", "area", "label"])}
-      <h3 class="small">Allers-retours (A → B → A en moins de 20 s)</h3>${rows(s.back_and_forth, ["a", "b"])}
-      <h3 class="small">Erreurs</h3>${rows(s.errors, ["path", "msg"])}
-      <h3 class="small">Cartes ouvertes</h3>${Object.keys(s.opens).length ? `<div class="small">${Object.entries(s.opens).map(([k, n]) => `${esc(k)} ${n}`).join(" · ")}</div>` : `<div class="empty">Rien.</div>`}`}</section>
+      ${!s ? "chargement…" : `<h3 class="small">Clics répétés (3 en 2 s sur la même cible)${only}</h3>${rows(s.rage, ["tab", "area", "label"])}
+      <h3 class="small">Allers-retours (A → B → A en moins de 20 s)${only}</h3>${rows(s.back_and_forth, ["a", "b"])}
+      <h3 class="small">Erreurs${uxOnly ? " (tous onglets)" : ""}</h3>${rows(s.errors, ["path", "msg"])}
+      <h3 class="small">Cartes ouvertes${only}</h3>${Object.keys(s.opens).length ? `<div class="small">${Object.entries(s.opens).map(([k, n]) => `${esc(k)} ${n}`).join(" · ")}</div>` : `<div class="empty">Rien.</div>`}`}</section>
   </div></div>`;
 }

@@ -3069,9 +3069,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif url.path == "/api/session":   # a live or past transcript, condensed (Usine tab)
             tr = FACTORY.transcript(q.get("id", [""])[0])
             self.send(200, json.dumps(FACTORY.events(tr, limit=200, tail_bytes=8_000_000) if tr else []).encode())
-        elif url.path == "/api/ux/stats":   # Auto-amélioration › Usage
+        elif url.path == "/api/ux/stats":   # Auto-amélioration › Analytics
             days = q.get("days", ["7"])[0]
-            self.send(200, json.dumps(UX.stats(None, max(1, min(int(days) if days.isdigit() else 7, 60)))).encode())
+            tab = UX._txt(q.get("tab", [""])[0], 40) or None   # masked like the log's own tabs
+            self.send(200, json.dumps(UX.stats(None, max(1, min(int(days) if days.isdigit() else 7, 60)), tab)).encode())
         elif url.path == "/api/quota/history":   # État › Quota, the curves (not in /api/state: up to 1440 points)
             days = q.get("days", ["30"])[0]
             self.send(200, json.dumps(quota_history(max(1, min(int(days) if days.isdigit() else 30, 60)))).encode())
