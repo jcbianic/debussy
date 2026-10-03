@@ -41,16 +41,36 @@ function renderBoard() {
       <div class="form"><textarea data-draft="idea" placeholder="« Le tiroir d'une PR devrait montrer ses démos avant la discussion »…"></textarea>
         <div><button class="primary" ${busy.idea ? "disabled" : ""} onclick="sendIdea()">Déposer</button></div></div></section>
     <section class="panel kanban">${IMP_STAGES.map(([k, l, sub]) => { const items = b.filter(i => i.stage === k);
+      const {recent, archived} = k === "landed" ? impLanded() : {recent: items, archived: []};
       return `<div class="col ${items.length ? "" : "empty-col"}"><h3 title="${esc(sub)}"><span>${l}</span><span>${items.length || ""}</span></h3>
-        ${items.map(impCard).join("") || `<div class="empty">${empty[k]}</div>`}</div>`; }).join("")}</section>
+        ${recent.map(impCard).join("") || (archived.length ? "" : `<div class="empty">${empty[k]}</div>`)}${impArchive(archived)}</div>`; }).join("")}</section>
     ${closed.length ? `<details data-open="imp-closed" ${opened["imp-closed"] ? "open" : ""} style="margin-top:1rem"><summary class="muted">Fermées et expirées (${closed.length}, 30 derniers jours)</summary>
       ${closed.map(i => `<div class="sig"><span><a href="#" onclick="event.preventDefault();openImp('${esc(i.id)}')">${esc(i.id)}</a> ${esc(i.title)}</span><b class="small muted">${esc(i.why)}</b></div>`).join("")}</details>` : ""}`;
+}
+// « Livrées »: the latest landed (last 48 h, 5 at most) stay cards; the older fold under them, by day.
+// A done_at missing counts as recent: better shown than hidden.
+const IMP_RECENT_MS = 48 * 3600e3, IMP_RECENT_MAX = 5;
+function impLanded() {
+  const at = i => { const d = t(i.done_at); return d ? +d : Infinity; }, now = Date.now();
+  const all = (S.improvements || []).filter(i => i.stage === "landed").sort((x, y) => (at(y) > at(x)) - (at(y) < at(x)));
+  const n = Math.min(IMP_RECENT_MAX, all.filter(i => now - at(i) < IMP_RECENT_MS).length);
+  return {recent: all.slice(0, n), archived: all.slice(n)};
+}
+function impArchive(items) {
+  if (!items.length) return "";
+  const day = i => { const d = t(i.done_at); return d ? d.toLocaleDateString("fr-FR", {weekday: "short", day: "2-digit", month: "2-digit", timeZone: "Europe/Paris"}) : "date inconnue"; };
+  const days = [];
+  items.forEach(i => { const k = day(i), g = days[days.length - 1]; g && g.k === k ? g.items.push(i) : days.push({k, items: [i]}); });
+  return `<details data-open="imp-archived" ${opened["imp-archived"] ? "open" : ""}><summary class="small muted">${items.length} plus ancienne${items.length > 1 ? "s" : ""}</summary>
+    ${days.map(g => `<div class="small muted" style="margin-top:.5rem">${esc(g.k)} · ${g.items.length}</div>
+      ${g.items.map(i => `<div class="sig"><span><a href="#" onclick="event.preventDefault();openImp('${esc(i.id)}')">${esc(i.id)}</a> ${esc(i.title)}</span></div>`).join("")}`).join("")}</details>`;
 }
 const impSubj = id => "proposal-" + id;
 const impThread = id => ({id: impSubj(id), to: "ops", title: "Amélioration " + id});
 function openImp(id) { openThread(impThread(id)); }
-// The board's cards in its order (columns by stage, then as listed): the drawer of one steps to its neighbours.
-const impBoard = () => IMP_STAGES.flatMap(([k]) => (S.improvements || []).filter(i => i.stage === k)).map(i => i.id);
+// The board's cards in its order (columns by stage, then as shown): the drawer of one steps to its neighbours.
+// The archived landed items aren't cards: their drawer has no ‹ ›.
+const impBoard = () => IMP_STAGES.flatMap(([k]) => k === "landed" ? impLanded().recent : (S.improvements || []).filter(i => i.stage === k)).map(i => i.id);
 function impNav(t) {   // ‹ n / N › in the header of a board card's drawer, "" for any other drawer
   const ids = impBoard(), n = ids.findIndex(id => impSubj(id) === t.id);
   if (n < 0 || ids.length < 2) return "";
