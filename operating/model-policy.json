@@ -4,6 +4,7 @@
   "shaper":         {"model": "slow",    "effort": "high", "advisor": false},
   "release-review": {"model": "slow",    "effort": "high", "advisor": false},
   "postmortem":     {"model": "slow",    "effort": "high", "advisor": false},
+  "improve":        {"model": "slow",    "effort": "high", "advisor": false},
   "committee":      {"model": "slow",    "advisor": false},
   "build":          {"model": "default", "plan": "slow", "smol": "scout", "plan_yolo": true, "plan_yolo_into": "default", "advisor": false},
   "review":         {"model": "default", "effort": "high", "advisor": false},

@@ -30,14 +30,16 @@ else
 fi
 
 # Model role and effort: the Director's setting for this conversation, else his
-# default for the department (console), else guildery.conf's.
+# default for the department (console), else guildery.conf's. Framing an idea
+# (proposal-*) skips the department's default and falls back to slow/high.
 settings="$CONVERSATIONS/$thread.json"
+subject=$thread; [[ $thread =~ ^(.*)-[0-9]{8}-[0-9]{6}$ ]] && subject=${BASH_REMATCH[1]}
 pick() { # key
   { jq -r --arg k "$1" '.[$k] // empty' "$settings" 2>/dev/null
-    jq -r --arg a "$agent" --arg k "$1" '.[$a][$k] // empty' "$DEPT_DEFAULTS" 2>/dev/null; } | grep -m1 . || true
+    [[ $subject == proposal-* ]] || jq -r --arg a "$agent" --arg k "$1" '.[$a][$k] // empty' "$DEPT_DEFAULTS" 2>/dev/null; } | grep -m1 . || true
 }
-mrole=$(pick model); mrole=${mrole:-default}
-effort=$(pick effort)
+mrole=$(pick model); effort=$(pick effort)
+if [[ $subject == proposal-* ]]; then mrole=${mrole:-slow} effort=${effort:-high}; else mrole=${mrole:-default}; fi
 # A summary asked for (console: Résumer): the whole history, not the last 12.
 summarize=""; grep -qx 'summarize: true' "${msgs[@]}" && summarize=1
 history=12; [ -n "$summarize" ] && history=200 && mkdir -p "$SUMMARIES"
@@ -52,7 +54,6 @@ prev=$(jq -r --arg t "$thread" --arg d "$deleted" --arg r "$role" 'select(.threa
          | "\(.started_at) \(.id) \(.transcript)"' "$SESSIONS"/*.json 2>/dev/null | sort -r | while read -r _ id tr; do
          [ -f "$tr" ] && { echo "$id"; break; }; done || true)
 
-subject=$thread; [[ $thread =~ ^(.*)-[0-9]{8}-[0-9]{6}$ ]] && subject=${BASH_REMATCH[1]}
 case $subject in
   dept-governor) about="the main chat with the Director (Discord and the console's Conversation tab): your replies are posted to Discord" ;;
   dept-*) about="the Director's conversation with the $(jq -r .name <<<"$row") department" ;;
