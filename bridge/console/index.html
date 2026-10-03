@@ -2321,8 +2321,9 @@ function newConv(subj) {
 }
 const liveConvs = subj => convsOf(subj).filter(t => !t.archived);
 const curConv = subj => convCur[subj] || (liveConvs(subj)[0] || {}).id || newConv(subj);
-// ✓ when the model answered last in the conversation of `subj` shown (curConv without creating one).
-const answeredMark = subj => ((convCur[subj] ? threadInfo(convCur[subj]) : liveConvs(subj)[0]) || {}).answered
+// Whether the model answered last in the conversation of `subj` shown (curConv without creating one): its ✓.
+const answered = subj => !!((convCur[subj] ? threadInfo(convCur[subj]) : liveConvs(subj)[0]) || {}).answered;
+const answeredMark = subj => answered(subj)
   ? `<span class="answered" title="le modèle a répondu" aria-label="le modèle a répondu">✓</span>` : "";
 function pickConv(subj, id) { convCur[subj] = id; render(); }
 const agentOf = subj => subj.startsWith("dept-") ? subj.slice(5) : subj.startsWith("committee-") ? "committee"
