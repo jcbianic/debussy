@@ -2156,10 +2156,12 @@ function convPanel(subj, o = {}) {
   const working = (t && t.running) || pend.some(a => (S.running_roles || []).includes(roleOf(a)));
   const pct = t && t.context_pct != null ? t.context_pct : null, warn = pct != null && pct >= S.context_warn_pct;
   // What the next reply runs on (bin/converse): the conversation's setting, else
-  // the department's default, else guildery.conf's.
-  const st = settingsOf(id), models = S.models || {}, dd = (S.dept_defaults || {})[agent] || {};
+  // the department's default, else guildery.conf's. A card of the board
+  // (proposal-*) skips the department's default for slow/high (bin/converse:39-42).
+  const st = settingsOf(id), models = S.models || {}, card = subj.startsWith("proposal-");
+  const dd = card ? {model: "slow", effort: "high"} : (S.dept_defaults || {})[agent] || {};
   const model = models[st.model || dd.model] || S.default_model, effort = st.effort || dd.effort || "";
-  const ddLabel = dd.model || dd.effort ? ` du département (${[dd.model ? models[dd.model] : S.default_model, dd.effort].filter(Boolean).join(" · ")})` : "";
+  const ddLabel = dd.model || dd.effort ? ` ${card ? "des cartes" : "du département"} (${[dd.model ? models[dd.model] : S.default_model, dd.effort].filter(Boolean).join(" · ")})` : "";
   const byId = Object.fromEntries(msgs.filter(m => m.message_id).map(m => [m.message_id, m]));
   const author = m => m.who === "director" ? "Toi" : m.from && m.from !== "guildery" ? nameOf(m.from) : main || agent === "governor" ? "Gouverneur" : nameOf(agent);
   const tags = m => [main && m.via && `<span class="chip">${esc(m.via)}</span>`,
@@ -2185,7 +2187,7 @@ function convPanel(subj, o = {}) {
         ${committee ? "" : `<button class="small" ${t ? "" : "disabled"} onclick="newConv('${esc(subj)}');render()">＋ Nouvelle</button>`}</span></div>
     ${cfg && !committee ? `<div class="convcfg small">
       <label>Modèle ${sel("model", st.model, [["", `par défaut${ddLabel || ` (${S.default_model})`}`], ...Object.entries(models).map(([r, m]) => [r, m])])}</label>
-      <label>Effort ${sel("effort", st.effort, [["", `par défaut${dd.effort ? ` (${dd.effort})` : ""}`], ...(S.efforts || []).map(e => [e, e])])}</label>
+      <label>Effort ${sel("effort", st.effort, [["", `par défaut${card ? ddLabel : dd.effort ? ` (${dd.effort})` : ""}`], ...(S.efforts || []).map(e => [e, e])])}</label>
       <span class="muted">pour les prochaines réponses${t ? " (changer de modèle relit tout l'historique une fois)" : ""}</span>
       ${t ? `<span class="acts"><button class="small" onclick="summarizeConv(${q(id)}, false)">📝 Résumer</button>
         <button class="small" onclick="summarizeConv(${q(id)}, true)">📝 Résumer et archiver</button>
@@ -2374,7 +2376,7 @@ function renderDeptPage(id) {
         ${id === "governor" ? "" : roadmapPanel(id)}
         <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Réglages par défaut</h2>
           <div class="convcfg small" style="background:none;border:0;padding:0">${deptDefaults(id)}</div>
-          <div class="small muted" style="margin-top:.4rem">Pour toutes ses conversations, sauf celles réglées à part (🤖 ⚙ dans la conversation)${id === "governor" ? ", et ses tours de drive (haiku quand la semaine est en avance)" : ""}.</div></section>
+          <div class="small muted" style="margin-top:.4rem">Pour toutes ses conversations, sauf celles réglées à part (🤖 ⚙ dans la conversation)${id === "governor" ? ", et ses tours de drive (haiku quand la semaine est en avance)" : id === "ops" ? `, et sauf les cartes d'Auto-amélioration (${esc((S.models || {}).slow || "slow")} · high, réglables une à une via 🤖 ⚙)` : ""}.</div></section>
         <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Ce qu'il te demande</h2>
           ${asks.map(askCard).join("") || `<div class="empty">Aucune décision ouverte de sa part.</div>`}</section>
         ${id === "governor" ? "" : `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Comités</h2>
