@@ -138,13 +138,15 @@ cmd_spawn() {
   done
   local here; here=$(dirname "$(readlink -f "$0")")
   # Policy for this kind of session fills what the command line left out.
-  local pol advisor="" plan="" smol=""
+  local pol advisor="" plan="" smol="" plan_yolo="" plan_yolo_into=""
   pol=$(policy "$role")
   : "${model_role:=$(jq -r '.model // empty' <<<"$pol")}"
   : "${effort:=$(jq -r '.effort // empty' <<<"$pol")}"
   case $effort in ""|low|medium|high|xhigh|max) ;; *) echo "unknown effort in $POLICY for $role: $effort" >&2; exit 2 ;; esac
   plan=$(jq -r '.plan // empty' <<<"$pol"); smol=$(jq -r '.smol // empty' <<<"$pol")
   [ "$(jq -r '.advisor // false' <<<"$pol")" = true ] && advisor=1
+  [ "$(jq -r '.plan_yolo // false' <<<"$pol")" = true ] && plan_yolo=1
+  plan_yolo_into=$(jq -r '.plan_yolo_into // empty' <<<"$pol")
   local rc=0; "$here/usage" check || rc=$?
   if [ "$rc" != 0 ] && [ "$rc" != 4 ] && [ -z "$force" ]; then
     echo "refusing to spawn: $("$here/usage") (usage check rc=$rc; --force overrides)" >&2
@@ -167,6 +169,8 @@ cmd_spawn() {
     fi
   fi
   : "${cwd:=$GUILDERY_HOME}" "${model_role:=default}" "${budget:=$SESSION_BUDGET_USD}"
+  # A resumed session goes on with its model: no new plan.
+  [ -z "$resume" ] || plan_yolo=""
   local model_var="MODEL_$model_role" model
   model=${!model_var:?unknown model role: $model_role}
 
@@ -209,6 +213,7 @@ cmd_spawn() {
         --arg from "$resume" --arg thread "$thread" --arg effort "$effort" --argjson scope "$scope" \
         --arg os "$osession" --arg otr "$otranscript" --argjson worker "$worker" --argjson budget "$budget" \
         --arg release "$release" --arg plan "$plan" --arg smol "$smol" --argjson advisor "${advisor:-0}" \
+        --argjson plan_yolo "${plan_yolo:-0}" \
     '{id:$id, role:$role, agent:"omp", model:$model, model_role:$mr, cwd:$cwd,
       title:$title, scope:$scope, worker:$worker, budget_usd:$budget, status:"running", started_at:$t, pid:null,
       session:(if $os == "" then null else $os end), transcript:(if $otr == "" then null else $otr end)}
@@ -218,13 +223,15 @@ cmd_spawn() {
      + (if $release == "" then {} else {release:$release} end)
      + (if $plan == "" then {} else {plan_role:$plan} end)
      + (if $smol == "" then {} else {smol_role:$smol} end)
-     + (if $advisor == 1 then {advisor:true} else {} end)' > "$SESSIONS/$id.json"
+     + (if $advisor == 1 then {advisor:true} else {} end)
+     + (if $plan_yolo == 1 then {plan_yolo:true} else {} end)' > "$SESSIONS/$id.json"
 
   local args=(-p --mode json --model "$model" --no-title --auto-approve --add-dir "$GUILDERY_HOME")
   if [ -n "$effort" ]; then args+=(--thinking "$effort"); fi
   if [ -n "$plan" ]; then args+=(--plan "$(model_id "$plan")"); fi
   if [ -n "$smol" ]; then args+=(--smol "$(model_id "$smol")"); fi
   if [ -n "$advisor" ]; then args+=(--advisor); fi
+  if [ -n "$plan_yolo" ]; then args+=(--plan-yolo --plan-yolo-into "$(model_id "${plan_yolo_into:-$model_role}")"); fi
   if [ -n "$osession" ]; then args+=(--resume "${otranscript:-$osession}"); fi
 
   # Runner: own process group (setsid) so `stop` can kill the whole tree. The
