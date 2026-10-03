@@ -254,11 +254,11 @@ snapshot_body() {
   printf 'Snapshot (bash, %s UTC): %s chantiers running (cap %s). Quota: %s.\n' \
     "$(date -u '+%F %H:%M')" "$workers" "$DRIVE_MAX_WORKERS" "$pace"
   "$G" ps --workers | awk 'NR>1 {print "    " $0}'
-  printf '\nOpen PRs on release branches:\n'
+  printf '\nOpen PRs on release and auto branches:\n'
   # Conflicts and "never reviewed" are drive level 1 (Unblock): name them here,
   # the governor doesn't look them up by itself (#1996, #1999 on 2026-10-01).
   gh pr list -R "$INKLYNE_REPO" --state open --limit 100 --json number,title,baseRefName,isDraft,mergeable,comments \
-    --jq '.[] | select(.baseRefName | startswith("release/"))
+    --jq '.[] | select(.baseRefName | startswith("release/") or startswith("auto/"))
       | ([if .isDraft then "draft" else empty end, if .mergeable == "CONFLICTING" then "CONFLICTS: rebase owed" else empty end,
           if (.isDraft | not) and ([.comments[].body | select(test("^\\s*#*\\s*Guildery review"; "i"))] | length) == 0
           then "NEVER REVIEWED" else empty end] | join(", ")) as $f
@@ -267,6 +267,39 @@ snapshot_body() {
   printf '\nOpen asks for the Director: %s (bridge/asks.md)\n' "$(grep -c '^- \[ \]' "$GUILDERY_HOME/bridge/asks.md" || true)"
   printf '\nLive stacks:\n'; "$here/stack" ls 2>/dev/null | sed 's/^/    /'
 }
+# 5c'. Auto work (guildery.conf § Auto work, norms/L5-quality.md § « Branches
+#     auto/<date> »): a drive skipped because nothing changed, while the week
+#     is set to end with at least AUTO_MIN_LOST_PCT unused at this pace (bin/usage
+#     lost_at_reset) and fewer than AUTO_MAX auto chantiers run, becomes an
+#     `auto` mail: test fixes on auto/<reset day>, merged there by bin/auto-merge,
+#     into main by the Director at the reset. Only reached with the week on pace,
+#     the 5h window under its hold (usage rc 0) and chantiers on (no NO_BUILD).
+#     Counts as a drive wake (drive.last), so at most one per DRIVE_EVERY_MIN.
+auto_running() {
+  find "$SESSIONS" -maxdepth 1 -name '*.json' -exec cat {} + 2>/dev/null |
+    jq -s '[.[] | select(.status == "running" and ((.release // "") | startswith("auto/")))] | length' 2>/dev/null || echo 0
+}
+auto_wake() { # sets auto_note; 0 = mail sent
+  local u lost resets n
+  u=$("$here/usage" --json 2>/dev/null) || { auto_note="no auto: quota unknown"; return 1; }
+  lost=$(jq -r '.lost_at_reset // empty' <<<"$u"); resets=$(jq -r '.resets_at // empty' <<<"$u")
+  if [ -z "$lost" ] || [ -z "$resets" ]; then auto_note="no auto: pace unknown (under 1 h of readings)"; return 1; fi
+  if ! jq -en --argjson l "$lost" --argjson m "$AUTO_MIN_LOST_PCT" '$l >= $m' >/dev/null; then
+    auto_note="no auto: ~$lost % lost at the reset, under $AUTO_MIN_LOST_PCT %"; return 1
+  fi
+  n=$(auto_running)
+  if [ "$n" -ge "$AUTO_MAX" ]; then auto_note="no auto: $n/$AUTO_MAX auto chantiers running"; return 1; fi
+  if ls "$MAILBOXES/governor/"*-auto.md >/dev/null 2>&1; then auto_note="no auto: an auto mail is already waiting"; return 1; fi
+  local day; day=$(TZ=Europe/Paris date -d "$resets" +%F)
+  touch "$drive_dir/drive.last"
+  { printf 'from: auto\n\nNothing changed in the pipeline and the week is set to end with ~%s %% unused at the reset (%s UTC): start one auto chantier on `auto/%s` (governor.md § Drive, level 6 « Auto »).\n\n' \
+      "$lost" "${resets:0:16}" "$day"
+    printf 'Routines registry, last 5 runs (memory/log/routines.jsonl):\n'
+    tail -n 5 "$GUILDERY_HOME/memory/log/routines.jsonl" 2>/dev/null | sed 's/^/    /' | grep . || echo '    (none yet)'
+    printf '\n%s\n' "$drive_body"; } > "$MAILBOXES/governor/$(date -u +%Y%m%dT%H%M%S)-auto.md"
+  auto_note="auto mail sent (~$lost % lost at the reset, auto/$day)"
+}
+
 paris_hour=$(TZ=Europe/Paris date +%-H); slot=""
 for h in $DIGEST_HOURS; do [ "$paris_hour" -ge "$h" ] && slot="$(TZ=Europe/Paris date +%F)T$h"; done
 if [ -n "$slot" ] && [ "$(cat "$drive_dir/digest.last" 2>/dev/null)" != "$slot" ]; then
@@ -294,6 +327,7 @@ elif [ "$rc" = 0 ] && [ "$workers" -lt "$DRIVE_MAX_WORKERS" ] &&
      [ "$drive_hash" = "$(cat "$drive_dir/drive.hash" 2>/dev/null)" ] &&
      [ $(( $(date +%s) - last_drive )) -lt $(( 4 * 3600 )) ]; then
     drive_note="no drive wake: nothing changed since $(TZ=Europe/Paris date -d "@$last_drive" +%H:%M)"
+    auto_note=""; auto_wake || true; drive_note="$drive_note; $auto_note"
   else
     touch "$drive_dir/drive.last"; echo "$drive_hash" > "$drive_dir/drive.hash"
     { printf 'from: drive\n\nBudget is on pace and the pipeline has room: put work in flight (governor.md § Drive).\n\n'
