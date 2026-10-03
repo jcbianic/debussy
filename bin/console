@@ -488,6 +488,143 @@ def workers_cfg(live: dict | None = None) -> dict:
             "by": w.get("by"), "at": w.get("at")}
 
 
+# The machine's vital signs (État panel « Machine », AIOps signal `host`), read
+# from /proc, /sys and nvidia-smi without a dependency. Each measure carries a
+# level ok|warn|bad; a reading that fails is left out, never an error in the state.
+HOST_TTL, GPU_TTL = 10, 60   # s between two readings (nvidia-smi costs ~100 ms)
+HOST_LIMITS = {   # (warn, bad), None: no such level. To recalibrate after a week of use.
+    "cpu": (50, 80),         # CPU pressure: % of the time some task waits for a CPU (avg60)
+    "mem": (15, 5),          # RAM available, % of the total: below is worse
+    "swap": (80, None),      # swap used, %
+    "disk": (90, 95),        # disk used, % (df's: of what a user can fill)
+    "temp_cpu": (85, 95), "temp_gpu": (80, None), "temp_nvme": (70, None),   # °C
+}
+HOST_SENSORS = {"coretemp": ("temp_cpu", "Température CPU"), "nvme": ("temp_nvme", "Température NVMe"),
+                "acpitz": ("temp_acpi", "Température ACPI")}
+HOST_LEVELS = ("ok", "warn", "bad")
+_HOST = {"at": 0.0, "v": None}
+_GPU = {"at": 0.0, "v": None}
+
+
+def host_level(key: str, x: float) -> str:
+    warn, bad = HOST_LIMITS.get(key, (None, None))
+    hit = lambda t: t is not None and (x < t if key == "mem" else x >= t)   # noqa: E731
+    return "bad" if hit(bad) else "warn" if hit(warn) else "ok"
+
+
+def _dec(x: float, n: int = 1) -> str:
+    return f"{x:.{n}f}".replace(".", ",")
+
+
+def _psi(res: str, kind: str) -> float | None:
+    """avg60 of /proc/pressure/<res>'s `some` or `full` line (None: no PSI)."""
+    for line in read(Path("/proc/pressure") / res).splitlines():
+        if line.startswith(kind + " "):
+            return float(dict(f.split("=") for f in line.split()[1:])["avg60"])
+    return None
+
+
+def _host_cpu() -> list[dict]:
+    load, cores, p = float(read(Path("/proc/loadavg")).split()[0]), os.cpu_count() or 1, _psi("cpu", "some")
+    return [{"key": "cpu", "label": "CPU", "load": load, "cores": cores, "pressure": p,
+             "value": f"charge {_dec(load, 2)} / {cores} cœurs" + (f" · {p:.0f} % en attente" if p is not None else ""),
+             "short": f"CPU {p:.0f} % en attente" if p is not None else f"CPU charge {_dec(load, 2)} / {cores}",
+             "level": host_level("cpu", p) if p is not None else "ok"}]
+
+
+def _host_mem() -> list[dict]:
+    kb = {k: int(v.split()[0]) for k, _, v in (l.partition(":") for l in read(Path("/proc/meminfo")).splitlines()) if v}
+    gib = lambda k: kb[k] / 2**20   # noqa: E731
+    tot, av = gib("MemTotal"), gib("MemAvailable")
+    pct, p = av / tot * 100, _psi("memory", "full")
+    out = [{"key": "mem", "label": "RAM", "available_pct": round(pct, 1), "pressure": p,
+            "value": f"{_dec(tot - av)} / {tot:.0f} Gio · {_dec(av)} Gio disponibles ({pct:.0f} %)"
+                     + (f" · pression {_dec(p, 2)} %" if p is not None else ""),
+            "short": f"RAM {pct:.0f} % disponible", "level": host_level("mem", pct)}]
+    if kb.get("SwapTotal"):
+        st, used = gib("SwapTotal"), gib("SwapTotal") - gib("SwapFree")
+        out.append({"key": "swap", "label": "Swap", "used_pct": round(used / st * 100, 1),
+                    "value": f"{_dec(used)} / {_dec(st)} Gio ({used / st * 100:.0f} %)",
+                    "short": f"swap {used / st * 100:.0f} %", "level": host_level("swap", used / st * 100)})
+    return out
+
+
+def _host_disks() -> list[dict]:
+    out = []
+    for key, label, path in (("disk_root", "Disque /", "/"), ("disk_home", "Disque Guildery", HOME)):
+        try:
+            du = shutil.disk_usage(path)
+        except OSError:
+            continue
+        pct = -(-du.used * 100 // (du.used + du.free))   # df's Use%, rounded up like df; root-reserved blocks are not free to us
+        out.append({"key": key, "label": label, "path": str(path), "used_pct": pct,
+                    "value": f"{du.used / 2**30:.0f} / {du.total / 2**30:.0f} Gio · {_dec(du.free / 2**30)} Gio libres ({pct} %)",
+                    "short": f"d{label[1:]} {pct} %", "level": host_level("disk", pct)})
+    return out
+
+
+def _host_temps() -> list[dict]:
+    hot = {}
+    for d in sorted(Path("/sys/class/hwmon").glob("hwmon*")):
+        name = read(d / "name").strip()
+        if name not in HOST_SENSORS:
+            continue
+        for t in d.glob("temp*_input"):
+            try:
+                hot[name] = max(hot.get(name, -273.0), int(read(t).strip()) / 1000)
+            except ValueError:
+                pass
+    out = []
+    for name, (key, label) in HOST_SENSORS.items():
+        if name in hot:
+            c = hot[name]
+            out.append({"key": key, "label": label, "celsius": round(c, 1), "value": f"{c:.0f} °C",
+                        "short": f"{label} {c:.0f} °C", "level": host_level(key, c)})
+    return out
+
+
+def _host_gpu() -> list[dict]:
+    """nvidia-smi's first GPU, read at most once a minute; nothing without it."""
+    if time.time() - _GPU["at"] >= GPU_TTL:
+        v = None
+        if shutil.which("nvidia-smi"):
+            try:
+                r = subprocess.run(["nvidia-smi", "--query-gpu=temperature.gpu,utilization.gpu,memory.used,memory.total",
+                                    "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=2)
+                if r.returncode == 0:
+                    c, u, mu, mt = (float(x) for x in r.stdout.splitlines()[0].split(","))
+                    v = {"key": "temp_gpu", "label": "GPU", "celsius": c, "util_pct": u, "mem_used_mib": mu, "mem_total_mib": mt,
+                         "value": f"{c:.0f} °C · {u:.0f} % · {_dec(mu / 1024)} / {mt / 1024:.0f} Gio",
+                         "short": f"GPU {c:.0f} °C", "level": host_level("temp_gpu", c)}
+            except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+                v = None
+        _GPU.update(at=time.time(), v=v)
+    return [_GPU["v"]] if _GPU["v"] else []
+
+
+def host() -> dict:
+    """The measures, the worst level and which measure it is (cached HOST_TTL s)."""
+    if _HOST["v"] and time.time() - _HOST["at"] < HOST_TTL:
+        return _HOST["v"]
+    ms = []
+    for reader in (_host_cpu, _host_mem, _host_disks, _host_temps, _host_gpu):
+        try:
+            ms += reader()
+        except Exception:   # a reading that fails is left out
+            pass
+    worst = max(ms, key=lambda m: HOST_LEVELS.index(m["level"]), default=None)
+    v = {"at": now_iso(), "level": worst["level"] if worst else "ok", "worst": worst and worst["key"], "measures": ms}
+    _HOST.update(at=time.time(), v=v)
+    return v
+
+
+def host_signal() -> dict:
+    h = host()
+    worst = next((m for m in h["measures"] if m["key"] == h["worst"]), None)
+    return {"label": "Machine", "value": worst["short"] if worst else "?", "level": h["level"],
+            "detail": " · ".join(f'{m["label"]} {m["value"]}' for m in h["measures"])}
+
+
 def roster() -> list[dict]:
     try:
         return json.loads(read(HOME / "departments/roster.json"))["departments"]
@@ -574,6 +711,7 @@ def signals(rels, sess, evs, asks, stks, q, board) -> dict:
                                      (sum(i["stage"] == "building" for i in board), "en cours")) if n) or "rien en attente",
                                  "level": lvl(0, any(i["stage"] == "dropped" and i["age_h"] > 24 for i in board)),
                                  "detail": " ".join(i["id"] for i in board if i["stage"] in ("dropped", "building"))},
+        "host": host_signal,
     }
     out = {}
     for d in roster():
@@ -1899,6 +2037,7 @@ def build_state() -> dict:
         "build_off": {"on": NO_BUILD.exists(), "text": read(NO_BUILD).strip()[:300]},
         "budget": budget(), "quota": q, "max_workers": live["DRIVE_MAX_WORKERS"], "weekly_hard_pct": live["WEEKLY_HARD_PCT"],
         "workers_cfg": workers_cfg(live),
+        "host": host(),   # the machine's vital signs (État › Machine)
         "running": running, "sessions": [s for s in sess if s["status"] != "running"][:40],
         "ledger": ledger(sess),
         "cost_today": round(sum(s.get("cost_usd") or 0 for s in sess

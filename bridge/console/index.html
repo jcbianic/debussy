@@ -135,7 +135,8 @@ nav.tabs button:focus-visible{outline-offset:-4px;border-radius:var(--r2)}
 .sp-h{margin:14px 0 6px;font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .sp-row{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}
 .sp-row:last-child{border-bottom:0}.sp-row>span{color:var(--muted)}.sp-row b{font-weight:600;display:inline-flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
-.sp-row b.ok{color:var(--ok)}.sp-row b.bad{color:var(--bad)}.sp-row b.busy{color:var(--accent)}.sp-row b.wait,.sp-row b.stale{color:var(--warn)}
+.sp-row b.ok{color:var(--ok)}.sp-row b.bad{color:var(--bad)}.sp-row b.busy{color:var(--accent)}.sp-row b.wait,.sp-row b.stale,.sp-row b.warn{color:var(--warn)}
+.summary .head .dot.warn{color:var(--warn)}
 .sp-note{font-size:12px;color:var(--muted);margin-top:6px}
 .meters{display:grid;gap:8px;padding:6px 0 2px}
 .meter{display:grid;grid-template-columns:4.6em minmax(0,1fr) 3.2em;align-items:center;gap:7px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;line-height:1.2}
@@ -614,7 +615,7 @@ function markChatSeen() { try { localStorage.setItem("chatSeen", new Date().toIS
 // ------------------------------------------------------------- header
 
 // One row: brand · tabs · a status summary that opens « État » (governor,
-// workers, cost, connection, quota, budget) · the kill switch as a power
+// workers, cost, connection, quota, machine, budget) · the kill switch as a power
 // switch. Narrower screens put the tabs on a second row; on a phone that row is
 // all that stays on screen (sticky header, negative top = the first row).
 let stateOpen = false;
@@ -662,15 +663,15 @@ const ring = (label, pct, title, {mark, text, sub, cls} = {}) => `<span class="r
   <span class="rv"><b>${text != null ? esc(text) : pct == null ? "?" : Math.round(pct) + " %"}</b>${sub ? `<i>${esc(sub)}</i>` : ""}</span><small>${label}</small></span>`;
 
 function renderBar() {
-  const {w, f, allowed, wTitle, fTitle} = quota(), g = gov(), paused = S.paused.on;
+  const {w, f, allowed, wTitle, fTitle} = quota(), g = gov(), paused = S.paused.on, hb = hostBad();
   const head = paused ? {cls: "bad", icon: ico("pause"), long: "En pause", short: "En pause"}
     : !live ? {cls: "stale", icon: ico("offline"), long: "Hors ligne", short: "Hors ligne"}
-    : {cls: g.cls, icon: `<span class="dot ${g.pulse ? "live" : ""}"></span>`, long: g.long, short: g.short};
+    : {cls: g.cls, icon: `<span class="dot ${g.pulse ? "live" : ""} ${hb.length ? "warn" : ""}"></span>`, long: g.long, short: g.short};
   const hdr = document.querySelector("header");
   hdr.classList.toggle("paused", paused);
   morph(document.getElementById("bar"), `<span class="brand"><img src="/logo.png" alt="" onerror="this.remove()"><span class="bn">Guildery</span></span>
     <span class="cluster">
-      <button class="summary" aria-expanded="${stateOpen}" onclick="stateOpen=!stateOpen;render()" title="État, quota et consigne de budget">
+      <button class="summary" aria-expanded="${stateOpen}" onclick="stateOpen=!stateOpen;render()" title="État, quota, machine et consigne de budget${hb.length ? " · machine : " + esc(hb.map(m => m.short).join(", ")) : ""}">
         <span class="head ${head.cls}">${head.icon}<span class="hide-m">${head.long}</span><span class="show-m">${head.short}</span></span>
         <span class="sep"></span>
         <span class="rings">${ring("semaine", w.utilization, wTitle, {mark: allowed, sub: left(w.resets_at)})}${ring("5 h", f.utilization, fTitle, {sub: left(f.resets_at)})}${ring("chantiers", S.max_workers ? workers() / S.max_workers * 100 : null, "chantiers en cours / plafond", {text: `${workers()}/${S.max_workers ?? "?"}`, cls: "occ"})}</span>
@@ -697,6 +698,12 @@ function renderBar() {
     if (tabs.scrollLeft > l) tabs.scrollLeft = l; else if (tabs.scrollLeft < r) tabs.scrollLeft = r;
   }
 }
+// The machine's vital signs (bin/console host()): a bad one turns the summary's dot to warn.
+const hostBad = () => ((S.host || {}).measures || []).filter(m => m.level === "bad");
+const hostRows = () => { const h = S.host || {}, ms = h.measures || [];
+  return `${ms.map(m => `<div class="sp-row"><span>${esc(m.label)}</span><b class="${esc(m.level)}">${esc(m.value)}</b></div>`).join("")
+    || `<div class="sp-row"><span class="small muted">aucune mesure lisible</span></div>`}
+    <div class="sp-note">${h.at ? `lu ${dayhm(h.at)}` : "jamais lu"}</div>`; };
 function statePanel() {
   if (!stateOpen) return "";
   const {w, f, allowed, wTitle, fTitle} = quota(), g = gov(), paused = S.paused.on;
@@ -714,6 +721,8 @@ function statePanel() {
     <div class="sp-note">${allowed != null ? `Permis à ce stade de la semaine : ${allowed} % (repère sur la jauge). ` : ""}${w.resets_at ? `Semaine remise à zéro ${dayhm(w.resets_at)}${left(w.resets_at) ? ` (dans ${left(w.resets_at)})` : ""}. ` : ""}${f.resets_at ? `Fenêtre de 5 h remise à zéro ${dayhm(f.resets_at)}${left(f.resets_at) ? ` (dans ${left(f.resets_at)})` : ""}.` : w.resets_at ? "Fenêtre de 5 h pas encore entamée." : ""}</div>
     <div class="sp-row"><span class="small muted">${S.quota && S.quota.fetched_at ? `lu ${dayhm(S.quota.fetched_at * 1000)}` : "jamais lu"}</span><b>
       <button class="small" title="Relire le quota maintenant, sans attendre le cache (changement de compte, fenêtre remise à zéro)" ${busy.quota ? "disabled" : ""} onclick="send('quota','/api/quota/refresh',{})">${ico("refresh")} ${busy.quota ? "Lecture…" : "Actualiser"}</button></b></div>
+    <div class="sp-h">Machine</div>
+    ${hostRows()}
     <div class="sp-h">Consigne de budget</div>
     ${BUDGET_KEYS.map(k => { const l = budgetLevel(k);
       return `<div class="sp-row"><span>${BLV[k]}</span><b>${l ? `${esc(budgetTitle(k, l.mode))} jusqu'à ${dayhm(l.until_local)}` : "normal"}</b></div>`; }).join("")}
