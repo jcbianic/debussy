@@ -139,6 +139,7 @@ cmd_spawn() {
   local here; here=$(dirname "$(readlink -f "$0")")
   # Policy for this kind of session fills what the command line left out.
   local pol advisor="" plan="" smol="" plan_yolo="" plan_yolo_into=""
+  local explicit_role=$model_role
   pol=$(policy "$role")
   : "${model_role:=$(jq -r '.model // empty' <<<"$pol")}"
   : "${effort:=$(jq -r '.effort // empty' <<<"$pol")}"
@@ -169,10 +170,19 @@ cmd_spawn() {
     fi
   fi
   : "${cwd:=$GUILDERY_HOME}" "${model_role:=default}" "${budget:=$SESSION_BUDGET_USD}"
-  # A resumed session goes on with its model: no new plan.
+  # A resumed session goes on with its model: no new plan. omp plans with the
+  # session's --model (it ignores --plan under --plan-yolo, measured on omp
+  # 18.4.12): the session starts on the plan role and hands off to
+  # plan_yolo_into; model_role records the role that executes. An explicit
+  # --model runs the whole session on that model, no plan phase.
   [ -z "$resume" ] || plan_yolo=""
-  local model_var="MODEL_$model_role" model
-  model=${!model_var:?unknown model role: $model_role}
+  local start_role=$model_role
+  if [ -n "$plan_yolo" ]; then
+    if [ -n "$explicit_role" ] || [ -z "$plan" ]; then plan_yolo=""
+    else plan_yolo_into=${plan_yolo_into:-$model_role}; start_role=$plan; model_role=$plan_yolo_into; fi
+  fi
+  local model_var="MODEL_$start_role" model
+  model=${!model_var:?unknown model role: $start_role}
 
   local id; id=$(cat /proc/sys/kernel/random/uuid)
   local prompt="$SESSIONS/$id.prompt.md"
