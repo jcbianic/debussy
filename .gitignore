@@ -8,6 +8,7 @@ bridge/outbox/*
 operating/PAUSE
 operating/DISCORD_OFF
 operating/budget.json
+operating/workers.json
 operating/ledger/*.jsonl
 runtime/
 __pycache__/

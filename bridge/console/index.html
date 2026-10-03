@@ -695,7 +695,7 @@ function statePanel() {
     <div class="sp-row"><span>Gouverneur</span><b class="${g.cls}">${g.pulse ? `<span class="dot live"></span>` : ""}${g.long}
       ${g.wake ? `<button class="small" title="Réveiller le gouverneur maintenant : il fait un tour de drive" onclick="wakeGov()">${ico("alarm")} Réveiller</button>` : ""}</b></div>
     <div class="sp-row"><span>Chantiers</span><b>${workers()}/${esc(S.max_workers)}
-      <button class="small" title="chantiers en cours, plafond du drive" onclick="stateOpen=false;go('factory')">voir l'Usine</button></b></div>
+      <button class="small" title="chantiers en cours ; leur nombre, le modèle, l'effort et le budget des builders : Usine › Réglages des chantiers" onclick="stateOpen=false;go('factory');const el=document.getElementById('workers-cfg');el&&el.scrollIntoView({block:'start'})">régler</button></b></div>
     <div class="sp-row"><span>Coût aujourd'hui</span><b>${usd(S.cost_today)}</b></div>
     <div class="sp-row"><span>Connexion</span><b class="${live ? "" : "stale"}">${live ? "en direct" : "hors ligne"} · ${hm(S.now)}</b></div>
     <div class="sp-h">Quota</div>

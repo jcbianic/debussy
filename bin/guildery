@@ -12,12 +12,23 @@ mkdir -p "$SESSIONS" "$LOGS" "$MAILBOXES" "$TELL"
 
 # Model policy per kind of session (operating/model-policy.json, Director
 # 2026-10-02): the entry whose key is the role or its '<key>-' prefix (longest
-# wins) gives model, effort, advisor, plan and smol. {} when none.
+# wins) gives model, effort, advisor, plan and smol. {} when none. Builders
+# (build, build-*): the console's model and effort (guildery.conf BUILD_MODEL,
+# BUILD_EFFORT, from operating/workers.json) over it; the plan phase stays and
+# hands off to that same model.
 POLICY="$GUILDERY_HOME/operating/model-policy.json"
+is_build() { [[ $1 == build || $1 == build-* ]]; }
 policy() { # role → JSON object
-  [ -f "$POLICY" ] || { echo '{}'; return; }
-  jq -c --arg r "$1" '[to_entries[] | select(.key | startswith("_") | not) | .key as $k
-      | select($r == $k or ($r | startswith($k + "-")))] | sort_by(.key | length) | (last // {value: {}}).value' "$POLICY"
+  local p='{}'
+  if [ -f "$POLICY" ]; then
+    p=$(jq -c --arg r "$1" '[to_entries[] | select(.key | startswith("_") | not) | .key as $k
+      | select($r == $k or ($r | startswith($k + "-")))] | sort_by(.key | length) | (last // {value: {}}).value' "$POLICY")
+  fi
+  if is_build "$1"; then
+    p=$(jq -c --arg m "$BUILD_MODEL" --arg e "$BUILD_EFFORT" \
+      '. + {model: $m, effort: $e} + (if .plan_yolo then {plan_yolo_into: $m} else {} end)' <<<"$p")
+  fi
+  printf '%s\n' "$p"
 }
 model_id() { # AIR role → omp model id
   local v="MODEL_$1"; printf '%s' "${!v:?unknown model role: $1}"
@@ -32,8 +43,10 @@ guildery spawn <role> [opts] -- <prompt…>
     --effort low|medium|high|xhigh|max thinking level (default: the policy's, else omp's)
     --cwd DIR                          working dir (default: guildery home)
     --prompt-file FILE                 read prompt from FILE instead of args
-    --budget USD                       per-session cap (default: conf; a resume
-                                       keeps the previous run's)
+    --budget USD                       per-session cap (default: conf, builders
+                                       BUILD_HARD_USD, empty: none; a resume keeps
+                                       the previous run's, a builder's takes the
+                                       current setting)
     --force                            spawn even when ahead of weekly pace
     --resume ID                        continue session ID's omp session in place
                                        (its cwd, model and scope unless given);
@@ -116,7 +129,7 @@ cmd_ps() {
 
 cmd_spawn() {
   local role=${1:?role required}; shift
-  local model_role="" cwd="" pfile="" budget="" force="" resume="" thread="" effort=""
+  local model_role="" cwd="" pfile="" budget="" force="" resume="" thread="" effort="" alert=""
   local rel="" dept=""
   local -a items=()
   while [ $# -gt 0 ]; do
@@ -156,8 +169,8 @@ cmd_spawn() {
   local osession="" otranscript="" carry=""
   if [ -n "$resume" ]; then
     local prev="$SESSIONS/$resume.json"
-    : "${cwd:=$(jq -r .cwd "$prev")}" "${model_role:=$(jq -r .model_role "$prev")}" \
-      "${budget:=$(jq -r '.budget_usd // empty' "$prev")}"
+    : "${cwd:=$(jq -r .cwd "$prev")}" "${model_role:=$(jq -r .model_role "$prev")}"
+    is_build "$role" || : "${budget:=$(jq -r '.budget_usd // empty' "$prev")}"
     osession=$(jq -r '.session // empty' "$prev"); otranscript=$(jq -r '.transcript // empty' "$prev")
     if [ -n "$osession" ]; then
       local busy; busy=$(running_on "$osession")
@@ -169,7 +182,11 @@ cmd_spawn() {
         "You continue Claude Code session \(.id) (role \(.role)), which omp cannot resume. Its full transcript is \(if $tr == "" then "gone" else $tr end); its last result:\n\n\(.result // "(none)")\n\n---\n"' "$prev")
     fi
   fi
-  : "${cwd:=$GUILDERY_HOME}" "${model_role:=default}" "${budget:=$SESSION_BUDGET_USD}"
+  : "${cwd:=$GUILDERY_HOME}" "${model_role:=default}"
+  # A builder is stopped past BUILD_HARD_USD only (empty: never) and alerts the
+  # governor past BUILD_ALERT_USD (cmd__watch); the others stop at their budget.
+  if is_build "$role"; then alert=$BUILD_ALERT_USD; [ -n "$budget" ] || budget=$BUILD_HARD_USD
+  else : "${budget:=$SESSION_BUDGET_USD}"; fi
   # A resumed session goes on with its model: no new plan. omp plans with the
   # session's --model (it ignores --plan under --plan-yolo, measured on omp
   # 18.4.12): the session starts on the plan role and hands off to
@@ -221,11 +238,12 @@ cmd_spawn() {
   jq -n --arg id "$id" --arg role "$role" --arg model "$model" --arg mr "$model_role" \
         --arg cwd "$cwd" --arg title "$title" --arg t "$(now)" \
         --arg from "$resume" --arg thread "$thread" --arg effort "$effort" --argjson scope "$scope" \
-        --arg os "$osession" --arg otr "$otranscript" --argjson worker "$worker" --argjson budget "$budget" \
-        --arg release "$release" --arg plan "$plan" --arg smol "$smol" --argjson advisor "${advisor:-0}" \
+        --arg os "$osession" --arg otr "$otranscript" --argjson worker "$worker" --arg budget "$budget" \
+        --arg alert "$alert" --arg release "$release" --arg plan "$plan" --arg smol "$smol" --argjson advisor "${advisor:-0}" \
         --argjson plan_yolo "${plan_yolo:-0}" \
     '{id:$id, role:$role, agent:"omp", model:$model, model_role:$mr, cwd:$cwd,
-      title:$title, scope:$scope, worker:$worker, budget_usd:$budget, status:"running", started_at:$t, pid:null,
+      title:$title, scope:$scope, worker:$worker, budget_usd:(if $budget == "" then null else ($budget | tonumber) end),
+      status:"running", started_at:$t, pid:null,
       session:(if $os == "" then null else $os end), transcript:(if $otr == "" then null else $otr end)}
      + (if $from == "" then {} else {resumed_from:$from} end)
      + (if $thread == "" then {} else {thread:$thread} end)
@@ -233,6 +251,7 @@ cmd_spawn() {
      + (if $release == "" then {} else {release:$release} end)
      + (if $plan == "" then {} else {plan_role:$plan} end)
      + (if $smol == "" then {} else {smol_role:$smol} end)
+     + (if $alert == "" then {} else {alert_usd:($alert | tonumber)} end)
      + (if $advisor == 1 then {advisor:true} else {} end)
      + (if $plan_yolo == 1 then {plan_yolo:true} else {} end)' > "$SESSIONS/$id.json"
 
@@ -290,22 +309,45 @@ run_summary() { # events file
 }
 
 cmd__watch() { # internal: id pid, run next to omp by the runner
-  local id=$1 pid=$2 budget cost
-  budget=$(jq -r '.budget_usd // empty' "$SESSIONS/$id.json")
+  local id=$1 pid=$2 f="$SESSIONS/$1.json" budget alert cost
+  budget=$(jq -r '.budget_usd // empty' "$f")
+  # A builder's alert (alert_usd) is told once; the run goes on.
+  alert=$(jq -r 'if .budget_alert then empty else (.alert_usd // empty) end' "$f")
   while kill -0 "$pid" 2>/dev/null; do
     learn_session "$id"
-    if [ -n "$budget" ]; then
+    if [ -n "$budget$alert" ]; then
       cost=$(run_summary "$LOGS/$id.jsonl" | jq -r .cost)
-      if jq -n -e --argjson c "$cost" --argjson b "$budget" '$c > $b' >/dev/null; then
+      if [ -n "$budget" ] && jq -n -e --argjson c "$cost" --argjson b "$budget" '$c > $b' >/dev/null; then
         update "$id" --argjson c "$cost" '.budget_exceeded = $c'
         kill -TERM "$pid" 2>/dev/null || true
         return 0
       fi
+      if [ -n "$alert" ] && jq -n -e --argjson c "$cost" --argjson a "$alert" '$c > $a' >/dev/null; then
+        update "$id" --argjson c "$cost" '.budget_alert = $c'
+        alert_governor "$id" "$cost" || true   # the watcher keeps guarding the run
+        alert=""
+      fi
     fi
     # Every second until omp's session is known (the console matches the live
     # process by it), then every 10 s.
-    if [ -n "$(jq -r '.transcript // empty' "$SESSIONS/$id.json")" ]; then sleep 10; else sleep 1; fi
+    if [ -n "$(jq -r '.transcript // empty' "$f")" ]; then sleep 10; else sleep 1; fi
   done
+}
+
+# A builder past its alert: one mail to the governor, who decides; the run goes
+# on until it ends or reaches its safety stop (budget_usd), if any.
+alert_governor() { # id cost
+  local box="$MAILBOXES/governor" name
+  name="$(date -u +%Y%m%dT%H%M%S)-budget-alert-${1:0:8}.md"
+  mkdir -p "$box"
+  jq -r --argjson c "$2" --arg at "$(now)" '
+    def usd: . * 100 | round / 100 | tostring | . + " $";
+    "---\nfrom: budget\nat: \($at)\n---\n"
+    + "\(.role) (session \(.id[0:8])\((.scope.items // []) | if . == [] then "" else ", " + join(", ") end))"
+    + " a passé \(.alert_usd | usd), à \($c | usd) ; continue sauf si tu le stoppes (`bin/guildery stop \(.id[0:8])`)."
+    + (if .budget_usd then " Arrêt de sécurité à \(.budget_usd | usd)." else " Aucun arrêt de sécurité." end)' \
+    "$SESSIONS/$1.json" > "$box/.$name.part"
+  mv "$box/.$name.part" "$box/$name"
 }
 
 cmd__finish() { # internal: called by the runner when omp exits

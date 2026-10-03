@@ -86,7 +86,7 @@ function sessionCard(h) {
   const quiet = h.headless && h.quiet;
   const tr = transcripts[h.session_id];
   return `<div class="panel" data-key="s-${esc(h.pid)}" style="padding:.7rem;margin-bottom:.6rem">
-    <div><b>${esc(h.role || h.title || "session interactive")}</b>${selfWork(h) ? ` <span class="chip vio" title="la Guildery travaille sur elle-même">auto-amélioration</span>` : ""}
+    <div><b>${esc(h.role || h.title || "session interactive")}</b>${selfWork(h) ? ` <span class="chip vio" title="la Guildery travaille sur elle-même">auto-amélioration</span>` : ""}${rec ? alertChip(rec) : ""}
       ${h.busy ? `<span class="chip acc" title="le modèle travaille : sa dernière étape n'est pas une réponse"><span class="dot live"></span>au travail</span>`
         : h.headless ? "" : `<span class="chip" title="a répondu, attend son utilisateur"><span class="dot"></span>en attente</span>`}
       ${h.governed ? "" : `<span class="chip warn" title="lancée hors de bin/guildery : ni budget ni registre">hors gouvernance</span>`}
@@ -133,8 +133,11 @@ function sendSessionMsg(id) {
 // A running record: its card, or a line while its process is not seen yet.
 function liveSession(s) {
   const h = hostOf(s.id);
-  return h ? sessionCard(h) : `<div class="small"><span class="chip acc"><span class="dot live"></span>${esc(s.role)}</span> démarre… ${dur(s.started_at)}${ownerLine(s.scope, s.role, s.thread)}${sessionMsg(s)}</div>`;
+  return h ? sessionCard(h) : `<div class="small"><span class="chip acc"><span class="dot live"></span>${esc(s.role)}</span>${alertChip(s)} démarre… ${dur(s.started_at)}${ownerLine(s.scope, s.role, s.thread)}${sessionMsg(s)}</div>`;
 }
+// A builder past its budget alert (bin/guildery's watcher): it goes on, the
+// governor was told; only the safety stop (budget_usd), if any, ends it.
+const alertChip = rec => rec.budget_alert == null ? "" : ` <span class="chip warn" title="a passé l'alerte de ${usd(rec.alert_usd)} (${usd(rec.budget_alert)} au relevé) : il continue, le gouverneur est prévenu${rec.budget_usd ? ` ; arrêt de sécurité à ${usd(rec.budget_usd)}` : ""}">⚠ au-delà de l'alerte</span>`;
 function transcriptBlock(id) {
   if (!opened["tr-" + id]) return "";
   const tr = transcripts[id];
@@ -245,6 +248,37 @@ function queuePanel() {
       <table class="list">${b.items.map(m => `<tr><td class="small muted">${hm(m.at)}</td><td class="small">${esc(m.text)}</td></tr>`).join("")}</table>`).join("");
 }
 
+// Réglages des chantiers (bin/console /api/workers → operating/workers.json,
+// read by guildery.conf): the drive's cap and the builders' model, effort,
+// budget alert and safety stop, for the next chantiers.
+const WK = ["max_workers", "model", "effort", "alert_usd", "hard_usd"];
+function workersPanel() {
+  const w = S.workers_cfg;
+  if (!w) return "";
+  const b = w.build || {}, cur = {max_workers: w.max_workers, model: b.model, effort: b.effort, alert_usd: b.alert_usd, hard_usd: b.hard_usd};
+  for (const k of WK) if (drafts["wk-" + k] == null) drafts["wk-" + k] = cur[k] == null ? "" : String(cur[k]);
+  const sel = (k, opts) => `<select data-draft="wk-${k}">${opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("")}</select>`;
+  const burn = String(S.max_workers) !== String(w.max_workers);
+  return `<section class="panel budget" id="workers-cfg"><h2 class="sec">Réglages des chantiers</h2>
+    <div class="row">
+      <label>Chantiers en parallèle<input type="number" min="1" max="12" step="1" data-draft="wk-max_workers" style="width:6rem"></label>
+      <label>Modèle des builders${sel("model", Object.entries(S.models || {}))}</label>
+      <label>Effort${sel("effort", (S.efforts || []).map(e => [e, e]))}</label>
+      <label>Alerte budget ($)<input type="number" min="0" step="any" data-draft="wk-alert_usd" style="width:6rem"></label>
+      <label>Arrêt de sécurité ($)<input type="number" min="0" step="any" data-draft="wk-hard_usd" placeholder="jamais" style="width:7rem"></label>
+      <button class="primary" ${busy.workers ? "disabled" : ""} onclick="sendWorkers()">Appliquer</button>
+    </div>
+    <p class="small muted" style="margin-bottom:0">S'applique aux prochains chantiers. Un builder planifie puis exécute avec ce modèle ;
+      au-delà de l'alerte il continue et le gouverneur est prévenu, l'arrêt de sécurité le coupe (vide : jamais).
+      ${burn ? `Une consigne « Tout consommer » fixe ${esc(S.max_workers)} chantiers jusqu'à son échéance.` : ""}
+      ${w.at ? `Réglé ${dayhm(w.at)}.` : "Réglages par défaut (guildery.conf)."}</p>
+  </section>`;
+}
+function sendWorkers() {
+  const body = Object.fromEntries(WK.map(k => [k, String(drafts["wk-" + k] ?? "").trim()]));
+  send("workers", "/api/workers", body, r => { S.workers_cfg = r.workers; WK.forEach(k => delete drafts["wk-" + k]); });
+}
+
 function renderFactory() {
   const f = S.factory || {}, host = f.host || [];
   const workers = host.filter(h => h.worker);
@@ -262,7 +296,7 @@ function renderFactory() {
   if (n("governor")) why.push(["acc", `${n("governor")} élément${n("governor") > 1 ? "s" : ""} attendent le gouverneur (rebase, revue, corrections, ton retour).`]);
   if (n("director")) why.push(["warn", `${n("director")} élément${n("director") > 1 ? "s" : ""} attendent ta décision.`]);
   if (nb(i => i.who === "director")) why.push(["warn", `${nb(i => i.who === "director")} amélioration${nb(i => i.who === "director") > 1 ? "s" : ""} de la Guildery attendent ton Go ou ton commit (Auto-amélioration).`]);
-  return `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Pourquoi ça n'avance pas</h2>
+  return workersPanel() + `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Pourquoi ça n'avance pas</h2>
       ${why.length ? `<ul>${why.map(([c, s]) => `<li><span class="chip ${c}">●</span> ${esc(s)}</li>`).join("")}</ul>` : `<div class="empty">Rien ne bloque.</div>`}</section>
     <div class="grid2"><div>
       <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Chantiers (${workers.length}/${esc(S.max_workers)})</h2>

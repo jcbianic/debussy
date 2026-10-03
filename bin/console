@@ -71,7 +71,7 @@ def conf(*names: str) -> dict:
 
 
 C = conf("INKLYNE_REPO", "INKLYNE_DIR", "RELEASE_BRANCH", "STACK_BIND", "STACK_HOST", "STACK_PORTAL_PORT",
-         "CONSOLE_BIND", "CONSOLE_PORT", "DRIVE_MAX_WORKERS", "WEEKLY_HARD_PCT", "PR_MAX_TOTAL_LOC",
+         "CONSOLE_BIND", "CONSOLE_PORT", "WEEKLY_HARD_PCT", "PR_MAX_TOTAL_LOC",
          "MODEL_scout", "MODEL_default", "MODEL_slow", "CONTEXT_WARN_PCT", "DISCORD_OFF_FILE")
 REPO = C["INKLYNE_REPO"]
 RUNTIME = HOME / "runtime"
@@ -87,6 +87,7 @@ TELL = RUNTIME / "tell"   # the Director's messages to a running session (bin/gu
 PAUSE = HOME / "operating/PAUSE"
 DISCORD_OFF = Path(C["DISCORD_OFF_FILE"])   # nothing posted to Discord while it exists (bin/notify, bin/tick)
 BUDGET = HOME / "operating/budget.json"   # read by guildery.conf: the same numbers for every script
+WORKERS = HOME / "operating/workers.json"   # read by guildery.conf: the chantiers' cap, the builders' profile and budget
 LOG = HOME / "memory/log"
 PAGE = HOME / "bridge/console/index.html"
 AUTH_FILE = RUNTIME / "console.auth"   # {user, salt, hash, secret}: bin/console passwd
@@ -390,7 +391,7 @@ def sessions() -> list[dict]:
         rows.append({k: s.get(k) for k in ("id", "role", "status", "model", "model_id", "cost_usd", "turns",
                                            "started_at", "ended_at", "cwd", "resumed_from", "thread",
                                            "context_tokens", "context_window", "effort", "title",
-                                           "agent", "session", "transcript", "budget_usd")}
+                                           "agent", "session", "transcript", "budget_usd", "alert_usd", "budget_alert")}
                     | {"result": (s.get("result") or "")[:700], "scope": scope_of(s), "worker": bool(s.get("worker")),
                        "queued": queued.get(key, 0) if key else 0})
     rows.sort(key=lambda s: s.get("started_at") or "", reverse=True)
@@ -461,6 +462,25 @@ def budget() -> dict | None:
 def budget_mode(level: str) -> str:
     lv = (budget() or {}).get(level)
     return lv["mode"] if lv and lv["active"] else "normal"
+
+
+WORKERS_CONF = ("WORKERS_MAX", "BUILD_MODEL", "BUILD_EFFORT", "BUILD_ALERT_USD", "BUILD_HARD_USD")
+
+
+def workers_cfg(live: dict | None = None) -> dict:
+    """The settings in force for the chantiers (operating/workers.json over
+    guildery.conf's defaults): the drive's cap without a budget instruction's,
+    the builders' model, effort, alert and safety stop (None: never)."""
+    try:
+        w = json.loads(read(WORKERS))
+    except ValueError:
+        w = {}
+    num = lambda s: float(s) if s else None   # noqa: E731
+    live = live or conf(*WORKERS_CONF)
+    return {"max_workers": int(live["WORKERS_MAX"] or 0),
+            "build": {"model": live["BUILD_MODEL"], "effort": live["BUILD_EFFORT"],
+                      "alert_usd": num(live["BUILD_ALERT_USD"]), "hard_usd": num(live["BUILD_HARD_USD"])},
+            "by": w.get("by"), "at": w.get("at")}
 
 
 def roster() -> list[dict]:
@@ -1859,7 +1879,7 @@ def build_state() -> dict:
     pending_mail = len(list(MAIL.glob("*.md"))) if MAIL.is_dir() else 0
     ev, stks, q = events(), stacks(), quota()
     board = improvements(msgs, sess)
-    live = conf("DRIVE_MAX_WORKERS", "WEEKLY_HARD_PCT")   # the budget instruction can change them
+    live = conf("DRIVE_MAX_WORKERS", "WEEKLY_HARD_PCT", *WORKERS_CONF)   # the budget instruction and the Usine's settings change them
     index = thread_index(msgs, sess)
     recent = {t["id"] for t in index[:40]}
     for t in index:
@@ -1869,6 +1889,7 @@ def build_state() -> dict:
         "paused": {"on": PAUSE.exists(), "text": read(PAUSE).strip()[:300]},
         "discord_off": {"on": DISCORD_OFF.exists(), "text": read(DISCORD_OFF).strip()[:300]},
         "budget": budget(), "quota": q, "max_workers": live["DRIVE_MAX_WORKERS"], "weekly_hard_pct": live["WEEKLY_HARD_PCT"],
+        "workers_cfg": workers_cfg(live),
         "running": running, "sessions": [s for s in sess if s["status"] != "running"][:40],
         "ledger": ledger(sess),
         "cost_today": round(sum(s.get("cost_usd") or 0 for s in sess
@@ -2395,7 +2416,7 @@ def act(path: str, d: dict) -> dict:
             body = "**Budget : retour au rythme normal** (guildery.conf), semaine et fenêtre de 5 h."
         week = doc.get("week", {}).get("mode", "normal")
         if burn and week != "frugal":
-            body += (f"\n\nDrive à chaque battement, jusqu'à {doc.get('max_workers', C['DRIVE_MAX_WORKERS'])} chantiers"
+            body += (f"\n\nDrive à chaque battement, jusqu'à {doc.get('max_workers', workers_cfg()['max_workers'])} chantiers"
                      + ("" if week == "burn" else ", tant que la semaine reste dans le rythme") + "."
                      " Mets du travail en route dès maintenant (governor.md § Drive) et dis-moi ce que tu lances.")
         elif week == "frugal":
@@ -2404,6 +2425,31 @@ def act(path: str, d: dict) -> dict:
             body += f"\n\nNote : {note}"
         write_inbox({"budget": " ".join(f"{k}={doc.get(k, {}).get('mode', 'normal')}" for k in BUDGET_LEVELS)}, body)
         return {"budget": budget()}
+
+    if path == "/api/workers":
+        # The chantiers' cap and the builders' model, effort, alert and safety
+        # stop (Usine): like the budget, a control the loop reads (guildery.conf),
+        # written directly; it applies to the next chantiers.
+        amount = lambda v: str(v if v is not None else "").strip()   # noqa: E731
+        n, alert, hard = amount(d.get("max_workers")), amount(d.get("alert_usd")), amount(d.get("hard_usd"))
+        if not n.isdigit() or not 1 <= int(n) <= 12:
+            raise ValueError("de 1 à 12 chantiers")
+        if d.get("model") not in MODELS or d.get("effort") not in EFFORTS:
+            raise ValueError("modèle ou effort inconnu")
+        if not re.fullmatch(r"\d+(\.\d+)?", alert) or float(alert) <= 0:
+            raise ValueError("alerte budget : un montant > 0 attendu")
+        if hard and (not re.fullmatch(r"\d+(\.\d+)?", hard) or float(hard) < float(alert)):
+            raise ValueError("arrêt de sécurité : un montant au moins égal à l'alerte, ou vide (jamais)")
+        usd = lambda s: int(float(s)) if float(s).is_integer() else float(s)   # noqa: E731
+        doc = {"max_workers": int(n),
+               "build": {"model": d["model"], "effort": d["effort"], "alert_usd": usd(alert),
+                         "hard_usd": usd(hard) if hard else None},
+               "by": "director via console", "at": now_iso()}
+        tmp = WORKERS.with_suffix(".tmp")
+        tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1))
+        os.replace(tmp, WORKERS)
+        STATE.bump()
+        return {"workers": workers_cfg()}
 
     if path == "/api/wake":
         # A drive wake on demand: the same mail the tick writes every
