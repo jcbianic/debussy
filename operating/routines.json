@@ -1,0 +1,46 @@
+{
+  "about": "Auto work catalogue (governor.md § Drive, level 6 « Auto »; norms/L5-quality.md § « Branches auto/<date> »). On an `auto` mail the governor takes the routine and the target run least recently according to memory/log/routines.jsonl, or a free test issue. Everything lands on auto/<reset day> and touches only AUTO_PATHS (guildery.conf). A cause found in application code is not fixed here: it becomes an issue for a release. Targets on a protected path (auth, billing, migrations, infra, AI prompts) are left out: bin/auto-merge would never take them.",
+  "registry": "memory/log/routines.jsonl: one line per run, {\"date\", \"routine\", \"target\", \"session\", \"issue\", \"pr\"}",
+  "routines": [
+    {
+      "id": "flake",
+      "title": "Flake à corriger",
+      "how": "A test of the target red in one ci-fast run and green on the same code in another (runtime/verify/results/*.json: failures_tail of red results; inklyne logs/ci/runs/). Reproduce it (the file alone, repeated, then with its neighbours), fix its cause in the test or its setup.",
+      "targets": ["frontend/tests (vitest)", "frontend/tests/ui-integration", "backend/tests (pytest)"]
+    },
+    {
+      "id": "order-dependent",
+      "title": "Test dépendant de l'ordre",
+      "how": "Run the target's test files alone, then in reverse and shuffled order. A test whose result depends on the order leaks or expects shared state (module mocks, stores, fixtures, DB rows, timers): make it set up and clean what it uses.",
+      "targets": [
+        "frontend/tests/components", "frontend/tests/composables", "frontend/tests/stores", "frontend/tests/pages",
+        "frontend/tests/utils", "frontend/tests/middleware", "frontend/tests/editor", "frontend/tests/projects",
+        "frontend/tests/sessions", "frontend/tests/base",
+        "backend/tests/api", "backend/tests/core", "backend/tests/projects", "backend/tests/stories",
+        "backend/tests/sessions", "backend/tests/notifications", "backend/tests/circles", "backend/tests/sharing"
+      ]
+    },
+    {
+      "id": "suite-speed",
+      "title": "Lenteur de la suite à réduire",
+      "how": "The target's slowest tests and files (vitest per-file durations, pytest --durations=20): cut their time without dropping an assertion (shared or lighter fixtures, fake timers instead of real waits, smaller data). Report the before/after durations in the PR.",
+      "targets": ["frontend vitest", "backend pytest"]
+    },
+    {
+      "id": "backend-coverage",
+      "title": "Couverture backend",
+      "how": "The target module's uncovered lines and branches (pytest --cov on backend/app/<target>): add tests for the behaviour as it is, at the lowest tier that observes it. A test that reveals a bug: mark nothing as expected-to-fail, open an issue for a release instead.",
+      "targets": [
+        "api/projects", "api/stories", "api/sessions", "api/notifications", "api/circles", "api/sharing",
+        "api/reviews", "api/reminders", "api/commitments", "api/gamification", "api/engagement",
+        "api/annotations", "api/import_export", "api/digests", "api/writer_profile", "core"
+      ]
+    },
+    {
+      "id": "free-test-issue",
+      "title": "Issue de test libre",
+      "how": "An open inklyne issue about tests (type:test, domain:testing, or a failing/flaky spec), with no milestone and no PR in any state that references it (gh pr list --state all --search \"<N>\"), whose fix stays in AUTO_PATHS. Never an issue of a milestone: it belongs to a release.",
+      "targets": []
+    }
+  ]
+}
