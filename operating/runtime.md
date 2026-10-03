@@ -215,7 +215,7 @@ Director tests a release from his own machine (Director 2026-09-26/27):
   the command `bin/stack tunnel` prints (`ssh -N -L 8903:… -L 3200:… …`; it
   lists every stack's port, re-run after a new release appears).
 - **What:** a detached worktree `$INKLYNE_DIR/.claude/worktrees/live-<slug>` at
-  the branch tip, a `nuxt build` (production, like `make qa`), uvicorn without
+  the branch tip, a `nuxt build` (production, like `make qa`; it gets the preview-stack badge's `NUXT_PUBLIC_PREVIEW_STACK_{BRANCH,COMMIT,CHECKLIST}`: release branch, 7-char commit, `runtime/stacks/<slug>/checklist.json` or `[]`), uvicorn without
   reload, DB `live_<release>` on the dev Postgres (`:5334`). The backend reads
   the Director's `backend/.env` for third-party keys (AI, Stripe test, Google)
   and gets its own DB, `SECRET_KEY`, URLs and `DEBUG_ENDPOINT_SECRET` inline;

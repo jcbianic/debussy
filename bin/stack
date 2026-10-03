@@ -58,6 +58,16 @@ set_status() { # dir status [detail]
 }
 field() { jq -r --arg k "$2" '.[$k] // empty' "$1/status.json" 2>/dev/null || true; }
 
+# The QA checklist the preview-stack badge lists ([{label,path}], paths start
+# with "/"): the stack's own $dir/checklist.json when it is a JSON array, else
+# []. Nothing generates that file yet (checklist per release is out of scope of
+# #2010); the build drops malformed entries.
+checklist_of() { # dir
+  local c=''
+  [ -s "$1/checklist.json" ] && c=$(jq -c 'if type == "array" then . else empty end' "$1/checklist.json" 2>/dev/null) || true
+  printf '%s' "${c:-[]}"
+}
+
 # Open releases: remote release/* branches not yet merged to main, by
 # ancestry or by a merged release PR (squash merges leave no ancestry).
 open_releases() {
@@ -186,8 +196,12 @@ cmd_up() {
   if [ -n "$fresh" ]; then step "demo seeds"; seed "$d" >> "$out" 2>&1; fi
 
   step "frontend build"
+  # NUXT_PUBLIC_PREVIEW_STACK_*: read at build time by nuxt.config.ts (inklyne
+  # #2011); the badge shows only with a branch and NUXT_PUBLIC_ENV != production.
   ( cd "$WORKTREE/frontend" && nice -n 10 env NODE_OPTIONS=--max-old-space-size=8192 \
       LOCAL_API_PROXY=1 NUXT_PUBLIC_API_BASE=/api/v1 E2E_BACKEND_URL="http://127.0.0.1:$BE_PORT" \
+      NUXT_PUBLIC_PREVIEW_STACK_BRANCH="$BRANCH" NUXT_PUBLIC_PREVIEW_STACK_COMMIT="${sha:0:7}" \
+      NUXT_PUBLIC_PREVIEW_STACK_CHECKLIST="$(checklist_of "$d")" \
       NUXT_PUBLIC_ENV=dev NUXT_PUBLIC_APP_ENV=development yarn build ) >> "$out" 2>&1 || fail "frontend build"
   # Serve a copy: the next build wipes frontend/.output while this one runs.
   rm -rf "$d/output.next"
