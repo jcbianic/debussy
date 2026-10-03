@@ -2,9 +2,9 @@
 // Its board (an idea dropped → framed by AIOps → applied → landed, bin/console
 // improvements()), the activity and the journals it learns from, and the
 // Director's use of this console, the input of its UI/UX proposals (bin/lib/ux.py).
-// Loaded before the page script; uses its globals (S, tab, esc, md, linkify, dayhm,
+// Loaded before the page script; uses its globals (S, tab, thread, gal, esc, md, linkify, dayhm,
 // ago, choice, drafts, busy, opened, send, store, render, go, cardClick, talk,
-// convsOf, curConv, openThread, itemSessions, whoChip, renderActivity,
+// convsOf, curConv, answeredMark, openThread, itemSessions, whoChip, renderActivity,
 // renderJournal) at call time only.
 "use strict";
 
@@ -49,10 +49,29 @@ function renderBoard() {
 const impSubj = id => "proposal-" + id;
 const impThread = id => ({id: impSubj(id), to: "ops", title: "Amélioration " + id});
 function openImp(id) { openThread(impThread(id)); }
+// The board's cards in its order (columns by stage, then as listed): the drawer of one steps to its neighbours.
+const impBoard = () => IMP_STAGES.flatMap(([k]) => (S.improvements || []).filter(i => i.stage === k)).map(i => i.id);
+function impNav(t) {   // ‹ n / N › in the header of a board card's drawer, "" for any other drawer
+  const ids = impBoard(), n = ids.findIndex(id => impSubj(id) === t.id);
+  if (n < 0 || ids.length < 2) return "";
+  return `<div class="dnav"><button class="small" onclick="impStep(-1)" aria-label="Carte précédente" title="carte précédente (←)">‹</button>
+    <span class="small muted">${n + 1} / ${ids.length}</span>
+    <button class="small" onclick="impStep(1)" aria-label="Carte suivante" title="carte suivante (→)">›</button></div>`;
+}
+function impStep(dir) {   // wraps, like the gallery; not counted as an opening
+  const ids = impBoard(), n = thread ? ids.findIndex(id => impSubj(id) === thread.id) : -1;
+  if (n < 0 || ids.length < 2) return;
+  thread = impThread(ids[(n + dir + ids.length) % ids.length]); render();
+}
+document.addEventListener("keydown", e => {
+  if (gal || !thread || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+  if (e.target.closest && e.target.closest("input,textarea,select,video,[contenteditable]")) return;
+  if (impNav(thread)) { e.preventDefault(); impStep(e.key === "ArrowLeft" ? -1 : 1); }
+});
 function impCard(i) {
   const t = impThread(i.id), live = convsOf(t.id).some(c => c.running) || (i.run && i.run.status === "running");
   return `<div class="card clickable ${i.who === "director" ? "mine" : ""}" ${cardClick(t)}>
-    <div class="small muted">${esc(i.id)} · ${esc(IMP_SRC[i.source] || i.source)}${i.size ? ` · taille ${esc(i.size)}` : ""} ${talk(t.id, "ops", t.title)}</div>
+    <div class="small muted">${esc(i.id)} · ${esc(IMP_SRC[i.source] || i.source)}${i.size ? ` · taille ${esc(i.size)}` : ""} ${talk(t.id, "ops", t.title)}${answeredMark(t.id)}</div>
     <div class="t">${esc(i.title)}</div>
     <div class="meta">${i.kind === "ux" ? `<span class="chip vio">UI/UX</span>` : ""}${i.who ? whoChip(i.who) : ""}${live ? `<span class="chip acc"><span class="dot live"></span>au travail</span>` : ""}</div>
     <div class="why">${esc(i.why)} · ${esc(ago(i.done_at || i.framed_at || i.since))}</div></div>`;

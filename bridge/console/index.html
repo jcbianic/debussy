@@ -377,6 +377,8 @@ html.galopen{overflow:hidden}
 .drawer .db>.dconv:only-child{grid-column:1 / -1}
 .drawer .dh{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:flex-start}
 .drawer .dh h3{margin:0;font-size:15px;font-weight:650}
+.drawer .dh .dnav{display:flex;gap:4px;align-items:center;white-space:nowrap}
+.answered{color:var(--ok);font-weight:700;margin-left:4px}
 .drawer .chat{flex:1;max-height:none;min-height:0}
 .drawer .composer{border-radius:0}
 .detail{padding:14px 16px;border-bottom:1px solid var(--line);overflow-y:auto;max-height:40vh}
@@ -1988,7 +1990,7 @@ function renderBudget() {
   const burn = BUDGET_KEYS.some(k => budgetChoice(k) === "burn"), note = S.budget && S.budget.note;
   if (drafts["budget-workers"] == null && S.budget && S.budget.max_workers && BUDGET_KEYS.some(budgetLevel)) drafts["budget-workers"] = String(S.budget.max_workers);
   return `<section class="panel budget"><div style="display:flex;gap:.5rem;align-items:center;margin-bottom:.6rem">
-      <h2 class="sec" style="margin:0;flex:1">Consigne de budget</h2><button class="small" onclick="budgetOpen=false;render()">fermer</button></div>
+      <h2 class="sec" style="margin:0;flex:1">Consigne de budget</h2><button class="small" onclick="budgetOpen=false;render()" aria-label="Fermer" title="fermer (Échap)">✕</button></div>
     <div class="bstats"><span class="chip ${S.paused.on ? "bad" : "ok"}">${S.paused.on ? "en pause" : "actif"}</span><span class="chip">${esc(gov().long)}</span>
       <span class="chip">${workers()}/${esc(S.max_workers)} chantiers</span><span class="chip">${usd(S.cost_today)} aujourd'hui</span>
       <span class="chip ${live ? "" : "warn"}">${live ? "en direct" : "hors ligne"} · ${hm(S.now)}</span></div>
@@ -2112,6 +2114,9 @@ function newConv(subj) {
 }
 const liveConvs = subj => convsOf(subj).filter(t => !t.archived);
 const curConv = subj => convCur[subj] || (liveConvs(subj)[0] || {}).id || newConv(subj);
+// ✓ when the model answered last in the conversation of `subj` shown (curConv without creating one).
+const answeredMark = subj => ((convCur[subj] ? threadInfo(convCur[subj]) : liveConvs(subj)[0]) || {}).answered
+  ? `<span class="answered" title="le modèle a répondu" aria-label="le modèle a répondu">✓</span>` : "";
 function pickConv(subj, id) { convCur[subj] = id; render(); }
 const agentOf = subj => subj.startsWith("dept-") ? subj.slice(5) : subj.startsWith("committee-") ? "committee" : /^(scope|grill)-/.test(subj) ? "product" : subj.startsWith("proposal-") ? "ops" : "governor";
 // Conversations with several voices: the lead (agentOf) answers by default; he
@@ -2280,9 +2285,9 @@ function renderDrawer() {
   const rel = /^release-/.test(thread.id) ? (S.releases || []).find(r => "release-" + r.version === thread.id) : null;
   const runs = thread.id.startsWith("dept-") ? [] : rel ? relRuns(rel) : sessionsOn(pr ? prKeys(pr) : [thread.id, itemNum(thread.id)].filter(Boolean), S.running, pr);
   const pin = runs.length ? ` <span class="chip acc" title="${esc(runs.map(s => s.thread ? "réponse" : s.role).join(", "))}"><span class="dot live"></span>${runs.length} session${runs.length > 1 ? "s" : ""} en cours</span>` : "";
-  return `<div class="scrim" onclick="thread=null;render()"></div><aside class="drawer"><div class="dh">${dept ? emblem(dept.id) : ""}<div style="flex:1"><h3>${esc(thread.title)}${pin}</h3>
+  return `<div class="scrim" onclick="thread=null;render()"></div><aside class="drawer"><div class="dh">${dept ? emblem(dept.id) : ""}<div style="flex:1"><h3>${esc(thread.title)}${answeredMark(thread.id)}${pin}</h3>
       <div class="small muted">${main ? "Ta conversation avec le gouverneur · aussi sur Discord" : `Discussion privée avec ${esc(nameOf(agent))} · reste dans la console, pas sur Discord`}</div></div>
-      <button class="small" onclick="thread=null;render()">fermer</button></div>
+      ${impNav(thread)}<button class="small" onclick="thread=null;render()" aria-label="Fermer" title="fermer (Échap)">✕</button></div>
     <div class="db">${renderDetail(thread)}<div class="dconv">${convPanel(thread.id, {chatId: "tchat", empty: `Pose ta question : la réponse s'appuie sur ${thread.id.startsWith("pr-") ? "la PR, sa revue et son code" : thread.id.startsWith("dept-") ? "ce que le département voit" : "cet élément"}.`})}</div></div></aside>`;
 }
 
@@ -2475,7 +2480,10 @@ function connect() {
   es.onerror = () => { live = false; if (S) renderBar(); fetch("/api/state").then(r => { if (r.status === 401) location.reload(); }).catch(() => {}); };
 }
 window.addEventListener("hashchange", () => { const k = location.hash.slice(1); if (k && k !== tab) { tab = k; thread = null; gal = null; render(); window.scrollTo(0, 0); } });
-document.addEventListener("keydown", e => { if (e.key === "Escape" && thread) { thread = null; render(); } });
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if (thread) { thread = null; render(); } else if (budgetOpen) { budgetOpen = false; render(); }
+});
 connect();
 setInterval(render, 30000);   // « il y a 3 min », « depuis 12 min »: the state is only pushed when it changes
 </script>

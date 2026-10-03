@@ -295,7 +295,8 @@ def messages() -> list[dict]:
 def thread_index(msgs: list[dict], sess: list[dict]) -> list[dict]:
     """One entry per conversation, most recently active first, with who answers
     it (agent), the model and context fill of its last turn and its cost.
-    msgs is oldest first, sess newest first."""
+    `answered`: its last message is the model's and no turn is running (a failed
+    turn leaves his message last). msgs is oldest first, sess newest first."""
     idx: dict[str, dict] = {}
     for i, m in enumerate(msgs):
         t = idx.setdefault(m["thread"], {"id": m["thread"], "subject": subject(m["thread"]), "to": "",
@@ -303,7 +304,8 @@ def thread_index(msgs: list[dict], sess: list[dict]) -> list[dict]:
                                          "replied": False})
         t["count"] += 1
         t["last"], t["_i"] = m["at"], i
-        t["replied"] = t["replied"] or (m["who"] == "guildery" and not m["inbound"])
+        t["_model"] = m["who"] == "guildery" and not m["inbound"]
+        t["replied"] = t["replied"] or t["_model"]
         if m["who"] == "director":
             t["to"] = t["to"] or m["to"]
             t["departments"] = t["departments"] or m["departments"]
@@ -315,6 +317,7 @@ def thread_index(msgs: list[dict], sess: list[dict]) -> list[dict]:
     out = sorted(idx.values(), key=lambda t: t["_i"], reverse=True)
     for t in out:
         del t["_i"]
+        model_last = t.pop("_model")
         s = t["subject"]
         # A cadrage or a grill has several voices; Product leads it, whoever spoke first.
         t["agent"] = product_led(s) or t["to"] or (
@@ -331,6 +334,7 @@ def thread_index(msgs: list[dict], sess: list[dict]) -> list[dict]:
               "context_pct": done and int((done.get("context_tokens") or 0) * 100 / done["context_window"]),
               "archived": st.get("archived", ""), "archive_after_summary": bool(st.get("archive_after_summary")),
               "summary": f"memory/log/conversations/{t['id']}.md" if (SUMMARIES / f"{t['id']}.md").exists() else ""}
+        t["answered"] = model_last and not t["running"]
     return out
 
 
