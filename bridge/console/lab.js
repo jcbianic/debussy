@@ -4,7 +4,7 @@
 // inklyne's CI ledger), the agents' targeted runs (bin/testrun), each with who
 // asked and the load it put on the machine. Read only: runs are requested by the
 // agents and the Director, never here. Loaded before the page script; uses its
-// globals (S, esc, t, dayhm, ago, opened, render) at call time only. Data:
+// globals (S, esc, t, dayhm, ago, opened, render, subNav) at call time only. Data:
 // S.factory.queues.verify (bin/lib/verify_queue.py snapshot()).
 "use strict";
 
@@ -107,7 +107,7 @@ function labHistory(rows, max) {
 
 function renderLab() {
   const v = ((S.factory || {}).queues || {}).verify || {}, rc = v.recent || {}, rows = rc.results || [];
-  return `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Run en cours <span class="small muted">make ci-fast, un seul créneau${v.worker_pid ? ` · worker pid ${esc(v.worker_pid)}` : ""}</span></h2>
+  return subNav("factory") + `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Run en cours <span class="small muted">make ci-fast, un seul créneau${v.worker_pid ? ` · worker pid ${esc(v.worker_pid)}` : ""}</span></h2>
       ${labCurrent(v.current)}</section>
     <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">File (${(v.queued || []).length})</h2>${labQueue(v.queued || [])}</section>
     <section class="panel" style="padding:1rem"><h2 class="sec">Derniers résultats <span class="small muted">ci-fast de la file, make ci, runs ciblés</span></h2>${labSummary(v)}${labHistory(rows, rc.history || 50)}</section>`;

@@ -1,7 +1,7 @@
 // Usine (factory) tab: what runs, what waits, and why nothing else moves.
 // Loaded before the page script; uses its globals (S, esc, md, dur, ago, hm,
 // dayhm, usd, opened, drafts, busy, send, prStage, sessionsFor, sessionsOn, prKeys, hostOf, itemNum, findPR, findIssue,
-// deptOf, emblem, subjectOf, REL_STEPS, reviewBlockers, straightRun, openThread, render) at call time only.
+// deptOf, emblem, subjectOf, REL_STEPS, reviewBlockers, straightRun, openThread, render, subNav) at call time only.
 "use strict";
 
 const WHO = {director: ["toi", "warn"], governor: ["gouverneur", "acc"], builder: ["builder", ""], reviewer: ["relecteur", ""],
@@ -300,7 +300,7 @@ function renderFactory() {
   if (n("governor")) why.push(["acc", `${n("governor")} élément${n("governor") > 1 ? "s" : ""} attendent le gouverneur (rebase, revue, corrections, ton retour).`]);
   if (n("director")) why.push(["warn", `${n("director")} élément${n("director") > 1 ? "s" : ""} attendent ta décision.`]);
   if (nb(i => i.who === "director")) why.push(["warn", `${nb(i => i.who === "director")} amélioration${nb(i => i.who === "director") > 1 ? "s" : ""} de la Guildery attendent ton Go ou ton commit (Auto-amélioration).`]);
-  return workersPanel() + `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Pourquoi ça n'avance pas</h2>
+  return subNav("factory") + workersPanel() + `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Pourquoi ça n'avance pas</h2>
       ${why.length ? `<ul>${why.map(([c, s]) => `<li><span class="chip ${c}">●</span> ${esc(s)}</li>`).join("")}</ul>` : `<div class="empty">Rien ne bloque.</div>`}</section>
     <div class="grid2"><div>
       <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Chantiers (${workers.length}/${esc(S.max_workers)})</h2>

@@ -5,10 +5,9 @@
 // Loaded before the page script; uses its globals (S, tab, thread, gal, esc, md, linkify, dayhm,
 // ago, choice, drafts, busy, opened, send, store, render, go, cardClick, talk,
 // convsOf, curConv, answered, answeredMark, openThread, itemSessions, whoChip, renderActivity,
-// renderJournal) at call time only.
+// renderJournal, subNav) at call time only.
 "use strict";
 
-const SELF_TABS = [["board", "Tableau"], ["activity", "Activité"], ["journal", "Journal"], ["usage", "Analytics"]];
 const IMP_STAGES = [
   ["dropped", "Déposées", "Une idée, pas encore cadrée : AIOps la cadre"],
   ["framed", "Cadrées", "Problème, changement, effet attendu, risque : à toi de dire Go"],
@@ -18,17 +17,9 @@ const IMP_STAGES = [
 const IMP_SRC = {retro: "rétro du jeudi", director: "ton idée", ux: "ton usage de la console"};
 const IMP_ANSWERS = {go: "Go", later: "Pas maintenant", reframe: "Recadrer…", close: "Fermer"};
 
+// Its sub-tabs are the tree's (index.html NAV): #self/board, activity, journal, usage.
 function renderSelf(sub) {
-  sub = SELF_TABS.some(([k]) => k === sub) ? sub : "board";
-  const b = S.improvements || [], mine = b.filter(i => i.who === "director").length;
-  const open = b.filter(i => i.stage !== "landed" && i.stage !== "closed").length;
-  const daily = (S.docs || []).find(d => d.kind === "daily");
-  const hint = {board: mine ? `${mine} pour toi · ${open} ouverte${open > 1 ? "s" : ""}` : `${open} ouverte${open > 1 ? "s" : ""}`,
-    activity: `${(S.running || []).length} session${(S.running || []).length > 1 ? "s" : ""} en cours`,
-    journal: daily ? `revue du ${daily.name}` : "revues, rétros, comités", usage: uxOn() ? "suivi actif ici" : "suivi coupé ici"};
-  return `<nav class="steps selftabs" role="tablist" aria-label="Auto-amélioration">${SELF_TABS.map(([k, l]) =>
-      `<button role="tab" aria-selected="${sub === k}" class="step ${sub === k ? "on" : ""}" onclick="go('self/${k}')"><b>${l}</b><span>${esc(hint[k])}</span></button>`).join("")}</nav>`
-    + {board: renderBoard, activity: renderActivity, journal: renderJournal, usage: renderUsage}[sub]();
+  return subNav("self") + ({board: renderBoard, activity: renderActivity, journal: renderJournal, usage: renderUsage}[sub] || renderBoard)();
 }
 
 // ------------------------------------------------------------- the board
@@ -161,9 +152,10 @@ let uxView = null, uxStats = null, uxAt = 0;
 const uxOn = () => !store("uxOff");
 const uxTab = k => (k === "self" ? "self/board" : String(k || "releases")).replace(/\d[\d.]*/g, "N");
 // A control's name without its badges and hints: its aria-label, its own text,
-// else its first child's (a sub-tab's <b>), else all of it.
-const uxLabel = el => (el.getAttribute("aria-label") || [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(" ").trim()
-  || (el.firstElementChild && el.firstElementChild.textContent) || el.textContent || el.title || "").trim().slice(0, 60);
+// else its first child's own text (a sub-tab's <b>, its badge aside), else all of it.
+const uxOwn = el => [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(" ").trim();
+const uxLabel = el => (el.getAttribute("aria-label") || uxOwn(el)
+  || (el.firstElementChild && (uxOwn(el.firstElementChild) || el.firstElementChild.textContent)) || el.textContent || el.title || "").trim().slice(0, 60);
 function ux(e) {
   if (!uxOn()) return;
   UXQ.push({...e, at: new Date().toISOString()});

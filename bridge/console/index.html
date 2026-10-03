@@ -100,23 +100,39 @@ a.chip:hover{text-decoration:none;filter:brightness(.97)}
 .dot.live{animation:pulse 1.6s ease-in-out infinite}@keyframes pulse{50%{opacity:.25}}
 .talk{border:0;background:none;color:var(--muted);padding:2px 5px;min-height:0;font-size:12px;border-radius:var(--r1);display:inline-flex;align-items:center;gap:3px;vertical-align:middle}
 .talk:hover{color:var(--accent);background:var(--accent-soft)}.talk.live{color:var(--accent)}
-.talk .n,nav.tabs .n{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--accent);color:var(--on-accent);
-  font-size:11px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.talk .n,nav.tabs .n,.steps .n,.navmenu .n,.brand .n{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--accent);color:var(--on-accent);
+  font:700 11px/1 var(--font);letter-spacing:0;font-variant-numeric:tabular-nums}
 .talk .n{min-width:16px;height:16px;font-size:10px}
 
 /* Header: one row (brand · tabs · status summary · power switch). Narrower
-   screens give the tabs a second row; on a phone that row is all that stays. */
+   screens give the tabs a second row; on a phone the brand's menu stands for them. */
 header{position:sticky;top:0;z-index:10;background:var(--glass-top);border:1px solid var(--glass-line);border-top:0;border-radius:0 0 var(--r3) var(--r3);box-shadow:var(--shadow);
   -webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5);
-  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:20px;margin:0 max(16px,calc((100% - 1368px) / 2));padding:0 16px}
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:14px;margin:0 max(16px,calc((100% - 1368px) / 2));padding:0 16px}
 header.paused{border-bottom:2px solid var(--bad)}
 #bar{display:contents}
-.brand{grid-column:1;grid-row:1;padding:10px 0;display:inline-flex;align-items:center;gap:9px;font:600 18px/1.2 var(--serif);letter-spacing:-.03em;white-space:nowrap}
+/* The brand opens the menu of the whole tree (navMenu); it carries the decisions waiting on him. */
+.brandwrap{grid-column:1;grid-row:1;position:relative;display:flex;align-items:center;min-width:0}
+.brand{position:relative;display:inline-flex;align-items:center;gap:8px;margin:0 0 0 -8px;padding:6px 10px 6px 8px;min-height:44px;border:0;border-radius:999px;background:none;color:var(--ink);
+  font:600 18px/1.2 var(--serif);letter-spacing:-.03em;white-space:nowrap}
+.brand:hover,.brand[aria-expanded="true"]{background:var(--accent-soft);border-color:transparent}
 .brand img{width:30px;height:30px;object-fit:contain;border-radius:var(--r1)}
+.brand .chev{color:var(--muted);transition:transform .15s}.brand[aria-expanded="true"] .chev{transform:rotate(180deg)}
+.brand .n{position:absolute;top:2px;left:26px;box-shadow:0 0 0 2px var(--panel)}   /* on the crest's corner */
+.navmenu{position:absolute;z-index:20;top:calc(100% + 4px);left:-8px;width:min(540px,calc(100vw - 24px));max-height:calc(100vh - var(--hdrh, 60px) - 16px);overflow-y:auto;
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:4px 16px;padding:12px;
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--r3);box-shadow:var(--shadow-2);font-size:13.5px}
+.nm-g{grid-column:1;min-width:0}.nm-g.compact{grid-column:2;grid-row:1 / span 4}
+.navmenu ul{list-style:none;margin:0 0 6px;padding:0}
+.navmenu a{display:flex;align-items:center;gap:7px;min-height:32px;padding:5px 10px 5px 22px;border-radius:var(--r1);color:var(--ink2)}
+.navmenu a:hover{text-decoration:none;background:var(--sunken)}
+.navmenu a.nm-p{padding-left:10px;color:var(--ink);font-weight:650}.navmenu a.nm-p.in{color:var(--accent)}
+.navmenu a.on{background:var(--accent-soft);color:var(--ink);font-weight:650}
+.navmenu a:focus-visible{outline-offset:-2px}
 .cluster{grid-column:3;grid-row:1;display:flex;align-items:center;gap:10px;min-width:0}
 nav.tabs{grid-column:2;grid-row:1;align-self:stretch;position:relative;display:flex;gap:0;overflow-x:auto;scrollbar-width:none;isolation:isolate}
 nav.tabs::-webkit-scrollbar{display:none}
-nav.tabs button{position:relative;display:inline-flex;align-items:center;gap:7px;border:0;border-radius:0;background:none;min-height:60px;padding:0 14px;
+nav.tabs button{position:relative;display:inline-flex;align-items:center;gap:7px;border:0;border-radius:0;background:none;min-height:60px;padding:0 10px;
   color:var(--muted);font-size:14px;font-weight:500;white-space:nowrap}
 nav.tabs button:hover{color:var(--ink);background:none}
 nav.tabs button.on{color:var(--ink);font-weight:650}
@@ -285,8 +301,10 @@ h2.sec{font:600 17px/1.25 var(--serif);margin:0 0 12px;display:flex;align-items:
 .opts button.sel>b:first-child{background:var(--accent);color:var(--on-accent)}
 .prop dl,.impd dl{display:grid;grid-template-columns:110px minmax(0,1fr);gap:6px 12px;margin:10px 0;font-size:13px}
 .prop dt,.impd dt{color:var(--muted)}.prop dd,.impd dd{margin:0}
-/* Auto-amélioration: its sub-tabs, the board's four columns, the cards waiting on him */
+/* The sub-tabs of a tab (subNav), the board's four columns, the cards waiting on him */
 .selftabs{margin:0 0 16px}
+.selftabs.compact{position:relative;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+.selftabs.compact .step{flex:0 0 auto;min-width:0;padding:6px 12px;white-space:nowrap}
 .kanban{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:0;gap:12px;background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 .card.mine{box-shadow:var(--shadow),inset 0 0 0 1.5px color-mix(in srgb,var(--accent) 55%,transparent)}
 .card.mine:hover{box-shadow:var(--shadow-2),inset 0 0 0 1.5px color-mix(in srgb,var(--accent) 55%,transparent)}
@@ -515,16 +533,19 @@ header.tworow nav.tabs button{min-height:44px}
   .relgrid{display:block}.relrail{display:none}}
 @media (max-width:600px){html,body{overflow-x:hidden}
   .hide-m{display:none}.show-m{display:inline}
-  /* The first row scrolls away, the tabs stay: --barh is set by renderBar. */
-  header{top:calc(-1 * var(--barh, 0px));margin:0;padding:0 12px;column-gap:10px}
-  .brand{padding:8px 0}.brand img{width:28px;height:28px}header.tworow .brand .bn{display:none}
+  /* No tabs: the brand's menu stands for them, the header is one row, all of it sticky. */
+  header{margin:0;padding:0 12px;column-gap:10px}
+  nav.tabs{display:none}
+  /* The crest alone, as narrow as before: the badge on its top corner, the chevron on its bottom one. */
+  .brand{margin-left:-4px;padding:4px;gap:0}.brand img{width:28px;height:28px}.brand .n{left:18px}
+  .brand .chev{position:absolute;right:-3px;bottom:3px;width:14px;height:14px;padding:1px;border-radius:50%;background:var(--panel);box-shadow:0 0 0 1px var(--line)}
+  .navmenu{left:-6px;width:calc(100vw - 14px);grid-template-columns:minmax(0,1fr)}.nm-g,.nm-g.compact{grid-column:1;grid-row:auto}
+  .nm-g.compact ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   .cluster{gap:8px}
   .summary{flex:1 1 auto;gap:8px;padding:4px 8px 4px 10px}.summary .head{flex:1 1 auto;min-width:0;max-width:none}
-  .summary .rings{gap:6px}.ring .rv,.ring.occ,header.tworow .ring small,.summary .chev{display:none}
+  .summary .rings{gap:6px}.ring .rv,.ring.occ,.summary .chev{display:none}
   .power{padding:4px 10px 4px 5px}
   .statepanel{right:12px}
-  nav.tabs,header.tworow nav.tabs{margin:0 -12px;padding:0 32px 0 4px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
-  nav.tabs button{padding:0 10px}
   textarea,select,input:not([type=checkbox]):not([type=radio]){font-size:16px}
   button.primary,.opts button,.acts button{min-height:40px}
   .pipeline,.pipeline.mfold,.kanban{grid-template-columns:minmax(0,1fr)}
@@ -564,7 +585,7 @@ header.tworow nav.tabs button{min-height:44px}
 </head>
 <body>
 <header>
-  <div class="bar" id="bar"><span class="brand">Guildery</span><span class="muted">chargement…</span></div>
+  <div class="bar" id="bar"><span class="brandwrap"><span class="brand">Guildery</span></span><span class="muted">chargement…</span></div>
   <nav class="tabs" id="tabs"></nav>
 </header>
 <main id="main"></main>
@@ -573,7 +594,72 @@ header.tworow nav.tabs button{min-height:44px}
 <script src="/lab.js"></script>
 <script>
 "use strict";
-const TABS = [["releases","Releases"],["factory","Usine"],["lab","Labo"],["decisions","Décisions"],["self","Auto-amélioration"],["departments","Départements"],["chat","Conversation"],["demos","Démos"]];
+// The navigation, one tree: the header's tabs (renderBar), each view's sub-band (subNav) and the
+// brand's menu (navMenu) read it, nothing else lists the views. k: the anchor (#k, the same as the
+// flat tabs had: Discord links, bookmarks and the UX log keep their names); kids: the sub-tabs (a
+// function when they follow the state); hint: a sub-tab's second line; n: its badge, nt what it
+// counts. A parent's badge sums its sub-tabs', its title details them.
+const NAV = [
+  {k: "releases", l: "Releases", kids: [
+    {k: "releases", l: "En cours", hint: () => S.releases ? `${S.releases.length} en cours` : "lecture de GitHub…",
+      n: c => c.releases, nt: n => `${n} PR prête${n > 1 ? "s" : ""} pour toi`},
+    {k: "releases/archives", l: "Archives", hint: () => { const A = S.archives || [], run = A.filter(a => postmortemRun(a.version) || a.requested != null).length;
+      return run ? `${A.length} · ${run} post-mortem en cours` : `${A.length} mergée${A.length > 1 ? "s" : ""} dans main`; }},
+    {k: "decisions", l: "Décisions", hint: () => { const n = (S.asks.open || []).filter(a => !a.reply).length; return n ? `${n} en attente de toi` : "rien en attente"; },
+      n: c => c.decisions, nt: n => `${n} décision${n > 1 ? "s" : ""} en attente`},
+    {k: "demos", l: "Démos", hint: () => { const n = demoIndex().length; return `${n} fichier${n > 1 ? "s" : ""}`; }}]},
+  {k: "factory", l: "Usine", kids: [
+    {k: "factory", l: "Chantiers", hint: () => `${workers()}/${S.max_workers ?? "?"} en cours`},
+    {k: "lab", l: "Labo", hint: () => { const v = ((S.factory || {}).queues || {}).verify || {}, q = (v.queued || []).length;
+      return (v.current ? "un run en cours" : "aucun run") + (q ? ` · ${q} en file` : ""); }}]},
+  {k: "self", l: "Auto-amélioration", kids: [
+    {k: "self/board", l: "Tableau", hint: () => { const b = S.improvements || [], mine = b.filter(i => i.who === "director").length;
+      const open = b.filter(i => i.stage !== "landed" && i.stage !== "closed").length, o = `${open} ouverte${open > 1 ? "s" : ""}`;
+      return mine ? `${mine} pour toi · ${o}` : o; }, n: c => c.self, nt: n => `${n} pour toi (un Go, un commit)`},
+    {k: "self/activity", l: "Activité", hint: () => { const n = (S.running || []).length; return `${n} session${n > 1 ? "s" : ""} en cours`; }},
+    {k: "self/journal", l: "Journal", hint: () => { const d = (S.docs || []).find(d => d.kind === "daily"); return d ? `revue du ${d.name}` : "revues, rétros, comités"; }},
+    {k: "self/usage", l: "Analytics", hint: () => uxOn() ? "suivi actif ici" : "suivi coupé ici"}]},
+  // Compact: one line of names, scrolled; also: #dept/<id> of a department the roster no longer has.
+  {k: "departments", l: "Départements", compact: true, also: "dept/", kids: () => [{k: "departments", l: "Vue d'ensemble"},
+    ...(S.roster || []).map(d => ({k: "dept/" + d.id, l: d.name})), {k: "committees", l: "Comités"}]},
+  {k: "chat", l: "Conversation", n: c => c.chat, nt: n => `${n} message${n > 1 ? "s" : ""} du gouverneur non lu${n > 1 ? "s" : ""}`},
+];
+const navKids = p => typeof p.kids === "function" ? p.kids() : p.kids || [];
+// The tab an anchor belongs to and its sub-tab (n, the longest match: #releases/archives/1.3.9 is
+// Archives, #releases/1.3.10/grill En cours, #self the first). An unknown anchor shows Releases
+// (render's fallback view).
+function navParent(k) {
+  let at = null;
+  for (const p of NAV) {
+    if (!at && (k === p.k || k.startsWith(p.k + "/"))) at = {p, n: null};
+    else if (!at && p.also && k.startsWith(p.also)) at = {p, n: null, also: true};
+    for (const n of navKids(p)) if ((k === n.k || k.startsWith(n.k + "/")) && !(at && at.n && at.n.k.length >= n.k.length)) at = {p, n};
+  }
+  if (!at) return {p: NAV[0], n: navKids(NAV[0])[0]};
+  if (!at.n && !at.also) at.n = navKids(at.p)[0] || null;
+  return at;
+}
+// A node's badge: its own count, or the sum of its sub-tabs' with the detail as its title.
+function navBadge(node, c) {
+  const kids = node.n ? [node] : navKids(node).filter(x => x.n);
+  const parts = kids.map(x => [x, x.n(c)]).filter(([, v]) => v), sum = parts.reduce((s, [, v]) => s + v, 0);
+  return {html: sum ? `<span class="n">${sum}</span>` : "",
+    title: parts.map(([x, v]) => (x === node ? "" : x.l + " : ") + x.nt(v)).join(" · ")};
+}
+// A tab's sub-band, at the head of each of its views: the same markup as the release steps.
+function subNav(k) {
+  const p = NAV.find(x => x.k === k), cur = navParent(tab).n, c = counts();
+  return `<nav class="steps selftabs ${p.compact ? "compact" : ""}" role="tablist" aria-label="${esc(p.l)}">${navKids(p).map(n => {
+    const on = !!cur && cur.k === n.k, b = navBadge(n, c);
+    return `<button role="tab" aria-selected="${on}" class="step ${on ? "on" : ""}" ${b.title ? `title="${esc(b.title)}"` : ""} onclick="go('${esc(n.k)}')"><b>${esc(n.l)}${b.html}</b>${n.hint ? `<span>${esc(n.hint())}</span>` : ""}</button>`;
+  }).join("")}</nav>`;
+}
+// The release steps' former anchors (#scope/<v>, #grill/<v>, #review/<v>) open that step in its card.
+function navRoute(k) {
+  const r = (k || "releases").replace(/^(scope|grill|review)\/([^/]+)$/, "releases/$2/$1");
+  if (k && r !== k) history.replaceState(null, "", "#" + r);
+  return r;
+}
 const STAGES = [
   ["todo","À construire","Issues du milestone sans PR"],
   ["building","En construction","Builder en cours ou brouillon"],
@@ -582,8 +668,8 @@ const STAGES = [
   ["ready","Pour toi","Revue OK, rien poussé depuis"],
   ["merged","Intégrées","Dans la branche release"],
 ];
-let S = null, tab = location.hash.slice(1) || "releases", doc = null, docText = "", live = false;
-let thread = null, budgetOpen = false;   // thread: {id, to, title}
+let S = null, tab = navRoute(location.hash.slice(1)), doc = null, docText = "", live = false;
+let thread = null, budgetOpen = false, navOpen = false;   // thread: {id, to, title}; navOpen: the brand's menu
 const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); localStorage.setItem(k, JSON.stringify(v)); } catch { return null; } };
 const collapsed = store("collapsed") || {};
 const drafts = {}, opened = {}, choice = {}, busy = {};
@@ -706,8 +792,8 @@ function markChatSeen() { try { localStorage.setItem("chatSeen", new Date().toIS
 
 // One row: brand · tabs · a status summary that opens « État » (governor,
 // workers, cost, connection, quota, machine, budget) · the kill switch as a power
-// switch. Narrower screens put the tabs on a second row; on a phone that row is
-// all that stays on screen (sticky header, negative top = the first row).
+// switch. Narrower screens put the tabs on a second row; on a phone the brand's
+// menu stands for them (one row, all of it sticky).
 let stateOpen = false;
 const ICON = {
   pause: '<path d="M6 3.5v9M10 3.5v9"/>',
@@ -757,9 +843,14 @@ function renderBar() {
   const head = paused ? {cls: "bad", icon: ico("pause"), long: "En pause", short: "En pause"}
     : !live ? {cls: "stale", icon: ico("offline"), long: "Hors ligne", short: "Hors ligne"}
     : {cls: g.cls, icon: `<span class="dot ${g.pulse ? "live" : ""} ${hb.length ? "warn" : ""}"></span>`, long: g.long, short: g.short};
-  const hdr = document.querySelector("header");
+  const hdr = document.querySelector("header"), c = counts(), at = navParent(tab), dec = navBadge(navParent("decisions").n, c);
   hdr.classList.toggle("paused", paused);
-  morph(document.getElementById("bar"), `<span class="brand"><img src="/logo.png" alt="" onerror="this.remove()"><span class="bn">Guildery</span></span>
+  // The brand carries the decisions waiting on him: seen from every view, the phone's included.
+  morph(document.getElementById("bar"), `<span class="brandwrap" onfocusout="navBlur(event)">
+      <button class="brand" aria-expanded="${navOpen}" ${navOpen ? 'aria-controls="navmenu"' : ""} aria-label="Menu de navigation" onclick="navToggle()"
+        onkeydown="if(event.key==='ArrowDown'){event.preventDefault();navToggle(true)}"
+        title="Toute la navigation${dec.title ? " · " + esc(dec.title) : ""}"><img src="/logo.png" alt="" onerror="this.remove()"><span class="bn">Guildery</span>${dec.html}${ico("chev", "chev")}</button>
+      ${navOpen ? navMenu(c, at) : ""}</span>
     <span class="cluster">
       <button class="summary" aria-expanded="${stateOpen}" onclick="stateOpen=!stateOpen;render()" title="État, quota, machine et consigne de budget${hb.length ? " · machine : " + esc(hb.map(m => m.short).join(", ")) : ""}${S.remote && S.remote.on ? " · accès distant ouvert" : ""}">
         <span class="head ${head.cls}">${head.icon}<span class="hide-m">${head.long}</span><span class="show-m">${head.short}</span></span>
@@ -773,21 +864,48 @@ function renderBar() {
       <button class="power build" role="switch" aria-checked="${!S.build_off.on}" onclick="toggleBuild()"
         title="${S.build_off.on ? "Usine à l'arrêt : clique pour relancer les chantiers" : "Chantiers en marche : clique pour arrêter l'usine (aucun chantier ne démarre, les conversations continuent)"}"><span class="sw"></span>Chantiers</button>
     </span>`);
-  const c = counts(), tabs = document.getElementById("tabs");
-  morph(tabs, TABS.map(([k, l]) => {
-    const on = tab === k || (k === "departments" && tab.startsWith("dept/")) || (k === "demos" && tab.startsWith("demos/")) || (k === "releases" && tab.startsWith("releases/"))
-      || (k === "self" && tab.startsWith("self/"));
-    return `<button class="${on ? "on" : ""}" ${on ? 'aria-current="page"' : ""} onclick="go('${k}')">${l}${c[k] ? `<span class="n">${c[k]}</span>` : ""}</button>`;
+  const tabs = document.getElementById("tabs");
+  morph(tabs, NAV.map(p => {
+    const on = p === at.p, b = navBadge(p, c);
+    return `<button class="${on ? "on" : ""}" ${on ? 'aria-current="page"' : ""} ${b.title ? `title="${esc(b.title)}"` : ""} onclick="go('${p.k}')">${p.l}${b.html}</button>`;
   }).join(""));
   hdr.classList.remove("tworow");   // one row while the tabs fit beside the summary
   if (tabs.scrollWidth > tabs.clientWidth + 1) hdr.classList.add("tworow");
-  document.documentElement.style.setProperty("--barh", tabs.offsetTop + "px");
   document.documentElement.style.setProperty("--hdrh", hdr.offsetHeight + "px");
-  const on = tabs.querySelector(".on");   // keep the current tab in view in a scrolled strip
-  if (on && tabs.scrollWidth > tabs.clientWidth) {
-    const l = on.offsetLeft - 16, r = on.offsetLeft + on.offsetWidth - tabs.clientWidth + 40;
-    if (tabs.scrollLeft > l) tabs.scrollLeft = l; else if (tabs.scrollLeft < r) tabs.scrollLeft = r;
-  }
+  stripKeep(tabs);
+}
+// Keep the current entry of a scrolled strip in view (the header's tabs, the departments' band).
+function stripKeep(strip) {
+  const on = strip && strip.querySelector(".on");
+  if (!on || strip.scrollWidth <= strip.clientWidth) return;
+  const l = on.offsetLeft - 16, r = on.offsetLeft + on.offsetWidth - strip.clientWidth + 40;
+  if (strip.scrollLeft > l) strip.scrollLeft = l; else if (strip.scrollLeft < r) strip.scrollLeft = r;
+}
+// The brand's menu: the whole tree in links, the current entry marked, the badges included. Closed by
+// a choice, Esc (the focus back on the brand), a click or the focus elsewhere; ↑ ↓ move in it.
+function navMenu(c, at) {
+  const link = (n, cls, on) => `<a href="#${esc(n.k)}" class="${cls} ${on ? "on" : ""}" ${on ? 'aria-current="page"' : ""} onclick="event.preventDefault();navPick('${esc(n.k)}')">${esc(n.l)}${navBadge(n, c).html}</a>`;
+  return `<nav class="navmenu" id="navmenu" aria-label="Toute la navigation" onkeydown="navKey(event)">${NAV.map(p => { const kids = navKids(p);
+    return `<div class="nm-g ${p.compact ? "compact" : ""}">${link(p, "nm-p" + (p === at.p ? " in" : ""), !kids.length && p === at.p)}
+      ${kids.length ? `<ul>${kids.map(n => `<li>${link(n, "", !!at.n && at.n.k === n.k)}</li>`).join("")}</ul>` : ""}</div>`; }).join("")}</nav>`;
+}
+function navToggle(open = !navOpen) {
+  navOpen = open; render();
+  const m = document.getElementById("navmenu");
+  if (m) (m.querySelector("[aria-current]") || m.querySelector("a")).focus();
+}
+function navClose(back) {
+  if (!navOpen) return;
+  navOpen = false; render();
+  if (back) document.querySelector("header .brand").focus();
+}
+function navPick(k) { navOpen = false; go(k); document.querySelector("header .brand").focus(); }
+function navBlur(e) { if (navOpen && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) navClose(); }
+function navKey(e) {
+  const as = [...document.querySelectorAll("#navmenu a")], i = as.indexOf(document.activeElement);
+  const j = {ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: as.length - 1}[e.key];
+  if (j == null) return;
+  e.preventDefault(); as[(j + as.length) % as.length].focus();
 }
 // The machine's vital signs (bin/console host()): a bad one turns the summary's dot to warn.
 const hostBad = () => ((S.host || {}).measures || []).filter(m => m.level === "bad");
@@ -1097,25 +1215,18 @@ function railWatch() {
   }, {rootMargin: `-${top}px 0px -55% 0px`});
   cards.forEach(c => railObs.observe(c));
 }
-// Two views under the tab: the releases in progress, and the archives
+// Under the tab (subNav): the releases in progress, and the archives
 // (#releases/archives[/<x.y.z>]): the releases merged into main, each with
 // its post-mortem.
-function relViews(on) {
-  const A = S.archives || [], run = A.filter(a => postmortemRun(a.version) || a.requested != null).length;
-  const hint = {open: S.releases ? `${S.releases.length} en cours` : "lecture de GitHub…",
-    archives: run ? `${A.length} · ${run} post-mortem en cours` : `${A.length} mergée${A.length > 1 ? "s" : ""} dans main`};
-  return `<nav class="steps selftabs" role="tablist" aria-label="Releases">${[["open", "En cours", "releases"], ["archives", "Archives", "releases/archives"]].map(([k, l, h]) =>
-    `<button role="tab" aria-selected="${on === k}" class="step ${on === k ? "on" : ""}" onclick="go('${h}')"><b>${l}</b><span>${esc(hint[k])}</span></button>`).join("")}</nav>`;
-}
 function renderReleases(arg) {
-  if (arg === "archives" || (arg || "").startsWith("archives/")) return relViews("archives") + renderArchives(arg.slice(9));
-  if (!S.releases) return relViews("open") + `<div class="panel" style="padding:1rem">${S.gh_error ? `<div class="banner bad">GitHub : ${esc(S.gh_error)}</div>` : "Lecture de GitHub…"}</div>`;
+  if (arg === "archives" || (arg || "").startsWith("archives/")) return subNav("releases") + renderArchives(arg.slice(9));
+  if (!S.releases) return subNav("releases") + `<div class="panel" style="padding:1rem">${S.gh_error ? `<div class="banner bad">GitHub : ${esc(S.gh_error)}</div>` : "Lecture de GitHub…"}</div>`;
   if (arg) {
     const [v, k] = arg.split("/");
     if (REL_STEPS.some(([x]) => x === k) && relTab[v] !== k) { relTab[v] = k; store("relTab", relTab); }
     if (relScrolled !== arg) setTimeout(() => { const el = document.getElementById("rel-" + v); if (el) { relScrolled = arg; el.scrollIntoView({block: "start"}); } });   // a release just launched shows up a read later
   }
-  const head = relViews("open") + `<div class="reltools"><span class="small muted">GitHub lu ${dayhm(S.gh_at)}</span>
+  const head = subNav("releases") + `<div class="reltools"><span class="small muted">GitHub lu ${dayhm(S.gh_at)}</span>
       <button class="small" ${busy.refresh ? "disabled" : ""} onclick="send('refresh','/api/refresh',{})">${ico("refresh")} ${busy.refresh ? "Lecture…" : "Rafraîchir"}</button>
       <button class="small ${choice.newrel ? "" : "primary"}" aria-expanded="${!!choice.newrel}" onclick="toggleNewRelease()">${choice.newrel ? "Fermer" : "＋ Nouvelle release"}</button></div>`
     + (S.gh_error ? `<div class="banner warn">GitHub ne répond pas (${esc(S.gh_error)}). Données du ${dayhm(S.gh_at)}.</div>` : "")
@@ -1931,7 +2042,7 @@ function sendAsk(k) {
 function renderDecisions() {
   const open = S.asks.open || [];
   const waiting = open.filter(a => !a.reply), sent = open.filter(a => a.reply);
-  return `<div class="dec">
+  return subNav("releases") + `<div class="dec">
     <p class="small muted">Chaque ask est relue par le lecteur Director avant d'arriver ici : assez de contexte pour décider, assez court pour être lu en moins de deux minutes. Si une carte ne te suffit pas, « Pas assez clair » la fait refaire avec ta remarque.</p>
     <h2 class="sec">Asks ouvertes (${waiting.length})</h2>
     ${waiting.map(askCard).join("") || `<div class="empty">Rien n'attend ta décision.</div>`}
@@ -2149,7 +2260,7 @@ function renderDemos(arg) {
       <input type="search" data-draft="demo-q" placeholder="chercher : #2011, titre, fichier…" oninput="drafts['demo-q']=this.value;render()">
       ${v.ticket ? `<span class="chip acc">ticket ${tk ? `#${tk.nums[0] || v.ticket.slice(3)}` : esc(v.ticket)} <button class="talk" style="padding:0" onclick="setDemoView('ticket','')" title="retirer ce filtre">✕</button></span>` : ""}
       <span class="spacer"></span><span class="small muted">${ds.length}/${all.length} fichiers</span></div>`;
-  if (!ds.length) return bar + `<div class="empty">${all.length ? "Aucune démo ne correspond à ces filtres." : "Aucune démo dans bridge/review/."}</div>`;
+  if (!ds.length) return subNav("releases") + bar + `<div class="empty">${all.length ? "Aucune démo ne correspond à ces filtres." : "Aucune démo dans bridge/review/."}</div>`;
   const tickets = list => groupBy(list, d => d.ticket).map(([k, g]) =>
     `<div class="dgroup"><h3>${ticketHead(g[0])}<span class="spacer"></span><span class="small muted">${dayhm(g[0].mtime)}</span></h3>${demoBlock(g)}</div>`).join("");
   let body;
@@ -2158,7 +2269,7 @@ function renderDemos(arg) {
       `<section class="panel drel"><h2 class="sec">${r ? `Release ${esc(r)} ${(S.releases || []).some(x => x.version === r) ? "" : `<span class="chip">livrée</span>`}` : "Hors release"}
         <span class="small muted">${g.length} fichiers</span></h2>${tickets(g)}</section>`).join("");
   else body = `<section class="panel drel">${tickets(ds)}</section>`;
-  return bar + `<div class="demoview">${body}</div>`;
+  return subNav("releases") + bar + `<div class="demoview">${body}</div>`;
 }
 
 // ------------------------------------------------------------- demo gallery
@@ -2612,30 +2723,14 @@ function renderDrawer() {
 
 // ------------------------------------------------------------- departments
 
+// The overview: a card per department. Its sub-band (subNav) leads to each one's page and to Comités.
 function renderDepartments() {
-  const ro = S.roster || [], sig = S.signals || {}, members = ro.filter(d => d.id !== "governor");
-  if (!choice.committee) choice.committee = {};
-  const sel = choice.committee;
-  const committees = (S.thread_index || []).filter(t => t.id.startsWith("committee-")).sort((a, b) => b.id.localeCompare(a.id));
-  return `<section class="panel" style="padding:1rem;margin-bottom:16px">
-      <h2 class="sec">Convoquer un comité de pilotage</h2>
-      <p class="small muted" style="margin-top:0">Chaque département invité fait son point (état chiffré, ce qui compte cette semaine, risques, ce qu'il te demande). Le président fait la synthèse : compte rendu dans le Journal, décisions dans Décisions, actions au gouverneur.</p>
-      <div class="opts" style="margin:0 0 .5rem">${members.map(d => `<label class="chk"><input type="checkbox" ${sel[d.id] ? "checked" : ""} onchange="choice.committee['${d.id}']=this.checked;render()">${emblem(d.id, "av")}${esc(d.name)}</label>`).join("")}
-        <button class="small" onclick="${members.map(d => `choice.committee['${d.id}']=true`).join(";")};render()">tous</button>
-        <button class="small" onclick="choice.committee={};render()">aucun</button></div>
-      <div class="form"><textarea data-draft="committee" placeholder="Sujet : « bilan de la semaine et priorités 1.3.13 », « pourquoi les revues tournent en rond sur 1.3.10 »…"></textarea>
-        <div><button class="primary" ${busy.committee ? "disabled" : ""} onclick="sendCommittee()">Convoquer</button>
-        <span class="small muted">Une session opus et un sous-agent par département : compte quelques dollars.</span></div></div>
-      ${committees.length ? `<div style="margin-top:.8rem">${committees.map(t => { const c = t.id;
-        return `<div class="sig"><span>${esc(c.replace("committee-", "Comité du "))} · <span class="muted">${esc(t.title)}</span></span>
-          <span><span class="chip ${t.replied ? "ok" : "warn"}">${t.replied ? "tenu" : (S.running_roles || []).includes("committee") ? "en séance" : "convoqué"}</span> ${talk(c, "committee", "Comité " + c.slice(10))}</span></div>`; }).join("")}</div>` : ""}
-    </section>
-    <div class="depts">${ro.map(d => {
+  const ro = S.roster || [], sig = S.signals || {};
+  return subNav("departments") + `<div class="depts">${ro.map(d => {
       const subj = "dept-" + d.id, list = convsOf(subj), latest = list[0];
       const lm = latest ? threadMsgs(latest.id) : [], last = lm[lm.length - 1];
       const busyDept = list.some(t => t.running);
-      return `<section class="panel dept clickable" onclick="if(!event.target.closest('a,button,input,label'))location.hash='dept/${esc(d.id)}'"><h3>${emblem(d.id)}<a href="#dept/${esc(d.id)}">${esc(d.name)}</a> ${busyDept ? `<span class="chip acc"><span class="dot live"></span>répond</span>` : ""}
-          <span class="spacer"></span>${d.id === "governor" ? "" : `<label class="chk" title="inviter au comité"><input type="checkbox" ${sel[d.id] ? "checked" : ""} onchange="choice.committee['${d.id}']=this.checked;render()">comité</label>`}</h3>
+      return `<section class="panel dept clickable" onclick="if(!event.target.closest('a,button,input,label'))location.hash='dept/${esc(d.id)}'"><h3>${emblem(d.id)}<a href="#dept/${esc(d.id)}">${esc(d.name)}</a> ${busyDept ? `<span class="chip acc"><span class="dot live"></span>répond</span>` : ""}</h3>
         <div class="small muted">${esc(d.executes)} · veille sur ${esc(d.stewards)}</div>
         <div>${(sig[d.id] || []).map(x => `<div class="sig ${x.level || ""}" title="${esc(x.detail || "")}"><span>${esc(x.label)}${x.detail ? ` <span class="muted small">${linkify(String(x.detail).slice(0, 80), S.repo)}</span>` : ""}</span><b>${esc(x.value)}</b></div>`).join("")
           || `<div class="empty">Pas de signal automatique : demande-lui directement.</div>`}</div>
@@ -2644,6 +2739,28 @@ function renderDepartments() {
         <div class="dfoot"><button class="small" onclick="openThread(${esc(JSON.stringify({id: subj, to: d.id, title: d.name}))})">${ico("chat")} Discuter</button>
           ${list.length ? `<a class="small" href="#dept/${esc(d.id)}">${list.length} conversation${list.length > 1 ? "s" : ""}</a>` : ""}${deptModelChip(d.id)}</div>
       </section>`; }).join("")}</div>`;
+}
+// Comités (#committees): convene one (the departments invited, a topic), then the ones convened.
+function renderCommittees() {
+  const members = (S.roster || []).filter(d => d.id !== "governor");
+  if (!choice.committee) choice.committee = {};
+  const sel = choice.committee;
+  const committees = (S.thread_index || []).filter(t => t.id.startsWith("committee-")).sort((a, b) => b.id.localeCompare(a.id));
+  return subNav("departments") + `<section class="panel" style="padding:1rem;margin-bottom:16px">
+      <h2 class="sec">Convoquer un comité de pilotage</h2>
+      <p class="small muted" style="margin-top:0">Chaque département invité fait son point (état chiffré, ce qui compte cette semaine, risques, ce qu'il te demande). Le président fait la synthèse : compte rendu dans le Journal, décisions dans Décisions, actions au gouverneur.</p>
+      <div class="opts" style="margin:0 0 .5rem">${members.map(d => `<label class="chk"><input type="checkbox" ${sel[d.id] ? "checked" : ""} onchange="choice.committee['${d.id}']=this.checked;render()">${emblem(d.id, "av")}${esc(d.name)}</label>`).join("")}
+        <button class="small" onclick="${members.map(d => `choice.committee['${d.id}']=true`).join(";")};render()">tous</button>
+        <button class="small" onclick="choice.committee={};render()">aucun</button></div>
+      <div class="form"><textarea data-draft="committee" placeholder="Sujet : « bilan de la semaine et priorités 1.3.13 », « pourquoi les revues tournent en rond sur 1.3.10 »…"></textarea>
+        <div><button class="primary" ${busy.committee ? "disabled" : ""} onclick="sendCommittee()">Convoquer</button>
+        <span class="small muted">Une session opus et un sous-agent par département : compte quelques dollars.</span></div></div>
+    </section>
+    <section class="panel" style="padding:1rem"><h2 class="sec">Comités (${committees.length})</h2>
+      ${committees.map(t => { const c = t.id;
+        return `<div class="sig"><span>${esc(c.replace("committee-", "Comité du "))} · <span class="muted">${esc(t.title)}</span></span>
+          <span><span class="chip ${t.replied ? "ok" : "warn"}">${t.replied ? "tenu" : (S.running_roles || []).includes("committee") ? "en séance" : "convoqué"}</span> ${talk(c, "committee", "Comité " + c.slice(10))}</span></div>`; }).join("")
+        || `<div class="empty">Aucun comité convoqué.</div>`}</section>`;
 }
 function sendCommittee() {
   const depts = Object.keys(choice.committee || {}).filter(k => choice.committee[k]);
@@ -2656,10 +2773,10 @@ function sendCommittee() {
 // ------------------------------------------------------------- one department
 
 function renderDeptPage(arg) {
-  const [id, sub, name] = arg.split("/");
-  if (sub === "grill" && name) return renderTopicGrill(id, name);
+  const [id, sub, name] = arg.split("/"), nav = subNav("departments");
+  if (sub === "grill" && name) return nav + renderTopicGrill(id, name);
   const d = deptOf(id);
-  if (!d) return `<p>Département inconnu. <a href="#departments">← Départements</a></p>`;
+  if (!d) return nav + `<p>Département inconnu. <a href="#departments">← Départements</a></p>`;
   const role = id === "governor" ? "governor" : "dept-" + id;
   const working = convsOf("dept-" + id).some(t => t.running);
   const asks = (S.asks.open || []).filter(a => a.raw.toLowerCase().includes("[@" + id + "]"));
@@ -2669,7 +2786,7 @@ function renderDeptPage(arg) {
     || id === "governor" && (s.role === "governor" || !(s.scope || {}).dept));
   const committees = (S.thread_index || []).filter(t => t.id.startsWith("committee-") &&
       (t.departments === "all" || (t.departments || "").split(",").includes(id))).map(t => t.id);
-  return `<p class="small"><a href="#departments">← Départements</a></p>
+  return nav + `<p class="small"><a href="#departments">← Départements</a></p>
     <div class="deptpage">
       <div>
         <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec" style="font-size:18px;display:flex;align-items:center;gap:.6rem">${emblem(d.id, "big")}${esc(d.name)} ${working ? `<span class="chip acc"><span class="dot live"></span>répond</span>` : ""}</h2>
@@ -2689,7 +2806,7 @@ function renderDeptPage(arg) {
           ${asks.map(askCard).join("") || `<div class="empty">Aucune décision ouverte de sa part.</div>`}</section>
         ${id === "governor" ? "" : `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Comités</h2>
           ${committees.map(c => `<div class="sig"><span>${esc(c.replace("committee-", "Comité du "))}</span>${talk(c, "committee", "Comité " + c.slice(10))}</div>`).join("") || `<div class="empty">Pas encore convoqué.</div>`}
-          <div style="margin-top:.5rem"><button class="small" onclick="choice.committee={'${esc(id)}':true};go('departments')">Convoquer avec ${esc(d.name)}…</button></div></section>`}
+          <div style="margin-top:.5rem"><button class="small" onclick="choice.committee={'${esc(id)}':true};go('committees')">Convoquer avec ${esc(d.name)}…</button></div></section>`}
         <section class="panel" style="padding:1rem"><h2 class="sec">Ses sessions</h2>
           ${sess.map(x => `<div class="sig"><span>${dayhm(x.started_at)} · ${esc(x.status)} ${x.thread ? "" : `<span class="chip">ops</span>`} ${x.result ? `<span class="muted small">${esc(x.result.slice(0, 90))}</span>` : ""}${x.status === "running" ? "" : " " + msgToggle(x)}</span><b>${usd(x.cost_usd)}</b></div>
             ${opened["msg-" + x.id] && !x.thread && x.status !== "running" ? sessionMsg(x) : ""}`).join("") || `<div class="empty">Aucune pour l'instant.</div>`}</section>
@@ -2767,7 +2884,7 @@ function render() {
   const chats = [...document.querySelectorAll(".chat[id]")].map(c => [c.id, c.dataset.conv, c.scrollHeight - c.scrollTop - c.clientHeight < 40]);
   renderBar();
   uxSeen(tab);
-  const views = {releases: renderReleases, factory: renderFactory, lab: renderLab, decisions: renderDecisions, self: renderSelf, departments: renderDepartments, chat: renderChat, demos: renderDemos};
+  const views = {releases: renderReleases, factory: renderFactory, lab: renderLab, decisions: renderDecisions, self: renderSelf, departments: renderDepartments, committees: renderCommittees, chat: renderChat, demos: renderDemos};
   morph(document.getElementById("main"), (S.paused.on ? `<div class="banner bad"><b>En pause.</b> ${esc(S.paused.text)} <button class="small" onclick="togglePause()">Reprendre</button></div>` : "")
     + (S.build_off.on ? `<div class="banner warn"><b>Usine à l'arrêt :</b> rien ne part en chantier, les sessions en cours finissent.
       <button class="small" onclick="go('dept/ops')">${ico("chat")} Parler à AIOps</button><button class="small" onclick="go('dept/air')">${ico("chat")} Parler à AIR</button>
@@ -2793,7 +2910,9 @@ function render() {
   if (cur && seen !== galSeen) cur.scrollIntoView({block: "nearest", inline: "nearest"});
   galSeen = seen;
   railWatch();
+  if (bandAt !== tab) { bandAt = tab; stripKeep(document.querySelector("main nav.compact")); }   // a new view only: he may scroll it
 }
+let bandAt = "";
 
 function connect() {
   const once = new URLSearchParams(location.search).has("once");
@@ -2804,11 +2923,14 @@ function connect() {
   // A dropped stream may be a logged-out device (401 → login page) or a remote one whose access closed (403).
   es.onerror = () => { live = false; if (S) renderBar(); fetch("/api/state").then(r => { if (r.status === 401 || r.status === 403) location.reload(); }).catch(() => {}); };
 }
-window.addEventListener("hashchange", () => { const k = location.hash.slice(1); if (k && k !== tab) { tab = k; thread = null; gal = null; render(); window.scrollTo(0, 0); } });
+window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (!h) return; const k = navRoute(h);
+  if (k !== tab) { tab = k; thread = null; gal = null; navOpen = false; render(); window.scrollTo(0, 0); } });
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
-  if (thread) { thread = null; render(); } else if (budgetOpen) { budgetOpen = false; render(); }
+  if (navOpen) navClose(true);
+  else if (thread) { thread = null; render(); } else if (budgetOpen) { budgetOpen = false; render(); }
 });
+document.addEventListener("click", e => { if (navOpen && !e.target.closest(".brandwrap")) navClose(); });
 connect();
 setInterval(render, 30000);   // « il y a 3 min », « depuis 12 min »: the state is only pushed when it changes
 </script>
