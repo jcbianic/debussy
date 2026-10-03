@@ -104,8 +104,9 @@ a.chip:hover{text-decoration:none;filter:brightness(.97)}
   font:700 11px/1 var(--font);letter-spacing:0;font-variant-numeric:tabular-nums}
 .talk .n{min-width:16px;height:16px;font-size:10px}
 
-/* Header: one row (brand · tabs · status summary · power switch). Narrower
-   screens give the tabs a second row; on a phone the brand's menu stands for them. */
+/* Header: one row (brand · tabs · status summary · power switches). Narrower
+   screens give the tabs a second row; on a phone the brand's menu stands for them
+   and the switches live in « État » only. */
 header{position:sticky;top:0;z-index:10;background:var(--glass-top);border:1px solid var(--glass-line);border-top:0;border-radius:0 0 var(--r3) var(--r3);box-shadow:var(--shadow);
   -webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5);
   display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:14px;margin:0 max(16px,calc((100% - 1368px) / 2));padding:0 16px}
@@ -158,7 +159,7 @@ nav.tabs button:focus-visible{outline-offset:-4px;border-radius:var(--r2)}
 /* One row is the compact form (crest alone, bare gauges); with the tabs on their own row there is room for the names. */
 .brand .bn,.ring small{display:none}header.tworow .brand .bn,header.tworow .ring small{display:inline}
 .bmode{font-size:13px;line-height:1}.bmode small{font-size:10px;margin-left:1px;color:var(--muted)}
-.bremote{font-size:11.5px;font-weight:600;line-height:18px;padding:0 7px;border-radius:999px;background:var(--warn-soft);color:var(--warn);white-space:nowrap}
+.bremote,.bstop{font-size:11.5px;font-weight:600;line-height:18px;padding:0 7px;border-radius:999px;background:var(--warn-soft);color:var(--warn);white-space:nowrap}
 .power{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:4px 14px 4px 6px;border-radius:999px;font-weight:600;white-space:nowrap}
 .power .sw{position:relative;width:36px;height:22px;border-radius:999px;background:var(--ok);flex:0 0 auto;transition:background-color .15s}
 .power .sw::after{content:"";position:absolute;top:3px;left:17px;width:16px;height:16px;border-radius:50%;background:#fff;
@@ -169,6 +170,7 @@ nav.tabs button:focus-visible{outline-offset:-4px;border-radius:var(--r2)}
 .power.discord[aria-checked="false"] .sw{background:var(--warn)}
 .power.build[aria-checked="false"]{border-color:var(--warn);background:var(--warn-soft);color:var(--warn)}
 .power.build[aria-checked="false"] .sw{background:var(--warn)}
+.sp-row .power{padding:4px}   /* « État »: the track alone, its row names it */
 .statepanel{position:fixed;z-index:15;top:calc(var(--hdrh, 60px) + 8px);right:max(12px,calc((100% - 1400px) / 2 + 16px));width:min(420px,calc(100% - 24px));
   padding:8px 16px 16px;box-shadow:var(--shadow-2);max-height:calc(100vh - var(--hdrh, 60px) - 24px);overflow-y:auto}
 .panel.statepanel{background:var(--glass-top)}
@@ -558,8 +560,8 @@ header.tworow nav.tabs button{min-height:44px}
   .nm-g.compact ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   .cluster{gap:8px}
   .summary{flex:1 1 auto;gap:8px;padding:4px 8px 4px 10px}.summary .head{flex:1 1 auto;min-width:0;max-width:none}
-  .summary .rings{gap:6px}.ring .rv,.ring.occ,.summary .chev{display:none}
-  .power{padding:4px 10px 4px 5px}
+  .summary .rings{gap:6px}.ring .rv,.summary .chev{display:none}
+  .power{padding:4px 10px 4px 5px}header .power{display:none}   /* the switches: « État » › Guildery, Chantiers */
   .statepanel{right:12px}
   textarea,select,input:not([type=checkbox]):not([type=radio]){font-size:16px}
   button.primary,.opts button,.acts button{min-height:40px}
@@ -806,9 +808,10 @@ function markChatSeen() { try { localStorage.setItem("chatSeen", new Date().toIS
 // ------------------------------------------------------------- header
 
 // One row: brand · tabs · a status summary that opens « État » (governor,
-// workers, cost, connection, quota, machine, budget) · the kill switch as a power
-// switch. Narrower screens put the tabs on a second row; on a phone the brand's
-// menu stands for them (one row, all of it sticky).
+// workers, cost, connection, quota, machine, budget) · the kill switch and
+// « Chantiers » as power switches. Narrower screens put the tabs on a second row;
+// on a phone the brand's menu stands for them and the switches are in « État »
+// only (one row, all of it sticky; a paused head and « Usine arrêtée » say what is off).
 let stateOpen = false;
 const ICON = {
   pause: '<path d="M6 3.5v9M10 3.5v9"/>',
@@ -867,15 +870,16 @@ function renderBar() {
         title="Toute la navigation${dec.title ? " · " + esc(dec.title) : ""}"><img src="/logo.png" alt="" onerror="this.remove()"><span class="bn">Guildery</span>${dec.html}${ico("chev", "chev")}</button>
       ${navOpen ? navMenu(c, at) : ""}</span>
     <span class="cluster">
-      <button class="summary" aria-expanded="${stateOpen}" onclick="stateOpen=!stateOpen;render()" title="État, quota, machine et consigne de budget${hb.length ? " · machine : " + esc(hb.map(m => m.short).join(", ")) : ""}${S.remote && S.remote.on ? " · accès distant ouvert" : ""}">
+      <button class="summary" aria-expanded="${stateOpen}" onclick="stateOpen=!stateOpen;render()" title="État, quota, machine et consigne de budget${hb.length ? " · machine : " + esc(hb.map(m => m.short).join(", ")) : ""}${S.remote && S.remote.on ? " · accès distant ouvert" : ""}${S.build_off.on ? " · usine à l'arrêt" : ""}">
         <span class="head ${head.cls}">${head.icon}<span class="hide-m">${head.long}</span><span class="show-m">${head.short}</span></span>
         <span class="sep"></span>
         <span class="rings">${ring("semaine", w.utilization, wTitle, {mark: allowed, sub: left(w.resets_at)})}${ring("5 h", f.utilization, fTitle, {sub: left(f.resets_at)})}${ring("chantiers", S.max_workers ? workers() / S.max_workers * 100 : null, "chantiers en cours / plafond", {text: `${workers()}/${S.max_workers ?? "?"}`, cls: "occ"})}</span>
         ${BUDGET_KEYS.map(k => { const l = budgetLevel(k); return l ? `<span class="bmode" title="${BLV[k]} : ${esc(budgetTitle(k, l.mode))} jusqu'à ${dayhm(l.until_local)}">${l.mode === "burn" ? "🔥" : "🌙"}${k === "five_hour" ? "<small>5h</small>" : ""}</span>` : ""; }).join("")}
         ${S.remote && S.remote.on ? `<span class="bremote" title="Accès distant ouvert depuis ${dayhm(S.remote.since)}${left(S.remote.until) ? `, fermé dans ${left(S.remote.until)} sans usage` : ""} : État › Accès distant">VPN ouvert</span>` : ""}
+        ${S.build_off.on ? `<span class="bstop" title="Usine à l'arrêt : aucun chantier ne démarre, les conversations continuent${S.build_off.text ? ` (${esc(S.build_off.text)})` : ""} : État › Chantiers">Usine arrêtée</span>` : ""}
         ${ico("chev", "chev")}</button>
       <button class="power" role="switch" aria-checked="${!paused}" onclick="togglePause()"
-        title="${paused ? "En pause : clique pour reprendre" : "En marche : clique pour mettre en pause (rien de nouveau ne démarre)"}"><span class="sw"></span><span class="hide-m">${paused ? "En pause" : "En marche"}</span><span class="show-m">${paused ? "Pause" : "Marche"}</span></button>
+        title="${paused ? "En pause : clique pour reprendre" : "En marche : clique pour mettre en pause (rien de nouveau ne démarre)"}"><span class="sw"></span>${paused ? "En pause" : "En marche"}</button>
       <button class="power build" role="switch" aria-checked="${!S.build_off.on}" onclick="toggleBuild()"
         title="${S.build_off.on ? "Usine à l'arrêt : clique pour relancer les chantiers" : "Chantiers en marche : clique pour arrêter l'usine (aucun chantier ne démarre, les conversations continuent)"}"><span class="sw"></span>Chantiers</button>
     </span>`);
@@ -993,11 +997,14 @@ function statePanel() {
   const {w, f, allowed, wTitle, fTitle} = quota(), g = gov(), paused = S.paused.on;
   return `<div class="statepanel panel" role="dialog" aria-label="État de la Guildery">
     <div class="sp-h">État</div>
-    <div class="sp-row"><span>Guildery</span><b class="${paused ? "bad" : "ok"}">${paused ? "En pause" : "En marche"}</b></div>
+    <div class="sp-row"><span>Guildery</span><b><button class="power" role="switch" aria-checked="${!paused}" aria-label="Guildery en marche" onclick="togglePause()"
+      title="${paused ? "En pause : clique pour reprendre" : "En marche : clique pour mettre en pause (rien de nouveau ne démarre)"}"><span class="sw"></span></button></b></div>
     <div class="sp-row"><span>Gouverneur</span><b class="${g.cls}">${g.pulse ? `<span class="dot live"></span>` : ""}${g.long}
       ${g.wake ? `<button class="small" title="Réveiller le gouverneur maintenant : il fait un tour de drive" onclick="wakeGov()">${ico("alarm")} Réveiller</button>` : ""}</b></div>
     <div class="sp-row"><span>Chantiers</span><b>${workers()}/${esc(S.max_workers)}
-      <button class="small" title="chantiers en cours ; leur nombre, le modèle, l'effort et le budget des builders : Usine › Réglages des chantiers" onclick="stateOpen=false;go('factory');const el=document.getElementById('workers-cfg');el&&el.scrollIntoView({block:'start'})">régler</button></b></div>
+      <button class="small" title="chantiers en cours ; leur nombre, le modèle, l'effort et le budget des builders : Usine › Réglages des chantiers" onclick="stateOpen=false;go('factory');const el=document.getElementById('workers-cfg');el&&el.scrollIntoView({block:'start'})">régler</button>
+      <button class="power build" role="switch" aria-checked="${!S.build_off.on}" aria-label="Chantiers en marche" onclick="toggleBuild()"
+        title="${S.build_off.on ? "Usine à l'arrêt : clique pour relancer les chantiers" : "Chantiers en marche : clique pour arrêter l'usine (aucun chantier ne démarre, les conversations continuent)"}"><span class="sw"></span></button></b></div>
     <div class="sp-row"><span>Coût aujourd'hui</span><b>${usd(S.cost_today)}</b></div>
     <div class="sp-row"><span>Connexion</span><b class="${live ? "" : "stale"}">${live ? "en direct" : "hors ligne"} · ${hm(S.now)}</b></div>
     <div class="sp-h">Quota</div>
