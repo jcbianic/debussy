@@ -97,6 +97,38 @@ it (`bin/stack ls`), and the steps to follow there.
 ## Protected paths (never auto-merge, even onto `release/<id>`)
 auth, billing, migrations, infra, AI prompts.
 
+## Branches auto/<date> (Director 2026-10-03, proposal 2026-10-03-d17)
+Work with no product stake runs on its own when the week would otherwise end
+with quota unused, and the Director validates the whole batch once.
+1. **When.** The tick mails the governor `from: auto` only when a drive is
+   skipped because nothing changed, `bin/usage` projects at least
+   `AUTO_MIN_LOST_PCT` of the week lost at the reset at the last 24 h's rate,
+   the 5-hour window is under its hold, chantiers are on (no `NO_BUILD`) and
+   fewer than `AUTO_MAX` auto chantiers run (`guildery.conf`).
+2. **What.** Tests only: a routine of `operating/routines.json` (flake, test
+   depending on order, slow suite, backend coverage) or a test issue with no
+   milestone and no PR. Never an issue of a milestone: it belongs to a
+   release. A cause found in application code is not fixed there: it becomes
+   an issue for a release.
+3. **Where.** `auto/<date>`, the date being the day of the next reset, cut
+   from `main` by `bin/build --release auto/<date>`. No grill gate (no
+   product decision enters it). Issue labelled `auto`, PR onto `auto/<date>`,
+   no milestone. Every other rule of this file holds.
+4. **Merge into auto/<date>.** Only `bin/auto-merge <pr>`, a squash merge,
+   only when every rule holds: base `auto/<date>` (never `main`, never
+   `release/*`); every file of the diff under `AUTO_PATHS` (test directories
+   and test configs: no application code, so no behaviour change); no
+   protected path (below); `make ci-fast` green on the head commit
+   (verification queue); the latest Guildery review newer than the last
+   commit, `ready for Director`, no blocker; within the size caps. Otherwise
+   the PR stays open and the digest names it. A test « fixed » by weakening
+   it (assertion removed, skip) is a review `blocker`.
+5. **Into main.** At the date (or earlier, when the Director asks), the
+   governor rebases `auto/<date>` on `main` and opens one PR `auto/<date>` →
+   `main` listing every PR it holds and every test deleted or skipped. The
+   Director merges it or not: that is his validation of the batch. The
+   Guildery never merges into `main`.
+
 ## Director review verbs
 Approve · Request-changes · Decide(A|B) · Push-back(with-context)
 
