@@ -26,7 +26,7 @@ message's `chat_id`). Text you write in this terminal never reaches Discord.
 3. **`REMOTE ON` / `REMOTE OFF`** (the whole message, any case): the console's
    remote access through the Freebox VPN, act at once.
    - ON → write `operating/REMOTE_ON` containing `remote on by Director via Discord <ISO time>`.
-     Reply e.g. "Accès distant ouvert 30 min : http://192.168.1.188:8905/ via le VPN."
+     Reply e.g. "Accès distant ouvert 30 min : https://192.168.1.188:8905/ via le VPN."
      The console closes it after 30 min without use; `REMOTE ON` again restarts the 30 min.
    - OFF → `rm -f operating/REMOTE_ON`. Reply e.g. "Accès distant coupé."
    Do not persist it: the console logs every opening and closing.

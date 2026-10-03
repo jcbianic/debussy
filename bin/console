@@ -32,13 +32,19 @@ milestone), the trace in the cadrage's conversation.
 
 Updates are pushed (server-sent events) as soon as the state changes; `?once`
 loads once without the live connection (headless screenshots). Off loopback the
-page asks for the login set with `console passwd` (LAN only: plain HTTP), then
+page asks for the login set with `console passwd`, then
 a signed cookie keeps the device in for 90 days. POSTs also need the X-Guildery
 header and a same-host Origin. Off the LAN (the Freebox's WireGuard VPN), only
 the authorised devices get in (REMOTE_DEVICES and operating/remote-devices.json),
 while operating/REMOTE_ON exists (opened on Discord or from the console on the
 LAN, closed after REMOTE_IDLE_MIN without use): every other request gets a 403
 before the login (« Accès distant », class Remote).
+
+HTTPS when CONSOLE_TLS_CERT and CONSOLE_TLS_KEY exist (bin/tls, a local
+authority installed once per device): on the same port, a request in clear is
+redirected to https, but for GET /ca.crt (the authority, no login), and the
+cookie is Secure. Never Strict-Transport-Security: the stacks, the portal and
+the review stay in plain HTTP on the same host. Either file missing = plain HTTP.
 """
 import hashlib
 import hmac
@@ -51,6 +57,8 @@ import os
 import re
 import secrets
 import shutil
+import socket
+import ssl
 import subprocess
 import sys
 import threading
@@ -80,7 +88,7 @@ def conf(*names: str) -> dict:
 
 
 C = conf("INKLYNE_REPO", "INKLYNE_DIR", "RELEASE_BRANCH", "STACK_BIND", "STACK_HOST", "STACK_PORTAL_PORT",
-         "CONSOLE_BIND", "CONSOLE_PORT", "WEEKLY_HARD_PCT", "PR_MAX_TOTAL_LOC",
+         "CONSOLE_BIND", "CONSOLE_PORT", "CONSOLE_TLS_CERT", "CONSOLE_TLS_KEY", "WEEKLY_HARD_PCT", "PR_MAX_TOTAL_LOC",
          "MODEL_scout", "MODEL_default", "MODEL_slow", "CONTEXT_WARN_PCT", "DISCORD_OFF_FILE", "EXPOSED_OK",
          "LAN_NET", "REMOTE_DEVICES", "REMOTE_IDLE_MIN")
 REPO = C["INKLYNE_REPO"]
@@ -109,6 +117,11 @@ REMOTE_STATE = RUNTIME / "remote.json"   # the remote devices' last requests and
 COOKIE, COOKIE_DAYS = "guildery_console", 90
 BIND = C["CONSOLE_BIND"] or C["STACK_BIND"] or "127.0.0.1"
 PORT = int(C["CONSOLE_PORT"] or 8905)
+TLS_CERT, TLS_KEY = Path(C["CONSOLE_TLS_CERT"]), Path(C["CONSOLE_TLS_KEY"])
+TLS = bool(C["CONSOLE_TLS_CERT"] and C["CONSOLE_TLS_KEY"]) and TLS_CERT.is_file() and TLS_KEY.is_file()
+SCHEME = "https" if TLS else "http"
+SECURE = "; Secure" if TLS else ""   # the session cookie never travels in clear once TLS is on
+CA_CERT = RUNTIME / "tls/ca.crt"   # the local authority's public certificate (bin/tls), GET /ca.crt in clear
 # Files the page may show: demos, meeting material, journals, the event log,
 # the Director's attachments.
 SERVABLE = ("bridge/review/", "bridge/meetings/", "memory/journal/", "memory/log/", "norms/",
@@ -3647,7 +3660,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 and hmac.compare_digest(pw_hash(pw, a["salt"]), a["hash"]):
             self.send_response(303)
             self.send_header("Set-Cookie", f"{COOKIE}={session_cookie(a)}; HttpOnly; SameSite=Lax; Path=/; "
-                                           f"Max-Age={COOKIE_DAYS * 86400}")
+                                           f"Max-Age={COOKIE_DAYS * 86400}{SECURE}")
             self.send_header("Location", "/")
             self.end_headers()
             return
@@ -3663,7 +3676,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         url, q = g
         if url.path == "/logout":
             self.send_response(303)
-            self.send_header("Set-Cookie", f"{COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0")
+            self.send_header("Set-Cookie", f"{COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0{SECURE}")
             self.send_header("Location", "/")
             self.end_headers()
         elif url.path == "/":
@@ -3838,14 +3851,58 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send(403, b"")
 
 
+class Plain(Handler):
+    """A request in clear while TLS is on: GET /ca.crt (public, no login, to
+    install the authority on a device), else a 301 to the same URL in https.
+    The remote gate still comes first."""
+
+    def answer(self):
+        if not self.remote_ok():
+            return
+        if self.command == "GET" and urlsplit(self.path).path == "/ca.crt":
+            if CA_CERT.is_file():
+                self.send(200, CA_CERT.read_bytes(), "application/x-x509-ca-cert",
+                          [("Content-Disposition", 'attachment; filename="guildery-ca.crt"')])
+            else:
+                self.send(404, b"not found", "text/plain")
+            return
+        self.close_connection = True   # a POST's body is not read
+        host = self.headers.get("Host", "")
+        if not re.fullmatch(r"[\w.\-]+(:\d+)?|\[[\d:a-fA-F.]+\](:\d+)?", host):
+            host = f"{lan_host()}:{PORT}"
+        self.send(301, b"", "text/plain", [("Location", f"https://{host}{self.path}")])
+
+    do_GET = do_HEAD = do_POST = do_OPTIONS = answer
+
+
 class Server(ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
     allow_reuse_address = True
+    tls = None   # ssl.SSLContext when TLS is on
+
+    def finish_request(self, request, client_address):
+        """In the request's thread, so a slow handshake never holds the accept
+        loop: the first byte tells TLS (0x16, a handshake) from clear HTTP."""
+        if not self.tls:
+            return super().finish_request(request, client_address)
+        request.settimeout(10)
+        try:
+            tls = request.recv(1, socket.MSG_PEEK) == b"\x16"
+            if tls:
+                request = self.tls.wrap_socket(request, server_side=True)
+            request.settimeout(None)
+        except OSError:   # ssl.SSLError included: an untrusted certificate, a probe
+            return
+        try:
+            (Handler if tls else Plain)(request, client_address, self)
+        finally:
+            if tls:
+                self.shutdown_request(request)   # the TLS socket; the raw one was detached by wrap_socket
 
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["url"]:
-        print(f"http://{lan_host()}:{PORT}/")
+        print(f"{SCHEME}://{lan_host()}:{PORT}/")
         sys.exit(0)
     if sys.argv[1:2] == ["passwd"]:
         passwd()
@@ -3853,6 +3910,9 @@ if __name__ == "__main__":
     REMOTE.tick()   # after a restart, the idle closing is recomputed before any request
     threading.Thread(target=watcher, daemon=True).start()
     srv = Server((BIND, PORT), Handler)
-    print(f"console on {BIND}:{PORT} → http://{lan_host()}:{PORT}/"
+    if TLS:
+        srv.tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        srv.tls.load_cert_chain(TLS_CERT, TLS_KEY)
+    print(f"console on {BIND}:{PORT} → {SCHEME}://{lan_host()}:{PORT}/"
           + ("" if auth() or BIND == "127.0.0.1" else " (no login yet: bin/console passwd)"), flush=True)
     srv.serve_forever()

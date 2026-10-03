@@ -28,6 +28,7 @@ channel plugin). State lives in
 | `bin/serve-demo` | `bin/serve-demo [ttl-min]` (default 120): serves `bridge/review/` files read-only on `0.0.0.0:8904` behind a secret token, stops itself at the ttl, prints one link per file. Director-authorised (2026-10-01) for sending demos (videos, screenshots) since Discord can't carry attachments |
 | `bin/responder` | always-on Claude Code session with the `discord` channel plugin (inbound) |
 | `bin/console` | the Director's management page (see *Console*): `bin/console url` prints the link, `bin/console passwd` sets its login |
+| `bin/tls` | the console's HTTPS (see *Console*): creates the local authority once, signs the server certificate (397 days); `bin/tls renew` signs a new one |
 | `bin/observe` | the event log (see *Event log*): diffs the file state + release PRs into `memory/log/events/<day>.jsonl`; `observe stats <day> [days]` |
 | `bin/committee` | `bin/committee <file>`: a steering committee convened from the console |
 | `bin/compact` | `compact daily [day]` / `compact weekly [day]`: nightly review and weekly retrospective with improvement proposals |
@@ -241,8 +242,22 @@ Director tests a release from his own machine (Director 2026-09-26/27):
 portal's reach, port 8905). `bin/console url` prints the link. Off loopback it
 asks for the login set with `bin/console passwd` (identifier + password,
 PBKDF2 in `runtime/console.auth`); a signed cookie then keeps the device in for
-90 days, and a new password logs every device out. Plain HTTP: LAN only. Off
-the LAN, add `-L 8905:localhost:8905` to the `bin/stack tunnel` command.
+90 days, and a new password logs every device out. **HTTPS** (proposal
+2026-10-03-d51: the browser's microphone needs a secure context) once `bin/tls`
+has written `CONSOLE_TLS_CERT` and `CONSOLE_TLS_KEY` (default
+`runtime/tls/console.{crt,key}`, signed by a local authority,
+`runtime/tls/ca.{key,crt}`, keys 0600, never committed; P-256, authority 10
+years, server certificate 397 days for the LAN IP, the host name,
+`<host>.local`, `localhost`): `https://<LAN IP>:8905/`, cookie `Secure`. On the
+same port a request in clear gets a 301 to https, except `GET /ca.crt`, the
+authority's public certificate served without login so that each device
+installs it once (`bin/tls` prints how: Chrome, Firefox, Android, iOS with
+« Réglages des certificats »); without it the page is blocked. Before the 397
+days: `bin/tls renew` and a console restart, nothing to redo on the devices. Never
+`Strict-Transport-Security` (it would force HTTPS on the stacks, the portal and
+the review, still plain HTTP; the portal link stays `http://`). Either file
+missing = plain HTTP, LAN only. Off the LAN, add `-L 8905:localhost:8905` to
+the `bin/stack tunnel` command.
 It is a **view on the files**, never a second source of truth (Mauricio's rule):
 - **Releases** (default): each open `release/*` branch as a pipeline — milestone
   issues without a PR, building (a `build-<n>` session runs, or draft; an issue
