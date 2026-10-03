@@ -2554,6 +2554,7 @@ def watched_signature(include_events: bool) -> str:
             LOG / "daily", LOG / "weekly", HOME / "memory/journal", BRIEFS, HOME / "bridge/review", CONVERSATIONS, SUMMARIES,
             RS.GRILLS, RS.REVIEWS, RS.STRAIGHTEN, RS.ARCHIVES]
     dirs += list((RUNTIME / "stacks").glob("*")) + list(INBOX.glob("to-*")) + [TELL] + list(TELL.glob("*"))
+    dirs += list((RUNTIME / "mailboxes").glob("*"))   # the boxes nobody reads (a department's page, orphan mail)
     if include_events:
         dirs.append(LOG / "events")
         # Live Claude Code and omp processes and what they do (Usine tab): a new process at
@@ -2654,6 +2655,8 @@ def build_state() -> dict:
                   if (RUNTIME / "stacks/portal.token").exists() else "",
         "events": ev, "docs": docs(), "demos": demos(), "tick": tick_tail(),
         "factory": FACTORY.factory(sess, HOME, RUNTIME, MAIL, INBOX),
+        # Each agent's mail, received and handled (its page's « Courrier »): first paragraphs only, the whole text via /api/mail.
+        "mail_log": {r["id"]: FACTORY.mail_log(r["id"], RUNTIME, INBOX, SESSIONS) for r in roster()},
     }
 
 
@@ -3754,6 +3757,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send(200, json.dumps(quota_history(max(1, min(int(days) if days.isdigit() else 30, 60)))).encode())
         elif url.path == "/api/state":
             self.send(200, self.client_state()(STATE.current()[1]))
+        elif url.path == "/api/mail":   # one mail of an agent's « Courrier », whole: a name of its listing, never a path
+            agent, name = q.get("agent", [""])[0], q.get("name", [""])[0]
+            m = FACTORY.mail_text(agent, name, RUNTIME, INBOX) if agent in {r["id"] for r in roster()} else None
+            if m:
+                self.send(200, json.dumps(m, ensure_ascii=False).encode())
+            else:
+                self.send(404, b'{"error":"courrier introuvable"}')
         elif url.path == "/api/thread":
             tid = q.get("id", [""])[0]
             self.send(200, json.dumps([m for m in messages() if m["thread"] == tid]).encode())

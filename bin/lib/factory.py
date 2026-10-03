@@ -20,6 +20,10 @@ else starts. Sources, all files:
 - runtime/drive/state.json: the tick's last decision and its reason (bin/tick).
 - runtime/drive/verdict.json: the governor's last drive verdict (governor.md).
 - the governor's mailbox and the inbox's per-agent boxes.
+- each agent's mail, received and handled (mail_log, a department's page):
+  runtime/mailboxes/governor and its processed/, the inbox's messages `to:` an
+  agent from another agent, and the boxes nobody reads (runtime/mailboxes/<x>
+  but governor's: `bin/guildery send <x>` without --thread), flagged orphan.
 - runtime/verify/: the verification queue (bin/verify): depth, the run in the slot, waits.
 """
 import json
@@ -315,6 +319,115 @@ def queues(mail: Path, inbox: Path, runtime: Path) -> dict:
                       "stuck": sum(1 for f in files if str(f) in spawned),   # a turn ran and left them unfiled
                       "items": [_mail_item(f) for f in files[:5]]})
     return {"governor": [_mail_item(p) for p in gov], "inbox": boxes, "verify": VQ.snapshot(runtime)}
+
+
+SID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")   # a session record id
+NAMED = ("drive", "sweep", "digest", "auto", "land", "budget")   # the loop's own mail, named after its sender
+INBOX_SCAN = 300   # the inbox's processed/: only its last file names (timestamped) are read
+_PARSED: dict = {}   # path → ((mtime_ns, size), parsed): a mail is read again only once it changed
+
+
+def _mail_parse(p: Path) -> dict | None:
+    """A mail's header (frontmatter, or a bare `from: x` line, the tick's mail)
+    and its first paragraph; at: its header's `at`, else its mtime."""
+    try:
+        st = p.stat()
+        if (hit := _PARSED.get(str(p))) and hit[0] == (st.st_mtime_ns, st.st_size):
+            return hit[1]
+        text = p.read_text(errors="replace")
+    except OSError:
+        return None
+    meta, body = {}, text
+    if m := re.match(r"---\n(.*?)\n---\n?", text, re.S):
+        body = text[m.end():]
+        for line in m.group(1).splitlines():
+            k, _, v = line.partition(":")
+            meta[k.strip()] = v.strip()
+    elif m := re.match(r"from:\s*(\S+)[^\n]*\n", text):
+        meta["from"], body = m.group(1), text[m.end():]
+    try:
+        at = datetime.fromisoformat(meta.get("at", "")).timestamp()
+    except ValueError:
+        at = st.st_mtime
+    if len(_PARSED) > 5000:   # moved and gone mails: the cache restarts rather than grows
+        _PARSED.clear()
+    parsed = {"meta": meta, "first": _one_line(body.strip().split("\n\n")[0], 240), "at": at}
+    _PARSED[str(p)] = ((st.st_mtime_ns, st.st_size), parsed)
+    return parsed
+
+
+def _sender(p: Path, meta: dict, first: str, sessions: Path) -> str:
+    """Who sent it, readable: the loop's name (drive, sweep…) or a department,
+    the `[@dept]` a session's hand-off starts with, else that session's role."""
+    f = meta.get("from", "")
+    if f and not SID.fullmatch(f):
+        return f
+    if m := re.match(r"\d{8}T\d{4,6}-([a-z]+)", p.name):
+        if m[1] in NAMED:
+            return m[1]
+    if m := re.match(r"\[@([a-z][a-z0-9-]*)\]", first):
+        return m[1]
+    rec = _read_json(sessions / f"{f}.json") if f else None
+    return (rec or {}).get("role") or f[:8] or "?"
+
+
+def _newest(d: Path, n: int, skip: str = "") -> list[Path]:
+    """The last n mails of a box by name (timestamped), but those ending in skip."""
+    try:
+        names = sorted(x for x in os.listdir(d) if x.endswith(".md") and not x.startswith("."))[-n:]
+    except OSError:
+        return []
+    return [d / x for x in names if not (skip and x.endswith(skip))]
+
+
+def _mail_entries(agent: str, runtime: Path, inbox: Path, n: int) -> list[tuple]:
+    """(path, box, pending, orphan, parsed) of an agent's mail, pending and
+    orphan first, then the newest; at most n."""
+    home, boxes = runtime.parent, runtime / "mailboxes"
+    cands = []   # (path, pending, orphan, from the inbox)
+    if agent == "governor":
+        cands += [(p, True, False, False) for p in _newest(boxes / "governor", n)]
+        cands += [(p, False, False, False) for p in _newest(boxes / "governor/processed", n)]
+        # A box of no department (a chantier's role): nobody reads it either, the governor's page shows it.
+        ids = {d.get("id") for d in (_read_json(home / "departments/roster.json") or {}).get("departments", [])}
+        if boxes.is_dir():
+            cands += [(p, False, True, False) for d in sorted(boxes.iterdir())
+                      if d.is_dir() and d.name != "governor" and d.name not in ids for p in _newest(d, n)]
+    else:
+        cands += [(p, False, True, False) for p in _newest(boxes / agent, n)]
+    # The inbox: what another agent sent it (the console's own, -director.md, are the Director's, in his threads).
+    cands += [(p, True, False, True) for p in _newest(inbox / f"to-{agent}", n, "-director.md")]
+    cands += [(p, False, False, True) for p in _newest(inbox / "processed", INBOX_SCAN, "-director.md")]
+    out = []
+    for p, pending, orphan, inb in cands:
+        m = _mail_parse(p)
+        if not m:
+            continue
+        if inb and (m["meta"].get("to") != agent or m["meta"].get("from", "director") == "director"):
+            continue
+        out.append((p, os.path.relpath(p.parent, home), pending, orphan, m))
+    out.sort(key=lambda e: (e[2] or e[3], e[4]["at"]), reverse=True)
+    return out[:n]
+
+
+def mail_log(agent: str, runtime: Path, inbox: Path, sessions: Path, n: int = 30) -> list[dict]:
+    """An agent's mail, received and handled (its department page): the first
+    paragraph of each; the whole text on demand (mail_text)."""
+    return [{"name": p.name, "box": box, "at": _iso(m["at"]), "pending": pending, "orphan": orphan,
+             "from": _sender(p, m["meta"], m["first"], sessions), "text": m["first"]}
+            for p, box, pending, orphan, m in _mail_entries(agent, runtime, inbox, n)]
+
+
+def mail_text(agent: str, name: str, runtime: Path, inbox: Path, n: int = 30) -> dict | None:
+    """One mail of an agent's listing, whole: found by name among that listing,
+    never a path built from the request."""
+    for p, box, *_ in _mail_entries(agent, runtime, inbox, n):
+        if p.name == name:
+            try:
+                return {"name": name, "box": box, "text": p.read_text(errors="replace")[:200_000]}
+            except OSError:
+                return None
+    return None
 
 
 def factory(guildery_sessions: list[dict], home: Path, runtime: Path, mail: Path, inbox: Path) -> dict:

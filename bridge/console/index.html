@@ -2823,6 +2823,7 @@ function renderDeptPage(arg) {
         <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">En cours</h2>
           ${live.map(s => (id === "governor" && !(s.scope || {}).dept ? `<div class="small"><span class="chip warn">sans département</span></div>` : "") + liveSession(s)).join("")
             || `<div class="empty">Aucune session en cours.</div>`}</section>
+        ${mailPanel(id)}
         ${id === "governor" ? "" : roadmapPanel(id)}
         ${TOPIC_DEPTS.includes(id) ? topicGrillsPanel(id) : ""}
         <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Réglages par défaut</h2>
@@ -2840,6 +2841,33 @@ function renderDeptPage(arg) {
       <section class="panel convo">${convPanel("dept-" + id, {placeholder: `Écris à ${d.name}… (Ctrl+Entrée)`,
         empty: id === "governor" ? "Pas encore de message." : `Demande-lui ce qui compte pour ${d.name} cette semaine, ou pousse une question précise.`})}</section>
     </div>`;
+}
+
+// « Courrier »: the mail an agent received, waiting or handled (the governor's
+// box, another agent's message in the inbox), the orphans on top (a box nobody
+// reads: bin/guildery send without --thread). The whole text on click (/api/mail), escaped.
+const mailTexts = {};   // "<agent>/<name>" → its whole text, once fetched
+const mailChip = m => m.orphan ? `<span class="chip bad" title="boîte que personne ne lit : ${esc(m.box)}">orphelin</span>`
+  : m.pending ? `<span class="chip warn">en attente</span>` : `<span class="chip">traité</span>`;
+function mailPanel(id) {
+  const L = (S.mail_log || {})[id] || [], waiting = L.filter(m => m.pending).length, lost = L.filter(m => m.orphan).length;
+  return `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Courrier
+      ${waiting ? `<span class="chip warn">${waiting} en attente</span>` : ""}${lost ? `<span class="chip bad">${lost} orphelin${lost > 1 ? "s" : ""}</span>` : ""}</h2>
+    ${L.map(m => { const k = id + "/" + m.name, open = opened["mail-" + k];
+      return `<div class="sig" role="button" tabindex="0" style="cursor:pointer" aria-expanded="${!!open}" title="${esc(m.box + "/" + m.name)}"
+          onclick="toggleMail(${esc(JSON.stringify(id))},${esc(JSON.stringify(m.name))})" onkeydown="if(event.key==='Enter')this.click()">
+        <span><span class="muted small">${dayhm(m.at)}</span> <span class="chip acc">${esc(m.from)}</span> ${esc(m.text)}</span><b>${mailChip(m)}</b></div>
+        ${open ? `<pre class="tick" style="max-height:24rem;overflow:auto;margin:.3rem 0 .6rem">${mailTexts[k] == null ? "chargement…" : esc(mailTexts[k])}</pre>` : ""}`; }).join("")
+      || `<div class="empty">Aucun courrier.</div>`}</section>`;
+}
+function toggleMail(agent, name) {
+  const k = agent + "/" + name;
+  opened["mail-" + k] = !opened["mail-" + k];
+  if (opened["mail-" + k] && mailTexts[k] == null)
+    fetch(`/api/mail?agent=${encodeURIComponent(agent)}&name=${encodeURIComponent(name)}`).then(r => r.ok ? r.json() : null)
+      .then(j => { mailTexts[k] = j ? j.text : "Introuvable : ce courrier n'est plus dans sa liste."; render(); })
+      .catch(() => { mailTexts[k] = "Lecture impossible."; render(); });
+  render();
 }
 
 // Issues labelled dept:<id> + roadmap (bin/console fetch_roadmap): à venir by
