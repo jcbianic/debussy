@@ -898,6 +898,58 @@ def day_kinds(day: str) -> Counter:
         return Counter(kinds)
 
 
+_QUOTA_HIST: dict[str, tuple[int, list[tuple[datetime, dict]]]] = {}   # day -> (bytes consumed, its quota samples)
+_QUOTA_LOCK = threading.Lock()
+
+
+def quota_history(days: int = 30) -> list[dict]:
+    """The hourly quota samples (bin/observe's quota.sample) of the last `days`
+    days, oldest first: [{ts, week, five_hour, week_resets}] (État › Quota, the
+    curves). Cached per day file on its size, like day_kinds: a past day is read
+    once, today only on what was appended since. The event files are never
+    purged (bin/compact only drops old attachments): a purge added one day must
+    keep at least 30 days of quota.sample, the default read here (60 at most)."""
+    now = datetime.now(PARIS)
+    keep = {(now.date() - timedelta(days=i)).isoformat() for i in range(61)}
+    out = []
+    with _QUOTA_LOCK:
+        for stale in [d for d in _QUOTA_HIST if d not in keep]:
+            del _QUOTA_HIST[stale]
+        for i in range(days, -1, -1):
+            day = (now.date() - timedelta(days=i)).isoformat()
+            off, samples = _QUOTA_HIST.get(day, (0, []))
+            try:
+                with (LOG / "events" / f"{day}.jsonl").open("rb") as f:
+                    size = os.fstat(f.fileno()).st_size
+                    if size < off:   # rewritten or truncated: reread
+                        off, samples = 0, []
+                    if size > off:
+                        f.seek(off)
+                        chunk = f.read()
+                        end = chunk.rfind(b"\n") + 1   # a line still being written waits for its newline
+                        samples = samples + [s for s in map(_quota_sample, chunk[:end].splitlines()) if s]
+                        off += end
+            except OSError:
+                continue
+            _QUOTA_HIST[day] = (off, samples)
+            out += samples
+    since = now - timedelta(days=days)
+    return [s for t, s in sorted(out, key=lambda x: x[0]) if t >= since]   # by instant: the ts offsets change with DST
+
+
+def _quota_sample(line: bytes) -> tuple[datetime, dict] | None:
+    if b'"quota.sample"' not in line:   # most lines: no JSON parse
+        return None
+    try:
+        e = json.loads(line)
+        t = parse_ts(e["ts"])
+        if e.get("kind") != "quota.sample" or not t:
+            return None
+        return t, {"ts": e["ts"], "week": e.get("week_pct"), "five_hour": e.get("five_hour_pct"), "week_resets": e.get("week_resets")}
+    except (ValueError, AttributeError, KeyError, TypeError):
+        return None
+
+
 def docs() -> list[dict]:
     """Journals the page lists: governor journal, daily and weekly reviews."""
     out = []
@@ -3020,6 +3072,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif url.path == "/api/ux/stats":   # Auto-amélioration › Usage
             days = q.get("days", ["7"])[0]
             self.send(200, json.dumps(UX.stats(None, max(1, min(int(days) if days.isdigit() else 7, 60)))).encode())
+        elif url.path == "/api/quota/history":   # État › Quota, the curves (not in /api/state: up to 1440 points)
+            days = q.get("days", ["30"])[0]
+            self.send(200, json.dumps(quota_history(max(1, min(int(days) if days.isdigit() else 30, 60)))).encode())
         elif url.path == "/api/state":
             self.send(200, STATE.current()[1])
         elif url.path == "/api/thread":

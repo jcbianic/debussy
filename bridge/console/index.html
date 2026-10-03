@@ -144,6 +144,17 @@ nav.tabs button:focus-visible{outline-offset:-4px;border-radius:var(--r2)}
 .meter .track{height:6px;background:var(--line);border-radius:3px;overflow:hidden;position:relative}
 .meter .fill{display:block;height:100%;background:var(--accent);border-radius:3px}.meter .fill.hot{background:var(--warn)}.meter .fill.red{background:var(--bad)}
 .meter .mark{position:absolute;top:0;width:2px;height:6px;background:var(--ink);opacity:.55}
+/* État › Quota, the hourly curves (quotaCharts) */
+.qhl{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;margin:10px 0 2px;font-size:12px;font-weight:600;color:var(--ink2)}
+.qhl span{font-weight:400;color:var(--muted)}.qhl i{font-style:normal}.qhl .k-cap{color:var(--bad)}.qhl .k-rst{color:var(--warn)}
+.qh{display:block;width:100%;height:auto;overflow:visible}
+.qh .ax{stroke:var(--line2);stroke-width:1}.qh .day{stroke:var(--line);stroke-width:1}
+.qh .used{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.qh .allow{fill:none;stroke:var(--ink2);stroke-width:1.1;stroke-dasharray:3 3;stroke-linecap:round;opacity:.7}
+.qh .cap{stroke:var(--bad);stroke-width:1;stroke-dasharray:2 3}.qh .rst{stroke:var(--warn);stroke-width:1.2}
+.qh text{font-size:9px;fill:var(--muted);font-variant-numeric:tabular-nums}.qh text.cap{fill:var(--bad);stroke:none}
+.qh .used,.qh .allow,.qh line,.qh text{pointer-events:none}
+.qh .hv{fill:transparent}.qh .hv:hover{fill:var(--accent-soft)}
 
 /* Layout, panels, sections */
 main{max-width:1400px;margin:0 auto;padding:20px 16px 48px}
@@ -731,8 +742,68 @@ const hostRows = () => { const h = S.host || {}, ms = h.measures || [];
   return `${ms.map(m => `<div class="sp-row"><span>${esc(m.label)}</span><b class="${esc(m.level)}">${esc(m.value)}</b></div>`).join("")
     || `<div class="sp-row"><span class="small muted">aucune mesure lisible</span></div>`}
     <div class="sp-note">${h.at ? `lu ${dayhm(h.at)}` : "jamais lu"}</div>`; };
+// État › Quota, the curves: bin/observe's hourly samples (GET /api/quota/history,
+// 30 days), loaded when the panel opens, then once an hour while it stays open
+// (render runs every 30 s). Inline SVG, no library. A missing hour stays a gap.
+let qhist = null, qhistAt = 0, qhistRange = "week";
+const QH_RANGES = [["week", "semaine en cours"], ["7", "7 j"], ["30", "30 j"]];
+const QH_HOLD = 90;   // FIVE_HOUR_HOLD_PCT (guildery.conf): spawns hold above it
+const QH_HOUR = new Intl.DateTimeFormat("en-GB", {hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Paris"});
+function quotaHistLoad() {
+  if (Date.now() - qhistAt < 3600e3) return;
+  qhistAt = Date.now();
+  fetch("/api/quota/history?days=30").then(r => r.ok ? r.json() : null).then(j => { if (j) { qhist = j; render(); } }).catch(() => {});
+}
+// The allowance as bin/usage computes it, at the sample's hour of its own week:
+// (hours since the reset + 24) / 168. PACE_UNTIL and the budget instructions aside.
+const qhAllowed = s => isNaN(s.r) ? null : Math.min(100, ((s.t - s.r) / 3600e3 + 168 + 24) / 168 * 100);
+function quotaCharts() {
+  quotaHistLoad();
+  const pick = `<div class="sp-row"><span>Historique</span><b><span class="seg">${QH_RANGES.map(([k, l]) =>
+    `<button class="small ${qhistRange === k ? "sel" : ""}" onclick="qhistRange='${k}';render()">${l}</button>`).join("")}</span></b></div>`;
+  if (!qhist) return pick + `<div class="sp-note">chargement des relevés…</div>`;
+  const all = qhist.map(s => ({t: Date.parse(s.ts), r: Date.parse(s.week_resets), w: s.week, f: s.five_hour})).filter(s => !isNaN(s.t));
+  const now = Date.now(), weekReset = Date.parse((S.quota.week || {}).resets_at) || (all.length ? all[all.length - 1].r : NaN);
+  const [x0, x1] = qhistRange === "week" ? [weekReset - 168 * 3600e3, weekReset] : [now - qhistRange * 86400e3, now];
+  const pts = all.filter(s => qhistRange === "week" ? Math.abs(s.r - weekReset) <= 3600e3 : s.t >= x0 && s.t <= x1);
+  if (pts.length < 2) return pick + `<div class="sp-note">Pas encore assez de relevés${qhistRange === "week" ? " cette semaine" : ""}.</div>`;
+  const W = 400, PT = 8, PH = 60, H = PT + PH + 12, X = t => ((t - x0) / (x1 - x0) * W).toFixed(1), Y = v => (PT + (1 - Math.min(100, Math.max(0, v)) / 100) * PH).toFixed(1);
+  // A line breaks on a missing hour; the week's also on a reset (a vertical line where it fell).
+  const resets = [], gap = pts.map((s, i) => { const p = pts[i - 1]; return !p || Math.floor(s.t / 3600e3) - Math.floor(p.t / 3600e3) > 1; });
+  const reset = pts.map((s, i) => { const p = pts[i - 1], r = !!p && Math.abs(s.r - p.r) > 3600e3;
+    if (r) resets.push(Math.min(s.t, Math.max(p.t, p.r)));
+    return r; });
+  const line = (v, week) => { let d = "", on = false;
+    pts.forEach((s, i) => { const y = v(s);
+      if (y == null) { on = false; return; }
+      const cont = on && !gap[i] && !(week && reset[i]);
+      d += cont ? `L${X(s.t)},${Y(y)}` : `M${X(s.t)},${Y(y)}l0,0`; on = true; });
+    return d; };
+  const days = [];   // Paris midnights
+  for (let t = Math.ceil(x0 / 3600e3) * 3600e3; t <= x1; t += 3600e3) if (QH_HOUR.format(t) === "00") { days.push(t); t += 22 * 3600e3; }
+  const wday = t => new Date(t).toLocaleDateString("fr-FR", {weekday: "short", timeZone: "Europe/Paris"});
+  const dayLabel = t => qhistRange !== "30" ? wday(t) : wday(t) === "lun." ? new Date(t).toLocaleDateString("fr-FR", {day: "numeric", month: "numeric", timeZone: "Europe/Paris"}) : "";
+  const when = t => new Date(t).toLocaleString("fr-FR", {weekday: "short", ...(qhistRange === "week" ? {} : {day: "numeric"}), hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris"});
+  const bw = budgetLevel("week"), paced = /paced over/.test(S.quota.pace || "");
+  const caveat = bw || paced ? ` (permis au rythme normal${bw ? ` : consigne « ${budgetTitle("week", bw.mode)} » en cours` : ""}${paced ? ", hors PACE_UNTIL" : ""})` : "";
+  const tip = s => { const a = qhAllowed(s), r = v => v == null ? "?" : Math.round(v);
+    return `${when(s.t)} · semaine ${r(s.w)} % / permis ${r(a)} % · 5 h ${r(s.f)} %${caveat}`; };
+  const hw = Math.max(.5, 3600e3 / (x1 - x0) * W);
+  const chart = (series, ref, refLabel, cuts = []) => `<svg class="qh" viewBox="0 0 ${W} ${H}" role="img">
+    ${days.map(t => `<line class="day" x1="${X(t)}" x2="${X(t)}" y1="${PT}" y2="${PT + PH}"/>${dayLabel(t) ? `<text x="${(+X(t) + 2).toFixed(1)}" y="${H - 2}">${dayLabel(t)}</text>` : ""}`).join("")}
+    <line class="ax" x1="0" x2="${W}" y1="${PT + PH}" y2="${PT + PH}"/>
+    ${pts.map(s => `<rect class="hv" x="${(+X(s.t) - hw / 2).toFixed(1)}" y="${PT}" width="${hw.toFixed(1)}" height="${PH}"><title>${esc(tip(s))}</title></rect>`).join("")}
+    ${ref != null && !isNaN(ref) ? `<line class="cap" x1="0" x2="${W}" y1="${Y(ref)}" y2="${Y(ref)}"/><text class="cap" x="${W}" y="${+Y(ref) - 2}" text-anchor="end">${esc(refLabel)}</text>` : ""}
+    ${cuts.map(t => `<line class="rst" x1="${X(t)}" x2="${X(t)}" y1="${PT}" y2="${PT + PH}"/>`).join("")}
+    ${series}</svg>`;
+  const cap = +S.weekly_hard_pct;
+  return pick + `<div class="qhl">Semaine <span>— utilisé · ┄ permis${cap ? ` · <i class="k-cap">┄ plafond ${cap} %</i>` : ""}${resets.length ? ` · <i class="k-rst">│ remise à zéro</i>` : ""}</span></div>
+    ${chart(`<path class="allow" d="${line(qhAllowed, true)}"/><path class="used" d="${line(s => s.w, true)}"/>`, cap || null, `plafond ${cap} %`, resets)}
+    <div class="qhl">Fenêtre de 5 h <span>— utilisé · <i class="k-cap">┄ seuil ${QH_HOLD} %</i></span></div>
+    ${chart(`<path class="used" d="${line(s => s.f)}"/>`, QH_HOLD, `seuil ${QH_HOLD} %`)}`;
+}
 function statePanel() {
-  if (!stateOpen) return "";
+  if (!stateOpen) { qhistAt = 0; return ""; }   // reopened: the curves reload
   const {w, f, allowed, wTitle, fTitle} = quota(), g = gov(), paused = S.paused.on;
   return `<div class="statepanel panel" role="dialog" aria-label="État de la Guildery">
     <div class="sp-h">État</div>
@@ -748,6 +819,7 @@ function statePanel() {
     <div class="sp-note">${allowed != null ? `Permis à ce stade de la semaine : ${allowed} % (repère sur la jauge). ` : ""}${w.resets_at ? `Semaine remise à zéro ${dayhm(w.resets_at)}${left(w.resets_at) ? ` (dans ${left(w.resets_at)})` : ""}. ` : ""}${f.resets_at ? `Fenêtre de 5 h remise à zéro ${dayhm(f.resets_at)}${left(f.resets_at) ? ` (dans ${left(f.resets_at)})` : ""}.` : w.resets_at ? "Fenêtre de 5 h pas encore entamée." : ""}</div>
     <div class="sp-row"><span class="small muted">${S.quota && S.quota.fetched_at ? `lu ${dayhm(S.quota.fetched_at * 1000)}` : "jamais lu"}</span><b>
       <button class="small" title="Relire le quota maintenant, sans attendre le cache (changement de compte, fenêtre remise à zéro)" ${busy.quota ? "disabled" : ""} onclick="send('quota','/api/quota/refresh',{})">${ico("refresh")} ${busy.quota ? "Lecture…" : "Actualiser"}</button></b></div>
+    ${quotaCharts()}
     <div class="sp-h">Machine</div>
     ${hostRows()}
     <div class="sp-h">Consigne de budget</div>
