@@ -223,6 +223,60 @@ function uxChart(s) {
     <div class="small muted" style="display:flex;justify-content:space-between">${ends.map(l => `<span>${esc(l)}</span>`).join("")}</div>
     <div class="small muted">Minutes vues par ${hours ? "heure aujourd'hui" : "jour"}, tous onglets · max ${max} min</div>`;
 }
+// The improvements' funnel, at the head of Analytics: the board's cards (S.improvements) dropped in the
+// period (dropped_at, else since; Paris days, like the usage) through its columns. A card counts in its
+// column's step and every one before (Go = En cours or Livrées); a closed or expired card, in the steps it
+// passed before (framed_at → Cadrées, a run → Go), and it leaves there: per step, count = waiting
+// + exits + next step. Dates: framed_at (the framing file's: a reframing moves it), the Go his answer's
+// (reply keeps only the last one: else the run's start, flagged), done_at. Page only, nothing logged.
+const IMP_FUNNEL = [["Déposées", "", ""], ["Cadrées", "depuis le dépôt", "des déposées"], ["Go", "depuis le cadrage", "des cadrées"], ["Livrées", "depuis le Go", "des Go"]];
+function impDur(ms) {
+  const m = ms / 60000, f = (x, u) => `${x.toFixed(x < 10 ? 1 : 0).replace(".", ",")} ${u}`;
+  return m < 90 ? f(m, "min") : m < 2880 ? f(m / 60, "h") : f(m / 1440, "j");
+}
+function impFunnel() {
+  const paris = d => d.toLocaleDateString("sv-SE", {timeZone: "Europe/Paris"});
+  const from = paris(new Date(Date.parse(paris(new Date()) + "T12:00:00Z") - (uxDays - 1) * 864e5));
+  const rows = (S.improvements || []).filter(i => { const d = t(i.dropped_at || i.since); return d && paris(d) >= from; }).map(i => {
+    const r = i.reply || {}, run = i.run || {}, closed = i.stage === "closed", go = r.answer === "go" && r.at;
+    const reach = closed ? (run.started_at ? 2 : i.framed_at ? 1 : 0) : ["dropped", "framed", "building", "landed"].indexOf(i.stage);
+    return {i, reach, closed, fb: reach >= 2 && !go, at: [i.dropped_at, i.framed_at, go ? r.at : run.started_at, i.done_at].map(t)};
+  });
+  const seg = `<span class="seg" role="group" aria-label="Période">${UX_PERIODS.map(([d, l]) => `<button class="small ${uxDays === d ? "sel" : ""}" onclick="uxPick(${d}, uxOnly)">${l}</button>`).join("")}</span>`;
+  const keep = `Le Tableau ne garde les livrées et fermées que 30 jours après leur fin : 30 j est la plus longue période lisible${uxDays === 30 ? ", ses cartes les plus anciennes peuvent y manquer" : ""}.`;
+  const head = `<h2 class="sec">Entonnoir des améliorations</h2>
+    <div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:.75rem">${seg}
+      <span class="small muted">période de toute la page · cartes du Tableau déposées depuis le ${esc(from.slice(8, 10) + "/" + from.slice(5, 7))}</span></div>`;
+  if (!rows.length) return `<section class="panel" style="padding:1rem;margin-bottom:16px">${head}<div class="empty">Aucune carte déposée sur cette période.</div>
+    <p class="small muted" style="margin-bottom:0">${keep}</p></section>`;
+  const link = i => `<a href="#" onclick="event.preventDefault();openImp('${esc(i.id)}')" title="${esc(i.title)}">${esc(i.id)}</a>`;
+  const plural = (n, w) => `${n} ${w}${n > 1 ? "s" : ""}`;
+  const steps = IMP_FUNNEL.map(([label, since, of], k) => {
+    const got = rows.filter(x => x.reach >= k), prev = k ? rows.filter(x => x.reach >= k - 1).length : 0;
+    const ds = [], neg = [];
+    if (k) got.forEach(x => { if (x.at[k] && x.at[k - 1]) (x.at[k] - x.at[k - 1] < 0 ? neg : ds).push(x.at[k] - x.at[k - 1]); });
+    ds.sort((a, b) => a - b);
+    const med = ds.length ? (ds[ds.length - 1 >> 1] + ds[ds.length >> 1]) / 2 : null;
+    const fb = k >= 2 ? got.filter(x => x.fb).length : 0;
+    const wait = k < 3 ? got.filter(x => x.reach === k && !x.closed) : [];
+    const out = got.filter(x => x.reach === k && x.closed), exp = out.filter(x => x.i.why === "expirée sans Go").length;
+    return `<div class="col"><h3><span>${label}</span><span>${got.length}</span></h3>
+      <div class="small" style="padding:0 4px">${k ? `<b>${prev ? Math.round(got.length / prev * 100) : 0} %</b> <span class="muted">${of}</span><br>` : `<span class="muted">sur la période</span><br>`}
+        ${k ? med === null ? `<span class="muted">délai : aucune date</span>` : `médiane <b>${fb ? "≈ " : ""}${impDur(med)}</b> <span class="muted">${since} (${ds.length} carte${ds.length > 1 ? "s" : ""})</span>` : ""}
+        ${neg.length ? `<div class="muted">${plural(neg.length, "exclue")} : cadrage réécrit après le Go</div>` : ""}
+        ${fb ? `<div><span class="chip warn" title="reply ne garde que la dernière réponse : quand ce n'est plus le Go, le Go est daté du début de l'application (run.started_at)">≈ ${fb} Go daté${fb > 1 ? "s" : ""} du début de l'application</span></div>` : ""}
+        ${out.length ? `<div class="muted" style="margin-top:4px">sortie${out.length > 1 ? "s" : ""} ici : ${[out.length - exp && plural(out.length - exp, "fermée"), exp && plural(exp, "expirée")].filter(Boolean).join(", ")} · ${out.map(x => link(x.i)).join(" ")}</div>` : ""}</div>
+      ${k < 3 ? `<div class="small muted" style="margin:8px 4px 4px">${wait.length ? `y attend${wait.length > 1 ? "ent" : ""} encore : ${wait.length}` : "personne n'y attend"}</div>${wait.map(x => impCard(x.i)).join("")}` : ""}</div>`;
+  });
+  const done = rows.filter(x => x.reach === 3), costs = done.map(x => (x.i.run || {}).cost_usd).filter(c => typeof c === "number");
+  const closed = rows.filter(x => x.closed), exp = closed.filter(x => x.i.why === "expirée sans Go").length;
+  return `<section class="panel" style="padding:1rem;margin-bottom:16px">${head}
+    <div class="small" style="margin-bottom:.75rem">Sorties : <b>${plural(closed.length - exp, "fermée")}</b>, <b>${plural(exp, "expirée")}</b>
+      · coût moyen d'une livrée : <b>${costs.length ? "$" + (costs.reduce((a, c) => a + c, 0) / costs.length).toFixed(2).replace(".", ",") : "-"}</b>
+      <span class="muted">(sa dernière application, ${plural(costs.length, "livrée")})</span></div>
+    <div class="kanban">${steps.join("")}</div>
+    <p class="small muted" style="margin-bottom:0">Une carte compte dans la marche de sa colonne du Tableau et celles d'avant ; une fermée, dans celles franchies avant sa fermeture. Cadrage : la date de son fichier (un recadrage la repousse). ${keep}</p></section>`;
+}
 function renderUsage() {
   const want = `days=${uxDays}${uxOnly ? "&tab=" + encodeURIComponent(uxOnly) : ""}`;
   if (want !== uxWant || Date.now() - uxAt > 60000) {
@@ -232,9 +286,8 @@ function renderUsage() {
   const s = uxGot === want ? uxStats : null, on = uxOn();
   const rows = (list, cols) => list && list.length ? `<table class="list">${list.map(x => `<tr>${cols.map(c => `<td class="small">${esc(x[c])}</td>`).join("")}<td class="right num">${x.n}</td></tr>`).join("")}</table>` : `<div class="empty">Rien.</div>`;
   const views = s ? Object.entries(s.views) : [], only = uxOnly ? ` · onglet <code>${esc(uxOnly)}</code>` : "";
-  return `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Ton usage de la console</h2>
+  return `${impFunnel()}<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Ton usage de la console</h2>
     <div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:.75rem">
-      <span class="seg" role="group" aria-label="Période">${UX_PERIODS.map(([d, l]) => `<button class="small ${uxDays === d ? "sel" : ""}" onclick="uxPick(${d}, uxOnly)">${l}</button>`).join("")}</span>
       ${uxOnly ? `<button class="chip acc" style="border:0;min-height:0" title="Revenir à tous les onglets" onclick="uxPick(uxDays, null)">onglet : ${esc(uxOnly)} ✕</button>` : `<span class="small muted">Clique un onglet du tableau pour n'en garder que lui.</span>`}
       ${s ? `<span class="small muted">${s.loads} ouverture${s.loads > 1 ? "s" : ""} de la console · ${Object.entries(s.devices).map(([d, n]) => `${esc(d)} ${n}`).join(" · ") || "aucun appareil"} · ${s.window.events} événements</span>` : ""}</div>
     ${!s ? "chargement…" : uxChart(s)}</section>
