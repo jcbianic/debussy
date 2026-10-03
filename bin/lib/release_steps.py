@@ -24,6 +24,10 @@ slots is free. His answers are inbox messages in the step's conversation
 (thread <step>-<x.y.z>), applied by Product for the grill, by the governor for
 the other steps. Imported by bin/console,
 bin/grill, bin/release-review, bin/straighten and bin/postmortem.
+
+A **topic grill** (bin/grill topic, Director 2026-10-03) shares bridge/grills/
+but is no release step: its name `topic-<slug>` (TOPIC) never matches
+VERSION, so no step, gate, judge or auto mode ever reads it as a release.
 """
 import json
 import re
@@ -38,7 +42,9 @@ GRILLS = HOME / "bridge/grills"            # bin/grill
 REVIEWS = HOME / "bridge/release-reviews"  # bin/release-review
 STRAIGHTEN = HOME / "bridge/straighten"    # bin/straighten
 ARCHIVES = HOME / "bridge/archives"        # bin/postmortem: <x.y.z>.release.json parks a release
-VERSION = re.compile(r"[\w.\-]{1,40}")
+# A release's name. `topic-…` is a topic grill's (TOPIC), never a release.
+VERSION = re.compile(r"(?!topic-)[\w.\-]{1,40}")
+TOPIC = re.compile(r"topic-[a-z0-9](?:[a-z0-9\-]{0,38}[a-z0-9])?")
 UNSETTLED = ("later", "dig")   # an answer that leaves the question open
 TALK_MAX_CHARS = 60_000
 
@@ -292,11 +298,12 @@ def spawn(d: Path, version: str, role: str, prompt: str, opts: list[str]) -> str
     return out.stdout.strip().splitlines()[-1]
 
 
-def scan(d: Path, role_prefix: str, start) -> None:
+def scan(d: Path, role_prefix: str, start, names: re.Pattern = VERSION) -> None:
     """Each tick: start the oldest requested step whose session isn't running,
-    once a chantier slot is free (one per tick: a session each). start(version)
-    spawns it."""
-    reqs = sorted(d.glob("*.request"), key=lambda p: p.stat().st_mtime)
+    once a chantier slot is free (one per tick: a session each). start(name)
+    spawns it. Only requests whose name `names` matches: a release's by default,
+    never a topic grill's (bin/grill scans those with TOPIC)."""
+    reqs = sorted((p for p in d.glob("*.request") if names.fullmatch(p.stem)), key=lambda p: p.stat().st_mtime)
     if not reqs:
         return
     running = running_records()

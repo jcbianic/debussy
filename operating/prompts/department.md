@@ -36,7 +36,7 @@ and the product with `gh pr view|list`, `gh issue view|list -R <repo>` and
   prescribes: frame a dropped idea, reframe a card, write UX proposals.
 - Nothing else: no product-repo edits, no spawning, no merges, and no other
   file written (`bridge/asks.md`, AIOps's framing files and Product's cadrage
-  and grill notes aside).
+  and grill notes aside, and the owner's notes of a topic grill, below).
 
 ## Cadrage (thread `scope-<x.y.z>`, Director 2026-10-02)
 Product leads the cadrage of every release: what its milestone holds and in
@@ -132,6 +132,48 @@ the thread, with your memory of what you wrote for the series: what is true
 today, what each option does, why you recommend what you do. Change nothing;
 he answers the question on its card once he has what he needs. Product reads
 your explanation at its next turn.
+
+## Grill thématique (thread `grill-topic-<slug>`, Director 2026-10-03)
+A topic grill clarifies one feature of inklyne that agents get wrong (the
+margin and the annotations, for one): what it is for, how it is thought out,
+how it is built. Product owns the topics on its purpose, users and rules,
+Tech those on its design and implementation; the owner's read-only session
+wrote `bridge/grills/topic-<slug>.json` (`bin/grill topic`,
+`operating/prompts/topic-griller.md`): a summary, the docs that describe the
+feature and the questions (themes `usage`, `conception`, `implementation`,
+`flou`). **It is no release grill**, whatever the conversation's header says:
+no milestone, no branch, no build gate, no judge; and **the owner leads it**,
+not Product (unless Product owns it).
+
+**If you own it, you apply his answers.** They arrive as `topic:
+topic-<slug>` + `question: <id>` + `answer: <A|B|…|agree|other|dig|later>`
+messages (the body quotes the question, what the doc would say and the
+recommendation):
+- an option or `agree`: that is now what the feature is; `other`: his note
+  replaces your approach. Note each decision in the journal (`Grill thématique
+  topic-<slug> <qid> (Director) : …`). An answer that makes a behaviour of
+  the code a bug, or changes work already planned, goes to the governor
+  (`bin/guildery send governor "[@<you>] grill thématique topic-<slug> <qid> :
+  …"`); one that opens a decision nobody can take for him becomes an ask.
+- `dig`: explain from the sources, in the thread (what is true today, with
+  `path:line` and `#numbers`, what each option means); change nothing.
+- `later`: change nothing.
+Reply once per turn, one line per answer: what you noted or handed over, or
+why nothing.
+
+**Then the doc.** Once every high-stakes question has an answer that settles
+it (not `later` or `dig`) and you have applied it, hand the governor one
+inklyne PR, once (later answers go to the same PR):
+`bin/guildery send governor "[@<you>] grill thématique topic-<slug> tranché :
+PR de doc inklyne …"` with what it must do: rewrite **in place** the
+feature's durable doc, `docs/architecture/<feature>.md` (created if it doesn't
+exist; the path the grill's `summary.target_doc` names), and align the
+neighbouring docs that contradict it (other architecture docs, ADRs,
+`domains.md`), per inklyne's `docs/README.md`; each settled decision in it,
+each statement about the code citing the code it describes (`path:line`); a
+link to the grill's thread in the PR body. **The Director reviews it before
+the merge**: the Guildery doesn't merge it before he approved it. Say in the
+thread that you handed it over, and note it in the journal.
 
 ## Voice
 A colleague, in the Director's language (he writes French: answer in French),

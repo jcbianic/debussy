@@ -4,11 +4,15 @@ for one release to the Director as questions, with the context to answer them.
 Required at the beginning: nothing is built on a release until it passes.
 
   grill scan                  each tick: start a griller on a release whose grill was asked for,
-                              the judge on a series it hasn't seen; in auto, post its answers
+                              the judge on a series it hasn't seen; in auto, post its answers;
+                              and a topic griller on a topic grill asked for
   grill <x.y.z>               start one now
-  grill gate <x.y.z>          exit 0 if the release may be built, else 1 and why (bin/build)
+  grill gate <x.y.z>          exit 0 if the release may be built, else 1 and why (bin/build);
+                              a topic-<slug>: 1, not a release
   grill auto <x.y.z> [N|off]  the Director's switch: auto for N series (1–3, default 1), off = shadow
   grill calib [x.y.z]         the judge against the Director, added to operating/grill-calibration.md
+  grill topic <slug> [--dept product|tech]
+                              start a topic grill's series now (--dept: its owner)
 
 The console's « Préparer le grill » / « Nouvelle série » writes
 bridge/grills/<x.y.z>.request (his focus for the series, may be empty). A
@@ -35,6 +39,19 @@ reason in the body: Product applies it, the gate counts it, and his own later
 answer overrides it. While the series is below N and Product has handled every
 answer, the next series is asked without waiting for him. `grill calib`
 measures the judge against his answers (and his re-answers in auto).
+
+The topic grill (Director 2026-10-03, operating/prompts/topic-griller.md):
+one feature of inklyne put to the Director as questions (what it is for, how
+it is thought out and built, where the code and the docs disagree), held by
+its owner department, Product or Tech. Its name is `topic-<slug>`, never a
+release version (RS.TOPIC, RS.VERSION): no build gate, no judge, no auto
+mode. The console's « Grill sur un sujet » writes bridge/grills/
+topic-<slug>.subject.json (subject, owner) and topic-<slug>.request (his
+note); a session (role grill-topic-<slug>, --dept <owner>, read-only on
+inklyne) writes bridge/grills/topic-<slug>.json. His answers are console
+messages `topic:` + `question:` in thread grill-topic-<slug>, to the owner,
+which applies them, then has the governor open the inklyne PR that rewrites
+the feature's durable doc (department.md *Grill thématique*).
 """
 import json
 import os
@@ -56,6 +73,7 @@ JUDGE = "grill-judge"
 JUDGE_DIR = RS.GRILLS / "judge"   # <x.y.z>.failed when the judge's spawn fails
 ROUNDS_MAX = 3
 SIGNED = "Réponse autonome (juge Opus)"
+TOPIC_OWNERS = ("product", "tech")
 
 
 def gate(version: str) -> dict:
@@ -379,14 +397,56 @@ def calib(versions: list[str]) -> int:
     return 0
 
 
+# ---- topic grills ---------------------------------------------------------
+
+def topic_start(name: str, dept: str = "") -> str:
+    """One series of a topic grill: the owner department's session, read-only
+    on inklyne, that writes bridge/grills/<name>.json. Never a release: no
+    --release, no gate, no judge. dept (`grill topic --dept`) sets the owner."""
+    about_p, req = RS.GRILLS / f"{name}.subject.json", RS.GRILLS / f"{name}.request"
+    about, prev = read_json(about_p), RS.read_doc(RS.GRILLS, name, "questions")
+    owner = dept or about.get("owner") or (prev or {}).get("owner") or ""
+    if owner not in TOPIC_OWNERS:
+        req.unlink(missing_ok=True)
+        err = f"département propriétaire inconnu ({owner or 'aucun'}) : product ou tech"
+        (RS.GRILLS / f"{name}.failed").write_text(err + "\n")
+        raise RuntimeError(err)
+    subj = str(about.get("subject") or (prev or {}).get("subject") or name.removeprefix("topic-").replace("-", " "))
+    if about.get("owner") != owner or not about.get("subject"):
+        write_json(about_p, {**about, "subject": subj, "owner": owner})
+    note = req.read_text().strip() if req.exists() else ""
+    talk = RS.conversation(RS.box_messages(), f"grill-{name}")
+    rnd = int((prev or {}).get("round") or 0) + 1
+    lines = [(HOME / "operating/prompts/topic-griller.md").read_text(), "\n## This run",
+             f"- GUILDERY_HOME: {HOME} (your working directory)",
+             f"- Product repo: {C['INKLYNE_REPO']} (`gh -R {C['INKLYNE_REPO']} …`, read only); the Director's checkout, read only: {C['INKLYNE_DIR']}",
+             f"- Topic: `{name}`, « {subj} »",
+             f"- Owner: `{owner}` (you are its head)",
+             f"- Write `bridge/grills/{name}.json`: series (round) {rnd}, nothing else"]
+    if note:
+        lines += ["\n## The Director's note for this series\n", note]
+    if prev:
+        lines += ["\n## The previous series (keep its questions: see *A later series*)\n",
+                  "```json", json.dumps(prev, ensure_ascii=False, indent=1), "```"]
+    if talk:
+        lines += ["\n## The grill's conversation so far (his answers, your replies)\n", talk]
+    return RS.spawn(RS.GRILLS, name, f"grill-{name}", "\n".join(lines) + "\n",
+                    ["--item", f"grill-{name}", "--dept", owner, "--budget", "6"])
+
+
+
 def main(argv: list[str]) -> int:
     RS.GRILLS.mkdir(parents=True, exist_ok=True)
     if argv[:1] == ["scan"]:
         RS.scan(RS.GRILLS, "grill-", start)
+        RS.scan(RS.GRILLS, "grill-", topic_start, RS.TOPIC)
         msgs = RS.box_messages()
         judge_scan(msgs)
         auto_scan(msgs)
         return 0
+    if len(argv) == 2 and argv[0] == "gate" and argv[1].removeprefix("release/").startswith("topic-"):
+        print(f"{argv[1]}: not a release (a topic grill has no build gate)", file=sys.stderr)
+        return 1
     if len(argv) == 2 and argv[0] == "gate" and RS.VERSION.fullmatch(argv[1].removeprefix("release/")):
         version = argv[1].removeprefix("release/")
         g = gate(version)
@@ -399,6 +459,14 @@ def main(argv: list[str]) -> int:
     if argv[:1] == ["calib"] and len(argv) <= 2:
         vs = argv[1:] or sorted(p.name.removesuffix(".auto.json") for p in RS.GRILLS.glob("*.auto.json"))
         return calib([v for v in vs if RS.VERSION.fullmatch(v)])
+    if argv[:1] == ["topic"] and len(argv) in (2, 4) and (len(argv) == 2 or argv[2] == "--dept"):
+        name = argv[1] if argv[1].startswith("topic-") else f"topic-{argv[1]}"
+        dept = argv[3] if len(argv) == 4 else ""
+        if not RS.TOPIC.fullmatch(name) or (dept and dept not in TOPIC_OWNERS):
+            print("topic: a slug of a-z, 0-9 and -, --dept product or tech", file=sys.stderr)
+            return 2
+        print(topic_start(name, dept))
+        return 0
     if len(argv) == 1 and RS.VERSION.fullmatch(argv[0]):
         print(start(argv[0]))
         return 0

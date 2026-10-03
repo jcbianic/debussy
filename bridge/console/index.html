@@ -1292,7 +1292,7 @@ function grillCard(v, q, a) {
     ${q.context ? `<div class="why">${linkify(q.context, S.repo)}</div>` : ""}
     ${q.approach ? `<div class="why"><b>Approche de la Guildery :</b> ${linkify(q.approach, S.repo)}</div>` : ""}`;
   if (a && !sel) return `<div class="ask gq done" id="${esc(key)}">${head}
-    <div class="sent">→ ${esc(grillAnswerLabel(q, a.answer))} · ${dayhm(a.at)} ${a.handled ? "· traitée" : `· en attente ${a.answer === "dig" && q.owner ? "de " + esc(nameOf(q.owner)) : "de Product"}`}
+    <div class="sent">→ ${esc(grillAnswerLabel(q, a.answer))} · ${dayhm(a.at)} ${a.handled ? "· traitée" : `· en attente ${(a.answer === "dig" || v.startsWith("topic-")) && q.owner ? "de " + esc(nameOf(q.owner)) : "de Product"}`}
       <button class="small" onclick="choice['${esc(key)}']='other';render()">répondre à nouveau</button></div></div>`;
   const optBtns = opts.map(o => `<button class="${sel === o.key ? "sel" : ""} ${rec.key === o.key ? "rec" : ""}" ${pick(o.key)}><b>${esc(o.key)}</b>
       <span>${linkify(o.label, S.repo)}${rec.key === o.key ? `<span class="rec-tag">recommandé</span>` : ""}</span>
@@ -1312,7 +1312,8 @@ function grillCard(v, q, a) {
 function sendGrill(v, id) {
   const key = `gq-${v}-${id}`, c = choice[key], note = (drafts[key] || "").trim();
   if (c === "other" && !note) return alert("Dis ce que tu veux à la place.");
-  send(key, "/api/grill/answer", {version: v, question: id, choice: c, note, thread: curConv("grill-" + v)},
+  const topic = v.startsWith("topic-");   // a topic grill's answer goes to its owner (renderTopicGrill)
+  send(key, topic ? "/api/grill/topic/answer" : "/api/grill/answer", {[topic ? "topic" : "version"]: v, question: id, choice: c, note, thread: curConv("grill-" + v)},
        () => { delete drafts[key]; choice[key] = null; });
 }
 function askGrill(v) {
@@ -1375,6 +1376,87 @@ function grillConv(v) {
   return `<section class="panel convo grill-conv">${convPanel("grill-" + v, {chatId: "chat-grill-" + v, title: "Conversation du grill",
     placeholder: "Conteste l'approche, pousse une question… « @tech … » pour t'adresser à Tech (Ctrl+Entrée)",
     empty: "Tes réponses aux questions arrivent ici : Product les applique au plan de la release, avec le département qui porte la question, et te dit ce qui a changé. « À creuser » va droit au porteur."})}</section>`;
+}
+
+// A topic grill (bin/grill topic, Director 2026-10-03): one feature agents get
+// wrong, put to him as questions by its owner, Product (what it is for, its
+// rules) or Tech (how it is thought out and built), from inklyne's code, docs
+// and issues (bridge/grills/topic-<slug>.json). No release, no build gate, no
+// judge. Its answers go to the owner (thread grill-topic-<slug>), which then
+// has the feature's durable doc rewritten in an inklyne PR he reviews.
+// Asked from the department's page; shown at #dept/<owner>/grill/topic-<slug>.
+const TOPIC_DEPTS = ["product", "tech"];
+const TOPIC_THEMES = [["usage", "Usage"], ["conception", "Conception"], ["implementation", "Implémentation"], ["flou", "Zones floues"]];
+const topicOf = name => (S.topic_grills || []).find(t => t.name === name);
+function topicChip(T) {
+  const qs = ((T.doc && T.doc.questions) || []).filter(q => q && q.id), n = qs.filter(q => (T.answers || {})[q.id]).length;
+  return grillRun(T.name) ? `<span class="chip acc"><span class="dot live"></span>série en préparation</span>`
+    : T.requested != null ? `<span class="chip">demandé</span>` : T.failed ? `<span class="chip bad">échec</span>`
+    : `<span class="chip ${qs.length && n === qs.length ? "ok" : "acc"}">${n}/${qs.length} répondues</span>`;
+}
+function topicGrillsPanel(id) {
+  const k = "topic-new-" + id, mine = (S.topic_grills || []).filter(t => t.owner === id);
+  const form = `<div class="form"><input data-draft="${k}-subject" placeholder="Sujet : « la marge et les annotations »" style="width:100%">
+      <textarea data-draft="${k}-note" placeholder="Note (facultative) : ce que les agents comprennent mal, sur quoi insister…"></textarea>
+      <div><button class="primary small" ${busy[k] ? "disabled" : ""} onclick="askTopicGrill('${esc(id)}')">Préparer le grill</button>
+      <button class="small" onclick="opened['${k}']=0;render()">annuler</button></div></div>`;
+  return `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Grills thématiques</h2>
+      <p class="small muted" style="margin-top:0">Une feature que les agents comprennent mal, mise à plat en questions par ${esc(nameOf(id))} depuis le code, les docs et les issues d'inklyne. Tes réponses tranchées finissent dans une PR qui réécrit sa doc, que tu relis. Une série = une session opus (6 $ au plus).</p>
+      ${mine.map(t => `<div class="sig"><span><a href="#dept/${esc(id)}/grill/${esc(t.name)}">${esc(t.subject)}</a></span>${topicChip(t)}</div>`).join("")}
+      ${opened[k] ? form : `<div style="margin-top:.5rem"><button class="small" onclick="opened['${k}']=1;render()">Grill sur un sujet…</button></div>`}</section>`;
+}
+function askTopicGrill(id) {
+  const k = "topic-new-" + id, subject = (drafts[k + "-subject"] || "").trim();
+  if (!subject) return alert("Donne un sujet.");
+  send(k, "/api/grill/topic", {subject, dept: id, note: drafts[k + "-note"] || ""}, j => {
+    delete drafts[k + "-subject"]; delete drafts[k + "-note"]; opened[k] = 0;
+    if (j.topic) go(`dept/${id}/grill/${j.topic}`); });
+}
+function askTopicSeries(name) {
+  const k = "topic-focus-" + name;
+  send(k, "/api/grill/topic", {topic: name, note: drafts[k] || ""}, () => delete drafts[k]);
+}
+function renderTopicGrill(id, name) {
+  const T = topicOf(name), back = `<p class="small"><a href="#dept/${esc(id)}">← ${esc(nameOf(id))}</a></p>`;
+  if (!T) return back + `<div class="empty">Grill thématique introuvable : il apparaît dès que la demande est enregistrée.</div>`;
+  const g = T.doc, ans = T.answers || {}, run = grillRun(name), fk = "topic-focus-" + name, waiting = run || T.requested != null || busy[fk];
+  const qs = ((g && g.questions) || []).filter(q => q && q.id).map(q => ({...q, owner: T.owner})), answered = qs.filter(q => ans[q.id]).length;
+  const open = qs.filter(q => q.stakes === "high" && (!ans[q.id] || ["later", "dig"].includes(ans[q.id].answer))).length;
+  const state = run ? `<span class="chip acc"><span class="dot live"></span>série ${(g && g.round || 0) + 1} en préparation · ${dur(run.started_at)}</span>`
+    : T.requested != null ? requestedChip("série demandée")
+    : g ? `<span class="chip">série ${esc(g.round || 1)} · préparée ${dayhm(g.generated_at)}</span>` : "";
+  const head = `<section class="panel grill-head">
+      <h2 class="sec" style="font-size:18px">Grill · ${esc(T.subject)} ${state}</h2>
+      <div class="small muted">Tenu par ${emblem(T.owner, "av")}${esc(nameOf(T.owner))} · pas une release : aucun gate de construction</div>
+      ${g ? `<div class="banner small ${open ? "warn" : "ok"}" style="margin:.6rem 0 0">${open
+        ? `${open} question${open > 1 ? "s" : ""} à fort enjeu sans réponse tranchée : la doc de la feature attend qu'elles le soient.`
+        : `Chaque question à fort enjeu est tranchée : une fois tes réponses appliquées, ${esc(nameOf(T.owner))} fait ouvrir par le gouverneur la PR inklyne qui réécrit la doc de la feature. Tu la relis avant le merge.`}</div>` : ""}
+      ${T.failed ? `<div class="banner bad small" style="margin:.6rem 0 0">Le lancement de la série a échoué : ${esc(T.failed)}</div>` : ""}
+      ${g ? "" : `<p class="small">${esc(nameOf(T.owner))} lit le code, les docs et les issues d'inklyne sur ce sujet, relève ce qui est flou ou contradictoire, puis te pose les questions (usage, conception, implémentation, zones floues), chacune avec son contexte et la réponse recommandée.</p>`}
+      <div class="form"><textarea data-draft="${esc(fk)}" placeholder="Sur quoi insister (facultatif)"></textarea>
+        <div><button class="primary small" ${waiting ? "disabled" : ""} onclick="askTopicSeries('${esc(name)}')">${g ? "Nouvelle série de questions" : "Relancer la préparation"}</button>
+        ${g && g.focus ? `<span class="small muted">Focus de cette série : ${esc(g.focus)}</span>` : ""}</div></div>
+    </section>`;
+  const conv = `<section class="panel convo grill-conv">${convPanel("grill-" + name, {chatId: "chat-grill-" + name, title: "Conversation du grill",
+    placeholder: `Conteste, précise… (Ctrl+Entrée)`,
+    empty: `Tes réponses aux questions arrivent ici : ${nameOf(T.owner)} les note pour la doc de la feature et te dit ce qu'il en fait.`})}</section>`;
+  if (!g) return back + `<div class="grillpage"><div>${head}</div>${conv}</div>`;
+  const s = g.summary || {}, list = xs => (xs || []).length ? `<ul>${xs.map(x => `<li>${linkify(x, S.repo)}</li>`).join("")}</ul>` : "";
+  const summary = `<section class="panel grill-sec"><h2 class="sec">Ce que disent les sources</h2>
+      ${[["what", "À quoi elle sert"], ["design", "Comment elle est pensée"], ["implementation", "Comment elle est construite"]].map(([k, l]) => s[k] ? `<div class="small muted">${l}</div><p>${linkify(s[k], S.repo)}</p>` : "").join("")}
+      ${(s.docs || []).length ? `<div class="small muted">Les docs</div>${list(s.docs.map(x => `${x.path || ""} · ${x.state || ""} : ${x.says || ""}`))}` : ""}
+      ${s.target_doc ? `<div class="small muted">La doc à réécrire</div><p>${linkify(s.target_doc, S.repo)}</p>` : ""}</section>`;
+  const all = opened["grill-all-" + name], shown = qs.filter(q => all || !ans[q.id] || choice[`gq-${name}-${q.id}`]);
+  const themes = [...TOPIC_THEMES, ...[...new Set(qs.map(q => q.theme))].filter(t => !TOPIC_THEMES.some(([k]) => k === t)).map(t => [t, t || "Autres"])];
+  const groups = themes.map(([k, label]) => { const items = shown.filter(q => q.theme === k);
+    return items.length ? `<h3 class="gq-theme">${esc(label)} <span class="muted">${qs.filter(q => q.theme === k && ans[q.id]).length}/${qs.filter(q => q.theme === k).length}</span></h3>${items.map(q => grillCard(name, q, ans[q.id])).join("")}` : ""; }).join("");
+  const questions = `<section class="grill-qs"><h2 class="sec">Questions <span class="chip ${answered === qs.length ? "ok" : "acc"}">${answered}/${qs.length} répondues</span>
+      ${answered ? `<button class="small" onclick="opened['grill-all-${esc(name)}']=${all ? 0 : 1};render()">${all ? "masquer les répondues" : "voir aussi les répondues"}</button>` : ""}</h2>
+      ${g.done ? `<div class="banner small">${linkify(g.done, S.repo)}</div>` : ""}
+      ${groups || `<div class="empty">${qs.length ? "Tout est répondu." : "Aucune question dans cette série."}</div>`}</section>`;
+  const sources = (g.sources || []).length ? `<details class="small grill-src"><summary class="muted">Sources lues (${g.sources.length})</summary>
+      <div class="links">${g.sources.map(grillSource).join("")}</div></details>` : "";
+  return back + `<div class="grillpage"><div>${head}${summary}${questions}${sources}</div>${conv}</div>`;
 }
 
 // ------------------------------------------------------------- release review
@@ -2243,7 +2325,9 @@ const curConv = subj => convCur[subj] || (liveConvs(subj)[0] || {}).id || newCon
 const answeredMark = subj => ((convCur[subj] ? threadInfo(convCur[subj]) : liveConvs(subj)[0]) || {}).answered
   ? `<span class="answered" title="le modèle a répondu" aria-label="le modèle a répondu">✓</span>` : "";
 function pickConv(subj, id) { convCur[subj] = id; render(); }
-const agentOf = subj => subj.startsWith("dept-") ? subj.slice(5) : subj.startsWith("committee-") ? "committee" : /^(scope|grill)-/.test(subj) ? "product" : subj.startsWith("proposal-") ? "ops" : "governor";
+const agentOf = subj => subj.startsWith("dept-") ? subj.slice(5) : subj.startsWith("committee-") ? "committee"
+  : subj.startsWith("grill-topic-") ? (topicOf(subj.slice(6)) || {}).owner || "product"   // a topic grill: its owner leads
+  : /^(scope|grill)-/.test(subj) ? "product" : subj.startsWith("proposal-") ? "ops" : "governor";
 // Conversations with several voices: the lead (agentOf) answers by default; he
 // picks another voice above the composer or starts with « @<id> ». A cadrage or
 // a grill: Product leads, the others give their view (department.md *Cadrage*,
@@ -2463,7 +2547,9 @@ function sendCommittee() {
 
 // ------------------------------------------------------------- one department
 
-function renderDeptPage(id) {
+function renderDeptPage(arg) {
+  const [id, sub, name] = arg.split("/");
+  if (sub === "grill" && name) return renderTopicGrill(id, name);
   const d = deptOf(id);
   if (!d) return `<p>Département inconnu. <a href="#departments">← Départements</a></p>`;
   const role = id === "governor" ? "governor" : "dept-" + id;
@@ -2487,6 +2573,7 @@ function renderDeptPage(id) {
           ${live.map(s => (id === "governor" && !(s.scope || {}).dept ? `<div class="small"><span class="chip warn">sans département</span></div>` : "") + liveSession(s)).join("")
             || `<div class="empty">Aucune session en cours.</div>`}</section>
         ${id === "governor" ? "" : roadmapPanel(id)}
+        ${TOPIC_DEPTS.includes(id) ? topicGrillsPanel(id) : ""}
         <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Réglages par défaut</h2>
           <div class="convcfg small" style="background:none;border:0;padding:0">${deptDefaults(id)}</div>
           <div class="small muted" style="margin-top:.4rem">Pour toutes ses conversations, sauf celles réglées à part (🤖 ⚙ dans la conversation)${id === "governor" ? ", et ses tours de drive (haiku quand la semaine est en avance)" : id === "ops" ? `, et sauf les cartes d'Auto-amélioration (${esc((S.models || {}).slow || "slow")} · high, réglables une à une via 🤖 ⚙)` : ""}.</div></section>
