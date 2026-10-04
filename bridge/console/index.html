@@ -1326,7 +1326,9 @@ function renderReleases(arg) {
   if (arg) {
     const [v, k] = arg.split("/");
     if ([...REL_STEPS, ...LOT_STEPS].some(([x]) => x === k) && relTab[v] !== k) { relTab[v] = k; store("relTab", relTab); }
-    if (relScrolled !== arg) setTimeout(() => { const el = document.getElementById("rel-" + v); if (el) { relScrolled = arg; el.scrollIntoView({block: "start"}); } });   // a release just launched shows up a read later
+    if (relScrolled !== arg) setTimeout(() => { const el = document.getElementById("rel-" + v); if (!el) return; relScrolled = arg;   // a release just launched shows up a read later
+      const sp = /^(grill|scope|review|straight|ship)$/.test(k) && matchMedia("(max-width:600px)").matches && el.querySelector(".steppanel");   // phone: open on the step, under the sticky header
+      if (sp) window.scrollTo(0, sp.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--hdrh")) || 56)); else el.scrollIntoView({block: "start"}); });
   }
   const head = subNav("releases") + `<div class="reltools"><span class="small muted">GitHub lu ${dayhm(S.gh_at)}</span>
       <button class="small" ${busy.refresh ? "disabled" : ""} onclick="send('refresh','/api/refresh',{})">${ico("refresh")} ${busy.refresh ? "Lecture…" : "Rafraîchir"}</button>
