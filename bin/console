@@ -81,6 +81,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from socketserver import ThreadingMixIn
 from urllib.parse import parse_qs, urlsplit
+from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
 HOME = Path(__file__).resolve().parent.parent
@@ -2797,6 +2798,8 @@ def archive(rel: dict) -> None:
            "sessions": release_sessions(rel, sessions())}
     if auto:
         rec |= {"kind": "auto", "date": rel["date"], "runs": rel.get("runs") or []}
+    else:   # the first of its gates (refresh_gates follows the others)
+        rec["gates"] = {"merged": rel["merged_main"]["merged"]}
     RS.ARCHIVES.mkdir(parents=True, exist_ok=True)
     path = RS.ARCHIVES / f"{v}.release.json"
     tmp = path.with_suffix(".tmp")
@@ -2820,6 +2823,139 @@ def archives_view(running: set) -> list[dict]:
         out.append(rec | {"version": v, "postmortem": RS.read_doc(RS.ARCHIVES, v, "lessons"),
                           "running": f"postmortem-{v}" in running} | step_files(RS.ARCHIVES, v))
     return sorted(out, key=lambda r: version_key(r["version"]), reverse=True)
+
+
+# A release's gates after its merge (improve 2026-10-04-d41): merged into main →
+# packages (inklyne's infra/scripts/ship.sh, run by hand by `make deploy`, pushes
+# the images to ghcr.io and only then creates the GitHub release as a draft: the
+# draft's created_at stands for the images, which the token can't read without
+# read:packages) → published (the draft made public after the VPS deploy) →
+# live (RELEASE_NOTES_URL carries data-version="<x.y.z>", at the read that saw
+# it, within GATES_EVERY). The record's `gates` keeps each one's UTC time and
+# `gates_checked` the last read that found the pending one still closed. A
+# record archived before (no `gates`) gets merged/packages/published from GitHub
+# at the first pass, never `live` (`gates_backfilled`): a read time would not
+# be when the page changed. An auto lot has no gates.
+RELEASE_NOTES_URL = "https://inklyne.app/release-notes"
+GATES = ("merged", "packages", "published", "live")
+GATES_FR = {"merged": "mergée dans main", "packages": "paquets poussés (brouillon de release)",
+            "published": "publiée", "live": "en ligne"}
+GATES_EVERY = 600   # seconds between two passes while a gate is open
+GATES_LOCK = threading.Lock()
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def gates_open() -> list[tuple[Path, dict]]:
+    """The records of the releases (not the auto lots) with a gate still open."""
+    out = []
+    for p in RS.ARCHIVES.glob("*.release.json"):
+        try:
+            rec = json.loads(p.read_text())
+        except (OSError, ValueError):
+            continue
+        if rec.get("kind") == "auto" or not (rec.get("merged_main") or {}).get("merged"):
+            continue
+        g = rec.get("gates")
+        if g is None or any(not g.get(k) for k in (GATES[:3] if rec.get("gates_backfilled") else GATES)):
+            out.append((p, rec))
+    return out
+
+
+def release_notes_page() -> str | None:
+    """RELEASE_NOTES_URL's HTML, None when it can't be read."""
+    try:
+        with urlopen(Request(RELEASE_NOTES_URL, headers={"User-Agent": "guildery-console"}), timeout=20) as r:
+            return r.read(4 * 1024 * 1024).decode("utf-8", "replace")
+    except (OSError, ValueError):
+        return None
+
+
+def refresh_gates(recs: list[tuple[Path, dict]]) -> None:
+    """One pass over the open gates (watcher, every GATES_EVERY while one is
+    open): one read of the repo's latest releases, drafts included, and the
+    notes page once a release waits for `live` only. A gh error changes nothing;
+    a page that can't be read leaves `live` and `gates_checked` as they were.
+    Each gate crossed is a release.gate event; `live` also posts its four times
+    in the release's conversation, no wake."""
+    if not GATES_LOCK.acquire(blocking=False):
+        return
+    try:
+        try:
+            rels = {r.get("tag_name"): r for r in gh("api", f"repos/{REPO}/releases?per_page=20") or []}
+        except (RuntimeError, subprocess.TimeoutExpired, ValueError, OSError):
+            return
+        page: str | None = ""   # "" not read yet, None unreadable
+        for path, rec in recs:
+            v, mm = path.name.removesuffix(".release.json"), rec["merged_main"]
+            backfill = rec.get("gates") is None
+            g, crossed, checked = dict(rec.get("gates") or {"merged": mm["merged"]}), [], True
+            r = rels.get(f"v{v}") or {}
+            if r.get("created_at") and not g.get("packages"):
+                g["packages"] = r["created_at"]
+                crossed.append("packages")
+            if r.get("published_at") and not r.get("draft") and not g.get("published"):
+                g["published"] = r["published_at"]
+                crossed.append("published")
+            if g.get("published") and not g.get("live") and not (backfill or rec.get("gates_backfilled")):
+                if page == "":
+                    page = release_notes_page()
+                if page is None:
+                    checked = False
+                elif f'data-version="{v}"' in page:
+                    g["live"] = utc_now()
+                    crossed.append("live")
+            rec["gates"] = g
+            if backfill:
+                rec["gates_backfilled"] = utc_now()
+            if checked:
+                rec["gates_checked"] = utc_now()
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(rec, ensure_ascii=False, indent=1))
+            os.replace(tmp, path)
+            merged = parse_ts(mm["merged"])
+            for k in crossed:
+                log_event("release.gate", version=v, gate=k, at=g[k],
+                          minutes=round((parse_ts(g[k]) - merged).total_seconds() / 60))
+            if "live" in crossed:
+                gates_message(v, mm, g)
+    finally:
+        GATES_LOCK.release()
+        STATE.bump()
+
+
+def gates_message(v: str, mm: dict, g: dict) -> None:
+    """The four times of a release now live, a console message in its
+    conversation (filed straight into outbox/sent/: nothing to send, no wake)."""
+    out = subprocess.run([str(HOME / "bin/conversation"), "--current", f"release-{v}"], capture_output=True, text=True)
+    th = out.stdout.strip()
+    th = th if re.fullmatch(rf"release-{re.escape(v)}(-\d{{8}}-\d{{6}})?", th) else f"release-{v}"
+    lines, prev = [], None
+    for k in GATES:
+        at = parse_ts(g[k])
+        gap = "" if prev is None else f", {fmt_gap((at - prev).total_seconds())} après"
+        lines.append(f"- {GATES_FR[k]} : {at.astimezone(PARIS).strftime('%d/%m %H:%M')}{gap}"
+                     + (f" (#{mm['number']})" if k == "merged" else " (à 10 min près)" if k == "live" else ""))
+        prev = at
+    body = (f"Release {v} en ligne : {RELEASE_NOTES_URL} la montre. "
+            f"De la merge à la page, {fmt_gap((parse_ts(g['live']) - parse_ts(g['merged'])).total_seconds())}.\n\n"
+            + "\n".join(lines))
+    sent = OUTBOX / "sent"
+    sent.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
+    head = {"from": "console", "thread": th, "release": v, "channel": "console", "at": utc_now()}
+    name = f"{stamp}-gates-{v}.md"
+    tmp = sent / f".{name}.part"   # messages() reads *.md only
+    tmp.write_text("---\n" + "".join(f"{k}: {x}\n" for k, x in head.items()) + "---\n" + body + "\n")
+    os.replace(tmp, sent / name)
+
+
+def fmt_gap(s: float) -> str:
+    """A duration as the page writes it: « 40 min », « 3 h 22 »."""
+    m = max(0, round(s / 60))
+    return f"{m} min" if m < 60 else f"{m // 60} h {m % 60:02d}"
 
 
 # ---------------------------------------------------------------- remote access
@@ -3311,7 +3447,7 @@ def watcher():
     Also the remote access's pass (Remote.tick): its panel is pushed when it
     changes, at most every 15 s unless it opened or closed."""
     sig_state = sig_events = ""
-    last_observe = last_gh = last_pace = last_sum = last_remote = 0.0
+    last_observe = last_gh = last_pace = last_sum = last_remote = last_gates = 0.0
     pending_observe = False
     seen_remote: dict = {}
     while True:
@@ -3343,6 +3479,10 @@ def watcher():
         if t - last_pace > 300:
             last_pace = t
             threading.Thread(target=lambda: (refresh_pace(), STATE.bump()), daemon=True).start()
+        if t - last_gates > GATES_EVERY:   # a release's gates after its merge: refresh_gates
+            last_gates = t
+            if recs := gates_open():
+                threading.Thread(target=refresh_gates, args=(recs,), daemon=True).start()
         time.sleep(1.5)
 
 
