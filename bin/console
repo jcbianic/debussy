@@ -69,6 +69,7 @@ import shutil
 import signal
 import socket
 import ssl
+import struct
 import subprocess
 import sys
 import tempfile
@@ -240,6 +241,111 @@ TTS_SAMPLE = "Bonjour, je suis la voix de la Guildery. Voici le point de la jour
 SPEAK_TIMEOUT = 300   # s; 1 528 characters took 1.6 s on the GPU, 8 to 21 s on the CPU (runtime.md)
 SPEAK_LOCK = threading.Lock()
 VOICE_LEXICON = HOME / "operating/voice-lexicon.tsv"   # « word<TAB>what to say »: how Piper reads a word (pronounce)
+# The resident reader (proposal 2026-10-04-d10): `bin/voice speak-serve` keeps the
+# voices it has loaded (SpeakWorker), woken by the page at the Director's first
+# sign of activity (POST /api/voice/warm), gone after 10 min without a request.
+SPEAK_LOAD_TIMEOUT = 60   # s to a reading's first sentence by the worker, loading included; else the one-shot process
+
+
+class SpeakWorker(VoiceWorker):
+    """`bin/voice speak-serve` (a JSON line in; JSON lines and PCM frames out),
+    used under SPEAK_LOCK only. It answers in order: a reading first reads past
+    the answers to the warms sent before it (`pending`). Its stdout is read
+    with os.read into `buf`, never through the file object, so select() sees
+    all that is left."""
+
+    def start(self) -> bool:
+        if time.monotonic() - self.failed_at < VOICE_WORKER_RETRY_S:
+            return False
+        try:
+            self.proc = subprocess.Popen([str(VOICE), "speak-serve", "--device", VOICE_TTS_DEVICE],
+                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        except OSError:   # bin/voice not executable
+            self.failed_at = time.monotonic()
+            return False
+        self.errs = errs = deque(maxlen=20)
+        self.buf, self.pending = bytearray(), 0
+        self.reader = threading.Thread(daemon=True, target=lambda p=self.proc: errs.extend(
+            x.decode(errors="replace").rstrip() for x in p.stderr))
+        self.reader.start()
+        return True
+
+    def send_req(self, req: dict) -> bool:
+        """The request written, the worker started first if it is not running (gone idle: no failure)."""
+        if self.proc and self.proc.poll() is not None:
+            self.stop(failed=self.proc.returncode != 0)   # 2: not set up, then no new try for VOICE_WORKER_RETRY_S
+        if not self.proc and not self.start():
+            return False
+        try:
+            self.proc.stdin.write(json.dumps(req, ensure_ascii=False).encode() + b"\n")
+            self.proc.stdin.flush()
+        except OSError:   # it ended (idle) or crashed since
+            self.stop(failed=True)
+            return False
+        return True
+
+    def warm(self, voice: str) -> None:
+        """This voice loaded, without waiting for it."""
+        if self.send_req({"warm": voice}):
+            self.pending += 1
+
+    def ask(self, req: dict, timeout: float) -> dict | None:
+        """{voice, text}: {rate} once the first sentence is ready (its frames
+        follow: frame()), or None: no worker, it failed (killed), or it refused
+        this text (its error: no frame follows, it stays)."""
+        if not self.send_req(req):
+            return None
+        deadline = time.monotonic() + timeout
+        while self.pending:   # the warms' answers, whatever they say
+            if self.line(deadline) is None:
+                return self.stop(failed=True)
+            self.pending -= 1
+        res = self.line(deadline)
+        if not isinstance(res, dict):
+            return self.stop(failed=True)
+        return res if isinstance(res.get("rate"), int) else None
+
+    def fill(self, deadline: float) -> bool:
+        fd = self.proc.stdout.fileno()
+        left = deadline - time.monotonic()
+        if left <= 0 or not select.select([fd], [], [], left)[0]:
+            return False
+        data = os.read(fd, 65536)
+        self.buf += data
+        return bool(data)
+
+    def line(self, deadline: float):
+        """The worker's next JSON line, None if it ends or the deadline passes first."""
+        while b"\n" not in self.buf:
+            if not self.fill(deadline):
+                return None
+        i = self.buf.index(b"\n")
+        ln = bytes(self.buf[:i])
+        del self.buf[:i + 1]
+        try:
+            return json.loads(ln)
+        except ValueError:
+            return None
+
+    def frame(self, deadline: float) -> bytes | None:
+        """The next sentence's PCM, b"" after the last, None if it ends or the deadline passes first."""
+        while len(self.buf) < 4 or len(self.buf) < 4 + (n := struct.unpack_from("<I", self.buf)[0]):
+            if not self.fill(deadline):
+                return None
+        pcm = bytes(self.buf[4:4 + n])
+        del self.buf[:4 + n]
+        return pcm
+
+
+SPEAK_WORKER = SpeakWorker()
+atexit.register(SPEAK_WORKER.stop)
+
+
+def wav_header(rate: int) -> bytes:
+    """16-bit mono PCM, sizes 0xFFFFFFFF (a stream): bin/voice's own."""
+    return struct.pack("<4sI4s4sIHHIIHH4sI", b"RIFF", 0xFFFFFFFF, b"WAVE", b"fmt ", 16, 1, 1,
+                       rate, rate * 2, 2, 16, b"data", 0xFFFFFFFF)
+
 
 
 def auth() -> dict | None:
@@ -4315,6 +4421,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.transcribe(q)
         if url.path == "/api/speak":
             return self.speak()
+        if url.path == "/api/voice/warm":
+            return self.voice_warm()
         try:
             n = int(self.headers.get("Content-Length") or 0)
             data = json.loads(self.rfile.read(min(n, 64_000)) or b"{}")
@@ -4425,13 +4533,79 @@ class Handler(http.server.BaseHTTPRequestHandler):
             code, (500, why or "transcription impossible"))
         self.send(status, json.dumps({"error": why or "transcription impossible"}, ensure_ascii=False).encode())
 
+    def voice_warm(self):
+        """POST /api/voice/warm {voice?} (proposal 2026-10-04-d10), the page at
+        the Director's first sign of activity: the read-aloud worker started,
+        or told to load this voice, never waited for; 204 at once. A reading
+        under way (SPEAK_LOCK held): the worker is up already. Not set up: the
+        worker exits 2 and is not tried again for VOICE_WORKER_RETRY_S."""
+        try:
+            d = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 4000)) or b"{}")
+        except ValueError:
+            d = None
+        voice = str(d.get("voice") or VOICE_TTS) if isinstance(d, dict) else ""
+        if voice not in TTS_VOICES:
+            return self.send(400, json.dumps({"error": f"voix inconnue : {voice}"}, ensure_ascii=False).encode())
+        if SPEAK_LOCK.acquire(blocking=False):
+            try:
+                SPEAK_WORKER.warm(voice)
+            finally:
+                SPEAK_LOCK.release()
+        self.send(204, b"")
+
+    def speak_head(self):
+        """200 and a chunked WAV: a reading's stream (the connection closes after)."""
+        self.protocol_version = "HTTP/1.1"   # chunked; the connection still closes after
+        self.send_response(200)
+        for k, v in (("Content-Type", "audio/wav"), ("Transfer-Encoding", "chunked"),
+                     ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
+                     ("Connection", "close")):
+            self.send_header(k, v)
+        self.end_headers()
+        self.close_connection = True
+
+    def speak_worker(self, voice: str, text: str, t0: float):
+        """A reading by the resident worker (SpeakWorker): (served, code, ttfb,
+        stats). Not served (no worker, or it failed or refused before any
+        audio): the one-shot process reads. The WAV header as soon as the first
+        sentence is ready, then each sentence a chunk. The page gone, the
+        remaining frames are read and dropped up to the last (synthesis takes
+        < 3 s on the GPU), so the worker stays in step; past SPEAK_TIMEOUT it is
+        killed. The closing chunk only when the worker ended well."""
+        head = SPEAK_WORKER.ask({"voice": voice, "text": text}, SPEAK_LOAD_TIMEOUT)
+        if not head:
+            return False, None, None, {}
+        ttfb, deadline, code = time.monotonic() - t0, t0 + SPEAK_TIMEOUT, None
+        self.speak_head()
+        data = wav_header(head["rate"])
+        while data:
+            if code is None:
+                try:
+                    self.wfile.write(b"%x\r\n%s\r\n" % (len(data), data))
+                except OSError:   # the page stopped listening: the rest is drained
+                    code = "stopped"
+            data = SPEAK_WORKER.frame(deadline)
+        st = SPEAK_WORKER.line(deadline) if data == b"" else None
+        if not isinstance(st, dict):   # cut short, or past SPEAK_TIMEOUT
+            SPEAK_WORKER.stop(failed=True)
+            return True, code or ("timeout" if time.monotonic() >= deadline else "worker"), ttfb, {}
+        if "error" in st:   # the synthesis failed midway: a cut stream
+            return True, code or st.get("code", 1), ttfb, st
+        if code is None:
+            try:
+                self.wfile.write(b"0\r\n\r\n")
+            except OSError:
+                code = "stopped"
+        return True, code or 0, ttfb, st
+
     def speak(self):
         """POST /api/speak {thread, message, voice?}: the Guildery's message
         `message` (its file name) of conversation `thread`, read from the
-        console's files, read aloud by bin/voice speak; {sample: true, voice?}:
-        TTS_SAMPLE. 200: a WAV in HTTP/1.1 chunks as each sentence is ready, the
-        closing chunk only when bin/voice ended well (else the page sees a cut
-        stream). voice.speak records lengths, device and times, no content."""
+        console's files, read aloud by the resident worker (speak_worker), else
+        by the one-shot bin/voice speak; {sample: true, voice?}: TTS_SAMPLE.
+        200: a WAV in HTTP/1.1 chunks as each sentence is ready, the closing
+        chunk only when bin/voice ended well (else the page sees a cut stream).
+        voice.speak records lengths, device, times and `worker`, no content."""
         err = lambda status, msg: self.send(status, json.dumps({"error": msg}, ensure_ascii=False).encode())   # noqa: E731
         try:
             d = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 4000)) or b"{}")
@@ -4456,10 +4630,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return err(429, "une lecture est déjà en cours : réessaie dans un instant")
         t0, proc, code, ttfb, errs, killed = time.monotonic(), None, None, None, [], []
         try:
+            worker, code, ttfb, st = self.speak_worker(voice, text, t0)
             try:
-                proc = subprocess.Popen([str(VOICE), "speak", "--voice", voice, "--device", VOICE_TTS_DEVICE,
-                                         "--format", "wav", "--stats"],
-                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                proc = None if worker else subprocess.Popen(
+                    [str(VOICE), "speak", "--voice", voice, "--device", VOICE_TTS_DEVICE, "--format", "wav", "--stats"],
+                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             except OSError:   # bin/voice not executable
                 code = "oserror"
             if proc:
@@ -4476,14 +4651,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 data = proc.stdout.read1(65536)
                 if data:
                     ttfb = time.monotonic() - t0
-                    self.protocol_version = "HTTP/1.1"   # chunked; the connection still closes after
-                    self.send_response(200)
-                    for k, v in (("Content-Type", "audio/wav"), ("Transfer-Encoding", "chunked"),
-                                 ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
-                                 ("Connection", "close")):
-                        self.send_header(k, v)
-                    self.end_headers()
-                    self.close_connection = True
+                    self.speak_head()
                     try:
                         while data:
                             self.wfile.write(b"%x\r\n%s\r\n" % (len(data), data))
@@ -4502,15 +4670,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 proc.kill()
                 proc.wait()
             SPEAK_LOCK.release()
-        try:   # bin/voice --stats: its last stderr line
-            st = json.loads(next((x for x in reversed(errs) if x.startswith("{")), "{}"))
+        try:   # the worker's stats line; bin/voice --stats: its last stderr line
+            st = st if worker else json.loads(next((x for x in reversed(errs) if x.startswith("{")), "{}"))
         except ValueError:
             st = {}
         why = next((x.removeprefix("voice: ")[:300] for x in reversed(errs) if x.startswith("voice: ")), "")
         log_event("voice.speak", voice=voice, sample=sample, chars=len(text), device=st.get("device"),
-                  fallback=any(x.endswith("synthèse sur CPU") for x in errs), load_s=st.get("load_s"),
-                  first_s=st.get("first_s"), total_s=st.get("total_s"), audio_s=st.get("audio_s"),
-                  ttfb_s=round(ttfb, 2) if ttfb else None, secs=round(time.monotonic() - t0, 2), code=code)
+                  fallback=st.get("fallback") if worker else any(x.endswith("synthèse sur CPU") for x in errs),
+                  load_s=st.get("load_s"), first_s=st.get("first_s"), total_s=st.get("total_s"),
+                  audio_s=st.get("audio_s"), ttfb_s=round(ttfb, 2) if ttfb else None,
+                  secs=round(time.monotonic() - t0, 2), code=code, worker=worker)
         if ttfb is None:   # nothing sent yet: an error the page can show
             status = {2: 503, "timeout": 504}.get(code, 500)
             err(status, f"lecture trop longue (plus de {SPEAK_TIMEOUT} s)" if code == "timeout"

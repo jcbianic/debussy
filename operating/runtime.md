@@ -29,7 +29,7 @@ channel plugin). State lives in
 | `bin/responder` | always-on Claude Code session with the `discord` channel plugin (inbound) |
 | `bin/console` | the Director's management page (see *Console*): `bin/console url` prints the link, `bin/console passwd` sets its login |
 | `bin/tls` | the console's HTTPS (see *Console*): creates the local authority once, signs the server certificate (397 days); `bin/tls renew` signs a new one |
-| `bin/voice` | the console's voice (see *Console*): `bin/voice setup` installs Whisper and the three Piper voices once under `VOICE_DIR`; `bin/voice transcribe <file>` prints the text; `bin/voice serve` is the console's resident dictation worker (JSON lines on stdin/stdout, no port); `bin/voice speak [--voice V] [--device cuda\|cpu] [--format wav\|opus] < text` writes the audio sentence by sentence |
+| `bin/voice` | the console's voice (see *Console*): `bin/voice setup` installs Whisper and the three Piper voices once under `VOICE_DIR`; `bin/voice transcribe <file>` prints the text; `bin/voice serve` is the console's resident dictation worker (JSON lines on stdin/stdout, no port); `bin/voice speak [--voice V] [--device cuda\|cpu] [--format wav\|opus] < text` writes the audio sentence by sentence; `bin/voice speak-serve` is the console's resident read-aloud worker (JSON lines and PCM frames on stdin/stdout, no port) |
 | `bin/observe` | the event log (see *Event log*): diffs the file state + release PRs into `memory/log/events/<day>.jsonl`; `observe stats <day> [days]` |
 | `bin/committee` | `bin/committee <file>`: a steering committee convened from the console |
 | `bin/compact` | `compact daily [day]` / `compact weekly [day]`: nightly review and weekly retrospective with improvement proposals |
@@ -340,6 +340,15 @@ only in memory (pipes, the page's buffers); the event `voice.speak` holds the
 voice, sample or not, the character count, the device, fallback, load/first
 sentence/total/audio seconds, time to first byte, total time and exit code,
 never the text.
+**The read-aloud worker** (proposal 2026-10-04-d10): `bin/voice speak-serve`
+keeps the Piper voices it has loaded (three at most; 0.43 GiB of VRAM with one,
+beside Whisper's) and reads with no load (first byte ~0.1 s, ~1 s for the
+first reading after a load); the page wakes it with `POST /api/voice/warm`
+at the Director's first sign of activity (the page's load, its return to the
+foreground, a click or key more than 5 min after the last call, a voice
+chosen in 🔊; never the auto-refresh), it exits after 10 min without a
+request. Same 8 GB check and CPU fallback; a worker missing or failed (no new
+one for 60 s): the one-shot `bin/voice speak`; `voice.speak` says `worker`.
 **Pronunciation:** Piper's phonemizer (espeak-ng) expands acronyms (« PR » is
 read « professeur »). `pronounce` replaces each word of
 `operating/voice-lexicon.tsv` (one line `word<TAB>what to say`, whole word,

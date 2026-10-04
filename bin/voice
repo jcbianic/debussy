@@ -23,15 +23,25 @@ on the host's GPU, read-aloud with Piper, on the GPU by default.
                                   0xFFFFFFFF unless stdout is a file) or opus (Ogg, 32 kbit/s);
                                   --stats: a last stderr line {"chars", "voice", "device",
                                   "load_s", "first_s", "total_s", "audio_s"}: bin/console
+  voice speak-serve [--device cuda|cpu]
+                                  the resident read-aloud worker for bin/console (proposal
+                                  2026-10-04-d10): the voices it has loaded kept (VOICES at most),
+                                  one JSON request per stdin line. {"voice", "text"}: a line
+                                  {"rate"} (or {"error", "code"}), then one frame per sentence
+                                  <u32 LE n><n bytes of 16-bit mono PCM>, a frame n=0 to end, then
+                                  a line {"device", "fallback", "load_s" (0: loaded already),
+                                  "first_s", "total_s", "audio_s"} (or {"error", "code"});
+                                  {"warm": V}: V loaded if it is not, a line {"ready", "load_s"};
+                                  exits on stdin's end or after IDLE_S without a request
 
 Everything under VOICE_DIR (default runtime/voice, on FastData): venv, uv, pip
 and Hugging Face caches, the voices (piper/), temp files; nothing under ~ or /.
 transcribe exits 0 (text), 2 not set up, 3 GPU missing or taken (another
 process holds more than 8 GB), 4 audio longer than 3 min, 1 anything else
 (unreadable audio…); serve exits 2 or 3 the same way before its ready line, then
-answers a request's failure with the same codes instead of exiting. speak exits
-0 (audio), 2 not set up, 1 anything else; it
-falls back to the CPU, saying so on stderr, when CUDA fails or the GPU is taken
+answers a request's failure with the same codes instead of exiting. speak and
+speak-serve exit 0 (audio), 2 not set up, 1 anything else; they
+fall back to the CPU, saying so on stderr, when CUDA fails or the GPU is taken
 (same 8 GB rule). One French line on stderr, never the audio or the text.
 """
 import json
@@ -57,7 +67,7 @@ MAX_S = 180              # 3 min (the page stops recording there; 1 s of encoder
 PROMPT = ("Guildery, inklyne, AIOps, gouverneur, Directeur, grill, tick, worktree, builder, board, console, "
           "release, rebase, main, stack, pull request, PR, merge, tokens, HTTPS.")
 SPEAK_USAGE = "usage: voice speak [--voice V] [--device cuda|cpu] [--format wav|opus] [--stats] < texte"
-IDLE_S = 600             # serve: 10 min without a request, it exits and gives the GPU's memory back
+IDLE_S = 600             # serve, speak-serve: 10 min without a request, it exits and gives the GPU's memory back
 
 
 def env(**extra) -> dict:
@@ -343,6 +353,112 @@ def speak_run(name: str, device: str, fmt: str, stats: bool) -> None:
                           "audio_s": round(samples / rate, 1)}), file=sys.stderr)
 
 
+def speak_serve(args: list[str]) -> None:
+    """Checks with the system python, then the venv's python takes over (_speak_serve)."""
+    device = "cuda" if not args else args[1] if len(args) == 2 and args[0] == "--device" else ""
+    if device not in ("cuda", "cpu"):
+        fail(1, "usage: voice speak-serve [--device cuda|cpu]")
+    if not PY.exists() or not any(VENV.glob("lib/python3*/site-packages/piper/voice.py")):
+        fail(2, f"lecture à voix haute non installée ({DIR}) : bin/voice setup")
+    fallback = device == "cuda" and bool(why := gpu_refusal())
+    if fallback:
+        print(f"voice: {why} : synthèse sur CPU", file=sys.stderr)
+        device = "cpu"
+    in_venv("_speak_serve", device, "1" if fallback else "0")
+
+
+def speak_serve_run(device: str, refused: bool) -> None:
+    """The read-aloud worker: one request per stdin line, until stdin ends or
+    IDLE_S passes without one. Its own line buffer: a warm and a reading may
+    arrive together, and select() can't see what a file object holds."""
+    out = os.fdopen(os.dup(1), "wb")
+    os.dup2(2, 1)   # a library's stray print goes to stderr, never into the answers
+    import onnxruntime
+    onnxruntime.set_default_logger_severity(3)   # errors only on stderr
+    from piper import PiperVoice
+    voices = {}   # name → (PiperVoice, its device)
+
+    def say(obj: dict) -> None:
+        out.write(json.dumps(obj, ensure_ascii=False).encode() + b"\n")
+        out.flush()
+
+    def load(name: str) -> tuple:
+        """(the voice, its device, its load seconds: 0 when it was loaded already); CUDA failing: the CPU."""
+        if name in voices:
+            return (*voices[name], 0.0)
+        t, model = time.monotonic(), str(PIPER / f"{name}.onnx")
+        try:
+            v = PiperVoice.load(model, use_cuda=device == "cuda")
+            if device == "cuda" and "CUDAExecutionProvider" not in v.session.get_providers():
+                raise RuntimeError("onnxruntime n'a pas chargé CUDA")   # it falls back to the CPU silently
+            voices[name] = (v, device)
+        except Exception as ex:   # noqa: BLE001
+            if device != "cuda":
+                raise
+            why = str(ex).splitlines()[0][:200] if str(ex) else type(ex).__name__
+            print(f"voice: CUDA indisponible ({why}) : synthèse sur CPU", file=sys.stderr)
+            voices[name] = (PiperVoice.load(model, use_cuda=False), "cpu")
+        return (*voices[name], round(time.monotonic() - t, 2))
+
+    buf = b""
+    while True:
+        while b"\n" not in buf:
+            if not select.select([0], [], [], IDLE_S)[0]:
+                return   # idle
+            data = os.read(0, 65536)
+            if not data:
+                return   # bin/console is gone
+            buf += data
+        line, _, buf = buf.partition(b"\n")
+        try:
+            req = json.loads(line)
+            name = str(req.get("warm") or req["voice"])
+            text = "" if req.get("warm") else str(req["text"]).strip()
+        except (ValueError, KeyError, TypeError, AttributeError):
+            say({"error": "requête illisible", "code": 1})
+            continue
+        if name not in VOICES:
+            say({"error": f"voix inconnue : {name}", "code": 1})
+            continue
+        if not (PIPER / f"{name}.onnx").is_file() or not (PIPER / f"{name}.onnx.json").is_file():
+            say({"error": f"lecture à voix haute non installée ({DIR}) : bin/voice setup", "code": 2})
+            continue
+        try:
+            v, dev, load_s = load(name)
+        except Exception as ex:   # noqa: BLE001
+            say({"error": f"synthèse impossible ({type(ex).__name__})", "code": 1})
+            continue
+        if req.get("warm"):
+            say({"ready": True, "load_s": load_s})
+            continue
+        t1 = time.monotonic()
+        try:
+            chunks = iter(v.synthesize(text))
+            chunk = next(chunks, None)
+        except Exception as ex:   # noqa: BLE001
+            say({"error": f"synthèse impossible ({type(ex).__name__})", "code": 1})
+            continue
+        if chunk is None:
+            say({"error": "rien à lire (aucune phrase)", "code": 1})
+            continue
+        first_s, rate, samples, err = time.monotonic() - t1, chunk.sample_rate, 0, None
+        say({"rate": rate})
+        while chunk is not None:
+            pcm = chunk.audio_int16_array.tobytes()
+            if pcm:   # an empty frame would end the reading
+                samples += len(pcm) // 2
+                out.write(struct.pack("<I", len(pcm)) + pcm)
+                out.flush()
+            try:
+                chunk = next(chunks, None)
+            except Exception as ex:   # noqa: BLE001
+                chunk, err = None, f"synthèse interrompue ({type(ex).__name__})"
+        out.write(struct.pack("<I", 0))
+        say({"error": err, "code": 1} if err else
+            {"device": dev, "fallback": refused or dev != device, "load_s": load_s, "first_s": round(first_s, 2),
+             "total_s": round(time.monotonic() - t1, 2), "audio_s": round(samples / rate, 1)})
+
+
 if __name__ == "__main__":
     cmd, rest = (sys.argv[1:2] or [""])[0], sys.argv[2:]
     if cmd == "setup":
@@ -360,6 +476,10 @@ if __name__ == "__main__":
         speak(rest)
     elif cmd == "_speak" and len(rest) == 4:
         speak_run(rest[0], rest[1], rest[2], rest[3] == "1")
+    elif cmd == "speak-serve":
+        speak_serve(rest)
+    elif cmd == "_speak_serve" and len(rest) == 2:
+        speak_serve_run(rest[0], rest[1] == "1")
     else:
         fail(1, "usage: voice setup | voice transcribe [--json] <fichier> | voice serve | "
-             + SPEAK_USAGE.removeprefix("usage: "))
+             + SPEAK_USAGE.removeprefix("usage: ") + " | voice speak-serve [--device cuda|cpu]")

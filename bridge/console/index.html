@@ -2939,10 +2939,23 @@ function speakBtn(req, label) {   // req: {thread, message} or {sample: true, vo
 function ttsPanel() {
   const cur = ttsVoice();
   return `<div class="convcfg small"><span class="muted">Voix de « écouter » :</span>${TTS.map(([v, n]) =>
-    `<label><input type="radio" name="ttsv" ${v === cur ? "checked" : ""} onchange="store('ttsVoice', '${v}');render()"> ${n}</label>${speakBtn({sample: true, voice: v}, "▶ échantillon")}`).join("")}
+    `<label><input type="radio" name="ttsv" ${v === cur ? "checked" : ""} onchange="store('ttsVoice', '${v}');warmVoice(true);render()"> ${n}</label>${speakBtn({sample: true, voice: v}, "▶ échantillon")}`).join("")}
     <span class="muted">gardée dans ce navigateur</span></div>`;
 }
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("button[data-speak]"); if (b) listen(JSON.parse(b.dataset.speak)); });
+// Proposal 2026-10-04-d10: Piper loaded (bin/voice speak-serve) at the Director's first sign of activity, so
+// « écouter » starts in under a second: the page's load, its return to the foreground, a pointerdown or keydown
+// more than 5 min after the last call; never the auto-refresh or the pushed state. At most one call every 5 min,
+// except a voice chosen in 🔊; the worker lets the GPU go 10 min after the last.
+let warmAt = 0;
+function warmVoice(now) {
+  if (!now && Date.now() - warmAt < 300000) return;
+  warmAt = Date.now();
+  const v = store("ttsVoice") || (S && S.voice_tts);   // ttsVoice(), before the first state: the console's default
+  fetch("/api/voice/warm", {method: "POST", headers: {"Content-Type": "application/json", "X-Guildery": "1"}, body: JSON.stringify(v ? {voice: v} : {})}).catch(() => {});
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") warmVoice(); });
+for (const ev of ["pointerdown", "keydown"]) document.addEventListener(ev, () => warmVoice(), {capture: true, passive: true});
 function stopSpeech() {
   const sp = speech; speech = null;
   if (!sp) return;
@@ -3414,6 +3427,7 @@ document.addEventListener("keydown", e => {
 });
 document.addEventListener("click", e => { if (navOpen && !e.target.closest(".brandwrap")) navClose(); });
 connect();
+warmVoice();
 setInterval(render, 30000);   // « il y a 3 min », « depuis 12 min »: the state is only pushed when it changes
 </script>
 </body>
