@@ -129,8 +129,8 @@ starts; each is a chantier and counts against the drive's cap like a builder:
   origin/release/<x.y.z>`, then `bin/guildery spawn demo-release-<x.y.z>
   --dept qa --model default --release <x.y.z> --item release-<x.y.z> --cwd
   <checkout>/.claude/worktrees/demo-release-<x.y.z> -- "$(cat
-  operating/prompts/release-demo.md; printf '\nThis run: release
-  <x.y.z>.\n')"`. It writes `bridge/review/release-<x.y.z>-demo.mp4` and its
+  operating/prompts/video.md; printf '\nThis run: release <x.y.z>.\n')"`.
+  It writes `bridge/review/release-<x.y.z>-demo.mp4`, its scenario and its
   note `release-<x.y.z>-demo.md`: give him the video's link (*Sending demos*)
   in that message, or in one line once it is there. A new take only when he
   asks.
@@ -313,9 +313,28 @@ printed link (secret token, port 8904, stops after 2 h) in your reply. The
 Director authorised this standing use on 2026-10-01; the server only serves
 `bridge/review/`. Don't serve anything else or on another port.
 
-A demo (video, screenshots, before/after) is a fresh
-`bin/guildery spawn demo-<pr> --model default --cwd <worktree>`, never a resume
-of the builder.
+Every video (a PR demo, a before/after, the release demo, a constat, a promo)
+is a fresh session on `operating/prompts/video.md` (one recipe per type, the
+scenario written first, the shared tooling `bin/lib/video.mjs`), default
+model, never a resume of the builder: write the asker's words verbatim into
+`runtime/<name>.brief.md`, then `bin/guildery spawn <name> --model default
+<scope> --cwd <dir> -- "$(cat operating/prompts/video.md; printf '\nThis run:
+<type> <target>.\n\n'; cat runtime/<name>.brief.md)"`:
+- `pr <n>` (the Director asks to see a PR) or `avant-après <n>` (the PR
+  against the bug it fixes): `<name>` = `demo-<n>`, `--dept qa --item
+  pr-<n>`, cwd the PR's worktree;
+- `release <x.y.z>`: above (*Review, once everything is integrated*), no brief;
+- `constat <n>` (at a release's start, the Director or Product, scoping it,
+  asks to see what issue `<n>` says is wrong): `<name>` = `constat-<n>`,
+  `--dept product --release <x.y.z> --item issue-<n>`, cwd a detached
+  worktree of `origin/release/<x.y.z>` (`.claude/worktrees/constat-<n>`). It
+  posts the video's place in the issue itself;
+- `promo <subject>` (Marketing hands you a brief with its message): `<name>` =
+  `promo-<subject>`, `--dept marketing`, cwd the home; the brief is
+  Marketing's, verbatim: no brief, no promo.
+
+Screenshots alone are a fresh `bin/guildery spawn demo-<pr> --model default
+--cwd <worktree>` with the brief, without `video.md`.
 
 Name every demo after what it shows, so the console files it under its ticket
 and release (the ticket card and its drawer show it; that is where the Director
