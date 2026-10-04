@@ -5,7 +5,7 @@
 // Loaded before the page script; uses its globals (S, tab, thread, gal, esc, md, linkify, dayhm,
 // ago, choice, drafts, busy, opened, send, store, render, go, cardClick, talk,
 // convsOf, curConv, answered, answeredMark, openThread, itemSessions, whoChip, renderActivity,
-// renderJournal, subNav, toggleDemoNote, demoDocs) at call time only.
+// renderJournal, subNav, toggleDemoNote, demoDocs, relDeck) at call time only.
 "use strict";
 
 const IMP_STAGES = [
@@ -98,41 +98,49 @@ function openImp(id) { openThread(impThread(id)); }
 // The board's cards in its order (columns by stage, then as shown): the drawer of one steps to its neighbours.
 // The archived landed items aren't cards: their drawer has no ‹ ›.
 const impCards = () => IMP_STAGES.flatMap(([k]) => k === "landed" ? impLanded().recent : (S.improvements || []).filter(i => i.stage === k));
+// The deck of the drawer opened: the cards ‹ › steps through, in the order shown, each {t: its thread, col: its
+// column key}, and its columns ([key, label]). The board's, else the release holding the card (index.html
+// relDeck); null for any other drawer.
+function impDeck(t) {
+  const cards = impCards().map(i => ({t: impThread(i.id), col: i.stage}));
+  return cards.some(c => c.t.id === t.id) ? {cols: IMP_STAGES, cards} : relDeck(t);
+}
 // ‹ › only goes through the columns ticked and, « ✓ seulement » on, the cards the model answered last
 // (their ✓). The filters belong to the drawer opened (the `thread` object): opening a card from the
-// board sets the defaults, its column only and ✓ only; a step keeps them. Page memory only.
-let impF = null;   // {t, cols: Set of stages, ans}
-function impFilters(t) {
+// board or a release sets the defaults, its column only and ✓ only; a step keeps them. Page memory only.
+let impF = null;   // {t, cols: Set of column keys, ans}
+function impFilters(t, d) {
   if (impF && impF.t === t) return impF;
-  const i = impCards().find(i => impSubj(i.id) === t.id);
-  return impF = {t, cols: new Set(i ? [i.stage] : []), ans: true};
+  const c = d.cards.find(c => c.t.id === t.id);
+  return impF = {t, cols: new Set(c ? [c.col] : []), ans: true};
 }
-// The ids ‹ › goes through: the cards passing the filters, the current one always (its anchor).
-function impBoard(t) {
-  const f = impFilters(t);
-  return impCards().filter(i => impSubj(i.id) === t.id || f.cols.has(i.stage) && (!f.ans || answered(impSubj(i.id)))).map(i => i.id);
+// The threads ‹ › goes through: the cards passing the filters, the current one always (its anchor).
+function impBoard(t, d) {
+  const f = impFilters(t, d);
+  return d.cards.filter(c => c.t.id === t.id || f.cols.has(c.col) && (!f.ans || answered(c.t.id))).map(c => c.t);
 }
-function impNav(t) {   // ‹ n / N › and its filters in the header of a board card's drawer, "" for any other drawer
-  if (!impCards().some(i => impSubj(i.id) === t.id)) return "";
-  const f = impFilters(t), ids = impBoard(t), n = ids.findIndex(id => impSubj(id) === t.id), one = ids.length < 2 ? "disabled" : "";
+function impNav(t) {   // ‹ n / N › and its filters in the header of a card's drawer (board or release), "" for any other drawer
+  const d = impDeck(t);
+  if (!d) return "";
+  const f = impFilters(t, d), ts = impBoard(t, d), n = ts.findIndex(x => x.id === t.id), one = ts.length < 2 ? "disabled" : "";
   const chip = (on, click, label, title) => `<button class="chip ${on ? "acc" : ""}" style="border:0;min-height:0;white-space:nowrap" aria-pressed="${on}" title="${title}" onclick="${click}">${label}</button>`;
   return `<div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:0;max-width:60%"><div class="dnav"><button class="small" ${one} onclick="impStep(-1)" aria-label="Carte précédente" title="carte précédente (←)">‹</button>
-    <span class="small muted">${n + 1} / ${ids.length}</span>
+    <span class="small muted">${n + 1} / ${ts.length}</span>
     <button class="small" ${one} onclick="impStep(1)" aria-label="Carte suivante" title="carte suivante (→)">›</button></div>
-    <div class="dnav" style="flex-wrap:wrap;justify-content:flex-end" role="group" aria-label="Cartes parcourues">${IMP_STAGES.map(([k, l]) => chip(f.cols.has(k), `impCol('${k}')`, l, `‹ › passe par les cartes ${esc(l.toLowerCase())}`)).join("")}
+    <div class="dnav" style="flex-wrap:wrap;justify-content:flex-end" role="group" aria-label="Cartes parcourues">${d.cols.map(([k, l]) => chip(f.cols.has(k), `impCol('${k}')`, l, `‹ › passe par les cartes ${esc(l.toLowerCase())}`)).join("")}
       ${chip(f.ans, "impAns()", "✓ seulement", "‹ › ne passe que par les cartes où le modèle a répondu en dernier")}</div></div>`;
 }
-function impCol(k) { const c = impFilters(thread).cols; c.has(k) ? c.delete(k) : c.add(k); render(); }
-function impAns() { const f = impFilters(thread); f.ans = !f.ans; render(); }
+function impCol(k) { const d = impDeck(thread); if (!d) return; const c = impFilters(thread, d).cols; c.has(k) ? c.delete(k) : c.add(k); render(); }
+function impAns() { const d = impDeck(thread); if (!d) return; const f = impFilters(thread, d); f.ans = !f.ans; render(); }
 function impStep(dir) {   // wraps, like the gallery; not counted as an opening; keeps the filters
-  const ids = thread ? impBoard(thread) : [], n = ids.findIndex(id => impSubj(id) === thread.id);
-  if (n < 0 || ids.length < 2) return;
-  thread = impF.t = impThread(ids[(n + dir + ids.length) % ids.length]); render();
+  const d = thread && impDeck(thread), ts = d ? impBoard(thread, d) : [], n = ts.findIndex(x => x.id === thread.id);
+  if (n < 0 || ts.length < 2) return;
+  thread = impF.t = ts[(n + dir + ts.length) % ts.length]; render();
 }
 document.addEventListener("keydown", e => {
   if (gal || !thread || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
   if (e.target.closest && e.target.closest("input,textarea,select,video,[contenteditable]")) return;
-  if (impNav(thread)) { e.preventDefault(); impStep(e.key === "ArrowLeft" ? -1 : 1); }
+  if (impDeck(thread)) { e.preventDefault(); impStep(e.key === "ArrowLeft" ? -1 : 1); }
 });
 function impCard(i) {
   const t = impThread(i.id), live = convsOf(t.id).some(c => c.running) || (i.run && i.run.status === "running");
