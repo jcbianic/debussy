@@ -188,12 +188,34 @@ function uxSeen(k) {
   k = uxTab(k);
   if (uxView && uxView.tab === k) return;
   uxEnd();
-  uxView = {tab: k, since: Date.now()};
+  uxView = {tab: k, since: Date.now(), px: 0};
 }
-function uxEnd() { if (uxView) { ux({k: "view", tab: uxView.tab, ms: Date.now() - uxView.since}); uxView = null; } }
+function uxEnd() { if (uxView) { ux({k: "view", tab: uxView.tab, ms: Date.now() - uxView.since, scr: Math.round(uxView.px / innerHeight * 10) / 10}); uxView = null; } }
 document.addEventListener("visibilitychange", () => { if (document.hidden) { uxEnd(); uxFlush(); } else uxSeen(tab); });
 window.addEventListener("pagehide", () => { uxEnd(); uxFlush(); });
 setInterval(uxFlush, 60000);
+// Scrolling (scr, screens per view): the vertical distance travelled by the window and by any box
+// that scrolls (drawer, conversation), each one's last position in a WeakMap. Only a scroll within
+// a second of his gesture on what moves counts: the code's scrollTo/scrollIntoView, a re-render's
+// jumps and a pane that follows another stay out. A press counts while held (a scrollbar dragged),
+// not once released: the click it makes may scroll (go()). Keys: those that scroll, outside fields
+// (space on a button presses it).
+const uxTop = new WeakMap(), UX_KEYS = /^(Arrow(Up|Down)|Page(Up|Down)|Home|End| )$/, uxPass = {capture: true, passive: true};
+const UX_FIELDS = "input,textarea,select,[contenteditable]";
+let uxGest = null, uxGestAt = 0, uxDown = false;
+const uxGesture = e => { uxGest = e.target; uxGestAt = Date.now(); };
+document.addEventListener("wheel", uxGesture, uxPass);
+document.addEventListener("touchmove", uxGesture, uxPass);
+document.addEventListener("keydown", e => { if (UX_KEYS.test(e.key) && !(e.target.closest && e.target.closest(e.key === " " ? UX_FIELDS + ",button,summary,[role=tab]" : UX_FIELDS))) uxGesture(e); }, uxPass);
+document.addEventListener("pointerdown", e => { uxGesture(e); uxDown = true; }, uxPass);
+for (const t of ["pointerup", "pointercancel"]) document.addEventListener(t, () => { uxDown = false; uxGestAt = 0; }, uxPass);
+document.addEventListener("scroll", e => {
+  const el = e.target === document ? document.scrollingElement : e.target;
+  if (!el || el.nodeType !== 1) return;
+  const y = el.scrollTop, was = uxTop.get(el);
+  uxTop.set(el, y);
+  if (uxView && was !== undefined && (uxDown || Date.now() - uxGestAt < 1000) && uxGest && el.contains(uxGest)) uxView.px += Math.abs(y - was);
+}, uxPass);
 document.addEventListener("click", e => {
   const el = e.target.closest && e.target.closest("button,a,summary,[role=tab]");
   if (!el) return;
@@ -303,7 +325,7 @@ function renderUsage() {
     <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Suivi de ton usage</h2>
       <div class="sig"><span>Sur cet appareil</span><b><span class="chip ${on ? "ok" : "warn"}">${on ? "actif" : "coupé"}</span>
         <button class="small" onclick="uxToggle()">${on ? "Couper ici" : "Rallumer"}</button></b></div>
-      <p class="small">Enregistré : les onglets que tu ouvres et le temps passé, les boutons et liens cliqués (leur libellé, chiffres masqués, et la section), les cartes ouvertes, les erreurs. <b>Jamais ce que tu écris.</b> Dans <code>memory/log/ux/</code>, sur la machine, jamais versionné.</p>
+      <p class="small">Enregistré : les onglets que tu ouvres, le temps passé et la distance défilée, les boutons et liens cliqués (leur libellé, chiffres masqués, et la section), les cartes ouvertes, les erreurs. <b>Jamais ce que tu écris.</b> Dans <code>memory/log/ux/</code>, sur la machine, jamais versionné.</p>
       <p class="small muted">La rétro du jeudi le lit avec le journal et peut proposer une amélioration de la console ; AIOps aussi, quand tu le lui demandes.</p></section>
     <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Demander des propositions à AIOps</h2>
       <p class="small muted" style="margin-top:0">AIOps lit ton usage des 7 derniers jours et la console, et dépose 0 à 2 améliorations d'UI/UX cadrées sur le Tableau.</p>
@@ -312,12 +334,13 @@ function renderUsage() {
     <section class="panel" style="padding:1rem"><h2 class="sec">Clics les plus fréquents</h2>${s ? `<div style="max-height:480px;overflow:auto">${rows(s.clicks, ["tab", "area", "label"])}</div>` : "chargement…"}</section>
   </div><div>
     <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Onglets</h2>
-      ${!s ? "chargement…" : views.length ? `<table class="list"><tr><th>Onglet</th><th class="right">Vues</th><th class="right">Temps</th><th class="right">Médiane</th><th class="right" title="vues de moins de 4 s">Rebonds</th></tr>
+      ${!s ? "chargement…" : views.length ? `<table class="list"><tr><th>Onglet</th><th class="right">Vues</th><th class="right">Temps</th><th class="right">Médiane</th><th class="right" title="vues de moins de 4 s">Rebonds</th><th class="right" title="écrans défilés par vue (médiane)">Défilement</th></tr>
         ${views.map(([k, v]) => `<tr class="clickable" data-tab="${esc(k)}" onclick="uxPick(uxDays, this.dataset.tab === uxOnly ? null : this.dataset.tab)" title="${uxOnly ? "Revenir à tous les onglets" : "N'afficher que cet onglet"}">
-          <td class="small"><button class="small" style="all:unset;cursor:pointer"><code>${esc(k)}</code></button></td><td class="right num">${v.n}</td><td class="right small">${v.total_min} min</td><td class="right small">${v.median_s} s</td><td class="right small">${s.bounces[k] || ""}</td></tr>`).join("")}</table>` : `<div class="empty">Rien d'enregistré sur cette période${uxOnly ? " pour cet onglet" : ""}.</div>`}</section>
+          <td class="small"><button class="small" style="all:unset;cursor:pointer"><code>${esc(k)}</code></button></td><td class="right num">${v.n}</td><td class="right small">${v.total_min} min</td><td class="right small">${v.median_s} s</td><td class="right small">${s.bounces[k] || ""}</td><td class="right small">${v.scr_median == null ? "" : `${v.scr_median} écr.`}</td></tr>`).join("")}</table>` : `<div class="empty">Rien d'enregistré sur cette période${uxOnly ? " pour cet onglet" : ""}.</div>`}</section>
     <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Signes de friction</h2>
       ${!s ? "chargement…" : `<h3 class="small">Clics répétés (3 en 2 s sur la même cible)${only}</h3>${rows(s.rage, ["tab", "area", "label"])}
       <h3 class="small">Allers-retours (A → B → A en moins de 20 s)${only}</h3>${rows(s.back_and_forth, ["a", "b"])}
+      <h3 class="small">Défilements longs (plus de 5 écrans)${only}</h3>${rows(s.long_scrolls, ["tab", "dev"])}
       <h3 class="small">Erreurs${uxOnly ? " (tous onglets)" : ""}</h3>${rows(s.errors, ["path", "msg"])}
       <h3 class="small">Cartes ouvertes${only}</h3>${Object.keys(s.opens).length ? `<div class="small">${Object.entries(s.opens).map(([k, n]) => `${esc(k)} ${n}`).join(" · ")}</div>` : `<div class="empty">Rien.</div>`}`}</section>
   </div></div>`;

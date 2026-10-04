@@ -1,17 +1,21 @@
 """ux — the Director's use of the console, the input of its own UI/UX proposals.
 
 The page (bridge/console/index.html) records what he does there, never what he
-writes: page loads (device), tab views and how long he stayed, clicks on
-buttons and links (their label, digits masked, and the section they sit in),
-drawers opened (the card's kind), API errors (endpoint and the server's
+writes: page loads (device), tab views, how long he stayed and how many screens
+he scrolled there (scr: the window's and any scrolling box's vertical distance
+after a gesture of his, over the window's height), clicks on buttons and links
+(their label, digits masked, and the section they sit in), drawers opened (the
+card's kind), API errors (endpoint and the server's
 message). bin/console's POST /api/ux hands each batch to record(); one JSON
 line per event in memory/log/ux/<YYYY-MM-DD>.jsonl (Paris day, git-ignored
 like the event log). The Director turns it off per device (Analytics sub-tab).
 
 stats() is what reads it: the console's Analytics sub-tab (key `usage`), the
 weekly retro (bin/compact) and AIOps's UX proposals (departments/ops/charter.md).
-With a tab, the views, bounces, clicks (and their repeats), back-and-forths and
-drawers opened keep only that tab; by_day and by_hour always cover the window.
+With a tab, the views (time, screens scrolled), bounces, long scrolls (views of
+more than LONG_SCR screens, per device), clicks (and their repeats),
+back-and-forths and drawers opened keep only that tab; by_day and by_hour always
+cover the window.
 
   python3 bin/lib/ux.py stats [YYYY-MM-DD] [days] [tab]
 """
@@ -31,6 +35,7 @@ MAX_BATCH = 200
 BOUNCE_MS = 4000      # a view this short: not what he was looking for
 RAGE = (3, 2.0)       # this many clicks on one target within this many seconds
 RETURN_S = 20         # A → B → A within this long: looking for something
+LONG_SCR = 5          # a view scrolled over this many screens: hard to find what he wanted
 _LOCK = threading.Lock()
 
 
@@ -66,6 +71,11 @@ def record(events, device: str = "") -> int:
                 row["ms"] = max(0, min(int(e.get("ms") or 0), 6 * 3600_000))
             except (TypeError, ValueError):
                 continue
+            if "scr" in e:   # screens scrolled; absent from views logged before it existed
+                try:
+                    row["scr"] = round(max(0.0, min(float(e["scr"]), 500.0)), 1)
+                except (TypeError, ValueError):
+                    pass
         elif e["k"] == "click":
             row |= {"label": _txt(e.get("label"), 40), "area": _txt(e.get("area"), 40)}
             if not row["label"]:
@@ -123,11 +133,19 @@ def stats(day: str | None = None, days: int = 7, tab: str | None = None) -> dict
     views = [e for e in all_views if mine(e)]
     clicks = [e for e in evs if e["k"] == "click" and mine(e)]
     per_tab: dict[str, list[int]] = defaultdict(list)
+    per_scr: dict[str, list[float]] = defaultdict(list)
     for e in views:
         per_tab[e.get("tab") or "?"].append(e.get("ms") or 0)
+        if isinstance(e.get("scr"), (int, float)):
+            per_scr[e.get("tab") or "?"].append(e["scr"])
+    def scr(s):   # screens per view: unknown on a tab whose views all predate it
+        return {"scr_total": round(sum(s), 1), "scr_median": sorted(s)[len(s) // 2]} if s \
+            else {"scr_total": None, "scr_median": None}
     view_stats = {t: {"n": len(ms), "total_min": round(sum(ms) / 60000, 1),
-                      "median_s": round(sorted(ms)[len(ms) // 2] / 1000, 1)}
+                      "median_s": round(sorted(ms)[len(ms) // 2] / 1000, 1)} | scr(per_scr.get(t))
                   for t, ms in sorted(per_tab.items(), key=lambda x: -sum(x[1]))}
+    long_scrolls = Counter((e.get("tab") or "?", e.get("dev") or "?") for e in views
+                           if isinstance(e.get("scr"), (int, float)) and e["scr"] > LONG_SCR)
     bounces = Counter(e.get("tab") or "?" for e in views if (e.get("ms") or 0) < BOUNCE_MS)
     key = lambda e: (e.get("tab") or "", e.get("area") or "", e.get("label") or "")   # noqa: E731
     # Rage: RAGE[0] clicks on one target within RAGE[1] seconds, counted once per burst.
@@ -176,6 +194,7 @@ def stats(day: str | None = None, days: int = 7, tab: str | None = None) -> dict
         "rage": rows(rage, ("tab", "area", "label"), 10),
         "errors": rows(errors, ("path", "msg"), 10),
         "back_and_forth": rows(bf, ("a", "b"), 10),
+        "long_scrolls": rows(long_scrolls, ("tab", "dev"), 10),
         "by_day": list(by_day.values()),
         "by_hour": [round(m, 1) for m in by_hour],
     }
