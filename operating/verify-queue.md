@@ -207,6 +207,18 @@ the bare `yarn install`; it can be run by hand. Steps, in order, the first failu
   started, so no ledger and no red round.
 - Measure: release make ci in `error` from the environment (yarn, disk, database): 1 of 1 → 0.
 
+## A release's make ci runs on its card (2026-10-04, proposal 2026-10-04-d16, step 3)
+The Livraison step showed one line, the ledger check on the parent of the ledger commit:
+1.3.11's error at 12:48 and its relaunch only showed in the Labo.
+- `bin/console` `release_ci_runs(<x.y.z>)` adds `ci_runs` to each release (not to auto
+  lots): its queue runs (results with `release` == x.y.z) and the ledgers `import-full` read
+  back from `release/<x.y.z>` (`source: ledger`), newest first, with sha, status, wait,
+  duration, checks in failure (`verify_queue.result_row`), reason and `prep`.
+- `index.html` `shipCiRuns()` lists them in the Livraison step under the checks: time,
+  commit, vert/rouge/erreur, duration, wait (« à la main » for a ledger read back), checks in
+  failure or the reason (« préparation : … » included), a link to the Labo. Only this
+  release's runs: the Labo keeps the full history.
+
 Still open: a second slot (needs Postgres isolated per slot, measure first); the red-run
 retry policy for ci-fast (a red commit requested again simply runs again); a console button
 for the release run; inklyne's Makefile still says `make ci` is not for an agent session

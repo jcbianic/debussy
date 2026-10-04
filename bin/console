@@ -1567,6 +1567,24 @@ def ship_facts(head: str, ver: str) -> dict:
     return out
 
 
+def release_ci_runs(v: str) -> list[dict]:
+    """Every make ci of a release, newest first (its Livraison lists them, not only the one
+    the ledger check reads): the queue's (results <ns>-release-<v>-*.json, `release` v) and
+    the ledgers import-full copied from release/<v> (full-*.json). Checks in failure as the
+    Labo reads them (verify_queue.result_row)."""
+    VQ, res = FACTORY.VQ, FACTORY.VQ.vdir(RUNTIME) / "results"
+    rows = []
+    for p in [*res.glob(f"*-release-{v}-*.json"), *res.glob("full-*.json")]:
+        r = VQ.read_json(p)
+        if not isinstance(r, dict) or r.get("mode") != "full" or not (
+                r.get("release") == v or (r.get("source") == "ledger" and r.get("branch") == f"release/{v}")):
+            continue
+        x = VQ.result_row(r)
+        rows.append({k: x[k] for k in ("id", "sha", "status", "source", "finished_at", "wait_s", "duration_s", "reason")}
+                    | {"failed": [f["check"] for f in x["failed"]], "prep": r.get("prep")})
+    return sorted(rows, key=lambda x: (parse_ts(x["finished_at"]) or datetime.min.replace(tzinfo=timezone.utc)), reverse=True)
+
+
 DONE_FIELDS = ("number,title,baseRefName,headRefName,headRefOid,mergeCommit,url,additions,deletions,mergedAt,"
                "closingIssuesReferences,body,milestone,labels")
 
@@ -2693,6 +2711,7 @@ def release_view(rel: dict, msgs: list[dict], stks: list[dict], running: set = f
     stk = next((s for s in stks if s.get("branch") == rel["branch"]), None)
     views = {"scope": scope_view(rel, msgs), "grill": grill_view(rel, msgs), "review": rv, "straight": straight_view(rel, stk, rv)}
     return rel | {"summary": relsum_view(rel), "priority": relprio_view(rel), **views, "ship": ship_view(rel, views, running),
+                  "ci_runs": release_ci_runs(rel["version"]),
                   "issues": [i | issue_state(i, cards, builds) for i in rel["issues"]]}
 
 

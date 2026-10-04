@@ -2022,6 +2022,22 @@ function askStraighten(v) {
 
 // ------------------------------------------------------------- livraison
 
+// Every make ci of the release, newest first (bin/console release_ci_runs: the queue's runs
+// and the ledgers read back from release/<x.y.z>), not only the one the ledger check reads:
+// an error or a relaunch shows here without opening the Labo. LAB_STATUS, labSecs: lab.js.
+function shipCiRuns(rel) {
+  const runs = rel.ci_runs || [];
+  if (!runs.length) return `<p class="small muted">Aucun <code>make ci</code> de cette release pour l'instant (<code>bin/verify release ${esc(rel.version)}</code>).</p>`;
+  return `<h3 class="small" style="margin:.8rem 0 .3rem">Runs <code>make ci</code> de la release <span class="muted">· ${runs.length} · détail dans <a href="#lab">le Labo</a></span></h3>
+    <table class="list">${runs.map(x => { const [l, cls] = LAB_STATUS[x.status] || [x.status, ""];
+      const why = (x.failed || []).length ? x.failed.map(c => `<span class="chip bad">${esc(c)}</span>`).join(" ") : x.reason ? `<span class="muted">${esc(x.reason)}</span>` : "";
+      return `<tr><td class="small muted" style="white-space:nowrap" title="${esc(x.finished_at || "")}">${dayhm(x.finished_at)}</td>
+        <td><code class="small">${esc(String(x.sha || "").slice(0, 8))}</code></td><td><span class="chip ${cls}">${esc(l)}</span></td>
+        <td class="small" style="white-space:nowrap" title="durée">${labSecs(x.duration_s)}</td>
+        <td class="small muted" style="white-space:nowrap" title="attente en file">${x.wait_s != null ? `attente ${labSecs(x.wait_s)}` : x.source === "ledger" ? "à la main" : ""}</td>
+        <td class="small">${why}</td><td class="small"><a href="#lab">Labo</a></td></tr>`; }).join("")}</table>`;
+}
+
 // His merge of release/<x.y.z> into main (a merge commit, L5 *Git flow*): every
 // condition bin/console ship_view checks (the earlier steps, the PR to main, the
 // ledger line on a green `make ci`, the release notes), and the merge button,
@@ -2045,7 +2061,7 @@ function shipBody(rel) {
     : isLot(rel) ? `<div class="banner warn small">Pas encore de PR vers main : le gouverneur l'ouvre à l'échéance (${esc(frDay(rel.date))}), le lot rebasé sur main, avec chaque PR et chaque test supprimé ou skippé.</div>`
     : `<div class="banner warn small">Pas encore de PR vers main : la mise au carré la crée en brouillon.</div>`;
   const open = (Sh.checks || []).filter(c => c.level !== "ok").length;
-  return `<section class="panel grill-sec"><h2 class="sec">Livraison</h2>${head}${checks}
+  return `<section class="panel grill-sec"><h2 class="sec">Livraison</h2>${head}${checks}${isLot(rel) ? "" : shipCiRuns(rel)}
       ${stack && S.portal ? `<p class="small">Dernier essai sur la stack live (${esc(stack.status)} · ${esc(stack.deployed || "")}) : <a href="${esc(S.portal)}" target="_blank">tester →</a></p>` : ""}
       <div class="form" style="margin-top:.6rem"><div><button class="primary small" ${Sh.ready && tm && !busy[k] ? "" : "disabled"} onclick="mergeRelease('${esc(v)}')">${busy[k] ? "Merge…" : `Merger ${esc(rel.branch)} dans main`}</button>
         <span class="small muted">${Sh.ready ? "merge commit, ni squash ni rebase" : `${open} point${open > 1 ? "s" : ""} encore ouvert${open > 1 ? "s" : ""} ci-dessus`}</span></div></div>
