@@ -339,9 +339,11 @@ h2.sec{font:600 17px/1.25 var(--serif);margin:0 0 12px;display:flex;align-items:
 .opts button.sel>b:first-child{background:var(--accent);color:var(--on-accent)}
 .prop dl,.impd dl{display:grid;grid-template-columns:110px minmax(0,1fr);gap:6px 12px;margin:10px 0;font-size:13px}
 .prop dt,.impd dt{color:var(--muted)}.prop dd,.impd dd{margin:0}
-/* A card's framing folded to ~3 lines (13px/1.5 = 4.5em), its last line fading out (impDetail, « lire plus ») */
-.impd .fold:not(.open) dl{max-height:4.5em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 calc(100% - 1.5em),transparent);mask-image:linear-gradient(#000 calc(100% - 1.5em),transparent)}
-.impd .fold>button{margin-bottom:6px}
+/* Each section of a card's framing folded to 3 lines (13px/1.5 = 4.5em), its last line fading out; one that
+   fits (impClampFit) has neither fade nor « lire plus » (impDetail) */
+.impd .clamp:not(.open){max-height:4.5em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 calc(100% - 1.5em),transparent);mask-image:linear-gradient(#000 calc(100% - 1.5em),transparent)}
+.impd .clamp.fits{-webkit-mask-image:none;mask-image:none}.impd .clamp.fits+button{display:none}
+.impd .clamp+button{margin-top:4px}
 button.pop{animation:pop .6s ease-in-out}   /* Envoyer after a choice on a card (impPick) */
 @keyframes pop{25%,75%{transform:scale(1.08);box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 30%,transparent)}}
 /* The sub-tabs of a tab (subNav), the board's four columns, the cards waiting on him */
@@ -634,7 +636,6 @@ html.speaking .drawer{bottom:calc(12px + var(--pillh))}html.speaking .toasts{bot
   .pipeline,.pipeline.mfold,.kanban{grid-template-columns:minmax(0,1fr)}
   .card,.issue,.ask,.prop,.msg,.banner,.dept,.sig span{overflow-wrap:anywhere}.chip{white-space:normal}
   .grid2,.rel-foot,.docs{grid-template-columns:minmax(0,1fr)}.prop dl,.impd dl{grid-template-columns:minmax(0,1fr);gap:2px}.prop dt,.impd dt{margin-top:6px}
-  .impd .fold:not(.open) dl{max-height:calc(4.5em + 8px)}   /* the first dt's 6px margin and the 2px gap */
   .col{padding:10px 12px 12px}.col.empty-col,.col.wip .sub.empty-sub{display:none}.col.wip{padding:0}
   main{padding:12px 12px 40px}.rel-head{padding:12px}.rel-title h2{font-size:18px}.rel-acts{margin-left:0}
   .progress{flex:1 1 100%;order:-1}.rel-foot{padding:12px}
@@ -3751,6 +3752,7 @@ function render() {
   const cur = document.querySelector(".gal-strip .cur"), seen = gal ? gal.on + gal[gal.on] : "";
   if (cur && seen !== galSeen) cur.scrollIntoView({block: "nearest", inline: "nearest"});
   galSeen = seen;
+  impClampFit();
   railWatch();
   if (bandAt !== tab) { bandAt = tab; stripKeep(document.querySelector("main nav.compact")); }   // a new view only: he may scroll it
 }

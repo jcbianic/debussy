@@ -162,15 +162,18 @@ function impDetail(i) {
   const key = "prop" + i.id, sel = choice[key];
   const allowed = {dropped: ["close"], framed: ["go", "later", "reframe", "close"], building: ["close"]}[i.stage] || [];
   const stage = (IMP_STAGES.find(([k]) => k === i.stage) || [, "Fermée"])[1];
-  const r = i.reply, ev = i.evidence || [], fr = opened["fr" + key];
+  const r = i.reply, ev = i.evidence || [];
+  // Each section folded to 3 lines with its own « lire plus » (opened['fr' + key + '-' + section]).
+  const clamp = (sec, label, html) => { const k = `fr${key}-${sec}`, o = opened[k];
+    return `<dt>${label}</dt><dd><div class="clamp ${o ? "open" : ""}">${html}</div>
+      <button class="small" aria-expanded="${o ? "true" : "false"}" aria-label="${o ? "réduire" : "lire plus"} : ${label}" onclick="opened['${k}']=!opened['${k}'];render()">${o ? "réduire" : "lire plus"}</button></dd>`; };
   return `<div class="detail impd"><div class="t">${esc(i.title)}</div>
     <div class="meta"><span class="chip">${esc(stage)}</span><span class="chip">${esc(IMP_SRC[i.source] || i.source)}</span>${i.kind === "ux" ? `<span class="chip vio">UI/UX</span>` : ""}${i.who ? whoChip(i.who) : ""}</div>
     <div class="small muted">${esc(i.id)} · ${esc(i.why)}</div>
     ${i.idea ? `<div class="small" style="margin-top:.6rem"><b>L'idée</b> <span class="muted">déposée ${esc(dayhm(i.dropped_at))}</span></div><div class="md small">${md(i.idea)}</div>` : ""}
-    ${i.problem ? `<div class="fold ${fr ? "open" : ""}"><dl><dt>Problème</dt><dd>${linkify(i.problem, S.repo)}</dd>
-      <dt>Changement</dt><dd>${linkify(i.change, S.repo)} ${(i.files || []).map(f => `<code>${esc(f)}</code>`).join(" ")}</dd>
-      <dt>Effet attendu</dt><dd>${esc(i.expected_effect)}</dd><dt>Risque</dt><dd>${esc(i.risk)}</dd></dl>
-      <button class="small" aria-expanded="${fr ? "true" : "false"}" onclick="opened['fr${key}']=!opened['fr${key}'];render()">${fr ? "réduire" : "lire plus"}</button></div>`
+    ${i.problem ? `<dl>${clamp("probleme", "Problème", linkify(i.problem, S.repo))}
+      ${clamp("changement", "Changement", `${linkify(i.change, S.repo)} ${(i.files || []).map(f => `<code>${esc(f)}</code>`).join(" ")}`)}
+      ${clamp("effet", "Effet attendu", esc(i.expected_effect))}${clamp("risque", "Risque", esc(i.risk))}</dl>`
       : i.stage === "dropped" ? `<p class="small muted">AIOps la cadre : ses questions et son cadrage arrivent dans la discussion à côté.</p>` : ""}
     ${ev.length ? `<details data-open="ev${key}" ${opened["ev" + key] ? "open" : ""}><summary class="small muted">preuves (${ev.length})</summary>
       <ul class="small">${ev.map(e => `<li>${linkify(e, S.repo)}</li>`).join("")}</ul></details>` : ""}
@@ -181,6 +184,16 @@ function impDetail(i) {
       <button class="small" onclick="choice['${key}']=null;render()">annuler</button></div></div>` : ""}
     ${itemSessions([impSubj(i.id)])}</div>`;
 }
+// A section that holds in its 3 lines gets .fits: no fade, no button. Measured after each render, on a
+// resize and once the fonts are in; an open section, or one not laid out (a hidden drawer), keeps its button.
+function impClampFit() {
+  document.querySelectorAll(".impd .clamp").forEach(el => {
+    if (!el.getClientRects().length) return;
+    el.classList.toggle("fits", !el.classList.contains("open") && el.scrollHeight <= el.clientHeight + 1);
+  });
+}
+window.addEventListener("resize", impClampFit);
+document.fonts && document.fonts.ready.then(impClampFit);
 // A choice is half the answer: bring its Envoyer into view and make it pop,
 // on the click only (a re-render's morph resets the class, it never pops again).
 function impPick(key, k) {
