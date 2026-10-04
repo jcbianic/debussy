@@ -14,7 +14,7 @@ const IMP_STAGES = [
   ["building", "En cours", "Go donné : une session l'applique dans un worktree, puis la merge dans main"],
   ["landed", "Livrées", "Dans main (30 derniers jours)"],
 ];
-const IMP_SRC = {retro: "rétro du jeudi", director: "ton idée", ux: "ton usage de la console"};
+const IMP_SRC = {retro: "rétro du jeudi", director: "ton idée", ux: "ton usage de la console", production: "analyse de production"};
 const IMP_ANSWERS = {go: "Go", later: "Pas maintenant", reframe: "Recadrer…", close: "Fermer"};
 
 // Its sub-tabs are the tree's (index.html NAV): #self/board, activity, journal, usage. Above them
@@ -286,6 +286,13 @@ function uxRequest() {
   send("uxreq", "/api/ux/request", {note: drafts.uxreq || "", thread: curConv("dept-ops")}, j => {
     delete drafts.uxreq; convCur["dept-ops"] = j.thread; openThread({id: "dept-ops", to: "ops", title: "AIOps"}); });
 }
+// « Analyser maintenant »: the production analyst (bin/compact production) through its unit; the
+// server says whether it started it or one was already going.
+let prodRun = "";
+function productionRun() {
+  send("prodrun", "/api/production/run", {note: drafts.prodrun || ""}, j => {
+    prodRun = j.running ? "déjà en cours" : "lancée"; if (j.started) delete drafts.prodrun; });
+}
 // Analytics (sub-tab key `usage`, kept for the log's continuity): a period, a
 // curve of the minutes viewed, and one tab picked in the table filters the rest.
 const UX_PERIODS = [[1, "Aujourd'hui"], [7, "7 j"], [30, "30 j"]];
@@ -382,6 +389,10 @@ function renderUsage() {
       <p class="small muted" style="margin-top:0">AIOps lit ton usage des 7 derniers jours et la console, et dépose 0 à 2 améliorations d'UI/UX cadrées sur le Tableau.</p>
       <div class="form"><textarea data-draft="uxreq" placeholder="Facultatif : « regarde surtout le tiroir des PR sur mobile »"></textarea>
         <div><button class="primary" ${busy.uxreq ? "disabled" : ""} onclick="uxRequest()">Demander</button></div></div></section>
+    <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Analyser la production</h2>
+      <p class="small muted" style="margin-top:0">L'analyste de production lit les 7 derniers jours (débit, occupation des chantiers, rythme du quota) et dépose 0 à 2 leviers cadrés sur le Tableau. ~3 $ par analyse ; un passage automatique le samedi à 10 h.</p>
+      <div class="form"><textarea data-draft="prodrun" placeholder="Facultatif : « pourquoi rien ne tourne le mardi ? »"></textarea>
+        <div><button class="primary" ${busy.prodrun ? "disabled" : ""} onclick="productionRun()">Analyser maintenant</button>${prodRun ? ` <span class="small muted">Analyse ${esc(prodRun)}.</span>` : ""}</div></div></section>
     <section class="panel" style="padding:1rem"><h2 class="sec">Clics les plus fréquents</h2>${s ? `<div style="max-height:480px;overflow:auto">${rows(s.clicks, ["tab", "area", "label"])}</div>` : "chargement…"}</section>
   </div><div>
     <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Onglets</h2>

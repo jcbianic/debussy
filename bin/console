@@ -1068,7 +1068,7 @@ BOARD_KEEP_DAYS = 30   # landed (studies excepted) and closed items stay this lo
 # A study's report: the first of its files that is departments/<dept>/<name>.md, its
 # charter and roadmap aside. A landed card with one goes to the board's shelf, kept for good.
 REPORT_RE = re.compile(r"departments/[^/]+/(?!(?:charter|roadmap)\.md$)[^/]+\.md$")
-RETRO_TTL_DAYS = 7     # a retro proposal unanswered (or « pas maintenant ») this long expires
+RETRO_TTL_DAYS = 7     # a retro or production proposal unanswered (or « pas maintenant ») this long expires
 IDEA_LOCK = threading.Lock()
 IDEA_TAIL = "\n\n— Idée déposée sur le tableau Auto-amélioration"   # the request to AIOps after the idea itself
 _LANDED: dict[str, str] = {}      # improve run id → the commit time that landed it (final)
@@ -1156,7 +1156,7 @@ def improvements(msgs: list[dict], sess: list[dict]) -> list[dict]:
             stage, why, who = "building", "Go " + ("transmis : le gouverneur la fait appliquer" if a["handled"] else "en attente du gouverneur"), "governor"
         elif not p:
             stage, why, who = "dropped", "AIOps la cadre", "ops"
-        elif p["source"] == "retro" and ans in (None, "later") \
+        elif p["source"] in ("retro", "production") and ans in (None, "later") \
                 and (parse_ts(p["week"] + "T23:59:00") or now) < now - timedelta(days=RETRO_TTL_DAYS):
             stage, why, who, done_at = "closed", "expirée sans Go", "", p["week"]
         elif ans == "reframe" and (parse_ts(a["at"]) or now) >= (parse_ts(p["framed_at"]) or now):
@@ -3723,8 +3723,8 @@ def act(path: str, d: dict) -> dict:
             raise ValueError("pas encore cadrée : AIOps la cadre d'abord")
         if p["stage"] in ("landed", "closed"):
             raise ValueError("déjà livrée ou fermée")
-        origin = {"retro": f"rétro de la semaine du {p['week']}", "ux": f"usage de la console, {p['week']}"}.get(
-            p["source"], f"ton idée du {p['week']}")
+        origin = {"retro": f"rétro de la semaine du {p['week']}", "ux": f"usage de la console, {p['week']}",
+                  "production": f"analyse de production du {p['week']}"}.get(p["source"], f"ton idée du {p['week']}")
         body = (f"Amélioration {pid} ({origin}) : « {one_line(p['title'], 200)} »\n\n"
                 + lines[answer] + (f"\n\nNote : {note}" if note else ""))
         meta = {"proposal": pid, "answer": answer}
@@ -3768,6 +3768,25 @@ def act(path: str, d: dict) -> dict:
                 "arrivent cadrées sur le tableau Auto-amélioration." + (f"\n\nNote : {note}" if note else ""))
         write_inbox({"to": "ops", "ux": "request", "thread": th, "channel": "console"}, body)
         return {"thread": th}
+
+    if path == "/api/production/run":
+        # « Analyser maintenant » (Analytics): the production analyst now, through
+        # its own unit, so a pass already going (Saturday's timer or an earlier
+        # click) is never doubled. bin/compact production reads the note, then deletes it.
+        unit = "guildery-compact@production.service"
+        state = subprocess.run(["systemctl", "--user", "is-active", unit],
+                               capture_output=True, text=True, timeout=10).stdout.strip()
+        if state in ("active", "activating", "reloading"):   # a oneshot is « activating » while it runs
+            return {"running": True}
+        note, f = clean(d.get("note"), 2000), RUNTIME / "compact/production-note.txt"
+        if note:
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(note + "\n")
+        else:
+            f.unlink(missing_ok=True)   # a note left by a pass that never started
+        subprocess.Popen(["systemctl", "--user", "start", "--no-block", unit],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return {"started": True}
 
     if path == "/api/department":
         # Default model and effort of a department's conversations (the governor

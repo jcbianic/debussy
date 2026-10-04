@@ -1,0 +1,12 @@
+[Unit]
+Description=The Guildery — production analyst: throughput and quota, 0–2 levers
+
+[Timer]
+# Saturday morning, ≈ 55 h before the Monday quota reset: time left to act on it.
+# Also on demand from the console (Analytics › Analyser la production).
+OnCalendar=Sat *-*-* 10:00 Europe/Paris
+Persistent=true
+Unit=guildery-compact@production.service
+
+[Install]
+WantedBy=timers.target

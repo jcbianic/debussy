@@ -3,7 +3,13 @@
 #   compact daily  [YYYY-MM-DD]   that day (default today, Paris) → memory/log/daily/<day>.md
 #   compact weekly [YYYY-MM-DD]   the 7 days ending there (default today)
 #                                 → memory/log/weekly/<day>.md + memory/log/proposals/<day>.json
-# Timers: daily 23:40 Paris, weekly Thursday 23:55 (after that day's daily).
+#   compact production [YYYY-MM-DD]   the production analyst on the 7 days ending
+#                                 there (default today) → memory/log/production/<day>-p<n>.md
+#                                 + memory/log/proposals/<day>-p<n>.json (n: the first free
+#                                 that day, so a manual run never overwrites the Saturday one)
+# Timers: daily 23:40 Paris, weekly Thursday 23:55 (after that day's daily),
+# production Saturday 10:00; production also on demand (console › Analytics,
+# POST /api/production/run, with an optional note in $RUNTIME/compact/production-note.txt).
 # The numbers are computed in Python (observe stats, lib/ux.py stats for the
 # console usage); the model only reads them, the raw events and the journals,
 # and writes prose. Weekly proposals are never applied here: they join the
@@ -15,9 +21,9 @@ set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 . "$here/../guildery.conf"
 LOGDIR="$GUILDERY_HOME/memory/log"
-mode=${1:?usage: compact daily|weekly [YYYY-MM-DD]}
+mode=${1:?usage: compact daily|weekly|production [YYYY-MM-DD]}
 day=${2:-$(TZ=Europe/Paris date +%F)}
-mkdir -p "$LOGDIR/daily" "$LOGDIR/weekly" "$LOGDIR/proposals" "$RUNTIME/compact"
+mkdir -p "$LOGDIR/daily" "$LOGDIR/weekly" "$LOGDIR/production" "$LOGDIR/proposals" "$RUNTIME/compact"
 
 "$here/observe" || true   # flush what happened since the last tick
 
@@ -48,6 +54,19 @@ events() { # day days → the raw events, oldest first, trimmed to fit a prompt
   for i in $(seq $((n - 1)) -1 0); do
     cat "$LOGDIR/events/$(date -d "$d -$i day" +%F).jsonl" 2>/dev/null || true
   done | jq -c 'del(.week_resets) | if .result then .result |= .[0:160] else . end' | tail -c 150000
+}
+
+board() { # the whole Auto-amélioration board: proposals of the last 35 days, all sources, and his answers
+  local f
+  for f in $(find "$LOGDIR/proposals" -maxdepth 1 -name '*.json' -mtime -35 2>/dev/null | sort || true); do
+    jq -r '(.source // "retro") as $s | .proposals[]? | "- \(.id) [\($s)/\(.kind // "process")]: \(.title)"' "$f" 2>/dev/null || true
+  done
+  grep -rh -A3 '^proposal:' "$INBOX" "$INBOX/processed" 2>/dev/null | grep -E '^(proposal|answer):' | paste - - || true
+}
+
+latest() { # dir [except] → the newest .md there dated on or before $day (name order), or nothing
+  find "$1" -maxdepth 1 -name '*.md' 2>/dev/null | sort |
+    awk -v d="$day" -v x="${2:-}" '{ n = $0; sub(/.*\//, "", n) } substr(n, 1, 10) <= d && $0 != x { f = $0 } END { if (f) print f }'
 }
 
 prompt="$RUNTIME/compact/$mode-$day.prompt.md"
@@ -81,16 +100,40 @@ case $mode in
         [ -f "$f" ] && { printf '\n---\n'; cat "$f"; }
       done
       printf '\n\n## Earlier proposals and the Director'"'"'s answers\nThe whole board: every proposal file touched in the last 35 days, all sources.\n'
-      for f in $(find "$LOGDIR/proposals" -maxdepth 1 -name '*.json' -mtime -35 2>/dev/null | sort || true); do
-        jq -r '(.source // "retro") as $s | .proposals[]? | "- \(.id) [\($s)/\(.kind // "process")]: \(.title)"' "$f" 2>/dev/null || true
-      done
-      grep -rh -A3 '^proposal:' "$INBOX" "$INBOX/processed" 2>/dev/null | grep -E '^(proposal|answer):' | paste - - || true
+      board
       printf '\n## Events (JSON lines, oldest first, may be trimmed)\n```\n'
       events "$day" 7 | grep -v '"quota.sample"' || true
       printf '```\n'
     } > "$prompt"
     model=slow budget=5 ;;
-  *) echo "usage: compact daily|weekly [YYYY-MM-DD]" >&2; exit 2 ;;
+  production)
+    # The first n free that day: neither its report nor its prompt (written
+    # below, before the session runs) exists yet.
+    n=1
+    while [ -e "$LOGDIR/production/$day-p$n.md" ] || [ -e "$RUNTIME/compact/production-$day-p$n.prompt.md" ]; do
+      n=$((n + 1))
+    done
+    out="memory/log/production/$day-p$n.md"; props="memory/log/proposals/$day-p$n.json"
+    prompt="$RUNTIME/compact/production-$day-p$n.prompt.md"
+    note="$RUNTIME/compact/production-note.txt"
+    {
+      cat "$GUILDERY_HOME/operating/prompts/production-analyst.md"
+      printf '\n## Run\nPass %s of %s (Paris), on the 7 days ending that day. Write `%s` and `%s`; proposal ids `%s-p%s-<k>`.\n' \
+        "$n" "$day" "$out" "$props" "$day" "$n"
+      printf '\n## Production stats (computed by bin/lib/production.py, trust these numbers)\n```json\n'
+      python3 "$here/lib/production.py" stats "$day" 7 2>/dev/null || echo '{}'
+      printf '```\n\n## Note from the Director\n'
+      if [ -s "$note" ]; then cat "$note"; else echo "(none: the scheduled pass)"; fi
+      printf '\n\n## Last weekly retro\n'
+      f=$(latest "$LOGDIR/weekly"); if [ -n "$f" ]; then cat "$f"; else echo "(none)"; fi
+      printf '\n\n## Previous production report\n'
+      f=$(latest "$LOGDIR/production" "$GUILDERY_HOME/$out"); if [ -n "$f" ]; then cat "$f"; else echo "(none)"; fi
+      printf '\n\n## The board and the Director'"'"'s answers\nEvery proposal file touched in the last 35 days, all sources.\n'
+      board
+    } > "$prompt"
+    rm -f "$note"   # read once: a later pass, scheduled or not, starts without it
+    model=slow budget=3 ;;
+  *) echo "usage: compact daily|weekly|production [YYYY-MM-DD]" >&2; exit 2 ;;
 esac
 
 # --force: a few dollars of reflection a day is part of the budget, not optional.
