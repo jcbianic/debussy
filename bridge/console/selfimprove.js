@@ -32,12 +32,25 @@ const impHit = (i, q) => !q || [i.id, i.title, i.idea, i.problem, i.change, ...(
 function renderBoard() {
   const b = S.improvements || [], q = impQ(), hit = i => impHit(i, q), closed = b.filter(i => i.stage === "closed").filter(hit);
   const shelf = impShelf(), empty = {dropped: "Aucune idée en attente de cadrage.", framed: "Rien à décider.", building: "Rien en cours.", landed: "Rien de livré ces 30 jours."};
+  const how = "Une gêne, un geste de trop, une règle qui manque. AIOps la cadre (problème, changement, effet attendu, risque) en te posant ses questions dans la carte, puis elle attend ton Go ; le gouverneur la fait appliquer et merger dans main. La rétro du jeudi et ton usage de la console en déposent aussi.";
+  const ph = "« Le tiroir d'une PR devrait montrer ses démos avant la discussion »…";
+  // Phone: the form stays open and first but compact, the cards come sooner (proposal 2026-10-04-u2).
+  // The field is 1 line until focused (DOM, no render) or holding a draft; a render while it is focused keeps 4.
+  const big = drafts.idea || document.activeElement?.dataset?.draft === "idea";
+  const form = matchMedia("(max-width:600px)").matches
+    ? `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec" style="justify-content:space-between;margin-bottom:8px">Déposer une idée
+        <button class="talk" style="min-height:44px;margin:-12px -5px" aria-expanded="${opened["imp-how"] ? "true" : "false"}" onclick="opened['imp-how']=!opened['imp-how'];render()">comment ça marche</button></h2>
+      ${opened["imp-how"] ? `<p class="small muted" style="margin-top:0">${how}</p>` : ""}
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end">
+        <textarea data-draft="idea" rows="${big ? 4 : 1}" style="display:block;min-height:44px" onfocus="if(this.rows<4){this.rows=4;fit(this)}" placeholder="Ton idée…"></textarea>
+        <button class="primary" style="min-height:44px" ${busy.idea ? "disabled" : ""} onclick="sendIdea()">Déposer</button></div></section>`
+    : `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Déposer une idée</h2>
+      <p class="small muted" style="margin-top:0">${how}</p>
+      <div class="form"><textarea data-draft="idea" placeholder="${ph}"></textarea>
+        <div><button class="primary" ${busy.idea ? "disabled" : ""} onclick="sendIdea()">Déposer</button></div></div></section>`;
   return `<div class="dbar panel"><input type="search" data-draft="imp-q" placeholder="chercher : 2026-10-04-d7, titre, mot, fichier…" oninput="drafts['imp-q']=this.value;render()">
       <span class="spacer"></span><span class="small muted">${b.filter(hit).length}/${b.length} cartes</span></div>
-    <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Déposer une idée</h2>
-      <p class="small muted" style="margin-top:0">Une gêne, un geste de trop, une règle qui manque. AIOps la cadre (problème, changement, effet attendu, risque) en te posant ses questions dans la carte, puis elle attend ton Go ; le gouverneur la fait appliquer et merger dans main. La rétro du jeudi et ton usage de la console en déposent aussi.</p>
-      <div class="form"><textarea data-draft="idea" placeholder="« Le tiroir d'une PR devrait montrer ses démos avant la discussion »…"></textarea>
-        <div><button class="primary" ${busy.idea ? "disabled" : ""} onclick="sendIdea()">Déposer</button></div></div></section>
+    ${form}
     <section class="panel kanban">${IMP_STAGES.map(([k, l, sub]) => {
       const all = k === "landed" ? impLanded() : {recent: b.filter(i => i.stage === k), archived: []};
       const recent = all.recent.filter(hit), archived = all.archived.filter(hit), n = recent.length + archived.length;
