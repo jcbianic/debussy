@@ -9,6 +9,9 @@ stay parallel. When the command runs pytest or the full vitest suite (vitest wit
 file or path argument, `yarn test`), testrun first takes the shared test Postgres lock
 itself (/tmp/inklyne-pg-tests.lock, the one `make ci-fast` takes) and sets
 NODE_OPTIONS=--max-old-space-size=8192; a command that names the lock keeps its own.
+While it waits for that lock it leaves runtime/verify/waiting/<pid>, removed once it holds
+it: the queue's worker holds the next ci-fast back meanwhile (bin/verify, at most 300 s;
+a make ci never, and a run already going is never cut).
 A shell construct goes through `bash -c '…'`.
 
 Then writes runtime/verify/results/<ns>-targeted-<sha8>.json: mode targeted, requester
@@ -109,8 +112,37 @@ def warn(msg: str) -> None:
     print(f"testrun: {msg}", file=sys.stderr, flush=True)
 
 
-def run_it(argv: list[str], env: dict, take_lock: bool, log: str, run: dict) -> int:
-    """Run the command (after the lock if asked); fill `run`; return testrun's exit code."""
+def take_lock(waiting: Path | None):
+    """The Postgres lock, held when this returns (its file object). Not free at once: the
+    marker waiting/<pid> says so to the queue's worker until it is, whatever happens."""
+    fd = open(VQ.PG_LOCK, "a")
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return fd
+    except BlockingIOError:
+        pass
+    marker = None
+    if waiting:
+        try:
+            waiting.mkdir(parents=True, exist_ok=True)
+            marker = waiting / str(os.getpid())
+            marker.write_text(VQ.now_iso() + "\n")
+        except OSError as e:
+            warn(f"cannot leave the waiting marker ({e}): the queue won't hold its ci-fast for this run")
+            marker = None
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+    except BaseException:
+        fd.close()
+        raise
+    finally:
+        if marker:
+            marker.unlink(missing_ok=True)
+    return fd
+
+
+def run_it(argv: list[str], env: dict, take: bool, waiting: Path | None, log: str, run: dict) -> int:
+    """Run the command (after the lock if `take`); fill `run`; return testrun's exit code."""
     def interrupt(signum, _frame):
         raise Interrupted(signum)
     for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
@@ -118,9 +150,8 @@ def run_it(argv: list[str], env: dict, take_lock: bool, log: str, run: dict) -> 
     lock_fd = tee = None
     try:
         t0 = time.monotonic()
-        if take_lock:
-            lock_fd = open(VQ.PG_LOCK, "a")
-            fcntl.flock(lock_fd, fcntl.LOCK_EX)
+        if take:
+            lock_fd = take_lock(waiting)
         run["wait_s"], run["started_at"] = round(time.monotonic() - t0), VQ.now_iso()
         # tee -i: the output reaches the caller as it comes, whole even on Ctrl-C.
         tee = subprocess.Popen(["tee", "-i", log], stdin=subprocess.PIPE)
@@ -212,7 +243,8 @@ def main() -> int:
     log = tempfile.NamedTemporaryFile(prefix="testrun-", suffix=".log", delete=False).name
     run = {"status": "error", "reason": None, "exit_code": None, "profile": None, "wait_s": 0, "duration_s": 0, "started_at": None}
     try:
-        code = run_it(argv, env, ctx["locked"], log, run)
+        waiting = VQ.waiting_dir(Path(c["RUNTIME"])) if c.get("RUNTIME") else None
+        code = run_it(argv, env, ctx["locked"], waiting, log, run)
         if c.get("RUNTIME") and not run.get("skip"):
             try:
                 record(Path(c["RUNTIME"]), argv, ctx, run, log, pr_proc)

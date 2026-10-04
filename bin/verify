@@ -18,9 +18,10 @@ ledger, the same commit queued twice is one run.
                                            fast-forwarded to origin; refused if dirty or diverged). Green on a
                                            clean tree: commits the metrics row it wrote, alone, and pushes it to
                                            release/<x.y.z> (never main). Red: failures_tail and checks_log.
-  verify worker                            take requests FIFO and run them (bin/tick starts it,
-                                           and `request` does; flock on runtime/verify/slot.lock
-                                           makes any number of starts harmless)
+  verify worker                            take requests (a release's make ci first, then ci-fast,
+                                           FIFO in each) and run them (bin/tick starts it, and
+                                           `request` does; flock on runtime/verify/slot.lock makes
+                                           any number of starts harmless)
   verify status [--json]                   queue depth, the run in the slot, wait times
   verify import-full                       copy each new make ci ledger (logs/ci/runs/<sha>.full of
                                            any inklyne worktree) into the results (bin/tick, each pass)
@@ -30,9 +31,10 @@ worktree, mode full, PR open on the release, diverged branch) · 3 not verified 
 worker error, timeout). With --repeat: 0 all green · 1 one red at least · 3 otherwise one not verified.
 Result: runtime/verify/results/<id>.json — sha, status (green|red|refused|stale|error),
 source (run|ledger), wait_s, duration_s, ledger (logs/ci/runs/<sha>.<mode>), failures_tail,
-profile (a run's load, verify_queue.run_profiled()); a --repeat run adds repeat {run, of,
-series} and checks_log (runtime/verify/logs/<id>.checks.log: the per-check logs of that run,
-logs/ci/*.log and failures.md, which the next run of the series overwrites in the worktree).
+profile (a run's load, verify_queue.run_profiled()); a ci-fast run adds yielded_s (time held back
+for targeted runs waiting for the test Postgres lock, YIELD_MAX_S at most); a --repeat run adds
+repeat {run, of, series} and checks_log (runtime/verify/logs/<id>.checks.log: the per-check logs of
+that run, logs/ci/*.log and failures.md, which the next run of the series overwrites in the worktree).
 A release run (mode full, id <ns>-release-<x.y.z>-<sha8>) adds release, checks_log, and on
 green ledger_commit (the pushed commit of the metrics row; null with a reason when none).
 `error` is never a test failure: a red needs a fresh ledger of the run saying red.
@@ -72,6 +74,9 @@ SLOT, QLOCK, CURRENT = V / "slot.lock", V / "queue.lock", V / "current.json"
 # adds migrations and both e2e tiers, never timed unattended here.
 RUN_TIMEOUT_S = {"fast": 3600, "full": 7200}
 POLL_S = 3
+# Before a ci-fast, the worker waits while a bin/testrun waits for the Postgres lock (its marker in
+# runtime/verify/waiting/), at most this long per ci-fast: targeted runs take ~14 s, a ci-fast ~7 min.
+YIELD_MAX_S = 300
 KICK_EVERY_S = 30
 TAIL_LINES = 80
 TAIL_CHARS = 8000
@@ -207,9 +212,10 @@ def cmd_request(a: argparse.Namespace) -> int:
 
 
 def request_series(a: argparse.Namespace, base: dict, sha: str) -> int:
-    """--repeat N: N requests of one commit, queued together so they run in a row (the queue
-    is FIFO by id), each answered by its own run: no ledger answer, no merge with a request
-    already queued. Proof that a flake is fixed needs runs, not the ledger's « déjà vert »."""
+    """--repeat N: N requests of one commit, queued together so they run in a row (consecutive
+    ids; only a release's make ci, first in the queue, can come between two of them), each
+    answered by its own run: no ledger answer, no merge with a request already queued. Proof
+    that a flake is fixed needs runs, not the ledger's « déjà vert »."""
     with Locked(QLOCK):
         t = time.time_ns()
         rids = [f"{t + i}-pr{a.pr}-{sha[:8]}" for i in range(a.repeat)]
@@ -352,18 +358,42 @@ def commit_ledger(req: dict) -> dict:
 # ---- worker ------------------------------------------------------------------
 
 def dequeue() -> dict | None:
+    """The next request in VQ.priority() order: a release's make ci, then ci-fast, FIFO in each."""
     with Locked(QLOCK):
-        for f in sorted(QUEUE.glob("*.json")):
+        reqs = []
+        for f in QUEUE.glob("*.json"):
             req = VQ.read_json(f)
             if req is None:   # unreadable: drop, never wedge the queue
                 log(f"dropping unreadable {f.name}")
                 f.unlink(missing_ok=True)
                 continue
-            req["started_at"] = VQ.now_iso()
-            VQ.write_json(CURRENT, req)   # current.json exists before the queue file goes: dedup never sees a gap
-            f.unlink()
-            return req
-    return None
+            reqs.append((VQ.priority(req), f, req))
+        if not reqs:
+            return None
+        _, f, req = min(reqs, key=lambda x: x[0])
+        req["started_at"] = VQ.now_iso()
+        VQ.write_json(CURRENT, req)   # current.json exists before the queue file goes: dedup never sees a gap
+        f.unlink()
+        return req
+
+
+def yield_to_targeted(req: dict) -> bool:
+    """Before a ci-fast: hold it back while a targeted run waits for the Postgres lock (a
+    live pid's marker in runtime/verify/waiting/), YIELD_MAX_S at most per request, summed in
+    req["yielded_s"]. A release's make ci queued meanwhile goes first: the request returns to
+    the queue under its own id (False). Nothing running is ever cut."""
+    t0, before = time.monotonic(), req.get("yielded_s", 0)
+    held = lambda: before + round(time.monotonic() - t0)   # noqa: E731
+    while held() < YIELD_MAX_S and VQ.targeted_waiting(RUNTIME):
+        with Locked(QLOCK):
+            if any(r.get("release") for r in VQ.queued(RUNTIME)):
+                req["yielded_s"] = held()
+                VQ.write_json(QUEUE / f"{req['id']}.json", {k: v for k, v in req.items() if k != "started_at"})
+                log(f"{req['id']}: back in the queue after {req['yielded_s']} s held back: a release's make ci goes first")
+                return False
+        time.sleep(POLL_S)
+    req["yielded_s"] = held()
+    return True
 
 
 def tail_of(p: Path) -> str | None:
@@ -412,12 +442,19 @@ def run_one(req: dict) -> None:
 
 def _run_one(req: dict) -> None:
     wt, sha = Path(req["worktree"]), req["sha"]
+    if req["mode"] == "fast":
+        if not yield_to_targeted(req):
+            return
+        if req["yielded_s"]:   # held back: the run starts now, the wait includes it
+            req["started_at"] = VQ.now_iso()
+            VQ.write_json(CURRENT, req)
     started = req["started_at"]
     full = req["mode"] == "full"
     res = {**{k: req[k] for k in ("id", "pr", "branch", "worktree", "sha", "mode", "requester", "requested_at")},
            "started_at": started, "source": "run", "wait_s": int((datetime.fromisoformat(started) - datetime.fromisoformat(req["requested_at"])).total_seconds()),
            "duration_s": 0, "ledger": None, "failures_tail": None, **({"repeat": req["repeat"]} if req.get("repeat") else {}),
-           **({"release": req["release"]} if req.get("release") else {})}
+           **({"release": req["release"]} if req.get("release") else {}),
+           **({"yielded_s": req["yielded_s"]} if "yielded_s" in req else {})}
 
     def done(status: str, **kw) -> None:
         res.update(status=status, finished_at=VQ.now_iso(), **kw)

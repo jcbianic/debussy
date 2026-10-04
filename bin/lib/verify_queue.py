@@ -4,7 +4,8 @@ and the agents' targeted runs (bin/testrun).
 
 Design: operating/verify-queue.md. Everything is a file under runtime/verify/:
 
-  queue/<id>.json     a request waiting its turn (FIFO by id, ids start with a ns timestamp)
+  queue/<id>.json     a request waiting its turn (ids start with a ns timestamp); taken in
+                      priority() order: a release's make ci first, then ci-fast, FIFO by id in each
   current.json        the request the worker is running now
   results/<id>.json   an answer, written once, never edited; `mode` names its type:
                         fast      <ns>-pr<N>-<sha8>.json, a make ci-fast of the queue
@@ -18,6 +19,8 @@ Design: operating/verify-queue.md. Everything is a file under runtime/verify/:
                       (WAITING → RUNNING → SUCCESS|FAIL|WARN|SKIP) as each check moves
   slot.lock           flock held by the one worker; its pid is written inside
   queue.lock          flock around enqueue/dequeue (dedup of a commit queued twice)
+  waiting/<pid>       a bin/testrun waiting for the test Postgres lock (removed once it holds
+                      it); the worker holds a ci-fast back while one of a live pid exists
 
 A finished run also has inklyne's ledger (the result's `ledger`, logs/ci/runs/<sha>.<mode>
 in the run's worktree): check_<slug>=<STATE>|<seconds> per check, fact_<slug>=<text>.
@@ -209,8 +212,38 @@ def worker_pid(runtime: Path) -> int | None:
         return None
 
 
+def priority(r: dict) -> tuple[int, int]:
+    """The queue's order: a release's make ci (the run that unblocks a delivery) before any
+    ci-fast, then FIFO by the id's ns timestamp."""
+    ns = str(r.get("id") or "").split("-", 1)[0]
+    return (0 if r.get("release") else 1, int(ns) if ns.isdigit() else 0)
+
+
 def queued(runtime: Path) -> list[dict]:
-    return [r for p in sorted((vdir(runtime) / "queue").glob("*.json")) if (r := read_json(p))]
+    """The requests waiting, in the order the worker takes them."""
+    return sorted((r for p in (vdir(runtime) / "queue").glob("*.json") if (r := read_json(p))), key=priority)
+
+
+def waiting_dir(runtime: Path) -> Path:
+    return vdir(runtime) / "waiting"
+
+
+def targeted_waiting(runtime: Path) -> list[int]:
+    """Pids of the bin/testrun runs waiting for the test Postgres lock now. A marker whose
+    pid is dead (testrun killed while waiting) is ignored and removed."""
+    pids = []
+    for p in waiting_dir(runtime).glob("*"):
+        if not p.name.isdigit():
+            continue
+        try:
+            os.kill(int(p.name), 0)
+        except ProcessLookupError:
+            p.unlink(missing_ok=True)
+            continue
+        except PermissionError:   # alive, another user's
+            pass
+        pids.append(int(p.name))
+    return pids
 
 
 def check_slug(name: str) -> str:
@@ -284,7 +317,7 @@ def result_row(r: dict) -> dict:
     if r.get("status") == "red" and not failed and r.get("output_log"):
         failed = [{"check": c["check"], "seconds": None} for c in log_checks(Path(r["output_log"])) if c["state"] == "FAIL"]
     return {**{k: r.get(k) for k in ("id", "pr", "branch", "sha", "status", "source", "requester", "requested_at",
-                                     "finished_at", "wait_s", "duration_s", "reason", "failures_tail", "profile", "command")},
+                                     "finished_at", "wait_s", "yielded_s", "duration_s", "reason", "failures_tail", "profile", "command")},
             "mode": r.get("mode") or "fast", "failed": failed, "facts": led["facts"] if led else r.get("facts") or {}}
 
 

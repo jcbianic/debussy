@@ -25,7 +25,7 @@ concurrent runs share it]. Result: timeouts, flaky reds, 10+ minute runs.
 - One slot. A request = `{pr, worktree, commit, mode: fast|full, requester}` dropped as a
   file in `runtime/verify/queue/`.
 - One worker (`bin/verify worker`, flock on `runtime/verify/slot.lock`) takes requests
-  FIFO, checks the worktree is clean on that commit, runs `make ci-fast` (or `make ci`) there,
+  FIFO (a release's make ci first since d16, below), checks the worktree is clean on that commit, runs `make ci-fast` (or `make ci`) there,
   copies `logs/ci/runs/<sha>.<mode>` and the tail of `failures.md` to
   `runtime/verify/results/<id>.json`.
 - Agent side: `bin/verify request <pr> --wait` blocks until its result (or `--no-wait`
@@ -154,6 +154,29 @@ Livraison requires). The queue does it now; agents still never run `make ci` by 
   <x.y.z> : <checks>` and a builder (`operating/prompts/builder.md` « make ci rouge »), whose
   fix PR follows the normal path; then the run again on the new head. At most 3 red rounds,
   then an ask to the Director. The merge to `main` stays his.
+
+## Release first, targeted before ci-fast (2026-10-04, proposal 2026-10-04-d16)
+FIFO made the release's make ci, the run that unblocks a delivery, wait behind every ci-fast
+already queued (1.3.11's relaunch: one more ci-fast, ~7 min, with the rest of the release
+ready), and targeted runs (median 14 s) wait for the Postgres lock behind a whole ci-fast (80
+of 934 waited, 14 over 60 s, up to 503 s; 2026-10-02 → 10-04).
+- **Order.** `verify_queue.priority()`: a release's make ci (`release` set) first, then
+  ci-fast; FIFO by the id's ns timestamp within each. `queued()` returns the queue in that
+  order and `bin/verify worker` takes it so, so the Labo and `verify status` show the real
+  order. A `--repeat` series can have a release's make ci come between two of its runs (each
+  run stays its own answer with its own `checks_log`).
+- **Targeted runs first.** `bin/testrun`, when the lock is not free at once, leaves
+  `runtime/verify/waiting/<pid>` while it waits and removes it once it holds the lock (or is
+  interrupted). Before a ci-fast (never before a make ci) the worker waits while a marker of a
+  live pid exists (a dead pid's marker is ignored and removed), at most `YIELD_MAX_S` (300 s)
+  per request, and records `yielded_s` in the result (in the Labo's data, `result_row`); the
+  wait (`wait_s`) then runs to the actual start. A release's make ci queued during that hold
+  goes first: the ci-fast returns to the queue under its id, its hold kept toward the 300 s.
+- Nothing running is ever cut: a targeted run arriving during a ci-fast still waits for its
+  end, a release's make ci waits at worst for the run in the slot.
+- Measure: a release's make ci waits at most the run in progress; targeted runs waiting > 60 s
+  for the lock (14 of 934) → almost none outside make ci; ci-fast p90 wait a little higher
+  (`yielded_s` shows how much).
 
 Still open: a second slot (needs Postgres isolated per slot, measure first); the red-run
 retry policy for ci-fast (a red commit requested again simply runs again); a console button
