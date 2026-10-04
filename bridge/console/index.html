@@ -2927,7 +2927,7 @@ function dictInsert(k, text) {   // at the caret (or the end)
 // plain http too), kept nowhere. One reading at a time: « stop », the pill's
 // « ■ Arrêter », or « écouter » elsewhere, ends it. The voice, chosen by ear from three one-sentence samples
 // (🔊 in a conversation's header), is kept in this browser.
-const TTS = [["fr_FR-siwis-medium", "Siwis"], ["fr_FR-upmc-medium", "UPMC"], ["fr_FR-tom-medium", "Tom"]];
+const TTS = [["fr_FR-siwis-medium", "Siwis", 22050], ["fr_FR-upmc-medium", "UPMC", 22050], ["fr_FR-tom-medium", "Tom", 44100]];   // id, name, sample rate (its .onnx.json)
 let speech = null;   // {key, ctl, ctx, playing, session?, what, said?}: the reading under way
 const ttsVoice = () => store("ttsVoice") || S.voice_tts || TTS[0][0];
 const ttsName = v => (TTS.find(x => x[0] === v) || [v, v])[1];
@@ -2975,7 +2975,11 @@ async function listen(req) {
   // iOS 17+ (navigator.audioSession): a « playback » session sounds even with the silent switch on; absent elsewhere.
   let session = null;
   try { if (navigator.audioSession && navigator.audioSession.type !== "playback") { session = navigator.audioSession.type; navigator.audioSession.type = "playback"; } } catch (e) { session = null; }
-  const ctx = new AC(), sp = speech = {key, ctl: new AbortController(), ctx, playing: false, session, what: speechWhat(req)};   // made in the click: allowed to sound
+  // Proposal 2026-10-04-d11: the context at the voice's own rate, so nothing is resampled slice by slice; the device's rate if the browser refuses.
+  const vr = (TTS.find(x => x[0] === (req.sample ? req.voice : ttsVoice())) || [])[2];
+  let ctx;
+  try { ctx = vr ? new AC({sampleRate: vr}) : new AC(); } catch (e) { ctx = new AC(); }
+  const sp = speech = {key, ctl: new AbortController(), ctx, playing: false, session, what: speechWhat(req)};   // made in the click: allowed to sound
   ctx.resume().catch(() => {});
   // WebKit unlocks a context with a sound started in the click: one silent sample, before the fetch.
   try { const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, ctx.sampleRate); s.connect(ctx.destination); s.start(0); } catch (e) { /* plays as before */ }
@@ -2994,10 +2998,26 @@ async function listen(req) {
     if (r.status === 401) { location.reload(); return; }
     if (!r.ok) { const j = await r.json().catch(() => ({})); if (r.status === 403 && j.remote) { location.reload(); return; } throw new Error(j.error || r.statusText); }
     const rd = r.body.getReader();
-    let head = new Uint8Array(0), rate = 0, odd = null, at = 0, last = null;
+    // Proposal 2026-10-04-d11: the PCM gathered into slices of 1 s at least, each scheduled as soon as it is full (the rest with
+    // the stream's end, or earlier if what is scheduled is about to run out), end to end to the sample: no seam per network piece.
+    let head = new Uint8Array(0), rate = 0, odd = null, last = null, t0 = 0, off = 0, parts = [], len = 0;
+    const flush = () => {
+      if (!len) return;
+      const buf = ctx.createBuffer(1, len, rate), ch = buf.getChannelData(0);
+      let k = 0;
+      for (const p of parts) { ch.set(p, k); k += p.length; }
+      parts = []; len = 0;
+      const src = ctx.createBufferSource();
+      src.buffer = buf; src.connect(ctx.destination);
+      if (!t0 || t0 + off / rate < ctx.currentTime + 0.05) { t0 = Math.ceil((ctx.currentTime + 0.05) * ctx.sampleRate) / ctx.sampleRate; off = 0; }   // first slice, or the stream fell behind
+      src.start(t0 + off / rate); off += buf.length; last = src;
+      if (++n.chunks === 1 && ctx.state !== "running") silent("contexte audio non démarré");
+      if (!sp.playing) { sp.playing = true; render(); speechPill(); }
+    };
     for (;;) {
       const {done, value} = await rd.read();
-      if (done || speech !== sp) break;   // stopped: nothing more is scheduled
+      if (speech !== sp) break;   // stopped: nothing more is scheduled
+      if (done) { flush(); break; }
       n.reads++; n.bytes += value.length;
       let b = value;
       if (!rate) {   // bin/voice's WAV header: 44 bytes, the sample rate at 24, then 16-bit mono PCM
@@ -3008,13 +3028,10 @@ async function listen(req) {
       if (odd) { b = cat(odd, b); odd = null; }
       if (b.length % 2) { odd = b.slice(-1); b = b.subarray(0, b.length - 1); }
       if (!b.length) continue;
-      const pcm = new Int16Array(b.slice().buffer), buf = ctx.createBuffer(1, pcm.length, rate), ch = buf.getChannelData(0);
-      for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 32768;
-      const src = ctx.createBufferSource();
-      src.buffer = buf; src.connect(ctx.destination);
-      at = Math.max(at, ctx.currentTime + 0.05); src.start(at); at += buf.duration; last = src;
-      if (++n.chunks === 1 && ctx.state !== "running") silent("contexte audio non démarré");
-      if (!sp.playing) { sp.playing = true; render(); speechPill(); }
+      const pcm = new Int16Array(b.slice().buffer), f = new Float32Array(pcm.length);
+      for (let i = 0; i < pcm.length; i++) f[i] = pcm[i] / 32768;
+      parts.push(f); len += f.length;
+      if (len >= rate || (t0 && t0 + off / rate - ctx.currentTime < 0.25)) flush();
     }
     if (!n.chunks) silent(!n.bytes ? "réponse vide" : rate ? "aucun échantillon" : "en-tête WAV incomplet");
     if (last && speech === sp) await new Promise(res => { last.onended = res; });   // the button stays « stop » until the end
