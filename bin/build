@@ -50,7 +50,7 @@ trap 'rm -f "$prompt"' EXIT
   if [[ $release == auto/* ]]; then
     printf -- '- Auto branch (norms/L5-quality.md § « Branches auto/<date> »): the PR targets `%s`, no milestone, label `auto`. Touch only files under: %s. ' \
       "$release" "$AUTO_PATHS"
-    printf 'Never weaken a test to make it pass (assertion removed, skip). If the cause is in application code, change nothing there: say so on the issue and stop (it becomes an issue for a release).\n'
+    printf 'Never weaken a test to make it pass (assertion removed, skip). Only the test-factorisation routine may delete a test, when another covers the same lines with the same or stronger assertions, and then the PR body lists each deletion with its covering test and the coverage before/after (norms/L5-quality.md 2b). If the cause is in application code, change nothing there: say so on the issue and stop (it becomes an issue for a release).\n'
   fi
 } > "$prompt"
 

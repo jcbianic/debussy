@@ -37,6 +37,18 @@
       ]
     },
     {
+      "id": "test-factorisation",
+      "title": "Factorisation des tests (autant avec moins de lignes)",
+      "how": "The target's test files with the most duplication: shared fixtures and data builders, near-identical tests grouped into parametrized tests (it.each / pytest.mark.parametrize), duplicated helpers merged. Same assertions, same coverage. The PR must remove more test lines than it adds: measure it (git diff --shortstat) and the target's coverage before/after (identical) in its body. A redundant test MAY be deleted only when another test covers the same lines with the same or stronger assertions (Director, 2026-10-04, norms/L5-quality.md § Branches auto/<date>, 2b): the PR body lists each deletion as `path::test — covered by path::test, same assertions` with the coverage proof; any other assertion removed, loosened or skipped is a blocker.",
+      "targets": [
+        "frontend/tests/components", "frontend/tests/composables", "frontend/tests/stores", "frontend/tests/pages",
+        "frontend/tests/utils", "frontend/tests/middleware", "frontend/tests/editor", "frontend/tests/projects",
+        "frontend/tests/sessions", "frontend/tests/base",
+        "backend/tests/api", "backend/tests/core", "backend/tests/projects", "backend/tests/stories",
+        "backend/tests/sessions", "backend/tests/notifications", "backend/tests/circles", "backend/tests/sharing"
+      ]
+    },
+    {
       "id": "free-test-issue",
       "title": "Issue de test libre",
       "how": "An open inklyne issue about tests (type:test, domain:testing, or a failing/flaky spec), with no milestone and no PR in any state that references it (gh pr list --state all --search \"<N>\"), whose fix stays in AUTO_PATHS. Never an issue of a milestone: it belongs to a release.",

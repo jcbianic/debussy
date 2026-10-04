@@ -129,10 +129,20 @@ with quota unused, and the Director validates the whole batch once.
    the 5-hour window is under its hold, chantiers are on (no `NO_BUILD`) and
    fewer than `AUTO_MAX` auto chantiers run (`guildery.conf`).
 2. **What.** Tests only: a routine of `operating/routines.json` (flake, test
-   depending on order, slow suite, backend coverage) or a test issue with no
-   milestone and no PR. Never an issue of a milestone: it belongs to a
-   release. A cause found in application code is not fixed there: it becomes
-   an issue for a release.
+   depending on order, slow suite, backend coverage, test factorisation) or a
+   test issue with no milestone and no PR. Never an issue of a milestone: it
+   belongs to a release. A cause found in application code is not fixed
+   there: it becomes an issue for a release.
+   **2b. Redundant tests (Director 2026-10-04, ask 1962330a3f, option B).**
+   The `test-factorisation` routine removes more test lines than it adds, with
+   the same assertions and the same coverage. It MAY delete a test only when
+   another test covers the same lines with the same or stronger assertions;
+   the PR body lists each deletion (`path::test — covered by path::test`) with
+   the coverage before/after. This is the one exception to « assertion removed
+   = blocker »: a deletion that is listed, covered and keeps every assertion's
+   effect is not a weakening; an unlisted deletion, a covering test that
+   asserts less, or lower coverage is a `blocker`. The list is carried into
+   the `auto/<date>` → `main` PR (5) for the Director's check.
 3. **Where.** `auto/<date>`, the date being the day of the next reset, cut
    from `main` by `bin/build --release auto/<date>`. No grill gate (no
    product decision enters it). Issue labelled `auto`, PR onto `auto/<date>`,
@@ -145,7 +155,8 @@ with quota unused, and the Director validates the whole batch once.
    (verification queue); the latest Guildery review newer than the last
    commit, `ready for Director`, no blocker; within the size caps. Otherwise
    the PR stays open and the digest names it. A test « fixed » by weakening
-   it (assertion removed, skip) is a review `blocker`.
+   it (assertion removed, skip) is a review `blocker`, except the listed
+   deletions of 2b.
 5. **Into main.** At the date (or earlier, when the Director asks), the
    governor rebases `auto/<date>` on `main` and opens one PR `auto/<date>` →
    `main` listing every PR it holds and every test deleted or skipped. The

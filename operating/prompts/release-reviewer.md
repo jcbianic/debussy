@@ -164,14 +164,20 @@ account of what the lot delivers, which he reads before he decides.
     test; `order-dependent` isolates the test (its state, its fixture), never
     reorders or skips it; `backend-coverage` raises the module's coverage with
     tests of behaviour, not of lines; `suite-speed` makes the suite faster
-    without dropping anything it checks. Anything else is a finding.
+    without dropping anything it checks; `test-factorisation` removes more
+    test lines than it adds (`git diff --shortstat`), grouping near-identical
+    tests and merging fixtures and helpers (L5 § Branches auto, 2b). Anything
+    else is a finding.
   - **tests**: every weakening, anywhere in the lot: an assertion removed or
     loosened (an exact value turned `toBeDefined`/`approx`/`>=`, a snapshot
     regenerated to whatever came out), `skip`/`xfail`/`.only`/`.todo`/`it.skip`,
     a test deleted or emptied, a timeout, retry or tolerance relaxed, a mock
     substituted for real behaviour. Each is a finding naming the PR, `path:line`
     and the before → after; `blocker` when it hides a behaviour, `should`
-    otherwise.
+    otherwise. Exception (L5 2b): a `test-factorisation` PR may delete a test
+    listed in its body as covered by another; check each listed deletion: the
+    covering test exists, asserts the same or more, the module's coverage is
+    unchanged. A deletion unlisted or failing a check is a `blocker`.
   - **risks**: a protected path (L5) in the diff, which must not be there; an
     application bug a PR found (said on its issue or in its body) with no issue
     opened for a release (a finding: open one).
