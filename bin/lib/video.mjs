@@ -165,14 +165,22 @@ export async function demoPage({ browser, devices, stack: st, ctx: c, account })
 // step, plays it, holds its result `hold` ms; a step that throws is cut out of the track's
 // marks and listed in `missed`. stop(track) encodes track.mp4 (30 fps, CRF 12) and writes
 // track.marks.json: { marks: { id: { start, end } } in track seconds, missed: [{ id, error }] }.
+// A frame is stamped on arrival (Playwright's carry no timestamp) and written to disk in a
+// queue off the onFrame callback: a synchronous write there blocks Node's event loop, so the
+// frames behind it are stamped late, all at once, and the track stutters (2026-10-04-d24).
+// stop() awaits the queue.
 export class Rec {
   constructor(dir) {
     fs.mkdirSync(dir, { recursive: true });
     for (const f of fs.readdirSync(dir)) if (/^\d{6}\.jpg$|^list\.ffconcat$/.test(f)) fs.rmSync(path.join(dir, f));
-    Object.assign(this, { dir, frames: [], marks: [], missed: [], depth: 0, pausedAt: 0, held: null, off: 0 });
+    Object.assign(this, { dir, frames: [], marks: [], missed: [], depth: 0, pausedAt: 0, held: null, off: 0, writes: Promise.resolve(), writeError: null });
   }
   now() { return (Date.now() - this.t0 - this.off) / 1000; }
-  put(d) { const nm = String(this.frames.length).padStart(6, "0") + ".jpg"; fs.writeFileSync(path.join(this.dir, nm), d); this.frames.push({ nm, t: this.now() }); }
+  put(d) {
+    const nm = String(this.frames.length).padStart(6, "0") + ".jpg", file = path.join(this.dir, nm);
+    this.frames.push({ nm, t: this.now() });
+    this.writes = this.writes.then(() => fs.promises.writeFile(file, d)).catch(e => { this.writeError ||= e; });
+  }
   async start(page, size, quality = 90) {   // size = the viewport: without it the frames shrink
     this.page = page; this.t0 = Date.now();
     await page.screencast.start({ quality, size, onFrame: f => { if (this.depth) this.held = f.data; else this.put(f.data); } });
@@ -205,6 +213,8 @@ export class Rec {
     await sleep(400);
     const end = this.now();
     await this.page.screencast.stop();
+    await this.writes;
+    if (this.writeError) throw new Error(`Rec: frame write failed: ${this.writeError.message}`);
     const fr = this.frames;
     if (!fr.length) throw new Error("Rec: no frame received (screencast started on a visible page?)");
     const t0 = fr[0].t, L = ["ffconcat version 1.0"];
@@ -374,13 +384,21 @@ function moovFirst(file) {   // +faststart: the index before the data, so a phon
 
 // h264, yuv420p, 30 fps, +faststart, decodes without an error, duration = the timeline's
 // (± 0.15 s), optional size and max length; one frame per step (its middle) into `frames`,
-// to look at before delivering. → { …, frames: [paths], problems: [] }
+// to look at before delivering. → { …, motion_fps, frames: [paths], problems: [] }
+// motion_fps: distinct images per second while something moves. The container is always 30 fps
+// (fps=30 duplicates frames), so the stutter is only seen this way: the decode drops each frame
+// that does not differ from the last distinct one (mpdecimate, default thresholds), and the gaps of up to
+// MOTION_GAP frames between two distinct ones are motion (longer = a still screen). MOTION_GAP
+// is 10, not 15: a text caret blinks every 500 ms and shows as lone 12–16-frame gaps, which
+// pulled pr-1983's take from 15 to 10 i/s; raising mpdecimate's thresholds instead also drops
+// real in-between frames. Under MOTION_MIN: « saccadé ».
+const MOTION_VF = "mpdecimate", MOTION_GAP = 10, MOTION_MIN = 20;
 export function check(video, { timeline, frames, expect = {} } = {}) {
   needFF();
   const p = probe(video), v = (p.streams || []).find(s => s.codec_type === "video") || {};
   const [num, den] = String(v.r_frame_rate || "0/1").split("/").map(Number);
   const r = { video: path.resolve(video), codec: v.codec_name, width: v.width, height: v.height, fps: +(num / den).toFixed(3),
-    pix_fmt: v.pix_fmt, duration: +(+p.format.duration).toFixed(3), faststart: moovFirst(video), frames: [], problems: [] };
+    pix_fmt: v.pix_fmt, duration: +(+p.format.duration).toFixed(3), faststart: moovFirst(video), motion_fps: null, frames: [], problems: [] };
   const no = m => r.problems.push(m);
   if (r.codec !== "h264") no(`codec ${r.codec}, not h264`);
   if (r.pix_fmt !== "yuv420p") no(`pixel format ${r.pix_fmt}, not yuv420p`);
@@ -388,8 +406,17 @@ export function check(video, { timeline, frames, expect = {} } = {}) {
   if (!r.faststart) no("no +faststart (moov after mdat)");
   if (expect.width && (r.width !== expect.width || r.height !== expect.height)) no(`${r.width}×${r.height}, not ${expect.width}×${expect.height}`);
   if (expect.maxDuration && r.duration > expect.maxDuration) no(`${r.duration} s, over ${expect.maxDuration} s`);
-  const dec = spawnSync(FF, ["-v", "error", "-i", video, "-f", "null", "-"], { encoding: "utf8" });
-  if (dec.status !== 0 || dec.stderr.trim()) no(`decode: ${(dec.stderr || "exit " + dec.status).trim().split("\n")[0]}`);
+  // One decode for both: its errors (lines tagged [error] and worse) and the distinct frames' times.
+  const dec = spawnSync(FF, ["-hide_banner", "-nostats", "-v", "level+info", "-i", video, "-an", "-vf", `${MOTION_VF},showinfo`, "-f", "null", "-"],
+    { encoding: "utf8", maxBuffer: 1 << 28 });
+  const errs = (dec.stderr || "").split("\n").filter(l => /\[(error|fatal|panic)\]/.test(l));
+  if (dec.status !== 0 || errs.length) no(`decode: ${(errs[0] || "exit " + dec.status).trim()}`);
+  const rate = r.fps || 30, kept = [...(dec.stderr || "").matchAll(/ pts_time:\s*([\d.]+)/g)].map(m => Math.round(+m[1] * rate));
+  const gaps = kept.slice(1).map((n, i) => n - kept[i]).filter(g => g > 0 && g <= MOTION_GAP);
+  if (gaps.length) {
+    r.motion_fps = +(gaps.length * rate / gaps.reduce((a, b) => a + b, 0)).toFixed(1);
+    if (r.motion_fps < MOTION_MIN) no(`saccadé : ${r.motion_fps} i/s en mouvement`);
+  }
   const tl = typeof timeline === "string" ? JSON.parse(fs.readFileSync(timeline, "utf8")).timeline : timeline;
   if (tl?.length) {
     const want = tl.at(-1).end;
@@ -448,7 +475,7 @@ async function selftest(dir) {
     if (Math.abs(r.duration - c.dur) > 0.15) r.problems.push(`duration ${r.duration} s, expected ${c.dur} s (each step held to its slowest tile)`);
     if (r.frames.length !== steps.length) r.problems.push(`${r.frames.length} frames for ${steps.length} steps`);
     ok &&= !r.problems.length;
-    console.log(`${r.problems.length ? "FAIL" : "ok  "} ${c.name.padEnd(8)} ${r.width}×${r.height} ${r.duration} s ${r.codec} ${r.fps} fps faststart=${r.faststart}`
+    console.log(`${r.problems.length ? "FAIL" : "ok  "} ${c.name.padEnd(8)} ${r.width}×${r.height} ${r.duration} s ${r.codec} ${r.fps} fps faststart=${r.faststart} motion=${r.motion_fps} i/s`
       + (r.problems.length ? ` — ${r.problems.join("; ")}` : ""));
   }
   console.log(`selftest ${ok ? "passed" : "FAILED"}: clips, outputs and one frame per step under ${dir}`);

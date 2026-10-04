@@ -95,8 +95,13 @@ Chromium under `PLAYWRIGHT_BROWSERS_PATH`).
   last frame, marked. To re-assemble without filming again:
   `node bin/lib/video.mjs assemble <spec.json>`.
 - `V.check(out, { timeline, frames })` (the CLI runs it after `assemble`):
-  h264 yuv420p 30 fps, +faststart, decodes clean, duration = the steps;
-  `problems` must be empty.
+  h264 yuv420p 30 fps, +faststart, decodes clean, duration = the steps,
+  `motion_fps` (distinct images per second while something moves) at least
+  20; `problems` must be empty.
+- A take flagged `saccadé : N i/s en mouvement` is not delivered: retake it
+  once when the host is calmer (load under the core count: `cat
+  /proc/loadavg`, `nproc`), else deliver it saying so in the note (« vidéo
+  saccadée : N i/s en mouvement »).
 
 Then **look at every frame** in `frames/` (one per step): the live UI (not a
 spinner, an error, a login page, an empty list), the labels, a caption
