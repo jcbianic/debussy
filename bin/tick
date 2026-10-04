@@ -333,8 +333,9 @@ fi
 # 5c. Drive (Director 2026-09-27): the governor's job is to move releases, not
 #     only to answer. Two self-generated wakes, as governor mail:
 #     - digest: once per meeting slot (DIGEST_HOURS, Paris), a status update;
-#     - drive: every DRIVE_EVERY_MIN while the week is on pace and fewer than
-#       DRIVE_MAX_WORKERS chantiers (worker sessions, bin/guildery) run: put budget to work.
+#     - drive: every DRIVE_EVERY_MIN while the week is on pace, fewer than
+#       DRIVE_MAX_WORKERS chantiers (worker sessions, bin/guildery) run and the
+#       machine keeps up (machine_saturation): put budget to work.
 workers=$(workers_now)
 snapshot_body() {
   printf 'Snapshot (bash, %s UTC): %s chantiers running (cap %s). Quota: %s.\n' \
@@ -356,7 +357,7 @@ snapshot_body() {
 # 5c'. Auto work (guildery.conf § Auto work, norms/L5-quality.md § « Branches
 #     auto/<date> »): every drive that is due (week on pace and 5h window under
 #     its hold, usage rc 0; workers under DRIVE_MAX_WORKERS; DRIVE_EVERY_MIN
-#     elapsed; chantiers on, no NO_BUILD), whether its drive mail goes or it is
+#     elapsed; chantiers on, no NO_BUILD; the machine keeping up), whether its drive mail goes or it is
 #     skipped because nothing changed, also becomes an `auto` mail while the
 #     week is set to end with at least AUTO_MIN_LOST_PCT unused at this pace
 #     (bin/usage lost_at_reset), fewer than AUTO_MAX auto chantiers run and no
@@ -421,6 +422,24 @@ deps_wake() { # sets deps_note; 0 = mail sent
   deps_note="deps mail sent (lot $lot, deps/$month)"
 }
 
+# The machine keeps up (guildery.conf: DRIVE_VERIFY_QUEUE_MAX,
+# DRIVE_LOAD_PER_CORE_MAX): prints why it doesn't (« file de vérif N, charge
+# X/cœur »), nothing when it does. An unreadable queue, load, core count or
+# threshold prints too (« ? »): fail safe, no new start on a machine not read.
+machine_saturation() {
+  local qdir="$RUNTIME/verify/queue" q="?" load cores
+  if [ -d "$qdir" ] && [ -r "$qdir" ] && [ -x "$qdir" ]; then
+    q=$(find "$qdir" -maxdepth 1 -type f -name '*.json' 2>/dev/null | wc -l)
+  fi
+  load=$(cut -d' ' -f1 /proc/loadavg 2>/dev/null); cores=$(nproc 2>/dev/null)
+  LC_ALL=C awk -v q="$q" -v l="$load" -v c="$cores" -v qm="$DRIVE_VERIFY_QUEUE_MAX" -v lm="$DRIVE_LOAD_PER_CORE_MAX" 'BEGIN {
+    num = "^[0-9]+([.][0-9]+)?$"
+    per = (l ~ num && c ~ /^[1-9][0-9]*$/) ? sprintf("%.1f", l / c) : "?"
+    if (q !~ /^[0-9]+$/ || per == "?" || qm !~ /^[0-9]+$/ || lm !~ num || q + 0 > qm + 0 || l + 0 > (lm + 0) * c)
+      printf "file de vérif %s, charge %s/cœur", q, per
+  }'
+}
+
 paris_hour=$(TZ=Europe/Paris date +%-H); slot=""
 for h in $DIGEST_HOURS; do [ "$paris_hour" -ge "$h" ] && slot="$(TZ=Europe/Paris date +%F)T$h"; done
 if [ -n "$slot" ] && [ "$(cat "$drive_dir/digest.last" 2>/dev/null)" != "$slot" ]; then
@@ -444,6 +463,8 @@ last_drive=$(stat -c %Y "$drive_dir/drive.last" 2>/dev/null || echo 0)
 last_check=$(stat -c %Y "$drive_dir/drive.check" 2>/dev/null || echo "$last_drive")
 drive_due=$(( last_check + DRIVE_EVERY_MIN * 60 - (DRIVE_EVERY_MIN * 15 < 30 ? DRIVE_EVERY_MIN * 15 : 30) ))
 if [ -n "$no_build" ]; then drive_note="no drive wake: chantiers off (operating/NO_BUILD)"
+elif [ "$rc" = 0 ] && [ "$workers" -lt "$DRIVE_MAX_WORKERS" ] && saturation=$(machine_saturation) && [ -n "$saturation" ]; then
+  drive_note="no drive wake: machine saturée ($saturation)"
 elif [ "$rc" = 0 ] && [ "$workers" -lt "$DRIVE_MAX_WORKERS" ] && [ "$tick_at" -ge "$drive_due" ]; then
   touch -d "@$tick_at" "$drive_dir/drive.check"
   drive_body=$(snapshot_body)

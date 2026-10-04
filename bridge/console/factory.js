@@ -291,7 +291,7 @@ function workersPanel() {
   const every = Number(S.drive_every_min), driveForced = String(S.drive_every_min) !== String(w.drive_every_min);
   return `<section class="panel budget"><h2 class="sec">Réglages des chantiers</h2>
     <div class="row">
-      <label>Chantiers en parallèle<input type="number" min="1" max="12" step="1" data-draft="wk-max_workers" style="width:6rem"></label>
+      <label>Chantiers en parallèle<input type="number" min="1" max="24" step="1" data-draft="wk-max_workers" style="width:6rem"></label>
       <label>Drive toutes les<input type="number" min="1" max="120" step="1" data-draft="wk-drive_every_min" style="width:5rem"> min</label>
       <label>Modèle des builders${sel("model", Object.entries(S.models || {}))}</label>
       <label>Effort${sel("effort", (S.efforts || []).map(e => [e, e]))}</label>
@@ -299,6 +299,7 @@ function workersPanel() {
       <label>Arrêt de sécurité ($)<input type="number" min="0" step="any" data-draft="wk-hard_usd" placeholder="jamais" style="width:7rem"></label>
       <button class="primary" ${busy.workers ? "disabled" : ""} onclick="sendWorkers()">Appliquer</button>
     </div>
+    <p class="small muted" style="margin:.25rem 0 0">Au-delà, le drive attend que la machine suive (file de vérif ≤ 4, charge ≤ 3/cœur).</p>
     <p class="small muted" style="margin-bottom:0">S'applique aux prochains chantiers. Un builder planifie puis exécute avec ce modèle ;
       au-delà de l'alerte il continue et le gouverneur est prévenu, l'arrêt de sécurité le coupe (vide : jamais).
       ${burn ? `Une consigne « Tout consommer » fixe ${esc(S.max_workers)} chantiers jusqu'à son échéance.` : ""}

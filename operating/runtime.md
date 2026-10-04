@@ -697,7 +697,7 @@ weekly reset until the Director resumes (console banner: *Reprendre*).
 
 ### Chantiers and builders
 **Réglages des chantiers**, at the top of the Usine (the État panel's
-*Chantiers* row links to it): how many chantiers at once (1–12), how often
+*Chantiers* row links to it): how many chantiers at once (1–24), how often
 the drive wakes the governor (every 1 to 120 min, an integer), the builders'
 model and effort (the department settings' selectors), their budget alert and
 their safety stop (empty: never). `POST /api/workers` checks them (known model
@@ -712,6 +712,17 @@ and into `BUILD_MODEL`, `BUILD_EFFORT`, `BUILD_ALERT_USD`, `BUILD_HARD_USD`;
 without the file its defaults apply (Director's Go, 2026-10-03: 10 chantiers,
 a drive every 15 min, sonnet, high, $10, $30; Director 2026-10-04: Opus for cadrage, plan and review, execution on Sonnet). It applies to the next chantiers: a running one keeps
 what it started with.
+- The machine bounds the drive below that cap (improve-2026-10-04-d33): `bin/tick`
+  sends no drive mail (nor its auto and deps mails) while more than `DRIVE_VERIFY_QUEUE_MAX`
+  (4) requests wait in `runtime/verify/queue` (ci-fast, make ci) or
+  the 1-min load average per core (`/proc/loadavg` over `nproc`) is above
+  `DRIVE_LOAD_PER_CORE_MAX` (3); an unreadable queue, load or threshold counts as
+  over (no new start on a machine it can't read). The drive note reads
+  « machine saturée (file de vérif N, charge X/cœur) » (Usine › *Pourquoi ça
+  n'avance pas*). Running chantiers go on; a release's steps (grill, review)
+  keep the cap alone. Thresholds too low (saturée with a short queue and a
+  moderate load): raise them in `guildery.conf`; the queue growing anyway:
+  lower the chantiers in the Usine.
 - `bin/guildery` lays `BUILD_MODEL`/`BUILD_EFFORT` over `model-policy.json`'s
   `build` for every `build-*` spawn (a flag still wins): the omp plan mode
   stays and hands off to that same model (`plan_yolo_into`): the plan phase runs on Opus (the policy's `plan`),

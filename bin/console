@@ -3765,7 +3765,7 @@ def act(path: str, d: dict) -> dict:
             lines.append(f"- {name} jusqu'à {until.astimezone(PARIS).strftime('%a %d %H:%M')} (Paris) : {labels[k][mode]}{cap}.")
         burn = any(v["mode"] == "burn" for v in doc.values())
         if burn and str(d.get("max_workers") or "").isdigit():
-            doc["max_workers"] = max(1, min(int(d["max_workers"]), 12))
+            doc["max_workers"] = max(1, min(int(d["max_workers"]), 24))
         if doc:
             doc |= {"note": note, "by": "director via console", "at": now_iso()}
             tmp = BUDGET.with_suffix(".tmp")
@@ -3794,8 +3794,8 @@ def act(path: str, d: dict) -> dict:
         amount = lambda v: str(v if v is not None else "").strip()   # noqa: E731
         n, alert, hard = amount(d.get("max_workers")), amount(d.get("alert_usd")), amount(d.get("hard_usd"))
         every = amount(d.get("drive_every_min"))
-        if not n.isdigit() or not 1 <= int(n) <= 12:
-            raise ValueError("de 1 à 12 chantiers")
+        if not n.isdigit() or not 1 <= int(n) <= 24:
+            raise ValueError("de 1 à 24 chantiers")
         if not re.fullmatch(r"[0-9]+", every) or not DRIVE_EVERY[0] <= int(every) <= DRIVE_EVERY[1]:
             raise ValueError(f"drive : de {DRIVE_EVERY[0]} à {DRIVE_EVERY[1]} min")
         if d.get("model") not in MODELS or d.get("effort") not in EFFORTS:
