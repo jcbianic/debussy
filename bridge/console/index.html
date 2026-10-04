@@ -315,6 +315,8 @@ h2.sec{font:600 17px/1.25 var(--serif);margin:0 0 12px;display:flex;align-items:
 .opts button.sel>b:first-child{background:var(--accent);color:var(--on-accent)}
 .prop dl,.impd dl{display:grid;grid-template-columns:110px minmax(0,1fr);gap:6px 12px;margin:10px 0;font-size:13px}
 .prop dt,.impd dt{color:var(--muted)}.prop dd,.impd dd{margin:0}
+button.pop{animation:pop .6s ease-in-out}   /* Envoyer after a choice on a card (impPick) */
+@keyframes pop{25%,75%{transform:scale(1.08);box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 30%,transparent)}}
 /* The sub-tabs of a tab (subNav), the board's four columns, the cards waiting on him */
 .selftabs{margin:0 0 16px}
 .selftabs.compact{position:relative;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
@@ -567,7 +569,7 @@ html.speaking{--pillh:calc(56px + env(safe-area-inset-bottom, 0px))}
 html.speaking body{padding-bottom:var(--pillh)}html.speaking .composer{bottom:var(--pillh)}
 html.speaking .drawer{bottom:calc(12px + var(--pillh))}html.speaking .toasts{bottom:calc(16px + var(--pillh))}
 @media (max-width:600px){html.speaking .drawer .db{padding-bottom:var(--pillh)}}
-@media (prefers-reduced-motion:reduce){.dot.live,.card.mine::before{animation:none}*{transition:none!important}
+@media (prefers-reduced-motion:reduce){.dot.live,.card.mine::before,button.pop{animation:none}*{transition:none!important}
   .card.mine::before{background:var(--accent);opacity:.5}}
 @media (max-width:1000px){
   .deptpage{grid-template-columns:minmax(0,1fr)}.deptpage .convo{order:-1}

@@ -123,11 +123,27 @@ function impDetail(i) {
     ${ev.length ? `<details data-open="ev${key}" ${opened["ev" + key] ? "open" : ""}><summary class="small muted">preuves (${ev.length})</summary>
       <ul class="small">${ev.map(e => `<li>${linkify(e, S.repo)}</li>`).join("")}</ul></details>` : ""}
     ${r ? `<div class="sent">→ ${esc((IMP_ANSWERS[r.answer] || r.answer).replace("…", ""))} · ${dayhm(r.at)} ${r.handled ? "(transmis)" : "(en attente)"}</div>` : ""}
-    ${allowed.length ? `<div class="opts">${allowed.map(k => `<button class="${sel === k ? "sel" : ""}" onclick="choice['${key}']=${sel === k ? "null" : `'${k}'`};render()">${IMP_ANSWERS[k]}</button>`).join("")}</div>` : ""}
+    ${allowed.length ? `<div class="opts">${allowed.map(k => `<button class="${sel === k ? "sel" : ""}" onclick="impPick('${key}','${k}')">${IMP_ANSWERS[k]}</button>`).join("")}</div>` : ""}
     ${sel ? `<div class="form"><textarea data-draft="${key}" placeholder="${sel === "reframe" ? "Comment la recadrer (requis) : AIOps réécrit son cadrage" : "Note (facultative)"}"></textarea>
       <div><button class="primary small" ${busy[key] ? "disabled" : ""} onclick="sendProp('${esc(i.id)}')">Envoyer</button>
       <button class="small" onclick="choice['${key}']=null;render()">annuler</button></div></div>` : ""}
     ${itemSessions([impSubj(i.id)])}</div>`;
+}
+// A choice is half the answer: bring its Envoyer into view and make it pop,
+// on the click only (a re-render's morph resets the class, it never pops again).
+function impPick(key, k) {
+  choice[key] = choice[key] === k ? null : k;
+  render();
+  if (!choice[key]) return;
+  requestAnimationFrame(() => {
+    const b = document.querySelector(".impd .form button.primary");
+    if (!b) return;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    b.scrollIntoView({block: "nearest", behavior: still ? "auto" : "smooth"});
+    if (still) return;
+    b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop");   // restart it on another choice
+    b.addEventListener("animationend", () => b.classList.remove("pop"), {once: true});
+  });
 }
 function sendProp(id) {
   const key = "prop" + id;
