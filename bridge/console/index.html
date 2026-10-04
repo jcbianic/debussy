@@ -518,6 +518,7 @@ html.galopen{overflow:hidden}
 .dept h3{margin:0;font:600 18px/1.25 var(--serif);letter-spacing:-.015em;display:flex;align-items:center;gap:8px}
 .dept h3 a{color:var(--ink)}.dept h3 a:hover{color:var(--accent)}
 .dept .kpi{font-size:12px;color:var(--muted);margin-top:auto}.dept .kpi b{color:var(--ink2);font-weight:600}
+.dept.attn{border-color:var(--accent);box-shadow:var(--shadow),inset 3px 0 0 var(--accent)}
 .dfoot{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .sig{display:flex;justify-content:space-between;gap:12px;font-size:13px;padding:6px 0;border-bottom:1px solid var(--line)}
 .sig:last-child{border-bottom:0}
@@ -891,6 +892,18 @@ function lastSeenChat() {
   catch { return new Date().toISOString(); }
 }
 function markChatSeen() { try { localStorage.setItem("chatSeen", new Date().toISOString()); } catch {} }
+// « Vu » per conversation (dept-<id>*, the « N pour toi » of Départements): its `last` when it was last shown;
+// "*" holds the first visit, the mark of those never shown (as chatSeen). One browser's memory.
+function convSeen() {
+  try { const m = JSON.parse(localStorage.getItem("convSeen") || "{}"); if (!m["*"]) { m["*"] = new Date().toISOString(); localStorage.setItem("convSeen", JSON.stringify(m)); } return m; }
+  catch { return {"*": new Date().toISOString()}; }
+}
+function markConvSeen(id) {
+  const c = threadInfo(id), m = convSeen();
+  if (!c || m[id] === c.last) return;
+  m[id] = c.last;
+  try { localStorage.setItem("convSeen", JSON.stringify(m)); } catch {}
+}
 
 // ------------------------------------------------------------- header
 
@@ -3365,12 +3378,13 @@ function renderDrawer() {
 
 // The overview: a card per department. Its sub-band (subNav) leads to each one's page and to Comités.
 function renderDepartments() {
-  const ro = S.roster || [], sig = S.signals || {};
+  const ro = S.roster || [], sig = S.signals || {}, seen = convSeen();
   return subNav("departments") + `<div class="depts">${ro.map(d => {
       const subj = "dept-" + d.id, list = convsOf(subj), latest = list[0];
       const lm = latest ? threadMsgs(latest.id) : [], last = lm[lm.length - 1];
-      const busyDept = list.some(t => t.running);
-      return `<section class="panel dept clickable" onclick="if(!event.target.closest('a,button,input,label'))location.hash='dept/${esc(d.id)}'"><h3>${emblem(d.id)}<a href="#dept/${esc(d.id)}">${esc(d.name)}</a> ${busyDept ? `<span class="chip acc"><span class="dot live"></span>répond</span>` : ""}</h3>
+      const busyDept = list.some(t => t.running), you = deptForYou(d.id, seen);
+      const forYou = you.n ? ` <span class="chip acc" title="${esc(you.detail)}">${you.n} pour toi</span>` : "";
+      return `<section class="panel dept clickable${you.n ? " attn" : ""}" onclick="if(!event.target.closest('a,button,input,label'))location.hash='dept/${esc(d.id)}'"><h3>${emblem(d.id)}<a href="#dept/${esc(d.id)}">${esc(d.name)}</a>${forYou} ${busyDept ? `<span class="chip acc"><span class="dot live"></span>répond</span>` : ""}</h3>
         <div class="small muted">${esc(d.executes)} · veille sur ${esc(d.stewards)}</div>
         <div>${(sig[d.id] || []).map(x => `<div class="sig ${x.level || ""}" title="${esc(x.detail || "")}"><span>${esc(x.label)}${x.detail ? ` <span class="muted small">${linkify(String(x.detail).slice(0, 80), S.repo)}</span>` : ""}</span><b>${esc(x.value)}</b></div>`).join("")
           || `<div class="empty">Pas de signal automatique : demande-lui directement.</div>`}</div>
@@ -3379,6 +3393,17 @@ function renderDepartments() {
         <div class="dfoot"><button class="small" onclick="openThread(${esc(JSON.stringify({id: subj, to: d.id, title: d.name}))})">${ico("chat")} Discuter</button>
           ${list.length ? `<a class="small" href="#dept/${esc(d.id)}">${list.length} conversation${list.length > 1 ? "s" : ""}</a>` : ""}${deptModelChip(d.id)}</div>
       </section>`; }).join("")}</div>`;
+}
+// What waits on him in a department: its open decisions [@<id>] he has not answered, its Travaux
+// cards framed or delivered, its conversations it answered since he last saw them (convSeen).
+function deptForYou(id, seen = convSeen()) {
+  const asks = (S.asks.open || []).filter(a => !a.reply && a.raw.toLowerCase().includes("[@" + id + "]")).length;
+  const work = (S.dept_work || []).filter(w => w.dept === id && (w.stage === "framed" || w.stage === "delivered")).length;
+  const replies = liveConvs("dept-" + id).filter(c => c.answered && t(c.last) > t(seen[c.id] || seen["*"])).length;
+  const s = n => n > 1 ? "s" : "";
+  const detail = [asks && `${asks} décision${s(asks)}`, work && `${work} travai${work > 1 ? "ux" : "l"} à voir`,
+    replies && `${replies} réponse${s(replies)} non lue${s(replies)}`].filter(Boolean).join(" · ");
+  return {n: asks + work + replies, detail};
 }
 // Travaux (#departments/work, proposal 2026-10-04-d19): what he asks the departments outside the
 // code, one card per conversation dept-<id>* he opened (bin/console dept_work), its stage the
@@ -3707,6 +3732,7 @@ function render() {
     if (end) window.scrollTo(0, scrollY + end.getBoundingClientRect().bottom - innerHeight); });
   phoneConv = phone ? phone.dataset.conv : "";
   if (tab === "chat") markChatSeen();
+  document.querySelectorAll(".chat[data-conv^='dept-']").forEach(c => markConvSeen(c.dataset.conv));   // opened (drawer or dept/<id>): seen
   document.documentElement.classList.toggle("galopen", !!gal);
   const cur = document.querySelector(".gal-strip .cur"), seen = gal ? gal.on + gal[gal.on] : "";
   if (cur && seen !== galSeen) cur.scrollIntoView({block: "nearest", inline: "nearest"});
