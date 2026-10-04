@@ -3448,6 +3448,8 @@ function render() {
   // A conversation sticks to its last message while read at the bottom, and
   // opens at it; scrolled back, it stays where the Director is reading.
   const chats = [...document.querySelectorAll(".chat[id]")].map(c => [c.id, c.dataset.conv, c.scrollHeight - c.scrollTop - c.clientHeight < 40]);
+  // On a phone (≤ 600 px) the Conversation tab's thread does not scroll, the page does: same rule, measured on the page.
+  const pc = tab === "chat" && document.getElementById("chat"), pageAtBottom = !!pc && pc.getBoundingClientRect().bottom - innerHeight < 40;
   renderBar();
   uxSeen(tab);
   const views = {releases: renderReleases, factory: renderFactory, lab: renderLab, decisions: renderDecisions, self: renderSelf, departments: renderDepartments, interactions: renderDeptGraph, committees: renderCommittees, chat: renderChat, demos: renderDemos, settings: renderSettings};
@@ -3474,6 +3476,11 @@ function render() {
     const [conv, atBottom] = before.get(c.id) || [null, true];
     if (atBottom || c.dataset.conv !== conv) c.scrollTop = c.scrollHeight;
   });
+  const phone = tab === "chat" && matchMedia("(max-width:600px)").matches && document.getElementById("chat");
+  // after go()'s scrollTo(0, 0): to the thread's end, composer in view
+  if (phone && (pageAtBottom || phone.dataset.conv !== phoneConv)) requestAnimationFrame(() => { const c = document.getElementById("chat"), end = c && (c.nextElementSibling || c);
+    if (end) window.scrollTo(0, scrollY + end.getBoundingClientRect().bottom - innerHeight); });
+  phoneConv = phone ? phone.dataset.conv : "";
   if (tab === "chat") markChatSeen();
   document.documentElement.classList.toggle("galopen", !!gal);
   const cur = document.querySelector(".gal-strip .cur"), seen = gal ? gal.on + gal[gal.on] : "";
@@ -3482,7 +3489,7 @@ function render() {
   railWatch();
   if (bandAt !== tab) { bandAt = tab; stripKeep(document.querySelector("main nav.compact")); }   // a new view only: he may scroll it
 }
-let bandAt = "";
+let bandAt = "", phoneConv = "";   // phoneConv: the conversation the Conversation tab showed on a phone at the last render, "" elsewhere
 
 function connect() {
   const once = new URLSearchParams(location.search).has("once");
