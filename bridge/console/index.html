@@ -234,6 +234,21 @@ h2.sec{font:600 17px/1.25 var(--serif);margin:0 0 12px;display:flex;align-items:
 .relrail a:hover{text-decoration:none;background:var(--panel2)}
 .relrail a b{font-weight:650;font-variant-numeric:tabular-nums;margin-right:auto}
 .relrail a.on{background:var(--accent-soft);color:var(--ink)}
+/* On a desktop with a mouse (improve-2026-10-04-d37): a 72 px column, labels only (ellipsis), the chips hidden but
+   « pour toi » / décisions kept as a dot; hovered or keyboard-focused it widens to 200 px over the cards (the list
+   does not move), folding back after 150 ms so a pointer crossing it does not flicker. The narrow look follows the
+   rail's own width (container query), so it waits for the fold too. */
+@media (min-width:1001px) and (hover:hover){
+  .relgrid{grid-template-columns:72px minmax(0,1fr);gap:12px}
+  .relrail{container:relrail / inline-size;grid-template-columns:minmax(0,1fr);z-index:5;width:72px;padding:4px;overflow-x:hidden;
+    transition:width .14s ease .15s,padding .14s ease .15s,background-color .14s ease .15s,box-shadow .14s ease .15s}
+  .relrail:hover,.relrail:has(a:focus-visible){width:200px;padding:6px;background-color:var(--glass-top);box-shadow:var(--shadow-2);transition-delay:0s}
+  @container relrail (max-width:120px){
+    .relrail a{position:relative;flex-wrap:nowrap;padding:7px 6px}
+    .relrail a b{min-width:0;margin-right:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .relrail a .chip{display:none}
+    .relrail a[data-rail^="rel-"]:has(.chip.acc,.chip.warn)::after{content:"";position:absolute;top:4px;right:3px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+    .relrail a[data-rail^="rel-"]:has(.chip.warn):not(:has(.chip.acc))::after{background:var(--warn)}}}
 .rel-head{padding:14px 16px;display:grid;gap:10px;border-bottom:1px solid var(--line)}
 .rel-title{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap}
 .rel-title h2{margin:0;font:600 22px/1.2 var(--serif);letter-spacing:-.015em;font-variant-numeric:lining-nums}
@@ -1348,7 +1363,9 @@ const frDay = d => { const x = new Date(d + "T12:00:00Z"); return isNaN(x) ? d :
 let relScrolled = "";   // the deep link (#releases/<x.y.z>/<step>) already scrolled to
 // The rail beside two releases or more (En cours, Archives): one entry per
 // release, its badges; a click scrolls to its card like the deep link
-// (#releases/[archives/]<x.y.z>), the card in view is lit (railWatch). Under
+// (#releases/[archives/]<x.y.z>), the card in view is lit (railWatch). On a
+// desktop with a mouse, a narrow column of labels (« pour toi » / décisions as a
+// dot) that widens over the cards on hover or keyboard focus (CSS only). Under
 // 1000 px, a sticky strip of pills under the header. railSeen is the lit card's id, so a render keeps it lit.
 let railSeen = "", railAt = 0, railObs = null, railCards = [], railTop = 0;
 function relRail(kind, entries, list) {
