@@ -161,14 +161,15 @@ function impDetail(i) {
   const key = "prop" + i.id, sel = choice[key];
   const allowed = {dropped: ["close"], framed: ["go", "later", "reframe", "close"], building: ["close"]}[i.stage] || [];
   const stage = (IMP_STAGES.find(([k]) => k === i.stage) || [, "Fermée"])[1];
-  const r = i.reply, ev = i.evidence || [];
+  const r = i.reply, ev = i.evidence || [], fr = opened["fr" + key];
   return `<div class="detail impd"><div class="t">${esc(i.title)}</div>
     <div class="meta"><span class="chip">${esc(stage)}</span><span class="chip">${esc(IMP_SRC[i.source] || i.source)}</span>${i.kind === "ux" ? `<span class="chip vio">UI/UX</span>` : ""}${i.who ? whoChip(i.who) : ""}</div>
     <div class="small muted">${esc(i.id)} · ${esc(i.why)}</div>
     ${i.idea ? `<div class="small" style="margin-top:.6rem"><b>L'idée</b> <span class="muted">déposée ${esc(dayhm(i.dropped_at))}</span></div><div class="md small">${md(i.idea)}</div>` : ""}
-    ${i.problem ? `<dl><dt>Problème</dt><dd>${linkify(i.problem, S.repo)}</dd>
+    ${i.problem ? `<div class="fold ${fr ? "open" : ""}"><dl><dt>Problème</dt><dd>${linkify(i.problem, S.repo)}</dd>
       <dt>Changement</dt><dd>${linkify(i.change, S.repo)} ${(i.files || []).map(f => `<code>${esc(f)}</code>`).join(" ")}</dd>
-      <dt>Effet attendu</dt><dd>${esc(i.expected_effect)}</dd><dt>Risque</dt><dd>${esc(i.risk)}</dd></dl>`
+      <dt>Effet attendu</dt><dd>${esc(i.expected_effect)}</dd><dt>Risque</dt><dd>${esc(i.risk)}</dd></dl>
+      <button class="small" aria-expanded="${fr ? "true" : "false"}" onclick="opened['fr${key}']=!opened['fr${key}'];render()">${fr ? "réduire" : "lire plus"}</button></div>`
       : i.stage === "dropped" ? `<p class="small muted">AIOps la cadre : ses questions et son cadrage arrivent dans la discussion à côté.</p>` : ""}
     ${ev.length ? `<details data-open="ev${key}" ${opened["ev" + key] ? "open" : ""}><summary class="small muted">preuves (${ev.length})</summary>
       <ul class="small">${ev.map(e => `<li>${linkify(e, S.repo)}</li>`).join("")}</ul></details>` : ""}
