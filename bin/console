@@ -1544,6 +1544,19 @@ def relsum_view(rel: dict) -> dict:
             "busy": rel["version"] in RELSUM_BUSY}
 
 
+def relsum_notes(version: str) -> str:
+    """The release notes (FR) Marketing wrote on release/<version>, else "". They are what the Director
+    validated, so the summary follows them rather than the titles of the milestone's issues."""
+    try:
+        out = subprocess.run(
+            ["gh", "api", "-H", "Accept: application/vnd.github.raw",
+             f"repos/{REPO}/contents/frontend/content/release-notes/v{version}.md?ref=release/{version}"],
+            capture_output=True, text=True, timeout=30)
+    except subprocess.TimeoutExpired:
+        return ""
+    return out.stdout.strip() if out.returncode == 0 else ""
+
+
 def relsum_prompt(rel: dict) -> str:
     bodies = {}
     if rel["milestone"]:
@@ -1565,6 +1578,11 @@ def relsum_prompt(rel: dict) -> str:
             "AUCUN numéro d'issue, de PR ou de ticket, aucun nom de branche. Dis ce que la personne pourra faire "
             "de nouveau ou de mieux, pas ce qui a été codé. Ignore les travaux purement internes sans effet visible. "
             "Réponds par le résumé seul.\n\n") % rel["version"]
+    notes = relsum_notes(rel["version"])
+    if notes:
+        # The notes decide what is announced: nothing outside them, and what they hold back stays unsaid.
+        return (head + "Les notes de version validées sont la seule source : ne dis rien qui n'y figure pas, "
+                "et ne parle pas de ce qu'elles ne mentionnent pas.\n\nNotes de version :\n" + notes[:12000])
     if prio:
         head += ("Orientation générale de la release (contexte pour choisir ce qui compte ; ne la recopie pas telle "
                  "quelle, ne la cite pas) : " + prio + "\n\n")
