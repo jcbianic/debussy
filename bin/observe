@@ -281,7 +281,7 @@ def observe_prs(st: dict, log: Log, now: str):
         if v["state"] != "OPEN":
             continue
         out = subprocess.run(["gh", "pr", "view", n, "-R", REPO, "--json", "comments", "--jq",
-                              '[.comments[] | select(.body | test("^## ?Guildery review"; "i"))] | last // empty'
+                              '[.comments[] | select(.body | test("^\\\\s*#*\\\\s*Guildery review"; "i"))] | last // empty'
                               ' | [.createdAt, (if (.body | test("verdict.*needs fixes"; "i")) then "needs fixes"'
                               ' elif (.body | test("verdict.*blocked by base"; "i")) then "blocked by base"'
                               ' else "ready" end)] | @tsv'],

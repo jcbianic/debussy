@@ -538,6 +538,26 @@ send_thread() {
   echo "$f"
 }
 
+# Why a run vanished without `_finish` (AIR, committee 2026-10-04: a "lost" session
+# left no cause). Facts only, read where reconcile runs: the host rebooted after the
+# start, the runner's pid, the last event omp wrote and when, the tail of its stderr.
+lost_cause() { # id pid → one line
+  local id=$1 pid=$2 f="$SESSIONS/$1.json" out="$LOGS/$1.jsonl" err="$LOGS/$1.err"
+  local started boot parts=() last tail_err
+  started=$(date -d "$(jq -r .started_at "$f")" +%s 2>/dev/null || echo 0)
+  boot=$(date -d "$(uptime -s)" +%s 2>/dev/null || echo 0)
+  if [ "$boot" -gt "$started" ]; then parts+=("host rebooted at $(uptime -s) after the start")
+  elif [ -z "$pid" ]; then parts+=("no runner pid recorded: spawn died before starting it")
+  else parts+=("runner pid $pid gone without _finish (killed: service restart, kill, OOM?)"); fi
+  if [ -s "$out" ]; then
+    last=$(tail -n 1 "$out" | jq -r '.type // empty' 2>/dev/null || true)
+    parts+=("last omp event ${last:-unreadable} at $(date -d @"$(stat -c %Y "$out")" -Iseconds)")
+  else parts+=("omp wrote no event (${out##*/} empty or missing)"); fi
+  tail_err=$(tail -n 2 "$err" 2>/dev/null | tr '\n' ' ' | cut -c1-200 || true)
+  [ -z "${tail_err// }" ] || parts+=("stderr: $tail_err")
+  local out_s p; for p in "${parts[@]}"; do out_s+="${out_s:+; }$p"; done; echo "$out_s"
+}
+
 cmd_reconcile() {
   for f in "$SESSIONS"/*.json; do
     [ -e "$f" ] || continue
@@ -545,7 +565,7 @@ cmd_reconcile() {
     [ "$(jq -r .status "$f")" = running ] || continue
     pid=$(jq -r '.pid // empty' "$f")
     if [ -z "$pid" ] || ! kill -0 "$pid" 2>/dev/null; then
-      update "$id" --arg t "$(now)" '.status = "lost" | .ended_at = $t'
+      update "$id" --arg t "$(now)" --arg c "$(lost_cause "$id" "$pid")" '.status = "lost" | .ended_at = $t | .lost_cause = $c'
       echo "lost $id"
       deliver "$id"
     fi

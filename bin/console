@@ -1224,7 +1224,7 @@ def gh(*args, timeout=60):
 
 
 def guildery_review(comments: list) -> dict | None:
-    revs = [c for c in comments or [] if re.match(r"^## ?Guildery review", c.get("body") or "", re.I)]
+    revs = [c for c in comments or [] if re.match(r"^\s*#*\s*Guildery review", c.get("body") or "", re.I)]
     if not revs:
         return None
     c = revs[-1]

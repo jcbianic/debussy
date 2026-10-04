@@ -73,7 +73,7 @@ while IFS=$'\t' read -r pr branch base head has_tldr is_draft release parent lab
   [ -n "$last_commit_at" ] || continue   # no commits yet, nothing to chase
 
   last_review_json=$(gh pr view "$pr" -R "$INKLYNE_REPO" --json comments \
-    --jq '[.comments[] | select(.body | test("^## ?Guildery review"; "i"))] | last // empty')
+    --jq '[.comments[] | select(.body | test("^\\s*#*\\s*Guildery review"; "i"))] | last // empty')
   review_at=""; review_verdict="ready"; verdict_line=""; base_ref=""
   if [ -n "$last_review_json" ]; then
     review_at=$(jq -r '.createdAt' <<<"$last_review_json")

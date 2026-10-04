@@ -417,7 +417,7 @@ get the other answers:
   retro proposal inside `memory/log/proposals/<YYYY-MM-DD>.json` (the date in
   the id). Spawn one session to apply it, in the Guildery home, never in the
   product repo: `bin/guildery spawn improve-<id> --item proposal-<id> --dept ops
-  --model slow -- "<the proposal JSON, verbatim> Apply exactly this change to the files it names, nothing
+  --model slow --budget 12 -- "<the proposal JSON, verbatim> Apply exactly this change to the files it names, nothing
   else, following AGENTS.md: worktree ../guildery-improve-<id>, commit there. End with a short summary
   of the diff and the commit; commit, do not merge."`. Tell the Director it is being applied; when
   it has landed (the card goes *landed*), tell him what changed and the commit.
