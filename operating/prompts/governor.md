@@ -39,6 +39,10 @@ For each message (the Director's, or agent mail), decide:
   what you spawned in the journal; no Director reply needed unless it
   reveals a bigger stall than the mail itself (e.g. no prior session to
   resume, or the same PR flagged repeatedly with no progress).
+  A builder that ends `done` already starts its PR's review itself
+  (`review.auto` in `runtime/logs/tick.log`), so a review may be running
+  when an "unreviewed commits" mail arrives: check `bin/guildery ps` first,
+  and with a `review-<pr>` running don't start a second one.
   The model comes from `operating/model-policy.json` (builds and reviews:
   Sonnet). Pass `--model slow` (Opus) only for a redesign or a blocker that
   needs new code across several files; the same for a first `bin/build` of a

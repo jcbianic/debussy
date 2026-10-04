@@ -395,6 +395,85 @@ cmd__finish() { # internal: called by the runner when omp exits
   if [ "$role" = governor ] || [[ $role == dept-* ]] || [ "$role" = committee ]; then
     "$(dirname "$(readlink -f "$0")")/tick" --followup || true
   fi
+  # A builder done: its release PR's review starts now, in the background.
+  if is_build "$role" && [ "$(jq -r .status "$f")" = done ]; then
+    auto_review "$id" </dev/null >>"$LOGS/tick.log" 2>&1 &
+  fi
+}
+
+# The drive's machine guard (improve-2026-10-04-d33), the same rule as bin/tick
+# § 5c's machine_saturation: prints why the machine doesn't keep up (« file de
+# vérif N, charge X/cœur »), nothing when it does; an unreadable reading prints.
+machine_saturation() {
+  local qdir="$RUNTIME/verify/queue" q="?" load cores
+  if [ -d "$qdir" ] && [ -r "$qdir" ] && [ -x "$qdir" ]; then
+    q=$(find "$qdir" -maxdepth 1 -type f -name '*.json' 2>/dev/null | wc -l)
+  fi
+  load=$(cut -d' ' -f1 /proc/loadavg 2>/dev/null); cores=$(nproc 2>/dev/null)
+  LC_ALL=C awk -v q="$q" -v l="$load" -v c="$cores" -v qm="$DRIVE_VERIFY_QUEUE_MAX" -v lm="$DRIVE_LOAD_PER_CORE_MAX" 'BEGIN {
+    num = "^[0-9]+([.][0-9]+)?$"
+    per = (l ~ num && c ~ /^[1-9][0-9]*$/) ? sprintf("%.1f", l / c) : "?"
+    if (q !~ /^[0-9]+$/ || per == "?" || qm !~ /^[0-9]+$/ || lm !~ num || q + 0 > qm + 0 || l + 0 > (lm + 0) * c)
+      printf "file de vérif %s, charge %s/cœur", q, per
+  }'
+}
+
+# A builder that ended done in a worktree of bin/build (improve-2026-10-04-d47):
+# its open PR onto release/* gets `bin/pr-review` now, not after the next sweep
+# pass and a governor wake. Only when no Guildery review is newer than the PR's
+# last commit, no session runs in the worktree (review-<pr>, a builder resumed
+# by a tell), fewer than DRIVE_MAX_WORKERS chantiers run and the machine keeps
+# up (machine_saturation). Anything else (no PR, cap full, gh error, spawn
+# refused) starts nothing: bin/sweep and the governor stay the fallback. One
+# check at a time (runtime/auto-review.lock): two builders ending together
+# don't both take the last slot. tick.log says what it did; a start is also a
+# review.auto event.
+auto_review() { # id (run in the background, its output to tick.log)
+  local id=$1 f="$SESSIONS/$1.json" root="$INKLYNE_DIR/.claude/worktrees/" wt branch
+  wt=$(jq -r '.cwd // ""' "$f") || return 0
+  wt=${wt%/}
+  [[ $wt == "$root"?* ]] || return 0
+  branch=${wt#"$root"}
+  note() { echo "$(date -Iseconds) review.auto: build ${id:0:8} ($branch): $*"; }
+  exec 7>"$RUNTIME/auto-review.lock"
+  flock -w 120 7 || { note "lock busy, left to bin/sweep"; return 0; }
+  local workers sat
+  workers=$(find "$SESSIONS" -maxdepth 1 -name '*.json' -exec cat {} + |
+    jq -s '[.[] | select(.status == "running" and .worker == true)] | length') || { note "sessions unreadable"; return 0; }
+  [ "$workers" -lt "$DRIVE_MAX_WORKERS" ] || { note "cap full ($workers/$DRIVE_MAX_WORKERS chantiers), left to bin/sweep"; return 0; }
+  sat=$(machine_saturation)
+  [ -z "$sat" ] || { note "machine saturée ($sat), left to bin/sweep"; return 0; }
+  local pr dates commit_at review_at
+  pr=$(gh pr list -R "$INKLYNE_REPO" --head "$branch" --state open --json number,baseRefName \
+    --jq '[.[] | select(.baseRefName | startswith("release/")) | .number] | first // empty') ||
+    { note "gh pr list failed, left to bin/sweep"; return 0; }
+  [ -n "$pr" ] || { note "no open PR onto release/*"; return 0; }
+  dates=$(gh pr view "$pr" -R "$INKLYNE_REPO" --json commits,comments --jq '
+    [(.commits[-1].committedDate // "-"),
+     ([.comments[] | select(.body | test("^\\s*#*\\s*Guildery review"; "i")) | .createdAt] | last // "-")] | join(" ")') ||
+    { note "gh pr view $pr failed, left to bin/sweep"; return 0; }
+  read -r commit_at review_at <<<"$dates"
+  [ "${commit_at:--}" != - ] || { note "PR #$pr has no commit"; return 0; }
+  if [ "${review_at:--}" != - ] &&
+     [ "$(date -d "$review_at" +%s 2>/dev/null || echo 0)" -ge "$(date -d "$commit_at" +%s 2>/dev/null || echo 0)" ]; then
+    note "PR #$pr already reviewed since its last commit"; return 0
+  fi
+  local busy
+  busy=$(find "$SESSIONS" -maxdepth 1 -name '*.json' -exec cat {} + | jq -rs --arg r "review-$pr" --arg wt "$wt" '
+    [.[] | select(.status == "running" and (.role == $r or ((.cwd // "") | rtrimstr("/")) == $wt)) | "\(.role) \(.id[0:8])"] | join(", ")') ||
+    { note "sessions unreadable"; return 0; }
+  [ -z "$busy" ] || { note "PR #$pr: $busy running in the worktree"; return 0; }
+  local out sid
+  if ! out=$("$(dirname "$(readlink -f "$0")")/pr-review" "$pr" 2>&1 7>&-); then
+    note "bin/pr-review $pr refused, left to bin/sweep: $(tail -n 1 <<<"$out")"; return 0
+  fi
+  sid=$(tail -n 1 <<<"$out")
+  note "PR #$pr unreviewed since $commit_at: bin/pr-review $pr → review-$pr ${sid:0:8}"
+  mkdir -p "$GUILDERY_HOME/memory/log/events"
+  jq -nc --arg ts "$(TZ=Europe/Paris date +%FT%T%:z)" --argjson pr "$pr" --arg branch "$branch" \
+    --arg build "$id" --arg session "$sid" --arg commit_at "$commit_at" \
+    '{ts: $ts, kind: "review.auto", pr: $pr, branch: $branch, build: $build, session: $session, commit_at: $commit_at}' \
+    >> "$GUILDERY_HOME/memory/log/events/$(TZ=Europe/Paris date +%F).jsonl"
 }
 
 # How full the context was at the last turn: what the next resume re-reads.
