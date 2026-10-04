@@ -305,6 +305,12 @@ merge it: his merge, or his close, validates the whole batch.
 write one first (`gh pr edit`, see `norms/L5-quality.md`). Then tell him: the
 TL;DR, the app-code size, the link, and whether a live stack has it yet (the
 stack follows the release branch, so an unmerged PR is only in the diff).
+When the PR's issue carries `preuve: vidéo avant-après` and no
+`bridge/review/pr-<n>-*avant-apres*` or `pr-<n>-*before-after*` video exists,
+start `demo-<n>` as `avant-après <n>` first (*Sending demos*, the brief = the
+issue's acceptance criteria, verbatim) and tell him the PR is ready only once
+the video is there, with its link. One before/after at a time: while another
+`demo-*` before/after runs, this one waits for it to end.
 
 ## Sending demos (videos, screenshots)
 Discord can't carry attachments. To show the Director a file of `bridge/review/`,
