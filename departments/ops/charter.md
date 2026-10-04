@@ -69,7 +69,9 @@ request to frame it.
    `kind: "ux"` = a change to the console (`bridge/console/*`, `bin/console`),
    else `process`. `files` are the Guildery's own, exactly those the change
    touches (the Go session edits only them; the console watches them for
-   *livrée*). A big idea: frame its first small slice and say what is left.
+   *livrée*). A study names its report `departments/<dept>/<name>.md` in
+   `files`: that is what shelves it under « Études et audits » once *livrée*.
+   A big idea: frame its first small slice and say what is left.
    An idea with no evidence yet: say so in `evidence` ("none yet: the Director's
    observation"). Never invent evidence.
 4. Reply in the thread, **in French, ≤ 3 lines**: the gist of the framing (what

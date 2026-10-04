@@ -5,7 +5,7 @@
 // Loaded before the page script; uses its globals (S, tab, thread, gal, esc, md, linkify, dayhm,
 // ago, choice, drafts, busy, opened, send, store, render, go, cardClick, talk,
 // convsOf, curConv, answered, answeredMark, openThread, itemSessions, whoChip, renderActivity,
-// renderJournal, subNav) at call time only.
+// renderJournal, subNav, toggleDemoNote, demoDocs) at call time only.
 "use strict";
 
 const IMP_STAGES = [
@@ -24,35 +24,58 @@ function renderSelf(sub) {
 
 // ------------------------------------------------------------- the board
 
+// The search at its head (like Démos'): a card matches on its id, title, idea, problem, change or
+// files, case aside. It filters the columns, the landed folded, the closed and the shelf; a query
+// opens their <details>.
+const impQ = () => (drafts["imp-q"] || "").trim().toLowerCase();
+const impHit = (i, q) => !q || [i.id, i.title, i.idea, i.problem, i.change, ...(i.files || [])].join(" ").toLowerCase().includes(q);
 function renderBoard() {
-  const b = S.improvements || [], closed = b.filter(i => i.stage === "closed");
-  const empty = {dropped: "Aucune idée en attente de cadrage.", framed: "Rien à décider.", building: "Rien en cours.", landed: "Rien de livré ces 30 jours."};
-  return `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Déposer une idée</h2>
+  const b = S.improvements || [], q = impQ(), hit = i => impHit(i, q), closed = b.filter(i => i.stage === "closed").filter(hit);
+  const shelf = impShelf(), empty = {dropped: "Aucune idée en attente de cadrage.", framed: "Rien à décider.", building: "Rien en cours.", landed: "Rien de livré ces 30 jours."};
+  return `<div class="dbar panel"><input type="search" data-draft="imp-q" placeholder="chercher : 2026-10-04-d7, titre, mot, fichier…" oninput="drafts['imp-q']=this.value;render()">
+      <span class="spacer"></span><span class="small muted">${b.filter(hit).length}/${b.length} cartes</span></div>
+    <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Déposer une idée</h2>
       <p class="small muted" style="margin-top:0">Une gêne, un geste de trop, une règle qui manque. AIOps la cadre (problème, changement, effet attendu, risque) en te posant ses questions dans la carte, puis elle attend ton Go ; le gouverneur la fait appliquer et merger dans main. La rétro du jeudi et ton usage de la console en déposent aussi.</p>
       <div class="form"><textarea data-draft="idea" placeholder="« Le tiroir d'une PR devrait montrer ses démos avant la discussion »…"></textarea>
         <div><button class="primary" ${busy.idea ? "disabled" : ""} onclick="sendIdea()">Déposer</button></div></div></section>
-    <section class="panel kanban">${IMP_STAGES.map(([k, l, sub]) => { const items = b.filter(i => i.stage === k);
-      const {recent, archived} = k === "landed" ? impLanded() : {recent: items, archived: []};
-      return `<div class="col ${items.length ? "" : "empty-col"}"><h3 title="${esc(sub)}"><span>${l}</span><span>${items.length || ""}</span></h3>
-        ${recent.map(impCard).join("") || (archived.length ? "" : `<div class="empty">${empty[k]}</div>`)}${impArchive(archived)}</div>`; }).join("")}</section>
-    ${closed.length ? `<details data-open="imp-closed" ${opened["imp-closed"] ? "open" : ""} style="margin-top:1rem"><summary class="muted">Fermées et expirées (${closed.length}, 30 derniers jours)</summary>
+    <section class="panel kanban">${IMP_STAGES.map(([k, l, sub]) => {
+      const all = k === "landed" ? impLanded() : {recent: b.filter(i => i.stage === k), archived: []};
+      const recent = all.recent.filter(hit), archived = all.archived.filter(hit), n = recent.length + archived.length;
+      return `<div class="col ${n ? "" : "empty-col"}"><h3 title="${esc(sub)}"><span>${l}</span><span>${n || ""}</span></h3>
+        ${recent.map(impCard).join("") || (archived.length ? "" : `<div class="empty">${q ? "Aucune carte ne correspond." : empty[k]}</div>`)}${impArchive(archived, q)}</div>`; }).join("")}</section>
+    ${shelf.length ? impShelfHtml(shelf.filter(hit)) : ""}
+    ${closed.length ? `<details data-open="imp-closed" ${q || opened["imp-closed"] ? "open" : ""} style="margin-top:1rem"><summary class="muted">Fermées et expirées (${closed.length}, 30 derniers jours)</summary>
       ${closed.map(i => `<div class="sig"><span><a href="#" onclick="event.preventDefault();openImp('${esc(i.id)}')">${esc(i.id)}</a> ${esc(i.title)}</span><b class="small muted">${esc(i.why)}</b></div>`).join("")}</details>` : ""}`;
 }
+const impAt = i => { const d = t(i.done_at); return d ? +d : Infinity; };
+const impNewest = (x, y) => (impAt(y) > impAt(x)) - (impAt(y) < impAt(x));
+// « Études et audits »: a landed card with a `report` (bin/console improvements()) leaves « Livrées »
+// for this shelf under the kanban, newest first, kept for good: its report read in place, its
+// discussion to draw the follow-ups with AIOps. Until landed, a study stays in the kanban (its Go).
+const impShelf = () => (S.improvements || []).filter(i => i.stage === "landed" && i.report).sort(impNewest);
+function impShelfHtml(items) {
+  return `<section class="panel" style="padding:1rem;margin-top:1rem"><h2 class="sec">Études et audits</h2>
+    <p class="small muted" style="margin-top:0">Les rapports des études livrées, gardés sans limite : lis-les ici, tires-en les suites dans leur discussion avec AIOps.</p>
+    ${items.map(i => { const k = "dn-" + i.report;
+      return `<div class="sig"><span><span class="small muted">${esc(i.id)} · livrée ${esc(dayhm(i.done_at))}</span> ${esc(i.title)}</span>
+        <span style="white-space:nowrap"><button class="small ${opened[k] ? "sel" : ""}" onclick="toggleDemoNote('${esc(i.report)}')" title="${esc(i.report)}">Lire</button>
+          <a href="#" onclick="event.preventDefault();openImp('${esc(i.id)}')">Discussion</a></span></div>
+        ${opened[k] ? `<div class="md small panel" style="padding:12px 16px">${md(demoDocs[i.report])}</div>` : ""}`; }).join("") || `<div class="empty">Aucune étude ne correspond.</div>`}</section>`;
+}
 // « Livrées »: the latest landed (last 48 h, 5 at most) stay cards; the older fold under them, by day.
-// A done_at missing counts as recent: better shown than hidden.
+// A done_at missing counts as recent: better shown than hidden. The studies are on the shelf.
 const IMP_RECENT_MS = 48 * 3600e3, IMP_RECENT_MAX = 5;
 function impLanded() {
-  const at = i => { const d = t(i.done_at); return d ? +d : Infinity; }, now = Date.now();
-  const all = (S.improvements || []).filter(i => i.stage === "landed").sort((x, y) => (at(y) > at(x)) - (at(y) < at(x)));
-  const n = Math.min(IMP_RECENT_MAX, all.filter(i => now - at(i) < IMP_RECENT_MS).length);
+  const now = Date.now(), all = (S.improvements || []).filter(i => i.stage === "landed" && !i.report).sort(impNewest);
+  const n = Math.min(IMP_RECENT_MAX, all.filter(i => now - impAt(i) < IMP_RECENT_MS).length);
   return {recent: all.slice(0, n), archived: all.slice(n)};
 }
-function impArchive(items) {
+function impArchive(items, q) {
   if (!items.length) return "";
   const day = i => { const d = t(i.done_at); return d ? d.toLocaleDateString("fr-FR", {weekday: "short", day: "2-digit", month: "2-digit", timeZone: "Europe/Paris"}) : "date inconnue"; };
   const days = [];
   items.forEach(i => { const k = day(i), g = days[days.length - 1]; g && g.k === k ? g.items.push(i) : days.push({k, items: [i]}); });
-  return `<details data-open="imp-archived" ${opened["imp-archived"] ? "open" : ""}><summary class="small muted">${items.length} plus ancienne${items.length > 1 ? "s" : ""}</summary>
+  return `<details data-open="imp-archived" ${q || opened["imp-archived"] ? "open" : ""}><summary class="small muted">${items.length} plus ancienne${items.length > 1 ? "s" : ""}</summary>
     ${days.map(g => `<div class="small muted" style="margin-top:.5rem">${esc(g.k)} · ${g.items.length}</div>
       ${g.items.map(i => `<div class="sig"><span><a href="#" onclick="event.preventDefault();openImp('${esc(i.id)}')">${esc(i.id)}</a> ${esc(i.title)}</span></div>`).join("")}`).join("")}</details>`;
 }

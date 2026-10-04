@@ -137,7 +137,7 @@ CA_CERT = RUNTIME / "tls/ca.crt"   # the local authority's public certificate (b
 # Files the page may show: demos, meeting material, journals, the event log,
 # the Director's attachments.
 SERVABLE = ("bridge/review/", "bridge/meetings/", "memory/journal/", "memory/log/", "norms/",
-            "bridge/inbox/attachments/")
+            "bridge/inbox/attachments/", "departments/")
 # Attachments to a console message: uploaded first to .staging/<token>/, moved
 # to attachments/<message_id>/ when the message is written. Purged by bin/compact.
 ATTACH = INBOX / "attachments"
@@ -1060,7 +1060,10 @@ def signals(rels, sess, evs, asks, stks, q, board) -> dict:
 # messages `idea:`, `proposal:` + `answer:`), the improve-<id> sessions, and
 # main's git (an applied change lands once merged into main, AGENTS.md).
 # dropped → framed → building → landed; closed beside. `who` acts next.
-BOARD_KEEP_DAYS = 30   # landed and closed items stay this long
+BOARD_KEEP_DAYS = 30   # landed (studies excepted) and closed items stay this long
+# A study's report: the first of its files that is departments/<dept>/<name>.md, its
+# charter and roadmap aside. A landed card with one goes to the board's shelf, kept for good.
+REPORT_RE = re.compile(r"departments/[^/]+/(?!(?:charter|roadmap)\.md$)[^/]+\.md$")
 RETRO_TTL_DAYS = 7     # a retro proposal unanswered (or « pas maintenant ») this long expires
 IDEA_LOCK = threading.Lock()
 IDEA_TAIL = "\n\n— Idée déposée sur le tableau Auto-amélioration"   # the request to AIOps after the idea itself
@@ -1156,7 +1159,9 @@ def improvements(msgs: list[dict], sess: list[dict]) -> list[dict]:
             why, who = "recadrage demandé à AIOps", "ops"
         elif ans == "later":
             why, who = "pas maintenant", ""
-        if stage in ("landed", "closed") and (parse_ts(done_at) or now) < now - timedelta(days=BOARD_KEEP_DAYS):
+        report = next((f for f in files if REPORT_RE.fullmatch(f)), None)
+        if stage in ("landed", "closed") and not (stage == "landed" and report) \
+                and (parse_ts(done_at) or now) < now - timedelta(days=BOARD_KEEP_DAYS):
             continue
         text = (idea or {}).get("text", "")
         out.append({"id": pid, "stage": stage, "why": why, "who": who, "done_at": done_at,
@@ -1166,7 +1171,8 @@ def improvements(msgs: list[dict], sess: list[dict]) -> list[dict]:
                     "framed_at": p.get("framed_at"), "since": since,
                     "age_h": int((now - (parse_ts(since) or now)).total_seconds() // 3600),
                     **{k: p.get(k) for k in ("problem", "evidence", "change", "files", "expected_effect", "size", "risk")},
-                    "reply": a, "run": run and {k: run.get(k) for k in ("id", "status", "started_at", "ended_at", "cost_usd")}})
+                    "reply": a, "report": report,
+                    "run": run and {k: run.get(k) for k in ("id", "status", "started_at", "ended_at", "cost_usd")}})
     out.sort(key=lambda i: i["done_at"] or i["since"] or "", reverse=True)
     return out
 
