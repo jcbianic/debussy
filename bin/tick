@@ -174,7 +174,9 @@ done
 #     while a session of its role runs, if its latest run isn't `done` (failed,
 #     lost, stopped: the governor's), if it has no commit ahead of main, if
 #     runtime/land.hold/<slug> exists (the governor reads it first and lands it
-#     by hand), or if it was refused at its current head. runtime/land/<slug>
+#     by hand: one `from: land` mail to him per head, which is then written in
+#     the hold file, so the branch moving re-arms it), or if it was refused at
+#     its current head. runtime/land/<slug>
 #     keeps "<code> <head>" of its last refusal: exit 1 is retried next pass;
 #     4 (the home's changes) is one notice to the Director; any other code
 #     (2 conflict, 3 check, 5 reverted) one `from: land` mail to the governor,
@@ -195,8 +197,16 @@ land_improvements() {
   while read -r slug head; do
     case $slug in */*) continue ;; esac
     [ -z "${running[$slug]:-}" ] && [ "${last[$slug]:-}" = done ] || continue
-    [ -e "$RUNTIME/land.hold/$slug" ] && continue
     [ "$(git -C "$GUILDERY_HOME" rev-list --count "main..$head" 2>/dev/null || echo 0)" -gt 0 ] || continue
+    if [ -e "$RUNTIME/land.hold/$slug" ]; then
+      [ "$(cat "$RUNTIME/land.hold/$slug" 2>/dev/null)" = "$head" ] && continue
+      { printf 'from: land\n\n%s is done, held for your review at %s: `git diff main...%s`, then `bin/land %s` and `rm runtime/land.hold/%s`.\n\n' \
+          "$slug" "${head:0:12}" "$slug" "$slug" "$slug"
+        printf 'The tick does not land it; this mail comes once per head (governor.md § Improvements, land.hold).\n'
+      } > "$MAILBOXES/governor/$(date -u +%Y%m%dT%H%M%S)-held-$slug.md" \
+        && echo "$head" > "$RUNTIME/land.hold/$slug" && log "land: held $slug notified"
+      continue
+    fi
     st=$(cat "$land_dir/$slug" 2>/dev/null || true)
     [ -n "$st" ] && [ "${st%% *}" != 1 ] && [ "${st#* }" = "$head" ] && continue
     ready+=("$(stat -c %Y "$land_dir/$slug" 2>/dev/null || echo 0) $slug")

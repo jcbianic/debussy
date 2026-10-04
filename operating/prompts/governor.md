@@ -436,9 +436,12 @@ get the other answers:
 - An improvement you must read before it lands (security: access, auth,
   secrets, what the console exposes, like d26): `mkdir -p runtime/land.hold &&
   touch runtime/land.hold/improve-<id>` **before** you spawn it, so the tick
-  never lands it; once done, read its diff (`git -C ../guildery-improve-<id>
-  diff main...`), then `bin/land improve-<id>` yourself and `rm
-  runtime/land.hold/improve-<id>`.
+  never lands it. Once it is done and ahead of main, the tick sends you one
+  `from: land` mail « improve-<id> is done, held for your review » (again only
+  if the branch moves): that mail is the signal. At the wake it causes, read its
+  diff (`git diff main...improve-<id>`), then `bin/land improve-<id>` yourself
+  and `rm runtime/land.hold/improve-<id>`; if something blocks the landing, tell
+  the Director what, in that same wake.
 - `later` / `close`: note it in the journal; nothing else.
 A retro proposal's Go is valid 7 days after its week: past that, say it has
 expired and wait for next week's. A Director idea or a UX proposal never
