@@ -136,8 +136,8 @@ Livraison requires). The queue does it now; agents still never run `make ci` by 
   lists what it holds that origin lacks). A metrics row a previous run left uncommitted is
   dropped first. A run of the release already queued or running is answered with its id.
 - Worker: rechecks HEAD (`stale`), the tree (`refused`), no PR open, origin still at that
-  commit (`stale`); runs `(cd frontend && yarn install --frozen-lockfile)` (the worktree may
-  be new) then `flock /tmp/inklyne-pg-tests.lock make ci`, killed after 7200 s.
+  commit (`stale`); runs `bin/ci-prep` (below; until d16 a bare `yarn install
+  --frozen-lockfile --ignore-engines`) then `flock /tmp/inklyne-pg-tests.lock make ci`, killed after 7200 s.
 - **green** (exit 0 and this run's `logs/ci/runs/<sha>.full` says green, dirty false):
   commits `docs/architecture/metrics-history.md` alone, `chore(metrics): make ci <sha8>
   green, ledger row for <x.y.z>`, and pushes it to `release/<x.y.z>` (never `main`, never
@@ -177,6 +177,35 @@ of 934 waited, 14 over 60 s, up to 503 s; 2026-10-02 → 10-04).
 - Measure: a release's make ci waits at most the run in progress; targeted runs waiting > 60 s
   for the lock (14 of 934) → almost none outside make ci; ci-fast p90 wait a little higher
   (`yielded_s` shows how much).
+
+## Preparation before make ci (2026-10-04, proposal 2026-10-04-d16, step 2)
+1.3.11's first make ci ended in `error` after 204 s of queue and 101 s of run: `yarn install`
+met a corrupt archive of the shared yarn cache (`$GUILDERY_CACHE/yarn`, every chantier's), and
+the governor cleaned it by hand. `bin/ci-prep <worktree>` does it before make ci, in place of
+the bare `yarn install`; it can be run by hand. Steps, in order, the first failure stops it:
+- **disque**: at least 5 GiB free on `/`, on the worktree's volume and on `$GUILDERY_CACHE`'s;
+  below, stop (a purge stays the Director's call).
+- **yarn**: `yarn install --frozen-lockfile --ignore-engines --mutex file:$GUILDERY_CACHE/yarn/.mutex`
+  in `frontend/` (`--ignore-engines` as `bin/stack`, 4365f08: the lockfile's jsdoc-type-pratt-parser
+  9.2.1 wants node ≥ 24.15, the host has 24.12). An `error` line naming a corrupt archive (`Extracting tar content … corrupt`,
+  integrity) → `yarn cache clean <package>` (the package from the registry URL) and one more
+  try, `réparé` if it passes. The mutex only serialises installs that pass it (the chantiers'
+  don't) [INFERENCE]: the clean-and-retry covers the rest.
+- **postgres**: inklyne's `scripts/ensure-db.sh` answers (the same script `ci.sh`'s preflight
+  calls; here a failure is named before make ci starts).
+- **playwright**: the browsers this worktree's Playwright needs are installed
+  (`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` or `/opt/pw-browsers/chromium` when `ci.sh` would use
+  it, else each location of `playwright install --dry-run chromium` has
+  `INSTALLATION_COMPLETE`). Checked only: no download.
+- **port 3100**: nothing listens on it (the live E2E tier's frontend; read from `/proc/net`,
+  nothing bound). `ci-e2e-live.sh` would kill whatever is there.
+- Not redone: what `scripts/ci.sh` does itself (uv's sync through `uv run`, the e2e builds,
+  freeing :3001/:8100).
+- Output: progress on stderr (the run's `output_log`), one JSON line on stdout `{prep: {step:
+  ok|réparé|échec}, failed, detail}`; exit 0 ready, 1 a step failed. The worker stores `prep`
+  in the result. A failed step: `error`, reason `préparation : <step> — <detail>`, make ci not
+  started, so no ledger and no red round.
+- Measure: release make ci in `error` from the environment (yarn, disk, database): 1 of 1 → 0.
 
 Still open: a second slot (needs Postgres isolated per slot, measure first); the red-run
 retry policy for ci-fast (a red commit requested again simply runs again); a console button

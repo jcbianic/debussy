@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+"""ci-prep — get an inklyne worktree ready for `make ci` (design: operating/verify-queue.md).
+
+  ci-prep <worktree>
+
+The queue's worker (bin/verify) runs it before a release's make ci, in place of a bare
+`yarn install`; it can be run by hand. Each step, in order, stops at the first failure:
+
+  disque      at least MIN_FREE_GIB free on /, on the worktree's volume and on the cache's
+              ($GUILDERY_CACHE); below, stop: a purge is the Director's call
+  yarn        `yarn install --frozen-lockfile --ignore-engines --mutex file:$YARN_CACHE_FOLDER/.mutex`
+              in frontend/ (--ignore-engines as bin/stack: the lockfile pins packages asking
+              for a newer node than the host's); an error naming a corrupt archive of the
+              shared cache: `yarn cache clean <package>` then one more try (réparé)
+  postgres    the test Postgres answers (inklyne's scripts/ensure-db.sh)
+  playwright  the browsers this worktree's Playwright needs are installed
+              (PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH or /opt/pw-browsers/chromium, as
+              scripts/ci.sh uses, else `playwright install --dry-run chromium`'s locations)
+  port 3100   nothing listens on :3100 (the live E2E tier's frontend; read from
+              /proc/net, nothing bound)
+
+Nothing scripts/ci.sh does itself is redone here: uv's sync, the e2e builds, the ports it
+frees. Progress goes to stderr; stdout gets one JSON line {"prep": {step: ok|réparé|échec},
+"failed": step|null, "detail": text|null}. Exit 0 ready, 1 a step failed, 2 usage.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+HOME = Path(__file__).resolve().parent.parent
+MIN_FREE_GIB = 5
+GIB = 1024 ** 3
+PORT = 3100
+YARN_TIMEOUT_S = 1800
+DB_TIMEOUT_S = 180
+PW_TIMEOUT_S = 120
+PW_OVERRIDE = "/opt/pw-browsers/chromium"
+# yarn 1's lines for an archive of the cache it cannot use: the package is in the registry
+# URL (`error https://registry.yarnpkg.com/@shikijs/themes/-/themes-4.4.3.tgz: Extracting tar
+# content of undefined failed, the file appears to be corrupt: …`) or quoted.
+CORRUPT_LINE = re.compile(r"^error .*(corrupt|Extracting tar content|[Ii]ntegrity|EINTEGRITY)")
+URL_PKG = re.compile(r"https?://\S+?/((?:@[^/\s]+/)?[^/\s@]+)/-/")
+QUOTED_PKG = re.compile(r'[Ii]ntegrity check failed for "((?:@[^/"]+/)?[^"@]+)')
+CONF_KEYS = ["GUILDERY_CACHE", "YARN_CACHE_FOLDER", "PLAYWRIGHT_BROWSERS_PATH", "TMPDIR", "npm_config_cache",
+             "XDG_CACHE_HOME", "NODE_COMPILE_CACHE"]
+
+
+class Failed(Exception):
+    pass
+
+
+def say(msg: str) -> None:
+    print(f"[ci-prep] {msg}", file=sys.stderr, flush=True)
+
+
+def conf_env() -> dict:
+    """os.environ plus the caches guildery.conf exports (a worker started without them)."""
+    out = subprocess.run(["bash", "-c", f'. "{HOME}/guildery.conf" >/dev/null && printf "%s\\n" '
+                          + " ".join(f'"${{{k}:-}}"' for k in CONF_KEYS)],
+                         check=True, capture_output=True, text=True).stdout.split("\n")
+    env = dict(os.environ)
+    env.update({k: v for k, v in zip(CONF_KEYS, out) if v})
+    return env
+
+
+def run(cmd: list[str], cwd: Path, env: dict, timeout: int) -> tuple[int, str]:
+    """Run, echo its output to stderr (the run's log), return (exit code, output)."""
+    try:
+        p = subprocess.run(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise Failed(f"`{' '.join(cmd[:3])}` still running after {timeout} s")
+    except OSError as e:
+        raise Failed(f"`{cmd[0]}`: {e}")
+    text = p.stdout + p.stderr
+    if text.strip():
+        print(text.rstrip(), file=sys.stderr, flush=True)
+    return p.returncode, text
+
+
+def step_disk(wt: Path, env: dict) -> str:
+    seen, low = set(), []
+    for path in ("/", str(wt), env.get("GUILDERY_CACHE") or ""):
+        if not path or not os.path.isdir(path):
+            continue
+        st = os.stat(path)
+        if st.st_dev in seen:
+            continue
+        seen.add(st.st_dev)
+        vfs = os.statvfs(path)
+        free = vfs.f_bavail * vfs.f_frsize / GIB
+        say(f"disque : {path} {free:.1f} Gio libres")
+        if free < MIN_FREE_GIB:
+            low.append(f"{path} {free:.1f} Gio libres")
+    if low:
+        raise Failed(f"{', '.join(low)} (< {MIN_FREE_GIB} Gio) : la purge reste ta décision")
+    return "ok"
+
+
+def corrupt_packages(output: str) -> list[str]:
+    pkgs = []
+    for line in output.splitlines():
+        if CORRUPT_LINE.search(line) and (m := URL_PKG.search(line) or QUOTED_PKG.search(line)) and m[1] not in pkgs:
+            pkgs.append(m[1])
+    return pkgs
+
+
+def step_yarn(wt: Path, env: dict) -> str:
+    fe = wt / "frontend"
+    cache = env.get("YARN_CACHE_FOLDER")
+    mutex = ["--mutex", f"file:{cache}/.mutex"] if cache else []
+    # --ignore-engines as bin/stack: jsdoc-type-pratt-parser 9.2.1 wants node >=24.15, host 24.12; yarn 1 refuses it.
+    install = ["yarn", "install", "--frozen-lockfile", "--ignore-engines", *mutex]
+    rc, out = run(install, fe, env, YARN_TIMEOUT_S)
+    if rc == 0:
+        return "ok"
+    pkgs = corrupt_packages(out)
+    if not pkgs:
+        raise Failed(f"yarn install exited {rc}: {(out.strip().splitlines() or ['?'])[-1][:300]}")
+    say(f"yarn : archive corrompue dans le cache ({', '.join(pkgs)}) : yarn cache clean, puis un nouvel essai")
+    rc, out = run(["yarn", "cache", "clean", *pkgs, *mutex], fe, env, 300)
+    if rc:
+        raise Failed(f"yarn cache clean {' '.join(pkgs)} exited {rc}")
+    rc, out = run(install, fe, env, YARN_TIMEOUT_S)
+    if rc:
+        raise Failed(f"yarn install exited {rc} after cleaning {', '.join(pkgs)}: "
+                     f"{(out.strip().splitlines() or ['?'])[-1][:300]}")
+    return "réparé"
+
+
+def step_postgres(wt: Path, env: dict) -> str:
+    rc, out = run(["bash", "scripts/ensure-db.sh"], wt, env, DB_TIMEOUT_S)
+    if rc:
+        raise Failed(f"scripts/ensure-db.sh exited {rc}: {(out.strip().splitlines() or ['?'])[-1][:300]}")
+    return "ok"
+
+
+def step_playwright(wt: Path, env: dict) -> str:
+    exe = env.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH") or (PW_OVERRIDE if os.path.exists(PW_OVERRIDE) else "")
+    if exe:   # scripts/ci.sh points Playwright at it: nothing else is used
+        if not os.path.exists(exe):
+            raise Failed(f"PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH={exe} n'existe pas")
+        return "ok"
+    pw = wt / "frontend/node_modules/.bin/playwright"
+    if not pw.exists():
+        raise Failed(f"{pw} absent (yarn install incomplet ?)")
+    rc, out = run([str(pw), "install", "--dry-run", "chromium"], wt / "frontend", env, PW_TIMEOUT_S)
+    places = sorted(set(re.findall(r"Install location:\s+(\S+)", out)))
+    if rc or not places:
+        raise Failed(f"`playwright install --dry-run chromium` exited {rc} without install locations")
+    missing = [p for p in places if not os.path.exists(os.path.join(p, "INSTALLATION_COMPLETE"))]
+    if missing:
+        raise Failed(f"navigateurs absents : {', '.join(missing)} (`npx playwright install chromium` dans frontend/)")
+    return "ok"
+
+
+def step_port(wt: Path, env: dict) -> str:
+    """Read-only: a LISTEN socket (state 0A) on PORT in /proc/net/tcp{,6}."""
+    for table in ("/proc/net/tcp", "/proc/net/tcp6"):
+        try:
+            rows = Path(table).read_text().splitlines()[1:]
+        except OSError:
+            continue
+        for row in rows:
+            f = row.split()
+            if len(f) > 3 and f[3] == "0A" and int(f[1].rsplit(":", 1)[1], 16) == PORT:
+                raise Failed(f"un processus écoute déjà sur :{PORT} (un autre make ci ? `ss -ltnp 'sport = :{PORT}'`)")
+    return "ok"
+
+
+STEPS = [("disque", step_disk), ("yarn", step_yarn), ("postgres", step_postgres),
+         ("playwright", step_playwright), (f"port {PORT}", step_port)]
+
+
+def main() -> int:
+    if len(sys.argv) != 2 or sys.argv[1] in ("-h", "--help"):
+        print(__doc__.split("\n\n")[1], file=sys.stderr)
+        return 2
+    wt = Path(sys.argv[1]).resolve()
+    if not (wt / "frontend/package.json").is_file() or not (wt / "scripts/ci.sh").is_file():
+        print(f"ci-prep: {wt} is not an inklyne worktree", file=sys.stderr)
+        return 2
+    env = conf_env()
+    prep: dict[str, str] = {}
+    failed = detail = None
+    for name, fn in STEPS:
+        say(f"{name}…")
+        try:
+            prep[name] = fn(wt, env)
+        except Failed as e:
+            prep[name], failed, detail = "échec", name, str(e)
+            say(f"{name} : échec : {detail}")
+            break
+        say(f"{name} : {prep[name]}")
+    print(json.dumps({"prep": prep, "failed": failed, "detail": detail}, ensure_ascii=False))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

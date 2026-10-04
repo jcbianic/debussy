@@ -35,8 +35,10 @@ profile (a run's load, verify_queue.run_profiled()); a ci-fast run adds yielded_
 for targeted runs waiting for the test Postgres lock, YIELD_MAX_S at most); a --repeat run adds
 repeat {run, of, series} and checks_log (runtime/verify/logs/<id>.checks.log: the per-check logs of
 that run, logs/ci/*.log and failures.md, which the next run of the series overwrites in the worktree).
-A release run (mode full, id <ns>-release-<x.y.z>-<sha8>) adds release, checks_log, and on
-green ledger_commit (the pushed commit of the metrics row; null with a reason when none).
+A release run (mode full, id <ns>-release-<x.y.z>-<sha8>) runs bin/ci-prep first and adds prep
+({step: ok|réparé|échec}), release, checks_log, and on green ledger_commit (the pushed commit of
+the metrics row; null with a reason when none). A step of ci-prep failed: `error`, reason
+« préparation : <step> — <detail> », make ci not started.
 `error` is never a test failure: a red needs a fresh ledger of the run saying red.
 
 Mode full (`make ci`) runs only as `verify release`, the release's last gate; `request
@@ -73,6 +75,8 @@ SLOT, QLOCK, CURRENT = V / "slot.lock", V / "queue.lock", V / "current.json"
 # A hung run would hold the one slot forever; the longest ci-fast on record is 680 s. Full
 # adds migrations and both e2e tiers, never timed unattended here.
 RUN_TIMEOUT_S = {"fast": 3600, "full": 7200}
+# bin/ci-prep bounds each of its steps (yarn install twice at worst); this only guards a hang.
+PREP_TIMEOUT_S = 4800
 POLL_S = 3
 # Before a ci-fast, the worker waits while a bin/testrun waits for the Postgres lock (its marker in
 # runtime/verify/waiting/), at most this long per ci-fast: targeted runs take ~14 s, a ci-fast ~7 min.
@@ -422,6 +426,24 @@ def save_check_logs(wt: Path, since: float, dst: Path) -> str | None:
     return str(dst)
 
 
+def ci_prep(wt: Path, out) -> dict:
+    """bin/ci-prep before a make ci: disk, yarn install (a corrupt archive of the shared cache
+    cleaned and retried once), test Postgres, Playwright's browsers, :3100 free. Its progress
+    goes to the run's log; {prep: {step: ok|réparé|échec}, failed: step|None, detail}."""
+    try:
+        p = subprocess.run([str(HOME / "bin/ci-prep"), str(wt)], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                           stderr=out, text=True, timeout=PREP_TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        return {"prep": {}, "failed": "ci-prep", "detail": f"still running after {PREP_TIMEOUT_S} s"}
+    try:
+        res = json.loads(p.stdout.strip().splitlines()[-1])
+        if isinstance(res, dict) and isinstance(res.get("prep"), dict):
+            return res
+    except (IndexError, ValueError):
+        pass
+    return {"prep": {}, "failed": "ci-prep", "detail": f"exited {p.returncode} without its summary, see output_log"}
+
+
 def run_one(req: dict) -> None:
     """Run one request and answer it. current.json is released on every way out: an
     exception becomes an `error` answer and the worker goes on with the queue."""
@@ -487,13 +509,17 @@ def _run_one(req: dict) -> None:
     # Same wrapper the builder brief prescribes: the test Postgres is shared with agents' targeted runs.
     env = {**os.environ, "NODE_OPTIONS": "--max-old-space-size=8192"}
     with open(out, "w") as f:
-        # Full: the release's worktree may be new, without node_modules (backend deps: `uv run` syncs).
-        # --ignore-engines as bin/stack: the lockfile pins packages whose `engines` ask for a newer node
-        # than the host's (jsdoc-type-pratt-parser 9.2.1: node >=24.15, host 24.12); yarn 1 refuses them.
-        cmd = (["bash", "-c", '(cd frontend && yarn install --frozen-lockfile --ignore-engines) && exec flock "$1" make ci', "verify-full", VQ.PG_LOCK]
-               if full else ["flock", VQ.PG_LOCK, "make", "ci-fast"])
+        if full:   # the release's worktree may be new, without node_modules (backend deps: `uv run` syncs)
+            prep = ci_prep(wt, f)
+            if prep["failed"]:   # make ci not started: no ledger, so no red round opens on it
+                return done("error", reason=f"préparation : {prep['failed']}"
+                                            + (f" — {prep['detail']}" if prep.get("detail") else ""),
+                            prep=prep["prep"], duration_s=round(time.monotonic() - t0), output_log=str(out))
+            f.flush()
+        cmd = ["flock", VQ.PG_LOCK, "make", "ci" if full else "ci-fast"]
         rc, profile = VQ.run_profiled(cmd, wt, env, f, RUN_TIMEOUT_S[req["mode"]])
-    extra = {"duration_s": round(time.monotonic() - t0), "output_log": str(out), "profile": profile}
+    extra = {"duration_s": round(time.monotonic() - t0), "output_log": str(out), "profile": profile,
+             **({"prep": prep["prep"]} if full else {})}
     if req.get("repeat") or full:
         extra["checks_log"] = save_check_logs(wt, since, RUNLOGS / f"{req['id']}.checks.log")
     if rc is None:
@@ -505,7 +531,7 @@ def _run_one(req: dict) -> None:
             return done("green", **extra, **commit_ledger(req))
         if rc != 0 and led and led.get("result") == "red":
             return done("red", failures_tail=tail_of(wt / "logs/ci/failures.md") or tail_of(out), **extra)
-        # Out of space, no database, yarn install failed: no test said red, so no fix round opens on it.
+        # Out of space, no database mid-run: no test said red, so no fix round opens on it.
         return done("error", reason=f"make ci exited {rc} without a clean-tree ledger of this run saying "
                                     f"{'green' if rc == 0 else 'red'}: not a test failure, see output_log", **extra)
     if rc == 0:
