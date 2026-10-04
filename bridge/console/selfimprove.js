@@ -5,7 +5,7 @@
 // Loaded before the page script; uses its globals (S, tab, thread, gal, esc, md, linkify, dayhm,
 // ago, choice, drafts, busy, opened, send, store, render, go, cardClick, talk,
 // convsOf, curConv, answered, answeredMark, openThread, itemSessions, whoChip, renderActivity,
-// renderJournal, subNav, toggleDemoNote, demoDocs, relDeck) at call time only.
+// renderJournal, subNav, toggleDemoNote, demoDocs, relDeck, hm, pageRev, consoleStale, reloadConsole) at call time only.
 "use strict";
 
 const IMP_STAGES = [
@@ -17,9 +17,15 @@ const IMP_STAGES = [
 const IMP_SRC = {retro: "rétro du jeudi", director: "ton idée", ux: "ton usage de la console"};
 const IMP_ANSWERS = {go: "Go", later: "Pas maintenant", reframe: "Recadrer…", close: "Fermer"};
 
-// Its sub-tabs are the tree's (index.html NAV): #self/board, activity, journal, usage.
+// Its sub-tabs are the tree's (index.html NAV): #self/board, activity, journal, usage. Above them
+// all, the console's own version (proposal 2026-10-04-d40): the one loaded, the server's, a reload.
 function renderSelf(sub) {
-  return subNav("self") + ({board: renderBoard, activity: renderActivity, journal: renderJournal, usage: renderUsage}[sub] || renderBoard)();
+  return subNav("self") + consoleVersion() + ({board: renderBoard, activity: renderActivity, journal: renderJournal, usage: renderUsage}[sub] || renderBoard)();
+}
+function consoleVersion() {
+  const stale = consoleStale();
+  return `<div class="dbar panel"><span class="small ${stale ? "" : "muted"}">Console : version <code>${esc(pageRev.rev || "?")}</code> chargée à ${hm(pageRev.at)} · serveur <code>${esc(S.console_rev || "?")}</code>${stale ? " (plus récente)" : ""}</span>
+    <span class="spacer"></span><button class="small ${stale ? "primary" : ""}" onclick="reloadConsole()">Recharger la console</button></div>`;
 }
 
 // ------------------------------------------------------------- the board

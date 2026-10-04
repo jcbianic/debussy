@@ -164,6 +164,8 @@ nav.tabs button:focus-visible{outline-offset:-4px;border-radius:var(--r2)}
 .brand .bn,.ring small{display:none}header.tworow .brand .bn,header.tworow .ring small{display:inline}
 .bmode{font-size:13px;line-height:1}.bmode small{font-size:10px;margin-left:1px;color:var(--muted)}
 .bremote,.bstop{font-size:11.5px;font-weight:600;line-height:18px;padding:0 7px;border-radius:999px;background:var(--warn-soft);color:var(--warn);white-space:nowrap}
+button.bnew{font:inherit;font-size:12px;font-weight:600;line-height:18px;min-height:32px;padding:0 10px;border:0;border-radius:999px;background:var(--accent-soft);color:var(--accent);white-space:nowrap;cursor:pointer}
+button.bnew:hover{filter:brightness(.96)}
 .power{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:4px 14px 4px 6px;border-radius:999px;font-weight:600;white-space:nowrap}
 .power .sw{position:relative;width:36px;height:22px;border-radius:999px;background:var(--ok);flex:0 0 auto;transition:background-color .15s}
 .power .sw::after{content:"";position:absolute;top:3px;left:17px;width:16px;height:16px;border-radius:50%;background:#fff;
@@ -956,6 +958,7 @@ function renderBar() {
         title="Toute la navigation${dec.title ? " · " + esc(dec.title) : ""}"><img src="/logo.png" alt="" onerror="this.remove()"><span class="bn">Guildery</span>${dec.html}${ico("chev", "chev")}</button>
       ${navOpen ? navMenu(c, at) : ""}</span>
     <span class="cluster">
+      ${consoleStale() ? `<button class="bnew" onclick="reloadConsole()" title="La console a changé sur le serveur (${esc(S.console_rev)}, chargée : ${esc(pageRev.rev)}) : recharger la page"><span class="hide-m">Nouvelle version · </span>Recharger</button>` : ""}
       <button class="summary" aria-expanded="${stateOpen}" onclick="stateOpen=!stateOpen;render()" title="État, quota, machine et consigne de budget${hb.length ? " · machine : " + esc(hb.map(m => m.short).join(", ")) : ""}${S.remote && S.remote.on ? " · accès distant ouvert" : ""}${S.build_off.on ? " · usine à l'arrêt" : ""}">
         <span class="head ${head.cls}">${head.icon}<span class="hide-m">${head.long}</span><span class="show-m">${head.short}</span></span>
         <span class="sep"></span>
@@ -3690,12 +3693,30 @@ function render() {
 }
 let bandAt = "", phoneConv = "";   // phoneConv: the conversation the Conversation tab showed on a phone at the last render, "" elsewhere
 
+// The page's version (proposal 2026-10-04-d40): the console_rev of the first state it got. A later
+// state carrying another means the server serves a newer console: the header offers a reload.
+const pageRev = {rev: null, at: new Date().toISOString()};
+const consoleStale = () => !!(S && pageRev.rev && S.console_rev && S.console_rev !== pageRev.rev);
+function gotState(j) { S = j; if (pageRev.rev == null && S.console_rev) pageRev.rev = S.console_rev; }
+// Reload, after a confirm if a draft would be lost (drafts live in memory only). Before it, the
+// service worker is updated (a new sw.js takes over at once: skipWaiting, clients.claim) and any
+// Cache Storage emptied, so nothing it holds outlives the reload; 3 s at most, then reload anyway.
+async function reloadConsole() {
+  if (Object.values(drafts).some(v => typeof v === "string" && v.trim()) && !confirm("Un brouillon en cours sera perdu. Recharger la console ?")) return;
+  const sw = Promise.all([
+    navigator.serviceWorker && navigator.serviceWorker.getRegistration("/").then(reg => reg && reg.update()),
+    window.caches && caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))),
+  ]).catch(() => {});
+  await Promise.race([sw, new Promise(r => setTimeout(r, 3000))]);
+  location.reload();
+}
+
 function connect() {
   const once = new URLSearchParams(location.search).has("once");
-  const load = () => fetch("/api/state").then(r => { if (r.status === 401) location.reload(); return r.json(); }).then(j => { S = j; render(); });
+  const load = () => fetch("/api/state").then(r => { if (r.status === 401) location.reload(); return r.json(); }).then(j => { gotState(j); render(); });
   if (once || !window.EventSource) { load(); return; }
   const es = new EventSource("/api/events");
-  es.addEventListener("state", e => { S = JSON.parse(e.data); live = true; refreshTranscripts(); render(); });
+  es.addEventListener("state", e => { gotState(JSON.parse(e.data)); live = true; refreshTranscripts(); render(); });
   // A dropped stream may be a logged-out device (401 → login page) or a remote one whose access closed (403).
   es.onerror = () => { live = false; if (S) renderBar(); fetch("/api/state").then(r => { if (r.status === 401 || r.status === 403) location.reload(); }).catch(() => {}); };
 }

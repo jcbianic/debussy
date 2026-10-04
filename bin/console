@@ -3175,6 +3175,25 @@ def watched_signature(include_events: bool) -> str:
     return h.hexdigest()
 
 
+# The version of the page the server hands out (proposal 2026-10-04-d40): a short sha1 of what
+# it serves for the console, sw.js included (the service worker a reload updates). The page keeps
+# the rev of its first state and offers a reload when a later state carries another. Hashed on
+# content, recomputed only when a mtime changes: a file rewritten identical changes nothing.
+CONSOLE_FILES = tuple(HOME / "bridge/console" / n for n in ("index.html", "factory.js", "selfimprove.js", "lab.js", "sw.js"))
+_CONSOLE_REV: dict = {"key": None, "rev": ""}
+
+
+def console_rev() -> str:
+    key = tuple(p.stat().st_mtime_ns if p.exists() else 0 for p in CONSOLE_FILES)
+    if key != _CONSOLE_REV["key"]:
+        h = hashlib.sha1()
+        for p in CONSOLE_FILES:
+            h.update(read(p).encode() + b"\0")
+        _CONSOLE_REV.update(key=key, rev=h.hexdigest()[:8])
+    return _CONSOLE_REV["rev"]
+
+
+
 def build_state() -> dict:
     msgs = messages()
     sess = sessions()
@@ -3202,6 +3221,7 @@ def build_state() -> dict:
         t["loaded"] = t["id"] in recent
     return {
         "now": now_iso(), "release_branch": C["RELEASE_BRANCH"], "repo": REPO,
+        "console_rev": console_rev(),   # the page offers a reload when it differs from the one it loaded with
         "paused": {"on": PAUSE.exists(), "text": read(PAUSE).strip()[:300]},
         "discord_off": {"on": DISCORD_OFF.exists(), "text": read(DISCORD_OFF).strip()[:300]},
         "build_off": {"on": NO_BUILD.exists(), "text": read(NO_BUILD).strip()[:300]},
