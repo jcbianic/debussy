@@ -67,6 +67,7 @@ body{margin:0;background:var(--halo),var(--bg);background-repeat:no-repeat;color
 a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline;text-underline-offset:2px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 code{font:12px/1.4 var(--mono);font-variant-ligatures:none;background:var(--chip);padding:1px 6px;border-radius:8px}
+.copy{all:unset;cursor:copy;border-radius:8px}.copy:hover{background:none}.copy:hover code{background:var(--line2)}.copy:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ico{width:14px;height:14px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px}
 .ico.f{fill:currentColor;stroke:none}
 .muted{color:var(--muted)}.small{font-size:12px}.right{text-align:right}.spacer{flex:1}
@@ -1356,7 +1357,7 @@ function renderReleases(arg) {
       <div class="rel-head">
         <div class="rel-title">
           <h2><button onclick="toggleRel('${esc(rel.branch)}')" aria-expanded="${!shut}"><span class="caret">${ico("chev")}</span>${esc(relLabel(rel))}</button></h2>
-          <code class="hide-m">${esc(rel.branch)}</code>${current}${lotChips}
+          <button type="button" class="copy hide-m" data-copy="${esc(rel.branch)}" title="copier le nom de la branche"><code>${esc(rel.branch)}</code></button>${current}${lotChips}
           ${shut ? badges : ""}
           <span class="rel-acts">${relDemos(rel)}${ship}${stackChip}${talk("release-" + rel.version, "governor", "Release " + rel.version)}</span>
         </div>
@@ -2661,7 +2662,7 @@ function renderDetail(t) {
         <span class="chip">+${pr.additions} −${pr.deletions}${pr.files ? ` · ${pr.files} fichiers` : ""}</span>
         ${pr.ci === "failing" ? `<span class="chip bad">CI rouge : ${esc((pr.ci_failing || []).join(", "))}</span>` : pr.ci === "ok" ? `<span class="chip ok">CI ok</span>` : ""}
         ${(pr.issues || []).map(n => `<a class="chip" href="https://github.com/${S.repo}/issues/${n}" target="_blank">#${n}</a>`).join("")}</div>
-      <div class="small muted">${esc(why)} · branche <code>${esc(pr.head)}</code></div>
+      <div class="small muted">${esc(why)} · branche <button type="button" class="copy" data-copy="${esc(pr.head)}" title="copier le nom de la branche"><code>${esc(pr.head)}</code></button></div>
       ${pr.tldr ? `<p class="small"><b>TL;DR</b> ${esc(pr.tldr)}</p>` : `<p class="small muted">Pas de TL;DR dans la PR.</p>`}
       ${pr.size ? `<div class="small muted">${esc(pr.size)}</div>` : ""}
       ${pr.review ? `<p class="small"><a href="${esc(pr.review.url)}" target="_blank">Revue Guildery</a> du ${dayhm(pr.review.at)} · ${esc(pr.review.verdict)}</p>` : ""}
@@ -2882,6 +2883,22 @@ function micWrap(t) {   // in a rendered template, before the patch
   b.textContent = busy ? "transcription…" : on ? (live ? "en direct… ■" : "■") : "🎙";
 }
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("button[data-mic]"); if (b) dictate(b.dataset.mic); });
+// Proposal 2026-10-04-d20: a branch pill (button[data-copy]) copies its value in one click. navigator.clipboard
+// needs a secure context; the console served over plain http falls back to a hidden textarea + execCommand.
+async function copyText(s) {
+  if (navigator.clipboard && window.isSecureContext) try { await navigator.clipboard.writeText(s); return true; } catch {}
+  const t = document.createElement("textarea");
+  t.value = s; t.setAttribute("readonly", ""); t.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+  document.body.append(t); t.select();
+  try { return document.execCommand("copy"); } catch { return false; } finally { t.remove(); }
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest("button[data-copy]");
+  if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const v = b.dataset.copy;
+  copyText(v).then(ok => toast(ok ? "Copié : " + v : "Copie impossible"));
+});
 function micError(msg) { ux({k: "error", tab: uxTab(tab), path: "/api/transcribe", msg}); toast("Dictée : " + msg); }
 const draftEl = k => document.querySelector(`textarea[data-draft="${CSS.escape(k)}"]`);
 async function dictate(k) {
