@@ -3094,7 +3094,7 @@ function convPanel(subj, o = {}) {
   const row = c => `<div class="sig conv ${c.id === id ? "on" : ""}" onclick="pickConv('${esc(subj)}', '${esc(c.id)}')"><span>${dayhm(c.started)} · ${esc(c.title || "…")}</span>
         <b class="muted">${c.summary ? "📄 " : ""}${c.count} msg${c.context_pct != null ? ` · ${c.context_pct} %` : ""}</b></div>`;
   const sel = (name, cur, opts) => `<select onchange="setConv(${q(id)}, {${name}: this.value})">${opts.map(([v, l]) => `<option value="${esc(v)}" ${v === (cur || "") ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
-  return `<div class="convh"><span class="small">${t ? `<b>${esc(o.title || t.title || "Conversation")}</b> <span class="muted">· depuis ${dayhm(t.started)}</span>`
+  return `<div class="convh"><span class="small">${o.back ? `<button class="chip" style="border:0" onclick="${o.back}">← Conversations</button> ` : ""}${t ? `<b>${esc(o.title || t.title || "Conversation")}</b> <span class="muted">· depuis ${dayhm(t.started)}</span>`
         : `<b>Nouvelle conversation</b> <span class="muted">· ${esc(nameOf(agent))} repart de zéro</span>`}</span>
       <span class="chips">${committee ? "" : `<button class="chip" style="border:0" title="Modèle et effort de la prochaine réponse : cliquer pour changer" onclick="opened['cfg-${esc(id)}']=!opened['cfg-${esc(id)}'];render()">🤖 ${esc(model)}${effort ? " · " + esc(effort) : ""} ⚙</button>`}
         <button class="chip" style="border:0" title="Voix de « écouter » : cliquer pour entendre les trois et choisir" onclick="opened.tts=!opened.tts;render()">🔊 ${esc(ttsName(ttsVoice()))}</button>
@@ -3111,7 +3111,7 @@ function convPanel(subj, o = {}) {
         <button class="small" onclick="setConv(${q(id)}, {archived: ${!t.archived}})">${t.archived ? "Désarchiver" : "🗄 Archiver"}</button>
         <button class="small danger" onclick="deleteConv(${q(subj)}, ${q(id)}, ${t.count})">🗑 Supprimer</button></span>` : ""}</div>` : ""}
     ${opened.tts ? ttsPanel() : ""}
-    ${list.length > 1 || (list.length && !t) || arch.length ? `<details class="convlist" data-open="convs-${esc(subj)}" ${opened["convs-" + subj] ? "open" : ""}><summary class="small muted">Historique · ${list.length} conversation${list.length > 1 ? "s" : ""}${arch.length ? ` · ${arch.length} archivée${arch.length > 1 ? "s" : ""}` : ""}</summary>
+    ${!o.back && (list.length > 1 || (list.length && !t) || arch.length) ? `<details class="convlist" data-open="convs-${esc(subj)}" ${opened["convs-" + subj] ? "open" : ""}><summary class="small muted">Historique · ${list.length} conversation${list.length > 1 ? "s" : ""}${arch.length ? ` · ${arch.length} archivée${arch.length > 1 ? "s" : ""}` : ""}</summary>
       ${list.map(row).join("")}${arch.length ? `<div class="small muted" style="margin-top:.4rem">Archivées</div>${arch.map(row).join("")}` : ""}</details>` : ""}
     ${t && t.archived ? `<div class="banner small" style="margin:.5rem 1rem 0">Archivée le ${dayhm(t.archived)}. Y écrire la désarchive.</div>`
       : t && t.archive_after_summary ? `<div class="banner small" style="margin:.5rem 1rem 0">Résumé demandé : la conversation sera archivée une fois le résumé écrit.</div>` : ""}
@@ -3664,6 +3664,7 @@ function renderDeptPage(arg) {
     || id === "governor" && (s.role === "governor" || !(s.scope || {}).dept));
   const committees = (S.thread_index || []).filter(t => t.id.startsWith("committee-") &&
       (t.departments === "all" || (t.departments || "").split(",").includes(id))).map(t => t.id);
+  const empty = id === "governor" ? "Pas encore de message." : `Demande-lui ce qui compte pour ${d.name} cette semaine, ou pousse une question précise.`;
   return nav + `<p class="small"><a href="#departments">← Départements</a></p>
     <div class="deptpage">
       <div>
@@ -3692,9 +3693,25 @@ function renderDeptPage(arg) {
           ${sess.map(x => `<div class="sig"><span>${dayhm(x.started_at)} · ${esc(x.status)} ${x.thread ? "" : `<span class="chip">ops</span>`} ${x.result ? `<span class="muted small">${esc(x.result.slice(0, 90))}</span>` : ""}${x.status === "running" ? "" : " " + msgToggle(x)}</span><b>${usd(x.cost_usd)}</b></div>
             ${opened["msg-" + x.id] && !x.thread && x.status !== "running" ? sessionMsg(x) : ""}`).join("") || `<div class="empty">Aucune pour l'instant.</div>`}</section>
       </div>
-      <section class="panel convo">${convPanel("dept-" + id, {placeholder: `Écris à ${d.name}… (Ctrl+Entrée)`,
-        empty: id === "governor" ? "Pas encore de message." : `Demande-lui ce qui compte pour ${d.name} cette semaine, ou pousse une question précise.`})}</section>
+      <section class="panel convo">${opened["dc-" + id] ? convPanel("dept-" + id, {placeholder: `Écris à ${d.name}… (Ctrl+Entrée)`, back: `opened['dc-${esc(id)}']=false;render()`, empty})
+        : deptConvList(id, empty)}</section>
     </div>`;
+}
+// A department page's right column (proposal 2026-10-04-d51): its conversations folded in a list,
+// one opened on click (opened['dc-<id>'], page memory: a reload comes back to the list), so none is
+// shown, nor marked seen (render: .chat[data-conv^='dept-']), unless he picks it.
+const WORK_STAGE1 = {dropped: "déposée", framed: "cadrée", building: "en cours", delivered: "livrée", closed: "fermée"};
+function deptConvList(id, empty) {
+  const subj = "dept-" + id, list = liveConvs(subj), arch = convsOf(subj).filter(c => c.archived), seen = convSeen();
+  const work = Object.fromEntries((S.dept_work || []).filter(w => w.dept === id).map(w => [w.id, w]));
+  const row = c => { const w = work[c.id], unseen = c.answered && t(c.last) > t(seen[c.id] || seen["*"]);
+    return `<div class="sig conv" role="button" tabindex="0" onclick="convCur['${esc(subj)}']='${esc(c.id)}';opened['dc-${esc(id)}']=true;render()" onkeydown="if(event.key==='Enter')this.click()">
+      <span>${dayhm(c.started)} · ${esc(c.title || "…")}</span>
+      <b class="muted">${c.running ? `<span class="chip acc"><span class="dot live"></span>répond</span> ` : ""}${w ? `<span class="chip" title="Travaux : étape de sa carte">${esc(WORK_STAGE1[w.stage] || w.stage)}</span> ` : ""}${c.count} msg${unseen ? `<span class="answered" title="réponse non vue" aria-label="réponse non vue">✓</span>` : ""}</b></div>`; };
+  return `<div class="convh"><span class="small"><b>Conversations</b>${list.length ? ` <span class="muted">· ${list.length}</span>` : ""}</span>
+      <span class="chips"><button class="small" onclick="newConv('${esc(subj)}');opened['dc-${esc(id)}']=true;render()">＋ Nouvelle conversation</button></span></div>
+    <div class="convlist" style="border-bottom:0">${list.map(row).join("") || `<div class="empty">${esc(empty)}</div>`}
+      ${arch.length ? `<details data-open="dca-${esc(id)}" ${opened["dca-" + id] ? "open" : ""} style="margin-top:.4rem"><summary class="small muted">Archivées · ${arch.length}</summary>${arch.map(row).join("")}</details>` : ""}</div>`;
 }
 
 // « Courrier »: the mail an agent received, waiting or handled (the governor's
