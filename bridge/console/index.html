@@ -984,7 +984,7 @@ function renderBar() {
   morph(document.getElementById("bar"), `<span class="brandwrap" onfocusout="navBlur(event)">
       <button class="brand" aria-expanded="${navOpen}" ${navOpen ? 'aria-controls="navmenu"' : ""} aria-label="Menu de navigation" onclick="navToggle()"
         onkeydown="if(event.key==='ArrowDown'){event.preventDefault();navToggle(true)}"
-        title="Toute la navigation${dec.title ? " · " + esc(dec.title) : ""}"><img src="/logo.png" alt="" onerror="this.remove()"><span class="bn">Guildery</span>${dec.html}${ico("chev", "chev")}</button>
+        title="Toute la navigation${dec.title ? " · " + esc(dec.title) : ""}"><img src="/departments/governor.png" alt="" onerror="this.remove()"><span class="bn">Guildery</span>${dec.html}${ico("chev", "chev")}</button>
       ${navOpen ? navMenu(c, at) : ""}</span>
     <span class="cluster">
       ${consoleStale() ? `<button class="bnew" onclick="reloadConsole()" title="La console a changé sur le serveur (${esc(S.console_rev)}, chargée : ${esc(pageRev.rev)}) : recharger la page"><span class="hide-m">Nouvelle version · </span>Recharger</button>` : ""}
@@ -3090,7 +3090,7 @@ function routineToggle(id, enabled) {
 
 // ------------------------------------------------------------- clickable cards
 
-const emblem = (id, cls = "") => `<img class="emb ${cls}" src="${id === "governor" ? "/logo.png" : id === "director" ? "/director.png" : `/departments/${esc(id)}.png`}" alt="" onerror="this.remove()">`;
+const emblem = (id, cls = "") => `<img class="emb ${cls}" src="/departments/${esc(id)}.png" alt="" onerror="this.remove()">`;
 function findPR(n) { for (const r of S.releases || []) { const p = r.prs.find(x => x.number === n); if (p) return [p, r]; } return [null, null]; }
 function findIssue(n) { for (const r of S.releases || []) { const i = r.issues.find(x => x.number === n); if (i) return [i, r]; } return [null, null]; }
 // A click on a card opens its detail + private thread, unless it hit a control.
@@ -3747,7 +3747,7 @@ function renderDeptGraph() {
     const tip = es.map(e => `${nameOf(e.from)} → ${nameOf(e.to)} : ${what(e)}`).join("\n");
     return `<g class="pair"><title>${esc(tip)}</title><path class="e ${k}" ${d} stroke-width="${(1.2 + 6 * Math.sqrt(tot(es) / max)).toFixed(1)}"/><path class="hit" ${d}/></g>`; }).join("");
   const cls = n => !n.sent && !n.received ? "iso" : !n.sent ? "rcv" : "";
-  const src = id => id === "governor" ? "/logo.png" : `/departments/${encodeURIComponent(id)}.png`;
+  const src = id => `/departments/${encodeURIComponent(id)}.png`;
   const label = (n, p) => { if (n.id === "governor") return `<text x="${p.x + r + 6}" y="${p.y + 4}">${esc(nameOf(n.id))}</text>`;
     const c = Math.cos(p.a), s = Math.sin(p.a), x = p.x + (r + 8) * c, y = p.y + (r + 8) * s + (s > .3 ? 10 : s < -.3 ? -3 : 4);
     return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${c > .3 ? "start" : c < -.3 ? "end" : "middle"}">${esc(nameOf(n.id))}</text>`; };

@@ -4526,7 +4526,7 @@ def remote_act(path: str, d: dict, src: str) -> dict:
 PUSH = HOME / "bin/push"
 MANIFEST = json.dumps({"name": "Guildery", "short_name": "Guildery", "start_url": "/", "scope": "/",
                        "display": "standalone", "icons": [{"src": "/logo.png", "sizes": "512x512", "type": "image/png"}]})
-PUBLIC_PATHS = ("/logo.png", "/favicon.ico", "/director.png", "/manifest.webmanifest", "/sw.js")
+PUBLIC_PATHS = ("/logo.png", "/favicon.ico", "/manifest.webmanifest", "/sw.js")
 
 
 def push_cmd(*args: str, data: str = "") -> dict | str:
@@ -4671,8 +4671,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.send(200, f.read_bytes(), "image/png", [("Cache-Control", "max-age=3600")])
             else:
                 self.send(404, b"", "text/plain")
-        elif url.path in ("/logo.png", "/favicon.ico", "/director.png"):
-            logo = HOME / "bridge/console" / ("director.png" if url.path == "/director.png" else "logo.png")
+        elif url.path in ("/logo.png", "/favicon.ico"):
+            logo = HOME / "bridge/console/logo.png"
             if logo.is_file():
                 self.send(200, logo.read_bytes(), "image/png", [("Cache-Control", "max-age=3600")])
             else:
