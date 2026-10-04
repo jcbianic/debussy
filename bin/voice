@@ -9,6 +9,14 @@ on the host's GPU, read-aloud with Piper, on the GPU by default.
                                   three French voices (VOICES) once
   voice transcribe [--json] FILE  the French text of an audio file on stdout, offline
                                   (--json: {"text", "audio_s", "secs"}: bin/console)
+  voice serve                     a resident worker for bin/console (proposal 2026-10-04-d6):
+                                  Whisper loaded once, then one JSON request per stdin line
+                                  {"path", "from_s", "final"}, one JSON answer per stdout line
+                                  {"segments": [{"start", "end", "text"}], "audio_s", "secs"}
+                                  or {"error", "code"}; first line {"ready": true, "load_s"};
+                                  partial (final false) = beam 1 on the audio after from_s,
+                                  final = beam 5 on the whole recording; exits on stdin's end
+                                  or after IDLE_S without a request (its VRAM given back)
   voice speak [--voice V] [--device cuda|cpu] [--format wav|opus] [--stats]
                                   the text on stdin read aloud on stdout, sentence by
                                   sentence as each is ready: wav (16-bit mono PCM, sizes
@@ -20,12 +28,15 @@ Everything under VOICE_DIR (default runtime/voice, on FastData): venv, uv, pip
 and Hugging Face caches, the voices (piper/), temp files; nothing under ~ or /.
 transcribe exits 0 (text), 2 not set up, 3 GPU missing or taken (another
 process holds more than 8 GB), 4 audio longer than 3 min, 1 anything else
-(unreadable audio…). speak exits 0 (audio), 2 not set up, 1 anything else; it
+(unreadable audio…); serve exits 2 or 3 the same way before its ready line, then
+answers a request's failure with the same codes instead of exiting. speak exits
+0 (audio), 2 not set up, 1 anything else; it
 falls back to the CPU, saying so on stderr, when CUDA fails or the GPU is taken
 (same 8 GB rule). One French line on stderr, never the audio or the text.
 """
 import json
 import os
+import select
 import shutil
 import struct
 import subprocess
@@ -46,6 +57,7 @@ MAX_S = 180              # 3 min (the page stops recording there; 1 s of encoder
 PROMPT = ("Guildery, inklyne, AIOps, gouverneur, Directeur, grill, tick, worktree, builder, board, console, "
           "release, rebase, main, stack, pull request, PR, merge, tokens, HTTPS.")
 SPEAK_USAGE = "usage: voice speak [--voice V] [--device cuda|cpu] [--format wav|opus] [--stats] < texte"
+IDLE_S = 600             # serve: 10 min without a request, it exits and gives the GPU's memory back
 
 
 def env(**extra) -> dict:
@@ -121,34 +133,100 @@ def transcribe(args: list[str]) -> None:
     files = [a for a in args if a != "--json"]
     if len(files) != 1:
         fail(1, "usage: voice transcribe [--json] <fichier>")
+    dictation_ready()
+    in_venv("_run", "1" if "--json" in args else "0", files[0])
+
+
+def dictation_ready() -> None:
+    """Set up, and the GPU free enough (the 8 GB rule): else exit 2 or 3."""
     if not PY.exists() or not any((DIR / "hf/hub").glob(f"models--*{MODEL}")):
         fail(2, f"dictée non installée ({DIR}) : bin/voice setup")
     if why := gpu_refusal():
         fail(3, f"{why} ; la dictée ne tourne pas sur CPU, réessaie plus tard")
-    in_venv("_run", "1" if "--json" in args else "0", files[0])
 
 
-def run(as_json: bool, path: str) -> None:
-    t0 = time.monotonic()
-    from faster_whisper import WhisperModel
+class Failed(Exception):
+    """A transcription's failure: its exit code and its French line."""
+    def __init__(self, code: int, msg: str):
+        super().__init__(msg)
+        self.code = code
+
+
+def load():
+    try:
+        from faster_whisper import WhisperModel
+        return WhisperModel(MODEL, device="cuda", compute_type="float16")
+    except Exception as ex:   # noqa: BLE001
+        raise failure(ex) from None
+
+
+def failure(ex: Exception) -> Failed:
+    msg = str(ex).splitlines()[0][:200] if str(ex) else type(ex).__name__
+    return Failed(3 if any(w in msg for w in ("CUDA", "cuDNN", "cuBLAS", "GPU")) else 1, f"transcription impossible : {msg}")
+
+
+def segments(model, path: str, from_s: float = 0.0, beam: int = 5) -> tuple[list[dict], float]:
+    """The recording's segments after from_s, their times in the whole recording; and its length."""
     from faster_whisper.audio import decode_audio
     try:
         audio = decode_audio(path)   # 16 kHz mono
     except Exception as ex:   # noqa: BLE001  (a type, never the content)
-        fail(1, f"audio illisible ({type(ex).__name__})")
+        raise Failed(1, f"audio illisible ({type(ex).__name__})") from None
     audio_s = round(len(audio) / 16000, 2)
     if audio_s > MAX_S + 1:
-        fail(4, f"enregistrement de {audio_s:.0f} s : 3 min au plus")
+        raise Failed(4, f"enregistrement de {audio_s:.0f} s : 3 min au plus")
+    cut = int(max(0.0, from_s) * 16000)
+    if len(audio) - cut < 1600:   # under 0.1 s left: nothing to hear
+        return [], audio_s
     try:
-        model = WhisperModel(MODEL, device="cuda", compute_type="float16")
         # vad_filter: silence alone came back as « Thank you. » (Whisper's hallucination); trimmed, it gives "".
-        segments, _ = model.transcribe(audio, language="fr", beam_size=5, initial_prompt=PROMPT, vad_filter=True)
-        text = " ".join(s.text.strip() for s in segments).strip()
+        segs, _ = model.transcribe(audio[cut:], language="fr", beam_size=beam, initial_prompt=PROMPT, vad_filter=True)
+        off = cut / 16000
+        return [{"start": round(s.start + off, 2), "end": round(s.end + off, 2), "text": s.text.strip()}
+                for s in segs if s.text.strip()], audio_s
     except Exception as ex:   # noqa: BLE001
-        msg = str(ex).splitlines()[0][:200] if str(ex) else type(ex).__name__
-        fail(3 if any(w in msg for w in ("CUDA", "cuDNN", "cuBLAS", "GPU")) else 1, f"transcription impossible : {msg}")
+        raise failure(ex) from None
+
+
+def run(as_json: bool, path: str) -> None:
+    t0 = time.monotonic()
+    try:
+        segs, audio_s = segments(load(), path)
+    except Failed as f:
+        fail(f.code, str(f))
+    text = " ".join(s["text"] for s in segs).strip()
     secs = round(time.monotonic() - t0, 2)
     print(json.dumps({"text": text, "audio_s": audio_s, "secs": secs}, ensure_ascii=False) if as_json else text)
+
+
+def serve_run() -> None:
+    """The worker: one answer line per request line, until stdin ends or IDLE_S passes without one."""
+    t0 = time.monotonic()
+    out = os.fdopen(os.dup(1), "w", encoding="utf-8", buffering=1)
+    os.dup2(2, 1)   # a library's stray print goes to stderr, never into the answers
+    try:
+        model = load()
+    except Failed as f:
+        fail(f.code, str(f))
+    out.write(json.dumps({"ready": True, "load_s": round(time.monotonic() - t0, 2)}) + "\n")
+    while True:
+        if not select.select([sys.stdin], [], [], IDLE_S)[0]:
+            return   # idle
+        line = sys.stdin.readline()
+        if not line:
+            return   # bin/console is gone
+        t1 = time.monotonic()
+        try:
+            req = json.loads(line)
+            final = bool(req.get("final"))
+            segs, audio_s = segments(model, str(req["path"]), 0.0 if final else float(req.get("from_s") or 0),
+                                     5 if final else 1)
+            res = {"segments": segs, "audio_s": audio_s, "secs": round(time.monotonic() - t1, 2)}
+        except Failed as f:
+            res = {"error": str(f), "code": f.code}
+        except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
+            res = {"error": "requête illisible", "code": 1}
+        out.write(json.dumps(res, ensure_ascii=False) + "\n")
 
 
 def speak(args: list[str]) -> None:
@@ -273,9 +351,15 @@ if __name__ == "__main__":
         transcribe(rest)
     elif cmd == "_run" and len(rest) == 2:
         run(rest[0] == "1", rest[1])
+    elif cmd == "serve" and not rest:
+        dictation_ready()
+        in_venv("_serve")
+    elif cmd == "_serve":
+        serve_run()
     elif cmd == "speak":
         speak(rest)
     elif cmd == "_speak" and len(rest) == 4:
         speak_run(rest[0], rest[1], rest[2], rest[3] == "1")
     else:
-        fail(1, "usage: voice setup | voice transcribe [--json] <fichier> | " + SPEAK_USAGE.removeprefix("usage: "))
+        fail(1, "usage: voice setup | voice transcribe [--json] <fichier> | voice serve | "
+             + SPEAK_USAGE.removeprefix("usage: "))

@@ -349,7 +349,8 @@ h2.sec{font:600 17px/1.25 var(--serif);margin:0 0 12px;display:flex;align-items:
 .dict{display:block;position:relative;min-width:0}.composer .dict{flex:1 1 200px}.dict textarea{padding-right:46px}.composer .dict textarea{width:100%}
 .dict .mic{position:absolute;right:6px;bottom:8px;min-height:30px;padding:3px 8px;border:0;border-radius:999px;background:none;font-size:15px;line-height:1;white-space:nowrap}
 .dict .mic:hover{background:var(--sunken)}.dict .mic.rec{background:var(--bad);color:var(--on-bad);animation:pulse 1.6s ease-in-out infinite}
-.dict .mic.busy{font-size:12px;color:var(--muted);background:var(--chip);opacity:1}
+.dict .mic.busy{font-size:12px;color:var(--muted);background:var(--chip);opacity:1}.dict .mic.live{font-size:12px}
+.dict textarea[readonly]{background:var(--sunken)}
 .att{display:inline-flex;gap:6px;align-items:center;font-size:12px;padding:3px 10px;border-radius:999px;background:var(--chip);color:var(--ink2);text-decoration:none}
 a.att:hover{text-decoration:none;color:var(--accent)}.att.err{background:var(--bad-soft);color:var(--bad)}
 .att button{border:0;background:none;padding:0 2px;min-height:0;color:inherit;font-size:12px}.att button:hover{background:none;color:var(--ink)}
@@ -2720,59 +2721,111 @@ for (const ev of ["dragover", "dragleave", "drop"]) document.addEventListener(ev
 // has no microphone). Click = record, click again = stop (3 min at most);
 // bin/console /api/transcribe returns the text (Whisper on the host's GPU), put
 // in the draft at the caret, never sent on its own. One recording at a time.
+// Live (proposal 2026-10-04-d6): every MIC_LIVE_MS, when no pass is in flight,
+// the recording so far goes to /api/transcribe?partial=1&from=<s>, a quick pass
+// after the end of the last validated segment. Every segment but the last is
+// validated (Whisper's VAD cuts at pauses), the last stays provisional; the
+// draft shows both, read-only, « en direct… ■ » on the button, until « stop »,
+// whose full pass replaces them. A failed pass (an unreadable partial
+// recording, no worker) ends the live mode: the draft as it was, and the text at
+// « stop » as before.
 const MIC = !!(window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
-const MIC_MAX_MS = 180000, MIC_MAX_BYTES = 4 * 1024 * 1024;
-let dict = null;   // {k, rec, busy}: the recording under way, then its transcription
+const MIC_MAX_MS = 180000, MIC_MAX_BYTES = 4 * 1024 * 1024, MIC_LIVE_MS = 1500;
+let dict = null;   // {k, rec, busy, live, base, at, done, from, tmp, pass}: the recording under way, then its transcription
 function micWrap(t) {   // in a rendered template, before the patch
   const w = document.createElement("span"), b = document.createElement("button"), k = t.dataset.draft;
-  const on = dict && dict.k === k, busy = on && dict.busy;
+  const on = dict && dict.k === k, busy = on && dict.busy, live = on && dict.live && !!dict.rec;
   w.className = "dict"; t.replaceWith(w); w.append(t, b);
-  b.type = "button"; b.dataset.mic = k; b.className = "mic" + (busy ? " busy" : on ? " rec" : "");
-  b.title = busy ? "Transcription en cours" : on ? "Arrêter et transcrire" : "Dicter : le texte arrive dans le brouillon, à relire";
+  if (live) t.setAttribute("readonly", "");   // the live text is the dictation's until « stop »
+  b.type = "button"; b.dataset.mic = k; b.className = "mic" + (busy ? " busy" : on ? " rec" + (live ? " live" : "") : "");
+  b.title = busy ? "Transcription en cours" : on ? (live ? "En direct : arrêter et finaliser" : "Arrêter et transcrire") : "Dicter : le texte arrive dans le brouillon, à relire";
   b.setAttribute("aria-label", b.title);
   b.disabled = !!dict && (!on || busy);
-  b.textContent = busy ? "transcription…" : on ? "■" : "🎙";
+  b.textContent = busy ? "transcription…" : on ? (live ? "en direct… ■" : "■") : "🎙";
 }
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("button[data-mic]"); if (b) dictate(b.dataset.mic); });
 function micError(msg) { ux({k: "error", tab: uxTab(tab), path: "/api/transcribe", msg}); toast("Dictée : " + msg); }
+const draftEl = k => document.querySelector(`textarea[data-draft="${CSS.escape(k)}"]`);
 async function dictate(k) {
   if (dict) { if (dict.k === k && !dict.busy && dict.rec && dict.rec.state === "recording") dict.rec.stop(); return; }
   let stream;
-  dict = {k, busy: false};   // no second recording while the permission prompt is open
+  const d = dict = {k, busy: false, live: true, done: [], from: 0, tmp: "", pass: null};   // no second recording while the permission prompt is open
   try { stream = await navigator.mediaDevices.getUserMedia({audio: true}); }
   catch (e) { dict = null; render(); micError(e.name === "NotAllowedError" ? "micro refusé par le navigateur" : "pas de micro (" + e.name + ")"); return; }
   const type = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "";
   const rec = new MediaRecorder(stream, type ? {mimeType: type} : {}), parts = [];
+  const btype = () => (rec.mimeType || "audio/webm").split(";")[0];
   const timer = setTimeout(() => rec.state === "recording" && rec.stop(), MIC_MAX_MS);
-  dict.rec = rec;
+  const tick = setInterval(() => {
+    if (d.live && !d.pass && parts.length && rec.state === "recording") d.pass = dictPass(d, new Blob(parts, {type: btype()})).finally(() => { d.pass = null; });
+  }, MIC_LIVE_MS);
+  const v = drafts[k] ?? "", el = draftEl(k);
+  d.rec = rec; d.base = v; d.at = el && el.value === v ? [el.selectionStart, el.selectionEnd] : [v.length, v.length];
   rec.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
   rec.onstop = async () => {
-    clearTimeout(timer); stream.getTracks().forEach(t => t.stop());
-    dict.busy = true; render();
+    clearTimeout(timer); clearInterval(tick); stream.getTracks().forEach(t => t.stop());
+    d.busy = true; render();
+    await d.pass;   // one transcription at a time: the final one would be refused (429)
     try {
-      const blob = new Blob(parts.splice(0), {type: (rec.mimeType || "audio/webm").split(";")[0]});
+      const blob = new Blob(parts.splice(0), {type: btype()});
       if (blob.size > MIC_MAX_BYTES) throw new Error("enregistrement trop gros (4 Mo au plus)");
       const r = await fetch("/api/transcribe", {method: "POST", headers: {"Content-Type": blob.type, "X-Guildery": "1"}, body: blob});
       if (r.status === 401) { location.reload(); return; }
       const j = await r.json().catch(() => ({}));
       if (r.status === 403 && j.remote) { location.reload(); return; }
       if (!r.ok) throw new Error(j.error || r.statusText);
-      dictInsert(k, j.text || "");
-    } catch (e) { micError(e.message); }
+      if (d.live) dictFinal(d, j.text || ""); else dictInsert(k, j.text || "");
+    } catch (e) { micError(e.message + (d.live && (d.done.length || d.tmp) ? " (le texte en direct reste dans le brouillon)" : "")); }
     finally { dict = null; render(); }
   };
-  rec.start();
+  rec.start(1000);   // a piece every second: the recording so far can be sent while it goes on
   render();
 }
-function dictInsert(k, text) {   // at the caret (or the end), spaced from its neighbours
+async function dictPass(d, blob) {   // one partial pass; never throws
+  if (blob.size > MIC_MAX_BYTES) return dictLiveOff(d, "enregistrement trop gros");
+  try {
+    const r = await fetch(`/api/transcribe?partial=1&from=${d.from}`, {method: "POST", headers: {"Content-Type": blob.type, "X-Guildery": "1"}, body: blob});
+    if (r.status === 429) return;   // the GPU is busy with another transcription: the next tick
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !Array.isArray(j.segments)) throw new Error(j.error || r.statusText);
+    if (!d.live) return;
+    const segs = j.segments, last = segs.pop();
+    if (segs.length) { d.done.push(...segs.map(s => s.text)); d.from = segs[segs.length - 1].end; }
+    d.tmp = last ? last.text : "";
+    const [v] = dictCompose(d.base, d.at, [...d.done, d.tmp].filter(Boolean).join(" "));
+    drafts[d.k] = v;
+    const el = draftEl(d.k);
+    if (el) { el.value = v; fit(el); }
+  } catch (e) { dictLiveOff(d, e.message); }
+}
+function dictLiveOff(d, why) {   // back to the plain dictation: the draft as it was, editable, the text at « stop »
+  if (!d.live) return;
+  d.live = false; drafts[d.k] = d.base;
+  toast(`Dictée : pas de texte en direct (${why}) ; il arrivera à « stop ».`);
+  render();
+}
+function dictFinal(d, text) {   // the full pass replaces the live text; nothing heard: the draft as it was
+  text = text.trim();
+  if (!text) toast("Dictée : rien entendu.");
+  const [v, caret] = text ? dictCompose(d.base, d.at, text) : [d.base, d.at[1]];
+  dictPut(d.k, v, caret);
+}
+function dictCompose(v, at, text) {   // v with text at `at`, spaced from its neighbours: [value, caret after text]
+  const pre = v.slice(0, at[0]), post = v.slice(at[1]);
+  const ins = text ? (pre && !/\s$/.test(pre) ? " " : "") + text + (post && !/^\s/.test(post) ? " " : "") : "";
+  return [pre + ins + post, pre.length + ins.length];
+}
+function dictPut(k, v, caret) {
+  drafts[k] = v;
+  const el = draftEl(k);
+  if (el) { el.value = v; el.focus(); el.setSelectionRange(caret, caret); }
+}
+function dictInsert(k, text) {   // at the caret (or the end)
   text = text.trim();
   if (!text) { toast("Dictée : rien entendu."); return; }
-  const v = drafts[k] ?? "", el = document.querySelector(`textarea[data-draft="${CSS.escape(k)}"]`);
-  const at = el && el.value === v ? [el.selectionStart, el.selectionEnd] : [v.length, v.length];
-  const pre = v.slice(0, at[0]), post = v.slice(at[1]);
-  const ins = (pre && !/\s$/.test(pre) ? " " : "") + text + (post && !/^\s/.test(post) ? " " : "");
-  drafts[k] = pre + ins + post;
-  if (el) { el.value = drafts[k]; el.focus(); el.setSelectionRange(pre.length + ins.length, pre.length + ins.length); }
+  const v = drafts[k] ?? "", el = draftEl(k);
+  const [nv, caret] = dictCompose(v, el && el.value === v ? [el.selectionStart, el.selectionEnd] : [v.length, v.length], text);
+  dictPut(k, nv, caret);
 }
 // Read-aloud (proposal 2026-10-03-d53): « écouter » on the Guildery's messages
 // in the conversations. POST /api/speak {thread, message, voice}: the console

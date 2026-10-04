@@ -29,7 +29,7 @@ channel plugin). State lives in
 | `bin/responder` | always-on Claude Code session with the `discord` channel plugin (inbound) |
 | `bin/console` | the Director's management page (see *Console*): `bin/console url` prints the link, `bin/console passwd` sets its login |
 | `bin/tls` | the console's HTTPS (see *Console*): creates the local authority once, signs the server certificate (397 days); `bin/tls renew` signs a new one |
-| `bin/voice` | the console's voice (see *Console*): `bin/voice setup` installs Whisper and the three Piper voices once under `VOICE_DIR`; `bin/voice transcribe <file>` prints the text; `bin/voice speak [--voice V] [--device cuda\|cpu] [--format wav\|opus] < text` writes the audio sentence by sentence |
+| `bin/voice` | the console's voice (see *Console*): `bin/voice setup` installs Whisper and the three Piper voices once under `VOICE_DIR`; `bin/voice transcribe <file>` prints the text; `bin/voice serve` is the console's resident dictation worker (JSON lines on stdin/stdout, no port); `bin/voice speak [--voice V] [--device cuda\|cpu] [--format wav\|opus] < text` writes the audio sentence by sentence |
 | `bin/observe` | the event log (see *Event log*): diffs the file state + release PRs into `memory/log/events/<day>.jsonl`; `observe stats <day> [days]` |
 | `bin/committee` | `bin/committee <file>`: a steering committee convened from the console |
 | `bin/compact` | `compact daily [day]` / `compact weekly [day]`: nightly review and weekly retrospective with improvement proposals |
@@ -267,24 +267,49 @@ the `bin/stack tunnel` command.
 a 🎙 in the corner of every draft textarea (`textarea[data-draft]`). Click =
 record (`MediaRecorder`, `audio/webm;codecs=opus`), click again = stop (3 min
 at most), « transcription… », then the text lands in the draft at the caret,
-to reread and send as usual: it is never sent on its own. **Only in a secure
+to reread and send as usual: it is never sent on its own. **Live** (proposal
+2026-10-04-d6, a trial): while recording (« en direct… ■ », the draft read-only),
+every ~1.5 s with no pass in flight the page posts the recording so far
+(`MediaRecorder.start(1000)`) to `/api/transcribe?partial=1&from=<s>`, `<s>` the
+end of the last validated segment; it gets `{segments: [{start, end, text}],
+audio_s}`, validates every segment but the last (the VAD cuts at pauses) and
+shows validated + provisional text in the draft at the caret; at « stop » the
+final pass replaces it. A partial pass that fails (an unreadable partial
+recording, e.g. Safari's fragmented mp4, or no worker) ends the live mode for
+that dictation: the draft is put back and the text comes at « stop » as before.
+**Only in a secure
 context**: on plain `http://<LAN IP>:8905` the browser offers no microphone and
 the button does not show. To get it: `bin/tls` then
 `systemctl --user restart guildery-console` (once), install the authority on
 each device (`http://<LAN IP>:8905/ca.crt`, steps printed by `bin/tls`), open
 `https://<LAN IP>:8905/`; `http://localhost:8905` on the host is secure too.
 `POST /api/transcribe` (login, remote gate and `X-Guildery` like every POST):
-4 MB and 3 min at most (413), one transcription at a time (429), the audio in
-a 0600 temp file in `/dev/shm` deleted in a `finally`, `bin/voice transcribe`
-with 60 s at most (504), `{text}` back. `bin/voice`: faster-whisper 1.2.1
+4 MB and 3 min at most (413), one transcription at a time, partial passes
+included (429), the audio in a 0600 temp file in `/dev/shm` deleted in a
+`finally`, `{text}` back (no parameter: the contract as before). **The worker:**
+`bin/voice serve`, started by the console at the first dictation, keeps
+large-v3-turbo loaded (~2.3 GiB of VRAM while it lives) and answers one JSON
+line per request on its stdin/stdout (`{path, from_s, final}` →
+`{segments, audio_s, secs}`; no socket, no port): a partial pass is beam 1 on
+the audio after `from_s` (20 s at most), the final one beam 5 on the whole
+recording (60 s at most, the quality of the one-shot process). It runs the same
+8 GB GPU check at its start, exits after 10 min without a request (VRAM given
+back; the next dictation starts another) or when its stdin closes, and the
+console kills it when it stops (SIGTERM → `atexit`). A worker that fails to
+start, dies or times out is killed: the final pass falls back to the one-shot
+`bin/voice transcribe` (60 s at most, 504), partial passes get a 503, and no
+new worker is tried for 60 s. `bin/voice`: faster-whisper 1.2.1
 (`av<16`), large-v3-turbo, float16 on the GPU, French, beam 5, the Guildery's
 jargon as `initial_prompt`, `HF_HUB_OFFLINE=1`; it refuses (503, the reason
 shown) when not set up or when another process holds more than 8 GB of the GPU,
 never falls back to the CPU. Setup, once: `bin/voice setup` (uv; venv, uv/pip/
 Hugging Face caches, models, voices and temp files all under `VOICE_DIR`,
 default `runtime/voice`, a symlink to FastData: ~5.3 GB, nothing under `~` or `/`).
-**Privacy:** no audio and no transcript in any file, log or event; the event
-`voice.transcribe` holds the audio length, the time and the exit code only.
+**Privacy:** no audio and no transcript in any file, log or event; one event
+`voice.transcribe` per dictation, at its final pass, holds the audio length,
+the time, the exit code, `worker` (whether the worker served it), `partials`
+(its partial passes), `partial_p50_s`, `partial_max_s` and `partial_codes`
+(the failed passes by code), never a word of text.
 **Read-aloud** (proposal 2026-10-03-d53): « 🔊 écouter » on each Guildery
 message of a conversation (« ■ stop » while it plays; another « écouter »
 stops the first). While a reading runs, a pill fixed at the bottom of the
