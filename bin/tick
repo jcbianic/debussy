@@ -319,10 +319,44 @@ fi
 #     bin/release-watch wakes the release's Release Manager on a new failure
 #     of its final make ci or of its live stack, else at most hourly if its
 #     state changed (operating/prompts/release-manager.md).
+#     Before them, the release sync (improve 2026-10-04-d38): main's fixes
+#     reach the open releases without waiting for their mise au carré. An open
+#     release (origin's release/<v>, not merged into main by ancestry or by a
+#     merged PR, not archived) that origin/main isn't an ancestor of gets
+#     bridge/straighten/<v>.request with first line `sync`, once per head of
+#     main (runtime/sync/<v>.main, its sha): `straighten scan` turns it into a
+#     sync-<v> session (the branch rebased on main, then its open PRs). Not
+#     while straighten-<v> or sync-<v> runs or a request waits: next tick.
+sync_dir="$RUNTIME/sync"
+sync_releases() {
+  local main ref v req roles merged
+  mkdir -p "$sync_dir" "$GUILDERY_HOME/bridge/straighten"
+  git -C "$INKLYNE_DIR" fetch -q --prune origin main '+refs/heads/release/*:refs/remotes/origin/release/*' || return 1
+  main=$(git -C "$INKLYNE_DIR" rev-parse -q --verify refs/remotes/origin/main) || return 1
+  roles=$("$G" ps | awk 'NR>1 {print $2}')
+  while read -r ref; do
+    v=${ref#refs/remotes/origin/release/}; req="$GUILDERY_HOME/bridge/straighten/$v.request"
+    [[ $v =~ ^[A-Za-z0-9._-]{1,40}$ ]] || continue
+    [ "$(cat "$sync_dir/$v.main" 2>/dev/null)" = "$main" ] && continue
+    git -C "$INKLYNE_DIR" merge-base --is-ancestor "$main" "$ref" && continue   # up to date
+    git -C "$INKLYNE_DIR" merge-base --is-ancestor "$ref" "$main" && continue   # merged
+    [ -e "$GUILDERY_HOME/bridge/archives/$v.release.json" ] && continue
+    grep -qxF -e "straighten-$v" -e "sync-$v" <<<"$roles" && continue
+    [ -e "$req" ] && continue
+    # Squash merges leave no ancestry (bin/stack open_releases): a merged PR to
+    # main settles this head of main; gh unavailable, next tick.
+    merged=$(gh pr list -R "$INKLYNE_REPO" --base main --head "release/$v" --state merged \
+               --json number --jq '.[0].number // empty' 2>/dev/null) || continue
+    if [ -n "$merged" ]; then echo "$main" > "$sync_dir/$v.main"; continue; fi
+    printf 'sync\n' > "$req" && echo "$main" > "$sync_dir/$v.main" && log "sync: release/$v behind main ${main:0:8}, requested"
+  done < <(git -C "$INKLYNE_DIR" for-each-ref --format='%(refname)' refs/remotes/origin/release/)
+  return 0
+}
 if [ -n "$no_build" ]; then log "build off: release-step scans skipped (operating/NO_BUILD)"
 else
   "$here/grill" scan >>"$LOGS/tick.log" 2>&1 || log "grill scan failed rc=$?"
   "$here/release-review" scan >>"$LOGS/tick.log" 2>&1 || log "release-review scan failed rc=$?"
+  ( sync_releases ) || log "sync step failed rc=$?"
   "$here/straighten" scan >>"$LOGS/tick.log" 2>&1 || log "straighten scan failed rc=$?"
   "$here/release-watch" scan >>"$LOGS/tick.log" 2>&1 || log "release-watch scan failed rc=$?"
   "$here/postmortem" scan >>"$LOGS/tick.log" 2>&1 || log "postmortem scan failed rc=$?"

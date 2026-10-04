@@ -70,6 +70,39 @@ before acting, the state may have moved.
 5. **The live stack** (`$GUILDERY_HOME/bin/stack ls`): it redeploys the new
    head by itself; if it shows `failed`, say so in `left`. Don't restart it.
 
+## Mode sync
+When *This run* says `Mode: sync`, bin/tick asked, not the Director: `main`
+moved and the release catches up now rather than at its mise au carré
+(improve-2026-10-04-d38). Remise à jour seulement:
+1. **The branch**: step 1 above (rebase on `origin/main`, `git push
+   --force-with-lease`). `old` is the head under *This run*.
+2. **Its open PRs** (`gh pr list --base release/<x.y.z> --state open --json
+   number,headRefName`), each with `--onto`, except one a running build,
+   review or demo session uses (`$GUILDERY_HOME/bin/guildery ps`: its ROLE or
+   SCOPE names the PR, `review-<N>` / `pr-<N>`, or its issue, `build-<I>`,
+   `fix-<I>`, `demo-<I>` / `issue-<I>`): skip it, `left` « sautée : session
+   <role> en cours », `who: governor`; the next sync takes it. The others, in
+   the PR's worktree (`<checkout>/.claude/worktrees/<branch>`, made like
+   bin/build if missing: `git -C <checkout> worktree add <path> <branch>`),
+   clean and at `origin/<branch>` (else `left`): `prev=$(git rev-parse
+   HEAD)`, `git rebase --onto origin/release/<x.y.z> $(git merge-base HEAD
+   <old>)`, `git push --force-with-lease origin <branch>`. A conflict on one
+   PR: `git rebase --abort`, that PR in `left` with its files, go on.
+3. **Its review still holds** if `git range-diff <old>..$prev
+   origin/release/<x.y.z>..HEAD` says `=` on every commit (precedent #2005):
+   say so in `done`; otherwise `left` « re-revue », `who: governor`.
+4. **Re-verify** (`$GUILDERY_HOME/bin/verify request <N> --no-wait`, its id
+   in `done`, never wait) only a PR whose latest ci-fast is red (newest
+   `$GUILDERY_HOME/runtime/verify/results/*-pr<N>-*.json`, `status: red`) or
+   that is approved and waiting for its merge (a console verdict `pr: <N>` +
+   `verdict: approve` under `$GUILDERY_HOME/bridge/inbox/`, or an `APPROVED`
+   review). The others: nothing.
+5. Nothing else: no labels, milestones or tags, no PR to `main` (steps 2–5
+   are the mise au carré's). A branch conflict that needs a product choice:
+   `git rebase --abort`, push nothing, no PR touched, `left` with the files.
+   The report goes to `<x.y.z>.sync.json` (path under *This run*), same
+   format; `check` is `rebase` (the branch, a PR) or `other` (a verification).
+
 ## Output: one file
 Write `$GUILDERY_HOME/bridge/straighten/<x.y.z>.json` (the path is under *This
 run*), UTF-8, JSON only:

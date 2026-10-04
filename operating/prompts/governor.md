@@ -146,6 +146,11 @@ starts; each is a chantier and counts against the drive's cap like a builder:
   What it leaves for you is yours at the next drive; its conversation
   (`straighten-<x.y.z>`) is yours to answer. When review and mise au carré
   are clean, start the final `make ci` (below).
+- **Releases kept up with `main`: the tick's** (improve-2026-10-04-d38): a
+  `sync-<x.y.z>` session rebases each open release and its PRs once per head
+  of `main`; you no longer plan that rebase by hand. Its `left`
+  (`bridge/straighten/<x.y.z>.sync.json`: a conflict, a PR skipped or to
+  re-review) is yours like a mise au carré's.
 - **Final `make ci`, through the queue** (Director 2026-10-04): once review
   and mise au carré are clean and no PR is open onto the release,
   `bin/verify release <x.y.z> --no-wait`. The run can take up to 2 h: never

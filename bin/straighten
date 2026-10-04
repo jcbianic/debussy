@@ -3,7 +3,8 @@
 2026-10-02): the branch rebased on main, issues and PRs tagged, the PR to main
 ready and up to date.
 
-  straighten scan      each tick: start a straightener the Director asked for
+  straighten scan      each tick: start a straightener the Director asked for,
+                       or a sync bin/tick asked for
   straighten <x.y.z>   start one now
 
 The console's « Mettre au carré » writes bridge/straighten/<x.y.z>.request (his
@@ -12,6 +13,11 @@ session (operating/prompts/straightener.md, role straighten-<x.y.z>, devops)
 runs in its own worktree of the release branch, detached at its head
 (<checkout>/.claude/worktrees/straighten-<x.y.z>), and writes
 bridge/straighten/<x.y.z>.json: what it put in order, what it left and for whom.
+
+A request whose first line is `sync` comes from bin/tick (main moved, improve
+2026-10-04-d38): role sync-<x.y.z>, same worktree and prompt, « remise à jour
+seulement » (straightener.md § Mode sync), report in <x.y.z>.sync.json. One of
+straighten-<x.y.z> and sync-<x.y.z> at a time: the other's request waits.
 """
 import json
 import sys
@@ -27,6 +33,11 @@ C = RS.conf("INKLYNE_REPO", "INKLYNE_DIR")
 def start(version: str) -> str:
     req = RS.STRAIGHTEN / f"{version}.request"
     note = req.read_text().strip() if req.exists() else ""
+    sync = note.partition("\n")[0].strip() == "sync"
+    role = f"{'sync' if sync else 'straighten'}-{version}"
+    busy = {s.get("role") for s in RS.running_records()} & {f"straighten-{version}", f"sync-{version}"}
+    if busy:   # their worktree is shared: the request waits for the next tick
+        raise RuntimeError(f"waits: {', '.join(sorted(busy))} running in its worktree")
     try:
         wt, head = RS.worktree(C["INKLYNE_DIR"], version, f"straighten-{version}")
     except RuntimeError as e:
@@ -34,37 +45,45 @@ def start(version: str) -> str:
         req.unlink(missing_ok=True)
         raise
     msgs = RS.box_messages()
-    try:
-        checks = json.loads((RS.STRAIGHTEN / f"{version}.checks.json").read_text())
-    except (OSError, ValueError):
-        checks = None
-    prev = RS.read_doc(RS.STRAIGHTEN, version, "done")
-    review = RS.read_doc(RS.REVIEWS, version, "findings")
-    ms = RS.milestone(C["INKLYNE_REPO"], version)
+    talk = RS.conversation(msgs, f"straighten-{version}")
     lines = [(HOME / "operating/prompts/straightener.md").read_text(), "\n## This run",
              f"- GUILDERY_HOME: {HOME}",
-             f"- Product repo: {C['INKLYNE_REPO']} (`gh -R {C['INKLYNE_REPO']} …`)",
-             f"- Release: `{version}`, branch `release/{version}`, head `{head}`, "
-             + (f"milestone `{ms}`" if ms else "no milestone found (say so in `left`)"),
-             f"- Your worktree (working directory): {wt}",
-             f"- Write `{RS.STRAIGHTEN}/{version}.json` (absolute: your working directory is the worktree)"]
-    if note:
-        lines += ["\n## What the Director asks\n", note]
-    if checks:
-        lines += ["\n## The console's checks when he asked\n", "```json", json.dumps(checks, ensure_ascii=False, indent=1), "```"]
-    if review:
-        lines += ["\n## The release review (its verdict and findings decide the draft state)\n",
-                  "```json", json.dumps({k: review.get(k) for k in ("round", "verdict", "reviewed", "findings")},
-                                        ensure_ascii=False, indent=1), "```"]
-        talk = RS.conversation(msgs, f"review-{version}")
-        if talk:
-            lines += ["\n## The review's conversation (his triage: an `accept` lifts a blocker)\n", talk]
+             f"- Product repo: {C['INKLYNE_REPO']} (`gh -R {C['INKLYNE_REPO']} …`)"]
+    if sync:
+        prev = RS.read_doc(RS.STRAIGHTEN, f"{version}.sync", "done")
+        lines += ["- Mode: **sync** (remise à jour seulement, § Mode sync): bin/tick asked, `main` moved",
+                  f"- Release: `{version}`, branch `release/{version}`, head `{head}` (your `old`)",
+                  f"- Product checkout: {C['INKLYNE_DIR']} (the PRs' worktrees: `.claude/worktrees/<branch>`)",
+                  f"- Your worktree (working directory): {wt}",
+                  f"- Write `{RS.STRAIGHTEN}/{version}.sync.json` (absolute: your working directory is the worktree)"]
+    else:
+        try:
+            checks = json.loads((RS.STRAIGHTEN / f"{version}.checks.json").read_text())
+        except (OSError, ValueError):
+            checks = None
+        prev = RS.read_doc(RS.STRAIGHTEN, version, "done")
+        review = RS.read_doc(RS.REVIEWS, version, "findings")
+        ms = RS.milestone(C["INKLYNE_REPO"], version)
+        lines += [f"- Release: `{version}`, branch `release/{version}`, head `{head}`, "
+                  + (f"milestone `{ms}`" if ms else "no milestone found (say so in `left`)"),
+                  f"- Your worktree (working directory): {wt}",
+                  f"- Write `{RS.STRAIGHTEN}/{version}.json` (absolute: your working directory is the worktree)"]
+        if note:
+            lines += ["\n## What the Director asks\n", note]
+        if checks:
+            lines += ["\n## The console's checks when he asked\n", "```json", json.dumps(checks, ensure_ascii=False, indent=1), "```"]
+        if review:
+            lines += ["\n## The release review (its verdict and findings decide the draft state)\n",
+                      "```json", json.dumps({k: review.get(k) for k in ("round", "verdict", "reviewed", "findings")},
+                                            ensure_ascii=False, indent=1), "```"]
+            rtalk = RS.conversation(msgs, f"review-{version}")
+            if rtalk:
+                lines += ["\n## The review's conversation (his triage: an `accept` lifts a blocker)\n", rtalk]
     if prev:
         lines += ["\n## Your previous run\n", "```json", json.dumps(prev, ensure_ascii=False, indent=1), "```"]
-    talk = RS.conversation(msgs, f"straighten-{version}")
     if talk:
         lines += ["\n## The mise au carré's conversation (his instructions, the governor's replies)\n", talk]
-    return RS.spawn(RS.STRAIGHTEN, version, f"straighten-{version}", "\n".join(lines) + "\n",
+    return RS.spawn(RS.STRAIGHTEN, version, role, "\n".join(lines) + "\n",
                     ["--item", f"straighten-{version}", "--release", version, "--dept", "devops", "--cwd", str(wt),
                      "--budget", "2"])
 
