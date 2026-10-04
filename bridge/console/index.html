@@ -93,7 +93,7 @@ select{width:auto;padding:4px 8px;min-height:32px}
 input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px;margin:0}
 .chip{display:inline-flex;gap:5px;align-items:center;background:var(--chip);color:var(--ink2);border-radius:999px;padding:2px 10px;
   font-family:var(--font);font-size:12px;font-weight:500;line-height:18px;white-space:nowrap;font-variant-numeric:tabular-nums}
-a.chip:hover{text-decoration:none;filter:brightness(.97)}
+a.chip:hover,button.chip:hover{text-decoration:none;filter:brightness(.97)}button.chip{border:0;min-height:0}
 .chip.ok{background:var(--ok-soft);color:var(--ok)}.chip.warn{background:var(--warn-soft);color:var(--warn)}
 .chip.bad{background:var(--bad-soft);color:var(--bad)}.chip.acc{background:var(--accent-soft);color:var(--accent)}
 .chip.vio{background:var(--violet-soft);color:var(--violet)}
@@ -1483,8 +1483,8 @@ function pipeline(rel, cols, todo) {
   </div>`;
 }
 function relDemos(rel) {
-  const n = demoIndex().filter(d => d.release === rel.version && d.kind !== "md").length;
-  return n ? `<a class="chip acc" href="#demos/release-${esc(rel.version)}">▶ ${n} démo${n > 1 ? "s" : ""}</a>` : "";
+  const n = relMedia(rel.version).length;
+  return n ? `<button type="button" class="chip acc" data-rel="${esc(rel.version)}" title="Voir les démos" onclick="openDemos(relMedia(this.dataset.rel), 'release-' + this.dataset.rel)">▶ ${n} démo${n > 1 ? "s" : ""}</button>` : "";
 }
 function toggleRel(b) { collapsed[b] = !(collapsed[b] ?? false); store("collapsed", collapsed); render(); }
 function sendRelease(v) {
@@ -2379,9 +2379,12 @@ const demoKinds = {video: "vidéos", image: "captures", md: "notes"};
 const demoView = Object.assign({by: "ticket", release: "", kind: "", ticket: ""}, store("demoView") || {});
 function setDemoView(k, v) { demoView[k] = v; store("demoView", demoView); render(); }
 const verCmp = (a, b) => (b || "").localeCompare(a || "", undefined, {numeric: true});
+// A ticket's or a release's media (notes aside), for its chip: they open in the gallery, over the view.
+const prMedia = n => demosOf(n).filter(d => d.kind !== "md").map(d => d.path);
+const relMedia = v => demoIndex().filter(d => d.release === v && d.kind !== "md").map(d => d.path);
 function demoChip(n, label) {
-  const k = demosOf(n).filter(d => d.kind !== "md").length;
-  return k ? `<a class="chip acc" href="#demos/pr-${n}" title="Voir les démos">▶ ${k} ${label || "démo" + (k > 1 ? "s" : "")}</a>` : "";
+  const k = prMedia(n).length;
+  return k ? `<button type="button" class="chip acc" title="Voir les démos" onclick="openDemos(prMedia(${n}), 'pr-${n}')">▶ ${k} ${label || "démo" + (k > 1 ? "s" : "")}</button>` : "";
 }
 // A demo in a list is a thumbnail: a click opens it in the gallery.
 const demoThumb = d => d.kind === "video"
@@ -2472,11 +2475,16 @@ function renderDemos(arg) {
 // ticket's in a card's drawer), in their order. ←/→ or the strip switch the
 // active pane; « Côte à côte » shows A beside B, « Superposer » wipes B over A
 // (two captures: before/after, light/dark).
-let gal = null, galSeen = "";   // gal: {paths, a, b, on: "a"|"b", mode: "one"|"two"|"wipe", full, x}
+let gal = null, galSeen = "";   // gal: {paths, a, b, on: "a"|"b", mode: "one"|"two"|"wipe", full, x, all}
 function openGallery(el) {
   const scope = el.closest(".detail, .demoview") || document;
   const paths = [...new Set([...scope.querySelectorAll("[data-demo]")].map(e => e.dataset.demo))];
   gal = {paths, a: el.dataset.demo, b: null, on: "a", mode: "one", full: false, x: 50};
+  render();
+}
+// From a chip: tab, thread, hash and scroll stay; `all` (pr-N, release-X) is the Démos tab's address for the same set.
+function openDemos(paths, all) {
+  gal = {paths, a: paths[0], b: null, on: "a", mode: "one", full: false, x: 50, all};
   render();
 }
 function galItems() {
@@ -2560,7 +2568,7 @@ function renderGallery() {
       ${shown.some(d => d.kind === "image") ? `<span class="seg"><button class="small ${gal.full ? "" : "sel"}" onclick="gal.full=false;render()" title="l'image entière à l'écran">Ajuster</button><button class="small ${gal.full ? "sel" : ""}" onclick="gal.full=true;render()" title="taille réelle, défilement synchronisé">100 %</button></span>` : ""}
       ${two ? `<button class="small" onclick="galSwap()" title="échanger A et B">⇄ A/B</button>` : ""}
       ${two && A.kind === "video" && B.kind === "video" ? `<button class="small" onclick="galPlayBoth()">▶ A et B depuis 0</button>` : ""}
-      <span class="spacer"></span>
+      <span class="spacer"></span>${gal.all ? `<a class="small" href="#demos/${esc(gal.all)}">tout voir dans Démos →</a>` : ""}
       <span class="small muted hide-m">${two ? "vignette : panneau actif · Maj+clic : l'autre · " : ""}← → · Échap</span>
       <span class="small muted">${items.findIndex(d => d.path === cur) + 1} / ${items.length}</span>
       <button class="small" onclick="galClose()" title="fermer (Échap)">✕</button></div>`;
