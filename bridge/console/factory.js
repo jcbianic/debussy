@@ -1,7 +1,8 @@
 // Usine (factory) tab: what runs, what waits, and why nothing else moves.
 // Loaded before the page script; uses its globals (S, esc, md, dur, ago, hm,
 // dayhm, usd, opened, drafts, busy, send, prStage, sessionsFor, sessionsOn, prKeys, hostOf, itemNum, findPR, findIssue,
-// deptOf, emblem, subjectOf, REL_STEPS, reviewBlockers, straightRun, openThread, render, subNav) at call time only.
+// deptOf, emblem, subjectOf, REL_STEPS, reviewBlockers, reviewRun, straightRun, isLot, relLabel, openThread, render, subNav)
+// at call time only.
 "use strict";
 
 const WHO = {director: ["Directeur", "warn"], governor: ["gouverneur", "acc"], builder: ["builder", ""], reviewer: ["relecteur", ""],
@@ -9,6 +10,9 @@ const WHO = {director: ["Directeur", "warn"], governor: ["gouverneur", "acc"], b
 // The Guildery working on itself (Auto-amélioration): applying an improvement,
 // AIOps framing one in its card, the nightly review and the weekly retro.
 const selfWork = h => /^(improve|compact)-/.test(h.role || "") || ((h.scope || {}).items || []).some(k => k.startsWith("proposal-"));
+// A chantier of an auto lot (bin/build --release auto/<date>, norms/L5-quality.md § « Branches auto/<date> »).
+const autoWork = h => /^auto\//.test(String((h.scope || {}).release || ""));
+const AUTO_CHIP = `<span class="chip vio" title="chantier auto : tests seulement, sur une branche auto/&lt;date&gt; que tu merges dans main au reset">auto</span>`;
 const TICK = {paused: ["En pause", "bad"], "hard-stop": ["Quota de la semaine atteint", "bad"], hold: ["Fenêtre de 5 h pleine", "bad"],
   idle: ["Rien à faire pour le gouverneur", ""], busy: ["Gouverneur déjà au travail", "acc"], wake: ["Gouverneur réveillé", "ok"]};
 const transcripts = {}, trAt = {}, told = {};   // told: record id → what became of the Director's last message
@@ -18,7 +22,7 @@ const whoChip = w => { const [l, c] = WHO[w] || [w, ""]; return `<span class="ch
 // Where one open PR is stuck, and who has to act. Same stages as the release
 // board (prStage), plus what the board doesn't show: conflicts, red CI, and
 // the Director's feedback or verdict still in the governor's queue.
-function prBlock(pr) {
+function prBlock(pr, lot = false) {
   const [stage, why] = prStage(pr);
   const runs = sessionsFor(prKeys(pr), pr);
   if (runs.length) return {who: "guildery", why};
@@ -31,6 +35,7 @@ function prBlock(pr) {
   if (pr.draft) return {who: "governor", why: "brouillon, aucun builder en cours"};
   if (stage === "review") return {who: "governor", why: why + " : revue à lancer"};
   if (stage === "fixes") return {who: "governor", why: why + ", aucun builder en cours"};
+  if (lot) return {who: "governor", why: why + " : bin/auto-merge la fusionne si chaque règle tient"};
   return {who: "director", why: why + " : à toi de merger ou de commenter"};
 }
 
@@ -50,6 +55,21 @@ function releaseBlocks(rel) {
       : {item: rel.version, who: "director", why: rel.to_main ? `tout est en ordre : merger la release (#${rel.to_main.number})` : "tout est intégré : la PR vers main manque"});
   }
   open.forEach(p => out.push({item: "#" + p.number, url: p.url, title: p.title, ...prBlock(p)}));
+  return out;
+}
+
+// An auto lot (kind auto): its open PRs (bin/auto-merge merges them, never
+// him), then what stands between the lot and his merge into main.
+function lotBlocks(rel) {
+  const out = [], open = rel.prs.filter(p => p.state === "OPEN"), item = relLabel(rel);
+  const R = rel.review || {}, Sh = rel.ship || {}, n = reviewBlockers(rel), busyR = reviewRun(rel.version) || R.requested != null;
+  if (!open.length) out.push(!rel.to_main ? {item, who: "governor", why: `PR ${rel.branch} → main à ouvrir le ${rel.date}, le lot rebasé sur main`}
+    : n ? {item, who: "director", why: `l'audit garde ${n} bloquant${n > 1 ? "s" : ""} : à trancher (onglet Revue)`}
+    : busyR ? {item, who: "guildery", why: "audit du lot en cours"}
+    : !R.doc ? {item, who: "governor", why: "audit du lot pas encore fait (onglet Revue)"}
+    : Sh.ready ? {item, who: "director", why: `tout est vert : merger le lot (#${rel.to_main.number})`}
+    : {item, who: "governor", why: (Sh.checks || []).filter(c => c.level !== "ok").map(c => c.label).join(" ; ")});
+  open.forEach(p => out.push({item: "#" + p.number, url: p.url, title: p.title, ...prBlock(p, true)}));
   return out;
 }
 
@@ -86,7 +106,7 @@ function sessionCard(h) {
   const quiet = h.headless && h.quiet;
   const tr = transcripts[h.session_id];
   return `<div class="panel" data-key="s-${esc(h.pid)}" style="padding:.7rem;margin-bottom:.6rem">
-    <div><b>${esc(h.role || h.title || "session interactive")}</b>${selfWork(h) ? ` <span class="chip vio" title="la Guildery travaille sur elle-même">auto-amélioration</span>` : ""}${rec ? alertChip(rec) : ""}
+    <div><b>${esc(h.role || h.title || "session interactive")}</b>${selfWork(h) ? ` <span class="chip vio" title="la Guildery travaille sur elle-même">auto-amélioration</span>` : ""}${autoWork(h) ? ` ${AUTO_CHIP}` : ""}${rec ? alertChip(rec) : ""}
       ${h.busy ? `<span class="chip acc" title="le modèle travaille : sa dernière étape n'est pas une réponse"><span class="dot live"></span>au travail</span>`
         : h.headless ? "" : `<span class="chip" title="a répondu, attend son utilisateur"><span class="dot"></span>en attente</span>`}
       ${h.governed ? "" : `<span class="chip warn" title="lancée hors de bin/guildery : ni budget ni registre">hors gouvernance</span>`}
@@ -133,7 +153,7 @@ function sendSessionMsg(id) {
 // A running record: its card, or a line while its process is not seen yet.
 function liveSession(s) {
   const h = hostOf(s.id);
-  return h ? sessionCard(h) : `<div class="small"><span class="chip acc"><span class="dot live"></span>${esc(s.role)}</span>${alertChip(s)} démarre… ${dur(s.started_at)}${ownerLine(s.scope, s.role, s.thread)}${sessionMsg(s)}</div>`;
+  return h ? sessionCard(h) : `<div class="small"><span class="chip acc"><span class="dot live"></span>${esc(s.role)}</span>${autoWork(s) ? ` ${AUTO_CHIP}` : ""}${alertChip(s)} démarre… ${dur(s.started_at)}${ownerLine(s.scope, s.role, s.thread)}${sessionMsg(s)}</div>`;
 }
 // A builder past its budget alert (bin/guildery's watcher): it goes on, the
 // governor was told; only the safety stop (budget_usd), if any, ends it.
@@ -194,7 +214,8 @@ function stepOf(role, th) {
 function ownerLine(sc, role, th) {
   sc = sc || {};
   const stepItem = (sc.items || []).find(k => STEP_ITEM[k.split("-")[0]] && /^[a-z]+-\d/.test(k));
-  const v = String(sc.release || "").replace(/^release\//, "").replace(/^v/, "") || (stepItem ? stepItem.slice(stepItem.indexOf("-") + 1) : "");
+  const v = String(sc.release || "").replace(/^release\//, "").replace(/^auto\//, "auto-").replace(/^v/, "") || (stepItem ? stepItem.slice(stepItem.indexOf("-") + 1) : "");
+  const lot = /^auto-\d{4}-\d{2}-\d{2}$/.test(v);
   const step = stepOf(role, th), stepName = (REL_STEPS.find(([k]) => k === step) || [])[1];
   const d = sc.dept && deptOf(sc.dept);
   const items = (sc.items || []).filter(k => k !== stepItem).map(k => { const [label, title] = itemLabel(k);
@@ -202,7 +223,7 @@ function ownerLine(sc, role, th) {
   if (!items.length && !sc.dept && !v) return "";
   return `<div class="own">
     ${sc.dept ? `<span class="k">département</span> ${d ? emblem(d.id) : ""}<b>${esc(d ? d.name : sc.dept)}</b>` : ""}
-    ${v ? `<span class="k">release</span> <a href="#releases/${esc(v)}${step ? "/" + step : ""}"><b>${esc(v)}</b></a>` : ""}
+    ${v ? `<span class="k">${lot ? "lot" : "release"}</span> <a href="#releases/${esc(v)}${step ? "/" + step : ""}"><b>${esc(lot ? v.replace("auto-", "auto ") : v)}</b></a>` : ""}
     ${stepName ? `<span class="k">étape</span> <b>${esc(stepName)}</b>` : ""}
     ${items.length ? `<span class="k">sur</span> ${items.join(" ")}` : ""}</div>`;
 }
@@ -289,7 +310,7 @@ function renderFactory() {
   const selfs = host.filter(h => !h.worker && selfWork(h));
   const others = host.filter(h => !h.worker && !selfWork(h));
   const board = S.improvements || [], nb = f => board.filter(f).length;
-  const blocks = (S.releases || []).map(r => [r, releaseBlocks(r)]);
+  const blocks = (S.releases || []).map(r => [r, isLot(r) ? lotBlocks(r) : releaseBlocks(r)]);
   const all = blocks.flatMap(([, b]) => b);
   const n = w => all.filter(b => b.who === w).length;
   const k = f.tick || {};
@@ -315,7 +336,7 @@ function renderFactory() {
     </div><div>
       <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Dernier battement</h2>${tickPanel()}</section>
       <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Bloqué, et par qui</h2>
-        ${blocks.map(([r, b]) => `<h3 class="small">${esc(r.version)}</h3><table class="list">${b.map(x =>
+        ${blocks.map(([r, b]) => `<h3 class="small">${esc(relLabel(r))}${isLot(r) ? ` <span class="chip vio">auto</span>` : ""}</h3><table class="list">${b.map(x =>
           `<tr><td style="white-space:nowrap">${x.url ? `<a href="${esc(x.url)}" target="_blank">${esc(x.item)}</a>` : `<b>${esc(x.item)}</b>`}</td>
             <td class="small">${x.title ? `<span class="muted">${esc(x.title.slice(0, 70))}</span><br>` : ""}${esc(x.why)}</td><td>${whoChip(x.who)}</td></tr>`).join("")}</table>`).join("")
           || `<div class="empty">GitHub pas encore lu.</div>`}</section>
