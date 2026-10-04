@@ -1436,6 +1436,26 @@ def tick_tail(n=12) -> list[str]:
 
 CACHE: dict = {"gh": None, "gh_at": 0, "gh_error": "", "pace": "", "roadmap": None, "roadmap_error": "", "newrel": None}
 GH_LOCK = threading.Lock()
+GH_SAVED = RUNTIME / "console-gh.json"   # the last good read, reloaded at start: a restart no longer empties Releases
+
+
+def gh_cache_save():
+    try:   # a field json can't write only loses the file, never the read
+        tmp = GH_SAVED.with_suffix(".tmp")
+        tmp.write_text(json.dumps({k: CACHE[k] for k in ("gh", "newrel", "roadmap")} | {"gh_at": time.time()},
+                                  ensure_ascii=False))
+        os.replace(tmp, GH_SAVED)
+    except Exception as e:
+        print(f"console: {GH_SAVED.name} not written: {e}", file=sys.stderr, flush=True)
+
+
+def gh_cache_load():
+    try:   # absent or unreadable: start from None, as before
+        d = json.loads(GH_SAVED.read_text())
+    except (OSError, ValueError):
+        return
+    if isinstance(d, dict) and isinstance(d.get("gh"), list):
+        CACHE.update(gh=d["gh"], newrel=d.get("newrel"), roadmap=d.get("roadmap"), gh_at=d.get("gh_at") or 0)
 
 
 def gh(*args, timeout=60):
@@ -1908,6 +1928,7 @@ def refresh_gh():
             CACHE["roadmap_error"] = ""
         except Exception as e:
             CACHE["roadmap_error"] = str(e)[:300]
+        gh_cache_save()
     except Exception as e:   # gh down, auth, rate limit: keep the last good data
         CACHE["gh_error"] = str(e)[:300]
     finally:
@@ -5045,6 +5066,7 @@ if __name__ == "__main__":
         sys.exit(0)
     REMOTE.tick()   # after a restart, the idle closing is recomputed before any request
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))   # systemd's stop runs atexit: the voice worker is killed
+    gh_cache_load()   # before the watcher's first read replaces it
     threading.Thread(target=watcher, daemon=True).start()
     srv = Server((BIND, PORT), Handler)
     if TLS:
