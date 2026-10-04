@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # build — start one builder: a worktree on a release branch + a builder session.
 #   bin/build <issue#> <branch> <specialist> [--release release/<id>|auto/<YYYY-MM-DD>] [spawn opts…]
+#   bin/build --deps <YYYY-MM> [spawn opts…]
 #   bin/build 1902 1902-fix-continue-writing-owned frontend-dev --model slow --budget 10
 # --release defaults to RELEASE_BRANCH. A release branch that doesn't exist yet
 # is cut from origin/main and pushed (the Guildery owns release/*, README §5).
@@ -9,9 +10,58 @@
 # auto/<date> (the reset day, norms/L5-quality.md § « Branches auto/<date> »):
 # cut from origin/main the same way, no grill gate (no product decision enters
 # it: bin/auto-merge only takes test files there).
+# --deps <YYYY-MM> (norms/L5-quality.md § « Mises à jour de dépendances »): the
+# open Dependabot frontend/backend PRs onto main, taken together on
+# deps/<YYYY-MM> (cut from origin/main, or its pushed head on a relaunch), no
+# grill gate, a PR to main labelled `deps` without milestone; session
+# deps-<YYYY-MM>. The Director merges it.
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 . "$here/../guildery.conf"
+
+if [ "${1:-}" = --deps ]; then
+  month=${2:?--deps needs YYYY-MM}; shift 2
+  [[ $month =~ ^[0-9]{4}-(0[1-9]|1[0-2])$ ]] || { echo "bad --deps: $month (YYYY-MM)" >&2; exit 2; }
+  branch="deps/$month"; wt="$INKLYNE_DIR/.claude/worktrees/$branch"
+  lots=$(gh pr list -R "$INKLYNE_REPO" --state open --base main --author app/dependabot --limit 50 \
+    --json number,title,headRefName,url \
+    --jq '.[] | select(.headRefName | test("^dependabot/[^/]+/(frontend|backend)/")) | "- #\(.number) `\(.headRefName)`: \(.title) (\(.url))"') ||
+    { echo "cannot list the Dependabot PRs (gh)" >&2; exit 3; }
+  [ -n "$lots" ] || { echo "no open Dependabot frontend/backend PR onto main: nothing to build" >&2; exit 3; }
+  git -C "$INKLYNE_DIR" fetch -q origin main
+  if [ ! -d "$wt" ]; then
+    if git -C "$INKLYNE_DIR" rev-parse -q --verify "refs/heads/$branch" >/dev/null; then
+      git -C "$INKLYNE_DIR" worktree add -q "$wt" "$branch"
+    elif git -C "$INKLYNE_DIR" fetch -q origin "$branch" 2>/dev/null; then
+      git -C "$INKLYNE_DIR" worktree add -q -b "$branch" "$wt" "origin/$branch"
+    else
+      git -C "$INKLYNE_DIR" worktree add -q -b "$branch" "$wt" origin/main
+      echo "cut $branch from origin/main" >&2
+    fi
+  fi
+  prompt=$(mktemp)
+  trap 'rm -f "$prompt"' EXIT
+  {
+    printf 'Dependency update %s: the Dependabot lots of %s for inklyne\n\n' "$branch" "$month"
+    cat "$GUILDERY_HOME/operating/prompts/builder.md"
+    printf '\n## This run: a dependency lot (overrides the steps above where they differ)\n'
+    printf -- '- GUILDERY_HOME: %s\n- Branch: %s (worktree: %s), the PR head; base branch: `main`\n' \
+      "$GUILDERY_HOME" "$branch" "$wt"
+    printf -- '- No issue, no scope skill; specialists for the fixes: `frontend-dev`, `backend-dev` (builder step 3). The work is these Dependabot PRs onto main:\n%s\n' "$lots"
+    cat <<EOF
+- Rules: \`norms/L5-quality.md\` § « Mises à jour de dépendances ». Application code may change: the Director merges this PR, never \`bin/auto-merge\`.
+1. **Take the bumps.** For each PR above, \`git fetch origin <head>\` and cherry-pick its commits (\`git cherry-pick origin/main..FETCH_HEAD\`): no merge commit (L5 Git flow). A lockfile conflict is resolved by regenerating it (\`yarn install\` in frontend/, \`uv lock\` in backend/) from the merged manifest, never by hand. Install both sides (\`yarn install --frozen-lockfile\`, \`uv sync\`).
+2. **Draft PR at once**, so the queue can verify it and the tick knows the lot is taken: push, then \`gh pr create -R $INKLYNE_REPO --draft --base main --head $branch --label deps\` (create the label once if missing: \`gh label create deps -R $INKLYNE_REPO --description "Lot de mises à jour Dependabot"\`), no milestone. Title: \`⬆️(deps): lot Dependabot $month (frontend + backend)\`.
+3. **Fix what breaks**, through the queue: commit, \`\$GUILDERY_HOME/bin/verify request <PR#> --wait\` (\`make ci-fast\`), read \`failures_tail\`, fix, again. Never weaken a test to make it pass (assertion removed, skip, longer timeout without cause): the review treats it as a blocker.
+4. **Withdraw a bump** whose fix exceeds the L5 size caps (400 added lines, 15 files, lockfiles excluded: \`\$GUILDERY_HOME/bin/pr-size --local main\`), touches a protected path (auth, billing, migrations, infra, AI prompts) or needs a product decision: keep its previous version (manifest and lockfile), and open one issue for it without milestone (\`gh issue create -R $INKLYNE_REPO --label dept:tech --label type:chore\`: package, versions, what breaks, why it was withdrawn, the PR it came from).
+5. **Full make ci before the review.** Once ci-fast is green, push, then \`\$GUILDERY_HOME/bin/verify deps $month --wait\`: \`make ci\` (E2E, migrations round-trip) on the pushed head of $branch in the queue's own worktree, behind any release's run. Foreground, with the longest bash timeout you have: it can take 2 h and more. If the wait is cut, the run goes on: \`bin/verify status\` shows it; while it is queued or running, \`bin/verify deps $month --wait\` again answers with the same run; once it has ended, read its \`runtime/verify/results/<id>.json\`. Exit 0 green; 1 red (\`failures_tail\`, \`checks_log\`: fix, ci-fast, push, run it again); 2 refused (push first); 3 not verified (stale: you pushed meanwhile; error: \`reason\`, not a test failure; run it again once, then say so in the PR and stop).
+6. **Ready only on a green make ci** on the PR's head commit: PR body = TL;DR (internal: dependencies, no change for the writer unless a fix changes behaviour), the bumps taken (package, from → to, per side), the fixes made (file, why), the bumps withdrawn with their issue, the make ci result (status, commit sha, finished_at, result path), one line \`Remplace #N\` per Dependabot PR above. Then \`gh pr ready\`, label \`pr:ready-for-review\`. The Director merges it; Dependabot closes its own PRs once main has the versions. Never merge, never close a Dependabot PR.
+EOF
+  } > "$prompt"
+  "$here/guildery" spawn "deps-$month" --item "deps-$month" --dept tech \
+    --cwd "$wt" --prompt-file "$prompt" "$@"
+  exit
+fi
 
 issue=${1:?issue number required}; branch=${2:?branch required}; specialist=${3:?specialist required}
 shift 3

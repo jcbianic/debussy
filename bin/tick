@@ -390,6 +390,37 @@ auto_wake() { # sets auto_note; 0 = mail sent
   auto_note="auto mail sent (~$lost % lost at the reset, auto/$day)"
 }
 
+# 5c''. Dependency lots (norms/L5-quality.md § « Mises à jour de dépendances »):
+#     on the same due drives, while a Dependabot frontend or backend PR is open
+#     onto main, no open PR carries the `deps` label, no deps-* session runs and
+#     no deps mail waits, one `from: deps` mail to the governor listing them,
+#     once per lot: its PR numbers, kept in runtime/drive/deps.last (Dependabot
+#     replacing a PR by a newer one makes a new lot). The actions, docker and
+#     devcontainers groups touch infra: the Director's, never listed.
+deps_wake() { # sets deps_note; 0 = mail sent
+  local n prs lots lot month
+  n=$(find "$SESSIONS" -maxdepth 1 -name '*.json' -exec cat {} + 2>/dev/null |
+    jq -s '[.[] | select(.status == "running" and ((.role // "") | startswith("deps-")))] | length' 2>/dev/null || echo 0)
+  if [ "$n" -gt 0 ]; then deps_note="no deps: a deps-* session is running"; return 1; fi
+  if ls "$MAILBOXES/governor/"*-deps.md >/dev/null 2>&1; then deps_note="no deps: a deps mail is already waiting"; return 1; fi
+  prs=$(gh pr list -R "$INKLYNE_REPO" --state open --limit 100 \
+          --json number,title,headRefName,baseRefName,author,labels,createdAt 2>/dev/null) ||
+    { deps_note="no deps: gh unavailable"; return 1; }
+  if jq -e 'any(.[]; any(.labels[]; .name == "deps"))' <<<"$prs" >/dev/null; then
+    deps_note="no deps: a deps PR is open"; return 1
+  fi
+  lots=$(jq -c '[.[] | select(.baseRefName == "main" and .author.login == "app/dependabot"
+                   and (.headRefName | test("^dependabot/[^/]+/(frontend|backend)/")))] | sort_by(.number)' <<<"$prs")
+  lot=$(jq -r 'map(.number | tostring) | join(" ")' <<<"$lots")
+  if [ -z "$lot" ]; then deps_note="no deps: no Dependabot frontend/backend PR open"; return 1; fi
+  if [ "$lot" = "$(cat "$drive_dir/deps.last" 2>/dev/null)" ]; then deps_note="no deps: lot $lot already mailed"; return 1; fi
+  month=$(jq -r 'map(.createdAt) | max | .[0:7]' <<<"$lots")
+  { printf 'from: deps\n\nDependabot lots open onto main, no `deps` PR open and no deps-* session running: start `bin/build --deps %s` (governor.md § Drive, « from: deps »).\n\n' "$month"
+    jq -r '.[] | "- #\(.number) `\(.headRefName)` (opened \(.createdAt[0:10])): \(.title)"' <<<"$lots"
+  } > "$MAILBOXES/governor/$(date -u +%Y%m%dT%H%M%S)-deps.md" && echo "$lot" > "$drive_dir/deps.last"
+  deps_note="deps mail sent (lot $lot, deps/$month)"
+}
+
 paris_hour=$(TZ=Europe/Paris date +%-H); slot=""
 for h in $DIGEST_HOURS; do [ "$paris_hour" -ge "$h" ] && slot="$(TZ=Europe/Paris date +%F)T$h"; done
 if [ -n "$slot" ] && [ "$(cat "$drive_dir/digest.last" 2>/dev/null)" != "$slot" ]; then
@@ -432,6 +463,7 @@ elif [ "$rc" = 0 ] && [ "$workers" -lt "$DRIVE_MAX_WORKERS" ] && [ "$tick_at" -g
     drive_note="drive mail sent"
   fi
   auto_note=""; auto_wake || true; drive_note="$drive_note; $auto_note"
+  deps_note=""; deps_wake || true; drive_note="$drive_note; $deps_note"
 elif [ "$rc" != 0 ]; then drive_note="no drive wake: $([ "$rc" = 1 ] && echo "ahead of weekly pace" || echo "quota unknown (usage rc=$rc)")"
 elif [ "$workers" -ge "$DRIVE_MAX_WORKERS" ]; then drive_note="no drive wake: $workers/$DRIVE_MAX_WORKERS workers, cap reached"
 else drive_note="no drive wake: next one $(TZ=Europe/Paris date -d "@$(( last_check + DRIVE_EVERY_MIN * 60 ))" +%H:%M) Paris (every $DRIVE_EVERY_MIN min)"

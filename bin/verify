@@ -18,16 +18,22 @@ ledger, the same commit queued twice is one run.
                                            fast-forwarded to origin; refused if dirty or diverged). Green on a
                                            clean tree: commits the metrics row it wrote, alone, and pushes it to
                                            release/<x.y.z> (never main). Red: failures_tail and checks_log.
-  verify worker                            take requests (a release's make ci first, then ci-fast,
-                                           FIFO in each) and run them (bin/tick starts it, and
+  verify deps <YYYY-MM> [--wait|--no-wait]
+                                           a dependency lot's `make ci` (mode full, norms/L5-quality.md
+                                           § « Mises à jour de dépendances »): in its own clean worktree
+                                           .claude/worktrees/deps-<YYYY-MM>, detached at origin/deps/<YYYY-MM>
+                                           (created or moved to origin's head; refused if dirty or not
+                                           pushed). Commits nothing: the result names the commit it ran on.
+  verify worker                            take requests (a release's make ci first, then a deps lot's,
+                                           then ci-fast, FIFO in each) and run them (bin/tick starts it, and
                                            `request` does; flock on runtime/verify/slot.lock makes
                                            any number of starts harmless)
   verify status [--json]                   queue depth, the run in the slot, wait times
   verify import-full                       copy each new make ci ledger (logs/ci/runs/<sha>.full of
                                            any inklyne worktree) into the results (bin/tick, each pass)
 
-Exit codes of `request` and `release`: 0 green · 1 red · 2 refused at once (dirty worktree, no
-worktree, mode full, PR open on the release, diverged branch) · 3 not verified (stale commit,
+Exit codes of `request`, `release` and `deps`: 0 green · 1 red · 2 refused at once (dirty worktree, no
+worktree, mode full, PR open on the release, diverged or unpushed branch) · 3 not verified (stale commit,
 worker error, timeout). With --repeat: 0 all green · 1 one red at least · 3 otherwise one not verified.
 Result: runtime/verify/results/<id>.json — sha, status (green|red|refused|stale|error),
 source (run|ledger), wait_s, duration_s, ledger (logs/ci/runs/<sha>.<mode>), failures_tail,
@@ -39,11 +45,13 @@ A release run (mode full, id <ns>-release-<x.y.z>-<sha8>) runs bin/ci-prep first
 ({step: ok|réparé|échec}), release, checks_log, and on green ledger_commit (the pushed commit of
 the metrics row; null with a reason when none). A step of ci-prep failed: `error`, reason
 « préparation : <step> — <detail> », make ci not started.
+A deps run (mode full, id <ns>-deps-<YYYY-MM>-<sha8>) is the same with deps in place of release
+and no ledger_commit.
 `error` is never a test failure: a red needs a fresh ledger of the run saying red.
 
-Mode full (`make ci`) runs only as `verify release`, the release's last gate; `request
---mode full` stays refused. A make ci run by hand is only read back from its ledger
-(import-full): mode full, source ledger, requester director, no profile.
+Mode full (`make ci`) runs only as `verify release` (the release's last gate) and `verify deps`
+(a dependency lot's gate); `request --mode full` stays refused. A make ci run by hand is only
+read back from its ledger (import-full): mode full, source ledger, requester director, no profile.
 """
 from __future__ import annotations
 
@@ -88,6 +96,7 @@ METRICS = "docs/architecture/metrics-history.md"
 # Same dirtiness as inklyne's scripts/ci.sh git_dirty(): the metrics ledger a run rewrites is not a change.
 DIRTY_PATHSPEC = ["--", ".", f":!{METRICS}"]
 RELEASE_RE = re.compile(r"\d+\.\d+\.\d+")
+DEPS_RE = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
 # bin/compact purges results past it: import-full must not bring an older ledger back.
 KEEP_DAYS = int(os.environ.get("VERIFY_KEEP_DAYS") or 30)
 
@@ -175,7 +184,7 @@ def refuse(msg: str) -> None:
 
 def cmd_request(a: argparse.Namespace) -> int:
     if a.mode != "fast":
-        refuse(f"mode {a.mode} is refused: `make ci` runs only as `verify release <x.y.z>`, the release's last gate (operating/verify-queue.md)")
+        refuse(f"mode {a.mode} is refused: `make ci` runs only as `verify release <x.y.z>` or `verify deps <YYYY-MM>` (operating/verify-queue.md)")
     ensure_dirs()
     branch, wt = resolve_pr(a.pr)
     if is_dirty(wt):
@@ -312,21 +321,63 @@ def cmd_release(a: argparse.Namespace) -> int:
         refuse(f"cannot list the PRs open onto {branch} (gh)")
     if prs:
         refuse(f"PR open onto {branch}: {', '.join(f'#{n}' for n in prs)}; the final make ci runs once none is")
-    # Under the queue lock: a run of this release in the slot or waiting owns the worktree.
+    return answer_full(a, *queue_full("release", v, prepare_release))
+
+
+def deps_paths(m: str) -> tuple[str, Path]:
+    return f"deps/{m}", INKLYNE / ".claude/worktrees" / f"deps-{m}"
+
+
+def prepare_deps(m: str) -> tuple[str, Path, str]:
+    """The deps lot's own worktree, detached at origin/deps/<m> (its builder's worktree holds the
+    branch), created or moved to origin's head. Refused when dirty. A run commits nothing there:
+    the metrics row the last one wrote is dropped first."""
+    branch, wt = deps_paths(m)
+    head = origin_head(INKLYNE, branch)
+    if not head:
+        refuse(f"cannot fetch {branch} from origin: push it first")
+    if not wt.is_dir():
+        p = git(INKLYNE, "worktree", "add", "-q", "--detach", str(wt), head)
+        if p.returncode:
+            refuse(f"cannot create {wt} at {branch}: {p.stderr.strip()}")
+        log(f"deps {m}: worktree {wt} created at {head[:8]}")
+    git(wt, "checkout", "-q", "--", METRICS)
+    if is_dirty(wt):
+        refuse(f"worktree {wt} is dirty: the deps make ci runs on a clean tree only")
+    p = git(wt, "checkout", "-q", "--detach", head)
+    if p.returncode:
+        refuse(f"cannot move {wt} to origin/{branch}: {p.stderr.strip()}")
+    return branch, wt, git(wt, "rev-parse", "HEAD").stdout.strip()
+
+
+def cmd_deps(a: argparse.Namespace) -> int:
+    m = a.month
+    if not DEPS_RE.fullmatch(m):
+        refuse(f"{m}: a deps lot is YYYY-MM")
+    ensure_dirs()
+    return answer_full(a, *queue_full("deps", m, prepare_deps))
+
+
+def queue_full(kind: str, key: str, prepare) -> tuple[str, str]:
+    """Queue a make ci (mode full) of a release or a deps lot: (id, sha). Under the queue lock: a
+    run of the same one in the slot or waiting owns its worktree, and answers instead."""
     with Locked(QLOCK):
-        same = [r for r in VQ.queued(RUNTIME) + [VQ.read_json(CURRENT)] if r and r.get("release") == v]
+        same = [r for r in VQ.queued(RUNTIME) + [VQ.read_json(CURRENT)] if r and r.get(kind) == key]
         if same:
             rid, sha = same[0]["id"], same[0]["sha"]
-            log(f"release {v}: a run is already queued or running as {rid} ({sha[:8]})")
-        else:
-            branch, wt, sha = prepare_release(v)
-            rid = f"{time.time_ns()}-release-{v}-{sha[:8]}"
-            VQ.write_json(QUEUE / f"{rid}.json", {
-                "pr": None, "release": v, "branch": branch, "worktree": str(wt), "sha": sha, "mode": "full",
-                "requester": os.environ.get("GUILDERY_SESSION_ID", "manual"), "requested_at": VQ.now_iso(), "id": rid})
-            log(f"release {v} {sha[:8]}: queued as {rid}")
-    kick_worker()
+            log(f"{kind} {key}: a run is already queued or running as {rid} ({sha[:8]})")
+            return rid, sha
+        branch, wt, sha = prepare(key)
+        rid = f"{time.time_ns()}-{kind}-{key}-{sha[:8]}"
+        VQ.write_json(QUEUE / f"{rid}.json", {
+            "pr": None, kind: key, "branch": branch, "worktree": str(wt), "sha": sha, "mode": "full",
+            "requester": os.environ.get("GUILDERY_SESSION_ID", "manual"), "requested_at": VQ.now_iso(), "id": rid})
+        log(f"{kind} {key} {sha[:8]}: queued as {rid}")
+        return rid, sha
 
+
+def answer_full(a: argparse.Namespace, rid: str, sha: str) -> int:
+    kick_worker()
     if not a.wait:
         s = VQ.snapshot(RUNTIME)
         print(json.dumps({"id": rid, "status": "queued", "depth": s["depth"], "sha": sha,
@@ -361,8 +412,14 @@ def commit_ledger(req: dict) -> dict:
 
 # ---- worker ------------------------------------------------------------------
 
+def priority(r: dict) -> tuple[int, int]:
+    """The worker's order: a release's make ci, then a deps lot's (a full run, never ahead of a
+    release's), then ci-fast; FIFO by the id's ns timestamp in each, as VQ.priority()."""
+    return (0 if r.get("release") else 1 if r.get("deps") else 2, VQ.priority(r)[1])
+
+
 def dequeue() -> dict | None:
-    """The next request in VQ.priority() order: a release's make ci, then ci-fast, FIFO in each."""
+    """The next request in priority() order: a release's make ci, a deps lot's, then ci-fast."""
     with Locked(QLOCK):
         reqs = []
         for f in QUEUE.glob("*.json"):
@@ -371,7 +428,7 @@ def dequeue() -> dict | None:
                 log(f"dropping unreadable {f.name}")
                 f.unlink(missing_ok=True)
                 continue
-            reqs.append((VQ.priority(req), f, req))
+            reqs.append((priority(req), f, req))
         if not reqs:
             return None
         _, f, req = min(reqs, key=lambda x: x[0])
@@ -384,16 +441,16 @@ def dequeue() -> dict | None:
 def yield_to_targeted(req: dict) -> bool:
     """Before a ci-fast: hold it back while a targeted run waits for the Postgres lock (a
     live pid's marker in runtime/verify/waiting/), YIELD_MAX_S at most per request, summed in
-    req["yielded_s"]. A release's make ci queued meanwhile goes first: the request returns to
-    the queue under its own id (False). Nothing running is ever cut."""
+    req["yielded_s"]. A make ci (a release's, a deps lot's) queued meanwhile goes first: the
+    request returns to the queue under its own id (False). Nothing running is ever cut."""
     t0, before = time.monotonic(), req.get("yielded_s", 0)
     held = lambda: before + round(time.monotonic() - t0)   # noqa: E731
     while held() < YIELD_MAX_S and VQ.targeted_waiting(RUNTIME):
         with Locked(QLOCK):
-            if any(r.get("release") for r in VQ.queued(RUNTIME)):
+            if any(r.get("release") or r.get("deps") for r in VQ.queued(RUNTIME)):
                 req["yielded_s"] = held()
                 VQ.write_json(QUEUE / f"{req['id']}.json", {k: v for k, v in req.items() if k != "started_at"})
-                log(f"{req['id']}: back in the queue after {req['yielded_s']} s held back: a release's make ci goes first")
+                log(f"{req['id']}: back in the queue after {req['yielded_s']} s held back: a make ci goes first")
                 return False
         time.sleep(POLL_S)
     req["yielded_s"] = held()
@@ -475,7 +532,7 @@ def _run_one(req: dict) -> None:
     res = {**{k: req[k] for k in ("id", "pr", "branch", "worktree", "sha", "mode", "requester", "requested_at")},
            "started_at": started, "source": "run", "wait_s": int((datetime.fromisoformat(started) - datetime.fromisoformat(req["requested_at"])).total_seconds()),
            "duration_s": 0, "ledger": None, "failures_tail": None, **({"repeat": req["repeat"]} if req.get("repeat") else {}),
-           **({"release": req["release"]} if req.get("release") else {}),
+           **{k: req[k] for k in ("release", "deps") if req.get(k)},
            **({"yielded_s": req["yielded_s"]} if "yielded_s" in req else {})}
 
     def done(status: str, **kw) -> None:
@@ -484,19 +541,20 @@ def _run_one(req: dict) -> None:
         CURRENT.unlink(missing_ok=True)
         log(f"{req['id']}: {status} ({res['duration_s']} s, waited {res['wait_s']} s)")
 
-    if req["mode"] not in ("fast", "full") or (full and not req.get("release")):
-        return done("refused", reason="mode full runs only as `verify release <x.y.z>`")
+    if req["mode"] not in ("fast", "full") or (full and not (req.get("release") or req.get("deps"))):
+        return done("refused", reason="mode full runs only as `verify release <x.y.z>` or `verify deps <YYYY-MM>`")
     if not wt.is_dir() or git(wt, "rev-parse", "HEAD").stdout.strip() != sha:
         return done("stale", reason=f"{wt} is no longer at {sha[:8]}: request again")
     if is_dirty(wt):
         return done("refused", reason=f"{wt} is dirty: commit or stash, then request again")
-    if full:   # a PR merged or a rebase pushed while this waited: the run would not be the release's head
+    if full:   # a PR merged or a push while this waited: the run would not be the branch's head
         branch = req["branch"]
-        prs = open_prs_onto(branch)
-        if prs is None:
-            return done("error", reason=f"cannot list the PRs open onto {branch} (gh): request again")
-        if prs:
-            return done("refused", reason=f"PR open onto {branch}: {', '.join(f'#{n}' for n in prs)}; request again once none is")
+        if req.get("release"):
+            prs = open_prs_onto(branch)
+            if prs is None:
+                return done("error", reason=f"cannot list the PRs open onto {branch} (gh): request again")
+            if prs:
+                return done("refused", reason=f"PR open onto {branch}: {', '.join(f'#{n}' for n in prs)}; request again once none is")
         if origin_head(wt, branch) != sha:
             return done("stale", reason=f"origin/{branch} is no longer at {sha[:8]}: request again on its head")
     elif not req.get("repeat"):   # a series run is run even on a green commit: it exists to count runs
@@ -514,7 +572,7 @@ def _run_one(req: dict) -> None:
     # Same wrapper the builder brief prescribes: the test Postgres is shared with agents' targeted runs.
     env = {**os.environ, "NODE_OPTIONS": "--max-old-space-size=8192"}
     with open(out, "w") as f:
-        if full:   # the release's worktree may be new, without node_modules (backend deps: `uv run` syncs)
+        if full:   # the queue's worktree may be new, without node_modules (backend deps: `uv run` syncs)
             prep = ci_prep(wt, f)
             if prep["failed"]:   # make ci not started: no ledger, so no red round opens on it
                 return done("error", reason=f"préparation : {prep['failed']}"
@@ -533,7 +591,7 @@ def _run_one(req: dict) -> None:
     if full:
         led = fresh_ledger(wt, sha, since)
         if rc == 0 and led and led.get("result") == "green" and led.get("dirty") == "false":
-            return done("green", **extra, **commit_ledger(req))
+            return done("green", **extra, **(commit_ledger(req) if req.get("release") else {}))
         if rc != 0 and led and led.get("result") == "red":
             return done("red", failures_tail=tail_of(wt / "logs/ci/failures.md") or tail_of(out), **extra)
         # Out of space, no database mid-run: no test said red, so no fix round opens on it.
@@ -623,11 +681,13 @@ def fmt_s(s: int | None) -> str:
 
 
 def what(r: dict) -> str:
-    return f"release {r['release']}" if r.get("release") else f"#{r['pr']}"
+    return (f"release {r['release']}" if r.get("release") else f"deps {r['deps']}" if r.get("deps")
+            else f"#{r['pr']}")
 
 
 def cmd_status(a: argparse.Namespace) -> int:
     s = VQ.snapshot(RUNTIME)
+    s["queued"].sort(key=priority)   # the worker's order (a deps lot's make ci before ci-fast)
     if a.json:
         print(json.dumps(s, indent=2))
         return 0
@@ -666,6 +726,12 @@ def main() -> int:
     g.add_argument("--wait", dest="wait", action="store_true")
     g.add_argument("--no-wait", dest="wait", action="store_false")
     rel.set_defaults(fn=cmd_release, wait=False)
+    dep = sub.add_parser("deps", help="a dependency lot's make ci (mode full) on deps/<YYYY-MM>, no commit")
+    dep.add_argument("month", metavar="YYYY-MM")
+    g = dep.add_mutually_exclusive_group()
+    g.add_argument("--wait", dest="wait", action="store_true")
+    g.add_argument("--no-wait", dest="wait", action="store_false")
+    dep.set_defaults(fn=cmd_deps, wait=False)
     sub.add_parser("worker").set_defaults(fn=cmd_worker)
     s = sub.add_parser("status")
     s.add_argument("--json", action="store_true")

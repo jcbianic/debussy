@@ -25,15 +25,15 @@ concurrent runs share it]. Result: timeouts, flaky reds, 10+ minute runs.
 - One slot. A request = `{pr, worktree, commit, mode: fast|full, requester}` dropped as a
   file in `runtime/verify/queue/`.
 - One worker (`bin/verify worker`, flock on `runtime/verify/slot.lock`) takes requests
-  FIFO (a release's make ci first since d16, below), checks the worktree is clean on that commit, runs `make ci-fast` (or `make ci`) there,
+  FIFO (a release's make ci first since d16, then a deps lot's since d28, below), checks the worktree is clean on that commit, runs `make ci-fast` (or `make ci`) there,
   copies `logs/ci/runs/<sha>.<mode>` and the tail of `failures.md` to
   `runtime/verify/results/<id>.json`.
 - Agent side: `bin/verify request <pr> --wait` blocks until its result (or `--no-wait`
   and read later); a request for a commit already green is answered from the ledger
   (`make ci-status`) without running. Same commit queued twice = one run, unless asked
   with `--repeat N` (below).
-- `full` mode runs only as a release's final run (`bin/verify release`, below); `request
-  --mode full` stays refused.
+- `full` mode runs only as a release's final run (`bin/verify release`, below) and a
+  dependency lot's (`bin/verify deps`, below); `request --mode full` stays refused.
 - The console shows queue depth and wait time (so the cost of the single slot is visible).
 - Open point: the 4-core machine may run 2 slots if Postgres is isolated per slot; measure
   before widening.
@@ -220,6 +220,31 @@ The Livraison step showed one line, the ledger check on the parent of the ledger
   commit, vert/rouge/erreur, duration, wait (« à la main » for a ledger read back), checks in
   failure or the reason (« préparation : … » included), a link to the Labo. Only this
   release's runs: the Labo keeps the full history.
+
+## A dependency lot's make ci (2026-10-04, Director, proposal 2026-10-04-d28)
+Dependabot's monthly lots waited weeks with no test run on them, then were fixed by hand
+(`norms/L5-quality.md` § « Mises à jour de dépendances »). The Director asked for the full
+`make ci` on them, not ci-fast.
+- `bin/verify deps <YYYY-MM> [--wait|--no-wait]`: mode full on `deps/<YYYY-MM>`, same single
+  slot, Postgres lock, `bin/ci-prep`, 8 GiB floor and 7200 s timeout as a release's. Its
+  worktree is the queue's own, `<checkout>/.claude/worktrees/deps-<YYYY-MM>`, **detached** at
+  `origin/deps/<YYYY-MM>` (the builder's worktree, `.claude/worktrees/deps/<YYYY-MM>`, holds the
+  branch): created or moved to origin's head; refused (exit 2) when dirty or the branch is not
+  on origin. The metrics row a previous run wrote is dropped first. A run of the lot already
+  queued or running is answered with its id. No PR check: its own PR is onto `main`.
+- Worker: rechecks HEAD (`stale`), the tree (`refused`), origin still at that commit (`stale`),
+  then as a release's run. **green** commits nothing (no metrics row, no push): the result's
+  `sha` and `finished_at` are what the PR body quotes. red and error as a release's.
+- A normal answer: `<ns>-deps-<YYYY-MM>-<sha8>.json`, `mode: full`, `source: run`, plus `deps`;
+  the Labo lists it as make ci (its `mode`). `verify status` names it `deps <YYYY-MM>`.
+- **Order.** The worker takes a release's make ci, then a deps lot's, then ci-fast, FIFO by id
+  in each (`priority()` in `bin/verify`), and a ci-fast held back for targeted runs returns to
+  the queue for either make ci. A deps run waits behind the release's run in the slot or
+  queued, never ahead of it. `verify status` lists the queue in that order;
+  `verify_queue.queued()` (the console's Usine) still orders it as d16, a deps run among the
+  ci-fast.
+- Exit codes as `request`. The loop: the deps builder (`bin/build --deps`) asks for it once
+  ci-fast is green and pushed, and asks for the Guildery review only on its green.
 
 Still open: a second slot (needs Postgres isolated per slot, measure first); the red-run
 retry policy for ci-fast (a red commit requested again simply runs again); a console button

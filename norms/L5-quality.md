@@ -163,6 +163,32 @@ with quota unused, and the Director validates the whole batch once.
    Director merges it or not: that is his validation of the batch. The
    Guildery never merges into `main`.
 
+## Mises à jour de dépendances (Director 2026-10-04, proposal 2026-10-04-d28)
+Dependabot's monthly frontend (npm) and backend (uv) lots, taken together and
+made green by the Guildery; the Director merges.
+1. **When.** The tick mails the governor `from: deps` on a due drive while a
+   Dependabot frontend or backend PR is open onto `main`, no open PR carries
+   the `deps` label and no `deps-*` session runs, once per lot. The governor
+   starts `bin/build --deps <YYYY-MM>`.
+2. **Where.** `deps/<YYYY-MM>`, cut from `main`; one PR onto `main`, label
+   `deps`, no milestone, no grill gate. Never `bin/auto-merge` (manifests and
+   lockfiles are outside `AUTO_PATHS`). Application code may change to fix what
+   a bump breaks; every other rule of this file holds, and a test « fixed » by
+   weakening it is a review `blocker`.
+3. **Withdrawn bump.** A bump whose fix exceeds the size caps (400 added lines,
+   15 files, lockfiles excluded), touches a protected path or needs a product
+   decision keeps its previous version and becomes an issue without milestone.
+4. **Green.** `make ci-fast` through the queue while working, then the full
+   `make ci` on the pushed head (`bin/verify deps <YYYY-MM>`, the queue's own
+   worktree, behind any release's run), green and given in the PR body
+   (commit, date) before the Guildery review is asked for. The body lists the
+   bumps taken and withdrawn, the fixes made and `Remplace #N` for each
+   Dependabot PR.
+5. **Into main.** The Director merges; the Guildery never does, nor closes a
+   Dependabot PR: Dependabot closes its own once `main` has the versions
+   (#1951). The actions, docker and devcontainers lots touch infra (protected)
+   and stay the Director's.
+
 ## Director review verbs
 Approve · Request-changes · Decide(A|B) · Push-back(with-context)
 
