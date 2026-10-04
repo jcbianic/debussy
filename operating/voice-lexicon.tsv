@@ -1,0 +1,12 @@
+# Prononciation de « écouter » (bin/console pronounce, proposition 2026-10-04-d5).
+# Une ligne par mot : mot<TAB>ce qu'il faut dire. Mot entier, sensible à la casse,
+# relu à chaque lecture. Tout autre sigle de 2 à 3 majuscules est épelé (PR → P R) :
+# ici les mots en capitales qui se lisent comme un mot.
+OK	okay
+ON	onne
+OFF	off
+AIR	air
+RAM	rame
+ET	et
+NE	ne
+PAS	pas

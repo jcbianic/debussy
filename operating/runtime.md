@@ -287,11 +287,17 @@ default `runtime/voice`, a symlink to FastData: ~5.3 GB, nothing under `~` or `/
 `voice.transcribe` holds the audio length, the time and the exit code only.
 **Read-aloud** (proposal 2026-10-03-d53): « 🔊 écouter » on each Guildery
 message of a conversation (« ■ stop » while it plays; another « écouter »
-stops the first). `POST /api/speak {thread, message, voice}` (login, remote gate
+stops the first). While a reading runs, a pill fixed at the bottom of the
+screen, on every view (proposal 2026-10-04-d5), says what is read (department,
+conversation, the message's first words, or « échantillon <voix> »), whether
+the voice is still preparing (« préparation… », 3 to 7 s) or reading, and
+stops it (« ■ Arrêter »); the page keeps its height free under the composer.
+`POST /api/speak {thread, message, voice}` (login, remote gate
 and `X-Guildery` like every POST): the console reads the message from its own
 files (`who` guildery only, 404 else; never a text from the page), removes the
 markdown (`speakable`: code blocks, URLs, images, emoji dropped, links as their
-text, each heading/list item/table row a sentence), runs `bin/voice speak`
+text, each heading/list item/table row a sentence), says the words Piper
+misreads its own way (`pronounce`, below), runs `bin/voice speak`
 (Piper 1.8.0, onnxruntime-gpu 1.26 for CUDA 12) and streams a WAV in HTTP/1.1
 chunks as each sentence is ready; the page plays each piece as it arrives (Web
 Audio, plain http too). One reading at a time (429 after 5 s), 300 s at most
@@ -309,6 +315,15 @@ only in memory (pipes, the page's buffers); the event `voice.speak` holds the
 voice, sample or not, the character count, the device, fallback, load/first
 sentence/total/audio seconds, time to first byte, total time and exit code,
 never the text.
+**Pronunciation:** Piper's phonemizer (espeak-ng) expands acronyms (« PR » is
+read « professeur »). `pronounce` replaces each word of
+`operating/voice-lexicon.tsv` (one line `word<TAB>what to say`, whole word,
+case-sensitive, `#` a comment), then spells any other acronym of 2 to 3
+capitals letter by letter (« PR » → « P R », pé ère; a plural s silent, a
+number stuck to it kept: PR2, GA4). The lexicon holds the capitals read as a
+word (OK → okay, ON → onne). To add a pronunciation: one line in the file; the
+console reads it at each reading, so the next « écouter » says it, no restart.
+Only the text read aloud changes, never the message shown or what is logged.
 It is a **view on the files**, never a second source of truth (Mauricio's rule):
 - **Releases** (default): each open `release/*` branch as a pipeline — milestone
   issues without a PR, building (a `build-<n>` session runs, or draft; an issue

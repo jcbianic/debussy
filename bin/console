@@ -156,6 +156,7 @@ VOICE_TTS_DEVICE = C["VOICE_TTS_DEVICE"] if C["VOICE_TTS_DEVICE"] in ("cuda", "c
 TTS_SAMPLE = "Bonjour, je suis la voix de la Guildery. Voici le point de la journée."   # a voice's sample (the page's choice)
 SPEAK_TIMEOUT = 300   # s; 1 528 characters took 1.6 s on the GPU, 8 to 21 s on the CPU (runtime.md)
 SPEAK_LOCK = threading.Lock()
+VOICE_LEXICON = HOME / "operating/voice-lexicon.tsv"   # « word<TAB>what to say »: how Piper reads a word (pronounce)
 
 
 def auth() -> dict | None:
@@ -347,7 +348,8 @@ def messages() -> list[dict]:
 def speakable(md: str) -> str:
     """A message as it is read aloud (POST /api/speak): code blocks, images,
     URLs, HTML tags, emoji and markup dropped, links read as their text; each
-    heading, list item or table row a sentence of its own, so Piper pauses."""
+    heading, list item or table row a sentence of its own, so Piper pauses;
+    the words Piper misreads said as the lexicon says (pronounce)."""
     t = re.sub(r"\n*📎 Pièces jointes[^\n]*(\n- .*)*$", "", md)   # the attachments' list, hidden by the page too
     t = re.sub(r"```.*?(```|\Z)", "\n", t, flags=re.S)
     t = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", t)
@@ -366,7 +368,27 @@ def speakable(md: str) -> str:
         s = " ".join("".join(c for c in s if unicodedata.category(c) != "So" and c not in "\ufe0f\u200d").split())
         if s:
             out.append(s if s[-1] in ".!?…:;," else s + ".")
-    return " ".join(out)
+    return pronounce(" ".join(out))
+
+
+def pronounce(text: str) -> str:
+    """The last step of speakable (proposal 2026-10-04-d5): each word of
+    VOICE_LEXICON (whole word, case-sensitive, the file read at each reading)
+    replaced by what to say, then any other acronym of 2 to 3 capitals spelled
+    letter by letter, its plural s silent, a number stuck to it kept (PR2,
+    GA4): espeak-ng expands « PR » to « professeur », « P R » is « pé ère ».
+    Only the text read aloud: never the message shown or logged."""
+    lex = {}
+    try:
+        for line in VOICE_LEXICON.read_text().splitlines():
+            word, tab, say = line.partition("\t")
+            if tab and word.strip() and not word.startswith("#"):
+                lex[word.strip()] = say.strip()
+    except OSError:
+        pass
+    words = "".join(re.escape(w) + "|" for w in sorted(lex, key=len, reverse=True))
+    return re.sub(rf"(?<!\w)(?:{words}([A-Z]{{2,3}})(?:s|(\d+))?)(?!\w)",
+                  lambda m: lex[m[0]] if m[0] in lex else " ".join(m[1]) + (" " + m[2] if m[2] else ""), text)
 
 
 def thread_index(msgs: list[dict], sess: list[dict]) -> list[dict]:
