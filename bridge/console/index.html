@@ -1360,7 +1360,9 @@ function railGo(e, kind, v) {
   if (e.button || e.ctrlKey || e.metaKey || e.shiftKey) return true;   // a new tab follows the link
   const id = kind + "-" + v;
   tab = "releases/" + (kind === "arch" ? "archives/" : "") + v;
-  if (kind === "arch") { archScrolled = v; opened[id] = true; } else relScrolled = v;
+  if (kind === "arch") { archScrolled = v; opened[id] = true; } else { relScrolled = v;
+    const rel = (S.releases || []).find(r => r.version === v);
+    if (rel && collapsed[rel.branch]) { collapsed[rel.branch] = false; store("collapsed", collapsed); } }
   history.replaceState(null, "", "#" + tab);
   railMark(id); railAt = Date.now();
   render();
@@ -1409,7 +1411,9 @@ function renderReleases(arg) {
       const sp = /^(grill|scope|review|straight|ship)$/.test(k) && matchMedia("(max-width:600px)").matches && el.querySelector(".steppanel");   // phone: open on the step, under the sticky header
       if (sp) window.scrollTo(0, sp.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--hdrh")) || 56)); else el.scrollIntoView({block: "start"}); });
   }
+  const allShut = S.releases.length > 0 && S.releases.every(r => collapsed[r.branch] ?? false);
   const head = subNav("releases") + `<div class="reltools"><span class="small muted">GitHub lu ${dayhm(S.gh_at)}</span>
+      ${S.releases.length ? `<button class="small" onclick="toggleAllRel(${!allShut})">${allShut ? "Tout déplier" : "Tout replier"}</button>` : ""}
       <button class="small" ${busy.refresh ? "disabled" : ""} onclick="send('refresh','/api/refresh',{})">${ico("refresh")} ${busy.refresh ? "Lecture…" : "Rafraîchir"}</button>
       <button class="small ${choice.newrel ? "" : "primary"}" aria-expanded="${!!choice.newrel}" onclick="toggleNewRelease()">${choice.newrel ? "Fermer" : "＋ Nouvelle release"}</button></div>`
     + (S.gh_error ? `<div class="banner warn">GitHub ne répond pas (${esc(S.gh_error)}). Données du ${dayhm(S.gh_at)}.</div>` : "")
@@ -1561,6 +1565,7 @@ function relDemos(rel) {
   return n ? `<button type="button" class="chip acc" data-rel="${esc(rel.version)}" title="Voir les démos" onclick="openDemos(relMedia(this.dataset.rel), 'release-' + this.dataset.rel)">▶ ${n} démo${n > 1 ? "s" : ""}</button>` : "";
 }
 function toggleRel(b) { collapsed[b] = !(collapsed[b] ?? false); store("collapsed", collapsed); render(); }
+function toggleAllRel(shut) { (S.releases || []).forEach(r => { collapsed[r.branch] = shut; }); store("collapsed", collapsed); render(); }
 function sendRelease(v) {
   const key = "rel-" + v, text = (drafts[key] || "").trim();
   if (!text) return;
