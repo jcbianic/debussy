@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# test — the Guildery's own tests, run from the root of the tree this script sits in
+# (the home, or a worktree: each tests itself).
+#   bin/test
+# Python: unittest over tests/**/test_*.py; then Node: node --test over
+# tests/**/*.test.mjs, if there are any. Hermetic: GUILDERY_HOME unset and no
+# bytecode written; the tests make their own throwaway home (tests/support.py
+# tmp_home) and never read the live one, nor the network, nor a service.
+# Exit: 0 all passed; else the code of the first runner that failed.
+# bin/land runs it before every landing (step 3b): a failure refuses it, code 3.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+env -u GUILDERY_HOME PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -t . -p 'test_*.py'
+shopt -s globstar nullglob
+js=(tests/**/*.test.mjs)
+[ ${#js[@]} -eq 0 ] || env -u GUILDERY_HOME node --test 'tests/**/*.test.mjs'

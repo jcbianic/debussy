@@ -21,8 +21,10 @@ The product repo (inklyne) has its own flow (`norms/L5-quality.md`).
 3. **Land it: `bin/land <slug>`** (from the home or the worktree; the home is
    always the main checkout). One landing at a time (`runtime/land.lock`, 5 min
    wait at most); it rebases the branch on `main` in its worktree, checks the
-   files the branch touches (`bash -n`, `python3 -m py_compile`, `node --check`
-   on `bridge/console/*.js`, `jq empty` on `*.json`), fast-forwards `main`,
+   files the branch touches (`bash -n` on shell and `guildery.conf`,
+   `python3 -m py_compile`, `node --check` on `bridge/console/*.js` and
+   `bin/lib/*.mjs`, `jq empty` on `*.json`), runs `bin/test` (the tests under
+   `tests/`, hermetic, whatever the branch touches), fast-forwards `main`,
    setting aside only the touched files the home has modified (the home's
    other uncommitted changes, another task's or the Director's, are never
    touched), restarts `guildery-console` (`bin/console`, `bin/lib/`,
@@ -37,7 +39,8 @@ The product repo (inklyne) has its own flow (`norms/L5-quality.md`).
      fix the cause, rerun.
    - `2` the rebase conflicts: aborted, files listed. The session that wrote
      the change resolves it in its worktree (`git rebase main`) and reruns.
-   - `3` a check failed: nothing merged; fix in the worktree, commit, rerun.
+   - `3` a check or `bin/test` failed: nothing merged; fix in the worktree,
+     commit, rerun.
    - `4` the home's uncommitted changes conflict with the branch: nothing
      merged (or, if the pop after the merge still conflicts, the stash is
      left): tell the Director.

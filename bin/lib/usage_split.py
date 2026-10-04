@@ -17,7 +17,7 @@ names it. The $ are the API-equivalent the sessions report, not quota %: the
 shares hold, not the amounts.
 
 Read by bin/observe stats (sessions.by_purpose) and bin/console (the « Coût
-aujourd'hui » signal). `python3 bin/lib/usage_split.py` runs the table below.
+aujourd'hui » signal). TABLE below is checked by tests/lib/test_usage_split.py (bin/test).
 """
 POSTES = ("release", "auto-amélioration", "auto-guidage", "conversation", "autre")
 RELEASE_THREADS = ("scope-", "grill-", "release-", "review-", "pr-")
@@ -107,10 +107,3 @@ TABLE = [
     ("stack-preview-overlay", None, "release"),
     ("--help", None, "autre"),   # bin/guildery spawn --help recorded as a session
 ]
-
-if __name__ == "__main__":
-    bad = [(r, t, want, purpose(r, t)) for r, t, want in TABLE if purpose(r, t) != want]
-    for r, t, want, got in bad:
-        print(f"FAIL purpose({r!r}, {t!r}) = {got!r}, want {want!r}")
-    print(f"{len(TABLE) - len(bad)}/{len(TABLE)} ok")
-    raise SystemExit(1 if bad else 0)

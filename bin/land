@@ -4,8 +4,10 @@
 # The home is the repository's main worktree, whichever worktree this runs from.
 #  1. lock runtime/land.lock, waiting LAND_LOCK_WAIT_S (default 300) at most
 #  2. rebase the branch on main in its worktree; a conflict: abort, list the files
-#  3. checks on the files the branch touches: bash -n (shell), python3 -m
-#     py_compile (Python), node --check (bridge/console/*.js), jq empty (*.json)
+#  3. checks on the files the branch touches: bash -n (shell, guildery.conf),
+#     python3 -m py_compile (Python), node --check (bridge/console/*.js,
+#     bin/lib/*.mjs), jq empty (*.json); then 3b. bin/test in the worktree,
+#     whatever the branch touches (hermetic: no live home, no network, no service)
 #  4. ff-merge into main in the home; the touched files the home has modified
 #     are stashed (those only), then popped. If they would conflict with the
 #     branch, nothing is merged.
@@ -18,7 +20,7 @@
 # Exit: 0 landed · 1 refused before anything (usage, no branch or worktree,
 # uncommitted work in the worktree, home not on a clean main, nothing to land,
 # lock timeout, main moved meanwhile) · 2 rebase conflict: aborted, the worktree
-# as it was; resolve in the worktree and rerun · 3 a check failed: nothing merged
+# as it was; resolve in the worktree and rerun · 3 a check or bin/test failed: nothing merged
 # · 4 the home's uncommitted changes conflict with the branch: nothing merged; or,
 # if the pop after the merge still conflicts, the stash is left: tell the Director
 # · 5 a service inactive after the restart: reverted by a new commit, restarted again.
@@ -115,9 +117,9 @@ main() {
     tool=""
     case $f in
       *.json) tool=json ;;
-      bridge/console/*.js) tool=node ;;
+      bridge/console/*.js|bin/lib/*.mjs) tool=node ;;
       *.py) tool=python ;;
-      *.sh) tool=bash ;;
+      *.sh|guildery.conf) tool=bash ;;
       *) case $first in
            '#!'*python*) tool=python ;;
            '#!'*bash*|'#!'*/sh|'#!'*/sh' '*|'#!'*' sh'|'#!'*' sh '*) tool=bash ;;
@@ -133,6 +135,21 @@ main() {
   done
   [ -z "$failed" ] || { printf %s "$failed" >&2; refuse 3 check "$(flat "$failed")"; }
   echo "land $slug: checks ok ($(grep -c . <<< "$checks") file(s))"
+
+  # 3b. The Guildery's tests on the tree as it will land, whatever the branch touches.
+  # bin/test unsets GUILDERY_HOME and the tests make their own throwaway home.
+  local t0 ms secs n
+  [ -x "$wt/bin/test" ] || refuse 3 test "bin/test missing or not executable in $wt; nothing merged"
+  t0=$(date +%s%N)
+  if ! out=$(cd "$wt" && bin/test </dev/null 2>&1 9>&-); then
+    printf '%s\n' "$out" >&2
+    msg=$(grep -m 5 -E '^(FAIL|ERROR): |^not ok |^✖ ' <<< "$out") || msg=$(tail -n 3 <<< "$out")
+    refuse 3 test "bin/test failed, nothing merged: $(flat "${msg:0:400}")"
+  fi
+  ms=$(( ($(date +%s%N) - t0) / 1000000 )); secs="$((ms / 1000)).$((ms % 1000 / 100)) s"
+  n=$(awk '/^Ran [0-9]+ tests? in / { n += $2 } /^(ℹ|#) tests [0-9]+$/ { n += $3 } END { print n + 0 }' <<< "$out")
+  checks+="tests: $n ($secs)"$'\n'
+  echo "land $slug: tests ok ($n in $secs)"
 
   # 4. Fast-forward main in the home, setting aside only the touched files it has modified.
   local -a dirty=() st=()
