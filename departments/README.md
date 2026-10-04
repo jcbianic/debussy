@@ -95,7 +95,22 @@ and gives each question an owner, Product applies his answers, the owner explain
 when he asks to dig. Details: `operating/prompts/department.md` § *Cadrage*,
 § *Grill*.
 
-## Charters (to author, sketch phase)
-`departments/<dept>/charter.md` — mission, scope, owned postures, **stewarded
-norms slice + how it proposes changes**, KPIs, escalation, head persona.
-Tech's is the exemplar for the execute+steward shape.
+## Charters
+`departments/<dept>/charter.md`, one per department (the governor's role is
+`operating/prompts/governor.md`). `bin/converse` gives it to the head in every
+conversation; the console shows it on the department page (« Lire la charte »).
+In French, ≤ 60 lines, these six sections in this order:
+1. `## Mission`: 2-3 sentences.
+2. `## Comment il la remplit`: the postures it leads, who it works with, what
+   it produces.
+3. `## Rôles`: bullets, one task per line (e.g. Design: prototypage d'écran,
+   audit d'accessibilité, production des vidéos de démo).
+4. `## Veille (normes)`: its norms slice and how it proposes a change.
+5. `## KPI`.
+6. `## Hors périmètre`: what belongs to another department, named.
+
+Sources: its roster row, the table above, the norms it holds, its threads and
+its real *Travaux*; no role invented outside them. **A new role the Director
+gives a department is added to its « Rôles »** (a commit, like any change to
+the Guildery). AIOps's charter keeps its longer operating shape, with the same
+« Rôles » section.

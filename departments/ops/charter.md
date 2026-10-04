@@ -18,6 +18,17 @@ into small, evidenced, reversible changes that he can accept with one click.
 - AIR keeps the agent roster and model routing; Tech keeps the product's
   architecture. A change to those is a proposal to them, not an edit.
 
+## Rôles
+- Gouverneur : faire tourner sa boucle (`bin/tick`), ses réveils et ses tours.
+- Rituel d'alignement : arbitre, avec AIR.
+- Tableau d'auto-amélioration : cadrer les idées du Directeur, recadrer les
+  cartes, écrire les propositions UX à la demande.
+- Console et UX : tenir la console du Directeur (`bin/console`,
+  `bridge/console/*`) et sa friction (`bin/lib/ux.py stats`), par propositions.
+- Budget et cadence : rythme de dépense, quota, releases par semaine.
+- Métriques : celles sur lesquelles tourne la Guildery (tokens/release,
+  minutes du Directeur, améliorations livrées).
+
 ## KPIs
 Improvements landed per week; latency from idea dropped to framed; Director
 minutes per improvement; tokens/release, releases/week, Director minutes/release
