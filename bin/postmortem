@@ -110,7 +110,7 @@ def start(version: str) -> str:
             lines += [f"\n## The {title} conversation (thread {subject})\n", talk]
     lines += block("Your previous post-mortem (rewrite it: see *A new run*)", RS.read_doc(RS.ARCHIVES, version, "lessons"))
     return RS.spawn(RS.ARCHIVES, version, f"postmortem-{version}", "\n".join(lines) + "\n",
-                    ["--item", f"postmortem-{version}", "--release", version, "--dept", "ops", "--budget", "3"])
+                    ["--item", f"postmortem-{version}", "--release", version, "--dept", "ops", "--budget", "8"])
 
 
 def main(argv: list[str]) -> int:
