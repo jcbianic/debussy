@@ -50,6 +50,12 @@ POLL_S = 3          # run_profiled's sampling period once a run is past its firs
 KILL_GRACE_S = 5    # SIGTERM → SIGKILL when a run is cut short
 GIB = 1024 ** 3
 PAGE = os.sysconf("SC_PAGE_SIZE")
+MIN_FREE_GIB = 8   # free on / for a run to start (norms/L5 « Norms from the 1.3.11 review », 2); bin/ci-prep and guildery.conf hold the same number
+
+
+def root_free_gib() -> float:
+    vfs = os.statvfs("/")
+    return vfs.f_bavail * vfs.f_frsize / GIB
 
 
 def vdir(runtime: Path) -> Path:

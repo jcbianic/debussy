@@ -369,6 +369,8 @@ auto_running() {
 }
 auto_wake() { # sets auto_note; 0 = mail sent
   local u lost resets n
+  local free; free=$(df -B1 --output=avail / | awk 'NR==2 {print int($1 / 1073741824)}')   # whole GiB, rounded down
+  if [ "${free:-0}" -lt "$MIN_FREE_GIB" ]; then auto_note="no auto: ${free:-?} GiB free on /, under $MIN_FREE_GIB"; return 1; fi
   u=$("$here/usage" --json 2>/dev/null) || { auto_note="no auto: quota unknown"; return 1; }
   lost=$(jq -r '.lost_at_reset // empty' <<<"$u"); resets=$(jq -r '.resets_at // empty' <<<"$u")
   if [ -z "$lost" ] || [ -z "$resets" ]; then auto_note="no auto: pace unknown (under 1 h of readings)"; return 1; fi

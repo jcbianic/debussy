@@ -33,7 +33,7 @@ import sys
 from pathlib import Path
 
 HOME = Path(__file__).resolve().parent.parent
-MIN_FREE_GIB = 5
+MIN_FREE_GIB = 8   # same floor as bin/lib/verify_queue.py (here also on the worktree's and the cache's volumes)
 GIB = 1024 ** 3
 PORT = 3100
 YARN_TIMEOUT_S = 1800

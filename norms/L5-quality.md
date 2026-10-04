@@ -25,6 +25,8 @@ for how work is packaged for the Director.
    exempt from the size caps above. Don't split it. `bin/pr-size` still reports
    the size, and reviewers don't raise size as a finding on these PRs. Every other
    rule still applies.
+   **Other waivers** (Director 2026-10-04): written in the PR body, `##
+   Dérogation de taille` (see « Norms from the 1.3.11 review », 3).
 4. **Green:** `make ci-fast` passes on the branch (the only PR gate; no remote CI
    runs on PRs). Agents get it through the verification queue, one run at a time
    on the machine: `bin/verify request <pr> --wait`, never `make ci-fast` by hand.
@@ -176,3 +178,36 @@ that comes back to the Director then.
 5. **Security follow-ups become issues.** Any security finding left as a
    follow-up is an issue labelled `dept:security` before the release merges,
    never only a line in a review or a journal.
+
+## Norms from the 1.3.11 review (Director 2026-10-04, option A of ask 04a4219f75)
+Source: `bridge/meetings/2026-10-04/committee-1359.md`, decision 9. Core of four;
+the other six proposals (a P-id on every release section, blocking light/dark
+captures and a11y checklist, red post-merge blocks the tag, an explicit model per
+kind of chantier, `north_star:` cites its SQL, a same-day review slot for an
+infra PR that closes an exposed port) are not adopted. The red-post-merge norm
+waits on the `vue-tsc` OOM of #1842 being fixed.
+1. **A data or privacy `should` has its issue before the merge.** A `should`
+   finding (PR review or release review) that touches data (what is measured,
+   stored or sent) or privacy is an issue before the PR merges into its
+   release, or before the release PR merges into `main` for a release-review
+   finding: labelled `dept:security` (privacy) or `dept:data` (measure), linked
+   in the PR body or the finding's triage. A line in a review or a journal is
+   not a trace. Reviewers name the missing issue in the finding.
+2. **Disk floor and empty diff.** `bin/verify` starts no run (`ci-fast` or the
+   release's `make ci`) and the tick sends no `from: auto` mail while `/` has
+   less than 8 GiB free (`MIN_FREE_GIB`, `guildery.conf`); the run ends
+   `error` (never `red`), the purge stays the Director's call. An auto
+   chantier whose work ends in an empty diff (no order dependence found,
+   nothing left to cover) stops there: no PR, its issue closed with the reason,
+   no retry on the same target.
+3. **A size waiver is written in the PR body.** A PR over a cap of § 3 carries,
+   in its body, a `## Dérogation de taille` section: the reason it can't split
+   and the split planned for what remains. Without it, the size is a reviewer
+   `blocker`; with it, the reviewer judges the reason and raises no size
+   finding. A waiver by the Director (ask, console) is quoted there with its date.
+4. **The notes' date is the merge day.** The `date` of a release's notes
+   (`frontend/content/release-notes/v<x.y.z>*.md`) is the day it merges into
+   `main`. No session sets it earlier: until then it is the placeholder the
+   notes carry, and the release's last commit before his merge (docs only, so
+   it doesn't age the notes) writes the merge day. Marketing writes it, the
+   straightener checks it.

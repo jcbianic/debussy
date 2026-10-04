@@ -23,8 +23,11 @@ end of this prompt.
   fix were reverted; no tests that only pin wording or mocks.
 - **DoD:** size (the PR's size box, or `$GUILDERY_HOME/bin/pr-size <PR>`):
   over any cap (app code 200 added, 400 added in all, 15 files) is a
-  `blocker` naming the split point, unless the PR already justifies why it
-  can't split. Tests beyond one per acceptance criterion are a `should`.
+  `blocker` naming the split point, unless the PR body has a `## Dérogation de
+  taille` section (reason it can't split, split planned for the rest: L5 «
+  Norms from the 1.3.11 review », 3), whose reason you then judge.
+  Tests beyond one per acceptance criterion are a `should`. A `should` on data or privacy
+  with no linked issue (`dept:security` / `dept:data`) is named as missing (same L5 section, 1).
   **TL;DR** first line, in plain writer terms (no code words): missing or
   written for a developer is a `blocker`. Trace block, review card complete,
   i18n EN+FR, conventions, no comments that narrate history, `make pr-metrics`.

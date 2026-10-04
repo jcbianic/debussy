@@ -504,6 +504,11 @@ def _run_one(req: dict) -> None:
         if green:
             return done("green", source="ledger", wait_s=res["wait_s"], ledger=ledger_path(wt, sha), ledger_note=note)
 
+    free = VQ.root_free_gib()   # `error`, never `red`: no test said anything, so no fix round opens on it
+    if free < VQ.MIN_FREE_GIB:
+        return done("error", reason=f"disque : / {free:.1f} Gio libres (< {VQ.MIN_FREE_GIB}): run not started, "
+                                    "a purge is the Director's call; request again once there is room")
+
     t0, since = time.monotonic(), time.time()
     out = RUNLOGS / f"{req['id']}.log"
     # Same wrapper the builder brief prescribes: the test Postgres is shared with agents' targeted runs.

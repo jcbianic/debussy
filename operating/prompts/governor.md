@@ -252,6 +252,9 @@ of chantiers running at once:
      (`free-test-issue`). **Never an issue of a milestone**: it belongs to a
      release, and its fix goes there. Nothing to do in the routine's target:
      take the next one; nothing anywhere: say so in the verdict and stop;
+     a chantier that ends on an empty diff stops (L5 « Norms from the 1.3.11
+     review », 2): you close the PR and the issue by hand, and don't start
+     another on the same target;
    - no issue yet: open one, `gh issue create -R <repo> --label auto` (create
      the label once if missing), no milestone, with what the routine found;
      then `bin/build <issue> <branch> <specialist> --release auto/<date>`

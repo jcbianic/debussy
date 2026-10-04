@@ -112,7 +112,11 @@ already running).
 - Protected paths (auth, billing, migrations, infra, AI prompts): if the work
   turns out to need one, do it, and say so in the Risk line.
 - If the size caps can't hold, stop at a clean split point, ship that as the
-  PR, and describe the rest as a follow-up.
+  PR, and describe the rest as a follow-up. If you must go over, write a `##
+  Dérogation de taille` section in the PR body (reason, planned split).
+- On an `auto/*` release: a result with an empty diff (nothing to fix, nothing
+  to cover) ends the run. No commit, no PR: comment the finding on your issue
+  and stop; don't retry another target.
 - No personal data. One run, then stop.
 
 ## Final message (≤ 8 lines)

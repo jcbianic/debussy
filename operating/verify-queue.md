@@ -145,7 +145,8 @@ Livraison requires). The queue does it now; agents still never run `make ci` by 
   written, push refused: the commit is undone, request again on the new head).
 - **red** (this run's ledger says red): no commit; `failures_tail` and `checks_log`
   (`runtime/verify/logs/<id>.checks.log`, as `--repeat`).
-- **error** (timeout, no fresh ledger: disk full, no database, yarn install failed): not a
+- **error** (timeout, no fresh ledger: disk full, no database, yarn install failed; or `/` under
+  8 GiB free before the run starts, reason « disque »): not a
   test failure; no fix round opens on it.
 - A normal answer: `<ns>-release-<x.y.z>-<sha8>.json`, `mode: full`, `source: run`, plus
   `release`; the Labo lists it as make ci. Exit codes as `request`.
@@ -183,7 +184,8 @@ of 934 waited, 14 over 60 s, up to 503 s; 2026-10-02 → 10-04).
 met a corrupt archive of the shared yarn cache (`$GUILDERY_CACHE/yarn`, every chantier's), and
 the governor cleaned it by hand. `bin/ci-prep <worktree>` does it before make ci, in place of
 the bare `yarn install`; it can be run by hand. Steps, in order, the first failure stops it:
-- **disque**: at least 5 GiB free on `/`, on the worktree's volume and on `$GUILDERY_CACHE`'s;
+- **disque**: at least 8 GiB free on `/` (the queue also refuses to start any run under 8 GiB on `/`),
+  on the worktree's volume and on `$GUILDERY_CACHE`'s;
   below, stop (a purge stays the Director's call).
 - **yarn**: `yarn install --frozen-lockfile --ignore-engines --mutex file:$GUILDERY_CACHE/yarn/.mutex`
   in `frontend/` (`--ignore-engines` as `bin/stack`, 4365f08: the lockfile's jsdoc-type-pratt-parser
