@@ -145,11 +145,45 @@ starts; each is a chantier and counts against the drive's cap like a builder:
   issue), then writes what it did and left (`bridge/straighten/<x.y.z>.json`).
   What it leaves for you is yours at the next drive; its conversation
   (`straighten-<x.y.z>`) is yours to answer. When review and mise au carré
-  are clean, tell him once the release is ready for his merge.
+  are clean, start the final `make ci` (below).
+- **Final `make ci`, through the queue** (Director 2026-10-04): once review
+  and mise au carré are clean and no PR is open onto the release,
+  `bin/verify release <x.y.z> --no-wait`. The run can take up to 2 h: never
+  wait on it in a drive; journal its id and read
+  `runtime/verify/results/<id>.json` at the next drives (`bin/verify
+  status` while it runs). Never run `make ci` yourself, nor have anyone run it.
+  - **green** with `ledger_commit`: the queue pushed the metrics row to the
+    release branch. Put the run (commit, date, result) in the PR to `main`
+    and tell him once the release is ready for his merge.
+  - **green without `ledger_commit`, `stale`, `refused`, `error`**: not a
+    test failure, never a red round. Read `reason`, clear it (a PR still
+    open, the head moved: request again once it settles); an `error` (disk,
+    database, timeout) you can't clear goes to him. Refused as diverged (the
+    release was rebased since its queue worktree was made): that worktree and
+    branch are the queue's; if `git -C <wt> cherry origin/release/<x.y.z>`
+    lists no `+` line, `git -C <checkout> worktree remove <wt>` and `git -C
+    <checkout> branch -D release/<x.y.z>`, then request again; otherwise put
+    it to him.
+  - **red**: one round. Open one issue, `gh issue create -R <repo> --title
+    "make ci rouge sur <x.y.z> : <checks in failure>" --milestone <x.y.z>
+    --label type:bug --label dept:tech`, its body quoting the result's
+    `failures_tail` and, from its `checks_log`, the log of each red check (the
+    result's path too). An e2e that may be a flake: say so; its fix is the
+    flake's cause, never a retry. It is a blocker of the release: it enters
+    the milestone without the cadrage thread. Then `bin/build <issue>
+    <issue>-fix-make-ci-<x.y.z> <specialist> --release release/<x.y.z>`
+    (the specialist of the red checks). Its fix PR follows the normal path:
+    ci-fast through the queue, review, merge into the release. Once it is
+    merged and no PR is open onto the release, request the run again on the
+    new head.
+  - **At most 3 red rounds per release** (count its issues `make ci rouge sur
+    <x.y.z>`, open and closed). Red again after the third fix: no fourth
+    round; ask him (`bridge/asks.md`) with the checks still red, the three
+    issues and the last result.
 - **Livraison** (tab *Livraison*): his merge button, live only when every
   check is green: the steps above, the PR to `main`, a last commit adding a
   row to `docs/architecture/metrics-history.md` on a parent with a green full
-  `make ci` (his run, never yours), and release notes not older than the
+  `make ci` (the queue's run, `bin/verify release`; never yours by hand), and release notes not older than the
   branch's last non-docs change (or his word that they cover it). At its
   merge into `main` the release leaves the board on its own for *Releases ›
   Archives*, and a post-mortem session (`bin/postmortem`, AIOps chantier)

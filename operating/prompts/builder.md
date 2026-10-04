@@ -59,6 +59,23 @@ the end of this prompt.
    warnings (justified) under the card. Don't write a size section: the
    heartbeat adds the size box under the TL;DR.
 
+## « make ci rouge » issues
+An issue titled `make ci rouge sur <x.y.z> : <checks>` is a red round of the
+release's final `make ci`, run by the verification queue (`bin/verify
+release`). Same steps as above, with:
+- **Reproduce from the logs** the issue quotes (`failures_tail`, the per-check
+  logs of its `checks_log`, the result file it names under
+  `$GUILDERY_HOME/runtime/verify/`), and with targeted tests through
+  `$GUILDERY_HOME/bin/testrun --` where the tier allows (pytest, vitest).
+- **Fix the cause**: in the test, its setup, or the code. A test « fixed » by
+  weakening it (assertion removed, skip, a longer timeout without a cause) is
+  a review `blocker`, as in the DoD. A flaky e2e: fix the flake's cause, never
+  a retry.
+- **You still never run `make ci` nor the e2e tiers** (Hard limits): the
+  queue's next full run, which the governor requests once your PR is merged,
+  is the proof. Say in the PR body what the fix should turn green and why,
+  and that the e2e part is unproven until that run.
+
 ## Shared machine: serialize the heavy parts
 Several builders run at once on one host with one test Postgres (`:5334`,
 already running).
@@ -90,7 +107,8 @@ already running).
   under the Director's account: without the marker, `bin/sweep` takes your
   comment for his feedback and hands it back to the governor.
 - Never run `make ci`, `make ci-e2e`, `make e2e*`, `make deploy`, or migrations
-  against a non-test database.
+  against a non-test database. A release's `make ci` is the queue's
+  (`bin/verify release`, the governor's request), never yours.
 - Protected paths (auth, billing, migrations, infra, AI prompts): if the work
   turns out to need one, do it, and say so in the Risk line.
 - If the size caps can't hold, stop at a clean split point, ship that as the

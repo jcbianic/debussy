@@ -37,8 +37,10 @@ for how work is packaged for the Director.
    of `logs/ci/*.log`) and pastes the three results in the PR: status, duration,
    `Errors` found or none. Fallback if `--repeat` is not available: three empty
    commits (`git commit --allow-empty`), one request each. `make ci` is the
-   Director's release gate, run at the end of the release chain, and
-   agents never run it. No remote CI anywhere: everything runs locally (Director
+   release gate, run at the end of the release chain by the same queue
+   (`bin/verify release <x.y.z>`, Director 2026-10-04, proposal 2026-10-04-d3):
+   the final run and its re-runs are the queue's, and agents never run it by
+   hand. No remote CI anywhere: everything runs locally (Director
    2026-10-02; queue design in `operating/verify-queue.md`).
 5. **Tested at the lowest tier that can observe the change:** vitest,
    ui-integration, backend pytest (TDD, integration first), or an e2e-live journey
@@ -94,7 +96,17 @@ it (`bin/stack ls`), and the steps to follow there.
    PR, every PR at the release's milestone without a stale `pr:*` state
    label, the PR to `main` closing every milestone issue (`Closes #N`: GitHub
    closes an issue only on a merge into `main`) and its notes naming every
-   merged PR, the live stack on the branch head. Then the Director merges.
+   merged PR, the live stack on the branch head. Then the final `make ci`
+   (Director 2026-10-04): the governor requests it from the queue
+   (`bin/verify release <x.y.z>`) once review and mise au carré are clean and
+   no PR is open onto the release; green, the queue commits the metrics row
+   it wrote, alone, to the release branch (never `main`). Red, each round is
+   one issue (`make ci rouge sur <x.y.z> : <checks>`, release milestone,
+   `type:bug`) and one builder, whose fix PR follows the normal path, then the
+   run again on the new head; at most 3 red rounds, then it goes to the
+   Director. A test « fixed » by weakening it (assertion removed, skip, longer
+   timeout without cause) is a review `blocker`. The merge to `main` stays
+   the Director's.
 4. **Release notes (Director 2026-10-02, from 1.3.11).** Marketing writes
    the notes (FR + EN, `frontend/content/release-notes/v<x.y.z>.md` and
    `.en.md`) from the merged PRs, after the scope is frozen; Product
@@ -154,9 +166,9 @@ that comes back to the Director then.
    toggle or a stored preference ships a test of the default state, with a
    blank setting and with a remembered one (1.3.10 f1: the AI layer off by
    default showed nothing). Reviewers raise a missing one as a blocker.
-3. **`make ci` logged, `main` green.** The Director's `make ci` run is logged
-   (commit, date, result) and linked in the release PR to `main`. No release →
-   `main` PR is opened for merge on a red `main`.
+3. **`make ci` logged, `main` green.** The release's `make ci` run (the queue's,
+   `bin/verify release`) is logged (commit, date, result) and linked in the
+   release PR to `main`. No release → `main` PR is opened for merge on a red `main`.
 4. **A session is resumed only by its own role.** `--resume` continues a
    session with the same role that started it (a builder resumes a builder, a
    reviewer a reviewer); another role starts a new session with the prior

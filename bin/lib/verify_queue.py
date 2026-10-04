@@ -1,5 +1,6 @@
-"""verify_queue — state of the verification runs: the single-slot queue (bin/verify),
-the Director's make ci (bin/verify import-full) and the agents' targeted runs (bin/testrun).
+"""verify_queue — state of the verification runs: the single-slot queue (bin/verify:
+ci-fast per PR, a release's final make ci), the make ci runs by hand (bin/verify import-full)
+and the agents' targeted runs (bin/testrun).
 
 Design: operating/verify-queue.md. Everything is a file under runtime/verify/:
 
@@ -7,17 +8,19 @@ Design: operating/verify-queue.md. Everything is a file under runtime/verify/:
   current.json        the request the worker is running now
   results/<id>.json   an answer, written once, never edited; `mode` names its type:
                         fast      <ns>-pr<N>-<sha8>.json, a make ci-fast of the queue
-                        full      full-<sha>-<date>.json, a make ci ledger copied by import-full
+                        full      <ns>-release-<x.y.z>-<sha8>.json, a release's make ci run by
+                                  the queue (bin/verify release); full-<sha>-<date>.json, a make ci
+                                  ledger copied by import-full
                         targeted  <ns>-targeted-<sha8>.json, a bin/testrun run
-                      `profile`: the load run_profiled() measured (fast and targeted runs).
+                      `profile`: the load run_profiled() measured (the queue's runs, targeted runs).
                       bin/compact deletes it after VERIFY_KEEP_DAYS
   logs/<id>.log       a run's output: inklyne's scripts/ci.sh prints `[STATE] <check>` lines
                       (WAITING → RUNNING → SUCCESS|FAIL|WARN|SKIP) as each check moves
   slot.lock           flock held by the one worker; its pid is written inside
   queue.lock          flock around enqueue/dequeue (dedup of a commit queued twice)
 
-A finished run also has inklyne's ledger (the result's `ledger`, logs/ci/runs/<sha>.fast
-in the PR's worktree): check_<slug>=<STATE>|<seconds> per check, fact_<slug>=<text>.
+A finished run also has inklyne's ledger (the result's `ledger`, logs/ci/runs/<sha>.<mode>
+in the run's worktree): check_<slug>=<STATE>|<seconds> per check, fact_<slug>=<text>.
 
 bin/verify and bin/testrun write this state; the console (Usine, Labo) reads it through snapshot().
 """
@@ -264,8 +267,10 @@ def requester_of(runtime: Path, rid: str | None, cache: dict) -> dict:
 
 def mode_of(name: str) -> str:
     """A result's mode from its file name, so snapshot() reads only the answers it lists:
-    full-<sha>-<date>.json (a make ci ledger), <ns>-targeted-….json, else a ci-fast request."""
-    return "full" if name.startswith("full-") else "targeted" if "-targeted" in name else "fast"
+    full-<sha>-<date>.json (a make ci ledger) and <ns>-release-….json (a release's make ci),
+    <ns>-targeted-….json, else a ci-fast request."""
+    return ("full" if name.startswith("full-") or "-release-" in name
+            else "targeted" if "-targeted" in name else "fast")
 
 
 def result_row(r: dict) -> dict:

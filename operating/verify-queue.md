@@ -2,8 +2,8 @@
 
 Answer to ask « Gate e2e des releases »: no remote CI, everything local.
 `make ci-fast` gates each PR (iteration loop); `make ci` (full, both E2E tiers) is
-reserved for the end of a release. The Director runs `make ci` by hand for now;
-automating it comes later, through the same queue.
+reserved for the end of a release. Since 2026-10-04 (proposal 2026-10-04-d3, below) it runs
+through the same queue, `bin/verify release <x.y.z>`; agents still never run it by hand.
 
 ## Measured today (inklyne `logs/ci/runs/*.fast`, all worktrees, 2026-09-28 → 10-02)
 - 59 runs: min 283 s, median 355 s, p90 520 s, max 680 s; 22 red.
@@ -14,7 +14,7 @@ automating it comes later, through the same queue.
   another run (#2000, 20:10–20:40) [INFERENCE: contention, not measured separately].
   Machine: 4 cores, 31 GB; load average was 4.2 when measured.
 - ci-fast already runs from agent sessions (it is the PR gate today). Full `make ci`
-  has no record in any worktree: only the Director's terminal runs it.
+  had no record in any worktree: only the Director's terminal ran it (until d3, below).
 
 ## Risk
 N builders/reviewers each launching ci-fast = N × 4 cores and N × pytest on one machine,
@@ -32,8 +32,8 @@ concurrent runs share it]. Result: timeouts, flaky reds, 10+ minute runs.
   and read later); a request for a commit already green is answered from the ledger
   (`make ci-status`) without running. Same commit queued twice = one run, unless asked
   with `--repeat N` (below).
-- `full` mode stays Director-only until he decides to hand it over; the worker refuses it
-  unless the request carries his flag.
+- `full` mode runs only as a release's final run (`bin/verify release`, below); `request
+  --mode full` stays refused.
 - The console shows queue depth and wait time (so the cost of the single slot is visible).
 - Open point: the 4-core machine may run 2 slots if Postgres is isolated per slot; measure
   before widening.
@@ -65,12 +65,12 @@ the console's Labo lists the last 50 of each, with a type chip and filter, who a
 Director, « à la main » for a shell without a Guildery session) and the load.
 - **ci-fast** (`mode: fast`): the queue above. The worker runs it through
   `verify_queue.run_profiled()`, which samples while it runs and stores `profile`.
-- **make ci** (`mode: full`, `source: ledger`, `requester: director`): still run by hand by the
-  Director. `bin/verify import-full`, called by `bin/tick` each pass, copies every new
+- **make ci** (`mode: full`): run by the queue as a release's final gate (`bin/verify
+  release`, below: `source: run`, its requester, a profile), or by hand. `bin/verify
+  import-full`, called by `bin/tick` each pass, copies every new
   `logs/ci/runs/<sha>.full` of any inklyne worktree into `results/full-<sha>-<date>.json`
-  (result, branch, duration, dirty, checks in failure, facts) so it outlives the worktree;
-  the file's mtime is the run's end. No profile: the Guildery doesn't run it (running it
-  from the console through the queue in mode full is a separate decision).
+  (`source: ledger`, `requester: director`; result, branch, duration, dirty, checks in
+  failure, facts) so it outlives the worktree; the file's mtime is the run's end.
 - **Targeted** (`mode: targeted`): an agent's pytest or vitest, run as
   `$GUILDERY_HOME/bin/testrun -- <command>` (builder, reviewer, release-reviewer briefs).
   Not queued: targeted runs stay parallel. For any pytest and the full vitest suite
@@ -123,6 +123,39 @@ itself with three green runs in a row, without `Errors` (`norms/L2-priorities.md
   come from the commit's ledger when its result matches, and that ledger is the last run's:
   an earlier red run of a series whose last run is also red shows the last run's checks.
 
-Still open: mode full through the queue (Director's flag, not built); a second slot (needs
-Postgres isolated per slot, measure first); the red-run retry policy (a red commit requested
-again simply runs again).
+## The release's final make ci (2026-10-04, Director, proposal 2026-10-04-d3)
+The end of every release waited on his terminal: `make ci` on the release head, its
+debugging when red, then the commit of the metrics row it writes (the last commit
+Livraison requires). The queue does it now; agents still never run `make ci` by hand.
+- `bin/verify release <x.y.z> [--wait|--no-wait]`: mode full, same single slot and same
+  Postgres lock as ci-fast. Refused (exit 2) while a PR is open onto `release/<x.y.z>` (gh
+  `--base`; its own PR to `main` doesn't count). Its worktree is the queue's own,
+  `<checkout>/.claude/worktrees/release-<x.y.z>` on `release/<x.y.z>`: created (from the local
+  branch, else tracking `origin/release/<x.y.z>`) or fast-forwarded to origin; refused if
+  dirty or diverged (origin rewritten by a rebase: `git cherry origin/release/<x.y.z>` in it
+  lists what it holds that origin lacks). A metrics row a previous run left uncommitted is
+  dropped first. A run of the release already queued or running is answered with its id.
+- Worker: rechecks HEAD (`stale`), the tree (`refused`), no PR open, origin still at that
+  commit (`stale`); runs `(cd frontend && yarn install --frozen-lockfile)` (the worktree may
+  be new) then `flock /tmp/inklyne-pg-tests.lock make ci`, killed after 7200 s.
+- **green** (exit 0 and this run's `logs/ci/runs/<sha>.full` says green, dirty false):
+  commits `docs/architecture/metrics-history.md` alone, `chore(metrics): make ci <sha8>
+  green, ledger row for <x.y.z>`, and pushes it to `release/<x.y.z>` (never `main`, never
+  forced). `ledger_commit` names it; null with a `reason` when there is none (row not
+  written, push refused: the commit is undone, request again on the new head).
+- **red** (this run's ledger says red): no commit; `failures_tail` and `checks_log`
+  (`runtime/verify/logs/<id>.checks.log`, as `--repeat`).
+- **error** (timeout, no fresh ledger: disk full, no database, yarn install failed): not a
+  test failure; no fix round opens on it.
+- A normal answer: `<ns>-release-<x.y.z>-<sha8>.json`, `mode: full`, `source: run`, plus
+  `release`; the Labo lists it as make ci. Exit codes as `request`.
+- The loop (governor, `operating/prompts/governor.md` § Livraison): requested once review
+  and mise au carré are clean; each red round opens one issue `make ci rouge sur
+  <x.y.z> : <checks>` and a builder (`operating/prompts/builder.md` « make ci rouge »), whose
+  fix PR follows the normal path; then the run again on the new head. At most 3 red rounds,
+  then an ask to the Director. The merge to `main` stays his.
+
+Still open: a second slot (needs Postgres isolated per slot, measure first); the red-run
+retry policy for ci-fast (a red commit requested again simply runs again); a console button
+for the release run; inklyne's Makefile still says `make ci` is not for an agent session
+(the queue worker is a script; the line stays until a product PR).
