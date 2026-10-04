@@ -69,6 +69,7 @@ import shutil
 import signal
 import socket
 import ssl
+import statistics
 import struct
 import subprocess
 import sys
@@ -90,7 +91,7 @@ import factory as FACTORY   # noqa: E402  (the Usine tab: bin/lib/factory.py)
 from asks import BRIEFS, parse_asks, read_brief   # noqa: E402  (bridge/asks.md, bridge/briefs/)
 import release_steps as RS   # noqa: E402  (the grill and the review of a release, bin/lib/release_steps.py)
 import ux as UX   # noqa: E402  (the Director's use of the console: bin/lib/ux.py)
-from usage_split import split as usage_split   # noqa: E402  (what each session's cost went to)
+from usage_split import split as usage_split, purpose as usage_purpose   # noqa: E402  (what each session's cost went to)
 from host import host, HOST_LIMITS, SAMPLE_KEYS as HOST_SAMPLE_KEYS   # noqa: E402  (the machine's vital signs: bin/lib/host.py)
 PARIS = ZoneInfo("Europe/Paris")
 
@@ -1161,7 +1162,7 @@ def _sample(kind: str, tag: bytes, line: bytes) -> tuple[datetime, dict] | None:
 
 
 def quota_history(days: int = 30) -> list[dict]:
-    """État › Quota, the curves: [{ts, week, five_hour, week_resets}]."""
+    """État › Quota and Réglages › Usage, the curves: [{ts, week, five_hour, week_resets}]."""
     return hourly_samples("quota.sample", days)
 
 
@@ -1169,6 +1170,79 @@ def host_history(days: int = 30) -> dict:
     """Réglages › Machine, the curves: {limits: HOST_LIMITS, samples: [{ts, <the
     HOST_SAMPLE_KEYS read that hour>}]}; an hour without a sample is a gap."""
     return {"limits": HOST_LIMITS, "samples": hourly_samples("host.sample", days)}
+
+
+_USAGE: dict[str, tuple[int, dict | None]] = {}   # session file name -> (mtime_ns, its ended record or None)
+_USAGE_LOCK = threading.Lock()
+EFFORT_DEFAULT = "défaut omp"   # no --thinking passed (bin/guildery): omp's own default, not a missing datum
+
+
+def _usage_rec(f: Path) -> dict | None:
+    try:
+        s = json.loads(f.read_text())
+    except (OSError, ValueError):
+        return None
+    a, b = parse_ts(s.get("started_at") or ""), parse_ts(s.get("ended_at") or "")
+    if s.get("status") == "running" or not a or not b:
+        return None
+    role, cost, fam = s.get("role") or "", s.get("cost_usd"), model_family(s.get("model_id") or s.get("model"))
+    return {"end": b, "day": b.astimezone(PARIS).date().isoformat(), "dur": max(0.0, (b - a).total_seconds()),
+            "cost": cost if isinstance(cost, (int, float)) else None,
+            "model": fam if fam in MODEL_FAMILIES else "autre", "effort": s.get("effort") or EFFORT_DEFAULT,
+            "purpose": usage_purpose(role, s.get("thread")), "role": role.split("-")[0] or role or "?"}
+
+
+def _usage_agg(rs: list[dict]) -> dict:
+    costs, durs = [r["cost"] for r in rs if r["cost"] is not None], [r["dur"] for r in rs]
+    return {"n": len(rs), "cost_usd": round(sum(costs), 2),
+            "cost_mean_usd": round(sum(costs) / len(costs), 2) if costs else None,
+            "dur_median_s": round(statistics.median(durs)) if durs else None,
+            "dur_mean_s": round(sum(durs) / len(durs)) if durs else None}
+
+
+def usage_history(days: int = 30) -> dict:
+    """Réglages › Usage: the sessions (runtime/sessions/*.json, not running, with
+    a start and an end) ended in the last `days` days, today included. sessions:
+    the period's {n, cost_usd, cost_mean_usd (over those with a cost),
+    dur_median_s, dur_mean_s}; by_day: [{day, <the same>}], every day oldest
+    first; by_model (family: opus, sonnet, haiku, autre), by_effort (EFFORTS
+    order, then « défaut omp »), by_purpose (usage_split.purpose), by_role (the
+    role's prefix before its first dash): [{key, <the same>}], by cost but
+    by_effort. The $ are the API-equivalent the sessions report, not quota %.
+    Cached per file on its mtime: the first call reads every record, the next
+    ones only what changed."""
+    today = datetime.now(PARIS).date()
+    start = today - timedelta(days=days - 1)
+    since = datetime(start.year, start.month, start.day, tzinfo=PARIS)
+    with _USAGE_LOCK:
+        seen = set()
+        for f in SESSIONS.glob("*.json"):
+            try:
+                m = f.stat().st_mtime_ns
+            except OSError:
+                continue
+            seen.add(f.name)
+            if _USAGE.get(f.name, (None,))[0] != m:
+                _USAGE[f.name] = (m, _usage_rec(f))
+        for gone in set(_USAGE) - seen:
+            del _USAGE[gone]
+        rs = [r for _, r in _USAGE.values() if r and r["end"] >= since]
+
+    def group(key: str) -> dict[str, list[dict]]:
+        out: dict[str, list[dict]] = {}
+        for r in rs:
+            out.setdefault(r[key], []).append(r)
+        return out
+
+    def by(key: str, order: tuple = ()) -> list[dict]:
+        rows = [{"key": k} | _usage_agg(v) for k, v in group(key).items()]
+        return sorted(rows, key=lambda x: (order.index(x["key"]) if x["key"] in order else len(order), -x["cost_usd"]))
+    per_day = group("day")
+    return {"days": days, "since": start.isoformat(), "sessions": _usage_agg(rs),
+            "by_day": [{"day": d} | _usage_agg(per_day.get(d, []))
+                       for d in ((start + timedelta(days=i)).isoformat() for i in range(days))],
+            "by_model": by("model"), "by_effort": by("effort", EFFORTS + (EFFORT_DEFAULT,)),
+            "by_purpose": by("purpose"), "by_role": by("role")}
 
 
 _DEPT_EV: dict[str, tuple[int, list[tuple[datetime, str, str, str]]]] = {}   # day -> (bytes consumed, its exchanges (t, kind, from, to))
@@ -4466,9 +4540,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif url.path == "/api/quota/history":   # État › Quota, the curves (not in /api/state: up to 1440 points)
             days = q.get("days", ["30"])[0]
             self.send(200, json.dumps(quota_history(max(1, min(int(days) if days.isdigit() else 30, 60)))).encode())
-        elif url.path == "/api/host/history":   # Réglages › Machine, the curves (read on the tab only)
+        elif url.path in ("/api/host/history", "/api/usage/history"):   # Réglages › Machine, › Usage (read on the tab only)
             days = q.get("days", ["30"])[0]
-            self.send(200, json.dumps(host_history(max(1, min(int(days) if days.isdigit() else 30, 60)))).encode())
+            fn = host_history if url.path == "/api/host/history" else usage_history
+            self.send(200, json.dumps(fn(max(1, min(int(days) if days.isdigit() else 30, 60))), ensure_ascii=False).encode())
         elif url.path == "/api/dept/graph":   # Départements › Interactions (not in /api/state: read on the tab only)
             days = q.get("days", ["7"])[0]
             self.send(200, json.dumps(dept_graph(max(1, min(int(days) if days.isdigit() else 7, 60)))).encode())

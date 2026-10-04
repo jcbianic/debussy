@@ -206,7 +206,7 @@ button.bnew:hover{filter:brightness(.96)}
 .qh .hv{fill:transparent}.qh .hv:hover{fill:var(--accent-soft)}
 .qh .lim{stroke:var(--ink2);stroke-width:1;stroke-dasharray:3 3;opacity:.7}.qh text.lim{fill:var(--ink2);stroke:none}
 .qh .warnl{stroke:var(--warn);stroke-width:1;stroke-dasharray:2 3}.qh text.warnl{fill:var(--warn);stroke:none}
-.qh .wk{fill:var(--line2);opacity:.6;pointer-events:none}
+.qh .wk{fill:var(--line2);opacity:.6;pointer-events:none}.qh .bar{fill:var(--accent);opacity:.75}.qh .bar:hover{opacity:1}
 /* Départements › Interactions, the graph (renderDeptGraph) */
 .dg{display:block;width:100%;max-width:620px;height:auto;margin:0 auto;overflow:visible}
 .dg .e{fill:none;stroke-linecap:round;stroke-opacity:.5}.dg .e.thread{stroke:var(--accent)}.dg .e.handoff{stroke:var(--violet)}.dg .e.both{stroke:var(--warn)}
@@ -732,6 +732,7 @@ const NAV = [
     {k: "settings/factory", l: "Chantiers", hint: () => `${(S.workers_cfg || {}).max_workers ?? S.max_workers ?? "?"} en parallèle`},
     {k: "settings/models", l: "Modèles", hint: () => "par département"},
     {k: "settings/remote", l: "Accès distant", hint: () => !S.remote ? "" : S.remote.on ? "ouvert" : "fermé"},
+    {k: "settings/usage", l: "Usage", hint: () => `${usd(S.cost_today) || "$0"} aujourd'hui`},
     {k: "settings/machine", l: "Machine", hint: () => { const h = S.host || {}; return ((h.measures || []).find(m => m.key === h.worst) || {}).short || ""; }},
     {k: "settings/browser", l: "Ce navigateur", hint: () => `voix ${ttsName(ttsVoice())} · suivi ${uxOn() ? "actif" : "coupé"}`}]},
 ];
@@ -1106,7 +1107,7 @@ function quotaCharts() {
     <div class="qhl">Fenêtre de 5 h <span>— utilisé · <i class="k-cap">┄ seuil ${QH_HOLD} %</i></span></div>
     ${chart(`<path class="used" d="${line(s => s.f)}"/>`, QH_HOLD, `seuil ${QH_HOLD} %`)}`;
 }
-// Réglages › Machine (proposal 2026-10-04-d50): read on the tab only, never in /api/state.
+// Réglages › Machine and › Usage (proposal 2026-10-04-d50): read on the tab only, never in /api/state.
 // Loaded when the tab opens (not drawn for over a minute: render runs every 30 s), then once an hour.
 const histAt = {}, histSeen = {};
 function histLoad(k, url, set) {
@@ -1166,8 +1167,36 @@ function machineCharts() {
       ${hourChart(pts, s => s[k], ymax, refs, x0, x1, wmax, tip)}`;
   }).join("") + `<div class="sp-note">Un relevé par heure (bin/observe, au battement) ; un trou : pas de relevé cette heure-là (Guildery en pause, machine éteinte). Seuils : HOST_LIMITS, bin/lib/host.py.</div>`;
 }
+// Réglages › Usage: the ended sessions (GET /api/usage/history?days=N), per day and per model, effort, poste, role.
+let uhist = {}, uhistDays = 30;
+const secs = s => { if (s == null) return ""; if (s < 90) return `${s} s`; const m = Math.round(s / 60);
+  return m < 90 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`; };
+const USAGE_TABLES = [["by_model", "Modèle", "par famille : claude-opus-5-5 et opus confondus"],
+  ["by_effort", "Effort", "« défaut omp » : aucun effort passé à la session, celui d'omp par défaut"],
+  ["by_purpose", "Poste", "bin/lib/usage_split.py"], ["by_role", "Rôle", "le rôle avant son premier tiret : build, review, dept, governor…"]];
+function usageStats() {
+  const days = uhistDays, u = uhist[days];
+  histLoad("usage-" + days, `/api/usage/history?days=${days}`, j => { uhist[days] = j; });
+  const pick = `<div class="sp-row"><span>Période</span><b><span class="seg">${[7, 30].map(d =>
+    `<button class="small ${days === d ? "sel" : ""}" onclick="uhistDays=${d};render()">${d} j</button>`).join("")}</span></b></div>`;
+  if (!u) return pick + `<div class="sp-note">lecture des sessions…</div>`;
+  const s = u.sessions, n = u.by_day.length, W = 400, PT = 8, PH = 60, H = PT + PH + 12, bw = W / n;
+  const ymax = Math.max(1, ...u.by_day.map(d => d.cost_usd)), noon = d => Date.parse(d + "T12:00:00");
+  const bars = `<svg class="qh" viewBox="0 0 ${W} ${H}" role="img">${u.by_day.map((d, i) => { const h = d.cost_usd / ymax * PH, lb = axisDay(noon(d.day), n <= 8);
+      return `<rect class="bar" x="${(i * bw + bw * .1).toFixed(1)}" y="${(PT + PH - h).toFixed(1)}" width="${(bw * .8).toFixed(1)}" height="${Math.max(h, 0).toFixed(1)}"><title>${esc(`${paris(noon(d.day), {weekday: "short", day: "numeric", month: "numeric"})} · ${d.n} sessions · ${usd(d.cost_usd) || "$0"} · durée médiane ${secs(d.dur_median_s) || "?"}, moyenne ${secs(d.dur_mean_s) || "?"}`)}</title></rect>`
+        + (lb ? `<text x="${(i * bw + 1).toFixed(1)}" y="${H - 2}">${lb}</text>` : ""); }).join("")}
+    <line class="ax" x1="0" x2="${W}" y1="${PT + PH}" y2="${PT + PH}"/><text x="0" y="${PT - 1}">${usd(ymax)}</text></svg>`;
+  const table = ([k, title, note]) => `<h3 class="small" style="margin:1rem 0 .3rem">${title} <span class="muted">· ${esc(note)}</span></h3>
+    <table class="list"><tr><th>${title}</th><th class="right">Sessions</th><th class="right">Coût total</th><th class="right">Coût moyen</th><th class="right">Durée médiane</th></tr>
+    ${u[k].map(r => `<tr><td>${esc(r.key)}</td><td class="right">${r.n}</td><td class="right">${usd(r.cost_usd) || "$0"}</td><td class="right">${usd(r.cost_mean_usd)}</td><td class="right">${secs(r.dur_median_s)}</td></tr>`).join("")
+      || `<tr><td colspan="5" class="muted">aucune session</td></tr>`}</table>`;
+  return pick + `<div class="sp-row"><span>Depuis le ${paris(noon(u.since), {day: "numeric", month: "long"})}</span><b>${s.n} sessions · ${usd(s.cost_usd) || "$0"} · durée médiane ${secs(s.dur_median_s) || "?"}, moyenne ${secs(s.dur_mean_s) || "?"}</b></div>
+    <div class="qhl">Coût par jour <span>— survole une barre : sessions, durées</span></div>${bars}
+    ${USAGE_TABLES.map(table).join("")}
+    <div class="sp-note">Les $ sont l'équivalent API que rapporte chaque session, pas le % de quota : le quota, ce sont les courbes au-dessus. Sessions terminées (runtime/sessions), comptées au jour de leur fin.</div>`;
+}
 function statePanel() {
-  if (!stateOpen) { qhistAt = 0; return ""; }   // reopened: the curves reload
+  if (!stateOpen) { if (tab !== "settings/usage") qhistAt = 0; return ""; }   // reopened: the curves reload (Réglages › Usage draws them too)
   const {w, f, allowed, wTitle, fTitle} = quota(), g = gov(), paused = S.paused.on;
   return `<div class="statepanel panel" role="dialog" aria-label="État de la Guildery">
     <div class="sp-h">État</div>
@@ -2887,6 +2916,7 @@ function renderSettings(sub = "") {
   const nav = subNav("settings"), pane = (h, body) => `<section class="panel" style="padding:1rem;margin-bottom:16px;max-width:760px"><h2 class="sec">${h}</h2>${body}</section>`;
   if (sub === "budget") return nav + renderBudget();
   if (sub === "factory") return nav + (workersPanel() || `<div class="empty">Réglages des chantiers pas encore lus.</div>`);
+  if (sub === "usage") return nav + pane("Quota Claude", quotaCharts()) + pane("Sessions", usageStats());
   if (sub === "machine") return nav + pane("Machine maintenant", hostRows()) + pane("Historique", machineCharts());
   if (sub === "remote") return nav + pane("Accès distant", remoteRows() || `<div class="empty">État de l'accès distant pas encore lu.</div>`);
   if (sub === "models") return nav + pane("Modèle et effort par défaut", (S.roster || []).map(d =>
