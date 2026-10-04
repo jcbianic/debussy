@@ -38,6 +38,22 @@ and the product with `gh pr view|list`, `gh issue view|list -R <repo>` and
   file written (`bridge/asks.md`, AIOps's framing files and Product's cadrage
   and grill notes aside, and the owner's notes of a topic grill, below).
 
+## Travaux (thread `dept-<you>…`, Director 2026-10-04)
+What the Director asks you outside the code (a demo video, a contact list, a
+sound or animation study, a roadmap) is followed on his board *Départements ›
+Travaux*: one card per conversation, its stage the last `work:` line you add
+to your reply's header (the frontmatter, after `reply_to:`). In a `dept-*`
+conversation, when his request is work (a deliverable, not a plain question):
+- `work: framed` once you have framed it: the reply gives the deliverable, the
+  steps and what you expect from him;
+- `work: building` while you produce it;
+- `work: delivered` when it is done: the reply's first line says what and where.
+
+A plain question: `work: none` (no card). A reply that doesn't move the work
+needs no `work:`, the last one stands; a request you never qualify stays on
+his board as « Déposée, à qualifier ». He closes a card by archiving the
+conversation.
+
 ## Cadrage (thread `scope-<x.y.z>`, Director 2026-10-02)
 Product leads the cadrage of every release: what its milestone holds and in
 what order. Tech, QA and Marketing are its second voices, Design, Data or

@@ -527,7 +527,7 @@ def messages() -> list[dict]:
                     "channel": meta.get("channel", ""), "to": meta.get("to", ""), "from": meta.get("from", ""),
                     "model": meta.get("model", ""), "context": meta.get("context", ""), "effort": meta.get("effort", ""),
                     "summary": meta.get("summary", ""), "summarize": meta.get("summarize", ""),
-                    "departments": meta.get("departments", ""),
+                    "departments": meta.get("departments", ""), "work": meta.get("work", "").lower(),
                     "attachments": [a.strip() for a in meta.get("attachments", "").split(",") if a.strip()],
                     "body": body.strip()})
     out.sort(key=lambda m: m["mtime"])
@@ -1182,6 +1182,40 @@ def next_idea_id(msgs: list[dict]) -> str:
     taken = {m["idea"] for m in msgs if m["idea"]} | {f.stem for f in (LOG / "proposals").glob(f"{day}-d*.json")}
     n = 1 + max((int(x[len(day) + 2:]) for x in taken if re.fullmatch(rf"{day}-d\d+", x)), default=0)
     return f"{day}-d{n}"
+
+
+def dept_work(msgs: list[dict], threads: list[dict]) -> list[dict]:
+    """Départements › Travaux (proposal 2026-10-04-d19): one card per
+    conversation dept-<id>* the Director opened, dept-governor aside. Its stage
+    is the department's last `work:` header (department.md § Travaux): none yet
+    = dropped (à qualifier), framed, building, delivered; `none` (a plain
+    question) leaves the board; an archived conversation is closed. Delivered
+    and closed cards stay BOARD_KEEP_DAYS. threads: thread_index's."""
+    now = datetime.now(PARIS)
+    opener, work = {}, {}
+    for m in msgs:   # oldest first: the department's latest header counts
+        opener.setdefault(m["thread"], m["who"])
+        if m["who"] == "guildery" and not m["inbound"] and m["work"] in ("framed", "building", "delivered", "none"):
+            work[m["thread"]] = m
+    out = []
+    for t in threads:
+        s = t["subject"]
+        if not s.startswith("dept-") or s == "dept-governor" or opener.get(t["id"]) != "director":
+            continue
+        w = work.get(t["id"])
+        stage = w["work"] if w else "dropped"
+        if stage == "none":
+            continue
+        done_at = w["at"] if stage == "delivered" else None
+        if t["archived"]:
+            stage, done_at = "closed", t["archived"]
+        if done_at and (parse_ts(done_at) or now) < now - timedelta(days=BOARD_KEEP_DAYS):
+            continue
+        out.append({"id": t["id"], "dept": s[5:], "title": t["title"] or t["id"], "stage": stage,
+                    "since": t["started"], "last": t["last"], "stage_at": w and w["at"], "done_at": done_at,
+                    "delivered": w["body"].split("\n")[0][:160] if w and w["work"] == "delivered" else "",
+                    "answered": t["answered"], "running": t["running"]})
+    return out
 
 
 
@@ -3196,6 +3230,7 @@ def build_state() -> dict:
         "models": MODELS, "efforts": EFFORTS,
         "roster": roster(), "signals": signals(CACHE["gh"], sess, ev, asks, stks, q, board),
         "running_roles": [s["role"] for s in running], "asks": asks, "verdicts": verdicts, "improvements": board,
+        "dept_work": dept_work(msgs, index),   # Départements › Travaux
         "releases": [release_view(r, msgs, stks, {s["role"] for s in running}, sess) for r in CACHE["gh"] or []] if CACHE["gh"] is not None else None,
         # The « Nouvelle release » form: proposed versions, planned milestones, the last suggestions.
         "new_release": CACHE["newrel"] and CACHE["newrel"] | {"suggest": dict(SUGGEST)},

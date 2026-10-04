@@ -683,7 +683,7 @@ const NAV = [
     {k: "self/journal", l: "Journal", hint: () => { const d = (S.docs || []).find(d => d.kind === "daily"); return d ? `revue du ${d.name}` : "revues, rétros, comités"; }},
     {k: "self/usage", l: "Analytics", hint: () => uxOn() ? "suivi actif ici" : "suivi coupé ici"}]},
   // Compact: one line of names, scrolled; also: #dept/<id> of a department the roster no longer has.
-  {k: "departments", l: "Départements", compact: true, also: "dept/", kids: () => [{k: "departments", l: "Vue d'ensemble"}, {k: "interactions", l: "Interactions"},
+  {k: "departments", l: "Départements", compact: true, also: "dept/", kids: () => [{k: "departments", l: "Vue d'ensemble"}, {k: "departments/work", l: "Travaux"}, {k: "interactions", l: "Interactions"},
     ...(S.roster || []).map(d => ({k: "dept/" + d.id, l: d.name})), {k: "committees", l: "Comités"}]},
   {k: "chat", l: "Conversation", n: c => c.chat, nt: n => `${n} message${n > 1 ? "s" : ""} du gouverneur non lu${n > 1 ? "s" : ""}`},
   // Every setting of the console (renderSettings); the views that had them keep a shortcut. ⚙ in the header,
@@ -3225,6 +3225,56 @@ function renderDepartments() {
           ${list.length ? `<a class="small" href="#dept/${esc(d.id)}">${list.length} conversation${list.length > 1 ? "s" : ""}</a>` : ""}${deptModelChip(d.id)}</div>
       </section>`; }).join("")}</div>`;
 }
+// Travaux (#departments/work, proposal 2026-10-04-d19): what he asks the departments outside the
+// code, one card per conversation dept-<id>* he opened (bin/console dept_work), its stage the
+// department's last `work:` header (department.md § Travaux). The self-improvement board's kanban;
+// a card opens its conversation, « Déposer une demande » a new one.
+const WORK_STAGES = [
+  ["dropped", "Déposées", "Demandées, pas encore qualifiées par le département"],
+  ["framed", "Cadrées", "Le département a cadré : livrable, étapes, ce qu'il attend de toi"],
+  ["building", "En cours", "Le département la produit"],
+  ["delivered", "Livrées", "Livrées (30 derniers jours)"],
+];
+let workDept = "";   // the department filter ("" all), page memory only
+function renderDeptWork() {
+  const all = S.dept_work || [], ro = (S.roster || []).filter(d => d.id !== "governor"), depts = [...new Set(all.map(w => w.dept))];
+  if (!depts.includes(workDept)) workDept = "";   // its last card gone: all again
+  const b = all.filter(w => !workDept || w.dept === workDept), closed = b.filter(w => w.stage === "closed");
+  const pick = choice.workDept || (ro[0] || {}).id || "";
+  const empty = {dropped: "Aucune demande à qualifier.", framed: "Rien de cadré.", building: "Rien en cours.", delivered: "Rien de livré ces 30 jours."};
+  const chip = (id, label) => `<button class="chip ${workDept === id ? "acc" : ""}" style="border:0;min-height:0;white-space:nowrap" aria-pressed="${workDept === id}" onclick="workDept='${esc(id)}';render()">${label}</button>`;
+  return subNav("departments") + `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Déposer une demande</h2>
+      <p class="small muted" style="margin-top:0">Une vidéo, une liste de contacts, une étude, une feuille de route : une conversation neuve avec le département. Il la cadre (livrable, étapes, ce qu'il attend de toi), la produit, puis la livre ; sa carte avance ici. Une simple question n'a pas de carte. Pour fermer une demande, archive sa conversation.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select onchange="choice.workDept=this.value" aria-label="Département">${ro.map(d => `<option value="${esc(d.id)}" ${d.id === pick ? "selected" : ""}>${esc(d.name)}</option>`).join("")}</select>
+        <button class="primary" onclick="workNew()">Déposer une demande</button></div></section>
+    ${depts.length > 1 ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px" role="group" aria-label="Filtrer par département">${chip("", "tous")}${depts.map(id => chip(id, esc(nameOf(id)))).join("")}</div>` : ""}
+    <section class="panel kanban">${WORK_STAGES.map(([k, l, sub]) => { const items = b.filter(w => w.stage === k);
+      return `<div class="col ${items.length ? "" : "empty-col"}"><h3 title="${esc(sub)}"><span>${l}</span><span>${items.length || ""}</span></h3>
+        ${items.map(workCard).join("") || `<div class="empty">${empty[k]}</div>`}</div>`; }).join("")}</section>
+    ${closed.length ? `<details data-open="work-closed" ${opened["work-closed"] ? "open" : ""} style="margin-top:1rem"><summary class="muted">Fermées (${closed.length}, 30 derniers jours)</summary>
+      ${closed.map(w => `<div class="sig"><span><a href="#" onclick="event.preventDefault();workOpen('${esc(w.id)}')">${esc(nameOf(w.dept))}</a> ${esc(w.title)}</span><b class="small muted">archivée ${esc(dayhm(w.done_at))}</b></div>`).join("")}</details>` : ""}`;
+}
+function workCard(w) {
+  const why = w.stage === "dropped" ? "à qualifier" : w.stage === "delivered" ? w.delivered || "livrée" : `${w.stage === "framed" ? "cadrée" : "en cours"} ${ago(w.stage_at)}`;
+  return `<div class="card clickable" onclick="if(!event.target.closest('a,button'))workOpen('${esc(w.id)}')">
+    <div class="small muted">${emblem(w.dept, "av")}${esc(nameOf(w.dept))} · ${esc(ago(w.since))}${w.answered ? `<span class="answered" title="le département a répondu" aria-label="le département a répondu">✓</span>` : ""}</div>
+    <div class="t">${esc(w.title)}</div>
+    ${w.running ? `<div class="meta"><span class="chip acc"><span class="dot live"></span>répond</span></div>` : ""}
+    <div class="why">${esc(why)}</div></div>`;
+}
+// One card's conversation, in the drawer: pinned in its subject (dept-<id>), as the department page would.
+function workOpen(id) {
+  const w = (S.dept_work || []).find(x => x.id === id), subj = "dept-" + w.dept;
+  convCur[subj] = id;
+  openThread({id: subj, to: w.dept, title: w.title});
+}
+function workNew() {
+  const id = choice.workDept || ((S.roster || []).find(d => d.id !== "governor") || {}).id;
+  if (!id) return;
+  const subj = "dept-" + id;
+  newConv(subj);
+  openThread({id: subj, to: id, title: nameOf(id) + " · nouvelle demande"});
+}
 // Interactions (#interactions): who talks to whom (GET /api/dept/graph, bin/console dept_graph),
 // loaded when the tab opens, then every 10 min while it stays open. The departments on a circle,
 // the governor at the center, one edge per pair: its width follows the count, its color the kind.
@@ -3470,7 +3520,7 @@ function render() {
   const pc = tab === "chat" && document.getElementById("chat"), pageAtBottom = !!pc && pc.getBoundingClientRect().bottom - innerHeight < 40;
   renderBar();
   uxSeen(tab);
-  const views = {releases: renderReleases, factory: renderFactory, lab: renderLab, decisions: renderDecisions, self: renderSelf, departments: renderDepartments, interactions: renderDeptGraph, committees: renderCommittees, chat: renderChat, demos: renderDemos, settings: renderSettings};
+  const views = {releases: renderReleases, factory: renderFactory, lab: renderLab, decisions: renderDecisions, self: renderSelf, departments: renderDepartments, "departments/work": renderDeptWork, interactions: renderDeptGraph, committees: renderCommittees, chat: renderChat, demos: renderDemos, settings: renderSettings};
   morph(document.getElementById("main"), (S.paused.on ? `<div class="banner bad"><b>En pause.</b> ${esc(S.paused.text)} <button class="small" onclick="togglePause()">Reprendre</button></div>` : "")
     + (S.build_off.on ? `<div class="banner warn"><b>Usine à l'arrêt :</b> rien ne part en chantier, les sessions en cours finissent.
       <button class="small" onclick="go('dept/ops')">${ico("chat")} Parler à AIOps</button><button class="small" onclick="go('dept/air')">${ico("chat")} Parler à AIR</button>
