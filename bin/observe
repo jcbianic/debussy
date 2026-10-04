@@ -3,7 +3,8 @@
 
 Diffs the state the Guildery already keeps in files (sessions, bridge messages,
 asks, PAUSE, NO_BUILD, stacks, tick.log) and, with gh, the PRs on release branches, then
-appends what changed as dated events to memory/log/events/<Paris date>.jsonl.
+appends what changed as dated events to memory/log/events/<Paris date>.jsonl. Once an
+hour it also samples the quota (quota.sample) and the machine (host.sample, bin/lib/host.py).
 Nothing has to call it at the right moment: whoever changed the state (a
 session, the Director, a script), the next pass records it.
 
@@ -110,13 +111,14 @@ def md_files(*dirs: Path):
 
 def observe_files(st: dict, log: Log, now: str):
     # Sessions: start and end, with cost and duration.
-    seen = st.setdefault("sessions", {})
+    seen, workers = st.setdefault("sessions", {}), 0   # workers: the chantiers running (host.sample)
     for f in (RUNTIME / "sessions").glob("*.json"):
         try:
             s = json.loads(f.read_text())
         except (OSError, ValueError):
             continue
         sid, status = s.get("id", f.stem), s.get("status")
+        workers += status == "running" and bool(s.get("worker"))
         prev = seen.get(sid)
         base = {"id": sid[:8], "role": s.get("role"), "model": s.get("model"),
                 **({"thread": s["thread"]} if s.get("thread") else {})}
@@ -240,6 +242,16 @@ def observe_files(st: dict, log: Log, now: str):
             st["quota_hour"] = hour
     except (OSError, ValueError, KeyError, TypeError):
         pass
+
+    # The machine, one sample per hour (Réglages › Machine): host()'s numbers and the chantiers running.
+    hour = datetime.now(PARIS).strftime("%F %H")
+    if st.get("host_hour") != hour:
+        try:
+            import host   # here, not at the top: its import reads guildery.conf, needed once an hour
+            log(now, "host.sample", **host.sample(), workers=workers)
+            st["host_hour"] = hour
+        except Exception:   # never a failed pass: a gap in the curves, tried again next pass
+            pass
 
 
 def observe_prs(st: dict, log: Log, now: str):

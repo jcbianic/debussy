@@ -204,6 +204,9 @@ button.bnew:hover{filter:brightness(.96)}
 .qh text{font-size:9px;fill:var(--muted);font-variant-numeric:tabular-nums}.qh text.cap{fill:var(--bad);stroke:none}
 .qh .used,.qh .allow,.qh line,.qh text{pointer-events:none}
 .qh .hv{fill:transparent}.qh .hv:hover{fill:var(--accent-soft)}
+.qh .lim{stroke:var(--ink2);stroke-width:1;stroke-dasharray:3 3;opacity:.7}.qh text.lim{fill:var(--ink2);stroke:none}
+.qh .warnl{stroke:var(--warn);stroke-width:1;stroke-dasharray:2 3}.qh text.warnl{fill:var(--warn);stroke:none}
+.qh .wk{fill:var(--line2);opacity:.6;pointer-events:none}
 /* Départements › Interactions, the graph (renderDeptGraph) */
 .dg{display:block;width:100%;max-width:620px;height:auto;margin:0 auto;overflow:visible}
 .dg .e{fill:none;stroke-linecap:round;stroke-opacity:.5}.dg .e.thread{stroke:var(--accent)}.dg .e.handoff{stroke:var(--violet)}.dg .e.both{stroke:var(--warn)}
@@ -729,6 +732,7 @@ const NAV = [
     {k: "settings/factory", l: "Chantiers", hint: () => `${(S.workers_cfg || {}).max_workers ?? S.max_workers ?? "?"} en parallèle`},
     {k: "settings/models", l: "Modèles", hint: () => "par département"},
     {k: "settings/remote", l: "Accès distant", hint: () => !S.remote ? "" : S.remote.on ? "ouvert" : "fermé"},
+    {k: "settings/machine", l: "Machine", hint: () => { const h = S.host || {}; return ((h.measures || []).find(m => m.key === h.worst) || {}).short || ""; }},
     {k: "settings/browser", l: "Ce navigateur", hint: () => `voix ${ttsName(ttsVoice())} · suivi ${uxOn() ? "actif" : "coupé"}`}]},
 ];
 const navKids = p => typeof p.kids === "function" ? p.kids() : p.kids || [];
@@ -1101,6 +1105,66 @@ function quotaCharts() {
     ${chart(`<path class="allow" d="${line(qhAllowed, true)}"/><path class="used" d="${line(s => s.w, true)}"/>`, cap || null, `plafond ${cap} %`, resets)}
     <div class="qhl">Fenêtre de 5 h <span>— utilisé · <i class="k-cap">┄ seuil ${QH_HOLD} %</i></span></div>
     ${chart(`<path class="used" d="${line(s => s.f)}"/>`, QH_HOLD, `seuil ${QH_HOLD} %`)}`;
+}
+// Réglages › Machine (proposal 2026-10-04-d50): read on the tab only, never in /api/state.
+// Loaded when the tab opens (not drawn for over a minute: render runs every 30 s), then once an hour.
+const histAt = {}, histSeen = {};
+function histLoad(k, url, set) {
+  const n = Date.now(), due = n - (histSeen[k] || 0) > 60e3 || n - (histAt[k] || 0) >= 3600e3;
+  histSeen[k] = n;
+  if (!due) return;
+  histAt[k] = n;
+  fetch(url).then(r => r.ok ? r.json() : null).then(j => { if (j) { set(j); render(); } }).catch(() => {});
+}
+const paris = (t, o) => new Date(t).toLocaleDateString("fr-FR", {...o, timeZone: "Europe/Paris"});
+const axisDay = (t, short) => short ? paris(t, {weekday: "short"}) : paris(t, {weekday: "short"}) === "lun." ? paris(t, {day: "numeric", month: "numeric"}) : "";
+// One hourly curve on [x0, x1], drawn like the quota curves: a gap for an hour without a sample, the
+// thresholds dashed (refs: [value, class, label]), the chantiers running as bars behind it (0 to wmax).
+function hourChart(pts, val, ymax, refs, x0, x1, wmax, tip) {
+  const W = 400, PT = 8, PH = 60, H = PT + PH + 12, X = t => ((t - x0) / (x1 - x0) * W).toFixed(1), hr = t => Math.floor(t / 3600e3);
+  const Y = v => (PT + (1 - Math.min(ymax, Math.max(0, v)) / ymax) * PH).toFixed(1), hw = Math.max(.5, 3600e3 / (x1 - x0) * W);
+  let d = "", prev = null;
+  for (const s of pts) { const v = val(s);
+    if (v == null) { prev = null; continue; }
+    d += prev && hr(s.t) - hr(prev.t) <= 1 ? `L${X(s.t)},${Y(v)}` : `M${X(s.t)},${Y(v)}l0,0`; prev = s; }
+  const days = [], short = x1 - x0 <= 8 * 86400e3;   // Paris midnights
+  for (let t = Math.ceil(x0 / 3600e3) * 3600e3; t <= x1; t += 3600e3) if (QH_HOUR.format(t) === "00") { days.push(t); t += 22 * 3600e3; }
+  return `<svg class="qh" viewBox="0 0 ${W} ${H}" role="img">
+    ${days.map(t => `<line class="day" x1="${X(t)}" x2="${X(t)}" y1="${PT}" y2="${PT + PH}"/>${axisDay(t, short) ? `<text x="${(+X(t) + 2).toFixed(1)}" y="${H - 2}">${axisDay(t, short)}</text>` : ""}`).join("")}
+    ${pts.filter(s => s.workers > 0).map(s => { const h = Math.min(1, s.workers / wmax) * PH;
+      return `<rect class="wk" x="${(+X(s.t) - hw / 2).toFixed(1)}" y="${(PT + PH - h).toFixed(1)}" width="${hw.toFixed(1)}" height="${h.toFixed(1)}"/>`; }).join("")}
+    <line class="ax" x1="0" x2="${W}" y1="${PT + PH}" y2="${PT + PH}"/>
+    ${refs.filter(([v]) => v != null).map(([v, cls, l]) => `<line class="${cls}" x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}"/><text class="${cls}" ${cls === "warnl" ? `x="2" text-anchor="start"` : `x="${W}" text-anchor="end"`} y="${+Y(v) - 2}">${esc(l)}</text>`).join("")}
+    ${pts.map(s => `<rect class="hv" x="${(+X(s.t) - hw / 2).toFixed(1)}" y="${PT}" width="${hw.toFixed(1)}" height="${PH}"><title>${esc(tip(s))}</title></rect>`).join("")}
+    <path class="used" d="${d}"/></svg>`;
+}
+// Réglages › Machine: bin/observe's hourly host.sample (GET /api/host/history, 30 days), one curve per measure.
+let hhist = null, hhistRange = 7;
+const HOST_CHARTS = [   // [host.sample key, title, unit, HOST_LIMITS key]
+  ["cpu_wait_pct", "CPU en attente", " %", "cpu"], ["load", "Charge", "", null], ["mem_avail_pct", "RAM disponible", " %", "mem"],
+  ["swap_pct", "Swap utilisé", " %", "swap"], ["disk_root_pct", "Disque /", " %", "disk"], ["disk_home_pct", "Disque Guildery", " %", "disk"],
+  ["temp_cpu", "Température CPU", " °C", "temp_cpu"], ["temp_nvme", "Température NVMe", " °C", "temp_nvme"],
+  ["temp_gpu", "Température GPU", " °C", "temp_gpu"], ["gpu_util_pct", "GPU utilisé", " %", null]];
+function machineCharts() {
+  histLoad("host", "/api/host/history?days=30", j => { hhist = j; });
+  const pick = `<div class="sp-row"><span>Historique horaire</span><b><span class="seg">${[7, 30].map(d =>
+    `<button class="small ${hhistRange === d ? "sel" : ""}" onclick="hhistRange=${d};render()">${d} j</button>`).join("")}</span></b></div>`;
+  if (!hhist) return pick + `<div class="sp-note">chargement des relevés…</div>`;
+  const x1 = Date.now(), x0 = x1 - hhistRange * 86400e3, all = hhist.samples || [];
+  const pts = all.map(s => ({...s, t: Date.parse(s.ts)})).filter(s => s.t >= x0 && s.t <= x1);
+  if (pts.length < 2) return pick + `<div class="sp-note">Pas encore assez de relevés : bin/observe en prend un par heure${all.length ? `, le premier ${dayhm(all[0].ts)}` : ""}.</div>`;
+  const wmax = Math.max(1, +S.max_workers || 0, ...pts.map(s => s.workers || 0)), num = v => String(v).replace(".", ",");
+  const when = t => new Date(t).toLocaleString("fr-FR", {weekday: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris"});
+  return pick + HOST_CHARTS.map(([k, title, unit, lim]) => {
+    const has = pts.filter(s => s[k] != null);
+    if (!has.length) return "";
+    const [warn, bad] = (hhist.limits || {})[lim] || [], cores = Math.max(0, ...has.map(s => s.cores || 0));
+    const ymax = k === "load" ? Math.max(cores, ...has.map(s => s.load)) * 1.1 : 100;
+    const refs = k === "load" ? [[cores || null, "lim", `${cores} cœurs`]] : [[warn, "warnl", `${num(warn)}${unit}`], [bad, "cap", `${num(bad)}${unit}`]];
+    const tip = s => `${when(s.t)} · ${s[k] == null ? "?" : num(s[k]) + unit} · ${s.workers ?? "?"} chantier${s.workers > 1 ? "s" : ""}`;
+    return `<div class="qhl">${esc(title)} <span>— ${num(has[has.length - 1][k])}${unit} au dernier relevé${warn != null || bad != null ? ` · <i class="k-cap">┄ seuils</i>` : ""} · ▮ chantiers (0 à ${wmax})</span></div>
+      ${hourChart(pts, s => s[k], ymax, refs, x0, x1, wmax, tip)}`;
+  }).join("") + `<div class="sp-note">Un relevé par heure (bin/observe, au battement) ; un trou : pas de relevé cette heure-là (Guildery en pause, machine éteinte). Seuils : HOST_LIMITS, bin/lib/host.py.</div>`;
 }
 function statePanel() {
   if (!stateOpen) { qhistAt = 0; return ""; }   // reopened: the curves reload
@@ -2459,7 +2523,7 @@ const EV = {
   "pr.opened": ["⇡", "PR ouverte"], "pr.pushed": ["⇡", "commits poussés"], "pr.reviewed": ["✎", "revue Guildery"],
   "pr.merged": ["⇣", "PR intégrée"], "pr.closed": ["✕", "PR fermée"], "ask.open": ["?", "ask ouverte"],
   "ask.closed": ["✓", "ask fermée"], "pause.on": ["⏸", "pause"], "pause.off": ["▶", "reprise"], "quota.sample": ["%", "quota"],
-  "build.off": ["⏸", "usine à l'arrêt"], "build.on": ["▶", "chantiers relancés"],
+  "host.sample": ["▦", "machine"], "build.off": ["⏸", "usine à l'arrêt"], "build.on": ["▶", "chantiers relancés"],
 };
 function evText(e) {
   switch (e.kind) {
@@ -2468,6 +2532,7 @@ function evText(e) {
     case "tick.wake": return `${esc(e.reason)} · ${esc(e.model)}`;
     case "pr.reviewed": return `#${e.pr} → ${esc(e.verdict)}`;
     case "quota.sample": return `semaine ${e.week_pct}% · 5 h ${e.five_hour_pct}%`;
+    case "host.sample": return `charge ${String(e.load).replace(".", ",")} / ${e.cores} · swap ${e.swap_pct ?? "?"} % · ${e.workers} chantier${e.workers > 1 ? "s" : ""}`;
     default: return linkify(e.title || e.excerpt || e.text || e.detail || e.stack || e.from || e.file || "", S.repo) + (e.pr && !e.title ? ` #${e.pr}` : "");
   }
 }
@@ -2822,6 +2887,7 @@ function renderSettings(sub = "") {
   const nav = subNav("settings"), pane = (h, body) => `<section class="panel" style="padding:1rem;margin-bottom:16px;max-width:760px"><h2 class="sec">${h}</h2>${body}</section>`;
   if (sub === "budget") return nav + renderBudget();
   if (sub === "factory") return nav + (workersPanel() || `<div class="empty">Réglages des chantiers pas encore lus.</div>`);
+  if (sub === "machine") return nav + pane("Machine maintenant", hostRows()) + pane("Historique", machineCharts());
   if (sub === "remote") return nav + pane("Accès distant", remoteRows() || `<div class="empty">État de l'accès distant pas encore lu.</div>`);
   if (sub === "models") return nav + pane("Modèle et effort par défaut", (S.roster || []).map(d =>
       `<div class="sp-row" style="flex-wrap:wrap"><a href="#dept/${esc(d.id)}">${esc(d.name)}</a><div class="convcfg small" style="background:none;border:0;padding:0">${deptDefaults(d.id)}</div></div>`).join("") + `

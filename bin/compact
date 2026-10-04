@@ -102,7 +102,7 @@ case $mode in
       printf '\n\n## Earlier proposals and the Director'"'"'s answers\nThe whole board: every proposal file touched in the last 35 days, all sources.\n'
       board
       printf '\n## Events (JSON lines, oldest first, may be trimmed)\n```\n'
-      events "$day" 7 | grep -v '"quota.sample"' || true
+      events "$day" 7 | grep -v -e '"quota.sample"' -e '"host.sample"' || true
       printf '```\n'
     } > "$prompt"
     model=slow budget=5 ;;
