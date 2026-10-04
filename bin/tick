@@ -363,13 +363,18 @@ snapshot_body() {
 #     (bin/usage lost_at_reset), fewer than AUTO_MAX auto chantiers run and no
 #     auto mail waits: test fixes on auto/<reset day>, merged there by
 #     bin/auto-merge, into main by the Director at the reset. Counts as a drive
-#     wake (drive.last), so at most one per DRIVE_EVERY_MIN.
+#     wake (drive.last), so at most one per DRIVE_EVERY_MIN. AUTO_MODE
+#     (Réglages › Chantiers): off sends none, even under « Tout consommer »;
+#     idle sends none while the release queue (open non-draft PRs into
+#     release/*, plus running chantiers off auto/*) is over AUTO_QUEUE_MAX, a
+#     failed gh count blocking it too.
 auto_running() {
   find "$SESSIONS" -maxdepth 1 -name '*.json' -exec cat {} + 2>/dev/null |
     jq -s '[.[] | select(.status == "running" and ((.release // "") | startswith("auto/")))] | length' 2>/dev/null || echo 0
 }
 auto_wake() { # sets auto_note; 0 = mail sent
-  local u lost resets n
+  local u lost resets n prs queue
+  if [ "$AUTO_MODE" = off ]; then auto_note="no auto: coupé (Réglages › Chantiers)"; return 1; fi
   local free; free=$(df -B1 --output=avail / | awk 'NR==2 {print int($1 / 1073741824)}')   # whole GiB, rounded down
   if [ "${free:-0}" -lt "$MIN_FREE_GIB" ]; then auto_note="no auto: ${free:-?} GiB free on /, under $MIN_FREE_GIB"; return 1; fi
   u=$("$here/usage" --json 2>/dev/null) || { auto_note="no auto: quota unknown"; return 1; }
@@ -381,6 +386,15 @@ auto_wake() { # sets auto_note; 0 = mail sent
   n=$(auto_running)
   if [ "$n" -ge "$AUTO_MAX" ]; then auto_note="no auto: $n/$AUTO_MAX auto chantiers running"; return 1; fi
   if ls "$MAILBOXES/governor/"*-auto.md >/dev/null 2>&1; then auto_note="no auto: an auto mail is already waiting"; return 1; fi
+  if [ "$AUTO_MODE" = idle ]; then
+    prs=$(gh pr list -R "$INKLYNE_REPO" --state open --limit 200 --json baseRefName,isDraft \
+      --jq '[.[] | select((.isDraft | not) and (.baseRefName | startswith("release/")))] | length' 2>/dev/null) || prs=""
+    if ! [[ $prs =~ ^[0-9]+$ && $workers =~ ^[0-9]+$ && $n =~ ^[0-9]+$ && $AUTO_QUEUE_MAX =~ ^[0-9]+$ ]]; then
+      auto_note="no auto: file de release inconnue (gh)"; return 1
+    fi
+    queue=$(( prs + (workers > n ? workers - n : 0) ))
+    if [ "$queue" -gt "$AUTO_QUEUE_MAX" ]; then auto_note="no auto: file de release $queue > $AUTO_QUEUE_MAX"; return 1; fi
+  fi
   local day; day=$(TZ=Europe/Paris date -d "$resets" +%F)
   touch -d "@$tick_at" "$drive_dir/drive.last"
   { printf 'from: auto\n\nThe week is set to end with ~%s %% unused at the reset (%s UTC): start one auto chantier on `auto/%s` (governor.md § Drive, level 6 « Auto »).\n\n' \
