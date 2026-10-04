@@ -609,6 +609,18 @@ html.speaking .drawer{bottom:calc(12px + var(--pillh))}html.speaking .toasts{bot
   .doclist>div{display:none}table.list td,table.list th{padding:6px 4px}
   article.md{padding:16px}
   .ev{grid-template-columns:44px minmax(0,1fr)}.ev .k{grid-column:2}.ev .d{grid-column:2}.chat{max-height:none;padding:12px}
+  /* Tap zones (M1): « Discussion privée » and the lists' #n links (issue, PR) get 44 × 44 px at least, rows no
+     taller: a transparent border (part of the target, not of its background) taken back by a negative margin.
+     Of two overlapping zones the later one is on top, so a zone grows mostly down and right, and up or left by
+     no more than the gap to the neighbour there: it never covers a neighbour's visible box. --gx widens the gap
+     between neighbours to 8 px at least. Links inside a sentence keep theirs. */
+  .talk,.prnums a,.card .meta .muted a,.dgroup h3>a,.dgroup h3 .muted a,.depts .sig .muted a{--tt:8px;--tb:21px;--tl:5px;--tr:5px;--gx:3px;
+    border:solid transparent;border-width:var(--tt) var(--tr) var(--tb) var(--tl);background-clip:padding-box;
+    margin:calc(-1 * var(--tt)) calc(var(--gx) - var(--tr)) calc(-1 * var(--tb)) calc(var(--gx) - var(--tl))}
+  .talk{--tt:0px;--tb:26px;--tl:6px;--tr:14px;--gx:4px;border-radius:16px 24px 24px 16px / 10px 10px 36px 36px}.talk:hover{border-color:transparent}
+  .prnums{gap:8px}.prnums a{--tt:8px;--tb:16px;--tl:0px;--tr:0px;--gx:0px;border-radius:10px / 18px 18px 26px 26px}
+  .dgroup h3>a{--tt:8px;--tb:15px;--tl:1px;--tr:6px;--gx:0px}.dgroup h3 .muted a{--tt:5px;--tb:24px;--gx:1px}
+  .depts .sig .muted a{--tt:2px;--tb:27px}
   /* A drawer takes the whole screen, opaque, the page behind locked; one scroll (.db): the header stays on top,
      the composer at the bottom. Title on one line; the ‹ › filters folded under ‹ n/N ›, one line that scrolls sideways. */
   html:has(.drawer){overflow:hidden}
