@@ -197,6 +197,15 @@ nav.tabs button:focus-visible{outline-offset:-4px;border-radius:var(--r2)}
 .qh text{font-size:9px;fill:var(--muted);font-variant-numeric:tabular-nums}.qh text.cap{fill:var(--bad);stroke:none}
 .qh .used,.qh .allow,.qh line,.qh text{pointer-events:none}
 .qh .hv{fill:transparent}.qh .hv:hover{fill:var(--accent-soft)}
+/* Départements › Interactions, the graph (renderDeptGraph) */
+.dg{display:block;width:100%;max-width:620px;height:auto;margin:0 auto;overflow:visible}
+.dg .e{fill:none;stroke-linecap:round;stroke-opacity:.5}.dg .e.thread{stroke:var(--accent)}.dg .e.handoff{stroke:var(--violet)}.dg .e.both{stroke:var(--warn)}
+.dg .hit{fill:none;stroke:transparent;stroke-width:14}.dg .pair:hover .e{stroke-opacity:1}
+.dg .dn circle{fill:var(--panel2);stroke:var(--line2);stroke-width:1.5}.dg .dn:hover circle{stroke:var(--ink2)}
+.dg .dn.iso circle{stroke-dasharray:3 3;opacity:.6}.dg .dn.rcv circle{stroke:var(--warn)}
+.dg text{font-size:11px;fill:var(--ink2)}.dg .ini{font-weight:700;fill:var(--muted)}.dg text,.dg image{pointer-events:none}
+.dgk{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);margin:8px 0}
+.dgk i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
 
 /* Layout, panels, sections */
 main{max-width:1400px;margin:0 auto;padding:20px 16px 48px}
@@ -652,7 +661,7 @@ const NAV = [
     {k: "self/journal", l: "Journal", hint: () => { const d = (S.docs || []).find(d => d.kind === "daily"); return d ? `revue du ${d.name}` : "revues, rétros, comités"; }},
     {k: "self/usage", l: "Analytics", hint: () => uxOn() ? "suivi actif ici" : "suivi coupé ici"}]},
   // Compact: one line of names, scrolled; also: #dept/<id> of a department the roster no longer has.
-  {k: "departments", l: "Départements", compact: true, also: "dept/", kids: () => [{k: "departments", l: "Vue d'ensemble"},
+  {k: "departments", l: "Départements", compact: true, also: "dept/", kids: () => [{k: "departments", l: "Vue d'ensemble"}, {k: "interactions", l: "Interactions"},
     ...(S.roster || []).map(d => ({k: "dept/" + d.id, l: d.name})), {k: "committees", l: "Comités"}]},
   {k: "chat", l: "Conversation", n: c => c.chat, nt: n => `${n} message${n > 1 ? "s" : ""} du gouverneur non lu${n > 1 ? "s" : ""}`},
 ];
@@ -3010,6 +3019,58 @@ function renderDepartments() {
           ${list.length ? `<a class="small" href="#dept/${esc(d.id)}">${list.length} conversation${list.length > 1 ? "s" : ""}</a>` : ""}${deptModelChip(d.id)}</div>
       </section>`; }).join("")}</div>`;
 }
+// Interactions (#interactions): who talks to whom (GET /api/dept/graph, bin/console dept_graph),
+// loaded when the tab opens, then every 10 min while it stays open. The departments on a circle,
+// the governor at the center, one edge per pair: its width follows the count, its color the kind.
+let dgraph = {}, dgraphAt = {}, dgraphDays = 7;
+function deptGraphLoad(days) {
+  if (Date.now() - (dgraphAt[days] || 0) < 600e3) return;
+  dgraphAt[days] = Date.now();
+  fetch(`/api/dept/graph?days=${days}`).then(r => r.ok ? r.json() : null).then(j => { if (j) { dgraph[days] = j; render(); } }).catch(() => {});
+}
+function renderDeptGraph() {
+  const days = dgraphDays, g = dgraph[days];
+  deptGraphLoad(days);
+  const pick = `<span class="seg">${[7, 30].map(d => `<button class="small ${days === d ? "sel" : ""}" onclick="dgraphDays=${d};render()">${d} j</button>`).join("")}</span>`;
+  const head = `<h2 class="sec" style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap">Interactions entre départements ${pick}</h2>`;
+  if (!g) return subNav("departments") + `<section class="panel" style="padding:1rem">${head}<div class="small muted">chargement des événements…</div></section>`;
+  const nodes = g.nodes, ring = nodes.filter(n => n.id !== "governor"), W = 620, H = 500, cx = W / 2, cy = H / 2, R = 180, r = 20, pos = {};
+  ring.forEach((n, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / ring.length; pos[n.id] = {x: cx + R * Math.cos(a), y: cy + R * Math.sin(a), a}; });
+  if (nodes.some(n => n.id === "governor")) pos.governor = {x: cx, y: cy, a: Math.PI / 2};
+  const pairs = {};
+  for (const e of g.edges) if (pos[e.from] && pos[e.to]) (pairs[[e.from, e.to].sort().join(" ")] ||= []).push(e);
+  const tot = es => es.reduce((s, e) => s + e.n, 0), max = Math.max(1, ...Object.values(pairs).map(tot));
+  const what = e => `${e.n} ${e.kind === "thread" ? `message${e.n > 1 ? "s" : ""} de fil` : `passation${e.n > 1 ? "s" : ""}`}`;
+  const edges = Object.values(pairs).sort((a, b) => tot(a) - tot(b)).map(es => {
+    const kinds = new Set(es.map(e => e.kind)), k = kinds.size > 1 ? "both" : es[0].kind, [a, b] = [es[0].from, es[0].to].sort(), p = pos[a], q = pos[b];
+    // A straight chord, but one passing the governor bows aside so as not to look like two edges through it.
+    const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2, px = q.y - p.y, py = p.x - q.x, gap = Math.hypot(mx - cx, my - cy), clear = 2.5 * r;
+    const bend = a === "governor" || b === "governor" || gap >= clear ? 0 : 2 * (clear - gap) / Math.hypot(px, py) * (px * (mx - cx) + py * (my - cy) < 0 ? -1 : 1);
+    const cx_ = mx + bend * px, cy_ = my + bend * py;
+    const d = `d="M${p.x.toFixed(1)},${p.y.toFixed(1)} Q${cx_.toFixed(1)},${cy_.toFixed(1)} ${q.x.toFixed(1)},${q.y.toFixed(1)}"`;
+    const tip = es.map(e => `${nameOf(e.from)} → ${nameOf(e.to)} : ${what(e)}`).join("\n");
+    return `<g class="pair"><title>${esc(tip)}</title><path class="e ${k}" ${d} stroke-width="${(1.2 + 6 * Math.sqrt(tot(es) / max)).toFixed(1)}"/><path class="hit" ${d}/></g>`; }).join("");
+  const cls = n => !n.sent && !n.received ? "iso" : !n.sent ? "rcv" : "";
+  const src = id => id === "governor" ? "/logo.png" : `/departments/${encodeURIComponent(id)}.png`;
+  const label = (n, p) => { if (n.id === "governor") return `<text x="${p.x + r + 6}" y="${p.y + 4}">${esc(nameOf(n.id))}</text>`;
+    const c = Math.cos(p.a), s = Math.sin(p.a), x = p.x + (r + 8) * c, y = p.y + (r + 8) * s + (s > .3 ? 10 : s < -.3 ? -3 : 4);
+    return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${c > .3 ? "start" : c < -.3 ? "end" : "middle"}">${esc(nameOf(n.id))}</text>`; };
+  const dots = nodes.filter(n => pos[n.id]).map(n => { const p = pos[n.id];
+    const tip = `${nameOf(n.id)} · envoyés ${n.sent} · reçus ${n.received} · ${n.last ? `dernier échange ${dayhm(n.last)}` : "aucun échange"}`;
+    return `<g class="dn ${cls(n)}"><title>${esc(tip)}</title><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}"/>
+      <text class="ini" x="${p.x.toFixed(1)}" y="${(p.y + 4).toFixed(1)}" text-anchor="middle">${esc(nameOf(n.id).slice(0, 1))}</text>
+      <image href="${esc(src(n.id))}" x="${(p.x - 14).toFixed(1)}" y="${(p.y - 14).toFixed(1)}" width="28" height="28"/>${label(n, p)}</g>`; }).join("");
+  const chips = list => list.length ? list.map(n => `<span class="chip">${emblem(n.id, "av")}${esc(nameOf(n.id))}</span>`).join(" ") : `<span class="small muted">aucun</span>`;
+  const iso = nodes.filter(n => cls(n) === "iso"), rcv = nodes.filter(n => cls(n) === "rcv");
+  return subNav("departments") + `<section class="panel" style="padding:1rem">${head}
+    <div class="dgk"><span><i style="background:var(--accent)"></i>fil (un département en interroge un autre)</span><span><i style="background:var(--violet)"></i>passation au gouverneur ([@dept])</span><span><i style="background:var(--warn)"></i>les deux</span><span>épaisseur : nombre d'échanges sur ${days} j · survol : le détail</span></div>
+    ${g.edges.length ? "" : `<div class="small muted">Aucun échange sur ${days} j.</div>`}
+    <svg class="dg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Graphe des échanges entre départements">${edges}${dots}</svg>
+    <div class="sp-row" style="margin-top:10px"><span>Isolés (aucun échange sur ${days} j)</span><b style="flex-wrap:wrap;justify-content:flex-end">${chips(iso)}</b></div>
+    <div class="sp-row"><span>En réception seulement (reçoit, n'envoie jamais)</span><b style="flex-wrap:wrap;justify-content:flex-end">${chips(rcv)}</b></div>
+    <div class="small muted" style="margin-top:8px">Le graphe reflète le protocole plus que l'entente : les secondes voix n'ont pas le droit d'initier un échange avec un autre département, un département isolé ou en réception seulement peut n'avoir aucun canal ouvert. Une passation sans son tag [@dept] n'est pas comptée.</div>
+  </section>`;
+}
 // Comités (#committees): convene one (the departments invited, a topic), then the ones convened.
 function renderCommittees() {
   const members = (S.roster || []).filter(d => d.id !== "governor");
@@ -3201,7 +3262,7 @@ function render() {
   const chats = [...document.querySelectorAll(".chat[id]")].map(c => [c.id, c.dataset.conv, c.scrollHeight - c.scrollTop - c.clientHeight < 40]);
   renderBar();
   uxSeen(tab);
-  const views = {releases: renderReleases, factory: renderFactory, lab: renderLab, decisions: renderDecisions, self: renderSelf, departments: renderDepartments, committees: renderCommittees, chat: renderChat, demos: renderDemos};
+  const views = {releases: renderReleases, factory: renderFactory, lab: renderLab, decisions: renderDecisions, self: renderSelf, departments: renderDepartments, interactions: renderDeptGraph, committees: renderCommittees, chat: renderChat, demos: renderDemos};
   morph(document.getElementById("main"), (S.paused.on ? `<div class="banner bad"><b>En pause.</b> ${esc(S.paused.text)} <button class="small" onclick="togglePause()">Reprendre</button></div>` : "")
     + (S.build_off.on ? `<div class="banner warn"><b>Usine à l'arrêt :</b> rien ne part en chantier, les sessions en cours finissent.
       <button class="small" onclick="go('dept/ops')">${ico("chat")} Parler à AIOps</button><button class="small" onclick="go('dept/air')">${ico("chat")} Parler à AIR</button>

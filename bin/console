@@ -1169,6 +1169,78 @@ def _quota_sample(line: bytes) -> tuple[datetime, dict] | None:
         return None
 
 
+_DEPT_EV: dict[str, tuple[int, list[tuple[datetime, str, str, str]]]] = {}   # day -> (bytes consumed, its exchanges (t, kind, from, to))
+_DEPT_LOCK = threading.Lock()
+_HANDOFF_TAG = re.compile(r"\[@([\w-]+)\]")
+
+
+def dept_graph(days: int = 7) -> dict:
+    """Who talks to whom between departments over the last `days` days
+    (Départements › Interactions): directed edges [{from, to, kind, n}], kind
+    "thread" for a message.director between two roster ids (a thread's message
+    one department addresses another), "handoff" for a mail.governor whose
+    excerpt opens on « [@<id>] » (a department passing work to the governor);
+    and per roster node {id, sent, received, last}. A handoff that forgets its
+    tag is not counted. Cached per day file on its size, like quota_history."""
+    now = datetime.now(PARIS)
+    keep = {(now.date() - timedelta(days=i)).isoformat() for i in range(61)}
+    found = []
+    with _DEPT_LOCK:
+        for stale in [d for d in _DEPT_EV if d not in keep]:
+            del _DEPT_EV[stale]
+        for i in range(days, -1, -1):
+            day = (now.date() - timedelta(days=i)).isoformat()
+            off, evs = _DEPT_EV.get(day, (0, []))
+            try:
+                with (LOG / "events" / f"{day}.jsonl").open("rb") as f:
+                    size = os.fstat(f.fileno()).st_size
+                    if size < off:   # rewritten or truncated: reread
+                        off, evs = 0, []
+                    if size > off:
+                        f.seek(off)
+                        chunk = f.read()
+                        end = chunk.rfind(b"\n") + 1   # a line still being written waits for its newline
+                        evs = evs + [e for e in map(_dept_exchange, chunk[:end].splitlines()) if e]
+                        off += end
+            except OSError:
+                continue
+            _DEPT_EV[day] = (off, evs)
+            found += evs
+    ids = [d.get("id") for d in roster() if d.get("id")]
+    since, edges = now - timedelta(days=days), Counter()
+    nodes = {i: {"id": i, "sent": 0, "received": 0, "last": None} for i in ids}
+    for t, kind, src, dst in sorted(found, key=lambda x: x[0]):
+        if t < since or src == dst or src not in nodes or dst not in nodes:
+            continue
+        edges[(src, dst, kind)] += 1
+        nodes[src]["sent"] += 1
+        nodes[dst]["received"] += 1
+        nodes[src]["last"] = nodes[dst]["last"] = t.isoformat(timespec="seconds")
+    return {"days": days,
+            "edges": [{"from": s, "to": d, "kind": k, "n": n} for (s, d, k), n in edges.most_common()],
+            "nodes": [nodes[i] for i in ids]}
+
+
+def _dept_exchange(line: bytes) -> tuple[datetime, str, str, str] | None:
+    """(t, kind, from, to) of a line dept_graph counts, roster aside: the ids
+    are checked against the roster of the request, not the cached one."""
+    if b'"message.director"' not in line and b'"mail.governor"' not in line:   # most lines: no JSON parse
+        return None
+    try:
+        e = json.loads(line)
+        t = parse_ts(e["ts"])
+        if not t:
+            return None
+        if e.get("kind") == "message.director" and isinstance(e.get("from"), str) and isinstance(e.get("to"), str):
+            return t, "thread", e["from"], e["to"]
+        if e.get("kind") == "mail.governor":
+            m = _HANDOFF_TAG.match(e.get("excerpt") or "")
+            return (t, "handoff", m.group(1), "governor") if m else None
+    except (ValueError, AttributeError, KeyError, TypeError):
+        pass
+    return None
+
+
 def docs() -> list[dict]:
     """Journals the page lists: governor journal, daily and weekly reviews."""
     out = []
@@ -3927,6 +3999,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif url.path == "/api/quota/history":   # État › Quota, the curves (not in /api/state: up to 1440 points)
             days = q.get("days", ["30"])[0]
             self.send(200, json.dumps(quota_history(max(1, min(int(days) if days.isdigit() else 30, 60)))).encode())
+        elif url.path == "/api/dept/graph":   # Départements › Interactions (not in /api/state: read on the tab only)
+            days = q.get("days", ["7"])[0]
+            self.send(200, json.dumps(dept_graph(max(1, min(int(days) if days.isdigit() else 7, 60)))).encode())
         elif url.path == "/api/state":
             self.send(200, self.client_state()(STATE.current()[1]))
         elif url.path == "/api/mail":   # one mail of an agent's « Courrier », whole: a name of its listing, never a path
