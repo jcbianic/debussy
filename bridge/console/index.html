@@ -2177,11 +2177,13 @@ function sendUnclear(k) {
 }
 function sendAsk(k) {
   const key = "ask" + k;
-  // The answer goes into the ask's conversation: the drawer opens on it, where
-  // the governor replies and the discussion goes on.
+  // The answer goes into the ask's conversation; the card stays in place and shows it.
+  // No drawer at send: a toast « Ouvrir » keeps the governor's reply one click away.
   const subj = "ask-" + k, a = (S.asks.open || []).find(x => x.key === k) || {};
   send(key, "/api/ask", {key: k, choice: choice[key], note: drafts[key] || "", thread: curConv(subj)}, () => {
-    delete drafts[key]; choice[key] = null; openThread({id: subj, to: "governor", title: "Ask du " + (a.date || "")});
+    delete drafts[key]; choice[key] = null;
+    if (!thread || thread.id !== subj)
+      toast("Réponse envoyée · le gouverneur la traite", {label: "Ouvrir", run: () => openThread({id: subj, to: "governor", title: "Ask du " + (a.date || "")})});
   });
 }
 function renderDecisions() {
