@@ -660,9 +660,9 @@ html.speaking .drawer{bottom:calc(12px + var(--pillh))}html.speaking .toasts{bot
 // brand's menu (navMenu) read it, nothing else lists the views. k: the anchor (#k, the same as the
 // flat tabs had: Discord links, bookmarks and the UX log keep their names); kids: the sub-tabs (a
 // function when they follow the state); hint: a sub-tab's second line; n: its badge, nt what it
-// counts. A parent's badge sums its sub-tabs', its title details them. short: the header tab's label, l its name.
+// counts. A parent's badge sums its sub-tabs', its title details them. icon: a top tab's ICON (header and brand menu), l its name.
 const NAV = [
-  {k: "releases", l: "Releases", kids: [
+  {k: "releases", l: "Releases", icon: "releases", kids: [
     {k: "releases", l: "En cours", hint: () => { if (!S.releases) return "lecture de GitHub…"; const n = S.releases.filter(isLot).length;
       return `${S.releases.length - n} en cours` + (n ? ` · ${n} lot${n > 1 ? "s" : ""} auto` : ""); },
       n: c => c.releases, nt: n => `${n} PR prête${n > 1 ? "s" : ""} pour toi`},
@@ -671,11 +671,11 @@ const NAV = [
     {k: "decisions", l: "Décisions", hint: () => { const n = (S.asks.open || []).filter(a => !a.reply).length; return n ? `${n} en attente de toi` : "rien en attente"; },
       n: c => c.decisions, nt: n => `${n} décision${n > 1 ? "s" : ""} en attente`},
     {k: "demos", l: "Démos", hint: () => { const n = demoIndex().length; return `${n} fichier${n > 1 ? "s" : ""}`; }}]},
-  {k: "factory", l: "Usine", kids: [
+  {k: "factory", l: "Usine", icon: "factory", kids: [
     {k: "factory", l: "Chantiers", hint: () => `${workers()}/${S.max_workers ?? "?"} en cours`},
     {k: "lab", l: "Labo", hint: () => { const v = ((S.factory || {}).queues || {}).verify || {}, q = (v.queued || []).length;
       return (v.current ? "un run en cours" : "aucun run") + (q ? ` · ${q} en file` : ""); }}]},
-  {k: "self", l: "Auto-amélioration", kids: [
+  {k: "self", l: "Auto-amélioration", icon: "self", kids: [
     {k: "self/board", l: "Tableau", hint: () => { const b = S.improvements || [], mine = b.filter(i => i.who === "director").length;
       const open = b.filter(i => i.stage !== "landed" && i.stage !== "closed").length, o = `${open} ouverte${open > 1 ? "s" : ""}`;
       return mine ? `${mine} pour toi · ${o}` : o; }, n: c => c.self, nt: n => `${n} pour toi (un Go, un commit)`},
@@ -683,12 +683,11 @@ const NAV = [
     {k: "self/journal", l: "Journal", hint: () => { const d = (S.docs || []).find(d => d.kind === "daily"); return d ? `revue du ${d.name}` : "revues, rétros, comités"; }},
     {k: "self/usage", l: "Analytics", hint: () => uxOn() ? "suivi actif ici" : "suivi coupé ici"}]},
   // Compact: one line of names, scrolled; also: #dept/<id> of a department the roster no longer has.
-  {k: "departments", l: "Départements", compact: true, also: "dept/", kids: () => [{k: "departments", l: "Vue d'ensemble"}, {k: "departments/work", l: "Travaux"}, {k: "interactions", l: "Interactions"},
+  {k: "departments", l: "Départements", icon: "departments", compact: true, also: "dept/", kids: () => [{k: "departments", l: "Vue d'ensemble"}, {k: "departments/work", l: "Travaux"}, {k: "interactions", l: "Interactions"},
     ...(S.roster || []).map(d => ({k: "dept/" + d.id, l: d.name})), {k: "committees", l: "Comités"}]},
-  {k: "chat", l: "Conversation", n: c => c.chat, nt: n => `${n} message${n > 1 ? "s" : ""} du gouverneur non lu${n > 1 ? "s" : ""}`},
-  // Every setting of the console (renderSettings); the views that had them keep a shortcut. ⚙ in the header,
-  // its name as title: « Réglages » takes 82 px of the row the tabs share with the summary, ⚙ 32.
-  {k: "settings", l: "Réglages", short: "⚙", kids: [
+  {k: "chat", l: "Conversation", icon: "chat", n: c => c.chat, nt: n => `${n} message${n > 1 ? "s" : ""} du gouverneur non lu${n > 1 ? "s" : ""}`},
+  // Every setting of the console (renderSettings); the views that had them keep a shortcut.
+  {k: "settings", l: "Réglages", icon: "settings", kids: [
     {k: "settings", l: "Marche", hint: () => [S.paused.on ? "en pause" : "en marche", S.build_off.on && "usine arrêtée", S.discord_off.on && "Discord coupé"].filter(Boolean).join(" · ")},
     {k: "settings/budget", l: "Budget", hint: () => BUDGET_KEYS.some(budgetLevel) ? "consigne en cours" : "normal"},
     {k: "settings/factory", l: "Chantiers", hint: () => `${(S.workers_cfg || {}).max_workers ?? S.max_workers ?? "?"} en parallèle`},
@@ -876,6 +875,12 @@ const ICON = {
   chat: '<path d="M3 3.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H8.2L5 14v-2.5H3a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z"/>',
   alarm: '<circle cx="8" cy="9" r="4.6"/><path d="M8 6.8V9l1.5 1.1M2.6 4.3l2.1-1.8M13.4 4.3l-2.1-1.8"/>',
   offline: '<path d="M2.5 2.5l11 11M6 9.2a3 3 0 0 1 2-.7M3.4 6.6A6.6 6.6 0 0 1 6 5.1M12.6 6.6a6.6 6.6 0 0 0-2.5-1.4M8 12h.01"/>',
+  // The header's tabs (NAV icon); Conversation has chat.
+  releases: '<path d="M2.5 2.5h5.3l5.7 5.7a1.2 1.2 0 0 1 0 1.7l-3.6 3.6a1.2 1.2 0 0 1-1.7 0L2.5 7.8z"/><circle cx="5.6" cy="5.6" r="1"/>',
+  factory: '<path d="M9.8 4.2a.7.7 0 0 0 0 .9l1.1 1.1a.7.7 0 0 0 .9 0l2.5-2.5a4 4 0 0 1-5.3 5.3l-4.6 4.6a1.4 1.4 0 0 1-2-2l4.6-4.6a4 4 0 0 1 5.3-5.3z"/>',
+  self: '<path d="M13.5 6.5A5.5 5.5 0 0 0 3.3 5M2.5 9.5A5.5 5.5 0 0 0 12.7 11M3 2.2v2.9h2.9M13 13.8v-2.9h-2.9"/>',
+  departments: '<circle cx="8" cy="4.6" r="1.6"/><path d="M4.8 13a3.2 3.2 0 0 1 6.4 0"/><circle cx="2.8" cy="7" r="1.2"/><circle cx="13.2" cy="7" r="1.2"/><path d="M1 12.8a2.3 2.3 0 0 1 2-2.4M15 12.8a2.3 2.3 0 0 0-2-2.4"/>',
+  settings: '<path d="M2.5 4.5h1.3M7.2 4.5h6.3M2.5 11.5h6.3M12.2 11.5h1.3"/><circle cx="5.5" cy="4.5" r="1.7"/><circle cx="10.5" cy="11.5" r="1.7"/>',
 };
 const ico = (n, cls = "") => `<svg class="ico ${cls}" viewBox="0 0 16 16" aria-hidden="true">${ICON[n]}</svg>`;
 const heat = pct => pct >= 90 ? "red" : pct >= 70 ? "hot" : "";
@@ -942,7 +947,7 @@ function renderBar() {
   const tabs = document.getElementById("tabs");
   morph(tabs, NAV.map(p => {
     const on = p === at.p, b = navBadge(p, c);
-    return `<button class="${on ? "on" : ""}" ${on ? 'aria-current="page"' : ""} ${b.title || p.short ? `title="${esc(b.title || p.l)}"` : ""} ${p.short ? `aria-label="${esc(p.l)}"` : ""} onclick="go('${p.k}')">${p.short || p.l}${b.html}</button>`;
+    return `<button class="${on ? "on" : ""}" ${on ? 'aria-current="page"' : ""} ${b.title ? `title="${esc(b.title)}"` : ""} onclick="go('${p.k}')">${ico(p.icon)}${p.l}${b.html}</button>`;
   }).join(""));
   hdr.classList.remove("tworow");   // one row while the tabs fit beside the summary
   if (tabs.scrollWidth > tabs.clientWidth + 1) hdr.classList.add("tworow");
@@ -959,9 +964,9 @@ function stripKeep(strip) {
 // The brand's menu: the whole tree in links, the current entry marked, the badges included. Closed by
 // a choice, Esc (the focus back on the brand), a click or the focus elsewhere; ↑ ↓ move in it.
 function navMenu(c, at) {
-  const link = (n, cls, on) => `<a href="#${esc(n.k)}" class="${cls} ${on ? "on" : ""}" ${on ? 'aria-current="page"' : ""} onclick="event.preventDefault();navPick('${esc(n.k)}')">${esc(n.l)}${navBadge(n, c).html}</a>`;
+  const link = (n, cls, on, icon = "") => `<a href="#${esc(n.k)}" class="${cls} ${on ? "on" : ""}" ${on ? 'aria-current="page"' : ""} onclick="event.preventDefault();navPick('${esc(n.k)}')">${icon}${esc(n.l)}${navBadge(n, c).html}</a>`;
   return `<nav class="navmenu" id="navmenu" aria-label="Toute la navigation" onkeydown="navKey(event)">${NAV.map(p => { const kids = navKids(p);
-    return `<div class="nm-g ${p.compact ? "compact" : ""}">${link(p, "nm-p" + (p === at.p ? " in" : ""), !kids.length && p === at.p)}
+    return `<div class="nm-g ${p.compact ? "compact" : ""}">${link(p, "nm-p" + (p === at.p ? " in" : ""), !kids.length && p === at.p, ico(p.icon))}
       ${kids.length ? `<ul>${kids.map(n => `<li>${link(n, "", !!at.n && at.n.k === n.k)}</li>`).join("")}</ul>` : ""}</div>`; }).join("")}</nav>`;
 }
 function navToggle(open = !navOpen) {
