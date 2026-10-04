@@ -234,14 +234,22 @@ const ledgerKey = k => { const n = itemNum(k) || (/^\d+$/.test(String(k)) ? Stri
 function itemSessions(keys, pr) {
   const live = sessionsOn(keys, S.running, pr);
   const seen = new Set(live.map(s => s.id));
-  const past = sessionsOn(keys, keys.flatMap(k => (S.ledger || {})[ledgerKey(k)] || []), pr).filter(s => !seen.has(s.id) && seen.add(s.id))
+  const turns = sessionsOn(keys, keys.flatMap(k => (S.ledger || {})[ledgerKey(k)] || []), pr).filter(s => !seen.has(s.id) && seen.add(s.id))
     .sort((a, b) => (b.started_at || "").localeCompare(a.started_at || ""));
+  // A conversation's turns resume one omp session: one row, its last turn's
+  // model, status and thread, the first turn's date, the summed cost.
+  const past = [], conv = {};
+  for (const s of turns) {
+    const g = s.thread && s.session && conv[s.session];
+    if (!g) { past.push(s.thread && s.session ? conv[s.session] = {...s, n: 1, first_at: s.started_at} : s); continue; }
+    g.n++; g.first_at = s.started_at; g.cost_usd = (g.cost_usd || 0) + (s.cost_usd || 0);
+  }
   if (!live.length && !past.length) return "";
   const st = {done: "ok", failed: "bad", lost: "bad", stopped: "warn"};
   return `<div style="margin:.8rem 0"><b class="small">Sessions</b>
     ${live.map(liveSession).join("")}
-    ${past.length ? `<table class="list">${past.map(s => `<tr><td class="small" style="white-space:nowrap">${dayhm(s.started_at)}</td>
-      <td class="small"><b>${esc(s.thread ? "conversation" : s.role)}</b> · ${esc(s.model || "")}${s.ended_at ? ` · ${esc(dur(s.started_at, s.ended_at))}` : ""}${s.cost_usd ? ` · ${usd(s.cost_usd)}` : ""}</td>
+    ${past.length ? `<table class="list">${past.map(s => `<tr><td class="small" style="white-space:nowrap">${s.n > 1 ? `${dayhm(s.first_at)} → ${dayhm(s.started_at)}` : dayhm(s.started_at)}</td>
+      <td class="small"><b>${esc(s.thread ? "conversation" + (s.n > 1 ? ` · ${s.n} tours` : "") : s.role)}</b> · ${esc(s.model || "")}${s.ended_at && !(s.n > 1) ? ` · ${esc(dur(s.started_at, s.ended_at))}` : ""}${s.cost_usd ? ` · ${usd(s.cost_usd)}` : ""}</td>
       <td><span class="chip ${st[s.status] || ""}">${esc(s.status)}</span></td>
       <td><button class="small ${opened["tr-" + s.id] ? "sel" : ""}" onclick="toggleTranscript('${esc(s.id)}')">${opened["tr-" + s.id] ? "masquer" : "fil"}</button> ${msgToggle(s)}</td></tr>
       ${opened["tr-" + s.id] ? `<tr><td colspan="4">${transcriptBlock(s.id)}</td></tr>` : ""}

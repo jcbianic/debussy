@@ -702,7 +702,7 @@ def ledger(sess: list[dict], per_item: int = 20) -> dict:
             m = re.match(r"(?:pr|issue)-(\d+)$", item)
             rows = out.setdefault(f"#{m[1]}" if m else item, [])
             if len(rows) < per_item:
-                rows.append({k: s.get(k) for k in ("id", "role", "status", "model", "cost_usd", "started_at", "ended_at", "thread", "cwd", "scope", "queued")})
+                rows.append({k: s.get(k) for k in ("id", "role", "status", "model", "cost_usd", "started_at", "ended_at", "thread", "session", "cwd", "scope", "queued")})
     return out
 
 
