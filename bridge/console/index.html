@@ -581,7 +581,10 @@ html.speaking .drawer{bottom:calc(12px + var(--pillh))}html.speaking .toasts{bot
   .drawer .db>.detail{max-height:34vh;border-right:0;border-bottom:1px solid var(--line)}.drawer .dconv{grid-column:1}
   .grid2,.rel-foot,.docs{grid-template-columns:minmax(0,1fr)}
   .relgrid{display:block}.relrail{display:none}}
-@media (max-width:600px){html,body{overflow-x:hidden}
+@media (max-width:600px){
+  /* Sideways overflow clipped on html alone: overflow on body too (or hidden, not clip) makes body
+     a scroll container that never scrolls, and the sticky header then sticks to it, not the viewport. */
+  html{overflow-x:clip}
   .hide-m{display:none}.show-m{display:inline}
   /* No tabs: the brand's menu stands for them, the header is one row, all of it sticky. */
   header{margin:0;padding:0 12px;column-gap:10px}
