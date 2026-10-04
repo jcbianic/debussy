@@ -313,11 +313,16 @@ fi
 #     post-mortem once merged into main (bin/postmortem; the console archives
 #     the release at the merge and asks for it).
 #     Before the drive, so a freed slot goes to what he asked for first.
+#     Beside them, from Revue to Livraison (a PR release/<x.y.z> → main open),
+#     bin/release-watch wakes the release's Release Manager on a new failure
+#     of its final make ci or of its live stack, else at most hourly if its
+#     state changed (operating/prompts/release-manager.md).
 if [ -n "$no_build" ]; then log "build off: release-step scans skipped (operating/NO_BUILD)"
 else
   "$here/grill" scan >>"$LOGS/tick.log" 2>&1 || log "grill scan failed rc=$?"
   "$here/release-review" scan >>"$LOGS/tick.log" 2>&1 || log "release-review scan failed rc=$?"
   "$here/straighten" scan >>"$LOGS/tick.log" 2>&1 || log "straighten scan failed rc=$?"
+  "$here/release-watch" scan >>"$LOGS/tick.log" 2>&1 || log "release-watch scan failed rc=$?"
   "$here/postmortem" scan >>"$LOGS/tick.log" 2>&1 || log "postmortem scan failed rc=$?"
 fi
 

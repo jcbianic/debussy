@@ -152,11 +152,24 @@ starts; each is a chantier and counts against the drive's cap like a builder:
   wait on it in a drive; journal its id and read
   `runtime/verify/results/<id>.json` at the next drives (`bin/verify
   status` while it runs). Never run `make ci` yourself, nor have anyone run it.
+  **Its failures are the Release Manager's** while the PR to `main` is open
+  (improve-2026-10-04-d22): `bin/release-watch` wakes `release-manager-<x.y.z>`
+  (`operating/prompts/release-manager.md`) on an `error`, `red`, `stale` or
+  `refused` result and on the release's live stack going `failed`. It
+  diagnoses from the log, relaunches what is passing once per commit
+  (`bin/verify release`, `bin/stack up`), tells him in the release's thread,
+  and sends you what needs a correction as `[@release-manager] <x.y.z> :
+  <diagnostic> → <qui corrige, quoi>`: a request to handle like a
+  department's (the red round below, a Guildery bug, a builder to start, the
+  queue's worktree to clear). Don't relaunch on your side a run or a stack it
+  relaunched (a run's `requester` is its session); without the PR to `main`,
+  the cases below are yours alone.
   - **green** with `ledger_commit`: the queue pushed the metrics row to the
     release branch. Put the run (commit, date, result) in the PR to `main`
     and tell him once the release is ready for his merge.
   - **green without `ledger_commit`, `stale`, `refused`, `error`**: not a
-    test failure, never a red round. Read `reason`, clear it (a PR still
+    test failure, never a red round. The Release Manager relaunches what is
+    passing; on what it sends you, read `reason` and clear it (a PR still
     open, the head moved: request again once it settles); an `error` (disk,
     database, timeout) you can't clear goes to him. Refused as diverged (the
     release was rebased since its queue worktree was made): that worktree and
@@ -164,7 +177,8 @@ starts; each is a chantier and counts against the drive's cap like a builder:
     lists no `+` line, `git -C <checkout> worktree remove <wt>` and `git -C
     <checkout> branch -D release/<x.y.z>`, then request again; otherwise put
     it to him.
-  - **red**: one round. Open one issue, `gh issue create -R <repo> --title
+  - **red** (the Release Manager's mail names the red checks): one round.
+    Open one issue, `gh issue create -R <repo> --title
     "make ci rouge sur <x.y.z> : <checks in failure>" --milestone <x.y.z>
     --label type:bug --label dept:tech`, its body quoting the result's
     `failures_tail` and, from its `checks_log`, the log of each red check (the
@@ -184,7 +198,9 @@ starts; each is a chantier and counts against the drive's cap like a builder:
   check is green: the steps above, the PR to `main`, a last commit adding a
   row to `docs/architecture/metrics-history.md` on a parent with a green full
   `make ci` (the queue's run, `bin/verify release`; never yours by hand), and release notes not older than the
-  branch's last non-docs change (or his word that they cover it). At its
+  branch's last non-docs change (or his word that they cover it). Until the
+  merge, a failure of its final `make ci` or of its live stack is the
+  Release Manager's first (*Final `make ci`* above). At its
   merge into `main` the release leaves the board on its own for *Releases ›
   Archives*, and a post-mortem session (`bin/postmortem`, AIOps chantier)
   starts without anyone asking: you don't trigger it. Once it is written

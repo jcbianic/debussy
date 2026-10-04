@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""release-watch — wakes each release's Release Manager (operating/prompts/
+release-manager.md, improve-2026-10-04-d22) from its Revue to its Livraison:
+while a PR release/<x.y.z> → main is open.
+
+  release-watch scan   each tick (bin/tick, beside `straighten scan`)
+
+One session per release, role release-manager-<x.y.z> (--dept governor,
+--release <x.y.z>, --item release-<x.y.z>, the default model), each wake a
+--resume of its previous run so it remembers. Woken:
+- at once on a new failure: the release's latest final make ci result
+  (runtime/verify/results/<ns>-release-<x.y.z>-<sha8>.json) in error, red,
+  stale or refused, or its live stack (runtime/stacks/<slug>/status.json)
+  failed. A failure doesn't wait for a free chantier slot;
+- otherwise at most once an hour, only if the release's state (branch head,
+  the PR to main, its verify results and queue, its stack) changed since its
+  last wake, once a chantier slot is free.
+Never while a run of it goes: a failure seen meanwhile wakes it once that run
+ends. State: runtime/release-watch/<x.y.z>.json: session (its last run's
+record), seen (failures already woken on), checked_at, woken_at, hash (the
+state at its last wake), stack_attempts ({sha: [start of each deploy]}).
+Each wake's facts carry the relaunches per commit (verify: runs of a commit
+beyond its first; stack: deploys of a commit beyond its first): the Release
+Manager relaunches once per commit, then hands over to the governor.
+"""
+import hashlib
+import json
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from collections import Counter
+from datetime import datetime, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+HOME = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(HOME / "bin/lib"))
+import release_steps as RS   # noqa: E402
+import verify_queue as VQ    # noqa: E402
+
+C = RS.conf("INKLYNE_REPO", "INKLYNE_DIR", "RUNTIME", "STACKS", "DRIVE_MAX_WORKERS")
+RUNTIME, STACKS = Path(C["RUNTIME"]), Path(C["STACKS"])
+STATE = RUNTIME / "release-watch"
+VERIFY = VQ.vdir(RUNTIME)
+FAILED = ("error", "red", "stale", "refused")
+HOURLY_S = 3600
+SEEN_KEEP = 50
+RESULTS_SHOWN = 5
+PR_BRANCH = re.compile(r"release/(\d+\.\d+\.\d+)")
+
+
+def role(v: str) -> str:
+    return f"release-manager-{v}"
+
+
+def prs_to_main() -> dict | None:
+    """{x.y.z: its open PR release/<x.y.z> → main}; None when gh fails."""
+    p = subprocess.run(["gh", "-R", C["INKLYNE_REPO"], "pr", "list", "--base", "main", "--state", "open", "--limit", "100",
+                        "--json", "number,url,headRefName,headRefOid,isDraft,mergeable,reviewDecision"],
+                       capture_output=True, text=True, timeout=60)
+    if p.returncode:
+        print(f"release-watch: gh pr list failed: {p.stderr.strip()[:300]}")
+        return None
+    return {m[1]: pr for pr in json.loads(p.stdout) if (m := PR_BRANCH.fullmatch(pr.get("headRefName") or ""))}
+
+
+def verify_of(v: str) -> tuple[list[dict], list[dict]]:
+    """The release's final make ci results, oldest first, and its requests waiting or in the slot."""
+    rs = [r for f in (VERIFY / "results").glob(f"*-release-{v}-*.json") if (r := VQ.read_json(f)) and r.get("release") == v]
+    rs.sort(key=lambda r: int(str(r["id"]).split("-", 1)[0]))
+    pending = [r for r in VQ.queued(RUNTIME) + [VQ.read_json(VERIFY / "current.json")] if r and r.get("release") == v]
+    return rs, pending
+
+
+def stack_of(v: str) -> dict | None:
+    """The live stack as bin/stack leaves it (its dir is the release with [^A-Za-z0-9] → -)."""
+    d = STACKS / re.sub(r"[^A-Za-z0-9]", "-", v)
+    if not (d / "env").exists():
+        return None
+    st = VQ.read_json(d / "status.json") or {}
+    att = d / "attempted"
+    try:
+        attempted, started = att.read_text().strip(), int(att.stat().st_mtime)
+    except OSError:
+        attempted, started = "", 0
+    try:
+        deployed = (d / "deployed").read_text().strip()
+    except OSError:
+        deployed = ""
+    return {"dir": str(d), "status": st.get("status") or "new", "detail": st.get("detail") or "", "at": st.get("at"),
+            "attempted": attempted, "started": started, "deployed": deployed}
+
+
+def state_hash(pr: dict, results: list[dict], pending: list[dict], stack: dict | None) -> str:
+    snap = {"head": pr.get("headRefOid"),
+            "pr": {k: pr.get(k) for k in ("number", "isDraft", "mergeable", "reviewDecision")},
+            "verify": [[r["id"], r.get("status")] for r in results], "pending": sorted(r["id"] for r in pending),
+            "stack": stack and {k: stack[k] for k in ("status", "attempted", "started", "deployed")}}
+    return hashlib.sha256(json.dumps(snap, sort_keys=True).encode()).hexdigest()
+
+
+def failures(results: list[dict], stack: dict | None) -> dict:
+    """{key: what}: the current failures, the latest verify result's and the stack's."""
+    out = {}
+    if results and results[-1].get("status") in FAILED:
+        r = results[-1]
+        out[f"verify:{r['id']}"] = f"final make ci {r.get('status')} on {r.get('sha', '')[:8]}: {r.get('reason') or 'see its result'}"
+    if stack and stack["status"] == "failed":
+        out[f"stack:{stack['attempted']}@{stack['started']}"] = f"live stack failed at « {stack['detail']} »"
+    return out
+
+
+def run(args: list[str]) -> str:
+    p = subprocess.run(args, capture_output=True, text=True, timeout=60)
+    return p.stdout.strip()
+
+
+def facts(v: str, pr: dict, why: list[str], results: list[dict], pending: list[dict], stack: dict | None,
+          st: dict, thread: str) -> str:
+    now = datetime.now(timezone.utc)
+    head = pr.get("headRefOid") or ""
+    lines = [f"\n## This wake ({now:%Y-%m-%d %H:%M} UTC · {now.astimezone(ZoneInfo('Europe/Paris')):%a %Y-%m-%d %H:%M} Paris)",
+             *(f"- Why: {w}" for w in why),
+             f"- Release `{v}`, branch `release/{v}`, head `{head}`; product repo `{C['INKLYNE_REPO']}` "
+             f"(`gh -R {C['INKLYNE_REPO']} …`), checkout `{C['INKLYNE_DIR']}`",
+             f"- PR to main: #{pr.get('number')} {pr.get('url')} (draft: {str(pr.get('isDraft')).lower()}, "
+             f"mergeable: {pr.get('mergeable')}, review decision: {pr.get('reviewDecision') or 'none'})",
+             f"- GUILDERY_HOME: `{HOME}`",
+             f"- The release thread (write to the Director there): `{thread}`",
+             "\n### Final make ci (bin/verify release), latest last"]
+    for r in results[-RESULTS_SHOWN:]:
+        lines.append(f"- `{r['id']}` · {r.get('sha', '')[:8]} · **{r.get('status')}** · {r.get('finished_at')}"
+                     + (f" · {r['reason']}" if r.get("reason") else "")
+                     + f"\n  result `{VERIFY / 'results' / (r['id'] + '.json')}`"
+                     + "".join(f", {k} `{r[k]}`" for k in ("output_log", "checks_log") if r.get(k)))
+    if not results:
+        lines.append("- no run yet")
+    lines.append("- Waiting or running: " + (", ".join(f"`{r['id']}` ({r.get('sha', '')[:8]})" for r in pending) or "none"))
+    runs = Counter(r.get("sha", "") for r in results + pending)
+    lines.append("- Runs per commit: " + (", ".join(f"{s[:8]} {n} ({n - 1} relaunch{'' if n == 2 else 'es'})"
+                                                     for s, n in runs.items()) or "none"))
+    lines.append("\n### Live stack (bin/stack)")
+    if stack:
+        lines += [f"- {stack['status']} · {stack['detail']} · {stack['at']}; attempted {stack['attempted'][:8] or '-'}, "
+                  f"deployed {stack['deployed'][:8] or '-'}",
+                  f"- Logs: `{stack['dir']}/deploy.log`, `{RUNTIME / 'logs/stack.log'}`",
+                  "- Deploys per commit: " + (", ".join(f"{s[:8]} {len(t)} ({len(t) - 1} relaunch{'' if len(t) == 2 else 'es'})"
+                                                        for s, t in st.get("stack_attempts", {}).items()) or "none")]
+    else:
+        lines.append("- none for this release")
+    review, straight = RS.read_doc(RS.REVIEWS, v, "findings"), RS.read_doc(RS.STRAIGHTEN, v, "done")
+    lines += ["\n### Review and mise au carré",
+              "- Review: " + (f"round {review.get('round')}, verdict {review.get('verdict')} (`{RS.REVIEWS / (v + '.json')}`)"
+                              if review else "none written"),
+              "- Mise au carré: " + (f"{straight.get('summary', '')} (`{RS.STRAIGHTEN / (v + '.json')}`)"
+                                     if straight else "none written")]
+    talk = run([str(HOME / "bin/conversation"), "--thread", thread, "8"])
+    lines += ["\n### The release thread, last messages", talk or "(empty)"]
+    return "\n".join(lines) + "\n"
+
+
+def spawn(v: str, prompt: str, prev: str | None) -> tuple[int, str]:
+    opts = ["--dept", "governor", "--release", v, "--item", f"release-{v}", "--force"]
+    if prev:
+        opts += ["--resume", prev]
+    with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as f:
+        f.write(prompt)
+    try:
+        p = subprocess.run([str(HOME / "bin/guildery"), "spawn", role(v), *opts, "--prompt-file", f.name],
+                           capture_output=True, text=True)
+    finally:
+        Path(f.name).unlink(missing_ok=True)
+    out = p.stdout.strip().splitlines()
+    return p.returncode, (out[-1] if p.returncode == 0 and out else p.stderr.strip()[:300] or f"spawn rc={p.returncode}")
+
+
+def resumable(sid: str | None) -> str | None:
+    """The previous run, if omp can resume it (its record has an omp session)."""
+    rec = VQ.read_json(RS.SESSIONS / f"{sid}.json") if sid else None
+    return sid if rec and rec.get("session") else None
+
+
+def scan() -> None:
+    prs = prs_to_main()
+    if prs is None:
+        return
+    STATE.mkdir(parents=True, exist_ok=True)
+    now = int(time.time())
+    running = RS.running_records()
+    busy = {s.get("role", "") for s in running}
+    workers, cap = sum(1 for s in running if s.get("worker")), int(C["DRIVE_MAX_WORKERS"] or 0)
+    for v, pr in sorted(prs.items()):
+        path = STATE / f"{v}.json"
+        st = VQ.read_json(path) or {}
+        results, pending = verify_of(v)
+        stack = stack_of(v)
+        if stack and stack["attempted"]:
+            tries = st.setdefault("stack_attempts", {}).setdefault(stack["attempted"], [])
+            if stack["started"] not in tries:
+                tries.append(stack["started"])
+        st["checked_at"] = now
+        h = state_hash(pr, results, pending, stack)
+        fails = failures(results, stack)
+        new = [k for k in fails if k not in st.get("seen", [])]
+        why = None
+        if role(v) in busy:
+            pass   # its run goes on; a failure stays unseen and wakes it once that run ends
+        elif new:
+            why = [f"new failure: {fails[k]}" for k in new]
+        elif now - st.get("woken_at", 0) >= HOURLY_S and h != st.get("hash"):
+            if workers >= cap:
+                print(f"{role(v)}: state changed, waits for a chantier ({workers}/{cap})")
+            else:
+                last = st.get("woken_at")
+                why = ["the release's state changed since your last wake"
+                       + (f" ({datetime.fromtimestamp(last, timezone.utc):%Y-%m-%d %H:%M} UTC)" if last else " (first wake)")]
+        if why:
+            prev = resumable(st.get("session"))
+            thread = run([str(HOME / "bin/conversation"), "--current", f"release-{v}"]) or f"release-{v}"
+            body = facts(v, pr, why, results, pending, stack, st, thread)
+            prompt = body if prev else (HOME / "operating/prompts/release-manager.md").read_text() + body
+            rc, out = spawn(v, prompt, prev)
+            if rc == 0:
+                st.update(session=out, woken_at=now, hash=h,
+                          seen=([k for k in st.get("seen", []) if k not in fails] + list(fails))[-SEEN_KEEP:])
+                workers += 1
+                print(f"{role(v)} → {out} ({'; '.join(why)})")
+            else:
+                print(f"{role(v)}: spawn refused: {out}")
+        VQ.write_json(path, st)
+
+
+def main(argv: list[str]) -> int:
+    if argv == ["scan"]:
+        scan()
+        return 0
+    print(__doc__.split("\n\n")[1], file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
