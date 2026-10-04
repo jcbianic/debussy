@@ -150,10 +150,11 @@ document.addEventListener("keydown", e => {
 });
 function impCard(i) {
   const t = impThread(i.id), live = convsOf(t.id).some(c => c.running) || (i.run && i.run.status === "running");
-  return `<div class="card clickable ${i.who === "director" ? "mine" : ""}" ${cardClick(t)}>
+  const idle = i.stage === "building" && !live;   // en cours, no session on it: « en attente », its why says what holds it (index.html WAIT_CHIP)
+  return `<div class="card clickable ${i.who === "director" ? "mine" : ""} ${idle ? "waiting" : ""}" ${cardClick(t)}>
     <div class="small muted">${esc(i.id)} · ${esc(IMP_SRC[i.source] || i.source)}${i.size ? ` · taille ${esc(i.size)}` : ""} ${talk(t.id, "ops", t.title)}${answeredMark(t.id)}</div>
     <div class="t">${esc(i.title)}</div>
-    <div class="meta">${i.kind === "ux" ? `<span class="chip vio">UI/UX</span>` : ""}${i.who ? whoChip(i.who) : ""}${live ? `<span class="chip acc"><span class="dot live"></span>au travail</span>` : ""}</div>
+    <div class="meta">${i.kind === "ux" ? `<span class="chip vio">UI/UX</span>` : ""}${i.who ? whoChip(i.who) : ""}${live ? `<span class="chip acc"><span class="dot live"></span>au travail</span>` : ""}${idle ? WAIT_CHIP : ""}</div>
     <div class="why">${esc(i.why)} · ${esc(ago(i.done_at || i.framed_at || i.since))}</div></div>`;
 }
 // The card's drawer: the idea, its framing, his answer, its sessions.

@@ -100,6 +100,7 @@ a.chip:hover,button.chip:hover{text-decoration:none;filter:brightness(.97)}butto
 .chip.ok{background:var(--ok-soft);color:var(--ok)}.chip.warn{background:var(--warn-soft);color:var(--warn)}
 .chip.bad{background:var(--bad-soft);color:var(--bad)}.chip.acc{background:var(--accent-soft);color:var(--accent)}
 .chip.vio{background:var(--violet-soft);color:var(--violet)}
+.chip.wait{background:none;border:1px dashed var(--line2);color:var(--muted);padding:1px 9px}
 .dot{width:7px;height:7px;border-radius:50%;background:currentColor;display:inline-block;flex:0 0 auto}
 .dot.live{animation:pulse 1.6s ease-in-out infinite}@keyframes pulse{50%{opacity:.25}}
 .talk{border:0;background:none;color:var(--muted);padding:2px 5px;min-height:0;font-size:12px;border-radius:var(--r1);display:inline-flex;align-items:center;gap:3px;vertical-align:middle}
@@ -310,6 +311,7 @@ h2.sec{font:600 17px/1.25 var(--serif);margin:0 0 12px;display:flex;align-items:
 .card .t{font:600 15px/1.3 var(--serif);letter-spacing:-.015em}
 .card .meta{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:8px;align-items:center}
 .card .why{color:var(--muted);font-size:12px;margin-top:6px}
+.card.waiting{opacity:.7}.card.waiting:hover{opacity:1}
 .runs{display:grid;gap:4px;margin-top:6px}
 .run{display:flex;gap:6px;align-items:center;min-width:0;font-size:12px}
 .run .chip{flex:none}.run .step{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
@@ -1311,6 +1313,17 @@ function askBuild(n) {
   send("build" + n, "/api/message", {text: `Lance la construction de #${n} sur ${rel.branch} maintenant (bin/build), ou dis-moi ce qui bloque.`,
     release: rel.version, thread: curConv("issue-" + n)}, j => { askedBuild[n] = j.id; });
 }
+// A construction card no chantier is on (proposal 2026-10-04-d46): « en attente » and what holds it, the governor's
+// last verdict on #N (dated: it dates from the last drive), else a full cap, else the draft alone. Also selfimprove.js.
+const WAIT_CHIP = `<span class="chip wait" title="aucune session ne travaille sur cette carte">⏳ en attente</span>`;
+function waitWhy(nums) {
+  const f = S.factory || {}, v = f.verdict || {}, k = f.tick || {};
+  for (const n of nums) {
+    const re = new RegExp(`#${n}(?!\\d)`), l = (v.left || []).find(x => re.test(x.item || ""));
+    if (l) return `${esc(l.why)} ${l.waiting_on ? whoChip(l.waiting_on) : ""} · verdict de ${esc(dayhm(v.at))}`;
+  }
+  return k.cap && k.workers >= k.cap ? `en attente d'une place : ${k.workers}/${k.cap} chantiers` : "brouillon, aucune session";
+}
 function prCard(pr, rel) {
   const [st, why] = prStage(pr);
   const ci = {failing: `<span class="chip bad" title="${esc((pr.ci_failing || []).join(", "))}">CI rouge</span>`,
@@ -1318,12 +1331,13 @@ function prCard(pr, rel) {
   const k = "pr-d-" + pr.number;
   const issues = (pr.issues || []).map(n => `<a href="https://github.com/${S.repo}/issues/${n}" target="_blank">#${n}</a>`).join(" ");
   const lot = isLot(rel), mine = !lot && st === "ready" && !S.verdicts[pr.number];   // waiting on his verdict (a lot's: on bin/auto-merge)
-  return `<div class="card clickable ${mine ? "mine" : ""}" ${cardClick({id: "pr-" + pr.number, to: "governor", title: "PR #" + pr.number})}>
+  const idle = st === "building" && !sessionsFor(prKeys(pr), pr).length;
+  return `<div class="card clickable ${mine ? "mine" : ""} ${idle ? "waiting" : ""}" ${cardClick({id: "pr-" + pr.number, to: "governor", title: "PR #" + pr.number})}>
     <div class="t"><a href="${esc(pr.url)}" target="_blank">#${pr.number}</a> ${esc(pr.title)} ${talk("pr-" + pr.number, "governor", "PR #" + pr.number)}</div>
     <div class="meta"><span class="chip" title="lignes ajoutées / supprimées">+${pr.additions} −${pr.deletions}</span>${ci}
       ${pr.stacked_on ? `<a class="chip warn" href="https://github.com/${S.repo}/pull/${pr.stacked_on}" target="_blank" title="sa base est la branche de #${pr.stacked_on} : à merger après elle, puis à recibler sur ${esc(rel.branch)}">empilée sur #${pr.stacked_on}</a>` : ""}
-      ${issues ? `<span class="small muted">${issues}</span>` : ""}${demoChip(pr.number)}${mine ? whoChip("director") : ""}</div>
-    <div class="why">${esc(why)}</div>${liveRuns(prKeys(pr), pr)}
+      ${issues ? `<span class="small muted">${issues}</span>` : ""}${demoChip(pr.number)}${mine ? whoChip("director") : ""}${idle ? WAIT_CHIP : ""}</div>
+    <div class="why">${idle ? waitWhy([pr.number, ...(pr.issues || [])]) : esc(why)}</div>${liveRuns(prKeys(pr), pr)}
     ${st === "ready" && !lot || S.verdicts[pr.number] || choice["pr" + pr.number] ? verdictBox(pr, rel) : ""}
     ${st !== "merged" ? `<details data-open="${k}" ${opened[k] ? "open" : ""}><summary>détails${st !== "ready" ? " · verdict" : ""}</summary>
       ${pr.tldr ? `<div class="small" style="margin-top:.3rem"><b>TL;DR</b> ${esc(pr.tldr)}</div>` : `<div class="small muted">Pas de TL;DR.</div>`}
