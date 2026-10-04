@@ -451,7 +451,9 @@ def _run_one(req: dict) -> None:
     env = {**os.environ, "NODE_OPTIONS": "--max-old-space-size=8192"}
     with open(out, "w") as f:
         # Full: the release's worktree may be new, without node_modules (backend deps: `uv run` syncs).
-        cmd = (["bash", "-c", '(cd frontend && yarn install --frozen-lockfile) && exec flock "$1" make ci', "verify-full", VQ.PG_LOCK]
+        # --ignore-engines as bin/stack: the lockfile pins packages whose `engines` ask for a newer node
+        # than the host's (jsdoc-type-pratt-parser 9.2.1: node >=24.15, host 24.12); yarn 1 refuses them.
+        cmd = (["bash", "-c", '(cd frontend && yarn install --frozen-lockfile --ignore-engines) && exec flock "$1" make ci', "verify-full", VQ.PG_LOCK]
                if full else ["flock", VQ.PG_LOCK, "make", "ci-fast"])
         rc, profile = VQ.run_profiled(cmd, wt, env, f, RUN_TIMEOUT_S[req["mode"]])
     extra = {"duration_s": round(time.monotonic() - t0), "output_log": str(out), "profile": profile}
