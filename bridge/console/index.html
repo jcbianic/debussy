@@ -647,7 +647,7 @@ html.speaking .drawer{bottom:calc(12px + var(--pillh))}html.speaking .toasts{bot
 // brand's menu (navMenu) read it, nothing else lists the views. k: the anchor (#k, the same as the
 // flat tabs had: Discord links, bookmarks and the UX log keep their names); kids: the sub-tabs (a
 // function when they follow the state); hint: a sub-tab's second line; n: its badge, nt what it
-// counts. A parent's badge sums its sub-tabs', its title details them.
+// counts. A parent's badge sums its sub-tabs', its title details them. short: the header tab's label, l its name.
 const NAV = [
   {k: "releases", l: "Releases", kids: [
     {k: "releases", l: "En cours", hint: () => { if (!S.releases) return "lecture de GitHub…"; const n = S.releases.filter(isLot).length;
@@ -673,6 +673,15 @@ const NAV = [
   {k: "departments", l: "Départements", compact: true, also: "dept/", kids: () => [{k: "departments", l: "Vue d'ensemble"}, {k: "interactions", l: "Interactions"},
     ...(S.roster || []).map(d => ({k: "dept/" + d.id, l: d.name})), {k: "committees", l: "Comités"}]},
   {k: "chat", l: "Conversation", n: c => c.chat, nt: n => `${n} message${n > 1 ? "s" : ""} du gouverneur non lu${n > 1 ? "s" : ""}`},
+  // Every setting of the console (renderSettings); the views that had them keep a shortcut. ⚙ in the header,
+  // its name as title: « Réglages » takes 82 px of the row the tabs share with the summary, ⚙ 32.
+  {k: "settings", l: "Réglages", short: "⚙", kids: [
+    {k: "settings", l: "Marche", hint: () => [S.paused.on ? "en pause" : "en marche", S.build_off.on && "usine arrêtée", S.discord_off.on && "Discord coupé"].filter(Boolean).join(" · ")},
+    {k: "settings/budget", l: "Budget", hint: () => BUDGET_KEYS.some(budgetLevel) ? "consigne en cours" : "normal"},
+    {k: "settings/factory", l: "Chantiers", hint: () => `${(S.workers_cfg || {}).max_workers ?? S.max_workers ?? "?"} en parallèle`},
+    {k: "settings/models", l: "Modèles", hint: () => "par département"},
+    {k: "settings/remote", l: "Accès distant", hint: () => !S.remote ? "" : S.remote.on ? "ouvert" : "fermé"},
+    {k: "settings/browser", l: "Ce navigateur", hint: () => `voix ${ttsName(ttsVoice())} · suivi ${uxOn() ? "actif" : "coupé"}`}]},
 ];
 const navKids = p => typeof p.kids === "function" ? p.kids() : p.kids || [];
 // The tab an anchor belongs to and its sub-tab (n, the longest match: #releases/archives/1.3.9 is
@@ -719,7 +728,7 @@ const STAGES = [
   ["merged","Intégrées","Dans la branche release"],
 ];
 let S = null, tab = navRoute(location.hash.slice(1)), doc = null, docText = "", live = false;
-let thread = null, budgetOpen = false, navOpen = false;   // thread: {id, to, title}; navOpen: the brand's menu
+let thread = null, navOpen = false;   // thread: {id, to, title}; navOpen: the brand's menu
 const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); localStorage.setItem(k, JSON.stringify(v)); } catch { return null; } };
 const collapsed = store("collapsed") || {};
 const drafts = {}, opened = {}, choice = {}, busy = {};
@@ -909,7 +918,7 @@ function renderBar() {
         <span class="sep"></span>
         <span class="rings">${ring("semaine", w.utilization, wTitle, {mark: allowed, sub: left(w.resets_at)})}${ring("5 h", f.utilization, fTitle, {sub: left(f.resets_at)})}${ring("chantiers", S.max_workers ? workers() / S.max_workers * 100 : null, "chantiers en cours / plafond", {text: `${workers()}/${S.max_workers ?? "?"}`, cls: "occ"})}</span>
         ${BUDGET_KEYS.map(k => { const l = budgetLevel(k); return l ? `<span class="bmode" title="${BLV[k]} : ${esc(budgetTitle(k, l.mode))} jusqu'à ${dayhm(l.until_local)}">${l.mode === "burn" ? "🔥" : "🌙"}${k === "five_hour" ? "<small>5h</small>" : ""}</span>` : ""; }).join("")}
-        ${S.remote && S.remote.on ? `<span class="bremote" title="Accès distant ouvert depuis ${dayhm(S.remote.since)}${left(S.remote.until) ? `, fermé dans ${left(S.remote.until)} sans usage` : ""} : État › Accès distant">VPN ouvert</span>` : ""}
+        ${S.remote && S.remote.on ? `<span class="bremote" title="Accès distant ouvert depuis ${dayhm(S.remote.since)}${left(S.remote.until) ? `, fermé dans ${left(S.remote.until)} sans usage` : ""} : Réglages › Accès distant">VPN ouvert</span>` : ""}
         ${S.build_off.on ? `<span class="bstop" title="Usine à l'arrêt : aucun chantier ne démarre, les conversations continuent${S.build_off.text ? ` (${esc(S.build_off.text)})` : ""} : État › Chantiers">Usine arrêtée</span>` : ""}
         ${ico("chev", "chev")}</button>
       <button class="power" role="switch" aria-checked="${!paused}" onclick="togglePause()"
@@ -920,7 +929,7 @@ function renderBar() {
   const tabs = document.getElementById("tabs");
   morph(tabs, NAV.map(p => {
     const on = p === at.p, b = navBadge(p, c);
-    return `<button class="${on ? "on" : ""}" ${on ? 'aria-current="page"' : ""} ${b.title ? `title="${esc(b.title)}"` : ""} onclick="go('${p.k}')">${p.l}${b.html}</button>`;
+    return `<button class="${on ? "on" : ""}" ${on ? 'aria-current="page"' : ""} ${b.title || p.short ? `title="${esc(b.title || p.l)}"` : ""} ${p.short ? `aria-label="${esc(p.l)}"` : ""} onclick="go('${p.k}')">${p.short || p.l}${b.html}</button>`;
   }).join(""));
   hdr.classList.remove("tworow");   // one row while the tabs fit beside the summary
   if (tabs.scrollWidth > tabs.clientWidth + 1) hdr.classList.add("tworow");
@@ -1036,7 +1045,7 @@ function statePanel() {
     <div class="sp-row"><span>Gouverneur</span><b class="${g.cls}">${g.pulse ? `<span class="dot live"></span>` : ""}${g.long}
       ${g.wake ? `<button class="small" title="Réveiller le gouverneur maintenant : il fait un tour de drive" onclick="wakeGov()">${ico("alarm")} Réveiller</button>` : ""}</b></div>
     <div class="sp-row"><span>Chantiers</span><b>${workers()}/${esc(S.max_workers)}
-      <button class="small" title="chantiers en cours ; leur nombre, le modèle, l'effort et le budget des builders : Usine › Réglages des chantiers" onclick="stateOpen=false;go('factory');const el=document.getElementById('workers-cfg');el&&el.scrollIntoView({block:'start'})">régler</button>
+      <button class="small" title="chantiers en cours ; leur nombre, le modèle, l'effort et le budget des builders : Réglages › Chantiers" onclick="stateOpen=false;go('settings/factory')">régler</button>
       <button class="power build" role="switch" aria-checked="${!S.build_off.on}" aria-label="Chantiers en marche" onclick="toggleBuild()"
         title="${S.build_off.on ? "Usine à l'arrêt : clique pour relancer les chantiers" : "Chantiers en marche : clique pour arrêter l'usine (aucun chantier ne démarre, les conversations continuent)"}"><span class="sw"></span></button></b></div>
     <div class="sp-row"><span>Coût aujourd'hui</span><b>${usd(S.cost_today)}</b></div>
@@ -1049,14 +1058,15 @@ function statePanel() {
     ${quotaCharts()}
     <div class="sp-h">Machine</div>
     ${hostRows()}
-    ${remoteRows()}
+    ${S.remote ? `<div class="sp-row"><span>Accès distant</span><b class="${S.remote.on ? "warn" : "ok"}">${S.remote.on ? "ouvert" : "fermé"}
+      <button class="small" title="Appareils autorisés, ouverture et fermeture : Réglages › Accès distant" onclick="stateOpen=false;go('settings/remote')">régler</button></b></div>` : ""}
     <div class="sp-h">Consigne de budget</div>
     ${BUDGET_KEYS.map(k => { const l = budgetLevel(k);
       return `<div class="sp-row"><span>${BLV[k]}</span><b>${l ? `${esc(budgetTitle(k, l.mode))} jusqu'à ${dayhm(l.until_local)}` : "normal"}</b></div>`; }).join("")}
-    <div class="sp-row"><span></span><b><button class="small" onclick="stateOpen=false;budgetOpen=true;render()">Régler…</button></b></div>
+    <div class="sp-row"><span></span><b><button class="small" title="Réglages › Budget" onclick="stateOpen=false;go('settings/budget')">Régler…</button></b></div>
   </div>`;
 }
-// Accès distant (class Remote in bin/console): opened by « Ouvrir » (desktop, on the LAN) or on Discord
+// Accès distant, in Réglages › Accès distant (class Remote in bin/console): opened by « Ouvrir » (desktop, on the LAN) or on Discord
 // (`REMOTE ON`), closed by « Couper », by Discord (`REMOTE OFF`) or after idle_min without a remote request.
 // « Ouvrir », « Autoriser… » and « Retirer » are LAN-only (the console refuses them to a remote client):
 // hidden when the page is served to one (S.client.remote, from the connection's address).
@@ -1067,8 +1077,7 @@ function remoteRows() {
   if (!r) return "";
   const lan = S.client && S.client.remote === false, off = busy.remote ? "disabled" : "";
   const active = d => d.last && Date.now() - new Date(d.last) < REMOTE_ACTIVE_MIN * 60000;
-  return `<div class="sp-h">Accès distant</div>
-    <div class="sp-row"><span>VPN</span><b class="${r.on ? "warn" : "ok"}">${r.on ? `Ouvert depuis ${dayhm(r.since)}` : "Fermé"}
+  return `<div class="sp-row"><span>VPN</span><b class="${r.on ? "warn" : "ok"}">${r.on ? `Ouvert depuis ${dayhm(r.since)}` : "Fermé"}
       ${r.on ? `<button class="small" title="Fermer l'accès distant maintenant ; « Ouvrir » (desktop) ou Discord (REMOTE ON) le rouvre" ${off} onclick="closeRemote()">Couper</button>`
         : lan && r.devices.length ? `<button class="small" title="Ouvrir l'accès distant aux appareils autorisés ; fermé après ${r.idle_min} min sans usage" ${off} onclick="openRemote()">Ouvrir</button>` : ""}</b></div>
     ${r.on ? `<div class="sp-row"><span>Fermeture</span><b>${left(r.until) ? `dans ${left(r.until)} sans usage` : "imminente"}</b></div>` : ""}
@@ -2563,8 +2572,7 @@ function budgetLevelForm(k) {
 function renderBudget() {
   const burn = BUDGET_KEYS.some(k => budgetChoice(k) === "burn"), note = S.budget && S.budget.note;
   if (drafts["budget-workers"] == null && S.budget && S.budget.max_workers && BUDGET_KEYS.some(budgetLevel)) drafts["budget-workers"] = String(S.budget.max_workers);
-  return `<section class="panel budget"><div style="display:flex;gap:.5rem;align-items:center;margin-bottom:.6rem">
-      <h2 class="sec" style="margin:0;flex:1">Consigne de budget</h2><button class="small" onclick="budgetOpen=false;render()" aria-label="Fermer" title="fermer (Échap)">✕</button></div>
+  return `<section class="panel budget"><h2 class="sec">Consigne de budget</h2>
     <div class="bstats"><span class="chip ${S.paused.on ? "bad" : "ok"}">${S.paused.on ? "en pause" : "actif"}</span><span class="chip">${esc(gov().long)}</span>
       <span class="chip">${workers()}/${esc(S.max_workers)} chantiers</span><span class="chip">${usd(S.cost_today)} aujourd'hui</span>
       <span class="chip ${live ? "" : "warn"}">${live ? "en direct" : "hors ligne"} · ${hm(S.now)}</span></div>
@@ -2590,8 +2598,41 @@ function sendBudget() {
   send("budget", "/api/budget", body, () => {
     for (const d of ["note", "workers", ...BUDGET_KEYS.flatMap(k => [k + "-until", k + "-cap"])]) delete drafts["budget-" + d];
     BUDGET_KEYS.forEach(k => { choice["budget-" + k] = null; });
-    budgetOpen = false;
   });
+}
+
+// ------------------------------------------------------------- réglages
+
+// Proposal 2026-10-04-d18: every setting of the console under one tab, one sub-tab per family, with the
+// same functions as the shortcuts left where they were (État, a department's page, 🔊, Analytics).
+function renderSettings(sub = "") {
+  const nav = subNav("settings"), pane = (h, body) => `<section class="panel" style="padding:1rem;margin-bottom:16px;max-width:760px"><h2 class="sec">${h}</h2>${body}</section>`;
+  if (sub === "budget") return nav + renderBudget();
+  if (sub === "factory") return nav + (workersPanel() || `<div class="empty">Réglages des chantiers pas encore lus.</div>`);
+  if (sub === "remote") return nav + pane("Accès distant", remoteRows() || `<div class="empty">État de l'accès distant pas encore lu.</div>`);
+  if (sub === "models") return nav + pane("Modèle et effort par défaut", (S.roster || []).map(d =>
+      `<div class="sp-row" style="flex-wrap:wrap"><a href="#dept/${esc(d.id)}">${esc(d.name)}</a><div class="convcfg small" style="background:none;border:0;padding:0">${deptDefaults(d.id)}</div></div>`).join("") + `
+    <div class="small muted" style="margin-top:.6rem">Pour toutes les conversations d'un département, sauf celles réglées à part (🤖 ⚙ dans la conversation) ;
+      sauf aussi les tours de drive du gouverneur (haiku quand la semaine est en avance) et les cartes d'Auto-amélioration d'AIOps
+      (${esc((S.models || {}).slow || "slow")} · high, réglables une à une via 🤖 ⚙). Les builders : Réglages › Chantiers.</div>`);
+  if (sub === "browser") { const on = uxOn();
+    return nav + pane("Ce navigateur", `<p class="small muted" style="margin-top:0">Gardés dans ce navigateur : un autre appareil a les siens.</p>
+      ${ttsPanel()}
+      <div class="sig"><span>Suivi UX <span class="small muted">(onglets, clics, jamais ce que tu écris : <a href="#self/usage">Analytics</a>)</span></span><b><span class="chip ${on ? "ok" : "warn"}">${on ? "actif" : "coupé"}</span>
+        <button class="small" onclick="uxToggle()">${on ? "Couper ici" : "Rallumer"}</button></b></div>`); }
+  const g = gov(), paused = S.paused.on, off = S.discord_off.on;
+  return nav + pane("Marche", `<div class="sp-row"><span>Guildery</span><b>${paused ? "en pause" : "en marche"}
+      <button class="power" role="switch" aria-checked="${!paused}" aria-label="Guildery en marche" onclick="togglePause()"
+        title="${paused ? "En pause : clique pour reprendre" : "En marche : clique pour mettre en pause (rien de nouveau ne démarre)"}"><span class="sw"></span></button></b></div>
+    <div class="sp-row"><span>Chantiers</span><b>${S.build_off.on ? "usine à l'arrêt" : "en marche"}
+      <button class="power build" role="switch" aria-checked="${!S.build_off.on}" aria-label="Chantiers en marche" onclick="toggleBuild()"
+        title="${S.build_off.on ? "Usine à l'arrêt : clique pour relancer les chantiers" : "Chantiers en marche : clique pour arrêter l'usine (aucun chantier ne démarre, les conversations continuent)"}"><span class="sw"></span></button></b></div>
+    <div class="sp-row"><span>Discord</span><b>${off ? "coupé" : "allumé"}
+      <button class="power discord" role="switch" aria-checked="${!off}" aria-label="Discord allumé" onclick="toggleDiscord()"
+        title="${off ? "Clique pour rallumer Discord" : "Clique pour couper Discord (la nuit, quand tu pilotes depuis la console)"}"><span class="sw"></span></button></b></div>
+    <div class="sp-row"><span>Gouverneur</span><b class="${g.cls}">${g.pulse ? `<span class="dot live"></span>` : ""}${g.long}
+      ${g.wake ? `<button class="small" title="Réveiller le gouverneur maintenant : il fait un tour de drive" onclick="wakeGov()">${ico("alarm")} Réveiller</button>` : ""}</b></div>
+    <div class="sp-note">${off ? "Discord coupé : les réponses restent dans la console ; un message que tu y écris le rallume, <code>DISCORD ON</code> aussi." : "Les réponses partent aussi sur Discord ; <code>DISCORD OFF</code> le coupe depuis Discord."}</div>`);
 }
 
 // ------------------------------------------------------------- clickable cards
@@ -3380,12 +3421,13 @@ function render() {
   const chats = [...document.querySelectorAll(".chat[id]")].map(c => [c.id, c.dataset.conv, c.scrollHeight - c.scrollTop - c.clientHeight < 40]);
   renderBar();
   uxSeen(tab);
-  const views = {releases: renderReleases, factory: renderFactory, lab: renderLab, decisions: renderDecisions, self: renderSelf, departments: renderDepartments, interactions: renderDeptGraph, committees: renderCommittees, chat: renderChat, demos: renderDemos};
+  const views = {releases: renderReleases, factory: renderFactory, lab: renderLab, decisions: renderDecisions, self: renderSelf, departments: renderDepartments, interactions: renderDeptGraph, committees: renderCommittees, chat: renderChat, demos: renderDemos, settings: renderSettings};
   morph(document.getElementById("main"), (S.paused.on ? `<div class="banner bad"><b>En pause.</b> ${esc(S.paused.text)} <button class="small" onclick="togglePause()">Reprendre</button></div>` : "")
     + (S.build_off.on ? `<div class="banner warn"><b>Usine à l'arrêt :</b> rien ne part en chantier, les sessions en cours finissent.
       <button class="small" onclick="go('dept/ops')">${ico("chat")} Parler à AIOps</button><button class="small" onclick="go('dept/air')">${ico("chat")} Parler à AIR</button>
       <button class="small" onclick="toggleBuild()">Relancer</button></div>` : "")
-    + (budgetOpen ? renderBudget() : "") + (tab.startsWith("dept/") ? renderDeptPage(tab.slice(5)) : tab.startsWith("demos/") ? renderDemos(tab.slice(6))
+    + (tab.startsWith("dept/") ? renderDeptPage(tab.slice(5)) : tab.startsWith("demos/") ? renderDemos(tab.slice(6))
+      : tab.startsWith("settings/") ? renderSettings(tab.slice(9))
       : tab.startsWith("releases/") ? renderReleases(tab.slice(9))
       : tab.startsWith("self/") ? renderSelf(tab.slice(5))
       : (views[tab] || renderReleases)()) + renderDrawer() + statePanel() + renderGallery());
@@ -3427,7 +3469,7 @@ window.addEventListener("hashchange", () => { const h = location.hash.slice(1); 
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
   if (navOpen) navClose(true);
-  else if (thread) { thread = null; render(); } else if (budgetOpen) { budgetOpen = false; render(); }
+  else if (thread) { thread = null; render(); }
 });
 document.addEventListener("click", e => { if (navOpen && !e.target.closest(".brandwrap")) navClose(); });
 connect();

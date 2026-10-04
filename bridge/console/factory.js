@@ -269,7 +269,7 @@ function queuePanel() {
       <table class="list">${b.items.map(m => `<tr><td class="small muted">${hm(m.at)}</td><td class="small">${esc(m.text)}</td></tr>`).join("")}</table>`).join("");
 }
 
-// Réglages des chantiers (bin/console /api/workers → operating/workers.json,
+// Réglages des chantiers, shown in Réglages › Chantiers (bin/console /api/workers → operating/workers.json,
 // read by guildery.conf): the drive's cap and period and the builders' model,
 // effort, budget alert and safety stop, for the next chantiers.
 const WK = ["max_workers", "drive_every_min", "model", "effort", "alert_usd", "hard_usd"];
@@ -281,7 +281,7 @@ function workersPanel() {
   const sel = (k, opts) => `<select data-draft="wk-${k}">${opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("")}</select>`;
   const burn = String(S.max_workers) !== String(w.max_workers);
   const every = Number(S.drive_every_min), driveForced = String(S.drive_every_min) !== String(w.drive_every_min);
-  return `<section class="panel budget" id="workers-cfg"><h2 class="sec">Réglages des chantiers</h2>
+  return `<section class="panel budget"><h2 class="sec">Réglages des chantiers</h2>
     <div class="row">
       <label>Chantiers en parallèle<input type="number" min="1" max="12" step="1" data-draft="wk-max_workers" style="width:6rem"></label>
       <label>Drive toutes les<input type="number" min="1" max="120" step="1" data-draft="wk-drive_every_min" style="width:5rem"> min</label>
@@ -321,7 +321,8 @@ function renderFactory() {
   if (n("governor")) why.push(["acc", `${n("governor")} élément${n("governor") > 1 ? "s" : ""} attendent le gouverneur (rebase, revue, corrections, ton retour).`]);
   if (n("director")) why.push(["warn", `${n("director")} élément${n("director") > 1 ? "s" : ""} attendent ta décision.`]);
   if (nb(i => i.who === "director")) why.push(["warn", `${nb(i => i.who === "director")} amélioration${nb(i => i.who === "director") > 1 ? "s" : ""} de la Guildery attendent ton Go ou ton commit (Auto-amélioration).`]);
-  return subNav("factory") + workersPanel() + `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Pourquoi ça n'avance pas</h2>
+  return subNav("factory") + `<p class="small muted" style="margin:0 0 12px">Réglages des chantiers : <a href="#settings/factory">Réglages › Chantiers</a></p>
+    <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Pourquoi ça n'avance pas</h2>
       ${why.length ? `<ul>${why.map(([c, s]) => `<li><span class="chip ${c}">●</span> ${esc(s)}</li>`).join("")}</ul>` : `<div class="empty">Rien ne bloque.</div>`}</section>
     <div class="grid2"><div>
       <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Chantiers (${workers.length}/${esc(S.max_workers)})</h2>
