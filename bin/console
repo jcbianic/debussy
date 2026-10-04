@@ -4234,6 +4234,49 @@ def remote_act(path: str, d: dict, src: str) -> dict:
     return {"remote": REMOTE.view()}
 
 
+# Notifications on the Director's devices (proposal 2026-10-04-d34): bin/push
+# keeps the VAPID key and the subscriptions (runtime/push/, 0600) and sends;
+# the page subscribes a device (Réglages › Marche). The manifest and the
+# service worker are served without login, like /logo.png (an installed app and
+# the worker fetch them on their own), after the remote-access check.
+PUSH = HOME / "bin/push"
+MANIFEST = json.dumps({"name": "Guildery", "short_name": "Guildery", "start_url": "/", "scope": "/",
+                       "display": "standalone", "icons": [{"src": "/logo.png", "sizes": "512x512", "type": "image/png"}]})
+PUBLIC_PATHS = ("/logo.png", "/favicon.ico", "/director.png", "/manifest.webmanifest", "/sw.js")
+
+
+def push_cmd(*args: str, data: str = "") -> dict | str:
+    """bin/push's answer: its JSON, or `key`'s line; ValueError when it fails."""
+    try:
+        r = subprocess.run([str(PUSH), *args], input=data, capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise ValueError(f"bin/push : {type(e).__name__}")
+    out = r.stdout.strip()
+    if args[0] == "key" and re.fullmatch(r"[A-Za-z0-9_-]{87}", out):
+        return out
+    try:
+        res = json.loads(out)
+    except ValueError:
+        res = None
+    if not isinstance(res, dict) or "error" in res:
+        raise ValueError(res["error"] if isinstance(res, dict) else f"bin/push : réponse illisible (code {r.returncode})")
+    return res
+
+
+def push_act(path: str, d: dict, src: str) -> dict:
+    """« Activer », « Désactiver », « Tester » (Notifications sur cet appareil);
+    src: the client's address, which names the device (REMOTE_DEVICES or the
+    console's authorised ones), else « LAN »."""
+    d = d if isinstance(d, dict) else {}
+    if path == "/api/push/subscribe":
+        return push_cmd("subscribe", devices().get(src, "LAN"), data=json.dumps(d.get("subscription")))
+    if path == "/api/push/unsubscribe":
+        return push_cmd("unsubscribe", data=json.dumps({"endpoint": d.get("endpoint")}))
+    if path == "/api/push/test":
+        return push_cmd("test")
+    raise KeyError(path)
+
+
 # ---------------------------------------------------------------- HTTP
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -4283,7 +4326,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         login page for a page, 401 for the API (the page then reloads)."""
         url = urlsplit(self.path)
         q = parse_qs(url.query)
-        if self.authorized() or url.path in ("/logo.png", "/favicon.ico", "/director.png"):
+        if self.authorized() or url.path in PUBLIC_PATHS:
             return url, q
         if url.path.startswith("/api/"):
             self.send(401, b'{"error":"login required"}')
@@ -4332,7 +4375,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send(200, read(PAGE).encode(), "text/html; charset=utf-8",
                       [("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline' "
                         "https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; font-src data:; img-src 'self' data: "
-                        "https://avatars.githubusercontent.com; media-src 'self'; connect-src 'self'; frame-ancestors 'none'")])
+                        "https://avatars.githubusercontent.com; media-src 'self'; connect-src 'self'; worker-src 'self'; "
+                        "manifest-src 'self'; frame-ancestors 'none'")])
         elif url.path == "/prototype":   # static, self-contained: no request but /logo.png, fonts inline
             self.send(200, read(PROTOTYPE).encode(), "text/html; charset=utf-8",
                       [("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
@@ -4349,6 +4393,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.send(200, logo.read_bytes(), "image/png", [("Cache-Control", "max-age=3600")])
             else:
                 self.send(404, b"", "text/plain")
+        elif url.path == "/manifest.webmanifest":
+            self.send(200, MANIFEST.encode(), "application/manifest+json")
+        elif url.path == "/sw.js":   # the service worker: shows the pushes, a touch opens the console
+            self.send(200, read(HOME / "bridge/console/sw.js").encode(), "text/javascript; charset=utf-8")
+        elif url.path == "/api/push/key":   # the VAPID public key, for PushManager.subscribe
+            try:
+                self.send(200, json.dumps({"key": push_cmd("key")}).encode())
+            except ValueError as e:
+                self.send(500, json.dumps({"error": str(e)}, ensure_ascii=False).encode())
         elif url.path in ("/factory.js", "/selfimprove.js", "/lab.js"):   # the Usine, Auto-amélioration and Labo tabs
             self.send(200, read(HOME / "bridge/console" / url.path[1:]).encode(), "text/javascript; charset=utf-8")
         elif url.path == "/api/session":   # a live or past transcript, condensed (Usine tab)
@@ -4491,8 +4544,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         try:
             n = int(self.headers.get("Content-Length") or 0)
             data = json.loads(self.rfile.read(min(n, 64_000)) or b"{}")
-            res = remote_act(url.path, data, client(self.client_address[0])[0]) if url.path in REMOTE_LAN_ONLY \
-                else act(url.path, data)
+            src = client(self.client_address[0])[0]
+            res = remote_act(url.path, data, src) if url.path in REMOTE_LAN_ONLY \
+                else push_act(url.path, data, src) if url.path.startswith("/api/push/") else act(url.path, data)
             self.send(200, json.dumps(res).encode())
         except KeyError:
             self.send(404, b'{"error":"not found"}')

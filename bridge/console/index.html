@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Guildery · console</title>
 <link rel="icon" href="/logo.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/logo.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
 <style>
@@ -1152,6 +1155,73 @@ function toggleBuild() {
 // Discord off: the replies stay in the console (bin/notify, bin/tick). Writing
 // on Discord turns it back on.
 function toggleDiscord() { send("discord", "/api/discord", {off: !S.discord_off.on}); }
+// Notifications on this device (proposal 2026-10-04-d34): Web Push through /sw.js, the subscription
+// kept by bin/push. On iOS only the console added to the home screen gets them, and the permission is
+// asked on a click. PUSH.state: ios (not installed), unsupported, denied, on, off; msg: the last outcome.
+const PUSH = {state: null, msg: ""};
+const pushIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const pushApp = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+async function pushSub() {
+  const reg = await navigator.serviceWorker.getRegistration("/");
+  return reg ? reg.pushManager.getSubscription() : null;
+}
+async function pushCheck() {
+  let s = "off";
+  try {
+    if (pushIOS() && !pushApp()) s = "ios";
+    else if (!window.isSecureContext || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) s = "unsupported";
+    else if (Notification.permission === "denied") s = "denied";
+    else if (await pushSub()) s = "on";
+  } catch (e) { PUSH.msg = e.message; }
+  PUSH.state = s; render();
+}
+async function pushRun(what, fn) {
+  if (busy.push) return;
+  busy.push = true; PUSH.msg = ""; render();
+  try { PUSH.msg = await fn(); }
+  catch (e) { PUSH.msg = "Erreur : " + e.message; ux({k: "error", tab: uxTab(tab), path: "push/" + what, msg: e.message}); }
+  finally { busy.push = false; await pushCheck(); }
+}
+function pushOn() {
+  // The permission first, in the click itself (iOS refuses it after an await).
+  const asked = Notification.requestPermission();
+  pushRun("on", async () => {
+    if (await asked !== "granted") throw new Error("autorisation refusée (réglages de l'appareil › Notifications)");
+    const reg = await navigator.serviceWorker.register("/sw.js", {scope: "/"});
+    await navigator.serviceWorker.ready;
+    const r = await fetch("/api/push/key"), j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.key) throw new Error(j.error || r.statusText);
+    const key = Uint8Array.from(atob(j.key.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+    const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: key});
+    const res = await post("/api/push/subscribe", {subscription: sub.toJSON()});
+    return `Activées : ${res.devices} appareil${res.devices > 1 ? "s" : ""} abonné${res.devices > 1 ? "s" : ""}.`;
+  });
+}
+function pushOff() {
+  pushRun("off", async () => {
+    const sub = await pushSub();
+    if (sub) { await post("/api/push/unsubscribe", {endpoint: sub.endpoint}); await sub.unsubscribe(); }
+    return "Désactivées sur cet appareil.";
+  });
+}
+function pushTest() {
+  pushRun("test", async () => {
+    const j = await post("/api/push/test", {});
+    return !j.devices ? "Aucun appareil abonné." : `Essai envoyé à ${j.sent}/${j.devices} appareil${j.devices > 1 ? "s" : ""}`
+      + (j.failed ? ` · ${j.failed} en échec (runtime/logs/push.log)` : "") + (j.removed ? ` · ${j.removed} retiré${j.removed > 1 ? "s" : ""}` : "") + ".";
+  });
+}
+function pushRow() {
+  const s = PUSH.state, dis = busy.push ? "disabled" : "";
+  const label = {ios: "app à installer", unsupported: "indisponibles ici", denied: "refusées", on: "activées", off: "désactivées"}[s] || "…";
+  const btns = s === "on" ? `<button class="small" ${dis} onclick="pushTest()">Tester</button><button class="small" ${dis} onclick="pushOff()">Désactiver</button>`
+    : s === "off" ? `<button class="small" ${dis} onclick="pushOn()">Activer</button>` : "";
+  const note = s === "ios" ? "Ajoute la console à l'écran d'accueil (Partager › Sur l'écran d'accueil) pour recevoir les notifications."
+    : s === "denied" ? "Refusées pour ce site : à réautoriser dans les réglages de l'appareil ou du navigateur."
+    : s === "unsupported" ? "Ce navigateur ne reçoit pas de notifications push (HTTPS et service worker requis)." : "";
+  return `<div class="sp-row"><span>Notifications sur cet appareil</span><b>${label}${btns}</b></div>`
+    + [note, PUSH.msg].filter(Boolean).map(m => `<div class="sp-note">${esc(m)}</div>`).join("");
+}
 function go(k) { tab = k; location.hash = k; if (k === "chat") markChatSeen(); render(); window.scrollTo(0, 0); }
 
 // ------------------------------------------------------------- releases
@@ -2279,7 +2349,7 @@ function chatHow(off) {
       <dt>Le battement</dt><dd><code>bin/tick</code>, chaque minute ou aussitôt réveillé. Il range chaque message dans sa conversation (<code>/new</code> en ouvre une nouvelle, <code>@tech …</code> va au département), lance un tour, puis publie les réponses.</dd>
       <dt>Un tour</dt><dd><code>bin/converse</code> : une session omp du gouverneur, reprise à chaque message de la même conversation, donc elle garde le fil. Elle écrit sa réponse dans <code>bridge/outbox/</code>. Ces sessions tournent à côté du responder, une conversation à la fois par agent.</dd>
       <dt>La publication</dt><dd>Le battement poste chaque réponse sur Discord avec le bot (<code>bin/notify</code>), en fil sous ton message, puis la range dans <code>bridge/outbox/sent/</code>. La console lit <code>bridge/</code> : elle montre tout, posté ou non.</dd>
-      <dt>Discord coupé</dt><dd>L'interrupteur ci-dessus, ou sur Discord le message <code>DISCORD OFF</code> (fichier <code>operating/DISCORD_OFF</code>). Plus rien n'est posté : les réponses restent dans la console et ne sont pas renvoyées quand tu rallumes. Les annonces des stacks et l'alerte de quota ne vont alors que dans <code>runtime/logs/notify.log</code>. Pour rallumer : l'interrupteur, <code>DISCORD ON</code> sur Discord, ou n'importe quel message que tu y écris. Le responder répond toujours à PAUSE, RESUME, DISCORD OFF/ON et status.</dd>
+      <dt>Discord coupé</dt><dd>L'interrupteur ci-dessus, ou sur Discord le message <code>DISCORD OFF</code> (fichier <code>operating/DISCORD_OFF</code>). Plus rien n'est posté : les réponses restent dans la console et ne sont pas renvoyées quand tu rallumes. Les annonces des stacks et l'alerte de quota ne vont alors que dans <code>runtime/logs/notify.log</code>. Allumé ou coupé, elles et les réponses arrivent aussi en notification sur les appareils abonnés (Réglages › Marche, <code>bin/push</code>). Pour rallumer : l'interrupteur, <code>DISCORD ON</code> sur Discord, ou n'importe quel message que tu y écris. Le responder répond toujours à PAUSE, RESUME, DISCORD OFF/ON et status.</dd>
       <dt>Privé</dt><dd>Les discussions d'une carte, d'un département ou d'une étape de release (${ico("chat")}) restent toujours dans la console.</dd>
     </dl></section>`;
 }
@@ -2678,6 +2748,7 @@ function renderSettings(sub = "") {
     <div class="sp-row"><span>Discord</span><b>${off ? "coupé" : "allumé"}
       <button class="power discord" role="switch" aria-checked="${!off}" aria-label="Discord allumé" onclick="toggleDiscord()"
         title="${off ? "Clique pour rallumer Discord" : "Clique pour couper Discord (la nuit, quand tu pilotes depuis la console)"}"><span class="sw"></span></button></b></div>
+    ${pushRow()}
     <div class="sp-row"><span>Gouverneur</span><b class="${g.cls}">${g.pulse ? `<span class="dot live"></span>` : ""}${g.long}
       ${g.wake ? `<button class="small" title="Réveiller le gouverneur maintenant : il fait un tour de drive" onclick="wakeGov()">${ico("alarm")} Réveiller</button>` : ""}</b></div>
     <div class="sp-note">${off ? "Discord coupé : les réponses restent dans la console ; un message que tu y écris le rallume, <code>DISCORD ON</code> aussi." : "Les réponses partent aussi sur Discord ; <code>DISCORD OFF</code> le coupe depuis Discord."}</div>`);
@@ -3595,6 +3666,7 @@ document.addEventListener("keydown", e => {
 document.addEventListener("click", e => { if (navOpen && !e.target.closest(".brandwrap")) navClose(); });
 connect();
 warmVoice();
+pushCheck();
 setInterval(render, 30000);   // « il y a 3 min », « depuis 12 min »: the state is only pushed when it changes
 </script>
 </body>

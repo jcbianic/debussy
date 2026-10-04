@@ -159,9 +159,11 @@ while read -r f; do
   journal_summary "$f"
   [ -n "$th" ] || fm_add "$f" thread "$("$here/conversation" --current dept-governor)"
   # A reply in a private console thread (card, department, committee), or any
-  # reply while Discord is off, stays in the console: "sent" once filed.
+  # reply while Discord is off, stays in the console: "sent" once filed. Discord
+  # off, it still goes to the Director's devices (bin/push; bin/notify does it
+  # when Discord is on).
   if grep -qm1 '^channel:[[:space:]]*console' "$f"; then mv "$f" "$OUTBOX/sent/" && log "filed $(basename "$f") (console thread)"; continue; fi
-  if [ -f "$DISCORD_OFF_FILE" ]; then mv "$f" "$OUTBOX/sent/" && log "filed $(basename "$f") (discord off)"; continue; fi
+  if [ -f "$DISCORD_OFF_FILE" ]; then "$here/push" < "$f" || true; mv "$f" "$OUTBOX/sent/" && log "filed $(basename "$f") (discord off)"; continue; fi
   "$here/notify" < "$f" && mv "$f" "$OUTBOX/sent/" && log "sent $(basename "$f")"
 done
 

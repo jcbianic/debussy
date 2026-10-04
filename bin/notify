@@ -19,6 +19,8 @@
 # The Director is notified by default (DISCORD_DIRECTOR_ID): a reply mentions
 # the author it answers, any other post starts with an @mention. Without it,
 # Discord posts silently and he only sees updates when he opens the channel.
+# Every message also goes to bin/push (his subscribed devices, Discord on or
+# off; ping: false pushes nothing), which never blocks this post.
 set -euo pipefail
 . "$(dirname "$(readlink -f "$0")")/../guildery.conf"
 
@@ -43,6 +45,8 @@ if [ -n "$director" ] && [ -z "$reply_to" ]; then msg="<@$director> $msg"; fi
 mentions=$(jq -nc --arg d "$director" --arg r "$reply_to" \
   '{parse: []} + (if $d == "" then {} else {users: [$d]} end)
    + (if $d != "" and $r != "" then {replied_user: true} else {} end)')
+
+printf '%s\n' "$raw" | "$(dirname "$(readlink -f "$0")")/push" >/dev/null 2>&1 || true
 
 # Discord off (DISCORD_OFF_FILE, console switch): the post is only logged.
 if [ -f "${DISCORD_OFF_FILE:-}" ]; then
