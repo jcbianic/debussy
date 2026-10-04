@@ -583,7 +583,10 @@ html.speaking .drawer{bottom:calc(12px + var(--pillh))}html.speaking .toasts{bot
   .drawer .db{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
   .drawer .db>.detail{max-height:34vh;border-right:0;border-bottom:1px solid var(--line)}.drawer .dconv{grid-column:1}
   .grid2,.rel-foot,.docs{grid-template-columns:minmax(0,1fr)}
-  .relgrid{display:block}.relrail{display:none}}
+  /* The rail: a sticky strip of pills under the header, scrolled sideways. */
+  .relgrid{display:block}
+  .relrail{position:sticky;top:var(--hdrh, 56px);z-index:9;display:flex;flex-wrap:nowrap;overflow-x:auto;max-height:none;gap:4px;margin-bottom:12px;padding:4px}
+  .relrail a{flex:none;flex-wrap:nowrap;min-height:44px;white-space:nowrap}}
 @media (max-width:600px){
   /* Sideways overflow clipped on html alone: overflow on body too (or hidden, not clip) makes body
      a scroll container that never scrolls, and the sticky header then sticks to it, not the viewport. */
@@ -1345,8 +1348,8 @@ const frDay = d => { const x = new Date(d + "T12:00:00Z"); return isNaN(x) ? d :
 let relScrolled = "";   // the deep link (#releases/<x.y.z>/<step>) already scrolled to
 // The rail beside two releases or more (En cours, Archives): one entry per
 // release, its badges; a click scrolls to its card like the deep link
-// (#releases/[archives/]<x.y.z>), the card in view is lit (railWatch). Hidden
-// under 1000 px. railSeen is the lit card's id, so a render keeps it lit.
+// (#releases/[archives/]<x.y.z>), the card in view is lit (railWatch). Under
+// 1000 px, a sticky strip of pills under the header. railSeen is the lit card's id, so a render keeps it lit.
 let railSeen = "", railAt = 0, railObs = null, railCards = [], railTop = 0;
 function relRail(kind, entries, list) {
   if (entries.length < 2) return list;
