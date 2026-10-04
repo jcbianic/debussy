@@ -1455,6 +1455,70 @@ def ship_facts(head: str, ver: str) -> dict:
     return out
 
 
+DONE_FIELDS = ("number,title,baseRefName,headRefName,headRefOid,mergeCommit,url,additions,deletions,mergedAt,"
+               "closingIssuesReferences,body,milestone,labels")
+
+
+def open_pr_row(p: dict, on: int | None) -> dict:
+    """An open PR as a release's card shows it; `on`: the PR it stacks on."""
+    commits = p.get("commits") or []
+    checks = p.get("statusCheckRollup") or []
+    failing = [c.get("name") or c.get("context") for c in checks
+               if (c.get("conclusion") or c.get("state") or "").upper() in ("FAILURE", "ERROR", "TIMED_OUT")]
+    pending = [c for c in checks if (c.get("status") or "").upper() in ("IN_PROGRESS", "QUEUED", "PENDING")]
+    return {"number": p["number"], "title": p["title"], "url": p["url"], "draft": p["isDraft"], "sha": p["headRefOid"],
+            "head": p["headRefName"], "additions": p["additions"], "deletions": p["deletions"],
+            "files": p.get("changedFiles"), "mergeable": p.get("mergeable"), "updated": p["updatedAt"], "created": p["createdAt"],
+            "issues": RS.linked_issues(p), "milestone": (p.get("milestone") or {}).get("title", ""), "labels": label_names(p),
+            "last_commit": commits[-1]["committedDate"] if commits else None,
+            "review": guildery_review(p.get("comments")), "tldr": tldr(p.get("body")),
+            "size": size_box(p.get("body")),
+            "ci": "failing" if failing else "pending" if pending else "ok" if checks else "none",
+            "ci_failing": failing[:4], "state": "OPEN"} | ({"stacked_on": on} if on else {})
+
+
+def merged_pr_row(p: dict) -> dict:
+    return {"number": p["number"], "title": p["title"], "url": p["url"], "head": p["headRefName"],
+            "additions": p["additions"], "deletions": p["deletions"], "merged": p["mergedAt"],
+            "issues": RS.linked_issues(p), "milestone": (p.get("milestone") or {}).get("title", ""),
+            "labels": label_names(p), "state": "MERGED"}
+
+
+def stacked_prs(br: str, open_prs: list[dict]) -> list[dict]:
+    """A branch's open PRs, then those stacked on them (base = the head of a PR
+    already here, improve 2026-10-03-d34): their issues are being built and they
+    keep the branch non-integrated."""
+    stack, members = {br: None}, {}   # head → its PR number; PR number → (PR, the PR it stacks on)
+    while more := [p for p in open_prs if p["baseRefName"] in stack and p["number"] not in members]:
+        for p in more:
+            members[p["number"]] = (p, stack[p["baseRefName"]])
+            stack.setdefault(p["headRefName"], p["number"])
+    return [open_pr_row(p, on) for p, on in members.values()]
+
+
+def vs_main_of(br: str, merged_main) -> dict:
+    if merged_main:
+        return {"error": "branche mergée dans main"}
+    try:   # main…branch: commits the branch lacks (to rebase) and brings
+        cmp = gh("api", f"repos/{REPO}/compare/main...{br}")
+        return {"ahead": cmp.get("ahead_by"), "behind": cmp.get("behind_by"), "status": cmp.get("status")}
+    except RuntimeError as e:
+        return {"error": str(e)[:200]}
+
+
+def main_prs(to_main, merged_main) -> dict:
+    """A branch's open PR to main and its merge into main, as its entry keeps them."""
+    return {"to_main": to_main and {"number": to_main["number"], "url": to_main["url"], "title": to_main["title"],
+                                    "draft": to_main["isDraft"], "mergeable": to_main.get("mergeable"),
+                                    "merge_state": to_main.get("mergeStateStatus"), "updated": to_main["updatedAt"],
+                                    "closes": sorted(i["number"] for i in to_main["closingIssuesReferences"]),
+                                    "mentions": sorted({int(n) for n in re.findall(r"#(\d+)", to_main.get("body") or "")}),
+                                    "labels": label_names(to_main)},
+            "merged_main": merged_main and {"number": merged_main["number"], "url": merged_main["url"],
+                                            "merged": merged_main["mergedAt"],
+                                            "commit": (merged_main.get("mergeCommit") or {}).get("oid", "")}}
+
+
 def fetch_releases(open_prs: list[dict]) -> tuple[list[dict], dict]:
     """Open release branches, their milestone issues and PRs (open + merged),
     how far the branch stands from main, its PR to main, and the milestone of
@@ -1462,17 +1526,16 @@ def fetch_releases(open_prs: list[dict]) -> tuple[list[dict], dict]:
     main comes back from its merged PR (GitHub deletes its branch at the merge)
     until refresh_gh archives it. Also the versions already taken (a branch or
     a milestone) and the open milestones planned without a branch, for the
-    « Nouvelle release » form."""
+    « Nouvelle release » form. The auto/<date> lots follow the releases
+    (fetch_lots), never in the versions taken nor planned."""
     refs = gh("api", f"repos/{REPO}/git/matching-refs/heads/release/")
     heads = {r["ref"].removeprefix("refs/heads/"): (r.get("object") or {}).get("sha", "") for r in refs or []}
-    done_prs = gh("pr", "list", "-R", REPO, "--state", "merged", "--limit", "120", "--json",
-                  "number,title,baseRefName,headRefName,headRefOid,mergeCommit,url,additions,deletions,mergedAt,"
-                  "closingIssuesReferences,body,milestone,labels")
+    done_prs = gh("pr", "list", "-R", REPO, "--state", "merged", "--limit", "120", "--json", DONE_FIELDS)
     shipped = {}   # branch → its merge into main, newest first
     for p in done_prs:
-        if p["baseRefName"] == "main" and p["headRefName"].startswith("release/"):
+        if p["baseRefName"] == "main" and p["headRefName"].startswith(("release/", "auto/")):
             shipped.setdefault(p["headRefName"], p)
-    branches = list(heads) + [b for b in shipped if b not in heads]
+    branches = list(heads) + [b for b in shipped if b not in heads and b.startswith("release/")]
     milestones = gh("api", f"repos/{REPO}/milestones?state=all&per_page=100&sort=due_on&direction=desc")
     try:
         moves = json.loads((HOME / "operating/release-moves.json").read_text()).get("prs", {})
@@ -1495,56 +1558,14 @@ def fetch_releases(open_prs: list[dict]) -> tuple[list[dict], dict]:
         if ms:
             issues = gh("issue", "list", "-R", REPO, "--milestone", ms["title"], "--state", "all", "--limit", "100",
                         "--json", "number,title,state,labels,url")
-        if merged_main:
-            vs_main = {"error": "branche mergée dans main"}
-        else:
-            try:   # main…branch: commits the branch lacks (to rebase) and brings
-                cmp = gh("api", f"repos/{REPO}/compare/main...{br}")
-                vs_main = {"ahead": cmp.get("ahead_by"), "behind": cmp.get("behind_by"), "status": cmp.get("status")}
-            except RuntimeError as e:
-                vs_main = {"error": str(e)[:200]}
-        # Its open PRs, then those stacked on them (base = the head of a PR
-        # already here, improve 2026-10-03-d34): their issues are being built
-        # and they keep the release non-integrated.
-        stack, members = {br: None}, {}   # head → its PR number; PR number → (PR, the PR it stacks on)
-        while more := [p for p in open_prs if p["baseRefName"] in stack and p["number"] not in members]:
-            for p in more:
-                members[p["number"]] = (p, stack[p["baseRefName"]])
-                stack.setdefault(p["headRefName"], p["number"])
-        prs = []
-        for p, on in members.values():
-            commits = p.get("commits") or []
-            checks = p.get("statusCheckRollup") or []
-            failing = [c.get("name") or c.get("context") for c in checks
-                       if (c.get("conclusion") or c.get("state") or "").upper() in ("FAILURE", "ERROR", "TIMED_OUT")]
-            pending = [c for c in checks if (c.get("status") or "").upper() in ("IN_PROGRESS", "QUEUED", "PENDING")]
-            prs.append({"number": p["number"], "title": p["title"], "url": p["url"], "draft": p["isDraft"], "sha": p["headRefOid"],
-                        "head": p["headRefName"], "additions": p["additions"], "deletions": p["deletions"],
-                        "files": p.get("changedFiles"), "mergeable": p.get("mergeable"), "updated": p["updatedAt"], "created": p["createdAt"],
-                        "issues": RS.linked_issues(p), "milestone": (p.get("milestone") or {}).get("title", ""), "labels": label_names(p),
-                        "last_commit": commits[-1]["committedDate"] if commits else None,
-                        "review": guildery_review(p.get("comments")), "tldr": tldr(p.get("body")),
-                        "size": size_box(p.get("body")),
-                        "ci": "failing" if failing else "pending" if pending else "ok" if checks else "none",
-                        "ci_failing": failing[:4], "state": "OPEN"} | ({"stacked_on": on} if on else {}))
-        for p in done_prs:
-            if moves.get(str(p["number"]), p["baseRefName"]) == br:
-                prs.append({"number": p["number"], "title": p["title"], "url": p["url"], "head": p["headRefName"],
-                            "additions": p["additions"], "deletions": p["deletions"], "merged": p["mergedAt"],
-                            "issues": RS.linked_issues(p), "milestone": (p.get("milestone") or {}).get("title", ""),
-                            "labels": label_names(p), "state": "MERGED"})
+        vs_main = vs_main_of(br, merged_main)
+        prs = stacked_prs(br, open_prs)
+        prs += [merged_pr_row(p) for p in done_prs if moves.get(str(p["number"]), p["baseRefName"]) == br]
+        mp = main_prs(to_main, merged_main)
         releases.append({"branch": br, "version": ver, "head": head, "milestone": ms and {
             "title": ms["title"], "url": ms["html_url"], "open": ms["open_issues"], "closed": ms["closed_issues"],
             "due": ms.get("due_on")}, "issues": issues, "prs": prs, "vs_main": vs_main,
-            "to_main": to_main and {"number": to_main["number"], "url": to_main["url"], "title": to_main["title"],
-                                    "draft": to_main["isDraft"], "mergeable": to_main.get("mergeable"),
-                                    "merge_state": to_main.get("mergeStateStatus"), "updated": to_main["updatedAt"],
-                                    "closes": sorted(i["number"] for i in to_main["closingIssuesReferences"]),
-                                    "mentions": sorted({int(n) for n in re.findall(r"#(\d+)", to_main.get("body") or "")}),
-                                    "labels": label_names(to_main)},
-            "merged_main": merged_main and {"number": merged_main["number"], "url": merged_main["url"],
-                                            "merged": merged_main["mergedAt"],
-                                            "commit": (merged_main.get("mergeCommit") or {}).get("oid", "")},
+            "to_main": mp["to_main"], "merged_main": mp["merged_main"],
             "ship_facts": {} if merged_main or not head else ship_facts(head, ver)})
     held = {i["number"] for r in releases for i in r["issues"]}
     outside = {n for r in releases for p in r["prs"] for n in p["issues"]} - held
@@ -1556,11 +1577,113 @@ def fetch_releases(open_prs: list[dict]) -> tuple[list[dict], dict]:
         r["foreign"] = {str(n): foreign[n] for p in r["prs"] for n in p["issues"] if n in foreign}
 
     releases.sort(key=lambda r: version_key(r["version"]))
+    releases += fetch_lots(open_prs, shipped)
     taken = {b.removeprefix("release/") for b in branches} | {m["title"].lstrip("v") for m in milestones or []}
     planned = [{"version": v, "url": m["html_url"], "issues": m["open_issues"] + m["closed_issues"]}
                for m in milestones or [] if m["state"] == "open" and semver(v := m["title"].lstrip("v"), exact=True)
                and f"release/{v}" not in branches and not (RS.ARCHIVES / f"{v}.release.json").exists()]
     return releases, {"taken": sorted(taken), "planned": sorted(planned, key=lambda p: version_key(p["version"]))}
+
+
+# The auto/<date> lots (norms/L5-quality.md § « Branches auto/<date> », proposal
+# 2026-10-04-d1): the test work bin/auto-merge squashes onto auto/<reset day>,
+# which the Director merges into main at the reset, like a release. Each is an
+# entry of the releases with `kind: "auto"` and version auto-<date>: no
+# milestone, so no cadrage, grill, mise au carré, ledger nor notes; its issues
+# are those its PRs work on and those of its routine runs; `runs` the lines of
+# memory/log/routines.jsonl that belong to it (run_lot). Its merge into main is
+# his, from the Livraison tab, as for a release (/api/ship/merge).
+AUTO_BRANCH = re.compile(r"auto/(\d{4}-\d{2}-\d{2})")
+AUTO_VERSION = re.compile(r"auto-\d{4}-\d{2}-\d{2}")
+ROUTINES = HOME / "memory/log/routines.jsonl"   # one line per auto run: date, routine, target, session, issue, pr
+NO_AUTO = "un lot auto n'a ni milestone, ni cadrage, ni grill, ni mise au carré, ni notes de release"
+
+
+def routine_runs() -> list[dict]:
+    out = []
+    for line in read(ROUTINES).splitlines():
+        try:
+            r = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(r, dict) and r.get("date"):
+            out.append(r)
+    return out
+
+
+def run_lot(run: dict, pr_day: dict, days: list[str]) -> str | None:
+    """The lot (its date) of one routine run: the auto/<date> its session was
+    spawned on (its record's release), else the lot holding its PR, else the
+    first lot dated on or after the run's day."""
+    sid = str(run.get("session") or "")
+    if re.fullmatch(r"[0-9a-f]{6,36}", sid):
+        for f in SESSIONS.glob(f"{sid}*.json"):
+            try:
+                m = AUTO_BRANCH.fullmatch(str(json.loads(f.read_text()).get("release") or ""))
+            except (OSError, ValueError):
+                m = None
+            if m:
+                return m[1]
+    if run.get("pr") in pr_day:
+        return pr_day[run["pr"]]
+    day = str(run.get("date"))[:10]
+    return next((d for d in days if day <= d), None)
+
+
+def lot_issues(nums: set[int]) -> list[dict]:
+    """The issues of a lot as `gh issue list` gives a release's (number, title,
+    state, labels, url): one GraphQL call, aliases. A PR number is skipped."""
+    if not nums:
+        return []
+    owner, name = REPO.split("/", 1)
+    fields = " ".join(f"n{n}: issueOrPullRequest(number: {n}) {{ ... on Issue {{ number title state url labels(first: 20) {{ nodes {{ name }} }} }} }}"
+                      for n in sorted(nums)[:100])
+    data = gh("api", "graphql", "-f", f'query=query {{ repository(owner: "{owner}", name: "{name}") {{ {fields} }} }}')
+    out = [{"number": v["number"], "title": v["title"], "state": v["state"], "labels": v["labels"]["nodes"], "url": v["url"]}
+           for v in ((data.get("data") or {}).get("repository") or {}).values() if v and v.get("number")]
+    return sorted(out, key=lambda i: i["number"])
+
+
+def fetch_lots(open_prs: list[dict], shipped: dict) -> list[dict]:
+    """The open auto/<date> lots, oldest first, and one merged into main until
+    refresh_gh archives it. Its merged PRs come from their own list (the
+    branch's base), its open ones are stacked as for a release."""
+    refs = gh("api", f"repos/{REPO}/git/matching-refs/heads/auto/")
+    heads = {b: (r.get("object") or {}).get("sha", "") for r in refs or []
+             if AUTO_BRANCH.fullmatch(b := r["ref"].removeprefix("refs/heads/"))}
+    days = {AUTO_BRANCH.fullmatch(b)[1] for b in list(heads) + list(shipped) if AUTO_BRANCH.fullmatch(b)}
+    lots = {}
+    for day in sorted(days):
+        br, v = f"auto/{day}", f"auto-{day}"
+        if (RS.ARCHIVES / f"{v}.release.json").exists():
+            continue
+        to_main = next((p for p in open_prs if p["headRefName"] == br and p["baseRefName"] == "main"), None)
+        merged_main = None if to_main else shipped.get(br)
+        merged = gh("pr", "list", "-R", REPO, "--base", br, "--state", "merged", "--limit", "200", "--json", DONE_FIELDS)
+        lots[day] = {"branch": br, "version": v, "kind": "auto", "date": day,
+                     "head": heads.get(br) or (merged_main or {}).get("headRefOid", ""), "milestone": None,
+                     "issues": [], "prs": stacked_prs(br, open_prs) + [merged_pr_row(p) for p in merged or []],
+                     "vs_main": vs_main_of(br, merged_main), **main_prs(to_main, merged_main),
+                     "ship_facts": {}, "foreign": {}, "runs": []}
+    every = sorted(days | {p.name[5:15] for p in RS.ARCHIVES.glob("auto-*.release.json")})
+    pr_day = {p["number"]: d for d, lot in lots.items() for p in lot["prs"]}
+    for r in routine_runs():
+        lot = lots.get(run_lot(r, pr_day, every))
+        if not lot:
+            continue
+        pr = next((p for p in lot["prs"] if p["number"] == r.get("pr")), None)
+        lot["runs"].append({"at": r["date"], "routine": str(r.get("routine") or ""), "target": str(r.get("target") or ""),
+                            "issue": r.get("issue"), "pr": r.get("pr"), "session": str(r.get("session") or ""),
+                            "note": str(r.get("note") or ""),
+                            "state": "none" if not r.get("pr") else pr["state"].lower() if pr else "closed"})
+    for lot in lots.values():
+        lot["runs"].sort(key=lambda r: str(parse_ts(r["at"]) or r["at"]))
+        nums = {n for p in lot["prs"] for n in p["issues"]} | {r["issue"] for r in lot["runs"] if isinstance(r["issue"], int)}
+        try:
+            lot["issues"] = lot_issues(nums)
+        except RuntimeError:
+            lot["issues"] = []
+    return list(lots.values())
 
 
 def version_key(v: str) -> list[int]:
@@ -1817,7 +1940,8 @@ def relsum_auto():
     for rel in CACHE["gh"] or []:
         e = saved.get(rel["version"], {})
         tried = parse_ts(e.get("attempted_at", ""))
-        if e.get("fingerprint") == relsum_fingerprint(rel) or rel["version"] in RELSUM_BUSY or not (rel["issues"] or rel["prs"]):
+        if rel.get("kind") == "auto" or e.get("fingerprint") == relsum_fingerprint(rel) or rel["version"] in RELSUM_BUSY \
+                or not (rel["issues"] or rel["prs"]):   # a lot has no milestone to summarise
             continue
         if tried and (datetime.now(PARIS) - tried).total_seconds() < RELSUM_EVERY_S:
             continue
@@ -1883,7 +2007,8 @@ def suggest_prompt(version: str) -> tuple[str, set[int]]:
     prio = relprio_load()
     rels = [f"- {r['version']} ({NATURE_FR.get(nature(r['version']), '?')}) · direction : "
             f"{prio.get(r['version'], {}).get('text') or '(aucune)'} · issues : "
-            + ("; ".join(f"#{i['number']} {i['title']}" for i in r["issues"][:25]) or "(aucune)") for r in CACHE["gh"] or []]
+            + ("; ".join(f"#{i['number']} {i['title']}" for i in r["issues"][:25]) or "(aucune)") for r in CACHE["gh"] or []
+            if r.get("kind") != "auto"]
     past = []
     for p in sorted(RS.ARCHIVES.glob("*.release.json"), key=lambda p: version_key(p.name.removesuffix(".release.json")))[-3:]:
         try:
@@ -2277,6 +2402,66 @@ def notes_left(rel: dict) -> list[dict]:
             if c["pr"] not in (ok.get("prs") or []) and c["sha"] not in (ok.get("shas") or [])]
 
 
+def review_check(add, v: str, R: dict, running: set) -> None:
+    """The Livraison's review condition, a release's or a lot's: done, without a
+    standing blocker nor a « rethink »."""
+    s = lambda n: "s" if n > 1 else ""   # noqa: E731
+    blockers, doc = standing_blockers(R), R.get("doc")
+    name = R["label"][:1].upper() + R["label"][1:] if R.get("preview") else "Revue"
+    if f"release-review-{v}" in running or R.get("requested") is not None:
+        add("review", "warn", "Revue en cours", step="review")
+    elif not doc:
+        add("review", "warn", "Revue pas encore faite", step="review")
+    elif blockers or doc.get("verdict") == "rethink":
+        add("review", "bad", f"{name} : {len(blockers)} bloquant{s(len(blockers))}" if blockers else f"{name} : à repenser", step="review")
+    else:
+        add("review", "ok", f"{name} sans bloquant" + (" (la branche a bougé depuis)" if R.get("stale") else ""), step="review")
+
+
+def to_main_check(add, tm, step: str, missing: str) -> None:
+    """The PR to main: present, not a draft, mergeable on GitHub's merge state."""
+    if not tm:
+        add("to_main", "warn", "Pas encore de PR vers main", missing, step=step)
+    elif tm.get("draft"):
+        add("to_main", "warn", f"PR vers main #{tm['number']} en brouillon", step=step)
+    elif tm.get("merge_state") not in ("CLEAN", "HAS_HOOKS"):
+        add("to_main", "warn", f"PR vers main #{tm['number']} pas fusionnable ({(tm.get('merge_state') or 'pas encore calculé').lower()})", step=step)
+    else:
+        add("to_main", "ok", f"PR vers main #{tm['number']} fusionnable")
+
+
+def lot_ship_view(rel: dict, R: dict, running: set) -> dict:
+    """The Livraison of an auto lot: a release's conditions that apply to a batch
+    of tests (no cadrage, grill, mise au carré, ledger nor notes): no PR still
+    open on the branch, the review without a standing blocker, the branch up to
+    date with main, its PR to main present, not a draft, mergeable. `ready`
+    gates his merge as for a release (/api/ship/merge re-checks it)."""
+    checks = []
+    s = lambda n: "s" if n > 1 else ""   # noqa: E731
+
+    def add(cid, level, label, detail="", step="", nums=()):
+        checks.append({"id": cid, "level": level, "label": label, "detail": detail, "step": step, "nums": sorted(nums)})
+
+    br, open_prs = rel["branch"], [p["number"] for p in rel["prs"] if p["state"] == "OPEN"]
+    merged = sum(1 for p in rel["prs"] if p["state"] == "MERGED")
+    if open_prs:
+        add("build", "warn", f"Construction : {len(open_prs)} PR{s(len(open_prs))} encore ouverte{s(len(open_prs))} sur {br}",
+            "chacune fusionnée par bin/auto-merge si toutes ses règles tiennent, sinon fermée par le gouverneur", step="build", nums=open_prs)
+    else:
+        add("build", "ok", f"Construction intégrée : {merged} PR{s(merged)} fusionnée{s(merged)} sur {br}", step="build")
+    review_check(add, rel["version"], R, running)
+    vm = rel.get("vs_main") or {}
+    if vm.get("error"):
+        add("vs_main", "warn", "Écart avec main illisible", vm["error"])
+    elif vm.get("behind"):
+        add("vs_main", "warn", f"{vm['behind']} commit{s(vm['behind'])} de main manque{'nt' if vm['behind'] > 1 else ''} à {br}",
+            "le gouverneur rebase le lot sur main (norms/L5-quality.md § « Branches auto/<date> » 5)")
+    else:
+        add("vs_main", "ok", f"À jour de main ({vm.get('ahead') or 0} commit{s(vm.get('ahead') or 0)} d'avance)")
+    to_main_check(add, rel.get("to_main"), "", f"le gouverneur l'ouvre à l'échéance, le {rel['date']} (norms/L5-quality.md § « Branches auto/<date> » 5)")
+    return {"checks": checks, "ready": all(c["level"] == "ok" for c in checks), "head": rel["head"], "notes_left": []}
+
+
 def ship_view(rel: dict, views: dict, running: set) -> dict:
     """The Livraison tab: every condition of his merge into main, each a check
     {id, level ok|warn|bad, label, detail, step, nums}; `ready` when all are ok
@@ -2305,30 +2490,14 @@ def ship_view(rel: dict, views: dict, running: set) -> dict:
     else:
         add("build", "warn", f"Construction : {len(R.get('open_prs') or [])} PR ouverte(s), {len(R.get('todo') or [])} issue(s) sans PR",
             step="build", nums=(R.get("open_prs") or []) + (R.get("todo") or []))
-    blockers, doc = standing_blockers(R), R.get("doc")
-    name = R["label"][:1].upper() + R["label"][1:] if R.get("preview") else "Revue"
-    if f"release-review-{v}" in running or R.get("requested") is not None:
-        add("review", "warn", "Revue en cours", step="review")
-    elif not doc:
-        add("review", "warn", "Revue pas encore faite", step="review")
-    elif blockers or doc.get("verdict") == "rethink":
-        add("review", "bad", f"{name} : {len(blockers)} bloquant{s(len(blockers))}" if blockers else f"{name} : à repenser", step="review")
-    else:
-        add("review", "ok", f"{name} sans bloquant" + (" (la branche a bougé depuis)" if R.get("stale") else ""), step="review")
+    review_check(add, v, R, running)
     if f"straighten-{v}" in running or X.get("requested") is not None:
         add("straight", "warn", "Mise au carré en cours", step="straight")
     elif X.get("open"):
         add("straight", "bad" if X.get("level") == "bad" else "warn", f"Mise au carré : {X['open']} point{s(X['open'])} à reprendre", step="straight")
     else:
         add("straight", "ok", "Mise au carré en ordre", step="straight")
-    if not tm:
-        add("to_main", "warn", "Pas encore de PR vers main", "la mise au carré la crée", step="straight")
-    elif tm.get("draft"):
-        add("to_main", "warn", f"PR vers main #{tm['number']} en brouillon", step="straight")
-    elif tm.get("merge_state") not in ("CLEAN", "HAS_HOOKS"):
-        add("to_main", "warn", f"PR vers main #{tm['number']} pas fusionnable ({(tm.get('merge_state') or 'pas encore calculé').lower()})", step="straight")
-    else:
-        add("to_main", "ok", f"PR vers main #{tm['number']} fusionnable")
+    to_main_check(add, tm, "straight", "la mise au carré la crée")
 
     L = f.get("ledger") or {}
     redo = "`make ci` sur le dernier commit de la branche, puis un commit du seul ledger (la ligne que le run y écrit)"
@@ -2404,10 +2573,13 @@ def release_view(rel: dict, msgs: list[dict], stks: list[dict], running: set = f
     `running`: the roles of the running sessions (a step in progress); `sess`:
     the sessions, for each issue's state (issue_state)."""
     rv = review_view(rel, msgs)
-    stk = next((s for s in stks if s.get("branch") == rel["branch"]), None)
-    views = {"scope": scope_view(rel, msgs), "grill": grill_view(rel, msgs), "review": rv, "straight": straight_view(rel, stk, rv)}
     cards = [m for m in msgs if m["thread"].startswith("issue-")]
     builds = [s for s in sess if (s.get("role") or "").startswith("build-")]
+    if rel.get("kind") == "auto":   # a lot: its review and its Livraison only (fetch_lots)
+        return rel | {"review": rv, "ship": lot_ship_view(rel, rv, running),
+                      "issues": [i | issue_state(i, cards, builds) for i in rel["issues"]]}
+    stk = next((s for s in stks if s.get("branch") == rel["branch"]), None)
+    views = {"scope": scope_view(rel, msgs), "grill": grill_view(rel, msgs), "review": rv, "straight": straight_view(rel, stk, rv)}
     return rel | {"summary": relsum_view(rel), "priority": relprio_view(rel), **views, "ship": ship_view(rel, views, running),
                   "issues": [i | issue_state(i, cards, builds) for i in rel["issues"]]}
 
@@ -2428,7 +2600,7 @@ def release_sessions(rel: dict, sess: list[dict]) -> dict:
     nums = {p["number"] for p in rel["prs"]} | {i["number"] for i in rel["issues"]}
     keys = {f"{k}-{n}" for k in ("pr", "issue") for n in nums} \
         | {f"{k}-{v}" for k in ("release", "scope", "grill", "review", "straighten")}
-    rows = [s for s in sess if str(s["scope"].get("release") or "").removeprefix("release/").lstrip("v") == v
+    rows = [s for s in sess if re.sub(r"^auto/", "auto-", str(s["scope"].get("release") or "").removeprefix("release/")).lstrip("v") == v
             or keys & set(s["scope"].get("items") or [])]
     kinds: dict[str, dict] = {}
     for s in rows:
@@ -2442,9 +2614,11 @@ def release_sessions(rel: dict, sess: list[dict]) -> dict:
 
 def archive(rel: dict) -> None:
     """Parks a release merged into main: its post-mortem request, then its
-    record (written last: it is the park mark), which bin/postmortem reads."""
+    record (written last: it is the park mark), which bin/postmortem reads. An
+    auto lot is parked with its runs and no post-mortem request (none for a lot,
+    proposal 2026-10-04-d1)."""
     names = lambda x: [l["name"] if isinstance(l, dict) else l for l in x.get("labels") or []]   # noqa: E731
-    v = rel["version"]
+    v, auto = rel["version"], rel.get("kind") == "auto"
     rec = {"version": v, "branch": rel["branch"], "archived_at": now_iso(), "note": "",
            "milestone": rel["milestone"], "merged_main": rel["merged_main"],
            "summary": relsum_view(rel)["text"], "priority": relprio_view(rel)["text"],
@@ -2453,14 +2627,18 @@ def archive(rel: dict) -> None:
            "prs": [{k: p.get(k) for k in ("number", "title", "url", "state", "merged", "additions", "deletions",
                                           "issues", "milestone", "labels")} for p in rel["prs"]],
            "sessions": release_sessions(rel, sessions())}
+    if auto:
+        rec |= {"kind": "auto", "date": rel["date"], "runs": rel.get("runs") or []}
     RS.ARCHIVES.mkdir(parents=True, exist_ok=True)
     path = RS.ARCHIVES / f"{v}.release.json"
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(rec, ensure_ascii=False, indent=1))
     (RS.ARCHIVES / f"{v}.failed").unlink(missing_ok=True)
-    (RS.ARCHIVES / f"{v}.request").write_text("\n")
+    if not auto:
+        (RS.ARCHIVES / f"{v}.request").write_text("\n")
     os.replace(tmp, path)
-    wake()
+    if not auto:
+        wake()
 
 
 def archives_view(running: set) -> list[dict]:
@@ -3093,6 +3271,18 @@ def one_line(s, n=160) -> str:
     return re.sub(r"\s+", " ", str(s or "")).strip()[:n]
 
 
+def release_of(version: str, auto_ok: bool = False) -> dict:
+    """The release a request names, from the last GitHub read. An auto lot only
+    where `auto_ok` (its review, its merge): nothing of it reads a milestone,
+    a cadrage, a grill, a mise au carré or release notes."""
+    rel = next((r for r in CACHE["gh"] or [] if r["version"] == version), None)
+    if not rel:
+        raise ValueError("release inconnue")
+    if rel.get("kind") == "auto" and not auto_ok:
+        raise ValueError(f"{version} : {NO_AUTO}")
+    return rel
+
+
 def act(path: str, d: dict) -> dict:
     if path == "/api/message":
         text = clean(d.get("text"))
@@ -3475,8 +3665,7 @@ def act(path: str, d: dict) -> dict:
 
     if path == "/api/release-summary":
         version = one_line(d.get("version"), 40)
-        if not any(r["version"] == version for r in CACHE["gh"] or []):
-            raise ValueError("release inconnue")
+        release_of(version)   # a lot has no milestone to summarise
         if version not in RELSUM_BUSY:
             threading.Thread(target=relsum_generate, args=(version,), daemon=True).start()
         return {"ok": True}
@@ -3484,8 +3673,7 @@ def act(path: str, d: dict) -> dict:
     if path == "/api/release-priority":
         # The Director's one-line direction for a release; empty clears it.
         version = one_line(d.get("version"), 40)
-        if not any(r["version"] == version for r in CACHE["gh"] or []):
-            raise ValueError("release inconnue")
+        release_of(version)
         text = one_line(d.get("text"), RELPRIO_MAX + 1)
         if len(text) > RELPRIO_MAX:
             raise ValueError(f"priorité trop longue ({RELPRIO_MAX} caractères au plus)")
@@ -3530,14 +3718,12 @@ def act(path: str, d: dict) -> dict:
         # bin/straighten turns into a session once a chantier is free; the page
         # acts on nothing.
         version = one_line(d.get("version"), 40)
-        rel = next((r for r in CACHE["gh"] or [] if r["version"] == version), None)
-        if not rel:
-            raise ValueError("release inconnue")
+        rel = release_of(version, auto_ok=path == "/api/review")   # a lot: its review only, at any time
         folder, role = {"/api/grill": (RS.GRILLS, f"grill-{version}"), "/api/review": (RS.REVIEWS, f"release-review-{version}"),
                         "/api/straighten": (RS.STRAIGHTEN, f"straighten-{version}")}[path]
         if any(s["role"] == role and s["status"] == "running" for s in sessions()):
             raise ValueError("déjà en cours")
-        if path == "/api/review" and not review_view(rel, [])["integrated"]:
+        if path == "/api/review" and rel.get("kind") != "auto" and not review_view(rel, [])["integrated"]:
             raise ValueError("la release n'est pas entièrement intégrée (PRs ouvertes ou issues sans PR)")
         folder.mkdir(parents=True, exist_ok=True)
         (folder / f"{version}.failed").unlink(missing_ok=True)
@@ -3583,6 +3769,8 @@ def act(path: str, d: dict) -> dict:
         # A new post-mortem of an archived release (a failed spawn, or he wants
         # it rewritten): a request, like the other steps.
         version = one_line(d.get("version"), 40)
+        if AUTO_VERSION.fullmatch(version):
+            raise ValueError("un lot auto n'a pas de post-mortem")
         if not RS.VERSION.fullmatch(version) or not (RS.ARCHIVES / f"{version}.release.json").exists():
             raise ValueError("release non archivée")
         if any(s["role"] == f"postmortem-{version}" and s["status"] == "running" for s in sessions()):
@@ -3598,9 +3786,7 @@ def act(path: str, d: dict) -> dict:
         # those he saw (recomputed here, never the page's list), kept by PR
         # number and sha. A direct write, like the release priority.
         version = one_line(d.get("version"), 40)
-        rel = next((r for r in CACHE["gh"] or [] if r["version"] == version), None)
-        if not rel:
-            raise ValueError("release inconnue")
+        rel = release_of(version)
         left = notes_left(rel)
         if not left:
             raise ValueError("rien à valider : les notes sont à jour")
@@ -3616,10 +3802,11 @@ def act(path: str, d: dict) -> dict:
         return {"ok": True}
 
     if path == "/api/ship/merge":
-        # His merge of the release into main, from the Livraison tab: a merge
-        # commit (L5 *Git flow*), only when every check of the tab is green on
-        # GitHub's state read now, and on the head he saw. The other exception
-        # to « the page never acts », with PAUSE; the governor gets the trace.
+        # His merge of the release (or of an auto lot, kind auto) into main, from
+        # the Livraison tab: a merge commit (L5 *Git flow*), only when every check
+        # of the tab is green on GitHub's state read now, and on the head he saw.
+        # The other exception to « the page never acts », with PAUSE; the
+        # governor gets the trace.
         version, seen = one_line(d.get("version"), 40), one_line(d.get("head"), 40)
         with GH_LOCK:   # a read in flight finishes first
             pass
@@ -3640,9 +3827,12 @@ def act(path: str, d: dict) -> dict:
                              capture_output=True, text=True, timeout=120, cwd=HOME)
         if out.returncode != 0:
             raise ValueError(f"GitHub refuse le merge : {(out.stderr or out.stdout).strip()[:300]}")
+        auto = rel.get("kind") == "auto"
         write_inbox({"release": version, "thread": f"release-{version}", "channel": "console"},
-                    f"Release {version} mergée dans main depuis la console (#{tm['number']}, merge commit, tête {rel['head'][:8]}). "
-                    f"Elle est archivée et son post-mortem démarre (bin/postmortem, onglet Releases › Archives).")
+                    (f"Lot {rel['branch']} mergé dans main depuis la console (#{tm['number']}, merge commit, tête {rel['head'][:8]}). "
+                     f"Il est archivé, sans post-mortem (onglet Releases › Archives).") if auto else
+                    (f"Release {version} mergée dans main depuis la console (#{tm['number']}, merge commit, tête {rel['head'][:8]}). "
+                     f"Elle est archivée et son post-mortem démarre (bin/postmortem, onglet Releases › Archives)."))
         threading.Thread(target=refresh_gh, daemon=True).start()
         return {"ok": True}
 
@@ -3651,9 +3841,7 @@ def act(path: str, d: dict) -> dict:
         # default model, on his click only (a thread; the page shows it when
         # SCOPESUM changes). Nothing is written.
         version = one_line(d.get("version"), 40)
-        rel = next((r for r in CACHE["gh"] or [] if r["version"] == version), None)
-        if not rel:
-            raise ValueError("release inconnue")
+        rel = release_of(version)
         msgs = messages()
         view = scope_view(rel, msgs)
         if not view["moved"]:
@@ -3673,9 +3861,7 @@ def act(path: str, d: dict) -> dict:
         # takes it as the agreed scope and hands it to the governor
         # (department.md *Cadrage*).
         version = one_line(d.get("version"), 40)
-        rel = next((r for r in CACHE["gh"] or [] if r["version"] == version), None)
-        if not rel:
-            raise ValueError("release inconnue")
+        rel = release_of(version)
         nums = sorted(i["number"] for i in rel["issues"])
         if not nums:
             raise ValueError("le milestone n'a pas d'issue")
@@ -3695,6 +3881,8 @@ def act(path: str, d: dict) -> dict:
         version, qid = one_line(d.get("version"), 40), one_line(d.get("question"), 20)
         if not RS.VERSION.fullmatch(version):   # never a topic grill's (/api/grill/topic/answer)
             raise ValueError("release inconnue")
+        if AUTO_VERSION.fullmatch(version):
+            raise ValueError(f"{version} : {NO_AUTO}")
         q = next((x for x in (RS.read_doc(RS.GRILLS, version, "questions") or {}).get("questions", [])
                   if isinstance(x, dict) and x.get("id") == qid), None)
         if not q:
@@ -3790,7 +3978,10 @@ def act(path: str, d: dict) -> dict:
             raise ValueError("constat introuvable (la revue a changé ?)")
         choice, note = one_line(d.get("choice"), 20), clean(d.get("note"), 3000)
         lines = {
-            "fix": ("**À corriger dans cette release.**",
+            "fix": ("**À corriger dans ce lot.**",
+                    f"Ouvre une issue `auto` (sans milestone) avec ce constat et la proposition, lance sa construction "
+                    f"sur auto/{version[5:]}, puis dis-moi dans ce fil où elle en est.") if AUTO_VERSION.fullmatch(version) else
+                   ("**À corriger dans cette release.**",
                     f"Ouvre une issue dans le milestone {version} avec ce constat et la proposition, lance sa construction "
                     f"sur release/{version}, puis dis-moi dans ce fil où elle en est."),
             "follow-up": ("**Issue de suivi.**",
