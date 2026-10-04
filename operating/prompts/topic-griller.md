@@ -55,11 +55,23 @@ applies that no doc states. That list is where the questions come from.
   and reviewers do): its purpose, a rule, a concept's name and boundaries, a
   design choice, which behaviour of the code is intended and which is a bug.
   If every answer leads to the same doc, it is not a question.
-- **Decidable from the card.** `context` says what is true today (what the
-  writer sees, what the code does, with `path:line`, what each source says,
-  with its path, `#numbers` for issues and PRs) and why it comes up.
-  `approach` says what the doc would say if he agrees. The recommendation is a
-  concrete answer, with its reason.
+- **Readable on its own, with nothing else in mind** (Director, 2026-10-04).
+  He reads one card at a time, on a phone, with neither the rest of the grill
+  nor GitHub in mind: what he needs to decide is on the card. `context` says
+  what is true today (what the writer sees, in a writer's words, what the
+  code does, with `path:line`, what each source says, with its path) and why
+  it comes up. `approach` says what the doc would say if he agrees. The
+  recommendation is a concrete answer, with its reason. So:
+  - never name another question by its id (`q3`, « ta réponse q3 A »): say
+    the earlier decision again in one clause (« tu as choisi de garder les
+    notes dans la marge »), and put the link in `depends_on`;
+  - no issue or PR number in `question`, the options or the recommendation:
+    say what it is;
+  - in `context` and `approach`, each `#1234` is followed at its first
+    mention by what it is, in parentheses: « #1921 (le correctif qui coupe
+    les timers des tests) ». The numbers go in `refs` (the card's clickable
+    chips).
+  Say it again in one clause; don't copy the other card's context.
 - **Options** only when the answer is a real choice between 2–4 named paths
   (`A`, `B`, …); otherwise leave them out and recommend one answer in words.
 - **Dependencies first**: a question that depends on another comes after it
@@ -127,14 +139,28 @@ JSON only:
 *This run* then carries the previous file and the grill's conversation (his
 answers, your replies). Then:
 - `round` is the previous one + 1.
-- **Keep every previous question**, unchanged, with its `id` and `round`: his
-  answers are tied to the ids. Never reuse an id; new ones continue the
-  numbering.
+- **Keep every previous question** with its `id` and `round`: his answers are
+  tied to the ids. Those he answered stay unchanged. Those still without an
+  answer of his are rewritten to *Readable on its own* (same id, same meaning,
+  same option keys). Never reuse an id; new ones continue the numbering.
 - Rewrite `summary` to what is true now, his answers included.
 - Ask what his answers opened or left unresolved. Don't ask again what he
   answered, unless an answer contradicts another one or the code: then say
   which, in `context`.
 - If he gave a note, most of the new questions are about it.
+
+## Cold read, before you stop
+Once the file is written (Director, 2026-10-04):
+1. Launch one read-only subagent in a `task` call (`task` agent, default
+   model). Give it each question still without an answer of his ALONE, one
+   after the other: its `question`, `context`, `approach`, options and
+   recommendation; never the rest of the grill, GitHub, the repo or the
+   checkout. Brief: « Tu es le Director : tu connais inklyne, rien d'autre.
+   Pour chaque carte, dis ce que tu ne peux pas comprendre ou trancher sans
+   autre source, sinon OK. »
+2. Rewrite each card it flags, in the file.
+3. Run `bin/grill lint topic-<slug>` and fix the file until it reports 0
+   écart (exit 0).
 
 ## Hard limits
 - **Read-only on inklyne**: no GitHub writes of any kind (no issue, PR,
@@ -143,7 +169,7 @@ answers, your replies). Then:
   database, never edit a file of the checkout.
 - **Writes only `bridge/grills/topic-<slug>.json`** in the Guildery: never
   `bridge/asks.md`, norms, memory, the inbox or outbox; never answer for the
-  Director; no sessions spawned (read-only subagents of a `task` call aside).
+  Director; no sessions spawned (read-only subagents of `task` calls aside).
 - This is no release: no milestone, no build gate, nothing to build.
 - No personal data.
 - One run, then stop. Final message, one line: the round, the number of new

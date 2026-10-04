@@ -81,10 +81,22 @@ found nothing worth asking is fine: don't invent questions for it.
 - **Each one could change something**: what ships, in which order, how it
   behaves, what is left out, what he checks at review. If every answer leads to
   the same work, it is not a question.
-- **Decidable from the card.** `context` says what is true today and why it
-  comes up (who sees what, in a writer's words, with the issue/PR numbers as
-  `#1234`). `approach` says what the Guildery plans to do about it. The
-  recommendation is a concrete answer, with its reason.
+- **Readable on its own, with nothing else in mind** (Director, 2026-10-04).
+  He reads one card at a time, on a phone, with neither the rest of the grill
+  nor GitHub in mind: what he needs to decide is on the card. `context` says
+  what is true today and why it comes up, in a writer's words. `approach`
+  says what the Guildery plans to do about it. The recommendation is a
+  concrete answer, with its reason. So:
+  - never name another question by its id (`q3`, « ta réponse q3 A »): say
+    the earlier decision again in one clause (« tu as choisi de borner les
+    workers selon la mémoire »), and put the link in `depends_on`;
+  - no issue or PR number in `question`, the options or the recommendation:
+    say what it is;
+  - in `context` and `approach`, each `#1234` is followed at its first
+    mention by what it is, in parentheses: « #1921 (le correctif qui coupe
+    les timers des tests) ». The numbers go in `refs` (the card's clickable
+    chips).
+  Say it again in one clause; don't copy the other card's context.
 - **Options** only when the answer is a real choice between 2–4 named paths
   (`A`, `B`, …), each saying what it does and costs; otherwise leave them out
   and recommend one answer in words.
@@ -162,8 +174,10 @@ only:
 answers, Product's and the departments' replies). Consult again only the
 departments whose themes his answers reopened. Then:
 - `round` is the previous one + 1.
-- **Keep every previous question**, unchanged, with its `id` and `round`: his
-  answers are tied to the ids. Never reuse an id for another question; new ones
+- **Keep every previous question** with its `id` and `round`: his answers are
+  tied to the ids. Those he answered stay unchanged. Those still without an
+  answer of his are rewritten to *Readable on its own* (same id, same meaning,
+  same option keys). Never reuse an id for another question; new ones
   continue the numbering (`q21`, `q22`, …).
 - Rewrite `plan` and `approach` to what is true now, his answers included
   (each answered point says what was decided).
@@ -172,11 +186,24 @@ departments whose themes his answers reopened. Then:
   contradicts another one or a fact: then say which, in `context`.
 - If he gave a focus, most of the new questions are about it.
 
+## Cold read, before you stop
+Once the file is written (Director, 2026-10-04):
+1. Launch one read-only subagent in a `task` call (`task` agent, default
+   model). Give it each question still without an answer of his ALONE, one
+   after the other: its `question`, `context`, `approach`, options and
+   recommendation; never the rest of the grill, GitHub or the repo. Brief:
+   « Tu es le Director : tu connais inklyne, rien d'autre. Pour chaque carte,
+   dis ce que tu ne peux pas comprendre ou trancher sans autre source, sinon
+   OK. »
+2. Rewrite each card it flags, in the file.
+3. Run `bin/grill lint <x.y.z>` and fix the file until it reports 0 écart
+   (exit 0).
+
 ## Hard limits
 - Read-only everywhere except `bridge/grills/<x.y.z>.json`. Never edit
   `bridge/asks.md`, norms, issues or PRs here (applying his answers is a later
   turn of the grill's conversation); never answer for the Director; no GitHub
-  writes; no sessions spawned (subagents of your `task` call aside).
+  writes; no sessions spawned (subagents of your `task` calls aside).
 - Read-only on inklyne: never `git checkout/switch/stash/commit/reset/pull`,
   never touch worktrees, never boot servers or write to a database.
 - No personal data.

@@ -13,6 +13,9 @@ Required at the beginning: nothing is built on a release until it passes.
   grill calib [x.y.z]         the judge against the Director, added to operating/grill-calibration.md
   grill topic <slug> [--dept product|tech]
                               start a topic grill's series now (--dept: its owner)
+  grill lint <x.y.z|topic-slug>
+                              each unanswered question readable on its own: exit 1 and one line
+                              per breach (a `q<n>`, a bare or unglossed `#<n>`), else 0
 
 The console's « Préparer le grill » / « Nouvelle série » writes
 bridge/grills/<x.y.z>.request (his focus for the series, may be empty). A
@@ -52,6 +55,13 @@ inklyne) writes bridge/grills/topic-<slug>.json. His answers are console
 messages `topic:` + `question:` in thread grill-topic-<slug>, to the owner,
 which applies them, then has the governor open the inklyne PR that rewrites
 the feature's durable doc (department.md *Grill thématique*).
+
+Each question the Director hasn't answered must read on its own (Director
+2026-10-04): no other question named by its id (`q3`), and no issue or PR
+number he would have to look up. `grill lint`, run by the griller before it
+stops: no `q<n>` anywhere; no `#<n>` in the question, options or
+recommendation; in context and approach each `#<n>` followed by its gloss in
+parentheses at its first mention. The numbers stay in `refs` and `depends_on`.
 """
 import json
 import os
@@ -434,6 +444,48 @@ def topic_start(name: str, dept: str = "") -> str:
                     ["--item", f"grill-{name}", "--dept", owner, "--budget", "6"])
 
 
+# ---- lint -----------------------------------------------------------------
+
+QREF = re.compile(r"(?<!\w)[qQ]\d+(?!\d)")    # another question named by its id
+NUM = re.compile(r"(?<![\w&])#\d+(?!\d)")     # an issue or PR number
+
+
+def excerpt(s: str, m: re.Match) -> str:
+    a, b = max(m.start() - 30, 0), min(m.end() + 30, len(s))
+    return ("…" if a else "") + re.sub(r"\s+", " ", s[a:b]) + ("…" if b < len(s) else "")
+
+
+def lint(name: str) -> int:
+    """The unanswered questions of a grill, each readable on its own: one line
+    per breach (id, field, excerpt), 1 if any, 0 if none, 2 without a grill."""
+    doc = RS.read_doc(RS.GRILLS, name, "questions")
+    if not doc:
+        print(f"{name}: no bridge/grills/{name}.json with questions", file=sys.stderr)
+        return 2
+    ans = RS.answers(RS.box_messages(), "topic" if RS.TOPIC.fullmatch(name) else "grill", name, "question")
+    todo = {qid: q for qid, q in questions(doc).items() if qid not in ans}
+    out = []
+    for qid, q in todo.items():
+        rec = q.get("recommendation") if isinstance(q.get("recommendation"), dict) else {}
+        strict = [("question", q.get("question")), ("recommendation.text", rec.get("text"))]
+        for o in q.get("options") or []:
+            if isinstance(o, dict):
+                strict += [(f"options.{o.get('key')}.{k}", o.get(k)) for k in ("label", "effect")]
+        for field, text in strict:
+            text = str(text or "")
+            out += [f"{qid} {field} : renvoi {m.group()} : « {excerpt(text, m)} »" for m in QREF.finditer(text)]
+            out += [f"{qid} {field} : numéro {m.group()} : « {excerpt(text, m)} »" for m in NUM.finditer(text)]
+        seen = set()
+        for field in ("context", "approach"):
+            text = str(q.get(field) or "")
+            out += [f"{qid} {field} : renvoi {m.group()} : « {excerpt(text, m)} »" for m in QREF.finditer(text)]
+            for m in NUM.finditer(text):
+                if m.group() not in seen and not re.match(r"\s*\(", text[m.end():]):
+                    out.append(f"{qid} {field} : {m.group()} sans sa glose entre parenthèses : « {excerpt(text, m)} »")
+                seen.add(m.group())
+    print("\n".join(out + [f"{name} : {len(out)} écart(s) sur {len(todo)} question(s) sans réponse"]))
+    return 1 if out else 0
+
 
 def main(argv: list[str]) -> int:
     RS.GRILLS.mkdir(parents=True, exist_ok=True)
@@ -444,6 +496,8 @@ def main(argv: list[str]) -> int:
         judge_scan(msgs)
         auto_scan(msgs)
         return 0
+    if argv[:1] == ["lint"] and len(argv) == 2 and (RS.VERSION.fullmatch(argv[1]) or RS.TOPIC.fullmatch(argv[1])):
+        return lint(argv[1])
     if len(argv) == 2 and argv[0] == "gate" and argv[1].removeprefix("release/").startswith("topic-"):
         print(f"{argv[1]}: not a release (a topic grill has no build gate)", file=sys.stderr)
         return 1
