@@ -1,0 +1,9 @@
+# protected-paths — what bin/land holds (exit 6) until the Director approves it
+# (bin/land --approve <slug>, from a terminal). One bash glob per line, from the
+# repository root; `#` starts a comment line. bin/land reads the list as it is in
+# main, never a branch's. Emptied, nothing is held for its paths.
+operating/protected-paths
+bin/land
+bin/test
+tests/support.py
+AGENTS.md

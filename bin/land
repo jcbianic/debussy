@@ -1,13 +1,24 @@
 #!/usr/bin/env bash
 # land — land one Guildery branch into main (AGENTS.md § Procedure), one at a time.
-#   bin/land <slug>    the branch <slug> and its worktree (../guildery-<slug>)
-# The home is the repository's main worktree, whichever worktree this runs from.
+#   bin/land <slug>            the branch <slug> and its worktree (../guildery-<slug>)
+#   bin/land --approve <slug>  the Director, from a terminal: shows git diff main...<slug>,
+#                              asks, then writes runtime/land.approve/<slug> (its patch-id)
+#                              and clears runtime/land/<slug> so the tick retries it.
+#                              Never takes the lock.
+# The home is the repository's main worktree, whichever worktree this runs from;
+# the judge is always the home's bin/land: run from anywhere else, it execs it.
 #  1. lock runtime/land.lock, waiting LAND_LOCK_WAIT_S (default 300) at most
 #  2. rebase the branch on main in its worktree; a conflict: abort, list the files
+#  2b. held, unless approved: the branch touches a path of operating/protected-paths
+#     (and core/PROTECTED if any) as they are in main, or deletes or renames a file
+#     under tests/. Approved: runtime/land.approve/<slug> holds the patch-id of
+#     git diff main <branch> (git patch-id --stable): a rebase that leaves the hunks
+#     alone keeps it, a new commit loses it.
 #  3. checks on the files the branch touches: bash -n (shell, guildery.conf),
 #     python3 -m py_compile (Python), node --check (bridge/console/*.js,
 #     bin/lib/*.mjs), jq empty (*.json); then 3b. bin/test in the worktree,
-#     whatever the branch touches (hermetic: no live home, no network, no service)
+#     whatever the branch touches (hermetic: no live home, no network, no service);
+#     fewer tests than the last land.ok: held as in 2b
 #  4. ff-merge into main in the home; the touched files the home has modified
 #     are stashed (those only), then popped. If they would conflict with the
 #     branch, nothing is merged.
@@ -15,26 +26,36 @@
 #     guildery-responder (bin/responder), wait LAND_SETTLE_S (default 3), then
 #     is-active; inactive: revert the landed commits as one new commit, restart
 #     again. (The stash is popped after this step, so the revert is always clean.)
-#  6. remove the worktree and the branch
-#  7. one event land.ok / land.refused in memory/log/events/<Paris day>.jsonl
+#  6. remove the worktree, the branch and its approval
+#  7. one event land.ok / land.refused / land.held (land.approved when an approval
+#     lifts a hold) in memory/log/events/<Paris day>.jsonl
 # Exit: 0 landed · 1 refused before anything (usage, no branch or worktree,
 # uncommitted work in the worktree, home not on a clean main, nothing to land,
 # lock timeout, main moved meanwhile) · 2 rebase conflict: aborted, the worktree
 # as it was; resolve in the worktree and rerun · 3 a check or bin/test failed: nothing merged
 # · 4 the home's uncommitted changes conflict with the branch: nothing merged; or,
 # if the pop after the merge still conflicts, the stash is left: tell the Director
-# · 5 a service inactive after the restart: reverted by a new commit, restarted again.
-# Refusals 1–3 and 4 before the merge leave main and the home as found. Never
+# · 5 a service inactive after the restart: reverted by a new commit, restarted again
+# · 6 protected: held at 2b or 3b, nothing merged (the worktree is rebased); only the
+# Director lifts it, bin/land --approve <slug>. --approve: 0 approved, 1 not.
+# Refusals 1–3, 6 and 4 before the merge leave main and the home as found. Never
 # resets, never forces; the worktree and the branch go only after a landing.
 set -uo pipefail
 
 main() {
-  local here home slug
+  local here home slug approve=false
+  local -a args=("$@")
   here=$(dirname "$(readlink -f "$0")")
+  [ "${1:-}" = --approve ] && { approve=true; shift; }
   slug=${1:-}
-  if [ $# -ne 1 ] || [ -z "$slug" ]; then echo "usage: bin/land <slug>" >&2; exit 1; fi
+  if [ $# -ne 1 ] || [ -z "$slug" ]; then echo "usage: bin/land [--approve] <slug>" >&2; exit 1; fi
   home=$(git -C "$here" rev-parse --path-format=absolute --git-common-dir) || exit 1
   case $home in */.git) home=${home%/.git} ;; *) echo "land: no main worktree at $home" >&2; exit 1 ;; esac
+  # The judge is main's: a branch never lands under its own bin/land.
+  if [ "$(readlink -f "$0")" != "$(readlink -f "$home/bin/land")" ]; then
+    [ -x "$home/bin/land" ] || { echo "land: no executable bin/land in the home $home" >&2; exit 1; }
+    exec "$home/bin/land" "${args[@]}"
+  fi
 
   # Event fields, filled as the landing goes.
   local commits="" files="" checks="" restarted="" landed=false
@@ -65,6 +86,32 @@ main() {
     done
     [ -n "$(g "$1" diff --name-only --diff-filter=U)" ]
   }
+  patch_id() { # the patch-id of git diff $1 $2: line numbers aside, what a review saw
+    g "$home" diff --no-ext-diff --no-color "$1" "$2" | git patch-id --stable | cut -d' ' -f1
+  }
+  local approval="$home/runtime/land.approve/$slug"
+
+  # --approve: the Director's review of a held branch. No lock, no event: the
+  # landing it unblocks records land.approved.
+  if $approve; then
+    local base pid ans
+    [ "$slug" != main ] && g "$home" check-ref-format --branch "$slug" >/dev/null 2>&1 \
+      && g "$home" rev-parse -q --verify "refs/heads/$slug" >/dev/null \
+      || { echo "land --approve: no landable branch $slug" >&2; exit 1; }
+    [ -t 0 ] || { echo "land --approve $slug: run it from a terminal, it asks" >&2; exit 1; }
+    base=$(g "$home" merge-base main "$slug") || { echo "land --approve $slug: no merge base with main" >&2; exit 1; }
+    pid=$(patch_id "$base" "$slug")
+    [ -n "$pid" ] || { echo "land --approve $slug: no change from main to approve" >&2; exit 1; }
+    g "$home" diff "$base" "$slug"
+    printf 'Approve the landing of %s as above (git diff main...%s, patch-id %s)? [y/N] ' \
+      "$slug" "$slug" "${pid:0:12}"
+    read -r ans || ans=""
+    case $ans in y|Y|yes|o|O|oui) ;; *) echo "land $slug: not approved"; exit 1 ;; esac
+    mkdir -p "$(dirname "$approval")" && echo "$pid" > "$approval" || exit 1
+    rm -f "$home/runtime/land/$slug"
+    echo "land $slug: approved (runtime/land.approve/$slug); the tick lands it, or bin/land $slug"
+    exit 0
+  fi
 
   [ "$slug" != main ] && g "$home" check-ref-format --branch "$slug" >/dev/null 2>&1 \
     || refuse 1 usage "not a landable branch name: $slug"
@@ -109,8 +156,41 @@ main() {
   [ -z "$files" ] || mapfile -t fs <<< "$files"
   echo "land $slug: rebased on main, $(grep -c . <<< "$commits") commit(s), ${#fs[@]} file(s)"
 
+  # 2b. Held for the Director: main's protected paths, a test file gone. Before any
+  # check, so the branch's bin/test never runs unreviewed. An approval holds for
+  # this exact diff (patch-id) only.
+  local pid=""
+  hold() { # reason message: approved → land.approved and go on; else land.held, exit 6
+    [ -n "$pid" ] || pid=$(patch_id "$old" "$new")
+    if [ -n "$pid" ] && [ "$(cat "$approval" 2>/dev/null)" = "$pid" ]; then
+      echo "land $slug: approved by the Director (patch-id ${pid:0:12}): $2"
+      event land.approved "$1" "$2"
+      return 0
+    fi
+    local why=$2
+    [ ! -e "$approval" ] || why+="; runtime/land.approve/$slug approves another diff"
+    echo "land $slug: held ($1): $why; nothing merged, tell the Director (he approves it with bin/land --approve $slug, from a terminal)" >&2
+    event land.held "$1" "$why"
+    exit 6
+  }
+  local f pat protected="" gone held=""
+  local -a pats=()
+  mapfile -t pats < <(for f in operating/protected-paths core/PROTECTED; do
+      g "$home" show "$old:$f" 2>/dev/null; echo; done \
+    | awk '{ sub(/^[ \t]+/, ""); sub(/[ \t\r]+$/, "") } $0 != "" && !/^#/')
+  for f in "${fs[@]}"; do
+    for pat in "${pats[@]}"; do
+      # shellcheck disable=SC2053  # $pat is a glob
+      [[ $f == $pat ]] && { protected+="$f"$'\n'; break; }
+    done
+  done
+  gone=$(g "$home" diff --name-only --no-renames --diff-filter=D "$old" "$new" -- tests/)
+  [ -z "$protected" ] || held="touches protected paths (operating/protected-paths in main): $(flat "$protected")"
+  [ -z "$gone" ] || held+="${held:+; }deletes or renames under tests/: $(flat "$gone")"
+  [ -z "$held" ] || hold protected "$held"
+
   # 3. Checks on the touched files, as they will land.
-  local f first failed="" tool msg
+  local first failed="" tool msg
   for f in "${fs[@]}"; do
     [ -f "$wt/$f" ] || continue   # deleted by the branch
     first=""; IFS= read -r first < "$wt/$f" || true
@@ -150,6 +230,12 @@ main() {
   n=$(awk '/^Ran [0-9]+ tests? in / { n += $2 } /^(ℹ|#) tests [0-9]+$/ { n += $3 } END { print n + 0 }' <<< "$out")
   checks+="tests: $n ($secs)"$'\n'
   echo "land $slug: tests ok ($n in $secs)"
+  # Fewer tests than at the last landing: some were taken out, held as in 2b.
+  local last
+  last=$(cat "$home"/memory/log/events/*.jsonl 2>/dev/null | grep -F '"kind":"land.ok"' \
+    | jq -Rr 'fromjson? | .checks[]? | select(test("^tests: [0-9]+")) | capture("^tests: (?<n>[0-9]+)").n' 2>/dev/null \
+    | tail -n 1)
+  [ -z "$last" ] || [ "$n" -ge "$last" ] || hold tests "bin/test ran $n tests, $last at the last land.ok"
 
   # 4. Fast-forward main in the home, setting aside only the touched files it has modified.
   local -a dirty=() st=()
@@ -242,6 +328,7 @@ main() {
   local cleanup=""
   out=$(g "$home" worktree remove "$wt" 2>&1) || cleanup+="worktree remove: $out; "
   out=$(g "$home" branch -q -d "$slug" 2>&1) || cleanup+="branch -d: $out; "
+  rm -f "$approval"
   [ -z "$cleanup" ] || { cleanup="cleanup left: $cleanup"; echo "land $slug: $cleanup" >&2; }
 
   # 7. Record it.

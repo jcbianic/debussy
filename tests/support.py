@@ -25,18 +25,8 @@ DIRS = (
     "memory/log/ux", "memory/log/events", "runtime/sessions", "runtime/mailboxes/governor/processed",
     "runtime/verify/queue", "runtime/verify/results", "runtime/verify/logs",
 )
-# Per module: its path globals, relative to the home.
-PATHS = {
-    "asks": {"HOME": ".", "ASKS": "bridge/asks.md", "BRIEFS": "bridge/briefs"},
-    "ux": {"DIR": "memory/log/ux"},
-    "release_steps": {"HOME": ".", "INBOX": "bridge/inbox", "OUTBOX": "bridge/outbox",
-                      "SESSIONS": "runtime/sessions", "GRILLS": "bridge/grills",
-                      "REVIEWS": "bridge/release-reviews", "STRAIGHTEN": "bridge/straighten",
-                      "ARCHIVES": "bridge/archives"},
-    "factory": {"RECORDS": "runtime/sessions", "CLAUDE": ".claude", "OMP": ".omp/agent"},
-    "auto_scope": {"HOME": ".", "CATALOGUE": "operating/routines.json", "RUNS": "memory/log/routines.jsonl"},
-    "auto_merge": {"HOME": ".", "RESULTS": "runtime/verify/results"},
-}
+# Per module: its path globals, relative to the home (tests/paths.py, not protected).
+from .paths import PATHS  # noqa: E402
 
 
 def load_script(name: str):
@@ -71,5 +61,5 @@ def tmp_home(case) -> Path:
             case.addCleanup(p.stop)
         stray = [f"{name}.{k}" for k, v in vars(mod).items() if isinstance(v, Path) and v.is_relative_to(ROOT)]
         if stray:
-            case.fail(f"path globals still under {ROOT}: {', '.join(stray)} (add them to tests/support.py PATHS)")
+            case.fail(f"path globals still under {ROOT}: {', '.join(stray)} (add them to tests/paths.py PATHS)")
     return home
