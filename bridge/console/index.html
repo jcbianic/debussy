@@ -232,16 +232,18 @@ h2.sec{font:600 17px/1.25 var(--serif);margin:0 0 12px;display:flex;align-items:
 .sent{margin-top:8px;font-size:12.5px;color:var(--ink2);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 
 /* Releases */
-.release,.archive{scroll-margin-top:calc(var(--hdrh, 56px) + 12px)}.release{margin-bottom:20px}
+.release,.archive{scroll-margin-top:calc(var(--hdrh, 56px) + var(--relbarh, 0px) + 12px)}.release{margin-bottom:20px}
 /* The rail: a strip of pills, one per release, scrolled sideways; the one in view is lit. On a desktop it sits on
-   the line of the tools (.relbar), left of « ＋ Nouvelle release », and scrolls with the page (proposal 2026-10-05-d9). */
+   the line of the tools (.relbar), left of « ＋ Nouvelle release », the bar sticky under the header (proposals
+   2026-10-05-d9, u1); in Archives the strip alone. Its height (--relbarh, set by railWatch) adds to the header's. */
 .relrail{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:4px;margin-bottom:12px;padding:4px}
 .relrail a{display:flex;flex:none;align-items:center;gap:6px;padding:7px 10px;border-radius:var(--r2);color:var(--ink2);white-space:nowrap}
 .relrail a:hover{text-decoration:none;background:var(--panel2)}
 .relrail a b{font-weight:650;font-variant-numeric:tabular-nums}
 .relrail a.on{background:var(--accent-soft);color:var(--ink)}
 @media (min-width:1001px){
-  .relbar{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .relbar{display:flex;align-items:center;gap:10px;margin-bottom:10px;padding:4px 0}
+  .relbar,main>.relrail{position:sticky;top:var(--hdrh, 56px);z-index:9;background:var(--glass-top)}
   .relbar>.reltools{flex:none;margin:0 0 0 auto}
   .relbar>.relrail{order:-1;flex:1;min-width:0;margin:0}}
 .rel-head{padding:14px 16px;display:grid;gap:10px;border-bottom:1px solid var(--line)}
@@ -1553,7 +1555,7 @@ let relScrolled = "";   // the deep link (#releases/<x.y.z>/<step>) already scro
 // release, its badges; a click scrolls to its card like the deep link
 // (#releases/[archives/]<x.y.z>), the card in view is lit (railWatch). On a
 // desktop, a strip on the line of « ＋ Nouvelle release » (.relbar), scrolled
-// sideways, not sticky, so the cards keep the whole width (proposal 2026-10-05-d9).
+// sideways, the bar sticky under the header (proposals 2026-10-05-d9, u1).
 // Under 1000 px, a sticky strip of pills under the header. railSeen is the lit card's id, so a render keeps it lit.
 let railSeen = "", railAt = 0, railObs = null, railCards = [], railTop = 0;
 function relRail(kind, entries) {
@@ -1586,13 +1588,17 @@ function railMark(id) {
   });
 }
 // Called after each render: the card in view is the first one crossing the
-// band under the header. The observer outlives the renders that keep the same
-// cards (morph keeps them), else a re-render would relight what a click lit.
+// band under the header and, on a desktop, the sticky bar (its height in
+// --relbarh, which the cards' scroll-margin-top adds too). The observer outlives
+// the renders that keep the same cards (morph keeps them), else a re-render would
+// relight what a click lit.
 // A click's own scroll is left to the click (the last card may not reach the top).
 function railWatch() {
+  const bar = matchMedia("(min-width:1001px)").matches && document.querySelector("main>.relbar, main>.relrail"), barh = bar ? bar.offsetHeight : 0;
+  document.documentElement.style.setProperty("--relbarh", barh + "px");
   const rail = document.querySelector(".relrail");
   const cards = rail && window.IntersectionObserver ? [...rail.querySelectorAll("a")].map(a => document.getElementById(a.dataset.rail)).filter(Boolean) : [];
-  const top = Math.round((parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--hdrh")) || 56) + 12);
+  const top = Math.round((parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--hdrh")) || 56) + barh + 12);
   if (top === railTop && cards.length === railCards.length && cards.every((c, i) => c === railCards[i])) return;
   if (railObs) { railObs.disconnect(); railObs = null; }
   railCards = cards; railTop = top;
