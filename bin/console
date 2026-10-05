@@ -3404,20 +3404,26 @@ def watched_signature(include_events: bool) -> str:
 
 
 # The version of the page the server hands out (proposal 2026-10-04-d40): a short sha1 of what
-# it serves for the console, sw.js included (the service worker a reload updates). The page keeps
+# it serves for the console (CONSOLE_FILES, globs under CONSOLE_DIR: the page, every script, sw.js
+# included (the service worker a reload updates), the style and the fonts). The page keeps
 # the rev of its first state and offers a reload when a later state carries another. Hashed on
-# content, recomputed only when a mtime changes: a file rewritten identical changes nothing.
-CONSOLE_FILES = tuple(HOME / "bridge/console" / n for n in ("index.html", "factory.js", "selfimprove.js", "lab.js", "sw.js"))
+# content, recomputed only when a file or a mtime changes: a file rewritten identical changes nothing.
+CONSOLE_DIR = HOME / "bridge/console"
+CONSOLE_FILES = ("index.html", "*.js", "*.css", "fonts/*.woff2")
 _CONSOLE_REV: dict = {"key": None, "rev": ""}
 
 
 def console_rev() -> str:
-    key = tuple(p.stat().st_mtime_ns if p.exists() else 0 for p in CONSOLE_FILES)
-    if key != _CONSOLE_REV["key"]:
-        h = hashlib.sha1()
-        for p in CONSOLE_FILES:
-            h.update(read(p).encode() + b"\0")
-        _CONSOLE_REV.update(key=key, rev=h.hexdigest()[:8])
+    files = sorted(p for g in CONSOLE_FILES for p in CONSOLE_DIR.glob(g))
+    try:
+        key = tuple((p.name, p.stat().st_mtime_ns) for p in files)
+        if key != _CONSOLE_REV["key"]:
+            h = hashlib.sha1()
+            for p in files:
+                h.update(p.read_bytes() + b"\0")
+            _CONSOLE_REV.update(key=key, rev=h.hexdigest()[:8])
+    except OSError:   # a file removed between the glob and its read: the next state hashes again
+        _CONSOLE_REV["key"] = None
     return _CONSOLE_REV["rev"]
 
 
@@ -4683,7 +4689,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif url.path == "/":
             self.send(200, read(PAGE).encode(), "text/html; charset=utf-8",
                       [("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline' "
-                        "https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; font-src data:; img-src 'self' data: "
+                        "https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: "
                         "https://avatars.githubusercontent.com; media-src 'self'; connect-src 'self'; worker-src 'self'; "
                         "manifest-src 'self'; frame-ancestors 'none'")])
         elif url.path == "/prototype":   # static, self-contained: no request but /logo.png, fonts inline
@@ -4711,8 +4717,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.send(200, json.dumps({"key": push_cmd("key")}).encode())
             except ValueError as e:
                 self.send(500, json.dumps({"error": str(e)}, ensure_ascii=False).encode())
-        elif url.path in ("/factory.js", "/selfimprove.js", "/lab.js"):   # the Usine, Auto-amélioration and Labo tabs
-            self.send(200, read(HOME / "bridge/console" / url.path[1:]).encode(), "text/javascript; charset=utf-8")
+        elif re.fullmatch(r"/[a-z][a-z0-9-]*\.(?:js|css)|/fonts/[a-z0-9-]+\.woff2", url.path) \
+                and (CONSOLE_DIR / url.path[1:]).is_file():   # the page's scripts (app.js, the Usine, Auto-amélioration and Labo tabs…), style and fonts
+            f = CONSOLE_DIR / url.path[1:]
+            if f.suffix == ".woff2":
+                self.send(200, f.read_bytes(), "font/woff2", cache="private, max-age=3600")
+            else:
+                self.send(200, read(f).encode(), ("text/css" if f.suffix == ".css" else "text/javascript") + "; charset=utf-8")
         elif url.path == "/api/session":   # a live or past transcript, condensed (Usine tab)
             tr = FACTORY.transcript(q.get("id", [""])[0])
             self.send(200, json.dumps(FACTORY.events(tr, limit=200, tail_bytes=8_000_000) if tr else []).encode())

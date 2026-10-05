@@ -1,0 +1,3433 @@
+"use strict";
+// The navigation, one tree: the header's tabs (renderBar), each view's sub-band (subNav) and the
+// brand's menu (navMenu) read it, nothing else lists the views. k: the anchor (#k, the same as the
+// flat tabs had: Discord links, bookmarks and the UX log keep their names); kids: the sub-tabs (a
+// function when they follow the state); hint: a sub-tab's second line; n: its badge, nt what it
+// counts. A parent's badge sums its sub-tabs', its title details them. icon: a top tab's ICON (header and brand menu), l its name.
+const NAV = [
+  {k: "releases", l: "Releases", icon: "releases", kids: [
+    {k: "releases", l: "En cours", hint: () => { if (!S.releases) return "lecture de GitHub…"; const n = S.releases.filter(isLot).length;
+      return `${S.releases.length - n} en cours` + (n ? ` · ${n} lot${n > 1 ? "s" : ""} auto` : ""); },
+      n: c => c.releases, nt: n => `${n} PR prête${n > 1 ? "s" : ""} pour toi`},
+    {k: "releases/archives", l: "Archives", hint: () => { const A = S.archives || [], run = A.filter(a => postmortemRun(a.version) || a.requested != null).length;
+      return run ? `${A.length} · ${run} post-mortem en cours` : `${A.length} mergée${A.length > 1 ? "s" : ""} dans main`; }},
+    {k: "decisions", l: "Décisions", hint: () => { const n = (S.asks.open || []).filter(a => !a.reply).length; return n ? `${n} en attente de toi` : "rien en attente"; },
+      n: c => c.decisions, nt: n => `${n} décision${n > 1 ? "s" : ""} en attente`},
+    {k: "demos", l: "Démos", hint: () => { const n = demoIndex().length; return `${n} fichier${n > 1 ? "s" : ""}`; }}]},
+  {k: "factory", l: "Usine", icon: "factory", kids: [
+    {k: "factory", l: "Chantiers", hint: () => `${workers()}/${S.max_workers ?? "?"} en cours`},
+    {k: "lab", l: "Labo", hint: () => { const v = ((S.factory || {}).queues || {}).verify || {}, q = (v.queued || []).length;
+      return (v.current ? "un run en cours" : "aucun run") + (q ? ` · ${q} en file` : ""); }}]},
+  {k: "self", l: "Auto-amélioration", icon: "self", kids: [
+    {k: "self/board", l: "Tableau", hint: () => { const b = S.improvements || [], mine = b.filter(i => i.who === "director").length;
+      const open = b.filter(i => i.stage !== "landed" && i.stage !== "closed").length, o = `${open} ouverte${open > 1 ? "s" : ""}`;
+      return mine ? `${mine} pour toi · ${o}` : o; }, n: c => c.self, nt: n => `${n} pour toi (un Go, un commit)`},
+    {k: "self/activity", l: "Activité", hint: () => { const n = (S.running || []).length; return `${n} session${n > 1 ? "s" : ""} en cours`; }},
+    {k: "self/journal", l: "Journal", hint: () => { const d = (S.docs || []).find(d => d.kind === "daily"); return d ? `revue du ${d.name}` : "revues, rétros, comités"; }},
+    {k: "self/usage", l: "Analytics", hint: () => uxOn() ? "suivi actif ici" : "suivi coupé ici"}]},
+  // Compact: one line of names, scrolled; also: #dept/<id> of a department the roster no longer has.
+  {k: "departments", l: "Départements", icon: "departments", compact: true, also: "dept/", kids: () => [{k: "departments", l: "Vue d'ensemble"}, {k: "departments/work", l: "Travaux"}, {k: "interactions", l: "Interactions"},
+    ...(S.roster || []).map(d => ({k: "dept/" + d.id, l: d.name})), {k: "committees", l: "Comités"}]},
+  {k: "chat", l: "Conversation", icon: "chat", n: c => c.chat, nt: n => `${n} message${n > 1 ? "s" : ""} du gouverneur non lu${n > 1 ? "s" : ""}`},
+  // Every setting of the console (renderSettings); the views that had them keep a shortcut.
+  {k: "settings", l: "Réglages", icon: "settings", kids: [
+    {k: "settings", l: "Marche", hint: () => [S.paused.on ? "en pause" : "en marche", S.build_off.on && "usine arrêtée", S.discord_off.on && "Discord coupé"].filter(Boolean).join(" · ")},
+    {k: "settings/budget", l: "Budget", hint: () => BUDGET_KEYS.some(budgetLevel) ? "consigne en cours" : "normal"},
+    {k: "settings/factory", l: "Chantiers", hint: () => `${(S.workers_cfg || {}).max_workers ?? S.max_workers ?? "?"} en parallèle`},
+    {k: "settings/routines", l: "Routines", hint: () => { const n = (S.routines || []).filter(o => o.enabled).length; return `${n} active${n > 1 ? "s" : ""}`; }},
+    {k: "settings/models", l: "Modèles", hint: () => "par département"},
+    {k: "settings/remote", l: "Accès distant", hint: () => !S.remote ? "" : S.remote.on ? "ouvert" : "fermé"},
+    {k: "settings/usage", l: "Usage", hint: () => `${usd(S.cost_today) || "$0"} aujourd'hui`},
+    {k: "settings/machine", l: "Machine", hint: () => { const h = S.host || {}; return ((h.measures || []).find(m => m.key === h.worst) || {}).short || ""; }},
+    {k: "settings/browser", l: "Ce navigateur", hint: () => `voix ${ttsName(ttsVoice())} · suivi ${uxOn() ? "actif" : "coupé"}`}]},
+];
+const navKids = p => typeof p.kids === "function" ? p.kids() : p.kids || [];
+// The tab an anchor belongs to and its sub-tab (n, the longest match: #releases/archives/1.3.9 is
+// Archives, #releases/1.3.10/grill En cours, #self the first). An unknown anchor shows Releases
+// (render's fallback view).
+function navParent(k) {
+  let at = null;
+  for (const p of NAV) {
+    if (!at && (k === p.k || k.startsWith(p.k + "/"))) at = {p, n: null};
+    else if (!at && p.also && k.startsWith(p.also)) at = {p, n: null, also: true};
+    for (const n of navKids(p)) if ((k === n.k || k.startsWith(n.k + "/")) && !(at && at.n && at.n.k.length >= n.k.length)) at = {p, n};
+  }
+  if (!at) return {p: NAV[0], n: navKids(NAV[0])[0]};
+  if (!at.n && !at.also) at.n = navKids(at.p)[0] || null;
+  return at;
+}
+// A node's badge: its own count, or the sum of its sub-tabs' with the detail as its title.
+function navBadge(node, c) {
+  const kids = node.n ? [node] : navKids(node).filter(x => x.n);
+  const parts = kids.map(x => [x, x.n(c)]).filter(([, v]) => v), sum = parts.reduce((s, [, v]) => s + v, 0);
+  return {html: sum ? `<span class="n">${sum}</span>` : "",
+    title: parts.map(([x, v]) => (x === node ? "" : x.l + " : ") + x.nt(v)).join(" · ")};
+}
+// A tab's sub-band, at the head of each of its views: the same markup as the release steps.
+function subNav(k) {
+  const p = NAV.find(x => x.k === k), cur = navParent(tab).n, c = counts();
+  return `<nav class="steps selftabs ${p.compact ? "compact" : ""}" role="tablist" aria-label="${esc(p.l)}">${navKids(p).map(n => {
+    const on = !!cur && cur.k === n.k, b = navBadge(n, c);
+    return `<button role="tab" aria-selected="${on}" class="step ${on ? "on" : ""}" ${b.title ? `title="${esc(b.title)}"` : ""} onclick="go('${esc(n.k)}')"><b>${esc(n.l)}${b.html}</b>${n.hint ? `<span>${esc(n.hint())}</span>` : ""}</button>`;
+  }).join("")}</nav>`;
+}
+// The release steps' former anchors (#scope/<v>, #grill/<v>, #review/<v>) open that step in its card.
+function navRoute(k) {
+  const r = (k || "releases").replace(/^(scope|grill|review)\/([^/]+)$/, "releases/$2/$1");
+  if (k && r !== k) history.replaceState(null, "", "#" + r);
+  return r;
+}
+// The Construction tab's seven stages, in the board's four columns (Director 2026-10-05, after his d48 flow): a
+// scoped card waits on his framing or on the grill, then on a free chantier, the Guildery builds and reviews it, it
+// waits on his verdict, then on the merge. prStage() names a PR's « En construction » sub-stage (PR_SUB), shown as a chip.
+const STAGES = [
+  ["framing","Scopé – à cadrer","Une demande de toi à Product, QA ou Design (Recadrer, Capture, Maquette) que son tour n'a pas encore prise"],
+  ["grilling","Scopé – à griller","Le grill de la release n'est ni passé ni levé (bin/build la refuse), ou la carte est au grill"],
+  ["queued","File de construction","Grill passé ou levé, ni PR ni chantier build-<n> : attend un chantier libre"],
+  ["building","En construction","Builder en cours ou brouillon, revue Guildery à faire, corrections"],
+  ["ready","Pour toi","Revue OK, sans verdict de toi"],
+  ["mergeq","File de merge","Approuvée par toi : attend ci-fast vert puis le merge"],
+  ["merged","Intégrées","Dans la branche release"],
+];
+const REL_COLS = [["todo", "À construire", ["framing", "grilling"]], ["build", "Construction", ["queued", "building"]],
+  ["you", "Pour toi", ["ready"]], ["merge", "Merge", ["mergeq", "merged"]]];
+const PR_SUB = {review: "Revue Guildery", fixes: "Corrections"};
+const stageOf = k => STAGES.find(x => x[0] === (PR_SUB[k] ? "building" : k));
+const stageLabel = k => PR_SUB[k] || stageOf(k)[1];
+let S = null, tab = navRoute(location.hash.slice(1)), doc = null, docText = "", live = false;
+let thread = null, navOpen = false;   // thread: {id, to, title}; navOpen: the brand's menu
+const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); localStorage.setItem(k, JSON.stringify(v)); } catch { return null; } };
+const collapsed = store("collapsed") || {};
+const drafts = {}, opened = {}, choice = {}, busy = {};
+const atts = {};   // composer key → [{id, name, size, kind, up, error}]: files staged by /api/upload
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const md = s => {
+  if (window.marked && window.DOMPurify) return DOMPurify.sanitize(marked.parse(String(s ?? ""), {breaks: true}));
+  return "<p>" + esc(s).replace(/\n/g, "<br>") + "</p>";
+};
+const linkify = (s, repo) => esc(s).replace(/#(\d{3,5})\b/g, `<a href="https://github.com/${repo}/issues/$1" target="_blank">#$1</a>`);
+const t = iso => { if (!iso) return ""; const d = new Date(iso); return isNaN(d) ? "" : d; };
+const hm = iso => { const d = t(iso); return d ? d.toLocaleTimeString("fr-FR", {hour:"2-digit", minute:"2-digit", timeZone:"Europe/Paris"}) : ""; };
+const dayhm = iso => { const d = t(iso); if (!d) return ""; const today = new Date().toDateString() === d.toDateString();
+  return today ? hm(iso) : d.toLocaleString("fr-FR", {weekday:"short", day:"numeric", hour:"2-digit", minute:"2-digit", timeZone:"Europe/Paris"}); };
+const ago = iso => { const d = t(iso); if (!d) return ""; const m = Math.round((Date.now() - d) / 60000);
+  return m < 1 ? "à l'instant" : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m/60)} h` : `il y a ${Math.round(m/1440)} j`; };
+const left = iso => { const d = t(iso); if (!d) return ""; const m = Math.ceil((d - Date.now()) / 60000);   // time until: "2 j 5 h", "5 h 12", "40 min"
+  if (m <= 0) return ""; const j = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mn = m % 60;
+  return j ? `${j} j${h ? ` ${h} h` : ""}` : h ? `${h} h ${String(mn).padStart(2, "0")}` : `${mn} min`; };
+const usd = n => n == null ? "" : "$" + Number(n).toFixed(n < 10 ? 2 : 0);
+const dur = (a, b) => { const x = t(a), y = b ? t(b) : new Date(); if (!x || !y) return ""; const m = Math.round((y - x) / 60000);
+  return m < 60 ? `${m} min` : `${Math.floor(m/60)} h ${String(m%60).padStart(2,"0")}`; };
+
+async function post(path, body) {
+  const r = await fetch(path, {method:"POST", headers:{"Content-Type":"application/json","X-Guildery":"1"}, body:JSON.stringify(body)});
+  if (r.status === 401) { location.reload(); return {}; }   // logged out: the login page
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 403 && j.remote) { location.reload(); return {}; }   // remote access closed: its 403 page
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+async function send(key, path, body, after) {
+  if (busy[key]) return;
+  busy[key] = true; render();
+  try { const j = await post(path, body); after && after(j); }
+  catch (e) { ux({k: "error", tab: uxTab(tab), path, msg: e.message}); alert(e.message); }
+  finally { busy[key] = false; render(); }
+}
+
+// A short notice, bottom right, gone after ~5 s or on a click; action {label, run}: a link in it.
+function toast(msg, action) {
+  let box = document.getElementById("toasts");
+  if (!box) {
+    box = document.createElement("div");
+    Object.assign(box, {id: "toasts", className: "toasts"});
+    box.setAttribute("role", "status");
+    document.body.append(box);
+  }
+  const el = document.createElement("div"), m = document.createElement("span");
+  el.className = "toast"; m.textContent = msg; el.append(m);
+  if (action) {
+    const b = document.createElement("button");
+    b.textContent = action.label; b.onclick = () => action.run(); el.append(b);
+  }
+  const timer = setTimeout(() => el.remove(), 5000);
+  el.onclick = () => { clearTimeout(timer); el.remove(); };
+  box.append(el);
+}
+
+// ------------------------------------------------------------- derived state
+
+// The ledger: each session's scope as bin/guildery spawn recorded it (items
+// pr-<n>, issue-<n>, release-<v>, ask-<key>, proposal-<id>). PR and issue
+// numbers share GitHub's namespace, so a number matches either.
+const itemNum = k => { const m = /^(?:pr|issue)-(\d+)$/.exec(k || ""); return m && m[1]; };
+// An umbrella issue has several PRs, each on its own branch: a session that
+// reaches a PR only through such an issue is its own if it runs in the PR's
+// worktree (or in none, a conversation about the issue).
+const prOwns = (pr, s) => ((s.scope || {}).items || []).some(k => itemNum(k) === String(pr.number))
+  || !/\/worktrees\//.test(s.cwd || "") || (s.cwd || "").endsWith("/" + pr.head);
+const prKeys = pr => [pr.number, ...(pr.issues || [])];
+function sessionsOn(keys, from = S.running, pr = null) {
+  const set = new Set(keys.map(String));
+  return (from || []).filter(s => ((s.scope || {}).items || []).some(k => set.has(k) || set.has(itemNum(k))) && (!pr || prOwns(pr, s)));
+}
+// Workers (chantiers, bin/guildery's `worker`) only: what moves a card between stages.
+function sessionsFor(nums, pr) { return sessionsOn(nums, S.running, pr).filter(s => s.worker); }
+// A record's live process: an omp row names its running record (gid), a legacy Claude row has its id.
+const hostOf = id => { const host = (S.factory || {}).host || []; return host.find(h => h.gid === id) || host.find(h => h.session_id === id); };
+const STEP = {tool: "🔧", error: "⚠️", say: "💬", result: "↩", prompt: "👤"};
+function prStage(pr) {
+  if (pr.state === "MERGED") return ["merged", "intégrée " + dayhm(pr.merged)];
+  const runs = sessionsFor(prKeys(pr), pr);
+  const b = runs.find(s => s.role.startsWith("build") || s.role.startsWith("fix"));
+  if (b) return ["building", `builder en cours depuis ${dur(b.started_at)}`];
+  const r = runs.find(s => s.role.startsWith("review"));
+  if (r) return ["review", `revue en cours depuis ${dur(r.started_at)}`];
+  if (pr.draft) return ["building", "brouillon"];
+  // His verdict: approved, it waits on the merge; his changes or question newer than the last Guildery review send it back
+  // to construction (« fixes »: prBlock's governor); « hold » stays « Pour toi ».
+  const rev = pr.review, v = liveVerdict(pr);
+  if (v && v.verdict === "approve") return ["mergeq", `approuvée le ${dayhm(v.at)} : attend ci-fast vert puis le merge`];
+  if (v && (v.verdict === "changes" || v.verdict === "question") && (!rev || t(v.at) > t(rev.at))) return ["fixes", `tes retours du ${dayhm(v.at)}`];
+  if (!rev) return ["review", "jamais revue par la Guildery"];
+  if (pr.last_commit && t(pr.last_commit) > t(rev.at)) return ["review", `commits poussés ${ago(pr.last_commit)}, pas encore revus`];
+  if (rev.base_blocked) return ["fixes", `bloquée par la base, ${rev.base_wait ? "attend " + rev.base_wait : "attend un correctif"}`];
+  if (rev.needs_fixes) return ["fixes", `revue du ${dayhm(rev.at)} : corrections demandées`];
+  // A PR that changes a screen (bin/console's demo_due) enters « Pour toi » with its media, under the PR or one of its issues.
+  if (pr.demo_due && !prKeys(pr).some(n => prMedia(n).length)) {
+    const d = sessionsOn(prKeys(pr), S.running, pr).find(s => /^demo-/.test(s.role || ""));
+    return ["review", d ? `démo en cours depuis ${dur(d.started_at)}` : "revue OK, démo à faire"];
+  }
+  return ["ready", `revue OK ${ago(rev.at)}`];
+}
+function relAsks(rel) {
+  const nums = new Set([...rel.prs.flatMap(p => [p.number, ...(p.issues || [])]), ...rel.issues.map(i => i.number)].map(String));
+  return (S.asks.open || []).filter(a => {
+    if (a.raw.includes(rel.version)) return true;
+    return [...a.raw.matchAll(/#(\d{3,5})/g)].some(m => nums.has(m[1]));
+  });
+}
+function counts() {
+  const rels = S.releases || [];
+  let ready = 0;
+  rels.forEach(r => { if (isLot(r)) ready += lotForYou(r);   // a lot's PRs are bin/auto-merge's, its merge is his
+    else r.prs.forEach(p => { if (prStage(p)[0] === "ready" && !liveVerdict(p)) ready++; }); });
+  const asks = (S.asks.open || []).filter(a => !a.reply).length;
+  const self = (S.improvements || []).filter(i => i.who === "director").length;   // waiting on him: a Go, a commit
+  const chat = (S.threads || []).filter(m => m.who === "guildery" && subjectOf(m.thread) === "dept-governor" && t(m.at) > t(lastSeenChat())).length;
+  return {releases: ready, decisions: asks, self, chat};
+}
+function lastSeenChat() {
+  try { let v = localStorage.getItem("chatSeen"); if (!v) { v = new Date().toISOString(); localStorage.setItem("chatSeen", v); } return v; }
+  catch { return new Date().toISOString(); }
+}
+function markChatSeen() { try { localStorage.setItem("chatSeen", new Date().toISOString()); } catch {} }
+// « Vu » per conversation (dept-<id>*, the « N pour toi » of Départements): its `last` when it was last shown;
+// "*" holds the first visit, the mark of those never shown (as chatSeen). One browser's memory.
+function convSeen() {
+  try { const m = JSON.parse(localStorage.getItem("convSeen") || "{}"); if (!m["*"]) { m["*"] = new Date().toISOString(); localStorage.setItem("convSeen", JSON.stringify(m)); } return m; }
+  catch { return {"*": new Date().toISOString()}; }
+}
+function markConvSeen(id) {
+  const c = threadInfo(id), m = convSeen();
+  if (!c || m[id] === c.last) return;
+  m[id] = c.last;
+  try { localStorage.setItem("convSeen", JSON.stringify(m)); } catch {}
+}
+
+// ------------------------------------------------------------- header
+
+// One row: brand · tabs · a status summary that opens « État » (governor,
+// workers, cost, connection, quota, machine, budget) · the kill switch and
+// « Chantiers » as power switches. Narrower screens put the tabs on a second row;
+// on a phone the brand's menu stands for them and the switches are in « État »
+// only (one row, all of it sticky; a paused head and « Usine arrêtée » say what is off).
+let stateOpen = false;
+const ICON = {
+  pause: '<path d="M6 3.5v9M10 3.5v9"/>',
+  chev: '<path d="M4 6l4 4 4-4"/>',
+  refresh: '<path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.8h-2.8"/>',
+  chat: '<path d="M3 3.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H8.2L5 14v-2.5H3a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z"/>',
+  alarm: '<circle cx="8" cy="9" r="4.6"/><path d="M8 6.8V9l1.5 1.1M2.6 4.3l2.1-1.8M13.4 4.3l-2.1-1.8"/>',
+  offline: '<path d="M2.5 2.5l11 11M6 9.2a3 3 0 0 1 2-.7M3.4 6.6A6.6 6.6 0 0 1 6 5.1M12.6 6.6a6.6 6.6 0 0 0-2.5-1.4M8 12h.01"/>',
+  // The header's tabs (NAV icon); Conversation has chat.
+  releases: '<path d="M2.5 2.5h5.3l5.7 5.7a1.2 1.2 0 0 1 0 1.7l-3.6 3.6a1.2 1.2 0 0 1-1.7 0L2.5 7.8z"/><circle cx="5.6" cy="5.6" r="1"/>',
+  factory: '<path d="M9.8 4.2a.7.7 0 0 0 0 .9l1.1 1.1a.7.7 0 0 0 .9 0l2.5-2.5a4 4 0 0 1-5.3 5.3l-4.6 4.6a1.4 1.4 0 0 1-2-2l4.6-4.6a4 4 0 0 1 5.3-5.3z"/>',
+  self: '<path d="M13.5 6.5A5.5 5.5 0 0 0 3.3 5M2.5 9.5A5.5 5.5 0 0 0 12.7 11M3 2.2v2.9h2.9M13 13.8v-2.9h-2.9"/>',
+  departments: '<circle cx="8" cy="4.6" r="1.6"/><path d="M4.8 13a3.2 3.2 0 0 1 6.4 0"/><circle cx="2.8" cy="7" r="1.2"/><circle cx="13.2" cy="7" r="1.2"/><path d="M1 12.8a2.3 2.3 0 0 1 2-2.4M15 12.8a2.3 2.3 0 0 0-2-2.4"/>',
+  settings: '<path d="M2.5 4.5h1.3M7.2 4.5h6.3M2.5 11.5h6.3M12.2 11.5h1.3"/><circle cx="5.5" cy="4.5" r="1.7"/><circle cx="10.5" cy="11.5" r="1.7"/>',
+};
+const ico = (n, cls = "") => `<svg class="ico ${cls}" viewBox="0 0 16 16" aria-hidden="true">${ICON[n]}</svg>`;
+const heat = pct => pct >= 90 ? "red" : pct >= 70 ? "hot" : "";
+const workers = () => (S.running || []).filter(s => s.worker).length;
+const BUDGET_KEYS = ["week", "five_hour"], BLV = {week: "Semaine", five_hour: "Fenêtre de 5 h"};
+const BMODES = {
+  week: [["burn", "🔥 Tout consommer", "Plus de rythme hebdo, arrêt à 99 %."],
+         ["normal", "Rythme normal", "Les règles de guildery.conf : 1/7 par jour, arrêt à 95 %."],
+         ["frugal", "🌙 Économe", "Plus de drive : la Guildery répond seulement. Plafond hebdo facultatif."]],
+  five_hour: [["burn", "🔥 Tout consommer", "Drive à chaque tick : on lance jusqu'à 90 % de la fenêtre. Le rythme hebdo reste, sauf si la semaine brûle aussi."],
+              ["normal", "Règles normales", "On lance jusqu'à 90 % de la fenêtre, à toute heure."],
+              ["frugal", "🌙 Garder la fenêtre", "Plus de lancement passé un plafond de la fenêtre, à toute heure (40 % par défaut)."]],
+};
+const budgetLevel = k => S.budget && S.budget[k] && S.budget[k].active ? S.budget[k] : null;
+const budgetTitle = (k, mode) => (BMODES[k].find(([m]) => m === mode) || [0, mode])[1];
+function quota() {
+  const q = S.quota || {}, w = q.week || {}, f = q.five_hour || {};
+  const a = (/(\d+(?:\.\d+)?)% allowed/.exec(q.pace || "") || [])[1];   // "15.4% allowed"
+  return {w, f, allowed: a == null ? null : Math.min(100, +a),
+    wTitle: (q.pace || "") + (w.resets_at ? " · remise à zéro " + dayhm(w.resets_at) : ""),
+    fTitle: f.resets_at ? "fenêtre de 5 h, remise à zéro " + hm(f.resets_at) : ""};
+}
+function gov() {
+  const g = S.governor;
+  if (g.running) return {cls: "busy", pulse: true, long: "Gouverneur au travail", short: "Gouv. au travail"};
+  if (g.inbox) return {cls: "wait", long: `${g.inbox} message${g.inbox > 1 ? "s" : ""} en attente`, short: `${g.inbox} en attente`};
+  return {cls: "idle", long: "Gouverneur au repos", short: "Gouv. au repos", wake: true};
+}
+const meter = (label, pct, title, mark) => `<span class="meter" title="${esc(title)}"><span class="ml">${label}</span>
+  <span class="track"><span class="fill ${heat(pct)}" style="width:${Math.min(100, pct || 0)}%"></span>${mark != null ? `<span class="mark" style="left:${mark}%"></span>` : ""}</span>
+  <span class="mv">${pct == null ? "?" : Math.round(pct) + " %"}</span></span>`;
+const ring = (label, pct, title, {mark, text, sub, cls} = {}) => `<span class="ring ${cls ?? heat(pct)}" title="${esc(title)}"><svg viewBox="0 0 20 20" aria-hidden="true">
+    <circle class="bg" cx="10" cy="10" r="7.5"/><circle class="fg" cx="10" cy="10" r="7.5" pathLength="100" stroke-dasharray="${Math.max(.01, Math.min(100, pct || 0))} 100"/>
+    ${mark != null ? `<circle class="mk" cx="10" cy="10" r="7.5" pathLength="100" stroke-dasharray="1.5 100" stroke-dashoffset="${-(mark - .75)}"/>` : ""}</svg>
+  <span class="rv"><b>${text != null ? esc(text) : pct == null ? "?" : Math.round(pct) + " %"}</b>${sub ? `<i>${esc(sub)}</i>` : ""}</span><small>${label}</small></span>`;
+
+function renderBar() {
+  const {w, f, allowed, wTitle, fTitle} = quota(), g = gov(), paused = S.paused.on, hb = hostBad();
+  const head = paused ? {cls: "bad", icon: ico("pause"), long: "En pause", short: "En pause"}
+    : !live ? {cls: "stale", icon: ico("offline"), long: "Hors ligne", short: "Hors ligne"}
+    : {cls: g.cls, icon: `<span class="dot ${g.pulse ? "live" : ""} ${hb.length ? "warn" : ""}"></span>`, long: g.long, short: g.short};
+  const hdr = document.querySelector("header"), c = counts(), at = navParent(tab), dec = navBadge(navParent("decisions").n, c);
+  hdr.classList.toggle("paused", paused);
+  // The instance's name and tagline (guildery.conf § Instance; without instance.conf: Guildery, none).
+  const brand = S.instance_name || "Guildery", tagline = S.instance_tagline || "", title = `${brand}${tagline ? " · " + tagline : ""} · console`;
+  if (document.title !== title) document.title = title;
+  // The brand carries the decisions waiting on him: seen from every view, the phone's included.
+  morph(document.getElementById("bar"), `<span class="brandwrap" onfocusout="navBlur(event)">
+      <button class="brand" aria-expanded="${navOpen}" ${navOpen ? 'aria-controls="navmenu"' : ""} aria-label="Menu de navigation" onclick="navToggle()"
+        onkeydown="if(event.key==='ArrowDown'){event.preventDefault();navToggle(true)}"
+        title="Toute la navigation${dec.title ? " · " + esc(dec.title) : ""}"><img src="/departments/governor.png" alt="" onerror="this.remove()"><span class="bn">${esc(brand)}${tagline ? `<small>${esc(tagline)}</small>` : ""}</span>${dec.html}${ico("chev", "chev")}</button>
+      ${navOpen ? navMenu(c, at) : ""}</span>
+    <span class="cluster">
+      ${consoleStale() ? `<button class="bnew" onclick="reloadConsole()" title="La console a changé sur le serveur (${esc(S.console_rev)}, chargée : ${esc(pageRev.rev)}) : recharger la page"><span class="hide-m">Nouvelle version · </span>Recharger</button>` : ""}
+      <button class="summary" aria-expanded="${stateOpen}" onclick="stateOpen=!stateOpen;render()" title="État, quota, machine et consigne de budget${hb.length ? " · machine : " + esc(hb.map(m => m.short).join(", ")) : ""}${S.remote && S.remote.on ? " · accès distant ouvert" : ""}${S.build_off.on ? " · usine à l'arrêt" : ""}">
+        <span class="head ${head.cls}">${head.icon}<span class="hide-m">${head.long}</span><span class="show-m">${head.short}</span></span>
+        <span class="sep"></span>
+        <span class="rings">${ring("semaine", w.utilization, wTitle, {mark: allowed, sub: left(w.resets_at)})}${ring("5 h", f.utilization, fTitle, {sub: left(f.resets_at)})}${ring("chantiers", S.max_workers ? workers() / S.max_workers * 100 : null, "chantiers en cours / plafond", {text: `${workers()}/${S.max_workers ?? "?"}`, cls: "occ"})}</span>
+        ${BUDGET_KEYS.map(k => { const l = budgetLevel(k); return l ? `<span class="bmode" title="${BLV[k]} : ${esc(budgetTitle(k, l.mode))} jusqu'à ${dayhm(l.until_local)}">${l.mode === "burn" ? "🔥" : "🌙"}${k === "five_hour" ? "<small>5h</small>" : ""}</span>` : ""; }).join("")}
+        ${S.remote && S.remote.on ? `<span class="bremote" title="Accès distant ouvert depuis ${dayhm(S.remote.since)}${left(S.remote.until) ? `, fermé dans ${left(S.remote.until)} sans usage` : ""} : Réglages › Accès distant">VPN ouvert</span>` : ""}
+        ${S.build_off.on ? `<span class="bstop" title="Usine à l'arrêt : aucun chantier ne démarre, les conversations continuent${S.build_off.text ? ` (${esc(S.build_off.text)})` : ""} : État › Chantiers">Usine arrêtée</span>` : ""}
+        ${ico("chev", "chev")}</button>
+      <button class="power" role="switch" aria-checked="${!paused}" onclick="togglePause()"
+        title="${paused ? "En pause : clique pour reprendre" : "En marche : clique pour mettre en pause (rien de nouveau ne démarre)"}"><span class="sw"></span>${paused ? "En pause" : "En marche"}</button>
+      <button class="power build" role="switch" aria-checked="${!S.build_off.on}" onclick="toggleBuild()"
+        title="${S.build_off.on ? "Usine à l'arrêt : clique pour relancer les chantiers" : "Chantiers en marche : clique pour arrêter l'usine (aucun chantier ne démarre, les conversations continuent)"}"><span class="sw"></span>Chantiers</button>
+    </span>`);
+  const tabs = document.getElementById("tabs");
+  morph(tabs, NAV.map(p => {
+    const on = p === at.p, b = navBadge(p, c);
+    return `<button class="${on ? "on" : ""}" ${on ? 'aria-current="page"' : ""} ${b.title ? `title="${esc(b.title)}"` : ""} onclick="go('${p.k}')">${ico(p.icon)}${p.l}${b.html}</button>`;
+  }).join(""));
+  hdr.classList.remove("tworow");   // one row while the tabs fit beside the summary
+  if (tabs.scrollWidth > tabs.clientWidth + 1) hdr.classList.add("tworow");
+  document.documentElement.style.setProperty("--hdrh", hdr.offsetHeight + "px");
+  stripKeep(tabs);
+}
+// Keep the current entry of a scrolled strip in view (the header's tabs, the departments' band).
+function stripKeep(strip) {
+  const on = strip && strip.querySelector(".on");
+  if (!on || strip.scrollWidth <= strip.clientWidth) return;
+  const l = on.offsetLeft - 16, r = on.offsetLeft + on.offsetWidth - strip.clientWidth + 40;
+  if (strip.scrollLeft > l) strip.scrollLeft = l; else if (strip.scrollLeft < r) strip.scrollLeft = r;
+}
+// The brand's menu: the whole tree in links, the current entry marked, the badges included. Closed by
+// a choice, Esc (the focus back on the brand), a click or the focus elsewhere; ↑ ↓ move in it.
+function navMenu(c, at) {
+  const link = (n, cls, on, icon = "") => `<a href="#${esc(n.k)}" class="${cls} ${on ? "on" : ""}" ${on ? 'aria-current="page"' : ""} onclick="event.preventDefault();navPick('${esc(n.k)}')">${icon}${esc(n.l)}${navBadge(n, c).html}</a>`;
+  return `<nav class="navmenu" id="navmenu" aria-label="Toute la navigation" onkeydown="navKey(event)">${NAV.map(p => { const kids = navKids(p);
+    return `<div class="nm-g ${p.compact ? "compact" : ""}">${link(p, "nm-p" + (p === at.p ? " in" : ""), !kids.length && p === at.p, ico(p.icon))}
+      ${kids.length ? `<ul>${kids.map(n => `<li>${link(n, "", !!at.n && at.n.k === n.k)}</li>`).join("")}</ul>` : ""}</div>`; }).join("")}</nav>`;
+}
+function navToggle(open = !navOpen) {
+  navOpen = open; render();
+  const m = document.getElementById("navmenu");
+  if (m) (m.querySelector("[aria-current]") || m.querySelector("a")).focus();
+}
+function navClose(back) {
+  if (!navOpen) return;
+  navOpen = false; render();
+  if (back) document.querySelector("header .brand").focus();
+}
+function navPick(k) { navOpen = false; go(k); document.querySelector("header .brand").focus(); }
+function navBlur(e) { if (navOpen && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) navClose(); }
+function navKey(e) {
+  const as = [...document.querySelectorAll("#navmenu a")], i = as.indexOf(document.activeElement);
+  const j = {ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: as.length - 1}[e.key];
+  if (j == null) return;
+  e.preventDefault(); as[(j + as.length) % as.length].focus();
+}
+// The machine's vital signs (bin/console host()): a bad one turns the summary's dot to warn.
+const hostBad = () => ((S.host || {}).measures || []).filter(m => m.level === "bad");
+const hostRows = () => { const h = S.host || {}, ms = h.measures || [];
+  return `${ms.map(m => `<div class="sp-row"><span>${esc(m.label)}</span><b class="${esc(m.level)}">${esc(m.value)}</b></div>`).join("")
+    || `<div class="sp-row"><span class="small muted">aucune mesure lisible</span></div>`}
+    <div class="sp-note">${h.at ? `lu ${dayhm(h.at)}` : "jamais lu"}</div>`; };
+// État › Quota, the curves: bin/observe's hourly samples (GET /api/quota/history,
+// 30 days), loaded when the panel opens, then once an hour while it stays open
+// (render runs every 30 s). Inline SVG, no library. A missing hour stays a gap.
+let qhist = null, qhistAt = 0, qhistRange = "week";
+const QH_RANGES = [["week", "semaine en cours"], ["7", "7 j"], ["30", "30 j"]];
+const QH_HOLD = 90;   // FIVE_HOUR_HOLD_PCT (guildery.conf): spawns hold above it
+const QH_HOUR = new Intl.DateTimeFormat("en-GB", {hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Paris"});
+function quotaHistLoad() {
+  if (Date.now() - qhistAt < 3600e3) return;
+  qhistAt = Date.now();
+  fetch("/api/quota/history?days=30").then(r => r.ok ? r.json() : null).then(j => { if (j) { qhist = j; render(); } }).catch(() => {});
+}
+// The allowance as bin/usage computes it, at the sample's hour of its own week:
+// (hours since the reset + 24) / 168. PACE_UNTIL and the budget instructions aside.
+const qhAllowed = s => isNaN(s.r) ? null : Math.min(100, ((s.t - s.r) / 3600e3 + 168 + 24) / 168 * 100);
+function quotaCharts() {
+  quotaHistLoad();
+  const pick = `<div class="sp-row"><span>Historique</span><b><span class="seg">${QH_RANGES.map(([k, l]) =>
+    `<button class="small ${qhistRange === k ? "sel" : ""}" onclick="qhistRange='${k}';render()">${l}</button>`).join("")}</span></b></div>`;
+  if (!qhist) return pick + `<div class="sp-note">chargement des relevés…</div>`;
+  const all = qhist.map(s => ({t: Date.parse(s.ts), r: Date.parse(s.week_resets), w: s.week, f: s.five_hour})).filter(s => !isNaN(s.t));
+  const now = Date.now(), weekReset = Date.parse((S.quota.week || {}).resets_at) || (all.length ? all[all.length - 1].r : NaN);
+  const [x0, x1] = qhistRange === "week" ? [weekReset - 168 * 3600e3, weekReset] : [now - qhistRange * 86400e3, now];
+  const pts = all.filter(s => qhistRange === "week" ? Math.abs(s.r - weekReset) <= 3600e3 : s.t >= x0 && s.t <= x1);
+  if (pts.length < 2) return pick + `<div class="sp-note">Pas encore assez de relevés${qhistRange === "week" ? " cette semaine" : ""}.</div>`;
+  const W = 400, PT = 8, PH = 60, H = PT + PH + 12, X = t => ((t - x0) / (x1 - x0) * W).toFixed(1), Y = v => (PT + (1 - Math.min(100, Math.max(0, v)) / 100) * PH).toFixed(1);
+  // A line breaks on a missing hour; the week's also on a reset (a vertical line where it fell).
+  const resets = [], gap = pts.map((s, i) => { const p = pts[i - 1]; return !p || Math.floor(s.t / 3600e3) - Math.floor(p.t / 3600e3) > 1; });
+  const reset = pts.map((s, i) => { const p = pts[i - 1], r = !!p && Math.abs(s.r - p.r) > 3600e3;
+    if (r) resets.push(Math.min(s.t, Math.max(p.t, p.r)));
+    return r; });
+  const line = (v, week) => { let d = "", on = false;
+    pts.forEach((s, i) => { const y = v(s);
+      if (y == null) { on = false; return; }
+      const cont = on && !gap[i] && !(week && reset[i]);
+      d += cont ? `L${X(s.t)},${Y(y)}` : `M${X(s.t)},${Y(y)}l0,0`; on = true; });
+    return d; };
+  const days = [];   // Paris midnights
+  for (let t = Math.ceil(x0 / 3600e3) * 3600e3; t <= x1; t += 3600e3) if (QH_HOUR.format(t) === "00") { days.push(t); t += 22 * 3600e3; }
+  const wday = t => new Date(t).toLocaleDateString("fr-FR", {weekday: "short", timeZone: "Europe/Paris"});
+  const dayLabel = t => qhistRange !== "30" ? wday(t) : wday(t) === "lun." ? new Date(t).toLocaleDateString("fr-FR", {day: "numeric", month: "numeric", timeZone: "Europe/Paris"}) : "";
+  const when = t => new Date(t).toLocaleString("fr-FR", {weekday: "short", ...(qhistRange === "week" ? {} : {day: "numeric"}), hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris"});
+  const bw = budgetLevel("week"), paced = /paced over/.test(S.quota.pace || "");
+  const caveat = bw || paced ? ` (permis au rythme normal${bw ? ` : consigne « ${budgetTitle("week", bw.mode)} » en cours` : ""}${paced ? ", hors PACE_UNTIL" : ""})` : "";
+  const tip = s => { const a = qhAllowed(s), r = v => v == null ? "?" : Math.round(v);
+    return `${when(s.t)} · semaine ${r(s.w)} % / permis ${r(a)} % · 5 h ${r(s.f)} %${caveat}`; };
+  const hw = Math.max(.5, 3600e3 / (x1 - x0) * W);
+  const chart = (series, ref, refLabel, cuts = []) => `<svg class="qh" viewBox="0 0 ${W} ${H}" role="img">
+    ${days.map(t => `<line class="day" x1="${X(t)}" x2="${X(t)}" y1="${PT}" y2="${PT + PH}"/>${dayLabel(t) ? `<text x="${(+X(t) + 2).toFixed(1)}" y="${H - 2}">${dayLabel(t)}</text>` : ""}`).join("")}
+    <line class="ax" x1="0" x2="${W}" y1="${PT + PH}" y2="${PT + PH}"/>
+    ${pts.map(s => `<rect class="hv" x="${(+X(s.t) - hw / 2).toFixed(1)}" y="${PT}" width="${hw.toFixed(1)}" height="${PH}"><title>${esc(tip(s))}</title></rect>`).join("")}
+    ${ref != null && !isNaN(ref) ? `<line class="cap" x1="0" x2="${W}" y1="${Y(ref)}" y2="${Y(ref)}"/><text class="cap" x="${W}" y="${+Y(ref) - 2}" text-anchor="end">${esc(refLabel)}</text>` : ""}
+    ${cuts.map(t => `<line class="rst" x1="${X(t)}" x2="${X(t)}" y1="${PT}" y2="${PT + PH}"/>`).join("")}
+    ${series}</svg>`;
+  const cap = +S.weekly_hard_pct;
+  return pick + `<div class="qhl">Semaine <span>— utilisé · ┄ permis${cap ? ` · <i class="k-cap">┄ plafond ${cap} %</i>` : ""}${resets.length ? ` · <i class="k-rst">│ remise à zéro</i>` : ""}</span></div>
+    ${chart(`<path class="allow" d="${line(qhAllowed, true)}"/><path class="used" d="${line(s => s.w, true)}"/>`, cap || null, `plafond ${cap} %`, resets)}
+    <div class="qhl">Fenêtre de 5 h <span>— utilisé · <i class="k-cap">┄ seuil ${QH_HOLD} %</i></span></div>
+    ${chart(`<path class="used" d="${line(s => s.f)}"/>`, QH_HOLD, `seuil ${QH_HOLD} %`)}`;
+}
+// Réglages › Machine and › Usage (proposal 2026-10-04-d50): read on the tab only, never in /api/state.
+// Loaded when the tab opens (not drawn for over a minute: render runs every 30 s), then once an hour.
+const histAt = {}, histSeen = {};
+function histLoad(k, url, set) {
+  const n = Date.now(), due = n - (histSeen[k] || 0) > 60e3 || n - (histAt[k] || 0) >= 3600e3;
+  histSeen[k] = n;
+  if (!due) return;
+  histAt[k] = n;
+  fetch(url).then(r => r.ok ? r.json() : null).then(j => { if (j) { set(j); render(); } }).catch(() => {});
+}
+const paris = (t, o) => new Date(t).toLocaleDateString("fr-FR", {...o, timeZone: "Europe/Paris"});
+const axisDay = (t, short) => short ? paris(t, {weekday: "short"}) : paris(t, {weekday: "short"}) === "lun." ? paris(t, {day: "numeric", month: "numeric"}) : "";
+// One hourly curve on [x0, x1], drawn like the quota curves: a gap for an hour without a sample, the
+// thresholds dashed (refs: [value, class, label]), the chantiers running as bars behind it (0 to wmax).
+function hourChart(pts, val, ymax, refs, x0, x1, wmax, tip) {
+  const W = 400, PT = 8, PH = 60, H = PT + PH + 12, X = t => ((t - x0) / (x1 - x0) * W).toFixed(1), hr = t => Math.floor(t / 3600e3);
+  const Y = v => (PT + (1 - Math.min(ymax, Math.max(0, v)) / ymax) * PH).toFixed(1), hw = Math.max(.5, 3600e3 / (x1 - x0) * W);
+  let d = "", prev = null;
+  for (const s of pts) { const v = val(s);
+    if (v == null) { prev = null; continue; }
+    d += prev && hr(s.t) - hr(prev.t) <= 1 ? `L${X(s.t)},${Y(v)}` : `M${X(s.t)},${Y(v)}l0,0`; prev = s; }
+  const days = [], short = x1 - x0 <= 8 * 86400e3;   // Paris midnights
+  for (let t = Math.ceil(x0 / 3600e3) * 3600e3; t <= x1; t += 3600e3) if (QH_HOUR.format(t) === "00") { days.push(t); t += 22 * 3600e3; }
+  return `<svg class="qh" viewBox="0 0 ${W} ${H}" role="img">
+    ${days.map(t => `<line class="day" x1="${X(t)}" x2="${X(t)}" y1="${PT}" y2="${PT + PH}"/>${axisDay(t, short) ? `<text x="${(+X(t) + 2).toFixed(1)}" y="${H - 2}">${axisDay(t, short)}</text>` : ""}`).join("")}
+    ${pts.filter(s => s.workers > 0).map(s => { const h = Math.min(1, s.workers / wmax) * PH;
+      return `<rect class="wk" x="${(+X(s.t) - hw / 2).toFixed(1)}" y="${(PT + PH - h).toFixed(1)}" width="${hw.toFixed(1)}" height="${h.toFixed(1)}"/>`; }).join("")}
+    <line class="ax" x1="0" x2="${W}" y1="${PT + PH}" y2="${PT + PH}"/>
+    ${refs.filter(([v]) => v != null).map(([v, cls, l]) => `<line class="${cls}" x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}"/><text class="${cls}" ${cls === "warnl" ? `x="2" text-anchor="start"` : `x="${W}" text-anchor="end"`} y="${+Y(v) - 2}">${esc(l)}</text>`).join("")}
+    ${pts.map(s => `<rect class="hv" x="${(+X(s.t) - hw / 2).toFixed(1)}" y="${PT}" width="${hw.toFixed(1)}" height="${PH}"><title>${esc(tip(s))}</title></rect>`).join("")}
+    <path class="used" d="${d}"/></svg>`;
+}
+// Réglages › Machine: bin/observe's hourly host.sample (GET /api/host/history, 30 days), one curve per measure.
+let hhist = null, hhistRange = 7;
+const HOST_CHARTS = [   // [host.sample key, title, unit, HOST_LIMITS key]
+  ["cpu_wait_pct", "CPU en attente", " %", "cpu"], ["load", "Charge", "", null], ["mem_avail_pct", "RAM disponible", " %", "mem"],
+  ["swap_pct", "Swap utilisé", " %", "swap"], ["disk_root_pct", "Disque /", " %", "disk"], ["disk_home_pct", "Disque Guildery", " %", "disk"],
+  ["temp_cpu", "Température CPU", " °C", "temp_cpu"], ["temp_nvme", "Température NVMe", " °C", "temp_nvme"],
+  ["temp_gpu", "Température GPU", " °C", "temp_gpu"], ["gpu_util_pct", "GPU utilisé", " %", null]];
+function machineCharts() {
+  histLoad("host", "/api/host/history?days=30", j => { hhist = j; });
+  const pick = `<div class="sp-row"><span>Historique horaire</span><b><span class="seg">${[7, 30].map(d =>
+    `<button class="small ${hhistRange === d ? "sel" : ""}" onclick="hhistRange=${d};render()">${d} j</button>`).join("")}</span></b></div>`;
+  if (!hhist) return pick + `<div class="sp-note">chargement des relevés…</div>`;
+  const x1 = Date.now(), x0 = x1 - hhistRange * 86400e3, all = hhist.samples || [];
+  const pts = all.map(s => ({...s, t: Date.parse(s.ts)})).filter(s => s.t >= x0 && s.t <= x1);
+  if (pts.length < 2) return pick + `<div class="sp-note">Pas encore assez de relevés : bin/observe en prend un par heure${all.length ? `, le premier ${dayhm(all[0].ts)}` : ""}.</div>`;
+  const wmax = Math.max(1, +S.max_workers || 0, ...pts.map(s => s.workers || 0)), num = v => String(v).replace(".", ",");
+  const when = t => new Date(t).toLocaleString("fr-FR", {weekday: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris"});
+  return pick + HOST_CHARTS.map(([k, title, unit, lim]) => {
+    const has = pts.filter(s => s[k] != null);
+    if (!has.length) return "";
+    const [warn, bad] = (hhist.limits || {})[lim] || [], cores = Math.max(0, ...has.map(s => s.cores || 0));
+    const ymax = k === "load" ? Math.max(cores, ...has.map(s => s.load)) * 1.1 : 100;
+    const refs = k === "load" ? [[cores || null, "lim", `${cores} cœurs`]] : [[warn, "warnl", `${num(warn)}${unit}`], [bad, "cap", `${num(bad)}${unit}`]];
+    const tip = s => `${when(s.t)} · ${s[k] == null ? "?" : num(s[k]) + unit} · ${s.workers ?? "?"} chantier${s.workers > 1 ? "s" : ""}`;
+    return `<div class="qhl">${esc(title)} <span>— ${num(has[has.length - 1][k])}${unit} au dernier relevé${warn != null || bad != null ? ` · <i class="k-cap">┄ seuils</i>` : ""} · ▮ chantiers (0 à ${wmax})</span></div>
+      ${hourChart(pts, s => s[k], ymax, refs, x0, x1, wmax, tip)}`;
+  }).join("") + `<div class="sp-note">Un relevé par heure (bin/observe, au battement) ; un trou : pas de relevé cette heure-là (Guildery en pause, machine éteinte). Seuils : HOST_LIMITS, bin/lib/host.py.</div>`;
+}
+// Réglages › Usage: the ended sessions (GET /api/usage/history?days=N), per day and per model, effort, poste, role.
+let uhist = {}, uhistDays = 30;
+const secs = s => { if (s == null) return ""; if (s < 90) return `${s} s`; const m = Math.round(s / 60);
+  return m < 90 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`; };
+const USAGE_TABLES = [["by_model", "Modèle", "par famille : claude-opus-5-5 et opus confondus"],
+  ["by_effort", "Effort", "« défaut omp » : aucun effort passé à la session, celui d'omp par défaut"],
+  ["by_purpose", "Poste", "bin/lib/usage_split.py"], ["by_role", "Rôle", "le rôle avant son premier tiret : build, review, dept, governor…"]];
+function usageStats() {
+  const days = uhistDays, u = uhist[days];
+  histLoad("usage-" + days, `/api/usage/history?days=${days}`, j => { uhist[days] = j; });
+  const pick = `<div class="sp-row"><span>Période</span><b><span class="seg">${[7, 30].map(d =>
+    `<button class="small ${days === d ? "sel" : ""}" onclick="uhistDays=${d};render()">${d} j</button>`).join("")}</span></b></div>`;
+  if (!u) return pick + `<div class="sp-note">lecture des sessions…</div>`;
+  const s = u.sessions, n = u.by_day.length, W = 400, PT = 8, PH = 60, H = PT + PH + 12, bw = W / n;
+  const ymax = Math.max(1, ...u.by_day.map(d => d.cost_usd)), noon = d => Date.parse(d + "T12:00:00");
+  const bars = `<svg class="qh" viewBox="0 0 ${W} ${H}" role="img">${u.by_day.map((d, i) => { const h = d.cost_usd / ymax * PH, lb = axisDay(noon(d.day), n <= 8);
+      return `<rect class="bar" x="${(i * bw + bw * .1).toFixed(1)}" y="${(PT + PH - h).toFixed(1)}" width="${(bw * .8).toFixed(1)}" height="${Math.max(h, 0).toFixed(1)}"><title>${esc(`${paris(noon(d.day), {weekday: "short", day: "numeric", month: "numeric"})} · ${d.n} sessions · ${usd(d.cost_usd) || "$0"} · durée médiane ${secs(d.dur_median_s) || "?"}, moyenne ${secs(d.dur_mean_s) || "?"}`)}</title></rect>`
+        + (lb ? `<text x="${(i * bw + 1).toFixed(1)}" y="${H - 2}">${lb}</text>` : ""); }).join("")}
+    <line class="ax" x1="0" x2="${W}" y1="${PT + PH}" y2="${PT + PH}"/><text x="0" y="${PT - 1}">${usd(ymax)}</text></svg>`;
+  const table = ([k, title, note]) => `<h3 class="small" style="margin:1rem 0 .3rem">${title} <span class="muted">· ${esc(note)}</span></h3>
+    <table class="list"><tr><th>${title}</th><th class="right">Sessions</th><th class="right">Coût total</th><th class="right">Coût moyen</th><th class="right">Durée médiane</th></tr>
+    ${u[k].map(r => `<tr><td>${esc(r.key)}</td><td class="right">${r.n}</td><td class="right">${usd(r.cost_usd) || "$0"}</td><td class="right">${usd(r.cost_mean_usd)}</td><td class="right">${secs(r.dur_median_s)}</td></tr>`).join("")
+      || `<tr><td colspan="5" class="muted">aucune session</td></tr>`}</table>`;
+  return pick + `<div class="sp-row"><span>Depuis le ${paris(noon(u.since), {day: "numeric", month: "long"})}</span><b>${s.n} sessions · ${usd(s.cost_usd) || "$0"} · durée médiane ${secs(s.dur_median_s) || "?"}, moyenne ${secs(s.dur_mean_s) || "?"}</b></div>
+    <div class="qhl">Coût par jour <span>— survole une barre : sessions, durées</span></div>${bars}
+    ${USAGE_TABLES.map(table).join("")}
+    <div class="sp-note">Les $ sont l'équivalent API que rapporte chaque session, pas le % de quota : le quota, ce sont les courbes au-dessus. Sessions terminées (runtime/sessions), comptées au jour de leur fin.</div>`;
+}
+function statePanel() {
+  if (!stateOpen) { if (tab !== "settings/usage") qhistAt = 0; return ""; }   // reopened: the curves reload (Réglages › Usage draws them too)
+  const {w, f, allowed, wTitle, fTitle} = quota(), g = gov(), paused = S.paused.on;
+  return `<div class="statepanel panel" role="dialog" aria-label="État de la Guildery">
+    <div class="sp-h">État</div>
+    <div class="sp-row"><span>Guildery</span><b><button class="power" role="switch" aria-checked="${!paused}" aria-label="Guildery en marche" onclick="togglePause()"
+      title="${paused ? "En pause : clique pour reprendre" : "En marche : clique pour mettre en pause (rien de nouveau ne démarre)"}"><span class="sw"></span></button></b></div>
+    <div class="sp-row"><span>Gouverneur</span><b class="${g.cls}">${g.pulse ? `<span class="dot live"></span>` : ""}${g.long}
+      ${g.wake ? `<button class="small" title="Réveiller le gouverneur maintenant : il fait un tour de drive" onclick="wakeGov()">${ico("alarm")} Réveiller</button>` : ""}</b></div>
+    <div class="sp-row"><span>Chantiers</span><b>${workers()}/${esc(S.max_workers)}
+      <button class="small" title="chantiers en cours ; leur nombre, le modèle, l'effort et le budget des builders : Réglages › Chantiers" onclick="stateOpen=false;go('settings/factory')">régler</button>
+      <button class="power build" role="switch" aria-checked="${!S.build_off.on}" aria-label="Chantiers en marche" onclick="toggleBuild()"
+        title="${S.build_off.on ? "Usine à l'arrêt : clique pour relancer les chantiers" : "Chantiers en marche : clique pour arrêter l'usine (aucun chantier ne démarre, les conversations continuent)"}"><span class="sw"></span></button></b></div>
+    <div class="sp-row"><span>Coût aujourd'hui</span><b>${usd(S.cost_today)}</b></div>
+    <div class="sp-row"><span>Connexion</span><b class="${live ? "" : "stale"}">${live ? "en direct" : "hors ligne"} · ${hm(S.now)}</b></div>
+    <div class="sp-h">Quota</div>
+    <div class="meters">${meter("semaine", w.utilization, wTitle, allowed)}${meter("5 h", f.utilization, fTitle)}</div>
+    <div class="sp-note">${allowed != null ? `Permis à ce stade de la semaine : ${allowed} % (repère sur la jauge). ` : ""}${w.resets_at ? `Semaine remise à zéro ${dayhm(w.resets_at)}${left(w.resets_at) ? ` (dans ${left(w.resets_at)})` : ""}. ` : ""}${f.resets_at ? `Fenêtre de 5 h remise à zéro ${dayhm(f.resets_at)}${left(f.resets_at) ? ` (dans ${left(f.resets_at)})` : ""}.` : w.resets_at ? "Fenêtre de 5 h pas encore entamée." : ""}</div>
+    <div class="sp-row"><span class="small muted">${S.quota && S.quota.fetched_at ? `lu ${dayhm(S.quota.fetched_at * 1000)}` : "jamais lu"}</span><b>
+      <button class="small" title="Relire le quota maintenant, sans attendre le cache (changement de compte, fenêtre remise à zéro)" ${busy.quota ? "disabled" : ""} onclick="send('quota','/api/quota/refresh',{})">${ico("refresh")} ${busy.quota ? "Lecture…" : "Actualiser"}</button></b></div>
+    ${quotaCharts()}
+    <div class="sp-h">Machine</div>
+    ${hostRows()}
+    ${S.remote ? `<div class="sp-row"><span>Accès distant</span><b class="${S.remote.on ? "warn" : "ok"}">${S.remote.on ? "ouvert" : "fermé"}
+      <button class="small" title="Appareils autorisés, ouverture et fermeture : Réglages › Accès distant" onclick="stateOpen=false;go('settings/remote')">régler</button></b></div>` : ""}
+    <div class="sp-h">Consigne de budget</div>
+    ${BUDGET_KEYS.map(k => { const l = budgetLevel(k);
+      return `<div class="sp-row"><span>${BLV[k]}</span><b>${l ? `${esc(budgetTitle(k, l.mode))} jusqu'à ${dayhm(l.until_local)}` : "normal"}</b></div>`; }).join("")}
+    <div class="sp-row"><span></span><b><button class="small" title="Réglages › Budget" onclick="stateOpen=false;go('settings/budget')">Régler…</button></b></div>
+  </div>`;
+}
+// Accès distant, in Réglages › Accès distant (class Remote in bin/console): opened by « Ouvrir » (desktop, on the LAN) or on Discord
+// (`REMOTE ON`), closed by « Couper », by Discord (`REMOTE OFF`) or after idle_min without a remote request.
+// « Ouvrir », « Autoriser… » and « Retirer » are LAN-only (the console refuses them to a remote client):
+// hidden when the page is served to one (S.client.remote, from the connection's address).
+const REMOTE_ACTIVE_MIN = 5;   // a device is « actif » with a request in the last 5 min
+const REMOTE_WHY = {closed: "accès fermé", unknown: "adresse inconnue"};
+function remoteRows() {
+  const r = S.remote;
+  if (!r) return "";
+  const lan = S.client && S.client.remote === false, off = busy.remote ? "disabled" : "";
+  const active = d => d.last && Date.now() - new Date(d.last) < REMOTE_ACTIVE_MIN * 60000;
+  return `<div class="sp-row"><span>VPN</span><b class="${r.on ? "warn" : "ok"}">${r.on ? `Ouvert depuis ${dayhm(r.since)}` : "Fermé"}
+      ${r.on ? `<button class="small" title="Fermer l'accès distant maintenant ; « Ouvrir » (desktop) ou Discord (REMOTE ON) le rouvre" ${off} onclick="closeRemote()">Couper</button>`
+        : lan && r.devices.length ? `<button class="small" title="Ouvrir l'accès distant aux appareils autorisés ; fermé après ${r.idle_min} min sans usage" ${off} onclick="openRemote()">Ouvrir</button>` : ""}</b></div>
+    ${r.on ? `<div class="sp-row"><span>Fermeture</span><b>${left(r.until) ? `dans ${left(r.until)} sans usage` : "imminente"}</b></div>` : ""}
+    ${r.devices.map(d => `<div class="sp-row"><span>${esc(d.name)} <span class="small muted">${esc(d.ip)}</span></span><b class="${active(d) ? "ok" : ""}">${active(d) ? "actif · " : ""}${d.last ? ago(d.last) : "jamais vu"}
+      ${lan && d.source === "console" ? `<button class="small" title="Retirer cet appareil des appareils autorisés" ${off} onclick="revokeRemote('${esc(d.ip)}')">Retirer</button>` : ""}</b></div>`).join("")
+      || `<div class="sp-row"><span class="small muted">aucun appareil autorisé : l'accès distant est fermé à tous${lan && r.unknown.length ? " (autorise une adresse refusée ci-dessous)" : ""}</span></div>`}
+    ${r.recent.length ? `<div class="sp-note">Refus récents : ${r.recent.slice(0, 5).map(x => `${esc(x.device || x.ip)} ${dayhm(x.at)} (${REMOTE_WHY[x.reason] || esc(x.reason)})`).join(" · ")}</div>` : ""}
+    ${r.unknown.length ? `<div class="sp-note">Adresses inconnues refusées</div>${r.unknown.map(x => `<div class="sp-row"><span>${esc(x.ip)} <span class="small muted">× ${x.count} · ${dayhm(x.last)}</span></span><b>
+      ${lan ? `<button class="small" title="Autoriser cet appareil (un nom te sera demandé) ; il entre tant que l'accès est ouvert" ${off} onclick="authoriseRemote('${esc(x.ip)}')">Autoriser…</button>` : ""}</b></div>`).join("")}` : ""}
+    <div class="sp-note">Ouverture depuis la console du desktop (LAN) ou Discord (REMOTE ON), fermeture après ${r.idle_min} min sans usage.</div>`;
+}
+function closeRemote() {
+  if (!confirm("Couper l'accès distant ? « Ouvrir » (desktop) ou Discord (REMOTE ON) le rouvre.")) return;
+  send("remote", "/api/remote/close", {});
+}
+function openRemote() {
+  if (!confirm(`Ouvrir l'accès distant aux appareils autorisés ? Il se ferme après ${S.remote.idle_min} min sans usage.`)) return;
+  send("remote", "/api/remote/open", {});
+}
+function authoriseRemote(ip) {
+  const name = prompt(`Autoriser ${ip} : nom de l'appareil (ex. téléphone)`);
+  if (name == null || !name.trim()) return;
+  send("remote", "/api/remote/device", {ip, name: name.trim()});
+}
+function revokeRemote(ip) {
+  const d = S.remote.devices.find(x => x.ip === ip);
+  if (!confirm(`Retirer ${d ? d.name + " " : ""}(${ip}) des appareils autorisés ?`)) return;
+  send("remote", "/api/remote/device/remove", {ip});
+}
+// « État » closes like a menu: Escape or a click elsewhere.
+document.addEventListener("keydown", e => { if (e.key === "Escape" && stateOpen) { stateOpen = false; render(); } });
+document.addEventListener("click", e => { if (stateOpen && !e.target.closest(".statepanel,.summary")) { stateOpen = false; render(); } });
+window.addEventListener("resize", () => { if (S) renderBar(); });
+function wakeGov() {
+  if (S.paused.on) return alert("La Guildery est en pause : clique d'abord sur Reprendre.");
+  send("wake", "/api/wake", {});
+}
+function togglePause() {
+  const on = !S.paused.on;
+  if (on && !confirm("Mettre la Guildery en pause ? Rien de nouveau ne démarre (les sessions en cours continuent).")) return;
+  send("pause", "/api/pause", {on});
+}
+// Usine à l'arrêt (operating/NO_BUILD): no chantier starts (bin/guildery, bin/tick),
+// the conversations go on, so AIOps and AIR can repair the factory.
+function toggleBuild() {
+  const off = !S.build_off.on;
+  if (off && !confirm("Arrêter l'usine ? Aucun chantier ne démarre (les sessions en cours finissent) ; les conversations continuent.")) return;
+  send("build", "/api/build", {off});
+}
+// Discord off: the replies stay in the console (bin/notify, bin/tick). Writing
+// on Discord turns it back on.
+function toggleDiscord() { send("discord", "/api/discord", {off: !S.discord_off.on}); }
+// Notifications on this device (proposal 2026-10-04-d34): Web Push through /sw.js, the subscription
+// kept by bin/push. On iOS only the console added to the home screen gets them, and the permission is
+// asked on a click. PUSH.state: ios (not installed), unsupported, denied, on, off; msg: the last outcome.
+const PUSH = {state: null, msg: ""};
+const pushIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const pushApp = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+async function pushSub() {
+  const reg = await navigator.serviceWorker.getRegistration("/");
+  return reg ? reg.pushManager.getSubscription() : null;
+}
+async function pushCheck() {
+  let s = "off";
+  try {
+    if (pushIOS() && !pushApp()) s = "ios";
+    else if (!window.isSecureContext || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) s = "unsupported";
+    else if (Notification.permission === "denied") s = "denied";
+    else if (await pushSub()) s = "on";
+  } catch (e) { PUSH.msg = e.message; }
+  PUSH.state = s; render();
+}
+async function pushRun(what, fn) {
+  if (busy.push) return;
+  busy.push = true; PUSH.msg = ""; render();
+  try { PUSH.msg = await fn(); }
+  catch (e) { PUSH.msg = "Erreur : " + e.message; ux({k: "error", tab: uxTab(tab), path: "push/" + what, msg: e.message}); }
+  finally { busy.push = false; await pushCheck(); }
+}
+function pushOn() {
+  // The permission first, in the click itself (iOS refuses it after an await).
+  const asked = Notification.requestPermission();
+  pushRun("on", async () => {
+    if (await asked !== "granted") throw new Error("autorisation refusée (réglages de l'appareil › Notifications)");
+    const reg = await navigator.serviceWorker.register("/sw.js", {scope: "/"});
+    await navigator.serviceWorker.ready;
+    const r = await fetch("/api/push/key"), j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.key) throw new Error(j.error || r.statusText);
+    const key = Uint8Array.from(atob(j.key.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+    const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: key});
+    const res = await post("/api/push/subscribe", {subscription: sub.toJSON()});
+    return `Activées : ${res.devices} appareil${res.devices > 1 ? "s" : ""} abonné${res.devices > 1 ? "s" : ""}.`;
+  });
+}
+function pushOff() {
+  pushRun("off", async () => {
+    const sub = await pushSub();
+    if (sub) { await post("/api/push/unsubscribe", {endpoint: sub.endpoint}); await sub.unsubscribe(); }
+    return "Désactivées sur cet appareil.";
+  });
+}
+function pushTest() {
+  pushRun("test", async () => {
+    const j = await post("/api/push/test", {});
+    return !j.devices ? "Aucun appareil abonné." : `Essai envoyé à ${j.sent}/${j.devices} appareil${j.devices > 1 ? "s" : ""}`
+      + (j.failed ? ` · ${j.failed} en échec (runtime/logs/push.log)` : "") + (j.removed ? ` · ${j.removed} retiré${j.removed > 1 ? "s" : ""}` : "") + ".";
+  });
+}
+function pushRow() {
+  const s = PUSH.state, dis = busy.push ? "disabled" : "";
+  const label = {ios: "app à installer", unsupported: "indisponibles ici", denied: "refusées", on: "activées", off: "désactivées"}[s] || "…";
+  const btns = s === "on" ? `<button class="small" ${dis} onclick="pushTest()">Tester</button><button class="small" ${dis} onclick="pushOff()">Désactiver</button>`
+    : s === "off" ? `<button class="small" ${dis} onclick="pushOn()">Activer</button>` : "";
+  const note = s === "ios" ? "Ajoute la console à l'écran d'accueil (Partager › Sur l'écran d'accueil) pour recevoir les notifications."
+    : s === "denied" ? "Refusées pour ce site : à réautoriser dans les réglages de l'appareil ou du navigateur."
+    : s === "unsupported" ? "Ce navigateur ne reçoit pas de notifications push (HTTPS et service worker requis)." : "";
+  return `<div class="sp-row"><span>Notifications sur cet appareil</span><b>${label}${btns}</b></div>`
+    + [note, PUSH.msg].filter(Boolean).map(m => `<div class="sp-note">${esc(m)}</div>`).join("");
+}
+function go(k) { tab = k; location.hash = k; if (k === "chat") markChatSeen(); render(); window.scrollTo(0, 0); }
+
+// ------------------------------------------------------------- releases
+
+// His verdict on a PR, unless it is « changes » or « question » and the PR has
+// commits after it (proposal 2026-10-05-d8): then it is spent, and the card asks
+// for a verdict again. « approve » and « hold » stand until he changes them.
+function liveVerdict(pr) {
+  const v = S.verdicts[pr.number];
+  if (v && (v.verdict === "changes" || v.verdict === "question") && pr.last_commit && t(pr.last_commit) > t(v.at)) return null;
+  return v;
+}
+function verdictBox(pr, rel) {
+  const v = liveVerdict(pr), past = v ? null : S.verdicts[pr.number];
+  const key = "pr" + pr.number, sel = choice[key];
+  const labels = {approve: "Bon pour la release", changes: "Changements…", question: "Question…", hold: "En attente"};
+  if (v && !sel) {
+    return `<div class="sent ${v.handled ? "muted" : ""}">→ ${esc(labels[v.verdict] || v.verdict).replace("…", "")} · ${dayhm(v.at)} ${v.handled ? "(transmis au gouverneur)" : "(en attente du gouverneur)"}
+      <button class="small" onclick="choice['${key}']='approve';render()">changer</button></div>`;
+  }
+  const was = past ? `<div class="small muted">Ton verdict « ${esc(labels[past.verdict] || past.verdict).replace("…", "")} » du ${dayhm(past.at)} — la PR a bougé depuis (${dayhm(pr.last_commit)})</div>` : "";
+  const btn = (k) => `<button class="small v-${k} ${sel === k ? "sel" : ""}" onclick="choice['${key}']=${sel === k ? "null" : `'${k}'`};render()">${labels[k]}</button>`;
+  return `${was}<div class="acts verdicts">${["approve", "changes", "question", "hold"].map(btn).join("")}</div>
+    ${sel ? `<div class="form">
+      <textarea data-draft="${key}" placeholder="${sel === "approve" || sel === "hold" ? "Note (facultative)" : "Ta note (requise)"}"></textarea>
+      <div><button class="primary small" ${busy[key] ? "disabled" : ""} onclick="sendVerdict(${pr.number},'${esc(rel.version)}')">Envoyer</button>
+      <button class="small" onclick="choice['${key}']=null;render()">annuler</button></div></div>` : ""}`;
+}
+function sendVerdict(n, version) {
+  const key = "pr" + n;
+  send(key, "/api/pr", {pr: n, verdict: choice[key], note: drafts[key] || "", release: version},
+       () => { delete drafts[key]; choice[key] = null; });
+}
+// Every session running on a card, with its last step (the Usine tab reads
+// the same transcripts); the card's drawer has the whole thread. The chip is short
+// (proposal 2026-10-05-d3: « build · opus », the number is the card's); its title has
+// the full name, and a click copies the session id (the data-copy handler).
+const RUN_ROLE = {build: "build", demo: "démo", review: "revue"};
+const runRole = s => s.thread ? "réponse" : RUN_ROLE[String(s.role).split("-")[0]] || String(s.role).replace(/-\d+$/, "");
+const runModel = m => (String(m || "").match(/opus|sonnet|haiku/) || [String(m || "").split("/").pop()])[0];
+function liveRuns(keys, pr) {
+  const runs = sessionsOn(keys, S.running, pr);
+  return runs.length ? `<div class="runs">${runs.map(s => { const h = hostOf(s.id) || {}, l = h.last;
+    const tip = [`${s.role} · ${s.model}`, `session ${s.id}`, `depuis ${dur(s.started_at)}`, l ? `dernière étape : ${l.text}` : "", "clic : copier l'id de session"].filter(Boolean).join("\n");
+    return `<div class="run"><button type="button" class="chip ${h.quiet ? "bad" : "acc"}" data-copy="${esc(s.id)}" title="${esc(tip)}"><span class="dot ${h.busy ? "live" : ""}"></span>${esc(runRole(s))} · ${esc(runModel(s.model))}</button>
+      <span class="step">${l ? `${STEP[l.kind] || "·"} ${esc(l.text)}` : `démarre… ${dur(s.started_at)}`}</span></div>`; }).join("")}</div>` : "";
+}
+// Where it stands and who acts next: bin/console issue_state (his request in
+// its conversation, the governor's reply, its build-<n> session).
+const issueWhy = i => i.why ? `<div class="why">${esc(i.why)}${i.at ? ` · ${esc(ago(i.at))}` : ""}${i.reply ? `<q>${esc(i.reply)}</q>` : ""}</div>` : "";
+// A card folded to one line (proposal 2026-10-05-u2): #n, the title cut, its sub-stage (the why in its tooltip) with a
+// live dot while a session runs on it, his chip when it waits on him, red CI; a click opens its drawer, which has the rest.
+const FOLD_STAGE = {framing: "à cadrer", todo: "à construire", grilling: "au grill", queued: "en file", building: "builder", review: "revue",
+  fixes: "corrections", back: "tes retours", ready: "revue ok", mergeq: "approuvée", merged: "intégrée"};
+const FOLD_TONE = {review: "vio", fixes: "warn", back: "warn", mergeq: "ok"};
+const foldLine = (n, url, title, k, why, live, end) => `<a href="${esc(url)}" target="_blank">#${n}</a><span class="ft" title="${esc(title)}">${esc(title)}</span>
+  <span class="chip ${FOLD_TONE[k] || ""}" title="${esc(why || "")}">${live ? `<span class="dot live"></span>` : ""}${FOLD_STAGE[k]}</span>${end}`;
+// fold: the card's section key (pipeline), its one-line form; none, the whole card. Folded, its who chip stays when it waits
+// on him (the governor's reply) or when its build failed (bin/console issue_state).
+function issueCard(i, fold) {
+  const open = cardClick({id: "issue-" + i.number, to: "governor", title: "Issue #" + i.number});
+  if (fold) return `<div class="issue fold clickable ${i.who === "director" ? "mine" : ""}" ${open}>${foldLine(i.number, i.url, i.title, fold, i.why,
+    sessionsOn([i.number]).length, i.who === "director" || i.stage === "failed" ? whoChip(i.who) : "")}</div>`;
+  return `<div class="issue clickable ${i.who === "director" ? "mine" : ""}" ${open}><a href="${esc(i.url)}" target="_blank">#${i.number}</a> ${esc(i.title)} ${talk("issue-" + i.number, "governor", "Issue #" + i.number)} ${demoChip(i.number)}
+      ${(i.labels || []).slice(0, 2).map(l => `<span class="chip">${esc(l.name)}</span>`).join(" ")}${i.who ? whoChip(i.who) : ""}${gestChips(i)}${liveRuns([i.number])}${issueWhy(i)}</div>`;
+}
+// The board's gestures on an « À construire » card (proposal 2026-10-04-d48), each with an optional note, in the
+// card's conversation (issue-<n>): Go asks the governor to build (bin/build still refuses until the release's grill
+// passes), Recadrer asks Product, Capture QA, Maquette Design; Grill puts the card in its release's grill pool
+// (bin/console grill_pool), which the next series asked from the grill tab takes. A gesture is off while its request
+// waits for its department's turn, and between its sending and the state that carries it (askedGest).
+const GESTURES = {
+  go: {to: "governor", l: "Go", chip: "construction demandée", ph: "Note pour le gouverneur (facultative)",
+    text: (n, rel) => `Lance la construction de #${n} sur ${rel.branch} maintenant (bin/build), ou dis-moi ce qui bloque.`},
+  reframe: {to: "product", l: "Recadrer", chip: "recadrage demandé", ph: "Ce qu'il faut changer dans son périmètre ou son approche (facultatif)",
+    text: (n, rel) => `Recadre #${n} (release ${rel.version}) : revois son périmètre ou son approche, et dis-moi ici ce que tu changes.`},
+  grill: {l: "Grill", ph: "Ce que le grill doit creuser sur cette carte (facultatif)"},
+  capture: {to: "qa", l: "Capture", chip: "capture demandée", ph: "Ce qu'il faut montrer (facultatif)",
+    text: (n, rel) => `Reproduis le problème de #${n} sur ${rel.branch} et joins une capture d'écran ou une courte vidéo comme sa démo.`},
+  mockup: {to: "design", l: "Maquette", chip: "maquette demandée", ph: "Ce que la maquette doit trancher (facultatif)",
+    text: n => `Fais une maquette de la solution prévue pour #${n}, ici dans la conversation.`},
+};
+const askedGest = {};   // "<to>-<n>" → the message id of his last request
+function gestWaits(i, to) {
+  const r = (i.requests || {})[to], a = askedGest[to + "-" + i.number];
+  return (to === "governor" ? i.stage === "requested" : !!r && !r.handled) || !!a && a !== (r && r.id);
+}
+const inPool = (i, rel) => ((rel && rel.grill || {}).pool || []).find(p => p.number === i.number);
+// « au grill » while the card is in the pool; his last request otherwise (or since).
+function gestChips(i) {
+  const rel = findIssue(i.number)[1], p = inPool(i, rel);
+  const [to, r] = Object.entries(i.requests || {}).sort((a, b) => t(b[1].at) - t(a[1].at))[0] || [];
+  const g = r && (!p || t(r.at) > t(p.at)) && Object.values(GESTURES).find(x => x.to === to);
+  return (p ? `<span class="chip vio" title="${esc(p.note ? "Ta note : " + p.note : "dans le pool du grill de " + rel.version)}">au grill</span>` : "")
+    + (g ? `<span class="chip ${r.handled ? "" : "acc"}" title="${esc(`${dayhm(r.at)} · ${r.handled ? "prise par" : "en attente de"} ${nameOf(to)}`)}">${g.chip}</span>` : "");
+}
+function issuePick(n, k) {
+  const [i, rel] = findIssue(n), key = "gest" + n;
+  if (k === "grill" && inPool(i, rel)) return send(key, "/api/grill/pool", {version: rel.version, issue: n, on: false}, () => { choice[key] = null; });
+  choice[key] = choice[key] === k ? null : k;
+  render();
+}
+function sendGesture(n) {
+  const [i, rel] = findIssue(n), key = "gest" + n, k = choice[key], G = GESTURES[k];
+  if (!i || !G) return;
+  const note = (drafts[key] || "").trim(), done = () => { delete drafts[key]; choice[key] = null; };
+  if (k === "grill") return send(key, "/api/grill/pool", {version: rel.version, issue: n, on: true, note}, done);
+  if (gestWaits(i, G.to)) return;
+  send(key, "/api/message", {text: G.text(n, rel) + (note ? `\n\nNote : ${note}` : ""), to: G.to, release: rel.version, thread: curConv("issue-" + n)},
+    j => { askedGest[G.to + "-" + n] = j.id; done(); });
+}
+// A construction card no chantier is on (proposal 2026-10-04-d46): « en attente » and what holds it, the governor's
+// last verdict on #N (dated: it dates from the last drive), else a full cap, else the draft alone. Also selfimprove.js.
+const WAIT_CHIP = `<span class="chip wait" title="aucune session ne travaille sur cette carte">⏳ en attente</span>`;
+function waitWhy(nums) {
+  const f = S.factory || {}, v = f.verdict || {}, k = f.tick || {};
+  for (const n of nums) {
+    const re = new RegExp(`#${n}(?!\\d)`), l = (v.left || []).find(x => re.test(x.item || ""));
+    if (l) return `${esc(l.why)} ${l.waiting_on ? whoChip(l.waiting_on) : ""} · verdict de ${esc(dayhm(v.at))}`;
+  }
+  return k.cap && k.workers >= k.cap ? `en attente d'une place : ${k.workers}/${k.cap} chantiers` : "brouillon, aucune session";
+}
+function prCard(pr, rel, fold) {
+  const [st, why] = prStage(pr);
+  const ci = {failing: `<span class="chip bad" title="${esc((pr.ci_failing || []).join(", "))}">CI rouge</span>`,
+              pending: `<span class="chip warn">CI en cours</span>`, ok: `<span class="chip ok">CI ok</span>`}[pr.ci] || "";
+  const k = "pr-d-" + pr.number;
+  const issues = (pr.issues || []).map(n => `<a href="https://github.com/${S.repo}/issues/${n}" target="_blank">#${n}</a>`).join(" ");
+  const lot = isLot(rel), mine = !lot && st === "ready" && !liveVerdict(pr);   // waiting on his verdict (a lot's: on bin/auto-merge)
+  const idle = st === "building" && !sessionsFor(prKeys(pr), pr).length;
+  if (fold) {   // « tes retours »: his changes or question sent it back (prStage)
+    const v = liveVerdict(pr), back = st === "fixes" && v && (v.verdict === "changes" || v.verdict === "question") && (!pr.review || t(v.at) > t(pr.review.at));
+    return `<div class="card fold clickable ${idle ? "waiting" : ""}" ${cardClick({id: "pr-" + pr.number, to: "governor", title: "PR #" + pr.number})}>${foldLine(pr.number, pr.url, pr.title,
+      back ? "back" : st, why, sessionsOn(prKeys(pr), S.running, pr).length, (mine ? whoChip("director") : "") + (pr.ci === "failing" ? ci : ""))}</div>`;
+  }
+  return `<div class="card clickable ${mine ? "mine" : ""} ${idle ? "waiting" : ""}" ${cardClick({id: "pr-" + pr.number, to: "governor", title: "PR #" + pr.number})}>
+    <div class="t"><a href="${esc(pr.url)}" target="_blank">#${pr.number}</a> ${esc(pr.title)} ${talk("pr-" + pr.number, "governor", "PR #" + pr.number)}</div>
+    <div class="meta">${PR_SUB[st] ? `<span class="chip ${st === "fixes" ? "warn" : "vio"}">${PR_SUB[st]}</span>` : ""}<span class="chip" title="lignes ajoutées / supprimées">+${pr.additions} −${pr.deletions}</span>${ci}
+      ${pr.stacked_on ? `<a class="chip warn" href="https://github.com/${S.repo}/pull/${pr.stacked_on}" target="_blank" title="sa base est la branche de #${pr.stacked_on} : à merger après elle, puis à recibler sur ${esc(rel.branch)}">empilée sur #${pr.stacked_on}</a>` : ""}
+      ${issues ? `<span class="small muted">${issues}</span>` : ""}${demoChip(pr.number)}${mine ? whoChip("director") : ""}${idle ? WAIT_CHIP : ""}</div>
+    <div class="why">${idle ? waitWhy([pr.number, ...(pr.issues || [])]) : esc(why)}</div>${liveRuns(prKeys(pr), pr)}
+    ${st === "ready" && !lot || liveVerdict(pr) || choice["pr" + pr.number] ? verdictBox(pr, rel) : ""}
+    ${st !== "merged" ? `<details data-open="${k}" ${opened[k] ? "open" : ""}><summary>détails${st !== "ready" ? " · verdict" : ""}</summary>
+      ${pr.tldr ? `<div class="small" style="margin-top:.3rem"><b>TL;DR</b> ${esc(pr.tldr)}</div>` : `<div class="small muted">Pas de TL;DR.</div>`}
+      ${pr.size ? `<div class="small muted" style="margin-top:.2rem">${esc(pr.size)}</div>` : ""}
+      ${pr.review ? `<div class="small" style="margin-top:.2rem"><a href="${esc(pr.review.url)}" target="_blank">Revue Guildery</a> · ${esc(pr.review.verdict)}</div>` : ""}
+      ${(st !== "ready" || lot) && !liveVerdict(pr) && !choice["pr" + pr.number] ? verdictBox(pr, rel) : ""}
+    </details>` : ""}
+  </div>`;
+}
+// What the release changes for the user, written by the scout model (bin/console).
+function relSummary(rel) {
+  const m = rel.summary || {}, key = "sum-" + rel.version, run = m.busy || busy[key];
+  const state = run ? "Rédaction…" : m.generated_at ? `rédigé ${dayhm(m.generated_at)}${m.stale ? " · le contenu a changé depuis" : ""}` : "pas encore rédigé";
+  return `<div class="relsum"><p class="${m.text ? "" : "muted small"}">${m.text ? esc(m.text) : run ? "Rédaction du résumé…" : "Aucun résumé pour cette release."}</p>
+    <div class="rs-foot small muted"><span>Ce que ça change pour l'utilisateur · ${state}</span>
+      ${m.error ? `<span class="chip warn" title="${esc(m.error)}">dernière tentative en échec</span>` : ""}
+      <button class="small" ${run ? "disabled" : ""} onclick="send('${key}','/api/release-summary',{version:'${esc(rel.version)}'})">${ico("refresh")} Régénérer</button></div></div>`;
+}
+// The release's general direction (« Priorité »), set by the Director: a short
+// free text stored by bin/console in operating/release-priorities.json, read by
+// Product for the cadrage and by the summary writer. Not a ranking of issues.
+function relPriority(rel) {
+  const m = rel.priority || {}, key = "prio-" + rel.version, v = esc(rel.version);
+  if (drafts[key] == null) drafts[key] = m.text || "";
+  return `<div class="relprio"><label class="small muted" for="${key}">Priorité</label>
+    <input id="${key}" type="text" maxlength="200" data-draft="${key}" placeholder="Direction générale de la release : « Améliorer la densité des annotations »…"
+      onkeydown="if(event.key==='Enter'){event.preventDefault();sendPriority('${v}')}">
+    <button class="small" ${busy[key] ? "disabled" : ""} onclick="sendPriority('${v}')">Enregistrer</button></div>`;
+}
+function sendPriority(v) {
+  const key = "prio-" + v;
+  send(key, "/api/release-priority", {version: v, text: drafts[key] || ""});
+}
+// Milestone line: GitHub's milestone counts mix issues and PRs, and an issue
+// only closes when the release reaches main, by the PR to main's Closes #N: say
+// how many issues wait on that merge, and how many it wouldn't close.
+function issueLine(rel) {
+  const ms = rel.milestone;
+  if (!ms) return " · pas de milestone";
+  const iss = rel.issues, closed = iss.filter(i => i.state !== "OPEN").length;
+  const merged = new Set(rel.prs.filter(p => p.state === "MERGED").flatMap(p => p.issues || []));
+  const closes = new Set((rel.to_main || {}).closes || []);
+  const waiting = iss.filter(i => i.state === "OPEN" && merged.has(i.number)), lost = rel.to_main ? waiting.filter(i => !closes.has(i.number)).length : 0;
+  const pl = (n, w) => `${n} ${w}${n > 1 ? "s" : ""}`;
+  return ` · milestone <a href="${esc(ms.url)}" target="_blank">${esc(ms.title)}</a> : ${closed}/${iss.length} issues fermées`
+    + (waiting.length ? ` <span class="muted" title="GitHub ne ferme une issue qu'au merge dans main, par le Closes #N de la PR vers main">· ${waiting.length} avec PR intégrée</span>` : "")
+    + (lost ? ` <a class="chip bad" href="#releases/${esc(rel.version)}/straight" title="la PR vers main ne les clôt pas : voir Mise au carré">${pl(lost, "issue")} ne se fermer${lost > 1 ? "ont" : "a"} pas au merge</a>` : "");
+}
+// An auto lot's line (no milestone): its routine runs (the Routines tab) and
+// its issues still without a PR (a run that ended without one).
+function lotLine(rel) {
+  const runs = rel.runs || [], covered = new Set(rel.prs.flatMap(p => p.issues || []));
+  const left = rel.issues.filter(i => i.state === "OPEN" && !covered.has(i.number)).length;
+  return ` · <a href="#releases/${esc(rel.version)}/runs" onclick="event.preventDefault();pickStep('${esc(rel.version)}','runs')">${runs.length} run${runs.length > 1 ? "s" : ""} auto</a>`
+    + (left ? ` <span class="muted">· ${left} issue${left > 1 ? "s" : ""} sans PR</span>` : "");
+}
+const frDay = d => { const x = new Date(d + "T12:00:00Z"); return isNaN(x) ? d : x.toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Paris"}); };
+let relScrolled = "";   // the deep link (#releases/<x.y.z>/<step>) already scrolled to
+// The rail over two releases or more (En cours, Archives): one pill per
+// release, its badges; a click scrolls to its card like the deep link
+// (#releases/[archives/]<x.y.z>), the card in view is lit (railWatch). On a
+// desktop, a strip on the line of « ＋ Nouvelle release » (.relbar), scrolled
+// sideways, the bar sticky under the header (proposals 2026-10-05-d9, u1).
+// Under 1000 px, a sticky strip of pills under the header. railSeen is the lit card's id, so a render keeps it lit.
+let railSeen = "", railAt = 0, railObs = null, railCards = [], railTop = 0;
+function relRail(kind, entries) {
+  if (entries.length < 2) return "";
+  return `<nav class="panel relrail" aria-label="Releases">${entries.map(([v, badges, label]) => {
+    const id = kind + "-" + v, on = railSeen === id;
+    return `<a href="#releases/${kind === "arch" ? "archives/" : ""}${esc(v)}" data-rail="${esc(id)}" class="${on ? "on" : ""}" ${on ? `aria-current="true"` : ""}
+      aria-label="Aller à ${esc(label || v)}" onclick="return railGo(event,'${kind}','${esc(v)}')"><b>${esc(label || v)}</b>${badges}</a>`; }).join("")}</nav>`;
+}
+function railGo(e, kind, v) {
+  if (e.button || e.ctrlKey || e.metaKey || e.shiftKey) return true;   // a new tab follows the link
+  const id = kind + "-" + v;
+  tab = "releases/" + (kind === "arch" ? "archives/" : "") + v;
+  if (kind === "arch") { archScrolled = v; opened[id] = true; } else { relScrolled = v;
+    const rel = (S.releases || []).find(r => r.version === v);
+    if (rel && collapsed[rel.branch]) { collapsed[rel.branch] = false; store("collapsed", collapsed); } }
+  history.replaceState(null, "", "#" + tab);
+  railMark(id); railAt = Date.now();
+  render();
+  const el = document.getElementById(id);
+  if (el) el.scrollIntoView({block: "start"});
+  return false;
+}
+function railMark(id) {
+  railSeen = id;
+  document.querySelectorAll(".relrail a").forEach(a => {
+    const on = a.dataset.rail === id;
+    a.classList.toggle("on", on);
+    if (on) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
+  });
+}
+// Called after each render: the card in view is the first one crossing the
+// band under the header and, on a desktop, the sticky bar (its height in
+// --relbarh, which the cards' scroll-margin-top adds too). The observer outlives
+// the renders that keep the same cards (morph keeps them), else a re-render would
+// relight what a click lit.
+// A click's own scroll is left to the click (the last card may not reach the top).
+function railWatch() {
+  const bar = matchMedia("(min-width:1001px)").matches && document.querySelector("main>.relbar, main>.relrail"), barh = bar ? bar.offsetHeight : 0;
+  document.documentElement.style.setProperty("--relbarh", barh + "px");
+  const rail = document.querySelector(".relrail");
+  const cards = rail && window.IntersectionObserver ? [...rail.querySelectorAll("a")].map(a => document.getElementById(a.dataset.rail)).filter(Boolean) : [];
+  const top = Math.round((parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--hdrh")) || 56) + barh + 12);
+  if (top === railTop && cards.length === railCards.length && cards.every((c, i) => c === railCards[i])) return;
+  if (railObs) { railObs.disconnect(); railObs = null; }
+  railCards = cards; railTop = top;
+  if (!cards.length) return;
+  const seen = new Set();
+  railObs = new IntersectionObserver(es => {
+    es.forEach(x => x.isIntersecting ? seen.add(x.target) : seen.delete(x.target));
+    const cur = cards.find(c => seen.has(c));
+    if (cur && cur.id !== railSeen && Date.now() - railAt > 400) railMark(cur.id);
+  }, {rootMargin: `-${top}px 0px -55% 0px`});
+  cards.forEach(c => railObs.observe(c));
+}
+// Under the tab (subNav): the releases in progress, and the archives
+// (#releases/archives[/<x.y.z>]): the releases merged into main, each with
+// its post-mortem.
+function renderReleases(arg) {
+  if (arg === "archives" || (arg || "").startsWith("archives/")) return subNav("releases") + renderArchives(arg.slice(9));
+  if (!S.releases) return subNav("releases") + `<div class="panel" style="padding:1rem">${S.gh_error ? `<div class="banner bad">GitHub : ${esc(S.gh_error)}</div>` : "Lecture de GitHub…"}</div>`;
+  if (arg) {
+    const [v, k] = arg.split("/");
+    if ([...REL_STEPS, ...LOT_STEPS].some(([x]) => x === k) && relTab[v] !== k) { relTab[v] = k; store("relTab", relTab); }
+    if (relScrolled !== arg) setTimeout(() => { const el = document.getElementById("rel-" + v); if (!el) return; relScrolled = arg;   // a release just launched shows up a read later
+      const sp = /^(grill|scope|review|straight|ship)$/.test(k) && matchMedia("(max-width:600px)").matches && el.querySelector(".steppanel");   // phone: open on the step, under the sticky header
+      if (sp) window.scrollTo(0, sp.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--hdrh")) || 56)); else el.scrollIntoView({block: "start"}); });
+  }
+  const allShut = S.releases.length > 0 && S.releases.every(r => collapsed[r.branch] ?? false);
+  const tools = `<div class="reltools"><span class="small muted">GitHub lu ${dayhm(S.gh_at)}</span>
+      ${S.releases.length ? `<button class="small" onclick="toggleAllRel(${!allShut})">${allShut ? "Tout déplier" : "Tout replier"}</button>` : ""}
+      <button class="small" ${busy.refresh ? "disabled" : ""} onclick="send('refresh','/api/refresh',{})">${ico("refresh")} ${busy.refresh ? "Lecture…" : "Rafraîchir"}</button>
+      <button class="small ${choice.newrel ? "" : "primary"}" aria-expanded="${!!choice.newrel}" onclick="toggleNewRelease()">${choice.newrel ? "Fermer" : "＋ Nouvelle release"}</button></div>`;
+  const notes = (S.gh_error ? `<div class="banner warn">GitHub ne répond pas (${esc(S.gh_error)}). Données du ${dayhm(S.gh_at)}.</div>` : "")
+    + (choice.newrel ? newRelease() : "");
+  if (!S.releases.length) return subNav("releases") + tools + notes + `<div class="panel" style="padding:1rem" class="empty">Aucune branche release ouverte.</div>`;
+  const rail = [];
+  const list = S.releases.map(rel => {
+    const stack = (S.stacks || []).find(s => s.branch === rel.branch);
+    const cols = Object.fromEntries(STAGES.map(([k]) => [k, []]));
+    rel.prs.forEach(p => cols[stageOf(prStage(p)[0])[0]].push(p));
+    const covered = new Set(rel.prs.flatMap(p => p.issues || []));
+    const todo = rel.issues.filter(i => i.state === "OPEN" && !covered.has(i.number));
+    const n = rel.prs.length || 1;
+    const seg = (k, color) => `<i style="width:${cols[k].length / n * 100}%;background:var(${color})"></i>`;
+    const asks = relAsks(rel), lot = isLot(rel);
+    const shipped = rel.prs.length && !rel.prs.some(p => p.state === "OPEN") && (lot || !todo.length);
+    const stackChip = lot ? "" : stack ? `<span class="chip ${stack.status === "up" ? "ok" : stack.status === "building" ? "warn" : "bad"}" title="${esc(stack.detail)}"><span class="dot ${stack.status === "building" ? "live" : ""}"></span>stack ${esc(stack.status)} · ${dayhm(stack.at)}</span>
+      ${S.portal && (stack.status === "up" || stack.deployed) ? `<a href="${esc(S.portal)}" target="_blank">tester →</a>` : ""}` : `<span class="chip">pas de stack</span>`;
+    const current = !lot && rel.branch === S.release_branch ? `<span class="chip vio" title="RELEASE_BRANCH de guildery.conf : la base par défaut de bin/build">en construction par défaut</span>` : "";
+    const lotChips = lot ? `<span class="chip vio" title="travail auto (sous AUTO_PATHS, les tests, et le périmètre que tu fixes sur chaque objectif, hors chemins protégés) lancé pour ne pas perdre le quota de la semaine : norms/L5-quality.md § « Branches auto/&lt;date&gt; »">auto</span>
+      <span class="small muted">livrée dans main au reset du ${esc(frDay(rel.date))}</span>` : "";
+    const ship = rel.to_main ? `<a class="chip acc" href="${esc(rel.to_main.url)}" target="_blank">PR vers main #${rel.to_main.number}</a>`
+      : shipped && !lot ? `<span class="chip ok">complète : à toi de merger ${esc(rel.branch)} → main</span>` : "";
+    const shut = collapsed[rel.branch] ?? false;
+    const forYou = lot ? lotForYou(rel) : cols.ready.filter(p => !liveVerdict(p)).length;
+    const badges = (forYou ? `<span class="chip acc">${forYou} pour toi</span>` : "") + (asks.length ? `<span class="chip warn">${asks.length} décision${asks.length > 1 ? "s" : ""}</span>` : "");
+    rail.push([rel.version, (lot ? `<span class="chip vio">auto</span>` : "") + badges, relLabel(rel)]);
+    const on = stepsOf(rel).some(([k]) => k === relTab[rel.version]) ? relTab[rel.version] : "build";
+    const body = on === "build" ? `${pipeline(rel, cols, todo)}
+      <div class="rel-foot">
+        <div><h2 class="sec">Décisions liées ${asks.length ? `<span class="chip warn">${asks.length}</span>` : ""}</h2>
+          ${asks.map(askCard).join("") || `<div class="empty">Aucune ask ouverte ne mentionne cette release.</div>`}</div>
+        <div><h2 class="sec">Message sur ${esc(rel.version)}</h2>
+          <div class="form"><textarea data-draft="rel-${esc(rel.version)}" placeholder="Direction, priorité, retour de test… (le gouverneur le reçoit avec la release en contexte)"></textarea>
+          <div><button class="primary small" ${busy["rel-" + rel.version] ? "disabled" : ""} onclick="sendRelease('${esc(rel.version)}')">Envoyer</button></div></div></div>
+      </div>` : `<div class="steppanel" role="tabpanel">${stepRunsBlock(rel, on)}${STEP_BODY[on](rel)}</div>`;
+    return `<section class="panel release ${shut ? "closed" : ""}" id="rel-${esc(rel.version)}">
+      <div class="rel-head">
+        <div class="rel-title">
+          <h2><button onclick="toggleRel('${esc(rel.branch)}')" aria-expanded="${!shut}"><span class="caret">${ico("chev")}</span>${esc(relLabel(rel))}</button></h2>
+          <button type="button" class="copy hide-m" data-copy="${esc(rel.branch)}" title="copier le nom de la branche"><code>${esc(rel.branch)}</code></button>${current}${lotChips}
+          <span class="rel-acts">${relDemos(rel)}${ship}${stackChip}${talk("release-" + rel.version, "governor", "Release " + rel.version)}</span>
+        </div>
+        <div class="rel-sub">
+          <span class="progress" title="${cols.merged.length} intégrées · ${cols.mergeq.length} en file de merge · ${cols.ready.length} pour toi · ${cols.building.length} en construction">
+            ${seg("merged", "--ok")}${seg("mergeq", "--accent")}${seg("ready", "--violet")}${seg("building", "--gray")}</span>
+          <span><b class="num">${cols.merged.length}/${rel.prs.length}</b> PRs intégrées${lot ? lotLine(rel) : issueLine(rel)}</span>
+        </div>
+        ${relPulse(rel, todo, forYou, asks)}
+        ${relTabs(rel, on)}
+      </div>
+      ${lot ? "" : relSummary(rel) + relPriority(rel)}
+      ${body}</section>`;
+  }).join("");
+  return subNav("releases") + `<div class="relbar">${tools}${relRail("rel", rail)}</div>` + notes + `<div class="rellist">${list}</div>`;
+}
+// « Nouvelle release »: he picks the nature, the console proposes the next free
+// version of it (or a milestone already planned), suggests directions on demand
+// (/api/release/suggest, the default model) and, on « Lancer », cuts
+// release/<x.y.z> from main, opens its milestone, records the direction and
+// opens the cadrage with Product (/api/release/new).
+const NATURES = {patch: ["Patch", "des corrections et de petits changements, jamais une grosse fonctionnalité ni une migration lourde"],
+  minor: ["Mineure", "de nouvelles fonctionnalités autour d'un thème"],
+  major: ["Majeure", "une rupture : refonte, changements incompatibles, migration lourde"]};
+const natureOf = v => { const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(v || ""); return !m ? "" : +m[3] ? "patch" : +m[2] ? "minor" : "major"; };
+function toggleNewRelease() {
+  if (choice.newrel) delete choice.newrel;
+  else { choice.newrel = {picks: []}; delete drafts["nr-version"]; }
+  render();
+}
+function newRelease() {
+  const N = S.new_release, c = choice.newrel;
+  if (!N) return `<section class="panel newrel"><div class="small muted">Lecture de GitHub…</div></section>`;
+  if (drafts["nr-version"] == null) drafts["nr-version"] = N.proposals.patch;
+  const v = drafts["nr-version"].trim(), nat = natureOf(v), G = N.suggest || {}, mine = G.version === v;
+  const setV = x => `drafts['nr-version']='${esc(x)}';render()`;
+  const kinds = Object.entries(NATURES).map(([k, [label]]) => `<button class="${nat === k && v === N.proposals[k] ? "sel" : ""}" onclick="${setV(N.proposals[k])}">${label} <span class="num">${esc(N.proposals[k])}</span></button>`).join("");
+  const planned = (N.planned || []).map(p => `<button class="small ${v === p.version ? "primary" : ""}" onclick="${setV(p.version)}" title="milestone ouvert sur GitHub, sans branche">${esc(p.version)} · ${p.issues} issue${p.issues > 1 ? "s" : ""}</button>`).join(" ");
+  const open = (S.releases || []).filter(r => !isLot(r));   // an auto lot is no release of a version
+  const sugg = !G.version ? "" : `<div class="nr-sugg">
+      <div class="small muted">Suggestions pour ${esc(G.version)}${G.at ? ` · ${dayhm(G.at)}` : ""}${!mine && G.version ? " (une autre version que celle choisie)" : ""}</div>
+      ${G.busy ? `<div class="small"><span class="dot live"></span> Réflexion à partir de L2, de la feuille de route de Product et des issues sans milestone…</div>` : ""}
+      ${G.error ? `<div class="banner warn small">${esc(G.error)}</div>` : ""}
+      ${(G.items || []).map((s, i) => `<div class="nr-card ${drafts["nr-text"] === s.text ? "on" : ""}">
+        <div><b>${esc(s.text)}</b>${s.why ? `<div class="small muted">${esc(s.why)}</div>` : ""}
+          ${(s.issues || []).length ? `<div class="small">${s.issues.map(ghRef).join(" ")}</div>` : ""}</div>
+        <button class="small" onclick="takeSuggestion(${i})">Prendre</button></div>`).join("")}</div>`;
+  return `<section class="panel newrel">
+    <h2 class="sec" style="font-size:18px">Nouvelle release</h2>
+    <div class="form">
+      <div><span class="seg" role="group" aria-label="Nature">${kinds}</span>
+        <label class="small muted" for="nr-version">Version</label>
+        <input id="nr-version" class="nr-version" type="text" maxlength="20" data-draft="nr-version" oninput="drafts['nr-version']=this.value;render()"></div>
+      ${planned ? `<div><span class="small muted">Milestones prévus sans branche :</span> ${planned}</div>` : ""}
+      <div class="small ${nat ? "muted" : ""}">${nat ? `Release ${esc(NATURES[nat][0].toLowerCase())} : ${esc(NATURES[nat][1])}.` : `<span class="chip warn">version x.y.z attendue</span>`}
+        ${open.length ? ` Déjà ${open.length} en cours : ${open.map(r => esc(r.version)).join(", ")}.` : ""}</div>
+      <div><label class="small muted" for="nr-text">Direction</label>
+        <input id="nr-text" class="nr-text" type="text" maxlength="200" data-draft="nr-text" placeholder="Direction générale : « Améliorer la densité des annotations »… (vide : Product t'aide à la définir)">
+        <button class="small" ${G.busy || busy["nr-suggest"] || !nat ? "disabled" : ""} onclick="send('nr-suggest','/api/release/suggest',{version:'${esc(v)}'})">${G.busy ? "Suggestions…" : mine && (G.items || []).length ? "D'autres suggestions" : "Suggérer des directions"}</button></div>
+      ${sugg}
+      ${(c.picks || []).length ? `<div class="small">Pistes transmises à Product : ${c.picks.map(ghRef).join(" ")} <button class="small" onclick="choice.newrel.picks=[];render()">retirer</button></div>` : ""}
+      <textarea data-draft="nr-note" placeholder="Pour Product (facultatif) : ce que tu veux y voir, ce qui doit attendre, une échéance…"></textarea>
+      <div><button class="primary small" ${busy["nr-launch"] || !nat ? "disabled" : ""} onclick="launchRelease()">${busy["nr-launch"] ? "Lancement…" : `Lancer la release ${esc(v)}`}</button>
+        <span class="small muted">Coupe <code>release/${esc(v)}</code> de main, ouvre son milestone et démarre le cadrage avec Product.</span></div>
+    </div></section>`;
+}
+function takeSuggestion(i) {
+  const s = ((S.new_release || {}).suggest || {}).items[i];
+  if (!s) return;
+  drafts["nr-text"] = s.text; choice.newrel.picks = s.issues || []; render();
+}
+function launchRelease() {
+  const v = (drafts["nr-version"] || "").trim();
+  if (!confirm(`Lancer la release ${v} ? La branche release/${v} est coupée de main et son milestone ouvert sur GitHub.`)) return;
+  send("nr-launch", "/api/release/new", {version: v, text: drafts["nr-text"] || "", note: drafts["nr-note"] || "", issues: choice.newrel.picks || []}, () => {
+    ["nr-version", "nr-text", "nr-note"].forEach(k => delete drafts[k]);
+    delete choice.newrel;
+    go(`releases/${v}/scope`);
+  });
+}
+// An open issue without a PR: in construction once a chantier works on it (its builder before its PR); in a release,
+// « à griller » while its grill gate is neither open nor waived or the card is in the grill pool (also when a request
+// waits), « à cadrer » while a gesture of his to Product, QA or Design waits for that department's turn (gestWaits,
+// d48's greyed buttons), else in the build queue. An auto lot has no milestone, cadrage nor grill: « À construire ».
+function issueStage(i, rel) {
+  if (sessionsFor([i.number]).length) return "building";
+  if (isLot(rel)) return "framing";
+  const gate = (rel.grill || {}).gate || {};
+  if (!(gate.open || gate.waived) || inPool(i, rel)) return "grilling";
+  return ["product", "qa", "design"].some(to => gestWaits(i, to)) ? "framing" : "queued";
+}
+// A lot keeps its own columns: its issues « À construire », its reviewed PRs wait on bin/auto-merge, not on him.
+const LOT_STAGE = {framing: ["À construire", "Issues du lot sans PR : un run fini sans PR"],
+  ready: ["Revue OK", "bin/auto-merge la fusionne si chaque règle tient (norms/L5-quality.md § « Branches auto/<date> » 4)"]};
+const relStages = rel => !isLot(rel) ? STAGES
+  : STAGES.filter(([k]) => k !== "grilling" && k !== "queued").map(([k, l, why]) => [k, ...(LOT_STAGE[k] || [l, why])]);
+// The board's four columns (REL_COLS), most room to « Pour toi », each other one two stacked sections (STAGES), each
+// with its count; « Intégrées » folds to a list of PR numbers. The cards fold to one line (foldLine) outside « Pour toi »,
+// where he acts, until « Déplier les cartes » (cardsOpen, per release branch, kept in this browser).
+const cardsOpen = store("cardsOpen") || {};
+function toggleCards(b) { cardsOpen[b] = !cardsOpen[b]; store("cardsOpen", cardsOpen); render(); }
+const relByDate = (a, b) => (b.merged || b.updated || "").localeCompare(a.merged || a.updated || "");
+function pipeline(rel, cols, todo) {
+  const lot = isLot(rel), st = relStages(rel), at = new Map(todo.map(i => [i, issueStage(i, rel)]));
+  const merged = cols.merged.sort(relByDate), mk = "m" + rel.branch, mopen = opened[mk];
+  const toggle = `<button class="small" onclick="opened['${esc(mk)}']=${mopen ? 0 : 1};render()">${mopen ? "replier" : "déplier"}</button>`;
+  const prLink = p => `<a href="${esc(p.url)}" target="_blank" title="${esc(p.title)}" onclick="event.preventDefault();openThread(${esc(JSON.stringify({id: "pr-" + p.number, to: "governor", title: "PR #" + p.number}))})">#${p.number}</a>`;
+  const fold = k => !cardsOpen[rel.branch] && (lot || k !== "ready") && (lot && k === "framing" ? "todo" : k);
+  const cards = k => todo.filter(i => at.get(i) === k).map(i => issueCard(i, fold(k))).concat(cols[k].sort(relByDate).map(p => prCard(p, rel, fold(k))));
+  const items = Object.fromEntries(st.map(([k]) => [k, k === "merged" ? merged : cards(k)]));
+  const body = k => k !== "merged" ? items[k].join("") : (mopen ? merged.map(p => prCard(p, rel)).join("") : `<div class="prnums">${merged.map(prLink).join("")}</div>`) + toggle;
+  const sec = ([k, l, why]) => `<h3 title="${esc(why)}"><span>${l}</span><span>${items[k].length || ""}</span></h3>
+    ${items[k].length ? body(k) : `<div class="empty">—</div>`}`;
+  const col = ([c, label, ks]) => { const ss = st.filter(([k]) => ks.includes(k) && !(lot && k === "mergeq" && !items.mergeq.length));
+    if (c === "you") return `<div class="col ${lot ? "" : "you"}" role="group" aria-label="${esc(label)}">${sec(ss[0])}</div>`;
+    return `<div class="col stacked ${ss.some(([k]) => items[k].length) ? "" : "empty-col"}" role="group" aria-label="${esc(label)}">
+      ${ss.map(s => `<div class="sub ${items[s[0]].length ? "" : "empty-sub"}">${sec(s)}</div>`).join("")}</div>`; };
+  return `<div class="cardsbar"><button class="small" aria-expanded="${!!cardsOpen[rel.branch]}" onclick="toggleCards('${esc(rel.branch)}')">${cardsOpen[rel.branch] ? "Replier les cartes" : "Déplier les cartes"}</button></div>
+    <div class="pipeline ${mopen || items.mergeq.length ? "" : "mfold"}">${REL_COLS.map(col).join("")}</div>`;
+}
+// The deck of a PR's or an issue's drawer (selfimprove.js impDeck: its ‹ › and filters): the cards of the
+// release holding it, in pipeline()'s order (section by section, issues first, then the PRs newest first),
+// its sections (relStages) its columns; null when the drawer's item is no card there.
+function relDeck(t) {
+  const kind = t.id.split("-")[0], ref = +t.id.slice(t.id.indexOf("-") + 1);
+  const rel = kind === "pr" ? findPR(ref)[1] : kind === "issue" ? findIssue(ref)[1] : null;
+  if (!rel) return null;
+  const covered = new Set(rel.prs.flatMap(p => p.issues || []));
+  const todo = rel.issues.filter(i => i.state === "OPEN" && !covered.has(i.number)), at = new Map(todo.map(i => [i, issueStage(i, rel)]));
+  const card = (k, n, col) => ({t: {id: k + "-" + n, to: "governor", title: (k === "pr" ? "PR #" : "Issue #") + n}, col});
+  const st = relStages(rel), cards = st.flatMap(([k]) => todo.filter(i => at.get(i) === k).map(i => card("issue", i.number, k))
+    .concat(rel.prs.filter(p => stageOf(prStage(p)[0])[0] === k).sort(relByDate).map(p => card("pr", p.number, k))));
+  return cards.some(c => c.t.id === t.id) ? {cols: st, cards} : null;
+}
+function relDemos(rel) {
+  const n = relMedia(rel.version).length;
+  return n ? `<button type="button" class="chip acc" data-rel="${esc(rel.version)}" title="Voir les démos" onclick="openDemos(relMedia(this.dataset.rel), 'release-' + this.dataset.rel)">▶ ${n} démo${n > 1 ? "s" : ""}</button>` : "";
+}
+function toggleRel(b) { collapsed[b] = !(collapsed[b] ?? false); store("collapsed", collapsed); render(); }
+function toggleAllRel(shut) { (S.releases || []).forEach(r => { collapsed[r.branch] = shut; }); store("collapsed", collapsed); render(); }
+function sendRelease(v) {
+  const key = "rel-" + v, text = (drafts[key] || "").trim();
+  if (!text) return;
+  send(key, "/api/message", {text: `[Release ${v}] ${text}`, release: v}, () => delete drafts[key]);
+}
+
+// ------------------------------------------------------------- release grill
+
+// The Guildery's plan for one release put to the Director as questions (tab Grill, #releases/<x.y.z>/grill,
+// bin/grill → bridge/grills/<x.y.z>.json): what is planned, how the Guildery goes
+// about it, then each question with its context, the Guildery's approach and the
+// answer it recommends. An answer goes into the grill's conversation (grill-<x.y.z>,
+// beside), where the governor applies it and replies; a new series reads them.
+const GRILL_THEMES = [["portee", "Portée"], ["approche", "Approche"], ["produit", "Décisions produit"], ["ordre", "Ordre et dépendances"],
+  ["risques", "Risques et abus"], ["qualite", "Qualité et preuves"], ["revue", "Ta revue"], ["apres", "Après cette release"]];
+const GRILL_ANSWERS = {agree: "D'accord", other: "Autrement", dig: "À creuser", later: "Plus tard"};
+const SERVED = ["bridge/review/", "bridge/meetings/", "memory/journal/", "memory/log/", "norms/"];   // bin/console SERVABLE
+const grillRun = v => (S.running || []).find(s => s.role === "grill-" + v);
+const grillOpen = rel => { const G = rel.grill || {}, qs = (G.doc && G.doc.questions) || [];
+  return qs.filter(q => q && !(G.answers || {})[q.id]).length; };
+const reviewRun = v => (S.running || []).find(s => s.role === "release-review-" + v);
+const straightRun = v => (S.running || []).find(s => s.role === "straighten-" + v);
+// Blockers of the review still standing: not resolved by a later round, not accepted by him.
+const reviewBlockers = rel => { const R = rel.review || {}, fs = (R.doc && R.doc.findings) || [];
+  return fs.filter(f => f && f.severity === "blocker" && f.status !== "resolved" && ((R.answers || {})[f.id] || {}).answer !== "accept").length; };
+// The six steps of a release (Director 2026-10-02), the tabs of its card: the
+// cadrage (scope and priorities, validated by him), the grill (bin/build refuses
+// the release until it passes), the construction, the review once every PR is
+// integrated, the mise au carré (rebase on main, tags, the PR to main), then
+// his merge into main. A tab pulses while a session works on its step.
+const REL_STEPS = [["scope", "Cadrage"], ["grill", "Grill"], ["build", "Construction"], ["review", "Revue"], ["straight", "Mise au carré"], ["ship", "Livraison"]];
+const relTab = store("relTab") || {};   // version → the step shown
+const STEP_ROLES = /^(grill|release-review|straighten)-/;
+const relOf = s => String((s.scope || {}).release || "").replace(/^release\//, "").replace(/^auto\//, "auto-").replace(/^v/, "");
+// An auto lot (kind auto, auto/<date>: bin/console fetch_lots) shows as a release
+// with its own steps: its routine runs, the construction, the review (its
+// audit, « Ce que le lot a livré » first) and his merge into main. No cadrage,
+// grill nor mise au carré: nothing of a lot reads a milestone.
+const LOT_STEPS = [["runs", "Routines"], ["build", "Construction"], ["review", "Revue"], ["ship", "Livraison"]];
+const isLot = rel => !!rel && rel.kind === "auto";
+const stepsOf = rel => isLot(rel) ? LOT_STEPS : REL_STEPS;
+const relLabel = rel => isLot(rel) ? `auto ${rel.date}` : rel.version;
+// What a lot waits on him for: his merge once every check is green, the review's standing blockers.
+const lotForYou = rel => (rel.ship && rel.ship.ready ? 1 : 0) + reviewBlockers(rel);
+// The sessions running for one step: its own session (grill-, release-review-,
+// straighten-<x.y.z>) and the turns of its conversation; for the construction,
+// the chantiers of the release that aren't a step's.
+function stepRuns(rel, k) {
+  const v = rel.version, run = S.running || [];
+  const conv = subj => run.filter(s => s.thread && subjectOf(s.thread) === `${subj}-${v}`);
+  const role = r => run.filter(s => s.role === `${r}-${v}`);
+  if (k === "runs") return [];
+  if (k === "scope") return conv("scope");
+  if (k === "grill") return [...role("grill"), ...conv("grill")];
+  if (k === "review") return [...role("release-review"), ...conv("review")];
+  if (k === "straight") return [...role("straighten"), ...conv("straighten")];
+  if (k === "ship") return rel.to_main ? sessionsOn([rel.to_main.number]) : [];
+  const keys = new Set([...rel.prs.flatMap(prKeys), ...rel.issues.map(i => i.number)].map(String));
+  return run.filter(s => s.worker && !STEP_ROLES.test(s.role) && (relOf(s) === v || ((s.scope || {}).items || []).some(x => keys.has(itemNum(x)))));
+}
+// Every session running for the release, whatever its step (its drawer).
+function relRuns(rel) {
+  const seen = new Set();
+  return [...stepsOf(rel).flatMap(([k]) => stepRuns(rel, k)), ...sessionsOn(["release-" + rel.version])].filter(s => !seen.has(s.id) && seen.add(s.id));
+}
+function lotStepStates(rel) {
+  const v = rel.version, R = rel.review || {}, Sh = rel.ship || {}, n = reviewBlockers(rel), runs = rel.runs || [];
+  const merged = rel.prs.filter(p => p.state === "MERGED").length, open = rel.prs.length - merged;
+  const pl = (k, w) => `${k} ${w}${k > 1 ? "s" : ""}`;
+  const dl = ((R.doc || {}).delivered || []).filter(x => x && typeof x === "object"), ok = dl.filter(x => x.verified === true).length;
+  const verdict = {ready: ["ok", "prête"], "fix-first": ["bad", pl(n, "bloquant")], rethink: ["bad", "à repenser"]};
+  const review = reviewRun(v) ? ["cur", "audit en cours"] : R.requested != null ? ["cur", "demandée"]
+    : R.doc ? (n === 0 && R.doc.verdict !== "rethink" ? ["ok", R.stale ? "faite · le lot a bougé" : `${ok}/${dl.length} effets vérifiés`] : verdict[R.doc.verdict] || ["bad", pl(n, "bloquant")])
+    : rel.to_main ? ["cur", "à lancer"] : ["todo", "dès la PR vers main"];
+  const bad = (Sh.checks || []).filter(c => c.level !== "ok");
+  return {runs: [runs.length ? "ok" : "todo", runs.length ? `${pl(runs.length, "run")} · ${pl(runs.filter(r => r.state === "merged").length, "fusionnée")}` : "aucun run"],
+    build: open ? ["cur", `${merged}/${rel.prs.length} intégrées · ${open} ouverte${open > 1 ? "s" : ""}`] : ["ok", `${pl(merged, "PR")} intégrée${merged > 1 ? "s" : ""}`],
+    review,
+    ship: Sh.ready ? ["ok", "tout est vert : à toi de merger"] : !rel.to_main ? ["todo", `PR vers main le ${rel.date.slice(8)}/${rel.date.slice(5, 7)}`]
+      : [bad.some(c => c.level === "bad") ? "bad" : "cur", `${pl(bad.length, "point")} avant le merge`]};
+}
+function stepStates(rel) {
+  if (isLot(rel)) return lotStepStates(rel);
+  const v = rel.version, G = rel.grill || {}, R = rel.review || {}, gate = G.gate || {}, P = rel.scope || {}, X = rel.straight || {};
+  const merged = rel.prs.filter(p => p.state === "MERGED").length, todo = (R.todo || []).length, n = reviewBlockers(rel);
+  const pl = (k, w) => `${k} ${w}${k > 1 ? "s" : ""}`;
+  const scope = P.agreed ? ((P.moved || []).length ? ["cur", `${pl(P.moved.length, "changement")} depuis ta validation`] : ["ok", `validé · ${P.agreed.covers.length} issues`])
+    : (P.issues || []).length ? ["cur", `${P.issues.length} issues · à valider`] : ["todo", "milestone vide"];
+  const grill = gate.waived ? ["ok", "levé"] : gate.open ? ["ok", "passé"] : grillRun(v) ? ["cur", "série en préparation"] : !G.doc ? ["todo", G.requested != null ? "demandé" : "à faire"]
+    : ["cur", `${pl((gate.unanswered || []).length + (gate.pending || []).length, "question")} à fort enjeu`];
+  const build = R.integrated ? ["ok", `${merged}/${rel.prs.length} intégrées`] : !gate.open && todo ? ["bad", `${todo} issue${todo > 1 ? "s" : ""} bloquée${todo > 1 ? "s" : ""} par le grill`]
+    : ["cur", `${merged}/${rel.prs.length} intégrées${todo ? ` · ${todo} à construire` : ""}`];
+  const verdict = {ready: ["ok", "prête"], "fix-first": ["bad", pl(n, "bloquant")], rethink: ["bad", "à repenser"]};
+  const review = reviewRun(v) ? ["cur", "en cours"] : R.requested != null ? ["cur", "demandée"]
+    : R.doc ? (n === 0 && R.doc.verdict !== "rethink" ? ["ok", R.stale ? "faite · la branche a bougé" : "prête"] : verdict[R.doc.verdict] || ["bad", pl(n, "bloquant")])
+    : R.integrated ? ["cur", "à lancer"] : ["todo", "après intégration"];
+  const straight = straightRun(v) ? ["cur", "en cours"] : X.requested != null ? ["cur", "demandée"]
+    : !X.open ? ["ok", "en ordre"] : [X.level === "bad" ? "bad" : "cur", `${pl(X.open, "point")} à reprendre`];
+  const tm = rel.to_main, Sh = rel.ship || {}, open = (Sh.checks || []).filter(c => c.level !== "ok");
+  const ship = Sh.ready ? ["ok", "tout est vert : à toi de merger"]
+    : !tm ? ["todo", R.integrated ? "pas de PR vers main" : "plus tard"]
+    : [open.some(c => c.level === "bad") ? "bad" : "cur", `${pl(open.length, "point")} avant le merge`];
+  return {scope, grill, build, review, straight, ship};
+}
+function relTabs(rel, on) {
+  const st = stepStates(rel);
+  return `<nav class="steps" role="tablist" aria-label="Étapes ${isLot(rel) ? "du lot" : "de la release"}">${stepsOf(rel).map(([k, label], i) => {
+    const runs = stepRuns(rel, k), [cls, txt] = st[k];
+    return `<button role="tab" aria-selected="${on === k}" class="step ${cls} ${on === k ? "on" : ""}" onclick="pickStep('${esc(rel.version)}','${k}')">
+      <b>${i + 1} · ${label}${runs.length ? `<span class="dot live" title="${esc(runs.map(s => s.thread ? "réponse en cours" : s.role).join(", "))}"></span>` : ""}</b><span>${esc(txt)}</span></button>`;
+  }).join("")}</nav>`;
+}
+// A tab opens on its step; a session working on it shows first, its thread open.
+function pickStep(v, k) {
+  relTab[v] = k; store("relTab", relTab);
+  const rel = (S.releases || []).find(r => r.version === v);
+  if (rel && collapsed[rel.branch]) { collapsed[rel.branch] = false; store("collapsed", collapsed); }
+  if (rel && k !== "build") stepRuns(rel, k).forEach(s => { const h = hostOf(s.id);
+    if (h && h.session_id && !s.thread && !opened["tr-" + h.session_id]) { opened["tr-" + h.session_id] = true; fetchTranscript(h.session_id); } });
+  tab = relScrolled = `releases/${v}/${k}`;
+  history.replaceState(null, "", "#" + tab);
+  render();
+}
+function stepRunsBlock(rel, k) {
+  const runs = stepRuns(rel, k);
+  return runs.length ? `<div class="stepruns"><h2 class="sec">En cours <span class="chip acc"><span class="dot live"></span>${runs.length} session${runs.length > 1 ? "s" : ""}</span></h2>${runs.map(liveSession).join("")}</div>` : "";
+}
+// Under the card's head, open or folded (proposal 2026-10-05-d4): « En activité », the sessions running for the
+// release by kind (in the order of the steps), and « En attente », what waits on him (acc) then on the Guildery;
+// each chip opens its step. A session counts in the step where it shows (stepRuns), else by its role; a group
+// opens its sessions' own step over Construction (a PR's review shows there, the release's in Revue).
+const PULSE_KINDS = [["scope", "cadrage"], ["grill", "grill"], ["build", "build"], ["review", "revue"], ["demo", "démo"], ["straight", "mise au carré"], ["talk", "réponse"], ["other", "autre"]];
+function pulseKind(s, k) {
+  if (["scope", "grill", "review", "straight"].includes(k)) return k;
+  const r = s.role || "";
+  return /^(build|fix)-/.test(r) ? "build" : /^(release-)?review-/.test(r) ? "review" : /^demo-/.test(r) ? "demo" : s.thread ? "talk" : "other";
+}
+function relPulse(rel, todo, forYou, asks) {
+  const v = rel.version, lot = isLot(rel), steps = stepsOf(rel).map(([k]) => [k, stepRuns(rel, k)]), groups = {};
+  const chip = (cls, k, txt, title) => `<button type="button" class="chip ${cls}" onclick="pickStep('${esc(v)}','${k}')"${title ? ` title="${esc(title)}"` : ""}>${txt}</button>`;
+  relRuns(rel).forEach(s => {
+    const k = (steps.find(([, r]) => r.some(x => x.id === s.id)) || ["build"])[0];
+    const g = groups[pulseKind(s, k)] ||= {k, runs: []};
+    g.runs.push(s); if (g.k === "build") g.k = k;
+  });
+  const live = PULSE_KINDS.filter(([g]) => groups[g]).map(([g, label]) => chip("", groups[g].k, `<span class="dot live"></span>${groups[g].runs.length} ${label}`,
+    groups[g].runs.map(s => `${s.thread ? "réponse" : s.role} · ${s.model}`).join(", "))).join("");
+  const pl = (n, w) => `${n} ${w}${n > 1 ? "s" : ""}`;
+  const P = rel.scope || {}, G = rel.grill || {}, gate = G.gate || {}, R = rel.review || {}, X = rel.straight || {};
+  const hq = grillRun(v) ? 0 : (gate.unanswered || []).length, hp = (gate.pending || []).length, n = reviewBlockers(rel);
+  const answered = todo.filter(i => i.who === "director").length, gest = to => todo.filter(i => gestWaits(i, to)).length;
+  const [go, reframe, capture, mockup] = ["governor", "product", "qa", "design"].map(gest);
+  const mine = [
+    !P.agreed && (P.issues || []).length && ["scope", "périmètre à valider"],
+    P.agreed && (P.moved || []).length && ["scope", "périmètre changé depuis ta validation"],
+    hq && ["grill", `${pl(hq, "question")} de grill à fort enjeu`],
+    !lot && forYou && ["build", `${forYou} PR pour toi`],
+    lot && n && ["review", `${pl(n, "bloquant")} de revue`],   // a lot's lotForYou: its blockers, its merge
+    asks.length && ["build", pl(asks.length, "décision")],
+    answered && ["build", `${pl(answered, "carte")} : le gouverneur a répondu sans lancer`],
+    (rel.ship || {}).ready && ["ship", "bon pour main"]];
+  const theirs = [
+    go && ["build", `${go} Go en attente du gouverneur`],
+    reframe && ["build", `${pl(reframe, "recadrage")} en attente de Product`],
+    capture && ["build", `${pl(capture, "capture")} en attente de QA`],
+    mockup && ["build", `${pl(mockup, "maquette")} en attente de Design`],
+    hp && ["grill", `${pl(hp, "réponse")} de grill à appliquer par Product`],
+    G.requested != null && !grillRun(v) && ["grill", "grill demandé"],
+    R.requested != null && !reviewRun(v) && ["review", "revue demandée"],
+    X.requested != null && !straightRun(v) && ["straight", "mise au carré demandée"]];
+  const wait = [...mine.filter(Boolean).map(([k, txt]) => chip("acc", k, esc(txt), "à toi")), ...theirs.filter(Boolean).map(([k, txt]) => chip("", k, esc(txt)))].join("");
+  return `<div class="relpulse"><div><b>En activité</b>${live || `<span class="muted">rien ne tourne</span>`}</div>
+          <div><b>En attente</b>${wait || `<span class="muted">rien</span>`}</div></div>`;
+}
+// A requested step starts at the next tick once a chantier is free (it takes
+// one), unless the tick holds (5-hour window, pause, quota): then the chip says
+// why it waits (runtime/drive/state.json).
+function requestedChip(what) {
+  const t = (S.factory || {}).tick || {}, nob = S.build_off.on, held = nob || ["hold", "hard-stop", "paused"].includes(t.decision);
+  const workers = (S.running || []).filter(s => s.worker).length, cap = +S.max_workers || 0;
+  return held ? `<span class="chip warn" title="${esc(nob ? S.build_off.text : t.reason || "")}">${what} · en attente : ${esc(nob ? "usine à l'arrêt" : t.decision === "hold" ? "fenêtre de 5 h au-dessus du seuil" : t.decision === "paused" ? "Guildery en pause" : "quota de la semaine atteint")}</span>`
+    : cap && workers >= cap ? `<span class="chip warn" title="une étape de release prend un chantier : elle démarre quand l'un d'eux finit">${what} · en attente d'un chantier libre (${workers}/${cap})</span>`
+    : `<span class="chip">${what} · démarre au prochain battement</span>`;
+}
+function ghRef(n) { n = parseInt(n, 10); return Number.isFinite(n) ? `<a href="https://github.com/${S.repo}/issues/${n}" target="_blank" rel="noopener">#${n}</a>` : ""; }
+function grillAnswerLabel(q, a) {
+  const o = (q.options || []).find(x => x && x.key === a);
+  return o ? `${o.key} — ${o.label}` : GRILL_ANSWERS[a] || a;
+}
+function grillCard(v, q, a) {
+  const key = `gq-${v}-${q.id}`, sel = choice[key], rec = q.recommendation || {};
+  const opts = (Array.isArray(q.options) ? q.options : []).filter(o => o && o.key);
+  const pick = k => `onclick="choice['${esc(key)}']=${sel === k ? "null" : `'${esc(k)}'`};render()"`;
+  const stakes = q.stakes === "high" ? `<span class="chip warn">enjeu fort</span>` : q.stakes === "low" ? `<span class="chip">enjeu faible</span>` : "";
+  const deps = (q.depends_on || []).length ? `<span>après ${q.depends_on.map(esc).join(", ")}</span>` : "";
+  const owner = q.owner && deptOf(q.owner) ? `<span class="chip" title="département qui porte la question">${emblem(q.owner, "av")}${esc(nameOf(q.owner))}</span>` : "";
+  const head = `<div class="small muted gq-meta"><b>${esc(q.id)}</b>${q.round > 1 ? `<span>série ${esc(q.round)}</span>` : ""}${stakes}${owner}${(q.refs || []).map(ghRef).join(" ")}${deps}</div>
+    <div class="q">${linkify(q.question, S.repo)}</div>
+    ${q.context ? `<div class="why">${linkify(q.context, S.repo)}</div>` : ""}
+    ${q.approach ? `<div class="why"><b>Approche de la Guildery :</b> ${linkify(q.approach, S.repo)}</div>` : ""}`;
+  if (a && !sel) return `<div class="ask gq done" id="${esc(key)}">${head}
+    <div class="sent">→ ${esc(grillAnswerLabel(q, a.answer))} · ${dayhm(a.at)} ${a.handled ? "· traitée" : `· en attente ${(a.answer === "dig" || v.startsWith("topic-")) && q.owner ? "de " + esc(nameOf(q.owner)) : "de Product"}`}
+      <button class="small" onclick="choice['${esc(key)}']='other';render()">répondre à nouveau</button></div></div>`;
+  const optBtns = opts.map(o => `<button class="${sel === o.key ? "sel" : ""} ${rec.key === o.key ? "rec" : ""}" ${pick(o.key)}><b>${esc(o.key)}</b>
+      <span>${linkify(o.label, S.repo)}${rec.key === o.key ? `<span class="rec-tag">recommandé</span>` : ""}</span>
+      ${o.effect ? `<span class="eff">${linkify(o.effect, S.repo)}</span>` : ""}</button>`).join("");
+  const ph = {other: "Ce que tu veux à la place (requis)", dig: "Ce qui te manque pour trancher (facultatif)"}[sel] || "Note (facultative)";
+  return `<div class="ask gq" id="${esc(key)}">${head}
+    ${opts.length ? `<div class="opts stack">${optBtns}</div>` : ""}
+    ${rec.text ? `<div class="recwhy"><b>${opts.length ? "Pourquoi " + esc(rec.key || "") : "Recommandé"} :</b> ${linkify(rec.text, S.repo)}</div>` : ""}
+    <div class="opts">${opts.length ? "" : `<button class="${sel === "agree" ? "sel" : ""}" ${pick("agree")} ${rec.text ? "" : "disabled"}>D'accord</button>`}
+      <button class="${sel === "other" ? "sel" : ""}" ${pick("other")}>Autrement…</button>
+      <button class="${sel === "dig" ? "sel" : ""}" ${pick("dig")} title="${esc(nameOf(q.owner || "product"))} t'explique dans la conversation, sans rien changer">À creuser</button>
+      <button class="${sel === "later" ? "sel" : ""}" ${pick("later")}>Plus tard</button></div>
+    ${sel ? `<div class="form"><textarea data-draft="${esc(key)}" placeholder="${ph}"></textarea>
+      <div><button class="primary small" ${busy[key] ? "disabled" : ""} onclick="sendGrill('${esc(v)}','${esc(q.id)}')">Envoyer</button>
+      <button class="small" onclick="choice['${esc(key)}']=null;render()">annuler</button></div></div>` : ""}</div>`;
+}
+function sendGrill(v, id) {
+  const key = `gq-${v}-${id}`, c = choice[key], note = (drafts[key] || "").trim();
+  if (c === "other" && !note) return alert("Dis ce que tu veux à la place.");
+  const topic = v.startsWith("topic-");   // a topic grill's answer goes to its owner (renderTopicGrill)
+  send(key, topic ? "/api/grill/topic/answer" : "/api/grill/answer", {[topic ? "topic" : "version"]: v, question: id, choice: c, note, thread: curConv("grill-" + v)},
+       () => { delete drafts[key]; choice[key] = null; });
+}
+function askGrill(v) {
+  const k = "grill-focus-" + v;
+  send(k, "/api/grill", {version: v, note: drafts[k] || ""}, () => delete drafts[k]);
+}
+// The cards he put « au grill » (GESTURES) prefill the next series' note, « Série sur #a, #b : <notes> », as long as
+// he hasn't written his own (poolPre: the last prefill); /api/grill empties the pool once the series is asked.
+const poolPre = {};
+const grillPoolNote = pool => pool.length ? `Série sur ${pool.map(p => "#" + p.number).join(", ")}`
+  + (pool.some(p => p.note) ? ` : ${pool.filter(p => p.note).map(p => `#${p.number} ${p.note}`).join(" ; ")}` : "") : "";
+function grillSource(s) {
+  if (/^https?:\/\//.test(s.url || "")) return `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label || s.url)}</a>`;
+  const p = String(s.path || "");
+  return SERVED.some(x => p.startsWith(x)) && !p.includes("..") ? `<a href="/files/${p.split("/").map(encodeURIComponent).join("/")}" target="_blank" rel="noopener">${esc(s.label || p)}</a>`
+    : `<span>${esc(s.label || "")} <code>${esc(p)}</code></span>`;
+}
+function grillBody(rel) {
+  const v = rel.version;
+  const G = rel.grill || {}, g = G.doc, ans = G.answers || {}, run = grillRun(v), fk = "grill-focus-" + v;
+  const waiting = run || G.requested != null || busy[fk], pool = G.pool || [], pre = grillPoolNote(pool);
+  if (pre !== poolPre[v] && [undefined, "", poolPre[v]].includes(drafts[fk])) drafts[fk] = pre;
+  poolPre[v] = pre;
+  const qs = ((g && g.questions) || []).filter(q => q && q.id), answered = qs.filter(q => ans[q.id]).length;
+  const state = run ? `<span class="chip acc"><span class="dot live"></span>série ${(g && g.round || 0) + 1} en préparation · ${dur(run.started_at)}</span>`
+    : G.requested != null ? requestedChip("série demandée")
+    : g ? `<span class="chip">série ${esc(g.round || 1)} · préparée ${dayhm(g.generated_at)}</span>` : "";
+  const head = `<section class="panel grill-head">
+      <h2 class="sec" style="font-size:18px">Grill ${state}</h2>
+      ${g && g.plan && g.plan.review_minutes ? `<div class="small muted">~${esc(g.plan.review_minutes)} min de revue prévues</div>` : ""}
+      <div class="banner small ${(G.gate || {}).open ? "ok" : "warn"}" style="margin:.6rem 0 0">${(G.gate || {}).open
+        ? (G.gate.waived ? `Grill levé par toi pour cette release : ${esc(G.gate.waived)}. bin/build ne la bloque pas.` : "Construction ouverte : chaque question à fort enjeu est tranchée et appliquée par Product.")
+        : `Construction bloquée (bin/build refuse cette release) : ${esc((G.gate || {}).reason || "pas encore de grill")}. Elle s'ouvre quand chaque question à fort enjeu a une réponse tranchée (pas « plus tard » ni « à creuser ») que Product a appliquée.`}</div>
+      ${G.failed ? `<div class="banner bad small" style="margin:.6rem 0 0">Le lancement de la série a échoué : ${esc(G.failed)}</div>` : ""}
+      ${G.uncovered && G.uncovered.length ? `<div class="banner warn small" style="margin:.6rem 0 0">La release a bougé depuis cette série : ${G.uncovered.map(ghRef).join(" ")} n'y ${G.uncovered.length > 1 ? "sont" : "est"} pas. Une nouvelle série les lira.</div>` : ""}
+      ${g ? "" : `<p class="small">Le grill met sous tes yeux le plan de la Guildery pour cette release : ce qui est prévu, comment elle s'y prend, puis 12 à 20 questions, chacune avec son contexte, l'approche prévue, la réponse recommandée et le département qui la porte (Product, Tech, QA, Design, Security, Marketing). Product prépare la série en consultant chaque département, applique tes réponses et te répond dans la conversation du grill ; « À creuser » va au porteur de la question, qui t'explique. Une série suivante creuse ce que tes réponses ont ouvert. Une série = une session opus (6 $ au plus).</p>`}
+      ${pool.length ? `<div class="small" style="margin-top:.6rem">Au grill (marquées dans « À construire ») : ${pool.map(p => ghRef(p.number)).join(" ")}</div>` : ""}
+      <div class="form"><textarea data-draft="${esc(fk)}" placeholder="Sur quoi insister (facultatif) : « les cas d'abus du lien public », « l'ordre des PRs »…"></textarea>
+        <div><button class="primary small" ${waiting ? "disabled" : ""} onclick="askGrill('${esc(v)}')">${g ? "Nouvelle série de questions" : "Préparer le grill"}</button>
+        ${g && g.focus ? `<span class="small muted">Focus de cette série : ${linkify(g.focus, S.repo)}</span>` : ""}</div></div>
+    </section>`;
+  if (!g) return `<div class="grillpage"><div>${head}</div>${grillConv(v)}</div>`;
+  const p = g.plan || {}, ap = g.approach || {}, list = (xs, tag = "ul") => (xs || []).length ? `<${tag}>${xs.map(x => `<li>${linkify(x, S.repo)}</li>`).join("")}</${tag}>` : "";
+  const plan = `<section class="panel grill-sec"><h2 class="sec">Ce qui est prévu</h2>
+      ${p.goal ? `<p>${linkify(p.goal, S.repo)}</p>` : ""}${p.nature ? `<p class="small muted">${linkify(p.nature, S.repo)}</p>` : ""}
+      ${(p.scope || []).map(s => `<div class="sig"><span>${ghRef(s.ref)} <b>${esc(s.title || "")}</b> ${s.what ? `<span class="muted">· ${linkify(s.what, S.repo)}</span>` : ""}</span>${s.status ? `<b class="muted">${esc(s.status)}</b>` : ""}</div>`).join("")}
+      ${(p.out_of_scope || []).length ? `<div class="small muted" style="margin-top:.6rem">Hors de cette release</div>${list(p.out_of_scope)}` : ""}
+    </section>
+    <section class="panel grill-sec"><h2 class="sec">Comment la Guildery s'y prend</h2>
+      ${ap.summary ? `<p>${linkify(ap.summary, S.repo)}</p>` : ""}
+      ${(ap.steps || []).length ? `<div class="small muted">Étapes</div>${list(ap.steps, "ol")}` : ""}
+      ${(ap.assumptions || []).length ? `<div class="small muted">Ce que le plan tient pour acquis</div>${list(ap.assumptions)}` : ""}
+      ${(ap.risks || []).length ? `<div class="small muted">Risques</div>${list(ap.risks)}` : ""}
+    </section>`;
+  const all = opened["grill-all-" + v], shown = qs.filter(q => all || !ans[q.id] || choice[`gq-${v}-${q.id}`]);
+  const themes = [...GRILL_THEMES, ...[...new Set(qs.map(q => q.theme))].filter(t => !GRILL_THEMES.some(([k]) => k === t)).map(t => [t, t || "Autres"])];
+  const groups = themes.map(([k, label]) => { const items = shown.filter(q => q.theme === k);
+    return items.length ? `<h3 class="gq-theme">${esc(label)} <span class="muted">${qs.filter(q => q.theme === k && ans[q.id]).length}/${qs.filter(q => q.theme === k).length}</span></h3>${items.map(q => grillCard(v, q, ans[q.id])).join("")}` : ""; }).join("");
+  const questions = `<section class="grill-qs"><h2 class="sec">Questions <span class="chip ${answered === qs.length ? "ok" : "acc"}">${answered}/${qs.length} répondues</span>
+      ${answered ? `<button class="small" onclick="opened['grill-all-${esc(v)}']=${all ? 0 : 1};render()">${all ? "masquer les répondues" : answered > 1 ? `voir aussi les ${answered} répondues` : "voir aussi la répondue"}</button>` : ""}</h2>
+      ${g.done ? `<div class="banner small">${linkify(g.done, S.repo)}</div>` : ""}
+      ${groups || `<div class="empty">${qs.length ? "Tout est répondu. Une nouvelle série creusera ce que tes réponses ont ouvert." : "Aucune question dans cette série."}</div>`}</section>`;
+  const sources = (g.sources || []).length ? `<details class="small grill-src" data-open="grill-src-${esc(v)}" ${opened["grill-src-" + v] ? "open" : ""}><summary class="muted">Sources lues (${g.sources.length})</summary>
+      <div class="links">${g.sources.map(grillSource).join("")}</div></details>` : "";
+  return `<div class="grillpage"><div>${head}${plan}${questions}${sources}</div>${grillConv(v)}</div>`;
+}
+function grillConv(v) {
+  return `<section class="panel convo grill-conv">${convPanel("grill-" + v, {chatId: "chat-grill-" + v, title: "Conversation du grill",
+    placeholder: "Conteste l'approche, pousse une question… « @tech … » pour t'adresser à Tech (Ctrl+Entrée)",
+    empty: "Tes réponses aux questions arrivent ici : Product les applique au plan de la release, avec le département qui porte la question, et te dit ce qui a changé. « À creuser » va droit au porteur."})}</section>`;
+}
+
+// A topic grill (bin/grill topic, Director 2026-10-03): one feature agents get
+// wrong, put to him as questions by its owner, Product (what it is for, its
+// rules) or Tech (how it is thought out and built), from inklyne's code, docs
+// and issues (bridge/grills/topic-<slug>.json). No release, no build gate, no
+// judge. Its answers go to the owner (thread grill-topic-<slug>), which then
+// has the feature's durable doc rewritten in an inklyne PR he reviews.
+// Asked from the department's page; shown at #dept/<owner>/grill/topic-<slug>.
+const TOPIC_DEPTS = ["product", "tech"];
+const TOPIC_THEMES = [["usage", "Usage"], ["conception", "Conception"], ["implementation", "Implémentation"], ["flou", "Zones floues"]];
+const topicOf = name => (S.topic_grills || []).find(t => t.name === name);
+function topicChip(T) {
+  const qs = ((T.doc && T.doc.questions) || []).filter(q => q && q.id), n = qs.filter(q => (T.answers || {})[q.id]).length;
+  return grillRun(T.name) ? `<span class="chip acc"><span class="dot live"></span>série en préparation</span>`
+    : T.requested != null ? `<span class="chip">demandé</span>` : T.failed ? `<span class="chip bad">échec</span>`
+    : `<span class="chip ${qs.length && n === qs.length ? "ok" : "acc"}">${n}/${qs.length} répondues</span>`;
+}
+function topicGrillsPanel(id) {
+  const k = "topic-new-" + id, mine = (S.topic_grills || []).filter(t => t.owner === id);
+  const form = `<div class="form"><input data-draft="${k}-subject" placeholder="Sujet : « la marge et les annotations »" style="width:100%">
+      <textarea data-draft="${k}-note" placeholder="Note (facultative) : ce que les agents comprennent mal, sur quoi insister…"></textarea>
+      <div><button class="primary small" ${busy[k] ? "disabled" : ""} onclick="askTopicGrill('${esc(id)}')">Préparer le grill</button>
+      <button class="small" onclick="opened['${k}']=0;render()">annuler</button></div></div>`;
+  return `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Grills thématiques</h2>
+      <p class="small muted" style="margin-top:0">Une feature que les agents comprennent mal, mise à plat en questions par ${esc(nameOf(id))} depuis le code, les docs et les issues d'inklyne. Tes réponses tranchées finissent dans une PR qui réécrit sa doc, que tu relis. Une série = une session opus (6 $ au plus).</p>
+      ${mine.map(t => `<div class="sig"><span><a href="#dept/${esc(id)}/grill/${esc(t.name)}">${esc(t.subject)}</a></span>${topicChip(t)}</div>`).join("")}
+      ${opened[k] ? form : `<div style="margin-top:.5rem"><button class="small" onclick="opened['${k}']=1;render()">Grill sur un sujet…</button></div>`}</section>`;
+}
+function askTopicGrill(id) {
+  const k = "topic-new-" + id, subject = (drafts[k + "-subject"] || "").trim();
+  if (!subject) return alert("Donne un sujet.");
+  send(k, "/api/grill/topic", {subject, dept: id, note: drafts[k + "-note"] || ""}, j => {
+    delete drafts[k + "-subject"]; delete drafts[k + "-note"]; opened[k] = 0;
+    if (j.topic) go(`dept/${id}/grill/${j.topic}`); });
+}
+function askTopicSeries(name) {
+  const k = "topic-focus-" + name;
+  send(k, "/api/grill/topic", {topic: name, note: drafts[k] || ""}, () => delete drafts[k]);
+}
+function renderTopicGrill(id, name) {
+  const T = topicOf(name), back = `<p class="small"><a href="#dept/${esc(id)}">← ${esc(nameOf(id))}</a></p>`;
+  if (!T) return back + `<div class="empty">Grill thématique introuvable : il apparaît dès que la demande est enregistrée.</div>`;
+  const g = T.doc, ans = T.answers || {}, run = grillRun(name), fk = "topic-focus-" + name, waiting = run || T.requested != null || busy[fk];
+  const qs = ((g && g.questions) || []).filter(q => q && q.id).map(q => ({...q, owner: T.owner})), answered = qs.filter(q => ans[q.id]).length;
+  const open = qs.filter(q => q.stakes === "high" && (!ans[q.id] || ["later", "dig"].includes(ans[q.id].answer))).length;
+  const state = run ? `<span class="chip acc"><span class="dot live"></span>série ${(g && g.round || 0) + 1} en préparation · ${dur(run.started_at)}</span>`
+    : T.requested != null ? requestedChip("série demandée")
+    : g ? `<span class="chip">série ${esc(g.round || 1)} · préparée ${dayhm(g.generated_at)}</span>` : "";
+  const head = `<section class="panel grill-head">
+      <h2 class="sec" style="font-size:18px">Grill · ${esc(T.subject)} ${state}</h2>
+      <div class="small muted">Tenu par ${emblem(T.owner, "av")}${esc(nameOf(T.owner))} · pas une release : aucun gate de construction</div>
+      ${g ? `<div class="banner small ${open ? "warn" : "ok"}" style="margin:.6rem 0 0">${open
+        ? `${open} question${open > 1 ? "s" : ""} à fort enjeu sans réponse tranchée : la doc de la feature attend qu'elles le soient.`
+        : `Chaque question à fort enjeu est tranchée : une fois tes réponses appliquées, ${esc(nameOf(T.owner))} fait ouvrir par le gouverneur la PR inklyne qui réécrit la doc de la feature. Tu la relis avant le merge.`}</div>` : ""}
+      ${T.failed ? `<div class="banner bad small" style="margin:.6rem 0 0">Le lancement de la série a échoué : ${esc(T.failed)}</div>` : ""}
+      ${g ? "" : `<p class="small">${esc(nameOf(T.owner))} lit le code, les docs et les issues d'inklyne sur ce sujet, relève ce qui est flou ou contradictoire, puis te pose les questions (usage, conception, implémentation, zones floues), chacune avec son contexte et la réponse recommandée.</p>`}
+      <div class="form"><textarea data-draft="${esc(fk)}" placeholder="Sur quoi insister (facultatif)"></textarea>
+        <div><button class="primary small" ${waiting ? "disabled" : ""} onclick="askTopicSeries('${esc(name)}')">${g ? "Nouvelle série de questions" : "Relancer la préparation"}</button>
+        ${g && g.focus ? `<span class="small muted">Focus de cette série : ${esc(g.focus)}</span>` : ""}</div></div>
+    </section>`;
+  const conv = `<section class="panel convo grill-conv">${convPanel("grill-" + name, {chatId: "chat-grill-" + name, title: "Conversation du grill",
+    placeholder: `Conteste, précise… (Ctrl+Entrée)`,
+    empty: `Tes réponses aux questions arrivent ici : ${nameOf(T.owner)} les note pour la doc de la feature et te dit ce qu'il en fait.`})}</section>`;
+  if (!g) return back + `<div class="grillpage"><div>${head}</div>${conv}</div>`;
+  const s = g.summary || {}, list = xs => (xs || []).length ? `<ul>${xs.map(x => `<li>${linkify(x, S.repo)}</li>`).join("")}</ul>` : "";
+  const summary = `<section class="panel grill-sec"><h2 class="sec">Ce que disent les sources</h2>
+      ${[["what", "À quoi elle sert"], ["design", "Comment elle est pensée"], ["implementation", "Comment elle est construite"]].map(([k, l]) => s[k] ? `<div class="small muted">${l}</div><p>${linkify(s[k], S.repo)}</p>` : "").join("")}
+      ${(s.docs || []).length ? `<div class="small muted">Les docs</div>${list(s.docs.map(x => `${x.path || ""} · ${x.state || ""} : ${x.says || ""}`))}` : ""}
+      ${s.target_doc ? `<div class="small muted">La doc à réécrire</div><p>${linkify(s.target_doc, S.repo)}</p>` : ""}</section>`;
+  const all = opened["grill-all-" + name], shown = qs.filter(q => all || !ans[q.id] || choice[`gq-${name}-${q.id}`]);
+  const themes = [...TOPIC_THEMES, ...[...new Set(qs.map(q => q.theme))].filter(t => !TOPIC_THEMES.some(([k]) => k === t)).map(t => [t, t || "Autres"])];
+  const groups = themes.map(([k, label]) => { const items = shown.filter(q => q.theme === k);
+    return items.length ? `<h3 class="gq-theme">${esc(label)} <span class="muted">${qs.filter(q => q.theme === k && ans[q.id]).length}/${qs.filter(q => q.theme === k).length}</span></h3>${items.map(q => grillCard(name, q, ans[q.id])).join("")}` : ""; }).join("");
+  const questions = `<section class="grill-qs"><h2 class="sec">Questions <span class="chip ${answered === qs.length ? "ok" : "acc"}">${answered}/${qs.length} répondues</span>
+      ${answered ? `<button class="small" onclick="opened['grill-all-${esc(name)}']=${all ? 0 : 1};render()">${all ? "masquer les répondues" : "voir aussi les répondues"}</button>` : ""}</h2>
+      ${g.done ? `<div class="banner small">${linkify(g.done, S.repo)}</div>` : ""}
+      ${groups || `<div class="empty">${qs.length ? "Tout est répondu." : "Aucune question dans cette série."}</div>`}</section>`;
+  const sources = (g.sources || []).length ? `<details class="small grill-src"><summary class="muted">Sources lues (${g.sources.length})</summary>
+      <div class="links">${g.sources.map(grillSource).join("")}</div></details>` : "";
+  return back + `<div class="grillpage"><div>${head}${summary}${questions}${sources}</div>${conv}</div>`;
+}
+
+// ------------------------------------------------------------- release review
+
+// The review of the whole release once every PR is integrated (tab Revue, #releases/<x.y.z>/review,
+// bin/release-review → bridge/release-reviews/<x.y.z>.json): a verdict, seven
+// dimensions, the findings with their proposals. He triages each finding (fix
+// in this release, follow-up issue, accept, dig) into the review's conversation
+// (review-<x.y.z>, beside), where the governor acts on it; a later round reads
+// the commits since and marks what they resolved.
+const REVIEW_DIMS = [["direction", "Direction produit"], ["implementation", "Implémentation"], ["debt", "Dette technique"],
+  ["refactoring", "Refactorisations"], ["tests", "Tests"], ["risks", "Risques"], ["readiness", "Prête pour main"]];
+const REVIEW_ANSWERS = {fix: "Corriger dans la release", "follow-up": "Issue de suivi", accept: "Accepter", dig: "À creuser"};
+const SEVERITY = {blocker: ["bad", "bloquant", "Bloquants"], should: ["warn", "à faire", "À faire"], nit: ["", "détail", "Détails"]};
+const DIM_VERDICT = {ok: ["ok", "ok"], concern: ["warn", "à surveiller"], blocker: ["bad", "bloquant"]};
+function findingCard(v, f, a) {
+  const key = `rf-${v}-${f.id}`, sel = choice[key], [scls, slabel] = SEVERITY[f.severity] || ["", f.severity || ""];
+  const dim = (REVIEW_DIMS.find(([k]) => k === f.dimension) || [0, f.dimension || ""])[1];
+  const pick = k => `onclick="choice['${esc(key)}']=${sel === k ? "null" : `'${esc(k)}'`};render()"`;
+  const resolved = f.status === "resolved";
+  const head = `<div class="small muted gq-meta"><b>${esc(f.id)}</b><span class="chip ${scls}">${esc(slabel)}</span><span>${esc(dim)}</span>
+      ${f.effort ? `<span>effort ${esc(f.effort)}</span>` : ""}${f.round > 1 ? `<span>passe ${esc(f.round)}</span>` : ""}${(f.refs || []).map(ghRef).join(" ")}
+      ${resolved ? `<span class="chip ok">résolu</span>` : ""}</div>
+    <div class="q">${linkify(f.title, S.repo)}</div>
+    ${f.detail ? `<div class="why">${linkify(f.detail, S.repo)}</div>` : ""}
+    ${(f.evidence || []).length ? `<div class="ev">${f.evidence.map(e => `<code>${esc(e)}</code>`).join(" ")}</div>` : ""}
+    ${f.proposal ? `<div class="why"><b>Proposition :</b> ${linkify(f.proposal, S.repo)}</div>` : ""}`;
+  if (resolved && !sel) return `<div class="ask gq done" id="${esc(key)}">${head}</div>`;
+  if (a && !sel) return `<div class="ask gq done" id="${esc(key)}">${head}
+    <div class="sent">→ ${esc(REVIEW_ANSWERS[a.answer] || a.answer)} · ${dayhm(a.at)} ${a.handled ? "· transmis au gouverneur" : "· en attente du gouverneur"}
+      <button class="small" onclick="choice['${esc(key)}']='fix';render()">changer</button></div></div>`;
+  const ph = {dig: "Ce qui te manque pour trancher (facultatif)", fix: "Précision pour le builder (facultatif)"}[sel] || "Note (facultative)";
+  return `<div class="ask gq" id="${esc(key)}">${head}
+    <div class="opts">${Object.entries(REVIEW_ANSWERS).map(([k, l]) => `<button class="${sel === k ? "sel" : ""} ${f.recommendation === k ? "rec" : ""}" ${pick(k)}>${l}${f.recommendation === k ? `<span class="rec-tag">recommandé</span>` : ""}</button>`).join("")}</div>
+    ${sel ? `<div class="form"><textarea data-draft="${esc(key)}" placeholder="${ph}"></textarea>
+      <div><button class="primary small" ${busy[key] ? "disabled" : ""} onclick="sendFinding('${esc(v)}','${esc(f.id)}')">Envoyer</button>
+      <button class="small" onclick="choice['${esc(key)}']=null;render()">annuler</button></div></div>` : ""}</div>`;
+}
+function sendFinding(v, id) {
+  const key = `rf-${v}-${id}`;
+  send(key, "/api/review/answer", {version: v, finding: id, choice: choice[key], note: (drafts[key] || "").trim(), thread: curConv("review-" + v)},
+       () => { delete drafts[key]; choice[key] = null; });
+}
+function askReview(v) {
+  const k = "review-note-" + v;
+  send(k, "/api/review", {version: v, note: drafts[k] || ""}, () => delete drafts[k]);
+}
+function reviewBody(rel) {
+  const v = rel.version;
+  const R = rel.review || {}, r = R.doc, ans = R.answers || {}, run = reviewRun(v), nk = "review-note-" + v, lot = isLot(rel);
+  const waiting = run || R.requested != null || busy[nk];
+  const state = run ? `<span class="chip acc"><span class="dot live"></span>passe ${(r && r.round || 0) + 1} en cours · ${dur(run.started_at)}</span>`
+    : R.requested != null ? requestedChip("demandée")
+    : r ? `<span class="chip">passe ${esc(r.round || 1)} · ${dayhm(r.generated_at)}</span>` : "";
+  const why = R.integrated || lot ? "" : [R.open_prs && R.open_prs.length ? `PRs pas encore intégrées : ${R.open_prs.map(ghRef).join(" ")}` : "",
+    R.todo && R.todo.length ? `issues sans PR : ${R.todo.map(ghRef).join(" ")}` : "", rel.prs.length ? "" : "aucune PR"].filter(Boolean).join(" · ");
+  const rv = r && r.reviewed || {};
+  const head = `<section class="panel grill-head">
+      <h2 class="sec" style="font-size:18px">Revue ${state}</h2>
+      ${r ? `<div class="small muted">Revu ${esc(rv.base || "origin/main")}…<code>${esc(String(rv.head || "").slice(0, 8))}</code>${rv.commits ? ` · ${esc(rv.commits)} commits` : ""}${rv.files ? ` · ${esc(rv.files)} fichiers` : ""}${rv.additions != null ? ` · +${esc(rv.additions)} −${esc(rv.deletions)}` : ""}${(rv.prs || []).length ? ` · ${rv.prs.length} PRs` : ""}</div>` : ""}
+      ${R.stale ? `<div class="banner warn small" style="margin:.6rem 0 0">La branche a bougé depuis cette passe (<code>${esc(String(rel.head || "").slice(0, 8))}</code>) : une nouvelle passe relit ce qui a changé et marque ce qui est résolu.</div>` : ""}
+      ${R.failed ? `<div class="banner bad small" style="margin:.6rem 0 0">Le lancement de la revue a échoué : ${esc(R.failed)}</div>` : ""}
+      ${r ? "" : lot ? `<p class="small">L'audit lit le lot entier : chaque fichier sous AUTO_PATHS ou le périmètre de son objectif (Réglages › Routines) et fidèle à sa routine, tout test affaibli (assertion retirée ou desserrée, skip, test supprimé, timeout ou tolérance relâchés, mock à la place du comportement réel), les chemins protégés, les collisions avec les releases ouvertes. Il re-mesure l'effet annoncé par chaque PR sur la tête du lot contre main (durées, couverture, répétitions du test instable) : « Ce que le lot a livré ». Il démarre seul dès que la PR vers main existe et que la tête a bougé ; tu peux le lancer avant. Une passe = une session opus (5 $ au plus).</p>`
+        : `<p class="small">La revue lit la release entière une fois toutes ses PRs intégrées : va-t-elle dans la direction produit voulue (L2, décisions du grill), est-elle bien implémentée, augmente-t-elle la dette technique, laisse-t-elle des refactorisations à faire ? Chaque constat vient avec sa preuve et une proposition ; tu choisis de le corriger dans la release, d'en faire une issue de suivi ou de l'accepter. Une passe = une session opus (5 $ au plus).</p>`}
+      ${why ? `<div class="banner small" style="margin:.6rem 0 0">Pas encore : ${why}.</div>` : ""}
+      <div class="form"><textarea data-draft="${esc(nk)}" placeholder="Sur quoi insister (facultatif) : « la dette du module sharing », « la cohérence mobile »…"></textarea>
+        <div><button class="primary small" ${waiting || (!R.integrated && !lot) ? "disabled" : ""} onclick="askReview('${esc(v)}')">${r ? "Nouvelle passe" : lot ? "Lancer l'audit" : "Lancer la revue"}</button></div></div>
+    </section>`;
+  if (!r) return `<div class="grillpage"><div>${head}</div>${reviewConv(v)}</div>`;
+  const [vcls, vlabel] = {ready: ["ok", "Prête pour main"], "fix-first": ["bad", "À corriger d'abord"], rethink: ["bad", "À repenser"]}[r.verdict] || ["", r.verdict || ""];
+  const dims = r.dimensions || [], list = xs => (xs || []).length ? `<ul>${xs.map(x => `<li>${linkify(x, S.repo)}</li>`).join("")}</ul>` : "";
+  const overview = `<section class="panel grill-sec"><h2 class="sec">Verdict <span class="chip ${vcls}">${esc(vlabel)}</span></h2>
+      ${r.summary ? `<p>${linkify(r.summary, S.repo)}</p>` : ""}
+      <div class="dims">${REVIEW_DIMS.map(([k, l]) => { const d = dims.find(x => x && x.id === k); if (!d) return "";
+        const [c, t] = DIM_VERDICT[d.verdict] || ["", d.verdict || ""];
+        return `<div class="dim ${c}"><div><b>${esc(l)}</b> <span class="chip ${c}">${esc(t)}</span></div><div class="small">${linkify(d.summary || "", S.repo)}</div></div>`; }).join("")}</div>
+    </section>
+    ${(r.debt && ((r.debt.added || []).length || (r.debt.removed || []).length)) ? `<section class="panel grill-sec"><h2 class="sec">Dette technique</h2>
+      ${(r.debt.added || []).length ? `<div class="small muted">Ajoutée par la release</div>${list(r.debt.added)}` : ""}
+      ${(r.debt.removed || []).length ? `<div class="small muted">Retirée</div>${list(r.debt.removed)}` : ""}</section>` : ""}`;
+  const fs = (r.findings || []).filter(f => f && f.id), all = opened["review-all-" + v];
+  const settled = f => f.status === "resolved" || ans[f.id];
+  const shown = fs.filter(f => all || !settled(f) || choice[`rf-${v}-${f.id}`]), nset = fs.filter(settled).length;
+  const groups = Object.entries(SEVERITY).map(([k, [, , l]]) => { const items = shown.filter(f => f.severity === k);
+    return items.length ? `<h3 class="gq-theme">${esc(l)} <span class="muted">${fs.filter(f => f.severity === k && settled(f)).length}/${fs.filter(f => f.severity === k).length}</span></h3>${items.map(f => findingCard(v, f, ans[f.id])).join("")}` : ""; }).join("");
+  const findings = `<section class="grill-qs"><h2 class="sec">Constats <span class="chip ${nset === fs.length ? "ok" : "acc"}">${nset}/${fs.length} tranchés</span>
+      ${nset ? `<button class="small" onclick="opened['review-all-${esc(v)}']=${all ? 0 : 1};render()">${all ? "masquer les tranchés" : nset > 1 ? `voir aussi les ${nset} tranchés` : "voir aussi le tranché"}</button>` : ""}</h2>
+      ${groups || `<div class="empty">${fs.length ? "Tout est tranché." : "Aucun constat."}</div>`}</section>`;
+  const extra = [(r.checked || []).length && `<details class="small grill-src" data-open="rv-ok-${esc(v)}" ${opened["rv-ok-" + v] ? "open" : ""}><summary class="muted">Vérifié et correct (${r.checked.length})</summary>${list(r.checked)}</details>`,
+    (r.metrics || []).length && `<details class="small grill-src" data-open="rv-m-${esc(v)}" ${opened["rv-m-" + v] ? "open" : ""}><summary class="muted">Mesures (${r.metrics.length})</summary>${list(r.metrics)}</details>`,
+    (r.sources || []).length && `<details class="small grill-src" data-open="rv-src-${esc(v)}" ${opened["rv-src-" + v] ? "open" : ""}><summary class="muted">Sources lues (${r.sources.length})</summary><div class="links">${r.sources.map(grillSource).join("")}</div></details>`]
+    .filter(Boolean).join("");
+  return `${lot ? deliveredTable(rel) : ""}<div class="grillpage"><div>${head}${overview}${findings}${extra}</div>${reviewConv(v)}</div>`;
+}
+// « Ce que le lot a livré »: the audit's `delivered` (operating/prompts/release-reviewer.md
+// « Lot auto »), one row per merged PR: what changed, the effect it announced, the
+// effect re-measured on the lot head against main, verified or not (inside the noise: not).
+function deliveredTable(rel) {
+  const r = (rel.review || {}).doc || {}, dl = (Array.isArray(r.delivered) ? r.delivered : []).filter(x => x && typeof x === "object");
+  if (!dl.length) return "";
+  const ok = dl.filter(x => x.verified === true).length, seen = new Set(dl.map(x => +x.pr));
+  const late = rel.prs.filter(p => p.state === "MERGED" && !seen.has(p.number)).map(p => p.number);
+  const rows = dl.map(x => `<tr class="${x.verified === true ? "" : "unv"}"><td>${ghRef(x.pr)}</td>
+      <td>${esc(x.routine || "")}${x.target ? `<div class="small muted">${esc(x.target)}</div>` : ""}</td>
+      <td class="w f">${linkify(x.what || "", S.repo)}</td><td class="f" data-l="annoncé">${linkify(x.claimed || "", S.repo)}</td>
+      <td class="f" data-l="mesuré">${linkify(x.measured || "", S.repo)}</td>
+      <td>${x.verified === true ? `<span class="chip ok">✓ vérifié</span>` : `<span class="chip warn">non vérifié</span>`}</td></tr>`).join("");
+  return `<section class="panel grill-sec" style="margin-bottom:16px"><h2 class="sec">Ce que le lot a livré <span class="chip ${ok === dl.length ? "ok" : "warn"}">${ok}/${dl.length} effets vérifiés</span></h2>
+    <p class="small muted">Chaque PR fusionnée sur ${esc(rel.branch)}, l'effet qu'elle annonce et celui que l'audit a re-mesuré sur la tête du lot contre main, répétitions comprises : un écart dans le bruit reste non vérifié.${late.length ? ` ${late.length} PR fusionnée${late.length > 1 ? "s" : ""} sans ligne ici (fusionnée${late.length > 1 ? "s" : ""} depuis cet audit, ou omise${late.length > 1 ? "s" : ""}) : ${late.slice(0, 30).map(ghRef).join(" ")}${late.length > 30 ? " …" : ""}. Une nouvelle passe ${late.length > 1 ? "les" : "la"} lit.` : ""}</p>
+    <div class="lotwrap"><table class="list lot"><thead><tr><th>PR</th><th>Routine</th><th>Ce qui a changé</th><th>Effet annoncé</th><th>Effet mesuré</th><th>Vérifié</th></tr></thead>
+    <tbody>${rows}</tbody></table></div></section>`;
+}
+// An auto lot's Routines: one row per run of memory/log/routines.jsonl (bin/console fetch_lots), newest first.
+const RUN_STATE = {merged: ["ok", "PR fusionnée"], open: ["acc", "PR ouverte"], closed: ["warn", "PR fermée"], none: ["", "sans PR"]};
+function runsBody(rel) {
+  const runs = rel.runs || [], by = {};
+  runs.forEach(x => { by[x.routine] = (by[x.routine] || 0) + 1; });
+  const rows = runs.slice().reverse().map(x => { const [c, l] = RUN_STATE[x.state] || ["", x.state];
+    return `<tr><td class="nw">${esc(dayhm(x.at))}</td><td>${esc(x.routine)}</td><td class="w f">${linkify(x.target, S.repo)}</td>
+      <td data-l="issue">${ghRef(x.issue) || "—"}</td><td data-l="PR">${ghRef(x.pr) || "—"}</td>
+      <td><span class="chip ${c}">${esc(l)}</span>${x.note ? `<div class="small muted">${esc(x.note)}</div>` : ""}</td></tr>`; }).join("");
+  return `<section class="panel grill-sec"><h2 class="sec">Routines <span class="chip">${runs.length} run${runs.length > 1 ? "s" : ""}</span></h2>
+    <p class="small muted">Les chantiers auto lancés pour ne pas perdre le quota de la semaine (memory/log/routines.jsonl), le plus récent en premier${runs.length ? " : " + Object.entries(by).map(([k, n]) => `${esc(k)} ${n}`).join(" · ") : ""}.</p>
+    ${runs.length ? `<div class="lotwrap"><table class="list lot"><thead><tr><th>Heure</th><th>Routine</th><th>Cible</th><th>Issue</th><th>PR</th><th>État</th></tr></thead><tbody>${rows}</tbody></table></div>`
+      : `<div class="empty">Aucun run auto pour ce lot.</div>`}</section>`;
+}
+function reviewConv(v) {
+  return `<section class="panel convo grill-conv">${convPanel("review-" + v, {chatId: "chat-review-" + v, title: "Conversation de la revue",
+    placeholder: "Conteste un constat, demande une précision… (Ctrl+Entrée)",
+    empty: "Tes choix sur les constats arrivent ici : le gouverneur ouvre les issues, lance les corrections et te dit où elles en sont."})}</section>`;
+}
+
+// ------------------------------------------------------------- cadrage
+
+// The release's scope (department.md *Cadrage*): its milestone's issues by
+// priority with their department and PR, the release's nature, and his
+// validation (a `scope:` message, `covers:` the numbers he saw). Product leads
+// the cadrage's conversation (scope-<x.y.z>) and moves the issues; Tech, QA and
+// Marketing speak in it when Product or he asks them (SCOPE_VOICES).
+const PRIO_CLS = {critical: "bad", high: "warn", medium: "acc", low: ""};
+function scopeBody(rel) {
+  const v = rel.version, P = rel.scope || {}, rows = P.issues || [], a = P.agreed, k = "scope-note-" + v;
+  const nature = NATURES[P.nature] ? `${NATURES[P.nature][0].toLowerCase()} : ${NATURES[P.nature][1]}` : "";
+  const dept = id => { const d = deptOf(id); return `<span class="chip">${d ? emblem(d.id) : ""}${esc(d ? d.name : id)}</span>`; };
+  const table = rows.length ? `<table class="list">${rows.map(i => `<tr>
+      <td style="white-space:nowrap">${ghRef(i.number)}</td>
+      <td class="small">${esc(i.title)}${i.state !== "OPEN" ? ` <span class="chip ok">fermée</span>` : ""}</td>
+      <td>${i.priority ? `<span class="chip ${PRIO_CLS[i.priority] || ""}">${esc(i.priority)}</span>` : `<span class="chip warn" title="pas de priority:*">sans priorité</span>`}</td>
+      <td>${i.depts.length ? i.depts.map(dept).join(" ") : `<span class="chip warn">sans département</span>`}${i.depts.length > 1 ? ` <span class="chip bad">double</span>` : ""}</td>
+      <td class="small muted">${esc(i.type || "")}</td>
+      <td>${i.pr === "merged" ? `<span class="chip ok">PR intégrée</span>` : i.pr === "open" ? `<span class="chip acc">PR en cours</span>` : `<span class="chip">à construire</span>`}</td></tr>`).join("")}</table>`
+    : `<div class="empty">Le milestone ${esc(v)} n'a pas encore d'issue : propose-en dans la conversation, Product les y range.</div>`;
+  // What moved since his validation: + #N / − #N titled (always there), and on his click a summary by the
+  // default model (/api/scope/summary), « périmé » once the moved numbers differ from the ones it covers.
+  const M = P.moved || [], C = P.change_summary, ks = "scope-sum-" + v;
+  const fresh = !!(C && C.text && !C.busy && JSON.stringify(C.moved) === JSON.stringify(M));
+  const moves = [...(P.added || []).map(i => `<li>+ ${ghRef(i.number)} ${esc(i.title)}</li>`),
+    ...(P.removed || []).map(i => `<li>− ${ghRef(i.number)} ${esc(i.title || "(titre inconnu)")} <span class="muted">${i.milestone ? `→ milestone ${esc(i.milestone)}` : "· dans aucune autre release ouverte"}</span></li>`)].join("");
+  const sum = C && C.text && !C.busy ? `<div style="margin:.3rem 0 0">${fresh ? "" : `<span class="chip warn" title="écrit pour ${(C.moved || []).map(n => "#" + n).join(" ")}">périmé</span> `}${linkify(C.text, S.repo)} <span class="muted">· ${dayhm(C.at)}</span></div>` : "";
+  const since = a && M.length ? `<div style="flex-basis:100%">Depuis ta validation du ${esc(t(a.at).toLocaleString("fr-FR", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris"}))} (${a.covers.length} issues${a.handled ? "" : ", en attente de Product"}) :
+      <ul style="margin:.3rem 0;padding-left:.4rem;list-style:none">${moves}</ul>
+      <div><button class="small" ${busy[ks] || (C && C.busy) ? "disabled" : ""} onclick="send('${esc(ks)}','/api/scope/summary',{version:'${esc(v)}'})">${C && C.busy ? "Résumé en cours…" : C && C.text ? (fresh ? "Refaire le résumé" : "Refaire le résumé (périmé)") : "Résumer les changements"}</button>${C && C.error && !C.busy ? ` <span class="chip bad">Le résumé a échoué : ${esc(C.error)}</span>` : ""}</div>
+      ${sum}<div style="margin:.3rem 0 0">Valide à nouveau quand il te convient.</div></div>` : "";
+  const status = a ? `<div class="banner small ${M.length ? "warn" : "ok"}" style="margin:.6rem 0 0">${since || `Périmètre validé ${dayhm(a.at)} (${a.covers.length} issues)${a.handled ? "" : " · en attente de Product"}.`}</div>` : "";
+  const head = `<section class="panel grill-head">
+      <h2 class="sec" style="font-size:18px">Cadrage et priorisation ${nature ? `<span class="chip">${esc(P.nature)}</span>` : ""}</h2>
+      ${nature ? `<div class="small muted">Release ${esc(nature)}.</div>` : ""}
+      <p class="small">Ce que la release contient et dans quel ordre, avant son grill : tu en discutes avec Product (priorités générales, issues à ajouter ou à sortir, ordre), qui demande leur avis à Tech, QA et Marketing dans la conversation et range le milestone. Tu peux t'adresser à chacun directement. Tu valides le périmètre quand il te convient ; rien n'est construit avant.</p>
+      ${status}
+      <div class="form"><textarea data-draft="${esc(k)}" placeholder="Note avec ta validation (facultatif) : « #1922 peut glisser à la suivante si ça coince »…"></textarea>
+        <div><button class="primary small" ${busy[k] || !rows.length ? "disabled" : ""} onclick="agreeScope('${esc(v)}','${fresh ? esc(C.at) : ""}')">${a ? "Valider à nouveau ce périmètre" : "Valider ce périmètre"}</button></div></div>
+    </section>
+    <section class="panel grill-sec"><h2 class="sec">Issues du milestone <span class="chip">${rows.length}</span></h2>${table}</section>`;
+  return `<div class="grillpage"><div>${head}</div><section class="panel convo grill-conv">${convPanel("scope-" + v, {chatId: "chat-scope-" + v, title: "Conversation du cadrage",
+    placeholder: "Priorités, issues à ajouter ou sortir, ordre… « @tech … » pour t'adresser à Tech (Ctrl+Entrée)",
+    empty: "Dis à Product ce que doit porter cette release : il propose un périmètre, demande leur avis à Tech, QA et Marketing, range le milestone et te répond ici."})}</section></div>`;
+}
+function agreeScope(v, summaryAt) {
+  const k = "scope-note-" + v;
+  send(k, "/api/scope/agree", {version: v, note: drafts[k] || "", thread: curConv("scope-" + v), summary_at: summaryAt || ""}, () => delete drafts[k]);
+}
+
+// ------------------------------------------------------------- mise au carré
+
+// What stands between the release and a clean merge into main, read from
+// GitHub and the live stack (bin/console straight_view): the branch against
+// main, the PR to main (state, Closes #N, notes), labels and milestones. « Mettre
+// au carré » asks bin/straighten for a session that fixes them (a chantier).
+const CK_ICON = {ok: "✓", info: "·", warn: "!", bad: "✕"};
+function straightBody(rel) {
+  const v = rel.version, X = rel.straight || {}, d = X.doc, run = straightRun(v), k = "straight-note-" + v;
+  const waiting = run || X.requested != null || busy[k];
+  const rank = {bad: 0, warn: 1, info: 2, ok: 3};
+  const checks = (X.checks || []).slice().sort((a, b) => rank[a.level] - rank[b.level]);
+  const state = run ? `<span class="chip acc"><span class="dot live"></span>en cours · ${dur(run.started_at)}</span>` : X.requested != null ? requestedChip("demandée")
+    : d ? `<span class="chip">dernière passe ${dayhm(d.generated_at)}</span>` : "";
+  const rows = checks.map(c => `<div class="ck ${esc(c.level)}"><span class="ic">${CK_ICON[c.level] || "·"}</span><span>${esc(c.label)}${(c.nums || []).length ? ` <span class="small">${c.nums.slice(0, 20).map(ghRef).join(" ")}${c.nums.length > 20 ? " …" : ""}</span>` : ""}${c.detail ? `<div class="small muted">${linkify(c.detail, S.repo)}</div>` : ""}</span></div>`).join("");
+  const report = d ? `<section class="panel grill-sec"><h2 class="sec">Dernière mise au carré <span class="small muted">${dayhm(d.generated_at)}${d.head ? ` · <code>${esc(String(d.head).slice(0, 8))}</code>` : ""}</span></h2>
+      ${d.summary ? `<p>${linkify(d.summary, S.repo)}</p>` : ""}
+      ${(d.done || []).length ? `<div class="small muted">Fait</div><ul>${d.done.map(x => `<li>${linkify(x.what || "", S.repo)}</li>`).join("")}</ul>` : ""}
+      ${(d.left || []).length ? `<div class="small muted">Laissé</div><ul>${d.left.map(x => `<li>${linkify(x.why || "", S.repo)} ${x.who ? whoChip(x.who) : ""}</li>`).join("")}</ul>` : ""}</section>` : "";
+  const head = `<section class="panel grill-head">
+      <h2 class="sec" style="font-size:18px">Mise au carré ${state}</h2>
+      <p class="small">Avant ton merge dans main : la branche rebasée sur main, chaque issue et PR étiquetée et au milestone, la PR vers main à jour (notes, <code>Closes #N</code> de chaque issue, sortie du brouillon une fois la revue sans bloquant), la stack sur le dernier commit. Une passe = une session (chantier devops, 2 $ au plus) qui corrige ce qu'elle peut et te dit ce qui reste.</p>
+      ${X.failed ? `<div class="banner bad small" style="margin:.6rem 0 0">Le lancement a échoué : ${esc(X.failed)}</div>` : ""}
+      <div class="form"><textarea data-draft="${esc(k)}" placeholder="Consigne (facultatif) : « ne touche pas à la description de #1965 »…"></textarea>
+        <div><button class="primary small" ${waiting ? "disabled" : ""} onclick="askStraighten('${esc(v)}')">${d ? "Nouvelle passe" : "Mettre au carré"}</button>
+        <span class="small muted">${X.open ? `${X.open} point${X.open > 1 ? "s" : ""} à reprendre` : "Rien à reprendre"}</span></div></div>
+    </section>
+    <section class="panel grill-sec"><h2 class="sec">Contrôles <span class="small muted">lus sur GitHub ${dayhm(S.gh_at)}</span></h2><div class="checks">${rows || `<div class="empty">Pas encore lu.</div>`}</div></section>`;
+  return `<div class="grillpage"><div>${head}${report}</div><section class="panel convo grill-conv">${convPanel("straighten-" + v, {chatId: "chat-straighten-" + v, title: "Conversation de la mise au carré",
+    placeholder: "Une question sur un contrôle, une consigne… (Ctrl+Entrée)",
+    empty: "Le gouverneur te répond ici sur ce que la mise au carré a fait ou laissé."})}</section></div>`;
+}
+function askStraighten(v) {
+  const k = "straight-note-" + v;
+  send(k, "/api/straighten", {version: v, note: drafts[k] || ""}, () => delete drafts[k]);
+}
+
+// ------------------------------------------------------------- livraison
+
+// Every make ci of the release, newest first (bin/console release_ci_runs: the queue's runs
+// and the ledgers read back from release/<x.y.z>), not only the one the ledger check reads:
+// an error or a relaunch shows here without opening the Labo. LAB_STATUS, labSecs: lab.js.
+function shipCiRuns(rel) {
+  const runs = rel.ci_runs || [];
+  if (!runs.length) return `<p class="small muted">Aucun <code>make ci</code> de cette release pour l'instant (<code>bin/verify release ${esc(rel.version)}</code>).</p>`;
+  return `<h3 class="small" style="margin:.8rem 0 .3rem">Runs <code>make ci</code> de la release <span class="muted">· ${runs.length} · détail dans <a href="#lab">le Labo</a></span></h3>
+    <table class="list">${runs.map(x => { const [l, cls] = LAB_STATUS[x.status] || [x.status, ""];
+      const why = (x.failed || []).length ? x.failed.map(c => `<span class="chip bad">${esc(c)}</span>`).join(" ") : x.reason ? `<span class="muted">${esc(x.reason)}</span>` : "";
+      return `<tr><td class="small muted" style="white-space:nowrap" title="${esc(x.finished_at || "")}">${dayhm(x.finished_at)}</td>
+        <td><code class="small">${esc(String(x.sha || "").slice(0, 8))}</code></td><td><span class="chip ${cls}">${esc(l)}</span></td>
+        <td class="small" style="white-space:nowrap" title="durée">${labSecs(x.duration_s)}</td>
+        <td class="small muted" style="white-space:nowrap" title="attente en file">${x.wait_s != null ? `attente ${labSecs(x.wait_s)}` : x.source === "ledger" ? "à la main" : ""}</td>
+        <td class="small">${why}</td><td class="small"><a href="#lab">Labo</a></td></tr>`; }).join("")}</table>`;
+}
+
+// His merge of release/<x.y.z> into main (a merge commit, L5 *Git flow*): every
+// condition bin/console ship_view checks (the earlier steps, the PR to main, the
+// ledger line on a green `make ci`, the release notes), and the merge button,
+// live only when all are green (the server checks again). Merged, the release
+// leaves the board for Releases › Archives on its own and bin/postmortem writes
+// how it went.
+function shipBody(rel) {
+  const v = rel.version, tm = rel.to_main, Sh = rel.ship || {}, k = "merge-" + v;
+  const stack = (S.stacks || []).find(s => s.branch === rel.branch);
+  const txt = s => linkify(s, S.repo).replace(/`([^`]+)`/g, "<code>$1</code>");
+  const left = Sh.notes_left || [];
+  const ack = left.length ? `<div class="small" style="margin-top:.3rem">
+      ${left.map(c => `<div class="muted">${c.pr ? ghRef(c.pr) : `<code>${esc(c.sha.slice(0, 8))}</code>`} ${esc(c.subject)}</div>`).join("")}
+      <button class="small" style="margin-top:.3rem" ${busy["notes-" + v] ? "disabled" : ""} onclick="notesOk('${esc(v)}')">Les notes couvrent ${left.length > 1 ? "ces changements" : "ce changement"}</button></div>` : "";
+  const row = c => `<div class="ck ${c.level === "ok" ? "ok" : c.level === "bad" ? "bad" : "warn"}"><span class="ic">${CK_ICON[c.level] || "!"}</span><span>${c.step
+      ? `<a href="#" onclick="event.preventDefault();pickStep('${esc(v)}','${esc(c.step)}')">${esc(c.label)}</a>` : txt(c.label)}${c.detail
+      ? `<div class="small muted">${txt(c.detail)}</div>` : ""}${c.id === "notes" ? ack : ""}</span></div>`;
+  const checks = `<div class="checks">${(Sh.checks || []).map(row).join("")}</div>`;
+  const head = tm ? `<p><a class="chip acc" href="${esc(tm.url)}" target="_blank" rel="noopener">PR vers main #${tm.number}</a> ${esc(tm.title)}
+      <span class="small muted">${esc((tm.merge_state || "").toLowerCase())} · fermera ${(tm.closes || []).length}/${rel.issues.filter(i => i.state === "OPEN").length} issues · tête <code>${esc((rel.head || "").slice(0, 8))}</code></span></p>`
+    : isLot(rel) ? `<div class="banner warn small">Pas encore de PR vers main : le gouverneur l'ouvre à l'échéance (${esc(frDay(rel.date))}), le lot rebasé sur main, avec chaque PR et chaque test supprimé ou skippé.</div>`
+    : `<div class="banner warn small">Pas encore de PR vers main : la mise au carré la crée en brouillon.</div>`;
+  const open = (Sh.checks || []).filter(c => c.level !== "ok").length;
+  return `<section class="panel grill-sec"><h2 class="sec">Livraison</h2>${head}${checks}${isLot(rel) ? "" : shipCiRuns(rel)}
+      ${stack && S.portal ? `<p class="small">Dernier essai sur la stack live (${esc(stack.status)} · ${esc(stack.deployed || "")}) : <a href="${esc(S.portal)}" target="_blank">tester →</a></p>` : ""}
+      <div class="form" style="margin-top:.6rem"><div><button class="primary small" ${Sh.ready && tm && !busy[k] ? "" : "disabled"} onclick="mergeRelease('${esc(v)}')">${busy[k] ? "Merge…" : `Merger ${esc(rel.branch)} dans main`}</button>
+        <span class="small muted">${Sh.ready ? "merge commit, ni squash ni rebase" : `${open} point${open > 1 ? "s" : ""} encore ouvert${open > 1 ? "s" : ""} ci-dessus`}</span></div></div>
+      <div class="banner small" style="margin-top:.6rem">${isLot(rel) ? "Une fois mergé, le lot passe de lui-même dans Releases › Archives (sans post-mortem)." : "Une fois mergée, elle passe d'elle-même dans Releases › Archives et son post-mortem s'écrit."}</div></section>`;
+}
+
+// ------------------------------------------------------------- archives
+
+// The releases merged into main, archived at the merge (bin/console archive →
+// bridge/archives/<x.y.z>.release.json, the release as the board last showed
+// it) and the post-mortem of each (bin/postmortem → <x.y.z>.json), newest
+// first. #releases/archives/<x.y.z> opens one.
+const PM_VERDICT = {smooth: ["ok", "sans accroc"], bumpy: ["warn", "avec des détours"], rough: ["bad", "difficile"]};
+const postmortemRun = v => (S.running || []).find(s => s.role === "postmortem-" + v);
+let archScrolled = "";
+function renderArchives(arg) {
+  const A = S.archives || [];
+  if (arg && archScrolled !== arg) {
+    archScrolled = arg; opened["arch-" + arg] = true;
+    setTimeout(() => { const el = document.getElementById("arch-" + arg); el && el.scrollIntoView({block: "start"}); });
+  }
+  if (!A.length) return `<div class="empty">Aucune release archivée. Une release mergée dans main passe ici d'elle-même et son post-mortem s'écrit.</div>`;
+  return `<p class="small muted" style="margin:0 0 12px">Les releases mergées dans main, archivées au merge, chacune avec son post-mortem. La plus récente en premier.</p>`
+    + relRail("arch", A.map(a => { const [vc, vl] = a.postmortem ? PM_VERDICT[a.postmortem.verdict] || ["", a.postmortem.verdict || ""] : ["", ""];
+        return isLot(a) ? [a.version, `<span class="chip vio">auto</span>`, relLabel(a)] : [a.version, vl ? `<span class="chip ${vc}">${esc(vl)}</span>` : ""]; }))
+    + `<div class="rellist">${A.map((a, i) => archiveCard(a, i === 0)).join("")}</div>`;
+}
+// A release's gates after its merge (bin/console refresh_gates, every 10 min while one is open):
+// each one's time and the gap from the one before; the first open one says when it was last
+// read, a warning 24 h after the merge. A release archived before the gates were followed has no
+// `live` (gates_backfilled: a read time would not be when the page changed).
+const GATES = [["merged", "mergée"], ["packages", "paquets"], ["published", "publiée"], ["live", "en ligne"]];
+function archGates(a) {
+  const g = a.gates;
+  if (!g) return "";
+  let prev = "", open = false;
+  const late = Date.now() - t(g.merged) > 864e5;
+  return `<span class="gates small">${GATES.map(([k, l]) => {
+    if (g[k]) { const s = `<span class="chip ok" title="${esc(g[k])}">${l} ${dayhm(g[k])}${prev ? ` · ${dur(prev, g[k])}` : ""}</span>`; prev = g[k]; return s; }
+    if (k === "live" && a.gates_backfilled) return `<span class="chip" title="archivée avant le suivi des portes : l'heure de mise en ligne ne peut plus être lue">${l} : non suivie</span>`;
+    if (open) return `<span class="chip next">${l}</span>`;
+    open = true;
+    return `<span class="chip ${late ? "warn" : "acc"}" title="${late ? "plus de 24 h après le merge : la release attend à cette porte" : "vérifiée toutes les 10 min"}">${l} : ${a.gates_checked ? `vérifié à ${hm(a.gates_checked)}` : "pas encore vérifié"}</span>`;
+  }).join(" → ")}</span>`;
+}
+function archiveCard(a, first) {
+  const v = a.version, pm = a.postmortem, M = a.merged_main || {}, ss = a.sessions || {}, key = "arch-" + v, nk = "pm-note-" + v, lot = isLot(a);
+  const run = postmortemRun(v), waiting = run || a.requested != null || busy[nk];
+  const prs = a.prs || [], iss = a.issues || [], merged = prs.filter(p => p.state === "MERGED").length, closed = iss.filter(i => i.state !== "OPEN").length;
+  const [vc, vl] = pm ? PM_VERDICT[pm.verdict] || ["", pm.verdict || ""] : ["", ""];
+  const state = lot ? `<span class="chip vio" title="lot auto : pas de post-mortem">lot auto</span>`
+    : run ? `<span class="chip acc"><span class="dot live"></span>post-mortem en cours · ${dur(run.started_at)}</span>`
+    : a.requested != null ? requestedChip("post-mortem demandé")
+    : pm ? `<span class="chip ${vc}">${esc(vl)}</span>` : a.failed ? `<span class="chip bad">post-mortem en échec</span>` : `<span class="chip">pas de post-mortem</span>`;
+  const list = xs => (xs || []).length ? `<ul>${xs.map(x => `<li>${linkify(x, S.repo)}</li>`).join("")}</ul>` : "";
+  const owner = o => o === "director" ? "Directeur" : ((S.roster || []).find(d => d.id === o) || {}).name || o;
+  const why = x => `<li>${x.ref ? ghRef(x.ref) + " " : ""}${linkify(x.why || x.title || "", S.repo)}</li>`;
+  const arr = x => Array.isArray(x) ? x : [], decided = arr(pm && pm.decisions).filter(g => g && typeof g === "object");
+  const decision = (x, k) => `<details class="small" data-open="${esc(k)}" ${opened[k] ? "open" : ""}><summary>${linkify(x.decision || "", S.repo)}</summary>
+      ${x.answer ? `<div><span class="muted">Ta réponse :</span> ${linkify(x.answer, S.repo)}</div>` : ""}
+      <div class="muted">${[x.from && esc(x.from), x.at && esc(x.at), ...arr(x.refs).map(ghRef)].filter(Boolean).join(" · ")}</div></details>`;
+  const facts = `<section><div class="small">
+      ${M.url ? `<a class="chip ok" href="${esc(M.url)}" target="_blank" rel="noopener">mergée dans main #${esc(M.number)}</a>` : ""}
+      ${a.milestone ? `<a class="chip" href="${esc(a.milestone.url)}" target="_blank" rel="noopener">milestone ${esc(a.milestone.title)}</a>` : ""}
+      <span class="chip" title="${esc(Object.entries(ss.by_kind || {}).map(([k, x]) => `${k} : ${x.count} · ${usd(x.cost_usd)}`).join("\n"))}">${ss.count || 0} session${ss.count > 1 ? "s" : ""} enregistrée${ss.count > 1 ? "s" : ""} · ${usd(ss.cost_usd || 0)}</span>
+      ${lot ? `<span class="chip">${(a.runs || []).length} run${(a.runs || []).length > 1 ? "s" : ""} auto</span>` : ""}${relDemos(a)}${talk("release-" + v, "governor", "Release " + v)}</div>
+      ${a.priority ? `<p class="small"><b>Priorité :</b> ${esc(a.priority)}</p>` : ""}
+      ${a.summary ? `<div class="relsum"><p>${esc(a.summary)}</p><div class="small muted">Ce que ça a changé pour l'utilisateur</div></div>` : ""}
+      ${a.note ? `<p class="small muted">Ta note à l'archivage : ${esc(a.note)}</p>` : ""}</section>`;
+  const report = !pm ? "" : `<section><h2 class="sec">Post-mortem <span class="chip ${vc}">${esc(vl)}</span><span class="small muted">${dayhm(pm.generated_at)}</span></h2>
+      ${pm.summary ? `<p>${linkify(pm.summary, S.repo)}</p>` : ""}</section>
+    ${decided.length ? `<section><h2 class="sec">Décisions</h2>${decided.map((g, i) => `<div class="pm-item"><b>${esc(g.theme || "")}</b>
+        ${g.summary ? `<p>${linkify(g.summary, S.repo)}</p>` : ""}
+        ${arr(g.items).map((x, j) => decision(x || {}, `pm-d-${v}-${i}-${j}`)).join("")}</div>`).join("")}</section>` : ""}
+    ${pm.delivery ? `<section><h2 class="sec">Livré</h2><p class="small">${esc(pm.delivery.shipped ?? "?")} livrés sur ${esc(pm.delivery.planned ?? "?")} prévus</p>
+      ${(pm.delivery.out || []).length ? `<div class="small muted">Sortis de la release</div><ul>${pm.delivery.out.map(why).join("")}</ul>` : ""}
+      ${(pm.delivery.unplanned || []).length ? `<div class="small muted">Entrés sans être prévus</div><ul>${pm.delivery.unplanned.map(why).join("")}</ul>` : ""}</section>` : ""}
+    ${(pm.went_well || []).length ? `<section><h2 class="sec">Ce qui a bien marché</h2>${list(pm.went_well)}</section>` : ""}
+    ${(pm.went_wrong || []).length ? `<section><h2 class="sec">Ce qui a coincé</h2>${pm.went_wrong.map(x => `<div class="pm-item bad"><b>${linkify(x.what || "", S.repo)}</b>
+        ${x.impact ? `<div><span class="muted">Coût :</span> ${linkify(x.impact, S.repo)}</div>` : ""}
+        ${x.cause ? `<div><span class="muted">Cause :</span> ${linkify(x.cause, S.repo)}</div>` : ""}
+        ${(x.evidence || []).length ? `<div class="small muted">${x.evidence.map(e => linkify(e, S.repo)).join(" · ")}</div>` : ""}</div>`).join("")}</section>` : ""}
+    ${(pm.lessons || []).length ? `<section><h2 class="sec">Leçons</h2>${pm.lessons.map(l => `<div class="pm-item ok"><b>${esc(l.id || "")}</b> ${linkify(l.lesson || "", S.repo)}
+        ${l.action ? `<div><span class="muted">À changer :</span> ${linkify(l.action, S.repo)}</div>` : ""}
+        <div class="small muted">${l.owner ? `<span class="chip">${esc(owner(l.owner))}</span> ` : ""}${l.kind ? esc(l.kind) : ""}${l.target ? ` · <code>${esc(l.target)}</code>` : ""}</div></div>`).join("")}</section>` : ""}
+    ${(pm.follow_ups || []).length ? `<section><h2 class="sec">Reste à faire</h2><ul>${pm.follow_ups.map(why).join("")}</ul></section>` : ""}
+    ${[(pm.timeline || []).length && `<details class="small grill-src" data-open="pm-tl-${esc(v)}" ${opened["pm-tl-" + v] ? "open" : ""}><summary class="muted">Chronologie (${pm.timeline.length})</summary><ol>${pm.timeline.map(e => `<li><b>${esc(e.at || "")}</b> ${linkify(e.event || "", S.repo)}</li>`).join("")}</ol></details>`,
+      (pm.numbers || []).length && `<details class="small grill-src" data-open="pm-n-${esc(v)}" ${opened["pm-n-" + v] ? "open" : ""}><summary class="muted">Chiffres (${pm.numbers.length})</summary>${list(pm.numbers)}</details>`,
+      (pm.gaps || []).length && `<details class="small grill-src" data-open="pm-g-${esc(v)}" ${opened["pm-g-" + v] ? "open" : ""}><summary class="muted">Pas vérifié (${pm.gaps.length})</summary>${list(pm.gaps)}</details>`,
+      (pm.sources || []).length && `<details class="small grill-src" data-open="pm-s-${esc(v)}" ${opened["pm-s-" + v] ? "open" : ""}><summary class="muted">Sources lues (${pm.sources.length})</summary><div class="links">${pm.sources.map(grillSource).join("")}</div></details>`]
+      .filter(Boolean).join("")}`;
+  const ask = `<section>${a.failed ? `<div class="banner bad small">Le lancement du post-mortem a échoué : ${esc(a.failed)}</div>` : ""}
+      ${!pm && !waiting && !a.failed ? `<div class="banner small">Pas encore de post-mortem.</div>` : ""}
+      <div class="form"><textarea data-draft="${esc(nk)}" placeholder="${pm ? "Pourquoi le réécrire, sur quoi insister (facultatif)…" : "Sur quoi insister (facultatif)…"}"></textarea>
+      <div><button class="small ${pm ? "" : "primary"}" ${waiting ? "disabled" : ""} onclick="askPostmortem('${esc(v)}')">${pm ? "Réécrire le post-mortem" : "Lancer le post-mortem"}</button></div></div></section>`;
+  const prList = prs.length ? `<details class="small grill-src" data-open="pm-pr-${esc(v)}" ${opened["pm-pr-" + v] ? "open" : ""}><summary class="muted">PRs (${merged}/${prs.length} intégrées) · issues (${closed}/${iss.length} fermées)</summary>
+      <ul>${prs.map(p => `<li><a href="${esc(p.url)}" target="_blank" rel="noopener">#${esc(p.number)}</a> ${esc(p.title)}${p.state !== "MERGED" ? ` <span class="chip warn">${esc(String(p.state).toLowerCase())}</span>` : ""}</li>`).join("")}</ul></details>` : "";
+  return `<details class="panel archive" id="arch-${esc(v)}" data-open="${esc(key)}" ${opened[key] ?? first ? "open" : ""}>
+    <summary><h2><span class="caret">${ico("chev")}</span>${esc(relLabel(a))}</h2>${state}
+      <span class="small muted">mergée ${dayhm(M.merged)} · ${merged} PRs · ${closed}/${iss.length} issues fermées · archivée ${dayhm(a.archived_at)}</span>${lot ? "" : archGates(a)}</summary>
+    <div class="arch-body">${facts}${report}${prList}${lot ? "" : ask}</div></details>`;
+}
+function askPostmortem(v) {
+  const k = "pm-note-" + v;
+  send(k, "/api/postmortem", {version: v, note: drafts[k] || ""}, () => delete drafts[k]);
+}
+function notesOk(v) { send("notes-" + v, "/api/ship/notes-ok", {version: v}); }
+function mergeRelease(v) {
+  const rel = (S.releases || []).find(r => r.version === v);
+  if (!rel || !rel.to_main || !confirm(`Merger ${rel.branch} dans main (#${rel.to_main.number}, merge commit, tête ${String(rel.head).slice(0, 8)}) ?`)) return;
+  send("merge-" + v, "/api/ship/merge", {version: v, head: rel.head});
+}
+const STEP_BODY = {scope: scopeBody, grill: grillBody, runs: runsBody, review: reviewBody, straight: straightBody, ship: shipBody};
+
+// ------------------------------------------------------------- decisions
+
+// The card the Director's reader wrote for this ask (bin/brief), or the raw ask
+// while it is being read. Option letters are the ask's own: a click answers it.
+function briefState(a) {
+  const reading = (S.running || []).some(s => s.role === "brief-" + a.key);
+  if (a.redo) return `<span class="chip">${reading ? "relecture en cours" : "relecture demandée"}</span>`;
+  if (!a.brief) return `<span class="chip">${reading ? "en relecture" : "pas encore relue"}</span>`;
+  const b = a.brief, secs = Math.max(15, Math.round((b.words || 0) / 3.3 / 5) * 5);
+  if (b.verdict === "bounced") return `<span class="chip warn" title="${esc(b.missing || "")}">contexte incomplet · renvoyée au gouverneur</span>`;
+  return `<span class="chip ok" title="${esc(b.reader_note || "")}">relue · ~${secs} s de lecture</span>`;
+}
+function askCard(a) {
+  const key = "ask" + a.key, sel = choice[key], b = a.brief;
+  const title = b?.title || a.question || a.raw;
+  if (a.reply && !sel) {
+    return `<div class="ask clickable" ${cardClick({id: "ask-" + a.key, to: "governor", title: "Ask du " + a.date})}>
+      <div class="small muted">${esc(a.date)} ${talk("ask-" + a.key, "governor", "Ask du " + a.date)}</div><div class="q">${linkify(title, S.repo)}</div>
+      <div class="sent">→ réponse envoyée ${dayhm(a.reply.at)} ${a.reply.handled ? "· transmise, le gouverneur va cocher l'ask" : "· en attente du gouverneur"}
+      <button class="small" onclick="choice['${key}']='other';render()">répondre à nouveau</button></div></div>`;
+  }
+  const pick = k => `onclick="choice['${key}']=${sel === k ? "null" : `'${k}'`};render()"`;
+  const eff = Object.fromEntries((b?.options || []).map(o => [o.key, o]));
+  const rec = b?.recommendation?.key;
+  // An ask written without "A) … / B) …" still gets buttons: the card's options.
+  const raw = a.options.length ? a.options : (b?.options || []).map(o => ({key: o.key, label: o.label}));
+  const opts = raw.map(o => {
+    const e = eff[o.key];
+    return `<button class="${sel === o.key ? "sel" : ""} ${rec === o.key ? "rec" : ""}" ${pick(o.key)}><b>${esc(o.key)}</b>
+      <span>${linkify(e?.label || o.label, S.repo)}${rec === o.key ? `<span class="rec-tag">recommandé</span>` : ""}</span>
+      ${e?.effect ? `<span class="eff">${linkify(e.effect, S.repo)}</span>` : ""}</button>`;
+  }).join("");
+  const body = b ? `
+    ${b.question && b.question !== b.title ? `<div class="qq">${linkify(b.question, S.repo)}</div>` : ""}
+    ${b.context ? `<div class="why">${linkify(b.context, S.repo)}</div>` : ""}
+    ${b.why_now ? `<div class="why"><b>Pourquoi maintenant :</b> ${linkify(b.why_now, S.repo)}</div>` : ""}
+    ${(b.situation || []).length ? `<ul class="sit">${b.situation.map(x => `<li>${linkify(x, S.repo)}</li>`).join("")}</ul>` : ""}
+    ${b.verdict === "bounced" && b.missing ? `<div class="why"><b>Il manque :</b> ${esc(b.missing)}</div>` : ""}`
+    : a.context ? `<div class="ctx">${linkify(a.context, S.repo)}</div>` : "";
+  const links = (b?.links || []).filter(l => /^https?:\/\//.test(l.url || ""));
+  return `<div class="ask clickable" ${cardClick({id: "ask-" + a.key, to: "governor", title: "Ask du " + a.date})}>
+    <div class="small muted">${esc(a.date)} · ${ago(a.date + "T12:00:00")} ${briefState(a)} ${talk("ask-" + a.key, "governor", "Ask du " + a.date)}</div>
+    <div class="q">${linkify(title, S.repo)}</div>${body}
+    <div class="opts ${b ? "stack" : ""}">${opts}</div>
+    ${b?.recommendation?.why ? `<div class="recwhy">${b.recommendation.by === "reader" ? "Le lecteur recommande" : "Recommandé"} ${esc(rec || "")} : ${linkify(b.recommendation.why, S.repo)}</div>` : ""}
+    ${links.length ? `<div class="links">${links.map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label || l.url)}</a>`).join("")}</div>` : ""}
+    <div class="opts">
+      <button class="${sel === "other" ? "sel" : ""}" ${pick("other")}>Autre / recadrer</button>
+      <button class="${sel === "later" ? "sel" : ""}" ${pick("later")}>Pas maintenant</button>
+      ${b && !a.redo ? `<button class="${sel === "unclear" ? "sel" : ""}" ${pick("unclear")} title="Le lecteur refait la carte avec ta remarque">Pas assez clair</button>` : ""}</div>
+    ${sel ? `<div class="form"><textarea data-draft="${key}" placeholder="${sel === "other" ? "Ta réponse (requise)" : sel === "unclear" ? "Qu'est-ce qui te manque, ou qu'est-ce qui est de trop ? (requis)" : "Note (facultative)"}"></textarea>
+      <div><button class="primary small" ${busy[key] ? "disabled" : ""} onclick="${sel === "unclear" ? "sendUnclear" : "sendAsk"}('${a.key}')">${sel === "unclear" ? "Faire relire" : "Envoyer"}</button>
+      <button class="small" onclick="choice['${key}']=null;render()">annuler</button></div></div>` : ""}
+    ${b ? `<details class="raw" data-open="raw${key}" ${opened["raw" + key] ? "open" : ""}><summary class="small muted">ask brute du gouverneur</summary><div>${linkify(a.raw, S.repo)}</div></details>` : ""}</div>`;
+}
+function sendUnclear(k) {
+  const key = "ask" + k;
+  if (!(drafts[key] || "").trim()) return alert("Dis au lecteur ce qui te manque.");
+  send(key, "/api/brief", {key: k, note: drafts[key]}, () => { delete drafts[key]; choice[key] = null; });
+}
+function sendAsk(k) {
+  const key = "ask" + k;
+  // The answer goes into the ask's conversation; the card stays in place and shows it.
+  // No drawer at send: a toast « Ouvrir » keeps the governor's reply one click away.
+  const subj = "ask-" + k, a = (S.asks.open || []).find(x => x.key === k) || {};
+  send(key, "/api/ask", {key: k, choice: choice[key], note: drafts[key] || "", thread: curConv(subj)}, () => {
+    delete drafts[key]; choice[key] = null;
+    if (!thread || thread.id !== subj)
+      toast("Réponse envoyée · le gouverneur la traite", {label: "Ouvrir", run: () => openThread({id: subj, to: "governor", title: "Ask du " + (a.date || "")})});
+  });
+}
+function renderDecisions() {
+  const open = S.asks.open || [];
+  const waiting = open.filter(a => !a.reply), sent = open.filter(a => a.reply);
+  return subNav("releases") + `<div class="dec">
+    <p class="small muted">Chaque ask est relue par le lecteur Director avant d'arriver ici : assez de contexte pour décider, assez court pour être lu en moins de deux minutes. Si une carte ne te suffit pas, « Pas assez clair » la fait refaire avec ta remarque.</p>
+    <h2 class="sec">Asks ouvertes (${waiting.length})</h2>
+    ${waiting.map(askCard).join("") || `<div class="empty">Rien n'attend ta décision.</div>`}
+    ${sent.length ? `<h2 class="sec" style="margin-top:1rem">Répondues, pas encore cochées</h2>${sent.map(askCard).join("")}` : ""}
+    <details data-open="closed-asks" ${opened["closed-asks"] ? "open" : ""} style="margin-top:1rem"><summary class="muted">Dernières asks fermées</summary>
+      ${(S.asks.closed || []).map(a => `<div class="small" style="padding:.35rem 0;border-bottom:1px solid var(--line)">${convsOf("ask-" + a.key).length ? talk("ask-" + a.key, "governor", "Ask du " + a.date) + " " : ""}${linkify(a.raw, S.repo)}</div>`).join("")}</details>
+  </div>`;
+}
+
+// ------------------------------------------------------------- conversation
+
+// The governor's main chat: the same conversations as Discord.
+const subjectOf = id => id.replace(/-\d{8}-\d{6}$/, "");
+function renderChat() {
+  const off = S.discord_off.on;
+  return `<div class="chatbar">
+      <button class="power discord" role="switch" aria-checked="${!off}" onclick="toggleDiscord()"
+        title="${off ? "Clique pour rallumer Discord" : "Clique pour couper Discord (la nuit, quand tu pilotes depuis la console)"}"><span class="sw"></span>Discord</button>
+      <span class="small ${off ? "" : "muted"}">${off ? "<b>Coupé</b> : les réponses restent ici, rien n'est posté sur Discord. Un message que tu y écris le rallume, <code>DISCORD ON</code> aussi."
+        : "Les réponses partent aussi sur Discord. Pour le couper depuis Discord : <code>DISCORD OFF</code>."}</span>
+      <span class="spacer"></span>
+      <button class="small ${opened["chat-how"] ? "sel" : ""}" aria-expanded="${!!opened["chat-how"]}" onclick="opened['chat-how']=!opened['chat-how'];render()">Comment ça marche</button>
+    </div>
+    ${opened["chat-how"] ? chatHow(off) : ""}
+    <div class="panel convo">${convPanel("dept-governor", {placeholder: "Écris au gouverneur (Ctrl+Entrée pour envoyer). PAUSE et RESUME passent par le bouton en haut."})}</div>`;
+}
+// How the main chat works, for the Director to come back to (operating/runtime.md has the details).
+function chatHow(off) {
+  const flow = (...xs) => `<div class="flow">${xs.map((x, i) => i % 2 ? `<span>${x}</span>` : `<b>${x}</b>`).join("")}</div>`;
+  return `<section class="panel how"><h2 class="sec">Comment ça marche</h2>
+    ${flow("Toi, sur Discord", "→", "Responder", "→", "bridge/inbox/", "←", "Toi, dans la console")}
+    ${flow("Battement", "→", "Tour du gouverneur", "→", "bridge/outbox/", "→", "Battement", "→", off ? "Console seulement (Discord coupé)" : "Discord + console")}
+    <dl>
+      <dt>Le responder</dt><dd>Une session Claude Code toujours allumée, avec le plugin Discord (service <code>guildery-responder</code>, tmux <code>guildery</code>). Il ne fait que <b>relayer</b> : il recopie ton message tel quel dans <code>bridge/inbox/</code> et réveille le battement. Il ne répond lui-même qu'à <code>PAUSE</code>, <code>RESUME</code>, <code>DISCORD OFF</code>, <code>DISCORD ON</code> et <code>status</code>. Il ne mène pas les conversations et ne poste jamais les réponses.</dd>
+      <dt>La console</dt><dd>Écrit ton message directement dans <code>bridge/inbox/</code>, sans passer par Discord.</dd>
+      <dt>Le battement</dt><dd><code>bin/tick</code>, chaque minute ou aussitôt réveillé. Il range chaque message dans sa conversation (<code>/new</code> en ouvre une nouvelle, <code>@tech …</code> va au département), lance un tour, puis publie les réponses.</dd>
+      <dt>Un tour</dt><dd><code>bin/converse</code> : une session omp du gouverneur, reprise à chaque message de la même conversation, donc elle garde le fil. Elle écrit sa réponse dans <code>bridge/outbox/</code>. Ces sessions tournent à côté du responder, une conversation à la fois par agent.</dd>
+      <dt>La publication</dt><dd>Le battement poste chaque réponse sur Discord avec le bot (<code>bin/notify</code>), en fil sous ton message, puis la range dans <code>bridge/outbox/sent/</code>. La console lit <code>bridge/</code> : elle montre tout, posté ou non.</dd>
+      <dt>Discord coupé</dt><dd>L'interrupteur ci-dessus, ou sur Discord le message <code>DISCORD OFF</code> (fichier <code>operating/DISCORD_OFF</code>). Plus rien n'est posté : les réponses restent dans la console et ne sont pas renvoyées quand tu rallumes. Les annonces des stacks et l'alerte de quota ne vont alors que dans <code>runtime/logs/notify.log</code>. Allumé ou coupé, elles et les réponses arrivent aussi en notification sur les appareils abonnés (Réglages › Marche, <code>bin/push</code>). Pour rallumer : l'interrupteur, <code>DISCORD ON</code> sur Discord, ou n'importe quel message que tu y écris. Le responder répond toujours à PAUSE, RESUME, DISCORD OFF/ON et status.</dd>
+      <dt>Privé</dt><dd>Les discussions d'une carte, d'un département ou d'une étape de release (${ico("chat")}) restent toujours dans la console.</dd>
+    </dl></section>`;
+}
+
+// ------------------------------------------------------------- activity
+
+const EV = {
+  "session.start": ["▶", "démarre"], "session.end": ["■", "termine"], "message.director": ["✉", "toi"],
+  "message.guildery": ["✉", "Guildery"], "mail.governor": ["✉", "courrier interne"], "handled.director": ["✓", "lu"],
+  "handled.guildery": ["✓", "posté"], "handled.governor": ["✓", "traité"],
+  "tick.wake": ["⏰", "réveil du gouverneur"], "tick.hold": ["⏸", "attente quota"], "tick.error": ["⚠", "erreur"],
+  "pr.opened": ["⇡", "PR ouverte"], "pr.pushed": ["⇡", "commits poussés"], "pr.reviewed": ["✎", "revue Guildery"],
+  "pr.merged": ["⇣", "PR intégrée"], "pr.closed": ["✕", "PR fermée"], "ask.open": ["?", "ask ouverte"],
+  "ask.closed": ["✓", "ask fermée"], "pause.on": ["⏸", "pause"], "pause.off": ["▶", "reprise"], "quota.sample": ["%", "quota"],
+  "host.sample": ["▦", "machine"], "build.off": ["⏸", "usine à l'arrêt"], "build.on": ["▶", "chantiers relancés"],
+};
+function evText(e) {
+  switch (e.kind) {
+    case "session.start": return `<b>${esc(e.role)}</b> <span class="muted">${esc(e.model)} · ${esc(e.id)}</span>`;
+    case "session.end": return `<b>${esc(e.role)}</b> ${esc(e.status)} · ${usd(e.cost_usd)} · ${e.duration_s ? Math.round(e.duration_s / 60) + " min" : ""} <span class="muted">${esc((e.result || "").slice(0, 140))}</span>`;
+    case "tick.wake": return `${esc(e.reason)} · ${esc(e.model)}`;
+    case "pr.reviewed": return `#${e.pr} → ${esc(e.verdict)}`;
+    case "quota.sample": return `semaine ${e.week_pct}% · 5 h ${e.five_hour_pct}%`;
+    case "host.sample": return `charge ${String(e.load).replace(".", ",")} / ${e.cores} · swap ${e.swap_pct ?? "?"} % · ${e.workers} chantier${e.workers > 1 ? "s" : ""}`;
+    default: return linkify(e.title || e.excerpt || e.text || e.detail || e.stack || e.from || e.file || "", S.repo) + (e.pr && !e.title ? ` #${e.pr}` : "");
+  }
+}
+let evFilter = "all";
+function renderActivity() {
+  const run = S.running || [];
+  const groups = {all: () => true, sessions: e => e.kind.startsWith("session"), prs: e => e.kind.startsWith("pr."),
+    bridge: e => /^(message|mail|handled|ask)/.test(e.kind), loop: e => /^(tick|pause|build|quota|stack)/.test(e.kind)};
+  const evs = (S.events || []).filter(groups[evFilter]).slice().reverse();
+  return `<div class="grid2"><div>
+    <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">En cours (${run.length})</h2>
+      ${run.length ? `<table class="list"><tr><th>Rôle</th><th>Modèle</th><th>Depuis</th><th>Dossier</th></tr>${run.map(s =>
+        `<tr><td><b>${esc(s.role)}</b><div class="small muted">${esc(s.id.slice(0, 8))}</div></td><td>${esc(s.model)}</td><td>${dur(s.started_at)}</td>
+          <td class="small muted">${esc((s.cwd || "").split("/").slice(-1)[0])}</td></tr>`).join("")}</table>` : `<div class="empty">Aucune session en cours.</div>`}</section>
+    <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Sessions récentes</h2>
+      <table class="list"><tr><th>Rôle</th><th>Statut</th><th class="right">Coût</th><th>Durée</th></tr>${(S.sessions || []).slice(0, 30).map(s => {
+        const k = "s" + s.id;
+        return `<tr><td><b>${esc(s.role)}</b> <span class="small muted">${esc(s.model)} · ${dayhm(s.started_at)}</span>
+          ${s.result ? `<details data-open="${k}" ${opened[k] ? "open" : ""}><summary class="small muted">résultat</summary><div class="md small">${md(s.result)}</div></details>` : ""}</td>
+          <td><span class="chip ${s.status === "done" ? "ok" : s.status === "failed" || s.status === "lost" ? "bad" : ""}">${esc(s.status)}</span></td>
+          <td class="right">${usd(s.cost_usd)}</td><td class="small">${dur(s.started_at, s.ended_at)}</td></tr>`;
+      }).join("")}</table></section>
+    <section class="panel" style="padding:1rem"><h2 class="sec">Battement (tick.log)</h2>
+      <pre class="tick">${esc((S.tick || []).join("\n"))}</pre></section>
+  </div><div>
+    <section class="panel" style="padding:1rem"><h2 class="sec">Journal des événements (aujourd'hui et hier)</h2>
+      <div class="opts" style="margin:0 0 .6rem">${Object.keys(groups).map(g => `<button class="small ${evFilter === g ? "sel" : ""}" onclick="evFilter='${g}';render()">${{all: "tout", sessions: "sessions", prs: "PRs", bridge: "échanges", loop: "boucle"}[g]}</button>`).join("")}</div>
+      ${evs.map(e => `<div class="ev"><span class="muted">${hm(e.ts)}</span><span class="k">${(EV[e.kind] || ["·"])[0]} ${esc((EV[e.kind] || [, e.kind])[1])}</span><span class="d">${evText(e)}</span></div>`).join("") || `<div class="empty">Rien d'enregistré.</div>`}
+      <p class="small muted">Écrit par <code>bin/observe</code> à chaque battement et à chaque changement vu par la console. Compacté chaque soir (revue du jour), puis chaque jeudi (rétro et propositions).</p></section>
+  </div></div>`;
+}
+
+// ------------------------------------------------------------- journal, demos
+
+async function openDoc(path) {
+  doc = path; docText = "chargement…"; render();
+  const r = await fetch("/api/doc?path=" + encodeURIComponent(path));
+  docText = r.ok ? (await r.json()).text : "Introuvable.";
+  render();
+}
+function renderJournal() {
+  const ds = S.docs || [];
+  if (!doc && ds.length) { const first = ds.find(d => d.kind === "daily") || ds.find(d => d.kind === "journal") || ds[0]; setTimeout(() => openDoc(first.path)); doc = first.path; }
+  const sec = (kind, label) => {
+    const items = ds.filter(d => d.kind === kind);
+    return `<div class="dl-h">${label}</div>` +
+      (items.map(d => `<button class="${doc === d.path ? "on" : ""}" onclick="openDoc('${esc(d.path)}')">${esc(d.name)}</button>`).join("") || `<div class="empty">—</div>`);
+  };
+  return `<div class="docs"><div class="panel doclist" style="padding:.6rem">
+      ${sec("committee", "Comités de pilotage")}${sec("weekly", "Rétros hebdomadaires")}${sec("daily", "Revues du soir")}${sec("meeting", "Réunions")}${sec("journal", "Journal du gouverneur")}</div>
+    <article class="panel md" style="padding:1rem 1.3rem;min-width:0">${md(docText)}</article></div>`;
+}
+// A demo belongs to a ticket by its file name (`pr-<n>-…`, the number may be the
+// PR or one of its issues) and to a release through that ticket, else through
+// `release-<x.y.z>` in its name. A subfolder (`promo/`) is a collection.
+let demoMemo = null;
+function demoIndex() {
+  if (demoMemo && demoMemo.S === S) return demoMemo.list;
+  const prs = {}, byIssue = {}, issues = {};
+  (S.releases || []).forEach(rel => {
+    rel.prs.forEach(p => { prs[p.number] = [p, rel]; (p.issues || []).forEach(i => byIssue[i] = byIssue[i] || p.number); });
+    rel.issues.forEach(i => issues[i.number] = [i, rel]);
+  });
+  const list = (S.demos || []).map(d => {
+    const hit = d.num == null ? null : prs[d.num] || prs[byIssue[d.num]] || null;
+    const pr = hit && hit[0], iss = !pr && d.num != null && issues[d.num] ? issues[d.num][0] : null;
+    const rel = hit ? hit[1] : iss ? issues[d.num][1] : null;
+    const num = pr ? pr.number : d.num;
+    return {...d, pr, issue: iss, release: rel ? rel.version : d.release,
+      ticket: num != null ? "pr-" + num : d.folder ? "dir-" + d.folder : d.release ? "release-" + d.release : "other",
+      nums: pr ? [pr.number, ...(pr.issues || [])] : num != null ? [num] : []};
+  });
+  demoMemo = {S, list};
+  return list;
+}
+const demosOf = n => demoIndex().filter(d => d.nums.includes(+n));
+const demoKinds = {video: "vidéos", image: "captures", md: "notes"};
+const demoView = Object.assign({by: "ticket", release: "", kind: "", ticket: ""}, store("demoView") || {});
+function setDemoView(k, v) { demoView[k] = v; store("demoView", demoView); render(); }
+const verCmp = (a, b) => (b || "").localeCompare(a || "", undefined, {numeric: true});
+// A ticket's or a release's media (notes aside), for its chip: they open in the gallery, over the view.
+const prMedia = n => demosOf(n).filter(d => d.kind !== "md").map(d => d.path);
+const relMedia = v => demoIndex().filter(d => d.release === v && d.kind !== "md").map(d => d.path);
+function demoChip(n, label) {
+  const k = prMedia(n).length;
+  return k ? `<button type="button" class="chip acc" title="Voir les démos" onclick="openDemos(prMedia(${n}), 'pr-${n}')">▶ ${k} ${label || "démo" + (k > 1 ? "s" : "")}</button>` : "";
+}
+// A demo in a list is a thumbnail: a click opens it in the gallery.
+const demoThumb = d => d.kind === "video"
+  ? `<video src="/files/${esc(d.path)}#t=0.1" muted playsinline preload="metadata"></video><span class="play">▶</span>`
+  : `<img src="/files/${esc(d.path)}" alt="${esc(d.name)}" loading="lazy">`;
+function demoFig(d) {
+  return `<figure class="panel" data-key="demo-${esc(d.path)}"><button class="dthumb" data-demo="${esc(d.path)}" onclick="openGallery(this)" title="Ouvrir dans la galerie">${demoThumb(d)}</button>
+    <figcaption class="small"><b>${esc(d.name)}</b> <span class="muted">${dayhm(d.mtime)}</span></figcaption></figure>`;
+}
+const demoDocs = {};
+function toggleDemoNote(path, missing = "Introuvable.") {
+  const k = "dn-" + path;
+  opened[k] = !opened[k];
+  if (opened[k] && demoDocs[path] == null) {
+    demoDocs[path] = "chargement…";
+    fetch("/api/doc?path=" + encodeURIComponent(path)).then(r => r.ok ? r.json() : {text: missing})
+      .then(j => { demoDocs[path] = j.text; render(); });
+  }
+  render();
+}
+function demoBlock(ds, byName = true) {   // the notes of one ticket (read in place), then its media in file order
+  const media = ds.filter(d => d.kind !== "md"), notes = ds.filter(d => d.kind === "md");
+  if (byName) media.sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true}));
+  return notes.map(d => `<div class="dnote"><button class="small ${opened["dn-" + d.path] ? "sel" : ""}" onclick="toggleDemoNote('${esc(d.path)}')">📝 ${esc(d.name)}</button>
+        <span class="small muted">${dayhm(d.mtime)}</span>
+        ${opened["dn-" + d.path] ? `<div class="md small panel">${md(demoDocs[d.path])}</div>` : ""}</div>`).join("")
+    + (media.length ? `<div class="demos">${media.map(demoFig).join("")}</div>` : "");
+}
+function ticketHead(d) {
+  const gh = n => `<a href="https://github.com/${S.repo}/issues/${n}" target="_blank">#${n}</a>`;
+  if (d.pr) {
+    const p = d.pr;
+    return `<a href="${esc(p.url)}" target="_blank">#${p.number}</a> ${esc(p.title)}
+      <span class="chip">${esc(stageLabel(prStage(p)[0]))}</span>
+      ${(p.issues || []).map(gh).map(a => `<span class="small muted">${a}</span>`).join(" ")}
+      ${talk("pr-" + p.number, "governor", "PR #" + p.number)}`;
+  }
+  if (d.issue) return `${gh(d.issue.number)} ${esc(d.issue.title)} ${talk("issue-" + d.issue.number, "governor", "Issue #" + d.issue.number)}`;
+  if (d.ticket.startsWith("pr-")) return `${gh(d.ticket.slice(3))} <span class="small muted">hors des releases ouvertes</span>`;
+  if (d.ticket.startsWith("dir-")) return `📁 ${esc(d.folder)}`;
+  if (d.ticket.startsWith("release-")) return `Notes de release ${esc(d.release)}`;
+  return "Sans ticket";
+}
+function groupBy(ds, key) {
+  const g = new Map();
+  ds.forEach(d => { const k = key(d); g.has(k) || g.set(k, []); g.get(k).push(d); });
+  return [...g.entries()];
+}
+function renderDemos(arg) {
+  if (arg) {   // #demos/pr-2011 or #demos/release-1.3.10: a link from a ticket or a release
+    if (arg.startsWith("release-")) Object.assign(demoView, {release: arg.slice(8), ticket: ""});
+    else Object.assign(demoView, {ticket: arg, release: ""});
+    store("demoView", demoView);
+    history.replaceState(null, "", "#demos"); tab = "demos";
+  }
+  const all = demoIndex(), v = demoView, q = (drafts["demo-q"] || "").trim().toLowerCase();
+  const rels = [...new Set(all.map(d => d.release).filter(Boolean))].sort(verCmp);
+  const tk = v.ticket && all.find(d => d.ticket === v.ticket || d.nums.includes(+v.ticket.slice(3)));
+  const ds = all.filter(d => (!v.release || (v.release === "none" ? !d.release : d.release === v.release))
+    && (!v.kind || d.kind === v.kind)
+    && (!v.ticket || d.ticket === v.ticket || d.nums.includes(+v.ticket.slice(3)))
+    && (!q || [d.name, d.folder, d.pr && d.pr.title, d.issue && d.issue.title, ...d.nums.map(n => "#" + n)].join(" ").toLowerCase().includes(q)));
+  const seg = (k, opts) => `<span class="seg">${opts.map(([val, l]) => `<button class="small ${v[k] === val ? "sel" : ""}" onclick="setDemoView('${k}','${val}')">${l}</button>`).join("")}</span>`;
+  const bar = `<div class="dbar panel">
+      ${seg("by", [["ticket", "par ticket"], ["release", "par release"], ["date", "par date"]])}
+      <select onchange="setDemoView('release', this.value)"><option value="">toutes les releases</option>
+        ${rels.map(r => `<option value="${esc(r)}" ${v.release === r ? "selected" : ""}>${esc(r)}</option>`).join("")}
+        <option value="none" ${v.release === "none" ? "selected" : ""}>hors release</option></select>
+      ${seg("kind", [["", "tout"], ...Object.entries(demoKinds)])}
+      <input type="search" data-draft="demo-q" placeholder="chercher : #2011, titre, fichier…" oninput="drafts['demo-q']=this.value;render()">
+      ${v.ticket ? `<span class="chip acc">ticket ${tk ? `#${tk.nums[0] || v.ticket.slice(3)}` : esc(v.ticket)} <button class="talk" style="padding:0" onclick="setDemoView('ticket','')" title="retirer ce filtre">✕</button></span>` : ""}
+      <span class="spacer"></span><span class="small muted">${ds.length}/${all.length} fichiers</span></div>`;
+  if (!ds.length) return subNav("releases") + bar + `<div class="empty">${all.length ? "Aucune démo ne correspond à ces filtres." : "Aucune démo dans bridge/review/."}</div>`;
+  const tickets = list => groupBy(list, d => d.ticket).map(([k, g]) =>
+    `<div class="dgroup"><h3>${ticketHead(g[0])}<span class="spacer"></span><span class="small muted">${dayhm(g[0].mtime)}</span></h3>${demoBlock(g)}</div>`).join("");
+  let body;
+  if (v.by === "date") body = demoBlock(ds, false);
+  else if (v.by === "release") body = groupBy(ds, d => d.release || "").sort((a, b) => !a[0] - !b[0] || verCmp(a[0], b[0])).map(([r, g]) =>
+      `<section class="panel drel"><h2 class="sec">${r ? `Release ${esc(r)} ${(S.releases || []).some(x => x.version === r) ? "" : `<span class="chip">livrée</span>`}` : "Hors release"}
+        <span class="small muted">${g.length} fichiers</span></h2>${tickets(g)}</section>`).join("");
+  else body = `<section class="panel drel">${tickets(ds)}</section>`;
+  return subNav("releases") + bar + `<div class="demoview">${body}</div>`;
+}
+
+// ------------------------------------------------------------- demo gallery
+
+// The demos shown around the one clicked (the filtered Démos view, or the
+// ticket's in a card's drawer), in their order. ←/→ or the strip switch the
+// active pane; « Côte à côte » shows A beside B, « Superposer » wipes B over A
+// (two captures: before/after, light/dark).
+let gal = null, galSeen = "";   // gal: {paths, a, b, on: "a"|"b", mode: "one"|"two"|"wipe", full, x, all}
+function openGallery(el) {
+  const scope = el.closest(".detail, .demoview") || document;
+  const paths = [...new Set([...scope.querySelectorAll("[data-demo]")].map(e => e.dataset.demo))];
+  gal = {paths, a: el.dataset.demo, b: null, on: "a", mode: "one", full: false, x: 50};
+  render();
+}
+// From a chip: tab, thread, hash and scroll stay; `all` (pr-N, release-X) is the Démos tab's address for the same set.
+function openDemos(paths, all) {
+  gal = {paths, a: paths[0], b: null, on: "a", mode: "one", full: false, x: 50, all};
+  render();
+}
+function galItems() {
+  const by = new Map(demoIndex().map(d => [d.path, d]));
+  return gal.paths.map(p => by.get(p)).filter(Boolean);
+}
+function galNext(from, dir, ok = () => true) {   // the next item after `from` that passes ok, wrapping; `from` itself if none
+  const ds = galItems(), i = ds.findIndex(d => d.path === from);
+  for (let s = 1; s < ds.length; s++) { const d = ds[(i + dir * s + ds.length * s) % ds.length]; if (ok(d)) return d.path; }
+  return from;
+}
+function galStep(dir, pane = gal.on) {   // superposed, only captures can take a pane
+  gal[pane] = galNext(gal[pane], dir, d => gal.mode !== "wipe" || d.kind === "image"); gal.on = pane; render();
+}
+function galPick(path, other) {   // the strip: the active pane, or the other one (Shift)
+  const pane = gal.mode === "one" ? "a" : other ? (gal.on === "a" ? "b" : "a") : gal.on;
+  gal[pane] = path; gal.on = pane; render();
+}
+function galFocus(pane) { if (gal.mode !== "one" && gal.on !== pane) { gal.on = pane; render(); } }
+function galMode(m) {
+  const kind = p => (galItems().find(d => d.path === p) || {}).kind;
+  if (m === "one") { if (gal.on === "b") [gal.a, gal.b] = [gal.b, gal.a]; gal.on = "a"; }
+  else if (m === "wipe" && (kind(gal.b) !== "image" || gal.b === gal.a)) { gal.b = galNext(gal.a, 1, d => d.kind === "image"); gal.on = "b"; }
+  else if (!gal.b || gal.b === gal.a) { gal.b = galNext(gal.a, 1); gal.on = "b"; }
+  gal.mode = m; render();
+}
+function galSwap() { [gal.a, gal.b] = [gal.b, gal.a]; render(); }
+function galClose() { gal = null; render(); }
+function galWipe(ev, el, down) {
+  if (down) el.setPointerCapture(ev.pointerId);
+  else if (!ev.buttons) return;
+  const r = el.getBoundingClientRect();
+  gal.x = Math.round(Math.min(100, Math.max(0, (ev.clientX - r.left) / r.width * 100)) * 10) / 10;
+  el.style.setProperty("--x", gal.x + "%");
+}
+function galPlayBoth() { document.querySelectorAll(".gal-media video").forEach(v => { v.currentTime = 0; v.play().catch(() => {}); }); }
+// Side by side, the panes scroll together (two full-page captures at 100 %).
+// A pane moved by the other one doesn't echo back: a shorter one would pull the first up.
+const galQuiet = new Set();
+function galSync(el) {
+  if (galQuiet.delete(el)) return;
+  document.querySelectorAll(".gal-media").forEach(m => {
+    if (m === el) return;
+    const was = [m.scrollTop, m.scrollLeft];
+    m.scrollTop = el.scrollTop; m.scrollLeft = el.scrollLeft;
+    if (m.scrollTop !== was[0] || m.scrollLeft !== was[1]) galQuiet.add(m);
+  });
+}
+function renderGallery() {
+  if (!gal) return "";
+  const items = galItems();
+  if (!items.length) { gal = null; return ""; }
+  const get = p => items.find(d => d.path === p);
+  if (!get(gal.a)) gal.a = items[0].path;
+  if (gal.b && !get(gal.b)) gal.b = galNext(gal.a, 1);
+  const A = get(gal.a), B = gal.mode !== "one" ? get(gal.b) : null;
+  const mode = !B ? "one" : gal.mode === "wipe" && (A.kind !== "image" || B.kind !== "image") ? "two" : gal.mode;
+  const two = mode !== "one", cur = gal[gal.on] || gal.a;
+  const src = d => `/files/${esc(d.path)}`;
+  const ref = d => d.nums.length ? `<span class="chip">#${d.nums[0]}</span>` : d.folder ? `<span class="chip">${esc(d.folder)}</span>` : "";
+  const media = (d, k) => d.kind === "video"
+    ? `<video data-key="gal-${k}-${esc(d.path)}" src="${src(d)}" controls playsinline preload="metadata"></video>`
+    : `<img data-key="gal-${k}-${esc(d.path)}" src="${src(d)}" alt="${esc(d.name)}">`;
+  const pane = (d, k) => `<section class="gal-pane ${two && gal.on === k ? "on" : ""}" data-key="gal-pane-${k}" onclick="galFocus('${k}')">
+      <div class="gal-ph">${two ? `<span class="chip ${k === "a" ? "acc" : "vio"}">${k.toUpperCase()}</span>` : ""}
+        <b title="${esc(d.path)}">${esc(d.name)}</b><span class="muted hide-m">${dayhm(d.mtime)}</span>${ref(d)}<span class="spacer"></span>
+        <button class="small" onclick="galStep(-1,'${k}')" title="précédente (←)">‹</button><button class="small" onclick="galStep(1,'${k}')" title="suivante (→)">›</button>
+        <a class="small" href="${src(d)}" target="_blank" title="ouvrir le fichier seul">↗</a></div>
+      <div class="gal-media" onscroll="galSync(this)">${media(d, k)}</div></section>`;
+  const wipe = () => `<section class="gal-pane" data-key="gal-pane-wipe">
+      <div class="gal-ph"><span class="chip acc">A</span><b title="${esc(A.path)}">${esc(A.name)}</b><span class="spacer"></span>
+        <span class="muted hide-m">glisse sur l'image</span><span class="spacer"></span><b title="${esc(B.path)}">${esc(B.name)}</b><span class="chip vio">B</span></div>
+      <div class="gal-media"><div class="gal-wipe" style="--x:${gal.x}%" onpointerdown="galWipe(event,this,true)" onpointermove="galWipe(event,this)">
+        <img data-key="gal-wa-${esc(A.path)}" src="${src(A)}" alt="A" draggable="false"><img data-key="gal-wb-${esc(B.path)}" src="${src(B)}" alt="B" draggable="false"><i></i>
+        <span class="chip acc">A</span><span class="chip vio">B</span></div></div></section>`;
+  const seg = (val, label, off, tip) => `<button class="small ${mode === val ? "sel" : ""}" ${off ? "disabled" : ""} title="${tip}" onclick="galMode('${val}')">${label}</button>`;
+  const images = items.filter(d => d.kind === "image").length;
+  const shown = two ? [A, B] : [A];
+  const top = `<div class="gal-top">
+      <span class="seg">${seg("one", "Une", false, "une démo à la fois")}${seg("two", "Côte à côte", items.length < 2, "A à gauche, B à droite")}${seg("wipe", "Superposer", A.kind !== "image" || images < 2, "B glissé sur A (deux captures)")}</span>
+      ${shown.some(d => d.kind === "image") ? `<span class="seg"><button class="small ${gal.full ? "" : "sel"}" onclick="gal.full=false;render()" title="l'image entière à l'écran">Ajuster</button><button class="small ${gal.full ? "sel" : ""}" onclick="gal.full=true;render()" title="taille réelle, défilement synchronisé">100 %</button></span>` : ""}
+      ${two ? `<button class="small" onclick="galSwap()" title="échanger A et B">⇄ A/B</button>` : ""}
+      ${two && A.kind === "video" && B.kind === "video" ? `<button class="small" onclick="galPlayBoth()">▶ A et B depuis 0</button>` : ""}
+      <span class="spacer"></span>${gal.all ? `<a class="small" href="#demos/${esc(gal.all)}">tout voir dans Démos →</a>` : ""}
+      <span class="small muted hide-m">${two ? "vignette : panneau actif · Maj+clic : l'autre · " : ""}← → · Échap</span>
+      <span class="small muted">${items.findIndex(d => d.path === cur) + 1} / ${items.length}</span>
+      <button class="small" onclick="galClose()" title="fermer (Échap)">✕</button></div>`;
+  const strip = items.map(d => {
+    const t = d.path === gal.a ? "a" : two && d.path === gal.b ? "b" : "";
+    return `<button class="${t} ${d.path === cur ? "cur" : ""}" data-key="gs-${esc(d.path)}" data-gal="${esc(d.path)}" title="${esc(d.name)}" onclick="galPick(this.dataset.gal, event.shiftKey)">${demoThumb(d)}${two && t ? `<span class="tag ${t}">${t.toUpperCase()}</span>` : ""}</button>`;
+  }).join("");
+  return `<div class="gal ${gal.full ? "full" : ""}" role="dialog" aria-modal="true" aria-label="Galerie des démos" data-key="gal">${top}
+    <div class="gal-stage ${mode === "two" ? "two" : ""}">${mode === "wipe" ? wipe() : pane(A, "a") + (two ? pane(B, "b") : "")}</div>
+    ${items.length > 1 ? `<div class="gal-strip">${strip}</div>` : ""}</div>`;
+}
+// Before the page's own Escape (which closes a drawer the gallery may sit on).
+window.addEventListener("keydown", e => {
+  if (!gal) return;
+  if (e.key === "Escape") { e.stopImmediatePropagation(); galClose(); return; }
+  if (e.target.closest && e.target.closest("input,textarea,select,video")) return;   // a focused video seeks with the arrows
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); galStep(e.key === "ArrowLeft" ? -1 : 1); }
+}, true);
+
+// ------------------------------------------------------------- budget
+
+const parisLocal = d => new Intl.DateTimeFormat("sv-SE", {timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"}).format(d).replace(" ", "T");
+function budgetDeadline(k) {   // the level's own reset: the week's, else the 5-hour window's (else now + 5 h)
+  const r = k === "week" ? S.quota.week && S.quota.week.resets_at : S.quota.five_hour && S.quota.five_hour.resets_at;
+  return parisLocal(r ? new Date(r) : new Date(Date.now() + 5 * 3600e3));
+}
+function parisToIso(local) {   // "YYYY-MM-DDTHH:MM" in Paris → ISO with offset
+  const guess = new Date(local + ":00Z");
+  const off = new Date(guess.toLocaleString("en-US", {timeZone: "Europe/Paris"})) - new Date(guess.toLocaleString("en-US", {timeZone: "UTC"}));
+  return new Date(guess - off).toISOString();
+}
+const budgetChoice = k => choice["budget-" + k] || (budgetLevel(k) ? budgetLevel(k).mode : "normal");
+// One level of the instruction: its three modes, its deadline, its cap.
+function budgetLevelForm(k) {
+  const cur = budgetLevel(k), mode = budgetChoice(k), dk = "budget-" + k;
+  if (drafts[dk + "-until"] == null) drafts[dk + "-until"] = cur ? cur.until_local.slice(0, 16) : budgetDeadline(k);
+  if (drafts[dk + "-cap"] == null && cur && cur.cap_pct) drafts[dk + "-cap"] = String(cur.cap_pct);
+  return `<h3 class="lvl">${BLV[k]} <span class="small muted" style="font-weight:400">${cur ? `· en vigueur : ${esc(budgetTitle(k, cur.mode))} jusqu'à ${dayhm(cur.until_local)}` : "· normal"}</span></h3>
+    <div class="modes">${BMODES[k].map(([m, t, txt]) => `<button class="${mode === m ? "sel" : ""}" onclick="choice['${dk}']='${m}';render()"><b>${t}</b><div class="small muted">${txt}</div></button>`).join("")}</div>
+    ${mode !== "normal" ? `<div class="row">
+      <label>Jusqu'à (Paris)<input type="datetime-local" data-draft="${dk}-until"></label>
+      ${mode === "frugal" ? `<label>Plafond ${k === "week" ? "semaine" : "fenêtre"} (%)<input type="number" min="1" max="99" data-draft="${dk}-cap" placeholder="${k === "week" ? 95 : 40}" style="width:6rem"></label>` : ""}
+    </div>` : ""}`;
+}
+function renderBudget() {
+  const burn = BUDGET_KEYS.some(k => budgetChoice(k) === "burn"), note = S.budget && S.budget.note;
+  if (drafts["budget-workers"] == null && S.budget && S.budget.max_workers && BUDGET_KEYS.some(budgetLevel)) drafts["budget-workers"] = String(S.budget.max_workers);
+  return `<section class="panel budget"><h2 class="sec">Consigne de budget</h2>
+    <div class="bstats"><span class="chip ${S.paused.on ? "bad" : "ok"}">${S.paused.on ? "en pause" : "actif"}</span><span class="chip">${esc(gov().long)}</span>
+      <span class="chip">${workers()}/${esc(S.max_workers)} chantiers</span><span class="chip">${usd(S.cost_today)} aujourd'hui</span>
+      <span class="chip ${live ? "" : "warn"}">${live ? "en direct" : "hors ligne"} · ${hm(S.now)}</span></div>
+    <p class="small muted" style="margin-top:0">${esc(S.quota.pace || "")}${note && BUDGET_KEYS.some(budgetLevel) ? ` — ${esc(note)}` : ""}</p>
+    ${BUDGET_KEYS.map(budgetLevelForm).join("")}
+    ${burn ? `<div class="row"><label>Chantiers en parallèle<input type="number" min="1" max="12" data-draft="budget-workers" placeholder="${esc(S.max_workers)}" style="width:6rem"></label>
+      <span class="small muted">Tant qu'un niveau est sur « Tout consommer » : drive à chaque battement${budgetChoice("week") === "frugal" ? " (sauf semaine économe)" : ""}.</span></div>` : ""}
+    <div class="form"><textarea data-draft="budget-note" placeholder="Consigne pour le gouverneur (facultatif) : « on consomme la fenêtre jusqu'à 15h, priorité aux bugs de 1.3.12 »"></textarea>
+      <div><button class="primary" ${busy.budget ? "disabled" : ""} onclick="sendBudget()">Appliquer</button>
+      <span class="small muted">Appliqué tout de suite par la boucle (comme la pause) ; le gouverneur reçoit aussi la consigne. Chaque niveau expire seul à son échéance.</span></div></div>
+  </section>`;
+}
+function sendBudget() {
+  const body = {note: drafts["budget-note"] || "", max_workers: drafts["budget-workers"] || ""};
+  for (const k of BUDGET_KEYS) {
+    const mode = budgetChoice(k);
+    body[k] = {mode};
+    if (mode === "normal") continue;
+    if (!drafts[`budget-${k}-until`]) return alert(`Choisis une échéance pour « ${BLV[k]} ».`);
+    body[k].until = parisToIso(drafts[`budget-${k}-until`]);
+    body[k].cap_pct = mode === "frugal" ? drafts[`budget-${k}-cap`] || "" : "";
+  }
+  send("budget", "/api/budget", body, () => {
+    for (const d of ["note", "workers", ...BUDGET_KEYS.flatMap(k => [k + "-until", k + "-cap"])]) delete drafts["budget-" + d];
+    BUDGET_KEYS.forEach(k => { choice["budget-" + k] = null; });
+  });
+}
+
+// ------------------------------------------------------------- réglages
+
+// Proposal 2026-10-04-d18: every setting of the console under one tab, one sub-tab per family, with the
+// same functions as the shortcuts left where they were (État, a department's page, 🔊, Analytics).
+function renderSettings(sub = "") {
+  const nav = subNav("settings"), pane = (h, body) => `<section class="panel" style="padding:1rem;margin-bottom:16px;max-width:760px"><h2 class="sec">${h}</h2>${body}</section>`;
+  if (sub === "budget") return nav + renderBudget();
+  if (sub === "factory") return nav + (workersPanel() || `<div class="empty">Réglages des chantiers pas encore lus.</div>`);
+  if (sub === "routines") return nav + routinesPanel();
+  if (sub === "usage") return nav + pane("Quota Claude", quotaCharts()) + pane("Sessions", usageStats());
+  if (sub === "machine") return nav + pane("Machine maintenant", hostRows()) + pane("Historique", machineCharts());
+  if (sub === "remote") return nav + pane("Accès distant", remoteRows() || `<div class="empty">État de l'accès distant pas encore lu.</div>`);
+  if (sub === "models") return nav + pane("Modèle et effort par défaut", (S.roster || []).map(d =>
+      `<div class="sp-row" style="flex-wrap:wrap"><a href="#dept/${esc(d.id)}">${esc(d.name)}</a><div class="convcfg small" style="background:none;border:0;padding:0">${deptDefaults(d.id)}</div></div>`).join("") + `
+    <div class="small muted" style="margin-top:.6rem">Pour toutes les conversations d'un département, sauf celles réglées à part (🤖 ⚙ dans la conversation) ;
+      sauf aussi les tours de drive du gouverneur (haiku quand la semaine est en avance) et les cartes d'Auto-amélioration d'AIOps
+      (${esc((S.models || {}).slow || "slow")} · high, réglables une à une via 🤖 ⚙). Les builders : Réglages › Chantiers.</div>`);
+  if (sub === "browser") { const on = uxOn();
+    return nav + pane("Ce navigateur", `<p class="small muted" style="margin-top:0">Gardés dans ce navigateur : un autre appareil a les siens.</p>
+      ${ttsPanel()}
+      <div class="sig"><span>Suivi UX <span class="small muted">(onglets, clics, jamais ce que tu écris : <a href="#self/usage">Analytics</a>)</span></span><b><span class="chip ${on ? "ok" : "warn"}">${on ? "actif" : "coupé"}</span>
+        <button class="small" onclick="uxToggle()">${on ? "Couper ici" : "Rallumer"}</button></b></div>`); }
+  const g = gov(), paused = S.paused.on, off = S.discord_off.on;
+  return nav + pane("Marche", `<div class="sp-row"><span>Guildery</span><b>${paused ? "en pause" : "en marche"}
+      <button class="power" role="switch" aria-checked="${!paused}" aria-label="Guildery en marche" onclick="togglePause()"
+        title="${paused ? "En pause : clique pour reprendre" : "En marche : clique pour mettre en pause (rien de nouveau ne démarre)"}"><span class="sw"></span></button></b></div>
+    <div class="sp-row"><span>Chantiers</span><b>${S.build_off.on ? "usine à l'arrêt" : "en marche"}
+      <button class="power build" role="switch" aria-checked="${!S.build_off.on}" aria-label="Chantiers en marche" onclick="toggleBuild()"
+        title="${S.build_off.on ? "Usine à l'arrêt : clique pour relancer les chantiers" : "Chantiers en marche : clique pour arrêter l'usine (aucun chantier ne démarre, les conversations continuent)"}"><span class="sw"></span></button></b></div>
+    <div class="sp-row"><span>Discord</span><b>${off ? "coupé" : "allumé"}
+      <button class="power discord" role="switch" aria-checked="${!off}" aria-label="Discord allumé" onclick="toggleDiscord()"
+        title="${off ? "Clique pour rallumer Discord" : "Clique pour couper Discord (la nuit, quand tu pilotes depuis la console)"}"><span class="sw"></span></button></b></div>
+    ${pushRow()}
+    <div class="sp-row"><span>Gouverneur</span><b class="${g.cls}">${g.pulse ? `<span class="dot live"></span>` : ""}${g.long}
+      ${g.wake ? `<button class="small" title="Réveiller le gouverneur maintenant : il fait un tour de drive" onclick="wakeGov()">${ico("alarm")} Réveiller</button>` : ""}</b></div>
+    <div class="sp-note">${off ? "Discord coupé : les réponses restent dans la console ; un message que tu y écris le rallume, <code>DISCORD ON</code> aussi." : "Les réponses partent aussi sur Discord ; <code>DISCORD OFF</code> le coupe depuis Discord."}</div>`);
+}
+
+// Réglages › Routines (proposal 2026-10-04-d52): the auto objectives (operating/routines.json, bin/console
+// POST /api/routines), each a goal and its measure, never a procedure: the agent chooses where and how.
+// Each auto mail names the active one with the fewest runs over 7 days per weight (haute 3, normale 2,
+// basse 1: bin/tick auto_wake). The switch cuts or restores one at once; none is deleted. Its file scope
+// (`paths`, Director 2026-10-05, ask 1908e8d7a7 B): what its chantiers may change besides AUTO_PATHS, one
+// path per line, refused by the console when protected (bin/lib/auto_scope.py).
+const ROUTINE_PRIO = ["haute", "normale", "basse"], ROUTINE_F = ["title", "goal", "priority", "paths"];
+function routinesPanel() {
+  const all = S.routines || [], nk = "rt-new";
+  const prio = k => `<label class="small">Priorité <select data-draft="${k}-priority">${ROUTINE_PRIO.map(v => `<option value="${v}">${v}</option>`).join("")}</select></label>`;
+  const fields = (k, b) => `<input type="text" maxlength="80" data-draft="${k}-title" placeholder="L'objectif : « Monter la couverture du backend »">
+    <textarea maxlength="600" data-draft="${k}-goal" placeholder="Ce qui compte comme progrès et comment le mesurer : « la couverture pytest --cov d'un module avant/après »"></textarea>
+    <textarea rows="2" data-draft="${k}-paths" title="Les fichiers que ses chantiers peuvent changer en plus d'AUTO_PATHS : un chemin par ligne depuis la racine d'inklyne, un dossier finit par /. Jamais un chemin protégé (auth, facturation, migrations, infra, prompts IA). Vide : AUTO_PATHS seulement."
+      placeholder="Périmètre en plus d'AUTO_PATHS (facultatif), un chemin par ligne : « backend/pyproject.toml », « backend/app/core/ »"></textarea>
+    <div>${prio(k)}${b}</div>`;
+  if (drafts[nk + "-priority"] == null) drafts[nk + "-priority"] = "normale";
+  const card = o => { const k = "rt-" + o.id, l = o.last, n = o.runs_7d || 0;
+    for (const f of ROUTINE_F) if (drafts[`${k}-${f}`] == null) drafts[`${k}-${f}`] = f === "paths" ? (o.paths || []).join("\n") : o[f] || "";
+    return `<section class="panel" data-key="${k}" style="padding:1rem;margin-bottom:12px;max-width:760px">
+      <div class="sp-row" style="padding-top:0"><span class="small muted">${esc(o.id)} · ${n} run${n > 1 ? "s" : ""} sur 7 j · ${l
+        ? `dernier ${esc(dayhm(l.at))}${l.target ? ` sur ${esc(l.target)}` : ""}${l.pr ? ` · PR ${ghRef(l.pr)}` : l.issue ? ` · ${ghRef(l.issue)}` : ""}` : "jamais lancé"}</span>
+        <b>${o.enabled ? "actif" : "coupé"}<button class="power" role="switch" aria-checked="${!!o.enabled}" aria-label="Objectif actif" ${busy[k + "-on"] ? "disabled" : ""}
+          onclick="routineToggle('${o.id}', ${!o.enabled})" title="${o.enabled ? "Actif : clique pour le couper (plus aucun run auto)" : "Coupé : clique pour le rendre aux runs auto"}"><span class="sw"></span></button></b></div>
+      <div class="form">${fields(k, `<button class="primary" ${busy[k] ? "disabled" : ""} onclick="routineSave('${o.id}')">Enregistrer</button>`)}</div></section>`; };
+  return `<section class="panel" style="padding:1rem;margin-bottom:16px;max-width:760px"><h2 class="sec">Nouvel objectif</h2>
+      <p class="small muted" style="margin-top:0">Les sujets dont la Guildery se saisit seule quand la semaine finirait avec du quota perdu (Réglages › Chantiers, chantiers auto) :
+        des objectifs, pas des recettes ; l'agent qui en traite un choisit où et comment, mesure avant/après. Chaque mail auto prend l'objectif actif
+        qui a le moins tourné sur 7 jours au regard de sa priorité (haute ×3, normale ×2, basse ×1). Le périmètre : les tests (AUTO_PATHS), plus celui que tu
+        fixes sur l'objectif (hors chemins protégés), toujours fusionné sur auto/&lt;date&gt; puis par toi dans main.</p>
+      <div class="form">${fields(nk, `<button class="primary" ${busy[nk] ? "disabled" : ""} onclick="routineSave()">Créer</button>`)}</div></section>
+    ${all.map(card).join("") || `<div class="empty">Aucun objectif.</div>`}`;
+}
+// The saved objective replaces its card's until the next state (its runs kept), so the fields refill from it;
+// a scope emptied is absent from it, so none is kept from before.
+function routineKeep(o) {
+  const all = S.routines = S.routines || [], i = all.findIndex(x => x.id === o.id);
+  if (i < 0) all.push({...o, runs_7d: 0, last: null}); else all[i] = {...all[i], paths: [], ...o};
+}
+function routineSave(id) {
+  const k = id ? "rt-" + id : "rt-new", text = f => String(drafts[`${k}-${f}`] ?? "").trim();
+  const body = Object.fromEntries(ROUTINE_F.map(f => [f, f === "paths" ? text(f).split(/[\s,]+/).filter(Boolean) : text(f)]));
+  send(k, "/api/routines", id ? {id, ...body} : body, r => {
+    routineKeep(r.routine);
+    ROUTINE_F.forEach(f => delete drafts[`${k}-${f}`]);
+    if (!id) toast(`Objectif « ${r.routine.title} » créé, actif.`);
+  });
+}
+function routineToggle(id, enabled) {
+  send(`rt-${id}-on`, "/api/routines", {id, enabled}, r => routineKeep(r.routine));
+}
+
+// ------------------------------------------------------------- clickable cards
+
+const emblem = (id, cls = "") => `<img class="emb ${cls}" src="/departments/${esc(id)}.png" alt="" onerror="this.remove()">`;
+function findPR(n) { for (const r of S.releases || []) { const p = r.prs.find(x => x.number === n); if (p) return [p, r]; } return [null, null]; }
+function findIssue(n) { for (const r of S.releases || []) { const i = r.issues.find(x => x.number === n); if (i) return [i, r]; } return [null, null]; }
+// A click on a card opens its detail + private thread, unless it hit a control.
+function openCard(ev, t) {
+  if (ev.target.closest("a,button,summary,details,textarea,input,label,select")) return;
+  openThread(t);
+}
+const cardClick = t => `onclick="openCard(event, ${esc(JSON.stringify(t))})"`;
+function ticketDemos(n) {
+  const ds = demosOf(n);
+  return ds.length ? `<div style="margin:.6rem 0"><b class="small">Démos</b> <a class="small" href="#demos/pr-${n}">ouvrir dans Démos →</a>${demoBlock(ds)}</div>` : "";
+}
+function renderDetail(t) {
+  const [kind, ref] = [t.id.split("-")[0], t.id.slice(t.id.indexOf("-") + 1)];
+  if (kind === "pr") {
+    const [pr, rel] = findPR(+ref);
+    if (!pr) return "";
+    const [st, why] = prStage(pr);
+    return `<div class="detail"><div class="t"><a href="${esc(pr.url)}" target="_blank">#${pr.number}</a> ${esc(pr.title)}</div>
+      <div class="meta"><span class="chip">${esc(rel.version)}</span><span class="chip">${esc(stageLabel(st))}</span>
+        <span class="chip">+${pr.additions} −${pr.deletions}${pr.files ? ` · ${pr.files} fichiers` : ""}</span>
+        ${pr.ci === "failing" ? `<span class="chip bad">CI rouge : ${esc((pr.ci_failing || []).join(", "))}</span>` : pr.ci === "ok" ? `<span class="chip ok">CI ok</span>` : ""}
+        ${(pr.issues || []).map(n => `<a class="chip" href="https://github.com/${S.repo}/issues/${n}" target="_blank">#${n}</a>`).join("")}</div>
+      <div class="small muted">${esc(why)} · branche <button type="button" class="copy" data-copy="${esc(pr.head)}" title="copier le nom de la branche"><code>${esc(pr.head)}</code></button></div>
+      ${pr.tldr ? `<p class="small"><b>TL;DR</b> ${esc(pr.tldr)}</p>` : `<p class="small muted">Pas de TL;DR dans la PR.</p>`}
+      ${pr.size ? `<div class="small muted">${esc(pr.size)}</div>` : ""}
+      ${pr.review ? `<p class="small"><a href="${esc(pr.review.url)}" target="_blank">Revue Guildery</a> du ${dayhm(pr.review.at)} · ${esc(pr.review.verdict)}</p>` : ""}
+      ${itemSessions(prKeys(pr), pr)}${ticketDemos(pr.number)}
+      ${st !== "merged" ? verdictBox(pr, rel) : `<div class="small muted">Intégrée ${dayhm(pr.merged)}.</div>`}</div>`;
+  }
+  if (kind === "issue") {
+    const [i, rel] = findIssue(+ref);
+    if (!i) return "";
+    const key = "gest" + i.number, sel = choice[key], pooled = inPool(i, rel);
+    const opts = Object.entries(GESTURES).filter(([k]) => k !== "grill" || rel.kind !== "auto").map(([k, G]) => {
+      const w = !!G.to && gestWaits(i, G.to);
+      return `<button class="small ${sel === k ? "sel" : ""}" ${busy[key] || w ? "disabled" : ""} ${w ? `title="Demande envoyée : en attente de ${esc(nameOf(G.to))}"` : ""} onclick="issuePick(${i.number},'${k}')">${k === "grill" && pooled ? "Retirer du grill" : G.l}</button>`; }).join("");
+    return `<div class="detail issued"><div class="t"><a href="${esc(i.url)}" target="_blank">#${i.number}</a> ${esc(i.title)}</div>
+      <div class="meta"><span class="chip">${esc(rel.version)}</span><span class="chip">${esc(i.state === "OPEN" ? "ouverte" : "fermée")}</span>${(i.labels || []).map(l => `<span class="chip">${esc(l.name)}</span>`).join("")}${i.who ? whoChip(i.who) : ""}${gestChips(i)}</div>
+      <div class="small muted">Aucune PR ne la traite encore.</div>${issueWhy(i)}${itemSessions([i.number])}${ticketDemos(i.number)}
+      <div class="opts">${opts}</div>
+      ${sel ? `<div class="form"><textarea data-draft="${key}" placeholder="${esc(GESTURES[sel].ph)}"></textarea>
+        <div><button class="primary small" ${busy[key] ? "disabled" : ""} onclick="sendGesture(${i.number})">${sel === "grill" ? "Mettre au grill" : "Envoyer"}</button>
+        <button class="small" onclick="choice['${key}']=null;render()">annuler</button></div></div>` : ""}</div>`;
+  }
+  if (kind === "ask") {
+    const a = (S.asks.open || []).find(x => x.key === ref);
+    if (a) return `<div class="detail">${askCard(a)}${itemSessions([t.id])}</div>`;
+    const c = (S.asks.closed || []).find(x => x.key === ref);   // ticked: the conversation goes on
+    return c ? `<div class="detail"><div class="meta"><span class="chip ok">ask fermée</span></div><div class="small">${linkify(c.raw, S.repo)}</div></div>` : "";
+  }
+  if (kind === "proposal") { const i = (S.improvements || []).find(x => x.id === ref); return i ? impDetail(i) : ""; }
+  if (kind === "release") {
+    const rel = (S.releases || []).find(r => r.version === ref);
+    if (!rel) return "";
+    const open = rel.prs.filter(p => p.state === "OPEN"), v = rel.version, build = stepRuns(rel, "build");
+    const steps = ["release", "scope", "grill", "review", "straighten"].map(p => `${p}-${v}`);
+    return `<div class="detail"><div class="t">Release ${esc(v)}</div>
+      <div class="small">${rel.prs.length - open.length}/${rel.prs.length} PRs intégrées${issueLine(rel)}${rel.to_main ? ` · <a href="${esc(rel.to_main.url)}" target="_blank">PR vers main #${rel.to_main.number}</a>` : ""}</div>
+      <ul class="small">${open.map(p => `<li><a href="#" onclick="event.preventDefault();openThread(${esc(JSON.stringify({id: "pr-" + p.number, to: "governor", title: "PR #" + p.number}))})">#${p.number}</a> ${esc(p.title)} — <span class="muted">${esc(prStage(p)[1])}</span></li>`).join("")}</ul>
+      ${itemSessions(steps)}
+      ${build.length ? `<div style="margin:.8rem 0"><b class="small">Chantiers de construction en cours</b>${build.map(liveSession).join("")}</div>` : ""}</div>`;
+  }
+  return "";
+}
+
+// ------------------------------------------------------------- conversations
+
+// One machinery for every conversation with the Director (bin/converse): the
+// governor's main chat, a department, a release, a card. A subject (dept-<id>,
+// pr-<n>, release-<x>, …) holds any number of conversations: `<subject>` (the
+// first) and `<subject>-<YYYYmmdd-HHMMSS>`. Each turn resumes the previous
+// session of its conversation; the header says which model answers, how full
+// its context is and what it cost. A new conversation starts blank.
+// S.threads carries the 40 most recently active conversations in full; older
+// ones are only in S.thread_index and fetched once opened (again if they grew).
+const fetched = {};
+const threadInfo = id => (S.thread_index || []).find(t => t.id === id);
+function threadMsgs(id) {
+  const t = threadInfo(id);
+  if (!t || t.loaded) return (S.threads || []).filter(m => m.thread === id);
+  const f = fetched[id];
+  if (!f || f.count !== t.count) {
+    fetched[id] = {count: t.count, msgs: f ? f.msgs : []};
+    fetch("/api/thread?id=" + encodeURIComponent(id)).then(r => r.json()).then(j => { fetched[id].msgs = j; render(); }).catch(() => {});
+  }
+  return fetched[id].msgs;
+}
+const convsOf = subj => (S.thread_index || []).filter(t => t.subject === subj);
+const convCur = {};   // subject → the conversation picked (memory only: a reload shows the latest)
+function newConv(subj) {
+  const p = new Intl.DateTimeFormat("sv-SE", {timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit"}).format(new Date()).replace(/\D/g, "");   // YYYYmmddHHMMSS
+  return convCur[subj] = `${subj}-${p.slice(0, 8)}-${p.slice(8)}`;
+}
+const liveConvs = subj => convsOf(subj).filter(t => !t.archived);
+const curConv = subj => convCur[subj] || (liveConvs(subj)[0] || {}).id || newConv(subj);
+// Whether the model answered last in the conversation of `subj` shown (curConv without creating one): its ✓.
+const answered = subj => !!((convCur[subj] ? threadInfo(convCur[subj]) : liveConvs(subj)[0]) || {}).answered;
+const answeredMark = subj => answered(subj)
+  ? `<span class="answered" title="le modèle a répondu" aria-label="le modèle a répondu">✓</span>` : "";
+function pickConv(subj, id) { convCur[subj] = id; render(); }
+const agentOf = subj => subj.startsWith("dept-") ? subj.slice(5) : subj.startsWith("committee-") ? "committee"
+  : subj.startsWith("grill-topic-") ? (topicOf(subj.slice(6)) || {}).owner || "product"   // a topic grill: its owner leads
+  : /^(scope|grill)-/.test(subj) ? "product" : subj.startsWith("proposal-") ? "ops" : "governor";
+// Conversations with several voices: the lead (agentOf) answers by default; he
+// picks another voice above the composer or starts with « @<id> ». A cadrage or
+// a grill: Product leads, the others give their view (department.md *Cadrage*,
+// *Grill*); any other department that spoke in the thread joins the list.
+const VOICES = {scope: ["product", "tech", "qa", "marketing"], grill: ["product", "tech", "qa", "design", "security", "marketing"]};
+function voicesOf(subj, msgs) {
+  const base = VOICES[subj.split("-")[0]];
+  if (!base) return [];
+  const spoke = msgs.flatMap(m => [m.from, m.to]).filter(id => id && id !== "governor" && deptOf(id));
+  return [...new Set([...base, ...spoke])];
+}
+const convTo = {};   // conversation → the voice picked for the next message (memory only)
+const roleOf = a => a === "governor" ? "governor" : a === "committee" ? "committee" : "dept-" + a;
+const deptOf = id => (S.roster || []).find(d => d.id === id);
+const nameOf = id => id === "committee" ? "le comité" : (deptOf(id) || {}).name || id;
+const settingsOf = id => (S.conversations || {})[id] || {};
+function convPanel(subj, o = {}) {
+  const id = curConv(subj), t = threadInfo(id), msgs = threadMsgs(id), list = liveConvs(subj), arch = convsOf(subj).filter(c => c.archived);
+  const agent = agentOf(subj), dept = deptOf(agent), k = "th-" + id, main = subj === "dept-governor";
+  const voices = voicesOf(subj, msgs), to = convTo[id] || agent;
+  // Who has a message waiting for its turn (in a cadrage, possibly several voices at once).
+  const pend = [...new Set(msgs.filter(m => m.inbound && !m.handled).map(m => m.to || agent))], waiting = pend.length > 0;
+  const working = (t && t.running) || pend.some(a => (S.running_roles || []).includes(roleOf(a)));
+  const pct = t && t.context_pct != null ? t.context_pct : null, warn = pct != null && pct >= S.context_warn_pct;
+  // What the next reply runs on (bin/converse): the conversation's setting, else
+  // the department's default, else guildery.conf's. A card of the board
+  // (proposal-*) skips the department's default for slow/high (bin/converse:39-42).
+  const st = settingsOf(id), models = S.models || {}, card = subj.startsWith("proposal-");
+  const dd = card ? {model: "slow", effort: "high"} : (S.dept_defaults || {})[agent] || {};
+  const model = models[st.model || dd.model] || S.default_model, effort = st.effort || dd.effort || "";
+  const ddLabel = dd.model || dd.effort ? ` ${card ? "des cartes" : "du département"} (${[dd.model ? models[dd.model] : S.default_model, dd.effort].filter(Boolean).join(" · ")})` : "";
+  const byId = Object.fromEntries(msgs.filter(m => m.message_id).map(m => [m.message_id, m]));
+  const author = m => m.who === "director" ? "Toi" : m.from && m.from !== "guildery" ? nameOf(m.from) : main || agent === "governor" ? "Gouverneur" : nameOf(agent);
+  const tags = m => [main && m.via && `<span class="chip">${esc(m.via)}</span>`,
+    m.model && `<span class="chip" title="modèle de cette réponse">🤖 ${esc(m.model)}${m.effort ? " · " + esc(m.effort) : ""}</span>`,
+    m.summary && `<button class="chip acc" style="border:0" onclick="openSummary('${esc(m.summary)}')">📄 résumé</button>`,
+    m.to && m.to !== agent && `<span class="chip" title="adressé à">→ ${esc(nameOf(m.to))}</span>`,
+    m.inbound && !m.handled && `<span class="chip warn">${working ? "en lecture" : "en file"}</span>`,
+    main && !m.inbound && m.who === "guildery" && !m.handled && `<span class="chip">pas encore posté sur Discord</span>`,
+    m.ask && `<span class="chip vio">réponse à une ask</span>`, m.pr && `<span class="chip vio">PR #${esc(m.pr)}</span>`,
+    m.grill && `<span class="chip vio">grill · ${esc(m.question)}</span>`, m.review && `<span class="chip vio">revue · ${esc(m.finding)}</span>`,
+    m.proposal && `<span class="chip vio">proposition ${esc(m.proposal)}</span>`].filter(Boolean).join("");
+  const committee = agent === "committee";   // minutes, not a conversation: read only
+  const cfg = opened["cfg-" + id], q = s => esc(JSON.stringify(s));
+  const row = c => `<div class="sig conv ${c.id === id ? "on" : ""}" onclick="pickConv('${esc(subj)}', '${esc(c.id)}')"><span>${dayhm(c.started)} · ${esc(c.title || "…")}</span>
+        <b class="muted">${c.summary ? "📄 " : ""}${c.count} msg${c.context_pct != null ? ` · ${c.context_pct} %` : ""}</b></div>`;
+  const sel = (name, cur, opts) => `<select onchange="setConv(${q(id)}, {${name}: this.value})">${opts.map(([v, l]) => `<option value="${esc(v)}" ${v === (cur || "") ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+  return `<div class="convh"><span class="small">${o.back ? `<button class="chip" style="border:0" onclick="${o.back}">← Conversations</button> ` : ""}${t ? `<b>${esc(o.title || t.title || "Conversation")}</b> <span class="muted">· depuis ${dayhm(t.started)}</span>`
+        : `<b>Nouvelle conversation</b> <span class="muted">· ${esc(nameOf(agent))} repart de zéro</span>`}</span>
+      <span class="chips">${committee ? "" : `<button class="chip" style="border:0" title="Modèle et effort de la prochaine réponse : cliquer pour changer" onclick="opened['cfg-${esc(id)}']=!opened['cfg-${esc(id)}'];render()">🤖 ${esc(model)}${effort ? " · " + esc(effort) : ""} ⚙</button>`}
+        <button class="chip" style="border:0" title="Voix de « écouter » : cliquer pour entendre les trois et choisir" onclick="opened.tts=!opened.tts;render()">🔊 ${esc(ttsName(ttsVoice()))}</button>
+        ${pct != null ? `<span class="chip ${warn ? "warn" : ""}" title="${Math.round((t.context_tokens || 0) / 1000)}k / ${Math.round((t.context_window || 0) / 1000)}k tokens relus à chaque réponse">contexte ${pct} %</span>` : ""}
+        ${t && t.cost ? `<span class="chip" title="${t.turns} tour${t.turns > 1 ? "s" : ""}">${usd(t.cost)}</span>` : ""}
+        ${t && t.summary ? `<button class="chip acc" style="border:0" onclick="openSummary('${esc(t.summary)}')">📄 résumé</button>` : ""}
+        ${committee ? "" : `<button class="small" ${t ? "" : "disabled"} onclick="newConv('${esc(subj)}');render()">＋ Nouvelle</button>`}</span></div>
+    ${cfg && !committee ? `<div class="convcfg small">
+      <label>Modèle ${sel("model", st.model, [["", `par défaut${ddLabel || ` (${S.default_model})`}`], ...Object.entries(models).map(([r, m]) => [r, m])])}</label>
+      <label>Effort ${sel("effort", st.effort, [["", `par défaut${card ? ddLabel : dd.effort ? ` (${dd.effort})` : ""}`], ...(S.efforts || []).map(e => [e, e])])}</label>
+      <span class="muted">pour les prochaines réponses${t ? " (changer de modèle relit tout l'historique une fois)" : ""}</span>
+      ${t ? `<span class="acts"><button class="small" onclick="summarizeConv(${q(id)}, false)">📝 Résumer</button>
+        <button class="small" onclick="summarizeConv(${q(id)}, true)">📝 Résumer et archiver</button>
+        <button class="small" onclick="setConv(${q(id)}, {archived: ${!t.archived}})">${t.archived ? "Désarchiver" : "🗄 Archiver"}</button>
+        <button class="small danger" onclick="deleteConv(${q(subj)}, ${q(id)}, ${t.count})">🗑 Supprimer</button></span>` : ""}</div>` : ""}
+    ${opened.tts ? ttsPanel() : ""}
+    ${!o.back && (list.length > 1 || (list.length && !t) || arch.length) ? `<details class="convlist" data-open="convs-${esc(subj)}" ${opened["convs-" + subj] ? "open" : ""}><summary class="small muted">Historique · ${list.length} conversation${list.length > 1 ? "s" : ""}${arch.length ? ` · ${arch.length} archivée${arch.length > 1 ? "s" : ""}` : ""}</summary>
+      ${list.map(row).join("")}${arch.length ? `<div class="small muted" style="margin-top:.4rem">Archivées</div>${arch.map(row).join("")}` : ""}</details>` : ""}
+    ${t && t.archived ? `<div class="banner small" style="margin:.5rem 1rem 0">Archivée le ${dayhm(t.archived)}. Y écrire la désarchive.</div>`
+      : t && t.archive_after_summary ? `<div class="banner small" style="margin:.5rem 1rem 0">Résumé demandé : la conversation sera archivée une fois le résumé écrit.</div>` : ""}
+    ${warn && !(t && t.archived) ? `<div class="banner warn small" style="margin:.5rem 1rem 0">Cette conversation remplit ${pct} % du contexte de ${esc(model)} : chaque réponse relit tout l'historique, elle devient plus lente et plus chère.
+      <button class="small" onclick="summarizeConv(${q(id)}, true)">📝 Résumer et archiver</button> <button class="small" onclick="newConv('${esc(subj)}');render()">＋ Nouvelle conversation</button></div>` : ""}
+    <div class="chat" id="${o.chatId || "chat"}" data-conv="${esc(id)}">${msgs.map(m => { const parent = main && m.reply_to && byId[m.reply_to];
+      return `<div class="msg ${m.who}"><div class="h">${m.who === "director" ? emblem("director", "av") : dept ? emblem(m.from && deptOf(m.from) ? m.from : dept.id, "av") : ""}<b>${esc(author(m))}</b>${dayhm(m.at)}${tags(m)}${m.who === "guildery" && m.body ? speakBtn({thread: m.thread, message: m.file}, "🔊 écouter") : ""}
+        ${parent ? `<span>↳ ${esc(parent.body.slice(0, 60))}…</span>` : ""}</div><div class="md">${md(m.attachments && m.attachments.length ? m.body.replace(/\n*📎 Pièces jointes[^\n]*(\n- .*)*$/, "") : m.body)}</div>${attList(m)}</div>`; }).join("")
+      || `<div class="empty">${esc(o.empty || "Pose ta question.")}</div>`}
+      ${waiting ? `<div class="msg"><div class="h"><span class="dot live"></span> ${working ? `${esc(pend.map(nameOf).join(", "))} ${pend.length > 1 ? "rédigent" : "rédige"}…` : "reçu : la réponse démarre au prochain battement (moins d'une minute)"}</div></div>` : ""}</div>
+    ${committee ? "" : `<div class="composer" data-attach="${k}">${voices.length ? `<div class="voices small"><span class="muted">À :</span>${voices.map(a =>
+        `<button class="chip ${a === to ? "acc" : ""}" style="border:0" onclick="convTo['${esc(id)}']='${esc(a)}';render()">${emblem(a, "av")}${esc(nameOf(a))}</button>`).join("")}</div>` : ""}<div class="atts">${(atts[k] || []).map((a, i) =>
+        `<span class="att ${a.error ? "err" : ""}" title="${esc(a.error || "")}">${a.kind === "image" ? "🖼" : "📄"} ${esc(a.name)} <span class="muted">${a.up ? "envoi…" : a.error ? "refusé" : fsize(a.size)}</span><button title="retirer" onclick="dropAtt('${k}', ${i})">✕</button></span>`).join("")}</div>
+      <textarea data-draft="${k}" placeholder="${esc(o.placeholder || "Écris… (Ctrl+Entrée)")}" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter')sendConv('${esc(subj)}')"></textarea>
+      <div class="send"><label class="small" style="cursor:pointer" title="Joindre un fichier (images, pdf, md, txt, csv · 5 Mo, 5 fichiers) : ou glisse-le ici"><input type="file" multiple hidden accept="${ATT_ACCEPT}" onchange="addAtts('${k}', this.files); this.value=''">📎</label>
+      <button class="primary" ${busy[k] || (atts[k] || []).some(a => a.up) ? "disabled" : ""} onclick="sendConv('${esc(subj)}')">Envoyer</button></div></div>`}`;
+}
+// Attachments (console only): each file is uploaded on pick or drop to
+// /api/upload, which checks its type (extension and content) and size and
+// stages it; the message then names the staged ids. The server re-checks all.
+const ATT_ACCEPT = ".png,.jpg,.jpeg,.gif,.webp,.pdf,.md,.txt,.csv", ATT_MAX = 5, ATT_BYTES = 5 * 1024 * 1024;
+const fsize = n => n >= 1048576 ? (n / 1048576).toFixed(1) + " Mo" : Math.max(1, Math.round(n / 1024)) + " Ko";
+function attList(m) {
+  if (!m.attachments || !m.attachments.length) return "";
+  return `<div class="atts">${m.attachments.map(p => { const name = p.split("/").pop(), url = "/files/" + p.split("/").map(encodeURIComponent).join("/");
+    return /\.(png|jpe?g|gif|webp)$/i.test(name) ? `<a href="${esc(url)}" target="_blank" rel="noopener" title="${esc(name)}"><img src="${esc(url)}" alt="${esc(name)}"></a>`
+      : `<a class="att" href="${esc(url)}" target="_blank" rel="noopener">📄 ${esc(name)}</a>`; }).join("")}</div>`;
+}
+function addAtts(k, files) {
+  const list = atts[k] = (atts[k] || []).filter(a => !a.error);
+  for (const f of files) {
+    if (list.length >= ATT_MAX) { alert(`${ATT_MAX} pièces jointes au plus par message.`); break; }
+    const a = {name: f.name, size: f.size, kind: /^image\//.test(f.type) ? "image" : "file", up: true};
+    if (!ATT_ACCEPT.split(",").some(x => f.name.toLowerCase().endsWith(x))) Object.assign(a, {up: false, error: "type refusé : images, pdf, md, txt, csv"});
+    else if (f.size > ATT_BYTES) Object.assign(a, {up: false, error: "trop gros : 5 Mo au plus"});
+    list.push(a);
+    if (!a.up) continue;
+    fetch("/api/upload?name=" + encodeURIComponent(f.name), {method: "POST", headers: {"Content-Type": "application/octet-stream", "X-Guildery": "1"}, body: f})
+      .then(async r => { if (r.status === 401) return location.reload(); const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || r.statusText); Object.assign(a, j, {up: false}); })
+      .catch(e => Object.assign(a, {up: false, error: e.message})).finally(render);
+  }
+  render();
+}
+function dropAtt(k, i) { (atts[k] || []).splice(i, 1); render(); }
+for (const ev of ["dragover", "dragleave", "drop"]) document.addEventListener(ev, e => {
+  const c = e.target.closest && e.target.closest(".composer[data-attach]");
+  if (!c || !e.dataTransfer || ![...e.dataTransfer.types].includes("Files")) return;
+  e.preventDefault();
+  c.classList.toggle("drop", ev === "dragover");
+  if (ev === "drop") addAtts(c.dataset.attach, e.dataTransfer.files);
+});
+// Dictation (proposal 2026-10-03-d52): a mic in the corner of every draft
+// textarea, only in a secure context (HTTPS, bin/tls; on plain http the browser
+// has no microphone). Click = record, click again = stop (3 min at most);
+// bin/console /api/transcribe returns the text (Whisper on the host's GPU), put
+// in the draft at the caret, never sent on its own. One recording at a time.
+// Live (proposal 2026-10-04-d6): every MIC_LIVE_MS, when no pass is in flight,
+// the recording so far goes to /api/transcribe?partial=1&from=<s>, a quick pass
+// after the end of the last validated segment. Every segment but the last is
+// validated (Whisper's VAD cuts at pauses), the last stays provisional; the
+// draft shows both, read-only, « en direct… ■ » on the button, until « stop »,
+// whose full pass replaces them. A failed pass (an unreadable partial
+// recording, no worker) ends the live mode: the draft as it was, and the text at
+// « stop » as before.
+const MIC = !!(window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+const MIC_MAX_MS = 180000, MIC_MAX_BYTES = 4 * 1024 * 1024, MIC_LIVE_MS = 1500;
+let dict = null;   // {k, rec, busy, live, base, at, done, from, tmp, pass}: the recording under way, then its transcription
+function micWrap(t) {   // in a rendered template, before the patch
+  const w = document.createElement("span"), b = document.createElement("button"), k = t.dataset.draft;
+  const on = dict && dict.k === k, busy = on && dict.busy, live = on && dict.live && !!dict.rec;
+  w.className = "dict"; t.replaceWith(w); w.append(t, b);
+  if (live) t.setAttribute("readonly", "");   // the live text is the dictation's until « stop »
+  b.type = "button"; b.dataset.mic = k; b.className = "mic" + (busy ? " busy" : on ? " rec" + (live ? " live" : "") : "");
+  b.title = busy ? "Transcription en cours" : on ? (live ? "En direct : arrêter et finaliser" : "Arrêter et transcrire") : "Dicter : le texte arrive dans le brouillon, à relire";
+  b.setAttribute("aria-label", b.title);
+  b.disabled = !!dict && (!on || busy);
+  b.textContent = busy ? "transcription…" : on ? (live ? "en direct… ■" : "■") : "🎙";
+}
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("button[data-mic]"); if (b) dictate(b.dataset.mic); });
+// Proposal 2026-10-04-d20: a branch pill (button[data-copy]) copies its value in one click. navigator.clipboard
+// needs a secure context; the console served over plain http falls back to a hidden textarea + execCommand.
+async function copyText(s) {
+  if (navigator.clipboard && window.isSecureContext) try { await navigator.clipboard.writeText(s); return true; } catch {}
+  const t = document.createElement("textarea");
+  t.value = s; t.setAttribute("readonly", ""); t.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+  document.body.append(t); t.select();
+  try { return document.execCommand("copy"); } catch { return false; } finally { t.remove(); }
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest("button[data-copy]");
+  if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const v = b.dataset.copy;
+  copyText(v).then(ok => toast(ok ? "Copié : " + v : "Copie impossible"));
+});
+function micError(msg) { ux({k: "error", tab: uxTab(tab), path: "/api/transcribe", msg}); toast("Dictée : " + msg); }
+const draftEl = k => document.querySelector(`textarea[data-draft="${CSS.escape(k)}"]`);
+async function dictate(k) {
+  if (dict) { if (dict.k === k && !dict.busy && dict.rec && dict.rec.state === "recording") dict.rec.stop(); return; }
+  let stream;
+  const d = dict = {k, busy: false, live: true, done: [], from: 0, tmp: "", pass: null};   // no second recording while the permission prompt is open
+  try { stream = await navigator.mediaDevices.getUserMedia({audio: true}); }
+  catch (e) { dict = null; render(); micError(e.name === "NotAllowedError" ? "micro refusé par le navigateur" : "pas de micro (" + e.name + ")"); return; }
+  const type = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "";
+  const rec = new MediaRecorder(stream, type ? {mimeType: type} : {}), parts = [];
+  const btype = () => (rec.mimeType || "audio/webm").split(";")[0];
+  const timer = setTimeout(() => rec.state === "recording" && rec.stop(), MIC_MAX_MS);
+  const tick = setInterval(() => {
+    if (d.live && !d.pass && parts.length && rec.state === "recording") d.pass = dictPass(d, new Blob(parts, {type: btype()})).finally(() => { d.pass = null; });
+  }, MIC_LIVE_MS);
+  const v = drafts[k] ?? "", el = draftEl(k);
+  d.rec = rec; d.base = v; d.at = el && el.value === v ? [el.selectionStart, el.selectionEnd] : [v.length, v.length];
+  rec.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
+  rec.onstop = async () => {
+    clearTimeout(timer); clearInterval(tick); stream.getTracks().forEach(t => t.stop());
+    d.busy = true; render();
+    await d.pass;   // one transcription at a time: the final one would be refused (429)
+    try {
+      const blob = new Blob(parts.splice(0), {type: btype()});
+      if (blob.size > MIC_MAX_BYTES) throw new Error("enregistrement trop gros (4 Mo au plus)");
+      const r = await fetch("/api/transcribe", {method: "POST", headers: {"Content-Type": blob.type, "X-Guildery": "1"}, body: blob});
+      if (r.status === 401) { location.reload(); return; }
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 403 && j.remote) { location.reload(); return; }
+      if (!r.ok) throw new Error(j.error || r.statusText);
+      if (d.live) dictFinal(d, j.text || ""); else dictInsert(k, j.text || "");
+    } catch (e) { micError(e.message + (d.live && (d.done.length || d.tmp) ? " (le texte en direct reste dans le brouillon)" : "")); }
+    finally { dict = null; render(); }
+  };
+  rec.start(1000);   // a piece every second: the recording so far can be sent while it goes on
+  render();
+}
+async function dictPass(d, blob) {   // one partial pass; never throws
+  if (blob.size > MIC_MAX_BYTES) return dictLiveOff(d, "enregistrement trop gros");
+  try {
+    const r = await fetch(`/api/transcribe?partial=1&from=${d.from}`, {method: "POST", headers: {"Content-Type": blob.type, "X-Guildery": "1"}, body: blob});
+    if (r.status === 429) return;   // the GPU is busy with another transcription: the next tick
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !Array.isArray(j.segments)) throw new Error(j.error || r.statusText);
+    if (!d.live) return;
+    const segs = j.segments, last = segs.pop();
+    if (segs.length) { d.done.push(...segs.map(s => s.text)); d.from = segs[segs.length - 1].end; }
+    d.tmp = last ? last.text : "";
+    const [v] = dictCompose(d.base, d.at, [...d.done, d.tmp].filter(Boolean).join(" "));
+    drafts[d.k] = v;
+    const el = draftEl(d.k);
+    if (el) { el.value = v; fit(el); }
+  } catch (e) { dictLiveOff(d, e.message); }
+}
+function dictLiveOff(d, why) {   // back to the plain dictation: the draft as it was, editable, the text at « stop »
+  if (!d.live) return;
+  d.live = false; drafts[d.k] = d.base;
+  toast(`Dictée : pas de texte en direct (${why}) ; il arrivera à « stop ».`);
+  render();
+}
+function dictFinal(d, text) {   // the full pass replaces the live text; nothing heard: the draft as it was
+  text = text.trim();
+  if (!text) toast("Dictée : rien entendu.");
+  const [v, caret] = text ? dictCompose(d.base, d.at, text) : [d.base, d.at[1]];
+  dictPut(d.k, v, caret);
+}
+function dictCompose(v, at, text) {   // v with text at `at`, spaced from its neighbours: [value, caret after text]
+  const pre = v.slice(0, at[0]), post = v.slice(at[1]);
+  const ins = text ? (pre && !/\s$/.test(pre) ? " " : "") + text + (post && !/^\s/.test(post) ? " " : "") : "";
+  return [pre + ins + post, pre.length + ins.length];
+}
+function dictPut(k, v, caret) {
+  drafts[k] = v;
+  const el = draftEl(k);
+  if (el) { el.value = v; el.focus(); el.setSelectionRange(caret, caret); }
+}
+function dictInsert(k, text) {   // at the caret (or the end)
+  text = text.trim();
+  if (!text) { toast("Dictée : rien entendu."); return; }
+  const v = drafts[k] ?? "", el = draftEl(k);
+  const [nv, caret] = dictCompose(v, el && el.value === v ? [el.selectionStart, el.selectionEnd] : [v.length, v.length], text);
+  dictPut(k, nv, caret);
+}
+// Read-aloud (proposal 2026-10-03-d53): « écouter » on the Guildery's messages
+// in the conversations. POST /api/speak {thread, message, voice}: the console
+// reads its own copy of the message (Piper, on the host's GPU by default) and
+// streams a WAV sentence by sentence; each piece plays as it arrives (Web Audio,
+// plain http too), kept nowhere. One reading at a time: « stop », the pill's
+// « ■ Arrêter », or « écouter » elsewhere, ends it. The voice, chosen by ear from three one-sentence samples
+// (🔊 in a conversation's header), is kept in this browser.
+const TTS = [["fr_FR-siwis-medium", "Siwis", 22050], ["fr_FR-upmc-medium", "UPMC", 22050], ["fr_FR-tom-medium", "Tom", 44100]];   // id, name, sample rate (its .onnx.json)
+let speech = null;   // {key, ctl, ctx, playing, session?, what, said?}: the reading under way
+const ttsVoice = () => store("ttsVoice") || S.voice_tts || TTS[0][0];
+const ttsName = v => (TTS.find(x => x[0] === v) || [v, v])[1];
+const speechKey = r => r.sample ? "sample:" + r.voice : r.thread + "/" + r.message;
+function speakBtn(req, label) {   // req: {thread, message} or {sample: true, voice}
+  const on = speech && speech.key === speechKey(req);
+  return `<button class="chip ${on ? "acc" : ""}" style="border:0;cursor:pointer" data-speak="${esc(JSON.stringify(req))}" title="${on ? "Arrêter la lecture" : req.sample ? "Entendre cette voix" : `Écouter ce message (voix ${esc(ttsName(ttsVoice()))})`}">${on ? (speech.playing ? "■ stop" : "… stop") : label}</button>`;
+}
+function ttsPanel() {
+  const cur = ttsVoice();
+  return `<div class="convcfg small"><span class="muted">Voix de « écouter » :</span>${TTS.map(([v, n]) =>
+    `<label><input type="radio" name="ttsv" ${v === cur ? "checked" : ""} onchange="store('ttsVoice', '${v}');warmVoice(true);render()"> ${n}</label>${speakBtn({sample: true, voice: v}, "▶ échantillon")}`).join("")}
+    <span class="muted">gardée dans ce navigateur</span></div>`;
+}
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("button[data-speak]"); if (b) listen(JSON.parse(b.dataset.speak)); });
+// Proposal 2026-10-04-d10: Piper loaded (bin/voice speak-serve) at the Director's first sign of activity, so
+// « écouter » starts in under a second: the page's load, its return to the foreground, a pointerdown or keydown
+// more than 5 min after the last call; never the auto-refresh or the pushed state. At most one call every 5 min,
+// except a voice chosen in 🔊; the worker lets the GPU go 10 min after the last.
+let warmAt = 0;
+function warmVoice(now) {
+  if (!now && Date.now() - warmAt < 300000) return;
+  warmAt = Date.now();
+  const v = store("ttsVoice") || (S && S.voice_tts);   // ttsVoice(), before the first state: the console's default
+  fetch("/api/voice/warm", {method: "POST", headers: {"Content-Type": "application/json", "X-Guildery": "1"}, body: JSON.stringify(v ? {voice: v} : {})}).catch(() => {});
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") warmVoice(); });
+for (const ev of ["pointerdown", "keydown"]) document.addEventListener(ev, () => warmVoice(), {capture: true, passive: true});
+function stopSpeech() {
+  const sp = speech; speech = null;
+  if (!sp) return;
+  sp.ctl.abort(); sp.ctx.close().catch(() => {});
+  if (sp.session) try { navigator.audioSession.type = sp.session; } catch (e) { /* stays « playback » */ }   // back to the page's own type: dictation records
+  render(); speechPill();
+}
+// The pill (proposal 2026-10-04-d5), outside the views: what is read, preparing or reading, « ■ Arrêter ».
+function speechPill() {
+  const el = document.getElementById("speechpill"), sp = speech;
+  document.documentElement.classList.toggle("speaking", !!sp);
+  el.hidden = !sp;
+  el.innerHTML = sp ? `<span class="what" title="${esc(sp.what)}">🔊 ${esc(sp.what)}</span><span class="st">${sp.playing ? "lecture" : "préparation…"}</span>
+    <button onclick="stopSpeech()" title="Arrêter la lecture">■ Arrêter</button>` : "";
+}
+function speechWhat(req) {   // department, conversation, the message's first words; or the voice's sample
+  if (req.sample) return "échantillon " + ttsName(req.voice);
+  const t = threadInfo(req.thread), m = threadMsgs(req.thread).find(x => x.file === req.message);
+  const ag = (m && m.from && m.from !== "guildery" && m.from) || (t && t.agent);
+  const words = m ? m.body.replace(/[*#>_`|[\]]/g, " ").split(/\s+/).filter(Boolean).slice(0, 8).join(" ") : "";
+  return [!ag || ag === "governor" ? "Gouverneur" : nameOf(ag), t && t.title, words && `« ${words}… »`].filter(Boolean).join(" · ");
+}
+const cat = (a, b) => { const c = new Uint8Array(a.length + b.length); c.set(a); c.set(b, a.length); return c; };
+async function listen(req) {
+  const key = speechKey(req), again = speech && speech.key === key;
+  stopSpeech();
+  if (again) return;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) { toast("Lecture : ce navigateur ne joue pas l'audio (Web Audio)."); return; }
+  // iOS 17+ (navigator.audioSession): a « playback » session sounds even with the silent switch on; absent elsewhere.
+  let session = null;
+  try { if (navigator.audioSession && navigator.audioSession.type !== "playback") { session = navigator.audioSession.type; navigator.audioSession.type = "playback"; } } catch (e) { session = null; }
+  // Proposal 2026-10-04-d11: the context at the voice's own rate, so nothing is resampled slice by slice; the device's rate if the browser refuses.
+  const vr = (TTS.find(x => x[0] === (req.sample ? req.voice : ttsVoice())) || [])[2];
+  let ctx;
+  try { ctx = vr ? new AC({sampleRate: vr}) : new AC(); } catch (e) { ctx = new AC(); }
+  const sp = speech = {key, ctl: new AbortController(), ctx, playing: false, session, what: speechWhat(req)};   // made in the click: allowed to sound
+  ctx.resume().catch(() => {});
+  // WebKit unlocks a context with a sound started in the click: one silent sample, before the fetch.
+  try { const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, ctx.sampleRate); s.connect(ctx.destination); s.start(0); } catch (e) { /* plays as before */ }
+  // Proposal 2026-10-04-u1: when nothing sounds, say at which step, numbers and states only (never the text or the audio).
+  const n = {bytes: 0, reads: 0, chunks: 0, s0: ctx.state};
+  const silent = why => {
+    if (sp.said || speech !== sp) return;
+    sp.said = true;
+    const msg = `aucun son joué, ${why} (${n.bytes} octets en ${n.reads} lectures, ${n.chunks} morceaux, contexte ${n.s0} → ${ctx.state})`;
+    ux({k: "error", tab: uxTab(tab), path: "/api/speak", msg}); toast("Lecture : " + msg);
+  };
+  render(); speechPill();
+  try {
+    const r = await fetch("/api/speak", {method: "POST", signal: sp.ctl.signal, headers: {"Content-Type": "application/json", "X-Guildery": "1"},
+      body: JSON.stringify(req.sample ? req : {...req, voice: ttsVoice()})});
+    if (r.status === 401) { location.reload(); return; }
+    if (!r.ok) { const j = await r.json().catch(() => ({})); if (r.status === 403 && j.remote) { location.reload(); return; } throw new Error(j.error || r.statusText); }
+    const rd = r.body.getReader();
+    // Proposal 2026-10-04-d11: the PCM gathered into slices of 1 s at least, each scheduled as soon as it is full (the rest with
+    // the stream's end, or earlier if what is scheduled is about to run out), end to end to the sample: no seam per network piece.
+    let head = new Uint8Array(0), rate = 0, odd = null, last = null, t0 = 0, off = 0, parts = [], len = 0;
+    const flush = () => {
+      if (!len) return;
+      const buf = ctx.createBuffer(1, len, rate), ch = buf.getChannelData(0);
+      let k = 0;
+      for (const p of parts) { ch.set(p, k); k += p.length; }
+      parts = []; len = 0;
+      const src = ctx.createBufferSource();
+      src.buffer = buf; src.connect(ctx.destination);
+      if (!t0 || t0 + off / rate < ctx.currentTime + 0.05) { t0 = Math.ceil((ctx.currentTime + 0.05) * ctx.sampleRate) / ctx.sampleRate; off = 0; }   // first slice, or the stream fell behind
+      src.start(t0 + off / rate); off += buf.length; last = src;
+      if (++n.chunks === 1 && ctx.state !== "running") silent("contexte audio non démarré");
+      if (!sp.playing) { sp.playing = true; render(); speechPill(); }
+    };
+    for (;;) {
+      const {done, value} = await rd.read();
+      if (speech !== sp) break;   // stopped: nothing more is scheduled
+      if (done) { flush(); break; }
+      n.reads++; n.bytes += value.length;
+      let b = value;
+      if (!rate) {   // bin/voice's WAV header: 44 bytes, the sample rate at 24, then 16-bit mono PCM
+        head = cat(head, b);
+        if (head.length < 44) continue;
+        rate = new DataView(head.buffer).getUint32(24, true); b = head.subarray(44);
+      }
+      if (odd) { b = cat(odd, b); odd = null; }
+      if (b.length % 2) { odd = b.slice(-1); b = b.subarray(0, b.length - 1); }
+      if (!b.length) continue;
+      const pcm = new Int16Array(b.slice().buffer), f = new Float32Array(pcm.length);
+      for (let i = 0; i < pcm.length; i++) f[i] = pcm[i] / 32768;
+      parts.push(f); len += f.length;
+      if (len >= rate || (t0 && t0 + off / rate - ctx.currentTime < 0.25)) flush();
+    }
+    if (!n.chunks) silent(!n.bytes ? "réponse vide" : rate ? "aucun échantillon" : "en-tête WAV incomplet");
+    if (last && speech === sp) await new Promise(res => { last.onended = res; });   // the button stays « stop » until the end
+  } catch (e) {
+    if (speech === sp) {   // not a stop
+      const msg = e.name === "TypeError" ? "lecture interrompue" : e.message;
+      ux({k: "error", tab: uxTab(tab), path: "/api/speak", msg}); toast("Lecture : " + msg);
+    }
+  } finally { if (speech === sp) stopSpeech(); }
+}
+// A department's default model and effort (bin/console /api/department).
+function deptDefaults(did) {
+  const dd = (S.dept_defaults || {})[did] || {}, models = S.models || {};
+  const sel = (name, cur, opts) => `<select onchange="send('dd-${esc(did)}', '/api/department', {id: '${esc(did)}', ${name}: this.value})">${opts.map(([v, l]) =>
+    `<option value="${esc(v)}" ${v === (cur || "") ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+  return `<label>Modèle ${sel("model", dd.model, [["", `par défaut (${S.default_model})`], ...Object.entries(models)])}</label>
+    <label>Effort ${sel("effort", dd.effort, [["", "par défaut"], ...(S.efforts || []).map(e => [e, e])])}</label>`;
+}
+const deptModelChip = did => { const dd = (S.dept_defaults || {})[did] || {};
+  return dd.model || dd.effort ? `<span class="chip" title="réglage par défaut de ses conversations">🤖 ${esc([dd.model ? (S.models || {})[dd.model] : S.default_model, dd.effort].filter(Boolean).join(" · "))}</span>` : ""; };
+// Settings and housekeeping (bin/console /api/conversation*): direct controls,
+// applied by bin/converse at the next turn.
+function setConv(id, patch) {
+  const t = threadInfo(id);
+  if (patch.model === "scout" && t && (t.context_tokens || 0) > 180000)
+    return alert("Trop long pour haiku (fenêtre de 200k tokens) : résume ou démarre une nouvelle conversation.");
+  send("cfg-" + id, "/api/conversation", {thread: id, ...patch});
+}
+function summarizeConv(id, archive) {
+  send("sum-" + id, "/api/conversation/summarize", {thread: id, archive});
+}
+function deleteConv(subj, id, n) {
+  if (!confirm(`Supprimer cette conversation et ses ${n} messages ? C'est définitif (un résumé déjà écrit reste dans le journal).`)) return;
+  send("del-" + id, "/api/conversation/delete", {thread: id}, () => { delete convCur[subj]; opened["cfg-" + id] = false; });
+}
+function openSummary(path) { thread = null; go("self/journal"); openDoc(path); }
+function sendConv(subj) {
+  const id = curConv(subj), k = "th-" + id, text = (drafts[k] || "").trim();
+  const files = (atts[k] || []).filter(a => a.id && !a.error).map(a => a.id);
+  if ((atts[k] || []).some(a => a.up)) return;
+  if (!text && !files.length) return;
+  convCur[subj] = id;   // stay on this conversation even when another one moves on
+  if ((threadInfo(id) || {}).archived) post("/api/conversation", {thread: id, archived: false});   // writing in it brings it back
+  // A card's subject goes with the text, so the governor knows what it is about.
+  const ctx = subj.startsWith("dept-") || !thread || thread.id !== subj ? "" : `[${thread.title}] `;
+  // A conversation with several voices: « @<id> » first, else the voice picked, else its lead.
+  const voices = voicesOf(subj, threadMsgs(id)), at = /^@(\w+)\b/.exec(text), named = at && at[1].toLowerCase();
+  const to = named && voices.includes(named) ? named : convTo[id] || agentOf(subj);
+  send(k, "/api/message", {text: text ? ctx + text : "", thread: id, to, attachments: files}, () => { delete drafts[k]; delete atts[k]; delete convTo[id]; });
+}
+function talk(subj, to, title) {
+  const convs = convsOf(subj), n = convs.reduce((a, t) => a + t.count, 0), live = convs.some(t => t.running);
+  return `<button class="talk ${live ? "live" : ""}" title="${live ? "Discussion privée · réponse en cours" : "Discussion privée"}" aria-label="Discussion privée" onclick="openThread(${esc(JSON.stringify({id: subj, to, title}))})">${live ? `<span class="dot live"></span>` : ""}${ico("chat")}${n ? `<span class="n">${n}</span>` : ""}</button>`;
+}
+function openThread(t) { thread = t; ux({k: "open", tab: uxTab(tab), what: t.id.split("-")[0]}); render(); }   // t: {id: subject, to, title}
+function renderDrawer() {
+  if (!thread) return "";
+  const agent = agentOf(thread.id), dept = deptOf(agent), main = thread.id === "dept-governor";
+  // Sessions running on the opened item (workers and conversation turns), pinned in the header.
+  const pr = /^pr-\d+$/.test(thread.id) ? findPR(+itemNum(thread.id))[0] : null;
+  const rel = /^release-/.test(thread.id) ? (S.releases || []).find(r => "release-" + r.version === thread.id) : null;
+  const runs = thread.id.startsWith("dept-") ? [] : rel ? relRuns(rel) : sessionsOn(pr ? prKeys(pr) : [thread.id, itemNum(thread.id)].filter(Boolean), S.running, pr);
+  const pin = runs.length ? ` <span class="chip acc" title="${esc(runs.map(s => s.thread ? "réponse" : s.role).join(", "))}"><span class="dot live"></span>${runs.length} session${runs.length > 1 ? "s" : ""} en cours</span>` : "";
+  return `<div class="scrim" onclick="thread=null;render()"></div><aside class="drawer"><div class="dh">${dept ? emblem(dept.id) : ""}<div style="flex:1"><h3>${esc(thread.title)}${answeredMark(thread.id)}${pin}</h3>
+      <div class="small muted">${main ? "Ta conversation avec le gouverneur · aussi sur Discord" : `Discussion privée avec ${esc(nameOf(agent))} · reste dans la console, pas sur Discord`}</div></div>
+      ${impNav(thread)}<button class="small" onclick="thread=null;render()" aria-label="Fermer" title="fermer (Échap)">✕</button></div>
+    <div class="db">${renderDetail(thread)}<div class="dconv">${convPanel(thread.id, {chatId: "tchat", empty: `Pose ta question : la réponse s'appuie sur ${thread.id.startsWith("pr-") ? "la PR, sa revue et son code" : thread.id.startsWith("dept-") ? "ce que le département voit" : "cet élément"}.`})}</div></div></aside>`;
+}
+
+// ------------------------------------------------------------- departments
+
+// The overview: a card per department. Its sub-band (subNav) leads to each one's page and to Comités.
+function renderDepartments() {
+  const ro = S.roster || [], sig = S.signals || {}, seen = convSeen();
+  return subNav("departments") + `<div class="depts">${ro.map(d => {
+      const subj = "dept-" + d.id, list = convsOf(subj), latest = list[0];
+      const lm = latest ? threadMsgs(latest.id) : [], last = lm[lm.length - 1];
+      const busyDept = list.some(t => t.running), you = deptForYou(d.id, seen);
+      const forYou = you.n ? ` <span class="chip acc" title="${esc(you.detail)}">${you.n} pour toi</span>` : "";
+      return `<section class="panel dept clickable${you.n ? " attn" : ""}" onclick="if(!event.target.closest('a,button,input,label'))location.hash='dept/${esc(d.id)}'"><h3>${emblem(d.id)}<a href="#dept/${esc(d.id)}">${esc(d.name)}</a>${forYou} ${busyDept ? `<span class="chip acc"><span class="dot live"></span>répond</span>` : ""}</h3>
+        <div class="small muted">${esc(d.executes)} · veille sur ${esc(d.stewards)}</div>
+        <div>${(sig[d.id] || []).map(x => `<div class="sig ${x.level || ""}" title="${esc(x.detail || "")}"><span>${esc(x.label)}${x.detail ? ` <span class="muted small">${linkify(String(x.detail).slice(0, 80), S.repo)}</span>` : ""}</span><b>${esc(x.value)}</b></div>`).join("")
+          || `<div class="empty">Pas de signal automatique : demande-lui directement.</div>`}</div>
+        ${last ? `<div class="last"><b>${last.who === "director" ? "Toi" : esc(d.name)}</b> · ${dayhm(last.at)} — ${esc(last.body.replace(/[*#>_]/g, "").slice(0, 160))}…</div>` : ""}
+        <div class="kpi"><b>KPI</b> ${esc(d.kpi)}</div>
+        <div class="dfoot"><button class="small" onclick="openThread(${esc(JSON.stringify({id: subj, to: d.id, title: d.name}))})">${ico("chat")} Discuter</button>
+          ${list.length ? `<a class="small" href="#dept/${esc(d.id)}">${list.length} conversation${list.length > 1 ? "s" : ""}</a>` : ""}${deptModelChip(d.id)}</div>
+      </section>`; }).join("")}</div>`;
+}
+// What waits on him in a department: its open decisions [@<id>] he has not answered, its Travaux
+// cards framed or delivered, its conversations it answered since he last saw them (convSeen).
+function deptForYou(id, seen = convSeen()) {
+  const asks = (S.asks.open || []).filter(a => !a.reply && a.raw.toLowerCase().includes("[@" + id + "]")).length;
+  const work = (S.dept_work || []).filter(w => w.dept === id && (w.stage === "framed" || w.stage === "delivered")).length;
+  const replies = liveConvs("dept-" + id).filter(c => c.answered && t(c.last) > t(seen[c.id] || seen["*"])).length;
+  const s = n => n > 1 ? "s" : "";
+  const detail = [asks && `${asks} décision${s(asks)}`, work && `${work} travai${work > 1 ? "ux" : "l"} à voir`,
+    replies && `${replies} réponse${s(replies)} non lue${s(replies)}`].filter(Boolean).join(" · ");
+  return {n: asks + work + replies, detail};
+}
+// Travaux (#departments/work, proposal 2026-10-04-d19): what he asks the departments outside the
+// code, one card per conversation dept-<id>* he opened (bin/console dept_work), its stage the
+// department's last `work:` header (department.md § Travaux). The self-improvement board's kanban;
+// a card opens its conversation, « Déposer une demande » a new one.
+const WORK_STAGES = [
+  ["dropped", "Déposées", "Demandées, pas encore qualifiées par le département"],
+  ["framed", "Cadrées", "Le département a cadré : livrable, étapes, ce qu'il attend de toi"],
+  ["building", "En cours", "Le département la produit"],
+  ["delivered", "Livrées", "Livrées (30 derniers jours)"],
+];
+let workDept = "";   // the department filter ("" all), page memory only
+function renderDeptWork() {
+  const all = S.dept_work || [], ro = (S.roster || []).filter(d => d.id !== "governor"), depts = [...new Set(all.map(w => w.dept))];
+  if (!depts.includes(workDept)) workDept = "";   // its last card gone: all again
+  const b = all.filter(w => !workDept || w.dept === workDept), closed = b.filter(w => w.stage === "closed");
+  const pick = choice.workDept || (ro[0] || {}).id || "";
+  const empty = {dropped: "Aucune demande à qualifier.", framed: "Rien de cadré.", building: "Rien en cours.", delivered: "Rien de livré ces 30 jours."};
+  const chip = (id, label) => `<button class="chip ${workDept === id ? "acc" : ""}" style="border:0;min-height:0;white-space:nowrap" aria-pressed="${workDept === id}" onclick="workDept='${esc(id)}';render()">${label}</button>`;
+  return subNav("departments") + `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Déposer une demande</h2>
+      <p class="small muted" style="margin-top:0">Une vidéo, une liste de contacts, une étude, une feuille de route : une conversation neuve avec le département. Il la cadre (livrable, étapes, ce qu'il attend de toi), la produit, puis la livre ; sa carte avance ici. Une simple question n'a pas de carte. Pour fermer une demande, archive sa conversation.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select onchange="choice.workDept=this.value" aria-label="Département">${ro.map(d => `<option value="${esc(d.id)}" ${d.id === pick ? "selected" : ""}>${esc(d.name)}</option>`).join("")}</select>
+        <button class="primary" onclick="workNew()">Déposer une demande</button></div></section>
+    ${depts.length > 1 ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px" role="group" aria-label="Filtrer par département">${chip("", "tous")}${depts.map(id => chip(id, esc(nameOf(id)))).join("")}</div>` : ""}
+    <section class="panel kanban">${WORK_STAGES.map(([k, l, sub]) => { const items = b.filter(w => w.stage === k);
+      return `<div class="col ${items.length ? "" : "empty-col"}"><h3 title="${esc(sub)}"><span>${l}</span><span>${items.length || ""}</span></h3>
+        ${items.map(workCard).join("") || `<div class="empty">${empty[k]}</div>`}</div>`; }).join("")}</section>
+    ${closed.length ? `<details data-open="work-closed" ${opened["work-closed"] ? "open" : ""} style="margin-top:1rem"><summary class="muted">Fermées (${closed.length}, 30 derniers jours)</summary>
+      ${closed.map(w => `<div class="sig"><span><a href="#" onclick="event.preventDefault();workOpen('${esc(w.id)}')">${esc(nameOf(w.dept))}</a> ${esc(w.title)}</span><b class="small muted">archivée ${esc(dayhm(w.done_at))}</b></div>`).join("")}</details>` : ""}`;
+}
+function workCard(w) {
+  const why = w.stage === "dropped" ? "à qualifier" : w.stage === "delivered" ? w.delivered || "livrée" : `${w.stage === "framed" ? "cadrée" : "en cours"} ${ago(w.stage_at)}`;
+  return `<div class="card clickable" onclick="if(!event.target.closest('a,button'))workOpen('${esc(w.id)}')">
+    <div class="small muted">${emblem(w.dept, "av")}${esc(nameOf(w.dept))} · ${esc(ago(w.since))}${w.answered ? `<span class="answered" title="le département a répondu" aria-label="le département a répondu">✓</span>` : ""}</div>
+    <div class="t">${esc(w.title)}</div>
+    ${w.running ? `<div class="meta"><span class="chip acc"><span class="dot live"></span>répond</span></div>` : ""}
+    <div class="why">${esc(why)}</div></div>`;
+}
+// One card's conversation, in the drawer: pinned in its subject (dept-<id>), as the department page would.
+function workOpen(id) {
+  const w = (S.dept_work || []).find(x => x.id === id), subj = "dept-" + w.dept;
+  convCur[subj] = id;
+  openThread({id: subj, to: w.dept, title: w.title});
+}
+function workNew() {
+  const id = choice.workDept || ((S.roster || []).find(d => d.id !== "governor") || {}).id;
+  if (!id) return;
+  const subj = "dept-" + id;
+  newConv(subj);
+  openThread({id: subj, to: id, title: nameOf(id) + " · nouvelle demande"});
+}
+// Interactions (#interactions): who talks to whom (GET /api/dept/graph, bin/console dept_graph),
+// loaded when the tab opens, then every 10 min while it stays open. The departments on a circle,
+// the governor at the center, one edge per pair: its width follows the count, its color the kind.
+let dgraph = {}, dgraphAt = {}, dgraphDays = 7;
+function deptGraphLoad(days) {
+  if (Date.now() - (dgraphAt[days] || 0) < 600e3) return;
+  dgraphAt[days] = Date.now();
+  fetch(`/api/dept/graph?days=${days}`).then(r => r.ok ? r.json() : null).then(j => { if (j) { dgraph[days] = j; render(); } }).catch(() => {});
+}
+function renderDeptGraph() {
+  const days = dgraphDays, g = dgraph[days];
+  deptGraphLoad(days);
+  const pick = `<span class="seg">${[7, 30].map(d => `<button class="small ${days === d ? "sel" : ""}" onclick="dgraphDays=${d};render()">${d} j</button>`).join("")}</span>`;
+  const head = `<h2 class="sec" style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap">Interactions entre départements ${pick}</h2>`;
+  if (!g) return subNav("departments") + `<section class="panel" style="padding:1rem">${head}<div class="small muted">chargement des événements…</div></section>`;
+  const nodes = g.nodes, ring = nodes.filter(n => n.id !== "governor"), W = 620, H = 500, cx = W / 2, cy = H / 2, R = 180, r = 20, pos = {};
+  ring.forEach((n, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / ring.length; pos[n.id] = {x: cx + R * Math.cos(a), y: cy + R * Math.sin(a), a}; });
+  if (nodes.some(n => n.id === "governor")) pos.governor = {x: cx, y: cy, a: Math.PI / 2};
+  const pairs = {};
+  for (const e of g.edges) if (pos[e.from] && pos[e.to]) (pairs[[e.from, e.to].sort().join(" ")] ||= []).push(e);
+  const tot = es => es.reduce((s, e) => s + e.n, 0), max = Math.max(1, ...Object.values(pairs).map(tot));
+  const what = e => `${e.n} ${e.kind === "thread" ? `message${e.n > 1 ? "s" : ""} de fil` : `passation${e.n > 1 ? "s" : ""}`}`;
+  const edges = Object.values(pairs).sort((a, b) => tot(a) - tot(b)).map(es => {
+    const kinds = new Set(es.map(e => e.kind)), k = kinds.size > 1 ? "both" : es[0].kind, [a, b] = [es[0].from, es[0].to].sort(), p = pos[a], q = pos[b];
+    // A straight chord, but one passing the governor bows aside so as not to look like two edges through it.
+    const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2, px = q.y - p.y, py = p.x - q.x, gap = Math.hypot(mx - cx, my - cy), clear = 2.5 * r;
+    const bend = a === "governor" || b === "governor" || gap >= clear ? 0 : 2 * (clear - gap) / Math.hypot(px, py) * (px * (mx - cx) + py * (my - cy) < 0 ? -1 : 1);
+    const cx_ = mx + bend * px, cy_ = my + bend * py;
+    const d = `d="M${p.x.toFixed(1)},${p.y.toFixed(1)} Q${cx_.toFixed(1)},${cy_.toFixed(1)} ${q.x.toFixed(1)},${q.y.toFixed(1)}"`;
+    const tip = es.map(e => `${nameOf(e.from)} → ${nameOf(e.to)} : ${what(e)}`).join("\n");
+    return `<g class="pair"><title>${esc(tip)}</title><path class="e ${k}" ${d} stroke-width="${(1.2 + 6 * Math.sqrt(tot(es) / max)).toFixed(1)}"/><path class="hit" ${d}/></g>`; }).join("");
+  const cls = n => !n.sent && !n.received ? "iso" : !n.sent ? "rcv" : "";
+  const src = id => `/departments/${encodeURIComponent(id)}.png`;
+  const label = (n, p) => { if (n.id === "governor") return `<text x="${p.x + r + 6}" y="${p.y + 4}">${esc(nameOf(n.id))}</text>`;
+    const c = Math.cos(p.a), s = Math.sin(p.a), x = p.x + (r + 8) * c, y = p.y + (r + 8) * s + (s > .3 ? 10 : s < -.3 ? -3 : 4);
+    return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${c > .3 ? "start" : c < -.3 ? "end" : "middle"}">${esc(nameOf(n.id))}</text>`; };
+  const dots = nodes.filter(n => pos[n.id]).map(n => { const p = pos[n.id];
+    const tip = `${nameOf(n.id)} · envoyés ${n.sent} · reçus ${n.received} · ${n.last ? `dernier échange ${dayhm(n.last)}` : "aucun échange"}`;
+    return `<g class="dn ${cls(n)}"><title>${esc(tip)}</title><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}"/>
+      <text class="ini" x="${p.x.toFixed(1)}" y="${(p.y + 4).toFixed(1)}" text-anchor="middle">${esc(nameOf(n.id).slice(0, 1))}</text>
+      <image href="${esc(src(n.id))}" x="${(p.x - 14).toFixed(1)}" y="${(p.y - 14).toFixed(1)}" width="28" height="28"/>${label(n, p)}</g>`; }).join("");
+  const chips = list => list.length ? list.map(n => `<span class="chip">${emblem(n.id, "av")}${esc(nameOf(n.id))}</span>`).join(" ") : `<span class="small muted">aucun</span>`;
+  const iso = nodes.filter(n => cls(n) === "iso"), rcv = nodes.filter(n => cls(n) === "rcv");
+  return subNav("departments") + `<section class="panel" style="padding:1rem">${head}
+    <div class="dgk"><span><i style="background:var(--accent)"></i>fil (un département en interroge un autre)</span><span><i style="background:var(--violet)"></i>passation au gouverneur ([@dept])</span><span><i style="background:var(--warn)"></i>les deux</span><span>épaisseur : nombre d'échanges sur ${days} j · survol : le détail</span></div>
+    ${g.edges.length ? "" : `<div class="small muted">Aucun échange sur ${days} j.</div>`}
+    <svg class="dg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Graphe des échanges entre départements">${edges}${dots}</svg>
+    <div class="sp-row" style="margin-top:10px"><span>Isolés (aucun échange sur ${days} j)</span><b style="flex-wrap:wrap;justify-content:flex-end">${chips(iso)}</b></div>
+    <div class="sp-row"><span>En réception seulement (reçoit, n'envoie jamais)</span><b style="flex-wrap:wrap;justify-content:flex-end">${chips(rcv)}</b></div>
+    <div class="small muted" style="margin-top:8px">Le graphe reflète le protocole plus que l'entente : les secondes voix n'ont pas le droit d'initier un échange avec un autre département, un département isolé ou en réception seulement peut n'avoir aucun canal ouvert. Une passation sans son tag [@dept] n'est pas comptée.</div>
+  </section>`;
+}
+// Comités (#committees): convene one (the departments invited, a topic), then the ones convened.
+function renderCommittees() {
+  const members = (S.roster || []).filter(d => d.id !== "governor");
+  if (!choice.committee) choice.committee = {};
+  const sel = choice.committee;
+  const committees = (S.thread_index || []).filter(t => t.id.startsWith("committee-")).sort((a, b) => b.id.localeCompare(a.id));
+  return subNav("departments") + `<section class="panel" style="padding:1rem;margin-bottom:16px">
+      <h2 class="sec">Convoquer un comité de pilotage</h2>
+      <p class="small muted" style="margin-top:0">Chaque département invité fait son point (état chiffré, ce qui compte cette semaine, risques, ce qu'il te demande). Le président fait la synthèse : compte rendu dans le Journal, décisions dans Décisions, actions au gouverneur.</p>
+      <div class="opts" style="margin:0 0 .5rem">${members.map(d => `<label class="chk"><input type="checkbox" ${sel[d.id] ? "checked" : ""} onchange="choice.committee['${d.id}']=this.checked;render()">${emblem(d.id, "av")}${esc(d.name)}</label>`).join("")}
+        <button class="small" onclick="${members.map(d => `choice.committee['${d.id}']=true`).join(";")};render()">tous</button>
+        <button class="small" onclick="choice.committee={};render()">aucun</button></div>
+      <div class="form"><textarea data-draft="committee" placeholder="Sujet : « bilan de la semaine et priorités 1.3.13 », « pourquoi les revues tournent en rond sur 1.3.10 »…"></textarea>
+        <div><button class="primary" ${busy.committee ? "disabled" : ""} onclick="sendCommittee()">Convoquer</button>
+        <span class="small muted">Une session opus et un sous-agent par département : compte quelques dollars.</span></div></div>
+    </section>
+    <section class="panel" style="padding:1rem"><h2 class="sec">Comités (${committees.length})</h2>
+      ${committees.map(t => { const c = t.id;
+        return `<div class="sig"><span>${esc(c.replace("committee-", "Comité du "))} · <span class="muted">${esc(t.title)}</span></span>
+          <span><span class="chip ${t.replied ? "ok" : "warn"}">${t.replied ? "tenu" : (S.running_roles || []).includes("committee") ? "en séance" : "convoqué"}</span> ${talk(c, "committee", "Comité " + c.slice(10))}</span></div>`; }).join("")
+        || `<div class="empty">Aucun comité convoqué.</div>`}</section>`;
+}
+function sendCommittee() {
+  const depts = Object.keys(choice.committee || {}).filter(k => choice.committee[k]);
+  const topic = (drafts.committee || "").trim();
+  if (!depts.length) return alert("Coche au moins un département.");
+  if (!topic) return alert("Donne un sujet au comité.");
+  send("committee", "/api/committee", {departments: depts, topic}, () => { delete drafts.committee; choice.committee = {}; });
+}
+
+// ------------------------------------------------------------- one department
+
+function renderDeptPage(arg) {
+  const [id, sub, name] = arg.split("/"), nav = subNav("departments");
+  if (sub === "grill" && name) return nav + renderTopicGrill(id, name);
+  const d = deptOf(id);
+  if (!d) return nav + `<p>Département inconnu. <a href="#departments">← Départements</a></p>`;
+  const role = id === "governor" ? "governor" : "dept-" + id;
+  const working = convsOf("dept-" + id).some(t => t.running);
+  const asks = (S.asks.open || []).filter(a => a.raw.toLowerCase().includes("[@" + id + "]"));
+  const sess = [...(S.running || []), ...(S.sessions || [])].filter(x => x.role === role).slice(0, 8);
+  // Running now: its own (scope or role); the governor also gets those no department claims.
+  const live = (S.running || []).filter(s => (s.scope || {}).dept === id || s.role === "dept-" + id
+    || id === "governor" && (s.role === "governor" || !(s.scope || {}).dept));
+  const committees = (S.thread_index || []).filter(t => t.id.startsWith("committee-") &&
+      (t.departments === "all" || (t.departments || "").split(",").includes(id))).map(t => t.id);
+  const empty = id === "governor" ? "Pas encore de message." : `Demande-lui ce qui compte pour ${d.name} cette semaine, ou pousse une question précise.`;
+  return nav + `<p class="small"><a href="#departments">← Départements</a></p>
+    <div class="deptpage">
+      <div>
+        <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec" style="font-size:18px;display:flex;align-items:center;gap:.6rem">${emblem(d.id, "big")}${esc(d.name)} ${working ? `<span class="chip acc"><span class="dot live"></span>répond</span>` : ""}</h2>
+          <div class="small"><b>Exécute</b> ${esc(d.executes)}</div><div class="small"><b>Veille sur</b> ${esc(d.stewards)}</div>
+          <div class="small muted" style="margin-bottom:.6rem"><b>KPI</b> ${esc(d.kpi)}</div>
+          ${id === "governor" ? "" : `<div class="dnote" style="margin-bottom:.6rem"><button class="small ${opened["dn-departments/" + id + "/charter.md"] ? "sel" : ""}" onclick="toggleDemoNote('departments/${esc(id)}/charter.md', 'Pas encore de charte.')">📜 Lire la charte</button>
+            ${opened["dn-departments/" + id + "/charter.md"] ? `<div class="md small panel">${md(demoDocs["departments/" + id + "/charter.md"])}</div>` : ""}</div>`}
+          ${((S.signals || {})[id] || []).map(x => `<div class="sig ${x.level || ""}"><span>${esc(x.label)}${x.detail ? ` <span class="muted small">${linkify(String(x.detail), S.repo)}</span>` : ""}</span><b>${esc(x.value)}</b></div>`).join("")
+            || `<div class="empty">Pas de signal automatique : demande-lui directement.</div>`}</section>
+        <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">En cours</h2>
+          ${live.map(s => (id === "governor" && !(s.scope || {}).dept ? `<div class="small"><span class="chip warn">sans département</span></div>` : "") + liveSession(s)).join("")
+            || `<div class="empty">Aucune session en cours.</div>`}</section>
+        ${mailPanel(id)}
+        ${id === "governor" ? "" : roadmapPanel(id)}
+        ${TOPIC_DEPTS.includes(id) ? topicGrillsPanel(id) : ""}
+        <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Réglages par défaut</h2>
+          <div class="convcfg small" style="background:none;border:0;padding:0">${deptDefaults(id)}</div>
+          <div class="small muted" style="margin-top:.4rem">Pour toutes ses conversations, sauf celles réglées à part (🤖 ⚙ dans la conversation)${id === "governor" ? ", et ses tours de drive (haiku quand la semaine est en avance)" : id === "ops" ? `, et sauf les cartes d'Auto-amélioration (${esc((S.models || {}).slow || "slow")} · high, réglables une à une via 🤖 ⚙)` : ""}.</div></section>
+        <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Ce qu'il te demande</h2>
+          ${asks.map(askCard).join("") || `<div class="empty">Aucune décision ouverte de sa part.</div>`}</section>
+        ${id === "governor" ? "" : `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Comités</h2>
+          ${committees.map(c => `<div class="sig"><span>${esc(c.replace("committee-", "Comité du "))}</span>${talk(c, "committee", "Comité " + c.slice(10))}</div>`).join("") || `<div class="empty">Pas encore convoqué.</div>`}
+          <div style="margin-top:.5rem"><button class="small" onclick="choice.committee={'${esc(id)}':true};go('committees')">Convoquer avec ${esc(d.name)}…</button></div></section>`}
+        <section class="panel" style="padding:1rem"><h2 class="sec">Ses sessions</h2>
+          ${sess.map(x => `<div class="sig"><span>${dayhm(x.started_at)} · ${esc(x.status)} ${x.thread ? "" : `<span class="chip">ops</span>`} ${x.result ? `<span class="muted small">${esc(x.result.slice(0, 90))}</span>` : ""}${x.status === "running" ? "" : " " + msgToggle(x)}</span><b>${usd(x.cost_usd)}</b></div>
+            ${opened["msg-" + x.id] && !x.thread && x.status !== "running" ? sessionMsg(x) : ""}`).join("") || `<div class="empty">Aucune pour l'instant.</div>`}</section>
+      </div>
+      <section class="panel convo">${opened["dc-" + id] ? convPanel("dept-" + id, {placeholder: `Écris à ${d.name}… (Ctrl+Entrée)`, back: `opened['dc-${esc(id)}']=false;render()`, empty})
+        : deptConvList(id, empty)}</section>
+    </div>`;
+}
+// A department page's right column (proposal 2026-10-04-d51): its conversations folded in a list,
+// one opened on click (opened['dc-<id>'], page memory: a reload comes back to the list), so none is
+// shown, nor marked seen (render: .chat[data-conv^='dept-']), unless he picks it.
+const WORK_STAGE1 = {dropped: "déposée", framed: "cadrée", building: "en cours", delivered: "livrée", closed: "fermée"};
+function deptConvList(id, empty) {
+  const subj = "dept-" + id, list = liveConvs(subj), arch = convsOf(subj).filter(c => c.archived), seen = convSeen();
+  const work = Object.fromEntries((S.dept_work || []).filter(w => w.dept === id).map(w => [w.id, w]));
+  const row = c => { const w = work[c.id], unseen = c.answered && t(c.last) > t(seen[c.id] || seen["*"]);
+    return `<div class="sig conv" role="button" tabindex="0" onclick="convCur['${esc(subj)}']='${esc(c.id)}';opened['dc-${esc(id)}']=true;render()" onkeydown="if(event.key==='Enter')this.click()">
+      <span>${dayhm(c.started)} · ${esc(c.title || "…")}</span>
+      <b class="muted">${c.running ? `<span class="chip acc"><span class="dot live"></span>répond</span> ` : ""}${w ? `<span class="chip" title="Travaux : étape de sa carte">${esc(WORK_STAGE1[w.stage] || w.stage)}</span> ` : ""}${c.count} msg${unseen ? `<span class="answered" title="réponse non vue" aria-label="réponse non vue">✓</span>` : ""}</b></div>`; };
+  return `<div class="convh"><span class="small"><b>Conversations</b>${list.length ? ` <span class="muted">· ${list.length}</span>` : ""}</span>
+      <span class="chips"><button class="small" onclick="newConv('${esc(subj)}');opened['dc-${esc(id)}']=true;render()">＋ Nouvelle conversation</button></span></div>
+    <div class="convlist" style="border-bottom:0">${list.map(row).join("") || `<div class="empty">${esc(empty)}</div>`}
+      ${arch.length ? `<details data-open="dca-${esc(id)}" ${opened["dca-" + id] ? "open" : ""} style="margin-top:.4rem"><summary class="small muted">Archivées · ${arch.length}</summary>${arch.map(row).join("")}</details>` : ""}</div>`;
+}
+
+// « Courrier »: the mail an agent received, waiting or handled (the governor's
+// box, another agent's message in the inbox), the orphans on top (a box nobody
+// reads: bin/guildery send without --thread). The whole text on click (/api/mail), escaped.
+const mailTexts = {};   // "<agent>/<name>" → its whole text, once fetched
+const mailChip = m => m.orphan ? `<span class="chip bad" title="boîte que personne ne lit : ${esc(m.box)}">orphelin</span>`
+  : m.pending ? `<span class="chip warn">en attente</span>` : `<span class="chip">traité</span>`;
+function mailPanel(id) {
+  const L = (S.mail_log || {})[id] || [], waiting = L.filter(m => m.pending).length, lost = L.filter(m => m.orphan).length;
+  return `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Courrier
+      ${waiting ? `<span class="chip warn">${waiting} en attente</span>` : ""}${lost ? `<span class="chip bad">${lost} orphelin${lost > 1 ? "s" : ""}</span>` : ""}</h2>
+    ${L.map(m => { const k = id + "/" + m.name, open = opened["mail-" + k];
+      return `<div class="sig" role="button" tabindex="0" style="cursor:pointer" aria-expanded="${!!open}" title="${esc(m.box + "/" + m.name)}"
+          onclick="toggleMail(${esc(JSON.stringify(id))},${esc(JSON.stringify(m.name))})" onkeydown="if(event.key==='Enter')this.click()">
+        <span><span class="muted small">${dayhm(m.at)}</span> <span class="chip acc">${esc(m.from)}</span> ${esc(m.text)}</span><b>${mailChip(m)}</b></div>
+        ${open ? `<pre class="tick" style="max-height:24rem;overflow:auto;margin:.3rem 0 .6rem">${mailTexts[k] == null ? "chargement…" : esc(mailTexts[k])}</pre>` : ""}`; }).join("")
+      || `<div class="empty">Aucun courrier.</div>`}</section>`;
+}
+function toggleMail(agent, name) {
+  const k = agent + "/" + name;
+  opened["mail-" + k] = !opened["mail-" + k];
+  if (opened["mail-" + k] && mailTexts[k] == null)
+    fetch(`/api/mail?agent=${encodeURIComponent(agent)}&name=${encodeURIComponent(name)}`).then(r => r.ok ? r.json() : null)
+      .then(j => { mailTexts[k] = j ? j.text : "Introuvable : ce courrier n'est plus dans sa liste."; render(); })
+      .catch(() => { mailTexts[k] = "Lecture impossible."; render(); });
+  render();
+}
+
+// Issues labelled dept:<id> + roadmap (bin/console fetch_roadmap): à venir by
+// priority, en cours with its PR, livré (last 10). Two dept:* labels = double claim.
+function roadmapPanel(id) {
+  const r = ((S.roadmap || {}).depts || {})[id];
+  const row = i => `<div class="sig"><span><a href="${esc(i.url)}" target="_blank" rel="noopener">#${i.number}</a> ${esc(i.title)}
+      ${i.depts.length > 1 && !i.closed ? `<span class="chip warn" title="claimé par ${esc(i.depts.join(", "))} : le gouverneur tranche">double claim</span>` : ""}
+      ${i.prs.map(p => `<a class="chip" href="${esc(p.url)}" target="_blank" rel="noopener">PR #${p.number}${p.draft ? " (draft)" : ""}</a>`).join(" ")}</span>
+    <b>${esc(i.priority || "")}${i.milestone ? ` <span class="muted small">${esc(i.milestone)}</span>` : ""}</b></div>`;
+  const part = (t, l) => l.length ? `<div class="small muted" style="margin-top:.5rem">${t} (${l.length})</div>${l.map(row).join("")}` : "";
+  const body = !r ? `<div class="empty">${S.roadmap_error ? "GitHub injoignable : " + esc(S.roadmap_error.slice(0, 120)) : "Roadmap pas encore chargée."}</div>`
+    : r.todo.length + r.doing.length + r.done.length === 0 ? `<div class="empty">Rien de claimé.</div>`
+    : part("En cours", r.doing) + part("À venir", r.todo) + part("Livré", r.done);
+  return `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Roadmap</h2>${body}
+    ${r && S.roadmap_error ? `<div class="small muted">Dernière lecture conservée (${esc(S.roadmap_error.slice(0, 80))}).</div>` : ""}</section>`;
+}
+
+// ------------------------------------------------------------- render loop
+
+// Every render patches the page in place instead of replacing it (innerHTML):
+// what the Director is looking at keeps its scroll (a conversation he is
+// reading back, a transcript), focus, text selection, a playing video.
+// Siblings pair by position, or by id / data-key when they have one (a list
+// whose items come and go). Form state follows the markup, except the field
+// being typed in (drafts carry it).
+function morph(el, html) {
+  const tpl = document.createElement("template");
+  tpl.innerHTML = html;
+  if (MIC) tpl.content.querySelectorAll("textarea[data-draft]").forEach(micWrap);
+  patchChildren(el, tpl.content);
+}
+const nodeKey = n => n.nodeType === 1 ? n.id || n.getAttribute("data-key") || "" : "";
+function patchChildren(from, to) {
+  const keyed = new Map();
+  for (const c of from.childNodes) { const k = nodeKey(c); if (k) keyed.set(k, c); }
+  let cur = from.firstChild;
+  for (const n of [...to.childNodes]) {
+    const k = nodeKey(n);
+    let old = k ? keyed.get(k) : cur && !nodeKey(cur) ? cur : null;
+    if (old && old.nodeName !== n.nodeName) old = null;
+    if (!old) { from.insertBefore(n, cur); continue; }
+    if (k) keyed.delete(k);
+    if (old === cur) cur = cur.nextSibling; else from.insertBefore(old, cur);
+    patchNode(old, n);
+  }
+  while (cur) { const next = cur.nextSibling; cur.remove(); cur = next; }
+}
+function patchNode(a, b) {
+  if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+  for (const {name} of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
+  for (const {name, value} of b.attributes) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
+  if (a.nodeName === "INPUT" && a.type !== "file") {
+    a.checked = b.hasAttribute("checked");
+    if (a !== document.activeElement && !a.dataset.draft) a.value = b.getAttribute("value") ?? "";
+  } else if (a.nodeName === "OPTION") a.selected = b.hasAttribute("selected");
+  if (a.nodeName !== "TEXTAREA") patchChildren(a, b);
+}
+// A text field grows with its content up to half the screen, then scrolls
+// inside. Collapsing it to measure may shorten the page for an instant: the
+// scrolled ancestors (the window included) get their position back.
+function fit(el) {
+  if (!el.offsetParent) { el._fit = null; return; }   // hidden: measured once shown
+  const kept = [];
+  for (let p = el.parentElement; p; p = p.parentElement) if (p.scrollTop) kept.push([p, p.scrollTop]);
+  el.style.height = "auto";
+  const cs = getComputedStyle(el), h = el.scrollHeight + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth), cap = innerHeight / 2;
+  el.style.height = Math.min(h, cap) + "px";
+  el.style.overflowY = h > cap ? "auto" : "hidden";
+  for (const [p, t] of kept) p.scrollTop = t;
+  el._fit = [el.value, el.style.height, el.style.overflowY, el.clientWidth];
+}
+// Bound once: rendered elements outlive a render now.
+document.addEventListener("input", e => {
+  const k = e.target.dataset && e.target.dataset.draft;
+  if (k) drafts[k] = e.target.value;
+  if (e.target.nodeName === "TEXTAREA") fit(e.target);
+});
+document.addEventListener("toggle", e => { const k = e.target.dataset && e.target.dataset.open; if (k) opened[k] = e.target.open; }, true);
+
+function render() {
+  if (!S) return;
+  // Keep what the Director is typing, where the caret is, and what is unfolded.
+  const a = document.activeElement, focusKey = a && a.dataset && a.dataset.draft, sel = focusKey ? [a.selectionStart, a.selectionEnd] : null;
+  // A conversation sticks to its last message while read at the bottom, and
+  // opens at it; scrolled back, it stays where the Director is reading.
+  const chats = [...document.querySelectorAll(".chat[id]")].map(c => [c.id, c.dataset.conv, c.scrollHeight - c.scrollTop - c.clientHeight < 40]);
+  // On a phone (≤ 600 px) the Conversation tab's thread does not scroll, the page does: same rule, measured on the page.
+  const pc = tab === "chat" && document.getElementById("chat"), pageAtBottom = !!pc && pc.getBoundingClientRect().bottom - innerHeight < 40;
+  renderBar();
+  uxSeen(tab);
+  const views = {releases: renderReleases, factory: renderFactory, lab: renderLab, decisions: renderDecisions, self: renderSelf, departments: renderDepartments, "departments/work": renderDeptWork, interactions: renderDeptGraph, committees: renderCommittees, chat: renderChat, demos: renderDemos, settings: renderSettings};
+  morph(document.getElementById("main"), (S.paused.on ? `<div class="banner bad"><b>En pause.</b> ${esc(S.paused.text)} <button class="small" onclick="togglePause()">Reprendre</button></div>` : "")
+    + (S.build_off.on ? `<div class="banner warn"><b>Usine à l'arrêt :</b> rien ne part en chantier, les sessions en cours finissent.
+      <button class="small" onclick="go('dept/ops')">${ico("chat")} Parler à AIOps</button><button class="small" onclick="go('dept/air')">${ico("chat")} Parler à AIR</button>
+      <button class="small" onclick="toggleBuild()">Relancer</button></div>` : "")
+    + (tab.startsWith("dept/") ? renderDeptPage(tab.slice(5)) : tab.startsWith("demos/") ? renderDemos(tab.slice(6))
+      : tab.startsWith("settings/") ? renderSettings(tab.slice(9))
+      : tab.startsWith("releases/") ? renderReleases(tab.slice(9))
+      : tab.startsWith("self/") ? renderSelf(tab.slice(5))
+      : (views[tab] || renderReleases)()) + renderDrawer() + statePanel() + renderGallery());
+  document.querySelectorAll("[data-draft]").forEach(el => {
+    const k = el.dataset.draft;
+    const v = drafts[k] ?? "";   // a patched field may have held another draft (one conversation's composer reused for the next)
+    if (el.value !== v) el.value = v;
+    // morph drops the inline height: put back the measured one, measure again only for another text
+    if (el.nodeName === "TEXTAREA") { if (el._fit && el._fit[0] === el.value) [, el.style.height, el.style.overflowY] = el._fit; else fit(el); }
+    if (k === focusKey && el !== document.activeElement) { el.focus(); if (sel) el.setSelectionRange(sel[0], sel[1]); }
+  });
+  document.querySelectorAll("textarea[data-draft]").forEach(el => { if (!el._fit || el._fit[3] !== el.clientWidth) fit(el); });   // shown since, or rewrapped by a new width
+  const before = new Map(chats.map(([id, conv, atBottom]) => [id, [conv, atBottom]]));
+  document.querySelectorAll(".chat[id]").forEach(c => {
+    const [conv, atBottom] = before.get(c.id) || [null, true];
+    if (atBottom || c.dataset.conv !== conv) c.scrollTop = c.scrollHeight;
+  });
+  const phone = tab === "chat" && matchMedia("(max-width:600px)").matches && document.getElementById("chat");
+  // after go()'s scrollTo(0, 0): to the thread's end, composer in view
+  if (phone && (pageAtBottom || phone.dataset.conv !== phoneConv)) requestAnimationFrame(() => { const c = document.getElementById("chat"), end = c && (c.nextElementSibling || c);
+    if (end) window.scrollTo(0, scrollY + end.getBoundingClientRect().bottom - innerHeight); });
+  phoneConv = phone ? phone.dataset.conv : "";
+  if (tab === "chat") markChatSeen();
+  document.querySelectorAll(".chat[data-conv^='dept-']").forEach(c => markConvSeen(c.dataset.conv));   // opened (drawer or dept/<id>): seen
+  document.documentElement.classList.toggle("galopen", !!gal);
+  const cur = document.querySelector(".gal-strip .cur"), seen = gal ? gal.on + gal[gal.on] : "";
+  if (cur && seen !== galSeen) cur.scrollIntoView({block: "nearest", inline: "nearest"});
+  galSeen = seen;
+  impClampFit();
+  railWatch();
+  if (bandAt !== tab) { bandAt = tab; stripKeep(document.querySelector("main nav.compact")); }   // a new view only: he may scroll it
+}
+let bandAt = "", phoneConv = "";   // phoneConv: the conversation the Conversation tab showed on a phone at the last render, "" elsewhere
+
+// The page's version (proposal 2026-10-04-d40): the console_rev of the first state it got. A later
+// state carrying another means the server serves a newer console: the header offers a reload.
+const pageRev = {rev: null, at: new Date().toISOString()};
+const consoleStale = () => !!(S && pageRev.rev && S.console_rev && S.console_rev !== pageRev.rev);
+function gotState(j) { S = j; if (pageRev.rev == null && S.console_rev) pageRev.rev = S.console_rev; }
+// Reload, after a confirm if a draft would be lost (drafts live in memory only). Before it, the
+// service worker is updated (a new sw.js takes over at once: skipWaiting, clients.claim) and any
+// Cache Storage emptied, so nothing it holds outlives the reload; 3 s at most, then reload anyway.
+async function reloadConsole() {
+  if (Object.values(drafts).some(v => typeof v === "string" && v.trim()) && !confirm("Un brouillon en cours sera perdu. Recharger la console ?")) return;
+  const sw = Promise.all([
+    navigator.serviceWorker && navigator.serviceWorker.getRegistration("/").then(reg => reg && reg.update()),
+    window.caches && caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))),
+  ]).catch(() => {});
+  await Promise.race([sw, new Promise(r => setTimeout(r, 3000))]);
+  location.reload();
+}
+
+function connect() {
+  const once = new URLSearchParams(location.search).has("once");
+  const load = () => fetch("/api/state").then(r => { if (r.status === 401) location.reload(); return r.json(); }).then(j => { gotState(j); render(); });
+  if (once || !window.EventSource) { load(); return; }
+  const es = new EventSource("/api/events");
+  es.addEventListener("state", e => { gotState(JSON.parse(e.data)); live = true; refreshTranscripts(); render(); });
+  // A dropped stream may be a logged-out device (401 → login page) or a remote one whose access closed (403).
+  es.onerror = () => { live = false; if (S) renderBar(); fetch("/api/state").then(r => { if (r.status === 401 || r.status === 403) location.reload(); }).catch(() => {}); };
+}
+window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (!h) return; const k = navRoute(h);
+  if (k !== tab) { tab = k; thread = null; gal = null; navOpen = false; render(); window.scrollTo(0, 0); } });
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if (navOpen) navClose(true);
+  else if (thread) { thread = null; render(); }
+});
+document.addEventListener("click", e => { if (navOpen && !e.target.closest(".brandwrap")) navClose(); });
+connect();
+warmVoice();
+pushCheck();
+setInterval(render, 30000);   // « il y a 3 min », « depuis 12 min »: the state is only pushed when it changes
