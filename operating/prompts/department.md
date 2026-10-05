@@ -54,6 +54,14 @@ conversation, when his request is work (a deliverable, not a plain question):
 - `work: building` while you produce it;
 - `work: delivered` when it is done: the reply's first line says what and where.
 
+When a `building` or `delivered` reply carries a file, add
+`deliverable: <path>` to the same header: a path from the Guildery's root
+under `bridge/review/` or your own `departments/<you>/` (several: separated
+by commas). A new version is a new file and a new `deliverable:` header; the
+earlier ones stay listed. The card and your page link each file (a video
+opens in the gallery, a `.md` is read in place); a path elsewhere is shown as
+text, never opened. A deliverable written in the reply itself needs none.
+
 A plain question: `work: none` (no card). A reply that doesn't move the work
 needs no `work:`, the last one stands; a request you never qualify stays on
 his board as « Déposée, à qualifier ». He closes a card by archiving the

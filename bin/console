@@ -536,6 +536,7 @@ def messages() -> list[dict]:
                     "model": meta.get("model", ""), "context": meta.get("context", ""), "effort": meta.get("effort", ""),
                     "summary": meta.get("summary", ""), "summarize": meta.get("summarize", ""),
                     "departments": meta.get("departments", ""), "work": meta.get("work", "").lower(),
+                    "deliverable": [x.strip() for x in meta.get("deliverable", "").split(",") if x.strip()],
                     "attachments": [a.strip() for a in meta.get("attachments", "").split(",") if a.strip()],
                     "body": body.strip()})
     out.sort(key=lambda m: m["mtime"])
@@ -1029,19 +1030,47 @@ def next_idea_id(msgs: list[dict]) -> str:
     return f"{day}-d{n}"
 
 
+# A `deliverable:` file's kind (department.md § Travaux): media open in the gallery, a note is read in place.
+DELIVERABLE_KINDS = {".webm": "video", ".mp4": "video", ".png": "image", ".jpg": "image", ".jpeg": "image",
+                     ".gif": "image", ".webp": "image", ".md": "md"}
+
+
+def deliverable(rel: str, dept: str) -> dict:
+    """One path of a department's `deliverable:` header (proposal 2026-10-05-d17):
+    {path, kind, ok}. ok (linked by the page, served by /files/ and /api/doc) only
+    when it resolves, `..` and symlinks followed, to a file under bridge/review/ or
+    that department's own departments/<dept>/; path is then relative to the home.
+    Anything else stays the text written, shown and never served."""
+    home = HOME.resolve()
+    roots = [home / "bridge/review"]
+    if re.fullmatch(r"[a-z0-9][a-z0-9_-]*", dept):
+        roots.append(home / "departments" / dept)
+    try:
+        p = (home / rel).resolve()
+        ok = p.is_file() and any(p.is_relative_to(r.resolve()) for r in roots)
+    except (OSError, ValueError):   # a null byte, a symlink loop
+        p, ok = Path(rel), False
+    return {"path": str(p.relative_to(home)) if ok else rel[:300], "ok": ok,
+            "kind": DELIVERABLE_KINDS.get(p.suffix.lower(), "file")}
+
+
 def dept_work(msgs: list[dict], threads: list[dict]) -> list[dict]:
     """Départements › Travaux (proposal 2026-10-04-d19): one card per
     conversation dept-<id>* the Director opened, dept-governor aside. Its stage
     is the department's last `work:` header (department.md § Travaux): none yet
     = dropped (à qualifier), framed, building, delivered; `none` (a plain
     question) leaves the board; an archived conversation is closed. Delivered
-    and closed cards stay BOARD_KEEP_DAYS. threads: thread_index's."""
+    and closed cards stay BOARD_KEEP_DAYS. threads: thread_index's. Each card's
+    `deliverables`: the files its `deliverable:` headers named (proposal
+    2026-10-05-d17), newest first, a path named again counted at its latest."""
     now = datetime.now(PARIS)
-    opener, work = {}, {}
+    opener, work, files = {}, {}, {}
     for m in msgs:   # oldest first: the department's latest header counts
         opener.setdefault(m["thread"], m["who"])
         if m["who"] == "guildery" and not m["inbound"] and m["work"] in ("framed", "building", "delivered", "none"):
             work[m["thread"]] = m
+        if m["who"] == "guildery" and not m["inbound"] and m["deliverable"]:
+            files.setdefault(m["thread"], []).append(m)
     out = []
     for t in threads:
         s = t["subject"]
@@ -1056,10 +1085,17 @@ def dept_work(msgs: list[dict], threads: list[dict]) -> list[dict]:
             stage, done_at = "closed", t["archived"]
         if done_at and (parse_ts(done_at) or now) < now - timedelta(days=BOARD_KEEP_DAYS):
             continue
+        seen, dl = set(), []
+        for m in reversed(files.get(t["id"], [])):
+            for rel in m["deliverable"]:
+                d = deliverable(rel, s[5:])
+                if d["path"] not in seen:
+                    seen.add(d["path"])
+                    dl.append(d | {"at": m["at"]})
         out.append({"id": t["id"], "dept": s[5:], "title": t["title"] or t["id"], "stage": stage,
                     "since": t["started"], "last": t["last"], "stage_at": w and w["at"], "done_at": done_at,
                     "delivered": w["body"].split("\n")[0][:160] if w and w["work"] == "delivered" else "",
-                    "answered": t["answered"], "running": t["running"]})
+                    "deliverables": dl, "answered": t["answered"], "running": t["running"]})
     return out
 
 

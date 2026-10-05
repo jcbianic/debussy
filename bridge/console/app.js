@@ -2213,9 +2213,9 @@ function openDemos(paths, all) {
   gal = {paths, a: paths[0], b: null, on: "a", mode: "one", full: false, x: 50, all};
   render();
 }
-function galItems() {
+function galItems() {   // gal.extra: items outside bridge/review/'s index (a department's deliverables)
   const by = new Map(demoIndex().map(d => [d.path, d]));
-  return gal.paths.map(p => by.get(p)).filter(Boolean);
+  return gal.paths.map(p => by.get(p) || (gal.extra || {})[p]).filter(Boolean);
 }
 function galNext(from, dir, ok = () => true) {   // the next item after `from` that passes ok, wrapping; `from` itself if none
   const ds = galItems(), i = ds.findIndex(d => d.path === from);
@@ -3068,11 +3068,57 @@ function renderDeptWork() {
 }
 function workCard(w) {
   const why = w.stage === "dropped" ? "à qualifier" : w.stage === "delivered" ? w.delivered || "livrée" : `${w.stage === "framed" ? "cadrée" : "en cours"} ${ago(w.stage_at)}`;
+  const f = (w.deliverables || [])[0];
   return `<div class="card clickable" onclick="if(!event.target.closest('a,button'))workOpen('${esc(w.id)}')">
     <div class="small muted">${emblem(w.dept, "av")}${esc(nameOf(w.dept))} · ${esc(ago(w.since))}${w.answered ? `<span class="answered" title="le département a répondu" aria-label="le département a répondu">✓</span>` : ""}</div>
     <div class="t">${esc(w.title)}</div>
     ${w.running ? `<div class="meta"><span class="chip acc"><span class="dot live"></span>répond</span></div>` : ""}
-    <div class="why">${esc(why)}</div></div>`;
+    <div class="why">${esc(why)}</div>
+    ${f ? `<div class="small" style="margin-top:.3rem">${delivFile(w, f)}</div>` : ""}</div>`;
+}
+// Livrables (proposal 2026-10-05-d17): the files a card's `deliverable:` headers named (bin/console
+// dept_work, newest first). A video or a capture opens in the gallery with the card's other media, a
+// note is read in place (/api/doc), another file opens alone; a path outside bridge/review/ and the
+// department's own folder (ok false) is only shown, never fetched.
+function delivFile(w, f) {
+  const name = f.path.split("/").pop(), when = `<span class="muted">${esc(dayhm(f.at))}</span>`, k = "dn-" + f.path;
+  if (!f.ok) return `<code title="hors de bridge/review/ et de departments/${esc(w.dept)}/ : pas ouvert">${esc(f.path)}</code> ${when}`;
+  const media = f.kind === "video" || f.kind === "image";
+  const open = media ? `<button class="small" data-card="${esc(w.id)}" data-deliv="${esc(f.path)}" onclick="openDeliv(this.dataset.card, this.dataset.deliv)" title="${esc(f.path)}">${f.kind === "video" ? "▶" : "🖼"} ${esc(name)}</button>`
+    : f.kind === "md" ? `<button class="small ${opened[k] ? "sel" : ""}" data-deliv="${esc(f.path)}" onclick="toggleDemoNote(this.dataset.deliv)" title="${esc(f.path)}">📝 ${esc(name)}</button>`
+    : `<a href="/files/${esc(f.path)}" target="_blank" title="${esc(f.path)}">${esc(name)}</a>`;
+  return `${open} ${when}${f.kind === "md" && opened[k] ? `<div class="md small panel" style="max-height:24rem;overflow:auto">${md(demoDocs[f.path])}</div>` : ""}`;
+}
+function openDeliv(id, path) {
+  const w = (S.dept_work || []).find(x => x.id === id);
+  if (!w) return;
+  const media = (w.deliverables || []).filter(f => f.ok && (f.kind === "video" || f.kind === "image"));
+  const extra = Object.fromEntries(media.map(f => [f.path, {path: f.path, name: f.path.split("/").pop(), kind: f.kind, mtime: f.at, nums: []}]));
+  gal = {paths: media.map(f => f.path), a: path, b: null, on: "a", mode: "one", full: false, x: 50, extra};
+  render();
+}
+// At the head of a department's page: its Travaux cards by stage, each with its files, then the landed
+// studies whose report is under departments/<id>/ (S.improvements). Folded while empty.
+const DELIV_STAGES = [["building", "En cours"], ["framed", "Cadrées"], ["dropped", "À qualifier"], ["delivered", "Livrées · 30 j"]];
+function delivPanel(id) {
+  const cards = (S.dept_work || []).filter(w => w.dept === id), at = x => t(x.done_at) || 0;
+  const studies = (S.improvements || []).filter(i => i.stage === "landed" && (i.report || "").startsWith("departments/" + id + "/")).sort((a, b) => at(b) - at(a));
+  const n = cards.filter(w => w.stage !== "closed").length + studies.length, key = "deliv-" + id;
+  const card = w => `<div class="sig" style="display:block"><div style="display:flex;justify-content:space-between;gap:.5rem">
+      <span><a href="#" onclick="event.preventDefault();workOpen('${esc(w.id)}')">${esc(w.title)}</a>${w.running ? ` <span class="chip acc"><span class="dot live"></span>répond</span>` : ""}</span>
+      <b class="small muted">${esc(w.stage === "delivered" ? "livrée " + dayhm(w.done_at) : w.stage === "dropped" ? "déposée " + ago(w.since) : ago(w.stage_at))}</b></div>
+    ${w.delivered ? `<div class="small muted">${esc(w.delivered)}</div>` : ""}
+    ${(w.deliverables || []).map(f => `<div class="small" style="margin:.2rem 0 0 .6rem">${delivFile(w, f)}</div>`).join("")}</div>`;
+  const groups = DELIV_STAGES.map(([k, l]) => { const g = cards.filter(w => w.stage === k);
+    return g.length ? `<div class="small muted" style="margin-top:.5rem">${l} · ${g.length}</div>${g.map(card).join("")}` : ""; }).join("");
+  const shelf = studies.length ? `<div class="small muted" style="margin-top:.5rem">Études livrées · ${studies.length}</div>` + studies.map(i => { const k = "dn-" + i.report;
+    return `<div class="sig"><span><span class="small muted">${esc(i.id)} · livrée ${esc(dayhm(i.done_at))}</span> ${esc(i.title)}</span>
+      <span style="white-space:nowrap"><button class="small ${opened[k] ? "sel" : ""}" data-deliv="${esc(i.report)}" onclick="toggleDemoNote(this.dataset.deliv)" title="${esc(i.report)}">Lire</button>
+        <a href="#" onclick="event.preventDefault();openImp('${esc(i.id)}')">Discussion</a></span></div>
+      ${opened[k] ? `<div class="md small panel" style="padding:12px 16px">${md(demoDocs[i.report])}</div>` : ""}`; }).join("") : "";
+  return `<details class="panel" style="padding:1rem;margin-bottom:16px" data-open="${esc(key)}" ${(opened[key] ?? n > 0) ? "open" : ""}>
+    <summary><h2 class="sec" style="display:inline">Livrables</h2> <span class="small muted">${n || "aucun"}</span></summary>
+    ${groups + shelf || `<div class="empty">Aucun travail en cours ni livré. Dépose une demande depuis Départements › Travaux.</div>`}</details>`;
 }
 // One card's conversation, in the drawer: pinned in its subject (dept-<id>), as the department page would.
 function workOpen(id) {
@@ -3196,6 +3242,7 @@ function renderDeptPage(arg) {
             ${opened["dn-departments/" + id + "/charter.md"] ? `<div class="md small panel">${md(demoDocs["departments/" + id + "/charter.md"])}</div>` : ""}</div>`}
           ${((S.signals || {})[id] || []).map(x => `<div class="sig ${x.level || ""}"><span>${esc(x.label)}${x.detail ? ` <span class="muted small">${linkify(String(x.detail), S.repo)}</span>` : ""}</span><b>${esc(x.value)}</b></div>`).join("")
             || `<div class="empty">Pas de signal automatique : demande-lui directement.</div>`}</section>
+        ${delivPanel(id)}
         <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">En cours</h2>
           ${live.map(s => (id === "governor" && !(s.scope || {}).dept ? `<div class="small"><span class="chip warn">sans département</span></div>` : "") + liveSession(s)).join("")
             || `<div class="empty">Aucune session en cours.</div>`}</section>
