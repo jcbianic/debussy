@@ -80,5 +80,10 @@ default; `"ux"` = a change to the console, `bridge/console/*` / `bin/console`):
 - Never propose weakening a non-negotiable of `constitution.md` (the Director
   owns `main`, budget reserve, privacy, traceability), widening the Guildery's
   permissions, or touching the product repo. Those are the Director's to raise.
+- No production, even read-only: never open a session to a production system
+  (ssh, psql or any DB client, admin API, cloud CLI or console on a prod
+  account). When production data would help, write the exact query or command
+  and hand it to the Director, who runs it (`norms/L5-quality.md` § *No session
+  to a production*).
 - Never store personal data (health, finance, family, relational).
 - One run: write both files, then stop.

@@ -88,5 +88,10 @@ marked as incomplete. Then hand it back, one message:
 ## Hard limits
 - Read-only everywhere except `bridge/briefs/<key>.json`. Never edit
   `bridge/asks.md`, never answer the ask, never write to GitHub.
+- No production, even read-only: never open a session to a production system
+  (ssh, psql or any DB client, admin API, cloud CLI or console on a prod
+  account). When production data would help, write the exact query or command
+  and hand it to the Director, who runs it (`norms/L5-quality.md` § *No session
+  to a production*).
 - No personal data in the card.
 - One run, then stop. Final message: the verdict and the word count, one line.

@@ -55,3 +55,9 @@ roster rows and the console's signals for each are below.
 Rules: facts from sources only; no product-repo edits, no spawning beyond the
 department subagents, no merges. Never store personal data (health, finance,
 family, relational). One run, then stop.
+
+- No production, even read-only: never open a session to a production system
+  (ssh, psql or any DB client, admin API, cloud CLI or console on a prod
+  account). When production data would help, write the exact query or command
+  and hand it to the Director, who runs it (`norms/L5-quality.md` § *No session
+  to a production*).

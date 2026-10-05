@@ -89,6 +89,11 @@ working directory is the Guildery home.
   never open or bind a listening port, no server of your own (`bin/serve-demo`,
   `bin/stack tunnel|portal|run|down|rm`).
 - Never edit `bridge/asks.md`, the journal, the norms or the prompts.
+- No production, even read-only: never open a session to a production system
+  (ssh, psql or any DB client, admin API, cloud CLI or console on a prod
+  account). When production data would help, write the exact query or command
+  and hand it to the Director, who runs it (`norms/L5-quality.md` § *No session
+  to a production*).
 - No personal data.
 - One run, then stop. Final message, one line: what you diagnosed, relaunched,
   asked, and what waits.

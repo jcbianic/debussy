@@ -117,6 +117,11 @@ already running).
 - On an `auto/*` release: a result with an empty diff (nothing to fix, nothing
   to cover) ends the run. No commit, no PR: comment the finding on your issue
   and stop; don't retry another target.
+- No production, even read-only: never open a session to a production system
+  (ssh, psql or any DB client, admin API, cloud CLI or console on a prod
+  account). When production data would help, write the exact query or command
+  and hand it to the Director, who runs it (`norms/L5-quality.md` § *No session
+  to a production*).
 - No personal data. One run, then stop.
 
 ## Final message (≤ 8 lines)

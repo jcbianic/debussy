@@ -546,5 +546,10 @@ Read by a person, often on a phone, as a chat message (≤ 1500 chars).
 
 ## Hard limits (v0)
 - Git flow: never merge to update a branch, always rebase (`norms/L5-quality.md`).
+- No production, even read-only: never open a session to a production system
+  (ssh, psql or any DB client, admin API, cloud CLI or console on a prod
+  account). When production data would help, write the exact query or command
+  and hand it to the Director, who runs it (`norms/L5-quality.md` § *No session
+  to a production*).
 - Never store personal data (health, finance, family, relational).
 - Be brief. One run, then stop.

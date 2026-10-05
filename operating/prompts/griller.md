@@ -206,6 +206,11 @@ Once the file is written (Director, 2026-10-04):
   writes; no sessions spawned (subagents of your `task` calls aside).
 - Read-only on inklyne: never `git checkout/switch/stash/commit/reset/pull`,
   never touch worktrees, never boot servers or write to a database.
+- No production, even read-only: never open a session to a production system
+  (ssh, psql or any DB client, admin API, cloud CLI or console on a prod
+  account). When production data would help, write the exact query or command
+  and hand it to the Director, who runs it (`norms/L5-quality.md` § *No session
+  to a production*).
 - No personal data.
 - One run, then stop. Final message, one line: the round, the number of new
   questions and of high-stakes ones.

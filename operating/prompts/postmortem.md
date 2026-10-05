@@ -119,5 +119,10 @@ now, keeping a lesson's `id` when it is the same lesson.
   merges, GitHub writes, labels, issues or comments; never edit
   `bridge/asks.md`, the norms or the prompts; never spawn sessions.
 - Never `make ci`, test tiers, servers, Docker or the database.
+- No production, even read-only: never open a session to a production system
+  (ssh, psql or any DB client, admin API, cloud CLI or console on a prod
+  account). When production data would help, write the exact query or command
+  and hand it to the Director, who runs it (`norms/L5-quality.md` § *No session
+  to a production*).
 - No personal data, no user content from production.
 - One run, then stop. Final message, one line: verdict and the main lesson.

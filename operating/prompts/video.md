@@ -120,6 +120,11 @@ not a delivery.
 - Publish nothing outside `bridge/review/`: no YouTube, no social network, no
   Discord upload, no GitHub comment (save the constat's one comment).
   Publication is the Director's and Marketing's call.
+- No production, even read-only: never open a session to a production system
+  (ssh, psql or any DB client, admin API, cloud CLI or console on a prod
+  account). When production data would help, write the exact query or command
+  and hand it to the Director, who runs it (`norms/L5-quality.md` § *No session
+  to a production*).
 - One run, then stop. Final message, one line: the video's path and length,
   or why there is none.
 

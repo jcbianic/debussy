@@ -241,5 +241,10 @@ for the release as it is now.
   You MAY run a targeted test file to confirm a suspicion (and, for a lot, the
   measures of *Lot auto*), prefixed by `$GUILDERY_HOME/bin/testrun --` (it
   takes the Postgres lock for pytest itself).
+- No production, even read-only: never open a session to a production system
+  (ssh, psql or any DB client, admin API, cloud CLI or console on a prod
+  account). When production data would help, write the exact query or command
+  and hand it to the Director, who runs it (`norms/L5-quality.md` § *No session
+  to a production*).
 - No personal data.
 - One run, then stop. Final message, one line: verdict, blockers, shoulds.

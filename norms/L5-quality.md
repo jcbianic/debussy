@@ -248,3 +248,23 @@ waits on the `vue-tsc` OOM of #1842 being fixed.
    notes carry, and the release's last commit before his merge (docs only, so
    it doesn't age the notes) writes the merge day. Marketing writes it, the
    straightener checks it.
+
+## No session to a production (Director, grill 1.3.13 q27 B, 2026-10-04)
+Decided in the grill of 1.3.13, question q27, answer B (Product's mail,
+2026-10-04 23:25Z). It covers every production, the Director's other activity's
+(the bastions) as well as Inklyne's (the VPS).
+1. **No agent opens a session to a production system, even read-only.** Not
+   ssh, not `psql` or any other DB client, not an admin API, not a cloud
+   console or CLI on a production account. This holds for every role (builder,
+   reviewer, shaper, governor, departments, release sessions, the rest), each
+   prompt under `operating/prompts/` carries it as one line pointing here.
+2. **When production data is useful, the agent writes, the Director runs.** The
+   agent gives the exact query or command (target, statement, what to look
+   for); the Director runs it himself and pastes the result back into the
+   conversation. The agent works from what he pastes, never from a session of
+   its own.
+3. **Technical guard already in place.** `IdentityAgent none` on the bastion
+   hosts of `~/.ssh/config` (done by the governor, 2026-10-05), so an agent's
+   ssh finds no agent to sign with; and, on the Director's side, the key is out
+   of the GNOME keyring auto-unlock, so it is not available to a session he
+   did not open. The rule stands on its own: the guard does not replace it.

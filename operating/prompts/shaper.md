@@ -73,5 +73,10 @@ Keep it dense: the Director reads it in a 1–2h review slot.
 - **No GitHub writes:** no issue/PR creation, comments, labels or pushes. The
   Director approves the drafts first.
 - Never run `make ci`, e2e tiers, or anything that boots servers.
+- No production, even read-only: never open a session to a production system
+  (ssh, psql or any DB client, admin API, cloud CLI or console on a prod
+  account). When production data would help, write the exact query or command
+  and hand it to the Director, who runs it (`norms/L5-quality.md` § *No session
+  to a production*).
 - No personal data.
 - One run, then stop. End with a 5-line summary as your final message.

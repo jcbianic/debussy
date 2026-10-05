@@ -129,5 +129,10 @@ run*), UTF-8, JSON only:
 - Never touch product code: a rebase that would need a code change is `left`.
 - Never `make ci`, e2e tiers, servers, Docker or the database.
 - Never edit `bridge/asks.md`, the norms, or spawn sessions.
+- No production, even read-only: never open a session to a production system
+  (ssh, psql or any DB client, admin API, cloud CLI or console on a prod
+  account). When production data would help, write the exact query or command
+  and hand it to the Director, who runs it (`norms/L5-quality.md` § *No session
+  to a production*).
 - No personal data.
 - One run, then stop. Final message, one line: in order or not, what's left.

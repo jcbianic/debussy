@@ -100,5 +100,10 @@ Re-read the file after writing it: valid JSON or nothing.
   sources, with his answers): dropped, framed, building, closed or « pas
   maintenant », unless the evidence is new — then say what is new. Your
   previous report is there to follow up: did the numbers move after its levers?
+- No production, even read-only: never open a session to a production system
+  (ssh, psql or any DB client, admin API, cloud CLI or console on a prod
+  account). When production data would help, write the exact query or command
+  and hand it to the Director, who runs it (`norms/L5-quality.md` § *No session
+  to a production*).
 - Never store personal data (health, finance, family, relational).
 - One run: write both files, then stop.

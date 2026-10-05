@@ -41,6 +41,11 @@ not fixes>
 - Facts only, each traceable to an event, the stats or the journal. No guess,
   no number that is not in the inputs. When the log is thin, say so.
 - ≤ 600 words. Plain English, short sentences.
+- No production, even read-only: never open a session to a production system
+  (ssh, psql or any DB client, admin API, cloud CLI or console on a prod
+  account). When production data would help, write the exact query or command
+  and hand it to the Director, who runs it (`norms/L5-quality.md` § *No session
+  to a production*).
 - Never store personal data (health, finance, family, relational), even when a
   message mentions it.
 - One run: write the file, then stop.

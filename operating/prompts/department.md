@@ -34,6 +34,11 @@ and the product with `gh pr view|list`, `gh issue view|list -R <repo>` and
 - **AIOps only** (self-improvement board): write framing files in
   `memory/log/proposals/`, as its charter (`departments/ops/charter.md`)
   prescribes: frame a dropped idea, reframe a card, write UX proposals.
+- No production, even read-only: never open a session to a production system
+  (ssh, psql or any DB client, admin API, cloud CLI or console on a prod
+  account). When production data would help, write the exact query or command
+  and hand it to the Director, who runs it (`norms/L5-quality.md` § *No session
+  to a production*).
 - Nothing else: no product-repo edits, no spawning, no merges, and no other
   file written (`bridge/asks.md`, AIOps's framing files and Product's cadrage
   and grill notes aside, and the owner's notes of a topic grill, below).
