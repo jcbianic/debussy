@@ -264,6 +264,8 @@ h2.sec{font:600 17px/1.25 var(--serif);margin:0 0 12px;display:flex;align-items:
 .rel-acts>a:not(.chip){font-size:12.5px;font-weight:600;padding:2px 10px;border:1px solid var(--line2);border-radius:999px;line-height:18px}
 .rel-acts>a:not(.chip):hover{text-decoration:none;border-color:var(--accent)}
 .rel-sub{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+.relpulse{display:grid;gap:6px;font-size:12.5px}.relpulse>div{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.relpulse b{font-weight:600;color:var(--muted);min-width:6.5em}
 .progress{flex:0 0 220px;height:6px;background:var(--line);border-radius:999px;overflow:hidden;display:flex}
 .progress i{display:block;height:100%}
 .caret{display:inline-grid;place-items:center;transition:transform .15s;color:var(--muted);width:18px}
@@ -1645,7 +1647,6 @@ function renderReleases(arg) {
         <div class="rel-title">
           <h2><button onclick="toggleRel('${esc(rel.branch)}')" aria-expanded="${!shut}"><span class="caret">${ico("chev")}</span>${esc(relLabel(rel))}</button></h2>
           <button type="button" class="copy hide-m" data-copy="${esc(rel.branch)}" title="copier le nom de la branche"><code>${esc(rel.branch)}</code></button>${current}${lotChips}
-          ${shut ? badges : ""}
           <span class="rel-acts">${relDemos(rel)}${ship}${stackChip}${talk("release-" + rel.version, "governor", "Release " + rel.version)}</span>
         </div>
         <div class="rel-sub">
@@ -1653,6 +1654,7 @@ function renderReleases(arg) {
             ${seg("merged", "--ok")}${seg("ready", "--accent")}${seg("fixes", "--warn")}${seg("review", "--violet")}${seg("building", "--gray")}</span>
           <span><b class="num">${cols.merged.length}/${rel.prs.length}</b> PRs intégrées${lot ? lotLine(rel) : issueLine(rel)}</span>
         </div>
+        ${relPulse(rel, todo, forYou, asks)}
         ${relTabs(rel, on)}
       </div>
       ${lot ? "" : relSummary(rel) + relPriority(rel)}
@@ -1898,6 +1900,53 @@ function pickStep(v, k) {
 function stepRunsBlock(rel, k) {
   const runs = stepRuns(rel, k);
   return runs.length ? `<div class="stepruns"><h2 class="sec">En cours <span class="chip acc"><span class="dot live"></span>${runs.length} session${runs.length > 1 ? "s" : ""}</span></h2>${runs.map(liveSession).join("")}</div>` : "";
+}
+// Under the card's head, open or folded (proposal 2026-10-05-d4): « En activité », the sessions running for the
+// release by kind (in the order of the steps), and « En attente », what waits on him (acc) then on the Guildery;
+// each chip opens its step. A session counts in the step where it shows (stepRuns), else by its role; a group
+// opens its sessions' own step over Construction (a PR's review shows there, the release's in Revue).
+const PULSE_KINDS = [["scope", "cadrage"], ["grill", "grill"], ["build", "build"], ["review", "revue"], ["demo", "démo"], ["straight", "mise au carré"], ["talk", "réponse"], ["other", "autre"]];
+function pulseKind(s, k) {
+  if (["scope", "grill", "review", "straight"].includes(k)) return k;
+  const r = s.role || "";
+  return /^(build|fix)-/.test(r) ? "build" : /^(release-)?review-/.test(r) ? "review" : /^demo-/.test(r) ? "demo" : s.thread ? "talk" : "other";
+}
+function relPulse(rel, todo, forYou, asks) {
+  const v = rel.version, lot = isLot(rel), steps = stepsOf(rel).map(([k]) => [k, stepRuns(rel, k)]), groups = {};
+  const chip = (cls, k, txt, title) => `<button type="button" class="chip ${cls}" onclick="pickStep('${esc(v)}','${k}')"${title ? ` title="${esc(title)}"` : ""}>${txt}</button>`;
+  relRuns(rel).forEach(s => {
+    const k = (steps.find(([, r]) => r.some(x => x.id === s.id)) || ["build"])[0];
+    const g = groups[pulseKind(s, k)] ||= {k, runs: []};
+    g.runs.push(s); if (g.k === "build") g.k = k;
+  });
+  const live = PULSE_KINDS.filter(([g]) => groups[g]).map(([g, label]) => chip("", groups[g].k, `<span class="dot live"></span>${groups[g].runs.length} ${label}`,
+    groups[g].runs.map(s => `${s.thread ? "réponse" : s.role} · ${s.model}`).join(", "))).join("");
+  const pl = (n, w) => `${n} ${w}${n > 1 ? "s" : ""}`;
+  const P = rel.scope || {}, G = rel.grill || {}, gate = G.gate || {}, R = rel.review || {}, X = rel.straight || {};
+  const hq = grillRun(v) ? 0 : (gate.unanswered || []).length, hp = (gate.pending || []).length, n = reviewBlockers(rel);
+  const answered = todo.filter(i => i.who === "director").length, gest = to => todo.filter(i => gestWaits(i, to)).length;
+  const [go, reframe, capture, mockup] = ["governor", "product", "qa", "design"].map(gest);
+  const mine = [
+    !P.agreed && (P.issues || []).length && ["scope", "périmètre à valider"],
+    P.agreed && (P.moved || []).length && ["scope", "périmètre changé depuis ta validation"],
+    hq && ["grill", `${pl(hq, "question")} de grill à fort enjeu`],
+    !lot && forYou && ["build", `${forYou} PR pour toi`],
+    lot && n && ["review", `${pl(n, "bloquant")} de revue`],   // a lot's lotForYou: its blockers, its merge
+    asks.length && ["build", pl(asks.length, "décision")],
+    answered && ["build", `${pl(answered, "carte")} : le gouverneur a répondu sans lancer`],
+    (rel.ship || {}).ready && ["ship", "bon pour main"]];
+  const theirs = [
+    go && ["build", `${go} Go en attente du gouverneur`],
+    reframe && ["build", `${pl(reframe, "recadrage")} en attente de Product`],
+    capture && ["build", `${pl(capture, "capture")} en attente de QA`],
+    mockup && ["build", `${pl(mockup, "maquette")} en attente de Design`],
+    hp && ["grill", `${pl(hp, "réponse")} de grill à appliquer par Product`],
+    G.requested != null && !grillRun(v) && ["grill", "grill demandé"],
+    R.requested != null && !reviewRun(v) && ["review", "revue demandée"],
+    X.requested != null && !straightRun(v) && ["straight", "mise au carré demandée"]];
+  const wait = [...mine.filter(Boolean).map(([k, txt]) => chip("acc", k, esc(txt), "à toi")), ...theirs.filter(Boolean).map(([k, txt]) => chip("", k, esc(txt)))].join("");
+  return `<div class="relpulse"><div><b>En activité</b>${live || `<span class="muted">rien ne tourne</span>`}</div>
+          <div><b>En attente</b>${wait || `<span class="muted">rien</span>`}</div></div>`;
 }
 // A requested step starts at the next tick once a chantier is free (it takes
 // one), unless the tick holds (5-hour window, pause, quota): then the chip says
