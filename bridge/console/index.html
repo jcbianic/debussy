@@ -317,7 +317,7 @@ h2.sec{font:600 17px/1.25 var(--serif);margin:0 0 12px;display:flex;align-items:
 .card.waiting{opacity:.7}.card.waiting:hover{opacity:1}
 .runs{display:grid;gap:4px;margin-top:6px}
 .run{display:flex;gap:6px;align-items:center;min-width:0;font-size:12px}
-.run .chip{flex:none}.run .step{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.run .chip{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.run .step{flex:0 1000 auto;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .card details{margin-top:8px;padding-top:6px;border-top:1px solid var(--line)}
 .card summary,.convlist summary,details>summary.small{cursor:pointer;color:var(--muted);font-size:12px}
 .card summary:hover{color:var(--ink)}
@@ -1383,11 +1383,17 @@ function sendVerdict(n, version) {
        () => { delete drafts[key]; choice[key] = null; });
 }
 // Every session running on a card, with its last step (the Usine tab reads
-// the same transcripts); the card's drawer has the whole thread.
+// the same transcripts); the card's drawer has the whole thread. The chip is short
+// (proposal 2026-10-05-d3: « build · opus », the number is the card's); its title has
+// the full name, and a click copies the session id (the data-copy handler).
+const RUN_ROLE = {build: "build", demo: "démo", review: "revue"};
+const runRole = s => s.thread ? "réponse" : RUN_ROLE[String(s.role).split("-")[0]] || String(s.role).replace(/-\d+$/, "");
+const runModel = m => (String(m || "").match(/opus|sonnet|haiku/) || [String(m || "").split("/").pop()])[0];
 function liveRuns(keys, pr) {
   const runs = sessionsOn(keys, S.running, pr);
   return runs.length ? `<div class="runs">${runs.map(s => { const h = hostOf(s.id) || {}, l = h.last;
-    return `<div class="run" title="${esc(s.role)} · ${esc(s.id)}"><span class="chip ${h.quiet ? "bad" : "acc"}"><span class="dot ${h.busy ? "live" : ""}"></span>${esc(s.thread ? "réponse" : s.role)} · ${esc(s.model)}</span>
+    const tip = [`${s.role} · ${s.model}`, `session ${s.id}`, `depuis ${dur(s.started_at)}`, l ? `dernière étape : ${l.text}` : "", "clic : copier l'id de session"].filter(Boolean).join("\n");
+    return `<div class="run"><button type="button" class="chip ${h.quiet ? "bad" : "acc"}" data-copy="${esc(s.id)}" title="${esc(tip)}"><span class="dot ${h.busy ? "live" : ""}"></span>${esc(runRole(s))} · ${esc(runModel(s.model))}</button>
       <span class="step">${l ? `${STEP[l.kind] || "·"} ${esc(l.text)}` : `démarre… ${dur(s.started_at)}`}</span></div>`; }).join("")}</div>` : "";
 }
 // Where it stands and who acts next: bin/console issue_state (his request in
