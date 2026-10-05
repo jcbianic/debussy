@@ -491,11 +491,110 @@ def subject(thread: str) -> str:
     return re.sub(r"-\d{8}-\d{6}$", "", thread)
 
 
-def product_led(subj: str) -> str:
-    """"product" for the conversations Product leads (department.md: the cadrage
-    scope-<x.y.z> and the grill grill-<x.y.z>), else "". A topic grill
-    (grill-topic-<slug>) is led by its owner, Product or Tech."""
-    return "product" if subj.startswith(("scope-", "grill-")) and not subj.startswith("grill-topic-") else ""
+# Who leads which conversation and which department a role belongs to:
+# operating/workflows.json (proposal 2026-10-05-d25, its "about" says what each
+# field means), read once at start and sent to the page (state.workflows).
+# Missing or invalid: WORKFLOWS_BUILTIN, the same values, and one line in the
+# log. Only load_workflows knows the file is JSON.
+WORKFLOWS_FILE = HOME / "operating/workflows.json"
+_GRILL_VOICES = ["product", "tech", "qa", "design", "security", "marketing"]
+WORKFLOWS_BUILTIN = {
+    "version": 1,
+    "threads": {
+        "scope": {"lead": "product", "holds": True, "voices": ["product", "tech", "qa", "marketing"]},
+        "grill": {"lead": "product", "holds": True, "voices": _GRILL_VOICES},
+        "grill-topic": {"lead": "owner", "voices": _GRILL_VOICES},
+        "proposal": {"lead": "ops", "voices": []},
+        "dept": {"lead": "owner", "voices": []},
+        "committee": {"lead": "committee", "voices": []},
+    },
+    "roles": [
+        [r"(build|fix|demo|shots)-(\d+)\b", None, "issue-{1}"], [r"(build|fix)-", "tech", None],
+        [r"review-(\d+)$", None, "pr-{0}"], [r"review-", "qa", None],
+        [r"release-review-(.+)$", None, "review-{0}"], [r"release-review-", "qa", None],
+        [r"(grill|straighten|postmortem)-(.+)$", None, "{0}-{1}"], [r"grill-", "product", None],
+        [r"straighten-", "devops", None], [r"governor$", "governor", None],
+        [r"brief-(.+)$", None, "ask-{0}"], [r"brief-", "governor", None], [r"compact-", "ops", None],
+        [r"improve-(.+)$", None, "proposal-{0}"], [r"improve-", "ops", None], [r"postmortem-", "ops", None],
+    ],
+    "topic_owners": ["product", "tech"],
+    "issue_gestures": {"go": "governor", "reframe": "product", "capture": "qa", "mockup": "design"},
+}
+
+
+def workflows_check(w) -> dict:
+    """w if it has the v1 shape, else ValueError saying what is off."""
+    def ids(x, what):
+        if not isinstance(x, list) or not all(isinstance(v, str) and v for v in x):
+            raise ValueError(f"{what}: a list of ids expected")
+    if not isinstance(w, dict) or w.get("version") != 1:
+        raise ValueError("version 1 expected")
+    if not isinstance(w.get("threads"), dict):
+        raise ValueError("threads: an object expected")
+    for p, k in w["threads"].items():
+        if not isinstance(k, dict) or not isinstance(k.get("lead"), str) or not k["lead"] \
+                or not isinstance(k.get("holds", False), bool):
+            raise ValueError(f"threads.{p}: lead (an id) and holds (true or false) expected")
+        ids(k.get("voices"), f"threads.{p}.voices")
+    if not isinstance(w.get("roles"), list):
+        raise ValueError("roles: a list expected")
+    for i, row in enumerate(w["roles"]):
+        if not (isinstance(row, list) and len(row) == 3 and isinstance(row[0], str) and (row[1] or row[2])
+                and all(v is None or isinstance(v, str) and v for v in row[1:])):
+            raise ValueError(f"roles[{i}]: [regex, dept or null, item or null] expected")
+        try:
+            groups = re.compile(row[0]).groups
+            if row[2]:
+                row[2].format(*[""] * groups)
+        except (re.error, IndexError, KeyError, ValueError, AttributeError) as e:
+            raise ValueError(f"roles[{i}]: {e}") from None
+    ids(w.get("topic_owners"), "topic_owners")
+    g = w.get("issue_gestures")
+    if not isinstance(g, dict) or not all(isinstance(v, str) and v for v in g.values()):
+        raise ValueError("issue_gestures: {gesture: dept} expected")
+    return w
+
+
+def load_workflows(path: Path = WORKFLOWS_FILE) -> dict:
+    try:
+        return workflows_check(json.loads(path.read_text()))
+    except (OSError, ValueError) as e:
+        print(f"console: {path.name} not used ({e}): the built-in threads and roles", file=sys.stderr, flush=True)
+        return WORKFLOWS_BUILTIN
+
+
+WF = load_workflows()
+
+
+def thread_of(subj: str) -> tuple[str, dict]:
+    """The workflows thread a subject belongs to, (prefix, its entry): the
+    longest prefix it starts with (grill-topic- before grill-), else ("", {})."""
+    p = max((p for p in WF["threads"] if subj.startswith(p + "-")), key=len, default="")
+    return p, WF["threads"].get(p, {})
+
+
+def thread_lead(subj: str) -> str:
+    """Who answers a conversation whose first message named no one: its lead;
+    « owner », the department a dept-<id> names (a topic grill's owner is its
+    first message's `to`: without one, the governor); no thread, the governor."""
+    p, k = thread_of(subj)
+    lead = k.get("lead") or "governor"
+    if lead != "owner":
+        return lead
+    return "governor" if p == "grill-topic" else subj[len(p) + 1:]
+
+
+def thread_holder(subj: str) -> str:
+    """The lead of a conversation it holds whoever spoke first (holds: here the
+    cadrage scope-<x.y.z> and the grill grill-<x.y.z>, Product's: department.md),
+    else ""."""
+    return thread_lead(subj) if thread_of(subj)[1].get("holds") else ""
+
+
+def thread_agent(subj: str, to: str = "") -> str:
+    """Who answers a conversation whose first message went to `to`: a cadrage or
+    a grill has several voices, its lead holds it whoever spoke first."""
+    return thread_holder(subj) or to or thread_lead(subj)
 
 
 def messages() -> list[dict]:
@@ -616,10 +715,7 @@ def thread_index(msgs: list[dict], sess: list[dict]) -> list[dict]:
         del t["_i"]
         model_last = t.pop("_model")
         s = t["subject"]
-        # A cadrage or a grill has several voices; Product leads it, whoever spoke first.
-        t["agent"] = product_led(s) or t["to"] or (
-            s[5:] if s.startswith("dept-") else "committee" if s.startswith("committee-")
-            else "ops" if s.startswith("proposal-") else "governor")
+        t["agent"] = thread_agent(s, t["to"])
         ts = turns.get(t["id"], [])
         done = next((x for x in ts if x["status"] != "running" and x.get("context_window")), None)
         st = conv_settings(t["id"])
@@ -651,15 +747,7 @@ def save_settings(thread: str, st: dict) -> None:
 
 # A session's scope as bin/guildery spawn recorded it (--item, --release,
 # --dept, the thread's subject); for a record from before the ledger or a spawn
-# that declared nothing, guessed from its role and thread.
-ROLE_ITEM = [(r"(build|fix|demo|shots)-(\d+)\b", "issue-{1}"), (r"review-(\d+)$", "pr-{0}"),
-             (r"release-review-(.+)$", "review-{0}"), (r"(grill|straighten|postmortem)-(.+)$", "{0}-{1}"),
-             (r"brief-(.+)$", "ask-{0}"), (r"improve-(.+)$", "proposal-{0}")]
-ROLE_DEPT = [(r"(build|fix)-", "tech"), (r"review-", "qa"), (r"release-review-", "qa"), (r"grill-", "product"),
-             (r"straighten-", "devops"), (r"governor$", "governor"), (r"brief-", "governor"), (r"compact-", "ops"),
-             (r"improve-", "ops"), (r"postmortem-", "ops")]
-
-
+# that declared nothing, guessed from its role and thread (workflows roles).
 def scope_of(s: dict) -> dict:
     sc = dict(s.get("scope") or {})
     role, th = s.get("role") or "", s.get("thread")
@@ -668,10 +756,10 @@ def scope_of(s: dict) -> dict:
         if subj and not subj.startswith("dept-"):
             sc["items"] = [subj]
         else:
-            sc["items"] = [f.format(*m.groups()) for r, f in ROLE_ITEM if (m := re.match(r, role))][:1]
+            sc["items"] = [f.format(*m.groups()) for r, _, f in WF["roles"] if f and (m := re.match(r, role))][:1]
     if not sc.get("dept"):
         m = re.match(r"dept-(.+)$", role)
-        sc["dept"] = m[1] if m else next((d for r, d in ROLE_DEPT if re.match(r, role)), None)
+        sc["dept"] = m[1] if m else next((d for r, d, _ in WF["roles"] if d and re.match(r, role)), None)
     return sc
 
 
@@ -2407,19 +2495,17 @@ def grill_view(rel: dict, msgs: list[dict]) -> dict:
 
 
 # The topic grills (bin/grill topic, Director 2026-10-03): one feature of
-# inklyne put to him as questions by its owner, Product or Tech; no release,
-# no gate. bridge/grills/topic-<slug>.subject.json (subject, owner), its
-# .request, .failed and the session's .json; answers are messages with
-# `topic:` + `question:`, to the owner.
-TOPIC_OWNERS = ("product", "tech")   # bin/grill's
-
-
+# inklyne put to him as questions by its owner, one of workflows topic_owners
+# (bin/grill has its own copy); no release, no gate.
+# bridge/grills/topic-<slug>.subject.json (subject, owner), its .request,
+# .failed and the session's .json; answers are messages with `topic:` +
+# `question:`, to the owner.
 def topic_about(name: str) -> dict:
     try:
         v = json.loads((RS.GRILLS / f"{name}.subject.json").read_text())
     except (OSError, ValueError):
         return {}
-    return v if isinstance(v, dict) and v.get("owner") in TOPIC_OWNERS else {}
+    return v if isinstance(v, dict) and v.get("owner") in WF["topic_owners"] else {}
 
 
 def topic_grills_view(msgs: list[dict]) -> list[dict]:
@@ -2824,11 +2910,8 @@ def ship_view(rel: dict, views: dict, running: set) -> dict:
 # (issue-<n>, where « Go » asks the governor) and its build-<n> sessions. A
 # finished run older than his latest request to the governor doesn't count: he
 # asked again. `requests`: his latest message in the card per department
-# (Go: governor, Recadrer: product, Capture: qa, Maquette: design), whether
-# its turn has taken it.
-ISSUE_GESTURES = ("governor", "product", "qa", "design")
-
-
+# a gesture goes to (workflows issue_gestures: Go governor, Recadrer product,
+# Capture qa, Maquette design), whether its turn has taken it.
 def issue_state(issue: dict, msgs: list[dict], sess: list[dict]) -> dict:
     """msgs oldest first, sess newest first (those of other items are skipped)."""
     n, now = issue["number"], datetime.now(PARIS)
@@ -2840,7 +2923,7 @@ def issue_state(issue: dict, msgs: list[dict], sess: list[dict]) -> dict:
             continue
         if m["who"] == "director":
             to = m["to"] or "governor"
-            if to in ISSUE_GESTURES:
+            if to in WF["issue_gestures"].values():
                 reqs[to] = {"id": m["message_id"], "at": m["at"], "handled": m["handled"]}
             if to == "governor":
                 ask, reply = m, None
@@ -3523,7 +3606,7 @@ def build_state() -> dict:
         "conversations": {p.stem: conv_settings(p.stem) for p in CONVERSATIONS.glob("*.json") if p != DEPT_DEFAULTS},
         "dept_defaults": conv_settings("defaults"),
         "models": MODELS, "efforts": EFFORTS,
-        "roster": roster(), "signals": signals(CACHE["gh"], sess, ev, asks, stks, q, board),
+        "roster": roster(), "workflows": WF, "signals": signals(CACHE["gh"], sess, ev, asks, stks, q, board),
         "running_roles": [s["role"] for s in running], "asks": asks, "verdicts": verdicts, "improvements": board,
         "dept_work": dept_work(msgs, index),   # Départements › Travaux
         "releases": [release_view(r, msgs, stks, {s["role"] for s in running}, sess) for r in CACHE["gh"] or []] if CACHE["gh"] is not None else None,
@@ -3764,10 +3847,10 @@ def act(path: str, d: dict) -> dict:
             if not re.fullmatch(r"[a-z]+-[\w.\-]{1,60}", str(d["thread"])):
                 raise ValueError("fil invalide")
             meta["thread"] = d["thread"]
-            # A cadrage or a grill is Product's: a page loaded before that
+            # A cadrage or a grill is its lead's: a page loaded before that
             # (its JS still says governor) doesn't send it back to the governor.
-            if to == "governor" and product_led(subject(d["thread"])):
-                meta["to"] = "product"
+            if to == "governor" and (lead := thread_holder(subject(d["thread"]))):
+                meta["to"] = lead
             # The governor's main chat is the Discord one; every other
             # conversation stays in the console.
             if subject(d["thread"]) != "dept-governor":
@@ -4267,7 +4350,7 @@ def act(path: str, d: dict) -> dict:
             raise ValueError("sujet inconnu")
         if not name:
             subj, owner = one_line(d.get("subject"), 160), one_line(d.get("dept"), 20)
-            if owner not in TOPIC_OWNERS:
+            if owner not in WF["topic_owners"]:
                 raise ValueError("un grill thématique est tenu par Product ou Tech")
             ascii_ = unicodedata.normalize("NFKD", subj).encode("ascii", "ignore").decode().lower()
             slug = re.sub(r"[^a-z0-9]+", "-", ascii_).strip("-")[:40].strip("-")

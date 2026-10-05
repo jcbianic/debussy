@@ -753,18 +753,20 @@ function issueCard(i, fold) {
 // card's conversation (issue-<n>): Go asks the governor to build (bin/build still refuses until the release's grill
 // passes), Recadrer asks Product, Capture QA, Maquette Design; Grill puts the card in its release's grill pool
 // (bin/console grill_pool), which the next series asked from the grill tab takes. A gesture is off while its request
-// waits for its department's turn, and between its sending and the state that carries it (askedGest).
+// waits for its department's turn, and between its sending and the state that carries it (askedGest). Each gesture's
+// department: state.workflows issue_gestures (gestTo).
 const GESTURES = {
-  go: {to: "governor", l: "Go", chip: "construction demandée", ph: "Note pour le gouverneur (facultative)",
+  go: {l: "Go", chip: "construction demandée", ph: "Note pour le gouverneur (facultative)",
     text: (n, rel) => `Lance la construction de #${n} sur ${rel.branch} maintenant (bin/build), ou dis-moi ce qui bloque.`},
-  reframe: {to: "product", l: "Recadrer", chip: "recadrage demandé", ph: "Ce qu'il faut changer dans son périmètre ou son approche (facultatif)",
+  reframe: {l: "Recadrer", chip: "recadrage demandé", ph: "Ce qu'il faut changer dans son périmètre ou son approche (facultatif)",
     text: (n, rel) => `Recadre #${n} (release ${rel.version}) : revois son périmètre ou son approche, et dis-moi ici ce que tu changes.`},
   grill: {l: "Grill", ph: "Ce que le grill doit creuser sur cette carte (facultatif)"},
-  capture: {to: "qa", l: "Capture", chip: "capture demandée", ph: "Ce qu'il faut montrer (facultatif)",
+  capture: {l: "Capture", chip: "capture demandée", ph: "Ce qu'il faut montrer (facultatif)",
     text: (n, rel) => `Reproduis le problème de #${n} sur ${rel.branch} et joins une capture d'écran ou une courte vidéo comme sa démo.`},
-  mockup: {to: "design", l: "Maquette", chip: "maquette demandée", ph: "Ce que la maquette doit trancher (facultatif)",
+  mockup: {l: "Maquette", chip: "maquette demandée", ph: "Ce que la maquette doit trancher (facultatif)",
     text: n => `Fais une maquette de la solution prévue pour #${n}, ici dans la conversation.`},
 };
+const gestTo = k => (workflows().issue_gestures || {})[k];
 const askedGest = {};   // "<to>-<n>" → the message id of his last request
 function gestWaits(i, to) {
   const r = (i.requests || {})[to], a = askedGest[to + "-" + i.number];
@@ -775,7 +777,7 @@ const inPool = (i, rel) => ((rel && rel.grill || {}).pool || []).find(p => p.num
 function gestChips(i) {
   const rel = findIssue(i.number)[1], p = inPool(i, rel);
   const [to, r] = Object.entries(i.requests || {}).sort((a, b) => t(b[1].at) - t(a[1].at))[0] || [];
-  const g = r && (!p || t(r.at) > t(p.at)) && Object.values(GESTURES).find(x => x.to === to);
+  const gk = r && (!p || t(r.at) > t(p.at)) && Object.keys(GESTURES).find(k => gestTo(k) === to), g = gk && GESTURES[gk];
   return (p ? `<span class="chip vio" title="${esc(p.note ? "Ta note : " + p.note : "dans le pool du grill de " + rel.version)}">au grill</span>` : "")
     + (g ? `<span class="chip ${r.handled ? "" : "acc"}" title="${esc(`${dayhm(r.at)} · ${r.handled ? "prise par" : "en attente de"} ${nameOf(to)}`)}">${g.chip}</span>` : "");
 }
@@ -786,13 +788,13 @@ function issuePick(n, k) {
   render();
 }
 function sendGesture(n) {
-  const [i, rel] = findIssue(n), key = "gest" + n, k = choice[key], G = GESTURES[k];
+  const [i, rel] = findIssue(n), key = "gest" + n, k = choice[key], G = GESTURES[k], to = gestTo(k);
   if (!i || !G) return;
   const note = (drafts[key] || "").trim(), done = () => { delete drafts[key]; choice[key] = null; };
   if (k === "grill") return send(key, "/api/grill/pool", {version: rel.version, issue: n, on: true, note}, done);
-  if (gestWaits(i, G.to)) return;
-  send(key, "/api/message", {text: G.text(n, rel) + (note ? `\n\nNote : ${note}` : ""), to: G.to, release: rel.version, thread: curConv("issue-" + n)},
-    j => { askedGest[G.to + "-" + n] = j.id; done(); });
+  if (gestWaits(i, to)) return;
+  send(key, "/api/message", {text: G.text(n, rel) + (note ? `\n\nNote : ${note}` : ""), to, release: rel.version, thread: curConv("issue-" + n)},
+    j => { askedGest[to + "-" + n] = j.id; done(); });
 }
 // A construction card no chantier is on (proposal 2026-10-04-d46): « en attente » and what holds it, the governor's
 // last verdict on #N (dated: it dates from the last drive), else a full cap, else the draft alone. Also selfimprove.js.
@@ -1087,7 +1089,7 @@ function issueStage(i, rel) {
   if (isLot(rel)) return "framing";
   const gate = (rel.grill || {}).gate || {};
   if (!(gate.open || gate.waived) || inPool(i, rel)) return "grilling";
-  return ["product", "qa", "design"].some(to => gestWaits(i, to)) ? "framing" : "queued";
+  return Object.entries(workflows().issue_gestures || {}).some(([k, to]) => k !== "go" && gestWaits(i, to)) ? "framing" : "queued";
 }
 // A lot keeps its own columns: its issues « À construire », its reviewed PRs wait on bin/auto-merge, not on him.
 const LOT_STAGE = {framing: ["À construire", "Issues du lot sans PR : un run fini sans PR"],
@@ -1289,7 +1291,7 @@ function relPulse(rel, todo, forYou, asks) {
   const P = rel.scope || {}, G = rel.grill || {}, gate = G.gate || {}, R = rel.review || {}, X = rel.straight || {};
   const hq = grillRun(v) ? 0 : (gate.unanswered || []).length, hp = (gate.pending || []).length, n = reviewBlockers(rel);
   const answered = todo.filter(i => i.who === "director").length, gest = to => todo.filter(i => gestWaits(i, to)).length;
-  const [go, reframe, capture, mockup] = ["governor", "product", "qa", "design"].map(gest);
+  const [go, reframe, capture, mockup] = ["go", "reframe", "capture", "mockup"].map(k => gest(gestTo(k)));
   const mine = [
     !P.agreed && (P.issues || []).length && ["scope", "périmètre à valider"],
     P.agreed && (P.moved || []).length && ["scope", "périmètre changé depuis ta validation"],
@@ -1440,7 +1442,7 @@ function grillConv(v) {
 // judge. Its answers go to the owner (thread grill-topic-<slug>), which then
 // has the feature's durable doc rewritten in an inklyne PR he reviews.
 // Asked from the department's page; shown at #dept/<owner>/grill/topic-<slug>.
-const TOPIC_DEPTS = ["product", "tech"];
+const topicDepts = () => workflows().topic_owners || [];   // state.workflows topic_owners
 const TOPIC_THEMES = [["usage", "Usage"], ["conception", "Conception"], ["implementation", "Implémentation"], ["flou", "Zones floues"]];
 const topicOf = name => (S.topic_grills || []).find(t => t.name === name);
 function topicChip(T) {
@@ -2498,8 +2500,8 @@ function renderDetail(t) {
     if (!i) return "";
     const key = "gest" + i.number, sel = choice[key], pooled = inPool(i, rel);
     const opts = Object.entries(GESTURES).filter(([k]) => k !== "grill" || rel.kind !== "auto").map(([k, G]) => {
-      const w = !!G.to && gestWaits(i, G.to);
-      return `<button class="small ${sel === k ? "sel" : ""}" ${busy[key] || w ? "disabled" : ""} ${w ? `title="Demande envoyée : en attente de ${esc(nameOf(G.to))}"` : ""} onclick="issuePick(${i.number},'${k}')">${k === "grill" && pooled ? "Retirer du grill" : G.l}</button>`; }).join("");
+      const to = gestTo(k), w = !!to && gestWaits(i, to);
+      return `<button class="small ${sel === k ? "sel" : ""}" ${busy[key] || w ? "disabled" : ""} ${w ? `title="Demande envoyée : en attente de ${esc(nameOf(to))}"` : ""} onclick="issuePick(${i.number},'${k}')">${k === "grill" && pooled ? "Retirer du grill" : G.l}</button>`; }).join("");
     return `<div class="detail issued"><div class="t"><a href="${esc(i.url)}" target="_blank">#${i.number}</a> ${esc(i.title)}</div>
       <div class="meta"><span class="chip">${esc(rel.version)}</span><span class="chip">${esc(i.state === "OPEN" ? "ouverte" : "fermée")}</span>${(i.labels || []).map(l => `<span class="chip">${esc(l.name)}</span>`).join("")}${i.who ? whoChip(i.who) : ""}${gestChips(i)}</div>
       <div class="small muted">Aucune PR ne la traite encore.</div>${issueWhy(i)}${itemSessions([i.number])}${ticketDemos(i.number)}
@@ -2565,17 +2567,27 @@ const answered = subj => !!((convCur[subj] ? threadInfo(convCur[subj]) : liveCon
 const answeredMark = subj => answered(subj)
   ? `<span class="answered" title="le modèle a répondu" aria-label="le modèle a répondu">✓</span>` : "";
 function pickConv(subj, id) { convCur[subj] = id; render(); }
-const agentOf = subj => subj.startsWith("dept-") ? subj.slice(5) : subj.startsWith("committee-") ? "committee"
-  : subj.startsWith("grill-topic-") ? (topicOf(subj.slice(6)) || {}).owner || "product"   // a topic grill: its owner leads
-  : /^(scope|grill)-/.test(subj) ? "product" : subj.startsWith("proposal-") ? "ops" : "governor";
+// Who leads which conversation (state.workflows threads: operating/workflows.json, proposal 2026-10-05-d25): the
+// thread whose prefix the subject has, the longest (grill-topic- before grill-).
+const workflows = () => S.workflows || {};
+function threadOf(subj) {
+  const th = workflows().threads || {};
+  const p = Object.keys(th).filter(x => subj.startsWith(x + "-")).sort((a, b) => b.length - a.length)[0] || "";
+  return [p, th[p] || {}];
+}
+// Its lead; « owner »: the department a dept-<id> names, a topic grill's owner (else the first topic owner).
+function agentOf(subj) {
+  const [p, k] = threadOf(subj);
+  if (k.lead !== "owner") return k.lead || "governor";
+  return p === "grill-topic" ? (topicOf(subj.slice(6)) || {}).owner || topicDepts()[0] || "governor" : subj.slice(p.length + 1);
+}
 // Conversations with several voices: the lead (agentOf) answers by default; he
 // picks another voice above the composer or starts with « @<id> ». A cadrage or
 // a grill: Product leads, the others give their view (department.md *Cadrage*,
 // *Grill*); any other department that spoke in the thread joins the list.
-const VOICES = {scope: ["product", "tech", "qa", "marketing"], grill: ["product", "tech", "qa", "design", "security", "marketing"]};
 function voicesOf(subj, msgs) {
-  const base = VOICES[subj.split("-")[0]];
-  if (!base) return [];
+  const base = threadOf(subj)[1].voices || [];
+  if (!base.length) return [];
   const spoke = msgs.flatMap(m => [m.from, m.to]).filter(id => id && id !== "governor" && deptOf(id));
   return [...new Set([...base, ...spoke])];
 }
@@ -3388,7 +3400,7 @@ function renderDeptPage(arg) {
             || `<div class="empty">Aucune session en cours.</div>`}</section>
         ${mailPanel(id)}
         ${id === "governor" ? "" : roadmapPanel(id)}
-        ${TOPIC_DEPTS.includes(id) ? topicGrillsPanel(id) : ""}
+        ${topicDepts().includes(id) ? topicGrillsPanel(id) : ""}
         <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Réglages par défaut</h2>
           <div class="convcfg small" style="background:none;border:0;padding:0">${deptDefaults(id)}</div>
           <div class="small muted" style="margin-top:.4rem">Pour toutes ses conversations, sauf celles réglées à part (🤖 ⚙ dans la conversation)${id === "governor" ? ", et ses tours de drive (haiku quand la semaine est en avance)" : id === "ops" ? `, et sauf les cartes d'Auto-amélioration (${esc((S.models || {}).slow || "slow")} · high, réglables une à une via 🤖 ⚙)` : ""}.</div></section>
