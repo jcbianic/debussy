@@ -3046,11 +3046,36 @@ def archives_view(running: set) -> list[dict]:
 # `gates_checked` the last read that found the pending one still closed. A
 # record archived before (no `gates`) gets merged/packages/published from GitHub
 # at the first pass, never `live` (`gates_backfilled`): a read time would not
-# be when the page changed. An auto lot has no gates.
+# be when the page changed. An auto lot has no gates. Which gates are followed:
+# operating/pipeline.json `gates` (proposal 2026-10-05-d26), read at start, ids
+# of GATES_FR with `merged` first (the record starts with it); a gate not listed
+# is never read nor crossed. A file absent or not of that form: GATES_ALL.
 RELEASE_NOTES_URL = C["RELEASE_NOTES_URL"]
-GATES = ("merged", "packages", "published", "live")
+GATES_ALL = ("merged", "packages", "published", "live")
 GATES_FR = {"merged": "mergée dans main", "packages": "paquets poussés (brouillon de release)",
             "published": "publiée", "live": "en ligne"}
+PIPELINE = HOME / "operating/pipeline.json"
+
+
+def read_pipeline() -> dict:
+    """operating/pipeline.json as a dict, {} when absent or not a JSON object."""
+    try:
+        d = json.loads(PIPELINE.read_text())
+    except (OSError, ValueError):
+        return {}
+    return d if isinstance(d, dict) else {}
+
+
+def pipeline_gates() -> tuple[str, ...]:
+    """The gates the pipeline file lists if they are known ids, each once,
+    `merged` first; else GATES_ALL."""
+    g = read_pipeline().get("gates")
+    ok = (isinstance(g, list) and all(isinstance(k, str) and k in GATES_FR for k in g)
+          and len(set(g)) == len(g) and g[:1] == ["merged"])
+    return tuple(g) if ok else GATES_ALL
+
+
+GATES = pipeline_gates()
 GATES_EVERY = 600   # seconds between two passes while a gate is open
 GATES_LOCK = threading.Lock()
 
@@ -3070,7 +3095,7 @@ def gates_open() -> list[tuple[Path, dict]]:
         if rec.get("kind") == "auto" or not (rec.get("merged_main") or {}).get("merged"):
             continue
         g = rec.get("gates")
-        if g is None or any(not g.get(k) for k in (GATES[:3] if rec.get("gates_backfilled") else GATES)):
+        if g is None or any(not g.get(k) for k in GATES if not (k == "live" and rec.get("gates_backfilled"))):
             out.append((p, rec))
     return out
 
@@ -3089,7 +3114,7 @@ def refresh_gates(recs: list[tuple[Path, dict]]) -> None:
     open): one read of the repo's latest releases, drafts included, and the
     notes page once a release waits for `live` only. A gh error changes nothing;
     a page that can't be read leaves `live` and `gates_checked` as they were.
-    Each gate crossed is a release.gate event; `live` also posts its four times
+    Each gate crossed is a release.gate event; `live` also posts its gates' times
     in the release's conversation, no wake."""
     if not GATES_LOCK.acquire(blocking=False):
         return
@@ -3104,13 +3129,14 @@ def refresh_gates(recs: list[tuple[Path, dict]]) -> None:
             backfill = rec.get("gates") is None
             g, crossed, checked = dict(rec.get("gates") or {"merged": mm["merged"]}), [], True
             r = rels.get(f"v{v}") or {}
-            if r.get("created_at") and not g.get("packages"):
+            if "packages" in GATES and r.get("created_at") and not g.get("packages"):
                 g["packages"] = r["created_at"]
                 crossed.append("packages")
-            if r.get("published_at") and not r.get("draft") and not g.get("published"):
+            if "published" in GATES and r.get("published_at") and not r.get("draft") and not g.get("published"):
                 g["published"] = r["published_at"]
                 crossed.append("published")
-            if g.get("published") and not g.get("live") and not (backfill or rec.get("gates_backfilled")):
+            if ("live" in GATES and (g.get("published") or "published" not in GATES) and not g.get("live")
+                    and not (backfill or rec.get("gates_backfilled"))):
                 if page == "":
                     page = release_notes_page()
                 if page is None:
@@ -3138,7 +3164,7 @@ def refresh_gates(recs: list[tuple[Path, dict]]) -> None:
 
 
 def gates_message(v: str, mm: dict, g: dict) -> None:
-    """The four times of a release now live, a console message in its
+    """The gates' times of a release now live, a console message in its
     conversation (filed straight into outbox/sent/: nothing to send, no wake)."""
     out = subprocess.run([str(HOME / "bin/conversation"), "--current", f"release-{v}"], capture_output=True, text=True)
     th = out.stdout.strip()

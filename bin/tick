@@ -332,6 +332,11 @@ fi
 #     main (runtime/sync/<v>.main, its sha): `straighten scan` turns it into a
 #     sync-<v> session (the branch rebased on main, then its open PRs). Not
 #     while straighten-<v> or sync-<v> runs or a request waits: next tick.
+#     Which steps and in what order: operating/pipeline.json `release_steps`
+#     (proposal 2026-10-05-d26), read once per tick, each id `bin/<id> scan`
+#     or `sync` (sync_releases); an id not among them or a script missing is a
+#     log line, the others still run; an empty list skips 5a'. A file absent or
+#     not of that form: the list written here, today's.
 sync_dir="$RUNTIME/sync"
 sync_releases() {
   local main ref v req roles merged open_ms
@@ -363,16 +368,30 @@ sync_releases() {
   done < <(git -C "$INKLYNE_DIR" for-each-ref --format='%(refname)' refs/remotes/origin/release/)
   return 0
 }
+release_steps_default=(grill release-review sync straighten release-watch postmortem)
+read_release_steps() { # → release_steps: the file's list, or the default
+  local -a got=()
+  # A "v1" line first, then the ids: an empty list stays told apart from a
+  # file jq couldn't read (absent, not JSON, several documents, another form).
+  mapfile -t got < <(jq -rs 'if length == 1 and (.[0] | type) == "object"
+      and (.[0].release_steps | type) == "array" and all(.[0].release_steps[]; type == "string")
+    then "v1", .[0].release_steps[] else empty end' "$GUILDERY_HOME/operating/pipeline.json" 2>/dev/null || true)
+  if [ "${got[0]:-}" = v1 ]; then release_steps=("${got[@]:1}"); else release_steps=("${release_steps_default[@]}"); fi
+}
 if [ -n "$no_build" ]; then log "build off: release-step scans skipped (operating/NO_BUILD)"
 else
-  "$here/grill" scan >>"$LOGS/tick.log" 2>&1 || log "grill scan failed rc=$?"
-  "$here/release-review" scan >>"$LOGS/tick.log" 2>&1 || log "release-review scan failed rc=$?"
-  ( sync_releases ) || log "sync step failed rc=$?"
-  "$here/straighten" scan >>"$LOGS/tick.log" 2>&1 || log "straighten scan failed rc=$?"
-  if module_on release-watch; then
-    "$here/release-watch" scan >>"$LOGS/tick.log" 2>&1 || log "release-watch scan failed rc=$?"
-  else log "no release-watch: module off (MODULES_OFF)"; fi
-  "$here/postmortem" scan >>"$LOGS/tick.log" 2>&1 || log "postmortem scan failed rc=$?"
+  read_release_steps
+  [ ${#release_steps[@]} -gt 0 ] || log "no release steps (operating/pipeline.json)"
+  for id in "${release_steps[@]}"; do
+    case $id in
+      sync) ( sync_releases ) || log "sync step failed rc=$?" ;;
+      grill|release-review|straighten|release-watch|postmortem)
+        if [ ! -x "$here/$id" ]; then log "release step $id: no script bin/$id, skipped (operating/pipeline.json)"
+        elif [ "$id" = release-watch ] && ! module_on release-watch; then log "no release-watch: module off (MODULES_OFF)"
+        else "$here/$id" scan >>"$LOGS/tick.log" 2>&1 || log "$id scan failed rc=$?"; fi ;;
+      *) log "unknown release step '$id', skipped (operating/pipeline.json)" ;;
+    esac
+  done
 fi
 
 # 5b. Live stacks (bin/stack): redeploy the ones whose release branch moved, in
