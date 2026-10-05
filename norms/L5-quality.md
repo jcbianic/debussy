@@ -263,8 +263,9 @@ Decided in the grill of 1.3.13, question q27, answer B (Product's mail,
    for); the Director runs it himself and pastes the result back into the
    conversation. The agent works from what he pastes, never from a session of
    its own.
-3. **Technical guard already in place.** `IdentityAgent none` on the bastion
-   hosts of `~/.ssh/config` (done by the governor, 2026-10-05), so an agent's
-   ssh finds no agent to sign with; and, on the Director's side, the key is out
-   of the GNOME keyring auto-unlock, so it is not available to a session he
-   did not open. The rule stands on its own: the guard does not replace it.
+3. **Technical guard.** `IdentityAgent none` on the bastion hosts of
+   `~/.ssh/config` (done by the governor, 2026-10-05), so an agent's ssh finds
+   no agent to sign with (the key itself is passphrase-protected); and, on the
+   Director's side (his to do), the key out of the GNOME keyring auto-unlock,
+   so it is not available to a session he did not open. The rule stands on its
+   own: the guard does not replace it.
