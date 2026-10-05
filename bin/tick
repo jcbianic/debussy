@@ -104,8 +104,11 @@ nohup "$here/observe" "${obs[@]}" >/dev/null 2>>"$LOGS/observe.log" 9>&- &   # 9
 #     requests that wait with none running (it exits once the queue is empty;
 #     the flock on runtime/verify/slot.lock makes a second start a no-op), and
 #     the Director's make ci runs read back from inklyne's ledgers for the Labo.
-nohup "$here/verify" worker >/dev/null 2>>"$LOGS/verify.log" 9>&- &
-"$here/verify" import-full 2>>"$LOGS/verify.log" 9>&- || log "verify import-full failed (see verify.log)"
+#     Module `verify` (guildery.conf MODULES_OFF).
+if module_on verify; then
+  nohup "$here/verify" worker >/dev/null 2>>"$LOGS/verify.log" 9>&- &
+  "$here/verify" import-full 2>>"$LOGS/verify.log" 9>&- || log "verify import-full failed (see verify.log)"
+else log "no verify: module off (MODULES_OFF)"; fi
 
 # 2. Route every Director message to its agent's box, bridge/inbox/to-<id>/
 #    (`to:` of departments/roster.json, the governor by default, or a steering
@@ -143,7 +146,9 @@ done
 #     oldest first by mtime (file names are written by models). Each reply is
 #     stamped first: its conversation (an ops post without one joins the
 #     governor's current chat) and the model of the session that wrote it, so
-#     the console and the Discord footer show who answered.
+#     the console and the Discord footer show who answered. Module `discord`
+#     off (guildery.conf MODULES_OFF): the DISCORD_OFF path, the file untouched.
+module_on discord || log "no discord: module off (MODULES_OFF)"
 find "$OUTBOX" -maxdepth 1 -type f -name '*.md' -printf '%T@ %p\n' | sort -n | cut -d' ' -f2- |
 while read -r f; do
   th=$(fm "$f" thread)
@@ -163,7 +168,7 @@ while read -r f; do
   # off, it still goes to the Director's devices (bin/push; bin/notify does it
   # when Discord is on).
   if grep -qm1 '^channel:[[:space:]]*console' "$f"; then mv "$f" "$OUTBOX/sent/" && log "filed $(basename "$f") (console thread)"; continue; fi
-  if [ -f "$DISCORD_OFF_FILE" ]; then "$here/push" < "$f" || true; mv "$f" "$OUTBOX/sent/" && log "filed $(basename "$f") (discord off)"; continue; fi
+  if [ -f "$DISCORD_OFF_FILE" ] || ! module_on discord; then "$here/push" < "$f" || true; mv "$f" "$OUTBOX/sent/" && log "filed $(basename "$f") (discord off)"; continue; fi
   "$here/notify" < "$f" && mv "$f" "$OUTBOX/sent/" && log "sent $(basename "$f")"
 done
 
@@ -364,13 +369,18 @@ else
   "$here/release-review" scan >>"$LOGS/tick.log" 2>&1 || log "release-review scan failed rc=$?"
   ( sync_releases ) || log "sync step failed rc=$?"
   "$here/straighten" scan >>"$LOGS/tick.log" 2>&1 || log "straighten scan failed rc=$?"
-  "$here/release-watch" scan >>"$LOGS/tick.log" 2>&1 || log "release-watch scan failed rc=$?"
+  if module_on release-watch; then
+    "$here/release-watch" scan >>"$LOGS/tick.log" 2>&1 || log "release-watch scan failed rc=$?"
+  else log "no release-watch: module off (MODULES_OFF)"; fi
   "$here/postmortem" scan >>"$LOGS/tick.log" 2>&1 || log "postmortem scan failed rc=$?"
 fi
 
 # 5b. Live stacks (bin/stack): redeploy the ones whose release branch moved, in
-#     the background; drop the ones merged to main. Bash only.
-"$here/stack" refresh 2>>"$LOGS/tick.log" || log "stack refresh failed rc=$?"
+#     the background; drop the ones merged to main. Bash only. Module `stacks`
+#     (guildery.conf MODULES_OFF).
+if module_on stacks; then
+  "$here/stack" refresh 2>>"$LOGS/tick.log" || log "stack refresh failed rc=$?"
+else log "no stacks: module off (MODULES_OFF)"; fi
 
 # 5c. Drive (Director 2026-09-27): the governor's job is to move releases, not
 #     only to answer. Two self-generated wakes, as governor mail:
