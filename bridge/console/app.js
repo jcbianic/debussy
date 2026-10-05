@@ -2619,6 +2619,7 @@ function convPanel(subj, o = {}) {
         : `<b>Nouvelle conversation</b> <span class="muted">· ${esc(nameOf(agent))} repart de zéro</span>`}</span>
       <span class="chips">${committee ? "" : `<button class="chip" style="border:0" title="Modèle et effort de la prochaine réponse : cliquer pour changer" onclick="opened['cfg-${esc(id)}']=!opened['cfg-${esc(id)}'];render()">🤖 ${esc(model)}${effort ? " · " + esc(effort) : ""} ⚙</button>`}
         <button class="chip" style="border:0" title="Voix de « écouter » : cliquer pour entendre les trois et choisir" onclick="opened.tts=!opened.tts;render()">🔊 ${esc(ttsName(ttsVoice()))}</button>
+        ${MIC && !committee ? vmBtn(subj, id) : ""}
         ${pct != null ? `<span class="chip ${warn ? "warn" : ""}" title="${Math.round((t.context_tokens || 0) / 1000)}k / ${Math.round((t.context_window || 0) / 1000)}k tokens relus à chaque réponse">contexte ${pct} %</span>` : ""}
         ${t && t.cost ? `<span class="chip" title="${t.turns} tour${t.turns > 1 ? "s" : ""}">${usd(t.cost)}</span>` : ""}
         ${t && t.summary ? `<button class="chip acc" style="border:0" onclick="openSummary('${esc(t.summary)}')">📄 résumé</button>` : ""}
@@ -2731,24 +2732,25 @@ document.addEventListener("click", e => {
 });
 function micError(msg) { ux({k: "error", tab: uxTab(tab), path: "/api/transcribe", msg}); toast("Dictée : " + msg); }
 const draftEl = k => document.querySelector(`textarea[data-draft="${CSS.escape(k)}"]`);
-async function dictate(k) {
+async function dictate(k, vmStream) {   // vmStream: the voice mode's microphone (proposal 2026-10-05-d18), open before and after
   if (dict) { if (dict.k === k && !dict.busy && dict.rec && dict.rec.state === "recording") dict.rec.stop(); return; }
-  let stream;
+  let stream = vmStream;
   const d = dict = {k, busy: false, live: true, done: [], from: 0, tmp: "", pass: null};   // no second recording while the permission prompt is open
-  try { stream = await navigator.mediaDevices.getUserMedia({audio: true}); }
+  if (!stream) try { stream = await navigator.mediaDevices.getUserMedia({audio: true}); }
   catch (e) { dict = null; render(); micError(e.name === "NotAllowedError" ? "micro refusé par le navigateur" : "pas de micro (" + e.name + ")"); return; }
   const type = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "";
   const rec = new MediaRecorder(stream, type ? {mimeType: type} : {}), parts = [];
   const btype = () => (rec.mimeType || "audio/webm").split(";")[0];
   const timer = setTimeout(() => rec.state === "recording" && rec.stop(), MIC_MAX_MS);
   const tick = setInterval(() => {
-    if (d.live && !d.pass && parts.length && rec.state === "recording") d.pass = dictPass(d, new Blob(parts, {type: btype()})).finally(() => { d.pass = null; });
+    if (d.live && !d.pass && !d.wait && parts.length && rec.state === "recording") d.pass = dictPass(d, new Blob(parts, {type: btype()})).finally(() => { d.pass = null; });
   }, MIC_LIVE_MS);
   const v = drafts[k] ?? "", el = draftEl(k);
   d.rec = rec; d.base = v; d.at = el && el.value === v ? [el.selectionStart, el.selectionEnd] : [v.length, v.length];
   rec.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
   rec.onstop = async () => {
-    clearTimeout(timer); clearInterval(tick); stream.getTracks().forEach(t => t.stop());
+    clearTimeout(timer); clearInterval(tick); if (!vmStream) stream.getTracks().forEach(t => t.stop());
+    if (d.drop) { dict = null; render(); return; }   // the voice mode's noise, never his voice: nothing sent
     d.busy = true; render();
     await d.pass;   // one transcription at a time: the final one would be refused (429)
     try {
@@ -2759,9 +2761,10 @@ async function dictate(k) {
       const j = await r.json().catch(() => ({}));
       if (r.status === 403 && j.remote) { location.reload(); return; }
       if (!r.ok) throw new Error(j.error || r.statusText);
-      if (d.live) dictFinal(d, j.text || ""); else dictInsert(k, j.text || "");
+      d.text = j.text || "";
+      if (d.live) dictFinal(d, d.text); else dictInsert(k, d.text);
     } catch (e) { micError(e.message + (d.live && (d.done.length || d.tmp) ? " (le texte en direct reste dans le brouillon)" : "")); }
-    finally { dict = null; render(); }
+    finally { dict = null; render(); if (d.end) d.end(d); }
   };
   rec.start(1000);   // a piece every second: the recording so far can be sent while it goes on
   render();
@@ -2851,7 +2854,8 @@ for (const ev of ["pointerdown", "keydown"]) document.addEventListener(ev, () =>
 function stopSpeech() {
   const sp = speech; speech = null;
   if (!sp) return;
-  sp.ctl.abort(); sp.ctx.close().catch(() => {});
+  sp.ctl.abort();
+  if (sp.out) sp.out.disconnect(); else sp.ctx.close().catch(() => {});   // the voice mode's context outlives the reading: only its output is cut
   if (sp.session) try { navigator.audioSession.type = sp.session; } catch (e) { /* stays « playback » */ }   // back to the page's own type: dictation records
   render(); speechPill();
 }
@@ -2871,7 +2875,7 @@ function speechWhat(req) {   // department, conversation, the message's first wo
   return [!ag || ag === "governor" ? "Gouverneur" : nameOf(ag), t && t.title, words && `« ${words}… »`].filter(Boolean).join(" · ");
 }
 const cat = (a, b) => { const c = new Uint8Array(a.length + b.length); c.set(a); c.set(b, a.length); return c; };
-async function listen(req) {
+async function listen(req, modeCtx) {   // modeCtx: the voice mode's AudioContext (proposal 2026-10-05-d18), unlocked by its click
   const key = speechKey(req), again = speech && speech.key === key;
   stopSpeech();
   if (again) return;
@@ -2882,9 +2886,10 @@ async function listen(req) {
   try { if (navigator.audioSession && navigator.audioSession.type !== "playback") { session = navigator.audioSession.type; navigator.audioSession.type = "playback"; } } catch (e) { session = null; }
   // Proposal 2026-10-04-d11: the context at the voice's own rate, so nothing is resampled slice by slice; the device's rate if the browser refuses.
   const vr = (TTS.find(x => x[0] === (req.sample ? req.voice : ttsVoice())) || [])[2];
-  let ctx;
-  try { ctx = vr ? new AC({sampleRate: vr}) : new AC(); } catch (e) { ctx = new AC(); }
-  const sp = speech = {key, ctl: new AbortController(), ctx, playing: false, session, what: speechWhat(req)};   // made in the click: allowed to sound
+  let ctx, out = null;
+  if (modeCtx) { ctx = modeCtx; out = ctx.createGain(); out.connect(ctx.destination); }
+  else try { ctx = vr ? new AC({sampleRate: vr}) : new AC(); } catch (e) { ctx = new AC(); }
+  const sp = speech = {key, ctl: new AbortController(), ctx, out, playing: false, session, what: speechWhat(req)};   // made in the click: allowed to sound
   ctx.resume().catch(() => {});
   // WebKit unlocks a context with a sound started in the click: one silent sample, before the fetch.
   try { const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, ctx.sampleRate); s.connect(ctx.destination); s.start(0); } catch (e) { /* plays as before */ }
@@ -2913,7 +2918,7 @@ async function listen(req) {
       for (const p of parts) { ch.set(p, k); k += p.length; }
       parts = []; len = 0;
       const src = ctx.createBufferSource();
-      src.buffer = buf; src.connect(ctx.destination);
+      src.buffer = buf; src.connect(out || ctx.destination);
       if (!t0 || t0 + off / rate < ctx.currentTime + 0.05) { t0 = Math.ceil((ctx.currentTime + 0.05) * ctx.sampleRate) / ctx.sampleRate; off = 0; }   // first slice, or the stream fell behind
       src.start(t0 + off / rate); off += buf.length; last = src;
       if (++n.chunks === 1 && ctx.state !== "running") silent("contexte audio non démarré");
@@ -2947,6 +2952,141 @@ async function listen(req) {
     }
   } finally { if (speech === sp) stopSpeech(); }
 }
+// Voice conversation mode (proposal 2026-10-05-d18, a trial): « 🗣 conversation » in a conversation's header opens,
+// on the Director's click only, the microphone (echo cancellation, noise suppression) and one AudioContext kept while
+// the mode lasts; a second click, leaving the conversation or the page going to the background ends it; never kept
+// from one visit to the next. A local meter (AnalyserNode, RMS above the room's noise for VM_VOICE_MS) says he
+// speaks: a live dictation of the draft starts on the mode's stream (dictate), its partial passes only once his voice
+// is confirmed, a noise dropped unsent. After VM_SILENCE_MS of silence, counted down on the button, the final pass
+// then sendConv; a key or a click in the draft during the countdown cancels the send (the draft stays, the mode
+// pauses until it is sent or emptied). During a reading nothing is recorded (Whisper would transcribe the Guildery's
+// voice): only the level, at a threshold VM_BARGE times higher; his voice stops the reading and starts his turn. A
+// message not his arriving in the open conversation after the activation is read on the mode's context, after his
+// turn if he is speaking. At the end one ux event of counts and duration, never a word; the audio stays in memory.
+const VM_VOICE_MS = 250, VM_SILENCE_MS = 2500, VM_SHOW_MS = 400, VM_MIN_RMS = 0.012, VM_BARGE = 3, VM_TYPED_MS = 1500;
+let vm = null;   // {subj, id, k, ctx, stream, an, buf, timer, since, t, floor, voice, quiet, hold, typed, seen, queue, n, label}: the mode on
+function vmBtn(subj, id) {
+  const v = vm && vm.id === id ? vm : null;
+  const [cls, label, title] = v ? vmState(v) : ["", "🗣 conversation", "Conversation vocale (essai) : micro ouvert, envoi après un silence, réponses lues"];
+  return `<button class="chip vm ${v ? "on " + cls : ""}" style="border:0" data-vm="${esc(id)}" title="${esc(title)}" onclick="vmToggle(${esc(JSON.stringify(subj))})">${esc(label)}</button>`;
+}
+function vmState(v) {   // [class, label, title] of the mode's button
+  const d = dict && dict.vm === v ? dict : null, stop = " · cliquer pour arrêter le mode";
+  if (!v.an) return ["", "🗣 ouverture du micro…", "Autorise le micro" + stop];
+  if (v.hold) return ["hold", "🗣 en pause", "Envoi annulé : le brouillon attend ton envoi, l'écoute reprend ensuite" + stop];
+  if (d && d.busy) return ["talk", "🗣 transcription…", "Passe finale" + stop];
+  if (d && !d.wait && v.quiet >= VM_SHOW_MS) return ["count", `🗣 envoi dans ${Math.ceil((VM_SILENCE_MS - v.quiet) / 1000)} s`, "Silence : envoi automatique ; une touche ou un clic dans le brouillon l'annule"];
+  if (d && !d.wait) return ["talk", "🗣 je t'écoute…", "Ton tour : le texte arrive dans le brouillon" + stop];
+  if (speech) return ["read", "🗣 lecture · parle pour couper", "Ta voix arrête la lecture et commence ton tour" + stop];
+  return ["listen", "🗣 à l'écoute", "Parle : le texte part après 2,5 s de silence, les réponses sont lues" + stop];
+}
+function vmPaint() {   // the button between two renders (countdown, speaking, reading)
+  const v = vm;
+  if (!v) return;
+  const [cls, label, title] = vmState(v);
+  if (cls + label === v.label) return;
+  v.label = cls + label;
+  document.querySelectorAll(`button[data-vm="${CSS.escape(v.id)}"]`).forEach(b => { b.className = "chip vm on " + cls; b.textContent = label; b.title = title; });
+}
+async function vmToggle(subj) {
+  if (vm) { const same = vm.subj === subj; vmStop(); if (same) return; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) { toast("Conversation vocale : ce navigateur ne joue pas l'audio (Web Audio)."); return; }
+  const id = curConv(subj), vr = (TTS.find(x => x[0] === ttsVoice()) || [])[2];
+  let ctx;
+  try { ctx = vr ? new AC({sampleRate: vr}) : new AC(); } catch (e) { ctx = new AC(); }   // made in the click: the readings may sound later
+  ctx.resume().catch(() => {});
+  const v = vm = {subj, id, k: "th-" + id, ctx, stream: null, an: null, since: Date.now(), t: performance.now(), floor: VM_MIN_RMS / 3,
+    voice: 0, quiet: 0, hold: false, typed: 0, seen: new Set(threadMsgs(id).map(m => m.file)), queue: [], n: {sent: 0, cancelled: 0, interrupts: 0, autoread: 0}, label: ""};
+  render();
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}});
+    if (vm !== v) { stream.getTracks().forEach(t => t.stop()); return; }   // stopped during the permission prompt
+    v.stream = stream;
+    let src;
+    try { src = ctx.createMediaStreamSource(stream); }
+    catch (e) { ctx.close().catch(() => {}); v.ctx = ctx = new AC(); ctx.resume().catch(() => {}); src = ctx.createMediaStreamSource(stream); }   // a browser that will not resample the microphone: the device's rate
+    v.an = ctx.createAnalyser(); v.an.fftSize = 1024; v.buf = new Float32Array(v.an.fftSize);
+    src.connect(v.an);   // to the meter only, never to the speakers
+    v.timer = setInterval(vmLoop, 50);
+  } catch (e) {
+    if (vm === v) vmStop(true);
+    const msg = e.name === "NotAllowedError" ? "micro refusé par le navigateur" : "pas de micro (" + e.name + ")";
+    ux({k: "error", tab: uxTab(tab), path: "voice-mode", msg}); toast("Conversation vocale : " + msg);
+  }
+  render();
+}
+function vmStop(failed) {
+  const v = vm;
+  if (!v) return;
+  vm = null; clearInterval(v.timer);
+  const d = dict && dict.vm === v ? dict : null;
+  if (d && d.rec && d.rec.state === "recording") { if (d.wait) d.drop = true; d.rec.stop(); }   // his turn so far: in the draft, not sent
+  if (speech && speech.ctx === v.ctx) stopSpeech();
+  if (v.stream) v.stream.getTracks().forEach(t => t.stop());
+  v.ctx.close().catch(() => {});
+  if (!failed) ux({k: "voice-mode", tab: uxTab(tab), ...v.n, s: Math.round((Date.now() - v.since) / 1000)});
+  render();
+}
+function vmTurn(v, sure) {   // his turn: a live dictation on the mode's stream; sure: his voice already heard (an interruption)
+  dictate(v.k, v.stream);   // with a stream given, dict is set before it returns
+  const d = dict;
+  d.vm = v; d.wait = !sure; d.end = vmEnd; v.quiet = 0;
+}
+function vmEnd(d) {   // after the final pass
+  const v = d.vm;
+  if (vm !== v || d.cancel) return;
+  if ((d.text || "").trim() && (drafts[v.k] || "").trim()) { v.n.sent++; sendConv(v.subj); }
+}
+function vmLoop() {
+  const v = vm;
+  if (!v || !v.an) return;
+  v.an.getFloatTimeDomainData(v.buf);
+  let e = 0;
+  for (const x of v.buf) e += x * x;
+  const rms = Math.sqrt(e / v.buf.length), now = performance.now(), dt = Math.min(now - v.t, 200);
+  v.t = now;
+  const d = dict && dict.vm === v ? dict : null, rec = d && !d.busy && d.rec && d.rec.state === "recording" ? d.rec : null;
+  const loud = rms > Math.max(VM_MIN_RMS, v.floor * 3) * (speech ? VM_BARGE : 1);
+  if (!loud && !speech && !dict) v.floor += (rms - v.floor) * 0.05;   // the room's noise, learnt in silence only
+  v.voice = loud ? Math.min(v.voice + dt, 1000) : Math.max(v.voice - dt, 0);
+  if (rec) {
+    if (d.wait) {   // started at the first loud frame, so his first word is kept: his voice, or a noise dropped unsent
+      if (v.voice >= VM_VOICE_MS) d.wait = false;
+      else if (!v.voice) { d.drop = true; rec.stop(); }
+    } else if (loud) v.quiet = 0;
+    else if ((v.quiet += dt) >= VM_SILENCE_MS) rec.stop();   // the final pass, then the send (vmEnd)
+  } else if (speech) {
+    if (v.voice >= VM_VOICE_MS) {
+      v.n.interrupts++; stopSpeech();
+      if (!v.hold && !dict && !busy[v.k]) vmTurn(v, true);
+    }
+  } else if (!dict) {
+    if (v.hold && !(drafts[v.k] || "").trim()) v.hold = false;   // the draft he kept was sent or emptied: listening again
+    if (v.queue.length && !v.voice) { v.n.autoread++; listen(v.queue.shift(), v.ctx); }
+    else if (loud && !v.hold && !busy[v.k] && Date.now() - v.typed > VM_TYPED_MS) vmTurn(v, false);
+  }
+  vmPaint();
+}
+function vmWatch() {   // after each render: the conversation still shown, its new messages queued for reading
+  const v = vm;
+  if (!v) return;
+  if (!document.querySelector(`.chat[data-conv="${CSS.escape(v.id)}"]`)) { setTimeout(() => vm === v && vmStop()); return; }
+  for (const m of threadMsgs(v.id)) {
+    if (v.seen.has(m.file)) continue;
+    v.seen.add(m.file);
+    if (m.who !== "director" && m.body && Date.parse(m.at) > v.since - 60000) v.queue.push({thread: v.id, message: m.file});
+  }
+}
+for (const ev of ["keydown", "pointerdown"]) document.addEventListener(ev, e => {
+  const v = vm;
+  if (!v) return;
+  if (ev === "keydown") v.typed = Date.now();   // his keyboard is not his voice
+  const d = dict && dict.vm === v ? dict : null, t = e.target.closest && e.target.closest("textarea[data-draft]");
+  if (!d || d.wait || d.cancel || !d.rec || d.rec.state !== "recording" || v.quiet < VM_SHOW_MS || !t || t.dataset.draft !== v.k) return;
+  d.cancel = true; v.hold = true; v.n.cancelled++; d.rec.stop();   // the countdown cancelled: the final pass, no send
+}, true);
+document.addEventListener("visibilitychange", () => { if (document.hidden && vm) vmStop(); });
 // A department's default model and effort (bin/console /api/department).
 function deptDefaults(did) {
   const dd = (S.dept_defaults || {})[did] || {}, models = S.models || {};
@@ -3436,6 +3576,7 @@ function render() {
   impClampFit();
   railWatch();
   if (bandAt !== tab) { bandAt = tab; stripKeep(document.querySelector("main nav.compact")); }   // a new view only: he may scroll it
+  vmWatch();
 }
 let bandAt = "", phoneConv = "";   // phoneConv: the conversation the Conversation tab showed on a phone at the last render, "" elsewhere
 

@@ -589,6 +589,13 @@ html.speaking{--pillh:calc(56px + env(safe-area-inset-bottom, 0px))}
 html.speaking body{padding-bottom:var(--pillh)}html.speaking .composer{bottom:var(--pillh)}
 html.speaking .drawer{bottom:calc(12px + var(--pillh))}html.speaking .toasts{bottom:calc(16px + var(--pillh))}
 @media (max-width:600px){html.speaking .drawer .db{padding-bottom:var(--pillh)}}
+/* Voice conversation mode (proposal 2026-10-05-d18): the header's « 🗣 conversation », its state while on:
+   listening, his turn, the countdown to the send, a reading his voice can cut, paused on a kept draft */
+.chip.vm{cursor:pointer}.chip.vm.listen{background:var(--ok-soft);color:var(--ok)}
+.chip.vm.talk{background:var(--bad);color:var(--on-bad)}.chip.vm.talk::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;animation:pulse 1.6s ease-in-out infinite}
+.chip.vm.count{background:var(--warn-soft);color:var(--warn);font-weight:650}
+.chip.vm.read{background:var(--accent-soft);color:var(--accent)}.chip.vm.hold{background:var(--chip);color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.chip.vm.talk::before{animation:none}}
 @media (prefers-reduced-motion:reduce){.dot.live,.card.mine::before,button.pop{animation:none}*{transition:none!important}
   .card.mine::before{background:var(--accent);opacity:.5}}
 @media (max-width:1000px){
