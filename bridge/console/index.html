@@ -897,7 +897,7 @@ function counts() {
   const rels = S.releases || [];
   let ready = 0;
   rels.forEach(r => { if (isLot(r)) ready += lotForYou(r);   // a lot's PRs are bin/auto-merge's, its merge is his
-    else r.prs.forEach(p => { if (prStage(p)[0] === "ready" && !S.verdicts[p.number]) ready++; }); });
+    else r.prs.forEach(p => { if (prStage(p)[0] === "ready" && !liveVerdict(p)) ready++; }); });
   const asks = (S.asks.open || []).filter(a => !a.reply).length;
   const self = (S.improvements || []).filter(i => i.who === "director").length;   // waiting on him: a Go, a commit
   const chat = (S.threads || []).filter(m => m.who === "guildery" && subjectOf(m.thread) === "dept-governor" && t(m.at) > t(lastSeenChat())).length;
@@ -1369,16 +1369,25 @@ function go(k) { tab = k; location.hash = k; if (k === "chat") markChatSeen(); r
 
 // ------------------------------------------------------------- releases
 
-function verdictBox(pr, rel) {
+// His verdict on a PR, unless it is « changes » or « question » and the PR has
+// commits after it (proposal 2026-10-05-d8): then it is spent, and the card asks
+// for a verdict again. « approve » and « hold » stand until he changes them.
+function liveVerdict(pr) {
   const v = S.verdicts[pr.number];
+  if (v && (v.verdict === "changes" || v.verdict === "question") && pr.last_commit && t(pr.last_commit) > t(v.at)) return null;
+  return v;
+}
+function verdictBox(pr, rel) {
+  const v = liveVerdict(pr), past = v ? null : S.verdicts[pr.number];
   const key = "pr" + pr.number, sel = choice[key];
   const labels = {approve: "Bon pour la release", changes: "Changements…", question: "Question…", hold: "En attente"};
   if (v && !sel) {
     return `<div class="sent ${v.handled ? "muted" : ""}">→ ${esc(labels[v.verdict] || v.verdict).replace("…", "")} · ${dayhm(v.at)} ${v.handled ? "(transmis au gouverneur)" : "(en attente du gouverneur)"}
       <button class="small" onclick="choice['${key}']='approve';render()">changer</button></div>`;
   }
+  const was = past ? `<div class="small muted">Ton verdict « ${esc(labels[past.verdict] || past.verdict).replace("…", "")} » du ${dayhm(past.at)} — la PR a bougé depuis (${dayhm(pr.last_commit)})</div>` : "";
   const btn = (k) => `<button class="small v-${k} ${sel === k ? "sel" : ""}" onclick="choice['${key}']=${sel === k ? "null" : `'${k}'`};render()">${labels[k]}</button>`;
-  return `<div class="acts verdicts">${["approve", "changes", "question", "hold"].map(btn).join("")}</div>
+  return `${was}<div class="acts verdicts">${["approve", "changes", "question", "hold"].map(btn).join("")}</div>
     ${sel ? `<div class="form">
       <textarea data-draft="${key}" placeholder="${sel === "approve" || sel === "hold" ? "Note (facultative)" : "Ta note (requise)"}"></textarea>
       <div><button class="primary small" ${busy[key] ? "disabled" : ""} onclick="sendVerdict(${pr.number},'${esc(rel.version)}')">Envoyer</button>
@@ -1472,7 +1481,7 @@ function prCard(pr, rel) {
               pending: `<span class="chip warn">CI en cours</span>`, ok: `<span class="chip ok">CI ok</span>`}[pr.ci] || "";
   const k = "pr-d-" + pr.number;
   const issues = (pr.issues || []).map(n => `<a href="https://github.com/${S.repo}/issues/${n}" target="_blank">#${n}</a>`).join(" ");
-  const lot = isLot(rel), mine = !lot && st === "ready" && !S.verdicts[pr.number];   // waiting on his verdict (a lot's: on bin/auto-merge)
+  const lot = isLot(rel), mine = !lot && st === "ready" && !liveVerdict(pr);   // waiting on his verdict (a lot's: on bin/auto-merge)
   const idle = st === "building" && !sessionsFor(prKeys(pr), pr).length;
   return `<div class="card clickable ${mine ? "mine" : ""} ${idle ? "waiting" : ""}" ${cardClick({id: "pr-" + pr.number, to: "governor", title: "PR #" + pr.number})}>
     <div class="t"><a href="${esc(pr.url)}" target="_blank">#${pr.number}</a> ${esc(pr.title)} ${talk("pr-" + pr.number, "governor", "PR #" + pr.number)}</div>
@@ -1480,12 +1489,12 @@ function prCard(pr, rel) {
       ${pr.stacked_on ? `<a class="chip warn" href="https://github.com/${S.repo}/pull/${pr.stacked_on}" target="_blank" title="sa base est la branche de #${pr.stacked_on} : à merger après elle, puis à recibler sur ${esc(rel.branch)}">empilée sur #${pr.stacked_on}</a>` : ""}
       ${issues ? `<span class="small muted">${issues}</span>` : ""}${demoChip(pr.number)}${mine ? whoChip("director") : ""}${idle ? WAIT_CHIP : ""}</div>
     <div class="why">${idle ? waitWhy([pr.number, ...(pr.issues || [])]) : esc(why)}</div>${liveRuns(prKeys(pr), pr)}
-    ${st === "ready" && !lot || S.verdicts[pr.number] || choice["pr" + pr.number] ? verdictBox(pr, rel) : ""}
+    ${st === "ready" && !lot || liveVerdict(pr) || choice["pr" + pr.number] ? verdictBox(pr, rel) : ""}
     ${st !== "merged" ? `<details data-open="${k}" ${opened[k] ? "open" : ""}><summary>détails${st !== "ready" ? " · verdict" : ""}</summary>
       ${pr.tldr ? `<div class="small" style="margin-top:.3rem"><b>TL;DR</b> ${esc(pr.tldr)}</div>` : `<div class="small muted">Pas de TL;DR.</div>`}
       ${pr.size ? `<div class="small muted" style="margin-top:.2rem">${esc(pr.size)}</div>` : ""}
       ${pr.review ? `<div class="small" style="margin-top:.2rem"><a href="${esc(pr.review.url)}" target="_blank">Revue Guildery</a> · ${esc(pr.review.verdict)}</div>` : ""}
-      ${(st !== "ready" || lot) && !S.verdicts[pr.number] && !choice["pr" + pr.number] ? verdictBox(pr, rel) : ""}
+      ${(st !== "ready" || lot) && !liveVerdict(pr) && !choice["pr" + pr.number] ? verdictBox(pr, rel) : ""}
     </details>` : ""}
   </div>`;
 }
@@ -1635,7 +1644,7 @@ function renderReleases(arg) {
     const ship = rel.to_main ? `<a class="chip acc" href="${esc(rel.to_main.url)}" target="_blank">PR vers main #${rel.to_main.number}</a>`
       : shipped && !lot ? `<span class="chip ok">complète : à toi de merger ${esc(rel.branch)} → main</span>` : "";
     const shut = collapsed[rel.branch] ?? false;
-    const forYou = lot ? lotForYou(rel) : cols.ready.filter(p => !S.verdicts[p.number]).length;
+    const forYou = lot ? lotForYou(rel) : cols.ready.filter(p => !liveVerdict(p)).length;
     const badges = (forYou ? `<span class="chip acc">${forYou} pour toi</span>` : "") + (asks.length ? `<span class="chip warn">${asks.length} décision${asks.length > 1 ? "s" : ""}</span>` : "");
     rail.push([rel.version, (lot ? `<span class="chip vio">auto</span>` : "") + badges, relLabel(rel)]);
     const on = stepsOf(rel).some(([k]) => k === relTab[rel.version]) ? relTab[rel.version] : "build";

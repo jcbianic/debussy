@@ -1,6 +1,6 @@
 // Usine (factory) tab: what runs, what waits, and why nothing else moves.
 // Loaded before the page script; uses its globals (S, esc, md, dur, ago, hm,
-// dayhm, usd, opened, drafts, busy, send, prStage, sessionsFor, sessionsOn, prKeys, hostOf, itemNum, findPR, findIssue,
+// dayhm, usd, opened, drafts, busy, send, prStage, liveVerdict, sessionsFor, sessionsOn, prKeys, hostOf, itemNum, findPR, findIssue,
 // deptOf, emblem, subjectOf, REL_STEPS, reviewBlockers, reviewRun, straightRun, isLot, relLabel, openThread, render, subNav)
 // at call time only.
 "use strict";
@@ -28,7 +28,7 @@ function prBlock(pr, lot = false) {
   if (runs.length) return {who: "guildery", why};
   const mail = ((S.factory || {}).queues || {}).governor || [];
   if (mail.some(m => m.name.includes(`pr${pr.number}-`))) return {who: "governor", why: "ton retour GitHub attend le gouverneur (dans sa boîte)"};
-  const v = S.verdicts[pr.number];
+  const v = liveVerdict(pr);   // a « changes » / « question » the PR has moved past no longer waits on the governor
   if (v && !v.handled) return {who: "governor", why: `ton verdict « ${v.verdict} » attend le gouverneur`};
   if (pr.mergeable === "CONFLICTING") return {who: "governor", why: "conflits avec la branche release : rebase à lancer"};
   if (pr.ci === "failing") return {who: "governor", why: "CI rouge : " + (pr.ci_failing || []).join(", ")};
