@@ -9,6 +9,10 @@
 #     become one governor mailbox message. A review "blocked by base" (gate red
 #     outside the diff, improve 2026-10-03-d32) is no stall: no builder to
 #     relaunch; one message once the base's head is no longer the reviewed one.
+#     Commits that only rebase the reviewed head (every commit `=` to git
+#     range-diff, base change touching none of the PR's files) are no stall
+#     either: sweep carries the review over in a new comment (improve
+#     2026-10-05-d16); ci-fast is never carried, the new head needs its own.
 #  3. Ready: a PR whose latest Guildery review says ready for Director becomes
 #     one governor message, so the Director hears about it without asking. If it
 #     is still draft (a resumed builder doesn't redo builder.md step 5), sweep
@@ -38,6 +42,61 @@ mkdir -p "$flagged_dir" "$size_dir" "$MAILBOXES/governor"
 epoch() { date -d "$1" +%s 2>/dev/null || echo 0; }
 mail() { # pr kind → path of a new governor message
   printf '%s/%s-sweep-pr%s-%s.md' "$MAILBOXES/governor" "$(date -u +%Y%m%dT%H%M%S)" "$1" "$2"
+}
+
+# The head a PR's last review read, when its head now only rebases it (improve
+# 2026-10-05-d16): the beforeCommit of the first force-push since the review,
+# committed before it, the force-pushes after it chaining up to the head. It
+# holds if git range-diff says `=` on every commit (no merge commit) and the base
+# change brings nothing touching the PR's files (Director 2026-10-04). The old
+# fork point is old~<commits now>, and must sit on the base as it was (the base
+# now, or a head it was force-pushed from or to, BaseRefForcePushedEvent):
+# otherwise a commit was dropped from the PR. Prints "old fork-old fork-new",
+# else status 1 (nothing pushed since, a force-push missing, any git failure).
+rebased_only() { # pr base head review_at
+  local pr=$1 base=$2 new=$3 at=$4 tl old sha mb k o on_base="" out rd n_eq pr_files base_files
+  local g=(git -C "$INKLYNE_DIR")
+  tl=$(gh api graphql -F pr="$pr" -f owner="${INKLYNE_REPO%/*}" -f name="${INKLYNE_REPO#*/}" -f query='
+query($owner:String!, $name:String!, $pr:Int!) { repository(owner:$owner, name:$name) { pullRequest(number:$pr) {
+  timelineItems(itemTypes:[HEAD_REF_FORCE_PUSHED_EVENT, BASE_REF_FORCE_PUSHED_EVENT], last:100) { nodes {
+    __typename ... on HeadRefForcePushedEvent { createdAt beforeCommit { oid committedDate } afterCommit { oid } }
+    ... on BaseRefForcePushedEvent { beforeCommit { oid } afterCommit { oid } } } } } } }' 2>>"$LOGS/tick.log") || return 1
+  old=$(jq -r --arg at "$at" --arg head "$new" '
+      [.data.repository.pullRequest.timelineItems.nodes[]
+       | select(.__typename == "HeadRefForcePushedEvent" and .createdAt > $at)] | sort_by(.createdAt) as $e
+      | select(($e | length) > 0 and all($e[]; .beforeCommit != null and .afterCommit != null)
+               and $e[0].beforeCommit.committedDate <= $at and $e[-1].afterCommit.oid == $head
+               and all(range(1; $e | length); $e[.].beforeCommit.oid == $e[. - 1].afterCommit.oid))
+      | $e[0].beforeCommit.oid' <<<"$tl") || return 1
+  [ -n "$old" ] || return 1
+  for sha in "$old" "$new"; do
+    "${g[@]}" cat-file -e "$sha^{commit}" 2>/dev/null ||
+      "${g[@]}" fetch -q origin "$sha" 2>>"$LOGS/tick.log" || return 1
+  done
+  "${g[@]}" fetch -q origin "+refs/heads/$base:refs/remotes/origin/$base" 2>>"$LOGS/tick.log" || return 1
+  mb=$("${g[@]}" merge-base "$new" "origin/$base" 2>>"$LOGS/tick.log") || return 1
+  k=$("${g[@]}" rev-list --count "$mb..$new") || return 1
+  [ "$k" -gt 0 ] || return 1
+  o=$("${g[@]}" rev-parse -q --verify "$old~$k^{commit}") || return 1
+  out=$("${g[@]}" rev-list --merges "$mb..$new") && [ -z "$out" ] || return 1
+  out=$("${g[@]}" rev-list --merges "$o..$old") && [ -z "$out" ] || return 1
+  for sha in "origin/$base" $(jq -r '.data.repository.pullRequest.timelineItems.nodes[]
+      | select(.__typename == "BaseRefForcePushedEvent") | .beforeCommit.oid, .afterCommit.oid | select(. != null)' <<<"$tl"); do
+    "${g[@]}" cat-file -e "$sha^{commit}" 2>/dev/null ||
+      "${g[@]}" fetch -q origin "$sha" 2>>"$LOGS/tick.log" || continue
+    "${g[@]}" merge-base --is-ancestor "$o" "$sha" 2>/dev/null && { on_base=1; break; }
+  done
+  [ -n "$on_base" ] || return 1
+  rd=$("${g[@]}" range-diff --no-color -s "$o..$old" "$mb..$new" 2>>"$LOGS/tick.log") || return 1
+  n_eq=$(grep -cE '^ *[0-9]+: +[0-9a-f]+ = +[0-9]+: +[0-9a-f]+( |$)' <<<"$rd" || true)
+  [ "$n_eq" -eq "$k" ] && [ "$(grep -c . <<<"$rd" || true)" -eq "$k" ] || return 1
+  pr_files=$("${g[@]}" diff --name-only --no-renames "$o" "$old") || return 1
+  out=$("${g[@]}" diff --name-only --no-renames "$mb" "$new") || return 1
+  pr_files=$(printf '%s\n%s\n' "$pr_files" "$out" | sort -u)
+  base_files=$("${g[@]}" diff --name-only --no-renames "$o" "$mb") || return 1
+  base_files=$(sort -u <<<"$base_files")
+  [ -z "$(comm -12 <(printf '%s\n' "$pr_files" | grep .) <(printf '%s\n' "$base_files" | grep .))" ] || return 1
+  echo "$old $o $mb"
 }
 
 # PRs onto a release/* branch, then those stacked on them (base = the head of a
@@ -157,6 +216,34 @@ while IFS=$'\t' read -r pr branch base head has_tldr is_draft release parent lab
       printf 'Tell the Director now (no reply_to): the TL;DR, the app-code size from the PR box, the link, and where to test it (bin/stack ls, once %s has it).\n' "$release"
     } > "$(mail "$pr" ready)"
     continue
+  fi
+
+  # Commits that only rebase the reviewed head: the review is carried over, in a
+  # comment the next pass reads as the latest review. Tried once per head
+  # (pr<N>.carry); a review blocked by base is not carried (its base moved).
+  if [ "$trigger_kind" = "unreviewed commits" ] && [ -n "$review_at" ] &&
+     [ "$review_verdict" != "blocked by base" ] &&
+     [ "$(cat "$flagged_dir/pr$pr.carry" 2>/dev/null)" != "$head" ]; then
+    echo "$head" > "$flagged_dir/pr$pr.carry"
+    carried_verdict=$(grep -i -m1 'verdict' <<<"$review_body" || true)
+    if [ -n "$carried_verdict" ] && heads=$(rebased_only "$pr" "$base" "$head" "$review_at"); then
+      read -r c_old c_from c_mb <<<"$heads"
+      if {
+           printf '## Guildery review (reconduite)\n%s\n\n' "$carried_verdict"
+           printf 'Tête %s = %s à la range-diff (rebase seul), revue du %s reconduite.\n' "${head:0:8}" "${c_old:0:8}" "$review_at"
+           printf 'La base passée de %s à %s ne touche aucun fichier de la PR. ' "${c_from:0:8}" "${c_mb:0:8}"
+           printf 'ci-fast ne se reconduit pas : la tête %s a besoin de son propre run vert avant le merge.\n\n' "${head:0:8}"
+           printf '<!-- guildery -->\n'
+         } | gh pr comment "$pr" -R "$INKLYNE_REPO" --body-file - >/dev/null 2>>"$LOGS/tick.log"; then
+        mkdir -p "$GUILDERY_HOME/memory/log/events"
+        jq -nc --arg ts "$(TZ=Europe/Paris date +%FT%T%:z)" --argjson pr "$pr" --arg old "$c_old" --arg new "$head" \
+          '{ts: $ts, kind: "review.carried", pr: $pr, old: $old, new: $new}' \
+          >> "$GUILDERY_HOME/memory/log/events/$(TZ=Europe/Paris date +%F).jsonl"
+        echo "$(date -Iseconds) sweep: PR $pr review of $review_at carried over (${c_old:0:8} -> ${head:0:8}, rebase only)" >> "$LOGS/tick.log"
+        continue
+      fi
+      echo "$(date -Iseconds) sweep: carried-review comment on PR $pr failed" >> "$LOGS/tick.log"
+    fi
   fi
 
   # Already actioned: a session in this PR's worktree started after the trigger,
