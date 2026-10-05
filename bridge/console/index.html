@@ -233,28 +233,17 @@ h2.sec{font:600 17px/1.25 var(--serif);margin:0 0 12px;display:flex;align-items:
 
 /* Releases */
 .release,.archive{scroll-margin-top:calc(var(--hdrh, 56px) + 12px)}.release{margin-bottom:20px}
-/* The rail: one entry per release beside the list, sticky under the header; the one in view is lit. */
-.relgrid{display:grid;grid-template-columns:200px minmax(0,1fr);gap:20px;align-items:start}
-.relrail{position:sticky;top:calc(var(--hdrh, 56px) + 12px);max-height:calc(100vh - var(--hdrh, 56px) - 24px);overflow-y:auto;display:grid;gap:2px;padding:6px}
-.relrail a{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;padding:7px 10px;border-radius:var(--r2);color:var(--ink2)}
+/* The rail: a strip of pills, one per release, scrolled sideways; the one in view is lit. On a desktop it sits on
+   the line of the tools (.relbar), left of « ＋ Nouvelle release », and scrolls with the page (proposal 2026-10-05-d9). */
+.relrail{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:4px;margin-bottom:12px;padding:4px}
+.relrail a{display:flex;flex:none;align-items:center;gap:6px;padding:7px 10px;border-radius:var(--r2);color:var(--ink2);white-space:nowrap}
 .relrail a:hover{text-decoration:none;background:var(--panel2)}
-.relrail a b{font-weight:650;font-variant-numeric:tabular-nums;margin-right:auto}
+.relrail a b{font-weight:650;font-variant-numeric:tabular-nums}
 .relrail a.on{background:var(--accent-soft);color:var(--ink)}
-/* On a desktop with a mouse (improve-2026-10-04-d37): a 72 px column, labels only (ellipsis), the chips hidden but
-   « pour toi » / décisions kept as a dot; hovered or keyboard-focused it widens to 200 px over the cards (the list
-   does not move), folding back after 150 ms so a pointer crossing it does not flicker. The narrow look follows the
-   rail's own width (container query), so it waits for the fold too. */
-@media (min-width:1001px) and (hover:hover){
-  .relgrid{grid-template-columns:72px minmax(0,1fr);gap:12px}
-  .relrail{container:relrail / inline-size;grid-template-columns:minmax(0,1fr);z-index:5;width:72px;padding:4px;overflow-x:hidden;
-    transition:width .14s ease .15s,padding .14s ease .15s,background-color .14s ease .15s,box-shadow .14s ease .15s}
-  .relrail:hover,.relrail:has(a:focus-visible){width:200px;padding:6px;background-color:var(--glass-top);box-shadow:var(--shadow-2);transition-delay:0s}
-  @container relrail (max-width:120px){
-    .relrail a{position:relative;flex-wrap:nowrap;padding:7px 6px}
-    .relrail a b{min-width:0;margin-right:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .relrail a .chip{display:none}
-    .relrail a[data-rail^="rel-"]:has(.chip.acc,.chip.warn)::after{content:"";position:absolute;top:4px;right:3px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
-    .relrail a[data-rail^="rel-"]:has(.chip.warn):not(:has(.chip.acc))::after{background:var(--warn)}}}
+@media (min-width:1001px){
+  .relbar{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .relbar>.reltools{flex:none;margin:0 0 0 auto}
+  .relbar>.relrail{order:-1;flex:1;min-width:0;margin:0}}
 .rel-head{padding:14px 16px;display:grid;gap:10px;border-bottom:1px solid var(--line)}
 .rel-title{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap}
 .rel-title h2{margin:0;font:600 22px/1.2 var(--serif);letter-spacing:-.015em;font-variant-numeric:lining-nums}
@@ -614,10 +603,10 @@ html.speaking .drawer{bottom:calc(12px + var(--pillh))}html.speaking .toasts{bot
   .drawer .db{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
   .drawer .db>.detail{max-height:34vh;border-right:0;border-bottom:1px solid var(--line)}.drawer .dconv{grid-column:1}
   .grid2,.rel-foot,.docs{grid-template-columns:minmax(0,1fr)}
-  /* The rail: a sticky strip of pills under the header, scrolled sideways. */
-  .relgrid{display:block}
-  .relrail{position:sticky;top:var(--hdrh, 56px);z-index:9;display:flex;flex-wrap:nowrap;overflow-x:auto;max-height:none;gap:4px;margin-bottom:12px;padding:4px}
-  .relrail a{flex:none;flex-wrap:nowrap;min-height:44px;white-space:nowrap}}
+  /* The rail: a sticky strip under the header (.relbar dissolved, the tools above it). */
+  .relbar{display:contents}
+  .relrail{position:sticky;top:var(--hdrh, 56px);z-index:9}
+  .relrail a{min-height:44px}}
 @media (max-width:600px){
   /* Sideways overflow clipped on html alone: overflow on body too (or hidden, not clip) makes body
      a scroll container that never scrolls, and the sticky header then sticks to it, not the viewport. */
@@ -1547,20 +1536,19 @@ function lotLine(rel) {
 }
 const frDay = d => { const x = new Date(d + "T12:00:00Z"); return isNaN(x) ? d : x.toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Paris"}); };
 let relScrolled = "";   // the deep link (#releases/<x.y.z>/<step>) already scrolled to
-// The rail beside two releases or more (En cours, Archives): one entry per
+// The rail over two releases or more (En cours, Archives): one pill per
 // release, its badges; a click scrolls to its card like the deep link
 // (#releases/[archives/]<x.y.z>), the card in view is lit (railWatch). On a
-// desktop with a mouse, a narrow column of labels (« pour toi » / décisions as a
-// dot) that widens over the cards on hover or keyboard focus (CSS only). Under
-// 1000 px, a sticky strip of pills under the header. railSeen is the lit card's id, so a render keeps it lit.
+// desktop, a strip on the line of « ＋ Nouvelle release » (.relbar), scrolled
+// sideways, not sticky, so the cards keep the whole width (proposal 2026-10-05-d9).
+// Under 1000 px, a sticky strip of pills under the header. railSeen is the lit card's id, so a render keeps it lit.
 let railSeen = "", railAt = 0, railObs = null, railCards = [], railTop = 0;
-function relRail(kind, entries, list) {
-  if (entries.length < 2) return list;
-  return `<div class="relgrid"><nav class="panel relrail" aria-label="Releases">${entries.map(([v, badges, label]) => {
+function relRail(kind, entries) {
+  if (entries.length < 2) return "";
+  return `<nav class="panel relrail" aria-label="Releases">${entries.map(([v, badges, label]) => {
     const id = kind + "-" + v, on = railSeen === id;
     return `<a href="#releases/${kind === "arch" ? "archives/" : ""}${esc(v)}" data-rail="${esc(id)}" class="${on ? "on" : ""}" ${on ? `aria-current="true"` : ""}
-      aria-label="Aller à ${esc(label || v)}" onclick="return railGo(event,'${kind}','${esc(v)}')"><b>${esc(label || v)}</b>${badges}</a>`; }).join("")}</nav>
-    <div class="rellist">${list}</div></div>`;
+      aria-label="Aller à ${esc(label || v)}" onclick="return railGo(event,'${kind}','${esc(v)}')"><b>${esc(label || v)}</b>${badges}</a>`; }).join("")}</nav>`;
 }
 function railGo(e, kind, v) {
   if (e.button || e.ctrlKey || e.metaKey || e.shiftKey) return true;   // a new tab follows the link
@@ -1618,13 +1606,13 @@ function renderReleases(arg) {
       if (sp) window.scrollTo(0, sp.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--hdrh")) || 56)); else el.scrollIntoView({block: "start"}); });
   }
   const allShut = S.releases.length > 0 && S.releases.every(r => collapsed[r.branch] ?? false);
-  const head = subNav("releases") + `<div class="reltools"><span class="small muted">GitHub lu ${dayhm(S.gh_at)}</span>
+  const tools = `<div class="reltools"><span class="small muted">GitHub lu ${dayhm(S.gh_at)}</span>
       ${S.releases.length ? `<button class="small" onclick="toggleAllRel(${!allShut})">${allShut ? "Tout déplier" : "Tout replier"}</button>` : ""}
       <button class="small" ${busy.refresh ? "disabled" : ""} onclick="send('refresh','/api/refresh',{})">${ico("refresh")} ${busy.refresh ? "Lecture…" : "Rafraîchir"}</button>
-      <button class="small ${choice.newrel ? "" : "primary"}" aria-expanded="${!!choice.newrel}" onclick="toggleNewRelease()">${choice.newrel ? "Fermer" : "＋ Nouvelle release"}</button></div>`
-    + (S.gh_error ? `<div class="banner warn">GitHub ne répond pas (${esc(S.gh_error)}). Données du ${dayhm(S.gh_at)}.</div>` : "")
+      <button class="small ${choice.newrel ? "" : "primary"}" aria-expanded="${!!choice.newrel}" onclick="toggleNewRelease()">${choice.newrel ? "Fermer" : "＋ Nouvelle release"}</button></div>`;
+  const notes = (S.gh_error ? `<div class="banner warn">GitHub ne répond pas (${esc(S.gh_error)}). Données du ${dayhm(S.gh_at)}.</div>` : "")
     + (choice.newrel ? newRelease() : "");
-  if (!S.releases.length) return head + `<div class="panel" style="padding:1rem" class="empty">Aucune branche release ouverte.</div>`;
+  if (!S.releases.length) return subNav("releases") + tools + notes + `<div class="panel" style="padding:1rem" class="empty">Aucune branche release ouverte.</div>`;
   const rail = [];
   const list = S.releases.map(rel => {
     const stack = (S.stacks || []).find(s => s.branch === rel.branch);
@@ -1674,7 +1662,7 @@ function renderReleases(arg) {
       ${lot ? "" : relSummary(rel) + relPriority(rel)}
       ${body}</section>`;
   }).join("");
-  return head + relRail("rel", rail, list);
+  return subNav("releases") + `<div class="relbar">${tools}${relRail("rel", rail)}</div>` + notes + `<div class="rellist">${list}</div>`;
 }
 // « Nouvelle release »: he picks the nature, the console proposes the next free
 // version of it (or a milestone already planned), suggests directions on demand
@@ -2447,7 +2435,8 @@ function renderArchives(arg) {
   if (!A.length) return `<div class="empty">Aucune release archivée. Une release mergée dans main passe ici d'elle-même et son post-mortem s'écrit.</div>`;
   return `<p class="small muted" style="margin:0 0 12px">Les releases mergées dans main, archivées au merge, chacune avec son post-mortem. La plus récente en premier.</p>`
     + relRail("arch", A.map(a => { const [vc, vl] = a.postmortem ? PM_VERDICT[a.postmortem.verdict] || ["", a.postmortem.verdict || ""] : ["", ""];
-        return isLot(a) ? [a.version, `<span class="chip vio">auto</span>`, relLabel(a)] : [a.version, vl ? `<span class="chip ${vc}">${esc(vl)}</span>` : ""]; }), A.map((a, i) => archiveCard(a, i === 0)).join(""));
+        return isLot(a) ? [a.version, `<span class="chip vio">auto</span>`, relLabel(a)] : [a.version, vl ? `<span class="chip ${vc}">${esc(vl)}</span>` : ""]; }))
+    + `<div class="rellist">${A.map((a, i) => archiveCard(a, i === 0)).join("")}</div>`;
 }
 // A release's gates after its merge (bin/console refresh_gates, every 10 min while one is open):
 // each one's time and the gap from the one before; the first open one says when it was last
