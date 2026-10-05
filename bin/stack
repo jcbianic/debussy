@@ -72,11 +72,19 @@ checklist_of() { # dir
 # ancestry or by a merged release PR (squash merges leave no ancestry).
 open_releases() {
   git -C "$INKLYNE_DIR" fetch -q --prune origin main '+refs/heads/release/*:refs/remotes/origin/release/*'
+  # A release just cut, with nothing merged into it yet, is an ancestor of main
+  # too: ancestry means merged only once its milestone is no longer open
+  # (gh unavailable: keep it).
+  local milestones ms_ok=1
+  milestones=$(gh api "repos/$INKLYNE_REPO/milestones?state=open&per_page=100" --jq '.[].title' 2>/dev/null) || ms_ok=""
   git -C "$INKLYNE_DIR" for-each-ref --format='%(refname:short)' 'refs/remotes/origin/release/' |
   while read -r ref; do
-    git -C "$INKLYNE_DIR" merge-base --is-ancestor "$ref" origin/main && continue
+    local v; v=$(release_of "$ref")
+    if git -C "$INKLYNE_DIR" merge-base --is-ancestor "$ref" origin/main; then
+      [ -z "$ms_ok" ] || grep -qxF "$v" <<<"$milestones" || continue
+    fi
     [ -n "$(gh pr list -R "$INKLYNE_REPO" --base main --head "${ref#origin/}" --state merged --json number --jq '.[0].number // empty' 2>/dev/null)" ] && continue
-    release_of "$ref"; echo
+    echo "$v"
   done
 }
 

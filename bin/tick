@@ -321,25 +321,31 @@ fi
 #     state changed (operating/prompts/release-manager.md).
 #     Before them, the release sync (improve 2026-10-04-d38): main's fixes
 #     reach the open releases without waiting for their mise au carré. An open
-#     release (origin's release/<v>, not merged into main by ancestry or by a
-#     merged PR, not archived) that origin/main isn't an ancestor of gets
+#     release (origin's release/<v>, not merged into main by a merged PR or by
+#     ancestry with its milestone closed, not archived) that origin/main isn't an ancestor of gets
 #     bridge/straighten/<v>.request with first line `sync`, once per head of
 #     main (runtime/sync/<v>.main, its sha): `straighten scan` turns it into a
 #     sync-<v> session (the branch rebased on main, then its open PRs). Not
 #     while straighten-<v> or sync-<v> runs or a request waits: next tick.
 sync_dir="$RUNTIME/sync"
 sync_releases() {
-  local main ref v req roles merged
+  local main ref v req roles merged open_ms
   mkdir -p "$sync_dir" "$GUILDERY_HOME/bridge/straighten"
   git -C "$INKLYNE_DIR" fetch -q --prune origin main '+refs/heads/release/*:refs/remotes/origin/release/*' || return 1
   main=$(git -C "$INKLYNE_DIR" rev-parse -q --verify refs/remotes/origin/main) || return 1
   roles=$("$G" ps | awk 'NR>1 {print $2}')
+  open_ms=$(gh api "repos/$INKLYNE_REPO/milestones?state=open&per_page=100" --jq '.[].title' 2>/dev/null) || open_ms=""
   while read -r ref; do
     v=${ref#refs/remotes/origin/release/}; req="$GUILDERY_HOME/bridge/straighten/$v.request"
     [[ $v =~ ^[A-Za-z0-9._-]{1,40}$ ]] || continue
     [ "$(cat "$sync_dir/$v.main" 2>/dev/null)" = "$main" ] && continue
     git -C "$INKLYNE_DIR" merge-base --is-ancestor "$main" "$ref" && continue   # up to date
-    git -C "$INKLYNE_DIR" merge-base --is-ancestor "$ref" "$main" && continue   # merged
+    # Ancestry means merged only once its milestone is closed: a release just
+    # cut, nothing merged into it yet, sits behind main too and must follow it.
+    if git -C "$INKLYNE_DIR" merge-base --is-ancestor "$ref" "$main"; then
+      [ -n "$open_ms" ] || continue
+      grep -qxF "$v" <<<"$open_ms" || continue
+    fi
     [ -e "$GUILDERY_HOME/bridge/archives/$v.release.json" ] && continue
     grep -qxF -e "straighten-$v" -e "sync-$v" <<<"$roles" && continue
     [ -e "$req" ] && continue
