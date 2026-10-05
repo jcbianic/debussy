@@ -879,6 +879,11 @@ function prStage(pr) {
   if (pr.last_commit && t(pr.last_commit) > t(rev.at)) return ["review", `commits poussés ${ago(pr.last_commit)}, pas encore revus`];
   if (rev.base_blocked) return ["fixes", `bloquée par la base, ${rev.base_wait ? "attend " + rev.base_wait : "attend un correctif"}`];
   if (rev.needs_fixes) return ["fixes", `revue du ${dayhm(rev.at)} : corrections demandées`];
+  // A PR that changes a screen (bin/console's demo_due) enters « Pour toi » with its media, under the PR or one of its issues.
+  if (pr.demo_due && !prKeys(pr).some(n => prMedia(n).length)) {
+    const d = sessionsOn(prKeys(pr), S.running, pr).find(s => /^demo-/.test(s.role || ""));
+    return ["review", d ? `démo en cours depuis ${dur(d.started_at)}` : "revue OK, démo à faire"];
+  }
   return ["ready", `revue OK ${ago(rev.at)}`];
 }
 function relAsks(rel) {

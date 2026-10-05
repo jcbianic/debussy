@@ -342,12 +342,20 @@ actions, docker and devcontainers lots (infra paths) stay his: never build them.
 write one first (`gh pr edit`, see `norms/L5-quality.md`). Then tell him: the
 TL;DR, the app-code size, the link, and whether a live stack has it yet (the
 stack follows the release branch, so an unmerged PR is only in the diff).
-When the PR's issue carries `preuve: vidéo avant-après` and no
-`bridge/review/pr-<n>-*avant-apres*` or `pr-<n>-*before-after*` video exists,
-start `demo-<n>` as `avant-après <n>` first (*Sending demos*, the brief = the
-issue's acceptance criteria, verbatim) and tell him the PR is ready only once
-the video is there, with its link. One before/after at a time: while another
-`demo-*` before/after runs, this one waits for it to end.
+A PR that changes a screen (its title not of type test, chore, refactor, docs,
+ci or build, and a file under `frontend/` outside `frontend/tests/`,
+`*/e2e/*`, `*.spec.*`, `*.test.*`, `*.config.*`, `*.md`: `gh pr view <n> -R
+<repo> --json title,files`) with no media `bridge/review/pr-<n>-…` (png, jpg,
+webp, mp4, webm; `<n>` = the PR or one of its issues) gets `demo-<n>` first,
+and you tell him the PR is ready only once the media is there, with its link:
+the before/after video (`avant-après <n>`, *Sending demos*, the brief = the
+issue's acceptance criteria, verbatim) when its issue carries `preuve: vidéo
+avant-après` (a visible change made in the back alone too), else before/after
+screenshots of the touched screens (the `pr <n>` recipe of `video.md`,
+screenshots, no video). Its issue's `preuve: aucune` exempts it. Until the
+media exists the console keeps it out of *Pour toi* (« revue OK, démo à
+faire »). One demo at a time: while another `demo-*` runs, this one waits for
+it to end.
 
 ## Sending demos (videos, screenshots)
 Discord can't carry attachments. To show the Director a file of `bridge/review/`,

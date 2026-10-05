@@ -1420,6 +1420,7 @@ def size_box(body: str) -> str:
 OPEN_PRS_QUERY = """
 query($q: String!) { search(query: $q, type: ISSUE, first: 100) { nodes { ... on PullRequest {
   number title isDraft mergeable mergeStateStatus baseRefName headRefName headRefOid url additions deletions changedFiles updatedAt createdAt body
+  files(first: 100) { nodes { path } }
   milestone { title } labels(first: 20) { nodes { name } }
   closingIssuesReferences(first: 50) { nodes { number } }
   commits(last: 1) { nodes { commit { committedDate
@@ -1443,7 +1444,7 @@ def open_release_prs() -> list[dict]:
         out.append(n | {"closingIssuesReferences": n["closingIssuesReferences"]["nodes"],
                         "commits": [{"committedDate": commit["committedDate"]}] if commit else [],
                         "statusCheckRollup": checks, "comments": n["comments"]["nodes"],
-                        "labels": n["labels"]["nodes"]})
+                        "labels": n["labels"]["nodes"], "files": (n.get("files") or {}).get("nodes") or []})
     return out
 
 
@@ -1573,6 +1574,19 @@ DONE_FIELDS = ("number,title,baseRefName,headRefName,headRefOid,mergeCommit,url,
                "closingIssuesReferences,body,milestone,labels")
 
 
+# A PR that changes a screen waits for its demo before « Pour toi » (proposal
+# 2026-10-05-d6): its title's type can show something, and it touches the
+# front's app code (tests, e2e, specs, configs and notes aside).
+NO_DEMO_TYPES = re.compile(r"(?i)^\s*(?:test|chore|refactor|docs|ci|build)(?:\([^)]*\))?!?:")
+FRONT_NOT_APP = re.compile(r"^frontend/tests/|/e2e/|\.(?:spec|test|config)\.|\.md$")
+
+
+def demo_due(p: dict) -> bool:
+    return not NO_DEMO_TYPES.match(p.get("title") or "") and any(
+        f.startswith("frontend/") and not FRONT_NOT_APP.search(f)
+        for f in ((x or {}).get("path") or "" for x in p.get("files") or []))
+
+
 def open_pr_row(p: dict, on: int | None) -> dict:
     """An open PR as a release's card shows it; `on`: the PR it stacks on."""
     commits = p.get("commits") or []
@@ -1588,7 +1602,7 @@ def open_pr_row(p: dict, on: int | None) -> dict:
             "review": guildery_review(p.get("comments")), "tldr": tldr(p.get("body")),
             "size": size_box(p.get("body")),
             "ci": "failing" if failing else "pending" if pending else "ok" if checks else "none",
-            "ci_failing": failing[:4], "state": "OPEN"} | ({"stacked_on": on} if on else {})
+            "ci_failing": failing[:4], "demo_due": demo_due(p), "state": "OPEN"} | ({"stacked_on": on} if on else {})
 
 
 def merged_pr_row(p: dict) -> dict:
