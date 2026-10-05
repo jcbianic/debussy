@@ -2225,14 +2225,31 @@ def step_files(d: Path, version: str) -> dict:
     return {"requested": read(req).strip() if req.exists() else None, "failed": read(d / f"{version}.failed").strip()}
 
 
+# The grill pool (proposal 2026-10-04-d48): the cards of a release he marked
+# « Grill » on « À construire », bridge/grills/<x.y.z>.pool.json
+# {"<n>": {"note", "at"}}; the grill tab prefills the next series' note with
+# them and /api/grill empties it once the request is written.
+POOL_LOCK = threading.Lock()
+
+
+def grill_pool(version: str) -> dict:
+    try:
+        v = json.loads((RS.GRILLS / f"{version}.pool.json").read_text())
+    except (OSError, ValueError):
+        return {}
+    return {k: e for k, e in v.items() if k.isdigit() and isinstance(e, dict)} if isinstance(v, dict) else {}
+
+
 def grill_view(rel: dict, msgs: list[dict]) -> dict:
     v = rel["version"]
     g = RS.read_doc(RS.GRILLS, v, "questions")
     ans = RS.answers(msgs, "grill", v, "question")
     nums = {i["number"] for i in rel["issues"]} | {p["number"] for p in rel["prs"]}
     covers = {int(x) for x in (g or {}).get("covers") or [] if str(x).isdigit()}
+    pool = [{"number": int(k), "note": str(e.get("note") or ""), "at": e.get("at")}
+            for k, e in sorted(grill_pool(v).items(), key=lambda x: int(x[0])) if int(k) in nums]
     return {"doc": g, "answers": ans, "gate": RS.grill_gate(g, ans, RS.grill_waiver(v)),
-            "uncovered": sorted(nums - covers) if g else []} | step_files(RS.GRILLS, v)
+            "uncovered": sorted(nums - covers) if g else [], "pool": pool} | step_files(RS.GRILLS, v)
 
 
 # The topic grills (bin/grill topic, Director 2026-10-03): one feature of
@@ -2650,20 +2667,30 @@ def ship_view(rel: dict, views: dict, running: set) -> dict:
 # An issue of a release that no PR handles yet, as its card shows it: where it
 # stands and who acts next (bridge/console issueCard). Derived like the
 # Auto-amélioration board (improvements()), never stored: its conversations
-# (issue-<n>, where « Lancer la construction » asks the governor) and its
-# build-<n> sessions. A finished run older than his latest message in the card
-# doesn't count: he asked again.
+# (issue-<n>, where « Go » asks the governor) and its build-<n> sessions. A
+# finished run older than his latest request to the governor doesn't count: he
+# asked again. `requests`: his latest message in the card per department
+# (Go: governor, Recadrer: product, Capture: qa, Maquette: design), whether
+# its turn has taken it.
+ISSUE_GESTURES = ("governor", "product", "qa", "design")
+
+
 def issue_state(issue: dict, msgs: list[dict], sess: list[dict]) -> dict:
     """msgs oldest first, sess newest first (those of other items are skipped)."""
     n, now = issue["number"], datetime.now(PARIS)
     hm = lambda s: (parse_ts(s) or now).astimezone(PARIS).strftime("%H:%M")   # noqa: E731
     ask = reply = None
-    for m in msgs:   # oldest first: his latest message in the card, the reply after it
+    reqs = {}
+    for m in msgs:   # oldest first: his latest message to the governor in the card, its reply after it
         if subject(m["thread"]) != f"issue-{n}":
             continue
         if m["who"] == "director":
-            ask, reply = m, None
-        elif ask and not m["inbound"]:
+            to = m["to"] or "governor"
+            if to in ISSUE_GESTURES:
+                reqs[to] = {"id": m["message_id"], "at": m["at"], "handled": m["handled"]}
+            if to == "governor":
+                ask, reply = m, None
+        elif ask and not m["inbound"] and m["from"] in ("", "governor"):
             reply = m
     run = next((s for s in sess if re.match(rf"build-{n}\b", s.get("role") or "")), None)
     asked = ask and parse_ts(ask["at"])
@@ -2678,7 +2705,7 @@ def issue_state(issue: dict, msgs: list[dict], sess: list[dict]) -> dict:
         stage, why, who, at = "requested", f"construction demandée {hm(ask['at'])} : en attente du gouverneur", "governor", ask["at"]
     elif reply and not run:   # no build-<n> since his request
         stage, why, who, at = "answered", "le gouverneur a répondu sans lancer", "director", reply["at"]
-    return {"stage": stage, "why": why, "who": who, "at": at, "ask_id": ask and ask["message_id"],
+    return {"stage": stage, "why": why, "who": who, "at": at, "ask_id": ask and ask["message_id"], "requests": reqs,
             "reply": stage == "answered" and re.sub(r"^[#>\s]+|[*`]", "", reply["body"].strip().split("\n")[0])[:200] or "",
             "run": run and {k: run.get(k) for k in ("id", "status", "started_at", "ended_at")}}
 
@@ -4028,7 +4055,36 @@ def act(path: str, d: dict) -> dict:
             checks = release_view(rel, messages(), stacks())["straight"]["checks"]
             (folder / f"{version}.checks.json").write_text(json.dumps(checks, ensure_ascii=False))
         (folder / f"{version}.request").write_text(clean(d.get("note"), 2000) + "\n")
+        if path == "/api/grill":   # the series takes the marked cards together (his note names them)
+            with POOL_LOCK:
+                (RS.GRILLS / f"{version}.pool.json").unlink(missing_ok=True)
         wake()
+        STATE.bump()
+        return {"ok": True}
+
+    if path == "/api/grill/pool":
+        # « Grill » on an « À construire » card: in or out of its release's grill
+        # pool (grill_pool), his note kept per card; nothing runs until he asks
+        # a series from the grill tab.
+        version = one_line(d.get("version"), 40)
+        rel = release_of(version)
+        n = d.get("issue")
+        if not isinstance(n, int) or not any(i["number"] == n for i in rel["issues"]):
+            raise ValueError("issue inconnue dans cette release")
+        p = RS.GRILLS / f"{version}.pool.json"
+        with POOL_LOCK:
+            pool = grill_pool(version)
+            if d.get("on") is True:
+                pool[str(n)] = {"note": clean(d.get("note"), 1000), "at": iso(time.time())}
+            else:
+                pool.pop(str(n), None)
+            RS.GRILLS.mkdir(parents=True, exist_ok=True)
+            if pool:
+                tmp = p.with_name(p.name + ".tmp")
+                tmp.write_text(json.dumps(pool, ensure_ascii=False) + "\n")
+                os.replace(tmp, p)
+            else:
+                p.unlink(missing_ok=True)
         STATE.bump()
         return {"ok": True}
 

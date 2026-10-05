@@ -1394,18 +1394,52 @@ function liveRuns(keys, pr) {
 const issueWhy = i => i.why ? `<div class="why">${esc(i.why)}${i.at ? ` · ${esc(ago(i.at))}` : ""}${i.reply ? `<q>${esc(i.reply)}</q>` : ""}</div>` : "";
 function issueCard(i) {
   return `<div class="issue clickable ${i.who === "director" ? "mine" : ""}" ${cardClick({id: "issue-" + i.number, to: "governor", title: "Issue #" + i.number})}><a href="${esc(i.url)}" target="_blank">#${i.number}</a> ${esc(i.title)} ${talk("issue-" + i.number, "governor", "Issue #" + i.number)} ${demoChip(i.number)}
-      ${(i.labels || []).slice(0, 2).map(l => `<span class="chip">${esc(l.name)}</span>`).join(" ")}${i.who ? whoChip(i.who) : ""}${liveRuns([i.number])}${issueWhy(i)}</div>`;
+      ${(i.labels || []).slice(0, 2).map(l => `<span class="chip">${esc(l.name)}</span>`).join(" ")}${i.who ? whoChip(i.who) : ""}${gestChips(i)}${liveRuns([i.number])}${issueWhy(i)}</div>`;
 }
-// « Lancer la construction »: in the card's conversation (the governor answers
-// there), once: while his request waits for the governor, and between its
-// sending and the state that carries it (askedBuild), the button is off.
-const askedBuild = {};   // issue → the message id of his last request
-const buildWaits = i => i.stage === "requested" || !!askedBuild[i.number] && askedBuild[i.number] !== i.ask_id;
-function askBuild(n) {
-  const [i, rel] = findIssue(n);
-  if (!i || buildWaits(i)) return;
-  send("build" + n, "/api/message", {text: `Lance la construction de #${n} sur ${rel.branch} maintenant (bin/build), ou dis-moi ce qui bloque.`,
-    release: rel.version, thread: curConv("issue-" + n)}, j => { askedBuild[n] = j.id; });
+// The board's gestures on an « À construire » card (proposal 2026-10-04-d48), each with an optional note, in the
+// card's conversation (issue-<n>): Go asks the governor to build (bin/build still refuses until the release's grill
+// passes), Recadrer asks Product, Capture QA, Maquette Design; Grill puts the card in its release's grill pool
+// (bin/console grill_pool), which the next series asked from the grill tab takes. A gesture is off while its request
+// waits for its department's turn, and between its sending and the state that carries it (askedGest).
+const GESTURES = {
+  go: {to: "governor", l: "Go", chip: "construction demandée", ph: "Note pour le gouverneur (facultative)",
+    text: (n, rel) => `Lance la construction de #${n} sur ${rel.branch} maintenant (bin/build), ou dis-moi ce qui bloque.`},
+  reframe: {to: "product", l: "Recadrer", chip: "recadrage demandé", ph: "Ce qu'il faut changer dans son périmètre ou son approche (facultatif)",
+    text: (n, rel) => `Recadre #${n} (release ${rel.version}) : revois son périmètre ou son approche, et dis-moi ici ce que tu changes.`},
+  grill: {l: "Grill", ph: "Ce que le grill doit creuser sur cette carte (facultatif)"},
+  capture: {to: "qa", l: "Capture", chip: "capture demandée", ph: "Ce qu'il faut montrer (facultatif)",
+    text: (n, rel) => `Reproduis le problème de #${n} sur ${rel.branch} et joins une capture d'écran ou une courte vidéo comme sa démo.`},
+  mockup: {to: "design", l: "Maquette", chip: "maquette demandée", ph: "Ce que la maquette doit trancher (facultatif)",
+    text: n => `Fais une maquette de la solution prévue pour #${n}, ici dans la conversation.`},
+};
+const askedGest = {};   // "<to>-<n>" → the message id of his last request
+function gestWaits(i, to) {
+  const r = (i.requests || {})[to], a = askedGest[to + "-" + i.number];
+  return (to === "governor" ? i.stage === "requested" : !!r && !r.handled) || !!a && a !== (r && r.id);
+}
+const inPool = (i, rel) => ((rel && rel.grill || {}).pool || []).find(p => p.number === i.number);
+// « au grill » while the card is in the pool; his last request otherwise (or since).
+function gestChips(i) {
+  const rel = findIssue(i.number)[1], p = inPool(i, rel);
+  const [to, r] = Object.entries(i.requests || {}).sort((a, b) => t(b[1].at) - t(a[1].at))[0] || [];
+  const g = r && (!p || t(r.at) > t(p.at)) && Object.values(GESTURES).find(x => x.to === to);
+  return (p ? `<span class="chip vio" title="${esc(p.note ? "Ta note : " + p.note : "dans le pool du grill de " + rel.version)}">au grill</span>` : "")
+    + (g ? `<span class="chip ${r.handled ? "" : "acc"}" title="${esc(`${dayhm(r.at)} · ${r.handled ? "prise par" : "en attente de"} ${nameOf(to)}`)}">${g.chip}</span>` : "");
+}
+function issuePick(n, k) {
+  const [i, rel] = findIssue(n), key = "gest" + n;
+  if (k === "grill" && inPool(i, rel)) return send(key, "/api/grill/pool", {version: rel.version, issue: n, on: false}, () => { choice[key] = null; });
+  choice[key] = choice[key] === k ? null : k;
+  render();
+}
+function sendGesture(n) {
+  const [i, rel] = findIssue(n), key = "gest" + n, k = choice[key], G = GESTURES[k];
+  if (!i || !G) return;
+  const note = (drafts[key] || "").trim(), done = () => { delete drafts[key]; choice[key] = null; };
+  if (k === "grill") return send(key, "/api/grill/pool", {version: rel.version, issue: n, on: true, note}, done);
+  if (gestWaits(i, G.to)) return;
+  send(key, "/api/message", {text: G.text(n, rel) + (note ? `\n\nNote : ${note}` : ""), to: G.to, release: rel.version, thread: curConv("issue-" + n)},
+    j => { askedGest[G.to + "-" + n] = j.id; done(); });
 }
 // A construction card no chantier is on (proposal 2026-10-04-d46): « en attente » and what holds it, the governor's
 // last verdict on #N (dated: it dates from the last drive), else a full cap, else the draft alone. Also selfimprove.js.
@@ -1913,6 +1947,11 @@ function askGrill(v) {
   const k = "grill-focus-" + v;
   send(k, "/api/grill", {version: v, note: drafts[k] || ""}, () => delete drafts[k]);
 }
+// The cards he put « au grill » (GESTURES) prefill the next series' note, « Série sur #a, #b : <notes> », as long as
+// he hasn't written his own (poolPre: the last prefill); /api/grill empties the pool once the series is asked.
+const poolPre = {};
+const grillPoolNote = pool => pool.length ? `Série sur ${pool.map(p => "#" + p.number).join(", ")}`
+  + (pool.some(p => p.note) ? ` : ${pool.filter(p => p.note).map(p => `#${p.number} ${p.note}`).join(" ; ")}` : "") : "";
 function grillSource(s) {
   if (/^https?:\/\//.test(s.url || "")) return `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label || s.url)}</a>`;
   const p = String(s.path || "");
@@ -1922,7 +1961,9 @@ function grillSource(s) {
 function grillBody(rel) {
   const v = rel.version;
   const G = rel.grill || {}, g = G.doc, ans = G.answers || {}, run = grillRun(v), fk = "grill-focus-" + v;
-  const waiting = run || G.requested != null || busy[fk];
+  const waiting = run || G.requested != null || busy[fk], pool = G.pool || [], pre = grillPoolNote(pool);
+  if (pre !== poolPre[v] && [undefined, "", poolPre[v]].includes(drafts[fk])) drafts[fk] = pre;
+  poolPre[v] = pre;
   const qs = ((g && g.questions) || []).filter(q => q && q.id), answered = qs.filter(q => ans[q.id]).length;
   const state = run ? `<span class="chip acc"><span class="dot live"></span>série ${(g && g.round || 0) + 1} en préparation · ${dur(run.started_at)}</span>`
     : G.requested != null ? requestedChip("série demandée")
@@ -1936,9 +1977,10 @@ function grillBody(rel) {
       ${G.failed ? `<div class="banner bad small" style="margin:.6rem 0 0">Le lancement de la série a échoué : ${esc(G.failed)}</div>` : ""}
       ${G.uncovered && G.uncovered.length ? `<div class="banner warn small" style="margin:.6rem 0 0">La release a bougé depuis cette série : ${G.uncovered.map(ghRef).join(" ")} n'y ${G.uncovered.length > 1 ? "sont" : "est"} pas. Une nouvelle série les lira.</div>` : ""}
       ${g ? "" : `<p class="small">Le grill met sous tes yeux le plan de la Guildery pour cette release : ce qui est prévu, comment elle s'y prend, puis 12 à 20 questions, chacune avec son contexte, l'approche prévue, la réponse recommandée et le département qui la porte (Product, Tech, QA, Design, Security, Marketing). Product prépare la série en consultant chaque département, applique tes réponses et te répond dans la conversation du grill ; « À creuser » va au porteur de la question, qui t'explique. Une série suivante creuse ce que tes réponses ont ouvert. Une série = une session opus (6 $ au plus).</p>`}
+      ${pool.length ? `<div class="small" style="margin-top:.6rem">Au grill (marquées dans « À construire ») : ${pool.map(p => ghRef(p.number)).join(" ")}</div>` : ""}
       <div class="form"><textarea data-draft="${esc(fk)}" placeholder="Sur quoi insister (facultatif) : « les cas d'abus du lien public », « l'ordre des PRs »…"></textarea>
         <div><button class="primary small" ${waiting ? "disabled" : ""} onclick="askGrill('${esc(v)}')">${g ? "Nouvelle série de questions" : "Préparer le grill"}</button>
-        ${g && g.focus ? `<span class="small muted">Focus de cette série : ${esc(g.focus)}</span>` : ""}</div></div>
+        ${g && g.focus ? `<span class="small muted">Focus de cette série : ${linkify(g.focus, S.repo)}</span>` : ""}</div></div>
     </section>`;
   if (!g) return `<div class="grillpage"><div>${head}</div>${grillConv(v)}</div>`;
   const p = g.plan || {}, ap = g.approach || {}, list = (xs, tag = "ul") => (xs || []).length ? `<${tag}>${xs.map(x => `<li>${linkify(x, S.repo)}</li>`).join("")}</${tag}>` : "";
@@ -2981,11 +3023,17 @@ function renderDetail(t) {
   if (kind === "issue") {
     const [i, rel] = findIssue(+ref);
     if (!i) return "";
-    const bk = "build" + i.number, wait = buildWaits(i);
+    const key = "gest" + i.number, sel = choice[key], pooled = inPool(i, rel);
+    const opts = Object.entries(GESTURES).filter(([k]) => k !== "grill" || rel.kind !== "auto").map(([k, G]) => {
+      const w = !!G.to && gestWaits(i, G.to);
+      return `<button class="small ${sel === k ? "sel" : ""}" ${busy[key] || w ? "disabled" : ""} ${w ? `title="Demande envoyée : en attente de ${esc(nameOf(G.to))}"` : ""} onclick="issuePick(${i.number},'${k}')">${k === "grill" && pooled ? "Retirer du grill" : G.l}</button>`; }).join("");
     return `<div class="detail issued"><div class="t"><a href="${esc(i.url)}" target="_blank">#${i.number}</a> ${esc(i.title)}</div>
-      <div class="meta"><span class="chip">${esc(rel.version)}</span><span class="chip">${esc(i.state === "OPEN" ? "ouverte" : "fermée")}</span>${(i.labels || []).map(l => `<span class="chip">${esc(l.name)}</span>`).join("")}${i.who ? whoChip(i.who) : ""}</div>
+      <div class="meta"><span class="chip">${esc(rel.version)}</span><span class="chip">${esc(i.state === "OPEN" ? "ouverte" : "fermée")}</span>${(i.labels || []).map(l => `<span class="chip">${esc(l.name)}</span>`).join("")}${i.who ? whoChip(i.who) : ""}${gestChips(i)}</div>
       <div class="small muted">Aucune PR ne la traite encore.</div>${issueWhy(i)}${itemSessions([i.number])}${ticketDemos(i.number)}
-      <div class="acts" style="margin-top:.5rem"><button class="small primary" ${busy[bk] || wait ? "disabled" : ""} ${wait ? `title="Demande envoyée : en attente du gouverneur"` : ""} onclick="askBuild(${i.number})">Lancer la construction</button></div></div>`;
+      <div class="opts">${opts}</div>
+      ${sel ? `<div class="form"><textarea data-draft="${key}" placeholder="${esc(GESTURES[sel].ph)}"></textarea>
+        <div><button class="primary small" ${busy[key] ? "disabled" : ""} onclick="sendGesture(${i.number})">${sel === "grill" ? "Mettre au grill" : "Envoyer"}</button>
+        <button class="small" onclick="choice['${key}']=null;render()">annuler</button></div></div>` : ""}</div>`;
   }
   if (kind === "ask") {
     const a = (S.asks.open || []).find(x => x.key === ref);
