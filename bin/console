@@ -1725,6 +1725,100 @@ def routine_runs() -> list[dict]:
     return out
 
 
+# Réglages › Routines (proposal 2026-10-04-d52): operating/routines.json, the
+# auto objectives the Director creates, rewrites, cuts and ranks; bin/tick
+# auto_wake names one per `auto` mail (fewest runs over 7 days per weight).
+# {id (slug of its first title, never changed), title, goal, enabled,
+# priority, by, at}. No deletion: cutting is enough, routines.jsonl keeps the
+# history.
+ROUTINE_CAT = HOME / "operating/routines.json"
+ROUTINE_PRIORITIES = ("haute", "normale", "basse")
+ROUTINE_TITLE_MAX, ROUTINE_GOAL_MAX = 80, 600
+ROUTINE_LOCK = threading.Lock()
+
+
+def routines_doc() -> dict:
+    try:
+        doc = json.loads(read(ROUTINE_CAT))
+    except ValueError:
+        doc = {}
+    if not isinstance(doc, dict) or not isinstance(doc.get("routines"), list):
+        doc = {**(doc if isinstance(doc, dict) else {}), "routines": []}
+    return doc
+
+
+def routines_view() -> list[dict]:
+    """The catalogue, each objective with its runs over the last 7 days and its
+    last run (memory/log/routines.jsonl)."""
+    since = datetime.now(timezone.utc) - timedelta(days=7)
+    runs: dict = {}
+    for r in routine_runs():
+        runs.setdefault(str(r.get("routine") or ""), []).append(r)
+    out = []
+    for o in routines_doc()["routines"]:
+        mine = sorted(runs.get(o.get("id"), []), key=lambda r: str(r["date"]))
+        week = 0
+        for r in mine:
+            try:
+                when = datetime.fromisoformat(str(r["date"]))
+            except ValueError:
+                continue
+            week += (when if when.tzinfo else when.replace(tzinfo=timezone.utc)) >= since
+        last = mine[-1] if mine else None
+        out.append({**o, "runs_7d": week,
+                    "last": last and {"at": last["date"], "target": str(last.get("target") or ""),
+                                      "issue": last.get("issue"), "pr": last.get("pr")}})
+    return out
+
+
+def routines_save(d: dict) -> dict:
+    """Create (no id: the slug of the title, unique) or change (id) an
+    objective; a field left out keeps its value. Returns the objective."""
+    with ROUTINE_LOCK:
+        doc = routines_doc()
+        cat = doc["routines"]
+        oid = one_line(d.get("id"), 60)
+        cur = next((o for o in cat if o.get("id") == oid), None) if oid else None
+        if oid and cur is None:
+            raise ValueError("objectif inconnu")
+        o = dict(cur or {"enabled": True, "priority": "normale"})
+        if "title" in d or not cur:
+            title = one_line(d.get("title"), ROUTINE_TITLE_MAX + 1)
+            if not title or len(title) > ROUTINE_TITLE_MAX:
+                raise ValueError(f"un titre de 1 à {ROUTINE_TITLE_MAX} caractères")
+            o["title"] = title
+        if "goal" in d or not cur:
+            goal = clean(d.get("goal"), ROUTINE_GOAL_MAX + 1)
+            if not goal or len(goal) > ROUTINE_GOAL_MAX:
+                raise ValueError(f"un objectif de 1 à {ROUTINE_GOAL_MAX} caractères : ce qui compte comme progrès et sa mesure")
+            o["goal"] = goal
+        if "enabled" in d:
+            if not isinstance(d["enabled"], bool):
+                raise ValueError("actif : vrai ou faux")
+            o["enabled"] = d["enabled"]
+        if "priority" in d:
+            if d["priority"] not in ROUTINE_PRIORITIES:
+                raise ValueError("priorité : haute, normale ou basse")
+            o["priority"] = d["priority"]
+        if not cur:
+            ascii_ = unicodedata.normalize("NFKD", o["title"]).encode("ascii", "ignore").decode().lower()
+            o["id"] = re.sub(r"[^a-z0-9]+", "-", ascii_).strip("-")[:40].strip("-")
+            if not o["id"]:
+                raise ValueError("un titre avec au moins une lettre ou un chiffre")
+            if any(x.get("id") == o["id"] for x in cat):
+                raise ValueError(f"l'objectif « {o['id']} » existe déjà")
+        o.update(by="director via console", at=now_iso())
+        o = {k: o.get(k) for k in ("id", "title", "goal", "enabled", "priority", "by", "at")}
+        if cur:
+            cat[cat.index(cur)] = o
+        else:
+            cat.append(o)
+        tmp = ROUTINE_CAT.with_suffix(".tmp")
+        tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n")
+        os.replace(tmp, ROUTINE_CAT)
+        return o
+
+
 def run_lot(run: dict, pr_day: dict, days: list[str]) -> str | None:
     """The lot (its date) of one routine run: the auto/<date> its session was
     spawned on (its record's release), else the lot holding its PR, else the
@@ -3339,6 +3433,7 @@ def build_state() -> dict:
         "budget": budget(), "quota": q, "max_workers": live["DRIVE_MAX_WORKERS"], "drive_every_min": live["DRIVE_EVERY_MIN"],
         "weekly_hard_pct": live["WEEKLY_HARD_PCT"],
         "workers_cfg": workers_cfg(live),
+        "routines": routines_view(),   # Réglages › Routines: the auto objectives, their runs over 7 days and last run
         "host": host(),   # the machine's vital signs (État › Machine)
         "running": running, "sessions": [s for s in sess if s["status"] != "running"][:40],
         "ledger": ledger(sess),
@@ -3986,6 +4081,13 @@ def act(path: str, d: dict) -> dict:
         wake()
         STATE.bump()
         return {"ok": True}
+
+    if path == "/api/routines":
+        # Create or change an auto objective (Réglages › Routines); its id never
+        # changes and none is deleted: cutting it is enough.
+        o = routines_save(d)
+        STATE.bump()
+        return {"ok": True, "routine": o}
 
     if path == "/api/release-summary":
         version = one_line(d.get("version"), 40)

@@ -403,14 +403,35 @@ snapshot_body() {
 #     (Réglages › Chantiers): off sends none, even under « Tout consommer »;
 #     idle sends none while the release queue (open non-draft PRs into
 #     release/*, plus running chantiers off auto/*) is over AUTO_QUEUE_MAX, a
-#     failed gh count blocking it too.
+#     failed gh count blocking it too. The mail names one objective of
+#     operating/routines.json (Réglages › Routines, auto_pick); none active
+#     sends none.
 auto_running() {
   find "$SESSIONS" -maxdepth 1 -name '*.json' -exec cat {} + 2>/dev/null |
     jq -s '[.[] | select(.status == "running" and ((.release // "") | startswith("auto/")))] | length' 2>/dev/null || echo 0
 }
+# The auto objective to work on: among the enabled ones of operating/routines.json,
+# the fewest runs over 7 days (memory/log/routines.jsonl) per weight of its
+# priority (haute 3, normale 2, basse 1), ties to the least recently run (never
+# run first). One JSON line {id, title, goal, priority, week, last, recent: its
+# last 5 runs}; nothing when none is enabled; rc 1 when the catalogue is unreadable.
+auto_pick() {
+  local since; since=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
+  { cat "$GUILDERY_HOME/memory/log/routines.jsonl" 2>/dev/null || true; } |
+    jq -cnR --slurpfile cat "$GUILDERY_HOME/operating/routines.json" --arg since "$since" '
+      [inputs | fromjson? | objects | select(.date and .routine)] as $runs
+      | [$cat[0].routines[] | select(.enabled == true) | . as $o
+         | [$runs[] | select(.routine == $o.id)] as $mine
+         | {id, title, goal, priority, week: ([$mine[] | select(.date >= $since)] | length),
+            last: ([$mine[].date] | max // ""), recent: $mine[-5:]}
+         | .score = .week / ({"haute": 3, "normale": 2, "basse": 1}[.priority] // 2)]
+      | sort_by(.score, .last) | first // empty'
+}
 auto_wake() { # sets auto_note; 0 = mail sent
-  local u lost resets n prs queue
+  local u lost resets n prs queue pick
   if [ "$AUTO_MODE" = off ]; then auto_note="no auto: coupé (Réglages › Chantiers)"; return 1; fi
+  pick=$(auto_pick) || { auto_note="no auto: operating/routines.json illisible"; return 1; }
+  if [ -z "$pick" ]; then auto_note="no auto: aucune routine active"; return 1; fi
   local free; free=$(df -B1 --output=avail / | awk 'NR==2 {print int($1 / 1073741824)}')   # whole GiB, rounded down
   if [ "${free:-0}" -lt "$MIN_FREE_GIB" ]; then auto_note="no auto: ${free:-?} GiB free on /, under $MIN_FREE_GIB"; return 1; fi
   u=$("$here/usage" --json 2>/dev/null) || { auto_note="no auto: quota unknown"; return 1; }
@@ -435,10 +456,10 @@ auto_wake() { # sets auto_note; 0 = mail sent
   touch -d "@$tick_at" "$drive_dir/drive.last"
   { printf 'from: auto\n\nThe week is set to end with ~%s %% unused at the reset (%s UTC): start one auto chantier on `auto/%s` (governor.md § Drive, level 6 « Auto »).\n\n' \
       "$lost" "${resets:0:16}" "$day"
-    printf 'Routines registry, last 5 runs (memory/log/routines.jsonl):\n'
-    tail -n 5 "$GUILDERY_HOME/memory/log/routines.jsonl" 2>/dev/null | sed 's/^/    /' | grep . || echo '    (none yet)'
+    jq -r '"Objective `\(.id)` (Réglages › Routines, priority \(.priority), \(.week) run(s) over 7 days): \(.title)\nGoal: \(.goal)\n\nIts last 5 runs (memory/log/routines.jsonl):"' <<<"$pick"
+    jq -c '.recent[]' <<<"$pick" | sed 's/^/    /' | grep . || echo '    (none yet)'
     printf '\n%s\n' "$drive_body"; } > "$MAILBOXES/governor/$(date -u +%Y%m%dT%H%M%S)-auto.md"
-  auto_note="auto mail sent (~$lost % lost at the reset, auto/$day)"
+  auto_note="auto mail sent: $(jq -r .id <<<"$pick") (~$lost % lost at the reset, auto/$day)"
 }
 
 # 5c''. Dependency lots (norms/L5-quality.md § « Mises à jour de dépendances »):

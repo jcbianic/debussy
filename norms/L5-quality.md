@@ -128,11 +128,10 @@ with quota unused, and the Director validates the whole batch once.
    `AUTO_MIN_LOST_PCT` of the week lost at the reset at the last 24 h's rate,
    the 5-hour window is under its hold, chantiers are on (no `NO_BUILD`) and
    fewer than `AUTO_MAX` auto chantiers run (`guildery.conf`).
-2. **What.** Tests only: a routine of `operating/routines.json` (flake, test
-   depending on order, slow suite, backend coverage, test factorisation) or a
-   test issue with no milestone and no PR. Never an issue of a milestone: it
-   belongs to a release. A cause found in application code is not fixed
-   there: it becomes an issue for a release.
+2. **What.** Tests only: an active objective of Réglages › Routines
+   (`operating/routines.json`, the one the tick's `auto` mail names). Never
+   an issue of a milestone: it belongs to a release. A cause found in
+   application code is not fixed there: it becomes an issue for a release.
    **2b. Redundant tests (Director 2026-10-04, ask 1962330a3f, option B).**
    The `test-factorisation` routine removes more test lines than it adds, with
    the same assertions and the same coverage. It MAY delete a test only when

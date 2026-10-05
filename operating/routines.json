@@ -1,58 +1,60 @@
 {
-  "about": "Auto work catalogue (governor.md § Drive, level 6 « Auto »; norms/L5-quality.md § « Branches auto/<date> »). On an `auto` mail the governor takes the routine and the target run least recently according to memory/log/routines.jsonl, or a free test issue. Everything lands on auto/<reset day> and touches only AUTO_PATHS (guildery.conf). A cause found in application code is not fixed here: it becomes an issue for a release. Targets on a protected path (auth, billing, migrations, infra, AI prompts) are left out: bin/auto-merge would never take them.",
-  "registry": "memory/log/routines.jsonl: one line per run, {\"date\", \"routine\", \"target\", \"session\", \"issue\", \"pr\"}",
+  "about": "Auto objectives (governor.md § Drive, level 6 « Auto »; norms/L5-quality.md § « Branches auto/<date> »), edited by the Director in Réglages › Routines (bin/console POST /api/routines). Each says what counts as progress and how to measure it; where and how is the agent's. bin/tick names on each `auto` mail the active objective with the fewest runs over 7 days per weight (haute 3, normale 2, basse 1; ties: least recently run); a disabled one is never taken. Everything lands on auto/<reset day> and touches only AUTO_PATHS (guildery.conf). A cause found in application code is not fixed here: it becomes an issue for a release. Protected paths (auth, billing, migrations, infra, AI prompts) are left out: bin/auto-merge would never take them.",
+  "registry": "memory/log/routines.jsonl: one line per run, {\"date\", \"routine\": <objective id>, \"target\": <where the agent chose to work>, \"session\", \"issue\", \"pr\"}",
   "routines": [
     {
       "id": "flake",
-      "title": "Flake à corriger",
-      "how": "A test of the target red in one ci-fast run and green on the same code in another (runtime/verify/results/*.json: failures_tail of red results; inklyne logs/ci/runs/). Reproduce it (the file alone, repeated, then with its neighbours), fix its cause in the test or its setup.",
-      "targets": ["frontend/tests (vitest)", "frontend/tests/ui-integration", "backend/tests (pytest)"]
+      "title": "Supprimer les tests instables",
+      "goal": "Progrès : un test rouge dans un run de ci-fast et vert sur le même code dans un autre (runtime/verify/results/*.json, logs/ci/runs/ d'inklyne) ne l'est plus, par un correctif de sa cause dans le test ou son setup. Mesure : le test répété, seul puis avec ses voisins, avant/après (« instable 3/20 sur main → 0/20 »). Une cause dans le code applicatif devient une issue de release.",
+      "enabled": true,
+      "priority": "normale",
+      "by": "improve-2026-10-04-d52",
+      "at": "2026-10-05T10:33:03+02:00"
     },
     {
       "id": "order-dependent",
-      "title": "Test dépendant de l'ordre",
-      "how": "Run the target's test files alone, then in reverse and shuffled order. A test whose result depends on the order leaks or expects shared state (module mocks, stores, fixtures, DB rows, timers): make it set up and clean what it uses.",
-      "targets": [
-        "frontend/tests/components", "frontend/tests/composables", "frontend/tests/stores", "frontend/tests/pages",
-        "frontend/tests/utils", "frontend/tests/middleware", "frontend/tests/editor", "frontend/tests/projects",
-        "frontend/tests/sessions", "frontend/tests/base",
-        "backend/tests/api", "backend/tests/core", "backend/tests/projects", "backend/tests/stories",
-        "backend/tests/sessions", "backend/tests/notifications", "backend/tests/circles", "backend/tests/sharing"
-      ]
+      "title": "Rendre les tests indépendants de leur ordre",
+      "goal": "Progrès : chaque test passe seul, dans l'ordre, à l'envers et mélangé ; il installe et nettoie ce qu'il utilise (mocks de module, stores, fixtures, lignes en base, timers), jamais réordonné ni sauté. Mesure : les fichiers visés lancés seuls, à l'envers et mélangés, avant/après, échecs comptés.",
+      "enabled": true,
+      "priority": "normale",
+      "by": "improve-2026-10-04-d52",
+      "at": "2026-10-05T10:33:03+02:00"
     },
     {
       "id": "suite-speed",
-      "title": "Lenteur de la suite à réduire",
-      "how": "The target's slowest tests and files (vitest per-file durations, pytest --durations=20): cut their time without dropping an assertion (shared or lighter fixtures, fake timers instead of real waits, smaller data). Report the before/after durations in the PR.",
-      "targets": ["frontend vitest", "backend pytest"]
+      "title": "Accélérer les suites de tests",
+      "goal": "Progrès : une suite (vitest frontend, pytest backend) plus rapide sans perdre une assertion (fixtures partagées ou plus légères, faux timers au lieu d'attentes réelles, données plus petites). Mesure : durées avant/après (vitest par fichier, pytest --durations=20), au moins 3 runs de chaque côté, médiane et écart ; un gain dans le bruit n'en est pas un.",
+      "enabled": true,
+      "priority": "normale",
+      "by": "improve-2026-10-04-d52",
+      "at": "2026-10-05T10:33:03+02:00"
     },
     {
       "id": "backend-coverage",
-      "title": "Couverture backend",
-      "how": "The target module's uncovered lines and branches (pytest --cov on backend/app/<target>): add tests for the behaviour as it is, at the lowest tier that observes it. A test that reveals a bug: mark nothing as expected-to-fail, open an issue for a release instead.",
-      "targets": [
-        "api/projects", "api/stories", "api/sessions", "api/notifications", "api/circles", "api/sharing",
-        "api/reviews", "api/reminders", "api/commitments", "api/gamification", "api/engagement",
-        "api/annotations", "api/import_export", "api/digests", "api/writer_profile", "core"
-      ]
+      "title": "Monter la couverture du backend",
+      "goal": "Progrès : la couverture d'un module de backend/app monte par des tests du comportement tel qu'il est, au plus bas niveau qui l'observe, pas des tests de lignes. Mesure : pytest --cov du module avant/après. Un test qui révèle un bug n'est pas marqué xfail : une issue de release à la place.",
+      "enabled": true,
+      "priority": "normale",
+      "by": "improve-2026-10-04-d52",
+      "at": "2026-10-05T10:33:03+02:00"
     },
     {
       "id": "test-factorisation",
-      "title": "Factorisation des tests (autant avec moins de lignes)",
-      "how": "The target's test files with the most duplication: shared fixtures and data builders, near-identical tests grouped into parametrized tests (it.each / pytest.mark.parametrize), duplicated helpers merged. Same assertions, same coverage. The PR must remove more test lines than it adds: measure it (git diff --shortstat) and the target's coverage before/after (identical) in its body. A redundant test MAY be deleted only when another test covers the same lines with the same or stronger assertions (Director, 2026-10-04, norms/L5-quality.md § Branches auto/<date>, 2b): the PR body lists each deletion as `path::test — covered by path::test, same assertions` with the coverage proof; any other assertion removed, loosened or skipped is a blocker.",
-      "targets": [
-        "frontend/tests/components", "frontend/tests/composables", "frontend/tests/stores", "frontend/tests/pages",
-        "frontend/tests/utils", "frontend/tests/middleware", "frontend/tests/editor", "frontend/tests/projects",
-        "frontend/tests/sessions", "frontend/tests/base",
-        "backend/tests/api", "backend/tests/core", "backend/tests/projects", "backend/tests/stories",
-        "backend/tests/sessions", "backend/tests/notifications", "backend/tests/circles", "backend/tests/sharing"
-      ]
+      "title": "Autant de tests avec moins de lignes",
+      "goal": "Progrès : moins de lignes de test pour les mêmes assertions et la même couverture (fixtures et constructeurs partagés, tests quasi identiques paramétrés, helpers fusionnés). Mesure : git diff --shortstat (plus de lignes retirées qu'ajoutées) et couverture avant/après identique. Un test n'est supprimé que si un autre couvre les mêmes lignes avec des assertions au moins aussi fortes, listé dans la PR (L5 § Branches auto, 2b).",
+      "enabled": true,
+      "priority": "normale",
+      "by": "improve-2026-10-04-d52",
+      "at": "2026-10-05T10:33:03+02:00"
     },
     {
       "id": "free-test-issue",
-      "title": "Issue de test libre",
-      "how": "An open inklyne issue about tests (type:test, domain:testing, or a failing/flaky spec), with no milestone and no PR in any state that references it (gh pr list --state all --search \"<N>\"), whose fix stays in AUTO_PATHS. Never an issue of a milestone: it belongs to a release.",
-      "targets": []
+      "title": "Fermer les issues de test hors release",
+      "goal": "Progrès : une issue ouverte sur les tests (type:test, domain:testing, spec instable ou en échec), sans milestone ni PR dans aucun état, corrigée sans sortir d'AUTO_PATHS. Mesure : le test de l'issue rouge avant, vert après (répété s'il était instable). Jamais une issue de milestone : elle appartient à une release.",
+      "enabled": true,
+      "priority": "normale",
+      "by": "improve-2026-10-04-d52",
+      "at": "2026-10-05T10:33:03+02:00"
     }
   ]
 }

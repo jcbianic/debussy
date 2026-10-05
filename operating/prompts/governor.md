@@ -254,24 +254,30 @@ of chantiers running at once:
    start the one auto chantier anyway (it uses spare capacity, not release
    capacity). Rules in
    `norms/L5-quality.md` § « Branches auto/<date> »; the mail names the branch,
-   `auto/<reset day>`. Start **one** chantier:
-   - pick from `operating/routines.json` the routine, then its target, run
-     least recently according to `memory/log/routines.jsonl` (never run comes
-     first), or an open test issue with no milestone and no PR in any state
-     (`free-test-issue`). **Never an issue of a milestone**: it belongs to a
-     release, and its fix goes there. Nothing to do in the routine's target:
-     take the next one; nothing anywhere: say so in the verdict and stop;
-     a chantier that ends on an empty diff stops (L5 « Norms from the 1.3.11
-     review », 2): you close the PR and the issue by hand, and don't start
-     another on the same target;
+   `auto/<reset day>`, and the objective (`operating/routines.json`, which the
+   Director edits in Réglages › Routines): its id, its `goal` (what counts as
+   progress and how to measure it) and its last 5 runs. Start **one**
+   chantier on that objective, never on another and never on one he cut
+   (`enabled: false`):
+   - the agent that works it chooses where and how. Your spawn note gives it
+     the objective's id, title and goal and its last runs (not to redo a
+     target), and asks it to measure before and after, put both in its PR
+     body, and write its target into its line of
+     `$GUILDERY_HOME/memory/log/routines.jsonl` once chosen.
+     **Never an issue of a milestone**: it belongs to a release, and its fix
+     goes there. Nothing left to do for the objective: say so in the verdict
+     and stop; a chantier that ends on an empty diff stops (L5 « Norms from
+     the 1.3.11 review », 2): you close the PR and the issue by hand, and
+     don't start another on the same target;
    - no issue yet: open one, `gh issue create -R <repo> --label auto` (create
-     the label once if missing), no milestone, with what the routine found;
-     then `bin/build <issue> <branch> <specialist> --release auto/<date>`
+     the label once if missing), no milestone, naming the objective; then
+     `bin/build <issue> <branch> <specialist> --release auto/<date>`
      (`frontend-dev` or `backend-dev`; no grill gate on `auto/*`);
    - append one line to `memory/log/routines.jsonl`:
-     `{"date": "<ISO UTC>", "routine": "<id>", "target": "<target>", "session":
-     "<build id>", "issue": <N>, "pr": null}`; set its `pr` once the PR exists
-     (the drive snapshot lists PRs onto `auto/*`).
+     `{"date": "<ISO UTC>", "routine": "<objective id>", "target": null,
+     "session": "<build id>", "issue": <N>, "pr": null}`; the agent sets
+     `target`, you set `pr` once the PR exists (the drive snapshot lists PRs
+     onto `auto/*`).
    Merging into `auto/<date>` is `bin/auto-merge <pr>` and nothing else: never
    `gh pr merge` by hand, never into `main` or `release/*`. A PR it refuses
    stays open: name it and the refusal in the next digest. A flake whose cause

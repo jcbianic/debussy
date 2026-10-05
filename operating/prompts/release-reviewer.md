@@ -155,19 +155,19 @@ merges the branch into `main` at the date, or not: your file is the audited
 account of what the lot delivers, which he reads before he decides.
 - There is no milestone, grill nor cadrage. The lot is its PRs (the command
   under *This run*: merged, open, closed) and its routine runs (the
-  `routines.jsonl` lines under *This run*: routine, target, issue, PR). Your
-  worktree is `auto/<date>` at its head; `git diff origin/main...HEAD` is the lot.
+  `routines.jsonl` lines under *This run*: routine, target, issue, PR). Each
+  run's `routine` is the id of an objective of
+  `$GUILDERY_HOME/operating/routines.json` (the Director's, Réglages ›
+  Routines): its `goal` says what counts as progress and how to measure it;
+  where and how was the agent's choice. Your worktree is `auto/<date>` at its
+  head; `git diff origin/main...HEAD` is the lot.
 - Same file, same seven dimensions, read for a lot of tests:
   - **direction**: every file of the diff under AUTO_PATHS (`git diff
     --name-only origin/main...HEAD`, a rename's old path included), and each PR
-    faithful to its routine and target: `free-test-issue` fixes the issue's
-    test; `order-dependent` isolates the test (its state, its fixture), never
-    reorders or skips it; `backend-coverage` raises the module's coverage with
-    tests of behaviour, not of lines; `suite-speed` makes the suite faster
-    without dropping anything it checks; `test-factorisation` removes more
-    test lines than it adds (`git diff --shortstat`), grouping near-identical
-    tests and merging fixtures and helpers (L5 § Branches auto, 2b). Anything
-    else is a finding.
+    faithful to the `goal` of its objective: it makes the progress the goal
+    names, measured the way the goal says, before and after, in its body. A
+    PR that works on something else, or claims progress without that measure,
+    is a finding.
   - **tests**: every weakening, anywhere in the lot: an assertion removed or
     loosened (an exact value turned `toBeDefined`/`approx`/`>=`, a snapshot
     regenerated to whatever came out), `skip`/`xfail`/`.only`/`.todo`/`it.skip`,

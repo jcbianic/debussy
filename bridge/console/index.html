@@ -730,6 +730,7 @@ const NAV = [
     {k: "settings", l: "Marche", hint: () => [S.paused.on ? "en pause" : "en marche", S.build_off.on && "usine arrêtée", S.discord_off.on && "Discord coupé"].filter(Boolean).join(" · ")},
     {k: "settings/budget", l: "Budget", hint: () => BUDGET_KEYS.some(budgetLevel) ? "consigne en cours" : "normal"},
     {k: "settings/factory", l: "Chantiers", hint: () => `${(S.workers_cfg || {}).max_workers ?? S.max_workers ?? "?"} en parallèle`},
+    {k: "settings/routines", l: "Routines", hint: () => { const n = (S.routines || []).filter(o => o.enabled).length; return `${n} active${n > 1 ? "s" : ""}`; }},
     {k: "settings/models", l: "Modèles", hint: () => "par département"},
     {k: "settings/remote", l: "Accès distant", hint: () => !S.remote ? "" : S.remote.on ? "ouvert" : "fermé"},
     {k: "settings/usage", l: "Usage", hint: () => `${usd(S.cost_today) || "$0"} aujourd'hui`},
@@ -2958,6 +2959,7 @@ function renderSettings(sub = "") {
   const nav = subNav("settings"), pane = (h, body) => `<section class="panel" style="padding:1rem;margin-bottom:16px;max-width:760px"><h2 class="sec">${h}</h2>${body}</section>`;
   if (sub === "budget") return nav + renderBudget();
   if (sub === "factory") return nav + (workersPanel() || `<div class="empty">Réglages des chantiers pas encore lus.</div>`);
+  if (sub === "routines") return nav + routinesPanel();
   if (sub === "usage") return nav + pane("Quota Claude", quotaCharts()) + pane("Sessions", usageStats());
   if (sub === "machine") return nav + pane("Machine maintenant", hostRows()) + pane("Historique", machineCharts());
   if (sub === "remote") return nav + pane("Accès distant", remoteRows() || `<div class="empty">État de l'accès distant pas encore lu.</div>`);
@@ -2985,6 +2987,50 @@ function renderSettings(sub = "") {
     <div class="sp-row"><span>Gouverneur</span><b class="${g.cls}">${g.pulse ? `<span class="dot live"></span>` : ""}${g.long}
       ${g.wake ? `<button class="small" title="Réveiller le gouverneur maintenant : il fait un tour de drive" onclick="wakeGov()">${ico("alarm")} Réveiller</button>` : ""}</b></div>
     <div class="sp-note">${off ? "Discord coupé : les réponses restent dans la console ; un message que tu y écris le rallume, <code>DISCORD ON</code> aussi." : "Les réponses partent aussi sur Discord ; <code>DISCORD OFF</code> le coupe depuis Discord."}</div>`);
+}
+
+// Réglages › Routines (proposal 2026-10-04-d52): the auto objectives (operating/routines.json, bin/console
+// POST /api/routines), each a goal and its measure, never a procedure: the agent chooses where and how.
+// Each auto mail names the active one with the fewest runs over 7 days per weight (haute 3, normale 2,
+// basse 1: bin/tick auto_wake). The switch cuts or restores one at once; none is deleted.
+const ROUTINE_PRIO = ["haute", "normale", "basse"], ROUTINE_F = ["title", "goal", "priority"];
+function routinesPanel() {
+  const all = S.routines || [], nk = "rt-new";
+  const prio = k => `<label class="small">Priorité <select data-draft="${k}-priority">${ROUTINE_PRIO.map(v => `<option value="${v}">${v}</option>`).join("")}</select></label>`;
+  const fields = (k, b) => `<input type="text" maxlength="80" data-draft="${k}-title" placeholder="L'objectif : « Monter la couverture du backend »">
+    <textarea maxlength="600" data-draft="${k}-goal" placeholder="Ce qui compte comme progrès et comment le mesurer : « la couverture pytest --cov d'un module avant/après »"></textarea>
+    <div>${prio(k)}${b}</div>`;
+  if (drafts[nk + "-priority"] == null) drafts[nk + "-priority"] = "normale";
+  const card = o => { const k = "rt-" + o.id, l = o.last, n = o.runs_7d || 0;
+    for (const f of ROUTINE_F) if (drafts[`${k}-${f}`] == null) drafts[`${k}-${f}`] = o[f] || "";
+    return `<section class="panel" data-key="${k}" style="padding:1rem;margin-bottom:12px;max-width:760px">
+      <div class="sp-row" style="padding-top:0"><span class="small muted">${esc(o.id)} · ${n} run${n > 1 ? "s" : ""} sur 7 j · ${l
+        ? `dernier ${esc(dayhm(l.at))}${l.target ? ` sur ${esc(l.target)}` : ""}${l.pr ? ` · PR ${ghRef(l.pr)}` : l.issue ? ` · ${ghRef(l.issue)}` : ""}` : "jamais lancé"}</span>
+        <b>${o.enabled ? "actif" : "coupé"}<button class="power" role="switch" aria-checked="${!!o.enabled}" aria-label="Objectif actif" ${busy[k + "-on"] ? "disabled" : ""}
+          onclick="routineToggle('${o.id}', ${!o.enabled})" title="${o.enabled ? "Actif : clique pour le couper (plus aucun run auto)" : "Coupé : clique pour le rendre aux runs auto"}"><span class="sw"></span></button></b></div>
+      <div class="form">${fields(k, `<button class="primary" ${busy[k] ? "disabled" : ""} onclick="routineSave('${o.id}')">Enregistrer</button>`)}</div></section>`; };
+  return `<section class="panel" style="padding:1rem;margin-bottom:16px;max-width:760px"><h2 class="sec">Nouvel objectif</h2>
+      <p class="small muted" style="margin-top:0">Les sujets dont la Guildery se saisit seule quand la semaine finirait avec du quota perdu (Réglages › Chantiers, chantiers auto) :
+        des objectifs, pas des recettes ; l'agent qui en traite un choisit où et comment, mesure avant/après. Chaque mail auto prend l'objectif actif
+        qui a le moins tourné sur 7 jours au regard de sa priorité (haute ×3, normale ×2, basse ×1). Le périmètre reste les tests (AUTO_PATHS).</p>
+      <div class="form">${fields(nk, `<button class="primary" ${busy[nk] ? "disabled" : ""} onclick="routineSave()">Créer</button>`)}</div></section>
+    ${all.map(card).join("") || `<div class="empty">Aucun objectif.</div>`}`;
+}
+// The saved objective replaces its card's until the next state (its runs kept), so the fields refill from it.
+function routineKeep(o) {
+  const all = S.routines = S.routines || [], i = all.findIndex(x => x.id === o.id);
+  if (i < 0) all.push({...o, runs_7d: 0, last: null}); else all[i] = {...all[i], ...o};
+}
+function routineSave(id) {
+  const k = id ? "rt-" + id : "rt-new", body = Object.fromEntries(ROUTINE_F.map(f => [f, String(drafts[`${k}-${f}`] ?? "").trim()]));
+  send(k, "/api/routines", id ? {id, ...body} : body, r => {
+    routineKeep(r.routine);
+    ROUTINE_F.forEach(f => delete drafts[`${k}-${f}`]);
+    if (!id) toast(`Objectif « ${r.routine.title} » créé, actif.`);
+  });
+}
+function routineToggle(id, enabled) {
+  send(`rt-${id}-on`, "/api/routines", {id, enabled}, r => routineKeep(r.routine));
 }
 
 // ------------------------------------------------------------- clickable cards
