@@ -105,8 +105,12 @@ def conf(*names: str) -> dict:
 C = conf("INKLYNE_REPO", "INKLYNE_DIR", "RELEASE_BRANCH", "STACK_BIND", "STACK_HOST", "STACK_PORTAL_PORT",
          "CONSOLE_BIND", "CONSOLE_PORT", "CONSOLE_TLS_CERT", "CONSOLE_TLS_KEY", "WEEKLY_HARD_PCT", "PR_MAX_TOTAL_LOC",
          "MODEL_scout", "MODEL_default", "MODEL_slow", "CONTEXT_WARN_PCT", "DISCORD_OFF_FILE",
-         "LAN_NET", "REMOTE_DEVICES", "REMOTE_IDLE_MIN", "VOICE_TTS", "VOICE_TTS_DEVICE")
+         "LAN_NET", "REMOTE_DEVICES", "REMOTE_IDLE_MIN", "VOICE_TTS", "VOICE_TTS_DEVICE",
+         "PRODUCT_NAME", "PRODUCT_PITCH", "RELEASE_NOTES_URL", "INSTANCE_NAME", "INSTANCE_TAGLINE")
 REPO = C["INKLYNE_REPO"]
+# The product as the prompts name it (guildery.conf § Instance): « le Director d'Inklyne (…) ».
+OF_PRODUCT = ("d'" if C["PRODUCT_NAME"][:1].lower() in tuple("aeiouyéèêàâîôû") else "de ") + C["PRODUCT_NAME"]
+PRODUCT_PITCH = f" ({C['PRODUCT_PITCH']})" if C["PRODUCT_PITCH"] else ""
 RUNTIME = HOME / "runtime"
 INBOX, OUTBOX = HOME / "bridge/inbox", HOME / "bridge/outbox"
 MAIL = RUNTIME / "mailboxes/governor"
@@ -2239,7 +2243,7 @@ def suggest_prompt(version: str) -> tuple[str, set[int]]:
         except (OSError, ValueError):
             continue
         past.append(f"- {a.get('version')} · direction : {a.get('priority') or '(aucune)'} · {one_line(a.get('summary'), 600)}")
-    return (f"Tu aides le Director d'Inklyne (une application d'écriture avec un coach IA) à choisir la direction "
+    return (f"Tu aides le Director {OF_PRODUCT}{PRODUCT_PITCH} à choisir la direction "
             f"de sa prochaine release, la {version}, une {NATURE_FR[nat]} : {NATURE_RULE[nat]}.\n"
             "Propose 3 ou 4 directions nettement différentes, chacune ancrée dans les priorités L2, la feuille de route "
             "de Product et les issues ouvertes sans milestone ci-dessous. Aucune ne reprend ce que porte déjà une release "
@@ -2467,7 +2471,7 @@ def scope_summary_prompt(v: str, view: dict, msgs: list[dict]) -> str:
     outs = [f"- − #{r['number']} {r['title'] or '(titre inconnu)'}"
             + (f" (désormais au milestone {r['milestone']})" if r["milestone"] else " (dans aucune autre release ouverte)")
             for r in view["removed"]]
-    return (f"Le Director d'Inklyne a validé le périmètre de la release {v} le {view['agreed']['at']}. Depuis, le "
+    return (f"Le Director {OF_PRODUCT} a validé le périmètre de la release {v} le {view['agreed']['at']}. Depuis, le "
             "milestone a bougé. Écris-lui en français un résumé de 2 à 4 phrases : ce qui est entré, ce qui est sorti, "
             "et pourquoi, d'après les messages ci-dessous seulement. N'invente rien : quand aucun message ne donne la "
             "raison d'un changement, écris « raison non trouvée dans la conversation » pour lui. Un message qui cite "
@@ -2918,7 +2922,7 @@ def archives_view(running: set) -> list[dict]:
 # record archived before (no `gates`) gets merged/packages/published from GitHub
 # at the first pass, never `live` (`gates_backfilled`): a read time would not
 # be when the page changed. An auto lot has no gates.
-RELEASE_NOTES_URL = "https://inklyne.app/release-notes"
+RELEASE_NOTES_URL = C["RELEASE_NOTES_URL"]
 GATES = ("merged", "packages", "published", "live")
 GATES_FR = {"merged": "mergée dans main", "packages": "paquets poussés (brouillon de release)",
             "published": "publiée", "live": "en ligne"}
@@ -3439,6 +3443,7 @@ def build_state() -> dict:
         t["loaded"] = t["id"] in recent
     return {
         "now": now_iso(), "release_branch": C["RELEASE_BRANCH"], "repo": REPO,
+        "instance_name": C["INSTANCE_NAME"], "instance_tagline": C["INSTANCE_TAGLINE"],
         "console_rev": console_rev(),   # the page offers a reload when it differs from the one it loaded with
         "paused": {"on": PAUSE.exists(), "text": read(PAUSE).strip()[:300]},
         "discord_off": {"on": DISCORD_OFF.exists(), "text": read(DISCORD_OFF).strip()[:300]},

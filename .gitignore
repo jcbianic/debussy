@@ -14,6 +14,8 @@ operating/workers.json
 operating/ledger/*.jsonl
 runtime/
 __pycache__/
+# A fork's instance overlay (guildery.conf § Instance): versioned in the fork, never here.
+instance.conf
 
 # Operational state: lives on the host, never in version control
 # (Director 2026-10-01). The repo holds how the Guildery works, not what it did.

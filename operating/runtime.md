@@ -837,6 +837,19 @@ bin/sync                                   # push main to origin now (what guild
 systemctl --user list-timers guildery-tick.timer
 ```
 
+## Instance
+A fork of the engine points it at its own product and brand without touching
+a tracked file: `instance.conf` at the root (git-ignored here, versioned by the
+fork; `GUILDERY_INSTANCE_CONF` names another path), sourced by `guildery.conf`
+just before the secrets, so every script and the console read it and it
+overrides any value above. Its keys: `INKLYNE_DIR` and `INKLYNE_REPO` (the
+product's checkout and GitHub repo; names kept for now), `PRODUCT_NAME` and
+`PRODUCT_PITCH` (how the console's prompts name the product: « le Director
+d'Inklyne (une application d'écriture avec un coach IA) »), `RELEASE_NOTES_URL`
+(the page whose `data-version` marks a release live), `INSTANCE_NAME` and
+`INSTANCE_TAGLINE` (the console's brand and tab title, « Mauricio · powered by
+Guildery »; empty tagline: none). No file: the defaults in `guildery.conf`.
+
 ## Secrets
 - `~/.config/guildery/secrets.env` (outside the repo, mode 600): `DISCORD_WEBHOOK_URL="https://discord.com/api/webhooks/…"` (fallback when the bot post fails)
 - `~/.claude/channels/discord/.env` (written by `/discord:configure`): `DISCORD_BOT_TOKEN=…`. `bin/notify` sources it itself, so sessions never inherit the token.

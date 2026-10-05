@@ -163,6 +163,7 @@ nav.tabs button:focus-visible{outline-offset:-4px;border-radius:var(--r2)}
 .ring .rv{display:inline-flex;flex-direction:column;line-height:1.1}.ring .rv i{font-style:normal;font-size:10px;color:var(--muted)}
 /* One row is the compact form (crest alone, bare gauges); with the tabs on their own row there is room for the names. */
 .brand .bn,.ring small{display:none}header.tworow .brand .bn,header.tworow .ring small{display:inline}
+.brand .bn small{margin-left:6px;font:500 12px/1 var(--font);letter-spacing:0;color:var(--muted)}   /* INSTANCE_TAGLINE (guildery.conf § Instance) */
 .bmode{font-size:13px;line-height:1}.bmode small{font-size:10px;margin-left:1px;color:var(--muted)}
 .bremote,.bstop{font-size:11.5px;font-weight:600;line-height:18px;padding:0 7px;border-radius:999px;background:var(--warn-soft);color:var(--warn);white-space:nowrap}
 button.bnew{font:inherit;font-size:12px;font-weight:600;line-height:18px;min-height:32px;padding:0 10px;border:0;border-radius:999px;background:var(--accent-soft);color:var(--accent);white-space:nowrap;cursor:pointer}
@@ -994,11 +995,14 @@ function renderBar() {
     : {cls: g.cls, icon: `<span class="dot ${g.pulse ? "live" : ""} ${hb.length ? "warn" : ""}"></span>`, long: g.long, short: g.short};
   const hdr = document.querySelector("header"), c = counts(), at = navParent(tab), dec = navBadge(navParent("decisions").n, c);
   hdr.classList.toggle("paused", paused);
+  // The instance's name and tagline (guildery.conf § Instance; without instance.conf: Guildery, none).
+  const brand = S.instance_name || "Guildery", tagline = S.instance_tagline || "", title = `${brand}${tagline ? " · " + tagline : ""} · console`;
+  if (document.title !== title) document.title = title;
   // The brand carries the decisions waiting on him: seen from every view, the phone's included.
   morph(document.getElementById("bar"), `<span class="brandwrap" onfocusout="navBlur(event)">
       <button class="brand" aria-expanded="${navOpen}" ${navOpen ? 'aria-controls="navmenu"' : ""} aria-label="Menu de navigation" onclick="navToggle()"
         onkeydown="if(event.key==='ArrowDown'){event.preventDefault();navToggle(true)}"
-        title="Toute la navigation${dec.title ? " · " + esc(dec.title) : ""}"><img src="/departments/governor.png" alt="" onerror="this.remove()"><span class="bn">Guildery</span>${dec.html}${ico("chev", "chev")}</button>
+        title="Toute la navigation${dec.title ? " · " + esc(dec.title) : ""}"><img src="/departments/governor.png" alt="" onerror="this.remove()"><span class="bn">${esc(brand)}${tagline ? `<small>${esc(tagline)}</small>` : ""}</span>${dec.html}${ico("chev", "chev")}</button>
       ${navOpen ? navMenu(c, at) : ""}</span>
     <span class="cluster">
       ${consoleStale() ? `<button class="bnew" onclick="reloadConsole()" title="La console a changé sur le serveur (${esc(S.console_rev)}, chargée : ${esc(pageRev.rev)}) : recharger la page"><span class="hide-m">Nouvelle version · </span>Recharger</button>` : ""}
