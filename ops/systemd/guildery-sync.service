@@ -1,0 +1,7 @@
+[Unit]
+Description=The Guildery — push main to origin (bin/sync)
+
+[Service]
+Type=oneshot
+Environment=PATH=%h/.nvm/versions/node/v24.12.0/bin:%h/.yarn/bin:%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/media/jcbianic/FastData/jcbianic/Projets/guildery/bin/sync

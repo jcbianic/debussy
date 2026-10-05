@@ -41,6 +41,7 @@ channel plugin). State lives in
 | `ops/systemd/guildery-stack-portal.service` | the portal, `Restart=always` |
 | `ops/systemd/guildery-console.service` | the console, `Restart=always` |
 | `ops/systemd/guildery-compact@.service` + `guildery-compact-{daily,weekly}.timer` | nightly 23:40 Paris, weekly Thursday 23:55 |
+| `ops/systemd/guildery-sync.{service,timer}` | `bin/sync` every 6 h (00/06/12/18:15 Paris, `Persistent=true`): pushes `main` (only `main`, never forced) to origin under `runtime/land.lock`; origin diverged: `sync.refused` + notify, nothing written; fetch/push failed: `sync.failed` + notify; pushed: `sync.ok` |
 
 ## What a tick does
 1. `reconcile`: running sessions whose process died are marked `lost`.
@@ -817,6 +818,7 @@ touch operating/PAUSE                      # kill-switch;  rm to resume
 touch operating/DISCORD_OFF                # nothing posted to Discord;  rm to turn it back on
 touch operating/NO_BUILD                   # usine à l'arrêt: no chantier starts;  rm to relaunch
 tail -f runtime/logs/tick.log
+bin/sync                                   # push main to origin now (what guildery-sync.timer does every 6 h)
 systemctl --user list-timers guildery-tick.timer
 ```
 
