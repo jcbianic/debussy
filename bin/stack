@@ -180,7 +180,12 @@ cmd_up() {
   }
 
   step "checkout ${sha:0:8}"
-  if [ ! -d "$WORKTREE" ]; then
+  # A stack directory without its own .git (left by a build still writing into it
+  # after `stack rm`) is not a worktree: git -C would reach the enclosing inklyne
+  # checkout and force-checkout it. Drop it and make the worktree again.
+  if [ ! -e "$WORKTREE/.git" ]; then
+    rm -rf "$WORKTREE"
+    git -C "$INKLYNE_DIR" worktree prune >> "$out" 2>&1
     git -C "$INKLYNE_DIR" worktree add -q --detach "$WORKTREE" "$sha" >> "$out" 2>&1 || fail checkout
   fi
   { git -C "$WORKTREE" checkout -q --detach -f "$sha" && git -C "$WORKTREE" clean -fdq; } >> "$out" 2>&1 || fail checkout
