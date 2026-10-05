@@ -87,7 +87,7 @@ def decide(pr: int, view: dict, files: list[dict]) -> list[str]:
     why: list[str] = []
     base = view.get("baseRefName") or ""
     if not AUTO_BASE.fullmatch(base):
-        why.append(f"base {base or '?'} is not auto/<YYYY-MM-DD> (main and release/* are the Director's)")
+        why.append(f"base {base or '?'} is not auto/<YYYY-MM-DD> (main is the Director's; release/* merges follow his approve)")
     if view.get("state") != "OPEN":
         why.append(f"PR is {str(view.get('state')).lower()}")
     if view.get("isDraft"):

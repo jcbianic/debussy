@@ -67,8 +67,11 @@ screenshots, dev-stack link + QA plan, decisions panel), alongside the swarm's
 own `.swarm_release/` monitor and `omp stats` `:3847`.
 
 ## Safety model (unchanged, structural)
-- **`main` branch-protected** — specialists open PRs onto `release/<id>`, never
-  merge `main`; the director's `release → main` merge is the ship gate.
+- **`main` is the Director's, by convention** — no branch protection (inklyne is
+  private on the free plan; Director 2026-10-05, ask 771fe5b5e0 B): the
+  Guildery and its bot may merge onto `release/<id>`, `auto/<date>` and their
+  own branches, never onto `main`; the director's `release → main` merge is the
+  ship gate.
 - **Label / protected-path gate** — governor never shapes `protected-path`
   work (auth, billing, migrations, infra, prompts) into auto-buildable issues.
 - **`PAUSE` file** — governor writes HOLD while present; supervisor can stop the
