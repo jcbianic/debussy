@@ -27,7 +27,8 @@ removes runtime/quota.hardstop), DISCORD_OFF, NO_BUILD (« Concerts »), NO_IMPR
 auto-amélioration directive: the Director lifts it by deleting the file) and
 NO_VERIFY (« Répétitions »), which are files, and the remote access (« Ouvrir » writes
 REMOTE_ON, « Couper » removes it, « Autoriser… »/« Retirer » edit
-operating/remote-devices.json); his merge of a release into main from the Livraison tab, done by the
+operating/remote-devices.json, the delay and the time window edit
+operating/remote.json); his merge of a release into main from the Livraison tab, done by the
 page once every check is green, the trace in the release's conversation; his
 launch of a new release (« Nouvelle release »: its branch cut from main and its
 milestone), the trace in the cadrage's conversation; the Installation of an
@@ -41,9 +42,10 @@ loads once without the live connection (headless screenshots). Off loopback the
 page asks for the login set with `console passwd`, then
 a signed cookie keeps the device in for 90 days. Off the LAN (the Freebox's WireGuard VPN), only
 the authorised devices get in (REMOTE_DEVICES and operating/remote-devices.json),
-while operating/REMOTE_ON exists (opened on Discord or from the console on the
-LAN, closed after REMOTE_IDLE_MIN without use): every other request gets a 403
-before the login (« Accès distant », class Remote).
+while operating/REMOTE_ON exists (opened on Discord, from the console on the
+LAN or by the time window of operating/remote.json, closed after
+REMOTE_IDLE_MIN or that file's delay without use, never during the window):
+every other request gets a 403 before the login (« Accès distant », class Remote).
 
 Three guards come before anything else (fiche c08, DNS rebinding and CSRF):
 - Host: only the names listed at startup, each with :PORT (localhost,
@@ -114,6 +116,7 @@ from host import host, HOST_LIMITS, SAMPLE_KEYS as HOST_SAMPLE_KEYS   # noqa: E4
 import auto_scope as AUTO_SCOPE   # noqa: E402  (an auto objective's file scope, the L5 protected paths: bin/lib/auto_scope.py)
 import copy_lexicon as COPY   # noqa: E402  (the strict lexicon outside the app, grill 1.4.0 q8: bin/lib/copy_lexicon.py)
 from roster import roster_path, charter_path   # noqa: E402  (the instance's departments, else the engine's: bin/lib/roster.py)
+import remote as RL   # noqa: E402  (the remote access's delay and time window: bin/lib/remote.py)
 PARIS = ZoneInfo("Europe/Paris")
 
 
@@ -155,6 +158,7 @@ IMPROVE_OFF_MSG = "auto-amélioration suspendue (operating/NO_IMPROVE) : réécr
 NO_VERIFY = HOME / "operating/NO_VERIFY"   # Répétitions à l'arrêt: bin/verify's worker takes no request
 REMOTE_ON = HOME / "operating/REMOTE_ON"   # remote access open (Discord `REMOTE ON`, bin/responder, or « Ouvrir »); absent = closed
 DEVICES_FILE = HOME / "operating/remote-devices.json"   # {ip: name}: the remote devices authorised from the console (0600)
+REMOTE_SETTINGS = HOME / "operating/remote.json"   # {idle_min, window, by, at}: the delay and time window set from the console (0600)
 BUDGET = HOME / "operating/budget.json"   # read by guildery.conf: the same numbers for every script
 WORKERS = HOME / "operating/workers.json"   # read by guildery.conf: the chantiers' cap, the builders' profile and budget
 PRODUCTION = HOME / "operating/production.json"   # {"every_days": N}: the production analyst's cadence (bin/compact, git-ignored)
@@ -4927,7 +4931,7 @@ def conf_devices() -> dict:
 
 
 LAN, CONF_DEVICES = lan_net(), conf_devices()
-REMOTE_IDLE = max(1, int(C["REMOTE_IDLE_MIN"]) if C["REMOTE_IDLE_MIN"].isdigit() else 30) * 60   # seconds
+REMOTE_IDLE_CONF = max(1, int(C["REMOTE_IDLE_MIN"]) if C["REMOTE_IDLE_MIN"].isdigit() else 30)   # minutes
 
 
 def device_ip(ip) -> str:
@@ -4993,16 +4997,38 @@ def devices() -> dict:
     return _devices[2]
 
 
-def write_devices(d: dict) -> None:
-    """operating/remote-devices.json replaced at once (a .part file, 0600)."""
-    DEVICES_FILE.parent.mkdir(exist_ok=True)
-    tmp = DEVICES_FILE.with_name(DEVICES_FILE.name + ".part")
+_remote_cfg: tuple = (None, {"idle_min": REMOTE_IDLE_CONF, "window": None})   # (the file's stat key, its settings)
+
+
+def remote_settings() -> dict:
+    """operating/remote.json → {idle_min, window} (bin/lib/remote.py), re-read
+    when its stat changes. Missing, unreadable or refused: REMOTE_IDLE_MIN and
+    no window, the behaviour without the file."""
+    global _remote_cfg
+    try:
+        st = REMOTE_SETTINGS.stat()
+        key = (st.st_mtime_ns, st.st_ino, st.st_size)
+    except OSError:
+        key = None
+    if key != _remote_cfg[0]:
+        try:
+            raw = json.loads(REMOTE_SETTINGS.read_text()) if key else None
+        except (OSError, ValueError):
+            raw = None
+        _remote_cfg = (key, RL.settings(raw, REMOTE_IDLE_CONF))
+    return _remote_cfg[1]
+
+
+def write_private(path: Path, d: dict) -> None:
+    """A JSON file of operating/ replaced at once (a .part file, 0600)."""
+    path.parent.mkdir(exist_ok=True)
+    tmp = path.with_name(path.name + ".part")
     tmp.unlink(missing_ok=True)
     with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
         json.dump(d, f, ensure_ascii=False, indent=1, sort_keys=True)
         f.flush()
         os.fsync(f.fileno())
-    os.replace(tmp, DEVICES_FILE)
+    os.replace(tmp, path)
 
 
 def log_event(kind: str, **data) -> None:
@@ -5037,14 +5063,20 @@ class Remote:
     exists. The Director opens it on Discord (`REMOTE ON`, bin/responder) or
     from the console on the LAN (« Ouvrir », /api/remote/open); it closes on
     Discord (`REMOTE OFF`), with « Couper » (/api/remote/close) or here,
-    REMOTE_IDLE_MIN after the last remote request (or the opening). He
-    authorises and removes devices from the console on the LAN
-    (/api/remote/device, /api/remote/device/remove): those three endpoints are
-    refused to any remote client (Handler.do_POST), so a remote device can
-    neither authorise itself nor reopen. Each opening seen, closing, device
-    change and refusal is a remote.* event (a console action with its source
-    address, src); refusals are grouped, one event per address and reason per
-    minute with their count."""
+    REMOTE_IDLE_MIN after the last remote request (or the opening), or the
+    delay set from the console (operating/remote.json, improve-2026-10-05-d7).
+    That file's optional time window (bin/lib/remote.py remote_due) opens it at
+    its start (text « plage horaire », src=window) and keeps it open until its
+    end, after which the idle closing resumes; closed by hand during the
+    window, it stays closed until the next one (held). He authorises and
+    removes devices and sets the delay and the window from the console on the
+    LAN (/api/remote/device, /api/remote/device/remove, /api/remote/settings):
+    those endpoints and « Ouvrir » are refused to any remote client
+    (Handler.do_POST), so a remote device can neither authorise itself, nor
+    reopen, nor lengthen the delay or widen the window. Each opening seen,
+    closing, device change, settings change and refusal is a remote.* event (a
+    console action with its source address, src); refusals are grouped, one
+    event per address and reason per minute with their count."""
 
     def __init__(self):
         try:
@@ -5057,6 +5089,7 @@ class Remote:
         self.last = s.get("last") or {}   # device name → its last remote request (epoch)
         self.refused = s.get("refused") or {}   # unknown address → {count, last}
         self.recent = s.get("recent") or []   # the last 20 refusals: {at, ip, device, reason}
+        self.held = s.get("held")   # RL.hold() of the window occurrence closed by hand: no reopening in it
         self.pending = {}   # (ip, reason) → [refusals not in an event yet, time of the last event]
         self.dirty = False
 
@@ -5110,6 +5143,8 @@ class Remote:
     def _closed(self, by: str, now: float) -> None:
         log_event("remote.close", by=by, opened=iso(self.since), minutes=round((now - self.since) / 60))
         self.since = self.open_at = None
+        if by != "idle":   # by hand during the window: closed until the next one
+            self.held = RL.hold(datetime.fromtimestamp(now, PARIS), remote_settings()) or self.held
         self.dirty = True
 
     def _activity(self) -> float:
@@ -5122,18 +5157,26 @@ class Remote:
         RUNTIME.mkdir(exist_ok=True)
         tmp = REMOTE_STATE.with_suffix(".part")
         tmp.write_text(json.dumps({"since": self.since, "open_at": self.open_at, "last": self.last,
-                                   "refused": self.refused, "recent": self.recent}))
+                                   "refused": self.refused, "recent": self.recent, "held": self.held}))
         os.replace(tmp, REMOTE_STATE)
 
     def tick(self) -> None:
         """The watcher's pass (and the start's: after a restart the idle time is
         recomputed from the saved last requests): openings and closings seen,
-        the idle closing, the refusals' events due."""
+        the time window's opening, the idle closing (RL.remote_due), the
+        refusals' events due."""
         now = time.time()
         with self.lock:
-            if self._sync(now) and now - self._activity() > REMOTE_IDLE:
+            on = self._sync(now)
+            due = RL.remote_due(datetime.fromtimestamp(now, PARIS), remote_settings(),
+                                {"on": bool(on), "activity": self._activity(), "held": self.held})
+            if due == "close":
                 REMOTE_ON.unlink(missing_ok=True)
                 self._closed("idle", now)
+            elif due == "open":
+                REMOTE_ON.parent.mkdir(exist_ok=True)
+                REMOTE_ON.write_text("plage horaire\n")
+                self._sync(now, src="window")
             for (ip, reason), p in self.pending.items():
                 if p[0] and now - p[1] >= 60:
                     self._refused_event(ip, reason, p, now)
@@ -5157,6 +5200,19 @@ class Remote:
             self._sync(time.time(), src=src)
             self._save()
 
+    def configure(self, d: dict, src: str) -> None:
+        """The delay and the time window (from the LAN): operating/remote.json,
+        each of idle_min and window given in d replacing the current one
+        (window null: none), checked by bin/lib/remote.py (ValueError)."""
+        cur = remote_settings()
+        new = {"window": RL.window(d["window"]) if "window" in d else cur["window"]}
+        idle = RL.idle_min(d["idle_min"]) if "idle_min" in d else cur["idle_min"]
+        if "idle_min" in d or idle != REMOTE_IDLE_CONF:   # else REMOTE_IDLE_MIN still applies
+            new["idle_min"] = idle
+        with self.lock:
+            write_private(REMOTE_SETTINGS, new | {"by": src, "at": now_iso()})
+            log_event("remote.settings", **new, src=src)
+
     def authorise(self, ip, name, src: str) -> None:
         """« Autoriser… » (from the LAN): a device added to the console's file."""
         ip, name = device_ip(ip), device_name(name)
@@ -5166,7 +5222,7 @@ class Remote:
                 raise ValueError(f"{ip} est déjà autorisé ({known[ip]})")
             if name in known.values():
                 raise ValueError(f"le nom « {name} » est déjà pris")
-            write_devices(file_devices() | {ip: name})
+            write_private(DEVICES_FILE, file_devices() | {ip: name})
             self.refused.pop(ip, None)
             self.dirty = True
             log_event("remote.device", action="add", ip=ip, name=name, src=src)
@@ -5186,7 +5242,7 @@ class Remote:
                 raise ValueError(f"{ip} est déclaré dans guildery.conf (REMOTE_DEVICES) : à retirer là"
                                  if ip in CONF_DEVICES else f"{ip} n'est pas un appareil autorisé")
             name = mine[ip]
-            write_devices({k: v for k, v in mine.items() if k != ip})
+            write_private(DEVICES_FILE, {k: v for k, v in mine.items() if k != ip})
             self.last.pop(name, None)
             self.dirty = True
             log_event("remote.device", action="remove", ip=ip, name=name, src=src)
@@ -5197,10 +5253,12 @@ class Remote:
         not push the state at every request. A device's source: "conf"
         (REMOTE_DEVICES) or "console" (« Retirer » possible)."""
         minute = lambda ts: iso(ts - ts % 60)   # noqa: E731
+        cfg, now = remote_settings(), datetime.now(PARIS)
         with self.lock:
-            act = self._activity()
+            until, until_by = RL.closes_at(now, cfg, self._activity())
             return {"on": bool(self.since), "since": self.since and iso(self.since),
-                    "until": self.since and minute(act + REMOTE_IDLE), "idle_min": REMOTE_IDLE // 60,
+                    "until": self.since and minute(until), "until_by": until_by, "idle_min": cfg["idle_min"],
+                    "window": cfg["window"], "held": bool(self.held) and self.held == RL.hold(now, cfg),
                     "lan": C["LAN_NET"],
                     "devices": [{"name": n, "ip": ip, "last": minute(self.last[n]) if n in self.last else "",
                                  "source": "conf" if ip in CONF_DEVICES else "console"}
@@ -7457,21 +7515,25 @@ def act(path: str, d: dict) -> dict:
     raise KeyError(path)
 
 
-# Opening the remote access, authorising or removing a device: from the LAN or
-# loopback only (Handler.do_POST answers 403 to a remote client before this).
-REMOTE_LAN_ONLY = ("/api/remote/open", "/api/remote/device", "/api/remote/device/remove")
+# Opening the remote access, authorising or removing a device, the delay and the
+# time window: from the LAN or loopback only (Handler.do_POST answers 403 to a
+# remote client before this).
+REMOTE_LAN_ONLY = ("/api/remote/open", "/api/remote/device", "/api/remote/device/remove", "/api/remote/settings")
 
 
 def remote_act(path: str, d: dict, src: str) -> dict:
-    """« Ouvrir », « Autoriser… », « Retirer » (État › Accès distant); src: the
-    LAN or loopback address that asked, in the remote.* event."""
+    """« Ouvrir », « Autoriser… », « Retirer », the delay and « Plage horaire »
+    (Réglages › Accès distant); src: the LAN or loopback address that asked, in
+    the remote.* event."""
     d = d if isinstance(d, dict) else {}
     if path == "/api/remote/open":
         REMOTE.open(src)
     elif path == "/api/remote/device":
         REMOTE.authorise(d.get("ip"), d.get("name"), src)
-    else:
+    elif path == "/api/remote/device/remove":
         REMOTE.revoke(d.get("ip"), src)
+    else:
+        REMOTE.configure(d, src)
     STATE.bump()
     return {"remote": REMOTE.view()}
 

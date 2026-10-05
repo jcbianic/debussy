@@ -10,6 +10,7 @@ operating/NO_IMPROVE
 operating/DISCORD_OFF
 operating/REMOTE_ON
 operating/remote-devices.json
+operating/remote.json
 operating/budget.json
 operating/workers.json
 operating/production.json
