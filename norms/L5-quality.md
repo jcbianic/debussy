@@ -128,10 +128,14 @@ with quota unused, and the Director validates the whole batch once.
    `AUTO_MIN_LOST_PCT` of the week lost at the reset at the last 24 h's rate,
    the 5-hour window is under its hold, chantiers are on (no `NO_BUILD`) and
    fewer than `AUTO_MAX` auto chantiers run (`guildery.conf`).
-2. **What.** Tests only: an active objective of Réglages › Routines
-   (`operating/routines.json`, the one the tick's `auto` mail names). Never
-   an issue of a milestone: it belongs to a release. A cause found in
-   application code is not fixed there: it becomes an issue for a release.
+2. **What.** An active objective of Réglages › Routines
+   (`operating/routines.json`, the one the tick's `auto` mail names), on the
+   files under `AUTO_PATHS` (test directories and test configs) plus, per
+   objective, the file scope the Director sets on its card (`paths`: prefixes
+   ending in `/`, else exact files; never a protected path, refused when
+   saved). No scope: tests only (Director 2026-10-05, ask 1908e8d7a7 B). Never
+   an issue of a milestone: it belongs to a release. A cause found in a file
+   outside that scope is not fixed there: it becomes an issue for a release.
    **2b. Redundant tests (Director 2026-10-04, ask 1962330a3f, option B).**
    The `test-factorisation` routine removes more test lines than it adds, with
    the same assertions and the same coverage. It MAY delete a test only when
@@ -143,14 +147,17 @@ with quota unused, and the Director validates the whole batch once.
    asserts less, or lower coverage is a `blocker`. The list is carried into
    the `auto/<date>` → `main` PR (5) for the Director's check.
 3. **Where.** `auto/<date>`, the date being the day of the next reset, cut
-   from `main` by `bin/build --release auto/<date>`. No grill gate (no
+   from `main` by `bin/build --release auto/<date> --routine <objective id>`
+   (which names the objective's scope to the builder). No grill gate (no
    product decision enters it). Issue labelled `auto`, PR onto `auto/<date>`,
    no milestone. Every other rule of this file holds.
 4. **Merge into auto/<date>.** Only `bin/auto-merge <pr>`, a squash merge,
    only when every rule holds: base `auto/<date>` (never `main`, never
-   `release/*`); every file of the diff under `AUTO_PATHS` (test directories
-   and test configs: no application code, so no behaviour change); no
-   protected path (below); `make ci-fast` green on the head commit
+   `release/*`); every file of the diff under `AUTO_PATHS` or under the scope
+   of the objective the PR serves (its line in `memory/log/routines.jsonl`, by
+   PR then by issue; no line, an unknown objective or no scope: `AUTO_PATHS`
+   only; Director 2026-10-05, ask 1908e8d7a7 B); no protected path (below),
+   inside a scope too; `make ci-fast` green on the head commit
    (verification queue); the latest Guildery review newer than the last
    commit, `ready for Director`, no blocker; within the size caps. Otherwise
    the PR stays open and the digest names it. A test « fixed » by weakening

@@ -1,0 +1,81 @@
+"""bin/auto-merge's path rule (Director 2026-10-05, ask 1908e8d7a7 B): a file
+is allowed under AUTO_PATHS or under the scope of the objective the PR serves,
+found through memory/log/routines.jsonl; never a protected path."""
+import json
+import unittest
+from unittest import mock
+
+from tests.support import load_script, tmp_home
+
+AM = load_script("auto-merge")
+
+PR, ISSUE, SHA = 2101, 2100, "0123456789abcdef0123456789abcdef01234567"
+AUTO = ["frontend/tests/", "backend/tests/", "backend/pytest.ini"]
+CATALOGUE = {"routines": [
+    {"id": "build-time", "title": "t", "goal": "g", "enabled": True, "priority": "normale",
+     "paths": ["backend/pyproject.toml", "backend/app/core/"]},
+    {"id": "flake", "title": "t", "goal": "g", "enabled": True, "priority": "normale"},
+]}
+
+
+class PathRule(unittest.TestCase):
+    def setUp(self):
+        self.home = tmp_home(self)
+        p = mock.patch.object(AM, "AUTO_PATHS", AUTO)
+        p.start()
+        self.addCleanup(p.stop)
+        (self.home / "operating/routines.json").write_text(json.dumps(CATALOGUE))
+        (self.home / f"runtime/verify/results/1-pr{PR}-{SHA[:8]}.json").write_text(
+            json.dumps({"pr": PR, "sha": SHA, "mode": "fast", "status": "green"}))
+
+    def runs(self, *lines):
+        (self.home / "memory/log/routines.jsonl").write_text("".join(json.dumps(r) + "\n" for r in lines))
+
+    def decide(self, *paths, body=f"Closes #{ISSUE}"):
+        view = {"baseRefName": "auto/2026-10-10", "state": "OPEN", "isDraft": False, "headRefOid": SHA,
+                "headRefName": "auto-build-time", "body": body, "changedFiles": len(paths),
+                "commits": [{"committedDate": "2026-10-05T10:00:00Z"}],
+                "comments": [{"createdAt": "2026-10-05T11:00:00Z",
+                              "body": "## Guildery review\nVerdict: ready for Director\n0 blockers"}]}
+        return AM.decide(PR, view, [{"filename": p, "additions": 3} for p in paths])
+
+    def test_in_scope_by_issue_merges(self):
+        self.runs({"date": "2026-10-05T09:00:00Z", "routine": "build-time", "issue": ISSUE, "pr": None})
+        self.assertEqual(self.decide("backend/app/core/config.py", "backend/pyproject.toml", "backend/tests/test_a.py"), [])
+
+    def test_out_of_scope_names_the_scope(self):
+        self.runs({"date": "2026-10-05T09:00:00Z", "routine": "build-time", "issue": ISSUE, "pr": PR})
+        self.assertEqual(self.decide("backend/app/api/notes.py", "backend/pyproject.toml.bak"), [
+            "2 file(s) outside AUTO_PATHS + the scope of objective `build-time` (backend/pyproject.toml backend/app/core/): "
+            "backend/app/api/notes.py, backend/pyproject.toml.bak"])
+
+    def test_protected_inside_scope_refused(self):
+        self.runs({"date": "2026-10-05T09:00:00Z", "routine": "build-time", "issue": ISSUE, "pr": PR})
+        self.assertEqual(self.decide("backend/app/core/auth_tokens.py"), ["protected path (L5): backend/app/core/auth_tokens.py"])
+
+    def test_no_routine_line_is_auto_paths_only(self):
+        self.runs({"date": "2026-10-05T09:00:00Z", "routine": "build-time", "issue": 1999, "pr": 1998})
+        self.assertEqual(self.decide("backend/app/core/config.py", "backend/tests/test_a.py"), [
+            f"1 file(s) outside AUTO_PATHS (no routines.jsonl line for #{PR} or its issues): backend/app/core/config.py"])
+
+    def test_objective_without_scope_or_unknown(self):
+        for routine, words in (("flake", "objective `flake` has no file scope"),
+                               ("gone", "objective `gone` unknown to operating/routines.json")):
+            with self.subTest(routine=routine):
+                self.runs({"date": "2026-10-05T09:00:00Z", "routine": routine, "issue": ISSUE, "pr": PR})
+                self.assertEqual(self.decide("backend/pyproject.toml"),
+                                 [f"1 file(s) outside AUTO_PATHS ({words}): backend/pyproject.toml"])
+
+    def test_the_prs_own_line_wins_over_its_issue(self):
+        self.runs({"date": "2026-10-05T09:00:00Z", "routine": "flake", "issue": ISSUE, "pr": PR},
+                  {"date": "2026-10-05T10:00:00Z", "routine": "build-time", "issue": ISSUE, "pr": None})
+        self.assertEqual(self.decide("backend/pyproject.toml"),
+                         ["1 file(s) outside AUTO_PATHS (objective `flake` has no file scope): backend/pyproject.toml"])
+
+    def test_hand_edited_protected_entry_is_no_scope(self):
+        (self.home / "operating/routines.json").write_text(json.dumps({"routines": [
+            {"id": "build-time", "paths": ["infra/ci/"]}]}))
+        self.runs({"date": "2026-10-05T09:00:00Z", "routine": "build-time", "issue": ISSUE, "pr": PR})
+        self.assertEqual(self.decide("infra/ci/build.sh"), [
+            "1 file(s) outside AUTO_PATHS (objective `build-time` has no file scope): infra/ci/build.sh",
+            "protected path (L5): infra/ci/build.sh"])

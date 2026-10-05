@@ -146,11 +146,12 @@ origin/main...HEAD`, its PRs are the merged ones and the open ones (`gh pr list
 
 ## Lot auto
 When *This run* says **Lot auto**, you audit not a release but a lot:
-`auto/<date>`, the test work the Guildery did on its own so as not to lose
+`auto/<date>`, the work the Guildery did on its own so as not to lose
 quota at the weekly reset (`norms/L5-quality.md` § « Branches auto/<date> »).
 Each of its PRs was squash-merged there by `bin/auto-merge`, alone: files
-under AUTO_PATHS only, `make ci-fast` green, one PR review. Nobody has read the
-lot as a whole, nor checked that what each PR claims is true. The Director
+under AUTO_PATHS or its objective's file scope only, `make ci-fast` green, one
+PR review. Nobody has read the lot as a whole, nor checked that what each PR
+claims is true. The Director
 merges the branch into `main` at the date, or not: your file is the audited
 account of what the lot delivers, which he reads before he decides.
 - There is no milestone, grill nor cadrage. The lot is its PRs (the command
@@ -161,10 +162,14 @@ account of what the lot delivers, which he reads before he decides.
   Routines): its `goal` says what counts as progress and how to measure it;
   where and how was the agent's choice. Your worktree is `auto/<date>` at its
   head; `git diff origin/main...HEAD` is the lot.
-- Same file, same seven dimensions, read for a lot of tests:
-  - **direction**: every file of the diff under AUTO_PATHS (`git diff
-    --name-only origin/main...HEAD`, a rename's old path included), and each PR
-    faithful to the `goal` of its objective: it makes the progress the goal
+- Same file, same seven dimensions, read for a lot of auto work:
+  - **direction**: every file of the diff (`git diff --name-only
+    origin/main...HEAD`, a rename's old path included) under AUTO_PATHS or
+    under the file scope of the objective of the PR that brought it (`paths`
+    of that objective in `operating/routines.json`, prefixes ending in `/`,
+    else exact files; absent or empty: AUTO_PATHS only; Director 2026-10-05,
+    ask 1908e8d7a7 B); a file outside both is a `blocker`. Each PR faithful
+    to the `goal` of its objective: it makes the progress the goal
     names, measured the way the goal says, before and after, in its body. A
     PR that works on something else, or claims progress without that measure,
     is a finding.
@@ -178,17 +183,17 @@ account of what the lot delivers, which he reads before he decides.
     listed in its body as covered by another; check each listed deletion: the
     covering test exists, asserts the same or more, the module's coverage is
     unchanged. A deletion unlisted or failing a check is a `blocker`.
-  - **risks**: a protected path (L5) in the diff, which must not be there; an
-    application bug a PR found (said on its issue or in its body) with no issue
-    opened for a release (a finding: open one).
+  - **risks**: a protected path (L5) in the diff, inside a scope too, which
+    must not be there; an application bug a PR found (said on its issue or in
+    its body) with no issue opened for a release (a finding: open one).
   - **readiness**: the branch rebased on `main` (`git log HEAD..origin/main`
-    empty); the test files the lot touches that an open `release/*` branch also
+    empty); the files the lot touches that an open `release/*` branch also
     touches (`git diff --name-only origin/main...origin/release/<x.y.z>` for
     each, `git ls-remote --heads origin 'refs/heads/release/*'`): they collide
     at that release's merge; the PR to `main` lists every PR and every test
     deleted or skipped (L5 § 5).
-  - **implementation**, **debt**, **refactoring** as for a release, on test
-    code: PRs that fit badly together (the same fixture fixed two ways, one PR
+  - **implementation**, **debt**, **refactoring** as for a release, on the
+    lot's code: PRs that fit badly together (the same fixture fixed two ways, one PR
     undoing another), duplicated fixtures and helpers, a shared `conftest.py` or
     setup file changed under every other test.
 - Plus `delivered`: one entry per **merged** PR, oldest merge first:
@@ -220,7 +225,7 @@ account of what the lot delivers, which he reads before he decides.
     `verified` says whether its tests pass on the lot head.
 - `reviewed`: `mode: "auto"`, `head` the lot head, `prs` its merged PRs.
   `verdict` as for a release: a weakening that hides a behaviour is a blocker,
-  and so is a file outside AUTO_PATHS.
+  and so is a file outside AUTO_PATHS and its objective's scope.
 
 ## A later round
 After fixes landed, *This run* carries the previous file, the head it

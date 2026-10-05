@@ -93,6 +93,7 @@ import release_steps as RS   # noqa: E402  (the grill and the review of a releas
 import ux as UX   # noqa: E402  (the Director's use of the console: bin/lib/ux.py)
 from usage_split import split as usage_split, purpose as usage_purpose   # noqa: E402  (what each session's cost went to)
 from host import host, HOST_LIMITS, SAMPLE_KEYS as HOST_SAMPLE_KEYS   # noqa: E402  (the machine's vital signs: bin/lib/host.py)
+import auto_scope as AUTO_SCOPE   # noqa: E402  (an auto objective's file scope, the L5 protected paths: bin/lib/auto_scope.py)
 PARIS = ZoneInfo("Europe/Paris")
 
 
@@ -1718,7 +1719,7 @@ def fetch_releases(open_prs: list[dict]) -> tuple[list[dict], dict]:
 
 
 # The auto/<date> lots (norms/L5-quality.md § « Branches auto/<date> », proposal
-# 2026-10-04-d1): the test work bin/auto-merge squashes onto auto/<reset day>,
+# 2026-10-04-d1): the auto work bin/auto-merge squashes onto auto/<reset day>,
 # which the Director merges into main at the reset, like a release. Each is an
 # entry of the releases with `kind: "auto"` and version auto-<date>: no
 # milestone, so no cadrage, grill, mise au carré, ledger nor notes; its issues
@@ -1747,8 +1748,11 @@ def routine_runs() -> list[dict]:
 # auto objectives the Director creates, rewrites, cuts and ranks; bin/tick
 # auto_wake names one per `auto` mail (fewest runs over 7 days per weight).
 # {id (slug of its first title, never changed), title, goal, enabled,
-# priority, by, at}. No deletion: cutting is enough, routines.jsonl keeps the
-# history.
+# priority, paths, by, at}. `paths` (Director 2026-10-05, ask 1908e8d7a7 B):
+# the files its chantiers may change besides AUTO_PATHS, prefixes ending in /
+# else exact files, never a protected path (bin/lib/auto_scope.py
+# clean_scope); only the Director sets it, absent when empty (AUTO_PATHS
+# only). No deletion: cutting is enough, routines.jsonl keeps the history.
 ROUTINE_CAT = HOME / "operating/routines.json"
 ROUTINE_PRIORITIES = ("haute", "normale", "basse")
 ROUTINE_TITLE_MAX, ROUTINE_GOAL_MAX = 80, 600
@@ -1818,6 +1822,8 @@ def routines_save(d: dict) -> dict:
             if d["priority"] not in ROUTINE_PRIORITIES:
                 raise ValueError("priorité : haute, normale ou basse")
             o["priority"] = d["priority"]
+        if "paths" in d:
+            o["paths"] = AUTO_SCOPE.clean_scope(d["paths"])
         if not cur:
             ascii_ = unicodedata.normalize("NFKD", o["title"]).encode("ascii", "ignore").decode().lower()
             o["id"] = re.sub(r"[^a-z0-9]+", "-", ascii_).strip("-")[:40].strip("-")
@@ -1826,7 +1832,7 @@ def routines_save(d: dict) -> dict:
             if any(x.get("id") == o["id"] for x in cat):
                 raise ValueError(f"l'objectif « {o['id']} » existe déjà")
         o.update(by="director via console", at=now_iso())
-        o = {k: o.get(k) for k in ("id", "title", "goal", "enabled", "priority", "by", "at")}
+        o = {k: o.get(k) for k in ("id", "title", "goal", "enabled", "priority", "paths", "by", "at") if k != "paths" or o.get(k)}
         if cur:
             cat[cat.index(cur)] = o
         else:

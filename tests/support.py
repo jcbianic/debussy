@@ -6,6 +6,8 @@ the Guildery writes into, and points the path globals the bin/lib modules fix
 at import (HOME, ASKS, DIR, …: audit § 3, « Pièges ») into it for the test's
 duration: a test never reads or writes the live home.
 """
+import importlib.machinery
+import importlib.util
 import shutil
 import sys
 import tempfile
@@ -19,7 +21,7 @@ if str(LIB) not in sys.path:
 
 DIRS = (
     "bridge/inbox/processed", "bridge/outbox/sent", "bridge/briefs", "bridge/grills",
-    "bridge/release-reviews", "bridge/straighten", "bridge/archives", "departments",
+    "bridge/release-reviews", "bridge/straighten", "bridge/archives", "departments", "operating",
     "memory/log/ux", "memory/log/events", "runtime/sessions", "runtime/mailboxes/governor/processed",
     "runtime/verify/queue", "runtime/verify/results", "runtime/verify/logs",
 )
@@ -32,7 +34,22 @@ PATHS = {
                       "REVIEWS": "bridge/release-reviews", "STRAIGHTEN": "bridge/straighten",
                       "ARCHIVES": "bridge/archives"},
     "factory": {"RECORDS": "runtime/sessions", "CLAUDE": ".claude", "OMP": ".omp/agent"},
+    "auto_scope": {"HOME": ".", "CATALOGUE": "operating/routines.json", "RUNS": "memory/log/routines.jsonl"},
+    "auto_merge": {"HOME": ".", "RESULTS": "runtime/verify/results"},
 }
+
+
+def load_script(name: str):
+    """A bin/ script without .py as a module, `bin/auto-merge` → `auto_merge`,
+    loaded once (its main() never runs: `__name__` is not "__main__")."""
+    mod = name.replace("-", "_")
+    if mod not in sys.modules:
+        loader = importlib.machinery.SourceFileLoader(mod, str(ROOT / "bin" / name))
+        spec = importlib.util.spec_from_loader(mod, loader)
+        m = importlib.util.module_from_spec(spec)
+        sys.modules[mod] = m
+        loader.exec_module(m)
+    return sys.modules[mod]
 
 
 def tmp_home(case) -> Path:

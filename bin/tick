@@ -413,15 +413,17 @@ snapshot_body() {
 #     skipped because nothing changed, also becomes an `auto` mail while the
 #     week is set to end with at least AUTO_MIN_LOST_PCT unused at this pace
 #     (bin/usage lost_at_reset), fewer than AUTO_MAX auto chantiers run and no
-#     auto mail waits: test fixes on auto/<reset day>, merged there by
-#     bin/auto-merge, into main by the Director at the reset. Counts as a drive
+#     auto mail waits: work on one objective (AUTO_PATHS plus its own file
+#     scope) on auto/<reset day>, merged there by bin/auto-merge, into main by
+#     the Director at the reset. Counts as a drive
 #     wake (drive.last), so at most one per DRIVE_EVERY_MIN. AUTO_MODE
 #     (Réglages › Chantiers): off sends none, even under « Tout consommer »;
 #     idle sends none while the release queue (open non-draft PRs into
 #     release/*, plus running chantiers off auto/*) is over AUTO_QUEUE_MAX, a
 #     failed gh count blocking it too. The mail names one objective of
-#     operating/routines.json (Réglages › Routines, auto_pick); none active
-#     sends none.
+#     operating/routines.json (Réglages › Routines, auto_pick) and its file
+#     scope (bin/lib/auto_scope.py: AUTO_PATHS plus its `paths`, Director
+#     2026-10-05, ask 1908e8d7a7 B); none active sends none.
 auto_running() {
   find "$SESSIONS" -maxdepth 1 -name '*.json' -exec cat {} + 2>/dev/null |
     jq -s '[.[] | select(.status == "running" and ((.release // "") | startswith("auto/")))] | length' 2>/dev/null || echo 0
@@ -444,7 +446,7 @@ auto_pick() {
       | sort_by(.score, .last) | first // empty'
 }
 auto_wake() { # sets auto_note; 0 = mail sent
-  local u lost resets n prs queue pick
+  local u lost resets n prs queue pick scope
   if [ "$AUTO_MODE" = off ]; then auto_note="no auto: coupé (Réglages › Chantiers)"; return 1; fi
   pick=$(auto_pick) || { auto_note="no auto: operating/routines.json illisible"; return 1; }
   if [ -z "$pick" ]; then auto_note="no auto: aucune routine active"; return 1; fi
@@ -472,7 +474,10 @@ auto_wake() { # sets auto_note; 0 = mail sent
   touch -d "@$tick_at" "$drive_dir/drive.last"
   { printf 'from: auto\n\nThe week is set to end with ~%s %% unused at the reset (%s UTC): start one auto chantier on `auto/%s` (governor.md § Drive, level 6 « Auto »).\n\n' \
       "$lost" "${resets:0:16}" "$day"
-    jq -r '"Objective `\(.id)` (Réglages › Routines, priority \(.priority), \(.week) run(s) over 7 days): \(.title)\nGoal: \(.goal)\n\nIts last 5 runs (memory/log/routines.jsonl):"' <<<"$pick"
+    jq -r '"Objective `\(.id)` (Réglages › Routines, priority \(.priority), \(.week) run(s) over 7 days): \(.title)\nGoal: \(.goal)"' <<<"$pick"
+    scope=$(python3 "$here/lib/auto_scope.py" scope "$(jq -r .id <<<"$pick")" 2>/dev/null) || scope=""
+    printf 'Files it may change: AUTO_PATHS (%s)%s; pass `--routine %s` to bin/build.\n\nIts last 5 runs (memory/log/routines.jsonl):\n' \
+      "$AUTO_PATHS" "${scope:+ + its scope ($scope)}" "$(jq -r .id <<<"$pick")"
     jq -c '.recent[]' <<<"$pick" | sed 's/^/    /' | grep . || echo '    (none yet)'
     printf '\n%s\n' "$drive_body"; } > "$MAILBOXES/governor/$(date -u +%Y%m%dT%H%M%S)-auto.md"
   auto_note="auto mail sent: $(jq -r .id <<<"$pick") (~$lost % lost at the reset, auto/$day)"

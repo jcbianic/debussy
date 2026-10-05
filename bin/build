@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # build — start one builder: a worktree on a release branch + a builder session.
-#   bin/build <issue#> <branch> <specialist> [--release release/<id>|auto/<YYYY-MM-DD>] [spawn opts…]
+#   bin/build <issue#> <branch> <specialist> [--release release/<id>|auto/<YYYY-MM-DD> [--routine <objective id>]] [spawn opts…]
 #   bin/build --deps <YYYY-MM> [spawn opts…]
 #   bin/build 1902 1902-fix-continue-writing-owned frontend-dev --model slow --budget 10
 # Effort (improve-2026-10-05-d5): without --effort in the spawn opts, from the
@@ -14,7 +14,11 @@
 # 2026-10-02: the grill is required before anything is built on a release).
 # auto/<date> (the reset day, norms/L5-quality.md § « Branches auto/<date> »):
 # cut from origin/main the same way, no grill gate (no product decision enters
-# it: bin/auto-merge only takes test files there).
+# it). --routine <id> (auto/* only; governor.md § Drive, level 6): the objective
+# of operating/routines.json the chantier serves; the builder may touch the
+# files under AUTO_PATHS plus that objective's scope (`paths`, Director
+# 2026-10-05, ask 1908e8d7a7 B; bin/lib/auto_scope.py), the files bin/auto-merge
+# takes. Without it, or with no scope, AUTO_PATHS only. An unknown id is refused.
 # --deps <YYYY-MM> (norms/L5-quality.md § « Mises à jour de dépendances »): the
 # open Dependabot frontend/backend PRs onto main, taken together on
 # deps/<YYYY-MM> (cut from origin/main, or its pushed head on a relaunch), no
@@ -70,15 +74,21 @@ fi
 
 issue=${1:?issue number required}; branch=${2:?branch required}; specialist=${3:?specialist required}
 shift 3
-release=$RELEASE_BRANCH; spawn_opts=()
+release=$RELEASE_BRANCH; routine=""; spawn_opts=()
 while [ $# -gt 0 ]; do
   case $1 in
     --release) release=${2:?--release needs a branch}; shift 2 ;;
+    --routine) routine=${2:?--routine needs an objective id}; shift 2 ;;
     *) spawn_opts+=("$1"); shift ;;
   esac
 done
 case $release in release/*|auto/*) ;; *) release="release/$release" ;; esac
 [[ $release =~ ^(release/.+|auto/[0-9]{4}-[0-9]{2}-[0-9]{2})$ ]] || { echo "bad --release: $release (auto/<YYYY-MM-DD>)" >&2; exit 2; }
+scope=""
+if [ -n "$routine" ]; then
+  [[ $release == auto/* ]] || { echo "--routine is for auto/<YYYY-MM-DD> only, not $release" >&2; exit 2; }
+  scope=$(python3 "$here/lib/auto_scope.py" scope "$routine") || exit 2
+fi
 wt="$INKLYNE_DIR/.claude/worktrees/$branch"
 
 if [[ $release != auto/* ]]; then
@@ -120,9 +130,16 @@ trap 'rm -f "$prompt"' EXIT
   printf '\n## This run\n- GUILDERY_HOME: %s\n- Issue: #%s (%s)\n- Branch: %s (worktree: %s)\n- Release branch: %s\n- Specialist: %s\n' \
     "$GUILDERY_HOME" "$issue" "$INKLYNE_REPO" "$branch" "$wt" "$release" "$specialist"
   if [[ $release == auto/* ]]; then
-    printf -- '- Auto branch (norms/L5-quality.md § « Branches auto/<date> »): the PR targets `%s`, no milestone, label `auto`. Touch only files under: %s. ' \
-      "$release" "$AUTO_PATHS"
-    printf 'Never weaken a test to make it pass (assertion removed, skip). Only the test-factorisation routine may delete a test, when another covers the same lines with the same or stronger assertions, and then the PR body lists each deletion with its covering test and the coverage before/after (norms/L5-quality.md 2b). If the cause is in application code, change nothing there: say so on the issue and stop (it becomes an issue for a release).\n'
+    printf -- '- Auto branch (norms/L5-quality.md § « Branches auto/<date> »): the PR targets `%s`, no milestone, label `auto`.' "$release"
+    if [ -n "$routine" ]; then
+      printf ' Objective `%s` (operating/routines.json).' "$routine"
+    fi
+    printf ' Touch only files under: %s (AUTO_PATHS)' "$AUTO_PATHS"
+    if [ -n "$scope" ]; then
+      printf ' and %s (the objective'"'"'s file scope, set by the Director)' "$scope"
+    fi
+    printf '; entries ending in `/` are directories, the others exact files. Never a protected path (auth, billing, migrations, infra, AI prompts), even inside them: bin/auto-merge refuses a PR with any file outside these or protected. '
+    printf 'Never weaken a test to make it pass (assertion removed, skip). Only the test-factorisation routine may delete a test, when another covers the same lines with the same or stronger assertions, and then the PR body lists each deletion with its covering test and the coverage before/after (norms/L5-quality.md 2b). If the cause is in a file outside these, change nothing there: say so on the issue and stop (it becomes an issue for a release).\n'
   fi
 } > "$prompt"
 

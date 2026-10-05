@@ -44,6 +44,7 @@ from pathlib import Path
 HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
 import release_steps as RS   # noqa: E402
+import auto_scope as AS   # noqa: E402  (an objective's file scope: bin/lib/auto_scope.py)
 
 C = RS.conf("INKLYNE_REPO", "INKLYNE_DIR", "AUTO_PATHS")
 ALERT_USD = "5"
@@ -128,7 +129,15 @@ def start(version: str, prs: list[int] | None = None) -> str:
              f"- Write `{RS.REVIEWS}/{version}.json` (absolute: your working directory is the worktree): round {rnd}"]
     if lot:
         runs = lot_runs(lot[1])
+        scopes = []
+        for oid in sorted({str(json.loads(r).get("routine") or "") for r in runs} - {""}):
+            o = AS.objective(oid)
+            s = AS.scope(o) if o else []
+            scopes.append(f"`{oid}` " + (" ".join(f"`{p}`" for p in s) if s else "none (AUTO_PATHS only)" if o else "unknown objective (AUTO_PATHS only)"))
         lines += [f"- AUTO_PATHS (guildery.conf): `{C['AUTO_PATHS']}`",
+                  "- Each objective's file scope, allowed besides AUTO_PATHS to the PRs that serve it "
+                  "(operating/routines.json `paths`, Director 2026-10-05, ask 1908e8d7a7 B): "
+                  + ("; ".join(scopes) or "no routine run in this lot"),
                   f"- The main side of your measures: a second worktree, `{wt}-main`, detached at `origin/main` "
                   f"(`git worktree add --detach {wt}-main origin/main`, `git worktree remove --force {wt}-main` at the end)",
                   "- In the JSON: `\"reviewed\": {\"mode\": \"auto\", \"head\": \"" + head + "\", …}` and `delivered`",

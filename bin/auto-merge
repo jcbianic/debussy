@@ -10,11 +10,15 @@ Rules, all checked (every refusal is listed):
   base       auto/<YYYY-MM-DD>, nothing else (main and release/* are the
              Director's); the PR open and not a draft
   paths      every file of the diff, a rename's old path included, under
-             AUTO_PATHS (guildery.conf): no application code, so no behaviour
-             change and no product decision
-  protected  no L5 protected path (auth, billing, migrations, infra, AI prompts)
-  size       PR_MAX_FILES files and PR_MAX_TOTAL_LOC added lines at most (app
-             code: none, by the paths rule)
+             AUTO_PATHS (guildery.conf) or under the file scope of the
+             objective the PR serves (its line in memory/log/routines.jsonl,
+             by PR then by issue → `paths` of that objective in
+             operating/routines.json, set by the Director; Director
+             2026-10-05, ask 1908e8d7a7 B); no line, an unknown objective or
+             no scope: AUTO_PATHS only (bin/lib/auto_scope.py)
+  protected  no L5 protected path (auth, billing, migrations, infra, AI
+             prompts), inside a scope too
+  size       PR_MAX_FILES files and PR_MAX_TOTAL_LOC added lines at most
   ci         a green `make ci-fast` on the PR's head commit in the verification
              queue's results (bin/verify request <pr>)
   review     the latest Guildery review is newer than the last commit, says
@@ -33,6 +37,10 @@ from datetime import datetime
 from pathlib import Path
 
 HOME = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(HOME / "bin/lib"))
+import auto_scope as AS   # noqa: E402  (AUTO_PATHS + an objective's scope, the protected paths)
+from release_steps import linked_issues   # noqa: E402  (the issues a PR works on)
+
 CONF_KEYS = ["INKLYNE_REPO", "RUNTIME", "LOGS", "AUTO_PATHS", "PR_MAX_FILES", "PR_MAX_TOTAL_LOC"]
 conf = dict(zip(CONF_KEYS, subprocess.run(
     ["bash", "-c", f'. "{HOME}/guildery.conf" >/dev/null && printf "%s\\n" ' + " ".join(f'"${k}"' for k in CONF_KEYS)],
@@ -43,10 +51,6 @@ MAX_FILES, MAX_TOTAL = int(conf["PR_MAX_FILES"]), int(conf["PR_MAX_TOTAL_LOC"])
 RESULTS = Path(conf["RUNTIME"]) / "verify" / "results"
 
 AUTO_BASE = re.compile(r"auto/\d{4}-\d{2}-\d{2}")
-# L5 « Protected paths »: auth, billing, migrations, infra, AI prompts. Matched
-# anywhere in the path, case-insensitive; `author` is not auth.
-PROTECTED = re.compile(r"auth(?!or)|billing|stripe|payment|subscription|migration|alembic"
-                       r"|infra|terraform|docker|(^|/)\.github/|prompt", re.I)
 REVIEW = re.compile(r"^\s*#*\s*Guildery review", re.I)
 NO_BLOCKER = re.compile(r"\b(0|no|zero|none|aucun)\b[^.\n]{0,20}\bblockers?\b|\bblockers?\b\W{0,5}(0|none)\b", re.I)
 
@@ -60,10 +64,6 @@ def gh(*args: str) -> str:
 
 def ts(s: str) -> float:
     return datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
-
-
-def under_auto_paths(path: str) -> bool:
-    return any(path.startswith(p) if p.endswith("/") else path == p for p in AUTO_PATHS)
 
 
 def blockers(body: str) -> int:
@@ -98,10 +98,11 @@ def decide(pr: int, view: dict, files: list[dict]) -> list[str]:
         why.append(f"diff incomplete ({len(files)} of {view.get('changedFiles')} files read)")
     if not files:
         why.append("empty diff")
-    outside = [p for p in paths if not under_auto_paths(p)]
+    entries, scope = AS.allowed(pr, linked_issues(view), AUTO_PATHS)
+    outside = [p for p in paths if not AS.under(p, entries)]
     if outside:
-        why.append(f"{len(outside)} file(s) outside AUTO_PATHS: {', '.join(outside[:5])}")
-    protected = [p for p in paths if PROTECTED.search(p)]
+        why.append(f"{len(outside)} file(s) outside {scope}: {', '.join(outside[:5])}")
+    protected = [p for p in paths if AS.PROTECTED.search(p)]
     if protected:
         why.append(f"protected path (L5): {', '.join(protected[:5])}")
 
@@ -147,7 +148,7 @@ def main(argv: list[str]) -> int:
     pr, check = int(argv[0]), argv[1:] == ["--check"]
     try:
         view = json.loads(gh("pr", "view", str(pr), "-R", REPO, "--json",
-                             "number,state,isDraft,baseRefName,headRefOid,changedFiles,commits,comments"))
+                             "number,state,isDraft,baseRefName,headRefName,headRefOid,changedFiles,commits,comments,body,closingIssuesReferences"))
         files = [json.loads(line) for line in gh("api", f"repos/{REPO}/pulls/{pr}/files", "--paginate",
                                                  "--jq", ".[]").splitlines() if line.strip()]
     except (RuntimeError, ValueError) as e:

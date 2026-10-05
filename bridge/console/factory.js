@@ -12,7 +12,7 @@ const WHO = {director: ["Directeur", "warn"], governor: ["gouverneur", "acc"], b
 const selfWork = h => /^(improve|compact)-/.test(h.role || "") || ((h.scope || {}).items || []).some(k => k.startsWith("proposal-"));
 // A chantier of an auto lot (bin/build --release auto/<date>, norms/L5-quality.md § « Branches auto/<date> »).
 const autoWork = h => /^auto\//.test(String((h.scope || {}).release || ""));
-const AUTO_CHIP = `<span class="chip vio" title="chantier auto : tests seulement, sur une branche auto/&lt;date&gt; que tu merges dans main au reset">auto</span>`;
+const AUTO_CHIP = `<span class="chip vio" title="chantier auto : AUTO_PATHS (les tests) et le périmètre de son objectif (Réglages › Routines), sur une branche auto/&lt;date&gt; que tu merges dans main au reset">auto</span>`;
 const TICK = {paused: ["En pause", "bad"], "hard-stop": ["Quota de la semaine atteint", "bad"], hold: ["Fenêtre de 5 h pleine", "bad"],
   idle: ["Rien à faire pour le gouverneur", ""], busy: ["Gouverneur déjà au travail", "acc"], wake: ["Gouverneur réveillé", "ok"]};
 const transcripts = {}, trAt = {}, told = {};   // told: record id → what became of the Director's last message

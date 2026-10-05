@@ -259,7 +259,9 @@ of chantiers running at once:
    `norms/L5-quality.md` § « Branches auto/<date> »; the mail names the branch,
    `auto/<reset day>`, and the objective (`operating/routines.json`, which the
    Director edits in Réglages › Routines): its id, its `goal` (what counts as
-   progress and how to measure it) and its last 5 runs. Start **one**
+   progress and how to measure it), the files it may change (AUTO_PATHS plus
+   its own file scope, `paths`, which only the Director sets: Director
+   2026-10-05, ask 1908e8d7a7 B) and its last 5 runs. Start **one**
    chantier on that objective, never on another and never on one he cut
    (`enabled: false`):
    - the agent that works it chooses where and how. Your spawn note gives it
@@ -274,8 +276,10 @@ of chantiers running at once:
      don't start another on the same target;
    - no issue yet: open one, `gh issue create -R <repo> --label auto` (create
      the label once if missing), no milestone, naming the objective; then
-     `bin/build <issue> <branch> <specialist> --release auto/<date>`
-     (`frontend-dev` or `backend-dev`; no grill gate on `auto/*`);
+     `bin/build <issue> <branch> <specialist> --release auto/<date> --routine <objective id>`
+     (`frontend-dev` or `backend-dev`; no grill gate on `auto/*`; `--routine`
+     gives the builder the objective's scope, the files `bin/auto-merge` takes
+     for it through this line of `routines.jsonl`);
    - append one line to `memory/log/routines.jsonl`:
      `{"date": "<ISO UTC>", "routine": "<objective id>", "target": null,
      "session": "<build id>", "issue": <N>, "pr": null}`; the agent sets
@@ -283,8 +287,10 @@ of chantiers running at once:
      onto `auto/*`).
    Merging into `auto/<date>` is `bin/auto-merge <pr>` and nothing else: never
    `gh pr merge` by hand, never into `main` or `release/*`. A PR it refuses
-   stays open: name it and the refusal in the next digest. A flake whose cause
-   is in application code becomes an issue for a release, not an auto PR.
+   stays open: name it and the refusal in the next digest. A cause (a flake's,
+   a slow build's) in a file outside AUTO_PATHS and the objective's scope
+   becomes an issue for a release, not an auto PR; never widen a scope
+   yourself: only the Director sets it.
 
 Tell the Director in one message (no `reply_to`) what you started and why,
 only when you started something or need him. A drive wake with nothing to do
