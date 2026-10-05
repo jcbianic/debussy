@@ -284,7 +284,8 @@ h2.sec{font:600 17px/1.25 var(--serif);margin:0 0 12px;display:flex;align-items:
 .pm-item{border-left:3px solid var(--line2);padding:2px 0 2px 10px;margin:.5rem 0;font-size:13.5px;line-height:1.5}
 .pm-item.bad{border-color:var(--bad)}.pm-item.ok{border-color:var(--ok)}
 .release.closed .caret{transform:rotate(-90deg)}.release.closed .rel-head{border-bottom:0}
-.release.closed .pipeline,.release.closed .rel-foot{display:none}
+.release.closed .pipeline,.release.closed .rel-foot,.release.closed .cardsbar{display:none}
+.cardsbar{display:flex;justify-content:flex-end;padding:10px 12px 0}.cardsbar+.pipeline{padding-top:8px}
 .pipeline{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);gap:8px;padding:12px}
 .pipeline.mfold{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2.4fr) minmax(120px,.5fr)}
 .col.you>.card{max-width:none}
@@ -323,6 +324,10 @@ h2.sec{font:600 17px/1.25 var(--serif);margin:0 0 12px;display:flex;align-items:
 .issue.mine{border-style:solid;border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
 .issue .why,.issued .why{color:var(--muted);font-size:12px;margin-top:4px}
 .issue .why q,.issued .why q{display:block;color:var(--ink2);margin-top:2px}
+/* A card folded to one line (foldLine): the title takes what is left, cut by an ellipsis; the same on the phone */
+.card.fold,.issue.fold{display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:6px 10px;margin-bottom:6px;line-height:20px}
+.card.fold .ft,.issue.fold .ft{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.card.fold>a,.issue.fold>a,.card.fold .chip,.issue.fold .chip{flex:0 0 auto;margin-top:0;white-space:nowrap}
 .rel-foot{display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:16px;border-top:1px solid var(--line);background:var(--panel2);border-radius:0 0 var(--r3) var(--r3)}
 
 /* Decisions */
@@ -1419,8 +1424,20 @@ function liveRuns(keys, pr) {
 // Where it stands and who acts next: bin/console issue_state (his request in
 // its conversation, the governor's reply, its build-<n> session).
 const issueWhy = i => i.why ? `<div class="why">${esc(i.why)}${i.at ? ` · ${esc(ago(i.at))}` : ""}${i.reply ? `<q>${esc(i.reply)}</q>` : ""}</div>` : "";
-function issueCard(i) {
-  return `<div class="issue clickable ${i.who === "director" ? "mine" : ""}" ${cardClick({id: "issue-" + i.number, to: "governor", title: "Issue #" + i.number})}><a href="${esc(i.url)}" target="_blank">#${i.number}</a> ${esc(i.title)} ${talk("issue-" + i.number, "governor", "Issue #" + i.number)} ${demoChip(i.number)}
+// A card folded to one line (proposal 2026-10-05-u2): #n, the title cut, its sub-stage (the why in its tooltip) with a
+// live dot while a session runs on it, his chip when it waits on him, red CI; a click opens its drawer, which has the rest.
+const FOLD_STAGE = {framing: "à cadrer", todo: "à construire", grilling: "au grill", queued: "en file", building: "builder", review: "revue",
+  fixes: "corrections", back: "tes retours", ready: "revue ok", mergeq: "approuvée", merged: "intégrée"};
+const FOLD_TONE = {review: "vio", fixes: "warn", back: "warn", mergeq: "ok"};
+const foldLine = (n, url, title, k, why, live, end) => `<a href="${esc(url)}" target="_blank">#${n}</a><span class="ft" title="${esc(title)}">${esc(title)}</span>
+  <span class="chip ${FOLD_TONE[k] || ""}" title="${esc(why || "")}">${live ? `<span class="dot live"></span>` : ""}${FOLD_STAGE[k]}</span>${end}`;
+// fold: the card's section key (pipeline), its one-line form; none, the whole card. Folded, its who chip stays when it waits
+// on him (the governor's reply) or when its build failed (bin/console issue_state).
+function issueCard(i, fold) {
+  const open = cardClick({id: "issue-" + i.number, to: "governor", title: "Issue #" + i.number});
+  if (fold) return `<div class="issue fold clickable ${i.who === "director" ? "mine" : ""}" ${open}>${foldLine(i.number, i.url, i.title, fold, i.why,
+    sessionsOn([i.number]).length, i.who === "director" || i.stage === "failed" ? whoChip(i.who) : "")}</div>`;
+  return `<div class="issue clickable ${i.who === "director" ? "mine" : ""}" ${open}><a href="${esc(i.url)}" target="_blank">#${i.number}</a> ${esc(i.title)} ${talk("issue-" + i.number, "governor", "Issue #" + i.number)} ${demoChip(i.number)}
       ${(i.labels || []).slice(0, 2).map(l => `<span class="chip">${esc(l.name)}</span>`).join(" ")}${i.who ? whoChip(i.who) : ""}${gestChips(i)}${liveRuns([i.number])}${issueWhy(i)}</div>`;
 }
 // The board's gestures on an « À construire » card (proposal 2026-10-04-d48), each with an optional note, in the
@@ -1479,7 +1496,7 @@ function waitWhy(nums) {
   }
   return k.cap && k.workers >= k.cap ? `en attente d'une place : ${k.workers}/${k.cap} chantiers` : "brouillon, aucune session";
 }
-function prCard(pr, rel) {
+function prCard(pr, rel, fold) {
   const [st, why] = prStage(pr);
   const ci = {failing: `<span class="chip bad" title="${esc((pr.ci_failing || []).join(", "))}">CI rouge</span>`,
               pending: `<span class="chip warn">CI en cours</span>`, ok: `<span class="chip ok">CI ok</span>`}[pr.ci] || "";
@@ -1487,6 +1504,11 @@ function prCard(pr, rel) {
   const issues = (pr.issues || []).map(n => `<a href="https://github.com/${S.repo}/issues/${n}" target="_blank">#${n}</a>`).join(" ");
   const lot = isLot(rel), mine = !lot && st === "ready" && !liveVerdict(pr);   // waiting on his verdict (a lot's: on bin/auto-merge)
   const idle = st === "building" && !sessionsFor(prKeys(pr), pr).length;
+  if (fold) {   // « tes retours »: his changes or question sent it back (prStage)
+    const v = liveVerdict(pr), back = st === "fixes" && v && (v.verdict === "changes" || v.verdict === "question") && (!pr.review || t(v.at) > t(pr.review.at));
+    return `<div class="card fold clickable ${idle ? "waiting" : ""}" ${cardClick({id: "pr-" + pr.number, to: "governor", title: "PR #" + pr.number})}>${foldLine(pr.number, pr.url, pr.title,
+      back ? "back" : st, why, sessionsOn(prKeys(pr), S.running, pr).length, (mine ? whoChip("director") : "") + (pr.ci === "failing" ? ci : ""))}</div>`;
+  }
   return `<div class="card clickable ${mine ? "mine" : ""} ${idle ? "waiting" : ""}" ${cardClick({id: "pr-" + pr.number, to: "governor", title: "PR #" + pr.number})}>
     <div class="t"><a href="${esc(pr.url)}" target="_blank">#${pr.number}</a> ${esc(pr.title)} ${talk("pr-" + pr.number, "governor", "PR #" + pr.number)}</div>
     <div class="meta">${PR_SUB[st] ? `<span class="chip ${st === "fixes" ? "warn" : "vio"}">${PR_SUB[st]}</span>` : ""}<span class="chip" title="lignes ajoutées / supprimées">+${pr.additions} −${pr.deletions}</span>${ci}
@@ -1764,14 +1786,18 @@ const LOT_STAGE = {framing: ["À construire", "Issues du lot sans PR : un run fi
 const relStages = rel => !isLot(rel) ? STAGES
   : STAGES.filter(([k]) => k !== "grilling" && k !== "queued").map(([k, l, why]) => [k, ...(LOT_STAGE[k] || [l, why])]);
 // The board's four columns (REL_COLS), most room to « Pour toi », each other one two stacked sections (STAGES), each
-// with its count; « Intégrées » folds to a list of PR numbers.
+// with its count; « Intégrées » folds to a list of PR numbers. The cards fold to one line (foldLine) outside « Pour toi »,
+// where he acts, until « Déplier les cartes » (cardsOpen, per release branch, kept in this browser).
+const cardsOpen = store("cardsOpen") || {};
+function toggleCards(b) { cardsOpen[b] = !cardsOpen[b]; store("cardsOpen", cardsOpen); render(); }
 const relByDate = (a, b) => (b.merged || b.updated || "").localeCompare(a.merged || a.updated || "");
 function pipeline(rel, cols, todo) {
   const lot = isLot(rel), st = relStages(rel), at = new Map(todo.map(i => [i, issueStage(i, rel)]));
   const merged = cols.merged.sort(relByDate), mk = "m" + rel.branch, mopen = opened[mk];
   const toggle = `<button class="small" onclick="opened['${esc(mk)}']=${mopen ? 0 : 1};render()">${mopen ? "replier" : "déplier"}</button>`;
   const prLink = p => `<a href="${esc(p.url)}" target="_blank" title="${esc(p.title)}" onclick="event.preventDefault();openThread(${esc(JSON.stringify({id: "pr-" + p.number, to: "governor", title: "PR #" + p.number}))})">#${p.number}</a>`;
-  const cards = k => todo.filter(i => at.get(i) === k).map(issueCard).concat(cols[k].sort(relByDate).map(p => prCard(p, rel)));
+  const fold = k => !cardsOpen[rel.branch] && (lot || k !== "ready") && (lot && k === "framing" ? "todo" : k);
+  const cards = k => todo.filter(i => at.get(i) === k).map(i => issueCard(i, fold(k))).concat(cols[k].sort(relByDate).map(p => prCard(p, rel, fold(k))));
   const items = Object.fromEntries(st.map(([k]) => [k, k === "merged" ? merged : cards(k)]));
   const body = k => k !== "merged" ? items[k].join("") : (mopen ? merged.map(p => prCard(p, rel)).join("") : `<div class="prnums">${merged.map(prLink).join("")}</div>`) + toggle;
   const sec = ([k, l, why]) => `<h3 title="${esc(why)}"><span>${l}</span><span>${items[k].length || ""}</span></h3>
@@ -1780,7 +1806,8 @@ function pipeline(rel, cols, todo) {
     if (c === "you") return `<div class="col ${lot ? "" : "you"}" role="group" aria-label="${esc(label)}">${sec(ss[0])}</div>`;
     return `<div class="col stacked ${ss.some(([k]) => items[k].length) ? "" : "empty-col"}" role="group" aria-label="${esc(label)}">
       ${ss.map(s => `<div class="sub ${items[s[0]].length ? "" : "empty-sub"}">${sec(s)}</div>`).join("")}</div>`; };
-  return `<div class="pipeline ${mopen || items.mergeq.length ? "" : "mfold"}">${REL_COLS.map(col).join("")}</div>`;
+  return `<div class="cardsbar"><button class="small" aria-expanded="${!!cardsOpen[rel.branch]}" onclick="toggleCards('${esc(rel.branch)}')">${cardsOpen[rel.branch] ? "Replier les cartes" : "Déplier les cartes"}</button></div>
+    <div class="pipeline ${mopen || items.mergeq.length ? "" : "mfold"}">${REL_COLS.map(col).join("")}</div>`;
 }
 // The deck of a PR's or an issue's drawer (selfimprove.js impDeck: its ‹ › and filters): the cards of the
 // release holding it, in pipeline()'s order (section by section, issues first, then the PRs newest first),
