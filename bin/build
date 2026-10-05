@@ -3,6 +3,11 @@
 #   bin/build <issue#> <branch> <specialist> [--release release/<id>|auto/<YYYY-MM-DD>] [spawn opts…]
 #   bin/build --deps <YYYY-MM> [spawn opts…]
 #   bin/build 1902 1902-fix-continue-writing-owned frontend-dev --model slow --budget 10
+# Effort (improve-2026-10-05-d5): without --effort in the spawn opts, from the
+# issue's effort:* label against the console's BUILD_EFFORT (E) on
+# low<medium<high<xhigh<max: effort:small one step below E, effort:medium or no
+# label (gh failing included) E, effort:large/epic one step above, bounded to
+# low and max. A --effort given here wins. Not for --deps.
 # --release defaults to RELEASE_BRANCH. A release branch that doesn't exist yet
 # is cut from origin/main and pushed (the Guildery owns release/*, README §5).
 # Refused while the release's grill hasn't passed (bin/grill gate, Director
@@ -88,6 +93,23 @@ if ! git -C "$INKLYNE_DIR" fetch -q origin "$release" 2>/dev/null; then
 fi
 if [ ! -d "$wt" ]; then
   git -C "$INKLYNE_DIR" worktree add -q -b "$branch" "$wt" "origin/$release"
+fi
+
+has_effort=""
+for o in "${spawn_opts[@]}"; do [ "$o" = --effort ] && has_effort=1; done
+if [ -z "$has_effort" ]; then
+  label=$(gh issue view "$issue" -R "$INKLYNE_REPO" --json labels \
+    --jq '[.labels[].name | select(startswith("effort:"))][0] // ""' 2>/dev/null) || label=""
+  levels=(low medium high xhigh max); e=""
+  for k in "${!levels[@]}"; do [ "${levels[$k]}" = "$BUILD_EFFORT" ] && e=$k; done
+  if [ -n "$e" ]; then
+    case $label in
+      effort:small) [ "$e" -gt 0 ] && e=$((e - 1)) ;;
+      effort:large|effort:epic) [ "$e" -lt 4 ] && e=$((e + 1)) ;;
+    esac
+    spawn_opts+=(--effort "${levels[$e]}")
+    echo "effort ${levels[$e]} (label ${label:-none}, réglage $BUILD_EFFORT)" >&2
+  fi
 fi
 
 prompt=$(mktemp)

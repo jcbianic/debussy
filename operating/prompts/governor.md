@@ -46,7 +46,10 @@ For each message (the Director's, or agent mail), decide:
   The model comes from `operating/model-policy.json` (builds and reviews:
   Sonnet). Pass `--model slow` (Opus) only for a redesign or a blocker that
   needs new code across several files; the same for a first `bin/build` of a
-  refactor or a level 3–4 change.
+  refactor or a level 3–4 change. `bin/build` sets the effort from the
+  issue's `effort:*` label; pass `--effort xhigh` for a refactor or a level
+  3–4 change whose label underrates it: `--effort` is only passed to leave
+  the rule.
 - **feedback** (sweep mail: the Director reviewed or commented on a PR on
   GitHub): see *Feedback left on GitHub*.
 - **drive / digest / ready / auto / deps** (`from: drive`, `from: digest`, `from:
@@ -393,7 +396,10 @@ a PR comment. `bin/sweep` hands each new batch to you verbatim (`from: sweep`,
   The model comes from `operating/model-policy.json` (builds and reviews:
   Sonnet). Pass `--model slow` (Opus) only for a redesign or a blocker that
   needs new code across several files; the same for a first `bin/build` of a
-  refactor or a level 3–4 change.
+  refactor or a level 3–4 change. `bin/build` sets the effort from the
+  issue's `effort:*` label; pass `--effort xhigh` for a refactor or a level
+  3–4 change whose label underrates it: `--effort` is only passed to leave
+  the rule.
 - **a question**: answer it from the PR and the code yourself, on the PR
   (`gh pr comment <pr> --body-file …`, quoting his question). Start nothing
   unless the answer shows something to fix: then it is a change, as above.

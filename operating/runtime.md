@@ -728,6 +728,21 @@ what it started with.
   `build` for every `build-*` spawn (a flag still wins): the omp plan mode
   stays and hands off to that same model (`plan_yolo_into`): the plan phase runs on Opus (the policy's `plan`),
   the execution on `BUILD_MODEL` (sonnet by default).
+- `bin/build` (an issue, not `--deps`) sets the builder's effort from the
+  issue's `effort:*` label (improve-2026-10-05-d5), relative to the console's
+  `BUILD_EFFORT` (E) on low < medium < high < xhigh < max, bounded to low and
+  max, unless its spawn options already carry `--effort` (the governor's way
+  out of the rule):
+
+  | label | effort | with E = high |
+  |---|---|---|
+  | `effort:small` | one step below E | medium |
+  | `effort:medium`, none (or gh failing) | E | high |
+  | `effort:large`, `effort:epic` | one step above E | xhigh |
+
+  It prints « effort <x> (label <l>, réglage <E>) » on stderr; the session
+  record keeps `effort` (Usine › coûts par effort, `by_effort`). A builder
+  resumed by `bin/guildery spawn build-<pr> --resume` keeps E.
 - A builder's `budget_usd` is `BUILD_HARD_USD` (null: never stopped), also on
   a resume, and its record keeps `alert_usd`. The watcher, the first time the
   run's cost passes `alert_usd`, records `budget_alert` (the cost then) and
