@@ -286,11 +286,11 @@ h2.sec{font:600 17px/1.25 var(--serif);margin:0 0 12px;display:flex;align-items:
 .pipeline{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);gap:8px;padding:12px}
 .pipeline.mfold{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2.4fr) minmax(120px,.5fr)}
 .col.you>.card{max-width:none}
-.col.wip{padding:0}.col.wip .sub{padding:10px 8px 12px;border-bottom:1px solid var(--line)}.col.wip .sub:last-child{border-bottom:0}
-.col.wip .sub>.empty{padding:2px 4px;border:0}
+.col.stacked{padding:0}.col.stacked .sub{padding:10px 8px 12px;border-bottom:1px solid var(--line)}.col.stacked .sub:last-child{border-bottom:0}
+.col.stacked .sub>.empty{padding:2px 4px;border:0}
 .prnums{display:flex;flex-wrap:wrap;gap:4px;padding:0 4px 8px;font-size:12px;font-variant-numeric:tabular-nums}
 .prnums a{padding:1px 7px;border-radius:999px;background:var(--chip);color:var(--ink2)}.prnums a:hover{text-decoration:none;color:var(--accent)}
-.col.merged>button{margin:0 4px}
+.col .sub>button{margin:0 4px}
 .reltools{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-bottom:10px}
 .reltools button{display:inline-flex;align-items:center;gap:6px}
 .col{border:1px solid var(--glass-line);border-radius:var(--r3);background:var(--glass2);min-height:96px;padding:12px}
@@ -630,7 +630,7 @@ html.speaking .drawer{bottom:calc(12px + var(--pillh))}html.speaking .toasts{bot
   .pipeline,.pipeline.mfold,.kanban{grid-template-columns:minmax(0,1fr)}
   .card,.issue,.ask,.prop,.msg,.banner,.dept,.sig span{overflow-wrap:anywhere}.chip{white-space:normal}
   .grid2,.rel-foot,.docs{grid-template-columns:minmax(0,1fr)}.prop dl,.impd dl{grid-template-columns:minmax(0,1fr);gap:2px}.prop dt,.impd dt{margin-top:6px}
-  .col{padding:10px 12px 12px}.col.empty-col,.col.wip .sub.empty-sub{display:none}.col.wip{padding:0}
+  .col{padding:10px 12px 12px}.col.empty-col,.col.stacked .sub.empty-sub{display:none}.col.stacked{padding:0}
   main{padding:12px 12px 40px}.rel-head{padding:12px}.rel-title h2{font-size:18px}.rel-acts{margin-left:0}
   .progress{flex:1 1 100%;order:-1}.rel-foot{padding:12px}
   .budget .modes{grid-template-columns:1fr}.msg{max-width:94%}
@@ -764,14 +764,23 @@ function navRoute(k) {
   if (k && r !== k) history.replaceState(null, "", "#" + r);
   return r;
 }
+// The Construction tab's seven stages, in the board's four columns (Director 2026-10-05, after his d48 flow): a
+// scoped card waits on his framing or on the grill, then on a free chantier, the Guildery builds and reviews it, it
+// waits on his verdict, then on the merge. prStage() names a PR's « En construction » sub-stage (PR_SUB), shown as a chip.
 const STAGES = [
-  ["todo","À construire","Issues du milestone sans PR"],
-  ["building","En construction","Builder en cours ou brouillon"],
-  ["review","Revue Guildery","Commits pas encore revus"],
-  ["fixes","Corrections","Revue « needs fixes » ou bloquée par la base"],
-  ["ready","Pour toi","Revue OK, rien poussé depuis"],
+  ["framing","Scopé – à cadrer","Une demande de toi à Product, QA ou Design (Recadrer, Capture, Maquette) que son tour n'a pas encore prise"],
+  ["grilling","Scopé – à griller","Le grill de la release n'est ni passé ni levé (bin/build la refuse), ou la carte est au grill"],
+  ["queued","File de construction","Grill passé ou levé, ni PR ni chantier build-<n> : attend un chantier libre"],
+  ["building","En construction","Builder en cours ou brouillon, revue Guildery à faire, corrections"],
+  ["ready","Pour toi","Revue OK, sans verdict de toi"],
+  ["mergeq","File de merge","Approuvée par toi : attend ci-fast vert puis le merge"],
   ["merged","Intégrées","Dans la branche release"],
 ];
+const REL_COLS = [["todo", "À construire", ["framing", "grilling"]], ["build", "Construction", ["queued", "building"]],
+  ["you", "Pour toi", ["ready"]], ["merge", "Merge", ["mergeq", "merged"]]];
+const PR_SUB = {review: "Revue Guildery", fixes: "Corrections"};
+const stageOf = k => STAGES.find(x => x[0] === (PR_SUB[k] ? "building" : k));
+const stageLabel = k => PR_SUB[k] || stageOf(k)[1];
 let S = null, tab = navRoute(location.hash.slice(1)), doc = null, docText = "", live = false;
 let thread = null, navOpen = false;   // thread: {id, to, title}; navOpen: the brand's menu
 const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); localStorage.setItem(k, JSON.stringify(v)); } catch { return null; } };
@@ -863,7 +872,11 @@ function prStage(pr) {
   const r = runs.find(s => s.role.startsWith("review"));
   if (r) return ["review", `revue en cours depuis ${dur(r.started_at)}`];
   if (pr.draft) return ["building", "brouillon"];
-  const rev = pr.review;
+  // His verdict: approved, it waits on the merge; his changes or question newer than the last Guildery review send it back
+  // to construction (« fixes »: prBlock's governor); « hold » stays « Pour toi ».
+  const rev = pr.review, v = liveVerdict(pr);
+  if (v && v.verdict === "approve") return ["mergeq", `approuvée le ${dayhm(v.at)} : attend ci-fast vert puis le merge`];
+  if (v && (v.verdict === "changes" || v.verdict === "question") && (!rev || t(v.at) > t(rev.at))) return ["fixes", `tes retours du ${dayhm(v.at)}`];
   if (!rev) return ["review", "jamais revue par la Guildery"];
   if (pr.last_commit && t(pr.last_commit) > t(rev.at)) return ["review", `commits poussés ${ago(pr.last_commit)}, pas encore revus`];
   if (rev.base_blocked) return ["fixes", `bloquée par la base, ${rev.base_wait ? "attend " + rev.base_wait : "attend un correctif"}`];
@@ -1474,7 +1487,7 @@ function prCard(pr, rel) {
   const idle = st === "building" && !sessionsFor(prKeys(pr), pr).length;
   return `<div class="card clickable ${mine ? "mine" : ""} ${idle ? "waiting" : ""}" ${cardClick({id: "pr-" + pr.number, to: "governor", title: "PR #" + pr.number})}>
     <div class="t"><a href="${esc(pr.url)}" target="_blank">#${pr.number}</a> ${esc(pr.title)} ${talk("pr-" + pr.number, "governor", "PR #" + pr.number)}</div>
-    <div class="meta"><span class="chip" title="lignes ajoutées / supprimées">+${pr.additions} −${pr.deletions}</span>${ci}
+    <div class="meta">${PR_SUB[st] ? `<span class="chip ${st === "fixes" ? "warn" : "vio"}">${PR_SUB[st]}</span>` : ""}<span class="chip" title="lignes ajoutées / supprimées">+${pr.additions} −${pr.deletions}</span>${ci}
       ${pr.stacked_on ? `<a class="chip warn" href="https://github.com/${S.repo}/pull/${pr.stacked_on}" target="_blank" title="sa base est la branche de #${pr.stacked_on} : à merger après elle, puis à recibler sur ${esc(rel.branch)}">empilée sur #${pr.stacked_on}</a>` : ""}
       ${issues ? `<span class="small muted">${issues}</span>` : ""}${demoChip(pr.number)}${mine ? whoChip("director") : ""}${idle ? WAIT_CHIP : ""}</div>
     <div class="why">${idle ? waitWhy([pr.number, ...(pr.issues || [])]) : esc(why)}</div>${liveRuns(prKeys(pr), pr)}
@@ -1617,7 +1630,7 @@ function renderReleases(arg) {
   const list = S.releases.map(rel => {
     const stack = (S.stacks || []).find(s => s.branch === rel.branch);
     const cols = Object.fromEntries(STAGES.map(([k]) => [k, []]));
-    rel.prs.forEach(p => cols[prStage(p)[0]].push(p));
+    rel.prs.forEach(p => cols[stageOf(prStage(p)[0])[0]].push(p));
     const covered = new Set(rel.prs.flatMap(p => p.issues || []));
     const todo = rel.issues.filter(i => i.state === "OPEN" && !covered.has(i.number));
     const n = rel.prs.length || 1;
@@ -1652,8 +1665,8 @@ function renderReleases(arg) {
           <span class="rel-acts">${relDemos(rel)}${ship}${stackChip}${talk("release-" + rel.version, "governor", "Release " + rel.version)}</span>
         </div>
         <div class="rel-sub">
-          <span class="progress" title="${cols.merged.length} intégrées · ${cols.ready.length} pour toi · ${cols.fixes.length} en correction · ${cols.review.length + cols.building.length} en cours">
-            ${seg("merged", "--ok")}${seg("ready", "--accent")}${seg("fixes", "--warn")}${seg("review", "--violet")}${seg("building", "--gray")}</span>
+          <span class="progress" title="${cols.merged.length} intégrées · ${cols.mergeq.length} en file de merge · ${cols.ready.length} pour toi · ${cols.building.length} en construction">
+            ${seg("merged", "--ok")}${seg("mergeq", "--accent")}${seg("ready", "--violet")}${seg("building", "--gray")}</span>
           <span><b class="num">${cols.merged.length}/${rel.prs.length}</b> PRs intégrées${lot ? lotLine(rel) : issueLine(rel)}</span>
         </div>
         ${relPulse(rel, todo, forYou, asks)}
@@ -1728,47 +1741,54 @@ function launchRelease() {
     go(`releases/${v}/scope`);
   });
 }
-// Four columns, most room to "Pour toi": the work in progress (building, review,
-// fixes) stacks in one column, "Intégrées" folds to a list of PR numbers.
+// An open issue without a PR: in construction once a chantier works on it (its builder before its PR); in a release,
+// « à griller » while its grill gate is neither open nor waived or the card is in the grill pool (also when a request
+// waits), « à cadrer » while a gesture of his to Product, QA or Design waits for that department's turn (gestWaits,
+// d48's greyed buttons), else in the build queue. An auto lot has no milestone, cadrage nor grill: « À construire ».
+function issueStage(i, rel) {
+  if (sessionsFor([i.number]).length) return "building";
+  if (isLot(rel)) return "framing";
+  const gate = (rel.grill || {}).gate || {};
+  if (!(gate.open || gate.waived) || inPool(i, rel)) return "grilling";
+  return ["product", "qa", "design"].some(to => gestWaits(i, to)) ? "framing" : "queued";
+}
+// A lot keeps its own columns: its issues « À construire », its reviewed PRs wait on bin/auto-merge, not on him.
+const LOT_STAGE = {framing: ["À construire", "Issues du lot sans PR : un run fini sans PR"],
+  ready: ["Revue OK", "bin/auto-merge la fusionne si chaque règle tient (norms/L5-quality.md § « Branches auto/<date> » 4)"]};
+const relStages = rel => !isLot(rel) ? STAGES
+  : STAGES.filter(([k]) => k !== "grilling" && k !== "queued").map(([k, l, why]) => [k, ...(LOT_STAGE[k] || [l, why])]);
+// The board's four columns (REL_COLS), most room to « Pour toi », each other one two stacked sections (STAGES), each
+// with its count; « Intégrées » folds to a list of PR numbers.
 const relByDate = (a, b) => (b.merged || b.updated || "").localeCompare(a.merged || a.updated || "");
 function pipeline(rel, cols, todo) {
-  const stage = k => STAGES.find(x => x[0] === k);
-  const lot = isLot(rel);   // a lot's reviewed PRs wait on bin/auto-merge, not on him
-  const sec = (k, items) => { const [l, why] = lot && k === "ready" ? ["Revue OK", "bin/auto-merge la fusionne si chaque règle tient (norms/L5-quality.md § « Branches auto/<date> » 4)"] : stage(k).slice(1);
-    return `<h3 title="${esc(why)}"><span>${l}</span><span>${items.length || ""}</span></h3>
-    ${items.join("") || `<div class="empty">—</div>`}`; };
-  // An issue whose builder runs before its PR exists is already in construction.
-  const started = todo.filter(i => sessionsFor([i.number]).length);
-  const issues = todo.filter(i => !started.includes(i)).map(issueCard);
-  const cards = k => (k === "building" ? started.map(issueCard) : []).concat(cols[k].sort(relByDate).map(p => prCard(p, rel)));
-  const wip = ["building", "review", "fixes"], nwip = wip.reduce((a, k) => a + cols[k].length, started.length);
+  const lot = isLot(rel), st = relStages(rel), at = new Map(todo.map(i => [i, issueStage(i, rel)]));
   const merged = cols.merged.sort(relByDate), mk = "m" + rel.branch, mopen = opened[mk];
   const toggle = `<button class="small" onclick="opened['${esc(mk)}']=${mopen ? 0 : 1};render()">${mopen ? "replier" : "déplier"}</button>`;
   const prLink = p => `<a href="${esc(p.url)}" target="_blank" title="${esc(p.title)}" onclick="event.preventDefault();openThread(${esc(JSON.stringify({id: "pr-" + p.number, to: "governor", title: "PR #" + p.number}))})">#${p.number}</a>`;
-  return `<div class="pipeline ${mopen ? "" : "mfold"}">
-    <div class="col ${issues.length ? "" : "empty-col"}">${sec("todo", issues)}</div>
-    <div class="col wip ${nwip ? "" : "empty-col"}">${wip.map(k => { const c = cards(k); return `<div class="sub ${c.length ? "" : "empty-sub"}">${sec(k, c)}</div>`; }).join("")}</div>
-    <div class="col ${lot ? "" : "you"}">${sec("ready", cards("ready"))}</div>
-    <div class="col merged ${merged.length ? "" : "empty-col"}"><h3 title="${esc(stage("merged")[2])}"><span>${stage("merged")[1]}</span><span>${merged.length || ""}</span></h3>
-      ${!merged.length ? `<div class="empty">—</div>` : mopen ? merged.map(p => prCard(p, rel)).join("") + toggle
-        : `<div class="prnums">${merged.map(prLink).join("")}</div>${toggle}`}</div>
-  </div>`;
+  const cards = k => todo.filter(i => at.get(i) === k).map(issueCard).concat(cols[k].sort(relByDate).map(p => prCard(p, rel)));
+  const items = Object.fromEntries(st.map(([k]) => [k, k === "merged" ? merged : cards(k)]));
+  const body = k => k !== "merged" ? items[k].join("") : (mopen ? merged.map(p => prCard(p, rel)).join("") : `<div class="prnums">${merged.map(prLink).join("")}</div>`) + toggle;
+  const sec = ([k, l, why]) => `<h3 title="${esc(why)}"><span>${l}</span><span>${items[k].length || ""}</span></h3>
+    ${items[k].length ? body(k) : `<div class="empty">—</div>`}`;
+  const col = ([c, label, ks]) => { const ss = st.filter(([k]) => ks.includes(k) && !(lot && k === "mergeq" && !items.mergeq.length));
+    if (c === "you") return `<div class="col ${lot ? "" : "you"}" role="group" aria-label="${esc(label)}">${sec(ss[0])}</div>`;
+    return `<div class="col stacked ${ss.some(([k]) => items[k].length) ? "" : "empty-col"}" role="group" aria-label="${esc(label)}">
+      ${ss.map(s => `<div class="sub ${items[s[0]].length ? "" : "empty-sub"}">${sec(s)}</div>`).join("")}</div>`; };
+  return `<div class="pipeline ${mopen || items.mergeq.length ? "" : "mfold"}">${REL_COLS.map(col).join("")}</div>`;
 }
 // The deck of a PR's or an issue's drawer (selfimprove.js impDeck: its ‹ › and filters): the cards of the
-// release holding it, in pipeline()'s order (issues « À construire », the started ones, then the PRs by
-// column, newest first), STAGES its columns; null when the drawer's item is no card there.
+// release holding it, in pipeline()'s order (section by section, issues first, then the PRs newest first),
+// its sections (relStages) its columns; null when the drawer's item is no card there.
 function relDeck(t) {
   const kind = t.id.split("-")[0], ref = +t.id.slice(t.id.indexOf("-") + 1);
   const rel = kind === "pr" ? findPR(ref)[1] : kind === "issue" ? findIssue(ref)[1] : null;
   if (!rel) return null;
   const covered = new Set(rel.prs.flatMap(p => p.issues || []));
-  const todo = rel.issues.filter(i => i.state === "OPEN" && !covered.has(i.number));
-  const started = todo.filter(i => sessionsFor([i.number]).length);
+  const todo = rel.issues.filter(i => i.state === "OPEN" && !covered.has(i.number)), at = new Map(todo.map(i => [i, issueStage(i, rel)]));
   const card = (k, n, col) => ({t: {id: k + "-" + n, to: "governor", title: (k === "pr" ? "PR #" : "Issue #") + n}, col});
-  const cards = todo.filter(i => !started.includes(i)).map(i => card("issue", i.number, "todo"))
-    .concat(started.map(i => card("issue", i.number, "building")),
-      STAGES.slice(1).flatMap(([k]) => rel.prs.filter(p => prStage(p)[0] === k).sort(relByDate).map(p => card("pr", p.number, k))));
-  return cards.some(c => c.t.id === t.id) ? {cols: STAGES, cards} : null;
+  const st = relStages(rel), cards = st.flatMap(([k]) => todo.filter(i => at.get(i) === k).map(i => card("issue", i.number, k))
+    .concat(rel.prs.filter(p => stageOf(prStage(p)[0])[0] === k).sort(relByDate).map(p => card("pr", p.number, k))));
+  return cards.some(c => c.t.id === t.id) ? {cols: st, cards} : null;
 }
 function relDemos(rel) {
   const n = relMedia(rel.version).length;
@@ -2782,7 +2802,7 @@ function ticketHead(d) {
   if (d.pr) {
     const p = d.pr;
     return `<a href="${esc(p.url)}" target="_blank">#${p.number}</a> ${esc(p.title)}
-      <span class="chip">${esc(STAGES.find(x => x[0] === prStage(p)[0])[1])}</span>
+      <span class="chip">${esc(stageLabel(prStage(p)[0]))}</span>
       ${(p.issues || []).map(gh).map(a => `<span class="small muted">${a}</span>`).join(" ")}
       ${talk("pr-" + p.number, "governor", "PR #" + p.number)}`;
   }
@@ -3113,7 +3133,7 @@ function renderDetail(t) {
     if (!pr) return "";
     const [st, why] = prStage(pr);
     return `<div class="detail"><div class="t"><a href="${esc(pr.url)}" target="_blank">#${pr.number}</a> ${esc(pr.title)}</div>
-      <div class="meta"><span class="chip">${esc(rel.version)}</span><span class="chip">${esc(STAGES.find(x => x[0] === st)[1])}</span>
+      <div class="meta"><span class="chip">${esc(rel.version)}</span><span class="chip">${esc(stageLabel(st))}</span>
         <span class="chip">+${pr.additions} −${pr.deletions}${pr.files ? ` · ${pr.files} fichiers` : ""}</span>
         ${pr.ci === "failing" ? `<span class="chip bad">CI rouge : ${esc((pr.ci_failing || []).join(", "))}</span>` : pr.ci === "ok" ? `<span class="chip ok">CI ok</span>` : ""}
         ${(pr.issues || []).map(n => `<a class="chip" href="https://github.com/${S.repo}/issues/${n}" target="_blank">#${n}</a>`).join("")}</div>
