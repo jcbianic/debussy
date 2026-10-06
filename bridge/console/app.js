@@ -1248,7 +1248,7 @@ function prodBlock() {
   const P = toProd();
   return P.length ? `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Vers la prod <span class="chip acc">${P.length}</span></h2>
     <p class="small muted" style="margin-top:0">Mergées dans main, pas encore en ligne : leurs portes, lues toutes les 10 min ou au clic.</p>
-    ${P.map(a => `<div class="sig"><span><a href="#releases/archives/${esc(a.version)}" onclick="archScrolled=''">${esc(relLabel(a))}</a></span>${archGates(a)}</div>`).join("")}</section>` : "";
+    ${P.map(a => `<div class="sig"><span style="white-space:nowrap"><a href="#releases/archives/${esc(a.version)}" onclick="archScrolled=''">${esc(relLabel(a))}</a></span>${archGates(a)}</div>`).join("")}</section>` : "";
 }
 // The card's state line (proposal 2026-10-06-d18), right of its progress, in this order: its stack; its last
 // `make ci` (rel.ci_runs) and its release notes (the notes check of rel.ship, none for a lot), a success in
