@@ -675,20 +675,29 @@ deps_wake() { # sets deps_note; 0 = mail sent
 }
 
 # The machine keeps up (guildery.conf: DRIVE_VERIFY_QUEUE_MAX,
-# DRIVE_LOAD_PER_CORE_MAX): prints why it doesn't (« file de vérif N, charge
-# X/cœur »), nothing when it does. An unreadable queue, load, core count or
-# threshold prints too (« ? »): fail safe, no new start on a machine not read.
+# DRIVE_LOAD_PER_CORE_MAX, DRIVE_CPU_WAIT_MAX): prints why it doesn't (« file de
+# vérif N, charge X/cœur, attente CPU N % »), nothing when it does. The CPU wait
+# is host.sample's cpu_wait_pct (avg60 of /proc/pressure/cpu's `some` line); no
+# such file (macOS, a kernel without PSI): ignored, the load stays the guard. An
+# unreadable queue, load, core count, pressure file or threshold prints too
+# (« ? »): fail safe, no new start on a machine not read.
 machine_saturation() {
-  local qdir="$RUNTIME/verify/queue" q="?" load cores
+  local qdir="$RUNTIME/verify/queue" q="?" load cores psi=/proc/pressure/cpu p=""
   if [ -d "$qdir" ] && [ -r "$qdir" ] && [ -x "$qdir" ]; then
     q=$(find "$qdir" -maxdepth 1 -type f -name '*.json' 2>/dev/null | wc -l)
   fi
   if [ -r /proc/loadavg ]; then load=$(cut -d' ' -f1 /proc/loadavg 2>/dev/null); else load=$(sysctl -n vm.loadavg 2>/dev/null | tr -d '{}' | awk '{print $1}'); fi; if command -v nproc >/dev/null; then cores=$(nproc 2>/dev/null); else cores=$(sysctl -n hw.ncpu 2>/dev/null); fi
-  LC_ALL=C awk -v q="$q" -v l="$load" -v c="$cores" -v qm="$DRIVE_VERIFY_QUEUE_MAX" -v lm="$DRIVE_LOAD_PER_CORE_MAX" 'BEGIN {
+  if [ -e "$psi" ]; then
+    p=$(awk '$1 == "some" { for (i = 2; i <= NF; i++) if ($i ~ /^avg60=/) { print substr($i, 7); exit } }' "$psi" 2>/dev/null)
+    [ -n "$p" ] || p="?"
+  fi
+  LC_ALL=C awk -v q="$q" -v l="$load" -v c="$cores" -v p="$p" -v qm="$DRIVE_VERIFY_QUEUE_MAX" -v lm="$DRIVE_LOAD_PER_CORE_MAX" -v pm="$DRIVE_CPU_WAIT_MAX" 'BEGIN {
     num = "^[0-9]+([.][0-9]+)?$"
     per = (l ~ num && c ~ /^[1-9][0-9]*$/) ? sprintf("%.1f", l / c) : "?"
-    if (q !~ /^[0-9]+$/ || per == "?" || qm !~ /^[0-9]+$/ || lm !~ num || q + 0 > qm + 0 || l + 0 > (lm + 0) * c)
-      printf "file de vérif %s, charge %s/cœur", q, per
+    w = (p == "") ? "" : (p ~ num) ? sprintf("%.0f", p) : "?"
+    if (q !~ /^[0-9]+$/ || per == "?" || qm !~ /^[0-9]+$/ || lm !~ num || q + 0 > qm + 0 || l + 0 > (lm + 0) * c \
+        || (p != "" && (w == "?" || pm !~ num || p + 0 > pm + 0)))
+      printf "file de vérif %s, charge %s/cœur%s", q, per, (p == "") ? "" : ", attente CPU " w " %"
   }'
 }
 
