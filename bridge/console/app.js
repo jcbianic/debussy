@@ -5,8 +5,13 @@
 // function when they follow the state); hint: a sub-tab's second line; n: its badge, nt what it
 // counts. A parent's badge sums its sub-tabs', its title details them. icon: a top tab's ICON (header and brand menu), l its name.
 const NAV = [
-  // The Boîte (renderInbox): what waits on him across the views, the view an anchorless URL opens (navRoute).
-  {k: "inbox", l: "Boîte", icon: "inbox", n: c => c.inbox, nt: n => `${n} élément${n > 1 ? "s" : ""} t'attend${n > 1 ? "ent" : ""}`},
+  // The Boîte: what waits on him across the views (renderInbox), the view an anchorless URL opens (navRoute), and
+  // the maestro's thread (renderChat, #chat). Its own n: counts().inbox already holds the maestro's unread.
+  {k: "inbox", l: "Boîte", icon: "inbox", n: c => c.inbox, nt: n => `${n} élément${n > 1 ? "s" : ""} t'attend${n > 1 ? "ent" : ""}`, kids: [
+    {k: "inbox", l: "À traiter", hint: () => { const n = counts().inbox; return n ? `${n} élément${n > 1 ? "s" : ""}` : "rien"; },
+      n: c => c.inbox, nt: n => `${n} élément${n > 1 ? "s" : ""} t'attend${n > 1 ? "ent" : ""}`},
+    {k: "chat", l: "Maestro", hint: () => { const n = chatUnread(); return n ? `${n} non lu${n > 1 ? "s" : ""}` : S.discord_off.on ? "Discord coupé" : "Discord allumé"; },
+      n: c => c.chat, nt: n => `${n} message${n > 1 ? "s" : ""} du maestro non lu${n > 1 ? "s" : ""}`}]},
   {k: "releases", l: "Releases", icon: "releases", kids: [
     {k: "releases", l: "En cours", hint: () => { if (!S.releases) return "lecture de GitHub…"; const n = S.releases.filter(isLot).length;
       return `${S.releases.length - n} en cours` + (n ? ` · ${n} lot${n > 1 ? "s" : ""} auto` : ""); },
@@ -29,7 +34,6 @@ const NAV = [
   // Compact: one line of names, scrolled; also: #dept/<id> of a department the roster no longer has.
   {k: "departments", l: "Pupitres", icon: "departments", compact: true, also: "dept/", kids: () => [{k: "departments", l: "Vue d'ensemble"}, {k: "departments/work", l: "Travaux"}, {k: "interactions", l: "Interactions"},
     ...(S.roster || []).map(d => ({k: "dept/" + d.id, l: d.name})), {k: "committees", l: "Comités"}]},
-  {k: "chat", l: "Conversation", icon: "chat", n: c => c.chat, nt: n => `${n} message${n > 1 ? "s" : ""} du maestro non lu${n > 1 ? "s" : ""}`},
   // Every setting of the console (renderSettings); the views that had them keep a shortcut.
   {k: "settings", l: "Réglages", icon: "settings", kids: [
     {k: "settings", l: "Marche", hint: () => [halt() ? halt().label.toLowerCase() : "en marche", S.build_off.on && "orchestre arrêté", S.discord_off.on && "Discord coupé"].filter(Boolean).join(" · ")},
@@ -258,7 +262,7 @@ const ICON = {
   chat: '<path d="M3 3.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H8.2L5 14v-2.5H3a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z"/>',
   alarm: '<circle cx="8" cy="9" r="4.6"/><path d="M8 6.8V9l1.5 1.1M2.6 4.3l2.1-1.8M13.4 4.3l-2.1-1.8"/>',
   offline: '<path d="M2.5 2.5l11 11M6 9.2a3 3 0 0 1 2-.7M3.4 6.6A6.6 6.6 0 0 1 6 5.1M12.6 6.6a6.6 6.6 0 0 0-2.5-1.4M8 12h.01"/>',
-  // The header's tabs (NAV icon); Conversation has chat.
+  // The header's tabs (NAV icon); the Boîte's Maestro sub-tab has chat.
   inbox: '<path d="M2 9.5l1.7-5.4a1 1 0 0 1 1-.6h6.6a1 1 0 0 1 1 .6L14 9.5v3a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"/><path d="M2 9.5h3.3l.9 1.6h3.6l.9-1.6H14"/>',
   releases: '<path d="M2.5 2.5h5.3l5.7 5.7a1.2 1.2 0 0 1 0 1.7l-3.6 3.6a1.2 1.2 0 0 1-1.7 0L2.5 7.8z"/><circle cx="5.6" cy="5.6" r="1"/>',
   self: '<path d="M13.5 6.5A5.5 5.5 0 0 0 3.3 5M2.5 9.5A5.5 5.5 0 0 0 12.7 11M3 2.2v2.9h2.9M13 13.8v-2.9h-2.9"/>',
@@ -620,7 +624,7 @@ document.addEventListener("click", e => { if (stateOpen && !e.target.closest(".s
 window.addEventListener("resize", () => { if (S) renderBar(); });
 // The « Idée » button (proposal 2026-10-06-d20), bottom left on every tab: a small pane drops an idea without
 // leaving the screen that raised it; its draft is the board's, kept when the pane closes (Escape, a click
-// elsewhere). On the board it focuses the board's own form; hidden on a phone's Conversation tab (its composer).
+// elsewhere). On the board it focuses the board's own form; hidden on a phone's Boîte › Maestro (its composer).
 let ideaOpen = false;
 const ideaBoard = () => tab === "self" || tab === "self/board";
 function renderFab() {
@@ -836,7 +840,7 @@ function inboxGo(h) {
 function renderInbox() {
   const gs = inboxGroups(), first = gs.findIndex(g => !g.pins);   // the first group that waits on him opens by default, as the pins
   const legend = `<p class="small muted">${[1, 2, 3, 4].map(p => `${prioChip(p)} ${INBOX_PRIO[p][1]}`).join(" · ")}</p>`;
-  return `<div class="inbox">${legend}${gs.map((g, i) => { const k = "inbox-" + g.key;
+  return subNav("inbox") + `<div class="inbox">${legend}${gs.map((g, i) => { const k = "inbox-" + g.key;
     const by = [1, 2, 3, 4].map(p => [p, g.lines.filter(l => l.prio === p).reduce((s, l) => s + l.n, 0)]).filter(([, n]) => n);
     const heads = g.pins ? `<span class="chip" title="épinglées : hors du compte de la Boîte">${g.lines.length}</span>` : by.map(([p, n]) => prioChip(p, n)).join("");
     return `<details class="panel ibox ${g.pins ? "pins" : "p" + g.best}" data-open="${esc(k)}" ${(opened[k] ?? (g.pins || i === first)) ? "open" : ""}>
@@ -2260,7 +2264,7 @@ function renderDecisions() {
 const subjectOf = id => id.replace(/-\d{8}-\d{6}$/, "");
 function renderChat() {
   const off = S.discord_off.on;
-  return `<div class="chatbar">
+  return subNav("inbox") + `<div class="chatbar">
       <button class="power discord" role="switch" aria-checked="${!off}" onclick="toggleDiscord()"
         title="${off ? "Clique pour rallumer Discord" : "Clique pour couper Discord (la nuit, quand tu pilotes depuis la console)"}"><span class="sw"></span>Discord</button>
       <span class="small ${off ? "" : "muted"}">${off ? "<b>Coupé</b> : les réponses restent ici, rien n'est posté sur Discord. Un message que tu y écris le rallume, <code>DISCORD ON</code> aussi."
@@ -4013,7 +4017,7 @@ function render() {
   // A conversation sticks to its last message while read at the bottom, and
   // opens at it; scrolled back, it stays where the Director is reading.
   const chats = [...document.querySelectorAll(".chat[id]")].map(c => [c.id, c.dataset.conv, c.scrollHeight - c.scrollTop - c.clientHeight < 40]);
-  // On a phone (≤ 600 px) the Conversation tab's thread does not scroll, the page does: same rule, measured on the page.
+  // On a phone (≤ 600 px) the Boîte › Maestro thread does not scroll, the page does: same rule, measured on the page.
   const pc = tab === "chat" && document.getElementById("chat"), pageAtBottom = !!pc && pc.getBoundingClientRect().bottom - innerHeight < 40;
   renderBar();
   uxSeen(tab);
@@ -4058,7 +4062,7 @@ function render() {
   if (bandAt !== tab) { bandAt = tab; stripKeep(document.querySelector("main nav.compact")); }   // a new view only: he may scroll it
   vmWatch();
 }
-let bandAt = "", phoneConv = "";   // phoneConv: the conversation the Conversation tab showed on a phone at the last render, "" elsewhere
+let bandAt = "", phoneConv = "";   // phoneConv: the conversation Boîte › Maestro showed on a phone at the last render, "" elsewhere
 
 // The page's version (proposal 2026-10-04-d40): the console_rev of the first state it got. A later
 // state carrying another means the server serves a newer console: the header offers a reload.

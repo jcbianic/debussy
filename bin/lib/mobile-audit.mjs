@@ -275,7 +275,7 @@ function usageOf(evs, u) {
 // ------------------------------------------------------------------ 3. the screens
 const vOf = c => c.release, aOf = c => c.archive;
 const SCREENS = [
-  { id: "inbox", label: "Boîte", hash: () => "inbox", ux: { tab: "inbox" }, focus: ".inbox" },
+  { id: "inbox", label: "Boîte › À traiter", hash: () => "inbox", ux: { tab: "inbox" }, focus: ".inbox" },
   { id: "releases", label: "Releases › En cours", hash: () => "releases", ux: { tab: "releases" }, focus: ".rellist .release" },
   { id: "release", label: "Release N (sa carte)", hash: c => `releases/${vOf(c)}`, ux: { tab: "releases/N" }, focus: c => `#rel-${css(vOf(c))}` },
   ...[["scope", "Cadrage"], ["grill", "Grill"], ["build", "Construction"], ["review", "Revue"], ["straight", "Mise au carré"], ["ship", "Livraison"]].map(([k, l]) => (
@@ -296,7 +296,7 @@ const SCREENS = [
   { id: "dept", label: "Une page département (tech)", hash: () => "dept/tech", ux: { tab: "dept/tech" }, focus: ".deptpage" },
   { id: "topic-grill", label: "Grill thématique", hash: c => c.topic, ux: { tab: c => c.topic.replace(/\d[\d.]*/g, "N") }, needs: "topic" },
   { id: "committees", label: "Comités", hash: () => "committees", ux: { tab: "committees" } },
-  { id: "chat", label: "Conversation", hash: () => "chat", ux: { tab: "chat" }, focus: ".chat .msg:last-of-type" },
+  { id: "chat", label: "Boîte › Maestro", hash: () => "chat", ux: { tab: "chat" }, focus: ".chat .msg:last-of-type" },
   { id: "state", label: "Panneau État", hash: () => "releases", ux: { click: l => l !== "Menu de navigation" && !NAV_LABELS.test(l) }, focus: ".statepanel", scope: ".statepanel",
     action: async p => { await p.locator("button.summary").click(); await p.waitForSelector(".statepanel"); } },
   { id: "menu", label: "Menu de la marque", hash: () => "releases", ux: { click: l => l === "Menu de navigation" }, focus: "#navmenu", scope: "#navmenu",
