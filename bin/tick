@@ -266,6 +266,25 @@ land_improvements() {
     fi
     st=$(cat "$land_dir/$slug" 2>/dev/null || true)
     [ -n "$st" ] && [ "${st%% *}" != 1 ] && [ "${st#* }" = "$head" ] && continue
+    # Proof gate (proposal 2026-10-06-d2): a card framed with a `proof` (types) lands once
+    # bridge/review/<slug>.md, its delivered proof, is in the home; until then one `from: land`
+    # mail per head (runtime/land.proof/<slug>). No valid operating/proofs.json, no card or
+    # no proof: as before.
+    if [ ! -e "$GUILDERY_HOME/bridge/review/$slug.md" ] \
+       && jq -e '.version == 1 and (.types | type) == "array"' "$GUILDERY_HOME/operating/proofs.json" >/dev/null 2>&1 \
+       && grep -lF "\"${slug#improve-}\"" "$GUILDERY_HOME"/memory/log/proposals/*.json 2>/dev/null \
+          | xargs -r jq -n --arg id "${slug#improve-}" \
+              '[inputs | .proposals[]? | select(.id == $id) | try ((.proof.types // []) | length > 0) catch false] | any' 2>/dev/null \
+          | grep -qx true; then
+      [ "$(cat "$RUNTIME/land.proof/$slug" 2>/dev/null)" = "$head" ] && continue
+      act mkdir -p "$RUNTIME/land.proof"
+      { printf 'from: land\n\n%s is done, preuve manquante at %s: its card asks for a proof and bridge/review/%s.md is not in the home. Resume its improve session to deliver it, or write the note yourself with the reason (governor.md § Improvements).\n\n' \
+          "$slug" "${head:0:12}" "$slug"
+        printf 'The tick does not land it until the note is there; this mail comes once per head.\n'
+      } > "$(act -o "$MAILBOXES/governor/$(date -u +%Y%m%dT%H%M%S)-proof-$slug.md")" \
+        && echo "$head" > "$(act -o "$RUNTIME/land.proof/$slug")" && log "land: $slug waits for its proof, notified"
+      continue
+    fi
     ready+=("$(stat -c %Y "$land_dir/$slug" 2>/dev/null || echo 0) $slug")
   done < <(git -C "$GUILDERY_HOME" for-each-ref --format='%(refname:short) %(objectname)' 'refs/heads/improve-*')
   [ ${#ready[@]} -gt 0 ] || return 0
