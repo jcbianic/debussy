@@ -285,13 +285,20 @@ function queuePanel() {
 }
 
 // Réglages des chantiers, shown in Réglages › Chantiers (bin/console /api/workers → operating/workers.json,
-// read by guildery.conf): the drive's cap and period, whether auto chantiers start, and the builders' model,
-// effort, budget alert and safety stop, for the next chantiers.
-const WK = ["max_workers", "drive_every_min", "auto", "model", "effort", "alert_usd", "hard_usd"];
+// read by guildery.conf): the drive's cap and period, and the builders' model, effort, budget alert and
+// safety stop, for the next chantiers. Whether auto chantiers start (`auto`, off|idle|on) is set from
+// Réglages › Routines (proposal 2026-10-06-d11, autoModeSend); /api/workers takes every field each time,
+// so each page sends the other's as they are in force (workersBody).
+const WK = ["max_workers", "drive_every_min", "model", "effort", "alert_usd", "hard_usd"];
+const AUTO_MODES = [["off", "coupés"], ["idle", "seulement quand la file de release est vide (≤ 2)"], ["on", "toujours"]];
+const autoModeLabel = m => (AUTO_MODES.find(([v]) => v === m) || [m, m || "?"])[1];
+const workersCur = w => { const b = w.build || {};
+  return {max_workers: w.max_workers, drive_every_min: w.drive_every_min, auto: w.auto, model: b.model, effort: b.effort, alert_usd: b.alert_usd, hard_usd: b.hard_usd}; };
+const workersBody = (w, over) => Object.fromEntries(Object.entries({...workersCur(w), ...over}).map(([k, v]) => [k, String(v ?? "").trim()]));
 function workersPanel() {
   const w = S.workers_cfg;
   if (!w) return "";
-  const b = w.build || {}, cur = {max_workers: w.max_workers, drive_every_min: w.drive_every_min, auto: w.auto, model: b.model, effort: b.effort, alert_usd: b.alert_usd, hard_usd: b.hard_usd};
+  const cur = workersCur(w);
   for (const k of WK) if (drafts["wk-" + k] == null) drafts["wk-" + k] = cur[k] == null ? "" : String(cur[k]);
   const sel = (k, opts) => `<select data-draft="wk-${k}">${opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("")}</select>`;
   const burn = String(S.max_workers) !== String(w.max_workers);
@@ -300,7 +307,6 @@ function workersPanel() {
     <div class="row">
       <label>Chantiers en parallèle<input type="number" min="1" max="24" step="1" data-draft="wk-max_workers" style="width:6rem"></label>
       <label>Drive toutes les<input type="number" min="1" max="120" step="1" data-draft="wk-drive_every_min" style="width:5rem"> min</label>
-      <label>Chantiers auto${sel("auto", [["off", "coupés"], ["idle", "seulement quand la file de release est vide (≤ 2)"], ["on", "toujours"]])}</label>
       <label>Modèle des builders${sel("model", Object.entries(S.models || {}))}</label>
       <label>Effort${sel("effort", (S.efforts || []).map(e => [e, e]))}</label>
       <label>Alerte budget ($)<input type="number" min="0" step="any" data-draft="wk-alert_usd" style="width:6rem"></label>
@@ -308,8 +314,7 @@ function workersPanel() {
       <button class="primary" ${busy.workers ? "disabled" : ""} onclick="sendWorkers()">Appliquer</button>
     </div>
     <p class="small muted" style="margin:.25rem 0 0">Au-delà, le drive attend que la machine suive (file de vérif ≤ 4, charge ≤ 3/cœur).</p>
-    <p class="small muted" style="margin:.25rem 0 0">Chantiers auto (tests sur auto/&lt;date&gt;, quand la semaine projette du quota perdu) : coupés, même sous « Tout consommer » ;
-      ou seulement quand au plus 2 PRs ouvertes vers release/* et chantiers de release sont en vol ; ou toujours. Ceux déjà lancés finissent.</p>
+    <p class="small muted" style="margin:.25rem 0 0">Chantiers auto : <b>${esc(autoModeLabel(w.auto))}</b> — <a href="#settings/routines">Réglages › Routines</a>.</p>
     <p class="small muted" style="margin-bottom:0">S'applique aux prochains chantiers. Un builder planifie puis exécute avec ce modèle ;
       au-delà de l'alerte il continue et le maestro est prévenu, l'arrêt de sécurité le coupe (vide : jamais).
       ${burn ? `Une consigne « Tout consommer » fixe ${esc(S.max_workers)} chantiers jusqu'à son échéance.` : ""}
@@ -319,8 +324,13 @@ function workersPanel() {
   </section>`;
 }
 function sendWorkers() {
-  const body = Object.fromEntries(WK.map(k => [k, String(drafts["wk-" + k] ?? "").trim()]));
+  const body = workersBody(S.workers_cfg, Object.fromEntries(WK.map(k => [k, drafts["wk-" + k]])));
   send("workers", "/api/workers", body, r => { S.workers_cfg = r.workers; WK.forEach(k => delete drafts["wk-" + k]); });
+}
+// The auto mode alone (Réglages › Routines): the other settings as they are in force.
+function autoModeSend(mode) {
+  if (!S.workers_cfg || mode === S.workers_cfg.auto) return;
+  send("auto-mode", "/api/workers", workersBody(S.workers_cfg, {auto: mode}), r => { S.workers_cfg = r.workers; });
 }
 
 function renderFactory() {

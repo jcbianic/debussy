@@ -2427,37 +2427,87 @@ function renderSettings(sub = "") {
 // basse 1: bin/tick auto_wake). The switch cuts or restores one at once; none is deleted. Its file scope
 // (`paths`, Director 2026-10-05, ask 1908e8d7a7 B): what its chantiers may change besides AUTO_PATHS, one
 // path per line, refused by the console when protected (bin/lib/auto_scope.py).
-const ROUTINE_PRIO = ["haute", "normale", "basse"], ROUTINE_F = ["title", "goal", "priority", "paths"];
+// Proposal 2026-10-06-d11: full width; on top « Marche », the auto mode (the `auto` of POST /api/workers,
+// autoModeSend) and the open auto lots (S.releases, kind auto); then one section per `category` (free text,
+// ≤ 30 characters; none: « Sans catégorie »), its objectives as compact tiles, a click unfolds one tile's
+// form in place (choice.rtOpen: its id, or "new" for « Nouvel objectif »), filter chips above
+// (choice.rtFilter: a category, "on" or "off").
+const ROUTINE_PRIO = ["haute", "normale", "basse"], ROUTINE_F = ["title", "goal", "category", "priority", "paths"];
+const ROUTINE_NONE = "Sans catégorie", ROUTINE_PRIO_CHIP = {haute: "acc", normale: "", basse: "wait"};
+const routineCat = o => String(o.category || "").trim() || ROUTINE_NONE;
+function routineLots() {
+  if (!S.releases) return `<div class="sp-note">GitHub pas encore lu.</div>`;
+  const lots = S.releases.filter(isLot), pl = (n, w) => `${n} ${w}${n > 1 ? "s" : ""}`;
+  const chip = {ok: "ok", bad: "bad", cur: "warn", todo: ""};
+  return lots.map(rel => {
+    const merged = rel.prs.filter(p => p.state === "MERGED").length, open = rel.prs.filter(p => p.state === "OPEN").length;
+    const [cls, txt] = rel.merged_main ? ["ok", `mergé dans main ${dayhm(rel.merged_main.merged)}`] : lotStepStates(rel).ship;
+    const main = rel.to_main ? `<a href="${esc(rel.to_main.url)}" target="_blank" rel="noopener">PR vers main #${rel.to_main.number}</a>`
+      : rel.merged_main ? `<a href="${esc(rel.merged_main.url)}" target="_blank" rel="noopener">#${rel.merged_main.number}</a>` : "pas de PR vers main";
+    return `<div class="sp-row" style="flex-wrap:wrap"><span>Lot <code>${esc(rel.branch)}</code> · échéance ${esc(frDay(rel.date))}</span>
+      <b>${pl(merged, "PR")} fusionnée${merged > 1 ? "s" : ""} · ${pl(open, "ouverte")} · ${main}
+        <span class="chip ${chip[cls] || ""}">${esc(txt)}</span><a href="#releases/${esc(rel.version)}">ouvrir le lot →</a></b></div>`;
+  }).join("") || `<div class="sp-row"><span>Lot auto</span><b>aucun lot ouvert</b></div>`;
+}
 function routinesPanel() {
-  const all = S.routines || [], nk = "rt-new";
+  const all = S.routines || [], w = S.workers_cfg, open = choice.rtOpen, f = choice.rtFilter;
+  const cats = [...new Set(all.map(routineCat))].sort((a, b) => (a === ROUTINE_NONE) - (b === ROUTINE_NONE));   // as in the catalogue, none last
   const prio = k => `<label class="small">Priorité <select data-draft="${k}-priority">${ROUTINE_PRIO.map(v => `<option value="${v}">${v}</option>`).join("")}</select></label>`;
   const fields = (k, b) => `<input type="text" maxlength="80" data-draft="${k}-title" placeholder="L'objectif : « Monter la couverture du backend »">
     <textarea maxlength="600" data-draft="${k}-goal" placeholder="Ce qui compte comme progrès et comment le mesurer : « la couverture pytest --cov d'un module avant/après »"></textarea>
     <textarea rows="2" data-draft="${k}-paths" title="Les fichiers que ses chantiers peuvent changer en plus d'AUTO_PATHS : un chemin par ligne depuis la racine d'inklyne, un dossier finit par /. Jamais un chemin protégé (auth, facturation, migrations, infra, prompts IA). Vide : AUTO_PATHS seulement."
       placeholder="Périmètre en plus d'AUTO_PATHS (facultatif), un chemin par ligne : « backend/pyproject.toml », « backend/app/core/ »"></textarea>
-    <div>${prio(k)}${b}</div>`;
+    <div><label class="small">Catégorie <input type="text" maxlength="30" list="rt-cats" data-draft="${k}-category" placeholder="${ROUTINE_NONE}" style="width:14rem"></label>${prio(k)}${b}</div>`;
+  const cancel = () => `<button class="small" onclick="routineOpen(null)">Annuler</button>`;
+  const marche = `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Marche</h2>
+    ${w ? `<div class="sp-row"><span>Chantiers auto</span><b><select aria-label="Chantiers auto" ${busy["auto-mode"] ? "disabled" : ""} onchange="autoModeSend(this.value)">${AUTO_MODES.map(([v, l]) =>
+      `<option value="${v}" ${w.auto === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></b></div>` : `<div class="sp-row"><span>Chantiers auto</span><b>réglages des chantiers pas encore lus</b></div>`}
+    ${routineLots()}
+    <div class="sp-note">Chantiers auto (tests sur auto/&lt;date&gt;, quand la semaine projette du quota perdu) : coupés, même sous « Tout consommer » ;
+      ou seulement quand au plus 2 PRs ouvertes vers release/* et chantiers de release sont en vol ; ou toujours. Ceux déjà lancés finissent.</div></section>`;
+  const fchip = (v, label) => `<button class="chip ${f === v ? "acc" : ""}" aria-pressed="${f === v}" onclick="choice.rtFilter=${f === v ? "null" : esc(JSON.stringify(v))};render()">${esc(label)}</button>`;
+  const nk = "rt-new";
   if (drafts[nk + "-priority"] == null) drafts[nk + "-priority"] = "normale";
-  const card = o => { const k = "rt-" + o.id, l = o.last, n = o.runs_7d || 0;
-    for (const f of ROUTINE_F) if (drafts[`${k}-${f}`] == null) drafts[`${k}-${f}`] = f === "paths" ? (o.paths || []).join("\n") : o[f] || "";
-    return `<section class="panel" data-key="${k}" style="padding:1rem;margin-bottom:12px;max-width:760px">
-      <div class="sp-row" style="padding-top:0"><span class="small muted">${esc(o.id)} · ${n} run${n > 1 ? "s" : ""} sur 7 j · ${l
-        ? `dernier ${esc(dayhm(l.at))}${l.target ? ` sur ${esc(l.target)}` : ""}${l.pr ? ` · PR ${ghRef(l.pr)}` : l.issue ? ` · ${ghRef(l.issue)}` : ""}` : "jamais lancé"}</span>
-        <b>${o.enabled ? "actif" : "coupé"}<button class="power" role="switch" aria-checked="${!!o.enabled}" aria-label="Objectif actif" ${busy[k + "-on"] ? "disabled" : ""}
-          onclick="routineToggle('${o.id}', ${!o.enabled})" title="${o.enabled ? "Actif : clique pour le couper (plus aucun run auto)" : "Coupé : clique pour le rendre aux runs auto"}"><span class="sw"></span></button></b></div>
-      <div class="form">${fields(k, `<button class="primary" ${busy[k] ? "disabled" : ""} onclick="routineSave('${o.id}')">Enregistrer</button>`)}</div></section>`; };
-  return `<section class="panel" style="padding:1rem;margin-bottom:16px;max-width:760px"><h2 class="sec">Nouvel objectif</h2>
-      <p class="small muted" style="margin-top:0">Les sujets dont la Guildery se saisit seule quand la semaine finirait avec du quota perdu (Réglages › Chantiers, chantiers auto) :
-        des objectifs, pas des recettes ; l'agent qui en traite un choisit où et comment, mesure avant/après. Chaque mail auto prend l'objectif actif
-        qui a le moins tourné sur 7 jours au regard de sa priorité (haute ×3, normale ×2, basse ×1). Le périmètre : les tests (AUTO_PATHS), plus celui que tu
-        fixes sur l'objectif (hors chemins protégés), toujours fusionné sur auto/&lt;date&gt; puis par toi dans main.</p>
-      <div class="form">${fields(nk, `<button class="primary" ${busy[nk] ? "disabled" : ""} onclick="routineSave()">Créer</button>`)}</div></section>
-    ${all.map(card).join("") || `<div class="empty">Aucun objectif.</div>`}`;
+  const head = `<section class="panel" style="padding:1rem;margin-bottom:16px">
+    <div class="sp-row" style="padding-top:0;border-bottom:0"><h2 class="sec" style="margin:0">Objectifs</h2>
+      ${open === "new" ? "" : `<button class="primary" onclick="routineOpen('new')">＋ Nouvel objectif</button>`}</div>
+    <p class="small muted" style="margin-top:0">Les sujets dont la Guildery se saisit seule quand la semaine finirait avec du quota perdu (chantiers auto, ci-dessus) :
+      des objectifs, pas des recettes ; l'agent qui en traite un choisit où et comment, mesure avant/après. Chaque mail auto prend l'objectif actif
+      qui a le moins tourné sur 7 jours au regard de sa priorité (haute ×3, normale ×2, basse ×1). Le périmètre : les tests (AUTO_PATHS), plus celui que tu
+      fixes sur l'objectif (hors chemins protégés), toujours fusionné sur auto/&lt;date&gt; puis par toi dans main.</p>
+    <div class="rt-filters">${cats.map(c => fchip(c, c)).join("")}<span class="rt-sep"></span>${fchip("on", "Actifs")}${fchip("off", "Coupés")}</div>
+    <datalist id="rt-cats">${cats.filter(c => c !== ROUTINE_NONE).map(c => `<option value="${esc(c)}"></option>`).join("")}</datalist>
+    ${open === "new" ? `<div class="form" data-key="${nk}">${fields(nk, `<button class="primary" ${busy[nk] ? "disabled" : ""} onclick="routineSave()">Créer</button>${cancel()}`)}</div>` : ""}</section>`;
+  const tile = o => { const k = "rt-" + o.id, l = o.last, n = o.runs_7d || 0, tot = o.runs_total || 0, on = open === o.id;
+    if (on) for (const x of ROUTINE_F) if (drafts[`${k}-${x}`] == null) drafts[`${k}-${x}`] = x === "paths" ? (o.paths || []).join("\n") : o[x] || "";
+    return `<div class="rt-tile ${on ? "open" : ""} ${o.enabled ? "" : "off"}" data-key="${k}">
+      <div class="rt-sum" role="button" tabindex="0" aria-expanded="${on}" title="${on ? "Replier" : "Modifier l'objectif"}"
+        onclick="if(!event.target.closest('a,button'))routineOpen(${on ? "null" : `'${o.id}'`})" onkeydown="if(event.key==='Enter'&&event.target===this)this.click()">
+        <div class="rt-top"><b>${esc(o.title)}</b><span class="chip ${ROUTINE_PRIO_CHIP[o.priority] || ""}">${esc(o.priority || "normale")}</span>
+          <button class="power" role="switch" aria-checked="${!!o.enabled}" aria-label="Objectif actif" ${busy[k + "-on"] ? "disabled" : ""}
+            onclick="routineToggle('${o.id}', ${!o.enabled})" title="${o.enabled ? "Actif : clique pour le couper (plus aucun run auto)" : "Coupé : clique pour le rendre aux runs auto"}"><span class="sw"></span></button></div>
+        <div class="small muted">${n} run${n > 1 ? "s" : ""} sur 7 j · ${tot} au total</div>
+        <div class="small muted">${l ? `dernier ${esc(dayhm(l.at))}${l.target ? ` sur ${esc(l.target)}` : ""}${l.pr ? ` · PR ${ghRef(l.pr)}` : l.issue ? ` · ${ghRef(l.issue)}` : ""}` : "jamais lancé"}</div></div>
+      ${on ? `<div class="form">${fields(k, `<button class="primary" ${busy[k] ? "disabled" : ""} onclick="routineSave('${o.id}')">Enregistrer</button>${cancel()}`)}</div>` : ""}</div>`; };
+  const shown = all.filter(o => !f || (f === "on" ? o.enabled : f === "off" ? !o.enabled : routineCat(o) === f));
+  const sections = cats.map(c => { const mine = shown.filter(o => routineCat(o) === c);
+    return mine.length ? `<section class="panel" style="padding:1rem;margin-bottom:16px" data-key="rt-cat-${esc(c)}"><h2 class="sec">${esc(c)} <span class="small muted">· ${mine.length}</span></h2>
+      <div class="rt-grid">${mine.map(tile).join("")}</div></section>` : ""; }).join("");
+  return marche + head + (sections || `<div class="empty">${all.length ? "Aucun objectif pour ce filtre." : "Aucun objectif."}</div>`);
 }
-// The saved objective replaces its card's until the next state (its runs kept), so the fields refill from it;
-// a scope emptied is absent from it, so none is kept from before.
+// One form open at a time (an objective's id, or "new"): the one left loses its drafts, so it refills from its
+// objective when reopened.
+function routineOpen(id) {
+  const cur = choice.rtOpen;
+  if (cur && cur !== id) ROUTINE_F.forEach(f => delete drafts[`rt-${cur}-${f}`]);
+  choice.rtOpen = id;
+  render();
+}
+// The saved objective replaces its tile's until the next state (its runs kept), so the fields refill from it;
+// a scope or category emptied is absent from it, so none is kept from before.
 function routineKeep(o) {
   const all = S.routines = S.routines || [], i = all.findIndex(x => x.id === o.id);
-  if (i < 0) all.push({...o, runs_7d: 0, last: null}); else all[i] = {...all[i], paths: [], ...o};
+  if (i < 0) all.push({...o, runs_7d: 0, runs_total: 0, last: null}); else all[i] = {...all[i], paths: [], category: "", ...o};
 }
 function routineSave(id) {
   const k = id ? "rt-" + id : "rt-new", text = f => String(drafts[`${k}-${f}`] ?? "").trim();
@@ -2465,6 +2515,7 @@ function routineSave(id) {
   send(k, "/api/routines", id ? {id, ...body} : body, r => {
     routineKeep(r.routine);
     ROUTINE_F.forEach(f => delete drafts[`${k}-${f}`]);
+    if (choice.rtOpen === (id || "new")) choice.rtOpen = null;
     if (!id) toast(`Objectif « ${r.routine.title} » créé, actif.`);
   });
 }

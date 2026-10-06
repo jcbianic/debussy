@@ -1947,15 +1947,17 @@ def routine_runs() -> list[dict]:
 # Réglages › Routines (proposal 2026-10-04-d52): operating/routines.json, the
 # auto objectives the Director creates, rewrites, cuts and ranks; bin/tick
 # auto_wake names one per `auto` mail (fewest runs over 7 days per weight).
-# {id (slug of its first title, never changed), title, goal, enabled,
-# priority, paths, by, at}. `paths` (Director 2026-10-05, ask 1908e8d7a7 B):
+# {id (slug of its first title, never changed), title, goal, category,
+# enabled, priority, paths, by, at}. `paths` (Director 2026-10-05, ask 1908e8d7a7 B):
 # the files its chantiers may change besides AUTO_PATHS, prefixes ending in /
 # else exact files, never a protected path (bin/lib/auto_scope.py
 # clean_scope); only the Director sets it, absent when empty (AUTO_PATHS
-# only). No deletion: cutting is enough, routines.jsonl keeps the history.
+# only). `category` (proposal 2026-10-06-d11): free text the page groups the
+# objectives by, absent when empty (« Sans catégorie »); bin/tick ignores it.
+# No deletion: cutting is enough, routines.jsonl keeps the history.
 ROUTINE_CAT = HOME / "operating/routines.json"
 ROUTINE_PRIORITIES = ("haute", "normale", "basse")
-ROUTINE_TITLE_MAX, ROUTINE_GOAL_MAX = 80, 600
+ROUTINE_TITLE_MAX, ROUTINE_GOAL_MAX, ROUTINE_CATEGORY_MAX = 80, 600, 30
 ROUTINE_LOCK = threading.Lock()
 
 
@@ -1970,8 +1972,8 @@ def routines_doc() -> dict:
 
 
 def routines_view() -> list[dict]:
-    """The catalogue, each objective with its runs over the last 7 days and its
-    last run (memory/log/routines.jsonl)."""
+    """The catalogue, each objective with its runs over the last 7 days and in
+    all, and its last run (memory/log/routines.jsonl)."""
     since = datetime.now(timezone.utc) - timedelta(days=7)
     runs: dict = {}
     for r in routine_runs():
@@ -1987,7 +1989,7 @@ def routines_view() -> list[dict]:
                 continue
             week += (when if when.tzinfo else when.replace(tzinfo=timezone.utc)) >= since
         last = mine[-1] if mine else None
-        out.append({**o, "runs_7d": week,
+        out.append({**o, "runs_7d": week, "runs_total": len(mine),
                     "last": last and {"at": last["date"], "target": str(last.get("target") or ""),
                                       "issue": last.get("issue"), "pr": last.get("pr")}})
     return out
@@ -2014,6 +2016,11 @@ def routines_save(d: dict) -> dict:
             if not goal or len(goal) > ROUTINE_GOAL_MAX:
                 raise ValueError(f"un objectif de 1 à {ROUTINE_GOAL_MAX} caractères : ce qui compte comme progrès et sa mesure")
             o["goal"] = goal
+        if "category" in d:
+            category = one_line(d.get("category"), ROUTINE_CATEGORY_MAX + 1)
+            if len(category) > ROUTINE_CATEGORY_MAX:
+                raise ValueError(f"une catégorie de {ROUTINE_CATEGORY_MAX} caractères au plus, ou vide")
+            o["category"] = category
         if "enabled" in d:
             if not isinstance(d["enabled"], bool):
                 raise ValueError("actif : vrai ou faux")
@@ -2032,7 +2039,8 @@ def routines_save(d: dict) -> dict:
             if any(x.get("id") == o["id"] for x in cat):
                 raise ValueError(f"l'objectif « {o['id']} » existe déjà")
         o.update(by="director via console", at=now_iso())
-        o = {k: o.get(k) for k in ("id", "title", "goal", "enabled", "priority", "paths", "by", "at") if k != "paths" or o.get(k)}
+        o = {k: o.get(k) for k in ("id", "title", "goal", "category", "enabled", "priority", "paths", "by", "at")
+             if k not in ("category", "paths") or o.get(k)}
         if cur:
             cat[cat.index(cur)] = o
         else:
