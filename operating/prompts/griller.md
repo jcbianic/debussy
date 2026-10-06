@@ -39,7 +39,9 @@ French; write everything in French.
 3. **The cadrage's conversation** (under *This run*): what he settled there
    (scope, priorities, nature) is not asked again; what it left open is.
 4. How the Guildery approaches it: the shape files of its priorities
-   (`bridge/meetings/*/shape-<priority id>.md`) and any meeting note naming the
+   (`bridge/meetings/*/shape-<priority id>.md`), the release's shapes
+   (`bridge/meetings/*/shape-<x.y.z>-*.md`, their `GRID #N:` verdicts and
+   their `## Pour le grill` sections) and any meeting note naming the
    release (`grep -l <x.y.z> bridge/meetings/*/*`), the open asks in
    `bridge/asks.md` that mention it or its numbers, the latest journals
    (`memory/journal/`), `memory/decisions/`.
@@ -102,6 +104,12 @@ found nothing worth asking is fine: don't invent questions for it.
   and recommend one answer in words.
 - **Dependencies first.** A question whose answer depends on another comes
   after it and names it in `depends_on`.
+- **The shapes' open questions** (Director, 2026-10-06): each item of a
+  release shape's `## Pour le grill` section becomes a question, `stakes:
+  high`, under the theme it bears on (`produit` most often), owned by the
+  department that answers it. It cites its issue: the number in `refs`, and
+  in `context` at its first mention with what it is, as above. Two items
+  that ask the same thing make one question citing both issues.
 - Cover every theme the release touches, with these ids:
   `portee` (what is in and out), `approche` (how each piece is built, options
   set aside), `produit` (product choices nobody settled: behaviour, wording,

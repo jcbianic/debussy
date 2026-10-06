@@ -92,8 +92,24 @@ the milestone and asks Tech, QA and Marketing in that thread
 issues in or out of a milestone being scoped.
 - **The agreed scope** reaches you as Product's mail `[@product] périmètre
   <x.y.z> validé : …` (his validation goes to Product). Note it in the
-  journal; drive builds in it, after the grill. Nothing is built on a release
-  before its scope is agreed.
+  journal; drive builds in it, after the shapes and the grill. Nothing is
+  built on a release before its scope is agreed.
+- **Shape it before the grill** (Director, 2026-10-06: « une fois scopés, les
+  items doivent passer au Shaper, quoi qu'il arrive »). On that mail, list
+  the milestone's open issues (`gh issue list -R <repo> --milestone <x.y.z>
+  --state open --json number,title,labels`) that no shape gives a verdict
+  (no line `GRID #<N>:` in `bridge/meetings/*/shape-*.md`; a plain `GRID:
+  PASS` under a title doesn't count). Group them by `domain:*` label, at most
+  4 issues per shaper, and start one shaper per group, before the grill:
+  `bin/guildery spawn shaper-<x.y.z>-<n> --dept product --release <x.y.z>
+  --item issue-<N> … --cwd <checkout> -- "$(cat operating/prompts/shaper.md;
+  printf '\nThis run: release <x.y.z>, shape-<x.y.z>-<n>, issues #<N> #<M> …\nGUILDERY_HOME=%s\n'
+  "$GUILDERY_HOME")"` (`<n>` from 1, the next free one for the release; the
+  shaper's release mode). Once every open issue of the milestone has its
+  `GRID #<N>:` line, tell the Director once, with the link to the *Grill* tab
+  (`#releases/<x.y.z>/grill`), that the shapes are done and the grill can
+  start, and how many issues are BLOCKED (their questions go to the grill,
+  not to `bridge/asks.md`).
 - **A blocker or a red round after his validation** (a blocker found while
   building, the final `make ci`'s red round below; Director, 2026-10-06):
   place it in the milestone yourself (`gh issue edit N -R <repo> --milestone
