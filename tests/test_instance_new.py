@@ -65,12 +65,28 @@ class InstanceNew(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         return home
 
-    def conf(self, home: Path) -> dict:
+    def conf(self, home: Path, *more: str) -> dict:
         """The instance's guildery.conf sourced as its scripts source it."""
-        script = f'. "{home}/guildery.conf"; ' + "; ".join(f'printf "%s\\0" "${k}"' for k in CONF_KEYS)
+        names = (*CONF_KEYS, *more)
+        script = f'. "{home}/guildery.conf"; ' + "; ".join(f'printf "%s\\0" "${k}"' for k in names)
         env = {k: v for k, v in self.env.items() if k != "GUILDERY_HOME"}
         out = subprocess.run(["bash", "-c", script], capture_output=True, text=True, env=env, check=True).stdout
-        return dict(zip(CONF_KEYS, out.split("\0")))
+        return dict(zip(names, out.split("\0")))
+
+    def assert_instance_dir(self, home: Path):
+        """instance/: its own repository, one commit, instance.conf and no auto objective; the engine's
+        clone tracks none of it and keeps its own operating/routines.json as upstream has it."""
+        inst = home / "instance"
+        self.assertEqual(self.git(inst, "log", "--format=%s"), "instance Demo")
+        self.assertEqual(self.git(inst, "status", "--porcelain", "--ignored"), "")
+        self.assertEqual(self.git(inst, "ls-files").split(), ["instance.conf", "operating/routines.json"])
+        self.assertEqual(self.git(home, "ls-files", "instance", "instance.conf"), "")
+        self.assertEqual(self.git(home, "status", "--porcelain", "--ignored", "instance"), "!! instance/")
+        engine = json.loads((home / "operating/routines.json").read_text())
+        self.assertEqual(json.loads((inst / "operating/routines.json").read_text()),
+                         {"about": engine["about"], "routines": []})
+        self.assertEqual(self.git(home, "diff", "--stat", "HEAD~1", "--", "operating/routines.json"), "")
+        self.assertEqual(self.conf(home, "INSTANCE_DIR")["INSTANCE_DIR"], str(inst))
 
     def test_demo_instance_is_one_commit_and_its_check_finds_no_inklyne_call(self):
         home = self.new()
@@ -82,8 +98,9 @@ class InstanceNew(unittest.TestCase):
         self.assertEqual(self.git(home, "remote", "get-url", "--push", "upstream"), "no-push")
         self.assertEqual(self.git(home, "config", "merge.ours.driver"), "true")
         # The instance's files.
-        self.assertEqual(self.git(home, "ls-files", "instance.conf", "operating/NO_BUILD", ".gitattributes").split(),
-                         [".gitattributes", "instance.conf", "operating/NO_BUILD"])
+        self.assertEqual(self.git(home, "ls-files", "operating/NO_BUILD", ".gitattributes").split(),
+                         [".gitattributes", "operating/NO_BUILD"])
+        self.assert_instance_dir(home)
         self.assertEqual(self.conf(home), {
             "INSTANCE_NAME": "Demo", "PRODUCT_NAME": "Demo", "PRODUCT_PITCH": "", "RELEASE_NOTES_URL": "",
             "INKLYNE_REPO": "", "INKLYNE_DIR": "", "MODULES_OFF": "verify stacks release-watch discord",
@@ -105,8 +122,10 @@ class InstanceNew(unittest.TestCase):
         self.assertRegex(r.stdout, re.compile(r"^    gh ", re.M))
         self.assertIn("calls naming inklyne: 0\n", r.stdout)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        # The tick ran elsewhere: the doctor's quota reading is all the check left.
-        self.assertEqual(self.git(home, "status", "--porcelain", "--ignored", "--untracked-files=all"), "!! runtime/usage.json")
+        # The tick ran elsewhere: the doctor's quota reading is all the check left, beside instance/ untouched.
+        self.assertEqual(self.git(home, "status", "--porcelain", "--ignored", "--untracked-files=all").splitlines(),
+                         ["!! instance/", "!! runtime/usage.json"])
+        self.assertEqual(self.git(home / "instance", "status", "--porcelain", "--ignored"), "")
 
     def test_depts_keep_only_those_in_roster_and_workflows(self):
         # governor, ops and product, those of them this tree has (an instance may have cut them already)
@@ -185,8 +204,9 @@ class InstanceNew(unittest.TestCase):
         self.assertEqual(self.git(home, "remote", "get-url", "upstream"), str(src))
         self.assertEqual(self.git(home, "remote", "get-url", "--push", "upstream"), "no-push")
         self.assertEqual(self.git(home, "config", "merge.ours.driver"), "true")
-        self.assertEqual(self.git(home, "ls-files", "instance.conf", "operating/NO_BUILD", ".gitattributes").split(),
-                         [".gitattributes", "instance.conf", "operating/NO_BUILD"])
+        self.assertEqual(self.git(home, "ls-files", "operating/NO_BUILD", ".gitattributes").split(),
+                         [".gitattributes", "operating/NO_BUILD"])
+        self.assert_instance_dir(home)
         conf = self.conf(home)
         self.assertEqual((conf["INSTANCE_NAME"], conf["INKLYNE_REPO"], conf["INKLYNE_DIR"]), ("Demo", "acme/demo", ""))
         roster = json.loads((home / "departments/roster.json").read_text())
@@ -204,7 +224,7 @@ class InstanceNew(unittest.TestCase):
         cases = {
             "an event of its own (the Guildery)": ("memory/log/events/2026-10-01.jsonl",
                                                    '{"ts": "2026-10-01T09:00:00+02:00", "kind": "tick.ran"}\n', 1),
-            "an instance.conf": ("instance.conf", 'INSTANCE_NAME="Other"\n', 1),
+            "an instance/instance.conf": ("instance/instance.conf", 'INSTANCE_NAME="Other"\n', 1),
             "a tracked file modified": ("constitution.md", "\nedited\n", 1),
             "an untracked file": ("notes.txt", "draft\n", 1),
         }

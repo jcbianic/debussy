@@ -120,11 +120,12 @@ C = conf("INKLYNE_REPO", "INKLYNE_DIR", "RELEASE_BRANCH", "STACK_BIND", "STACK_H
          "PR_MAX_TOTAL_LOC", "MODEL_scout", "MODEL_default", "MODEL_slow", "CONTEXT_WARN_PCT", "DISCORD_OFF_FILE",
          "LAN_NET", "REMOTE_DEVICES", "REMOTE_IDLE_MIN", "VOICE_TTS", "VOICE_TTS_DEVICE",
          "PRODUCT_NAME", "PRODUCT_PITCH", "RELEASE_NOTES_URL", "INSTANCE_NAME", "INSTANCE_TAGLINE", "CONSOLE_SKIN",
-         "CONSOLE_IMAGERY", "AUTO_LOT_MAX_PRS", "MODULES_OFF")
+         "CONSOLE_IMAGERY", "AUTO_LOT_MAX_PRS", "MODULES_OFF", "INSTANCE_DIR")
 REPO = C["INKLYNE_REPO"]
 # The product as the prompts name it (guildery.conf § Instance): « le Director d'Inklyne (…) ».
 OF_PRODUCT = ("d'" if C["PRODUCT_NAME"][:1].lower() in tuple("aeiouyéèêàâîôû") else "de ") + C["PRODUCT_NAME"]
 PRODUCT_PITCH = f" ({C['PRODUCT_PITCH']})" if C["PRODUCT_PITCH"] else ""
+INSTANCE_DIR = Path(C["INSTANCE_DIR"] or HOME)   # the instance's configuration (guildery.conf § Instance): instance/, or the home
 RUNTIME = HOME / "runtime"
 INBOX, OUTBOX = HOME / "bridge/inbox", HOME / "bridge/outbox"
 MAIL = RUNTIME / "mailboxes/governor"
@@ -2333,7 +2334,8 @@ def routine_runs() -> list[dict]:
     return out
 
 
-# Réglages › Routines (proposal 2026-10-04-d52): operating/routines.json, the
+# Réglages › Routines (proposal 2026-10-04-d52): operating/routines.json under
+# INSTANCE_DIR (improve-2026-10-06-d41; absent: no objective), the
 # auto objectives the Director creates, rewrites, cuts and ranks; bin/tick
 # auto_wake names one per `auto` mail (fewest runs over 7 days per weight).
 # {id (slug of its first title, never changed), title, goal, category,
@@ -2344,7 +2346,7 @@ def routine_runs() -> list[dict]:
 # only). `category` (proposal 2026-10-06-d11): free text the page groups the
 # objectives by, absent when empty (« Sans catégorie »); bin/tick ignores it.
 # No deletion: cutting is enough, routines.jsonl keeps the history.
-ROUTINE_CAT = HOME / "operating/routines.json"
+ROUTINE_CAT = INSTANCE_DIR / "operating/routines.json"
 ROUTINE_PRIORITIES = ("haute", "normale", "basse")
 ROUTINE_TITLE_MAX, ROUTINE_GOAL_MAX, ROUTINE_CATEGORY_MAX = 80, 600, 30
 ROUTINE_LOCK = threading.Lock()
@@ -4290,13 +4292,14 @@ def imagery_reset(slot) -> dict:
 
 
 # Installation (proposal 2026-10-06-d13): Réglages › Installation, the view a console without an installation
-# opens on. Installed (installed()): an instance.conf, or a line in memory/log/events/ other than the page's
+# opens on. Installed (installed()): an $INSTANCE_DIR/instance.conf, or a line in memory/log/events/ other than the page's
 # own install.* events, bin/instance-new's marker: the Guildery is, a fresh clone or a worktree is not. Three
 # actions, one at a time (INSTALL_LOCK), each one install.<action> event (ok, never a value typed): bin/doctor;
 # bin/instance-new --here on a home not installed (409 else), then the console re-execs itself to read
 # instance.conf; bin/instance-new --check of the home, in the background. From the LAN or loopback only.
-# Installed, the « Instance » form edits instance.conf (POST /api/instance, instance_save), under the same lock.
-INSTANCE_CONF = HOME / "instance.conf"
+# Installed, the « Instance » form edits $INSTANCE_DIR/instance.conf (POST /api/instance, instance_save), under the
+# same lock; its commit runs in INSTANCE_CONF's folder, so it lands in instance/'s own repository.
+INSTANCE_CONF = INSTANCE_DIR / "instance.conf"
 INSTANCE_NEW, DOCTOR = HOME / "bin/instance-new", HOME / "bin/doctor"
 INSTALL_RESULTS = RUNTIME / "install.json"   # the last doctor and check, kept across the re-exec after configure
 INSTALL_EVENT = '"kind": "install.'   # as log_event writes it (json.dumps' separators)
@@ -4399,14 +4402,17 @@ def install_configure(d: dict) -> dict:
     return {"ok": True, "out": out, "restarting": True}
 
 
-# Réglages › Installation › Instance (proposal 2026-10-06-d40): an installed instance's instance.conf from the page.
+# Réglages › Installation › Instance (proposal 2026-10-06-d40): an installed instance's $INSTANCE_DIR/instance.conf
+# (INSTANCE_CONF) from the page.
 # The keys below, each checked as bin/instance-new's plain() (no quote, $, backquote, backslash nor newline),
 # INSTANCE_NAME not empty, INKLYNE_REPO owner/name or empty, INKLYNE_DIR an existing folder (absolute) or empty,
 # MODULES_OFF names among TICK_MODULES (a list or a space-separated string). Only the keys sent whose value differs from
 # the current one (instance.conf's line, else C) are written: their line rewritten (a later duplicate dropped, since
 # the last one sourced wins) or added at the end, every other line kept; the file created when absent (the
-# Guildery). Tracked by git (a fork): one commit « instance: réglages » of that file alone; ignored (the Guildery):
-# none. One instance.configure event (the keys, never a value), then the console re-execs (restart_console).
+# Guildery, at its root: INSTANCE_DIR is the home). Tracked by git in its folder's repository (instance/'s own, made
+# by bin/instance-new): one commit « instance: réglages » of that file alone there; ignored (the Guildery's root
+# file, .gitignore /instance.conf): none. One instance.configure event (the keys, never a value), then the console
+# re-execs (restart_console).
 INSTANCE_KEYS = ("INSTANCE_NAME", "INSTANCE_TAGLINE", "PRODUCT_NAME", "PRODUCT_PITCH", "INKLYNE_REPO", "INKLYNE_DIR",
                  "RELEASE_NOTES_URL", "MODULES_OFF")
 TICK_MODULES = ("verify", "stacks", "release-watch", "discord")   # guildery.conf § Modules (not MODULES, the cards')

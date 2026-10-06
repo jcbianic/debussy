@@ -1,4 +1,4 @@
-"""guildery.conf § Instance: instance.conf points the engine at another product and brand.
+"""guildery.conf § Instance: instance/instance.conf points the engine at another product and brand.
 
 guildery.conf is copied into a throwaway home and sourced there, with the
 secrets and the caches pointed into it too; the console's own conf(), C and
@@ -52,8 +52,8 @@ class InstanceConf(unittest.TestCase):
         p.start()
         self.addCleanup(p.stop)
 
-    def sourced(self) -> dict:
-        names = list(DEFAULTS)
+    def sourced(self, *more: str) -> dict:
+        names = [*DEFAULTS, *more]
         script = f'. "{self.home}/guildery.conf"; ' + "; ".join(f'printf "%s\\0" "${n}"' for n in names)
         out = subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=True).stdout
         return dict(zip(names, out.split("\0")))
@@ -70,8 +70,19 @@ class InstanceConf(unittest.TestCase):
         self.assertEqual(f"le Director {g['OF_PRODUCT']}{g['PRODUCT_PITCH']}",
                          "le Director d'Inklyne (une application d'écriture avec un coach IA)")
 
+    def test_instance_dir_is_the_home_without_instance_and_instance_with_its_conf(self):
+        # The Guildery: no instance/, its objectives stay at operating/routines.json of the home.
+        self.assertEqual(self.sourced("INSTANCE_DIR")["INSTANCE_DIR"], str(self.home))
+        (self.home / "instance/operating").mkdir(parents=True)   # a folder without instance.conf is not the instance's
+        self.assertEqual(self.sourced("INSTANCE_DIR")["INSTANCE_DIR"], str(self.home))
+        (self.home / "instance/instance.conf").write_text('INSTANCE_NAME="Demo"\n')
+        self.assertEqual(self.sourced("INSTANCE_DIR")["INSTANCE_DIR"], str(self.home / "instance"))
+        self.assertEqual(self.console()["C"]["INSTANCE_DIR"], str(self.home / "instance"))
+
     def test_instance_conf_overrides_and_the_console_reads_it(self):
-        (self.home / "instance.conf").write_text(MAURICIO)
+        (self.home / "instance").mkdir()
+        (self.home / "instance/instance.conf").write_text(MAURICIO)
+        (self.home / "instance.conf").write_text('PRODUCT_NAME="Ignored"\n')   # the root's, once instance/ has one
         want = dict(DEFAULTS, INKLYNE_REPO="acme/mauricio", INKLYNE_DIR="/srv/mauricio", PRODUCT_NAME="Mauricio",
                     PRODUCT_PITCH="", INSTANCE_NAME="Mauricio", INSTANCE_TAGLINE="powered by Debussy")
         self.assertEqual(self.sourced(), want)
@@ -80,7 +91,8 @@ class InstanceConf(unittest.TestCase):
         self.assertEqual(f"Le Director {g['OF_PRODUCT']}{g['PRODUCT_PITCH']} a validé", "Le Director de Mauricio a validé")
 
     def test_guildery_instance_conf_names_another_file(self):
-        (self.home / "instance.conf").write_text('PRODUCT_NAME="Ignored"\n')
+        (self.home / "instance").mkdir()
+        (self.home / "instance/instance.conf").write_text('PRODUCT_NAME="Ignored"\n')
         other = self.home / "elsewhere.conf"
         other.write_text('PRODUCT_NAME="Orbit"\nINSTANCE_NAME="Orbit"\n')
         os.environ["GUILDERY_INSTANCE_CONF"] = str(other)

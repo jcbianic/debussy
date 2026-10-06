@@ -871,10 +871,23 @@ systemctl --user list-timers guildery-tick.timer
 ```
 
 ## Instance
-A fork of the engine points it at its own product and brand without touching
-a tracked file: `instance.conf` at the root (git-ignored here, versioned by the
-fork; `GUILDERY_INSTANCE_CONF` names another path), sourced by `guildery.conf`
-just before the secrets, so every script and the console read it and it
+Four layers (guildery#1): the engine (this repository), its modules
+(`MODULES_OFF`), the instance's configuration and the instance's data
+(`runtime/`, `bridge/`, `memory/`: git-ignored, on each host). The
+configuration is `instance/` at the home, a git repository of its own that the
+engine ignores (`.gitignore`), written by `bin/instance-new`:
+`guildery.conf`'s `INSTANCE_DIR` is that folder when `instance/instance.conf`
+exists, else the home (the Guildery, which has no `instance/` yet: nothing
+changes for it; its `instance.conf`, at the root, is git-ignored too). It holds today `instance.conf` and
+`operating/routines.json`, the auto objectives (`bin/tick` `auto_pick`,
+Réglages › Routines, `bin/lib/auto_scope.py`; an absent file is no objective);
+the departments, norms, prompts and the other files an instance owns are
+still in the engine's tree until the next slices (`operating/instances.md`
+§ 3).
+
+`$INSTANCE_DIR/instance.conf` (`GUILDERY_INSTANCE_CONF` names another path)
+points the engine at an instance's product and brand; `guildery.conf` sources
+it just before the secrets, so every script and the console read it and it
 overrides any value above. Its keys: `INKLYNE_DIR` and `INKLYNE_REPO` (the
 product's checkout and GitHub repo; names kept for now), `PRODUCT_NAME` and
 `PRODUCT_PITCH` (how the console's prompts name the product: « le Director

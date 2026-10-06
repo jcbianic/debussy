@@ -631,15 +631,17 @@ auto_lot() {
     n=$((n + 1))
   done
 }
-# The auto objective to work on: among the enabled ones of operating/routines.json,
-# the fewest runs over 7 days (memory/log/routines.jsonl) per weight of its
+# The auto objective to work on: among the enabled ones of operating/routines.json
+# under INSTANCE_DIR (guildery.conf § Instance; no file: no objective), the
+# fewest runs over 7 days (memory/log/routines.jsonl) per weight of its
 # priority (haute 3, normale 2, basse 1), ties to the least recently run (never
 # run first). One JSON line {id, title, goal, priority, week, last, recent: its
 # last 5 runs}; nothing when none is enabled; rc 1 when the catalogue is unreadable.
 auto_pick() {
-  local since; since=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
+  local since catalogue="$INSTANCE_DIR/operating/routines.json"; since=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
+  [ -e "$catalogue" ] || return 0
   { cat "$GUILDERY_HOME/memory/log/routines.jsonl" 2>/dev/null || true; } |
-    jq -cnR --slurpfile cat "$GUILDERY_HOME/operating/routines.json" --arg since "$since" '
+    jq -cnR --slurpfile cat "$catalogue" --arg since "$since" '
       [inputs | fromjson? | objects | select(.date and .routine)] as $runs
       | [$cat[0].routines[] | select(.enabled == true) | . as $o
          | [$runs[] | select(.routine == $o.id)] as $mine

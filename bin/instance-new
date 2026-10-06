@@ -11,31 +11,34 @@
 #        repository, once it has one: git remote add origin …)
 #     2. git config merge.ours.driver true, and a .gitattributes declaring
 #        merge=ours what the instance owns (§ 3)
-#     3. instance.conf (§ 2, added with -f): INSTANCE_NAME and PRODUCT_NAME
-#        <Name>; INKLYNE_REPO and INKLYNE_DIR the given ones, empty otherwise
-#        (no product yet), PRODUCT_PITCH and RELEASE_NOTES_URL empty, so nothing
-#        keeps the Guildery's product; MODULES_OFF="verify stacks release-watch discord";
-#        STACK_BIND, CONSOLE_BIND and REVIEW_BIND 127.0.0.1 (loopback only)
+#     3. instance/ (§ 2, guildery.conf § Instance: INSTANCE_DIR), a git repository
+#        of its own the engine ignores: instance.conf (INSTANCE_NAME and
+#        PRODUCT_NAME <Name>; INKLYNE_REPO and INKLYNE_DIR the given ones, empty
+#        otherwise (no product yet), PRODUCT_PITCH and RELEASE_NOTES_URL empty, so
+#        nothing keeps the Guildery's product; MODULES_OFF="verify stacks
+#        release-watch discord"; STACK_BIND, CONSOLE_BIND and REVIEW_BIND 127.0.0.1
+#        (loopback only)) and operating/routines.json with no objective (the
+#        engine's « about », "routines": []); one commit « instance <Name> » there
 #     4. --depts (governor among them): departments/roster.json keeps those,
 #        operating/workflows.json names only them (a thread led by another is
 #        dropped, a voice, topic owner or gesture of another removed, a role row
 #        of another dropped or, if it maps an item, kept without its department)
 #     5. operating/pipeline.json with release_steps [] and operating/NO_BUILD
-#     6. one commit « instance <Name> »; nothing pushed
+#     6. one commit « instance <Name> » in the engine's clone; nothing pushed
 #   bin/instance-new --here --name <Name> [--repo owner/name] [--product-dir <path>]
 #                    [--depts governor,ops,product]
 #     Steps 2 to 6 on the home this script sits in, no clone (the console's
 #     Installation page runs it in a fresh clone, bin/console). With no
 #     `upstream` and an `origin` that is the source (HEAD on one of its
 #     branches), origin is renamed `upstream`, its push URL `no-push`. Refused
-#     (exit 1) on an installed home, by the console's marker (instance.conf, or
-#     a line in memory/log/events/ other than the page's own install.* events),
+#     (exit 1) on an installed home, by the console's marker ($INSTANCE_DIR/instance.conf,
+#     or a line in memory/log/events/ other than the page's own install.* events),
 #     and on uncommitted changes (untracked files included).
 #   bin/instance-new --check <dir>
 #     1. <dir>/bin/doctor, if there is one (the machine's tools)
 #     2. <dir>/bin/test (INSTANCE_NEW_CHECK=1: tests/test_instance_new.py skips)
 #     3. one real bin/tick, in a scratch copy of <dir> (its committed tree plus
-#        the uncommitted and untracked files, a fresh runtime: <dir>'s own state
+#        the uncommitted and untracked files, and its instance/, a fresh runtime: <dir>'s own state
 #        is left alone), with shims gh, omp, curl, systemctl and notify first in
 #        PATH: each logs its call and fails (no network). No secrets file, no
 #        Claude credentials. Bounded by INSTANCE_CHECK_TIMEOUT_S (default 180)
@@ -55,7 +58,7 @@ EOF
   exit 2
 }
 die() { echo "instance-new: $1" >&2; exit "${2:-1}"; }
-# A value written between double quotes in instance.conf.
+# A value written between double quotes in instance/instance.conf.
 plain() { [[ $2 != *[\"\$\`\\$'\n']* ]] || die "$1: no quote, \$, backquote, backslash nor newline" 2; }
 
 # The options of create and --here, checked (exit 2): name, repo, pdir, keep
@@ -86,10 +89,11 @@ opts() {
   fi
 }
 
-# Installed, as bin/console's installed() sees it: an instance.conf, or a line
-# in memory/log/events/ that is not an install.* event (those the Installation
-# page writes before the configuration). The Guildery is; a fresh clone is not.
-installed() { [ -e "$1/instance.conf" ] || grep -rqsv -e '"kind": "install\.' "$1/memory/log/events"; }
+# Installed, as bin/console's installed() sees it: an $INSTANCE_DIR/instance.conf
+# (instance/instance.conf, else one at the root of a home without instance/), or
+# a line in memory/log/events/ that is not an install.* event (those the
+# Installation page writes before the configuration). The Guildery is; a fresh clone is not.
+installed() { [ -e "$1/instance/instance.conf" ] || [ -e "$1/instance.conf" ] || grep -rqsv -e '"kind": "install\.' "$1/memory/log/events"; }
 
 create() {
   local dir url
@@ -115,7 +119,7 @@ here() {
   local g=(git -C "$dir")
   opts "$@"
   [ ${#pos[@]} -eq 0 ] || usage
-  ! installed "$dir" || die "$dir is already installed (instance.conf, or events in memory/log/events/)"
+  ! installed "$dir" || die "$dir is already installed (instance/instance.conf, or events in memory/log/events/)"
   st=$("${g[@]}" status --porcelain) || die "$dir: git status failed"
   [ -z "$st" ] || die "$dir has uncommitted changes: commit or stash them first"
   # The commit at the end needs an identity: without one, fail before a file is written.
@@ -149,9 +153,11 @@ operating/workflows.json   merge=ours
 operating/pipeline.json    merge=ours
 EOF
 
+  local inst="$dir/instance"
+  mkdir -p "$inst/operating"
   {
     printf '# %s: this instance of the engine (guildery.conf § Instance,\n' "$name"
-    printf '# operating/instances.md § 2), written by bin/instance-new. Versioned; no secret.\n'
+    printf '# operating/instances.md § 2), written by bin/instance-new. Versioned in instance/; no secret.\n'
     printf 'INSTANCE_NAME="%s"\n' "$name"
     printf 'PRODUCT_NAME="%s"\n' "$name"
     printf 'PRODUCT_PITCH=""\n'
@@ -166,7 +172,9 @@ EOF
     printf 'STACK_BIND="127.0.0.1"\n'
     printf 'CONSOLE_BIND="127.0.0.1"\n'
     printf 'REVIEW_BIND="127.0.0.1"\n'
-  } > "$dir/instance.conf"
+  } > "$inst/instance.conf"
+  # No auto objective: the instance's own, from Réglages › Routines.
+  jq '{about, routines: []}' "$dir/operating/routines.json" > "$inst/operating/routines.json"
 
   # A JSON file rewritten by a jq filter, laid out as these files are: one
   # line per top-level key, and per entry of a top-level object or array.
@@ -193,8 +201,10 @@ EOF
   printf 'chantiers off by bin/instance-new: no release circuit yet (operating/instances.md § 6)\n' > "$dir/operating/NO_BUILD"
 
   "${g[@]}" add -A
-  "${g[@]}" add -f instance.conf
   "${g[@]}" commit -q -m "instance $name"
+  git -C "$inst" init -q -b main
+  git -C "$inst" add -A
+  git -C "$inst" commit -q -m "instance $name"
 }
 
 check() {
@@ -222,6 +232,7 @@ check() {
   git -C "$dir" ls-files -z -m -o --exclude-standard | while IFS= read -r -d '' f; do
     if [ -e "$dir/$f" ]; then mkdir -p "$home/$(dirname "$f")"; cp -p "$dir/$f" "$home/$f"; else rm -f "$home/$f"; fi
   done
+  [ ! -d "$dir/instance" ] || cp -a "$dir/instance" "$home/instance"   # its configuration, ignored by the engine's git
   mkdir -p "$shims"; : > "$calls"
   # A fresh quota reading, on pace: the tick runs every step (no reading is
   # quota unknown, which stops it at step 4 before any gh call).

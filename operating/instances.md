@@ -10,6 +10,19 @@ Two slices of the series are not on `main` yet; their steps are marked
 until they land.
 
 ## 1. The model
+Four layers (guildery#1; `guildery.conf` § Instance): the **engine** (this
+repository), its **modules** (`MODULES_OFF`, § 6), the **instance's
+configuration** and the **instance's data** (`runtime/`, `bridge/`,
+`memory/`: git-ignored, on each host). The configuration lives in `instance/`
+at the home, a git repository of its own that the engine's `.gitignore`
+leaves out, so an update of the engine never touches it (improve-2026-10-06-d41,
+slice 1 of the series « Moteur adoptable »). `INSTANCE_DIR` is that folder when
+`instance/instance.conf` exists, else the home itself (the Guildery, which has
+no `instance/` yet). It holds today `instance.conf` (§ 2) and
+`operating/routines.json`, the auto objectives (§ 3); the rest of what an
+instance owns is still in the engine's tree, under `merge=ours` (§ 3), until
+the next slices.
+
 **From the console** (improve-2026-10-06-d13): clone the Guildery's
 repository, run `bin/console` in the clone, open it in a browser on the same
 machine or the LAN (never through the remote access). A console that is not
@@ -19,12 +32,12 @@ installed opens on **Réglages › Installation**, three steps, one at a time:
 2. **Configuration**: the name, the product's repository `owner/name`, its
    folder and the departments (governor required), then « Configurer »:
    `bin/instance-new --here` in the clone (below), then the console restarts
-   to read `instance.conf`.
+   to read `instance/instance.conf`.
 3. **Vérification**: `bin/instance-new --check` of the clone in the
    background (up to `INSTANCE_CHECK_TIMEOUT_S` for its tick): ok, or the
    failed steps and the calls naming inklyne.
 
-Installed means an `instance.conf`, or an event in `memory/log/events/`
+Installed means an `$INSTANCE_DIR/instance.conf`, or an event in `memory/log/events/`
 other than the page's own `install.*` ones (`install.doctor`,
 `install.configure`, `install.check`, with `ok` and no value typed): the
 Guildery is, a fresh clone or a worktree is not. Once installed, the page stays
@@ -33,8 +46,8 @@ in Réglages › Installation: step 2 becomes the « Instance » form (§ 2),
 reruns `bin/instance-new` on an instance.
 `bin/instance-new --here --name <Name> [--repo …] [--product-dir …] [--depts …]`
 is the same step 2 by hand: what the command below does after its clone
-(`merge.ours`, `.gitattributes`, `instance.conf`, departments, pipeline, one
-commit), on the clone it sits in; its `origin` renamed `upstream` (push
+(`merge.ours`, `.gitattributes`, `instance/`, departments, pipeline, one
+commit in each), on the clone it sits in; its `origin` renamed `upstream` (push
 `no-push`) when it is the source and there is no `upstream`. Exit 1 on an
 installed home or uncommitted changes, 2 on a bad argument.
 
@@ -50,13 +63,16 @@ bin/instance-new --check <home>
 The first clones the tree it runs from into `<home>` (an absent or empty
 folder; branch `main`), names that remote `upstream`, pointed at the source's
 own upstream or origin, push `no-push`, enables `merge.ours`, writes
-`instance.conf` (§ 2), `.gitattributes` and the instance's files (§ 3), and
-makes one commit « instance <Name> ». It pushes nothing and adds no `origin`:
-once the instance has its repository, `git remote add origin <url>`. Exit 2 on
+`.gitattributes` and the instance's files (§ 3) and makes one commit
+« instance <Name> », then writes `instance/` (`instance.conf`, § 2, and
+`operating/routines.json` with no objective, § 3), runs `git init` there and
+makes the same commit in it. It pushes nothing and adds no `origin`:
+once the instance has its repository, `git remote add origin <url>` (in
+`<home>` for the engine's fork, in `<home>/instance` for its configuration). Exit 2 on
 a bad argument, `<home>` left as it was.
 
 `--check` runs `<home>`'s `bin/doctor` if it has one, its `bin/test`, then one
-real `bin/tick` in a scratch copy of `<home>` (its runtime and state left
+real `bin/tick` in a scratch copy of `<home>` and its `instance/` (its runtime and state left
 alone; no secrets file, no Claude credentials) with shims `gh`, `omp`, `curl`,
 `systemctl` and `notify` first in `PATH`: each logs its call and fails, so
 nothing reaches the network. It lists every call, then those naming inklyne;
@@ -83,7 +99,7 @@ git config merge.ours.driver true            # § 3; per clone, git does not ver
 ```
 
 ## 2. `instance.conf`
-`bin/instance-new` writes it: `INSTANCE_NAME` and `PRODUCT_NAME` the given
+`bin/instance-new` writes it in `instance/`: `INSTANCE_NAME` and `PRODUCT_NAME` the given
 name; `INKLYNE_REPO` and `INKLYNE_DIR` from `--repo` and `--product-dir`, empty
 without them (no product yet); `PRODUCT_PITCH` and `RELEASE_NOTES_URL` empty;
 `MODULES_OFF="verify stacks release-watch discord"`.
@@ -98,22 +114,25 @@ and one switch per module (`MODULES_OFF`). « Enregistrer » sends the changed
 keys only (`POST /api/instance`, one install action at a time); each value is
 refused with a quote, `$`, a backquote, a backslash or a newline, as
 `bin/instance-new` refuses them. The console rewrites those keys' lines in
-`<home>/instance.conf` (or adds them at the end; creates the file when absent,
-as on the Guildery), every other line kept; when the file is tracked by git (a
-fork), it commits it alone, « instance: réglages »; ignored (the Guildery), no
-commit. One `instance.configure` event names the keys (never a value), then
-the console restarts to read them. The tick reads them at its next beat; the
-responder and the sessions already running keep the old values until they
-restart. The departments stay read-only there (`departments/roster.json`).
-Or edit it in `<home>` and commit.
+`$INSTANCE_DIR/instance.conf` (or adds them at the end; creates the file when
+absent, as on the Guildery, at its root), every other line kept; when the
+file is tracked by git in its folder (an instance's `instance/` repository),
+it commits it alone there, « instance: réglages »; ignored (the Guildery's
+root file, `/instance.conf` in `.gitignore`), no commit. One
+`instance.configure` event names the keys (never a value), then the console
+restarts to read them. The tick reads them at its next beat; the responder
+and the sessions already running keep the old values until they restart. The
+departments stay read-only there (`departments/roster.json`). Or edit it in
+`<home>/instance` and commit there.
 
-By hand, for reference: at the fork's root, versioned there: `git add -f
-instance.conf` (this repository's `.gitignore` names it so it never enters
-here; the fork leaves that line alone, a tracked file is followed anyway).
-`guildery.conf` sources it just before the secrets, so every script and the
-console read it;
-`GUILDERY_INSTANCE_CONF` names another path. A key left out keeps the
-Guildery's value in `guildery.conf`.
+`guildery.conf` sources `$INSTANCE_DIR/instance.conf` just before the secrets,
+so every script and the console read it; `GUILDERY_INSTANCE_CONF` names
+another path. On a home without `instance/` (the Guildery) that is
+`<home>/instance.conf`, which the engine's `.gitignore` keeps out of its
+repository; an `instance.conf` at the root of a home that has an
+`instance/instance.conf` is not read: an instance made before
+improve-2026-10-06-d41 is made again with `bin/instance-new`. A key left out
+keeps the Guildery's value in `guildery.conf`.
 
 | Key | Sets |
 |---|---|
@@ -132,6 +151,21 @@ Guildery's channel): an instance without that channel puts `discord` in
 `MODULES_OFF` and does not install the responder.
 
 ## 3. What belongs to the instance
+**In `instance/`**, its own repository, out of the engine's reach:
+`instance.conf` (§ 2) and `operating/routines.json`, the auto objectives
+(Réglages › Routines writes it; `bin/tick` `auto_pick`, `bin/console`
+`ROUTINE_CAT` and `bin/lib/auto_scope.py` read it under `INSTANCE_DIR`).
+`bin/instance-new` starts it with the engine's `about` and `"routines": []`:
+a new instance has no auto objective (an absent file is none too: « no auto:
+aucune routine active »). Réglages › Routines writes it without a commit: the
+instance commits in `instance/` by hand. Their runs stay with the data
+(`memory/log/routines.jsonl`). The clone still holds the engine's
+`operating/routines.json`, unread while `instance/` exists.
+
+**Still in the engine's tree** until the next slices (departments:
+`roster.json`, charters, roadmap, studies; then `constitution.md`, `norms/`,
+`workflows.json`, `pipeline.json`, `improvement-themes.json`, `modules.json`
+and the product's prompts), held by `merge=ours`.
 `bin/instance-new` writes the `.gitattributes` below plus
 `operating/workflows.json` and `operating/pipeline.json`, enables the driver
 in the clone it makes, cuts `departments/roster.json` to `--depts` (governor

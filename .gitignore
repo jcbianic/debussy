@@ -17,8 +17,12 @@ operating/imagery/
 operating/ledger/*.jsonl
 runtime/
 __pycache__/
-# A fork's instance overlay (guildery.conf § Instance): versioned in the fork, never here.
-instance.conf
+# The instance's configuration (guildery.conf § Instance, INSTANCE_DIR): its own
+# git repository, written by bin/instance-new, never versioned here.
+instance/
+# A home without instance/ (the Guildery): $INSTANCE_DIR/instance.conf is the
+# root one (Réglages › Installation › Instance writes it), never versioned here.
+/instance.conf
 
 # Operational state: lives on the host, never in version control
 # (Director 2026-10-01). The repo holds how the Guildery works, not what it did.

@@ -22,7 +22,9 @@ import sys
 from pathlib import Path
 
 HOME = Path(__file__).resolve().parent.parent.parent
-CATALOGUE = HOME / "operating/routines.json"   # the objectives (bin/console routines_save)
+# The objectives (bin/console routines_save), under INSTANCE_DIR as guildery.conf
+# § Instance sets it: instance/ when instance/instance.conf exists, else the home.
+CATALOGUE = (HOME / "instance" if (HOME / "instance/instance.conf").exists() else HOME) / "operating/routines.json"
 RUNS = HOME / "memory/log/routines.jsonl"      # one line per auto run: date, routine, target, session, issue, pr
 
 # L5 « Protected paths »: auth, billing, migrations, infra, AI prompts. Matched
