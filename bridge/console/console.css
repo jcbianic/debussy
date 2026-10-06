@@ -499,6 +499,12 @@ html.galopen{overflow:hidden}
 .answered{color:var(--ok);font-weight:700;margin-left:4px}
 .drawer .chat{flex:1;max-height:none;min-height:0}
 .drawer .composer{border-radius:0}
+/* A release step opened from the Boîte (openStep, proposal 2026-10-06-d30): one block scrolling over the sheet's full
+   width, not the detail|conversation grid (the step holds its own conversation, stuck to the sheet's top, sized to it) */
+.drawer .db.step{display:block;overflow-y:auto;overscroll-behavior:contain;padding:16px}
+.drawer .db.step .stepruns{margin-bottom:14px}.drawer .db.step .grill-conv{top:0}
+.drawer .db.step>.detail{max-height:none;border:1px solid var(--line);border-radius:var(--r2);margin-bottom:12px}
+@media (min-width:601px){.drawer .db.step .grill-conv .chat{max-height:calc(min(80vh, 920px) - 300px);min-height:200px}}
 .detail{padding:14px 16px;border-bottom:1px solid var(--line);overflow-y:auto;max-height:40vh}
 .detail .t{font:600 17px/1.3 var(--serif);letter-spacing:-.015em;margin-bottom:6px}.detail .meta{display:flex;flex-wrap:wrap;gap:4px 6px;margin:8px 0}
 .budget{padding:16px;margin-bottom:20px}.budget .modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}

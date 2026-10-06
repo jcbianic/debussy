@@ -747,7 +747,8 @@ function go(k) { tab = k; location.hash = k; if (k === "chat") markChatSeen(); r
 
 // The Boîte (#inbox, proposal 2026-10-06-d27): what waits on him, one group per open release, the self-improvement,
 // each department, the maestro, each line from what its view already reads (relMine, the board's who, deptForYou,
-// chatUnread) and leading where it is handled (a release step, a card, a conversation). A decision shows once: in
+// chatUnread). Every line opens in the drawer, over the Boîte (proposal 2026-10-06-d30): a release step (openStep),
+// a card, a conversation; its `open` is required (renderInbox has no other way out). A decision shows once: in
 // its release, else its department, else the maestro's. Fixed priorities: INBOX_PRIO. The groups sort by their best
 // priority, then version or name; the badge (counts().inbox) is the sum of the lines' n. The pinned cards head it (pinGroup).
 const INBOX_PRIO = {1: ["bad", "bloque une release"], 2: ["acc", "attend ton verdict"], 3: ["vio", "auto-amélioration"], 4: ["", "à lire"]};
@@ -756,7 +757,8 @@ function inboxGroups() {
   const ask = (a, prio) => (placed.add(a.key), {prio, n: 1, hash: "decisions", label: "Décision : " + String((a.brief && a.brief.title) || a.question || a.raw).replace(/\s+/g, " ").slice(0, 140),
     open: `openThread(${js({id: "ask-" + a.key, to: "governor", title: "Ask du " + a.date})})`});
   (S.releases || []).forEach(rel => groups.push({key: "rel-" + rel.version, title: (isLot(rel) ? "Lot " : "Release ") + relLabel(rel), sort: rel.version, icon: ico("releases"),
-    lines: relMine(rel).filter(l => !l.asks).concat(relAsks(rel).filter(a => !a.reply && !placed.has(a.key)).map(a => ask(a, 1)))}));
+    lines: relMine(rel).filter(l => !l.asks).map(l => ({...l, open: `openStep(${js(rel.version)},${js(l.step)}${l.kind ? "," + js(l.kind) : ""})`}))
+      .concat(relAsks(rel).filter(a => !a.reply && !placed.has(a.key)).map(a => ask(a, 1)))}));
   const old = i => { const d = t(i.dropped_at || i.since); return d && Date.now() - d > 864e5; };
   groups.push({key: "self", title: "Auto-amélioration", sort: "Auto-amélioration", icon: ico("self"), lines: [
     ...imps.filter(i => i.who === "director").map(i => ({prio: 3, n: 1, label: i.title, note: i.why, hash: "self/board", open: `openImp(${js(i.id)})`})),
@@ -774,7 +776,8 @@ function inboxGroups() {
   const chat = chatUnread();
   groups.push({key: "maestro", title: "Maestro", sort: "Maestro", icon: ico("chat"), lines: [
     ...(S.asks.open || []).filter(a => !a.reply && !placed.has(a.key)).map(a => ask(a, 2)),
-    ...(chat ? [{prio: 4, n: chat, label: `${chat} message${chat > 1 ? "s" : ""} du maestro non lu${chat > 1 ? "s" : ""}`, hash: "chat"}] : [])]});
+    ...(chat ? [{prio: 4, n: chat, label: `${chat} message${chat > 1 ? "s" : ""} du maestro non lu${chat > 1 ? "s" : ""}`, hash: "chat",
+      open: `openThread(${js({id: "dept-governor", to: "governor", title: "Maestro"})})`}] : [])]});
   const out = groups.filter(g => g.lines.length).map(g => {
     g.lines.sort((a, b) => a.prio - b.prio);
     return Object.assign(g, {best: g.lines[0].prio, n: g.lines.reduce((s, l) => s + l.n, 0)});
@@ -837,11 +840,23 @@ function pinBtn(th) {
 }
 function togglePin(k) { send("pin", "/api/pin", {key: k, on: !pinned(k)}, j => { if (j.pins) S.pins = j.pins; }); }
 const prioChip = (p, n) => `<span class="chip prio ${INBOX_PRIO[p][0]}" title="P${p} : ${INBOX_PRIO[p][1]}">P${p}${n ? ` · ${n}` : ""}</span>`;
-// A release line opens its step with the card unfolded; the anchor stays in the history (back: the Boîte).
+// « Ouvrir l'étape → » in a release step's sheet: the step's page, the card unfolded; the anchor stays in the history (back: the Boîte).
 function inboxGo(h) {
   const m = h.match(/^releases\/([^/]+)\//), rel = m && (S.releases || []).find(r => r.version === m[1]);
   if (rel && collapsed[rel.branch]) { collapsed[rel.branch] = false; store("collapsed", collapsed); }
+  thread = null;
   go(h);
+}
+// A Boîte release line: its step in the drawer, over the Boîte (the hash stays). The sheet's subject is the step's own
+// conversation (scope-, grill-, review-, straighten-<v>), release-<v> for Construction and Livraison, which have none;
+// kind: which of Construction's lines (relMine's kind), its items stacked in the sheet.
+const STEP_SUBJ = {scope: "scope", grill: "grill", review: "review", straight: "straighten"};
+function openStep(v, k, kind) {
+  const rel = (S.releases || []).find(r => r.version === v);
+  if (!rel) return;
+  stepTranscripts(rel, k);
+  const id = `${STEP_SUBJ[k] || "release"}-${v}`, label = (stepsOf(rel).find(([x]) => x === k) || [, k])[1];
+  openThread({id, to: agentOf(id), title: `${label} · ${isLot(rel) ? "Lot" : "Release"} ${relLabel(rel)}`, step: [v, k, kind]});
 }
 function renderInbox() {
   const gs = inboxGroups(), first = gs.findIndex(g => !g.pins);   // the first group that waits on him opens by default, as the pins
@@ -851,7 +866,7 @@ function renderInbox() {
     const heads = g.pins ? `<span class="chip" title="épinglées : hors du compte de la Boîte">${g.lines.length}</span>` : by.map(([p, n]) => prioChip(p, n)).join("");
     return `<details class="panel ibox ${g.pins ? "pins" : "p" + g.best}" data-open="${esc(k)}" ${(opened[k] ?? (g.pins || i === first)) ? "open" : ""}>
       <summary><span class="caret">${ico("chev")}</span>${g.icon}<b>${esc(g.title)}</b><span class="ib-prios">${heads}</span></summary>
-      <ul>${g.lines.map(l => `<li><a href="#${esc(l.hash)}" onclick="event.preventDefault();${esc(l.open || `inboxGo(${JSON.stringify(l.hash)})`)}">${l.prio ? prioChip(l.prio) : ""}<span class="ib-l">${esc(l.label)}</span>${l.note ? `<span class="muted small">${esc(l.note)}</span>` : ""}</a></li>`).join("")}</ul></details>`;
+      <ul>${g.lines.map(l => `<li><a href="#${esc(l.hash)}" onclick="event.preventDefault();${esc(l.open)}">${l.prio ? prioChip(l.prio) : ""}<span class="ib-l">${esc(l.label)}</span>${l.note ? `<span class="muted small">${esc(l.note)}</span>` : ""}</a></li>`).join("")}</ul></details>`;
   }).join("")}${first < 0 ? `<div class="empty">Rien ne t'attend.</div>` : ""}</div>`;
 }
 
@@ -1536,11 +1551,15 @@ function pickStep(v, k) {
   relTab[v] = k; store("relTab", relTab);
   const rel = (S.releases || []).find(r => r.version === v);
   if (rel && collapsed[rel.branch]) { collapsed[rel.branch] = false; store("collapsed", collapsed); }
-  if (rel && k !== "build") stepRuns(rel, k).forEach(s => { const h = hostOf(s.id);
-    if (h && h.session_id && !s.thread && !opened["tr-" + h.session_id]) { opened["tr-" + h.session_id] = true; fetchTranscript(h.session_id); } });
+  if (rel) stepTranscripts(rel, k);
   tab = relScrolled = `releases/${v}/${k}`;
   history.replaceState(null, "", "#" + tab);
   render();
+}
+// A step shown (its tab, its Boîte sheet): the transcripts of the sessions working on it, fetched once.
+function stepTranscripts(rel, k) {
+  if (k !== "build") stepRuns(rel, k).forEach(s => { const h = hostOf(s.id);
+    if (h && h.session_id && !s.thread && !opened["tr-" + h.session_id]) { opened["tr-" + h.session_id] = true; fetchTranscript(h.session_id); } });
 }
 function stepRunsBlock(rel, k) {
   const runs = stepRuns(rel, k);
@@ -1558,23 +1577,24 @@ function pulseKind(s, k) {
 }
 // What a release waits on him for, one line each {prio, label, hash, step, n} (proposal 2026-10-06-d27): its card's « En
 // attente » chips in acc (relPulse) and its group in the Boîte (inboxGroups), which lists the decisions one by one
-// instead of the line marked asks. prio: 1 holds the release, 2 waits on his verdict (INBOX_PRIO).
+// instead of the line marked asks. prio: 1 holds the release, 2 waits on his verdict (INBOX_PRIO). Construction's
+// lines carry {kind, items}: the drawer keys of what they count, stacked in the Boîte's sheet (buildSheet).
 function relMine(rel) {
   const v = rel.version, lot = isLot(rel), P = rel.scope || {}, gate = (rel.grill || {}).gate || {}, n = reviewBlockers(rel), asks = relAsks(rel);
   const covered = new Set(rel.prs.flatMap(p => p.issues || []));
   const todo = rel.issues.filter(i => i.state === "OPEN" && !covered.has(i.number));
-  const forYou = lot ? lotForYou(rel) : rel.prs.filter(p => prStage(p)[0] === "ready" && !liveVerdict(p)).length;
-  const hq = grillRun(v) ? 0 : (gate.unanswered || []).length, answered = todo.filter(i => i.who === "director").length;
+  const ready = lot ? [] : rel.prs.filter(p => prStage(p)[0] === "ready" && !liveVerdict(p)), forYou = lot ? lotForYou(rel) : ready.length;
+  const hq = grillRun(v) ? 0 : (gate.unanswered || []).length, answered = todo.filter(i => i.who === "director");
   const pl = (k, w) => `${k} ${w}${k > 1 ? "s" : ""}`;
   const line = (prio, step, label, k, x) => ({prio, step, label, n: k, hash: `releases/${v}/${step}`, ...x});
   return [
     !P.agreed && (P.issues || []).length && line(1, "scope", "périmètre à valider", 1),
     P.agreed && (P.recheck || []).length && line(1, "scope", "périmètre à revalider depuis ta validation", 1),
     hq && line(1, "grill", `${pl(hq, "question")} de grill à fort enjeu`, hq),
-    !lot && forYou && line(2, "build", `${forYou} PR pour toi`, forYou),
+    !lot && forYou && line(2, "build", `${forYou} PR pour toi`, forYou, {kind: "prs", items: ready.map(p => "pr-" + p.number)}),
     lot && n && line(1, "review", `${pl(n, "bloquant")} de revue`, n),   // a lot's lotForYou: its blockers, its merge
     asks.length && line(1, "build", pl(asks.length, "décision"), asks.length, {asks: true}),
-    answered && line(2, "build", `${pl(answered, "carte")} : le maestro a répondu sans lancer`, answered),
+    answered.length && line(2, "build", `${pl(answered.length, "carte")} : le maestro a répondu sans lancer`, answered.length, {kind: "answered", items: answered.map(i => "issue-" + i.number)}),
     (rel.ship || {}).ready && line(1, "ship", "bon pour main", 1)].filter(Boolean);
 }
 function relPulse(rel, todo) {
@@ -3627,8 +3647,8 @@ function sendConv(subj) {
   if (!text && !files.length) return;
   convCur[subj] = id;   // stay on this conversation even when another one moves on
   if ((threadInfo(id) || {}).archived) post("/api/conversation", {thread: id, archived: false});   // writing in it brings it back
-  // A card's subject goes with the text, so the governor knows what it is about.
-  const ctx = subj.startsWith("dept-") || !thread || thread.id !== subj ? "" : `[${thread.title}] `;
+  // A card's subject goes with the text, so the governor knows what it is about (a step's sheet: its page's conversation, sent as there).
+  const ctx = subj.startsWith("dept-") || !thread || thread.step || thread.id !== subj ? "" : `[${thread.title}] `;
   // A conversation with several voices: « @<id> » first, else the voice picked, else its lead.
   const voices = voicesOf(subj, threadMsgs(id)), at = /^@(\w+)\b/.exec(text), named = at && at[1].toLowerCase();
   const to = named && voices.includes(named) ? named : convTo[id] || agentOf(subj);
@@ -3647,10 +3667,21 @@ function renderDrawer() {
   const rel = /^release-/.test(thread.id) ? (S.releases || []).find(r => "release-" + r.version === thread.id) : null;
   const runs = thread.id.startsWith("dept-") ? [] : rel ? relRuns(rel) : sessionsOn(pr ? prKeys(pr) : [thread.id, itemNum(thread.id)].filter(Boolean), S.running, pr);
   const pin = runs.length ? ` <span class="chip run" title="${esc(runs.map(s => s.thread ? "réponse" : s.role).join(", "))}"><span class="dot live"></span>${runs.length} session${runs.length > 1 ? "s" : ""} en cours</span>` : "";
+  const [sv, sk, kind] = thread.step || [], srel = sv && (S.releases || []).find(r => r.version === sv);
+  // A release step from the Boîte (openStep): its page's body over the sheet's full width, its own conversation inside.
+  const body = thread.step ? `<div class="db step">${srel ? stepRunsBlock(srel, sk) + (sk === "build" ? buildSheet(srel, kind) : STEP_BODY[sk](srel)) : `<div class="empty">Cette release n'est plus en cours.</div>`}</div>`
+    : `<div class="db">${renderDetail(thread)}<div class="dconv">${convPanel(thread.id, {chatId: "tchat", empty: `Pose ta question : la réponse s'appuie sur ${thread.id.startsWith("pr-") ? "la PR, sa revue et son code" : thread.id.startsWith("dept-") ? "ce que le département voit" : "cet élément"}.`})}</div></div>`;
+  const page = thread.step ? `<button class="small" onclick="inboxGo(${esc(JSON.stringify(`releases/${sv}/${sk}`))})" title="la page entière de l'étape, dans Releases">Ouvrir l'étape →</button>` : "";
   return `<div class="scrim" onclick="thread=null;render()"></div><aside class="drawer"><div class="dh">${dept ? emblem(dept.id) : ""}<div style="flex:1"><h3>${esc(thread.title)}${answeredMark(thread.id)}${pin}</h3>
       <div class="small muted">${main ? "Ta conversation avec le maestro · aussi sur Discord" : `Discussion privée avec ${esc(nameOf(agent))} · reste dans la console, pas sur Discord`}</div></div>
-      ${impNav(thread)}${pinBtn(thread)}<button class="small" onclick="thread=null;render()" aria-label="Fermer" title="fermer (Échap)">✕</button></div>
-    <div class="db">${renderDetail(thread)}<div class="dconv">${convPanel(thread.id, {chatId: "tchat", empty: `Pose ta question : la réponse s'appuie sur ${thread.id.startsWith("pr-") ? "la PR, sa revue et son code" : thread.id.startsWith("dept-") ? "ce que le département voit" : "cet élément"}.`})}</div></div></aside>`;
+      ${impNav(thread)}${pinBtn(thread)}${page}<button class="small" onclick="thread=null;render()" aria-label="Fermer" title="fermer (Échap)">✕</button></div>
+    ${body}</aside>`;
+}
+// Construction in the Boîte's sheet: what its line counts (relMine's items), each as its drawer shows it: a PR « pour
+// toi » with its verdict, a card the maestro answered without launching with its gestures. Handled, an item leaves.
+function buildSheet(rel, kind) {
+  const l = relMine(rel).find(x => x.step === "build" && x.kind === kind);
+  return (l ? l.items.map(id => renderDetail({id})).join("") : "") || `<div class="empty">Plus rien n'attend ici.</div>`;
 }
 
 // ------------------------------------------------------------- departments
@@ -4076,7 +4107,7 @@ function render() {
   if (phone && (pageAtBottom || phone.dataset.conv !== phoneConv)) requestAnimationFrame(() => { const c = document.getElementById("chat"), end = c && (c.nextElementSibling || c);
     if (end) window.scrollTo(0, scrollY + end.getBoundingClientRect().bottom - innerHeight); });
   phoneConv = phone ? phone.dataset.conv : "";
-  if (tab === "chat") markChatSeen();
+  if (tab === "chat" || (thread && thread.id === "dept-governor")) markChatSeen();   // the maestro's thread, its tab or the Boîte's sheet
   document.querySelectorAll(".chat[data-conv^='dept-']").forEach(c => markConvSeen(c.dataset.conv));   // opened (drawer or dept/<id>): seen
   document.documentElement.classList.toggle("galopen", !!gal);
   const cur = document.querySelector(".gal-strip .cur"), seen = gal ? gal.on + gal[gal.on] : "";

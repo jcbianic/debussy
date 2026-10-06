@@ -29,7 +29,7 @@
 //    the live home's path afterwards.
 // 3. Audit, GET only: every non-GET request is aborted (and counted), the page's UX log is
 //    off (localStorage uxOff). Each screen of NAV, a release's steps, an archive, the
-//    Tableau's drawer, the État panel, the brand's menu and the login page, per engine
+//    Boîte's sheet (a release line), the Tableau's drawer, the État panel, the brand's menu and the login page, per engine
 //    (chromium; webkit when installed in <scratch>/browsers) and width: a full-page capture
 //    (<scratch>/home/runtime/mobile-audit/<stamp>/, git-ignored, cut at 16000 px) and
 //      - overflow: page width with html/body's overflow-x:hidden neutralised, and the
@@ -285,6 +285,9 @@ function usageOf(evs, u) {
 const vOf = c => c.release, aOf = c => c.archive;
 const SCREENS = [
   { id: "inbox", label: "Boîte › À traiter", hash: () => "inbox", ux: { tab: "inbox" }, focus: ".inbox" },
+  { id: "inbox-sheet", label: "Boîte › une ligne de release en feuille", hash: () => "inbox", ux: { open: "inbox" }, focus: ".drawer .db", scope: ".drawer",
+    action: async p => { const a = p.locator(`.inbox details[data-open^="inbox-rel-"] li a[onclick*="openStep"]`).first();
+      await a.evaluate(el => { el.closest("details").open = true; }); await a.click(); await p.waitForSelector(".drawer"); } },
   { id: "releases", label: "Releases › En cours", hash: () => "releases", ux: { tab: "releases" }, focus: ".rellist .release" },
   { id: "release", label: "Release N (sa carte)", hash: c => `releases/${vOf(c)}`, ux: { tab: "releases/N" }, focus: c => `#rel-${css(vOf(c))}` },
   ...[["scope", "Cadrage"], ["grill", "Grill"], ["build", "Construction"], ["review", "Revue"], ["straight", "Mise au carré"], ["ship", "Livraison"]].map(([k, l]) => (
