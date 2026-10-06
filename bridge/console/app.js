@@ -5,6 +5,8 @@
 // function when they follow the state); hint: a sub-tab's second line; n: its badge, nt what it
 // counts. A parent's badge sums its sub-tabs', its title details them. icon: a top tab's ICON (header and brand menu), l its name.
 const NAV = [
+  // The Boîte (renderInbox): what waits on him across the views, the view an anchorless URL opens (navRoute).
+  {k: "inbox", l: "Boîte", icon: "inbox", n: c => c.inbox, nt: n => `${n} élément${n > 1 ? "s" : ""} t'attend${n > 1 ? "ent" : ""}`},
   {k: "releases", l: "Releases", icon: "releases", kids: [
     {k: "releases", l: "En cours", hint: () => { if (!S.releases) return "lecture de GitHub…"; const n = S.releases.filter(isLot).length;
       return `${S.releases.length - n} en cours` + (n ? ` · ${n} lot${n > 1 ? "s" : ""} auto` : ""); },
@@ -45,7 +47,7 @@ const NAV = [
 const navKids = p => typeof p.kids === "function" ? p.kids() : p.kids || [];
 // The tab an anchor belongs to and its sub-tab (n, the longest match: #releases/archives/1.3.9 is
 // Archives, #releases/1.3.10/grill En cours, #self the first). An unknown anchor shows Releases
-// (render's fallback view).
+// (render's fallback view); no anchor, the Boîte (navRoute).
 function navParent(k) {
   let at = null;
   for (const p of NAV) {
@@ -53,7 +55,7 @@ function navParent(k) {
     else if (!at && p.also && k.startsWith(p.also)) at = {p, n: null, also: true};
     for (const n of navKids(p)) if ((k === n.k || k.startsWith(n.k + "/")) && !(at && at.n && at.n.k.length >= n.k.length)) at = {p, n};
   }
-  if (!at) return {p: NAV[0], n: navKids(NAV[0])[0]};
+  if (!at) { const p = NAV.find(x => x.k === "releases"); return {p, n: navKids(p)[0]}; }
   if (!at.n && !at.also) at.n = navKids(at.p)[0] || null;
   return at;
 }
@@ -72,9 +74,9 @@ function subNav(k) {
     return `<button role="tab" aria-selected="${on}" class="step ${on ? "on" : ""}" ${b.title ? `title="${esc(b.title)}"` : ""} onclick="go('${esc(n.k)}')"><b>${esc(n.l)}${b.html}</b>${n.hint ? `<span>${esc(n.hint())}</span>` : ""}</button>`;
   }).join("")}</nav>`;
 }
-// The release steps' former anchors (#scope/<v>, #grill/<v>, #review/<v>) open that step in its card.
+// The release steps' former anchors (#scope/<v>, #grill/<v>, #review/<v>) open that step in its card; no anchor, the Boîte.
 function navRoute(k) {
-  const r = (k || "releases").replace(/^(scope|grill|review)\/([^/]+)$/, "releases/$2/$1");
+  const r = (k || "inbox").replace(/^(scope|grill|review)\/([^/]+)$/, "releases/$2/$1");
   if (k && r !== k) history.replaceState(null, "", "#" + r);
   return r;
 }
@@ -219,9 +221,10 @@ function counts() {
     else r.prs.forEach(p => { if (prStage(p)[0] === "ready" && !liveVerdict(p)) ready++; }); });
   const asks = (S.asks.open || []).filter(a => !a.reply).length;
   const self = (S.improvements || []).filter(i => i.who === "director").length;   // waiting on him: a Go, a commit
-  const chat = (S.threads || []).filter(m => m.who === "guildery" && subjectOf(m.thread) === "dept-governor" && t(m.at) > t(lastSeenChat())).length;
-  return {releases: ready, decisions: asks, self, chat};
+  const inbox = inboxGroups().reduce((s, g) => s + g.n, 0);
+  return {releases: ready, decisions: asks, self, chat: chatUnread(), inbox};
 }
+const chatUnread = () => (S.threads || []).filter(m => m.who === "guildery" && subjectOf(m.thread) === "dept-governor" && t(m.at) > t(lastSeenChat())).length;
 function lastSeenChat() {
   try { let v = localStorage.getItem("chatSeen"); if (!v) { v = new Date().toISOString(); localStorage.setItem("chatSeen", v); } return v; }
   catch { return new Date().toISOString(); }
@@ -256,6 +259,7 @@ const ICON = {
   alarm: '<circle cx="8" cy="9" r="4.6"/><path d="M8 6.8V9l1.5 1.1M2.6 4.3l2.1-1.8M13.4 4.3l-2.1-1.8"/>',
   offline: '<path d="M2.5 2.5l11 11M6 9.2a3 3 0 0 1 2-.7M3.4 6.6A6.6 6.6 0 0 1 6 5.1M12.6 6.6a6.6 6.6 0 0 0-2.5-1.4M8 12h.01"/>',
   // The header's tabs (NAV icon); Conversation has chat.
+  inbox: '<path d="M2 9.5l1.7-5.4a1 1 0 0 1 1-.6h6.6a1 1 0 0 1 1 .6L14 9.5v3a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"/><path d="M2 9.5h3.3l.9 1.6h3.6l.9-1.6H14"/>',
   releases: '<path d="M2.5 2.5h5.3l5.7 5.7a1.2 1.2 0 0 1 0 1.7l-3.6 3.6a1.2 1.2 0 0 1-1.7 0L2.5 7.8z"/><circle cx="5.6" cy="5.6" r="1"/>',
   self: '<path d="M13.5 6.5A5.5 5.5 0 0 0 3.3 5M2.5 9.5A5.5 5.5 0 0 0 12.7 11M3 2.2v2.9h2.9M13 13.8v-2.9h-2.9"/>',
   departments: '<circle cx="8" cy="4.6" r="1.6"/><path d="M4.8 13a3.2 3.2 0 0 1 6.4 0"/><circle cx="2.8" cy="7" r="1.2"/><circle cx="13.2" cy="7" r="1.2"/><path d="M1 12.8a2.3 2.3 0 0 1 2-2.4M15 12.8a2.3 2.3 0 0 0-2-2.4"/>',
@@ -714,6 +718,62 @@ function pushRow() {
 }
 function go(k) { tab = k; location.hash = k; if (k === "chat") markChatSeen(); render(); window.scrollTo(0, 0); }
 
+// ------------------------------------------------------------- inbox
+
+// The Boîte (#inbox, proposal 2026-10-06-d27): what waits on him, one group per open release, the self-improvement,
+// each department, the maestro, each line from what its view already reads (relMine, the board's who, deptForYou,
+// chatUnread) and leading where it is handled (a release step, a card, a conversation). A decision shows once: in
+// its release, else its department, else the maestro's. Fixed priorities: INBOX_PRIO. The groups sort by their best
+// priority, then version or name; the badge (counts().inbox) is the sum of the lines' n.
+const INBOX_PRIO = {1: ["bad", "bloque une release"], 2: ["acc", "attend ton verdict"], 3: ["vio", "auto-amélioration"], 4: ["", "à lire"]};
+function inboxGroups() {
+  const placed = new Set(), seen = convSeen(), imps = S.improvements || [], groups = [], js = JSON.stringify;
+  const ask = (a, prio) => (placed.add(a.key), {prio, n: 1, hash: "decisions", label: "Décision : " + String((a.brief && a.brief.title) || a.question || a.raw).replace(/\s+/g, " ").slice(0, 140),
+    open: `openThread(${js({id: "ask-" + a.key, to: "governor", title: "Ask du " + a.date})})`});
+  (S.releases || []).forEach(rel => groups.push({key: "rel-" + rel.version, title: (isLot(rel) ? "Lot " : "Release ") + relLabel(rel), sort: rel.version, icon: ico("releases"),
+    lines: relMine(rel).filter(l => !l.asks).concat(relAsks(rel).filter(a => !a.reply && !placed.has(a.key)).map(a => ask(a, 1)))}));
+  const old = i => { const d = t(i.dropped_at || i.since); return d && Date.now() - d > 864e5; };
+  groups.push({key: "self", title: "Auto-amélioration", sort: "Auto-amélioration", icon: ico("self"), lines: [
+    ...imps.filter(i => i.who === "director").map(i => ({prio: 3, n: 1, label: i.title, note: i.why, hash: "self/board", open: `openImp(${js(i.id)})`})),
+    ...imps.filter(i => i.stage === "dropped" && i.who !== "director" && old(i)).map(i => ({prio: 3, n: 1, label: "Idée à cadrer : " + i.title,
+      note: "déposée " + ago(i.dropped_at || i.since), hash: "self/board", open: `openImp(${js(i.id)})`}))]});
+  (S.roster || []).filter(d => d.id !== "governor").forEach(d => {   // the governor's conversations: the maestro's group
+    const you = deptForYou(d.id, seen), subj = "dept-" + d.id;
+    groups.push({key: subj, title: d.name, sort: d.name, icon: emblem(d.id, "av"), lines: [
+      ...you.asks.filter(a => !placed.has(a.key)).map(a => ask(a, 2)),
+      ...you.work.map(w => ({prio: w.stage === "framed" ? 2 : 4, n: 1, label: (w.stage === "framed" ? "Travail cadré : " : "Travail livré : ") + w.title,
+        hash: "dept/" + d.id, open: `workOpen(${js(w.id)})`})),
+      ...you.replies.map(c => ({prio: 4, n: 1, label: "Réponse non lue : " + (c.title || c.id), note: ago(c.last), hash: "dept/" + d.id,
+        open: `convCur[${js(subj)}]=${js(c.id)};openThread(${js({id: subj, to: d.id, title: d.name})})`}))]});
+  });
+  const chat = chatUnread();
+  groups.push({key: "maestro", title: "Maestro", sort: "Maestro", icon: ico("chat"), lines: [
+    ...(S.asks.open || []).filter(a => !a.reply && !placed.has(a.key)).map(a => ask(a, 2)),
+    ...(chat ? [{prio: 4, n: chat, label: `${chat} message${chat > 1 ? "s" : ""} du maestro non lu${chat > 1 ? "s" : ""}`, hash: "chat"}] : [])]});
+  return groups.filter(g => g.lines.length).map(g => {
+    g.lines.sort((a, b) => a.prio - b.prio);
+    return Object.assign(g, {best: g.lines[0].prio, n: g.lines.reduce((s, l) => s + l.n, 0)});
+  }).sort((a, b) => a.best - b.best || String(a.sort).localeCompare(String(b.sort), "fr", {numeric: true}));
+}
+const prioChip = (p, n) => `<span class="chip prio ${INBOX_PRIO[p][0]}" title="P${p} : ${INBOX_PRIO[p][1]}">P${p}${n ? ` · ${n}` : ""}</span>`;
+// A release line opens its step with the card unfolded; the anchor stays in the history (back: the Boîte).
+function inboxGo(h) {
+  const m = h.match(/^releases\/([^/]+)\//), rel = m && (S.releases || []).find(r => r.version === m[1]);
+  if (rel && collapsed[rel.branch]) { collapsed[rel.branch] = false; store("collapsed", collapsed); }
+  go(h);
+}
+function renderInbox() {
+  const gs = inboxGroups();
+  const legend = `<p class="small muted">${[1, 2, 3, 4].map(p => `${prioChip(p)} ${INBOX_PRIO[p][1]}`).join(" · ")}</p>`;
+  if (!gs.length) return `<div class="inbox">${legend}<div class="empty">Rien ne t'attend.</div></div>`;
+  return `<div class="inbox">${legend}${gs.map((g, i) => { const k = "inbox-" + g.key;
+    const by = [1, 2, 3, 4].map(p => [p, g.lines.filter(l => l.prio === p).reduce((s, l) => s + l.n, 0)]).filter(([, n]) => n);
+    return `<details class="panel ibox p${g.best}" data-open="${esc(k)}" ${opened[k] ?? i === 0 ? "open" : ""}>
+      <summary><span class="caret">${ico("chev")}</span>${g.icon}<b>${esc(g.title)}</b><span class="ib-prios">${by.map(([p, n]) => prioChip(p, n)).join("")}</span></summary>
+      <ul>${g.lines.map(l => `<li><a href="#${esc(l.hash)}" onclick="event.preventDefault();${esc(l.open || `inboxGo(${JSON.stringify(l.hash)})`)}">${prioChip(l.prio)}<span class="ib-l">${esc(l.label)}</span>${l.note ? `<span class="muted small">${esc(l.note)}</span>` : ""}</a></li>`).join("")}</ul></details>`;
+  }).join("")}</div>`;
+}
+
 // ------------------------------------------------------------- releases
 
 // His verdict on a PR, unless it is « changes » or « question » and the PR has
@@ -1098,7 +1158,7 @@ function renderReleases(arg) {
           <span><b class="num">${cols.merged.length}/${rel.prs.length}</b> PRs intégrées${lot ? lotLine(rel) : issueLine(rel)}</span>
           ${relFacts(rel, stackChip)}
         </div>
-        ${relPulse(rel, todo, forYou, asks)}
+        ${relPulse(rel, todo)}
         ${relTabs(rel, on)}
       </div>
       ${lot ? "" : relSummary(rel) + relPriority(rel)}
@@ -1406,8 +1466,29 @@ function pulseKind(s, k) {
   const r = s.role || "";
   return /^(build|fix)-/.test(r) ? "build" : /^(release-)?review-/.test(r) ? "review" : /^demo-/.test(r) ? "demo" : s.thread ? "talk" : "other";
 }
-function relPulse(rel, todo, forYou, asks) {
-  const v = rel.version, lot = isLot(rel), steps = stepsOf(rel).map(([k]) => [k, stepRuns(rel, k)]), groups = {};
+// What a release waits on him for, one line each {prio, label, hash, step, n} (proposal 2026-10-06-d27): its card's « En
+// attente » chips in acc (relPulse) and its group in the Boîte (inboxGroups), which lists the decisions one by one
+// instead of the line marked asks. prio: 1 holds the release, 2 waits on his verdict (INBOX_PRIO).
+function relMine(rel) {
+  const v = rel.version, lot = isLot(rel), P = rel.scope || {}, gate = (rel.grill || {}).gate || {}, n = reviewBlockers(rel), asks = relAsks(rel);
+  const covered = new Set(rel.prs.flatMap(p => p.issues || []));
+  const todo = rel.issues.filter(i => i.state === "OPEN" && !covered.has(i.number));
+  const forYou = lot ? lotForYou(rel) : rel.prs.filter(p => prStage(p)[0] === "ready" && !liveVerdict(p)).length;
+  const hq = grillRun(v) ? 0 : (gate.unanswered || []).length, answered = todo.filter(i => i.who === "director").length;
+  const pl = (k, w) => `${k} ${w}${k > 1 ? "s" : ""}`;
+  const line = (prio, step, label, k, x) => ({prio, step, label, n: k, hash: `releases/${v}/${step}`, ...x});
+  return [
+    !P.agreed && (P.issues || []).length && line(1, "scope", "périmètre à valider", 1),
+    P.agreed && (P.recheck || []).length && line(1, "scope", "périmètre à revalider depuis ta validation", 1),
+    hq && line(1, "grill", `${pl(hq, "question")} de grill à fort enjeu`, hq),
+    !lot && forYou && line(2, "build", `${forYou} PR pour toi`, forYou),
+    lot && n && line(1, "review", `${pl(n, "bloquant")} de revue`, n),   // a lot's lotForYou: its blockers, its merge
+    asks.length && line(1, "build", pl(asks.length, "décision"), asks.length, {asks: true}),
+    answered && line(2, "build", `${pl(answered, "carte")} : le maestro a répondu sans lancer`, answered),
+    (rel.ship || {}).ready && line(1, "ship", "bon pour main", 1)].filter(Boolean);
+}
+function relPulse(rel, todo) {
+  const v = rel.version, steps = stepsOf(rel).map(([k]) => [k, stepRuns(rel, k)]), groups = {};
   const chip = (cls, k, txt, title) => `<button type="button" class="chip ${cls}" onclick="pickStep('${esc(v)}','${k}')"${title ? ` title="${esc(title)}"` : ""}>${txt}</button>`;
   relRuns(rel).forEach(s => {
     const k = (steps.find(([, r]) => r.some(x => x.id === s.id)) || ["build"])[0];
@@ -1417,19 +1498,9 @@ function relPulse(rel, todo, forYou, asks) {
   const live = PULSE_KINDS.filter(([g]) => groups[g]).map(([g, label]) => chip("", groups[g].k, `<span class="dot live"></span>${groups[g].runs.length} ${label}`,
     groups[g].runs.map(s => `${s.thread ? "réponse" : s.role} · ${s.model}`).join(", "))).join("");
   const pl = (n, w) => `${n} ${w}${n > 1 ? "s" : ""}`;
-  const P = rel.scope || {}, G = rel.grill || {}, gate = G.gate || {}, R = rel.review || {}, X = rel.straight || {};
-  const hq = grillRun(v) ? 0 : (gate.unanswered || []).length, hp = (gate.pending || []).length, n = reviewBlockers(rel);
-  const answered = todo.filter(i => i.who === "director").length, gest = to => todo.filter(i => gestWaits(i, to)).length;
+  const G = rel.grill || {}, gate = G.gate || {}, R = rel.review || {}, X = rel.straight || {};
+  const hp = (gate.pending || []).length, gest = to => todo.filter(i => gestWaits(i, to)).length;
   const [go, reframe, capture, mockup] = ["go", "reframe", "capture", "mockup"].map(k => gest(gestTo(k)));
-  const mine = [
-    !P.agreed && (P.issues || []).length && ["scope", "périmètre à valider"],
-    P.agreed && (P.recheck || []).length && ["scope", "périmètre à revalider depuis ta validation"],
-    hq && ["grill", `${pl(hq, "question")} de grill à fort enjeu`],
-    !lot && forYou && ["build", `${forYou} PR pour toi`],
-    lot && n && ["review", `${pl(n, "bloquant")} de revue`],   // a lot's lotForYou: its blockers, its merge
-    asks.length && ["build", pl(asks.length, "décision")],
-    answered && ["build", `${pl(answered, "carte")} : le maestro a répondu sans lancer`],
-    (rel.ship || {}).ready && ["ship", "bon pour main"]];
   const theirs = [
     go && ["build", `${go} Go en attente du maestro`],
     reframe && ["build", `${pl(reframe, "recadrage")} en attente de Product`],
@@ -1439,7 +1510,7 @@ function relPulse(rel, todo, forYou, asks) {
     G.requested != null && !grillRun(v) && ["grill", "grill demandé"],
     R.requested != null && !reviewRun(v) && ["review", "revue demandée"],
     X.requested != null && !straightRun(v) && ["straight", "mise au carré demandée"]];
-  const wait = [...mine.filter(Boolean).map(([k, txt]) => chip("acc", k, esc(txt), "à toi")), ...theirs.filter(Boolean).map(([k, txt]) => chip("", k, esc(txt)))].join("");
+  const wait = [...relMine(rel).map(l => chip("acc", l.step, esc(l.label), "à toi")), ...theirs.filter(Boolean).map(([k, txt]) => chip("", k, esc(txt)))].join("");
   return `<div class="relpulse"><div><b>En activité</b>${live || `<span class="muted">rien ne tourne</span>`}</div>
           <div><b>En attente</b>${wait || `<span class="muted">rien</span>`}</div></div>`;
 }
@@ -3503,15 +3574,16 @@ function renderDepartments() {
       </section>`; }).join("")}</div>`;
 }
 // What waits on him in a department: its open decisions [@<id>] he has not answered, its Travaux
-// cards framed or delivered, its conversations it answered since he last saw them (convSeen).
+// cards framed or delivered, its conversations it answered since he last saw them (convSeen);
+// the items themselves for the Boîte (inboxGroups).
 function deptForYou(id, seen = convSeen()) {
-  const asks = (S.asks.open || []).filter(a => !a.reply && a.raw.toLowerCase().includes("[@" + id + "]")).length;
-  const work = (S.dept_work || []).filter(w => w.dept === id && (w.stage === "framed" || w.stage === "delivered")).length;
-  const replies = liveConvs("dept-" + id).filter(c => c.answered && t(c.last) > t(seen[c.id] || seen["*"])).length;
-  const s = n => n > 1 ? "s" : "";
-  const detail = [asks && `${asks} décision${s(asks)}`, work && `${work} travai${work > 1 ? "ux" : "l"} à voir`,
-    replies && `${replies} réponse${s(replies)} non lue${s(replies)}`].filter(Boolean).join(" · ");
-  return {n: asks + work + replies, detail};
+  const asks = (S.asks.open || []).filter(a => !a.reply && a.raw.toLowerCase().includes("[@" + id + "]"));
+  const work = (S.dept_work || []).filter(w => w.dept === id && (w.stage === "framed" || w.stage === "delivered"));
+  const replies = liveConvs("dept-" + id).filter(c => c.answered && t(c.last) > t(seen[c.id] || seen["*"]));
+  const [na, nw, nr] = [asks.length, work.length, replies.length], s = n => n > 1 ? "s" : "";
+  const detail = [na && `${na} décision${s(na)}`, nw && `${nw} travai${nw > 1 ? "ux" : "l"} à voir`,
+    nr && `${nr} réponse${s(nr)} non lue${s(nr)}`].filter(Boolean).join(" · ");
+  return {n: na + nw + nr, detail, asks, work, replies};
 }
 // Travaux (#departments/work, proposal 2026-10-04-d19): what he asks the departments outside the
 // code, one card per conversation dept-<id>* he opened (bin/console dept_work), its stage the
@@ -3874,7 +3946,7 @@ function render() {
   const pc = tab === "chat" && document.getElementById("chat"), pageAtBottom = !!pc && pc.getBoundingClientRect().bottom - innerHeight < 40;
   renderBar();
   uxSeen(tab);
-  const views = {releases: renderReleases, factory: renderFactory, lab: renderLab, decisions: renderDecisions, self: renderSelf, departments: renderDepartments, "departments/work": renderDeptWork, interactions: renderDeptGraph, committees: renderCommittees, chat: renderChat, demos: renderDemos, settings: renderSettings};
+  const views = {inbox: renderInbox, releases: renderReleases, factory: renderFactory, lab: renderLab, decisions: renderDecisions, self: renderSelf, departments: renderDepartments, "departments/work": renderDeptWork, interactions: renderDeptGraph, committees: renderCommittees, chat: renderChat, demos: renderDemos, settings: renderSettings};
   const h = halt();
   morph(document.getElementById("main"), (h ? `<div class="banner bad"><b>${h.label}.</b> ${esc(h.text)} <button class="small" onclick="togglePause()">Reprendre</button></div>` : "")
     + (S.build_off.on ? `<div class="banner warn"><b>Orchestre à l'arrêt :</b> rien ne part en chantier, les sessions en cours finissent.

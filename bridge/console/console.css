@@ -216,6 +216,20 @@ h2.sec{font:600 17px/1.25 var(--serif);margin:0 0 12px;display:flex;align-items:
 .relfacts{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto}.relfacts .chip.off{color:var(--muted)}
 .relpulse{display:grid;gap:6px;font-size:12.5px}.relpulse>div{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .relpulse b{font-weight:600;color:var(--muted);min-width:6.5em}
+/* The Boîte (#inbox, renderInbox): one folding panel per group, its left edge the group's best priority, its lines
+   each led by its P1–P4 chip (bad, acc, vio, plain: the existing chips) */
+.inbox{display:grid;gap:10px;max-width:960px}.inbox>p{margin:0 0 4px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
+.chip.prio{font-weight:650;letter-spacing:.02em}
+.ibox{border-left:3px solid var(--line2)}.ibox.p1{border-left-color:var(--bad)}.ibox.p2{border-left-color:var(--accent)}.ibox.p3{border-left-color:var(--violet)}
+.ibox>summary{display:flex;align-items:center;gap:8px;padding:10px 14px;cursor:pointer;list-style:none}
+.ibox>summary::-webkit-details-marker{display:none}
+.ibox>summary b{font:600 16px/1.25 var(--serif);letter-spacing:-.015em}
+.ibox .ib-prios{display:inline-flex;flex-wrap:wrap;gap:4px;margin-left:auto}
+.ibox:not([open]) .caret{transform:rotate(-90deg)}.ibox[open]>summary{border-bottom:1px solid var(--line)}
+.ibox ul{list-style:none;margin:0;padding:4px 0}
+.ibox li a{display:flex;align-items:baseline;gap:8px;padding:6px 14px;color:var(--ink);font-size:13.5px;min-width:0}
+.ibox li a:hover{text-decoration:none;background:var(--sunken)}
+.ibox li a .ib-l{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}.ibox li a .muted{flex:none;white-space:nowrap}
 .progress{flex:0 0 220px;height:6px;background:var(--line);border-radius:var(--pill);overflow:hidden;display:flex}
 .progress i{display:block;height:100%}
 .caret{display:inline-grid;place-items:center;transition:transform .15s;color:var(--muted);width:18px}
