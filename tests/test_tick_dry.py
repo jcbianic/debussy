@@ -1,0 +1,105 @@
+"""bin/tick --dry-run (proposal 2026-10-05-d20): the steps a tick would take on
+the current state, printed, with nothing written and no child that acts."""
+import hashlib
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from tests.support import ROOT, tmp_home
+
+TICK = ROOT / "bin/tick"
+# What a dry run must never call: the network, the services, the tick lock.
+WATCHED = ("gh", "curl", "systemctl", "flock", "git")
+
+
+def files(home: Path) -> dict:
+    """Every file under the home (directories left out): path → (size, mtime, sha256)."""
+    out = {}
+    for p in home.rglob("*"):
+        if p.is_file() or p.is_symlink():
+            st = p.lstat()
+            out[str(p.relative_to(home))] = (st.st_size, st.st_mtime_ns, hashlib.sha256(p.read_bytes()).hexdigest())
+    return out
+
+
+class TickDryRun(unittest.TestCase):
+    def setUp(self):
+        self.home = tmp_home(self)
+        h = self.home
+        (h / "departments/roster.json").write_text('{"departments": [{"id": "product", "name": "Produit"}]}\n')
+        # A Director message to route, a turn waiting in the governor's box, a
+        # reply to file, agent mail that would wake the governor.
+        (h / "bridge/inbox/hello.md").write_text("---\nfrom: director\n---\nBonjour\n")
+        (h / "bridge/inbox/to-governor").mkdir()
+        (h / "bridge/inbox/to-governor/turn.md").write_text("---\nthread: dept-governor\n---\nOù en est la release ?\n")
+        (h / "bridge/outbox/reply.md").write_text("---\nfrom: governor\nthread: dept-governor\nchannel: console\n---\nOK\n")
+        (h / "runtime/mailboxes/governor/20261006T100000-sweep.md").write_text("from: sweep\n\nPR #1 needs fixes\n")
+        (h / "operating/prompts").mkdir()
+        (h / "operating/prompts/governor.md").write_text("# governor\n")
+        (h / "memory/journal").mkdir(parents=True)
+        (h / "memory/journal/2026-10-06.md").write_text("# journal\n")
+        # Recording stubs for what must not run; git still answers the reads.
+        stubs = Path(tempfile.mkdtemp(prefix="guildery-tick-stubs-"))
+        self.addCleanup(shutil.rmtree, stubs, True)
+        self.calls = stubs / "calls.log"
+        real_git = shutil.which("git")
+        for name in WATCHED:
+            tail = f'exec {real_git} "$@"' if name == "git" else "exit 1"
+            (stubs / name).write_text(f'#!/bin/sh\necho "{name} $*" >> "{self.calls}"\n{tail}\n')
+            (stubs / name).chmod(0o755)
+        self.env = {k: v for k, v in os.environ.items() if k not in ("TICK_DRY_RUN", "MODULES_OFF")}
+        self.env.update(GUILDERY_HOME=str(h), PATH=f"{stubs}:{os.environ['PATH']}",
+                        GUILDERY_CACHE=str(h / "absent/cache"),   # parent missing: nothing created
+                        SECRETS_FILE=str(h / "absent.env"), INKLYNE_DIR=str(h / "absent/inklyne"))
+
+    def dry(self, *args: str, **env: str) -> list[str]:
+        before = files(self.home)
+        r = subprocess.run([str(TICK), *args], env={**self.env, **env}, capture_output=True, text=True, timeout=120)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(files(self.home), before, "a dry run created, changed or removed a file")
+        calls = self.calls.read_text().splitlines() if self.calls.exists() else []
+        self.assertEqual([c for c in calls if not c.startswith("git ") or " fetch" in c], [],
+                         "a dry run called gh, curl, systemctl, flock or git fetch")
+        lines = r.stdout.splitlines()
+        self.assertFalse([l for l in lines if re.match(r"\d{4}-\d\d-\d\dT", l)], "timestamped lines")
+        return lines
+
+    @staticmethod
+    def steps(lines: list[str]) -> list[str]:
+        """The step ids, in order, each once: a step line is the unindented one."""
+        ids = []
+        for l in lines:
+            if l and not l.startswith(" ") and l.split()[0] not in ids:
+                ids.append(l.split()[0])
+        return ids
+
+    def test_paused_stops_at_paused(self):
+        (self.home / "operating/PAUSE").write_text("Director: pause\n")
+        lines = self.dry("--dry-run")
+        self.assertEqual(self.steps(lines)[-1], "3")
+        self.assertIn("    log: paused", lines)
+        self.assertIn("paused", lines[-1])
+
+    def test_lists_the_steps_and_acts_nothing(self):
+        for how, args, env in (("--dry-run", ("--dry-run",), {}), ("TICK_DRY_RUN=1", (), {"TICK_DRY_RUN": "1"})):
+            with self.subTest(how=how):
+                lines = self.dry(*args, **env)
+                self.assertEqual(self.steps(lines),
+                                 ["1", "1b", "1c", "2", "2b", "2c", "3", "3'", "4", "4b",
+                                  "5", "5a", "5a'", "5b", "5c", "6"])
+                text = "\n".join(lines)
+                # What the state calls for, printed: the route, the filing, the
+                # turn, the wake; the release sync needs GitHub.
+                self.assertIn("act: mv bridge/inbox/hello.md bridge/inbox/to-governor/", text)
+                self.assertIn("act: mv bridge/outbox/reply.md bridge/outbox/sent/", text)
+                self.assertIn("act: bin/converse governor dept-governor", text)
+                self.assertIn("act: bin/guildery spawn governor", text)
+                self.assertIn("5a' sync: non évalué : dépend de gh", text)
+
+
+if __name__ == "__main__":
+    unittest.main()
