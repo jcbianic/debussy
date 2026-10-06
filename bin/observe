@@ -37,7 +37,6 @@ EVENTS = HOME / "memory/log/events"
 STATE = RUNTIME / "observe.json"
 INBOX, OUTBOX = HOME / "bridge/inbox", HOME / "bridge/outbox"
 MAIL = RUNTIME / "mailboxes/governor"
-REPO = "jcbianic/inklyne"
 
 
 def conf(name: str) -> str:
@@ -271,9 +270,14 @@ def observe_files(st: dict, log: Log, now: str):
 
 def observe_prs(st: dict, log: Log, now: str):
     """PRs on release branches and release → main: opened, pushed, reviewed by
-    the Guildery (verdict), merged, closed."""
+    the Guildery (verdict), merged, closed. The product's repository is
+    INKLYNE_REPO (guildery.conf, or an instance's instance.conf); empty (an
+    instance with no repository yet): no gh call."""
+    repo = conf("INKLYNE_REPO")
+    if not repo:
+        return
     fields = "number,title,state,isDraft,baseRefName,headRefName,headRefOid,mergedAt,closedAt,createdAt,additions,deletions"
-    out = subprocess.run(["gh", "pr", "list", "-R", REPO, "--state", "all", "--limit", "150", "--json", fields],
+    out = subprocess.run(["gh", "pr", "list", "-R", repo, "--state", "all", "--limit", "150", "--json", fields],
                          capture_output=True, text=True, timeout=60)
     if out.returncode != 0:
         return
@@ -307,7 +311,7 @@ def observe_prs(st: dict, log: Log, now: str):
     for n, v in prs.items():
         if v["state"] != "OPEN":
             continue
-        out = subprocess.run(["gh", "pr", "view", n, "-R", REPO, "--json", "comments", "--jq",
+        out = subprocess.run(["gh", "pr", "view", n, "-R", repo, "--json", "comments", "--jq",
                               '[.comments[] | select(.body | test("^\\\\s*#*\\\\s*Guildery review"; "i"))] | last // empty'
                               ' | [.createdAt, (if (.body | test("verdict.*needs fixes"; "i")) then "needs fixes"'
                               ' elif (.body | test("verdict.*blocked by base"; "i")) then "blocked by base"'
