@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # sweep — bash-only pass over open PRs on every release/* branch (ADR 0009 D25
-# extension), run by each tick. Three jobs, each once per trigger:
+# extension), run by each tick. Four jobs, each once per trigger:
 #  1. Size box: when a PR's head moves, bin/pr-size rewrites the app-code size
 #     box in its body (Director 2026-09-27: every PR shows the app code it adds).
 #  2. Stalls: "review posts blockers -> someone fixes them" used to happen only
@@ -18,8 +18,14 @@
 #     is still draft (a resumed builder doesn't redo builder.md step 5), sweep
 #     takes it out of draft and relabels it pr:ready-for-review first
 #     (improve 2026-10-03-d20).
-# The governor decides what to do; apart from that one promotion, this script
-# only detects and flags.
+#  4. Tidy: a PR onto release/<v> (stacked ones included) without a milestone
+#     gets the milestone <v> if it exists, and a PR merged into release/* sheds
+#     its pr:ready-for-review / pr:in-progress / pr:planning labels (builder.md
+#     step 5 sets them, nothing removed them at merge) and gets <v> too: the
+#     straighten passes kept catching these up (improve 2026-10-06-d21). No
+#     session, no LLM; a failed gh call is logged and retried next pass.
+# The governor decides what to do; apart from that one promotion and the tidy,
+# this script only detects and flags.
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 . "$here/../guildery.conf"
@@ -99,12 +105,22 @@ query($owner:String!, $name:String!, $pr:Int!) { repository(owner:$owner, name:$
   echo "$old $o $mb"
 }
 
+# Open milestones, read once per pass for the tidy (job 4): a release without
+# one gets none set. On failure none is set this pass.
+milestones=$(gh api "repos/$INKLYNE_REPO/milestones?state=open&per_page=100" --paginate \
+    --jq '.[].title' 2>>"$LOGS/tick.log") || {
+  milestones=""
+  echo "$(date -Iseconds) sweep: milestone list failed, no milestone set this pass" >> "$LOGS/tick.log"
+}
+has_milestone() { [ -n "$1" ] && grep -qxF -- "$1" <<<"$milestones"; }
+
 # PRs onto a release/* branch, then those stacked on them (base = the head of a
 # PR already kept, improve 2026-10-03-d34), with the release/* branch at the
-# bottom of its stack and the PR it stacks on ("-" for a release PR: tab is IFS
-# whitespace, an empty field before labels would shift them).
+# bottom of its stack, the PR it stacks on and the milestone ("-" for a release
+# PR or no milestone: tab is IFS whitespace, an empty field before labels would
+# shift them).
 gh pr list -R "$INKLYNE_REPO" --state open --limit 100 \
-    --json number,headRefName,baseRefName,headRefOid,body,isDraft,labels \
+    --json number,headRefName,baseRefName,headRefOid,body,isDraft,labels,milestone \
     --jq 'def stacked($all): (map({key: .headRefName, value: {number, release}}) | from_entries) as $h
             | map(.number) as $kept
             | [$all[] | select($h[.baseRefName] != null and (.number as $n | $kept | any(. == $n) | not))
@@ -114,13 +130,23 @@ gh pr list -R "$INKLYNE_REPO" --state open --limit 100 \
           | until(stacked($all) == []; . + stacked($all))
           | .[] | [.number, .headRefName, .baseRefName, .headRefOid,
              ((.body // "") | test("(^|\n)[ \t>*_#]*TL;?DR"; "i")),
-             .isDraft, .release, .parent, ([.labels[].name] | join(","))] | @tsv' |
-while IFS=$'\t' read -r pr branch base head has_tldr is_draft release parent labels; do
+             .isDraft, .release, .parent, (.milestone.title // "-"),
+             ([.labels[].name] | join(","))] | @tsv' |
+while IFS=$'\t' read -r pr branch base head has_tldr is_draft release parent milestone labels; do
   if [ "$(cat "$size_dir/pr$pr.sha" 2>/dev/null)" != "$head" ]; then
     if "$here/pr-size" "$pr" --update >/dev/null 2>>"$LOGS/tick.log"; then
       echo "$head" > "$size_dir/pr$pr.sha"
     else
       echo "$(date -Iseconds) sweep: pr-size $pr failed" >> "$LOGS/tick.log"
+    fi
+  fi
+
+  # 4. Tidy: the release's milestone on a PR that has none.
+  if [ "$milestone" = - ] && has_milestone "${release#release/}"; then
+    if gh pr edit "$pr" -R "$INKLYNE_REPO" --milestone "${release#release/}" >/dev/null 2>>"$LOGS/tick.log"; then
+      echo "$(date -Iseconds) sweep: PR $pr milestone ${release#release/} set" >> "$LOGS/tick.log"
+    else
+      echo "$(date -Iseconds) sweep: milestone ${release#release/} on PR $pr failed" >> "$LOGS/tick.log"
     fi
   fi
 
@@ -279,7 +305,35 @@ while IFS=$'\t' read -r pr branch base head has_tldr is_draft release parent lab
   } > "$msg"
 done
 
-# 4. Director feedback on GitHub (Director 2026-10-01): reviews, inline review
+# 4. Tidy, merged side: PRs merged into release/* still carrying a pr:* state
+#    label lose it, and get the release's milestone if they have none. One
+#    gh pr list per label (several --label means all of them); a PR carrying
+#    two shows up twice, with the same line.
+for l in pr:ready-for-review pr:in-progress pr:planning; do
+  gh pr list -R "$INKLYNE_REPO" --state merged --label "$l" --limit 100 \
+      --json number,baseRefName,milestone,labels \
+      --jq '.[] | select(.baseRefName | startswith("release/"))
+            | [.number, .baseRefName, (.milestone.title // "-"), ([.labels[].name] | join(","))] | @tsv' \
+      2>>"$LOGS/tick.log" ||
+    echo "$(date -Iseconds) sweep: merged PR list for $l failed" >> "$LOGS/tick.log"
+done | sort -u |
+while IFS=$'\t' read -r pr base milestone labels; do
+  tidy=() done_what=()
+  for l in pr:ready-for-review pr:in-progress pr:planning; do
+    case ",$labels," in *",$l,"*) tidy+=(--remove-label "$l"); done_what+=("-$l") ;; esac
+  done
+  if [ "$milestone" = - ] && has_milestone "${base#release/}"; then
+    tidy+=(--milestone "${base#release/}"); done_what+=("milestone ${base#release/}")
+  fi
+  [ ${#tidy[@]} -gt 0 ] || continue
+  if gh pr edit "$pr" -R "$INKLYNE_REPO" "${tidy[@]}" >/dev/null 2>>"$LOGS/tick.log"; then
+    echo "$(date -Iseconds) sweep: merged PR $pr tidied (${done_what[*]})" >> "$LOGS/tick.log"
+  else
+    echo "$(date -Iseconds) sweep: tidying merged PR $pr failed (${done_what[*]})" >> "$LOGS/tick.log"
+  fi
+done
+
+# 5. Director feedback on GitHub (Director 2026-10-01): reviews, inline review
 #    comments and PR comments he leaves on any open PR become one governor
 #    message per batch, verbatim. Everything runs as his account, so authorship
 #    can't tell him from us: what the Guildery posts is a "Guildery review" or
