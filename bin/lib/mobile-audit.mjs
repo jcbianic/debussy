@@ -275,6 +275,7 @@ function usageOf(evs, u) {
 // ------------------------------------------------------------------ 3. the screens
 const vOf = c => c.release, aOf = c => c.archive;
 const SCREENS = [
+  { id: "inbox", label: "Boîte", hash: () => "inbox", ux: { tab: "inbox" }, focus: ".inbox" },
   { id: "releases", label: "Releases › En cours", hash: () => "releases", ux: { tab: "releases" }, focus: ".rellist .release" },
   { id: "release", label: "Release N (sa carte)", hash: c => `releases/${vOf(c)}`, ux: { tab: "releases/N" }, focus: c => `#rel-${css(vOf(c))}` },
   ...[["scope", "Cadrage"], ["grill", "Grill"], ["build", "Construction"], ["review", "Revue"], ["straight", "Mise au carré"], ["ship", "Livraison"]].map(([k, l]) => (

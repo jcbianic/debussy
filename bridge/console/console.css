@@ -218,7 +218,7 @@ h2.sec{font:600 17px/1.25 var(--serif);margin:0 0 12px;display:flex;align-items:
 .relpulse b{font-weight:600;color:var(--muted);min-width:6.5em}
 /* The Boîte (#inbox, renderInbox): one folding panel per group, its left edge the group's best priority, its lines
    each led by its P1–P4 chip (bad, acc, vio, plain: the existing chips) */
-.inbox{display:grid;gap:10px;max-width:960px}.inbox>p{margin:0 0 4px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
+.inbox{display:grid;gap:10px}.inbox>p{margin:0 0 4px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
 .chip.prio{font-weight:650;letter-spacing:.02em}
 .ibox{border-left:3px solid var(--line2)}.ibox.p1{border-left-color:var(--bad)}.ibox.p2{border-left-color:var(--accent)}.ibox.p3{border-left-color:var(--violet)}
 .ibox>summary{display:flex;align-items:center;gap:8px;padding:10px 14px;cursor:pointer;list-style:none}
