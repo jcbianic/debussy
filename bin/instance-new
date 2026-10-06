@@ -167,6 +167,11 @@ check() {
     if [ -e "$dir/$f" ]; then mkdir -p "$home/$(dirname "$f")"; cp -p "$dir/$f" "$home/$f"; else rm -f "$home/$f"; fi
   done
   mkdir -p "$shims"; : > "$calls"
+  # A fresh quota reading, on pace: the tick runs every step (no reading is
+  # quota unknown, which stops it at step 4 before any gh call).
+  mkdir -p "$home/runtime"
+  jq -n 'now | floor | {fetched_at: ., five_hour: {utilization: 10, resets_at: (. + 7200 | todate)},
+                        seven_day: {utilization: 10, resets_at: (. + 3 * 86400 | todate)}}' > "$home/runtime/usage.json"
   local s
   for s in gh omp curl systemctl notify; do
     printf '#!/usr/bin/env bash\n{ printf %%s %s; for a; do printf " %%q" "$a"; done; echo; } >> %q\nexit 1\n' "$s" "$calls" > "$shims/$s"

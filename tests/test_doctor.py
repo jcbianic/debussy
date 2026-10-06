@@ -89,7 +89,7 @@ class Guildery(unittest.TestCase):
                 path = farm(self.home / f"path-{len(without)}", without | {"omp", "curl", "gh"})
                 sid = self.home / f"omp-{len(without)}.sid"
                 stub(path, "omp", f'ps -o sid= -p $$ | tr -d " " > "{sid}"')
-                r = self.run_guildery(path, "spawn", "doctor-check", "--force", "--", "nothing")
+                r = self.run_guildery(path, "spawn", "doctor-check", "--force-unknown", "--", "nothing")
                 self.assertEqual(r.returncode, 0, r.stderr)
                 rec = self.home / "runtime/sessions" / f"{r.stdout.strip()}.json"
                 for _ in range(150):

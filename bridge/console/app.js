@@ -1444,9 +1444,9 @@ function relPulse(rel, todo, forYou, asks) {
 // one), unless the tick holds (5-hour window, pause, quota): then the chip says
 // why it waits (runtime/drive/state.json).
 function requestedChip(what) {
-  const t = (S.factory || {}).tick || {}, nob = S.build_off.on, held = nob || ["hold", "hard-stop", "paused"].includes(t.decision);
+  const t = (S.factory || {}).tick || {}, nob = S.build_off.on, held = nob || ["hold", "hard-stop", "paused", "quota-unknown"].includes(t.decision);
   const workers = (S.running || []).filter(s => s.worker).length, cap = +S.max_workers || 0;
-  return held ? `<span class="chip warn" title="${esc(nob ? S.build_off.text : t.reason || "")}">${what} · en attente : ${esc(nob ? "orchestre à l'arrêt" : t.decision === "hold" ? "fenêtre de 5 h au-dessus du seuil" : t.decision === "paused" ? "Guildery en pause" : "quota de la semaine atteint")}</span>`
+  return held ? `<span class="chip warn" title="${esc(nob ? S.build_off.text : t.reason || "")}">${what} · en attente : ${esc(nob ? "orchestre à l'arrêt" : t.decision === "hold" ? "fenêtre de 5 h au-dessus du seuil" : t.decision === "paused" ? "Guildery en pause" : t.decision === "quota-unknown" ? "quota inconnu" : "quota de la semaine atteint")}</span>`
     : cap && workers >= cap ? `<span class="chip warn" title="une étape de release prend un chantier : elle démarre quand l'un d'eux finit">${what} · en attente d'un chantier libre (${workers}/${cap})</span>`
     : `<span class="chip">${what} · démarre au prochain battement</span>`;
 }

@@ -1,11 +1,13 @@
 """bin/tick --dry-run (proposal 2026-10-05-d20): the steps a tick would take on
 the current state, printed, with nothing written and no child that acts."""
 import hashlib
+import json
 import os
 import re
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -42,6 +44,14 @@ class TickDryRun(unittest.TestCase):
         (h / "operating/prompts/governor.md").write_text("# governor\n")
         (h / "memory/journal").mkdir(parents=True)
         (h / "memory/journal/2026-10-06.md").write_text("# journal\n")
+        # A fresh quota reading, well on pace: the whole tick runs (no reading
+        # is quota unknown, which stops it at step 4).
+        now = int(time.time())
+        iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
+        self.usage = h / "runtime/usage.json"
+        self.usage.write_text(json.dumps({"fetched_at": now,
+                                          "five_hour": {"utilization": 10, "resets_at": iso(now + 7200)},
+                                          "seven_day": {"utilization": 10, "resets_at": iso(now + 3 * 86400)}}))
         # Recording stubs for what must not run; git still answers the reads.
         stubs = Path(tempfile.mkdtemp(prefix="guildery-tick-stubs-"))
         self.addCleanup(shutil.rmtree, stubs, True)
@@ -83,6 +93,22 @@ class TickDryRun(unittest.TestCase):
         self.assertEqual(self.steps(lines)[-1], "3")
         self.assertIn("    log: paused", lines)
         self.assertIn("paused", lines[-1])
+
+    def test_quota_unknown_stops_at_4_and_notifies_once_an_hour(self):
+        self.usage.unlink()
+        lines = self.dry("--dry-run")
+        self.assertEqual(self.steps(lines)[-1], "4")
+        self.assertIn("    act: drive_state quota-unknown", "\n".join(lines))
+        self.assertEqual(len([l for l in lines if l.startswith("    act: bin/notify ")]), 1)
+        self.assertNotIn("act: bin/converse", "\n".join(lines))
+        # Notified less than an hour ago: no second notice.
+        stamp = self.home / "runtime/drive/quota-unknown.notified"
+        stamp.parent.mkdir(exist_ok=True)
+        stamp.touch()
+        os.utime(stamp, (time.time() - 1800,) * 2)
+        lines = self.dry("--dry-run")
+        self.assertEqual(self.steps(lines)[-1], "4")
+        self.assertFalse([l for l in lines if l.startswith("    act: bin/notify ")])
 
     def test_lists_the_steps_and_acts_nothing(self):
         for how, args, env in (("--dry-run", ("--dry-run",), {}), ("TICK_DRY_RUN=1", (), {"TICK_DRY_RUN": "1"})):

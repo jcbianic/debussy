@@ -52,7 +52,9 @@ guildery spawn <role> [opts] -- <prompt…>
                                        the cap of a non-builder session
     --force                            spawn even when ahead of weekly pace or with the
                                        5-hour window full; never lifts a PAUSE, a quota
-                                       hard stop nor NO_BUILD
+                                       hard stop, an unknown quota nor NO_BUILD
+    --force-unknown                    spawn even when the quota is unknown
+                                       (usage check 4; else QUOTA_UNKNOWN_ALLOW)
     --resume ID                        continue session ID's omp session in place
                                        (its cwd, model and scope unless given);
                                        refused while a run of it is going: use tell
@@ -70,7 +72,8 @@ guildery spawn <role> [opts] -- <prompt…>
     Exit 3: refused, the caller waits and doesn't retry: operating/PAUSE (unless
     the role starts with a PAUSE_ALLOW prefix, or `thread` is listed and it is a
     conversation turn), runtime/quota.hardstop or usage check 3 (the weekly hard
-    cap), operating/NO_BUILD for a chantier, the pace without --force.
+    cap), usage check 4 (quota unknown; QUOTA_UNKNOWN_ALLOW, same form, or
+    --force-unknown), operating/NO_BUILD for a chantier, the pace without --force.
 guildery tell <id> -- <message…>       the Director's message to a session: resumes
                                        it now, or when its current run ends
 guildery stop <id>                     stop a session (SIGTERM its group)
@@ -113,10 +116,11 @@ is_worker() { # role thread
   return 0
 }
 
-# During a PAUSE (operating/PAUSE), only the roles PAUSE_ALLOW lets through
-# start: a prefix of the role, or `thread` for any conversation turn.
-pause_allowed() { # role thread
-  local p; local -a allow; read -ra allow <<<"$PAUSE_ALLOW"
+# During a PAUSE (PAUSE_ALLOW) or with the quota unknown (QUOTA_UNKNOWN_ALLOW),
+# only the roles the list lets through start: a prefix of the role, or `thread`
+# for any conversation turn.
+allowed_by() { # list role thread
+  local p; local -a allow; read -ra allow <<<"$1"; shift
   for p in "${allow[@]}"; do
     [[ $1 == "$p"* ]] && return 0
     [ "$p" = thread ] && [ -n "$2" ] && return 0
@@ -149,7 +153,7 @@ cmd_ps() {
 
 cmd_spawn() {
   local role=${1:?role required}; shift
-  local model_role="" cwd="" pfile="" budget="" force="" resume="" thread="" effort="" alert=""
+  local model_role="" cwd="" pfile="" budget="" force="" force_unknown="" resume="" thread="" effort="" alert=""
   local rel="" dept=""
   local -a items=()
   while [ $# -gt 0 ]; do
@@ -161,6 +165,7 @@ cmd_spawn() {
       --budget) budget=$2; shift 2 ;;
       --alert-usd) [[ $2 =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "invalid --alert-usd: $2" >&2; exit 2; }; alert=$2; shift 2 ;;
       --force) force=1; shift ;;
+      --force-unknown) force_unknown=1; shift ;;
       --resume) resume=$(resolve "$2"); shift 2 ;;
       --thread) thread=$2; shift 2 ;;
       --item) items+=("$2"); shift 2 ;;
@@ -181,7 +186,7 @@ cmd_spawn() {
   # Kill-switch (operating/PAUSE, « En pause », Discord PAUSE): nothing new
   # starts, a resume, a tell, a compaction or a session's own spawn included,
   # --force or not; only the roles PAUSE_ALLOW names.
-  if [ -f "$PAUSE_FILE" ] && ! pause_allowed "$role" "$thread"; then
+  if [ -f "$PAUSE_FILE" ] && ! allowed_by "$PAUSE_ALLOW" "$role" "$thread"; then
     echo "refusing to spawn $role: Guildery en pause (operating/PAUSE): nothing new starts until the Director resumes; --force does not lift it; wait for it, don't retry" >&2
     exit 3
   fi
@@ -207,7 +212,15 @@ cmd_spawn() {
     echo "refusing to spawn $role: weekly quota hard cap: $("$here/usage") (usage check rc=3; --force does not override)" >&2
     exit 3
   fi
-  if [ "$rc" != 0 ] && [ "$rc" != 4 ] && [ -z "$force" ]; then
+  # Quota unknown (rc 4): nothing starts, --force included, but with
+  # --force-unknown or what QUOTA_UNKNOWN_ALLOW admits. Without a reading no
+  # limit holds, not even the hard stop.
+  if [ "$rc" = 4 ]; then
+    if [ -z "$force_unknown" ] && ! allowed_by "$QUOTA_UNKNOWN_ALLOW" "$role" "$thread"; then
+      echo "refusing to spawn $role: quota unknown (bin/usage check rc=4): nothing starts until a reading comes back; \`bin/usage refresh\` to retry (--force-unknown overrides)" >&2
+      exit 3
+    fi
+  elif [ "$rc" != 0 ] && [ -z "$force" ]; then
     echo "refusing to spawn: $("$here/usage") (usage check rc=$rc; --force overrides)" >&2
     exit 3
   fi

@@ -334,12 +334,28 @@ quota() {
 pace=$(quota 2>&1 || true)
 rc=0; quota check || rc=$?
 step "4 quota: usage check rc=$rc ($pace)"
+quota_unknown=""
 case $rc in
   3) echo "quota hard-stop: $pace" > "$(act -o "$HARDSTOP_FILE")"
      act "$here/notify" "⛔ Guildery stopped — weekly quota ≥ $WEEKLY_HARD_PCT%: nothing starts until you resume (console « Reprendre », or RESUME). $pace"
      log "hard-stop $pace"; drive_state hard-stop "weekly quota ≥ $WEEKLY_HARD_PCT%"; exit 0 ;;
   2) log "hold: 5h window over its hold threshold ($pace)"
      drive_state hold "5-hour window over its hold threshold: no new session until it rolls"; exit 0 ;;
+  # Quota unknown (no reading, or one over an hour old): no limit would hold,
+  # so nothing autonomous starts. At most one notice an hour (its stamp under
+  # runtime/drive/). Only what QUOTA_UNKNOWN_ALLOW admits may run: then step 4b
+  # (bin/guildery spawn sorts role by role), and the tick stops there.
+  4) log "quota unknown: no autonomous start ($pace)"
+     drive_state quota-unknown "quota unknown (bin/usage check rc=4): nothing starts until a reading comes back$([ -n "$QUOTA_UNKNOWN_ALLOW" ] && echo "; allowed: $QUOTA_UNKNOWN_ALLOW")"
+     qu_stamp="$drive_dir/quota-unknown.notified"
+     if [ ! -e "$qu_stamp" ] || [ $(( tick_at - $(stat -c %Y "$qu_stamp") )) -ge 3600 ]; then
+       act touch -d "@$tick_at" "$qu_stamp"
+       act "$here/notify" "⏸ Guildery à l'arrêt — quota inconnu (bin/usage check rc=4) : rien ne démarre tant qu'un relevé ne revient pas. $pace" ||
+         log "quota unknown: notify failed"
+     fi
+     [ -n "$QUOTA_UNKNOWN_ALLOW" ] || { step "4 quota-unknown: QUOTA_UNKNOWN_ALLOW empty: stop"; exit 0; }
+     step "4 quota-unknown: QUOTA_UNKNOWN_ALLOW=$QUOTA_UNKNOWN_ALLOW: conversation turns only"
+     quota_unknown=1 ;;
 esac
 
 # 4b. Conversation turns (bin/converse): per agent (governor included), one
@@ -377,6 +393,8 @@ done
 }
 step "4b dispatch: per agent, one turn on its oldest waiting message"
 dispatch
+# Quota unknown with QUOTA_UNKNOWN_ALLOW set: the conversation turns only.
+[ -z "$quota_unknown" ] || { step "4c quota-unknown: stop after the turns"; exit 0; }
 
 if [ -n "$followup" ]; then
   if [ -z "$(comm -13 <(sort "$snapshot" 2>/dev/null) <(pending))" ]; then step "4c followup: no new agent mail: stop"; exit 0; fi
@@ -690,7 +708,7 @@ elif [ "$rc" = 0 ] && [ "$workers" -lt "$DRIVE_MAX_WORKERS" ] && [ "$tick_at" -g
   fi
   auto_note=""; auto_wake || true; drive_note="$drive_note; $auto_note"
   deps_note=""; deps_wake || true; drive_note="$drive_note; $deps_note"
-elif [ "$rc" != 0 ]; then drive_note="no drive wake: $([ "$rc" = 1 ] && echo "ahead of weekly pace" || echo "quota unknown (usage rc=$rc)")"
+elif [ "$rc" = 1 ]; then drive_note="no drive wake: ahead of weekly pace"
 elif [ "$workers" -ge "$DRIVE_MAX_WORKERS" ]; then drive_note="no drive wake: $workers/$DRIVE_MAX_WORKERS workers, cap reached"
 else drive_note="no drive wake: next one $(TZ=Europe/Paris date -d "@$(( last_check + DRIVE_EVERY_MIN * 60 ))" +%H:%M) Paris (every $DRIVE_EVERY_MIN min)"
 fi
@@ -715,10 +733,10 @@ fi
 if [ "$running" -gt 0 ]; then log "busy: governor running ($reason)"; drive_state busy "governor already running ($reason)" "$drive_note"; exit 0; fi
 
 # Agent mail only: the Director's default for the governor (console), but ahead
-# of pace (1) or quota unknown (4) → scout. Effort: his default, if any.
+# of pace (1) → scout. Effort: his default, if any.
 model=$(jq -r '.governor.model // "default"' "$DEPT_DEFAULTS" 2>/dev/null || echo default)
 effort=$(jq -r '.governor.effort // empty' "$DEPT_DEFAULTS" 2>/dev/null || true)
-if [ "$rc" != 0 ]; then model=scout; fi
+if [ "$rc" = 1 ]; then model=scout; fi
 
 # The ops run starts blank: hand it the clock, the main chat so far and the mail.
 # Built by act: a dry run reads no conversation for it.
