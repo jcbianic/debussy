@@ -18,6 +18,10 @@ A request whose first line is `sync` comes from bin/tick (main moved, improve
 2026-10-04-d38): role sync-<x.y.z>, same worktree and prompt, « remise à jour
 seulement » (straightener.md § Mode sync), report in <x.y.z>.sync.json. One of
 straighten-<x.y.z> and sync-<x.y.z> at a time: the other's request waits.
+
+An auto lot whose PR auto/<lot> → main is open gets the same sync from bin/tick
+(improve-2026-10-06-d32): key auto-<lot>, branch auto/<lot> (RS.branch), no
+milestone; role sync-auto-<lot>, report in auto-<lot>.sync.json.
 """
 import json
 import sys
@@ -49,10 +53,13 @@ def start(version: str) -> str:
     lines = [(HOME / "operating/prompts/straightener.md").read_text(), "\n## This run",
              f"- GUILDERY_HOME: {HOME}",
              f"- Product repo: {C['INKLYNE_REPO']} (`gh -R {C['INKLYNE_REPO']} …`)"]
+    br = RS.branch(version)
+    lot = RS.AUTO_LOT.fullmatch(version)
     if sync:
         prev = RS.read_doc(RS.STRAIGHTEN, f"{version}.sync", "done")
         lines += ["- Mode: **sync** (remise à jour seulement, § Mode sync): bin/tick asked, `main` moved",
-                  f"- Release: `{version}`, branch `release/{version}`, head `{head}` (your `old`)",
+                  (f"- Auto lot: `{version}`, branch `{br}`, no milestone, head `{head}` (your `old`)" if lot else
+                   f"- Release: `{version}`, branch `{br}`, head `{head}` (your `old`)"),
                   f"- Product checkout: {C['INKLYNE_DIR']} (the PRs' worktrees: `.claude/worktrees/<branch>`)",
                   f"- Your worktree (working directory): {wt}",
                   f"- Write `{RS.STRAIGHTEN}/{version}.sync.json` (absolute: your working directory is the worktree)"]
@@ -63,9 +70,10 @@ def start(version: str) -> str:
             checks = None
         prev = RS.read_doc(RS.STRAIGHTEN, version, "done")
         review = RS.read_doc(RS.REVIEWS, version, "findings")
-        ms = RS.milestone(C["INKLYNE_REPO"], version)
-        lines += [f"- Release: `{version}`, branch `release/{version}`, head `{head}`, "
-                  + (f"milestone `{ms}`" if ms else "no milestone found (say so in `left`)"),
+        ms = None if lot else RS.milestone(C["INKLYNE_REPO"], version)
+        lines += [(f"- Auto lot: `{version}`, branch `{br}`, head `{head}`, no milestone" if lot else
+                   f"- Release: `{version}`, branch `{br}`, head `{head}`, "
+                   + (f"milestone `{ms}`" if ms else "no milestone found (say so in `left`)")),
                   f"- Your worktree (working directory): {wt}",
                   f"- Write `{RS.STRAIGHTEN}/{version}.json` (absolute: your working directory is the worktree)"]
         if note:

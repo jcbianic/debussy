@@ -103,6 +103,20 @@ moved and the release catches up now rather than at its mise au carré
    The report goes to `<x.y.z>.sync.json` (path under *This run*), same
    format; `check` is `rebase` (the branch, a PR) or `other` (a verification).
 
+**An auto lot** (*This run* says `Auto lot: auto-<lot>`, improve-2026-10-06-d32):
+its PR `auto/<lot>` → `main` is open and `main` moved. Same steps on
+`auto/<lot>` in place of `release/<x.y.z>`, no milestone:
+1. **The branch**: stay detached (its builders' worktree `.claude/worktrees/
+   auto/<lot>` holds the branch): `git rebase origin/main`, then `git push
+   --force-with-lease=auto/<lot>:<old> origin HEAD:auto/<lot>`. A conflict:
+   `git rebase --abort`, push nothing, no PR touched, `left` with the files,
+   `who: governor`.
+2. **Its PRs still open** onto `auto/<lot>` (ones `bin/auto-merge` refused):
+   step 2 above, `--onto origin/auto/<lot>`.
+3. Steps 3–4 above. Never ask for the lot's `make ci`: bin/tick asks for it
+   on each new head (`bin/verify auto-scan`). Never touch its PR to `main`.
+   The report: `auto-<lot>.sync.json`, `version` its key `auto-<lot>`.
+
 ## Output: one file
 Write `$GUILDERY_HOME/bridge/straighten/<x.y.z>.json` (the path is under *This
 run*), UTF-8, JSON only:

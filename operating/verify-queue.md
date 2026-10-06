@@ -267,9 +267,14 @@ hand; the Director merges it only on a green `make ci` of its rebased head.
   `auto <date>`.
 - **Order.** release, then deps, then auto, then ci-fast (`priority()` in `bin/verify`); a
   ci-fast held back for targeted runs returns to the queue for an auto run too.
-- The loop: the governor asks for it once the lot's PR to `main` is open and rebased
-  (`operating/prompts/governor.md` § Drive, « Auto validation »); a red becomes an issue, never
-  a retry.
+- The loop (improve-2026-10-06-d32): `bin/verify auto-scan` (`bin/tick` step 1c, after
+  `import-full`, module `verify`, never in a dry run) asks for it on each PR `auto/<lot>` →
+  `main` (label `auto`) open, not a draft nor `CONFLICTING`, whose head contains `origin/main`
+  (the tick's sync rebases it first): once per head (none while the lot's run on that head
+  waits or runs, none after a green or a red, a red being an issue, never a retry), a
+  `refused`/`error`/`stale` on that head again after `AUTO_FULL_RETRY_MIN` (60); a refusal
+  at queue time is a `refused` result (`requester: auto-scan`). The governor opens the PR,
+  reads the results at its drives (`operating/prompts/governor.md` § « Auto validation »).
 
 Still open: a second slot (needs Postgres isolated per slot, measure first); the red-run
 retry policy for ci-fast (a red commit requested again simply runs again); a console button

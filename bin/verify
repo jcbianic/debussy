@@ -39,6 +39,10 @@ ledger, the same commit queued twice is one run.
   verify status [--json]                   queue depth, the run in the slot, wait times
   verify import-full                       copy each new make ci ledger (logs/ci/runs/<sha>.full of
                                            any inklyne worktree) into the results (bin/tick, each pass)
+  verify auto-scan                         each open PR auto/<lot> → main (label auto), not a draft nor
+                                           conflicting, whose head contains origin/main: `verify auto
+                                           <lot>` once per head, a refused/error/stale one again after
+                                           AUTO_FULL_RETRY_MIN (bin/tick, each pass after import-full)
 
 Exit codes of `request`, `release`, `deps` and `auto`: 0 green · 1 red · 2 refused at once (dirty
 worktree, no worktree, mode full, PR open on the release, bad version/month/date, diverged or unpushed
@@ -115,6 +119,10 @@ FULL_ONLY = ("mode full runs only as `verify release <x.y.z>`, `verify deps <YYY
              "`verify auto <YYYY-MM-DD>`")
 # bin/compact purges results past it: import-full must not bring an older ledger back.
 KEEP_DAYS = int(os.environ.get("VERIFY_KEEP_DAYS") or 30)
+# auto-scan: a lot's make ci refused, in error or stale on a head is asked again after this long
+# (a refusal loop: one request per hour and head at most).
+AUTO_FULL_RETRY_MIN = 60
+AUTO_BRANCH = re.compile(r"auto/(\d{4}-\d{2}-\d{2}(?:-\d+)?)")
 
 
 def log(msg: str) -> None:
@@ -200,9 +208,17 @@ def resolve_pr(pr: str) -> tuple[str, Path]:
     return branch, wt
 
 
+class Refused(SystemExit):
+    """refuse()'s exit (code 2) with its reason: auto-scan keeps it as a `refused` result."""
+
+    def __init__(self, reason: str):
+        super().__init__(2)
+        self.reason = reason
+
+
 def refuse(msg: str) -> None:
     print(f"verify: refused: {msg}", file=sys.stderr)
-    sys.exit(2)
+    raise Refused(msg)
 
 
 def cmd_request(a: argparse.Namespace) -> int:
@@ -401,9 +417,10 @@ def cmd_auto(a: argparse.Namespace) -> int:
     return answer_full(a, *queue_full("auto", d, prepare_auto))
 
 
-def queue_full(kind: str, key: str, prepare) -> tuple[str, str]:
+def queue_full(kind: str, key: str, prepare, requester: str | None = None) -> tuple[str, str]:
     """Queue a make ci (mode full) of a release, a deps lot or an auto lot: (id, sha). Under the queue lock: a
-    run of the same one in the slot or waiting owns its worktree, and answers instead."""
+    run of the same one in the slot or waiting owns its worktree, and answers instead. `requester`: the
+    session's id by default (GUILDERY_SESSION_ID, else manual)."""
     with Locked(QLOCK):
         same = [r for r in VQ.queued(RUNTIME) + [VQ.read_json(CURRENT)] if r and r.get(kind) == key]
         if same:
@@ -414,7 +431,7 @@ def queue_full(kind: str, key: str, prepare) -> tuple[str, str]:
         rid = f"{time.time_ns()}-{kind}-{key}-{sha[:8]}"
         VQ.write_json(QUEUE / f"{rid}.json", {
             "pr": None, kind: key, "branch": branch, "worktree": str(wt), "sha": sha, "mode": "full",
-            "requester": os.environ.get("GUILDERY_SESSION_ID", "manual"), "requested_at": VQ.now_iso(), "id": rid})
+            "requester": requester or os.environ.get("GUILDERY_SESSION_ID", "manual"), "requested_at": VQ.now_iso(), "id": rid})
         log(f"{kind} {key} {sha[:8]}: queued as {rid}")
         return rid, sha
 
@@ -718,6 +735,83 @@ def cmd_import_full(_: argparse.Namespace) -> int:
     return 0
 
 
+# ---- auto-scan -------------------------------------------------------------------
+
+def iso_ts(s) -> float:
+    """An ISO 8601 time as epoch seconds; 0 when absent or unreadable (as old as can be)."""
+    try:
+        return datetime.fromisoformat(str(s)).timestamp()
+    except ValueError:
+        return 0.0
+
+
+def auto_due(pr: dict, results: list[dict], queued: list[dict], now: float) -> tuple[bool, str]:
+    """Whether auto-scan asks for the make ci of an open PR auto/<lot> → main: (due, why).
+    pr: gh's isDraft, mergeable and headRefOid, plus `lot` and `has_main` (origin/main is an
+    ancestor of its head); results: the queue's answers; queued: the requests waiting and the one
+    running; now: epoch seconds."""
+    lot, head = pr["lot"], pr["headRefOid"]
+    if pr.get("isDraft"):
+        return False, "draft"
+    if pr.get("mergeable") == "CONFLICTING":
+        return False, "conflicts with main"
+    if not pr.get("has_main"):
+        return False, "behind origin/main: the tick's sync rebases it first"
+    if any(r.get("auto") == lot and r.get("sha") == head for r in queued):
+        return False, f"its make ci on {head[:8]} is queued or running"
+    mine = [r for r in results if r.get("auto") == lot and r.get("sha") == head]
+    if done := next((r for r in mine if r.get("status") in ("green", "red")), None):
+        return False, f"{done['status']} on {head[:8]} ({done.get('id')})"   # a red is an issue, never a retry
+    last = max((iso_ts(r.get("finished_at")) for r in mine if r.get("status") in ("refused", "error", "stale")), default=None)
+    if last is not None and now - last < AUTO_FULL_RETRY_MIN * 60:
+        return False, f"not verified on {head[:8]} {int((now - last) // 60)} min ago: again after {AUTO_FULL_RETRY_MIN} min"
+    return True, f"no make ci on {head[:8]} yet" if last is None else f"again on {head[:8]} after {AUTO_FULL_RETRY_MIN} min"
+
+
+def cmd_auto_scan(_: argparse.Namespace) -> int:
+    """bin/tick, each pass: queue the make ci auto_due() asks for, each PR auto/<lot> → main
+    (label auto) open. A refusal at queue time becomes a `refused` result of that head."""
+    ensure_dirs()
+    p = subprocess.run(["gh", "-R", conf["INKLYNE_REPO"], "pr", "list", "--base", "main", "--state", "open",
+                        "--label", "auto", "--limit", "50", "--json", "number,headRefName,headRefOid,isDraft,mergeable"],
+                       capture_output=True, text=True)
+    if p.returncode:
+        log(f"auto-scan: cannot list the auto PRs to main (gh): {p.stderr.strip()[:300]}")
+        return 1
+    prs = [pr | {"lot": m[1]} for pr in json.loads(p.stdout or "[]")
+           if (m := AUTO_BRANCH.fullmatch(pr.get("headRefName") or ""))]
+    if not prs:
+        return 0
+    f = git(INKLYNE, "fetch", "-q", "origin", "+refs/heads/main:refs/remotes/origin/main",
+            "+refs/heads/auto/*:refs/remotes/origin/auto/*")
+    if f.returncode:
+        log(f"auto-scan: cannot fetch main and auto/* from origin: {f.stderr.strip()[:300]}")
+        return 1
+    results = [r for x in RESULTS.glob("*-auto-*.json") if isinstance(r := VQ.read_json(x), dict)]
+    queued = [r for r in VQ.queued(RUNTIME) + [VQ.read_json(CURRENT)] if isinstance(r, dict)]
+    asked = False
+    for pr in prs:
+        pr["has_main"] = git(INKLYNE, "merge-base", "--is-ancestor", "refs/remotes/origin/main", pr["headRefOid"]).returncode == 0
+        due, why = auto_due(pr, results, queued, time.time())
+        if not due:
+            continue
+        lot, head = pr["lot"], pr["headRefOid"]
+        log(f"auto-scan: #{pr['number']} auto/{lot}: {why}")
+        try:
+            queue_full("auto", lot, prepare_auto, requester="auto-scan")
+            asked = True
+        except Refused as e:
+            branch, wt = auto_paths(lot)
+            rid, at = f"{time.time_ns()}-auto-{lot}-{head[:8]}", VQ.now_iso()
+            VQ.write_json(RESULTS / f"{rid}.json", {
+                "id": rid, "pr": None, "auto": lot, "branch": branch, "worktree": str(wt), "sha": head, "mode": "full",
+                "requester": "auto-scan", "requested_at": at, "started_at": None, "finished_at": at, "status": "refused",
+                "source": "run", "wait_s": None, "duration_s": 0, "ledger": None, "failures_tail": None, "reason": e.reason})
+    if asked:
+        kick_worker()
+    return 0
+
+
 # ---- status ------------------------------------------------------------------
 
 def fmt_s(s: int | None) -> str:
@@ -786,6 +880,7 @@ def main() -> int:
     s.add_argument("--json", action="store_true")
     s.set_defaults(fn=cmd_status)
     sub.add_parser("import-full").set_defaults(fn=cmd_import_full)
+    sub.add_parser("auto-scan").set_defaults(fn=cmd_auto_scan)
     a = ap.parse_args()
     return a.fn(a)
 

@@ -45,6 +45,10 @@ ARCHIVES = HOME / "bridge/archives"        # bin/postmortem: <x.y.z>.release.jso
 # A release's name. `topic-…` is a topic grill's (TOPIC), never a release.
 VERSION = re.compile(r"(?!topic-)[\w.\-]{1,40}")
 TOPIC = re.compile(r"topic-[a-z0-9](?:[a-z0-9\-]{0,38}[a-z0-9])?")
+# An auto lot's key (bin/console's version auto-<date>[-<n>]): its branch is
+# auto/<date>[-<n>], it has no milestone (improve-2026-10-06-d32: bin/tick
+# syncs it on main like a release).
+AUTO_LOT = re.compile(r"auto-(\d{4}-\d{2}-\d{2}(?:-\d+)?)")
 UNSETTLED = ("later", "dig")   # an answer that leaves the question open
 TALK_MAX_CHARS = 60_000
 
@@ -215,12 +219,19 @@ def git(*args, cwd) -> str:
     return out.stdout.strip()
 
 
+def branch(version: str) -> str:
+    """A step's branch: auto/<lot> for an auto lot's key auto-<lot>, else release/<version>."""
+    m = AUTO_LOT.fullmatch(version)
+    return f"auto/{m[1]}" if m else f"release/{version}"
+
+
 def worktree(checkout: str, version: str, name: str) -> tuple[Path, str]:
-    """A step's own worktree of the release branch (<checkout>/.claude/worktrees/
-    <name>), detached at the branch's head, moved there at each run."""
-    branch = f"release/{version}"
-    git("fetch", "-q", "origin", "main", branch, cwd=checkout)
-    head = git("rev-parse", f"origin/{branch}", cwd=checkout)
+    """A step's own worktree of the release branch, or of an auto lot's
+    (`branch`), at <checkout>/.claude/worktrees/<name>, detached at the
+    branch's head, moved there at each run."""
+    br = branch(version)
+    git("fetch", "-q", "origin", "main", br, cwd=checkout)
+    head = git("rev-parse", f"origin/{br}", cwd=checkout)
     wt = Path(checkout) / ".claude/worktrees" / name
     if wt.is_dir():
         git("checkout", "-q", "--detach", head, cwd=wt)

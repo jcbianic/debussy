@@ -151,11 +151,15 @@ act -b nohup "$here/observe" "${obs[@]}" >/dev/null 2>>"$observe_log" 9>&-   # 9
 #     requests that wait with none running (it exits once the queue is empty;
 #     the flock on runtime/verify/slot.lock makes a second start a no-op), and
 #     the Director's make ci runs read back from inklyne's ledgers for the Labo.
+#     Then auto-scan (improve-2026-10-06-d32): each open PR auto/<lot> → main
+#     (label auto) whose head contains origin/main gets its lot's make ci
+#     (`verify auto <lot>`) once per head, a refused one again after an hour.
 #     Module `verify` (guildery.conf MODULES_OFF).
 if module_on verify; then
   step "1c verify: module on"
   act -b nohup "$here/verify" worker >/dev/null 2>>"$verify_log" 9>&-
   act "$here/verify" import-full 2>>"$verify_log" 9>&- || log "verify import-full failed (see verify.log)"
+  act "$here/verify" auto-scan 2>>"$verify_log" 9>&- || log "verify auto-scan failed (see verify.log)"
 else step "1c verify: module off"; log "no verify: module off (MODULES_OFF)"; fi
 
 # 2. Route every Director message to its agent's box, bridge/inbox/to-<id>/
@@ -436,6 +440,10 @@ act "$here/brief" scan >>"$tick_log" 2>&1 || log "brief scan failed rc=$?"
 #     main (runtime/sync/<v>.main, its sha): `straighten scan` turns it into a
 #     sync-<v> session (the branch rebased on main, then its open PRs). Not
 #     while straighten-<v> or sync-<v> runs or a request waits: next tick.
+#     An auto lot (improve-2026-10-06-d32) follows main the same way once its
+#     PR auto/<lot> → main (label auto) is open: key auto-<lot> (branch
+#     auto/<lot>, runtime/sync/auto-<lot>.main, bridge/straighten/
+#     auto-<lot>.request), same guards; its make ci is 1c's auto-scan.
 #     Which steps and in what order: operating/pipeline.json `release_steps`
 #     (proposal 2026-10-05-d26), read once per tick, each id `bin/<id> scan`
 #     or `sync` (sync_releases); an id not among them or a script missing is a
@@ -443,10 +451,11 @@ act "$here/brief" scan >>"$tick_log" 2>&1 || log "brief scan failed rc=$?"
 #     not of that form: the list written here, today's.
 sync_dir="$RUNTIME/sync"
 sync_releases() {
-  local main ref v req roles merged open_ms
+  local main ref v req roles merged open_ms br lots
   [ -z "$dry" ] || { step "5a' sync: non évalué : dépend de gh (git fetch, gh)"; return 0; }
   act mkdir -p "$sync_dir" "$GUILDERY_HOME/bridge/straighten"
-  act git -C "$INKLYNE_DIR" fetch -q --prune origin main '+refs/heads/release/*:refs/remotes/origin/release/*' || return 1
+  act git -C "$INKLYNE_DIR" fetch -q --prune origin main '+refs/heads/release/*:refs/remotes/origin/release/*' \
+    '+refs/heads/auto/*:refs/remotes/origin/auto/*' || return 1
   main=$(git -C "$INKLYNE_DIR" rev-parse -q --verify refs/remotes/origin/main) || return 1
   roles=$("$G" ps | awk 'NR>1 {print $2}')
   open_ms=$(act gh api "repos/$INKLYNE_REPO/milestones?state=open&per_page=100" --jq '.[].title' 2>/dev/null) || open_ms=""
@@ -471,6 +480,18 @@ sync_releases() {
     if [ -n "$merged" ]; then echo "$main" > "$(act -o "$sync_dir/$v.main")"; continue; fi
     printf 'sync\n' > "$(act -o "$req")" && echo "$main" > "$(act -o "$sync_dir/$v.main")" && log "sync: release/$v behind main ${main:0:8}, requested"
   done < <(git -C "$INKLYNE_DIR" for-each-ref --format='%(refname)' refs/remotes/origin/release/)
+  lots=$(act gh pr list -R "$INKLYNE_REPO" --base main --state open --label auto --limit 50 \
+           --json headRefName --jq '.[].headRefName' 2>/dev/null) || return 1
+  while read -r br; do
+    [[ $br =~ ^auto/([0-9]{4}-[0-9]{2}-[0-9]{2}(-[0-9]+)?)$ ]] || continue
+    v=auto-${BASH_REMATCH[1]}; ref=refs/remotes/origin/$br; req="$GUILDERY_HOME/bridge/straighten/$v.request"
+    git -C "$INKLYNE_DIR" rev-parse -q --verify "$ref" >/dev/null || continue
+    [ "$(cat "$sync_dir/$v.main" 2>/dev/null)" = "$main" ] && continue
+    git -C "$INKLYNE_DIR" merge-base --is-ancestor "$main" "$ref" && continue   # up to date
+    grep -qxF -e "straighten-$v" -e "sync-$v" <<<"$roles" && continue
+    [ -e "$req" ] && continue
+    printf 'sync\n' > "$(act -o "$req")" && echo "$main" > "$(act -o "$sync_dir/$v.main")" && log "sync: $br behind main ${main:0:8}, requested"
+  done <<<"$lots"
   return 0
 }
 release_steps_default=(grill release-review sync straighten release-watch postmortem)

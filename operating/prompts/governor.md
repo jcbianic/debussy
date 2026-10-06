@@ -360,21 +360,26 @@ tell him which PRs collide, stop. Then open **one** PR `auto/<date>` → `main`
 (`gh pr create --base main --head auto/<date> --label auto`), no milestone,
 listing every PR merged into it (link, one line each) and every test file
 deleted or test skipped (`git diff --diff-filter=D --name-only origin/main...`
-and the added `skip`/`xfail`/`.only` lines). Then, the PR open and the lot
-rebased, its full `make ci` through the queue: `bin/verify auto <date>
---no-wait` (`<date>` as above; the queue runs it in its own worktree
-`auto-full-<date>`, at `origin/auto/<date>`). Never wait on it in a drive:
-journal its id, read `runtime/verify/results/<id>.json` at the next drives
-(`bin/verify status` while it runs). Its result goes in the PR body (`gh pr
-edit`: status, commit sha, finished_at, result path). **Red**: the cause
-becomes an issue, never a retry: a test's cause, an auto PR onto
+and the added `skip`/`xfail`/`.only` lines). From then on, the tick does the
+rest mechanically (improve-2026-10-06-d32): at each new head of `main` it
+rebases the lot (a `sync-auto-<date>` session, `straightener.md` § Mode sync,
+report in `$GUILDERY_HOME/bridge/straighten/auto-<date>.sync.json`), and at
+each new head of the lot, once it contains `origin/main`, it asks for its
+full `make ci` (`bin/verify auto-scan`: the queue runs it in its own worktree
+`auto-full-<date>`, at `origin/auto/<date>`). Never rebase it again yourself,
+never run `bin/verify auto` yourself. At the drives, read its newest result
+on the PR's head (`runtime/verify/results/*-auto-<date>-*.json`, `auto` the
+lot's whole name; `bin/verify status` while it runs) and put it in the PR
+body (`gh pr edit`: status, commit sha, finished_at, result path). **Red**:
+the cause becomes an issue, never a retry: a test's cause, an auto PR onto
 `auto/<date>` (its issue, `bin/build … --release auto/<date>`); an app's
 cause, an issue for a release (`gh issue create`, quoting `failures_tail`
-and the red check's log from `checks_log`). `stale` (the lot moved while it
-waited) or `error` (not a test failure): ask again on the new head. Never
-run `make ci` yourself, nor have anyone run it. Tell him in the digest, with
-the make ci result. You never merge it: his merge, or his close, validates
-the whole batch.
+and the red check's log from `checks_log`). `stale`, `error` or `refused`:
+nothing to do, the tick asks again (a new head at once, the same head after
+an hour). A sync's `left` (a rebase conflict: nothing pushed): tell him which
+PRs collide and the files. Never run `make ci` yourself, nor have anyone run
+it. Tell him in the digest, with the make ci result. You never merge it: his
+merge, or his close, validates the whole batch.
 
 **Dependency lots** (`from: deps`, `norms/L5-quality.md` § « Mises à jour de
 dépendances »): the mail lists the Dependabot frontend/backend PRs open onto

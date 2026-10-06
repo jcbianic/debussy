@@ -1,5 +1,9 @@
 import json
+import shutil
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 
 from tests.support import tmp_home
 import release_steps as RS
@@ -151,3 +155,44 @@ class Names(unittest.TestCase):
         for name in ("topic-Foo", "topic-foo-", "topic-", "1.3.11"):
             with self.subTest(name=name):
                 self.assertIsNone(RS.TOPIC.fullmatch(name))
+
+
+class StepWorktree(unittest.TestCase):
+    """worktree(): a release's key takes release/<x.y.z>, an auto lot's key
+    auto-<lot> takes auto/<lot> (bin/tick's sync of an auto lot, bin/straighten)."""
+
+    def git(self, *args, cwd):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main",
+                               *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+    def setUp(self):
+        root = Path(tempfile.mkdtemp(prefix="guildery-test-"))
+        self.addCleanup(shutil.rmtree, root, True)
+        self.git("init", "-q", "--bare", "origin.git", cwd=root)
+        self.checkout = root / "inklyne"
+        self.git("clone", "-q", str(root / "origin.git"), str(self.checkout), cwd=root)
+        self.heads = {}
+        self.git("commit", "-q", "--allow-empty", "-m", "main", cwd=self.checkout)
+        self.git("push", "-q", "origin", "HEAD:refs/heads/main", cwd=self.checkout)
+        for br in ("release/1.3.13", "auto/2026-10-05", "auto/2026-10-05-2"):
+            self.git("commit", "-q", "--allow-empty", "-m", br, cwd=self.checkout)
+            self.git("push", "-q", "origin", f"HEAD:refs/heads/{br}", cwd=self.checkout)
+            self.heads[br] = self.git("rev-parse", "HEAD", cwd=self.checkout)
+
+    def test_key_picks_its_branch(self):
+        for key, br in (("1.3.13", "release/1.3.13"), ("auto-2026-10-05", "auto/2026-10-05"),
+                        ("auto-2026-10-05-2", "auto/2026-10-05-2")):
+            with self.subTest(key=key):
+                self.assertEqual(RS.branch(key), br)
+                wt, head = RS.worktree(str(self.checkout), key, f"straighten-{key}")
+                self.assertEqual(head, self.heads[br])
+                self.assertEqual(self.git("rev-parse", "HEAD", cwd=wt), self.heads[br])
+
+    def test_lot_worktree_moves_to_the_rebased_head(self):
+        key = "auto-2026-10-05"
+        RS.worktree(str(self.checkout), key, f"sync-{key}")
+        self.git("commit", "-q", "--allow-empty", "-m", "rebased", cwd=self.checkout)
+        new = self.git("rev-parse", "HEAD", cwd=self.checkout)
+        self.git("push", "-q", "-f", "origin", "HEAD:refs/heads/auto/2026-10-05", cwd=self.checkout)
+        wt, head = RS.worktree(str(self.checkout), key, f"sync-{key}")
+        self.assertEqual((head, self.git("rev-parse", "HEAD", cwd=wt)), (new, new))
