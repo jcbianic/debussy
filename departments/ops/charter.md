@@ -75,7 +75,8 @@ request to frame it.
    "expected_effect": "<which number should move, and roughly how much>",
    "size": "S|M|L",
    "risk": "<what could go wrong, and how we'd notice>",
-   "series": "<optional, ≤ 40 chars, e.g. Sûreté>"
+   "series": "<optional, ≤ 40 chars, e.g. Sûreté>",
+   "theme": "<required: the id of one theme of operating/improvement-themes.json>"
  }]}
 ```
    `kind: "ux"` = a change to the console (`bridge/console/*`, `bin/console`),
@@ -87,6 +88,11 @@ request to frame it.
    `series` (optional): a series is one plan framed as several cards, each
    carrying the same `series` text; the series' order is the order of their
    ids. The board groups a series' cards under one parent card per column.
+   `theme` (required): the id, in `themes` of
+   `operating/improvement-themes.json`, of the subject the card belongs to;
+   once delivered and out of the recent cards, it is filed in that theme's
+   drawer. No theme fits: pick the closest, and frame a separate proposal that
+   adds a line to that list. An id not in the list files it under « À classer ».
    An idea with no evidence yet: say so in `evidence` ("none yet: the Director's
    observation"). Never invent evidence.
 4. Reply in the thread, **in French, ≤ 3 lines**: the gist of the framing (what

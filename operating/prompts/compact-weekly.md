@@ -53,7 +53,8 @@ default; `"ux"` = a change to the console, `bridge/console/*` / `bin/console`):
    "files": ["operating/prompts/governor.md"],
    "expected_effect": "<which number should move, and roughly how much>",
    "size": "S|M|L",
-   "risk": "<what could go wrong, and how we'd notice>"
+   "risk": "<what could go wrong, and how we'd notice>",
+   "theme": "<the id of one theme of operating/improvement-themes.json: the subject it belongs to>"
  }]}
 ```
 

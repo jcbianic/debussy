@@ -30,11 +30,12 @@ function consoleVersion() {
 
 // ------------------------------------------------------------- the board
 
-// The search at its head (like Démos'): a card matches on its id, title, idea, problem, change or
-// files, case aside. It filters the columns, the landed folded, the closed and the shelf; a query
-// opens their <details>.
+// The search at its head (like Démos'): a card matches on its id, title, idea, problem, change,
+// files or theme's label, case aside. It filters the columns, the landed folded, the closed and the
+// shelf; a query opens their <details>.
 const impQ = () => (drafts["imp-q"] || "").trim().toLowerCase();
-const impHit = (i, q) => !q || [i.id, i.title, i.series, i.idea, i.problem, i.change, ...(i.files || [])].join(" ").toLowerCase().includes(q);
+const impTheme = id => (S.improvement_themes || []).find(x => x.id === id);
+const impHit = (i, q) => !q || [i.id, i.title, i.series, impTheme(i.theme)?.label, i.idea, i.problem, i.change, ...(i.files || [])].join(" ").toLowerCase().includes(q);
 function renderBoard() {
   const b = S.improvements || [], q = impQ(), hit = i => impHit(i, q), closed = b.filter(i => i.stage === "closed").filter(hit);
   const shelf = impShelf(), empty = {dropped: "Aucune idée en attente de cadrage.", framed: "Rien à décider.", building: "Rien en cours.", landed: "Rien de livré ces 30 jours."};
@@ -81,8 +82,10 @@ function impShelfHtml(items) {
           <a href="#" onclick="event.preventDefault();openImp('${esc(i.id)}')">Discussion</a></span></div>
         ${opened[k] ? `<div class="md small panel" style="padding:12px 16px">${md(demoDocs[i.report])}</div>` : ""}`; }).join("") || `<div class="empty">Aucune étude ne correspond.</div>`}</section>`;
 }
-// « Livrées »: the latest landed (last 48 h, 5 at most) stay cards; the older fold under them, by day.
-// A done_at missing counts as recent: better shown than hidden. The studies are on the shelf.
+// « Livrées »: the latest landed (last 48 h, 5 at most) stay cards; the older fold under them, one
+// drawer per theme (bin/console improvements() `theme`, operating/improvement-themes.json) in the
+// list's order, « À classer » last for a card without one. A done_at missing counts as recent:
+// better shown than hidden. The studies are on the shelf.
 const IMP_RECENT_MS = 48 * 3600e3, IMP_RECENT_MAX = 5;
 function impLanded() {
   const now = Date.now(), all = (S.improvements || []).filter(i => i.stage === "landed" && !i.report).sort(impNewest);
@@ -92,11 +95,11 @@ function impLanded() {
 function impArchive(items, q) {
   if (!items.length) return "";
   const day = i => { const d = t(i.done_at); return d ? d.toLocaleDateString("fr-FR", {weekday: "short", day: "2-digit", month: "2-digit", timeZone: "Europe/Paris"}) : "date inconnue"; };
-  const days = [];
-  items.forEach(i => { const k = day(i), g = days[days.length - 1]; g && g.k === k ? g.items.push(i) : days.push({k, items: [i]}); });
-  return `<details data-open="imp-archived" ${q || opened["imp-archived"] ? "open" : ""}><summary class="small muted">${items.length} plus ancienne${items.length > 1 ? "s" : ""}</summary>
-    ${days.map(g => `<div class="small muted" style="margin-top:.5rem">${esc(g.k)} · ${g.items.length}</div>
-      ${g.items.map(i => `<div class="sig"><span><a href="#" onclick="event.preventDefault();openImp('${esc(i.id)}')">${esc(i.id)}</a> ${esc(i.title)}</span></div>`).join("")}`).join("")}</details>`;
+  const groups = [...(S.improvement_themes || []), {id: "", label: "À classer"}].map(th => ({...th, items: items.filter(i => (impTheme(i.theme) ? i.theme : "") === th.id)})).filter(g => g.items.length);
+  return `<div class="small muted" style="margin-top:.5rem">${items.length} plus ancienne${items.length > 1 ? "s" : ""}, par thème</div>
+    ${groups.map(g => { const k = "imp-th-" + g.id;
+      return `<details data-open="${esc(k)}" ${q || opened[k] ? "open" : ""}><summary class="small muted" title="${esc(g.scope || "Sans thème connu")}">${esc(g.label)} · ${g.items.length}</summary>
+        ${g.items.map(i => `<div class="sig"><span><a href="#" onclick="event.preventDefault();openImp('${esc(i.id)}')">${esc(i.id)}</a> ${esc(i.title)}</span><b class="small muted">${esc(day(i))}</b></div>`).join("")}</details>`; }).join("")}`;
 }
 const impSubj = id => "proposal-" + id;
 const impThread = id => ({id: impSubj(id), to: "ops", title: "Amélioration " + id});

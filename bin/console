@@ -1031,6 +1031,35 @@ def landed_at(run: dict, files: list[str]) -> str | None:
     return None
 
 
+# The board's themes (proposal 2026-10-06-d7): where a landed card goes once out
+# of « Livrées »' recent cards (bridge/console/selfimprove.js impArchive).
+# operating/improvement-themes.json `themes` (ordered, each {id, label, scope})
+# and `assign` ({card id: theme id}, the cards landed before the framing named
+# one), read at every pass like pipeline.json. A card's `theme`: its framing's
+# if a listed id, else assign's if a listed id, else "" (« À classer »).
+THEMES = HOME / "operating/improvement-themes.json"
+
+
+def read_themes() -> tuple[list[dict], dict[str, str]]:
+    """The themes well formed (string id, once, and label) in their order, and
+    `assign` kept to the listed ids; ([], {}) when absent or not of that form."""
+    try:
+        d = json.loads(THEMES.read_text())
+    except (OSError, ValueError):
+        return [], {}
+    if not isinstance(d, dict):
+        return [], {}
+    themes, seen = [], set()
+    for t in d.get("themes") if isinstance(d.get("themes"), list) else []:
+        if isinstance(t, dict) and isinstance(t.get("id"), str) and t["id"] and t["id"] not in seen \
+                and isinstance(t.get("label"), str) and t["label"].strip():
+            seen.add(t["id"])
+            themes.append({"id": t["id"], "label": t["label"].strip(),
+                           "scope": t["scope"].strip() if isinstance(t.get("scope"), str) else ""})
+    a = d.get("assign") if isinstance(d.get("assign"), dict) else {}
+    return themes, {k: v for k, v in a.items() if isinstance(v, str) and v in seen}
+
+
 def improvements(msgs: list[dict], sess: list[dict]) -> list[dict]:
     now = datetime.now(PARIS)
     answers, ideas = {}, {}
@@ -1058,7 +1087,8 @@ def improvements(msgs: list[dict], sess: list[dict]) -> list[dict]:
         m = re.match(r"improve-(.+)$", s.get("role") or "")
         if m:
             runs.setdefault(m[1], s)
-    out = []
+    out, (themes, assign) = [], read_themes()
+    theme_ids = {t["id"] for t in themes}
     for pid in framed.keys() | ideas.keys():
         p, idea, a, run = framed.get(pid) or {}, ideas.get(pid), answers.get(pid), runs.get(pid)
         ans = (a or {}).get("answer")
@@ -1107,6 +1137,7 @@ def improvements(msgs: list[dict], sess: list[dict]) -> list[dict]:
                     **{k: p.get(k) for k in ("problem", "evidence", "change", "files", "expected_effect", "size", "risk")},
                     "reply": a, "report": report,
                     **({"series": p["series"].strip()[:40]} if isinstance(p.get("series"), str) and p["series"].strip() else {}),
+                    "theme": p["theme"] if isinstance(p.get("theme"), str) and p["theme"] in theme_ids else assign.get(pid, ""),
                     "run": run and {k: run.get(k) for k in ("id", "status", "started_at", "ended_at", "cost_usd")}})
     out.sort(key=lambda i: i["done_at"] or i["since"] or "", reverse=True)
     return out
@@ -3635,6 +3666,7 @@ def build_state() -> dict:
         "models": MODELS, "efforts": EFFORTS,
         "roster": roster(), "workflows": WF, "signals": signals(CACHE["gh"], sess, ev, asks, stks, q, board),
         "running_roles": [s["role"] for s in running], "asks": asks, "verdicts": verdicts, "improvements": board,
+        "improvement_themes": read_themes()[0],   # the board's archive drawers, in order
         "dept_work": dept_work(msgs, index),   # Départements › Travaux
         "releases": [release_view(r, msgs, stks, {s["role"] for s in running}, sess) for r in CACHE["gh"] or []] if CACHE["gh"] is not None else None,
         # The « Nouvelle release » form: proposed versions, planned milestones, the last suggestions.

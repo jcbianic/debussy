@@ -91,7 +91,8 @@ Valid JSON, exactly this shape, **0 to 2** proposals, most valuable first, ids
    "files": ["guildery.conf"],
    "expected_effect": "<quel chiffre des stats bouge, et de combien : idle_pct, lost_at_reset, PR fusionnées>",
    "size": "S|M|L",
-   "risk": "<ce qui peut mal tourner, et comment on le verrait>"
+   "risk": "<ce qui peut mal tourner, et comment on le verrait>",
+   "theme": "<l'id d'un thème de operating/improvement-themes.json : le sujet de la proposition>"
  }]}
 ```
 Re-read the file after writing it: valid JSON or nothing.
