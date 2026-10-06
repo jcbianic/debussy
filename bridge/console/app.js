@@ -1272,7 +1272,8 @@ function stepStates(rel) {
   const v = rel.version, G = rel.grill || {}, R = rel.review || {}, gate = G.gate || {}, P = rel.scope || {}, X = rel.straight || {};
   const merged = rel.prs.filter(p => p.state === "MERGED").length, todo = (R.todo || []).length, n = reviewBlockers(rel);
   const pl = (k, w) => `${k} ${w}${k > 1 ? "s" : ""}`;
-  const scope = P.agreed ? ((P.moved || []).length ? ["cur", `${pl(P.moved.length, "changement")} depuis ta validation`] : ["ok", `validé · ${P.agreed.covers.length} issues`])
+  const added = (P.added || []).length, recheck = (P.recheck || []).length;   // an entry needs no revalidation, an exit does (bin/console scope_view)
+  const scope = P.agreed ? (recheck ? ["cur", `${pl(recheck, "changement")} à revalider`] : ["ok", `validé · ${P.agreed.covers.length} issues${added ? ` · +${pl(added, "entrée")}` : ""}`])
     : (P.issues || []).length ? ["cur", `${P.issues.length} issues · à valider`] : ["todo", "milestone vide"];
   const grill = gate.waived ? ["ok", "levé"] : gate.open ? ["ok", "passé"] : grillRun(v) ? ["cur", "série en préparation"] : !G.doc ? ["todo", G.requested != null ? "demandé" : "à faire"]
     : ["cur", `${pl((gate.unanswered || []).length + (gate.pending || []).length, "question")} à fort enjeu`];
@@ -1340,7 +1341,7 @@ function relPulse(rel, todo, forYou, asks) {
   const [go, reframe, capture, mockup] = ["go", "reframe", "capture", "mockup"].map(k => gest(gestTo(k)));
   const mine = [
     !P.agreed && (P.issues || []).length && ["scope", "périmètre à valider"],
-    P.agreed && (P.moved || []).length && ["scope", "périmètre changé depuis ta validation"],
+    P.agreed && (P.recheck || []).length && ["scope", "périmètre à revalider depuis ta validation"],
     hq && ["grill", `${pl(hq, "question")} de grill à fort enjeu`],
     !lot && forYou && ["build", `${forYou} PR pour toi`],
     lot && n && ["review", `${pl(n, "bloquant")} de revue`],   // a lot's lotForYou: its blockers, its merge
@@ -1714,7 +1715,8 @@ function scopeBody(rel) {
     : `<div class="empty">Le milestone ${esc(v)} n'a pas encore d'issue : propose-en dans la conversation, Product les y range.</div>`;
   // What moved since his validation: + #N / − #N titled (always there), and on his click a summary by the
   // default model (/api/scope/summary), « périmé » once the moved numbers differ from the ones it covers.
-  const M = P.moved || [], C = P.change_summary, ks = "scope-sum-" + v;
+  // Entries are shown for information; only `recheck` (an exit) asks him to validate again.
+  const M = P.moved || [], R = P.recheck || [], C = P.change_summary, ks = "scope-sum-" + v;
   const fresh = !!(C && C.text && !C.busy && JSON.stringify(C.moved) === JSON.stringify(M));
   const moves = [...(P.added || []).map(i => `<li>+ ${ghRef(i.number)} ${esc(i.title)}</li>`),
     ...(P.removed || []).map(i => `<li>− ${ghRef(i.number)} ${esc(i.title || "(titre inconnu)")} <span class="muted">${i.milestone ? `→ milestone ${esc(i.milestone)}` : "· dans aucune autre release ouverte"}</span></li>`)].join("");
@@ -1722,8 +1724,8 @@ function scopeBody(rel) {
   const since = a && M.length ? `<div style="flex-basis:100%">Depuis ta validation du ${esc(t(a.at).toLocaleString("fr-FR", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris"}))} (${a.covers.length} issues${a.handled ? "" : ", en attente de Product"}) :
       <ul style="margin:.3rem 0;padding-left:.4rem;list-style:none">${moves}</ul>
       <div><button class="small" ${busy[ks] || (C && C.busy) ? "disabled" : ""} onclick="send('${esc(ks)}','/api/scope/summary',{version:'${esc(v)}'})">${C && C.busy ? "Résumé en cours…" : C && C.text ? (fresh ? "Refaire le résumé" : "Refaire le résumé (périmé)") : "Résumer les changements"}</button>${C && C.error && !C.busy ? ` <span class="chip bad">Le résumé a échoué : ${esc(C.error)}</span>` : ""}</div>
-      ${sum}<div style="margin:.3rem 0 0">Valide à nouveau quand il te convient.</div></div>` : "";
-  const status = a ? `<div class="banner small ${M.length ? "warn" : "ok"}" style="margin:.6rem 0 0">${since || `Périmètre validé ${dayhm(a.at)} (${a.covers.length} issues)${a.handled ? "" : " · en attente de Product"}.`}</div>` : "";
+      ${sum}${R.length ? `<div style="margin:.3rem 0 0">Valide à nouveau quand il te convient.</div>` : ""}</div>` : "";
+  const status = a ? `<div class="banner small ${R.length ? "warn" : M.length ? "" : "ok"}" style="margin:.6rem 0 0">${since || `Périmètre validé ${dayhm(a.at)} (${a.covers.length} issues)${a.handled ? "" : " · en attente de Product"}.`}</div>` : "";
   const head = `<section class="panel grill-head">
       <h2 class="sec" style="font-size:18px">Cadrage et priorisation ${nature ? `<span class="chip">${esc(P.nature)}</span>` : ""}</h2>
       ${nature ? `<div class="small muted">Release ${esc(nature)}.</div>` : ""}

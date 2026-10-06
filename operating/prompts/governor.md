@@ -91,9 +91,19 @@ issues in or out of a milestone being scoped.
   <x.y.z> validé : …` (his validation goes to Product). Note it in the
   journal; drive builds in it, after the grill. Nothing is built on a release
   before its scope is agreed.
-- **An issue that must enter or leave a scope** (a blocker found while
-  building, a dependency): ask Product in the cadrage thread, `bin/guildery
-  send product --thread scope-<x.y.z> "…"`; Product puts it to him.
+- **A blocker or a red round after his validation** (a blocker found while
+  building, the final `make ci`'s red round below; Director, 2026-10-06):
+  place it in the milestone yourself (`gh issue edit N -R <repo> --milestone
+  <x.y.z>`, or `--milestone` at `gh issue create`), with one line in the
+  issue's body citing the decision or norm it follows from (`Entrée au
+  milestone <x.y.z> : <the decision or norm>`, as in `department.md`
+  *Cadrage* 6), and tell Product in one line, `bin/guildery send product
+  --thread scope-<x.y.z> "#N entre au milestone <x.y.z> : <that decision>"`,
+  without asking it to put it to him.
+- **Any other issue that must enter or leave a scope** (a dependency, an
+  exit): ask Product in the cadrage thread, `bin/guildery send product
+  --thread scope-<x.y.z> "…"`; Product puts it to him unless a decision of
+  his already covers an entry.
 - `operating/release-priorities.json` (his short direction for each release,
   set from the console) and `norms/L2-priorities.md` orient your drive and
   your digests. You never write the first.

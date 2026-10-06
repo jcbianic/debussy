@@ -2633,12 +2633,21 @@ def issue_labels(i: dict) -> dict:
     return {"priority": (pick("priority:") or [""])[0], "type": (pick("type:") or [""])[0], "depts": pick("dept:")}
 
 
+# An entry into the milestone after his validation follows a decision already
+# taken (grill, ask, review triage, make ci's red round: department.md
+# *Cadrage* 6): shown with its reason, not put back to him. Only an exit asks
+# for his revalidation; True puts the entries back to him too.
+SCOPE_RECHECK_ENTRIES = False
+
+
 def scope_view(rel: dict, msgs: list[dict]) -> dict:
     """The release's issues by priority, with their labels and PR; his latest
     validation of the scope and the numbers that moved since: `added` (in the
     milestone, not in what he saw) and `removed` (he saw it, the milestone no
     longer has it: its title and milestone found in the other releases, if
-    any); `change_summary`: the last summary of those changes he asked for."""
+    any); `recheck`: the moved numbers that ask for his revalidation (the
+    exits, SCOPE_RECHECK_ENTRIES); `change_summary`: the last summary of those
+    changes he asked for."""
     v = rel["version"]
     merged = {n for p in rel["prs"] if p["state"] == "MERGED" for n in p["issues"]}
     building = {n for p in rel["prs"] if p["state"] == "OPEN" for n in p["issues"]}
@@ -2657,42 +2666,73 @@ def scope_view(rel: dict, msgs: list[dict]) -> dict:
     added = [{"number": n, "title": titles[n]} for n in moved if n in titles]
     removed = [{"number": n, **elsewhere.get(n, {"title": "", "milestone": ""})} for n in moved if n not in titles]
     cs = SCOPESUM.get(v)
-    return {"issues": rows, "agreed": agreed, "moved": moved, "added": added, "removed": removed,
+    recheck = [n for n in moved if SCOPE_RECHECK_ENTRIES or n not in titles]
+    return {"issues": rows, "agreed": agreed, "moved": moved, "added": added, "removed": removed, "recheck": recheck,
             "change_summary": cs and dict(cs), "nature": nature(v)}
 
 
 # The summary of what moved in the scope since his validation (/api/scope/summary):
 # written by the default model only when he asks, from the titled entries and
-# exits and the cadrage's and grill's messages posted after his validation.
-# Kept in memory (lost on restart) with the moved numbers it covers: stale once
-# they differ from the current ones.
+# exits, the cadrage's and grill's messages posted after his validation, the
+# other conversations' messages since then that cite a moved number, and the
+# entries of bridge/asks.md that cite one. Kept in memory (lost on restart)
+# with the moved numbers it covers: stale once they differ from the current ones.
 SCOPESUM: dict[str, dict] = {}   # version -> {text, at, moved, busy, error}
 SCOPESUM_LOCK = threading.Lock()
 SCOPESUM_TALK_MAX = 40000        # characters of conversation, the latest kept
+SCOPESUM_ASKS_MAX = 12000        # characters of asks, the latest kept
+
+
+def scope_asks(nums) -> list[str]:
+    """The entries of bridge/asks.md (a `- [` line and its indented
+    continuation) that cite one of these numbers as #N."""
+    if not nums:
+        return []
+    cite = re.compile(rf"#(?:{'|'.join(map(str, nums))})\b")
+    try:
+        lines = (HOME / "bridge/asks.md").read_text().splitlines()
+    except OSError:
+        return []
+    entries, cur = [], None
+    for line in lines:
+        if re.match(r"- \[[ xX]\]", line):
+            cur = [line]
+            entries.append(cur)
+        elif cur is not None and line[:1].isspace() and line.strip():
+            cur.append(line)
+        else:
+            cur = None   # a blank or unindented line ends the entry
+    return [e for e in map("\n".join, entries) if cite.search(e)]
 
 
 def scope_summary_prompt(v: str, view: dict, msgs: list[dict]) -> str:
     since = datetime.fromisoformat(view["agreed"]["at"])
     th = re.compile(rf"(scope|grill)-{re.escape(v)}(-\d{{8}}-\d{{6}})?")
-    after = sorted((m for m in msgs if th.fullmatch(m["thread"]) and datetime.fromisoformat(m["at"]) > since),
+    cite = re.compile(rf"#(?:{'|'.join(map(str, view['moved']))})\b") if view["moved"] else None
+    after = sorted((m for m in msgs if datetime.fromisoformat(m["at"]) > since
+                    and (th.fullmatch(m["thread"]) or cite and cite.search(m["body"]))),
                    key=lambda m: datetime.fromisoformat(m["at"]))
     talk = [f"[{m['at']}] {m['from'] or ('Director' if m['who'] == 'director' else 'Guildery')} "
             f"({m['thread']}) :\n{m['body'][:4000]}" for m in after]
     while len("\n\n".join(talk)) > SCOPESUM_TALK_MAX and len(talk) > 1:
         talk.pop(0)
+    asks = [a[:2000] for a in scope_asks(view["moved"])]
+    while len("\n\n".join(asks)) > SCOPESUM_ASKS_MAX and len(asks) > 1:
+        asks.pop(0)
     ins = [f"- + #{a['number']} {a['title']}" for a in view["added"]]
     outs = [f"- − #{r['number']} {r['title'] or '(titre inconnu)'}"
             + (f" (désormais au milestone {r['milestone']})" if r["milestone"] else " (dans aucune autre release ouverte)")
             for r in view["removed"]]
     return (f"Le Director {OF_PRODUCT} a validé le périmètre de la release {v} le {view['agreed']['at']}. Depuis, le "
             "milestone a bougé. Écris-lui en français un résumé de 2 à 4 phrases : ce qui est entré, ce qui est sorti, "
-            "et pourquoi, d'après les messages ci-dessous seulement. N'invente rien : quand aucun message ne donne la "
-            "raison d'un changement, écris « raison non trouvée dans la conversation » pour lui. Un message qui cite "
-            "un numéro pour autre chose n'est pas une raison. Réponds par le résumé seul, sans titre ni liste.\n\n"
+            "et pourquoi, d'après les messages et les asks ci-dessous seulement. N'invente rien : quand rien ci-dessous "
+            "ne donne la raison d'un changement, écris « raison non trouvée dans la conversation » pour lui. Un message "
+            "qui cite un numéro pour autre chose n'est pas une raison. Réponds par le résumé seul, sans titre ni liste.\n\n"
             "## Entrées\n" + ("\n".join(ins) or "(aucune)") + "\n\n"
             "## Sorties\n" + ("\n".join(outs) or "(aucune)") + "\n\n"
-            "## Messages des conversations du cadrage et du grill depuis sa validation\n"
-            + ("\n\n".join(talk) or "(aucun)"))
+            "## Messages depuis sa validation (cadrage et grill ; des autres conversations, ceux qui citent un "
+            "numéro entré ou sorti)\n" + ("\n\n".join(talk) or "(aucun)") + "\n\n"
+            "## Asks (bridge/asks.md) qui citent un numéro entré ou sorti\n" + ("\n\n".join(asks) or "(aucun)"))
 
 
 def scope_summary_generate(v: str, prompt: str):
@@ -2931,13 +2971,14 @@ def ship_view(rel: dict, views: dict, running: set) -> dict:
         checks.append({"id": cid, "level": level, "label": label, "detail": detail, "step": step, "nums": sorted(nums)})
 
     P, G, R, X = views["scope"], views["grill"], views["review"], views["straight"]
-    moved = P.get("moved") or []
+    recheck, added = P.get("recheck") or [], [i["number"] for i in P.get("added") or []]
     if not P.get("agreed"):
         add("scope", "warn", "Cadrage à valider", step="scope")
-    elif moved:
-        add("scope", "warn", f"Cadrage : {len(moved)} changement{s(len(moved))} depuis ta validation", step="scope", nums=moved)
+    elif recheck:
+        add("scope", "warn", f"Cadrage : {len(recheck)} changement{s(len(recheck))} à revalider depuis ta validation", step="scope", nums=recheck)
     else:
-        add("scope", "ok", f"Cadrage validé ({len(P['agreed']['covers'])} issues)", step="scope")
+        add("scope", "ok", f"Cadrage validé à {len(P['agreed']['covers'])} issues"
+            + (f" · +{len(added)} entrée{s(len(added))} depuis" if added else ""), step="scope", nums=added)
     gate = G.get("gate") or {}
     add("grill", "ok" if gate.get("open") else "warn",
         ("Grill levé" if gate.get("waived") else "Grill passé") if gate.get("open") else f"Grill : {gate.get('reason') or 'à faire'}", step="grill")

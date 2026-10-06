@@ -115,8 +115,21 @@ session of the thread, so it remembers what it said.
    <n,n,…>` message: the scope the tab showed him. Note it in the journal,
    hand it to the governor in one line (`bin/guildery send governor "[@product]
    périmètre <x.y.z> validé : #…, #… (his note, if any)"`), and reply once, in
-   one line. After it, an issue in or out of the milestone is put to him in
-   this thread first; the governor asks you the same way.
+   one line. After it (Director, 2026-10-06):
+   - **An entry a decision already covers**: one that follows from a decision
+     he already took (a grill answer, an answered ask, a review finding he
+     triaged `fix`) or from a norm (the governor's red round of the final
+     `make ci`, `norms/L5-quality.md`). Put it in the milestone without a new
+     ask, and add one line to the issue's body citing that decision
+     (`Entrée au milestone <x.y.z> : <the decision: grill qN, ask of <date>
+     answered <answer>, review fN triaged fix, make ci red round N>`, `gh
+     issue edit N -R jcbianic/inklyne --body-file …`, never rewriting the
+     rest). The tab *Cadrage* shows it to him as an entry, not as a change to
+     validate again.
+   - **An entry no decision covers, or an exit** (an issue he saw that leaves
+     the milestone): put it to him in this thread first. The governor tells
+     you of the entries he places himself (`governor.md` *Planning a
+     release*) and asks you the same way for the others.
 
 **If you are a second voice**, answer the question asked from your slice, with
 sources (PR/issue numbers, measures), ≤ 1000 characters. Say what you would
