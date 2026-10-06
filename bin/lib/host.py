@@ -2,7 +2,9 @@
 
 Read from /proc, /sys and nvidia-smi without a dependency. Each measure
 carries a level ok|warn|bad; a reading that fails is left out, never an error
-in the state. host() is what bin/console shows (cached HOST_TTL s); sample()
+in the state. On macOS (DARWIN), without those sources: CPU from
+os.getloadavg(), disks as anywhere, RAM, temperatures, GPU and exposure read
+« indisponible ». host() is what bin/console shows (cached HOST_TTL s); sample()
 the numbers of one hourly host.sample event (bin/observe), SAMPLE_KEYS, a
 missing measure omitted. Imported by bin/console and bin/observe.
 """
@@ -17,6 +19,8 @@ from zoneinfo import ZoneInfo
 
 HOME = Path(__file__).resolve().parent.parent.parent
 PARIS = ZoneInfo("Europe/Paris")
+DARWIN = sys.platform == "darwin"   # a measure whose Linux source is missing there reads « indisponible »
+HWMON = Path("/sys/class/hwmon")
 
 
 def _conf(name: str) -> str:
@@ -60,6 +64,10 @@ def _dec(x: float, n: int = 1) -> str:
     return f"{x:.{n}f}".replace(".", ",")
 
 
+def _unavailable(key: str, label: str) -> list[dict]:
+    return [{"key": key, "label": label, "value": "indisponible", "short": f"{label} indisponible", "level": "ok"}]
+
+
 def _psi(res: str, kind: str) -> float | None:
     """avg60 of /proc/pressure/<res>'s `some` or `full` line (None: no PSI)."""
     for line in read(Path("/proc/pressure") / res).splitlines():
@@ -69,7 +77,9 @@ def _psi(res: str, kind: str) -> float | None:
 
 
 def _host_cpu() -> list[dict]:
-    load, cores, p = float(read(Path("/proc/loadavg")).split()[0]), os.cpu_count() or 1, _psi("cpu", "some")
+    raw = read(Path("/proc/loadavg"))
+    load = float(raw.split()[0]) if raw else os.getloadavg()[0]   # no /proc/loadavg (macOS): the kernel's
+    cores, p = os.cpu_count() or 1, _psi("cpu", "some")
     return [{"key": "cpu", "label": "CPU", "load": load, "cores": cores, "pressure": p,
              "value": f"charge {_dec(load, 2)} / {cores} cœurs" + (f" · {p:.0f} % en attente" if p is not None else ""),
              "short": f"CPU {p:.0f} % en attente" if p is not None else f"CPU charge {_dec(load, 2)} / {cores}",
@@ -77,7 +87,10 @@ def _host_cpu() -> list[dict]:
 
 
 def _host_mem() -> list[dict]:
-    kb = {k: int(v.split()[0]) for k, _, v in (l.partition(":") for l in read(Path("/proc/meminfo")).splitlines()) if v}
+    meminfo = read(Path("/proc/meminfo"))
+    if DARWIN and not meminfo:
+        return _unavailable("mem", "RAM")
+    kb = {k: int(v.split()[0]) for k, _, v in (l.partition(":") for l in meminfo.splitlines()) if v}
     gib = lambda k: kb[k] / 2**20   # noqa: E731
     tot, av = gib("MemTotal"), gib("MemAvailable")
     pct, p = av / tot * 100, _psi("memory", "full")
@@ -108,8 +121,10 @@ def _host_disks() -> list[dict]:
 
 
 def _host_temps() -> list[dict]:
+    if DARWIN and not HWMON.is_dir():
+        return _unavailable("temps", "Températures")
     hot = {}
-    for d in sorted(Path("/sys/class/hwmon").glob("hwmon*")):
+    for d in sorted(HWMON.glob("hwmon*")):
         name = read(d / "name").strip()
         if name not in HOST_SENSORS:
             continue
@@ -128,7 +143,9 @@ def _host_temps() -> list[dict]:
 
 
 def _host_gpu() -> list[dict]:
-    """nvidia-smi's first GPU, read at most once a minute; nothing without it."""
+    """nvidia-smi's first GPU, read at most once a minute; nothing without it (macOS: « indisponible »)."""
+    if DARWIN and not shutil.which("nvidia-smi"):
+        return _unavailable("temp_gpu", "GPU")
     if time.time() - _GPU["at"] >= GPU_TTL:
         v = None
         if shutil.which("nvidia-smi"):
@@ -153,6 +170,8 @@ def _host_exposure(tables: tuple = (Path("/proc/net/tcp"), Path("/proc/net/tcp6"
     """TCP ports listening off loopback, which the LAN (so the Freebox VPN) reaches; bad if one is
     outside EXPOSED_OK. Read from /proc without root; a dual-stack port counts once; UDP not covered."""
     ports = set()
+    if DARWIN and not any(t.exists() for t in tables):
+        return _unavailable("exposure", "Exposition")
     for t in tables:
         if t.name == "tcp6" and not t.exists():   # kernel without IPv6: nothing listens there
             continue

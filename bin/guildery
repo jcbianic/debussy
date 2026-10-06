@@ -213,7 +213,8 @@ cmd_spawn() {
   local model_var="MODEL_$start_role" model
   model=${!model_var:?unknown model role: $start_role}
 
-  local id; id=$(cat /proc/sys/kernel/random/uuid)
+  # No /proc (macOS): uuidgen, lowercased like the kernel's (transcript ids are matched lowercase).
+  local id; if [ -r /proc/sys/kernel/random/uuid ]; then id=$(cat /proc/sys/kernel/random/uuid); else id=$(uuidgen | tr 'A-Z' 'a-z'); fi
   local prompt="$SESSIONS/$id.prompt.md"
   { [ -z "$carry" ] || printf '%s\n' "$carry"
     if [ -n "$pfile" ]; then cat "$pfile"; else printf '%s\n' "$*"; fi; } > "$prompt"
@@ -277,12 +278,15 @@ cmd_spawn() {
 
   # Runner: own process group (setsid) so `stop` can kill the whole tree. The
   # watcher records omp's session id and enforces the budget (omp has no cap).
-  GUILDERY_SESSION_ID="$id" setsid bash -c '
+  # No setsid (macOS): perl's POSIX::setsid, then exec, same pid.
+  local detach=(setsid); command -v setsid >/dev/null || detach=(perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV')
+  GUILDERY_SESSION_ID="$id" "${detach[@]}" bash -c '
     self=$1; id=$2; cwd=$3; prompt=$4; out=$5; err=$6; shift 6
     # Drop inherited descriptors: a spawning omp session (the governor) would
     # otherwise pass its own session file down, and the Usine reads which
-    # session file each omp process holds open.
-    for fd in /proc/self/fd/*; do n=${fd##*/}; [ "$n" -gt 2 ] 2>/dev/null && eval "exec $n>&-" 2>/dev/null; done
+    # session file each omp process holds open. No /proc (macOS): /dev/fd.
+    fds=/proc/self/fd; [ -d "$fds" ] || fds=/dev/fd
+    for fd in "$fds"/*; do n=${fd##*/}; [ "$n" -gt 2 ] 2>/dev/null && eval "exec $n>&-" 2>/dev/null; done
     rc=1
     if cd "$cwd"; then
       omp "$@" < "$prompt" > "$out" 2> "$err" & pid=$!
@@ -409,7 +413,7 @@ machine_saturation() {
   if [ -d "$qdir" ] && [ -r "$qdir" ] && [ -x "$qdir" ]; then
     q=$(find "$qdir" -maxdepth 1 -type f -name '*.json' 2>/dev/null | wc -l)
   fi
-  load=$(cut -d' ' -f1 /proc/loadavg 2>/dev/null); cores=$(nproc 2>/dev/null)
+  if [ -r /proc/loadavg ]; then load=$(cut -d' ' -f1 /proc/loadavg 2>/dev/null); else load=$(sysctl -n vm.loadavg 2>/dev/null | tr -d '{}' | awk '{print $1}'); fi; if command -v nproc >/dev/null; then cores=$(nproc 2>/dev/null); else cores=$(sysctl -n hw.ncpu 2>/dev/null); fi
   LC_ALL=C awk -v q="$q" -v l="$load" -v c="$cores" -v qm="$DRIVE_VERIFY_QUEUE_MAX" -v lm="$DRIVE_LOAD_PER_CORE_MAX" 'BEGIN {
     num = "^[0-9]+([.][0-9]+)?$"
     per = (l ~ num && c ~ /^[1-9][0-9]*$/) ? sprintf("%.1f", l / c) : "?"
@@ -622,10 +626,15 @@ send_thread() {
 # start, the runner's pid, the last event omp wrote and when, the tail of its stderr.
 lost_cause() { # id pid → one line
   local id=$1 pid=$2 f="$SESSIONS/$1.json" out="$LOGS/$1.jsonl" err="$LOGS/$1.err"
-  local started boot parts=() last tail_err
+  local started boot=0 boot_at parts=() last tail_err
   started=$(date -d "$(jq -r .started_at "$f")" +%s 2>/dev/null || echo 0)
-  boot=$(date -d "$(uptime -s)" +%s 2>/dev/null || echo 0)
-  if [ "$boot" -gt "$started" ]; then parts+=("host rebooted at $(uptime -s) after the start")
+  # No `uptime -s` (macOS): the boot time from sysctl kern.boottime, « { sec = N, usec = M } … ».
+  if ! boot_at=$(uptime -s 2>/dev/null); then
+    boot_at=$(sysctl -n kern.boottime 2>/dev/null | sed -n 's/^{ sec = \([0-9]*\),.*/\1/p')
+    [ -z "$boot_at" ] || boot_at=$(date -d @"$boot_at" '+%F %T' 2>/dev/null || true)
+  fi
+  [ -z "$boot_at" ] || boot=$(date -d "$boot_at" +%s 2>/dev/null || echo 0)
+  if [ "$boot" -gt "$started" ]; then parts+=("host rebooted at $boot_at after the start")
   elif [ -z "$pid" ]; then parts+=("no runner pid recorded: spawn died before starting it")
   else parts+=("runner pid $pid gone without _finish (killed: service restart, kill, OOM?)"); fi
   if [ -s "$out" ]; then

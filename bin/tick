@@ -612,7 +612,7 @@ machine_saturation() {
   if [ -d "$qdir" ] && [ -r "$qdir" ] && [ -x "$qdir" ]; then
     q=$(find "$qdir" -maxdepth 1 -type f -name '*.json' 2>/dev/null | wc -l)
   fi
-  load=$(cut -d' ' -f1 /proc/loadavg 2>/dev/null); cores=$(nproc 2>/dev/null)
+  if [ -r /proc/loadavg ]; then load=$(cut -d' ' -f1 /proc/loadavg 2>/dev/null); else load=$(sysctl -n vm.loadavg 2>/dev/null | tr -d '{}' | awk '{print $1}'); fi; if command -v nproc >/dev/null; then cores=$(nproc 2>/dev/null); else cores=$(sysctl -n hw.ncpu 2>/dev/null); fi
   LC_ALL=C awk -v q="$q" -v l="$load" -v c="$cores" -v qm="$DRIVE_VERIFY_QUEUE_MAX" -v lm="$DRIVE_LOAD_PER_CORE_MAX" 'BEGIN {
     num = "^[0-9]+([.][0-9]+)?$"
     per = (l ~ num && c ~ /^[1-9][0-9]*$/) ? sprintf("%.1f", l / c) : "?"

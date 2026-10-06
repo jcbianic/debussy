@@ -9,7 +9,8 @@ else starts. Sources, all files:
   plugin) show too, marked as such. Their transcripts are
   ~/.claude/projects/<slug>/<session id>.jsonl, written as they go. A legacy
   Guildery record (no `agent`) is one of them: its id is the Claude session id.
-- omp (oh-my-pi) processes, which keep no pid registry: found in /proc, their
+- omp (oh-my-pi) processes, which keep no pid registry: found in /proc (none,
+  macOS: through ps, without the file each holds open), their
   transcript is the session file they hold open,
   ~/.omp/agent/sessions/<slug>/<timestamp>_<session id>.jsonl. A Guildery
   record of omp (`agent: omp`) names that session (`session`, several runs of
@@ -29,6 +30,7 @@ else starts. Sources, all files:
 import json
 import os
 import re
+import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -39,6 +41,7 @@ OMP = Path(os.environ.get("PI_CODING_AGENT_DIR") or Path.home() / ".omp/agent")
 RECORDS = Path(__file__).resolve().parents[2] / "runtime/sessions"   # bin/guildery's session records
 TAIL_BYTES = 256_000
 QUIET_S = 600   # a running session silent this long is flagged
+PROC = Path("/proc")   # absent (macOS): processes are read through ps
 
 
 def _read_json(p: Path):
@@ -62,7 +65,18 @@ def _alive(pid: int) -> bool:
         return True
 
 
+def _ps(*args: str) -> str:
+    """ps's output (LC_ALL=C: English dates), "" if it fails: the reader where there is no /proc."""
+    try:
+        return subprocess.run(["ps", *args], capture_output=True, text=True, timeout=5,
+                              env={**os.environ, "LC_ALL": "C"}).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
 def _cmdline(pid: int) -> list[str]:
+    if not PROC.is_dir():   # ps's command line, split on spaces (an argument with one is cut)
+        return _ps("-o", "command=", "-p", str(pid)).split()
     try:
         return Path(f"/proc/{pid}/cmdline").read_bytes().decode(errors="replace").split("\0")
     except OSError:
@@ -162,7 +176,13 @@ def _omp_steps(m: dict, at) -> list[dict]:
 
 
 def _proc_start(pid: int) -> float | None:
-    """Epoch start time of a process, from /proc (stat field 22, in clock ticks since boot)."""
+    """Epoch start time of a process, from /proc (stat field 22, in clock ticks since boot);
+    no /proc: ps's lstart, to the second."""
+    if not PROC.is_dir():
+        try:
+            return datetime.strptime(" ".join(_ps("-o", "lstart=", "-p", str(pid)).split()), "%a %b %d %H:%M:%S %Y").timestamp()
+        except ValueError:
+            return None
     try:
         ticks = int(Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[19])
         btime = next(int(l.split()[1]) for l in Path("/proc/stat").read_text().splitlines() if l.startswith("btime "))
@@ -176,10 +196,13 @@ def _omp_processes() -> list[tuple[int, list[str], Path | None]]:
     file it holds open (None with --no-session)."""
     root = OMP / "sessions"
     out = []
-    for d in Path("/proc").iterdir():
-        if not d.name.isdigit():
-            continue
-        argv = _cmdline(int(d.name))
+    if PROC.is_dir():
+        procs = ((int(d.name), _cmdline(int(d.name))) for d in PROC.iterdir() if d.name.isdigit())
+    else:   # one ps for them all
+        procs = ((int(p), rest.split()) for p, _, rest in (l.strip().partition(" ") for l in _ps("-A", "-o", "pid=,command=").splitlines())
+                 if p.isdigit())
+    for pid, argv in procs:
+        d = PROC / str(pid)
         if not any(os.path.basename(a) == "omp" for a in argv[:2]) or any(a.startswith("__omp_") for a in argv):
             continue
         files = []
@@ -190,7 +213,7 @@ def _omp_processes() -> list[tuple[int, list[str], Path | None]]:
                     files.append(t)
         except OSError:
             pass
-        out.append((int(d.name), argv, max(files, key=lambda p: p.stat().st_mtime) if files else None))
+        out.append((pid, argv, max(files, key=lambda p: p.stat().st_mtime) if files else None))
     return out
 
 
@@ -226,7 +249,7 @@ def _omp_rows(home: Path, ours: dict) -> list[dict]:
     for pid, argv, tr in _omp_processes():
         meta = _omp_meta(tr) if tr else {}
         try:
-            cwd = meta.get("cwd") or os.readlink(f"/proc/{pid}/cwd")
+            cwd = meta.get("cwd") or (os.readlink(f"/proc/{pid}/cwd") if PROC.is_dir() else "")
         except OSError:
             cwd = ""
         sid = meta.get("id") or ""
