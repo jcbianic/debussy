@@ -29,6 +29,9 @@
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 . "$here/../guildery.conf"
+# An instance with no product repository yet (INKLYNE_REPO empty in its
+# instance.conf): nothing to sweep, no gh call (as bin/observe).
+[ -n "$INKLYNE_REPO" ] || exit 0
 
 # GitHub GraphQL quota (5000 points/h): followup ticks fire at every session end,
 # so at most one pass per SWEEP_MIN_INTERVAL_MIN minutes (improve 2026-10-03-d2).

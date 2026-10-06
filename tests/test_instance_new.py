@@ -12,6 +12,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests import test_workflows as wf   # a module, so its TestCase is not collected here again
 from tests.support import ROOT, load_script
 
 SCRIPT = ROOT / "bin/instance-new"
@@ -98,16 +99,19 @@ class InstanceNew(unittest.TestCase):
         self.assertEqual(self.git(home, "status", "--porcelain", "--ignored"), "")   # the tick ran elsewhere
 
     def test_depts_keep_only_those_in_roster_and_workflows(self):
-        home = self.new("--depts", "governor,ops,product", "--repo", "acme/demo", "--product-dir", "/srv/demo")
+        # governor, ops and product, those of them this tree has (an instance may have cut them already)
+        keep = {"governor"} | ({"ops", "product"} & wf.ROSTER)
+        home = self.new("--depts", ",".join(sorted(keep)), "--repo", "acme/demo", "--product-dir", "/srv/demo")
+        upstream_roster = json.loads((ROOT / "departments/roster.json").read_text())["departments"]
         roster = json.loads((home / "departments/roster.json").read_text())
-        self.assertEqual([d["id"] for d in roster["departments"]], ["governor", "product", "ops"])
+        self.assertEqual([d["id"] for d in roster["departments"]], [d["id"] for d in upstream_roster if d["id"] in keep])
         w = json.loads((home / "operating/workflows.json").read_text())
-        self.assertEqual(named_departments(w), {"governor", "ops", "product"})
+        self.assertEqual(named_departments(w), keep)
         load_script("console").workflows_check(w)   # still a file the console takes
-        # Item mappings survive; a thread led by a department kept stays with its kept voices.
+        # Item mappings survive; the rest is bin/instance-new's cut (tests/test_workflows.py cut).
         upstream = json.loads((ROOT / "operating/workflows.json").read_text())
         self.assertEqual([r[2] for r in w["roles"] if r[2]], [r[2] for r in upstream["roles"] if r[2]])
-        self.assertEqual(w["threads"]["scope"], {"lead": "product", "holds": True, "voices": ["product"]})
+        self.assertEqual(w, wf.cut(upstream, keep))
         conf = self.conf(home)
         self.assertEqual((conf["INKLYNE_REPO"], conf["INKLYNE_DIR"]), ("acme/demo", "/srv/demo"))
 

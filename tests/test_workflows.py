@@ -11,6 +11,25 @@ from tests.support import ROOT, load_script, tmp_home
 
 CONSOLE = load_script("console")
 FILE = ROOT / "operating/workflows.json"
+# The departments of this tree: the Guildery's, or an instance's cut by
+# bin/instance-new --depts (operating/instances.md § 3).
+ROSTER = {d["id"] for d in json.loads((ROOT / "departments/roster.json").read_text())["departments"]}
+
+
+def cut(w: dict, ids: set) -> dict:
+    """w named only by the departments ids, by bin/instance-new's rule: a thread
+    led by another dropped (owner and committee stay), voices, topic owners and
+    gestures of another removed, a role row of another dropped or, if it maps an
+    item, kept without its department. The Guildery's roster names every
+    department of the built-in copy: there the cut is the copy itself."""
+    return dict(w,
+                threads={p: dict(k, voices=[v for v in k["voices"] if v in ids]) for p, k in w["threads"].items()
+                         if k["lead"] in ("owner", "committee") or k["lead"] in ids},
+                roles=[r if r[1] is None or r[1] in ids else [r[0], None, r[2]] for r in w["roles"]
+                       if r[1] is None or r[1] in ids or r[2] is not None],
+                topic_owners=[v for v in w["topic_owners"] if v in ids],
+                issue_gestures={g: v for g, v in w["issue_gestures"].items() if v in ids})
+
 
 # What bin/console answered before the file (product_led, threads()'s lead,
 # scope_of), for a first message to no one and one to tech.
@@ -51,9 +70,10 @@ class Workflows(unittest.TestCase):
         return w
 
     def test_shipped_file_is_v1_and_the_built_in_copy(self):
-        # a missing file then behaves exactly like the shipped one
+        # a missing file then behaves exactly like the shipped one (in an
+        # instance with fewer departments: like the copy cut to its roster)
         w = self.shipped()
-        self.assertEqual({k: v for k, v in w.items() if k != "about"}, CONSOLE.WORKFLOWS_BUILTIN)
+        self.assertEqual({k: v for k, v in w.items() if k != "about"}, cut(CONSOLE.WORKFLOWS_BUILTIN, ROSTER))
 
     def test_every_department_named_is_in_the_roster(self):
         ids = {d["id"] for d in json.loads((ROOT / "departments/roster.json").read_text())["departments"]}
@@ -66,18 +86,31 @@ class Workflows(unittest.TestCase):
         self.assertEqual({k: v for k, v in named.items() if v not in ids}, {})
 
     def test_shipped_file_gives_todays_leads_and_scopes(self):
-        for w in (self.shipped(), CONSOLE.WORKFLOWS_BUILTIN):
+        # The built-in copy gives today's values; the shipped file too, but for
+        # the departments its roster lacks (an instance's): a thread such a
+        # department led is no thread (the governor answers), a role of its has
+        # no department, it owns no topic and no gesture.
+        builtin = CONSOLE.WORKFLOWS_BUILTIN
+        for w, ids in ((self.shipped(), ROSTER), (builtin, None)):
+            def gone(dept):
+                return ids is not None and dept is not None and dept not in ids
             self.use(w)
-            for subj, (holder, lead, to_tech) in THREADS.items():
-                with self.subTest(subject=subj):
+            for subj, want in THREADS.items():
+                p = max((p for p in builtin["threads"] if subj.startswith(p + "-")), key=len, default="")
+                if p and gone(builtin["threads"][p]["lead"]) and builtin["threads"][p]["lead"] not in ("owner", "committee"):
+                    want = ("", "governor", "tech")
+                holder, lead, to_tech = want
+                with self.subTest(subject=subj, file=ids is not None):
                     self.assertEqual(CONSOLE.thread_holder(subj), holder)
                     self.assertEqual(CONSOLE.thread_agent(subj), lead)
                     self.assertEqual(CONSOLE.thread_agent(subj, "tech"), to_tech)
             for role, (items, dept) in ROLES.items():
-                with self.subTest(role=role):
+                if not role.startswith("dept-") and gone(dept):   # dept-<id>: its own name gives the department
+                    dept = None
+                with self.subTest(role=role, file=ids is not None):
                     self.assertEqual(CONSOLE.scope_of({"role": role}), {"items": items, "dept": dept})
-            self.assertEqual(list(w["topic_owners"]), ["product", "tech"])
-            self.assertEqual(set(w["issue_gestures"].values()), {"governor", "product", "qa", "design"})
+            self.assertEqual(list(w["topic_owners"]), [v for v in ("product", "tech") if not gone(v)])
+            self.assertEqual(set(w["issue_gestures"].values()), {v for v in ("governor", "product", "qa", "design") if not gone(v)})
 
     def test_missing_or_invalid_file_falls_back_with_a_log_line(self):
         home = tmp_home(self)
@@ -104,7 +137,7 @@ class Workflows(unittest.TestCase):
                 self.assertEqual(err.count("\n"), 1)
 
     def test_another_instance_declares_its_own(self):
-        w = json.loads(FILE.read_text())
+        w = json.loads(json.dumps(CONSOLE.WORKFLOWS_BUILTIN))   # not the shipped file: an instance may have cut its grill
         w["threads"]["grill"]["lead"] = "research"
         w["threads"]["review"] = {"lead": "audit", "holds": True, "voices": ["audit"]}
         w["roles"] = [["(build|fix)-", "engineering", None], ["build-(\\d+)$", None, "issue-{0}"]]
