@@ -630,6 +630,12 @@ function ideaFab() {
 }
 document.addEventListener("keydown", e => { if (e.key === "Escape" && ideaOpen) { e.stopImmediatePropagation(); ideaOpen = false; render(); document.querySelector(".fab-btn")?.focus(); } });
 document.addEventListener("click", e => { if (ideaOpen && e.target.isConnected && !e.target.closest(".fab")) { ideaOpen = false; render(); } });
+// A view's name as the tabs show it: « Réglages › Installation », the parent alone when it has no sub-tab.
+const navLabel = route => { const {p, n} = navParent(route); return n && n.l !== p.l ? `${p.l} › ${n.l}` : p.l; };
+// The screen an idea leaves from (bin/console /api/idea `screen`), only from the floating button's pane: the view
+// and the conversation drawer open at the click. A context for AIOps' framing, never the idea's scope (Director, d29).
+const ideaScreen = () => !ideaOpen ? null
+  : {route: tab, label: navLabel(tab), drawer: thread ? {id: thread.id, title: thread.title || ""} : null};
 function wakeGov() {
   if (halt()) return alert(`La Guildery est à l'arrêt (${halt().label.toLowerCase()}) : clique d'abord sur Reprendre.`);
   send("wake", "/api/wake", {});

@@ -5,7 +5,7 @@
 // Loaded before the page script; uses its globals (S, tab, thread, gal, esc, md, linkify, dayhm,
 // ago, choice, drafts, busy, opened, send, store, render, go, cardClick, talk,
 // convsOf, curConv, answered, answeredMark, openThread, itemSessions, whoChip, renderActivity,
-// renderJournal, subNav, toggleDemoNote, demoDocs, demoBlock, relDeck, hm, pageRev, consoleStale, reloadConsole) at call time only.
+// renderJournal, subNav, navLabel, ideaScreen, toggleDemoNote, demoDocs, demoBlock, relDeck, hm, pageRev, consoleStale, reloadConsole) at call time only.
 "use strict";
 
 const IMP_STAGES = [
@@ -221,7 +221,8 @@ function impDetail(i) {
   return `<div class="detail impd"><div class="t">${esc(i.title)}</div>
     <div class="meta"><span class="chip">${esc(stage)}</span><span class="chip">${esc(IMP_SRC[i.source] || i.source)}</span>${i.kind === "ux" ? `<span class="chip vio">UI/UX</span>` : ""}${impScopeChip(i)}${i.who ? whoChip(i.who) : ""}</div>
     <div class="small muted">${esc(i.id)} · ${esc(i.why)}</div>
-    ${i.idea ? `<div class="small" style="margin-top:.6rem"><b>L'idée</b> <span class="muted">déposée ${esc(dayhm(i.dropped_at))}</span></div><div class="md small">${md(i.idea)}</div>` : ""}
+    ${i.idea ? `<div class="small" style="margin-top:.6rem"><b>L'idée</b> <span class="muted">déposée ${esc(dayhm(i.dropped_at))}${i.screen_context
+      ? ` depuis <a href="#${esc(i.screen_context)}" title="L'écran ouvert quand il l'a déposée : un contexte, pas son périmètre">${esc(navLabel(i.screen_context))}</a> (contexte, pas périmètre)` : ""}</span></div><div class="md small">${md(i.idea)}</div>` : ""}
     ${i.problem ? `<dl>${clamp("probleme", "Problème", linkify(i.problem, S.repo))}
       ${clamp("changement", "Changement", `${linkify(i.change, S.repo)} ${(i.files || []).map(f => `<code>${esc(f)}</code>`).join(" ")}`)}
       ${clamp("effet", "Effet attendu", esc(i.expected_effect))}${clamp("risque", "Risque", esc(i.risk))}</dl>`
@@ -287,7 +288,8 @@ function sendIdea() {
   const text = (drafts.idea || "").trim();
   if (!text) return alert("Écris ton idée.");
   // Its conversation is `proposal-<id>` (bin/console /api/idea): picked before the state brings it.
-  send("idea", "/api/idea", {text}, j => { delete drafts.idea; ideaOpen = false; convCur[impSubj(j.id)] = impSubj(j.id);
+  const screen = ideaScreen();   // the floating button's pane only: the board's form sends none
+  send("idea", "/api/idea", screen ? {text, screen} : {text}, j => { delete drafts.idea; ideaOpen = false; convCur[impSubj(j.id)] = impSubj(j.id);
     toast(`Idée déposée (${j.id}) · AIOps la cadre`, {label: "Ouvrir", run: () => openImp(j.id)}); });
 }
 

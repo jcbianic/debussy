@@ -670,6 +670,7 @@ def messages() -> list[dict]:
                     "review": meta.get("review", ""), "finding": meta.get("finding", ""),
                     "scope": meta.get("scope", ""), "covers": meta.get("covers", ""),
                     "proposal": meta.get("proposal", ""), "answer": meta.get("answer", ""), "idea": meta.get("idea", ""),
+                    "screen_context": meta.get("screen_context", ""), "screen_context_drawer": meta.get("screen_context_drawer", ""),
                     "release": meta.get("release", ""), "thread": meta.get("thread", "") or "dept-governor",
                     "channel": meta.get("channel", ""), "to": meta.get("to", ""), "from": meta.get("from", ""),
                     "model": meta.get("model", ""), "context": meta.get("context", ""), "effort": meta.get("effort", ""),
@@ -1206,7 +1207,8 @@ def improvements(msgs: list[dict], sess: list[dict]) -> list[dict]:
         if m["proposal"]:
             answers[m["proposal"]] = {"answer": m["answer"], "at": m["at"], "handled": m["handled"], "note": m["body"]}
         if m["idea"]:
-            ideas.setdefault(m["idea"], {"text": m["body"].split(IDEA_TAIL)[0].strip(), "at": m["at"], "thread": m["thread"]})
+            ideas.setdefault(m["idea"], {"text": m["body"].split(IDEA_TAIL)[0].strip(), "at": m["at"], "thread": m["thread"],
+                                         "screen_context": m["screen_context"], "screen_context_drawer": m["screen_context_drawer"]})
     framed = {}
     for f in (LOG / "proposals").glob("*.json"):
         try:
@@ -1270,6 +1272,9 @@ def improvements(msgs: list[dict], sess: list[dict]) -> list[dict]:
                     "source": p.get("source") or "director", "kind": p.get("kind") or "process",
                     "title": p.get("title") or re.sub(r"[*#>_`]", "", text).strip().split("\n")[0][:90] or pid,
                     "idea": text, "dropped_at": idea and idea["at"], "week": p.get("week") or since[:10],
+                    # Where the idea was dropped from (the « Idée » button): a context, not the card's scope.
+                    "screen_context": (idea or {}).get("screen_context", ""),
+                    "screen_context_drawer": (idea or {}).get("screen_context_drawer", ""),
                     "framed_at": p.get("framed_at"), "since": since,
                     "age_h": int((now - (parse_ts(since) or now)).total_seconds() // 3600),
                     **{k: p.get(k) for k in ("problem", "evidence", "change", "files", "expected_effect", "size", "risk")},
@@ -4794,15 +4799,29 @@ def act(path: str, d: dict) -> dict:
     if path == "/api/idea":
         # An idea dropped on the board: AIOps frames it in the item's own
         # conversation (questions there if it is unclear), then it waits for his Go.
+        # From the floating « Idée » button, `screen` is the view (and the
+        # conversation drawer) open at the click: a context, where the idea
+        # comes from, never its scope (Director, d29). Invalid, it is dropped,
+        # never the idea.
         text = clean(d.get("text"), 4000)
         if not text:
             raise ValueError("idée vide")
+        meta, where, s = {"to": "ops", "channel": "console"}, "", d.get("screen")
+        if isinstance(s, dict) and re.fullmatch(r"[\w./-]{1,80}", route := str(s.get("route") or "")):
+            dr = s.get("drawer") if isinstance(s.get("drawer"), dict) else {}
+            did = str(dr.get("id") or "")
+            did = did if re.fullmatch(r"[a-z]+-[\w.\-]{1,60}", did) else ""
+            meta |= {"screen_context": route, "screen_context_drawer": did}
+            where = (f"\n\nDéposée depuis l'écran « {one_line(s.get('label'), 120) or route} » (#{route})"
+                     + (f", tiroir « {one_line(dr.get('title'), 120) or did} » ({did}) ouvert" if did else "")
+                     + " : le contexte d'où elle part, pas son périmètre ; ton cadrage peut conclure qu'elle vise "
+                     "un autre écran ou toute la console.")
         with IDEA_LOCK:
             pid = next_idea_id(messages())
             body = (f"{text}{IDEA_TAIL} ({pid}). Cadre-la (charte AIOps § Frame an idea) : si elle n'est pas claire, "
                     f"pose-moi tes questions ici ; sinon écris `memory/log/proposals/{pid}.json` et dis-moi en trois "
-                    "lignes ce que tu proposes.")
-            write_inbox({"to": "ops", "thread": f"proposal-{pid}", "channel": "console", "idea": pid}, body)
+                    "lignes ce que tu proposes." + where)
+            write_inbox(meta | {"thread": f"proposal-{pid}", "idea": pid}, body)
         return {"id": pid}
 
     if path == "/api/ux":
