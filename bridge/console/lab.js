@@ -1,4 +1,4 @@
-// Labo tab: the verification runs. The run in the queue's slot (bin/verify, make
+// Répétitions tab (#lab): the verification runs. The run in the queue's slot (bin/verify, make
 // ci-fast, one slot) with one chip per check, the queue, then the last answers of
 // the three types: ci-fast through the queue, the Director's make ci (read from
 // inklyne's CI ledger), the agents' targeted runs (bin/testrun), each with who

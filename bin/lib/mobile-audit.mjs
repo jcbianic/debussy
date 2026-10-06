@@ -255,7 +255,7 @@ function usage(days) {
   }
   return evs.sort((a, b) => String(a.ts).localeCompare(String(b.ts)));
 }
-const NAV_LABELS = /^(Releases|En cours|Archives|Décisions|Démos|Usine|Chantiers|Labo|Auto-amélioration|Tableau|Activité|Journal|Analytics|Départements|Conversation)\b/;
+const NAV_LABELS = /^(Releases|En cours|Archives|Décisions|Démos|Usine|Orchestre|Chantiers|Concerts|Labo|Répétitions|Auto-amélioration|Tableau|Activité|Journal|Analytics|Départements|Pupitres|Conversation)\b/;
 function usageOf(evs, u) {
   const out = {};
   for (const dev of ["mobile", "desktop"]) {
@@ -284,15 +284,15 @@ const SCREENS = [
   { id: "archive", label: "Une archive", hash: c => `releases/archives/${aOf(c)}`, ux: { tab: "releases/archives/N" }, focus: c => `#arch-${css(aOf(c))} .arch-body`, needs: "archive" },
   { id: "decisions", label: "Décisions", hash: () => "decisions", ux: { tab: "decisions" }, focus: "main .dec" },
   { id: "demos", label: "Démos", hash: () => "demos", ux: { tab: "demos" } },
-  { id: "factory", label: "Usine › Chantiers", hash: () => "factory", ux: { tab: "factory" } },
-  { id: "lab", label: "Usine › Labo", hash: () => "lab", ux: { tab: "lab" } },
+  { id: "factory", label: "Releases › Orchestre", hash: () => "factory", ux: { tab: "factory" } },
+  { id: "lab", label: "Releases › Répétitions", hash: () => "lab", ux: { tab: "lab" } },
   { id: "board", label: "Auto-amélioration › Tableau", hash: () => "self/board", ux: { tab: "self/board" }, focus: ".kanban .card" },
   { id: "drawer", label: "Tableau › tiroir d'une carte", hash: () => "self/board", ux: { open: "self/board" }, focus: ".drawer .db", scope: ".drawer",
     action: async p => { await p.locator(".kanban .card.clickable .t:visible").first().click(); await p.waitForSelector(".drawer"); } },
   { id: "activity", label: "Auto-amélioration › Activité", hash: () => "self/activity", ux: { tab: "self/activity" } },
   { id: "journal", label: "Auto-amélioration › Journal", hash: () => "self/journal", ux: { tab: "self/journal" } },
   { id: "usage", label: "Auto-amélioration › Analytics", hash: () => "self/usage", ux: { tab: "self/usage" } },
-  { id: "departments", label: "Départements", hash: () => "departments", ux: { tab: "departments" }, focus: ".depts .dept" },
+  { id: "departments", label: "Pupitres", hash: () => "departments", ux: { tab: "departments" }, focus: ".depts .dept" },
   { id: "dept", label: "Une page département (tech)", hash: () => "dept/tech", ux: { tab: "dept/tech" }, focus: ".deptpage" },
   { id: "topic-grill", label: "Grill thématique", hash: c => c.topic, ux: { tab: c => c.topic.replace(/\d[\d.]*/g, "N") }, needs: "topic" },
   { id: "committees", label: "Comités", hash: () => "committees", ux: { tab: "committees" } },

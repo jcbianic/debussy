@@ -5,14 +5,14 @@
 // at call time only.
 "use strict";
 
-const WHO = {director: ["Directeur", "warn"], governor: ["maestro", "acc"], builder: ["builder", ""], reviewer: ["relecteur", ""],
+const WHO = {director: ["Directeur", "warn"], governor: ["maestro", "acc"], builder: ["musicien", ""], reviewer: ["critique", ""],
   ci: ["CI", "bad"], budget: ["budget", "bad"], external: ["extérieur", ""], guildery: ["en cours", "ok"], ops: ["AIOps", "vio"]};
 // The Guildery working on itself (Auto-amélioration): applying an improvement,
 // AIOps framing one in its card, the nightly review and the weekly retro.
 const selfWork = h => /^(improve|compact)-/.test(h.role || "") || ((h.scope || {}).items || []).some(k => k.startsWith("proposal-"));
 // A chantier of an auto lot (bin/build --release auto/<date>, norms/L5-quality.md § « Branches auto/<date> »).
 const autoWork = h => /^auto\//.test(String((h.scope || {}).release || ""));
-const AUTO_CHIP = `<span class="chip vio" title="chantier auto : AUTO_PATHS (les tests) et le périmètre de son objectif (Réglages › Routines), sur une branche auto/&lt;date&gt; que tu merges dans main au reset">auto</span>`;
+const AUTO_CHIP = `<span class="chip vio" title="concert auto : AUTO_PATHS (les tests) et le périmètre de son objectif (Réglages › Routines), sur une branche auto/&lt;date&gt; que tu merges dans main au reset">auto</span>`;
 const TICK = {paused: ["En pause", "bad"], "hard-stop": ["Quota de la semaine atteint", "bad"], hold: ["Fenêtre de 5 h pleine", "bad"],
   idle: ["Rien à faire pour le maestro", ""], busy: ["Maestro déjà au travail", "run"], wake: ["Maestro réveillé", "ok"]};
 const transcripts = {}, trAt = {}, told = {};   // told: record id → what became of the Director's last message
@@ -32,9 +32,9 @@ function prBlock(pr, lot = false) {
   if (v && !v.handled) return {who: "governor", why: `ton verdict « ${v.verdict} » attend le maestro`};
   if (pr.mergeable === "CONFLICTING") return {who: "governor", why: "conflits avec la branche release : rebase à lancer"};
   if (pr.ci === "failing") return {who: "governor", why: "CI rouge : " + (pr.ci_failing || []).join(", ")};
-  if (pr.draft) return {who: "governor", why: "brouillon, aucun builder en cours"};
+  if (pr.draft) return {who: "governor", why: "brouillon, aucun musicien au travail"};
   if (stage === "review") return {who: "governor", why: why + " : revue à lancer"};
-  if (stage === "fixes") return {who: "governor", why: why + ", aucun builder en cours"};
+  if (stage === "fixes") return {who: "governor", why: why + ", aucun musicien au travail"};
   if (lot) return {who: "governor", why: why + " : bin/auto-merge la fusionne si chaque règle tient"};
   return {who: "director", why: why + " : à toi de merger ou de commenter"};
 }
@@ -94,7 +94,7 @@ function waitList() {
         : st === "queued" ? {...row, why: "lançable : le prochain drive la lance", who: "governor"}
         : b ? {...row, why: "bloquée : " + b.why, who: "guildery", at: b.at}
         : st === "framing" ? {...row, why: "à cadrer (ta demande à Product, QA ou Design)", who: "guildery"}
-        : {...row, why: "en construction, sans PR encore", who: "guildery"});
+        : {...row, why: "sur scène, sans PR encore", who: "guildery"});
     }));
     const g = free.filter(([, s]) => s === "grilling").length;
     if (g) out.push({kind: "grill", item: rel.version, href: `#releases/${rel.version}/grill`, who: "director",
@@ -115,7 +115,7 @@ function waitList() {
 function waitPanel(list) {
   const f = S.factory || {}, k = f.tick || {}, mail = (f.queues || {}).governor || [];
   const n = list.filter(x => x.stage === "queued").length, free = k.cap == null ? "?" : Math.max(0, k.cap - k.workers), s = x => x > 1 ? "s" : "";
-  return `<p class="small muted" style="margin-top:0">${n} lançable${s(n)} · ${free} chantier${s(free)} libre${s(free)} · prochain drive ${dayhm(k.next_drive) || "au prochain battement"}
+  return `<p class="small muted" style="margin-top:0">${n} lançable${s(n)} · ${free} concert${s(free)} libre${s(free)} · prochain drive ${dayhm(k.next_drive) || "au prochain battement"}
       · boîte du maestro : ${mail.length} mail${s(mail.length)}${mail.length ? `, le plus ancien ${hm(mail[0].at)}` : ""}</p>
     <table class="list">${list.map(x => `<tr><td style="white-space:nowrap">${x.url ? `<a href="${esc(x.url)}" target="_blank">${esc(x.item)}</a>`
       : x.href ? `<a href="${esc(x.href)}">${esc(x.item)}</a>` : `<b>${esc(x.item)}</b>`}</td>
@@ -131,7 +131,7 @@ function tickPanel() {
   const rows = [
     ["Décision", `<span class="chip ${cls}">${esc(label)}</span> <span class="small muted">${esc(k.reason)} · ${ago(k.at)}</span>`],
     ["Drive", esc(k.drive || "—")],
-    ["Chantiers", `${k.workers}/${k.cap}` + (k.workers >= k.cap ? ` <span class="chip warn">plafond</span>` : "")],
+    ["Concerts", `${k.workers}/${k.cap}` + (k.workers >= k.cap ? ` <span class="chip warn">plafond</span>` : "")],
     ["Rythme", esc(k.pace || "—")],
     ["Budget", BUDGET_KEYS.map(lk => { const lv = b[lk] || {}, sv = S.budget && S.budget[lk];
       return `${BLV[lk]} : ` + (lv.mode && lv.mode !== "normal" ? `${esc(budgetTitle(lk, lv.mode))} jusqu'à ${dayhm(lv.until)}`
@@ -311,7 +311,7 @@ function verifyQueue(v) {
   const t = s => s == null ? "-" : s >= 60 ? `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s` : `${s} s`;
   const c = v.current;
   return `<h3 class="small">Vérification (make ci-fast, un seul créneau) : ${v.depth}
-      <span class="muted">· attente moyenne avant un lancement ${t(v.avg_wait_s)} · checks et erreurs : <a href="#lab">le Labo</a></span></h3>
+      <span class="muted">· attente moyenne avant un lancement ${t(v.avg_wait_s)} · checks et erreurs : <a href="#lab">les Répétitions</a></span></h3>
     <table class="list">${c ? `<tr><td class="small"><b>PR #${esc(c.pr)}</b> ${esc(c.sha.slice(0, 8))}</td><td class="small">en cours depuis ${t(c.running_s)}</td></tr>` : ""}
       ${(v.queued || []).map(r => `<tr><td class="small">PR #${esc(r.pr)} ${esc(r.sha.slice(0, 8))}</td><td class="small">attend depuis ${t(r.waiting_s)}</td></tr>`).join("")}</table>`;
 }
@@ -327,7 +327,7 @@ function queuePanel() {
       <table class="list">${b.items.map(m => `<tr><td class="small muted">${hm(m.at)}</td><td class="small">${esc(m.text)}</td></tr>`).join("")}</table>`).join("");
 }
 
-// Réglages des chantiers, shown in Réglages › Chantiers (bin/console /api/workers → operating/workers.json,
+// Réglages des concerts, shown in Réglages › Concerts (bin/console /api/workers → operating/workers.json,
 // read by guildery.conf): the drive's cap and period, and the builders' model, effort, budget alert and
 // safety stop, for the next chantiers. Whether auto chantiers start (`auto`, off|idle|on) is set from
 // Réglages › Routines (proposal 2026-10-06-d11, autoModeSend); /api/workers takes every field each time,
@@ -346,21 +346,21 @@ function workersPanel() {
   const sel = (k, opts) => `<select data-draft="wk-${k}">${opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("")}</select>`;
   const burn = String(S.max_workers) !== String(w.max_workers);
   const every = Number(S.drive_every_min), driveForced = String(S.drive_every_min) !== String(w.drive_every_min);
-  return `<section class="panel budget"><h2 class="sec">Réglages des chantiers</h2>
+  return `<section class="panel budget"><h2 class="sec">Réglages des concerts</h2>
     <div class="row">
-      <label>Chantiers en parallèle<input type="number" min="1" max="24" step="1" data-draft="wk-max_workers" style="width:6rem"></label>
+      <label>Concerts en parallèle<input type="number" min="1" max="24" step="1" data-draft="wk-max_workers" style="width:6rem"></label>
       <label>Drive toutes les<input type="number" min="1" max="120" step="1" data-draft="wk-drive_every_min" style="width:5rem"> min</label>
-      <label>Modèle des builders${sel("model", Object.entries(S.models || {}))}</label>
+      <label>Modèle des musiciens${sel("model", Object.entries(S.models || {}))}</label>
       <label>Effort${sel("effort", (S.efforts || []).map(e => [e, e]))}</label>
       <label>Alerte budget ($)<input type="number" min="0" step="any" data-draft="wk-alert_usd" style="width:6rem"></label>
       <label>Arrêt de sécurité ($)<input type="number" min="0" step="any" data-draft="wk-hard_usd" placeholder="jamais" style="width:7rem"></label>
       <button class="primary" ${busy.workers ? "disabled" : ""} onclick="sendWorkers()">Appliquer</button>
     </div>
     <p class="small muted" style="margin:.25rem 0 0">Au-delà, le drive attend que la machine suive (file de vérif ≤ 4, charge ≤ 3/cœur).</p>
-    <p class="small muted" style="margin:.25rem 0 0">Chantiers auto : <b>${esc(autoModeLabel(w.auto))}</b> — <a href="#settings/routines">Réglages › Routines</a>.</p>
-    <p class="small muted" style="margin-bottom:0">S'applique aux prochains chantiers. Un builder planifie puis exécute avec ce modèle ;
+    <p class="small muted" style="margin:.25rem 0 0">Concerts auto : <b>${esc(autoModeLabel(w.auto))}</b> — <a href="#settings/routines">Réglages › Routines</a>.</p>
+    <p class="small muted" style="margin-bottom:0">S'applique aux prochains concerts. Un musicien planifie puis exécute avec ce modèle ;
       au-delà de l'alerte il continue et le maestro est prévenu, l'arrêt de sécurité le coupe (vide : jamais).
-      ${burn ? `Une consigne « Tout consommer » fixe ${esc(S.max_workers)} chantiers jusqu'à son échéance.` : ""}
+      ${burn ? `Une consigne « Tout consommer » fixe ${esc(S.max_workers)} concerts jusqu'à son échéance.` : ""}
       ${!driveForced ? "" : every >= 100000 ? "Une semaine « Économe » coupe le drive jusqu'à son échéance."
         : `Une consigne « Tout consommer » réveille le maestro toutes les ${esc(every)} min jusqu'à son échéance.`}
       ${w.at ? `Réglé ${dayhm(w.at)}.` : "Réglages par défaut (guildery.conf)."}</p>
@@ -391,16 +391,16 @@ function renderFactory() {
   if (["hold", "hard-stop"].includes(k.decision)) why.push(["bad", k.reason]);
   if (k.workers < k.cap && /no drive wake/.test(k.drive || "")) why.push(["", k.drive.replace("no drive wake: ", "Pas de drive : ")]);
   const queued = waitIssues.filter(x => x.stage === "queued" && !x.skipped).length, free = k.cap - k.workers;
-  if (queued && free > 0) why.push(["warn", `${queued} issue${queued > 1 ? "s" : ""} en file et ${free} chantier${free > 1 ? "s" : ""} libre${free > 1 ? "s" : ""} : le prochain drive doit ${queued > 1 ? "les" : "la"} lancer.`]);
+  if (queued && free > 0) why.push(["warn", `${queued} issue${queued > 1 ? "s" : ""} en coulisses et ${free} concert${free > 1 ? "s" : ""} libre${free > 1 ? "s" : ""} : le prochain drive doit ${queued > 1 ? "les" : "la"} lancer.`]);
   if (n("governor")) why.push(["acc", `${n("governor")} élément${n("governor") > 1 ? "s" : ""} attendent le maestro (rebase, revue, corrections, ton retour).`]);
   if (nDir) why.push(["warn", `${nDir} élément${nDir > 1 ? "s" : ""} attendent ta décision.`]);
   if (nb(i => i.who === "director")) why.push(["warn", `${nb(i => i.who === "director")} amélioration${nb(i => i.who === "director") > 1 ? "s" : ""} de la Guildery attendent ton Go ou ton commit (Auto-amélioration).`]);
-  return subNav("releases") + `<p class="small muted" style="margin:0 0 12px">Réglages des chantiers : <a href="#settings/factory">Réglages › Chantiers</a></p>
+  return subNav("releases") + `<p class="small muted" style="margin:0 0 12px">Réglages des concerts : <a href="#settings/factory">Réglages › Concerts</a></p>
     <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Pourquoi ça n'avance pas</h2>
       ${why.length ? `<ul>${why.map(([c, s]) => `<li><span class="chip ${c}">●</span> ${esc(s)}</li>`).join("")}</ul>` : `<div class="empty">Rien ne bloque.</div>`}</section>
     <div class="grid2"><div>
-      <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Chantiers (${workers.length}/${esc(S.max_workers)})</h2>
-        ${workers.map(sessionCard).join("") || `<div class="empty">Aucun chantier en cours.</div>`}</section>
+      <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Concerts (${workers.length}/${esc(S.max_workers)})</h2>
+        ${workers.map(sessionCard).join("") || `<div class="empty">Aucun concert en cours.</div>`}</section>
       <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Auto-amélioration (${selfs.length})</h2>
         <div class="small muted" style="margin-bottom:.5rem">La Guildery sur elle-même : ${nb(i => i.stage === "dropped")} idée(s) à cadrer par AIOps ·
           ${nb(i => i.who === "director")} pour toi · ${nb(i => i.stage === "building")} en cours · <a href="#self/board">le tableau</a></div>
@@ -409,7 +409,7 @@ function renderFactory() {
         ${others.map(sessionCard).join("") || `<div class="empty">Aucune.</div>`}</section>
       <section class="panel" style="padding:1rem"><h2 class="sec">Files d'attente</h2>${queuePanel()}</section>
     </div><div>
-      <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Liste d'attente des chantiers</h2>${waitPanel(wait)}</section>
+      <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Liste d'attente des concerts</h2>${waitPanel(wait)}</section>
       <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Dernier battement</h2>${tickPanel()}</section>
       <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Bloqué, et par qui</h2>
         ${blocks.filter(([, b]) => b.length).map(([r, b]) => `<h3 class="small">${esc(relLabel(r))}${isLot(r) ? ` <span class="chip vio">auto</span>` : ""}</h3><table class="list">${b.map(x =>

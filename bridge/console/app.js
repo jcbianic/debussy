@@ -12,7 +12,7 @@ const NAV = [
       return `${S.releases.length - n} en cours` + (n ? ` · ${n} lot${n > 1 ? "s" : ""} auto` : ""); },
       n: c => c.releases, nt: n => `${n} PR prête${n > 1 ? "s" : ""} pour toi`},
     {k: "factory", l: "Orchestre", hint: () => `${workers()}/${S.max_workers ?? "?"} en cours`},
-    {k: "lab", l: "Labo", hint: () => { const v = ((S.factory || {}).queues || {}).verify || {}, q = (v.queued || []).length;
+    {k: "lab", l: "Répétitions", hint: () => { const v = ((S.factory || {}).queues || {}).verify || {}, q = (v.queued || []).length;
       return (v.current ? "un run en cours" : "aucun run") + (q ? ` · ${q} en file` : ""); }},
     {k: "releases/archives", l: "Archives", hint: () => { const A = S.archives || [], run = A.filter(a => postmortemRun(a.version) || a.requested != null).length;
       return run ? `${A.length} · ${run} post-mortem en cours` : `${A.length} mergée${A.length > 1 ? "s" : ""} dans main`; }},
@@ -27,14 +27,14 @@ const NAV = [
     {k: "self/journal", l: "Journal", hint: () => { const d = (S.docs || []).find(d => d.kind === "daily"); return d ? `revue du ${d.name}` : "revues, rétros, comités"; }},
     {k: "self/usage", l: "Analytics", hint: () => uxOn() ? "suivi actif ici" : "suivi coupé ici"}]},
   // Compact: one line of names, scrolled; also: #dept/<id> of a department the roster no longer has.
-  {k: "departments", l: "Départements", icon: "departments", compact: true, also: "dept/", kids: () => [{k: "departments", l: "Vue d'ensemble"}, {k: "departments/work", l: "Travaux"}, {k: "interactions", l: "Interactions"},
+  {k: "departments", l: "Pupitres", icon: "departments", compact: true, also: "dept/", kids: () => [{k: "departments", l: "Vue d'ensemble"}, {k: "departments/work", l: "Travaux"}, {k: "interactions", l: "Interactions"},
     ...(S.roster || []).map(d => ({k: "dept/" + d.id, l: d.name})), {k: "committees", l: "Comités"}]},
   {k: "chat", l: "Conversation", icon: "chat", n: c => c.chat, nt: n => `${n} message${n > 1 ? "s" : ""} du maestro non lu${n > 1 ? "s" : ""}`},
   // Every setting of the console (renderSettings); the views that had them keep a shortcut.
   {k: "settings", l: "Réglages", icon: "settings", kids: [
     {k: "settings", l: "Marche", hint: () => [halt() ? halt().label.toLowerCase() : "en marche", S.build_off.on && "orchestre arrêté", S.discord_off.on && "Discord coupé"].filter(Boolean).join(" · ")},
     {k: "settings/budget", l: "Budget", hint: () => BUDGET_KEYS.some(budgetLevel) ? "consigne en cours" : "normal"},
-    {k: "settings/factory", l: "Chantiers", hint: () => `${(S.workers_cfg || {}).max_workers ?? S.max_workers ?? "?"} en parallèle`},
+    {k: "settings/factory", l: "Concerts", hint: () => `${(S.workers_cfg || {}).max_workers ?? S.max_workers ?? "?"} en parallèle`},
     {k: "settings/routines", l: "Routines", hint: () => { const n = (S.routines || []).filter(o => o.enabled).length; return `${n} active${n > 1 ? "s" : ""}`; }},
     {k: "settings/models", l: "Modèles", hint: () => "par département"},
     {k: "settings/remote", l: "Accès distant", hint: () => !S.remote ? "" : S.remote.on ? "ouvert" : "fermé"},
@@ -82,13 +82,13 @@ function navRoute(k) {
 }
 // The Construction tab's eight stages, in the board's four columns (Director 2026-10-05, after his d48 flow): a
 // scoped card waits on his framing or on the grill, then on a free chantier, the Guildery builds and reviews it, proves
-// it (its demo), it waits on his verdict, then on the merge. prStage() names a PR's « En construction » sub-stage (PR_SUB), shown as a chip.
+// it (its demo), it waits on his verdict, then on the merge. prStage() names a PR's « Sur scène » sub-stage (PR_SUB), shown as a chip.
 const STAGES = [
   ["framing","Scopé – à cadrer","Une demande de toi à Product, QA ou Design (Recadrer, Capture, Maquette) que son tour n'a pas encore prise"],
   ["grilling","Scopé – à griller","Le grill de la release n'est ni passé ni levé (bin/build la refuse), ou la carte est au grill"],
   ["blocked","Bloquée","Grill passé, mais le maestro ne la lance pas (status:blocked) : elle attend une autre PR ou issue, une preuve, une décision"],
-  ["queued","File de construction","Grill passé ou levé, ni PR ni chantier build-<n> : attend un chantier libre"],
-  ["building","En construction","Builder en cours ou brouillon, revue Guildery à faire, corrections"],
+  ["queued","En coulisses","Grill passé ou levé, ni PR ni concert build-<n> : attend un concert libre"],
+  ["building","Sur scène","Musicien au travail ou brouillon, revue Guildery à faire, corrections"],
   ["proving","Preuve","Revue OK : sa démo se fait ou reste à faire, pas encore pour toi"],
   ["ready","Pour toi","Revue OK, sans verdict de toi"],
   ["mergeq","File de merge","Approuvée par toi : attend ci-fast vert puis le merge"],
@@ -186,7 +186,7 @@ function prStage(pr) {
   if (pr.state === "MERGED") return ["merged", "intégrée " + dayhm(pr.merged)];
   const runs = sessionsFor(prKeys(pr), pr);
   const b = runs.find(s => s.role.startsWith("build") || s.role.startsWith("fix"));
-  if (b) return ["building", `builder en cours depuis ${dur(b.started_at)}`];
+  if (b) return ["building", `musicien au travail depuis ${dur(b.started_at)}`];
   const r = runs.find(s => s.role.startsWith("review"));
   if (r) return ["review", `revue en cours depuis ${dur(r.started_at)}`];
   if (pr.draft) return ["building", "brouillon"];
@@ -230,7 +230,7 @@ function lastSeenChat() {
   catch { return new Date().toISOString(); }
 }
 function markChatSeen() { try { localStorage.setItem("chatSeen", new Date().toISOString()); } catch {} }
-// « Vu » per conversation (dept-<id>*, the « N pour toi » of Départements): its `last` when it was last shown;
+// « Vu » per conversation (dept-<id>*, the « N pour toi » of Pupitres): its `last` when it was last shown;
 // "*" holds the first visit, the mark of those never shown (as chatSeen). One browser's memory.
 function convSeen() {
   try { const m = JSON.parse(localStorage.getItem("convSeen") || "{}"); if (!m["*"]) { m["*"] = new Date().toISOString(); localStorage.setItem("convSeen", JSON.stringify(m)); } return m; }
@@ -247,7 +247,7 @@ function markConvSeen(id) {
 
 // One row: brand · tabs · a status summary that opens « État » (governor,
 // workers, cost, connection, quota, machine, budget) · the kill switch as a
-// power switch (« Chantiers »'s is in « État » and Réglages › Marche). Narrower screens put the tabs on a second row;
+// power switch (« Concerts »'s is in « État » and Réglages › Marche). Narrower screens put the tabs on a second row;
 // on a phone the brand's menu stands for them and the switch is in « État »
 // only (one row, all of it sticky; a paused head and « Orchestre arrêté » say what is off).
 let stateOpen = false;
@@ -326,13 +326,14 @@ function renderBar() {
       <button class="summary" aria-expanded="${stateOpen}" onclick="stateOpen=!stateOpen;render()" title="État, quota, machine et consigne de budget${hb.length ? " · machine : " + esc(hb.map(m => m.short).join(", ")) : ""}${S.remote && S.remote.on ? " · accès distant ouvert" : ""}${S.build_off.on ? " · orchestre à l'arrêt" : ""}">
         <span class="head ${head.cls}">${head.icon}<span class="hide-m">${head.long}</span><span class="show-m">${head.short}</span></span>
         <span class="sep"></span>
-        <span class="rings">${ring("semaine", w.utilization, wTitle, {mark: allowed, sub: left(w.resets_at)})}${ring("5 h", f.utilization, fTitle, {sub: left(f.resets_at)})}${ring("chantiers", S.max_workers ? workers() / S.max_workers * 100 : null, "chantiers en cours / plafond", {text: `${workers()}/${S.max_workers ?? "?"}`, cls: "occ"})}${machineRing()}</span>
+        <span class="rings">${ring("semaine", w.utilization, wTitle, {mark: allowed, sub: left(w.resets_at)})}${ring("5 h", f.utilization, fTitle, {sub: left(f.resets_at)})}${ring("concerts", S.max_workers ? workers() / S.max_workers * 100 : null, "concerts en cours / plafond", {text: `${workers()}/${S.max_workers ?? "?"}`, cls: "occ"})}${machineRing()}</span>
         ${BUDGET_KEYS.map(k => { const l = budgetLevel(k); return l ? `<span class="bmode" title="${BLV[k]} : ${esc(budgetTitle(k, l.mode))} jusqu'à ${dayhm(l.until_local)}">${l.mode === "burn" ? "🔥" : "🌙"}${k === "five_hour" ? "<small>5h</small>" : ""}</span>` : ""; }).join("")}
         ${S.remote && S.remote.on ? `<span class="bremote" title="Accès distant ouvert depuis ${dayhm(S.remote.since)}${left(S.remote.until) ? `, fermé dans ${left(S.remote.until)} sans usage` : ""} : Réglages › Accès distant">VPN ouvert</span>` : ""}
-        ${S.build_off.on ? `<span class="bstop" title="Orchestre à l'arrêt : aucun chantier ne démarre, les conversations continuent${S.build_off.text ? ` (${esc(S.build_off.text)})` : ""} : État › Chantiers">Orchestre arrêté</span>` : ""}
+        ${S.build_off.on ? `<span class="bstop" title="Orchestre à l'arrêt : aucun concert ne démarre, les conversations continuent${S.build_off.text ? ` (${esc(S.build_off.text)})` : ""} : État › Concerts">Orchestre arrêté</span>` : ""}
         ${ico("chev", "chev")}</button>
       <button class="power" role="switch" aria-checked="${!paused}" onclick="togglePause()"
         title="${paused ? `${h.label} : clique pour reprendre` : "En marche : clique pour mettre en pause (rien de nouveau ne démarre)"}"><span class="sw"></span>${paused ? h.label : "En marche"}</button>
+
     </span>`);
   const tabs = document.getElementById("tabs");
   morph(tabs, NAV.map(p => {
@@ -508,8 +509,8 @@ function machineCharts() {
     const [warn, bad] = (hhist.limits || {})[lim] || [], cores = Math.max(0, ...has.map(s => s.cores || 0));
     const ymax = k === "load" ? Math.max(cores, ...has.map(s => s.load)) * 1.1 : 100;
     const refs = k === "load" ? [[cores || null, "lim", `${cores} cœurs`]] : [[warn, "warnl", `${num(warn)}${unit}`], [bad, "cap", `${num(bad)}${unit}`]];
-    const tip = s => `${when(s.t)} · ${s[k] == null ? "?" : num(s[k]) + unit} · ${s.workers ?? "?"} chantier${s.workers > 1 ? "s" : ""}`;
-    return `<div class="qhl">${esc(title)} <span>— ${num(has[has.length - 1][k])}${unit} au dernier relevé${warn != null || bad != null ? ` · <i class="k-cap">┄ seuils</i>` : ""} · ▮ chantiers (0 à ${wmax})</span></div>
+    const tip = s => `${when(s.t)} · ${s[k] == null ? "?" : num(s[k]) + unit} · ${s.workers ?? "?"} concert${s.workers > 1 ? "s" : ""}`;
+    return `<div class="qhl">${esc(title)} <span>— ${num(has[has.length - 1][k])}${unit} au dernier relevé${warn != null || bad != null ? ` · <i class="k-cap">┄ seuils</i>` : ""} · ▮ concerts (0 à ${wmax})</span></div>
       ${hourChart(pts, s => s[k], ymax, refs, x0, x1, wmax, tip)}`;
   }).join("") + `<div class="sp-note">Un relevé par heure (bin/observe, au battement) ; un trou : pas de relevé cette heure-là (Guildery en pause, machine éteinte). Seuils : HOST_LIMITS, bin/lib/host.py.</div>`;
 }
@@ -550,10 +551,10 @@ function statePanel() {
       title="${paused ? `${h.label} : clique pour reprendre` : "En marche : clique pour mettre en pause (rien de nouveau ne démarre)"}"><span class="sw"></span></button></b></div>
     <div class="sp-row"><span>Maestro</span><b class="${g.cls}">${g.pulse ? `<span class="dot live"></span>` : ""}${g.long}
       ${g.wake ? `<button class="small" title="Réveiller le maestro maintenant : il fait un tour de drive" onclick="wakeGov()">${ico("alarm")} Réveiller</button>` : ""}</b></div>
-    <div class="sp-row"><span>Chantiers</span><b>${workers()}/${esc(S.max_workers)}
-      <button class="small" title="chantiers en cours ; leur nombre, le modèle, l'effort et le budget des builders : Réglages › Chantiers" onclick="stateOpen=false;go('settings/factory')">régler</button>
-      <button class="power build" role="switch" aria-checked="${!S.build_off.on}" aria-label="Chantiers en marche" onclick="toggleBuild()"
-        title="${S.build_off.on ? "Orchestre à l'arrêt : clique pour relancer les chantiers" : "Chantiers en marche : clique pour arrêter l'orchestre (aucun chantier ne démarre, les conversations continuent)"}"><span class="sw"></span></button></b></div>
+    <div class="sp-row"><span>Concerts</span><b>${workers()}/${esc(S.max_workers)}
+      <button class="small" title="concerts en cours ; leur nombre, le modèle, l'effort et le budget des musiciens : Réglages › Concerts" onclick="stateOpen=false;go('settings/factory')">régler</button>
+      <button class="power build" role="switch" aria-checked="${!S.build_off.on}" aria-label="Concerts en marche" onclick="toggleBuild()"
+        title="${S.build_off.on ? "Orchestre à l'arrêt : clique pour relancer les concerts" : "Concerts en marche : clique pour arrêter l'orchestre (aucun concert ne démarre, les conversations continuent)"}"><span class="sw"></span></button></b></div>
     <div class="sp-row"><span>Coût aujourd'hui</span><b>${usd(S.cost_today)}</b></div>
     <div class="sp-row"><span>Connexion</span><b class="${live ? "" : "stale"}">${live ? "en direct" : "hors ligne"} · ${hm(S.now)}</b></div>
     <div class="sp-h">Quota</div>
@@ -657,7 +658,7 @@ function togglePause() {
 // the conversations go on, so AIOps and AIR can repair the factory.
 function toggleBuild() {
   const off = !S.build_off.on;
-  if (off && !confirm("Arrêter l'orchestre ? Aucun chantier ne démarre (les sessions en cours finissent) ; les conversations continuent.")) return;
+  if (off && !confirm("Arrêter l'orchestre ? Aucun concert ne démarre (les sessions en cours finissent) ; les conversations continuent.")) return;
   send("build", "/api/build", {off});
 }
 // Discord off: the replies stay in the console (bin/notify, bin/tick). Writing
@@ -843,7 +844,7 @@ function liveRuns(keys, pr) {
 const issueWhy = i => i.why ? `<div class="why">${esc(i.why)}${i.at ? ` · ${esc(ago(i.at))}` : ""}${i.reply ? `<q>${esc(i.reply)}</q>` : ""}</div>` : "";
 // A card folded to one line (proposal 2026-10-05-u2): #n, the title cut, its sub-stage (the why in its tooltip) with a
 // live dot while a session runs on it, his chip when it waits on him, red CI; a click opens its drawer, which has the rest.
-const FOLD_STAGE = {framing: "à cadrer", todo: "à construire", grilling: "au grill", blocked: "bloquée", queued: "en file", building: "builder", review: "revue",
+const FOLD_STAGE = {framing: "à cadrer", todo: "à construire", grilling: "au grill", blocked: "bloquée", queued: "en coulisses", building: "sur scène", review: "revue",
   fixes: "corrections", back: "tes retours", proving: "preuve", ready: "revue ok", mergeq: "approuvée", merged: "intégrée"};
 const FOLD_TONE = {review: "vio", fixes: "warn", back: "warn", proving: "vio", mergeq: "ok"};
 const foldLine = (n, url, title, k, why, live, end) => `<a href="${esc(url)}" target="_blank">#${n}</a><span class="ft" title="${esc(title)}">${esc(title)}</span>
@@ -968,7 +969,7 @@ function waitWhy(nums) {
     const re = new RegExp(`#${n}(?!\\d)`), l = (v.left || []).find(x => re.test(x.item || ""));
     if (l) return `${esc(l.why)} ${l.waiting_on ? whoChip(l.waiting_on) : ""} · verdict de ${esc(dayhm(v.at))}`;
   }
-  return k.cap && k.workers >= k.cap ? `en attente d'une place : ${k.workers}/${k.cap} chantiers` : "brouillon, aucune session";
+  return k.cap && k.workers >= k.cap ? `en attente d'une place : ${k.workers}/${k.cap} concerts` : "brouillon, aucune session";
 }
 function prCard(pr, rel, fold) {
   const [st, why] = prStage(pr);
@@ -1141,7 +1142,7 @@ function renderReleases(arg) {
     const shipped = rel.prs.length && !rel.prs.some(p => p.state === "OPEN") && (lot || !todo.length);
     const stackChip = lot ? "" : stack ? `<span class="chip ${stack.status === "up" ? "ok" : stack.status === "building" ? "warn" : "bad"}" title="${esc(stack.detail)}"><span class="dot ${stack.status === "building" ? "live" : ""}"></span>stack ${esc(stack.status)} · ${dayhm(stack.at)}</span>
       ${S.portal && (stack.status === "up" || stack.deployed) ? `<a href="${esc(S.portal)}" target="_blank">tester →</a>` : ""}` : `<span class="chip">pas de stack</span>`;
-    const current = !lot && rel.branch === S.release_branch ? `<span class="chip vio" title="RELEASE_BRANCH de guildery.conf : la base par défaut de bin/build">en construction par défaut</span>` : "";
+    const current = !lot && rel.branch === S.release_branch ? `<span class="chip vio" title="RELEASE_BRANCH de guildery.conf : la base par défaut de bin/build">sur scène par défaut</span>` : "";
     const lotChips = lot ? `<span class="chip vio" title="travail auto (sous AUTO_PATHS, les tests, et le périmètre que tu fixes sur chaque objectif, hors chemins protégés) lancé pour ne pas perdre le quota de la semaine : norms/L5-quality.md § « Branches auto/&lt;date&gt; »">auto</span>
       ${lotClosedChip(rel)}<span class="small muted">${rel.closed ? "livrée dans main une fois ses PR ouvertes finies" : `livrée dans main au reset du ${esc(frDay(rel.date))}`}</span>` : "";
     const ship = rel.to_main ? `<a class="chip acc" href="${esc(rel.to_main.url)}" target="_blank">PR vers main #${rel.to_main.number}</a>`
@@ -1167,7 +1168,7 @@ function renderReleases(arg) {
           <span class="rel-acts">${relDemos(rel)}${ship}${talk("release-" + rel.version, "governor", "Release " + rel.version)}</span>
         </div>
         <div class="rel-sub">
-          <span class="progress" title="${cols.merged.length} intégrées · ${cols.mergeq.length} en file de merge · ${cols.ready.length} pour toi · ${cols.proving.length} en preuve · ${cols.building.length} en construction">
+          <span class="progress" title="${cols.merged.length} intégrées · ${cols.mergeq.length} en file de merge · ${cols.ready.length} pour toi · ${cols.proving.length} en preuve · ${cols.building.length} sur scène">
             ${seg("merged", "--ok")}${seg("mergeq", "--accent")}${seg("ready", "--violet")}${seg("proving", "--gray")}${seg("building", "--gray")}</span>
           <span><b class="num">${cols.merged.length}/${rel.prs.length}</b> PRs intégrées${lot ? lotLine(rel) : issueLine(rel)}</span>
           ${relFacts(rel, stackChip)}
@@ -1385,7 +1386,7 @@ const relLabel = rel => isLot(rel) ? rel.version.replace(/^auto-/, "auto ") : re
 // What a lot waits on him for: his merge once every check is green, the review's standing blockers.
 const lotForYou = rel => (rel.ship && rel.ship.ready ? 1 : 0) + reviewBlockers(rel);
 // A closed lot (runtime/auto-lots, proposal 2026-10-06-d14): at AUTO_LOT_MAX_PRS merged PRs (bin/tick) or by him (closeLot).
-const lotClosedChip = rel => rel.closed ? `<span class="chip wait" title="clos ${esc(dayhm(rel.closed.at))} : plus aucun chantier auto n'y part, ses PR en vol y finissent ; le maestro ouvre sa PR vers main dès qu'il n'a plus de PR ouverte">clos (${rel.closed.by === "director" ? "toi" : "seuil"})</span>` : "";
+const lotClosedChip = rel => rel.closed ? `<span class="chip wait" title="clos ${esc(dayhm(rel.closed.at))} : plus aucun concert auto n'y part, ses PR en vol y finissent ; le maestro ouvre sa PR vers main dès qu'il n'a plus de PR ouverte">clos (${rel.closed.by === "director" ? "toi" : "seuil"})</span>` : "";
 // The sessions running for one step: its own session (grill-, release-review-,
 // straighten-<x.y.z>) and the turns of its conversation; for the construction,
 // the chantiers of the release that aren't a step's.
@@ -1535,7 +1536,7 @@ function requestedChip(what) {
   const t = (S.factory || {}).tick || {}, nob = S.build_off.on, held = nob || ["hold", "hard-stop", "paused", "quota-unknown"].includes(t.decision);
   const workers = (S.running || []).filter(s => s.worker).length, cap = +S.max_workers || 0;
   return held ? `<span class="chip warn" title="${esc(nob ? S.build_off.text : t.reason || "")}">${what} · en attente : ${esc(nob ? "orchestre à l'arrêt" : t.decision === "hold" ? "fenêtre de 5 h au-dessus du seuil" : t.decision === "paused" ? "Guildery en pause" : t.decision === "quota-unknown" ? "quota inconnu" : "quota de la semaine atteint")}</span>`
-    : cap && workers >= cap ? `<span class="chip warn" title="une étape de release prend un chantier : elle démarre quand l'un d'eux finit">${what} · en attente d'un chantier libre (${workers}/${cap})</span>`
+    : cap && workers >= cap ? `<span class="chip warn" title="une étape de release prend un concert : elle démarre quand l'un d'eux finit">${what} · en attente d'un concert libre (${workers}/${cap})</span>`
     : `<span class="chip">${what} · démarre au prochain battement</span>`;
 }
 function ghRef(n) { n = parseInt(n, 10); return Number.isFinite(n) ? `<a href="https://github.com/${S.repo}/issues/${n}" target="_blank" rel="noopener">#${n}</a>` : ""; }
@@ -1759,7 +1760,7 @@ function findingCard(v, f, a) {
   if (a && !sel) return `<div class="ask gq done" id="${esc(key)}">${head}
     <div class="sent">→ ${esc(REVIEW_ANSWERS[a.answer] || a.answer)} · ${dayhm(a.at)} ${a.handled ? "· transmis au maestro" : "· en attente du maestro"}
       <button class="small" onclick="choice['${esc(key)}']='fix';render()">changer</button></div></div>`;
-  const ph = {dig: "Ce qui te manque pour trancher (facultatif)", fix: "Précision pour le builder (facultatif)"}[sel] || "Note (facultative)";
+  const ph = {dig: "Ce qui te manque pour trancher (facultatif)", fix: "Précision pour le musicien (facultatif)"}[sel] || "Note (facultative)";
   return `<div class="ask gq" id="${esc(key)}">${head}
     <div class="opts">${Object.entries(REVIEW_ANSWERS).map(([k, l]) => `<button class="${sel === k ? "sel" : ""} ${f.recommendation === k ? "rec" : ""}" ${pick(k)}>${l}${f.recommendation === k ? `<span class="rec-tag">recommandé</span>` : ""}</button>`).join("")}</div>
     ${sel ? `<div class="form"><textarea data-draft="${esc(key)}" placeholder="${ph}"></textarea>
@@ -1850,7 +1851,7 @@ function runsBody(rel) {
       <td data-l="issue">${ghRef(x.issue) || "—"}</td><td data-l="PR">${ghRef(x.pr) || "—"}</td>
       <td><span class="chip ${c}">${esc(l)}</span>${x.note ? `<div class="small muted">${esc(x.note)}</div>` : ""}</td></tr>`; }).join("");
   return `<section class="panel grill-sec"><h2 class="sec">Routines <span class="chip">${runs.length} run${runs.length > 1 ? "s" : ""}</span></h2>
-    <p class="small muted">Les chantiers auto lancés pour ne pas perdre le quota de la semaine (memory/log/routines.jsonl), le plus récent en premier${runs.length ? " : " + Object.entries(by).map(([k, n]) => `${esc(k)} ${n}`).join(" · ") : ""}.</p>
+    <p class="small muted">Les concerts auto lancés pour ne pas perdre le quota de la semaine (memory/log/routines.jsonl), le plus récent en premier${runs.length ? " : " + Object.entries(by).map(([k, n]) => `${esc(k)} ${n}`).join(" · ") : ""}.</p>
     ${runs.length ? `<div class="lotwrap"><table class="list lot"><thead><tr><th>Heure</th><th>Routine</th><th>Cible</th><th>Issue</th><th>PR</th><th>État</th></tr></thead><tbody>${rows}</tbody></table></div>`
       : `<div class="empty">Aucun run auto pour ce lot.</div>`}</section>`;
 }
@@ -1932,7 +1933,7 @@ function straightBody(rel) {
       ${(d.left || []).length ? `<div class="small muted">Laissé</div><ul>${d.left.map(x => `<li>${linkify(x.why || "", S.repo)} ${x.who ? whoChip(x.who) : ""}</li>`).join("")}</ul>` : ""}</section>` : "";
   const head = `<section class="panel grill-head">
       <h2 class="sec" style="font-size:18px">Mise au carré ${state}</h2>
-      <p class="small">Avant ton merge dans main : la branche rebasée sur main, chaque issue et PR étiquetée et au milestone, la PR vers main à jour (notes, <code>Closes #N</code> de chaque issue, sortie du brouillon une fois la revue sans bloquant), la stack sur le dernier commit. Une passe = une session (chantier devops, 2 $ au plus) qui corrige ce qu'elle peut et te dit ce qui reste.</p>
+      <p class="small">Avant ton merge dans main : la branche rebasée sur main, chaque issue et PR étiquetée et au milestone, la PR vers main à jour (notes, <code>Closes #N</code> de chaque issue, sortie du brouillon une fois la revue sans bloquant), la stack sur le dernier commit. Une passe = une session (concert devops, 2 $ au plus) qui corrige ce qu'elle peut et te dit ce qui reste.</p>
       ${X.failed ? `<div class="banner bad small" style="margin:.6rem 0 0">Le lancement a échoué : ${esc(X.failed)}</div>` : ""}
       <div class="form"><textarea data-draft="${esc(k)}" placeholder="Consigne (facultatif) : « ne touche pas à la description de #1965 »…"></textarea>
         <div><button class="primary small" ${waiting ? "disabled" : ""} onclick="askStraighten('${esc(v)}')">${d ? "Nouvelle passe" : "Mettre au carré"}</button>
@@ -1952,18 +1953,18 @@ function askStraighten(v) {
 
 // Every make ci of the release, newest first (bin/console release_ci_runs: the queue's runs
 // and the ledgers read back from release/<x.y.z>), not only the one the ledger check reads:
-// an error or a relaunch shows here without opening the Labo. LAB_STATUS, labSecs: lab.js.
+// an error or a relaunch shows here without opening the Répétitions tab. LAB_STATUS, labSecs: lab.js.
 function shipCiRuns(rel) {
   const runs = rel.ci_runs || [];
   if (!runs.length) return `<p class="small muted">Aucun <code>make ci</code> de cette release pour l'instant (<code>bin/verify release ${esc(rel.version)}</code>).</p>`;
-  return `<h3 class="small" style="margin:.8rem 0 .3rem">Runs <code>make ci</code> de la release <span class="muted">· ${runs.length} · détail dans <a href="#lab">le Labo</a></span></h3>
+  return `<h3 class="small" style="margin:.8rem 0 .3rem">Runs <code>make ci</code> de la release <span class="muted">· ${runs.length} · détail dans <a href="#lab">les Répétitions</a></span></h3>
     <table class="list">${runs.map(x => { const [l, cls] = LAB_STATUS[x.status] || [x.status, ""];
       const why = (x.failed || []).length ? x.failed.map(c => `<span class="chip bad">${esc(c)}</span>`).join(" ") : x.reason ? `<span class="muted">${esc(x.reason)}</span>` : "";
       return `<tr><td class="small muted" style="white-space:nowrap" title="${esc(x.finished_at || "")}">${dayhm(x.finished_at)}</td>
         <td><code class="small">${esc(String(x.sha || "").slice(0, 8))}</code></td><td><span class="chip ${cls}">${esc(l)}</span></td>
         <td class="small" style="white-space:nowrap" title="durée">${labSecs(x.duration_s)}</td>
         <td class="small muted" style="white-space:nowrap" title="attente en file">${x.wait_s != null ? `attente ${labSecs(x.wait_s)}` : x.source === "ledger" ? "à la main" : ""}</td>
-        <td class="small">${why}</td><td class="small"><a href="#lab">Labo</a></td></tr>`; }).join("")}</table>`;
+        <td class="small">${why}</td><td class="small"><a href="#lab">Répétitions</a></td></tr>`; }).join("")}</table>`;
 }
 
 // His merge of release/<x.y.z> into main (a merge commit, L5 *Git flow*): every
@@ -1989,7 +1990,7 @@ function shipBody(rel) {
     : isLot(rel) ? `<div class="banner warn small">Pas encore de PR vers main : le maestro l'ouvre ${rel.closed ? "dès que le lot clos n'a plus de PR ouverte" : `à l'échéance (${esc(frDay(rel.date))}) ou dès qu'il est clos et n'a plus de PR ouverte`}, le lot rebasé sur main, avec chaque PR et chaque test supprimé ou skippé.</div>`
     : `<div class="banner warn small">Pas encore de PR vers main : la mise au carré la crée en brouillon.</div>`;
   const open = (Sh.checks || []).filter(c => c.level !== "ok").length;
-  const cap = isLot(rel) ? `<div class="form" style="margin:.6rem 0"><div><b class="num" title="PR fusionnées sur ${esc(rel.branch)} / AUTO_LOT_MAX_PRS (guildery.conf) : à ce seuil le tick clôt le lot et les chantiers auto suivants partent sur le lot suivant">${rel.prs.filter(p => p.state === "MERGED").length} / ${rel.max_prs} PR</b>
+  const cap = isLot(rel) ? `<div class="form" style="margin:.6rem 0"><div><b class="num" title="PR fusionnées sur ${esc(rel.branch)} / AUTO_LOT_MAX_PRS (guildery.conf) : à ce seuil le tick clôt le lot et les concerts auto suivants partent sur le lot suivant">${rel.prs.filter(p => p.state === "MERGED").length} / ${rel.max_prs} PR</b>
       ${rel.closed ? lotClosedChip(rel) : rel.merged_main ? "" : `<button class="small" ${busy["lot-close-" + v] ? "disabled" : ""} onclick="closeLot('${esc(v)}')">Clore ce lot et en ouvrir un nouveau</button>`}</div></div>` : "";
   return `<section class="panel grill-sec"><h2 class="sec">Livraison</h2>${head}${cap}${checks}${isLot(rel) ? "" : shipCiRuns(rel)}
       ${stack && S.portal ? `<p class="small">Dernier essai sur la stack live (${esc(stack.status)} · ${esc(stack.deployed || "")}) : <a href="${esc(S.portal)}" target="_blank">tester →</a></p>` : ""}
@@ -2108,7 +2109,7 @@ function mergeRelease(v) {
 // goes to the next lot of the week, its PRs in flight finish here, the maestro opens its PR to main once none is open.
 function closeLot(v) {
   const rel = (S.releases || []).find(r => r.version === v);
-  if (!rel || !confirm(`Clore ${rel.branch} ? Plus aucun chantier auto n'y part (le suivant ouvre un nouveau lot) ; ses PR ouvertes y finissent, puis le maestro ouvre sa PR vers main.`)) return;
+  if (!rel || !confirm(`Clore ${rel.branch} ? Plus aucun concert auto n'y part (le suivant ouvre un nouveau lot) ; ses PR ouvertes y finissent, puis le maestro ouvre sa PR vers main.`)) return;
   send("lot-close-" + v, "/api/lots/close", {version: v});
 }
 const STEP_BODY = {scope: scopeBody, grill: grillBody, runs: runsBody, review: reviewBody, straight: straightBody, ship: shipBody};
@@ -2241,7 +2242,7 @@ const EV = {
   "pr.opened": ["⇡", "PR ouverte"], "pr.pushed": ["⇡", "commits poussés"], "pr.reviewed": ["✎", "revue Guildery"],
   "pr.merged": ["⇣", "PR intégrée"], "pr.closed": ["✕", "PR fermée"], "ask.open": ["?", "ask ouverte"],
   "ask.closed": ["✓", "ask fermée"], "pause.on": ["⏸", "pause"], "pause.off": ["▶", "reprise"], "quota.sample": ["%", "quota"],
-  "host.sample": ["▦", "machine"], "build.off": ["⏸", "orchestre à l'arrêt"], "build.on": ["▶", "chantiers relancés"],
+  "host.sample": ["▦", "machine"], "build.off": ["⏸", "orchestre à l'arrêt"], "build.on": ["▶", "concerts relancés"],
 };
 function evText(e) {
   switch (e.kind) {
@@ -2250,7 +2251,7 @@ function evText(e) {
     case "tick.wake": return `${esc(e.reason)} · ${esc(e.model)}`;
     case "pr.reviewed": return `#${e.pr} → ${esc(e.verdict)}`;
     case "quota.sample": return `semaine ${e.week_pct}% · 5 h ${e.five_hour_pct}%`;
-    case "host.sample": return `charge ${String(e.load).replace(".", ",")} / ${e.cores} · swap ${e.swap_pct ?? "?"} % · ${e.workers} chantier${e.workers > 1 ? "s" : ""}`;
+    case "host.sample": return `charge ${String(e.load).replace(".", ",")} / ${e.cores} · swap ${e.swap_pct ?? "?"} % · ${e.workers} concert${e.workers > 1 ? "s" : ""}`;
     default: return linkify(e.title || e.excerpt || e.text || e.detail || e.stack || e.from || e.file || "", S.repo) + (e.pr && !e.title ? ` #${e.pr}` : "");
   }
 }
@@ -2570,11 +2571,11 @@ function renderBudget() {
   if (drafts["budget-workers"] == null && S.budget && S.budget.max_workers && BUDGET_KEYS.some(budgetLevel)) drafts["budget-workers"] = String(S.budget.max_workers);
   return `<section class="panel budget"><h2 class="sec">Consigne de budget</h2>
     <div class="bstats"><span class="chip ${halt() ? "bad" : "ok"}">${halt() ? halt().label.toLowerCase() : "actif"}</span><span class="chip">${esc(gov().long)}</span>
-      <span class="chip">${workers()}/${esc(S.max_workers)} chantiers</span><span class="chip">${usd(S.cost_today)} aujourd'hui</span>
+      <span class="chip">${workers()}/${esc(S.max_workers)} concerts</span><span class="chip">${usd(S.cost_today)} aujourd'hui</span>
       <span class="chip ${live ? "" : "warn"}">${live ? "en direct" : "hors ligne"} · ${hm(S.now)}</span></div>
     <p class="small muted" style="margin-top:0">${esc(S.quota.pace || "")}${note && BUDGET_KEYS.some(budgetLevel) ? ` — ${esc(note)}` : ""}</p>
     ${BUDGET_KEYS.map(budgetLevelForm).join("")}
-    ${burn ? `<div class="row"><label>Chantiers en parallèle<input type="number" min="1" max="12" data-draft="budget-workers" placeholder="${esc(S.max_workers)}" style="width:6rem"></label>
+    ${burn ? `<div class="row"><label>Concerts en parallèle<input type="number" min="1" max="12" data-draft="budget-workers" placeholder="${esc(S.max_workers)}" style="width:6rem"></label>
       <span class="small muted">Tant qu'un niveau est sur « Tout consommer » : drive à chaque battement${budgetChoice("week") === "frugal" ? " (sauf semaine économe)" : ""}.</span></div>` : ""}
     <div class="form"><textarea data-draft="budget-note" placeholder="Consigne pour le maestro (facultatif) : « on consomme la fenêtre jusqu'à 15h, priorité aux bugs de 1.3.12 »"></textarea>
       <div><button class="primary" ${busy.budget ? "disabled" : ""} onclick="sendBudget()">Appliquer</button>
@@ -2604,7 +2605,7 @@ function sendBudget() {
 function renderSettings(sub = "") {
   const nav = subNav("settings"), pane = (h, body) => `<section class="panel" style="padding:1rem;margin-bottom:16px;max-width:760px"><h2 class="sec">${h}</h2>${body}</section>`;
   if (sub === "budget") return nav + renderBudget();
-  if (sub === "factory") return nav + (workersPanel() || `<div class="empty">Réglages des chantiers pas encore lus.</div>`);
+  if (sub === "factory") return nav + (workersPanel() || `<div class="empty">Réglages des concerts pas encore lus.</div>`);
   if (sub === "routines") return nav + routinesPanel();
   if (sub === "usage") return nav + pane("Quota Claude", quotaCharts()) + pane("Sessions", usageStats());
   if (sub === "machine") return nav + pane("Machine maintenant", hostRows()) + pane("Historique", machineCharts());
@@ -2613,7 +2614,7 @@ function renderSettings(sub = "") {
       `<div class="sp-row" style="flex-wrap:wrap"><a href="#dept/${esc(d.id)}">${esc(d.name)}</a><div class="convcfg small" style="background:none;border:0;padding:0">${deptDefaults(d.id)}</div></div>`).join("") + `
     <div class="small muted" style="margin-top:.6rem">Pour toutes les conversations d'un département, sauf celles réglées à part (🤖 ⚙ dans la conversation) ;
       sauf aussi les tours de drive du maestro (haiku quand la semaine est en avance) et les cartes d'Auto-amélioration d'AIOps
-      (${esc((S.models || {}).slow || "slow")} · high, réglables une à une via 🤖 ⚙). Les builders : Réglages › Chantiers.</div>`);
+      (${esc((S.models || {}).slow || "slow")} · high, réglables une à une via 🤖 ⚙). Les musiciens : Réglages › Concerts.</div>`);
   if (sub === "skin") return nav + pane("Apparence", skinsPanel() + imageryPanel());
   if (sub === "install") return nav + installPanel();
   if (sub === "browser") { const on = uxOn();
@@ -2625,9 +2626,9 @@ function renderSettings(sub = "") {
   return nav + pane("Marche", `<div class="sp-row"><span>Guildery</span><b>${paused ? h.label.toLowerCase() : "en marche"}
       <button class="power" role="switch" aria-checked="${!paused}" aria-label="Guildery en marche" onclick="togglePause()"
         title="${paused ? `${h.label} : clique pour reprendre` : "En marche : clique pour mettre en pause (rien de nouveau ne démarre)"}"><span class="sw"></span></button></b></div>
-    <div class="sp-row"><span>Chantiers</span><b>${S.build_off.on ? "orchestre à l'arrêt" : "en marche"}
-      <button class="power build" role="switch" aria-checked="${!S.build_off.on}" aria-label="Chantiers en marche" onclick="toggleBuild()"
-        title="${S.build_off.on ? "Orchestre à l'arrêt : clique pour relancer les chantiers" : "Chantiers en marche : clique pour arrêter l'orchestre (aucun chantier ne démarre, les conversations continuent)"}"><span class="sw"></span></button></b></div>
+    <div class="sp-row"><span>Concerts</span><b>${S.build_off.on ? "orchestre à l'arrêt" : "en marche"}
+      <button class="power build" role="switch" aria-checked="${!S.build_off.on}" aria-label="Concerts en marche" onclick="toggleBuild()"
+        title="${S.build_off.on ? "Orchestre à l'arrêt : clique pour relancer les concerts" : "Concerts en marche : clique pour arrêter l'orchestre (aucun concert ne démarre, les conversations continuent)"}"><span class="sw"></span></button></b></div>
     <div class="sp-row"><span>Discord</span><b>${off ? "coupé" : "allumé"}
       <button class="power discord" role="switch" aria-checked="${!off}" aria-label="Discord allumé" onclick="toggleDiscord()"
         title="${off ? "Clique pour rallumer Discord" : "Clique pour couper Discord (la nuit, quand tu pilotes depuis la console)"}"><span class="sw"></span></button></b></div>
@@ -2803,23 +2804,23 @@ function routinesPanel() {
   const prio = k => `<label class="small">Priorité <select data-draft="${k}-priority">${ROUTINE_PRIO.map(v => `<option value="${v}">${v}</option>`).join("")}</select></label>`;
   const fields = (k, b) => `<input type="text" maxlength="80" data-draft="${k}-title" placeholder="L'objectif : « Monter la couverture du backend »">
     <textarea maxlength="600" data-draft="${k}-goal" placeholder="Ce qui compte comme progrès et comment le mesurer : « la couverture pytest --cov d'un module avant/après »"></textarea>
-    <textarea rows="2" data-draft="${k}-paths" title="Les fichiers que ses chantiers peuvent changer en plus d'AUTO_PATHS : un chemin par ligne depuis la racine d'inklyne, un dossier finit par /. Jamais un chemin protégé (auth, facturation, migrations, infra, prompts IA). Vide : AUTO_PATHS seulement."
+    <textarea rows="2" data-draft="${k}-paths" title="Les fichiers que ses concerts peuvent changer en plus d'AUTO_PATHS : un chemin par ligne depuis la racine d'inklyne, un dossier finit par /. Jamais un chemin protégé (auth, facturation, migrations, infra, prompts IA). Vide : AUTO_PATHS seulement."
       placeholder="Périmètre en plus d'AUTO_PATHS (facultatif), un chemin par ligne : « backend/pyproject.toml », « backend/app/core/ »"></textarea>
     <div><label class="small">Catégorie <input type="text" maxlength="30" list="rt-cats" data-draft="${k}-category" placeholder="${ROUTINE_NONE}" style="width:14rem"></label>${prio(k)}${b}</div>`;
   const cancel = () => `<button class="small" onclick="routineOpen(null)">Annuler</button>`;
   const marche = `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Marche</h2>
-    ${w ? `<div class="sp-row"><span>Chantiers auto</span><b><select aria-label="Chantiers auto" ${busy["auto-mode"] ? "disabled" : ""} onchange="autoModeSend(this.value)">${AUTO_MODES.map(([v, l]) =>
-      `<option value="${v}" ${w.auto === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></b></div>` : `<div class="sp-row"><span>Chantiers auto</span><b>réglages des chantiers pas encore lus</b></div>`}
+    ${w ? `<div class="sp-row"><span>Concerts auto</span><b><select aria-label="Concerts auto" ${busy["auto-mode"] ? "disabled" : ""} onchange="autoModeSend(this.value)">${AUTO_MODES.map(([v, l]) =>
+      `<option value="${v}" ${w.auto === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></b></div>` : `<div class="sp-row"><span>Concerts auto</span><b>réglages des concerts pas encore lus</b></div>`}
     ${routineLots()}
-    <div class="sp-note">Chantiers auto (tests sur auto/&lt;date&gt;, quand la semaine projette du quota perdu) : coupés, même sous « Tout consommer » ;
-      ou seulement quand au plus 2 PRs ouvertes vers release/* et chantiers de release sont en vol ; ou toujours. Ceux déjà lancés finissent.</div></section>`;
+    <div class="sp-note">Concerts auto (tests sur auto/&lt;date&gt;, quand la semaine projette du quota perdu) : coupés, même sous « Tout consommer » ;
+      ou seulement quand au plus 2 PRs ouvertes vers release/* et concerts de release sont en vol ; ou toujours. Ceux déjà lancés finissent.</div></section>`;
   const fchip = (v, label) => `<button class="chip ${f === v ? "acc" : ""}" aria-pressed="${f === v}" onclick="choice.rtFilter=${f === v ? "null" : esc(JSON.stringify(v))};render()">${esc(label)}</button>`;
   const nk = "rt-new";
   if (drafts[nk + "-priority"] == null) drafts[nk + "-priority"] = "normale";
   const head = `<section class="panel" style="padding:1rem;margin-bottom:16px">
     <div class="sp-row" style="padding-top:0;border-bottom:0"><h2 class="sec" style="margin:0">Objectifs</h2>
       ${open === "new" ? "" : `<button class="primary" onclick="routineOpen('new')">＋ Nouvel objectif</button>`}</div>
-    <p class="small muted" style="margin-top:0">Les sujets dont la Guildery se saisit seule quand la semaine finirait avec du quota perdu (chantiers auto, ci-dessus) :
+    <p class="small muted" style="margin-top:0">Les sujets dont la Guildery se saisit seule quand la semaine finirait avec du quota perdu (concerts auto, ci-dessus) :
       des objectifs, pas des recettes ; l'agent qui en traite un choisit où et comment, mesure avant/après. Chaque mail auto prend l'objectif actif
       qui a le moins tourné sur 7 jours au regard de sa priorité (haute ×3, normale ×2, basse ×1). Le périmètre : les tests (AUTO_PATHS), plus celui que tu
       fixes sur l'objectif (hors chemins protégés), toujours fusionné sur auto/&lt;date&gt; puis par toi dans main.</p>
@@ -2935,7 +2936,7 @@ function renderDetail(t) {
       <div class="small">${rel.prs.length - open.length}/${rel.prs.length} PRs intégrées${issueLine(rel)}${rel.to_main ? ` · <a href="${esc(rel.to_main.url)}" target="_blank">PR vers main #${rel.to_main.number}</a>` : ""}</div>
       <ul class="small">${open.map(p => `<li><a href="#" onclick="event.preventDefault();openThread(${esc(JSON.stringify({id: "pr-" + p.number, to: "governor", title: "PR #" + p.number}))})">#${p.number}</a> ${esc(p.title)} — <span class="muted">${esc(prStage(p)[1])}</span></li>`).join("")}</ul>
       ${itemSessions(steps)}
-      ${build.length ? `<div style="margin:.8rem 0"><b class="small">Chantiers de construction en cours</b>${build.map(liveSession).join("")}</div>` : ""}</div>`;
+      ${build.length ? `<div style="margin:.8rem 0"><b class="small">Concerts en cours</b>${build.map(liveSession).join("")}</div>` : ""}</div>`;
   }
   return "";
 }
@@ -3680,7 +3681,7 @@ function delivPanel(id) {
       ${opened[k] ? `<div class="md small panel" style="padding:12px 16px">${md(demoDocs[i.report])}</div>` : ""}`; }).join("") : "";
   return `<details class="panel" style="padding:1rem;margin-bottom:16px" data-open="${esc(key)}" ${(opened[key] ?? n > 0) ? "open" : ""}>
     <summary><h2 class="sec" style="display:inline">Livrables</h2> <span class="small muted">${n || "aucun"}</span></summary>
-    ${groups + shelf || `<div class="empty">Aucun travail en cours ni livré. Dépose une demande depuis Départements › Travaux.</div>`}</details>`;
+    ${groups + shelf || `<div class="empty">Aucun travail en cours ni livré. Dépose une demande depuis Pupitres › Travaux.</div>`}</details>`;
 }
 // One card's conversation, in the drawer: pinned in its subject (dept-<id>), as the department page would.
 function workOpen(id) {
@@ -3783,7 +3784,7 @@ function renderDeptPage(arg) {
   const [id, sub, name] = arg.split("/"), nav = subNav("departments");
   if (sub === "grill" && name) return nav + renderTopicGrill(id, name);
   const d = deptOf(id);
-  if (!d) return nav + `<p>Département inconnu. <a href="#departments">← Départements</a></p>`;
+  if (!d) return nav + `<p>Département inconnu. <a href="#departments">← Pupitres</a></p>`;
   const role = id === "governor" ? "governor" : "dept-" + id;
   const working = convsOf("dept-" + id).some(t => t.running);
   const asks = (S.asks.open || []).filter(a => a.raw.toLowerCase().includes("[@" + id + "]"));
@@ -3794,7 +3795,7 @@ function renderDeptPage(arg) {
   const committees = (S.thread_index || []).filter(t => t.id.startsWith("committee-") &&
       (t.departments === "all" || (t.departments || "").split(",").includes(id))).map(t => t.id);
   const empty = id === "governor" ? "Pas encore de message." : `Demande-lui ce qui compte pour ${d.name} cette semaine, ou pousse une question précise.`;
-  return nav + `<p class="small"><a href="#departments">← Départements</a></p>
+  return nav + `<p class="small"><a href="#departments">← Pupitres</a></p>
     <div class="deptpage">
       <div>
         <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec" style="font-size:18px;display:flex;align-items:center;gap:.6rem">${emblem(d.id, "big")}${esc(d.name)} ${working ? `<span class="chip run"><span class="dot live"></span>répond</span>` : ""}</h2>
@@ -3963,7 +3964,7 @@ function render() {
   const views = {inbox: renderInbox, releases: renderReleases, factory: renderFactory, lab: renderLab, decisions: renderDecisions, self: renderSelf, departments: renderDepartments, "departments/work": renderDeptWork, interactions: renderDeptGraph, committees: renderCommittees, chat: renderChat, demos: renderDemos, settings: renderSettings};
   const h = halt();
   morph(document.getElementById("main"), (h ? `<div class="banner bad"><b>${h.label}.</b> ${esc(h.text)} <button class="small" onclick="togglePause()">Reprendre</button></div>` : "")
-    + (S.build_off.on ? `<div class="banner warn"><b>Orchestre à l'arrêt :</b> rien ne part en chantier, les sessions en cours finissent.
+    + (S.build_off.on ? `<div class="banner warn"><b>Orchestre à l'arrêt :</b> aucun concert ne démarre, les sessions en cours finissent.
       <button class="small" onclick="go('dept/ops')">${ico("chat")} Parler à AIOps</button><button class="small" onclick="go('dept/air')">${ico("chat")} Parler à AIR</button>
       <button class="small" onclick="toggleBuild()">Relancer</button></div>` : "")
     + (tab.startsWith("dept/") ? renderDeptPage(tab.slice(5)) : tab.startsWith("demos/") ? renderDemos(tab.slice(6))

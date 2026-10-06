@@ -485,7 +485,7 @@ function renderUsage() {
       <div class="form"><textarea data-draft="uxreq" placeholder="Facultatif : « regarde surtout le tiroir des PR sur mobile »"></textarea>
         <div><button class="primary" ${busy.uxreq ? "disabled" : ""} onclick="uxRequest()">Demander</button></div></div></section>
     <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Analyser la production</h2>
-      <p class="small muted" style="margin-top:0">L'analyste de production lit les 7 derniers jours (débit, occupation des chantiers, rythme du quota, charge de la machine) et dépose 0 à 2 leviers cadrés sur le Tableau. ~3 $ par analyse ; ${productionWhen()}.</p>
+      <p class="small muted" style="margin-top:0">L'analyste de production lit les 7 derniers jours (débit, occupation des concerts, rythme du quota, charge de la machine) et dépose 0 à 2 leviers cadrés sur le Tableau. ~3 $ par analyse ; ${productionWhen()}.</p>
       <div class="form"><textarea data-draft="prodrun" placeholder="Facultatif : « pourquoi rien ne tourne le mardi ? »"></textarea>
         <div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center"><button class="primary" ${busy.prodrun ? "disabled" : ""} onclick="productionRun()">Analyser maintenant</button>
           <label class="small">Passage automatique : <select aria-label="Passage automatique" ${busy.prodcad ? "disabled" : ""} onchange="productionCadence(this.value)">${PROD_EVERY.map(([v, l]) =>

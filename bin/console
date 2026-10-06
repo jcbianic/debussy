@@ -24,7 +24,7 @@ a reply to a proposal) is written to bridge/inbox/ like a Discord message, and
 the governor applies it with a trace (Mauricio's rule: an answer is recorded,
 then applied). The exceptions: PAUSE, the kill-switch (« Reprendre » also
 removes runtime/quota.hardstop), DISCORD_OFF and NO_BUILD
-(« Chantiers »), which are files, and the remote access (« Ouvrir » writes
+(« Concerts »), which are files, and the remote access (« Ouvrir » writes
 REMOTE_ON, « Couper » removes it, « Autoriser… »/« Retirer » edit
 operating/remote-devices.json); his merge of a release into main from the Livraison tab, done by the
 page once every check is green, the trace in the release's conversation; his
@@ -1333,7 +1333,7 @@ def deliverable(rel: str, dept: str) -> dict:
 
 
 def dept_work(msgs: list[dict], threads: list[dict]) -> list[dict]:
-    """Départements › Travaux (proposal 2026-10-04-d19): one card per
+    """Pupitres › Travaux (proposal 2026-10-04-d19): one card per
     conversation dept-<id>* the Director opened, dept-governor aside. Its stage
     is the department's last `work:` header (department.md § Travaux): none yet
     = dropped (à qualifier), framed, building, delivered; `none` (a plain
@@ -1571,7 +1571,7 @@ _HANDOFF_TAG = re.compile(r"\[@([\w-]+)\]")
 
 def dept_graph(days: int = 7) -> dict:
     """Who talks to whom between departments over the last `days` days
-    (Départements › Interactions): directed edges [{from, to, kind, n}], kind
+    (Pupitres › Interactions): directed edges [{from, to, kind, n}], kind
     "thread" for a message.director between two roster ids (a thread's message
     one department addresses another), "handoff" for a mail.governor whose
     excerpt opens on « [@<id>] » (a department passing work to the governor);
@@ -1875,7 +1875,7 @@ def release_ci_runs(v: str) -> list[dict]:
     """Every make ci of a release, newest first (its Livraison lists them, not only the one
     the ledger check reads): the queue's (results <ns>-release-<v>-*.json, `release` v) and
     the ledgers import-full copied from release/<v> (full-*.json). Checks in failure as the
-    Labo reads them (verify_queue.result_row)."""
+    Répétitions tab reads them (verify_queue.result_row)."""
     VQ, res = FACTORY.VQ, FACTORY.VQ.vdir(RUNTIME) / "results"
     rows = []
     for p in [*res.glob(f"*-release-{v}-*.json"), *res.glob("full-*.json")]:
@@ -3450,7 +3450,7 @@ def issue_state(issue: dict, msgs: list[dict], sess: list[dict]) -> dict:
         run = None
     stage, why, who, at = "todo", "à construire", "", None
     if run and run["status"] == "running":
-        stage, why, who, at = "building", f"builder en cours depuis {hm(run.get('started_at'))}", "guildery", run.get("started_at")
+        stage, why, who, at = "building", f"musicien au travail depuis {hm(run.get('started_at'))}", "guildery", run.get("started_at")
     elif run and run["status"] in ("failed", "lost"):
         stage, why, who, at = "failed", "construction échouée : le maestro reprend", "governor", run.get("ended_at") or run.get("started_at")
     elif ask and not ask["handled"]:
@@ -4056,7 +4056,7 @@ def watched_signature(include_events: bool) -> str:
                 h.update(f"{tr}:{int(tr.stat().st_mtime) // 15};".encode())
             except OSError:
                 pass
-        # The verification queue (Labo tab): a request queued, taken or answered (its
+        # The verification queue (Répétitions tab): a request queued, taken or answered (its
         # directories' mtimes), a check moving in the running run's log.
         vq = FACTORY.VQ.vdir(RUNTIME)
         cur = FACTORY.VQ.read_json(vq / "current.json") or {}
@@ -4464,7 +4464,7 @@ def build_state() -> dict:
         "running_roles": [s["role"] for s in running], "asks": asks, "verdicts": verdicts, "improvements": board,
         "improvement_themes": read_themes()[0],   # the board's archive drawers, in order
         "modules": read_modules(),   # the Director's modules: a card's scope « Module <label> »
-        "dept_work": dept_work(msgs, index),   # Départements › Travaux
+        "dept_work": dept_work(msgs, index),   # Pupitres › Travaux
         "releases": [release_view(r, msgs, stks, {s["role"] for s in running}, sess) for r in CACHE["gh"] or []] if CACHE["gh"] is not None else None,
         # The « Nouvelle release » form: proposed versions, planned milestones, the last suggestions.
         "new_release": CACHE["newrel"] and CACHE["newrel"] | {"suggest": dict(SUGGEST)},
@@ -4995,7 +4995,7 @@ def act(path: str, d: dict) -> dict:
     if path == "/api/build":
         # Like PAUSE, a switch the loop reads: off, no chantier starts, the conversations run.
         if d.get("off"):
-            NO_BUILD.write_text(f"chantiers off by Director via console {now_iso()}\n")
+            NO_BUILD.write_text(f"concerts off by Director via console {now_iso()}\n")
         else:
             NO_BUILD.unlink(missing_ok=True)
         STATE.bump()
@@ -5103,13 +5103,13 @@ def act(path: str, d: dict) -> dict:
         n, alert, hard = amount(d.get("max_workers")), amount(d.get("alert_usd")), amount(d.get("hard_usd"))
         every = amount(d.get("drive_every_min"))
         if not n.isdigit() or not 1 <= int(n) <= 24:
-            raise ValueError("de 1 à 24 chantiers")
+            raise ValueError("de 1 à 24 concerts")
         if not re.fullmatch(r"[0-9]+", every) or not DRIVE_EVERY[0] <= int(every) <= DRIVE_EVERY[1]:
             raise ValueError(f"drive : de {DRIVE_EVERY[0]} à {DRIVE_EVERY[1]} min")
         if d.get("model") not in MODELS or d.get("effort") not in EFFORTS:
             raise ValueError("modèle ou effort inconnu")
         if d.get("auto") not in AUTO_MODES:
-            raise ValueError("chantiers auto : off, idle ou on")
+            raise ValueError("concerts auto : off, idle ou on")
         if not re.fullmatch(r"\d+(\.\d+)?", alert) or float(alert) <= 0:
             raise ValueError("alerte budget : un montant > 0 attendu")
         if hard and (not re.fullmatch(r"\d+(\.\d+)?", hard) or float(hard) < float(alert)):
@@ -5800,7 +5800,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             except ValueError as e:
                 self.send(500, json.dumps({"error": str(e)}, ensure_ascii=False).encode())
         elif re.fullmatch(r"/[a-z][a-z0-9-]*\.(?:js|css)|/fonts/[a-z0-9-]+\.woff2", url.path) \
-                and (CONSOLE_DIR / url.path[1:]).is_file():   # the page's scripts (app.js, the Orchestre, Auto-amélioration and Labo tabs…), style and fonts
+                and (CONSOLE_DIR / url.path[1:]).is_file():   # the page's scripts (app.js, the Orchestre, Auto-amélioration and Répétitions tabs…), style and fonts
             f = CONSOLE_DIR / url.path[1:]
             if f.suffix == ".woff2":
                 self.send(200, f.read_bytes(), "font/woff2", cache="private, max-age=3600")
@@ -5820,7 +5820,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             days = q.get("days", ["30"])[0]
             fn = host_history if url.path == "/api/host/history" else usage_history
             self.send(200, json.dumps(fn(max(1, min(int(days) if days.isdigit() else 30, 60))), ensure_ascii=False).encode())
-        elif url.path == "/api/dept/graph":   # Départements › Interactions (not in /api/state: read on the tab only)
+        elif url.path == "/api/dept/graph":   # Pupitres › Interactions (not in /api/state: read on the tab only)
             days = q.get("days", ["7"])[0]
             self.send(200, json.dumps(dept_graph(max(1, min(int(days) if days.isdigit() else 7, 60)))).encode())
         elif url.path == "/api/state":
