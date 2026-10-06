@@ -1,9 +1,11 @@
 #!/usr/bin/env node
-// mobile-audit — the console screen by screen at phone widths (proposal 2026-10-04-d2).
+// mobile-audit — the console screen by screen at phone widths (proposal 2026-10-04-d2), and the
+// width each screen uses on a computer (proposal 2026-10-06-d31).
 //
 //   node bin/lib/mobile-audit.mjs [--widths 390x844,360x780] [--engines chromium,webkit] [--days 7]
 //                                 [--release X.Y.Z] [--screens id,id] [--rerecord] [--scratch DIR] [--port N] [--no-trace]
 // --screens: only these (ids of SCREENS below: after a card, the screen it touched).
+// On a computer: --widths 1440x900,1920x1080 (a width ≥ DESK_MIN is measured as a desktop, not a phone).
 //
 // A study, never a write: it audits a SNAPSHOT of the live home, served by a
 // throwaway console that can reach nothing of the live Guildery.
@@ -37,7 +39,12 @@
 //      - small text: text under 12 px;
 //      - nested scrolls: a vertical scroller inside a page or a scroller that scrolls too;
 //      - first content: where the screen's useful content starts on the first screenful;
-//      - truncation (ellipsis, clamped lines) and inner horizontal scrollers, reported, not counted.
+//      - truncation (ellipsis, clamped lines) and inner horizontal scrollers, reported, not counted;
+//      - width (≥ DESK_MIN px, a page, not an overlay): main's content width, the right edge of
+//        what main paints (its chrome aside: the sub-band, the banners), the share left empty
+//        (« vide % », flagged over EMPTY_MAX) and its mechanism: the outermost elements whose
+//        computed max-width binds them under main's width (sig + value, the widest first). A
+//        screen showing only its empty state (.empty) is « non mesurable », not counted.
 //    Total per screen = overflowing elements + targets < 44 px (inline links aside) + small-text
 //    elements + nested scrolls: what a correction must bring to 0. Each count also has its
 //    distinct « mechanisms » (one CSS rule repeated: tag.class + size).
@@ -57,6 +64,8 @@ const W_OVERFLOW = 5, W_NESTED = 3, W_TARGET24 = 2, W_TARGET44 = 1, W_TEXT = 1; 
 const USAGE_DESKTOP = 0.1;   // a desktop minute counts a tenth of a mobile one (demand the phone doesn't meet)
 const USAGE_FLOOR = 0.1;     // an unused screen still ranks by its severity
 const SHOT_MAX = 8000;       // CSS px: a longer page is captured to this height (×2 device pixels, under the 16384 px texture limit)
+const DESK_MIN = 1000;       // CSS px: from this viewport width, a computer (no touch, not mobile) and the width measure
+const EMPTY_MAX = 15;        // %: a desktop screen leaving more of main empty is flagged
 const SIZE_MAX = 200 * 1024 * 1024;
 const NEVER = new Set(["REMOTE_ON", "PAUSE", "NO_BUILD"]);   // operating/: never read, copied or stat'ed
 
@@ -293,10 +302,16 @@ const SCREENS = [
   { id: "journal", label: "Auto-amélioration › Journal", hash: () => "self/journal", ux: { tab: "self/journal" } },
   { id: "usage", label: "Auto-amélioration › Analytics", hash: () => "self/usage", ux: { tab: "self/usage" } },
   { id: "departments", label: "Pupitres", hash: () => "departments", ux: { tab: "departments" }, focus: ".depts .dept" },
+  { id: "departments-work", label: "Pupitres › Travaux", hash: () => "departments/work", ux: { tab: "departments/work" } },
+  { id: "interactions", label: "Pupitres › Interactions", hash: () => "interactions", ux: { tab: "interactions" }, focus: ".dg" },
   { id: "dept", label: "Une page département (tech)", hash: () => "dept/tech", ux: { tab: "dept/tech" }, focus: ".deptpage" },
   { id: "topic-grill", label: "Grill thématique", hash: c => c.topic, ux: { tab: c => c.topic.replace(/\d[\d.]*/g, "N") }, needs: "topic" },
   { id: "committees", label: "Comités", hash: () => "committees", ux: { tab: "committees" } },
   { id: "chat", label: "Boîte › Maestro", hash: () => "chat", ux: { tab: "chat" }, focus: ".chat .msg:last-of-type" },
+  { id: "settings", label: "Réglages › Marche", hash: () => "settings", ux: { tab: "settings" } },
+  ...[["budget", "Budget"], ["factory", "Concerts"], ["routines", "Routines"], ["models", "Modèles"], ["remote", "Accès distant"], ["usage", "Usage"],
+    ["machine", "Machine"], ["skin", "Apparence"], ["browser", "Ce navigateur"], ["install", "Installation"]].map(([k, l]) => (
+    { id: `settings-${k}`, label: `Réglages › ${l}`, hash: () => `settings/${k}`, ux: { tab: `settings/${k}` } })),
   { id: "state", label: "Panneau État", hash: () => "releases", ux: { click: l => l !== "Menu de navigation" && !NAV_LABELS.test(l) }, focus: ".statepanel", scope: ".statepanel",
     action: async p => { await p.locator("button.summary").click(); await p.waitForSelector(".statepanel"); } },
   { id: "menu", label: "Menu de la marque", hash: () => "releases", ux: { click: l => l === "Menu de navigation" }, focus: "#navmenu", scope: "#navmenu",
@@ -307,7 +322,7 @@ const css = s => String(s).replace(/[^\w-]/g, c => "\\" + c);
 
 // Runs in the page: every measure of one screen at rest.
 // An overlay (scope) is measured alone, not the page behind it.
-function measure({ focus: focusSel, scope }) {
+function measure({ focus: focusSel, scope, deskMin }) {
   const root = (scope && document.querySelector(scope)) || document.body;
   const vw = innerWidth, vh = innerHeight, de = document.documentElement;
   const sig = el => el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + [...el.classList].slice(0, 2).map(c => "." + c).join("");
@@ -360,12 +375,47 @@ function measure({ focus: focusSel, scope }) {
   let focus = focusSel ? document.querySelector(focusSel) : null;
   if (!focus && main) focus = [...main.querySelectorAll(":scope > *")].find(el => !el.matches("nav.steps,.reltools,.chatbar") && el.getBoundingClientRect().height > 0) || null;
   const hd = document.querySelector("header");
+  // Width, on a computer and for a page: what main paints (its chrome aside: the sub-band, the banners),
+  // its right edge against main's content box, and the outermost max-widths that bind it.
+  let width = null;
+  if (vw >= deskMin && !scope && main) {
+    const ms = getComputedStyle(main), mr = main.getBoundingClientRect();
+    const left = mr.left + parseFloat(ms.borderLeftWidth) + parseFloat(ms.paddingLeft);
+    const cw = main.clientWidth - parseFloat(ms.paddingLeft) - parseFloat(ms.paddingRight), right = left + cw;
+    const chrome = [...main.children].filter(el => el.matches("nav.steps,.banner"));
+    const fixedIn = el => { for (let a = el; a && a !== main; a = a.parentElement) if (getComputedStyle(a).position === "fixed") return true; return false; };
+    const kept = el => !chrome.some(c => c.contains(el)) && !fixedIn(el);
+    const alpha = c => { if (c === "transparent" || /^rgba\(.*,\s*0\)$/.test(c)) return 0; const m = c.match(/\/\s*([\d.]+)(%?)\s*\)$/); return m ? parseFloat(m[1]) / (m[2] ? 100 : 1) : 1; };
+    const painted = (el, s) => /^(IMG|svg|CANVAS|VIDEO|IFRAME|INPUT|SELECT|TEXTAREA|BUTTON|PROGRESS|METER)$/.test(el.tagName)
+      || alpha(s.backgroundColor) > 0 || s.backgroundImage !== "none" || s.boxShadow !== "none"
+      || ["Top", "Right", "Bottom", "Left"].some(d => parseFloat(s[`border${d}Width`]) > 0 && s[`border${d}Style`] !== "none" && alpha(s[`border${d}Color`]) > 0);
+    const content = [...main.querySelectorAll("*")].filter(el => !["SCRIPT", "STYLE", "TEMPLATE"].includes(el.tagName) && kept(el) && shown(el));
+    let edge = left, real = false;
+    for (const el of content) {
+      if (!painted(el, getComputedStyle(el))) continue;
+      const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
+      edge = Math.max(edge, r.right); real ||= !el.closest(".empty");
+    }
+    const rg = document.createRange(), tw = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+    for (let n; (n = tw.nextNode());) {
+      const el = n.parentElement; if (!n.textContent.trim() || !el || !kept(el) || !shown(el)) continue;
+      rg.selectNodeContents(n);
+      for (const r of rg.getClientRects()) if (r.width > 0) { edge = Math.max(edge, r.right); real ||= !el.closest(".empty"); }
+    }
+    const used = Math.min(edge, right) - left;
+    const bound = content.filter(el => { const mw = getComputedStyle(el).maxWidth; return mw.endsWith("px") && parseFloat(mw) < cw - 1 && el.getBoundingClientRect().width >= parseFloat(mw) - 1; });
+    const bset = new Set(bound);
+    const outer = bound.filter(el => { for (let a = el.parentElement; a && a !== main; a = a.parentElement) if (bset.has(a)) return false; return true; })
+      .map(el => ({ sig: sig(el), max: Math.round(parseFloat(getComputedStyle(el).maxWidth)), w: Math.round(el.getBoundingClientRect().width) }));
+    width = { main: Math.round(cw), edge: Math.round(edge - left), empty: real ? Math.round(100 * (1 - used / cw)) : null, unmeasurable: real ? null : "état vide",
+      mech: group(outer, o => o.sig + "|" + o.max).sort((a, b) => b.w - a.w).slice(0, 5) };
+  }
   return {
     vw, vh, docW, pageH: de.scrollHeight, scrollY: Math.round(scrollY), headerH: hd ? Math.round(hd.getBoundingClientRect().height) : 0,
     first: focus ? { sig: sig(focus), top: Math.round(focus.getBoundingClientRect().top), found: !!(focusSel && document.querySelector(focusSel)) } : null,
     overflow, targets: group(targets, t => t.sig + "|" + t.w + "x" + t.h), targetsN: targets.length,
     targetsBlock: targets.filter(t => !t.inline).length, targets24: targets.filter(t => !t.inline && t.under24).length, inlineLinks: targets.filter(t => t.inline).length,
-    small: group(small, s => s.sig + "|" + s.px), smallN: small.length, nested, hscroll, trunc: group(trunc, t => t.sig), truncN: trunc.length,
+    small: group(small, s => s.sig + "|" + s.px), smallN: small.length, nested, hscroll, trunc: group(trunc, t => t.sig), truncN: trunc.length, fill: width,
   };
 }
 
@@ -386,9 +436,11 @@ async function audit(base, pw, engines, widths, outDir, ctxv) {
     for (const [w, h] of widths) {
       // A fresh context per screen: nothing one screen stores (a release's step tab) changes the next.
       const newCtx = async () => {
-        const o = { viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, locale: "fr-FR", timezoneId: "Europe/Paris" };
+        const desk = w >= DESK_MIN;   // a computer: no touch, not mobile
+        const o = { viewport: { width: w, height: h }, deviceScaleFactor: desk ? 1 : 2, hasTouch: !desk, locale: "fr-FR", timezoneId: "Europe/Paris" };
         let c;
-        try { c = await browser.newContext({ ...o, isMobile: true }); } catch { c = await browser.newContext(o); }
+        if (desk) c = await browser.newContext(o);
+        else try { c = await browser.newContext({ ...o, isMobile: true }); } catch { c = await browser.newContext(o); }
         await c.addInitScript(() => { try { localStorage.setItem("uxOff", "true"); } catch { /* no storage */ } });
         await c.route("**/*", r => {
           const q = r.request();
@@ -413,7 +465,7 @@ async function audit(base, pw, engines, widths, outDir, ctxv) {
           await page.waitForTimeout(1500);   // the page's own scroll (setTimeout), Analytics' fetch
           if (s.action) { await s.action(page); await page.waitForTimeout(800); }
           const focus = typeof s.focus === "function" ? s.focus(ctxv) : s.focus;
-          const m = await page.evaluate(measure, { focus: focus || null, scope: s.scope || null });
+          const m = await page.evaluate(measure, { focus: focus || null, scope: s.scope || null, deskMin: DESK_MIN });
           const file = `${s.id}-${eng}-${w}.png`;
           const full = !s.action;   // an overlay: what the screen shows; a page: all of it, cut at SHOT_MAX
           await page.screenshot({ path: path.join(outDir, file), fullPage: full, ...(full && m.pageH > SHOT_MAX ? { clip: { x: 0, y: 0, width: w, height: SHOT_MAX } } : {}) });
@@ -505,11 +557,18 @@ fs.writeFileSync(path.join(outDir, "audit.json"), JSON.stringify(report, null, 1
 
 const pad = (s, n) => String(s).padEnd(n).slice(0, n);
 const lines = [`mobile-audit ${report.at} · ${engines.join("+")} · ${widths.map(w => w.join("×")).join(", ")} · release ${out.ctx.release} · UX ${days} j (${evs.length} événements)`, "",
-  pad("écran", 34) + pad("moteur", 9) + pad("px", 5) + pad("total", 6) + pad("débord", 7) + pad("cibles<44", 10) + pad("dont<24", 8) + pad("txt<12", 7) + pad("scroll", 7) + pad("1er", 6) + pad("haut", 7) + "tronq"];
+  pad("écran", 34) + pad("moteur", 9) + pad("px", 5) + pad("total", 6) + pad("débord", 7) + pad("cibles<44", 10) + pad("dont<24", 8) + pad("txt<12", 7) + pad("scroll", 7) + pad("1er", 6) + pad("haut", 7) + pad("tronq", 6) + "vide %"];
+const vide = r => !r.fill ? "-" : r.fill.unmeasurable ? "n/m" : r.fill.empty + (r.fill.empty > EMPTY_MAX ? " !" : "");
+const mechOf = r => r.fill.mech.length ? r.fill.mech.map(m => `${m.sig} max-width:${m.max}px${m.n > 1 ? ` ×${m.n}` : ""}`).join(", ") : "aucune max-width sous main";
 for (const r of out.results) {
   if (r.skipped || r.failed) { lines.push(pad(r.label, 34) + pad(r.engine, 9) + pad(r.width, 5) + (r.skipped ? `— ${r.skipped}` : `ÉCHEC ${r.failed}`)); continue; }
   lines.push(pad(r.label, 34) + pad(r.engine, 9) + pad(r.width, 5) + pad(r.total, 6) + pad(r.overflow.length, 7) + pad(r.targetsBlock, 10) + pad(r.targets24, 8)
-    + pad(r.smallN, 7) + pad(r.nested.length, 7) + pad(r.first ? r.first.top : "-", 6) + pad(r.pageH, 7) + r.truncN);
+    + pad(r.smallN, 7) + pad(r.nested.length, 7) + pad(r.first ? r.first.top : "-", 6) + pad(r.pageH, 7) + pad(r.truncN, 6) + vide(r));
+}
+const wide = out.results.filter(r => r.fill);
+if (wide.length) {
+  lines.push("", `largeur (≥ ${DESK_MIN} px) : part de main laissée vide, signalée au-delà de ${EMPTY_MAX} % (!) ; mécanisme : les max-width qui bornent le contenu, la plus large d'abord :`);
+  for (const r of wide) lines.push(`${pad(r.label, 34)} ${pad(r.width, 5)} ${pad(vide(r), 5)} main ${pad(r.fill.main, 5)} bord ${pad(r.fill.edge, 5)} ${r.fill.unmeasurable || mechOf(r)}`);
 }
 lines.push("", "classement (usage mobile × gravité) :");
 ranking.forEach((r, i) => lines.push(`${String(i + 1).padStart(2)}. ${pad(r.label, 34)} score ${pad(r.score, 7)} usage ${pad(r.weight, 6)} gravité ${pad(r.severity, 4)} total ${r.total} (${r.at})`));

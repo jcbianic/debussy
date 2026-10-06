@@ -2682,7 +2682,7 @@ function sendBudget() {
 // Proposal 2026-10-04-d18: every setting of the console under one tab, one sub-tab per family, with the
 // same functions as the shortcuts left where they were (État, a department's page, 🔊, Analytics).
 function renderSettings(sub = "") {
-  const nav = subNav("settings"), pane = (h, body) => `<section class="panel" style="padding:1rem;margin-bottom:16px;max-width:760px"><h2 class="sec">${h}</h2>${body}</section>`;
+  const nav = subNav("settings"), pane = (h, body) => `<section class="panel setpane"><h2 class="sec">${h}</h2>${body}</section>`;
   if (sub === "budget") return nav + renderBudget();
   if (sub === "factory") return nav + (workersPanel() || `<div class="empty">Réglages des concerts pas encore lus.</div>`);
   if (sub === "routines") return nav + routinesPanel();
@@ -2804,7 +2804,7 @@ function installConfigure() {
     product_dir: (drafts["install-pdir"] || "").trim(), depts: [...new Set(["governor", ...installDepts()])]}, () => { installRestart = true; });
 }
 function installStep(n, title, status, body) {
-  return `<section class="panel" style="padding:1rem;margin-bottom:16px;max-width:760px"><h2 class="sec">${n}. ${title} ${status}</h2>${body}</section>`;
+  return `<section class="panel setpane"><h2 class="sec">${n}. ${title} ${status}</h2>${body}</section>`;
 }
 function installPanel() {
   const I = S.install || {}, remote = !!(S.client && S.client.remote), on = I.installed, D = I.doctor, C = I.check;

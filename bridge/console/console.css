@@ -169,6 +169,9 @@ h2.sec{font:600 17px/1.25 var(--serif);margin:0 0 12px;display:flex;align-items:
 .banner.bad{background:var(--bad-soft);color:var(--bad)}.banner.warn{background:var(--warn-soft);color:var(--warn)}
 .clickable{cursor:pointer;transition:border-color .12s,box-shadow .12s}.clickable:hover{border-color:var(--line2);box-shadow:var(--shadow-2)}
 .form{margin-top:10px;display:grid;gap:8px}.form>div{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+/* Réglages: a pane per family (renderSettings pane(), installStep()), main's full width; its running text keeps
+   article.md's reading measure (proposal 2026-10-06-d31) */
+.setpane{padding:1rem;margin-bottom:16px}.setpane :is(p,.sp-note),.setpane>.small.muted{max-width:82ch}
 /* Réglages › Routines: one section per category, its objectives as compact tiles, one unfolded at a time (proposal 2026-10-06-d11) */
 .rt-filters{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.rt-sep{width:1px;height:18px;background:var(--line2);margin:0 4px}
 .rt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;align-items:start}
