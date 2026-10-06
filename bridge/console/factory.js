@@ -1,7 +1,7 @@
 // Orchestre (factory) tab: what runs, what waits, and why nothing else moves.
 // Loaded before the page script; uses its globals (S, esc, md, dur, ago, hm,
 // dayhm, usd, opened, drafts, busy, send, prStage, liveVerdict, sessionsFor, sessionsOn, prKeys, hostOf, itemNum, findPR, findIssue,
-// deptOf, emblem, subjectOf, REL_STEPS, reviewBlockers, reviewRun, straightRun, isLot, relLabel, issueStage, openThread, render, subNav)
+// deptOf, emblem, subjectOf, REL_STEPS, reviewBlockers, reviewRun, straightRun, isLot, relLabel, issueStage, blockedWhy, openThread, render, subNav)
 // at call time only.
 "use strict";
 
@@ -39,20 +39,13 @@ function prBlock(pr, lot = false) {
   return {who: "director", why: why + " : à toi de merger ou de commenter"};
 }
 
-// The milestone's issues without a PR, by their board stage (issueStage): the grill waits on him, a « Bloquée » one on
-// what its status:blocked comment names, only the queue on the governor's next drive (`queued`: their count).
+// What stands in a release besides its issues without a PR (those are in the waiting list, waitList): its open PRs,
+// and once every issue has one and none is open, the end of the release.
 function releaseBlocks(rel) {
   const out = [];
   const open = rel.prs.filter(p => p.state === "OPEN");
   const covered = new Set(rel.prs.flatMap(p => p.issues || []));
   const free = (rel.issues || []).filter(i => i.state === "OPEN" && !covered.has(i.number));
-  const at = k => free.filter(i => issueStage(i, rel) === k), s = n => n > 1 ? "s" : "", nums = l => l.slice(0, 5).map(i => "#" + i.number).join(", ");
-  const [grill, framing, blocked, queued, building] = ["grilling", "framing", "blocked", "queued", "building"].map(at);
-  if (grill.length) out.push({item: rel.version, who: "director", why: `${grill.length} issue${s(grill.length)} attend${grill.length > 1 ? "ent" : ""} le grill de ${rel.version}`});
-  if (framing.length) out.push({item: rel.version, who: "guildery", why: `${framing.length} issue${s(framing.length)} à cadrer (ta demande à Product, QA ou Design) : ${nums(framing)}`});
-  if (blocked.length) out.push({item: rel.version, who: "guildery", why: `${blocked.length} issue${s(blocked.length)} bloquée${s(blocked.length)} : ${nums(blocked)}`});
-  if (building.length) out.push({item: rel.version, who: "guildery", why: `${building.length} issue${s(building.length)} en construction, sans PR encore : ${nums(building)}`});
-  if (queued.length) out.push({item: rel.version, who: "governor", why: `${queued.length} issue${s(queued.length)} en file`, queued: queued.length});
   if (!open.length && !free.length) {
     const X = rel.straight || {}, n = reviewBlockers(rel), busyX = straightRun(rel.version) || X.requested != null;
     out.push(!rel.prs.length ? {item: rel.version, who: "director", why: "rien à construire : priorités ? (onglet Cadrage)"}
@@ -78,6 +71,56 @@ function lotBlocks(rel) {
     : {item, who: "governor", why: (Sh.checks || []).filter(c => c.level !== "ok").map(c => c.label).join(" ; ")});
   open.forEach(p => out.push({item: "#" + p.number, url: p.url, title: p.title, ...prBlock(p, true)}));
   return out;
+}
+
+// The chantiers' waiting list, in the drive's order (governor.md § Drive): each release's milestone issues without a PR
+// (releaseBlocks' free ones) by their board stage (issueStage), the launchable ones first, those behind a grill not
+// passed folded to one line per release; a launchable one the last verdict leaves (verdict.left, read by issue numbers,
+// « #1900 #1915 » names both) is « sautée par le drive », with the verdict's why and waiting_on. Then the auto and deps
+// lanes: their mail waiting in the governor's box, else the tick's « no auto: » / « no deps: » note (bin/tick
+// auto_wake, deps_wake), only written on a drive beat. kind: issue | grill | lane.
+const WAIT_STAGE = ["queued", "building", "blocked", "framing"];
+const LANE_WHO = [[/coupé|routine/, "director"], [/quota|pace|lost at the reset/, "budget"], [/GiB free/, "ops"], [/running/, "guildery"], [/gh unavailable|Dependabot/, "external"]];
+function waitList() {
+  const f = S.factory || {}, v = f.verdict || {}, k = f.tick || {}, mail = (f.queues || {}).governor || [], out = [];
+  const left = new Map((v.left || []).flatMap(l => (String(l.item || "").match(/#\d+/g) || []).map(n => [+n.slice(1), l])));
+  (S.releases || []).filter(r => !isLot(r)).forEach(rel => {
+    const covered = new Set(rel.prs.flatMap(p => p.issues || []));
+    const free = (rel.issues || []).filter(i => i.state === "OPEN" && !covered.has(i.number)).map(i => [i, issueStage(i, rel)]);
+    WAIT_STAGE.forEach(st => free.filter(([, s]) => s === st).forEach(([i]) => {
+      const row = {kind: "issue", stage: st, item: "#" + i.number, url: i.url, title: `${rel.version} · ${i.title || ""}`};
+      const l = st === "queued" && left.get(i.number), b = st === "blocked" && blockedWhy(i);
+      out.push(l ? {...row, skipped: true, why: l.why || "", who: l.waiting_on || "governor", at: v.at}
+        : st === "queued" ? {...row, why: "lançable : le prochain drive la lance", who: "governor"}
+        : b ? {...row, why: "bloquée : " + b.why, who: "guildery", at: b.at}
+        : st === "framing" ? {...row, why: "à cadrer (ta demande à Product, QA ou Design)", who: "guildery"}
+        : {...row, why: "en construction, sans PR encore", who: "guildery"});
+    }));
+    const g = free.filter(([, s]) => s === "grilling").length;
+    if (g) out.push({kind: "grill", item: rel.version, href: `#releases/${rel.version}/grill`, who: "director",
+      why: `${g} issue${g > 1 ? "s" : ""} attend${g > 1 ? "ent" : ""} le grill de ${rel.version}`});
+  });
+  const notes = String(k.drive || "").split("; ");
+  [["auto", "voie auto"], ["deps", "voie deps"]].forEach(([lane, item]) => {
+    const m = mail.find(x => (x.name || "").endsWith(`-${lane}.md`));
+    const note = notes.find(s => s.startsWith(`no ${lane}: `) || s.startsWith(`${lane} mail sent`));
+    out.push(m ? {kind: "lane", item, who: "governor", at: m.at, why: `mail ${lane} en attente dans la boîte du maestro : ${m.text}`}
+      : note && note.startsWith("no ") ? {kind: "lane", item, why: "pas lancée : " + note.slice(`no ${lane}: `.length),
+        who: (LANE_WHO.find(([re]) => re.test(note)) || [0, "governor"])[1]}
+      : note ? {kind: "lane", item, who: "governor", why: note}
+      : {kind: "lane", item, who: "governor", why: `décidée au prochain drive (${dayhm(k.next_drive) || "au prochain battement"}) : le dernier battement n'en était pas un`});
+  });
+  return out;
+}
+function waitPanel(list) {
+  const f = S.factory || {}, k = f.tick || {}, mail = (f.queues || {}).governor || [];
+  const n = list.filter(x => x.stage === "queued").length, free = k.cap == null ? "?" : Math.max(0, k.cap - k.workers), s = x => x > 1 ? "s" : "";
+  return `<p class="small muted" style="margin-top:0">${n} lançable${s(n)} · ${free} chantier${s(free)} libre${s(free)} · prochain drive ${dayhm(k.next_drive) || "au prochain battement"}
+      · boîte du maestro : ${mail.length} mail${s(mail.length)}${mail.length ? `, le plus ancien ${hm(mail[0].at)}` : ""}</p>
+    <table class="list">${list.map(x => `<tr><td style="white-space:nowrap">${x.url ? `<a href="${esc(x.url)}" target="_blank">${esc(x.item)}</a>`
+      : x.href ? `<a href="${esc(x.href)}">${esc(x.item)}</a>` : `<b>${esc(x.item)}</b>`}</td>
+      <td class="small">${x.title ? `<span class="muted">${esc(x.title.slice(0, 70))}</span><br>` : ""}${x.skipped ? `<span class="chip warn">sautée par le drive</span> ` : ""}${esc(x.why)}</td>
+      <td>${whoChip(x.who)}</td><td class="small muted" style="white-space:nowrap">${ago(x.at)}</td></tr>`).join("")}</table>`;
 }
 
 function tickPanel() {
@@ -340,17 +383,17 @@ function renderFactory() {
   const others = host.filter(h => !h.worker && !selfWork(h));
   const board = S.improvements || [], nb = f => board.filter(f).length;
   const blocks = (S.releases || []).map(r => [r, isLot(r) ? lotBlocks(r) : releaseBlocks(r)]);
-  const all = blocks.flatMap(([, b]) => b);
-  const n = w => all.filter(b => b.who === w).length;
+  const all = blocks.flatMap(([, b]) => b), wait = waitList(), waitIssues = wait.filter(x => x.kind !== "lane");
+  const n = w => all.filter(b => b.who === w).length, nDir = n("director") + waitIssues.filter(x => x.who === "director").length;
   const k = f.tick || {};
   const why = [];
   if (S.paused.on) why.push(["bad", "La Guildery est en pause."]);
   if (["hold", "hard-stop"].includes(k.decision)) why.push(["bad", k.reason]);
   if (k.workers < k.cap && /no drive wake/.test(k.drive || "")) why.push(["", k.drive.replace("no drive wake: ", "Pas de drive : ")]);
-  const queued = all.reduce((t, b) => t + (b.queued || 0), 0), free = k.cap - k.workers;
+  const queued = waitIssues.filter(x => x.stage === "queued" && !x.skipped).length, free = k.cap - k.workers;
   if (queued && free > 0) why.push(["warn", `${queued} issue${queued > 1 ? "s" : ""} en file et ${free} chantier${free > 1 ? "s" : ""} libre${free > 1 ? "s" : ""} : le prochain drive doit ${queued > 1 ? "les" : "la"} lancer.`]);
   if (n("governor")) why.push(["acc", `${n("governor")} élément${n("governor") > 1 ? "s" : ""} attendent le maestro (rebase, revue, corrections, ton retour).`]);
-  if (n("director")) why.push(["warn", `${n("director")} élément${n("director") > 1 ? "s" : ""} attendent ta décision.`]);
+  if (nDir) why.push(["warn", `${nDir} élément${nDir > 1 ? "s" : ""} attendent ta décision.`]);
   if (nb(i => i.who === "director")) why.push(["warn", `${nb(i => i.who === "director")} amélioration${nb(i => i.who === "director") > 1 ? "s" : ""} de la Guildery attendent ton Go ou ton commit (Auto-amélioration).`]);
   return subNav("releases") + `<p class="small muted" style="margin:0 0 12px">Réglages des chantiers : <a href="#settings/factory">Réglages › Chantiers</a></p>
     <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Pourquoi ça n'avance pas</h2>
@@ -366,12 +409,13 @@ function renderFactory() {
         ${others.map(sessionCard).join("") || `<div class="empty">Aucune.</div>`}</section>
       <section class="panel" style="padding:1rem"><h2 class="sec">Files d'attente</h2>${queuePanel()}</section>
     </div><div>
+      <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Liste d'attente des chantiers</h2>${waitPanel(wait)}</section>
       <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Dernier battement</h2>${tickPanel()}</section>
       <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Bloqué, et par qui</h2>
-        ${blocks.map(([r, b]) => `<h3 class="small">${esc(relLabel(r))}${isLot(r) ? ` <span class="chip vio">auto</span>` : ""}</h3><table class="list">${b.map(x =>
+        ${blocks.filter(([, b]) => b.length).map(([r, b]) => `<h3 class="small">${esc(relLabel(r))}${isLot(r) ? ` <span class="chip vio">auto</span>` : ""}</h3><table class="list">${b.map(x =>
           `<tr><td style="white-space:nowrap">${x.url ? `<a href="${esc(x.url)}" target="_blank">${esc(x.item)}</a>` : `<b>${esc(x.item)}</b>`}</td>
             <td class="small">${x.title ? `<span class="muted">${esc(x.title.slice(0, 70))}</span><br>` : ""}${esc(x.why)}</td><td>${whoChip(x.who)}</td></tr>`).join("")}</table>`).join("")
-          || `<div class="empty">GitHub pas encore lu.</div>`}</section>
+          || `<div class="empty">${(S.releases || []).length ? "Ni PR ouverte ni fin de release : les issues sans PR sont dans la liste d'attente." : "GitHub pas encore lu."}</div>`}</section>
       <section class="panel" style="padding:1rem"><h2 class="sec">Dernier verdict du maestro</h2>${verdictPanel()}</section>
     </div></div>`;
 }
