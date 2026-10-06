@@ -33,12 +33,21 @@ milestone), the trace in the cadrage's conversation.
 Updates are pushed (server-sent events) as soon as the state changes; `?once`
 loads once without the live connection (headless screenshots). Off loopback the
 page asks for the login set with `console passwd`, then
-a signed cookie keeps the device in for 90 days. POSTs also need the X-Guildery
-header and a same-host Origin. Off the LAN (the Freebox's WireGuard VPN), only
+a signed cookie keeps the device in for 90 days. Off the LAN (the Freebox's WireGuard VPN), only
 the authorised devices get in (REMOTE_DEVICES and operating/remote-devices.json),
 while operating/REMOTE_ON exists (opened on Discord or from the console on the
 LAN, closed after REMOTE_IDLE_MIN without use): every other request gets a 403
 before the login (« Accès distant », class Remote).
+
+Three guards come before anything else (fiche c08, DNS rebinding and CSRF):
+- Host: only the names listed at startup, each with :PORT (localhost,
+  127.0.0.1, [::1], the host name, <host>.local, the LAN IP, STACK_HOST and
+  CONSOLE_HOSTS, empty by default: a VPN name, say); any other Host gets a 403
+  on GET, POST and OPTIONS, and the redirect to https never copies it.
+- Origin: required on every POST, the login included, and equal to
+  SCHEME://<the admitted Host>; the API's POSTs also need the X-Guildery header.
+- Body: read once (Handler.body), its Content-Length within the endpoint's
+  limit: 400 when unreadable or negative, 413 above, the body never read then.
 
 HTTPS when CONSOLE_TLS_CERT and CONSOLE_TLS_KEY exist (bin/tls, a local
 authority installed once per device): on the same port, a request in clear is
@@ -104,8 +113,8 @@ def conf(*names: str) -> dict:
 
 
 C = conf("INKLYNE_REPO", "INKLYNE_DIR", "RELEASE_BRANCH", "STACK_BIND", "STACK_HOST", "STACK_PORTAL_PORT",
-         "CONSOLE_BIND", "CONSOLE_PORT", "CONSOLE_TLS_CERT", "CONSOLE_TLS_KEY", "WEEKLY_HARD_PCT", "PR_MAX_TOTAL_LOC",
-         "MODEL_scout", "MODEL_default", "MODEL_slow", "CONTEXT_WARN_PCT", "DISCORD_OFF_FILE",
+         "CONSOLE_BIND", "CONSOLE_PORT", "CONSOLE_HOSTS", "CONSOLE_TLS_CERT", "CONSOLE_TLS_KEY", "WEEKLY_HARD_PCT",
+         "PR_MAX_TOTAL_LOC", "MODEL_scout", "MODEL_default", "MODEL_slow", "CONTEXT_WARN_PCT", "DISCORD_OFF_FILE",
          "LAN_NET", "REMOTE_DEVICES", "REMOTE_IDLE_MIN", "VOICE_TTS", "VOICE_TTS_DEVICE",
          "PRODUCT_NAME", "PRODUCT_PITCH", "RELEASE_NOTES_URL", "INSTANCE_NAME", "INSTANCE_TAGLINE", "CONSOLE_SKIN",
          "CONSOLE_IMAGERY")
@@ -441,14 +450,36 @@ code{{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--chi
 <button>Se connecter</button></form></body></html>""".encode()
 
 
+def lan_ip() -> str:
+    """This machine's LAN address, the source of its default route; "" when none."""
+    try:
+        out = subprocess.run(["ip", "-4", "route", "get", "1.1.1.1"], capture_output=True, text=True).stdout
+    except OSError:
+        return ""
+    m = re.search(r"\bsrc (\S+)", out)
+    return m.group(1) if m else ""
+
+
 def lan_host() -> str:
     if C["STACK_HOST"]:
         return C["STACK_HOST"]
     if BIND == "127.0.0.1":
         return "localhost"
-    out = subprocess.run(["ip", "-4", "route", "get", "1.1.1.1"], capture_output=True, text=True).stdout
-    m = re.search(r"\bsrc (\S+)", out)
-    return m.group(1) if m else "localhost"
+    return lan_ip() or "localhost"
+
+
+def console_hosts() -> frozenset:
+    """The Host values the console answers, each name with :PORT (DNS
+    rebinding): loopback, the host name and <host>.local, the LAN IP,
+    STACK_HOST and CONSOLE_HOSTS (names separated by spaces or commas, an IPv6
+    in brackets). Read once at startup: a name added needs a restart."""
+    name = socket.gethostname()
+    names = {"localhost", "127.0.0.1", "[::1]", name, f"{name}.local", lan_host(), lan_ip(), C["STACK_HOST"],
+             *re.split(r"[\s,]+", C["CONSOLE_HOSTS"])}
+    return frozenset(f"{n.lower()}:{PORT}" for n in names if n)
+
+
+HOSTS = frozenset()   # console_hosts(), set at startup (__main__): empty, every Host is refused
 
 
 def now_iso() -> str:
@@ -5019,6 +5050,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
         c = http.cookies.SimpleCookie(self.headers.get("Cookie", "")).get(COOKIE)
         return bool(c and cookie_ok(c.value))
 
+    def host_ok(self) -> bool:
+        """DNS rebinding: a Host off HOSTS (console_hosts) gets a 403 here,
+        before anything else; its body, if any, is not read."""
+        if self.headers.get("Host", "").lower() in HOSTS:
+            return True
+        self.close_connection = True
+        msg = "Nom d'hôte non admis par la console : l'ajouter à CONSOLE_HOSTS, puis redémarrer la console."
+        if urlsplit(self.path).path.startswith("/api/"):
+            self.send(403, json.dumps({"error": msg}, ensure_ascii=False).encode())
+        else:
+            self.send(403, msg.encode(), "text/plain; charset=utf-8")
+        return False
+
     def remote_ok(self) -> bool:
         """Off the LAN: only an authorised device, while operating/REMOTE_ON
         exists (class Remote). Else a 403 here, before the login; an unknown
@@ -5068,15 +5112,32 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send(code, login_page(error), "text/html; charset=utf-8", referrer="same-origin")
 
     def same_origin(self) -> bool:
-        origin = self.headers.get("Origin", "")
-        return not origin or urlsplit(origin).netloc == self.headers.get("Host", "")
+        """The Origin, required, is this console under the Host it admitted."""
+        return self.headers.get("Origin", "").lower() == f"{SCHEME}://{self.headers.get('Host', '').lower()}"
+
+    def body(self, limit: int, big: str = "corps trop gros") -> bytes | None:
+        """The request's body, its Content-Length within [0, limit] (none = 0);
+        else answered here, 400 unreadable or negative, 413 above `limit` (with
+        `big`), the body not read, and None."""
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = -1
+        if 0 <= n <= limit:
+            return self.rfile.read(n)
+        self.close_connection = True
+        self.send(413 if n > limit else 400, json.dumps({"error": big if n > limit else "Content-Length illisible"},
+                                                        ensure_ascii=False).encode())
+        return None
 
     def login(self):
-        n = int(self.headers.get("Content-Length") or 0)
-        form = parse_qs(self.rfile.read(min(n, 4000)).decode(errors="replace"))
+        raw = self.body(4000)
+        if raw is None:
+            return
+        form = parse_qs(raw.decode(errors="replace"))
         a = auth()
         user, pw = form.get("user", [""])[0].strip(), form.get("password", [""])[0]
-        if a and self.same_origin() and hmac.compare_digest(user.encode(), a["user"].encode()) \
+        if a and hmac.compare_digest(user.encode(), a["user"].encode()) \
                 and hmac.compare_digest(pw_hash(pw, a["salt"]), a["hash"]):
             self.send_response(303)
             self.send_header("Set-Cookie", f"{COOKIE}={session_cookie(a)}; HttpOnly; SameSite=Lax; Path=/; "
@@ -5088,7 +5149,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.login_page(401, "Identifiant ou mot de passe incorrect." if a else "")
 
     def do_GET(self):
-        if not self.remote_ok():
+        if not self.host_ok() or not self.remote_ok():
             return
         g = self.gate()
         if not g:
@@ -5244,7 +5305,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return lambda body: head + body[1:]
 
     def do_POST(self):
-        if not self.remote_ok():
+        if not self.host_ok() or not self.remote_ok():
+            return
+        if not self.same_origin():   # every POST, the login included (CSRF, DNS rebinding)
+            self.close_connection = True   # the body is not read
+            self.send(403, b'{"error":"cross-site request refused"}')
             return
         path = urlsplit(self.path).path
         if path in REMOTE_LAN_ONLY and client(self.client_address[0])[1]:
@@ -5260,9 +5325,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not g:
             return
         url, q = g
-        # CSRF: a custom header forces a CORS preflight, which we never grant,
-        # and the Origin (when sent) must be this host.
-        if self.headers.get("X-Guildery") != "1" or not self.same_origin():
+        # CSRF: a custom header forces a CORS preflight, which we never grant.
+        if self.headers.get("X-Guildery") != "1":
             self.send(403, b'{"error":"cross-site request refused"}')
             return
         if url.path == "/api/upload":
@@ -5275,9 +5339,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.speak()
         if url.path == "/api/voice/warm":
             return self.voice_warm()
+        raw = self.body(64_000)
+        if raw is None:
+            return
         try:
-            n = int(self.headers.get("Content-Length") or 0)
-            data = json.loads(self.rfile.read(min(n, 64_000)) or b"{}")
+            data = json.loads(raw or b"{}")
             src = client(self.client_address[0])[0]
             res = remote_act(url.path, data, src) if url.path in REMOTE_LAN_ONLY \
                 else push_act(url.path, data, src) if url.path.startswith("/api/push/") else act(url.path, data)
@@ -5290,12 +5356,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def upload(self, q):
         """POST /api/upload?name=<file name>, the raw bytes as the body: one
         attachment to stage; /api/message then names it in `attachments`."""
+        raw = self.body(ATTACH_MAX_BYTES, "fichier trop gros (5 Mo au plus)")
+        if raw is None:
+            return
         try:
-            n = int(self.headers.get("Content-Length") or 0)
-            if n > ATTACH_MAX_BYTES:
-                self.close_connection = True   # the body is not read
-                raise ValueError("fichier trop gros (5 Mo au plus)")
-            res = stage_upload(q.get("name", [""])[0], self.rfile.read(n))
+            res = stage_upload(q.get("name", [""])[0], raw)
             self.send(200, json.dumps(res).encode())
         except (ValueError, TypeError) as e:
             self.send(400, json.dumps({"error": str(e)}).encode())
@@ -5329,16 +5394,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
             from_s = float(q.get("from", ["0"])[0]) if partial else 0.0
         except ValueError:
             from_s = -1.0
-        try:
-            n = int(self.headers.get("Content-Length") or 0)
-        except ValueError:
-            n = -1
-        if not 0 <= from_s <= 300 or not 0 < n <= VOICE_MAX_BYTES:   # 300: past any recording (3 min)
+        if not 0 <= from_s <= 300:   # 300: past any recording (3 min)
             self.close_connection = True   # the body is not read
-            return self.send(413 if n > VOICE_MAX_BYTES else 400, json.dumps(
-                {"error": "enregistrement trop gros (4 Mo au plus)" if n > VOICE_MAX_BYTES
-                 else "enregistrement vide" if n <= 0 else "from illisible"}, ensure_ascii=False).encode())
-        audio = self.rfile.read(n)
+            return self.send(400, json.dumps({"error": "from illisible"}, ensure_ascii=False).encode())
+        audio = self.body(VOICE_MAX_BYTES, "enregistrement trop gros (4 Mo au plus)")
+        if audio is None:
+            return
+        if not audio:
+            return self.send(400, json.dumps({"error": "enregistrement vide"}, ensure_ascii=False).encode())
         if not VOICE_LOCK.acquire(blocking=False):
             return self.send(429, json.dumps({"error": "une transcription est déjà en cours : réessaie dans un instant"},
                                              ensure_ascii=False).encode())
@@ -5406,8 +5469,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         or told to load this voice, never waited for; 204 at once. A reading
         under way (SPEAK_LOCK held): the worker is up already. Not set up: the
         worker exits 2 and is not tried again for VOICE_WORKER_RETRY_S."""
+        raw = self.body(4000)
+        if raw is None:
+            return
         try:
-            d = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 4000)) or b"{}")
+            d = json.loads(raw or b"{}")
         except ValueError:
             d = None
         voice = str(d.get("voice") or VOICE_TTS) if isinstance(d, dict) else ""
@@ -5474,8 +5540,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         chunk only when bin/voice ended well (else the page sees a cut stream).
         voice.speak records lengths, device, times and `worker`, no content."""
         err = lambda status, msg: self.send(status, json.dumps({"error": msg}, ensure_ascii=False).encode())   # noqa: E731
+        raw = self.body(4000)
+        if raw is None:
+            return
         try:
-            d = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 4000)) or b"{}")
+            d = json.loads(raw or b"{}")
         except ValueError:
             return err(400, "requête illisible")
         if not isinstance(d, dict):
@@ -5572,8 +5641,8 @@ class Plain(Handler):
                 self.send(404, b"not found", "text/plain")
             return
         self.close_connection = True   # a POST's body is not read
-        host = self.headers.get("Host", "")
-        if not re.fullmatch(r"[\w.\-]+(:\d+)?|\[[\d:a-fA-F.]+\](:\d+)?", host):
+        host = self.headers.get("Host", "").lower()
+        if host not in HOSTS:   # never a Host off the list in Location
             host = f"{lan_host()}:{PORT}"
         self.send(301, b"", "text/plain", [("Location", f"https://{host}{self.path}")])
 
@@ -5616,6 +5685,7 @@ if __name__ == "__main__":
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))   # systemd's stop runs atexit: the voice worker is killed
     gh_cache_load()   # before the watcher's first read replaces it
     threading.Thread(target=watcher, daemon=True).start()
+    HOSTS = console_hosts()
     srv = Server((BIND, PORT), Handler)
     if TLS:
         srv.tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
