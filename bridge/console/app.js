@@ -1005,12 +1005,13 @@ function renderReleases(arg) {
         <div class="rel-title">
           <h2><button onclick="toggleRel('${esc(rel.branch)}')" aria-expanded="${!shut}"><span class="caret">${ico("chev")}</span>${esc(relLabel(rel))}</button></h2>
           <button type="button" class="copy hide-m" data-copy="${esc(rel.branch)}" title="copier le nom de la branche"><code>${esc(rel.branch)}</code></button>${current}${lotChips}
-          <span class="rel-acts">${relDemos(rel)}${ship}${stackChip}${talk("release-" + rel.version, "governor", "Release " + rel.version)}</span>
+          <span class="rel-acts">${relDemos(rel)}${ship}${talk("release-" + rel.version, "governor", "Release " + rel.version)}</span>
         </div>
         <div class="rel-sub">
           <span class="progress" title="${cols.merged.length} intégrées · ${cols.mergeq.length} en file de merge · ${cols.ready.length} pour toi · ${cols.proving.length} en preuve · ${cols.building.length} en construction">
             ${seg("merged", "--ok")}${seg("mergeq", "--accent")}${seg("ready", "--violet")}${seg("proving", "--gray")}${seg("building", "--gray")}</span>
           <span><b class="num">${cols.merged.length}/${rel.prs.length}</b> PRs intégrées${lot ? lotLine(rel) : issueLine(rel)}</span>
+          ${relFacts(rel, stackChip)}
         </div>
         ${relPulse(rel, todo, forYou, asks)}
         ${relTabs(rel, on)}
@@ -1019,6 +1020,35 @@ function renderReleases(arg) {
       ${body}</section>`;
   }).join("");
   return subNav("releases") + `<div class="relbar">${tools}${relRail("rel", rail)}</div>` + notes + `<div class="rellist">${list}</div>`;
+}
+// The card's state line (proposal 2026-10-06-d18), right of its progress, in this order: its stack; its last
+// `make ci` (rel.ci_runs) and its release notes (the notes check of rel.ship, none for a lot), coloured only
+// when not green, a click opens Livraison; what its recorded sessions cost (rel.facts, the archive's count);
+// how long it has been open (rel.opened_at; a lot dated on its coming reset shows no age).
+function relFacts(rel, stackChip) {
+  const v = rel.version, Sh = rel.ship || {}, ck = id => (Sh.checks || []).find(c => c.id === id);
+  const plain = s => String(s || "").replace(/`/g, "");
+  const ship = (cls, txt, title) => `<button type="button" class="chip ${cls}" onclick="pickStep('${esc(v)}','ship')" title="${esc(title)}">${txt}</button>`;
+  const same = (a, b) => !!a && !!b && (a.startsWith(b) || b.startsWith(a));
+  const run = (rel.ci_runs || [])[0], L = (rel.ship_facts || {}).ledger || {}, led = ck("ledger");
+  let ci;
+  if (!run) ci = ship("off", "make ci aucun", ["Aucun make ci de cette release", led && plain(led.label)].filter(Boolean).join("\n"));
+  else {   // the head, or the commit under it when the head only adds the ledger line (the run is on that one)
+    const cur = same(run.sha, rel.head) || (L.only_ledger && same(run.sha, L.parent));
+    const [l, cls] = cur ? LAB_STATUS[run.status] || [run.status, "warn"] : ["périmé", "warn"];
+    ci = ship(cls === "ok" ? "" : cls, `make ci ${esc(l)}`, [`${dayhm(run.finished_at)} · ${String(run.sha || "").slice(0, 8)}${cur ? "" : ` (tête ${String(rel.head || "").slice(0, 8)})`}`,
+      (run.failed || []).length ? `en échec : ${run.failed.join(", ")}` : "", led && plain(led.label)].filter(Boolean).join("\n"));
+  }
+  const N = ck("notes"), left = (Sh.notes_left || []).length;
+  const notes = isLot(rel) || !N ? "" : ship(N.level === "ok" ? "" : N.level === "bad" ? "bad" : "warn",
+    N.level === "ok" ? "notes à jour" : N.level === "bad" ? "notes absentes" : left ? `notes : ${left} changement${left > 1 ? "s" : ""} après` : "notes illisibles",
+    plain(N.label));
+  const F = rel.facts || {};
+  const cost = `<span class="chip" title="${esc([...Object.entries(F.by_kind || {}).map(([k, x]) => `${k} : ${x.count} · ${usd(x.cost_usd)}`),
+    `${F.count || 0} session${F.count > 1 ? "s" : ""} enregistrée${F.count > 1 ? "s" : ""}, depuis le 2 oct. (scopes enregistrés depuis)`].join("\n"))}">${usd(F.cost_usd || 0)}</span>`;
+  const o = t(rel.opened_at), days = o ? Math.floor((Date.now() - o) / 86400000) : -1;
+  const age = days < 0 ? "" : `<span class="chip" title="ouverte le ${esc(o.toLocaleDateString("fr-FR", {day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris"}))}">ouverte depuis ${days} j</span>`;
+  return `<span class="relfacts">${stackChip}${ci}${notes}${cost}${age}</span>`;
 }
 // « Nouvelle release »: he picks the nature, the console proposes the next free
 // version of it (or a milestone already planned), suggests directions on demand

@@ -1898,7 +1898,7 @@ def fetch_releases(open_prs: list[dict]) -> tuple[list[dict], dict]:
         mp = main_prs(to_main, merged_main)
         releases.append({"branch": br, "version": ver, "head": head, "milestone": ms and {
             "title": ms["title"], "url": ms["html_url"], "open": ms["open_issues"], "closed": ms["closed_issues"],
-            "due": ms.get("due_on")}, "issues": issues, "prs": prs, "vs_main": vs_main,
+            "due": ms.get("due_on"), "created": ms.get("created_at")}, "issues": issues, "prs": prs, "vs_main": vs_main,
             "to_main": mp["to_main"], "merged_main": mp["merged_main"],
             "ship_facts": {} if merged_main or not head else ship_facts(head, ver)})
     held = {i["number"] for r in releases for i in r["issues"]}
@@ -3035,18 +3035,31 @@ def issue_state(issue: dict, msgs: list[dict], sess: list[dict]) -> dict:
 def release_view(rel: dict, msgs: list[dict], stks: list[dict], running: set = frozenset(), sess: list[dict] = ()) -> dict:
     """One release as the page shows it: GitHub's data and each step's view.
     `running`: the roles of the running sessions (a step in progress); `sess`:
-    the sessions, for each issue's state (issue_state)."""
+    the sessions, for each issue's state (issue_state) and its card's state line
+    (proposal 2026-10-06-d18): `facts`, what its sessions cost (release_sessions,
+    as its archive counts it), and `opened_at`."""
     rv = review_view(rel, msgs)
     cards = [m for m in msgs if m["thread"].startswith("issue-")]
     builds = [s for s in sess if (s.get("role") or "").startswith("build-")]
+    rs = release_sessions(rel, sess)
+    facts = {k: rs[k] for k in ("cost_usd", "count", "by_kind")}
     if rel.get("kind") == "auto":   # a lot: its review and its Livraison only (fetch_lots)
-        return rel | {"review": rv, "ship": lot_ship_view(rel, rv, running),
+        return rel | {"review": rv, "ship": lot_ship_view(rel, rv, running), "facts": facts, "opened_at": rel["date"],
                       "issues": [i | issue_state(i, cards, builds) for i in rel["issues"]]}
     stk = next((s for s in stks if s.get("branch") == rel["branch"]), None)
     views = {"scope": scope_view(rel, msgs), "grill": grill_view(rel, msgs), "review": rv, "straight": straight_view(rel, stk, rv)}
     return rel | {"summary": relsum_view(rel), "priority": relprio_view(rel), **views, "ship": ship_view(rel, views, running),
-                  "ci_runs": release_ci_runs(rel["version"]),
+                  "ci_runs": release_ci_runs(rel["version"]), "facts": facts, "opened_at": opened_at(rel, msgs, rs),
                   "issues": [i | issue_state(i, cards, builds) for i in rel["issues"]]}
+
+
+def opened_at(rel: dict, msgs: list[dict], rs: dict) -> str | None:
+    """When a release opened: the first message of its cadrage (scope-<v>, which
+    launch_release writes), else its first recorded session, else its milestone's
+    creation (a milestone planned early ages it). The merge-base with main can't
+    tell: main is merged back into the branches."""
+    scope = [m["at"] for m in msgs if subject(m["thread"]) == f"scope-{rel['version']}"]
+    return min(scope, default=None) or rs["first"] or (rel.get("milestone") or {}).get("created")
 
 
 # ---------------------------------------------------------------- archives

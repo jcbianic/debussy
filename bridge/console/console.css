@@ -203,9 +203,11 @@ h2.sec{font:600 17px/1.25 var(--serif);margin:0 0 12px;display:flex;align-items:
 .rel-head h2 button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;border-radius:var(--r1)}
 .rel-head h2 button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .rel-acts{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto}
-.rel-acts>a:not(.chip){font-size:12.5px;font-weight:600;padding:2px 10px;border:1px solid var(--line2);border-radius:var(--pill);line-height:18px}
-.rel-acts>a:not(.chip):hover{text-decoration:none;border-color:var(--accent)}
+.rel-acts>a:not(.chip),.relfacts>a:not(.chip){font-size:12.5px;font-weight:600;padding:2px 10px;border:1px solid var(--line2);border-radius:var(--pill);line-height:18px}
+.rel-acts>a:not(.chip):hover,.relfacts>a:not(.chip):hover{text-decoration:none;border-color:var(--accent)}
 .rel-sub{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+/* The card's state line (proposal 2026-10-06-d18): stack, make ci, notes, cost, age; under the bar on a phone */
+.relfacts{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto}.relfacts .chip.off{color:var(--muted)}
 .relpulse{display:grid;gap:6px;font-size:12.5px}.relpulse>div{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .relpulse b{font-weight:600;color:var(--muted);min-width:6.5em}
 .progress{flex:0 0 220px;height:6px;background:var(--line);border-radius:var(--pill);overflow:hidden;display:flex}
@@ -605,7 +607,7 @@ html.speaking .drawer{bottom:calc(12px + var(--pillh))}html.speaking .toasts{bot
   .grid2,.rel-foot,.docs{grid-template-columns:minmax(0,1fr)}.prop dl,.impd dl{grid-template-columns:minmax(0,1fr);gap:2px}.prop dt,.impd dt{margin-top:6px}
   .col{padding:10px 12px 12px}.col.empty-col,.col.stacked .sub.empty-sub{display:none}.col.stacked{padding:0}
   main{padding:12px 12px 40px}.rel-head{padding:12px}.rel-title h2{font-size:18px}.rel-acts{margin-left:0}
-  .progress{flex:1 1 100%;order:-1}.rel-foot{padding:12px}
+  .progress{flex:1 1 100%;order:-1}.relfacts{flex:1 1 100%;margin-left:0}.rel-foot{padding:12px}
   .budget .modes{grid-template-columns:1fr}.msg{max-width:94%}
   .composer{position:sticky;bottom:0;padding:10px 12px}.depts{grid-template-columns:1fr}
   .doclist{display:flex;gap:4px;overflow-x:auto;white-space:nowrap;padding:6px}.doclist button{display:inline-block;width:auto}
