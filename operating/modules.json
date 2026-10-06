@@ -1,0 +1,13 @@
+{
+  "v": 1,
+  "modules": [
+    {"id": "voix", "label": "Voix", "owner": "guildery",
+     "files": ["bin/voice", "operating/voice-lexicon.tsv"], "switch": null},
+    {"id": "discord", "label": "Discord", "owner": "guildery",
+     "files": ["bin/responder", "bin/notify"], "switch": "discord"},
+    {"id": "vpn", "label": "VPN", "owner": "guildery",
+     "files": ["bin/lib/remote.py", "bin/tls", "bin/serve-demo"], "switch": null},
+    {"id": "gestion-horaires", "label": "Gestion horaires", "owner": "mauricio",
+     "files": [], "switch": null}
+  ]
+}

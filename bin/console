@@ -1060,6 +1060,48 @@ def read_themes() -> tuple[list[dict], dict[str, str]]:
     return themes, {k: v for k, v in a.items() if isinstance(v, str) and v in seen}
 
 
+# The Director's modules (proposal 2026-10-06-d8): operating/modules.json v1,
+# `modules` each {id, label, owner: guildery | mauricio | partagé, files: globs
+# from the root, switch: a MODULES_OFF name or null}, read at every pass. A
+# card's `scope` (its framing's): "instance", "core" or "module:<id>" of a
+# listed module; a "module:<id>" not listed (or the file absent or not v1)
+# falls back to "instance"; any other value, or none, is not passed on. Named
+# only: nothing checks it at landing yet.
+MODULES = HOME / "operating/modules.json"
+MODULE_OWNERS = ("guildery", "mauricio", "partagé")
+
+
+def read_modules() -> list[dict]:
+    """The modules well formed (an id [a-z0-9-], once, a label, a known owner,
+    files a list of strings, switch a string or null) in their order; [] when
+    the file is absent, not JSON or not v1."""
+    try:
+        d = json.loads(MODULES.read_text())
+    except (OSError, ValueError):
+        return []
+    if not isinstance(d, dict) or d.get("v") != 1 or not isinstance(d.get("modules"), list):
+        return []
+    out, seen = [], set()
+    for m in d["modules"]:
+        if isinstance(m, dict) and isinstance(m.get("id"), str) and re.fullmatch(r"[a-z0-9][a-z0-9-]*", m["id"]) \
+                and m["id"] not in seen and isinstance(m.get("label"), str) and m["label"].strip() \
+                and m.get("owner") in MODULE_OWNERS and isinstance(m.get("files"), list) \
+                and all(isinstance(f, str) for f in m["files"]) and (m.get("switch") is None or isinstance(m["switch"], str)):
+            seen.add(m["id"])
+            out.append({"id": m["id"], "label": m["label"].strip(), "owner": m["owner"],
+                        "files": m["files"], "switch": m.get("switch")})
+    return out
+
+
+def card_scope(s, module_ids: set[str]) -> dict:
+    """{"scope": ...} for a framing's `scope` (MODULES), {} when not passed on."""
+    if s in ("instance", "core"):
+        return {"scope": s}
+    if isinstance(s, str) and s.startswith("module:"):
+        return {"scope": s if s[7:] in module_ids else "instance"}
+    return {}
+
+
 def improvements(msgs: list[dict], sess: list[dict]) -> list[dict]:
     now = datetime.now(PARIS)
     answers, ideas = {}, {}
@@ -1089,6 +1131,7 @@ def improvements(msgs: list[dict], sess: list[dict]) -> list[dict]:
             runs.setdefault(m[1], s)
     out, (themes, assign) = [], read_themes()
     theme_ids = {t["id"] for t in themes}
+    module_ids = {m["id"] for m in read_modules()}
     for pid in framed.keys() | ideas.keys():
         p, idea, a, run = framed.get(pid) or {}, ideas.get(pid), answers.get(pid), runs.get(pid)
         ans = (a or {}).get("answer")
@@ -1138,6 +1181,7 @@ def improvements(msgs: list[dict], sess: list[dict]) -> list[dict]:
                     "reply": a, "report": report,
                     **({"series": p["series"].strip()[:40]} if isinstance(p.get("series"), str) and p["series"].strip() else {}),
                     "theme": p["theme"] if isinstance(p.get("theme"), str) and p["theme"] in theme_ids else assign.get(pid, ""),
+                    **card_scope(p.get("scope"), module_ids),
                     "run": run and {k: run.get(k) for k in ("id", "status", "started_at", "ended_at", "cost_usd")}})
     out.sort(key=lambda i: i["done_at"] or i["since"] or "", reverse=True)
     return out
@@ -3667,6 +3711,7 @@ def build_state() -> dict:
         "roster": roster(), "workflows": WF, "signals": signals(CACHE["gh"], sess, ev, asks, stks, q, board),
         "running_roles": [s["role"] for s in running], "asks": asks, "verdicts": verdicts, "improvements": board,
         "improvement_themes": read_themes()[0],   # the board's archive drawers, in order
+        "modules": read_modules(),   # the Director's modules: a card's scope « Module <label> »
         "dept_work": dept_work(msgs, index),   # Départements › Travaux
         "releases": [release_view(r, msgs, stks, {s["role"] for s in running}, sess) for r in CACHE["gh"] or []] if CACHE["gh"] is not None else None,
         # The « Nouvelle release » form: proposed versions, planned milestones, the last suggestions.

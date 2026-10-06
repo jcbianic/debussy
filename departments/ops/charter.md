@@ -76,7 +76,8 @@ request to frame it.
    "size": "S|M|L",
    "risk": "<what could go wrong, and how we'd notice>",
    "series": "<optional, ≤ 40 chars, e.g. Sûreté>",
-   "theme": "<required: the id of one theme of operating/improvement-themes.json>"
+   "theme": "<required: the id of one theme of operating/improvement-themes.json>",
+   "scope": "instance | core | module:<id>"
  }]}
 ```
    `kind: "ux"` = a change to the console (`bridge/console/*`, `bin/console`),
@@ -93,6 +94,12 @@ request to frame it.
    once delivered and out of the recent cards, it is filed in that theme's
    drawer. No theme fits: pick the closest, and frame a separate proposal that
    adds a line to that list. An id not in the list files it under « À classer ».
+   `scope` (required): what the card touches. `core`: it touches `core/**` or
+   a piece guildery#1 places in the core (PAUSE, the lock, the events, the
+   quota, the HTTP guards, morph and reload); else `module:<id>`: its `files`
+   overlap those of a module of `operating/modules.json` (`<id>` one of its
+   ids); else `instance`. The board shows « Cœur » or « Module <label> » on
+   the card; a `module:<id>` not in that file counts as `instance`.
    An idea with no evidence yet: say so in `evidence` ("none yet: the Director's
    observation"). Never invent evidence.
 4. Reply in the thread, **in French, ≤ 3 lines**: the gist of the framing (what

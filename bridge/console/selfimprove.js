@@ -31,11 +31,16 @@ function consoleVersion() {
 // ------------------------------------------------------------- the board
 
 // The search at its head (like Démos'): a card matches on its id, title, idea, problem, change,
-// files or theme's label, case aside. It filters the columns, the landed folded, the closed and the
-// shelf; a query opens their <details>.
+// files, theme's label or scope's chip, case aside. It filters the columns, the landed folded, the
+// closed and the shelf; a query opens their <details>.
 const impQ = () => (drafts["imp-q"] || "").trim().toLowerCase();
 const impTheme = id => (S.improvement_themes || []).find(x => x.id === id);
-const impHit = (i, q) => !q || [i.id, i.title, i.series, impTheme(i.theme)?.label, i.idea, i.problem, i.change, ...(i.files || [])].join(" ").toLowerCase().includes(q);
+// A card's scope (proposal 2026-10-06-d8, bin/console improvements() `scope`, operating/modules.json):
+// « Cœur », « Module <label> », "" for the instance (implicit, no chip) or a card framed without one.
+const impScope = i => i.scope === "core" ? "Cœur" : String(i.scope || "").startsWith("module:")
+  ? "Module " + (((S.modules || []).find(m => "module:" + m.id === i.scope) || {}).label || i.scope.slice(7)) : "";
+const impScopeChip = i => { const s = impScope(i); return s ? `<span class="chip">${esc(s)}</span>` : ""; };
+const impHit = (i, q) => !q || [i.id, i.title, i.series, impTheme(i.theme)?.label, impScope(i), i.idea, i.problem, i.change, ...(i.files || [])].join(" ").toLowerCase().includes(q);
 function renderBoard() {
   const b = S.improvements || [], q = impQ(), hit = i => impHit(i, q), closed = b.filter(i => i.stage === "closed").filter(hit);
   const shelf = impShelf(), empty = {dropped: "Aucune idée en attente de cadrage.", framed: "Rien à décider.", building: "Rien en cours.", landed: "Rien de livré ces 30 jours."};
@@ -157,7 +162,7 @@ function impCard(i) {
   return `<div class="card clickable ${i.who === "director" ? "mine" : ""} ${idle ? "waiting" : ""}" ${cardClick(t)}>
     <div class="small muted">${esc(i.id)} · ${esc(IMP_SRC[i.source] || i.source)}${i.size ? ` · taille ${esc(i.size)}` : ""} ${talk(t.id, "ops", t.title)}${answeredMark(t.id)}</div>
     <div class="t">${esc(i.title)}</div>
-    <div class="meta">${i.kind === "ux" ? `<span class="chip vio">UI/UX</span>` : ""}${i.who ? whoChip(i.who) : ""}${live ? `<span class="chip acc"><span class="dot live"></span>au travail</span>` : ""}${idle ? WAIT_CHIP : ""}</div>
+    <div class="meta">${i.kind === "ux" ? `<span class="chip vio">UI/UX</span>` : ""}${impScopeChip(i)}${i.who ? whoChip(i.who) : ""}${live ? `<span class="chip acc"><span class="dot live"></span>au travail</span>` : ""}${idle ? WAIT_CHIP : ""}</div>
     <div class="why">${esc(i.why)} · ${esc(ago(i.done_at || i.framed_at || i.since))}</div></div>`;
 }
 const impLive = i => convsOf(impSubj(i.id)).some(c => c.running) || !!(i.run && i.run.status === "running");
@@ -214,7 +219,7 @@ function impDetail(i) {
     return `<dt>${label}</dt><dd><div class="clamp ${o ? "open" : ""}">${html}</div>
       <button class="small" aria-expanded="${o ? "true" : "false"}" aria-label="${o ? "réduire" : "lire plus"} : ${label}" onclick="opened['${k}']=!opened['${k}'];render()">${o ? "réduire" : "lire plus"}</button></dd>`; };
   return `<div class="detail impd"><div class="t">${esc(i.title)}</div>
-    <div class="meta"><span class="chip">${esc(stage)}</span><span class="chip">${esc(IMP_SRC[i.source] || i.source)}</span>${i.kind === "ux" ? `<span class="chip vio">UI/UX</span>` : ""}${i.who ? whoChip(i.who) : ""}</div>
+    <div class="meta"><span class="chip">${esc(stage)}</span><span class="chip">${esc(IMP_SRC[i.source] || i.source)}</span>${i.kind === "ux" ? `<span class="chip vio">UI/UX</span>` : ""}${impScopeChip(i)}${i.who ? whoChip(i.who) : ""}</div>
     <div class="small muted">${esc(i.id)} · ${esc(i.why)}</div>
     ${i.idea ? `<div class="small" style="margin-top:.6rem"><b>L'idée</b> <span class="muted">déposée ${esc(dayhm(i.dropped_at))}</span></div><div class="md small">${md(i.idea)}</div>` : ""}
     ${i.problem ? `<dl>${clamp("probleme", "Problème", linkify(i.problem, S.repo))}
