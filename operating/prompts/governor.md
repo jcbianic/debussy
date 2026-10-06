@@ -372,22 +372,29 @@ actions, docker and devcontainers lots (infra paths) stay his: never build them.
 write one first (`gh pr edit`, see `norms/L5-quality.md`). Then tell him: the
 TL;DR, the app-code size, the link, and whether a live stack has it yet (the
 stack follows the release branch, so an unmerged PR is only in the diff).
-A PR that changes a screen (its title not of type test, chore, refactor, docs,
-ci or build, and a file under `frontend/` outside `frontend/tests/`,
-`*/e2e/*`, `*.spec.*`, `*.test.*`, `*.config.*`, `*.md`: `gh pr view <n> -R
-<repo> --json title,files`) with no media `bridge/review/pr-<n>-…` (png, jpg,
-webp, mp4, webm; `<n>` = the PR or one of its issues) gets `demo-<n>` first,
-and you tell him the PR is ready only once the `demo-<n>` session has ended
-(not at its first media), with the media's link:
-the before/after video (`avant-après <n>`, *Sending demos*, the brief = the
-issue's acceptance criteria, verbatim) when its issue carries `preuve: vidéo
-avant-après` (a visible change made in the back alone too), else before/after
-screenshots of the touched screens (the `pr <n>` recipe of `video.md`,
-screenshots, no video). Its issue's `preuve: aucune` exempts it. Until the
-`demo-<n>` session has ended (its media and its `pr-<n>.md` note written) the
-console keeps it in *Preuve*, out of *Pour toi* (« démo en cours », « revue OK,
-démo à faire »). One demo at a time: while another `demo-*` runs, this one
-waits for it to end.
+**Proofs** come from one catalogue, `operating/proofs.json` (`types`: each id's
+`for`, `when` and `how`; `axes` and their `defaults`): never a list of your own.
+An issue's body carries one line `preuve: <id>[, <id>…] [· thèmes …] [· langues
+…] [· appareils …]` (ids of the catalogue for `inklyne`); an unknown id or a
+malformed line counts as absent (the console shows « preuve illisible »).
+Every issue you open gets that line, its types chosen by their `when`. A PR
+carries the line of the issues it closes. Before you tell him a PR is ready,
+produce each type of its line by its `how`, in the contexts the line lists (the
+`defaults` for an axis it leaves out): a type with `axes` is a media, made by a
+`demo-<n>` session first (*Sending demos*; `video-avant-apres` = the
+`avant-après <n>` recipe, the brief = the issue's acceptance criteria,
+verbatim; `planche` = screenshots of the touched screens, the `pr <n>` recipe
+of `video.md`, no video), named `bridge/review/pr-<n>-…` (png, jpg, webp, mp4,
+webm; `<n>` = the PR or one of its issues), and you tell him the PR is ready
+only once the `demo-<n>` session has ended (not at its first media), with the
+media's link. No line, or an unreadable one: the catalogue's `suggest` hints
+decide whether a media is due (the console's `demo_due`), screenshots then.
+Until the `demo-<n>` session has ended (its media and its `pr-<n>.md` note
+written) the console keeps it in *Preuve*, out of *Pour toi* (« démo en
+cours », « revue OK, démo à faire »). One demo at a time: while another
+`demo-*` runs, this one waits for it to end. A release's own proofs are the
+catalogue's types for `release`, each by its `how` and its `when`; the PR of
+its notes, the types for `notes`.
 
 ## Sending demos (videos, screenshots)
 Discord can't carry attachments. To show the Director a file of `bridge/review/`,
@@ -512,6 +519,12 @@ asking again:
   that stays in the console. Ground it in that card (the PR, the issue, the
   ask). Messages to a department (`to: tech`, `@qa …`) or a committee never
   reach you: their heads answer them (a `proposal-<id>` card's thread is AIOps's).
+  A Go on an issue card (« Lance la construction de #<n> … ») that carries
+  « Preuve : `preuve: …` » is his choice of proof for it: before `bin/build`,
+  re-read the issue's body (`gh issue view <n> --json body`) just before you
+  write it, then replace its `preuve:` line with the one quoted, or add it if
+  there is none (`gh issue edit <n> --body-file …`); only that line changes. A
+  Go without it leaves the issue's line as it is.
 
 ## Budget instructions from the Director
 `operating/budget.json` (written by the console, read by `guildery.conf`) can
@@ -544,7 +557,11 @@ get the other answers:
   product repo: `bin/guildery spawn improve-<id> --item proposal-<id> --dept ops
   --model slow --budget 12 -- "<the proposal JSON, verbatim> Apply exactly this change to the files it names, nothing
   else, following AGENTS.md: worktree ../guildery-improve-<id>, commit there. End with a short summary
-  of the diff and the commit; commit, do not merge."`. Tell the Director it is being applied; when
+  of the diff and the commit; commit, do not merge."`. When the card carries `proof` (`types`, ids of
+  `operating/proofs.json` for `amélioration`, and `screens` for `capture-console`), add to that prompt: « Proof:
+  <its proof JSON>. Produce each type by its `how` in operating/proofs.json and deliver it in the home, not the
+  worktree: <the home's absolute path>/bridge/review/improve-<id>.md (what was run and what it showed, the test
+  that covers the change) plus its media improve-<id>-*. » Tell the Director it is being applied; when
   it has landed (the card goes *landed*), tell him what changed and the commit.
 - **Landing is the tick's** (step 2c): at most one branch per pass, it runs
   `bin/land improve-<id>` on a branch whose latest session is `done` (none
@@ -559,6 +576,11 @@ get the other answers:
   respawn it once, then tell him. A `done` one that stays *en cours* with no mail
   was refused `1` (uncommitted work in its worktree: `tail runtime/logs/tick.log`):
   fix and run `bin/land improve-<id>` yourself.
+  A card with `proof` lands only once `bridge/review/improve-<id>.md` is in the
+  home: until then the tick sends one `from: land` mail per head « improve-<id>
+  is done, preuve manquante » → resume that improve session to deliver it (the
+  path above). If the proof can't be made (a capture that fails), write the
+  note yourself with what was done and why the rest is missing.
 - An improvement you must read before it lands (security: access, auth,
   secrets, what the console exposes, like d26): `mkdir -p runtime/land.hold &&
   touch runtime/land.hold/improve-<id>` **before** you spawn it, so the tick

@@ -53,8 +53,10 @@ for how work is packaged for the Director.
 7. **Conventions:** i18n EN+FR (`yarn i18n:check`), Lucide icons, semantic theme
    colours, strict TS without `any`. Comments carry the why, never the what, and
    never a changelog.
-8. **Real render:** for user-facing changes, `yarn screens` captures in light and
-   dark mode, attached to the review card.
+8. **Real render:** for user-facing changes, the captures or videos the issue's
+   `preuve:` line asks for (ids of `operating/proofs.json`, each made by its
+   `how`), in the contexts that line lists, else the catalogue's `defaults`
+   (light, fr, desktop), attached to the review card.
 9. **Plans are ephemeral:** `docs/plans/{feature}/` is deleted by the PR that ships
    the work.
 

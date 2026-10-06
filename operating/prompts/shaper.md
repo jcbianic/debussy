@@ -39,10 +39,11 @@ Write `$GUILDERY_HOME/bridge/meetings/<today YYYY-MM-DD>/shape-<priority id>.md`
      reaches that persona (one line: how). If the visible effect ships in another
      issue, write `kind: enabler` + `why:` (the engineering gain) instead.
    - user-visible acceptance criteria
-   - a line `preuve: vidéo avant-après | planche | aucune`, copied as-is into
-     the issue body: `vidéo avant-après` when the issue changes what happens
-     after a user action (navigation, resume, save, displayed state),
-     `planche` when only the look changes, `aucune` when nothing is visible
+   - a line `preuve: <id>[, <id>…] [· thèmes …] [· langues …] [· appareils …]`,
+     copied as-is into the issue body: ids of `$GUILDERY_HOME/operating/proofs.json`
+     whose `for` holds `inklyne`, each chosen by its `when` (the `required` ones
+     always; `aucune` when nothing is visible); the contexts only for a type
+     with `axes`, and only those off the catalogue's `defaults`
    - files/modules likely touched, and whether it hits protected paths (auth,
      billing, migrations, infra, AI prompts)
    - test tier (vitest / ui-integration / pytest / e2e-live)

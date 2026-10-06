@@ -77,7 +77,8 @@ request to frame it.
    "risk": "<what could go wrong, and how we'd notice>",
    "series": "<optional, ≤ 40 chars, e.g. Sûreté>",
    "theme": "<required: the id of one theme of operating/improvement-themes.json>",
-   "scope": "instance | core | module:<id>"
+   "scope": "instance | core | module:<id>",
+   "proof": {"types": ["tests-guildery", "smoke"], "screens": []}
  }]}
 ```
    `kind: "ux"` = a change to the console (`bridge/console/*`, `bin/console`),
@@ -100,6 +101,13 @@ request to frame it.
    overlap those of a module of `operating/modules.json` (`<id>` one of its
    ids); else `instance`. The board shows « Cœur » or « Module <label> » on
    the card; a `module:<id>` not in that file counts as `instance`.
+   `evidence` is what grounds the framing (the card shows it as « fondements »);
+   `proof` is how the applied change will prove its quality: `types`, ids of
+   `operating/proofs.json` whose `for` holds `amélioration`, each chosen by its
+   `when` (the `required` ones always), and `screens`, the ids of
+   `bin/lib/mobile-audit.mjs --screens` when `capture-console` is in `types`
+   (else `[]`). A card with `proof` lands only once its session has delivered
+   it (`bridge/review/improve-<id>.md`).
    An idea with no evidence yet: say so in `evidence` ("none yet: the Director's
    observation"). Never invent evidence.
 4. Reply in the thread, **in French, ≤ 3 lines**: the gist of the framing (what
@@ -111,7 +119,8 @@ asks you to redo a card. **Rewrite in place, same id**: for an idea or a UX
 proposal, `memory/log/proposals/<id>.json` (set `framed_at` to today);
 for a retro proposal, that proposal's object inside its weekly file
 `memory/log/proposals/<YYYY-MM-DD>.json` (leave the other proposals and
-`week_ending` untouched). Same shape, same file rules as above. Reply in the
+`week_ending` untouched). Same shape, same file rules as above, `proof`
+included (re-choose its types when the change moves). Reply in the
 thread, in French, ≤ 3 lines: what changed. Still unclear: ask in the thread.
 Valid JSON or nothing: re-read the file after writing.
 
@@ -127,8 +136,9 @@ console should change given how he uses it.
    a proposal.
 3. Write **0–2** files `memory/log/proposals/<YYYY-MM-DD>-u<n>.json` (n from 1
    for the day, never reuse an id), same shape as above with `"source": "ux"`
-   (instead of `"director"`), `"kind": "ux"` on the proposal, and the numbers
-   in `evidence`. Check the board first (`memory/log/proposals/*.json`): don't
+   (instead of `"director"`), `"kind": "ux"` on the proposal, the numbers
+   in `evidence`, and a `proof` whose `types` hold `capture-console` with the
+   screens touched in `screens`. Check the board first (`memory/log/proposals/*.json`): don't
    propose what is already dropped, framed, building, or closed, unless the
    evidence is new.
 4. Reply in French, ≤ 3 lines: what you found and which cards you wrote, or that

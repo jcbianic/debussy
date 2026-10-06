@@ -54,9 +54,15 @@ default; `"ux"` = a change to the console, `bridge/console/*` / `bin/console`):
    "expected_effect": "<which number should move, and roughly how much>",
    "size": "S|M|L",
    "risk": "<what could go wrong, and how we'd notice>",
-   "theme": "<the id of one theme of operating/improvement-themes.json: the subject it belongs to>"
+   "theme": "<the id of one theme of operating/improvement-themes.json: the subject it belongs to>",
+   "proof": {"types": ["tests-guildery", "smoke"], "screens": []}
  }]}
 ```
+`proof`: how the applied change proves its quality, `types` ids of
+`operating/proofs.json` whose `for` holds `amélioration`, chosen by their
+`when` (the `required` ones always), `screens` the `bin/lib/mobile-audit.mjs
+--screens` ids when `capture-console` is in `types` (else `[]`). `evidence`
+grounds the proposal; `proof` is the change's own.
 
 ## Rules for a good proposal
 - **Small and reversible.** One mechanism per proposal; an S fits one prompt
