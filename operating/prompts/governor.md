@@ -360,8 +360,21 @@ tell him which PRs collide, stop. Then open **one** PR `auto/<date>` → `main`
 (`gh pr create --base main --head auto/<date> --label auto`), no milestone,
 listing every PR merged into it (link, one line each) and every test file
 deleted or test skipped (`git diff --diff-filter=D --name-only origin/main...`
-and the added `skip`/`xfail`/`.only` lines). Tell him in the digest. You never
-merge it: his merge, or his close, validates the whole batch.
+and the added `skip`/`xfail`/`.only` lines). Then, the PR open and the lot
+rebased, its full `make ci` through the queue: `bin/verify auto <date>
+--no-wait` (`<date>` as above; the queue runs it in its own worktree
+`auto-full-<date>`, at `origin/auto/<date>`). Never wait on it in a drive:
+journal its id, read `runtime/verify/results/<id>.json` at the next drives
+(`bin/verify status` while it runs). Its result goes in the PR body (`gh pr
+edit`: status, commit sha, finished_at, result path). **Red**: the cause
+becomes an issue, never a retry: a test's cause, an auto PR onto
+`auto/<date>` (its issue, `bin/build … --release auto/<date>`); an app's
+cause, an issue for a release (`gh issue create`, quoting `failures_tail`
+and the red check's log from `checks_log`). `stale` (the lot moved while it
+waited) or `error` (not a test failure): ask again on the new head. Never
+run `make ci` yourself, nor have anyone run it. Tell him in the digest, with
+the make ci result. You never merge it: his merge, or his close, validates
+the whole batch.
 
 **Dependency lots** (`from: deps`, `norms/L5-quality.md` § « Mises à jour de
 dépendances »): the mail lists the Dependabot frontend/backend PRs open onto

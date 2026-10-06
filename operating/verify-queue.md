@@ -25,15 +25,16 @@ concurrent runs share it]. Result: timeouts, flaky reds, 10+ minute runs.
 - One slot. A request = `{pr, worktree, commit, mode: fast|full, requester}` dropped as a
   file in `runtime/verify/queue/`.
 - One worker (`bin/verify worker`, flock on `runtime/verify/slot.lock`) takes requests
-  FIFO (a release's make ci first since d16, then a deps lot's since d28, below), checks the worktree is clean on that commit, runs `make ci-fast` (or `make ci`) there,
+  FIFO (a release's make ci first since d16, then a deps lot's since d28, then an auto lot's, below), checks the worktree is clean on that commit, runs `make ci-fast` (or `make ci`) there,
   copies `logs/ci/runs/<sha>.<mode>` and the tail of `failures.md` to
   `runtime/verify/results/<id>.json`.
 - Agent side: `bin/verify request <pr> --wait` blocks until its result (or `--no-wait`
   and read later); a request for a commit already green is answered from the ledger
   (`make ci-status`) without running. Same commit queued twice = one run, unless asked
   with `--repeat N` (below).
-- `full` mode runs only as a release's final run (`bin/verify release`, below) and a
-  dependency lot's (`bin/verify deps`, below); `request --mode full` stays refused.
+- `full` mode runs only as a release's final run (`bin/verify release`, below), a
+  dependency lot's (`bin/verify deps`, below) and an auto lot's (`bin/verify auto`, below);
+  `request --mode full` stays refused.
 - The console shows queue depth and wait time (so the cost of the single slot is visible).
 - Open point: the 4-core machine may run 2 slots if Postgres is isolated per slot; measure
   before widening.
@@ -245,6 +246,30 @@ Dependabot's monthly lots waited weeks with no test run on them, then were fixed
   ci-fast.
 - Exit codes as `request`. The loop: the deps builder (`bin/build --deps`) asks for it once
   ci-fast is green and pushed, and asks for the Guildery review only on its green.
+
+## An auto lot's make ci (2026-10-06, Director, on PR #2208)
+An auto lot's PR `auto/<date>` → `main` had ci-fast only, and nobody may run `make ci` by
+hand; the Director merges it only on a green `make ci` of its rebased head.
+- `bin/verify auto <YYYY-MM-DD>[-<n>] [--wait|--no-wait]` (the lot's whole name, as `bin/build`
+  and `bin/auto-merge` take it): mode full on `auto/<date>`, built as `verify deps` (same
+  `prepare_detached()`): its worktree is the queue's own,
+  `<checkout>/.claude/worktrees/auto-full-<date>`, **detached** at `origin/auto/<date>` (never
+  `.claude/worktrees/auto/<date>`, the lot's builders' and its ci-fast requests', nor the
+  governor's `auto-<date>`): created or moved to origin's head; refused (exit 2) when the name
+  is not a date, the tree is dirty or the branch is not on origin. Same slot, Postgres lock,
+  `bin/ci-prep`, 8 GiB floor and 7200 s timeout. No PR check. A run of the lot already queued
+  or running is answered with its id.
+- Worker: as a deps run: HEAD (`stale`), tree (`refused`), `origin/auto/<date>` still at that
+  commit (`stale`: a rebase or a merge into the lot while it waited), then `make ci`. **green**
+  commits nothing: the result's `sha` and `finished_at` go in the PR body.
+- A normal answer: `<ns>-auto-<date>-<sha8>.json`, `mode: full`, `source: run`, plus `auto`
+  (request key, like `deps`); `checks_log`, no `ledger_commit`. `verify status` names it
+  `auto <date>`.
+- **Order.** release, then deps, then auto, then ci-fast (`priority()` in `bin/verify`); a
+  ci-fast held back for targeted runs returns to the queue for an auto run too.
+- The loop: the governor asks for it once the lot's PR to `main` is open and rebased
+  (`operating/prompts/governor.md` § Drive, « Auto validation »); a red becomes an issue, never
+  a retry.
 
 Still open: a second slot (needs Postgres isolated per slot, measure first); the red-run
 retry policy for ci-fast (a red commit requested again simply runs again); a console button
