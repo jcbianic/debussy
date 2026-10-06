@@ -390,8 +390,10 @@ a.att:hover{text-decoration:none;color:var(--accent)}.att.err{background:var(--b
 .convlist{padding:6px 16px;border-bottom:1px solid var(--line)}
 .convlist .sig span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .convo{overflow:hidden}
-/* Conversation tab: the Discord switch, and how the conversation works */
+/* Boîte › Maestro: the Discord switch, and how the conversation works; its thread gives the Boîte's
+   sub-band (subNav, 57 px + 16 px margin) its height, so the composer stays above the fold */
 .chatbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-bottom:12px}
+@media (min-width:601px){main>.chatbar~.convo .chat{max-height:calc(100vh - 380px)}}
 .how{padding:14px 18px;margin-bottom:12px}.how h2.sec{margin-bottom:8px}
 .how .flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 12px;font-size:12.5px}
 .how .flow b{font-weight:600;padding:3px 9px;border:1px solid var(--line2);border-radius:var(--pill);background:var(--panel2)}.how .flow span{color:var(--muted)}
