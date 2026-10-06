@@ -690,11 +690,14 @@ function go(k) { tab = k; location.hash = k; if (k === "chat") markChatSeen(); r
 // ------------------------------------------------------------- releases
 
 // His verdict on a PR, unless it is « changes » or « question » and the PR has
-// commits after it (proposal 2026-10-05-d8): then it is spent, and the card asks
-// for a verdict again. « approve » and « hold » stand until he changes them.
+// commits after it (proposal 2026-10-05-d8), or a « question » the maestro has
+// handled (proposal 2026-10-06-d16: a question calls for an answer, not a commit):
+// then it is spent, and the card asks for a verdict again. « approve » and « hold »
+// stand until he changes them.
 function liveVerdict(pr) {
   const v = S.verdicts[pr.number];
   if (v && (v.verdict === "changes" || v.verdict === "question") && pr.last_commit && t(pr.last_commit) > t(v.at)) return null;
+  if (v && v.verdict === "question" && v.handled) return null;
   return v;
 }
 function verdictBox(pr, rel) {
@@ -705,7 +708,9 @@ function verdictBox(pr, rel) {
     return `<div class="sent ${v.handled ? "muted" : ""}">→ ${esc(labels[v.verdict] || v.verdict).replace("…", "")} · ${dayhm(v.at)} ${v.handled ? "(transmis au maestro)" : "(en attente du maestro)"}
       <button class="small" onclick="choice['${key}']='approve';render()">changer</button></div>`;
   }
-  const was = past ? `<div class="small muted">Ton verdict « ${esc(labels[past.verdict] || past.verdict).replace("…", "")} » du ${dayhm(past.at)} — la PR a bougé depuis (${dayhm(pr.last_commit)})</div>` : "";
+  const answered = past && past.verdict === "question" && past.handled && !(pr.last_commit && t(pr.last_commit) > t(past.at));
+  const was = !past ? "" : answered ? `<div class="small muted">Ta question du ${dayhm(past.at)} : le maestro a répondu</div>`
+    : `<div class="small muted">Ton verdict « ${esc(labels[past.verdict] || past.verdict).replace("…", "")} » du ${dayhm(past.at)} — la PR a bougé depuis (${dayhm(pr.last_commit)})</div>`;
   const btn = (k) => `<button class="small v-${k} ${sel === k ? "sel" : ""}" onclick="choice['${key}']=${sel === k ? "null" : `'${k}'`};render()">${labels[k]}</button>`;
   return `${was}<div class="acts verdicts">${["approve", "changes", "question", "hold"].map(btn).join("")}</div>
     ${sel ? `<div class="form">
