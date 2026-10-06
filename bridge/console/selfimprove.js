@@ -49,8 +49,19 @@ function renderBoard() {
   const ph = "« Le tiroir d'une PR devrait montrer ses démos avant la discussion »…";
   // Phone: the form stays open and first but compact, the cards come sooner (proposal 2026-10-04-u2).
   // The field is 1 line until focused (DOM, no render) or holding a draft; a render while it is focused keeps 4.
-  const big = drafts.idea || document.activeElement?.dataset?.draft === "idea";
-  const form = matchMedia("(max-width:600px)").matches
+  const big = drafts.idea || document.activeElement?.dataset?.draft === "idea", phone = matchMedia("(max-width:600px)").matches;
+  // Phone: one column at a time, picked from a sticky strip of four pills with their counts (proposal
+  // 2026-10-06-d43); Cadrées first when it has cards (waiting on his Go), else the first not empty; the pick
+  // kept for the page (opened['imp-col']). A search shows every column with a hit, as before.
+  const cols = IMP_STAGES.map(([k, l, sub]) => {
+    const all = k === "landed" ? impLanded() : {recent: b.filter(i => i.stage === k), archived: []};
+    const recent = all.recent.filter(hit), archived = all.archived.filter(hit);
+    return {k, l, sub, recent, archived, n: recent.length + archived.length};
+  });
+  const pick = phone && !q ? opened["imp-col"] || (cols[1].n ? "framed" : (cols.find(c => c.n) || cols[1]).k) : "";
+  const strip = pick ? `<div class="impcols" role="tablist" aria-label="Colonnes du Tableau">${cols.map(c =>
+    `<button role="tab" class="${c.k === pick ? "on" : ""}" aria-selected="${c.k === pick}" title="${esc(c.sub)}" onclick="opened['imp-col']='${c.k}';render()">${c.l}<b>${c.n}</b></button>`).join("")}</div>` : "";
+  const form = phone
     ? `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec" style="justify-content:space-between;margin-bottom:8px">Déposer une idée
         <button class="talk" style="min-height:44px;margin:-12px -5px" aria-expanded="${opened["imp-how"] ? "true" : "false"}" onclick="opened['imp-how']=!opened['imp-how'];render()">comment ça marche</button></h2>
       ${opened["imp-how"] ? `<p class="small muted" style="margin-top:0">${how}</p>` : ""}
@@ -63,12 +74,10 @@ function renderBoard() {
         <div><button class="primary" ${busy.idea ? "disabled" : ""} onclick="sendIdea()">Déposer</button></div></div></section>`;
   return `<div class="dbar panel"><input type="search" data-draft="imp-q" placeholder="chercher : 2026-10-04-d7, titre, mot, fichier…" oninput="drafts['imp-q']=this.value;render()">
       <span class="spacer"></span><span class="small muted">${b.filter(hit).length}/${b.length} cartes</span></div>
-    ${form}
-    <section class="panel kanban">${IMP_STAGES.map(([k, l, sub]) => {
-      const all = k === "landed" ? impLanded() : {recent: b.filter(i => i.stage === k), archived: []};
-      const recent = all.recent.filter(hit), archived = all.archived.filter(hit), n = recent.length + archived.length;
-      return `<div class="col ${n ? "" : "empty-col"}"><h3 title="${esc(sub)}"><span>${l}</span><span>${n || ""}</span></h3>
-        ${impGroup(recent).map(e => e.items ? impParent(e, k) : impCard(e)).join("") || (archived.length ? "" : `<div class="empty">${q ? "Aucune carte ne correspond." : empty[k]}</div>`)}${impArchive(archived, q)}</div>`; }).join("")}</section>
+    ${form}${strip}
+    <section class="panel kanban">${cols.filter(c => !pick || c.k === pick).map(({k, l, sub, recent, archived, n}) =>
+      `<div class="col ${n || pick ? "" : "empty-col"}"><h3 title="${esc(sub)}"><span>${l}</span><span>${n || ""}</span></h3>
+        ${impGroup(recent).map(e => e.items ? impParent(e, k) : impCard(e)).join("") || (archived.length ? "" : `<div class="empty">${q ? "Aucune carte ne correspond." : empty[k]}</div>`)}${impArchive(archived, q)}</div>`).join("")}</section>
     ${shelf.length ? impShelfHtml(shelf.filter(hit)) : ""}
     ${closed.length ? `<details data-open="imp-closed" ${q || opened["imp-closed"] ? "open" : ""} style="margin-top:1rem"><summary class="muted">Fermées et expirées (${closed.length}, 30 derniers jours)</summary>
       ${closed.map(i => `<div class="sig"><span><a href="#" onclick="event.preventDefault();openImp('${esc(i.id)}')">${esc(i.id)}</a> ${esc(i.title)}</span><b class="small muted">${esc(i.why)}</b></div>`).join("")}</details>` : ""}`;
