@@ -1,4 +1,4 @@
-/* Skin: Atelier — papier et vermillon le jour, forge et laiton la nuit ; verre, pastilles, Fraunces */
+/* Skin: Atelier — papier et laiton le jour, forge et laiton la nuit ; verre, pastilles, Fraunces */
 /* Tokens (proposal 2026-10-03-d39): the « Atelier » palette and type of the
    prototype (paper and vermilion, forge and brass; Fraunces for titles and
    figures, Inter for text, JetBrains Mono for identifiers, in fonts/, their
@@ -10,20 +10,25 @@
    on its fill and on every surface, the glass composited over the halo and
    --glass-top over any solid colour included. A skin of its own since
    2026-10-06-d15: --pill (999px), the three blurs and the fixed colours below
-   console.css used to write out. */
+   console.css used to write out. The day accent, the prototype's vermilion, is a
+   dark brass since 2026-10-06-d22, the mirror of the night's: no red but failure.
+   Couleurs d'état (proposal 2026-10-06-d22): --bad (red) is failure only, --ok
+   (green) success only, --run (blue) in progress only (a session running, « répond »,
+   a PR in progress, the live dot), --warn waiting. The accent (CTA, links,
+   counters) is never a red, a green or the state blue. */
 :root{
   color-scheme:light;
   --bg:#f5efe3;--panel:#fbf8f1;--panel2:#f1eadc;--sunken:#ebe2d1;--chip:#e9e0cd;
   --ink:#2a2119;--ink2:#4b3f32;--muted:#685a49;--line:#e0d5c1;--line2:#cbbda4;
-  --accent:#b5371b;--accent-ink:#93290f;--accent-soft:#f8e3da;--on-accent:#fff;--you:#f7ebe2;
-  --ok:#2d6a36;--ok-soft:#e1eedb;--warn:#8a4f00;--warn-soft:#f6e7cc;--bad:#9e1b3c;--bad-soft:#f6dde3;--on-bad:#fff;
+  --accent:#6b4c10;--accent-ink:#553b0a;--accent-soft:#f1e9c2;--on-accent:#fff;--you:#f7ebe2;
+  --ok:#2d6a36;--ok-soft:#e1eedb;--warn:#8a4f00;--warn-soft:#f6e7cc;--bad:#9e1b3c;--bad-soft:#f6dde3;--on-bad:#fff;--run:#1f4f9a;--run-soft:#e1e9f5;
   --violet:#5d3d8f;--violet-soft:#ebe3f4;--gray:#a3967f;
   --glass:color-mix(in srgb,var(--panel) 62%,transparent);--glass2:color-mix(in srgb,var(--panel) 42%,transparent);--glass-line:rgba(255,255,255,.75);
   --glass-top:color-mix(in srgb,var(--panel) 90%,transparent);
   --halo:radial-gradient(900px 520px at 8% 0,var(--accent-soft),transparent 70%),radial-gradient(760px 620px at 100% 360px,var(--warn-soft),transparent 70%);
   --shadow:0 1px 2px rgba(42,33,25,.06),0 6px 20px -4px rgba(42,33,25,.08);
   --shadow-2:0 2px 6px rgba(42,33,25,.06),0 18px 44px -8px rgba(42,33,25,.18);
-  --shadow-3:0 2px 6px rgba(42,33,25,.06),0 24px 64px -12px rgba(42,33,25,.28);--ring:0 0 0 4px rgba(181,55,27,.20);
+  --shadow-3:0 2px 6px rgba(42,33,25,.06),0 24px 64px -12px rgba(42,33,25,.28);--ring:0 0 0 4px rgba(107,76,16,.22);
   --r1:10px;--r2:14px;--r3:20px;--pill:999px;
   --blur:blur(20px) saturate(1.5);--blur-top:blur(28px) saturate(1.6);--blur-scrim:blur(3px);
   --scrim:rgba(28,20,14,.28);--knob:#fff;--knob-shade:rgba(0,0,0,.3);
@@ -36,7 +41,7 @@
   --bg:#16120f;--panel:#1f1915;--panel2:#241e19;--sunken:#120e0c;--chip:#2d2520;
   --ink:#efe6d6;--ink2:#d3c6b2;--muted:#a6977f;--line:#342a22;--line2:#4a3d31;
   --accent:#d8a84e;--accent-ink:#e9c070;--accent-soft:#33281a;--on-accent:#1b1407;--you:#262017;
-  --ok:#93c98a;--ok-soft:#1d2a1b;--warn:#ee9a62;--warn-soft:#35231a;--bad:#f4877f;--bad-soft:#3a1d1e;--on-bad:#2a0c0c;
+  --ok:#93c98a;--ok-soft:#1d2a1b;--warn:#ee9a62;--warn-soft:#35231a;--bad:#f4877f;--bad-soft:#3a1d1e;--on-bad:#2a0c0c;--run:#8ab4f8;--run-soft:#1c2533;
   --violet:#c0a8ee;--violet-soft:#2b2338;--gray:#6f6355;
   --glass:color-mix(in srgb,var(--panel2) 72%,transparent);--glass2:color-mix(in srgb,var(--panel2) 50%,transparent);--glass-line:rgba(233,192,112,.13);
   --glass-top:color-mix(in srgb,var(--panel2) 90%,transparent);
@@ -48,7 +53,7 @@
   --bg:#16120f;--panel:#1f1915;--panel2:#241e19;--sunken:#120e0c;--chip:#2d2520;
   --ink:#efe6d6;--ink2:#d3c6b2;--muted:#a6977f;--line:#342a22;--line2:#4a3d31;
   --accent:#d8a84e;--accent-ink:#e9c070;--accent-soft:#33281a;--on-accent:#1b1407;--you:#262017;
-  --ok:#93c98a;--ok-soft:#1d2a1b;--warn:#ee9a62;--warn-soft:#35231a;--bad:#f4877f;--bad-soft:#3a1d1e;--on-bad:#2a0c0c;
+  --ok:#93c98a;--ok-soft:#1d2a1b;--warn:#ee9a62;--warn-soft:#35231a;--bad:#f4877f;--bad-soft:#3a1d1e;--on-bad:#2a0c0c;--run:#8ab4f8;--run-soft:#1c2533;
   --violet:#c0a8ee;--violet-soft:#2b2338;--gray:#6f6355;
   --glass:color-mix(in srgb,var(--panel2) 72%,transparent);--glass2:color-mix(in srgb,var(--panel2) 50%,transparent);--glass-line:rgba(233,192,112,.13);
   --glass-top:color-mix(in srgb,var(--panel2) 90%,transparent);

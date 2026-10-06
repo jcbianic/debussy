@@ -8,7 +8,7 @@
 // S.factory.queues.verify (bin/lib/verify_queue.py snapshot()).
 "use strict";
 
-const LAB_CHECK = {WAITING: ["en attente", ""], RUNNING: ["en cours", "acc"], SUCCESS: ["vert", "ok"], FAIL: ["rouge", "bad"],
+const LAB_CHECK = {WAITING: ["en attente", ""], RUNNING: ["en cours", "run"], SUCCESS: ["vert", "ok"], FAIL: ["rouge", "bad"],
   WARN: ["avertissement", "warn"], SKIP: ["sauté", ""]};
 const LAB_STATUS = {green: ["vert", "ok"], red: ["rouge", "bad"], error: ["erreur", "bad"], stale: ["périmé", "warn"], refused: ["refusé", "warn"]};
 const LAB_MODE = {fast: ["ci-fast", "", "make ci-fast par la file : la porte d'une PR"],
@@ -46,7 +46,7 @@ function labCurrent(c) {
   if (!c) return `<div class="empty">Aucun run en cours.</div>`;
   const checks = c.checks || [], n = st => checks.filter(x => x.state === st).length;
   const done = checks.length - n("WAITING") - n("RUNNING");
-  return `<p><span class="chip acc"><span class="dot live"></span>en cours</span> ${labMode(c.mode)} ${labPR(c.pr, c.sha)}
+  return `<p><span class="chip run"><span class="dot live"></span>en cours</span> ${labMode(c.mode)} ${labPR(c.pr, c.sha)}
       <span class="small muted">${esc(c.branch || "")} · depuis ${labSecs(labSince(c.started_at, c.running_s))} · demandé par ${labWho(c)}</span></p>
     ${checks.length ? `<p class="small muted" style="margin:.2rem 0 .4rem">${done}/${checks.length} checks terminés${n("FAIL") ? ` · <b style="color:var(--bad)">${n("FAIL")} rouge${n("FAIL") > 1 ? "s" : ""}</b>` : ""}</p>
       <div style="display:flex;flex-wrap:wrap;gap:6px">${checks.map(x => { const [l, cls] = LAB_CHECK[x.state] || [x.state, ""];

@@ -14,7 +14,7 @@ const selfWork = h => /^(improve|compact)-/.test(h.role || "") || ((h.scope || {
 const autoWork = h => /^auto\//.test(String((h.scope || {}).release || ""));
 const AUTO_CHIP = `<span class="chip vio" title="chantier auto : AUTO_PATHS (les tests) et le périmètre de son objectif (Réglages › Routines), sur une branche auto/&lt;date&gt; que tu merges dans main au reset">auto</span>`;
 const TICK = {paused: ["En pause", "bad"], "hard-stop": ["Quota de la semaine atteint", "bad"], hold: ["Fenêtre de 5 h pleine", "bad"],
-  idle: ["Rien à faire pour le maestro", ""], busy: ["Maestro déjà au travail", "acc"], wake: ["Maestro réveillé", "ok"]};
+  idle: ["Rien à faire pour le maestro", ""], busy: ["Maestro déjà au travail", "run"], wake: ["Maestro réveillé", "ok"]};
 const transcripts = {}, trAt = {}, told = {};   // told: record id → what became of the Director's last message
 
 const whoChip = w => { const [l, c] = WHO[w] || [w, ""]; return `<span class="chip ${c}">${esc(l)}</span>`; };
@@ -114,7 +114,7 @@ function sessionCard(h) {
   const tr = transcripts[h.session_id];
   return `<div class="panel" data-key="s-${esc(h.pid)}" style="padding:.7rem;margin-bottom:.6rem">
     <div><b>${esc(h.role || h.title || "session interactive")}</b>${selfWork(h) ? ` <span class="chip vio" title="la Guildery travaille sur elle-même">auto-amélioration</span>` : ""}${autoWork(h) ? ` ${AUTO_CHIP}` : ""}${rec ? alertChip(rec) : ""}
-      ${h.busy ? `<span class="chip acc" title="le modèle travaille : sa dernière étape n'est pas une réponse"><span class="dot live"></span>au travail</span>`
+      ${h.busy ? `<span class="chip run" title="le modèle travaille : sa dernière étape n'est pas une réponse"><span class="dot live"></span>au travail</span>`
         : h.headless ? "" : `<span class="chip" title="a répondu, attend son utilisateur"><span class="dot"></span>en attente</span>`}
       ${h.governed ? "" : `<span class="chip warn" title="lancée hors de bin/guildery : ni budget ni registre">hors gouvernance</span>`}
       <span class="small muted">${esc(h.model || "")} · ${h.agent === "omp" ? "omp · " : ""}${h.headless ? "sans tête" : esc(h.entrypoint || "interactive")} · pid ${h.pid} · depuis ${dur(h.started_at)}</span>
@@ -160,7 +160,7 @@ function sendSessionMsg(id) {
 // A running record: its card, or a line while its process is not seen yet.
 function liveSession(s) {
   const h = hostOf(s.id);
-  return h ? sessionCard(h) : `<div class="small"><span class="chip acc"><span class="dot live"></span>${esc(s.role)}</span>${autoWork(s) ? ` ${AUTO_CHIP}` : ""}${alertChip(s)} démarre… ${dur(s.started_at)}${ownerLine(s.scope, s.role, s.thread)}${sessionMsg(s)}</div>`;
+  return h ? sessionCard(h) : `<div class="small"><span class="chip run"><span class="dot live"></span>${esc(s.role)}</span>${autoWork(s) ? ` ${AUTO_CHIP}` : ""}${alertChip(s)} démarre… ${dur(s.started_at)}${ownerLine(s.scope, s.role, s.thread)}${sessionMsg(s)}</div>`;
 }
 // A builder past its budget alert (bin/guildery's watcher): it goes on, the
 // governor was told; only the safety stop (budget_usd), if any, ends it.

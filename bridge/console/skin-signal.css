@@ -4,13 +4,18 @@
    corners and pills, no blur; Geist for words, Geist Mono for figures, identifiers and labels. One
    electric accent (ink blue by day, lemon by night); violet folds into the neutrals. The same tokens as
    skin-atelier.css; the dark ones under prefers-color-scheme and [data-theme=dark], the demo gallery
-   (.gal) always dark. The overrides at the end beat console.css by a :root in front (this file loads first). */
+   (.gal) always dark. The overrides at the end beat console.css by a :root in front (this file loads first).
+   Couleurs d'état (proposal 2026-10-06-d22): --bad (red) is failure only, --ok (green) success only, --run
+   (blue) in progress only (a session running, « répond », a PR in progress, the live dot), --warn waiting.
+   The accent (CTA, links, counters) is never a red, a green or the state blue, except here by day: the ink
+   blue accent is Signal's identity, so CTA and in-progress are both blue, told apart by the solid fill (a
+   button) against the soft one (a chip). */
 :root{
   color-scheme:light;
   --bg:#f2f3f5;--panel:#fff;--panel2:#f7f8fa;--sunken:#eaecf0;--chip:#eaecf0;
   --ink:#0a0c10;--ink2:#262b35;--muted:#4f5664;--line:#d8dbe2;--line2:#a9afbb;
   --accent:#1434d6;--accent-ink:#0c24a3;--accent-soft:#e2e7ff;--on-accent:#fff;--you:#eef1ff;
-  --ok:#0b6634;--ok-soft:#dcf1e3;--warn:#874600;--warn-soft:#fbebcd;--bad:#ad0f37;--bad-soft:#fde0e7;--on-bad:#fff;
+  --ok:#0b6634;--ok-soft:#dcf1e3;--warn:#874600;--warn-soft:#fbebcd;--bad:#ad0f37;--bad-soft:#fde0e7;--on-bad:#fff;--run:#1f4f9a;--run-soft:#e1e9f5;
   --violet:#262b35;--violet-soft:#eaecf0;--gray:#9aa0ab;--grid:rgba(10,12,16,.045);
   --glass:var(--panel);--glass2:var(--panel2);--glass-top:var(--panel);--glass-line:var(--line2);
   --shadow:none;--shadow-2:4px 4px 0 0 var(--ink);--shadow-3:-1px 0 0 var(--ink);
@@ -26,7 +31,7 @@
   --bg:#07080a;--panel:#0e1013;--panel2:#13161a;--sunken:#050607;--chip:#1b1f25;
   --ink:#f4f6f8;--ink2:#cdd2da;--muted:#8f97a4;--line:#22262d;--line2:#3a414c;
   --accent:#d4ff3a;--accent-ink:#e5ff85;--accent-soft:#262d0b;--on-accent:#0b0d00;--you:#15180c;
-  --ok:#5fe08f;--ok-soft:#0f2618;--warn:#ffb547;--warn-soft:#2c1f08;--bad:#ff6b81;--bad-soft:#2e0f16;--on-bad:#1a0006;
+  --ok:#5fe08f;--ok-soft:#0f2618;--warn:#ffb547;--warn-soft:#2c1f08;--bad:#ff6b81;--bad-soft:#2e0f16;--on-bad:#1a0006;--run:#8ab4f8;--run-soft:#121c2c;
   --violet:#cdd2da;--violet-soft:#1b1f25;--gray:#4a515c;--grid:rgba(244,246,248,.035);
   --glass:var(--panel);--glass2:var(--panel2);--glass-top:var(--panel);--glass-line:var(--line2);
   --shadow:none;--shadow-2:4px 4px 0 0 var(--accent);--shadow-3:-1px 0 0 var(--line2);
@@ -36,7 +41,7 @@
   --bg:#07080a;--panel:#0e1013;--panel2:#13161a;--sunken:#050607;--chip:#1b1f25;
   --ink:#f4f6f8;--ink2:#cdd2da;--muted:#8f97a4;--line:#22262d;--line2:#3a414c;
   --accent:#d4ff3a;--accent-ink:#e5ff85;--accent-soft:#262d0b;--on-accent:#0b0d00;--you:#15180c;
-  --ok:#5fe08f;--ok-soft:#0f2618;--warn:#ffb547;--warn-soft:#2c1f08;--bad:#ff6b81;--bad-soft:#2e0f16;--on-bad:#1a0006;
+  --ok:#5fe08f;--ok-soft:#0f2618;--warn:#ffb547;--warn-soft:#2c1f08;--bad:#ff6b81;--bad-soft:#2e0f16;--on-bad:#1a0006;--run:#8ab4f8;--run-soft:#121c2c;
   --violet:#cdd2da;--violet-soft:#1b1f25;--gray:#4a515c;--grid:rgba(244,246,248,.035);
   --glass:var(--panel);--glass2:var(--panel2);--glass-top:var(--panel);--glass-line:var(--line2);
   --shadow:none;--shadow-2:4px 4px 0 0 var(--accent);--shadow-3:-1px 0 0 var(--line2);

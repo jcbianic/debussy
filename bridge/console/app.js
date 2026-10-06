@@ -756,7 +756,7 @@ function liveRuns(keys, pr) {
   const runs = sessionsOn(keys, S.running, pr);
   return runs.length ? `<div class="runs">${runs.map(s => { const h = hostOf(s.id) || {}, l = h.last;
     const tip = [`${s.role} · ${s.model}`, `session ${s.id}`, `depuis ${dur(s.started_at)}`, l ? `dernière étape : ${l.text}` : "", "clic : copier l'id de session"].filter(Boolean).join("\n");
-    return `<div class="run"><button type="button" class="chip ${h.quiet ? "bad" : "acc"}" data-copy="${esc(s.id)}" title="${esc(tip)}"><span class="dot ${h.busy ? "live" : ""}"></span>${esc(runRole(s))} · ${esc(runModel(s.model))}</button>
+    return `<div class="run"><button type="button" class="chip ${h.quiet ? "bad" : "run"}" data-copy="${esc(s.id)}" title="${esc(tip)}"><span class="dot ${h.busy ? "live" : ""}"></span>${esc(runRole(s))} · ${esc(runModel(s.model))}</button>
       <span class="step">${l ? `${STEP[l.kind] || "·"} ${esc(l.text)}` : `démarre… ${dur(s.started_at)}`}</span></div>`; }).join("")}</div>` : "";
 }
 // Where it stands and who acts next: bin/console issue_state (his request in
@@ -1334,7 +1334,7 @@ function pickStep(v, k) {
 }
 function stepRunsBlock(rel, k) {
   const runs = stepRuns(rel, k);
-  return runs.length ? `<div class="stepruns"><h2 class="sec">En cours <span class="chip acc"><span class="dot live"></span>${runs.length} session${runs.length > 1 ? "s" : ""}</span></h2>${runs.map(liveSession).join("")}</div>` : "";
+  return runs.length ? `<div class="stepruns"><h2 class="sec">En cours <span class="chip run"><span class="dot live"></span>${runs.length} session${runs.length > 1 ? "s" : ""}</span></h2>${runs.map(liveSession).join("")}</div>` : "";
 }
 // Under the card's head, open or folded (proposal 2026-10-05-d4): « En activité », the sessions running for the
 // release by kind (in the order of the steps), and « En attente », what waits on him (acc) then on the Guildery;
@@ -1456,7 +1456,7 @@ function grillBody(rel) {
   if (pre !== poolPre[v] && [undefined, "", poolPre[v]].includes(drafts[fk])) drafts[fk] = pre;
   poolPre[v] = pre;
   const qs = ((g && g.questions) || []).filter(q => q && q.id), answered = qs.filter(q => ans[q.id]).length;
-  const state = run ? `<span class="chip acc"><span class="dot live"></span>série ${(g && g.round || 0) + 1} en préparation · ${dur(run.started_at)}</span>`
+  const state = run ? `<span class="chip run"><span class="dot live"></span>série ${(g && g.round || 0) + 1} en préparation · ${dur(run.started_at)}</span>`
     : G.requested != null ? requestedChip("série demandée")
     : g ? `<span class="chip">série ${esc(g.round || 1)} · préparée ${dayhm(g.generated_at)}</span>` : "";
   const head = `<section class="panel grill-head">
@@ -1516,7 +1516,7 @@ const TOPIC_THEMES = [["usage", "Usage"], ["conception", "Conception"], ["implem
 const topicOf = name => (S.topic_grills || []).find(t => t.name === name);
 function topicChip(T) {
   const qs = ((T.doc && T.doc.questions) || []).filter(q => q && q.id), n = qs.filter(q => (T.answers || {})[q.id]).length;
-  return grillRun(T.name) ? `<span class="chip acc"><span class="dot live"></span>série en préparation</span>`
+  return grillRun(T.name) ? `<span class="chip run"><span class="dot live"></span>série en préparation</span>`
     : T.requested != null ? `<span class="chip">demandé</span>` : T.failed ? `<span class="chip bad">échec</span>`
     : `<span class="chip ${qs.length && n === qs.length ? "ok" : "acc"}">${n}/${qs.length} répondues</span>`;
 }
@@ -1548,7 +1548,7 @@ function renderTopicGrill(id, name) {
   const g = T.doc, ans = T.answers || {}, run = grillRun(name), fk = "topic-focus-" + name, waiting = run || T.requested != null || busy[fk];
   const qs = ((g && g.questions) || []).filter(q => q && q.id).map(q => ({...q, owner: T.owner})), answered = qs.filter(q => ans[q.id]).length;
   const open = qs.filter(q => q.stakes === "high" && (!ans[q.id] || ["later", "dig"].includes(ans[q.id].answer))).length;
-  const state = run ? `<span class="chip acc"><span class="dot live"></span>série ${(g && g.round || 0) + 1} en préparation · ${dur(run.started_at)}</span>`
+  const state = run ? `<span class="chip run"><span class="dot live"></span>série ${(g && g.round || 0) + 1} en préparation · ${dur(run.started_at)}</span>`
     : T.requested != null ? requestedChip("série demandée")
     : g ? `<span class="chip">série ${esc(g.round || 1)} · préparée ${dayhm(g.generated_at)}</span>` : "";
   const head = `<section class="panel grill-head">
@@ -1634,7 +1634,7 @@ function reviewBody(rel) {
   const v = rel.version;
   const R = rel.review || {}, r = R.doc, ans = R.answers || {}, run = reviewRun(v), nk = "review-note-" + v, lot = isLot(rel);
   const waiting = run || R.requested != null || busy[nk];
-  const state = run ? `<span class="chip acc"><span class="dot live"></span>passe ${(r && r.round || 0) + 1} en cours · ${dur(run.started_at)}</span>`
+  const state = run ? `<span class="chip run"><span class="dot live"></span>passe ${(r && r.round || 0) + 1} en cours · ${dur(run.started_at)}</span>`
     : R.requested != null ? requestedChip("demandée")
     : r ? `<span class="chip">passe ${esc(r.round || 1)} · ${dayhm(r.generated_at)}</span>` : "";
   const why = R.integrated || lot ? "" : [R.open_prs && R.open_prs.length ? `PRs pas encore intégrées : ${R.open_prs.map(ghRef).join(" ")}` : "",
@@ -1696,7 +1696,7 @@ function deliveredTable(rel) {
     <tbody>${rows}</tbody></table></div></section>`;
 }
 // An auto lot's Routines: one row per run of memory/log/routines.jsonl (bin/console fetch_lots), newest first.
-const RUN_STATE = {merged: ["ok", "PR fusionnée"], open: ["acc", "PR ouverte"], closed: ["warn", "PR fermée"], none: ["", "sans PR"]};
+const RUN_STATE = {merged: ["ok", "PR fusionnée"], open: ["run", "PR ouverte"], closed: ["warn", "PR fermée"], none: ["", "sans PR"]};
 function runsBody(rel) {
   const runs = rel.runs || [], by = {};
   runs.forEach(x => { by[x.routine] = (by[x.routine] || 0) + 1; });
@@ -1733,7 +1733,7 @@ function scopeBody(rel) {
       <td>${i.priority ? `<span class="chip ${PRIO_CLS[i.priority] || ""}">${esc(i.priority)}</span>` : `<span class="chip warn" title="pas de priority:*">sans priorité</span>`}</td>
       <td>${i.depts.length ? i.depts.map(dept).join(" ") : `<span class="chip warn">sans département</span>`}${i.depts.length > 1 ? ` <span class="chip bad">double</span>` : ""}</td>
       <td class="small muted">${esc(i.type || "")}</td>
-      <td>${i.pr === "merged" ? `<span class="chip ok">PR intégrée</span>` : i.pr === "open" ? `<span class="chip acc">PR en cours</span>` : `<span class="chip">à construire</span>`}</td></tr>`).join("")}</table>`
+      <td>${i.pr === "merged" ? `<span class="chip ok">PR intégrée</span>` : i.pr === "open" ? `<span class="chip run">PR en cours</span>` : `<span class="chip">à construire</span>`}</td></tr>`).join("")}</table>`
     : `<div class="empty">Le milestone ${esc(v)} n'a pas encore d'issue : propose-en dans la conversation, Product les y range.</div>`;
   // What moved since his validation: + #N / − #N titled (always there), and on his click a summary by the
   // default model (/api/scope/summary), « périmé » once the moved numbers differ from the ones it covers.
@@ -1778,7 +1778,7 @@ function straightBody(rel) {
   const waiting = run || X.requested != null || busy[k];
   const rank = {bad: 0, warn: 1, info: 2, ok: 3};
   const checks = (X.checks || []).slice().sort((a, b) => rank[a.level] - rank[b.level]);
-  const state = run ? `<span class="chip acc"><span class="dot live"></span>en cours · ${dur(run.started_at)}</span>` : X.requested != null ? requestedChip("demandée")
+  const state = run ? `<span class="chip run"><span class="dot live"></span>en cours · ${dur(run.started_at)}</span>` : X.requested != null ? requestedChip("demandée")
     : d ? `<span class="chip">dernière passe ${dayhm(d.generated_at)}</span>` : "";
   const rows = checks.map(c => `<div class="ck ${esc(c.level)}"><span class="ic">${CK_ICON[c.level] || "·"}</span><span>${esc(c.label)}${(c.nums || []).length ? ` <span class="small">${c.nums.slice(0, 20).map(ghRef).join(" ")}${c.nums.length > 20 ? " …" : ""}</span>` : ""}${c.detail ? `<div class="small muted">${linkify(c.detail, S.repo)}</div>` : ""}</span></div>`).join("");
   const report = d ? `<section class="panel grill-sec"><h2 class="sec">Dernière mise au carré <span class="small muted">${dayhm(d.generated_at)}${d.head ? ` · <code>${esc(String(d.head).slice(0, 8))}</code>` : ""}</span></h2>
@@ -1896,7 +1896,7 @@ function archiveCard(a, first) {
   const prs = a.prs || [], iss = a.issues || [], merged = prs.filter(p => p.state === "MERGED").length, closed = iss.filter(i => i.state !== "OPEN").length;
   const [vc, vl] = pm ? PM_VERDICT[pm.verdict] || ["", pm.verdict || ""] : ["", ""];
   const state = lot ? `<span class="chip vio" title="lot auto : pas de post-mortem">lot auto</span>`
-    : run ? `<span class="chip acc"><span class="dot live"></span>post-mortem en cours · ${dur(run.started_at)}</span>`
+    : run ? `<span class="chip run"><span class="dot live"></span>post-mortem en cours · ${dur(run.started_at)}</span>`
     : a.requested != null ? requestedChip("post-mortem demandé")
     : pm ? `<span class="chip ${vc}">${esc(vl)}</span>` : a.failed ? `<span class="chip bad">post-mortem en échec</span>` : `<span class="chip">pas de post-mortem</span>`;
   const list = xs => (xs || []).length ? `<ul>${xs.map(x => `<li>${linkify(x, S.repo)}</li>`).join("")}</ul>` : "";
@@ -3334,7 +3334,7 @@ function renderDrawer() {
   const pr = /^pr-\d+$/.test(thread.id) ? findPR(+itemNum(thread.id))[0] : null;
   const rel = /^release-/.test(thread.id) ? (S.releases || []).find(r => "release-" + r.version === thread.id) : null;
   const runs = thread.id.startsWith("dept-") ? [] : rel ? relRuns(rel) : sessionsOn(pr ? prKeys(pr) : [thread.id, itemNum(thread.id)].filter(Boolean), S.running, pr);
-  const pin = runs.length ? ` <span class="chip acc" title="${esc(runs.map(s => s.thread ? "réponse" : s.role).join(", "))}"><span class="dot live"></span>${runs.length} session${runs.length > 1 ? "s" : ""} en cours</span>` : "";
+  const pin = runs.length ? ` <span class="chip run" title="${esc(runs.map(s => s.thread ? "réponse" : s.role).join(", "))}"><span class="dot live"></span>${runs.length} session${runs.length > 1 ? "s" : ""} en cours</span>` : "";
   return `<div class="scrim" onclick="thread=null;render()"></div><aside class="drawer"><div class="dh">${dept ? emblem(dept.id) : ""}<div style="flex:1"><h3>${esc(thread.title)}${answeredMark(thread.id)}${pin}</h3>
       <div class="small muted">${main ? "Ta conversation avec le maestro · aussi sur Discord" : `Discussion privée avec ${esc(nameOf(agent))} · reste dans la console, pas sur Discord`}</div></div>
       ${impNav(thread)}<button class="small" onclick="thread=null;render()" aria-label="Fermer" title="fermer (Échap)">✕</button></div>
@@ -3351,7 +3351,7 @@ function renderDepartments() {
       const lm = latest ? threadMsgs(latest.id) : [], last = lm[lm.length - 1];
       const busyDept = list.some(t => t.running), you = deptForYou(d.id, seen);
       const forYou = you.n ? ` <span class="chip acc" title="${esc(you.detail)}">${you.n} pour toi</span>` : "";
-      return `<section class="panel dept clickable${you.n ? " attn" : ""}" onclick="if(!event.target.closest('a,button,input,label'))location.hash='dept/${esc(d.id)}'"><h3>${emblem(d.id)}<a href="#dept/${esc(d.id)}">${esc(d.name)}</a>${forYou} ${busyDept ? `<span class="chip acc"><span class="dot live"></span>répond</span>` : ""}</h3>
+      return `<section class="panel dept clickable${you.n ? " attn" : ""}" onclick="if(!event.target.closest('a,button,input,label'))location.hash='dept/${esc(d.id)}'"><h3>${emblem(d.id)}<a href="#dept/${esc(d.id)}">${esc(d.name)}</a>${forYou} ${busyDept ? `<span class="chip run"><span class="dot live"></span>répond</span>` : ""}</h3>
         <div class="small muted">${esc(d.executes)} · veille sur ${esc(d.stewards)}</div>
         <div>${(sig[d.id] || []).map(x => `<div class="sig ${x.level || ""}" title="${esc(x.detail || "")}"><span>${esc(x.label)}${x.detail ? ` <span class="muted small">${linkify(String(x.detail).slice(0, 80), S.repo)}</span>` : ""}</span><b>${esc(x.value)}</b></div>`).join("")
           || `<div class="empty">Pas de signal automatique : demande-lui directement.</div>`}</div>
@@ -3407,7 +3407,7 @@ function workCard(w) {
   return `<div class="card clickable" onclick="if(!event.target.closest('a,button'))workOpen('${esc(w.id)}')">
     <div class="small muted">${emblem(w.dept, "av")}${esc(nameOf(w.dept))} · ${esc(ago(w.since))}${w.answered ? `<span class="answered" title="le département a répondu" aria-label="le département a répondu">✓</span>` : ""}</div>
     <div class="t">${esc(w.title)}</div>
-    ${w.running ? `<div class="meta"><span class="chip acc"><span class="dot live"></span>répond</span></div>` : ""}
+    ${w.running ? `<div class="meta"><span class="chip run"><span class="dot live"></span>répond</span></div>` : ""}
     <div class="why">${esc(why)}</div>
     ${f ? `<div class="small" style="margin-top:.3rem">${delivFile(w, f)}</div>` : ""}</div>`;
 }
@@ -3440,7 +3440,7 @@ function delivPanel(id) {
   const studies = (S.improvements || []).filter(i => i.stage === "landed" && (i.report || "").startsWith("departments/" + id + "/")).sort((a, b) => at(b) - at(a));
   const n = cards.filter(w => w.stage !== "closed").length + studies.length, key = "deliv-" + id;
   const card = w => `<div class="sig" style="display:block"><div style="display:flex;justify-content:space-between;gap:.5rem">
-      <span><a href="#" onclick="event.preventDefault();workOpen('${esc(w.id)}')">${esc(w.title)}</a>${w.running ? ` <span class="chip acc"><span class="dot live"></span>répond</span>` : ""}</span>
+      <span><a href="#" onclick="event.preventDefault();workOpen('${esc(w.id)}')">${esc(w.title)}</a>${w.running ? ` <span class="chip run"><span class="dot live"></span>répond</span>` : ""}</span>
       <b class="small muted">${esc(w.stage === "delivered" ? "livrée " + dayhm(w.done_at) : w.stage === "dropped" ? "déposée " + ago(w.since) : ago(w.stage_at))}</b></div>
     ${w.delivered ? `<div class="small muted">${esc(w.delivered)}</div>` : ""}
     ${(w.deliverables || []).map(f => `<div class="small" style="margin:.2rem 0 0 .6rem">${delivFile(w, f)}</div>`).join("")}</div>`;
@@ -3570,7 +3570,7 @@ function renderDeptPage(arg) {
   return nav + `<p class="small"><a href="#departments">← Départements</a></p>
     <div class="deptpage">
       <div>
-        <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec" style="font-size:18px;display:flex;align-items:center;gap:.6rem">${emblem(d.id, "big")}${esc(d.name)} ${working ? `<span class="chip acc"><span class="dot live"></span>répond</span>` : ""}</h2>
+        <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec" style="font-size:18px;display:flex;align-items:center;gap:.6rem">${emblem(d.id, "big")}${esc(d.name)} ${working ? `<span class="chip run"><span class="dot live"></span>répond</span>` : ""}</h2>
           <div class="small"><b>Exécute</b> ${esc(d.executes)}</div><div class="small"><b>Veille sur</b> ${esc(d.stewards)}</div>
           <div class="small muted" style="margin-bottom:.6rem"><b>KPI</b> ${esc(d.kpi)}</div>
           ${id === "governor" ? "" : `<div class="dnote" style="margin-bottom:.6rem"><button class="small ${opened["dn-departments/" + id + "/charter.md"] ? "sel" : ""}" onclick="toggleDemoNote('departments/${esc(id)}/charter.md', 'Pas encore de charte.')">📜 Lire la charte</button>
@@ -3610,7 +3610,7 @@ function deptConvList(id, empty) {
   const row = c => { const w = work[c.id], unseen = c.answered && t(c.last) > t(seen[c.id] || seen["*"]);
     return `<div class="sig conv" role="button" tabindex="0" onclick="convCur['${esc(subj)}']='${esc(c.id)}';opened['dc-${esc(id)}']=true;render()" onkeydown="if(event.key==='Enter')this.click()">
       <span>${dayhm(c.started)} · ${esc(c.title || "…")}</span>
-      <b class="muted">${c.running ? `<span class="chip acc"><span class="dot live"></span>répond</span> ` : ""}${w ? `<span class="chip" title="Travaux : étape de sa carte">${esc(WORK_STAGE1[w.stage] || w.stage)}</span> ` : ""}${c.count} msg${unseen ? `<span class="answered" title="réponse non vue" aria-label="réponse non vue">✓</span>` : ""}</b></div>`; };
+      <b class="muted">${c.running ? `<span class="chip run"><span class="dot live"></span>répond</span> ` : ""}${w ? `<span class="chip" title="Travaux : étape de sa carte">${esc(WORK_STAGE1[w.stage] || w.stage)}</span> ` : ""}${c.count} msg${unseen ? `<span class="answered" title="réponse non vue" aria-label="réponse non vue">✓</span>` : ""}</b></div>`; };
   return `<div class="convh"><span class="small"><b>Conversations</b>${list.length ? ` <span class="muted">· ${list.length}</span>` : ""}</span>
       <span class="chips"><button class="small" onclick="newConv('${esc(subj)}');opened['dc-${esc(id)}']=true;render()">＋ Nouvelle conversation</button></span></div>
     <div class="convlist" style="border-bottom:0">${list.map(row).join("") || `<div class="empty">${esc(empty)}</div>`}
