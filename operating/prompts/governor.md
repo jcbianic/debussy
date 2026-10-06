@@ -592,6 +592,15 @@ get the other answers:
   worktree: <the home's absolute path>/bridge/review/improve-<id>.md (what was run and what it showed, the test
   that covers the change) plus its media improve-<id>-*. » Tell the Director it is being applied; when
   it has landed (the card goes *landed*), tell him what changed and the commit.
+- **The global pool** (proposal 2026-10-06-d24): improve-* sessions have their
+  own share of the machine's pool (`guildery.conf` POOL_MAX, IMPROVE_MAX). A
+  spawn of `improve-<id>` (a resume or a tell included) refused with exit 3
+  « pool plein pour l'auto-amélioration (…) : ton Go est mis en file, ne relance
+  pas » is not an error: its Go waits in `runtime/improve-queue/<id>`; don't
+  retry it, don't tell the Director it failed (say it is queued). Once a place
+  frees, the tick sends you one `from: improve-queue` mail « relance
+  improve-<id> : une place est libre »: that mail is the signal; spawn it then,
+  with the same command and prompt as its Go above.
 - **Landing is the tick's** (step 2c): at most one branch per pass, it runs
   `bin/land improve-<id>` on a branch whose latest session is `done` (none
   running) with commits ahead of main. You only get its refusals, as `from: land`

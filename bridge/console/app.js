@@ -2,7 +2,7 @@
 // The navigation, one tree: the header's tabs (renderBar), each view's sub-band (subNav) and the
 // brand's menu (navMenu) read it, nothing else lists the views. k: the anchor (#k, the same as the
 // flat tabs had: Discord links, bookmarks and the UX log keep their names); kids: the sub-tabs (a
-// function when they follow the state); hint: a sub-tab's second line; n: its badge, nt what it
+// function when they follow the state); hint: a sub-tab's second line, title its detail on hover; n: its badge, nt what it
 // counts. A parent's badge sums its sub-tabs', its title details them. icon: a top tab's ICON (header and brand menu), l its name.
 const NAV = [
   // The Boîte: what waits on him across the views (renderInbox), the view an anchorless URL opens (navRoute), and
@@ -16,7 +16,7 @@ const NAV = [
     {k: "releases", l: "En cours", hint: () => { if (!S.releases) return "lecture de GitHub…"; const n = S.releases.filter(isLot).length, p = toProd().length;
       return `${S.releases.length - n} en cours` + (n ? ` · ${n} lot${n > 1 ? "s" : ""} auto` : "") + (p ? ` · ${p} vers la prod` : ""); },
       n: c => c.releases, nt: n => `${n} PR prête${n > 1 ? "s" : ""} pour toi`},
-    {k: "factory", l: "Orchestre", hint: () => `${workers()}/${S.max_workers ?? "?"} en cours`},
+    {k: "factory", l: "Orchestre", hint: () => `${poolUsed()}/${(S.pool || {}).pool ?? "?"} en cours`, title: () => poolTitle()},
     {k: "lab", l: "Répétitions", hint: () => { const v = ((S.factory || {}).queues || {}).verify || {}, q = (v.queued || []).length;
       return (v.current ? "un run en cours" : "aucun run") + (q ? ` · ${q} en file` : ""); }},
     {k: "releases/archives", l: "Archives", hint: () => { const A = S.archives || [], run = A.filter(a => postmortemRun(a.version) || a.requested != null).length;
@@ -38,7 +38,7 @@ const NAV = [
   {k: "settings", l: "Réglages", icon: "settings", kids: [
     {k: "settings", l: "Marche", hint: () => [halt() ? halt().label.toLowerCase() : "en marche", S.build_off.on && "orchestre arrêté", S.discord_off.on && "Discord coupé"].filter(Boolean).join(" · ")},
     {k: "settings/budget", l: "Budget", hint: () => BUDGET_KEYS.some(budgetLevel) ? "consigne en cours" : "normal"},
-    {k: "settings/factory", l: "Concerts", hint: () => `${(S.workers_cfg || {}).max_workers ?? S.max_workers ?? "?"} en parallèle`},
+    {k: "settings/factory", l: "Concerts", hint: () => `pool de ${(S.workers_cfg || {}).pool ?? (S.pool || {}).pool ?? "?"}`},
     {k: "settings/routines", l: "Routines", hint: () => { const n = (S.routines || []).filter(o => o.enabled).length; return `${n} active${n > 1 ? "s" : ""}`; }},
     {k: "settings/models", l: "Modèles", hint: () => "par département"},
     {k: "settings/remote", l: "Accès distant", hint: () => !S.remote ? "" : S.remote.on ? "ouvert" : "fermé"},
@@ -75,7 +75,7 @@ function subNav(k) {
   const p = NAV.find(x => x.k === k), cur = navParent(tab).n, c = counts();
   return `<nav class="steps selftabs ${p.compact ? "compact" : ""}" role="tablist" aria-label="${esc(p.l)}">${navKids(p).map(n => {
     const on = !!cur && cur.k === n.k, b = navBadge(n, c);
-    return `<button role="tab" aria-selected="${on}" class="step ${on ? "on" : ""}" ${b.title ? `title="${esc(b.title)}"` : ""} onclick="go('${esc(n.k)}')"><b>${esc(n.l)}${b.html}</b>${n.hint ? `<span>${esc(n.hint())}</span>` : ""}</button>`;
+    return `<button role="tab" aria-selected="${on}" class="step ${on ? "on" : ""}" ${b.title ? `title="${esc(b.title)}"` : ""} onclick="go('${esc(n.k)}')"><b>${esc(n.l)}${b.html}</b>${n.hint ? `<span${n.title ? ` title="${esc(n.title())}"` : ""}>${esc(n.hint())}</span>` : ""}</button>`;
   }).join("")}</nav>`;
 }
 // The release steps' former anchors (#scope/<v>, #grill/<v>, #review/<v>) open that step in its card; no anchor, the Boîte.
@@ -273,6 +273,12 @@ const ICON = {
 const ico = (n, cls = "") => `<svg class="ico ${cls}" viewBox="0 0 16 16" aria-hidden="true">${ICON[n]}</svg>`;
 const heat = pct => pct >= 90 ? "red" : pct >= 70 ? "hot" : "";
 const workers = () => (S.running || []).filter(s => s.worker).length;
+// The global pool (proposal 2026-10-06-d24, bin/console « pool »): sessions running, concerts and
+// improve-* together, over the pool P; poolTitle() the detail, for a title.
+const poolUsed = () => { const p = S.pool || {}; return (p.w ?? workers()) + (p.m || 0); };
+const poolTitle = () => { const p = S.pool || {};
+  return `en tout ${poolUsed()}/${p.pool ?? "?"} (pool global) · concerts ${p.w ?? workers()}/${p.chantiers ?? S.max_workers ?? "?"}${p.borrowed ? `, dont ${p.borrowed} sur des places d'amélioration` : ""}`
+    + ` · auto-amélioration ${p.m || 0}/${p.improve ?? "?"}${p.q ? `, ${p.q} Go en file` : ""}`; };
 const BUDGET_KEYS = ["week", "five_hour"], BLV = {week: "Semaine", five_hour: "Fenêtre de 5 h"};
 const BMODES = {
   week: [["burn", "🔥 Tout consommer", "Plus de rythme hebdo, arrêt à 99 %."],
@@ -330,7 +336,7 @@ function renderBar() {
       <button class="summary" aria-expanded="${stateOpen}" onclick="stateOpen=!stateOpen;render()" title="État, quota, machine et consigne de budget${hb.length ? " · machine : " + esc(hb.map(m => m.short).join(", ")) : ""}${S.remote && S.remote.on ? " · accès distant ouvert" : ""}${S.build_off.on ? " · orchestre à l'arrêt" : ""}">
         <span class="head ${head.cls}">${head.icon}<span class="hide-m">${head.long}</span><span class="show-m">${head.short}</span></span>
         <span class="sep"></span>
-        <span class="rings">${ring("semaine", w.utilization, wTitle, {mark: allowed, sub: left(w.resets_at)})}${ring("5 h", f.utilization, fTitle, {sub: left(f.resets_at)})}${ring("concerts", S.max_workers ? workers() / S.max_workers * 100 : null, "concerts en cours / plafond", {text: `${workers()}/${S.max_workers ?? "?"}`, cls: "occ"})}${machineRing()}</span>
+        <span class="rings">${ring("semaine", w.utilization, wTitle, {mark: allowed, sub: left(w.resets_at)})}${ring("5 h", f.utilization, fTitle, {sub: left(f.resets_at)})}${ring("concerts", (S.pool || {}).pool ? poolUsed() / S.pool.pool * 100 : null, poolTitle(), {text: `${poolUsed()}/${(S.pool || {}).pool ?? "?"}`, cls: "occ"})}${machineRing()}</span>
         ${BUDGET_KEYS.map(k => { const l = budgetLevel(k); return l ? `<span class="bmode" title="${BLV[k]} : ${esc(budgetTitle(k, l.mode))} jusqu'à ${dayhm(l.until_local)}">${l.mode === "burn" ? "🔥" : "🌙"}${k === "five_hour" ? "<small>5h</small>" : ""}</span>` : ""; }).join("")}
         ${S.remote && S.remote.on ? `<span class="bremote" title="Accès distant ouvert depuis ${dayhm(S.remote.since)}${left(S.remote.until) ? `, fermé dans ${left(S.remote.until)} sans usage` : ""} : Réglages › Accès distant">VPN ouvert</span>` : ""}
         ${S.build_off.on ? `<span class="bstop" title="Orchestre à l'arrêt : aucun concert ne démarre, les conversations continuent${S.build_off.text ? ` (${esc(S.build_off.text)})` : ""} : État › Concerts">Orchestre arrêté</span>` : ""}
@@ -555,7 +561,7 @@ function statePanel() {
       title="${paused ? `${h.label} : clique pour reprendre` : "En marche : clique pour mettre en pause (rien de nouveau ne démarre)"}"><span class="sw"></span></button></b></div>
     <div class="sp-row"><span>Maestro</span><b class="${g.cls}">${g.pulse ? `<span class="dot live"></span>` : ""}${g.long}
       ${g.wake ? `<button class="small" title="Réveiller le maestro maintenant : il fait un tour de drive" onclick="wakeGov()">${ico("alarm")} Réveiller</button>` : ""}</b></div>
-    <div class="sp-row"><span>Concerts</span><b>${workers()}/${esc(S.max_workers)}
+    <div class="sp-row"><span>Concerts</span><b><span title="${esc(poolTitle())}">${poolUsed()}/${esc((S.pool || {}).pool ?? "?")}</span>
       <button class="small" title="concerts en cours ; leur nombre, le modèle, l'effort et le budget des musiciens : Réglages › Concerts" onclick="stateOpen=false;go('settings/factory')">régler</button>
       <button class="power build" role="switch" aria-checked="${!S.build_off.on}" aria-label="Concerts en marche" onclick="toggleBuild()"
         title="${S.build_off.on ? "Orchestre à l'arrêt : clique pour relancer les concerts" : "Concerts en marche : clique pour arrêter l'orchestre (aucun concert ne démarre, les conversations continuent)"}"><span class="sw"></span></button></b></div>
@@ -2654,7 +2660,7 @@ function renderBudget() {
       <span class="chip ${live ? "" : "warn"}">${live ? "en direct" : "hors ligne"} · ${hm(S.now)}</span></div>
     <p class="small muted" style="margin-top:0">${esc(S.quota.pace || "")}${note && BUDGET_KEYS.some(budgetLevel) ? ` — ${esc(note)}` : ""}</p>
     ${BUDGET_KEYS.map(budgetLevelForm).join("")}
-    ${burn ? `<div class="row"><label>Concerts en parallèle<input type="number" min="1" max="12" data-draft="budget-workers" placeholder="${esc(S.max_workers)}" style="width:6rem"></label>
+    ${burn ? `<div class="row"><label>Pool global<input type="number" min="1" max="24" data-draft="budget-workers" placeholder="${esc((S.pool || {}).pool ?? "")}" style="width:6rem" title="sessions à la fois, concerts et auto-amélioration ; la part de l'auto-amélioration ne change pas"></label>
       <span class="small muted">Tant qu'un niveau est sur « Tout consommer » : drive à chaque battement${budgetChoice("week") === "frugal" ? " (sauf semaine économe)" : ""}.</span></div>` : ""}
     <div class="form"><textarea data-draft="budget-note" placeholder="Consigne pour le maestro (facultatif) : « on consomme la fenêtre jusqu'à 15h, priorité aux bugs de 1.3.12 »"></textarea>
       <div><button class="primary" ${busy.budget ? "disabled" : ""} onclick="sendBudget()">Appliquer</button>

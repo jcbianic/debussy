@@ -224,6 +224,28 @@ cmd_spawn() {
     echo "refusing to spawn: $("$here/usage") (usage check rc=$rc; --force overrides)" >&2
     exit 3
   fi
+  # The global pool (proposal 2026-10-06-d24, guildery.conf pool_counts): an
+  # improve-*, a resume included, starts if m < IMPROVE_MAX and w + m < POOL_MAX
+  # (m: improve-* running, w: chantiers running), --force or not; otherwise its
+  # Go waits in runtime/improve-queue/<id> (the first refusal's date kept) and
+  # the tick sends the governor a « relance » mail once a place frees. A start
+  # leaves runtime/pool/improve/<pid> (the runner's pid, this one's until it
+  # runs), removed when the session ends; one check at a time (the .lock).
+  local pool_mark=""
+  if [[ $role == improve-* ]]; then
+    mkdir -p "$POOL_IMPROVE_DIR" "$IMPROVE_QUEUE_DIR"
+    exec 7>"$POOL_IMPROVE_DIR.lock"; flock 7
+    pool_counts
+    local w; w=$(find "$SESSIONS" -maxdepth 1 -name '*.json' -exec cat {} + | jq -s '[.[] | select(.status == "running" and .worker == true)] | length')
+    if [ "$IMPROVE_RUNNING" -ge "$IMPROVE_MAX" ] || [ $(( w + IMPROVE_RUNNING )) -ge "$POOL_MAX" ]; then
+      [ -e "$IMPROVE_QUEUE_DIR/${role#improve-}" ] || now > "$IMPROVE_QUEUE_DIR/${role#improve-}"
+      echo "refusing to spawn $role: pool plein pour l'auto-amélioration ($IMPROVE_RUNNING/$IMPROVE_MAX, total $(( w + IMPROVE_RUNNING ))/$POOL_MAX) : ton Go est mis en file, ne relance pas" >&2
+      exit 3
+    fi
+    rm -f "$IMPROVE_QUEUE_DIR/${role#improve-}"
+    pool_mark=$POOL_IMPROVE_DIR; : > "$pool_mark/$$"
+    exec 7>&-
+  fi
   local osession="" otranscript="" carry=""
   if [ -n "$resume" ]; then
     local prev="$SESSIONS/$resume.json"
@@ -331,7 +353,7 @@ cmd_spawn() {
   # No setsid (macOS): perl's POSIX::setsid, then exec, same pid.
   local detach=(setsid); command -v setsid >/dev/null || detach=(perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV')
   GUILDERY_SESSION_ID="$id" "${detach[@]}" bash -c '
-    self=$1; id=$2; cwd=$3; prompt=$4; out=$5; err=$6; shift 6
+    self=$1; id=$2; cwd=$3; prompt=$4; out=$5; err=$6; mark=$7; shift 7
     # Drop inherited descriptors: a spawning omp session (the governor) would
     # otherwise pass its own session file down, and the Usine reads which
     # session file each omp process holds open. No /proc (macOS): /dev/fd.
@@ -346,9 +368,11 @@ cmd_spawn() {
       while kill -0 "$pid" 2>/dev/null; do wait "$pid"; rc=$?; done   # a trapped TERM cut the wait short
     fi
     "$self" _reap "$id" "$$"
+    [ -z "$mark" ] || rm -f "$mark/$$"   # its place in the global pool, freed before the followups
     "$self" _finish "$id" "$rc"
-  ' _ "$(readlink -f "$0")" "$id" "$cwd" "$prompt" "$LOGS/$id.jsonl" "$LOGS/$id.err" "${args[@]}" \
+  ' _ "$(readlink -f "$0")" "$id" "$cwd" "$prompt" "$LOGS/$id.jsonl" "$LOGS/$id.err" "$pool_mark" "${args[@]}" \
     </dev/null >/dev/null 2>&1 9>&- &
+  [ -z "$pool_mark" ] || mv -f "$pool_mark/$$" "$pool_mark/$!"
   update "$id" --argjson pid "$!" '.pid = $pid'
   echo "$id"
 }

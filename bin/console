@@ -135,6 +135,7 @@ MODELS = {r: C[f"MODEL_{r}"] for r in ("scout", "default", "slow")}   # AIR role
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 SESSIONS = RUNTIME / "sessions"
 TELL = RUNTIME / "tell"   # the Director's messages to a running session (bin/guildery tell)
+IMPROVE_QUEUE = RUNTIME / "improve-queue"   # <id>: an improve-<id> Go refused for a full pool (bin/guildery spawn, bin/tick)
 PAUSE = HOME / "operating/PAUSE"   # the kill-switch: no session starts (bin/guildery, bin/tick), no model called here
 HARDSTOP = RUNTIME / "quota.hardstop"   # the weekly quota's hard stop (bin/tick): the same, until « Reprendre »
 DISCORD_OFF = Path(C["DISCORD_OFF_FILE"])   # nothing posted to Discord while it exists (bin/notify, bin/tick)
@@ -896,14 +897,15 @@ def budget_mode(level: str) -> str:
     return lv["mode"] if lv and lv["active"] else "normal"
 
 
-WORKERS_CONF = ("WORKERS_MAX", "DRIVE_EVERY_SET", "AUTO_MODE", "BUILD_MODEL", "BUILD_EFFORT", "BUILD_ALERT_USD", "BUILD_HARD_USD")
+WORKERS_CONF = ("POOL_SET", "IMPROVE_SET", "DRIVE_EVERY_SET", "AUTO_MODE", "BUILD_MODEL", "BUILD_EFFORT", "BUILD_ALERT_USD", "BUILD_HARD_USD")
 AUTO_MODES = ("off", "idle", "on")   # chantiers auto: never, only while the release queue is short, always (guildery.conf AUTO_MODE)
 DRIVE_EVERY = (1, 120)   # minutes between two drive wakes, an integer within these bounds (guildery.conf, same rule)
 
 
 def workers_cfg(live: dict | None = None) -> dict:
     """The settings in force for the chantiers (operating/workers.json over
-    guildery.conf's defaults): the drive's cap and period without a budget
+    guildery.conf's defaults): the global pool and its improve-* share
+    (proposal 2026-10-06-d24) and the drive's period without a budget
     instruction's, whether auto chantiers start (off|idle|on), the builders'
     model, effort, alert and safety stop (None: never)."""
     try:
@@ -912,7 +914,8 @@ def workers_cfg(live: dict | None = None) -> dict:
         w = {}
     num = lambda s: float(s) if s else None   # noqa: E731
     live = live or conf(*WORKERS_CONF)
-    return {"max_workers": int(live["WORKERS_MAX"] or 0), "drive_every_min": int(live["DRIVE_EVERY_SET"] or 0),
+    return {"pool": int(live["POOL_SET"] or 0), "improve": int(live["IMPROVE_SET"] or 0),
+            "drive_every_min": int(live["DRIVE_EVERY_SET"] or 0),
             "auto": live["AUTO_MODE"],
             "build": {"model": live["BUILD_MODEL"], "effort": live["BUILD_EFFORT"],
                       "alert_usd": num(live["BUILD_ALERT_USD"]), "hard_usd": num(live["BUILD_HARD_USD"])},
@@ -1255,6 +1258,9 @@ def improvements(msgs: list[dict], sess: list[dict]) -> list[dict]:
             stage, why, who, done_at = "closed", "fermée", "", a["at"]
         elif run and run["status"] == "running":
             stage, why, who = "building", f"application en cours depuis {(run.get('started_at') or '')[11:16]}", "guildery"
+        elif (IMPROVE_QUEUE / pid).is_file():
+            # Refused for a full pool (bin/guildery spawn, proposal 2026-10-06-d24): the tick relaunches it.
+            stage, why, who = "building", "Go en file : pool plein", "guildery"
         elif run and run["status"] == "done":
             # Landed once a commit on main touches its files since the run
             # started (a later edit of the same files doesn't take it back).
@@ -4495,7 +4501,10 @@ def build_state() -> dict:
     pending_mail = len(list(MAIL.glob("*.md"))) if MAIL.is_dir() else 0
     ev, stks, q = events(), stacks(), quota()
     board = improvements(msgs, sess)
-    live = conf("DRIVE_MAX_WORKERS", "DRIVE_EVERY_MIN", "WEEKLY_HARD_PCT", *WORKERS_CONF)   # the budget instruction and the Orchestre's settings change them
+    live = conf("DRIVE_MAX_WORKERS", "DRIVE_EVERY_MIN", "WEEKLY_HARD_PCT", "POOL_MAX", "IMPROVE_MAX",
+                "IMPROVE_RUNNING", "IMPROVE_QUEUED", *WORKERS_CONF)   # the budget instruction and the Orchestre's settings change them
+    P, I = int(live["POOL_MAX"] or 0), int(live["IMPROVE_MAX"] or 0)
+    w = sum(1 for s in running if s.get("worker"))
     index = thread_index(msgs, sess)
     recent = {t["id"] for t in index[:40]}
     for t in index:
@@ -4515,6 +4524,12 @@ def build_state() -> dict:
         "build_off": {"on": NO_BUILD.exists(), "text": read(NO_BUILD).strip()[:300]},
         "remote": REMOTE.view(),   # État › Accès distant
         "budget": budget(), "quota": q, "max_workers": live["DRIVE_MAX_WORKERS"], "drive_every_min": live["DRIVE_EVERY_MIN"],
+        # The global pool in force (proposal 2026-10-06-d24, guildery.conf pool_counts): P and I (a burn
+        # instruction's pool included), chantiers w and improve-* m running, Go q queued, chantiers on
+        # improve places (borrowed), the chantiers' cap N (= max_workers).
+        "pool": {"pool": P, "improve": I, "w": w, "m": int(live["IMPROVE_RUNNING"] or 0),
+                 "q": int(live["IMPROVE_QUEUED"] or 0), "borrowed": max(0, w - (P - I)),
+                 "chantiers": int(live["DRIVE_MAX_WORKERS"] or 0)},
         "weekly_hard_pct": live["WEEKLY_HARD_PCT"],
         "workers_cfg": workers_cfg(live),
         "routines": routines_view(),   # Réglages › Routines: the auto objectives, their runs over 7 days and last run
@@ -5148,7 +5163,10 @@ def act(path: str, d: dict) -> dict:
             body = "**Budget : retour au rythme normal** (guildery.conf), semaine et fenêtre de 5 h."
         week = doc.get("week", {}).get("mode", "normal")
         if burn and week != "frugal":
-            body += (f"\n\nDrive à chaque battement, jusqu'à {doc.get('max_workers', workers_cfg()['max_workers'])} chantiers"
+            cfg = workers_cfg()
+            pool = doc.get("max_workers", cfg["pool"])
+            body += (f"\n\nDrive à chaque battement, pool global de {pool} sessions (chantiers et auto-amélioration,"
+                     f" dont {min(cfg['improve'], pool - 1)} réservées à l'auto-amélioration)"
                      + ("" if week == "burn" else ", tant que la semaine reste dans le rythme") + "."
                      " Mets du travail en route dès maintenant (governor.md § Drive) et dis-moi ce que tu lances.")
         elif week == "frugal":
@@ -5184,14 +5202,17 @@ def act(path: str, d: dict) -> dict:
         return res
 
     if path == "/api/workers":
-        # The chantiers' cap, the drive's period and the builders' model,
-        # effort, alert and safety stop (Orchestre): like the budget, a control the
-        # loop reads (guildery.conf), written directly; it applies to the next chantiers.
+        # The global pool and its improve-* share (proposal 2026-10-06-d24), the drive's period and the
+        # builders' model, effort, alert and safety stop (Orchestre): like the budget, a control the
+        # loop reads (guildery.conf), written directly; it applies to the next sessions.
         amount = lambda v: str(v if v is not None else "").strip()   # noqa: E731
-        n, alert, hard = amount(d.get("max_workers")), amount(d.get("alert_usd")), amount(d.get("hard_usd"))
+        n, imp = amount(d.get("pool")), amount(d.get("improve"))
+        alert, hard = amount(d.get("alert_usd")), amount(d.get("hard_usd"))
         every = amount(d.get("drive_every_min"))
         if not n.isdigit() or not 1 <= int(n) <= 24:
-            raise ValueError("de 1 à 24 concerts")
+            raise ValueError("pool global : de 1 à 24 sessions")
+        if not imp.isdigit() or not int(imp) <= int(n) - 1:
+            raise ValueError(f"auto-amélioration : de 0 à {int(n) - 1} places (moins que le pool)")
         if not re.fullmatch(r"[0-9]+", every) or not DRIVE_EVERY[0] <= int(every) <= DRIVE_EVERY[1]:
             raise ValueError(f"drive : de {DRIVE_EVERY[0]} à {DRIVE_EVERY[1]} min")
         if d.get("model") not in MODELS or d.get("effort") not in EFFORTS:
@@ -5203,7 +5224,7 @@ def act(path: str, d: dict) -> dict:
         if hard and (not re.fullmatch(r"\d+(\.\d+)?", hard) or float(hard) < float(alert)):
             raise ValueError("arrêt de sécurité : un montant au moins égal à l'alerte, ou vide (jamais)")
         usd = lambda s: int(float(s)) if float(s).is_integer() else float(s)   # noqa: E731
-        doc = {"max_workers": int(n), "drive_every_min": int(every), "auto": d["auto"],
+        doc = {"pool": int(n), "improve": int(imp), "drive_every_min": int(every), "auto": d["auto"],
                "build": {"model": d["model"], "effort": d["effort"], "alert_usd": usd(alert),
                          "hard_usd": usd(hard) if hard else None},
                "by": "director via console", "at": now_iso()}

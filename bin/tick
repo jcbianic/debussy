@@ -313,6 +313,32 @@ land_improvements() {
 if [ -n "$followup" ]; then step "2c land: skipped (--followup)"; else step "2c land: the longest-waiting ready improve-* branch"; fi
 [ -n "$followup" ] || ( land_improvements ) || log "land step failed rc=$?"
 
+#     Next to it, the improve queue (proposal 2026-10-06-d24): a Go that
+#     bin/guildery spawn refused for a full pool waits in
+#     runtime/improve-queue/<id>; once a place frees (m < IMPROVE_MAX and
+#     w + m < POOL_MAX, guildery.conf pool_counts) the oldest becomes one
+#     `from: improve-queue` mail to the governor, « relance improve-<id> », and
+#     its file is removed. One per regular tick; before the kill-switch, like 2c.
+improve_queue() {
+  local w total oldest id since
+  pool_counts
+  [ "$IMPROVE_QUEUED" -gt 0 ] || { step "2c improve-queue: empty"; return 0; }
+  w=$(workers_now); total=$(( w + IMPROVE_RUNNING ))
+  if [ "$IMPROVE_RUNNING" -ge "$IMPROVE_MAX" ] || [ "$total" -ge "$POOL_MAX" ]; then
+    step "2c improve-queue: $IMPROVE_QUEUED waiting, pool full (improve $IMPROVE_RUNNING/$IMPROVE_MAX, total $total/$POOL_MAX)"
+    return 0
+  fi
+  oldest=$(find "$IMPROVE_QUEUE_DIR" -maxdepth 1 -type f -printf '%T@ %f\n' | sort -n | awk 'NR == 1 {print $2}')
+  step "2c improve-queue: relaunch improve-$oldest (improve $IMPROVE_RUNNING/$IMPROVE_MAX, total $total/$POOL_MAX, $IMPROVE_QUEUED waiting)"
+  id=$oldest; since=$(head -c 40 "$IMPROVE_QUEUE_DIR/$id" 2>/dev/null || true)
+  { printf 'from: improve-queue\n\nrelance improve-%s : une place est libre (auto-amélioration %s/%s, total %s/%s).' \
+      "$id" "$IMPROVE_RUNNING" "$IMPROVE_MAX" "$total" "$POOL_MAX"
+    printf ' Son Go attendait depuis %s, refusé pour pool plein ; lance-le maintenant (governor.md § Improvements).\n' "${since:-?}"
+  } > "$(act -o "$MAILBOXES/governor/$(date -u +%Y%m%dT%H%M%S)-improve-queue-$id.md")" \
+    && act rm -f "$IMPROVE_QUEUE_DIR/$id" && log "improve-queue: improve-$id relaunched, $(( IMPROVE_QUEUED - 1 )) more waiting"
+}
+[ -n "$followup" ] || ( improve_queue ) || log "improve-queue step failed rc=$?"
+
 # What the governor's ops run was woken for. After it ends, only new mail
 # re-wakes it: mail it failed to drain waits for the next regular tick.
 pending() { find "$MAILBOXES/governor" -maxdepth 1 -type f -name '*.md' -printf '%f\n' | sort; }

@@ -328,15 +328,16 @@ function queuePanel() {
 }
 
 // Réglages des concerts, shown in Réglages › Concerts (bin/console /api/workers → operating/workers.json,
-// read by guildery.conf): the drive's cap and period, and the builders' model, effort, budget alert and
-// safety stop, for the next chantiers. Whether auto chantiers start (`auto`, off|idle|on) is set from
+// read by guildery.conf): the global pool (sessions at once, concerts and improve-*) and its improve-*
+// share (proposal 2026-10-06-d24), the drive's period, and the builders' model, effort, budget alert and
+// safety stop, for the next sessions. Whether auto chantiers start (`auto`, off|idle|on) is set from
 // Réglages › Routines (proposal 2026-10-06-d11, autoModeSend); /api/workers takes every field each time,
 // so each page sends the other's as they are in force (workersBody).
-const WK = ["max_workers", "drive_every_min", "model", "effort", "alert_usd", "hard_usd"];
+const WK = ["pool", "improve", "drive_every_min", "model", "effort", "alert_usd", "hard_usd"];
 const AUTO_MODES = [["off", "coupés"], ["idle", "seulement quand la file de release est vide (≤ 2)"], ["on", "toujours"]];
 const autoModeLabel = m => (AUTO_MODES.find(([v]) => v === m) || [m, m || "?"])[1];
 const workersCur = w => { const b = w.build || {};
-  return {max_workers: w.max_workers, drive_every_min: w.drive_every_min, auto: w.auto, model: b.model, effort: b.effort, alert_usd: b.alert_usd, hard_usd: b.hard_usd}; };
+  return {pool: w.pool, improve: w.improve, drive_every_min: w.drive_every_min, auto: w.auto, model: b.model, effort: b.effort, alert_usd: b.alert_usd, hard_usd: b.hard_usd}; };
 const workersBody = (w, over) => Object.fromEntries(Object.entries({...workersCur(w), ...over}).map(([k, v]) => [k, String(v ?? "").trim()]));
 function workersPanel() {
   const w = S.workers_cfg;
@@ -344,11 +345,12 @@ function workersPanel() {
   const cur = workersCur(w);
   for (const k of WK) if (drafts["wk-" + k] == null) drafts["wk-" + k] = cur[k] == null ? "" : String(cur[k]);
   const sel = (k, opts) => `<select data-draft="wk-${k}">${opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("")}</select>`;
-  const burn = String(S.max_workers) !== String(w.max_workers);
+  const P = S.pool || {}, burn = P.pool != null && String(P.pool) !== String(w.pool);
   const every = Number(S.drive_every_min), driveForced = String(S.drive_every_min) !== String(w.drive_every_min);
   return `<section class="panel budget"><h2 class="sec">Réglages des concerts</h2>
     <div class="row">
-      <label>Concerts en parallèle<input type="number" min="1" max="24" step="1" data-draft="wk-max_workers" style="width:6rem"></label>
+      <label>Pool global (selon la machine)<input type="number" min="1" max="24" step="1" data-draft="wk-pool" style="width:6rem"></label>
+      <label>dont réservé à l'auto-amélioration<input type="number" min="0" max="23" step="1" data-draft="wk-improve" style="width:6rem"></label>
       <label>Drive toutes les<input type="number" min="1" max="120" step="1" data-draft="wk-drive_every_min" style="width:5rem"> min</label>
       <label>Modèle des musiciens${sel("model", Object.entries(S.models || {}))}</label>
       <label>Effort${sel("effort", (S.efforts || []).map(e => [e, e]))}</label>
@@ -356,11 +358,12 @@ function workersPanel() {
       <label>Arrêt de sécurité ($)<input type="number" min="0" step="any" data-draft="wk-hard_usd" placeholder="jamais" style="width:7rem"></label>
       <button class="primary" ${busy.workers ? "disabled" : ""} onclick="sendWorkers()">Appliquer</button>
     </div>
+    <p class="small muted" style="margin:.25rem 0 0">Soit ${esc(w.pool - w.improve)} concerts + ${esc(w.improve)} améliorations ; les concerts prennent les places d'amélioration libres tant qu'aucun Go n'attend.</p>
     <p class="small muted" style="margin:.25rem 0 0">Au-delà, le drive attend que la machine suive (file de vérif ≤ 4, charge ≤ 3/cœur).</p>
     <p class="small muted" style="margin:.25rem 0 0">Concerts auto : <b>${esc(autoModeLabel(w.auto))}</b> — <a href="#settings/routines">Réglages › Routines</a>.</p>
     <p class="small muted" style="margin-bottom:0">S'applique aux prochains concerts. Un musicien planifie puis exécute avec ce modèle ;
       au-delà de l'alerte il continue et le maestro est prévenu, l'arrêt de sécurité le coupe (vide : jamais).
-      ${burn ? `Une consigne « Tout consommer » fixe ${esc(S.max_workers)} concerts jusqu'à son échéance.` : ""}
+      ${burn ? `Une consigne « Tout consommer » fixe le pool global à ${esc(P.pool)} jusqu'à son échéance.` : ""}
       ${!driveForced ? "" : every >= 100000 ? "Une semaine « Économe » coupe le drive jusqu'à son échéance."
         : `Une consigne « Tout consommer » réveille le maestro toutes les ${esc(every)} min jusqu'à son échéance.`}
       ${w.at ? `Réglé ${dayhm(w.at)}.` : "Réglages par défaut (guildery.conf)."}</p>
@@ -381,7 +384,7 @@ function renderFactory() {
   const workers = host.filter(h => h.worker);
   const selfs = host.filter(h => !h.worker && selfWork(h));
   const others = host.filter(h => !h.worker && !selfWork(h));
-  const board = S.improvements || [], nb = f => board.filter(f).length;
+  const board = S.improvements || [], nb = f => board.filter(f).length, pool = S.pool || {};
   const blocks = (S.releases || []).map(r => [r, isLot(r) ? lotBlocks(r) : releaseBlocks(r)]);
   const all = blocks.flatMap(([, b]) => b), wait = waitList(), waitIssues = wait.filter(x => x.kind !== "lane");
   const n = w => all.filter(b => b.who === w).length, nDir = n("director") + waitIssues.filter(x => x.who === "director").length;
@@ -399,9 +402,10 @@ function renderFactory() {
     <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Pourquoi ça n'avance pas</h2>
       ${why.length ? `<ul>${why.map(([c, s]) => `<li><span class="chip ${c}">●</span> ${esc(s)}</li>`).join("")}</ul>` : `<div class="empty">Rien ne bloque.</div>`}</section>
     <div class="grid2"><div>
-      <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Concerts (${workers.length}/${esc(S.max_workers)})</h2>
+      <p class="small muted" style="margin:0 0 .5rem" title="${esc(poolTitle())}">En tout : <b>${poolUsed()}/${esc(pool.pool ?? "?")}</b> (pool global : concerts et auto-amélioration)</p>
+      <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Concerts (${esc(pool.w ?? workers.length)}/${esc(pool.chantiers ?? S.max_workers)}${pool.borrowed ? `, dont ${esc(pool.borrowed)} empruntés` : ""})</h2>
         ${workers.map(sessionCard).join("") || `<div class="empty">Aucun concert en cours.</div>`}</section>
-      <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Auto-amélioration (${selfs.length})</h2>
+      <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Auto-amélioration (${esc(pool.m ?? 0)}/${esc(pool.improve ?? "?")} en cours, ${esc(pool.q ?? 0)} en file)</h2>
         <div class="small muted" style="margin-bottom:.5rem">La Guildery sur elle-même : ${nb(i => i.stage === "dropped")} idée(s) à cadrer par AIOps ·
           ${nb(i => i.who === "director")} pour toi · ${nb(i => i.stage === "building")} en cours · <a href="#self/board">le tableau</a></div>
         ${selfs.map(sessionCard).join("") || `<div class="empty">Aucune session sur la Guildery elle-même.</div>`}</section>
