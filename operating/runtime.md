@@ -858,6 +858,9 @@ sets only `INSTANCE_NAME`, the tagline « powered by Debussy » is the default.
 in the product; it does not change, stays the L1 strategy source
 (`norms/L2-priorities.md`, `README.md`) and is not the engine.
 
+Adopting the engine in a fork, its `.gitattributes`, the Mac and updates from
+the Guildery: `operating/instances.md`.
+
 ## Secrets
 - `~/.config/guildery/secrets.env` (outside the repo, mode 600): `DISCORD_WEBHOOK_URL="https://discord.com/api/webhooks/…"` (fallback when the bot post fails)
 - `~/.claude/channels/discord/.env` (written by `/discord:configure`): `DISCORD_BOT_TOKEN=…`. `bin/notify` sources it itself, so sessions never inherit the token.
