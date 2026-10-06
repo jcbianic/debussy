@@ -2648,7 +2648,7 @@ function renderGallery() {
     const t = d.path === gal.a ? "a" : two && d.path === gal.b ? "b" : "";
     return `<button class="${t} ${d.path === cur ? "cur" : ""}" data-key="gs-${esc(d.path)}" data-gal="${esc(d.path)}" title="${esc(d.name)}" onclick="galPick(this.dataset.gal, event.shiftKey)">${demoThumb(d)}${two && t ? `<span class="tag ${t}">${t.toUpperCase()}</span>` : ""}</button>`;
   }).join("");
-  return `<div class="gal ${gal.full ? "full" : ""}" role="dialog" aria-modal="true" aria-label="Galerie des démos" data-key="gal">${top}
+  return `<div class="gal ${gal.full ? "full" : ""} ${mode === "one" && A.kind === "video" ? "vid" : ""}" role="dialog" aria-modal="true" aria-label="Galerie des démos" data-key="gal">${top}
     <div class="gal-stage ${mode === "two" ? "two" : ""}">${mode === "wipe" ? wipe() : pane(A, "a") + (two ? pane(B, "b") : "")}</div>
     ${items.length > 1 ? `<div class="gal-strip">${strip}</div>` : ""}</div>`;
 }
@@ -2659,6 +2659,16 @@ window.addEventListener("keydown", e => {
   if (e.target.closest && e.target.closest("input,textarea,select,video")) return;   // a focused video seeks with the arrows
   if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); galStep(e.key === "ArrowLeft" ? -1 : 1); }
 }, true);
+// Phone turned to landscape on one video: .gal.vid fills the screen (console.css), and the video's own full screen
+// is tried too (proposal 2026-10-06-d48); without a recent gesture Chrome Android refuses it and iPhone Safari has
+// no element full screen: the refusal is silent, the layout stands. Back to portrait leaves it.
+const galLand = matchMedia("(orientation: landscape)");
+galLand.addEventListener("change", () => {
+  const fs = document.fullscreenElement;
+  if (!galLand.matches) { if (fs && fs.closest && fs.closest(".gal")) document.exitFullscreen().catch(() => {}); return; }
+  const v = gal && matchMedia("(pointer: coarse)").matches && document.querySelector(".gal.vid video");
+  if (v && v.requestFullscreen && !fs) v.requestFullscreen().catch(() => {});
+});
 
 // ------------------------------------------------------------- budget
 

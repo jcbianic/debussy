@@ -492,6 +492,20 @@ html.galopen{overflow:hidden}
 .gal-strip .tag{position:absolute;left:3px;top:3px;padding:0 5px;border-radius:var(--pill);font-size:10px;font-weight:700;line-height:16px;background:var(--accent);color:var(--on-accent)}
 .gal-strip .tag.b{background:var(--violet);color:var(--bg)}
 @media (orientation:portrait){.gal-stage.two{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}}
+/* Phone in landscape on one video: the video alone, edge to edge (back to portrait brings ✕ and the strip back) */
+@media (orientation:landscape) and (pointer:coarse) and (max-height:600px){
+  /* the page behind overflowing (844 px: 972) widens a phone's layout viewport, and the fixed gallery with it: clipped */
+  html.galopen body:has(.gal.vid){overflow:hidden}
+  .gal.vid{background:#000;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  .gal.vid .gal-top,.gal.vid .gal-ph,.gal.vid .gal-strip{display:none}
+  .gal.vid .gal-stage{padding:0;gap:0}
+  .gal.vid .gal-pane{border:0;border-radius:0;background:#000}
+  .gal.vid .gal-media{overflow:hidden}
+  .gal.vid .gal-media>video{max-width:none;max-height:none;object-fit:contain;
+    width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right));
+    height:calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+}
 
 /* Drawer, budget, detail */
 .scrim{position:fixed;inset:0;z-index:19;background:var(--scrim);-webkit-backdrop-filter:var(--blur-scrim);backdrop-filter:var(--blur-scrim)}
