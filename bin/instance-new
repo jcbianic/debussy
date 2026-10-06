@@ -21,6 +21,15 @@
 #        of another dropped or, if it maps an item, kept without its department)
 #     5. operating/pipeline.json with release_steps [] and operating/NO_BUILD
 #     6. one commit « instance <Name> »; nothing pushed
+#   bin/instance-new --here --name <Name> [--repo owner/name] [--product-dir <path>]
+#                    [--depts governor,ops,product]
+#     Steps 2 to 6 on the home this script sits in, no clone (the console's
+#     Installation page runs it in a fresh clone, bin/console). With no
+#     `upstream` and an `origin` that is the source (HEAD on one of its
+#     branches), origin is renamed `upstream`, its push URL `no-push`. Refused
+#     (exit 1) on an installed home, by the console's marker (instance.conf, or
+#     a line in memory/log/events/ other than the page's own install.* events),
+#     and on uncommitted changes (untracked files included).
 #   bin/instance-new --check <dir>
 #     1. <dir>/bin/doctor, if there is one (the machine's tools)
 #     2. <dir>/bin/test (INSTANCE_NEW_CHECK=1: tests/test_instance_new.py skips)
@@ -39,6 +48,7 @@ src=$(cd "$here/.." && pwd)
 usage() {
   cat >&2 <<'EOF'
 usage: bin/instance-new <dir> --name <Name> [--repo owner/name] [--product-dir <path>] [--depts governor,ops,product]
+       bin/instance-new --here --name <Name> [--repo owner/name] [--product-dir <path>] [--depts governor,ops,product]
        bin/instance-new --check <dir>
 EOF
   exit 2
@@ -47,8 +57,11 @@ die() { echo "instance-new: $1" >&2; exit "${2:-1}"; }
 # A value written between double quotes in instance.conf.
 plain() { [[ $2 != *[\"\$\`\\$'\n']* ]] || die "$1: no quote, \$, backquote, backslash nor newline" 2; }
 
-create() {
-  local dir="" name="" repo="" pdir="" depts="" url
+# The options of create and --here, checked (exit 2): name, repo, pdir, keep
+# (the --depts as a JSON array, "" without), pos (the other arguments).
+opts() {
+  name="" repo="" pdir="" keep="" pos=()
+  local depts=""
   while [ $# -gt 0 ]; do
     case $1 in
       --name) name=${2:-}; shift 2 || usage ;;
@@ -56,16 +69,13 @@ create() {
       --product-dir) pdir=${2:-}; shift 2 || usage ;;
       --depts) depts=${2:-}; shift 2 || usage ;;
       -*) usage ;;
-      *) [ -z "$dir" ] || usage; dir=$1; shift ;;
+      *) pos+=("$1"); shift ;;
     esac
   done
-  [ -n "$dir" ] && [ -n "$name" ] || usage
+  [ -n "$name" ] || usage
   plain --name "$name"
   [ -z "$repo" ] || [[ $repo =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "--repo: owner/name expected" 2
   if [ -n "$pdir" ]; then case $pdir in /*) ;; *) pdir="$PWD/$pdir" ;; esac; plain --product-dir "$pdir"; fi
-  if [ -e "$dir" ] && [ -n "$(ls -A "$dir")" ]; then die "$dir exists and is not empty" 2; fi
-
-  local keep=""
   if [ -n "$depts" ]; then
     keep=$(jq -cn --arg d "$depts" '$d | split(",") | map(gsub("^\\s+|\\s+$"; "") | select(. != "")) | unique')
     local bad
@@ -73,15 +83,57 @@ create() {
     [ -z "$bad" ] || die "--depts: not in departments/roster.json: $bad" 2
     jq -en --argjson k "$keep" 'any($k[]; . == "governor")' >/dev/null || die "--depts: governor is required (the tick's default recipient)" 2
   fi
+}
+
+# Installed, as bin/console's installed() sees it: an instance.conf, or a line
+# in memory/log/events/ that is not an install.* event (those the Installation
+# page writes before the configuration). The Guildery is; a fresh clone is not.
+installed() { [ -e "$1/instance.conf" ] || grep -rqsv -e '"kind": "install\.' "$1/memory/log/events"; }
+
+create() {
+  local dir url
+  opts "$@"
+  [ ${#pos[@]} -eq 1 ] || usage
+  dir=${pos[0]}
+  if [ -e "$dir" ] && [ -n "$(ls -A "$dir")" ]; then die "$dir exists and is not empty" 2; fi
 
   # The source's own upstream, else its origin, else its path.
   url=$(git -C "$src" remote get-url upstream 2>/dev/null || git -C "$src" remote get-url origin 2>/dev/null || echo "$src")
   git clone -q -o upstream "$src" "$dir"
   dir=$(cd "$dir" && pwd)
+  git -C "$dir" checkout -q -B main
+  git -C "$dir" remote set-url upstream "$url"
+  git -C "$dir" remote set-url --push upstream no-push
+  configure "$dir"
+  echo "instance $name: $dir (commit $(git -C "$dir" rev-parse --short HEAD); upstream $url, push off; no origin)"
+  echo "next: bin/instance-new --check $dir"
+}
+
+here() {
+  local dir=$src st how="remotes unchanged"
   local g=(git -C "$dir")
-  "${g[@]}" checkout -q -B main
-  "${g[@]}" remote set-url upstream "$url"
-  "${g[@]}" remote set-url --push upstream no-push
+  opts "$@"
+  [ ${#pos[@]} -eq 0 ] || usage
+  ! installed "$dir" || die "$dir is already installed (instance.conf, or events in memory/log/events/)"
+  st=$("${g[@]}" status --porcelain) || die "$dir: git status failed"
+  [ -z "$st" ] || die "$dir has uncommitted changes: commit or stash them first"
+  # The commit at the end needs an identity: without one, fail before a file is written.
+  "${g[@]}" var GIT_COMMITTER_IDENT >/dev/null 2>&1 || die "git has no identity: git config --global user.name …, user.email …"
+  if ! "${g[@]}" remote get-url upstream >/dev/null 2>&1 && "${g[@]}" remote get-url origin >/dev/null 2>&1 \
+      && [ -n "$("${g[@]}" for-each-ref --contains HEAD refs/remotes/origin/)" ]; then
+    "${g[@]}" remote rename origin upstream
+    "${g[@]}" remote set-url --push upstream no-push
+    how="origin renamed upstream, push off; no origin"
+  fi
+  configure "$dir"
+  echo "instance $name: $dir (commit $("${g[@]}" rev-parse --short HEAD); $how)"
+  echo "next: bin/instance-new --check $dir"
+}
+
+# Steps 2 to 6 in the home `$1`, with opts' values.
+configure() {
+  local dir=$1
+  local g=(git -C "$dir")
   "${g[@]}" config merge.ours.driver true
 
   cat > "$dir/.gitattributes" <<'EOF'
@@ -137,8 +189,6 @@ EOF
   "${g[@]}" add -A
   "${g[@]}" add -f instance.conf
   "${g[@]}" commit -q -m "instance $name"
-  echo "instance $name: $dir (commit $("${g[@]}" rev-parse --short HEAD); upstream $url, push off; no origin)"
-  echo "next: bin/instance-new --check $dir"
 }
 
 check() {
@@ -206,6 +256,7 @@ check() {
 
 case ${1:-} in
   --check) shift; check "$@" ;;
+  --here) shift; here "$@" ;;
   ""|-h|--help) usage ;;
   *) create "$@" ;;
 esac

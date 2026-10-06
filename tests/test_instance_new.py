@@ -2,7 +2,8 @@
 its --check (doctor, bin/test, one tick behind shims) finding no call that names
 inklyne. The instance is cloned from this tree's HEAD into a throwaway folder;
 inside an instance's own --check (INSTANCE_NEW_CHECK) these tests skip, so the
-check does not recurse."""
+check does not recurse. --here (proposal 2026-10-06-d13, the console's
+Installation page) configures a clone of this tree in place."""
 import json
 import os
 import re
@@ -132,6 +133,87 @@ class InstanceNew(unittest.TestCase):
         r = self.run_script(str(self.tmp / "full"), "--name", "Demo")
         self.assertEqual(r.returncode, 2, r.stderr)
         self.assertEqual(os.listdir(self.tmp / "full"), ["x"])
+
+    def source(self) -> Path:
+        """This tree as a repository: its HEAD, plus its uncommitted and untracked files in one more
+        commit, so that a clone of it runs the bin/instance-new under test."""
+        src = self.tmp / "source"
+        subprocess.run(["git", "clone", "-q", str(ROOT), str(src)], check=True, env=self.env)
+        changed = self.git(ROOT, "ls-files", "-z", "-m", "-o", "--exclude-standard").split("\0")
+        for f in filter(None, changed):
+            if (ROOT / f).is_file():
+                (src / f).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(ROOT / f, src / f)
+            else:
+                (src / f).unlink(missing_ok=True)
+        if self.git(src, "status", "--porcelain"):
+            subprocess.run(["git", "-C", str(src), "add", "-A"], check=True, env=self.env)
+            subprocess.run(["git", "-C", str(src), "commit", "-q", "-m", "tree under test"], check=True, env=self.env)
+        return src
+
+    def clone(self, src: Path, name: str) -> Path:
+        home = self.tmp / name
+        subprocess.run(["git", "clone", "-q", str(src), str(home)], check=True, env=self.env)
+        return home
+
+    def here(self, home: Path, *args) -> subprocess.CompletedProcess:
+        return subprocess.run([str(home / "bin/instance-new"), "--here", "--name", "Demo", *args],
+                              capture_output=True, text=True, env=self.env, timeout=120)
+
+    def test_here_configures_its_own_clone_once(self):
+        src = self.source()
+        home = self.clone(src, "fresh")
+        events = home / "memory/log/events"
+        events.mkdir(parents=True)
+        # The Installation page's own event, written before its configure: still a fresh clone.
+        (events / "2026-10-06.jsonl").write_text('{"ts": "2026-10-06T10:00:00+02:00", "kind": "install.doctor", "ok": true}\n')
+        r = self.here(home, "--depts", "governor,ops,product", "--repo", "acme/demo")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.git(home, "log", "-1", "--format=%s%n%P"), f"instance Demo\n{self.git(src, 'rev-parse', 'HEAD')}")
+        self.assertEqual(self.git(home, "status", "--porcelain"), "")
+        # origin was the source: now upstream, push off, and no origin.
+        self.assertEqual(self.git(home, "remote"), "upstream")
+        self.assertEqual(self.git(home, "remote", "get-url", "upstream"), str(src))
+        self.assertEqual(self.git(home, "remote", "get-url", "--push", "upstream"), "no-push")
+        self.assertEqual(self.git(home, "config", "merge.ours.driver"), "true")
+        self.assertEqual(self.git(home, "ls-files", "instance.conf", "operating/NO_BUILD", ".gitattributes").split(),
+                         [".gitattributes", "instance.conf", "operating/NO_BUILD"])
+        conf = self.conf(home)
+        self.assertEqual((conf["INSTANCE_NAME"], conf["INKLYNE_REPO"], conf["INKLYNE_DIR"]), ("Demo", "acme/demo", ""))
+        roster = json.loads((home / "departments/roster.json").read_text())
+        self.assertEqual([d["id"] for d in roster["departments"]], ["governor", "product", "ops"])
+
+        head = self.git(home, "rev-parse", "HEAD")
+        r = self.here(home)   # installed now: never configured twice
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn("already installed", r.stderr)
+        self.assertEqual(self.git(home, "rev-parse", "HEAD"), head)
+
+    def test_here_refuses_an_installed_or_modified_home_and_leaves_it(self):
+        src = self.source()
+        head = self.git(src, "rev-parse", "HEAD")
+        cases = {
+            "an event of its own (the Guildery)": ("memory/log/events/2026-10-01.jsonl",
+                                                   '{"ts": "2026-10-01T09:00:00+02:00", "kind": "tick.ran"}\n', 1),
+            "an instance.conf": ("instance.conf", 'INSTANCE_NAME="Other"\n', 1),
+            "a tracked file modified": ("constitution.md", "\nedited\n", 1),
+            "an untracked file": ("notes.txt", "draft\n", 1),
+        }
+        for i, (why, (rel, text, code)) in enumerate(cases.items()):
+            with self.subTest(why):
+                home = self.clone(src, f"refused-{i}")
+                (home / rel).parent.mkdir(parents=True, exist_ok=True)
+                with open(home / rel, "a") as f:
+                    f.write(text)
+                r = self.here(home)
+                self.assertEqual(r.returncode, code, r.stderr)
+                self.assertEqual(self.git(home, "rev-parse", "HEAD"), head)
+                self.assertEqual(self.git(home, "remote"), "origin")
+                self.assertFalse((home / "operating/NO_BUILD").exists())
+        home = self.clone(src, "bad-input")
+        r = self.here(home, "--repo", "demo")   # the same input checks as a new instance
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertEqual((self.git(home, "status", "--porcelain"), self.git(home, "remote")), ("", "origin"))
 
 
 if __name__ == "__main__":

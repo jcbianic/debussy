@@ -39,7 +39,8 @@ const NAV = [
     {k: "settings/usage", l: "Usage", hint: () => `${usd(S.cost_today) || "$0"} aujourd'hui`},
     {k: "settings/machine", l: "Machine", hint: () => { const h = S.host || {}; return ((h.measures || []).find(m => m.key === h.worst) || {}).short || ""; }},
     {k: "settings/skin", l: "Apparence", hint: () => ((S.skins || []).find(s => s.id === S.skin) || {}).name || ""},
-    {k: "settings/browser", l: "Ce navigateur", hint: () => `voix ${ttsName(ttsVoice())} · suivi ${uxOn() ? "actif" : "coupé"}`}]},
+    {k: "settings/browser", l: "Ce navigateur", hint: () => `voix ${ttsName(ttsVoice())} · suivi ${uxOn() ? "actif" : "coupé"}`},
+    {k: "settings/install", l: "Installation", hint: () => (S.install || {}).installed ? "installée" : "à faire"}]},
 ];
 const navKids = p => typeof p.kids === "function" ? p.kids() : p.kids || [];
 // The tab an anchor belongs to and its sub-tab (n, the longest match: #releases/archives/1.3.9 is
@@ -2518,6 +2519,7 @@ function renderSettings(sub = "") {
       sauf aussi les tours de drive du maestro (haiku quand la semaine est en avance) et les cartes d'Auto-amélioration d'AIOps
       (${esc((S.models || {}).slow || "slow")} · high, réglables une à une via 🤖 ⚙). Les builders : Réglages › Chantiers.</div>`);
   if (sub === "skin") return nav + pane("Apparence", skinsPanel() + imageryPanel());
+  if (sub === "install") return nav + installPanel();
   if (sub === "browser") { const on = uxOn();
     return nav + pane("Ce navigateur", `<p class="small muted" style="margin-top:0">Gardés dans ce navigateur : un autre appareil a les siens.</p>
       ${ttsPanel()}
@@ -2598,6 +2600,77 @@ function imageryPanel() {
           ? `<button class="small" ${dis} onclick="imageryReset('${esc(m.slot)}')">Rétablir</button>` : ""}</span></div>`; }).join("")}</div>`
       : `<div class="empty">Aucun emplacement lu.</div>`}
     <p class="small muted">PNG carré, pris tel quel (logo 512 px, emblèmes 256 px avec transparence). Les pastilles suivent sur tous les appareils à leur prochaine lecture de l'état ; l'onglet et l'icône de l'app installée gardent l'ancienne image jusqu'à une heure (cache) ou une réinstallation.</p>`;
+}
+
+// Réglages › Installation (proposal 2026-10-06-d13): an instance on this machine in three steps, each
+// a bin/console POST /api/install/<action>, one at a time on the server (S.install.busy): prérequis
+// (bin/doctor, line by line with the command that brings each missing tool), configuration
+// (bin/instance-new --here, then the console restarts to read instance.conf), vérification
+// (bin/instance-new --check, in the background, its lines pushed as they come). Not installed, the page
+// opens here instead of Releases (installLand); installed, the configuration is read-only and only
+// doctor and the check run again. LAN or loopback only: a remote device gets no button.
+let installLanded = false, installRestart = false;
+function installLand() {   // the first state: not installed and no anchor asked for, this view instead of the home
+  if (installLanded || !S.install) return;
+  installLanded = true;
+  if (!S.install.installed && !location.hash.slice(1)) { tab = "settings/install"; history.replaceState(null, "", "#settings/install"); }
+}
+const installDepts = () => choice["install-depts"] || (choice["install-depts"] = (S.install.depts || []).map(d => d.id));
+function installToggle(id, on) {
+  const L = installDepts().filter(x => x !== id);
+  choice["install-depts"] = on ? [...L, id] : L;
+  render();
+}
+function installConfigure() {
+  const name = (drafts["install-name"] || "").trim();
+  if (!name) return alert("Donne un nom à l'instance.");
+  send("inst-configure", "/api/install/configure", {name, repo: (drafts["install-repo"] || "").trim(),
+    product_dir: (drafts["install-pdir"] || "").trim(), depts: [...new Set(["governor", ...installDepts()])]}, () => { installRestart = true; });
+}
+function installStep(n, title, status, body) {
+  return `<section class="panel" style="padding:1rem;margin-bottom:16px;max-width:760px"><h2 class="sec">${n}. ${title} ${status}</h2>${body}</section>`;
+}
+function installPanel() {
+  const I = S.install || {}, remote = !!(S.client && S.client.remote), on = I.installed, D = I.doctor, C = I.check;
+  const chip = (cls, txt) => `<span class="chip ${cls}">${esc(txt)}</span>`;
+  const dis = k => busy["inst-" + k] || I.busy ? "disabled" : "";
+  const run = k => I.busy === k || busy["inst-" + k];
+  const btn = (k, label, path) => remote ? "" : `<button class="small" ${dis(k)} onclick="send('inst-${k}', '${path}', {})">${run(k) ? "En cours…" : label}</button>`;
+  if (on) installRestart = false;
+
+  const missing = D ? D.rows.filter(r => !r.ok).length : 0;
+  const doctor = installStep(1, "Prérequis",
+    run("doctor") ? chip("run", "en cours") : !D ? chip("", "à lancer") : D.ok ? chip("ok", "tout est là") : chip("bad", `${missing || "?"} manquant${missing > 1 ? "s" : ""}`),
+    `<p class="small muted" style="margin-top:0">Les outils dont le moteur a besoin sur cette machine (<code>bin/doctor</code>) ; rien n'est installé à ta place : lance chaque commande indiquée dans un terminal, puis relance.</p>
+    ${D ? D.rows.map(r => `<div class="sig"><span>${esc(r.name)}${r.ok ? "" : `<br><code class="small">${esc(r.hint)}</code>`}</span><b>${chip(r.ok ? "ok" : "bad", r.ok ? "ok" : "manquant")}</b></div>`).join("")
+      + (D.out ? `<pre class="small">${esc(D.out)}</pre>` : "") + `<p class="small muted">Lu ${esc(ago(D.at))}.</p>` : ""}
+    ${btn("doctor", D ? "Relancer doctor" : "Lancer doctor", "/api/install/doctor")}`);
+  const conf = I.conf || {}, keys = Object.keys(conf);
+  const configure = installStep(2, "Configuration",
+    on ? chip("ok", "installée") : run("configure") || installRestart ? chip("run", installRestart ? "redémarrage" : "en cours") : chip("", "à faire"),
+    on ? (keys.length ? keys.map(k => `<div class="sig"><span><code>${esc(k)}</code></span><b>${esc(conf[k]) || `<span class="muted">vide</span>`}</b></div>`).join("")
+        : `<p class="small muted" style="margin-top:0">Pas d'<code>instance.conf</code> : cette instance garde les valeurs de <code>guildery.conf</code> (${esc(S.instance_name)}).</p>`)
+      + `<div class="sig"><span>Départements</span><b>${esc((S.roster || []).map(d => d.name).join(", "))}</b></div>
+        <p class="small muted">Lue dans <code>instance.conf</code> et <code>departments/roster.json</code> ; la page ne reconfigure pas une instance installée (<code>operating/instances.md</code> § 2).</p>`
+    : installRestart ? `<div class="banner small">Configurée : la console redémarre pour lire <code>instance.conf</code>, la page suit d'elle-même.</div>`
+    : remote ? `<p class="small muted">Depuis le LAN seulement (console du desktop).</p>`
+    : `<p class="small muted" style="margin-top:0">Écrit <code>instance.conf</code>, coupe les départements et le circuit de release, et fait un commit « instance &lt;Nom&gt; » dans ce dossier (<code>bin/instance-new --here</code>) ; rien n'est poussé. La console redémarre ensuite pour lire sa configuration.</p>
+      <div class="row" style="flex-wrap:wrap;gap:.6rem">
+        <label>Nom<input data-draft="install-name" placeholder="Mauricio" autocomplete="off"></label>
+        <label>Dépôt du produit (owner/name)<input data-draft="install-repo" placeholder="facultatif : acme/produit" autocomplete="off"></label>
+        <label>Dossier du produit<input data-draft="install-pdir" placeholder="facultatif : /Users/moi/produit" autocomplete="off" style="min-width:18rem"></label></div>
+      <div class="opts" style="margin:.6rem 0">${(I.depts || []).map(d => { const gov = d.id === "governor", sel = gov || installDepts().includes(d.id);
+        return `<label class="chk"><input type="checkbox" ${sel ? "checked" : ""} ${gov ? "disabled title=\"Requis : le destinataire par défaut du battement\"" : `onchange="installToggle('${esc(d.id)}', this.checked)"`}>${esc(d.name)}</label>`; }).join("")}</div>
+      <button class="primary" ${dis("configure")} onclick="installConfigure()">${run("configure") ? "En cours…" : "Configurer"}</button>`);
+  const inklyne = C && C.inklyne || [];
+  const check = installStep(3, "Vérification",
+    !C ? chip("", on ? "à lancer" : "après la configuration") : C.status === "running" ? chip("run", "en cours")
+      : C.ok ? chip("ok", "ok") : chip("bad", `échec${(C.failed || []).length ? ` (${C.failed.join(", ")})` : ""}`),
+    `<p class="small muted" style="margin-top:0"><code>bin/instance-new --check</code> : doctor, les tests, puis un vrai battement dans une copie de ce dossier, sans réseau ; échoue si un appel nomme inklyne. Plusieurs minutes, le CPU le sent.</p>
+    ${inklyne.length ? `<div class="banner bad small">Appels qui nomment inklyne :<pre class="small">${esc(inklyne.join("\n"))}</pre></div>` : ""}
+    ${C ? `<details ${C.status === "running" ? "open" : ""}><summary class="small">Sortie (${C.lines.length} lignes) · ${esc(ago(C.at))}</summary><pre class="small" style="max-height:24rem;overflow:auto">${esc(C.lines.join("\n"))}</pre></details>` : ""}
+    ${on ? btn("check", C ? "Relancer la vérification" : "Lancer la vérification", "/api/install/check") : ""}`);
+  return doctor + configure + check;
 }
 
 // Réglages › Routines (proposal 2026-10-04-d52): the auto objectives (operating/routines.json, bin/console
@@ -3837,7 +3910,7 @@ let bandAt = "", phoneConv = "";   // phoneConv: the conversation the Conversati
 // state carrying another means the server serves a newer console: the header offers a reload.
 const pageRev = {rev: null, at: new Date().toISOString()};
 const consoleStale = () => !!(S && pageRev.rev && S.console_rev && S.console_rev !== pageRev.rev);
-function gotState(j) { S = j; if (pageRev.rev == null && S.console_rev) pageRev.rev = S.console_rev; if (!busy.skin) skinApply(S.skin); }
+function gotState(j) { S = j; if (pageRev.rev == null && S.console_rev) pageRev.rev = S.console_rev; if (!busy.skin) skinApply(S.skin); installLand(); }
 // Reload, after a confirm if a draft would be lost (drafts live in memory only). Before it, the
 // service worker is updated (a new sw.js takes over at once: skipWaiting, clients.claim) and any
 // Cache Storage emptied, so nothing it holds outlives the reload; 3 s at most, then reload anyway.

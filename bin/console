@@ -29,7 +29,9 @@ REMOTE_ON, « Couper » removes it, « Autoriser… »/« Retirer » edit
 operating/remote-devices.json); his merge of a release into main from the Livraison tab, done by the
 page once every check is green, the trace in the release's conversation; his
 launch of a new release (« Nouvelle release »: its branch cut from main and its
-milestone), the trace in the cadrage's conversation.
+milestone), the trace in the cadrage's conversation; and the Installation of an
+instance not installed yet (Réglages › Installation: bin/doctor, bin/instance-new
+--here then a re-exec, bin/instance-new --check), from the LAN or loopback only.
 
 Updates are pushed (server-sent events) as soon as the state changes; `?once`
 loads once without the live connection (headless screenshots). Off loopback the
@@ -4154,6 +4156,197 @@ def imagery_reset(slot) -> dict:
     return imagery_view()
 
 
+# Installation (proposal 2026-10-06-d13): Réglages › Installation, the view a console without an installation
+# opens on. Installed (installed()): an instance.conf, or a line in memory/log/events/ other than the page's
+# own install.* events, bin/instance-new's marker: the Guildery is, a fresh clone or a worktree is not. Three
+# actions, one at a time (INSTALL_LOCK), each one install.<action> event (ok, never a value typed): bin/doctor;
+# bin/instance-new --here on a home not installed (409 else), then the console re-execs itself to read
+# instance.conf; bin/instance-new --check of the home, in the background. From the LAN or loopback only.
+INSTANCE_CONF = HOME / "instance.conf"
+INSTANCE_NEW, DOCTOR = HOME / "bin/instance-new", HOME / "bin/doctor"
+INSTALL_RESULTS = RUNTIME / "install.json"   # the last doctor and check, kept across the re-exec after configure
+INSTALL_EVENT = '"kind": "install.'   # as log_event writes it (json.dumps' separators)
+INSTALL_LOCK = threading.Lock()
+INSTALL: dict = {"busy": None, "check": None}   # busy: the action running; check: the running check, its lines so far
+_check_s = os.environ.get("INSTANCE_CHECK_TIMEOUT_S", "")
+CHECK_TIMEOUT_S = int(_check_s) if _check_s.isdigit() else 180   # bin/instance-new's own default
+CHECK_BEFORE_TICK_S = 600   # bin/doctor and bin/test, which the check runs before the tick CHECK_TIMEOUT_S bounds
+
+
+class InstallBusy(Exception):
+    """A 409: configure on an installed instance, or another install action running."""
+
+
+def installed() -> bool:
+    if INSTANCE_CONF.exists():
+        return True
+    events = LOG / "events"
+    for f in events.rglob("*") if events.is_dir() else ():
+        try:
+            with open(f, errors="replace") as fh:
+                if any(INSTALL_EVENT not in line for line in fh):
+                    return True
+        except OSError:   # a folder, or gone since
+            pass
+    return False
+
+
+def instance_conf() -> dict:
+    """instance.conf's assignments, as bin/instance-new writes them (KEY="value"   # comment)."""
+    out = {}
+    for line in read(INSTANCE_CONF).splitlines():
+        if m := re.match(r"""\s*([A-Za-z_]\w*)=(?:"([^"]*)"|'([^']*)'|([^\s#"']*))""", line):
+            out[m[1]] = next(v for v in m.groups()[1:] if v is not None)
+    return out
+
+
+def install_results() -> dict:
+    try:
+        d = json.loads(INSTALL_RESULTS.read_text())
+    except (OSError, ValueError):
+        return {}
+    return d if isinstance(d, dict) else {}
+
+
+def install_keep(action: str, res: dict) -> None:
+    INSTALL_RESULTS.parent.mkdir(parents=True, exist_ok=True)
+    tmp = INSTALL_RESULTS.with_suffix(".tmp")
+    tmp.write_text(json.dumps(install_results() | {action: res}, ensure_ascii=False))
+    os.replace(tmp, INSTALL_RESULTS)
+
+
+def install_view() -> dict:
+    kept = install_results()
+    return {"installed": installed(), "conf": instance_conf(),
+            "depts": [{"id": d["id"], "name": d.get("name") or d["id"]} for d in roster()
+                      if isinstance(d, dict) and isinstance(d.get("id"), str)],
+            "busy": INSTALL["busy"], "doctor": kept.get("doctor"), "check": INSTALL["check"] or kept.get("check")}
+
+
+def install_doctor() -> dict:
+    """bin/doctor, line by line: {ok, name, hint (the command that brings a missing one)}."""
+    try:
+        r = subprocess.run([str(DOCTOR)], capture_output=True, text=True, timeout=120, cwd=HOME)
+        rc, out = r.returncode, r.stdout + r.stderr
+    except (OSError, subprocess.TimeoutExpired) as e:
+        rc, out = None, f"bin/doctor : {type(e).__name__}"
+    rows = []
+    for line in out.splitlines():
+        if line.startswith("ok "):
+            rows.append({"ok": True, "name": line[3:].strip(), "hint": ""})
+        elif line.startswith("missing "):
+            name, _, hint = line[8:].strip().partition(": ")
+            rows.append({"ok": False, "name": name, "hint": hint})
+    res = {"at": now_iso(), "ok": rc == 0, "rc": rc, "rows": rows, "out": "" if rows else out[-2000:]}
+    install_keep("doctor", res)
+    log_event("install.doctor", ok=res["ok"])
+    return res
+
+
+def install_configure(d: dict) -> dict:
+    """bin/instance-new --here with the form's fields; it checks them (exit 2) and the home (exit 1)."""
+    name, repo, pdir = one_line(d.get("name"), 80), one_line(d.get("repo"), 200), one_line(d.get("product_dir"), 500)
+    depts = [x for x in d.get("depts") or [] if isinstance(x, str) and x]
+    if not name:
+        raise ValueError("le nom de l'instance est requis")
+    args = ["--here", "--name", name, *(["--repo", repo] if repo else []), *(["--product-dir", pdir] if pdir else []),
+            *(["--depts", ",".join(depts)] if depts else [])]
+    try:
+        r = subprocess.run([str(INSTANCE_NEW), *args], capture_output=True, text=True, timeout=120, cwd=HOME)
+        rc, out, err = r.returncode, r.stdout.strip(), (r.stderr or r.stdout).strip()
+    except (OSError, subprocess.TimeoutExpired) as e:
+        rc, out, err = None, "", f"bin/instance-new : {type(e).__name__}"
+    log_event("install.configure", ok=rc == 0)
+    if rc != 0:
+        raise ValueError(err[:600] or f"bin/instance-new : code {rc}")
+    return {"ok": True, "out": out, "restarting": True}
+
+
+def install_check() -> None:
+    """bin/instance-new --check of the home, in its own process group, killed past CHECK_TIMEOUT_S plus
+    CHECK_BEFORE_TICK_S; its lines in INSTALL["check"] as they come. Holds INSTALL_LOCK, taken by install_act."""
+    lines: list[str] = []
+    INSTALL["check"] = {"status": "running", "at": now_iso(), "lines": lines}
+    rc, killed = None, []
+    try:
+        p = subprocess.Popen([str(INSTANCE_NEW), "--check", str(HOME)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             text=True, errors="replace", cwd=HOME, start_new_session=True,
+                             env=os.environ | {"INSTANCE_CHECK_TIMEOUT_S": str(CHECK_TIMEOUT_S)})
+
+        def kill():
+            killed.append(True)
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except OSError:
+                pass
+        timer = threading.Timer(CHECK_TIMEOUT_S + CHECK_BEFORE_TICK_S, kill)
+        timer.start()
+        for line in p.stdout:
+            lines.append(line.rstrip("\n")[:300])
+            STATE.bump()
+        rc = p.wait()
+        timer.cancel()
+        if killed:
+            lines.append(f"vérification arrêtée après {CHECK_TIMEOUT_S + CHECK_BEFORE_TICK_S} s")
+    except OSError as e:
+        lines.append(f"bin/instance-new : {e}")
+    inklyne, failed, calls = [], [], False
+    for x in lines:
+        if x.startswith("calls naming inklyne:"):
+            calls = True
+        elif calls and x.startswith("    "):
+            inklyne.append(x.strip())
+        else:
+            calls = False
+            if m := re.fullmatch(r"check: failed \((.*)\)", x):
+                failed = m[1].split()
+    res = {"status": "ok" if rc == 0 else "failed", "ok": rc == 0, "rc": rc, "at": now_iso(),
+           "lines": lines[-300:], "failed": failed, "inklyne": inklyne}
+    try:
+        install_keep("check", res)
+        log_event("install.check", ok=res["ok"])
+    finally:
+        INSTALL["check"], INSTALL["busy"] = None, None
+        INSTALL_LOCK.release()
+        STATE.bump()
+
+
+def install_act(path: str, d: dict) -> dict:
+    """POST /api/install/<doctor|configure|check> (Handler.do_POST: LAN or loopback only). InstallBusy: a 409.
+    A configure that succeeded keeps INSTALL_LOCK: nothing starts before the re-exec (restart_console)."""
+    action = path.removeprefix("/api/install/")
+    if action not in ("doctor", "configure", "check"):
+        raise KeyError(path)
+    if not INSTALL_LOCK.acquire(blocking=False):
+        raise InstallBusy(f"une action d'installation est déjà en cours ({INSTALL['busy'] or '?'})")
+    if action == "configure" and installed():
+        INSTALL_LOCK.release()
+        raise InstallBusy("instance déjà installée : la page ne la reconfigure pas")
+    INSTALL["busy"] = action
+    STATE.bump()
+    if action == "check":
+        threading.Thread(target=install_check, daemon=True).start()
+        return {"started": True}
+    res = None
+    try:
+        res = {"doctor": install_doctor()} if action == "doctor" else install_configure(d if isinstance(d, dict) else {})
+        return res
+    finally:
+        if not (res and res.get("restarting")):
+            INSTALL["busy"] = None
+            INSTALL_LOCK.release()
+            STATE.bump()
+
+
+def restart_console() -> None:
+    """The console re-execs itself in place (same pid: systemd or the terminal keeps it), to read the
+    instance.conf configure wrote (C is read once, at startup). Its sockets close at the exec."""
+    time.sleep(0.5)   # the answer on its way first
+    print("console: installed, restarting to read instance.conf", flush=True)
+    sys.stderr.flush()
+    atexit._run_exitfuncs()   # the voice workers, as at a stop
+    os.execv(sys.executable, [sys.executable, str(HOME / "bin/console"), *sys.argv[1:]])
+
 
 def build_state() -> dict:
     msgs = messages()
@@ -4186,6 +4379,7 @@ def build_state() -> dict:
         "instance_name": C["INSTANCE_NAME"], "instance_tagline": C["INSTANCE_TAGLINE"],
         "skins": sk, "skin": skin_current(sk),   # Réglages › Apparence; the page swaps its skin's <link> when it differs
         **imagery_view(),   # Réglages › Apparence's slots; imagery_rev versions the page's image URLs
+        "install": install_view(),   # Réglages › Installation; not installed, the page opens on it
         "console_rev": console_rev(),   # the page offers a reload when it differs from the one it loaded with
         "paused": {"on": PAUSE.exists(), "text": read(PAUSE).strip()[:300]},
         "hardstop": {"on": HARDSTOP.exists(), "text": read(HARDSTOP).strip()[:300]},   # the quota's hard stop, apart from his pause
@@ -4301,8 +4495,9 @@ def watcher():
         t = time.time()
         if pending_observe and t - last_observe > 5:
             pending_observe, last_observe = False, t
-            subprocess.Popen([str(HOME / "bin/observe"), "--no-gh"], stdout=subprocess.DEVNULL,
-                             stderr=subprocess.DEVNULL)
+            if installed():   # a fresh clone's first pass (its host.sample) would make it look installed
+                subprocess.Popen([str(HOME / "bin/observe"), "--no-gh"], stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL)
         if t - last_gh > 120:
             last_gh = t
             threading.Thread(target=refresh_gh, daemon=True).start()
@@ -5623,9 +5818,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send(403, b'{"error":"cross-site request refused"}')
             return
         path = urlsplit(self.path).path
-        if path in REMOTE_LAN_ONLY and client(self.client_address[0])[1]:
+        if (path in REMOTE_LAN_ONLY or path.startswith("/api/install/")) and client(self.client_address[0])[1]:
             # The connection's peer address, never a header: a remote device can
-            # neither open the access nor authorise itself (the body is not read).
+            # neither open the access nor authorise itself, nor install (the body is not read).
             self.close_connection = True
             self.send(403, json.dumps({"error": "Depuis le LAN seulement (console du desktop)."},
                                       ensure_ascii=False).encode())
@@ -5657,10 +5852,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
             data = json.loads(raw or b"{}")
             src = client(self.client_address[0])[0]
             res = remote_act(url.path, data, src) if url.path in REMOTE_LAN_ONLY \
-                else push_act(url.path, data, src) if url.path.startswith("/api/push/") else act(url.path, data)
+                else push_act(url.path, data, src) if url.path.startswith("/api/push/") \
+                else install_act(url.path, data) if url.path.startswith("/api/install/") else act(url.path, data)
             self.send(200, json.dumps(res).encode())
+            if url.path == "/api/install/configure":   # installed: re-exec to read instance.conf
+                threading.Thread(target=restart_console, daemon=True).start()
         except KeyError:
             self.send(404, b'{"error":"not found"}')
+        except InstallBusy as e:
+            self.send(409, json.dumps({"error": str(e)}).encode())
         except (ValueError, TypeError) as e:
             self.send(400, json.dumps({"error": str(e)}).encode())
 

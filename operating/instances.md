@@ -10,6 +10,33 @@ Two slices of the series are not on `main` yet; their steps are marked
 until they land.
 
 ## 1. The model
+**From the console** (improve-2026-10-06-d13): clone the Guildery's
+repository, run `bin/console` in the clone, open it in a browser on the same
+machine or the LAN (never through the remote access). A console that is not
+installed opens on **Réglages › Installation**, three steps, one at a time:
+1. **Prérequis**: `bin/doctor`, one line per tool with the command that
+   brings a missing one (§ 4); run them, then « Relancer doctor ».
+2. **Configuration**: the name, the product's repository `owner/name`, its
+   folder and the departments (governor required), then « Configurer »:
+   `bin/instance-new --here` in the clone (below), then the console restarts
+   to read `instance.conf`.
+3. **Vérification**: `bin/instance-new --check` of the clone in the
+   background (up to `INSTANCE_CHECK_TIMEOUT_S` for its tick): ok, or the
+   failed steps and the calls naming inklyne.
+
+Installed means an `instance.conf`, or an event in `memory/log/events/`
+other than the page's own `install.*` ones (`install.doctor`,
+`install.configure`, `install.check`, with `ok` and no value typed): the
+Guildery is, a fresh clone or a worktree is not. Once installed, the page stays
+in Réglages › Installation with the configuration read-only, « Relancer
+doctor » and « Relancer la vérification »; it never reconfigures an instance.
+`bin/instance-new --here --name <Name> [--repo …] [--product-dir …] [--depts …]`
+is the same step 2 by hand: what the command below does after its clone
+(`merge.ours`, `.gitattributes`, `instance.conf`, departments, pipeline, one
+commit), on the clone it sits in; its `origin` renamed `upstream` (push
+`no-push`) when it is the source and there is no `upstream`. Exit 1 on an
+installed home or uncommitted changes, 2 on a bad argument.
+
 **In one command**, by the Director, from the Guildery's home or a clone of it
 (`bin/instance-new`, improve-2026-10-05-d27):
 
