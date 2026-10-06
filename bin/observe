@@ -2,7 +2,7 @@
 """observe — the Guildery's event log. Deterministic, no LLM.
 
 Diffs the state the Guildery already keeps in files (sessions, bridge messages,
-asks, PAUSE, NO_BUILD, stacks, tick.log) and, with gh, the PRs on release branches, then
+asks, PAUSE, NO_BUILD, stacks, the drive verdict, tick.log) and, with gh, the PRs on release branches, then
 appends what changed as dated events to memory/log/events/<Paris date>.jsonl. Once an
 hour it also samples the quota (quota.sample) and the machine (host.sample, bin/lib/host.py).
 Nothing has to call it at the right moment: whoever changed the state (a
@@ -208,6 +208,21 @@ def observe_files(st: dict, log: Log, now: str):
             log(s.get("at") or now, "stack." + str(s.get("status")), stack=f.parent.name,
                 detail=s.get("detail", "")[:120])
         stacks[f.parent.name] = sig
+
+    # The governor's drive verdict (runtime/drive/verdict.json, rewritten each
+    # drive): one drive.verdict per new `at`, so how long an item waits on whom
+    # can be measured (bin/lib/production.py stalls). Bounded: 30 items, why ≤ 120.
+    try:
+        v = json.loads((RUNTIME / "drive/verdict.json").read_text())
+        at = v.get("at") if isinstance(v, dict) else None
+    except (OSError, ValueError):
+        at = None
+    if at and at != st.get("verdict_at"):
+        left = [{"item": str(r.get("item") or "")[:80], "waiting_on": str(r.get("waiting_on") or ""),
+                 "why": str(r.get("why") or "")[:120]}
+                for r in (v.get("left") if isinstance(v.get("left"), list) else []) if isinstance(r, dict)][:30]
+        log(at, "drive.verdict", at=at, wake=v.get("wake"), left=left)
+        st["verdict_at"] = at
 
     # Tick decisions that live only in tick.log (wakes, holds, failures).
     tick_log = RUNTIME / "logs/tick.log"

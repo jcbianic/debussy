@@ -8,7 +8,10 @@ day, cost per merged PR, sessions and cost per family, how busy production was
 Paris day and per Paris hour, leaving out the half-hours in pause or in an hour
 with a tick.hold), its concurrency, the build sessions over 3 h, the needs-fixes
 rounds per PR, the quota curve (week_pct per day, 24 h rate, projected loss at
-the reset), the holds and the tick's errors.
+the reset), the holds and the tick's errors, and the immobile cards (stalls():
+how long each item the governor's drive verdicts leave waits on the same
+waiting_on, from bin/observe's drive.verdict events; the improve-* cards not
+landed after 12 h or with a failed/lost run).
 
   python3 bin/lib/production.py stats [YYYY-MM-DD] [days]   (default today, 7)
 """
@@ -27,6 +30,12 @@ EVENTS = HOME / "memory/log/events"
 PRODUCTION = ("build", "release", "review", "split", "demo", "shaper")   # session families that produce
 SLOT = timedelta(minutes=30)
 LONG_BUILD = timedelta(hours=3)
+STALL_LOOKBACK = timedelta(days=30)   # how far back a wait or an improve card is followed, before the window
+STALL_TOP = 15
+STALL_LONG = timedelta(hours=24)
+IMPROVE_STALE = timedelta(hours=12)
+STALL_KINDS = ("drive.verdict", "pr.opened", "pr.pushed", "pr.reviewed", "pr.merged", "pr.closed",
+               "session.start", "session.end", "land.ok")
 
 
 def ts(s) -> datetime | None:
@@ -102,6 +111,114 @@ def usage_now() -> dict | None:
         | {"as_of": datetime.now(PARIS).isoformat(timespec="minutes")}
 
 
+def item_keys(item) -> list[str]:
+    """The keys a verdict's `item` stands for: each #n of it (a grouped « #2215 #2213 »
+    is two PRs), else the item itself, spaces collapsed (a release, a card)."""
+    ns = re.findall(r"#(\d+)", str(item or ""))
+    if ns:
+        return [f"#{n}" for n in dict.fromkeys(ns)]
+    k = " ".join(str(item or "").split())
+    return [k] if k else []
+
+
+def hours(d: timedelta) -> float:
+    return round(d.total_seconds() / 3600, 1)
+
+
+def stalls(evs: list[dict], start: datetime, stop: datetime) -> dict:
+    """The immobile cards, from the events in time order (STALL_LOOKBACK before
+    the window). A wait is an item of the drive verdicts' `left` on the same
+    `waiting_on` from verdict to verdict: it starts at the first verdict that
+    lists it so, and ends at the verdict that drops it (`left`) or names another
+    waiting_on (`changed`, a new wait starts), or when its PR is merged or
+    closed (a merged PR still listed starts no wait). `by_waiting_on` sums the
+    waits' hours inside [start, stop); `longest` gives their whole length."""
+    state, last_pr, cur, eps, verdicts = {}, {}, {}, [], []
+    runs, landed, first_land = defaultdict(list), set(), None
+    for e in evs:
+        t, k = e["_t"], e["kind"]
+        if t >= stop:
+            break
+        if k.startswith("pr.") and str(e.get("pr", "")).isdigit():
+            n = str(e["pr"])
+            last_pr[n] = t
+            if k in ("pr.opened", "pr.merged", "pr.closed"):
+                state[n] = {"pr.opened": "open", "pr.merged": "merged", "pr.closed": "closed"}[k]
+                if k != "pr.opened" and f"#{n}" in cur:
+                    eps.append(cur.pop(f"#{n}") | {"until": t, "end": state[n]})
+        elif k == "drive.verdict":
+            verdicts.append(t)
+            new = {}
+            for row in e.get("left") or []:
+                if not isinstance(row, dict):
+                    continue
+                w = str(row.get("waiting_on") or "?")
+                for key in item_keys(row.get("item")):
+                    if key in new or (key[0] == "#" and state.get(key[1:]) in ("merged", "closed")):
+                        continue
+                    ep = cur.get(key)
+                    if not ep or ep["waiting_on"] != w:
+                        ep = {"item": key, "waiting_on": w, "since": t}
+                    new[key] = ep | {"why": str(row.get("why") or "")[:120]}
+            for key, ep in cur.items():
+                if key not in new or new[key]["since"] != ep["since"]:
+                    eps.append(ep | {"until": t, "end": "changed" if key in new else "left"})
+            cur = new
+        elif k == "land.ok":
+            landed.add(e.get("slug"))
+            first_land = first_land or t
+        elif k.startswith("session.") and (e.get("role") or "").startswith("improve-"):
+            rs = runs[e["role"]]
+            r = next((r for r in rs if r["id"] == e.get("id") and r["b"] is None), None)
+            if k == "session.start" and not r:
+                rs.append({"id": e.get("id"), "a": t, "b": None, "status": "running"})
+            elif k == "session.end":
+                if not r:   # its start is before the events read
+                    r = {"id": e.get("id"), "a": t - timedelta(seconds=e.get("duration_s") or 0), "b": None}
+                    rs.append(r)
+                r |= {"b": t, "status": e.get("status")}
+    eps += [ep | {"until": stop, "end": None} for ep in cur.values()]
+
+    seen = [ep for ep in eps if ep["until"] > start]
+    by_w = defaultdict(lambda: {"hours": 0.0, "episodes": 0, "over_24h": 0})
+    for ep in seen:
+        b = by_w[ep["waiting_on"]]
+        b["hours"] += (min(ep["until"], stop) - max(ep["since"], start)).total_seconds() / 3600
+        b["episodes"] += 1
+        b["over_24h"] += ep["until"] - ep["since"] > STALL_LONG
+    longest = [{"item": ep["item"], "waiting_on": ep["waiting_on"], "why": ep["why"],
+                "since": ep["since"].astimezone(PARIS).isoformat(timespec="minutes"),
+                "hours": hours(ep["until"] - ep["since"]), "ongoing": ep["end"] is None, "end": ep["end"],
+                "pr_state": state.get(ep["item"][1:]) if ep["item"][0] == "#" else None,
+                "hours_since_pr_event": hours(stop - last_pr[ep["item"][1:]])
+                if ep["item"][0] == "#" and ep["item"][1:] in last_pr else None}
+               for ep in sorted(seen, key=lambda ep: ep["since"] - ep["until"])[:STALL_TOP]]
+
+    # Auto-amélioration cards: an improve-<id> run seen and no land.ok for it; a
+    # run done before bin/land landed anything (first land.ok) was landed by hand.
+    cards = []
+    for role, rs in runs.items():
+        last = max(rs, key=lambda r: r["a"])
+        if role in landed or (last["status"] == "done" and (first_land is None or last["b"] < first_land)):
+            continue
+        if last["status"] != "running" and max(r["b"] or r["a"] for r in rs) < start:
+            continue   # nothing in the window: closed on the board, most likely
+        first, bad = min(r["a"] for r in rs), sum(r["status"] in ("failed", "lost") for r in rs)
+        if stop - first > IMPROVE_STALE or bad:
+            cards.append({"card": role[len("improve-"):], "since": first.astimezone(PARIS).isoformat(timespec="minutes"),
+                          "hours": hours(stop - first), "status": last["status"], "runs": len(rs), "failed_or_lost": bad})
+    cards.sort(key=lambda c: -c["hours"])
+    return {
+        "verdicts": sum(start <= t for t in verdicts),
+        "last_verdict": verdicts[-1].astimezone(PARIS).isoformat(timespec="minutes") if verdicts else None,
+        "left_now": len(cur),
+        "by_waiting_on": {w: b | {"hours": round(b["hours"], 1)} for w, b in sorted(by_w.items(), key=lambda x: -x[1]["hours"])},
+        "guildery_hours": round(sum(b["hours"] for w, b in by_w.items() if w != "director"), 1),
+        "longest": longest,
+        "improve_cards": {"stale_after_h": hours(IMPROVE_STALE), "n": len(cards), "cards": cards[:STALL_TOP]},
+    }
+
+
 def stats(day: str | None = None, days: int = 7) -> dict:
     now = datetime.now(PARIS)
     end_day = datetime.fromisoformat(day).date() if day else now.date()
@@ -111,6 +228,7 @@ def stats(day: str | None = None, days: int = 7) -> dict:
     # A day on each side: sessions started before the window, ended after it.
     every = load(first_day - timedelta(days=1), end_day + timedelta(days=1))
     evs = [e for e in every if start <= e["_t"] < stop]
+    hist = [e for e in load(first_day - STALL_LOOKBACK, end_day) if e["kind"] in STALL_KINDS]
     pday = lambda t: t.astimezone(PARIS).date().isoformat()
 
     # PRs per day.
@@ -244,6 +362,7 @@ def stats(day: str | None = None, days: int = 7) -> dict:
                    "hours": round(sum((min(b, stop) - max(a, start)).total_seconds() for a, b in pauses
                                       if b > start and a < stop) / 3600, 1)},
         "tick_errors": {"n": sum(errs.values()), "by_detail": dict(errs.most_common(8))},
+        "stalls": stalls(hist, start, stop),
     }
 
 

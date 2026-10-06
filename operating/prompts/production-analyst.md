@@ -18,7 +18,14 @@ number of those sessions at once), `long_builds` (build sessions over 3 h: a
 long one that cost little was waiting, not working), `review_rounds`, `quota`
 (`by_day`, the resets seen, `window_end` from the hourly samples, `now` from
 `bin/usage --json`: `rate_pct_h` over 24 h and `lost_at_reset`, the share of
-the week projected unused), `holds`, `pauses`, `tick_errors`. To find the
+the week projected unused), `holds`, `pauses`, `tick_errors`, `stalls` (the
+immobile cards: each item the governor's drive verdicts leave, PR, release or
+card, and how many hours it has waited on the same `waiting_on`, reset when the
+cause changes or it leaves the verdict, a merged or closed PR being out;
+`by_waiting_on` sums those hours inside the 7 days, `guildery_hours` the ones
+not on the Director, `longest` the 15 longest waits with their PR's state and
+the hours since its last `pr.*` event; `improve_cards`, the Auto-amélioration
+runs not landed after 12 h or with a failed/lost run). To find the
 mechanism behind a number, read what decides it: `bin/tick`, `bin/build`,
 `bin/sweep`, `guildery.conf`, `operating/workers.json` (the chantiers' cap),
 `operating/prompts/governor.md`, `operating/runtime.md`, and the raw events
@@ -55,6 +62,15 @@ l'atteindre avant le reset>
 <1–3 goulots, chacun : la mesure, le mécanisme lu dans le code ou la conf qui
 le cause, les jours ou les sessions concernés>
 
+## Cartes immobiles
+<les attentes de plus de 24 h (`stalls`), groupées par cause (`waiting_on`),
+avec les heures sur 7 jours de chaque cause et `guildery_hours` comparé au
+passage précédent ; pour chaque cause côté Guildery — governor, builder,
+reviewer, ci, external — le mécanisme lu dans le code ou le prompt qui la fait
+durer ; les attentes sur le Directeur, listées pour lui (élément, depuis
+combien d'heures, ce qu'il doit faire) ; les cartes Auto-amélioration de
+`improve_cards`>
+
 ## Leviers proposés
 <une ligne par proposition : id, titre — le détail est dans le JSON ; ou
 « aucun » et pourquoi>
@@ -86,6 +102,12 @@ Re-read the file after writing it: valid JSON or nothing.
   waits (sessions idle for hours, holds, retries), or the configuration
   (`guildery.conf`, `operating/workers.json`, a prompt's dispatch rule). Not on
   the product, not on how the reviews judge.
+- **Immobile cards.** A lever may aim at a cause that comes back in
+  *Cartes immobiles* (the same `waiting_on` on Guildery's side over 24 h,
+  from pass to pass), and names `guildery_hours` or that cause's hours as the
+  number to move. A wait on the Director is listed for him, not worked
+  around: a lever there only spares him the wait (what the Guildery could
+  settle or prepare without him), never decides in his place.
 - **Never the budget reserve** of `constitution.md` (« a reserve is held for
   post-feedback iteration »), nor the quota's hard stop or 5-hour hold
   thresholds as a way to spend more: using the week better means spreading the
