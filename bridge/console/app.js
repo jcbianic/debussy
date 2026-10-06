@@ -739,7 +739,7 @@ function go(k) { tab = k; location.hash = k; if (k === "chat") markChatSeen(); r
 // each department, the maestro, each line from what its view already reads (relMine, the board's who, deptForYou,
 // chatUnread) and leading where it is handled (a release step, a card, a conversation). A decision shows once: in
 // its release, else its department, else the maestro's. Fixed priorities: INBOX_PRIO. The groups sort by their best
-// priority, then version or name; the badge (counts().inbox) is the sum of the lines' n.
+// priority, then version or name; the badge (counts().inbox) is the sum of the lines' n. The pinned cards head it (pinGroup).
 const INBOX_PRIO = {1: ["bad", "bloque une release"], 2: ["acc", "attend ton verdict"], 3: ["vio", "auto-amélioration"], 4: ["", "à lire"]};
 function inboxGroups() {
   const placed = new Set(), seen = convSeen(), imps = S.improvements || [], groups = [], js = JSON.stringify;
@@ -765,11 +765,67 @@ function inboxGroups() {
   groups.push({key: "maestro", title: "Maestro", sort: "Maestro", icon: ico("chat"), lines: [
     ...(S.asks.open || []).filter(a => !a.reply && !placed.has(a.key)).map(a => ask(a, 2)),
     ...(chat ? [{prio: 4, n: chat, label: `${chat} message${chat > 1 ? "s" : ""} du maestro non lu${chat > 1 ? "s" : ""}`, hash: "chat"}] : [])]});
-  return groups.filter(g => g.lines.length).map(g => {
+  const out = groups.filter(g => g.lines.length).map(g => {
     g.lines.sort((a, b) => a.prio - b.prio);
     return Object.assign(g, {best: g.lines[0].prio, n: g.lines.reduce((s, l) => s + l.n, 0)});
   }).sort((a, b) => a.best - b.best || String(a.sort).localeCompare(String(b.sort), "fr", {numeric: true}));
+  const pins = pinGroup();
+  return pins ? [pins, ...out] : out;
 }
+// Pinned cards (proposal 2026-10-06-d36): the drawer keys he follows (S.pins, bin/console runtime/console-pins.json,
+// every device's): proposal-<id>, pr-<n>, issue-<n> or a Travaux conversation's id. At the head of the Boîte, one line
+// each whose card still exists, without priority nor weight in the badge (n 0); a 📌 on its card (pinMark). Pinned and
+// unpinned from its drawer only (pinBtn); a card gone (archived, closed, its release archived) hides its pin, never drops it.
+const pinned = k => (S.pins || []).includes(k);
+const pinMark = k => pinned(k) ? `<span class="pinmark" title="épinglée : en tête de la Boîte" aria-label="épinglée">📌</span>` : "";
+const lastOf = (...isos) => isos.filter(x => t(x)).sort((a, b) => t(b) - t(a))[0] || "";
+const relStageLabel = (rel, k) => PR_SUB[k] || (relStages(rel).find(x => x[0] === k) || [, k])[1];
+// A pin's card as its Boîte line shows it: {label, stage, last, hash, open}; null when the card is gone.
+function pinCard(k) {
+  const js = JSON.stringify, conv = convsOf(k).map(c => c.last);
+  let m = /^proposal-(.+)$/.exec(k);
+  if (m) {   // a card of the board: not the closed nor the archived landed (impCards)
+    const i = impCards().find(x => x.id === m[1]);
+    return i && {label: i.title, stage: (IMP_STAGES.find(x => x[0] === i.stage) || [, i.stage])[1], last: lastOf(i.done_at || i.framed_at || i.since, ...conv),
+      hash: "self/board", open: `openImp(${js(i.id)})`};
+  }
+  if ((m = /^pr-(\d+)$/.exec(k))) {
+    const [p, rel] = findPR(+m[1]);
+    return p && {label: `#${p.number} ${p.title}`, stage: `${relLabel(rel)} · ${relStageLabel(rel, prStage(p)[0])}`, last: lastOf(p.last_commit, p.updated, p.merged, ...conv),
+      hash: "releases", open: `openThread(${js({id: k, to: "governor", title: "PR #" + p.number})})`};
+  }
+  if ((m = /^issue-(\d+)$/.exec(k))) {
+    const [i, rel] = findIssue(+m[1]);
+    if (!i) return null;
+    const pr = rel.prs.find(p => (p.issues || []).includes(i.number));
+    const stage = i.state !== "OPEN" ? "fermée" : pr ? `PR #${pr.number} · ${relStageLabel(rel, prStage(pr)[0])}` : relStageLabel(rel, issueStage(i, rel));
+    return {label: `#${i.number} ${i.title}`, stage: `${relLabel(rel)} · ${stage}`, last: lastOf(...(i.comments || []).map(c => c.createdAt), ...conv),
+      hash: "releases", open: `openThread(${js({id: k, to: "governor", title: "Issue #" + i.number})})`};
+  }
+  const w = (S.dept_work || []).find(x => x.id === k && x.stage !== "closed");
+  return w ? {label: w.title, stage: `${nameOf(w.dept)} · ${(WORK_STAGES.find(x => x[0] === w.stage) || [, w.stage])[1]}`, last: w.last,
+    hash: "departments/work", open: `workOpen(${js(w.id)})`} : null;
+}
+function pinGroup() {
+  const lines = (S.pins || []).map(pinCard).filter(Boolean).map(c => ({prio: 0, n: 0, label: c.label, hash: c.hash, open: c.open,
+    note: [c.stage, c.last && ago(c.last)].filter(Boolean).join(" · ")}));
+  return lines.length ? {key: "pins", pins: true, title: "Épinglées", icon: `<span class="pinmark" aria-hidden="true">📌</span>`, lines, best: 0, n: 0} : null;
+}
+// The drawer's pin key: its card's subject, or in a department's drawer the Travaux conversation shown (curConv's,
+// without creating one); "" when the drawer holds no card (a key already pinned keeps its button, to unpin it).
+function pinKey(th) {
+  if (/^dept-/.test(th.id)) {
+    const c = convCur[th.id] || (liveConvs(th.id)[0] || {}).id;
+    return c && (pinned(c) || (S.dept_work || []).some(w => w.id === c && w.stage !== "closed")) ? c : "";
+  }
+  return /^(?:pr|issue)-\d+$|^proposal-./.test(th.id) && (pinned(th.id) || pinCard(th.id)) ? th.id : "";
+}
+function pinBtn(th) {
+  const k = pinKey(th), on = !!k && pinned(k);
+  return k ? `<button class="small pinbtn ${on ? "sel" : ""}" aria-pressed="${on}" ${busy.pin ? "disabled" : ""} data-k="${esc(k)}" onclick="togglePin(this.dataset.k)"
+    aria-label="${on ? "Désépingler" : "Épingler"}" title="${on ? "ne plus la suivre en tête de la Boîte" : "la suivre en tête de la Boîte et la marquer sur ses tableaux"}">📌<span class="pl"> ${on ? "Désépingler" : "Épingler"}</span></button>` : "";
+}
+function togglePin(k) { send("pin", "/api/pin", {key: k, on: !pinned(k)}, j => { if (j.pins) S.pins = j.pins; }); }
 const prioChip = (p, n) => `<span class="chip prio ${INBOX_PRIO[p][0]}" title="P${p} : ${INBOX_PRIO[p][1]}">P${p}${n ? ` · ${n}` : ""}</span>`;
 // A release line opens its step with the card unfolded; the anchor stays in the history (back: the Boîte).
 function inboxGo(h) {
@@ -778,15 +834,15 @@ function inboxGo(h) {
   go(h);
 }
 function renderInbox() {
-  const gs = inboxGroups();
+  const gs = inboxGroups(), first = gs.findIndex(g => !g.pins);   // the first group that waits on him opens by default, as the pins
   const legend = `<p class="small muted">${[1, 2, 3, 4].map(p => `${prioChip(p)} ${INBOX_PRIO[p][1]}`).join(" · ")}</p>`;
-  if (!gs.length) return `<div class="inbox">${legend}<div class="empty">Rien ne t'attend.</div></div>`;
   return `<div class="inbox">${legend}${gs.map((g, i) => { const k = "inbox-" + g.key;
     const by = [1, 2, 3, 4].map(p => [p, g.lines.filter(l => l.prio === p).reduce((s, l) => s + l.n, 0)]).filter(([, n]) => n);
-    return `<details class="panel ibox p${g.best}" data-open="${esc(k)}" ${opened[k] ?? i === 0 ? "open" : ""}>
-      <summary><span class="caret">${ico("chev")}</span>${g.icon}<b>${esc(g.title)}</b><span class="ib-prios">${by.map(([p, n]) => prioChip(p, n)).join("")}</span></summary>
-      <ul>${g.lines.map(l => `<li><a href="#${esc(l.hash)}" onclick="event.preventDefault();${esc(l.open || `inboxGo(${JSON.stringify(l.hash)})`)}">${prioChip(l.prio)}<span class="ib-l">${esc(l.label)}</span>${l.note ? `<span class="muted small">${esc(l.note)}</span>` : ""}</a></li>`).join("")}</ul></details>`;
-  }).join("")}</div>`;
+    const heads = g.pins ? `<span class="chip" title="épinglées : hors du compte de la Boîte">${g.lines.length}</span>` : by.map(([p, n]) => prioChip(p, n)).join("");
+    return `<details class="panel ibox ${g.pins ? "pins" : "p" + g.best}" data-open="${esc(k)}" ${(opened[k] ?? (g.pins || i === first)) ? "open" : ""}>
+      <summary><span class="caret">${ico("chev")}</span>${g.icon}<b>${esc(g.title)}</b><span class="ib-prios">${heads}</span></summary>
+      <ul>${g.lines.map(l => `<li><a href="#${esc(l.hash)}" onclick="event.preventDefault();${esc(l.open || `inboxGo(${JSON.stringify(l.hash)})`)}">${l.prio ? prioChip(l.prio) : ""}<span class="ib-l">${esc(l.label)}</span>${l.note ? `<span class="muted small">${esc(l.note)}</span>` : ""}</a></li>`).join("")}</ul></details>`;
+  }).join("")}${first < 0 ? `<div class="empty">Rien ne t'attend.</div>` : ""}</div>`;
 }
 
 // ------------------------------------------------------------- releases
@@ -855,9 +911,9 @@ const foldLine = (n, url, title, k, why, live, end) => `<a href="${esc(url)}" ta
 function issueCard(i, fold, stage) {
   if (stage === "blocked") i = {...i, ...blockedWhy(i), reply: ""};
   const open = cardClick({id: "issue-" + i.number, to: "governor", title: "Issue #" + i.number});
-  if (fold) return `<div class="issue fold clickable ${i.who === "director" ? "mine" : ""}" ${open}>${foldLine(i.number, i.url, i.title, fold, i.why,
+  if (fold) return `<div class="issue fold clickable ${i.who === "director" ? "mine" : ""}" ${open}>${pinMark("issue-" + i.number)}${foldLine(i.number, i.url, i.title, fold, i.why,
     sessionsOn([i.number]).length, i.who === "director" || i.stage === "failed" ? whoChip(i.who) : "")}</div>`;
-  return `<div class="issue clickable ${i.who === "director" ? "mine" : ""}" ${open}><a href="${esc(i.url)}" target="_blank">#${i.number}</a> ${esc(i.title)} ${talk("issue-" + i.number, "governor", "Issue #" + i.number)} ${demoChip(i.number)}
+  return `<div class="issue clickable ${i.who === "director" ? "mine" : ""}" ${open}>${pinMark("issue-" + i.number)}<a href="${esc(i.url)}" target="_blank">#${i.number}</a> ${esc(i.title)} ${talk("issue-" + i.number, "governor", "Issue #" + i.number)} ${demoChip(i.number)}
       ${(i.labels || []).slice(0, 2).map(l => `<span class="chip">${esc(l.name)}</span>`).join(" ")}${proofChip(i.proof)}${i.who ? whoChip(i.who) : ""}${gestChips(i)}${liveRuns([i.number])}${issueWhy(i)}</div>`;
 }
 // The proofs catalogue (operating/proofs.json, proposal 2026-10-06-d2) as bin/console sends it (state.proofs).
@@ -981,11 +1037,11 @@ function prCard(pr, rel, fold) {
   const idle = st === "building" && !sessionsFor(prKeys(pr), pr).length;
   if (fold) {   // « tes retours »: his changes or question sent it back (prStage)
     const v = liveVerdict(pr), back = st === "fixes" && v && (v.verdict === "changes" || v.verdict === "question") && (!pr.review || t(v.at) > t(pr.review.at));
-    return `<div class="card fold clickable ${idle ? "waiting" : ""}" ${cardClick({id: "pr-" + pr.number, to: "governor", title: "PR #" + pr.number})}>${foldLine(pr.number, pr.url, pr.title,
+    return `<div class="card fold clickable ${idle ? "waiting" : ""}" ${cardClick({id: "pr-" + pr.number, to: "governor", title: "PR #" + pr.number})}>${pinMark("pr-" + pr.number)}${foldLine(pr.number, pr.url, pr.title,
       back ? "back" : st, why, sessionsOn(prKeys(pr), S.running, pr).length, (mine ? whoChip("director") : "") + (pr.ci === "failing" ? ci : ""))}</div>`;
   }
   return `<div class="card clickable ${mine ? "mine" : ""} ${idle ? "waiting" : ""}" ${cardClick({id: "pr-" + pr.number, to: "governor", title: "PR #" + pr.number})}>
-    <div class="t"><a href="${esc(pr.url)}" target="_blank">#${pr.number}</a> ${esc(pr.title)} ${talk("pr-" + pr.number, "governor", "PR #" + pr.number)}</div>
+    <div class="t">${pinMark("pr-" + pr.number)}<a href="${esc(pr.url)}" target="_blank">#${pr.number}</a> ${esc(pr.title)} ${talk("pr-" + pr.number, "governor", "PR #" + pr.number)}</div>
     <div class="meta">${PR_SUB[st] ? `<span class="chip ${st === "fixes" ? "warn" : "vio"}">${PR_SUB[st]}</span>` : ""}<span class="chip" title="lignes ajoutées / supprimées">+${pr.additions} −${pr.deletions}</span>${ci}
       ${pr.stacked_on ? `<a class="chip warn" href="https://github.com/${S.repo}/pull/${pr.stacked_on}" target="_blank" title="sa base est la branche de #${pr.stacked_on} : à merger après elle, puis à recibler sur ${esc(rel.branch)}">empilée sur #${pr.stacked_on}</a>` : ""}
       ${issues ? `<span class="small muted">${issues}</span>` : ""}${proofChip(pr.proof)}${demoChip(pr.number)}${mine ? whoChip("director") : ""}${idle ? WAIT_CHIP : ""}</div>
@@ -3564,7 +3620,7 @@ function renderDrawer() {
   const pin = runs.length ? ` <span class="chip run" title="${esc(runs.map(s => s.thread ? "réponse" : s.role).join(", "))}"><span class="dot live"></span>${runs.length} session${runs.length > 1 ? "s" : ""} en cours</span>` : "";
   return `<div class="scrim" onclick="thread=null;render()"></div><aside class="drawer"><div class="dh">${dept ? emblem(dept.id) : ""}<div style="flex:1"><h3>${esc(thread.title)}${answeredMark(thread.id)}${pin}</h3>
       <div class="small muted">${main ? "Ta conversation avec le maestro · aussi sur Discord" : `Discussion privée avec ${esc(nameOf(agent))} · reste dans la console, pas sur Discord`}</div></div>
-      ${impNav(thread)}<button class="small" onclick="thread=null;render()" aria-label="Fermer" title="fermer (Échap)">✕</button></div>
+      ${impNav(thread)}${pinBtn(thread)}<button class="small" onclick="thread=null;render()" aria-label="Fermer" title="fermer (Échap)">✕</button></div>
     <div class="db">${renderDetail(thread)}<div class="dconv">${convPanel(thread.id, {chatId: "tchat", empty: `Pose ta question : la réponse s'appuie sur ${thread.id.startsWith("pr-") ? "la PR, sa revue et son code" : thread.id.startsWith("dept-") ? "ce que le département voit" : "cet élément"}.`})}</div></div></aside>`;
 }
 
@@ -3634,7 +3690,7 @@ function workCard(w) {
   const f = (w.deliverables || [])[0];
   return `<div class="card clickable" onclick="if(!event.target.closest('a,button'))workOpen('${esc(w.id)}')">
     <div class="small muted">${emblem(w.dept, "av")}${esc(nameOf(w.dept))} · ${esc(ago(w.since))}${w.answered ? `<span class="answered" title="le département a répondu" aria-label="le département a répondu">✓</span>` : ""}</div>
-    <div class="t">${esc(w.title)}</div>
+    <div class="t">${pinMark(w.id)}${esc(w.title)}</div>
     ${w.running ? `<div class="meta"><span class="chip run"><span class="dot live"></span>répond</span></div>` : ""}
     <div class="why">${esc(why)}</div>
     ${f ? `<div class="small" style="margin-top:.3rem">${delivFile(w, f)}</div>` : ""}</div>`;

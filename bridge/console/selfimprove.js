@@ -5,7 +5,8 @@
 // Loaded before the page script; uses its globals (S, tab, thread, gal, esc, md, linkify, dayhm,
 // ago, choice, drafts, busy, opened, send, store, render, go, cardClick, talk,
 // convsOf, curConv, answered, answeredMark, openThread, itemSessions, whoChip, renderActivity,
-// renderJournal, subNav, navLabel, ideaScreen, toggleDemoNote, demoDocs, demoBlock, relDeck, hm, pageRev, consoleStale, reloadConsole) at call time only.
+// renderJournal, subNav, navLabel, ideaScreen, toggleDemoNote, demoDocs, demoBlock, relDeck, hm, pageRev, consoleStale, reloadConsole,
+// pinMark) at call time only.
 "use strict";
 
 const IMP_STAGES = [
@@ -161,7 +162,7 @@ function impCard(i) {
   const idle = i.stage === "building" && !live;   // en cours, no session on it: « en attente », its why says what holds it (index.html WAIT_CHIP)
   return `<div class="card clickable ${i.who === "director" ? "mine" : ""} ${idle ? "waiting" : ""}" ${cardClick(t)}>
     <div class="small muted">${esc(i.id)} · ${esc(IMP_SRC[i.source] || i.source)}${i.size ? ` · taille ${esc(i.size)}` : ""} ${talk(t.id, "ops", t.title)}${answeredMark(t.id)}</div>
-    <div class="t">${esc(i.title)}</div>
+    <div class="t">${pinMark(t.id)}${esc(i.title)}</div>
     <div class="meta">${i.kind === "ux" ? `<span class="chip vio">UI/UX</span>` : ""}${impScopeChip(i)}${i.who ? whoChip(i.who) : ""}${live ? `<span class="chip run"><span class="dot live"></span>au travail</span>` : ""}${idle ? WAIT_CHIP : ""}</div>
     <div class="why">${esc(i.why)} · ${esc(ago(i.done_at || i.framed_at || i.since))}</div></div>`;
 }
@@ -206,7 +207,7 @@ function impParent(e, k) {
     ${mine || live && shut ? `<div class="meta">${mine ? whoChip("director") : ""}${live && shut ? `<span class="chip run"><span class="dot live"></span>au travail</span>` : ""}</div>` : ""}
     ${shut ? "" : `<div class="srows">${e.items.map(i => { const t = impThread(i.id);
       return `<div class="srow clickable" role="button" tabindex="0" title="${esc(i.title + " · " + i.why)}" ${cardClick(t)} onkeydown="if(event.key==='Enter')this.click()">
-        <span class="sid">${esc(i.id.replace(/^\d{4}-\d{2}-\d{2}-/, ""))}</span><span class="stt">${esc(short(i.title))}</span>${impLive(i) ? `<span class="dot live" title="au travail"></span>` : ""}${i.who ? whoChip(i.who) : ""}${answeredMark(t.id)}</div>`; }).join("")}</div>`}</div>`;
+        ${pinMark(t.id)}<span class="sid">${esc(i.id.replace(/^\d{4}-\d{2}-\d{2}-/, ""))}</span><span class="stt">${esc(short(i.title))}</span>${impLive(i) ? `<span class="dot live" title="au travail"></span>` : ""}${i.who ? whoChip(i.who) : ""}${answeredMark(t.id)}</div>`; }).join("")}</div>`}</div>`;
 }
 // The card's drawer: the idea, its framing, his answer, its sessions.
 function impDetail(i) {

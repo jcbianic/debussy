@@ -230,6 +230,11 @@ h2.sec{font:600 17px/1.25 var(--serif);margin:0 0 12px;display:flex;align-items:
 .ibox li a{display:flex;align-items:baseline;gap:8px;padding:6px 14px;color:var(--ink);font-size:13.5px;min-width:0}
 .ibox li a:hover{text-decoration:none;background:var(--sunken)}
 .ibox li a .ib-l{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}.ibox li a .muted{flex:none;white-space:nowrap}
+/* Pinned cards (proposal 2026-10-06-d36): the Boîte's head group, out of its priorities; the 📌 on a card; its drawer's button */
+.ibox.pins{border-left-color:var(--ink2)}.ibox.pins li a .muted{flex:0 1 auto;white-space:normal;text-align:right}
+.pinmark{flex:0 0 auto;display:inline-block;font-size:.85em;line-height:1;margin-right:4px}
+.drawer .dh .pinbtn{flex:none;white-space:nowrap}
+@media (max-width:600px){.drawer .dh .pinbtn .pl{display:none}}
 .progress{flex:0 0 220px;height:6px;background:var(--line);border-radius:var(--pill);overflow:hidden;display:flex}
 .progress i{display:block;height:100%}
 .caret{display:inline-grid;place-items:center;transition:transform .15s;color:var(--muted);width:18px}

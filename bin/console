@@ -4139,6 +4139,41 @@ def skin_current(known: list[dict] | None = None) -> str:
     return sid if isinstance(sid, str) and sid in ids else SKIN_DEFAULT
 
 
+# Pinned cards (proposal 2026-10-06-d36): the drawer keys the Director follows at the head of the Boîte,
+# in the order pinned: proposal-<id>, pr-<n>, issue-<n>, or a known dept-<id>* conversation (a Travaux
+# card). A host file shared by every device of his, like operating/skin.json; nothing unpins by itself,
+# the page hides a pin whose card is gone.
+PINS = RUNTIME / "console-pins.json"
+PIN_KEY = re.compile(r"(?:pr|issue)-\d{1,7}|proposal-[A-Za-z0-9][A-Za-z0-9-]{0,39}|dept-[a-z0-9][a-z0-9-]{0,80}")
+PINS_LOCK = threading.Lock()
+
+
+def pins() -> list[str]:
+    """The pinned keys, in order; anything in the file that isn't a key is dropped."""
+    try:
+        v = json.loads(PINS.read_text())
+    except (OSError, ValueError):
+        return []
+    return [k for k in v if isinstance(k, str) and PIN_KEY.fullmatch(k)] if isinstance(v, list) else []
+
+
+def pin_set(key, on: bool) -> list[str]:
+    """POST /api/pin: `key` pinned (at the end) or unpinned; a pin on an unknown conversation is refused."""
+    if not isinstance(key, str) or not PIN_KEY.fullmatch(key):
+        raise ValueError("carte inconnue")
+    if on and key.startswith("dept-") and key not in {m["thread"] for m in messages()}:
+        raise ValueError("conversation inconnue")
+    with PINS_LOCK:
+        cur = pins()
+        new = (cur + [key] if key not in cur else cur) if on else [k for k in cur if k != key]
+        if new != cur:
+            PINS.parent.mkdir(parents=True, exist_ok=True)
+            tmp = PINS.with_suffix(".tmp")
+            tmp.write_text(json.dumps(new) + "\n")
+            os.replace(tmp, PINS)
+    return new
+
+
 # Imagery (proposal 2026-10-06-d19): a closed list of slots, the logo and one emblem per department of
 # roster.json plus the Director's. Each serves the instance's IMAGERY/<slot>.png when it exists, else the
 # engine's bridge/console/<slot>.png; Réglages › Apparence replaces (POST /api/imagery) or resets one.
@@ -4425,6 +4460,7 @@ def build_state() -> dict:
         "now": now_iso(), "release_branch": C["RELEASE_BRANCH"], "repo": REPO,
         "instance_name": C["INSTANCE_NAME"], "instance_tagline": C["INSTANCE_TAGLINE"],
         "skins": sk, "skin": skin_current(sk),   # Réglages › Apparence; the page swaps its skin's <link> when it differs
+        "pins": pins(),   # the cards pinned at the head of the Boîte, every device's
         **imagery_view(),   # Réglages › Apparence's slots; imagery_rev versions the page's image URLs
         "install": install_view(),   # Réglages › Installation; not installed, the page opens on it
         "console_rev": console_rev(),   # the page offers a reload when it differs from the one it loaded with
@@ -5088,6 +5124,13 @@ def act(path: str, d: dict) -> dict:
         os.replace(tmp, SKIN)
         STATE.bump()
         return {"skin": sid}
+
+    if path == "/api/pin":
+        # « Épingler / Désépingler » in a card's drawer (proposal 2026-10-06-d36): the card at the head of
+        # the Boîte and marked on its boards, on every device at its next state.
+        new = pin_set(d.get("key"), d.get("on") is True)
+        STATE.bump()
+        return {"pins": new}
 
     if path == "/api/imagery/reset":
         # Réglages › Apparence (proposal 2026-10-06-d19): back to the engine's image for one slot.
