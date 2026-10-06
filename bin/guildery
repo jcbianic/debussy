@@ -278,6 +278,9 @@ cmd_spawn() {
 
   # Runner: own process group (setsid) so `stop` can kill the whole tree. The
   # watcher records omp's session id and enforces the budget (omp has no cap).
+  # The runner outlives a `stop` (its TERM trapped; omp and the watcher take it)
+  # so that once omp has exited, stopped or not, _reap stops what the session
+  # left running (bin/lib/reap.py), before _finish starts its own followups.
   # No setsid (macOS): perl's POSIX::setsid, then exec, same pid.
   local detach=(setsid); command -v setsid >/dev/null || detach=(perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV')
   GUILDERY_SESSION_ID="$id" "${detach[@]}" bash -c '
@@ -287,12 +290,15 @@ cmd_spawn() {
     # session file each omp process holds open. No /proc (macOS): /dev/fd.
     fds=/proc/self/fd; [ -d "$fds" ] || fds=/dev/fd
     for fd in "$fds"/*; do n=${fd##*/}; [ "$n" -gt 2 ] 2>/dev/null && eval "exec $n>&-" 2>/dev/null; done
+    trap : TERM
     rc=1
     if cd "$cwd"; then
       omp "$@" < "$prompt" > "$out" 2> "$err" & pid=$!
       "$self" _watch "$id" "$pid" &
       wait "$pid"; rc=$?
+      while kill -0 "$pid" 2>/dev/null; do wait "$pid"; rc=$?; done   # a trapped TERM cut the wait short
     fi
+    "$self" _reap "$id" "$$"
     "$self" _finish "$id" "$rc"
   ' _ "$(readlink -f "$0")" "$id" "$cwd" "$prompt" "$LOGS/$id.jsonl" "$LOGS/$id.err" "${args[@]}" \
     </dev/null >/dev/null 2>&1 9>&- &
@@ -364,6 +370,13 @@ alert_governor() { # id cost
     + (if .budget_usd then " Arrêt de sécurité à \(.budget_usd | usd)." else " Aucun arrêt de sécurité." end)' \
     "$SESSIONS/$1.json" > "$box/.$name.part"
   mv "$box/.$name.part" "$box/$name"
+}
+
+# What the session left running (detached servers, make qa, an MCP server) is
+# stopped: bin/lib/reap.py, one session.reaped event per process killed.
+cmd__reap() { # internal: id runner-pid, called by the runner once omp has exited
+  python3 "$(dirname "$(readlink -f "$0")")/lib/reap.py" "$1" "$2" "$(jq -r '.role // ""' "$SESSIONS/$1.json")" \
+    >>"$LOGS/$1.err" 2>&1 || true
 }
 
 cmd__finish() { # internal: called by the runner when omp exits
@@ -669,6 +682,7 @@ case ${1:-} in
   send) shift; cmd_send "$@" ;;
   reconcile) cmd_reconcile ;;
   _watch) shift; cmd__watch "$@" ;;
+  _reap) shift; cmd__reap "$@" ;;
   _finish) shift; cmd__finish "$@" ;;
   ""|-h|--help|help) usage ;;
   *) echo "unknown command: $1" >&2; usage; exit 2 ;;

@@ -25,7 +25,7 @@ channel plugin). State lives in
 | `bin/sweep` | bash-only, run every tick over open PRs on every `release/*` branch: refreshes each PR's size box when its head moves; flags stalls (review posted blockers / commits pushed, no follow-up session since), PRs newly ready for the Director, and the Director's own GitHub feedback on any open PR, as one `runtime/mailboxes/governor/` message each, dedup'd per trigger. A builder's end usually starts the review itself (`bin/pr-review` row), and that session in the worktree keeps the PR out of the "unreviewed commits" stalls: that mail is now the fallback when the start didn't happen (failed build, PR stacked on another PR, cap full, machine saturée, gh error, spawn refused) or commits came after it |
 | `bin/stack` | live stacks, one per open `release/*` branch: `ls`, `up`, `down`, `rm`, `refresh` (tick), `url` (portal link). See *Live stacks* |
 | `bin/stack-portal` | the portal behind `bin/stack url`: logs the Director into a stack as a demo writer or a new one, which is how he switches release |
-| `bin/serve-demo` | `bin/serve-demo [ttl-min]` (default 120): serves `bridge/review/` files read-only on `0.0.0.0:8904` behind a secret token, stops itself at the ttl, prints one link per file. Director-authorised (2026-10-01) for sending demos (videos, screenshots) since Discord can't carry attachments |
+| `bin/serve-demo` | `bin/serve-demo [ttl-min]` (default 120): serves `bridge/review/` files read-only on `0.0.0.0:8904` behind a secret token, stops itself at the ttl, prints one link per file. Director-authorised (2026-10-01) for sending demos (videos, screenshots) since Discord can't carry attachments. Re-executes itself in a scope of its own (`guildery-serve-demo-<pid>.scope`), so the session that started it can end without it (*session reaper*) |
 | `bin/responder` | always-on Claude Code session with the `discord` channel plugin (inbound) |
 | `bin/console` | the Director's management page (see *Console*): `bin/console url` prints the link, `bin/console passwd` sets its login |
 | `bin/tls` | the console's HTTPS (see *Console*): creates the local authority once, signs the server certificate (397 days); `bin/tls renew` signs a new one |
@@ -183,6 +183,21 @@ The tick is `flock`-guarded, so ticks never overlap. Spawned sessions get their
 own process group, and `stop` kills the whole tree. The tick unit uses
 `KillMode=process`: with the default, systemd kills every session the oneshot
 spawned as soon as the tick exits.
+
+**Session reaper** (Security, Director 2026-10-06: « make qa doit être
+systématiquement arrêté quand on n'en a plus besoin »). Once omp has exited,
+the runner runs `bin/lib/reap.py` before `_finish`; a `stop` too (the runner
+traps its TERM and goes on to reap). It kills every process whose environment
+carries `GUILDERY_SESSION_ID=<that session>` and whose cgroup is still the
+runner's, except the runner, its ancestors and its descendants (the watcher,
+`_finish` and what it starts): SIGTERM, SIGKILL after 5 s, through a pidfd. One
+`session.reaped` event per process killed (`id`, `session`, `role`, `pid`,
+`cmd`, `signal`), and a `reaped …` line in `runtime/logs/<id>.err`. Never by
+name or port; another session's processes carry their own id. What must outlive
+its session runs in a unit of its own and is spared: `bin/stack up` and the
+`refresh` job re-execute in a `guildery-stack-*` scope, `bin/serve-demo` in a
+`guildery-serve-demo-*` scope (`systemd-run --user --scope`, same pid, output
+and exit code).
 
 ## Weekly pacing
 Director rule (2026-09-24): the weekly quota resets at the account's own reset

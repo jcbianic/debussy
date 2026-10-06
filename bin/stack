@@ -27,6 +27,15 @@ mkdir -p "$STACKS"
 log() { echo "$(date -Iseconds) [stack] $*" >> "$LOGS/stack.log"; }
 die() { echo "stack: $*" >&2; exit 1; }
 
+# A deploy runs in a systemd scope of its own (re-executed in place: same pid,
+# output and exit code): a session that starts one (`setsid bin/stack up … &`)
+# may end before it, and bin/lib/reap.py, at that session's end, spares what
+# runs in a unit of its own. Already in a guildery-stack unit or scope: as is.
+own_scope() { # command args…
+  case $(cat /proc/self/cgroup) in */guildery-stack[-@]*) return 0 ;; esac
+  exec systemd-run --user --scope --quiet --collect --unit="guildery-stack-$1-$$" "$here/stack" "$@"
+}
+
 release_of() { local r=${1:?release required}; r=${r#origin/}; r=${r#release/}; printf '%s' "$r"; }
 slug_of() { printf '%s' "$1" | tr -c 'A-Za-z0-9\n' '-'; }
 dir_of() { printf '%s/%s' "$STACKS" "$(slug_of "$1")"; }
@@ -310,13 +319,14 @@ cmd_refresh() {
   [ ${#stale[@]} -gt 0 ] || return 0
   if ! flock -n "$STACKS/build.lock" true; then return 0; fi   # a deploy is running; next tick
   log "refresh: deploying ${stale[*]}"
-  setsid bash -c 'for r in "${@:2}"; do "$1" up "$r" || true; done' _ "$here/stack" "${stale[@]}" \
+  setsid systemd-run --user --scope --quiet --collect --unit="guildery-stack-refresh-$$" \
+    bash -c 'for r in "${@:2}"; do "$1" up "$r" || true; done' _ "$here/stack" "${stale[@]}" \
     </dev/null >> "$LOGS/stack.log" 2>&1 9>&- 8>&- 7>&- &
 }
 
 case ${1:-} in
   ls|"") cmd_ls ;;
-  up) shift; cmd_up "$@" ;;
+  up) own_scope "$@"; shift; cmd_up "$@" ;;
   down) shift; cmd_down "$@" ;;
   rm) shift; cmd_rm "$@" ;;
   refresh) cmd_refresh ;;

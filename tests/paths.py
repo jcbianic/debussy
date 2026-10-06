@@ -12,4 +12,5 @@ PATHS = {
     "factory": {"RECORDS": "runtime/sessions", "CLAUDE": ".claude", "OMP": ".omp/agent"},
     "auto_scope": {"HOME": ".", "CATALOGUE": "operating/routines.json", "RUNS": "memory/log/routines.jsonl"},
     "auto_merge": {"HOME": ".", "RESULTS": "runtime/verify/results"},
+    "reap": {"HOME": ".", "EVENTS": "memory/log/events"},
 }

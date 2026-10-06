@@ -7,11 +7,19 @@ Binds 0.0.0.0:8904, read-only, files of bridge/review/ only (no listing, no
 subdirectories). Every request needs the secret token: /?t=<token> sets a
 cookie, then links work without it. Stops itself after the ttl. Prints
 `http://<lan-ip>:8904/<file>?t=<token>` per file, ready to send to the Director.
-Authorised by the Director on 2026-10-01.
+Authorised by the Director on 2026-10-01. Runs in a systemd scope of its own
+(guildery-serve-demo-<pid>.scope, re-executed in place: same pid, output and
+exit code), so it outlives the session that started it: bin/lib/reap.py, at
+that session's end, spares what runs in a unit of its own.
 """
 import http.cookies, http.server, mimetypes, os, secrets, socket, sys, threading
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
+
+if not open("/proc/self/cgroup").read().rstrip().rsplit("/", 1)[-1].startswith("guildery-serve-demo-"):
+    os.execvp("systemd-run", ["systemd-run", "--user", "--scope", "--quiet", "--collect",
+                              f"--unit=guildery-serve-demo-{os.getpid()}", sys.executable,
+                              os.path.abspath(sys.argv[0]), *sys.argv[1:]])
 
 root = Path(__file__).resolve().parent.parent / "bridge" / "review"
 ttl = int(sys.argv[1]) if len(sys.argv) > 1 else 120
