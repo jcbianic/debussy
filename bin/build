@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # build — start one builder: a worktree on a release branch + a builder session.
-#   bin/build <issue#> <branch> <specialist> [--release release/<id>|auto/<YYYY-MM-DD> [--routine <objective id>]] [spawn opts…]
+#   bin/build <issue#> <branch> <specialist> [--release release/<id>|auto/<YYYY-MM-DD>[-<n>] [--routine <objective id>]] [spawn opts…]
 #   bin/build --deps <YYYY-MM> [spawn opts…]
 #   bin/build 1902 1902-fix-continue-writing-owned frontend-dev --model slow --budget 10
 # Effort (improve-2026-10-05-d5): without --effort in the spawn opts, from the
@@ -12,7 +12,8 @@
 # is cut from origin/main and pushed (the Guildery owns release/*, README §5).
 # Refused while the release's grill hasn't passed (bin/grill gate, Director
 # 2026-10-02: the grill is required before anything is built on a release).
-# auto/<date> (the reset day, norms/L5-quality.md § « Branches auto/<date> »):
+# auto/<date> (the reset day, norms/L5-quality.md § « Branches auto/<date> »),
+# or auto/<date>-<n> once the lots before it are closed (proposal 2026-10-06-d14):
 # cut from origin/main the same way, no grill gate (no product decision enters
 # it). --routine <id> (auto/* only; governor.md § Drive, level 6): the objective
 # of operating/routines.json the chantier serves; the builder may touch the
@@ -83,7 +84,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 case $release in release/*|auto/*) ;; *) release="release/$release" ;; esac
-[[ $release =~ ^(release/.+|auto/[0-9]{4}-[0-9]{2}-[0-9]{2})$ ]] || { echo "bad --release: $release (auto/<YYYY-MM-DD>)" >&2; exit 2; }
+[[ $release =~ ^(release/.+|auto/[0-9]{4}-[0-9]{2}-[0-9]{2}(-[0-9]+)?)$ ]] || { echo "bad --release: $release (auto/<YYYY-MM-DD>[-<n>])" >&2; exit 2; }
 scope=""
 if [ -n "$routine" ]; then
   [[ $release == auto/* ]] || { echo "--routine is for auto/<YYYY-MM-DD> only, not $release" >&2; exit 2; }

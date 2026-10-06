@@ -120,7 +120,7 @@ C = conf("INKLYNE_REPO", "INKLYNE_DIR", "RELEASE_BRANCH", "STACK_BIND", "STACK_H
          "PR_MAX_TOTAL_LOC", "MODEL_scout", "MODEL_default", "MODEL_slow", "CONTEXT_WARN_PCT", "DISCORD_OFF_FILE",
          "LAN_NET", "REMOTE_DEVICES", "REMOTE_IDLE_MIN", "VOICE_TTS", "VOICE_TTS_DEVICE",
          "PRODUCT_NAME", "PRODUCT_PITCH", "RELEASE_NOTES_URL", "INSTANCE_NAME", "INSTANCE_TAGLINE", "CONSOLE_SKIN",
-         "CONSOLE_IMAGERY")
+         "CONSOLE_IMAGERY", "AUTO_LOT_MAX_PRS")
 REPO = C["INKLYNE_REPO"]
 # The product as the prompts name it (guildery.conf § Instance): « le Director d'Inklyne (…) ».
 OF_PRODUCT = ("d'" if C["PRODUCT_NAME"][:1].lower() in tuple("aeiouyéèêàâîôû") else "de ") + C["PRODUCT_NAME"]
@@ -2265,10 +2265,33 @@ def fetch_releases(open_prs: list[dict]) -> tuple[list[dict], dict]:
 # are those its PRs work on and those of its routine runs; `runs` the lines of
 # memory/log/routines.jsonl that belong to it (run_lot). Its merge into main is
 # his, from the Livraison tab, as for a release (/api/ship/merge).
-AUTO_BRANCH = re.compile(r"auto/(\d{4}-\d{2}-\d{2})")
-AUTO_VERSION = re.compile(r"auto-\d{4}-\d{2}-\d{2}")
+# A lot closes at AUTO_LOT_MAX_PRS merged PRs (bin/tick auto_lot) or on his
+# click (/api/lots/close), proposal 2026-10-06-d14: AUTO_LOTS/auto-<lot>.closed
+# {by: seuil|director, at}; the next lot of the week is auto/<date>-2, -3…,
+# its id `<date>-<n>` (version auto-<date>-<n>), its `date` the reset day.
+AUTO_BRANCH = re.compile(r"auto/(\d{4}-\d{2}-\d{2}(?:-\d+)?)")
+AUTO_VERSION = re.compile(r"auto-\d{4}-\d{2}-\d{2}(?:-\d+)?")
+AUTO_LOTS = RUNTIME / "auto-lots"
+AUTO_LOT_MAX_PRS = int(C["AUTO_LOT_MAX_PRS"]) if C["AUTO_LOT_MAX_PRS"].isdigit() else 40
 ROUTINES = HOME / "memory/log/routines.jsonl"   # one line per auto run: date, routine, target, session, issue, pr
 NO_AUTO = "un lot auto n'a ni milestone, ni cadrage, ni grill, ni mise au carré, ni notes de release"
+
+
+def lot_key(lot: str) -> tuple[str, int]:
+    """Order of the lots `<date>[-<n>]`: by date, then n (auto/<date> is 1)."""
+    return lot[:10], int(lot[11:] or 1)
+
+
+def lot_closed(version: str) -> dict | None:
+    """The closing of a lot (its .closed marker): {by: seuil|director, at}, None while open."""
+    try:
+        d = json.loads((AUTO_LOTS / f"{version}.closed").read_text())
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        d = {}
+    d = d if isinstance(d, dict) else {}   # an unreadable marker still closes the lot
+    return {"by": d.get("by") if d.get("by") in ("seuil", "director") else "seuil", "at": str(d.get("at") or "")}
 
 
 def routine_runs() -> list[dict]:
@@ -2391,9 +2414,9 @@ def routines_save(d: dict) -> dict:
 
 
 def run_lot(run: dict, pr_day: dict, days: list[str]) -> str | None:
-    """The lot (its date) of one routine run: the auto/<date> its session was
-    spawned on (its record's release), else the lot holding its PR, else the
-    first lot dated on or after the run's day."""
+    """The lot (its id, `<date>[-<n>]`) of one routine run: the auto/<lot> its
+    session was spawned on (its record's release), else the lot holding its PR,
+    else the first lot dated on or after the run's day."""
     sid = str(run.get("session") or "")
     if re.fullmatch(r"[0-9a-f]{6,36}", sid):
         for f in SESSIONS.glob(f"{sid}*.json"):
@@ -2406,7 +2429,7 @@ def run_lot(run: dict, pr_day: dict, days: list[str]) -> str | None:
     if run.get("pr") in pr_day:
         return pr_day[run["pr"]]
     day = str(run.get("date"))[:10]
-    return next((d for d in days if day <= d), None)
+    return next((d for d in days if day <= d[:10]), None)
 
 
 def lot_issues(nums: set[int]) -> list[dict]:
@@ -2425,27 +2448,28 @@ def lot_issues(nums: set[int]) -> list[dict]:
 
 
 def fetch_lots(open_prs: list[dict], shipped: dict) -> list[dict]:
-    """The open auto/<date> lots, oldest first, and one merged into main until
-    refresh_gh archives it. Its merged PRs come from their own list (the
+    """The open auto/<date>[-<n>] lots, oldest first, and one merged into main
+    until refresh_gh archives it. Its merged PRs come from their own list (the
     branch's base), its open ones are stacked as for a release."""
     refs = gh("api", f"repos/{REPO}/git/matching-refs/heads/auto/")
     heads = {b: (r.get("object") or {}).get("sha", "") for r in refs or []
              if AUTO_BRANCH.fullmatch(b := r["ref"].removeprefix("refs/heads/"))}
-    days = {AUTO_BRANCH.fullmatch(b)[1] for b in list(heads) + list(shipped) if AUTO_BRANCH.fullmatch(b)}
+    ids = {AUTO_BRANCH.fullmatch(b)[1] for b in list(heads) + list(shipped) if AUTO_BRANCH.fullmatch(b)}
     lots = {}
-    for day in sorted(days):
-        br, v = f"auto/{day}", f"auto-{day}"
+    for lid in sorted(ids, key=lot_key):
+        br, v = f"auto/{lid}", f"auto-{lid}"
         if (RS.ARCHIVES / f"{v}.release.json").exists():
             continue
         to_main = next((p for p in open_prs if p["headRefName"] == br and p["baseRefName"] == "main"), None)
         merged_main = None if to_main else shipped.get(br)
         merged = gh("pr", "list", "-R", REPO, "--base", br, "--state", "merged", "--limit", "200", "--json", DONE_FIELDS)
-        lots[day] = {"branch": br, "version": v, "kind": "auto", "date": day,
+        lots[lid] = {"branch": br, "version": v, "kind": "auto", "date": lid[:10],
                      "head": heads.get(br) or (merged_main or {}).get("headRefOid", ""), "milestone": None,
                      "issues": [], "prs": stacked_prs(br, open_prs) + [merged_pr_row(p) for p in merged or []],
                      "vs_main": vs_main_of(br, merged_main), **main_prs(to_main, merged_main),
                      "ship_facts": {}, "foreign": {}, "runs": []}
-    every = sorted(days | {p.name[5:15] for p in RS.ARCHIVES.glob("auto-*.release.json")})
+    archived = {p.name.removesuffix(".release.json") for p in RS.ARCHIVES.glob("auto-*.release.json")}
+    every = sorted(ids | {a[5:] for a in archived if AUTO_VERSION.fullmatch(a)}, key=lot_key)
     pr_day = {p["number"]: d for d, lot in lots.items() for p in lot["prs"]}
     for r in routine_runs():
         lot = lots.get(run_lot(r, pr_day, every))
@@ -3298,7 +3322,10 @@ def lot_ship_view(rel: dict, R: dict, running: set) -> dict:
             "le maestro rebase le lot sur main (norms/L5-quality.md § « Branches auto/<date> » 5)")
     else:
         add("vs_main", "ok", f"À jour de main ({vm.get('ahead') or 0} commit{s(vm.get('ahead') or 0)} d'avance)")
-    to_main_check(add, rel.get("to_main"), "", f"le maestro l'ouvre à l'échéance, le {rel['date']} (norms/L5-quality.md § « Branches auto/<date> » 5)")
+    to_main_check(add, rel.get("to_main"), "",
+                  "le maestro l'ouvre dès que le lot clos n'a plus de PR ouverte (norms/L5-quality.md § « Branches auto/<date> » 5)"
+                  if rel.get("closed") else
+                  f"le maestro l'ouvre à l'échéance, le {rel['date']}, ou dès qu'il est clos et n'a plus de PR ouverte (norms/L5-quality.md § « Branches auto/<date> » 5)")
     return {"checks": checks, "ready": all(c["level"] == "ok" for c in checks), "head": rel["head"], "notes_left": []}
 
 
@@ -3427,7 +3454,8 @@ def release_view(rel: dict, msgs: list[dict], stks: list[dict], running: set = f
     builds = [s for s in sess if (s.get("role") or "").startswith("build-")]
     rs = release_sessions(rel, sess)
     facts = {k: rs[k] for k in ("cost_usd", "count", "by_kind")}
-    if rel.get("kind") == "auto":   # a lot: its review and its Livraison only (fetch_lots)
+    if rel.get("kind") == "auto":   # a lot: its review and its Livraison only (fetch_lots), its closing read live
+        rel = rel | {"closed": lot_closed(rel["version"]), "max_prs": AUTO_LOT_MAX_PRS}
         return rel | {"review": rv, "ship": lot_ship_view(rel, rv, running), "facts": facts, "opened_at": rel["date"],
                       "issues": [i | issue_state(i, cards, builds) for i in rel["issues"]]}
     stk = next((s for s in stks if s.get("branch") == rel["branch"]), None)
@@ -5069,6 +5097,37 @@ def act(path: str, d: dict) -> dict:
         o = routines_save(d)
         STATE.bump()
         return {"ok": True, "routine": o}
+
+    if path == "/api/lots/close":
+        # « Clore ce lot et en ouvrir un nouveau » (Livraison tab of a lot,
+        # proposal 2026-10-06-d14): its .closed marker, by director, as bin/tick
+        # writes at AUTO_LOT_MAX_PRS; the next auto mail names the next lot of
+        # the week, its PRs in flight still land here, and the governor opens
+        # its PR into main once none is open.
+        version = one_line(d.get("version"), 40)
+        if not AUTO_VERSION.fullmatch(version):
+            raise ValueError("pas un lot auto")
+        rel = next((r for r in CACHE["gh"] or [] if r["version"] == version and r.get("kind") == "auto"), None)
+        if not rel:   # CACHE["gh"] holds no lot merged into main
+            raise ValueError("lot inconnu ou déjà mergé dans main")
+        AUTO_LOTS.mkdir(parents=True, exist_ok=True)
+        try:
+            fd = os.open(AUTO_LOTS / f"{version}.closed", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+        except FileExistsError:
+            raise ValueError("lot déjà clos") from None
+        with os.fdopen(fd, "w") as f:
+            f.write(json.dumps({"by": "director", "at": now_iso()}) + "\n")
+        merged = sum(1 for p in rel["prs"] if p["state"] == "MERGED")
+        MAIL.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
+        tmp = MAIL / f".{stamp}-lot-{version[5:]}.md.part"
+        tmp.write_text(f"from: auto\n\nlot {rel['branch']} clos ({merged} PR, par le Director depuis la console) : "
+                       "ouvre sa PR vers main dès qu'il n'a plus de PR ouverte (governor.md § Drive, level 6 « Auto » ; "
+                       "norms/L5-quality.md § « Branches auto/<date> » 5).\n")
+        os.replace(tmp, MAIL / f"{stamp}-lot-{version[5:]}.md")
+        wake()
+        STATE.bump()
+        return {"ok": True, "closed": lot_closed(version)}
 
     if path == "/api/release-summary":
         version = one_line(d.get("version"), 40)

@@ -7,8 +7,10 @@ holds. The Guildery's only merge right: never main, never release/*.
   bin/auto-merge <pr> --check   decide only (nothing merged)
 
 Rules, all checked (every refusal is listed):
-  base       auto/<YYYY-MM-DD>, nothing else (main and release/* are the
-             Director's); the PR open and not a draft
+  base       auto/<YYYY-MM-DD> or auto/<YYYY-MM-DD>-<n> (the next lots of the
+             week, a closed one included: its PRs in flight land there),
+             nothing else (main and release/* are the Director's); the PR
+             open and not a draft
   paths      every file of the diff, a rename's old path included, under
              AUTO_PATHS (guildery.conf) or under the file scope of the
              objective the PR serves (its line in memory/log/routines.jsonl,
@@ -50,7 +52,7 @@ AUTO_PATHS = conf["AUTO_PATHS"].split()
 MAX_FILES, MAX_TOTAL = int(conf["PR_MAX_FILES"]), int(conf["PR_MAX_TOTAL_LOC"])
 RESULTS = Path(conf["RUNTIME"]) / "verify" / "results"
 
-AUTO_BASE = re.compile(r"auto/\d{4}-\d{2}-\d{2}")
+AUTO_BASE = re.compile(r"auto/\d{4}-\d{2}-\d{2}(-\d+)?")
 REVIEW = re.compile(r"^\s*#*\s*Guildery review", re.I)
 NO_BLOCKER = re.compile(r"\b(0|no|zero|none|aucun)\b[^.\n]{0,20}\bblockers?\b|\bblockers?\b\W{0,5}(0|none)\b", re.I)
 
@@ -87,7 +89,7 @@ def decide(pr: int, view: dict, files: list[dict]) -> list[str]:
     why: list[str] = []
     base = view.get("baseRefName") or ""
     if not AUTO_BASE.fullmatch(base):
-        why.append(f"base {base or '?'} is not auto/<YYYY-MM-DD> (main is the Director's; release/* merges follow his approve)")
+        why.append(f"base {base or '?'} is not auto/<YYYY-MM-DD>[-<n>] (main is the Director's; release/* merges follow his approve)")
     if view.get("state") != "OPEN":
         why.append(f"PR is {str(view.get('state')).lower()}")
     if view.get("isDraft"):

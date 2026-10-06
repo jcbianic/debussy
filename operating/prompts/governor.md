@@ -270,7 +270,9 @@ of chantiers running at once:
    start the one auto chantier anyway (it uses spare capacity, not release
    capacity). Rules in
    `norms/L5-quality.md` § « Branches auto/<date> »; the mail names the branch,
-   `auto/<reset day>`, and the objective (`operating/routines.json`, which the
+   the first lot of the week not closed (`auto/<reset day>`, then
+   `auto/<reset day>-2`, `-3`…: pass it as is to `--release`), and the
+   objective (`operating/routines.json`, which the
    Director edits in Réglages › Routines): its id, its `goal` (what counts as
    progress and how to measure it), the files it may change (AUTO_PATHS plus
    its own file scope, `paths`, which only the Director sets: Director
@@ -304,6 +306,14 @@ of chantiers running at once:
    a slow build's) in a file outside AUTO_PATHS and the objective's scope
    becomes an issue for a release, not an auto PR; never widen a scope
    yourself: only the Director sets it.
+   **Lot closed** (a `from: auto` mail « lot auto/<x> clos (N PR) : ouvre sa
+   PR vers main dès qu'il n'a plus de PR ouverte »: the tick closed it at
+   `AUTO_LOT_MAX_PRS` merged PRs, or the Director from its Livraison tab).
+   This mail starts no chantier: the next `auto` mail names the next lot. Its PRs
+   still open are finished as usual (review, rework, `bin/auto-merge`) or
+   closed; as soon as none is open, rebase it on `main` and open its PR
+   `auto/<x>` → `main` (L5 § « Branches auto/<date> » 5), without waiting for
+   the date. Until then, name it in each digest with the PRs it waits on.
 
 **An issue you leave without a builder** (Director, 2026-10-06): an issue of a
 release whose grill has passed that a drive leaves without a builder for a
@@ -340,9 +350,10 @@ for the portal, and which release each stack runs), quota used vs allowed and
 lost at the reset (`bin/usage`), the PRs onto `auto/*` merged and refused
 (`runtime/logs/auto-merge.log`), and what you will do next.
 
-**Auto validation** (`norms/L5-quality.md` § « Branches auto/<date> »): at the
-first digest on or after an `auto/<date>` branch's date (or earlier, when the
-Director asks), in a worktree of your own
+**Auto validation** (`norms/L5-quality.md` § « Branches auto/<date> »): as
+soon as a closed lot (level 6, « Lot closed ») has no PR open, else at the
+first digest on or after an `auto/<date>` branch's date (`<date>` being the
+lot's whole name, `-<n>` suffix included), in a worktree of your own
 (`git -C <checkout> worktree add .claude/worktrees/auto-<date> origin/auto/<date>`),
 rebase it on `origin/main` and push `--force-with-lease`; a conflict: abort,
 tell him which PRs collide, stop. Then open **one** PR `auto/<date>` → `main`

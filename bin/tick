@@ -550,9 +550,39 @@ snapshot_body() {
 #     operating/routines.json (Réglages › Routines, auto_pick) and its file
 #     scope (bin/lib/auto_scope.py: AUTO_PATHS plus its `paths`, Director
 #     2026-10-05, ask 1908e8d7a7 B); none active sends none.
+#     The mail names the first lot of the week not closed (auto_lot): a lot
+#     with AUTO_LOT_MAX_PRS PRs merged on it is closed here, before the mail
+#     (runtime/auto-lots/auto-<lot>.closed, by seuil; the Director closes one
+#     from its Livraison tab, by director), and the governor gets a `from:
+#     auto` mail to open its PR into main once no PR is open on it; the next
+#     lot is auto/<reset day>-2, -3… (proposal 2026-10-06-d14). A failed count
+#     sends none.
 auto_running() {
   find "$SESSIONS" -maxdepth 1 -name '*.json' -exec cat {} + 2>/dev/null |
     jq -s '[.[] | select(.status == "running" and ((.release // "") | startswith("auto/")))] | length' 2>/dev/null || echo 0
+}
+lots_dir="$RUNTIME/auto-lots"
+# The lot the next auto chantier goes to (prints auto/<day>[-<n>]): the first
+# of the week with no .closed marker, after closing the one that reached
+# AUTO_LOT_MAX_PRS merged PRs (marker by seuil, mail to the governor); rc 1
+# when gh can't count. Needs gh: auto_wake never calls it in a dry run.
+auto_lot() {
+  local day=$1 n=1 lot merged mark
+  while :; do
+    lot="auto/$day"
+    if [ "$n" -gt 1 ]; then lot="$lot-$n"; fi
+    mark="$lots_dir/auto-${lot#auto/}.closed"
+    if [ ! -e "$mark" ]; then
+      merged=$(act gh pr list -R "$INKLYNE_REPO" --base "$lot" --state merged --limit 200 --json number --jq length 2>/dev/null) || return 1
+      [[ $merged =~ ^[0-9]+$ ]] || return 1
+      if [ "$merged" -lt "$AUTO_LOT_MAX_PRS" ]; then echo "$lot"; return 0; fi
+      act mkdir -p "$lots_dir"
+      jq -n --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '{by: "seuil", at: $at}' > "$(act -o "$mark")"
+      printf 'from: auto\n\nlot %s clos (%s PR) : ouvre sa PR vers main dès qu'"'"'il n'"'"'a plus de PR ouverte (governor.md § Drive, level 6 « Auto » ; norms/L5-quality.md § « Branches auto/<date> » 5).\n' \
+        "$lot" "$merged" > "$(act -o "$MAILBOXES/governor/$(date -u +%Y%m%dT%H%M%S)-lot-${lot#auto/}.md")"
+    fi
+    n=$((n + 1))
+  done
 }
 # The auto objective to work on: among the enabled ones of operating/routines.json,
 # the fewest runs over 7 days (memory/log/routines.jsonl) per weight of its
@@ -597,17 +627,19 @@ auto_wake() { # sets auto_note; 0 = mail sent
     queue=$(( prs + (workers > n ? workers - n : 0) ))
     if [ "$queue" -gt "$AUTO_QUEUE_MAX" ]; then auto_note="no auto: file de release $queue > $AUTO_QUEUE_MAX"; return 1; fi
   fi
-  local day; day=$(TZ=Europe/Paris date -d "$resets" +%F)
+  local day lot; day=$(TZ=Europe/Paris date -d "$resets" +%F)
+  [ -z "$dry" ] || { auto_note="auto: non évalué : dépend de gh (lot de la semaine, auto/$day…)"; return 1; }
+  lot=$(auto_lot "$day") || { auto_note="no auto: merged PRs of the lot unknown (gh)"; return 1; }
   act touch -d "@$tick_at" "$drive_dir/drive.last"
-  { printf 'from: auto\n\nThe week is set to end with ~%s %% unused at the reset (%s UTC): start one auto chantier on `auto/%s` (governor.md § Drive, level 6 « Auto »).\n\n' \
-      "$lost" "${resets:0:16}" "$day"
+  { printf 'from: auto\n\nThe week is set to end with ~%s %% unused at the reset (%s UTC): start one auto chantier on `%s` (governor.md § Drive, level 6 « Auto »).\n\n' \
+      "$lost" "${resets:0:16}" "$lot"
     jq -r '"Objective `\(.id)` (Réglages › Routines, priority \(.priority), \(.week) run(s) over 7 days): \(.title)\nGoal: \(.goal)"' <<<"$pick"
     scope=$(python3 "$here/lib/auto_scope.py" scope "$(jq -r .id <<<"$pick")" 2>/dev/null) || scope=""
     printf 'Files it may change: AUTO_PATHS (%s)%s; pass `--routine %s` to bin/build.\n\nIts last 5 runs (memory/log/routines.jsonl):\n' \
       "$AUTO_PATHS" "${scope:+ + its scope ($scope)}" "$(jq -r .id <<<"$pick")"
     jq -c '.recent[]' <<<"$pick" | sed 's/^/    /' | grep . || echo '    (none yet)'
     printf '\n%s\n' "$drive_body"; } > "$(act -o "$MAILBOXES/governor/$(date -u +%Y%m%dT%H%M%S)-auto.md")"
-  auto_note="auto mail sent: $(jq -r .id <<<"$pick") (~$lost % lost at the reset, auto/$day)"
+  auto_note="auto mail sent: $(jq -r .id <<<"$pick") (~$lost % lost at the reset, $lot)"
 }
 
 # 5c''. Dependency lots (norms/L5-quality.md § « Mises à jour de dépendances »):

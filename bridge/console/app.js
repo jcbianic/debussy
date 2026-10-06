@@ -1069,7 +1069,7 @@ function renderReleases(arg) {
       ${S.portal && (stack.status === "up" || stack.deployed) ? `<a href="${esc(S.portal)}" target="_blank">tester →</a>` : ""}` : `<span class="chip">pas de stack</span>`;
     const current = !lot && rel.branch === S.release_branch ? `<span class="chip vio" title="RELEASE_BRANCH de guildery.conf : la base par défaut de bin/build">en construction par défaut</span>` : "";
     const lotChips = lot ? `<span class="chip vio" title="travail auto (sous AUTO_PATHS, les tests, et le périmètre que tu fixes sur chaque objectif, hors chemins protégés) lancé pour ne pas perdre le quota de la semaine : norms/L5-quality.md § « Branches auto/&lt;date&gt; »">auto</span>
-      <span class="small muted">livrée dans main au reset du ${esc(frDay(rel.date))}</span>` : "";
+      ${lotClosedChip(rel)}<span class="small muted">${rel.closed ? "livrée dans main une fois ses PR ouvertes finies" : `livrée dans main au reset du ${esc(frDay(rel.date))}`}</span>` : "";
     const ship = rel.to_main ? `<a class="chip acc" href="${esc(rel.to_main.url)}" target="_blank">PR vers main #${rel.to_main.number}</a>`
       : shipped && !lot ? `<span class="chip ok">complète : à toi de merger ${esc(rel.branch)} → main</span>` : "";
     const shut = collapsed[rel.branch] ?? false;
@@ -1300,16 +1300,18 @@ const REL_STEPS = [["scope", "Cadrage"], ["grill", "Grill"], ["build", "Construc
 const relTab = store("relTab") || {};   // version → the step shown
 const STEP_ROLES = /^(grill|release-review|straighten)-/;
 const relOf = s => String((s.scope || {}).release || "").replace(/^release\//, "").replace(/^auto\//, "auto-").replace(/^v/, "");
-// An auto lot (kind auto, auto/<date>: bin/console fetch_lots) shows as a release
+// An auto lot (kind auto, auto/<date>[-<n>]: bin/console fetch_lots) shows as a release
 // with its own steps: its routine runs, the construction, the review (its
 // audit, « Ce que le lot a livré » first) and his merge into main. No cadrage,
 // grill nor mise au carré: nothing of a lot reads a milestone.
 const LOT_STEPS = [["runs", "Routines"], ["build", "Construction"], ["review", "Revue"], ["ship", "Livraison"]];
 const isLot = rel => !!rel && rel.kind === "auto";
 const stepsOf = rel => isLot(rel) ? LOT_STEPS : REL_STEPS;
-const relLabel = rel => isLot(rel) ? `auto ${rel.date}` : rel.version;
+const relLabel = rel => isLot(rel) ? rel.version.replace(/^auto-/, "auto ") : rel.version;
 // What a lot waits on him for: his merge once every check is green, the review's standing blockers.
 const lotForYou = rel => (rel.ship && rel.ship.ready ? 1 : 0) + reviewBlockers(rel);
+// A closed lot (runtime/auto-lots, proposal 2026-10-06-d14): at AUTO_LOT_MAX_PRS merged PRs (bin/tick) or by him (closeLot).
+const lotClosedChip = rel => rel.closed ? `<span class="chip wait" title="clos ${esc(dayhm(rel.closed.at))} : plus aucun chantier auto n'y part, ses PR en vol y finissent ; le maestro ouvre sa PR vers main dès qu'il n'a plus de PR ouverte">clos (${rel.closed.by === "director" ? "toi" : "seuil"})</span>` : "";
 // The sessions running for one step: its own session (grill-, release-review-,
 // straighten-<x.y.z>) and the turns of its conversation; for the construction,
 // the chantiers of the release that aren't a step's.
@@ -1344,7 +1346,7 @@ function lotStepStates(rel) {
   return {runs: [runs.length ? "ok" : "todo", runs.length ? `${pl(runs.length, "run")} · ${pl(runs.filter(r => r.state === "merged").length, "fusionnée")}` : "aucun run"],
     build: open ? ["cur", `${merged}/${rel.prs.length} intégrées · ${open} ouverte${open > 1 ? "s" : ""}`] : ["ok", `${pl(merged, "PR")} intégrée${merged > 1 ? "s" : ""}`],
     review,
-    ship: Sh.ready ? ["ok", "tout est vert : à toi de merger"] : !rel.to_main ? ["todo", `PR vers main le ${rel.date.slice(8)}/${rel.date.slice(5, 7)}`]
+    ship: Sh.ready ? ["ok", "tout est vert : à toi de merger"] : !rel.to_main ? ["todo", rel.closed ? (rel.prs.some(p => p.state === "OPEN") ? "PR vers main après ses PR ouvertes" : "PR vers main à ouvrir") : `PR vers main le ${rel.date.slice(8)}/${rel.date.slice(5, 7)}`]
       : [bad.some(c => c.level === "bad") ? "bad" : "cur", `${pl(bad.length, "point")} avant le merge`]};
 }
 function stepStates(rel) {
@@ -1899,10 +1901,12 @@ function shipBody(rel) {
   const checks = `<div class="checks">${(Sh.checks || []).map(row).join("")}</div>`;
   const head = tm ? `<p><a class="chip acc" href="${esc(tm.url)}" target="_blank" rel="noopener">PR vers main #${tm.number}</a> ${esc(tm.title)}
       <span class="small muted">${esc((tm.merge_state || "").toLowerCase())} · fermera ${(tm.closes || []).length}/${rel.issues.filter(i => i.state === "OPEN").length} issues · tête <code>${esc((rel.head || "").slice(0, 8))}</code></span></p>`
-    : isLot(rel) ? `<div class="banner warn small">Pas encore de PR vers main : le maestro l'ouvre à l'échéance (${esc(frDay(rel.date))}), le lot rebasé sur main, avec chaque PR et chaque test supprimé ou skippé.</div>`
+    : isLot(rel) ? `<div class="banner warn small">Pas encore de PR vers main : le maestro l'ouvre ${rel.closed ? "dès que le lot clos n'a plus de PR ouverte" : `à l'échéance (${esc(frDay(rel.date))}) ou dès qu'il est clos et n'a plus de PR ouverte`}, le lot rebasé sur main, avec chaque PR et chaque test supprimé ou skippé.</div>`
     : `<div class="banner warn small">Pas encore de PR vers main : la mise au carré la crée en brouillon.</div>`;
   const open = (Sh.checks || []).filter(c => c.level !== "ok").length;
-  return `<section class="panel grill-sec"><h2 class="sec">Livraison</h2>${head}${checks}${isLot(rel) ? "" : shipCiRuns(rel)}
+  const cap = isLot(rel) ? `<div class="form" style="margin:.6rem 0"><div><b class="num" title="PR fusionnées sur ${esc(rel.branch)} / AUTO_LOT_MAX_PRS (guildery.conf) : à ce seuil le tick clôt le lot et les chantiers auto suivants partent sur le lot suivant">${rel.prs.filter(p => p.state === "MERGED").length} / ${rel.max_prs} PR</b>
+      ${rel.closed ? lotClosedChip(rel) : rel.merged_main ? "" : `<button class="small" ${busy["lot-close-" + v] ? "disabled" : ""} onclick="closeLot('${esc(v)}')">Clore ce lot et en ouvrir un nouveau</button>`}</div></div>` : "";
+  return `<section class="panel grill-sec"><h2 class="sec">Livraison</h2>${head}${cap}${checks}${isLot(rel) ? "" : shipCiRuns(rel)}
       ${stack && S.portal ? `<p class="small">Dernier essai sur la stack live (${esc(stack.status)} · ${esc(stack.deployed || "")}) : <a href="${esc(S.portal)}" target="_blank">tester →</a></p>` : ""}
       <div class="form" style="margin-top:.6rem"><div><button class="primary small" ${Sh.ready && tm && !busy[k] ? "" : "disabled"} onclick="mergeRelease('${esc(v)}')">${busy[k] ? "Merge…" : `Merger ${esc(rel.branch)} dans main`}</button>
         <span class="small muted">${Sh.ready ? "merge commit, ni squash ni rebase" : `${open} point${open > 1 ? "s" : ""} encore ouvert${open > 1 ? "s" : ""} ci-dessus`}</span></div></div>
@@ -2014,6 +2018,13 @@ function mergeRelease(v) {
   const rel = (S.releases || []).find(r => r.version === v);
   if (!rel || !rel.to_main || !confirm(`Merger ${rel.branch} dans main (#${rel.to_main.number}, merge commit, tête ${String(rel.head).slice(0, 8)}) ?`)) return;
   send("merge-" + v, "/api/ship/merge", {version: v, head: rel.head});
+}
+// « Clore ce lot et en ouvrir un nouveau » (POST /api/lots/close): its marker, by him; the next auto chantier
+// goes to the next lot of the week, its PRs in flight finish here, the maestro opens its PR to main once none is open.
+function closeLot(v) {
+  const rel = (S.releases || []).find(r => r.version === v);
+  if (!rel || !confirm(`Clore ${rel.branch} ? Plus aucun chantier auto n'y part (le suivant ouvre un nouveau lot) ; ses PR ouvertes y finissent, puis le maestro ouvre sa PR vers main.`)) return;
+  send("lot-close-" + v, "/api/lots/close", {version: v});
 }
 const STEP_BODY = {scope: scopeBody, grill: grillBody, runs: runsBody, review: reviewBody, straight: straightBody, ship: shipBody};
 
@@ -2696,7 +2707,7 @@ function routineLots() {
     const [cls, txt] = rel.merged_main ? ["ok", `mergé dans main ${dayhm(rel.merged_main.merged)}`] : lotStepStates(rel).ship;
     const main = rel.to_main ? `<a href="${esc(rel.to_main.url)}" target="_blank" rel="noopener">PR vers main #${rel.to_main.number}</a>`
       : rel.merged_main ? `<a href="${esc(rel.merged_main.url)}" target="_blank" rel="noopener">#${rel.merged_main.number}</a>` : "pas de PR vers main";
-    return `<div class="sp-row" style="flex-wrap:wrap"><span>Lot <code>${esc(rel.branch)}</code> · échéance ${esc(frDay(rel.date))}</span>
+    return `<div class="sp-row" style="flex-wrap:wrap"><span>Lot <code>${esc(rel.branch)}</code> ${lotClosedChip(rel)}· échéance ${esc(frDay(rel.date))}</span>
       <b>${pl(merged, "PR")} fusionnée${merged > 1 ? "s" : ""} · ${pl(open, "ouverte")} · ${main}
         <span class="chip ${chip[cls] || ""}">${esc(txt)}</span><a href="#releases/${esc(rel.version)}">ouvrir le lot →</a></b></div>`;
   }).join("") || `<div class="sp-row"><span>Lot auto</span><b>aucun lot ouvert</b></div>`;

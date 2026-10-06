@@ -153,8 +153,17 @@ with quota unused, and the Director validates the whole batch once.
    (which names the objective's scope to the builder). No grill gate (no
    product decision enters it). Issue labelled `auto`, PR onto `auto/<date>`,
    no milestone. Every other rule of this file holds.
+   **3b. Lots of at most `AUTO_LOT_MAX_PRS` PRs (proposal 2026-10-06-d14).**
+   A lot is closed when `AUTO_LOT_MAX_PRS` PRs (`guildery.conf`, 40) are
+   merged on it (the tick, before its next `auto` mail) or when the Director
+   closes it (« Clore ce lot et en ouvrir un nouveau », its Livraison tab):
+   `runtime/auto-lots/auto-<lot>.closed`, by `seuil` or `director`, and a
+   `from: auto` mail to the governor. The next auto chantier goes to the next
+   lot of the week, `auto/<date>-2`, then `-3`…, cut from `main` the same way;
+   the `auto` mail names it. No new chantier starts on a closed lot; the PRs
+   already in flight there are finished and merged there as in 4.
 4. **Merge into auto/<date>.** Only `bin/auto-merge <pr>`, a squash merge,
-   only when every rule holds: base `auto/<date>` (never `main`, never
+   only when every rule holds: base `auto/<date>[-<n>]` (never `main`, never
    `release/*`); every file of the diff under `AUTO_PATHS` or under the scope
    of the objective the PR serves (its line in `memory/log/routines.jsonl`, by
    PR then by issue; no line, an unknown objective or no scope: `AUTO_PATHS`
@@ -165,11 +174,11 @@ with quota unused, and the Director validates the whole batch once.
    the PR stays open and the digest names it. A test « fixed » by weakening
    it (assertion removed, skip) is a review `blocker`, except the listed
    deletions of 2b.
-5. **Into main.** At the date (or earlier, when the Director asks), the
-   governor rebases `auto/<date>` on `main` and opens one PR `auto/<date>` →
-   `main` listing every PR it holds and every test deleted or skipped. The
-   Director merges it or not: that is his validation of the batch. The
-   Guildery never merges into `main`.
+5. **Into main.** As soon as a closed lot (3b) has no PR open, or at the date
+   for the last lot of the week, the governor rebases the lot on `main` and
+   opens one PR `auto/<date>[-<n>]` → `main` listing every PR it holds and
+   every test deleted or skipped. The Director merges it or not: that is his
+   validation of the batch. The Guildery never merges into `main`.
 
 ## Mises à jour de dépendances (Director 2026-10-04, proposal 2026-10-04-d28)
 Dependabot's monthly frontend (npm) and backend (uv) lots, taken together and
