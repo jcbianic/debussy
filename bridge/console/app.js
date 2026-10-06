@@ -1968,6 +1968,9 @@ function reviewConv(v) {
 const PRIO_CLS = {critical: "bad", high: "warn", medium: "acc", low: ""};
 function scopeBody(rel) {
   const v = rel.version, P = rel.scope || {}, rows = P.issues || [], a = P.agreed, k = "scope-note-" + v;
+  // « Présente-moi ce cadrage »: off while the conversation waits on a reply (a message not yet handled, a turn running) and on an empty milestone.
+  const cid = curConv("scope-" + v), kp = "scope-present-" + v, ti = threadInfo(cid);
+  const replying = busy[kp] || busy["th-" + cid] || (ti && ti.running) || threadMsgs(cid).some(m => m.inbound && !m.handled);
   const nature = NATURES[P.nature] ? `${NATURES[P.nature][0].toLowerCase()} : ${NATURES[P.nature][1]}` : "";
   const dept = id => { const d = deptOf(id); return `<span class="chip">${d ? emblem(d.id) : ""}${esc(d ? d.name : id)}</span>`; };
   const table = rows.length ? `<table class="list">${rows.map(i => `<tr>
@@ -1997,7 +2000,8 @@ function scopeBody(rel) {
       <p class="small">Ce que la release contient et dans quel ordre, avant son grill : tu en discutes avec Product (priorités générales, issues à ajouter ou à sortir, ordre), qui demande leur avis à Tech, QA et Marketing dans la conversation et range le milestone. Tu peux t'adresser à chacun directement. Tu valides le périmètre quand il te convient ; rien n'est construit avant.</p>
       ${status}
       <div class="form"><textarea data-draft="${esc(k)}" placeholder="Note avec ta validation (facultatif) : « #1922 peut glisser à la suivante si ça coince »…"></textarea>
-        <div><button class="primary small" ${busy[k] || !rows.length ? "disabled" : ""} onclick="agreeScope('${esc(v)}','${fresh ? esc(C.at) : ""}')">${a ? "Valider à nouveau ce périmètre" : "Valider ce périmètre"}</button></div></div>
+        <div><button class="primary small" ${busy[k] || !rows.length ? "disabled" : ""} onclick="agreeScope('${esc(v)}','${fresh ? esc(C.at) : ""}')">${a ? "Valider à nouveau ce périmètre" : "Valider ce périmètre"}</button>
+        <button class="small" ${replying || !rows.length ? "disabled" : ""} onclick="presentScope('${esc(v)}')">Présente-moi ce cadrage</button></div></div>
     </section>
     <section class="panel grill-sec"><h2 class="sec">Issues du milestone <span class="chip">${rows.length}</span></h2>${table}</section>`;
   return `<div class="grillpage"><div>${head}</div><section class="panel convo grill-conv">${convPanel("scope-" + v, {chatId: "chat-scope-" + v, title: "Conversation du cadrage",
@@ -2007,6 +2011,14 @@ function scopeBody(rel) {
 function agreeScope(v, summaryAt) {
   const k = "scope-note-" + v;
   send(k, "/api/scope/agree", {version: v, note: drafts[k] || "", thread: curConv("scope-" + v), summary_at: summaryAt || ""}, () => delete drafts[k]);
+}
+const SCOPE_PRESENT = "Présente-moi ce cadrage : ce que la release porte et pourquoi, ce que tu as écarté et pourquoi, l'ordre et ses raisons, les risques, ce qui reste à éclaircir, et pour chaque issue si elle a un shape GRID: PASS.";
+// A fixed message to the cadrage's lead (Product), in its current conversation, sent as sendConv does.
+function presentScope(v) {
+  const subj = "scope-" + v, id = curConv(subj);
+  convCur[subj] = id;
+  if ((threadInfo(id) || {}).archived) post("/api/conversation", {thread: id, archived: false});
+  send("scope-present-" + v, "/api/message", {text: SCOPE_PRESENT, thread: id, to: agentOf(subj), attachments: []});
 }
 
 // ------------------------------------------------------------- mise au carré
