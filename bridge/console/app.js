@@ -1261,7 +1261,7 @@ function relFacts(rel, stackChip) {
   const same = (a, b) => !!a && !!b && (a.startsWith(b) || b.startsWith(a));
   const run = (rel.ci_runs || [])[0], L = (rel.ship_facts || {}).ledger || {}, led = ck("ledger");
   let ci;
-  if (!run) ci = ship("off", "make ci aucun", ["Aucun make ci de cette release", led && plain(led.label)].filter(Boolean).join("\n"));
+  if (!run) ci = ship("off", "make ci aucun", [`Aucun make ci de ce${isLot(rel) ? " lot" : "tte release"}`, led && plain(led.label)].filter(Boolean).join("\n"));
   else {   // the head, or the commit under it when the head only adds the ledger line (the run is on that one)
     const cur = same(run.sha, rel.head) || (L.only_ledger && same(run.sha, L.parent));
     const [l, cls] = cur ? LAB_STATUS[run.status] || [run.status, "warn"] : ["périmé", "warn"];
@@ -2020,13 +2020,13 @@ function askStraighten(v) {
 
 // ------------------------------------------------------------- livraison
 
-// Every make ci of the release, newest first (bin/console release_ci_runs: the queue's runs
-// and the ledgers read back from release/<x.y.z>), not only the one the ledger check reads:
+// Every make ci of the release or the auto lot, newest first (bin/console release_ci_runs: the
+// queue's runs and the ledgers read back from its branch), not only the one the ledger check reads:
 // an error or a relaunch shows here without opening the Répétitions tab. LAB_STATUS, labSecs: lab.js.
 function shipCiRuns(rel) {
-  const runs = rel.ci_runs || [];
-  if (!runs.length) return `<p class="small muted">Aucun <code>make ci</code> de cette release pour l'instant (<code>bin/verify release ${esc(rel.version)}</code>).</p>`;
-  return `<h3 class="small" style="margin:.8rem 0 .3rem">Runs <code>make ci</code> de la release <span class="muted">· ${runs.length} · détail dans <a href="#lab">les Répétitions</a></span></h3>
+  const runs = rel.ci_runs || [], what = isLot(rel) ? "du lot" : "de la release";
+  if (!runs.length) return `<p class="small muted">Aucun <code>make ci</code> ${what} pour l'instant (<code>${isLot(rel) ? `bin/verify auto ${esc(rel.branch.replace(/^auto\//, ""))}` : `bin/verify release ${esc(rel.version)}`}</code>).</p>`;
+  return `<h3 class="small" style="margin:.8rem 0 .3rem">Runs <code>make ci</code> ${what} <span class="muted">· ${runs.length} · détail dans <a href="#lab">les Répétitions</a></span></h3>
     <table class="list">${runs.map(x => { const [l, cls] = LAB_STATUS[x.status] || [x.status, ""];
       const why = (x.failed || []).length ? x.failed.map(c => `<span class="chip bad">${esc(c)}</span>`).join(" ") : x.reason ? `<span class="muted">${esc(x.reason)}</span>` : "";
       return `<tr><td class="small muted" style="white-space:nowrap" title="${esc(x.finished_at || "")}">${dayhm(x.finished_at)}</td>
@@ -2061,7 +2061,7 @@ function shipBody(rel) {
   const open = (Sh.checks || []).filter(c => c.level !== "ok").length;
   const cap = isLot(rel) ? `<div class="form" style="margin:.6rem 0"><div><b class="num" title="PR fusionnées sur ${esc(rel.branch)} / AUTO_LOT_MAX_PRS (guildery.conf) : à ce seuil le tick clôt le lot et les concerts auto suivants partent sur le lot suivant">${rel.prs.filter(p => p.state === "MERGED").length} / ${rel.max_prs} PR</b>
       ${rel.closed ? lotClosedChip(rel) : rel.merged_main ? "" : `<button class="small" ${busy["lot-close-" + v] ? "disabled" : ""} onclick="closeLot('${esc(v)}')">Clore ce lot et en ouvrir un nouveau</button>`}</div></div>` : "";
-  return `<section class="panel grill-sec"><h2 class="sec">Livraison</h2>${head}${cap}${checks}${isLot(rel) ? "" : shipCiRuns(rel)}
+  return `<section class="panel grill-sec"><h2 class="sec">Livraison</h2>${head}${cap}${checks}${shipCiRuns(rel)}
       ${stack && S.portal ? `<p class="small">Dernier essai sur la stack live (${esc(stack.status)} · ${esc(stack.deployed || "")}) : <a href="${esc(S.portal)}" target="_blank">tester →</a></p>` : ""}
       <div class="form" style="margin-top:.6rem"><div><button class="primary small" ${Sh.ready && tm && !busy[k] ? "" : "disabled"} onclick="mergeRelease('${esc(v)}')">${busy[k] ? "Merge…" : `Merger ${esc(rel.branch)} dans main`}</button>
         <span class="small muted">${Sh.ready ? "merge commit, ni squash ni rebase" : `${open} point${open > 1 ? "s" : ""} encore ouvert${open > 1 ? "s" : ""} ci-dessus`}</span></div></div>
