@@ -49,6 +49,53 @@ if [ "$purged" -gt 0 ]; then
   echo "$(date -Iseconds) compact purged $purged verify results/logs older than ${VERIFY_KEEP_DAYS:-30} days" >> "$LOGS/compact.log"
 fi
 
+# Remove the inklyne builders' worktrees ($INKLYNE_DIR/.claude/worktrees, ~1.5 GB
+# each with node_modules and .venv) whose PR is MERGED or CLOSED for more than
+# WORKTREE_KEEP_HOURS (no PR of that branch still open), and only when clean: no
+# tracked change, no unpushed commit (every commit on a remote ref, or HEAD the
+# PR's head or behind it: a merged PR's remote branch is often deleted, leaving
+# no upstream). Never a detached worktree, a branch without a PR, nor a live-*,
+# release-*, deps-*, demo-*, constat-* or straighten-* worktree (a release
+# branch has its PR). `git worktree remove` without --force: a refusal is logged
+# and skipped. The local branch stays (bin/build recreates the worktree from
+# it). One line per pass.
+reap_worktrees() {
+  local root="$INKLYNE_DIR/.claude/worktrees" prs p b rel oid st kb n=0 total=0
+  [ -d "$root" ] || return 0
+  local log="$LOGS/compact.log"
+  prs=$(gh pr list -R "$INKLYNE_REPO" --state all --limit 1000 --json headRefName,headRefOid,state,mergedAt,closedAt |
+    jq -r --argjson cut "$(( $(date +%s) - ${WORKTREE_KEEP_HOURS:-24} * 3600 ))" '
+      group_by(.headRefName)[] | select(all(.state != "OPEN"))
+      | map(.t = ((.mergedAt // .closedAt) | if . then fromdateiso8601 else null end)) | max_by(.t)
+      | select(.t != null and .t < $cut) | "\(.headRefName)\t\(.headRefOid)"') ||
+    { echo "$(date -Iseconds) compact worktrees skipped: cannot list the PRs of $INKLYNE_REPO" >> "$log"; return 0; }
+  local -A gone=()
+  while IFS=$'\t' read -r b oid; do [ -n "$b" ] && gone["$b"]=$oid; done <<< "$prs"
+  while IFS=$'\t' read -r p b; do
+    rel=${p#"$root"/}; oid=${gone[$b]:-}
+    [ -n "$oid" ] && [ -d "$p" ] || continue
+    [[ $rel =~ ^(live|release|deps|demo|constat|straighten)[-/] ]] && continue
+    st=$(git -C "$p" status --porcelain -uno 2>&1) && [ -z "$st" ] ||
+      { echo "$(date -Iseconds) compact worktree kept $rel: tracked changes" >> "$log"; continue; }
+    st=$(git -C "$p" rev-list --count HEAD --not --remotes 2>/dev/null) || st=?
+    [ "$st" = 0 ] || git -C "$p" merge-base --is-ancestor HEAD "$oid" 2>/dev/null ||
+      { echo "$(date -Iseconds) compact worktree kept $rel: unpushed commits ($st)" >> "$log"; continue; }
+    kb=$(du -sk "$p" 2>/dev/null | cut -f1) || kb=0
+    if st=$(git -C "$INKLYNE_DIR" worktree remove "$p" 2>&1); then
+      n=$((n + 1)); total=$((total + ${kb:-0}))
+    else
+      echo "$(date -Iseconds) compact worktree kept $rel: git refused: ${st//$'\n'/ }" >> "$log"
+    fi
+  done < <(git -C "$INKLYNE_DIR" worktree list --porcelain | awk -v root="$root/" '
+    /^worktree / { p = substr($0, 10); b = "" }
+    /^branch refs\/heads\// { b = substr($0, 19) }
+    /^$/ { if (b != "" && index(p, root) == 1) print p "\t" b; p = ""; b = "" }
+    END { if (b != "" && index(p, root) == 1) print p "\t" b }')
+  git -C "$INKLYNE_DIR" worktree prune 2>/dev/null || true
+  echo "$(date -Iseconds) compact removed $n inklyne worktrees (PR merged/closed > ${WORKTREE_KEEP_HOURS:-24} h), $(LC_ALL=C awk -v k="$total" 'BEGIN { printf "%.1f", k / 1048576 }') GB freed" >> "$log"
+}
+reap_worktrees || true
+
 # Paused (operating/PAUSE) or stopped by the weekly quota (runtime/quota.hardstop):
 # no session, no prompt; the purges above still ran. Exit 0: a skipped pass is
 # not a failed unit. The next timer, after the Director resumes, does the work.
