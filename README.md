@@ -20,6 +20,9 @@ weekly token budget. It lives beside the product, never inside it:
   inklyne/   ← the product: code + GitHub Issues backlog + .kb/.debussy/.planning
 ```
 
+The Guildery is an instance of **Debussy**, the engine (`operating/runtime.md`
+§ Instance); `inklyne/.debussy/` below is the product's strategy folder, not it.
+
 **Two hard constraints govern everything:** your weekly **token budget** and
 your **1–2h/day of review time**. Every design choice maximizes reviewed,
 aligned, shippable work under both.

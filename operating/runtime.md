@@ -848,7 +848,15 @@ product's checkout and GitHub repo; names kept for now), `PRODUCT_NAME` and
 d'Inklyne (une application d'écriture avec un coach IA) »), `RELEASE_NOTES_URL`
 (the page whose `data-version` marks a release live), `INSTANCE_NAME` and
 `INSTANCE_TAGLINE` (the console's brand and tab title, « Mauricio · powered by
-Guildery »; empty tagline: none). No file: the defaults in `guildery.conf`.
+Debussy »; empty tagline: none). No file: the defaults in `guildery.conf`.
+
+Vocabulary. **Debussy** is the engine: the « cœur » of guildery#1, formerly
+`guildery_core` there (no code of its own yet, so no identifier is renamed).
+**Guildery** is Inklyne's instance of it, **Mauricio** the second; an instance
+sets only `INSTANCE_NAME`, the tagline « powered by Debussy » is the default.
+`inklyne/.debussy/` is something else: the folder the former Debussy tool left
+in the product; it does not change, stays the L1 strategy source
+(`norms/L2-priorities.md`, `README.md`) and is not the engine.
 
 ## Secrets
 - `~/.config/guildery/secrets.env` (outside the repo, mode 600): `DISCORD_WEBHOOK_URL="https://discord.com/api/webhooks/…"` (fallback when the bot post fails)

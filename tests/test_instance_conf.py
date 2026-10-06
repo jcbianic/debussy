@@ -20,14 +20,14 @@ DEFAULTS = {
     "PRODUCT_PITCH": "une application d'écriture avec un coach IA",
     "RELEASE_NOTES_URL": "https://inklyne.app/release-notes",
     "INSTANCE_NAME": "Guildery",
-    "INSTANCE_TAGLINE": "",
+    "INSTANCE_TAGLINE": "powered by Debussy",
 }
 MAURICIO = """INKLYNE_REPO="acme/mauricio"
 INKLYNE_DIR="/srv/mauricio"
 PRODUCT_NAME="Mauricio"
 PRODUCT_PITCH=""
 INSTANCE_NAME="Mauricio"
-INSTANCE_TAGLINE="powered by Guildery"
+INSTANCE_TAGLINE="powered by Debussy"
 """
 
 
@@ -73,7 +73,7 @@ class InstanceConf(unittest.TestCase):
     def test_instance_conf_overrides_and_the_console_reads_it(self):
         (self.home / "instance.conf").write_text(MAURICIO)
         want = dict(DEFAULTS, INKLYNE_REPO="acme/mauricio", INKLYNE_DIR="/srv/mauricio", PRODUCT_NAME="Mauricio",
-                    PRODUCT_PITCH="", INSTANCE_NAME="Mauricio", INSTANCE_TAGLINE="powered by Guildery")
+                    PRODUCT_PITCH="", INSTANCE_NAME="Mauricio", INSTANCE_TAGLINE="powered by Debussy")
         self.assertEqual(self.sourced(), want)
         g = self.console()
         self.assertEqual({k: g["C"][k] for k in DEFAULTS}, want)
