@@ -1106,6 +1106,7 @@ def improvements(msgs: list[dict], sess: list[dict]) -> list[dict]:
                     "age_h": int((now - (parse_ts(since) or now)).total_seconds() // 3600),
                     **{k: p.get(k) for k in ("problem", "evidence", "change", "files", "expected_effect", "size", "risk")},
                     "reply": a, "report": report,
+                    **({"series": p["series"].strip()[:40]} if isinstance(p.get("series"), str) and p["series"].strip() else {}),
                     "run": run and {k: run.get(k) for k in ("id", "status", "started_at", "ended_at", "cost_usd")}})
     out.sort(key=lambda i: i["done_at"] or i["since"] or "", reverse=True)
     return out

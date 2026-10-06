@@ -34,7 +34,7 @@ function consoleVersion() {
 // files, case aside. It filters the columns, the landed folded, the closed and the shelf; a query
 // opens their <details>.
 const impQ = () => (drafts["imp-q"] || "").trim().toLowerCase();
-const impHit = (i, q) => !q || [i.id, i.title, i.idea, i.problem, i.change, ...(i.files || [])].join(" ").toLowerCase().includes(q);
+const impHit = (i, q) => !q || [i.id, i.title, i.series, i.idea, i.problem, i.change, ...(i.files || [])].join(" ").toLowerCase().includes(q);
 function renderBoard() {
   const b = S.improvements || [], q = impQ(), hit = i => impHit(i, q), closed = b.filter(i => i.stage === "closed").filter(hit);
   const shelf = impShelf(), empty = {dropped: "Aucune idée en attente de cadrage.", framed: "Rien à décider.", building: "Rien en cours.", landed: "Rien de livré ces 30 jours."};
@@ -61,7 +61,7 @@ function renderBoard() {
       const all = k === "landed" ? impLanded() : {recent: b.filter(i => i.stage === k), archived: []};
       const recent = all.recent.filter(hit), archived = all.archived.filter(hit), n = recent.length + archived.length;
       return `<div class="col ${n ? "" : "empty-col"}"><h3 title="${esc(sub)}"><span>${l}</span><span>${n || ""}</span></h3>
-        ${recent.map(impCard).join("") || (archived.length ? "" : `<div class="empty">${q ? "Aucune carte ne correspond." : empty[k]}</div>`)}${impArchive(archived, q)}</div>`; }).join("")}</section>
+        ${impGroup(recent).map(e => e.items ? impParent(e, k) : impCard(e)).join("") || (archived.length ? "" : `<div class="empty">${q ? "Aucune carte ne correspond." : empty[k]}</div>`)}${impArchive(archived, q)}</div>`; }).join("")}</section>
     ${shelf.length ? impShelfHtml(shelf.filter(hit)) : ""}
     ${closed.length ? `<details data-open="imp-closed" ${q || opened["imp-closed"] ? "open" : ""} style="margin-top:1rem"><summary class="muted">Fermées et expirées (${closed.length}, 30 derniers jours)</summary>
       ${closed.map(i => `<div class="sig"><span><a href="#" onclick="event.preventDefault();openImp('${esc(i.id)}')">${esc(i.id)}</a> ${esc(i.title)}</span><b class="small muted">${esc(i.why)}</b></div>`).join("")}</details>` : ""}`;
@@ -101,9 +101,9 @@ function impArchive(items, q) {
 const impSubj = id => "proposal-" + id;
 const impThread = id => ({id: impSubj(id), to: "ops", title: "Amélioration " + id});
 function openImp(id) { openThread(impThread(id)); }
-// The board's cards in its order (columns by stage, then as shown): the drawer of one steps to its neighbours.
-// The archived landed items aren't cards: their drawer has no ‹ ›.
-const impCards = () => IMP_STAGES.flatMap(([k]) => k === "landed" ? impLanded().recent : (S.improvements || []).filter(i => i.stage === k));
+// The board's cards in its order (columns by stage, then as shown, a series' sub-cards in a row): the drawer of
+// one steps to its neighbours. The archived landed items aren't cards: their drawer has no ‹ ›.
+const impCards = () => IMP_STAGES.flatMap(([k]) => impGroup(k === "landed" ? impLanded().recent : (S.improvements || []).filter(i => i.stage === k)).flatMap(e => e.items || [e]));
 // The deck of the drawer opened: the cards ‹ › steps through, in the order shown, each {t: its thread, col: its
 // column key}, and its columns ([key, label]). The board's, else the release holding the card (index.html
 // relDeck); null for any other drawer.
@@ -149,13 +149,56 @@ document.addEventListener("keydown", e => {
   if (impDeck(thread)) { e.preventDefault(); impStep(e.key === "ArrowLeft" ? -1 : 1); }
 });
 function impCard(i) {
-  const t = impThread(i.id), live = convsOf(t.id).some(c => c.running) || (i.run && i.run.status === "running");
+  const t = impThread(i.id), live = impLive(i);
   const idle = i.stage === "building" && !live;   // en cours, no session on it: « en attente », its why says what holds it (index.html WAIT_CHIP)
   return `<div class="card clickable ${i.who === "director" ? "mine" : ""} ${idle ? "waiting" : ""}" ${cardClick(t)}>
     <div class="small muted">${esc(i.id)} · ${esc(IMP_SRC[i.source] || i.source)}${i.size ? ` · taille ${esc(i.size)}` : ""} ${talk(t.id, "ops", t.title)}${answeredMark(t.id)}</div>
     <div class="t">${esc(i.title)}</div>
     <div class="meta">${i.kind === "ux" ? `<span class="chip vio">UI/UX</span>` : ""}${i.who ? whoChip(i.who) : ""}${live ? `<span class="chip acc"><span class="dot live"></span>au travail</span>` : ""}${idle ? WAIT_CHIP : ""}</div>
     <div class="why">${esc(i.why)} · ${esc(ago(i.done_at || i.framed_at || i.since))}</div></div>`;
+}
+const impLive = i => convsOf(impSubj(i.id)).some(c => c.running) || !!(i.run && i.run.status === "running");
+// Series (proposal 2026-10-06-d3): the cards sharing a framing `series` (bin/console improvements()), 2 or more
+// on the board (closed aside), group in each column under one parent card, at the rank of its most recent
+// card, its sub-cards in the series' order (their ids). Presentation only: ids, stages and drawers unchanged;
+// the landed archived, the closed and the studies stay flat.
+function impSeriesCount() {
+  const n = new Map();
+  (S.improvements || []).forEach(i => { if (i.series && i.stage !== "closed") n.set(i.series, (n.get(i.series) || 0) + 1); });
+  return n;
+}
+// A column's list in the order shown: a card, or a parent {series, items}.
+function impGroup(list, n = impSeriesCount()) {
+  const out = [], at = new Map();
+  list.forEach(i => {
+    if (!(n.get(i.series) >= 2)) return out.push(i);
+    if (!at.has(i.series)) { const e = {series: i.series, items: []}; at.set(i.series, e); out.push(e); }
+    at.get(i.series).items.push(i);
+  });
+  at.forEach(e => e.items.sort((x, y) => x.id.localeCompare(y.id, "en", {numeric: true})));
+  return out;
+}
+// Where the whole series stands, every column: « 1/6 livrée · 1 en cours · 4 cadrées ».
+function impSeriesLine(s) {
+  const all = (S.improvements || []).filter(i => i.series === s && i.stage !== "closed"), c = k => all.filter(i => i.stage === k).length;
+  const pl = (n, w) => n ? `${n} ${w}${n > 1 ? "s" : ""}` : "";
+  return [`${c("landed")}/${all.length} livrée${c("landed") > 1 ? "s" : ""}`, c("building") && `${c("building")} en cours`,
+    pl(c("framed"), "cadrée"), pl(c("dropped"), "déposée")].filter(Boolean).join(" · ");
+}
+// The parent: unfolded by default, folded in page memory (opened, per column); the Director's chip as soon as
+// one of its sub-cards waits on him. A sub-card is one line: short id, title less the series, who, ✓, live dot.
+function impParent(e, k) {
+  const key = `imp-series-${k}-${e.series}`, shut = !!opened[key];
+  const mine = e.items.some(i => i.who === "director"), live = e.items.some(impLive);
+  const short = s => s.toLowerCase().startsWith(e.series.toLowerCase()) ? s.slice(e.series.length).replace(/^[\s,:;·—–-]+/, "") || s : s;
+  return `<div class="card series ${mine ? "mine" : ""}">
+    <button class="sh" aria-expanded="${!shut}" data-k="${esc(key)}" onclick="opened[this.dataset.k]=!opened[this.dataset.k];render()">
+      <span class="t">${esc(e.series)}</span><span class="small muted">${e.items.length} ${shut ? "▸" : "▾"}</span></button>
+    <div class="why">${esc(impSeriesLine(e.series))}</div>
+    ${mine || live && shut ? `<div class="meta">${mine ? whoChip("director") : ""}${live && shut ? `<span class="chip acc"><span class="dot live"></span>au travail</span>` : ""}</div>` : ""}
+    ${shut ? "" : `<div class="srows">${e.items.map(i => { const t = impThread(i.id);
+      return `<div class="srow clickable" role="button" tabindex="0" title="${esc(i.title + " · " + i.why)}" ${cardClick(t)} onkeydown="if(event.key==='Enter')this.click()">
+        <span class="sid">${esc(i.id.replace(/^\d{4}-\d{2}-\d{2}-/, ""))}</span><span class="stt">${esc(short(i.title))}</span>${impLive(i) ? `<span class="dot live" title="au travail"></span>` : ""}${i.who ? whoChip(i.who) : ""}${answeredMark(t.id)}</div>`; }).join("")}</div>`}</div>`;
 }
 // The card's drawer: the idea, its framing, his answer, its sessions.
 function impDetail(i) {

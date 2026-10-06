@@ -74,7 +74,8 @@ request to frame it.
    "files": ["bridge/console/index.html"],
    "expected_effect": "<which number should move, and roughly how much>",
    "size": "S|M|L",
-   "risk": "<what could go wrong, and how we'd notice>"
+   "risk": "<what could go wrong, and how we'd notice>",
+   "series": "<optional, ≤ 40 chars, e.g. Sûreté>"
  }]}
 ```
    `kind: "ux"` = a change to the console (`bridge/console/*`, `bin/console`),
@@ -83,6 +84,9 @@ request to frame it.
    *livrée*). A study names its report `departments/<dept>/<name>.md` in
    `files`: that is what shelves it under « Études et audits » once *livrée*.
    A big idea: frame its first small slice and say what is left.
+   `series` (optional): a series is one plan framed as several cards, each
+   carrying the same `series` text; the series' order is the order of their
+   ids. The board groups a series' cards under one parent card per column.
    An idea with no evidence yet: say so in `evidence` ("none yet: the Director's
    observation"). Never invent evidence.
 4. Reply in the thread, **in French, ≤ 3 lines**: the gist of the framing (what
