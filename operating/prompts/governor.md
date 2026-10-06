@@ -393,7 +393,11 @@ model, never a resume of the builder: write the asker's words verbatim into
   Marketing's, verbatim: no brief, no promo.
 
 Screenshots alone are a fresh `bin/guildery spawn demo-<pr> --model default
---cwd <worktree>` with the brief, without `video.md`.
+--cwd <worktree>` with the brief, without `video.md`. A brief that needs its
+own pair says what `video.md` says of one (*avant-après*: backend and frontend
+started as `bin/stack` does, bound to 127.0.0.1, never `make qa`) and that the
+session stops every process it started before it ends (security, 2026-10-06:
+a demo's `make qa` stayed up, its MCP on 0.0.0.0:8003).
 
 Name every demo after what it shows, so the console files it under its ticket
 and release (the ticket card and its drawer show it; that is where the Director
