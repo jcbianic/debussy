@@ -155,11 +155,18 @@ class Locked:
 
 
 def kick_worker() -> None:
-    """Start a worker unless one is alive. Races are harmless: the flock lets one win."""
+    """Start a worker unless one is alive. Races are harmless: the flock lets one win.
+    The worker runs in a systemd scope of its own (guildery-verify-worker-<kicker pid>; systemd-run
+    --scope execs it in place: same pid, output and flock): the session that asked for the run
+    may end long before its make ci, and bin/lib/reap.py, at that session's end, spares what
+    runs in a unit of its own. systemd-run failing starts nothing: bin/tick starts a worker
+    within the minute."""
     if VQ.worker_pid(RUNTIME):
         return
     with open(LOGS / "verify.log", "a") as out:
-        subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "worker"], stdin=subprocess.DEVNULL,
+        subprocess.Popen(["systemd-run", "--user", "--scope", "--quiet", "--collect",
+                          f"--unit=guildery-verify-worker-{os.getpid()}",
+                          sys.executable, str(Path(__file__).resolve()), "worker"], stdin=subprocess.DEVNULL,
                          stdout=out, stderr=out, start_new_session=True)
 
 

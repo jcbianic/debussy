@@ -196,8 +196,11 @@ runner's, except the runner, its ancestors and its descendants (the watcher,
 name or port; another session's processes carry their own id. What must outlive
 its session runs in a unit of its own and is spared: `bin/stack up` and the
 `refresh` job re-execute in a `guildery-stack-*` scope, `bin/serve-demo` in a
-`guildery-serve-demo-*` scope (`systemd-run --user --scope`, same pid, output
-and exit code).
+`guildery-serve-demo-*` scope, and the verify worker a session's `bin/verify
+pr|release|deps` kicks starts in a `guildery-verify-worker-*` scope
+(`systemd-run --user --scope`, same pid, output, exit code and flock). What
+`_finish` starts (`tick --followup` and its `nohup` observe and verify worker,
+`auto_review`) carries the ended session's id but comes after its reap.
 
 ## Weekly pacing
 Director rule (2026-09-24): the weekly quota resets at the account's own reset
