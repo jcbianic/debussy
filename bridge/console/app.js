@@ -1173,8 +1173,8 @@ function renderReleases(arg) {
   return subNav("releases") + `<div class="relbar">${tools}${relRail("rel", rail)}</div>` + notes + `<div class="rellist">${list}</div>`;
 }
 // The card's state line (proposal 2026-10-06-d18), right of its progress, in this order: its stack; its last
-// `make ci` (rel.ci_runs) and its release notes (the notes check of rel.ship, none for a lot), coloured only
-// when not green, a click opens Livraison; what its recorded sessions cost (rel.facts, the archive's count);
+// `make ci` (rel.ci_runs) and its release notes (the notes check of rel.ship, none for a lot), a success in
+// green (2026-10-06-u1), only the absence (no make ci) neutral, a click opens Livraison; what its recorded sessions cost (rel.facts, the archive's count);
 // how long it has been open (rel.opened_at; a lot dated on its coming reset shows no age).
 function relFacts(rel, stackChip) {
   const v = rel.version, Sh = rel.ship || {}, ck = id => (Sh.checks || []).find(c => c.id === id);
@@ -1187,11 +1187,11 @@ function relFacts(rel, stackChip) {
   else {   // the head, or the commit under it when the head only adds the ledger line (the run is on that one)
     const cur = same(run.sha, rel.head) || (L.only_ledger && same(run.sha, L.parent));
     const [l, cls] = cur ? LAB_STATUS[run.status] || [run.status, "warn"] : ["périmé", "warn"];
-    ci = ship(cls === "ok" ? "" : cls, `make ci ${esc(l)}`, [`${dayhm(run.finished_at)} · ${String(run.sha || "").slice(0, 8)}${cur ? "" : ` (tête ${String(rel.head || "").slice(0, 8)})`}`,
+    ci = ship(cls, `make ci ${esc(l)}`, [`${dayhm(run.finished_at)} · ${String(run.sha || "").slice(0, 8)}${cur ? "" : ` (tête ${String(rel.head || "").slice(0, 8)})`}`,
       (run.failed || []).length ? `en échec : ${run.failed.join(", ")}` : "", led && plain(led.label)].filter(Boolean).join("\n"));
   }
   const N = ck("notes"), left = (Sh.notes_left || []).length;
-  const notes = isLot(rel) || !N ? "" : ship(N.level === "ok" ? "" : N.level === "bad" ? "bad" : "warn",
+  const notes = isLot(rel) || !N ? "" : ship(N.level === "ok" ? "ok" : N.level === "bad" ? "bad" : "warn",
     N.level === "ok" ? "notes à jour" : N.level === "bad" ? "notes absentes" : left ? `notes : ${left} changement${left > 1 ? "s" : ""} après` : "notes illisibles",
     plain(N.label));
   const F = rel.facts || {};

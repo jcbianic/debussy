@@ -12,7 +12,7 @@ const LAB_CHECK = {WAITING: ["en attente", ""], RUNNING: ["en cours", "run"], SU
   WARN: ["avertissement", "warn"], SKIP: ["sauté", ""]};
 const LAB_STATUS = {green: ["vert", "ok"], red: ["rouge", "bad"], error: ["erreur", "bad"], stale: ["périmé", "warn"], refused: ["refusé", "warn"]};
 const LAB_MODE = {fast: ["ci-fast", "", "make ci-fast par la file : la porte d'une PR"],
-  full: ["make ci", "acc", "make ci complet, lancé par toi : relevé dans le registre de la CI (logs/ci/runs/<sha>.full)"],
+  full: ["make ci", "", "make ci complet, lancé par toi : relevé dans le registre de la CI (logs/ci/runs/<sha>.full)"],
   targeted: ["ciblé", "vio", "test ciblé lancé par un agent (bin/testrun), hors file"]};
 let labFilter = "all";
 
