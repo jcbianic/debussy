@@ -11,7 +11,7 @@ a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline;tex
 code{font:12px/1.4 var(--mono);font-variant-ligatures:none;background:var(--chip);padding:1px 6px;border-radius:8px}
 .copy{all:unset;cursor:copy;border-radius:8px}.copy:hover{background:none}.copy:hover code{background:var(--line2)}.copy:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ico{width:14px;height:14px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px}
-.ico.f{fill:currentColor;stroke:none}
+.ico.f{fill:currentColor;stroke:none}.ico.fill{fill:currentColor}
 .muted{color:var(--muted)}.small{font-size:12px}.right{text-align:right}.spacer{flex:1}
 .num{color:var(--ink2);font-family:var(--serif);font-weight:600;font-variant-numeric:lining-nums tabular-nums}
 .show-m{display:none}
@@ -233,10 +233,12 @@ h2.sec{font:600 17px/1.25 var(--serif);margin:0 0 12px;display:flex;align-items:
 .ibox li a{display:flex;align-items:baseline;gap:8px;padding:6px 14px;color:var(--ink);font-size:13.5px;min-width:0}
 .ibox li a:hover{text-decoration:none;background:var(--sunken)}
 .ibox li a .ib-l{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}.ibox li a .muted{flex:none;white-space:nowrap}
-/* Pinned cards (proposal 2026-10-06-d36): the Boîte's head group, out of its priorities; the 📌 on a card; its drawer's button */
+/* Pinned cards (proposal 2026-10-06-d36): the Boîte's head group, out of its priorities; the full pin on a card; its drawer's
+   button, its pin full when pinned and emptied on hover to announce the unpin (as Inklyne's pin-off) */
 .ibox.pins{border-left-color:var(--ink2)}.ibox.pins li a .muted{flex:0 1 auto;white-space:normal;text-align:right}
-.pinmark{flex:0 0 auto;display:inline-block;font-size:.85em;line-height:1;margin-right:4px}
+.pinmark{flex:0 0 auto;display:inline-flex;vertical-align:-2px;margin-right:4px}
 .drawer .dh .pinbtn{flex:none;white-space:nowrap}
+.pinbtn.sel:hover .ico.fill{fill:none}
 @media (max-width:600px){.drawer .dh .pinbtn .pl{display:none}}
 .progress{flex:0 0 220px;height:6px;background:var(--line);border-radius:var(--pill);overflow:hidden;display:flex}
 .progress i{display:block;height:100%}

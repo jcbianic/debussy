@@ -269,6 +269,8 @@ const ICON = {
   departments: '<circle cx="8" cy="4.6" r="1.6"/><path d="M4.8 13a3.2 3.2 0 0 1 6.4 0"/><circle cx="2.8" cy="7" r="1.2"/><circle cx="13.2" cy="7" r="1.2"/><path d="M1 12.8a2.3 2.3 0 0 1 2-2.4M15 12.8a2.3 2.3 0 0 0-2-2.4"/>',
   settings: '<path d="M2.5 4.5h1.3M7.2 4.5h6.3M2.5 11.5h6.3M12.2 11.5h1.3"/><circle cx="5.5" cy="4.5" r="1.7"/><circle cx="10.5" cy="11.5" r="1.7"/>',
   idea: '<path d="M6 13.5h4M6.8 15.2h2.4M8 1.5a4.5 4.5 0 0 0-2.7 8.1c.5.4.7.9.7 1.5v.4h4v-.4c0-.6.2-1.1.7-1.5A4.5 4.5 0 0 0 8 1.5z"/>',
+  // lucide's pin at 2/3 (viewBox 24 → 16): ico("pin", "fill") full for a pinned card, bare outline for the button off.
+  pin: '<path d="M8 11.3v3.4"/><path d="M6 7.17a1.33 1.33 0 0 1-.74 1.19l-1.19.6a1.33 1.33 0 0 0-.74 1.19v.52a.67.67 0 0 0 .67.67h8a.67.67 0 0 0 .67-.67v-.52a1.33 1.33 0 0 0-.74-1.19l-1.19-.6A1.33 1.33 0 0 1 10 7.17V4.67a.67.67 0 0 1 .67-.67 1.33 1.33 0 0 0 0-2.67H5.33a1.33 1.33 0 0 0 0 2.67.67.67 0 0 1 .67.67z"/>',
 };
 const ico = (n, cls = "") => `<svg class="ico ${cls}" viewBox="0 0 16 16" aria-hidden="true">${ICON[n]}</svg>`;
 const heat = pct => pct >= 90 ? "red" : pct >= 70 ? "hot" : "";
@@ -787,10 +789,10 @@ function inboxGroups() {
 }
 // Pinned cards (proposal 2026-10-06-d36): the drawer keys he follows (S.pins, bin/console runtime/console-pins.json,
 // every device's): proposal-<id>, pr-<n>, issue-<n> or a Travaux conversation's id. At the head of the Boîte, one line
-// each whose card still exists, without priority nor weight in the badge (n 0); a 📌 on its card (pinMark). Pinned and
+// each whose card still exists, without priority nor weight in the badge (n 0); a full pin on its card (pinMark). Pinned and
 // unpinned from its drawer only (pinBtn); a card gone (archived, closed, its release archived) hides its pin, never drops it.
 const pinned = k => (S.pins || []).includes(k);
-const pinMark = k => pinned(k) ? `<span class="pinmark" title="épinglée : en tête de la Boîte" aria-label="épinglée">📌</span>` : "";
+const pinMark = k => pinned(k) ? `<span class="pinmark" title="épinglée : en tête de la Boîte" aria-label="épinglée">${ico("pin", "fill")}</span>` : "";
 const lastOf = (...isos) => isos.filter(x => t(x)).sort((a, b) => t(b) - t(a))[0] || "";
 const relStageLabel = (rel, k) => PR_SUB[k] || (relStages(rel).find(x => x[0] === k) || [, k])[1];
 // A pin's card as its Boîte line shows it: {label, stage, last, hash, open}; null when the card is gone.
@@ -822,7 +824,7 @@ function pinCard(k) {
 function pinGroup() {
   const lines = (S.pins || []).map(pinCard).filter(Boolean).map(c => ({prio: 0, n: 0, label: c.label, hash: c.hash, open: c.open,
     note: [c.stage, c.last && ago(c.last)].filter(Boolean).join(" · ")}));
-  return lines.length ? {key: "pins", pins: true, title: "Épinglées", icon: `<span class="pinmark" aria-hidden="true">📌</span>`, lines, best: 0, n: 0} : null;
+  return lines.length ? {key: "pins", pins: true, title: "Épinglées", icon: ico("pin", "fill"), lines, best: 0, n: 0} : null;
 }
 // The drawer's pin key: its card's subject, or in a department's drawer the Travaux conversation shown (curConv's,
 // without creating one); "" when the drawer holds no card (a key already pinned keeps its button, to unpin it).
@@ -836,7 +838,7 @@ function pinKey(th) {
 function pinBtn(th) {
   const k = pinKey(th), on = !!k && pinned(k);
   return k ? `<button class="small pinbtn ${on ? "sel" : ""}" aria-pressed="${on}" ${busy.pin ? "disabled" : ""} data-k="${esc(k)}" onclick="togglePin(this.dataset.k)"
-    aria-label="${on ? "Désépingler" : "Épingler"}" title="${on ? "ne plus la suivre en tête de la Boîte" : "la suivre en tête de la Boîte et la marquer sur ses tableaux"}">📌<span class="pl"> ${on ? "Désépingler" : "Épingler"}</span></button>` : "";
+    aria-label="${on ? "Désépingler" : "Épingler"}" title="${on ? "ne plus la suivre en tête de la Boîte" : "la suivre en tête de la Boîte et la marquer sur ses tableaux"}">${ico("pin", on ? "fill" : "")}<span class="pl"> ${on ? "Désépingler" : "Épingler"}</span></button>` : "";
 }
 function togglePin(k) { send("pin", "/api/pin", {key: k, on: !pinned(k)}, j => { if (j.pins) S.pins = j.pins; }); }
 const prioChip = (p, n) => `<span class="chip prio ${INBOX_PRIO[p][0]}" title="P${p} : ${INBOX_PRIO[p][1]}">P${p}${n ? ` · ${n}` : ""}</span>`;
