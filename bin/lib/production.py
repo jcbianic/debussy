@@ -9,10 +9,12 @@ Paris day and per Paris hour, leaving out the half-hours in pause, in a quota
 hard stop or in an hour with a tick.hold), its concurrency, the build sessions
 over 3 h, the needs-fixes rounds per PR, the quota curve (week_pct per day, 24 h
 rate, projected loss at the reset), the holds, the pauses and, apart, the
-quota's hard stops, the tick's errors, and the immobile cards (stalls():
+quota's hard stops, the tick's errors, the immobile cards (stalls():
 how long each item the governor's drive verdicts leave waits on the same
 waiting_on, from bin/observe's drive.verdict events; the improve-* cards not
-landed after 12 h or with a failed/lost run).
+landed after 12 h or with a failed/lost run), and the machine (host(): the
+hourly host.sample events by number of chantiers running, the saturated hours
+and the idle ones).
 
   python3 bin/lib/production.py stats [YYYY-MM-DD] [days]   (default today, 7)
 """
@@ -37,6 +39,9 @@ STALL_LONG = timedelta(hours=24)
 IMPROVE_STALE = timedelta(hours=12)
 STALL_KINDS = ("drive.verdict", "pr.opened", "pr.pushed", "pr.reviewed", "pr.merged", "pr.closed",
                "session.start", "session.end", "land.ok")
+HOST_TIERS = (("0", 0, 0), ("1-2", 1, 2), ("3-4", 3, 4), ("5+", 5, None))   # chantiers running at a host.sample
+HOST_WAIT_MAX = 30   # cpu_wait_pct over it: a saturated hour (the CPUs wait on the disk or the swap)
+HOST_TOP = 15
 
 
 def ts(s) -> datetime | None:
@@ -129,6 +134,16 @@ def usage_now() -> dict | None:
     return {k: u.get(k) for k in ("week_used", "allowance", "elapsed_h", "hours_left", "resets_at",
                                   "rate_pct_h", "rate_span_h", "lost_at_reset", "five_hour_used")} \
         | {"as_of": datetime.now(PARIS).isoformat(timespec="minutes")}
+
+
+def conf_load_max() -> float:
+    """DRIVE_LOAD_PER_CORE_MAX of guildery.conf (the drive's own load ceiling), default 3."""
+    try:
+        out = subprocess.run(["bash", "-c", f'. "{HOME}/guildery.conf"; printf %s "$DRIVE_LOAD_PER_CORE_MAX"'],
+                             capture_output=True, text=True, timeout=10).stdout
+        return float(out)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return 3.0
 
 
 def item_keys(item) -> list[str]:
@@ -236,6 +251,48 @@ def stalls(evs: list[dict], start: datetime, stop: datetime) -> dict:
         "guildery_hours": round(sum(b["hours"] for w, b in by_w.items() if w != "director"), 1),
         "longest": longest,
         "improve_cards": {"stale_after_h": hours(IMPROVE_STALE), "n": len(cards), "cards": cards[:STALL_TOP]},
+    }
+
+
+def host(samples: list[dict], stopped: list[tuple], hold_hours: set, load_max: float) -> dict:
+    """The machine, from the window's host.sample events (bin/observe, hourly, `workers`
+    the chantiers running): per tier of chantiers, the median and p90 of cpu_wait_pct,
+    load per core and swap_pct; the saturated hours (cpu_wait_pct > HOST_WAIT_MAX or load
+    per core > load_max) by tier; the idle hours (no chantier, outside a pause, a quota
+    hard stop or an hour with a tick.hold). A measure absent from a sample is left out."""
+    num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)   # noqa: E731
+    keys = ("cpu_wait_pct", "load_per_core", "swap_pct")
+    tiers = {name: {"n": 0, **{k: [] for k in keys}} for name, _, _ in HOST_TIERS}
+    sat, sat_by, idle_by = [], Counter(), Counter()
+    for e in samples:
+        w = e.get("workers") if num(e.get("workers")) else None
+        tier = next((name for name, lo, hi in HOST_TIERS if w is not None and w >= lo and (hi is None or w <= hi)), None)
+        m = {}
+        if num(e.get("cpu_wait_pct")):
+            m["cpu_wait_pct"] = e["cpu_wait_pct"]
+        if num(e.get("load")) and num(e.get("cores")) and e["cores"] > 0:
+            m["load_per_core"] = round(e["load"] / e["cores"], 2)
+        if num(e.get("swap_pct")):
+            m["swap_pct"] = e["swap_pct"]
+        if tier:
+            tiers[tier]["n"] += 1
+            for k, v in m.items():
+                tiers[tier][k].append(v)
+        loc = e["_t"].astimezone(PARIS)
+        if m.get("cpu_wait_pct", 0) > HOST_WAIT_MAX or m.get("load_per_core", 0) > load_max:
+            sat_by[tier or "?"] += 1
+            sat.append({"at": loc.isoformat(timespec="minutes"), "workers": w, **m})
+        if w == 0 and loc.replace(minute=0, second=0, microsecond=0) not in hold_hours \
+                and not any(a <= e["_t"] < b for a, b in stopped):
+            idle_by[loc.date().isoformat()] += 1
+    q = lambda xs: {"median": quantile(xs, .5), "p90": quantile(xs, .9)} if xs else None   # noqa: E731
+    return {
+        "samples": len(samples),
+        "by_workers": {name: {"n": t["n"], **{k: q(t[k]) for k in keys}} for name, t in tiers.items() if t["n"]},
+        "saturated": {"cpu_wait_pct_over": HOST_WAIT_MAX, "load_per_core_over": load_max,
+                      "hours": len(sat), "by_workers": dict(sat_by),
+                      "worst": sorted(sat, key=lambda s: -s.get("cpu_wait_pct", 0))[:HOST_TOP]},
+        "idle": {"hours": sum(idle_by.values()), "by_day": dict(sorted(idle_by.items()))},
     }
 
 
@@ -377,6 +434,7 @@ def stats(day: str | None = None, days: int = 7) -> dict:
         "hardstops": {"n": sum(1 for e in evs if e["kind"] == "quota.hardstop.on"), "hours": span_hours(hardstops, start, stop)},
         "tick_errors": {"n": sum(errs.values()), "by_detail": dict(errs.most_common(8))},
         "stalls": stalls(hist, start, stop),
+        "host": host([e for e in evs if e["kind"] == "host.sample"], stopped, hold_hours, conf_load_max()),
     }
 
 

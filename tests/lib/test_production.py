@@ -85,5 +85,35 @@ class Stalls(unittest.TestCase):
                          {"stuck": ("done", 20.0, 0), "failed": ("failed", 20.0, 1)})
 
 
+def sample(h, workers, wait, load, swap=0.0):
+    return {"_t": at(h), "kind": "host.sample", "workers": workers, "cpu_wait_pct": wait,
+            "load": load, "cores": 4, "swap_pct": swap}
+
+
+class Host(unittest.TestCase):
+    def test_tiers_saturated_and_idle_hours(self):
+        s = production.host([
+            sample(0, 0, 2.0, 0.4), sample(1, 0, 4.0, 0.8, 50.0),
+            sample(2, 0, 3.0, 0.5),                                  # in a pause: not idle
+            sample(3, 0, 1.0, 0.2),                                  # in an hour with a tick.hold: not idle
+            sample(4, 5, 80.0, 14.0, 90.0),                          # cpu wait over 30: saturated
+            sample(5, 6, 20.0, 13.0),                                # load 3.25 per core over 3: saturated
+            sample(6, 5, 25.0, 8.0),                                 # neither
+            {"_t": at(7), "kind": "host.sample", "workers": 2, "load": 1.0},   # no cores, no wait: measures left out
+        ], [(at(1.5), at(2.5))], {at(3)}, 3.0)
+        self.assertEqual(s["samples"], 8)
+        self.assertEqual(s["by_workers"]["0"], {"n": 4, "cpu_wait_pct": {"median": 3.0, "p90": 4.0},
+                                                "load_per_core": {"median": 0.12, "p90": 0.2},
+                                                "swap_pct": {"median": 0.0, "p90": 50.0}})
+        self.assertEqual(s["by_workers"]["5+"]["n"], 3)
+        self.assertEqual(s["by_workers"]["5+"]["cpu_wait_pct"], {"median": 25.0, "p90": 80.0})
+        self.assertEqual(s["by_workers"]["1-2"], {"n": 1, "cpu_wait_pct": None, "load_per_core": None, "swap_pct": None})
+        self.assertNotIn("3-4", s["by_workers"])
+        self.assertEqual((s["saturated"]["hours"], s["saturated"]["by_workers"]), (2, {"5+": 2}))
+        self.assertEqual([x["at"][11:16] for x in s["saturated"]["worst"]], ["12:00", "13:00"])
+        self.assertEqual(s["idle"], {"hours": 2, "by_day": {"2026-10-01": 2}})
+
+
+
 if __name__ == "__main__":
     unittest.main()

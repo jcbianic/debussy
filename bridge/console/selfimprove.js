@@ -377,6 +377,17 @@ function productionRun() {
   send("prodrun", "/api/production/run", {note: drafts.prodrun || ""}, j => {
     prodRun = j.paused ? "non lancée : la Guildery est à l'arrêt, reprends-la d'abord" : j.running ? "déjà en cours" : "lancée"; if (j.started) delete drafts.prodrun; });
 }
+// « Passage automatique »: the nightly timer's pass (00:30, after the nightly review and the Thursday
+// retro) every N days, 0 = off (operating/production.json, read by bin/compact at its next pass).
+const PROD_EVERY = [[1, "chaque jour"], [2, "tous les 2 jours"], [3, "tous les 3 jours"], [7, "une fois par semaine"], [0, "coupé"]];
+function productionCadence(n) {
+  send("prodcad", "/api/production/cadence", {every_days: Number(n)}, j => { S.production = j.production; });
+}
+function productionWhen() {
+  const p = S.production || {every_days: 1}, n = p.every_days;
+  const auto = !n ? "passage automatique coupé" : `passage automatique ${n === 1 ? "chaque nuit" : n === 7 ? "une nuit par semaine" : `une nuit sur ${n}`} à 0 h 30, après la revue du soir : la journée finie est entière et le rapport est là le matin`;
+  return `${auto} · ${p.last_report ? `dernier rapport : ${esc(dayhm(p.last_report))}` : "aucun rapport encore"}`;
+}
 // Analytics (sub-tab key `usage`, kept for the log's continuity): a period, a
 // curve of the minutes viewed, and one tab picked in the table filters the rest.
 const UX_PERIODS = [[1, "Aujourd'hui"], [7, "7 j"], [30, "30 j"]];
@@ -474,9 +485,12 @@ function renderUsage() {
       <div class="form"><textarea data-draft="uxreq" placeholder="Facultatif : « regarde surtout le tiroir des PR sur mobile »"></textarea>
         <div><button class="primary" ${busy.uxreq ? "disabled" : ""} onclick="uxRequest()">Demander</button></div></div></section>
     <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Analyser la production</h2>
-      <p class="small muted" style="margin-top:0">L'analyste de production lit les 7 derniers jours (débit, occupation des chantiers, rythme du quota) et dépose 0 à 2 leviers cadrés sur le Tableau. ~3 $ par analyse ; un passage automatique le samedi à 10 h.</p>
+      <p class="small muted" style="margin-top:0">L'analyste de production lit les 7 derniers jours (débit, occupation des chantiers, rythme du quota, charge de la machine) et dépose 0 à 2 leviers cadrés sur le Tableau. ~3 $ par analyse ; ${productionWhen()}.</p>
       <div class="form"><textarea data-draft="prodrun" placeholder="Facultatif : « pourquoi rien ne tourne le mardi ? »"></textarea>
-        <div><button class="primary" ${busy.prodrun ? "disabled" : ""} onclick="productionRun()">Analyser maintenant</button>${prodRun ? ` <span class="small muted">Analyse ${esc(prodRun)}.</span>` : ""}</div></div></section>
+        <div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center"><button class="primary" ${busy.prodrun ? "disabled" : ""} onclick="productionRun()">Analyser maintenant</button>
+          <label class="small">Passage automatique : <select aria-label="Passage automatique" ${busy.prodcad ? "disabled" : ""} onchange="productionCadence(this.value)">${PROD_EVERY.map(([v, l]) =>
+            `<option value="${v}" ${(S.production || {every_days: 1}).every_days === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
+          ${prodRun ? `<span class="small muted">Analyse ${esc(prodRun)}.</span>` : ""}</div></div></section>
     <section class="panel" style="padding:1rem"><h2 class="sec">Clics les plus fréquents</h2>${s ? `<div style="max-height:480px;overflow:auto">${rows(s.clicks, ["tab", "area", "label"])}</div>` : "chargement…"}</section>
   </div><div>
     <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Onglets</h2>

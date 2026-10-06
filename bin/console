@@ -143,6 +143,8 @@ REMOTE_ON = HOME / "operating/REMOTE_ON"   # remote access open (Discord `REMOTE
 DEVICES_FILE = HOME / "operating/remote-devices.json"   # {ip: name}: the remote devices authorised from the console (0600)
 BUDGET = HOME / "operating/budget.json"   # read by guildery.conf: the same numbers for every script
 WORKERS = HOME / "operating/workers.json"   # read by guildery.conf: the chantiers' cap, the builders' profile and budget
+PRODUCTION = HOME / "operating/production.json"   # {"every_days": N}: the production analyst's cadence (bin/compact, git-ignored)
+PRODUCTION_EVERY = (0, 1, 2, 3, 7)   # days between two timer passes, 0 = off; absent or invalid = 1 (bin/compact, same rule)
 SKIN = HOME / "operating/skin.json"   # {"skin": id}: the console's skin chosen in Réglages › Apparence (git-ignored)
 # The instance's logo and emblems (proposal 2026-10-06-d19): <slot>.png each, set in Réglages › Apparence;
 # a slot without one serves the engine's, bridge/console/<slot>.png (git-ignored, like skin.json).
@@ -915,6 +917,18 @@ def workers_cfg(live: dict | None = None) -> dict:
             "build": {"model": live["BUILD_MODEL"], "effort": live["BUILD_EFFORT"],
                       "alert_usd": num(live["BUILD_ALERT_USD"]), "hard_usd": num(live["BUILD_HARD_USD"])},
             "by": w.get("by"), "at": w.get("at")}
+
+
+def production_view() -> dict:
+    """Analytics › Analyser la production: the cadence in force (bin/compact's
+    rule) and when the last report was written (None: never)."""
+    try:
+        n = json.loads(read(PRODUCTION) or "{}").get("every_days")
+    except (ValueError, AttributeError):
+        n = None
+    every = n if type(n) is int and n in PRODUCTION_EVERY else 1
+    last = max((p.stat().st_mtime for p in (LOG / "production").glob("*.md")), default=None)
+    return {"every_days": every, "last_report": last and datetime.fromtimestamp(last, PARIS).isoformat(timespec="seconds")}
 
 
 def host_signal() -> dict:
@@ -4423,6 +4437,7 @@ def build_state() -> dict:
         "weekly_hard_pct": live["WEEKLY_HARD_PCT"],
         "workers_cfg": workers_cfg(live),
         "routines": routines_view(),   # Réglages › Routines: the auto objectives, their runs over 7 days and last run
+        "production": production_view(),   # Analytics › Analyser la production: its cadence, its last report
         "host": host(),   # the machine's vital signs (État › Machine)
         "running": running, "sessions": [s for s in sess if s["status"] != "running"][:40],
         "ledger": ledger(sess),
@@ -4846,8 +4861,9 @@ def act(path: str, d: dict) -> dict:
 
     if path == "/api/production/run":
         # « Analyser maintenant » (Analytics): the production analyst now, through
-        # its own unit, so a pass already going (Saturday's timer or an earlier
-        # click) is never doubled. bin/compact production reads the note, then deletes it.
+        # its own unit, so a pass already going (the nightly timer or an earlier
+        # click) is never doubled. bin/compact production reads the note, then deletes it,
+        # and consumes the marker that lifts its cadence check (a timer pass only).
         # Paused or stopped by the quota: nothing starts, the note isn't kept.
         if PAUSE.exists() or HARDSTOP.exists():
             return {"paused": True}
@@ -4857,14 +4873,27 @@ def act(path: str, d: dict) -> dict:
         if state in ("active", "activating", "reloading"):   # a oneshot is « activating » while it runs
             return {"running": True}
         note, f = clean(d.get("note"), 2000), RUNTIME / "compact/production-note.txt"
+        f.parent.mkdir(parents=True, exist_ok=True)
         if note:
-            f.parent.mkdir(parents=True, exist_ok=True)
             f.write_text(note + "\n")
         else:
             f.unlink(missing_ok=True)   # a note left by a pass that never started
+        (RUNTIME / "compact/production-manual").touch()
         subprocess.Popen(["systemctl", "--user", "start", "--no-block", unit],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return {"started": True}
+
+    if path == "/api/production/cadence":
+        # « Passage automatique » (Analytics): how often the nightly timer's pass
+        # runs, read by bin/compact at its next pass; 0 = off, « Analyser maintenant » still works.
+        n = d.get("every_days")
+        if type(n) is not int or n not in PRODUCTION_EVERY:
+            raise ValueError("cadence : 0 (coupé), 1, 2, 3 ou 7 jours")
+        tmp = PRODUCTION.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"every_days": n}) + "\n")
+        os.replace(tmp, PRODUCTION)
+        STATE.bump()
+        return {"production": production_view()}
 
     if path == "/api/department":
         # Default model and effort of a department's conversations (the governor

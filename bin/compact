@@ -6,10 +6,12 @@
 #   compact production [YYYY-MM-DD]   the production analyst on the 7 days ending
 #                                 there (default today) → memory/log/production/<day>-p<n>.md
 #                                 + memory/log/proposals/<day>-p<n>.json (n: the first free
-#                                 that day, so a manual run never overwrites the Saturday one)
+#                                 that day, so a manual run never overwrites the scheduled one)
 # Timers: daily 23:40 Paris, weekly Thursday 23:55 (after that day's daily),
-# production Saturday 10:00; production also on demand (console › Analytics,
-# POST /api/production/run, with an optional note in $RUNTIME/compact/production-note.txt).
+# production every night at 00:30 (after both: the day just ended is whole),
+# run or skipped by its cadence (operating/production.json, below); production
+# also on demand (console › Analytics, POST /api/production/run, with an
+# optional note in $RUNTIME/compact/production-note.txt).
 # The numbers are computed in Python (observe stats, lib/ux.py stats for the
 # console usage); the model only reads them, the raw events and the journals,
 # and writes prose. Weekly proposals are never applied here: they join the
@@ -99,7 +101,30 @@ reap_worktrees || true
 # Paused (operating/PAUSE) or stopped by the weekly quota (runtime/quota.hardstop):
 # no session, no prompt; the purges above still ran. Exit 0: a skipped pass is
 # not a failed unit. The next timer, after the Director resumes, does the work.
+# The production analyst's timer pass also follows its cadence: operating/production.json
+# {"every_days": N} (Analytics › Analyser la production), N in 0 1 2 3 7, 0 = off,
+# the file absent or the value invalid = 1; it skips when off or when the last
+# report is younger than N×24 h − 2 h (a pass a little early still runs).
+# « Analyser maintenant » leaves runtime/compact/production-manual: consumed
+# here, whatever happens next, it lifts the cadence check.
+manual=""
+if [ "$mode" = production ] && [ -e "$RUNTIME/compact/production-manual" ]; then
+  manual=1; rm -f "$RUNTIME/compact/production-manual"
+fi
+cadence() { # → why the timer's production pass skips, or nothing
+  local every last age
+  every=$(jq -r '.every_days | numbers' "$GUILDERY_HOME/operating/production.json" 2>/dev/null) || every=""
+  case $every in 0|1|2|3|7) ;; *) every=1 ;; esac
+  [ "$every" = 0 ] && { echo "cadence (off)"; return; }
+  last=$(find "$LOGDIR/production" -maxdepth 1 -name '*.md' -printf '%T@\n' 2>/dev/null | sort -n | tail -1)
+  [ -n "$last" ] || return 0
+  age=$(( $(date +%s) - ${last%.*} ))
+  [ "$age" -lt $(( every * 86400 - 7200 )) ] &&
+    echo "cadence (every $every day(s), last report $(( age / 3600 )) h ago)"
+  return 0
+}
 skip=""; [ -f "$HARDSTOP_FILE" ] && skip="quota hard-stop"; [ -f "$PAUSE_FILE" ] && skip=paused
+[ -z "$skip" ] && [ "$mode" = production ] && [ -z "$manual" ] && skip=$(cadence)
 if [ -n "$skip" ]; then
   echo "$(date -Iseconds) compact $mode $day skipped: $skip" >> "$LOGS/compact.log"
   echo "skipped: $skip"; exit 0
