@@ -3,7 +3,9 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from datetime import timedelta
 from pathlib import Path
+from unittest import mock
 
 from tests.support import tmp_home
 import release_steps as RS
@@ -50,6 +52,108 @@ class GrillGate(unittest.TestCase):
     def test_all_settled(self):
         g = RS.grill_gate({"questions": [q("q1"), q("q2", "low")]}, {"q1": a("agree")})
         self.assertEqual((g["open"], g["reason"]), (True, ""))
+
+
+class ShapeGate(unittest.TestCase):
+    """Shape after the cadrage: a release whose scope was first validated after
+    SHAPE_GATE_SINCE is built only once each open issue of its milestone has a
+    GRID verdict, a BLOCKED one settled by the grill."""
+    V = "1.5.0"
+
+    def setUp(self):
+        self.home = tmp_home(self)
+        p = mock.patch.dict(RS._MEMO, clear=True)
+        p.start()
+        self.addCleanup(p.stop)
+        self.after = (RS.SHAPE_GATE_SINCE + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.before = (RS.SHAPE_GATE_SINCE - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def validate(self, at, version=V):
+        stamp = at.replace("-", "").replace(":", "")[:15]
+        (self.home / f"bridge/inbox/processed/{stamp}-director.md").write_text(
+            f"---\nfrom: director\nat: {at}\nscope: {version}\nanswer: agree\n---\n\nCadrage validé.\n")
+
+    def shape(self, name, text):
+        d = self.home / "bridge/meetings/2026-10-08"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / f"shape-{name}.md").write_text(text)
+
+    def gate(self, issues, doc=None, ans=None):
+        doc = doc or {"version": self.V, "questions": []}
+        with mock.patch.object(RS, "open_issues", return_value=issues) as gh:
+            g = RS.grill_gate(doc, ans or {})
+        return g, gh
+
+    def test_issue_without_verdict_closes(self):
+        self.validate(self.after)
+        self.shape("a", "## #10\nGRID #10: PASS\n")
+        g, _ = self.gate([10, 11])
+        self.assertFalse(g["open"])
+        self.assertEqual((g["unshaped"], g["reason"]), ([11], "sans shape : #11"))
+
+    def test_pass_opens(self):
+        self.validate(self.after)
+        self.shape("a", "**`GRID #10: PASS`**\n- `GRID #11: PASS` (debounce)\n")
+        g, _ = self.gate([10, 11])
+        self.assertEqual((g["open"], g["reason"]), (True, ""))
+
+    def test_blocked_settled_by_an_applied_grill_answer_opens(self):
+        self.validate(self.after)
+        self.shape("a", "GRID #10: PASS\nGRID #11: BLOCKED (where Esc lands)\n")
+        doc = {"version": self.V, "questions": [q("q1", "low") | {"question": "Où va le curseur (#11) ?"},
+                                                q("q2", "low") | {"refs": [12]}]}
+        for answer, handled, blocked in (("A", True, []), ("A", False, [11]), ("later", True, [11])):
+            with self.subTest(answer=answer, handled=handled):
+                g, _ = self.gate([10, 11], doc, {"q1": a(answer, handled)})
+                self.assertEqual((g["open"], g["blocked"]), (not blocked, blocked))
+
+    def test_blocked_without_a_grill_question_closes(self):
+        self.validate(self.after)
+        self.shape("a", "GRID #10: PASS\nGRID #11: BLOCKED (placement)\n")
+        doc = {"version": self.V, "questions": [q("q1", "low") | {"question": "Et #110 ?", "refs": [111]}]}
+        g, _ = self.gate([10, 11], doc, {"q1": a("A")})
+        self.assertFalse(g["open"])
+        self.assertEqual((g["blocked"], g["reason"]), ([11], "bloquées hors grill : #11"))
+
+    def test_shape_naming_the_issue_without_its_grid_line_does_not_count(self):
+        self.validate(self.after)
+        self.shape("old", "## Draft 1 (#11)\n\n**GRID: PASS**\n\nGRID #10: PASS\n"
+                          "Unlike 1.3.12, where GRID #11: PASS was given, this is reopened.\n")
+        g, _ = self.gate([10, 11])
+        self.assertEqual((g["open"], g["unshaped"]), (False, [11]))
+
+    def test_latest_shape_wins(self):
+        self.validate(self.after)
+        self.shape("a", "GRID #11: BLOCKED (placement)\n")
+        later = self.home / "bridge/meetings/2026-10-09"
+        later.mkdir(parents=True)
+        (later / "shape-b.md").write_text("GRID #11: PASS\n")
+        self.assertTrue(self.gate([11])[0]["open"])
+
+    def test_release_validated_before_the_gate_is_not_concerned(self):
+        self.validate(self.before)
+        self.validate(self.after)   # a re-validation after the landing doesn't move it
+        g, gh = self.gate([10, 11])
+        self.assertEqual((g["open"], g["reason"]), (True, ""))
+        gh.assert_not_called()
+        self.assertFalse(RS.shape_gate(self.V, issues=[10])["applies"])
+
+    def test_unvalidated_release_and_others_validations_are_not_concerned(self):
+        self.validate(self.after, version="1.6.0")
+        g, gh = self.gate([10])
+        self.assertTrue(g["open"])
+        gh.assert_not_called()
+
+    def test_unreadable_milestone_closes(self):
+        self.validate(self.after)
+        g, _ = self.gate(None)
+        self.assertEqual((g["open"], g["reason"]), (False, "issues ouvertes du milestone illisibles (GitHub)"))
+
+    def test_grill_and_shape_reasons_together(self):
+        self.validate(self.after)
+        g, _ = self.gate([11], {"version": self.V, "questions": [q("q1")]})
+        self.assertEqual(g["reason"], "questions à enjeu fort sans réponse tranchée : q1 ; sans shape : #11")
+
 
 
 class GrillAnswer(unittest.TestCase):

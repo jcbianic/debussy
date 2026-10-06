@@ -6,6 +6,8 @@ every high-stakes question has an answer that settles it (not « plus tard » or
 « à creuser ») and Product has applied it (`grill_gate`, enforced by
 bin/build), unless the Director waived it for that release: bridge/grills/
 <x.y.z>.waived, his reason (a release already built before the gate existed).
+For a release whose scope he validated after SHAPE_GATE_SINCE, every open
+issue of its milestone also needs its shaper's verdict first (`shape_gate`).
 Once every PR is integrated, the **review** (bin/release-review):
 product direction, implementation, technical debt, refactoring; earlier, once
 every issue has its PR and no builder runs, an automatic **pre-review** of the
@@ -33,6 +35,8 @@ import json
 import re
 import subprocess
 import tempfile
+import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 HOME = Path(__file__).resolve().parent.parent.parent
@@ -51,6 +55,18 @@ TOPIC = re.compile(r"topic-[a-z0-9](?:[a-z0-9\-]{0,38}[a-z0-9])?")
 AUTO_LOT = re.compile(r"auto-(\d{4}-\d{2}-\d{2}(?:-\d+)?)")
 UNSETTLED = ("later", "dig")   # an answer that leaves the question open
 TALK_MAX_CHARS = 60_000
+# Shape after the cadrage (improve-2026-10-06-d46): releases whose scope the
+# Director first validated after this instant (the gate's commit, landed after
+# improve-2026-10-06-d45's shapers) need a shaper's verdict on each open issue
+# before anything is built; those validated before, already in flight, are not
+# concerned.
+SHAPE_GATE_SINCE = datetime(2026, 10, 6, 22, 50, tzinfo=timezone.utc)
+# A shaper's verdict on one issue, alone on its line (operating/prompts/
+# shaper.md, release mode): `GRID #<N>: PASS` or `GRID #<N>: BLOCKED (<raison>)`,
+# a list dash, quote, bold or backticks around it tolerated.
+GRID_LINE = re.compile(r"^[\s*`>-]*GRID #(\d+):\s*(PASS|BLOCKED)\b", re.M)
+MEMO_S = 60   # the console asks for every release at each refresh
+_MEMO: dict = {}
 
 
 def conf(*names: str) -> dict:
@@ -124,8 +140,8 @@ def grill_waiver(version: str) -> str:
 
 def grill_gate(doc, ans: dict, waived: str = "") -> dict:
     """Whether a release may be built: the Director waived its grill, or a grill
-    exists and each high-stakes question has a settling answer Product has
-    handled."""
+    exists, each high-stakes question has a settling answer Product has
+    handled, and the shapes pass (`shape_gate`, for the grill's version)."""
     if waived:
         return {"open": True, "reason": "", "waived": waived, "unanswered": [], "pending": []}
     if not doc:
@@ -141,8 +157,130 @@ def grill_gate(doc, ans: dict, waived: str = "") -> dict:
             pending.append(q["id"])
     parts = ([f"sans réponse tranchée : {', '.join(unanswered)}"] if unanswered else []) \
         + ([f"réponse pas encore appliquée par Product : {', '.join(pending)}"] if pending else [])
-    return {"open": not parts, "reason": "questions à enjeu fort " + " ; ".join(parts) if parts else "",
-            "unanswered": unanswered, "pending": pending}
+    shape = shape_gate(str(doc.get("version") or ""), doc, ans)
+    reason = " ; ".join((["questions à enjeu fort " + " ; ".join(parts)] if parts else [])
+                        + ([shape["reason"]] if shape["reason"] else []))
+    return {"open": not reason, "reason": reason, "unanswered": unanswered, "pending": pending,
+            "unshaped": shape["unshaped"], "blocked": shape["blocked"]}
+
+
+def _memo(key, fn):
+    """fn(), kept MEMO_S seconds per key; a None result (a failed read) is not kept."""
+    hit = _MEMO.get(key)
+    if hit and time.monotonic() - hit[0] < MEMO_S:
+        return hit[1]
+    val = fn()
+    if val is not None:
+        _MEMO[key] = (time.monotonic(), val)
+    return val
+
+
+def _when(s: str):
+    try:
+        t = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
+
+
+def scope_validations() -> dict:
+    """{version: datetime}: when the Director first validated each release's
+    scope (his `scope: <x.y.z>` + `answer: agree` inbox message, bin/console
+    /api/scope/agree); his later re-validations don't move it."""
+    def scan():
+        out = {}
+        for d in (INBOX, INBOX / "processed"):
+            for p in d.glob("*.md") if d.is_dir() else ():
+                try:
+                    with p.open(errors="replace") as f:
+                        meta, _ = frontmatter(f.read(4096))
+                    mtime = p.stat().st_mtime
+                except OSError:
+                    continue
+                if meta.get("answer") != "agree" or not meta.get("scope") \
+                        or meta.get("from", "director") != "director":
+                    continue
+                at = _when(meta.get("at", "")) or datetime.fromtimestamp(mtime, timezone.utc)
+                v = meta["scope"]
+                out[v] = min(out.get(v, at), at)
+        return out
+    return _memo(("validations", str(INBOX)), scan)
+
+
+def shape_verdicts() -> dict:
+    """{issue: "PASS" | "BLOCKED"}: the `GRID #N: …` lines of the shapes
+    (bridge/meetings/<date>/shape-*.md), the latest shape's line winning. A
+    shape that names #N without that line gives it no verdict."""
+    files = sorted((HOME / "bridge/meetings").glob("*/shape-*.md"),
+                   key=lambda p: (p.parent.name, p.stat().st_mtime, p.name))
+    out = {}
+    for p in files:
+        try:
+            text = p.read_text(errors="replace")
+        except OSError:
+            continue
+        for m in GRID_LINE.finditer(text):
+            out[int(m[1])] = m[2]
+    return out
+
+
+def open_issues(version: str):
+    """The open issues of a release's milestone, None if GitHub can't say."""
+    def read():
+        repo = conf("INKLYNE_REPO")["INKLYNE_REPO"]
+        title = milestone(repo, version) if repo else ""
+        if not title:
+            return None
+        out = subprocess.run(["gh", "issue", "list", "-R", repo, "--milestone", title, "--state", "open",
+                              "--json", "number", "--limit", "500"], capture_output=True, text=True, timeout=60)
+        try:
+            return sorted(i["number"] for i in json.loads(out.stdout)) if out.returncode == 0 else None
+        except (ValueError, TypeError, KeyError):
+            return None
+    return _memo(("issues", version), read)
+
+
+def cites(q: dict, n: int) -> bool:
+    """Whether a grill question is about issue n: in its refs, or #n in its text."""
+    refs = {int(r) for r in q.get("refs") or [] if str(r).isdigit()}
+    text = f"{q.get('question') or ''} {q.get('context') or ''}"
+    return n in refs or re.search(rf"#{n}(?!\d)", text) is not None
+
+
+def shape_gate(version: str, doc=None, ans: dict | None = None, issues: list[int] | None = None) -> dict:
+    """Whether each open issue of a release's milestone has been shaped: a
+    `GRID #N: PASS`, or a `GRID #N: BLOCKED` that a grill question citing #N
+    settled (an answer that settles it, handled by Product). Only for releases
+    whose scope was first validated after SHAPE_GATE_SINCE (`applies`); open
+    otherwise. doc, ans: the release's grill and its answers (read when None);
+    issues: the milestone's open issues (read from GitHub when None)."""
+    validated = scope_validations().get(version) if VERSION.fullmatch(version) else None
+    out = {"applies": bool(validated and validated > SHAPE_GATE_SINCE),
+           "validated": validated.isoformat() if validated else "", "open": True, "reason": "",
+           "unshaped": [], "blocked": []}
+    if not out["applies"]:
+        return out
+    if issues is None:
+        issues = open_issues(version)
+    if issues is None:
+        return out | {"open": False, "reason": "issues ouvertes du milestone illisibles (GitHub)"}
+    verdicts = shape_verdicts()
+    unshaped = [n for n in issues if n not in verdicts]
+    blocked = [n for n in issues if verdicts.get(n) == "BLOCKED"]
+    if blocked:
+        if doc is None:
+            doc = read_doc(GRILLS, version, "questions")
+        if ans is None:
+            ans = answers(box_messages(), "grill", version, "question")
+        qs = [q for q in (doc or {}).get("questions", []) if isinstance(q, dict) and q.get("id")]
+
+        def settled(n):
+            return any(cites(q, n) and (a := ans.get(q["id"])) and a["answer"] not in UNSETTLED and a["handled"]
+                       for q in qs)
+        blocked = [n for n in blocked if not settled(n)]
+    parts = ([f"sans shape : {', '.join(f'#{n}' for n in unshaped)}"] if unshaped else []) \
+        + ([f"bloquées hors grill : {', '.join(f'#{n}' for n in blocked)}"] if blocked else [])
+    return out | {"open": not parts, "reason": " ; ".join(parts), "unshaped": unshaped, "blocked": blocked}
 
 
 def grill_answer(version: str, q: dict, choice: str, note: str = "", signed: str = "Note") -> tuple[dict, str]:
