@@ -1140,6 +1140,61 @@ def card_scope(s, module_ids: set[str]) -> dict:
     return {}
 
 
+_LAND_OK: dict = {}   # events day file → (its mtime_ns, {slug: its last land.ok there})
+
+
+def last_land_ok() -> dict[str, dict]:
+    """Each slug's last land.ok event (bin/land), the day files cached by mtime."""
+    out = {}
+    for f in sorted((LOG / "events").glob("*.jsonl")):
+        try:
+            mt = f.stat().st_mtime_ns
+        except OSError:
+            continue
+        hit = _LAND_OK.get(f)
+        if not hit or hit[0] != mt:
+            found = {}
+            for line in read(f).splitlines():
+                if '"land.ok"' not in line:
+                    continue
+                try:
+                    e = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(e, dict) and e.get("kind") == "land.ok" and isinstance(e.get("slug"), str):
+                    found[e["slug"]] = e
+            _LAND_OK[f] = hit = (mt, found)
+        out.update(hit[1])
+    return out
+
+
+def improve_proof(pid: str, proof, lands: dict) -> dict:
+    """A card's proof (proposal 2026-10-06-d2): the `proof` it was framed with,
+    {types: ids of the catalogue for amélioration, screens: for capture-console}
+    (none without a type); what its session delivered in the home,
+    bridge/review/improve-<id>.md (its note) and improve-<id>-* (its media), as
+    demos() lists them; the commits and checks of its last land.ok."""
+    out = {}
+    types = [t for t in proof.get("types") or [] if isinstance(t, str)][:12] if isinstance(proof, dict) else []
+    if types:
+        out["proof"] = {"types": types, "screens": [s for s in proof.get("screens") or [] if isinstance(s, str)][:12]}
+    if re.fullmatch(r"[\w-]+", pid):
+        root, files = HOME / "bridge/review", []
+        for p in [root / f"improve-{pid}.md", *sorted(root.glob(f"improve-{pid}-*"))]:
+            kind = DELIVERABLE_KINDS.get(p.suffix.lower())
+            try:
+                if kind and p.is_file():
+                    files.append({"path": str(p.relative_to(HOME)), "name": p.name, "kind": kind, "mtime": iso(p.stat().st_mtime)})
+            except OSError:
+                continue
+        out["proof_files"] = files
+    e = lands.get(f"improve-{pid}")
+    if e:
+        out["land"] = {"at": e.get("ts"), "commits": [str(c) for c in e.get("commits") or []][:10],
+                       "checks": [str(c) for c in e.get("checks") or []][:30]}
+    return out
+
+
 def improvements(msgs: list[dict], sess: list[dict]) -> list[dict]:
     now = datetime.now(PARIS)
     answers, ideas = {}, {}
@@ -1167,7 +1222,7 @@ def improvements(msgs: list[dict], sess: list[dict]) -> list[dict]:
         m = re.match(r"improve-(.+)$", s.get("role") or "")
         if m:
             runs.setdefault(m[1], s)
-    out, (themes, assign) = [], read_themes()
+    out, (themes, assign), lands = [], read_themes(), last_land_ok()
     theme_ids = {t["id"] for t in themes}
     module_ids = {m["id"] for m in read_modules()}
     for pid in framed.keys() | ideas.keys():
@@ -1216,7 +1271,7 @@ def improvements(msgs: list[dict], sess: list[dict]) -> list[dict]:
                     "framed_at": p.get("framed_at"), "since": since,
                     "age_h": int((now - (parse_ts(since) or now)).total_seconds() // 3600),
                     **{k: p.get(k) for k in ("problem", "evidence", "change", "files", "expected_effect", "size", "risk")},
-                    "reply": a, "report": report,
+                    "reply": a, "report": report, **improve_proof(pid, p.get("proof"), lands),
                     **({"series": p["series"].strip()[:40]} if isinstance(p.get("series"), str) and p["series"].strip() else {}),
                     "theme": p["theme"] if isinstance(p.get("theme"), str) and p["theme"] in theme_ids else assign.get(pid, ""),
                     **card_scope(p.get("scope"), module_ids),
@@ -1817,17 +1872,260 @@ DONE_FIELDS = ("number,title,baseRefName,headRefName,headRefOid,mergeCommit,url,
                "closingIssuesReferences,body,milestone,labels")
 
 
-# A PR that changes a screen waits for its demo before « Pour toi » (proposal
-# 2026-10-05-d6): its title's type can show something, and it touches the
-# front's app code (tests, e2e, specs, configs and notes aside).
-NO_DEMO_TYPES = re.compile(r"(?i)^\s*(?:test|chore|refactor|docs|ci|build)(?:\([^)]*\))?!?:")
-FRONT_NOT_APP = re.compile(r"^frontend/tests/|/e2e/|\.(?:spec|test|config)\.|\.md$")
+# The proofs catalogue (proposal 2026-10-06-d2): operating/proofs.json (its "_doc"
+# says what each field means), every kind of proof that can be asked for, when
+# and how. Read once at start and sent to the page (state.proofs); missing or
+# invalid: PROOFS_BUILTIN, the same values, and one line in the log.
+PROOFS_FILE = HOME / "operating/proofs.json"
+PROOF_FOR = ("inklyne", "amélioration", "release", "notes")
+PROOFS_BUILTIN = {
+    "version": 1,
+    "axes": {"thème": ["clair", "sombre"], "langue": ["fr", "en"], "appareil": ["desktop", "mobile"]},
+    "defaults": {"thème": "clair", "langue": "fr", "appareil": "desktop"},
+    "types": [
+        {"id": "tests-verts", "label": "Tests verts (ci-fast)", "for": ["inklyne"], "required": True, "axes": False,
+         "when": "Toujours : aucune PR ne passe en revue sans make ci-fast vert sur sa tête.",
+         "how": ("Le builder la demande à la file de vérification (bin/verify request <pr> --wait), jamais make "
+                 "ci-fast à la main ; un commit déjà vert répond depuis le registre (norms/L5-quality.md, DoD 4).")},
+        {"id": "serie-repetee", "label": "Série répétée", "for": ["inklyne"], "required": False, "axes": False,
+         "when": "Un correctif de flake : le test doit tenir plusieurs runs de suite.",
+         "how": ("bin/verify request <pr> --wait --repeat 3 : trois runs de la tête, chacun enregistré, jamais "
+                 "servis par le registre ; le builder lit Errors dans le checks_log de chacun et colle les trois "
+                 "résultats dans la PR (statut, durée, Errors). Sans --repeat : trois commits vides, une demande "
+                 "chacun (L5, DoD 4).")},
+        {"id": "mesure-avant-apres", "label": "Mesure avant/après", "for": ["inklyne"], "required": False, "axes": False,
+         "when": "La PR annonce un effet chiffré : une durée, une couverture, les répétitions d'un test instable.",
+         "how": ("La même mesure sur la base de la PR puis sur sa tête, la commande et les deux chiffres dans la "
+                 "PR ; l'audit d'un lot auto la refait sur la tête du lot contre main.")},
+        {"id": "migration-aller-retour", "label": "Migration aller-retour", "for": ["inklyne"], "required": False, "axes": False,
+         "when": "La PR ajoute une migration.",
+         "how": ("make ci-migrations dans le worktree de la PR (une seule tête, aller-retour up/down/up contre la "
+                 "dernière release, tests dans les deux sens des migrations ajoutées), le résultat résumé dans la "
+                 "PR."),
+         "suggest": {"paths": ["backend/app/migrations/versions/"]}},
+        {"id": "planche", "label": "Planche de captures", "for": ["inklyne"], "required": False, "axes": True,
+         "when": "Seul le rendu change : l'écran a un autre aspect, rien ne se passe autrement après une action.",
+         "how": ("Une session de captures demo-<n> (la recette pr <n> de operating/prompts/video.md, des captures "
+                 "sans vidéo) des écrans touchés, dans les contextes de la ligne : bridge/review/pr-<n>-*.png et "
+                 "la note pr-<n>.md."),
+         "suggest": {"paths": ["frontend/"],
+                     "not_paths": ["^frontend/tests/", "/e2e/", "\\.(?:spec|test|config)\\.", "\\.md$"],
+                     "title_types": ["!test", "!chore", "!refactor", "!docs", "!ci", "!build"]}},
+        {"id": "video-avant-apres", "label": "Vidéo avant-après", "for": ["inklyne"], "required": False, "axes": True,
+         "when": ("Ce qui se passe après une action de l'utilisateur change (navigation, reprise, enregistrement, "
+                  "état affiché), même par un changement du back seul."),
+         "how": ("Une session vidéo demo-<n> sur operating/prompts/video.md, recette avant-après <n>, le brief = "
+                 "les critères d'acceptation de l'issue mot pour mot, dans les contextes de la ligne : "
+                 "bridge/review/pr-<n>-*.mp4 et la note pr-<n>.md.")},
+        {"id": "requete-prod", "label": "Requête de prod", "for": ["inklyne"], "required": False, "axes": False,
+         "when": "Le correctif dépend de données de production (un volume, un cas réel) : aucune session n'y va.",
+         "how": ("L'agent écrit la requête ou la commande exacte (cible, instruction, ce qu'on cherche) dans "
+                 "l'issue ou la PR ; le Directeur la lance et colle le résultat (norms/L5-quality.md § No session "
+                 "to a production).")},
+        {"id": "aucune", "label": "Aucune démo", "for": ["inklyne"], "required": False, "axes": False,
+         "when": "Rien de visible à montrer : la PR ne change aucun écran ni aucun parcours.",
+         "how": "Rien à produire au-delà des preuves dues d'office : la PR passe dans « Pour toi » sans média."},
+        {"id": "make-ci", "label": "make ci de release", "for": ["release"], "required": True, "axes": False,
+         "when": "Toujours, une fois la revue et la mise au carré propres et plus aucune PR ouverte vers la release.",
+         "how": ("Le gouverneur la demande à la file : bin/verify release <x.y.z> ; verte, la file commite sa "
+                 "ligne de métriques sur la branche de release ; rouge, une issue et un builder par tour, 3 tours "
+                 "au plus (norms/L5-quality.md § Release gates 3).")},
+        {"id": "video-release", "label": "Vidéo de release", "for": ["release"], "required": False, "axes": True,
+         "when": "Toutes les PRs sont intégrées, la release passe à la revue du Directeur et touche des écrans.",
+         "how": ("Une session QA demo-release-<x.y.z> sur operating/prompts/video.md, recette release <x.y.z> : un"
+                 " parcours des écrans touchés, une vidéo 2×2 dans V.RELEASE_CONTEXTS, "
+                 "bridge/review/release-<x.y.z>-demo.mp4 et sa note.")},
+        {"id": "capture-notes", "label": "Capture des notes", "for": ["release", "notes"], "required": False, "axes": True,
+         "when": "Les notes de la release sont écrites ; aussi la preuve de la PR des notes.",
+         "how": ("Les notes rendues dans l'application, en FR et en EN, déposées en "
+                 "bridge/review/release-<x.y.z>-notes-*.png. Sa recette dans operating/prompts/video.md reste à "
+                 "écrire (carte suivante).")},
+        {"id": "tests-guildery", "label": "bin/test", "for": ["amélioration"], "required": True, "axes": False,
+         "when": "Toujours : bin/land le relance avant de fusionner.",
+         "how": ("La session lance bin/test dans son worktree et nomme dans sa note le test qui couvre le "
+                 "changement (ou pourquoi aucun) ; le résultat de bin/land est dans l'event land.ok (tests: n).")},
+        {"id": "smoke", "label": "Smoke", "for": ["amélioration"], "required": False, "axes": False,
+         "when": "Le changement modifie un chemin qui s'exécute : un script, le tick, la console côté serveur.",
+         "how": ("La commande qui exerce le chemin changé, lancée dans le worktree (son GUILDERY_HOME, vide), et "
+                 "sa sortie utile, dans la note bridge/review/improve-<id>.md.")},
+        {"id": "capture-console", "label": "Capture de la console", "for": ["amélioration"], "required": False, "axes": False,
+         "when": "Le changement modifie un écran de la console.",
+         "how": ("node bin/lib/mobile-audit.mjs --screens <les screens de la carte> depuis le worktree ; les "
+                 "captures copiées en bridge/review/improve-<id>-<écran>.png et nommées dans la note.")},
+        {"id": "video-console", "label": "Vidéo de la console", "for": ["amélioration"], "required": False, "axes": False,
+         "when": "Un parcours de la console change : une suite de gestes, pas un seul écran.",
+         "how": ("Une courte vidéo du parcours sur la console du worktree servie comme mobile-audit la sert (un "
+                 "instantané, 127.0.0.1), bridge/review/improve-<id>-parcours.webm, nommée dans la note.")},
+    ],
+}
+
+
+def proofs_check(d) -> dict:
+    """d if it has the v1 shape, else ValueError saying what is off."""
+    def strs(x, what, allow_empty=False):
+        if not isinstance(x, list) or not (x or allow_empty) or not all(isinstance(v, str) and v for v in x):
+            raise ValueError(f"{what}: a list of strings expected")
+    if not isinstance(d, dict) or d.get("version") != 1:
+        raise ValueError("version 1 expected")
+    axes, dflt = d.get("axes"), d.get("defaults")
+    if not isinstance(axes, dict) or not axes:
+        raise ValueError("axes: {axis: [values]} expected")
+    for k, v in axes.items():
+        strs(v, f"axes.{k}")
+        if not re.fullmatch(r"\w+", k) or k.endswith("s") or len(set(v)) != len(v) or any(re.search(r"[\s,·]", x) for x in v):
+            raise ValueError(f"axes.{k}: a word not ending in s, distinct values without space, comma or ·")
+    if not isinstance(dflt, dict) or set(dflt) != set(axes) or any(dflt[k] not in axes[k] for k in axes):
+        raise ValueError("defaults: one value of each axis expected")
+    if not isinstance(d.get("types"), list) or not d["types"]:
+        raise ValueError("types: a list expected")
+    seen = set()
+    for i, t in enumerate(d["types"]):
+        if not isinstance(t, dict) or not isinstance(t.get("id"), str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", t["id"]) \
+                or t["id"] in seen:
+            raise ValueError(f"types[{i}]: a new id (a-z, 0-9, -) expected")
+        seen.add(t["id"])
+        if not all(isinstance(t.get(k), str) and t[k].strip() for k in ("label", "when", "how")) \
+                or not all(isinstance(t.get(k), bool) for k in ("axes", "required")):
+            raise ValueError(f"types.{t['id']}: label, when, how (text) and axes, required (true or false) expected")
+        strs(t.get("for"), f"types.{t['id']}.for")
+        if not set(t["for"]) <= set(PROOF_FOR):
+            raise ValueError(f"types.{t['id']}.for: among {', '.join(PROOF_FOR)}")
+        s = t.get("suggest")
+        if s is None:
+            continue
+        if not isinstance(s, dict) or not s or not set(s) <= {"paths", "not_paths", "title_types"}:
+            raise ValueError(f"types.{t['id']}.suggest: {{paths, not_paths, title_types}} expected")
+        for k, v in s.items():
+            strs(v, f"types.{t['id']}.suggest.{k}")
+        for r in s.get("not_paths", []):
+            try:
+                re.compile(r)
+            except re.error as e:
+                raise ValueError(f"types.{t['id']}.suggest.not_paths: {e}") from None
+    return d
+
+
+def load_proofs(path: Path = PROOFS_FILE) -> dict:
+    try:
+        d = proofs_check(json.loads(path.read_text()))
+    except (OSError, ValueError) as e:
+        print(f"console: {path.name} not used ({e}): the built-in proofs catalogue", file=sys.stderr, flush=True)
+        return PROOFS_BUILTIN
+    return {k: v for k, v in d.items() if k != "_doc"}
+
+
+PROOFS = load_proofs()
+# The `preuve:` line of an issue body (shaper.md, governor.md): its first one,
+# markdown emphasis and a list marker allowed around it.
+PROOF_LINE = re.compile(r"(?im)^[ \t>*_-]*preuve[*_]*[ \t]*:[ \t]*(.*?)[ \t*_]*$")
+
+
+def proof_of(body: str | None, cat: dict | None = None) -> dict | None:
+    """An issue's `preuve: <id>[, <id>…] [· thèmes …] [· langues …] [· appareils …]`
+    line as {line, types, axes} (axes: only those it names, values in the
+    catalogue's order); {line, bad: True} when an id isn't in the catalogue or
+    the line is malformed (counted as absent); None without a line."""
+    cat = cat or PROOFS
+    m = PROOF_LINE.search(body or "")
+    if not m:
+        return None
+    line = f"preuve: {m[1].strip()}".strip()[:300]
+    bad = {"line": line, "bad": True}
+    head, *segs = [s.strip() for s in m[1].split("·")]
+    ids = [x.strip().lower() for x in head.split(",")]
+    known = {t["id"] for t in cat["types"]}
+    if not all(ids) or len(set(ids)) != len(ids) or not set(ids) <= known:
+        return bad
+    axes = {}
+    for seg in segs:
+        word, _, rest = seg.partition(" ")
+        word = word.lower()
+        ax = word if word in cat["axes"] else word[:-1] if word.endswith("s") and word[:-1] in cat["axes"] else None
+        vals = [v for v in re.split(r"[,\s]+", rest.lower()) if v]
+        if not ax or ax in axes or not vals or len(set(vals)) != len(vals) or not set(vals) <= set(cat["axes"][ax]):
+            return bad
+        axes[ax] = [v for v in cat["axes"][ax] if v in vals]
+    return {"line": line, "types": ids, "axes": axes}
+
+
+def proof_media(proof: dict | None, cat: dict | None = None) -> bool:
+    """Whether a readable proof asks for something on screen (a type with axes)."""
+    types = {t["id"]: t for t in (cat or PROOFS)["types"]}
+    return bool(proof) and not proof.get("bad") and any(types.get(t, {}).get("axes") for t in proof["types"])
+
+
+def proof_merge(proofs: list, cat: dict | None = None) -> dict | None:
+    """A PR's proof from its issues': the one readable line, or their types and
+    the contexts of those asking for a media together (an axis a line leaves
+    out counts at its default); an unreadable line when none reads; None when
+    none has a line."""
+    cat = cat or PROOFS
+    good = [p for p in proofs if p and not p.get("bad")]
+    if len(good) <= 1:
+        return good[0] if good else next((p for p in proofs if p), None)
+    media = [p for p in good if proof_media(p, cat)]
+    axes = {k: [v for v in vs if any(v in p["axes"].get(k, [cat["defaults"][k]]) for p in media)]
+            for k, vs in cat["axes"].items()}
+    return {"line": " ; ".join(dict.fromkeys(p["line"] for p in good)),
+            "types": list(dict.fromkeys(t for p in good for t in p["types"])),
+            "axes": {k: v for k, v in axes.items() if v and v != [cat["defaults"][k]]}}
+
+
+def proof_suggest(title: str | None, files: list[str] | None, scope: str = "inklyne", cat: dict | None = None) -> list[str]:
+    """The catalogue's types for `scope` whose `suggest` holds for this title and
+    these files (None: unknown, an issue's): each criterion read must hold; a
+    criterion that can't be read is skipped, and a hint with none read proposes
+    nothing. Title types: `!type` excludes it, a plain `type` requires one of
+    them; an untyped title fails only a list of plain types."""
+    m = re.match(r"\s*([A-Za-z]+)(?:\([^)]*\))?!?:", title or "")
+    kind = m[1].lower() if m else None
+    out = []
+    for t in (cat or PROOFS)["types"]:
+        s = t.get("suggest")
+        if scope not in t["for"] or not s:
+            continue
+        read = False
+        if "title_types" in s:
+            read = True
+            plain = [x for x in s["title_types"] if not x.startswith("!")]
+            if kind and "!" + kind in s["title_types"] or plain and kind not in plain:
+                continue
+        if files is not None and ("paths" in s or "not_paths" in s):
+            read = True
+            if not any(f.startswith(tuple(s.get("paths") or [""])) and not any(re.search(r, f) for r in s.get("not_paths", []))
+                       for f in files):
+                continue
+        if read:
+            out.append(t["id"])
+    return out
 
 
 def demo_due(p: dict) -> bool:
-    return not NO_DEMO_TYPES.match(p.get("title") or "") and any(
-        f.startswith("frontend/") and not FRONT_NOT_APP.search(f)
-        for f in ((x or {}).get("path") or "" for x in p.get("files") or []))
+    """An open PR waits for its demo before « Pour toi » (proposal 2026-10-05-d6)
+    when a media type of the catalogue suggests itself for its title and files;
+    attach_proofs then lets its issues' `preuve:` line decide instead."""
+    files = [(x or {}).get("path") or "" for x in p.get("files") or []]
+    return proof_media({"types": proof_suggest(p.get("title"), files)})
+
+
+def attach_proofs(rel: dict) -> None:
+    """Each issue's `proof` from its body's `preuve:` line (the body dropped:
+    the page doesn't need it), `proof_suggest` when it has none (its title only),
+    and each PR's `proof` inherited from its issues, which then decides an open
+    PR's demo_due."""
+    by = {}
+    for i in rel["issues"]:
+        p = by[i["number"]] = proof_of(i.pop("body", None))
+        if p:
+            i["proof"] = p
+        else:
+            i["proof_suggest"] = proof_suggest(i.get("title"), None)
+    for pr in rel["prs"]:
+        p = proof_merge([by.get(n) for n in pr.get("issues") or []])
+        if p:
+            pr["proof"] = p
+            if pr["state"] == "OPEN" and not p.get("bad"):
+                pr["demo_due"] = proof_media(p)
 
 
 def open_pr_row(p: dict, on: int | None) -> dict:
@@ -1928,7 +2226,7 @@ def fetch_releases(open_prs: list[dict]) -> tuple[list[dict], dict]:
         issues = []
         if ms:
             issues = gh("issue", "list", "-R", REPO, "--milestone", ms["title"], "--state", "all", "--limit", "100",
-                        "--json", "number,title,state,labels,url")
+                        "--json", "number,title,state,labels,url,body")
         vs_main = vs_main_of(br, merged_main)
         prs = stacked_prs(br, open_prs)
         prs += [merged_pr_row(p) for p in done_prs if moves.get(str(p["number"]), p["baseRefName"]) == br]
@@ -1938,6 +2236,7 @@ def fetch_releases(open_prs: list[dict]) -> tuple[list[dict], dict]:
             "due": ms.get("due_on"), "created": ms.get("created_at")}, "issues": issues, "prs": prs, "vs_main": vs_main,
             "to_main": mp["to_main"], "merged_main": mp["merged_main"],
             "ship_facts": {} if merged_main or not head else ship_facts(head, ver)})
+        attach_proofs(releases[-1])
     held = {i["number"] for r in releases for i in r["issues"]}
     outside = {n for r in releases for p in r["prs"] for n in p["issues"]} - held
     try:
@@ -2110,14 +2409,15 @@ def run_lot(run: dict, pr_day: dict, days: list[str]) -> str | None:
 
 def lot_issues(nums: set[int]) -> list[dict]:
     """The issues of a lot as `gh issue list` gives a release's (number, title,
-    state, labels, url): one GraphQL call, aliases. A PR number is skipped."""
+    state, labels, url, body): one GraphQL call, aliases. A PR number is skipped."""
     if not nums:
         return []
     owner, name = REPO.split("/", 1)
-    fields = " ".join(f"n{n}: issueOrPullRequest(number: {n}) {{ ... on Issue {{ number title state url labels(first: 20) {{ nodes {{ name }} }} }} }}"
+    fields = " ".join(f"n{n}: issueOrPullRequest(number: {n}) {{ ... on Issue {{ number title state url body labels(first: 20) {{ nodes {{ name }} }} }} }}"
                       for n in sorted(nums)[:100])
     data = gh("api", "graphql", "-f", f'query=query {{ repository(owner: "{owner}", name: "{name}") {{ {fields} }} }}')
-    out = [{"number": v["number"], "title": v["title"], "state": v["state"], "labels": v["labels"]["nodes"], "url": v["url"]}
+    out = [{"number": v["number"], "title": v["title"], "state": v["state"], "labels": v["labels"]["nodes"], "url": v["url"],
+            "body": v.get("body") or ""}
            for v in ((data.get("data") or {}).get("repository") or {}).values() if v and v.get("number")]
     return sorted(out, key=lambda i: i["number"])
 
@@ -2161,6 +2461,7 @@ def fetch_lots(open_prs: list[dict], shipped: dict) -> list[dict]:
             lot["issues"] = lot_issues(nums)
         except RuntimeError:
             lot["issues"] = []
+        attach_proofs(lot)
     return list(lots.values())
 
 
@@ -3917,7 +4218,7 @@ def build_state() -> dict:
         "conversations": {p.stem: conv_settings(p.stem) for p in CONVERSATIONS.glob("*.json") if p != DEPT_DEFAULTS},
         "dept_defaults": conv_settings("defaults"),
         "models": MODELS, "efforts": EFFORTS,
-        "roster": roster(), "workflows": WF, "signals": signals(CACHE["gh"], sess, ev, asks, stks, q, board),
+        "roster": roster(), "workflows": WF, "proofs": PROOFS, "signals": signals(CACHE["gh"], sess, ev, asks, stks, q, board),
         "running_roles": [s["role"] for s in running], "asks": asks, "verdicts": verdicts, "improvements": board,
         "improvement_themes": read_themes()[0],   # the board's archive drawers, in order
         "modules": read_modules(),   # the Director's modules: a card's scope « Module <label> »

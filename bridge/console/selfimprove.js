@@ -5,7 +5,7 @@
 // Loaded before the page script; uses its globals (S, tab, thread, gal, esc, md, linkify, dayhm,
 // ago, choice, drafts, busy, opened, send, store, render, go, cardClick, talk,
 // convsOf, curConv, answered, answeredMark, openThread, itemSessions, whoChip, renderActivity,
-// renderJournal, subNav, toggleDemoNote, demoDocs, relDeck, hm, pageRev, consoleStale, reloadConsole) at call time only.
+// renderJournal, subNav, toggleDemoNote, demoDocs, demoBlock, relDeck, hm, pageRev, consoleStale, reloadConsole) at call time only.
 "use strict";
 
 const IMP_STAGES = [
@@ -226,14 +226,31 @@ function impDetail(i) {
       ${clamp("changement", "Changement", `${linkify(i.change, S.repo)} ${(i.files || []).map(f => `<code>${esc(f)}</code>`).join(" ")}`)}
       ${clamp("effet", "Effet attendu", esc(i.expected_effect))}${clamp("risque", "Risque", esc(i.risk))}</dl>`
       : i.stage === "dropped" ? `<p class="small muted">AIOps la cadre : ses questions et son cadrage arrivent dans la discussion à côté.</p>` : ""}
-    ${ev.length ? `<details data-open="ev${key}" ${opened["ev" + key] ? "open" : ""}><summary class="small muted">preuves (${ev.length})</summary>
+    ${ev.length ? `<details data-open="ev${key}" ${opened["ev" + key] ? "open" : ""}><summary class="small muted">fondements (${ev.length})</summary>
       <ul class="small">${ev.map(e => `<li>${linkify(e, S.repo)}</li>`).join("")}</ul></details>` : ""}
+    ${impProof(i)}
     ${r ? `<div class="sent">→ ${esc((IMP_ANSWERS[r.answer] || r.answer).replace("…", ""))} · ${dayhm(r.at)} ${r.handled ? "(transmis)" : "(en attente)"}</div>` : ""}
     ${allowed.length ? `<div class="opts">${allowed.map(k => `<button class="${sel === k ? "sel" : ""}" onclick="impPick('${key}','${k}')">${IMP_ANSWERS[k]}</button>`).join("")}</div>` : ""}
     ${sel ? `<div class="form"><textarea data-draft="${key}" placeholder="${sel === "reframe" ? "Comment la recadrer (requis) : AIOps réécrit son cadrage" : "Note (facultative)"}"></textarea>
       <div><button class="primary small" ${busy[key] ? "disabled" : ""} onclick="sendProp('${esc(i.id)}')">Envoyer</button>
       <button class="small" onclick="choice['${key}']=null;render()">annuler</button></div></div>` : ""}
     ${itemSessions([impSubj(i.id)])}</div>`;
+}
+// « Preuve » (proposal 2026-10-06-d2): the proof the card was framed with (catalogue types for amélioration, the
+// screens of capture-console), then, once applied, what its session delivered in the home (bridge/review/
+// improve-<id>.md and its media) and the checks of its last landing; « preuve manquante » when nothing came.
+function impProof(i) {
+  const p = i.proof, files = i.proof_files || [], land = i.land;
+  if (!p && !land && !files.length) return "";
+  const label = id => { const x = (S.proofs && S.proofs.types || []).find(t => t.id === id); return x ? `<span title="${esc(x.when)}">${esc(x.label)}</span>` : esc(id); };
+  // Missing once its session ended done (bin/tick holds its landing until the note is there) or once landed.
+  const after = i.stage === "building" || i.stage === "landed";
+  const missing = i.stage === "landed" || !!(i.run && i.run.status === "done") && !impLive(i);
+  return `<div class="small" style="margin-top:.6rem"><b>Preuve</b>
+    ${p ? `<div>demandée : ${p.types.map(label).join(", ")}${(p.screens || []).length ? ` · écrans ${p.screens.map(s => `<code>${esc(s)}</code>`).join(" ")}` : ""}</div>` : ""}
+    ${after && files.length ? demoBlock(files) : after && p ? (missing ? `<span class="chip warn">preuve manquante</span>` : `<div class="muted">à venir : la session la dépose en fin de travail</div>`) : ""}
+    ${land ? `<div class="muted">landing du ${esc(dayhm(land.at))}${(land.commits || []).length ? " · " + land.commits.map(c => `<code>${esc(c)}</code>`).join(" ") : ""}</div>
+      <ul>${(land.checks || []).map(c => `<li>${esc(c)}</li>`).join("")}</ul>` : ""}</div>`;
 }
 // A section that holds in its 3 lines gets .fits: no fade, no button. Measured after each render, on a
 // resize and once the fonts are in; an open section, or one not laid out (a hidden drawer), keeps its button.

@@ -782,7 +782,59 @@ function issueCard(i, fold, stage) {
   if (fold) return `<div class="issue fold clickable ${i.who === "director" ? "mine" : ""}" ${open}>${foldLine(i.number, i.url, i.title, fold, i.why,
     sessionsOn([i.number]).length, i.who === "director" || i.stage === "failed" ? whoChip(i.who) : "")}</div>`;
   return `<div class="issue clickable ${i.who === "director" ? "mine" : ""}" ${open}><a href="${esc(i.url)}" target="_blank">#${i.number}</a> ${esc(i.title)} ${talk("issue-" + i.number, "governor", "Issue #" + i.number)} ${demoChip(i.number)}
-      ${(i.labels || []).slice(0, 2).map(l => `<span class="chip">${esc(l.name)}</span>`).join(" ")}${i.who ? whoChip(i.who) : ""}${gestChips(i)}${liveRuns([i.number])}${issueWhy(i)}</div>`;
+      ${(i.labels || []).slice(0, 2).map(l => `<span class="chip">${esc(l.name)}</span>`).join(" ")}${proofChip(i.proof)}${i.who ? whoChip(i.who) : ""}${gestChips(i)}${liveRuns([i.number])}${issueWhy(i)}</div>`;
+}
+// The proofs catalogue (operating/proofs.json, proposal 2026-10-06-d2) as bin/console sends it (state.proofs).
+// An issue's `proof` is its body's `preuve:` line read against it, a PR's its issues' (bin/console attach_proofs).
+const proofCat = () => S.proofs || {types: [], axes: {}, defaults: {}};
+const proofType = id => proofCat().types.find(x => x.id === id);
+// The proof asked, as a chip: its types and its contexts off the defaults; a line the catalogue can't read counts as absent.
+function proofChip(p) {
+  if (!p) return "";
+  if (p.bad) return `<span class="chip warn" title="${esc(p.line + " : un id hors du catalogue ou une ligne mal formée, comptée comme absente")}">preuve illisible</span>`;
+  const ctx = Object.values(p.axes || {}).map(v => v.join("+")).join(" · ");
+  return `<span class="chip" title="${esc(p.line)}">preuve : ${esc(p.types.map(id => (proofType(id) || {}).label || id).join(", "))}${ctx ? " · " + esc(ctx) : ""}</span>`;
+}
+// The Go's « Preuve » row (issue drawer): the catalogue's types for inklyne (their `when` in the tooltip, the required
+// ticked and frozen), and per axis its values once a ticked type is shown on screen. Prefilled by the issue's line,
+// else its suggestions (proof_suggest); untouched, the Go carries nothing, touched it adds « Preuve : `<line>` ».
+const proofPick = {};   // issue number → {types: Set, axes: {axis: Set}, touched}
+function proofOf(n) {
+  if (proofPick[n]) return proofPick[n];
+  const c = proofCat(), i = findIssue(n)[0] || {}, p = i.proof && !i.proof.bad ? i.proof : null;
+  const types = new Set([...c.types.filter(x => x.required && x.for.includes("inklyne")).map(x => x.id), ...(p ? p.types : i.proof_suggest || [])]);
+  const axes = Object.fromEntries(Object.keys(c.axes).map(k => [k, new Set((p && p.axes[k]) || [c.defaults[k]])]));
+  return proofPick[n] = {types, axes, touched: false};
+}
+const proofMedia = s => [...s.types].some(id => (proofType(id) || {}).axes);
+function proofLine(s) {   // the `preuve:` line bin/console reads back (proof_of): ids in the catalogue's order, contexts off the defaults
+  const c = proofCat(), ids = c.types.filter(x => s.types.has(x.id)).map(x => x.id);
+  const ax = !proofMedia(s) ? [] : Object.entries(c.axes).filter(([k]) => !(s.axes[k].size === 1 && s.axes[k].has(c.defaults[k])))
+    .map(([k, vs]) => `${k}s ${vs.filter(v => s.axes[k].has(v)).join(", ")}`);
+  return "preuve: " + [ids.join(", "), ...ax].join(" · ");
+}
+function proofToggle(n, id) {
+  const s = proofOf(n), x = proofType(id);
+  if (!x || x.required) return;
+  s.types.has(id) ? s.types.delete(id) : s.types.add(id);
+  s.touched = true;
+  render();
+}
+function proofAxis(n, k, v) {   // an axis keeps one value at least
+  const s = proofOf(n), a = s.axes[k];
+  if (!a || a.has(v) && a.size === 1) return;
+  a.has(v) ? a.delete(v) : a.add(v);
+  s.touched = true;
+  render();
+}
+function proofRow(n) {
+  const c = proofCat(), s = proofOf(n), ts = c.types.filter(x => x.for.includes("inklyne"));
+  if (!ts.length) return "";
+  const btn = (on, off, tip, click, label) => `<button type="button" class="small ${on ? "sel" : ""}" aria-pressed="${on}" ${off ? "disabled" : ""} title="${esc(tip)}" onclick="${click}">${esc(label)}</button>`;
+  return `<div class="opts"><b class="small">Preuve</b>${ts.map(x => btn(s.types.has(x.id), x.required, x.when + (x.required ? " (due d'office)" : ""), `proofToggle(${n},'${esc(x.id)}')`, x.label)).join("")}</div>
+    ${proofMedia(s) ? Object.entries(c.axes).map(([k, vs]) => `<div class="opts"><span class="small muted">${esc(k)}</span>${vs.map(v =>
+      btn(s.axes[k].has(v), false, v === c.defaults[k] ? "défaut" : "", `proofAxis(${n},'${esc(k)}','${esc(v)}')`, v)).join("")}</div>`).join("") : ""}
+    <div class="small muted">${s.touched ? `Envoyée avec le Go : <code>${esc(proofLine(s))}</code>` : "Non touchée, le Go part sans preuve et la ligne de l'issue reste."}</div>`;
 }
 // The board's gestures on an « À construire » card (proposal 2026-10-04-d48), each with an optional note, in the
 // card's conversation (issue-<n>): Go asks the governor to build (bin/build still refuses until the release's grill
@@ -828,8 +880,9 @@ function sendGesture(n) {
   const note = (drafts[key] || "").trim(), done = () => { delete drafts[key]; choice[key] = null; };
   if (k === "grill") return send(key, "/api/grill/pool", {version: rel.version, issue: n, on: true, note}, done);
   if (gestWaits(i, to)) return;
-  send(key, "/api/message", {text: G.text(n, rel) + (note ? `\n\nNote : ${note}` : ""), to, release: rel.version, thread: curConv("issue-" + n)},
-    j => { askedGest[to + "-" + n] = j.id; done(); });
+  const proof = k === "go" && proofPick[n] && proofPick[n].touched ? `\n\nPreuve : \`${proofLine(proofPick[n])}\`` : "";
+  send(key, "/api/message", {text: G.text(n, rel) + (note ? `\n\nNote : ${note}` : "") + proof, to, release: rel.version, thread: curConv("issue-" + n)},
+    j => { askedGest[to + "-" + n] = j.id; if (k === "go") delete proofPick[n]; done(); });
 }
 // A construction card no chantier is on (proposal 2026-10-04-d46): « en attente » and what holds it, the governor's
 // last verdict on #N (dated: it dates from the last drive), else a full cap, else the draft alone. Also selfimprove.js.
@@ -859,7 +912,7 @@ function prCard(pr, rel, fold) {
     <div class="t"><a href="${esc(pr.url)}" target="_blank">#${pr.number}</a> ${esc(pr.title)} ${talk("pr-" + pr.number, "governor", "PR #" + pr.number)}</div>
     <div class="meta">${PR_SUB[st] ? `<span class="chip ${st === "fixes" ? "warn" : "vio"}">${PR_SUB[st]}</span>` : ""}<span class="chip" title="lignes ajoutées / supprimées">+${pr.additions} −${pr.deletions}</span>${ci}
       ${pr.stacked_on ? `<a class="chip warn" href="https://github.com/${S.repo}/pull/${pr.stacked_on}" target="_blank" title="sa base est la branche de #${pr.stacked_on} : à merger après elle, puis à recibler sur ${esc(rel.branch)}">empilée sur #${pr.stacked_on}</a>` : ""}
-      ${issues ? `<span class="small muted">${issues}</span>` : ""}${demoChip(pr.number)}${mine ? whoChip("director") : ""}${idle ? WAIT_CHIP : ""}</div>
+      ${issues ? `<span class="small muted">${issues}</span>` : ""}${proofChip(pr.proof)}${demoChip(pr.number)}${mine ? whoChip("director") : ""}${idle ? WAIT_CHIP : ""}</div>
     <div class="why">${idle ? waitWhy([pr.number, ...(pr.issues || [])]) : esc(why)}</div>${liveRuns(prKeys(pr), pr)}
     ${st === "ready" && !lot || liveVerdict(pr) || choice["pr" + pr.number] ? verdictBox(pr, rel) : ""}
     ${st !== "merged" ? `<details data-open="${k}" ${opened[k] ? "open" : ""}><summary>détails${st !== "ready" ? " · verdict" : ""}</summary>
@@ -2674,7 +2727,7 @@ function renderDetail(t) {
       <div class="meta"><span class="chip">${esc(rel.version)}</span><span class="chip">${esc(stageLabel(st))}</span>
         <span class="chip">+${pr.additions} −${pr.deletions}${pr.files ? ` · ${pr.files} fichiers` : ""}</span>
         ${pr.ci === "failing" ? `<span class="chip bad">CI rouge : ${esc((pr.ci_failing || []).join(", "))}</span>` : pr.ci === "ok" ? `<span class="chip ok">CI ok</span>` : ""}
-        ${(pr.issues || []).map(n => `<a class="chip" href="https://github.com/${S.repo}/issues/${n}" target="_blank">#${n}</a>`).join("")}</div>
+        ${(pr.issues || []).map(n => `<a class="chip" href="https://github.com/${S.repo}/issues/${n}" target="_blank">#${n}</a>`).join("")}${proofChip(pr.proof)}</div>
       <div class="small muted">${esc(why)} · branche <button type="button" class="copy" data-copy="${esc(pr.head)}" title="copier le nom de la branche"><code>${esc(pr.head)}</code></button></div>
       ${pr.tldr ? `<p class="small"><b>TL;DR</b> ${esc(pr.tldr)}</p>` : `<p class="small muted">Pas de TL;DR dans la PR.</p>`}
       ${pr.size ? `<div class="small muted">${esc(pr.size)}</div>` : ""}
@@ -2690,10 +2743,10 @@ function renderDetail(t) {
       const to = gestTo(k), w = !!to && gestWaits(i, to);
       return `<button class="small ${sel === k ? "sel" : ""}" ${busy[key] || w ? "disabled" : ""} ${w ? `title="Demande envoyée : en attente de ${esc(nameOf(to))}"` : ""} onclick="issuePick(${i.number},'${k}')">${k === "grill" && pooled ? "Retirer du grill" : G.l}</button>`; }).join("");
     return `<div class="detail issued"><div class="t"><a href="${esc(i.url)}" target="_blank">#${i.number}</a> ${esc(i.title)}</div>
-      <div class="meta"><span class="chip">${esc(rel.version)}</span><span class="chip">${esc(i.state === "OPEN" ? "ouverte" : "fermée")}</span>${(i.labels || []).map(l => `<span class="chip">${esc(l.name)}</span>`).join("")}${i.who ? whoChip(i.who) : ""}${gestChips(i)}</div>
+      <div class="meta"><span class="chip">${esc(rel.version)}</span><span class="chip">${esc(i.state === "OPEN" ? "ouverte" : "fermée")}</span>${(i.labels || []).map(l => `<span class="chip">${esc(l.name)}</span>`).join("")}${proofChip(i.proof)}${i.who ? whoChip(i.who) : ""}${gestChips(i)}</div>
       <div class="small muted">Aucune PR ne la traite encore.</div>${issueWhy(i)}${itemSessions([i.number])}${ticketDemos(i.number)}
       <div class="opts">${opts}</div>
-      ${sel ? `<div class="form"><textarea data-draft="${key}" placeholder="${esc(GESTURES[sel].ph)}"></textarea>
+      ${sel ? `<div class="form">${sel === "go" ? proofRow(i.number) : ""}<textarea data-draft="${key}" placeholder="${esc(GESTURES[sel].ph)}"></textarea>
         <div><button class="primary small" ${busy[key] ? "disabled" : ""} onclick="sendGesture(${i.number})">${sel === "grill" ? "Mettre au grill" : "Envoyer"}</button>
         <button class="small" onclick="choice['${key}']=null;render()">annuler</button></div></div>` : ""}</div>`;
   }
