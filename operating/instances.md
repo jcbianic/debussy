@@ -10,6 +10,31 @@ Two slices of the series are not on `main` yet; their steps are marked
 until they land.
 
 ## 1. The model
+**In one command**, by the Director, from the Guildery's home or a clone of it
+(`bin/instance-new`, improve-2026-10-05-d27):
+
+```bash
+bin/instance-new <home> --name <Name> [--repo owner/name] [--product-dir <path>] [--depts governor,ops,product]
+bin/doctor                                   # in <home>, until it exits 0 (§ 4; waits on d13)
+bin/instance-new --check <home>
+```
+
+The first clones the tree it runs from into `<home>` (an absent or empty
+folder; branch `main`), names that remote `upstream`, pointed at the source's
+own upstream or origin, push `no-push`, enables `merge.ours`, writes
+`instance.conf` (§ 2), `.gitattributes` and the instance's files (§ 3), and
+makes one commit « instance <Name> ». It pushes nothing and adds no `origin`:
+once the instance has its repository, `git remote add origin <url>`. Exit 2 on
+a bad argument, `<home>` left as it was.
+
+`--check` runs `<home>`'s `bin/doctor` if it has one, its `bin/test`, then one
+real `bin/tick` in a scratch copy of `<home>` (its runtime and state left
+alone; no secrets file, no Claude credentials) with shims `gh`, `omp`, `curl`,
+`systemctl` and `notify` first in `PATH`: each logs its call and fails, so
+nothing reaches the network. It lists every call, then those naming inklyne;
+exit 1 if a step failed or a call names inklyne. `tests/test_instance_new.py`
+makes a « Demo » instance and runs it at every landing.
+
 - An instance is a **fork of this repository**: Debussy has no repository of
   its own yet, so upstream is the Guildery's.
 - **One way only.** The fork takes the Guildery's changes (`git fetch
@@ -20,6 +45,8 @@ until they land.
   instance** (guildery#1, rule 1). An engine change an instance needs is made
   here in generic terms and reaches it at its next update.
 
+By hand, for reference:
+
 ```bash
 git clone <the fork's repository> <home> && cd <home>
 git remote add upstream https://github.com/jcbianic/guildery.git
@@ -28,10 +55,17 @@ git config merge.ours.driver true            # § 3; per clone, git does not ver
 ```
 
 ## 2. `instance.conf`
-At the fork's root, versioned there: `git add -f instance.conf` (this
-repository's `.gitignore` names it so it never enters here; the fork leaves
-that line alone, a tracked file is followed anyway). `guildery.conf` sources it
-just before the secrets, so every script and the console read it;
+`bin/instance-new` writes it: `INSTANCE_NAME` and `PRODUCT_NAME` the given
+name; `INKLYNE_REPO` and `INKLYNE_DIR` from `--repo` and `--product-dir`, empty
+without them (no product yet); `PRODUCT_PITCH` and `RELEASE_NOTES_URL` empty;
+`MODULES_OFF="verify stacks release-watch discord"`. Edit it in `<home>` and
+commit.
+
+By hand, for reference: at the fork's root, versioned there: `git add -f
+instance.conf` (this repository's `.gitignore` names it so it never enters
+here; the fork leaves that line alone, a tracked file is followed anyway).
+`guildery.conf` sources it just before the secrets, so every script and the
+console read it;
 `GUILDERY_INSTANCE_CONF` names another path. A key left out keeps the
 Guildery's value in `guildery.conf`.
 
@@ -52,6 +86,16 @@ Guildery's channel): an instance without that channel puts `discord` in
 `MODULES_OFF` and does not install the responder.
 
 ## 3. What belongs to the instance
+`bin/instance-new` writes the `.gitattributes` below plus
+`operating/workflows.json` and `operating/pipeline.json`, enables the driver
+in the clone it makes, cuts `departments/roster.json` to `--depts` (governor
+required; without it every department stays) and `operating/workflows.json` to
+those departments (a thread led by another dropped, its voices, topic owners,
+gestures and role rows removed, a row mapping an item kept without its
+department), sets `release_steps: []` in `operating/pipeline.json` and adds
+`operating/NO_BUILD` (§ 6). Another clone of the instance still runs `git
+config merge.ours.driver true`.
+
 `constitution.md`, `norms/`, `departments/` (`roster.json` included) and
 `operating/prompts/`: the fork rewrites them for its product, departments and
 voice. So does any other tracked file it edits for the same reason:
@@ -59,9 +103,9 @@ voice. So does any other tracked file it edits for the same reason:
 (`tests/test_workflows.py` wants every department it names in `roster.json`),
 `operating/pipeline.json` when its release circuit differs (§ 6).
 
-Before the first update, the fork declares them in a `.gitattributes` at its
-root (this repository has none, so the file is the fork's alone) and enables
-the driver in each clone (§ 1):
+By hand, for reference: before the first update, the fork declares them in a
+`.gitattributes` at its root (this repository has none, so the file is the
+fork's alone) and enables the driver in each clone (§ 1):
 
 ```
 constitution.md        merge=ours
