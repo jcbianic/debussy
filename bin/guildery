@@ -50,7 +50,9 @@ guildery spawn <role> [opts] -- <prompt…>
     --alert-usd USD                    past USD, alert the governor once (record
                                        budget_alert), never stop the session; replaces
                                        the cap of a non-builder session
-    --force                            spawn even when ahead of weekly pace
+    --force                            spawn even when ahead of weekly pace or with the
+                                       5-hour window full; never lifts a PAUSE, a quota
+                                       hard stop nor NO_BUILD
     --resume ID                        continue session ID's omp session in place
                                        (its cwd, model and scope unless given);
                                        refused while a run of it is going: use tell
@@ -65,6 +67,10 @@ guildery spawn <role> [opts] -- <prompt…>
                                        session's scope, kept in its record (the
                                        ledger the console reads); --resume
                                        inherits the previous session's.
+    Exit 3: refused, the caller waits and doesn't retry: operating/PAUSE (unless
+    the role starts with a PAUSE_ALLOW prefix, or `thread` is listed and it is a
+    conversation turn), runtime/quota.hardstop or usage check 3 (the weekly hard
+    cap), operating/NO_BUILD for a chantier, the pace without --force.
 guildery tell <id> -- <message…>       the Director's message to a session: resumes
                                        it now, or when its current run ends
 guildery stop <id>                     stop a session (SIGTERM its group)
@@ -105,6 +111,17 @@ is_worker() { # role thread
   if [[ $1 == dept-* ]] && jq -e --arg d "${1#dept-}" 'any(.departments[]; .id == $d)' \
        "$GUILDERY_HOME/departments/roster.json" >/dev/null; then return 1; fi
   return 0
+}
+
+# During a PAUSE (operating/PAUSE), only the roles PAUSE_ALLOW lets through
+# start: a prefix of the role, or `thread` for any conversation turn.
+pause_allowed() { # role thread
+  local p; local -a allow; read -ra allow <<<"$PAUSE_ALLOW"
+  for p in "${allow[@]}"; do
+    [[ $1 == "$p"* ]] && return 0
+    [ "$p" = thread ] && [ -n "$2" ] && return 0
+  done
+  return 1
 }
 
 # The omp session a record runs on (legacy Claude Code records: their own id).
@@ -161,6 +178,19 @@ cmd_spawn() {
     echo "refusing to spawn $role: usine à l'arrêt (operating/NO_BUILD): no chantier starts until the Director turns chantiers back on; wait for it, don't retry" >&2
     exit 3
   fi
+  # Kill-switch (operating/PAUSE, « En pause », Discord PAUSE): nothing new
+  # starts, a resume, a tell, a compaction or a session's own spawn included,
+  # --force or not; only the roles PAUSE_ALLOW names.
+  if [ -f "$PAUSE_FILE" ] && ! pause_allowed "$role" "$thread"; then
+    echo "refusing to spawn $role: Guildery en pause (operating/PAUSE): nothing new starts until the Director resumes; --force does not lift it; wait for it, don't retry" >&2
+    exit 3
+  fi
+  # Weekly quota hard stop (bin/tick writes runtime/quota.hardstop): nothing
+  # starts, PAUSE_ALLOW and --force included, until the Director resumes.
+  if [ -f "$HARDSTOP_FILE" ]; then
+    echo "refusing to spawn $role: quota hard-stop (runtime/quota.hardstop): nothing starts until the Director resumes; --force does not lift it; wait for it, don't retry" >&2
+    exit 3
+  fi
   # Policy for this kind of session fills what the command line left out.
   local pol advisor="" plan="" smol="" plan_yolo="" plan_yolo_into=""
   local explicit_role=$model_role
@@ -173,6 +203,10 @@ cmd_spawn() {
   [ "$(jq -r '.plan_yolo // false' <<<"$pol")" = true ] && plan_yolo=1
   plan_yolo_into=$(jq -r '.plan_yolo_into // empty' <<<"$pol")
   local rc=0; "$here/usage" check || rc=$?
+  if [ "$rc" = 3 ]; then
+    echo "refusing to spawn $role: weekly quota hard cap: $("$here/usage") (usage check rc=3; --force does not override)" >&2
+    exit 3
+  fi
   if [ "$rc" != 0 ] && [ "$rc" != 4 ] && [ -z "$force" ]; then
     echo "refusing to spawn: $("$here/usage") (usage check rc=$rc; --force overrides)" >&2
     exit 3

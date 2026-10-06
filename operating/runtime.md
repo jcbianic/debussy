@@ -59,7 +59,9 @@ channel plugin). State lives in
    `operating/DISCORD_OFF` exists (console switch *Couper Discord*): then every
    reply is only filed, and direct `bin/notify` posts (stacks, hard-stop) only
    go to `runtime/logs/notify.log`. This still happens while paused.
-3. `operating/PAUSE` present → stop here.
+3. `operating/PAUSE` present → stop here (`paused`); `runtime/quota.hardstop`
+   present (step 4 wrote it) → stop here too (`hard-stop`). Both stay until
+   the Director resumes (console *Reprendre*, Discord `RESUME`), which removes both.
    `operating/NO_BUILD` present (console switch *Chantiers*, « usine à
    l'arrêt »; Director 2026-10-03) → steps 1–4b and 6 still run, so the
    conversations (AIOps and AIR repairing the factory included) and the
@@ -67,7 +69,7 @@ channel plugin). State lives in
    a free slot) and the 5c drive mail are skipped, `runtime/drive/state.json`
    says `build-off` when idle, and `guildery spawn` refuses every chantier.
 4. Pacing on the real quota (`bin/usage check`): weekly quota ≥ `WEEKLY_HARD_PCT`
-   → write `PAUSE` and alert. 5-hour window ≥ `FIVE_HOUR_HOLD_PCT` → hold until it
+   → write `runtime/quota.hardstop` and alert. 5-hour window ≥ `FIVE_HOUR_HOLD_PCT` → hold until it
    rolls. Ahead of the weekly pace → the governor's ops run uses `scout`;
    conversation turns always get `default`.
 4b. Conversation turns: per agent (the governor included), one `bin/converse`
@@ -212,8 +214,8 @@ credentials file changes, i.e. another account). At +N hours into the week the a
 `(N+24)/168`, so each day's seventh is available from that day's start.
 `PACE_UNTIL` in `guildery.conf` compresses one week: 168 becomes the hours up to
 that time, and it is ignored once the week resets past it.
-`guildery spawn` refuses to start a session when the week is ahead of pace
-(`--force` overrides, and the tick uses it for the scout governor). If the quota
+`guildery spawn` refuses to start a session when the week is ahead of pace or
+the 5-hour window is full (`--force` overrides, and the tick uses it for the scout governor). If the quota
 can't be read, spawn is allowed and the tick drops the governor to `scout`.
 `SESSION_BUDGET_USD` stays as a per-session runaway cap (`--budget`; a resume
 keeps the previous run's). Builders (`build-*`) have their own alert and stop
@@ -223,6 +225,17 @@ included) refuses every chantier (`is_worker`: everything but conversation
 turns, the governor, department heads, the committee, `brief-*`, `compact-*`,
 `improve-*`), `--force` or not, with « usine à l'arrêt (operating/NO_BUILD) »:
 the caller waits, it doesn't retry.
+While `operating/PAUSE` exists (Director 2026-10-05, ask be2011160d), `guildery
+spawn` refuses every session (exit 3), `--force` or not: a resume, a `tell`,
+a compaction (`bin/compact` exits 0 with `skipped: paused`), the builder's
+end-of-run review, a session spawning another; only the roles starting with
+one of `PAUSE_ALLOW`'s prefixes (`guildery.conf`, empty: none; `thread`: every
+conversation turn) start. While `runtime/quota.hardstop` exists, or `usage
+check` says 3 (the weekly hard cap), it refuses every session, `PAUSE_ALLOW`
+and `--force` included. Either way the console calls no model (summaries,
+suggestions) and *Analyser maintenant* answers `{paused: true}`. A `tell`
+refused then stays queued in `runtime/tell/<session>/`: nothing redelivers it at
+the resume; the next `tell` to that session carries it.
 
 ## Live stacks
 One stack per open `release/*` branch (not yet merged to `main`), so the
@@ -711,8 +724,9 @@ writes `operating/budget.json` (`week`, `five_hour`, `max_workers`), which
 is ignored: it expires by itself), and sends the governor the instruction with
 `budget: week=<mode> five_hour=<mode>`. `bin/usage` prints the instructions in force.
 Like PAUSE it is a direct control of the deterministic loop, not an answer.
-Note: a quota hard-stop still writes `operating/PAUSE`, which stays after the
-weekly reset until the Director resumes (console banner: *Reprendre*).
+Note: a quota hard-stop writes `runtime/quota.hardstop`, apart from `operating/PAUSE`;
+it stays after the weekly reset until the Director resumes (console banner
+« Arrêt de quota »: *Reprendre*, which removes both files; Discord `RESUME`).
 
 ### Chantiers and builders
 **Réglages des chantiers**, at the top of the Usine (the État panel's
@@ -775,7 +789,8 @@ what it started with.
 state already kept in files, so nobody has to remember to log: sessions
 (start, end with cost/turns/duration), Director and Guildery messages and when
 they were handled, agent mail (drive, digest, sweep), asks opened/closed, PAUSE
-(`pause.on`/`pause.off`) and NO_BUILD (`build.off`/`build.on`),
+(`pause.on`/`pause.off`), the quota's hard stop (`quota.hardstop.on`/`quota.hardstop.off`,
+counted apart by `bin/lib/production.py`) and NO_BUILD (`build.off`/`build.on`),
 stack status, tick decisions read from `tick.log` (wakes and why, holds,
 errors), an hourly quota sample, and with gh the release PRs (opened, pushed,
 Guildery verdict, merged, closed). State between passes: `runtime/observe.json`.
@@ -823,7 +838,7 @@ rage clicks (≥ 3 on one target within 2 s), errors, and back-and-forth
 
 ## Responder (inbound Discord)
 For each Director message, the responder either flips `operating/PAUSE`
-(`PAUSE`/`RESUME`) or `operating/DISCORD_OFF` (`DISCORD OFF`/`DISCORD ON`, not
+(`PAUSE`/`RESUME`; `RESUME` also removes `runtime/quota.hardstop`) or `operating/DISCORD_OFF` (`DISCORD OFF`/`DISCORD ON`, not
 persisted: a Discord message in the inbox would turn it back on), replies with
 `guildery ps` (the literal `status`/`ps`), or
 writes the message to `bridge/inbox/` and starts `guildery-tick.service` right
@@ -847,7 +862,7 @@ bin/pr-review 1906 --model slow --budget 4
 bin/guildery logs 575b
 bin/guildery send governor "reprioritize: …"
 echo "…" > bridge/inbox/$(date +%Y%m%dT%H%M%S)-director.md   # talk to the governor
-touch operating/PAUSE                      # kill-switch;  rm to resume
+touch operating/PAUSE                      # kill-switch;  rm it (and runtime/quota.hardstop) to resume
 touch operating/DISCORD_OFF                # nothing posted to Discord;  rm to turn it back on
 touch operating/NO_BUILD                   # usine à l'arrêt: no chantier starts;  rm to relaunch
 tail -f runtime/logs/tick.log

@@ -16,6 +16,7 @@ allowed=(
   "Edit(./bridge/inbox/**)"
   "Edit(./operating/PAUSE)"
   "Bash(rm -f operating/PAUSE)"
+  "Bash(rm -f runtime/quota.hardstop)"
   "Edit(./operating/DISCORD_OFF)"
   "Bash(rm -f operating/DISCORD_OFF)"
   "Edit(./operating/REMOTE_ON)"

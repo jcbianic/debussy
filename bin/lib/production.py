@@ -5,10 +5,11 @@ Deterministic, no LLM: reads memory/log/events/ (bin/observe) and bin/usage
 operating/prompts/production-analyst.md) interprets: PRs opened and merged per
 day, cost per merged PR, sessions and cost per family, how busy production was
 (half-hours with no build/release/review/split/demo/shaper session running, per
-Paris day and per Paris hour, leaving out the half-hours in pause or in an hour
-with a tick.hold), its concurrency, the build sessions over 3 h, the needs-fixes
-rounds per PR, the quota curve (week_pct per day, 24 h rate, projected loss at
-the reset), the holds and the tick's errors, and the immobile cards (stalls():
+Paris day and per Paris hour, leaving out the half-hours in pause, in a quota
+hard stop or in an hour with a tick.hold), its concurrency, the build sessions
+over 3 h, the needs-fixes rounds per PR, the quota curve (week_pct per day, 24 h
+rate, projected loss at the reset), the holds, the pauses and, apart, the
+quota's hard stops, the tick's errors, and the immobile cards (stalls():
 how long each item the governor's drive verdicts leave waits on the same
 waiting_on, from bin/observe's drive.verdict events; the improve-* cards not
 landed after 12 h or with a failed/lost run).
@@ -96,6 +97,25 @@ def intervals(evs: list[dict], stop: datetime) -> list[dict]:
         r["open"] = r["b"] is None
         r["b"] = r["b"] or max(r["a"], stop)
     return list(runs.values())
+
+
+def spans(evs: list[dict], on_kind: str, off_kind: str, stop: datetime) -> list[tuple]:
+    """A switch's on → off intervals from its events (still on: until `stop`)."""
+    out, on = [], None
+    for e in evs:
+        if e["kind"] == on_kind and on is None:
+            on = e["_t"]
+        elif e["kind"] == off_kind and on is not None:
+            out.append((on, e["_t"]))
+            on = None
+    if on is not None:
+        out.append((on, stop))
+    return out
+
+
+def span_hours(sp: list[tuple], start: datetime, stop: datetime) -> float:
+    """Hours of these intervals inside [start, stop)."""
+    return round(sum((min(b, stop) - max(a, start)).total_seconds() for a, b in sp if b > start and a < stop) / 3600, 1)
 
 
 def usage_now() -> dict | None:
@@ -250,16 +270,11 @@ def stats(day: str | None = None, days: int = 7) -> dict:
     total = sum(cost.values())
     prod_cost = sum(cost[f] for f in PRODUCTION)
 
-    # Pauses (operating/PAUSE) as intervals, holds as the Paris hours they fell in.
-    pauses, on = [], None
-    for e in every:
-        if e["kind"] == "pause.on" and on is None:
-            on = e["_t"]
-        elif e["kind"] == "pause.off" and on is not None:
-            pauses.append((on, e["_t"]))
-            on = None
-    if on is not None:
-        pauses.append((on, stop))
+    # Pauses (operating/PAUSE) and the quota's hard stops (runtime/quota.hardstop)
+    # as intervals, holds as the Paris hours they fell in.
+    pauses = spans(every, "pause.on", "pause.off", stop)
+    hardstops = spans(every, "quota.hardstop.on", "quota.hardstop.off", stop)
+    stopped = pauses + hardstops
     hold_hours = {e["_t"].astimezone(PARIS).replace(minute=0, second=0, microsecond=0)
                   for e in every if e["kind"] == "tick.hold"}
 
@@ -277,7 +292,7 @@ def stats(day: str | None = None, days: int = 7) -> dict:
         d = by_day[loc.date().isoformat()]
         all_slots += 1
         all_idle += n == 0
-        if loc.replace(minute=0, second=0, microsecond=0) in hold_hours or any(a < u and b > t for a, b in pauses):
+        if loc.replace(minute=0, second=0, microsecond=0) in hold_hours or any(a < u and b > t for a, b in stopped):
             d["excluded"] += 1
         else:
             d["slots"] += 1
@@ -342,8 +357,8 @@ def stats(day: str | None = None, days: int = 7) -> dict:
         "occupation": {
             "families": list(PRODUCTION),
             "half_hours": slots, "idle": idle, "idle_pct": pct(idle, slots),
-            "excluded_pause_or_hold": all_slots - slots,
-            "all_half_hours": all_slots, "idle_pct_all": pct(all_idle, all_slots),   # pauses and holds included
+            "excluded_pause_or_hold": all_slots - slots,   # quota hard stops included
+            "all_half_hours": all_slots, "idle_pct_all": pct(all_idle, all_slots),   # pauses, hard stops and holds included
             "by_day": [{"day": d, **by_day[d], "idle_pct": pct(by_day[d]["idle"], by_day[d]["slots"])}
                        for d in days_list if d in by_day],
             "by_paris_hour": [{"h": h, **by_hour[h], "idle_pct": pct(by_hour[h]["idle"], by_hour[h]["slots"])}
@@ -358,9 +373,8 @@ def stats(day: str | None = None, days: int = 7) -> dict:
                              for d in days_list if qday[d]],
                   "resets_seen": resets, "window_end": tail, "now": usage_now()},
         "holds": {"n": sum(holds.values()), "by_day": dict(holds)},
-        "pauses": {"n": sum(1 for e in evs if e["kind"] == "pause.on"),
-                   "hours": round(sum((min(b, stop) - max(a, start)).total_seconds() for a, b in pauses
-                                      if b > start and a < stop) / 3600, 1)},
+        "pauses": {"n": sum(1 for e in evs if e["kind"] == "pause.on"), "hours": span_hours(pauses, start, stop)},
+        "hardstops": {"n": sum(1 for e in evs if e["kind"] == "quota.hardstop.on"), "hours": span_hours(hardstops, start, stop)},
         "tick_errors": {"n": sum(errs.values()), "by_detail": dict(errs.most_common(8))},
         "stalls": stalls(hist, start, stop),
     }

@@ -2,7 +2,7 @@
 """observe — the Guildery's event log. Deterministic, no LLM.
 
 Diffs the state the Guildery already keeps in files (sessions, bridge messages,
-asks, PAUSE, NO_BUILD, stacks, the drive verdict, tick.log) and, with gh, the PRs on release branches, then
+asks, PAUSE, the quota's hard stop, NO_BUILD, stacks, the drive verdict, tick.log) and, with gh, the PRs on release branches, then
 appends what changed as dated events to memory/log/events/<Paris date>.jsonl. Once an
 hour it also samples the quota (quota.sample) and the machine (host.sample, bin/lib/host.py).
 Nothing has to call it at the right moment: whoever changed the state (a
@@ -186,6 +186,15 @@ def observe_files(st: dict, log: Log, now: str):
         why = pause.read_text().strip()[:200] if on else ""
         log(iso(pause.stat().st_mtime) if on else now, "pause.on" if on else "pause.off", reason=why)
     st["paused"] = on
+
+    # The weekly quota's hard stop (runtime/quota.hardstop, bin/tick): apart from
+    # PAUSE, so a stop the Director wanted and one the quota forced count apart.
+    hs = RUNTIME / "quota.hardstop"
+    on = hs.exists()
+    if on != st.get("hardstop", False):
+        why = hs.read_text().strip()[:200] if on else ""
+        log(iso(hs.stat().st_mtime) if on else now, "quota.hardstop.on" if on else "quota.hardstop.off", reason=why)
+    st["hardstop"] = on
 
     # Usine à l'arrêt (operating/NO_BUILD): no chantier starts, conversations run.
     nob = HOME / "operating/NO_BUILD"

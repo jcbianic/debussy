@@ -14,7 +14,8 @@ message's `chat_id`). Text you write in this terminal never reaches Discord.
 
 1. **`PAUSE` / `RESUME`** (the whole message, any case): the kill-switch, act at once.
    - PAUSE → write `operating/PAUSE` containing `paused by Director via Discord <ISO time>`
-   - RESUME → `rm -f operating/PAUSE`
+   - RESUME → `rm -f operating/PAUSE`, then `rm -f runtime/quota.hardstop` (the weekly
+     quota's hard stop: RESUME lifts it too)
    Reply in plain words, e.g. "Paused. Nothing new starts until you say RESUME."
    Also persist the message (step 5, without its wake-up).
 2. **`DISCORD OFF` / `DISCORD ON`** (the whole message, any case): the Discord
@@ -55,7 +56,8 @@ message's `chat_id`). Text you write in this terminal never reaches Discord.
      usually within a minute or two.
 
 ## Hard limits
-- Never edit anything except `bridge/inbox/*.md`, `operating/PAUSE`, `operating/DISCORD_OFF` and `operating/REMOTE_ON`.
+- Never edit anything except `bridge/inbox/*.md`, `operating/PAUSE`, `operating/DISCORD_OFF` and `operating/REMOTE_ON`;
+  never delete anything but those three switches and `runtime/quota.hardstop` (RESUME).
 - Never touch the product repo, open PRs, or run `bin/guildery spawn`. `@dept`
   messages go to the inbox with `to: <dept>`; `/new` (alone or before a
   message) goes in verbatim: the heartbeat routes them and opens the new

@@ -30,7 +30,7 @@ const NAV = [
   {k: "chat", l: "Conversation", icon: "chat", n: c => c.chat, nt: n => `${n} message${n > 1 ? "s" : ""} du maestro non lu${n > 1 ? "s" : ""}`},
   // Every setting of the console (renderSettings); the views that had them keep a shortcut.
   {k: "settings", l: "Réglages", icon: "settings", kids: [
-    {k: "settings", l: "Marche", hint: () => [S.paused.on ? "en pause" : "en marche", S.build_off.on && "orchestre arrêté", S.discord_off.on && "Discord coupé"].filter(Boolean).join(" · ")},
+    {k: "settings", l: "Marche", hint: () => [halt() ? halt().label.toLowerCase() : "en marche", S.build_off.on && "orchestre arrêté", S.discord_off.on && "Discord coupé"].filter(Boolean).join(" · ")},
     {k: "settings/budget", l: "Budget", hint: () => BUDGET_KEYS.some(budgetLevel) ? "consigne en cours" : "normal"},
     {k: "settings/factory", l: "Chantiers", hint: () => `${(S.workers_cfg || {}).max_workers ?? S.max_workers ?? "?"} en parallèle`},
     {k: "settings/routines", l: "Routines", hint: () => { const n = (S.routines || []).filter(o => o.enabled).length; return `${n} active${n > 1 ? "s" : ""}`; }},
@@ -296,9 +296,13 @@ const ring = (label, pct, title, {mark, text, sub, cls} = {}) => `<span class="r
     ${mark != null ? `<circle class="mk" cx="10" cy="10" r="7.5" pathLength="100" stroke-dasharray="1.5 100" stroke-dashoffset="${-(mark - .75)}"/>` : ""}</svg>
   <span class="rv"><b>${text != null ? esc(text) : pct == null ? "?" : Math.round(pct) + " %"}</b>${sub ? `<i>${esc(sub)}</i>` : ""}</span><small>${label}</small></span>`;
 
+// Stopped: his pause (operating/PAUSE) or the weekly quota's hard stop (runtime/quota.hardstop,
+// bin/tick); nothing starts either way and « Reprendre » lifts both. null when running.
+const halt = () => S.paused.on ? {label: "En pause", text: S.paused.text}
+  : S.hardstop.on ? {label: "Arrêt de quota", text: S.hardstop.text} : null;
 function renderBar() {
-  const {w, f, allowed, wTitle, fTitle} = quota(), g = gov(), paused = S.paused.on, hb = hostBad();
-  const head = paused ? {cls: "bad", icon: ico("pause"), long: "En pause", short: "En pause"}
+  const {w, f, allowed, wTitle, fTitle} = quota(), g = gov(), h = halt(), paused = !!h, hb = hostBad();
+  const head = paused ? {cls: "bad", icon: ico("pause"), long: h.label, short: h.label}
     : !live ? {cls: "stale", icon: ico("offline"), long: "Hors ligne", short: "Hors ligne"}
     : {cls: g.cls, icon: `<span class="dot ${g.pulse ? "live" : ""} ${hb.length ? "warn" : ""}"></span>`, long: g.long, short: g.short};
   const hdr = document.querySelector("header"), c = counts(), at = navParent(tab), dec = navBadge(navParent("decisions").n, c);
@@ -323,7 +327,7 @@ function renderBar() {
         ${S.build_off.on ? `<span class="bstop" title="Orchestre à l'arrêt : aucun chantier ne démarre, les conversations continuent${S.build_off.text ? ` (${esc(S.build_off.text)})` : ""} : État › Chantiers">Orchestre arrêté</span>` : ""}
         ${ico("chev", "chev")}</button>
       <button class="power" role="switch" aria-checked="${!paused}" onclick="togglePause()"
-        title="${paused ? "En pause : clique pour reprendre" : "En marche : clique pour mettre en pause (rien de nouveau ne démarre)"}"><span class="sw"></span>${paused ? "En pause" : "En marche"}</button>
+        title="${paused ? `${h.label} : clique pour reprendre` : "En marche : clique pour mettre en pause (rien de nouveau ne démarre)"}"><span class="sw"></span>${paused ? h.label : "En marche"}</button>
       <button class="power build" role="switch" aria-checked="${!S.build_off.on}" onclick="toggleBuild()"
         title="${S.build_off.on ? "Orchestre à l'arrêt : clique pour relancer les chantiers" : "Chantiers en marche : clique pour arrêter l'orchestre (aucun chantier ne démarre, les conversations continuent)"}"><span class="sw"></span>Chantiers</button>
     </span>`);
@@ -526,11 +530,11 @@ function usageStats() {
 }
 function statePanel() {
   if (!stateOpen) { if (tab !== "settings/usage") qhistAt = 0; return ""; }   // reopened: the curves reload (Réglages › Usage draws them too)
-  const {w, f, allowed, wTitle, fTitle} = quota(), g = gov(), paused = S.paused.on;
+  const {w, f, allowed, wTitle, fTitle} = quota(), g = gov(), h = halt(), paused = !!h;
   return `<div class="statepanel panel" role="dialog" aria-label="État de la Guildery">
     <div class="sp-h">État</div>
     <div class="sp-row"><span>Guildery</span><b><button class="power" role="switch" aria-checked="${!paused}" aria-label="Guildery en marche" onclick="togglePause()"
-      title="${paused ? "En pause : clique pour reprendre" : "En marche : clique pour mettre en pause (rien de nouveau ne démarre)"}"><span class="sw"></span></button></b></div>
+      title="${paused ? `${h.label} : clique pour reprendre` : "En marche : clique pour mettre en pause (rien de nouveau ne démarre)"}"><span class="sw"></span></button></b></div>
     <div class="sp-row"><span>Maestro</span><b class="${g.cls}">${g.pulse ? `<span class="dot live"></span>` : ""}${g.long}
       ${g.wake ? `<button class="small" title="Réveiller le maestro maintenant : il fait un tour de drive" onclick="wakeGov()">${ico("alarm")} Réveiller</button>` : ""}</b></div>
     <div class="sp-row"><span>Chantiers</span><b>${workers()}/${esc(S.max_workers)}
@@ -622,11 +626,11 @@ function ideaFab() {
 document.addEventListener("keydown", e => { if (e.key === "Escape" && ideaOpen) { e.stopImmediatePropagation(); ideaOpen = false; render(); document.querySelector(".fab-btn")?.focus(); } });
 document.addEventListener("click", e => { if (ideaOpen && e.target.isConnected && !e.target.closest(".fab")) { ideaOpen = false; render(); } });
 function wakeGov() {
-  if (S.paused.on) return alert("La Guildery est en pause : clique d'abord sur Reprendre.");
+  if (halt()) return alert(`La Guildery est à l'arrêt (${halt().label.toLowerCase()}) : clique d'abord sur Reprendre.`);
   send("wake", "/api/wake", {});
 }
 function togglePause() {
-  const on = !S.paused.on;
+  const on = !halt();
   if (on && !confirm("Mettre la Guildery en pause ? Rien de nouveau ne démarre (les sessions en cours continuent).")) return;
   send("pause", "/api/pause", {on});
 }
@@ -2415,7 +2419,7 @@ function renderBudget() {
   const burn = BUDGET_KEYS.some(k => budgetChoice(k) === "burn"), note = S.budget && S.budget.note;
   if (drafts["budget-workers"] == null && S.budget && S.budget.max_workers && BUDGET_KEYS.some(budgetLevel)) drafts["budget-workers"] = String(S.budget.max_workers);
   return `<section class="panel budget"><h2 class="sec">Consigne de budget</h2>
-    <div class="bstats"><span class="chip ${S.paused.on ? "bad" : "ok"}">${S.paused.on ? "en pause" : "actif"}</span><span class="chip">${esc(gov().long)}</span>
+    <div class="bstats"><span class="chip ${halt() ? "bad" : "ok"}">${halt() ? halt().label.toLowerCase() : "actif"}</span><span class="chip">${esc(gov().long)}</span>
       <span class="chip">${workers()}/${esc(S.max_workers)} chantiers</span><span class="chip">${usd(S.cost_today)} aujourd'hui</span>
       <span class="chip ${live ? "" : "warn"}">${live ? "en direct" : "hors ligne"} · ${hm(S.now)}</span></div>
     <p class="small muted" style="margin-top:0">${esc(S.quota.pace || "")}${note && BUDGET_KEYS.some(budgetLevel) ? ` — ${esc(note)}` : ""}</p>
@@ -2466,10 +2470,10 @@ function renderSettings(sub = "") {
       ${ttsPanel()}
       <div class="sig"><span>Suivi UX <span class="small muted">(onglets, clics, jamais ce que tu écris : <a href="#self/usage">Analytics</a>)</span></span><b><span class="chip ${on ? "ok" : "warn"}">${on ? "actif" : "coupé"}</span>
         <button class="small" onclick="uxToggle()">${on ? "Couper ici" : "Rallumer"}</button></b></div>`); }
-  const g = gov(), paused = S.paused.on, off = S.discord_off.on;
-  return nav + pane("Marche", `<div class="sp-row"><span>Guildery</span><b>${paused ? "en pause" : "en marche"}
+  const g = gov(), h = halt(), paused = !!h, off = S.discord_off.on;
+  return nav + pane("Marche", `<div class="sp-row"><span>Guildery</span><b>${paused ? h.label.toLowerCase() : "en marche"}
       <button class="power" role="switch" aria-checked="${!paused}" aria-label="Guildery en marche" onclick="togglePause()"
-        title="${paused ? "En pause : clique pour reprendre" : "En marche : clique pour mettre en pause (rien de nouveau ne démarre)"}"><span class="sw"></span></button></b></div>
+        title="${paused ? `${h.label} : clique pour reprendre` : "En marche : clique pour mettre en pause (rien de nouveau ne démarre)"}"><span class="sw"></span></button></b></div>
     <div class="sp-row"><span>Chantiers</span><b>${S.build_off.on ? "orchestre à l'arrêt" : "en marche"}
       <button class="power build" role="switch" aria-checked="${!S.build_off.on}" aria-label="Chantiers en marche" onclick="toggleBuild()"
         title="${S.build_off.on ? "Orchestre à l'arrêt : clique pour relancer les chantiers" : "Chantiers en marche : clique pour arrêter l'orchestre (aucun chantier ne démarre, les conversations continuent)"}"><span class="sw"></span></button></b></div>
@@ -3734,7 +3738,8 @@ function render() {
   renderBar();
   uxSeen(tab);
   const views = {releases: renderReleases, factory: renderFactory, lab: renderLab, decisions: renderDecisions, self: renderSelf, departments: renderDepartments, "departments/work": renderDeptWork, interactions: renderDeptGraph, committees: renderCommittees, chat: renderChat, demos: renderDemos, settings: renderSettings};
-  morph(document.getElementById("main"), (S.paused.on ? `<div class="banner bad"><b>En pause.</b> ${esc(S.paused.text)} <button class="small" onclick="togglePause()">Reprendre</button></div>` : "")
+  const h = halt();
+  morph(document.getElementById("main"), (h ? `<div class="banner bad"><b>${h.label}.</b> ${esc(h.text)} <button class="small" onclick="togglePause()">Reprendre</button></div>` : "")
     + (S.build_off.on ? `<div class="banner warn"><b>Orchestre à l'arrêt :</b> rien ne part en chantier, les sessions en cours finissent.
       <button class="small" onclick="go('dept/ops')">${ico("chat")} Parler à AIOps</button><button class="small" onclick="go('dept/air')">${ico("chat")} Parler à AIR</button>
       <button class="small" onclick="toggleBuild()">Relancer</button></div>` : "")

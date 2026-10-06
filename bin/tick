@@ -295,8 +295,10 @@ if [ -n "$followup" ]; then step "2c land: skipped (--followup)"; else step "2c 
 pending() { find "$MAILBOXES/governor" -maxdepth 1 -type f -name '*.md' -printf '%f\n' | sort; }
 snapshot="$RUNTIME/governor.pending"
 
-# 3. Kill-switch.
+# 3. Kill-switch, and the weekly quota's hard stop (step 4 writes it): both
+#    stay until the Director resumes (console « Reprendre », Discord RESUME).
 if [ -f "$PAUSE_FILE" ]; then step "3 pause: operating/PAUSE present"; log "paused"; drive_state paused "$(head -c 300 "$PAUSE_FILE")"; exit 0; fi
+if [ -f "$HARDSTOP_FILE" ]; then step "3 pause: runtime/quota.hardstop present"; log "stopped: quota hard-stop"; drive_state hard-stop "$(head -c 300 "$HARDSTOP_FILE")"; exit 0; fi
 step "3 pause: no operating/PAUSE"
 # Usine à l'arrêt (console switch « Chantiers »): steps 1–4b and 6 run, so the
 # Director keeps talking to the departments; no release-step scan (5a'), no
@@ -314,8 +316,8 @@ pace=$(quota 2>&1 || true)
 rc=0; quota check || rc=$?
 step "4 quota: usage check rc=$rc ($pace)"
 case $rc in
-  3) echo "quota hard-stop: $pace" > "$(act -o "$PAUSE_FILE")"
-     act "$here/notify" "⛔ Guildery paused — weekly quota ≥ $WEEKLY_HARD_PCT%. $pace"
+  3) echo "quota hard-stop: $pace" > "$(act -o "$HARDSTOP_FILE")"
+     act "$here/notify" "⛔ Guildery stopped — weekly quota ≥ $WEEKLY_HARD_PCT%: nothing starts until you resume (console « Reprendre », or RESUME). $pace"
      log "hard-stop $pace"; drive_state hard-stop "weekly quota ≥ $WEEKLY_HARD_PCT%"; exit 0 ;;
   2) log "hold: 5h window over its hold threshold ($pace)"
      drive_state hold "5-hour window over its hold threshold: no new session until it rolls"; exit 0 ;;

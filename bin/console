@@ -22,7 +22,8 @@ use of the console), the conversation.
 The page never acts. Every answer (a message, an ask answer, a verdict on a PR,
 a reply to a proposal) is written to bridge/inbox/ like a Discord message, and
 the governor applies it with a trace (Mauricio's rule: an answer is recorded,
-then applied). The exceptions: PAUSE, the kill-switch, DISCORD_OFF and NO_BUILD
+then applied). The exceptions: PAUSE, the kill-switch (« Reprendre » also
+removes runtime/quota.hardstop), DISCORD_OFF and NO_BUILD
 (« Chantiers »), which are files, and the remote access (« Ouvrir » writes
 REMOTE_ON, « Couper » removes it, « Autoriser… »/« Retirer » edit
 operating/remote-devices.json); his merge of a release into main from the Livraison tab, done by the
@@ -132,7 +133,8 @@ MODELS = {r: C[f"MODEL_{r}"] for r in ("scout", "default", "slow")}   # AIR role
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 SESSIONS = RUNTIME / "sessions"
 TELL = RUNTIME / "tell"   # the Director's messages to a running session (bin/guildery tell)
-PAUSE = HOME / "operating/PAUSE"
+PAUSE = HOME / "operating/PAUSE"   # the kill-switch: no session starts (bin/guildery, bin/tick), no model called here
+HARDSTOP = RUNTIME / "quota.hardstop"   # the weekly quota's hard stop (bin/tick): the same, until « Reprendre »
 DISCORD_OFF = Path(C["DISCORD_OFF_FILE"])   # nothing posted to Discord while it exists (bin/notify, bin/tick)
 NO_BUILD = HOME / "operating/NO_BUILD"   # orchestre à l'arrêt: no chantier spawns (bin/guildery, bin/tick)
 REMOTE_ON = HOME / "operating/REMOTE_ON"   # remote access open (Discord `REMOTE ON`, bin/responder, or « Ouvrir »); absent = closed
@@ -2367,7 +2369,10 @@ def relsum_prompt(rel: dict) -> str:
 
 
 def model_text(prompt: str, model: str, timeout: int = 180) -> str:
-    """One answer of a model, without tools nor session: its text, else RuntimeError."""
+    """One answer of a model, without tools nor session: its text, else RuntimeError.
+    Refused while the Guildery is paused or stopped by the quota: nothing new starts."""
+    if PAUSE.exists() or HARDSTOP.exists():
+        raise RuntimeError("Guildery en pause : aucun modèle n'est appelé avant la reprise")
     out = subprocess.run(["omp", "-p", "--mode", "json", "--model", model, "--no-tools", "--no-session", "--no-title"],
                          input=prompt, capture_output=True, text=True, timeout=timeout, cwd=HOME)
     # JSON lines: the answer is the last assistant message_end.
@@ -3684,7 +3689,7 @@ REMOTE = Remote()
 
 def watched_signature(include_events: bool) -> str:
     h = hashlib.sha1()
-    paths = [HOME / "bridge/asks.md", PAUSE, DISCORD_OFF, NO_BUILD, BUDGET, RUNTIME / "usage.json", RUNTIME / "logs/tick.log",
+    paths = [HOME / "bridge/asks.md", PAUSE, HARDSTOP, DISCORD_OFF, NO_BUILD, BUDGET, RUNTIME / "usage.json", RUNTIME / "logs/tick.log",
              RUNTIME / "drive/state.json", RUNTIME / "drive/verdict.json"]
     dirs = [INBOX, INBOX / "processed", OUTBOX, OUTBOX / "sent", MAIL, SESSIONS, LOG / "proposals",
             LOG / "daily", LOG / "weekly", HOME / "memory/journal", BRIEFS, HOME / "bridge/review", CONVERSATIONS, SUMMARIES,
@@ -3882,6 +3887,7 @@ def build_state() -> dict:
         **imagery_view(),   # Réglages › Apparence's slots; imagery_rev versions the page's image URLs
         "console_rev": console_rev(),   # the page offers a reload when it differs from the one it loaded with
         "paused": {"on": PAUSE.exists(), "text": read(PAUSE).strip()[:300]},
+        "hardstop": {"on": HARDSTOP.exists(), "text": read(HARDSTOP).strip()[:300]},   # the quota's hard stop, apart from his pause
         "discord_off": {"on": DISCORD_OFF.exists(), "text": read(DISCORD_OFF).strip()[:300]},
         "build_off": {"on": NO_BUILD.exists(), "text": read(NO_BUILD).strip()[:300]},
         "remote": REMOTE.view(),   # État › Accès distant
@@ -4299,6 +4305,9 @@ def act(path: str, d: dict) -> dict:
         # « Analyser maintenant » (Analytics): the production analyst now, through
         # its own unit, so a pass already going (Saturday's timer or an earlier
         # click) is never doubled. bin/compact production reads the note, then deletes it.
+        # Paused or stopped by the quota: nothing starts, the note isn't kept.
+        if PAUSE.exists() or HARDSTOP.exists():
+            return {"paused": True}
         unit = "guildery-compact@production.service"
         state = subprocess.run(["systemctl", "--user", "is-active", unit],
                                capture_output=True, text=True, timeout=10).stdout.strip()
@@ -4395,8 +4404,9 @@ def act(path: str, d: dict) -> dict:
     if path == "/api/pause":
         if d.get("on"):
             PAUSE.write_text(f"paused by Director via console {now_iso()}\n")
-        else:
+        else:   # « Reprendre » lifts the quota's hard stop too (bin/tick wrote it)
             PAUSE.unlink(missing_ok=True)
+            HARDSTOP.unlink(missing_ok=True)
             wake()
         STATE.bump()
         return {"paused": PAUSE.exists()}

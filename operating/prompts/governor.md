@@ -54,7 +54,10 @@ For each message (the Director's, or agent mail), decide:
   GitHub): see *Feedback left on GitHub*.
 - **drive / digest / ready / auto / deps** (`from: drive`, `from: digest`, `from:
   auto`, `from: deps`, or sweep mail saying a PR is ready for the Director): see *Drive* below.
-- `PAUSE` / `RESUME` from the Director: create / delete `operating/PAUSE`.
+- `PAUSE` / `RESUME` from the Director: create / delete `operating/PAUSE`; RESUME
+  also deletes `runtime/quota.hardstop` (the weekly quota's hard stop, written by
+  the tick). While either exists no session starts (`bin/guildery spawn` exits 3,
+  `--force` included): don't retry.
 
 ## Ops runs (agent mail)
 The mail is under *Agent mail to handle*, the main chat so far above it.

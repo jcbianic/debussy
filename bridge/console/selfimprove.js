@@ -352,11 +352,11 @@ function uxRequest() {
     delete drafts.uxreq; convCur["dept-ops"] = j.thread; openThread({id: "dept-ops", to: "ops", title: "AIOps"}); });
 }
 // « Analyser maintenant »: the production analyst (bin/compact production) through its unit; the
-// server says whether it started it or one was already going.
+// server says whether it started it, one was already going, or the Guildery is stopped (pause, quota).
 let prodRun = "";
 function productionRun() {
   send("prodrun", "/api/production/run", {note: drafts.prodrun || ""}, j => {
-    prodRun = j.running ? "déjà en cours" : "lancée"; if (j.started) delete drafts.prodrun; });
+    prodRun = j.paused ? "non lancée : la Guildery est à l'arrêt, reprends-la d'abord" : j.running ? "déjà en cours" : "lancée"; if (j.started) delete drafts.prodrun; });
 }
 // Analytics (sub-tab key `usage`, kept for the log's continuity): a period, a
 // curve of the minutes viewed, and one tab picked in the table filters the rest.

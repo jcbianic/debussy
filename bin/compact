@@ -49,6 +49,15 @@ if [ "$purged" -gt 0 ]; then
   echo "$(date -Iseconds) compact purged $purged verify results/logs older than ${VERIFY_KEEP_DAYS:-30} days" >> "$LOGS/compact.log"
 fi
 
+# Paused (operating/PAUSE) or stopped by the weekly quota (runtime/quota.hardstop):
+# no session, no prompt; the purges above still ran. Exit 0: a skipped pass is
+# not a failed unit. The next timer, after the Director resumes, does the work.
+skip=""; [ -f "$HARDSTOP_FILE" ] && skip="quota hard-stop"; [ -f "$PAUSE_FILE" ] && skip=paused
+if [ -n "$skip" ]; then
+  echo "$(date -Iseconds) compact $mode $day skipped: $skip" >> "$LOGS/compact.log"
+  echo "skipped: $skip"; exit 0
+fi
+
 events() { # day days → the raw events, oldest first, trimmed to fit a prompt
   local d=$1 n=$2 i
   for i in $(seq $((n - 1)) -1 0); do
@@ -136,7 +145,8 @@ case $mode in
   *) echo "usage: compact daily|weekly|production [YYYY-MM-DD]" >&2; exit 2 ;;
 esac
 
-# --force: a few dollars of reflection a day is part of the budget, not optional.
+# --force: a few dollars of reflection a day is part of the budget, not
+# optional (a pause or the quota's hard stop is: skipped above).
 id=$("$here/guildery" spawn "compact-$mode" --dept ops --force --model "$model" --budget "$budget" --prompt-file "$prompt")
 echo "$(date -Iseconds) compact $mode $day → $out (session $id)" >> "$LOGS/compact.log"
 echo "$id"
