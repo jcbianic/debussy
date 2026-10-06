@@ -18,7 +18,7 @@ from tests.support import ROOT, load_script
 
 SCRIPT = ROOT / "bin/instance-new"
 CONF_KEYS = ("INSTANCE_NAME", "PRODUCT_NAME", "PRODUCT_PITCH", "RELEASE_NOTES_URL",
-             "INKLYNE_REPO", "INKLYNE_DIR", "MODULES_OFF")
+             "INKLYNE_REPO", "INKLYNE_DIR", "MODULES_OFF", "STACK_BIND", "CONSOLE_BIND", "REVIEW_BIND")
 
 
 def named_departments(w: dict) -> set:
@@ -39,9 +39,16 @@ class InstanceNew(unittest.TestCase):
         for name in ("gh", "omp"):   # bin/doctor, when there is one, asks them: never the network
             (stubs / name).write_text("#!/bin/sh\nexit 0\n")
             (stubs / name).chmod(0o755)
+        # bin/doctor's quota line (bin/usage check): a token and a reading, never the network.
+        creds = self.tmp / "credentials.json"
+        creds.write_text('{"claudeAiOauth": {"accessToken": "tok"}}')
+        (stubs / "curl").write_text("#!/bin/sh\nnow=$(date -u +%s)\n"
+                                    "printf '{\"five_hour\": {\"utilization\": 10, \"resets_at\": \"%s\"}, \"seven_day\": {\"utilization\": 10, \"resets_at\": \"%s\"}}'"
+                                    " \"$(date -u -d @$((now + 7200)) +%FT%TZ)\" \"$(date -u -d @$((now + 259200)) +%FT%TZ)\"\n")
+        (stubs / "curl").chmod(0o755)
         drop = ("GUILDERY_HOME", "GUILDERY_INSTANCE_CONF", *CONF_KEYS)
         self.env = {k: v for k, v in os.environ.items() if k not in drop}
-        self.env.update(PATH=f"{stubs}:{os.environ['PATH']}", TMPDIR=str(self.tmp),
+        self.env.update(PATH=f"{stubs}:{os.environ['PATH']}", TMPDIR=str(self.tmp), CLAUDE_CREDENTIALS=str(creds),
                         GUILDERY_CACHE=str(self.tmp / "absent/cache"), SECRETS_FILE=str(self.tmp / "absent.env"),
                         GIT_AUTHOR_NAME="test", GIT_AUTHOR_EMAIL="test@example.invalid",
                         GIT_COMMITTER_NAME="test", GIT_COMMITTER_EMAIL="test@example.invalid")
@@ -79,7 +86,8 @@ class InstanceNew(unittest.TestCase):
                          [".gitattributes", "instance.conf", "operating/NO_BUILD"])
         self.assertEqual(self.conf(home), {
             "INSTANCE_NAME": "Demo", "PRODUCT_NAME": "Demo", "PRODUCT_PITCH": "", "RELEASE_NOTES_URL": "",
-            "INKLYNE_REPO": "", "INKLYNE_DIR": "", "MODULES_OFF": "verify stacks release-watch discord"})
+            "INKLYNE_REPO": "", "INKLYNE_DIR": "", "MODULES_OFF": "verify stacks release-watch discord",
+            "STACK_BIND": "127.0.0.1", "CONSOLE_BIND": "127.0.0.1", "REVIEW_BIND": "127.0.0.1"})
         owned = ["constitution.md", "norms/x.md", "departments/roster.json", "operating/prompts/governor.md",
                  "operating/workflows.json", "operating/pipeline.json"]
         attrs = self.git(home, "check-attr", "merge", "--", *owned, "bin/tick").splitlines()
@@ -97,7 +105,8 @@ class InstanceNew(unittest.TestCase):
         self.assertRegex(r.stdout, re.compile(r"^    gh ", re.M))
         self.assertIn("calls naming inklyne: 0\n", r.stdout)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertEqual(self.git(home, "status", "--porcelain", "--ignored"), "")   # the tick ran elsewhere
+        # The tick ran elsewhere: the doctor's quota reading is all the check left.
+        self.assertEqual(self.git(home, "status", "--porcelain", "--ignored", "--untracked-files=all"), "!! runtime/usage.json")
 
     def test_depts_keep_only_those_in_roster_and_workflows(self):
         # governor, ops and product, those of them this tree has (an instance may have cut them already)

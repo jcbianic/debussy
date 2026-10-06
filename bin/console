@@ -4658,7 +4658,7 @@ def build_state() -> dict:
         "portal": f"http://{lan_host()}:{C['STACK_PORTAL_PORT']}/?t={read(RUNTIME / 'stacks/portal.token').strip()}"
                   if (RUNTIME / "stacks/portal.token").exists() else "",
         "events": ev, "docs": docs(), "demos": demos(), "tick": tick_tail(),
-        "factory": FACTORY.factory(sess, HOME, RUNTIME, MAIL, INBOX),
+        "factory": FACTORY.factory(sess, HOME, RUNTIME, MAIL, INBOX, [HOME] + ([Path(C["INKLYNE_DIR"])] if C["INKLYNE_DIR"] else [])),
         # Each agent's mail, received and handled (its page's « Courrier »): first paragraphs only, the whole text via /api/mail.
         "mail_log": {r["id"]: FACTORY.mail_log(r["id"], RUNTIME, INBOX, SESSIONS) for r in roster()},
     }

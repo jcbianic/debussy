@@ -10,8 +10,8 @@ else starts. Sources, all files:
   ~/.claude/projects/<slug>/<session id>.jsonl, written as they go. A legacy
   Guildery record (no `agent`) is one of them: its id is the Claude session id.
 - omp (oh-my-pi) processes, which keep no pid registry: found in /proc (none,
-  macOS: through ps, without the file each holds open), their
-  transcript is the session file they hold open,
+  macOS: through ps, and one lsof for the file each holds open and its cwd),
+  their transcript is the session file they hold open,
   ~/.omp/agent/sessions/<slug>/<timestamp>_<session id>.jsonl. A Guildery
   record of omp (`agent: omp`) names that session (`session`, several runs of
   one session share it, one running at most) and its file (`transcript`).
@@ -191,29 +191,65 @@ def _proc_start(pid: int) -> float | None:
     return btime + ticks / os.sysconf("SC_CLK_TCK")
 
 
-def _omp_processes() -> list[tuple[int, list[str], Path | None]]:
+def _held(pids: list[int]) -> dict[int, tuple[list[Path], str]]:
+    """Per process, the files it holds open and its cwd: /proc/<pid>/fd and
+    /proc/<pid>/cwd; no /proc (macOS): one lsof for them all (no lsof: nothing)."""
+    out: dict[int, tuple[list[Path], str]] = {}
+    if PROC.is_dir():
+        for pid in pids:
+            files = []
+            try:
+                for fd in (PROC / str(pid) / "fd").iterdir():
+                    files.append(Path(os.readlink(fd)))
+            except OSError:
+                pass
+            try:
+                cwd = os.readlink(PROC / str(pid) / "cwd")
+            except OSError:
+                cwd = ""
+            out[pid] = (files, cwd)
+        return out
+    if not pids:
+        return out
+    try:   # -F: one field per line, p<pid> then per descriptor f<fd>, t<type>, n<name>
+        lines = subprocess.run(["lsof", "-w", "-a", "-p", ",".join(map(str, pids)), "-Fpftn"],
+                               capture_output=True, text=True, timeout=10).stdout.splitlines()
+    except (OSError, subprocess.SubprocessError):
+        return out
+    pid, fd = None, None
+    for line in lines:
+        tag, val = line[:1], line[1:]
+        if tag == "p" and val.isdigit():
+            pid, fd = int(val), None
+            out[pid] = ([], "")
+        elif tag == "f":
+            fd = val
+        elif tag == "n" and pid is not None:
+            files, cwd = out[pid]
+            if fd == "cwd":
+                out[pid] = (files, val)
+            else:
+                files.append(Path(val))
+    return out
+
+
+def _omp_processes() -> list[tuple[int, list[str], Path | None, str]]:
     """Live omp agents (not their __omp_worker_* helpers), each with the session
-    file it holds open (None with --no-session)."""
+    file it holds open (None with --no-session) and its cwd ("" unknown)."""
     root = OMP / "sessions"
-    out = []
     if PROC.is_dir():
         procs = ((int(d.name), _cmdline(int(d.name))) for d in PROC.iterdir() if d.name.isdigit())
     else:   # one ps for them all
         procs = ((int(p), rest.split()) for p, _, rest in (l.strip().partition(" ") for l in _ps("-A", "-o", "pid=,command=").splitlines())
                  if p.isdigit())
-    for pid, argv in procs:
-        d = PROC / str(pid)
-        if not any(os.path.basename(a) == "omp" for a in argv[:2]) or any(a.startswith("__omp_") for a in argv):
-            continue
-        files = []
-        try:
-            for fd in (d / "fd").iterdir():
-                t = Path(os.readlink(fd))
-                if t.suffix == ".jsonl" and t.parent.parent == root:   # not a subagent's <session>/<Agent>.jsonl
-                    files.append(t)
-        except OSError:
-            pass
-        out.append((pid, argv, max(files, key=lambda p: p.stat().st_mtime) if files else None))
+    agents = [(pid, argv) for pid, argv in procs
+              if any(os.path.basename(a) == "omp" for a in argv[:2]) and not any(a.startswith("__omp_") for a in argv)]
+    held = _held([pid for pid, _ in agents])
+    out = []
+    for pid, argv in agents:
+        files, cwd = held.get(pid, ([], ""))
+        files = [t for t in files if t.suffix == ".jsonl" and t.parent.parent == root]   # not a subagent's <session>/<Agent>.jsonl
+        out.append((pid, argv, max(files, key=lambda p: p.stat().st_mtime) if files else None, cwd))
     return out
 
 
@@ -243,17 +279,16 @@ def _omp_meta(path: Path) -> dict:
     return meta
 
 
-def _omp_rows(home: Path, ours: dict) -> list[dict]:
-    """ours: the running Guildery records by omp session id."""
+def _omp_rows(ours: dict, mine) -> list[dict]:
+    """ours: the running Guildery records by omp session id; mine: is a cwd the instance's."""
     rows = []
-    for pid, argv, tr in _omp_processes():
+    for pid, argv, tr, pcwd in _omp_processes():
         meta = _omp_meta(tr) if tr else {}
-        try:
-            cwd = meta.get("cwd") or (os.readlink(f"/proc/{pid}/cwd") if PROC.is_dir() else "")
-        except OSError:
-            cwd = ""
+        cwd = meta.get("cwd") or pcwd
         sid = meta.get("id") or ""
         g = ours.get(sid) if sid else None
+        if not g and not mine(cwd):
+            continue
         start = _proc_start(pid)
         rows.append({
             "pid": pid, "session_id": sid, "cwd": cwd, "agent": "omp", "kind": None, "entrypoint": None,
@@ -261,7 +296,7 @@ def _omp_rows(home: Path, ours: dict) -> list[dict]:
             "governed": bool(g), "role": (g or {}).get("role"), "scope": (g or {}).get("scope") or {},
             "worker": bool((g or {}).get("worker")), "gid": (g or {}).get("id"),
             "model": (g or {}).get("model") or meta.get("model") or next((argv[i + 1] for i, a in enumerate(argv[:-1]) if a == "--model"), ""),
-            "headless": "-p" in argv or "--print" in argv, "in_home": cwd.startswith(str(home)),
+            "headless": "-p" in argv or "--print" in argv,
             **_activity(tr),
             "resume": f"cd {cwd} && omp --resume {sid}" if sid else "",
         })
@@ -281,10 +316,36 @@ def _activity(tr: Path | None) -> dict:
             "busy": bool(last and last["kind"] != "say" and not quiet)}
 
 
-def host_sessions(guildery_sessions: list[dict], home: Path) -> list[dict]:
-    """Every live Claude Code or omp process on this machine, Guildery or not.
-    A Claude process is a legacy record's by id; an omp process is the running
-    record's of its session. gid: that record's id."""
+def _instance_dirs(home: Path, roots: list[Path]):
+    """A cwd → is it this instance's: under a root (GUILDERY_HOME, INKLYNE_DIR)
+    or one of its git worktrees, or a sibling worktree of the home (<home>-*).
+    Real paths on both sides (macOS: /tmp is /private/tmp)."""
+    dirs = set()
+    for r in roots:
+        dirs.add(os.path.realpath(r))
+        try:
+            wt = subprocess.run(["git", "-C", str(r), "worktree", "list", "--porcelain"],
+                                capture_output=True, text=True, timeout=10).stdout
+        except (OSError, subprocess.SubprocessError):
+            wt = ""
+        dirs.update(os.path.realpath(l[len("worktree "):]) for l in wt.splitlines() if l.startswith("worktree "))
+    sibling = os.path.realpath(home) + "-"
+
+    def mine(cwd: str) -> bool:
+        if not cwd:
+            return False
+        c = os.path.realpath(cwd)
+        return c.startswith(sibling) or any(c == d or c.startswith(d + os.sep) for d in dirs)
+    return mine
+
+
+def host_sessions(guildery_sessions: list[dict], home: Path, roots: list[Path]) -> list[dict]:
+    """The live Claude Code or omp processes of this instance: governed (a
+    record knows the session) or working in its directories (_instance_dirs);
+    another repository's are neither listed nor read. A Claude process is a
+    legacy record's by id; an omp process is the running record's of its
+    session. gid: that record's id."""
+    mine = _instance_dirs(home, roots)
     ours = {s["id"]: s for s in guildery_sessions if not s.get("agent")}
     by_session = {s["session"]: s for s in guildery_sessions if s.get("agent") and s.get("session") and s.get("status") == "running"}
     rows = []
@@ -299,6 +360,8 @@ def host_sessions(guildery_sessions: list[dict], home: Path) -> list[dict]:
         name = next((argv[i + 1] for i, a in enumerate(argv[:-1]) if a == "--name"), "")
         g = ours.get(sid)
         cwd = reg.get("cwd") or ""
+        if not g and not mine(cwd):
+            continue
         tr = transcript(sid)
         rows.append({
             "pid": pid, "session_id": sid, "cwd": cwd, "agent": "claude", "kind": reg.get("kind"), "entrypoint": reg.get("entrypoint"),
@@ -307,11 +370,11 @@ def host_sessions(guildery_sessions: list[dict], home: Path) -> list[dict]:
             "scope": (g or {}).get("scope") or {},
             "worker": bool((g or {}).get("worker")), "gid": (g or {}).get("id"),
             "model": (g or {}).get("model") or next((argv[i + 1] for i, a in enumerate(argv[:-1]) if a == "--model"), ""),
-            "headless": "-p" in argv, "in_home": cwd.startswith(str(home)),
+            "headless": "-p" in argv,
             **_activity(tr),
             "resume": f"cd {cwd} && claude --resume {sid}",
         })
-    rows += _omp_rows(home, by_session)
+    rows += _omp_rows(by_session, mine)
     # Guildery sessions first (workers before conversations), then the rest.
     rows.sort(key=lambda r: (not r["governed"], not r["worker"], r["started_at"] or ""))
     return rows
@@ -453,9 +516,10 @@ def mail_text(agent: str, name: str, runtime: Path, inbox: Path, n: int = 30) ->
     return None
 
 
-def factory(guildery_sessions: list[dict], home: Path, runtime: Path, mail: Path, inbox: Path) -> dict:
+def factory(guildery_sessions: list[dict], home: Path, runtime: Path, mail: Path, inbox: Path, roots: list[Path]) -> dict:
+    """roots: the instance's directories (GUILDERY_HOME, INKLYNE_DIR), whose sessions the Usine shows."""
     return {
-        "host": host_sessions(guildery_sessions, home),
+        "host": host_sessions(guildery_sessions, home, roots),
         "tick": _read_json(runtime / "drive/state.json"),
         "verdict": _read_json(runtime / "drive/verdict.json"),
         "queues": queues(mail, inbox, runtime),
@@ -470,5 +534,5 @@ def watched() -> list[Path]:
         if reg.get("sessionId") and reg.get("pid") and _alive(int(reg["pid"])):
             if tr := transcript(reg["sessionId"]):
                 out.append(tr)
-    out += [tr for _, _, tr in _omp_processes() if tr]
+    out += [tr for _, _, tr, _ in _omp_processes() if tr]
     return out

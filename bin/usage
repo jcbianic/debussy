@@ -7,15 +7,24 @@
 #   usage check    exit 0 ok | 1 ahead of pace | 2 5-hour window full
 #                       | 3 weekly hard cap | 4 quota unknown
 # Source: the OAuth usage endpoint Claude Code's /usage reads, with the token
-# Claude Code keeps in ~/.claude/.credentials.json. Cached for USAGE_TTL_S.
+# Claude Code keeps in ~/.claude/.credentials.json ($CLAUDE_CREDENTIALS) or, no
+# such file (macOS), in the Keychain entry « Claude Code-credentials » (same
+# JSON, read with `security`). Cached for USAGE_TTL_S.
 set -euo pipefail
 . "$(dirname "$(readlink -f "$0")")/../guildery.conf"
 mkdir -p "$RUNTIME"
 cache="$RUNTIME/usage.json"
 
+# Claude Code's credentials JSON: the file, else (macOS) its Keychain entry.
+credentials() {
+  if [ -e "$CLAUDE_CREDENTIALS" ]; then cat "$CLAUDE_CREDENTIALS"
+  elif command -v security >/dev/null; then security find-generic-password -s "Claude Code-credentials" -w
+  else return 1; fi
+}
+
 fetch() {
   local tok
-  tok=$(jq -r '.claudeAiOauth.accessToken // empty' "$CLAUDE_CREDENTIALS" 2>/dev/null) || return 1
+  tok=$(credentials 2>/dev/null | jq -r '.claudeAiOauth.accessToken // empty' 2>/dev/null) || return 1
   [ -n "$tok" ] || return 1
   curl -fsS -m 15 https://api.anthropic.com/api/oauth/usage \
     -H "Authorization: Bearer $tok" -H 'anthropic-beta: oauth-2025-04-20' |

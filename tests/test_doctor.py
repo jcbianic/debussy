@@ -42,31 +42,74 @@ def farm(d: Path, without: set) -> Path:
 
 
 class Doctor(unittest.TestCase):
+    """bin/doctor with today's tools (gh, omp and security stubbed), its quota read from a fresh cache."""
+
     def setUp(self):
         self.home = tmp_home(self)
-        self.bin = self.home / "path"
-        self.bin.mkdir()
-        for name in ("bash", "date", "stat", "nproc"):
-            (self.bin / name).symlink_to(shutil.which(name))
+        self.bin = farm(self.home / "path", {"gh", "omp", "security", "curl", "python3"})
         (self.bin / "python3").symlink_to(sys.executable)
-        for name in ("flock", "jq", "git", "gh", "node", "omp", "setsid"):
+        for name in ("gh", "omp"):
             stub(self.bin, name)
+        self.creds = self.home / "credentials.json"
+        self.creds.write_text('{"claudeAiOauth": {"accessToken": "tok-file"}}')
+        now = int(time.time())
+        self.reading = json.dumps({"fetched_at": now, "five_hour": {"utilization": 10, "resets_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now + 7200))},
+                                   "seven_day": {"utilization": 10, "resets_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now + 3 * 86400))}})
+        (self.home / "runtime/usage.json").write_text(self.reading)
 
     def doctor(self):
-        return subprocess.run([BASH, str(ROOT / "bin/doctor")], capture_output=True, text=True,
-                              env={"PATH": str(self.bin), "HOME": str(self.home)})
+        return subprocess.run([BASH, str(ROOT / "bin/doctor")], capture_output=True, text=True, timeout=60,
+                              env={"PATH": str(self.bin), "HOME": str(self.home), "GUILDERY_HOME": str(self.home),
+                                   "GUILDERY_CACHE": str(self.home / "cache"), "CLAUDE_CREDENTIALS": str(self.creds)})
+
+    def missing(self, r) -> list:
+        return [l for l in r.stdout.splitlines() if l.startswith("missing")]
 
     def test_all_there(self):
         r = self.doctor()
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertNotIn("missing", r.stdout)
+        self.assertIn(f"ok       quota readable (credentials file {self.creds})\n", r.stdout)
 
     def test_flock_missing(self):
         (self.bin / "flock").unlink()
         r = self.doctor()
         self.assertEqual(r.returncode, 1)
-        self.assertEqual([l for l in r.stdout.splitlines() if l.startswith("missing")],
-                         ["missing  flock: brew install flock"])
+        self.assertEqual(self.missing(r), ["missing  flock: brew install flock"])
+
+    def test_bsd_find_and_sed(self):
+        """macOS's own find and sed: no --version, so no -printf nor GNU sed -i."""
+        for name in ("find", "sed"):
+            (self.bin / name).unlink()
+            stub(self.bin, name, f'echo "{name}: illegal option -- -" >&2; exit 1')
+        r = self.doctor()
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual(self.missing(r), [
+            'missing  GNU find (find -printf): brew install findutils, then put "$(brew --prefix)/opt/findutils/libexec/gnubin" first in PATH',
+            'missing  GNU sed (sed -i): brew install gnu-sed, then put "$(brew --prefix)/opt/gnu-sed/libexec/gnubin" first in PATH'])
+
+    def test_quota_unknown(self):
+        """No reading and no token: the quota line is missing, naming where it looked."""
+        (self.home / "runtime/usage.json").unlink()
+        self.creds.unlink()
+        r = self.doctor()
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual([l.split(":")[0] for l in self.missing(r)],
+                         [f"missing  quota readable (neither {self.creds} nor a Keychain)"])
+
+    def test_quota_from_keychain(self):
+        """No credentials file (macOS): bin/usage takes the token from the Keychain, the same JSON."""
+        (self.home / "runtime/usage.json").unlink()
+        self.creds.unlink()
+        stub(self.bin, "security", """[ "$*" = 'find-generic-password -s Claude Code-credentials -w' ] || exit 44
+echo '{"claudeAiOauth": {"accessToken": "tok-keychain"}}'""")
+        stub(self.bin, "curl", f"""case "$*" in *"Authorization: Bearer tok-keychain"*) ;; *) exit 22 ;; esac
+cat <<'EOF'
+{json.dumps({k: v for k, v in json.loads(self.reading).items() if k != "fetched_at"})}
+EOF""")
+        r = self.doctor()
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("ok       quota readable (Keychain, Claude Code-credentials)\n", r.stdout)
 
 
 class Guildery(unittest.TestCase):
@@ -145,7 +188,7 @@ class NoProc(unittest.TestCase):
         p = subprocess.Popen([str(self.home / "omp"), "30"])
         self.addCleanup(p.wait)
         self.addCleanup(p.kill)
-        found = [(pid, tr) for pid, _, tr in factory._omp_processes() if pid == p.pid]
+        found = [(pid, tr) for pid, _, tr, _ in factory._omp_processes() if pid == p.pid]
         self.assertEqual(found, [(p.pid, None)])
         self.assertIsNone(factory._proc_start(999_999_999))
 
