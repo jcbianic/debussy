@@ -11,6 +11,7 @@ operating/REMOTE_ON
 operating/remote-devices.json
 operating/budget.json
 operating/workers.json
+operating/skin.json
 operating/ledger/*.jsonl
 runtime/
 __pycache__/

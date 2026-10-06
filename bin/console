@@ -107,7 +107,7 @@ C = conf("INKLYNE_REPO", "INKLYNE_DIR", "RELEASE_BRANCH", "STACK_BIND", "STACK_H
          "CONSOLE_BIND", "CONSOLE_PORT", "CONSOLE_TLS_CERT", "CONSOLE_TLS_KEY", "WEEKLY_HARD_PCT", "PR_MAX_TOTAL_LOC",
          "MODEL_scout", "MODEL_default", "MODEL_slow", "CONTEXT_WARN_PCT", "DISCORD_OFF_FILE",
          "LAN_NET", "REMOTE_DEVICES", "REMOTE_IDLE_MIN", "VOICE_TTS", "VOICE_TTS_DEVICE",
-         "PRODUCT_NAME", "PRODUCT_PITCH", "RELEASE_NOTES_URL", "INSTANCE_NAME", "INSTANCE_TAGLINE")
+         "PRODUCT_NAME", "PRODUCT_PITCH", "RELEASE_NOTES_URL", "INSTANCE_NAME", "INSTANCE_TAGLINE", "CONSOLE_SKIN")
 REPO = C["INKLYNE_REPO"]
 # The product as the prompts name it (guildery.conf § Instance): « le Director d'Inklyne (…) ».
 OF_PRODUCT = ("d'" if C["PRODUCT_NAME"][:1].lower() in tuple("aeiouyéèêàâîôû") else "de ") + C["PRODUCT_NAME"]
@@ -129,6 +129,7 @@ REMOTE_ON = HOME / "operating/REMOTE_ON"   # remote access open (Discord `REMOTE
 DEVICES_FILE = HOME / "operating/remote-devices.json"   # {ip: name}: the remote devices authorised from the console (0600)
 BUDGET = HOME / "operating/budget.json"   # read by guildery.conf: the same numbers for every script
 WORKERS = HOME / "operating/workers.json"   # read by guildery.conf: the chantiers' cap, the builders' profile and budget
+SKIN = HOME / "operating/skin.json"   # {"skin": id}: the console's skin chosen in Réglages › Apparence (git-ignored)
 LOG = HOME / "memory/log"
 PAGE = HOME / "bridge/console/index.html"
 PROTOTYPE = HOME / "bridge/console/prototype.html"   # « Atelier » direction, fictional data (proposal 2026-10-03-d21)
@@ -3656,6 +3657,44 @@ def console_rev() -> str:
     return _CONSOLE_REV["rev"]
 
 
+# Skins (proposal 2026-10-06-d15): one file bridge/console/skin-<id>.css each, whose first line is
+# « /* Skin: <Name> — <description> */ ». The page links the instance's before console.css:
+# operating/skin.json, else CONSOLE_SKIN (guildery.conf § Instance), else atelier; an unknown id is atelier.
+SKIN_DEFAULT = "atelier"
+SKIN_HEAD = re.compile(r"/\*\s*Skin:\s*(.+?)\s+—\s+(.+?)\s*\*/")
+
+
+def skins() -> list[dict]:
+    """[{id, name, description, bg, accent}]: every skin file, its light background and accent for
+    Réglages › Apparence's swatches."""
+    out = []
+    for p in sorted(CONSOLE_DIR.glob("skin-*.css")):
+        sid = p.stem.removeprefix("skin-")
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", sid):   # the GET route serves no other name
+            continue
+        try:
+            text = p.read_text()
+        except OSError:
+            continue
+        head = SKIN_HEAD.match(text.partition("\n")[0].strip())
+        color = lambda k: (re.search(rf"--{k}:(#[0-9a-fA-F]{{3,8}})\b", text) or [None, ""])[1]   # noqa: E731
+        out.append({"id": sid, "name": head[1] if head else sid.capitalize(), "description": head[2] if head else "",
+                    "bg": color("bg"), "accent": color("accent")})
+    return out
+
+
+def skin_current(known: list[dict] | None = None) -> str:
+    """The skin's id: operating/skin.json's when the file exists, else CONSOLE_SKIN; unknown: atelier."""
+    sid = C["CONSOLE_SKIN"]
+    if SKIN.exists():
+        try:
+            sid = json.loads(SKIN.read_text()).get("skin")
+        except (OSError, ValueError, AttributeError):
+            sid = None
+    ids = {s["id"] for s in (skins() if known is None else known)}
+    return sid if isinstance(sid, str) and sid in ids else SKIN_DEFAULT
+
+
 
 def build_state() -> dict:
     msgs = messages()
@@ -3682,9 +3721,11 @@ def build_state() -> dict:
     recent = {t["id"] for t in index[:40]}
     for t in index:
         t["loaded"] = t["id"] in recent
+    sk = skins()
     return {
         "now": now_iso(), "release_branch": C["RELEASE_BRANCH"], "repo": REPO,
         "instance_name": C["INSTANCE_NAME"], "instance_tagline": C["INSTANCE_TAGLINE"],
+        "skins": sk, "skin": skin_current(sk),   # Réglages › Apparence; the page swaps its skin's <link> when it differs
         "console_rev": console_rev(),   # the page offers a reload when it differs from the one it loaded with
         "paused": {"on": PAUSE.exists(), "text": read(PAUSE).strip()[:300]},
         "discord_off": {"on": DISCORD_OFF.exists(), "text": read(DISCORD_OFF).strip()[:300]},
@@ -4299,6 +4340,18 @@ def act(path: str, d: dict) -> dict:
             body += f"\n\nNote : {note}"
         write_inbox({"budget": " ".join(f"{k}={doc.get(k, {}).get('mode', 'normal')}" for k in BUDGET_LEVELS)}, body)
         return {"budget": budget()}
+
+    if path == "/api/skin":
+        # Réglages › Apparence (proposal 2026-10-06-d15): the instance's skin, for every device of it;
+        # the others swap theirs at their next state.
+        sid = d.get("skin")
+        if not isinstance(sid, str) or sid not in {s["id"] for s in skins()}:
+            raise ValueError("skin inconnu")
+        tmp = SKIN.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"skin": sid}) + "\n")
+        os.replace(tmp, SKIN)
+        STATE.bump()
+        return {"skin": sid}
 
     if path == "/api/workers":
         # The chantiers' cap, the drive's period and the builders' model,
@@ -4917,8 +4970,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_header("Set-Cookie", f"{COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0{SECURE}")
             self.send_header("Location", "/")
             self.end_headers()
-        elif url.path == "/":
-            self.send(200, read(PAGE).encode(), "text/html; charset=utf-8",
+        elif url.path == "/":   # with the instance's skin already linked: no flash of Atelier first
+            page = read(PAGE).replace('href="/skin-atelier.css"', f'href="/skin-{skin_current()}.css"', 1)
+            self.send(200, page.encode(), "text/html; charset=utf-8",
                       [("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline' "
                         "https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: "
                         "https://avatars.githubusercontent.com; media-src 'self'; connect-src 'self'; worker-src 'self'; "

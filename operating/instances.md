@@ -41,6 +41,7 @@ Guildery's value in `guildery.conf`.
 | `PRODUCT_NAME`, `PRODUCT_PITCH` | how the console's prompts name the product: « le Director de <name> (<pitch>) » |
 | `RELEASE_NOTES_URL` | the page whose `data-version` crosses a release's `live` gate |
 | `INSTANCE_NAME`, `INSTANCE_TAGLINE` | the console's brand and tab title; the tagline defaults to « powered by Debussy », empty: none |
+| `CONSOLE_SKIN` | the console's skin by default (`atelier`, `signal`); Réglages › Apparence sets the instance's own (`operating/skin.json`, git-ignored), which wins. A skin more = one file `bridge/console/skin-<id>.css`, first line `/* Skin: <Name> — <one line> */` |
 | `MODULES_OFF` | space-separated modules the tick skips: `verify`, `release-watch`, `stacks`, `discord` (§ 6) |
 
 No secret in it (it is versioned): they stay in

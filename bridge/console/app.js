@@ -38,6 +38,7 @@ const NAV = [
     {k: "settings/remote", l: "Accès distant", hint: () => !S.remote ? "" : S.remote.on ? "ouvert" : "fermé"},
     {k: "settings/usage", l: "Usage", hint: () => `${usd(S.cost_today) || "$0"} aujourd'hui`},
     {k: "settings/machine", l: "Machine", hint: () => { const h = S.host || {}; return ((h.measures || []).find(m => m.key === h.worst) || {}).short || ""; }},
+    {k: "settings/skin", l: "Apparence", hint: () => ((S.skins || []).find(s => s.id === S.skin) || {}).name || ""},
     {k: "settings/browser", l: "Ce navigateur", hint: () => `voix ${ttsName(ttsVoice())} · suivi ${uxOn() ? "actif" : "coupé"}`}]},
 ];
 const navKids = p => typeof p.kids === "function" ? p.kids() : p.kids || [];
@@ -2400,6 +2401,7 @@ function renderSettings(sub = "") {
     <div class="small muted" style="margin-top:.6rem">Pour toutes les conversations d'un département, sauf celles réglées à part (🤖 ⚙ dans la conversation) ;
       sauf aussi les tours de drive du maestro (haiku quand la semaine est en avance) et les cartes d'Auto-amélioration d'AIOps
       (${esc((S.models || {}).slow || "slow")} · high, réglables une à une via 🤖 ⚙). Les builders : Réglages › Chantiers.</div>`);
+  if (sub === "skin") return nav + pane("Apparence", skinsPanel());
   if (sub === "browser") { const on = uxOn();
     return nav + pane("Ce navigateur", `<p class="small muted" style="margin-top:0">Gardés dans ce navigateur : un autre appareil a les siens.</p>
       ${ttsPanel()}
@@ -2419,6 +2421,30 @@ function renderSettings(sub = "") {
     <div class="sp-row"><span>Maestro</span><b class="${g.cls}">${g.pulse ? `<span class="dot live"></span>` : ""}${g.long}
       ${g.wake ? `<button class="small" title="Réveiller le maestro maintenant : il fait un tour de drive" onclick="wakeGov()">${ico("alarm")} Réveiller</button>` : ""}</b></div>
     <div class="sp-note">${off ? "Discord coupé : les réponses restent dans la console ; un message que tu y écris le rallume, <code>DISCORD ON</code> aussi." : "Les réponses partent aussi sur Discord ; <code>DISCORD OFF</code> le coupe depuis Discord."}</div>`);
+}
+
+// Réglages › Apparence (proposal 2026-10-06-d15): the instance's skin (bin/console skins(): one file
+// bridge/console/skin-<id>.css each, linked before console.css), for all its devices. A click posts
+// /api/skin and swaps the page's <link> at once; every state carries S.skin, so the instance's other
+// devices swap theirs at their next state (gotState → skinApply), without a reload.
+function skinApply(id) {
+  const l = document.querySelector('link[rel="stylesheet"][href^="/skin-"]'), href = `/skin-${id}.css`;
+  if (id && l && l.getAttribute("href") !== href) l.setAttribute("href", href);
+}
+async function skinPick(id) {
+  if (id === S.skin) return;
+  skinApply(id);
+  await send("skin", "/api/skin", {skin: id}, j => { S.skin = j.skin; });
+  skinApply(S.skin);   // refused: back to the instance's
+}
+function skinsPanel() {
+  const L = S.skins || [];
+  return `<p class="small muted" style="margin-top:0">Pour toute l'instance : ses autres appareils suivent à leur prochaine lecture de l'état.</p>
+    ${L.length ? `<div class="skins">${L.map(s => { const on = s.id === S.skin;
+      return `<button class="skin ${on ? "sel" : ""}" aria-pressed="${on}" ${busy.skin ? "disabled" : ""} onclick="skinPick('${esc(s.id)}')">
+        <span class="swatch"><i style="background:${esc(s.bg)}"></i><i style="background:${esc(s.accent)}"></i></span>
+        <b>${esc(s.name)}${on ? " · choisi" : ""}</b><span class="small muted">${esc(s.description)}</span></button>`; }).join("")}</div>`
+      : `<div class="empty">Aucun skin lu.</div>`}`;
 }
 
 // Réglages › Routines (proposal 2026-10-04-d52): the auto objectives (operating/routines.json, bin/console
@@ -3657,7 +3683,7 @@ let bandAt = "", phoneConv = "";   // phoneConv: the conversation the Conversati
 // state carrying another means the server serves a newer console: the header offers a reload.
 const pageRev = {rev: null, at: new Date().toISOString()};
 const consoleStale = () => !!(S && pageRev.rev && S.console_rev && S.console_rev !== pageRev.rev);
-function gotState(j) { S = j; if (pageRev.rev == null && S.console_rev) pageRev.rev = S.console_rev; }
+function gotState(j) { S = j; if (pageRev.rev == null && S.console_rev) pageRev.rev = S.console_rev; if (!busy.skin) skinApply(S.skin); }
 // Reload, after a confirm if a draft would be lost (drafts live in memory only). Before it, the
 // service worker is updated (a new sw.js takes over at once: skipWaiting, clients.claim) and any
 // Cache Storage emptied, so nothing it holds outlives the reload; 3 s at most, then reload anyway.

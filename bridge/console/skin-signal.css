@@ -1,0 +1,57 @@
+/* Skin: Signal — encre sur blanc le jour, terminal la nuit ; arêtes vives, grille de 8 px, Geist Mono */
+/* The « Signal » direction of the prototype (prototype.html, d27: .d-signal.t-light / .t-dark): a dense
+   technical tool. Tight grid (13 px text), strong contrast, flat opaque surfaces with hard edges, 4 px
+   corners and pills, no blur; Geist for words, Geist Mono for figures, identifiers and labels. One
+   electric accent (ink blue by day, lemon by night); violet folds into the neutrals. The same tokens as
+   skin-atelier.css; the dark ones under prefers-color-scheme and [data-theme=dark], the demo gallery
+   (.gal) always dark. The overrides at the end beat console.css by a :root in front (this file loads first). */
+:root{
+  color-scheme:light;
+  --bg:#f2f3f5;--panel:#fff;--panel2:#f7f8fa;--sunken:#eaecf0;--chip:#eaecf0;
+  --ink:#0a0c10;--ink2:#262b35;--muted:#4f5664;--line:#d8dbe2;--line2:#a9afbb;
+  --accent:#1434d6;--accent-ink:#0c24a3;--accent-soft:#e2e7ff;--on-accent:#fff;--you:#eef1ff;
+  --ok:#0b6634;--ok-soft:#dcf1e3;--warn:#874600;--warn-soft:#fbebcd;--bad:#ad0f37;--bad-soft:#fde0e7;--on-bad:#fff;
+  --violet:#262b35;--violet-soft:#eaecf0;--gray:#9aa0ab;--grid:rgba(10,12,16,.045);
+  --glass:var(--panel);--glass2:var(--panel2);--glass-top:var(--panel);--glass-line:var(--line2);
+  --shadow:none;--shadow-2:4px 4px 0 0 var(--ink);--shadow-3:-1px 0 0 var(--ink);
+  --ring:0 0 0 2px var(--accent);--knob:#fff;--knob-shade:transparent;
+  --r1:4px;--r2:4px;--r3:4px;--pill:4px;
+  --blur:none;--blur-top:none;--blur-scrim:none;
+  --scrim:rgba(10,12,16,.28);--media-veil:rgba(0,0,0,.6);--media-ink:#fff;--media-edge:rgba(0,0,0,.4);
+  --serif:"Geist",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue","Noto Sans",Arial,sans-serif;
+  --font:var(--serif);
+  --mono:"Geist Mono",ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
+  --bg:#07080a;--panel:#0e1013;--panel2:#13161a;--sunken:#050607;--chip:#1b1f25;
+  --ink:#f4f6f8;--ink2:#cdd2da;--muted:#8f97a4;--line:#22262d;--line2:#3a414c;
+  --accent:#d4ff3a;--accent-ink:#e5ff85;--accent-soft:#262d0b;--on-accent:#0b0d00;--you:#15180c;
+  --ok:#5fe08f;--ok-soft:#0f2618;--warn:#ffb547;--warn-soft:#2c1f08;--bad:#ff6b81;--bad-soft:#2e0f16;--on-bad:#1a0006;
+  --violet:#cdd2da;--violet-soft:#1b1f25;--gray:#4a515c;--grid:rgba(244,246,248,.035);
+  --glass:var(--panel);--glass2:var(--panel2);--glass-top:var(--panel);--glass-line:var(--line2);
+  --shadow:none;--shadow-2:4px 4px 0 0 var(--accent);--shadow-3:-1px 0 0 var(--line2);
+  --ring:0 0 0 2px var(--accent);--knob:#0e1013;--scrim:rgba(0,0,0,.5)}}
+/* The demo gallery is always dark: media read best on it. */
+:root[data-theme="dark"],.gal{color-scheme:dark;
+  --bg:#07080a;--panel:#0e1013;--panel2:#13161a;--sunken:#050607;--chip:#1b1f25;
+  --ink:#f4f6f8;--ink2:#cdd2da;--muted:#8f97a4;--line:#22262d;--line2:#3a414c;
+  --accent:#d4ff3a;--accent-ink:#e5ff85;--accent-soft:#262d0b;--on-accent:#0b0d00;--you:#15180c;
+  --ok:#5fe08f;--ok-soft:#0f2618;--warn:#ffb547;--warn-soft:#2c1f08;--bad:#ff6b81;--bad-soft:#2e0f16;--on-bad:#1a0006;
+  --violet:#cdd2da;--violet-soft:#1b1f25;--gray:#4a515c;--grid:rgba(244,246,248,.035);
+  --glass:var(--panel);--glass2:var(--panel2);--glass-top:var(--panel);--glass-line:var(--line2);
+  --shadow:none;--shadow-2:4px 4px 0 0 var(--accent);--shadow-3:-1px 0 0 var(--line2);
+  --ring:0 0 0 2px var(--accent);--knob:#0e1013;--scrim:rgba(0,0,0,.5)}
+
+/* The page: the 8 px grid over the background, 13 px text (console.css: body 14 px over the halo). */
+:root body{background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/8px 8px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/8px 8px,var(--bg);
+  font:13px/1.45 var(--font);font-feature-settings:normal}
+/* Labels: mono capitals, 11 px. */
+:root :is(.col h3,table.list th,.sp-h,.dl-h,.relpulse b,.meter .ml,.ring small,.how dt,.prop dt,.impd dt,.opts .rec-tag){
+  font:600 11px/1.3 var(--mono);text-transform:uppercase;letter-spacing:.06em}
+/* Figures and identifiers: mono. */
+:root :is(.num,.ring b,.meter .mv,.rel-title h2,.relrail a b,.prnums a,.card.series .sid,.dept .kpi b,.ev>span:first-child,.n){
+  font-family:var(--mono);letter-spacing:-.02em}
+
+/* Geist and Geist Mono variable 100–900: latin subsets of @fontsource-variable 5.3.0, SIL OFL 1.1 (from prototype.html). */
+@font-face{font-family:"Geist";font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/geist-var.woff2) format("woff2")}
+@font-face{font-family:"Geist Mono";font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/geist-mono-var.woff2) format("woff2")}
