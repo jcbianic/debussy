@@ -292,6 +292,17 @@ of chantiers running at once:
    becomes an issue for a release, not an auto PR; never widen a scope
    yourself: only the Director sets it.
 
+**An issue you leave without a builder** (Director, 2026-10-06): an issue of a
+release whose grill has passed that a drive leaves without a builder for a
+reason other than the chantier cap (it waits on another PR or issue, closes on
+proof, waits on a scope decision, its shape lacks `GRID: PASS`) gets the
+existing inklyne label `status:blocked` (`gh issue edit <N> -R <repo>
+--add-label status:blocked`) and a one-line comment `Attend : <quoi> (#N)`.
+Remove the label (`--remove-label status:blocked`) when you build it or the
+reason falls. The console shows it « Bloquée » with that reason, and keeps
+« File de construction » for what the next drive starts; the label, visible on
+GitHub, must say the same as the comment.
+
 Tell the Director in one message (no `reply_to`) what you started and why,
 only when you started something or need him. A drive wake with nothing to do
 gets no message: note it in the journal.

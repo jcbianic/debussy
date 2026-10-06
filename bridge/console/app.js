@@ -82,6 +82,7 @@ function navRoute(k) {
 const STAGES = [
   ["framing","Scopé – à cadrer","Une demande de toi à Product, QA ou Design (Recadrer, Capture, Maquette) que son tour n'a pas encore prise"],
   ["grilling","Scopé – à griller","Le grill de la release n'est ni passé ni levé (bin/build la refuse), ou la carte est au grill"],
+  ["blocked","Bloquée","Grill passé, mais le maestro ne la lance pas (status:blocked) : elle attend une autre PR ou issue, une preuve, une décision"],
   ["queued","File de construction","Grill passé ou levé, ni PR ni chantier build-<n> : attend un chantier libre"],
   ["building","En construction","Builder en cours ou brouillon, revue Guildery à faire, corrections"],
   ["proving","Preuve","Revue OK : sa démo se fait ou reste à faire, pas encore pour toi"],
@@ -89,7 +90,7 @@ const STAGES = [
   ["mergeq","File de merge","Approuvée par toi : attend ci-fast vert puis le merge"],
   ["merged","Intégrées","Dans la branche release"],
 ];
-const REL_COLS = [["todo", "À construire", ["framing", "grilling"]], ["build", "Construction", ["queued", "building", "proving"]],
+const REL_COLS = [["todo", "À construire", ["framing", "grilling", "blocked"]], ["build", "Construction", ["queued", "building", "proving"]],
   ["you", "Pour toi", ["ready"]], ["merge", "Merge", ["mergeq", "merged"]]];
 const PR_SUB = {review: "Revue Guildery", fixes: "Corrections"};
 const stageOf = k => STAGES.find(x => x[0] === (PR_SUB[k] ? "building" : k));
@@ -735,14 +736,16 @@ function liveRuns(keys, pr) {
 const issueWhy = i => i.why ? `<div class="why">${esc(i.why)}${i.at ? ` · ${esc(ago(i.at))}` : ""}${i.reply ? `<q>${esc(i.reply)}</q>` : ""}</div>` : "";
 // A card folded to one line (proposal 2026-10-05-u2): #n, the title cut, its sub-stage (the why in its tooltip) with a
 // live dot while a session runs on it, his chip when it waits on him, red CI; a click opens its drawer, which has the rest.
-const FOLD_STAGE = {framing: "à cadrer", todo: "à construire", grilling: "au grill", queued: "en file", building: "builder", review: "revue",
+const FOLD_STAGE = {framing: "à cadrer", todo: "à construire", grilling: "au grill", blocked: "bloquée", queued: "en file", building: "builder", review: "revue",
   fixes: "corrections", back: "tes retours", proving: "preuve", ready: "revue ok", mergeq: "approuvée", merged: "intégrée"};
 const FOLD_TONE = {review: "vio", fixes: "warn", back: "warn", proving: "vio", mergeq: "ok"};
 const foldLine = (n, url, title, k, why, live, end) => `<a href="${esc(url)}" target="_blank">#${n}</a><span class="ft" title="${esc(title)}">${esc(title)}</span>
   <span class="chip ${FOLD_TONE[k] || ""}" title="${esc(why || "")}">${live ? `<span class="dot live"></span>` : ""}${FOLD_STAGE[k]}</span>${end}`;
 // fold: the card's section key (pipeline), its one-line form; none, the whole card. Folded, its who chip stays when it waits
-// on him (the governor's reply) or when its build failed (bin/console issue_state).
-function issueCard(i, fold) {
+// on him (the governor's reply) or when its build failed (bin/console issue_state). stage: its section; « Bloquée », its why
+// is what it waits on (blockedWhy).
+function issueCard(i, fold, stage) {
+  if (stage === "blocked") i = {...i, ...blockedWhy(i), reply: ""};
   const open = cardClick({id: "issue-" + i.number, to: "governor", title: "Issue #" + i.number});
   if (fold) return `<div class="issue fold clickable ${i.who === "director" ? "mine" : ""}" ${open}>${foldLine(i.number, i.url, i.title, fold, i.why,
     sessionsOn([i.number]).length, i.who === "director" || i.stage === "failed" ? whoChip(i.who) : "")}</div>`;
@@ -1083,19 +1086,26 @@ function launchRelease() {
 // An open issue without a PR: in construction once a chantier works on it (its builder before its PR); in a release,
 // « à griller » while its grill gate is neither open nor waived or the card is in the grill pool (also when a request
 // waits), « à cadrer » while a gesture of his to Product, QA or Design waits for that department's turn (gestWaits,
-// d48's greyed buttons), else in the build queue. An auto lot has no milestone, cadrage nor grill: « À construire ».
+// d48's greyed buttons), « Bloquée » when the governor's drive won't start it (status:blocked, governor.md § Drive),
+// else in the build queue: only what the next drive starts. An auto lot has no milestone, cadrage nor grill: « À construire ».
 function issueStage(i, rel) {
   if (sessionsFor([i.number]).length) return "building";
   if (isLot(rel)) return "framing";
   const gate = (rel.grill || {}).gate || {};
   if (!(gate.open || gate.waived) || inPool(i, rel)) return "grilling";
-  return Object.entries(workflows().issue_gestures || {}).some(([k, to]) => k !== "go" && gestWaits(i, to)) ? "framing" : "queued";
+  if (Object.entries(workflows().issue_gestures || {}).some(([k, to]) => k !== "go" && gestWaits(i, to))) return "framing";
+  return (i.labels || []).some(l => l.name === "status:blocked") ? "blocked" : "queued";
+}
+// What a « Bloquée » issue waits on: the governor's last « Attend : <quoi> (#N) » comment when the state has it, else the issue.
+function blockedWhy(i) {
+  const c = (i.comments || []).filter(c => /^\s*Attend\s*:/.test(c.body || "")).pop();
+  return c ? {why: c.body.trim().split("\n")[0], at: c.createdAt || null} : {why: "le maestro ne la lance pas : voir l'issue", at: null};
 }
 // A lot keeps its own columns: its issues « À construire », its reviewed PRs wait on bin/auto-merge, not on him.
 const LOT_STAGE = {framing: ["À construire", "Issues du lot sans PR : un run fini sans PR"],
   ready: ["Revue OK", "bin/auto-merge la fusionne si chaque règle tient (norms/L5-quality.md § « Branches auto/<date> » 4)"]};
 const relStages = rel => !isLot(rel) ? STAGES
-  : STAGES.filter(([k]) => k !== "grilling" && k !== "queued").map(([k, l, why]) => [k, ...(LOT_STAGE[k] || [l, why])]);
+  : STAGES.filter(([k]) => !["grilling", "blocked", "queued"].includes(k)).map(([k, l, why]) => [k, ...(LOT_STAGE[k] || [l, why])]);
 // The board's four columns (REL_COLS), most room to « Pour toi », each other one stacked sections (STAGES), each
 // with its count; « Intégrées » folds to a list of PR numbers. The cards fold to one line (foldLine) outside « Pour toi »,
 // where he acts, until « Déplier les cartes » (cardsOpen, per release branch, kept in this browser).
@@ -1108,7 +1118,7 @@ function pipeline(rel, cols, todo) {
   const toggle = `<button class="small" onclick="opened['${esc(mk)}']=${mopen ? 0 : 1};render()">${mopen ? "replier" : "déplier"}</button>`;
   const prLink = p => `<a href="${esc(p.url)}" target="_blank" title="${esc(p.title)}" onclick="event.preventDefault();openThread(${esc(JSON.stringify({id: "pr-" + p.number, to: "governor", title: "PR #" + p.number}))})">#${p.number}</a>`;
   const fold = k => !cardsOpen[rel.branch] && (lot || k !== "ready") && (lot && k === "framing" ? "todo" : k);
-  const cards = k => todo.filter(i => at.get(i) === k).map(i => issueCard(i, fold(k))).concat(cols[k].sort(relByDate).map(p => prCard(p, rel, fold(k))));
+  const cards = k => todo.filter(i => at.get(i) === k).map(i => issueCard(i, fold(k), k)).concat(cols[k].sort(relByDate).map(p => prCard(p, rel, fold(k))));
   const items = Object.fromEntries(st.map(([k]) => [k, k === "merged" ? merged : cards(k)]));
   const body = k => k !== "merged" ? items[k].join("") : (mopen ? merged.map(p => prCard(p, rel)).join("") : `<div class="prnums">${merged.map(prLink).join("")}</div>`) + toggle;
   const sec = ([k, l, why]) => `<h3 title="${esc(why)}"><span>${l}</span><span>${items[k].length || ""}</span></h3>

@@ -1,7 +1,7 @@
 // Orchestre (factory) tab: what runs, what waits, and why nothing else moves.
 // Loaded before the page script; uses its globals (S, esc, md, dur, ago, hm,
 // dayhm, usd, opened, drafts, busy, send, prStage, liveVerdict, sessionsFor, sessionsOn, prKeys, hostOf, itemNum, findPR, findIssue,
-// deptOf, emblem, subjectOf, REL_STEPS, reviewBlockers, reviewRun, straightRun, isLot, relLabel, openThread, render, subNav)
+// deptOf, emblem, subjectOf, REL_STEPS, reviewBlockers, reviewRun, straightRun, isLot, relLabel, issueStage, openThread, render, subNav)
 // at call time only.
 "use strict";
 
@@ -39,13 +39,20 @@ function prBlock(pr, lot = false) {
   return {who: "director", why: why + " : à toi de merger ou de commenter"};
 }
 
+// The milestone's issues without a PR, by their board stage (issueStage): the grill waits on him, a « Bloquée » one on
+// what its status:blocked comment names, only the queue on the governor's next drive (`queued`: their count).
 function releaseBlocks(rel) {
   const out = [];
   const open = rel.prs.filter(p => p.state === "OPEN");
   const covered = new Set(rel.prs.flatMap(p => p.issues || []));
   const free = (rel.issues || []).filter(i => i.state === "OPEN" && !covered.has(i.number));
-  if (free.length) out.push({item: rel.version, who: "governor",
-    why: `${free.length} issue${free.length > 1 ? "s" : ""} du milestone sans PR : ${free.slice(0, 5).map(i => "#" + i.number).join(", ")}`});
+  const at = k => free.filter(i => issueStage(i, rel) === k), s = n => n > 1 ? "s" : "", nums = l => l.slice(0, 5).map(i => "#" + i.number).join(", ");
+  const [grill, framing, blocked, queued, building] = ["grilling", "framing", "blocked", "queued", "building"].map(at);
+  if (grill.length) out.push({item: rel.version, who: "director", why: `${grill.length} issue${s(grill.length)} attend${grill.length > 1 ? "ent" : ""} le grill de ${rel.version}`});
+  if (framing.length) out.push({item: rel.version, who: "guildery", why: `${framing.length} issue${s(framing.length)} à cadrer (ta demande à Product, QA ou Design) : ${nums(framing)}`});
+  if (blocked.length) out.push({item: rel.version, who: "guildery", why: `${blocked.length} issue${s(blocked.length)} bloquée${s(blocked.length)} : ${nums(blocked)}`});
+  if (building.length) out.push({item: rel.version, who: "guildery", why: `${building.length} issue${s(building.length)} en construction, sans PR encore : ${nums(building)}`});
+  if (queued.length) out.push({item: rel.version, who: "governor", why: `${queued.length} issue${s(queued.length)} en file`, queued: queued.length});
   if (!open.length && !free.length) {
     const X = rel.straight || {}, n = reviewBlockers(rel), busyX = straightRun(rel.version) || X.requested != null;
     out.push(!rel.prs.length ? {item: rel.version, who: "director", why: "rien à construire : priorités ? (onglet Cadrage)"}
@@ -330,6 +337,8 @@ function renderFactory() {
   if (S.paused.on) why.push(["bad", "La Guildery est en pause."]);
   if (["hold", "hard-stop"].includes(k.decision)) why.push(["bad", k.reason]);
   if (k.workers < k.cap && /no drive wake/.test(k.drive || "")) why.push(["", k.drive.replace("no drive wake: ", "Pas de drive : ")]);
+  const queued = all.reduce((t, b) => t + (b.queued || 0), 0), free = k.cap - k.workers;
+  if (queued && free > 0) why.push(["warn", `${queued} issue${queued > 1 ? "s" : ""} en file et ${free} chantier${free > 1 ? "s" : ""} libre${free > 1 ? "s" : ""} : le prochain drive doit ${queued > 1 ? "les" : "la"} lancer.`]);
   if (n("governor")) why.push(["acc", `${n("governor")} élément${n("governor") > 1 ? "s" : ""} attendent le maestro (rebase, revue, corrections, ton retour).`]);
   if (n("director")) why.push(["warn", `${n("director")} élément${n("director") > 1 ? "s" : ""} attendent ta décision.`]);
   if (nb(i => i.who === "director")) why.push(["warn", `${nb(i => i.who === "director")} amélioration${nb(i => i.who === "director") > 1 ? "s" : ""} de la Guildery attendent ton Go ou ton commit (Auto-amélioration).`]);
