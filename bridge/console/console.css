@@ -568,6 +568,16 @@ html.speaking{--pillh:calc(56px + env(safe-area-inset-bottom, 0px))}
 html.speaking body{padding-bottom:var(--pillh)}html.speaking .composer{bottom:var(--pillh)}
 html.speaking .drawer{bottom:calc(12px + var(--pillh))}html.speaking .toasts{bottom:calc(16px + var(--pillh))}
 @media (max-width:600px){html.speaking .drawer .db{padding-bottom:var(--pillh)}}
+/* The « Idée » button (proposal 2026-10-06-d20): bottom left on every tab, under the drawer's scrim and the
+   gallery; its pane opens above it. Hidden on a phone's Conversation tab, whose composer sits at the bottom. */
+.fab{position:fixed;z-index:18;left:16px;bottom:calc(16px + env(safe-area-inset-bottom, 0px));display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+html.speaking .fab{bottom:calc(16px + var(--pillh))}
+.fab-btn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px 0 14px;border-radius:var(--pill);border-color:var(--glass-line);
+  background:var(--glass-top);box-shadow:var(--shadow-2);font-weight:600;-webkit-backdrop-filter:var(--blur-top);backdrop-filter:var(--blur-top)}
+.fab-btn .ico{width:16px;height:16px}.fab-btn[aria-expanded=true]{border-color:var(--accent);color:var(--accent)}
+.panel.fab-pane{width:min(360px,calc(100vw - 32px));padding:12px 14px 14px;background:var(--glass-top);box-shadow:var(--shadow-3)}
+.fab-pane h2.sec{margin:0;font-size:15px}
+@media (max-width:600px){.fab.onchat{display:none}}
 /* Voice conversation mode (proposal 2026-10-05-d18): the header's « 🗣 conversation », its state while on:
    listening, his turn, the countdown to the send, a reading his voice can cut, paused on a kept draft */
 .chip.vm{cursor:pointer}.chip.vm.listen{background:var(--ok-soft);color:var(--ok)}

@@ -259,6 +259,7 @@ const ICON = {
   self: '<path d="M13.5 6.5A5.5 5.5 0 0 0 3.3 5M2.5 9.5A5.5 5.5 0 0 0 12.7 11M3 2.2v2.9h2.9M13 13.8v-2.9h-2.9"/>',
   departments: '<circle cx="8" cy="4.6" r="1.6"/><path d="M4.8 13a3.2 3.2 0 0 1 6.4 0"/><circle cx="2.8" cy="7" r="1.2"/><circle cx="13.2" cy="7" r="1.2"/><path d="M1 12.8a2.3 2.3 0 0 1 2-2.4M15 12.8a2.3 2.3 0 0 0-2-2.4"/>',
   settings: '<path d="M2.5 4.5h1.3M7.2 4.5h6.3M2.5 11.5h6.3M12.2 11.5h1.3"/><circle cx="5.5" cy="4.5" r="1.7"/><circle cx="10.5" cy="11.5" r="1.7"/>',
+  idea: '<path d="M6 13.5h4M6.8 15.2h2.4M8 1.5a4.5 4.5 0 0 0-2.7 8.1c.5.4.7.9.7 1.5v.4h4v-.4c0-.6.2-1.1.7-1.5A4.5 4.5 0 0 0 8 1.5z"/>',
 };
 const ico = (n, cls = "") => `<svg class="ico ${cls}" viewBox="0 0 16 16" aria-hidden="true">${ICON[n]}</svg>`;
 const heat = pct => pct >= 90 ? "red" : pct >= 70 ? "hot" : "";
@@ -599,6 +600,27 @@ function revokeRemote(ip) {
 document.addEventListener("keydown", e => { if (e.key === "Escape" && stateOpen) { stateOpen = false; render(); } });
 document.addEventListener("click", e => { if (stateOpen && !e.target.closest(".statepanel,.summary")) { stateOpen = false; render(); } });
 window.addEventListener("resize", () => { if (S) renderBar(); });
+// The « Idée » button (proposal 2026-10-06-d20), bottom left on every tab: a small pane drops an idea without
+// leaving the screen that raised it; its draft is the board's, kept when the pane closes (Escape, a click
+// elsewhere). On the board it focuses the board's own form; hidden on a phone's Conversation tab (its composer).
+let ideaOpen = false;
+const ideaBoard = () => tab === "self" || tab === "self/board";
+function renderFab() {
+  if (ideaBoard()) ideaOpen = false;
+  return `<div class="fab ${tab === "chat" ? "onchat" : ""}" id="fab">
+    ${ideaOpen ? `<div class="fab-pane panel" role="dialog" aria-label="Déposer une idée"><h2 class="sec">Déposer une idée</h2>
+      <div class="form"><textarea data-draft="idea" autofocus placeholder="Une gêne, un geste de trop, une règle qui manque…"></textarea>
+        <div><button class="primary" ${busy.idea ? "disabled" : ""} onclick="sendIdea()">Déposer</button></div></div></div>` : ""}
+    <button class="fab-btn" aria-label="Déposer une idée" aria-expanded="${ideaOpen}" onclick="ideaFab()">${ico("idea")}<span>Idée</span></button></div>`;
+}
+function ideaFab() {
+  const t = ideaBoard() && document.querySelector('main textarea[data-draft="idea"]');
+  if (t) { t.focus({preventScroll: true}); t.scrollIntoView({block: "center", behavior: "smooth"}); return; }
+  ideaOpen = !ideaOpen; render();
+  if (ideaOpen) document.querySelector('.fab textarea[data-draft="idea"]')?.focus();
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape" && ideaOpen) { e.stopImmediatePropagation(); ideaOpen = false; render(); document.querySelector(".fab-btn")?.focus(); } });
+document.addEventListener("click", e => { if (ideaOpen && e.target.isConnected && !e.target.closest(".fab")) { ideaOpen = false; render(); } });
 function wakeGov() {
   if (S.paused.on) return alert("La Guildery est en pause : clique d'abord sur Reprendre.");
   send("wake", "/api/wake", {});
@@ -3720,7 +3742,7 @@ function render() {
       : tab.startsWith("settings/") ? renderSettings(tab.slice(9))
       : tab.startsWith("releases/") ? renderReleases(tab.slice(9))
       : tab.startsWith("self/") ? renderSelf(tab.slice(5))
-      : (views[tab] || renderReleases)()) + renderDrawer() + statePanel() + renderGallery());
+      : (views[tab] || renderReleases)()) + renderDrawer() + statePanel() + renderGallery() + renderFab());
   document.querySelectorAll("[data-draft]").forEach(el => {
     const k = el.dataset.draft;
     const v = drafts[k] ?? "";   // a patched field may have held another draft (one conversation's composer reused for the next)
