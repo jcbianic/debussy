@@ -2809,8 +2809,9 @@ function imageryPanel() {
 // (bin/doctor, line by line with the command that brings each missing tool), configuration
 // (bin/instance-new --here, then the console restarts to read instance.conf), vérification
 // (bin/instance-new --check, in the background, its lines pushed as they come). Not installed, the page
-// opens here instead of Releases (installLand); installed, the configuration is read-only and only
-// doctor and the check run again. LAN or loopback only: a remote device gets no button.
+// opens here instead of Releases (installLand); installed, step 2 becomes the « Instance » form (proposal
+// 2026-10-06-d40: POST /api/instance, the keys changed only, then the console restarts) and doctor and the check run
+// again; the departments stay read-only there. LAN or loopback only: a remote device gets no button.
 let installLanded = false, installRestart = false;
 function installLand() {   // the first state: not installed and no anchor asked for, this view instead of the home
   if (installLanded || !S.install) return;
@@ -2828,6 +2829,33 @@ function installConfigure() {
   if (!name) return alert("Donne un nom à l'instance.");
   send("inst-configure", "/api/install/configure", {name, repo: (drafts["install-repo"] || "").trim(),
     product_dir: (drafts["install-pdir"] || "").trim(), depts: [...new Set(["governor", ...installDepts()])]}, () => { installRestart = true; });
+}
+// The « Instance » form: its fields prefilled from the effective values (S.install.values), the modules' switches.
+const INST_FIELDS = [["INSTANCE_NAME", "Nom", "requis"], ["INSTANCE_TAGLINE", "Devise", "vide : aucune"],
+  ["PRODUCT_NAME", "Produit", "son nom"], ["PRODUCT_PITCH", "Pitch du produit", "une ligne : ce qu'il fait"],
+  ["INKLYNE_REPO", "Dépôt (owner/name)", "vide : aucun"], ["INKLYNE_DIR", "Dossier du produit", "vide : aucun"],
+  ["RELEASE_NOTES_URL", "Page des notes de version", "https://…"]];
+const INST_MODULES = {verify: "Vérification des PR (bin/verify)", stacks: "Stacks de test (bin/stack)",
+  "release-watch": "Mise en ligne des releases (bin/release-watch)", discord: "Courrier sortant sur Discord"};
+let instSaved = null;   // the keys sent by the last save, until the restarted console reads them back
+const instOff = () => choice["inst-off"] || (choice["inst-off"] = (S.install.modules || []).filter(m => !m.on).map(m => m.id));
+const instModules = L => (S.install.modules || []).map(m => m.id).filter(id => L.includes(id)).join(" ");
+function instModule(id, on) {
+  const L = instOff().filter(x => x !== id);
+  choice["inst-off"] = on ? L : [...L, id];
+  render();
+}
+function instChanges() {
+  const V = S.install.values || {}, body = {};
+  for (const [k] of INST_FIELDS) { const v = (drafts["inst-" + k] ?? V[k] ?? "").trim(); if (v !== (V[k] || "")) body[k] = v; }
+  const off = instModules(instOff());
+  if (off !== instModules((V.MODULES_OFF || "").split(/\s+/))) body.MODULES_OFF = off;
+  return body;
+}
+function instanceSave() {
+  const body = instChanges();
+  if (!Object.keys(body).length) return toast("Rien n'a changé.");
+  send("inst-instance", "/api/instance", body, j => { if (j.restarting) instSaved = body; });
 }
 function installStep(n, title, status, body) {
   return `<section class="panel setpane"><h2 class="sec">${n}. ${title} ${status}</h2>${body}</section>`;
@@ -2847,13 +2875,28 @@ function installPanel() {
     ${D ? D.rows.map(r => `<div class="sig"><span>${esc(r.name)}${r.ok ? "" : `<br><code class="small">${esc(r.hint)}</code>`}</span><b>${chip(r.ok ? "ok" : "bad", r.ok ? "ok" : "manquant")}</b></div>`).join("")
       + (D.out ? `<pre class="small">${esc(D.out)}</pre>` : "") + `<p class="small muted">Lu ${esc(ago(D.at))}.</p>` : ""}
     ${btn("doctor", D ? "Relancer doctor" : "Lancer doctor", "/api/install/doctor")}`);
-  const conf = I.conf || {}, keys = Object.keys(conf);
-  const configure = installStep(2, "Configuration",
-    on ? chip("ok", "installée") : run("configure") || installRestart ? chip("run", installRestart ? "redémarrage" : "en cours") : chip("", "à faire"),
-    on ? (keys.length ? keys.map(k => `<div class="sig"><span><code>${esc(k)}</code></span><b>${esc(conf[k]) || `<span class="muted">vide</span>`}</b></div>`).join("")
-        : `<p class="small muted" style="margin-top:0">Pas d'<code>instance.conf</code> : cette instance garde les valeurs de <code>guildery.conf</code> (${esc(S.instance_name)}).</p>`)
-      + `<div class="sig"><span>Départements</span><b>${esc((S.roster || []).map(d => d.name).join(", "))}</b></div>
-        <p class="small muted">Lue dans <code>instance.conf</code> et <code>departments/roster.json</code> ; la page ne reconfigure pas une instance installée (<code>operating/instances.md</code> § 2).</p>`
+  const conf = I.conf || {}, V = I.values || {};
+  if (on) for (const [k] of INST_FIELDS) if (drafts["inst-" + k] == null) drafts["inst-" + k] = V[k] || "";
+  if (instSaved && Object.entries(instSaved).every(([k, v]) => (V[k] || "") === v)) instSaved = null;   // read back
+  const depts = `<div class="sig"><span>Départements</span><b>${esc((S.roster || []).map(d => d.name).join(", "))}</b></div>`;
+  const configure = installStep(2, on ? "Instance" : "Configuration",
+    on ? (run("instance") || instSaved ? chip("run", instSaved ? "redémarrage" : "en cours") : chip("ok", "installée"))
+      : run("configure") || installRestart ? chip("run", installRestart ? "redémarrage" : "en cours") : chip("", "à faire"),
+    on && remote ? INST_FIELDS.map(([k, label]) => `<div class="sig"><span>${esc(label)}</span><b>${esc(V[k]) || `<span class="muted">vide</span>`}</b></div>`).join("")
+        + `<div class="sig"><span>Modules</span><b>${esc((I.modules || []).filter(m => m.on).map(m => m.id).join(", ") || "aucun")}</b></div>${depts}
+        <p class="small muted">Modifiable depuis le LAN seulement (console du desktop).</p>`
+    : on ? `<p class="small muted" style="margin-top:0">${Object.keys(conf).length ? "Lue dans <code>instance.conf</code>, sinon <code>guildery.conf</code>." : `Pas d'<code>instance.conf</code> : les valeurs de <code>guildery.conf</code> ; « Enregistrer » le crée avec les seules valeurs changées.`}</p>
+      <div class="row" style="flex-wrap:wrap;gap:.6rem">${INST_FIELDS.map(([k, label, ph]) => `<label>${esc(label)}<input data-draft="inst-${k}" placeholder="${esc(ph)}" autocomplete="off"${k === "INKLYNE_DIR" || k === "PRODUCT_PITCH" || k === "RELEASE_NOTES_URL" ? ` style="min-width:18rem"` : ""}></label>`).join("")}</div>
+      <div class="sp-h">Modules</div>
+      ${(I.modules || []).map(m => { const live = !instOff().includes(m.id);
+        return `<div class="sp-row"><span>${esc(INST_MODULES[m.id] || m.id)} <code class="small">${esc(m.id)}</code></span><b>${live ? "actif" : "coupé"}
+          <button class="power" role="switch" aria-checked="${live}" aria-label="Module ${esc(m.id)} actif" onclick="instModule('${esc(m.id)}', ${!live})"
+            title="${live ? "Actif : clique pour le couper au prochain battement" : "Coupé : clique pour le rallumer"}"><span class="sw"></span></button></b></div>`; }).join("")}
+      ${depts}
+      <p class="small muted">Départements en lecture seule ici (<code>departments/roster.json</code>).</p>
+      ${instSaved ? `<div class="banner small">Enregistré : la console redémarre pour relire <code>instance.conf</code>, la page suit d'elle-même.</div>` : ""}
+      <button class="primary" ${dis("instance")} onclick="instanceSave()">${run("instance") ? "En cours…" : "Enregistrer"}</button>
+      <p class="small muted">Écrit dans <code>instance.conf</code> les seules valeurs changées (un commit « instance: réglages » sur un fork), puis la console redémarre (quelques secondes). Le prochain battement prend la nouvelle configuration ; le responder et les sessions déjà en cours gardent l'ancienne jusqu'à leur relance.</p>`
     : installRestart ? `<div class="banner small">Configurée : la console redémarre pour lire <code>instance.conf</code>, la page suit d'elle-même.</div>`
     : remote ? `<p class="small muted">Depuis le LAN seulement (console du desktop).</p>`
     : `<p class="small muted" style="margin-top:0">Écrit <code>instance.conf</code>, coupe les départements et le circuit de release, et fait un commit « instance &lt;Nom&gt; » dans ce dossier (<code>bin/instance-new --here</code>) ; rien n'est poussé. La console redémarre ensuite pour lire sa configuration.</p>

@@ -28,8 +28,9 @@ Installed means an `instance.conf`, or an event in `memory/log/events/`
 other than the page's own `install.*` ones (`install.doctor`,
 `install.configure`, `install.check`, with `ok` and no value typed): the
 Guildery is, a fresh clone or a worktree is not. Once installed, the page stays
-in Réglages › Installation with the configuration read-only, « Relancer
-doctor » and « Relancer la vérification »; it never reconfigures an instance.
+in Réglages › Installation: step 2 becomes the « Instance » form (§ 2),
+« Relancer doctor » and « Relancer la vérification » run again; it never
+reruns `bin/instance-new` on an instance.
 `bin/instance-new --here --name <Name> [--repo …] [--product-dir …] [--depts …]`
 is the same step 2 by hand: what the command below does after its clone
 (`merge.ours`, `.gitattributes`, `instance.conf`, departments, pipeline, one
@@ -85,8 +86,26 @@ git config merge.ours.driver true            # § 3; per clone, git does not ver
 `bin/instance-new` writes it: `INSTANCE_NAME` and `PRODUCT_NAME` the given
 name; `INKLYNE_REPO` and `INKLYNE_DIR` from `--repo` and `--product-dir`, empty
 without them (no product yet); `PRODUCT_PITCH` and `RELEASE_NOTES_URL` empty;
-`MODULES_OFF="verify stacks release-watch discord"`. Edit it in `<home>` and
-commit.
+`MODULES_OFF="verify stacks release-watch discord"`.
+
+**From the console** (improve-2026-10-06-d40): Réglages › Installation ›
+**Instance**, on an installed instance, from the LAN or loopback only. The
+fields come prefilled with the effective values (`guildery.conf` where
+`instance.conf` says nothing): `INSTANCE_NAME` (required), `INSTANCE_TAGLINE`,
+`PRODUCT_NAME`, `PRODUCT_PITCH`, `INKLYNE_REPO` (`owner/name` or empty),
+`INKLYNE_DIR` (an existing folder, absolute, or empty), `RELEASE_NOTES_URL`,
+and one switch per module (`MODULES_OFF`). « Enregistrer » sends the changed
+keys only (`POST /api/instance`, one install action at a time); each value is
+refused with a quote, `$`, a backquote, a backslash or a newline, as
+`bin/instance-new` refuses them. The console rewrites those keys' lines in
+`<home>/instance.conf` (or adds them at the end; creates the file when absent,
+as on the Guildery), every other line kept; when the file is tracked by git (a
+fork), it commits it alone, « instance: réglages »; ignored (the Guildery), no
+commit. One `instance.configure` event names the keys (never a value), then
+the console restarts to read them. The tick reads them at its next beat; the
+responder and the sessions already running keep the old values until they
+restart. The departments stay read-only there (`departments/roster.json`).
+Or edit it in `<home>` and commit.
 
 By hand, for reference: at the fork's root, versioned there: `git add -f
 instance.conf` (this repository's `.gitignore` names it so it never enters

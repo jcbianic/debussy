@@ -120,7 +120,7 @@ C = conf("INKLYNE_REPO", "INKLYNE_DIR", "RELEASE_BRANCH", "STACK_BIND", "STACK_H
          "PR_MAX_TOTAL_LOC", "MODEL_scout", "MODEL_default", "MODEL_slow", "CONTEXT_WARN_PCT", "DISCORD_OFF_FILE",
          "LAN_NET", "REMOTE_DEVICES", "REMOTE_IDLE_MIN", "VOICE_TTS", "VOICE_TTS_DEVICE",
          "PRODUCT_NAME", "PRODUCT_PITCH", "RELEASE_NOTES_URL", "INSTANCE_NAME", "INSTANCE_TAGLINE", "CONSOLE_SKIN",
-         "CONSOLE_IMAGERY", "AUTO_LOT_MAX_PRS")
+         "CONSOLE_IMAGERY", "AUTO_LOT_MAX_PRS", "MODULES_OFF")
 REPO = C["INKLYNE_REPO"]
 # The product as the prompts name it (guildery.conf § Instance): « le Director d'Inklyne (…) ».
 OF_PRODUCT = ("d'" if C["PRODUCT_NAME"][:1].lower() in tuple("aeiouyéèêàâîôû") else "de ") + C["PRODUCT_NAME"]
@@ -4295,6 +4295,7 @@ def imagery_reset(slot) -> dict:
 # actions, one at a time (INSTALL_LOCK), each one install.<action> event (ok, never a value typed): bin/doctor;
 # bin/instance-new --here on a home not installed (409 else), then the console re-execs itself to read
 # instance.conf; bin/instance-new --check of the home, in the background. From the LAN or loopback only.
+# Installed, the « Instance » form edits instance.conf (POST /api/instance, instance_save), under the same lock.
 INSTANCE_CONF = HOME / "instance.conf"
 INSTANCE_NEW, DOCTOR = HOME / "bin/instance-new", HOME / "bin/doctor"
 INSTALL_RESULTS = RUNTIME / "install.json"   # the last doctor and check, kept across the re-exec after configure
@@ -4307,7 +4308,7 @@ CHECK_BEFORE_TICK_S = 600   # bin/doctor and bin/test, which the check runs befo
 
 
 class InstallBusy(Exception):
-    """A 409: configure on an installed instance, or another install action running."""
+    """A 409: configure on an installed instance, /api/instance on one not installed, or another action running."""
 
 
 def installed() -> bool:
@@ -4350,7 +4351,10 @@ def install_keep(action: str, res: dict) -> None:
 
 def install_view() -> dict:
     kept = install_results()
+    off = C["MODULES_OFF"].split()
     return {"installed": installed(), "conf": instance_conf(),
+            "values": {k: C[k] for k in INSTANCE_KEYS},   # effective: guildery.conf where instance.conf says nothing
+            "modules": [{"id": m, "on": m not in off} for m in TICK_MODULES],
             "depts": [{"id": d["id"], "name": d.get("name") or d["id"]} for d in roster()
                       if isinstance(d, dict) and isinstance(d.get("id"), str)],
             "busy": INSTALL["busy"], "doctor": kept.get("doctor"), "check": INSTALL["check"] or kept.get("check")}
@@ -4393,6 +4397,82 @@ def install_configure(d: dict) -> dict:
     if rc != 0:
         raise ValueError(err[:600] or f"bin/instance-new : code {rc}")
     return {"ok": True, "out": out, "restarting": True}
+
+
+# Réglages › Installation › Instance (proposal 2026-10-06-d40): an installed instance's instance.conf from the page.
+# The keys below, each checked as bin/instance-new's plain() (no quote, $, backquote, backslash nor newline),
+# INSTANCE_NAME not empty, INKLYNE_REPO owner/name or empty, INKLYNE_DIR an existing folder (absolute) or empty,
+# MODULES_OFF names among TICK_MODULES (a list or a space-separated string). Only the keys sent whose value differs from
+# the current one (instance.conf's line, else C) are written: their line rewritten (a later duplicate dropped, since
+# the last one sourced wins) or added at the end, every other line kept; the file created when absent (the
+# Guildery). Tracked by git (a fork): one commit « instance: réglages » of that file alone; ignored (the Guildery):
+# none. One instance.configure event (the keys, never a value), then the console re-execs (restart_console).
+INSTANCE_KEYS = ("INSTANCE_NAME", "INSTANCE_TAGLINE", "PRODUCT_NAME", "PRODUCT_PITCH", "INKLYNE_REPO", "INKLYNE_DIR",
+                 "RELEASE_NOTES_URL", "MODULES_OFF")
+TICK_MODULES = ("verify", "stacks", "release-watch", "discord")   # guildery.conf § Modules (not MODULES, the cards')
+
+
+def modules_off(names) -> str:
+    """MODULES_OFF as written: the names in TICK_MODULES' order, space-separated."""
+    return " ".join(m for m in TICK_MODULES if m in names)
+
+
+def instance_value(key: str, v) -> str:
+    if key == "MODULES_OFF":
+        names = v.split() if isinstance(v, str) else v
+        if not isinstance(names, list) or not all(isinstance(x, str) for x in names):
+            raise ValueError("MODULES_OFF : une liste de modules attendue")
+        if bad := sorted(set(names) - set(TICK_MODULES)):
+            raise ValueError(f"MODULES_OFF : module inconnu ({', '.join(bad)}), parmi {', '.join(TICK_MODULES)}")
+        return modules_off(names)
+    if not isinstance(v, str):
+        raise ValueError(f"{key} : du texte attendu")
+    v = v.strip()
+    if re.search(r'["$`\\\n\r]', v):
+        raise ValueError(f"{key} : ni guillemet, ni $, ni accent grave, ni barre oblique inverse, ni retour à la ligne")
+    if key == "INSTANCE_NAME" and not v:
+        raise ValueError("INSTANCE_NAME : le nom de l'instance est requis")
+    if key == "INKLYNE_REPO" and v and not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", v):
+        raise ValueError("INKLYNE_REPO : owner/name attendu, ou vide")
+    if key == "INKLYNE_DIR" and v and not (v.startswith("/") and Path(v).is_dir()):
+        raise ValueError("INKLYNE_DIR : un dossier existant (chemin absolu), ou vide")
+    return v
+
+
+def instance_save(d: dict) -> dict:
+    if unknown := sorted(set(d) - set(INSTANCE_KEYS)):
+        raise ValueError(f"clé inconnue : {', '.join(map(str, unknown))}")
+    new = {k: instance_value(k, d[k]) for k in INSTANCE_KEYS if k in d}
+    have = instance_conf()
+    cur = {k: have[k] if k in have else C.get(k, "") for k in new}
+    changed = [k for k, v in new.items() if v != (modules_off(cur[k].split()) if k == "MODULES_OFF" else cur[k])]
+    if not changed:
+        return {"ok": True, "changed": [], "restarting": False}
+    lines = read(INSTANCE_CONF).splitlines() if INSTANCE_CONF.exists() else [
+        "# This instance's settings (guildery.conf § Instance, operating/instances.md § 2),",
+        "# written by the console's Réglages › Installation. No secret."]
+    out, done = [], set()
+    for line in lines:
+        if (m := re.match(r"\s*([A-Za-z_]\w*)=", line)) and m[1] in changed:
+            if m[1] not in done:
+                out.append(f'{m[1]}="{new[m[1]]}"')
+                done.add(m[1])
+            continue
+        out.append(line)
+    out += [f'{k}="{new[k]}"' for k in changed if k not in done]
+    tmp = INSTANCE_CONF.with_name(".instance.conf.tmp")
+    tmp.write_text("\n".join(out) + "\n")
+    os.replace(tmp, INSTANCE_CONF)
+    g, committed = ["git", "-C", str(INSTANCE_CONF.parent)], None
+    try:
+        if subprocess.run([*g, "ls-files", "--error-unmatch", "--", INSTANCE_CONF.name],
+                          capture_output=True, timeout=30).returncode == 0:
+            committed = subprocess.run([*g, "commit", "-q", "-m", "instance: réglages", "--", INSTANCE_CONF.name],
+                                       capture_output=True, timeout=60).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        committed = False
+    log_event("instance.configure", keys=changed, committed=committed)
+    return {"ok": True, "changed": changed, "committed": committed, "restarting": True}
 
 
 def install_check() -> None:
@@ -4445,16 +4525,20 @@ def install_check() -> None:
 
 
 def install_act(path: str, d: dict) -> dict:
-    """POST /api/install/<doctor|configure|check> (Handler.do_POST: LAN or loopback only). InstallBusy: a 409.
-    A configure that succeeded keeps INSTALL_LOCK: nothing starts before the re-exec (restart_console)."""
-    action = path.removeprefix("/api/install/")
-    if action not in ("doctor", "configure", "check"):
+    """POST /api/install/<doctor|configure|check> and /api/instance (Handler.do_POST: LAN or loopback only).
+    InstallBusy: a 409. A configure or an instance save that wrote keeps INSTALL_LOCK: nothing starts before the
+    re-exec (restart_console)."""
+    action = "instance" if path == "/api/instance" else path.removeprefix("/api/install/")
+    if action not in ("doctor", "configure", "check", "instance"):
         raise KeyError(path)
     if not INSTALL_LOCK.acquire(blocking=False):
         raise InstallBusy(f"une action d'installation est déjà en cours ({INSTALL['busy'] or '?'})")
     if action == "configure" and installed():
         INSTALL_LOCK.release()
         raise InstallBusy("instance déjà installée : la page ne la reconfigure pas")
+    if action == "instance" and not installed():
+        INSTALL_LOCK.release()
+        raise InstallBusy("instance pas encore installée : l'étape Configuration d'abord")
     INSTALL["busy"] = action
     STATE.bump()
     if action == "check":
@@ -4462,7 +4546,9 @@ def install_act(path: str, d: dict) -> dict:
         return {"started": True}
     res = None
     try:
-        res = {"doctor": install_doctor()} if action == "doctor" else install_configure(d if isinstance(d, dict) else {})
+        d = d if isinstance(d, dict) else {}
+        res = {"doctor": install_doctor()} if action == "doctor" else install_configure(d) if action == "configure" \
+            else instance_save(d)
         return res
     finally:
         if not (res and res.get("restarting")):
@@ -4473,9 +4559,9 @@ def install_act(path: str, d: dict) -> dict:
 
 def restart_console() -> None:
     """The console re-execs itself in place (same pid: systemd or the terminal keeps it), to read the
-    instance.conf configure wrote (C is read once, at startup). Its sockets close at the exec."""
+    instance.conf configure or instance_save wrote (C is read once, at startup). Its sockets close at the exec."""
     time.sleep(0.5)   # the answer on its way first
-    print("console: installed, restarting to read instance.conf", flush=True)
+    print("console: restarting to read instance.conf", flush=True)
     sys.stderr.flush()
     atexit._run_exitfuncs()   # the voice workers, as at a stop
     os.execv(sys.executable, [sys.executable, str(HOME / "bin/console"), *sys.argv[1:]])
@@ -6044,9 +6130,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send(403, b'{"error":"cross-site request refused"}')
             return
         path = urlsplit(self.path).path
-        if (path in REMOTE_LAN_ONLY or path.startswith("/api/install/")) and client(self.client_address[0])[1]:
-            # The connection's peer address, never a header: a remote device can
-            # neither open the access nor authorise itself, nor install (the body is not read).
+        installing = path.startswith("/api/install/") or path == "/api/instance"
+        if (path in REMOTE_LAN_ONLY or installing) and client(self.client_address[0])[1]:
+            # The connection's peer address, never a header: a remote device can neither open
+            # the access nor authorise itself, nor install or reconfigure (the body is not read).
             self.close_connection = True
             self.send(403, json.dumps({"error": "Depuis le LAN seulement (console du desktop)."},
                                       ensure_ascii=False).encode())
@@ -6079,10 +6166,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             src = client(self.client_address[0])[0]
             res = remote_act(url.path, data, src) if url.path in REMOTE_LAN_ONLY \
                 else push_act(url.path, data, src) if url.path.startswith("/api/push/") \
-                else install_act(url.path, data) if url.path.startswith("/api/install/") else act(url.path, data)
+                else install_act(url.path, data) if installing else act(url.path, data)
             self.send(200, json.dumps(res).encode())
-            if url.path == "/api/install/configure":   # installed: re-exec to read instance.conf
-                threading.Thread(target=restart_console, daemon=True).start()
+            if url.path == "/api/install/configure" or url.path == "/api/instance" and res.get("restarting"):
+                threading.Thread(target=restart_console, daemon=True).start()   # re-exec to read instance.conf
         except KeyError:
             self.send(404, b'{"error":"not found"}')
         except InstallBusy as e:
