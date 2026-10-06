@@ -353,15 +353,17 @@ ci or build, and a file under `frontend/` outside `frontend/tests/`,
 `*/e2e/*`, `*.spec.*`, `*.test.*`, `*.config.*`, `*.md`: `gh pr view <n> -R
 <repo> --json title,files`) with no media `bridge/review/pr-<n>-…` (png, jpg,
 webp, mp4, webm; `<n>` = the PR or one of its issues) gets `demo-<n>` first,
-and you tell him the PR is ready only once the media is there, with its link:
+and you tell him the PR is ready only once the `demo-<n>` session has ended
+(not at its first media), with the media's link:
 the before/after video (`avant-après <n>`, *Sending demos*, the brief = the
 issue's acceptance criteria, verbatim) when its issue carries `preuve: vidéo
 avant-après` (a visible change made in the back alone too), else before/after
 screenshots of the touched screens (the `pr <n>` recipe of `video.md`,
 screenshots, no video). Its issue's `preuve: aucune` exempts it. Until the
-media exists the console keeps it out of *Pour toi* (« revue OK, démo à
-faire »). One demo at a time: while another `demo-*` runs, this one waits for
-it to end.
+`demo-<n>` session has ended (its media and its `pr-<n>.md` note written) the
+console keeps it in *Preuve*, out of *Pour toi* (« démo en cours », « revue OK,
+démo à faire »). One demo at a time: while another `demo-*` runs, this one
+waits for it to end.
 
 ## Sending demos (videos, screenshots)
 Discord can't carry attachments. To show the Director a file of `bridge/review/`,

@@ -76,19 +76,20 @@ function navRoute(k) {
   if (k && r !== k) history.replaceState(null, "", "#" + r);
   return r;
 }
-// The Construction tab's seven stages, in the board's four columns (Director 2026-10-05, after his d48 flow): a
-// scoped card waits on his framing or on the grill, then on a free chantier, the Guildery builds and reviews it, it
-// waits on his verdict, then on the merge. prStage() names a PR's « En construction » sub-stage (PR_SUB), shown as a chip.
+// The Construction tab's eight stages, in the board's four columns (Director 2026-10-05, after his d48 flow): a
+// scoped card waits on his framing or on the grill, then on a free chantier, the Guildery builds and reviews it, proves
+// it (its demo), it waits on his verdict, then on the merge. prStage() names a PR's « En construction » sub-stage (PR_SUB), shown as a chip.
 const STAGES = [
   ["framing","Scopé – à cadrer","Une demande de toi à Product, QA ou Design (Recadrer, Capture, Maquette) que son tour n'a pas encore prise"],
   ["grilling","Scopé – à griller","Le grill de la release n'est ni passé ni levé (bin/build la refuse), ou la carte est au grill"],
   ["queued","File de construction","Grill passé ou levé, ni PR ni chantier build-<n> : attend un chantier libre"],
   ["building","En construction","Builder en cours ou brouillon, revue Guildery à faire, corrections"],
+  ["proving","Preuve","Revue OK : sa démo se fait ou reste à faire, pas encore pour toi"],
   ["ready","Pour toi","Revue OK, sans verdict de toi"],
   ["mergeq","File de merge","Approuvée par toi : attend ci-fast vert puis le merge"],
   ["merged","Intégrées","Dans la branche release"],
 ];
-const REL_COLS = [["todo", "À construire", ["framing", "grilling"]], ["build", "Construction", ["queued", "building"]],
+const REL_COLS = [["todo", "À construire", ["framing", "grilling"]], ["build", "Construction", ["queued", "building", "proving"]],
   ["you", "Pour toi", ["ready"]], ["merge", "Merge", ["mergeq", "merged"]]];
 const PR_SUB = {review: "Revue Guildery", fixes: "Corrections"};
 const stageOf = k => STAGES.find(x => x[0] === (PR_SUB[k] ? "building" : k));
@@ -193,11 +194,12 @@ function prStage(pr) {
   if (pr.last_commit && t(pr.last_commit) > t(rev.at)) return ["review", `commits poussés ${ago(pr.last_commit)}, pas encore revus`];
   if (rev.base_blocked) return ["fixes", `bloquée par la base, ${rev.base_wait ? "attend " + rev.base_wait : "attend un correctif"}`];
   if (rev.needs_fixes) return ["fixes", `revue du ${dayhm(rev.at)} : corrections demandées`];
-  // A PR that changes a screen (bin/console's demo_due) enters « Pour toi » with its media, under the PR or one of its issues.
-  if (pr.demo_due && !prKeys(pr).some(n => prMedia(n).length)) {
-    const d = sessionsOn(prKeys(pr), S.running, pr).find(s => /^demo-/.test(s.role || ""));
-    return ["review", d ? `démo en cours depuis ${dur(d.started_at)}` : "revue OK, démo à faire"];
-  }
+  // A PR that changes a screen (bin/console's demo_due) enters « Pour toi » once its demo-<n> session has ended with
+  // its media (under the PR or one of its issues): « Preuve » while one runs, media or not (a demo he asks again on a
+  // ready card included), or while none exists yet.
+  const d = sessionsOn(prKeys(pr), S.running, pr).find(s => /^demo-/.test(s.role || ""));
+  if (d) return ["proving", `démo en cours depuis ${dur(d.started_at)}`];
+  if (pr.demo_due && !prKeys(pr).some(n => prMedia(n).length)) return ["proving", "revue OK, démo à faire"];
   return ["ready", `revue OK ${ago(rev.at)}`];
 }
 function relAsks(rel) {
@@ -734,8 +736,8 @@ const issueWhy = i => i.why ? `<div class="why">${esc(i.why)}${i.at ? ` · ${esc
 // A card folded to one line (proposal 2026-10-05-u2): #n, the title cut, its sub-stage (the why in its tooltip) with a
 // live dot while a session runs on it, his chip when it waits on him, red CI; a click opens its drawer, which has the rest.
 const FOLD_STAGE = {framing: "à cadrer", todo: "à construire", grilling: "au grill", queued: "en file", building: "builder", review: "revue",
-  fixes: "corrections", back: "tes retours", ready: "revue ok", mergeq: "approuvée", merged: "intégrée"};
-const FOLD_TONE = {review: "vio", fixes: "warn", back: "warn", mergeq: "ok"};
+  fixes: "corrections", back: "tes retours", proving: "preuve", ready: "revue ok", mergeq: "approuvée", merged: "intégrée"};
+const FOLD_TONE = {review: "vio", fixes: "warn", back: "warn", proving: "vio", mergeq: "ok"};
 const foldLine = (n, url, title, k, why, live, end) => `<a href="${esc(url)}" target="_blank">#${n}</a><span class="ft" title="${esc(title)}">${esc(title)}</span>
   <span class="chip ${FOLD_TONE[k] || ""}" title="${esc(why || "")}">${live ? `<span class="dot live"></span>` : ""}${FOLD_STAGE[k]}</span>${end}`;
 // fold: the card's section key (pipeline), its one-line form; none, the whole card. Folded, its who chip stays when it waits
@@ -1002,8 +1004,8 @@ function renderReleases(arg) {
           <span class="rel-acts">${relDemos(rel)}${ship}${stackChip}${talk("release-" + rel.version, "governor", "Release " + rel.version)}</span>
         </div>
         <div class="rel-sub">
-          <span class="progress" title="${cols.merged.length} intégrées · ${cols.mergeq.length} en file de merge · ${cols.ready.length} pour toi · ${cols.building.length} en construction">
-            ${seg("merged", "--ok")}${seg("mergeq", "--accent")}${seg("ready", "--violet")}${seg("building", "--gray")}</span>
+          <span class="progress" title="${cols.merged.length} intégrées · ${cols.mergeq.length} en file de merge · ${cols.ready.length} pour toi · ${cols.proving.length} en preuve · ${cols.building.length} en construction">
+            ${seg("merged", "--ok")}${seg("mergeq", "--accent")}${seg("ready", "--violet")}${seg("proving", "--gray")}${seg("building", "--gray")}</span>
           <span><b class="num">${cols.merged.length}/${rel.prs.length}</b> PRs intégrées${lot ? lotLine(rel) : issueLine(rel)}</span>
         </div>
         ${relPulse(rel, todo, forYou, asks)}
@@ -1094,7 +1096,7 @@ const LOT_STAGE = {framing: ["À construire", "Issues du lot sans PR : un run fi
   ready: ["Revue OK", "bin/auto-merge la fusionne si chaque règle tient (norms/L5-quality.md § « Branches auto/<date> » 4)"]};
 const relStages = rel => !isLot(rel) ? STAGES
   : STAGES.filter(([k]) => k !== "grilling" && k !== "queued").map(([k, l, why]) => [k, ...(LOT_STAGE[k] || [l, why])]);
-// The board's four columns (REL_COLS), most room to « Pour toi », each other one two stacked sections (STAGES), each
+// The board's four columns (REL_COLS), most room to « Pour toi », each other one stacked sections (STAGES), each
 // with its count; « Intégrées » folds to a list of PR numbers. The cards fold to one line (foldLine) outside « Pour toi »,
 // where he acts, until « Déplier les cartes » (cardsOpen, per release branch, kept in this browser).
 const cardsOpen = store("cardsOpen") || {};
