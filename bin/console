@@ -430,7 +430,7 @@ def cookie_ok(value: str) -> bool:
 def login_page(error: str = "") -> bytes:
     msg = error or ("" if auth() else "Aucun login n'est défini : lance <code>bin/console passwd</code> sur la machine de la Guildery.")
     return f"""<!doctype html><html lang="fr"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Guildery · connexion</title><link rel="icon" href="/logo.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>Guildery · connexion</title><link rel="icon" href="/logo.png">
 <style>:root{{color-scheme:light;--bg:#f5f4f0;--panel:#fff;--ink:#1c1b19;--muted:#6b6862;--line:#e4e1da;--line2:#d3cfc6;--chip:#ecebe6;
 --accent:#3b5bdb;--accent-ink:#2f4bc0;--on-accent:#fff;--bad:#c22b2b;--bad-soft:#fde8e8;--ring:0 0 0 3px rgba(59,91,219,.22);
 --shadow:0 2px 4px rgba(28,27,25,.05),0 6px 18px rgba(28,27,25,.08)}}

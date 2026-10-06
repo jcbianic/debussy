@@ -4167,6 +4167,9 @@ function render() {
   if (tab === "chat" || (thread && thread.id === "dept-governor")) markChatSeen();   // the maestro's thread, its tab or the Boîte's sheet
   document.querySelectorAll(".chat[data-conv^='dept-']").forEach(c => markConvSeen(c.dataset.conv));   // opened (drawer or dept/<id>): seen
   document.documentElement.classList.toggle("galopen", !!gal);
+  // zoom only in the gallery (proposal 2026-10-06-d47); back to the locked viewport, the browser resets the scale to 1
+  const vp = document.querySelector('meta[name="viewport"]'), vpWant = gal ? "width=device-width, initial-scale=1" : "width=device-width, initial-scale=1, maximum-scale=1";
+  if (vp && vp.content !== vpWant) vp.content = vpWant;
   const cur = document.querySelector(".gal-strip .cur"), seen = gal ? gal.on + gal[gal.on] : "";
   if (cur && seen !== galSeen) cur.scrollIntoView({block: "nearest", inline: "nearest"});
   galSeen = seen;
