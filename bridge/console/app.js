@@ -309,7 +309,7 @@ function renderBar() {
   morph(document.getElementById("bar"), `<span class="brandwrap" onfocusout="navBlur(event)">
       <button class="brand" aria-expanded="${navOpen}" ${navOpen ? 'aria-controls="navmenu"' : ""} aria-label="Menu de navigation" onclick="navToggle()"
         onkeydown="if(event.key==='ArrowDown'){event.preventDefault();navToggle(true)}"
-        title="Toute la navigation${dec.title ? " · " + esc(dec.title) : ""}"><img src="/departments/governor.png" alt="" onerror="this.remove()"><span class="bn">${esc(brand)}${tagline ? `<small>${esc(tagline)}</small>` : ""}</span>${dec.html}${ico("chev", "chev")}</button>
+        title="Toute la navigation${dec.title ? " · " + esc(dec.title) : ""}"><img src="${esc(imgUrl("departments/governor"))}" alt="" onerror="this.remove()"><span class="bn">${esc(brand)}${tagline ? `<small>${esc(tagline)}</small>` : ""}</span>${dec.html}${ico("chev", "chev")}</button>
       ${navOpen ? navMenu(c, at) : ""}</span>
     <span class="cluster">
       ${consoleStale() ? `<button class="bnew" onclick="reloadConsole()" title="La console a changé sur le serveur (${esc(S.console_rev)}, chargée : ${esc(pageRev.rev)}) : recharger la page"><span class="hide-m">Nouvelle version · </span>Recharger</button>` : ""}
@@ -2438,7 +2438,7 @@ function renderSettings(sub = "") {
     <div class="small muted" style="margin-top:.6rem">Pour toutes les conversations d'un département, sauf celles réglées à part (🤖 ⚙ dans la conversation) ;
       sauf aussi les tours de drive du maestro (haiku quand la semaine est en avance) et les cartes d'Auto-amélioration d'AIOps
       (${esc((S.models || {}).slow || "slow")} · high, réglables une à une via 🤖 ⚙). Les builders : Réglages › Chantiers.</div>`);
-  if (sub === "skin") return nav + pane("Apparence", skinsPanel());
+  if (sub === "skin") return nav + pane("Apparence", skinsPanel() + imageryPanel());
   if (sub === "browser") { const on = uxOn();
     return nav + pane("Ce navigateur", `<p class="small muted" style="margin-top:0">Gardés dans ce navigateur : un autre appareil a les siens.</p>
       ${ttsPanel()}
@@ -2482,6 +2482,43 @@ function skinsPanel() {
         <span class="swatch"><i style="background:${esc(s.bg)}"></i><i style="background:${esc(s.accent)}"></i></span>
         <b>${esc(s.name)}${on ? " · choisi" : ""}</b><span class="small muted">${esc(s.description)}</span></button>`; }).join("")}</div>`
       : `<div class="empty">Aucun skin lu.</div>`}`;
+}
+
+// Réglages › Apparence › Imagerie (proposal 2026-10-06-d19): the logo and the emblems, one slot each
+// (bin/console imagery_slots()). « Remplacer » posts the PNG to /api/imagery?slot=, « Rétablir » drops the
+// instance's (back to the engine's). Every image URL carries ?v=S.imagery_rev, so each device shows a
+// replaced image at its next state; the tab, the installed app and the pushes at their next load.
+const imgUrl = slot => `/${slot}.png?v=${encodeURIComponent((S || {}).imagery_rev || 0)}`;
+function imageryPick(slot) {
+  const i = document.createElement("input");
+  Object.assign(i, {type: "file", accept: "image/png,.png"});
+  i.onchange = () => i.files[0] && imageryUpload(slot, i.files[0]);
+  i.click();
+}
+async function imageryUpload(slot, f) {
+  const key = "img-" + slot;
+  if (busy[key]) return;
+  if (f.size > ATT_BYTES) return alert("Image trop grosse (5 Mo au plus).");
+  busy[key] = true; render();
+  try {
+    const r = await fetch("/api/imagery?slot=" + encodeURIComponent(slot), {method: "POST", headers: {"Content-Type": "image/png", "X-Guildery": "1"}, body: f});
+    if (r.status === 401) return location.reload();
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || r.statusText);
+    Object.assign(S, j);
+  } catch (e) { ux({k: "error", tab: uxTab(tab), path: "/api/imagery", msg: e.message}); alert(e.message); }
+  finally { busy[key] = false; render(); }
+}
+const imageryReset = slot => send("img-" + slot, "/api/imagery/reset", {slot}, j => Object.assign(S, j));
+function imageryPanel() {
+  const L = S.imagery || [];
+  return `<h3 class="imgh">Imagerie</h3>
+    ${L.length ? `<div class="imagery">${L.map(m => { const dis = busy["img-" + m.slot] ? "disabled" : "";
+      return `<div class="imgslot"><img src="${esc(imgUrl(m.slot))}" alt="" onerror="this.style.visibility='hidden'"><b>${esc(m.label)}</b>
+        <span class="acts"><button class="small" ${dis} onclick="imageryPick('${esc(m.slot)}')">Remplacer</button>${m.custom
+          ? `<button class="small" ${dis} onclick="imageryReset('${esc(m.slot)}')">Rétablir</button>` : ""}</span></div>`; }).join("")}</div>`
+      : `<div class="empty">Aucun emplacement lu.</div>`}
+    <p class="small muted">PNG carré, pris tel quel (logo 512 px, emblèmes 256 px avec transparence). Les pastilles suivent sur tous les appareils à leur prochaine lecture de l'état ; l'onglet et l'icône de l'app installée gardent l'ancienne image jusqu'à une heure (cache) ou une réinstallation.</p>`;
 }
 
 // Réglages › Routines (proposal 2026-10-04-d52): the auto objectives (operating/routines.json, bin/console
@@ -2588,7 +2625,7 @@ function routineToggle(id, enabled) {
 
 // ------------------------------------------------------------- clickable cards
 
-const emblem = (id, cls = "") => `<img class="emb ${cls}" src="/departments/${esc(id)}.png" alt="" onerror="this.remove()">`;
+const emblem = (id, cls = "") => `<img class="emb ${cls}" src="${esc(imgUrl("departments/" + id))}" alt="" onerror="this.remove()">`;
 function findPR(n) { for (const r of S.releases || []) { const p = r.prs.find(x => x.number === n); if (p) return [p, r]; } return [null, null]; }
 function findIssue(n) { for (const r of S.releases || []) { const i = r.issues.find(x => x.number === n); if (i) return [i, r]; } return [null, null]; }
 // A click on a card opens its detail + private thread, unless it hit a control.
@@ -3441,7 +3478,7 @@ function renderDeptGraph() {
     const tip = es.map(e => `${nameOf(e.from)} → ${nameOf(e.to)} : ${what(e)}`).join("\n");
     return `<g class="pair"><title>${esc(tip)}</title><path class="e ${k}" ${d} stroke-width="${(1.2 + 6 * Math.sqrt(tot(es) / max)).toFixed(1)}"/><path class="hit" ${d}/></g>`; }).join("");
   const cls = n => !n.sent && !n.received ? "iso" : !n.sent ? "rcv" : "";
-  const src = id => `/departments/${encodeURIComponent(id)}.png`;
+  const src = id => imgUrl("departments/" + encodeURIComponent(id));
   const label = (n, p) => { if (n.id === "governor") return `<text x="${p.x + r + 6}" y="${p.y + 4}">${esc(nameOf(n.id))}</text>`;
     const c = Math.cos(p.a), s = Math.sin(p.a), x = p.x + (r + 8) * c, y = p.y + (r + 8) * s + (s > .3 ? 10 : s < -.3 ? -3 : 4);
     return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${c > .3 ? "start" : c < -.3 ? "end" : "middle"}">${esc(nameOf(n.id))}</text>`; };

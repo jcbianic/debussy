@@ -42,6 +42,7 @@ Guildery's value in `guildery.conf`.
 | `RELEASE_NOTES_URL` | the page whose `data-version` crosses a release's `live` gate |
 | `INSTANCE_NAME`, `INSTANCE_TAGLINE` | the console's brand and tab title; the tagline defaults to « powered by Debussy », empty: none |
 | `CONSOLE_SKIN` | the console's skin by default (`atelier`, `signal`); Réglages › Apparence sets the instance's own (`operating/skin.json`, git-ignored), which wins. A skin more = one file `bridge/console/skin-<id>.css`, first line `/* Skin: <Name> — <one line> */` |
+| `CONSOLE_IMAGERY` | the folder (relative to the home, default `operating/imagery`, git-ignored: a fork that versions it does `git add -f`) of the instance's logo and emblems, `logo.png` and `departments/<id>.png` (each department of `roster.json`, plus `director`); Réglages › Apparence writes them. Square PNG advised: logo 512, emblems 256 RGBA. A missing image is the engine's, `bridge/console/<slot>.png` |
 | `MODULES_OFF` | space-separated modules the tick skips: `verify`, `release-watch`, `stacks`, `discord` (§ 6) |
 
 No secret in it (it is versioned): they stay in

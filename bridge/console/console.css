@@ -181,6 +181,12 @@ h2.sec{font:600 17px/1.25 var(--serif);margin:0 0 12px;display:flex;align-items:
 .skins{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
 .skin{display:grid;gap:4px;justify-items:start;text-align:left;padding:10px 12px;font-weight:400}
 .skin .swatch{display:flex;gap:4px}.skin .swatch i{width:20px;height:20px;border:1px solid var(--line2);border-radius:var(--pill)}
+/* Réglages › Apparence › Imagerie: one tile per slot, the image served, its name, Remplacer / Rétablir (proposal 2026-10-06-d19) */
+.imgh{margin:1.2rem 0 .5rem}
+.imagery{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.imgslot{display:grid;gap:6px;justify-items:center;text-align:center;padding:10px;border:1px solid var(--line);border-radius:var(--r1);background:var(--panel2)}
+.imgslot img{width:64px;height:64px;object-fit:contain}
+.imgslot .acts{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
 
 /* Releases */
 .release,.archive{scroll-margin-top:calc(var(--hdrh, 56px) + var(--relbarh, 0px) + 12px)}.release{margin-bottom:20px}

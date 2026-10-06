@@ -107,7 +107,8 @@ C = conf("INKLYNE_REPO", "INKLYNE_DIR", "RELEASE_BRANCH", "STACK_BIND", "STACK_H
          "CONSOLE_BIND", "CONSOLE_PORT", "CONSOLE_TLS_CERT", "CONSOLE_TLS_KEY", "WEEKLY_HARD_PCT", "PR_MAX_TOTAL_LOC",
          "MODEL_scout", "MODEL_default", "MODEL_slow", "CONTEXT_WARN_PCT", "DISCORD_OFF_FILE",
          "LAN_NET", "REMOTE_DEVICES", "REMOTE_IDLE_MIN", "VOICE_TTS", "VOICE_TTS_DEVICE",
-         "PRODUCT_NAME", "PRODUCT_PITCH", "RELEASE_NOTES_URL", "INSTANCE_NAME", "INSTANCE_TAGLINE", "CONSOLE_SKIN")
+         "PRODUCT_NAME", "PRODUCT_PITCH", "RELEASE_NOTES_URL", "INSTANCE_NAME", "INSTANCE_TAGLINE", "CONSOLE_SKIN",
+         "CONSOLE_IMAGERY")
 REPO = C["INKLYNE_REPO"]
 # The product as the prompts name it (guildery.conf § Instance): « le Director d'Inklyne (…) ».
 OF_PRODUCT = ("d'" if C["PRODUCT_NAME"][:1].lower() in tuple("aeiouyéèêàâîôû") else "de ") + C["PRODUCT_NAME"]
@@ -130,6 +131,9 @@ DEVICES_FILE = HOME / "operating/remote-devices.json"   # {ip: name}: the remote
 BUDGET = HOME / "operating/budget.json"   # read by guildery.conf: the same numbers for every script
 WORKERS = HOME / "operating/workers.json"   # read by guildery.conf: the chantiers' cap, the builders' profile and budget
 SKIN = HOME / "operating/skin.json"   # {"skin": id}: the console's skin chosen in Réglages › Apparence (git-ignored)
+# The instance's logo and emblems (proposal 2026-10-06-d19): <slot>.png each, set in Réglages › Apparence;
+# a slot without one serves the engine's, bridge/console/<slot>.png (git-ignored, like skin.json).
+IMAGERY = HOME / (C["CONSOLE_IMAGERY"] or "operating/imagery")
 LOG = HOME / "memory/log"
 PAGE = HOME / "bridge/console/index.html"
 PROTOTYPE = HOME / "bridge/console/prototype.html"   # « Atelier » direction, fictional data (proposal 2026-10-03-d21)
@@ -3749,6 +3753,70 @@ def skin_current(known: list[dict] | None = None) -> str:
     return sid if isinstance(sid, str) and sid in ids else SKIN_DEFAULT
 
 
+# Imagery (proposal 2026-10-06-d19): a closed list of slots, the logo and one emblem per department of
+# roster.json plus the Director's. Each serves the instance's IMAGERY/<slot>.png when it exists, else the
+# engine's bridge/console/<slot>.png; Réglages › Apparence replaces (POST /api/imagery) or resets one.
+IMAGERY_MAX_BYTES = 5 * 1024 * 1024
+
+
+def imagery_slots() -> dict[str, str]:
+    """{slot: label}, in Réglages › Apparence's order: the logo, the Director, the maestro, the departments."""
+    depts = [d for d in roster() if isinstance(d, dict) and isinstance(d.get("id"), str)
+             and re.fullmatch(r"[a-z]+", d["id"])]   # the GET route serves no other name
+    names = {d["id"]: d.get("name") or d["id"] for d in depts}
+    out = {"logo": "Logo", "departments/director": "Director", "departments/governor": names.get("governor", "Maestro")}
+    out.update({f"departments/{i}": n for i, n in names.items() if i != "governor"})
+    return out
+
+
+def image(slot: str) -> Path | None:
+    """The file served for `slot`: the instance's, else the engine's; None when neither exists."""
+    for base in (IMAGERY, CONSOLE_DIR):
+        f = base / f"{slot}.png"
+        if f.is_file():
+            return f
+    return None
+
+
+def imagery_view() -> dict:
+    """The state's imagery: [{slot, label, custom}] and imagery_rev, the folder's latest mtime (ms; 0 when
+    absent), which the page appends to its image URLs: a replaced image shows at every device's next state."""
+    rev = 0
+    for p in (IMAGERY, IMAGERY / "departments", *IMAGERY.glob("*.png"), *IMAGERY.glob("departments/*.png")):
+        try:
+            rev = max(rev, p.stat().st_mtime_ns // 1_000_000)
+        except OSError:
+            pass
+    return {"imagery": [{"slot": s, "label": label, "custom": (IMAGERY / f"{s}.png").is_file()}
+                        for s, label in imagery_slots().items()], "imagery_rev": rev}
+
+
+def imagery_slot(slot) -> str:
+    if not isinstance(slot, str) or slot not in imagery_slots():
+        raise ValueError("emplacement d'image inconnu")
+    return slot
+
+
+def imagery_save(slot, data: bytes) -> dict:
+    """The instance's image for `slot`: a PNG (by its content) of 5 Mo at most, written atomically."""
+    f = IMAGERY / f"{imagery_slot(slot)}.png"
+    if len(data) > IMAGERY_MAX_BYTES:
+        raise ValueError("image trop grosse (5 Mo au plus)")
+    if not sniff("image", ".png", data):
+        raise ValueError("ce n'est pas un PNG")
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_name(f.name + ".tmp")
+    tmp.write_bytes(data)
+    os.replace(tmp, f)
+    return imagery_view()
+
+
+def imagery_reset(slot) -> dict:
+    """Back to the engine's image for `slot`: the instance's file removed."""
+    (IMAGERY / f"{imagery_slot(slot)}.png").unlink(missing_ok=True)
+    return imagery_view()
+
+
 
 def build_state() -> dict:
     msgs = messages()
@@ -3780,6 +3848,7 @@ def build_state() -> dict:
         "now": now_iso(), "release_branch": C["RELEASE_BRANCH"], "repo": REPO,
         "instance_name": C["INSTANCE_NAME"], "instance_tagline": C["INSTANCE_TAGLINE"],
         "skins": sk, "skin": skin_current(sk),   # Réglages › Apparence; the page swaps its skin's <link> when it differs
+        **imagery_view(),   # Réglages › Apparence's slots; imagery_rev versions the page's image URLs
         "console_rev": console_rev(),   # the page offers a reload when it differs from the one it loaded with
         "paused": {"on": PAUSE.exists(), "text": read(PAUSE).strip()[:300]},
         "discord_off": {"on": DISCORD_OFF.exists(), "text": read(DISCORD_OFF).strip()[:300]},
@@ -4406,6 +4475,12 @@ def act(path: str, d: dict) -> dict:
         os.replace(tmp, SKIN)
         STATE.bump()
         return {"skin": sid}
+
+    if path == "/api/imagery/reset":
+        # Réglages › Apparence (proposal 2026-10-06-d19): back to the engine's image for one slot.
+        res = imagery_reset(d.get("slot"))
+        STATE.bump()
+        return res
 
     if path == "/api/workers":
         # The chantiers' cap, the drive's period and the builders' model,
@@ -5035,16 +5110,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send(200, read(PROTOTYPE).encode(), "text/html; charset=utf-8",
                       [("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
                         "font-src data:; img-src 'self'; frame-ancestors 'none'")])
-        elif re.fullmatch(r"/departments/[a-z]+\.png", url.path):
-            f = HOME / "bridge/console" / url.path.lstrip("/")
-            if f.is_file():
+        elif re.fullmatch(r"/departments/[a-z]+\.png", url.path) or url.path in ("/logo.png", "/favicon.ico"):
+            f = image(url.path[1:-4] if url.path.startswith("/departments/") else "logo")   # the instance's, else the engine's
+            if f:
                 self.send(200, f.read_bytes(), "image/png", [("Cache-Control", "max-age=3600")])
-            else:
-                self.send(404, b"", "text/plain")
-        elif url.path in ("/logo.png", "/favicon.ico"):
-            logo = HOME / "bridge/console/logo.png"
-            if logo.is_file():
-                self.send(200, logo.read_bytes(), "image/png", [("Cache-Control", "max-age=3600")])
             else:
                 self.send(404, b"", "text/plain")
         elif url.path == "/manifest.webmanifest":
@@ -5198,6 +5267,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         if url.path == "/api/upload":
             return self.upload(q)
+        if url.path == "/api/imagery":
+            return self.imagery(q)
         if url.path == "/api/transcribe":
             return self.transcribe(q)
         if url.path == "/api/speak":
@@ -5228,6 +5299,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send(200, json.dumps(res).encode())
         except (ValueError, TypeError) as e:
             self.send(400, json.dumps({"error": str(e)}).encode())
+
+    def imagery(self, q):
+        """POST /api/imagery?slot=<slot>, the PNG's raw bytes as the body: the instance's image for that
+        slot (Réglages › Apparence); every device shows it at its next state (imagery_rev)."""
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            if n > IMAGERY_MAX_BYTES:
+                self.close_connection = True   # the body is not read
+                raise ValueError("image trop grosse (5 Mo au plus)")
+            res = imagery_save(q.get("slot", [""])[0], self.rfile.read(n))
+            STATE.bump()
+            self.send(200, json.dumps(res).encode())
+        except (ValueError, TypeError) as e:
+            self.send(400, json.dumps({"error": str(e)}, ensure_ascii=False).encode())
 
     def transcribe(self, q):
         """POST /api/transcribe, the recording as the body (webm/opus from
