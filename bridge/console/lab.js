@@ -107,7 +107,7 @@ function labHistory(rows, max) {
 
 function renderLab() {
   const v = ((S.factory || {}).queues || {}).verify || {}, rc = v.recent || {}, rows = rc.results || [];
-  return subNav("factory") + `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Run en cours <span class="small muted">make ci-fast, un seul créneau${v.worker_pid ? ` · worker pid ${esc(v.worker_pid)}` : ""}</span></h2>
+  return subNav("releases") + `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Run en cours <span class="small muted">make ci-fast, un seul créneau${v.worker_pid ? ` · worker pid ${esc(v.worker_pid)}` : ""}</span></h2>
       ${labCurrent(v.current)}</section>
     <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">File (${(v.queued || []).length})</h2>${labQueue(v.queued || [])}</section>
     <section class="panel" style="padding:1rem"><h2 class="sec">Derniers résultats <span class="small muted">ci-fast de la file, make ci, runs ciblés</span></h2>${labSummary(v)}${labHistory(rows, rc.history || 50)}</section>`;

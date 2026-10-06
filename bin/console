@@ -87,7 +87,7 @@ from zoneinfo import ZoneInfo
 
 HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
-import factory as FACTORY   # noqa: E402  (the Usine tab: bin/lib/factory.py)
+import factory as FACTORY   # noqa: E402  (the Orchestre tab: bin/lib/factory.py)
 from asks import BRIEFS, parse_asks, read_brief   # noqa: E402  (bridge/asks.md, bridge/briefs/)
 import release_steps as RS   # noqa: E402  (the grill and the review of a release, bin/lib/release_steps.py)
 import ux as UX   # noqa: E402  (the Director's use of the console: bin/lib/ux.py)
@@ -124,7 +124,7 @@ SESSIONS = RUNTIME / "sessions"
 TELL = RUNTIME / "tell"   # the Director's messages to a running session (bin/guildery tell)
 PAUSE = HOME / "operating/PAUSE"
 DISCORD_OFF = Path(C["DISCORD_OFF_FILE"])   # nothing posted to Discord while it exists (bin/notify, bin/tick)
-NO_BUILD = HOME / "operating/NO_BUILD"   # usine à l'arrêt: no chantier spawns (bin/guildery, bin/tick)
+NO_BUILD = HOME / "operating/NO_BUILD"   # orchestre à l'arrêt: no chantier spawns (bin/guildery, bin/tick)
 REMOTE_ON = HOME / "operating/REMOTE_ON"   # remote access open (Discord `REMOTE ON`, bin/responder, or « Ouvrir »); absent = closed
 DEVICES_FILE = HOME / "operating/remote-devices.json"   # {ip: name}: the remote devices authorised from the console (0600)
 BUDGET = HOME / "operating/budget.json"   # read by guildery.conf: the same numbers for every script
@@ -957,7 +957,7 @@ def signals(rels, sess, evs, asks, stks, q, board) -> dict:
         "cost": lambda: {"label": "Coût aujourd'hui", "value": f'${sum(s.get("cost_usd") or 0 for s in ended):.0f}',
                          "detail": " · ".join(f'{k} {p["pct"]} % (${p["cost_usd"]:.0f})'
                                               for k, p in usage_split(ended).items())},
-        "wakes": lambda: {"label": "Réveils du gouverneur", "value": kinds["tick.wake"]},
+        "wakes": lambda: {"label": "Réveils du maestro", "value": kinds["tick.wake"]},
         "holds": lambda: {"label": "Attentes quota", "value": kinds["tick.hold"]},
         "models": lambda: {"label": "Coût par modèle", "value": len(by_model), "detail": ", ".join(f"{k} ${v}" for k, v in by_model.items())},
         "failures": lambda: {"label": "Sessions en échec", "value": sum(s["status"] in ("failed", "lost") for s in ended),
@@ -1078,12 +1078,12 @@ def improvements(msgs: list[dict], sess: list[dict]) -> list[dict]:
             if done_at:
                 stage, why, who = "landed", "livrée", ""
             else:
-                stage, why, who = "building", "appliquée, mais rien dans main sur ses fichiers : le gouverneur vérifie", "governor"
+                stage, why, who = "building", "appliquée, mais rien dans main sur ses fichiers : le maestro vérifie", "governor"
         elif run:
             st = {"failed": "échouée", "lost": "perdue", "stopped": "arrêtée"}.get(run["status"], run["status"])
-            stage, why, who = "building", f"application {st} : le gouverneur reprend", "governor"
+            stage, why, who = "building", f"application {st} : le maestro reprend", "governor"
         elif ans == "go":
-            stage, why, who = "building", "Go " + ("transmis : le gouverneur la fait appliquer" if a["handled"] else "en attente du gouverneur"), "governor"
+            stage, why, who = "building", "Go " + ("transmis : le maestro la fait appliquer" if a["handled"] else "en attente du maestro"), "governor"
         elif not p:
             stage, why, who = "dropped", "AIOps la cadre", "ops"
         elif p["source"] in ("retro", "production") and ans in (None, "later") \
@@ -2818,7 +2818,7 @@ def lot_ship_view(rel: dict, R: dict, running: set) -> dict:
     merged = sum(1 for p in rel["prs"] if p["state"] == "MERGED")
     if open_prs:
         add("build", "warn", f"Construction : {len(open_prs)} PR{s(len(open_prs))} encore ouverte{s(len(open_prs))} sur {br}",
-            "chacune fusionnée par bin/auto-merge si toutes ses règles tiennent, sinon fermée par le gouverneur", step="build", nums=open_prs)
+            "chacune fusionnée par bin/auto-merge si toutes ses règles tiennent, sinon fermée par le maestro", step="build", nums=open_prs)
     else:
         add("build", "ok", f"Construction intégrée : {merged} PR{s(merged)} fusionnée{s(merged)} sur {br}", step="build")
     review_check(add, rel["version"], R, running)
@@ -2827,10 +2827,10 @@ def lot_ship_view(rel: dict, R: dict, running: set) -> dict:
         add("vs_main", "warn", "Écart avec main illisible", vm["error"])
     elif vm.get("behind"):
         add("vs_main", "warn", f"{vm['behind']} commit{s(vm['behind'])} de main manque{'nt' if vm['behind'] > 1 else ''} à {br}",
-            "le gouverneur rebase le lot sur main (norms/L5-quality.md § « Branches auto/<date> » 5)")
+            "le maestro rebase le lot sur main (norms/L5-quality.md § « Branches auto/<date> » 5)")
     else:
         add("vs_main", "ok", f"À jour de main ({vm.get('ahead') or 0} commit{s(vm.get('ahead') or 0)} d'avance)")
-    to_main_check(add, rel.get("to_main"), "", f"le gouverneur l'ouvre à l'échéance, le {rel['date']} (norms/L5-quality.md § « Branches auto/<date> » 5)")
+    to_main_check(add, rel.get("to_main"), "", f"le maestro l'ouvre à l'échéance, le {rel['date']} (norms/L5-quality.md § « Branches auto/<date> » 5)")
     return {"checks": checks, "ready": all(c["level"] == "ok" for c in checks), "head": rel["head"], "notes_left": []}
 
 
@@ -2937,11 +2937,11 @@ def issue_state(issue: dict, msgs: list[dict], sess: list[dict]) -> dict:
     if run and run["status"] == "running":
         stage, why, who, at = "building", f"builder en cours depuis {hm(run.get('started_at'))}", "guildery", run.get("started_at")
     elif run and run["status"] in ("failed", "lost"):
-        stage, why, who, at = "failed", "construction échouée : le gouverneur reprend", "governor", run.get("ended_at") or run.get("started_at")
+        stage, why, who, at = "failed", "construction échouée : le maestro reprend", "governor", run.get("ended_at") or run.get("started_at")
     elif ask and not ask["handled"]:
-        stage, why, who, at = "requested", f"construction demandée {hm(ask['at'])} : en attente du gouverneur", "governor", ask["at"]
+        stage, why, who, at = "requested", f"construction demandée {hm(ask['at'])} : en attente du maestro", "governor", ask["at"]
     elif reply and not run:   # no build-<n> since his request
-        stage, why, who, at = "answered", "le gouverneur a répondu sans lancer", "director", reply["at"]
+        stage, why, who, at = "answered", "le maestro a répondu sans lancer", "director", reply["at"]
     return {"stage": stage, "why": why, "who": who, "at": at, "ask_id": ask and ask["message_id"], "requests": reqs,
             "reply": stage == "answered" and re.sub(r"^[#>\s]+|[*`]", "", reply["body"].strip().split("\n")[0])[:200] or "",
             "run": run and {k: run.get(k) for k in ("id", "status", "started_at", "ended_at")}}
@@ -3519,7 +3519,7 @@ def watched_signature(include_events: bool) -> str:
     dirs += list((RUNTIME / "mailboxes").glob("*"))   # the boxes nobody reads (a department's page, orphan mail)
     if include_events:
         dirs.append(LOG / "events")
-        # Live Claude Code and omp processes and what they do (Usine tab): a new process at
+        # Live Claude Code and omp processes and what they do (Orchestre tab): a new process at
         # once, a transcript that grows at most every 15 s (not an observe event).
         dirs.append(FACTORY.CLAUDE / "sessions")
         for tr in FACTORY.watched():
@@ -3593,7 +3593,7 @@ def build_state() -> dict:
     pending_mail = len(list(MAIL.glob("*.md"))) if MAIL.is_dir() else 0
     ev, stks, q = events(), stacks(), quota()
     board = improvements(msgs, sess)
-    live = conf("DRIVE_MAX_WORKERS", "DRIVE_EVERY_MIN", "WEEKLY_HARD_PCT", *WORKERS_CONF)   # the budget instruction and the Usine's settings change them
+    live = conf("DRIVE_MAX_WORKERS", "DRIVE_EVERY_MIN", "WEEKLY_HARD_PCT", *WORKERS_CONF)   # the budget instruction and the Orchestre's settings change them
     index = thread_index(msgs, sess)
     recent = {t["id"] for t in index[:40]}
     for t in index:
@@ -4216,7 +4216,7 @@ def act(path: str, d: dict) -> dict:
 
     if path == "/api/workers":
         # The chantiers' cap, the drive's period and the builders' model,
-        # effort, alert and safety stop (Usine): like the budget, a control the
+        # effort, alert and safety stop (Orchestre): like the budget, a control the
         # loop reads (guildery.conf), written directly; it applies to the next chantiers.
         amount = lambda v: str(v if v is not None else "").strip()   # noqa: E731
         n, alert, hard = amount(d.get("max_workers")), amount(d.get("alert_usd")), amount(d.get("hard_usd"))
@@ -4863,13 +4863,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
             except ValueError as e:
                 self.send(500, json.dumps({"error": str(e)}, ensure_ascii=False).encode())
         elif re.fullmatch(r"/[a-z][a-z0-9-]*\.(?:js|css)|/fonts/[a-z0-9-]+\.woff2", url.path) \
-                and (CONSOLE_DIR / url.path[1:]).is_file():   # the page's scripts (app.js, the Usine, Auto-amélioration and Labo tabs…), style and fonts
+                and (CONSOLE_DIR / url.path[1:]).is_file():   # the page's scripts (app.js, the Orchestre, Auto-amélioration and Labo tabs…), style and fonts
             f = CONSOLE_DIR / url.path[1:]
             if f.suffix == ".woff2":
                 self.send(200, f.read_bytes(), "font/woff2", cache="private, max-age=3600")
             else:
                 self.send(200, read(f).encode(), ("text/css" if f.suffix == ".css" else "text/javascript") + "; charset=utf-8")
-        elif url.path == "/api/session":   # a live or past transcript, condensed (Usine tab)
+        elif url.path == "/api/session":   # a live or past transcript, condensed (Orchestre tab)
             tr = FACTORY.transcript(q.get("id", [""])[0])
             self.send(200, json.dumps(FACTORY.events(tr, limit=200, tail_bytes=8_000_000) if tr else []).encode())
         elif url.path == "/api/ux/stats":   # Auto-amélioration › Analytics

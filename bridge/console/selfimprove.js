@@ -38,7 +38,7 @@ const impHit = (i, q) => !q || [i.id, i.title, i.idea, i.problem, i.change, ...(
 function renderBoard() {
   const b = S.improvements || [], q = impQ(), hit = i => impHit(i, q), closed = b.filter(i => i.stage === "closed").filter(hit);
   const shelf = impShelf(), empty = {dropped: "Aucune idée en attente de cadrage.", framed: "Rien à décider.", building: "Rien en cours.", landed: "Rien de livré ces 30 jours."};
-  const how = "Une gêne, un geste de trop, une règle qui manque. AIOps la cadre (problème, changement, effet attendu, risque) en te posant ses questions dans la carte, puis elle attend ton Go ; le gouverneur la fait appliquer et merger dans main. La rétro du jeudi et ton usage de la console en déposent aussi.";
+  const how = "Une gêne, un geste de trop, une règle qui manque. AIOps la cadre (problème, changement, effet attendu, risque) en te posant ses questions dans la carte, puis elle attend ton Go ; le maestro la fait appliquer et merger dans main. La rétro du jeudi et ton usage de la console en déposent aussi.";
   const ph = "« Le tiroir d'une PR devrait montrer ses démos avant la discussion »…";
   // Phone: the form stays open and first but compact, the cards come sooner (proposal 2026-10-04-u2).
   // The field is 1 line until focused (DOM, no render) or holding a draft; a render while it is focused keeps 4.

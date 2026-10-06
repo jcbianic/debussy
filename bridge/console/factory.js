@@ -1,11 +1,11 @@
-// Usine (factory) tab: what runs, what waits, and why nothing else moves.
+// Orchestre (factory) tab: what runs, what waits, and why nothing else moves.
 // Loaded before the page script; uses its globals (S, esc, md, dur, ago, hm,
 // dayhm, usd, opened, drafts, busy, send, prStage, liveVerdict, sessionsFor, sessionsOn, prKeys, hostOf, itemNum, findPR, findIssue,
 // deptOf, emblem, subjectOf, REL_STEPS, reviewBlockers, reviewRun, straightRun, isLot, relLabel, openThread, render, subNav)
 // at call time only.
 "use strict";
 
-const WHO = {director: ["Directeur", "warn"], governor: ["gouverneur", "acc"], builder: ["builder", ""], reviewer: ["relecteur", ""],
+const WHO = {director: ["Directeur", "warn"], governor: ["maestro", "acc"], builder: ["builder", ""], reviewer: ["relecteur", ""],
   ci: ["CI", "bad"], budget: ["budget", "bad"], external: ["extérieur", ""], guildery: ["en cours", "ok"], ops: ["AIOps", "vio"]};
 // The Guildery working on itself (Auto-amélioration): applying an improvement,
 // AIOps framing one in its card, the nightly review and the weekly retro.
@@ -14,7 +14,7 @@ const selfWork = h => /^(improve|compact)-/.test(h.role || "") || ((h.scope || {
 const autoWork = h => /^auto\//.test(String((h.scope || {}).release || ""));
 const AUTO_CHIP = `<span class="chip vio" title="chantier auto : AUTO_PATHS (les tests) et le périmètre de son objectif (Réglages › Routines), sur une branche auto/&lt;date&gt; que tu merges dans main au reset">auto</span>`;
 const TICK = {paused: ["En pause", "bad"], "hard-stop": ["Quota de la semaine atteint", "bad"], hold: ["Fenêtre de 5 h pleine", "bad"],
-  idle: ["Rien à faire pour le gouverneur", ""], busy: ["Gouverneur déjà au travail", "acc"], wake: ["Gouverneur réveillé", "ok"]};
+  idle: ["Rien à faire pour le maestro", ""], busy: ["Maestro déjà au travail", "acc"], wake: ["Maestro réveillé", "ok"]};
 const transcripts = {}, trAt = {}, told = {};   // told: record id → what became of the Director's last message
 
 const whoChip = w => { const [l, c] = WHO[w] || [w, ""]; return `<span class="chip ${c}">${esc(l)}</span>`; };
@@ -27,9 +27,9 @@ function prBlock(pr, lot = false) {
   const runs = sessionsFor(prKeys(pr), pr);
   if (runs.length) return {who: "guildery", why};
   const mail = ((S.factory || {}).queues || {}).governor || [];
-  if (mail.some(m => m.name.includes(`pr${pr.number}-`))) return {who: "governor", why: "ton retour GitHub attend le gouverneur (dans sa boîte)"};
+  if (mail.some(m => m.name.includes(`pr${pr.number}-`))) return {who: "governor", why: "ton retour GitHub attend le maestro (dans sa boîte)"};
   const v = liveVerdict(pr);   // a « changes » / « question » the PR has moved past no longer waits on the governor
-  if (v && !v.handled) return {who: "governor", why: `ton verdict « ${v.verdict} » attend le gouverneur`};
+  if (v && !v.handled) return {who: "governor", why: `ton verdict « ${v.verdict} » attend le maestro`};
   if (pr.mergeable === "CONFLICTING") return {who: "governor", why: "conflits avec la branche release : rebase à lancer"};
   if (pr.ci === "failing") return {who: "governor", why: "CI rouge : " + (pr.ci_failing || []).join(", ")};
   if (pr.draft) return {who: "governor", why: "brouillon, aucun builder en cours"};
@@ -93,7 +93,7 @@ function tickPanel() {
 
 function verdictPanel() {
   const v = (S.factory || {}).verdict;
-  if (!v) return `<div class="empty">Le gouverneur n'a pas encore écrit de verdict (runtime/drive/verdict.json, après chaque drive).</div>`;
+  if (!v) return `<div class="empty">Le maestro n'a pas encore écrit de verdict (runtime/drive/verdict.json, après chaque drive).</div>`;
   return `<p class="small muted">${esc(v.wake || "")} · ${dayhm(v.at)} (${ago(v.at)})</p>
     ${(v.started || []).length ? `<h3 class="small">Lancé</h3><ul>${v.started.map(s => `<li><b>${esc(s.role)}</b> ${esc(s.what)}</li>`).join("")}</ul>` : ""}
     ${(v.left || []).length ? `<h3 class="small">Laissé</h3><table class="list">${v.left.map(l =>
@@ -157,7 +157,7 @@ function liveSession(s) {
 }
 // A builder past its budget alert (bin/guildery's watcher): it goes on, the
 // governor was told; only the safety stop (budget_usd), if any, ends it.
-const alertChip = rec => rec.budget_alert == null ? "" : ` <span class="chip warn" title="a passé l'alerte de ${usd(rec.alert_usd)} (${usd(rec.budget_alert)} au relevé) : il continue, le gouverneur est prévenu${rec.budget_usd ? ` ; arrêt de sécurité à ${usd(rec.budget_usd)}` : ""}">⚠ au-delà de l'alerte</span>`;
+const alertChip = rec => rec.budget_alert == null ? "" : ` <span class="chip warn" title="a passé l'alerte de ${usd(rec.alert_usd)} (${usd(rec.budget_alert)} au relevé) : il continue, le maestro est prévenu${rec.budget_usd ? ` ; arrêt de sécurité à ${usd(rec.budget_usd)}` : ""}">⚠ au-delà de l'alerte</span>`;
 function transcriptBlock(id) {
   if (!opened["tr-" + id]) return "";
   const tr = transcripts[id];
@@ -270,7 +270,7 @@ function queuePanel() {
   const q = (S.factory || {}).queues || {};
   const gov = q.governor || [], boxes = q.inbox || [], vq = q.verify || {};
   if (!gov.length && !boxes.length && !vq.depth) return `<div class="empty">Aucune file d'attente.</div>`;
-  return verifyQueue(vq) + (gov.length ? `<h3 class="small">Boîte du gouverneur (${gov.length})</h3><table class="list">${gov.map(m =>
+  return verifyQueue(vq) + (gov.length ? `<h3 class="small">Boîte du maestro (${gov.length})</h3><table class="list">${gov.map(m =>
       `<tr><td class="small muted" style="white-space:nowrap">${hm(m.at)}</td><td><b>${esc(m.from)}</b> <span class="small">${linkify(m.text, S.repo)}</span></td></tr>`).join("")}</table>` : "")
     + boxes.map(b => `<h3 class="small">Pour ${esc(b.agent)} (${b.count}, la plus ancienne ${ago(b.oldest)})
         ${b.stuck ? `<span class="chip bad" title="un tour a tourné sans les classer : seul un nouveau message le relance">${b.stuck} sans suite</span>` : ""}</h3>
@@ -304,10 +304,10 @@ function workersPanel() {
     <p class="small muted" style="margin:.25rem 0 0">Chantiers auto (tests sur auto/&lt;date&gt;, quand la semaine projette du quota perdu) : coupés, même sous « Tout consommer » ;
       ou seulement quand au plus 2 PRs ouvertes vers release/* et chantiers de release sont en vol ; ou toujours. Ceux déjà lancés finissent.</p>
     <p class="small muted" style="margin-bottom:0">S'applique aux prochains chantiers. Un builder planifie puis exécute avec ce modèle ;
-      au-delà de l'alerte il continue et le gouverneur est prévenu, l'arrêt de sécurité le coupe (vide : jamais).
+      au-delà de l'alerte il continue et le maestro est prévenu, l'arrêt de sécurité le coupe (vide : jamais).
       ${burn ? `Une consigne « Tout consommer » fixe ${esc(S.max_workers)} chantiers jusqu'à son échéance.` : ""}
       ${!driveForced ? "" : every >= 100000 ? "Une semaine « Économe » coupe le drive jusqu'à son échéance."
-        : `Une consigne « Tout consommer » réveille le gouverneur toutes les ${esc(every)} min jusqu'à son échéance.`}
+        : `Une consigne « Tout consommer » réveille le maestro toutes les ${esc(every)} min jusqu'à son échéance.`}
       ${w.at ? `Réglé ${dayhm(w.at)}.` : "Réglages par défaut (guildery.conf)."}</p>
   </section>`;
 }
@@ -330,10 +330,10 @@ function renderFactory() {
   if (S.paused.on) why.push(["bad", "La Guildery est en pause."]);
   if (["hold", "hard-stop"].includes(k.decision)) why.push(["bad", k.reason]);
   if (k.workers < k.cap && /no drive wake/.test(k.drive || "")) why.push(["", k.drive.replace("no drive wake: ", "Pas de drive : ")]);
-  if (n("governor")) why.push(["acc", `${n("governor")} élément${n("governor") > 1 ? "s" : ""} attendent le gouverneur (rebase, revue, corrections, ton retour).`]);
+  if (n("governor")) why.push(["acc", `${n("governor")} élément${n("governor") > 1 ? "s" : ""} attendent le maestro (rebase, revue, corrections, ton retour).`]);
   if (n("director")) why.push(["warn", `${n("director")} élément${n("director") > 1 ? "s" : ""} attendent ta décision.`]);
   if (nb(i => i.who === "director")) why.push(["warn", `${nb(i => i.who === "director")} amélioration${nb(i => i.who === "director") > 1 ? "s" : ""} de la Guildery attendent ton Go ou ton commit (Auto-amélioration).`]);
-  return subNav("factory") + `<p class="small muted" style="margin:0 0 12px">Réglages des chantiers : <a href="#settings/factory">Réglages › Chantiers</a></p>
+  return subNav("releases") + `<p class="small muted" style="margin:0 0 12px">Réglages des chantiers : <a href="#settings/factory">Réglages › Chantiers</a></p>
     <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Pourquoi ça n'avance pas</h2>
       ${why.length ? `<ul>${why.map(([c, s]) => `<li><span class="chip ${c}">●</span> ${esc(s)}</li>`).join("")}</ul>` : `<div class="empty">Rien ne bloque.</div>`}</section>
     <div class="grid2"><div>
@@ -353,6 +353,6 @@ function renderFactory() {
           `<tr><td style="white-space:nowrap">${x.url ? `<a href="${esc(x.url)}" target="_blank">${esc(x.item)}</a>` : `<b>${esc(x.item)}</b>`}</td>
             <td class="small">${x.title ? `<span class="muted">${esc(x.title.slice(0, 70))}</span><br>` : ""}${esc(x.why)}</td><td>${whoChip(x.who)}</td></tr>`).join("")}</table>`).join("")
           || `<div class="empty">GitHub pas encore lu.</div>`}</section>
-      <section class="panel" style="padding:1rem"><h2 class="sec">Dernier verdict du gouverneur</h2>${verdictPanel()}</section>
+      <section class="panel" style="padding:1rem"><h2 class="sec">Dernier verdict du maestro</h2>${verdictPanel()}</section>
     </div></div>`;
 }

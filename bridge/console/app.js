@@ -9,15 +9,14 @@ const NAV = [
     {k: "releases", l: "En cours", hint: () => { if (!S.releases) return "lecture de GitHub…"; const n = S.releases.filter(isLot).length;
       return `${S.releases.length - n} en cours` + (n ? ` · ${n} lot${n > 1 ? "s" : ""} auto` : ""); },
       n: c => c.releases, nt: n => `${n} PR prête${n > 1 ? "s" : ""} pour toi`},
+    {k: "factory", l: "Orchestre", hint: () => `${workers()}/${S.max_workers ?? "?"} en cours`},
+    {k: "lab", l: "Labo", hint: () => { const v = ((S.factory || {}).queues || {}).verify || {}, q = (v.queued || []).length;
+      return (v.current ? "un run en cours" : "aucun run") + (q ? ` · ${q} en file` : ""); }},
     {k: "releases/archives", l: "Archives", hint: () => { const A = S.archives || [], run = A.filter(a => postmortemRun(a.version) || a.requested != null).length;
       return run ? `${A.length} · ${run} post-mortem en cours` : `${A.length} mergée${A.length > 1 ? "s" : ""} dans main`; }},
     {k: "decisions", l: "Décisions", hint: () => { const n = (S.asks.open || []).filter(a => !a.reply).length; return n ? `${n} en attente de toi` : "rien en attente"; },
       n: c => c.decisions, nt: n => `${n} décision${n > 1 ? "s" : ""} en attente`},
     {k: "demos", l: "Démos", hint: () => { const n = demoIndex().length; return `${n} fichier${n > 1 ? "s" : ""}`; }}]},
-  {k: "factory", l: "Usine", icon: "factory", kids: [
-    {k: "factory", l: "Chantiers", hint: () => `${workers()}/${S.max_workers ?? "?"} en cours`},
-    {k: "lab", l: "Labo", hint: () => { const v = ((S.factory || {}).queues || {}).verify || {}, q = (v.queued || []).length;
-      return (v.current ? "un run en cours" : "aucun run") + (q ? ` · ${q} en file` : ""); }}]},
   {k: "self", l: "Auto-amélioration", icon: "self", kids: [
     {k: "self/board", l: "Tableau", hint: () => { const b = S.improvements || [], mine = b.filter(i => i.who === "director").length;
       const open = b.filter(i => i.stage !== "landed" && i.stage !== "closed").length, o = `${open} ouverte${open > 1 ? "s" : ""}`;
@@ -28,10 +27,10 @@ const NAV = [
   // Compact: one line of names, scrolled; also: #dept/<id> of a department the roster no longer has.
   {k: "departments", l: "Départements", icon: "departments", compact: true, also: "dept/", kids: () => [{k: "departments", l: "Vue d'ensemble"}, {k: "departments/work", l: "Travaux"}, {k: "interactions", l: "Interactions"},
     ...(S.roster || []).map(d => ({k: "dept/" + d.id, l: d.name})), {k: "committees", l: "Comités"}]},
-  {k: "chat", l: "Conversation", icon: "chat", n: c => c.chat, nt: n => `${n} message${n > 1 ? "s" : ""} du gouverneur non lu${n > 1 ? "s" : ""}`},
+  {k: "chat", l: "Conversation", icon: "chat", n: c => c.chat, nt: n => `${n} message${n > 1 ? "s" : ""} du maestro non lu${n > 1 ? "s" : ""}`},
   // Every setting of the console (renderSettings); the views that had them keep a shortcut.
   {k: "settings", l: "Réglages", icon: "settings", kids: [
-    {k: "settings", l: "Marche", hint: () => [S.paused.on ? "en pause" : "en marche", S.build_off.on && "usine arrêtée", S.discord_off.on && "Discord coupé"].filter(Boolean).join(" · ")},
+    {k: "settings", l: "Marche", hint: () => [S.paused.on ? "en pause" : "en marche", S.build_off.on && "orchestre arrêté", S.discord_off.on && "Discord coupé"].filter(Boolean).join(" · ")},
     {k: "settings/budget", l: "Budget", hint: () => BUDGET_KEYS.some(budgetLevel) ? "consigne en cours" : "normal"},
     {k: "settings/factory", l: "Chantiers", hint: () => `${(S.workers_cfg || {}).max_workers ?? S.max_workers ?? "?"} en parallèle`},
     {k: "settings/routines", l: "Routines", hint: () => { const n = (S.routines || []).filter(o => o.enabled).length; return `${n} active${n > 1 ? "s" : ""}`; }},
@@ -242,7 +241,7 @@ function markConvSeen(id) {
 // workers, cost, connection, quota, machine, budget) · the kill switch and
 // « Chantiers » as power switches. Narrower screens put the tabs on a second row;
 // on a phone the brand's menu stands for them and the switches are in « État »
-// only (one row, all of it sticky; a paused head and « Usine arrêtée » say what is off).
+// only (one row, all of it sticky; a paused head and « Orchestre arrêté » say what is off).
 let stateOpen = false;
 const ICON = {
   pause: '<path d="M6 3.5v9M10 3.5v9"/>',
@@ -253,7 +252,6 @@ const ICON = {
   offline: '<path d="M2.5 2.5l11 11M6 9.2a3 3 0 0 1 2-.7M3.4 6.6A6.6 6.6 0 0 1 6 5.1M12.6 6.6a6.6 6.6 0 0 0-2.5-1.4M8 12h.01"/>',
   // The header's tabs (NAV icon); Conversation has chat.
   releases: '<path d="M2.5 2.5h5.3l5.7 5.7a1.2 1.2 0 0 1 0 1.7l-3.6 3.6a1.2 1.2 0 0 1-1.7 0L2.5 7.8z"/><circle cx="5.6" cy="5.6" r="1"/>',
-  factory: '<path d="M9.8 4.2a.7.7 0 0 0 0 .9l1.1 1.1a.7.7 0 0 0 .9 0l2.5-2.5a4 4 0 0 1-5.3 5.3l-4.6 4.6a1.4 1.4 0 0 1-2-2l4.6-4.6a4 4 0 0 1 5.3-5.3z"/>',
   self: '<path d="M13.5 6.5A5.5 5.5 0 0 0 3.3 5M2.5 9.5A5.5 5.5 0 0 0 12.7 11M3 2.2v2.9h2.9M13 13.8v-2.9h-2.9"/>',
   departments: '<circle cx="8" cy="4.6" r="1.6"/><path d="M4.8 13a3.2 3.2 0 0 1 6.4 0"/><circle cx="2.8" cy="7" r="1.2"/><circle cx="13.2" cy="7" r="1.2"/><path d="M1 12.8a2.3 2.3 0 0 1 2-2.4M15 12.8a2.3 2.3 0 0 0-2-2.4"/>',
   settings: '<path d="M2.5 4.5h1.3M7.2 4.5h6.3M2.5 11.5h6.3M12.2 11.5h1.3"/><circle cx="5.5" cy="4.5" r="1.7"/><circle cx="10.5" cy="11.5" r="1.7"/>',
@@ -281,9 +279,9 @@ function quota() {
 }
 function gov() {
   const g = S.governor;
-  if (g.running) return {cls: "busy", pulse: true, long: "Gouverneur au travail", short: "Gouv. au travail"};
+  if (g.running) return {cls: "busy", pulse: true, long: "Maestro au travail", short: "Maestro au travail"};
   if (g.inbox) return {cls: "wait", long: `${g.inbox} message${g.inbox > 1 ? "s" : ""} en attente`, short: `${g.inbox} en attente`};
-  return {cls: "idle", long: "Gouverneur au repos", short: "Gouv. au repos", wake: true};
+  return {cls: "idle", long: "Maestro au repos", short: "Maestro au repos", wake: true};
 }
 const meter = (label, pct, title, mark) => `<span class="meter" title="${esc(title)}"><span class="ml">${label}</span>
   <span class="track"><span class="fill ${heat(pct)}" style="width:${Math.min(100, pct || 0)}%"></span>${mark != null ? `<span class="mark" style="left:${mark}%"></span>` : ""}</span>
@@ -311,18 +309,18 @@ function renderBar() {
       ${navOpen ? navMenu(c, at) : ""}</span>
     <span class="cluster">
       ${consoleStale() ? `<button class="bnew" onclick="reloadConsole()" title="La console a changé sur le serveur (${esc(S.console_rev)}, chargée : ${esc(pageRev.rev)}) : recharger la page"><span class="hide-m">Nouvelle version · </span>Recharger</button>` : ""}
-      <button class="summary" aria-expanded="${stateOpen}" onclick="stateOpen=!stateOpen;render()" title="État, quota, machine et consigne de budget${hb.length ? " · machine : " + esc(hb.map(m => m.short).join(", ")) : ""}${S.remote && S.remote.on ? " · accès distant ouvert" : ""}${S.build_off.on ? " · usine à l'arrêt" : ""}">
+      <button class="summary" aria-expanded="${stateOpen}" onclick="stateOpen=!stateOpen;render()" title="État, quota, machine et consigne de budget${hb.length ? " · machine : " + esc(hb.map(m => m.short).join(", ")) : ""}${S.remote && S.remote.on ? " · accès distant ouvert" : ""}${S.build_off.on ? " · orchestre à l'arrêt" : ""}">
         <span class="head ${head.cls}">${head.icon}<span class="hide-m">${head.long}</span><span class="show-m">${head.short}</span></span>
         <span class="sep"></span>
         <span class="rings">${ring("semaine", w.utilization, wTitle, {mark: allowed, sub: left(w.resets_at)})}${ring("5 h", f.utilization, fTitle, {sub: left(f.resets_at)})}${ring("chantiers", S.max_workers ? workers() / S.max_workers * 100 : null, "chantiers en cours / plafond", {text: `${workers()}/${S.max_workers ?? "?"}`, cls: "occ"})}</span>
         ${BUDGET_KEYS.map(k => { const l = budgetLevel(k); return l ? `<span class="bmode" title="${BLV[k]} : ${esc(budgetTitle(k, l.mode))} jusqu'à ${dayhm(l.until_local)}">${l.mode === "burn" ? "🔥" : "🌙"}${k === "five_hour" ? "<small>5h</small>" : ""}</span>` : ""; }).join("")}
         ${S.remote && S.remote.on ? `<span class="bremote" title="Accès distant ouvert depuis ${dayhm(S.remote.since)}${left(S.remote.until) ? `, fermé dans ${left(S.remote.until)} sans usage` : ""} : Réglages › Accès distant">VPN ouvert</span>` : ""}
-        ${S.build_off.on ? `<span class="bstop" title="Usine à l'arrêt : aucun chantier ne démarre, les conversations continuent${S.build_off.text ? ` (${esc(S.build_off.text)})` : ""} : État › Chantiers">Usine arrêtée</span>` : ""}
+        ${S.build_off.on ? `<span class="bstop" title="Orchestre à l'arrêt : aucun chantier ne démarre, les conversations continuent${S.build_off.text ? ` (${esc(S.build_off.text)})` : ""} : État › Chantiers">Orchestre arrêté</span>` : ""}
         ${ico("chev", "chev")}</button>
       <button class="power" role="switch" aria-checked="${!paused}" onclick="togglePause()"
         title="${paused ? "En pause : clique pour reprendre" : "En marche : clique pour mettre en pause (rien de nouveau ne démarre)"}"><span class="sw"></span>${paused ? "En pause" : "En marche"}</button>
       <button class="power build" role="switch" aria-checked="${!S.build_off.on}" onclick="toggleBuild()"
-        title="${S.build_off.on ? "Usine à l'arrêt : clique pour relancer les chantiers" : "Chantiers en marche : clique pour arrêter l'usine (aucun chantier ne démarre, les conversations continuent)"}"><span class="sw"></span>Chantiers</button>
+        title="${S.build_off.on ? "Orchestre à l'arrêt : clique pour relancer les chantiers" : "Chantiers en marche : clique pour arrêter l'orchestre (aucun chantier ne démarre, les conversations continuent)"}"><span class="sw"></span>Chantiers</button>
     </span>`);
   const tabs = document.getElementById("tabs");
   morph(tabs, NAV.map(p => {
@@ -528,12 +526,12 @@ function statePanel() {
     <div class="sp-h">État</div>
     <div class="sp-row"><span>Guildery</span><b><button class="power" role="switch" aria-checked="${!paused}" aria-label="Guildery en marche" onclick="togglePause()"
       title="${paused ? "En pause : clique pour reprendre" : "En marche : clique pour mettre en pause (rien de nouveau ne démarre)"}"><span class="sw"></span></button></b></div>
-    <div class="sp-row"><span>Gouverneur</span><b class="${g.cls}">${g.pulse ? `<span class="dot live"></span>` : ""}${g.long}
-      ${g.wake ? `<button class="small" title="Réveiller le gouverneur maintenant : il fait un tour de drive" onclick="wakeGov()">${ico("alarm")} Réveiller</button>` : ""}</b></div>
+    <div class="sp-row"><span>Maestro</span><b class="${g.cls}">${g.pulse ? `<span class="dot live"></span>` : ""}${g.long}
+      ${g.wake ? `<button class="small" title="Réveiller le maestro maintenant : il fait un tour de drive" onclick="wakeGov()">${ico("alarm")} Réveiller</button>` : ""}</b></div>
     <div class="sp-row"><span>Chantiers</span><b>${workers()}/${esc(S.max_workers)}
       <button class="small" title="chantiers en cours ; leur nombre, le modèle, l'effort et le budget des builders : Réglages › Chantiers" onclick="stateOpen=false;go('settings/factory')">régler</button>
       <button class="power build" role="switch" aria-checked="${!S.build_off.on}" aria-label="Chantiers en marche" onclick="toggleBuild()"
-        title="${S.build_off.on ? "Usine à l'arrêt : clique pour relancer les chantiers" : "Chantiers en marche : clique pour arrêter l'usine (aucun chantier ne démarre, les conversations continuent)"}"><span class="sw"></span></button></b></div>
+        title="${S.build_off.on ? "Orchestre à l'arrêt : clique pour relancer les chantiers" : "Chantiers en marche : clique pour arrêter l'orchestre (aucun chantier ne démarre, les conversations continuent)"}"><span class="sw"></span></button></b></div>
     <div class="sp-row"><span>Coût aujourd'hui</span><b>${usd(S.cost_today)}</b></div>
     <div class="sp-row"><span>Connexion</span><b class="${live ? "" : "stale"}">${live ? "en direct" : "hors ligne"} · ${hm(S.now)}</b></div>
     <div class="sp-h">Quota</div>
@@ -606,11 +604,11 @@ function togglePause() {
   if (on && !confirm("Mettre la Guildery en pause ? Rien de nouveau ne démarre (les sessions en cours continuent).")) return;
   send("pause", "/api/pause", {on});
 }
-// Usine à l'arrêt (operating/NO_BUILD): no chantier starts (bin/guildery, bin/tick),
+// Orchestre à l'arrêt (operating/NO_BUILD): no chantier starts (bin/guildery, bin/tick),
 // the conversations go on, so AIOps and AIR can repair the factory.
 function toggleBuild() {
   const off = !S.build_off.on;
-  if (off && !confirm("Arrêter l'usine ? Aucun chantier ne démarre (les sessions en cours finissent) ; les conversations continuent.")) return;
+  if (off && !confirm("Arrêter l'orchestre ? Aucun chantier ne démarre (les sessions en cours finissent) ; les conversations continuent.")) return;
   send("build", "/api/build", {off});
 }
 // Discord off: the replies stay in the console (bin/notify, bin/tick). Writing
@@ -700,7 +698,7 @@ function verdictBox(pr, rel) {
   const key = "pr" + pr.number, sel = choice[key];
   const labels = {approve: "Bon pour la release", changes: "Changements…", question: "Question…", hold: "En attente"};
   if (v && !sel) {
-    return `<div class="sent ${v.handled ? "muted" : ""}">→ ${esc(labels[v.verdict] || v.verdict).replace("…", "")} · ${dayhm(v.at)} ${v.handled ? "(transmis au gouverneur)" : "(en attente du gouverneur)"}
+    return `<div class="sent ${v.handled ? "muted" : ""}">→ ${esc(labels[v.verdict] || v.verdict).replace("…", "")} · ${dayhm(v.at)} ${v.handled ? "(transmis au maestro)" : "(en attente du maestro)"}
       <button class="small" onclick="choice['${key}']='approve';render()">changer</button></div>`;
   }
   const was = past ? `<div class="small muted">Ton verdict « ${esc(labels[past.verdict] || past.verdict).replace("…", "")} » du ${dayhm(past.at)} — la PR a bougé depuis (${dayhm(pr.last_commit)})</div>` : "";
@@ -716,7 +714,7 @@ function sendVerdict(n, version) {
   send(key, "/api/pr", {pr: n, verdict: choice[key], note: drafts[key] || "", release: version},
        () => { delete drafts[key]; choice[key] = null; });
 }
-// Every session running on a card, with its last step (the Usine tab reads
+// Every session running on a card, with its last step (the Orchestre tab reads
 // the same transcripts); the card's drawer has the whole thread. The chip is short
 // (proposal 2026-10-05-d3: « build · opus », the number is the card's); its title has
 // the full name, and a click copies the session id (the data-copy handler).
@@ -756,7 +754,7 @@ function issueCard(i, fold) {
 // waits for its department's turn, and between its sending and the state that carries it (askedGest). Each gesture's
 // department: state.workflows issue_gestures (gestTo).
 const GESTURES = {
-  go: {l: "Go", chip: "construction demandée", ph: "Note pour le gouverneur (facultative)",
+  go: {l: "Go", chip: "construction demandée", ph: "Note pour le maestro (facultative)",
     text: (n, rel) => `Lance la construction de #${n} sur ${rel.branch} maintenant (bin/build), ou dis-moi ce qui bloque.`},
   reframe: {l: "Recadrer", chip: "recadrage demandé", ph: "Ce qu'il faut changer dans son périmètre ou son approche (facultatif)",
     text: (n, rel) => `Recadre #${n} (release ${rel.version}) : revois son périmètre ou son approche, et dis-moi ici ce que tu changes.`},
@@ -993,7 +991,7 @@ function renderReleases(arg) {
         <div><h2 class="sec">Décisions liées ${asks.length ? `<span class="chip warn">${asks.length}</span>` : ""}</h2>
           ${asks.map(askCard).join("") || `<div class="empty">Aucune ask ouverte ne mentionne cette release.</div>`}</div>
         <div><h2 class="sec">Message sur ${esc(rel.version)}</h2>
-          <div class="form"><textarea data-draft="rel-${esc(rel.version)}" placeholder="Direction, priorité, retour de test… (le gouverneur le reçoit avec la release en contexte)"></textarea>
+          <div class="form"><textarea data-draft="rel-${esc(rel.version)}" placeholder="Direction, priorité, retour de test… (le maestro le reçoit avec la release en contexte)"></textarea>
           <div><button class="primary small" ${busy["rel-" + rel.version] ? "disabled" : ""} onclick="sendRelease('${esc(rel.version)}')">Envoyer</button></div></div></div>
       </div>` : `<div class="steppanel" role="tabpanel">${stepRunsBlock(rel, on)}${STEP_BODY[on](rel)}</div>`;
     return `<section class="panel release ${shut ? "closed" : ""}" id="rel-${esc(rel.version)}">
@@ -1299,10 +1297,10 @@ function relPulse(rel, todo, forYou, asks) {
     !lot && forYou && ["build", `${forYou} PR pour toi`],
     lot && n && ["review", `${pl(n, "bloquant")} de revue`],   // a lot's lotForYou: its blockers, its merge
     asks.length && ["build", pl(asks.length, "décision")],
-    answered && ["build", `${pl(answered, "carte")} : le gouverneur a répondu sans lancer`],
+    answered && ["build", `${pl(answered, "carte")} : le maestro a répondu sans lancer`],
     (rel.ship || {}).ready && ["ship", "bon pour main"]];
   const theirs = [
-    go && ["build", `${go} Go en attente du gouverneur`],
+    go && ["build", `${go} Go en attente du maestro`],
     reframe && ["build", `${pl(reframe, "recadrage")} en attente de Product`],
     capture && ["build", `${pl(capture, "capture")} en attente de QA`],
     mockup && ["build", `${pl(mockup, "maquette")} en attente de Design`],
@@ -1320,7 +1318,7 @@ function relPulse(rel, todo, forYou, asks) {
 function requestedChip(what) {
   const t = (S.factory || {}).tick || {}, nob = S.build_off.on, held = nob || ["hold", "hard-stop", "paused"].includes(t.decision);
   const workers = (S.running || []).filter(s => s.worker).length, cap = +S.max_workers || 0;
-  return held ? `<span class="chip warn" title="${esc(nob ? S.build_off.text : t.reason || "")}">${what} · en attente : ${esc(nob ? "usine à l'arrêt" : t.decision === "hold" ? "fenêtre de 5 h au-dessus du seuil" : t.decision === "paused" ? "Guildery en pause" : "quota de la semaine atteint")}</span>`
+  return held ? `<span class="chip warn" title="${esc(nob ? S.build_off.text : t.reason || "")}">${what} · en attente : ${esc(nob ? "orchestre à l'arrêt" : t.decision === "hold" ? "fenêtre de 5 h au-dessus du seuil" : t.decision === "paused" ? "Guildery en pause" : "quota de la semaine atteint")}</span>`
     : cap && workers >= cap ? `<span class="chip warn" title="une étape de release prend un chantier : elle démarre quand l'un d'eux finit">${what} · en attente d'un chantier libre (${workers}/${cap})</span>`
     : `<span class="chip">${what} · démarre au prochain battement</span>`;
 }
@@ -1487,7 +1485,7 @@ function renderTopicGrill(id, name) {
       <div class="small muted">Tenu par ${emblem(T.owner, "av")}${esc(nameOf(T.owner))} · pas une release : aucun gate de construction</div>
       ${g ? `<div class="banner small ${open ? "warn" : "ok"}" style="margin:.6rem 0 0">${open
         ? `${open} question${open > 1 ? "s" : ""} à fort enjeu sans réponse tranchée : la doc de la feature attend qu'elles le soient.`
-        : `Chaque question à fort enjeu est tranchée : une fois tes réponses appliquées, ${esc(nameOf(T.owner))} fait ouvrir par le gouverneur la PR inklyne qui réécrit la doc de la feature. Tu la relis avant le merge.`}</div>` : ""}
+        : `Chaque question à fort enjeu est tranchée : une fois tes réponses appliquées, ${esc(nameOf(T.owner))} fait ouvrir par le maestro la PR inklyne qui réécrit la doc de la feature. Tu la relis avant le merge.`}</div>` : ""}
       ${T.failed ? `<div class="banner bad small" style="margin:.6rem 0 0">Le lancement de la série a échoué : ${esc(T.failed)}</div>` : ""}
       ${g ? "" : `<p class="small">${esc(nameOf(T.owner))} lit le code, les docs et les issues d'inklyne sur ce sujet, relève ce qui est flou ou contradictoire, puis te pose les questions (usage, conception, implémentation, zones floues), chacune avec son contexte et la réponse recommandée.</p>`}
       <div class="form"><textarea data-draft="${esc(fk)}" placeholder="Sur quoi insister (facultatif)"></textarea>
@@ -1543,7 +1541,7 @@ function findingCard(v, f, a) {
     ${f.proposal ? `<div class="why"><b>Proposition :</b> ${linkify(f.proposal, S.repo)}</div>` : ""}`;
   if (resolved && !sel) return `<div class="ask gq done" id="${esc(key)}">${head}</div>`;
   if (a && !sel) return `<div class="ask gq done" id="${esc(key)}">${head}
-    <div class="sent">→ ${esc(REVIEW_ANSWERS[a.answer] || a.answer)} · ${dayhm(a.at)} ${a.handled ? "· transmis au gouverneur" : "· en attente du gouverneur"}
+    <div class="sent">→ ${esc(REVIEW_ANSWERS[a.answer] || a.answer)} · ${dayhm(a.at)} ${a.handled ? "· transmis au maestro" : "· en attente du maestro"}
       <button class="small" onclick="choice['${esc(key)}']='fix';render()">changer</button></div></div>`;
   const ph = {dig: "Ce qui te manque pour trancher (facultatif)", fix: "Précision pour le builder (facultatif)"}[sel] || "Note (facultative)";
   return `<div class="ask gq" id="${esc(key)}">${head}
@@ -1643,7 +1641,7 @@ function runsBody(rel) {
 function reviewConv(v) {
   return `<section class="panel convo grill-conv">${convPanel("review-" + v, {chatId: "chat-review-" + v, title: "Conversation de la revue",
     placeholder: "Conteste un constat, demande une précision… (Ctrl+Entrée)",
-    empty: "Tes choix sur les constats arrivent ici : le gouverneur ouvre les issues, lance les corrections et te dit où elles en sont."})}</section>`;
+    empty: "Tes choix sur les constats arrivent ici : le maestro ouvre les issues, lance les corrections et te dit où elles en sont."})}</section>`;
 }
 
 // ------------------------------------------------------------- cadrage
@@ -1726,7 +1724,7 @@ function straightBody(rel) {
     <section class="panel grill-sec"><h2 class="sec">Contrôles <span class="small muted">lus sur GitHub ${dayhm(S.gh_at)}</span></h2><div class="checks">${rows || `<div class="empty">Pas encore lu.</div>`}</div></section>`;
   return `<div class="grillpage"><div>${head}${report}</div><section class="panel convo grill-conv">${convPanel("straighten-" + v, {chatId: "chat-straighten-" + v, title: "Conversation de la mise au carré",
     placeholder: "Une question sur un contrôle, une consigne… (Ctrl+Entrée)",
-    empty: "Le gouverneur te répond ici sur ce que la mise au carré a fait ou laissé."})}</section></div>`;
+    empty: "Le maestro te répond ici sur ce que la mise au carré a fait ou laissé."})}</section></div>`;
 }
 function askStraighten(v) {
   const k = "straight-note-" + v;
@@ -1771,7 +1769,7 @@ function shipBody(rel) {
   const checks = `<div class="checks">${(Sh.checks || []).map(row).join("")}</div>`;
   const head = tm ? `<p><a class="chip acc" href="${esc(tm.url)}" target="_blank" rel="noopener">PR vers main #${tm.number}</a> ${esc(tm.title)}
       <span class="small muted">${esc((tm.merge_state || "").toLowerCase())} · fermera ${(tm.closes || []).length}/${rel.issues.filter(i => i.state === "OPEN").length} issues · tête <code>${esc((rel.head || "").slice(0, 8))}</code></span></p>`
-    : isLot(rel) ? `<div class="banner warn small">Pas encore de PR vers main : le gouverneur l'ouvre à l'échéance (${esc(frDay(rel.date))}), le lot rebasé sur main, avec chaque PR et chaque test supprimé ou skippé.</div>`
+    : isLot(rel) ? `<div class="banner warn small">Pas encore de PR vers main : le maestro l'ouvre à l'échéance (${esc(frDay(rel.date))}), le lot rebasé sur main, avec chaque PR et chaque test supprimé ou skippé.</div>`
     : `<div class="banner warn small">Pas encore de PR vers main : la mise au carré la crée en brouillon.</div>`;
   const open = (Sh.checks || []).filter(c => c.level !== "ok").length;
   return `<section class="panel grill-sec"><h2 class="sec">Livraison</h2>${head}${checks}${isLot(rel) ? "" : shipCiRuns(rel)}
@@ -1898,7 +1896,7 @@ function briefState(a) {
   if (a.redo) return `<span class="chip">${reading ? "relecture en cours" : "relecture demandée"}</span>`;
   if (!a.brief) return `<span class="chip">${reading ? "en relecture" : "pas encore relue"}</span>`;
   const b = a.brief, secs = Math.max(15, Math.round((b.words || 0) / 3.3 / 5) * 5);
-  if (b.verdict === "bounced") return `<span class="chip warn" title="${esc(b.missing || "")}">contexte incomplet · renvoyée au gouverneur</span>`;
+  if (b.verdict === "bounced") return `<span class="chip warn" title="${esc(b.missing || "")}">contexte incomplet · renvoyée au maestro</span>`;
   return `<span class="chip ok" title="${esc(b.reader_note || "")}">relue · ~${secs} s de lecture</span>`;
 }
 function askCard(a) {
@@ -1907,7 +1905,7 @@ function askCard(a) {
   if (a.reply && !sel) {
     return `<div class="ask clickable" ${cardClick({id: "ask-" + a.key, to: "governor", title: "Ask du " + a.date})}>
       <div class="small muted">${esc(a.date)} ${talk("ask-" + a.key, "governor", "Ask du " + a.date)}</div><div class="q">${linkify(title, S.repo)}</div>
-      <div class="sent">→ réponse envoyée ${dayhm(a.reply.at)} ${a.reply.handled ? "· transmise, le gouverneur va cocher l'ask" : "· en attente du gouverneur"}
+      <div class="sent">→ réponse envoyée ${dayhm(a.reply.at)} ${a.reply.handled ? "· transmise, le maestro va cocher l'ask" : "· en attente du maestro"}
       <button class="small" onclick="choice['${key}']='other';render()">répondre à nouveau</button></div></div>`;
   }
   const pick = k => `onclick="choice['${key}']=${sel === k ? "null" : `'${k}'`};render()"`;
@@ -1942,7 +1940,7 @@ function askCard(a) {
     ${sel ? `<div class="form"><textarea data-draft="${key}" placeholder="${sel === "other" ? "Ta réponse (requise)" : sel === "unclear" ? "Qu'est-ce qui te manque, ou qu'est-ce qui est de trop ? (requis)" : "Note (facultative)"}"></textarea>
       <div><button class="primary small" ${busy[key] ? "disabled" : ""} onclick="${sel === "unclear" ? "sendUnclear" : "sendAsk"}('${a.key}')">${sel === "unclear" ? "Faire relire" : "Envoyer"}</button>
       <button class="small" onclick="choice['${key}']=null;render()">annuler</button></div></div>` : ""}
-    ${b ? `<details class="raw" data-open="raw${key}" ${opened["raw" + key] ? "open" : ""}><summary class="small muted">ask brute du gouverneur</summary><div>${linkify(a.raw, S.repo)}</div></details>` : ""}</div>`;
+    ${b ? `<details class="raw" data-open="raw${key}" ${opened["raw" + key] ? "open" : ""}><summary class="small muted">ask brute du maestro</summary><div>${linkify(a.raw, S.repo)}</div></details>` : ""}</div>`;
 }
 function sendUnclear(k) {
   const key = "ask" + k;
@@ -1957,7 +1955,7 @@ function sendAsk(k) {
   send(key, "/api/ask", {key: k, choice: choice[key], note: drafts[key] || "", thread: curConv(subj)}, () => {
     delete drafts[key]; choice[key] = null;
     if (!thread || thread.id !== subj)
-      toast("Réponse envoyée · le gouverneur la traite", {label: "Ouvrir", run: () => openThread({id: subj, to: "governor", title: "Ask du " + (a.date || "")})});
+      toast("Réponse envoyée · le maestro la traite", {label: "Ouvrir", run: () => openThread({id: subj, to: "governor", title: "Ask du " + (a.date || "")})});
   });
 }
 function renderDecisions() {
@@ -1988,19 +1986,19 @@ function renderChat() {
       <button class="small ${opened["chat-how"] ? "sel" : ""}" aria-expanded="${!!opened["chat-how"]}" onclick="opened['chat-how']=!opened['chat-how'];render()">Comment ça marche</button>
     </div>
     ${opened["chat-how"] ? chatHow(off) : ""}
-    <div class="panel convo">${convPanel("dept-governor", {placeholder: "Écris au gouverneur (Ctrl+Entrée pour envoyer). PAUSE et RESUME passent par le bouton en haut."})}</div>`;
+    <div class="panel convo">${convPanel("dept-governor", {placeholder: "Écris au maestro (Ctrl+Entrée pour envoyer). PAUSE et RESUME passent par le bouton en haut."})}</div>`;
 }
 // How the main chat works, for the Director to come back to (operating/runtime.md has the details).
 function chatHow(off) {
   const flow = (...xs) => `<div class="flow">${xs.map((x, i) => i % 2 ? `<span>${x}</span>` : `<b>${x}</b>`).join("")}</div>`;
   return `<section class="panel how"><h2 class="sec">Comment ça marche</h2>
     ${flow("Toi, sur Discord", "→", "Responder", "→", "bridge/inbox/", "←", "Toi, dans la console")}
-    ${flow("Battement", "→", "Tour du gouverneur", "→", "bridge/outbox/", "→", "Battement", "→", off ? "Console seulement (Discord coupé)" : "Discord + console")}
+    ${flow("Battement", "→", "Tour du maestro", "→", "bridge/outbox/", "→", "Battement", "→", off ? "Console seulement (Discord coupé)" : "Discord + console")}
     <dl>
       <dt>Le responder</dt><dd>Une session Claude Code toujours allumée, avec le plugin Discord (service <code>guildery-responder</code>, tmux <code>guildery</code>). Il ne fait que <b>relayer</b> : il recopie ton message tel quel dans <code>bridge/inbox/</code> et réveille le battement. Il ne répond lui-même qu'à <code>PAUSE</code>, <code>RESUME</code>, <code>DISCORD OFF</code>, <code>DISCORD ON</code> et <code>status</code>. Il ne mène pas les conversations et ne poste jamais les réponses.</dd>
       <dt>La console</dt><dd>Écrit ton message directement dans <code>bridge/inbox/</code>, sans passer par Discord.</dd>
       <dt>Le battement</dt><dd><code>bin/tick</code>, chaque minute ou aussitôt réveillé. Il range chaque message dans sa conversation (<code>/new</code> en ouvre une nouvelle, <code>@tech …</code> va au département), lance un tour, puis publie les réponses.</dd>
-      <dt>Un tour</dt><dd><code>bin/converse</code> : une session omp du gouverneur, reprise à chaque message de la même conversation, donc elle garde le fil. Elle écrit sa réponse dans <code>bridge/outbox/</code>. Ces sessions tournent à côté du responder, une conversation à la fois par agent.</dd>
+      <dt>Un tour</dt><dd><code>bin/converse</code> : une session omp du maestro, reprise à chaque message de la même conversation, donc elle garde le fil. Elle écrit sa réponse dans <code>bridge/outbox/</code>. Ces sessions tournent à côté du responder, une conversation à la fois par agent.</dd>
       <dt>La publication</dt><dd>Le battement poste chaque réponse sur Discord avec le bot (<code>bin/notify</code>), en fil sous ton message, puis la range dans <code>bridge/outbox/sent/</code>. La console lit <code>bridge/</code> : elle montre tout, posté ou non.</dd>
       <dt>Discord coupé</dt><dd>L'interrupteur ci-dessus, ou sur Discord le message <code>DISCORD OFF</code> (fichier <code>operating/DISCORD_OFF</code>). Plus rien n'est posté : les réponses restent dans la console et ne sont pas renvoyées quand tu rallumes. Les annonces des stacks et l'alerte de quota ne vont alors que dans <code>runtime/logs/notify.log</code>. Allumé ou coupé, elles et les réponses arrivent aussi en notification sur les appareils abonnés (Réglages › Marche, <code>bin/push</code>). Pour rallumer : l'interrupteur, <code>DISCORD ON</code> sur Discord, ou n'importe quel message que tu y écris. Le responder répond toujours à PAUSE, RESUME, DISCORD OFF/ON et status.</dd>
       <dt>Privé</dt><dd>Les discussions d'une carte, d'un département ou d'une étape de release (${ico("chat")}) restent toujours dans la console.</dd>
@@ -2013,11 +2011,11 @@ const EV = {
   "session.start": ["▶", "démarre"], "session.end": ["■", "termine"], "message.director": ["✉", "toi"],
   "message.guildery": ["✉", "Guildery"], "mail.governor": ["✉", "courrier interne"], "handled.director": ["✓", "lu"],
   "handled.guildery": ["✓", "posté"], "handled.governor": ["✓", "traité"],
-  "tick.wake": ["⏰", "réveil du gouverneur"], "tick.hold": ["⏸", "attente quota"], "tick.error": ["⚠", "erreur"],
+  "tick.wake": ["⏰", "réveil du maestro"], "tick.hold": ["⏸", "attente quota"], "tick.error": ["⚠", "erreur"],
   "pr.opened": ["⇡", "PR ouverte"], "pr.pushed": ["⇡", "commits poussés"], "pr.reviewed": ["✎", "revue Guildery"],
   "pr.merged": ["⇣", "PR intégrée"], "pr.closed": ["✕", "PR fermée"], "ask.open": ["?", "ask ouverte"],
   "ask.closed": ["✓", "ask fermée"], "pause.on": ["⏸", "pause"], "pause.off": ["▶", "reprise"], "quota.sample": ["%", "quota"],
-  "host.sample": ["▦", "machine"], "build.off": ["⏸", "usine à l'arrêt"], "build.on": ["▶", "chantiers relancés"],
+  "host.sample": ["▦", "machine"], "build.off": ["⏸", "orchestre à l'arrêt"], "build.on": ["▶", "chantiers relancés"],
 };
 function evText(e) {
   switch (e.kind) {
@@ -2076,7 +2074,7 @@ function renderJournal() {
       (items.map(d => `<button class="${doc === d.path ? "on" : ""}" onclick="openDoc('${esc(d.path)}')">${esc(d.name)}</button>`).join("") || `<div class="empty">—</div>`);
   };
   return `<div class="docs"><div class="panel doclist" style="padding:.6rem">
-      ${sec("committee", "Comités de pilotage")}${sec("weekly", "Rétros hebdomadaires")}${sec("daily", "Revues du soir")}${sec("meeting", "Réunions")}${sec("journal", "Journal du gouverneur")}</div>
+      ${sec("committee", "Comités de pilotage")}${sec("weekly", "Rétros hebdomadaires")}${sec("daily", "Revues du soir")}${sec("meeting", "Réunions")}${sec("journal", "Journal du maestro")}</div>
     <article class="panel md" style="padding:1rem 1.3rem;min-width:0">${md(docText)}</article></div>`;
 }
 // A demo belongs to a ticket by its file name (`pr-<n>-…`, the number may be the
@@ -2352,9 +2350,9 @@ function renderBudget() {
     ${BUDGET_KEYS.map(budgetLevelForm).join("")}
     ${burn ? `<div class="row"><label>Chantiers en parallèle<input type="number" min="1" max="12" data-draft="budget-workers" placeholder="${esc(S.max_workers)}" style="width:6rem"></label>
       <span class="small muted">Tant qu'un niveau est sur « Tout consommer » : drive à chaque battement${budgetChoice("week") === "frugal" ? " (sauf semaine économe)" : ""}.</span></div>` : ""}
-    <div class="form"><textarea data-draft="budget-note" placeholder="Consigne pour le gouverneur (facultatif) : « on consomme la fenêtre jusqu'à 15h, priorité aux bugs de 1.3.12 »"></textarea>
+    <div class="form"><textarea data-draft="budget-note" placeholder="Consigne pour le maestro (facultatif) : « on consomme la fenêtre jusqu'à 15h, priorité aux bugs de 1.3.12 »"></textarea>
       <div><button class="primary" ${busy.budget ? "disabled" : ""} onclick="sendBudget()">Appliquer</button>
-      <span class="small muted">Appliqué tout de suite par la boucle (comme la pause) ; le gouverneur reçoit aussi la consigne. Chaque niveau expire seul à son échéance.</span></div></div>
+      <span class="small muted">Appliqué tout de suite par la boucle (comme la pause) ; le maestro reçoit aussi la consigne. Chaque niveau expire seul à son échéance.</span></div></div>
   </section>`;
 }
 function sendBudget() {
@@ -2388,7 +2386,7 @@ function renderSettings(sub = "") {
   if (sub === "models") return nav + pane("Modèle et effort par défaut", (S.roster || []).map(d =>
       `<div class="sp-row" style="flex-wrap:wrap"><a href="#dept/${esc(d.id)}">${esc(d.name)}</a><div class="convcfg small" style="background:none;border:0;padding:0">${deptDefaults(d.id)}</div></div>`).join("") + `
     <div class="small muted" style="margin-top:.6rem">Pour toutes les conversations d'un département, sauf celles réglées à part (🤖 ⚙ dans la conversation) ;
-      sauf aussi les tours de drive du gouverneur (haiku quand la semaine est en avance) et les cartes d'Auto-amélioration d'AIOps
+      sauf aussi les tours de drive du maestro (haiku quand la semaine est en avance) et les cartes d'Auto-amélioration d'AIOps
       (${esc((S.models || {}).slow || "slow")} · high, réglables une à une via 🤖 ⚙). Les builders : Réglages › Chantiers.</div>`);
   if (sub === "browser") { const on = uxOn();
     return nav + pane("Ce navigateur", `<p class="small muted" style="margin-top:0">Gardés dans ce navigateur : un autre appareil a les siens.</p>
@@ -2399,15 +2397,15 @@ function renderSettings(sub = "") {
   return nav + pane("Marche", `<div class="sp-row"><span>Guildery</span><b>${paused ? "en pause" : "en marche"}
       <button class="power" role="switch" aria-checked="${!paused}" aria-label="Guildery en marche" onclick="togglePause()"
         title="${paused ? "En pause : clique pour reprendre" : "En marche : clique pour mettre en pause (rien de nouveau ne démarre)"}"><span class="sw"></span></button></b></div>
-    <div class="sp-row"><span>Chantiers</span><b>${S.build_off.on ? "usine à l'arrêt" : "en marche"}
+    <div class="sp-row"><span>Chantiers</span><b>${S.build_off.on ? "orchestre à l'arrêt" : "en marche"}
       <button class="power build" role="switch" aria-checked="${!S.build_off.on}" aria-label="Chantiers en marche" onclick="toggleBuild()"
-        title="${S.build_off.on ? "Usine à l'arrêt : clique pour relancer les chantiers" : "Chantiers en marche : clique pour arrêter l'usine (aucun chantier ne démarre, les conversations continuent)"}"><span class="sw"></span></button></b></div>
+        title="${S.build_off.on ? "Orchestre à l'arrêt : clique pour relancer les chantiers" : "Chantiers en marche : clique pour arrêter l'orchestre (aucun chantier ne démarre, les conversations continuent)"}"><span class="sw"></span></button></b></div>
     <div class="sp-row"><span>Discord</span><b>${off ? "coupé" : "allumé"}
       <button class="power discord" role="switch" aria-checked="${!off}" aria-label="Discord allumé" onclick="toggleDiscord()"
         title="${off ? "Clique pour rallumer Discord" : "Clique pour couper Discord (la nuit, quand tu pilotes depuis la console)"}"><span class="sw"></span></button></b></div>
     ${pushRow()}
-    <div class="sp-row"><span>Gouverneur</span><b class="${g.cls}">${g.pulse ? `<span class="dot live"></span>` : ""}${g.long}
-      ${g.wake ? `<button class="small" title="Réveiller le gouverneur maintenant : il fait un tour de drive" onclick="wakeGov()">${ico("alarm")} Réveiller</button>` : ""}</b></div>
+    <div class="sp-row"><span>Maestro</span><b class="${g.cls}">${g.pulse ? `<span class="dot live"></span>` : ""}${g.long}
+      ${g.wake ? `<button class="small" title="Réveiller le maestro maintenant : il fait un tour de drive" onclick="wakeGov()">${ico("alarm")} Réveiller</button>` : ""}</b></div>
     <div class="sp-note">${off ? "Discord coupé : les réponses restent dans la console ; un message que tu y écris le rallume, <code>DISCORD ON</code> aussi." : "Les réponses partent aussi sur Discord ; <code>DISCORD OFF</code> le coupe depuis Discord."}</div>`);
 }
 
@@ -2612,7 +2610,7 @@ function convPanel(subj, o = {}) {
   const model = models[st.model || dd.model] || S.default_model, effort = st.effort || dd.effort || "";
   const ddLabel = dd.model || dd.effort ? ` ${card ? "des cartes" : "du département"} (${[dd.model ? models[dd.model] : S.default_model, dd.effort].filter(Boolean).join(" · ")})` : "";
   const byId = Object.fromEntries(msgs.filter(m => m.message_id).map(m => [m.message_id, m]));
-  const author = m => m.who === "director" ? "Toi" : m.from && m.from !== "guildery" ? nameOf(m.from) : main || agent === "governor" ? "Gouverneur" : nameOf(agent);
+  const author = m => m.who === "director" ? "Toi" : m.from && m.from !== "guildery" ? nameOf(m.from) : main || agent === "governor" ? "Maestro" : nameOf(agent);
   const tags = m => [main && m.via && `<span class="chip">${esc(m.via)}</span>`,
     m.model && `<span class="chip" title="modèle de cette réponse">🤖 ${esc(m.model)}${m.effort ? " · " + esc(m.effort) : ""}</span>`,
     m.summary && `<button class="chip acc" style="border:0" onclick="openSummary('${esc(m.summary)}')">📄 résumé</button>`,
@@ -2884,7 +2882,7 @@ function speechWhat(req) {   // department, conversation, the message's first wo
   const t = threadInfo(req.thread), m = threadMsgs(req.thread).find(x => x.file === req.message);
   const ag = (m && m.from && m.from !== "guildery" && m.from) || (t && t.agent);
   const words = m ? m.body.replace(/[*#>_`|[\]]/g, " ").split(/\s+/).filter(Boolean).slice(0, 8).join(" ") : "";
-  return [!ag || ag === "governor" ? "Gouverneur" : nameOf(ag), t && t.title, words && `« ${words}… »`].filter(Boolean).join(" · ");
+  return [!ag || ag === "governor" ? "Maestro" : nameOf(ag), t && t.title, words && `« ${words}… »`].filter(Boolean).join(" · ");
 }
 const cat = (a, b) => { const c = new Uint8Array(a.length + b.length); c.set(a); c.set(b, a.length); return c; };
 async function listen(req, modeCtx) {   // modeCtx: the voice mode's AudioContext (proposal 2026-10-05-d18), unlocked by its click
@@ -3153,7 +3151,7 @@ function renderDrawer() {
   const runs = thread.id.startsWith("dept-") ? [] : rel ? relRuns(rel) : sessionsOn(pr ? prKeys(pr) : [thread.id, itemNum(thread.id)].filter(Boolean), S.running, pr);
   const pin = runs.length ? ` <span class="chip acc" title="${esc(runs.map(s => s.thread ? "réponse" : s.role).join(", "))}"><span class="dot live"></span>${runs.length} session${runs.length > 1 ? "s" : ""} en cours</span>` : "";
   return `<div class="scrim" onclick="thread=null;render()"></div><aside class="drawer"><div class="dh">${dept ? emblem(dept.id) : ""}<div style="flex:1"><h3>${esc(thread.title)}${answeredMark(thread.id)}${pin}</h3>
-      <div class="small muted">${main ? "Ta conversation avec le gouverneur · aussi sur Discord" : `Discussion privée avec ${esc(nameOf(agent))} · reste dans la console, pas sur Discord`}</div></div>
+      <div class="small muted">${main ? "Ta conversation avec le maestro · aussi sur Discord" : `Discussion privée avec ${esc(nameOf(agent))} · reste dans la console, pas sur Discord`}</div></div>
       ${impNav(thread)}<button class="small" onclick="thread=null;render()" aria-label="Fermer" title="fermer (Échap)">✕</button></div>
     <div class="db">${renderDetail(thread)}<div class="dconv">${convPanel(thread.id, {chatId: "tchat", empty: `Pose ta question : la réponse s'appuie sur ${thread.id.startsWith("pr-") ? "la PR, sa revue et son code" : thread.id.startsWith("dept-") ? "ce que le département voit" : "cet élément"}.`})}</div></div></aside>`;
 }
@@ -3329,7 +3327,7 @@ function renderDeptGraph() {
   const chips = list => list.length ? list.map(n => `<span class="chip">${emblem(n.id, "av")}${esc(nameOf(n.id))}</span>`).join(" ") : `<span class="small muted">aucun</span>`;
   const iso = nodes.filter(n => cls(n) === "iso"), rcv = nodes.filter(n => cls(n) === "rcv");
   return subNav("departments") + `<section class="panel" style="padding:1rem">${head}
-    <div class="dgk"><span><i style="background:var(--accent)"></i>fil (un département en interroge un autre)</span><span><i style="background:var(--violet)"></i>passation au gouverneur ([@dept])</span><span><i style="background:var(--warn)"></i>les deux</span><span>épaisseur : nombre d'échanges sur ${days} j · survol : le détail</span></div>
+    <div class="dgk"><span><i style="background:var(--accent)"></i>fil (un département en interroge un autre)</span><span><i style="background:var(--violet)"></i>passation au maestro ([@dept])</span><span><i style="background:var(--warn)"></i>les deux</span><span>épaisseur : nombre d'échanges sur ${days} j · survol : le détail</span></div>
     ${g.edges.length ? "" : `<div class="small muted">Aucun échange sur ${days} j.</div>`}
     <svg class="dg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Graphe des échanges entre départements">${edges}${dots}</svg>
     <div class="sp-row" style="margin-top:10px"><span>Isolés (aucun échange sur ${days} j)</span><b style="flex-wrap:wrap;justify-content:flex-end">${chips(iso)}</b></div>
@@ -3345,7 +3343,7 @@ function renderCommittees() {
   const committees = (S.thread_index || []).filter(t => t.id.startsWith("committee-")).sort((a, b) => b.id.localeCompare(a.id));
   return subNav("departments") + `<section class="panel" style="padding:1rem;margin-bottom:16px">
       <h2 class="sec">Convoquer un comité de pilotage</h2>
-      <p class="small muted" style="margin-top:0">Chaque département invité fait son point (état chiffré, ce qui compte cette semaine, risques, ce qu'il te demande). Le président fait la synthèse : compte rendu dans le Journal, décisions dans Décisions, actions au gouverneur.</p>
+      <p class="small muted" style="margin-top:0">Chaque département invité fait son point (état chiffré, ce qui compte cette semaine, risques, ce qu'il te demande). Le président fait la synthèse : compte rendu dans le Journal, décisions dans Décisions, actions au maestro.</p>
       <div class="opts" style="margin:0 0 .5rem">${members.map(d => `<label class="chk"><input type="checkbox" ${sel[d.id] ? "checked" : ""} onchange="choice.committee['${d.id}']=this.checked;render()">${emblem(d.id, "av")}${esc(d.name)}</label>`).join("")}
         <button class="small" onclick="${members.map(d => `choice.committee['${d.id}']=true`).join(";")};render()">tous</button>
         <button class="small" onclick="choice.committee={};render()">aucun</button></div>
@@ -3466,7 +3464,7 @@ function toggleMail(agent, name) {
 function roadmapPanel(id) {
   const r = ((S.roadmap || {}).depts || {})[id];
   const row = i => `<div class="sig"><span><a href="${esc(i.url)}" target="_blank" rel="noopener">#${i.number}</a> ${esc(i.title)}
-      ${i.depts.length > 1 && !i.closed ? `<span class="chip warn" title="claimé par ${esc(i.depts.join(", "))} : le gouverneur tranche">double claim</span>` : ""}
+      ${i.depts.length > 1 && !i.closed ? `<span class="chip warn" title="claimé par ${esc(i.depts.join(", "))} : le maestro tranche">double claim</span>` : ""}
       ${i.prs.map(p => `<a class="chip" href="${esc(p.url)}" target="_blank" rel="noopener">PR #${p.number}${p.draft ? " (draft)" : ""}</a>`).join(" ")}</span>
     <b>${esc(i.priority || "")}${i.milestone ? ` <span class="muted small">${esc(i.milestone)}</span>` : ""}</b></div>`;
   const part = (t, l) => l.length ? `<div class="small muted" style="margin-top:.5rem">${t} (${l.length})</div>${l.map(row).join("")}` : "";
@@ -3552,7 +3550,7 @@ function render() {
   uxSeen(tab);
   const views = {releases: renderReleases, factory: renderFactory, lab: renderLab, decisions: renderDecisions, self: renderSelf, departments: renderDepartments, "departments/work": renderDeptWork, interactions: renderDeptGraph, committees: renderCommittees, chat: renderChat, demos: renderDemos, settings: renderSettings};
   morph(document.getElementById("main"), (S.paused.on ? `<div class="banner bad"><b>En pause.</b> ${esc(S.paused.text)} <button class="small" onclick="togglePause()">Reprendre</button></div>` : "")
-    + (S.build_off.on ? `<div class="banner warn"><b>Usine à l'arrêt :</b> rien ne part en chantier, les sessions en cours finissent.
+    + (S.build_off.on ? `<div class="banner warn"><b>Orchestre à l'arrêt :</b> rien ne part en chantier, les sessions en cours finissent.
       <button class="small" onclick="go('dept/ops')">${ico("chat")} Parler à AIOps</button><button class="small" onclick="go('dept/air')">${ico("chat")} Parler à AIR</button>
       <button class="small" onclick="toggleBuild()">Relancer</button></div>` : "")
     + (tab.startsWith("dept/") ? renderDeptPage(tab.slice(5)) : tab.startsWith("demos/") ? renderDemos(tab.slice(6))
