@@ -13,8 +13,8 @@ const NAV = [
     {k: "chat", l: "Maestro", hint: () => { const n = chatUnread(); return n ? `${n} non lu${n > 1 ? "s" : ""}` : S.discord_off.on ? "Discord coupé" : "Discord allumé"; },
       n: c => c.chat, nt: n => `${n} message${n > 1 ? "s" : ""} du maestro non lu${n > 1 ? "s" : ""}`}]},
   {k: "releases", l: "Releases", icon: "releases", kids: [
-    {k: "releases", l: "En cours", hint: () => { if (!S.releases) return "lecture de GitHub…"; const n = S.releases.filter(isLot).length;
-      return `${S.releases.length - n} en cours` + (n ? ` · ${n} lot${n > 1 ? "s" : ""} auto` : ""); },
+    {k: "releases", l: "En cours", hint: () => { if (!S.releases) return "lecture de GitHub…"; const n = S.releases.filter(isLot).length, p = toProd().length;
+      return `${S.releases.length - n} en cours` + (n ? ` · ${n} lot${n > 1 ? "s" : ""} auto` : "") + (p ? ` · ${p} vers la prod` : ""); },
       n: c => c.releases, nt: n => `${n} PR prête${n > 1 ? "s" : ""} pour toi`},
     {k: "factory", l: "Orchestre", hint: () => `${workers()}/${S.max_workers ?? "?"} en cours`},
     {k: "lab", l: "Répétitions", hint: () => { const v = ((S.factory || {}).queues || {}).verify || {}, q = (v.queued || []).length;
@@ -1170,10 +1170,10 @@ function railWatch() {
 }
 // Under the tab (subNav): the releases in progress, and the archives
 // (#releases/archives[/<x.y.z>]): the releases merged into main, each with
-// its post-mortem.
+// its post-mortem. Atop the releases in progress, those merged but not yet live (prodBlock).
 function renderReleases(arg) {
   if (arg === "archives" || (arg || "").startsWith("archives/")) return subNav("releases") + renderArchives(arg.slice(9));
-  if (!S.releases) return subNav("releases") + `<div class="panel" style="padding:1rem">${S.gh_error ? `<div class="banner bad">GitHub : ${esc(S.gh_error)}</div>` : "Lecture de GitHub…"}</div>`;
+  if (!S.releases) return subNav("releases") + prodBlock() + `<div class="panel" style="padding:1rem">${S.gh_error ? `<div class="banner bad">GitHub : ${esc(S.gh_error)}</div>` : "Lecture de GitHub…"}</div>`;
   if (arg) {
     const [v, k] = arg.split("/");
     if ([...REL_STEPS, ...LOT_STEPS].some(([x]) => x === k) && relTab[v] !== k) { relTab[v] = k; store("relTab", relTab); }
@@ -1188,7 +1188,7 @@ function renderReleases(arg) {
       <button class="small ${choice.newrel ? "" : "primary"}" aria-expanded="${!!choice.newrel}" onclick="toggleNewRelease()">${choice.newrel ? "Fermer" : "＋ Nouvelle release"}</button></div>`;
   const notes = (S.gh_error ? `<div class="banner warn">GitHub ne répond pas (${esc(S.gh_error)}). Données du ${dayhm(S.gh_at)}.</div>` : "")
     + (choice.newrel ? newRelease() : "");
-  if (!S.releases.length) return subNav("releases") + tools + notes + `<div class="panel" style="padding:1rem" class="empty">Aucune branche release ouverte.</div>`;
+  if (!S.releases.length) return subNav("releases") + prodBlock() + tools + notes + `<div class="panel" style="padding:1rem" class="empty">Aucune branche release ouverte.</div>`;
   const rail = [];
   const list = S.releases.map(rel => {
     const stack = (S.stacks || []).find(s => s.branch === rel.branch);
@@ -1239,7 +1239,16 @@ function renderReleases(arg) {
       ${lot ? "" : relSummary(rel) + relPriority(rel)}
       ${body}</section>`;
   }).join("");
-  return subNav("releases") + `<div class="relbar">${tools}${relRail("rel", rail)}</div>` + notes + `<div class="rellist">${list}</div>`;
+  return subNav("releases") + prodBlock() + `<div class="relbar">${tools}${relRail("rel", rail)}</div>` + notes + `<div class="rellist">${list}</div>`;
+}
+// « Vers la prod »: the archived releases (not the auto lots) with a gate still open (bin/console
+// gate_pending): archived at their merge, they stay in sight here until they are live.
+const toProd = () => (S.archives || []).filter(a => !isLot(a) && a.gates_open);
+function prodBlock() {
+  const P = toProd();
+  return P.length ? `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Vers la prod <span class="chip acc">${P.length}</span></h2>
+    <p class="small muted" style="margin-top:0">Mergées dans main, pas encore en ligne : leurs portes, lues toutes les 10 min ou au clic.</p>
+    ${P.map(a => `<div class="sig"><span><a href="#releases/archives/${esc(a.version)}" onclick="archScrolled=''">${esc(relLabel(a))}</a></span>${archGates(a)}</div>`).join("")}</section>` : "";
 }
 // The card's state line (proposal 2026-10-06-d18), right of its progress, in this order: its stack; its last
 // `make ci` (rel.ci_runs) and its release notes (the notes check of rel.ship, none for a lot), a success in
@@ -2083,21 +2092,31 @@ function renderArchives(arg) {
 // A release's gates after its merge (bin/console refresh_gates, every 10 min while one is open):
 // each one's time and the gap from the one before; the first open one says when it was last
 // read, a warning 24 h after the merge. A release archived before the gates were followed has no
-// `live` (gates_backfilled: a read time would not be when the page changed).
+// `live` (gates_backfilled: a read time would not be when the page changed). A click on the open
+// gate, or on that untracked `live`, checks now (POST /api/gates/check); for the latter, live_seen
+// says whether the page showed it at that click, never when it went live.
 const GATES = [["merged", "mergée"], ["packages", "paquets"], ["published", "publiée"], ["live", "en ligne"]];
+const ddhm = iso => { const d = t(iso); return d ? d.toLocaleString("fr-FR", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris"}) : ""; };
 function archGates(a) {
   const g = a.gates;
   if (!g) return "";
   let prev = "", open = false;
-  const late = Date.now() - t(g.merged) > 864e5;
+  const late = Date.now() - t(g.merged) > 864e5, v = a.version, run = busy["gates-" + v];
+  const check = (cls, title, l, txt) => `<button type="button" class="chip ${cls}" ${run ? "disabled" : ""} title="${esc(title)} · clic : vérifier maintenant"
+    onclick="event.preventDefault();checkGates('${esc(v)}')">${l} : ${run ? "vérification…" : txt}</button>`;
   return `<span class="gates small">${GATES.map(([k, l]) => {
     if (g[k]) { const s = `<span class="chip ok" title="${esc(g[k])}">${l} ${dayhm(g[k])}${prev ? ` · ${dur(prev, g[k])}` : ""}</span>`; prev = g[k]; return s; }
-    if (k === "live" && a.gates_backfilled) return `<span class="chip" title="archivée avant le suivi des portes : l'heure de mise en ligne ne peut plus être lue">${l} : non suivie</span>`;
+    if (k === "live" && a.gates_backfilled) { const s = a.live_seen;
+      if (s && s.seen) return `<span class="chip ok" title="constatée au clic, l'heure de mise en ligne n'est pas connue">${l} : constatée le ${ddhm(s.at)}</span>`;
+      return s ? check("warn", "la page des notes ne la montrait pas à ce clic", l, `absente de la page à ${hm(s.at)}`)
+        : check("", "archivée avant le suivi des portes : l'heure de mise en ligne ne peut plus être lue", l, "non suivie"); }
     if (open) return `<span class="chip next">${l}</span>`;
     open = true;
-    return `<span class="chip ${late ? "warn" : "acc"}" title="${late ? "plus de 24 h après le merge : la release attend à cette porte" : "vérifiée toutes les 10 min"}">${l} : ${a.gates_checked ? `vérifié à ${hm(a.gates_checked)}` : "pas encore vérifié"}</span>`;
+    return check(late ? "warn" : "acc", late ? "plus de 24 h après le merge : la release attend à cette porte" : "vérifiée toutes les 10 min",
+      l, a.gates_checked ? `vérifié à ${hm(a.gates_checked)}` : "pas encore vérifié");
   }).join(" → ")}</span>`;
 }
+function checkGates(v) { send("gates-" + v, "/api/gates/check", {version: v}); }
 function archiveCard(a, first) {
   const v = a.version, pm = a.postmortem, M = a.merged_main || {}, ss = a.sessions || {}, key = "arch-" + v, nk = "pm-note-" + v, lot = isLot(a);
   const run = postmortemRun(v), waiting = run || a.requested != null || busy[nk];

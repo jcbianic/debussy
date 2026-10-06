@@ -3561,7 +3561,8 @@ def archives_view(running: set) -> list[dict]:
             continue
         v = p.name.removesuffix(".release.json")
         out.append(rec | {"version": v, "postmortem": RS.read_doc(RS.ARCHIVES, v, "lessons"),
-                          "running": f"postmortem-{v}" in running} | step_files(RS.ARCHIVES, v))
+                          "running": f"postmortem-{v}" in running, "gates_open": gate_pending(rec)}
+                   | step_files(RS.ARCHIVES, v))
     return sorted(out, key=lambda r: version_key(r["version"]), reverse=True)
 
 
@@ -3578,7 +3579,9 @@ def archives_view(running: set) -> list[dict]:
 # be when the page changed. An auto lot has no gates. Which gates are followed:
 # operating/pipeline.json `gates` (proposal 2026-10-05-d26), read at start, ids
 # of GATES_FR with `merged` first (the record starts with it); a gate not listed
-# is never read nor crossed. A file absent or not of that form: GATES_ALL.
+# is never read nor crossed. A file absent or not of that form: GATES_ALL. His
+# click on a gate (/api/gates/check, check_gates) runs a pass over that record
+# at once; on a backfilled one it notes `live_seen`, apart from `gates`.
 RELEASE_NOTES_URL = C["RELEASE_NOTES_URL"]
 GATES_ALL = ("merged", "packages", "published", "live")
 GATES_FR = {"merged": "mergée dans main", "packages": "paquets poussés (brouillon de release)",
@@ -3613,6 +3616,15 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def gate_pending(rec: dict) -> bool:
+    """A release (not an auto lot) merged into main with a gate still open; a
+    backfilled record never waits for `live`."""
+    if rec.get("kind") == "auto" or not (rec.get("merged_main") or {}).get("merged"):
+        return False
+    g = rec.get("gates")
+    return g is None or any(not g.get(k) for k in GATES if not (k == "live" and rec.get("gates_backfilled")))
+
+
 def gates_open() -> list[tuple[Path, dict]]:
     """The records of the releases (not the auto lots) with a gate still open."""
     out = []
@@ -3621,10 +3633,7 @@ def gates_open() -> list[tuple[Path, dict]]:
             rec = json.loads(p.read_text())
         except (OSError, ValueError):
             continue
-        if rec.get("kind") == "auto" or not (rec.get("merged_main") or {}).get("merged"):
-            continue
-        g = rec.get("gates")
-        if g is None or any(not g.get(k) for k in GATES if not (k == "live" and rec.get("gates_backfilled"))):
+        if gate_pending(rec):
             out.append((p, rec))
     return out
 
@@ -3638,58 +3647,91 @@ def release_notes_page() -> str | None:
         return None
 
 
-def refresh_gates(recs: list[tuple[Path, dict]]) -> None:
+def refresh_gates(recs: list[tuple[Path, dict]]) -> bool:
     """One pass over the open gates (watcher, every GATES_EVERY while one is
-    open): one read of the repo's latest releases, drafts included, and the
-    notes page once a release waits for `live` only. A gh error changes nothing;
-    a page that can't be read leaves `live` and `gates_checked` as they were.
-    Each gate crossed is a release.gate event; `live` also posts its gates' times
-    in the release's conversation, no wake."""
+    open), under GATES_LOCK; False when a pass already holds it."""
     if not GATES_LOCK.acquire(blocking=False):
-        return
+        return False
     try:
-        try:
-            rels = {r.get("tag_name"): r for r in gh("api", f"repos/{REPO}/releases?per_page=20") or []}
-        except (RuntimeError, subprocess.TimeoutExpired, ValueError, OSError):
-            return
-        page: str | None = ""   # "" not read yet, None unreadable
-        for path, rec in recs:
-            v, mm = path.name.removesuffix(".release.json"), rec["merged_main"]
-            backfill = rec.get("gates") is None
-            g, crossed, checked = dict(rec.get("gates") or {"merged": mm["merged"]}), [], True
-            r = rels.get(f"v{v}") or {}
-            if "packages" in GATES and r.get("created_at") and not g.get("packages"):
-                g["packages"] = r["created_at"]
-                crossed.append("packages")
-            if "published" in GATES and r.get("published_at") and not r.get("draft") and not g.get("published"):
-                g["published"] = r["published_at"]
-                crossed.append("published")
-            if ("live" in GATES and (g.get("published") or "published" not in GATES) and not g.get("live")
-                    and not (backfill or rec.get("gates_backfilled"))):
-                if page == "":
-                    page = release_notes_page()
-                if page is None:
-                    checked = False
-                elif f'data-version="{v}"' in page:
-                    g["live"] = utc_now()
-                    crossed.append("live")
-            rec["gates"] = g
-            if backfill:
-                rec["gates_backfilled"] = utc_now()
-            if checked:
-                rec["gates_checked"] = utc_now()
-            tmp = path.with_suffix(".tmp")
-            tmp.write_text(json.dumps(rec, ensure_ascii=False, indent=1))
-            os.replace(tmp, path)
-            merged = parse_ts(mm["merged"])
-            for k in crossed:
-                log_event("release.gate", version=v, gate=k, at=g[k],
-                          minutes=round((parse_ts(g[k]) - merged).total_seconds() / 60))
-            if "live" in crossed:
-                gates_message(v, mm, g)
+        gates_pass(recs)
     finally:
         GATES_LOCK.release()
         STATE.bump()
+    return True
+
+
+def check_gates(path: Path) -> None:
+    """His click on a gate (POST /api/gates/check): a pass over this record
+    now, then, for a backfilled record without `live`, a read of the notes page
+    noted as `live_seen` {at, seen}: seen at that read or not, never `gates.live`
+    (the time it went live stays unknown), no event, no message. ValueError when
+    a pass already holds GATES_LOCK or the page can't be read."""
+    if not GATES_LOCK.acquire(blocking=False):
+        raise ValueError("vérification déjà en cours")
+    try:
+        v = path.name.removesuffix(".release.json")
+        rec = json.loads(path.read_text())
+        if gate_pending(rec):
+            gates_pass([(path, rec)])
+            rec = json.loads(path.read_text())
+        if "live" in GATES and rec.get("gates_backfilled") and not (rec.get("gates") or {}).get("live"):
+            page = release_notes_page()
+            if page is None:
+                raise ValueError(f"{RELEASE_NOTES_URL} illisible : rien de noté")
+            rec["live_seen"] = {"at": utc_now(), "seen": f'data-version="{v}"' in page}
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(rec, ensure_ascii=False, indent=1))
+            os.replace(tmp, path)
+    finally:
+        GATES_LOCK.release()
+        STATE.bump()
+
+
+def gates_pass(recs: list[tuple[Path, dict]]) -> None:
+    """One read of the repo's latest releases, drafts included, and the notes
+    page once a release waits for `live` only; GATES_LOCK held by the caller.
+    A gh error changes nothing; a page that can't be read leaves `live` and
+    `gates_checked` as they were. Each gate crossed is a release.gate event;
+    `live` also posts its gates' times in the release's conversation, no wake."""
+    try:
+        rels = {r.get("tag_name"): r for r in gh("api", f"repos/{REPO}/releases?per_page=20") or []}
+    except (RuntimeError, subprocess.TimeoutExpired, ValueError, OSError):
+        return
+    page: str | None = ""   # "" not read yet, None unreadable
+    for path, rec in recs:
+        v, mm = path.name.removesuffix(".release.json"), rec["merged_main"]
+        backfill = rec.get("gates") is None
+        g, crossed, checked = dict(rec.get("gates") or {"merged": mm["merged"]}), [], True
+        r = rels.get(f"v{v}") or {}
+        if "packages" in GATES and r.get("created_at") and not g.get("packages"):
+            g["packages"] = r["created_at"]
+            crossed.append("packages")
+        if "published" in GATES and r.get("published_at") and not r.get("draft") and not g.get("published"):
+            g["published"] = r["published_at"]
+            crossed.append("published")
+        if ("live" in GATES and (g.get("published") or "published" not in GATES) and not g.get("live")
+                and not (backfill or rec.get("gates_backfilled"))):
+            if page == "":
+                page = release_notes_page()
+            if page is None:
+                checked = False
+            elif f'data-version="{v}"' in page:
+                g["live"] = utc_now()
+                crossed.append("live")
+        rec["gates"] = g
+        if backfill:
+            rec["gates_backfilled"] = utc_now()
+        if checked:
+            rec["gates_checked"] = utc_now()
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(rec, ensure_ascii=False, indent=1))
+        os.replace(tmp, path)
+        merged = parse_ts(mm["merged"])
+        for k in crossed:
+            log_event("release.gate", version=v, gate=k, at=g[k],
+                      minutes=round((parse_ts(g[k]) - merged).total_seconds() / 60))
+        if "live" in crossed:
+            gates_message(v, mm, g)
 
 
 def gates_message(v: str, mm: dict, g: dict) -> None:
@@ -5365,6 +5407,16 @@ def act(path: str, d: dict) -> dict:
         (RS.ARCHIVES / f"{version}.request").write_text(clean(d.get("note"), 2000) + "\n")
         wake()
         STATE.bump()
+        return {"ok": True}
+
+    if path == "/api/gates/check":
+        # His click on a release's open gate, or on « en ligne : non suivie »:
+        # check_gates now rather than at the watcher's next pass.
+        version = one_line(d.get("version"), 40)
+        rec = RS.ARCHIVES / f"{version}.release.json"
+        if not RS.VERSION.fullmatch(version) or not rec.exists():
+            raise ValueError("release non archivée")
+        check_gates(rec)
         return {"ok": True}
 
     if path == "/api/ship/notes-ok":
