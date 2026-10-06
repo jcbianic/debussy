@@ -246,9 +246,9 @@ function markConvSeen(id) {
 // ------------------------------------------------------------- header
 
 // One row: brand · tabs · a status summary that opens « État » (governor,
-// workers, cost, connection, quota, machine, budget) · the kill switch and
-// « Chantiers » as power switches. Narrower screens put the tabs on a second row;
-// on a phone the brand's menu stands for them and the switches are in « État »
+// workers, cost, connection, quota, machine, budget) · the kill switch as a
+// power switch (« Chantiers »'s is in « État » and Réglages › Marche). Narrower screens put the tabs on a second row;
+// on a phone the brand's menu stands for them and the switch is in « État »
 // only (one row, all of it sticky; a paused head and « Orchestre arrêté » say what is off).
 let stateOpen = false;
 const ICON = {
@@ -326,15 +326,13 @@ function renderBar() {
       <button class="summary" aria-expanded="${stateOpen}" onclick="stateOpen=!stateOpen;render()" title="État, quota, machine et consigne de budget${hb.length ? " · machine : " + esc(hb.map(m => m.short).join(", ")) : ""}${S.remote && S.remote.on ? " · accès distant ouvert" : ""}${S.build_off.on ? " · orchestre à l'arrêt" : ""}">
         <span class="head ${head.cls}">${head.icon}<span class="hide-m">${head.long}</span><span class="show-m">${head.short}</span></span>
         <span class="sep"></span>
-        <span class="rings">${ring("semaine", w.utilization, wTitle, {mark: allowed, sub: left(w.resets_at)})}${ring("5 h", f.utilization, fTitle, {sub: left(f.resets_at)})}${ring("chantiers", S.max_workers ? workers() / S.max_workers * 100 : null, "chantiers en cours / plafond", {text: `${workers()}/${S.max_workers ?? "?"}`, cls: "occ"})}</span>
+        <span class="rings">${ring("semaine", w.utilization, wTitle, {mark: allowed, sub: left(w.resets_at)})}${ring("5 h", f.utilization, fTitle, {sub: left(f.resets_at)})}${ring("chantiers", S.max_workers ? workers() / S.max_workers * 100 : null, "chantiers en cours / plafond", {text: `${workers()}/${S.max_workers ?? "?"}`, cls: "occ"})}${machineRing()}</span>
         ${BUDGET_KEYS.map(k => { const l = budgetLevel(k); return l ? `<span class="bmode" title="${BLV[k]} : ${esc(budgetTitle(k, l.mode))} jusqu'à ${dayhm(l.until_local)}">${l.mode === "burn" ? "🔥" : "🌙"}${k === "five_hour" ? "<small>5h</small>" : ""}</span>` : ""; }).join("")}
         ${S.remote && S.remote.on ? `<span class="bremote" title="Accès distant ouvert depuis ${dayhm(S.remote.since)}${left(S.remote.until) ? `, fermé dans ${left(S.remote.until)} sans usage` : ""} : Réglages › Accès distant">VPN ouvert</span>` : ""}
         ${S.build_off.on ? `<span class="bstop" title="Orchestre à l'arrêt : aucun chantier ne démarre, les conversations continuent${S.build_off.text ? ` (${esc(S.build_off.text)})` : ""} : État › Chantiers">Orchestre arrêté</span>` : ""}
         ${ico("chev", "chev")}</button>
       <button class="power" role="switch" aria-checked="${!paused}" onclick="togglePause()"
         title="${paused ? `${h.label} : clique pour reprendre` : "En marche : clique pour mettre en pause (rien de nouveau ne démarre)"}"><span class="sw"></span>${paused ? h.label : "En marche"}</button>
-      <button class="power build" role="switch" aria-checked="${!S.build_off.on}" onclick="toggleBuild()"
-        title="${S.build_off.on ? "Orchestre à l'arrêt : clique pour relancer les chantiers" : "Chantiers en marche : clique pour arrêter l'orchestre (aucun chantier ne démarre, les conversations continuent)"}"><span class="sw"></span>Chantiers</button>
     </span>`);
   const tabs = document.getElementById("tabs");
   morph(tabs, NAV.map(p => {
@@ -381,6 +379,16 @@ function navKey(e) {
 }
 // The machine's vital signs (bin/console host()): a bad one turns the summary's dot to warn.
 const hostBad = () => ((S.host || {}).measures || []).filter(m => m.level === "bad");
+// The header's « machine » ring: the CPU measure alone (the exposure has its own signal, the summary's dot):
+// filled with the CPU pressure (% of the time a task waits for a CPU, avg60), else load / cores; coloured by its level.
+const machineRing = () => {
+  const h = S.host || {}, ms = h.measures || [], c = ms.find(m => m.key === "cpu"), w = ms.find(m => m.key === h.worst);
+  const ok = c && typeof c.load === "number" && c.cores > 0;
+  const pct = !c ? null : typeof c.pressure === "number" ? c.pressure : ok ? Math.min(100, c.load / c.cores * 100) : null;
+  const title = (c ? `CPU : ${c.value}` : "CPU : aucune mesure lisible") + (w && w.key !== "cpu" ? ` · ${w.short}` : "");
+  return ring("machine", pct, title, {cls: c ? {warn: "hot", bad: "red"}[c.level] || "" : "",
+    sub: ok ? `charge ${(Math.round(c.load * 10) / 10).toString().replace(".", ",")}/${c.cores}` : ""});
+};
 const hostRows = () => { const h = S.host || {}, ms = h.measures || [];
   return `${ms.map(m => `<div class="sp-row"><span>${esc(m.label)}</span><b class="${esc(m.level)}">${esc(m.value)}</b></div>`).join("")
     || `<div class="sp-row"><span class="small muted">aucune mesure lisible</span></div>`}

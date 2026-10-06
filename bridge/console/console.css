@@ -628,7 +628,7 @@ html.speaking .fab{bottom:calc(16px + var(--pillh))}
   .cluster{gap:8px}
   .summary{flex:1 1 auto;gap:8px;padding:4px 8px 4px 10px}.summary .head{flex:1 1 auto;min-width:0;max-width:none}
   .summary .rings{gap:6px}.ring .rv,.summary .chev{display:none}
-  .power{padding:4px 10px 4px 5px}header .power{display:none}   /* the switches: « État » › Guildery, Chantiers */
+  .power{padding:4px 10px 4px 5px}header .power{display:none}   /* the switch: « État » › Guildery */
   .statepanel{right:12px}
   textarea,select,input:not([type=checkbox]):not([type=radio]){font-size:16px}
   button.primary,.opts button,.acts button{min-height:40px}
