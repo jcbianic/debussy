@@ -82,9 +82,21 @@ makes a « Demo » instance and runs it at every landing.
 - An instance is a **fork of this repository**: Debussy has no repository of
   its own yet, so upstream is the Guildery's.
 - **One way only.** The fork takes the Guildery's changes (`git fetch
-  upstream`, then `git merge upstream/main`); nothing goes back: no push, no PR,
-  no issue upstream. Its `origin` is its own repository (`bin/sync` pushes
-  `main` there).
+  upstream`, then `git merge upstream/main`); no push and no PR go back
+  upstream. A request to the engine leaves as an issue, by
+  `bin/instance-request` only (proposal 2026-10-06-d34), run in the
+  instance's home: `bin/instance-request --title "<t>" [--body-file <f>]
+  [--scope core|module:<id>] [--card <id>]` files it on `ENGINE_REPO`
+  (`guildery.conf`), titled « [<Name>] <t> », labelled `demande-instance` and
+  `instance:<name in lower case>` (created if missing), its body the text, the
+  scope, the card it comes from and the engine commit the instance runs on
+  (`git merge-base HEAD upstream/main`); it prints the issue's URL and logs an
+  `instance.request` event. Refused (exit 2) without an `upstream` remote (the
+  mother), without `INSTANCE_NAME`, or with a scope that is neither `core` nor
+  a module of `operating/modules.json`; exit 1 when gh fails (its account
+  cannot write issues on `ENGINE_REPO`). The mother reads them with `gh issue
+  list -R <ENGINE_REPO> --label demande-instance`. Its `origin` is its own
+  repository (`bin/sync` pushes `main` there).
 - **This repository never holds a file, a value or a proper name of another
   instance** (guildery#1, rule 1). An engine change an instance needs is made
   here in generic terms and reaches it at its next update.
