@@ -31,9 +31,10 @@ const NAV = [
     {k: "self/activity", l: "Activité", hint: () => { const n = (S.running || []).length; return `${n} session${n > 1 ? "s" : ""} en cours`; }},
     {k: "self/journal", l: "Journal", hint: () => { const d = (S.docs || []).find(d => d.kind === "daily"); return d ? `revue du ${d.name}` : "revues, rétros, comités"; }},
     {k: "self/usage", l: "Analytics", hint: () => uxOn() ? "suivi actif ici" : "suivi coupé ici"}]},
-  // Compact: one line of names, scrolled; also: #dept/<id> of a department the roster no longer has.
+  // Compact: one line of names, scrolled; also: #dept/<id> of a department the roster no longer has. A department's
+  // sub-tab carries its « N pour toi » (counts().dept, the same as its card in the Vue d'ensemble), the tab their sum.
   {k: "departments", l: "Pupitres", icon: "departments", compact: true, also: "dept/", kids: () => [{k: "departments", l: "Vue d'ensemble"}, {k: "departments/work", l: "Travaux"}, {k: "interactions", l: "Interactions"},
-    ...(S.roster || []).map(d => ({k: "dept/" + d.id, l: d.name})), {k: "committees", l: "Comités"}]},
+    ...(S.roster || []).map(d => ({k: "dept/" + d.id, l: d.name, n: c => c.dept[d.id].n, nt: (n, c) => c.dept[d.id].detail})), {k: "committees", l: "Comités"}]},
   // Every setting of the console (renderSettings); the views that had them keep a shortcut.
   {k: "settings", l: "Réglages", icon: "settings", kids: [
     {k: "settings", l: "Marche", hint: () => [halt() ? halt().label.toLowerCase() : "en marche", S.build_off.on && "orchestre arrêté", S.discord_off.on && "Discord coupé"].filter(Boolean).join(" · ")},
@@ -69,7 +70,7 @@ function navBadge(node, c) {
   const kids = node.n ? [node] : navKids(node).filter(x => x.n);
   const parts = kids.map(x => [x, x.n(c)]).filter(([, v]) => v), sum = parts.reduce((s, [, v]) => s + v, 0);
   return {html: sum ? `<span class="n">${sum}</span>` : "",
-    title: parts.map(([x, v]) => (x === node ? "" : x.l + " : ") + x.nt(v)).join(" · ")};
+    title: parts.map(([x, v]) => (x === node ? "" : x.l + " : ") + x.nt(v, c)).join(" · ")};
 }
 // A tab's sub-band, at the head of each of its views: the same markup as the release steps.
 function subNav(k) {
@@ -226,8 +227,9 @@ function counts() {
     else r.prs.forEach(p => { if (prStage(p)[0] === "ready" && !liveVerdict(p)) ready++; }); });
   const asks = (S.asks.open || []).filter(a => !a.reply).length;
   const self = (S.improvements || []).filter(i => i.who === "director").length;   // waiting on him: a Go, a commit
-  const inbox = inboxGroups().reduce((s, g) => s + g.n, 0);
-  return {releases: ready, decisions: asks, self, chat: chatUnread(), inbox};
+  const inbox = inboxGroups().reduce((s, g) => s + g.n, 0), seen = convSeen();
+  const dept = Object.fromEntries((S.roster || []).map(d => [d.id, deptForYou(d.id, seen)]));   // id → its « N pour toi »
+  return {releases: ready, decisions: asks, self, chat: chatUnread(), inbox, dept};
 }
 const chatUnread = () => (S.threads || []).filter(m => m.who === "guildery" && subjectOf(m.thread) === "dept-governor" && t(m.at) > t(lastSeenChat())).length;
 function lastSeenChat() {
