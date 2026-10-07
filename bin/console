@@ -111,6 +111,7 @@ import ux as UX   # noqa: E402  (the Director's use of the console: bin/lib/ux.p
 from usage_split import split as usage_split, purpose as usage_purpose   # noqa: E402  (what each session's cost went to)
 from host import host, HOST_LIMITS, SAMPLE_KEYS as HOST_SAMPLE_KEYS   # noqa: E402  (the machine's vital signs: bin/lib/host.py)
 import auto_scope as AUTO_SCOPE   # noqa: E402  (an auto objective's file scope, the L5 protected paths: bin/lib/auto_scope.py)
+import copy_lexicon as COPY   # noqa: E402  (the strict lexicon outside the app, grill 1.4.0 q8: bin/lib/copy_lexicon.py)
 PARIS = ZoneInfo("Europe/Paris")
 
 
@@ -1877,7 +1878,10 @@ def label_names(p: dict) -> list[str]:
 #   in, any worktree of the checkout);
 # - the release notes (frontend/content/release-notes/v<x.y.z>.md + .en.md):
 #   both present, and no commit since their last edit that changes more than
-#   docs, unless he said the notes cover it (operating/release-notes-ok.json).
+#   docs, unless he said the notes cover it (operating/release-notes-ok.json);
+# - the copy: no word of the strict lexicon (operating/copy-lexicon.json, grill
+#   1.4.0 q8) in those notes nor in the landings of its scope the branch
+#   changes since main (past releases' notes are not read).
 METRICS_LEDGER = "docs/architecture/metrics-history.md"
 NOTES_DIR = "frontend/content/release-notes"
 
@@ -1922,8 +1926,9 @@ def ledger_facts(head: str, ver: str) -> dict:
 
 
 def notes_facts(head: str, ver: str) -> dict:
-    """The release notes at the head, and the commits since their last edit that
-    change more than docs ({sha, pr, subject}, oldest first)."""
+    """The release notes at the head, the commits since their last edit that
+    change more than docs ({sha, pr, subject}, oldest first), and the lexicon's
+    hits in the copy it ships (copy_hits)."""
     paths = [f"{NOTES_DIR}/v{ver}.md", f"{NOTES_DIR}/v{ver}.en.md"]
     present = set(igit("ls-tree", "--name-only", head, "--", *paths).split())
     last = igit("log", "-1", "--format=%H", head, "--", *paths).strip()
@@ -1937,7 +1942,23 @@ def notes_facts(head: str, ver: str) -> dict:
                 continue
             nums = re.findall(r"\(#(\d+)\)", subj)
             after.append({"sha": sha, "pr": int(nums[-1]) if nums else None, "subject": subj[:140]})
-    return {"missing": [p.rsplit("/", 1)[1] for p in paths if p not in present], "last": last, "after": after}
+    return {"missing": [p.rsplit("/", 1)[1] for p in paths if p not in present], "last": last, "after": after,
+            **copy_hits(head, [p for p in paths if p in present])}
+
+
+def copy_hits(head: str, notes: list[str]) -> dict:
+    """{lexicon: [{file, line, term}]}: the strict lexicon's words in the
+    release's `notes` and in the landings of its scope changed between main and
+    the head, read at the head; {lexicon_error} when the list can't be read."""
+    try:
+        lex = COPY.load()
+        COPY.compiled(lex)
+    except (OSError, ValueError, KeyError, TypeError, re.error) as e:
+        return {"lexicon": [], "lexicon_error": f"{COPY.LEXICON} : {e}"[:200]}
+    changed = [f for f in igit("diff", "--name-only", "--diff-filter=d", f"origin/main...{head}").splitlines()
+               if COPY.in_scope(f, lex) and not f.startswith(NOTES_DIR + "/")]
+    return {"lexicon": [{"file": f, "line": n, "term": w}
+                        for f in notes + changed for n, w in COPY.scan(igit("show", f"{head}:{f}"), lex)]}
 
 
 def ship_facts(head: str, ver: str) -> dict:
@@ -3647,6 +3668,16 @@ def ship_view(rel: dict, views: dict, running: set) -> dict:
     else:
         add("notes", "ok", "Release notes à jour de la branche"
             + (f" ({len(N['after'])} changement{s(len(N['after']))} couvert{s(len(N['after']))} selon toi)" if N["after"] else ""))
+    hits = N.get("lexicon") or []
+    where = lambda h: f"« {h['term']} » dans {h['file'].removeprefix(NOTES_DIR + '/').removeprefix('frontend/content/')}:{h['line']}"   # noqa: E731
+    if not N or N.get("error") or N.get("lexicon_error"):
+        add("copy", "warn", "Lexique hors app illisible", N.get("lexicon_error") or N.get("error", "pas de tête de branche"))
+    elif hits:
+        add("copy", "bad", f"Lexique hors app : {where(hits[0])}"
+            + (f" et {len(hits) - 1} autre{s(len(hits) - 1)}" if len(hits) > 1 else "") + " (grill 1.4.0 q8)",
+            " · ".join(map(where, hits)) + " : à reformuler (Marketing) ; la liste : operating/copy-lexicon.json")
+    else:
+        add("copy", "ok", "Notes et landings sans mot interdit")
     return {"checks": checks, "ready": all(c["level"] == "ok" for c in checks), "head": rel["head"],
             "notes_left": [{"sha": c["sha"], "pr": c["pr"], "subject": c["subject"]} for c in left]}
 

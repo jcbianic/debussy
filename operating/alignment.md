@@ -10,8 +10,20 @@ Use three layers, each doing what it is best at.
 Mechanical alignment checks that a regex/schema/label enforces for zero tokens:
 - **Trace contract** — an issue/PR without a complete `trace` (mission→strategy→
   priority→persona→north-star) cannot enter a release. Schema check.
-- **Framing-rule lint** — banned marketing words (`beginner`, `learn to write`,
-  `course`, `lesson`, `tutorial`, `for new writers`) fail a keyword check.
+- **Framing-rule lint** — applied: the strict lexicon outside the app (grill
+  1.4.0 q8, Director 2026-10-07: preuve, prouver, proof, prove, certifié,
+  certified, vérifié, verified, authentique, authentic, 100 % humain,
+  human-written, plus certification, authenticité, authenticity), the list in
+  `operating/copy-lexicon.json` (Marketing's), scoped to
+  `frontend/content/release-notes/`, `landings/` and `*-landings/`, never
+  `articles/` (craft sense). It blocks the merge: the Livraison check « copy »
+  (`bin/console`, `notes_facts`) reads the release's notes and the in-scope
+  landings the branch changes, and « Merger » stays off while one word is
+  there. Ad drafts, in no repository: `python3 bin/lib/copy_lexicon.py
+  <files>` (file:line:word, exit 1). Not applied, prose only: the `beginner`
+  list (`beginner`, `learn to write`, `course`, `lesson`, `tutorial`, `for new
+  writers`); « course atlas » (v1.2.0.en.md:10) is the Atelier's vocabulary,
+  Marketing decides before adding it.
 - **Protected-path label** — PRs touching auth/billing/migrations/infra/prompts
   are labelled and blocked from auto-merge.
 Never delegate these to a model — deterministic is cheaper and more reliable.

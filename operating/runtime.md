@@ -502,7 +502,11 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   `[@console] régénérer les notes de release <x.y.z> : …` in
   `straighten-<x.y.z>` and keeps `bridge/straighten/<x.y.z>.notes.json` {at,
   last}, refused while the notes' last edit is still `last`; the view's
-  `notes_requested` greys the button meanwhile). The console
+  `notes_requested` greys the button meanwhile), the **copy** (no
+  word of the strict lexicon outside the app, grill 1.4.0 q8,
+  `operating/copy-lexicon.json`, in those notes nor in the landings of its
+  scope the branch changes since `main`: `bin/lib/copy_lexicon.py`; a hit is
+  red with file:line, past releases' notes are not read). The console
   fetches the release branches into `INKLYNE_DIR` at each GitHub read. «
   Merger » is live only when all are green: `/api/ship/merge` reads GitHub
   again, re-checks, then `gh pr merge --squash --match-head-commit <head he
