@@ -178,6 +178,32 @@ class TickDryRun(unittest.TestCase):
         drive = self.idle_auto({"pool": 2, "improve": 1}, queued=True)
         self.assertIn("no auto: 1 slot(s) libre(s), 1 gardé(s) pour la release", drive)
 
+    def objection_wakes(self, thread: str, sender: str, marked: bool) -> list[str]:
+        """The sends to Product step 2b prints for one reply of `sender` in
+        `thread`, written by a session of its own in that thread."""
+        h = self.home
+        started = datetime.fromtimestamp(time.time() - 3600).astimezone().isoformat(timespec="seconds")
+        (h / "runtime/sessions/s-voice.json").write_text(json.dumps({
+            "id": "s-voice", "role": f"dept-{sender}", "scope": {"dept": sender}, "thread": thread,
+            "started_at": started, "status": "done", "model": "m"}))
+        marker = "objection: yes\n" if marked else ""
+        (h / "bridge/outbox/voice.md").write_text(
+            f"---\nfrom: {sender}\nthread: {thread}\nreply_to: x\n{marker}channel: console\n---\nNon : #1 hors du patch.\n")
+        lines = self.dry("--dry-run")
+        return [l for l in lines if l.startswith("    act: env GUILDERY_SESSION_ID=")]
+
+    def test_an_objection_in_a_cadrage_wakes_product(self):
+        self.assertEqual(self.objection_wakes("scope-9.9.9", "qa", True), [
+            "    act: env GUILDERY_SESSION_ID=s-voice bin/guildery send product --thread scope-9.9.9 "
+            "qa conteste ta proposition (sa réponse est dans le fil) : tour de synthèse."])
+        self.assertEqual(len(self.objection_wakes("grill-9.9.9", "tech", True)), 1)
+
+    def test_no_marker_product_itself_or_a_topic_grill_wakes_no_one(self):
+        for thread, sender, marked in (("scope-9.9.9", "qa", False), ("scope-9.9.9", "product", True),
+                                       ("grill-topic-x", "qa", True)):
+            with self.subTest(thread=thread, sender=sender, marked=marked):
+                self.assertEqual(self.objection_wakes(thread, sender, marked), [])
+
 
 if __name__ == "__main__":
     unittest.main()

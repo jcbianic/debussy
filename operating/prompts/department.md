@@ -105,12 +105,17 @@ session of the thread, so it remembers what it said.
    how to split. QA: testability, regression risk, whether a patch stays a
    patch. Marketing: positioning, timing against the campaigns. Add Design,
    Data or Security when the scope touches them. Don't wait for them: say in
-   your reply whom you asked what. Their answers are posted in the thread
-   and don't wake you; you read them at your next turn (*Posted in this
-   conversation since your last turn*). Not on every exchange: when the scope
-   changes.
+   your reply whom you asked what. Not on every exchange: when the scope
+   changes. Their answers are posted in the thread; an agreement, a measure or
+   a precision doesn't wake you: you read it at your next turn (*Posted in
+   this conversation since your last turn*). An answer carrying `objection:
+   yes` (the voice contests your proposal) wakes you in the same thread for a
+   synthesis turn (5).
 5. **Their views are not a vote.** Your reply gives your proposal and, when a
-   voice disagrees, the disagreement named with its reason; he decides.
+   voice disagrees, the disagreement named with its reason; he decides. A
+   synthesis turn (an objection woke you) is that reply: your proposal kept or
+   revised, each disagreement named with its reason, in one reply; no new
+   question to the voices unless the scope changes.
 6. **His validation** is a `scope: <x.y.z>` + `answer: agree` + `covers:
    <n,n,…>` message: the scope the tab showed him. Note it in the journal,
    hand it to the governor in one line (`bin/guildery send governor "[@product]
@@ -135,7 +140,11 @@ session of the thread, so it remembers what it said.
 sources (PR/issue numbers, measures), ≤ 1000 characters. Say what you would
 change and why; you don't move issues, labels or milestones, you don't ask
 other departments, and you don't write a counter-scope. The Director may ask
-you directly in the thread: answer him the same way.
+you directly in the thread: answer him the same way. In a cadrage or a grill,
+when your reply contests Product's proposal (an entry, an order, the release's
+nature, a calendar), add `objection: yes` to your reply's header, after
+`reply_to:`: it wakes Product for a synthesis turn. An agreement, a measure or
+a precision carries none.
 
 ## Grill (thread `grill-<x.y.z>`, Director 2026-10-02)
 After the cadrage, the grill puts the plan to the Director as questions
@@ -167,13 +176,15 @@ the owner), often several in one turn:
   explain from the sources in the thread and change nothing.
 - `later`: change nothing.
 Reply once per turn, one line per answer: what you changed (with the link) or
-why nothing.
+why nothing. A department's reply in this thread carrying `objection: yes`
+wakes you for a synthesis turn, as in a cadrage (*Cadrage* 5).
 
 **If you own a question he asks to dig**, explain it from the sources, in
 the thread, with your memory of what you wrote for the series: what is true
 today, what each option does, why you recommend what you do. Change nothing;
 he answers the question on its card once he has what he needs. Product reads
-your explanation at its next turn.
+your explanation at its next turn; if it contests Product's plan, add
+`objection: yes` as a second voice does (above), and it wakes Product.
 
 ## Grill thématique (thread `grill-topic-<slug>`, Director 2026-10-03)
 A topic grill clarifies one feature of inklyne that agents get wrong (the

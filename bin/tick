@@ -213,6 +213,22 @@ while read -r f; do
       act fm_add "$f" session "$sid"; act fm_add "$f" model "$model"
       [ "$effort" = - ] || act fm_add "$f" effort "$effort"
       [ "$ctx" = - ] || [ -n "$(fm "$f" context)" ] || act fm_add "$f" context "$ctx"
+      # A second voice contesting Product's proposal in a cadrage or a release
+      # grill (`objection: yes`, operating/prompts/department.md) wakes Product in
+      # the thread for a synthesis turn (proposal 2026-10-07-d11), once: here, at
+      # the stamp. A send_thread from the voice's session, so `from:` is its
+      # department and THREAD_AGENT_MAX holds; Product's synthesis wakes nothing;
+      # a refusal is logged, never blocking.
+      of=$(fm "$f" from)
+      if [ "$(fm "$f" objection)" = yes ] && [[ $th == scope-* || $th == grill-[0-9]* ]]; then
+        case $of in
+          ""|product|governor|guildery) ;;
+          *) if ores=$(act env GUILDERY_SESSION_ID="$sid" "$here/guildery" send product --thread "$th" \
+                         "$of conteste ta proposition (sa réponse est dans le fil) : tour de synthèse." 2>&1); then
+               log "objection: $of in $th, product woken"
+             else log "objection: $of in $th, product not woken: ${ores//$'\n'/ }"; fi ;;
+        esac
+      fi
     fi
   fi
   journal_summary "$f"
