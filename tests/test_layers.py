@@ -43,6 +43,10 @@ class Rules(unittest.TestCase):
 
 
 class TrackedTree(unittest.TestCase):
+    # Tracked in a fork only, written there by bin/instance-new: its bin/test
+    # (bin/instance-new --check) needs it classified; this repository has none.
+    FORK_ONLY = {".gitattributes"}
+
     @classmethod
     def setUpClass(cls):
         cls.doc = json.loads((ROOT / layers.MAP).read_text())
@@ -64,7 +68,7 @@ class TrackedTree(unittest.TestCase):
     def test_no_dead_path(self):
         rs = self.rules()
         won = {layers.match(f, rs) for f in self.files if f not in self.mods}
-        dead = [p for p, layer in rs if layer != "data" and (p, layer) not in won]
+        dead = [p for p, layer in rs if layer != "data" and (p, layer) not in won and p not in self.FORK_ONLY]
         self.assertEqual(dead, [], f"paths of {layers.MAP} that classify no tracked file")
 
     def test_data_paths_are_ignored_by_git(self):

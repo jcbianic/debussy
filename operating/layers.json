@@ -16,6 +16,8 @@
     "operating/improvement-themes.json", "operating/modules.json",
     "operating/auto-mode.json", "operating/grill-calibration.md", "operating/release-moves.json",
     "operating/release-priorities.json", "operating/release-summaries.json"]},
+  {"layer": "instance", "paths": [".gitattributes"],
+   "note": "the fork's own: bin/instance-new writes its merge=ours lines (operating/instances.md § 3); this repository has none, and slice 4 retires it"},
   {"layer": "instance", "paths": ["README.md", "memory/decisions/"],
    "note": "mixed: the Guildery's design and its decisions record the engine's founding choices too (heartbeat, runtime, postures); the slice that moves them leaves the engine its own README and ADRs"},
   {"layer": "instance", "paths": ["operating/prompts/builder.md", "operating/prompts/shaper.md", "operating/prompts/video.md"],
