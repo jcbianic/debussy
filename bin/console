@@ -5557,8 +5557,9 @@ def act(path: str, d: dict) -> dict:
 
     if path == "/api/ship/merge":
         # His merge of the release (or of an auto lot, kind auto) into main, from
-        # the Livraison tab: a merge commit (L5 *Git flow*), only when every check
-        # of the tab is green on GitHub's state read now, and on the head he saw.
+        # the Livraison tab: a squash, one commit in main (L5 *Git flow*, Director
+        # 2026-10-07), only when every check of the tab is green on GitHub's
+        # state read now, and on the head he saw.
         # The other exception to « the page never acts », with PAUSE; the
         # governor gets the trace.
         version, seen = one_line(d.get("version"), 40), one_line(d.get("head"), 40)
@@ -5577,15 +5578,15 @@ def act(path: str, d: dict) -> dict:
         if not sv["ready"]:
             raise ValueError("pas tout vert : " + " ; ".join(c["label"] for c in sv["checks"] if c["level"] != "ok"))
         tm = rel["to_main"]
-        out = subprocess.run(["gh", "pr", "merge", str(tm["number"]), "-R", REPO, "--merge", "--match-head-commit", rel["head"]],
+        out = subprocess.run(["gh", "pr", "merge", str(tm["number"]), "-R", REPO, "--squash", "--match-head-commit", rel["head"]],
                              capture_output=True, text=True, timeout=120, cwd=HOME)
         if out.returncode != 0:
             raise ValueError(f"GitHub refuse le merge : {(out.stderr or out.stdout).strip()[:300]}")
         auto = rel.get("kind") == "auto"
         write_inbox({"release": version, "thread": f"release-{version}", "channel": "console"},
-                    (f"Lot {rel['branch']} mergé dans main depuis la console (#{tm['number']}, merge commit, tête {rel['head'][:8]}). "
+                    (f"Lot {rel['branch']} mergé dans main depuis la console (#{tm['number']}, squash, tête {rel['head'][:8]}). "
                      f"Il est archivé, sans post-mortem (onglet Releases › Archives).") if auto else
-                    (f"Release {version} mergée dans main depuis la console (#{tm['number']}, merge commit, tête {rel['head'][:8]}). "
+                    (f"Release {version} mergée dans main depuis la console (#{tm['number']}, squash, tête {rel['head'][:8]}). "
                      f"Elle est archivée et son post-mortem démarre (bin/postmortem, onglet Releases › Archives)."))
         threading.Thread(target=refresh_gh, daemon=True).start()
         return {"ok": True}

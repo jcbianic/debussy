@@ -499,11 +499,12 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   `operating/release-notes-ok.json`, by PR number and sha). The console
   fetches the release branches into `INKLYNE_DIR` at each GitHub read. «
   Merger » is live only when all are green: `/api/ship/merge` reads GitHub
-  again, re-checks, then `gh pr merge --merge --match-head-commit <head he
-  saw>` (a merge commit, never squash) and leaves the trace in the release's
-  conversation, then reads GitHub again. At that read (or the next one, for a
-  merge made on GitHub), `refresh_gh` archives every release merged into
-  `main` (`archive`: the record `bridge/archives/<x.y.z>.release.json`, then
+  again, re-checks, then `gh pr merge --squash --match-head-commit <head he
+  saw>` (a squash, one commit in main, never a merge commit) and leaves the
+  trace in the release's conversation, then reads GitHub again. At that read
+  (or the next one, for a merge made on GitHub), `refresh_gh` archives every
+  release merged into `main` (`archive`: the record
+  `bridge/archives/<x.y.z>.release.json`, then
   `.request` for `bin/postmortem`, then a tick wake) and keeps it off the
   board; `fetch_releases` skips an archived version from then on.
 - **Archives** (*Releases › Archives*, the second view under the Releases tab,

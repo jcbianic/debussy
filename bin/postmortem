@@ -89,7 +89,7 @@ def start(version: str) -> str:
              f"- Product repo: {C['INKLYNE_REPO']} (`gh -R {C['INKLYNE_REPO']} …`); its checkout, read-only: "
              f"`git -C {C['INKLYNE_DIR']} …` (fetch is fine, nothing else that writes)",
              f"- Release: `{version}`, merged into main by #{m.get('number', '?')} on {m.get('merged', '?')}, "
-             f"merge commit `{m.get('commit', '?')}`; milestone `{(rel.get('milestone') or {}).get('title', 'none')}`",
+             f"commit (squash) `{m.get('commit', '?')}`; milestone `{(rel.get('milestone') or {}).get('title', 'none')}`",
              f"- Archived at its merge on {rel.get('archived_at', '?')}",
              f"- Write `{RS.ARCHIVES}/{version}.json`"]
     if note:

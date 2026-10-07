@@ -75,8 +75,9 @@ it (`bin/stack ls`), and the steps to follow there.
   release branch, a release branch into a feature branch), always **rebase**
   and push with `--force-with-lease`. No merge commits, ever.
 - Feature PRs are **squash-merged** into the release branch.
-- The release branch itself is **merged into `main`** (the Director does it),
-  not squashed and not rebased.
+- The release branch and the `auto/<date>` lot are **squash-merged into
+  `main`** (the Director does it, Director 2026-10-07): one commit per release
+  or lot in `main`.
 
 ## Release gates (Director 2026-10-02, every release, in-flight ones included)
 1. **Grill before building.** A release's grill (tab *Grill*, `bin/grill`)

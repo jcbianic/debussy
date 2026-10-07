@@ -2076,7 +2076,7 @@ function shipCiRuns(rel) {
         <td class="small">${why}</td><td class="small"><a href="#lab">Répétitions</a></td></tr>`; }).join("")}</table>`;
 }
 
-// His merge of release/<x.y.z> into main (a merge commit, L5 *Git flow*): every
+// His merge of release/<x.y.z> into main (a squash, L5 *Git flow*): every
 // condition bin/console ship_view checks (the earlier steps, the PR to main, the
 // ledger line on a green `make ci`, the release notes), and the merge button,
 // live only when all are green (the server checks again). Merged, the release
@@ -2104,7 +2104,7 @@ function shipBody(rel) {
   return `<section class="panel grill-sec"><h2 class="sec">Livraison</h2>${head}${cap}${checks}${shipCiRuns(rel)}
       ${stack && S.portal ? `<p class="small">Dernier essai sur la stack live (${esc(stack.status)} · ${esc(stack.deployed || "")}) : <a href="${esc(S.portal)}" target="_blank">tester →</a></p>` : ""}
       <div class="form" style="margin-top:.6rem"><div><button class="primary small" ${Sh.ready && tm && !busy[k] ? "" : "disabled"} onclick="mergeRelease('${esc(v)}')">${busy[k] ? "Merge…" : `Merger ${esc(rel.branch)} dans main`}</button>
-        <span class="small muted">${Sh.ready ? "merge commit, ni squash ni rebase" : `${open} point${open > 1 ? "s" : ""} encore ouvert${open > 1 ? "s" : ""} ci-dessus`}</span></div></div>
+        <span class="small muted">${Sh.ready ? "squash, un commit dans main" : `${open} point${open > 1 ? "s" : ""} encore ouvert${open > 1 ? "s" : ""} ci-dessus`}</span></div></div>
       <div class="banner small" style="margin-top:.6rem">${isLot(rel) ? "Une fois mergé, le lot passe de lui-même dans Releases › Archives (sans post-mortem)." : "Une fois mergée, elle passe d'elle-même dans Releases › Archives et son post-mortem s'écrit."}</div></section>`;
 }
 
@@ -2221,7 +2221,7 @@ function askPostmortem(v) {
 function notesOk(v) { send("notes-" + v, "/api/ship/notes-ok", {version: v}); }
 function mergeRelease(v) {
   const rel = (S.releases || []).find(r => r.version === v);
-  if (!rel || !rel.to_main || !confirm(`Merger ${rel.branch} dans main (#${rel.to_main.number}, merge commit, tête ${String(rel.head).slice(0, 8)}) ?`)) return;
+  if (!rel || !rel.to_main || !confirm(`Merger ${rel.branch} dans main (#${rel.to_main.number}, squash, tête ${String(rel.head).slice(0, 8)}) ?`)) return;
   send("merge-" + v, "/api/ship/merge", {version: v, head: rel.head});
 }
 // « Clore ce lot et en ouvrir un nouveau » (POST /api/lots/close): its marker, by him; the next auto chantier

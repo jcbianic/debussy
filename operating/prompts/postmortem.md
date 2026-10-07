@@ -36,7 +36,7 @@ retro proposes a change to the Guildery.
    2026-10-02, so earlier work is missing: say so, never extrapolate), the
    records themselves in `runtime/sessions/*.json` (role, model, cost,
    turns, start and end).
-4. What shipped: the PR to `main` and its merge commit, its CI runs
+4. What shipped: the PR to `main` and its commit (squash), its CI runs
    (`gh run list -R <repo> --branch release/<x.y.z>`), the GitHub release
    and its notes (`gh release view v<x.y.z> -R <repo>`), PRs moved to
    another release (`operating/release-moves.json`), issues left open or
