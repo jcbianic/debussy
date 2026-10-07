@@ -23,7 +23,9 @@
 //    never refetched (USAGE_TTL_S), a PATH whose gh, omp, claude, systemctl and curl are
 //    fakes (<scratch>/fakebin): gh answers from <scratch>/gh-fixture (recorded once with the
 //    real gh, the first run or --rerecord; every later call is a replay, a write is
-//    refused), the others do nothing. The product checkout is a shared clone
+//    refused); claude and omp answer only their account status (`claude auth status`,
+//    `omp usage`: Réglages › Connexions) with a demo account, never a real one; the others
+//    do nothing. The product checkout is a shared clone
 //    (<scratch>/inklyne) whose origin leads nowhere. The console binds 127.0.0.1 (no login)
 //    on a free port, runs under strace (unless --no-trace) and the trace is searched for
 //    the live home's path afterwards.
@@ -221,9 +223,18 @@ if mode == "record":
     sys.stdout.write(out.stdout); sys.stderr.write(out.stderr); sys.exit(out.returncode)
 log("miss"); sys.stderr.write("fake gh: not in the fixture\\n"); sys.exit(1)
 `;
+// Réglages › Connexions' reads, answered with demo accounts (no real one shows in a capture); anything else refused.
+const FAKE_CLAUDE = `[ "$1 $2 $3" = "auth status --json" ] && { echo '{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty","email":"demo@example.org","subscriptionType":"max"}'; exit 0; }
+echo "fake claude" >&2; exit 1`;
+const FAKE_OMP = `if [ "$1" = usage ]; then
+  r=$(( ($(date +%s) + 3 * 86400) * 1000 )) f=$(( ($(date +%s) + 2 * 3600) * 1000 ))
+  acct() { printf '{"provider":"anthropic","metadata":{"email":"%s"},"limits":[{"window":{"id":"5h","resetsAt":%s},"scope":{},"amount":{"usedFraction":%s}},{"window":{"id":"7d","resetsAt":%s},"scope":{},"amount":{"usedFraction":%s}}]}' "$1" "$f" "$2" "$r" "$3"; }
+  echo "{\\"reports\\":[$(acct 'de*@e*' 0.02 0.75),$(acct 'au*@e*' 0.31 0.15)]}"; exit 0
+fi
+echo "fake omp: no model call" >&2; exit 1`;
 function fakebin() {
   fs.writeFileSync(path.join(FAKEBIN, "gh"), FAKE_GH, { mode: 0o755 });
-  for (const [n, body] of [["omp", 'echo "fake omp: no model call" >&2; exit 1'], ["claude", 'echo "fake claude" >&2; exit 1'],
+  for (const [n, body] of [["omp", FAKE_OMP], ["claude", FAKE_CLAUDE],
     ["systemctl", 'echo "$(date -Is) systemctl $*" >> "$AUDIT_GH_FIXTURE/systemctl.log"; exit 0'], ["curl", 'echo "fake curl: no network" >&2; exit 7']])
     fs.writeFileSync(path.join(FAKEBIN, n), `#!/usr/bin/env bash\n${body}\n`, { mode: 0o755 });
 }
@@ -315,6 +326,7 @@ const SCREENS = [
   ...[["budget", "Budget"], ["factory", "Concerts"], ["routines", "Routines"], ["models", "Modèles"], ["remote", "Accès distant"], ["usage", "Usage"],
     ["machine", "Machine"], ["skin", "Apparence"], ["browser", "Ce navigateur"], ["install", "Installation"]].map(([k, l]) => (
     { id: `settings-${k}`, label: `Réglages › ${l}`, hash: () => `settings/${k}`, ux: { tab: `settings/${k}` } })),
+  { id: "connections", label: "Réglages › Connexions", hash: () => "settings/connections", ux: { tab: "settings/connections" }, focus: ".setpane" },
   { id: "state", label: "Panneau État", hash: () => "releases", ux: { click: l => l !== "Menu de navigation" && !NAV_LABELS.test(l) }, focus: ".statepanel", scope: ".statepanel",
     action: async p => { await p.locator("button.summary").click(); await p.waitForSelector(".statepanel"); } },
   { id: "menu", label: "Menu de la marque", hash: () => "releases", ux: { click: l => l === "Menu de navigation" }, focus: "#navmenu", scope: "#navmenu",

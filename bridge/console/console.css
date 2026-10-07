@@ -172,6 +172,11 @@ h2.sec{font:600 17px/1.25 var(--serif);margin:0 0 12px;display:flex;align-items:
 /* Réglages: a pane per family (renderSettings pane(), installStep()), main's full width; its running text keeps
    article.md's reading measure (proposal 2026-10-06-d31) */
 .setpane{padding:1rem;margin-bottom:16px}.setpane :is(p,.sp-note),.setpane>.small.muted{max-width:82ch}
+/* Réglages › Connexions (proposal 2026-10-07-d3): the buttons of an engine, a login's box (its two steps, the CLI's output) */
+.conn-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.conn-flow{display:block;margin:12px 0 0;background:var(--panel2);border:1px solid var(--line)}.conn-flow.bad{border-color:transparent}
+.conn-flow pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:16rem;overflow:auto;margin:6px 0}
+.conn-code input{flex:1 1 16rem;min-width:0}
 /* Réglages › Routines: one section per category, its objectives as compact tiles, one unfolded at a time (proposal 2026-10-06-d11) */
 .rt-filters{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.rt-sep{width:1px;height:18px;background:var(--line2);margin:0 4px}
 .rt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;align-items:start}

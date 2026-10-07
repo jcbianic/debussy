@@ -29,9 +29,11 @@ REMOTE_ON, « Couper » removes it, « Autoriser… »/« Retirer » edit
 operating/remote-devices.json); his merge of a release into main from the Livraison tab, done by the
 page once every check is green, the trace in the release's conversation; his
 launch of a new release (« Nouvelle release »: its branch cut from main and its
-milestone), the trace in the cadrage's conversation; and the Installation of an
+milestone), the trace in the cadrage's conversation; the Installation of an
 instance not installed yet (Réglages › Installation: bin/doctor, bin/instance-new
---here then a re-exec, bin/instance-new --check), from the LAN or loopback only.
+--here then a re-exec, bin/instance-new --check); and the engines' Anthropic
+accounts (Réglages › Connexions: claude auth login/logout, omp login anthropic),
+from the LAN or loopback only.
 
 Updates are pushed (server-sent events) as soon as the state changes; `?once`
 loads once without the live connection (headless screenshots). Off loopback the
@@ -66,6 +68,7 @@ has bin/voice (Piper, GPU by default) read one of the Guildery's messages, the
 console's own copy, and streams the audio sentence by sentence, kept nowhere.
 """
 import atexit
+import fcntl
 import hashlib
 import hmac
 import http.cookies
@@ -74,6 +77,7 @@ import ipaddress
 import json
 import mimetypes
 import os
+import pty
 import re
 import secrets
 import select
@@ -86,6 +90,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import termios
 import threading
 import time
 import unicodedata
@@ -4733,6 +4738,299 @@ def restart_console() -> None:
     os.execv(sys.executable, [sys.executable, str(HOME / "bin/console"), *sys.argv[1:]])
 
 
+# Réglages › Connexions (proposal 2026-10-07-d3): the two engines' Anthropic accounts, read on the tab only
+# (GET /api/connections, never in /api/state), (re)connected from the page. Claude Code: `claude auth status --json`,
+# the account bin/usage reads (the quota gauge, the pacing), its email masked; omp: `omp usage -p anthropic --json
+# --redact`, one row per account. A login runs the CLI (CONN_LOGIN) under a pseudo-terminal, one at a time (a new one
+# ends the previous), killed after CONN_TIMEOUT_S: the authorisation URL it prints goes back to the page only, the code
+# or redirect URL the Director pastes is written to its input. Claude Code's login and logout then refresh the quota
+# (bin/usage refresh). No URL, code nor token goes to a log, an event or the shared state: the events are
+# connection.login / connection.logout, the engine and the result. The POSTs from the LAN or loopback only
+# (Handler.do_POST). No omp logout: omp has no command for a local account.
+CONN_LOGIN = {"claude": ["claude", "auth", "login"], "omp": ["omp", "login", "anthropic"]}
+CONN_TIMEOUT_S = 600   # a login left waiting is killed
+CONN_URL_WAIT_S = 30   # for the CLI to print its authorisation URL
+CONN_CODE_WAIT_S = 60   # for it to exit once the code is written
+CONN_BUF = 64_000   # bytes of a login's output kept (its tail)
+CONN_LOCK, CONN_START = threading.Lock(), threading.Lock()
+CONN: dict = {"login": None}   # the ConnLogin running
+_ANSI = re.compile(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-?]*[ -/]*[@-~]|\x1b[@-Z\\-_]")
+_OSC8 = re.compile(r"\x1b\]8;[^;\x07\x1b]*;(https://[^\x07\x1b]+)")
+_URL = re.compile(r"https://[^\s\"'<>`\x1b\x07]+")
+
+
+class ConnBusy(Exception):
+    """A 409: no login waiting for this code, or a code being checked already."""
+
+
+def conn_mask(s) -> str:
+    """An account as `omp usage --redact` shows it: two characters, then the domain's first (jc*@e*)."""
+    s = one_line(s, 200)
+    local, at, dom = s.partition("@")
+    return "" if not s else f"{local[:2]}*@{dom[:1]}*" if at else f"{s[:2]}*"
+
+
+def conn_plain(raw: str) -> str:
+    """A terminal's output as text: line ends for its carriage returns, no escape sequence."""
+    return _ANSI.sub("", raw.replace("\r\n", "\n").replace("\r", "\n"))
+
+
+def conn_url(raw: str, complete: bool) -> str | None:
+    """The authorisation URL in a login's output: a hyperlink's target or a URL in the text, the first naming
+    oauth or authorize, else the first. Unless `complete` (the CLI is gone), one the text goes on after only:
+    a URL at the very end may be cut by the read."""
+    plain = conn_plain(raw)
+    found = [(m[1], True) for m in _OSC8.finditer(raw)]
+    found += [(m[0], complete or m.end() < len(plain)) for m in _URL.finditer(plain)]
+    urls = [u.rstrip(".,;:)]") for u, whole in found if whole]
+    return next((u for u in urls if re.search(r"oauth|authorize", u)), urls[0] if urls else None)
+
+
+def conn_run(args: list[str], timeout: int) -> tuple[int | None, str, str]:
+    """(exit code, stdout, error) of a CLI; error, without its output, when it could not run."""
+    try:
+        r = subprocess.run(args, capture_output=True, text=True, timeout=timeout, cwd=HOME, stdin=subprocess.DEVNULL)
+        return r.returncode, r.stdout, ""
+    except FileNotFoundError:
+        return None, "", f"{args[0]} introuvable sur le PATH de la console"
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return None, "", f"{' '.join(args[:3])} : {type(e).__name__}"
+
+
+def conn_claude() -> dict:
+    """Claude Code's account: logged in or not, method, subscription, the email masked (nothing else of it)."""
+    rc, out, err = conn_run(["claude", "auth", "status", "--json"], 30)
+    try:
+        d = json.loads(out) if out.strip() else None
+    except ValueError:
+        d = None
+    if not isinstance(d, dict) or "loggedIn" not in d:
+        return {"error": err or f"claude auth status --json : sortie illisible (code {rc})"}
+    return {"logged_in": d.get("loggedIn") is True, "method": one_line(d.get("authMethod"), 40),
+            "provider": one_line(d.get("apiProvider"), 40), "subscription": one_line(d.get("subscriptionType"), 40),
+            "account": conn_mask(d.get("email"))}
+
+
+def conn_omp() -> dict:
+    """omp's Anthropic accounts, as `--redact` names them (masked here too when it does not), each with the % used
+    of its week and of its 5-hour window and their resets."""
+    rc, out, err = conn_run(["omp", "usage", "-p", "anthropic", "--json", "--redact"], 60)
+    try:
+        d = json.loads(out) if out.strip() else None
+    except ValueError:
+        d = None
+    reports = d.get("reports") if isinstance(d, dict) else None
+    if not isinstance(reports, list):
+        return {"error": err or f"omp usage -p anthropic --json : sortie illisible (code {rc})"}
+    accounts = []
+    for rep in reports:
+        if not isinstance(rep, dict) or rep.get("provider") != "anthropic":
+            continue
+        meta = rep.get("metadata") if isinstance(rep.get("metadata"), dict) else {}
+        acc = one_line(meta.get("email") or meta.get("accountId"), 60)
+        row = {"account": acc if "*" in acc else conn_mask(acc), "week": None, "five_hour": None,
+               "week_resets": None, "five_hour_resets": None}
+        for lim in rep.get("limits") or []:
+            if not isinstance(lim, dict):
+                continue
+            win, scope, amount = (lim.get(k) if isinstance(lim.get(k), dict) else {} for k in ("window", "scope", "amount"))
+            key = {"7d": "week", "5h": "five_hour"}.get(win.get("id"))
+            if not key or scope.get("tier") or row[key] is not None:   # a model's own week (« Fable »): not the account's
+                continue
+            f, at = amount.get("usedFraction"), win.get("resetsAt")
+            row[key] = round(f * 100, 1) if isinstance(f, (int, float)) else None
+            row[key + "_resets"] = iso(at / 1000) if isinstance(at, (int, float)) else None
+        accounts.append(row)
+    return {"accounts": accounts}
+
+
+def connections() -> dict:
+    """GET /api/connections: both engines, and the login waiting for its code (the engine, never its URL)."""
+    lg = CONN["login"]
+    return {"claude": conn_claude(), "omp": conn_omp(), "login": lg and {"engine": lg.engine, "at": lg.at}}
+
+
+class ConnLogin:
+    """One CLI login under a pseudo-terminal, in its own session. A thread drains its output (a full terminal would
+    block the CLI) and alone closes the terminal, once the CLI is gone: no write ever goes to a reused descriptor."""
+
+    def __init__(self, engine: str):
+        self.engine, self.at, self.ended, self.checking, self.eof = engine, now_iso(), False, False, False
+        self.buf, self.cond = bytearray(), threading.Condition()
+        master, slave = pty.openpty()
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 50, 2000, 0, 0))   # wide: the URL on one line
+        env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}   # no browser here
+        try:
+            self.p = subprocess.Popen(CONN_LOGIN[engine], stdin=slave, stdout=slave, stderr=slave, cwd=HOME,
+                                      env=env | {"TERM": "xterm-256color", "NO_COLOR": "1"}, start_new_session=True)
+        except OSError:
+            os.close(master)
+            raise
+        finally:
+            os.close(slave)
+        self.fd = master
+        threading.Thread(target=self.drain, daemon=True).start()
+        self.timer = threading.Timer(CONN_TIMEOUT_S, self.end, ("timeout",))
+        self.timer.daemon = True
+        self.timer.start()
+
+    def drain(self):
+        while True:
+            try:
+                b = os.read(self.fd, 65536)
+            except OSError:   # EIO: no process holds the terminal any more
+                b = b""
+            with self.cond:
+                if not b:
+                    self.eof = True
+                    os.close(self.fd)
+                    self.cond.notify_all()
+                    return
+                self.buf += b
+                del self.buf[:-CONN_BUF]
+                self.cond.notify_all()
+
+    def text(self, code: str = "") -> str:
+        """Its output as text, the code it echoed masked."""
+        with self.cond:
+            t = conn_plain(bytes(self.buf).decode(errors="replace"))
+        return t.replace(code, "‹code›") if code else t
+
+    def wait_url(self) -> str | None:
+        end = time.monotonic() + CONN_URL_WAIT_S
+        with self.cond:
+            while True:
+                url = conn_url(bytes(self.buf).decode(errors="replace"), self.eof)
+                if url or self.eof or time.monotonic() >= end:
+                    return url
+                self.cond.wait(end - time.monotonic())
+
+    def write(self, data: bytes) -> bool:
+        with self.cond:
+            if self.eof:
+                return False
+            while data:
+                data = data[os.write(self.fd, data):]
+            return True
+
+    def submit(self, code: str) -> int | None:
+        """The code, then Enter apart (in one write, some prompts keep the newline as pasted text); the CLI's exit code,
+        None while it still runs after CONN_CODE_WAIT_S (a wrong code it asks again for)."""
+        if self.write(code.encode()):
+            time.sleep(0.3)
+            self.write(b"\r")
+        try:
+            return self.p.wait(timeout=CONN_CODE_WAIT_S)
+        except subprocess.TimeoutExpired:
+            return None
+
+    def end(self, result: str) -> bool:
+        """Once: what is left of the CLI killed, one connection.login event; False when ended already."""
+        with CONN_LOCK:
+            if self.ended:
+                return False
+            self.ended = True
+            if CONN["login"] is self:
+                CONN["login"] = None
+        self.timer.cancel()
+        try:
+            os.killpg(self.p.pid, signal.SIGKILL)
+        except OSError:   # gone with its whole group
+            pass
+        try:
+            self.p.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            pass
+        log_event("connection.login", engine=self.engine, result=result)
+        return True
+
+
+atexit.register(lambda: CONN["login"] and CONN["login"].end("abandoned"))   # a stop or a re-exec takes no CLI along
+
+
+def conn_quota() -> None:
+    """bin/usage refresh once Claude Code's account changed: the gauge and the pacing follow the new one (after a
+    logout the fetch fails and the quota turns unknown within the hour, bin/usage check)."""
+    try:
+        refresh_pace(force=True)
+    except (ValueError, OSError, subprocess.TimeoutExpired):
+        pass
+    STATE.bump()
+
+
+def conn_login(engine: str) -> dict:
+    if not CONN_START.acquire(blocking=False):
+        raise ConnBusy("une connexion démarre déjà")
+    try:
+        old = CONN["login"]
+        if old and old.checking:
+            raise ConnBusy(f"le code de la connexion {old.engine} est en cours de vérification : attends sa réponse")
+        if old:
+            old.end("abandoned")
+        try:
+            lg = ConnLogin(engine)
+        except OSError as e:
+            log_event("connection.login", engine=engine, result="failed")
+            raise ValueError(f"{CONN_LOGIN[engine][0]} ne démarre pas : {type(e).__name__}")
+        with CONN_LOCK:
+            CONN["login"] = lg
+    finally:
+        CONN_START.release()
+    url = lg.wait_url()
+    if not url:
+        out = lg.text()[-2000:]
+        if not lg.end("no_url"):
+            return {"ok": False, "engine": engine, "error": "connexion remplacée par une autre", "out": ""}
+        return {"ok": False, "engine": engine, "out": out, "error": "URL d'autorisation introuvable dans la sortie de "
+                f"{' '.join(CONN_LOGIN[engine])} (code {lg.p.returncode}) : son format a peut-être changé"}
+    return {"ok": True, "engine": engine, "url": url, "timeout_s": CONN_TIMEOUT_S}
+
+
+def conn_code(engine: str, code) -> dict:
+    code = code.strip() if isinstance(code, str) else ""
+    if not code or len(code) > 4000 or re.search(r"[\x00-\x1f\x7f]", code):
+        raise ValueError("colle le code ou l'URL de retour, sur une ligne")
+    with CONN_LOCK:
+        lg = CONN["login"]
+        if not lg or lg.engine != engine:
+            raise ConnBusy(f"aucune connexion {engine} n'attend de code : relance « Connecter »")
+        if lg.checking:
+            raise ConnBusy("un code est déjà en cours de vérification")
+        lg.checking = True
+    try:
+        rc = lg.submit(code)
+    finally:
+        lg.checking = False
+    out = lg.text(code)[-2000:]
+    if rc is None:
+        return {"ok": False, "pending": True, "engine": engine, "out": out,
+                "error": f"pas de réponse du CLI en {CONN_CODE_WAIT_S} s : vérifie le code et colle-le à nouveau, ou relance"}
+    lg.end("ok" if rc == 0 else "failed")
+    if engine == "claude":
+        conn_quota()
+    return {"ok": rc == 0, "engine": engine, "out": "" if rc == 0 else out,
+            "error": "" if rc == 0 else f"{' '.join(CONN_LOGIN[engine])} a échoué (code {rc})", "status": connections()}
+
+
+def conn_logout() -> dict:
+    rc, _, err = conn_run(["claude", "auth", "logout"], 60)
+    log_event("connection.logout", engine="claude", result="ok" if rc == 0 else "failed")
+    conn_quota()
+    return {"ok": rc == 0, "error": "" if rc == 0 else err or f"claude auth logout a échoué (code {rc})",
+            "status": connections()}
+
+
+def connection_act(path: str, d: dict) -> dict:
+    """POST /api/connections/<claude|omp>/login, …/login/code {code}, /api/connections/claude/logout
+    (Handler.do_POST: LAN or loopback only). ConnBusy: a 409."""
+    m = re.fullmatch(r"/api/connections/(claude|omp)/(login|login/code|logout)", path)
+    if not m or m[2] == "logout" and m[1] != "claude":
+        raise KeyError(path)
+    if m[2] == "logout":
+        return conn_logout()
+    return conn_login(m[1]) if m[2] == "login" else conn_code(m[1], (d if isinstance(d, dict) else {}).get("code"))
+
+
 def build_state() -> dict:
     msgs = messages()
     sess = sessions()
@@ -6200,6 +6498,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif url.path == "/api/dept/graph":   # Pupitres › Interactions (not in /api/state: read on the tab only)
             days = q.get("days", ["7"])[0]
             self.send(200, json.dumps(dept_graph(max(1, min(int(days) if days.isdigit() else 7, 60)))).encode())
+        elif url.path == "/api/connections":   # Réglages › Connexions (read on the tab only; a remote device too)
+            self.send(200, json.dumps(connections(), ensure_ascii=False).encode())
         elif url.path == "/api/state":
             self.send(200, self.client_state()(STATE.current()[1]))
         elif url.path == "/api/pr/diff":   # a PR's diff from the local checkout (Releases › its card and detail)
@@ -6310,9 +6610,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         path = urlsplit(self.path).path
         installing = path.startswith("/api/install/") or path == "/api/instance"
-        if (path in REMOTE_LAN_ONLY or installing) and client(self.client_address[0])[1]:
-            # The connection's peer address, never a header: a remote device can neither open
-            # the access nor authorise itself, nor install or reconfigure (the body is not read).
+        connecting = path.startswith("/api/connections/")
+        if (path in REMOTE_LAN_ONLY or installing or connecting) and client(self.client_address[0])[1]:
+            # The connection's peer address, never a header: a remote device can neither open the access nor
+            # authorise itself, nor install, reconfigure or (dis)connect an account (the body is not read).
             self.close_connection = True
             self.send(403, json.dumps({"error": "Depuis le LAN seulement (console du desktop)."},
                                       ensure_ascii=False).encode())
@@ -6345,13 +6646,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
             src = client(self.client_address[0])[0]
             res = remote_act(url.path, data, src) if url.path in REMOTE_LAN_ONLY \
                 else push_act(url.path, data, src) if url.path.startswith("/api/push/") \
-                else install_act(url.path, data) if installing else act(url.path, data)
+                else install_act(url.path, data) if installing \
+                else connection_act(url.path, data) if connecting else act(url.path, data)
             self.send(200, json.dumps(res).encode())
             if url.path == "/api/install/configure" or url.path == "/api/instance" and res.get("restarting"):
                 threading.Thread(target=restart_console, daemon=True).start()   # re-exec to read instance.conf
         except KeyError:
             self.send(404, b'{"error":"not found"}')
-        except InstallBusy as e:
+        except (InstallBusy, ConnBusy) as e:
             self.send(409, json.dumps({"error": str(e)}).encode())
         except (ValueError, TypeError) as e:
             self.send(400, json.dumps({"error": str(e)}).encode())

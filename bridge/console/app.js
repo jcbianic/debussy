@@ -41,6 +41,7 @@ const NAV = [
     {k: "settings/factory", l: "Concerts", hint: () => `pool de ${(S.workers_cfg || {}).pool ?? (S.pool || {}).pool ?? "?"}`},
     {k: "settings/routines", l: "Routines", hint: () => { const n = (S.routines || []).filter(o => o.enabled).length; return `${n} active${n > 1 ? "s" : ""}`; }},
     {k: "settings/models", l: "Modèles", hint: () => "par département"},
+    {k: "settings/connections", l: "Connexions", hint: connHint},
     {k: "settings/remote", l: "Accès distant", hint: () => !S.remote ? "" : S.remote.on ? "ouvert" : "fermé"},
     {k: "settings/usage", l: "Usage", hint: () => `${usd(S.cost_today) || "$0"} aujourd'hui`},
     {k: "settings/machine", l: "Machine", hint: () => { const h = S.host || {}; return ((h.measures || []).find(m => m.key === h.worst) || {}).short || ""; }},
@@ -2853,6 +2854,7 @@ function renderSettings(sub = "") {
     <div class="small muted" style="margin-top:.6rem">Pour toutes les conversations d'un département, sauf celles réglées à part (🤖 ⚙ dans la conversation) ;
       sauf aussi les tours de drive du maestro (haiku quand la semaine est en avance) et les cartes d'Auto-amélioration d'AIOps
       (${esc((S.models || {}).slow || "slow")} · high, réglables une à une via 🤖 ⚙). Les musiciens : Réglages › Concerts.</div>`);
+  if (sub === "connections") return nav + connPanels(pane);
   if (sub === "skin") return nav + pane("Apparence", skinsPanel() + imageryPanel());
   if (sub === "install") return nav + installPanel();
   if (sub === "browser") { const on = uxOn();
@@ -3049,6 +3051,109 @@ function installPanel() {
     ${C ? `<details ${C.status === "running" ? "open" : ""}><summary class="small">Sortie (${C.lines.length} lignes) · ${esc(ago(C.at))}</summary><pre class="small" style="max-height:24rem;overflow:auto">${esc(C.lines.join("\n"))}</pre></details>` : ""}
     ${on ? btn("check", C ? "Relancer la vérification" : "Lancer la vérification", "/api/install/check") : ""}`);
   return doctor + configure + check;
+}
+
+// Réglages › Connexions (proposal 2026-10-07-d3): the Anthropic accounts of the two engines, read on the tab only
+// (bin/console GET /api/connections, never in /api/state). Claude Code: the account the quota gauge and the pacing
+// read (bin/usage), « Connecter » / « Déconnecter »; omp: its accounts with their week and 5-hour window, « Ajouter
+// un compte » (no omp logout: omp has no command for it). A login runs the CLI on the server, its authorisation page
+// opens in a new tab (opened at the click, so no popup blocker), the code or redirect URL pasted goes back to the CLI
+// (…/login/code). The URL stays in connFlow (never in an attribute, a label nor ux()), the code in a draft dropped once
+// sent. LAN or loopback only: a remote device sees the state without the buttons.
+let conns = null, connFlow = null;   // connFlow: {engine, url?, opened?, error?, out?}
+const CONN_NAME = {claude: "Claude Code", omp: "omp"};
+function connHint() {
+  if (!conns || !conns.claude) return "Claude Code, omp";
+  const n = ((conns.omp || {}).accounts || []).length;
+  return `Claude Code ${conns.claude.logged_in ? "connecté" : conns.claude.error ? "?" : "déconnecté"} · ${n} compte${n > 1 ? "s" : ""} omp`;
+}
+async function connCall(key, path, body) {
+  if (busy[key]) return null;
+  busy[key] = true; render();
+  try { return await post(path, body); }
+  catch (e) { ux({k: "error", tab: uxTab(tab), path, msg: e.message}); alert(e.message); return null; }
+  finally { busy[key] = false; render(); }
+}
+async function connLogin(engine) {
+  if (busy["conn-" + engine]) return;
+  const w = window.open("about:blank", "_blank");   // in the click's own gesture; null when the browser blocks it
+  connFlow = {engine}; delete drafts["conn-code"];
+  const j = await connCall("conn-" + engine, `/api/connections/${engine}/login`, {});
+  if (!j || !j.ok) { if (w) w.close(); connFlow = j ? {engine, error: j.error, out: j.out} : null; render(); return; }
+  connFlow = {engine, url: j.url, opened: !!w, min: Math.round(j.timeout_s / 60)};
+  if (w) { w.opener = null; w.location.href = j.url; }
+  render();
+}
+function connOpen() { if (connFlow && connFlow.url) window.open(connFlow.url, "_blank", "noopener"); }
+async function connCode() {
+  const engine = connFlow && connFlow.engine, code = (drafts["conn-code"] || "").trim();
+  if (!engine) return;
+  if (!code) return alert("Colle le code ou l'URL de retour.");
+  const j = await connCall("conn-code", `/api/connections/${engine}/login/code`, {code});
+  if (!j) return;
+  if (!j.pending) delete drafts["conn-code"];
+  if (j.status) conns = j.status;
+  connFlow = j.ok ? null : {...connFlow, url: j.pending ? connFlow.url : null, error: j.error, out: j.out};
+  if (j.ok) toast(`${CONN_NAME[engine]} : compte connecté`);
+  render();
+}
+async function connLogout() {
+  if (!confirm("Déconnecter Claude Code ? La jauge de quota et le pacing lisent ce compte : sans lui le quota devient inconnu "
+    + "(le maestro passe en scout) jusqu'à une nouvelle connexion. Les sessions omp ne changent pas.")) return;
+  const j = await connCall("conn-logout", "/api/connections/claude/logout", {});
+  if (!j) return;
+  if (j.status) conns = j.status;
+  if (!j.ok) alert(j.error);
+  render();
+}
+function connFlowBox(engine) {
+  const f = connFlow && connFlow.engine === engine ? connFlow : null;
+  if (!f) return "";
+  const close = `<button class="small" onclick="connFlow=null;delete drafts['conn-code'];render()">Fermer</button>`;
+  if (!f.url && !f.error) return `<div class="banner small conn-flow">Lancement de la connexion ${esc(CONN_NAME[engine])}…</div>`;
+  return `<div class="banner small conn-flow${f.error ? " bad" : ""}">
+    ${f.error ? `<p style="margin-top:0"><b>${esc(f.error)}</b></p>` : ""}
+    ${f.out ? `<pre class="small">${esc(f.out)}</pre>` : ""}
+    ${f.url ? `<p style="margin-top:0">1. ${f.opened ? "La page d'autorisation d'Anthropic s'est ouverte dans un nouvel onglet." : "Ouvre la page d'autorisation d'Anthropic."}
+        <button class="small" onclick="connOpen()">${f.opened ? "La rouvrir" : "Ouvrir la page d'autorisation"}</button><br>
+      2. Connecte-toi avec le compte voulu, puis colle ici le code affiché ou l'URL de retour.</p>
+      <div class="conn-acts conn-code"><input data-draft="conn-code" placeholder="Code ou URL de retour" autocomplete="off" spellcheck="false" aria-label="Code d'autorisation">
+        <button class="primary" ${busy["conn-code"] ? "disabled" : ""} onclick="connCode()">${busy["conn-code"] ? "Vérification…" : "Valider"}</button>${close}</div>
+      <p class="small muted">La connexion attend ${f.min || 10} min au plus, puis s'arrête seule.</p>` : close}</div>`;
+}
+function connPanels(pane) {
+  histLoad("connections", "/api/connections", j => { conns = j; });
+  const remote = !!(S.client && S.client.remote), c = conns;
+  const chip = (cls, txt) => `<span class="chip ${cls}">${esc(txt)}</span>`;
+  const row = (k, v) => `<div class="sig"><span>${k}</span><b>${v}</b></div>`;
+  const lanOnly = `<p class="small muted">Connecter et déconnecter : depuis le LAN seulement (console du desktop).</p>`;
+  const reload = `<button class="small" onclick="histAt.connections=0;histSeen.connections=0;render()">Relire</button>`;
+  if (!c) return pane("Connexions", `<div class="sp-note">lecture des comptes…</div>`);
+  const cl = c.claude || {}, waiting = c.login && !connFlow ? c.login : null;
+  const w = (S.quota || {}).week || {};
+  const claude = pane("Claude Code", `<p class="small muted" style="margin-top:0">Le compte que lisent la jauge de quota et le pacing (<code>bin/usage</code>) ; les sessions, elles, tournent sous omp (plus bas).</p>
+    ${cl.error ? row("État", chip("warn", "inconnu")) + `<p class="small">${esc(cl.error)}</p>`
+      : row("État", cl.logged_in ? chip("ok", "connecté") : chip("bad", "déconnecté"))
+        + (cl.logged_in ? row("Compte", esc(cl.account) || "—") + row("Méthode", esc([cl.method, cl.provider].filter(Boolean).join(" · ")) || "—")
+          + row("Abonnement", esc(cl.subscription) || "—") + row("Jauge Semaine", w.utilization != null ? `${Math.round(w.utilization)} %` : "inconnue") : "")}
+    ${waiting && waiting.engine === "claude" ? `<p class="small muted">Une connexion attend son code depuis ${esc(ago(waiting.at))} (lancée ailleurs) ; « Connecter » la remplace.</p>` : ""}
+    ${connFlowBox("claude")}
+    ${remote ? lanOnly : `<div class="conn-acts">
+      <button class="${cl.logged_in ? "small" : "primary"}" ${busy["conn-claude"] ? "disabled" : ""} onclick="connLogin('claude')">${busy["conn-claude"] ? "Lancement…" : cl.logged_in ? "Connecter un autre compte" : "Connecter"}</button>
+      ${cl.logged_in ? `<button class="small" ${busy["conn-logout"] ? "disabled" : ""} onclick="connLogout()">${busy["conn-logout"] ? "Déconnexion…" : "Déconnecter"}</button>` : ""}${reload}</div>
+      ${cl.logged_in ? `<p class="small muted">Déconnecter : la jauge et le pacing n'ont plus de compte à lire, le quota devient inconnu (le maestro passe en scout) jusqu'à une nouvelle connexion.</p>` : ""}`}`);
+  const o = c.omp || {}, accs = o.accounts || [];
+  const pct = (v, at, l) => v == null ? "—" : `<span title="${l}${left(at) ? ` : remise à zéro dans ${esc(left(at))}` : ""}">${Math.round(v)} %</span>`;
+  const omp = pane("omp", `<p class="small muted" style="margin-top:0">Les comptes Anthropic connectés dans omp, sous lesquels tournent les sessions.</p>
+    ${o.error ? `<p class="small">${chip("warn", "inconnu")} ${esc(o.error)}</p>`
+      : accs.length ? `<div class="sig"><span class="muted">Compte</span><b class="muted">semaine · 5 h</b></div>`
+        + accs.map(a => row(`<code>${esc(a.account) || "?"}</code>`, `${pct(a.week, a.week_resets, "semaine")} · ${pct(a.five_hour, a.five_hour_resets, "fenêtre de 5 h")}`)).join("")
+      : `<div class="empty">Aucun compte Anthropic dans omp.</div>`}
+    ${waiting && waiting.engine === "omp" ? `<p class="small muted">Une connexion attend son code depuis ${esc(ago(waiting.at))} (lancée ailleurs) ; « Ajouter un compte » la remplace.</p>` : ""}
+    ${connFlowBox("omp")}
+    ${remote ? lanOnly : `<div class="conn-acts"><button class="${accs.length ? "small" : "primary"}" ${busy["conn-omp"] ? "disabled" : ""} onclick="connLogin('omp')">${busy["conn-omp"] ? "Lancement…" : "Ajouter un compte"}</button>${reload}</div>
+      <p class="small muted">Retirer un compte d'omp : <code>/logout</code> dans omp, il n'a pas de commande pour ça.</p>`}`);
+  return claude + omp;
 }
 
 // Réglages › Routines (proposal 2026-10-04-d52): the auto objectives (operating/routines.json, bin/console
