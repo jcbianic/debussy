@@ -15,7 +15,7 @@ const IMP_STAGES = [
   ["building", "En cours", "Go donné : une session l'applique dans un worktree, puis la merge dans main"],
   ["landed", "Livrées", "Dans main (30 derniers jours)"],
 ];
-const IMP_SRC = {retro: "rétro du jeudi", director: "ton idée", ux: "ton usage de la console", production: "analyse de production"};
+const IMP_SRC = {retro: "rétro du jeudi", director: "ton idée", ux: "ton usage de la console", production: "analyse de production", instance: "PR d'une instance"};
 const IMP_ANSWERS = {go: "Go", later: "Pas maintenant", reframe: "Recadrer…", close: "Fermer"};
 
 // Its sub-tabs are the tree's (index.html NAV): #self/board, activity, journal, usage. Above them
@@ -41,6 +41,11 @@ const impTheme = id => (S.improvement_themes || []).find(x => x.id === id);
 const impScope = i => i.scope === "core" ? "Cœur" : String(i.scope || "").startsWith("module:")
   ? "Module " + (((S.modules || []).find(m => "module:" + m.id === i.scope) || {}).label || i.scope.slice(7)) : "";
 const impScopeChip = i => { const s = impScope(i); return s ? `<span class="chip">${esc(s)}</span>` : ""; };
+// The instance's PR a card reviews (proposal 2026-10-07-d6, bin/console improvements() `pr`, `pr_url`): « PR #N »,
+// a link to it on GitHub; the click opens the PR, not the card.
+const impPrChip = i => !i.pr ? "" : i.pr_url
+  ? `<a class="chip acc" href="${esc(i.pr_url)}" target="_blank" rel="noopener" title="La PR de l'instance sur GitHub" onclick="event.stopPropagation()">PR #${esc(i.pr)}</a>`
+  : `<span class="chip acc">PR #${esc(i.pr)}</span>`;
 const impHit = (i, q) => !q || [i.id, i.title, i.series, impTheme(i.theme)?.label, impScope(i), i.idea, i.problem, i.change, ...(i.files || [])].join(" ").toLowerCase().includes(q);
 function renderBoard() {
   const b = S.improvements || [], q = impQ(), hit = i => impHit(i, q), closed = b.filter(i => i.stage === "closed").filter(hit);
@@ -172,7 +177,7 @@ function impCard(i) {
   return `<div class="card clickable ${i.who === "director" ? "mine" : ""} ${idle ? "waiting" : ""}" ${cardClick(t)}>
     <div class="small muted">${esc(i.id)} · ${esc(IMP_SRC[i.source] || i.source)}${i.size ? ` · taille ${esc(i.size)}` : ""} ${talk(t.id, "ops", t.title)}${answeredMark(t.id)}</div>
     <div class="t">${pinMark(t.id)}${esc(i.title)}</div>
-    <div class="meta">${i.kind === "ux" ? `<span class="chip vio">UI/UX</span>` : ""}${impScopeChip(i)}${i.who ? whoChip(i.who) : ""}${live ? `<span class="chip run"><span class="dot live"></span>au travail</span>` : ""}${idle ? WAIT_CHIP : ""}</div>
+    <div class="meta">${i.kind === "ux" ? `<span class="chip vio">UI/UX</span>` : ""}${impPrChip(i)}${impScopeChip(i)}${i.who ? whoChip(i.who) : ""}${live ? `<span class="chip run"><span class="dot live"></span>au travail</span>` : ""}${idle ? WAIT_CHIP : ""}</div>
     <div class="why">${esc(i.why)} · ${esc(ago(i.done_at || i.framed_at || i.since))}</div></div>`;
 }
 const impLive = i => convsOf(impSubj(i.id)).some(c => c.running) || !!(i.run && i.run.status === "running");
@@ -229,7 +234,7 @@ function impDetail(i) {
     return `<dt>${label}</dt><dd><div class="clamp ${o ? "open" : ""}">${html}</div>
       <button class="small" aria-expanded="${o ? "true" : "false"}" aria-label="${o ? "réduire" : "lire plus"} : ${label}" onclick="opened['${k}']=!opened['${k}'];render()">${o ? "réduire" : "lire plus"}</button></dd>`; };
   return `<div class="detail impd"><div class="t">${esc(i.title)}</div>
-    <div class="meta"><span class="chip">${esc(stage)}</span><span class="chip">${esc(IMP_SRC[i.source] || i.source)}</span>${i.kind === "ux" ? `<span class="chip vio">UI/UX</span>` : ""}${impScopeChip(i)}${i.who ? whoChip(i.who) : ""}</div>
+    <div class="meta"><span class="chip">${esc(stage)}</span><span class="chip">${esc(IMP_SRC[i.source] || i.source)}</span>${i.kind === "ux" ? `<span class="chip vio">UI/UX</span>` : ""}${impPrChip(i)}${impScopeChip(i)}${i.who ? whoChip(i.who) : ""}</div>
     <div class="small muted">${esc(i.id)} · ${esc(i.why)}</div>
     ${i.idea ? `<div class="small" style="margin-top:.6rem"><b>L'idée</b> <span class="muted">déposée ${esc(dayhm(i.dropped_at))}${i.screen_context
       ? ` depuis <a href="#${esc(i.screen_context)}" title="L'écran ouvert quand il l'a déposée : un contexte, pas son périmètre">${esc(navLabel(i.screen_context))}</a> (contexte, pas périmètre)` : ""}</span></div><div class="md small">${md(i.idea)}</div>` : ""}

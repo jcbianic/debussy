@@ -81,22 +81,39 @@ makes a « Demo » instance and runs it at every landing.
 
 - An instance is a **fork of this repository**: Debussy has no repository of
   its own yet, so upstream is the Guildery's.
-- **One way only.** The fork takes the Guildery's changes (`git fetch
-  upstream`, then `git merge upstream/main`); no push and no PR go back
-  upstream. A request to the engine leaves as an issue, by
-  `bin/instance-request` only (proposal 2026-10-06-d34), run in the
-  instance's home: `bin/instance-request --title "<t>" [--body-file <f>]
-  [--scope core|module:<id>] [--card <id>]` files it on `ENGINE_REPO`
-  (`guildery.conf`), titled « [<Name>] <t> », labelled `demande-instance` and
-  `instance:<name in lower case>` (created if missing), its body the text, the
-  scope, the card it comes from and the engine commit the instance runs on
-  (`git merge-base HEAD upstream/main`); it prints the issue's URL and logs an
-  `instance.request` event. Refused (exit 2) without an `upstream` remote (the
-  mother), without `INSTANCE_NAME`, or with a scope that is neither `core` nor
-  a module of `operating/modules.json`; exit 1 when gh fails (its account
-  cannot write issues on `ENGINE_REPO`). The mother reads them with `gh issue
-  list -R <ENGINE_REPO> --label demande-instance`. Its `origin` is its own
-  repository (`bin/sync` pushes `main` there).
+- **What goes back upstream.** The fork takes the Guildery's changes (`git
+  fetch upstream`, then `git merge upstream/main`). Two things go the other
+  way, nothing else:
+  - **Code: a PR on `ENGINE_REPO`** (`guildery.conf`; proposal 2026-10-07-d6),
+    from a branch `<instance>/<slug>` (its name in lower case) into `main`,
+    its content generic (rule 1, below). The fork's `upstream` keeps its push
+    URL `no-push`, so `main` never goes there: the branch alone is pushed by
+    URL, `git push https://github.com/<ENGINE_REPO>.git <instance>/<slug>`.
+    The mother never merges it on GitHub (`bin/sync` refuses every sync once
+    `origin/main` is no longer an ancestor of its `main`). It takes it up
+    through its board: `bin/instance-prs` (every `INSTANCE_PRS_EVERY_MIN`
+    minutes from `bin/tick`) asks AIOps for a first review, which becomes a
+    card `<day>-pr<N>`; on the Director's Go an `improve-<id>` session fetches
+    `pull/<N>/head`, rebases it on `main` and adapts it, `bin/land` lands it,
+    and `bin/instance-prs` closes the PR with the commit (a card he closed: a
+    fixed text). At its next update the instance takes upstream's version of
+    the files of a PR taken up (`git checkout --theirs <file>` where the merge
+    conflicts with its own commits of that PR).
+  - **A need without code: an issue**, by `bin/instance-request` only
+    (proposal 2026-10-06-d34), run in the instance's home:
+    `bin/instance-request --title "<t>" [--body-file <f>] [--scope
+    core|module:<id>] [--card <id>]` files it on `ENGINE_REPO`, titled
+    « [<Name>] <t> », labelled `demande-instance` and `instance:<name in lower
+    case>` (created if missing), its body the text, the scope, the card it
+    comes from and the engine commit the instance runs on (`git merge-base
+    HEAD upstream/main`); it prints the issue's URL and logs an
+    `instance.request` event. Refused (exit 2) without an `upstream` remote
+    (the mother), without `INSTANCE_NAME`, or with a scope that is neither
+    `core` nor a module of `operating/modules.json`; exit 1 when gh fails (its
+    account cannot write issues on `ENGINE_REPO`). The mother reads them with
+    `gh issue list -R <ENGINE_REPO> --label demande-instance`.
+
+  The fork's `origin` is its own repository (`bin/sync` pushes `main` there).
 - **This repository never holds a file, a value or a proper name of another
   instance** (guildery#1, rule 1). An engine change an instance needs is made
   here in generic terms and reaches it at its next update.
@@ -106,7 +123,7 @@ By hand, for reference:
 ```bash
 git clone <the fork's repository> <home> && cd <home>
 git remote add upstream https://github.com/jcbianic/guildery.git
-git remote set-url --push upstream no-push   # one way: a push upstream fails
+git remote set-url --push upstream no-push   # main never goes back: a PR branch is pushed by URL (above)
 git config merge.ours.driver true            # § 3; per clone, git does not version it
 ```
 

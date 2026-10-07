@@ -120,7 +120,7 @@ C = conf("INKLYNE_REPO", "INKLYNE_DIR", "RELEASE_BRANCH", "STACK_BIND", "STACK_H
          "PR_MAX_TOTAL_LOC", "MODEL_scout", "MODEL_default", "MODEL_slow", "CONTEXT_WARN_PCT", "DISCORD_OFF_FILE",
          "LAN_NET", "REMOTE_DEVICES", "REMOTE_IDLE_MIN", "VOICE_TTS", "VOICE_TTS_DEVICE",
          "PRODUCT_NAME", "PRODUCT_PITCH", "RELEASE_NOTES_URL", "INSTANCE_NAME", "INSTANCE_TAGLINE", "CONSOLE_SKIN",
-         "CONSOLE_IMAGERY", "AUTO_LOT_MAX_PRS", "MODULES_OFF", "INSTANCE_DIR")
+         "CONSOLE_IMAGERY", "AUTO_LOT_MAX_PRS", "MODULES_OFF", "INSTANCE_DIR", "ENGINE_REPO")
 REPO = C["INKLYNE_REPO"]
 # The product as the prompts name it (guildery.conf § Instance): « le Director d'Inklyne (…) ».
 OF_PRODUCT = ("d'" if C["PRODUCT_NAME"][:1].lower() in tuple("aeiouyéèêàâîôû") else "de ") + C["PRODUCT_NAME"]
@@ -1216,6 +1216,16 @@ def improve_proof(pid: str, proof, lands: dict) -> dict:
     return out
 
 
+def instance_pr(n) -> dict:
+    """An instance's PR a card reviews (proposal 2026-10-07-d6, its framing's `pr`):
+    {pr: its number, pr_url: on ENGINE_REPO}; {} without a positive integer."""
+    if type(n) is not int or n <= 0:
+        return {}
+    repo = C["ENGINE_REPO"]
+    return {"pr": n, "pr_url": f"https://github.com/{repo}/pull/{n}"
+            if re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo) else ""}
+
+
 def improvements(msgs: list[dict], sess: list[dict]) -> list[dict]:
     now = datetime.now(PARIS)
     answers, ideas = {}, {}
@@ -1303,7 +1313,8 @@ def improvements(msgs: list[dict], sess: list[dict]) -> list[dict]:
                     **({"series": p["series"].strip()[:40]} if isinstance(p.get("series"), str) and p["series"].strip() else {}),
                     "theme": p["theme"] if isinstance(p.get("theme"), str) and p["theme"] in theme_ids else assign.get(pid, ""),
                     **card_scope(p.get("scope"), module_ids),
-                    "run": run and {k: run.get(k) for k in ("id", "status", "started_at", "ended_at", "cost_usd")}})
+                    "run": run and {k: run.get(k) for k in ("id", "status", "started_at", "ended_at", "cost_usd")},
+                    **instance_pr(p.get("pr"))})
     out.sort(key=lambda i: i["done_at"] or i["since"] or "", reverse=True)
     return out
 
@@ -5100,7 +5111,8 @@ def act(path: str, d: dict) -> dict:
         if p["stage"] in ("landed", "closed"):
             raise ValueError("déjà livrée ou fermée")
         origin = {"retro": f"rétro de la semaine du {p['week']}", "ux": f"usage de la console, {p['week']}",
-                  "production": f"analyse de production du {p['week']}"}.get(p["source"], f"ton idée du {p['week']}")
+                  "production": f"analyse de production du {p['week']}",
+                  "instance": f"PR #{p.get('pr', '?')} d'une instance, revue du {p['week']}"}.get(p["source"], f"ton idée du {p['week']}")
         body = (f"Amélioration {pid} ({origin}) : « {one_line(p['title'], 200)} »\n\n"
                 + lines[answer] + (f"\n\nNote : {note}" if note else ""))
         meta = {"proposal": pid, "answer": answer}

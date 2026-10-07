@@ -356,6 +356,20 @@ no_build=""
 if [ -f "$GUILDERY_HOME/operating/NO_BUILD" ]; then no_build=1; step "3' build: operating/NO_BUILD present (no release-step scan, no drive mail)"
 else step "3' build: no operating/NO_BUILD"; fi
 
+#     Next to it, the instance PRs (proposal 2026-10-07-d6): bin/instance-prs
+#     every INSTANCE_PRS_EVERY_MIN minutes (30 s slack, like the drive),
+#     regular ticks only. After the kill-switch: a new PR is a message that
+#     wakes AIOps, so nothing leaves under PAUSE or a hard stop. A no-op in an
+#     instance (operating/instances.md § 1). Its stderr goes to tick.log; it
+#     never fails the tick.
+ipr_last="$RUNTIME/instance-prs.last"
+if [ -n "$followup" ]; then step "3' instance-prs: skipped (--followup)"
+elif [ ! -e "$ipr_last" ] || [ $(( tick_at - $(stat -c %Y "$ipr_last") )) -ge $(( INSTANCE_PRS_EVERY_MIN * 60 - 30 )) ]; then
+  step "3' instance-prs: due (every $INSTANCE_PRS_EVERY_MIN min)"
+  act touch -d "@$tick_at" "$ipr_last"
+  act "$here/instance-prs" 2>>"$tick_log" 9>&- || log "instance-prs failed rc=$?"
+else step "3' instance-prs: next pass within $INSTANCE_PRS_EVERY_MIN min"; fi
+
 # 4. Weekly pacing on the real quota (bin/usage).
 # bin/usage; in a dry run on its cache alone: no credentials file, so no fetch (no curl).
 quota() {
