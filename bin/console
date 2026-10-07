@@ -1069,8 +1069,9 @@ def signals(rels, sess, evs, asks, stks, q, board) -> dict:
 # The Auto-amélioration board (departments/ops/charter.md): every improvement of
 # the Guildery itself, whoever had it, and where it stands. Derived, never
 # stored: the weekly retro's proposals and AIOps's framings
-# (memory/log/proposals/*.json), the Director's ideas and answers (inbox
-# messages `idea:`, `proposal:` + `answer:`), the improve-<id> sessions, and
+# (memory/log/proposals/*.json), the ideas (inbound messages `idea:`, his or
+# relayed by the maestro or a department) and his answers (`proposal:` +
+# `answer:`), the improve-<id> sessions, and
 # main's git (an applied change lands once merged into main, AGENTS.md).
 # dropped → framed → building → landed; closed beside. `who` acts next.
 BOARD_KEEP_DAYS = 30   # landed (studies excepted) and closed items stay this long
@@ -1261,13 +1262,13 @@ def improvements(msgs: list[dict], sess: list[dict]) -> list[dict]:
     now = datetime.now(PARIS)
     answers, ideas = {}, {}
     for m in msgs:   # oldest first: his latest answer counts
-        if m["who"] != "director":
-            continue
-        if m["proposal"]:
+        if m["who"] == "director" and m["proposal"]:   # Go, Recadrer…: his alone
             answers[m["proposal"]] = {"answer": m["answer"], "at": m["at"], "handled": m["handled"], "note": m["body"]}
-        if m["idea"]:
+        if m["inbound"] and m["idea"]:   # his, or relayed by the maestro or a department (proposal 2026-10-07-d20)
             ideas.setdefault(m["idea"], {"text": m["body"].split(IDEA_TAIL)[0].strip(), "at": m["at"], "thread": m["thread"],
+                                         "from": m["from"] or "director",
                                          "screen_context": m["screen_context"], "screen_context_drawer": m["screen_context_drawer"]})
+    dept_ids = {d.get("id") for d in roster() if isinstance(d, dict)}
     framed = {}
     for f in (LOG / "proposals").glob("*.json"):
         try:
@@ -1329,9 +1330,14 @@ def improvements(msgs: list[dict], sess: list[dict]) -> list[dict]:
         if stage in ("landed", "closed") and not (stage == "landed" and report) \
                 and (parse_ts(done_at) or now) < now - timedelta(days=BOARD_KEEP_DAYS):
             continue
-        text = (idea or {}).get("text", "")
+        text, source = (idea or {}).get("text", ""), p.get("source") or "director"
+        # Where the card comes from (proposal 2026-10-07-d20): an instance, an automatic analysis, a department
+        # (its framing's `origin`, else the sender of the relayed idea), else the Director.
+        orig = p.get("origin") if isinstance(p.get("origin"), str) else ""
+        origin = "instance" if source == "instance" else "auto" if source in ("retro", "production", "ux") \
+            else orig if orig in dept_ids else idea["from"] if idea and idea["from"] != "director" else "director"
         out.append({"id": pid, "stage": stage, "why": why, "who": who, "done_at": done_at,
-                    "source": p.get("source") or "director", "kind": p.get("kind") or "process",
+                    "source": source, "origin": origin, "kind": p.get("kind") or "process",
                     "title": p.get("title") or re.sub(r"[*#>_`]", "", text).strip().split("\n")[0][:90] or pid,
                     "idea": text, "dropped_at": idea and idea["at"], "week": p.get("week") or since[:10],
                     # Where the idea was dropped from (the « Idée » button): a context, not the card's scope.

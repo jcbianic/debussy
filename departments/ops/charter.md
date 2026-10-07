@@ -55,8 +55,8 @@ session (`--dept ops`); you never do.
 
 ## Frame an idea
 A message `to: ops`, `thread: proposal-<id>`, `idea: <id>` (id
-`<YYYY-MM-DD>-d<n>`) is the Director's idea, dropped in the console, with a
-request to frame it.
+`<YYYY-MM-DD>-d<n>`) is an idea, the Director's dropped in the console or a
+department's relayed by the maestro (its `from:`), with a request to frame it.
 1. Read the idea, then what grounds it: the event log (`memory/log/events/`),
    journals and `daily/` `weekly/` reviews, `python3 bin/lib/ux.py stats <today> 7`
    for a console idea, and the files it would touch.
@@ -80,6 +80,7 @@ request to frame it.
    "series": "<optional, ≤ 40 chars, e.g. Sûreté>",
    "theme": "<required: the id of one theme of operating/improvement-themes.json>",
    "scope": "instance | core | module:<id>",
+   "origin": "<only for a department's idea: its id in departments/roster.json>",
    "proof": {"types": ["tests-guildery", "smoke"], "screens": []}
  }]}
 ```
@@ -112,6 +113,11 @@ request to frame it.
    it (`bridge/review/improve-<id>.md`).
    An idea with no evidence yet: say so in `evidence` ("none yet: the Director's
    observation"). Never invent evidence.
+   `origin`: an idea that comes from a department, relayed by the maestro or
+   not, carries `"origin": "<id>"`, that department's id in
+   `departments/roster.json` (`air`, `marketing`…), even when `source` stays
+   `director`; the board shows it on the card (« idée d'AIR ») and in its
+   « Origine » filter. The Director's own idea has none.
 4. Reply in the thread, **in French, ≤ 3 lines**: the gist of the framing (what
    changes, effect, size). He decides on the card; don't ask for a Go.
 

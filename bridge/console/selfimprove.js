@@ -5,7 +5,7 @@
 // Loaded before the page script; uses its globals (S, tab, thread, gal, esc, md, linkify, dayhm,
 // ago, choice, drafts, busy, opened, send, store, render, go, cardClick, talk,
 // convsOf, curConv, answered, answeredMark, openThread, itemSessions, whoChip, renderActivity,
-// renderJournal, subNav, navLabel, ideaScreen, toggleDemoNote, demoDocs, demoBlock, relDeck, hm, pageRev, consoleStale, reloadConsole,
+// renderJournal, subNav, navLabel, nameOf, ideaScreen, toggleDemoNote, demoDocs, demoBlock, relDeck, hm, pageRev, consoleStale, reloadConsole,
 // pinMark) at call time only.
 "use strict";
 
@@ -15,7 +15,7 @@ const IMP_STAGES = [
   ["building", "En cours", "Go donné : une session l'applique dans un worktree, puis la merge dans main"],
   ["landed", "Livrées", "Dans main (30 derniers jours)"],
 ];
-const IMP_SRC = {retro: "rétro du jeudi", director: "ton idée", ux: "ton usage de la console", production: "analyse de production", instance: "PR d'une instance"};
+const IMP_SRC = {retro: "rétro du jeudi", director: "idée du Directeur", ux: "usage de la console", production: "analyse de production", instance: "PR d'une instance"};
 const IMP_ANSWERS = {go: "Go", later: "Pas maintenant", reframe: "Recadrer…", close: "Fermer"};
 
 // Its sub-tabs are the tree's (index.html NAV): #self/board, activity, journal, usage. Above them
@@ -32,8 +32,8 @@ function consoleVersion() {
 // ------------------------------------------------------------- the board
 
 // The search at its head (like Démos'): a card matches on its id, title, idea, problem, change,
-// files, theme's label, scope's chip or instance, case aside. It filters the columns, the landed folded, the
-// closed and the shelf; a query opens their <details>. The instance filter (below) narrows the same.
+// files, theme's label, scope's chip or origin, case aside. It filters the columns, the landed folded, the
+// closed and the shelf; a query opens their <details>. The origin filter (below) narrows the same.
 const impQ = () => (drafts["imp-q"] || "").trim().toLowerCase();
 const impTheme = id => (S.improvement_themes || []).find(x => x.id === id);
 // A card's scope (proposal 2026-10-06-d8, bin/console improvements() `scope`, operating/modules.json):
@@ -42,27 +42,37 @@ const impScope = i => i.scope === "core" ? "Cœur" : String(i.scope || "").start
   ? "Module " + (((S.modules || []).find(m => "module:" + m.id === i.scope) || {}).label || i.scope.slice(7)) : "";
 const impScopeChip = i => { const s = impScope(i); return s ? `<span class="chip">${esc(s)}</span>` : ""; };
 // The instance's PR a card reviews (proposal 2026-10-07-d6, bin/console improvements() `pr`, `pr_url`): « PR #N »,
-// a link to it on GitHub; the click opens the PR, not the card. Its instance first when known (proposal
-// 2026-10-07-d7, `instance`, its branch <instance>/<slug>): « Mauricio · PR #N ».
+// a link to it on GitHub; the click opens the PR, not the card. Its instance is the origin chip's (below).
 const impInstName = s => s ? s[0].toUpperCase() + s.slice(1) : "";
-const impPrChip = i => { if (!i.pr) return ""; const l = esc((i.instance ? impInstName(i.instance) + " · " : "") + "PR #" + i.pr);
+const impPrChip = i => { if (!i.pr) return ""; const l = esc("PR #" + i.pr);
   return i.pr_url ? `<a class="chip acc" href="${esc(i.pr_url)}" target="_blank" rel="noopener" title="La PR de l'instance sur GitHub" onclick="event.stopPropagation()">${l}</a>`
     : `<span class="chip acc">${l}</span>`; };
-const impHit = (i, q) => !q || [i.id, i.title, i.series, impTheme(i.theme)?.label, impScope(i), i.instance, i.idea, i.problem, i.change, ...(i.files || [])].join(" ").toLowerCase().includes(q);
-// The instance filter beside the search (proposal 2026-10-07-d7): « Toutes », this Guildery's own cards (IMP_OWN:
-// no instance, a value no branch prefix can be), or one instance's; kept for the page (opened['imp-inst']). Shown,
-// and applied, only while a card carries an instance; a pick whose instance left the board counts as « Toutes ».
-const IMP_OWN = "/";
-const impInsts = b => [...new Set(b.map(i => i.instance).filter(Boolean))].sort();
-const impInstHit = (i, f) => !f || (f === IMP_OWN ? !i.instance : i.instance === f);
+// A card's origin (proposal 2026-10-07-d20, bin/console improvements() `origin`): "" for the Director's (the default,
+// no chip), the instance's name (its PR's branch, proposal 2026-10-07-d7; « Instance » when its mark is empty),
+// « Auto » (the retro, the production or usage analysis), else the department's roster name (the maestro's too).
+const impOrigin = i => i.origin === "instance" ? impInstName(i.instance) || "Instance" : i.origin === "auto" ? "Auto"
+  : i.origin && i.origin !== "director" ? nameOf(i.origin) : "";
+const impOriginChip = i => { const o = impOrigin(i); return o ? `<span class="chip" title="Origine de la carte">${esc(o)}</span>` : ""; };
+// The card's header: « idée d'AIR » for a department's, else its source (« idée du Directeur » for his).
+const impIsDept = i => !!i.origin && !["director", "instance", "auto"].includes(i.origin);
+const impSrc = i => { const o = impOrigin(i);
+  return impIsDept(i) ? "idée " + (/^[aeiouyàâéèêëîïôöûü]/i.test(o) ? "d'" : "de ") + o : IMP_SRC[i.source] || i.source; };
+const impHit = (i, q) => !q || [i.id, i.title, i.series, impTheme(i.theme)?.label, impScope(i), impOrigin(i), i.idea, i.problem, i.change, ...(i.files || [])].join(" ").toLowerCase().includes(q);
+// The « Origine » filter beside the search, always shown (proposal 2026-10-07-d20, after 2026-10-07-d7's instance
+// one): « Toutes », « Directeur », « Départements » (the maestro's included), « Auto », then one entry per instance on
+// the board ("i:<name>"; a card of an instance without a name under « Instance », never this Guildery's); kept for
+// the page (opened['imp-orig']), a pick whose instance left the board counts as « Toutes ».
+const impOrigKey = i => i.origin === "instance" ? "i:" + (i.instance || "") : i.origin === "auto" ? "auto" : impIsDept(i) ? "depts" : "director";
+const impInsts = b => [...new Set(b.filter(i => i.origin === "instance").map(i => i.instance || ""))].sort();
 function renderBoard() {
-  const b = S.improvements || [], q = impQ(), insts = impInsts(b), f0 = opened["imp-inst"] || "";
-  const f = insts.length && (f0 === IMP_OWN || insts.includes(f0)) ? f0 : "";
-  const hit = i => impHit(i, q) && impInstHit(i, f), closed = b.filter(i => i.stage === "closed").filter(hit);
-  const instSeg = insts.length ? `<span class="seg" role="group" aria-label="Instance">${[["", "Toutes", "Toutes les cartes"],
-    [IMP_OWN, S.instance_name || "Guildery", "Les cartes de cette Guildery, sans PR d'instance"],
-    ...insts.map(s => [s, impInstName(s), "Les cartes des PR de l'instance " + impInstName(s)])].map(([v, l, tip]) =>
-    `<button class="small ${v === f ? "sel" : ""}" aria-pressed="${v === f}" title="${esc(tip)}" onclick="opened['imp-inst']='${esc(v)}';render()">${esc(l)}</button>`).join("")}</span>` : "";
+  const b = S.improvements || [], q = impQ(), insts = impInsts(b), f0 = opened["imp-orig"] || "";
+  const f = ["director", "depts", "auto"].includes(f0) || f0.startsWith("i:") && insts.includes(f0.slice(2)) ? f0 : "";
+  const hit = i => impHit(i, q) && (!f || impOrigKey(i) === f), closed = b.filter(i => i.stage === "closed").filter(hit);
+  const origSeg = `<span class="seg" role="group" aria-label="Origine" title="Origine" style="flex-wrap:wrap">${[["", "Toutes", "Toutes les origines"],
+    ["director", "Directeur", "Les idées du Directeur"], ["depts", "Départements", "Les idées des départements, relayées par le maestro ou non"],
+    ["auto", "Auto", "Les analyses automatiques : rétro, production, usage de la console"],
+    ...insts.map(s => ["i:" + s, impInstName(s) || "Instance", s ? "Les cartes des PR de l'instance " + impInstName(s) : "Les cartes des PR d'une instance sans nom connu"])].map(([v, l, tip]) =>
+    `<button class="small ${v === f ? "sel" : ""}" aria-pressed="${v === f}" title="${esc(tip)}" onclick="opened['imp-orig']='${esc(v)}';render()">${esc(l)}</button>`).join("")}</span>`;
   const shelf = impShelf(), empty = {dropped: "Aucune idée en attente de cadrage.", framed: "Rien à décider.", building: "Rien en cours.", landed: "Rien de livré ces 30 jours."};
   const how = "Une gêne, un geste de trop, une règle qui manque. AIOps la cadre (problème, changement, effet attendu, risque) en te posant ses questions dans la carte, puis elle attend ton Go ; le maestro la fait appliquer et merger dans main. La rétro du jeudi et ton usage de la console en déposent aussi.";
   const ph = "« Le tiroir d'une PR devrait montrer ses démos avant la discussion »…";
@@ -91,7 +101,7 @@ function renderBoard() {
       <p class="small muted" style="margin-top:0">${how}</p>
       <div class="form"><textarea data-draft="idea" placeholder="${ph}"></textarea>
         <div><button class="primary" ${busy.idea ? "disabled" : ""} onclick="sendIdea()">Déposer</button></div></div></section>`;
-  return `<div class="dbar panel"><input type="search" data-draft="imp-q" placeholder="chercher : 2026-10-04-d7, titre, mot, fichier…" oninput="drafts['imp-q']=this.value;render()">${instSeg}
+  return `<div class="dbar panel"><input type="search" data-draft="imp-q" placeholder="chercher : 2026-10-04-d7, titre, mot, fichier…" oninput="drafts['imp-q']=this.value;render()"><span class="small muted">Origine</span>${origSeg}
       <span class="spacer"></span><span class="small muted">${b.filter(hit).length}/${b.length} cartes</span></div>
     ${form}${strip}
     <section class="panel kanban">${cols.filter(c => !pick || c.k === pick).map(({k, l, sub, recent, archived, n}) =>
@@ -189,9 +199,9 @@ function impCard(i) {
   const t = impThread(i.id), live = impLive(i);
   const idle = i.stage === "building" && !live;   // en cours, no session on it: « en attente », its why says what holds it (index.html WAIT_CHIP)
   return `<div class="card clickable ${i.who === "director" ? "mine" : ""} ${idle ? "waiting" : ""}" ${cardClick(t)}>
-    <div class="small muted">${esc(i.id)} · ${esc(IMP_SRC[i.source] || i.source)}${i.size ? ` · taille ${esc(i.size)}` : ""} ${talk(t.id, "ops", t.title)}${answeredMark(t.id)}</div>
+    <div class="small muted">${esc(i.id)} · ${esc(impSrc(i))}${i.size ? ` · taille ${esc(i.size)}` : ""} ${talk(t.id, "ops", t.title)}${answeredMark(t.id)}</div>
     <div class="t">${pinMark(t.id)}${esc(i.title)}</div>
-    <div class="meta">${i.kind === "ux" ? `<span class="chip vio">UI/UX</span>` : ""}${impPrChip(i)}${impScopeChip(i)}${i.who ? whoChip(i.who) : ""}${live ? `<span class="chip run"><span class="dot live"></span>au travail</span>` : ""}${idle ? WAIT_CHIP : ""}</div>
+    <div class="meta">${i.kind === "ux" ? `<span class="chip vio">UI/UX</span>` : ""}${impOriginChip(i)}${impPrChip(i)}${impScopeChip(i)}${i.who ? whoChip(i.who) : ""}${live ? `<span class="chip run"><span class="dot live"></span>au travail</span>` : ""}${idle ? WAIT_CHIP : ""}</div>
     <div class="why">${esc(i.why)} · ${esc(ago(i.done_at || i.framed_at || i.since))}</div></div>`;
 }
 const impLive = i => convsOf(impSubj(i.id)).some(c => c.running) || !!(i.run && i.run.status === "running");
@@ -248,7 +258,7 @@ function impDetail(i) {
     return `<dt>${label}</dt><dd><div class="clamp ${o ? "open" : ""}">${html}</div>
       <button class="small" aria-expanded="${o ? "true" : "false"}" aria-label="${o ? "réduire" : "lire plus"} : ${label}" onclick="opened['${k}']=!opened['${k}'];render()">${o ? "réduire" : "lire plus"}</button></dd>`; };
   return `<div class="detail impd"><div class="t">${esc(i.title)}</div>
-    <div class="meta"><span class="chip">${esc(stage)}</span><span class="chip">${esc(IMP_SRC[i.source] || i.source)}</span>${i.kind === "ux" ? `<span class="chip vio">UI/UX</span>` : ""}${impPrChip(i)}${impScopeChip(i)}${i.who ? whoChip(i.who) : ""}</div>
+    <div class="meta"><span class="chip">${esc(stage)}</span><span class="chip">${esc(impSrc(i))}</span>${i.kind === "ux" ? `<span class="chip vio">UI/UX</span>` : ""}${impOriginChip(i)}${impPrChip(i)}${impScopeChip(i)}${i.who ? whoChip(i.who) : ""}</div>
     <div class="small muted">${esc(i.id)} · ${esc(i.why)}</div>
     ${i.idea ? `<div class="small" style="margin-top:.6rem"><b>L'idée</b> <span class="muted">déposée ${esc(dayhm(i.dropped_at))}${i.screen_context
       ? ` depuis <a href="#${esc(i.screen_context)}" title="L'écran ouvert quand il l'a déposée : un contexte, pas son périmètre">${esc(navLabel(i.screen_context))}</a> (contexte, pas périmètre)` : ""}</span></div><div class="md small">${md(i.idea)}</div>` : ""}
