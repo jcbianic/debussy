@@ -1,9 +1,9 @@
 """bin/land: main's judge, no approval step, and the tests that never shrink (exit 3).
 
-Each test lands branches in a throwaway repository: this tree's bin/land, a
-stub bin/test (one test per line of tests/cases,
-fails while tests/fail exists: the real one would run this file again), a
-systemctl shim on PATH that only notes its calls. Worktrees sit beside it, in
+Each test lands branches in a throwaway repository: this tree's bin/land and
+bin/lib/svc, a stub bin/test (one test per line of tests/cases, fails while
+tests/fail exists: the real one would run this file again), a systemctl shim
+on PATH that only notes its calls. Worktrees sit beside it, in
 the test's temp dir; git reads no user or system config.
 """
 import fcntl
@@ -46,13 +46,13 @@ class Land(unittest.TestCase):
                        GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
                        GIT_COMMITTER_EMAIL="t@t", LAND_SETTLE_S="0", LAND_LOCK_WAIT_S="5")
         repo = os.path.join(cls.template, "home")
-        files = dict(FILES, **{"bin/land": (ROOT / "bin/land").read_text()})
+        files = dict(FILES, **{rel: (ROOT / rel).read_text() for rel in ("bin/land", "bin/lib/svc")})
         for rel, text in files.items():
             p = os.path.join(repo, rel)
             os.makedirs(os.path.dirname(p), exist_ok=True)
             with open(p, "w") as f:
                 f.write(text)
-        for rel in ("bin/land", "bin/test"):
+        for rel in ("bin/land", "bin/lib/svc", "bin/test"):
             os.chmod(os.path.join(repo, rel), 0o755)
         subprocess.run(["git", "init", "-q", "-b", "main", repo], check=True, env=cls.env)
         subprocess.run(["git", "-C", repo, "add", "-A"], check=True, env=cls.env)
@@ -188,6 +188,27 @@ class Land(unittest.TestCase):
         r = self.land("fewer")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual((self.home / "lib.txt").read_text(), "fewer\n")
+
+    def test_a_service_not_running_before_the_merge_lands_unrestarted_and_named(self):
+        # macOS: the console started by hand is no launchd agent, svc says it inactive. uname says
+        # Linux so svc goes through the shim on any host, never a real service manager.
+        shim = self.tmp / "shim"
+        (shim / "uname").write_text("#!/bin/sh\necho Linux\n")
+        (shim / "uname").chmod(0o755)
+        (shim / "systemctl").write_text(f'#!/bin/sh\necho "$*" >> "{self.tmp}/systemctl.log"\n'
+                                        'case "$*" in *is-active*guildery-console*) exit 3 ;; esac\n')
+        self.branch("console", {"bin/console": "#!/usr/bin/env python3\nprint('new')\n",
+                                "bin/responder": "#!/usr/bin/env python3\nprint('new')\n"})
+        r = self.land("console")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("guildery-console not running before the merge", r.stdout)
+        self.assertIn("restarted guildery-responder, active", r.stdout)
+        self.assertEqual((self.home / "bin/console").read_text(), "#!/usr/bin/env python3\nprint('new')\n")
+        self.assertNotIn("Revert", self.git("log", "-1", "--format=%s"))
+        calls = (self.tmp / "systemctl.log").read_text()
+        self.assertIn("restart guildery-responder", calls)
+        self.assertNotIn("restart guildery-console", calls)
+        self.assertEqual(self.events()[-1]["kind"], "land.ok")
 
 
 if __name__ == "__main__":

@@ -175,6 +175,17 @@ main() {
     | tail -n 1)
   [ -z "$last" ] || [ "$n" -ge "$last" ] || refuse 3 tests "bin/test ran $n tests, $last at the last land.ok; nothing merged"
 
+  # 3c. The services that run the changed code, as they are before the merge. One not running
+  # (macOS: the console started by hand) is neither restarted nor judged after it, only named.
+  local -a units=() up=() down=()
+  local u
+  grep -qxE 'bin/console|bin/lib/.*|bridge/console/.*' <<< "$files" && units+=(guildery-console)
+  grep -qx 'bin/responder' <<< "$files" && units+=(guildery-responder)
+  for u in ${units[@]+"${units[@]}"}; do
+    if "$home/bin/lib/svc" is-active --quiet "$u" 9>&-; then up+=("$u"); else down+=("$u"); fi
+  done
+  units=(${up[@]+"${up[@]}"})
+
   # 4. Fast-forward main in the home, setting aside only the touched files it has modified.
   local -a dirty=() st=()
   [ ${#fs[@]} -eq 0 ] \
@@ -229,9 +240,6 @@ main() {
   echo "land $slug: main ${old:0:7} → ${new:0:7}"
 
   # 5. Restart what runs the changed code, then make sure it runs.
-  local -a units=()
-  grep -qxE 'bin/console|bin/lib/.*|bridge/console/.*' <<< "$files" && units+=(guildery-console)
-  grep -qx 'bin/responder' <<< "$files" && units+=(guildery-responder)
   restart() { # prints the units not active after a restart
     local u
     for u in "${units[@]}"; do "$home/bin/lib/svc" restart "$u" 9>&- || true; done
@@ -260,6 +268,8 @@ main() {
     fi
     echo "land $slug: restarted ${units[*]}, active"
   fi
+  [ ${#down[@]} -eq 0 ] \
+    || echo "land $slug: ${down[*]} not running before the merge: neither restarted nor judged, restart by hand (bin/console, bin/responder)"
   unstash || refuse 4 stash-pop "landed, but the stash pop conflicted; stash $stash left, the home's files need the Director"
 
   # 6. Clean up.
