@@ -498,6 +498,20 @@ def iso(ts: float) -> str:
     return datetime.fromtimestamp(ts, timezone.utc).astimezone(PARIS).isoformat(timespec="seconds")
 
 
+# The heartbeat: bin/tick runs every minute (systemd's guildery-tick.timer, launchd's agent on macOS,
+# bin/launchd) and writes runtime/logs/tick.log or runtime/drive/state.json each time. Neither touched
+# for HEARTBEAT_STALE_MIN: nothing schedules it, and the Guildery does nothing by itself (no turn, no
+# landing, no drive); the page says so on every view, counting from `last` itself (it re-renders every 30 s).
+HEARTBEAT_STALE_MIN = 10
+
+
+def heartbeat() -> dict:
+    stamps = [p.stat().st_mtime for p in (RUNTIME / "logs/tick.log", RUNTIME / "drive/state.json") if p.exists()]
+    mac = sys.platform == "darwin"
+    return {"last": iso(max(stamps)) if stamps else None, "stale_min": HEARTBEAT_STALE_MIN,
+            "fix": "bin/launchd install tick" if mac else "systemctl --user enable --now guildery-tick.timer"}
+
+
 def parse_ts(s):
     try:
         d = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
@@ -4737,6 +4751,7 @@ def build_state() -> dict:
         "hardstop": {"on": HARDSTOP.exists(), "text": read(HARDSTOP).strip()[:300]},   # the quota's hard stop, apart from his pause
         "discord_off": {"on": DISCORD_OFF.exists(), "text": read(DISCORD_OFF).strip()[:300]},
         "build_off": {"on": NO_BUILD.exists(), "text": read(NO_BUILD).strip()[:300]},
+        "heartbeat": heartbeat(),   # the tick's last run: the page warns when it stopped
         "remote": REMOTE.view(),   # État › Accès distant
         "budget": budget(), "quota": q, "max_workers": live["DRIVE_MAX_WORKERS"], "drive_every_min": live["DRIVE_EVERY_MIN"],
         # The global pool in force (proposal 2026-10-06-d24, guildery.conf pool_counts): P and I (a burn

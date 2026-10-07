@@ -267,14 +267,19 @@ On `main` the engine runs on Linux, under the systemd user units of
    system's (macOS ships bash 3.2 and BSD date and stat), e.g.
    `$(brew --prefix)/opt/coreutils/libexec/gnubin:$(brew --prefix)/bin:$PATH`,
    in the shell profile and in the launchd agents (launchd reads no profile).
-3. *(waits on d14)* The launchd agents `ops/launchd/app.guildery.{tick,console,responder,sync}.plist`
-   (tick every 60 s, console and responder kept alive, sync every 6 h): each
-   plist's first line is its install command (home and `PATH` substituted, copy
-   into `~/Library/LaunchAgents/`, `launchctl bootstrap gui/$(id -u) …`).
-   Install those the instance runs. Services are then started and checked with
-   `bin/lib/svc start|restart|is-active <unit>` (systemctl on Linux, launchctl
-   on macOS); a templated unit (`guildery-compact@…`, `guildery-stack@…`) has
-   no plist.
+3. The launchd agents: `bin/launchd install` renders the tick (every 60 s) and
+   the console (kept alive) from `ops/launchd/app.guildery.{tick,console}.plist`,
+   with this home and the `PATH` it runs with, into `~/Library/LaunchAgents/`,
+   and loads them; `bin/launchd install responder sync` adds those.
+   `bin/instance-new` installs the tick and the console as its last step (the
+   console skipped while one started by hand holds its port: stop it, then
+   `bin/launchd install console`). `bin/launchd status` says whether they are
+   loaded, `bin/launchd uninstall` removes them. **Without the tick nothing
+   runs by itself**: no conversation turn, no landing, no drive; the console
+   shows « Tick arrêté » and a red banner on every view once it has not run for
+   10 min. Services are then started and checked with `bin/lib/svc
+   start|restart|is-active <unit>` (systemctl on Linux, launchctl on macOS); a
+   templated unit (`guildery-compact@…`, `guildery-stack@…`) has no plist.
 
 Then the console's login: `operating/runtime.md` § Console.
 

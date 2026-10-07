@@ -51,7 +51,8 @@ class InstanceNew(unittest.TestCase):
         self.env.update(PATH=f"{stubs}:{os.environ['PATH']}", TMPDIR=str(self.tmp), CLAUDE_CREDENTIALS=str(creds),
                         GUILDERY_CACHE=str(self.tmp / "absent/cache"), SECRETS_FILE=str(self.tmp / "absent.env"),
                         GIT_AUTHOR_NAME="test", GIT_AUTHOR_EMAIL="test@example.invalid",
-                        GIT_COMMITTER_NAME="test", GIT_COMMITTER_EMAIL="test@example.invalid")
+                        GIT_COMMITTER_NAME="test", GIT_COMMITTER_EMAIL="test@example.invalid",
+                        GUILDERY_LAUNCHD_OFF="1")   # bin/launchd never loads an agent from a test
 
     def run_script(self, *args) -> subprocess.CompletedProcess:
         return subprocess.run([str(SCRIPT), *args], capture_output=True, text=True, env=self.env, timeout=600)

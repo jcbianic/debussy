@@ -25,9 +25,11 @@
 #        of another dropped or, if it maps an item, kept without its department)
 #     5. operating/pipeline.json with release_steps [] and operating/NO_BUILD
 #     6. one commit « instance <Name> » in the engine's clone; nothing pushed
+#     7. on macOS, the tick and the console installed as launchd agents
+#        (bin/launchd install, from <dir>): without the tick nothing runs by itself
 #   bin/instance-new --here --name <Name> [--repo owner/name] [--product-dir <path>]
 #                    [--depts governor,ops,product]
-#     Steps 2 to 6 on the home this script sits in, no clone (the console's
+#     Steps 2 to 7 on the home this script sits in, no clone (the console's
 #     Installation page runs it in a fresh clone, bin/console). With no
 #     `upstream` and an `origin` that is the source (HEAD on one of its
 #     branches), origin is renamed `upstream`, its push URL `no-push`. Refused
@@ -111,6 +113,7 @@ create() {
   git -C "$dir" remote set-url --push upstream no-push
   configure "$dir"
   echo "instance $name: $dir (commit $(git -C "$dir" rev-parse --short HEAD); upstream $url, push off; no origin)"
+  services "$dir"
   echo "next: bin/instance-new --check $dir"
 }
 
@@ -132,7 +135,16 @@ here() {
   fi
   configure "$dir"
   echo "instance $name: $dir (commit $("${g[@]}" rev-parse --short HEAD); $how)"
+  services "$dir"
   echo "next: bin/instance-new --check $dir"
+}
+
+# Step 7, macOS: the tick and the console as launchd agents (bin/launchd), from
+# the new home; without the tick nothing runs by itself. A failure is said, never
+# fatal: the instance is made, `bin/launchd install` from it does it again.
+services() {
+  [ -x "$1/bin/launchd" ] || return 0
+  env -u GUILDERY_HOME "$1/bin/launchd" install | sed 's/^/services: /' || echo "services: bin/launchd failed: run $1/bin/launchd install"
 }
 
 # Steps 2 to 6 in the home `$1`, with opts' values.
