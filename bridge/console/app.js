@@ -317,10 +317,16 @@ const ring = (label, pct, title, {mark, text, sub, cls} = {}) => `<span class="r
 // bin/tick); nothing starts either way and « Reprendre » lifts both. null when running.
 const halt = () => S.paused.on ? {label: "En pause", text: S.paused.text}
   : S.hardstop.on ? {label: "Arrêt de quota", text: S.hardstop.text} : null;
+// The heartbeat stopped (bin/console heartbeat()): no tick for stale_min, so nothing moves by itself.
+// Its age in minutes, null while it beats (or on a console too old to say).
+const beatStopped = () => { const b = S.heartbeat; if (!b) return null;
+  const m = b.last ? Math.floor((Date.now() - t(b.last)) / 60000) : Infinity; return m >= b.stale_min ? m : null; };
+const beatSince = m => m === Infinity ? "n'a jamais tourné" : `ne tourne plus depuis ${m >= 120 ? Math.floor(m / 60) + " h" : m + " min"}`;
 function renderBar() {
   const {w, f, allowed, wTitle, fTitle} = quota(), g = gov(), h = halt(), paused = !!h, hb = hostBad();
   const head = paused ? {cls: "bad", icon: ico("pause"), long: h.label, short: h.label}
     : !live ? {cls: "stale", icon: ico("offline"), long: "Hors ligne", short: "Hors ligne"}
+    : beatStopped() != null ? {cls: "bad", icon: ico("alarm"), long: "Tick arrêté", short: "Tick arrêté"}
     : {cls: g.cls, icon: `<span class="dot ${g.pulse ? "live" : ""} ${hb.length ? "warn" : ""}"></span>`, long: g.long, short: g.short};
   const hdr = document.querySelector("header"), c = counts(), at = navParent(tab), dec = navBadge(navParent("decisions").n, c);
   hdr.classList.toggle("paused", paused);
@@ -4252,6 +4258,8 @@ function render() {
   const views = {inbox: renderInbox, releases: renderReleases, factory: renderFactory, lab: renderLab, decisions: renderDecisions, self: renderSelf, departments: renderDepartments, "departments/work": renderDeptWork, interactions: renderDeptGraph, committees: renderCommittees, chat: renderChat, demos: renderDemos, settings: renderSettings};
   const h = halt();
   morph(document.getElementById("main"), (h ? `<div class="banner bad"><b>${h.label}.</b> ${esc(h.text)} <button class="small" onclick="togglePause()">Reprendre</button></div>` : "")
+    + (beatStopped() != null ? `<div class="banner bad"><b>Le tick ${beatSince(beatStopped())} :</b> la Guildery ne fait rien d'elle-même
+      (aucune réponse, aucun atterrissage, aucun lancement). Rien ne le planifie sur cette machine : <code>${esc(S.heartbeat.fix)}</code></div>` : "")
     + (S.build_off.on ? `<div class="banner warn"><b>Orchestre à l'arrêt :</b> aucun concert ne démarre, les sessions en cours finissent.
       <button class="small" onclick="go('dept/ops')">${ico("chat")} Parler à AIOps</button><button class="small" onclick="go('dept/air')">${ico("chat")} Parler à AIR</button>
       <button class="small" onclick="toggleBuild()">Relancer</button></div>` : "")
