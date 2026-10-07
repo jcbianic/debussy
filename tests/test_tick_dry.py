@@ -127,6 +127,25 @@ class TickDryRun(unittest.TestCase):
                 self.assertIn("act: bin/guildery spawn governor", text)
                 self.assertIn("5a' sync: non évalué : dépend de gh", text)
 
+    def turns_at_4b(self) -> list[str]:
+        """The governor's turns step 4b starts, with a second thread waiting
+        (newer than dept-governor's message)."""
+        box = self.home / "bridge/inbox/to-governor"
+        (box / "card.md").write_text("---\nthread: issue-2261\n---\nEt celle-ci ?\n")
+        os.utime(box / "turn.md", (time.time() - 60,) * 2)
+        lines = self.dry("--dry-run")
+        at = next(i for i, l in enumerate(lines) if l.startswith("4b "))
+        end = next(i for i in range(at + 1, len(lines)) if lines[i] and not lines[i].startswith(" "))
+        return [l for l in lines[at:end] if l.startswith("    act: bin/converse ")]
+
+    def test_governor_threads_get_a_turn_each_up_to_the_cap(self):
+        self.assertEqual(self.turns_at_4b(), ["    act: bin/converse governor dept-governor",
+                                              "    act: bin/converse governor issue-2261"])
+
+    def test_governor_turns_max_1_starts_the_oldest_thread_only(self):
+        (self.home / "instance.conf").write_text('GOVERNOR_TURNS_MAX="1"\n')
+        self.assertEqual(self.turns_at_4b(), ["    act: bin/converse governor dept-governor"])
+
     def idle_auto(self, pool: dict, queued: bool) -> str:
         """The drive line of a dry run where everything but the idle rule lets an
         auto mail go: a routine on, ~86 % of the week set to be lost, the

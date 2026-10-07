@@ -402,11 +402,21 @@ case $rc in
      quota_unknown=1 ;;
 esac
 
-# 4b. Conversation turns (bin/converse): per agent (governor included), one
-#     turn at a time, on the conversation with the oldest waiting message; the
+# 4b. Conversation turns (bin/converse): per department, one turn at a time, on
+#     the conversation with the oldest waiting message; the governor, up to
+#     GOVERNOR_TURNS_MAX turns at once on distinct threads, oldest waiting
+#     message first, none while its ops wake runs (proposal 2026-10-07-d5). The
 #     turn's end re-runs this (--followup) for the next. Steering committees:
 #     one at a time (bin/committee). The Director waits on these, so they run
 #     even ahead of pace.
+# converse_turn <thread>: one turn of the loop's agent ($id, box $d) on it; the
+# thread's waiting messages join the agent's seen list ($seen, read from $seen_r).
+converse_turn() {
+  local th=$1 sid
+  if sid=$(act "$here/converse" "$id" "$th" 2>>"$tick_log"); then log "converse $id $th → ${sid##*$'\n'}"; else log "converse $id $th failed rc=$?"; fi
+  { cat "$seen_r"; grep -lx "thread: $th" "$d"*.md || true; } | sort -u | while read -r f; do [ -e "$f" ] && echo "$f"; done > "$(act -o "$seen.tmp")" || true
+  act mv "$seen.tmp" "$seen"
+}
 dispatch() {
 running_roles=$("$G" ps | awk 'NR>1 {print $2}')
 for d in "$INBOX"/to-*/; do
@@ -425,17 +435,28 @@ for d in "$INBOX"/to-*/; do
     printf '%s\n' "$first" >> "$(act -o "$seen")"
     continue
   fi
-  role="dept-$id"; [ "$id" = governor ] && role=governor
-  grep -qx "$role" <<<"$running_roles" && continue
+  if [ "$id" = governor ]; then
+    # Its running sessions, one `=<thread>` line each (`=` alone: the ops wake).
+    busy=$(jq -r 'select(.status == "running" and .role == "governor") | "=" + (.thread // "")' "$SESSIONS"/*.json 2>/dev/null || true)
+    grep -qx '=' <<<"$busy" && continue
+    n=$(grep -c '^=' <<<"$busy" || true)
+    mapfile -t waiting < <(ls -tr "$d"*.md | grep -vxFf "$seen_r" || true)
+    for f in "${waiting[@]}"; do
+      [ "$n" -lt "$GOVERNOR_TURNS_MAX" ] || break
+      th=$(fm "$f" thread)
+      grep -qxF -- "=$th" <<<"$busy" && continue
+      busy+=$'\n'"=$th"; n=$(( n + 1 ))
+      converse_turn "$th"
+    done
+    continue
+  fi
+  grep -qx "dept-$id" <<<"$running_roles" && continue
   first=$(ls -tr "$d"*.md | grep -vxFf "$seen_r" | head -n 1 || true)
   [ -n "$first" ] || continue
-  th=$(fm "$first" thread)
-  if sid=$(act "$here/converse" "$id" "$th" 2>>"$tick_log"); then log "converse $id $th → ${sid##*$'\n'}"; else log "converse $id $th failed rc=$?"; fi
-  { cat "$seen_r"; grep -lx "thread: $th" "$d"*.md || true; } | sort -u | while read -r f; do [ -e "$f" ] && echo "$f"; done > "$(act -o "$seen.tmp")" || true
-  act mv "$seen.tmp" "$seen"
+  converse_turn "$(fm "$first" thread)"
 done
 }
-step "4b dispatch: per agent, one turn on its oldest waiting message"
+step "4b dispatch: per department, one turn on its oldest waiting message; governor, up to $GOVERNOR_TURNS_MAX on distinct threads"
 dispatch
 # Quota unknown with QUOTA_UNKNOWN_ALLOW set: the conversation turns only.
 [ -z "$quota_unknown" ] || { step "4c quota-unknown: stop after the turns"; exit 0; }
@@ -819,7 +840,8 @@ fi
 step "    drive: $drive_note"
 
 # 6. Gate: agent mail for the governor's ops run? (The Director's messages are
-#    conversation turns, step 4b; both are the `governor` role, one at a time.)
+#    conversation turns, step 4b; both are the `governor` role: the ops run
+#    waits for no governor session at all, and no turn starts while it runs.)
 #    A turn may have ended during steps 5: the Director goes first.
 step "6 dispatch: turns whose session ended meanwhile"
 dispatch

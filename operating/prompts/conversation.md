@@ -9,8 +9,9 @@ purpose, so don't bring in another thread's context unless he refers to it.
 
 Each turn:
 1. Handle every message under *New messages to handle*.
-2. Write **one** reply to `bridge/outbox/<YYYYmmddTHHMMSS>-<you>.md` (UTC time
-   from *Now*):
+2. Write **one** reply to `bridge/outbox/<YYYYmmddTHHMMSS>-<you>-<thread>.md`
+   (UTC time from *Now*; the thread id keeps two turns ending the same second
+   apart):
    ```
    ---
    from: <you: governor or your department id>
