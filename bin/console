@@ -5020,9 +5020,12 @@ class ConnLogin:
             time.sleep(0.3)
             self.write(b"\r")
         try:
-            return self.p.wait(timeout=CONN_CODE_WAIT_S)
+            rc = self.p.wait(timeout=CONN_CODE_WAIT_S)
         except subprocess.TimeoutExpired:
             return None
+        with self.cond:   # its last words ("Login failed"): the drain reads them after the exit
+            self.cond.wait_for(lambda: self.eof, 5)
+        return rc
 
     def end(self, result: str) -> bool:
         """Once: what is left of the CLI killed, one connection.login event; False when ended already."""

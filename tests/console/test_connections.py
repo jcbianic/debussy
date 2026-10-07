@@ -191,10 +191,9 @@ class Connections(unittest.TestCase):
             code, res = self.request("POST", "/api/connections/claude/login", {})
             self.assertEqual(code, 200, res)
             lg = CONSOLE.CONN["login"]
-            for _ in range(100):
-                if lg.ended:
-                    break
-                time.sleep(0.05)
+            # The timer's thread runs end() whole: `ended` flips before the kill and the event, so wait on the thread.
+            lg.timer.join(30)
+        self.assertFalse(lg.timer.is_alive())
         self.assertIsNotNone(lg.p.poll())
         self.assertIsNone(CONSOLE.CONN["login"])
         self.assertEqual([e["result"] for e in self.events()], ["timeout"])
