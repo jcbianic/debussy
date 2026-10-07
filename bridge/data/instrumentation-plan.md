@@ -1,3 +1,5 @@
+> **Remplacé le 2026-10-07 :** §1 et l'annexe (définition `activation-2nd-session`, requête v1) sont remplacés par `departments/data/kpi-framework-v2.md` (étoile polaire `weekly-active-writers`). Le reste du plan (approche SQL d'abord, KPI voisins) tient.
+
 # Data & Analytics — Plan d'instrumentation (ask 6bf0438acb)
 
 2026-10-02 · Data · recherche + proposition, aucun code produit, aucun commit.
@@ -9,7 +11,7 @@ Base : checkout `inklyne` (`main`, lecture seule) + `bridge/meetings/2026-10-02/
 - **Le vrai « avant/après » est le déploiement en prod**, pas la fusion : `infra/scripts/ship.sh` tague puis déploie, et le dernier tag est `v1.3.9` [INFÉRENCE : prod = v1.3.9]. La baseline reste faisable, et sans course, parce qu'elle se calcule sur des données déjà en base (§5).
 - **Exposition : 3 utilisateurs actifs.** Aucune mesure ne détectera un effet de 1.3.10 de façon significative avant des mois. La baseline sera descriptive (effectifs, pas de pourcentages seuls).
 
-## 1. Définition de `activation-2nd-session`
+## 1. Définition de `activation-2nd-session` (remplacée par `weekly-active-writers`, v2)
 
 Source : `inklyne/.debussy/strategy/vision.md` § North Star — « revenir faire un 2e exercice guidé ou une 2e session d'écriture **≤ 7 j après l'inscription**, un 3e ≤ 30 j ».
 
@@ -83,7 +85,7 @@ Ambiguïté à lever : « temps par écran » est lu ici comme le KPI Design du 
 4. Effet de 1.3.10 lisible au plus tôt D + 7 j (passage 2), D + 30 j (passage 3).
 5. Ce que la requête ne voit pas : l'usage de la carte « reprendre » (étape 3).
 
-Norme : toute revendication `north_star:` cite cette requête (v1) comme source, sinon « non mesurée » (comité, norme Data).
+Norme : toute revendication `north_star:` cite la requête v2 (`departments/data/kpi-framework-v2.md`) comme source, sinon « non mesurée » (comité, norme Data).
 
 ## 6. Décision réelle restante — proposition d'ask (à ne pas inscrire sans le Directeur)
 
@@ -132,7 +134,7 @@ ROLLBACK;
 
 ## Résumé
 
-1. **Définition** : étoile polaire = part des inscrits mûrs (hors admin/supprimés) avec ≥ 2 jours UTC d'écriture qualifiante dans les 7 j ; 3e passage ≤ 30 j en indicateur associé.
+1. **Définition** (v1, remplacée le 2026-10-07 par `departments/data/kpi-framework-v2.md`) : étoile polaire = part des inscrits mûrs (hors admin/supprimés) avec ≥ 2 jours UTC d'écriture qualifiante dans les 7 j ; 3e passage ≤ 30 j en indicateur associé. La v2 : écrivains actifs hebdo, ≥ 5 min d'écriture dans la semaine ISO (Paris) ; l'activation devient l'indicateur d'entrée.
 2. **Le produit stocke déjà l'essentiel** (`auth.user.created_at`, `sessions.session`) ; les trous sont la reprise (P-01), la date d'exercice, le canal d'acquisition, l'accès prod pour Data.
 3. **Approche** : SQL d'abord (S, exhaustif, rétroactif, sans tiers) ; table `product_event` maison (M) seulement si le SQL ne suffit pas ; PostHog écarté (tiers, consentement, sous-compte).
 4. **KPI voisins** : tokens/release, proxy minutes Directeur, sonde `/health`/MTTR, délais de revue et contrôle console sont bon marché (S) ; l'activation depuis l'acquisition et le temps par écran écrivain ne le sont pas.

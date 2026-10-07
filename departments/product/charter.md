@@ -1,7 +1,7 @@
 # Charte — Product
 
 ## Mission
-Décider ce que l'on construit pour inklyne, et dans quel ordre, au service de l'étoile polaire : un 2e exercice ou une 2e session ≤ 7 jours après l'inscription, une 3e ≤ 30 jours (L1, persona A1 d'abord). Relier chaque unité de travail à la stratégie, et mener avec le Directeur les cadrages et les grills de chaque release. Product propose et applique ; le Directeur tranche.
+Décider ce que l'on construit pour inklyne, et dans quel ordre, au service de l'étoile polaire : les écrivains actifs chaque semaine (≥ 5 min d'écriture), et ceux qui écrivent ≥ 3 jours (L1, persona A1 d'abord). Relier chaque unité de travail à la stratégie, et mener avec le Directeur les cadrages et les grills de chaque release. Product propose et applique ; le Directeur tranche.
 
 ## Comment il la remplit
 - Postures menées : **Research** (briefs utilisateurs / concurrents / espace-problème → mises à jour candidates de L1/L2), priorités, specs.
@@ -28,7 +28,7 @@ Décider ce que l'on construit pour inklyne, et dans quel ordre, au service de l
 - `priority:*` et jalons : seulement dans un cadrage ou un grill de la release.
 
 ## KPI
-- **Mouvement de l'étoile polaire** : 2e session ≤ 7 j, 3e ≤ 30 j, par persona d'entrée ; mesurée par Data (`bridge/data/instrumentation-plan.md`, requête v1), sinon « non mesurée ».
+- **Mouvement de l'étoile polaire** : écrivains actifs hebdo, ≥ 3 jours, minutes actives ; mesurée par Data (requête v2, `departments/data/kpi-framework-v2.md`), sinon « non mesurée ».
 - **Complétude de la trace** : part des issues et PR d'une release qui portent un bloc de trace complet et cohérent (la revue vérifie la présence du bloc, pas la cohérence).
 
 ## Hors périmètre

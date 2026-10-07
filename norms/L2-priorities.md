@@ -5,6 +5,8 @@ Upstream: L1 = `inklyne/.debussy/strategy/` (vision, problem-space, personas A1�
 Backlog: GitHub Issues on `jcbianic/inklyne`. Each priority below maps onto issues
 that carry its id in their `trace.priority`.
 
+2026-10-07 (Director) : north_star `activation-2nd-session` → `weekly-active-writers` ; définition `departments/data/kpi-framework-v2.md`
+
 ## Release v1.3.10 — set by the Director 2026-09-24
 
 ### P-2026-W39-01 — "Continue Writing" only ever resumes the writer's own work
@@ -15,7 +17,7 @@ the most recently touched one in their list.
 - Scope (Director, 2026-09-24): exclude projects the writer doesn't **own**. Owned
   reference texts are not excluded.
 - trace: mission `habit-formation` · persona `[A1, A2]` · north_star
-  `activation-2nd-session` (the resume card is the second-session entry point).
+  `weekly-active-writers` (the resume card brings a writer back to write this week).
   Strategy: confirmed 2026-09-24.
 
 ### P-2026-W39-02 — Stop Prima Lectio annotations from drowning the manuscript
@@ -32,7 +34,7 @@ annotates everything":
   hidden, not purged.
 - trace: mission `habit-formation` · persona `[A2, A4]` (A4 is AI-wary: an
   over-annotated manuscript is exactly what drives it away) · north_star
-  `activation-2nd-session`. Strategy: confirmed 2026-09-24.
+  `weekly-active-writers`. Strategy: confirmed 2026-09-24.
 
 ### P-2026-W39-03 — Move the public Writing Journey page forward
 Move forward on the **public page that shows the hours put into making a text**
@@ -42,7 +44,7 @@ Move forward on the **public page that shows the hours put into making a text**
 - Already decided for when it resumes: a new token after withdraw, a link-only page
   (`robots: false`), and "Check this text" as a follow-up.
 - trace: mission `habit-formation` · persona `[A4, A3]` · north_star
-  `activation-2nd-session`. Strategy: trust & authenticity, the proof-of-human
+  `weekly-active-writers`. Strategy: trust & authenticity, the proof-of-human
   counterpart to the coach's "never writes for you" guarantee. Confirmed 2026-09-24.
 
 ## Release v1.3.12 (asked for v1.3.11, built in milestone 1.3.12) — set by the Director 2026-09-28

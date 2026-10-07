@@ -42,9 +42,8 @@ actual stack (FastAPI · Nuxt · Render · Playwright · Reddit campaign · Noti
 - **Test / screenshots (QA, dashboard captures):** `playwright`⭐ (E2E +
   screenshots — inklyne already uses it), `chrome-devtools-mcp`, `browser-use`,
   `codspeed` (perf).
-- **Product analytics (Product — north-star habit metric):** `posthog`⭐
-  (retention/funnels for 2nd/3rd-session activation), `amplitude`,
-  `pendo-analytics`.
+- **Product analytics (Product — north star: weekly active writers):** first-party
+  SQL; `posthog` set aside (third party, consent, undercount).
 - **Marketing:** `postiz`⭐ (social scheduling incl. Reddit — the
   `inklyne-reddit-campaign` repo), `resend` (email), `notion` (already mounted
   as MCP here).

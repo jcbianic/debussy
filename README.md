@@ -47,8 +47,9 @@ duplicates it:
 **Product in one line:** _a writing workshop pairing an AI reading coach (Prima
 Lectio) with guided training (the Atelier) and a beta-reader community, for
 serious amateur writers, EN+FR from day one._
-**North star:** share of new writers who form a repeatable habit (2nd session
-≤7d, 3rd ≤30d). Personas A1 (no project — top priority) → A2 (drafter) → A3
+**North star:** weekly active writers (≥ 5 min of writing in the ISO week, Paris
+time); secondary: writers on ≥ 3 days, total active minutes; entry: 2nd writing
+day ≤ 7 d after signup. Personas A1 (no project — top priority) → A2 (drafter) → A3
 (social) + A4 (AI-wary, cross-cutting). Framing rule: serious tool, never
 "beginner".
 
@@ -75,7 +76,7 @@ trace:
   strategy: A1-atelier-habit
   priority: P-2026-W39-01     # corp priority id it advances
   persona: [A1, A4]
-  north_star: activation-2nd-session
+  north_star: weekly-active-writers
 ```
 A unit with an incomplete trace **cannot enter a release**. The gate against
 autonomous drift.

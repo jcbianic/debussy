@@ -23,7 +23,7 @@ Core 8 (Director's list) + 2 proposed additions (⊕) + 1 deferred (◇).
 | **Marketing** | Market | positioning fidelity + framing rule | `@marketing` |
 | **AIOps** (Chief-of-Staff; was Ops) | runs the governor, Alignment ritual, the self-improvement board | budget/pacing, cadence, review dashboard (the console and its UX), metrics, self-improvement | `@ops` |
 | **AIR** (AI-HR) | staffs every swarm | agent roster, model routing, spawn/retire, swarm caps | `@air` |
-| ⊕ **Data & Analytics** | Monitor (metrics), Research (experiments) | north-star instrumentation, funnels/retention (PostHog), metric integrity | `@data` |
+| ⊕ **Data & Analytics** | Monitor (metrics), Research (experiments) | north-star instrumentation, funnels/retention, metric integrity | `@data` |
 | ⊕ **Security & Privacy** | Audit (security) | secrets, protected paths, GDPR export/deletion, the org privacy rule (never store personal health/finance/family data) | `@security` |
 | ◇ **Support & Community** *(deferred)* | Research (feedback) | beta-reader / Writing-Circle signals, support triage | `@support` |
 
@@ -60,8 +60,8 @@ a per-dept thread to that head, which answers in-channel and logs to `bridge/`.
 Director: "@tech why is PR #123 ~600 LOC? can we split it?"
   responder → spawns Tech head (charter + PR diff + L5 bars) → replies in-thread,
   logs bridge/inbox + bridge/outbox
-Director: "@data what's our 7-day 2nd-session activation this week?"
-  responder → Data head reads omp/PostHog → answers
+Director: "@data how many weekly active writers last week?"
+  responder → Data head runs the north-star SQL → answers
 ```
 Heads are addressable for status, rationale, and push-back — not just the
 governor. They are also the participants in the Alignment ritual below.
