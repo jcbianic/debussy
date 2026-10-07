@@ -4269,18 +4269,19 @@ def watched_signature(include_events: bool) -> str:
 
 # The version of the page the server hands out (proposal 2026-10-04-d40): a short sha1 of what
 # it serves for the console (CONSOLE_FILES, globs under CONSOLE_DIR: the page, every script, sw.js
-# included (the service worker a reload updates), the style and the fonts). The page keeps
-# the rev of its first state and offers a reload when a later state carries another. Hashed on
+# included (the service worker a reload updates), the style and the fonts; and the instance's skins).
+# The page keeps the rev of its first state and offers a reload when a later state carries another. Hashed on
 # content, recomputed only when a file or a mtime changes: a file rewritten identical changes nothing.
 CONSOLE_DIR = HOME / "bridge/console"
 CONSOLE_FILES = ("index.html", "*.js", "*.css", "fonts/*.woff2")
+SKIN_DIRS = (CONSOLE_DIR, INSTANCE_DIR / "operating/skins")   # the engine's skins, then the instance's (below)
 _CONSOLE_REV: dict = {"key": None, "rev": ""}
 
 
 def console_rev() -> str:
-    files = sorted(p for g in CONSOLE_FILES for p in CONSOLE_DIR.glob(g))
+    files = sorted(p for g in CONSOLE_FILES for p in CONSOLE_DIR.glob(g)) + sorted(SKIN_DIRS[1].glob("skin-*.css"))
     try:
-        key = tuple((p.name, p.stat().st_mtime_ns) for p in files)
+        key = tuple((str(p), p.stat().st_mtime_ns) for p in files)
         if key != _CONSOLE_REV["key"]:
             h = hashlib.sha1()
             for p in files:
@@ -4291,21 +4292,32 @@ def console_rev() -> str:
     return _CONSOLE_REV["rev"]
 
 
-# Skins (proposal 2026-10-06-d15): one file bridge/console/skin-<id>.css each, whose first line is
-# « /* Skin: <Name> — <description> */ ». The page links the instance's before console.css:
+# Skins (proposal 2026-10-06-d15): one file skin-<id>.css each, whose first line is
+# « /* Skin: <Name> — <description> */ »: the engine's in bridge/console/, the instance's in
+# $INSTANCE_DIR/operating/skins/ (proposal 2026-10-07-d8), which replaces an engine skin of the same id.
+# The page links the instance's before console.css:
 # operating/skin.json, else CONSOLE_SKIN (guildery.conf § Instance), else atelier; an unknown id is atelier.
 SKIN_DEFAULT = "atelier"
 SKIN_HEAD = re.compile(r"/\*\s*Skin:\s*(.+?)\s+—\s+(.+?)\s*\*/")
+SKIN_ID = re.compile(r"[a-z0-9][a-z0-9-]*")   # the GET route serves no other name
+
+
+def skin_files() -> dict[str, Path]:
+    """{id: file}: every skin file, the instance's over the engine's of the same id."""
+    return {p.stem.removeprefix("skin-"): p for d in SKIN_DIRS for p in sorted(d.glob("skin-*.css"))
+            if SKIN_ID.fullmatch(p.stem.removeprefix("skin-")) and p.is_file()}
+
+
+def skin_file(sid: str) -> Path | None:
+    """The file GET /skin-<id>.css serves: the instance's, else the engine's; None for no skin."""
+    return skin_files().get(sid) if SKIN_ID.fullmatch(sid) else None
 
 
 def skins() -> list[dict]:
-    """[{id, name, description, bg, accent}]: every skin file, its light background and accent for
+    """[{id, name, description, bg, accent}]: every skin, by id, its light background and accent for
     Réglages › Apparence's swatches."""
     out = []
-    for p in sorted(CONSOLE_DIR.glob("skin-*.css")):
-        sid = p.stem.removeprefix("skin-")
-        if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", sid):   # the GET route serves no other name
-            continue
+    for sid, p in sorted(skin_files().items()):
         try:
             text = p.read_text()
         except OSError:
@@ -6150,6 +6162,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.send(200, json.dumps({"key": push_cmd("key")}).encode())
             except ValueError as e:
                 self.send(500, json.dumps({"error": str(e)}, ensure_ascii=False).encode())
+        elif url.path.startswith("/skin-") and url.path.endswith(".css") \
+                and (f := skin_file(url.path[len("/skin-"):-len(".css")])):   # the instance's skin, else the engine's
+            self.send(200, read(f).encode(), "text/css; charset=utf-8")
         elif re.fullmatch(r"/[a-z][a-z0-9-]*\.(?:js|css)|/fonts/[a-z0-9-]+\.woff2", url.path) \
                 and (CONSOLE_DIR / url.path[1:]).is_file():   # the page's scripts (app.js, the Orchestre, Auto-amélioration and Répétitions tabs…), style and fonts
             f = CONSOLE_DIR / url.path[1:]

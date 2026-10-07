@@ -185,7 +185,7 @@ keeps the Guildery's value in `guildery.conf`.
 | `PRODUCT_NAME`, `PRODUCT_PITCH` | how the console's prompts name the product: « le Director de <name> (<pitch>) » |
 | `RELEASE_NOTES_URL` | the page whose `data-version` crosses a release's `live` gate |
 | `INSTANCE_NAME`, `INSTANCE_TAGLINE` | the console's brand and tab title; the tagline defaults to « powered by Debussy », empty: none |
-| `CONSOLE_SKIN` | the console's skin by default (`atelier`, `signal`); Réglages › Apparence sets the instance's own (`operating/skin.json`, git-ignored), which wins. A skin more = one file `bridge/console/skin-<id>.css`, first line `/* Skin: <Name> — <one line> */` |
+| `CONSOLE_SKIN` | the console's skin by default (`atelier`, `signal`, or one of the instance's); Réglages › Apparence sets the instance's own (`operating/skin.json`, git-ignored), which wins. A skin more = one file `skin-<id>.css`, first line `/* Skin: <Name> — <one line> */`: the engine's in `bridge/console/`, the instance's in `$INSTANCE_DIR/operating/skins/` (§ 3), same format, which replaces an engine skin of the same id |
 | `CONSOLE_IMAGERY` | the folder (relative to the home, default `operating/imagery`, git-ignored: a fork that versions it does `git add -f`) of the instance's logo and emblems, `logo.png` and `departments/<id>.png` (each department of `roster.json`, plus `director`); Réglages › Apparence writes them. Square PNG advised: logo 512, emblems 256 RGBA. A missing image is the engine's, `bridge/console/<slot>.png` |
 | `MODULES_OFF` | space-separated modules the tick skips: `verify`, `release-watch`, `stacks`, `discord` (§ 6) |
 
@@ -206,6 +206,16 @@ aucune routine active »). Réglages › Routines writes it without a commit: th
 instance commits in `instance/` by hand. Their runs stay with the data
 (`memory/log/routines.jsonl`). The clone still holds the engine's
 `operating/routines.json`, unread while `instance/` exists.
+
+**The console's skins** (improve-2026-10-07-d8): an instance's own skin is
+`$INSTANCE_DIR/operating/skins/skin-<id>.css`, in the format of the engine's
+(`bridge/console/skin-<id>.css`: first line `/* Skin: <Name> — <one line> */`,
+the tokens of `skin-atelier.css`). `bin/console` lists both in Réglages ›
+Apparence and serves the instance's first, so one of the same id replaces the
+engine's; an id outside `[a-z0-9][a-z0-9-]*` is neither listed nor served. A
+skin that names the product goes there, never in `bridge/console/` (rule 1,
+§ 1's neutrality debt). The Guildery, without `instance/`, keeps its own in
+`operating/skins/`, which `operating/layers.json` classes `instance`.
 
 **Still in the engine's tree** until the next slices: the files
 `operating/layers.json` classes `instance` (§ 1), which is authoritative; as
