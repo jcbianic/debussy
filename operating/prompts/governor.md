@@ -100,7 +100,8 @@ issues in or out of a milestone being scoped.
   --state open --json number,title,labels`) that no shape gives a verdict
   (no line `GRID #<N>:` in `bridge/meetings/*/shape-*.md`; a plain `GRID:
   PASS` under a title doesn't count). Group them by `domain:*` label, at most
-  4 issues per shaper, and start one shaper per group, before the grill:
+  3 issues per shaper (AIR, 2026-10-07: 2 shapers of 4 hit the $5 cap), and
+  start one shaper per group, before the grill:
   `bin/guildery spawn shaper-<x.y.z>-<n> --dept product --release <x.y.z>
   --item issue-<N> … --cwd <checkout> -- "$(cat operating/prompts/shaper.md;
   printf '\nThis run: release <x.y.z>, shape-<x.y.z>-<n>, issues #<N> #<M> …\nGUILDERY_HOME=%s\n'
@@ -588,6 +589,14 @@ cap (a frugal week wins). The Director's message announcing it arrives with
 `budget: week=<mode> five_hour=<mode>`. On a `burn`, drive at once (see
 *Drive*): fill the worker cap with the most valuable work, and say what you
 started. `bin/usage` shows the instructions in force.
+
+**A session stopped by its budget cap** (AIR C, validated by the Director
+2026-10-04): its record says `budget_exceeded` and its result « Stopped:
+budget cap reached ». Before relaunching it, or whatever it left undone, send
+AIR one line: `bin/guildery send air --thread dept-air-20261004-192134 "<role>,
+<session id>, <cost> of <cap> $, <turns> turns, <what it left undone>"`. AIR
+answers in that thread: relaunch as is, change the model, or cut the work
+differently; relaunch the way it says.
 
 ## Improvements (the Auto-amélioration board)
 The console's *Auto-amélioration* board holds small changes to the Guildery
