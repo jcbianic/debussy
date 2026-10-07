@@ -50,7 +50,7 @@ message's `chat_id`). Text you write in this terminal never reaches Discord.
      <message text, verbatim>
      ```
    - Wake the heartbeat now instead of waiting up to 15 min:
-     `systemctl --user start --no-block guildery-tick.service`
+     `bin/lib/svc start guildery-tick.service`
    - Do **not** reply. The 👀 reaction already tells the Director it arrived;
      the governor's answer comes from this same bot, threaded under the message,
      usually within a minute or two.

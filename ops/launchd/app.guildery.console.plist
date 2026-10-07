@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Install, from the home: mkdir -p runtime/logs ~/Library/LaunchAgents && sed -e "s|__GUILDERY_HOME__|$PWD|g" -e "s|__PATH__|/opt/homebrew/opt/coreutils/libexec/gnubin:/opt/homebrew/opt/gnu-sed/libexec/gnubin:/opt/homebrew/opt/grep/libexec/gnubin:/opt/homebrew/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin|g" ops/launchd/app.guildery.console.plist > ~/Library/LaunchAgents/app.guildery.console.plist && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/app.guildery.console.plist -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The Guildery: Director console, always on (ops/systemd/guildery-console.service, Restart=always, RestartSec=10). -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>app.guildery.console</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>__GUILDERY_HOME__/bin/console</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>__GUILDERY_HOME__</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>__PATH__</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>10</integer>
+  <key>StandardOutPath</key>
+  <string>__GUILDERY_HOME__/runtime/logs/launchd.console.log</string>
+  <key>StandardErrorPath</key>
+  <string>__GUILDERY_HOME__/runtime/logs/launchd.console.log</string>
+</dict>
+</plist>

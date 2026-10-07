@@ -23,7 +23,7 @@ allowed=(
   "Bash(rm -f operating/REMOTE_ON)"
   "Bash(bin/guildery ps:*)"
   "Bash(tail -n 5 runtime/logs/tick.log)"
-  "Bash(systemctl --user start --no-block guildery-tick.service)"
+  "Bash(bin/lib/svc start guildery-tick.service)"
 )
 
 # Wait for discord.com to resolve. User units cannot order after
