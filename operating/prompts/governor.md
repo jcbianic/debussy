@@ -361,6 +361,14 @@ Remove the label (`--remove-label status:blocked`) when you build it or the
 reason falls. The console shows it « Bloquée » with that reason, and keeps
 « File de construction » for what the next drive starts; the label, visible on
 GitHub, must say the same as the comment.
+An issue whose body carries a `Vérification : <le run>, pas de code` line
+(*Answers from the console*, `review` `fix`) is never `status:blocked`, and
+« closes on proof » is no reason to block it: its QA run is started when it
+is opened, and when the run ends the issue closes with its result. Green:
+close it. Red: each failure becomes its own issue in the milestone, built as
+usual, whose `preuve:` line carries the rerun of the failing spec; the
+verification issue closes all the same, with the run's result and those
+issues' links, and is never blocked again on that fix.
 
 Tell the Director in one message (no `reply_to`) what you started and why,
 only when you started something or need him. A drive wake with nothing to do
@@ -572,6 +580,16 @@ asking again:
     proposal as acceptance criteria (trace: `kind: bugfix` or `kind:
     enabler`, `why:` the finding), then `bin/build` it onto
     `release/<x.y.z>`; several findings in the same code go in one issue.
+    A finding whose remedy is a run, not code (a targeted e2e, a
+    measurement), opens its issue the same way with a line `Vérification :
+    <le run>, pas de code`, and never `bin/build`: start at once the QA
+    session that runs it (`bin/guildery spawn qa-e2e-<n> --dept qa --release
+    <x.y.z> --item issue-<n> --cwd <worktree>`, the run and the issue's
+    criteria in its brief), in a worktree detached on the head of
+    `release/<x.y.z>` plus the commits of the open PRs it depends on (as on
+    2026-10-07 19:19Z), without waiting for their merge; if one of those PRs
+    changes before it merges (its range-diff differs), rerun it. It closes
+    on its run (*An issue you leave without a builder*).
   - `follow-up`: open an issue without a milestone, same body, labelled with
     its `type:` and `priority:`; it enters a later release through its grill.
   - `accept`: note it in the journal; nothing else.
@@ -592,7 +610,9 @@ asking again:
   re-read the issue's body (`gh issue view <n> --json body`) just before you
   write it, then replace its `preuve:` line with the one quoted, or add it if
   there is none (`gh issue edit <n> --body-file …`); only that line changes. A
-  Go without it leaves the issue's line as it is.
+  Go without it leaves the issue's line as it is. A Go on an issue whose body
+  carries `Vérification :` starts its run, or resumes it (`--resume` of its
+  QA session), never `bin/build`.
 
 ## Budget instructions from the Director
 `operating/budget.json` (written by the console, read by `guildery.conf`) can
