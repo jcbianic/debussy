@@ -4339,7 +4339,7 @@ def skins() -> list[dict]:
         except OSError:
             continue
         head = SKIN_HEAD.match(text.partition("\n")[0].strip())
-        color = lambda k: (re.search(rf"--{k}:(#[0-9a-fA-F]{{3,8}})\b", text) or [None, ""])[1]   # noqa: E731
+        color = lambda k: (re.search(rf"--{k}:(#[0-9a-fA-F]{{3,8}}\b|oklch\([^)]*\))", text) or [None, ""])[1]   # noqa: E731
         out.append({"id": sid, "name": head[1] if head else sid.capitalize(), "description": head[2] if head else "",
                     "bg": color("bg"), "accent": color("accent")})
     return out

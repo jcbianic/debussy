@@ -1,61 +1,136 @@
-/* Skin: Inklyne — parchemin et encre Nord le jour, charbon chaud la nuit ; le bleu de marque d'Inklyne */
-/* The instance's skin (proposal 2026-10-07-d8): skin-atelier.css with Inklyne's colours and nothing
-   else, so the forms stay Atelier's (radii 10·14·20, pills, glass over the halo, blurs, the shadows'
-   geometry, Fraunces / Inter / JetBrains Mono). The colours come from the product's single source,
-   inklyne frontend/app/assets/css/palette.css (Nord) and surfaces.css (its AA shades per mode):
-   by day the parchment (cream #F5F0E8, ivory cards), its warm rules, Nord night ink and the brand
-   blue frost3-600 #496C97 as accent; by night its warm charcoal (paper oklch(0.38 0.008 55), cards
-   0.42, rules 0.46 / 0.50), snow ink and frost3 light. Every text colour is AA (≥ 4.5:1) on its fill
-   and on every surface, the glass composited over the halo and --glass-top over any solid fill
-   included (Atelier's rule): by day the surfaces under text stay at L ≥ 0.94 for the brand blue; by
-   night the states, from shade 300, are lifted just enough to clear it over the lighter charcoal.
-   Couleurs d'état (2026-10-06-d22, 2026-10-06-u1): --bad failure only (red-700 / red), --ok success
-   only, a frank green (Nord green's hue, saturation ≥ 60 %), --warn waiting (orange-700 / orange),
-   --run in progress only: Inklyne's brand blue is the accent, so --run is the Nord teal (frost0 /
-   frost1), told apart from the accent by its hue. --violet is mauve-700 / mauve. */
+/* Skin: Inklyne — parchemin et encre Nord le jour, charbon chaud la nuit ; les jetons de couleur de l'appli */
+/* The instance's skin (proposals 2026-10-07-d8, 2026-10-07-u1): skin-atelier.css's forms with
+   Inklyne's colours, so the forms stay Atelier's (radii 10·14·20, pills, glass over the halo and its
+   percentages, blurs, the shadows' geometry, Fraunces / Inter / JetBrains Mono). Every colour is one
+   of the app's tokens, written as the app writes it: the oklch() literal of inklyne
+   frontend/app/assets/css/palette.css / surfaces.css (light :root, dark .dark), the soft fills as
+   its bg-*-subtle utilities (semantic-colors.css: color-mix(in oklab, <role> var(--tint-subtle),
+   transparent), --tint-subtle 15 % by day, 20 % by night); the source token in a comment, no
+   conversion, no retouching. White (#fff), the media veils and the knob are not theme colours.
+   Atelier's shade rules (u1's frank green, its contrast floors on the glass) do not hold here: the
+   app's own AA shades per mode (surfaces.css, #853) do. Couleurs d'état (2026-10-06-d22) hold,
+   with the app's tokens: --bad failure only (--color-error), --ok success only (the app's success
+   text, green-800 by day / green-400 by night), --warn waiting (--color-warning), --run in
+   progress only (--color-reader, frost1: the app's own colour told apart from the brand blue). */
 :root{
   color-scheme:light;
-  --bg:#f5f0e8;--panel:#fefcf9;--panel2:#f4eee3;--sunken:#f2ebe0;--chip:#f2eade;
-  --ink:#2e3440;--ink2:#3b4252;--muted:#4c566a;--line:#dcd7cf;--line2:#c9c3ba;
-  --accent:#496c97;--accent-ink:#345378;--accent-soft:#e6f0fc;--on-accent:#fff;--you:#edf4fd;
-  --ok:#346e05;--ok-soft:#e1f6d8;--warn:#985641;--warn-soft:#ffe9e3;--bad:#8a3842;--bad-soft:#fde9ea;--on-bad:#fff;--run:#076b6f;--run-soft:#def3f4;
-  --violet:#6f5e92;--violet-soft:#f0ecfb;--gray:#a59d91;
+  --bg:oklch(0.960 0.015 80);   /* --ui-bg */
+  --panel:oklch(0.990 0.010 80);   /* --ui-bg-elevated */
+  --panel2:oklch(0.975 0.012 80);   /* --ui-bg-accented */
+  --sunken:oklch(0.955 0.016 80);   /* --ui-bg-muted */
+  --chip:oklch(0.9330 0.0105 261.80);   /* --ui-border = nord-snow1 */
+  --ink:oklch(0.3244 0.0230 264.19);   /* --ui-text-highlighted = nord-night0 */
+  --ink2:oklch(0.3792 0.0290 266.47);   /* --ui-text = nord-night1 */
+  --muted:oklch(0.4523 0.0353 264.13);   /* --ui-text-muted = nord-night3 */
+  --gray:oklch(0.53 0.025 264);   /* --ui-text-dimmed */
+  --line:oklch(0.9330 0.0105 261.80);   /* --ui-border = nord-snow1 */
+  --line2:oklch(0.8993 0.0165 262.76);   /* --ui-border-muted = nord-snow0 */
+  --accent:oklch(0.523 0.079 254);   /* --color-primary = nord-frost3-600 */
+  --accent-ink:oklch(0.435 0.072 254);   /* nord-frost3-700 = --sidebar-bg */
+  --accent-soft:color-mix(in oklab,var(--accent) 15%,transparent);   /* bg-primary-subtle */
+  --you:color-mix(in oklab,var(--accent) 15%,transparent);   /* bg-primary-subtle */
+  --on-accent:#fff;
+  --ok:oklch(0.495 0.066 131);   /* .text-success = nord-green-800 */
+  --ok-soft:color-mix(in oklab,oklch(0.7683 0.0749 131.10) 15%,transparent);   /* bg-success-subtle, --color-success = nord-green */
+  --warn:oklch(0.525 0.094 38);   /* --color-warning = nord-orange-700 */
+  --warn-soft:color-mix(in oklab,var(--warn) 15%,transparent);   /* bg-warning-subtle */
+  --bad:oklch(0.455 0.112 15);   /* --color-error = nord-red-700 */
+  --bad-soft:color-mix(in oklab,var(--bad) 15%,transparent);   /* bg-error-subtle */
+  --on-bad:#fff;
+  --run:oklch(0.610 0.063 217);   /* --color-reader = nord-frost1-700 */
+  --run-soft:color-mix(in oklab,var(--run) 15%,transparent);   /* bg-reader-subtle */
+  --violet:oklch(0.520 0.082 298);   /* --color-secondary = nord-mauve-700 */
+  --violet-soft:color-mix(in oklab,var(--violet) 15%,transparent);   /* bg-secondary-subtle */
   --glass:color-mix(in srgb,var(--panel) 62%,transparent);--glass2:color-mix(in srgb,var(--panel) 42%,transparent);--glass-line:rgba(255,255,255,.75);
   --glass-top:color-mix(in srgb,var(--panel) 90%,transparent);
-  --halo:radial-gradient(900px 520px at 8% 0,var(--accent-soft),transparent 70%),radial-gradient(760px 620px at 100% 360px,#f7f5fd,transparent 70%);
-  --shadow:0 1px 2px rgba(46,52,64,.06),0 6px 20px -4px rgba(46,52,64,.08);
-  --shadow-2:0 2px 6px rgba(46,52,64,.06),0 18px 44px -8px rgba(46,52,64,.18);
-  --shadow-3:0 2px 6px rgba(46,52,64,.06),0 24px 64px -12px rgba(46,52,64,.28);--ring:0 0 0 4px rgba(73,108,151,.22);
+  --halo:radial-gradient(900px 520px at 8% 0,var(--accent-soft),transparent 70%),radial-gradient(760px 620px at 100% 360px,var(--violet-soft),transparent 70%);
+  /* shadows and scrim: the tint of --shadow-warm-value, oklch(0.45 0.025 78) */
+  --shadow:0 1px 2px oklch(0.45 0.025 78 / .06),0 6px 20px -4px oklch(0.45 0.025 78 / .08);
+  --shadow-2:0 2px 6px oklch(0.45 0.025 78 / .06),0 18px 44px -8px oklch(0.45 0.025 78 / .18);
+  --shadow-3:0 2px 6px oklch(0.45 0.025 78 / .06),0 24px 64px -12px oklch(0.45 0.025 78 / .28);
+  --ring:0 0 0 4px color-mix(in oklab,var(--accent) 22%,transparent);   /* --color-primary */
   --r1:10px;--r2:14px;--r3:20px;--pill:999px;
   --blur:blur(20px) saturate(1.5);--blur-top:blur(28px) saturate(1.6);--blur-scrim:blur(3px);
-  --scrim:rgba(46,52,64,.28);--knob:#fff;--knob-shade:rgba(0,0,0,.3);
+  --scrim:oklch(0.45 0.025 78 / .28);--knob:#fff;--knob-shade:rgba(0,0,0,.3);
   --media-veil:rgba(0,0,0,.6);--media-ink:#fff;--media-edge:rgba(0,0,0,.4);
   --serif:"Fraunces","Iowan Old Style","Palatino Linotype",Palatino,"URW Palladio L",P052,Georgia,serif;
   --font:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue","Noto Sans",Arial,sans-serif;
   --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
-  --bg:#46413e;--panel:#524c48;--panel2:#554e4a;--sunken:#353230;--chip:#58514c;
-  --ink:#eceff4;--ink2:#e5e9f0;--muted:#d8dee9;--line:#5c5754;--line2:#68625e;
-  --accent:#bfd8f8;--accent-ink:#cfe0f5;--accent-soft:#2d3947;--on-accent:#2e3440;--you:#414851;
-  --ok:#aae58e;--ok-soft:#313c2c;--warn:#fecab9;--warn-soft:#44342f;--bad:#fec8cb;--bad-soft:#463233;--on-bad:#2e3440;--run:#9ce2e6;--run-soft:#283c3d;
-  --violet:#dbd0f7;--violet-soft:#3a3546;--gray:#807974;
-  --glass:color-mix(in srgb,var(--panel2) 72%,transparent);--glass2:color-mix(in srgb,var(--panel2) 50%,transparent);--glass-line:rgba(216,222,233,.13);
+  --bg:oklch(0.38 0.008 55);   /* --ui-bg */
+  --panel:oklch(0.42 0.010 55);   /* --ui-bg-elevated */
+  --panel2:oklch(0.46 0.012 55);   /* --ui-bg-accented */
+  --sunken:oklch(0.32 0.006 55);   /* --ui-bg-muted */
+  --chip:oklch(0.4157 0.0324 264.13);   /* --ui-border = nord-night2 */
+  --ink:oklch(0.9513 0.0075 260.76);   /* --ui-text-highlighted = nord-snow2 */
+  --ink2:oklch(0.8993 0.0165 262.76);   /* --ui-text = nord-snow0 */
+  --muted:oklch(0.8993 0.0165 262.76);   /* --ui-text-muted = nord-snow0 */
+  --gray:oklch(0.80 0.012 55);   /* --ui-text-dimmed */
+  --line:oklch(0.4157 0.0324 264.13);   /* --ui-border = nord-night2 */
+  --line2:oklch(0.4523 0.0353 264.13);   /* --ui-border-accented = nord-night3 */
+  --accent:oklch(0.835 0.052 254);   /* --color-primary = nord-frost3-300 */
+  --accent-ink:oklch(0.835 0.052 254);   /* --color-primary = nord-frost3-300 */
+  --accent-soft:color-mix(in oklab,var(--accent) 20%,transparent);   /* bg-primary-subtle */
+  --you:color-mix(in oklab,var(--accent) 20%,transparent);   /* bg-primary-subtle */
+  --on-accent:oklch(0.3244 0.0230 264.19);   /* --ui-text-inverted = nord-night0 */
+  --ok:oklch(0.815 0.066 131);   /* --color-success = nord-green-400 */
+  --ok-soft:color-mix(in oklab,var(--ok) 20%,transparent);   /* bg-success-subtle */
+  --warn:oklch(0.858 0.068 38);   /* --color-warning = nord-orange-300 */
+  --warn-soft:color-mix(in oklab,var(--warn) 20%,transparent);   /* bg-warning-subtle */
+  --bad:oklch(0.855 0.080 15);   /* --color-error = nord-red-300 */
+  --bad-soft:color-mix(in oklab,var(--bad) 20%,transparent);   /* bg-error-subtle */
+  --on-bad:oklch(0.3244 0.0230 264.19);   /* nord-night0 */
+  --run:oklch(0.855 0.048 217);   /* --color-reader = nord-frost1-300 */
+  --run-soft:color-mix(in oklab,var(--run) 20%,transparent);   /* bg-reader-subtle */
+  --violet:oklch(0.850 0.055 298);   /* --color-secondary = nord-mauve-300 */
+  --violet-soft:color-mix(in oklab,var(--violet) 20%,transparent);   /* bg-secondary-subtle */
+  --glass:color-mix(in srgb,var(--panel2) 72%,transparent);--glass2:color-mix(in srgb,var(--panel2) 50%,transparent);
+  --glass-line:oklch(0.8993 0.0165 262.76 / .13);   /* nord-snow0 */
   --glass-top:color-mix(in srgb,var(--panel2) 90%,transparent);
   --halo:radial-gradient(900px 520px at 8% 0,var(--accent-soft),transparent 70%),radial-gradient(760px 620px at 100% 360px,var(--violet-soft),transparent 70%);
-  --shadow:0 1px 0 rgba(216,222,233,.05) inset,0 8px 24px -6px rgba(16,18,24,.5);
-  --shadow-2:0 0 0 1px rgba(216,222,233,.08),0 24px 56px -10px rgba(16,18,24,.7),0 0 60px -20px rgba(94,129,172,.22);
-  --shadow-3:0 0 0 1px rgba(216,222,233,.08),0 24px 64px -12px rgba(16,18,24,.75);--ring:0 0 0 4px rgba(191,216,248,.30)}}
+  /* shadows and scrim: the tint of --shadow-warm-value, oklch(0.15 0.01 264); the edges nord-snow0, the glow nord-frost3 */
+  --shadow:0 1px 0 oklch(0.8993 0.0165 262.76 / .05) inset,0 8px 24px -6px oklch(0.15 0.01 264 / .5);
+  --shadow-2:0 0 0 1px oklch(0.8993 0.0165 262.76 / .08),0 24px 56px -10px oklch(0.15 0.01 264 / .7),0 0 60px -20px oklch(0.5944 0.0772 254.03 / .22);
+  --shadow-3:0 0 0 1px oklch(0.8993 0.0165 262.76 / .08),0 24px 64px -12px oklch(0.15 0.01 264 / .75);
+  --ring:0 0 0 4px color-mix(in oklab,var(--accent) 30%,transparent);   /* --color-primary */
+  --scrim:oklch(0.15 0.01 264 / .28)}}
 /* The demo gallery is always dark: media read best on it. */
 :root[data-theme="dark"],.gal{color-scheme:dark;
-  --bg:#46413e;--panel:#524c48;--panel2:#554e4a;--sunken:#353230;--chip:#58514c;
-  --ink:#eceff4;--ink2:#e5e9f0;--muted:#d8dee9;--line:#5c5754;--line2:#68625e;
-  --accent:#bfd8f8;--accent-ink:#cfe0f5;--accent-soft:#2d3947;--on-accent:#2e3440;--you:#414851;
-  --ok:#aae58e;--ok-soft:#313c2c;--warn:#fecab9;--warn-soft:#44342f;--bad:#fec8cb;--bad-soft:#463233;--on-bad:#2e3440;--run:#9ce2e6;--run-soft:#283c3d;
-  --violet:#dbd0f7;--violet-soft:#3a3546;--gray:#807974;
-  --glass:color-mix(in srgb,var(--panel2) 72%,transparent);--glass2:color-mix(in srgb,var(--panel2) 50%,transparent);--glass-line:rgba(216,222,233,.13);
+  --bg:oklch(0.38 0.008 55);   /* --ui-bg */
+  --panel:oklch(0.42 0.010 55);   /* --ui-bg-elevated */
+  --panel2:oklch(0.46 0.012 55);   /* --ui-bg-accented */
+  --sunken:oklch(0.32 0.006 55);   /* --ui-bg-muted */
+  --chip:oklch(0.4157 0.0324 264.13);   /* --ui-border = nord-night2 */
+  --ink:oklch(0.9513 0.0075 260.76);   /* --ui-text-highlighted = nord-snow2 */
+  --ink2:oklch(0.8993 0.0165 262.76);   /* --ui-text = nord-snow0 */
+  --muted:oklch(0.8993 0.0165 262.76);   /* --ui-text-muted = nord-snow0 */
+  --gray:oklch(0.80 0.012 55);   /* --ui-text-dimmed */
+  --line:oklch(0.4157 0.0324 264.13);   /* --ui-border = nord-night2 */
+  --line2:oklch(0.4523 0.0353 264.13);   /* --ui-border-accented = nord-night3 */
+  --accent:oklch(0.835 0.052 254);   /* --color-primary = nord-frost3-300 */
+  --accent-ink:oklch(0.835 0.052 254);   /* --color-primary = nord-frost3-300 */
+  --accent-soft:color-mix(in oklab,var(--accent) 20%,transparent);   /* bg-primary-subtle */
+  --you:color-mix(in oklab,var(--accent) 20%,transparent);   /* bg-primary-subtle */
+  --on-accent:oklch(0.3244 0.0230 264.19);   /* --ui-text-inverted = nord-night0 */
+  --ok:oklch(0.815 0.066 131);   /* --color-success = nord-green-400 */
+  --ok-soft:color-mix(in oklab,var(--ok) 20%,transparent);   /* bg-success-subtle */
+  --warn:oklch(0.858 0.068 38);   /* --color-warning = nord-orange-300 */
+  --warn-soft:color-mix(in oklab,var(--warn) 20%,transparent);   /* bg-warning-subtle */
+  --bad:oklch(0.855 0.080 15);   /* --color-error = nord-red-300 */
+  --bad-soft:color-mix(in oklab,var(--bad) 20%,transparent);   /* bg-error-subtle */
+  --on-bad:oklch(0.3244 0.0230 264.19);   /* nord-night0 */
+  --run:oklch(0.855 0.048 217);   /* --color-reader = nord-frost1-300 */
+  --run-soft:color-mix(in oklab,var(--run) 20%,transparent);   /* bg-reader-subtle */
+  --violet:oklch(0.850 0.055 298);   /* --color-secondary = nord-mauve-300 */
+  --violet-soft:color-mix(in oklab,var(--violet) 20%,transparent);   /* bg-secondary-subtle */
+  --glass:color-mix(in srgb,var(--panel2) 72%,transparent);--glass2:color-mix(in srgb,var(--panel2) 50%,transparent);
+  --glass-line:oklch(0.8993 0.0165 262.76 / .13);   /* nord-snow0 */
   --glass-top:color-mix(in srgb,var(--panel2) 90%,transparent);
   --halo:radial-gradient(900px 520px at 8% 0,var(--accent-soft),transparent 70%),radial-gradient(760px 620px at 100% 360px,var(--violet-soft),transparent 70%);
-  --shadow:0 1px 0 rgba(216,222,233,.05) inset,0 8px 24px -6px rgba(16,18,24,.5);
-  --shadow-2:0 0 0 1px rgba(216,222,233,.08),0 24px 56px -10px rgba(16,18,24,.7),0 0 60px -20px rgba(94,129,172,.22);
-  --shadow-3:0 0 0 1px rgba(216,222,233,.08),0 24px 64px -12px rgba(16,18,24,.75);--ring:0 0 0 4px rgba(191,216,248,.30)}
+  /* shadows and scrim: the tint of --shadow-warm-value, oklch(0.15 0.01 264); the edges nord-snow0, the glow nord-frost3 */
+  --shadow:0 1px 0 oklch(0.8993 0.0165 262.76 / .05) inset,0 8px 24px -6px oklch(0.15 0.01 264 / .5);
+  --shadow-2:0 0 0 1px oklch(0.8993 0.0165 262.76 / .08),0 24px 56px -10px oklch(0.15 0.01 264 / .7),0 0 60px -20px oklch(0.5944 0.0772 254.03 / .22);
+  --shadow-3:0 0 0 1px oklch(0.8993 0.0165 262.76 / .08),0 24px 64px -12px oklch(0.15 0.01 264 / .75);
+  --ring:0 0 0 4px color-mix(in oklab,var(--accent) 30%,transparent);   /* --color-primary */
+  --scrim:oklch(0.15 0.01 264 / .28)}

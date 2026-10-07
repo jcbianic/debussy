@@ -67,6 +67,11 @@ class Skins(unittest.TestCase):
         self.assertEqual(self.listed()["atelier"]["name"], "Atelier")
         self.assertEqual(CONSOLE.skin_file("atelier"), self.engine / "skin-atelier.css")
 
+    def test_oklch_colours_fill_the_swatches(self):
+        (self.instance / "skin-brand.css").write_text(skin("Brand", "oklch(0.960 0.015 80)", "oklch(0.523 0.079 254)"))
+        self.assertEqual({k: self.listed()["brand"][k] for k in ("bg", "accent")},
+                         {"bg": "oklch(0.960 0.015 80)", "accent": "oklch(0.523 0.079 254)"})
+
     def test_id_outside_the_pattern_is_neither_listed_nor_served(self):
         for sid in ("Brand", "_brand", "br_and", "br.and", "-brand"):
             (self.instance / f"skin-{sid}.css").write_text(skin("Bad", "#000000", "#ffffff"))
