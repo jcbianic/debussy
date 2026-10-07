@@ -146,10 +146,11 @@ class TickDryRun(unittest.TestCase):
         (self.home / "instance.conf").write_text('GOVERNOR_TURNS_MAX="1"\n')
         self.assertEqual(self.turns_at_4b(), ["    act: bin/converse governor dept-governor"])
 
-    def idle_auto(self, pool: dict, queued: bool) -> str:
+    def idle_auto(self, pool: dict, queued: bool, used: float = 10, before: float = 9.9) -> str:
         """The drive line of a dry run where everything but the idle rule lets an
-        auto mail go: a routine on, ~86 % of the week set to be lost, the
-        machine and the disk read as keeping up, AUTO_MODE idle on `pool`."""
+        auto mail go: a routine on, the machine and the disk read as keeping up,
+        AUTO_MODE idle on `pool`; the week at `used` % now and `before` % two
+        hours ago, the reset in 72 h (by default ~86 % of the week set to be lost)."""
         h = self.home
         (h / "operating/routines.json").write_text(json.dumps({"routines": [
             {"id": "flake", "title": "Tests instables", "goal": "g", "priority": "normale", "enabled": True}]}))
@@ -158,12 +159,14 @@ class TickDryRun(unittest.TestCase):
         if queued:   # a Go refused for a full pool: the chantiers borrow no improve place
             (h / "runtime/improve-queue").mkdir(parents=True, exist_ok=True)
             (h / "runtime/improve-queue/2026-10-07-d9").write_text("2026-10-07T08:00:00+02:00\n")
-        # Two hours ago the week was at 9.9 %, now 10 %: that rate leaves most of it unused.
+        # Two hours ago the week was at `before`, now at `used`: the rate of the projection.
         u = json.loads(self.usage.read_text())
+        u["seven_day"]["utilization"] = used
+        self.usage.write_text(json.dumps(u))
         then = datetime.fromtimestamp(u["fetched_at"] - 7200).astimezone().isoformat(timespec="seconds")
         (h / "runtime/logs").mkdir(parents=True, exist_ok=True)
         (h / "runtime/logs/tick.log").write_text(
-            f"{then} idle (9.9 % utilisés · resets {u['seven_day']['resets_at'][:16]}Z)\n")
+            f"{then} idle ({before} % utilisés · resets {u['seven_day']['resets_at'][:16]}Z)\n")
         lines = self.dry("--dry-run")
         return next(l for l in lines if l.startswith("    drive: "))
 
@@ -203,6 +206,19 @@ class TickDryRun(unittest.TestCase):
                                        ("grill-topic-x", "qa", True)):
             with self.subTest(thread=thread, sender=sender, marked=marked):
                 self.assertEqual(self.objection_wakes(thread, sender, marked), [])
+
+    def test_auto_goes_when_the_week_is_behind_the_line_though_little_is_lost(self):
+        # 96 h of 168 gone: the line is at 57.1 %, the week at 52.1 % (5 points
+        # behind); at 0.5 %/h for the 72 h left, ~12 % lost, under AUTO_MIN_LOST_PCT.
+        drive = self.idle_auto({"pool": 5, "improve": 1}, queued=False, used=52.1, before=51.1)
+        self.assertIn("auto: non évalué : dépend de gh (lot de la semaine", drive)
+        self.assertIn("déclenché par 5 points de retard sur la ligne droite", drive)
+        self.assertNotIn("no auto", drive)
+
+    def test_no_auto_when_the_week_is_ahead_of_the_line(self):
+        # The week at 60 %, 2.9 points ahead of the line; ~4 % lost at 0.5 %/h.
+        drive = self.idle_auto({"pool": 5, "improve": 1}, queued=False, used=60, before=59)
+        self.assertIn("no auto: ~4 % perdus, -2.9 points de retard (seuils 20 %, 3 points)", drive)
 
 
 if __name__ == "__main__":

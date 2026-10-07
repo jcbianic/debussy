@@ -128,7 +128,9 @@ Work with no product stake runs on its own when the week would otherwise end
 with quota unused, and the Director validates the whole batch once.
 1. **When.** The tick mails the governor `from: auto` when a drive is due
    (whether its drive mail goes or nothing changed), `bin/usage` projects at least
-   `AUTO_MIN_LOST_PCT` of the week lost at the reset at the last 24 h's rate,
+   `AUTO_MIN_LOST_PCT` of the week lost at the reset at the last 24 h's rate
+   or the week runs at least `AUTO_MIN_BEHIND_PCT` points behind the straight
+   line (hours elapsed / hours of the week × 100 − % used),
    the 5-hour window is under its hold, chantiers are on (no `NO_BUILD`) and
    fewer than `AUTO_MAX` auto chantiers run (`guildery.conf`).
 2. **What.** An active objective of Réglages › Routines

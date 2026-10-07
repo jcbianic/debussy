@@ -636,7 +636,9 @@ snapshot_body() {
 #     elapsed; chantiers on, no NO_BUILD; the machine keeping up), whether its drive mail goes or it is
 #     skipped because nothing changed, also becomes an `auto` mail while the
 #     week is set to end with at least AUTO_MIN_LOST_PCT unused at this pace
-#     (bin/usage lost_at_reset), fewer than AUTO_MAX auto chantiers run and no
+#     (bin/usage lost_at_reset) or runs at least AUTO_MIN_BEHIND_PCT points
+#     behind the straight line (elapsed_h / pace_h × 100 − week_used, proposal
+#     2026-10-07-d16), fewer than AUTO_MAX auto chantiers run and no
 #     auto mail waits: work on one objective (AUTO_PATHS plus its own file
 #     scope) on auto/<reset day>, merged there by bin/auto-merge, into main by
 #     the Director at the reset. Counts as a drive
@@ -703,7 +705,7 @@ auto_pick() {
       | sort_by(.score, .last) | first // empty'
 }
 auto_wake() { # sets auto_note; 0 = mail sent
-  local u lost resets n pick scope
+  local u lost resets behind why n pick scope
   if [ "$AUTO_MODE" = off ]; then auto_note="no auto: coupé (Réglages › Chantiers)"; return 1; fi
   pick=$(auto_pick) || { auto_note="no auto: operating/routines.json illisible"; return 1; }
   if [ -z "$pick" ]; then auto_note="no auto: aucune routine active"; return 1; fi
@@ -712,8 +714,13 @@ auto_wake() { # sets auto_note; 0 = mail sent
   u=$(quota --json 2>/dev/null) || { auto_note="no auto: quota unknown"; return 1; }
   lost=$(jq -r '.lost_at_reset // empty' <<<"$u"); resets=$(jq -r '.resets_at // empty' <<<"$u")
   if [ -z "$lost" ] || [ -z "$resets" ]; then auto_note="no auto: pace unknown (under 1 h of readings)"; return 1; fi
-  if ! jq -en --argjson l "$lost" --argjson m "$AUTO_MIN_LOST_PCT" '$l >= $m' >/dev/null; then
-    auto_note="no auto: ~$lost % lost at the reset, under $AUTO_MIN_LOST_PCT %"; return 1
+  behind=$(jq -r '(.elapsed_h / .pace_h * 100 - .week_used) * 10 | round / 10' <<<"$u")
+  if jq -en --argjson l "$lost" --argjson m "$AUTO_MIN_LOST_PCT" '$l >= $m' >/dev/null; then
+    why="~$lost % perdus au reset"
+  elif jq -en --argjson b "$behind" --argjson m "$AUTO_MIN_BEHIND_PCT" '$b >= $m' >/dev/null; then
+    why="$behind points de retard sur la ligne droite"
+  else
+    auto_note="no auto: ~$lost % perdus, $behind points de retard (seuils $AUTO_MIN_LOST_PCT %, $AUTO_MIN_BEHIND_PCT points)"; return 1
   fi
   n=$(auto_running)
   if [ "$n" -ge "$AUTO_MAX" ]; then auto_note="no auto: $n/$AUTO_MAX auto chantiers running"; return 1; fi
@@ -728,7 +735,7 @@ auto_wake() { # sets auto_note; 0 = mail sent
     fi
   fi
   local day lot; day=$(TZ=Europe/Paris date -d "$resets" +%F)
-  [ -z "$dry" ] || { auto_note="auto: non évalué : dépend de gh (lot de la semaine, auto/$day…)"; return 1; }
+  [ -z "$dry" ] || { auto_note="auto: non évalué : dépend de gh (lot de la semaine, auto/$day…) ; déclenché par $why"; return 1; }
   lot=$(auto_lot "$day") || { auto_note="no auto: merged PRs of the lot unknown (gh)"; return 1; }
   act touch -d "@$tick_at" "$drive_dir/drive.last"
   { printf 'from: auto\n\nThe week is set to end with ~%s %% unused at the reset (%s UTC): start one auto chantier on `%s` (governor.md § Drive, level 6 « Auto »).\n\n' \
@@ -739,7 +746,7 @@ auto_wake() { # sets auto_note; 0 = mail sent
       "$AUTO_PATHS" "${scope:+ + its scope ($scope)}" "$(jq -r .id <<<"$pick")"
     jq -c '.recent[]' <<<"$pick" | sed 's/^/    /' | grep . || echo '    (none yet)'
     printf '\n%s\n' "$drive_body"; } > "$(act -o "$MAILBOXES/governor/$(date -u +%Y%m%dT%H%M%S)-auto.md")"
-  auto_note="auto mail sent: $(jq -r .id <<<"$pick") (~$lost % lost at the reset, $lot)"
+  auto_note="auto mail sent: $(jq -r .id <<<"$pick") ($why, $lot)"
 }
 
 # 5c''. Dependency lots (norms/L5-quality.md § « Mises à jour de dépendances »):
