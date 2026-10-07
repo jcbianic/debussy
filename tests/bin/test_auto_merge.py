@@ -79,3 +79,16 @@ class PathRule(unittest.TestCase):
         self.assertEqual(self.decide("infra/ci/build.sh"), [
             "1 file(s) outside AUTO_PATHS (objective `build-time` has no file scope): infra/ci/build.sh",
             "protected path (L5): infra/ci/build.sh"])
+
+
+class Blockers(unittest.TestCase):
+    def test_denials_and_zero_counts_are_not_blockers(self):
+        body = ("1. `nit` — developer wording; the first sentence is sufficient, so not a blocker.\n"
+                "No blockers, no protected path touched.\n"
+                "Blockers: none\n")
+        self.assertEqual(AM.blockers(body), 0)
+
+    def test_a_named_blocker_counts(self):
+        body = ("1. **blocker** `app/x.py:3` — the guard is missing.\n"
+                "2. not fixed since the last round, still a blocker.\n")
+        self.assertEqual(AM.blockers(body), 2)

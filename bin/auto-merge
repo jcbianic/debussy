@@ -54,7 +54,8 @@ RESULTS = Path(conf["RUNTIME"]) / "verify" / "results"
 
 AUTO_BASE = re.compile(r"auto/\d{4}-\d{2}-\d{2}(-\d+)?")
 REVIEW = re.compile(r"^\s*#*\s*Guildery review", re.I)
-NO_BLOCKER = re.compile(r"\b(0|no|zero|none|aucun)\b[^.\n]{0,20}\bblockers?\b|\bblockers?\b\W{0,5}(0|none)\b", re.I)
+NO_BLOCKER = re.compile(r"\b(0|no|zero|none|aucun)\b[^.\n]{0,20}\bblockers?\b|\bblockers?\b\W{0,5}(0|none)\b"
+                        r"|\bnot\s+(a\s+|any\s+)?blockers?\b", re.I)
 
 
 def gh(*args: str) -> str:
@@ -69,7 +70,8 @@ def ts(s: str) -> float:
 
 
 def blockers(body: str) -> int:
-    """Lines of a review that name a blocker, a zero count (« 0 blocker ») aside."""
+    """Lines of a review that name a blocker, a zero count (« 0 blocker ») or a
+    denial (« so not a blocker ») aside."""
     return sum(1 for line in body.splitlines() if re.search(r"\bblockers?\b", line, re.I) and not NO_BLOCKER.search(line))
 
 
