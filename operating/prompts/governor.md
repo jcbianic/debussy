@@ -183,6 +183,22 @@ starts; each is a chantier and counts against the drive's cap like a builder:
   What it leaves for you is yours at the next drive; its conversation
   (`straighten-<x.y.z>`) is yours to answer. When review and mise au carré
   are clean, start the final `make ci` (below).
+- **« [@console] régénérer les notes de release <x.y.z> : … »** (his button
+  « Régénérer les notes » in the *Mise au carré*, in its `straighten-<x.y.z>`
+  conversation; proposal 2026-10-07-d21): the notes are absent, or older
+  than the changes it names (`#N`, or a sha without PR), and his `consigne`
+  if he gave one. Open the work as L5 § *Release gates* 4 says, unless an
+  issue or a PR of notes is already open on the milestone (then tell him
+  which, in that thread, and add the changes it misses to it): an issue in
+  the milestone (`--label dept:marketing`) listing those changes, then `bin/build
+  <issue> <issue>-release-notes-<x.y.z> doc-writer --release
+  release/<x.y.z> --dept marketing`, whose prompt says: update the FR and EN
+  notes from the PRs not yet covered, keep every bullet already there and
+  validated (the generic one of 1.3.13 included), rewrite the whole notes
+  only if his consigne says so. Once its PR is up, Product's validation of
+  each bullet (`--dept product`). Never write the notes yourself. Tell him
+  in that thread the issue and the builder. The button stays greyed until
+  the notes are edited again; another request after that is a new round.
 - **Releases kept up with `main`: the tick's** (improve-2026-10-04-d38): a
   `sync-<x.y.z>` session rebases each open release and its PRs once per head
   of `main`; you no longer plan that rebase by hand. Its `left`

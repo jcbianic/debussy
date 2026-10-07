@@ -3472,7 +3472,8 @@ def straight_view(rel: dict, stk: dict | None, rv: dict) -> dict:
     rank = {"ok": 0, "info": 1, "warn": 2, "bad": 3}
     return {"checks": checks, "doc": RS.read_doc(RS.STRAIGHTEN, v, "done"),
             "level": max((c["level"] for c in checks), key=rank.get, default="ok"),
-            "open": sum(1 for c in checks if c["level"] in ("warn", "bad"))} | step_files(RS.STRAIGHTEN, v)
+            "open": sum(1 for c in checks if c["level"] in ("warn", "bad")),
+            "notes_requested": notes_requested(rel)} | step_files(RS.STRAIGHTEN, v)
 
 
 # His statement that the release notes cover the commits since their last edit
@@ -3495,6 +3496,25 @@ def notes_left(rel: dict) -> list[dict]:
     ok = notes_ok_load().get(rel["version"], {})
     return [c for c in ((rel.get("ship_facts") or {}).get("notes") or {}).get("after") or []
             if c["pr"] not in (ok.get("prs") or []) and c["sha"] not in (ok.get("shas") or [])]
+
+
+# His « Régénérer les notes » from the Mise au carré (proposal 2026-10-07-d21):
+# a message to the governor, and bridge/straighten/<x.y.z>.notes.json {at, last}
+# (the notes' last edit then). It stands, and refuses another, until the notes
+# are edited again.
+NOTES_REQ_LOCK = threading.Lock()
+
+
+def notes_requested(rel: dict) -> str | None:
+    """When he asked the notes regenerated, if they haven't been edited since."""
+    N = (rel.get("ship_facts") or {}).get("notes") or {}
+    if not N or N.get("error"):
+        return None
+    try:
+        req = json.loads(read(RS.STRAIGHTEN / f"{rel['version']}.notes.json"))
+    except ValueError:
+        return None
+    return req.get("at") if isinstance(req, dict) and req.get("last") == N["last"] else None
 
 
 def review_check(add, v: str, R: dict, running: set) -> None:
@@ -6067,6 +6087,37 @@ def act(path: str, d: dict) -> dict:
             os.replace(tmp, NOTES_OK)
         STATE.bump()
         return {"ok": True}
+
+    if path == "/api/straighten/notes":
+        # « Régénérer les notes » from the Mise au carré (proposal 2026-10-07-d21):
+        # what the notes miss, recomputed here (never the page's list), to the
+        # governor in the straighten-<x.y.z> thread; he opens Marketing's work
+        # (governor.md). One request per edit of the notes.
+        version = one_line(d.get("version"), 40)
+        rel = release_of(version)
+        N, left = (rel.get("ship_facts") or {}).get("notes") or {}, notes_left(rel)
+        if not N or N.get("error"):
+            raise ValueError("release notes illisibles : " + (N.get("error") or "pas de tête de branche"))
+        if not N["missing"] and not left:
+            raise ValueError("rien à régénérer : les notes sont à jour")
+        th = str(d.get("thread") or "")
+        if not re.fullmatch(rf"straighten-{re.escape(version)}(-\d{{8}}-\d{{6}})?", th):
+            th = f"straighten-{version}"
+        what = (f"notes absentes ({', '.join(N['missing'])})" if N["missing"] else
+                "changements non couverts " + ", ".join(f"#{c['pr']}" if c["pr"] else c["sha"][:8] for c in left))
+        note = one_line(d.get("note"), 1000)
+        body = f"[@console] régénérer les notes de release {version} : {what}" + (f" ; consigne : {note}" if note else "")
+        p = RS.STRAIGHTEN / f"{version}.notes.json"
+        with NOTES_REQ_LOCK:
+            if notes_requested(rel):
+                raise ValueError("déjà demandée : les notes n'ont pas été reprises depuis")
+            mid = write_inbox({"thread": th, "release": version, "channel": "console"}, body)
+            RS.STRAIGHTEN.mkdir(parents=True, exist_ok=True)
+            tmp = p.with_name(p.name + ".tmp")
+            tmp.write_text(json.dumps({"at": now_iso(), "last": N["last"]}) + "\n")
+            os.replace(tmp, p)
+        STATE.bump()
+        return {"id": mid, "thread": th}
 
     if path == "/api/ship/merge":
         # His merge of the release (or of an auto lot, kind auto) into main, from

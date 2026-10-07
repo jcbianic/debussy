@@ -2100,13 +2100,34 @@ function straightBody(rel) {
         <span class="small muted">${X.open ? `${X.open} point${X.open > 1 ? "s" : ""} à reprendre` : "Rien à reprendre"}</span></div></div>
     </section>
     <section class="panel grill-sec"><h2 class="sec">Contrôles <span class="small muted">lus sur GitHub ${dayhm(S.gh_at)}</span></h2><div class="checks">${rows || `<div class="empty">Pas encore lu.</div>`}</div></section>`;
-  return `<div class="grillpage"><div>${head}${report}</div><section class="panel convo grill-conv">${convPanel("straighten-" + v, {chatId: "chat-straighten-" + v, title: "Conversation de la mise au carré",
+  return `<div class="grillpage"><div>${head}${straightNotes(rel)}${report}</div><section class="panel convo grill-conv">${convPanel("straighten-" + v, {chatId: "chat-straighten-" + v, title: "Conversation de la mise au carré",
     placeholder: "Une question sur un contrôle, une consigne… (Ctrl+Entrée)",
     empty: "Le maestro te répond ici sur ce que la mise au carré a fait ou laissé."})}</section></div>`;
 }
 function askStraighten(v) {
   const k = "straight-note-" + v;
   send(k, "/api/straighten", {version: v, note: drafts[k] || ""}, () => delete drafts[k]);
+}
+// The release notes, as the Livraison checks them (rel.ship's notes check: absent, older than N changes, up to
+// date), and « Régénérer les notes » (proposal 2026-10-07-d21): a message to the maestro in the conversation
+// beside, who opens Marketing's work (L5 § Release gates 4). One request per edit of the notes: notes_requested
+// (bin/console straight_view) holds the button until they are edited again.
+function straightNotes(rel) {
+  const v = rel.version, Sh = rel.ship || {}, N = (Sh.checks || []).find(c => c.id === "notes");
+  if (isLot(rel) || !N) return "";
+  const k = "straight-notes-" + v, asked = (rel.straight || {}).notes_requested, left = Sh.notes_left || [];
+  const level = N.level === "ok" ? "ok" : N.level === "bad" ? "bad" : "warn";
+  const commits = left.map(c => `<div class="muted">${c.pr ? ghRef(c.pr) : `<code>${esc(c.sha.slice(0, 8))}</code>`} ${esc(c.subject)}</div>`).join("");
+  return `<section class="panel grill-sec"><h2 class="sec">Notes de release ${asked ? `<span class="chip warn">demandée ${esc(hm(asked))}</span>` : ""}</h2>
+      <div class="checks"><div class="ck ${level}"><span class="ic">${CK_ICON[level]}</span><span>${esc(N.label)}${N.detail
+        ? `<div class="small muted">${linkify(N.detail, S.repo).replace(/`([^`]+)`/g, "<code>$1</code>")}</div>` : ""}${commits ? `<div class="small" style="margin-top:.3rem">${commits}</div>` : ""}</span></div></div>
+      ${level === "ok" ? "" : `<div class="form" style="margin-top:.6rem"><textarea data-draft="${esc(k)}" placeholder="Consigne (facultatif) : « réécris tout », « garde la puce sur l'export »…"></textarea>
+        <div><button class="small" ${asked || busy[k] ? "disabled" : ""} onclick="askNotes('${esc(v)}')">Régénérer les notes</button>
+        <span class="small muted">${asked ? "le maestro a la demande ; le bouton revient à la prochaine édition des notes" : "Marketing les met à jour des seuls changements non couverts, Product valide chaque puce"}</span></div></div>`}</section>`;
+}
+function askNotes(v) {
+  const k = "straight-notes-" + v;
+  send(k, "/api/straighten/notes", {version: v, note: drafts[k] || "", thread: curConv("straighten-" + v)}, () => delete drafts[k]);
 }
 
 // ------------------------------------------------------------- livraison

@@ -496,7 +496,13 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   (`frontend/content/release-notes/v<x.y.z>.md` + `.en.md` present, no commit
   changing more than docs since their last edit; « Les notes couvrent ces
   changements » records his word for those in
-  `operating/release-notes-ok.json`, by PR number and sha). The console
+  `operating/release-notes-ok.json`, by PR number and sha; the *Mise au
+  carré* shows the same check under its own, with « Régénérer les notes »:
+  `/api/straighten/notes` recomputes what they miss, writes the governor
+  `[@console] régénérer les notes de release <x.y.z> : …` in
+  `straighten-<x.y.z>` and keeps `bridge/straighten/<x.y.z>.notes.json` {at,
+  last}, refused while the notes' last edit is still `last`; the view's
+  `notes_requested` greys the button meanwhile). The console
   fetches the release branches into `INKLYNE_DIR` at each GitHub read. «
   Merger » is live only when all are green: `/api/ship/merge` reads GitHub
   again, re-checks, then `gh pr merge --squash --match-head-commit <head he
