@@ -1456,6 +1456,12 @@ function sendRelease(v) {
 const GRILL_THEMES = [["portee", "Portée"], ["approche", "Approche"], ["produit", "Décisions produit"], ["ordre", "Ordre et dépendances"],
   ["risques", "Risques et abus"], ["qualite", "Qualité et preuves"], ["revue", "Ta revue"], ["apres", "Après cette release"]];
 const GRILL_ANSWERS = {agree: "D'accord", other: "Autrement", dig: "À creuser", later: "Plus tard"};
+// « Plus tard » and « À creuser » leave a question open (release_steps.py UNSETTLED): a high-stakes one so answered
+// still holds the gate, so it stays in sight, first in its theme, « à trancher » (grillGroups, grillCard).
+const grillSettled = a => !!a && !["later", "dig"].includes(a.answer);
+const grillToSettle = (q, a) => !!a && q.stakes === "high" && !grillSettled(a);
+const grillCites = (q, n) => (q.refs || []).some(r => String(r) === String(n))   // release_steps.py cites
+  || new RegExp(`#${n}(?!\\d)`).test(`${q.question || ""} ${q.context || ""}`);
 const SERVED = ["bridge/review/", "bridge/meetings/", "memory/journal/", "memory/log/", "norms/"];   // bin/console SERVABLE
 const grillRun = v => (S.running || []).find(s => s.role === "grill-" + v);
 const grillOpen = rel => { const G = rel.grill || {}, qs = (G.doc && G.doc.questions) || [];
@@ -1665,11 +1671,12 @@ function grillCard(v, q, a, vis) {
   const stakes = q.stakes === "high" ? `<span class="chip warn">enjeu fort</span>` : q.stakes === "low" ? `<span class="chip">enjeu faible</span>` : "";
   const deps = (q.depends_on || []).length ? `<span>après ${q.depends_on.map(esc).join(", ")}</span>` : "";
   const owner = q.owner && deptOf(q.owner) ? `<span class="chip" title="département qui porte la question">${emblem(q.owner, "av")}${esc(nameOf(q.owner))}</span>` : "";
-  const head = `<div class="small muted gq-meta"><b>${esc(q.id)}</b>${q.round > 1 ? `<span>série ${esc(q.round)}</span>` : ""}${stakes}${owner}${(q.refs || []).map(ghRef).join(" ")}${deps}</div>
+  const open = grillToSettle(q, a) ? `<span class="chip bad" title="« ${esc(GRILL_ANSWERS[a.answer])} » la laisse ouverte : à fort enjeu, elle attend une réponse tranchée">à trancher</span>` : "";
+  const head = `<div class="small muted gq-meta"><b>${esc(q.id)}</b>${q.round > 1 ? `<span>série ${esc(q.round)}</span>` : ""}${open}${stakes}${owner}${(q.refs || []).map(ghRef).join(" ")}${deps}</div>
     <div class="q">${linkify(q.question, S.repo)}</div>
     ${q.context ? `<div class="why">${linkify(q.context, S.repo)}</div>` : ""}${grillVisual(v, q.id, vis)}
     ${q.approach ? `<div class="why"><b>Approche de la Guildery :</b> ${linkify(q.approach, S.repo)}</div>` : ""}`;
-  if (a && !sel) return `<div class="ask gq done" id="${esc(key)}">${head}
+  if (a && !sel) return `<div class="ask gq${open ? "" : " done"}" id="${esc(key)}">${head}
     <div class="sent">→ ${esc(grillAnswerLabel(q, a.answer))} · ${dayhm(a.at)} ${a.handled ? "· traitée" : `· en attente ${(a.answer === "dig" || v.startsWith("topic-")) && q.owner ? "de " + esc(nameOf(q.owner)) : "de Product"}`}
       <button class="small" onclick="choice['${esc(key)}']='other';render()">répondre à nouveau</button></div></div>`;
   const optBtns = opts.map(o => `<button class="${sel === o.key ? "sel" : ""} ${rec.key === o.key ? "rec" : ""}" ${pick(o.key)}><b>${esc(o.key)}</b>
@@ -1712,13 +1719,39 @@ function grillSource(s) {
   return SERVED.some(x => p.startsWith(x)) && !p.includes("..") ? `<a href="/files/${p.split("/").map(encodeURIComponent).join("/")}" target="_blank" rel="noopener">${esc(s.label || p)}</a>`
     : `<span>${esc(s.label || "")} <code>${esc(p)}</code></span>`;
 }
+// A grill's questions by theme (release and topic grills): the unanswered ones, the high-stakes ones still to settle
+// (first in their theme), the one he answers again; the others only behind « voir aussi les répondues ».
+// A theme counts as answered its settled answers only.
+function grillGroups(v, qs, ans, themes, visuals = {}) {
+  const all = opened["grill-all-" + v], shown = qs.filter(q => all || !ans[q.id] || grillToSettle(q, ans[q.id]) || choice[`gq-${v}-${q.id}`]);
+  return themes.map(([k, label]) => {
+    const mine = qs.filter(q => q.theme === k), items = shown.filter(q => q.theme === k)
+      .sort((x, y) => grillToSettle(y, ans[y.id]) - grillToSettle(x, ans[x.id]));
+    return items.length ? `<h3 class="gq-theme">${esc(label)} <span class="muted">${mine.filter(q => grillSettled(ans[q.id])).length}/${mine.length}</span></h3>${items.map(q => grillCard(v, q, ans[q.id], visuals[q.id])).join("")}` : "";
+  }).join("");
+}
+// The gate's reason (release_steps.py grill_gate, parts joined by « ; »), each qN a link to its card, each issue
+// « bloquées hors grill » a link to the question that cites it, if any (#2016 → q7).
+function grillReason(v, reason, qs) {
+  const to = (id, txt) => `<a href="#" onclick="return grillGoto('${esc(v)}','${esc(id)}')">${txt}</a>`;
+  return reason.split(" ; ").map(part => part.startsWith("bloquées hors grill")
+    ? esc(part).replace(/#(\d+)/g, (x, n) => { const q = qs.find(q => grillCites(q, n)); return q ? to(q.id, `${x} → ${esc(q.id)}`) : x; })
+    : esc(part).replace(/\bq\d+\b/g, id => qs.some(q => q.id === id) ? to(id, id) : id)).join(" ; ");
+}
+function grillGoto(v, id) {
+  const card = () => document.getElementById(`gq-${v}-${id}`);
+  if (!card()) { opened["grill-all-" + v] = 1; render(); }   // a settled answer Product has yet to apply: among the answered
+  const el = card();
+  if (el) el.scrollIntoView({block: "center", behavior: "smooth"});
+  return false;
+}
 function grillBody(rel) {
   const v = rel.version;
   const G = rel.grill || {}, g = G.doc, ans = G.answers || {}, run = grillRun(v), fk = "grill-focus-" + v;
   const waiting = run || G.requested != null || busy[fk], pool = G.pool || [], pre = grillPoolNote(pool);
   if (pre !== poolPre[v] && [undefined, "", poolPre[v]].includes(drafts[fk])) drafts[fk] = pre;
   poolPre[v] = pre;
-  const qs = ((g && g.questions) || []).filter(q => q && q.id), answered = qs.filter(q => ans[q.id]).length;
+  const qs = ((g && g.questions) || []).filter(q => q && q.id), answered = qs.filter(q => grillSettled(ans[q.id])).length;
   const state = run ? `<span class="chip run"><span class="dot live"></span>série ${(g && g.round || 0) + 1} en préparation · ${dur(run.started_at)}</span>`
     : G.requested != null ? requestedChip("série demandée")
     : g ? `<span class="chip">série ${esc(g.round || 1)} · préparée ${dayhm(g.generated_at)}</span>` : "";
@@ -1727,7 +1760,7 @@ function grillBody(rel) {
       ${g && g.plan && g.plan.review_minutes ? `<div class="small muted">~${esc(g.plan.review_minutes)} min de revue prévues</div>` : ""}
       <div class="banner small ${(G.gate || {}).open ? "ok" : "warn"}" style="margin:.6rem 0 0">${(G.gate || {}).open
         ? (G.gate.waived ? `Grill levé par toi pour cette release : ${esc(G.gate.waived)}. bin/build ne la bloque pas.` : "Construction ouverte : chaque question à fort enjeu est tranchée et appliquée par Product.")
-        : `Construction bloquée (bin/build refuse cette release) : ${esc((G.gate || {}).reason || "pas encore de grill")}. Elle s'ouvre quand chaque question à fort enjeu a une réponse tranchée (pas « plus tard » ni « à creuser ») que Product a appliquée.`}</div>
+        : `<span>Construction bloquée (bin/build refuse cette release) : ${grillReason(v, (G.gate || {}).reason || "pas encore de grill", qs)}. Elle s'ouvre quand chaque question à fort enjeu a une réponse tranchée (pas « plus tard » ni « à creuser ») que Product a appliquée.</span>`}</div>
       ${G.failed ? `<div class="banner bad small" style="margin:.6rem 0 0">Le lancement de la série a échoué : ${esc(G.failed)}</div>` : ""}
       ${G.uncovered && G.uncovered.length ? `<div class="banner warn small" style="margin:.6rem 0 0">La release a bougé depuis cette série : ${G.uncovered.map(ghRef).join(" ")} n'y ${G.uncovered.length > 1 ? "sont" : "est"} pas. Une nouvelle série les lira.</div>` : ""}
       ${g ? "" : `<p class="small">Le grill met sous tes yeux le plan de la Guildery pour cette release : ce qui est prévu, comment elle s'y prend, puis 12 à 20 questions, chacune avec son contexte, l'approche prévue, la réponse recommandée et le département qui la porte (Product, Tech, QA, Design, Security, Marketing). Product prépare la série en consultant chaque département, applique tes réponses et te répond dans la conversation du grill ; « À creuser » va au porteur de la question, qui t'explique. Une série suivante creuse ce que tes réponses ont ouvert. Une série = une session opus (6 $ au plus).</p>`}
@@ -1749,12 +1782,11 @@ function grillBody(rel) {
       ${(ap.assumptions || []).length ? `<div class="small muted">Ce que le plan tient pour acquis</div>${list(ap.assumptions)}` : ""}
       ${(ap.risks || []).length ? `<div class="small muted">Risques</div>${list(ap.risks)}` : ""}
     </section>`;
-  const all = opened["grill-all-" + v], shown = qs.filter(q => all || !ans[q.id] || choice[`gq-${v}-${q.id}`]);
+  const all = opened["grill-all-" + v], hidden = qs.filter(q => ans[q.id] && !grillToSettle(q, ans[q.id])).length;
   const themes = [...GRILL_THEMES, ...[...new Set(qs.map(q => q.theme))].filter(t => !GRILL_THEMES.some(([k]) => k === t)).map(t => [t, t || "Autres"])];
-  const groups = themes.map(([k, label]) => { const items = shown.filter(q => q.theme === k);
-    return items.length ? `<h3 class="gq-theme">${esc(label)} <span class="muted">${qs.filter(q => q.theme === k && ans[q.id]).length}/${qs.filter(q => q.theme === k).length}</span></h3>${items.map(q => grillCard(v, q, ans[q.id], (G.visuals || {})[q.id])).join("")}` : ""; }).join("");
+  const groups = grillGroups(v, qs, ans, themes, G.visuals);
   const questions = `<section class="grill-qs"><h2 class="sec">Questions <span class="chip ${answered === qs.length ? "ok" : "acc"}">${answered}/${qs.length} répondues</span>
-      ${answered ? `<button class="small" onclick="opened['grill-all-${esc(v)}']=${all ? 0 : 1};render()">${all ? "masquer les répondues" : answered > 1 ? `voir aussi les ${answered} répondues` : "voir aussi la répondue"}</button>` : ""}</h2>
+      ${hidden ? `<button class="small" onclick="opened['grill-all-${esc(v)}']=${all ? 0 : 1};render()">${all ? "masquer les répondues" : hidden > 1 ? `voir aussi les ${hidden} répondues` : "voir aussi la répondue"}</button>` : ""}</h2>
       ${g.done ? `<div class="banner small">${linkify(g.done, S.repo)}</div>` : ""}
       ${groups || `<div class="empty">${qs.length ? "Tout est répondu. Une nouvelle série creusera ce que tes réponses ont ouvert." : "Aucune question dans cette série."}</div>`}</section>`;
   const sources = (g.sources || []).length ? `<details class="small grill-src" data-open="grill-src-${esc(v)}" ${opened["grill-src-" + v] ? "open" : ""}><summary class="muted">Sources lues (${g.sources.length})</summary>
@@ -1778,7 +1810,7 @@ const topicDepts = () => workflows().topic_owners || [];   // state.workflows to
 const TOPIC_THEMES = [["usage", "Usage"], ["conception", "Conception"], ["implementation", "Implémentation"], ["flou", "Zones floues"]];
 const topicOf = name => (S.topic_grills || []).find(t => t.name === name);
 function topicChip(T) {
-  const qs = ((T.doc && T.doc.questions) || []).filter(q => q && q.id), n = qs.filter(q => (T.answers || {})[q.id]).length;
+  const qs = ((T.doc && T.doc.questions) || []).filter(q => q && q.id), n = qs.filter(q => grillSettled((T.answers || {})[q.id])).length;
   return grillRun(T.name) ? `<span class="chip run"><span class="dot live"></span>série en préparation</span>`
     : T.requested != null ? `<span class="chip">demandé</span>` : T.failed ? `<span class="chip bad">échec</span>`
     : `<span class="chip ${qs.length && n === qs.length ? "ok" : "acc"}">${n}/${qs.length} répondues</span>`;
@@ -1809,8 +1841,8 @@ function renderTopicGrill(id, name) {
   const T = topicOf(name), back = `<p class="small"><a href="#dept/${esc(id)}">← ${esc(nameOf(id))}</a></p>`;
   if (!T) return back + `<div class="empty">Grill thématique introuvable : il apparaît dès que la demande est enregistrée.</div>`;
   const g = T.doc, ans = T.answers || {}, run = grillRun(name), fk = "topic-focus-" + name, waiting = run || T.requested != null || busy[fk];
-  const qs = ((g && g.questions) || []).filter(q => q && q.id).map(q => ({...q, owner: T.owner})), answered = qs.filter(q => ans[q.id]).length;
-  const open = qs.filter(q => q.stakes === "high" && (!ans[q.id] || ["later", "dig"].includes(ans[q.id].answer))).length;
+  const qs = ((g && g.questions) || []).filter(q => q && q.id).map(q => ({...q, owner: T.owner})), answered = qs.filter(q => grillSettled(ans[q.id])).length;
+  const open = qs.filter(q => q.stakes === "high" && !grillSettled(ans[q.id])).length;
   const state = run ? `<span class="chip run"><span class="dot live"></span>série ${(g && g.round || 0) + 1} en préparation · ${dur(run.started_at)}</span>`
     : T.requested != null ? requestedChip("série demandée")
     : g ? `<span class="chip">série ${esc(g.round || 1)} · préparée ${dayhm(g.generated_at)}</span>` : "";
@@ -1835,12 +1867,11 @@ function renderTopicGrill(id, name) {
       ${[["what", "À quoi elle sert"], ["design", "Comment elle est pensée"], ["implementation", "Comment elle est construite"]].map(([k, l]) => s[k] ? `<div class="small muted">${l}</div><p>${linkify(s[k], S.repo)}</p>` : "").join("")}
       ${(s.docs || []).length ? `<div class="small muted">Les docs</div>${list(s.docs.map(x => `${x.path || ""} · ${x.state || ""} : ${x.says || ""}`))}` : ""}
       ${s.target_doc ? `<div class="small muted">La doc à réécrire</div><p>${linkify(s.target_doc, S.repo)}</p>` : ""}</section>`;
-  const all = opened["grill-all-" + name], shown = qs.filter(q => all || !ans[q.id] || choice[`gq-${name}-${q.id}`]);
+  const all = opened["grill-all-" + name], hidden = qs.filter(q => ans[q.id] && !grillToSettle(q, ans[q.id])).length;
   const themes = [...TOPIC_THEMES, ...[...new Set(qs.map(q => q.theme))].filter(t => !TOPIC_THEMES.some(([k]) => k === t)).map(t => [t, t || "Autres"])];
-  const groups = themes.map(([k, label]) => { const items = shown.filter(q => q.theme === k);
-    return items.length ? `<h3 class="gq-theme">${esc(label)} <span class="muted">${qs.filter(q => q.theme === k && ans[q.id]).length}/${qs.filter(q => q.theme === k).length}</span></h3>${items.map(q => grillCard(name, q, ans[q.id])).join("")}` : ""; }).join("");
+  const groups = grillGroups(name, qs, ans, themes);
   const questions = `<section class="grill-qs"><h2 class="sec">Questions <span class="chip ${answered === qs.length ? "ok" : "acc"}">${answered}/${qs.length} répondues</span>
-      ${answered ? `<button class="small" onclick="opened['grill-all-${esc(name)}']=${all ? 0 : 1};render()">${all ? "masquer les répondues" : "voir aussi les répondues"}</button>` : ""}</h2>
+      ${hidden ? `<button class="small" onclick="opened['grill-all-${esc(name)}']=${all ? 0 : 1};render()">${all ? "masquer les répondues" : "voir aussi les répondues"}</button>` : ""}</h2>
       ${g.done ? `<div class="banner small">${linkify(g.done, S.repo)}</div>` : ""}
       ${groups || `<div class="empty">${qs.length ? "Tout est répondu." : "Aucune question dans cette série."}</div>`}</section>`;
   const sources = (g.sources || []).length ? `<details class="small grill-src"><summary class="muted">Sources lues (${g.sources.length})</summary>
