@@ -81,7 +81,10 @@ scope**, so the console files it under its department, release and cards:
 for what it touches. A `--resume` continues the same omp session; it is
 refused while a run of that session is going: to add instructions to a running
 one, `bin/guildery tell <id> -- "…"` (it gets them when its run ends), never a
-second spawn.
+second spawn. `bin/guildery send` without `--thread` only reaches you (any
+other agent is refused): a department is asked in a thread (`send <dept>
+--thread <its conversation, proposal-<id>, scope-<x.y.z>…>`), a session by
+`tell`.
 
 ## Planning a release: Product leads the cadrage (Director, 2026-10-02)
 The cadrage of a release (thread `scope-<x.y.z>`, tab *Cadrage* of the

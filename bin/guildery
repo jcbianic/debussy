@@ -78,7 +78,9 @@ guildery tell <id> -- <message…>       the Director's message to a session: re
                                        it now, or when its current run ends
 guildery stop <id>                     stop a session (SIGTERM its group)
 guildery logs <id>                     session log / result
-guildery send <agent> <message…>       drop a md message in its mailbox
+guildery send governor <message…>      drop a md message in the governor's mailbox
+                                       (the only mailbox read; another agent
+                                       without --thread is refused, exit 2)
 guildery send <agent> --thread ID <message…>
                                        ask <agent> in a Director conversation, as
                                        your department: a turn of <agent> answers
@@ -671,6 +673,12 @@ cmd_logs() {
 cmd_send() {
   local to=${1:?agent required}; shift
   if [ "${1:-}" = --thread ]; then shift; send_thread "$to" "${1:?thread id required}" "${@:2}"; return; fi
+  # Only the governor's mailbox is read (the tick's gate): any other is a message
+  # lost in silence (16 in 9 days, proposal 2026-10-07-d12).
+  if [ "$to" != governor ]; then
+    echo "refused: nobody reads $to's mailbox — a department: send $to --thread <its conversation or the subject's thread, e.g. proposal-<id>, scope-<x.y.z>>; a session: guildery tell <id> -- …" >&2
+    return 2
+  fi
   mkdir -p "$MAILBOXES/$to"
   local f; f="$MAILBOXES/$to/$(date +%Y%m%dT%H%M%S)-$$.md"
   printf -- '---\nfrom: %s\nat: %s\n---\n%s\n' "${GUILDERY_SESSION_ID:-director}" "$(now)" "$*" > "$f"
