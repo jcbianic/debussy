@@ -23,6 +23,22 @@ no `instance/` yet). It holds today `instance.conf` (§ 2) and
 instance owns is still in the engine's tree, under `merge=ours` (§ 3), until
 the next slices.
 
+**The map of the layers** (improve-2026-10-07-d4) is `operating/layers.json`:
+each tracked file is `engine`, `instance` (what the next slices move into
+`instance/`) or `data` (git-ignored), by exact path, folder or fnmatch
+pattern, the first that matches winning; a file of `files` in
+`operating/modules.json` is `module:<id>` before any layer; a `note` marks a
+mixed file. It is authoritative for what belongs to the instance (§ 3).
+`bin/lib/layers.py classify <path>` gives a path's layer; `bin/lib/layers.py
+report` counts the tracked files per layer and per module, lists the
+unclassified ones and the **neutrality debt**: the engine's files that name
+the product (`PRODUCT_NAME` and `INKLYNE_REPO`, case-insensitive), with their
+number of lines (60 files, 377 lines at improve-2026-10-07-d4). Each next
+slice lowers it; the engine leaves for `jcbianic/debussy` once it is zero
+outside the modules. `tests/test_layers.py` (so `bin/land`) wants every
+tracked file classified, no dead path outside `data` and every `data` path
+ignored by git: a file outside the map's folders needs its line.
+
 **From the console** (improve-2026-10-06-d13): clone the Guildery's
 repository, run `bin/console` in the clone, open it in a browser on the same
 machine or the LAN (never through the remote access). A console that is not
@@ -191,10 +207,14 @@ instance commits in `instance/` by hand. Their runs stay with the data
 (`memory/log/routines.jsonl`). The clone still holds the engine's
 `operating/routines.json`, unread while `instance/` exists.
 
-**Still in the engine's tree** until the next slices (departments:
-`roster.json`, charters, roadmap, studies; then `constitution.md`, `norms/`,
-`workflows.json`, `pipeline.json`, `improvement-themes.json`, `modules.json`
-and the product's prompts), held by `merge=ours`.
+**Still in the engine's tree** until the next slices: the files
+`operating/layers.json` classes `instance` (§ 1), which is authoritative; as
+of improve-2026-10-07-d4: departments (`roster.json`, charters, roadmap,
+studies, `bridge/data/`), then `constitution.md`, `norms/`, `README.md`,
+`memory/decisions/`, `workflows.json`, `pipeline.json`,
+`improvement-themes.json`, `modules.json`, the releases' state
+(`auto-mode.json`, `grill-calibration.md`, `release-*.json`) and the product's
+prompts (`builder.md`, `shaper.md`, `video.md`), held by `merge=ours`.
 `bin/instance-new` writes the `.gitattributes` below plus
 `operating/workflows.json` and `operating/pipeline.json`, enables the driver
 in the clone it makes, cuts `departments/roster.json` to `--depts` (governor
