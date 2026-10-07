@@ -3163,7 +3163,8 @@ function connPanels(pane) {
 // (`paths`, Director 2026-10-05, ask 1908e8d7a7 B): what its chantiers may change besides AUTO_PATHS, one
 // path per line, refused by the console when protected (bin/lib/auto_scope.py).
 // Proposal 2026-10-06-d11: full width; on top « Marche », the auto mode (the `auto` of POST /api/workers,
-// autoModeSend) and the open auto lots (S.releases, kind auto); then one section per `category` (free text,
+// autoModeSend), the auto chantiers at once (`auto_max`, autoMaxSend, proposal 2026-10-07-d15) and the open
+// auto lots (S.releases, kind auto); then one section per `category` (free text,
 // ≤ 30 characters; none: « Sans catégorie »), its objectives as compact tiles, a click unfolds one tile's
 // form in place (choice.rtOpen: its id, or "new" for « Nouvel objectif »), filter chips above
 // (choice.rtFilter: a category, "on" or "off").
@@ -3196,10 +3197,13 @@ function routinesPanel() {
   const cancel = () => `<button class="small" onclick="routineOpen(null)">Annuler</button>`;
   const marche = `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Marche</h2>
     ${w ? `<div class="sp-row"><span>Concerts auto</span><b><select aria-label="Concerts auto" ${busy["auto-mode"] ? "disabled" : ""} onchange="autoModeSend(this.value)">${AUTO_MODES.map(([v, l]) =>
-      `<option value="${v}" ${w.auto === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></b></div>` : `<div class="sp-row"><span>Concerts auto</span><b>réglages des concerts pas encore lus</b></div>`}
+      `<option value="${v}" ${w.auto === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
+      <label class="small"><input type="number" aria-label="Concerts auto à la fois" min="1" max="${esc(w.pool - w.improve)}" step="1" value="${esc(w.auto_max)}" style="width:4rem"
+        ${busy["auto-max"] ? "disabled" : ""} onchange="autoMaxSend(this.value)"> à la fois</label></b></div>` : `<div class="sp-row"><span>Concerts auto</span><b>réglages des concerts pas encore lus</b></div>`}
     ${routineLots()}
     <div class="sp-note">Concerts auto (tests sur auto/&lt;date&gt;, quand la semaine projette du quota perdu) : coupés, même sous « Tout consommer » ;
-      ou seulement quand au plus 2 PRs ouvertes vers release/* et concerts de release sont en vol ; ou toujours. Ceux déjà lancés finissent.</div></section>`;
+      ou seulement tant que plus de concerts sont libres que ceux gardés pour la release (AUTO_IDLE_KEEP, 1) ; ou toujours, le quota seul décide.
+      Au plus « à la fois » en même temps (de 1 au plafond des concerts${w ? `, ${esc(w.pool - w.improve)}` : ""} ; au moins 3 sous « Tout consommer »), un départ par drive au plus. Ceux déjà lancés finissent.</div></section>`;
   const fchip = (v, label) => `<button class="chip ${f === v ? "acc" : ""}" aria-pressed="${f === v}" onclick="choice.rtFilter=${f === v ? "null" : esc(JSON.stringify(v))};render()">${esc(label)}</button>`;
   const nk = "rt-new";
   if (drafts[nk + "-priority"] == null) drafts[nk + "-priority"] = "normale";

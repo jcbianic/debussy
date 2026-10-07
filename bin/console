@@ -917,7 +917,7 @@ def budget_mode(level: str) -> str:
     return lv["mode"] if lv and lv["active"] else "normal"
 
 
-WORKERS_CONF = ("POOL_SET", "IMPROVE_SET", "DRIVE_EVERY_SET", "AUTO_MODE", "BUILD_MODEL", "BUILD_EFFORT", "BUILD_ALERT_USD", "BUILD_HARD_USD")
+WORKERS_CONF = ("POOL_SET", "IMPROVE_SET", "DRIVE_EVERY_SET", "AUTO_MODE", "AUTO_MAX_SET", "BUILD_MODEL", "BUILD_EFFORT", "BUILD_ALERT_USD", "BUILD_HARD_USD")
 AUTO_MODES = ("off", "idle", "on")   # chantiers auto: never, only while more chantier slots are free than AUTO_IDLE_KEEP, always (guildery.conf AUTO_MODE)
 DRIVE_EVERY = (1, 120)   # minutes between two drive wakes, an integer within these bounds (guildery.conf, same rule)
 
@@ -926,8 +926,9 @@ def workers_cfg(live: dict | None = None) -> dict:
     """The settings in force for the chantiers (operating/workers.json over
     guildery.conf's defaults): the global pool and its improve-* share
     (proposal 2026-10-06-d24) and the drive's period without a budget
-    instruction's, whether auto chantiers start (off|idle|on), the builders'
-    model, effort, alert and safety stop (None: never)."""
+    instruction's, whether auto chantiers start (off|idle|on) and how many at
+    once (auto_max, proposal 2026-10-07-d15), the builders' model, effort,
+    alert and safety stop (None: never)."""
     try:
         w = json.loads(read(WORKERS))
     except ValueError:
@@ -936,7 +937,7 @@ def workers_cfg(live: dict | None = None) -> dict:
     live = live or conf(*WORKERS_CONF)
     return {"pool": int(live["POOL_SET"] or 0), "improve": int(live["IMPROVE_SET"] or 0),
             "drive_every_min": int(live["DRIVE_EVERY_SET"] or 0),
-            "auto": live["AUTO_MODE"],
+            "auto": live["AUTO_MODE"], "auto_max": int(live["AUTO_MAX_SET"] or 1),
             "build": {"model": live["BUILD_MODEL"], "effort": live["BUILD_EFFORT"],
                       "alert_usd": num(live["BUILD_ALERT_USD"]), "hard_usd": num(live["BUILD_HARD_USD"])},
             "by": w.get("by"), "at": w.get("at")}
@@ -5771,12 +5772,16 @@ def act(path: str, d: dict) -> dict:
             raise ValueError("modèle ou effort inconnu")
         if d.get("auto") not in AUTO_MODES:
             raise ValueError("concerts auto : off, idle ou on")
+        cap = int(n) - int(imp)   # the chantiers' share of the pool
+        amax = amount(d.get("auto_max")) or str(min(workers_cfg()["auto_max"], cap))   # absent: the value in force
+        if not amax.isdigit() or not 1 <= int(amax) <= cap:
+            raise ValueError(f"concerts auto à la fois : de 1 à {cap} (pool − auto-amélioration)")
         if not re.fullmatch(r"\d+(\.\d+)?", alert) or float(alert) <= 0:
             raise ValueError("alerte budget : un montant > 0 attendu")
         if hard and (not re.fullmatch(r"\d+(\.\d+)?", hard) or float(hard) < float(alert)):
             raise ValueError("arrêt de sécurité : un montant au moins égal à l'alerte, ou vide (jamais)")
         usd = lambda s: int(float(s)) if float(s).is_integer() else float(s)   # noqa: E731
-        doc = {"pool": int(n), "improve": int(imp), "drive_every_min": int(every), "auto": d["auto"],
+        doc = {"pool": int(n), "improve": int(imp), "drive_every_min": int(every), "auto": d["auto"], "auto_max": int(amax),
                "build": {"model": d["model"], "effort": d["effort"], "alert_usd": usd(alert),
                          "hard_usd": usd(hard) if hard else None},
                "by": "director via console", "at": now_iso()}

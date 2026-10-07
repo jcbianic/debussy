@@ -330,14 +330,15 @@ function queuePanel() {
 // Réglages des concerts, shown in Réglages › Concerts (bin/console /api/workers → operating/workers.json,
 // read by guildery.conf): the global pool (sessions at once, concerts and improve-*) and its improve-*
 // share (proposal 2026-10-06-d24), the drive's period, and the builders' model, effort, budget alert and
-// safety stop, for the next sessions. Whether auto chantiers start (`auto`, off|idle|on) is set from
-// Réglages › Routines (proposal 2026-10-06-d11, autoModeSend); /api/workers takes every field each time,
-// so each page sends the other's as they are in force (workersBody).
+// safety stop, for the next sessions. Whether auto chantiers start (`auto`, off|idle|on) and how many at
+// once (`auto_max`, proposal 2026-10-07-d15) are set from Réglages › Routines (proposal 2026-10-06-d11,
+// autoModeSend, autoMaxSend); /api/workers takes every field each time, so each page sends the other's as
+// they are in force (workersBody).
 const WK = ["pool", "improve", "drive_every_min", "model", "effort", "alert_usd", "hard_usd"];
 const AUTO_MODES = [["off", "coupés"], ["idle", "quand des slots de Concerts sont libres (1 gardé pour la release)"], ["on", "toujours"]];
 const autoModeLabel = m => (AUTO_MODES.find(([v]) => v === m) || [m, m || "?"])[1];
 const workersCur = w => { const b = w.build || {};
-  return {pool: w.pool, improve: w.improve, drive_every_min: w.drive_every_min, auto: w.auto, model: b.model, effort: b.effort, alert_usd: b.alert_usd, hard_usd: b.hard_usd}; };
+  return {pool: w.pool, improve: w.improve, drive_every_min: w.drive_every_min, auto: w.auto, auto_max: w.auto_max, model: b.model, effort: b.effort, alert_usd: b.alert_usd, hard_usd: b.hard_usd}; };
 const workersBody = (w, over) => Object.fromEntries(Object.entries({...workersCur(w), ...over}).map(([k, v]) => [k, String(v ?? "").trim()]));
 function workersPanel() {
   const w = S.workers_cfg;
@@ -360,7 +361,7 @@ function workersPanel() {
     </div>
     <p class="small muted" style="margin:.25rem 0 0">Soit ${esc(w.pool - w.improve)} concerts + ${esc(w.improve)} améliorations ; les concerts prennent les places d'amélioration libres tant qu'aucun Go n'attend.</p>
     <p class="small muted" style="margin:.25rem 0 0">Au-delà, le drive attend que la machine suive (file de vérif ≤ 4, charge ≤ 3/cœur).</p>
-    <p class="small muted" style="margin:.25rem 0 0">Concerts auto : <b>${esc(autoModeLabel(w.auto))}</b> — <a href="#settings/routines">Réglages › Routines</a>.</p>
+    <p class="small muted" style="margin:.25rem 0 0">Concerts auto : <b>${esc(autoModeLabel(w.auto))}, ${esc(w.auto_max)} à la fois</b> — <a href="#settings/routines">Réglages › Routines</a>.</p>
     <p class="small muted" style="margin-bottom:0">S'applique aux prochains concerts. Un musicien planifie puis exécute avec ce modèle ;
       au-delà de l'alerte il continue et le maestro est prévenu, l'arrêt de sécurité le coupe (vide : jamais).
       ${burn ? `Une consigne « Tout consommer » fixe le pool global à ${esc(P.pool)} jusqu'à son échéance.` : ""}
@@ -377,6 +378,11 @@ function sendWorkers() {
 function autoModeSend(mode) {
   if (!S.workers_cfg || mode === S.workers_cfg.auto) return;
   send("auto-mode", "/api/workers", workersBody(S.workers_cfg, {auto: mode}), r => { S.workers_cfg = r.workers; });
+}
+// The auto chantiers at once alone (Réglages › Routines): 1 to the chantiers' cap (pool − improve).
+function autoMaxSend(n) {
+  if (!S.workers_cfg || String(n) === String(S.workers_cfg.auto_max)) return;
+  send("auto-max", "/api/workers", workersBody(S.workers_cfg, {auto_max: n}), r => { S.workers_cfg = r.workers; });
 }
 
 function renderFactory() {
