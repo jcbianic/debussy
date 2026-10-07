@@ -1648,7 +1648,17 @@ function grillAnswerLabel(q, a) {
   const o = (q.options || []).find(x => x && x.key === a);
   return o ? `${o.key} — ${o.label}` : GRILL_ANSWERS[a] || a;
 }
-function grillCard(v, q, a) {
+// « Montre-moi » (proposal 2026-10-07-d17): a question's media are the bridge/review files named <x.y.z>-q<n>
+// (bin/console demos(): grill, q); a visual asked of Design (G.visuals: by him or by the griller) newer than
+// the last of them is « en préparation ». Neither is an answer: the card stays to settle.
+const grillMedia = (v, id) => (S.demos || []).filter(d => d.grill === v && d.q === id && d.kind !== "md").map(d => d.path);
+function grillVisual(v, id, vis) {
+  const m = grillMedia(v, id), last = Math.max(0, ...(S.demos || []).filter(d => m.includes(d.path)).map(d => +t(d.mtime) || 0));
+  const chip = m.length ? `<button type="button" class="chip acc" title="Voir les démos" onclick="openDemos(grillMedia('${esc(v)}', '${esc(id)}'))">▶ ${m.length} démo${m.length > 1 ? "s" : ""}</button>` : "";
+  const wait = vis && (+t(vis.at) || 0) > last ? `<span class="chip run" title="${vis.by === "director" ? "demandée par toi" : "préparée d'office par le griller"} ${esc(dayhm(vis.at))}"><span class="dot live"></span>démo en préparation (Design)</span>` : "";
+  return chip || wait ? `<div class="small" style="display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin:.4rem 0">${chip}${wait}</div>` : "";
+}
+function grillCard(v, q, a, vis) {
   const key = `gq-${v}-${q.id}`, sel = choice[key], rec = q.recommendation || {};
   const opts = (Array.isArray(q.options) ? q.options : []).filter(o => o && o.key);
   const pick = k => `onclick="choice['${esc(key)}']=${sel === k ? "null" : `'${esc(k)}'`};render()"`;
@@ -1657,7 +1667,7 @@ function grillCard(v, q, a) {
   const owner = q.owner && deptOf(q.owner) ? `<span class="chip" title="département qui porte la question">${emblem(q.owner, "av")}${esc(nameOf(q.owner))}</span>` : "";
   const head = `<div class="small muted gq-meta"><b>${esc(q.id)}</b>${q.round > 1 ? `<span>série ${esc(q.round)}</span>` : ""}${stakes}${owner}${(q.refs || []).map(ghRef).join(" ")}${deps}</div>
     <div class="q">${linkify(q.question, S.repo)}</div>
-    ${q.context ? `<div class="why">${linkify(q.context, S.repo)}</div>` : ""}
+    ${q.context ? `<div class="why">${linkify(q.context, S.repo)}</div>` : ""}${grillVisual(v, q.id, vis)}
     ${q.approach ? `<div class="why"><b>Approche de la Guildery :</b> ${linkify(q.approach, S.repo)}</div>` : ""}`;
   if (a && !sel) return `<div class="ask gq done" id="${esc(key)}">${head}
     <div class="sent">→ ${esc(grillAnswerLabel(q, a.answer))} · ${dayhm(a.at)} ${a.handled ? "· traitée" : `· en attente ${(a.answer === "dig" || v.startsWith("topic-")) && q.owner ? "de " + esc(nameOf(q.owner)) : "de Product"}`}
@@ -1665,22 +1675,25 @@ function grillCard(v, q, a) {
   const optBtns = opts.map(o => `<button class="${sel === o.key ? "sel" : ""} ${rec.key === o.key ? "rec" : ""}" ${pick(o.key)}><b>${esc(o.key)}</b>
       <span>${linkify(o.label, S.repo)}${rec.key === o.key ? `<span class="rec-tag">recommandé</span>` : ""}</span>
       ${o.effect ? `<span class="eff">${linkify(o.effect, S.repo)}</span>` : ""}</button>`).join("");
-  const ph = {other: "Ce que tu veux à la place (requis)", dig: "Ce qui te manque pour trancher (facultatif)"}[sel] || "Note (facultative)";
+  const ph = {other: "Ce que tu veux à la place (requis)", dig: "Ce qui te manque pour trancher (facultatif)", visual: "Ce que tu veux voir (facultatif) : « toute la page sur téléphone »"}[sel] || "Note (facultative)";
   return `<div class="ask gq" id="${esc(key)}">${head}
     ${opts.length ? `<div class="opts stack">${optBtns}</div>` : ""}
     ${rec.text ? `<div class="recwhy"><b>${opts.length ? "Pourquoi " + esc(rec.key || "") : "Recommandé"} :</b> ${linkify(rec.text, S.repo)}</div>` : ""}
     <div class="opts">${opts.length ? "" : `<button class="${sel === "agree" ? "sel" : ""}" ${pick("agree")} ${rec.text ? "" : "disabled"}>D'accord</button>`}
       <button class="${sel === "other" ? "sel" : ""}" ${pick("other")}>Autrement…</button>
       <button class="${sel === "dig" ? "sel" : ""}" ${pick("dig")} title="${esc(nameOf(q.owner || "product"))} t'explique dans la conversation, sans rien changer">À creuser</button>
-      <button class="${sel === "later" ? "sel" : ""}" ${pick("later")}>Plus tard</button></div>
+      <button class="${sel === "later" ? "sel" : ""}" ${pick("later")}>Plus tard</button>
+      ${v.startsWith("topic-") ? "" : `<button class="${sel === "visual" ? "sel" : ""}" ${pick("visual")} title="Design te prépare une démo ou un prototype de l'écran ; ce n'est pas une réponse, la carte reste à trancher">Montre-moi</button>`}</div>
     ${sel ? `<div class="form"><textarea data-draft="${esc(key)}" placeholder="${ph}"></textarea>
-      <div><button class="primary small" ${busy[key] ? "disabled" : ""} onclick="sendGrill('${esc(v)}','${esc(q.id)}')">Envoyer</button>
+      <div><button class="primary small" ${busy[key] ? "disabled" : ""} onclick="sendGrill('${esc(v)}','${esc(q.id)}')">${sel === "visual" ? "Demander à Design" : "Envoyer"}</button>
       <button class="small" onclick="choice['${esc(key)}']=null;render()">annuler</button></div></div>` : ""}</div>`;
 }
 function sendGrill(v, id) {
   const key = `gq-${v}-${id}`, c = choice[key], note = (drafts[key] || "").trim();
   if (c === "other" && !note) return alert("Dis ce que tu veux à la place.");
   const topic = v.startsWith("topic-");   // a topic grill's answer goes to its owner (renderTopicGrill)
+  if (c === "visual") return send(key, "/api/grill/visual", {version: v, question: id, note, thread: curConv("grill-" + v)},
+       () => { delete drafts[key]; choice[key] = null; });
   send(key, topic ? "/api/grill/topic/answer" : "/api/grill/answer", {[topic ? "topic" : "version"]: v, question: id, choice: c, note, thread: curConv("grill-" + v)},
        () => { delete drafts[key]; choice[key] = null; });
 }
@@ -1739,7 +1752,7 @@ function grillBody(rel) {
   const all = opened["grill-all-" + v], shown = qs.filter(q => all || !ans[q.id] || choice[`gq-${v}-${q.id}`]);
   const themes = [...GRILL_THEMES, ...[...new Set(qs.map(q => q.theme))].filter(t => !GRILL_THEMES.some(([k]) => k === t)).map(t => [t, t || "Autres"])];
   const groups = themes.map(([k, label]) => { const items = shown.filter(q => q.theme === k);
-    return items.length ? `<h3 class="gq-theme">${esc(label)} <span class="muted">${qs.filter(q => q.theme === k && ans[q.id]).length}/${qs.filter(q => q.theme === k).length}</span></h3>${items.map(q => grillCard(v, q, ans[q.id])).join("")}` : ""; }).join("");
+    return items.length ? `<h3 class="gq-theme">${esc(label)} <span class="muted">${qs.filter(q => q.theme === k && ans[q.id]).length}/${qs.filter(q => q.theme === k).length}</span></h3>${items.map(q => grillCard(v, q, ans[q.id], (G.visuals || {})[q.id])).join("")}` : ""; }).join("");
   const questions = `<section class="grill-qs"><h2 class="sec">Questions <span class="chip ${answered === qs.length ? "ok" : "acc"}">${answered}/${qs.length} répondues</span>
       ${answered ? `<button class="small" onclick="opened['grill-all-${esc(v)}']=${all ? 0 : 1};render()">${all ? "masquer les répondues" : answered > 1 ? `voir aussi les ${answered} répondues` : "voir aussi la répondue"}</button>` : ""}</h2>
       ${g.done ? `<div class="banner small">${linkify(g.done, S.repo)}</div>` : ""}
@@ -1982,7 +1995,7 @@ function scopeBody(rel) {
   const dept = id => { const d = deptOf(id); return `<span class="chip">${d ? emblem(d.id) : ""}${esc(d ? d.name : id)}</span>`; };
   const table = rows.length ? `<table class="list">${rows.map(i => `<tr>
       <td style="white-space:nowrap">${ghRef(i.number)}</td>
-      <td class="small">${esc(i.title)}${i.state !== "OPEN" ? ` <span class="chip ok">fermée</span>` : ""}</td>
+      <td class="small">${esc(i.title)}${i.state !== "OPEN" ? ` <span class="chip ok">fermée</span>` : ""} ${demoChip(i.number)}</td>
       <td>${i.priority ? `<span class="chip ${PRIO_CLS[i.priority] || ""}">${esc(i.priority)}</span>` : `<span class="chip warn" title="pas de priority:*">sans priorité</span>`}</td>
       <td>${i.depts.length ? i.depts.map(dept).join(" ") : `<span class="chip warn">sans département</span>`}${i.depts.length > 1 ? ` <span class="chip bad">double</span>` : ""}</td>
       <td class="small muted">${esc(i.type || "")}</td>

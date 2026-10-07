@@ -1723,8 +1723,9 @@ def docs() -> list[dict]:
 def demos() -> list[dict]:
     """Media and notes under bridge/review/, subfolders included (not their
     `src-*` build sources). The name says what a file shows: `pr-<n>-…` (a PR or
-    issue number, the page resolves which) and `release-<x.y.z>…`; a subfolder
-    (`promo/`) is a collection of its own."""
+    issue number, the page resolves which), `release-<x.y.z>…` and
+    `<x.y.z>-q<n>` (a grill question: `grill-1.4.0-q6-…`, Design's
+    `design-1.4.0-q6-…`); a subfolder (`promo/`) is a collection of its own."""
     root = HOME / "bridge/review"
     out = []
     for p in sorted(root.rglob("*"), key=lambda p: -p.stat().st_mtime):
@@ -1734,9 +1735,11 @@ def demos() -> list[dict]:
             continue
         num = re.search(r"(?:^|[-_])(?:pr|issue)-?(\d{3,5})(?=\D|$)", p.stem, re.I)
         ver = re.search(r"release-(\d+\.\d+(?:\.\d+)?)", p.stem, re.I)
+        gq = re.search(r"(?:^|[-_])(\d+\.\d+\.\d+)-(q\d+)(?=\D|$)", p.stem, re.I)
         out.append({"path": str(p.relative_to(HOME)), "name": p.name, "mtime": iso(p.stat().st_mtime),
                     "kind": "video" if p.suffix.lower() in (".webm", ".mp4") else "md" if p.suffix.lower() == ".md" else "image",
                     "num": int(num.group(1)) if num else None, "release": ver.group(1) if ver else None,
+                    "grill": gq.group(1) if gq else None, "q": gq.group(2).lower() if gq else None,
                     "folder": "/".join(rel.parts[:-1])})
     return out
 
@@ -3137,6 +3140,23 @@ def grill_pool(version: str) -> dict:
     return {k: e for k, e in v.items() if k.isdigit() and isinstance(e, dict)} if isinstance(v, dict) else {}
 
 
+# « Montre-moi » (proposal 2026-10-07-d17): the visuals asked of Design per
+# question, by him (/api/grill/visual) or by the griller (a question's
+# `visual`, bin/grill scan), bridge/grills/<x.y.z>.visuals.json
+# {"<qid>": {"by", "at", "message_id", …}}. A request newer than the
+# question's last media is « en préparation ».
+VISUALS_LOCK = threading.Lock()
+
+
+def grill_visuals(version: str) -> dict:
+    try:
+        v = json.loads((RS.GRILLS / f"{version}.visuals.json").read_text())
+    except (OSError, ValueError):
+        return {}
+    return {k: e for k, e in v.items() if isinstance(e, dict)} if isinstance(v, dict) else {}
+
+
+
 def grill_view(rel: dict, msgs: list[dict]) -> dict:
     v = rel["version"]
     g = RS.read_doc(RS.GRILLS, v, "questions")
@@ -3146,7 +3166,9 @@ def grill_view(rel: dict, msgs: list[dict]) -> dict:
     pool = [{"number": int(k), "note": str(e.get("note") or ""), "at": e.get("at")}
             for k, e in sorted(grill_pool(v).items(), key=lambda x: int(x[0])) if int(k) in nums]
     return {"doc": g, "answers": ans, "gate": RS.grill_gate(g, ans, RS.grill_waiver(v)),
-            "uncovered": sorted(nums - covers) if g else [], "pool": pool} | step_files(RS.GRILLS, v)
+            "uncovered": sorted(nums - covers) if g else [], "pool": pool,
+            "visuals": {q: {"by": str(e.get("by") or ""), "at": e.get("at")} for q, e in grill_visuals(v).items()}} \
+        | step_files(RS.GRILLS, v)
 
 
 # The topic grills (bin/grill topic, Director 2026-10-03): one feature of
@@ -6163,6 +6185,49 @@ def act(path: str, d: dict) -> dict:
             body += f"\n\nPorteur de la question : {owner}."
         return {"id": write_inbox({"to": owner if choice == "dig" else "product", "grill": version, "question": qid,
                                    "answer": choice, "release": version, "thread": th, "channel": "console"}, body)}
+
+    if path == "/api/grill/visual":
+        # « Montre-moi » on a grill card (proposal 2026-10-07-d17): no answer.
+        # A message to Design in the grill's conversation, `visual: request`
+        # without `answer` (RS.answers skips it: the card stays to settle, the
+        # gate doesn't count it); Design makes the screen and says so in the
+        # thread (department.md *Grill*, « Visuel demandé »).
+        version, qid = one_line(d.get("version"), 40), one_line(d.get("question"), 20)
+        if not RS.VERSION.fullmatch(version):
+            raise ValueError("release inconnue")
+        q = next((x for x in (RS.read_doc(RS.GRILLS, version, "questions") or {}).get("questions", [])
+                  if isinstance(x, dict) and x.get("id") == qid), None)
+        if not q:
+            raise ValueError("question introuvable (le grill a changé ?)")
+        note = clean(d.get("note"), 3000)
+        rec = q.get("recommendation") if isinstance(q.get("recommendation"), dict) else {}
+        body = f"Grill de la release {version} · question {qid} ({one_line(q.get('theme'), 20)}) : « {one_line(q.get('question'), 400)} »\n\n"
+        if q.get("context"):
+            body += f"Contexte : {one_line(q['context'], 1200)}\n"
+        if q.get("approach"):
+            body += f"Approche de la Guildery : {one_line(q['approach'], 800)}\n"
+        for o in q.get("options") or []:
+            if isinstance(o, dict) and o.get("key"):
+                body += f"Option {one_line(o['key'], 4)} — {one_line(o.get('label'), 300)} : {one_line(o.get('effect'), 600)}\n"
+        if rec.get("text"):
+            body += f"Recommandation{' ' + str(rec['key']) if rec.get('key') else ''} : {one_line(rec['text'], 800)}\n"
+        body += ("\n**Montre-moi** : je veux voir l'écran avant de trancher." + (f"\n\nNote : {note}" if note else "")
+                 + f"\n\nPrépare le visuel (department.md *Grill*, « Visuel demandé ») : "
+                 f"`bridge/review/grill-{version}-{qid}-<slug>.<png|webm>`, puis une ligne dans ce fil. "
+                 "Ce n'est pas une réponse : ne change rien au plan.")
+        th = str(d.get("thread") or "")
+        if not re.fullmatch(rf"grill-{re.escape(version)}(-\d{{8}}-\d{{6}})?", th):
+            th = f"grill-{version}"
+        mid = write_inbox({"to": "design", "visual": "request", "grill": version, "question": qid,
+                           "release": version, "thread": th, "channel": "console"}, body)
+        p = RS.GRILLS / f"{version}.visuals.json"
+        with VISUALS_LOCK:
+            reg = grill_visuals(version) | {qid: {"by": "director", "at": iso(time.time()), "message_id": mid}}
+            tmp = p.with_name(p.name + ".tmp")
+            tmp.write_text(json.dumps(reg, ensure_ascii=False, indent=1) + "\n")
+            os.replace(tmp, p)
+        STATE.bump()
+        return {"id": mid}
 
     if path == "/api/grill/topic/answer":
         # His answer to one question of a topic grill, in its own conversation

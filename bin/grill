@@ -5,7 +5,8 @@ Required at the beginning: nothing is built on a release until it passes.
 
   grill scan                  each tick: start a griller on a release whose grill was asked for,
                               the judge on a series it hasn't seen; in auto, post its answers;
-                              and a topic griller on a topic grill asked for
+                              a question's `visual` to Design; and a topic griller on a topic
+                              grill asked for
   grill <x.y.z>               start one now
   grill gate <x.y.z>          exit 0 if the release may be built, else 1 and why (bin/build);
                               a topic-<slug>: 1, not a release
@@ -62,6 +63,16 @@ number he would have to look up. `grill lint`, run by the griller before it
 stops: no `q<n>` anywhere; no `#<n>` in the question, options or
 recommendation; in context and approach each `#<n>` followed by its gloss in
 parentheses at its first mention. The numbers stay in `refs` and `depends_on`.
+
+A visual (proposal 2026-10-07-d17): a question the writer can't settle without
+seeing the screen carries `visual: {kind: demo|prototype, brief}` (griller.md,
+0 to 2 a series); `grill scan` asks Design for it once, in the grill's
+conversation (`from: product`, `to: design`, `visual: request`, `grill:`,
+`question:`, no `answer:`: not an answer, the gate doesn't count it), and
+records it in bridge/grills/<x.y.z>.visuals.json, where the console's
+« Montre-moi » records his own requests. A question already answered or
+already asked for gets none. Design names the file
+bridge/review/grill-<x.y.z>-<qid>-<slug>.<png|webm>: the card shows it.
 """
 import json
 import os
@@ -247,15 +258,15 @@ def modes() -> dict:
             if not v.startswith("_") and isinstance(e, dict) and e.get("mode") == "auto"}
 
 
-def post(meta: dict, body: str) -> str:
-    """An inbox message in the console's format (bin/tick routes it to Product)."""
+def post(meta: dict, body: str, sender: str = JUDGE) -> str:
+    """An inbox message in the console's format (bin/tick routes it by `to`)."""
     RS.INBOX.mkdir(parents=True, exist_ok=True)
     now = datetime.now(timezone.utc)
     stamp = now.strftime("%Y%m%dT%H%M%S")
-    mid = f"{JUDGE}-{stamp}-{meta['question']}"
-    head = {"from": JUDGE, "via": "auto", "message_id": mid, "at": now.strftime("%Y-%m-%dT%H:%M:%SZ")} | meta
+    mid = f"{sender}-{stamp}-{meta['question']}"
+    head = {"from": sender, "via": "auto", "message_id": mid, "at": now.strftime("%Y-%m-%dT%H:%M:%SZ")} | meta
     text = "---\n" + "".join(f"{k}: {v}\n" for k, v in head.items() if v not in (None, "")) + "---\n" + body.strip() + "\n"
-    name = f"{stamp}-{JUDGE}-{meta['question']}.md"
+    name = f"{stamp}-{sender}-{meta['question']}.md"
     tmp = RS.INBOX / f".{name}.part"   # bin/tick only reads *.md
     tmp.write_text(text)
     os.replace(tmp, RS.INBOX / name)
@@ -299,6 +310,67 @@ def auto_scan(msgs: list[dict]) -> None:
             continue   # not judged yet, or Product hasn't applied every answer
         req.write_text("\n")   # no focus: the griller asks what the answers opened
         print(f"grill-{version}: series {series(doc) + 1}/{rounds} asked (auto)")
+
+
+# ---- visuals --------------------------------------------------------------
+
+VISUAL_KINDS = {"demo": "une démo dans la vraie app", "prototype": "un prototype"}
+
+
+def visual_of(q: dict) -> dict | None:
+    """A question's `visual` (griller.md), or None: kind demo|prototype and a brief."""
+    v = q.get("visual")
+    if not isinstance(v, dict) or v.get("kind") not in VISUAL_KINDS:
+        return None
+    brief = re.sub(r"\s+", " ", str(v.get("brief") or "")).strip()[:800]
+    return {"kind": v["kind"], "brief": brief} if brief else None
+
+
+def visual_body(version: str, q: dict, vis: dict) -> str:
+    """The « Visuel demandé » message Design reads (department.md *Grill*)."""
+    line = lambda s, n: re.sub(r"\s+", " ", str(s or "")).strip()[:n]   # noqa: E731
+    rec = q.get("recommendation") if isinstance(q.get("recommendation"), dict) else {}
+    body = f"Grill de la release {version} · question {q['id']} ({line(q.get('theme'), 20)}) : « {line(q.get('question'), 400)} »\n\n"
+    if q.get("context"):
+        body += f"Contexte : {line(q['context'], 1200)}\n"
+    if q.get("approach"):
+        body += f"Approche de la Guildery : {line(q['approach'], 800)}\n"
+    for o in q.get("options") or []:
+        if isinstance(o, dict) and o.get("key"):
+            body += f"Option {line(o['key'], 4)} — {line(o.get('label'), 300)} : {line(o.get('effect'), 600)}\n"
+    if rec.get("text"):
+        body += f"Recommandation{' ' + str(rec['key']) if rec.get('key') else ''} : {line(rec['text'], 800)}\n"
+    return (body + f"\n**Visuel demandé d'office** (le griller) : {VISUAL_KINDS[vis['kind']]}. {vis['brief']}"
+            + f"\n\nPrépare-le (department.md *Grill*, « Visuel demandé ») : "
+            f"`bridge/review/grill-{version}-{q['id']}-<slug>.<png|webm>`, puis une ligne dans ce fil. "
+            "Ce n'est pas une réponse : ne change rien au plan.")
+
+
+def visual_scan(msgs: list[dict]) -> None:
+    """Each tick, every release grill once its griller is done: each question
+    with a `visual`, not answered and not asked for yet (bridge/grills/
+    <x.y.z>.visuals.json, his « Montre-moi » included), asked of Design."""
+    busy = {s.get("role", "") for s in RS.running_records()}
+    for p in sorted(RS.GRILLS.glob("*.json")):
+        version = p.stem
+        if not RS.VERSION.fullmatch(version) or f"grill-{version}" in busy:
+            continue
+        doc = RS.read_doc(RS.GRILLS, version, "questions")
+        reg_p = RS.GRILLS / f"{version}.visuals.json"
+        ans, reg, th, n = RS.answers(msgs, "grill", version, "question"), read_json(reg_p), "", 0
+        for qid, q in questions(doc).items():
+            vis = visual_of(q)
+            if not vis or qid in ans or qid in reg:
+                continue
+            th = th or thread(version)
+            mid = post({"to": "design", "visual": "request", "grill": version, "question": qid, "release": version,
+                        "thread": th, "channel": "console"}, visual_body(version, q, vis), sender="product")
+            reg[qid] = {"by": "griller", "kind": vis["kind"], "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                        "message_id": mid}
+            write_json(reg_p, reg)
+            n += 1
+        if n:
+            print(f"grill-{version}: {n} visual(s) asked of Design")
 
 
 def switch(version: str, arg: str) -> int:
@@ -346,7 +418,7 @@ def calibrate(versions: list[str]) -> tuple[list[str], dict]:
         qs, vs = questions(doc), verdicts(v, doc)
         his, auto = {}, {}
         for m in msgs:
-            if m.get("grill") == v and m.get("question"):
+            if m.get("grill") == v and m.get("question") and m.get("answer"):   # a « Montre-moi » is no answer
                 if m["who"] == "director":
                     his[m["question"]] = m
                 elif m.get("from") == JUDGE:
@@ -493,6 +565,7 @@ def main(argv: list[str]) -> int:
         RS.scan(RS.GRILLS, "grill-", start)
         RS.scan(RS.GRILLS, "grill-", topic_start, RS.TOPIC)
         msgs = RS.box_messages()
+        visual_scan(msgs)   # before the judge's answers: a visual asked now still helps him re-answer
         judge_scan(msgs)
         auto_scan(msgs)
         return 0

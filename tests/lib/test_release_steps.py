@@ -226,6 +226,15 @@ class Messages(unittest.TestCase):
         self.assertEqual(RS.answers(msgs, "grill", "1.3.11", "question"),
                          {"q1": {"answer": "A", "at": "t2", "handled": True}})
 
+    def test_visual_request_is_no_answer(self):
+        # « Montre-moi » (bin/console /api/grill/visual, bin/grill scan): the card stays open, the gate closed.
+        show = {"grill": "1.4.0", "question": "q6", "visual": "request", "to": "design", "handled": True}
+        msgs = [{"grill": "1.4.0", "question": "q5", "answer": "A", "at": "t1", "handled": True},
+                show | {"question": "q5"}, show]
+        ans = RS.answers(msgs, "grill", "1.4.0", "question")
+        self.assertEqual(ans, {"q5": {"answer": "A", "at": "t1", "handled": True}})
+        self.assertEqual(RS.grill_gate({"questions": [q("q5"), q("q6")]}, ans)["unanswered"], ["q6"])
+
     def test_conversation(self):
         msgs = [{"thread": "grill-1.3.11", "who": "director", "to": "product", "at": "t1", "body": "hello", "file": "f1"},
                 {"thread": "grill-1.3.11-20261003-001010", "who": "guildery", "from": "product", "to": "tech",

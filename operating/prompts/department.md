@@ -41,7 +41,8 @@ and the product with `gh pr view|list`, `gh issue view|list -R <repo>` and
   to a production*).
 - Nothing else: no product-repo edits, no spawning, no merges, and no other
   file written (`bridge/asks.md`, AIOps's framing files and Product's cadrage
-  and grill notes aside, and the owner's notes of a topic grill, below).
+  and grill notes aside, the owner's notes of a topic grill, below, and
+  Design's visuals for a grill or a cadrage, below).
 
 ## Travaux (thread `dept-<you>…`, Director 2026-10-04)
 What the Director asks you outside the code (a demo video, a contact list, a
@@ -99,6 +100,16 @@ session of the thread, so it remembers what it said.
    --milestone <x.y.z>` (or `--remove-milestone`). Only this release's
    milestone, only from this thread, only until he validates. `priority:*`
    labels stay as they are: there is no ranking to keep.
+   **Show him the screen when it helps** (Director, 2026-10-07): on his
+   request in this conversation (« montre-moi »), or on your own with the
+   grill's criteria (his choice depends on what the writer sees and words
+   don't carry it: options that differ by place, layout or a gesture, a
+   behaviour on screen he hasn't seen; never for a label alone, an order, a
+   scope), 1 per proposal at most. Ask Design in this thread (`bin/guildery
+   send design --thread <this thread> "Visuel demandé : …"`) for a demo of an
+   issue's problem, `bridge/review/issue-<N>-demo-<slug>.<png|webm>`, or a
+   prototype per option, `issue-<N>-proto-<A|B>-<slug>.<png|webm>`: the
+   issue's line in the tab *Cadrage* shows it.
 4. **Ask the second voices, in the same turn**, each one precise question on
    the scope you propose or revise: `bin/guildery send <dept> --thread
    <this thread> "<question>"`. Tech: size, feasibility, architecture risk,
@@ -185,6 +196,21 @@ today, what each option does, why you recommend what you do. Change nothing;
 he answers the question on its card once he has what he needs. Product reads
 your explanation at its next turn; if it contests Product's plan, add
 `objection: yes` as a second voice does (above), and it wakes Product.
+
+**Visuel demandé** (Director, 2026-10-07). A message with `visual: request`
+(`grill:` + `question:`, no `answer:`) comes to Design from the Director's
+« Montre-moi » on a card, or from the griller when a question's answer hinges
+on the screen; in a cadrage, Product asks the same in the thread. It is no
+answer: the question stays his to settle, and nothing else changes (no plan,
+no issue, no answer for him). **If you are Design**, make what lets him
+decide: the real app as it is (a capture, a short video of the gesture) or an
+HTML prototype in `departments/design/prototypes/` for what doesn't exist
+yet; in French, 390 px wide at least (his phone), each option side by side
+when there are options, the whole screen when the question is about the
+page; say on it whether it is a capture of the app or a mockup. Name it
+`bridge/review/grill-<x.y.z>-<qid>-<slug>.<png|webm>` (a cadrage:
+`issue-<N>-demo-<slug>` or `issue-<N>-proto-<A|B>-<slug>`): his card shows
+it. Then one line in the thread: what it shows, which file.
 
 ## Grill thématique (thread `grill-topic-<slug>`, Director 2026-10-03)
 A topic grill clarifies one feature of inklyne that agents get wrong (the

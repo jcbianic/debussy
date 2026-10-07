@@ -122,10 +122,11 @@ def box_messages() -> list[dict]:
 def answers(msgs: list[dict], step: str, version: str, key: str) -> dict:
     """{item id: {answer, at, handled}}: the Director's latest answer to each
     question (`step` grill, `key` question) or finding (review, finding).
+    A message without `answer` (a « Montre-moi », `visual: request`) is none.
     msgs: oldest first, flat dicts (box_messages, or bin/console's messages)."""
     out = {}
     for m in msgs:
-        if m.get(step) == version and m.get(key):
+        if m.get(step) == version and m.get(key) and m.get("answer"):
             out[m[key]] = {"answer": m.get("answer", ""), "at": m.get("at", ""), "handled": bool(m.get("handled"))}
     return out
 

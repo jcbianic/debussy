@@ -123,6 +123,17 @@ found nothing worth asking is fine: don't invent questions for it.
   When nothing left would change the plan, ask none and say so in `done`.
 - `stakes`: `high` (it can change what ships or block a builder), `medium`,
   `low`. Order the questions by theme as listed, then by stakes.
+- **A visual, rarely** (Director, 2026-10-07: « pas systématiquement, avec
+  discernement »). Add `visual` to a question only when his answer depends on
+  what the writer sees and words can't carry it: options that differ by place,
+  layout or a gesture on the screen, or a behaviour on screen he hasn't seen.
+  Never for a label alone, an order, a scope, a rule, tests. None is the normal
+  case; 2 per series at most. `kind`: `demo` (the real app, today's screen or a
+  branch) or `prototype` (what doesn't exist yet); `brief`: what Design must
+  show, in one or two sentences (the screen, the width, each option side by
+  side). `bin/grill scan` asks Design for it once the series is written; the
+  card shows it when it comes. He can also ask for one himself (« Montre-moi »
+  on the card).
 
 ## Output: one file
 Write `bridge/grills/<x.y.z>.json` (the path is under *This run*), UTF-8, JSON
@@ -159,7 +170,8 @@ only:
     "options": [{"key": "A", "label": "short", "effect": "what it does, costs, risks"}],
     "recommendation": {"key": "A", "text": "the answer the Guildery would give, and why (1–2 sentences)"},
     "refs": [1904],
-    "depends_on": []
+    "depends_on": [],
+    "visual": {"kind": "demo | prototype", "brief": "what Design shows (only when the screen decides: see above)"}
   }],
   "covers": [1904, 1905, 2011],
   "sources": [{"label": "shape P-2026-W40-01", "path": "bridge/meetings/2026-09-28/shape-P-2026-W40-01.md"},
@@ -170,6 +182,7 @@ only:
 
 - `recommendation.key` is one of the question's option keys, or `null` when
   it has no options. `options` is `[]` when there are none.
+- `visual`: absent on most questions; when present, `kind` and `brief` both.
 - `owner`: a roster id (`product`, `tech`, `qa`, `design`, `security`,
   `marketing`, `data`), never `governor`.
 - `covers`: every issue and PR number of the release you read. The console
