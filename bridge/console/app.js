@@ -4141,12 +4141,12 @@ function renderDeptGraph() {
   const chips = list => list.length ? list.map(n => `<span class="chip">${emblem(n.id, "av")}${esc(nameOf(n.id))}</span>`).join(" ") : `<span class="small muted">aucun</span>`;
   const iso = nodes.filter(n => cls(n) === "iso"), rcv = nodes.filter(n => cls(n) === "rcv");
   return subNav("departments") + `<section class="panel" style="padding:1rem">${head}
-    <div class="dgk"><span><i style="background:var(--accent)"></i>fil (un département en interroge un autre)</span><span><i style="background:var(--violet)"></i>passation au maestro ([@dept])</span><span><i style="background:var(--warn)"></i>les deux</span><span>épaisseur : nombre d'échanges sur ${days} j · survol : le détail</span></div>
+    <div class="dgk"><span><i style="background:var(--accent)"></i>fil (une question ou sa réponse)</span><span><i style="background:var(--violet)"></i>passation au maestro ([@dept])</span><span><i style="background:var(--warn)"></i>les deux</span><span>épaisseur : nombre d'échanges sur ${days} j · survol : le détail</span></div>
     ${g.edges.length ? "" : `<div class="small muted">Aucun échange sur ${days} j.</div>`}
     <svg class="dg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Graphe des échanges entre départements">${edges}${dots}</svg>
     <div class="sp-row" style="margin-top:10px"><span>Isolés (aucun échange sur ${days} j)</span><b style="flex-wrap:wrap;justify-content:flex-end">${chips(iso)}</b></div>
     <div class="sp-row"><span>En réception seulement (reçoit, n'envoie jamais)</span><b style="flex-wrap:wrap;justify-content:flex-end">${chips(rcv)}</b></div>
-    <div class="small muted" style="margin-top:8px">Le graphe reflète le protocole plus que l'entente : les secondes voix n'ont pas le droit d'initier un échange avec un autre département, un département isolé ou en réception seulement peut n'avoir aucun canal ouvert. Une passation sans son tag [@dept] n'est pas comptée.</div>
+    <div class="small muted" style="margin-top:8px">Le graphe reflète le protocole plus que l'entente : une seconde voix n'interroge pas un autre département, elle répond dans le fil où on l'interroge (une réponse comptée par question) ; un département isolé ou en réception seulement peut n'avoir aucun canal ouvert. Une passation sans son tag [@dept] n'est pas comptée.</div>
   </section>`;
 }
 // Comités (#committees): convene one (the departments invited, a topic), then the ones convened.

@@ -1613,7 +1613,7 @@ def usage_history(days: int = 30) -> dict:
             "by_purpose": by("purpose"), "by_role": by("role")}
 
 
-_DEPT_EV: dict[str, tuple[int, list[tuple[datetime, str, str, str]]]] = {}   # day -> (bytes consumed, its exchanges (t, kind, from, to))
+_DEPT_EV: dict[str, tuple[int, list[tuple]]] = {}   # day -> (bytes consumed, its raw exchanges, see _dept_exchange)
 _DEPT_LOCK = threading.Lock()
 _HANDOFF_TAG = re.compile(r"\[@([\w-]+)\]")
 
@@ -1622,10 +1622,15 @@ def dept_graph(days: int = 7) -> dict:
     """Who talks to whom between departments over the last `days` days
     (Pupitres › Interactions): directed edges [{from, to, kind, n}], kind
     "thread" for a message.director between two roster ids (a thread's message
-    one department addresses another), "handoff" for a mail.governor whose
-    excerpt opens on « [@<id>] » (a department passing work to the governor);
-    and per roster node {id, sent, received, last}. A handoff that forgets its
-    tag is not counted. Cached per day file on its size, like quota_history."""
+    one department addresses another) and for its answer: the first
+    message.guildery the asked department posts in that thread after it counts
+    once, asked → asker (a later question to it in the thread replaces the
+    wait; its further messages to the Director there don't count); "handoff"
+    for a mail.governor whose excerpt opens on « [@<id>] » (a department
+    passing work to the governor); and per roster node {id, sent, received,
+    last}. A handoff that forgets its tag is not counted. Cached per day file
+    on its size, like quota_history, the raw tuples: pairing runs on all that
+    is read, the window filters on the answer's time."""
     now = datetime.now(PARIS)
     keep = {(now.date() - timedelta(days=i)).isoformat() for i in range(61)}
     found = []
@@ -1653,7 +1658,17 @@ def dept_graph(days: int = 7) -> dict:
     ids = [d.get("id") for d in roster() if d.get("id")]
     since, edges = now - timedelta(days=days), Counter()
     nodes = {i: {"id": i, "sent": 0, "received": 0, "last": None} for i in ids}
-    for t, kind, src, dst in sorted(found, key=lambda x: x[0]):
+    waits: dict[tuple[str, str], str] = {}   # (thread, asked) -> asker: a question not answered yet
+    for t, kind, src, *rest in sorted(found, key=lambda x: x[0]):
+        if kind == "reply":
+            dst = waits.pop((rest[0], src), None)
+            if dst is None:
+                continue
+            kind = "thread"
+        else:
+            dst = rest[0]
+            if kind == "thread" and rest[1]:
+                waits[(rest[1], dst)] = src
         if t < since or src == dst or src not in nodes or dst not in nodes:
             continue
         edges[(src, dst, kind)] += 1
@@ -1665,10 +1680,12 @@ def dept_graph(days: int = 7) -> dict:
             "nodes": [nodes[i] for i in ids]}
 
 
-def _dept_exchange(line: bytes) -> tuple[datetime, str, str, str] | None:
-    """(t, kind, from, to) of a line dept_graph counts, roster aside: the ids
-    are checked against the roster of the request, not the cached one."""
-    if b'"message.director"' not in line and b'"mail.governor"' not in line:   # most lines: no JSON parse
+def _dept_exchange(line: bytes) -> tuple | None:
+    """What dept_graph pairs and counts in a line, roster aside (the ids are
+    checked against the roster of the request, not the cached one): a question
+    (t, "thread", from, to, thread or None), an answer (t, "reply", from,
+    thread), a handoff (t, "handoff", from, "governor")."""
+    if b'"message.director"' not in line and b'"mail.governor"' not in line and b'"message.guildery"' not in line:   # most lines: no JSON parse
         return None
     try:
         e = json.loads(line)
@@ -1676,7 +1693,10 @@ def _dept_exchange(line: bytes) -> tuple[datetime, str, str, str] | None:
         if not t:
             return None
         if e.get("kind") == "message.director" and isinstance(e.get("from"), str) and isinstance(e.get("to"), str):
-            return t, "thread", e["from"], e["to"]
+            th = e.get("thread")
+            return t, "thread", e["from"], e["to"], th if isinstance(th, str) and th else None
+        if e.get("kind") == "message.guildery" and isinstance(e.get("from"), str) and isinstance(e.get("thread"), str) and e["thread"]:
+            return t, "reply", e["from"], e["thread"]
         if e.get("kind") == "mail.governor":
             m = _HANDOFF_TAG.match(e.get("excerpt") or "")
             return (t, "handoff", m.group(1), "governor") if m else None
