@@ -6,11 +6,13 @@ fails while tests/fail exists: the real one would run this file again), a
 systemctl shim on PATH that only notes its calls. Worktrees sit beside it, in
 the test's temp dir; git reads no user or system config.
 """
+import fcntl
 import json
 import os
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 
 from tests.support import ROOT, tmp_home
@@ -90,10 +92,10 @@ class Land(unittest.TestCase):
         self.commit(wt, changes)
         return wt
 
-    def land(self, slug, *, from_wt=None):
+    def land(self, slug, *, from_wt=None, env=None):
         """bin/land <slug>, the home's, or the worktree's copy when from_wt is given."""
         land = (from_wt or self.home) / "bin/land"
-        return subprocess.run([str(land), slug], capture_output=True, text=True, env=self.env,
+        return subprocess.run([str(land), slug], capture_output=True, text=True, env=env or self.env,
                               stdin=subprocess.DEVNULL, timeout=60)
 
     def events(self):
@@ -151,6 +153,25 @@ class Land(unittest.TestCase):
         r = self.land("red")
         self.assertEqual(r.returncode, 3, r.stderr)
         self.assertEqual(self.events()[-1]["kind"], "land.refused")
+
+    def test_no_lock_wait_refuses_at_once_while_held_and_lands_once_free(self):
+        # The tick passes LAND_LOCK_WAIT_S=0, which Homebrew's flock refuses as « -w 0 ».
+        self.branch("now", {"lib.txt": "now\n"})
+        env = dict(self.env, LAND_LOCK_WAIT_S="0")
+        (self.home / "runtime").mkdir(exist_ok=True)
+        with open(self.home / "runtime/land.lock", "a") as held:
+            fcntl.flock(held, fcntl.LOCK_EX)
+            start = time.monotonic()
+            r = self.land("now", env=env)
+            elapsed = time.monotonic() - start
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertLess(elapsed, 3, "bin/land waited for the lock")
+        refused = self.events()[-1]
+        self.assertEqual((refused["kind"], refused["reason"]), ("land.refused", "lock"))
+        r = self.land("now", env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.events()[-1]["kind"], "land.ok")
+        self.assertEqual((self.home / "lib.txt").read_text(), "now\n")
 
     def test_fewer_tests_than_the_last_landing_is_refused_until_restored(self):
         self.branch("more", {"tests/cases": "one\ntwo\nthree\nfour\n"})

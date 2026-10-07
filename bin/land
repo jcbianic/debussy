@@ -84,7 +84,9 @@ main() {
   local wait=${LAND_LOCK_WAIT_S:-300}
   mkdir -p "$home/runtime"
   exec 9>>"$home/runtime/land.lock"
-  flock -w "$wait" 9 || refuse 1 lock "another landing held runtime/land.lock for ${wait}s; rerun later"
+  # -n for no wait: Homebrew's flock (macOS) refuses -w 0, which the tick passes.
+  if [ "$wait" -gt 0 ] 2>/dev/null; then flock -w "$wait" 9; else flock -n 9; fi \
+    || refuse 1 lock "another landing held runtime/land.lock for ${wait}s; rerun later"
 
   local wt
   wt=$(g "$home" worktree list --porcelain | awk -v b="branch refs/heads/$slug" '
