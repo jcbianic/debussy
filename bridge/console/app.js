@@ -1069,7 +1069,7 @@ function prCard(pr, rel, fold) {
   }
   return `<div class="card clickable ${mine ? "mine" : ""} ${idle ? "waiting" : ""}" ${cardClick({id: "pr-" + pr.number, to: "governor", title: "PR #" + pr.number})}>
     <div class="t">${pinMark("pr-" + pr.number)}<a href="${esc(pr.url)}" target="_blank">#${pr.number}</a> ${esc(pr.title)} ${talk("pr-" + pr.number, "governor", "PR #" + pr.number)}</div>
-    <div class="meta">${PR_SUB[st] ? `<span class="chip ${st === "fixes" ? "warn" : "vio"}">${PR_SUB[st]}</span>` : ""}<span class="chip" title="lignes ajoutées / supprimées">+${pr.additions} −${pr.deletions}</span>${ci}
+    <div class="meta">${PR_SUB[st] ? `<span class="chip ${st === "fixes" ? "warn" : "vio"}">${PR_SUB[st]}</span>` : ""}${diffChip(pr)}${ci}
       ${pr.stacked_on ? `<a class="chip warn" href="https://github.com/${S.repo}/pull/${pr.stacked_on}" target="_blank" title="sa base est la branche de #${pr.stacked_on} : à merger après elle, puis à recibler sur ${esc(rel.branch)}">empilée sur #${pr.stacked_on}</a>` : ""}
       ${issues ? `<span class="small muted">${issues}</span>` : ""}${proofChip(pr.proof)}${demoChip(pr.number)}${mine ? whoChip("director") : ""}${idle ? WAIT_CHIP : ""}</div>
     <div class="why">${idle ? waitWhy([pr.number, ...(pr.issues || [])]) : esc(why)}</div>${liveRuns(prKeys(pr), pr)}
@@ -2670,6 +2670,109 @@ galLand.addEventListener("change", () => {
   if (v && v.requestFullscreen && !fs) v.requestFullscreen().catch(() => {});
 });
 
+// ------------------------------------------------------------- PR diff
+// A PR's diff read in the console (proposal 2026-10-06-d49): its +N −M chip opens it full screen, from
+// GET /api/pr/diff (the inklyne checkout, not GitHub). dv: {pr, got: {ctx: response}, err: {ctx: text}, open:
+// {path: bool}, memo: {key: html}}. A file's body is built only when open, and kept (memo) so the periodic renders
+// redo nothing; lock and generated files start folded. Closed by ✕, Escape or back (its own history entry).
+let dv = null;
+const dvPrefs = Object.assign({side: false, wrap: false, ctx: "3"}, store("diffPrefs") || {});
+const DV_FOLD = /(^|\/)package-lock\.json$|\.lock$|\.min\.|\.snap$/;
+const dvWide = () => innerWidth > 900;
+// The +N −M of a PR's card (files: and its detail's file count), a button to its diff.
+const diffChip = (pr, files) => `<button type="button" class="chip dchip" title="lire le diff" aria-label="lire le diff (+${pr.additions} −${pr.deletions})" onclick="openDiff(${+pr.number})">+${pr.additions} −${pr.deletions}${files && pr.files ? ` · ${pr.files} fichiers` : ""}</button>`;
+function openDiff(n) {
+  const [pr] = findPR(n);
+  if (!pr) return;
+  dv = {pr: {number: pr.number, title: pr.title, url: pr.url, head: pr.head}, got: {}, err: {}, open: {}, memo: {}};
+  history.pushState({diff: n}, "");
+  diffLoad();
+}
+async function diffLoad() {
+  const d = dv, ctx = dvPrefs.ctx;
+  render();
+  if (d.got[ctx] || d.err[ctx] || d.busy === ctx) return;
+  d.busy = ctx;
+  try {
+    const r = await fetch(`/api/pr/diff?n=${d.pr.number}&ctx=${ctx}`);
+    if (r.status === 401) { location.reload(); return; }
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.files) d.got[ctx] = j; else d.err[ctx] = j.error || r.statusText;
+  } catch (e) { d.err[ctx] = e.message; }
+  if (d.busy === ctx) d.busy = null;
+  if (dv === d) render();
+}
+function diffClose() { if (history.state && history.state.diff) history.back(); else { dv = null; render(); } }
+window.addEventListener("popstate", () => { if (dv) { dv = null; render(); } });
+if (history.state && history.state.diff) history.replaceState(null, "");   // reloaded on a diff's entry: the view is gone
+function diffPref(k, v) { dvPrefs[k] = v; store("diffPrefs", dvPrefs); if (k === "ctx") diffLoad(); else render(); }
+const dvOpen = f => dv.open[f.path] ?? !DV_FOLD.test(f.path);
+function diffToggle(i) { const f = dv.got[dvPrefs.ctx].files[i]; dv.open[f.path] = !dvOpen(f); render(); }
+function diffJump(i) {
+  const f = dv.got[dvPrefs.ctx].files[i];
+  if (!dvOpen(f)) { dv.open[f.path] = true; render(); }
+  const el = document.getElementById("dvf-" + i);
+  if (el) el.scrollIntoView({block: "start"});
+}
+function diffRows(h, side) {   // one hunk's rows; side by side, a run of − beside the run of + that follows it
+  const num = n => `<td class="dn">${n ?? ""}</td>`, cls = {"+": "d-add", "-": "d-del", " ": ""};
+  const code = l => `<td class="dc ${cls[l.t]}">${esc(l.text)}</td>`;
+  if (!side) return h.lines.map(l => `<tr class="${cls[l.t]}">${num(l.old)}${num(l.new)}<td class="dc">${esc(l.text)}</td></tr>`).join("");
+  const half = (l, k) => l ? `<td class="dn ${cls[l.t]}">${l[k] ?? ""}</td>${code(l)}` : `<td class="dn dx"></td><td class="dc dx"></td>`;
+  const rows = [], L = h.lines;
+  for (let i = 0; i < L.length;) {
+    if (L[i].t === " ") { rows.push([L[i], L[i]]); i++; continue; }
+    const del = [], add = [];
+    while (i < L.length && L[i].t === "-") del.push(L[i++]);
+    while (i < L.length && L[i].t === "+") add.push(L[i++]);
+    for (let k = 0; k < Math.max(del.length, add.length); k++) rows.push([del[k], add[k]]);
+  }
+  return rows.map(([a, b]) => `<tr>${half(a, "old")}${half(b, "new")}</tr>`).join("");
+}
+function diffBody(f, i, side) {
+  const key = `${dv.pr.number}|${dvPrefs.ctx}|${side}|${i}`;   // also its data-memo: morph leaves it unvisited
+  if (dv.memo[key]) return dv.memo[key];
+  const span = side ? 4 : 3;
+  const body = f.binary ? `<div class="small muted dv-note">Fichier binaire : pas de diff texte.</div>`
+    : !f.hunks.length ? `<div class="small muted dv-note">${f.status === "R" ? "Renommé sans changement de contenu." : "Aucune ligne changée (mode ou fichier vide)."}</div>`
+    : `<div class="dv-scroll" data-memo="${esc(key)}"><table class="dt ${side ? "side" : ""}">${side ? `<colgroup><col class="cn"><col><col class="cn"><col></colgroup>` : ""}${f.hunks.map(h =>
+        `<tr class="dh"><td colspan="${span}">${esc(h.header)}</td></tr>${diffRows(h, side)}`).join("")}</table></div>`;
+  return (dv.memo[key] = body);
+}
+function renderDiff() {
+  if (!dv) return "";
+  const {pr} = dv, ctx = dvPrefs.ctx, d = dv.got[ctx], err = dv.err[ctx], side = dvPrefs.side && dvWide();
+  const seg = (k, v, label, tip, off) => `<button class="small ${dvPrefs[k] === v ? "sel" : ""}" ${off ? "disabled" : ""} title="${tip}" onclick='diffPref("${k}", ${JSON.stringify(v)})'>${label}</button>`;
+  const files = d ? d.files : [];
+  const add = files.reduce((s, f) => s + f.additions, 0), del = files.reduce((s, f) => s + f.deletions, 0);
+  const tag = f => f.status === "A" ? `<span class="chip ok">ajouté</span>` : f.status === "D" ? `<span class="chip bad">supprimé</span>` : f.status === "R" ? `<span class="chip vio">renommé</span>` : "";
+  const name = f => f.previous ? `<span class="muted">${esc(f.previous)} →</span> ${esc(f.path)}` : esc(f.path);
+  const counts = f => f.binary ? `<span class="chip">binaire</span>` : `<span class="d-n"><span class="d-a">+${f.additions}</span> <span class="d-d">−${f.deletions}</span></span>`;
+  const short = s => esc(s).replace(/\b([0-9a-f]{8})[0-9a-f]{32}\b/g, "$1");   // a sha in the base: its 8 first
+  const top = `<div class="dv-top">
+      <b class="dv-title"><a href="${esc(pr.url)}" target="_blank">#${pr.number}</a> ${esc(pr.title)}</b>
+      <button class="small" onclick="diffClose()" title="fermer (Échap)">✕</button></div>
+    <div class="dv-bar">
+      <span class="small muted"><code title="${esc(d ? d.base : "")}">${d ? short(d.base) : "…"}</code> ← <code>${esc(pr.head)}</code>${d ? ` · <code title="${esc(d.sha)}">${esc(d.sha.slice(0, 8))}</code>` : ""}</span>
+      ${d ? `<span class="small">${counts({additions: add, deletions: del})} · ${files.length} fichier${files.length > 1 ? "s" : ""}</span>` : ""}
+      <a class="small" href="${esc(pr.url)}/files" target="_blank">GitHub ↗</a><span class="spacer"></span>
+      <span class="seg">${seg("side", false, "Unifié", "une colonne")}${seg("side", true, "Côte à côte", dvWide() ? "avant à gauche, après à droite" : "au-dessus de 900 px", !dvWide())}</span>
+      <span class="seg">${seg("wrap", false, "Sans retour", side ? "côte à côte : toujours replié" : "défilement horizontal", side)}${seg("wrap", true, "Retour à la ligne", side ? "côte à côte : toujours replié" : "les longues lignes repliées", side)}</span>
+      <span class="seg">${seg("ctx", "3", "3 lignes", "3 lignes de contexte")}${seg("ctx", "fn", "Fonction", "la fonction autour de chaque changement")}${seg("ctx", "all", "Fichier entier", "tout le fichier autour des changements")}</span></div>`;
+  const list = files.map((f, i) => `<button class="dv-fl" data-key="dvl-${i}" onclick="diffJump(${i})" title="${esc(f.previous ? f.previous + " → " + f.path : f.path)}">
+      <span class="dv-p">${name(f)}</span>${tag(f)}${counts(f)}</button>`).join("");
+  const main = err ? `<div class="banner bad small">Diff indisponible : ${esc(err)}. <a href="${esc(pr.url)}/files" target="_blank">Fichiers sur GitHub</a></div>`
+    : !d ? `<div class="small muted dv-note">chargement…</div>`
+    : !files.length ? `<div class="small muted dv-note">Aucun fichier changé.</div>`
+    : files.map((f, i) => { const open = dvOpen(f);
+      return `<section class="dv-file" id="dvf-${i}" data-key="dvf-${i}">
+        <button class="dv-fh" aria-expanded="${open}" onclick="diffToggle(${i})"><span class="dv-chev">${open ? "▾" : "▸"}</span><span class="dv-p">${name(f)}</span>${tag(f)}${counts(f)}</button>
+        ${open ? diffBody(f, i, side) : ""}</section>`; }).join("");
+  return `<div class="dv ${dvPrefs.wrap ? "wrap" : ""}" role="dialog" aria-modal="true" aria-label="Diff de la PR #${pr.number}" data-key="dv">${top}
+    <div class="dv-body">${files.length ? `<nav class="dv-files" aria-label="Fichiers">${list}</nav>` : ""}<div class="dv-main">${main}</div></div></div>`;
+}
+window.addEventListener("keydown", e => { if (dv && e.key === "Escape") { e.stopImmediatePropagation(); diffClose(); } }, true);
+
 // ------------------------------------------------------------- budget
 
 const parisLocal = d => new Intl.DateTimeFormat("sv-SE", {timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"}).format(d).replace(" ", "T");
@@ -3067,7 +3170,7 @@ function renderDetail(t) {
     const [st, why] = prStage(pr);
     return `<div class="detail"><div class="t"><a href="${esc(pr.url)}" target="_blank">#${pr.number}</a> ${esc(pr.title)}</div>
       <div class="meta"><span class="chip">${esc(rel.version)}</span><span class="chip">${esc(stageLabel(st))}</span>
-        <span class="chip">+${pr.additions} −${pr.deletions}${pr.files ? ` · ${pr.files} fichiers` : ""}</span>
+        ${diffChip(pr, true)}
         ${pr.ci === "failing" ? `<span class="chip bad">CI rouge : ${esc((pr.ci_failing || []).join(", "))}</span>` : pr.ci === "ok" ? `<span class="chip ok">CI ok</span>` : ""}
         ${(pr.issues || []).map(n => `<a class="chip" href="https://github.com/${S.repo}/issues/${n}" target="_blank">#${n}</a>`).join("")}${proofChip(pr.proof)}</div>
       <div class="small muted">${esc(why)} · branche <button type="button" class="copy" data-copy="${esc(pr.head)}" title="copier le nom de la branche"><code>${esc(pr.head)}</code></button></div>
@@ -4078,7 +4181,8 @@ function roadmapPanel(id) {
 // reading back, a transcript), focus, text selection, a playing video.
 // Siblings pair by position, or by id / data-key when they have one (a list
 // whose items come and go). Form state follows the markup, except the field
-// being typed in (drafts carry it).
+// being typed in (drafts carry it). An element whose data-memo is the same on
+// both sides is kept as is, unvisited (a diff's open file: thousands of rows).
 function morph(el, html) {
   const tpl = document.createElement("template");
   tpl.innerHTML = html;
@@ -4103,6 +4207,7 @@ function patchChildren(from, to) {
 }
 function patchNode(a, b) {
   if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+  if (a.hasAttribute("data-memo") && a.getAttribute("data-memo") === b.getAttribute("data-memo")) return;
   for (const {name} of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
   for (const {name, value} of b.attributes) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
   if (a.nodeName === "INPUT" && a.type !== "file") {
@@ -4154,7 +4259,7 @@ function render() {
       : tab.startsWith("settings/") ? renderSettings(tab.slice(9))
       : tab.startsWith("releases/") ? renderReleases(tab.slice(9))
       : tab.startsWith("self/") ? renderSelf(tab.slice(5))
-      : (views[tab] || renderReleases)()) + renderDrawer() + statePanel() + renderGallery() + renderFab());
+      : (views[tab] || renderReleases)()) + renderDrawer() + statePanel() + renderGallery() + renderDiff() + renderFab());
   document.querySelectorAll("[data-draft]").forEach(el => {
     const k = el.dataset.draft;
     const v = drafts[k] ?? "";   // a patched field may have held another draft (one conversation's composer reused for the next)
@@ -4176,7 +4281,7 @@ function render() {
   phoneConv = phone ? phone.dataset.conv : "";
   if (tab === "chat" || (thread && thread.id === "dept-governor")) markChatSeen();   // the maestro's thread, its tab or the Boîte's sheet
   document.querySelectorAll(".chat[data-conv^='dept-']").forEach(c => markConvSeen(c.dataset.conv));   // opened (drawer or dept/<id>): seen
-  document.documentElement.classList.toggle("galopen", !!gal);
+  document.documentElement.classList.toggle("galopen", !!gal || !!dv);
   // zoom only in the gallery (proposal 2026-10-06-d47); back to the locked viewport, the browser resets the scale to 1
   const vp = document.querySelector('meta[name="viewport"]'), vpWant = gal ? "width=device-width, initial-scale=1" : "width=device-width, initial-scale=1, maximum-scale=1";
   if (vp && vp.content !== vpWant) vp.content = vpWant;
@@ -4218,7 +4323,7 @@ function connect() {
   es.onerror = () => { live = false; if (S) renderBar(); fetch("/api/state").then(r => { if (r.status === 401 || r.status === 403) location.reload(); }).catch(() => {}); };
 }
 window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (!h) return; const k = navRoute(h);
-  if (k !== tab) { tab = k; thread = null; gal = null; navOpen = false; render(); window.scrollTo(0, 0); } });
+  if (k !== tab) { tab = k; thread = null; gal = null; dv = null; navOpen = false; render(); window.scrollTo(0, 0); } });
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
   if (navOpen) navClose(true);

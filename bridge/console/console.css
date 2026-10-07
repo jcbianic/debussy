@@ -507,6 +507,50 @@ html.galopen{overflow:hidden}
     height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
 }
 
+/* A PR's diff, full screen (proposal 2026-10-06-d49): the file list beside the files above 900 px; below, one page
+   under a sticky title and ✕, the list above the files */
+.dchip{cursor:pointer;font-variant-numeric:tabular-nums}
+.dv{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;background:var(--bg);color:var(--ink)}
+.dv-top{display:flex;gap:8px;align-items:center;padding:8px 12px 4px;background:var(--bg)}
+.dv-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dv-bar{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:0 12px 8px;border-bottom:1px solid var(--line)}
+.dv-bar code{overflow-wrap:anywhere}
+.dv-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr)}
+.dv-files{overflow:auto;border-right:1px solid var(--line);padding:6px;display:flex;flex-direction:column;gap:2px}
+.dv-main{overflow:auto;padding:8px 12px 24px;min-width:0}
+.dv-fl,.dv-fh{display:flex;gap:6px;align-items:center;width:100%;min-height:0;text-align:left;border:0;background:none;color:var(--ink);font-size:12px}
+.dv-fl{flex:0 0 auto;padding:3px 6px;border-radius:var(--r1)}.dv-fl:hover{background:var(--sunken);border:0}
+.dv-p{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono)}
+.dv-fl .dv-p{white-space:normal;overflow-wrap:anywhere}   /* the list: a path whole, its file name last */
+.dv-fl .chip,.dv-fh .chip{flex:0 0 auto;font-size:11px;padding:0 7px}
+.d-n{flex:0 0 auto;font-family:var(--mono);font-size:11px;white-space:nowrap}.d-a{color:var(--ok)}.d-d{color:var(--bad)}
+.dv-file{margin-bottom:10px;border:1px solid var(--line);border-radius:var(--r2);background:var(--panel);overflow:hidden;scroll-margin-top:8px}
+.dv-fh{padding:6px 10px;background:var(--panel2);border-radius:0}.dv-fh:hover{background:var(--sunken);border:0}
+.dv-file .dv-fh{border-bottom:1px solid var(--line)}.dv-chev{flex:0 0 1em;color:var(--muted)}
+.dv-note{padding:10px 12px}
+.dv-scroll{overflow-x:auto}
+.dt{border-collapse:collapse;min-width:100%;font:12px/1.5 var(--mono);font-variant-ligatures:none;tab-size:4}
+.dt td{padding:0;vertical-align:top}
+.dt .dn{width:1%;min-width:3.5em;padding:0 8px;text-align:right;color:var(--muted);user-select:none;white-space:nowrap;font-variant-numeric:tabular-nums}
+.dt .dc{white-space:pre;padding:0 10px 0 4px;color:var(--ink)}
+.dt .dc::before{content:" ";display:inline-block;width:1.2em;color:var(--muted);user-select:none}
+.dt .d-add,.dt .d-add .dc{background:var(--ok-soft)}.dt .d-del,.dt .d-del .dc{background:var(--bad-soft)}
+.dt tr.d-add>.dc::before,.dt .dc.d-add::before{content:"+";color:var(--ok)}.dt tr.d-del>.dc::before,.dt .dc.d-del::before{content:"−";color:var(--bad)}
+.dt .dx{background:var(--sunken)}
+/* side by side: two halves of the width, the long lines always wrapped (unwrapped, the left one would push the right one out) */
+.dt.side{table-layout:fixed;width:100%}.dt.side col.cn{width:3.6em}.dt.side td.dn+td.dc+td.dn{border-left:1px solid var(--line)}
+.dt.side .dc{white-space:pre-wrap;overflow-wrap:anywhere}
+.dt .dh td{padding:3px 10px;background:var(--accent-soft);color:var(--ink2);white-space:pre;user-select:text}
+.dv.wrap .dt .dc,.dv.wrap .dt .dh td{white-space:pre-wrap;overflow-wrap:anywhere}
+@media (max-width:900px){
+  .dv{display:block;overflow:auto}
+  .dv-top{position:sticky;top:0;z-index:1}
+  .dv-body{display:block}
+  .dv-files{border-right:0;border-bottom:1px solid var(--line);max-height:30vh}
+  .dv-main{overflow:visible;padding:8px 8px 24px}.dv-file{scroll-margin-top:52px}
+  .dt .dn{min-width:2.4em;padding:0 4px}
+}
+
 /* Drawer, budget, detail */
 .scrim{position:fixed;inset:0;z-index:19;background:var(--scrim);-webkit-backdrop-filter:var(--blur-scrim);backdrop-filter:var(--blur-scrim)}
 .drawer{position:fixed;left:0;right:0;margin-inline:auto;width:min(1400px,100% - 24px);bottom:12px;height:min(80vh,920px);background:var(--glass-top);border:1px solid var(--glass-line);overflow:hidden;

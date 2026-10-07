@@ -1812,7 +1812,8 @@ NOTES_DIR = "frontend/content/release-notes"
 
 
 def igit(*args, timeout=30) -> str:
-    out = subprocess.run(["git", "-C", C["INKLYNE_DIR"], *args], capture_output=True, text=True, timeout=timeout)
+    out = subprocess.run(["git", "-C", C["INKLYNE_DIR"], *args], capture_output=True, encoding="utf-8", errors="replace",
+                         timeout=timeout)
     if out.returncode != 0:
         raise RuntimeError(f"git {args[0]}: {out.stderr.strip()[:200]}")
     return out.stdout
@@ -2179,6 +2180,7 @@ def open_pr_row(p: dict, on: int | None) -> dict:
 def merged_pr_row(p: dict) -> dict:
     return {"number": p["number"], "title": p["title"], "url": p["url"], "head": p["headRefName"],
             "additions": p["additions"], "deletions": p["deletions"], "merged": p["mergedAt"],
+            "merge_sha": (p.get("mergeCommit") or {}).get("oid", ""),
             "issues": RS.linked_issues(p), "milestone": (p.get("milestone") or {}).get("title", ""),
             "labels": label_names(p), "state": "MERGED"}
 
@@ -2216,6 +2218,116 @@ def main_prs(to_main, merged_main) -> dict:
             "merged_main": merged_main and {"number": merged_main["number"], "url": merged_main["url"],
                                             "merged": merged_main["mergedAt"],
                                             "commit": (merged_main.get("mergeCommit") or {}).get("oid", "")}}
+
+
+# A PR's diff from the inklyne checkout, without GitHub (proposal 2026-10-06-d49): open, its base's tip…its head
+# (stacked, the head of the PR under it), as `gh pr diff`; merged, its merge commit against its first parent (a
+# squash or a merge commit alike). Cut into files and hunks with the old and new line numbers; a sha's diff never
+# changes, so it is cached by (n, sha, ctx), the oldest dropped past DIFF_KEEP.
+DIFF_CTX = {"3": "-U3", "fn": "--function-context", "all": "-U100000"}
+DIFF_KEEP = 40
+DIFF_CACHE: dict = {}
+DIFF_HUNK = re.compile(r"@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@")
+
+
+def pr_diff_target(n: int) -> dict | None:
+    """PR #n in the last GitHub read: the sha and base shown, git's range, the
+    objects it needs in the checkout."""
+    for rel in CACHE["gh"] or []:
+        pr = next((p for p in rel["prs"] if p["number"] == n), None)
+        if not pr:
+            continue
+        if pr["state"] == "MERGED":
+            m = pr.get("merge_sha") or ""
+            return m and {"sha": m, "base": f"{m}^1", "range": [f"{m}^1", m], "need": [m]}
+        on = pr.get("stacked_on")
+        base = next((p["sha"] for p in rel["prs"] if p["number"] == on), "") if on else f"origin/{rel['branch']}"
+        return base and {"sha": pr["sha"], "base": base, "range": [f"{base}...{pr['sha']}"], "need": [base, pr["sha"]]}
+    return None
+
+
+def git_has(*objs: str) -> bool:
+    try:
+        for o in objs:
+            igit("cat-file", "-e", f"{o}^{{commit}}")
+        return True
+    except (RuntimeError, subprocess.TimeoutExpired):
+        return False
+
+
+def diff_hunks(section: list[str]) -> list[dict]:
+    """One file's patch → its hunks; the lines before the first @@ are its header."""
+    hunks, old, new = [], 0, 0
+    for ln in section:
+        if ln.startswith("@@"):
+            m = DIFF_HUNK.match(ln)
+            old, new = (int(m[1]), int(m[2])) if m else (0, 0)
+            hunks.append({"header": ln, "lines": []})
+        elif hunks and ln[:1] in ("+", "-", " "):
+            t = ln[0]
+            hunks[-1]["lines"].append({"t": t, "old": old if t != "+" else None, "new": new if t != "-" else None,
+                                       "text": ln[1:]})
+            old += t != "+"
+            new += t != "-"
+    return hunks   # "\ No newline at end of file" dropped
+
+
+def pr_diff(n: int, ctx: str) -> dict:
+    """GET /api/pr/diff: PR #n's files and hunks, or {error}. An object the
+    checkout lacks (a PR pushed from elsewhere): one fetch of pull/<n>/head into
+    FETCH_HEAD (no ref written), then the same diff."""
+    tg = pr_diff_target(n)
+    if tg is None:
+        return {"error": f"PR #{n} absente de la dernière lecture GitHub"}
+    if not tg:
+        return {"error": f"PR #{n} : ni tête ni commit de merge connus (la prochaine lecture GitHub les apporte)"}
+    if not C["INKLYNE_DIR"]:
+        return {"error": "INKLYNE_DIR n'est pas réglé : pas de dépôt local où lire le diff"}
+    key = (n, tg["sha"], ctx)
+    if key in DIFF_CACHE:
+        return DIFF_CACHE[key]
+    if not git_has(*tg["need"]):
+        try:
+            igit("fetch", "-q", "origin", f"pull/{n}/head", timeout=60)
+        except (RuntimeError, subprocess.TimeoutExpired):
+            pass
+        if not git_has(*tg["need"]):
+            return {"error": f"{' ou '.join(o[:12] for o in tg['need'])} absent du dépôt local, même après un fetch de pull/{n}/head"}
+    opts = ["diff", "-M", "--no-color", "--no-ext-diff", "--no-textconv"]
+    try:
+        num = igit(*opts, "--numstat", "-z", *tg["range"]).split("\0")
+        names = igit(*opts, "--name-status", "-z", *tg["range"]).split("\0")
+        patch = igit(*opts, DIFF_CTX[ctx], *tg["range"], timeout=60)
+    except (RuntimeError, subprocess.TimeoutExpired) as e:
+        return {"error": str(e)[:300]}
+    files, i = [], 0
+    while i < len(num) and num[i]:   # "add\tdel\tpath", or "add\tdel\t" then old, new for a rename
+        a, d, path = num[i].split("\t", 2)
+        prev = None
+        if not path:
+            prev, path, i = num[i + 1], num[i + 2], i + 2
+        files.append({"path": path, "previous": prev, "status": "M", "additions": 0 if a == "-" else int(a),
+                      "deletions": 0 if d == "-" else int(d), "binary": a == "-", "hunks": []})
+        i += 1
+    i, k = 0, 0
+    while i < len(names) and names[i] and k < len(files):   # "R100", old, new; else "M", path: in numstat's order
+        files[k]["status"] = names[i][:1]
+        i += 3 if names[i][:1] in "RC" else 2
+        k += 1
+    sections, cur = [], None
+    for ln in patch.split("\n"):
+        if ln.startswith("diff --git "):
+            cur = []
+            sections.append(cur)
+        elif cur is not None:
+            cur.append(ln)
+    for f, sec in zip(files, sections):
+        f["hunks"] = diff_hunks(sec)
+    out = {"n": n, "sha": tg["sha"], "base": tg["base"], "ctx": ctx, "files": files}
+    while len(DIFF_CACHE) >= DIFF_KEEP:
+        DIFF_CACHE.pop(next(iter(DIFF_CACHE)))
+    DIFF_CACHE[key] = out
+    return out
 
 
 def fetch_releases(open_prs: list[dict]) -> tuple[list[dict], dict]:
@@ -6037,6 +6149,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send(200, json.dumps(dept_graph(max(1, min(int(days) if days.isdigit() else 7, 60)))).encode())
         elif url.path == "/api/state":
             self.send(200, self.client_state()(STATE.current()[1]))
+        elif url.path == "/api/pr/diff":   # a PR's diff from the local checkout (Releases › its card and detail)
+            n, ctx = q.get("n", [""])[0], q.get("ctx", ["3"])[0]
+            if not n.isdigit() or ctx not in DIFF_CTX:
+                self.send(400, b'{"error":"n entier et ctx 3, fn ou all attendus"}')
+            else:
+                d = pr_diff(int(n), ctx)
+                self.send(404 if "error" in d else 200, json.dumps(d, ensure_ascii=False).encode())
         elif url.path == "/api/mail":   # one mail of an agent's « Courrier », whole: a name of its listing, never a path
             agent, name = q.get("agent", [""])[0], q.get("name", [""])[0]
             m = FACTORY.mail_text(agent, name, RUNTIME, INBOX) if agent in {r["id"] for r in roster()} else None
