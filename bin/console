@@ -899,7 +899,7 @@ def budget_mode(level: str) -> str:
 
 
 WORKERS_CONF = ("POOL_SET", "IMPROVE_SET", "DRIVE_EVERY_SET", "AUTO_MODE", "BUILD_MODEL", "BUILD_EFFORT", "BUILD_ALERT_USD", "BUILD_HARD_USD")
-AUTO_MODES = ("off", "idle", "on")   # chantiers auto: never, only while the release queue is short, always (guildery.conf AUTO_MODE)
+AUTO_MODES = ("off", "idle", "on")   # chantiers auto: never, only while more chantier slots are free than AUTO_IDLE_KEEP, always (guildery.conf AUTO_MODE)
 DRIVE_EVERY = (1, 120)   # minutes between two drive wakes, an integer within these bounds (guildery.conf, same rule)
 
 

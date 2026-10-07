@@ -591,9 +591,10 @@ snapshot_body() {
 #     the Director at the reset. Counts as a drive
 #     wake (drive.last), so at most one per DRIVE_EVERY_MIN. AUTO_MODE
 #     (Réglages › Chantiers): off sends none, even under « Tout consommer »;
-#     idle sends none while the release queue (open non-draft PRs into
-#     release/*, plus running chantiers off auto/*) is over AUTO_QUEUE_MAX, a
-#     failed gh count blocking it too. The mail names one objective of
+#     idle sends none while the free chantier slots (DRIVE_MAX_WORKERS, the
+#     global pool's chantier cap, minus the chantiers running, auto ones
+#     included) are at most AUTO_IDLE_KEEP, kept for the release; no gh, so a
+#     dry run evaluates it. The mail names one objective of
 #     operating/routines.json (Réglages › Routines, auto_pick) and its file
 #     scope (bin/lib/auto_scope.py: AUTO_PATHS plus its `paths`, Director
 #     2026-10-05, ask 1908e8d7a7 B); none active sends none.
@@ -651,7 +652,7 @@ auto_pick() {
       | sort_by(.score, .last) | first // empty'
 }
 auto_wake() { # sets auto_note; 0 = mail sent
-  local u lost resets n prs queue pick scope
+  local u lost resets n pick scope
   if [ "$AUTO_MODE" = off ]; then auto_note="no auto: coupé (Réglages › Chantiers)"; return 1; fi
   pick=$(auto_pick) || { auto_note="no auto: operating/routines.json illisible"; return 1; }
   if [ -z "$pick" ]; then auto_note="no auto: aucune routine active"; return 1; fi
@@ -667,14 +668,13 @@ auto_wake() { # sets auto_note; 0 = mail sent
   if [ "$n" -ge "$AUTO_MAX" ]; then auto_note="no auto: $n/$AUTO_MAX auto chantiers running"; return 1; fi
   if ls "$MAILBOXES/governor/"*-auto.md >/dev/null 2>&1; then auto_note="no auto: an auto mail is already waiting"; return 1; fi
   if [ "$AUTO_MODE" = idle ]; then
-    [ -z "$dry" ] || { auto_note="auto: non évalué : dépend de gh (AUTO_MODE idle)"; return 1; }
-    prs=$(act gh pr list -R "$INKLYNE_REPO" --state open --limit 200 --json baseRefName,isDraft \
-      --jq '[.[] | select((.isDraft | not) and (.baseRefName | startswith("release/")))] | length' 2>/dev/null) || prs=""
-    if ! [[ $prs =~ ^[0-9]+$ && $workers =~ ^[0-9]+$ && $n =~ ^[0-9]+$ && $AUTO_QUEUE_MAX =~ ^[0-9]+$ ]]; then
-      auto_note="no auto: file de release inconnue (gh)"; return 1
+    if ! [[ $workers =~ ^[0-9]+$ && $DRIVE_MAX_WORKERS =~ ^[0-9]+$ && $AUTO_IDLE_KEEP =~ ^[0-9]+$ ]]; then
+      auto_note="no auto: slots inconnus"; return 1
     fi
-    queue=$(( prs + (workers > n ? workers - n : 0) ))
-    if [ "$queue" -gt "$AUTO_QUEUE_MAX" ]; then auto_note="no auto: file de release $queue > $AUTO_QUEUE_MAX"; return 1; fi
+    local slots=$(( DRIVE_MAX_WORKERS - workers ))
+    if [ "$slots" -le "$AUTO_IDLE_KEEP" ]; then
+      auto_note="no auto: $slots slot(s) libre(s), $AUTO_IDLE_KEEP gardé(s) pour la release"; return 1
+    fi
   fi
   local day lot; day=$(TZ=Europe/Paris date -d "$resets" +%F)
   [ -z "$dry" ] || { auto_note="auto: non évalué : dépend de gh (lot de la semaine, auto/$day…)"; return 1; }

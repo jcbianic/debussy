@@ -334,7 +334,7 @@ function queuePanel() {
 // Réglages › Routines (proposal 2026-10-06-d11, autoModeSend); /api/workers takes every field each time,
 // so each page sends the other's as they are in force (workersBody).
 const WK = ["pool", "improve", "drive_every_min", "model", "effort", "alert_usd", "hard_usd"];
-const AUTO_MODES = [["off", "coupés"], ["idle", "seulement quand la file de release est vide (≤ 2)"], ["on", "toujours"]];
+const AUTO_MODES = [["off", "coupés"], ["idle", "quand des slots de Concerts sont libres (1 gardé pour la release)"], ["on", "toujours"]];
 const autoModeLabel = m => (AUTO_MODES.find(([v]) => v === m) || [m, m || "?"])[1];
 const workersCur = w => { const b = w.build || {};
   return {pool: w.pool, improve: w.improve, drive_every_min: w.drive_every_min, auto: w.auto, model: b.model, effort: b.effort, alert_usd: b.alert_usd, hard_usd: b.hard_usd}; };

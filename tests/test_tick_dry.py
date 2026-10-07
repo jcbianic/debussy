@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import time
 import unittest
+from datetime import datetime
 from pathlib import Path
 
 from tests.support import ROOT, tmp_home
@@ -125,6 +126,38 @@ class TickDryRun(unittest.TestCase):
                 self.assertIn("act: bin/converse governor dept-governor", text)
                 self.assertIn("act: bin/guildery spawn governor", text)
                 self.assertIn("5a' sync: non évalué : dépend de gh", text)
+
+    def idle_auto(self, pool: dict, queued: bool) -> str:
+        """The drive line of a dry run where everything but the idle rule lets an
+        auto mail go: a routine on, ~86 % of the week set to be lost, the
+        machine and the disk read as keeping up, AUTO_MODE idle on `pool`."""
+        h = self.home
+        (h / "operating/routines.json").write_text(json.dumps({"routines": [
+            {"id": "flake", "title": "Tests instables", "goal": "g", "priority": "normale", "enabled": True}]}))
+        (h / "operating/workers.json").write_text(json.dumps({**pool, "auto": "idle"}))
+        (h / "instance.conf").write_text('MIN_FREE_GIB="0" DRIVE_LOAD_PER_CORE_MAX="1000" DRIVE_CPU_WAIT_MAX="100"\n')
+        if queued:   # a Go refused for a full pool: the chantiers borrow no improve place
+            (h / "runtime/improve-queue").mkdir(parents=True, exist_ok=True)
+            (h / "runtime/improve-queue/2026-10-07-d9").write_text("2026-10-07T08:00:00+02:00\n")
+        # Two hours ago the week was at 9.9 %, now 10 %: that rate leaves most of it unused.
+        u = json.loads(self.usage.read_text())
+        then = datetime.fromtimestamp(u["fetched_at"] - 7200).astimezone().isoformat(timespec="seconds")
+        (h / "runtime/logs").mkdir(parents=True, exist_ok=True)
+        (h / "runtime/logs/tick.log").write_text(
+            f"{then} idle (9.9 % utilisés · resets {u['seven_day']['resets_at'][:16]}Z)\n")
+        lines = self.dry("--dry-run")
+        return next(l for l in lines if l.startswith("    drive: "))
+
+    def test_idle_auto_goes_on_while_more_slots_are_free_than_kept(self):
+        # pool 5, improve 1, no Go waiting: 5 chantier slots, 0 running.
+        drive = self.idle_auto({"pool": 5, "improve": 1}, queued=False)
+        self.assertIn("auto: non évalué : dépend de gh (lot de la semaine", drive)
+        self.assertNotIn("no auto", drive)
+
+    def test_idle_auto_refused_when_free_slots_are_only_the_kept_one(self):
+        # pool 2, improve 1, a Go waiting: the chantiers' cap is 1, its one free slot kept.
+        drive = self.idle_auto({"pool": 2, "improve": 1}, queued=True)
+        self.assertIn("no auto: 1 slot(s) libre(s), 1 gardé(s) pour la release", drive)
 
 
 if __name__ == "__main__":
