@@ -232,9 +232,9 @@ main() {
   grep -qx 'bin/responder' <<< "$files" && units+=(guildery-responder)
   restart() { # prints the units not active after a restart
     local u
-    for u in "${units[@]}"; do systemctl --user restart "$u" 9>&- || true; done
+    for u in "${units[@]}"; do "$home/bin/lib/svc" restart "$u" 9>&- || true; done
     sleep "${LAND_SETTLE_S:-3}"
-    for u in "${units[@]}"; do systemctl --user is-active --quiet "$u" 9>&- || echo "$u"; done
+    for u in "${units[@]}"; do "$home/bin/lib/svc" is-active --quiet "$u" 9>&- || echo "$u"; done
   }
   if [ ${#units[@]} -gt 0 ]; then
     local inactive why still revert
