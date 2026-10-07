@@ -294,6 +294,11 @@ main() {
   local -a units=()
   grep -qxE 'bin/console|bin/lib/.*|bridge/console/.*' <<< "$files" && units+=(guildery-console)
   grep -qx 'bin/responder' <<< "$files" && units+=(guildery-responder)
+  # No systemd (macOS: the console runs by hand): nothing to restart, nothing to judge inactive.
+  if [ ${#units[@]} -gt 0 ] && ! command -v systemctl >/dev/null; then
+    echo "land $slug: no systemctl here: restart ${units[*]} by hand (bin/console, bin/responder)"
+    units=()
+  fi
   restart() { # prints the units not active after a restart
     local u
     for u in "${units[@]}"; do systemctl --user restart "$u" 9>&- || true; done
