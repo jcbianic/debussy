@@ -5689,8 +5689,14 @@ def watcher():
 # ---------------------------------------------------------------- writes
 
 def wake():
-    subprocess.Popen([str(HOME / "bin/lib/svc"), "start", "guildery-tick.service"],
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    """The tick now, through its service (bin/lib/svc: systemd or launchd), detached; never an error
+    for the write that asked for it."""
+    try:
+        subprocess.Popen([str(HOME / "bin/lib/svc"), "start", "guildery-tick.service"],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
+    except OSError:
+        pass   # the next tick (timer, heartbeat) picks the message up
 
 
 def start_verify_worker():
