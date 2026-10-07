@@ -120,7 +120,7 @@ class InstancePrs(unittest.TestCase):
         self.assertRegex(meta["thread"], r"^proposal-\d{4}-\d\d-\d\d-pr25$")
         for part in ("Première revue", PR["url"], PR["headRefName"], PR["title"]):
             self.assertIn(part, body)
-        self.assertTrue((self.home / "runtime/instance-prs/25").exists())
+        self.assertEqual((self.home / "runtime/instance-prs/25").read_text(), "demo/macos-fixes\n")   # bin/console's instance
         self.assertEqual([{k: e[k] for k in ("kind", "repo", "pr", "branch", "thread")} for e in self.events()],
                          [{"kind": "instance.pr.seen", "repo": self.repo, "pr": 25, "branch": "demo/macos-fixes",
                            "thread": meta["thread"]}])
@@ -155,6 +155,21 @@ class InstancePrs(unittest.TestCase):
         self.assert_list_only(self.gh_calls())
         self.assertEqual(self.messages(), [])
         self.assertEqual([e["kind"] for e in self.events()], ["land.ok"])
+
+    def test_an_empty_mark_of_an_open_pr_gets_its_branch(self):
+        """A mark written before 2026-10-07-d7 (touch) is filled at the next pass, the card in any state;
+        no second message: the mark still means AIOps has it."""
+        marks = self.home / "runtime/instance-prs"
+        marks.mkdir(parents=True)
+        (marks / "25").touch()
+        self.run_script()
+        self.assertEqual((marks / "25").read_text(), "demo/macos-fixes\n")
+        self.assertEqual(self.messages(), [])
+        self.assertEqual(self.events(), [])
+        self.frame(answer="later")
+        (marks / "25").write_text("")
+        self.run_script()
+        self.assertEqual((marks / "25").read_text(), "demo/macos-fixes\n")
 
     def test_a_landed_card_closes_its_pr_with_the_commits(self):
         self.frame(landed=["1a2b3c4", "5d6e7f8"], answer="go")

@@ -1232,12 +1232,23 @@ def improve_proof(pid: str, proof, lands: dict) -> dict:
 
 def instance_pr(n) -> dict:
     """An instance's PR a card reviews (proposal 2026-10-07-d6, its framing's `pr`):
-    {pr: its number, pr_url: on ENGINE_REPO}; {} without a positive integer."""
+    {pr: its number, pr_url: on ENGINE_REPO, instance: the instance that opened it}; {} without a positive
+    integer. `instance` (proposal 2026-10-07-d7) is its branch's part before the first « / »
+    (operating/instances.md: <instance>/<slug>), read in bin/instance-prs' mark runtime/instance-prs/<N>;
+    absent for a branch off that convention ([a-z0-9_.-]) or no mark: the code never names one."""
     if type(n) is not int or n <= 0:
         return {}
     repo = C["ENGINE_REPO"]
-    return {"pr": n, "pr_url": f"https://github.com/{repo}/pull/{n}"
-            if re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo) else ""}
+    out = {"pr": n, "pr_url": f"https://github.com/{repo}/pull/{n}"
+           if re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo) else ""}
+    try:
+        branch = (RUNTIME / "instance-prs" / str(n)).read_text(errors="replace").strip()
+    except OSError:
+        branch = ""
+    name, slash, _ = branch.partition("/")
+    if slash and re.fullmatch(r"[a-z0-9_.-]+", name):
+        out["instance"] = name
+    return out
 
 
 def improvements(msgs: list[dict], sess: list[dict]) -> list[dict]:

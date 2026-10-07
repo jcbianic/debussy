@@ -32,8 +32,8 @@ function consoleVersion() {
 // ------------------------------------------------------------- the board
 
 // The search at its head (like Démos'): a card matches on its id, title, idea, problem, change,
-// files, theme's label or scope's chip, case aside. It filters the columns, the landed folded, the
-// closed and the shelf; a query opens their <details>.
+// files, theme's label, scope's chip or instance, case aside. It filters the columns, the landed folded, the
+// closed and the shelf; a query opens their <details>. The instance filter (below) narrows the same.
 const impQ = () => (drafts["imp-q"] || "").trim().toLowerCase();
 const impTheme = id => (S.improvement_themes || []).find(x => x.id === id);
 // A card's scope (proposal 2026-10-06-d8, bin/console improvements() `scope`, operating/modules.json):
@@ -42,13 +42,27 @@ const impScope = i => i.scope === "core" ? "Cœur" : String(i.scope || "").start
   ? "Module " + (((S.modules || []).find(m => "module:" + m.id === i.scope) || {}).label || i.scope.slice(7)) : "";
 const impScopeChip = i => { const s = impScope(i); return s ? `<span class="chip">${esc(s)}</span>` : ""; };
 // The instance's PR a card reviews (proposal 2026-10-07-d6, bin/console improvements() `pr`, `pr_url`): « PR #N »,
-// a link to it on GitHub; the click opens the PR, not the card.
-const impPrChip = i => !i.pr ? "" : i.pr_url
-  ? `<a class="chip acc" href="${esc(i.pr_url)}" target="_blank" rel="noopener" title="La PR de l'instance sur GitHub" onclick="event.stopPropagation()">PR #${esc(i.pr)}</a>`
-  : `<span class="chip acc">PR #${esc(i.pr)}</span>`;
-const impHit = (i, q) => !q || [i.id, i.title, i.series, impTheme(i.theme)?.label, impScope(i), i.idea, i.problem, i.change, ...(i.files || [])].join(" ").toLowerCase().includes(q);
+// a link to it on GitHub; the click opens the PR, not the card. Its instance first when known (proposal
+// 2026-10-07-d7, `instance`, its branch <instance>/<slug>): « Mauricio · PR #N ».
+const impInstName = s => s ? s[0].toUpperCase() + s.slice(1) : "";
+const impPrChip = i => { if (!i.pr) return ""; const l = esc((i.instance ? impInstName(i.instance) + " · " : "") + "PR #" + i.pr);
+  return i.pr_url ? `<a class="chip acc" href="${esc(i.pr_url)}" target="_blank" rel="noopener" title="La PR de l'instance sur GitHub" onclick="event.stopPropagation()">${l}</a>`
+    : `<span class="chip acc">${l}</span>`; };
+const impHit = (i, q) => !q || [i.id, i.title, i.series, impTheme(i.theme)?.label, impScope(i), i.instance, i.idea, i.problem, i.change, ...(i.files || [])].join(" ").toLowerCase().includes(q);
+// The instance filter beside the search (proposal 2026-10-07-d7): « Toutes », this Guildery's own cards (IMP_OWN:
+// no instance, a value no branch prefix can be), or one instance's; kept for the page (opened['imp-inst']). Shown,
+// and applied, only while a card carries an instance; a pick whose instance left the board counts as « Toutes ».
+const IMP_OWN = "/";
+const impInsts = b => [...new Set(b.map(i => i.instance).filter(Boolean))].sort();
+const impInstHit = (i, f) => !f || (f === IMP_OWN ? !i.instance : i.instance === f);
 function renderBoard() {
-  const b = S.improvements || [], q = impQ(), hit = i => impHit(i, q), closed = b.filter(i => i.stage === "closed").filter(hit);
+  const b = S.improvements || [], q = impQ(), insts = impInsts(b), f0 = opened["imp-inst"] || "";
+  const f = insts.length && (f0 === IMP_OWN || insts.includes(f0)) ? f0 : "";
+  const hit = i => impHit(i, q) && impInstHit(i, f), closed = b.filter(i => i.stage === "closed").filter(hit);
+  const instSeg = insts.length ? `<span class="seg" role="group" aria-label="Instance">${[["", "Toutes", "Toutes les cartes"],
+    [IMP_OWN, S.instance_name || "Guildery", "Les cartes de cette Guildery, sans PR d'instance"],
+    ...insts.map(s => [s, impInstName(s), "Les cartes des PR de l'instance " + impInstName(s)])].map(([v, l, tip]) =>
+    `<button class="small ${v === f ? "sel" : ""}" aria-pressed="${v === f}" title="${esc(tip)}" onclick="opened['imp-inst']='${esc(v)}';render()">${esc(l)}</button>`).join("")}</span>` : "";
   const shelf = impShelf(), empty = {dropped: "Aucune idée en attente de cadrage.", framed: "Rien à décider.", building: "Rien en cours.", landed: "Rien de livré ces 30 jours."};
   const how = "Une gêne, un geste de trop, une règle qui manque. AIOps la cadre (problème, changement, effet attendu, risque) en te posant ses questions dans la carte, puis elle attend ton Go ; le maestro la fait appliquer et merger dans main. La rétro du jeudi et ton usage de la console en déposent aussi.";
   const ph = "« Le tiroir d'une PR devrait montrer ses démos avant la discussion »…";
@@ -77,12 +91,12 @@ function renderBoard() {
       <p class="small muted" style="margin-top:0">${how}</p>
       <div class="form"><textarea data-draft="idea" placeholder="${ph}"></textarea>
         <div><button class="primary" ${busy.idea ? "disabled" : ""} onclick="sendIdea()">Déposer</button></div></div></section>`;
-  return `<div class="dbar panel"><input type="search" data-draft="imp-q" placeholder="chercher : 2026-10-04-d7, titre, mot, fichier…" oninput="drafts['imp-q']=this.value;render()">
+  return `<div class="dbar panel"><input type="search" data-draft="imp-q" placeholder="chercher : 2026-10-04-d7, titre, mot, fichier…" oninput="drafts['imp-q']=this.value;render()">${instSeg}
       <span class="spacer"></span><span class="small muted">${b.filter(hit).length}/${b.length} cartes</span></div>
     ${form}${strip}
     <section class="panel kanban">${cols.filter(c => !pick || c.k === pick).map(({k, l, sub, recent, archived, n}) =>
       `<div class="col ${n || pick ? "" : "empty-col"}"><h3 title="${esc(sub)}"><span>${l}</span><span>${n || ""}</span></h3>
-        ${impGroup(recent).map(e => e.items ? impParent(e, k) : impCard(e)).join("") || (archived.length ? "" : `<div class="empty">${q ? "Aucune carte ne correspond." : empty[k]}</div>`)}${impArchive(archived, q)}</div>`).join("")}</section>
+        ${impGroup(recent).map(e => e.items ? impParent(e, k) : impCard(e)).join("") || (archived.length ? "" : `<div class="empty">${q || f ? "Aucune carte ne correspond." : empty[k]}</div>`)}${impArchive(archived, q)}</div>`).join("")}</section>
     ${shelf.length ? impShelfHtml(shelf.filter(hit)) : ""}
     ${closed.length ? `<details data-open="imp-closed" ${q || opened["imp-closed"] ? "open" : ""} style="margin-top:1rem"><summary class="muted">Fermées et expirées (${closed.length}, 30 derniers jours)</summary>
       ${closed.map(i => `<div class="sig"><span><a href="#" onclick="event.preventDefault();openImp('${esc(i.id)}')">${esc(i.id)}</a> ${esc(i.title)}</span><b class="small muted">${esc(i.why)}</b></div>`).join("")}</details>` : ""}`;
