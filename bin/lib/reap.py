@@ -11,7 +11,7 @@ A process is killed when all hold:
     GUILDERY_SESSION_ID=<session-id>: the runner sets it, every process omp
     starts inherits it, a child session gets its own;
   - its cgroup (/proc/<pid>/cgroup) is the runner's: what runs in a unit of its
-    own (bin/stack's guildery-stack@ and scopes, bin/serve-demo's scope, the
+    own (bin/stack's guildery-stack@ and scopes, the serve-demo service, the
     console) is spared;
   - it is neither the runner, one of its ancestors, nor one of its descendants
     (the watcher, this reaper): omp's leftovers are orphans by then.

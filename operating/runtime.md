@@ -25,7 +25,7 @@ channel plugin). State lives in
 | `bin/sweep` | bash-only, run every tick over open PRs on every `release/*` branch: refreshes each PR's size box when its head moves; flags stalls (review posted blockers / commits pushed, no follow-up session since), PRs newly ready for the Director, and the Director's own GitHub feedback on any open PR, as one `runtime/mailboxes/governor/` message each, dedup'd per trigger. A builder's end usually starts the review itself (`bin/pr-review` row), and that session in the worktree keeps the PR out of the "unreviewed commits" stalls: that mail is now the fallback when the start didn't happen (failed build, PR stacked on another PR, cap full, machine saturée, gh error, spawn refused) or commits came after it |
 | `bin/stack` | live stacks, one per open `release/*` branch: `ls`, `up`, `down`, `rm`, `refresh` (tick), `url` (portal link). See *Live stacks* |
 | `bin/stack-portal` | the portal behind `bin/stack url`: logs the Director into a stack as a demo writer or a new one, which is how he switches release |
-| `bin/serve-demo` | `bin/serve-demo [ttl-min]` (default 120): serves `bridge/review/` files read-only on `0.0.0.0:8904` behind a secret token, stops itself at the ttl, prints one link per file. Director-authorised (2026-10-01) for sending demos (videos, screenshots) since Discord can't carry attachments. Re-executes itself in a scope of its own (`guildery-serve-demo-<pid>.scope`), so the session that started it can end without it (*session reaper*) |
+| `bin/serve-demo` | serves `bridge/review/` files read-only on `0.0.0.0:8904` behind a stable secret token (`runtime/serve-demo.token`, 0600, made at first use), with no time limit, so a link once sent keeps working across restarts (Director 2026-10-07). Run by `guildery-serve-demo.service`; `bin/serve-demo links [prefix…]` prints one link per file. Director-authorised (2026-10-01) for sending demos (videos, screenshots) since Discord can't carry attachments |
 | `bin/responder` | always-on Claude Code session with the `discord` channel plugin (inbound) |
 | `bin/console` | the Director's management page (see *Console*): `bin/console url` prints the link, `bin/console passwd` sets its login |
 | `bin/tls` | the console's HTTPS (see *Console*): creates the local authority once, signs the server certificate (397 days); `bin/tls renew` signs a new one |
@@ -39,6 +39,7 @@ channel plugin). State lives in
 | `ops/systemd/guildery-responder.service` | runs `bin/responder` in tmux (socket `guildery`), `Restart=always` |
 | `ops/systemd/guildery-stack@.service` | one live stack (`bin/stack run <slug>`: backend + frontend), restarted by `bin/stack up` |
 | `ops/systemd/guildery-stack-portal.service` | the portal, `Restart=always` |
+| `ops/systemd/guildery-serve-demo.service` | the demo links (`bin/serve-demo`), `Restart=always` |
 | `ops/systemd/guildery-console.service` | the console, `Restart=always` |
 | `ops/systemd/guildery-compact@.service` + `guildery-compact-{daily,weekly}.timer` | nightly 23:40 Paris, weekly Thursday 23:55 |
 | `ops/systemd/guildery-sync.{service,timer}` | `bin/sync` every 6 h (00/06/12/18:15 Paris, `Persistent=true`): pushes `main` (only `main`, never forced) to origin under `runtime/land.lock`; origin diverged: `sync.refused` + notify, nothing written; fetch/push failed: `sync.failed` + notify; pushed: `sync.ok` |
@@ -197,9 +198,8 @@ runner's, except the runner, its ancestors and its descendants (the watcher,
 `cmd`, `signal`), and a `reaped …` line in `runtime/logs/<id>.err`. Never by
 name or port; another session's processes carry their own id. What must outlive
 its session runs in a unit of its own and is spared: `bin/stack up` and the
-`refresh` job re-execute in a `guildery-stack-*` scope, `bin/serve-demo` in a
-`guildery-serve-demo-*` scope, and the verify worker a session's `bin/verify
-pr|release|deps` kicks starts in a `guildery-verify-worker-*` scope
+`refresh` job re-execute in a `guildery-stack-*` scope, and the verify worker a
+session's `bin/verify pr|release|deps` kicks starts in a `guildery-verify-worker-*` scope
 (`systemd-run --user --scope`, same pid, output, exit code and flock). What
 `_finish` starts (`tick --followup` and its `nohup` observe and verify worker,
 `auto_review`) carries the ended session's id but comes after its reap.

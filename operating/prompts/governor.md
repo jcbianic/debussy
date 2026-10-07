@@ -443,10 +443,13 @@ its notes, the types for `notes`.
 
 ## Sending demos (videos, screenshots)
 Discord can't carry attachments. To show the Director a file of `bridge/review/`,
-run `nohup bin/serve-demo 120 > runtime/serve-demo.log 2>&1 &` and put the
-printed link (secret token, port 8904, stops after 2 h) in your reply. The
-Director authorised this standing use on 2026-10-01; the server only serves
-`bridge/review/`. Don't serve anything else or on another port.
+run `bin/serve-demo links <file or name prefix>` and put the printed link in
+your reply. The `guildery-serve-demo` service serves `bridge/review/` on port
+8904 permanently, behind a stable token, so a link once sent keeps working
+(Director 2026-10-01; no time limit since 2026-10-07). Down (the link doesn't
+answer): `systemctl --user restart guildery-serve-demo`. It only serves
+`bridge/review/`: don't serve anything else or on another port, and never
+start a second server.
 
 Every video (a PR demo, a before/after, the release demo, a constat, a promo)
 is a fresh session on `operating/prompts/video.md` (one recipe per type, the
