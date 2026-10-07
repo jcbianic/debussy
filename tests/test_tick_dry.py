@@ -62,10 +62,15 @@ class TickDryRun(unittest.TestCase):
             tail = f'exec {real_git} "$@"' if name == "git" else "exit 1"
             (stubs / name).write_text(f'#!/bin/sh\necho "{name} $*" >> "{self.calls}"\n{tail}\n')
             (stubs / name).chmod(0o755)
+        # No real credentials: no file, and on macOS no Keychain (bin/usage's fallback), so the
+        # quota is never fetched, nor a token read.
+        (stubs / "security").write_text("#!/bin/sh\nexit 1\n")
+        (stubs / "security").chmod(0o755)
         self.env = {k: v for k, v in os.environ.items() if k not in ("TICK_DRY_RUN", "MODULES_OFF")}
         self.env.update(GUILDERY_HOME=str(h), PATH=f"{stubs}:{os.environ['PATH']}",
                         GUILDERY_CACHE=str(h / "absent/cache"),   # parent missing: nothing created
-                        SECRETS_FILE=str(h / "absent.env"), INKLYNE_DIR=str(h / "absent/inklyne"))
+                        SECRETS_FILE=str(h / "absent.env"), INKLYNE_DIR=str(h / "absent/inklyne"),
+                        CLAUDE_CREDENTIALS=str(h / "absent/credentials.json"))
 
     def dry(self, *args: str, **env: str) -> list[str]:
         before = files(self.home)

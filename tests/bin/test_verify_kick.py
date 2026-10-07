@@ -4,6 +4,7 @@ make ci takes 30 min to 2 h, far past the turn that asked for it."""
 import json
 import os
 import signal
+import shutil
 import subprocess
 import sys
 import time
@@ -34,8 +35,8 @@ def proc(pid: int, name: str) -> bytes:
 
 class KickedWorker(unittest.TestCase):
     def setUp(self):
-        if subprocess.run(["systemd-run", "--user", "--scope", "--quiet", "--collect", "true"],
-                          capture_output=True).returncode:
+        if not shutil.which("systemd-run") or subprocess.run(["systemd-run", "--user", "--scope", "--quiet", "--collect", "true"],
+                                                             capture_output=True).returncode:
             self.skipTest("no systemd user manager to start a scope")
         self.home = tmp_home(self)
         self.sid = str(uuid.uuid4())

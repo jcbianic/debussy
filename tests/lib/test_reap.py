@@ -30,6 +30,8 @@ def proc(pid: int, name: str) -> bytes:
         return b""
 
 
+@unittest.skipUnless(os.path.exists("/proc/self/cgroup") and hasattr(os, "pidfd_open"),
+                     "reap reads /proc and cgroups and signals through pidfds: Linux only (macOS: it kills nothing)")
 class Reap(unittest.TestCase):
     def setUp(self):
         self.home = tmp_home(self)

@@ -30,7 +30,14 @@ def named_departments(w: dict) -> set:
     return named | set(w["topic_owners"]) | set(w["issue_gestures"].values())
 
 
+# An instance's own tree already carries its « instance <Name> » commit (operating/NO_BUILD, an empty
+# release pipeline): bin/instance-new run on it again has nothing to commit. These tests are the engine's.
+IS_INSTANCE = (ROOT / "operating/NO_BUILD").exists() and subprocess.run(
+    ["git", "-C", str(ROOT), "ls-files", "--error-unmatch", "operating/NO_BUILD"], capture_output=True).returncode == 0
+
+
 @unittest.skipIf(os.environ.get("INSTANCE_NEW_CHECK"), "inside an instance's --check")
+@unittest.skipIf(IS_INSTANCE, "this tree is an instance (operating/NO_BUILD committed): the engine runs these")
 class InstanceNew(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="guildery-test-"))

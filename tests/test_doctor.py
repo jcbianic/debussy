@@ -131,7 +131,7 @@ class Guildery(unittest.TestCase):
             with self.subTest(without=without):
                 path = farm(self.home / f"path-{len(without)}", without | {"omp", "curl", "gh"})
                 sid = self.home / f"omp-{len(without)}.sid"
-                stub(path, "omp", f'ps -o sid= -p $$ | tr -d " " > "{sid}"')
+                stub(path, "omp", f'python3 -c "import os; print(os.getsid(0))" > "{sid}"')   # macOS ps has no sid
                 # --force: two chantier starts in a row, the second within SPAWN_GAP_S, whatever the host's load.
                 r = self.run_guildery(path, "spawn", "doctor-check", "--force", "--force-unknown", "--", "nothing")
                 self.assertEqual(r.returncode, 0, r.stderr)
@@ -160,6 +160,7 @@ class Guildery(unittest.TestCase):
         stub(path, "sysctl", 'echo "{ sec = 1759700000, usec = 12 } Sun Oct  5 21:33:20 2025"')
         self.assertTrue(self.lost(path).startswith("host rebooted at 2025-10-05 21:33:20 after the start"))
 
+    @unittest.skipIf(subprocess.run(["uptime", "-s"], capture_output=True).returncode, "no uptime -s (macOS)")
     def test_reboot_with_uptime_s(self):
         path = farm(self.home / "path-linux", {"sysctl"})
         stub(path, "sysctl", "exit 1")
@@ -176,6 +177,7 @@ class NoProc(unittest.TestCase):
         p.start()
         self.addCleanup(p.stop)
 
+    @unittest.skipUnless(Path("/proc/self").exists(), "no /proc to compare with (macOS)")
     def test_cmdline_and_start(self):
         pid = os.getpid()
         argv = [a for a in Path(f"/proc/{pid}/cmdline").read_bytes().decode().split("\0") if a]
