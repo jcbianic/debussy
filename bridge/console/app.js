@@ -343,7 +343,7 @@ function renderBar() {
   morph(document.getElementById("bar"), `<span class="brandwrap" onfocusout="navBlur(event)">
       <button class="brand" aria-expanded="${navOpen}" ${navOpen ? 'aria-controls="navmenu"' : ""} aria-label="Menu de navigation" onclick="navToggle()"
         onkeydown="if(event.key==='ArrowDown'){event.preventDefault();navToggle(true)}"
-        title="Toute la navigation${dec.title ? " · " + esc(dec.title) : ""}"><img src="${esc(imgUrl("departments/governor"))}" alt="" onerror="this.remove()"><span class="bn">${esc(brand)}${tagline ? `<small>${esc(tagline)}</small>` : ""}</span>${dec.html}${ico("chev", "chev")}</button>
+        title="Toute la navigation${dec.title ? " · " + esc(dec.title) : ""}"><img src="${esc(imgUrl("logo"))}" alt="" onerror="this.remove()"><span class="bn">${esc(brand)}${tagline ? `<small>${esc(tagline)}</small>` : ""}</span>${dec.html}${ico("chev", "chev")}</button>
       ${navOpen ? navMenu(c, at) : ""}</span>
     <span class="cluster">
       ${consoleStale() ? `<button class="bnew" onclick="reloadConsole()" title="La console a changé sur le serveur (${esc(S.console_rev)}, chargée : ${esc(pageRev.rev)}) : recharger la page"><span class="hide-m">Nouvelle version · </span>Recharger</button>`
