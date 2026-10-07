@@ -46,8 +46,9 @@ GRILLS = HOME / "bridge/grills"            # bin/grill
 REVIEWS = HOME / "bridge/release-reviews"  # bin/release-review
 STRAIGHTEN = HOME / "bridge/straighten"    # bin/straighten
 ARCHIVES = HOME / "bridge/archives"        # bin/postmortem: <x.y.z>.release.json parks a release
-# A release's name. `topic-…` is a topic grill's (TOPIC), never a release.
-VERSION = re.compile(r"(?!topic-)[\w.\-]{1,40}")
+# A release's name: a version x.y.z or an auto lot's key (AUTO_LOT's form).
+# Never a topic grill's `topic-…` (TOPIC) nor an option (`--help`).
+VERSION = re.compile(r"\d+\.\d+\.\d+|auto-\d{4}-\d{2}-\d{2}(?:-\d+)?")
 TOPIC = re.compile(r"topic-[a-z0-9](?:[a-z0-9\-]{0,38}[a-z0-9])?")
 # An auto lot's key (bin/console's version auto-<date>[-<n>]): its branch is
 # auto/<date>[-<n>], it has no milestone (improve-2026-10-06-d32: bin/tick

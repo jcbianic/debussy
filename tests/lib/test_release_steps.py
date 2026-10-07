@@ -257,9 +257,11 @@ class LinkedIssues(unittest.TestCase):
 
 
 class Names(unittest.TestCase):
-    def test_version_never_a_topic(self):
-        self.assertTrue(RS.VERSION.fullmatch("1.3.11"))
-        for name in ("topic-foo", "a/b", "x" * 41):
+    def test_version_a_release_or_an_auto_lot(self):
+        for name in ("1.3.11", "auto-2026-10-05", "auto-2026-10-05-2"):
+            with self.subTest(name=name):
+                self.assertTrue(RS.VERSION.fullmatch(name))
+        for name in ("--help", "-x", "1.3", "v1.3.10", "topic-foo", "a/b"):
             with self.subTest(name=name):
                 self.assertIsNone(RS.VERSION.fullmatch(name))
 

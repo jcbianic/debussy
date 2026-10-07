@@ -560,6 +560,9 @@ def lint(name: str) -> int:
 
 
 def main(argv: list[str]) -> int:
+    if argv[:1] in (["-h"], ["--help"]):
+        print(__doc__)
+        return 0
     RS.GRILLS.mkdir(parents=True, exist_ok=True)
     if argv[:1] == ["scan"]:
         RS.scan(RS.GRILLS, "grill-", start)

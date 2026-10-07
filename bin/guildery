@@ -154,6 +154,10 @@ cmd_ps() {
 }
 
 cmd_spawn() {
+  case ${1:-} in
+    -h|--help) usage; exit 0 ;;
+    -*) echo "refusing to spawn: role must not start with '-'" >&2; exit 2 ;;
+  esac
   local role=${1:?role required}; shift
   local model_role="" cwd="" pfile="" budget="" force="" force_unknown="" resume="" thread="" effort="" alert=""
   local rel="" dept=""
