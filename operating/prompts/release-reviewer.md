@@ -60,9 +60,15 @@ names is yours too: add it, measure there, remove it.
   and plans left stale, a new dependency. Also what it removed. Weigh both:
   the release must not leave the code base worse than `main`.
   Two of its measures are rules (L5 « Norms from the debt audit »). **Stock
-  ratchet**: the `Δ vs <last tag>` row under the « in preparation » row of
-  `docs/architecture/metrics-history.md` (every full `make ci` refreshes it;
-  `make metrics-ratchet` once inklyne has it): any + on CCN>15, BE>600L or
+  ratchet**: compare the « in preparation » row of
+  `docs/architecture/metrics-history.md` (every full `make ci` refreshes it)
+  to the top row of that same file at the release's base, its merge-base
+  with `origin/main` (`git show $(git merge-base HEAD
+  origin/main):docs/architecture/metrics-history.md`), never to the `Δ vs
+  <last tag>` row: a release merged untagged would hand its gains to the next
+  as credit. Say in `metrics` whether app code entered `main` after that top
+  row was measured (then the comparison is approximate). Once inklyne has
+  `make metrics-ratchet` (#2367), use it. Any + on CCN>15, BE>600L or
   FE>500L is a `blocker` finding naming the functions and files, unless the
   Director already accepted it; no row since the release's last app change:
   say so in `metrics`. **Debt balance**: the debt issues the release closes
