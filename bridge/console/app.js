@@ -3427,7 +3427,7 @@ function routinesPanel() {
     <div><label class="small">Catégorie <input type="text" maxlength="30" list="rt-cats" data-draft="${k}-category" placeholder="${ROUTINE_NONE}" style="width:14rem"></label>${prio(k)}${b}</div>`;
   const cancel = () => `<button class="small" onclick="routineOpen(null)">Annuler</button>`;
   const marche = `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Marche</h2>
-    ${w ? `<div class="sp-row"><span>Concerts auto</span><b><select aria-label="Concerts auto" ${busy["auto-mode"] ? "disabled" : ""} onchange="autoModeSend(this.value)">${AUTO_MODES.map(([v, l]) =>
+    ${w ? `<div class="sp-row rt-run"><span>Concerts auto</span><b><select aria-label="Concerts auto" ${busy["auto-mode"] ? "disabled" : ""} onchange="autoModeSend(this.value)">${AUTO_MODES.map(([v, l]) =>
       `<option value="${v}" ${w.auto === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
       <label class="small"><input type="number" aria-label="Concerts auto à la fois" min="1" max="${esc(w.pool - w.improve)}" step="1" value="${esc(w.auto_max)}" style="width:4rem"
         ${busy["auto-max"] ? "disabled" : ""} onchange="autoMaxSend(this.value)"> à la fois</label></b></div>` : `<div class="sp-row"><span>Concerts auto</span><b>réglages des concerts pas encore lus</b></div>`}
@@ -3449,6 +3449,7 @@ function routinesPanel() {
     <datalist id="rt-cats">${cats.filter(c => c !== ROUTINE_NONE).map(c => `<option value="${esc(c)}"></option>`).join("")}</datalist>
     ${open === "new" ? `<div class="form" data-key="${nk}">${fields(nk, `<button class="primary" ${busy[nk] ? "disabled" : ""} onclick="routineSave()">Créer</button>${cancel()}`)}</div>` : ""}</section>`;
   const tile = o => { const k = "rt-" + o.id, l = o.last, n = o.runs_7d || 0, tot = o.runs_total || 0, on = open === o.id;
+    const lastFull = l ? `dernier ${dayhm(l.at)}${l.target ? ` sur ${l.target}` : ""}${l.pr ? ` · PR #${l.pr}` : l.issue ? ` · #${l.issue}` : ""}` : "";   // the clamped line, whole
     if (on) for (const x of ROUTINE_F) if (drafts[`${k}-${x}`] == null) drafts[`${k}-${x}`] = x === "paths" ? (o.paths || []).join("\n") : o[x] || "";
     return `<div class="rt-tile ${on ? "open" : ""} ${o.enabled ? "" : "off"}" data-key="${k}">
       <div class="rt-sum" role="button" tabindex="0" aria-expanded="${on}" title="${on ? "Replier" : "Modifier l'objectif"}"
@@ -3457,7 +3458,7 @@ function routinesPanel() {
           <button class="power" role="switch" aria-checked="${!!o.enabled}" aria-label="Objectif actif" ${busy[k + "-on"] ? "disabled" : ""}
             onclick="routineToggle('${o.id}', ${!o.enabled})" title="${o.enabled ? "Actif : clique pour le couper (plus aucun run auto)" : "Coupé : clique pour le rendre aux runs auto"}"><span class="sw"></span></button></div>
         <div class="small muted">${n} run${n > 1 ? "s" : ""} sur 7 j · ${tot} au total</div>
-        <div class="small muted">${l ? `dernier ${esc(dayhm(l.at))}${l.target ? ` sur ${esc(l.target)}` : ""}${l.pr ? ` · PR ${ghRef(l.pr)}` : l.issue ? ` · ${ghRef(l.issue)}` : ""}` : "jamais lancé"}</div></div>
+        <div class="small muted rt-last" title="${esc(lastFull)}">${l ? `dernier ${esc(dayhm(l.at))}${l.target ? ` sur ${esc(l.target)}` : ""}${l.pr ? ` · PR ${ghRef(l.pr)}` : l.issue ? ` · ${ghRef(l.issue)}` : ""}` : "jamais lancé"}</div></div>
       ${on ? `<div class="form">${fields(k, `<button class="primary" ${busy[k] ? "disabled" : ""} onclick="routineSave('${o.id}')">Enregistrer</button>${cancel()}`)}</div>` : ""}</div>`; };
   const shown = all.filter(o => !f || (f === "on" ? o.enabled : f === "off" ? !o.enabled : routineCat(o) === f));
   const sections = cats.map(c => { const mine = shown.filter(o => routineCat(o) === c);

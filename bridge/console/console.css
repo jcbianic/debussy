@@ -182,7 +182,9 @@ h2.sec{font:600 17px/1.25 var(--serif);margin:0 0 12px;display:flex;align-items:
 .rt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;align-items:start}
 .rt-tile{border:1px solid var(--line);border-radius:var(--r1);padding:10px 12px;min-width:0}
 .rt-tile.off{background:var(--panel2)}.rt-tile.open{grid-column:1/-1;border-color:var(--line2)}
-.rt-sum{cursor:pointer;display:grid;gap:3px}.rt-sum:hover .rt-top b{color:var(--accent)}
+.rt-sum{cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr);gap:3px}.rt-sum:hover .rt-top b{color:var(--accent)}
+.rt-sum>.small{overflow-wrap:anywhere}.rt-last{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.rt-run{flex-wrap:wrap}.rt-run b{flex-wrap:wrap;min-width:0}.rt-run select{max-width:100%}
 .rt-top{display:flex;align-items:center;gap:8px}.rt-top b{flex:1;min-width:0;font-weight:600}.rt-top .power{padding:4px;min-height:0}
 .sent{margin-top:8px;font-size:12.5px;color:var(--ink2);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 /* Réglages › Apparence: one button per skin, its two swatches (background, accent) above its name and line (proposal 2026-10-06-d15) */
