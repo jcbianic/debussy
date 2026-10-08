@@ -1084,6 +1084,355 @@ def signals(rels, sess, evs, asks, stks, q, board) -> dict:
     return out
 
 
+# ---------------------------------------------------------------- KPI
+# Each department's KPI as its charter defines them (departments/<id>/charter.md § KPI, proposal
+# 2026-10-08-air2): the value of the day, dated, with its source and how often it is computed, on the
+# department's page (state.kpis). A KPI no source gives yet reads « non mesuré » with what it lacks,
+# as its charter says. Recomputed at most every KPI_TTL_S in a thread of its own (kpis), never on the
+# request's path. Production is never queried: the north star is the Director's query
+# (departments/data/kpi-framework-v2.md § 2), read here once Data archives its result.
+KPI_TTL_S = 600
+KPI_FREQ = "recalculé toutes les 10 min"
+KPI_DAYS = 7          # sessions, reviews, PRs opened, landings, console minutes: the last 7 Paris days
+REVERT_DAYS = 14      # reverts and merged PRs: two weeks (the event log starts on 2026-09-23)
+NORTH_STAR_BASELINE = HOME / "bridge/data/north-star-baseline.md"
+SECURITY_EVERY_S = 600   # the open `dept:security` issues: one gh call at most this often (refresh_gh)
+_KPI: dict = {"at": 0.0, "out": {}}
+_KPI_LOCK = threading.Lock()
+
+
+def ratio(ok: int, n: int) -> str:
+    """A share with its raw counts, never a percentage alone (Data's publication rule)."""
+    return f"{round(100 * ok / n)} % ({ok}/{n})" if n else f"{ok}/0"
+
+
+def kpi_events(days: int, kinds: tuple[str, ...]) -> list[dict]:
+    """The events of these kinds over the last `days` Paris days, oldest first; a line is
+    parsed only when it names one of them."""
+    today, out = datetime.now(PARIS).date(), []
+    for i in range(days - 1, -1, -1):
+        for line in read(LOG / "events" / f"{(today - timedelta(days=i)).isoformat()}.jsonl").splitlines():
+            if not any(f'"{k}"' in line for k in kinds):
+                continue
+            try:
+                e = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(e, dict) and e.get("kind") in kinds and parse_ts(e.get("ts")):
+                out.append(e)
+    return sorted(out, key=lambda e: parse_ts(e["ts"]))
+
+
+def kpi_success(sess: list[dict], since: str) -> dict:
+    """AIR: the sessions started since `since` (YYYY-MM-DD) that ended, done over done + failed +
+    lost (stopped: someone stopped it; running: not over), in all, per model family and per poste
+    (usage_split). [ok, n] each."""
+    tot, models, types = [0, 0], {}, {}
+    for s in sess:
+        if (s.get("started_at") or "")[:10] < since or s.get("status") not in ("done", "failed", "lost"):
+            continue
+        for c in (tot, models.setdefault(model_family(s.get("model_id") or s.get("model")), [0, 0]),
+                  types.setdefault(usage_purpose(s.get("role"), s.get("thread")), [0, 0])):
+            c[0] += s["status"] == "done"
+            c[1] += 1
+    return {"ok": tot[0], "n": tot[1], "models": models, "types": types}
+
+
+def kpi_ci_at_review(reviews: list[dict], results: list[dict]) -> dict:
+    """QA: a review (pr.reviewed) counts green when the last ci-fast result of its PR finished
+    before it is green, a --repeat run only if its whole series is (a red series is never green).
+    The event names no commit: the result's commit is taken for the reviewed one."""
+    by_pr, series = {}, {}
+    for r in results:
+        if isinstance(r, dict) and r.get("mode") == "fast" and isinstance(r.get("pr"), int) \
+                and parse_ts(r.get("finished_at")):
+            by_pr.setdefault(r["pr"], []).append(r)
+            if sid := (r.get("repeat") or {}).get("series"):
+                series.setdefault(sid, []).append(r.get("status"))
+    green, miss = 0, []
+    for e in reviews:
+        t = parse_ts(e["ts"])
+        last = max((r for r in by_pr.get(e.get("pr"), []) if parse_ts(r["finished_at"]) <= t),
+                   key=lambda r: parse_ts(r["finished_at"]), default=None)
+        sid = last and (last.get("repeat") or {}).get("series")
+        if last and last.get("status") == "green" and all(s == "green" for s in series.get(sid, [])):
+            green += 1
+        else:
+            miss.append(e.get("pr"))
+    return {"green": green, "n": len(reviews), "miss": miss}
+
+
+def kpi_main_log(text: str) -> dict:
+    """inklyne's main, first parents, as `git log --format=%x1e%cI%x09%s%n%b`: the releases
+    merged (subject « Release x.y.z (#n) ») and the reverts (a subject or a squashed line
+    « Revert "… »), each with its commit's day."""
+    rels, reverts = [], []
+    for c in text.split("\x1e")[1:]:
+        head, _, body = c.partition("\n")
+        day, _, subj = head.partition("\t")
+        if m := re.match(r"Release (\d+\.\d+\.\d+)\b", subj):
+            rels.append({"version": m[1], "day": day[:10]})
+        for line in (subj, *body.splitlines()):
+            line = line.strip().lstrip("*").strip()
+            if line.startswith('Revert "'):
+                reverts.append({"day": day[:10], "subject": line[:120]})
+    return {"releases": rels, "reverts": reverts}
+
+
+def kpi_complexity(md: str) -> dict | None:
+    """Tech: inklyne's metrics ledger (METRICS_LEDGER, written by make ci): its row in preparation
+    and the newest frozen release's, for CCN>15 and the oversized app files."""
+    rows = [[c.strip() for c in line.strip().strip("|").split("|")] for line in md.splitlines()
+            if line.startswith("|") and not line.startswith("|---")]
+    if not rows:
+        return None
+    col = {h: i for i, h in enumerate(rows[0])}
+    pick = lambda r: {k: r[col[k]] for k in ("CCN>15", "BE>600L", "FE>500L") if k in col and col[k] < len(r)}   # noqa: E731
+    now = next((r for r in rows if r[0] == "_in preparation_"), None)
+    base = next((r for r in rows if re.fullmatch(r"v\d+\.\d+\.\d+", r[0])), None)
+    return now and {"now": pick(now), "base": base and {"release": base[0], **pick(base)}}
+
+
+def kpi_lands(lands: dict, today) -> dict:
+    """AIOps: the improvements landed (an improve-<id> slug's land.ok, bin/land) over the last
+    KPI_DAYS days and per ISO week, the last four."""
+    since = today - timedelta(days=KPI_DAYS - 1)
+    weeks = {(today - timedelta(weeks=i)).isocalendar()[:2]: 0 for i in range(3, -1, -1)}
+    n = 0
+    for slug, e in lands.items():
+        d = slug.startswith("improve-") and parse_ts(e.get("ts"))
+        if not d:
+            continue
+        d = d.astimezone(PARIS).date()
+        n += d >= since
+        if d.isocalendar()[:2] in weeks:
+            weeks[d.isocalendar()[:2]] += 1
+    return {"n": n, "weeks": [{"week": f"S{w}", "n": v} for (_, w), v in weeks.items()]}
+
+
+def kpi_framing(board: list[dict], since: datetime) -> list[float]:
+    """AIOps: hours from an idea dropped to its framing (the framing file's time), for the cards
+    framed since `since`, sorted."""
+    out = []
+    for i in board:
+        d, f = parse_ts(i.get("dropped_at")), parse_ts(i.get("framed_at"))
+        if d and f and f >= since and f >= d:
+            out.append(round((f - d).total_seconds() / 3600, 1))
+    return sorted(out)
+
+
+def ux_minutes(views: dict, *prefixes: str) -> float:
+    """Minutes of console views (bin/lib/ux.py stats `views`) on the tabs under these prefixes,
+    all of them without one."""
+    return round(sum(v.get("total_min") or 0 for t, v in views.items()
+                     if not prefixes or any(t == p or t.startswith(p + "/") for p in prefixes)), 1)
+
+
+def kpis(sess: list[dict], board: list[dict]) -> dict:
+    """state.kpis: the last computed. A stale one (KPI_TTL_S) is recomputed off the request, in a
+    thread that bumps the state when done; the time is taken first, so a failing source is not
+    read again at each build."""
+    if time.time() - _KPI["at"] >= KPI_TTL_S and _KPI_LOCK.acquire(blocking=False):
+        _KPI["at"] = time.time()
+
+        def run():
+            try:
+                _KPI["out"] = kpis_compute(sess, board)
+            except Exception as e:   # kpis_compute keeps each source's error to its KPI: this is a bug
+                print(f"console: kpis: {type(e).__name__}: {one_line(str(e), 200)}", file=sys.stderr, flush=True)
+            finally:
+                _KPI_LOCK.release()
+                STATE.bump()
+        threading.Thread(target=run, daemon=True).start()
+    return _KPI["out"]
+
+
+def kpis_compute(sess: list[dict], board: list[dict]) -> dict:
+    """{dept: [{key, label, value, detail, source, freq, at, measured}]}: a measured KPI's value
+    and detail, else value « non mesuré » and detail « il manque … ». A source that fails gives
+    « non mesuré » with its error, never a value."""
+    at, today = now_iso(), datetime.now(PARIS).date()
+    since = (today - timedelta(days=KPI_DAYS - 1)).isoformat()
+    since_dt = datetime.fromisoformat(since).replace(tzinfo=PARIS)
+    since_rev = (today - timedelta(days=REVERT_DAYS - 1)).isoformat()
+    memo: dict = {}
+
+    def once(name, fn):   # a source read by several KPIs is read once
+        if name not in memo:
+            memo[name] = fn()
+        return memo[name]
+
+    main = lambda: once("main", lambda: kpi_main_log(igit(   # noqa: E731
+        "log", "origin/main", "--first-parent", f"--since={max(KPI_DAYS, REVERT_DAYS)} days ago",
+        "--format=%x1e%cI%x09%s%n%b")))
+    rels7 = lambda: [r for r in main()["releases"] if r["day"] >= since]   # noqa: E731
+    evs = lambda: once("events", lambda: kpi_events(max(KPI_DAYS, REVERT_DAYS), (   # noqa: E731
+        "pr.reviewed", "pr.opened", "pr.merged", "message.director")))
+    ux = lambda: once("ux", lambda: UX.stats(today.isoformat(), KPI_DAYS))   # noqa: E731
+    lands = lambda: once("lands", lambda: kpi_lands(last_land_ok(), today))   # noqa: E731
+
+    def per_release(minutes: float, n: int) -> str:
+        return f"{round(minutes / n)} min" if n else f"{minutes:.0f} min, aucune release livrée"
+
+    def releases_moving():
+        merged = [e for e in evs() if e["kind"] == "pr.merged" and e["ts"][:10] >= since and e.get("base") != "main"]
+        r = rels7()
+        return (f"{len(r)} livrée{'s' if len(r) > 1 else ''} · {len(merged)} PR intégrées",
+                " · ".join(f'{x["version"]} le {x["day"]}' for x in r) or "aucune release mergée dans main sur 7 j")
+
+    def director_minutes():
+        rel_min, n = ux_minutes(ux()["views"], "releases", "demos"), len(rels7())
+        msgs = [e for e in evs() if e["kind"] == "message.director" and e.get("from", "director") == "director"
+                and e["ts"][:10] >= since]
+        return (per_release(rel_min, n) + " par release",
+                f"{rel_min:.0f} min sur Releases et Démos, {n} release{'s' if n > 1 else ''} livrée{'s' if n > 1 else ''} ; "
+                f"console en tout {ux_minutes(ux()['views']):.0f} min ; {len(msgs)} messages envoyés. "
+                "Plafond : une vue compte tant que l'onglet est affiché")
+
+    def north_star():
+        if not NORTH_STAR_BASELINE.is_file():
+            return None
+        return (f"relevé du {iso(NORTH_STAR_BASELINE.stat().st_mtime)[:10]}",
+                "bridge/data/north-star-baseline.md (requête 2a exécutée par le Directeur, archivée par Data)")
+
+    def reverts():
+        rv = [x for x in main()["reverts"] if x["day"] >= since_rev]
+        merged = [e for e in evs() if e["kind"] == "pr.merged" and e["ts"][:10] >= since_rev and e.get("base") != "main"]
+        return ratio(len(rv), len(merged)), " · ".join(x["subject"] for x in rv) or f"aucun revert sur {REVERT_DAYS} j"
+
+    def oversize():
+        cap = int(C["PR_MAX_TOTAL_LOC"] or 400)
+        opened = [e for e in evs() if e["kind"] == "pr.opened" and e["ts"][:10] >= since and e.get("base") != "main"]
+        big = [e for e in opened if (e.get("additions") or 0) > cap]
+        return ratio(len(big), len(opened)), " ".join(f'#{e["pr"]} (+{e["additions"]})' for e in big) or f"aucune au-dessus de {cap} lignes"
+
+    def complexity():
+        c = kpi_complexity(igit("show", f"origin/main:{METRICS_LEDGER}"))
+        if not c:
+            raise ValueError(f"{METRICS_LEDGER} : pas de ligne « in preparation »")
+        n, b = c["now"], c["base"] or {}
+        return (f'CCN>15 : {n.get("CCN>15", "?")} · BE>600L : {n.get("BE>600L", "?")} · FE>500L : {n.get("FE>500L", "?")}',
+                f'dernière release figée {b.get("release", "?")} : {b.get("CCN>15", "?")} · {b.get("BE>600L", "?")} · '
+                f'{b.get("FE>500L", "?")} (make metrics-freeze)')
+
+    def ci_green():
+        rv = [e for e in evs() if e["kind"] == "pr.reviewed" and e["ts"][:10] >= since]
+        res, out = FACTORY.VQ.vdir(RUNTIME) / "results", []
+        for n in {e.get("pr") for e in rv if isinstance(e.get("pr"), int)}:
+            out += [FACTORY.VQ.read_json(p) for p in res.glob(f"*-pr{n}-*.json")]
+        c = kpi_ci_at_review(rv, out)
+        miss = sorted({n for n in c["miss"] if n is not None})
+        return ratio(c["green"], c["n"]) + " revues", ("sans vert avant la revue : " + " ".join(f"#{n}" for n in miss)) if miss else ""
+
+    def landed():
+        lw = lands()
+        return str(lw["n"]), " · ".join(f'{w["week"]} : {w["n"]}' for w in lw["weeks"])
+
+    def framing():
+        h = kpi_framing(board, since_dt)
+        if not h:
+            return "aucune idée cadrée sur 7 j", ""
+        return f"{h[len(h) // 2]} h médiane", f"{len(h)} cadrées · min {h[0]} h · max {h[-1]} h (heure du fichier de cadrage)"
+
+    def improve_minutes():
+        m, n = ux_minutes(ux()["views"], "self"), lands()["n"]
+        return (f"{round(m / n)} min par amélioration" if n else f"{m:.0f} min, aucune livrée",
+                f"{m:.0f} min sur Auto-amélioration, {n} livrée{'s' if n > 1 else ''}. Plafond : une vue compte tant que l'onglet est affiché")
+
+    def releases_week():
+        r = [x for x in main()["releases"] if x["day"] >= since_rev]
+        return f"{len(rels7())} sur 7 j", f"{len(r)} sur {REVERT_DAYS} j : " + " · ".join(x["version"] for x in r)
+
+    def friction():
+        s = ux()
+        n = lambda rows: sum(x["n"] for x in rows)   # noqa: E731
+        b, r, e, f = sum(s["bounces"].values()), n(s["rage"]), n(s["errors"]), n(s["back_and_forth"])
+        return f"{b + r + e + f} frictions", f"{b} rebonds · {r} clics rageurs · {e} erreurs · {f} allers-retours ; {s['loads']} chargements"
+
+    def success():
+        c = kpi_success(sess, since)
+        fmt = lambda d: " · ".join(f"{k} {ratio(*v)}" for k, v in sorted(d.items(), key=lambda kv: -kv[1][1]))   # noqa: E731
+        return ratio(c["ok"], c["n"]), f"par modèle : {fmt(c['models'])} ; par poste : {fmt(c['types'])}"
+
+    def security():
+        s = CACHE.get("security")
+        if not s:
+            return None
+        return str(s["n"]), " ".join(f"#{n}" for n in s["numbers"]) + f" (lu le {s['at'][:16].replace('T', ' ')})"
+
+    # (key, label, source, compute or None, what it lacks): compute returns (value, detail), None when its source is absent.
+    defs = {
+        "governor": [
+            ("releases_moving", "Releases qui avancent (7 j)", "git d'inklyne (main, « Release x.y.z ») + événements pr.merged",
+             releases_moving, ""),
+            ("director_minutes", "Minutes du Directeur par release (proxy, 7 j)", "bin/lib/ux.py stats + git d'inklyne + événements message.director",
+             director_minutes, "")],
+        "product": [
+            ("north_star", "Étoile polaire weekly-active-writers", "departments/data/kpi-framework-v2.md § 2a, exécutée par le Directeur",
+             north_star, "le premier relevé de la requête 2a, exécutée par le Directeur sur la prod et archivé par Data dans bridge/data/north-star-baseline.md"),
+            ("trace", "Complétude de la trace", "issues et PR de la release",
+             None, "un contrôle qui lise le bloc de trace des issues et PR (la revue vérifie sa présence, aucun script ne le compte)")],
+        "tech": [
+            ("reverts", f"Taux de revert ({REVERT_DAYS} j)", "git d'inklyne (main) + événements pr.merged", reverts, ""),
+            ("oversize_rate", "PR au-dessus du plafond (7 j)", "événements pr.opened (additions GitHub) + guildery.conf PR_MAX_TOTAL_LOC",
+             oversize, ""),
+            ("complexity", "Tendance de complexité", f"git d'inklyne (origin/main:{METRICS_LEDGER})", complexity, "")],
+        "design": [
+            ("review_time", "Temps de revue par écran", "", None,
+             "un avis Design daté par PR d'écran (aucun événement ne marque la revue Design)"),
+            ("a11y", "Baseline a11y", "", None, "un relevé de la liste de contrôle a11y écran par écran")],
+        "qa": [
+            ("escaped", "Escaped-defect rate", "", None,
+             "le lien d'un défaut à la release qui l'a laissé passer (label ou champ « régression de #n » sur l'issue)"),
+            ("ci_green", "CI verte à la revue (7 j)", "événements pr.reviewed + runtime/verify/results (bin/verify)", ci_green, "")],
+        "devops": [
+            ("deploy", "Deploy success", "", None,
+             "un journal des déploiements de production (deploy.yml d'inklyne ne tourne plus depuis 2026-03-26)"),
+            ("mttr", "MTTR", "", None, "des incidents datés (début, rétablissement) : aucun registre"),
+            ("uptime", "Uptime de la prod", "", None, "une sonde /health de la prod (proposée par Data)")],
+        "marketing": [
+            ("activation_acq", "Activation issue de l'acquisition", "", None,
+             "des liens UTM par réseau et le tunnel de Data, mesurés sur la prod par le Directeur"),
+            ("copy", "Conformité de la copy", "", None,
+             "un relevé des textes publiés hors dépôt (landing, pubs, vidéos) ; les notes de version passent déjà le lexique à la Livraison")],
+        "ops": [
+            ("landed", "Améliorations livrées (7 j)", "événements land.ok (bin/land), slugs improve-*", landed, ""),
+            ("framing", "Délai idée → cadrage (7 j)", "tableau Auto-amélioration (memory/log/proposals, idées)", framing, ""),
+            ("improve_minutes", "Minutes du Directeur par amélioration (proxy, 7 j)", "bin/lib/ux.py stats (onglets self/*) + événements land.ok",
+             improve_minutes, ""),
+            ("tokens_release", "Tokens par release", "", None,
+             "les tokens consommés par session (runtime/sessions n'a que context_tokens et cost_usd)"),
+            ("releases_week", "Releases par semaine", "git d'inklyne (main, « Release x.y.z »)", releases_week, ""),
+            ("director_minutes", "Minutes du Directeur par release (proxy, 7 j)", "bin/lib/ux.py stats + git d'inklyne + événements message.director",
+             director_minutes, ""),
+            ("friction", "Friction de la console (7 j)", "bin/lib/ux.py stats", friction, "")],
+        "air": [
+            ("tokens_run", "Tokens par run", "", None,
+             "les tokens consommés par session (runtime/sessions n'a que context_tokens et cost_usd)"),
+            ("success", "Taux de succès des runs (7 j)", "runtime/sessions", success, "")],
+        "security": [
+            ("findings", "Findings de sécurité ouverts", f"issues ouvertes dept:security de {REPO} (gh)", security,
+             "la première lecture GitHub de la console depuis son démarrage")],
+    }
+    out = {}
+    for dept, rows in defs.items():
+        out[dept] = []
+        for key, label, source, fn, missing in rows:
+            row = {"key": key, "label": label, "source": source, "freq": KPI_FREQ, "at": at}
+            try:
+                got = fn() if fn else None
+            except Exception as e:   # git, a file, a parse: no value rather than a wrong one
+                got, missing = None, f"une source lisible ({type(e).__name__} : {one_line(str(e), 160)})"
+            out[dept].append(row | ({"value": got[0], "detail": got[1], "measured": True} if got
+                                    else {"value": "non mesuré", "detail": f"il manque {missing}", "measured": False}))
+    rows = [r for v in out.values() for r in v]
+    ok = sum(r["measured"] for r in rows)
+    out["data"] = [{"key": "integrity", "label": "Intégrité des métriques", "source": "ces KPI (bin/console kpis)",
+                    "freq": KPI_FREQ, "at": at, "measured": True, "value": f"{ok}/{len(rows)} KPI mesurés",
+                    "detail": "chacun avec sa source et sa date ; non mesurés : " + " · ".join(r["label"] for r in rows if not r["measured"])}]
+    return out
+
+
 # The Auto-amélioration board (departments/ops/charter.md): every improvement of
 # the Guildery itself, whoever had it, and where it stands. Derived, never
 # stored: the weekly retro's proposals and AIOps's framings
@@ -1776,7 +2125,7 @@ def tick_tail(n=12) -> list[str]:
 # ---------------------------------------------------------------- GitHub
 
 CACHE: dict = {"gh": None, "gh_at": 0, "gh_error": "", "pace": "", "roadmap": None, "roadmap_error": "", "newrel": None,
-               "deps": []}
+               "deps": [], "security": None, "security_t": 0.0}
 GH_LOCK = threading.Lock()
 GH_SAVED = RUNTIME / "console-gh.json"   # the last good read, reloaded at start: a restart no longer empties Releases
 
@@ -3044,6 +3393,15 @@ def refresh_gh():
             CACHE["roadmap_error"] = ""
         except Exception as e:
             CACHE["roadmap_error"] = str(e)[:300]
+        if time.time() - CACHE.get("security_t", 0.0) >= SECURITY_EVERY_S:
+            try:   # Security's KPI (kpis): its own failure keeps the last count
+                found = gh("issue", "list", "-R", REPO, "--label", "dept:security", "--state", "open",
+                           "--limit", "500", "--json", "number") or []
+                CACHE["security"] = {"n": len(found), "numbers": sorted(i["number"] for i in found), "at": now_iso()}
+                CACHE["security_t"] = time.time()
+                _KPI["at"] = 0.0   # the next build recomputes the KPI with it, not 10 min later
+            except Exception as e:
+                print(f"console: dept:security issues: {one_line(str(e), 200)}", file=sys.stderr, flush=True)
         gh_cache_save()
     except Exception as e:   # gh down, auth, rate limit: keep the last good data
         CACHE["gh_error"] = str(e)[:300]
@@ -5580,6 +5938,7 @@ def build_state() -> dict:
         "dept_defaults": conv_settings("defaults"),
         "models": MODELS, "efforts": EFFORTS,
         "roster": roster(), "workflows": WF, "proofs": PROOFS, "signals": signals(CACHE["gh"], sess, ev, asks, stks, q, board),
+        "kpis": kpis(sess, board),   # each department's KPI of the day, dated and sourced (its charter § KPI)
         "running_roles": [s["role"] for s in running], "asks": asks, "verdicts": verdicts, "improvements": board,
         # His proof requests per PR, apart from his verdicts, and the starts held in runtime/spawn-queue/:
         # a PR card's « Preuve demandée … en file depuis N min » (proposal 2026-10-08-d20).

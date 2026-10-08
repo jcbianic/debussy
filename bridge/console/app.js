@@ -4448,6 +4448,15 @@ function forYouPanel(id) {
   return `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Pour toi${n ? ` <span class="chip acc">${n}</span>` : ""}</h2>
     ${asks.map(askCard).join("")}${lines.join("")}${n ? "" : `<div class="empty">Rien ne t'attend ici.</div>`}</section>`;
 }
+// A department's KPI of the day (S.kpis, its charter § KPI, proposal 2026-10-08-air2): each one's value, its
+// detail, source and frequency, dated; « non mesuré » says what it lacks. None for a department without KPI.
+function kpiPanel(id) {
+  const ks = (S.kpis || {})[id] || [];
+  if (!ks.length) return "";
+  const at = new Date(ks[0].at).toLocaleString("fr-FR", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris"});
+  return `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">KPI <span class="muted small">au ${esc(at)}</span></h2>
+    ${ks.map(k => `<div class="sig"><span>${esc(k.label)}<br><span class="muted small">${k.detail ? linkify(String(k.detail), S.repo) + " · " : ""}source : ${esc(k.source || "aucune")} · ${esc(k.freq)}</span></span><b class="${k.measured ? "" : "muted"}">${esc(k.value)}</b></div>`).join("")}</section>`;
+}
 // At the head of a department's page: its Travaux cards by stage, each with its files, then the landed
 // studies whose report is under departments/<id>/ (S.improvements). Folded while empty.
 const DELIV_STAGES = [["building", "En cours"], ["framed", "Cadrées"], ["dropped", "À qualifier"], ["delivered", "Livrées · 30 j"]];
@@ -4588,11 +4597,12 @@ function renderDeptPage(arg) {
         ${forYouPanel(id)}
         <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec" style="font-size:18px;display:flex;align-items:center;gap:.6rem">${emblem(d.id, "big")}${esc(d.name)} ${working ? `<span class="chip run"><span class="dot live"></span>répond</span>` : ""}</h2>
           <div class="small"><b>Exécute</b> ${esc(d.executes)}</div><div class="small"><b>Veille sur</b> ${esc(d.stewards)}</div>
-          <div class="small muted" style="margin-bottom:.6rem"><b>KPI</b> ${esc(d.kpi)}</div>
+          ${(S.kpis || {})[id] ? "" : `<div class="small muted" style="margin-bottom:.6rem"><b>KPI</b> ${esc(d.kpi)}</div>`}
           <div class="dnote" style="margin-bottom:.6rem"><button class="small ${opened["dn-departments/" + id + "/charter.md"] ? "sel" : ""}" onclick="toggleDemoNote('departments/${esc(id)}/charter.md', 'Pas encore de charte.')">📜 Lire la charte</button>
             ${opened["dn-departments/" + id + "/charter.md"] ? `<div class="md small panel">${md(demoDocs["departments/" + id + "/charter.md"])}</div>` : ""}</div>
           ${((S.signals || {})[id] || []).map(x => `<div class="sig ${x.level || ""}"><span>${esc(x.label)}${x.detail ? ` <span class="muted small">${linkify(String(x.detail), S.repo)}</span>` : ""}</span><b>${esc(x.value)}</b></div>`).join("")
             || `<div class="empty">Pas de signal automatique : demande-lui directement.</div>`}</section>
+        ${kpiPanel(id)}
         ${delivPanel(id)}
         <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">En cours</h2>
           ${live.map(s => (id === "governor" && !(s.scope || {}).dept ? `<div class="small"><span class="chip warn">sans département</span></div>` : "") + liveSession(s)).join("")

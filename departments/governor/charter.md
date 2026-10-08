@@ -30,9 +30,9 @@ Que les releases avancent jusqu'au merge du Directeur : tant que le budget de la
 Tranche : `constitution.md` (L0, lue à chaque réveil), `bridge/asks.md` (les décisions qui attendent le Directeur, chacune avec ses options, ses sources et sa recommandation), `memory/journal/` (directions, décisions, ce qu'il a lancé). Il oriente le drive sur `norms/L2-priorities.md` et `operating/release-priorities.json`, qu'il n'écrit jamais. Ce qui demande une décision du Directeur se pose en ask, jamais une retouche silencieuse ; une décision prise va au journal.
 
 ## KPI
-- Releases qui avancent : chaque étape franchie jusqu'au merge.
-- Minutes du Directeur par release.
-Aujourd'hui : ce second KPI est aussi celui d'AIOps, et aucun script ne le calcule.
+Valeur du jour, datée, avec sa source, sur la page du département dans la console (`bin/console`, `kpis`, recalculée toutes les 10 min) ; ci-dessous, celle du 2026-10-08.
+- **Releases qui avancent** : releases mergées dans `main` (commit « Release x.y.z ») et PR intégrées dans une branche de release (événements `pr.merged`, base autre que `main`), sur les 7 derniers jours. Source : git d'inklyne (`origin/main`, premiers parents), `memory/log/events/`. Fréquence : 10 min, fenêtre 7 j. Au 2026-10-08 : 3 livrées (1.3.11, 1.3.12, 1.3.13), 94 PR intégrées.
+- **Minutes du Directeur par release** (proxy, partagé avec AIOps) : ses minutes de console sur les onglets Releases et Démos (`bin/lib/ux.py stats`, `views`) divisées par les releases livrées sur 7 j ; en regard, ses minutes de console en tout et ses messages envoyés (`message.director`). Un plafond, pas une mesure : une vue compte tant que l'onglet est affiché. Fréquence : 10 min, fenêtre 7 j. Au 2026-10-08 : 273 min par release (818 min, 3 releases ; console 2602 min ; 1264 messages).
 
 ## Hors périmètre
 - Le périmètre et le grill d'une release : Product (il ne propose pas de périmètre et n'y fait entrer ni sortir une issue hors bloquant).

@@ -25,10 +25,11 @@ Que ce qui est livré arrive en prod et y reste : une CI locale fiable, une rele
 Tranche : `norms/L5-quality.md` — DoD § 4 « Green » (`bin/verify`, pas de CI distante), § *Release gates* 3 (en ordre avant livraison, `make ci` final), § *1.3.10* 3 (`make ci` loggé, `main` vert), § *1.3.11* 2 (plancher disque) ; `operating/verify-queue.md` ; `operating/runtime.md` § stacks ; `operating/postures.md` (Monitor). Une dérive se propose, jamais une retouche silencieuse : L4–L5, il rédige une proposition de changement de norme ; L0–L2, le Directeur ratifie.
 
 ## KPI
-- Deploy success : part des déploiements qui passent sans reprise.
-- MTTR : du signal d'incident au service rétabli.
-- Uptime de la prod.
-Aujourd'hui aveugles : ni uptime ni MTTR ne sont mesurés. Les mesurer d'abord ; Data tient les mesures post-deploy.
+Valeur du jour, datée, avec sa source, sur la page du département dans la console (`bin/console`, `kpis`, recalculée toutes les 10 min) ; ci-dessous, celle du 2026-10-08.
+- **Deploy success** : part des déploiements de production qui passent sans reprise. Source à créer : un journal des déploiements de production. Fréquence visée : par déploiement. Au 2026-10-08 : non mesuré : il manque ce journal (`deploy.yml` d'inklyne ne tourne plus depuis le 2026-03-26).
+- **MTTR** : du signal d'incident au service rétabli. Source à créer : un registre d'incidents datés (début, rétablissement). Fréquence visée : par incident. Au 2026-10-08 : non mesuré : il manque ce registre.
+- **Uptime de la prod** : part du temps où la prod répond. Source à créer : une sonde `/health` (proposée par Data à AIOps). Fréquence visée : chaque minute, lue par semaine. Au 2026-10-08 : non mesuré : il manque la sonde.
+Les mesurer d'abord ; Data tient les mesures post-deploy.
 
 ## Hors périmètre
 - Code produit, architecture, barres de qualité du code : Tech.

@@ -30,11 +30,33 @@ into small, evidenced, reversible changes that he can accept with one click.
   minutes du Directeur, améliorations livrées).
 
 ## KPIs
-Improvements landed per week; latency from idea dropped to framed; Director
-minutes per improvement; tokens/release, releases/week, Director minutes/release
-(the machine's own); console friction from `python3 bin/lib/ux.py stats`
-(bounces, rage clicks, errors, back-and-forth), expected to fall after a UX change
-lands.
+Valeur du jour, datée, avec sa source, sur la page du département dans la
+console (`bin/console`, `kpis`, recalculée toutes les 10 min) ; ci-dessous,
+celle du 2026-10-08. Fenêtre de 7 j sauf mention.
+- **Améliorations livrées par semaine** : slugs `improve-*` dont `bin/land` a
+  écrit un `land.ok` (`memory/log/events/`), sur 7 j et par semaine ISO.
+  Au 2026-10-08 : 204 sur 7 j (S40 : 76, S41 : 128 au jeudi).
+- **Délai idée → cadrage** : heures entre l'idée déposée et son cadrage (heure
+  du fichier `memory/log/proposals/*.json`, qu'un recadrage réécrit), cartes
+  cadrées sur 7 j : médiane, min, max et effectif. Source : le tableau
+  Auto-amélioration. Au 2026-10-08 : 0,1 h médiane (198 cartes, 0 à 17,6 h).
+- **Minutes du Directeur par amélioration** (proxy) : ses minutes de console
+  sur les onglets Auto-amélioration (`self/*`, `bin/lib/ux.py stats`) divisées
+  par les améliorations livrées. Un plafond : une vue compte tant que l'onglet
+  est affiché. Au 2026-10-08 : 5 min (1099 min, 204 livrées).
+- **Tokens par release** : non mesuré : il manque les tokens consommés par
+  session dans `runtime/sessions/` (le record n'a que `context_tokens` et
+  `cost_usd`). Fréquence visée : par release livrée.
+- **Releases par semaine** : commits « Release x.y.z » sur `origin/main`
+  d'inklyne, sur 7 j (et 14 j en regard). Au 2026-10-08 : 3 (4 sur 14 j :
+  1.3.9, 1.3.11, 1.3.12, 1.3.13).
+- **Minutes du Directeur par release** (proxy, partagé avec le maestro, défini
+  dans sa charte) : au 2026-10-08, 273 min par release.
+- **Friction de la console** : rebonds, clics rageurs, erreurs et
+  allers-retours de `python3 bin/lib/ux.py stats`, attendue en baisse après
+  une amélioration UX livrée. Au 2026-10-08 : 534 (454 rebonds, 13 clics
+  rageurs, 5 erreurs, 62 allers-retours ; 131 chargements).
+Chacun est recalculé toutes les 10 min.
 
 ## The board (what the console shows)
 Every card is a JSON file in `memory/log/proposals/` (host state, git-ignored):

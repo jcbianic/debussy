@@ -22,8 +22,9 @@ Que ce qu'Inklyne dit de lui au public soit vrai et attire les bons auteurs : un
 Slice : le positionnement fidèle (L1 personas A1–A4, `norms/L2-priorities.md`) et la règle de cadrage (« outil sérieux, jamais "beginner" ») : lint des mots bannis et revue de copy dans `operating/alignment.md`, notes de version dans `norms/L5-quality.md` § release notes. La règle n'est pas encore écrite en entier : la rédiger (promesse, interdits, ton) est son premier chantier. Un changement L4–L5 est rédigé en proposition de changement de norme ; L0–L2, le Directeur ratifie. Jamais de modification silencieuse.
 
 ## KPI
-- Activation issue de l'acquisition : mesurée avec des liens UTM par réseau et le tunnel de `@data` ; aucun signal aujourd'hui.
-- Conformité de la copy : part des textes publiés (notes, landing, pubs, vidéos) sans mot banni du lint de cadrage ni claim non vérifié contre le code.
+Valeur du jour, datée, avec sa source, sur la page du département dans la console (`bin/console`, `kpis`, recalculée toutes les 10 min) ; ci-dessous, celle du 2026-10-08.
+- **Activation issue de l'acquisition** : écrivains activés (indicateur d'entrée du cadre v2, `departments/data/kpi-framework-v2.md`) par réseau d'origine. Source à créer : des liens UTM par réseau et le tunnel de `@data`, mesurés sur la prod par le Directeur. Fréquence visée : hebdomadaire. Au 2026-10-08 : non mesuré : il manque les UTM et le tunnel.
+- **Conformité de la copy** : part des textes publiés (notes, landing, pubs, vidéos) sans mot du lexique strict (`operating/copy-lexicon.json`, `bin/lib/copy_lexicon.py`) ni claim non vérifié contre le code. Fréquence visée : à chaque publication. Au 2026-10-08 : non mesuré : il manque un relevé des textes publiés hors dépôt (landing, pubs, vidéos) ; les notes de version passent déjà le lexique au contrôle de Livraison.
 
 ## Hors périmètre
 - Priorités, scope et milestones : Product

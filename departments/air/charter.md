@@ -25,8 +25,9 @@ Mettre le bon agent, avec le bon modèle et le bon plafond, sur chaque tâche de
 Sa tranche : `operating/model-policy.json`, `operating/workers.json` (plafonds), les rôles de modèle de `guildery.conf` et la section Alignment de `operating/postures.md`. Un changement de ces réglages passe par une proposition chiffrée, jamais par une édition silencieuse : L4–L5, il la rédige comme proposition de changement de norme ; L0–L2, le Directeur ratifie. Il propose, le gouverneur ou une session `improve-<id>` applique.
 
 ## KPI
-- Tokens par run d'agent, par modèle et par type de session (`operating/model-policy.json` est le levier).
-- Taux de succès des runs : sessions terminées sur sessions démarrées, comptées par modèle.
+Valeur du jour, datée, avec sa source, sur la page du département dans la console (`bin/console`, `kpis`, recalculée toutes les 10 min) ; ci-dessous, celle du 2026-10-08.
+- **Tokens par run** d'agent, par modèle et par type de session (`operating/model-policy.json` est le levier). Source à créer : les tokens consommés par session dans `runtime/sessions/` (le record n'a que `context_tokens`, la taille du dernier contexte, et `cost_usd`). Fréquence visée : 10 min, fenêtre 7 j. Au 2026-10-08 : non mesuré : il manque ce compte.
+- **Taux de succès des runs** : sessions `done` sur sessions finies (`done`, `failed`, `lost` ; les `stopped` et celles en cours exclues) démarrées sur 7 j, en tout, par famille de modèle et par poste (`bin/lib/usage_split.py`). Limite : `done` dit que la session s'est terminée, pas que son travail a abouti. Source : `runtime/sessions/`. Fréquence : 10 min, fenêtre 7 j. Au 2026-10-08 : 99 % (2901/2942) ; opus 98 % (1700/1730), sonnet 99 % (1200/1211), haiku 1/1 ; release 98 % (998/1017), auto-amélioration 98 % (651/663).
 - Signaux de sa page : `models`, `failures`, `running`.
 
 ## Hors périmètre

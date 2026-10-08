@@ -28,8 +28,9 @@ Décider ce que l'on construit pour inklyne, et dans quel ordre, au service de l
 - `priority:*` et jalons : seulement dans un cadrage ou un grill de la release.
 
 ## KPI
-- **Mouvement de l'étoile polaire** : écrivains actifs hebdo, ≥ 3 jours, minutes actives ; mesurée par Data (requête v2, `departments/data/kpi-framework-v2.md`), sinon « non mesurée ».
-- **Complétude de la trace** : part des issues et PR d'une release qui portent un bloc de trace complet et cohérent (la revue vérifie la présence du bloc, pas la cohérence).
+Valeur du jour, datée, avec sa source, sur la page du département dans la console (`bin/console`, `kpis`, recalculée toutes les 10 min) ; ci-dessous, celle du 2026-10-08.
+- **Mouvement de l'étoile polaire** `weekly-active-writers` : écrivains actifs hebdo (≥ 5 min d'écriture dans la semaine ISO, heure de Paris), secondaires ≥ 3 jours et minutes actives ; définitions de `departments/data/kpi-framework-v2.md` § 1. Source : sa requête 2a, que le Directeur exécute sur la prod (jamais la Guildery), archivée par Data dans `bridge/data/north-star-baseline.md`. Fréquence : hebdomadaire, semaines complètes seulement. Au 2026-10-08 : non mesuré : il manque le premier relevé de la requête 2a par le Directeur.
+- **Complétude de la trace** : part des issues et PR d'une release qui portent un bloc de trace complet et cohérent. Source : leurs corps sur GitHub. Fréquence visée : à la revue de la release. Au 2026-10-08 : non mesuré : il manque un contrôle qui lise le bloc (la revue vérifie sa présence, pas sa cohérence ; aucun script ne le compte).
 
 ## Hors périmètre
 - Architecture et barres de qualité du code : Tech.

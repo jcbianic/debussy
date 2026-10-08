@@ -26,8 +26,9 @@ Rendre les écrans d'inklyne lisibles et utilisables, surtout sur téléphone, e
 - Il surveille les dérives (PR sans capture, texte non traduit, animation qui ignore « réduire les animations ») et les propose : L4–L5, il rédige une proposition de changement de norme ; L0–L2 (`norms/L2-priorities.md`), le Directeur ratifie. Jamais d'édition silencieuse.
 
 ## KPI
-- **Temps de revue par écran** : durée entre la PR d'écran prête et son avis de revue, captures comprises. Aucune source ne fixe encore la mesure.
-- **Baseline a11y** : écarts a11y ouverts et écrans qui passent la liste de contrôle (nom accessible, clavier, mouvement réduit, contraste). À mesurer écran par écran lors des revues.
+Valeur du jour, datée, avec sa source, sur la page du département dans la console (`bin/console`, `kpis`, recalculée toutes les 10 min) ; ci-dessous, celle du 2026-10-08.
+- **Temps de revue par écran** : durée entre la PR d'écran prête et l'avis de Design, captures comprises. Source à créer : un avis Design daté par PR d'écran. Fréquence visée : par PR d'écran. Au 2026-10-08 : non mesuré : il manque cet avis daté (aucun événement ne marque la revue Design).
+- **Baseline a11y** : écarts a11y ouverts et écrans qui passent la liste de contrôle (nom accessible, clavier, mouvement réduit, contraste). Source à créer : le relevé de la liste, écran par écran, tenu lors des revues. Fréquence visée : par revue d'écran. Au 2026-10-08 : non mesuré : il manque ce relevé.
 
 ## Hors périmètre
 - Priorités, milestones et scope des releases : Product.
