@@ -73,7 +73,13 @@ before acting, the state may have moved.
 ## Mode sync
 When *This run* says `Mode: sync`, bin/tick asked, not the Director: `main`
 moved and the release catches up now rather than at its mise au carré
-(improve-2026-10-04-d38). Remise à jour seulement:
+(improve-2026-10-04-d38). bin/straighten already ran the steps below by
+script (`bin/lib/release_sync.py`, improve-2026-10-08-d17) and stopped:
+*This run* says where (the branch's rebase on `origin/main` conflicts, with
+its files, or its push was refused); nothing was pushed and no PR touched.
+You come for that branch: resolve the conflict when it needs no product
+choice, or abort (5. below); then the rest as the script would have.
+Remise à jour seulement:
 1. **The branch**: step 1 above (rebase on `origin/main`, `git push
    --force-with-lease`). `old` is the head under *This run*.
 2. **Its open PRs** (`gh pr list --base release/<x.y.z> --state open --json

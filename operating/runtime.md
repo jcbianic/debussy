@@ -158,6 +158,23 @@ channel plugin). State lives in
    state labels, brings the PR to `main` up to date (notes, `Closes #N`, ready
    once the review has no standing blocker), never merges, and writes
    `bridge/straighten/<x.y.z>.json` (done, left and for whom).
+   A `sync` request (first line `sync`, from bin/tick when `main` moved,
+   step 5a') is first run by script, no session (`bin/lib/release_sync.py`,
+   improve-2026-10-08-d17), at each scan for every such request, before the
+   sessions and without a chantier slot: in the same worktree, `git rebase
+   origin/main` and `git push --force-with-lease=<branch>:<old>`; then each
+   open PR onto the branch, unless a running `build-`/`fix-`/`review-`/
+   `demo-`/`pr-`/`issue-` session names it or its issue, rebased `--onto` in
+   its worktree (clean and at `origin/<branch>`, else left) and pushed with
+   `--force-with-lease`; `git range-diff` `=` on every commit keeps its
+   review, else « re-revue » for the governor; `bin/verify request <N>
+   --no-wait` only for a red latest ci-fast or an approved PR. It writes
+   `<x.y.z>.sync.json` (`"by": "script"`), a `release.sync` event {version,
+   old, new, prs, left} and removes the request. Only when the branch's
+   rebase conflicts (aborted, nothing pushed, no PR touched) or its push is
+   refused does the request get a `sync-<x.y.z>` session (§ Mode sync of the
+   straightener's prompt), told where the script stopped. An auto lot
+   (`auto-<lot>`, branch `auto/<lot>`) the same, its PR to `main` untouched.
    5h. `bin/postmortem scan` (Director 2026-10-02, automatic since
    2026-10-03): a release merged into `main` is archived by the console at the
    GitHub read that sees the merge (`archive` in `refresh_gh`, which wakes the

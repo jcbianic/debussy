@@ -15,9 +15,16 @@ runs in its own worktree of the release branch, detached at its head
 bridge/straighten/<x.y.z>.json: what it put in order, what it left and for whom.
 
 A request whose first line is `sync` comes from bin/tick (main moved, improve
-2026-10-04-d38): role sync-<x.y.z>, same worktree and prompt, « remise à jour
-seulement » (straightener.md § Mode sync), report in <x.y.z>.sync.json. One of
-straighten-<x.y.z> and sync-<x.y.z> at a time: the other's request waits.
+2026-10-04-d38). It is first run by script (bin/lib/release_sync.py,
+improve-2026-10-08-d17): the branch rebased on main and pushed, its open PRs
+rebased --onto it, their review and re-verification judged by fixed rules,
+report in <x.y.z>.sync.json ("by": "script"), the request removed, no session.
+Each scan runs it for every sync request at once, before the sessions and
+without a chantier slot. Only when the script stops (the branch's rebase
+conflicts, a refused push) does the request get a session: role sync-<x.y.z>,
+same worktree and prompt (straightener.md § Mode sync), told where the script
+stopped. One of straighten-<x.y.z> and sync-<x.y.z> at a time: the other's
+request waits.
 
 An auto lot whose PR auto/<lot> → main is open gets the same sync from bin/tick
 (improve-2026-10-06-d32): key auto-<lot>, branch auto/<lot> (RS.branch), no
@@ -30,8 +37,44 @@ from pathlib import Path
 HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
 import release_steps as RS   # noqa: E402
+import release_sync          # noqa: E402
 
 C = RS.conf("INKLYNE_REPO", "INKLYNE_DIR")
+TRIED: dict = {}   # {version: release_sync result} of this scan, not done: start() spawns on it
+
+
+def is_sync(version: str) -> bool:
+    req = RS.STRAIGHTEN / f"{version}.request"
+    return req.exists() and req.read_text().partition("\n")[0].strip() == "sync"
+
+
+def scripted(version: str, wt: Path, head: str) -> dict:
+    """release_sync on the release's worktree; done: its request removed."""
+    res = release_sync.sync(version, head, wt=wt, checkout=C["INKLYNE_DIR"], repo=C["INKLYNE_REPO"])
+    if res["status"] == "done":
+        (RS.STRAIGHTEN / f"{version}.request").unlink(missing_ok=True)
+        (RS.STRAIGHTEN / f"{version}.failed").unlink(missing_ok=True)
+    return res
+
+
+def scan_scripted() -> None:
+    """Every sync request whose straighten/sync session isn't running, by script
+    now (no session, so no chantier slot nor one-per-tick); what stops is kept
+    in TRIED for RS.scan's start()."""
+    busy = {s.get("role") for s in RS.running_records()}
+    for req in sorted(RS.STRAIGHTEN.glob("*.request"), key=lambda p: p.stat().st_mtime):
+        v = req.stem
+        if not RS.VERSION.fullmatch(v) or not is_sync(v) or {f"straighten-{v}", f"sync-{v}"} & busy:
+            continue
+        try:
+            wt, head = RS.worktree(C["INKLYNE_DIR"], v, f"straighten-{v}")
+            res = scripted(v, wt, head)
+        except RuntimeError as e:   # start() meets it again and says so
+            print(f"sync-{v}: script: {e}")
+            continue
+        print(f"sync-{v}: script: {res.get('summary') or res['why']}")
+        if res["status"] != "done":
+            TRIED[v] = res
 
 
 def start(version: str) -> str:
@@ -48,6 +91,10 @@ def start(version: str) -> str:
         (RS.STRAIGHTEN / f"{version}.failed").write_text(str(e)[:500] + "\n")
         req.unlink(missing_ok=True)
         raise
+    if sync:   # the script first: the agent only where it stopped
+        script = TRIED.pop(version, None) or scripted(version, wt, head)
+        if script["status"] == "done":
+            return f"script: {script['summary']}"
     msgs = RS.box_messages()
     talk = RS.conversation(msgs, f"straighten-{version}")
     lines = [(HOME / "operating/prompts/straightener.md").read_text(), "\n## This run",
@@ -62,7 +109,10 @@ def start(version: str) -> str:
                    f"- Release: `{version}`, branch `{br}`, head `{head}` (your `old`)"),
                   f"- Product checkout: {C['INKLYNE_DIR']} (the PRs' worktrees: `.claude/worktrees/<branch>`)",
                   f"- Your worktree (working directory): {wt}",
-                  f"- Write `{RS.STRAIGHTEN}/{version}.sync.json` (absolute: your working directory is the worktree)"]
+                  f"- Write `{RS.STRAIGHTEN}/{version}.sync.json` (absolute: your working directory is the worktree)",
+                  f"- The script tried first (bin/lib/release_sync.py) and stopped ({script['status']}): "
+                  f"{script['why']}. Its worktree is back at `{head}`, no PR touched: resolve the branch or abort, "
+                  "then the rest of § Mode sync"]
     else:
         try:
             checks = json.loads((RS.STRAIGHTEN / f"{version}.checks.json").read_text())
@@ -99,6 +149,7 @@ def start(version: str) -> str:
 def main(argv: list[str]) -> int:
     RS.STRAIGHTEN.mkdir(parents=True, exist_ok=True)
     if argv[:1] == ["scan"]:
+        scan_scripted()
         RS.scan(RS.STRAIGHTEN, "straighten-", start)
         return 0
     if len(argv) == 1 and RS.VERSION.fullmatch(argv[0]):
