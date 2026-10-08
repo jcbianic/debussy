@@ -60,6 +60,10 @@ channel plugin). State lives in
    `operating/DISCORD_OFF` exists (console switch *Couper Discord*): then every
    reply is only filed, and direct `bin/notify` posts (stacks, hard-stop) only
    go to `runtime/logs/notify.log`. This still happens while paused.
+   A department's answer to the governor (its reply in its permanent thread
+   `gov-<id>`, or one with `to: governor` or replying to a governor message) is
+   also copied to `runtime/mailboxes/governor/<stamp>-answer-<reply>.md` once
+   (`relayed: governor` added to the reply): it wakes the ops run at step 6.
 3. `operating/PAUSE` present → stop here (`paused`); `runtime/quota.hardstop`
    present (step 4 wrote it) → stop here too (`hard-stop`). Both stay until
    the Director resumes (console *Reprendre*, Discord `RESUME`), which removes both.

@@ -9,7 +9,7 @@ Rendre les écrans d'inklyne lisibles et utilisables, surtout sur téléphone, e
 - Il produit : avis de revue avec captures (320/375/390 px, EN et FR, clair/sombre, clavier), prototypes et études (animation, son), planches d'écoute, briefs d'issue pour le gouverneur, issues `dept:design`.
 
 ## Rôles
-- Revue design des PR d'écran, mobile d'abord : captures `yarn screens`, zones sûres, cibles 44 px, focus visible, `aria-label`.
+- Revue design des PR d'écran, mobile d'abord : captures `yarn screens`, zones sûres, cibles 44 px, focus visible, `aria-label`. Le gouverneur la demande dans `gov-design` dès que la PR est ouverte, en parallèle de la revue Guildery.
 - Audit d'accessibilité et baseline a11y : mouvement réduit, noms accessibles, clavier, contraste.
 - Parité EN/FR : les deux langues sur chaque capture, `yarn i18n:check`.
 - Design system : icônes Lucide, couleurs sémantiques, sons d'interface cohérents d'une vidéo à l'autre.

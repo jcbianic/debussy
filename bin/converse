@@ -47,15 +47,19 @@ history=12; [ -n "$summarize" ] && history=200 && mkdir -p "$SUMMARIES"
 # on disk (none from before the Director deleted a conversation of the same id;
 # a Claude Code turn from before the omp cutover can't be resumed: the history
 # below carries it). Per agent: a cadrage thread has several voices, each with
-# its own session.
+# its own session. A permanent thread (gov-<id>, the governor's with a
+# department) never resumes: each ask is a fresh turn with the last messages,
+# so its context doesn't grow for good.
 deleted=$(jq -r '.deleted // ""' "$settings" 2>/dev/null || true)
-prev=$(jq -r --arg t "$thread" --arg d "$deleted" --arg r "$role" 'select(.thread == $t and .role == $r and .status != "running" and .started_at > $d and .transcript != null)
+prev=""
+[[ $thread == gov-* ]] || prev=$(jq -r --arg t "$thread" --arg d "$deleted" --arg r "$role" 'select(.thread == $t and .role == $r and .status != "running" and .started_at > $d and .transcript != null)
          | "\(.started_at) \(.id) \(.transcript)"' "$SESSIONS"/*.json 2>/dev/null | sort -r | while read -r _ id tr; do
          [ -f "$tr" ] && { echo "$id"; break; }; done || true)
 
 case $subject in
   dept-governor) about="the main chat with the Director (Discord and the console's Conversation tab): your replies are posted to Discord" ;;
   dept-*) about="the Director's conversation with the $(jq -r .name <<<"$row") department" ;;
+  gov-*) about="the governor's permanent thread with your department (\`department.md\` § *The governor's thread*): it hands you your slice of its work; your reply goes to its mailbox and wakes it. Each turn here starts fresh with the thread's last messages" ;;
   pr-*) about="PR #${subject#pr-} (\`gh pr view ${subject#pr-} -R $INKLYNE_REPO\`, its review and its code)" ;;
   issue-*) about="issue #${subject#issue-} (\`gh issue view ${subject#issue-} -R $INKLYNE_REPO\`)" ;;
   release-*) about="release ${subject#release-} (branch \`release/${subject#release-}\`, its milestone and PRs)" ;;

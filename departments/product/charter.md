@@ -18,7 +18,7 @@ Décider ce que l'on construit pour inklyne, et dans quel ordre, au service de l
 - Specs et décisions produit : trancher ce que L2 et l'issue ne règlent pas, ou le poser en ask au Directeur.
 - Contrat de trace : exiger un bloc complet (mission, stratégie, priorité, persona, north_star) par issue, `kind: bugfix` / `enabler` quand il n'y a pas de persona.
 - Notes de version : vérifier que chaque puce correspond au code (une puce sans PR mergée bloque la release).
-- Lots Auto (`scope-auto-<date>`) : dire au Directeur ce que contient le lot et pourquoi, rien de visible pour les écrivains.
+- Lots Auto (`scope-auto-<date>`) : dire au Directeur ce que contient le lot et pourquoi, rien de visible pour les écrivains. Le gouverneur le demande dans `gov-product` avant le premier chantier d'un lot.
 - Demandes du Directeur sur le produit : qualifier, chiffrer (S/M/L), proposer l'option par défaut, proposer le créneau (ex. écran de chargement).
 - Réclamer ses issues : `dept:product` + `roadmap`, seulement les siennes.
 

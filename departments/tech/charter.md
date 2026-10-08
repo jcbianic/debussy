@@ -10,7 +10,7 @@ Que le code livré d'inklyne tienne : architecture saine, PR de taille revuable,
 - Produit : chiffrages et plans de découpe, réponses sourcées (PR, issues, mesures `bin/pr-size`, `make pr-metrics`), propositions de norme L4/L5, docs `docs/architecture/<feature>.md` des grills thématiques.
 
 ## Rôles
-- Découper et rebaser les PR au-dessus des plafonds de taille.
+- Découper et rebaser les PR au-dessus des plafonds de taille : le plan de découpe, que le gouverneur demande dans `gov-tech` avant de relancer le builder.
 - Chiffrer la taille, la faisabilité et le risque d'architecture d'un périmètre en cadrage, et dire où couper.
 - Tenir `approche`, `ordre` et `risques` des questions de grill, et les expliquer en `dig` depuis les sources.
 - Mesurer les PR contre L5 (taille `bin/pr-size`, CCN, `make pr-metrics`) et nommer les écarts.

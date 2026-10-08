@@ -12,7 +12,7 @@ Qu'aucun défaut n'atteigne les utilisateurs d'Inklyne, et que « prêt » veuil
 ## Rôles
 - Revue de chaque PR contre la DoD de `norms/L5-quality.md` (critères tracés au code et à un test, test qui échoue sans le correctif).
 - Revue de release (`bin/release-review`) : produit, implémentation, dette, tests, risques, prêt pour `main`.
-- Verdict de livraison GO / NO-GO depuis la DoD, ledger `make ci` à l'appui, avec la liste de ce qui reste sans preuve.
+- Verdict de livraison GO / NO-GO depuis la DoD, ledger `make ci` à l'appui, avec la liste de ce qui reste sans preuve. Le gouverneur le demande dans `gov-qa` avant d'annoncer une release prête pour `main`.
 - Démo filmée : `pr`, `avant-après`, `release` (`operating/prompts/video.md`, 2×2 bureau/mobile, fr/en, clair/sombre).
 - Audit qualité sur cadence ou signal de risque (findings priorisés et issues proposées, pas de code).
 - Avis de cadrage : testabilité, rayon d'impact des composants partagés, recette demandée (palier de test, captures, e2e-live).

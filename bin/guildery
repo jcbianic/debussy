@@ -93,7 +93,11 @@ guildery send <agent> --thread ID <message…>
                                        ask <agent> in a Director conversation, as
                                        your department: a turn of <agent> answers
                                        there (refused past THREAD_AGENT_MAX agent
-                                       messages since the Director's last one)
+                                       messages since the Director's last one); its
+                                       answer to the governor reaches its mailbox.
+                                       Thread gov-<agent>: the governor's own with
+                                       <agent>, only it writes there (GOV_THREAD_MAX
+                                       a Paris day)
 guildery reconcile                     mark sessions whose process died
 EOF
 }
@@ -715,9 +719,14 @@ cmd_send() {
 # A message to another agent inside a Director conversation (a cadrage: Product
 # asks Tech). It goes through the inbox like his, `from:` the sender's
 # department, and bin/tick runs that agent's turn in the thread. The answer is a
-# reply in the thread, which wakes no one: the Director keeps the tempo. Past
+# reply in the thread, which wakes no one (the Director keeps the tempo) but the
+# governor: an answer to it reaches its mailbox (bin/tick step 2b). Past
 # THREAD_AGENT_MAX such messages since his last one in the thread: refused, so
 # agents can't keep each other going.
+# gov-<id> (Director 2026-10-08): the governor's permanent thread with
+# department <id>, where it hands the head its slice (governor.md
+# § Departments). Only the governor writes there, only to <id>; the count runs
+# since his last message or the Paris day's start, up to GOV_THREAD_MAX.
 send_thread() {
   local to=$1 thread=$2; shift 2
   local from=director rec="$SESSIONS/${GUILDERY_SESSION_ID:-none}.json"
@@ -726,13 +735,20 @@ send_thread() {
   [ "$to" != "$from" ] || { echo "refused: a message to yourself" >&2; return 2; }
   [[ $thread =~ ^[a-z]+-[A-Za-z0-9._-]{1,60}$ ]] || { echo "invalid thread: $thread" >&2; return 2; }
   [ -n "$*" ] || { echo "empty message" >&2; return 2; }
+  local since=0 max=${THREAD_AGENT_MAX:-6} window="since the Director's last one" cap=THREAD_AGENT_MAX
+  if [[ $thread == gov-* ]]; then
+    [ "$from" = governor ] && [ "$thread" = "gov-$to" ] ||
+      { echo "refused: $thread is the governor's thread with ${thread#gov-}: only the governor writes there, to ${thread#gov-}" >&2; return 2; }
+    since=$(TZ=Europe/Paris date -d 'today 00:00' +%s) max=${GOV_THREAD_MAX:-12} window="today (Paris) since the Director's last one" cap=GOV_THREAD_MAX
+  fi
   local n=0 f fr
   while read -r f; do
+    [ "$(stat -c %Y "$f")" -ge "$since" ] || continue
     fr=$(awk 'NR==1 && !/^---/ {exit} NR>1 && /^---/ {exit} $1 == "from:" {print $2; exit}' "$f")
     if [ -z "$fr" ] || [ "$fr" = director ]; then n=0; else n=$((n + 1)); fi
   done < <(grep -lx "thread: $thread" "$INBOX"/*.md "$INBOX"/processed/*.md "$INBOX"/to-*/*.md 2>/dev/null | xargs -r ls -tr)
-  [ "$n" -lt "${THREAD_AGENT_MAX:-6}" ] ||
-    { echo "refused: $n agent messages in $thread since the Director's last one (THREAD_AGENT_MAX)" >&2; return 3; }
+  [ "$n" -lt "$max" ] ||
+    { echo "refused: $n agent messages in $thread $window ($cap)" >&2; return 3; }
   local stamp; stamp=$(date -u +%Y%m%dT%H%M%S)
   f="$INBOX/$stamp-$from-to-$to-$$.md"
   printf -- '---\nfrom: %s\nto: %s\nthread: %s\nchannel: console\nmessage_id: %s\nat: %s\n---\n%s\n' \

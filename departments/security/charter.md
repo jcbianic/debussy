@@ -14,6 +14,7 @@ Faire en sorte que ni les textes ni les jetons des auteurs d'Inklyne ne fuient, 
 - Tenir le registre des violations : pour chaque fuite, ce que chaque jeton permet, qui est concerné, depuis quand, et les mesures prises (purge, correctif à rouvrir).
 - Donner l'avis Security au cadrage et au grill quand la release touche sa tranche (questions `risques`).
 - Garder les secrets et la liste des chemins protégés : auth, billing, migrations, infra, prompts IA.
+- Relire, à la demande du gouverneur dans `gov-security`, chaque diff sensible avant qu'il l'intègre (amélioration tenue dans `runtime/land.hold/`, PR touchant un chemin protégé) : OK ou bloquants, sources à l'appui.
 - Garder l'export et la suppression RGPD.
 - Garder la règle vie privée : jamais de données perso (santé, finances, famille, relationnel) en mémoire ni sur un canal externe.
 

@@ -130,6 +130,24 @@ journal_summary() { # reply file
   fi
 }
 
+# A department's answer to the governor goes to its mailbox, which wakes its
+# ops run like any agent mail (step 6; a turn's followup goes on to a full tick
+# on new mail): a head's reply in its permanent thread gov-<id> (governor.md
+# § Departments), or one addressed to the governor in another thread (`to:
+# governor`, or `reply_to:` one of its send --thread messages, id
+# <stamp>-governor-<pid>). Once per reply: `relayed: governor` marks it.
+relay() { # reply file
+  local of th; of=$(fm "$1" from); th=$(fm "$1" thread)
+  case $of in ""|governor|committee) return 0 ;; esac
+  case $ids in *" $of "*) ;; *) return 0 ;; esac
+  [ -z "$(fm "$1" relayed)" ] || return 0
+  [[ $th == gov-* || $(fm "$1" to) == governor || $(fm "$1" reply_to) =~ ^[0-9]{8}T[0-9]{6}-governor- ]] || return 0
+  { printf -- '---\nfrom: %s\nthread: %s\nreply: bridge/outbox/sent/%s\nat: %s\n---\n' "$of" "$th" "${1##*/}" "$(date -Iseconds)"
+    printf '[@%s] réponse dans `%s` :\n\n' "$of" "$th"; body "$1"
+  } > "$(act -o "$MAILBOXES/governor/$(date -u +%Y%m%dT%H%M%S)-answer-${1##*/}")" &&
+    act fm_add "$1" relayed governor && log "relay: $of's answer in $th → governor"
+}
+
 # 1. Registry truth: sessions whose process died → lost.
 step "1 reconcile: always"
 act "$G" reconcile | while read -r l; do log "$l"; done
@@ -198,8 +216,10 @@ done
 #     oldest first by mtime (file names are written by models). Each reply is
 #     stamped first: its conversation (an ops post without one joins the
 #     governor's current chat) and the model of the session that wrote it, so
-#     the console and the Discord footer show who answered. Module `discord`
-#     off (guildery.conf MODULES_OFF): the DISCORD_OFF path, the file untouched.
+#     the console and the Discord footer show who answered. A department's
+#     answer to the governor is copied to its mailbox (relay, above). Module
+#     `discord` off (guildery.conf MODULES_OFF): the DISCORD_OFF path, the file
+#     untouched.
 step "2b outbox: each bridge/outbox/*.md, oldest first, to Discord or filed"
 module_on discord || log "no discord: module off (MODULES_OFF)"
 find "$OUTBOX" -maxdepth 1 -type f -name '*.md' -printf '%T@ %p\n' | sort -n | cut -d' ' -f2- |
@@ -232,6 +252,7 @@ while read -r f; do
   fi
   journal_summary "$f"
   [ -n "$th" ] || act fm_add "$f" thread "$("$here/conversation" --current dept-governor)"
+  relay "$f" || log "relay: $(basename "$f") failed rc=$?"
   # A reply in a private console thread (card, department, committee), or any
   # reply while Discord is off, stays in the console: "sent" once filed. Discord
   # off, it still goes to the Director's devices (bin/push; bin/notify does it

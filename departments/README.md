@@ -105,6 +105,22 @@ and gives each question an owner, Product applies his answers, the owner explain
 when he asks to dig. Details: `operating/prompts/department.md` § *Cadrage*,
 § *Grill*.
 
+## The governor's thread (Director, 2026-10-08)
+The governor runs the factory; five judgements in it belong to a head, asked
+for in one permanent thread per department, `gov-<id>`, where only the
+governor writes (`bin/guildery send <id> --thread gov-<id>`): **Security**
+re-reads a sensitive diff (an improvement held in `runtime/land.hold/`, a
+protected path) before it lands, **Design** gives its opinion on a screen PR
+as soon as it is up, **QA** its GO/NO-GO before a release goes to `main`,
+**Product** says what an auto lot holds before it starts, **Tech** proposes
+the split plan of a PR over the size caps. The head answers in that thread
+like in any conversation; its reply (or its reply to the governor's message
+in another thread, or one with `to: governor`) is copied to the governor's
+mailbox and wakes its ops run (`bin/tick` step 2b). Between departments, a
+message still goes only through a thread: `send <id>` without `--thread` is
+refused for any agent but the governor. Details: `department.md` § *The
+governor's thread*, `governor.md` § *Departments*.
+
 ## Charters
 `departments/<dept>/charter.md`, one per department, the governor's included
 (`departments/governor/charter.md`; its prompt is `operating/prompts/governor.md`),
