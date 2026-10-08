@@ -631,9 +631,13 @@ def close_next(v: str, f: dict) -> dict:
     if not on_head:
         return {"step": "e", "action": "ci", "key": "ci", "why": f"no final make ci on {head[:8]}"}
     last = on_head[-1]
-    if last.get("status") == "error" and len(on_head) == 1:
+    st = last.get("status")
+    # Not a test failure, and nothing moves the head to ask again: an error, a worker's refusal
+    # (a PR opened then closed while it waited), a stale answer, a green whose ledger row
+    # wasn't pushed. One relaunch on the head, as for an error; red is the governor's round.
+    if (st in ("error", "refused", "stale") or st == "green" and not last.get("ledger_commit")) and len(on_head) == 1:
         return {"step": "e", "action": "ci", "key": "ci-retry",
-                "why": f"final make ci `{last.get('id')}` in error on {head[:8]}: one relaunch"}
-    return {"step": "done" if last.get("status") == "green" else "e", "action": None, "key": None,
-            "why": f"final make ci `{last.get('id')}` {last.get('status')} on {head[:8]}"
-                   + ("" if last.get("status") == "green" or len(on_head) == 1 else f" ({len(on_head)} runs)")}
+                "why": f"final make ci `{last.get('id')}` {st} on {head[:8]}: one relaunch"}
+    return {"step": "done" if st == "green" and last.get("ledger_commit") else "e", "action": None, "key": None,
+            "why": f"final make ci `{last.get('id')}` {st} on {head[:8]}"
+                   + ("" if len(on_head) == 1 else f" ({len(on_head)} runs)")}

@@ -42,7 +42,7 @@ your context. Your working directory is the Guildery home.
    date or asked for, no review blocker he hasn't accepted, the branch on
    `main` and its PR to `main` ready) and, once per head of the branch,
    requests the run (`bin/verify release <x.y.z> --no-wait`), relaunches it
-   once after an `error` on that head, or asks the governor for the notes.
+   once after an `error`, `refused`, `stale` or a green without `ledger_commit` on that head, or asks the governor for the notes.
    Never run `bin/verify release` yourself. *Gestes du tick* lists what it did
    since your last wake.
    **Passing → relaunch the stack, once per commit.** *This wake* lists, per

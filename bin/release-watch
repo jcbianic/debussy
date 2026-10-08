@@ -14,7 +14,7 @@ The Livraison moves on by script (improve-2026-10-08-d18): for each release
 whose PR to main is open, each scan evaluates release_steps.close_next (the
 first of its conditions not held) on the branch head and makes the gesture it
 calls for, each at most once per head (state `close`: {head, done: [keys],
-log}): `ci` (and `ci-retry`, after an `error` on the head) → `bin/verify
+log}): `ci` (and `ci-retry`, once after an `error`, `refused`, `stale` or a green without its ledger row on the head) → `bin/verify
 release <v> --no-wait` and bridge/straighten/<v>.ci.json {at, head}, the
 marker « Demander le make ci final » greys on; `notes` → the governor, in the
 straighten-<v> thread, what « Régénérer les notes » sends (what they miss), and

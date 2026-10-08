@@ -387,22 +387,24 @@ class CloseNext(unittest.TestCase):
 
     def test_e_a_run_queued_running_or_answered_on_the_head_holds(self):
         self.assertEqual(self.next(pending=[{"id": "q", "release": self.V, "sha": "b" * 40}])["action"], None)
-        for status in ("green", "red", "refused", "stale"):
-            with self.subTest(status=status):
-                n = self.next(results=[self.run_(status)])
-                self.assertEqual((n["action"], n["step"]), (None, "done" if status == "green" else "e"))
+        n = self.next(results=[self.run_("red")])   # red is the governor's round, never relaunched here
+        self.assertEqual((n["action"], n["step"]), (None, "e"))
         # The queue's green pushes the metrics row: its commit is the new head, answered.
         n = self.next(results=[self.run_("green", sha="p" * 40, ledger_commit=self.HEAD)])
         self.assertEqual((n["step"], n["action"]), ("done", None))
         # A run of an older head says nothing of this one.
         self.assertEqual(self.next(results=[self.run_("green", sha="b" * 40)])["action"], "ci")
 
-    def test_e_an_error_on_the_head_is_relaunched_once(self):
-        n = self.next(results=[self.run_("error")])
-        self.assertEqual((n["action"], n["key"]), ("ci", "ci-retry"))
-        n = self.next(results=[self.run_("error"), self.run_("error")])
-        self.assertEqual(n["action"], None)
-        self.assertIn("2 runs", n["why"])
+    def test_e_an_answer_that_is_no_test_result_is_relaunched_once(self):
+        # error, a worker's refusal (a PR opened then closed while it waited), stale, a green
+        # whose ledger row wasn't pushed: nothing moves the head, so one relaunch, then hold.
+        for status, kw in (("error", {}), ("refused", {}), ("stale", {}), ("green", {"ledger_commit": None})):
+            with self.subTest(status=status):
+                n = self.next(results=[self.run_(status, **kw)])
+                self.assertEqual((n["action"], n["key"]), ("ci", "ci-retry"))
+                n = self.next(results=[self.run_(status, **kw), self.run_(status, **kw)])
+                self.assertEqual((n["step"], n["action"]), ("e", None))
+                self.assertIn("2 runs", n["why"])
 
     def test_order_first_condition_not_held_wins(self):
         late = {"notes": {"missing": ["v1.3.14.md"], "last": "", "after": []}}

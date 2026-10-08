@@ -218,7 +218,7 @@ starts; each is a chantier and counts against the drive's cap like a builder:
   hasn't accepted, the branch on `main`, its PR to `main` neither a draft
   nor in conflict) and, once per head of the branch, runs `bin/verify release
   <x.y.z> --no-wait` itself (event `release.close.ci`, the Livraison's marker
-  greys his button), again once after an `error` on that head. You no longer
+  greys his button), again once after an `error`, `refused`, `stale` or a green without `ledger_commit` on that head. You no longer
   request it, nor clear the queue's worktree: `bin/verify` heals it itself
   (dirty or diverged with no local commit: made again from origin; the
   branch held by another clean worktree at origin's head: detached there;

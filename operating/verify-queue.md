@@ -132,9 +132,11 @@ Livraison requires). The queue does it now; agents still never run `make ci` by 
   Postgres lock as ci-fast. Refused (exit 2) while a PR is open onto `release/<x.y.z>` (gh
   `--base`; its own PR to `main` doesn't count). Its worktree is the queue's own,
   `<checkout>/.claude/worktrees/release-<x.y.z>` on `release/<x.y.z>`: created (from the local
-  branch, else tracking `origin/release/<x.y.z>`) or fast-forwarded to origin; refused if
-  dirty or diverged (origin rewritten by a rebase: `git cherry origin/release/<x.y.z>` in it
-  lists what it holds that origin lacks). A metrics row a previous run left uncommitted is
+  branch, else tracking `origin/release/<x.y.z>`) or fast-forwarded to origin. Dirty or
+  diverged (origin rewritten by a rebase) with no local commit (`git cherry
+  origin/release/<x.y.z>` lists no `+`): made again from origin (event `verify.healed`); the
+  branch held by another clean worktree at origin's head: that one is detached; refused only
+  when `git cherry` lists a `+` or fails (improve-2026-10-08-d18). A metrics row a previous run left uncommitted is
   dropped first. A run of the release already queued or running is answered with its id.
 - Worker: rechecks HEAD (`stale`), the tree (`refused`), no PR open, origin still at that
   commit (`stale`); runs `bin/ci-prep` (below; until d16 a bare `yarn install
