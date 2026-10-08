@@ -1350,9 +1350,9 @@ def kpis_compute(sess: list[dict], board: list[dict]) -> dict:
         return ratio(len(big), len(opened)), " ".join(f'#{e["pr"]} (+{e["additions"]})' for e in big) or f"aucune au-dessus de {cap} lignes"
 
     def complexity():
-        c = kpi_complexity(igit("show", f"origin/main:{METRICS_LEDGER}"))
+        c = kpi_complexity(igit("show", f"origin/main:{RS.METRICS_LEDGER}"))
         if not c:
-            raise ValueError(f"{METRICS_LEDGER} : pas de ligne « in preparation »")
+            raise ValueError(f"{RS.METRICS_LEDGER} : pas de ligne « in preparation »")
         n, b = c["now"], c["base"] or {}
         return (f'CCN>15 : {n.get("CCN>15", "?")} · BE>600L : {n.get("BE>600L", "?")} · FE>500L : {n.get("FE>500L", "?")}',
                 f'dernière release figée {b.get("release", "?")} : {b.get("CCN>15", "?")} · {b.get("BE>600L", "?")} · '
@@ -1424,7 +1424,7 @@ def kpis_compute(sess: list[dict], board: list[dict]) -> dict:
             ("reverts", f"Taux de revert ({REVERT_DAYS} j)", "git d'inklyne (main) + événements pr.merged", reverts, ""),
             ("oversize_rate", "PR au-dessus du plafond (7 j)", "événements pr.opened (additions GitHub) + guildery.conf PR_MAX_TOTAL_LOC",
              oversize, ""),
-            ("complexity", "Tendance de complexité", f"git d'inklyne (origin/main:{METRICS_LEDGER})", complexity, "")],
+            ("complexity", "Tendance de complexité", f"git d'inklyne (origin/main:{RS.METRICS_LEDGER})", complexity, "")],
         "design": [
             ("review_time", "Temps de revue par écran", "", None,
              "un avis Design daté par PR d'écran (aucun événement ne marque la revue Design)"),
@@ -2300,19 +2300,15 @@ def label_names(p: dict) -> list[str]:
 
 # What the Livraison tab checks beyond the earlier steps, read from the
 # Director's checkout (fetched at each GitHub read):
-# - the metrics ledger: the release's head is a commit that adds a row to
-#   docs/architecture/metrics-history.md (the `_in preparation_` row a full
-#   `make ci` writes, or the frozen `v<x.y.z>` one) and touches nothing else,
-#   on a parent with a green full `make ci` run on a clean tree (the record
-#   scripts/ci.sh writes in logs/ci/runs/<sha>.full of the worktree it runs
-#   in, any worktree of the checkout);
+# - the metrics ledger (release_steps.ledger_facts): the release's head is a
+#   commit that adds a row to docs/architecture/metrics-history.md and touches
+#   nothing else, on a parent with a green full `make ci` run on a clean tree;
 # - the release notes (frontend/content/release-notes/v<x.y.z>.md + .en.md):
 #   both present, and no commit since their last edit that changes more than
 #   docs, unless he said the notes cover it (operating/release-notes-ok.json);
 # - the copy: no word of the strict lexicon (operating/copy-lexicon.json, grill
 #   1.4.0 q8) in those notes nor in the landings of its scope the branch
 #   changes since main (past releases' notes are not read).
-METRICS_LEDGER = "docs/architecture/metrics-history.md"
 
 
 def igit(*args, timeout=30) -> str:
@@ -2321,30 +2317,6 @@ def igit(*args, timeout=30) -> str:
     if out.returncode != 0:
         raise RuntimeError(f"git {args[0]}: {out.stderr.strip()[:200]}")
     return out.stdout
-
-
-def ci_run(sha: str) -> dict | None:
-    """The full `make ci` record of a commit, from whichever worktree ran it; a
-    green run on a clean tree wins over a red or dirty one."""
-    found = []
-    for line in igit("worktree", "list", "--porcelain").splitlines():
-        if not line.startswith("worktree "):
-            continue
-        p = Path(line[9:]) / "logs/ci/runs" / f"{sha}.full"
-        if p.is_file():
-            rec = dict(l.partition("=")[::2] for l in read(p).splitlines() if "=" in l)
-            found.append({"result": rec.get("result", ""), "dirty": rec.get("dirty") != "false", "date": rec.get("date", ""),
-                          "failed": rec.get("failed", ""), "tree": Path(line[9:]).name})
-    return max(found, key=lambda r: (r["result"] == "green" and not r["dirty"], r["date"])) if found else None
-
-
-def ledger_facts(head: str, ver: str) -> dict:
-    files = [f for f in igit("diff-tree", "--no-commit-id", "--name-only", "-r", head).splitlines() if f]
-    patch = igit("show", "--format=", head, "--", METRICS_LEDGER)
-    parent = igit("rev-parse", f"{head}^").strip()
-    row = re.search(r"^\+\| (_in preparation_|v\d[\w.\-]*) \|", patch, re.M)   # `make ci`'s pending row, or the frozen one
-    return {"commit": head, "only_ledger": files == [METRICS_LEDGER], "row": row[1] if row else "",
-            "parent": parent, "run": ci_run(parent)}
 
 
 def notes_facts(head: str, ver: str) -> dict:
@@ -2372,7 +2344,7 @@ def copy_hits(head: str, notes: list[str]) -> dict:
 
 def ship_facts(head: str, ver: str) -> dict:
     out = {}
-    for key, fn in (("ledger", ledger_facts), ("notes", notes_facts)):
+    for key, fn in (("ledger", lambda h, v: RS.ledger_facts(C["INKLYNE_DIR"], h)), ("notes", notes_facts)):
         try:
             out[key] = fn(head, ver)
         except (RuntimeError, subprocess.TimeoutExpired) as e:
@@ -4438,7 +4410,7 @@ def ship_view(rel: dict, views: dict, running: set) -> dict:
     if not L or L.get("error"):
         add("ledger", "warn", "Ledger illisible", L.get("error", "pas de tête de branche"))
     elif not (L["only_ledger"] and L["row"]):
-        add("ledger", "warn", f"Le dernier commit de la branche n'ajoute pas de ligne au ledger ({METRICS_LEDGER})", redo)
+        add("ledger", "warn", f"Le dernier commit de la branche n'ajoute pas de ligne au ledger ({RS.METRICS_LEDGER})", redo)
     elif not L["run"]:
         add("ledger", "warn", f"Ligne « {L['row']} » au ledger, mais aucun `make ci` complet trouvé sur {L['parent'][:8]}",
             f"le commit d'avant le ledger : pas de logs/ci/runs/{L['parent'][:8]}….full dans les worktrees de {C['INKLYNE_DIR']}. "
@@ -4640,7 +4612,8 @@ def archives_view(running: set) -> list[dict]:
 
 
 # A release's gates after its merge (improve 2026-10-04-d41): merged into main →
-# packages (inklyne's infra/scripts/ship.sh, run by hand by `make deploy`, pushes
+# packages (inklyne's infra/scripts/ship.sh, run by bin/publish from the tick
+# with --skip-vps, or by hand by `make deploy`, pushes
 # the images to ghcr.io and only then creates the GitHub release as a draft: the
 # draft's created_at stands for the images, which the token can't read without
 # read:packages) → published (the draft made public after the VPS deploy) →
@@ -5490,7 +5463,7 @@ def install_configure(d: dict) -> dict:
 # re-execs (restart_console).
 INSTANCE_KEYS = ("INSTANCE_NAME", "INSTANCE_TAGLINE", "PRODUCT_NAME", "PRODUCT_PITCH", "INKLYNE_REPO", "INKLYNE_DIR",
                  "RELEASE_NOTES_URL", "MODULES_OFF")
-TICK_MODULES = ("verify", "stacks", "release-watch", "discord")   # guildery.conf § Modules (not MODULES, the cards')
+TICK_MODULES = ("verify", "stacks", "release-watch", "discord", "publish")   # guildery.conf § Modules (not MODULES, the cards')
 
 
 def modules_off(names) -> str:

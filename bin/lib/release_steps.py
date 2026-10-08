@@ -25,8 +25,8 @@ bridge/<step dir>/<x.y.z>.request (his note), the step's document
 slots is free. His answers are inbox messages in the step's conversation
 (thread <step>-<x.y.z>), applied by Product for the grill, by the governor for
 the other steps. Imported by bin/console,
-bin/grill, bin/release-review, bin/straighten, bin/postmortem and
-bin/release-watch.
+bin/grill, bin/release-review, bin/straighten, bin/postmortem,
+bin/release-watch and bin/publish (the metrics ledger, `ledger_facts`).
 
 The **Livraison** moves on by script (improve-2026-10-08-d18): `close_next`
 names the first of its conditions not held, and bin/release-watch makes the
@@ -540,6 +540,44 @@ def notes_after(head: str, ver: str, checkout) -> dict:
             nums = re.findall(r"\(#(\d+)\)", subj)
             after.append({"sha": sha, "pr": int(nums[-1]) if nums else None, "subject": subj[:140]})
     return {"missing": [p.rsplit("/", 1)[1] for p in paths if p not in present], "last": last, "after": after}
+
+
+# The metrics ledger (L5 § Release gates): a release's head adds a row to
+# METRICS_LEDGER and touches nothing else, on a parent with a green full
+# `make ci` on a clean tree, the record scripts/ci.sh writes in
+# logs/ci/runs/<sha>.full of the worktree it ran in (any worktree of the
+# product's checkout). The Livraison checks it (bin/console); bin/publish proves
+# with it that main's squash of the release was tested.
+METRICS_LEDGER = "docs/architecture/metrics-history.md"
+
+
+def ci_run(checkout, sha: str) -> dict | None:
+    """The full `make ci` record of a commit, from whichever worktree of
+    `checkout` ran it: {result, dirty, date, failed, tree (the worktree's
+    name)}; a green run on a clean tree wins over a red or dirty one."""
+    found = []
+    for line in _igit(checkout, "worktree", "list", "--porcelain").splitlines():
+        if not line.startswith("worktree "):
+            continue
+        p = Path(line[9:]) / "logs/ci/runs" / f"{sha}.full"
+        if p.is_file():
+            rec = dict(l.partition("=")[::2] for l in p.read_text(errors="replace").splitlines() if "=" in l)
+            found.append({"result": rec.get("result", ""), "dirty": rec.get("dirty") != "false", "date": rec.get("date", ""),
+                          "failed": rec.get("failed", ""), "tree": Path(line[9:]).name})
+    return max(found, key=lambda r: (r["result"] == "green" and not r["dirty"], r["date"])) if found else None
+
+
+def ledger_facts(checkout, head: str) -> dict:
+    """The ledger commit at `head`: {commit, only_ledger (it changes
+    METRICS_LEDGER alone), row (the row it adds: `make ci`'s `_in preparation_`
+    or a frozen `v<x.y.z>`, "" if none), parent, run (ci_run of the parent)}.
+    RuntimeError or TimeoutExpired when git can't say."""
+    files = [f for f in _igit(checkout, "diff-tree", "--no-commit-id", "--name-only", "-r", head).splitlines() if f]
+    patch = _igit(checkout, "show", "--format=", head, "--", METRICS_LEDGER)
+    parent = _igit(checkout, "rev-parse", f"{head}^").strip()
+    row = re.search(r"^\+\| (_in preparation_|v\d[\w.\-]*) \|", patch, re.M)
+    return {"commit": head, "only_ledger": files == [METRICS_LEDGER], "row": row[1] if row else "",
+            "parent": parent, "run": ci_run(checkout, parent)}
 
 
 def notes_ok_load() -> dict:

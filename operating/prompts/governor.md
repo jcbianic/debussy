@@ -360,6 +360,30 @@ starts; each is a chantier and counts against the drive's cap like a builder:
   that need his decision, with the link `#releases/archives/<x.y.z>`. Read the
   last post-mortems when you plan a release; a lesson is adopted only when he
   decides it.
+- **Publication, after the merge** (`bin/publish`, improve-2026-10-08-d22):
+  the tick publishes an archived release by script (images to ghcr.io, the
+  tag on its merge commit, the GitHub release as a draft), never deploys it:
+  `make deploy-vps` stays his. A refusal or a failure reaches you once as
+  `from: publish` mail **« [@publish] publication <x.y.z> : … »** (its
+  reasons and the end of the log). Read the reasons:
+  - main moved past the merge commit (rule `c main`), or the secrets file
+    absent or not 0600 (`e secrets`): an ask to the Director (publish the
+    current main himself with `make deploy`, or copy his publication
+    `.secrets` to `PUBLISH_SECRETS`, mode 0600); nothing else to do.
+  - a tag or a GitHub release `v<x.y.z>` already there (`b release`): he
+    published it himself; note it in the journal, nothing else.
+  - anything else (`d tree` unknown, a dependency, docker, the disk, the
+    build failed): an unblocking session, `bin/guildery spawn
+    publish-<x.y.z> --dept ops --release <x.y.z> --item release-<x.y.z> --
+    "…"`, telling it to read `runtime/publish/<x.y.z>.json` and the end of
+    `runtime/logs/publish.log`, fix what belongs to the host (docker daemon
+    or login, `yarn`/`uv` dependencies in `runtime/publish/inklyne`, disk
+    space), then run `bin/publish <x.y.z>` again (`bin/publish --check
+    <x.y.z>` first: every rule's verdict, nothing published), and never: a
+    deploy (`make deploy`, `deploy-vps`, `ship.sh` without `--skip-vps`,
+    ssh, `infra/.vps.env`), `SKIP_CI_GATE` by hand, a tag or a release
+    deleted, the secrets file read or printed. A red or missing `make ci` on
+    the release's head (`d tree`) is not the host's: tell the Director.
 
 ## Drive
 The heartbeat's `drive` mail comes with a snapshot (sessions running, open

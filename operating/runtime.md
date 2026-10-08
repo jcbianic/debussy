@@ -24,6 +24,7 @@ channel plugin). State lives in
 | `bin/pr-size` | `bin/pr-size <pr> [--update]`: the size box (app code added/removed without tests, docs, tooling, comments, blank lines; whole diff; caps `PR_MAX_*`), upserted under the PR's TL;DR. `--local [base]` for a builder's worktree |
 | `bin/sweep` | bash-only, run every tick over open PRs on every `release/*` branch: refreshes each PR's size box when its head moves; flags stalls (review posted blockers / commits pushed, no follow-up session since), PRs newly ready for the Director, and the Director's own GitHub feedback on any open PR, as one `runtime/mailboxes/governor/` message each, dedup'd per trigger. A builder's end usually starts the review itself (`bin/pr-review` row), and that session in the worktree keeps the PR out of the "unreviewed commits" stalls: that mail is now the fallback when the start didn't happen (failed build, PR stacked on another PR, cap full, machine saturée, gh error, spawn refused) or commits came after it |
 | `bin/stack` | live stacks, one per open `release/*` branch: `ls`, `up`, `down`, `rm`, `refresh` (tick), `want` (redeploy at the next refresh), `url` (portal link). See *Live stacks* |
+| `bin/publish` | publication of a release merged into `main` (improve-2026-10-08-d22): `scan` (tick), `<x.y.z>`, `--check <x.y.z>` (each rule's verdict, nothing published). Rules, every refusal listed: module `publish` on; the release archived with its `merged` gate, without `packages`, no tag nor GitHub release `v<x.y.z>` (draft included); `origin/main` at its merge commit; that commit's tree the release PR's head's, a ledger-only commit on a parent with a green full `make ci` on a clean tree (`release_steps.ledger_facts`); `PUBLISH_SECRETS` (default `~/.config/guildery/publish.secrets`, the Director's build `.secrets`, never read) present, 0600. Then, in its own clone `runtime/publish/inklyne` (`--reference INKLYNE_DIR`, on `main` at the merge commit, `uv sync` and `yarn install` for ship.sh's preflight, `.secrets` linked), `PUBLISH_CMD` (`infra/scripts/ship.sh v{v} --skip-vps --skip-notes`; `--skip-vps` added whatever it says, a command naming deploy, ssh or `.vps.env` refused) with `SKIP_CI_GATE=1` and one « y », niced, under `runtime/stacks/build.lock`. Log `runtime/logs/publish.log`, state `runtime/publish/<x.y.z>.json` (scan: once per merge commit), events `publish.ok`/`publish.refused`/`publish.failed`. Exit 0 published · 1 refused · 2 failed. Never a deploy: `make deploy-vps` stays the Director's |
 | `bin/stack-portal` | the portal behind `bin/stack url`: logs the Director into a stack as a demo writer or a new one, which is how he switches release |
 | `bin/serve-demo` | serves `bridge/review/` files read-only on `0.0.0.0:8904` behind a stable secret token (`runtime/serve-demo.token`, 0600, made at first use), with no time limit, so a link once sent keeps working across restarts (Director 2026-10-07). Run by `guildery-serve-demo.service`; `bin/serve-demo links [prefix…]` prints one link per file. Director-authorised (2026-10-01) for sending demos (videos, screenshots) since Discord can't carry attachments |
 | `bin/responder` | always-on Claude Code session with the `discord` channel plugin (inbound) |
@@ -73,6 +74,14 @@ channel plugin). State lives in
    governor go on; steps 5e–5h (release-step scans: their requests wait as for
    a free slot) and the 5c drive mail are skipped, `runtime/drive/state.json`
    says `build-off` when idle, and `guildery spawn` refuses every chantier.
+3'. Publication (`bin/publish`, improve-2026-10-08-d22; module `publish`,
+   `MODULES_OFF`): each refusal or failure recorded in
+   `runtime/publish/<x.y.z>.json` and not told yet (`<x.y.z>.told`) is one
+   mail to the governor, `[@publish] publication <x.y.z> : <reasons, end of
+   the log>` (its unblocking session fixes the host and runs `bin/publish
+   <x.y.z>` again); then `bin/publish scan` in the background: the oldest
+   release the console archived at its merge (`merged` gate, no `packages`)
+   whose merge commit was not tried yet is published, or refused, by script.
 4. Pacing on the real quota (`bin/usage check`): weekly quota ≥ `WEEKLY_HARD_PCT`
    → write `runtime/quota.hardstop` and alert. 5-hour window ≥ `FIVE_HOUR_HOLD_PCT` → hold until it
    rolls. Ahead of the weekly pace → the governor's ops run uses `scout`;

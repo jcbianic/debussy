@@ -1,0 +1,419 @@
+#!/usr/bin/env python3
+"""publish — publish a release merged into main: its images to ghcr.io, its tag
+and its GitHub release as a draft, by the product's ship.sh with --skip-vps,
+only when every mechanical rule holds; never a deploy (`make deploy-vps` stays
+the Director's). improve-2026-10-08-d22: bin/tick runs `scan` at each pass; a
+refusal or a failure goes to the governor, whose unblocking session fixes the
+host and runs it again.
+
+  bin/publish scan              each archived release waiting for its packages, once per merge commit
+  bin/publish <x.y.z>           decide, then publish if every rule holds (again after a refusal or a failure)
+  bin/publish --check <x.y.z>   decide only: each rule's verdict, nothing published, nothing written
+                                (but the commits rule d reads, fetched into INKLYNE_DIR when missing)
+
+Rules, all checked (every refusal is listed):
+  a module   `publish` not in MODULES_OFF
+  b release  archived (bridge/archives/<x.y.z>.release.json) with its `merged`
+             gate, without `packages`; no tag v<x.y.z> on origin, no GitHub
+             release v<x.y.z>, draft included (ship.sh would offer to delete
+             them, and the one « y » it is given would say yes)
+  c main     origin/main's head is the release's merge commit (publishing
+             another commit is the Director's call)
+  d tree     that commit's tree is the tree of the release PR's head, a commit
+             that changes the metrics ledger alone, on a parent with a green
+             full `make ci` on a clean tree (logs/ci/runs/<sha>.full in a
+             worktree of INKLYNE_DIR, release_steps.ledger_facts): the only
+             reason ship.sh is given SKIP_CI_GATE=1 (the squash on main never
+             has a run of its own)
+  e secrets  PUBLISH_SECRETS exists, a file of mode 0600 (never read)
+  cmd        PUBLISH_CMD names neither deploy, ssh nor .vps.env (--skip-vps is
+             added whatever it says)
+
+Every rule holding: in its own clone runtime/publish/inklyne (`git clone
+--reference INKLYNE_DIR`, branch main: a worktree can't hold main, INKLYNE_DIR
+has it), main at the merge commit, the dependencies ship.sh's preflight runs on
+installed (DEPS), `.secrets` a link to PUBLISH_SECRETS, then PUBLISH_CMD with
+SKIP_CI_GATE=1 and one « y » on stdin (« Proceed with release? »), niced,
+under runtime/stacks/build.lock (one build at a time on this host).
+
+Output in runtime/logs/publish.log; state runtime/publish/<x.y.z>.json
+{version, sha, status running|ok|refused|failed, at, reasons, tail, head, ci}:
+scan tries a merge commit once, bin/tick tells the governor each refusal or
+failure once (<x.y.z>.told). Events publish.ok / publish.refused /
+publish.failed. Exit: 0 published (--check: would publish; scan: nothing
+done) · 1 refused · 2 failed.
+"""
+from __future__ import annotations
+
+import fcntl
+import json
+import os
+import re
+import shlex
+import stat
+import subprocess
+import sys
+from contextlib import contextmanager
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+HOME = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(HOME / "bin/lib"))
+import release_steps as RS   # noqa: E402  (the archives, the metrics ledger)
+from merge_rules import conf as read_conf, gh   # noqa: E402
+
+conf = read_conf(HOME, ["GUILDERY_HOME", "INKLYNE_DIR", "INKLYNE_REPO", "RUNTIME", "LOGS", "STACKS",
+                        "MODULES_OFF", "PUBLISH_CMD", "PUBLISH_SECRETS"])
+REPO = conf["INKLYNE_REPO"]
+INKLYNE = conf["INKLYNE_DIR"]
+STATE = Path(conf["RUNTIME"]) / "publish"
+LOGS = Path(conf["LOGS"])
+BUILD_LOCK = Path(conf["STACKS"]) / "build.lock"   # bin/stack's: one build at a time
+EVENTS = Path(conf["GUILDERY_HOME"]) / "memory/log/events"
+MODULES_OFF = conf["MODULES_OFF"].split()
+PUBLISH_CMD = conf["PUBLISH_CMD"]
+SECRETS = Path(conf["PUBLISH_SECRETS"])
+PARIS = ZoneInfo("Europe/Paris")
+
+VERSION = re.compile(r"\d+\.\d+\.\d+")
+FORBIDDEN = re.compile(r"deploy|ssh|\.vps\.env", re.I)
+# What ship.sh's preflight runs on in the clone (ruff, pyright, alembic via uv;
+# vitest and the notes check via yarn): bin/stack's installs.
+DEPS = [("backend", ["uv", "sync", "-q"]),
+        ("frontend", ["yarn", "install", "--frozen-lockfile", "--ignore-engines", "--non-interactive"])]
+DEPS_TIMEOUT_S = 1800
+PUBLISH_TIMEOUT_S = 3 * 3600
+TAIL = 20
+ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+
+
+def clone_dir() -> Path:
+    return STATE / "inklyne"
+
+
+def git(*args: str, cwd=None, timeout: int = 120) -> str:
+    p = subprocess.run(["git", "-C", str(cwd or INKLYNE), *args], capture_output=True, text=True, timeout=timeout)
+    if p.returncode:
+        raise RuntimeError(f"git {args[0]}: {(p.stderr or p.stdout).strip()[:300]}")
+    return p.stdout.strip()
+
+
+def now_iso() -> str:
+    return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def log(line: str) -> None:
+    LOGS.mkdir(parents=True, exist_ok=True)
+    with open(LOGS / "publish.log", "a") as f:
+        f.write(f"{now_iso()} {line}\n")
+
+
+def event(kind: str, **data) -> None:
+    """One event in memory/log/events/<Paris day>.jsonl, as bin/observe writes them."""
+    d = datetime.now(PARIS)
+    EVENTS.mkdir(parents=True, exist_ok=True)
+    with open(EVENTS / f"{d.date().isoformat()}.jsonl", "a") as f:
+        f.write(json.dumps({"ts": d.isoformat(timespec="seconds"), "kind": kind, **data}, ensure_ascii=False) + "\n")
+
+
+def state(v: str) -> dict:
+    try:
+        d = json.loads((STATE / f"{v}.json").read_text())
+    except (OSError, ValueError):
+        return {}
+    return d if isinstance(d, dict) else {}
+
+
+def save(v: str, **data) -> None:
+    STATE.mkdir(parents=True, exist_ok=True)
+    p = STATE / f"{v}.json"
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"version": v, "at": now_iso(), **data}, ensure_ascii=False, indent=1))
+    os.replace(tmp, p)
+
+
+@contextmanager
+def locked(path: Path, wait: bool):
+    """flock on `path`: yields True once held, False when `wait` is off and another holds it."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "a") as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+        except BlockingIOError:
+            held = False
+        else:
+            held = True
+        yield held
+
+
+def record(v: str) -> dict | None:
+    try:
+        rec = json.loads((RS.ARCHIVES / f"{v}.release.json").read_text())
+    except (OSError, ValueError):
+        return None
+    return rec if isinstance(rec, dict) else None
+
+
+def waiting() -> list[str]:
+    """The archived releases (x.y.z, not a lot) merged into main without their
+    packages, oldest merge first."""
+    out = []
+    for p in RS.ARCHIVES.glob("*.release.json"):
+        v = p.name.removesuffix(".release.json")
+        rec = record(v) if VERSION.fullmatch(v) else None
+        g = (rec or {}).get("gates") or {}
+        if rec and g.get("merged") and not g.get("packages") and (rec.get("merged_main") or {}).get("commit"):
+            out.append((str(g["merged"]), v))
+    return [v for _, v in sorted(out)]
+
+
+def have(pr, *shas: str) -> None:
+    """The commits in INKLYNE_DIR, fetched from origin (main, the PR's head) when one is missing."""
+    if any(subprocess.run(["git", "-C", INKLYNE, "cat-file", "-e", f"{s}^{{commit}}"], capture_output=True).returncode
+           for s in shas):
+        git("fetch", "-q", "origin", "main", f"pull/{pr}/head", timeout=300)
+
+
+def tree_rule(sha: str, pr, facts: dict) -> tuple[bool, str]:
+    """Rule d: main's squash is the PR's head, a ledger-only commit on a parent with a green clean full make ci."""
+    if not sha or not pr:
+        return False, "no merge commit or PR number in the record"
+    try:
+        head = json.loads(gh("pr", "view", str(pr), "-R", REPO, "--json", "headRefOid"))["headRefOid"]
+    except (RuntimeError, ValueError, KeyError, TypeError) as e:
+        return False, f"head of PR #{pr} unknown: {e}"
+    facts["head"] = head
+    try:
+        have(pr, sha, head)
+        same = git("rev-parse", f"{sha}^{{tree}}") == git("rev-parse", f"{head}^{{tree}}")
+        L = RS.ledger_facts(INKLYNE, head)
+    except (RuntimeError, subprocess.TimeoutExpired) as e:
+        return False, str(e)
+    run, p = L["run"], L["parent"][:8]
+    why = []
+    if not same:
+        why.append(f"the tree of {sha[:8]} is not the tree of PR #{pr}'s head {head[:8]}")
+    if not L["only_ledger"]:
+        why.append(f"PR #{pr}'s head {head[:8]} changes more than {RS.METRICS_LEDGER}")
+    if not run:
+        why.append(f"no full make ci on {p} (no logs/ci/runs/{p}….full in a worktree of {INKLYNE})")
+    elif run["result"] != "green":
+        why.append(f"make ci {run['result'] or '?'} on {p} ({run['date']}, {run['tree']})")
+    elif run["dirty"]:
+        why.append(f"make ci green on {p} but on a modified tree ({run['date']}, {run['tree']})")
+    if why:
+        return False, "; ".join(why)
+    facts["ci"] = {"sha": L["parent"], "date": run["date"], "worktree": run["tree"]}
+    return True, (f"tree of {sha[:8]} = PR #{pr}'s head {head[:8]} (ledger only), "
+                  f"make ci green on {p} ({run['date']}, {run['tree']})")
+
+
+def secrets_rule() -> tuple[bool, str]:
+    """Rule e: the file's existence and mode, never its content."""
+    try:
+        st = SECRETS.stat()
+    except OSError:
+        return False, f"{SECRETS} absent (the Director copies his publication .secrets there once)"
+    if not stat.S_ISREG(st.st_mode):
+        return False, f"{SECRETS} is not a file"
+    if stat.S_IMODE(st.st_mode) != 0o600:
+        return False, f"{SECRETS} is mode {stat.S_IMODE(st.st_mode):04o}, 0600 expected"
+    return True, f"{SECRETS} present, 0600"
+
+
+def command(v: str) -> list[str] | str:
+    """PUBLISH_CMD for `v` as argv, --skip-vps added; a str: why it is refused."""
+    try:
+        argv = shlex.split(PUBLISH_CMD.replace("{v}", v))
+    except ValueError as e:
+        return f"PUBLISH_CMD unreadable: {e}"
+    if not argv:
+        return "PUBLISH_CMD is empty"
+    bad = [a for a in argv if FORBIDDEN.search(a)]
+    if bad:
+        return f"PUBLISH_CMD names {', '.join(bad)}: never a deploy, ssh nor .vps.env"
+    return argv if "--skip-vps" in argv else [*argv, "--skip-vps"]
+
+
+def rules(v: str) -> tuple[list[tuple[str, bool, str]], dict, list[str] | str]:
+    """Every rule's verdict (id, holds, why), the facts gathered (sha, pr,
+    head, ci) and the command."""
+    rows: list[tuple[str, bool, str]] = []
+    on = "publish" not in MODULES_OFF
+    rows.append(("a module", on, "publish on" if on else "publish off (MODULES_OFF)"))
+
+    rec = record(v)
+    mm, g = (rec or {}).get("merged_main") or {}, (rec or {}).get("gates") or {}
+    sha, pr = str(mm.get("commit") or ""), mm.get("number")
+    facts = {"sha": sha, "pr": pr}
+    why = []
+    if rec is None:
+        why.append(f"not archived (no bridge/archives/{v}.release.json)")
+    else:
+        if not g.get("merged"):
+            why.append("no `merged` gate in its record")
+        if g.get("packages"):
+            why.append(f"packages already pushed ({g['packages']})")
+        if not sha:
+            why.append("no merge commit in its record")
+    try:
+        if git("ls-remote", "--tags", "origin", f"refs/tags/v{v}", timeout=60):
+            why.append(f"tag v{v} exists on origin")
+    except (RuntimeError, subprocess.TimeoutExpired) as e:
+        why.append(f"tags on origin unknown: {e}")
+    try:
+        hit = next((r for r in json.loads(gh("api", f"repos/{REPO}/releases?per_page=100") or "[]")
+                    if isinstance(r, dict) and r.get("tag_name") == f"v{v}"), None)
+        if hit:
+            why.append(f"GitHub release v{v} exists" + (" (draft)" if hit.get("draft") else ""))
+    except (RuntimeError, ValueError, TypeError) as e:
+        why.append(f"GitHub releases unknown: {e}")
+    rows.append(("b release", not why, "; ".join(why) or
+                 f"archived, merged {g.get('merged')}, no packages; no tag nor GitHub release v{v}"))
+
+    if not sha:
+        rows.append(("c main", False, "no merge commit to compare with"))
+    else:
+        try:
+            main = (git("ls-remote", "origin", "refs/heads/main", timeout=60).split() or [""])[0]
+            rows.append(("c main", main == sha, f"origin/main is the merge commit {sha[:8]}" if main == sha else
+                         f"origin/main is {main[:8] or '?'}, not the merge commit {sha[:8]} (publishing another commit is the Director's call)"))
+        except (RuntimeError, subprocess.TimeoutExpired) as e:
+            rows.append(("c main", False, f"origin/main unknown: {e}"))
+
+    rows.append(("d tree", *tree_rule(sha, pr, facts)))
+    rows.append(("e secrets", *secrets_rule()))
+    cmd = command(v)
+    rows.append(("cmd", isinstance(cmd, list), shlex.join(cmd) if isinstance(cmd, list) else cmd))
+    return rows, facts, cmd
+
+
+def tail_of(path: Path, start: int) -> list[str]:
+    """The last TAIL lines `path` got from offset `start`, colours and repaints dropped."""
+    try:
+        with open(path, "rb") as f:
+            f.seek(start)
+            text = f.read().decode("utf-8", "replace")
+    except OSError:
+        return []
+    lines = [ANSI.sub("", l.split("\r")[-1]).rstrip() for l in text.splitlines()]
+    return [l for l in lines if l.strip()][-TAIL:]
+
+
+def prepare(sha: str) -> Path:
+    """The clone on main at `sha`, `.secrets` linked; RuntimeError when it can't be."""
+    c = clone_dir()
+    if not (c / ".git").exists():
+        STATE.mkdir(parents=True, exist_ok=True)
+        git("clone", "-q", "--reference", INKLYNE, "--branch", "main", git("remote", "get-url", "origin"), str(c),
+            cwd=STATE, timeout=1800)
+    git("fetch", "-q", "--prune", "origin", cwd=c, timeout=600)
+    git("checkout", "-q", "-f", "-B", "main", "origin/main", cwd=c)
+    git("clean", "-fdq", cwd=c)   # untracked files; the ignored ones (dependencies, logs) stay
+    head = git("rev-parse", "HEAD", cwd=c)
+    if head != sha:
+        raise RuntimeError(f"origin/main is {head[:8]} in the clone, not the merge commit {sha[:8]}")
+    link = c / ".secrets"
+    if link.is_symlink() or link.exists():
+        link.unlink()
+    link.symlink_to(SECRETS)
+    return c
+
+
+def refuse(v: str, facts: dict, why: list[str], check: bool) -> int:
+    line = f"refused {v} ({facts['sha'][:8] or '?'}): " + "; ".join(why)
+    print(line)
+    if not check:
+        log(line)
+        save(v, sha=facts["sha"], status="refused", reasons=why)
+        event("publish.refused", version=v, sha=facts["sha"], reasons=why)
+    return 1
+
+
+def fail(v: str, facts: dict, why: str, tail: list[str]) -> int:
+    line = f"failed {v} ({facts['sha'][:8]}): {why}"
+    print(line)
+    log(line)
+    save(v, sha=facts["sha"], status="failed", reasons=[why], tail=tail)
+    event("publish.failed", version=v, sha=facts["sha"], reasons=[why], tail=tail)
+    return 2
+
+
+def publish(v: str, facts: dict, argv: list[str]) -> int:
+    sha, out = facts["sha"], LOGS / "publish.log"
+    save(v, sha=sha, status="running", head=facts.get("head"), ci=facts.get("ci"))
+    log(f"publish {v} ({sha[:8]}): {shlex.join(argv)} with SKIP_CI_GATE=1, make ci credited on "
+        f"{facts['ci']['sha'][:8]} ({facts['ci']['worktree']})")
+    start = out.stat().st_size
+    try:
+        c = prepare(sha)
+        with locked(BUILD_LOCK, wait=True), open(out, "a") as f:
+            for sub, cmd in DEPS:
+                rc = subprocess.run(["nice", "-n", "10", *cmd], cwd=c / sub, stdin=subprocess.DEVNULL,
+                                    stdout=f, stderr=subprocess.STDOUT, timeout=DEPS_TIMEOUT_S).returncode
+                if rc:
+                    raise RuntimeError(f"{sub} dependencies: {cmd[0]} exited {rc}")
+            f.flush()
+            rc = subprocess.run(["nice", "-n", "10", *argv], cwd=c, input=b"y\n", stdout=f, stderr=subprocess.STDOUT,
+                                env={**os.environ, "SKIP_CI_GATE": "1"}, timeout=PUBLISH_TIMEOUT_S).returncode
+    except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
+        return fail(v, facts, str(e)[:300], tail_of(out, start))
+    tail = tail_of(out, start)
+    if rc:
+        return fail(v, facts, f"{argv[0]} exited {rc}", tail)
+    log(f"published {v} ({sha[:8]})")
+    save(v, sha=sha, status="ok", head=facts.get("head"), ci=facts.get("ci"), tail=tail)
+    event("publish.ok", version=v, sha=sha, head=facts.get("head"), ci=facts.get("ci"), tail=tail)
+    print(f"published {v} ({sha[:8]})")
+    return 0
+
+
+def attempt(v: str, check: bool) -> int:
+    rows, facts, cmd = rules(v)
+    print(f"{v} (merge {facts['sha'][:8] or '?'}, PR #{facts['pr'] or '?'}):")
+    for k, ok, text in rows:
+        print(f"  {'ok  ' if ok else 'FAIL'} {k:<9} {text}")
+    why = [f"{k}: {text}" for k, ok, text in rows if not ok]
+    if why:
+        return refuse(v, facts, why, check)
+    if check:
+        print(f"{v}: every rule holds (--check, nothing published)")
+        return 0
+    return publish(v, facts, cmd)
+
+
+def scan() -> int:
+    if "publish" in MODULES_OFF:
+        print("publish: module off (MODULES_OFF)")
+        return 0
+    with locked(STATE / "publish.lock", wait=False) as held:
+        if not held:
+            return 0
+        for v in waiting():
+            sha, st = record(v)["merged_main"]["commit"], state(v)
+            if st.get("sha") != sha:
+                return attempt(v, check=False)
+            if st.get("status") == "running":   # its lock is ours: that run died
+                fail(v, {"sha": sha}, "interrupted: bin/publish stopped during the run (runtime/logs/publish.log)",
+                     st.get("tail") or [])
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    if argv == ["scan"]:
+        return scan()
+    if len(argv) == 2 and argv[0] == "--check" and VERSION.fullmatch(argv[1]):
+        return attempt(argv[1], check=True)
+    if len(argv) == 1 and VERSION.fullmatch(argv[0]):
+        with locked(STATE / "publish.lock", wait=False) as held:
+            if not held:
+                print("another bin/publish runs (runtime/publish/publish.lock)")
+                return 1
+            return attempt(argv[0], check=False)
+    print(__doc__.strip().split("\n\n")[1], file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

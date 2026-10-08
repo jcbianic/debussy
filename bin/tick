@@ -67,8 +67,8 @@ log() {
 }
 # The logs the children append to; /dev/null in a dry run, where opening one
 # would create it.
-tick_log="$LOGS/tick.log" observe_log="$LOGS/observe.log" verify_log="$LOGS/verify.log"
-[ -z "$dry" ] || tick_log=/dev/null observe_log=/dev/null verify_log=/dev/null
+tick_log="$LOGS/tick.log" observe_log="$LOGS/observe.log" verify_log="$LOGS/verify.log" publish_log="$LOGS/publish.log"
+[ -z "$dry" ] || tick_log=/dev/null observe_log=/dev/null verify_log=/dev/null publish_log=/dev/null
 G="$here/guildery"
 # Factory view (console § Usine): what this tick decided and why, in one file.
 # Written at every exit of a regular tick, so the console never has to guess
@@ -457,6 +457,38 @@ release_merges() {
   elif [ -e "$tried" ]; then act rm -f "$tried"; fi
 }
 ( release_merges ) || log "release-merge step failed rc=$?"
+
+#     Next to them, the publication (bin/publish, improve-2026-10-08-d22), no
+#     tokens: a release merged into main and archived by the console's GitHub
+#     read (`merged` gate, no `packages`) gets its images, its tag and its
+#     GitHub release as a draft by script, never a deploy. `bin/publish scan`
+#     in the background at each pass (a build takes ~20 min: its own lock, one
+#     at a time; each merge commit tried once), after this pass's report: a
+#     refusal or a failure it recorded in runtime/publish/<x.y.z>.json and not
+#     told yet (<x.y.z>.told holds the `at` told) is one mail to the governor,
+#     `[@publish] publication <x.y.z> : <reasons, end of the log>`, whose
+#     unblocking session fixes the host and runs it again (governor.md
+#     § Livraison). After the kill-switch (it acts on GitHub and the registry),
+#     on --followup too. Module `publish` (guildery.conf MODULES_OFF).
+publish_releases() {
+  local st v status at
+  if ! module_on publish; then step "3' publish: module off"; log "no publish: module off (MODULES_OFF)"; return 0; fi
+  step "3' publish: module on"
+  for st in "$RUNTIME/publish"/*.json; do
+    [ -f "$st" ] || continue
+    IFS=$'\t' read -r v status at < <(jq -r '[.version // "", .status // "", .at // ""] | @tsv' "$st" 2>/dev/null) || continue
+    case $status in refused|failed) ;; *) continue ;; esac
+    [ "$(cat "$RUNTIME/publish/$v.told" 2>/dev/null)" != "$at" ] || continue
+    { printf -- '---\nfrom: publish\nrelease: %s\nat: %s\n---\n' "$v" "$(date -Iseconds)"
+      jq -r '"[@publish] publication \(.version) : \(.status) sur \((.sha // "")[:8]) : \((.reasons // []) | join(" ; "))"
+        + (if (.tail // []) | length > 0
+           then "\n\nFin du log (runtime/logs/publish.log) :\n```\n" + ((.tail // []) | join("\n")) + "\n```" else "" end)' "$st"
+    } > "$(act -o "$MAILBOXES/governor/$(date -u +%Y%m%dT%H%M%S)-publish-$v.md")" &&
+      printf '%s\n' "$at" > "$(act -o "$RUNTIME/publish/$v.told")" && log "publish: $v $status, told to the governor"
+  done
+  act -b nohup "$here/publish" scan >/dev/null 2>>"$publish_log" 9>&-
+}
+( publish_releases ) || log "publish step failed rc=$?"
 
 # 4. Weekly pacing on the real quota (bin/usage).
 # bin/usage; in a dry run on its cache alone: no credentials file, so no fetch (no curl).

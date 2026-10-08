@@ -189,7 +189,7 @@ keeps the Guildery's value in `guildery.conf`.
 | `INSTANCE_NAME`, `INSTANCE_TAGLINE` | the console's brand and tab title; the tagline defaults to « powered by Debussy », empty: none |
 | `CONSOLE_SKIN` | the console's skin by default (`atelier`, `signal`, or one of the instance's); Réglages › Apparence sets the instance's own (`operating/skin.json`, git-ignored), which wins. A skin more = one file `skin-<id>.css`, first line `/* Skin: <Name> — <one line> */`: the engine's in `bridge/console/`, the instance's in `$INSTANCE_DIR/operating/skins/` (§ 3), same format, which replaces an engine skin of the same id |
 | `CONSOLE_IMAGERY` | the folder (relative to the home, default `operating/imagery`, git-ignored: a fork that versions it does `git add -f`) of the instance's logo and emblems, `logo.png` and `departments/<id>.png` (each department of `roster.json`, plus `director`); Réglages › Apparence writes them. Square PNG advised: logo 512, emblems 256 RGBA. A missing image is the engine's, `bridge/console/<slot>.png` |
-| `MODULES_OFF` | space-separated modules the tick skips: `verify`, `release-watch`, `stacks`, `discord` (§ 6) |
+| `MODULES_OFF` | space-separated modules the tick skips: `verify`, `release-watch`, `stacks`, `discord`, `publish` (§ 6) |
 
 No secret in it (it is versioned): they stay in
 `~/.config/guildery/secrets.env`. It cannot override what `guildery.conf` sets
@@ -358,6 +358,11 @@ them or brings its own:
   grill, release-review, straighten, release-watch, postmortem nor release
   sync in the tick) and `gates` without `live` when there is no release-notes
   page; the file is then the instance's (§ 3).
+- **publish** (`bin/publish`: a release merged into `main` built and pushed
+  to the registry, tagged and released as a draft by the product's
+  `infra/scripts/ship.sh --skip-vps`, `PUBLISH_CMD`, with the build secrets
+  of `PUBLISH_SECRETS`): `MODULES_OFF` `publish` for a product without that
+  script or registry.
 - **build** (`bin/build`: a worktree under the product's `.claude/worktrees/`
   on a `release/*` branch whose grill passed, the product's specialists
   `.claude/agents/<specialist>.md`): no switch on `main`. The instance either
