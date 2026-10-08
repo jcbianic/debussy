@@ -311,3 +311,103 @@ class StepWorktree(unittest.TestCase):
         self.git("push", "-q", "-f", "origin", "HEAD:refs/heads/auto/2026-10-05", cwd=self.checkout)
         wt, head = RS.worktree(str(self.checkout), key, f"sync-{key}")
         self.assertEqual((head, self.git("rev-parse", "HEAD", cwd=wt)), (new, new))
+
+
+class CloseNext(unittest.TestCase):
+    """close_next (improve-2026-10-08-d18): the Livraison's first condition not
+    held, in the order a) PRs onto the release, b) the notes, c) the review,
+    d) main and the PR to main, e) the final make ci on the head."""
+    V, HEAD = "1.3.14", "a" * 40
+
+    def facts(self, **kw):
+        f = {"head": self.HEAD, "prs_onto": [], "notes": {"missing": [], "last": "n" * 40, "after": []},
+             "notes_left": [], "notes_request": None, "notes_work": [],
+             "review": {"findings": []}, "blockers": [], "behind_main": False,
+             "to_main": {"number": 2400, "isDraft": False, "mergeable": "MERGEABLE"},
+             "results": [], "pending": []}
+        return f | kw
+
+    def next(self, **kw):
+        return RS.close_next(self.V, self.facts(**kw))
+
+    def run_(self, status, sha=None, **kw):
+        return {"id": f"1-release-{self.V}-{(sha or self.HEAD)[:8]}", "sha": sha or self.HEAD, "status": status} | kw
+
+    def test_all_held_asks_the_make_ci(self):
+        n = self.next()
+        self.assertEqual((n["step"], n["action"], n["key"]), ("e", "ci", "ci"))
+
+    def test_a_pr_open_onto_the_release_waits(self):
+        n = self.next(prs_onto=[2410])
+        self.assertEqual((n["step"], n["action"]), ("a", None))
+        self.assertIn("#2410", n["why"])
+        self.assertEqual(self.next(prs_onto=None)["step"], "a")   # gh failed: no gesture on a guess
+
+    def test_b_notes_absent_or_late_are_asked(self):
+        late = [{"sha": "c" * 40, "pr": 2369, "subject": "fix(x): y (#2369)"}, {"sha": "d" * 40, "pr": None, "subject": "z"}]
+        n = self.next(notes={"missing": ["v1.3.14.en.md"], "last": "", "after": []})
+        self.assertEqual((n["step"], n["action"], n["key"]), ("b", "notes", "notes"))
+        self.assertEqual(n["what"], "notes absentes (v1.3.14.en.md)")
+        n = self.next(notes={"missing": [], "last": "n" * 40, "after": late}, notes_left=late)
+        self.assertEqual((n["action"], n["what"]), ("notes", "changements non couverts #2369, dddddddd"))
+
+    def test_b_commits_he_said_covered_hold_nothing(self):
+        late = [{"sha": "c" * 40, "pr": 2369, "subject": "s"}]
+        n = self.next(notes={"missing": [], "last": "n" * 40, "after": late}, notes_left=[])
+        self.assertEqual(n["action"], "ci")
+
+    def test_b_a_request_on_this_head_or_open_notes_work_waits(self):
+        late = {"notes": {"missing": ["v1.3.14.md"], "last": "n" * 40, "after": []}}
+        asked = {"at": "2026-10-08T10:00:00Z", "last": "n" * 40, "head": self.HEAD}
+        self.assertEqual(self.next(**late, notes_request=asked)["action"], None)
+        # Asked on another head, or before the notes' last edit: asked again.
+        for req in (asked | {"head": "b" * 40}, asked | {"last": "o" * 40}, {"at": "x", "last": "n" * 40}):
+            with self.subTest(req=req):
+                self.assertEqual(self.next(**late, notes_request=req)["action"], "notes")
+        n = self.next(**late, notes_work=[2262])
+        self.assertEqual((n["step"], n["action"]), ("b", None))
+        self.assertIn("#2262", n["why"])
+        self.assertEqual(self.next(**late, notes_work=None)["action"], None)   # gh failed
+        self.assertEqual(self.next(notes={"error": "git ls-tree: bad object"})["step"], "b")
+
+    def test_c_review_absent_or_blocker_not_accepted_waits(self):
+        self.assertEqual(self.next(review=None)["step"], "c")
+        n = self.next(blockers=["f13"])
+        self.assertEqual((n["step"], n["action"]), ("c", None))
+        self.assertIn("f13", n["why"])
+
+    def test_d_behind_main_draft_or_conflict_waits(self):
+        tm = self.facts()["to_main"]
+        for kw in ({"behind_main": True}, {"behind_main": None}, {"to_main": None},
+                   {"to_main": tm | {"isDraft": True}}, {"to_main": tm | {"mergeable": "CONFLICTING"}}):
+            with self.subTest(kw=kw):
+                n = self.next(**kw)
+                self.assertEqual((n["step"], n["action"]), ("d", None))
+        self.assertEqual(self.next(to_main=tm | {"mergeable": "UNKNOWN"})["action"], "ci")   # GitHub still computing
+
+    def test_e_a_run_queued_running_or_answered_on_the_head_holds(self):
+        self.assertEqual(self.next(pending=[{"id": "q", "release": self.V, "sha": "b" * 40}])["action"], None)
+        for status in ("green", "red", "refused", "stale"):
+            with self.subTest(status=status):
+                n = self.next(results=[self.run_(status)])
+                self.assertEqual((n["action"], n["step"]), (None, "done" if status == "green" else "e"))
+        # The queue's green pushes the metrics row: its commit is the new head, answered.
+        n = self.next(results=[self.run_("green", sha="p" * 40, ledger_commit=self.HEAD)])
+        self.assertEqual((n["step"], n["action"]), ("done", None))
+        # A run of an older head says nothing of this one.
+        self.assertEqual(self.next(results=[self.run_("green", sha="b" * 40)])["action"], "ci")
+
+    def test_e_an_error_on_the_head_is_relaunched_once(self):
+        n = self.next(results=[self.run_("error")])
+        self.assertEqual((n["action"], n["key"]), ("ci", "ci-retry"))
+        n = self.next(results=[self.run_("error"), self.run_("error")])
+        self.assertEqual(n["action"], None)
+        self.assertIn("2 runs", n["why"])
+
+    def test_order_first_condition_not_held_wins(self):
+        late = {"notes": {"missing": ["v1.3.14.md"], "last": "", "after": []}}
+        everything = dict(prs_onto=[1], **late, blockers=["f1"], behind_main=True)
+        self.assertEqual(self.next(**everything)["step"], "a")
+        self.assertEqual(self.next(**everything | {"prs_onto": []})["step"], "b")
+        self.assertEqual(self.next(blockers=["f1"], behind_main=True)["step"], "c")
+        self.assertEqual(self.next(behind_main=True, pending=[{"id": "q"}])["step"], "d")

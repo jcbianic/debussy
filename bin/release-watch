@@ -5,9 +5,24 @@ while a PR release/<x.y.z> → main is open; and, through its collector
 (`check`, improve-2026-10-08-d14), the head-of-queue release's from its grill.
 
   release-watch scan          each tick (bin/tick, beside `straighten scan`): the
-                              wakes below, then `check` when it is due
+                              Livraison's gestures and the wakes below, then
+                              `check` when it is due
   release-watch check [--dry] the collector's pass alone; --dry: the head of the
                               queue's findings printed, no stamp, state, event or wake
+
+The Livraison moves on by script (improve-2026-10-08-d18): for each release
+whose PR to main is open, each scan evaluates release_steps.close_next (the
+first of its conditions not held) on the branch head and makes the gesture it
+calls for, each at most once per head (state `close`: {head, done: [keys],
+log}): `ci` (and `ci-retry`, after an `error` on the head) → `bin/verify
+release <v> --no-wait` and bridge/straighten/<v>.ci.json {at, head}, the
+marker « Demander le make ci final » greys on; `notes` → the governor, in the
+straighten-<v> thread, what « Régénérer les notes » sends (what they miss), and
+bridge/straighten/<v>.notes.json {at, last, head}. Not while operating/PAUSE
+is there; no `ci` while Répétitions are off (operating/NO_VERIFY), the gesture
+then waits. Each gesture is an event `release.close.<ci|notes>` and a line of
+the Release Manager's next wake (« Gestes du tick »), which says it once in the
+release thread.
 
 One session per release, role release-manager-<x.y.z> (--dept governor,
 --release <x.y.z>, --item release-<x.y.z>, the default model), each wake a
@@ -23,10 +38,11 @@ Never while a run of it goes: a failure seen meanwhile wakes it once that run
 ends. State: runtime/release-watch/<x.y.z>.json: session (its last run's
 record), seen (failures already woken on), checked_at, woken_at, hash (the
 state at its last wake), stack_attempts ({sha: [start of each deploy]}),
-check ({at, reported: {finding key: when it last woke it}}).
+check ({at, reported: {finding key: when it last woke it}}), close (above).
 Each wake's facts carry the relaunches per commit (verify: runs of a commit
 beyond its first; stack: deploys of a commit beyond its first): the Release
-Manager relaunches once per commit, then hands over to the governor.
+Manager relaunches the stack once per commit, then hands over to the
+governor; the final make ci's request and its one relaunch are the scan's.
 
 The collector (`check`, Director 2026-10-08: « toutes les 5 minutes, un
 collecteur qui récupère tous les états, s'assure qu'en face il y a une action
@@ -93,6 +109,11 @@ CHECK_RECALL_S = 1800   # a finding already reported wakes it again only if stil
 VERIFY_WAIT_S = 3600    # the release's make ci waiting this long without starting
 RELEASE_V = re.compile(r"\d+\.\d+\.\d+")
 REVIEW = re.compile(r"^\s*#*\s*Guildery review", re.I)   # bin/console guildery_review, bin/auto-merge
+PAUSE = HOME / "operating/PAUSE"          # no gesture at all (bin/tick stops before anyway)
+NO_VERIFY = HOME / "operating/NO_VERIFY"  # Répétitions à l'arrêt (bin/verify): no make ci asked
+CLOSE_LOG_KEEP = 20
+VERIFY_ASK_TIMEOUT_S = 600   # bin/verify release prepares its worktree (fetch, checkout) under the queue lock
+VERIFY_BIN = HOME / "bin/verify"
 
 
 def role(v: str) -> str:
@@ -200,6 +221,7 @@ def facts(v: str, pr: dict, why: list[str], results: list[dict], pending: list[d
                               if review else "none written"),
               "- Mise au carré: " + (f"{straight.get('summary', '')} (`{RS.STRAIGHTEN / (v + '.json')}`)"
                                      if straight else "none written")]
+    lines += close_lines(st)
     talk = run([str(HOME / "bin/conversation"), "--thread", thread, "8"])
     lines += ["\n### The release thread, last messages", talk or "(empty)"]
     return "\n".join(lines) + "\n"
@@ -226,8 +248,140 @@ def resumable(sid: str | None) -> str | None:
     return sid if rec and rec.get("session") else None
 
 
+def close_results(v: str) -> tuple[list[dict], list[dict]]:
+    """The release's final make ci answers, oldest finished first: the queue's
+    (verify_of) and a make ci run by hand on its branch (import-full's ledger
+    copies, not those of the queue's own worktree, already there); and its
+    requests waiting or in the slot."""
+    results, pending = verify_of(v)
+    own = f"/release-{v}"
+    for p in (VERIFY / "results").glob("full-*.json"):
+        r = VQ.read_json(p)
+        if (r and r.get("source") == "ledger" and r.get("branch") == f"release/{v}"
+                and not str(r.get("worktree") or "").endswith(own)):
+            results.append(r)
+    results.sort(key=lambda r: epoch(r.get("finished_at")) or 0)
+    return results, pending
+
+
+def behind_main(head: str) -> bool | None:
+    """Whether origin/main has commits the head lacks (the tick's sync fetched both); None: git can't say."""
+    p = subprocess.run(["git", "-C", C["INKLYNE_DIR"], "merge-base", "--is-ancestor", "origin/main", head],
+                       capture_output=True, text=True, timeout=60)
+    return {0: False, 1: True}.get(p.returncode)
+
+
+def close_facts(v: str, pr: dict | None, head: str, msgs: list[dict]) -> dict:
+    """What release_steps.close_next reads, from GitHub, the product's checkout,
+    the release's step documents and the verify queue."""
+    repo = C["INKLYNE_REPO"]
+    onto = gh("pr", "list", "-R", repo, "--base", f"release/{v}", "--state", "open", "--limit", "100",
+              "--json", "number")
+    try:
+        notes = RS.notes_after(head, v, C["INKLYNE_DIR"])
+    except (RuntimeError, subprocess.TimeoutExpired) as e:
+        notes = {"error": str(e)[:200]}
+    left = RS.notes_left(v, notes.get("after") or [])
+    work: list[int] | None = []
+    if not notes.get("error") and (notes["missing"] or left):
+        issues = gh("issue", "list", "-R", repo, "--milestone", RS.milestone(repo, v) or v, "--state", "open",
+                    "--limit", "500", "--json", "number,title,labels")
+        work = [i["number"] for i in issues if RS.notes_issue(i)] if isinstance(issues, list) else None
+    req = VQ.read_json(RS.STRAIGHTEN / f"{v}.notes.json")
+    doc = RS.read_doc(RS.REVIEWS, v, "findings")
+    results, pending = close_results(v)
+    return {"head": head, "prs_onto": [p["number"] for p in onto] if isinstance(onto, list) else None,
+            "notes": notes, "notes_left": left, "notes_request": req if isinstance(req, dict) else None,
+            "notes_work": work, "review": doc,
+            "blockers": RS.standing_blockers(doc, RS.answers(msgs, "review", v, "finding")),
+            "behind_main": behind_main(head), "to_main": pr, "results": results, "pending": pending}
+
+
+def ask_ci(v: str, head: str) -> dict:
+    """bin/verify release <v> --no-wait, and the marker of « Demander le make ci final »."""
+    try:
+        p = subprocess.run([str(VERIFY_BIN), "release", v, "--no-wait"], capture_output=True, text=True,
+                           timeout=VERIFY_ASK_TIMEOUT_S, env=os.environ | {"GUILDERY_SESSION_ID": "release-watch"})
+        rc, out, err = p.returncode, p.stdout, p.stderr
+    except subprocess.TimeoutExpired:
+        rc, out, err = -1, "", f"bin/verify release timed out after {VERIFY_ASK_TIMEOUT_S} s"
+    if rc:
+        lines = [ln for ln in err.splitlines() if ln.strip()]
+        why = next((ln for ln in reversed(lines) if "refused" in ln), lines[-1] if lines else f"rc={rc}")
+        return {"ok": False, "what": f"final make ci not queued on {head[:8]}: {why[:300]}"}
+    try:
+        rid = json.loads(out.strip().splitlines()[-1]).get("id")
+    except (ValueError, IndexError, AttributeError):
+        rid = None
+    marker = RS.STRAIGHTEN / f"{v}.ci.json"
+    RS.STRAIGHTEN.mkdir(parents=True, exist_ok=True)
+    VQ.write_json(marker, {"at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "head": head})
+    return {"ok": True, "id": rid, "what": f"final make ci queued on {head[:8]} as `{rid}`"}
+
+
+def ask_notes(v: str, head: str, nxt: dict, last: str) -> dict:
+    """To the governor, in the straighten-<v> thread, what « Régénérer les notes »
+    sends (bin/console), and its marker {at, last, head}."""
+    thread = run([str(HOME / "bin/conversation"), "--current", f"straighten-{v}"]) or f"straighten-{v}"
+    now = datetime.now(timezone.utc)
+    stamp, at = now.strftime("%Y%m%dT%H%M%S"), now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    mid = f"release-watch-{stamp}-{v}"
+    head_fm = {"from": "release-watch", "to": "governor", "thread": thread, "release": v, "channel": "console",
+               "message_id": mid, "at": at}
+    text = ("---\n" + "".join(f"{k}: {x}\n" for k, x in head_fm.items()) + "---\n"
+            + f"[@release-watch] régénérer les notes de release {v} : {nxt['what']}\n")
+    RS.INBOX.mkdir(parents=True, exist_ok=True)
+    tmp = RS.INBOX / f".{stamp}-release-watch-{v}.md.part"   # bin/tick reads *.md only
+    tmp.write_text(text)
+    os.replace(tmp, RS.INBOX / f"{stamp}-release-watch-{v}.md")
+    RS.STRAIGHTEN.mkdir(parents=True, exist_ok=True)
+    VQ.write_json(RS.STRAIGHTEN / f"{v}.notes.json", {"at": at, "last": last, "head": head})
+    return {"ok": True, "id": mid, "what": f"notes asked of the governor in {thread}: {nxt['what']}"}
+
+
+def close(v: str, pr: dict, st: dict, msgs: list[dict]) -> None:
+    """The Livraison's next gesture on the release, once per head of its branch (module docstring)."""
+    head = pr.get("headRefOid") or ""
+    if not head:
+        return
+    cl = st.get("close") or {}
+    if cl.get("head") != head:
+        cl = {"head": head, "done": [], "log": cl.get("log") or []}
+    st["close"] = cl
+    f = close_facts(v, pr, head, msgs)
+    nxt = RS.close_next(v, f)
+    print(f"release-watch close {v} {head[:8]}: {nxt['step']}: {nxt['why']}")
+    key = nxt["key"]
+    if not key or key in cl["done"]:
+        return
+    if PAUSE.exists() or (nxt["action"] == "ci" and NO_VERIFY.exists()):
+        print(f"release-watch close {v}: {nxt['action']} waits ({'operating/PAUSE' if PAUSE.exists() else 'Répétitions à l’arrêt, operating/NO_VERIFY'})")
+        return
+    got = ask_ci(v, head) if nxt["action"] == "ci" else ask_notes(v, head, nxt, f["notes"]["last"])
+    cl["done"].append(key)
+    at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    cl["log"] = (cl["log"] + [{"at": at, "head": head, "key": key, "ok": got["ok"], "what": got["what"]}])[-CLOSE_LOG_KEEP:]
+    event(f"release.close.{nxt['action']}", version=v, head=head, key=key, ok=got["ok"], id=got.get("id"),
+          why=nxt["why"], what=got["what"])
+    print(f"release-watch close {v}: {key} → {got['what']}")
+
+
+def close_lines(st: dict) -> list[str]:
+    """The tick's Livraison gestures not yet in a wake's facts."""
+    new = [e for e in (st.get("close") or {}).get("log") or [] if not e.get("told")]
+    if not new:
+        return []
+    return ["\n### Gestes du tick (the Livraison by script: say each once in the release thread)",
+            *(f"- {e['at']} · {e['head'][:8]} · {e['key']}{'' if e['ok'] else ' (refused)'} · {e['what']}" for e in new)]
+
+
+def close_told(st: dict) -> None:
+    for e in (st.get("close") or {}).get("log") or []:
+        e["told"] = True
+
+
 def scan() -> dict | None:
-    """The wakes from Revue to Livraison; the PRs to main it read (None: gh failed), for `check`."""
+    """The Livraison's gestures and the wakes from Revue to Livraison; the PRs to main it read (None: gh failed), for `check`."""
     prs = prs_to_main()
     if prs is None:
         return None
@@ -236,9 +390,15 @@ def scan() -> dict | None:
     running = RS.running_records()
     busy = {s.get("role", "") for s in running}
     workers, cap = sum(1 for s in running if s.get("worker")), int(C["DRIVE_MAX_WORKERS"] or 0)
+    msgs = None   # the bridge's messages (the review's answers), read once if a release needs them
     for v, pr in sorted(prs.items()):
         path = STATE / f"{v}.json"
         st = VQ.read_json(path) or {}
+        msgs = msgs if msgs is not None else RS.box_messages()
+        try:
+            close(v, pr, st, msgs)
+        except Exception as e:   # a gesture that fails never holds the wakes back
+            print(f"release-watch close {v}: failed: {type(e).__name__}: {e}")
         results, pending = verify_of(v)
         stack = stack_of(v)
         if stack and stack["attempted"]:
@@ -270,6 +430,7 @@ def scan() -> dict | None:
             if rc == 0:
                 st.update(session=out, woken_at=now, hash=h,
                           seen=([k for k in st.get("seen", []) if k not in fails] + list(fails))[-SEEN_KEEP:])
+                close_told(st)
                 workers += 1
                 print(f"{role(v)} → {out} ({'; '.join(why)})")
             else:
@@ -470,7 +631,7 @@ def event(kind: str, **data) -> None:
 
 
 def check_facts(snap: dict, found: dict, new: list[str], due: list[str], pr: dict | None, thread: str,
-                now: float) -> str:
+                now: float, st: dict) -> str:
     v, at = snap["version"], datetime.fromtimestamp(now, timezone.utc)
     why = ([f"new: {', '.join(new)}"] if new else []) + ([f"still there {CHECK_RECALL_S // 60} min later: {', '.join(due)}"]
                                                           if due else [])
@@ -493,6 +654,7 @@ def check_facts(snap: dict, found: dict, new: list[str], due: list[str], pr: dic
              "- Final make ci waiting or running: " + (", ".join(f"`{r['id']}`" for r in snap["pending"]) or "none")
              + "; last result: " + (f"`{snap['results'][-1]['id']}` {snap['results'][-1].get('status')}"
                                     if snap["results"] else "none")]
+    lines += close_lines(st)
     talk = run([str(HOME / "bin/conversation"), "--thread", thread, "8"])
     lines += ["\n### The release thread, last messages", talk or "(empty)"]
     return "\n".join(lines) + "\n"
@@ -544,12 +706,13 @@ def check(prs: dict | None = None, dry: bool = False) -> None:
         prev = resumable(st.get("session"))
         thread = run([str(HOME / "bin/conversation"), "--current", f"release-{v}"]) or f"release-{v}"
         pr = (prs if prs is not None else prs_to_main() or {}).get(v)
-        body = check_facts(snap, found, new, due, pr, thread, now)
+        body = check_facts(snap, found, new, due, pr, thread, now, st)
         prompt = body if prev else (HOME / "operating/prompts/release-manager.md").read_text() + body
         rc, out = spawn(v, prompt, prev)
         if rc == 0:
             reported = {k: now for k in found}
             st["session"] = out
+            close_told(st)
             print(f"{role(v)} → {out} (findings: {', '.join(new + due)})")
         else:
             print(f"{role(v)}: spawn refused: {out}")

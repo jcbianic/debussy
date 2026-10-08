@@ -1902,7 +1902,6 @@ def label_names(p: dict) -> list[str]:
 #   1.4.0 q8) in those notes nor in the landings of its scope the branch
 #   changes since main (past releases' notes are not read).
 METRICS_LEDGER = "docs/architecture/metrics-history.md"
-NOTES_DIR = "frontend/content/release-notes"
 
 
 def igit(*args, timeout=30) -> str:
@@ -1911,13 +1910,6 @@ def igit(*args, timeout=30) -> str:
     if out.returncode != 0:
         raise RuntimeError(f"git {args[0]}: {out.stderr.strip()[:200]}")
     return out.stdout
-
-
-def docs_only(paths: list[str]) -> bool:
-    """Paths no build or test consumes: scripts/ci-run-status.sh's allowlist
-    (frontend/content ships, so it is not docs)."""
-    return bool(paths) and all(p.startswith(("docs/", ".scopes/", ".claude/")) or ("/" not in p and p.endswith(".md"))
-                               for p in paths)
 
 
 def ci_run(sha: str) -> dict | None:
@@ -1945,24 +1937,11 @@ def ledger_facts(head: str, ver: str) -> dict:
 
 
 def notes_facts(head: str, ver: str) -> dict:
-    """The release notes at the head, the commits since their last edit that
-    change more than docs ({sha, pr, subject}, oldest first), and the lexicon's
-    hits in the copy it ships (copy_hits)."""
-    paths = [f"{NOTES_DIR}/v{ver}.md", f"{NOTES_DIR}/v{ver}.en.md"]
-    present = set(igit("ls-tree", "--name-only", head, "--", *paths).split())
-    last = igit("log", "-1", "--format=%H", head, "--", *paths).strip()
-    after = []
-    if last:
-        for chunk in igit("log", "--reverse", "--format=%x1e%H%x1f%s", "--name-only", f"{last}..{head}").split("\x1e")[1:]:
-            line, _, names = chunk.partition("\n")
-            sha, _, subj = line.partition("\x1f")
-            files = [f for f in names.splitlines() if f.strip()]
-            if not files or docs_only(files):
-                continue
-            nums = re.findall(r"\(#(\d+)\)", subj)
-            after.append({"sha": sha, "pr": int(nums[-1]) if nums else None, "subject": subj[:140]})
-    return {"missing": [p.rsplit("/", 1)[1] for p in paths if p not in present], "last": last, "after": after,
-            **copy_hits(head, [p for p in paths if p in present])}
+    """The release notes at the head and the commits since their last edit that
+    change more than docs (release_steps.notes_after), and the lexicon's hits in
+    the copy it ships (copy_hits)."""
+    N = RS.notes_after(head, ver, C["INKLYNE_DIR"])
+    return N | copy_hits(head, [p for p in RS.notes_paths(ver) if p.rsplit("/", 1)[1] not in N["missing"]])
 
 
 def copy_hits(head: str, notes: list[str]) -> dict:
@@ -1975,7 +1954,7 @@ def copy_hits(head: str, notes: list[str]) -> dict:
     except (OSError, ValueError, KeyError, TypeError, re.error) as e:
         return {"lexicon": [], "lexicon_error": f"{COPY.LEXICON} : {e}"[:200]}
     changed = [f for f in igit("diff", "--name-only", "--diff-filter=d", f"origin/main...{head}").splitlines()
-               if COPY.in_scope(f, lex) and not f.startswith(NOTES_DIR + "/")]
+               if COPY.in_scope(f, lex) and not f.startswith(RS.NOTES_DIR + "/")]
     return {"lexicon": [{"file": f, "line": n, "term": w}
                         for f in notes + changed for n, w in COPY.scan(igit("show", f"{head}:{f}"), lex)]}
 
@@ -3666,10 +3645,7 @@ STATE_LABELS = {"pr:in-progress", "pr:ready-for-review"}   # an open PR's state 
 
 def standing_blockers(rv: dict) -> list[str]:
     """The review's blockers not resolved by a later round nor accepted by him."""
-    ans = rv.get("answers") or {}
-    return [f["id"] for f in (rv.get("doc") or {}).get("findings") or []
-            if isinstance(f, dict) and f.get("severity") == "blocker" and f.get("status") != "resolved"
-            and (ans.get(f.get("id")) or {}).get("answer") != "accept"]
+    return RS.standing_blockers(rv.get("doc"), rv.get("answers"))
 
 
 def straight_view(rel: dict, stk: dict | None, rv: dict) -> dict:
@@ -3791,28 +3767,20 @@ def straight_view(rel: dict, stk: dict | None, rv: dict) -> dict:
 # (those that change nothing for writers), from the Livraison tab:
 # {<version>: {prs: [n], shas: [sha], at}}, cumulative. A commit counts as
 # covered by its PR number (a rebase keeps it) or its sha.
-NOTES_OK = HOME / "operating/release-notes-ok.json"
+NOTES_OK = HOME / RS.NOTES_OK_FILE
 NOTES_OK_LOCK = threading.Lock()
-
-
-def notes_ok_load() -> dict:
-    try:
-        return json.loads(read(NOTES_OK)).get("releases", {})
-    except (ValueError, AttributeError):
-        return {}
 
 
 def notes_left(rel: dict) -> list[dict]:
     """The commits since the notes' last edit he hasn't said they cover."""
-    ok = notes_ok_load().get(rel["version"], {})
-    return [c for c in ((rel.get("ship_facts") or {}).get("notes") or {}).get("after") or []
-            if c["pr"] not in (ok.get("prs") or []) and c["sha"] not in (ok.get("shas") or [])]
+    return RS.notes_left(rel["version"], ((rel.get("ship_facts") or {}).get("notes") or {}).get("after") or [])
 
 
 # His « Régénérer les notes » from the Mise au carré (proposal 2026-10-07-d21):
-# a message to the governor, and bridge/straighten/<x.y.z>.notes.json {at, last}
-# (the notes' last edit then). It stands, and refuses another, until the notes
-# are edited again.
+# a message to the governor, and bridge/straighten/<x.y.z>.notes.json {at, last,
+# head} (the notes' last edit and the branch head then; bin/release-watch writes
+# the same when the tick asks for them, improve-2026-10-08-d18). It stands, and
+# refuses another, until the notes are edited again.
 NOTES_REQ_LOCK = threading.Lock()
 
 
@@ -3829,12 +3797,12 @@ def notes_requested(rel: dict) -> str | None:
 
 
 # His « Demander le make ci final » from the release card or its Livraison
-# (proposal 2026-10-08-d2): a message to the governor, who checks the conditions
-# and queues bin/verify release or says what blocks (governor.md § Final make
-# ci), and bridge/straighten/<x.y.z>.ci.json {at, head} (the head then). It
-# stands, and refuses another, until a run of the release finished after it
-# shows in ci_runs or the head moves; a run of it waiting or in the queue's slot
-# holds it too.
+# (proposal 2026-10-08-d2): a message to the governor, who answers what blocks
+# or queues it (governor.md § Final make ci), and bridge/straighten/<x.y.z>.ci.json
+# {at, head} (the head then); bin/release-watch writes the same when the tick
+# queues the run itself (improve-2026-10-08-d18). It stands, and refuses
+# another, until a run of the release finished after it shows in ci_runs or the
+# head moves; a run of it waiting or in the queue's slot holds it too.
 CI_REQ_LOCK = threading.Lock()
 
 
@@ -4031,7 +3999,7 @@ def ship_view(rel: dict, views: dict, running: set) -> dict:
     if not N or N.get("error"):
         add("notes", "warn", "Release notes illisibles", N.get("error", "pas de tête de branche"))
     elif N["missing"]:
-        add("notes", "bad", f"Release notes absentes : {', '.join(N['missing'])}", f"{NOTES_DIR}/, skill /release-notes")
+        add("notes", "bad", f"Release notes absentes : {', '.join(N['missing'])}", f"{RS.NOTES_DIR}/, skill /release-notes")
     elif left:
         add("notes", "warn", f"Release notes plus anciennes que {len(left)} changement{s(len(left))}",
             f"dernière édition des notes : {N['last'][:8]} ; les changements depuis, hors docs :", nums=[c["pr"] for c in left if c["pr"]])
@@ -4039,7 +4007,7 @@ def ship_view(rel: dict, views: dict, running: set) -> dict:
         add("notes", "ok", "Release notes à jour de la branche"
             + (f" ({len(N['after'])} changement{s(len(N['after']))} couvert{s(len(N['after']))} selon toi)" if N["after"] else ""))
     hits = N.get("lexicon") or []
-    where = lambda h: f"« {h['term']} » dans {h['file'].removeprefix(NOTES_DIR + '/').removeprefix('frontend/content/')}:{h['line']}"   # noqa: E731
+    where = lambda h: f"« {h['term']} » dans {h['file'].removeprefix(RS.NOTES_DIR + '/').removeprefix('frontend/content/')}:{h['line']}"   # noqa: E731
     if not N or N.get("error") or N.get("lexicon_error"):
         add("copy", "warn", "Lexique hors app illisible", N.get("lexicon_error") or N.get("error", "pas de tête de branche"))
     elif hits:
@@ -6603,7 +6571,7 @@ def act(path: str, d: dict) -> dict:
         if not left:
             raise ValueError("rien à valider : les notes sont à jour")
         with NOTES_OK_LOCK:
-            cur = notes_ok_load()
+            cur = RS.notes_ok_load()
             e = cur.get(version, {})
             cur[version] = {"prs": sorted(set(e.get("prs") or []) | {c["pr"] for c in left if c["pr"]}),
                             "shas": sorted(set(e.get("shas") or []) | {c["sha"] for c in left}), "at": now_iso()}
@@ -6628,8 +6596,7 @@ def act(path: str, d: dict) -> dict:
         th = str(d.get("thread") or "")
         if not re.fullmatch(rf"straighten-{re.escape(version)}(-\d{{8}}-\d{{6}})?", th):
             th = f"straighten-{version}"
-        what = (f"notes absentes ({', '.join(N['missing'])})" if N["missing"] else
-                "changements non couverts " + ", ".join(f"#{c['pr']}" if c["pr"] else c["sha"][:8] for c in left))
+        what = RS.notes_what(N["missing"], left)
         note = one_line(d.get("note"), 1000)
         body = f"[@console] régénérer les notes de release {version} : {what}" + (f" ; consigne : {note}" if note else "")
         p = RS.STRAIGHTEN / f"{version}.notes.json"
@@ -6639,7 +6606,7 @@ def act(path: str, d: dict) -> dict:
             mid = write_inbox({"thread": th, "release": version, "channel": "console"}, body)
             RS.STRAIGHTEN.mkdir(parents=True, exist_ok=True)
             tmp = p.with_name(p.name + ".tmp")
-            tmp.write_text(json.dumps({"at": now_iso(), "last": N["last"]}) + "\n")
+            tmp.write_text(json.dumps({"at": now_iso(), "last": N["last"], "head": rel["head"]}) + "\n")
             os.replace(tmp, p)
         STATE.bump()
         return {"id": mid, "thread": th}

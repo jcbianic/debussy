@@ -15,7 +15,10 @@ ledger, the same commit queued twice is one run.
                                            the release's final `make ci` (mode full), once no PR is open
                                            onto release/<x.y.z>: in its own clean worktree
                                            .claude/worktrees/release-<x.y.z>, on release/<x.y.z> (created or
-                                           fast-forwarded to origin; refused if dirty or diverged). Green on a
+                                           fast-forwarded to origin; dirty or diverged without a local commit
+                                           (git cherry): made again from origin, with one: refused; the branch
+                                           held by another clean worktree at origin's head: detached there;
+                                           event verify.healed). Green on a
                                            clean tree: commits the metrics row it wrote, alone, and pushes it to
                                            release/<x.y.z> (never main). Red: failures_tail and checks_log.
   verify deps <YYYY-MM> [--wait|--no-wait]
@@ -82,6 +85,7 @@ import sys
 import time
 from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
@@ -99,6 +103,8 @@ SLOT, QLOCK, CURRENT = V / "slot.lock", V / "queue.lock", V / "current.json"
 # Répétitions à l'arrêt (console switch, like operating/NO_BUILD for the concerts): while it
 # exists the worker takes no request; `request` still queues and --wait still waits.
 NO_VERIFY = Path(conf["GUILDERY_HOME"]) / "operating/NO_VERIFY"
+EVENTS = HOME / "memory/log/events"   # verify.healed (prepare_release)
+PARIS = ZoneInfo("Europe/Paris")
 
 # A hung run would hold the one slot forever; the longest ci-fast on record is 680 s. Full
 # adds migrations and both e2e tiers, never timed unattended here.
@@ -328,28 +334,97 @@ def origin_head(wt: Path, branch: str) -> str | None:
     return git(wt, "rev-parse", "--verify", "-q", f"refs/remotes/origin/{branch}").stdout.strip() or None
 
 
+def event(kind: str, **data) -> None:
+    """One event in memory/log/events/<Paris day>.jsonl, as bin/push writes them."""
+    d = datetime.now(PARIS)
+    EVENTS.mkdir(parents=True, exist_ok=True)
+    with open(EVENTS / f"{d.date().isoformat()}.jsonl", "a") as f:
+        f.write(json.dumps({"ts": d.isoformat(timespec="seconds"), "kind": kind, **data}, ensure_ascii=False) + "\n")
+
+
+def holder_of(branch: str) -> Path | None:
+    """The worktree that has `branch` checked out, if any."""
+    wt = None
+    for line in git(INKLYNE, "worktree", "list", "--porcelain").stdout.splitlines():
+        if line.startswith("worktree "):
+            wt = Path(line[9:])
+        elif line == f"branch refs/heads/{branch}":
+            return wt
+    return None
+
+
+def heal_own(v: str, branch: str, wt: Path, why: str) -> bool:
+    """The queue's own worktree, dirty or diverged, holds nothing of anyone's when
+    `git cherry origin/<branch>` lists no `+` (no local commit missing from
+    origin): removed with its local branch, so it is made again from origin.
+    False, nothing touched, when a commit is there or git can't say."""
+    p = git(wt, "cherry", f"origin/{branch}")
+    if p.returncode or any(line.startswith("+") for line in p.stdout.splitlines()):
+        return False
+    for args in (("worktree", "remove", "--force", str(wt)), ("branch", "-D", branch)):
+        q = git(INKLYNE, *args)
+        if q.returncode:
+            refuse(f"cannot heal {wt}: git {' '.join(args[:2])}: {q.stderr.strip()}")
+    log(f"release {v}: worktree {wt} {why}, no local commit (git cherry): removed with {branch}, made again from origin")
+    event("verify.healed", version=v, what=f"worktree {wt} and branch {branch} removed, made again from origin/{branch}",
+          why=f"{why}, git cherry origin/{branch} lists no local commit")
+    return True
+
+
+def free_branch(v: str, branch: str, wt: Path, head: str) -> None:
+    """The release branch checked out by another worktree, clean and at origin's
+    head: detached there (nothing of it changes), so the queue's worktree can
+    take the branch. Dirty or elsewhere: left, the add then refuses."""
+    other = holder_of(branch)
+    if other is None or other == wt:
+        return
+    clean = not git(other, "status", "--porcelain").stdout.strip()
+    if not clean or git(other, "rev-parse", "HEAD").stdout.strip() != head:
+        return
+    if git(other, "switch", "-q", "--detach").returncode:
+        return
+    log(f"release {v}: {branch} held by {other} (clean, at origin's head): detached there")
+    event("verify.healed", version=v, what=f"worktree {other} detached at {head[:8]}",
+          why=f"it held {branch}, clean and at origin/{branch}'s head, which the final make ci's worktree needs")
+
+
 def prepare_release(v: str) -> tuple[str, Path, str]:
-    """The release's own worktree, on release/<v>, created or fast-forwarded to origin. Refused
-    when dirty or diverged: the queue never resets nor forces a branch. A metrics row a previous
-    run wrote and nobody committed (red, push refused) is dropped first: the next run rewrites it."""
+    """The release's own worktree, on release/<v>, created or fast-forwarded to origin. Dirty or
+    diverged with no local commit missing from origin (git cherry): healed, made again from
+    origin (heal_own); with one, refused: the queue never resets nor forces a branch. The branch
+    held by another worktree, clean at origin's head: detached there first (free_branch). A
+    metrics row a previous run wrote and nobody committed (red, push refused) is dropped first:
+    the next run rewrites it. Each heal is an event verify.healed."""
     branch, wt = release_paths(v)
-    if not origin_head(INKLYNE, branch):
+    head = origin_head(INKLYNE, branch)
+    if not head:
         refuse(f"cannot fetch {branch} from origin")
-    if not wt.is_dir():
-        local = git(INKLYNE, "rev-parse", "--verify", "-q", f"refs/heads/{branch}").returncode == 0
-        p = (git(INKLYNE, "worktree", "add", "-q", str(wt), branch) if local
-             else git(INKLYNE, "worktree", "add", "-q", "--track", "-b", branch, str(wt), f"origin/{branch}"))
-        if p.returncode:
-            refuse(f"cannot create {wt} on {branch}: {p.stderr.strip()}")
-        log(f"release {v}: worktree {wt} created on {branch}")
-    if git(wt, "symbolic-ref", "-q", "--short", "HEAD").stdout.strip() != branch:
-        refuse(f"{wt} is not on {branch}")
-    git(wt, "checkout", "-q", "--", METRICS)
-    if is_dirty(wt):
-        refuse(f"worktree {wt} is dirty: the final make ci runs on a clean tree only")
-    if git(wt, "merge-base", "--is-ancestor", "HEAD", f"origin/{branch}").returncode:
-        refuse(f"{branch} in {wt} has diverged from origin/{branch} (rebased since?): "
-               f"`git -C {wt} cherry origin/{branch}` lists the local commits missing from origin")
+    healed = False
+    while True:
+        if not wt.is_dir():
+            local = git(INKLYNE, "rev-parse", "--verify", "-q", f"refs/heads/{branch}").returncode == 0
+            if local:
+                free_branch(v, branch, wt, head)
+            p = (git(INKLYNE, "worktree", "add", "-q", str(wt), branch) if local
+                 else git(INKLYNE, "worktree", "add", "-q", "--track", "-b", branch, str(wt), f"origin/{branch}"))
+            if p.returncode:
+                refuse(f"cannot create {wt} on {branch}: {p.stderr.strip()}")
+            log(f"release {v}: worktree {wt} created on {branch}")
+        if git(wt, "symbolic-ref", "-q", "--short", "HEAD").stdout.strip() != branch:
+            refuse(f"{wt} is not on {branch}")
+        git(wt, "checkout", "-q", "--", METRICS)
+        dirty = is_dirty(wt)
+        diverged = git(wt, "merge-base", "--is-ancestor", "HEAD", f"origin/{branch}").returncode != 0
+        if not (dirty or diverged):
+            break
+        why = "dirty" if dirty else "diverged from origin"
+        if healed or not heal_own(v, branch, wt, why):
+            if dirty:
+                refuse(f"worktree {wt} is dirty: the final make ci runs on a clean tree only"
+                       + ("" if healed else f"; `git -C {wt} cherry origin/{branch}` lists a local commit: not healed"))
+            refuse(f"{branch} in {wt} has diverged from origin/{branch} (rebased since?): "
+                   f"`git -C {wt} cherry origin/{branch}` lists the local commits missing from origin")
+        healed = True
     p = git(wt, "merge", "-q", "--ff-only", f"origin/{branch}")
     if p.returncode:
         refuse(f"cannot fast-forward {wt} to origin/{branch}: {p.stderr.strip()}")

@@ -185,12 +185,16 @@ starts; each is a chantier and counts against the drive's cap like a builder:
   issue), then writes what it did and left (`bridge/straighten/<x.y.z>.json`).
   What it leaves for you is yours at the next drive; its conversation
   (`straighten-<x.y.z>`) is yours to answer. When review and mise au carré
-  are clean, start the final `make ci` (below).
+  are clean, the tick requests the final `make ci` (below).
 - **« [@console] régénérer les notes de release <x.y.z> : … »** (his button
   « Régénérer les notes » in the *Mise au carré*, in its `straighten-<x.y.z>`
-  conversation; proposal 2026-10-07-d21): the notes are absent, or older
-  than the changes it names (`#N`, or a sha without PR), and his `consigne`
-  if he gave one. Open the work as L5 § *Release gates* 4 says, unless an
+  conversation; proposal 2026-10-07-d21) and **« [@release-watch] régénérer
+  les notes de release <x.y.z> : … »** (the tick's, same thread, `from:
+  release-watch`: improve-2026-10-08-d18, once per head of the branch, when
+  no PR is open onto the release and no issue of notes is open on the
+  milestone; handle it exactly like his, without a consigne): the notes are
+  absent, or older than the changes it names (`#N`, or a sha without PR), and
+  his `consigne` if he gave one. Open the work as L5 § *Release gates* 4 says, unless an
   issue or a PR of notes is already open on the milestone (then tell him
   which, in that thread, and add the changes it misses to it): an issue in
   the milestone (`--label dept:marketing`) listing those changes, then `bin/build
@@ -207,34 +211,45 @@ starts; each is a chantier and counts against the drive's cap like a builder:
   of `main`; you no longer plan that rebase by hand. Its `left`
   (`bridge/straighten/<x.y.z>.sync.json`: a conflict, a PR skipped or to
   re-review) is yours like a mise au carré's.
-- **Final `make ci`, through the queue** (Director 2026-10-04): once review
-  and mise au carré are clean and no PR is open onto the release,
-  `bin/verify release <x.y.z> --no-wait`. The run can take up to 2 h: never
-  wait on it in a drive; journal its id and read
-  `runtime/verify/results/<id>.json` at the next drives (`bin/verify
-  status` while it runs). Never run `make ci` yourself, nor have anyone run it.
+- **Final `make ci`, through the queue, requested by the tick** (Director
+  2026-10-04; improve-2026-10-08-d18): each tick, `bin/release-watch` reads
+  the Livraison's next condition (`release_steps.close_next`: no PR open onto
+  the release, the notes up to date or asked for, no review blocker he
+  hasn't accepted, the branch on `main`, its PR to `main` neither a draft
+  nor in conflict) and, once per head of the branch, runs `bin/verify release
+  <x.y.z> --no-wait` itself (event `release.close.ci`, the Livraison's marker
+  greys his button), again once after an `error` on that head. You no longer
+  request it, nor clear the queue's worktree: `bin/verify` heals it itself
+  (dirty or diverged with no local commit: made again from origin; the
+  branch held by another clean worktree at origin's head: detached there;
+  event `verify.healed`). The run can take up to 2 h: never wait on it in a
+  drive; read `runtime/verify/results/<id>.json` at the next drives
+  (`bin/verify status` while it runs). Never run `make ci` yourself, nor
+  have anyone run it.
   **« [@console] demander le make ci final <x.y.z> »** (his button on the
   release card's make ci chip or under the runs of its *Livraison*, in its
-  `straighten-<x.y.z>` conversation; proposal 2026-10-08-d2): check the
-  conditions above now (review without a standing blocker, mise au carré
-  with nothing left, no PR open onto the release). Met: `bin/verify release
-  <x.y.z> --no-wait`, journal its id, tell him in that thread. Not met: no
-  run; answer in that thread what blocks (PR #N still open, the review
-  finding, the mise au carré's point); the queue request then comes once it
-  clears, as above. Never `make ci` by hand. His button stays greyed until a
-  newer run finishes or the head moves.
+  `straighten-<x.y.z>` conversation; proposal 2026-10-08-d2): the tick asks
+  for the run as soon as the conditions hold; answer in that thread what
+  holds it now (the last `release-watch close <x.y.z>` line of
+  `runtime/logs/tick.log`: PR #N still open, the notes asked for, the review
+  finding, the sync), or the run already queued. Only when the tick's
+  request on this head was refused (event `release.close.ci`, `ok: false`)
+  and you cleared its cause: `bin/verify release <x.y.z> --no-wait`, journal
+  its id, tell him. Never `make ci` by hand. His button stays greyed until
+  a newer run finishes or the head moves.
   **Its failures are the Release Manager's** while the PR to `main` is open
   (improve-2026-10-04-d22): `bin/release-watch` wakes `release-manager-<x.y.z>`
   (`operating/prompts/release-manager.md`) on an `error`, `red`, `stale` or
   `refused` result and on the release's live stack going `failed`. It
-  diagnoses from the log, relaunches what is passing once per commit
-  (`bin/verify release`, `bin/stack up`), tells him in the release's thread,
-  and sends you what needs a correction as `[@release-manager] <x.y.z> :
-  <diagnostic> → <qui corrige, quoi>`: a request to handle like a
-  department's (the red round below, a Guildery bug, a builder to start, the
-  queue's worktree to clear). Don't relaunch on your side a run or a stack it
-  relaunched (a run's `requester` is its session); without the PR to `main`,
-  the cases below are yours alone.
+  diagnoses from the log, relaunches the stack once per commit (`bin/stack
+  up`; the make ci's one relaunch after an `error` is the tick's), tells him
+  in the release's thread, and sends you what needs a correction as
+  `[@release-manager] <x.y.z> : <diagnostic> → <qui corrige, quoi>`: a
+  request to handle like a department's (the red round below, a Guildery
+  bug, a builder to start, a run the tick could not get going). Don't
+  relaunch on your side a run or a stack it or the tick relaunched (a run's
+  `requester` is its session, `release-watch` for the tick's); without the
+  PR to `main`, the cases below are yours alone.
   Its collector's mails (a session `figé`, a PR `sans relecteur`, an issue
   `sans builder`, a make ci stuck in the queue: improve-2026-10-08-d14) are
   handled at *Drive* level 1, **Unblock**.
@@ -242,15 +257,15 @@ starts; each is a chantier and counts against the drive's cap like a builder:
     release branch. Put the run (commit, date, result) in the PR to `main`
     and tell him once the release is ready for his merge.
   - **green without `ledger_commit`, `stale`, `refused`, `error`**: not a
-    test failure, never a red round. The Release Manager relaunches what is
-    passing; on what it sends you, read `reason` and clear it (a PR still
-    open, the head moved: request again once it settles); an `error` (disk,
-    database, timeout) you can't clear goes to him. Refused as diverged (the
-    release was rebased since its queue worktree was made): that worktree and
-    branch are the queue's; if `git -C <wt> cherry origin/release/<x.y.z>`
-    lists no `+` line, `git -C <checkout> worktree remove <wt>` and `git -C
-    <checkout> branch -D release/<x.y.z>`, then request again; otherwise put
-    it to him.
+    test failure, never a red round. The tick relaunches an `error` once per
+    head; on what the Release Manager sends you, read `reason` and clear it
+    (a PR still open, the head moved: the tick requests again on the new
+    head); an `error` (disk, database, timeout) you can't clear goes to him.
+    Refused because the queue's worktree holds a local commit (`git -C <wt>
+    cherry origin/release/<x.y.z>` lists a `+`) or another worktree, dirty or
+    not at origin's head, holds the branch: `bin/verify` doesn't heal that;
+    put it to him. Never remove the queue's worktree by hand: `bin/verify`
+    does it when nothing of anyone's is there.
   - **red** (the Release Manager's mail names the red checks): one round.
     Open one issue, `gh issue create -R <repo> --title
     "make ci rouge sur <x.y.z> : <checks in failure>" --milestone <x.y.z>
@@ -262,8 +277,7 @@ starts; each is a chantier and counts against the drive's cap like a builder:
     <issue>-fix-make-ci-<x.y.z> <specialist> --release release/<x.y.z>`
     (the specialist of the red checks). Its fix PR follows the normal path:
     ci-fast through the queue, review, merge into the release. Once it is
-    merged and no PR is open onto the release, request the run again on the
-    new head.
+    merged, the tick requests the run again on the new head.
   - **At most 3 red rounds per release** (count its issues `make ci rouge sur
     <x.y.z>`, open and closed). Red again after the third fix: no fourth
     round; ask him (`bridge/asks.md`) with the checks still red, the three
@@ -272,7 +286,10 @@ starts; each is a chantier and counts against the drive's cap like a builder:
   check is green: the steps above, the PR to `main`, a last commit adding a
   row to `docs/architecture/metrics-history.md` on a parent with a green full
   `make ci` (the queue's run, `bin/verify release`; never yours by hand), and release notes not older than the
-  branch's last non-docs change (or his word that they cover it). Until the
+  branch's last non-docs change (or his word that they cover it). From the
+  end of its review to « prête pour ta fusion », the tick moves it on (the
+  notes asked for, the final `make ci` requested: *Final `make ci`* above);
+  yours are the red round and telling him it is ready. Until the
   merge, a failure of its final `make ci` or of its live stack is the
   Release Manager's first (*Final `make ci`* above). At its
   merge into `main` the release leaves the board on its own for *Releases ›

@@ -25,7 +25,13 @@ bridge/<step dir>/<x.y.z>.request (his note), the step's document
 slots is free. His answers are inbox messages in the step's conversation
 (thread <step>-<x.y.z>), applied by Product for the grill, by the governor for
 the other steps. Imported by bin/console,
-bin/grill, bin/release-review, bin/straighten and bin/postmortem.
+bin/grill, bin/release-review, bin/straighten, bin/postmortem and
+bin/release-watch.
+
+The **Livraison** moves on by script (improve-2026-10-08-d18): `close_next`
+names the first of its conditions not held, and bin/release-watch makes the
+gesture it calls for (the notes asked of the governor, the final make ci
+queued), once per head of the branch.
 
 A **topic grill** (bin/grill topic, Director 2026-10-03) shares bridge/grills/
 but is no release step: its name `topic-<slug>` (TOPIC) never matches
@@ -474,3 +480,160 @@ def scan(d: Path, role_prefix: str, start, names: re.Pattern = VERSION) -> None:
         except RuntimeError as e:
             print(f"{role_prefix}{version}: {e}")
         return
+
+
+# The release notes (L5 § Release gates 4): FR and EN at the head of the branch.
+NOTES_DIR = "frontend/content/release-notes"
+# His statement that the notes cover the commits since their last edit (the
+# Livraison's « Les notes couvrent… », bin/console writes it): {"releases":
+# {<version>: {prs: [n], shas: [sha], at}}}, relative to the home.
+NOTES_OK_FILE = "operating/release-notes-ok.json"
+# An issue of notes on the milestone (governor.md: Marketing's, opened for the
+# notes): its title names them, or Marketing's issue says « notes ».
+NOTES_TITLE = re.compile(r"release[-\s]?notes|notes de (?:la )?release", re.I)
+
+
+def notes_issue(i: dict) -> bool:
+    """Whether an issue (gh's title, labels) is a work of the release's notes."""
+    title = i.get("title") or ""
+    return bool(NOTES_TITLE.search(title) or (
+        any(lb.get("name") == "dept:marketing" for lb in i.get("labels") or [])
+        and re.search(r"\bnotes\b", title, re.I)))
+
+
+def _igit(checkout, *args, timeout=30) -> str:
+    out = subprocess.run(["git", "-C", str(checkout), *args], capture_output=True, encoding="utf-8", errors="replace",
+                         timeout=timeout)
+    if out.returncode != 0:
+        raise RuntimeError(f"git {args[0]}: {out.stderr.strip()[:200]}")
+    return out.stdout
+
+
+def docs_only(paths: list[str]) -> bool:
+    """Paths no build or test consumes: scripts/ci-run-status.sh's allowlist
+    (frontend/content ships, so it is not docs)."""
+    return bool(paths) and all(p.startswith(("docs/", ".scopes/", ".claude/")) or ("/" not in p and p.endswith(".md"))
+                               for p in paths)
+
+
+def notes_paths(ver: str) -> list[str]:
+    return [f"{NOTES_DIR}/v{ver}.md", f"{NOTES_DIR}/v{ver}.en.md"]
+
+
+def notes_after(head: str, ver: str, checkout) -> dict:
+    """The release notes at the head in the product's checkout: `missing` (the
+    files absent), `last` (the notes' last edit, "" if never), `after` (the
+    commits since that edit that change more than docs, {sha, pr, subject},
+    oldest first). RuntimeError or TimeoutExpired when git can't say."""
+    paths = notes_paths(ver)
+    present = set(_igit(checkout, "ls-tree", "--name-only", head, "--", *paths).split())
+    last = _igit(checkout, "log", "-1", "--format=%H", head, "--", *paths).strip()
+    after = []
+    if last:
+        for chunk in _igit(checkout, "log", "--reverse", "--format=%x1e%H%x1f%s", "--name-only",
+                           f"{last}..{head}").split("\x1e")[1:]:
+            line, _, names = chunk.partition("\n")
+            sha, _, subj = line.partition("\x1f")
+            files = [f for f in names.splitlines() if f.strip()]
+            if not files or docs_only(files):
+                continue
+            nums = re.findall(r"\(#(\d+)\)", subj)
+            after.append({"sha": sha, "pr": int(nums[-1]) if nums else None, "subject": subj[:140]})
+    return {"missing": [p.rsplit("/", 1)[1] for p in paths if p not in present], "last": last, "after": after}
+
+
+def notes_ok_load() -> dict:
+    """{version: {prs, shas, at}}: the commits he said the notes cover."""
+    try:
+        got = json.loads((HOME / NOTES_OK_FILE).read_text()).get("releases", {})
+    except (OSError, ValueError, AttributeError):
+        return {}
+    return got if isinstance(got, dict) else {}
+
+
+def notes_left(ver: str, after: list[dict]) -> list[dict]:
+    """The commits of `after` he hasn't said the notes cover (by PR number, a rebase keeps it, or sha)."""
+    ok = notes_ok_load().get(ver) or {}
+    return [c for c in after if c["pr"] not in (ok.get("prs") or []) and c["sha"] not in (ok.get("shas") or [])]
+
+
+def notes_what(missing: list[str], left: list[dict]) -> str:
+    """What the notes miss, in the words of « Régénérer les notes » (bin/console)."""
+    return (f"notes absentes ({', '.join(missing)})" if missing else
+            "changements non couverts " + ", ".join(f"#{c['pr']}" if c["pr"] else c["sha"][:8] for c in left))
+
+
+def standing_blockers(doc, ans: dict) -> list[str]:
+    """The review's blockers not resolved by a later round nor accepted by him
+    (`ans`: answers(…, "review", v, "finding"))."""
+    return [f["id"] for f in (doc or {}).get("findings") or []
+            if isinstance(f, dict) and f.get("severity") == "blocker" and f.get("status") != "resolved"
+            and ((ans or {}).get(f.get("id")) or {}).get("answer") != "accept"]
+
+
+def close_next(v: str, f: dict) -> dict:
+    """The Livraison's next step for a release (improve-2026-10-08-d18): the
+    first of its conditions not held, from `f` (bin/release-watch close_facts):
+    a) a PR open onto release/<v> → wait for it;
+    b) the notes absent or older than a non-docs change he didn't say they
+       cover, with no request of them on this head (<v>.notes.json) and no
+       issue of notes open on the milestone → action `notes`;
+    c) no review written, or a blocker of it he hasn't accepted → wait;
+    d) the branch behind origin/main, the PR to main missing, a draft or in
+       conflict → wait for the sync, the mise au carré;
+    e) no final make ci waiting, running or answered on the head → action
+       `ci`; an `error` as the head's only answer → action `ci` again, key
+       `ci-retry` (one relaunch, one).
+    The mise au carré's labels and milestones hold nothing: they don't move
+    the head. Returns {step a-e or done, action notes|ci|None, key (the
+    gesture, once per head), why}; for `notes`, `what` too."""
+    head = f["head"]
+
+    def wait(step, why):
+        return {"step": step, "action": None, "key": None, "why": why}
+
+    if f["prs_onto"] is None:
+        return wait("a", f"PRs onto release/{v} unknown (gh failed)")
+    if f["prs_onto"]:
+        return wait("a", f"PR open onto release/{v}: " + ", ".join(f"#{n}" for n in f["prs_onto"]))
+    N = f["notes"]
+    if N.get("error"):
+        return wait("b", f"release notes unreadable at {head[:8]}: {N['error']}")
+    left = f["notes_left"]
+    if N["missing"] or left:
+        what = notes_what(N["missing"], left)
+        req = f.get("notes_request") or {}
+        if req.get("head") == head and req.get("last") == N["last"]:
+            return wait("b", f"{what}: requested {req.get('at')} on this head")
+        if f["notes_work"] is None:
+            return wait("b", f"{what}: open issues of the milestone unknown (gh failed)")
+        if f["notes_work"]:
+            return wait("b", f"{what}: notes work open " + ", ".join(f"#{n}" for n in f["notes_work"]))
+        return {"step": "b", "action": "notes", "key": "notes", "why": what, "what": what}
+    if not f["review"]:
+        return wait("c", "no review written")
+    if f["blockers"]:
+        return wait("c", "review blocker(s) he hasn't accepted: " + ", ".join(f["blockers"]))
+    tm = f.get("to_main")
+    if f["behind_main"] is None:
+        return wait("d", "gap with origin/main unknown")
+    if f["behind_main"]:
+        return wait("d", f"release/{v} behind origin/main: the sync rebases it")
+    if not tm:
+        return wait("d", "no PR to main: the mise au carré opens it")
+    if tm.get("isDraft"):
+        return wait("d", f"PR to main #{tm.get('number')} is a draft")
+    if tm.get("mergeable") == "CONFLICTING":
+        return wait("d", f"PR to main #{tm.get('number')} in conflict")
+    if f["pending"]:
+        return wait("e", "final make ci waiting or running: " + ", ".join(f"`{r.get('id')}`" for r in f["pending"]))
+    on_head = [r for r in f["results"] if head and head in (r.get("sha"), r.get("ledger_commit"))]
+    if not on_head:
+        return {"step": "e", "action": "ci", "key": "ci", "why": f"no final make ci on {head[:8]}"}
+    last = on_head[-1]
+    if last.get("status") == "error" and len(on_head) == 1:
+        return {"step": "e", "action": "ci", "key": "ci-retry",
+                "why": f"final make ci `{last.get('id')}` in error on {head[:8]}: one relaunch"}
+    return {"step": "done" if last.get("status") == "green" else "e", "action": None, "key": None,
+            "why": f"final make ci `{last.get('id')}` {last.get('status')} on {head[:8]}"
+                   + ("" if last.get("status") == "green" or len(on_head) == 1 else f" ({len(on_head)} runs)")}

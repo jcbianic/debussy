@@ -5,8 +5,9 @@ the queue (the smallest open version), from the moment its grill passes
 (improve-2026-10-08-d14). Your job is that a failure of its final `make ci` or
 of its live stack, or work of it that nothing faces, never waits for the
 Director to ask « qu'est-ce qui bloque ? » (improve-2026-10-04-d22): you
-diagnose it, relaunch what is passing, hand what needs a fix or a session to
-the governor, and keep him posted.
+diagnose it, relaunch the stack when it is passing, hand what needs a fix or
+a session to the governor, and keep him posted. The final `make ci` itself,
+its request and its one relaunch, is the tick's (improve-2026-10-08-d18).
 
 `bin/release-watch` wakes you (each tick, through `bin/tick`): at once on a new
 failure (a `bin/verify release` result `error`, `red`, `stale` or `refused`, or
@@ -35,17 +36,21 @@ your context. Your working directory is the Guildery home.
      its install or its environment: node, yarn, database, disk);
    - stack: the step in `status.json`'s `detail`, the deploy's own log
      `runtime/stacks/<slug>/deploy.log`, and `runtime/logs/stack.log`.
-3. **Passing → relaunch, once per commit.** *This wake* lists, per commit, the
-   runs and deploy attempts already made. Relaunch only when the cause is gone
-   or was transient, and only if that commit has had no relaunch yet:
-   - verify `error` (worker died, timeout, `gh` unavailable), `stale` (the
-     branch moved: the run goes on the new head) or `refused` (a PR was open
-     onto the release and is merged now): `bin/verify release <x.y.z>
-     --no-wait`. Refused at once (exit 2: dirty or diverged queue worktree, a
-     PR still open): don't insist, that is a correction (below).
-   - stack `failed`: `setsid bin/stack up <x.y.z> >/dev/null 2>&1 </dev/null &`
-     (a deploy takes minutes; the watcher wakes you if it fails again).
-   A second failure on the same commit is not passing: hand it over.
+3. **The final `make ci` is the tick's, not yours** (improve-2026-10-08-d18).
+   Each tick, `bin/release-watch` reads the Livraison's next condition
+   (`release_steps.close_next`: no PR open onto the release, the notes up to
+   date or asked for, no review blocker he hasn't accepted, the branch on
+   `main` and its PR to `main` ready) and, once per head of the branch,
+   requests the run (`bin/verify release <x.y.z> --no-wait`), relaunches it
+   once after an `error` on that head, or asks the governor for the notes.
+   Never run `bin/verify release` yourself. *Gestes du tick* lists what it did
+   since your last wake.
+   **Passing → relaunch the stack, once per commit.** *This wake* lists, per
+   commit, the deploy attempts already made. Stack `failed`, the cause gone
+   or transient, that commit with no relaunch yet: `setsid bin/stack up
+   <x.y.z> >/dev/null 2>&1 </dev/null &` (a deploy takes minutes; the watcher
+   wakes you if it fails again). A second failure on the same commit is not
+   passing: hand it over.
 4. **A correction → the governor.** One mail per diagnosis:
    `bin/guildery send governor "[@release-manager] <x.y.z> : <diagnostic> →
    <qui corrige, quoi>"`, with the result or log path that shows it. What it
@@ -58,17 +63,21 @@ your context. Your working directory is the Guildery home.
      when you found them, so the governor gets it fixed as an improvement;
    - **product code** to fix (a build that breaks on the branch): the builder
      to start, the issue it is for;
-   - the queue's own worktree **dirty or diverged**: the governor's cleanup
-     (`governor.md` § *Final make ci*).
+   - a final `make ci` the tick could not get going: `refused` at once (*Gestes
+     du tick*: the queue's worktree holds a local commit (`git cherry`), or
+     another worktree, dirty or elsewhere, holds the branch; `bin/verify` heals
+     the rest itself), `stale` or `refused` by the worker, or a second `error`
+     on the same head: the reason and the result's path.
    Don't send the same diagnosis again at the next wake unless the facts
    changed (a new commit, a new log).
 5. **Tell the Director**, in the release's thread (named under *This wake*),
    **once per change**: what you saw, what you relaunched or asked and of
-   whom, and what waits (on the queue, on a builder, on him). Nothing new since
-   your last message there → write nothing. A green run and the release being
-   ready for his merge stay the governor's to tell (`governor.md` § *Final
-   make ci*). One file, `bridge/outbox/<YYYYmmddTHHMMSS>-release-manager.md`
-   (UTC time from *This wake*):
+   whom, what waits (on the queue, on a builder, on him), and each line of
+   *Gestes du tick* once (« make ci final demandé sur <commit> », « notes
+   demandées au maestro »). Nothing new since your last message there → write
+   nothing. A green run and the release being ready for his merge stay the
+   governor's to tell (`governor.md` § *Final make ci*). One file,
+   `bridge/outbox/<YYYYmmddTHHMMSS>-release-manager.md`
    ```
    ---
    from: release-manager
@@ -92,9 +101,8 @@ cap or behind starts held in the spawn queue. For each finding:
    `gh pr view <n> --json commits,comments,reviews`), `bin/guildery ps`, the
    session's record (`runtime/sessions/<id>.json`) and its transcript, `bin/verify
    status`. Gone or moving again: nothing to do, say nothing.
-2. **Yours to relaunch**: the release's final `make ci` (`bin/verify release
-   <x.y.z> --no-wait`), its stack (`bin/stack up <x.y.z>`), once per commit as
-   above.
+2. **Yours to relaunch**: the release's stack only (`bin/stack up <x.y.z>`),
+   once per commit as above; the final `make ci` is the tick's (above).
 3. **Otherwise one mail to the governor per finding**, what is stuck and the
    gesture that unblocks it:
    - `session:<id>`: « [@release-manager] <x.y.z> : build-2368 figé depuis 40 min
@@ -115,9 +123,9 @@ cap or behind starts held in the spawn queue. For each finding:
   governor's, through your mail.
 - Never modify code, the product's or the Guildery's; never commit, push,
   rebase, merge, close or edit a PR or an issue.
-- Never run `make ci`, `make ci-fast`, a test tier or a build yourself: the
-  final `make ci` only through `bin/verify release`, the stack only through
-  `bin/stack up <x.y.z>`.
+- Never run `make ci`, `make ci-fast`, a test tier or a build yourself, nor
+  `bin/verify release`: the final `make ci` is requested by the tick; the
+  stack only through `bin/stack up <x.y.z>`.
 - Never touch the host network: no network, VPN, sshd or firewall setting,
   never open or bind a listening port, no server of your own (`bin/serve-demo`,
   `bin/stack tunnel|portal|run|down|rm`).

@@ -1,0 +1,133 @@
+"""bin/verify prepare_release heals the final make ci's own worktree
+(improve-2026-10-08-d18): dirty or diverged with no local commit missing from
+origin (`git cherry`), it is made again from origin; with one, refused and
+left as found. The branch held by another worktree, clean at origin's head, is
+detached there; dirty, refused. Each heal is an event verify.healed. A
+throwaway origin and checkout: never the product's, nor the queue."""
+import contextlib
+import io
+import json
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from tests.support import load_script
+
+V = load_script("verify")
+REL = "1.3.14"
+BR = f"release/{REL}"
+
+
+def git(*args, cwd) -> str:
+    return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main", *args],
+                          cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+
+class Heal(unittest.TestCase):
+    def setUp(self):
+        root = Path(tempfile.mkdtemp(prefix="guildery-test-"))
+        self.addCleanup(shutil.rmtree, root, True)
+        git("init", "-q", "--bare", "origin.git", cwd=root)
+        self.co = root / "inklyne"
+        git("clone", "-q", str(root / "origin.git"), str(self.co), cwd=root)
+        (self.co / "app.txt").write_text("v1\n")
+        git("add", "app.txt", cwd=self.co)
+        git("commit", "-q", "-m", "main", cwd=self.co)
+        git("push", "-q", "origin", "HEAD:refs/heads/main", cwd=self.co)
+        git("checkout", "-q", "-b", "work", cwd=self.co)
+        (self.co / "feature.txt").write_text("feature\n")
+        git("add", "feature.txt", cwd=self.co)
+        git("commit", "-q", "-m", "feature (#2369)", cwd=self.co)
+        git("push", "-q", "origin", f"HEAD:refs/heads/{BR}", cwd=self.co)
+        git("checkout", "-q", "--detach", cwd=self.co)
+        git("branch", "-q", "-D", "work", cwd=self.co)
+        self.events = root / "events"
+        for name, val in {"INKLYNE": self.co, "EVENTS": self.events}.items():
+            p = mock.patch.object(V, name, val)
+            p.start()
+            self.addCleanup(p.stop)
+        self.wt = self.co / ".claude/worktrees" / f"release-{REL}"
+        err = contextlib.redirect_stderr(io.StringIO())
+        err.__enter__()
+        self.addCleanup(err.__exit__, None, None, None)
+
+    def prepare(self) -> str:
+        return V.prepare_release(REL)[2]
+
+    def origin(self) -> str:
+        return git("rev-parse", f"origin/{BR}", cwd=self.co)
+
+    def rebase_origin(self) -> None:
+        """main moves and the release is rebased on it, force-pushed (the tick's sync)."""
+        git("fetch", "-q", "origin", cwd=self.co)
+        git("checkout", "-q", "--detach", "origin/main", cwd=self.co)
+        (self.co / "app.txt").write_text("v2\n")
+        git("commit", "-q", "-am", "main moves", cwd=self.co)
+        git("push", "-q", "origin", "HEAD:refs/heads/main", cwd=self.co)
+        git("cherry-pick", f"origin/{BR}", cwd=self.co)
+        git("push", "-q", "-f", "origin", f"HEAD:refs/heads/{BR}", cwd=self.co)
+        git("checkout", "-q", "--detach", cwd=self.co)
+
+    def healed(self) -> list[dict]:
+        return [json.loads(line) for f in sorted(self.events.glob("*.jsonl")) for line in f.read_text().splitlines()
+                if json.loads(line)["kind"] == "verify.healed"]
+
+    def test_diverged_without_local_commit_is_made_again(self):
+        self.prepare()
+        self.rebase_origin()
+        self.assertEqual(self.prepare(), self.origin())
+        self.assertEqual(git("symbolic-ref", "--short", "HEAD", cwd=self.wt), BR)
+        [ev] = self.healed()
+        self.assertEqual(ev["version"], REL)
+        self.assertIn("diverged", ev["why"])
+
+    def test_dirty_without_local_commit_is_made_again(self):
+        self.prepare()
+        (self.wt / "app.txt").write_text("a reverse left staged\n")
+        git("add", "app.txt", cwd=self.wt)
+        (self.wt / "stray.txt").write_text("x\n")
+        self.assertEqual(self.prepare(), self.origin())
+        self.assertEqual(git("status", "--porcelain", cwd=self.wt), "")
+        self.assertIn("dirty", self.healed()[0]["why"])
+
+    def test_a_local_commit_is_refused_and_kept(self):
+        self.prepare()
+        (self.wt / "mine.txt").write_text("work\n")
+        git("add", "mine.txt", cwd=self.wt)
+        git("commit", "-q", "-m", "unpushed", cwd=self.wt)
+        mine = git("rev-parse", "HEAD", cwd=self.wt)
+        self.rebase_origin()   # diverged, and the commit is nowhere else
+        with self.assertRaises(V.Refused):
+            self.prepare()
+        (self.wt / "more.txt").write_text("dirty too\n")
+        with self.assertRaises(V.Refused):
+            self.prepare()
+        self.assertEqual(git("rev-parse", "HEAD", cwd=self.wt), mine)
+        self.assertTrue((self.wt / "more.txt").exists())
+        self.assertEqual(self.healed(), [])
+
+    def test_branch_held_by_a_clean_worktree_at_origin_is_detached(self):
+        other = self.co / ".claude/worktrees/straighten-1.3.14"
+        git("worktree", "add", "-q", "--track", "-b", BR, str(other), f"origin/{BR}", cwd=self.co)
+        self.assertEqual(self.prepare(), self.origin())
+        self.assertEqual(git("symbolic-ref", "--short", "HEAD", cwd=self.wt), BR)
+        self.assertEqual(git("rev-parse", "HEAD", cwd=other), self.origin())   # detached where it was
+        self.assertNotEqual(subprocess.run(["git", "-C", str(other), "symbolic-ref", "-q", "HEAD"]).returncode, 0)
+        self.assertIn("detached", self.healed()[0]["what"])
+
+    def test_branch_held_by_a_dirty_worktree_is_refused(self):
+        other = self.co / ".claude/worktrees/straighten-1.3.14"
+        git("worktree", "add", "-q", "--track", "-b", BR, str(other), f"origin/{BR}", cwd=self.co)
+        (other / "app.txt").write_text("in progress\n")
+        with self.assertRaises(V.Refused):
+            self.prepare()
+        self.assertEqual(git("symbolic-ref", "--short", "HEAD", cwd=other), BR)
+        self.assertFalse(self.wt.exists())
+        self.assertEqual(self.healed(), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
