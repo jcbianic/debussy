@@ -915,25 +915,43 @@ function liveVerdict(pr) {
 function verdictBox(pr, rel) {
   const v = liveVerdict(pr), past = v ? null : S.verdicts[pr.number];
   const key = "pr" + pr.number, sel = choice[key];
-  const labels = {approve: isDeps(rel) ? "Bon pour main" : "Bon pour la release", changes: "Changements…", question: "Question…", hold: "En attente"};
+  const labels = {approve: isDeps(rel) ? "Bon pour main" : "Bon pour la release", changes: "Changements…", question: "Question…", proof: "Preuve…", hold: "En attente"};
   if (v && !sel) {
     return `<div class="sent ${v.handled ? "muted" : ""}">→ ${esc(labels[v.verdict] || v.verdict).replace("…", "")} · ${dayhm(v.at)} ${v.handled ? "(transmis au maestro)" : "(en attente du maestro)"}
-      <button class="small" onclick="choice['${key}']='approve';render()">changer</button></div>`;
+      <button class="small" onclick="choice['${key}']='approve';render()">changer</button>
+      <button class="small" onclick="choice['${key}']='proof';render()">preuve…</button></div>`;
   }
   const answered = past && past.verdict === "question" && past.handled && !(pr.last_commit && t(pr.last_commit) > t(past.at));
   const was = !past ? "" : answered ? `<div class="small muted">Ta question du ${dayhm(past.at)} : le maestro a répondu</div>`
     : `<div class="small muted">Ton verdict « ${esc(labels[past.verdict] || past.verdict).replace("…", "")} » du ${dayhm(past.at)} — la PR a bougé depuis (${dayhm(pr.last_commit)})</div>`;
-  const btn = (k) => `<button class="small v-${k} ${sel === k ? "sel" : ""}" onclick="choice['${key}']=${sel === k ? "null" : `'${k}'`};render()">${labels[k]}</button>`;
-  return `${was}<div class="acts verdicts">${["approve", "changes", "question", "hold"].map(btn).join("")}</div>
-    ${sel ? `<div class="form">
-      <textarea data-draft="${key}" placeholder="${sel === "approve" || sel === "hold" ? "Note (facultative)" : "Ta note (requise)"}"></textarea>
-      <div><button class="primary small" ${busy[key] ? "disabled" : ""} onclick="sendVerdict(${pr.number},'${esc(rel.version)}')">Envoyer</button>
+  const btn = (k) => `<button class="small v-${k} ${sel === k ? "sel" : ""}" ${k === "proof" ? `style="grid-column:1 / -1" title="une capture ou une vidéo de cette PR, par une session démo"` : ""} onclick="choice['${key}']=${sel === k ? "null" : `'${k}'`};render()">${labels[k]}</button>`;
+  return `${was}<div class="acts verdicts">${["approve", "changes", "question", "proof", "hold"].map(btn).join("")}</div>
+    ${sel ? `<div class="form">${sel === "proof" ? proofRow(pr.number, pr, s => `Demandée : <code>${esc(proofLine(s))}</code>`) : ""}
+      <textarea data-draft="${key}" placeholder="${sel === "approve" || sel === "hold" || sel === "proof" ? "Note (facultative)" : "Ta note (requise)"}"></textarea>
+      <div><button class="primary small" ${busy[key] ? "disabled" : ""} onclick="sendVerdict(${pr.number},'${esc(rel.version)}')">${sel === "proof" ? "Demander" : "Envoyer"}</button>
       <button class="small" onclick="choice['${key}']=null;render()">annuler</button></div></div>` : ""}`;
 }
+// A question and a proof go to the card's conversation (pr-<n>): the maestro's answer lands in its drawer.
 function sendVerdict(n, version) {
-  const key = "pr" + n;
-  send(key, "/api/pr", {pr: n, verdict: choice[key], note: drafts[key] || "", release: version},
-       () => { delete drafts[key]; choice[key] = null; });
+  const key = "pr" + n, v = choice[key], d = {pr: n, verdict: v, note: drafts[key] || "", release: version};
+  if (v === "question" || v === "proof") d.thread = curConv("pr-" + n);
+  if (v === "proof") d.proof = proofLine(proofOf(n));
+  send(key, "/api/pr", d, () => { delete drafts[key]; choice[key] = null; if (v === "proof") delete proofPick[n]; });
+}
+// His last proof request on a PR (state.proof_asks, apart from his verdict: it stays when the PR moves) and where it
+// stands: its demo-<n> session (n: the PR or one of its issues) held in runtime/spawn-queue/ (state.spawn_queue),
+// running, or a media of the PR newer than the request; otherwise the maestro's turn.
+function proofStatus(pr) {
+  const a = (S.proof_asks || {})[pr.number];
+  if (!a) return "";
+  const roles = new Set(prKeys(pr).map(n => "demo-" + n));
+  const q = (S.spawn_queue || []).find(e => roles.has(e.role)), run = (S.running || []).find(s => roles.has(s.role));
+  const fresh = demosOf(pr.number).filter(d => d.kind !== "md" && t(d.mtime) > t(a.at)).map(d => d.path);
+  const st = run ? `<span class="chip run"><span class="dot live"></span>démo en cours · ${esc(dur(run.started_at))}</span>`
+    : q ? `<span class="chip warn" title="${esc(q.reason)}">en file depuis ${esc(dur(q.queued_at))}${q.reason ? ` (${esc(q.reason)})` : ""}</span>`
+    : fresh.length ? `<button type="button" class="chip acc" title="Voir les démos" onclick="openDemos(${esc(JSON.stringify(fresh))}, 'pr-${pr.number}')">livrée ▶</button>`
+    : `<span class="chip">${a.handled ? "transmise au maestro" : "en attente du maestro"}</span>`;
+  return `<div class="small proof-ask" style="display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin-top:.4rem"><span class="muted" title="${esc(a.line)}">Preuve demandée ${esc(dayhm(a.at))}</span>${st}</div>`;
 }
 // Every session running on a card, with its last step (the Orchestre tab reads
 // the same transcripts); the card's drawer has the whole thread. The chip is short
@@ -984,10 +1002,11 @@ function proofChip(p) {
 // The Go's « Preuve » row (issue drawer): the catalogue's types for inklyne (their `when` in the tooltip, the required
 // ticked and frozen), and per axis its values once a ticked type is shown on screen. Prefilled by the issue's line,
 // else its suggestions (proof_suggest); untouched, the Go carries nothing, touched it adds « Preuve : `<line>` ».
-const proofPick = {};   // issue number → {types: Set, axes: {axis: Set}, touched}
-function proofOf(n) {
+// A PR card's « Preuve… » (verdictBox) uses the same row, prefilled by the PR's line (its issues'): `base` = the PR.
+const proofPick = {};   // issue or PR number → {types: Set, axes: {axis: Set}, touched}
+function proofOf(n, base) {
   if (proofPick[n]) return proofPick[n];
-  const c = proofCat(), i = findIssue(n)[0] || {}, p = i.proof && !i.proof.bad ? i.proof : null;
+  const c = proofCat(), i = base || findIssue(n)[0] || {}, p = i.proof && !i.proof.bad ? i.proof : null;
   const types = new Set([...c.types.filter(x => x.required && x.for.includes("inklyne")).map(x => x.id), ...(p ? p.types : i.proof_suggest || [])]);
   const axes = Object.fromEntries(Object.keys(c.axes).map(k => [k, new Set((p && p.axes[k]) || [c.defaults[k]])]));
   return proofPick[n] = {types, axes, touched: false};
@@ -1013,14 +1032,15 @@ function proofAxis(n, k, v) {   // an axis keeps one value at least
   s.touched = true;
   render();
 }
-function proofRow(n) {
-  const c = proofCat(), s = proofOf(n), ts = c.types.filter(x => x.for.includes("inklyne"));
+// foot(s): the line under the row (the Go's, by default).
+function proofRow(n, base, foot) {
+  const c = proofCat(), s = proofOf(n, base), ts = c.types.filter(x => x.for.includes("inklyne"));
   if (!ts.length) return "";
   const btn = (on, off, tip, click, label) => `<button type="button" class="small ${on ? "sel" : ""}" aria-pressed="${on}" ${off ? "disabled" : ""} title="${esc(tip)}" onclick="${click}">${esc(label)}</button>`;
   return `<div class="opts"><b class="small">Preuve</b>${ts.map(x => btn(s.types.has(x.id), x.required, x.when + (x.required ? " (due d'office)" : ""), `proofToggle(${n},'${esc(x.id)}')`, x.label)).join("")}</div>
     ${proofMedia(s) ? Object.entries(c.axes).map(([k, vs]) => `<div class="opts"><span class="small muted">${esc(k)}</span>${vs.map(v =>
       btn(s.axes[k].has(v), false, v === c.defaults[k] ? "défaut" : "", `proofAxis(${n},'${esc(k)}','${esc(v)}')`, v)).join("")}</div>`).join("") : ""}
-    <div class="small muted">${s.touched ? `Envoyée avec le Go : <code>${esc(proofLine(s))}</code>` : "Non touchée, le Go part sans preuve et la ligne de l'issue reste."}</div>`;
+    <div class="small muted">${foot ? foot(s) : s.touched ? `Envoyée avec le Go : <code>${esc(proofLine(s))}</code>` : "Non touchée, le Go part sans preuve et la ligne de l'issue reste."}</div>`;
 }
 // The board's gestures on an « À construire » card (proposal 2026-10-04-d48), each with an optional note, in the
 // card's conversation (issue-<n>): Go asks the governor to build (bin/build still refuses until the release's grill
@@ -1100,7 +1120,7 @@ function prCard(pr, rel, fold) {
       ${pr.stacked_on ? `<a class="chip warn" href="https://github.com/${S.repo}/pull/${pr.stacked_on}" target="_blank" title="sa base est la branche de #${pr.stacked_on} : à merger après elle, puis à recibler sur ${esc(rel.branch)}">empilée sur #${pr.stacked_on}</a>` : ""}
       ${issues ? `<span class="small muted">${issues}</span>` : ""}${proofChip(pr.proof)}${demoChip(pr.number)}${mine ? whoChip("director") : ""}${idle ? WAIT_CHIP : ""}</div>
     <div class="why">${idle ? waitWhy([pr.number, ...(pr.issues || [])]) : esc(why)}</div>${liveRuns(prKeys(pr), pr)}
-    ${st === "ready" && !lot || liveVerdict(pr) || choice["pr" + pr.number] ? verdictBox(pr, rel) : ""}
+    ${st === "ready" && !lot || liveVerdict(pr) || choice["pr" + pr.number] ? verdictBox(pr, rel) : ""}${proofStatus(pr)}
     ${st !== "merged" ? `<details data-open="${k}" ${opened[k] ? "open" : ""}><summary>détails${st !== "ready" ? " · verdict" : ""}</summary>
       ${pr.tldr ? `<div class="small" style="margin-top:.3rem"><b>TL;DR</b> ${esc(pr.tldr)}</div>` : `<div class="small muted">Pas de TL;DR.</div>`}
       ${pr.size ? `<div class="small muted" style="margin-top:.2rem">${esc(pr.size)}</div>` : ""}
@@ -3618,7 +3638,7 @@ function renderDetail(t) {
       ${pr.size ? `<div class="small muted">${esc(pr.size)}</div>` : ""}
       ${pr.review ? `<p class="small"><a href="${esc(pr.review.url)}" target="_blank">Revue Guildery</a> du ${dayhm(pr.review.at)} · ${esc(pr.review.verdict)}</p>` : ""}
       ${itemSessions(prKeys(pr), pr)}${ticketDemos(pr.number)}
-      ${st !== "merged" ? verdictBox(pr, rel) : `<div class="small muted">Intégrée ${dayhm(pr.merged)}.</div>`}</div>`;
+      ${st !== "merged" ? verdictBox(pr, rel) : `<div class="small muted">Intégrée ${dayhm(pr.merged)}.</div>`}${proofStatus(pr)}</div>`;
   }
   if (kind === "issue") {
     const [i, rel] = findIssue(+ref);

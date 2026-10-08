@@ -144,6 +144,7 @@ EFFORTS = ("low", "medium", "high", "xhigh", "max")
 SESSIONS = RUNTIME / "sessions"
 TELL = RUNTIME / "tell"   # the Director's messages to a running session (bin/guildery tell)
 IMPROVE_QUEUE = RUNTIME / "improve-queue"   # <id>: an improve-<id> Go refused for a full pool (bin/guildery spawn, bin/tick)
+SPAWN_QUEUE = RUNTIME / "spawn-queue"   # <stamp>-<role>.json: a start bin/guildery spawn holds until the tick starts it
 PAUSE = HOME / "operating/PAUSE"   # the kill-switch: no session starts (bin/guildery, bin/tick), no model called here
 HARDSTOP = RUNTIME / "quota.hardstop"   # the weekly quota's hard stop (bin/tick): the same, until « Reprendre »
 DISCORD_OFF = Path(C["DISCORD_OFF_FILE"])   # nothing posted to Discord while it exists (bin/notify, bin/tick)
@@ -691,7 +692,7 @@ def messages() -> list[dict]:
                     "at": iso(at.timestamp()) if at else iso(st.st_mtime),
                     "via": meta.get("via", "discord" if who == "director" else ""),
                     "message_id": meta.get("message_id", ""), "reply_to": meta.get("reply_to", ""),
-                    "ask": meta.get("ask", ""), "pr": meta.get("pr", ""), "verdict": meta.get("verdict", ""),
+                    "ask": meta.get("ask", ""), "pr": meta.get("pr", ""), "verdict": meta.get("verdict", ""), "proof": meta.get("proof", ""),
                     "grill": meta.get("grill", ""), "topic": meta.get("topic", ""), "question": meta.get("question", ""),
                     "review": meta.get("review", ""), "finding": meta.get("finding", ""),
                     "scope": meta.get("scope", ""), "covers": meta.get("covers", ""),
@@ -4731,6 +4732,7 @@ def watched_signature(include_events: bool) -> str:
             LOG / "daily", LOG / "weekly", HOME / "memory/journal", BRIEFS, HOME / "bridge/review", CONVERSATIONS, SUMMARIES,
             RS.GRILLS, RS.REVIEWS, RS.STRAIGHTEN, RS.ARCHIVES]
     dirs += list((RUNTIME / "stacks").glob("*")) + list(INBOX.glob("to-*")) + [TELL] + list(TELL.glob("*"))
+    dirs.append(SPAWN_QUEUE)   # a start held or taken: a PR card's « en file depuis » (state.spawn_queue)
     dirs += list((RUNTIME / "mailboxes").glob("*"))   # the boxes nobody reads (a department's page, orphan mail)
     if include_events:
         dirs.append(LOG / "events")
@@ -5508,6 +5510,33 @@ def connection_act(path: str, d: dict) -> dict:
     return conn_login(m[1]) if m[2] == "login" else conn_code(m[1], (d if isinstance(d, dict) else {}).get("code"))
 
 
+def pr_verdicts(msgs: list[dict]) -> tuple[dict, dict]:
+    """His last verdict per PR (/api/pr), and apart his last proof request per PR
+    (« Preuve… »: `verdict: proof`), which never takes a verdict's place: an
+    approve stands while he asks to see the PR."""
+    verdicts, asks = {}, {}
+    for m in msgs:   # oldest first: the last one counts
+        if m["pr"] and m["verdict"] == "proof":
+            asks[m["pr"]] = {"line": m["proof"], "at": m["at"], "handled": m["handled"], "thread": m["thread"]}
+        elif m["pr"] and m["verdict"]:
+            verdicts[m["pr"]] = {"verdict": m["verdict"], "at": m["at"], "handled": m["handled"]}
+    return verdicts, asks
+
+
+def spawn_queue() -> list[dict]:
+    """The starts bin/guildery spawn holds in runtime/spawn-queue/ (SPAWN_GAP_S,
+    the machine's saturation), oldest first: {role, queued_at, reason}."""
+    out = []
+    for p in sorted(SPAWN_QUEUE.glob("*.json")) if SPAWN_QUEUE.is_dir() else []:
+        try:
+            e = json.loads(p.read_text())
+        except (OSError, ValueError):
+            continue
+        if isinstance(e, dict) and e.get("role"):
+            out.append({"role": str(e["role"]), "queued_at": str(e.get("queued_at") or ""), "reason": str(e.get("reason") or "")})
+    return out
+
+
 def build_state() -> dict:
     msgs = messages()
     sess = sessions()
@@ -5521,10 +5550,7 @@ def build_state() -> dict:
         a["reply"] = answered.get(a["key"])
         a["brief"] = read_brief(a["key"])   # the Director's reader (bin/brief)
         a["redo"] = (BRIEFS / f"{a['key']}.redo").exists()
-    verdicts = {}
-    for m in msgs:
-        if m["pr"] and m["verdict"]:
-            verdicts[m["pr"]] = {"verdict": m["verdict"], "at": m["at"], "handled": m["handled"]}
+    verdicts, proof_asks = pr_verdicts(msgs)
     pending_mail = len(list(MAIL.glob("*.md"))) if MAIL.is_dir() else 0
     ev, stks, q = events(), stacks(), quota()
     board = improvements(msgs, sess)
@@ -5587,6 +5613,9 @@ def build_state() -> dict:
         "models": MODELS, "efforts": EFFORTS,
         "roster": roster(), "workflows": WF, "proofs": PROOFS, "signals": signals(CACHE["gh"], sess, ev, asks, stks, q, board),
         "running_roles": [s["role"] for s in running], "asks": asks, "verdicts": verdicts, "improvements": board,
+        # His proof requests per PR, apart from his verdicts, and the starts held in runtime/spawn-queue/:
+        # a PR card's « Preuve demandée … en file depuis N min » (proposal 2026-10-08-d20).
+        "proof_asks": proof_asks, "spawn_queue": spawn_queue(),
         "improvement_themes": read_themes()[0],   # the board's archive drawers, in order
         "modules": read_modules(),   # the Director's modules: a card's scope « Module <label> »
         "dept_work": dept_work(msgs, index),   # Pupitres › Travaux
@@ -5905,6 +5934,10 @@ def act(path: str, d: dict) -> dict:
         return {"key": key}
 
     if path == "/api/pr":
+        # His verdict on a PR card, or « Preuve… » (proposal 2026-10-08-d20): a proof
+        # he asks for, its `preuve:` line read against the catalogue like an issue's,
+        # kept apart from his verdicts (pr_verdicts). A question and a proof go to
+        # the card's conversation (pr-<n>), so the answer lands in its drawer.
         pr = int(d.get("pr"))
         verdict, note = one_line(d.get("verdict"), 20), clean(d.get("note"), 3000)
         lines = {
@@ -5913,6 +5946,10 @@ def act(path: str, d: dict) -> dict:
             "changes": f"**PR #{pr} : changements demandés** avant intégration. Relance son builder avec la note ci-dessous.",
             "question": f"**Question sur la PR #{pr}.** Réponds-moi depuis le code et la PR, sans rien lancer.",
             "hold": f"**PR #{pr} : en attente.** Ne l'intègre pas et ne relance rien dessus tant que je ne reviens pas dessus.",
+            "proof": f"**Preuve demandée sur la PR #{pr}.** Produis-la par la recette `pr {pr}` (governor.md § Sending demos) "
+                     f"avec les types et les contextes de cette ligne, pas ceux de l'issue, mise en file comme toute démo ; "
+                     f"réponds-moi ici avec ce que tu as lancé et l'état de la file. Intégrée ou fermée entre-temps : "
+                     f"dis-le ici, sans rien lancer.",
         }
         if any(r.get("kind") == "deps" and any(p["number"] == pr for p in r["prs"]) for r in CACHE["gh"] or []):
             # a deps lot's PR goes to main: his merge, from its Livraison (L5 § « Mises à jour de dépendances » 5)
@@ -5922,8 +5959,21 @@ def act(path: str, d: dict) -> dict:
             raise ValueError("verdict inconnu")
         if verdict in ("changes", "question") and not note:
             raise ValueError("une note est requise")
-        body = lines[verdict] + (f"\n\nNote : {note}" if note else "")
-        return {"id": write_inbox({"pr": pr, "verdict": verdict, "release": one_line(d.get("release"), 40)}, body)}
+        meta = {"pr": pr, "verdict": verdict, "release": one_line(d.get("release"), 40)}
+        body = lines[verdict]
+        if verdict == "proof":
+            p = proof_of(one_line(d.get("proof"), 300))
+            kinds = {t["id"]: t["for"] for t in PROOFS["types"]}
+            if not p or p.get("bad") or not all("inklyne" in kinds[t] for t in p["types"]):
+                raise ValueError("preuve hors du catalogue")
+            meta["proof"] = p["line"]
+            body += f"\n\n`{p['line']}`"
+        if verdict in ("question", "proof"):
+            th = str(d.get("thread") or "")
+            if not re.fullmatch(rf"pr-{pr}(-\d{{8}}-\d{{6}})?", th):
+                th = f"pr-{pr}"
+            meta |= {"thread": th, "channel": "console"}
+        return {"id": write_inbox(meta, body + (f"\n\nNote : {note}" if note else ""))}
 
     if path == "/api/proposal":
         # His answer to an item of the Auto-amélioration board. Go, later and

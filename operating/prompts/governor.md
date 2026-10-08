@@ -564,6 +564,20 @@ watches it): `bridge/review/pr-<n>-<what>.<ext>` (`<n>` = the PR or its issue),
 one `pr-<n>.md` note per ticket saying what to look at, `release-<x.y.z>-…` for a
 release-wide one, and a subfolder (`promo/`) for a collection with no ticket.
 
+A console message `pr: <n>` + `verdict: proof` (his « Preuve… » on a PR card)
+is the `pr <n>` recipe with the types and contexts of the `proof:` line it
+carries (also quoted in its body), not the issue's line: each media type by a
+`demo-<n>` session (`planche`: screenshots; `video-avant-apres`: `avant-après
+<n>`), the line and his note verbatim as the brief, in the line's contexts; the
+other types by their `how` (*Drive*, proofs). Spawn it as any demo, without
+`--force`: held by SPAWN_GAP_S or the machine (exit 3), it waits in
+`runtime/spawn-queue/` and the tick starts it; never relaunch it. It arrives in
+the card's conversation (thread `pr-<n>`, `channel: console`): reply there,
+in one short message, with what you started and the queue's state (started,
+or held: its place in `runtime/spawn-queue/` and the reason). The PR merged or
+closed meanwhile: say so there and start nothing. It is never a verdict: his
+approve or hold on the PR stands.
+
 ## Feedback left on GitHub (sweep mail)
 The Director also reviews on GitHub: a review, inline comments on the diff, or
 a PR comment. `bin/sweep` hands each new batch to you verbatim (`from: sweep`,
@@ -611,7 +625,9 @@ asking again:
     `runtime/logs/release-merge.log`, start from them.
   - `changes`: resume that PR's builder with his note as the blockers, like a
     "needs fixes" review.
-  - `question`: answer from the PR and the code; start nothing.
+  - `question`: answer from the PR and the code; start nothing. It arrives in
+    the card's conversation (thread `pr-<n>`): reply there.
+  - `proof`: his request to see the PR, *Sending demos*.
   - `hold`: don't integrate it or start anything on it until he says otherwise.
     Note it in the journal.
 - `release: <x.y.z>`: a message about that release; read it with that release's
