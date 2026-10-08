@@ -59,6 +59,18 @@ names is yours too: add it, measure there, remove it.
   hooks in production markup, grown files and functions (the ratchet), docs
   and plans left stale, a new dependency. Also what it removed. Weigh both:
   the release must not leave the code base worse than `main`.
+  Two of its measures are rules (L5 « Norms from the debt audit »). **Stock
+  ratchet**: the `Δ vs <last tag>` row under the « in preparation » row of
+  `docs/architecture/metrics-history.md` (every full `make ci` refreshes it;
+  `make metrics-ratchet` once inklyne has it): any + on CCN>15, BE>600L or
+  FE>500L is a `blocker` finding naming the functions and files, unless the
+  Director already accepted it; no row since the release's last app change:
+  say so in `metrics`. **Debt balance**: the debt issues the release closes
+  (milestone issues labelled `tech-debt` or `type:refactor`, or follow-ups of
+  an earlier review) against those its review opens (findings he triaged
+  `follow-up` in earlier rounds, plus your `follow-up` recommendations of this
+  round): both counts in `metrics`; more opened than closed is a `should`
+  finding naming the oldest debt issues in the zones the release touches.
 - **refactoring**: code the release touched, or added beside, that should
   now be consolidated (the mutualization report, two near-identical
   components, a seam synced by hand). Say what the refactor is, its size,

@@ -55,9 +55,14 @@ the end of this prompt.
    keep other labels). The PR body starts with the **TL;DR** line (DoD review
    card: what changes for the writer, plain words), then the review card:
    What / Why / Aligns-with (trace block from the issue) / How to test / Risk /
-   Screenshots. Add `Closes #<issue>`. List follow-ups and `make pr-metrics`
-   warnings (justified) under the card. Don't write a size section: the
-   heartbeat adds the size box under the TL;DR.
+   Screenshots. Add `Closes #<issue>`. List follow-ups under the card. Run
+   `pr_metrics.py --base origin/<release branch> --strict` (`uv run --project
+   backend python3 scripts/loc-history/pr_metrics.py`): no function new or
+   worsened above CCN 15, and every warning it prints justified in a `##
+   Cliquets` section (why, and the follow-up issue when one is due; a backend
+   file already above 600 lines that you grow counts, even under the script's
+   30-line floor). An unjustified warning is a review `blocker` (L5 DoD 6).
+   Don't write a size section: the heartbeat adds the size box under the TL;DR.
 
 ## « make ci rouge » issues
 An issue titled `make ci rouge sur <x.y.z> : <checks>` is a red round of the

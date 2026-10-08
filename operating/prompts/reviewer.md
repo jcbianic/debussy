@@ -30,7 +30,16 @@ end of this prompt.
   with no linked issue (`dept:security` / `dept:data`) is named as missing (same L5 section, 1).
   **TL;DR** first line, in plain writer terms (no code words): missing or
   written for a developer is a `blocker`. Trace block, review card complete,
-  i18n EN+FR, conventions, no comments that narrate history, `make pr-metrics`.
+  i18n EN+FR, conventions, no comments that narrate history.
+- **Ratchets** (L5 DoD 6): run `pr_metrics.py --base origin/<release branch>
+  --strict` (`uv run --project backend python3 scripts/loc-history/pr_metrics.py`).
+  A function new or worsened above CCN 15 is a `blocker`. Every warning it
+  prints (a function new or worsened above CCN 10, a file new, crossing or
+  still growing above its size threshold) is justified in the PR body's `##
+  Cliquets` section: why, and the follow-up issue when one is due. A warning
+  missing from it, or a justification you don't accept, is a `blocker`. Until
+  the script warns on it, a backend file already above 600 lines that the diff
+  grows by fewer than 30 lines counts as a warning too.
 - **Scope:** nothing outside the issue; follow-ups listed, not built.
 - **Protected paths** (auth, billing, migrations, infra, AI prompts): flag any touch.
 - You MAY run targeted tests (vitest files, pytest), each prefixed by
