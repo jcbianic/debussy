@@ -2194,9 +2194,21 @@ def demos() -> list[dict]:
         if rel not in side and (stem, "avant", kind) in halves and (stem, "apres", kind) not in halves:
             side[rel] = (stem, "apres")
 
+    real = root.resolve()
+
     def expect(*stems) -> str | None:
         s = next((s for s in stems if s in txt), None)
-        t = "\n".join(" ".join(ln.split()) for ln in read(root / f"{s}.txt").splitlines() if ln.strip()) if s else ""
+        if not s:
+            return None
+        try:   # only a file under bridge/review/ once resolved (symlinks, `..`), its first 4096 characters
+            q = (root / f"{s}.txt").resolve()
+            if not (q.is_file() and q.is_relative_to(real)):
+                return None
+            with q.open(errors="replace") as f:
+                raw = f.read(4096)
+        except (OSError, ValueError):   # unreadable, a symlink loop
+            return None
+        t = "\n".join(" ".join(ln.split()) for ln in raw.splitlines() if ln.strip())
         return (t if len(t) <= 300 else t[:299].rstrip() + "…") or None
 
     out = []

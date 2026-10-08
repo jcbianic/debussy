@@ -69,6 +69,13 @@ class DemoPairs(unittest.TestCase):
         ds = self.demos({"pr-5-avant.md": "note", "pr-5-avant.txt": "t"})
         self.assertEqual((ds["pr-5-avant.md"]["side"], ds["pr-5-avant.md"]["expect"]), (None, None))
 
+    def test_a_txt_linked_outside_bridge_review_is_never_read(self):
+        (self.home / "secret.env").write_text("GH_TOKEN=ghp_SECRETVALUE123\n")
+        (self.review / "pr-1234-x.txt").symlink_to("../../secret.env")
+        (self.review / "pr-1234-y.txt").symlink_to(self.home / "secret.env")
+        ds = self.demos({"pr-1234-x.png": "", "pr-1234-y.png": ""})
+        self.assertEqual((ds["pr-1234-x.png"]["expect"], ds["pr-1234-y.png"]["expect"]), (None, None))
+
 
 if __name__ == "__main__":
     unittest.main()
