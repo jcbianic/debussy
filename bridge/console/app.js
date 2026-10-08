@@ -3427,6 +3427,17 @@ function ticketDemos(n) {
   const ds = demosOf(n);
   return ds.length ? `<div style="margin:.6rem 0"><b class="small">Démos</b> <a class="small" href="#demos/pr-${n}">ouvrir dans Démos →</a>${demoBlock(ds)}</div>` : "";
 }
+// « Pourquoi ? » (proposal 2026-10-08-d6): why the work is made, from the issues behind a drawer (their `reason`, read by
+// attach_proofs from their why:/trace: line, Grill (Director) lines, ## Problem), folded under opened["why"+n]; each issue
+// as « #N titre » then its lines, escaped; none written says so rather than inventing one.
+function whyBlock(n, issues, none) {
+  const k = "why" + n, open = !!opened[k], any = issues.some(i => (i.reason || []).length);
+  const body = any ? issues.map(i => `<div style="margin:.2rem 0"><b>#${i.number}</b> ${esc(i.title)}
+      ${(i.reason || []).length ? `<ul style="margin:.2rem 0;padding-left:1.2rem">${i.reason.map(l => `<li>${linkify(l, S.repo)}</li>`).join("")}</ul>` : `<div class="muted">Pas de raison écrite.</div>`}</div>`).join("")
+    : `<span class="muted">${esc(none)}</span>`;
+  return `<div style="margin:.3rem 0"><button type="button" class="small ${open ? "sel" : ""}" aria-expanded="${open}" onclick="opened['${k}']=!opened['${k}'];render()">Pourquoi ?</button>
+    ${open ? `<div class="small panel" style="padding:8px 12px;margin-top:.3rem">${body}</div>` : ""}</div>`;
+}
 function renderDetail(t) {
   const [kind, ref] = [t.id.split("-")[0], t.id.slice(t.id.indexOf("-") + 1)];
   if (kind === "pr") {
@@ -3440,6 +3451,7 @@ function renderDetail(t) {
         ${(pr.issues || []).map(n => `<a class="chip" href="https://github.com/${S.repo}/issues/${n}" target="_blank">#${n}</a>`).join("")}${proofChip(pr.proof)}</div>
       <div class="small muted">${esc(why)} · branche <button type="button" class="copy" data-copy="${esc(pr.head)}" title="copier le nom de la branche"><code>${esc(pr.head)}</code></button></div>
       ${pr.tldr ? `<p class="small"><b>TL;DR</b> ${esc(pr.tldr)}</p>` : `<p class="small muted">Pas de TL;DR dans la PR.</p>`}
+      ${whyBlock(pr.number, (pr.issues || []).map(n => rel.issues.find(i => i.number === n)).filter(Boolean), "Pas de raison écrite dans ses issues")}
       ${pr.size ? `<div class="small muted">${esc(pr.size)}</div>` : ""}
       ${pr.review ? `<p class="small"><a href="${esc(pr.review.url)}" target="_blank">Revue Guildery</a> du ${dayhm(pr.review.at)} · ${esc(pr.review.verdict)}</p>` : ""}
       ${itemSessions(prKeys(pr), pr)}${ticketDemos(pr.number)}
@@ -3458,7 +3470,7 @@ function renderDetail(t) {
       && blockGroups(rel.issues.filter(x => x.state === "OPEN" && !covered.has(x.number) && issueStage(x, rel) === "blocked")).find(g => g.items.includes(i));
     return `<div class="detail issued"><div class="t"><a href="${esc(i.url)}" target="_blank">#${i.number}</a> ${esc(i.title)}</div>
       <div class="meta"><span class="chip">${esc(rel.version)}</span><span class="chip">${esc(i.state === "OPEN" ? "ouverte" : "fermée")}</span>${(i.labels || []).map(l => `<span class="chip">${esc(l.name)}</span>`).join("")}${proofChip(i.proof)}${i.who ? whoChip(i.who) : ""}${gestChips(i)}</div>
-      <div class="small muted">Aucune PR ne la traite encore.</div>${issueWhy(g ? {...i, ...blockedWhy(i), reply: ""} : i)}${g ? blockHead(rel, g) : ""}${itemSessions([i.number])}${ticketDemos(i.number)}
+      <div class="small muted">Aucune PR ne la traite encore.</div>${whyBlock(i.number, [i], "Pas de raison écrite dans l'issue")}${issueWhy(g ? {...i, ...blockedWhy(i), reply: ""} : i)}${g ? blockHead(rel, g) : ""}${itemSessions([i.number])}${ticketDemos(i.number)}
       <div class="opts">${opts}</div>
       ${sel ? `<div class="form">${sel === "go" ? proofRow(i.number) : ""}<textarea data-draft="${key}" placeholder="${esc(GESTURES[sel].ph)}"></textarea>
         <div><button class="primary small" ${busy[key] ? "disabled" : ""} onclick="sendGesture(${i.number})">${sel === "grill" ? "Mettre au grill" : "Envoyer"}</button>

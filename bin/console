@@ -2231,14 +2231,54 @@ def demo_due(p: dict) -> bool:
     return proof_media({"types": proof_suggest(p.get("title"), files)})
 
 
+WHY_LINE = re.compile(r"\bwhy\b[*_]*\s*:", re.I)
+GRILL_LINE = re.compile(r"[\s>*_-]*Grill\b.*\(Director\)[*_]*\s*:", re.I)
+PROBLEM_HEAD = re.compile(r"\s*#+\s*Problem\b", re.I)
+
+
+def issue_reason(body: str | None, comments: list | None = None) -> list[str]:
+    """Why an issue is made, from its body (proposal 2026-10-08-d6): its `why:`
+    line (or the `trace:` line carrying it), its « Grill … (Director) : » lines,
+    the first paragraph under « ## Problem »; without any, the last `why:` line
+    of its comments. 4 lines at most, 600 characters in all; [] when none."""
+    clean = lambda s: re.sub(r"[*_]+(?=\s*:)", "", re.sub(r"\s+", " ", s), count=1).strip(" \t-*>_")
+    lines = (body or "").splitlines()
+    why = next((ln for ln in lines if re.match(r"[\s>*_-]*(why|trace)\b", ln, re.I) and WHY_LINE.search(ln)), None)
+    out = [why] if why else []
+    out += [ln for ln in lines if GRILL_LINE.match(ln)]
+    at = next((k for k, ln in enumerate(lines) if PROBLEM_HEAD.match(ln)), None)
+    if at is not None:
+        para = []
+        for ln in lines[at + 1:]:
+            if ln.strip().startswith("#") or not ln.strip() and para:
+                break
+            para.append(ln)
+        out.append(" ".join(para))
+    if not out:
+        found = [ln for c in comments or [] for ln in (c.get("body") or "").splitlines()
+                 if re.match(r"[\s>*_-]*(why|trace)\b", ln, re.I) and WHY_LINE.search(ln)]
+        out = found[-1:]
+    reason, room = [], 600
+    for ln in filter(None, map(clean, out)):
+        if len(reason) == 4 or room <= 0:
+            break
+        reason.append(ln if len(ln) <= room else ln[:room - 1] + "…")
+        room -= len(reason[-1])
+    return reason
+
+
 def attach_proofs(rel: dict) -> None:
-    """Each issue's `proof` from its body's `preuve:` line (the body dropped:
-    the page doesn't need it), `proof_suggest` when it has none (its title only),
-    and each PR's `proof` inherited from its issues, which then decides an open
-    PR's demo_due."""
+    """Each issue's `proof` from its body's `preuve:` line and its `reason`
+    (issue_reason; the body and comments dropped: the page doesn't need them),
+    `proof_suggest` when it has no line (its title only), and each PR's `proof`
+    inherited from its issues, which then decides an open PR's demo_due."""
     by = {}
     for i in rel["issues"]:
-        p = by[i["number"]] = proof_of(i.pop("body", None))
+        body, comments = i.pop("body", None), i.pop("comments", None)
+        reason = issue_reason(body, comments)
+        if reason:
+            i["reason"] = reason
+        p = by[i["number"]] = proof_of(body)
         if p:
             i["proof"] = p
         else:
@@ -2460,7 +2500,7 @@ def fetch_releases(open_prs: list[dict]) -> tuple[list[dict], dict]:
         issues = []
         if ms:
             issues = gh("issue", "list", "-R", REPO, "--milestone", ms["title"], "--state", "all", "--limit", "100",
-                        "--json", "number,title,state,labels,url,body")
+                        "--json", "number,title,state,labels,url,body,comments")
         vs_main = vs_main_of(br, merged_main)
         prs = stacked_prs(br, open_prs)
         prs += [merged_pr_row(p) for p in done_prs if moves.get(str(p["number"]), p["baseRefName"]) == br]
@@ -2667,15 +2707,16 @@ def run_lot(run: dict, pr_day: dict, days: list[str]) -> str | None:
 
 def lot_issues(nums: set[int]) -> list[dict]:
     """The issues of a lot as `gh issue list` gives a release's (number, title,
-    state, labels, url, body): one GraphQL call, aliases. A PR number is skipped."""
+    state, labels, url, body, comments): one GraphQL call, aliases. A PR number is skipped."""
     if not nums:
         return []
     owner, name = REPO.split("/", 1)
-    fields = " ".join(f"n{n}: issueOrPullRequest(number: {n}) {{ ... on Issue {{ number title state url body labels(first: 20) {{ nodes {{ name }} }} }} }}"
+    fields = " ".join(f"n{n}: issueOrPullRequest(number: {n}) {{ ... on Issue {{ number title state url body labels(first: 20) {{ nodes {{ name }} }}"
+                      f" comments(last: 30) {{ nodes {{ body }} }} }} }}"
                       for n in sorted(nums)[:100])
     data = gh("api", "graphql", "-f", f'query=query {{ repository(owner: "{owner}", name: "{name}") {{ {fields} }} }}')
     out = [{"number": v["number"], "title": v["title"], "state": v["state"], "labels": v["labels"]["nodes"], "url": v["url"],
-            "body": v.get("body") or ""}
+            "body": v.get("body") or "", "comments": (v.get("comments") or {}).get("nodes") or []}
            for v in ((data.get("data") or {}).get("repository") or {}).values() if v and v.get("number")]
     return sorted(out, key=lambda i: i["number"])
 

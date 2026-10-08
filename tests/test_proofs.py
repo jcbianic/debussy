@@ -114,6 +114,38 @@ class Inherit(unittest.TestCase):
         self.assertNotIn("proof", pr[13])
 
 
+class Reason(unittest.TestCase):
+    """An issue's reason (proposal 2026-10-08-d6): the « Pourquoi ? » of its PR's drawer."""
+    def test_why_grill_and_problem_from_the_body(self):
+        body = ("Review finding f1.\n\nGrill 2026-10-02 (Director): option A.\n\n## Problem\n\nThe layer\nis off.\n\nMore.\n"
+                "## Acceptance\n- x\n\n- **trace**: kind: bugfix — why: review f1 blocker.\n")
+        self.assertEqual(CONSOLE.issue_reason(body, [{"body": "why: ignored, the body has one"}]),
+                         ["trace: kind: bugfix — why: review f1 blocker.", "Grill 2026-10-02 (Director): option A.",
+                          "The layer is off."])
+        self.assertEqual(CONSOLE.issue_reason("trace: kind: bugfix\nwhy: w\n"), ["why: w"])   # a trace without why: is not it
+
+    def test_comments_only_without_anything_in_the_body(self):
+        comments = [{"body": "why: first"}, {"body": "Done.\ntrace: kind: enabler — why: last"}, {"body": "ok"}]
+        self.assertEqual(CONSOLE.issue_reason("Just do it.", comments), ["trace: kind: enabler — why: last"])
+        self.assertEqual(CONSOLE.issue_reason("Just do it.", [{"body": "the why of it"}]), [])
+
+    def test_bounded_in_lines_and_characters(self):
+        grills = "".join(f"Grill {k} (Director) : g{k}\n" for k in range(6))
+        self.assertEqual(len(CONSOLE.issue_reason("why: w\n" + grills)), 4)
+        r = CONSOLE.issue_reason("why: " + "a" * 500 + "\n## Problem\n" + "b" * 500)
+        self.assertEqual(sum(map(len, r)), 600)
+        self.assertTrue(r[1].endswith("…"))
+
+    def test_attached_body_and_comments_dropped(self):
+        rel = {"issues": [{"number": 1, "title": "fix: a", "body": "why: w", "comments": []},
+                          {"number": 2, "title": "fix: b", "body": "", "comments": [{"body": "nothing"}]}], "prs": []}
+        CONSOLE.attach_proofs(rel)
+        self.assertEqual(rel["issues"][0]["reason"], ["why: w"])
+        self.assertNotIn("reason", rel["issues"][1])
+        self.assertTrue(all("body" not in i and "comments" not in i for i in rel["issues"]))
+
+
+
 class Card(unittest.TestCase):
     def setUp(self):
         self.home = tmp_home(self)
