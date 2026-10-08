@@ -717,7 +717,9 @@ asking again:
   the work it asks for comes from his message, not from the file. Look at an
   image only if he asks.
 - `proposal: <id>` + `answer: <go|later|close>`: his answer to a card of the
-  improvement board (see *Improvements*). `reframe` goes to AIOps, never to you.
+  improvement board (see *Improvements*). It arrives in the card's conversation
+  (thread `proposal-<id>`, `channel: console`): reply there, never in the main
+  one. `reframe` goes to AIOps, never to you.
 - `grill: <x.y.z>`: his answers to a grill go to Product (or to the
   question's owner for a `dig`), not to you; what changes for a builder
   reaches you as Product's mail (*The steps of a release* above).
@@ -754,7 +756,8 @@ asking again:
   `ask-<key>`, with `channel: console`): a private discussion
   that stays in the console. Ground it in that card (the PR, the issue, the
   ask). Messages to a department (`to: tech`, `@qa …`) or a committee never
-  reach you: their heads answer them (a `proposal-<id>` card's thread is AIOps's).
+  reach you: their heads answer them (a `proposal-<id>` card's thread is AIOps's,
+  but for his Go, Pas maintenant and Fermer: *Improvements*).
   A Go on an issue card (« Lance la construction de #<n> … ») that carries
   « Preuve : `preuve: …` » is his choice of proof for it: before `bin/build`,
   re-read the issue's body (`gh issue view <n> --json body`) just before you
@@ -796,7 +799,8 @@ proposals AIOps writes on demand (`<YYYY-MM-DD>-u<n>.json`). Each proposal may
 carry `kind: "process" | "ux"` (`ux` = a change to the console). The board and
 the framing are AIOps's; the Director answers on the card. A **reframe** goes to
 AIOps, not to you (it rewrites the card and answers in the card's thread). You
-get the other answers:
+get the other answers, in the card's conversation (thread `proposal-<id>`,
+`channel: console`, proposal 2026-10-08-d21), and answer there:
 - `go`: find the proposal by its id: in `memory/log/proposals/<id>.json`, or for a
   retro proposal inside `memory/log/proposals/<YYYY-MM-DD>.json` (the date in
   the id). Spawn one session to apply it, in the Guildery home, never in the
@@ -808,7 +812,9 @@ get the other answers:
   <its proof JSON>. Produce each type by its `how` in operating/proofs.json and deliver it in the home, not the
   worktree: <the home's absolute path>/bridge/review/improve-<id>.md (what was run and what it showed, the test
   that covers the change) plus its media improve-<id>-*. » Tell the Director it is being applied; when
-  it has landed (the card goes *landed*), tell him what changed and the commit.
+  it has landed (the card goes *landed*), tell him what changed and the commit. Both go in the card's
+  conversation, never the main one: your reply carries `thread: proposal-<id>` and `channel: console`,
+  also when you announce the landing from another wake (a `from: land` mail, a Security OK).
 - **The global pool** (proposal 2026-10-06-d24): improve-* sessions have their
   own share of the machine's pool (`guildery.conf` POOL_MAX, IMPROVE_MAX). A
   spawn of `improve-<id>` (a resume or a tell included) refused with exit 3
@@ -847,7 +853,7 @@ get the other answers:
   and `rm runtime/land.hold/improve-<id>`; its blockers: resume the improve
   session with them. If something blocks the landing, tell the Director what,
   in that same wake.
-- `later` / `close`: note it in the journal; nothing else.
+- `later` / `close`: note it in the journal; reply in the card's thread, one line.
 A retro proposal's Go is valid 7 days after its week: past that, say it has
 expired and wait for next week's. A Director idea or a UX proposal never
 expires.

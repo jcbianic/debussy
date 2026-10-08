@@ -6411,10 +6411,10 @@ def act(path: str, d: dict) -> dict:
         return {"id": write_inbox(meta, body + (f"\n\nNote : {note}" if note else ""))}
 
     if path == "/api/proposal":
-        # His answer to an item of the Auto-amélioration board. Go, later and
-        # close go to the governor (he spawns the improve-<id> session); a
-        # reframe goes to AIOps, in the item's own conversation, where it
-        # rewrites the framing and replies.
+        # His answer to an item of the Auto-amélioration board, always in the
+        # item's own conversation (proposal 2026-10-08-d21). Go, later and close
+        # go to the governor (he spawns the improve-<id> session and answers
+        # there); a reframe goes to AIOps, which rewrites the framing and replies.
         pid, answer, note = one_line(d.get("id"), 40), one_line(d.get("answer"), 20), clean(d.get("note"), 3000)
         p = next((x for x in improvements(messages(), sessions()) if x["id"] == pid), None)
         if not p:
@@ -6437,12 +6437,12 @@ def act(path: str, d: dict) -> dict:
                   "instance": f"PR #{p.get('pr', '?')} d'une instance, revue du {p['week']}"}.get(p["source"], f"ton idée du {p['week']}")
         body = (f"Amélioration {pid} ({origin}) : « {one_line(p['title'], 200)} »\n\n"
                 + lines[answer] + (f"\n\nNote : {note}" if note else ""))
-        meta = {"proposal": pid, "answer": answer}
+        th = str(d.get("thread") or "")
+        if not re.fullmatch(rf"proposal-{re.escape(pid)}(-\d{{8}}-\d{{6}})?", th):
+            th = f"proposal-{pid}"
+        meta = {"proposal": pid, "answer": answer, "thread": th, "channel": "console"}
         if answer == "reframe":
-            th = str(d.get("thread") or "")
-            if not re.fullmatch(rf"proposal-{re.escape(pid)}(-\d{{8}}-\d{{6}})?", th):
-                th = f"proposal-{pid}"
-            meta |= {"to": "ops", "thread": th, "channel": "console"}
+            meta["to"] = "ops"
         return {"id": write_inbox(meta, body)}
 
     if path == "/api/idea":
