@@ -213,6 +213,16 @@ starts; each is a chantier and counts against the drive's cap like a builder:
   wait on it in a drive; journal its id and read
   `runtime/verify/results/<id>.json` at the next drives (`bin/verify
   status` while it runs). Never run `make ci` yourself, nor have anyone run it.
+  **« [@console] demander le make ci final <x.y.z> »** (his button on the
+  release card's make ci chip or under the runs of its *Livraison*, in its
+  `straighten-<x.y.z>` conversation; proposal 2026-10-08-d2): check the
+  conditions above now (review without a standing blocker, mise au carré
+  with nothing left, no PR open onto the release). Met: `bin/verify release
+  <x.y.z> --no-wait`, journal its id, tell him in that thread. Not met: no
+  run; answer in that thread what blocks (PR #N still open, the review
+  finding, the mise au carré's point); the queue request then comes once it
+  clears, as above. Never `make ci` by hand. His button stays greyed until a
+  newer run finishes or the head moves.
   **Its failures are the Release Manager's** while the PR to `main` is open
   (improve-2026-10-04-d22): `bin/release-watch` wakes `release-manager-<x.y.z>`
   (`operating/prompts/release-manager.md`) on an `error`, `red`, `stale` or

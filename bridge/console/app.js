@@ -1267,6 +1267,7 @@ function renderReleases(arg) {
           <span><b class="num">${cols.merged.length}/${rel.prs.length}</b> PRs intégrées${lot ? lotLine(rel) : issueLine(rel)}</span>
           ${relFacts(rel, stackChip)}
         </div>
+        ${relFactsPop(rel)}
         ${relPulse(rel, todo)}
         ${relTabs(rel, on)}
       </div>
@@ -1286,32 +1287,64 @@ function prodBlock() {
 }
 // The card's state line (proposal 2026-10-06-d18), right of its progress, in this order: its stack; its last
 // `make ci` (rel.ci_runs) and its release notes (the notes check of rel.ship, none for a lot), a success in
-// green (2026-10-06-u1), only the absence (no make ci) neutral, a click opens Livraison; what its recorded sessions cost (rel.facts, the archive's count);
+// green (2026-10-06-u1), only the absence (no make ci) neutral; what its recorded sessions cost (rel.facts, the archive's count);
 // how long it has been open (rel.opened_at; a lot dated on its coming reset shows no age).
+// A click on the make ci or notes chip of a release (proposal 2026-10-08-d2) opens relFactsPop under the line,
+// another click folds it; a lot's opens its Livraison.
 function relFacts(rel, stackChip) {
-  const v = rel.version, Sh = rel.ship || {}, ck = id => (Sh.checks || []).find(c => c.id === id);
-  const plain = s => String(s || "").replace(/`/g, "");
-  const ship = (cls, txt, title) => `<button type="button" class="chip ${cls}" onclick="pickStep('${esc(v)}','ship')" title="${esc(title)}">${txt}</button>`;
-  const same = (a, b) => !!a && !!b && (a.startsWith(b) || b.startsWith(a));
-  const run = (rel.ci_runs || [])[0], L = (rel.ship_facts || {}).ledger || {}, led = ck("ledger");
-  let ci;
-  if (!run) ci = ship("off", "make ci aucun", [`Aucun make ci de ce${isLot(rel) ? " lot" : "tte release"}`, led && plain(led.label)].filter(Boolean).join("\n"));
-  else {   // the head, or the commit under it when the head only adds the ledger line (the run is on that one)
-    const cur = same(run.sha, rel.head) || (L.only_ledger && same(run.sha, L.parent));
-    const [l, cls] = cur ? LAB_STATUS[run.status] || [run.status, "warn"] : ["périmé", "warn"];
-    ci = ship(cls, `make ci ${esc(l)}`, [`${dayhm(run.finished_at)} · ${String(run.sha || "").slice(0, 8)}${cur ? "" : ` (tête ${String(rel.head || "").slice(0, 8)})`}`,
-      (run.failed || []).length ? `en échec : ${run.failed.join(", ")}` : "", led && plain(led.label)].filter(Boolean).join("\n"));
-  }
-  const N = ck("notes"), left = (Sh.notes_left || []).length;
-  const notes = isLot(rel) || !N ? "" : ship(N.level === "ok" ? "ok" : N.level === "bad" ? "bad" : "warn",
-    N.level === "ok" ? "notes à jour" : N.level === "bad" ? "notes absentes" : left ? `notes : ${left} changement${left > 1 ? "s" : ""} après` : "notes illisibles",
-    plain(N.label));
+  const v = rel.version, C = ciState(rel), N = notesState(rel);
+  const ship = (which, cls, txt, title) => `<button type="button" class="chip ${cls}" title="${esc(title)}" ${isLot(rel)
+    ? `onclick="pickStep('${esc(v)}','ship')"` : `aria-expanded="${relPop[v] === which}" onclick="toggleRelPop('${esc(v)}','${which}')"`}>${txt}</button>`;
+  const ci = C.asked && !C.green ? ship("ci", "run", `make ci demandé ${esc(hm(C.asked))}`, C.detail) : ship("ci", C.cls, C.txt, C.detail);
+  const notes = N ? ship("notes", N.cls, N.txt, N.detail) : "";
   const F = rel.facts || {};
   const cost = `<span class="chip" title="${esc([...Object.entries(F.by_kind || {}).map(([k, x]) => `${k} : ${x.count} · ${usd(x.cost_usd)}`),
     `${F.count || 0} session${F.count > 1 ? "s" : ""} enregistrée${F.count > 1 ? "s" : ""}, depuis le 2 oct. (scopes enregistrés depuis)`].join("\n"))}">${usd(F.cost_usd || 0)}</span>`;
   const o = t(rel.opened_at), days = o ? Math.floor((Date.now() - o) / 86400000) : -1;
   const age = days < 0 ? "" : `<span class="chip" title="ouverte le ${esc(o.toLocaleDateString("fr-FR", {day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris"}))}">ouverte depuis ${days} j</span>`;
   return `<span class="relfacts">${stackChip}${ci}${notes}${cost}${age}</span>`;
+}
+// The last make ci of a release or a lot against its head (or the commit under it when the head only adds the
+// ledger line: the run is on that one): its chip, its detail, green on the head or not, and rel.ci_requested.
+function ciState(rel) {
+  const Sh = rel.ship || {}, led = (Sh.checks || []).find(c => c.id === "ledger"), ledger = led && String(led.label || "").replace(/`/g, "");
+  const same = (a, b) => !!a && !!b && (a.startsWith(b) || b.startsWith(a));
+  const run = (rel.ci_runs || [])[0], L = (rel.ship_facts || {}).ledger || {}, asked = rel.ci_requested || null;
+  if (!run) return {cls: "off", txt: "make ci aucun", green: false, asked,
+    detail: [`Aucun make ci de ce${isLot(rel) ? " lot" : "tte release"}`, ledger].filter(Boolean).join("\n")};
+  const cur = same(run.sha, rel.head) || (L.only_ledger && same(run.sha, L.parent));
+  const [l, cls] = cur ? LAB_STATUS[run.status] || [run.status, "warn"] : ["périmé", "warn"];
+  return {cls, txt: `make ci ${esc(l)}`, green: !!cur && run.status === "green", asked,
+    detail: [`${dayhm(run.finished_at)} · ${String(run.sha || "").slice(0, 8)}${cur ? "" : ` (tête ${String(rel.head || "").slice(0, 8)})`}`,
+      (run.failed || []).length ? `en échec : ${run.failed.join(", ")}` : "", ledger].filter(Boolean).join("\n")};
+}
+// A release's notes check (rel.ship), none for a lot.
+function notesState(rel) {
+  const Sh = rel.ship || {}, N = (Sh.checks || []).find(c => c.id === "notes"), left = (Sh.notes_left || []).length;
+  if (isLot(rel) || !N) return null;
+  return {N, cls: N.level === "ok" ? "ok" : N.level === "bad" ? "bad" : "warn", detail: String(N.label || "").replace(/`/g, ""),
+    txt: N.level === "ok" ? "notes à jour" : N.level === "bad" ? "notes absentes" : left ? `notes : ${left} changement${left > 1 ? "s" : ""} après` : "notes illisibles"};
+}
+// The panel under a release's state line (proposal 2026-10-08-d2), closed by default: the chip's detail, readable
+// on a phone where a title isn't, its gesture, and the way to the Livraison. relPop: version → "ci" | "notes".
+const relPop = {};
+function toggleRelPop(v, which) { relPop[v] = relPop[v] === which ? "" : which; render(); }
+function relFactsPop(rel) {
+  const v = rel.version, on = relPop[v], N = on === "notes" && notesState(rel);
+  if (isLot(rel) || !(on === "ci" || N)) return "";
+  const txt = s => linkify(s, S.repo).replace(/`([^`]+)`/g, "<code>$1</code>");
+  let body;
+  if (on === "ci") body = `<div class="small">${esc(ciState(rel).detail).replace(/\n/g, "<br>")}</div>${ciAsk(rel)}`;
+  else {
+    const Sh = rel.ship || {}, left = Sh.notes_left || [], k = "straight-notes-" + v, asked = (rel.straight || {}).notes_requested;
+    const regen = N.N.level === "bad" || left.length;
+    body = `<div class="small">${txt(N.N.label)}${N.N.detail ? `<div class="muted">${txt(N.N.detail)}</div>` : ""}</div>
+      ${left.map(c => `<div class="small muted">${c.pr ? ghRef(c.pr) : `<code>${esc(c.sha.slice(0, 8))}</code>`} ${esc(c.subject)}</div>`).join("")}
+      ${regen ? `<div class="form"><textarea data-draft="${esc(k)}" placeholder="Consigne (facultatif) : « réécris tout », « garde la puce sur l'export »…"></textarea>
+        <div>${asked ? `<span class="chip warn">demandée ${esc(hm(asked))}</span>` : ""}<button class="small" ${asked || busy[k] ? "disabled" : ""} onclick="askNotes('${esc(v)}')">Régénérer les notes</button>
+        ${left.length ? `<button class="small" ${busy["notes-" + v] ? "disabled" : ""} onclick="notesOk('${esc(v)}')">Les notes couvrent ${left.length > 1 ? "ces changements" : "ce changement"}</button>` : ""}</div></div>` : ""}`;
+  }
+  return `<div class="relfacts-pop">${body}<div><button class="small" onclick="pickStep('${esc(v)}','ship')">Voir la Livraison</button></div></div>`;
 }
 // « Nouvelle release »: he picks the nature, the console proposes the next free
 // version of it (or a milestone already planned), suggests directions on demand
@@ -2155,6 +2188,20 @@ function shipCiRuns(rel) {
         <td class="small">${why}</td><td class="small"><a href="#lab">Répétitions</a></td></tr>`; }).join("")}</table>`;
 }
 
+// « Demander le make ci final » (proposal 2026-10-08-d2), under the runs and in the card's make ci panel: a message
+// to the maestro, who queues it once review, mise au carré and the PRs onto the release allow it, else answers what
+// blocks in the Mise au carré's conversation. None for a lot, nor on a green run of the head; greyed while
+// rel.ci_requested (bin/console ci_requested: his request until a newer run or head, or the queue's run of it).
+function ciAsk(rel) {
+  const C = ciState(rel), v = rel.version, k = "ci-" + v;
+  if (isLot(rel) || C.green) return "";
+  return `<div class="form" style="margin-top:.5rem"><div>${C.asked ? `<span class="chip run">make ci demandé ${esc(hm(C.asked))}</span>` : ""}
+    <button class="small" ${C.asked || busy[k] ? "disabled" : ""} onclick="askCi('${esc(v)}')">Demander le make ci final</button>
+    <span class="small muted">${C.asked ? "le maestro l'a : il le lance par la file ou répond dans la Mise au carré ce qui bloque"
+      : "le maestro vérifie revue, mise au carré et PR ouvertes, puis le lance par la file (jusqu'à 2 h)"}</span></div></div>`;
+}
+function askCi(v) { send("ci-" + v, "/api/ship/ci", {version: v, thread: curConv("straighten-" + v)}); }
+
 // His merge of release/<x.y.z> into main (a squash, L5 *Git flow*): every
 // condition bin/console ship_view checks (the earlier steps, the PR to main, the
 // ledger line on a green `make ci`, the release notes), and the merge button,
@@ -2180,7 +2227,7 @@ function shipBody(rel) {
   const open = (Sh.checks || []).filter(c => c.level !== "ok").length;
   const cap = isLot(rel) ? `<div class="form" style="margin:.6rem 0"><div><b class="num" title="PR fusionnées sur ${esc(rel.branch)} / AUTO_LOT_MAX_PRS (guildery.conf) : à ce seuil le tick clôt le lot et les concerts auto suivants partent sur le lot suivant">${rel.prs.filter(p => p.state === "MERGED").length} / ${rel.max_prs} PR</b>
       ${rel.closed ? lotClosedChip(rel) : rel.merged_main ? "" : `<button class="small" ${busy["lot-close-" + v] ? "disabled" : ""} onclick="closeLot('${esc(v)}')">Clore ce lot et en ouvrir un nouveau</button>`}</div></div>` : "";
-  return `<section class="panel grill-sec"><h2 class="sec">Livraison</h2>${head}${cap}${checks}${shipCiRuns(rel)}
+  return `<section class="panel grill-sec"><h2 class="sec">Livraison</h2>${head}${cap}${checks}${shipCiRuns(rel)}${ciAsk(rel)}
       ${stack && S.portal ? `<p class="small">Dernier essai sur la stack live (${esc(stack.status)} · ${esc(stack.deployed || "")}) : <a href="${esc(S.portal)}" target="_blank">tester →</a></p>` : ""}
       <div class="form" style="margin-top:.6rem"><div><button class="primary small" ${Sh.ready && tm && !busy[k] ? "" : "disabled"} onclick="mergeRelease('${esc(v)}')">${busy[k] ? "Merge…" : `Merger ${esc(rel.branch)} dans main`}</button>
         <span class="small muted">${Sh.ready ? "squash, un commit dans main" : `${open} point${open > 1 ? "s" : ""} encore ouvert${open > 1 ? "s" : ""} ci-dessus`}</span></div></div>

@@ -3538,6 +3538,34 @@ def notes_requested(rel: dict) -> str | None:
     return req.get("at") if isinstance(req, dict) and req.get("last") == N["last"] else None
 
 
+# His « Demander le make ci final » from the release card or its Livraison
+# (proposal 2026-10-08-d2): a message to the governor, who checks the conditions
+# and queues bin/verify release or says what blocks (governor.md § Final make
+# ci), and bridge/straighten/<x.y.z>.ci.json {at, head} (the head then). It
+# stands, and refuses another, until a run of the release finished after it
+# shows in ci_runs or the head moves; a run of it waiting or in the queue's slot
+# holds it too.
+CI_REQ_LOCK = threading.Lock()
+
+
+def ci_requested(rel: dict, runs: list[dict]) -> str | None:
+    """When the release's final make ci was asked for and has not run since: his
+    request on the head he saw, until a run in `runs` (release_ci_runs) finished
+    after it; else when the queue's run of it, waiting or running, was requested."""
+    try:
+        req = json.loads(read(RS.STRAIGHTEN / f"{rel['version']}.ci.json"))
+    except ValueError:
+        req = None
+    at = parse_ts(req.get("at")) if isinstance(req, dict) and req.get("head") == rel.get("head") else None
+    if at and not any((parse_ts(r.get("finished_at")) or at) > at for r in runs):
+        return req["at"]
+    VQ = FACTORY.VQ
+    pending = [r for r in VQ.queued(RUNTIME) + [VQ.read_json(VQ.vdir(RUNTIME) / "current.json")]
+               if isinstance(r, dict) and r.get("release") == rel["version"]]
+    return pending[0].get("requested_at") if pending else None
+
+
+
 def review_check(add, v: str, R: dict, running: set) -> None:
     """The Livraison's review condition, a release's or a lot's: done, without a
     standing blocker nor a « rethink »."""
@@ -3743,8 +3771,9 @@ def release_view(rel: dict, msgs: list[dict], stks: list[dict], running: set = f
                       "issues": [i | issue_state(i, cards, builds) for i in rel["issues"]]}
     stk = next((s for s in stks if s.get("branch") == rel["branch"]), None)
     views = {"scope": scope_view(rel, msgs), "grill": grill_view(rel, msgs), "review": rv, "straight": straight_view(rel, stk, rv)}
+    runs = release_ci_runs(rel["branch"])
     return rel | {"summary": relsum_view(rel), "priority": relprio_view(rel), **views, "ship": ship_view(rel, views, running),
-                  "ci_runs": release_ci_runs(rel["branch"]), "facts": facts, "opened_at": opened_at(rel, msgs, rs),
+                  "ci_runs": runs, "ci_requested": ci_requested(rel, runs), "facts": facts, "opened_at": opened_at(rel, msgs, rs),
                   "issues": [i | issue_state(i, cards, builds) for i in rel["issues"]]}
 
 
@@ -6149,6 +6178,30 @@ def act(path: str, d: dict) -> dict:
             RS.STRAIGHTEN.mkdir(parents=True, exist_ok=True)
             tmp = p.with_name(p.name + ".tmp")
             tmp.write_text(json.dumps({"at": now_iso(), "last": N["last"]}) + "\n")
+            os.replace(tmp, p)
+        STATE.bump()
+        return {"id": mid, "thread": th}
+
+    if path == "/api/ship/ci":
+        # « Demander le make ci final » from the release card or its Livraison
+        # (proposal 2026-10-08-d2): never the queue directly (up to 2 h of the
+        # machine), a message to the governor in the straighten-<x.y.z> thread;
+        # he checks the conditions and queues it, or answers what blocks
+        # (governor.md § Final make ci). One request until a run or a new head.
+        version = one_line(d.get("version"), 40)
+        rel = release_of(version)
+        th = str(d.get("thread") or "")
+        if not re.fullmatch(rf"straighten-{re.escape(version)}(-\d{{8}}-\d{{6}})?", th):
+            th = f"straighten-{version}"
+        p = RS.STRAIGHTEN / f"{version}.ci.json"
+        with CI_REQ_LOCK:
+            if at := ci_requested(rel, release_ci_runs(rel["branch"])):
+                raise ValueError(f"déjà demandé ({at}) : aucun make ci n'a tourné depuis")
+            mid = write_inbox({"thread": th, "release": version, "channel": "console"},
+                              f"[@console] demander le make ci final {version}")
+            RS.STRAIGHTEN.mkdir(parents=True, exist_ok=True)
+            tmp = p.with_name(p.name + ".tmp")
+            tmp.write_text(json.dumps({"at": now_iso(), "head": rel["head"]}) + "\n")
             os.replace(tmp, p)
         STATE.bump()
         return {"id": mid, "thread": th}

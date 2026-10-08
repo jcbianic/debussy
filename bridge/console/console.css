@@ -222,6 +222,10 @@ h2.sec{font:600 17px/1.25 var(--serif);margin:0 0 12px;display:flex;align-items:
 .rel-sub{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
 /* The card's state line (proposal 2026-10-06-d18): stack, make ci, notes, cost, age; under the bar on a phone */
 .relfacts{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto}.relfacts .chip.off{color:var(--muted)}
+/* The panel a release's make ci or notes chip opens under that line (proposal 2026-10-08-d2): detail, gesture, Livraison */
+.relfacts-pop{display:grid;gap:6px;padding:10px 12px;border:1px solid var(--line2);border-radius:var(--r2);font-size:12.5px}
+.relfacts-pop .form{margin-top:2px}.relfacts-pop textarea{min-height:3.2em}
+.relfacts .chip[aria-expanded="true"]{box-shadow:0 0 0 1px currentColor}
 .relpulse{display:grid;gap:6px;font-size:12.5px}.relpulse>div{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .relpulse b{font-weight:600;color:var(--muted);min-width:6.5em}
 /* The Boîte (#inbox, renderInbox): one folding panel per group, its left edge the group's best priority, its lines
