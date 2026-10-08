@@ -713,53 +713,84 @@ snapshot_body() {
 #     operating/routines.json (Réglages › Routines, auto_pick) and its file
 #     scope (bin/lib/auto_scope.py: AUTO_PATHS plus its `paths`, Director
 #     2026-10-05, ask 1908e8d7a7 B); none active sends none.
-#     The mail names the first lot of the week not closed (auto_lot): a lot
-#     with AUTO_LOT_MAX_PRS PRs merged on it is closed here, before the mail
+#     The mail names a lot (auto_lots, proposal 2026-10-08-d7): among the open
+#     lots of the week that have an active objective, the one with the fewest
+#     auto chantiers running, ties to the oldest. A directed lot (opened by the
+#     Director, Releases › En cours, « Lot auto »: runtime/auto-lots/
+#     auto-<lot>.json) works only its own objectives; the default lot, the
+#     first of the week with neither marker, the active ones no open directed
+#     lot holds. The objective is picked among the lot's. A lot with
+#     AUTO_LOT_MAX_PRS PRs merged on it is closed here, before the mail
 #     (runtime/auto-lots/auto-<lot>.closed, by seuil; the Director closes one
 #     from its Livraison tab, by director), and the governor gets a `from:
 #     auto` mail to open its PR into main once no PR is open on it; the next
-#     lot is auto/<reset day>-2, -3… (proposal 2026-10-06-d14). A failed count
-#     sends none.
+#     default lot is auto/<reset day>-2, -3… (proposal 2026-10-06-d14), a
+#     closed directed lot's objectives go back to the default lot. A failed
+#     count sends none.
 auto_running() {
   find "$SESSIONS" -maxdepth 1 -name '*.json' -exec cat {} + 2>/dev/null |
     jq -s '[.[] | select(.status == "running" and ((.release // "") | startswith("auto/")))] | length' 2>/dev/null || echo 0
 }
 lots_dir="$RUNTIME/auto-lots"
-# The lot the next auto chantier goes to (prints auto/<day>[-<n>]): the first
-# of the week with no .closed marker, after closing the one that reached
-# AUTO_LOT_MAX_PRS merged PRs (marker by seuil, mail to the governor); rc 1
-# when gh can't count. Needs gh: auto_wake never calls it in a dry run.
-auto_lot() {
-  local day=$1 n=1 lot merged mark
-  while :; do
-    lot="auto/$day"
-    if [ "$n" -gt 1 ]; then lot="$lot-$n"; fi
-    mark="$lots_dir/auto-${lot#auto/}.closed"
-    if [ ! -e "$mark" ]; then
-      merged=$(act gh pr list -R "$INKLYNE_REPO" --base "$lot" --state merged --limit 200 --json number --jq length 2>/dev/null) || return 1
-      [[ $merged =~ ^[0-9]+$ ]] || return 1
-      if [ "$merged" -lt "$AUTO_LOT_MAX_PRS" ]; then echo "$lot"; return 0; fi
-      act mkdir -p "$lots_dir"
-      jq -n --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '{by: "seuil", at: $at}' > "$(act -o "$mark")"
-      printf 'from: auto\n\nlot %s clos (%s PR) : ouvre sa PR vers main dès qu'"'"'il n'"'"'a plus de PR ouverte (governor.md § Drive, level 6 « Auto » ; norms/L5-quality.md § « Branches auto/<date> » 5).\n' \
-        "$lot" "$merged" > "$(act -o "$MAILBOXES/governor/$(date -u +%Y%m%dT%H%M%S)-lot-${lot#auto/}.md")"
-    fi
-    n=$((n + 1))
+# The open lots of the week (day: the reset day) as one JSON array, in the
+# order the next auto chantier takes them: the fewest auto chantiers running
+# on the lot first (sessions whose release is its branch), then the oldest
+# (date, then n; auto/<day> is 1). The first lot keeps the priority, and with
+# AUTO_MAX 2 or more each lot gets its chantier (proposal 2026-10-08-d7). Each
+# {lot, branch, direction, routines: its active objectives' ids, running}:
+# - a directed lot: $lots_dir/auto-<lot>.json {direction, routines, by, at}
+#   with no .closed marker (bin/console POST /api/lots/open); its objectives,
+#   those of its .json still active;
+# - the default lot: the first auto/<day>[-<n>] with neither a .closed nor a
+#   .json marker; the active objectives no open directed lot holds.
+# A lot without an active objective has `routines: []` (auto_wake skips it).
+# rc 1 when the catalogue is unreadable. No gh: a dry run evaluates it.
+auto_lots() {
+  local day=$1 n=1 id f running directed="" catalogue="$INSTANCE_DIR/operating/routines.json"
+  [ -e "$catalogue" ] || catalogue=<(echo '{"routines": []}')
+  for f in "$lots_dir/auto-$day.json" "$lots_dir/auto-$day"-*.json; do
+    [ -e "$f" ] || continue
+    id=${f##*/auto-}; id=${id%.json}
+    [[ $id =~ ^$day(-[0-9]+)?$ ]] && [ ! -e "$lots_dir/auto-$id.closed" ] || continue
+    directed+=$(jq -c --arg lot "$id" '{lot: $lot, direction: (.direction | if type == "string" then . else "" end),
+                                        routines: [.routines[]? | strings]}' "$f" 2>/dev/null ||
+                jq -cn --arg lot "$id" '{lot: $lot, direction: "", routines: []}')$'\n'
   done
+  id=$day
+  while [ -e "$lots_dir/auto-$id.closed" ] || [ -e "$lots_dir/auto-$id.json" ]; do n=$((n + 1)); id="$day-$n"; done
+  running=$(find "$SESSIONS" -maxdepth 1 -name '*.json' -exec cat {} + 2>/dev/null |
+    jq -cs '[.[] | select(.status == "running") | .release | strings]' 2>/dev/null) || running="[]"
+  jq -cn --slurpfile cat "$catalogue" --arg dflt "$id" --argjson running "${running:-[]}" \
+    --argjson directed "$(jq -cs . <<<"$directed")" '
+    [$cat[0].routines[] | select(.enabled == true) | .id] as $on
+    | [$directed[].routines[]] as $held
+    | [($directed[] | .routines |= map(select(IN($on[])))),
+       {lot: $dflt, direction: "", routines: [$on[] | select(IN($held[]) | not)]}]
+    | map(.branch = "auto/" + .lot | .branch as $b | .running = ([$running[] | select(. == $b)] | length))
+    | sort_by(.running, .lot[:10], (.lot[11:] | if . == "" then 1 else tonumber end))'
+}
+# Close a lot that reached AUTO_LOT_MAX_PRS merged PRs: its marker (by seuil),
+# and the governor's mail to open its PR into main.
+lot_close() { # branch merged
+  act mkdir -p "$lots_dir"
+  jq -n --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '{by: "seuil", at: $at}' > "$(act -o "$lots_dir/auto-${1#auto/}.closed")"
+  printf 'from: auto\n\nlot %s clos (%s PR) : ouvre sa PR vers main dès qu'"'"'il n'"'"'a plus de PR ouverte (governor.md § Drive, level 6 « Auto » ; norms/L5-quality.md § « Branches auto/<date> » 5).\n' \
+    "$1" "$2" > "$(act -o "$MAILBOXES/governor/$(date -u +%Y%m%dT%H%M%S)-lot-${1#auto/}.md")"
 }
 # The auto objective to work on: among the enabled ones of operating/routines.json
-# under INSTANCE_DIR (guildery.conf § Instance; no file: no objective), the
+# under INSTANCE_DIR (guildery.conf § Instance; no file: no objective), those of
+# the JSON array of ids given (a lot's, auto_lots; none: every one), the
 # fewest runs over 7 days (memory/log/routines.jsonl) per weight of its
 # priority (haute 3, normale 2, basse 1), ties to the least recently run (never
 # run first). One JSON line {id, title, goal, priority, week, last, recent: its
 # last 5 runs}; nothing when none is enabled; rc 1 when the catalogue is unreadable.
-auto_pick() {
+auto_pick() { # [ids]
   local since catalogue="$INSTANCE_DIR/operating/routines.json"; since=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
   [ -e "$catalogue" ] || return 0
   { cat "$GUILDERY_HOME/memory/log/routines.jsonl" 2>/dev/null || true; } |
-    jq -cnR --slurpfile cat "$catalogue" --arg since "$since" '
+    jq -cnR --slurpfile cat "$catalogue" --arg since "$since" --argjson ids "${1:-null}" '
       [inputs | fromjson? | objects | select(.date and .routine)] as $runs
-      | [$cat[0].routines[] | select(.enabled == true) | . as $o
+      | [$cat[0].routines[] | select(.enabled == true and ($ids == null or (.id | IN($ids[])))) | . as $o
          | [$runs[] | select(.routine == $o.id)] as $mine
          | {id, title, goal, priority, week: ([$mine[] | select(.date >= $since)] | length),
             last: ([$mine[].date] | max // ""), recent: $mine[-5:]}
@@ -796,19 +827,42 @@ auto_wake() { # sets auto_note; 0 = mail sent
       auto_note="no auto: $slots slot(s) libre(s), $AUTO_IDLE_KEEP gardé(s) pour la release"; return 1
     fi
   fi
-  local day lot; day=$(TZ=Europe/Paris date -d "$resets" +%F)
-  [ -z "$dry" ] || { auto_note="auto: non évalué : dépend de gh (lot de la semaine, auto/$day…) ; déclenché par $why"; return 1; }
-  lot=$(auto_lot "$day") || { auto_note="no auto: merged PRs of the lot unknown (gh)"; return 1; }
+  local day lots lot branch merged direction; day=$(TZ=Europe/Paris date -d "$resets" +%F)
+  # The lot: the first of auto_lots with an active objective; one that reached
+  # AUTO_LOT_MAX_PRS merged PRs is closed and the choice made again.
+  while :; do
+    lots=$(auto_lots "$day") || { auto_note="no auto: operating/routines.json illisible"; return 1; }
+    lot=$(jq -c 'map(select(.routines != [])) | first // empty' <<<"$lots")
+    if [ -z "$lot" ]; then auto_note="no auto: aucun lot n'a d'objectif actif"; return 1; fi
+    branch=$(jq -r .branch <<<"$lot")
+    [ -z "$dry" ] || break
+    merged=$(act gh pr list -R "$INKLYNE_REPO" --base "$branch" --state merged --limit 200 --json number --jq length 2>/dev/null) &&
+      [[ $merged =~ ^[0-9]+$ ]] || { auto_note="no auto: merged PRs of $branch unknown (gh)"; return 1; }
+    [ "$merged" -ge "$AUTO_LOT_MAX_PRS" ] || break
+    lot_close "$branch" "$merged"
+    [ -e "$lots_dir/auto-${branch#auto/}.closed" ] || { auto_note="no auto: $branch not closed (runtime/auto-lots)"; return 1; }
+  done
+  pick=$(auto_pick "$(jq -c .routines <<<"$lot")") || { auto_note="no auto: operating/routines.json illisible"; return 1; }
+  if [ -z "$pick" ]; then auto_note="no auto: aucune routine active"; return 1; fi
+  if [ -n "$dry" ]; then
+    auto_note="auto: non évalué : dépend de gh (lot de la semaine, auto/$day… : PR fusionnées de $branch) ; sinon $branch, objectif $(jq -r .id <<<"$pick") ; lots : $(jq -r 'map("\(.branch)\(if .direction != "" then " dirigé" else "" end) \(.running) en cours\(if .routines == [] then " sans objectif" else "" end)") | join(", ")' <<<"$lots") ; déclenché par $why"
+    return 1
+  fi
+  direction=$(jq -r .direction <<<"$lot")
   act touch -d "@$tick_at" "$drive_dir/drive.last"
   { printf 'from: auto\n\nThe week is set to end with ~%s %% unused at the reset (%s UTC): start one auto chantier on `%s` (governor.md § Drive, level 6 « Auto »).\n\n' \
-      "$lost" "${resets:0:16}" "$lot"
+      "$lost" "${resets:0:16}" "$branch"
+    if [ -n "$direction" ]; then
+      printf 'A lot the Director opened with its own direction (Releases › En cours, « Lot auto »): « %s »; its objectives: %s. Serve that direction.\n\n' \
+        "$direction" "$(jq -r '.routines | join(", ")' <<<"$lot")"
+    fi
     jq -r '"Objective `\(.id)` (Réglages › Routines, priority \(.priority), \(.week) run(s) over 7 days): \(.title)\nGoal: \(.goal)"' <<<"$pick"
     scope=$(python3 "$here/lib/auto_scope.py" scope "$(jq -r .id <<<"$pick")" 2>/dev/null) || scope=""
     printf 'Files it may change: AUTO_PATHS (%s)%s; pass `--routine %s` to bin/build.\n\nIts last 5 runs (memory/log/routines.jsonl):\n' \
       "$AUTO_PATHS" "${scope:+ + its scope ($scope)}" "$(jq -r .id <<<"$pick")"
     jq -c '.recent[]' <<<"$pick" | sed 's/^/    /' | grep . || echo '    (none yet)'
     printf '\n%s\n' "$drive_body"; } > "$(act -o "$MAILBOXES/governor/$(date -u +%Y%m%dT%H%M%S)-auto.md")"
-  auto_note="auto mail sent: $(jq -r .id <<<"$pick") ($why, $lot)"
+  auto_note="auto mail sent: $(jq -r .id <<<"$pick") ($why, $branch)"
 }
 
 # 5c''. Dependency lots (norms/L5-quality.md § « Mises à jour de dépendances »):

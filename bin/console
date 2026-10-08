@@ -845,7 +845,7 @@ def sessions() -> list[dict]:
         rows.append({k: s.get(k) for k in ("id", "role", "status", "model", "model_id", "cost_usd", "turns",
                                            "started_at", "ended_at", "cwd", "resumed_from", "thread",
                                            "context_tokens", "context_window", "effort", "title",
-                                           "agent", "session", "transcript", "budget_usd", "alert_usd", "budget_alert")}
+                                           "agent", "session", "transcript", "budget_usd", "alert_usd", "budget_alert", "release")}
                     | {"result": (s.get("result") or "")[:700], "scope": scope_of(s), "worker": bool(s.get("worker")),
                        "queued": queued.get(key, 0) if key else 0})
     rows.sort(key=lambda s: s.get("started_at") or "", reverse=True)
@@ -2566,6 +2566,102 @@ def lot_closed(version: str) -> dict | None:
     return {"by": d.get("by") if d.get("by") in ("seuil", "director") else "seuil", "at": str(d.get("at") or "")}
 
 
+# Directed lots (proposal 2026-10-08-d7): « Lot auto » of « ＋ Nouvelle
+# release » (lot_open) writes AUTO_LOTS/auto-<lot>.json {direction, routines,
+# by: director, at}; bin/tick auto_lots feeds such a lot only its objectives,
+# the default lot (the first of the week with neither marker) the active ones
+# no open directed lot holds, and sends each auto mail to the open lot with the
+# fewest auto chantiers running, ties to the oldest. A lot lives until the
+# reset: open = of this week (its date the reset day) and not closed. Closed,
+# its objectives go back to the default lot.
+LOT_DIRECTION_MAX = 200
+LOT_LOCK = threading.Lock()
+
+
+def lot_marker(version: str) -> dict | None:
+    """A directed lot's marker {direction, routines, by, at}; None for a default
+    lot. An unreadable marker still makes the lot directed, with no objective."""
+    try:
+        d = json.loads((AUTO_LOTS / f"{version}.json").read_text())
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        d = {}
+    d = d if isinstance(d, dict) else {}
+    ids = d.get("routines") if isinstance(d.get("routines"), list) else []
+    return {"direction": d["direction"] if isinstance(d.get("direction"), str) else "",
+            "routines": [r for r in ids if isinstance(r, str)], "by": str(d.get("by") or ""), "at": str(d.get("at") or "")}
+
+
+def reset_day() -> str | None:
+    """The day (Paris) of the coming weekly reset, as bin/tick dates the lots of
+    the week; None while the quota has never been read."""
+    at = parse_ts(quota()["week"].get("resets_at") or "")
+    return at.astimezone(PARIS).date().isoformat() if at else None
+
+
+def lot_live(lid: str, day: str | None) -> bool:
+    """A lot of this week, not closed (the reset unknown: dated today or later)."""
+    when = lid[:10] == day if day else lid[:10] >= datetime.now(PARIS).date().isoformat()
+    return when and lot_closed(f"auto-{lid}") is None
+
+
+def directed_lots(day: str | None) -> dict[str, dict]:
+    """The open directed lots: lot id → marker."""
+    out = {}
+    for f in AUTO_LOTS.glob("auto-*.json"):
+        lid = f.name[5:-5]
+        if AUTO_BRANCH.fullmatch(f"auto/{lid}") and lot_live(lid, day):
+            out[lid] = lot_marker(f"auto-{lid}")
+    return out
+
+
+def next_lot(day: str) -> str:
+    """The next free `<day>-<n>`: past the default lot (the first with neither
+    marker, as bin/tick names it, its branch maybe not cut yet), every marker,
+    branch and archive of the week."""
+    n = 1
+    while any((AUTO_LOTS / f"auto-{day}{'' if n == 1 else f'-{n}'}{x}").exists() for x in (".closed", ".json")):
+        n += 1
+    names = [p.name.split(".")[0][5:] for p in AUTO_LOTS.glob(f"auto-{day}*")]
+    names += [r["branch"][5:] for r in CACHE["gh"] or [] if r.get("kind") == "auto"]
+    names += [p.name.removesuffix(".release.json")[5:] for p in RS.ARCHIVES.glob(f"auto-{day}*.release.json")]
+    taken = [lot_key(x)[1] for x in names if AUTO_BRANCH.fullmatch(f"auto/{x}") and x[:10] == day]
+    return f"{day}-{max([n, *taken]) + 1}"
+
+
+def lot_open(d: dict) -> dict:
+    """Open a directed lot: one or more active objectives no open directed lot
+    holds, and a one-line direction. Returns {lot, direction, routines, by, at}."""
+    direction = one_line(d.get("direction"), LOT_DIRECTION_MAX + 1)
+    if not direction or len(direction) > LOT_DIRECTION_MAX:
+        raise ValueError(f"une direction en une ligne, de 1 à {LOT_DIRECTION_MAX} caractères")
+    ids = d.get("routines")
+    if not isinstance(ids, list) or not ids or not all(isinstance(x, str) and x.strip() for x in ids):
+        raise ValueError("au moins un objectif actif de Réglages › Routines")
+    ids = list(dict.fromkeys(x.strip() for x in ids))
+    day = reset_day()
+    if not day:
+        raise ValueError("jour du reset inconnu : le quota n'a pas encore été lu")
+    with LOT_LOCK:
+        cat = {o.get("id"): o for o in routines_doc()["routines"]}
+        held = {oid: lid for lid, m in directed_lots(day).items() for oid in m["routines"]}
+        for oid in ids:
+            if oid not in cat:
+                raise ValueError(f"objectif inconnu : {oid}")
+            if cat[oid].get("enabled") is not True:
+                raise ValueError(f"objectif coupé : {oid} (Réglages › Routines)")
+            if oid in held:
+                raise ValueError(f"l'objectif {oid} est déjà tenu par le lot auto/{held[oid]}")
+        lid = next_lot(day)
+        doc = {"direction": direction, "routines": ids, "by": "director", "at": now_iso()}
+        AUTO_LOTS.mkdir(parents=True, exist_ok=True)
+        fd = os.open(AUTO_LOTS / f"auto-{lid}.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+        with os.fdopen(fd, "w") as f:
+            f.write(json.dumps(doc, ensure_ascii=False) + "\n")
+    return {"lot": lid, **doc}
+
+
 def routine_runs() -> list[dict]:
     out = []
     for line in read(ROUTINES).splitlines():
@@ -2724,11 +2820,14 @@ def lot_issues(nums: set[int]) -> list[dict]:
 def fetch_lots(open_prs: list[dict], shipped: dict) -> list[dict]:
     """The open auto/<date>[-<n>] lots, oldest first, and one merged into main
     until refresh_gh archives it. Its merged PRs come from their own list (the
-    branch's base), its open ones are stacked as for a release."""
+    branch's base), its open ones are stacked as for a release. An open
+    directed lot is listed before its branch is cut (0 PR); each lot carries
+    its marker's `direction` and `routines` (a default lot: "" and [])."""
     refs = gh("api", f"repos/{REPO}/git/matching-refs/heads/auto/")
     heads = {b: (r.get("object") or {}).get("sha", "") for r in refs or []
              if AUTO_BRANCH.fullmatch(b := r["ref"].removeprefix("refs/heads/"))}
     ids = {AUTO_BRANCH.fullmatch(b)[1] for b in list(heads) + list(shipped) if AUTO_BRANCH.fullmatch(b)}
+    ids |= set(directed_lots(reset_day()))
     lots = {}
     for lid in sorted(ids, key=lot_key):
         br, v = f"auto/{lid}", f"auto-{lid}"
@@ -2736,12 +2835,15 @@ def fetch_lots(open_prs: list[dict], shipped: dict) -> list[dict]:
             continue
         to_main = next((p for p in open_prs if p["headRefName"] == br and p["baseRefName"] == "main"), None)
         merged_main = None if to_main else shipped.get(br)
-        merged = gh("pr", "list", "-R", REPO, "--base", br, "--state", "merged", "--limit", "200", "--json", DONE_FIELDS)
+        cut = br in heads or merged_main
+        merged = gh("pr", "list", "-R", REPO, "--base", br, "--state", "merged", "--limit", "200", "--json", DONE_FIELDS) if cut else []
+        mark = lot_marker(v) or {"direction": "", "routines": []}
         lots[lid] = {"branch": br, "version": v, "kind": "auto", "date": lid[:10],
                      "head": heads.get(br) or (merged_main or {}).get("headRefOid", ""), "milestone": None,
                      "issues": [], "prs": stacked_prs(br, open_prs) + [merged_pr_row(p) for p in merged or []],
-                     "vs_main": vs_main_of(br, merged_main), **main_prs(to_main, merged_main),
-                     "ship_facts": {}, "foreign": {}, "runs": []}
+                     "vs_main": vs_main_of(br, merged_main) if cut else {"error": "branche pas encore coupée de main : au premier concert du lot"},
+                     **main_prs(to_main, merged_main), "ship_facts": {}, "foreign": {}, "runs": [],
+                     "direction": mark["direction"], "routines": mark["routines"]}
     archived = {p.name.removesuffix(".release.json") for p in RS.ARCHIVES.glob("auto-*.release.json")}
     every = sorted(ids | {a[5:] for a in archived if AUTO_VERSION.fullmatch(a)}, key=lot_key)
     pr_day = {p["number"]: d for d, lot in lots.items() for p in lot["prs"]}
@@ -3806,7 +3908,11 @@ def release_view(rel: dict, msgs: list[dict], stks: list[dict], running: set = f
     rs = release_sessions(rel, sess)
     facts = {k: rs[k] for k in ("cost_usd", "count", "by_kind")}
     if rel.get("kind") == "auto":   # a lot: its review and its Livraison only (fetch_lots), its closing read live
-        rel = rel | {"closed": lot_closed(rel["version"]), "max_prs": AUTO_LOT_MAX_PRS}
+        # live: open this week (directed lots: its objectives held); auto_running: its auto chantiers
+        # running, the count bin/tick auto_lots orders the lots by (proposal 2026-10-08-d7).
+        rel = rel | {"closed": lot_closed(rel["version"]), "max_prs": AUTO_LOT_MAX_PRS,
+                     "live": lot_live(rel["version"][5:], reset_day()),
+                     "auto_running": sum(1 for s in sess if s["status"] == "running" and s.get("release") == rel["branch"])}
         return rel | {"review": rv, "ship": lot_ship_view(rel, rv, running), "ci_runs": release_ci_runs(rel["branch"]),
                       "facts": facts, "opened_at": rel["date"],
                       "issues": [i | issue_state(i, cards, builds) for i in rel["issues"]]}
@@ -5983,6 +6089,15 @@ def act(path: str, d: dict) -> dict:
         o = routines_save(d)
         STATE.bump()
         return {"ok": True, "routine": o}
+
+    if path == "/api/lots/open":
+        # « Lot auto » of « ＋ Nouvelle release » (proposal 2026-10-08-d7): a
+        # directed lot, its objectives and its direction (lot_open); it shows
+        # from the next read of GitHub, started here.
+        lot = lot_open(d)
+        threading.Thread(target=refresh_gh, daemon=True).start()
+        STATE.bump()
+        return {"ok": True, **lot}
 
     if path == "/api/lots/close":
         # « Clore ce lot et en ouvrir un nouveau » (Livraison tab of a lot,

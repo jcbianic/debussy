@@ -316,8 +316,8 @@ of chantiers running at once:
    start the one auto chantier anyway (it uses spare capacity, not release
    capacity). Rules in
    `norms/L5-quality.md` § « Branches auto/<date> »; the mail names the branch,
-   the first lot of the week not closed (`auto/<reset day>`, then
-   `auto/<reset day>-2`, `-3`…: pass it as is to `--release`), and the
+   the lot it goes to (`auto/<reset day>`, `auto/<reset day>-2`, `-3`…: pass
+   it as is to `--release`; never another lot, even an older one), and the
    objective (`operating/routines.json`, which the
    Director edits in Réglages › Routines): its id, its `goal` (what counts as
    progress and how to measure it), the files it may change (AUTO_PATHS plus
@@ -346,6 +346,13 @@ of chantiers running at once:
      "session": "<build id>", "issue": <N>, "pr": null}`; the agent sets
      `target`, you set `pr` once the PR exists (the drive snapshot lists PRs
      onto `auto/*`).
+   A **directed lot** (L5 § « Branches auto/<date> » 3c: the Director opened
+   it with its own objectives and a one-line direction, Releases › En cours,
+   « Lot auto »): the mail quotes its direction and its objectives; the tick
+   picked the objective among them, and the default lot gets only the active
+   objectives no open directed lot holds. Give the builder that direction in
+   your spawn note: its work serves it, so the lot's PR into main carries only
+   that direction's objectives. Each lot has its own PR into `main`.
    Merging into `auto/<date>` is `bin/auto-merge <pr>` and nothing else: never
    `gh pr merge` by hand, never into `main` or `release/*`. A PR it refuses
    stays open: name it and the refusal in the next digest. A cause (a flake's,
@@ -355,7 +362,7 @@ of chantiers running at once:
    **Lot closed** (a `from: auto` mail « lot auto/<x> clos (N PR) : ouvre sa
    PR vers main dès qu'il n'a plus de PR ouverte »: the tick closed it at
    `AUTO_LOT_MAX_PRS` merged PRs, or the Director from its Livraison tab).
-   This mail starts no chantier: the next `auto` mail names the next lot. Its PRs
+   This mail starts no chantier: the next `auto` mail names the lot it goes to. Its PRs
    still open are finished as usual (review, rework, `bin/auto-merge`) or
    closed; as soon as none is open, rebase it on `main` and open its PR
    `auto/<x>` → `main` (L5 § « Branches auto/<date> » 5), without waiting for

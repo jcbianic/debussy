@@ -1140,6 +1140,20 @@ function lotLine(rel) {
   return ` · <a href="#releases/${esc(rel.version)}/runs" onclick="event.preventDefault();pickStep('${esc(rel.version)}','runs')">${runs.length} run${runs.length > 1 ? "s" : ""} auto</a>`
     + (left ? ` <span class="muted">· ${left} issue${left > 1 ? "s" : ""} sans PR</span>` : "");
 }
+// A lot's direction (proposal 2026-10-08-d7), on its card and its Livraison: a directed lot's (« Lot auto » of
+// « ＋ Nouvelle release », POST /api/lots/open) and its objectives, else the default lot's share (the active
+// objectives no open directed lot holds); while open, its auto chantiers running, or that it waits: each auto
+// mail goes to the open lot with the fewest running (bin/tick auto_lots), ties to the oldest.
+function lotDirection(rel) {
+  const title = id => ((S.routines || []).find(o => o.id === id) || {}).title;
+  const goals = (rel.routines || []).map(id => `<code title="${esc(title(id) || "objectif absent de Réglages › Routines")}">${esc(id)}</code>`).join(" ");
+  const head = rel.direction ? `<p><b>${esc(rel.direction)}</b></p><div class="rs-foot small muted"><span>Lot dirigé · ses objectifs : ${goals || "aucun"}</span></div>`
+    : `<p class="muted small">Lot par défaut : les objectifs actifs de Réglages › Routines qu'aucun lot dirigé ouvert ne tient.</p>`;
+  const n = rel.auto_running || 0, max = (S.workers_cfg || {}).auto_max;
+  const run = !rel.live ? "" : n ? `<span class="chip ok">${n} concert${n > 1 ? "s" : ""} auto en cours</span>`
+    : `<span class="chip wait" title="chaque concert auto part sur le lot ouvert qui en a le moins en cours, à égalité le plus ancien${max ? ` ; ${max} à la fois (Réglages › Routines)` : ""}">attend son concert auto</span>`;
+  return `<div class="relsum">${head}${run ? `<div class="rs-foot small">${run}</div>` : ""}</div>`;
+}
 const frDay = d => { const x = new Date(d + "T12:00:00Z"); return isNaN(x) ? d : x.toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Paris"}); };
 let relScrolled = "";   // the deep link (#releases/<x.y.z>/<step>) already scrolled to
 // The rail over two releases or more (En cours, Archives): one pill per
@@ -1271,7 +1285,7 @@ function renderReleases(arg) {
         ${relPulse(rel, todo)}
         ${relTabs(rel, on)}
       </div>
-      ${lot ? "" : relSummary(rel) + relPriority(rel)}
+      ${lot ? lotDirection(rel) : relSummary(rel) + relPriority(rel)}
       ${body}</section>`;
   }).join("");
   return subNav("releases") + prodBlock() + `<div class="relbar">${tools}${relRail("rel", rail)}</div>` + notes + `<div class="rellist">${list}</div>`;
@@ -1365,8 +1379,10 @@ function newRelease() {
   if (!N) return `<section class="panel newrel"><div class="small muted">Lecture de GitHub…</div></section>`;
   if (drafts["nr-version"] == null) drafts["nr-version"] = N.proposals.patch;
   const v = drafts["nr-version"].trim(), nat = natureOf(v), G = N.suggest || {}, mine = G.version === v;
-  const setV = x => `drafts['nr-version']='${esc(x)}';render()`;
-  const kinds = Object.entries(NATURES).map(([k, [label]]) => `<button class="${nat === k && v === N.proposals[k] ? "sel" : ""}" onclick="${setV(N.proposals[k])}">${label} <span class="num">${esc(N.proposals[k])}</span></button>`).join("");
+  const setV = x => `delete choice.newrel.lot;drafts['nr-version']='${esc(x)}';render()`;
+  const kinds = Object.entries(NATURES).map(([k, [label]]) => `<button class="${!c.lot && nat === k && v === N.proposals[k] ? "sel" : ""}" onclick="${setV(N.proposals[k])}">${label} <span class="num">${esc(N.proposals[k])}</span></button>`).join("")
+    + `<button class="${c.lot ? "sel" : ""}" title="un lot auto/&lt;date&gt;-&lt;n&gt; avec ses objectifs à lui et sa direction, validé à part dans main" onclick="choice.newrel.lot=true;render()">Lot auto</button>`;
+  if (c.lot) return newLot(kinds);
   const planned = (N.planned || []).map(p => `<button class="small ${v === p.version ? "primary" : ""}" onclick="${setV(p.version)}" title="milestone ouvert sur GitHub, sans branche">${esc(p.version)} · ${p.issues} issue${p.issues > 1 ? "s" : ""}</button>`).join(" ");
   const open = (S.releases || []).filter(r => !isLot(r));   // an auto lot is no release of a version
   const sugg = !G.version ? "" : `<div class="nr-sugg">
@@ -1395,6 +1411,48 @@ function newRelease() {
       <div><button class="primary small" ${busy["nr-launch"] || !nat ? "disabled" : ""} onclick="launchRelease()">${busy["nr-launch"] ? "Lancement…" : `Lancer la release ${esc(v)}`}</button>
         <span class="small muted">Coupe <code>release/${esc(v)}</code> de main, ouvre son milestone et démarre le cadrage avec Product.</span></div>
     </div></section>`;
+}
+// « Lot auto » (proposal 2026-10-08-d7): a directed lot, one or more active objectives of Réglages › Routines no
+// open lot holds (a live lot's rel.routines; the server refuses them too) and a one-line direction. POST
+// /api/lots/open writes runtime/auto-lots/auto-<day>-<n>.json; bin/tick feeds it only those objectives and sends
+// each auto mail to the open lot with the fewest auto chantiers running, ties to the oldest.
+function newLot(kinds) {
+  const c = choice.newrel, held = new Map((S.releases || []).filter(r => isLot(r) && r.live)
+    .flatMap(r => (r.routines || []).map(id => [id, r.branch])));
+  const on = (S.routines || []).filter(o => o.enabled);
+  c.lotPicks = (c.lotPicks || []).filter(id => !held.has(id) && on.some(o => o.id === id));
+  const rows = on.map(o => { const h = held.get(o.id), sel = c.lotPicks.includes(o.id);
+    return `<label class="nr-card ${sel ? "on" : ""}" style="cursor:${h ? "default" : "pointer"}${h ? ";opacity:.55" : ""}">
+      <div><span><input type="checkbox" ${sel ? "checked" : ""} ${h ? "disabled" : ""} onchange="lotPick('${esc(o.id)}',this.checked)">
+        <b>${esc(o.title)}</b> <span class="chip ${ROUTINE_PRIO_CHIP[o.priority] || ""}">${esc(o.priority)}</span> <code class="small">${esc(o.id)}</code>
+        ${h ? `<span class="small muted">tenu par ${esc(h)}</span>` : ""}</span><div class="small muted">${esc(o.goal)}</div></div></label>`; }).join("");
+  const n = c.lotPicks.length, ok = n && (drafts["lot-direction"] || "").trim();
+  return `<section class="panel newrel">
+    <h2 class="sec" style="font-size:18px">Nouveau lot auto</h2>
+    <div class="form">
+      <div><span class="seg" role="group" aria-label="Nature">${kinds}</span></div>
+      <div class="small muted">Un lot auto/&lt;date&gt;-&lt;n&gt; à lui, livré dans main par sa propre PR, qui ne mêle pas ses objectifs à ceux des autres lots.
+        Le premier lot reste prioritaire : chaque concert auto part sur le lot ouvert qui en a le moins en cours, à égalité le plus ancien ; à 1 « à la fois », celui-ci avance quand le premier n'a aucun concert en cours. Il vit jusqu'au reset.</div>
+      <div><label class="small muted" for="lot-direction">Direction</label>
+        <input id="lot-direction" class="nr-text" type="text" maxlength="200" data-draft="lot-direction" oninput="drafts['lot-direction']=this.value;render()" placeholder="En une ligne : « Couches du backend : services sans accès direct à la base »"></div>
+      <div class="small muted">Ses objectifs (actifs, qu'aucun autre lot ouvert ne tient) :</div>
+      ${rows || `<div class="small">Aucun objectif actif : Réglages › Routines.</div>`}
+      <div><button class="primary small" ${busy["lot-open"] || !ok ? "disabled" : ""} onclick="openLot()">${busy["lot-open"] ? "Ouverture…" : `Ouvrir le lot (${n} objectif${n > 1 ? "s" : ""})`}</button>
+        <span class="small muted">Écrit son marqueur ; la branche est coupée de main au premier concert du lot.</span></div>
+    </div></section>`;
+}
+function lotPick(id, on) {
+  const c = choice.newrel;
+  c.lotPicks = (c.lotPicks || []).filter(x => x !== id).concat(on ? [id] : []);
+  render();
+}
+function openLot() {
+  const c = choice.newrel, direction = (drafts["lot-direction"] || "").trim();
+  send("lot-open", "/api/lots/open", {direction, routines: c.lotPicks || []}, j => {
+    delete drafts["lot-direction"];
+    delete choice.newrel;
+    toast(`Lot auto/${j.lot} ouvert : il paraît à la prochaine lecture de GitHub.`);
+  });
 }
 function takeSuggestion(i) {
   const s = ((S.new_release || {}).suggest || {}).items[i];
@@ -2257,7 +2315,9 @@ function shipBody(rel) {
     : `<div class="banner warn small">Pas encore de PR vers main : la mise au carré la crée en brouillon.</div>`;
   const open = (Sh.checks || []).filter(c => c.level !== "ok").length;
   const cap = isLot(rel) ? `<div class="form" style="margin:.6rem 0"><div><b class="num" title="PR fusionnées sur ${esc(rel.branch)} / AUTO_LOT_MAX_PRS (guildery.conf) : à ce seuil le tick clôt le lot et les concerts auto suivants partent sur le lot suivant">${rel.prs.filter(p => p.state === "MERGED").length} / ${rel.max_prs} PR</b>
-      ${rel.closed ? lotClosedChip(rel) : rel.merged_main ? "" : `<button class="small" ${busy["lot-close-" + v] ? "disabled" : ""} onclick="closeLot('${esc(v)}')">Clore ce lot et en ouvrir un nouveau</button>`}</div></div>` : "";
+      ${rel.closed ? lotClosedChip(rel) : rel.merged_main ? "" : `<button class="small" ${busy["lot-close-" + v] ? "disabled" : ""} onclick="closeLot('${esc(v)}')">Clore ce lot et en ouvrir un nouveau</button>`}</div>
+      <div class="small">${rel.direction ? `Direction : <b>${esc(rel.direction)}</b> · ses objectifs : ${(rel.routines || []).map(id => `<code>${esc(id)}</code>`).join(" ") || "aucun"}`
+        : "Lot par défaut : les objectifs actifs qu'aucun lot dirigé ouvert ne tient"}</div></div>` : "";
   return `<section class="panel grill-sec"><h2 class="sec">Livraison</h2>${head}${cap}${checks}${shipCiRuns(rel)}${ciAsk(rel)}
       ${stack && S.portal ? `<p class="small">Dernier essai sur la stack live (${esc(stack.status)} · ${esc(stack.deployed || "")}) : <a href="${esc(S.portal)}" target="_blank">tester →</a></p>` : ""}
       <div class="form" style="margin-top:.6rem"><div><button class="primary small" ${Sh.ready && tm && !busy[k] ? "" : "disabled"} onclick="mergeRelease('${esc(v)}')">${busy[k] ? "Merge…" : `Merger ${esc(rel.branch)} dans main`}</button>

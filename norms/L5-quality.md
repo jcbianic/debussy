@@ -161,10 +161,22 @@ with quota unused, and the Director validates the whole batch once.
    merged on it (the tick, before its next `auto` mail) or when the Director
    closes it (« Clore ce lot et en ouvrir un nouveau », its Livraison tab):
    `runtime/auto-lots/auto-<lot>.closed`, by `seuil` or `director`, and a
-   `from: auto` mail to the governor. The next auto chantier goes to the next
-   lot of the week, `auto/<date>-2`, then `-3`…, cut from `main` the same way;
-   the `auto` mail names it. No new chantier starts on a closed lot; the PRs
-   already in flight there are finished and merged there as in 4.
+   `from: auto` mail to the governor. The next default lot of the week is
+   `auto/<date>-2`, then `-3`…, cut from `main` the same way. No new chantier
+   starts on a closed lot; the PRs already in flight there are finished and
+   merged there as in 4.
+   **3c. Directed lots (proposal 2026-10-08-d7).** The Director opens a lot
+   with its own direction (« ＋ Nouvelle release » › « Lot auto »): one or
+   more active objectives that no other open lot holds, and a one-line
+   direction, in `runtime/auto-lots/auto-<date>-<n>.json`. It works only those
+   objectives; the default lot (the first of the week with neither a `.closed`
+   nor a `.json` marker) works the active objectives no open directed lot
+   holds. Each `auto` mail names the lot it goes to: among the open lots of
+   the week with an active objective, the one with the fewest auto chantiers
+   running, ties to the oldest (the first lot keeps the priority), and the
+   objective among that lot's. Only the lot the mail names gets the chantier.
+   A lot lives until the reset; closed (3b), a directed lot's objectives go
+   back to the default lot.
 4. **Merge into auto/<date>.** Only `bin/auto-merge <pr>`, a squash merge,
    only when every rule holds: base `auto/<date>[-<n>]` (never `main`, never
    `release/*`); every file of the diff under `AUTO_PATHS` or under the scope
@@ -178,7 +190,7 @@ with quota unused, and the Director validates the whole batch once.
    it (assertion removed, skip) is a review `blocker`, except the listed
    deletions of 2b.
 5. **Into main.** As soon as a closed lot (3b) has no PR open, or at the date
-   for the last lot of the week, the governor rebases the lot on `main` and
+   for every lot still open (3c), the governor rebases the lot on `main` and
    opens one PR `auto/<date>[-<n>]` → `main` listing every PR it holds and
    every test deleted or skipped. The Director merges it or not: that is his
    validation of the batch. The Guildery never merges into `main`.
