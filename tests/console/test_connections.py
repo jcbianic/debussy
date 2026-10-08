@@ -78,8 +78,8 @@ class Connections(unittest.TestCase):
         p = mock.patch.dict(os.environ, {"PATH": f"{self.fake}:{os.environ['PATH']}", "FAKE_DIR": str(self.fake)})
         p.start()
         self.addCleanup(p.stop)
-        for name, value in (("LOG", self.home / "memory/log"), ("HOME", self.home), ("refresh_pace", self.refresh),
-                            ("CONN_URL_WAIT_S", 10), ("CONN_CODE_WAIT_S", 10)):
+        for name, value in (("LOG", self.home / "memory/log"), ("HOME", self.home), ("RUNTIME", self.home / "runtime"),
+                            ("refresh_pace", self.refresh), ("CONN_URL_WAIT_S", 10), ("CONN_CODE_WAIT_S", 10)):
             p = mock.patch.object(CONSOLE, name, value)
             p.start()
             self.addCleanup(p.stop)
