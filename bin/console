@@ -880,8 +880,22 @@ def stacks() -> list[dict]:
             st = {"status": "new"}
         out.append({"slug": d.parent.name, "release": env.get("RELEASE"), "branch": env.get("BRANCH"),
                     "fe_port": env.get("FE_PORT"), **st,
-                    "deployed": read(d.parent / "deployed").strip()[:8]})
+                    "deployed": read(d.parent / "deployed").strip()[:8],
+                    "want": read(d.parent / "want").strip() or None})   # bin/stack want: his « Construire », until that deploy ends
     return out
+
+
+def final_ci_on(v: str, head: str) -> bool:
+    """The release's final make ci (bin/verify release) asked on `head`: queued, in the
+    slot or answered, <ns>-release-<x.y.z>-<sha8>.json; what makes bin/stack refresh
+    redeploy a stack behind its branch without his « Construire »."""
+    if not head:
+        return False
+    vd = FACTORY.VQ.vdir(RUNTIME)
+    if any(next((vd / q).glob(f"*-release-{v}-{head[:8]}.json"), None) for q in ("queue", "results")):
+        return True
+    cur = FACTORY.VQ.read_json(vd / "current.json")
+    return isinstance(cur, dict) and cur.get("release") == v and cur.get("sha") == head
 
 
 def quota() -> dict:
@@ -3633,8 +3647,11 @@ def straight_view(rel: dict, stk: dict | None, rv: dict) -> dict:
         add("stack", "bad", f"Stack {stk.get('status')}", detail=stk.get("detail", ""))
     elif stk.get("deployed") and head.startswith(stk["deployed"]):
         add("stack", "ok", f"Stack à jour ({stk['deployed']})")
-    else:
+    elif final_ci_on(v, head):   # its make ci final is asked on the head: the redeploy is due now
         add("stack", "warn", "Stack en retard sur la branche", detail=f"déployée {stk.get('deployed') or '?'}, branche {head[:8]}")
+    else:
+        add("stack", "info", "Stack en retard sur la branche : à la demande, ou au make ci final",
+            detail=f"déployée {stk.get('deployed') or '?'}, branche {head[:8]}")
     rank = {"ok": 0, "info": 1, "warn": 2, "bad": 3}
     return {"checks": checks, "doc": RS.read_doc(RS.STRAIGHTEN, v, "done"),
             "level": max((c["level"] for c in checks), key=rank.get, default="ok"),
@@ -6208,6 +6225,21 @@ def act(path: str, d: dict) -> dict:
             pass
         refresh_gh()
         return {"ok": True, "version": version}
+
+    if path == "/api/stack":
+        # « Construire » on a release card whose stack is behind its branch: bin/stack want,
+        # the marker the next tick's bin/stack refresh redeploys it for.
+        version = one_line(d.get("release"), 40)
+        release_of(version)
+        try:
+            out = subprocess.run([str(HOME / "bin/stack"), "want", version], capture_output=True, text=True, timeout=60, cwd=HOME)
+        except subprocess.TimeoutExpired:
+            raise ValueError("bin/stack want n'a pas répondu en 60 s")
+        if out.returncode:
+            raise ValueError(one_line(out.stderr or out.stdout, 300) or "bin/stack want a échoué")
+        wake()
+        STATE.bump()
+        return {"ok": True, "message": one_line(out.stdout, 300)}
 
     if path in ("/api/grill", "/api/review", "/api/straighten"):
         # A new grill series, review round or mise au carré: a request file (his

@@ -10,9 +10,17 @@
 #                             the new one is ready. No-op when already current.
 #   stack down <release>      stop it (keeps worktree, DB, build)
 #   stack rm <release>        stop it and drop its worktree, DB and state
-#   stack refresh             tick hook, bash only: redeploy stacks whose branch
-#                             moved (one background job, one build at a time),
-#                             remove stacks whose release was merged to main
+#   stack refresh             tick hook, bash only: deploy a release never
+#                             deployed; redeploy a stack whose branch moved only
+#                             when wanted (stack want) or when the release's
+#                             final make ci is asked on its head (bin/verify
+#                             release: queued, running or answered), else it
+#                             keeps serving its last build (one background job,
+#                             one build at a time); remove stacks whose release
+#                             was merged to main
+#   stack want <release>      ask for its redeploy at the next refresh: the
+#                             marker runtime/stacks/<slug>/want (dated), dropped
+#                             when that deploy ends, up or failed
 #   stack url                 the portal link (with its token)
 #   stack tunnel [ssh-dest]   the ssh command that forwards the portal and every
 #                             stack's port to the Director's machine
@@ -162,6 +170,14 @@ seed() { # dir
     done )
 }
 
+# The Director's want is answered by the deploy that started after it: dropped
+# when that one ends (up, failed or already current), kept when it was written
+# during an older deploy.
+want_done() { # dir start-epoch
+  [ -e "$1/want" ] && [ "$(stat -c %Y "$1/want")" -le "$2" ] && rm -f "$1/want"
+  return 0
+}
+
 cmd_up() {
   local rel; rel=$(release_of "${1:-}")
   local d; d=$(dir_of "$rel")
@@ -169,6 +185,7 @@ cmd_up() {
   . "$d/env"
   exec 8>"$d/lock"; flock -n 8 || die "$rel: a deploy is already running"
   exec 7>"$STACKS/build.lock"; flock 7   # one build at a time on this 4-CPU host
+  trap "want_done $(printf %q "$d") $(date +%s)" EXIT
 
   git -C "$INKLYNE_DIR" fetch -q origin "$BRANCH" || die "$rel: no branch $BRANCH on origin"
   local sha; sha=$(git -C "$INKLYNE_DIR" rev-parse "origin/$BRANCH")
@@ -305,15 +322,20 @@ cmd_refresh() {
     printf '%s\n' "$open" | grep -qxF "$rel" && continue
     cmd_rm "$rel" >/dev/null && "$here/notify" "$(printf -- '---\nping: false\n---\nLive stack %s removed: the release is merged or its branch is gone.' "$rel")" || true
   done
-  # Moved branches (or never deployed): one background job deploys them in
-  # turn. A failed commit is retried only once the branch moves again.
+  # Never-deployed releases (their live-<release> worktree and its dependencies
+  # also serve the demo videos), and stacks behind their branch when wanted
+  # (bin/stack want) or when the release's final make ci is asked on the branch
+  # tip: one background job deploys them in turn. Any other stack behind keeps
+  # serving its last build. A failed commit is retried only once the branch
+  # moves again.
   local stale=()
   while read -r rel; do
     [ -n "$rel" ] || continue
     local d; d=$(dir_of "$rel")
     local sha; sha=$(git -C "$INKLYNE_DIR" rev-parse "origin/release/$rel")
-    [ "$(cat "$d/deployed" 2>/dev/null)" = "$sha" ] && continue
+    if [ "$(cat "$d/deployed" 2>/dev/null)" = "$sha" ]; then rm -f "$d/want"; continue; fi
     [ "$(cat "$d/attempted" 2>/dev/null)" = "$sha" ] && [ "$(field "$d" status)" = failed ] && continue
+    [ -s "$d/deployed" ] && [ ! -e "$d/want" ] && ! final_ci_asked "$rel" "$sha" && continue
     stale+=("$rel")
   done <<<"$open"
   [ ${#stale[@]} -gt 0 ] || return 0
@@ -324,16 +346,40 @@ cmd_refresh() {
     </dev/null >> "$LOGS/stack.log" 2>&1 9>&- 8>&- 7>&- &
 }
 
+# The release's final make ci (bin/verify release) asked on <sha>: its request
+# queued, its run in the slot, or its answer (<ns>-release-<x.y.z>-<sha8>.json).
+final_ci_asked() { # release sha
+  local v="$RUNTIME/verify" id="-release-$1-${2:0:8}.json" f
+  for f in "$v"/queue/*"$id" "$v"/results/*"$id"; do [ -e "$f" ] && return 0; done
+  jq -e --arg r "$1" --arg s "$2" '.release == $r and .sha == $s' "$v/current.json" >/dev/null 2>&1
+}
+
+cmd_want() {
+  local rel; rel=$(release_of "${1:-}")
+  local d; d=$(dir_of "$rel")
+  [ -f "$d/env" ] || die "$rel: no stack yet (refresh deploys an open release on its own)"
+  git -C "$INKLYNE_DIR" fetch -q origin "release/$rel" || die "$rel: no branch release/$rel on origin"
+  local sha; sha=$(git -C "$INKLYNE_DIR" rev-parse "origin/release/$rel")
+  if [ "$(cat "$d/deployed" 2>/dev/null)" = "$sha" ]; then echo "$rel: already at ${sha:0:8}"; return 0; fi
+  if [ "$(cat "$d/attempted" 2>/dev/null)" = "$sha" ] && [ "$(field "$d" status)" = failed ]; then
+    die "$rel: deploying ${sha:0:8} failed (see $d/deploy.log); retried once the branch moves"
+  fi
+  date -Iseconds > "$d/want"
+  log "$rel: wanted at ${sha:0:8}"
+  echo "$rel: wanted; the next refresh deploys ${sha:0:8}"
+}
+
 case ${1:-} in
   ls|"") cmd_ls ;;
   up) own_scope "$@"; shift; cmd_up "$@" ;;
   down) shift; cmd_down "$@" ;;
   rm) shift; cmd_rm "$@" ;;
   refresh) cmd_refresh ;;
+  want) shift; cmd_want "$@" ;;
   url) portal_url; echo ;;
   tunnel) shift; cmd_tunnel "$@" ;;
   run) shift; cmd_run "$@" ;;
   portal) exec python3 "$here/stack-portal" "$STACKS" "$STACK_BIND" "$STACK_PORTAL_PORT" "$(portal_token)" ;;
-  -h|--help|help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//' ;;
+  -h|--help|help) sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//' ;;
   *) die "unknown command: $1 (bin/stack help)" ;;
 esac

@@ -1262,7 +1262,12 @@ function renderReleases(arg) {
     const seg = (k, color) => `<i style="width:${cols[k].length / n * 100}%;background:var(${color})"></i>`;
     const asks = relAsks(rel), lot = isLot(rel);
     const shipped = rel.prs.length && !rel.prs.some(p => p.state === "OPEN") && (lot || !todo.length);
-    const stackChip = lot ? "" : stack ? `<span class="chip ${stack.status === "up" ? "ok" : stack.status === "building" ? "warn" : "bad"}" title="${esc(stack.detail)}"><span class="dot ${stack.status === "building" ? "live" : ""}"></span>stack ${esc(stack.status)} · ${dayhm(stack.at)}</span>
+    // A stack behind its branch keeps serving its last build until he asks for one (« Construire »: bin/stack want)
+    // or the release's final make ci is asked on its head (bin/stack refresh); « demandée » while the marker stands.
+    const late = stack && stack.status === "up" && stack.deployed && rel.head && !rel.head.startsWith(stack.deployed);
+    const stackChip = lot ? "" : stack ? `${late ? `<span class="chip warn" title="${esc(stack.detail)} · reconstruite à la demande ou au make ci final"><span class="dot"></span>stack en retard (déployée ${esc(stack.deployed)})</span>
+      <button class="small" ${stack.want || busy["stack-" + rel.version] ? "disabled" : ""} title="${stack.want ? `demandée à ${esc(dayhm(stack.want))} : un prochain battement la construit (5 à 25 min)` : `construire la stack sur ${esc(rel.head.slice(0, 8))} (5 à 25 min)`}" onclick="wantStack('${esc(rel.version)}')">${stack.want ? "demandée" : "Construire"}</button>`
+      : `<span class="chip ${stack.status === "up" ? "ok" : stack.status === "building" ? "warn" : "bad"}" title="${esc(stack.detail)}"><span class="dot ${stack.status === "building" ? "live" : ""}"></span>stack ${esc(stack.status)} · ${dayhm(stack.at)}</span>`}
       ${S.portal && (stack.status === "up" || stack.deployed) ? `<a href="${esc(S.portal)}" target="_blank">tester →</a>` : ""}` : `<span class="chip">pas de stack</span>`;
     const current = !lot && rel.branch === S.release_branch ? `<span class="chip vio" title="RELEASE_BRANCH de guildery.conf : la base par défaut de bin/build">sur scène par défaut</span>` : "";
     const lotChips = lot ? `<span class="chip vio" title="travail auto (sous AUTO_PATHS, les tests, et le périmètre que tu fixes sur chaque objectif, hors chemins protégés) lancé pour ne pas perdre le quota de la semaine : norms/L5-quality.md § « Branches auto/&lt;date&gt; »">auto</span>
@@ -1313,6 +1318,8 @@ function prodBlock() {
     <p class="small muted" style="margin-top:0">Mergées dans main, pas encore en ligne : leurs portes, lues toutes les 10 min ou au clic.</p>
     ${P.map(a => `<div class="sig"><span style="white-space:nowrap"><a href="#releases/archives/${esc(a.version)}" onclick="archScrolled=''">${esc(relLabel(a))}</a></span>${archGates(a)}</div>`).join("")}</section>` : "";
 }
+// « Construire » on a stack behind its branch: POST /api/stack (bin/stack want), built by a coming tick.
+function wantStack(v) { send("stack-" + v, "/api/stack", {release: v}, j => j.message && toast(j.message)); }
 // The card's state line (proposal 2026-10-06-d18), right of its progress, in this order: its stack; its last
 // `make ci` (rel.ci_runs) and its release notes (the notes check of rel.ship, none for a lot), a success in
 // green (2026-10-06-u1), only the absence (no make ci) neutral; what its recorded sessions cost (rel.facts, the archive's count);

@@ -23,7 +23,7 @@ channel plugin). State lives in
 | `bin/pr-review` | `bin/pr-review <pr> [spawn opts]`: reviewer session in the PR's worktree, against the PR's own base; posts one "Guildery review" comment (`operating/prompts/reviewer.md`). Started on its own when a builder ends (improve-2026-10-04-d47): a `build-*` session ending `done` in a worktree under inklyne's `.claude/worktrees/` runs it, in the background, for its open PR onto `release/*`, if no Guildery review is newer than the PR's last commit, no session runs in that worktree (`review-<pr>` or a resumed builder), fewer than `DRIVE_MAX_WORKERS` chantiers run and the machine keeps up (the d33 guard: verify queue, load per core). One check at a time (`runtime/auto-review.lock`); each outcome is one `review.auto:` line in `runtime/logs/tick.log`, a start also a `review.auto` event. Otherwise nothing starts and `bin/sweep` flags it as before |
 | `bin/pr-size` | `bin/pr-size <pr> [--update]`: the size box (app code added/removed without tests, docs, tooling, comments, blank lines; whole diff; caps `PR_MAX_*`), upserted under the PR's TL;DR. `--local [base]` for a builder's worktree |
 | `bin/sweep` | bash-only, run every tick over open PRs on every `release/*` branch: refreshes each PR's size box when its head moves; flags stalls (review posted blockers / commits pushed, no follow-up session since), PRs newly ready for the Director, and the Director's own GitHub feedback on any open PR, as one `runtime/mailboxes/governor/` message each, dedup'd per trigger. A builder's end usually starts the review itself (`bin/pr-review` row), and that session in the worktree keeps the PR out of the "unreviewed commits" stalls: that mail is now the fallback when the start didn't happen (failed build, PR stacked on another PR, cap full, machine saturée, gh error, spawn refused) or commits came after it |
-| `bin/stack` | live stacks, one per open `release/*` branch: `ls`, `up`, `down`, `rm`, `refresh` (tick), `url` (portal link). See *Live stacks* |
+| `bin/stack` | live stacks, one per open `release/*` branch: `ls`, `up`, `down`, `rm`, `refresh` (tick), `want` (redeploy at the next refresh), `url` (portal link). See *Live stacks* |
 | `bin/stack-portal` | the portal behind `bin/stack url`: logs the Director into a stack as a demo writer or a new one, which is how he switches release |
 | `bin/serve-demo` | serves `bridge/review/` files read-only on `0.0.0.0:8904` behind a stable secret token (`runtime/serve-demo.token`, 0600, made at first use), with no time limit, so a link once sent keeps working across restarts (Director 2026-10-07). Run by `guildery-serve-demo.service`; `bin/serve-demo links [prefix…]` prints one link per file. Director-authorised (2026-10-01) for sending demos (videos, screenshots) since Discord can't carry attachments |
 | `bin/responder` | always-on Claude Code session with the `discord` channel plugin (inbound) |
@@ -94,8 +94,11 @@ channel plugin). State lives in
    account, so author can't tell him from us: Guildery comments are headed
    `Guildery review` or end with `<!-- guildery -->` (builder, reviewer and
    governor prompts), and everything else counts as his.
-   5b. `bin/stack refresh`: stacks whose release branch moved are redeployed by
-   one background job; stacks whose release reached `main` are removed.
+   5b. `bin/stack refresh`: a release never deployed gets its stack; a stack
+   whose branch moved is redeployed only when wanted (`bin/stack want`, the
+   console's « Construire ») or when the release's final make ci is asked on
+   the branch tip, by one background job; stacks whose release reached `main`
+   are removed.
    5c. Drive (Director 2026-09-27: the governor must move releases, not only
    answer): once per `DIGEST_HOURS` slot (Paris, 13h and 21h) a `from: digest`
    mail; and every `DRIVE_EVERY_MIN` (default 15, 1 to 120 set from the Usine)
@@ -264,9 +267,20 @@ Director tests a release from his own machine (Director 2026-09-26/27):
   becomes a portal login); kept across redeploys. If the branch's migrations no
   longer apply (rewritten history), the DB is rebuilt and reseeded.
 - **Refresh:** each tick, `bin/stack refresh` compares the branch tip with the
-  deployed commit; a moved branch is redeployed in the background, one build
-  at a time (`runtime/stacks/build.lock`), and the running build keeps serving
-  until the new one answers. A commit that failed to deploy is retried only
+  deployed commit. A release never deployed is deployed (its `live-<slug>`
+  worktree and its dependencies also serve the demo videos, which build their
+  own frontend). A stack behind its branch keeps serving its last build until
+  either the Director wants it (`bin/stack want <release>`, the « Construire »
+  button of the stack pill on the release card, `POST /api/stack`: the dated
+  marker `runtime/stacks/<slug>/want`, removed when the deploy started after it
+  ends, up or failed, or once the stack is at the tip) or the release's final
+  make ci (`bin/verify release`) is asked on the branch tip (its request in
+  `runtime/verify/queue`, its run in `current.json` or its answer in `results`,
+  `<ns>-release-<x.y.z>-<sha8>.json`). Then it is redeployed in the background,
+  one build at a time (`runtime/stacks/build.lock`), and the running build
+  keeps serving until the new one answers. The pill says « en retard (déployée
+  <sha8>) »; the mise au carré shows it as info, a warning only once the final
+  make ci is asked on the tip. A commit that failed to deploy is retried only
   once the branch moves again. Up/failed/removed are posted to Discord without
   a ping. Merged or deleted releases are torn down (worktree, DB, state).
 - **By hand:** `bin/stack up 1.3.10`, `bin/stack down 1.3.10`, `bin/stack rm
