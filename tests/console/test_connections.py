@@ -1,7 +1,7 @@
-"""bin/console's Réglages › Connexions (proposal 2026-10-07-d3), on fake claude and omp put first on the PATH:
-the state read on the tab (Claude Code's email masked), a login under a pseudo-terminal whose authorisation URL
-goes back to the page and whose code goes to the CLI's input, Claude Code's logout, a login killed past its
-delay, the POSTs refused to a remote device; and no URL, code nor email in an event or a log."""
+"""bin/console's Réglages › Connexions (proposals 2026-10-07-d3, 2026-10-08-d11), on fake claude and omp put first
+on the PATH: the state read on the tab (the accounts by their email, in clear), a login under a pseudo-terminal whose
+authorisation URL goes back to the page and whose code goes to the CLI's input, Claude Code's logout, a login killed
+past its delay, the POSTs refused to a remote device; and no URL, code nor email in /api/state, an event or a log."""
 import http.client
 import json
 import os
@@ -16,8 +16,9 @@ CONSOLE = load_script("console")
 URL = "https://claude.example/oauth/authorize?code=true&client_id=abc&state=S3CR3T-STATE"
 OMP_URL = "https://claude.example/oauth/authorize?client_id=omp&state=OMP-S3CR3T"
 CODE, OMP_CODE = "GOOD-C0DE#S3CR3T-STATE", "OMP-GOOD-C0DE"
-EMAIL = "director.secret@example.com"
-SECRETS = (URL, "S3CR3T-STATE", CODE, OMP_URL, OMP_CODE, "OMP-S3CR3T", EMAIL, "director.secret")
+EMAIL, OMP_EMAIL, OMP_ID = "director.secret@example.com", "jc.omp-secret@lab.example", "acct-5d-secret"
+SECRETS = (URL, "S3CR3T-STATE", CODE, OMP_URL, OMP_CODE, "OMP-S3CR3T", EMAIL, "director.secret", OMP_EMAIL,
+           "omp-secret", OMP_ID)
 
 # Claude Code: its URL in a terminal hyperlink (OSC 8) with colours around, the prompt on the same line as the
 # answer; logged in = the file claude.in; a wrong code exits 1.
@@ -41,17 +42,19 @@ esac
 exit 2
 """.replace("@EMAIL@", EMAIL).replace("@URL@", URL).replace("@CODE@", CODE)
 
-# omp: one account, a second one once a login went through; the URL in plain text.
+# omp: one account, a second one (no email: its accountId) once a login went through; the URL in plain text;
+# masked emails under --redact, which the console must not pass.
 OMP = r"""#!/usr/bin/env bash
 echo "$*" >> "$FAKE_DIR/omp.calls"
 acct() { echo "{\"provider\":\"anthropic\",\"metadata\":{\"email\":\"$1\",\"accountId\":\"$2\"},\"limits\":[
   {\"id\":\"anthropic:5h\",\"window\":{\"id\":\"5h\",\"resetsAt\":1791412799576},\"scope\":{\"provider\":\"anthropic\"},\"amount\":{\"usedFraction\":$3}},
   {\"id\":\"anthropic:7d\",\"window\":{\"id\":\"7d\",\"resetsAt\":1791485999657},\"scope\":{\"provider\":\"anthropic\"},\"amount\":{\"usedFraction\":$4}},
   {\"id\":\"anthropic:7d:fable\",\"window\":{\"id\":\"7d\"},\"scope\":{\"tier\":\"fable\"},\"amount\":{\"usedFraction\":0.99}}]}"; }
+redact() { case " $* " in *" --redact "*) echo "$2" ;; *) echo "$1" ;; esac; }
 case "$1" in
   usage)
-    if [ -f "$FAKE_DIR/omp.second" ]; then two=",$(acct 'de*@e*' '5d*' 0.02 0.15)"; fi
-    echo "{\"generatedAt\":1,\"reports\":[$(acct 'jc*@L*' '54*' 0 0.75)$two]}" ;;
+    if [ -f "$FAKE_DIR/omp.second" ]; then two=",$(acct '' "$(redact @ID@ '5d*' "$@")" 0.02 0.15)"; fi
+    echo "{\"generatedAt\":1,\"reports\":[$(acct "$(redact @OMP_EMAIL@ 'jc*@l*' "$@")" '54*' 0 0.75)$two]}" ;;
   login)
     echo "Open this URL in your browser:"; echo "@URL@"
     printf 'Paste the authorization code (or full redirect URL): '
@@ -59,7 +62,7 @@ case "$1" in
     [ "$code" = "@CODE@" ] && { touch "$FAKE_DIR/omp.second"; echo "Logged in to anthropic"; exit 0; }
     echo "Login failed"; exit 1 ;;
 esac
-""".replace("@URL@", OMP_URL).replace("@CODE@", OMP_CODE)
+""".replace("@URL@", OMP_URL).replace("@CODE@", OMP_CODE).replace("@OMP_EMAIL@", OMP_EMAIL).replace("@ID@", OMP_ID)
 
 
 class Connections(unittest.TestCase):
@@ -111,22 +114,34 @@ class Connections(unittest.TestCase):
         return f.read_text().splitlines() if f.exists() else []
 
     def assert_no_secret_written(self):
-        """No URL, code nor email anywhere under the home but the fakes: events, UX log, runtime."""
+        """No URL, code nor email in /api/state nor anywhere under the home but the fakes: events, UX log, runtime."""
+        with mock.patch.object(CONSOLE, "STATE", CONSOLE.State()):
+            c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=60)
+            self.addCleanup(c.close)
+            c.request("GET", "/api/state", None, {"Host": f"127.0.0.1:{self.port}"})
+            r = c.getresponse()
+            state = r.read().decode()
+        self.assertEqual(r.status, 200, state)
+        self.assertIn('"quota"', state)
+        for s in SECRETS:
+            self.assertNotIn(s, state, f"{s!r} in /api/state")
         for f in self.home.rglob("*"):
             if f.is_file() and self.fake not in f.parents:
                 text = f.read_text(errors="replace")
                 for s in SECRETS:
                     self.assertNotIn(s, text, f"{s!r} in {f.relative_to(self.home)}")
 
-    def test_state_masks_the_email_and_keeps_omp_accounts_week_and_window(self):
+    def test_state_shows_the_accounts_in_clear_and_keeps_omp_accounts_week_and_window(self):
         code, st = self.request("GET", "/api/connections")
         self.assertEqual(code, 200, st)
         self.assertEqual(st["claude"], {"logged_in": True, "method": "claude.ai", "provider": "firstParty",
-                                        "subscription": "max", "account": "di*@e*"})
+                                        "subscription": "max", "account": EMAIL})
         self.assertNotIn("Secret Org", json.dumps(st))
-        self.assertEqual([(a["account"], a["week"], a["five_hour"]) for a in st["omp"]["accounts"]], [("jc*@L*", 75, 0)])
+        self.assertEqual([(a["account"], a["week"], a["five_hour"]) for a in st["omp"]["accounts"]], [(OMP_EMAIL, 75, 0)])
         self.assertTrue(st["omp"]["accounts"][0]["week_resets"].startswith("2026-10-"))
         self.assertIsNone(st["login"])
+        self.assertEqual(self.calls("omp"), ["usage -p anthropic --json"])
+        self.assert_no_secret_written()
 
     def test_claude_login_url_then_code_then_logout(self):
         code, res = self.request("POST", "/api/connections/claude/login", {})
@@ -157,7 +172,7 @@ class Connections(unittest.TestCase):
         self.assertEqual((code, res["url"]), (200, OMP_URL), res)
         code, res = self.request("POST", "/api/connections/omp/login/code", {"code": OMP_CODE})
         self.assertTrue(res["ok"], res)
-        self.assertEqual([a["account"] for a in res["status"]["omp"]["accounts"]], ["jc*@L*", "de*@e*"])
+        self.assertEqual([a["account"] for a in res["status"]["omp"]["accounts"]], [OMP_EMAIL, OMP_ID])
         self.refresh.assert_not_called()   # omp's accounts are not the gauge's
         self.request("POST", "/api/connections/omp/login", {})
         code, res = self.request("POST", "/api/connections/omp/login/code", {"code": "WRONG-C0DE"})

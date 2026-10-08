@@ -5218,13 +5218,14 @@ def restart_console() -> None:
     os.execv(sys.executable, [sys.executable, str(HOME / "bin/console"), *sys.argv[1:]])
 
 
-# Réglages › Connexions (proposal 2026-10-07-d3): the two engines' Anthropic accounts, read on the tab only
-# (GET /api/connections, never in /api/state), (re)connected from the page. Claude Code: `claude auth status --json`,
-# the account bin/usage reads (the quota gauge, the pacing), its email masked; omp: `omp usage -p anthropic --json
-# --redact`, one row per account. A login runs the CLI (CONN_LOGIN) under a pseudo-terminal, one at a time (a new one
+# Réglages › Connexions (proposals 2026-10-07-d3, 2026-10-08-d11): the two engines' Anthropic accounts, in clear, read
+# on the tab only (GET /api/connections, never in /api/state, a log nor an event), (re)connected from the page. Claude
+# Code: `claude auth status --json`, its one account (a login replaces it), the one bin/usage reads (the quota gauge,
+# the pacing), by its email; omp: `omp usage -p anthropic --json`, one row per account, by its email (else its
+# accountId). A login runs the CLI (CONN_LOGIN) under a pseudo-terminal, one at a time (a new one
 # ends the previous), killed after CONN_TIMEOUT_S: the authorisation URL it prints goes back to the page only, the code
 # or redirect URL the Director pastes is written to its input. Claude Code's login and logout then refresh the quota
-# (bin/usage refresh). No URL, code nor token goes to a log, an event or the shared state: the events are
+# (bin/usage refresh). No email, URL, code nor token goes to a log, an event or the shared state: the events are
 # connection.login / connection.logout, the engine and the result. The POSTs from the LAN or loopback only
 # (Handler.do_POST). No omp logout: omp has no command for a local account.
 CONN_LOGIN = {"claude": ["claude", "auth", "login"], "omp": ["omp", "login", "anthropic"]}
@@ -5241,13 +5242,6 @@ _URL = re.compile(r"https://[^\s\"'<>`\x1b\x07]+")
 
 class ConnBusy(Exception):
     """A 409: no login waiting for this code, or a code being checked already."""
-
-
-def conn_mask(s) -> str:
-    """An account as `omp usage --redact` shows it: two characters, then the domain's first (jc*@e*)."""
-    s = one_line(s, 200)
-    local, at, dom = s.partition("@")
-    return "" if not s else f"{local[:2]}*@{dom[:1]}*" if at else f"{s[:2]}*"
 
 
 def conn_plain(raw: str) -> str:
@@ -5278,7 +5272,8 @@ def conn_run(args: list[str], timeout: int) -> tuple[int | None, str, str]:
 
 
 def conn_claude() -> dict:
-    """Claude Code's account: logged in or not, method, subscription, the email masked (nothing else of it)."""
+    """Claude Code's account: logged in or not, method, subscription, its email (nothing else of it): on the tab
+    only, never in the shared state, a log nor an event."""
     rc, out, err = conn_run(["claude", "auth", "status", "--json"], 30)
     try:
         d = json.loads(out) if out.strip() else None
@@ -5288,13 +5283,13 @@ def conn_claude() -> dict:
         return {"error": err or f"claude auth status --json : sortie illisible (code {rc})"}
     return {"logged_in": d.get("loggedIn") is True, "method": one_line(d.get("authMethod"), 40),
             "provider": one_line(d.get("apiProvider"), 40), "subscription": one_line(d.get("subscriptionType"), 40),
-            "account": conn_mask(d.get("email"))}
+            "account": one_line(d.get("email"), 200)}
 
 
 def conn_omp() -> dict:
-    """omp's Anthropic accounts, as `--redact` names them (masked here too when it does not), each with the % used
-    of its week and of its 5-hour window and their resets."""
-    rc, out, err = conn_run(["omp", "usage", "-p", "anthropic", "--json", "--redact"], 60)
+    """omp's Anthropic accounts, each by its email (else its accountId) with the % used of its week and of its 5-hour
+    window and their resets: on the tab only, never in the shared state, a log nor an event."""
+    rc, out, err = conn_run(["omp", "usage", "-p", "anthropic", "--json"], 60)
     try:
         d = json.loads(out) if out.strip() else None
     except ValueError:
@@ -5307,8 +5302,7 @@ def conn_omp() -> dict:
         if not isinstance(rep, dict) or rep.get("provider") != "anthropic":
             continue
         meta = rep.get("metadata") if isinstance(rep.get("metadata"), dict) else {}
-        acc = one_line(meta.get("email") or meta.get("accountId"), 60)
-        row = {"account": acc if "*" in acc else conn_mask(acc), "week": None, "five_hour": None,
+        row = {"account": one_line(meta.get("email") or meta.get("accountId"), 200), "week": None, "five_hour": None,
                "week_resets": None, "five_hour_resets": None}
         for lim in rep.get("limits") or []:
             if not isinstance(lim, dict):

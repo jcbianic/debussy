@@ -3358,13 +3358,15 @@ function installPanel() {
   return doctor + configure + check;
 }
 
-// Réglages › Connexions (proposal 2026-10-07-d3): the Anthropic accounts of the two engines, read on the tab only
-// (bin/console GET /api/connections, never in /api/state). Claude Code: the account the quota gauge and the pacing
-// read (bin/usage), « Connecter » / « Déconnecter »; omp: its accounts with their week and 5-hour window, « Ajouter
-// un compte » (no omp logout: omp has no command for it). A login runs the CLI on the server, its authorisation page
-// opens in a new tab (opened at the click, so no popup blocker), the code or redirect URL pasted goes back to the CLI
-// (…/login/code). The URL stays in connFlow (never in an attribute, a label nor ux()), the code in a draft dropped once
-// sent. LAN or loopback only: a remote device sees the state without the buttons.
+// Réglages › Connexions (proposals 2026-10-07-d3, 2026-10-08-d11): the Anthropic accounts of the two engines, in
+// clear, read on the tab only (bin/console GET /api/connections, never in /api/state). Claude Code: its one account
+// (a login replaces it), the one the quota gauge and the pacing read (bin/usage), « Connecter » / « Changer de
+// compte » (a confirm names the account replaced) / « Déconnecter »; omp: its accounts with their week and 5-hour
+// window, « Ajouter un compte » (omp holds several; no omp logout: omp has no command for it). A login runs the CLI
+// on the server, its authorisation page opens in a new tab (opened at the click, so no popup blocker), the code or
+// redirect URL pasted goes back to the CLI (…/login/code). The URL stays in connFlow (never in an attribute, a label
+// nor ux()), the code in a draft dropped once sent. LAN or loopback only: a remote device sees the state without the
+// buttons.
 let conns = null, connFlow = null;   // connFlow: {engine, url?, opened?, error?, out?}
 const CONN_NAME = {claude: "Claude Code", omp: "omp"};
 function connHint() {
@@ -3381,6 +3383,9 @@ async function connCall(key, path, body) {
 }
 async function connLogin(engine) {
   if (busy["conn-" + engine]) return;
+  const cl = (conns && conns.claude) || {};
+  if (engine === "claude" && cl.logged_in && !confirm(`Claude Code ne garde qu'un compte : te connecter avec un autre remplace `
+    + `${cl.account || "le compte actuel"} ; la jauge et le pacing liront le nouveau.`)) return;
   const w = window.open("about:blank", "_blank");   // in the click's own gesture; null when the browser blocks it
   connFlow = {engine}; delete drafts["conn-code"];
   const j = await connCall("conn-" + engine, `/api/connections/${engine}/login`, {});
@@ -3436,7 +3441,7 @@ function connPanels(pane) {
   if (!c) return pane("Connexions", `<div class="sp-note">lecture des comptes…</div>`);
   const cl = c.claude || {}, waiting = c.login && !connFlow ? c.login : null;
   const w = (S.quota || {}).week || {};
-  const claude = pane("Claude Code", `<p class="small muted" style="margin-top:0">Le compte que lisent la jauge de quota et le pacing (<code>bin/usage</code>) ; les sessions, elles, tournent sous omp (plus bas).</p>
+  const claude = pane("Claude Code", `<p class="small muted" style="margin-top:0">Le compte que lisent la jauge de quota et le pacing (<code>bin/usage</code>), un seul compte à la fois ; les sessions, elles, tournent sous omp (plus bas).</p>
     ${cl.error ? row("État", chip("warn", "inconnu")) + `<p class="small">${esc(cl.error)}</p>`
       : row("État", cl.logged_in ? chip("ok", "connecté") : chip("bad", "déconnecté"))
         + (cl.logged_in ? row("Compte", esc(cl.account) || "—") + row("Méthode", esc([cl.method, cl.provider].filter(Boolean).join(" · ")) || "—")
@@ -3444,7 +3449,7 @@ function connPanels(pane) {
     ${waiting && waiting.engine === "claude" ? `<p class="small muted">Une connexion attend son code depuis ${esc(ago(waiting.at))} (lancée ailleurs) ; « Connecter » la remplace.</p>` : ""}
     ${connFlowBox("claude")}
     ${remote ? lanOnly : `<div class="conn-acts">
-      <button class="${cl.logged_in ? "small" : "primary"}" ${busy["conn-claude"] ? "disabled" : ""} onclick="connLogin('claude')">${busy["conn-claude"] ? "Lancement…" : cl.logged_in ? "Connecter un autre compte" : "Connecter"}</button>
+      <button class="${cl.logged_in ? "small" : "primary"}" ${busy["conn-claude"] ? "disabled" : ""} onclick="connLogin('claude')">${busy["conn-claude"] ? "Lancement…" : cl.logged_in ? "Changer de compte" : "Connecter"}</button>
       ${cl.logged_in ? `<button class="small" ${busy["conn-logout"] ? "disabled" : ""} onclick="connLogout()">${busy["conn-logout"] ? "Déconnexion…" : "Déconnecter"}</button>` : ""}${reload}</div>
       ${cl.logged_in ? `<p class="small muted">Déconnecter : la jauge et le pacing n'ont plus de compte à lire, le quota devient inconnu (le maestro passe en scout) jusqu'à une nouvelle connexion.</p>` : ""}`}`);
   const o = c.omp || {}, accs = o.accounts || [];
