@@ -355,6 +355,7 @@ function renderBar() {
         ${BUDGET_KEYS.map(k => { const l = budgetLevel(k); return l ? `<span class="bmode" title="${BLV[k]} : ${esc(budgetTitle(k, l.mode))} jusqu'à ${dayhm(l.until_local)}">${l.mode === "burn" ? "🔥" : "🌙"}${k === "five_hour" ? "<small>5h</small>" : ""}</span>` : ""; }).join("")}
         ${S.remote && S.remote.on ? `<span class="bremote" title="Accès distant ouvert depuis ${dayhm(S.remote.since)}${left(S.remote.until) ? `, fermé dans ${left(S.remote.until)} sans usage` : ""} : Réglages › Accès distant">VPN ouvert</span>` : ""}
         ${S.build_off.on ? `<span class="bstop" title="Orchestre à l'arrêt : aucun concert ne démarre, les conversations continuent${S.build_off.text ? ` (${esc(S.build_off.text)})` : ""} : État › Concerts">Orchestre arrêté</span>` : ""}
+        ${improveOff() ? `<span class="bstop" title="${esc((S.improve_off.text || "auto-amélioration suspendue (operating/NO_IMPROVE) : réécriture du cœur Debussy en cours, directive du Director") + " : seul le Director la lève (supprimer operating/NO_IMPROVE)")}">Auto-amélioration suspendue</span>` : ""}
         ${S.verify_off.on ? `<span class="bstop" title="Répétitions à l'arrêt : la file de vérification ne prend aucune demande, elles attendent${S.verify_off.text ? ` (${esc(S.verify_off.text)})` : ""} : État › Répétitions">Répétitions arrêtées</span>` : ""}
         ${ico("chev", "chev")}</button>
       <button class="power" role="switch" aria-checked="${!paused}" onclick="togglePause()"
@@ -650,8 +651,12 @@ window.addEventListener("resize", () => { if (S) renderBar(); });
 // leaving the screen that raised it; its draft is the board's, kept when the pane closes (Escape, a click
 // elsewhere). On the board it focuses the board's own form; hidden on a phone's Boîte › Maestro (its composer).
 let ideaOpen = false;
+// Auto-amélioration suspendue (operating/NO_IMPROVE, the Director's directive): the board is frozen, no Go,
+// no Recadrer, no new idea (bin/console refuses them too). Optional-safe: an older server sends no improve_off.
+const improveOff = () => !!(S.improve_off || {}).on;
 const ideaBoard = () => tab === "self" || tab === "self/board";
 function renderFab() {
+  if (improveOff()) { ideaOpen = false; return ""; }   // no new idea while the directive holds (operating/NO_IMPROVE)
   if (ideaBoard()) ideaOpen = false;
   return `<div class="fab ${tab === "chat" ? "onchat" : ""}" id="fab">
     ${ideaOpen ? `<div class="fab-pane panel" role="dialog" aria-label="Déposer une idée"><h2 class="sec">Déposer une idée</h2>

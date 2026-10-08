@@ -225,6 +225,28 @@ class TickDryRun(unittest.TestCase):
         drive = self.idle_auto({"pool": 5, "improve": 1}, queued=False, used=60, before=59)
         self.assertIn("no auto: ~4 % perdus, -2.9 points de retard (seuils 20 %, 3 points)", drive)
 
+    def test_no_improve_skips_landing_queue_and_instance_prs(self):
+        """operating/NO_IMPROVE (Director, 2026-10-08): no landing, no « relance » mail for a queued Go,
+        no instance-PR pass (a new PR wakes AIOps to frame it); without the file all three are due."""
+        queue = self.home / "runtime/improve-queue"
+        queue.mkdir(parents=True)
+        (queue / "2026-10-08-d1").write_text("2026-10-08T09:00:00+00:00\n")
+        text = "\n".join(self.dry("--dry-run"))
+        self.assertIn("2c land: the longest-waiting ready improve-* branch", text)
+        self.assertIn("2c improve-queue: relaunch improve-2026-10-08-d1", text)
+        self.assertIn("3' instance-prs: due", text)
+        self.assertIn("act: bin/instance-prs", text)
+        (self.home / "operating/NO_IMPROVE").write_text("Debussy\n")
+        lines = self.dry("--dry-run")
+        text = "\n".join(lines)
+        for step in ("2c land: skipped (operating/NO_IMPROVE)", "2c improve-queue: skipped (operating/NO_IMPROVE)",
+                     "3' instance-prs: skipped (operating/NO_IMPROVE)"):
+            self.assertIn(step, lines)
+        self.assertNotIn("improve-queue-", text)   # no mail to the governor
+        self.assertNotIn("act: bin/instance-prs", text)
+        self.assertEqual(self.steps(lines), ["1", "1b", "1c", "2", "2b", "2c", "3", "3'", "4", "4b",
+                                             "5", "5a", "5a'", "5b", "5c", "6"])   # the rest of the tick goes on
+
 
 if __name__ == "__main__":
     unittest.main()

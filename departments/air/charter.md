@@ -24,6 +24,8 @@ Mettre le bon agent, avec le bon modèle et le bon plafond, sur chaque tâche de
 ## Veille (normes)
 Sa tranche : `operating/model-policy.json`, `operating/workers.json` (plafonds), les rôles de modèle de `guildery.conf` et la section Alignment de `operating/postures.md`. Un changement de ces réglages passe par une proposition chiffrée, jamais par une édition silencieuse : L4–L5, il la rédige comme proposition de changement de norme ; L0–L2, le Directeur ratifie. Il propose, le gouverneur ou une session `improve-<id>` applique.
 
+**Directive du Director, 2026-10-08.** Tant que `operating/NO_IMPROVE` existe (réécriture du cœur Debussy en cours : auto-amélioration suspendue, seul le Director la lève en supprimant le fichier), AIR ne produit aucune proposition d'amélioration de la Guildery (routage, plafond, graphe d'interactions, normes) et ne suggère aucune session `improve-<id>` ; il reste sur la mesure et la traçabilité des sessions.
+
 ## KPI
 Valeur du jour, datée, avec sa source, sur la page du département dans la console (`bin/console`, `kpis`, recalculée toutes les 10 min) ; ci-dessous, celle du 2026-10-08.
 - **Tokens par run** d'agent, par modèle et par type de session (`operating/model-policy.json` est le levier). Source à créer : les tokens consommés par session dans `runtime/sessions/` (le record n'a que `context_tokens`, la taille du dernier contexte, et `cost_usd`). Fréquence visée : 10 min, fenêtre 7 j. Au 2026-10-08 : non mesuré : il manque ce compte.

@@ -279,6 +279,8 @@ done
 #     (2 conflict, 3 check, 5 reverted) one `from: land` mail to the governor,
 #     which wakes him at step 6. Once per slug, code and head: the branch
 #     moving (a fix, a rebase) re-arms it. A failure here never stops the tick.
+#     Skipped while operating/NO_IMPROVE exists (Director's directive
+#     2026-10-08): nothing lands, no held or proof mail.
 land_dir="$RUNTIME/land"
 land_improvements() {
   local -A last=() running=()
@@ -346,8 +348,10 @@ land_improvements() {
   esac
   log "land: $([ "$code" = 0 ] && echo 1 || echo 0) landed ($slug exit $code), $(( ${#ready[@]} - 1 )) more ready"
 }
-if [ -n "$followup" ]; then step "2c land: skipped (--followup)"; else step "2c land: the longest-waiting ready improve-* branch"; fi
-[ -n "$followup" ] || ( land_improvements ) || log "land step failed rc=$?"
+if [ -n "$followup" ]; then step "2c land: skipped (--followup)"
+elif [ -f "$GUILDERY_HOME/operating/NO_IMPROVE" ]; then step "2c land: skipped (operating/NO_IMPROVE)"
+else step "2c land: the longest-waiting ready improve-* branch"; fi
+[ -n "$followup" ] || [ -f "$GUILDERY_HOME/operating/NO_IMPROVE" ] || ( land_improvements ) || log "land step failed rc=$?"
 
 #     Next to it, the improve queue (proposal 2026-10-06-d24): a Go that
 #     bin/guildery spawn refused for a full pool waits in
@@ -355,6 +359,8 @@ if [ -n "$followup" ]; then step "2c land: skipped (--followup)"; else step "2c 
 #     w + m < POOL_MAX, guildery.conf pool_counts) the oldest becomes one
 #     `from: improve-queue` mail to the governor, « relance improve-<id> », and
 #     its file is removed. One per regular tick; before the kill-switch, like 2c.
+#     Skipped while operating/NO_IMPROVE exists (no « relance » mail; the
+#     queue stays as it is, though bin/guildery queues nothing then).
 improve_queue() {
   local w total oldest id since
   pool_counts
@@ -373,7 +379,9 @@ improve_queue() {
   } > "$(act -o "$MAILBOXES/governor/$(date -u +%Y%m%dT%H%M%S)-improve-queue-$id.md")" \
     && act rm -f "$IMPROVE_QUEUE_DIR/$id" && log "improve-queue: improve-$id relaunched, $(( IMPROVE_QUEUED - 1 )) more waiting"
 }
-[ -n "$followup" ] || ( improve_queue ) || log "improve-queue step failed rc=$?"
+if [ -n "$followup" ]; then :
+elif [ -f "$GUILDERY_HOME/operating/NO_IMPROVE" ]; then step "2c improve-queue: skipped (operating/NO_IMPROVE)"
+else ( improve_queue ) || log "improve-queue step failed rc=$?"; fi
 
 # What the governor's ops run was woken for. After it ends, only new mail
 # re-wakes it: mail it failed to drain waits for the next regular tick.
@@ -397,9 +405,12 @@ else step "3' build: no operating/NO_BUILD"; fi
 #     regular ticks only. After the kill-switch: a new PR is a message that
 #     wakes AIOps, so nothing leaves under PAUSE or a hard stop. A no-op in an
 #     instance (operating/instances.md § 1). Its stderr goes to tick.log; it
-#     never fails the tick.
+#     never fails the tick. Skipped while operating/NO_IMPROVE exists (a new
+#     PR wakes AIOps to review it into a card: framing work), its stamp left
+#     alone so the pass is due the moment the directive is lifted.
 ipr_last="$RUNTIME/instance-prs.last"
 if [ -n "$followup" ]; then step "3' instance-prs: skipped (--followup)"
+elif [ -f "$GUILDERY_HOME/operating/NO_IMPROVE" ]; then step "3' instance-prs: skipped (operating/NO_IMPROVE)"
 elif [ ! -e "$ipr_last" ] || [ $(( tick_at - $(stat -c %Y "$ipr_last") )) -ge $(( INSTANCE_PRS_EVERY_MIN * 60 - 30 )) ]; then
   step "3' instance-prs: due (every $INSTANCE_PRS_EVERY_MIN min)"
   act touch -d "@$tick_at" "$ipr_last"

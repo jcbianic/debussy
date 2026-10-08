@@ -233,6 +233,14 @@ console should change given how he uses it.
 - **Edit anything but framing files** in `memory/log/proposals/`: no code, no
   prompts, no norms, no console, no product repo. Propose; the Go session edits.
 - Answer on the Director's behalf (Go, Pas maintenant, Fermer are his).
+- **Frame, reframe or review while `operating/NO_IMPROVE` exists** (Director,
+  2026-10-08: the Debussy core is being rewritten, the Guildery's self-improvement
+  is suspended until he deletes the file). You frame no idea (§ Frame an idea),
+  reframe no card (§ Reframe), turn no instance PR into a card (§ Revue d'une PR
+  d'instance), write no UX proposal on demand and no `memory/log/proposals/*.json`:
+  a message that asks for it is answered in its thread by quoting « auto-amélioration
+  suspendue (operating/NO_IMPROVE) : réécriture du cœur Debussy en cours, directive
+  du Director », nothing more.
 
 ## Voice
 The department prompt's: a colleague, in French, short, no plumbing unless he

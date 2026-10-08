@@ -98,7 +98,8 @@ reap_worktrees() {
 }
 reap_worktrees || true
 
-# Paused (operating/PAUSE) or stopped by the weekly quota (runtime/quota.hardstop):
+# Paused (operating/PAUSE), stopped by the weekly quota (runtime/quota.hardstop)
+# or, for weekly and production, under operating/NO_IMPROVE:
 # no session, no prompt; the purges above still ran. Exit 0: a skipped pass is
 # not a failed unit. The next timer, after the Director resumes, does the work.
 # The production analyst's timer pass also follows its cadence: operating/production.json
@@ -124,6 +125,11 @@ cadence() { # → why the timer's production pass skips, or nothing
   return 0
 }
 skip=""; [ -f "$HARDSTOP_FILE" ] && skip="quota hard-stop"; [ -f "$PAUSE_FILE" ] && skip=paused
+# operating/NO_IMPROVE (Director's directive 2026-10-08): weekly and production
+# write the improvement proposals (memory/log/proposals/*.json), so they run no
+# session; daily (a review, no proposal) is unchanged.
+[ -z "$skip" ] && [ -f "$GUILDERY_HOME/operating/NO_IMPROVE" ] && { [ "$mode" = weekly ] || [ "$mode" = production ]; } &&
+  skip="auto-amélioration suspendue (operating/NO_IMPROVE) : réécriture du cœur Debussy en cours, directive du Director"
 [ -z "$skip" ] && [ "$mode" = production ] && [ -z "$manual" ] && skip=$(cadence)
 if [ -n "$skip" ]; then
   echo "$(date -Iseconds) compact $mode $day skipped: $skip" >> "$LOGS/compact.log"

@@ -23,7 +23,8 @@ The page never acts. Every answer (a message, an ask answer, a verdict on a PR,
 a reply to a proposal) is written to bridge/inbox/ like a Discord message, and
 the governor applies it with a trace (Mauricio's rule: an answer is recorded,
 then applied). The exceptions: PAUSE, the kill-switch (« Reprendre » also
-removes runtime/quota.hardstop), DISCORD_OFF, NO_BUILD (« Concerts ») and
+removes runtime/quota.hardstop), DISCORD_OFF, NO_BUILD (« Concerts »), NO_IMPROVE (the
+auto-amélioration directive: the Director lifts it by deleting the file) and
 NO_VERIFY (« Répétitions »), which are files, and the remote access (« Ouvrir » writes
 REMOTE_ON, « Couper » removes it, « Autoriser… »/« Retirer » edit
 operating/remote-devices.json); his merge of a release into main from the Livraison tab, done by the
@@ -149,6 +150,8 @@ PAUSE = HOME / "operating/PAUSE"   # the kill-switch: no session starts (bin/gui
 HARDSTOP = RUNTIME / "quota.hardstop"   # the weekly quota's hard stop (bin/tick): the same, until « Reprendre »
 DISCORD_OFF = Path(C["DISCORD_OFF_FILE"])   # nothing posted to Discord while it exists (bin/notify, bin/tick)
 NO_BUILD = HOME / "operating/NO_BUILD"   # orchestre à l'arrêt: no chantier spawns (bin/guildery, bin/tick)
+NO_IMPROVE = HOME / "operating/NO_IMPROVE"   # auto-amélioration suspendue (Director, 2026-10-08): no improve-* spawn, landing, framing, Go, idea (bin/guildery, bin/tick, bin/compact); lifted by deleting the file
+IMPROVE_OFF_MSG = "auto-amélioration suspendue (operating/NO_IMPROVE) : réécriture du cœur Debussy en cours, directive du Director"
 NO_VERIFY = HOME / "operating/NO_VERIFY"   # Répétitions à l'arrêt: bin/verify's worker takes no request
 REMOTE_ON = HOME / "operating/REMOTE_ON"   # remote access open (Discord `REMOTE ON`, bin/responder, or « Ouvrir »); absent = closed
 DEVICES_FILE = HOME / "operating/remote-devices.json"   # {ip: name}: the remote devices authorised from the console (0600)
@@ -5173,7 +5176,7 @@ REMOTE = Remote()
 
 def watched_signature(include_events: bool) -> str:
     h = hashlib.sha1()
-    paths = [HOME / "bridge/asks.md", PAUSE, HARDSTOP, DISCORD_OFF, NO_BUILD, NO_VERIFY, BUDGET, RUNTIME / "usage.json", RUNTIME / "logs/tick.log",
+    paths = [HOME / "bridge/asks.md", PAUSE, HARDSTOP, DISCORD_OFF, NO_BUILD, NO_IMPROVE, NO_VERIFY, BUDGET, RUNTIME / "usage.json", RUNTIME / "logs/tick.log",
              RUNTIME / "drive/state.json", RUNTIME / "drive/verdict.json"]
     dirs = [INBOX, INBOX / "processed", OUTBOX, OUTBOX / "sent", MAIL, SESSIONS, LOG / "proposals",
             LOG / "daily", LOG / "weekly", HOME / "memory/journal", BRIEFS, HOME / "bridge/review", CONVERSATIONS, SUMMARIES,
@@ -6022,6 +6025,7 @@ def build_state() -> dict:
         "hardstop": {"on": HARDSTOP.exists(), "text": read(HARDSTOP).strip()[:300]},   # the quota's hard stop, apart from his pause
         "discord_off": {"on": DISCORD_OFF.exists(), "text": read(DISCORD_OFF).strip()[:300]},
         "build_off": {"on": NO_BUILD.exists(), "text": read(NO_BUILD).strip()[:300]},
+        "improve_off": {"on": NO_IMPROVE.exists(), "text": read(NO_IMPROVE).strip()[:300]},   # auto-amélioration suspendue: the board is frozen
         "verify_off": {"on": NO_VERIFY.exists(), "text": read(NO_VERIFY).strip()[:300]},
         "heartbeat": heartbeat(),   # the tick's last run: the page warns when it stopped
         "remote": REMOTE.view(),   # État › Accès distant
@@ -6445,6 +6449,8 @@ def act(path: str, d: dict) -> dict:
                  "close": "**Fermer.** Ne la repropose pas."}
         if answer not in lines:
             raise ValueError("réponse inconnue")
+        if NO_IMPROVE.exists() and answer in ("go", "reframe"):
+            raise ValueError(IMPROVE_OFF_MSG)   # later and close stay allowed
         if answer == "reframe" and not note:
             raise ValueError("une note est requise pour recadrer")
         if p["stage"] == "dropped" and answer != "close":
@@ -6474,6 +6480,8 @@ def act(path: str, d: dict) -> dict:
         text = clean(d.get("text"), 4000)
         if not text:
             raise ValueError("idée vide")
+        if NO_IMPROVE.exists():
+            raise ValueError(IMPROVE_OFF_MSG)   # dropping an idea wakes AIOps to frame it
         meta, where, s = {"to": "ops", "channel": "console"}, "", d.get("screen")
         if isinstance(s, dict) and re.fullmatch(r"[\w./-]{1,80}", route := str(s.get("route") or "")):
             dr = s.get("drawer") if isinstance(s.get("drawer"), dict) else {}

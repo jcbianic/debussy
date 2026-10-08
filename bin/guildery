@@ -78,7 +78,8 @@ guildery spawn <role> [opts] -- <prompt…>
     the role starts with a PAUSE_ALLOW prefix, or `thread` is listed and it is a
     conversation turn), runtime/quota.hardstop or usage check 3 (the weekly hard
     cap), usage check 4 (quota unknown; QUOTA_UNKNOWN_ALLOW, same form, or
-    --force-unknown), operating/NO_BUILD for a chantier, the pace without --force.
+    --force-unknown), operating/NO_BUILD for a chantier, operating/NO_IMPROVE for an
+    improve-* (--force and --resume included; no Go queued), the pace without --force.
     Also exit 3, a chantier queued without --force (a chantier started less than
     SPAWN_GAP_S ago, or machine_saturation): it waits in runtime/spawn-queue/ and
     the tick starts it; don't relaunch it.
@@ -200,6 +201,14 @@ cmd_spawn() {
   # (conversations, governor, committee, briefs, compaction, improve-*) runs.
   if [ -f "$GUILDERY_HOME/operating/NO_BUILD" ] && is_worker "$role" "$thread"; then
     echo "refusing to spawn $role: usine à l'arrêt (operating/NO_BUILD): no chantier starts until the Director turns chantiers back on; wait for it, don't retry" >&2
+    exit 3
+  fi
+  # Auto-amélioration suspendue (operating/NO_IMPROVE, directive of the
+  # Director 2026-10-08): no improve-* starts, a resume included, --force or
+  # not. Refused here, before the improve pool below, so no Go is put in
+  # runtime/improve-queue/ either.
+  if [ -f "$GUILDERY_HOME/operating/NO_IMPROVE" ] && [[ $role == improve-* ]]; then
+    echo "refusing to spawn $role: auto-amélioration suspendue (operating/NO_IMPROVE) : réécriture du cœur Debussy en cours, directive du Director; wait for the Director to lift it, don't retry" >&2
     exit 3
   fi
   # Kill-switch (operating/PAUSE, « En pause », Discord PAUSE): nothing new

@@ -5,7 +5,7 @@
 // Loaded before the page script; uses its globals (S, tab, thread, gal, esc, md, linkify, dayhm,
 // ago, choice, drafts, busy, opened, send, store, render, go, cardClick, talk,
 // convsOf, curConv, answered, answeredMark, openThread, itemSessions, whoChip, renderActivity,
-// renderJournal, subNav, navLabel, nameOf, ideaScreen, toggleDemoNote, demoDocs, demoBlock, relDeck, hm, pageRev, consoleStale, reloadConsole,
+// renderJournal, subNav, navLabel, nameOf, ideaScreen, improveOff, toggleDemoNote, demoDocs, demoBlock, relDeck, hm, pageRev, consoleStale, reloadConsole,
 // pinMark) at call time only.
 "use strict";
 
@@ -21,7 +21,13 @@ const IMP_ANSWERS = {go: "Go", later: "Pas maintenant", reframe: "Recadrer…", 
 // Its sub-tabs are the tree's (index.html NAV): #self/board, activity, journal, usage. Above them
 // all, the console's own version (proposal 2026-10-04-d40): the one loaded, the server's, a reload.
 function renderSelf(sub) {
-  return subNav("self") + consoleVersion() + ({board: renderBoard, activity: renderActivity, journal: renderJournal, usage: renderUsage}[sub] || renderBoard)();
+  return subNav("self") + improveBanner() + consoleVersion() + ({board: renderBoard, activity: renderActivity, journal: renderJournal, usage: renderUsage}[sub] || renderBoard)();
+}
+// The directive of the Director (operating/NO_IMPROVE, 2026-10-08): the whole tab says the board is frozen.
+function improveBanner() {
+  if (!improveOff()) return "";
+  return `<div class="banner warn"><b>Auto-amélioration suspendue :</b> le tableau est gelé, pas de Go, pas de Recadrer, pas de nouvelle idée, pas de landing,
+    tant que le Director n'a pas levé la directive${S.improve_off.text ? ` (${esc(S.improve_off.text)})` : ""}. « Pas maintenant » et « Fermer » restent possibles.</div>`;
 }
 function consoleVersion() {
   const stale = consoleStale();
@@ -90,7 +96,9 @@ function renderBoard() {
   const pick = phone && !q ? opened["imp-col"] || (cols[1].n ? "framed" : (cols.find(c => c.n) || cols[1]).k) : "";
   const strip = pick ? `<div class="impcols" role="tablist" aria-label="Colonnes du Tableau">${cols.map(c =>
     `<button role="tab" class="${c.k === pick ? "on" : ""}" aria-selected="${c.k === pick}" title="${esc(c.sub)}" onclick="opened['imp-col']='${c.k}';render()">${c.l}<b>${c.n}</b></button>`).join("")}</div>` : "";
-  const form = phone
+  const form = improveOff() ? `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Déposer une idée</h2>
+      <p class="small muted" style="margin-top:0">Suspendu : aucune idée n'est prise tant que la directive du Director tient.</p></section>`
+    : phone
     ? `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec" style="justify-content:space-between;margin-bottom:8px">Déposer une idée
         <button class="talk" style="min-height:44px;margin:-12px -5px" aria-expanded="${opened["imp-how"] ? "true" : "false"}" onclick="opened['imp-how']=!opened['imp-how'];render()">comment ça marche</button></h2>
       ${opened["imp-how"] ? `<p class="small muted" style="margin-top:0">${how}</p>` : ""}
@@ -276,7 +284,8 @@ function impParent(e, k) {
 // The card's drawer: the idea, its framing, his answer, its sessions.
 function impDetail(i) {
   const key = "prop" + i.id, sel = choice[key];
-  const allowed = {dropped: ["close"], framed: ["go", "later", "reframe", "close"], building: ["close"]}[i.stage] || [];
+  const allowed = ({dropped: ["close"], framed: ["go", "later", "reframe", "close"], building: ["close"]}[i.stage] || [])
+    .filter(k => !improveOff() || (k !== "go" && k !== "reframe"));   // frozen board: later and close only (bin/console /api/proposal)
   const stage = (IMP_STAGES.find(([k]) => k === i.stage) || [, "Fermée"])[1];
   const r = i.reply, ev = i.evidence || [];
   // Each section folded to 3 lines with its own « lire plus » (opened['fr' + key + '-' + section]).
@@ -350,6 +359,7 @@ function sendProp(id) {
     () => { delete drafts[key]; choice[key] = null; });
 }
 function sendIdea() {
+  if (improveOff()) return alert("Auto-amélioration suspendue : aucune idée n'est prise tant que le Director n'a pas levé la directive.");
   const text = (drafts.idea || "").trim();
   if (!text) return alert("Écris ton idée.");
   // Its conversation is `proposal-<id>` (bin/console /api/idea): picked before the state brings it.
