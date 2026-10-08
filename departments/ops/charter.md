@@ -34,8 +34,11 @@ Valeur du jour, datée, avec sa source, sur la page du département dans la
 console (`bin/console`, `kpis`, recalculée toutes les 10 min) ; ci-dessous,
 celle du 2026-10-08. Fenêtre de 7 j sauf mention.
 - **Améliorations livrées par semaine** : slugs `improve-*` dont `bin/land` a
-  écrit un `land.ok` (`memory/log/events/`), sur 7 j et par semaine ISO.
-  Au 2026-10-08 : 204 sur 7 j (S40 : 76, S41 : 128 au jeudi).
+  écrit un `land.ok` (`memory/log/events/`), sur 7 j et par semaine ISO. Pas de
+  source avant le 2026-10-03 16:38 (création de `bin/land`) : une semaine
+  d'avant s'affiche « pas de source », pas 0 ; la semaine et la fenêtre de 7 j
+  qui la chevauchent, « partielle ». Au 2026-10-08 : 205 sur 7 j (partiel) ;
+  S38, S39 : pas de source ; S40 : 76 (partielle) ; S41 : 129 au jeudi.
 - **Délai idée → cadrage** : heures entre l'idée déposée et son cadrage (heure
   du fichier `memory/log/proposals/*.json`, qu'un recadrage réécrit), cartes
   cadrées sur 7 j : médiane, min, max et effectif. Source : le tableau
@@ -43,15 +46,17 @@ celle du 2026-10-08. Fenêtre de 7 j sauf mention.
 - **Minutes du Directeur par amélioration** (proxy) : ses minutes de console
   sur les onglets Auto-amélioration (`self/*`, `bin/lib/ux.py stats`) divisées
   par les améliorations livrées. Un plafond : une vue compte tant que l'onglet
-  est affiché. Au 2026-10-08 : 5 min (1099 min, 204 livrées).
+  est affiché. Au 2026-10-08 : 5 min (1099 min, 205 livrées).
 - **Tokens par release** : non mesuré : il manque les tokens consommés par
   session dans `runtime/sessions/` (le record n'a que `context_tokens` et
   `cost_usd`). Fréquence visée : par release livrée.
-- **Releases par semaine** : commits « Release x.y.z » sur `origin/main`
-  d'inklyne, sur 7 j (et 14 j en regard). Au 2026-10-08 : 3 (4 sur 14 j :
-  1.3.9, 1.3.11, 1.3.12, 1.3.13).
+- **Releases par semaine** : versions livrées sur `main` d'inklyne, une par
+  commit « Release x.y.z » (sa date) ou, sans lui, par tag `vx.y.z` mergé dans
+  `origin/main` (la date du tag : 1.3.10 n'a pas de commit « Release »), sur
+  7 j (et 14 j en regard). Au 2026-10-08 : 4 (5 sur 14 j : 1.3.9, 1.3.10,
+  1.3.11, 1.3.12, 1.3.13).
 - **Minutes du Directeur par release** (proxy, partagé avec le maestro, défini
-  dans sa charte) : au 2026-10-08, 273 min par release.
+  dans sa charte) : au 2026-10-08, 204 min par release.
 - **Friction de la console** : rebonds, clics rageurs, erreurs et
   allers-retours de `python3 bin/lib/ux.py stats`, attendue en baisse après
   une amélioration UX livrée. Au 2026-10-08 : 534 (454 rebonds, 13 clics

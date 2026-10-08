@@ -1099,6 +1099,7 @@ NORTH_STAR_BASELINE = HOME / "bridge/data/north-star-baseline.md"
 SECURITY_EVERY_S = 600   # the open `dept:security` issues: one gh call at most this often (refresh_gh)
 _KPI: dict = {"at": 0.0, "out": {}}
 _KPI_LOCK = threading.Lock()
+LAND_OK_SINCE = datetime(2026, 10, 3, 16, 38, tzinfo=PARIS)   # bin/land's first commit (e278da3): no land.ok before
 
 
 def ratio(ok: int, n: int) -> str:
@@ -1162,21 +1163,52 @@ def kpi_ci_at_review(reviews: list[dict], results: list[dict]) -> dict:
     return {"green": green, "n": len(reviews), "miss": miss}
 
 
-def kpi_main_log(text: str) -> dict:
-    """inklyne's main, first parents, as `git log --format=%x1e%cI%x09%s%n%b`: the releases
-    merged (subject « Release x.y.z (#n) ») and the reverts (a subject or a squashed line
-    « Revert "… »), each with its commit's day."""
-    rels, reverts = [], []
+def kpi_main_log(text: str, tags: str = "") -> dict:
+    """inklyne's main, first parents, as `git log --format=%x1e%cI%x09%s%n%b`, and its tags v<x.y.z>
+    merged into it (`for-each-ref --format=%(refname:short)%09%(creatordate:iso-strict)`): the
+    releases, one per version, from a commit « Release x.y.z (#n) » (its day) or else its tag (the
+    tag's day: 1.3.10 was merged without one), newest first; and the reverts (a subject or a
+    squashed line « Revert "… »), each with its commit's day."""
+    rels, reverts = {}, []
     for c in text.split("\x1e")[1:]:
         head, _, body = c.partition("\n")
         day, _, subj = head.partition("\t")
         if m := re.match(r"Release (\d+\.\d+\.\d+)\b", subj):
-            rels.append({"version": m[1], "day": day[:10]})
+            rels.setdefault(m[1], day[:10])
         for line in (subj, *body.splitlines()):
             line = line.strip().lstrip("*").strip()
             if line.startswith('Revert "'):
                 reverts.append({"day": day[:10], "subject": line[:120]})
-    return {"releases": rels, "reverts": reverts}
+    for line in tags.splitlines():
+        name, _, day = line.partition("\t")
+        if m := re.fullmatch(r"v(\d+\.\d+\.\d+)", name.strip()):
+            rels.setdefault(m[1], day[:10])
+    return {"releases": [{"version": v, "day": d} for v, d in sorted(rels.items(), key=lambda x: x[1], reverse=True)],
+            "reverts": reverts}
+
+
+def kpi_north_star(md: str) -> dict | None:
+    """Product: the newest complete week of query 2a (departments/data/kpi-framework-v2.md) in the
+    file Data archives it in, with the date that run was executed (a line « Exécutée le
+    AAAA-MM-JJ » before its table, markdown or psql). None without a complete week dated so."""
+    run, cols, best = None, None, None
+    for line in md.splitlines():
+        if m := re.search(r"(?i)(?:ex[ée]cut[ée]e?s?\s+le|date d'ex[ée]cution\s*:?)\s*(\d{4}-\d{2}-\d{2})", line):
+            run, cols = m[1], None
+            continue
+        if "|" not in line or re.fullmatch(r"[\s|:+-]*", line):
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if "week" in cells and "active_writers" in cells:
+            cols = {h: i for i, h in enumerate(cells)}
+            continue
+        if not cols or not run or len(cells) < len(cols):
+            continue
+        row = {k: cells[i] for k, i in cols.items()}
+        if row.get("complete", "").lower() in ("t", "true", "vrai") and re.fullmatch(r"\d{4}-\d{2}-\d{2}", row["week"]) \
+                and (not best or row["week"] >= best["week"]):
+            best = {k: row.get(k, "?") for k in ("week", "active_writers", "active_3plus_days", "minutes_total")} | {"run": run}
+    return best
 
 
 def kpi_complexity(md: str) -> dict | None:
@@ -1193,9 +1225,12 @@ def kpi_complexity(md: str) -> dict | None:
     return now and {"now": pick(now), "base": base and {"release": base[0], **pick(base)}}
 
 
-def kpi_lands(lands: dict, today) -> dict:
+def kpi_lands(lands: dict, today, src_since: datetime | None = None) -> dict:
     """AIOps: the improvements landed (an improve-<id> slug's land.ok, bin/land) over the last
-    KPI_DAYS days and per ISO week, the last four."""
+    KPI_DAYS days and per ISO week, the last four. Before `src_since` (LAND_OK_SINCE) there is
+    no land.ok at all: a week wholly before it has n None (« pas de source », not 0), the week
+    it starts in and a window that begins before it are partial."""
+    src = src_since or LAND_OK_SINCE
     since = today - timedelta(days=KPI_DAYS - 1)
     weeks = {(today - timedelta(weeks=i)).isocalendar()[:2]: 0 for i in range(3, -1, -1)}
     n = 0
@@ -1207,7 +1242,13 @@ def kpi_lands(lands: dict, today) -> dict:
         n += d >= since
         if d.isocalendar()[:2] in weeks:
             weeks[d.isocalendar()[:2]] += 1
-    return {"n": n, "weeks": [{"week": f"S{w}", "n": v} for (_, w), v in weeks.items()]}
+    start = lambda d: datetime.combine(d, datetime.min.time(), PARIS)   # noqa: E731
+    out = []
+    for (y, w), v in weeks.items():
+        mon = datetime.fromisocalendar(y, w, 1).date()
+        none = start(mon + timedelta(days=7)) <= src
+        out.append({"week": f"S{w}", "n": None if none else v, "partial": not none and start(mon) < src})
+    return {"n": n, "partial": start(since) < src, "weeks": out}
 
 
 def kpi_framing(board: list[dict], since: datetime) -> list[float]:
@@ -1264,7 +1305,8 @@ def kpis_compute(sess: list[dict], board: list[dict]) -> dict:
 
     main = lambda: once("main", lambda: kpi_main_log(igit(   # noqa: E731
         "log", "origin/main", "--first-parent", f"--since={max(KPI_DAYS, REVERT_DAYS)} days ago",
-        "--format=%x1e%cI%x09%s%n%b")))
+        "--format=%x1e%cI%x09%s%n%b"), igit(
+        "for-each-ref", "--merged=origin/main", "--format=%(refname:short)%09%(creatordate:iso-strict)", "refs/tags/v*")))
     rels7 = lambda: [r for r in main()["releases"] if r["day"] >= since]   # noqa: E731
     evs = lambda: once("events", lambda: kpi_events(max(KPI_DAYS, REVERT_DAYS), (   # noqa: E731
         "pr.reviewed", "pr.opened", "pr.merged", "message.director")))
@@ -1286,14 +1328,15 @@ def kpis_compute(sess: list[dict], board: list[dict]) -> dict:
                 and e["ts"][:10] >= since]
         return (per_release(rel_min, n) + " par release",
                 f"{rel_min:.0f} min sur Releases et Démos, {n} release{'s' if n > 1 else ''} livrée{'s' if n > 1 else ''} ; "
-                f"console en tout {ux_minutes(ux()['views']):.0f} min ; {len(msgs)} messages envoyés. "
+                f"console en tout {ux_minutes(ux()['views']):.0f} min ; {len(msgs)} messages et réponses, boutons compris. "
                 "Plafond : une vue compte tant que l'onglet est affiché")
 
     def north_star():
-        if not NORTH_STAR_BASELINE.is_file():
+        ns = kpi_north_star(read(NORTH_STAR_BASELINE)) if NORTH_STAR_BASELINE.is_file() else None
+        if not ns:
             return None
-        return (f"relevé du {iso(NORTH_STAR_BASELINE.stat().st_mtime)[:10]}",
-                "bridge/data/north-star-baseline.md (requête 2a exécutée par le Directeur, archivée par Data)")
+        return (f'{ns["active_writers"]} actifs · {ns["active_3plus_days"]} sur ≥ 3 j · {ns["minutes_total"]} min',
+                f'semaine du {ns["week"]}, requête 2a exécutée le {ns["run"]} (bridge/data/north-star-baseline.md)')
 
     def reverts():
         rv = [x for x in main()["reverts"] if x["day"] >= since_rev]
@@ -1326,7 +1369,11 @@ def kpis_compute(sess: list[dict], board: list[dict]) -> dict:
 
     def landed():
         lw = lands()
-        return str(lw["n"]), " · ".join(f'{w["week"]} : {w["n"]}' for w in lw["weeks"])
+        parts = " · ".join(f'{w["week"]} : pas de source' if w["n"] is None else f'{w["week"]} : {w["n"]}' + (" (partielle)" if w["partial"] else "")
+                           for w in lw["weeks"])
+        start = LAND_OK_SINCE.isoformat(sep=" ")[:16]
+        return (str(lw["n"]) + (" (partiel)" if lw["partial"] else ""),
+                parts + f" ; land.ok depuis le {start} (création de bin/land)")
 
     def framing():
         h = kpi_framing(board, since_dt)
@@ -1369,7 +1416,8 @@ def kpis_compute(sess: list[dict], board: list[dict]) -> dict:
              director_minutes, "")],
         "product": [
             ("north_star", "Étoile polaire weekly-active-writers", "departments/data/kpi-framework-v2.md § 2a, exécutée par le Directeur",
-             north_star, "le premier relevé de la requête 2a, exécutée par le Directeur sur la prod et archivé par Data dans bridge/data/north-star-baseline.md"),
+             north_star, "un relevé daté de la requête 2a : une semaine complète et sa date d'exécution, exécutée par le Directeur sur la prod "
+                         "et archivée par Data dans bridge/data/north-star-baseline.md (ligne « Exécutée le AAAA-MM-JJ », puis le tableau)"),
             ("trace", "Complétude de la trace", "issues et PR de la release",
              None, "un contrôle qui lise le bloc de trace des issues et PR (la revue vérifie sa présence, aucun script ne le compte)")],
         "tech": [
@@ -1425,11 +1473,15 @@ def kpis_compute(sess: list[dict], board: list[dict]) -> dict:
                 got, missing = None, f"une source lisible ({type(e).__name__} : {one_line(str(e), 160)})"
             out[dept].append(row | ({"value": got[0], "detail": got[1], "measured": True} if got
                                     else {"value": "non mesuré", "detail": f"il manque {missing}", "measured": False}))
-    rows = [r for v in out.values() for r in v]
-    ok = sum(r["measured"] for r in rows)
-    out["data"] = [{"key": "integrity", "label": "Intégrité des métriques", "source": "ces KPI (bin/console kpis)",
-                    "freq": KPI_FREQ, "at": at, "measured": True, "value": f"{ok}/{len(rows)} KPI mesurés",
-                    "detail": "chacun avec sa source et sa date ; non mesurés : " + " · ".join(r["label"] for r in rows if not r["measured"])}]
+    # Coverage, not integrity (source and date are set by construction); a KPI two charters share
+    # (director_minutes: the maestro's and AIOps's) counts once.
+    keys = {}
+    for r in (r for v in out.values() for r in v):
+        keys.setdefault(r["key"], r)
+    ok = sum(r["measured"] for r in keys.values())
+    out["data"] = [{"key": "coverage", "label": "KPI mesurés (couverture)", "source": "ces KPI (bin/console kpis), clés distinctes",
+                    "freq": KPI_FREQ, "at": at, "measured": True, "value": f"{ok}/{len(keys)}",
+                    "detail": "non mesurés : " + " · ".join(r["label"] for r in keys.values() if not r["measured"])}]
     return out
 
 

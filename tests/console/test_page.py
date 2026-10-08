@@ -5,7 +5,7 @@ kpis_compute, its value of the day from each source, « non mesuré » when a so
 import json
 import re
 import unittest
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from html.parser import HTMLParser
 from unittest import mock
 
@@ -90,6 +90,22 @@ LEDGER = """# Metrics history
 | v1.3.11 | 2026-10-04 | 154628 | 27 | ? | 86 | 87 |
 | v1.3.10 | 2026-10-02 | 154564 | 30 | ? | 88 | 90 |
 """
+TAGS = f"v1.3.13\t{ts(0)}\nv1.3.10\t{ts(3)}\nv1.3.10-rc1\t{ts(4)}\n"
+NORTH_STAR = """# Baseline de l'étoile polaire
+
+Exécutée le 2026-10-06
+| week | complete | active_writers | wrote_any | active_3plus_days | minutes_total |
+|---|---|---|---|---|---|
+| 2026-09-29 | t | 10 | 15 | 3 | 280 |
+| 2026-10-06 | f | 1 | 2 | 0 | 9 |
+
+Exécutée le 2026-10-13
+| week | complete | active_writers | wrote_any | active_3plus_days | minutes_total |
+|---|---|---|---|---|---|
+| 2026-09-29 | t | 10 | 15 | 3 | 281 |
+| 2026-10-05 | t | 12 | 18 | 4 | 310 |
+| 2026-10-12 | f | 3 | 4 | 1 | 30 |
+"""
 
 
 class KpiSources(unittest.TestCase):
@@ -119,9 +135,21 @@ class KpiSources(unittest.TestCase):
         self.assertEqual(c["miss"], [2, 3, 4, 5])
 
     def test_main_log_releases_and_reverts(self):
-        m = SERVER.kpi_main_log(MAIN_LOG)
-        self.assertEqual([r["version"] for r in m["releases"]], ["1.3.13"])
+        m = SERVER.kpi_main_log(MAIN_LOG, TAGS)
+        # 1.3.13 by its commit's day (not its tag's), 1.3.10 by its tag alone, the -rc tag ignored
+        self.assertEqual([(r["version"], r["day"]) for r in m["releases"]], [("1.3.13", ts(1)[:10]), ("1.3.10", ts(3)[:10])])
         self.assertEqual([r["subject"][:25] for r in m["reverts"]], ['Revert "test(landing): on', 'Revert "fix(b): two (#220'])
+
+    def test_north_star_reads_the_newest_complete_week_with_its_run_date(self):
+        self.assertEqual(SERVER.kpi_north_star(NORTH_STAR), {"week": "2026-10-05", "active_writers": "12", "active_3plus_days": "4",
+                                                            "minutes_total": "310", "run": "2026-10-13"})
+        psql = ("Exécutée le 2026-10-07\n week | complete | active_writers | wrote_any | active_3plus_days | minutes_total\n"
+                "------------+----------+----------------+-----------+-------------------+---------------\n"
+                " 2026-09-28 | t        |              9 |        14 |                 3 |           250\n"
+                " 2026-10-05 | f        |              2 |         3 |                 0 |            20\n(2 rows)\n")
+        self.assertEqual(SERVER.kpi_north_star(psql)["week"], "2026-09-28")
+        self.assertIsNone(SERVER.kpi_north_star(psql.replace("Exécutée le 2026-10-07", "")))   # no run date: no value
+        self.assertIsNone(SERVER.kpi_north_star(psql.replace("| t ", "| f ")))                  # no complete week
 
     def test_complexity_reads_the_pending_row_against_the_last_frozen(self):
         c = SERVER.kpi_complexity(LEDGER)
@@ -132,9 +160,19 @@ class KpiSources(unittest.TestCase):
     def test_lands_count_improvements_only_in_the_window(self):
         today = datetime.now(SERVER.PARIS).date()
         c = SERVER.kpi_lands({"improve-a": {"ts": ts(1)}, "improve-b": {"ts": ts(6)}, "improve-c": {"ts": ts(9)},
-                               "land-svc": {"ts": ts(1)}}, today)
-        self.assertEqual(c["n"], 2)
+                               "land-svc": {"ts": ts(1)}}, today, datetime(2000, 1, 1, tzinfo=SERVER.PARIS))
+        self.assertEqual((c["n"], c["partial"]), (2, False))
         self.assertEqual(sum(w["n"] for w in c["weeks"]), 3)   # four ISO weeks: c (9 days ago) is in them
+
+    def test_lands_before_bin_land_are_no_source_not_zero(self):
+        # 2026-10-08 is a Thursday of S41; land.ok starts on Saturday 2026-10-03 16:38, in S40
+        src = datetime(2026, 10, 3, 16, 38, tzinfo=SERVER.PARIS)
+        c = SERVER.kpi_lands({"improve-a": {"ts": "2026-10-04T10:00:00+02:00"}, "improve-b": {"ts": "2026-10-07T10:00:00+02:00"}},
+                             date(2026, 10, 8), src)
+        self.assertEqual([(w["week"], w["n"], w["partial"]) for w in c["weeks"]],
+                         [("S38", None, False), ("S39", None, False), ("S40", 1, True), ("S41", 1, False)])
+        self.assertEqual((c["n"], c["partial"]), (2, True))   # the 7 days start on 2026-10-02, before the source
+        self.assertFalse(SERVER.kpi_lands({}, date(2026, 10, 10), src)["partial"])   # from 2026-10-04 on: whole
 
     def test_ratio_keeps_the_raw_counts(self):
         self.assertEqual(SERVER.ratio(149, 195), "76 % (149/195)")
@@ -145,9 +183,10 @@ class Kpis(unittest.TestCase):
     """kpis_compute end to end on a throwaway home: inklyne's git, the events, the review results."""
     def setUp(self):
         self.home = tmp_home(self)
-        self.git = lambda *a, **k: MAIN_LOG if a[0] == "log" else LEDGER
+        self.git = lambda *a, **k: MAIN_LOG if a[0] == "log" else TAGS if a[0] == "for-each-ref" else LEDGER
         for name, value in (("LOG", self.home / "memory/log"), ("RUNTIME", self.home / "runtime"), ("_LAND_OK", {}),
                             ("NORTH_STAR_BASELINE", self.home / "bridge/data/north-star-baseline.md"),
+                            ("LAND_OK_SINCE", datetime(2000, 1, 1, tzinfo=SERVER.PARIS)),
                             ("igit", lambda *a, **k: self.git(*a, **k))):
             p = mock.patch.object(SERVER, name, value)
             p.start()
@@ -172,7 +211,7 @@ class Kpis(unittest.TestCase):
         out = SERVER.kpis_compute([], [])
         self.assertEqual(self.kpi(out, "qa", "ci_green")["value"], "100 % (1/1) revues")
         self.assertEqual(self.kpi(out, "tech", "reverts")["value"], "200 % (2/1)")
-        self.assertEqual(self.kpi(out, "governor", "releases_moving")["value"], "1 livrée · 1 PR intégrées")
+        self.assertEqual(self.kpi(out, "governor", "releases_moving")["value"], "2 livrées · 1 PR intégrées")   # 1.3.13, and 1.3.10 by its tag
         self.assertEqual(self.kpi(out, "ops", "landed")["value"], "1")
         self.assertEqual(self.kpi(out, "security", "findings")["value"], "2")
         for rows in out.values():
@@ -182,8 +221,9 @@ class Kpis(unittest.TestCase):
                     self.assertTrue(r["source"] or not r["measured"])
                     self.assertEqual(r["value"] == "non mesuré", not r["measured"])
                     self.assertTrue(r["measured"] or r["detail"].startswith("il manque "))
-        rows = [r for d, v in out.items() if d != "data" for r in v]
-        self.assertEqual(out["data"][0]["value"], f'{sum(r["measured"] for r in rows)}/{len(rows)} KPI mesurés')
+        keys = {r["key"]: r for d, v in out.items() if d != "data" for r in v}
+        self.assertEqual(len(keys), sum(len(v) for d, v in out.items() if d != "data") - 1)   # director_minutes: two charters, one KPI
+        self.assertEqual(out["data"][0]["value"], f'{sum(r["measured"] for r in keys.values())}/{len(keys)}')
 
     def test_a_failing_source_gives_no_value(self):
         def down(*a, **k):
@@ -197,13 +237,17 @@ class Kpis(unittest.TestCase):
                 self.assertIn("not a git repository", r["detail"])
         self.assertTrue(self.kpi(out, "air", "success")["measured"])   # the others still computed
 
-    def test_north_star_only_from_the_directors_archived_run(self):
+    def test_north_star_only_from_a_dated_complete_week(self):
         self.assertFalse(self.kpi(SERVER.kpis_compute([], []), "product", "north_star")["measured"])
         SERVER.NORTH_STAR_BASELINE.parent.mkdir(parents=True)
-        SERVER.NORTH_STAR_BASELINE.write_text("| week | active_writers |\n")
+        SERVER.NORTH_STAR_BASELINE.write_text("| week | complete | active_writers | wrote_any | active_3plus_days | minutes_total |\n"
+                                              "| 2026-10-05 | t | 12 | 18 | 4 | 310 |\n")   # the table without its run date
         r = self.kpi(SERVER.kpis_compute([], []), "product", "north_star")
-        self.assertTrue(r["measured"])
-        self.assertRegex(r["value"], r"^relevé du \d{4}-\d{2}-\d{2}$")
+        self.assertEqual((r["value"], r["measured"]), ("non mesuré", False))
+        SERVER.NORTH_STAR_BASELINE.write_text(NORTH_STAR)
+        r = self.kpi(SERVER.kpis_compute([], []), "product", "north_star")
+        self.assertEqual(r["value"], "12 actifs · 4 sur ≥ 3 j · 310 min")
+        self.assertIn("semaine du 2026-10-05, requête 2a exécutée le 2026-10-13", r["detail"])
 
 
 if __name__ == "__main__":

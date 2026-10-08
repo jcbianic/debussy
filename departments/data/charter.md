@@ -24,7 +24,8 @@ Un changement L4–L5 : il rédige une proposition de changement de norme. L0–
 
 ## KPI
 Valeur du jour, datée, avec sa source, sur la page du département dans la console (`bin/console`, `kpis`, recalculée toutes les 10 min) ; ci-dessous, celle du 2026-10-08.
-- **Intégrité des métriques** : chaque chiffre publié cite sa requête et sa date d'exécution ; effectifs bruts, jamais un pourcentage seul ; ruptures de série consignées au registre ; aucun chiffre sans source (« non mesuré : il manque X »). Mesure : KPI des chartes qui ont une valeur du jour, sourcée et datée, sur ceux qu'elles définissent (les autres départements). Source : la console (`bin/console`, `kpis`). Fréquence : 10 min. Au 2026-10-08 : 14/26. Data relit chaque définition de KPI des chartes. Limite connue : le signal `events` de la console compte la Guildery, pas Inklyne.
+- **Intégrité des métriques** (règle, pas un chiffre) : chaque chiffre publié cite sa requête et sa date d'exécution ; effectifs bruts, jamais un pourcentage seul ; ruptures de série consignées au registre ; aucun chiffre sans source (« non mesuré : il manque X »). Data relit chaque définition de KPI des chartes. Limite connue : le signal `events` de la console compte la Guildery, pas Inklyne.
+- **KPI mesurés (couverture)** : KPI des autres chartes qui ont une valeur du jour, sur ceux qu'elles définissent, en clés distinctes (un KPI partagé, comme les minutes du Directeur par release du maestro et d'AIOps, compte une fois). Une couverture, pas l'intégrité : la console pose la source et la date par construction. Source : la console (`bin/console`, `kpis`). Fréquence : 10 min. Au 2026-10-08 : 13/25.
 
 ## Hors périmètre
 - Priorités, milestones, trace : Product
