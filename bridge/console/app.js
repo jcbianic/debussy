@@ -2793,6 +2793,10 @@ function demoIndex() {
       ticket: num != null ? "pr-" + num : d.folder ? "dir-" + d.folder : d.release ? "release-" + d.release : "other",
       nums: pr ? [pr.number, ...(pr.issues || [])] : num != null ? [num] : []};
   });
+  // A pair's two halves (bin/console demos(): pair, side) point at each other: same folder, kind and key.
+  const half = (d, s) => `${d.folder}|${d.kind}|${d.pair}|${s}`;
+  const halves = new Map(list.filter(d => d.side === "avant" || d.side === "apres").map(d => [half(d, d.side), d.path]));
+  list.forEach(d => { d.mate = d.side === "avant" || d.side === "apres" ? halves.get(half(d, d.side === "avant" ? "apres" : "avant")) || null : null; });
   demoMemo = {S, list};
   return list;
 }
@@ -2812,9 +2816,16 @@ function demoChip(n, label) {
 const demoThumb = d => d.kind === "video"
   ? `<video src="/files/${esc(d.path)}#t=0.1" muted playsinline preload="metadata"></video><span class="play">▶</span>`
   : `<img src="/files/${esc(d.path)}" alt="${esc(d.name)}" loading="lazy">`;
+const demoExpect = t => t ? `<div class="dexpect" title="ce qui doit changer, ce qui ne doit pas bouger">${esc(t)}</div>` : "";
 function demoFig(d) {
   return `<figure class="panel" data-key="demo-${esc(d.path)}"><button class="dthumb" data-demo="${esc(d.path)}" onclick="openGallery(this)" title="Ouvrir dans la galerie">${demoThumb(d)}</button>
-    <figcaption class="small"><b>${esc(d.name)}</b> <span class="muted">${dayhm(d.mtime)}</span></figcaption></figure>`;
+    <figcaption class="small"><b>${esc(d.name)}</b> <span class="muted">${dayhm(d.mtime)}</span>${demoExpect(d.expect)}</figcaption></figure>`;
+}
+// A pair (proposal 2026-10-08-d25): Avant | Après in one figure, the expected change below; either half opens both side by side.
+function demoPair(a, b) {
+  const half = (d, label) => `<button class="dthumb" data-demo="${esc(d.path)}" onclick="openGallery(this)" title="Ouvrir avant/après côte à côte">${demoThumb(d)}<span class="dside">${label}</span></button>`;
+  return `<figure class="panel dpair" data-key="demo-${esc(a.path)}"><div class="dpair-row">${half(a, "Avant")}${half(b, "Après")}</div>
+    <figcaption class="small"><b>${esc(a.pair)}</b> <span class="muted">${dayhm(b.mtime)}</span>${demoExpect(a.expect || b.expect)}</figcaption></figure>`;
 }
 const demoDocs = {};
 function toggleDemoNote(path, missing = "Introuvable.") {
@@ -2827,13 +2838,15 @@ function toggleDemoNote(path, missing = "Introuvable.") {
   }
   render();
 }
-function demoBlock(ds, byName = true) {   // the notes of one ticket (read in place), then its media in file order
+function demoBlock(ds, byName = true) {   // the notes of one ticket (read in place), then its media in file order, a pair at its avant
   const media = ds.filter(d => d.kind !== "md"), notes = ds.filter(d => d.kind === "md");
   if (byName) media.sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true}));
+  const by = new Map(media.map(d => [d.path, d]));
+  const fig = d => !by.has(d.mate) ? demoFig(d) : d.side === "avant" ? demoPair(d, by.get(d.mate)) : "";
   return notes.map(d => `<div class="dnote"><button class="small ${opened["dn-" + d.path] ? "sel" : ""}" onclick="toggleDemoNote('${esc(d.path)}')">📝 ${esc(d.name)}</button>
         <span class="small muted">${dayhm(d.mtime)}</span>
         ${opened["dn-" + d.path] ? `<div class="md small panel">${md(demoDocs[d.path])}</div>` : ""}</div>`).join("")
-    + (media.length ? `<div class="demos">${media.map(demoFig).join("")}</div>` : "");
+    + (media.length ? `<div class="demos">${media.map(fig).join("")}</div>` : "");
 }
 function ticketHead(d) {
   const gh = n => `<a href="https://github.com/${S.repo}/issues/${n}" target="_blank">#${n}</a>`;
@@ -2896,12 +2909,14 @@ function renderDemos(arg) {
 // The demos shown around the one clicked (the filtered Démos view, or the
 // ticket's in a card's drawer), in their order. ←/→ or the strip switch the
 // active pane; « Côte à côte » shows A beside B, « Superposer » wipes B over A
-// (two captures: before/after, light/dark).
+// (two captures: before/after, light/dark). A pair's half opens side by side, A = avant, B = après.
 let gal = null, galSeen = "";   // gal: {paths, a, b, on: "a"|"b", mode: "one"|"two"|"wipe", full, x, all}
 function openGallery(el) {
   const scope = el.closest(".detail, .demoview") || document;
   const paths = [...new Set([...scope.querySelectorAll("[data-demo]")].map(e => e.dataset.demo))];
   gal = {paths, a: el.dataset.demo, b: null, on: "a", mode: "one", full: false, x: 50};
+  const mate = galMate(gal.a);
+  if (mate) Object.assign(gal, mate.side === "avant" ? {a: mate.path, b: gal.a, on: "b"} : {b: mate.path}, {mode: "two"});
   render();
 }
 // From a chip: tab, thread, hash and scroll stay; `all` (pr-N, release-X) is the Démos tab's address for the same set.
@@ -2912,6 +2927,10 @@ function openDemos(paths, all) {
 function galItems() {   // gal.extra: items outside bridge/review/'s index (a department's deliverables)
   const by = new Map(demoIndex().map(d => [d.path, d]));
   return gal.paths.map(p => by.get(p) || (gal.extra || {})[p]).filter(Boolean);
+}
+function galMate(p, image) {   // the other half of p's pair among the gallery's items (a capture for « Superposer »)
+  const ds = galItems(), d = ds.find(x => x.path === p), m = d && d.mate && ds.find(x => x.path === d.mate);
+  return m && (!image || m.kind === "image" && d.kind === "image") ? m : null;
 }
 function galNext(from, dir, ok = () => true) {   // the next item after `from` that passes ok, wrapping; `from` itself if none
   const ds = galItems(), i = ds.findIndex(d => d.path === from);
@@ -2926,11 +2945,17 @@ function galPick(path, other) {   // the strip: the active pane, or the other on
   gal[pane] = path; gal.on = pane; render();
 }
 function galFocus(pane) { if (gal.mode !== "one" && gal.on !== pane) { gal.on = pane; render(); } }
-function galMode(m) {
-  const kind = p => (galItems().find(d => d.path === p) || {}).kind;
+function galMode(m) {   // B: the other half of A's pair if it has one, else the next item
+  const kind = p => (galItems().find(d => d.path === p) || {}).kind, mate = m !== "one" && galMate(gal.a, m === "wipe");
+  const pickB = ok => {
+    if (mate) [gal.a, gal.b] = mate.side === "avant" ? [mate.path, gal.a] : [gal.a, mate.path];
+    else gal.b = galNext(gal.a, 1, ok);
+    gal.on = "b";
+  };
   if (m === "one") { if (gal.on === "b") [gal.a, gal.b] = [gal.b, gal.a]; gal.on = "a"; }
-  else if (m === "wipe" && (kind(gal.b) !== "image" || gal.b === gal.a)) { gal.b = galNext(gal.a, 1, d => d.kind === "image"); gal.on = "b"; }
-  else if (!gal.b || gal.b === gal.a) { gal.b = galNext(gal.a, 1); gal.on = "b"; }
+  else if (mate && gal.mode === "one") pickB();
+  else if (m === "wipe" && (kind(gal.b) !== "image" || gal.b === gal.a)) pickB(d => d.kind === "image");
+  else if (!gal.b || gal.b === gal.a) pickB();
   gal.mode = m; render();
 }
 function galSwap() { [gal.a, gal.b] = [gal.b, gal.a]; render(); }
@@ -2993,7 +3018,8 @@ function renderGallery() {
       <span class="spacer"></span>${gal.all ? `<a class="small" href="#demos/${esc(gal.all)}">tout voir dans Démos →</a>` : ""}
       <span class="small muted hide-m">${two ? "vignette : panneau actif · Maj+clic : l'autre · " : ""}← → · Échap</span>
       <span class="small muted">${items.findIndex(d => d.path === cur) + 1} / ${items.length}</span>
-      <button class="small" onclick="galClose()" title="fermer (Échap)">✕</button></div>`;
+      <button class="small" onclick="galClose()" title="fermer (Échap)">✕</button></div>`
+    + [...new Set(shown.map(d => d.expect).filter(Boolean))].map(t => `<div class="gal-expect small"><b>À regarder</b> ${esc(t)}</div>`).join("");
   const strip = items.map(d => {
     const t = d.path === gal.a ? "a" : two && d.path === gal.b ? "b" : "";
     return `<button class="${t} ${d.path === cur ? "cur" : ""}" data-key="gs-${esc(d.path)}" data-gal="${esc(d.path)}" title="${esc(d.name)}" onclick="galPick(this.dataset.gal, event.shiftKey)">${demoThumb(d)}${two && t ? `<span class="tag ${t}">${t.toUpperCase()}</span>` : ""}</button>`;

@@ -665,7 +665,10 @@ Name every demo after what it shows, so the console files it under its ticket
 and release (the ticket card and its drawer show it; that is where the Director
 watches it): `bridge/review/pr-<n>-<what>.<ext>` (`<n>` = the PR or its issue),
 one `pr-<n>.md` note per ticket saying what to look at, `release-<x.y.z>-…` for a
-release-wide one, and a subfolder (`promo/`) for a collection with no ticket.
+release-wide one, and a subfolder (`promo/`) for a collection with no ticket. A
+before/after is a pair `<key>-avant.<ext>` / `<key>-apres.<ext>` with its
+expected text `<key>.txt`, as `operating/prompts/video.md` § *Avant/après*
+says: put that rule in every demo brief, screenshots alone included.
 
 A console message `pr: <n>` + `verdict: proof` (his « Preuve… » on a PR card)
 is the `pr <n>` recipe with the types and contexts of the `proof:` line it

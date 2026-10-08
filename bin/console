@@ -2155,27 +2155,61 @@ def docs() -> list[dict]:
     return out
 
 
+DEMO_EXT = {".png": "image", ".jpg": "image", ".jpeg": "image", ".gif": "image", ".webp": "image",
+            ".webm": "video", ".mp4": "video", ".md": "md"}
+DEMO_SIDE = re.compile(r"^(.+?)-(avant-apres|avant|apres)$")
+
+
 def demos() -> list[dict]:
     """Media and notes under bridge/review/, subfolders included (not their
     `src-*` build sources). The name says what a file shows: `pr-<n>-…` (a PR or
     issue number, the page resolves which), `release-<x.y.z>…` and
     `<x.y.z>-q<n>` (a grill question: `grill-1.4.0-q6-…`, Design's
-    `design-1.4.0-q6-…`); a subfolder (`promo/`) is a collection of its own."""
+    `design-1.4.0-q6-…`); a subfolder (`promo/`) is a collection of its own.
+    A pair (proposal 2026-10-08-d25, operating/prompts/video.md): `<key>-avant` and
+    `<key>-apres` of one kind in one folder get `pair` (the key) and `side`
+    (avant, apres; `both` for a `<key>-avant-apres` composite); a `<key>-avant`
+    without its `-apres` pairs with the bare `<key>` of its kind, that exact name
+    only. `expect` is `<key>.txt` (else `<name>.txt`), at most 300 characters;
+    the .txt files are not demos."""
     root = HOME / "bridge/review"
-    out = []
-    for p in sorted(root.rglob("*"), key=lambda p: -p.stat().st_mtime):
+    files, txt = [], set()
+    for p in root.rglob("*"):
         rel = p.relative_to(root)
-        if not p.is_file() or p.name == "README.md" or any(d.startswith(("src-", "__")) for d in rel.parts[:-1]) \
-                or p.suffix.lower() not in (".png", ".jpg", ".jpeg", ".gif", ".webp", ".webm", ".mp4", ".md"):
+        if not p.is_file() or any(d.startswith(("src-", "__")) for d in rel.parts[:-1]):
             continue
+        ext = p.suffix.lower()
+        if ext == ".txt":
+            txt.add(rel.as_posix()[:-4])
+        elif ext in DEMO_EXT and p.name != "README.md":
+            files.append((p.stat().st_mtime, p, rel, DEMO_EXT[ext], rel.as_posix()[:-len(ext)]))
+    files.sort(key=lambda f: -f[0])
+    side = {}   # relative path -> (key path, side)
+    for _, p, rel, kind, stem in files:
+        m = kind != "md" and DEMO_SIDE.match(p.stem)
+        if m:
+            side[rel] = ((rel.parent / m.group(1)).as_posix(), {"avant-apres": "both"}.get(m.group(2), m.group(2)))
+    halves = {(*side[r], k) for _, _, r, k, _ in files if r in side}
+    for _, _, rel, kind, stem in files:   # a bare <key> is the après of a lone <key>-avant of its kind
+        if rel not in side and (stem, "avant", kind) in halves and (stem, "apres", kind) not in halves:
+            side[rel] = (stem, "apres")
+
+    def expect(*stems) -> str | None:
+        s = next((s for s in stems if s in txt), None)
+        t = "\n".join(" ".join(ln.split()) for ln in read(root / f"{s}.txt").splitlines() if ln.strip()) if s else ""
+        return (t if len(t) <= 300 else t[:299].rstrip() + "…") or None
+
+    out = []
+    for mtime, p, rel, kind, stem in files:
         num = re.search(r"(?:^|[-_])(?:pr|issue)-?(\d{3,5})(?=\D|$)", p.stem, re.I)
         ver = re.search(r"release-(\d+\.\d+(?:\.\d+)?)", p.stem, re.I)
         gq = re.search(r"(?:^|[-_])(\d+\.\d+\.\d+)-(q\d+)(?=\D|$)", p.stem, re.I)
-        out.append({"path": str(p.relative_to(HOME)), "name": p.name, "mtime": iso(p.stat().st_mtime),
-                    "kind": "video" if p.suffix.lower() in (".webm", ".mp4") else "md" if p.suffix.lower() == ".md" else "image",
+        key, sd = side.get(rel, (None, None))
+        out.append({"path": str(p.relative_to(HOME)), "name": p.name, "mtime": iso(mtime), "kind": kind,
                     "num": int(num.group(1)) if num else None, "release": ver.group(1) if ver else None,
                     "grill": gq.group(1) if gq else None, "q": gq.group(2).lower() if gq else None,
-                    "folder": "/".join(rel.parts[:-1])})
+                    "folder": "/".join(rel.parts[:-1]), "pair": key.rsplit("/", 1)[-1] if key else None, "side": sd,
+                    "expect": expect(*filter(None, (key, stem))) if kind != "md" else None})
     return out
 
 

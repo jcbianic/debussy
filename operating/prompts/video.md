@@ -130,6 +130,22 @@ not a delivery.
 
 ## Recipes
 
+### Avant/après: one name, one expected text
+Every before/after delivered to `bridge/review/`, video or screenshot, by any
+session (this one, a `demo-<n>` planche, an `improve-<id>` capture), is a pair
+of files with one key: `<key>-avant.<ext>` and `<key>-apres.<ext>`. The key is
+the ticket, then the scene, then the contexts:
+`pr-2372-username-invalid-dark-fr-mobile`, `improve-<id>-board-jour`. A
+side-by-side composite in one file keeps `<key>-avant-apres.<ext>`. No other
+spelling (`before-`, `-after`, `-avant-1`, a bare name for the après): the
+console pairs only these, shows the two halves as one, and opens them side by
+side, avant as A.
+
+Beside the pair, `<key>.txt`, in French, 300 characters at most, plain text:
+what must change between avant and après, and what must not move. The console
+shows it under the pair and in the gallery (cut at 300). A single media may
+have its own, `<name without extension>.txt`. The note (`pr-<n>.md`) stays.
+
 ### pr <n>
 What PR <n> changes, on screen, after the change.
 - Read the PR (`gh pr view <n> -R jcbianic/inklyne`), its issue and the brief:
@@ -161,7 +177,8 @@ The same journey before and after PR <n>, side by side, held step by step.
   sibling's venv or node_modules may be reused read-only. At the end stop both
   pairs, drop the databases, remove the worktrees.
 - When AVANT doesn't show the bug at a step, film what it does and say so.
-- Note: `pr-<n>.md`, per step what AVANT shows and what APRÈS shows.
+- Note: `pr-<n>.md`, per step what AVANT shows and what APRÈS shows; and
+  `pr-<n>-<what>.txt`, the expected change (*Avant/après* above).
 
 ### release <x.y.z>
 The release has all its PRs integrated and goes to the Director's review: its
