@@ -213,12 +213,14 @@ function prStage(pr) {
   if (pr.demo_due && !prKeys(pr).some(n => prMedia(n).length)) return ["proving", "revue OK, démo à faire"];
   return ["ready", `revue OK ${ago(rev.at)}`];
 }
+// The open asks that wait on him about this release (proposal 2026-10-08-d3): unanswered (!a.reply, as counts() and the
+// Boîte), naming its version (a whole token: 1.3.1 doesn't take 1.3.13) or one of its numbers in their question only,
+// not in their options or context, where a transverse decision cites a release in passing.
 function relAsks(rel) {
   const nums = new Set([...rel.prs.flatMap(p => [p.number, ...(p.issues || [])]), ...rel.issues.map(i => i.number)].map(String));
-  return (S.asks.open || []).filter(a => {
-    if (a.raw.includes(rel.version)) return true;
-    return [...a.raw.matchAll(/#(\d{3,5})/g)].some(m => nums.has(m[1]));
-  });
+  const v = rel.version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), ver = new RegExp(`(?<![\\d.])${v}(?!\\.?\\d)`);
+  return (S.asks.open || []).filter(a => !a.reply && (ver.test(a.question || "")
+    || [...(a.question || "").matchAll(/#(\d{3,5})/g)].some(m => nums.has(m[1]))));
 }
 function counts() {
   const rels = S.releases || [];
@@ -1246,7 +1248,7 @@ function renderReleases(arg) {
     const on = stepsOf(rel).some(([k]) => k === relTab[rel.version]) ? relTab[rel.version] : "build";
     const body = on === "build" ? `${pipeline(rel, cols, todo)}
       <div class="rel-foot">
-        <div><h2 class="sec">Décisions liées ${asks.length ? `<span class="chip warn">${asks.length}</span>` : ""}</h2>
+        <div id="rel-${esc(rel.version)}-asks" style="scroll-margin-top:calc(var(--hdrh, 56px) + var(--relbarh, 0px) + 12px)"><h2 class="sec">Décisions liées ${asks.length ? `<span class="chip warn">${asks.length}</span>` : ""}</h2>
           ${asks.map(askCard).join("") || `<div class="empty">Aucune ask ouverte ne mentionne cette release.</div>`}</div>
         <div><h2 class="sec">Message sur ${esc(rel.version)}</h2>
           <div class="form"><textarea data-draft="rel-${esc(rel.version)}" placeholder="Direction, priorité, retour de test… (le maestro le reçoit avec la release en contexte)"></textarea>
@@ -1564,7 +1566,9 @@ function relTabs(rel, on) {
   }).join("")}</nav>`;
 }
 // A tab opens on its step; a session working on it shows first, its thread open.
-function pickStep(v, k) {
+// at: an element to scroll to once the step shows (its « Décisions liées » for the decisions chip), after the
+// card's own scroll (renderReleases' setTimeout).
+function pickStep(v, k, at) {
   relTab[v] = k; store("relTab", relTab);
   const rel = (S.releases || []).find(r => r.version === v);
   if (rel && collapsed[rel.branch]) { collapsed[rel.branch] = false; store("collapsed", collapsed); }
@@ -1572,6 +1576,7 @@ function pickStep(v, k) {
   tab = relScrolled = `releases/${v}/${k}`;
   history.replaceState(null, "", "#" + tab);
   render();
+  if (at) setTimeout(() => document.getElementById(at)?.scrollIntoView({block: "start"}));
 }
 // A step shown (its tab, its Boîte sheet): the transcripts of the sessions working on it, fetched once.
 function stepTranscripts(rel, k) {
@@ -1610,13 +1615,13 @@ function relMine(rel) {
     hq && line(1, "grill", `${pl(hq, "question")} de grill à fort enjeu`, hq),
     !lot && forYou && line(2, "build", `${forYou} PR pour toi`, forYou, {kind: "prs", items: ready.map(p => "pr-" + p.number)}),
     lot && n && line(1, "review", `${pl(n, "bloquant")} de revue`, n),   // a lot's lotForYou: its blockers, its merge
-    asks.length && line(1, "build", pl(asks.length, "décision"), asks.length, {asks: true}),
+    asks.length && line(1, "build", `${pl(asks.length, "décision")} liée${asks.length > 1 ? "s" : ""}`, asks.length, {asks: true}),
     answered.length && line(2, "build", `${pl(answered.length, "carte")} : le maestro a répondu sans lancer`, answered.length, {kind: "answered", items: answered.map(i => "issue-" + i.number)}),
     (rel.ship || {}).ready && line(1, "ship", "bon pour main", 1)].filter(Boolean);
 }
 function relPulse(rel, todo) {
   const v = rel.version, steps = stepsOf(rel).map(([k]) => [k, stepRuns(rel, k)]), groups = {};
-  const chip = (cls, k, txt, title) => `<button type="button" class="chip ${cls}" onclick="pickStep('${esc(v)}','${k}')"${title ? ` title="${esc(title)}"` : ""}>${txt}</button>`;
+  const chip = (cls, k, txt, title, at) => `<button type="button" class="chip ${cls}" onclick="pickStep('${esc(v)}','${k}'${at ? `,'${esc(at)}'` : ""})"${title ? ` title="${esc(title)}"` : ""}>${txt}</button>`;
   relRuns(rel).forEach(s => {
     const k = (steps.find(([, r]) => r.some(x => x.id === s.id)) || ["build"])[0];
     const g = groups[pulseKind(s, k)] ||= {k, runs: []};
@@ -1637,7 +1642,7 @@ function relPulse(rel, todo) {
     G.requested != null && !grillRun(v) && ["grill", "grill demandé"],
     R.requested != null && !reviewRun(v) && ["review", "revue demandée"],
     X.requested != null && !straightRun(v) && ["straight", "mise au carré demandée"]];
-  const wait = [...relMine(rel).map(l => chip("acc", l.step, esc(l.label), "à toi")), ...theirs.filter(Boolean).map(([k, txt]) => chip("", k, esc(txt)))].join("");
+  const wait = [...relMine(rel).map(l => chip("acc", l.step, esc(l.label), "à toi", l.asks && `rel-${v}-asks`)), ...theirs.filter(Boolean).map(([k, txt]) => chip("", k, esc(txt)))].join("");
   return `<div class="relpulse"><div><b>En activité</b>${live || `<span class="muted">rien ne tourne</span>`}</div>
           <div><b>En attente</b>${wait || `<span class="muted">rien</span>`}</div></div>`;
 }
