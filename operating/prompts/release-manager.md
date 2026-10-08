@@ -87,7 +87,7 @@ A wake *Why* « the collector's findings » lists them under *Constats du
 collecteur*, each with its key. The collector only reads; it never sees what
 waits on the Director (a review « ready for Director », his approve, a
 « Bloquée » card, a grill question) nor what waits for a chantier slot at the
-cap. For each finding:
+cap or behind starts held in the spawn queue. For each finding:
 1. **Check it on the live sources** first: the issue or PR (`gh issue view`,
    `gh pr view <n> --json commits,comments,reviews`), `bin/guildery ps`, the
    session's record (`runtime/sessions/<id>.json`) and its transcript, `bin/verify

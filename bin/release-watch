@@ -49,7 +49,9 @@ passed (RS.grill_gate) and until its merge into main. Findings, each a key:
 Never a finding: what waits on the Director (a Guildery review « ready for
 Director » newer than the last commit and no verdict of his since, his « hold »,
 a card labelled status:blocked, an issue in the grill pool or cited by a grill
-question without a settling answer), what waits for a slot at the chantier cap;
+question without a settling answer), what waits for a slot at the chantier cap
+or behind runtime/spawn-queue/ (starts held there, by SPAWN_GAP_S or the
+machine's saturation: a new build would only queue behind them);
 NO_BUILD and PAUSE stop the tick before. A new finding wakes the Release
 Manager at once (like a failure, --force: no slot awaited) with the list; one
 already reported wakes it again only if still there CHECK_RECALL_S later;
@@ -420,7 +422,7 @@ def findings(snap: dict, now: float) -> dict:
     """{key: what}: what nothing faces, in the order issues, PRs, sessions, verify."""
     v, out = snap["version"], {}
     still, quiet = minutes("RELEASE_PR_STILL_MIN", 30), minutes("RELEASE_QUIET_MIN", 15)
-    slot = snap["workers"] < snap["cap"]
+    slot = snap["workers"] < snap["cap"] and not snap["spawns"]
     on = set().union(*(items_of(s) for s in snap["running"] + snap["spawns"]))
     with_pr = {n for p in snap["prs"] + snap["merged"] for n in RS.linked_issues(p)}
     for i in snap["issues"]:

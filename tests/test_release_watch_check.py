@@ -103,15 +103,12 @@ class Collector(unittest.TestCase):
         self.issues = [{"number": 2205, "title": "flaky", "labels": []}]
         self.assertEqual(list(self.found()), ["issue:2205"])
 
-    def test_issue_faced_by_a_pr_a_session_or_a_queued_spawn(self):
-        self.issues = [{"number": n, "title": "t", "labels": []} for n in (2201, 2202, 2203, 2204)]
-        self.pr(2301, body="Closes #2201")
+    def test_issue_faced_by_a_pr_or_a_session(self):
+        self.issues = [{"number": n, "title": "t", "labels": []} for n in (2201, 2202, 2203)]
+        self.pr(2301, body="Closes #2201", committed=NOW)
         self.merged = [{"number": 2302, "headRefName": "2202-fix-x", "body": ""}]
         self.session("build-2203", ["issue-2203"])
-        (self.home / "runtime/spawn-queue").mkdir()
-        (self.home / "runtime/spawn-queue/x-build-2204.json").write_text(json.dumps(
-            {"role": "build-2204", "args": ["--item", "issue-2204", "--release", f"release/{V}"]}))
-        self.assertEqual([k for k in self.found() if k.startswith("issue:")], [])
+        self.assertEqual(self.found(), {})
 
     def test_pr_still_at_its_bound(self):
         self.pr(committed=NOW - 30 * 60 + 1)
@@ -186,6 +183,18 @@ class Collector(unittest.TestCase):
         for n in range(4):
             self.session(f"build-{n}", [f"issue-{n}"], release="1.4.0")
         self.assertEqual(self.found(), {})
+
+    def test_starts_held_in_the_spawn_queue_wait_for_capacity(self):
+        # 1.3.14 on 2026-10-08: 1 worker of 10, 7 builds held by the machine's saturation;
+        # #2268 and three more counted as « sans builder » though any build would queue behind.
+        self.issues = [{"number": 2268, "title": "t", "labels": []}]
+        self.pr()
+        (self.home / "runtime/spawn-queue").mkdir()
+        (self.home / "runtime/spawn-queue/x-build-2309.json").write_text(json.dumps(
+            {"role": "build-2309", "args": ["--item", "issue-2309", "--release", f"release/{V}"]}))
+        self.assertEqual(self.found(), {})
+        (self.home / "runtime/spawn-queue/x-build-2309.json").unlink()
+        self.assertEqual(sorted(self.found()), ["issue:2268", "pr:2373"])
 
     # The pass
 
