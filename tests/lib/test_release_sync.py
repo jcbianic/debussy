@@ -149,5 +149,21 @@ class Sync(unittest.TestCase):
         self.assertEqual(self.verified, [])                                 # neither red nor approved
 
 
+class OpenPrs(unittest.TestCase):
+    """A gh that hangs or answers garbage is a RuntimeError: bin/straighten's scan
+    skips that sync and still starts the other straighten requests."""
+
+    def test_gh_timeout_or_garbage_is_a_runtime_error(self):
+        for effect in (subprocess.TimeoutExpired(["gh"], 60),
+                       subprocess.CompletedProcess(["gh"], 0, stdout="<html>", stderr="")):
+            with self.subTest(effect=type(effect).__name__), \
+                    mock.patch.object(release_sync.subprocess, "run",
+                                      side_effect=effect if isinstance(effect, Exception) else None,
+                                      return_value=effect), \
+                    self.assertRaises(RuntimeError):
+                release_sync.open_prs("o/r", BR)
+
+
+
 if __name__ == "__main__":
     unittest.main()

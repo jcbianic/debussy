@@ -565,9 +565,11 @@ act "$here/brief" scan >>"$tick_log" 2>&1 || log "brief scan failed rc=$?"
 #     release (origin's release/<v>, not merged into main by a merged PR or by
 #     ancestry with its milestone closed, not archived) that origin/main isn't an ancestor of gets
 #     bridge/straighten/<v>.request with first line `sync`, once per head of
-#     main (runtime/sync/<v>.main, its sha): `straighten scan` turns it into a
-#     sync-<v> session (the branch rebased on main, then its open PRs). Not
-#     while straighten-<v> or sync-<v> runs or a request waits: next tick.
+#     main (runtime/sync/<v>.main, its sha): `straighten scan` runs it by
+#     script (bin/lib/release_sync.py: the branch rebased on main, then its
+#     open PRs) and starts a sync-<v> session only on a conflict or a refused
+#     push (improve-2026-10-08-d17).
+#     Not while straighten-<v> or sync-<v> runs or a request waits: next tick.
 #     An auto lot (improve-2026-10-06-d32) follows main the same way once its
 #     PR auto/<lot> → main (label auto) is open: key auto-<lot> (branch
 #     auto/<lot>, runtime/sync/auto-<lot>.main, bridge/straighten/

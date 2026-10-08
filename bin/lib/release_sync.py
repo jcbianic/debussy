@@ -63,12 +63,20 @@ def rebase(cwd, *args) -> tuple[list[str], str] | None:
 
 
 def open_prs(repo: str, br: str) -> list[dict]:
-    out = subprocess.run(["gh", "pr", "list", "-R", repo, "--base", br, "--state", "open", "--limit", "100",
-                          "--json", "number,headRefName,body,closingIssuesReferences,reviewDecision"],
-                         capture_output=True, text=True, timeout=60)
+    """Open PRs onto `br`; a gh failure, timeout or unreadable answer is a
+    RuntimeError, so bin/straighten's scan skips this sync and goes on."""
+    try:
+        out = subprocess.run(["gh", "pr", "list", "-R", repo, "--base", br, "--state", "open", "--limit", "100",
+                              "--json", "number,headRefName,body,closingIssuesReferences,reviewDecision"],
+                             capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise RuntimeError(f"gh pr list --base {br}: {e}") from e
     if out.returncode != 0:
         raise RuntimeError(f"gh pr list --base {br}: {out.stderr.strip()[:300]}")
-    return json.loads(out.stdout)
+    try:
+        return json.loads(out.stdout)
+    except ValueError as e:
+        raise RuntimeError(f"gh pr list --base {br}: unreadable answer ({e})") from e
 
 
 def holder(p: dict, running: list[dict]) -> str:
