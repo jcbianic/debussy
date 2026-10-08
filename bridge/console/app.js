@@ -13,8 +13,8 @@ const NAV = [
     {k: "chat", l: "Maestro", hint: () => { const n = chatUnread(); return n ? `${n} non lu${n > 1 ? "s" : ""}` : S.discord_off.on ? "Discord coupé" : "Discord allumé"; },
       n: c => c.chat, nt: n => `${n} message${n > 1 ? "s" : ""} du maestro non lu${n > 1 ? "s" : ""}`}]},
   {k: "releases", l: "Releases", icon: "releases", kids: [
-    {k: "releases", l: "En cours", hint: () => { if (!S.releases) return "lecture de GitHub…"; const n = S.releases.filter(isLot).length, p = toProd().length;
-      return `${S.releases.length - n} en cours` + (n ? ` · ${n} lot${n > 1 ? "s" : ""} auto` : "") + (p ? ` · ${p} vers la prod` : ""); },
+    {k: "releases", l: "En cours", hint: () => { if (!S.releases) return "lecture de GitHub…"; const n = S.releases.filter(isAuto).length, d = S.releases.filter(isDeps).length, p = toProd().length;
+      return `${S.releases.length - n - d} en cours` + (n ? ` · ${n} lot${n > 1 ? "s" : ""} auto` : "") + (d ? ` · lot deps` : "") + (p ? ` · ${p} vers la prod` : ""); },
       n: c => c.releases, nt: n => `${n} PR prête${n > 1 ? "s" : ""} pour toi`},
     {k: "factory", l: "Orchestre", hint: () => `${poolUsed()}/${(S.pool || {}).pool ?? "?"} en cours`, title: () => poolTitle()},
     {k: "lab", l: "Répétitions", hint: () => { const v = ((S.factory || {}).queues || {}).verify || {}, q = (v.queued || []).length;
@@ -913,7 +913,7 @@ function liveVerdict(pr) {
 function verdictBox(pr, rel) {
   const v = liveVerdict(pr), past = v ? null : S.verdicts[pr.number];
   const key = "pr" + pr.number, sel = choice[key];
-  const labels = {approve: "Bon pour la release", changes: "Changements…", question: "Question…", hold: "En attente"};
+  const labels = {approve: isDeps(rel) ? "Bon pour main" : "Bon pour la release", changes: "Changements…", question: "Question…", hold: "En attente"};
   if (v && !sel) {
     return `<div class="sent ${v.handled ? "muted" : ""}">→ ${esc(labels[v.verdict] || v.verdict).replace("…", "")} · ${dayhm(v.at)} ${v.handled ? "(transmis au maestro)" : "(en attente du maestro)"}
       <button class="small" onclick="choice['${key}']='approve';render()">changer</button></div>`;
@@ -1085,7 +1085,7 @@ function prCard(pr, rel, fold) {
               pending: `<span class="chip warn">CI en cours</span>`, ok: `<span class="chip ok">CI ok</span>`}[pr.ci] || "";
   const k = "pr-d-" + pr.number;
   const issues = (pr.issues || []).map(n => `<a href="https://github.com/${S.repo}/issues/${n}" target="_blank">#${n}</a>`).join(" ");
-  const lot = isLot(rel), mine = !lot && st === "ready" && !liveVerdict(pr);   // waiting on his verdict (a lot's: on bin/auto-merge)
+  const lot = isAuto(rel), mine = !lot && st === "ready" && !liveVerdict(pr);   // waiting on his verdict (an auto lot's: on bin/auto-merge)
   const idle = st === "building" && !sessionsFor(prKeys(pr), pr).length;
   if (fold) {   // « tes retours »: his changes or question sent it back (prStage)
     const v = liveVerdict(pr), back = st === "fixes" && v && (v.verdict === "changes" || v.verdict === "question") && (!pr.review || t(v.at) > t(pr.review.at));
@@ -1250,7 +1250,7 @@ function renderReleases(arg) {
       <button class="small ${choice.newrel ? "" : "primary"}" aria-expanded="${!!choice.newrel}" onclick="toggleNewRelease()">${choice.newrel ? "Fermer" : "＋ Nouvelle release"}</button></div>`;
   const notes = (S.gh_error ? `<div class="banner warn">GitHub ne répond pas (${esc(S.gh_error)}). Données du ${dayhm(S.gh_at)}.</div>` : "")
     + (choice.newrel ? newRelease() : "");
-  if (!S.releases.length) return subNav("releases") + prodBlock() + tools + notes + `<div class="panel" style="padding:1rem" class="empty">Aucune branche release ouverte.</div>`;
+  if (!S.releases.length) return subNav("releases") + depsLaunch() + prodBlock() + tools + notes + `<div class="panel" style="padding:1rem" class="empty">Aucune branche release ouverte.</div>`;
   const rail = [];
   const list = S.releases.map(rel => {
     const stack = (S.stacks || []).find(s => s.branch === rel.branch);
@@ -1270,16 +1270,17 @@ function renderReleases(arg) {
       : `<span class="chip ${stack.status === "up" ? "ok" : stack.status === "building" ? "warn" : "bad"}" title="${esc(stack.detail)}"><span class="dot ${stack.status === "building" ? "live" : ""}"></span>stack ${esc(stack.status)} · ${dayhm(stack.at)}</span>`}
       ${S.portal && (stack.status === "up" || stack.deployed) ? `<a href="${esc(S.portal)}" target="_blank">tester →</a>` : ""}` : `<span class="chip">pas de stack</span>`;
     const current = !lot && rel.branch === S.release_branch ? `<span class="chip vio" title="RELEASE_BRANCH de guildery.conf : la base par défaut de bin/build">sur scène par défaut</span>` : "";
-    const lotChips = lot ? `<span class="chip vio" title="travail auto (sous AUTO_PATHS, les tests, et le périmètre que tu fixes sur chaque objectif, hors chemins protégés) lancé pour ne pas perdre le quota de la semaine : norms/L5-quality.md § « Branches auto/&lt;date&gt; »">auto</span>
+    const lotChips = isDeps(rel) ? `<span class="chip vio" title="les lots Dependabot frontend et backend du mois pris ensemble et rendus verts par la Guildery ; c'est toi qui merges : norms/L5-quality.md § « Mises à jour de dépendances »">deps</span>`
+      : lot ? `<span class="chip vio" title="travail auto (sous AUTO_PATHS, les tests, et le périmètre que tu fixes sur chaque objectif, hors chemins protégés) lancé pour ne pas perdre le quota de la semaine : norms/L5-quality.md § « Branches auto/&lt;date&gt; »">auto</span>
       ${lotClosedChip(rel)}<span class="small muted">${rel.closed ? "livrée dans main une fois ses PR ouvertes finies" : `livrée dans main au reset du ${esc(frDay(rel.date))}`}</span>` : "";
     const ship = rel.to_main ? `<a class="chip acc" href="${esc(rel.to_main.url)}" target="_blank">PR vers main #${rel.to_main.number}</a>`
       : shipped && !lot ? `<span class="chip ok">complète : à toi de merger ${esc(rel.branch)} → main</span>` : "";
     const shut = collapsed[rel.branch] ?? false;
     const forYou = lot ? lotForYou(rel) : cols.ready.filter(p => !liveVerdict(p)).length;
     const badges = (forYou ? `<span class="chip acc">${forYou} pour toi</span>` : "") + (asks.length ? `<span class="chip warn">${asks.length} décision${asks.length > 1 ? "s" : ""}</span>` : "");
-    rail.push([rel.version, (lot ? `<span class="chip vio">auto</span>` : "") + badges, relLabel(rel)]);
+    rail.push([rel.version, (lot ? lotChip(rel) : "") + badges, relLabel(rel)]);
     const on = stepsOf(rel).some(([k]) => k === relTab[rel.version]) ? relTab[rel.version] : "build";
-    const body = on === "build" ? `${pipeline(rel, cols, todo)}
+    const body = on === "build" ? `${isDeps(rel) ? depsBuild(rel) : pipeline(rel, cols, todo)}
       <div class="rel-foot">
         <div id="rel-${esc(rel.version)}-asks" style="scroll-margin-top:calc(var(--hdrh, 56px) + var(--relbarh, 0px) + 12px)"><h2 class="sec">Décisions liées ${asks.length ? `<span class="chip warn">${asks.length}</span>` : ""}</h2>
           ${asks.map(askCard).join("") || `<div class="empty">Aucune ask ouverte ne mentionne cette release.</div>`}</div>
@@ -1297,17 +1298,63 @@ function renderReleases(arg) {
         <div class="rel-sub">
           <span class="progress" title="${cols.merged.length} intégrées · ${cols.mergeq.length} en file de merge · ${cols.ready.length} pour toi · ${cols.proving.length} en preuve · ${cols.building.length} sur scène">
             ${seg("merged", "--ok")}${seg("mergeq", "--accent")}${seg("ready", "--violet")}${seg("proving", "--gray")}${seg("building", "--gray")}</span>
-          <span><b class="num">${cols.merged.length}/${rel.prs.length}</b> PRs intégrées${lot ? lotLine(rel) : issueLine(rel)}</span>
+          <span>${isDeps(rel) ? depsLine(rel) : `<b class="num">${cols.merged.length}/${rel.prs.length}</b> PRs intégrées${lot ? lotLine(rel) : issueLine(rel)}`}</span>
           ${relFacts(rel, stackChip)}
         </div>
         ${relFactsPop(rel)}
         ${relPulse(rel, todo)}
         ${relTabs(rel, on)}
       </div>
-      ${lot ? lotDirection(rel) : relSummary(rel) + relPriority(rel)}
+      ${isDeps(rel) ? depsSummary(rel) : lot ? lotDirection(rel) : relSummary(rel) + relPriority(rel)}
       ${body}</section>`;
   }).join("");
-  return subNav("releases") + prodBlock() + `<div class="relbar">${tools}${relRail("rel", rail)}</div>` + notes + `<div class="rellist">${list}</div>`;
+  return subNav("releases") + depsLaunch() + prodBlock() + `<div class="relbar">${tools}${relRail("rel", rail)}</div>` + notes + `<div class="rellist">${list}</div>`;
+}
+// Without a deps lot open (proposal 2026-10-08-d8), atop En cours: the Dependabot frontend/backend PRs open onto main
+// (S.deps, the last GitHub read) and « Lancer un lot de dépendances » (POST /api/deps/new: bin/tick deps_wake's mail
+// to the maestro, who starts bin/build --deps), greyed with the reason the console would refuse it (bin/console deps_refusal).
+function depsLaunch() {
+  if ((S.releases || []).some(isDeps)) return "";
+  const D = S.deps || {}, P = D.dependabot || [], why = D.refuse || "", k = "deps-new";
+  return `<section class="panel" style="padding:.2rem 1rem .7rem;margin-bottom:16px"><div class="form"><div>
+    <b>Dependabot : ${P.length} PR ouverte${P.length > 1 ? "s" : ""}</b>
+    ${P.length ? `<span class="small">${P.map(p => `<a href="${esc(p.url)}" target="_blank" rel="noopener" title="${esc(p.title)}">#${p.number}</a>`).join(" ")}</span>` : ""}
+    <button class="small" ${why || busy[k] ? "disabled" : ""} title="${esc(why || "le maestro lance bin/build --deps : une branche deps/<mois>, une PR vers main, label deps ; c'est toi qui merges")}" onclick="launchDeps()">Lancer un lot de dépendances</button>
+    ${why ? `<span class="small muted">${esc(why)}</span>` : `<span class="small muted">frontend et backend ; actions, docker et devcontainers restent à toi</span>`}</div></div></section>`;
+}
+function launchDeps() {
+  const P = (S.deps || {}).dependabot || [];
+  if (!confirm(`Lancer un lot de dépendances (${P.map(p => "#" + p.number).join(", ")}) ? Le maestro démarre bin/build --deps.`)) return;
+  send("deps-new", "/api/deps/new", {});
+}
+// A deps lot's line under its title: the Dependabot PRs it replaces, the bumps it withdraws.
+function depsLine(rel) {
+  const D = rel.dependabot || [], w = (rel.withdrawn || []).length;
+  return `Dependabot ${D.map(p => `<a href="${esc(p.url)}" target="_blank" rel="noopener" title="${esc(p.title)}">#${p.number}</a>`).join(" ") || "<span class=\"muted\">aucune PR ouverte</span>"}`
+    + (w ? ` <span class="muted">· ${w} retrait${w > 1 ? "s" : ""}</span>` : "");
+}
+// Its PR's TL;DR, where a release has its summary.
+function depsSummary(rel) {
+  const tm = rel.to_main || {};
+  return `<div class="relsum"><p class="${tm.tldr ? "" : "muted small"}">${tm.tldr ? esc(tm.tldr) : tm.number ? "Pas de TL;DR dans la PR." : `Pas encore de PR vers main : bin/build --deps ${esc(rel.month)} l'ouvre.`}</p>
+    <div class="rs-foot small muted"><span>Lot Dependabot ${esc(rel.month)} · norms/L5-quality.md § « Mises à jour de dépendances » · c'est toi qui merges</span></div></div>`;
+}
+// Its Construction: its PR to main as a release's PR (its review, his verdict when it is ready), the Dependabot PRs it
+// replaces (« Remplace #N » in its body, else not named: arrived after the lot), the bumps its body lists as withdrawn.
+function depsBuild(rel) {
+  const pr = rel.prs.find(p => p.state === "OPEN"), D = rel.dependabot || [], W = rel.withdrawn || [];
+  const txt = s => linkify(s, S.repo).replace(/`([^`]+)`/g, "<code>$1</code>");
+  const card = pr ? prCard(pr, rel) : `<div class="empty">Pas encore de PR vers main : bin/build --deps ${esc(rel.month)} l'ouvre (label deps) une fois le lot vert, son make ci complet dans le corps.</div>`;
+  const repl = D.map(p => `<div class="small" style="margin:.25rem 0"><a href="${esc(p.url)}" target="_blank" rel="noopener">#${p.number}</a> ${esc(p.title)}
+    ${p.named ? `<span class="chip ok">remplacée</span>` : `<span class="chip warn" title="le corps de la PR ne dit pas « Remplace #${p.number} » : ouverte après le lot ?">pas citée</span>`}</div>`).join("")
+    || `<div class="empty">Aucune PR Dependabot frontend/backend ouverte sur main.</div>`;
+  const out = W.length ? `<ul class="small" style="margin:.3rem 0;padding-left:1.2em">${W.map(x => `<li style="margin:.25rem 0">${txt(x)}</li>`).join("")}</ul>`
+    : `<div class="empty">Aucun retrait listé dans le corps de la PR.</div>`;
+  return `<div class="steppanel"><div class="grid2"><div><h2 class="sec">PR vers main</h2>${card}</div>
+    <div><h2 class="sec">PR Dependabot remplacées <span class="chip">${D.length}</span></h2>${repl}
+      <p class="small muted">Dependabot les ferme de lui-même une fois main à ces versions.</p>
+      <h2 class="sec" style="margin-top:1rem">Retraits <span class="chip">${W.length}</span></h2>${out}
+      <p class="small muted">Gardés à leur version précédente, chacun devenu une issue sans milestone.</p></div></div></div>`;
 }
 // « Vers la prod »: the archived releases (not the auto lots) with a gate still open (bin/console
 // gate_pending): archived at their merge, they stay in sight here until they are live.
@@ -1626,17 +1673,28 @@ const reviewBlockers = rel => { const R = rel.review || {}, fs = (R.doc && R.doc
 const REL_STEPS = [["scope", "Cadrage"], ["grill", "Grill"], ["build", "Construction"], ["review", "Revue"], ["straight", "Mise au carré"], ["ship", "Livraison"]];
 const relTab = store("relTab") || {};   // version → the step shown
 const STEP_ROLES = /^(grill|release-review|straighten)-/;
-const relOf = s => String((s.scope || {}).release || "").replace(/^release\//, "").replace(/^auto\//, "auto-").replace(/^v/, "");
+const relOf = s => String((s.scope || {}).release || "").replace(/^release\//, "").replace(/^(auto|deps)\//, "$1-").replace(/^v/, "");
 // An auto lot (kind auto, auto/<date>[-<n>]: bin/console fetch_lots) shows as a release
 // with its own steps: its routine runs, the construction, the review (its
 // audit, « Ce que le lot a livré » first) and his merge into main. No cadrage,
 // grill nor mise au carré: nothing of a lot reads a milestone.
+// A deps lot (kind deps, deps/<YYYY-MM>: fetch_deps, proposal 2026-10-08-d8) is a lot too, with two steps: its
+// Construction (its PR to main, its Guildery review and his verdict, the Dependabot PRs it replaces, the bumps it
+// withdraws) and his merge (deps_ship_view). Its review is its PR's: no Revue step.
 const LOT_STEPS = [["runs", "Routines"], ["build", "Construction"], ["review", "Revue"], ["ship", "Livraison"]];
-const isLot = rel => !!rel && rel.kind === "auto";
-const stepsOf = rel => isLot(rel) ? LOT_STEPS : REL_STEPS;
-const relLabel = rel => isLot(rel) ? rel.version.replace(/^auto-/, "auto ") : rel.version;
-// What a lot waits on him for: his merge once every check is green, the review's standing blockers.
-const lotForYou = rel => (rel.ship && rel.ship.ready ? 1 : 0) + reviewBlockers(rel);
+const DEPS_STEPS = [["build", "Construction"], ["ship", "Livraison"]];
+const isAuto = rel => !!rel && rel.kind === "auto";
+const isDeps = rel => !!rel && rel.kind === "deps";
+const isLot = rel => isAuto(rel) || isDeps(rel);
+const stepsOf = rel => isDeps(rel) ? DEPS_STEPS : isAuto(rel) ? LOT_STEPS : REL_STEPS;
+const relLabel = rel => isAuto(rel) ? rel.version.replace(/^auto-/, "auto ") : isDeps(rel) ? rel.version.replace(/^deps-/, "deps ") : rel.version;
+const lotChip = rel => isDeps(rel) ? `<span class="chip vio">deps</span>` : `<span class="chip vio">auto</span>`;
+// The deps lot's PR waiting on his verdict (prStage ready, as a release's PR), none past his verdict.
+const depsReady = rel => rel.prs.filter(p => p.state === "OPEN" && prStage(p)[0] === "ready" && !liveVerdict(p));
+// What a lot waits on him for: an auto lot's merge once every check is green and the review's standing blockers; a deps
+// lot's PR, for his verdict once reviewed, then for his merge: one thing for him either way.
+const lotForYou = rel => isDeps(rel) ? (depsReady(rel).length || (rel.ship && rel.ship.ready) ? 1 : 0)
+  : (rel.ship && rel.ship.ready ? 1 : 0) + reviewBlockers(rel);
 // A closed lot (runtime/auto-lots, proposal 2026-10-06-d14): at AUTO_LOT_MAX_PRS merged PRs (bin/tick) or by him (closeLot).
 const lotClosedChip = rel => rel.closed ? `<span class="chip wait" title="clos ${esc(dayhm(rel.closed.at))} : plus aucun concert auto n'y part, ses PR en vol y finissent ; le maestro ouvre sa PR vers main dès qu'il n'a plus de PR ouverte">clos (${rel.closed.by === "director" ? "toi" : "seuil"})</span>` : "";
 // The sessions running for one step: its own session (grill-, release-review-,
@@ -1676,7 +1734,18 @@ function lotStepStates(rel) {
     ship: Sh.ready ? ["ok", "tout est vert : à toi de merger"] : !rel.to_main ? ["todo", rel.closed ? (rel.prs.some(p => p.state === "OPEN") ? "PR vers main après ses PR ouvertes" : "PR vers main à ouvrir") : `PR vers main le ${rel.date.slice(8)}/${rel.date.slice(5, 7)}`]
       : [bad.some(c => c.level === "bad") ? "bad" : "cur", `${pl(bad.length, "point")} avant le merge`]};
 }
+// A deps lot's two steps: its PR (prStage, as a release's PR; his verdict « Bon pour main » never merges it) and his merge.
+function depsStepStates(rel) {
+  const Sh = rel.ship || {}, pr = rel.prs.find(p => p.state === "OPEN"), bad = (Sh.checks || []).filter(c => c.level !== "ok");
+  const pl = (k, w) => `${k} ${w}${k > 1 ? "s" : ""}`, [st, why] = pr ? prStage(pr) : ["", ""], v = pr && liveVerdict(pr);
+  const build = !pr ? ["todo", "PR vers main à ouvrir"] : st === "ready" ? (v ? ["ok", "ton verdict : en attente"] : ["cur", "revue OK : ton verdict"])
+    : st === "mergeq" ? ["ok", "bonne pour main selon toi"] : st === "fixes" ? ["bad", why] : st === "proving" ? ["ok", "revue OK"] : ["cur", why];
+  const ship = Sh.ready ? ["ok", "tout est vert : à toi de merger"] : !rel.to_main ? ["todo", "après la PR vers main"]
+    : [bad.some(c => c.level === "bad") ? "bad" : "cur", `${pl(bad.length, "point")} avant le merge`];
+  return {build, ship};
+}
 function stepStates(rel) {
+  if (isDeps(rel)) return depsStepStates(rel);
   if (isLot(rel)) return lotStepStates(rel);
   const v = rel.version, G = rel.grill || {}, R = rel.review || {}, gate = G.gate || {}, P = rel.scope || {}, X = rel.straight || {};
   const merged = rel.prs.filter(p => p.state === "MERGED").length, todo = (R.todo || []).length, n = reviewBlockers(rel);
@@ -1745,10 +1814,10 @@ function pulseKind(s, k) {
 // instead of the line marked asks. prio: 1 holds the release, 2 waits on his verdict (INBOX_PRIO). Construction's
 // lines carry {kind, items}: the drawer keys of what they count, stacked in the Boîte's sheet (buildSheet).
 function relMine(rel) {
-  const v = rel.version, lot = isLot(rel), P = rel.scope || {}, gate = (rel.grill || {}).gate || {}, n = reviewBlockers(rel), asks = relAsks(rel);
+  const v = rel.version, lot = isLot(rel), deps = isDeps(rel), P = rel.scope || {}, gate = (rel.grill || {}).gate || {}, n = reviewBlockers(rel), asks = relAsks(rel);
   const covered = new Set(rel.prs.flatMap(p => p.issues || []));
   const todo = rel.issues.filter(i => i.state === "OPEN" && !covered.has(i.number));
-  const ready = lot ? [] : rel.prs.filter(p => prStage(p)[0] === "ready" && !liveVerdict(p)), forYou = lot ? lotForYou(rel) : ready.length;
+  const ready = deps ? depsReady(rel) : lot ? [] : rel.prs.filter(p => prStage(p)[0] === "ready" && !liveVerdict(p)), forYou = lot && !deps ? lotForYou(rel) : ready.length;
   const hq = grillRun(v) ? 0 : (gate.unanswered || []).length, answered = todo.filter(i => i.who === "director");
   const pl = (k, w) => `${k} ${w}${k > 1 ? "s" : ""}`;
   const line = (prio, step, label, k, x) => ({prio, step, label, n: k, hash: `releases/${v}/${step}`, ...x});
@@ -1756,7 +1825,7 @@ function relMine(rel) {
     !P.agreed && (P.issues || []).length && line(1, "scope", "périmètre à valider", 1),
     P.agreed && (P.recheck || []).length && line(1, "scope", "périmètre à revalider depuis ta validation", 1),
     hq && line(1, "grill", `${pl(hq, "question")} de grill à fort enjeu`, hq),
-    !lot && forYou && line(2, "build", `${forYou} PR pour toi`, forYou, {kind: "prs", items: ready.map(p => "pr-" + p.number)}),
+    (!lot || deps) && forYou && line(2, "build", `${forYou} PR pour toi`, forYou, {kind: "prs", items: ready.map(p => "pr-" + p.number)}),
     lot && n && line(1, "review", `${pl(n, "bloquant")} de revue`, n),   // a lot's lotForYou: its blockers, its merge
     asks.length && line(1, "build", `${pl(asks.length, "décision")} liée${asks.length > 1 ? "s" : ""}`, asks.length, {asks: true}),
     answered.length && line(2, "build", `${pl(answered.length, "carte")} : le maestro a répondu sans lancer`, answered.length, {kind: "answered", items: answered.map(i => "issue-" + i.number)}),
@@ -2287,7 +2356,8 @@ function askNotes(v) {
 // an error or a relaunch shows here without opening the Répétitions tab. LAB_STATUS, labSecs: lab.js.
 function shipCiRuns(rel) {
   const runs = rel.ci_runs || [], what = isLot(rel) ? "du lot" : "de la release";
-  if (!runs.length) return `<p class="small muted">Aucun <code>make ci</code> ${what} pour l'instant (<code>${isLot(rel) ? `bin/verify auto ${esc(rel.branch.replace(/^auto\//, ""))}` : `bin/verify release ${esc(rel.version)}`}</code>).</p>`;
+  const cmd = isDeps(rel) ? `bin/verify deps ${esc(rel.month)}` : isAuto(rel) ? `bin/verify auto ${esc(rel.branch.replace(/^auto\//, ""))}` : `bin/verify release ${esc(rel.version)}`;
+  if (!runs.length) return `<p class="small muted">Aucun <code>make ci</code> ${what} pour l'instant (<code>${cmd}</code>).</p>`;
   return `<h3 class="small" style="margin:.8rem 0 .3rem">Runs <code>make ci</code> ${what} <span class="muted">· ${runs.length} · détail dans <a href="#lab">les Répétitions</a></span></h3>
     <table class="list">${runs.map(x => { const [l, cls] = LAB_STATUS[x.status] || [x.status, ""];
       const why = (x.failed || []).length ? x.failed.map(c => `<span class="chip bad">${esc(c)}</span>`).join(" ") : x.reason ? `<span class="muted">${esc(x.reason)}</span>` : "";
@@ -2331,11 +2401,13 @@ function shipBody(rel) {
       ? `<div class="small muted">${txt(c.detail)}</div>` : ""}${c.id === "notes" ? ack : ""}</span></div>`;
   const checks = `<div class="checks">${(Sh.checks || []).map(row).join("")}</div>`;
   const head = tm ? `<p><a class="chip acc" href="${esc(tm.url)}" target="_blank" rel="noopener">PR vers main #${tm.number}</a> ${esc(tm.title)}
-      <span class="small muted">${esc((tm.merge_state || "").toLowerCase())} · fermera ${(tm.closes || []).length}/${rel.issues.filter(i => i.state === "OPEN").length} issues · tête <code>${esc((rel.head || "").slice(0, 8))}</code></span></p>`
+      <span class="small muted">${esc((tm.merge_state || "").toLowerCase())} · ${isDeps(rel) ? `remplace ${(rel.dependabot || []).filter(p => p.named).map(p => "#" + p.number).join(" ") || "aucune PR Dependabot citée"}`
+        : `fermera ${(tm.closes || []).length}/${rel.issues.filter(i => i.state === "OPEN").length} issues`} · tête <code>${esc((rel.head || "").slice(0, 8))}</code></span></p>`
+    : isDeps(rel) ? `<div class="banner warn small">Pas encore de PR vers main : bin/build --deps ${esc(rel.month)} l'ouvre (label deps) une fois le lot vert, son make ci complet dans le corps.</div>`
     : isLot(rel) ? `<div class="banner warn small">Pas encore de PR vers main : le maestro l'ouvre ${rel.closed ? "dès que le lot clos n'a plus de PR ouverte" : `à l'échéance (${esc(frDay(rel.date))}) ou dès qu'il est clos et n'a plus de PR ouverte`}, le lot rebasé sur main, avec chaque PR et chaque test supprimé ou skippé.</div>`
     : `<div class="banner warn small">Pas encore de PR vers main : la mise au carré la crée en brouillon.</div>`;
   const open = (Sh.checks || []).filter(c => c.level !== "ok").length;
-  const cap = isLot(rel) ? `<div class="form" style="margin:.6rem 0"><div><b class="num" title="PR fusionnées sur ${esc(rel.branch)} / AUTO_LOT_MAX_PRS (guildery.conf) : à ce seuil le tick clôt le lot et les concerts auto suivants partent sur le lot suivant">${rel.prs.filter(p => p.state === "MERGED").length} / ${rel.max_prs} PR</b>
+  const cap = isAuto(rel) ? `<div class="form" style="margin:.6rem 0"><div><b class="num" title="PR fusionnées sur ${esc(rel.branch)} / AUTO_LOT_MAX_PRS (guildery.conf) : à ce seuil le tick clôt le lot et les concerts auto suivants partent sur le lot suivant">${rel.prs.filter(p => p.state === "MERGED").length} / ${rel.max_prs} PR</b>
       ${rel.closed ? lotClosedChip(rel) : rel.merged_main ? "" : `<button class="small" ${busy["lot-close-" + v] ? "disabled" : ""} onclick="closeLot('${esc(v)}')">Clore ce lot et en ouvrir un nouveau</button>`}</div>
       <div class="small">${rel.direction ? `Direction : <b>${esc(rel.direction)}</b> · ses objectifs : ${(rel.routines || []).map(id => `<code>${esc(id)}</code>`).join(" ") || "aucun"}`
         : "Lot par défaut : les objectifs actifs qu'aucun lot dirigé ouvert ne tient"}</div></div>` : "";
@@ -2364,7 +2436,7 @@ function renderArchives(arg) {
   if (!A.length) return `<div class="empty">Aucune release archivée. Une release mergée dans main passe ici d'elle-même et son post-mortem s'écrit.</div>`;
   return `<p class="small muted" style="margin:0 0 12px">Les releases mergées dans main, archivées au merge, chacune avec son post-mortem. La plus récente en premier.</p>`
     + relRail("arch", A.map(a => { const [vc, vl] = a.postmortem ? PM_VERDICT[a.postmortem.verdict] || ["", a.postmortem.verdict || ""] : ["", ""];
-        return isLot(a) ? [a.version, `<span class="chip vio">auto</span>`, relLabel(a)] : [a.version, vl ? `<span class="chip ${vc}">${esc(vl)}</span>` : ""]; }))
+        return isLot(a) ? [a.version, lotChip(a), relLabel(a)] : [a.version, vl ? `<span class="chip ${vc}">${esc(vl)}</span>` : ""]; }))
     + `<div class="rellist">${A.map((a, i) => archiveCard(a, i === 0)).join("")}</div>`;
 }
 // A release's gates after its merge (bin/console refresh_gates, every 10 min while one is open):
@@ -2400,7 +2472,8 @@ function archiveCard(a, first) {
   const run = postmortemRun(v), waiting = run || a.requested != null || busy[nk];
   const prs = a.prs || [], iss = a.issues || [], merged = prs.filter(p => p.state === "MERGED").length, closed = iss.filter(i => i.state !== "OPEN").length;
   const [vc, vl] = pm ? PM_VERDICT[pm.verdict] || ["", pm.verdict || ""] : ["", ""];
-  const state = lot ? `<span class="chip vio" title="lot auto : pas de post-mortem">lot auto</span>`
+  const state = isDeps(a) ? `<span class="chip vio" title="lot deps : pas de post-mortem">lot deps</span>`
+    : lot ? `<span class="chip vio" title="lot auto : pas de post-mortem">lot auto</span>`
     : run ? `<span class="chip run"><span class="dot live"></span>post-mortem en cours · ${dur(run.started_at)}</span>`
     : a.requested != null ? requestedChip("post-mortem demandé")
     : pm ? `<span class="chip ${vc}">${esc(vl)}</span>` : a.failed ? `<span class="chip bad">post-mortem en échec</span>` : `<span class="chip">pas de post-mortem</span>`;
@@ -2415,7 +2488,8 @@ function archiveCard(a, first) {
       ${M.url ? `<a class="chip ok" href="${esc(M.url)}" target="_blank" rel="noopener">mergée dans main #${esc(M.number)}</a>` : ""}
       ${a.milestone ? `<a class="chip" href="${esc(a.milestone.url)}" target="_blank" rel="noopener">milestone ${esc(a.milestone.title)}</a>` : ""}
       <span class="chip" title="${esc(Object.entries(ss.by_kind || {}).map(([k, x]) => `${k} : ${x.count} · ${usd(x.cost_usd)}`).join("\n"))}">${ss.count || 0} session${ss.count > 1 ? "s" : ""} enregistrée${ss.count > 1 ? "s" : ""} · ${usd(ss.cost_usd || 0)}</span>
-      ${lot ? `<span class="chip">${(a.runs || []).length} run${(a.runs || []).length > 1 ? "s" : ""} auto</span>` : ""}${relDemos(a)}${talk("release-" + v, "governor", "Release " + v)}</div>
+      ${isAuto(a) ? `<span class="chip">${(a.runs || []).length} run${(a.runs || []).length > 1 ? "s" : ""} auto</span>` : ""}${relDemos(a)}${talk("release-" + v, "governor", "Release " + v)}</div>
+      ${(a.withdrawn || []).length ? `<div class="small" style="margin-top:.4rem"><b>Retraits :</b><ul>${a.withdrawn.map(x => `<li>${linkify(x, S.repo).replace(/`([^`]+)`/g, "<code>$1</code>")}</li>`).join("")}</ul></div>` : ""}
       ${a.priority ? `<p class="small"><b>Priorité :</b> ${esc(a.priority)}</p>` : ""}
       ${a.summary ? `<div class="relsum"><p>${esc(a.summary)}</p><div class="small muted">Ce que ça a changé pour l'utilisateur</div></div>` : ""}
       ${a.note ? `<p class="small muted">Ta note à l'archivage : ${esc(a.note)}</p>` : ""}</section>`;
@@ -3404,7 +3478,7 @@ const ROUTINE_NONE = "Sans catégorie", ROUTINE_PRIO_CHIP = {haute: "acc", norma
 const routineCat = o => String(o.category || "").trim() || ROUTINE_NONE;
 function routineLots() {
   if (!S.releases) return `<div class="sp-note">GitHub pas encore lu.</div>`;
-  const lots = S.releases.filter(isLot), pl = (n, w) => `${n} ${w}${n > 1 ? "s" : ""}`;
+  const lots = S.releases.filter(isAuto), pl = (n, w) => `${n} ${w}${n > 1 ? "s" : ""}`;
   const chip = {ok: "ok", bad: "bad", cur: "warn", todo: ""};
   return lots.map(rel => {
     const merged = rel.prs.filter(p => p.state === "MERGED").length, open = rel.prs.filter(p => p.state === "OPEN").length;

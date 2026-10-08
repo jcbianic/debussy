@@ -104,11 +104,13 @@ function waitList() {
   [["auto", "voie auto"], ["deps", "voie deps"]].forEach(([lane, item]) => {
     const m = mail.find(x => (x.name || "").endsWith(`-${lane}.md`));
     const note = notes.find(s => s.startsWith(`no ${lane}: `) || s.startsWith(`${lane} mail sent`));
-    out.push(m ? {kind: "lane", item, who: "governor", at: m.at, why: `mail ${lane} en attente dans la boîte du maestro : ${m.text}`}
-      : note && note.startsWith("no ") ? {kind: "lane", item, why: "pas lancée : " + note.slice(`no ${lane}: `.length),
+    // the deps lot open (fetch_deps, proposal 2026-10-08-d8): the row leads to its card in Releases
+    const lot = lane === "deps" && (S.releases || []).find(isDeps), row = {kind: "lane", item, ...(lot ? {href: `#releases/${lot.version}`} : {})};
+    out.push(m ? {...row, who: "governor", at: m.at, why: `mail ${lane} en attente dans la boîte du maestro : ${m.text}`}
+      : note && note.startsWith("no ") ? {...row, why: "pas lancée : " + note.slice(`no ${lane}: `.length),
         who: (LANE_WHO.find(([re]) => re.test(note)) || [0, "governor"])[1]}
-      : note ? {kind: "lane", item, who: "governor", why: note}
-      : {kind: "lane", item, who: "governor", why: `décidée au prochain drive (${dayhm(k.next_drive) || "au prochain battement"}) : le dernier battement n'en était pas un`});
+      : note ? {...row, who: "governor", why: note}
+      : {...row, who: "governor", why: `décidée au prochain drive (${dayhm(k.next_drive) || "au prochain battement"}) : le dernier battement n'en était pas un`});
   });
   return out;
 }

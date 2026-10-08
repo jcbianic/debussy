@@ -1774,7 +1774,8 @@ def tick_tail(n=12) -> list[str]:
 
 # ---------------------------------------------------------------- GitHub
 
-CACHE: dict = {"gh": None, "gh_at": 0, "gh_error": "", "pace": "", "roadmap": None, "roadmap_error": "", "newrel": None}
+CACHE: dict = {"gh": None, "gh_at": 0, "gh_error": "", "pace": "", "roadmap": None, "roadmap_error": "", "newrel": None,
+               "deps": []}
 GH_LOCK = threading.Lock()
 GH_SAVED = RUNTIME / "console-gh.json"   # the last good read, reloaded at start: a restart no longer empties Releases
 
@@ -1782,7 +1783,7 @@ GH_SAVED = RUNTIME / "console-gh.json"   # the last good read, reloaded at start
 def gh_cache_save():
     try:   # a field json can't write only loses the file, never the read
         tmp = GH_SAVED.with_suffix(".tmp")
-        tmp.write_text(json.dumps({k: CACHE[k] for k in ("gh", "newrel", "roadmap")} | {"gh_at": time.time()},
+        tmp.write_text(json.dumps({k: CACHE[k] for k in ("gh", "newrel", "roadmap", "deps")} | {"gh_at": time.time()},
                                   ensure_ascii=False))
         os.replace(tmp, GH_SAVED)
     except Exception as e:
@@ -1795,7 +1796,8 @@ def gh_cache_load():
     except (OSError, ValueError):
         return
     if isinstance(d, dict) and isinstance(d.get("gh"), list):
-        CACHE.update(gh=d["gh"], newrel=d.get("newrel"), roadmap=d.get("roadmap"), gh_at=d.get("gh_at") or 0)
+        CACHE.update(gh=d["gh"], newrel=d.get("newrel"), roadmap=d.get("roadmap"), deps=d.get("deps") or [],
+                     gh_at=d.get("gh_at") or 0)
 
 
 def gh(*args, timeout=60):
@@ -2389,7 +2391,8 @@ def pr_diff_target(n: int) -> dict | None:
             m = pr.get("merge_sha") or ""
             return m and {"sha": m, "base": f"{m}^1", "range": [f"{m}^1", m], "need": [m]}
         on = pr.get("stacked_on")
-        base = next((p["sha"] for p in rel["prs"] if p["number"] == on), "") if on else f"origin/{rel['branch']}"
+        base = next((p["sha"] for p in rel["prs"] if p["number"] == on), "") if on \
+            else "origin/main" if pr.get("head") == rel["branch"] else f"origin/{rel['branch']}"   # a deps lot's PR is its PR to main
         return base and {"sha": pr["sha"], "base": base, "range": [f"{base}...{pr['sha']}"], "need": [base, pr["sha"]]}
     return None
 
@@ -2492,7 +2495,7 @@ def fetch_releases(open_prs: list[dict]) -> tuple[list[dict], dict]:
     done_prs = gh("pr", "list", "-R", REPO, "--state", "merged", "--limit", "120", "--json", DONE_FIELDS)
     shipped = {}   # branch → its merge into main, newest first
     for p in done_prs:
-        if p["baseRefName"] == "main" and p["headRefName"].startswith(("release/", "auto/")):
+        if p["baseRefName"] == "main" and p["headRefName"].startswith(("release/", "auto/", "deps/")):
             shipped.setdefault(p["headRefName"], p)
     branches = list(heads) + [b for b in shipped if b not in heads and b.startswith("release/")]
     milestones = gh("api", f"repos/{REPO}/milestones?state=all&per_page=100&sort=due_on&direction=desc")
@@ -2537,7 +2540,7 @@ def fetch_releases(open_prs: list[dict]) -> tuple[list[dict], dict]:
         r["foreign"] = {str(n): foreign[n] for p in r["prs"] for n in p["issues"] if n in foreign}
 
     releases.sort(key=lambda r: version_key(r["version"]))
-    releases += fetch_lots(open_prs, shipped)
+    releases += fetch_lots(open_prs, shipped) + fetch_deps(open_prs, shipped)
     taken = {b.removeprefix("release/") for b in branches} | {m["title"].lstrip("v") for m in milestones or []}
     planned = [{"version": v, "url": m["html_url"], "issues": m["open_issues"] + m["closed_issues"]}
                for m in milestones or [] if m["state"] == "open" and semver(v := m["title"].lstrip("v"), exact=True)
@@ -2562,7 +2565,8 @@ AUTO_VERSION = re.compile(r"auto-\d{4}-\d{2}-\d{2}(?:-\d+)?")
 AUTO_LOTS = RUNTIME / "auto-lots"
 AUTO_LOT_MAX_PRS = int(C["AUTO_LOT_MAX_PRS"]) if C["AUTO_LOT_MAX_PRS"].isdigit() else 40
 ROUTINES = HOME / "memory/log/routines.jsonl"   # one line per auto run: date, routine, target, session, issue, pr
-NO_AUTO = "un lot auto n'a ni milestone, ni cadrage, ni grill, ni mise au carré, ni notes de release"
+NO_AUTO = "un lot (auto ou deps) n'a ni milestone, ni cadrage, ni grill, ni mise au carré, ni notes de release"
+LOT_KINDS = ("auto", "deps")   # the releases' entries that are lots, not a version (fetch_lots, fetch_deps)
 
 
 def lot_key(lot: str) -> tuple[str, int]:
@@ -2883,6 +2887,128 @@ def fetch_lots(open_prs: list[dict], shipped: dict) -> list[dict]:
     return list(lots.values())
 
 
+# The deps/<YYYY-MM> lots (norms/L5-quality.md § « Mises à jour de dépendances »,
+# proposal 2026-10-08-d8): Dependabot's frontend and backend lots taken together
+# by bin/build --deps, one PR onto main labelled `deps`, which the Director merges
+# from the Livraison tab (/api/ship/merge), as an auto lot. Each is an entry of the
+# releases with `kind: "deps"` and version deps-<YYYY-MM>: no milestone, so no
+# cadrage, grill, review step, mise au carré, ledger nor notes; `dependabot` the
+# Dependabot PRs it replaces (`named`: its body says « Remplace #N »), `withdrawn`
+# the bumps its body lists as withdrawn. Merged, it is archived as an auto lot,
+# without post-mortem. Without one, « Lancer un lot de dépendances »
+# (/api/deps/new) writes the mail bin/tick deps_wake writes, when it would.
+DEPS_BRANCH = re.compile(r"deps/(\d{4}-\d{2})")
+# bin/tick deps_wake's lot: the frontend and backend groups only; actions, docker
+# and devcontainers touch infra (protected) and stay the Director's.
+DEPENDABOT_HEAD = re.compile(r"dependabot/[^/]+/(frontend|backend)/")
+DEPS_LOCK = threading.Lock()
+
+
+def is_dependabot(p: dict) -> bool:
+    return p["baseRefName"] == "main" and bool(DEPENDABOT_HEAD.match(p["headRefName"]))
+
+
+def dependabot_prs(prs: list[dict]) -> list[dict]:
+    """The Dependabot frontend/backend PRs open onto main, by number."""
+    return sorted(filter(is_dependabot, prs), key=lambda p: p["number"])
+
+
+def deps_withdrawn(body: str) -> list[str]:
+    """The items of a deps PR body's « withdrawn » section (L5 § « Mises à jour de
+    dépendances » 3-4: each bump kept at its previous version and its issue)."""
+    m = re.search(r"^#+[^\n]*(?:withdrawn|retir)[^\n]*\n(.*?)(?=^#|\Z)", body or "", re.I | re.M | re.S)
+    return [re.sub(r"\s+", " ", ln.strip()[2:]).strip()[:400] for ln in (m[1] if m else "").splitlines()
+            if ln.strip()[:2] in ("- ", "* ")][:20]
+
+
+def fetch_deps(open_prs: list[dict], shipped: dict) -> list[dict]:
+    """The deps/<YYYY-MM> branches, oldest first, and one merged into main until
+    refresh_gh archives it: its PR to main (with its TL;DR and Guildery review),
+    the Dependabot PRs open onto main and its make ci runs."""
+    refs = gh("api", f"repos/{REPO}/git/matching-refs/heads/deps/")
+    heads = {b: (r.get("object") or {}).get("sha", "") for r in refs or []
+             if DEPS_BRANCH.fullmatch(b := r["ref"].removeprefix("refs/heads/"))}
+    bot = dependabot_prs(open_prs)
+    out = []
+    for br in sorted(set(heads) | {b for b in shipped if DEPS_BRANCH.fullmatch(b)}):
+        v = "deps-" + br[5:]
+        if (RS.ARCHIVES / f"{v}.release.json").exists():
+            continue
+        to_main = next((p for p in open_prs if p["headRefName"] == br and p["baseRefName"] == "main"), None)
+        merged_main = None if to_main else shipped.get(br)
+        body = (to_main or merged_main or {}).get("body") or ""
+        named = {int(n) for n in re.findall(r"(?i)\bremplace\s+#(\d+)", body)}
+        mp = main_prs(to_main, merged_main)
+        if to_main:
+            mp["to_main"] |= {"tldr": tldr(body), "review": guildery_review(to_main.get("comments"))}
+        # a deps PR has no demo: its proof is its make ci (L5 § « Mises à jour de dépendances » 4)
+        prs = [open_pr_row(to_main, None) | {"demo_due": False}] if to_main else [merged_pr_row(merged_main)] if merged_main else []
+        out.append({"branch": br, "version": v, "kind": "deps", "month": br[5:],
+                    "head": heads.get(br) or (merged_main or {}).get("headRefOid", ""), "milestone": None,
+                    "issues": [], "prs": prs, **mp, "vs_main": vs_main_of(br, merged_main),
+                    "dependabot": [{"number": p["number"], "title": p["title"], "url": p["url"], "named": p["number"] in named}
+                                   for p in bot],
+                    "withdrawn": deps_withdrawn(body), "ci_runs": release_ci_runs(br), "ship_facts": {}, "foreign": {}})
+    return out
+
+
+def deps_open(open_prs: list[dict]) -> list[dict]:
+    """What « Lancer un lot de dépendances » reads from a GitHub read: the open PRs
+    labelled `deps` and the Dependabot frontend/backend ones, as `gh pr list` gives them."""
+    return [{"number": p["number"], "title": p["title"], "url": p["url"], "headRefName": p["headRefName"],
+             "baseRefName": p["baseRefName"], "createdAt": p["createdAt"], "labels": [{"name": n} for n in label_names(p)]}
+            for p in open_prs if "deps" in label_names(p) or is_dependabot(p)]
+
+
+def deps_refusal(prs: list[dict], sess: list[dict]) -> str:
+    """Why /api/deps/new refuses ("" when it doesn't), bin/tick deps_wake's
+    conditions save « lot already mailed »: his click relaunches a lot."""
+    if any("deps" in label_names(p) for p in prs):
+        return "une PR deps est déjà ouverte"
+    if any(s["status"] == "running" and str(s.get("role") or "").startswith("deps-") for s in sess):
+        return "une session deps-* tourne"
+    if any(MAIL.glob("*-deps.md")):
+        return "un mail deps attend déjà le maestro"
+    if not dependabot_prs(prs):
+        return "aucune PR Dependabot frontend/backend ouverte sur main"
+    return ""
+
+
+def deps_view(sess: list[dict]) -> dict:
+    """The launch line of Releases › En cours: the Dependabot PRs of the last
+    GitHub read and why /api/deps/new would refuse now."""
+    prs = CACHE.get("deps") or []
+    return {"dependabot": [{k: p[k] for k in ("number", "title", "url", "createdAt")} for p in dependabot_prs(prs)],
+            "refuse": deps_refusal(prs, sess)}
+
+
+def deps_new() -> dict:
+    """« Lancer un lot de dépendances »: GitHub read now, the refusals of
+    deps_refusal, then bin/tick deps_wake's own `from: deps` mail to the governor
+    (the month: the newest Dependabot PR's) and runtime/drive/deps.last, so the
+    tick doesn't send it again."""
+    with DEPS_LOCK:
+        prs = gh("pr", "list", "-R", REPO, "--state", "open", "--limit", "100",
+                 "--json", "number,title,headRefName,baseRefName,labels,createdAt,url")
+        why = deps_refusal(prs or [], sessions())
+        if why:
+            raise ValueError(why)
+        lot = dependabot_prs(prs)
+        month = max(p["createdAt"] for p in lot)[:7]
+        MAIL.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
+        tmp = MAIL / f".{stamp}-deps.md.part"   # bin/tick only reads *.md
+        tmp.write_text("from: deps\n\nDependabot lots open onto main, no `deps` PR open and no deps-* session running: "
+                       f"start `bin/build --deps {month}` (governor.md § Drive, « from: deps »).\n\n"
+                       + "".join(f"- #{p['number']} `{p['headRefName']}` (opened {p['createdAt'][:10]}): {p['title']}\n" for p in lot))
+        os.replace(tmp, MAIL / f"{stamp}-deps.md")
+        last = RUNTIME / "drive/deps.last"
+        last.parent.mkdir(parents=True, exist_ok=True)
+        last.write_text(" ".join(str(p["number"]) for p in lot) + "\n")
+    wake()
+    return {"ok": True, "month": month, "prs": [p["number"] for p in lot]}
+
+
 def version_key(v: str) -> list[int]:
     return [int(x) if x.isdigit() else 0 for x in re.split(r"[.\-]", v)]
 
@@ -2930,6 +3056,7 @@ def refresh_gh():
             if r["merged_main"]:   # merged into main: archived, its post-mortem asked for
                 archive(r)
         CACHE["gh"] = [r for r in rels if not r["merged_main"]]
+        CACHE["deps"] = deps_open(open_prs)   # « Lancer un lot de dépendances » (deps_view)
         CACHE["newrel"] = new_release_proposals(versions)
         CACHE["gh_error"] = ""
         try:   # its own failure (label search, rate limit) keeps the last roadmap, not the releases
@@ -3141,7 +3268,7 @@ def relsum_auto():
     for rel in CACHE["gh"] or []:
         e = saved.get(rel["version"], {})
         tried = parse_ts(e.get("attempted_at", ""))
-        if rel.get("kind") == "auto" or e.get("fingerprint") == relsum_fingerprint(rel) or rel["version"] in RELSUM_BUSY \
+        if rel.get("kind") in LOT_KINDS or e.get("fingerprint") == relsum_fingerprint(rel) or rel["version"] in RELSUM_BUSY \
                 or not (rel["issues"] or rel["prs"]):   # a lot has no milestone to summarise
             continue
         if tried and (datetime.now(PARIS) - tried).total_seconds() < RELSUM_EVERY_S:
@@ -3209,7 +3336,7 @@ def suggest_prompt(version: str) -> tuple[str, set[int]]:
     rels = [f"- {r['version']} ({NATURE_FR.get(nature(r['version']), '?')}) · direction : "
             f"{prio.get(r['version'], {}).get('text') or '(aucune)'} · issues : "
             + ("; ".join(f"#{i['number']} {i['title']}" for i in r["issues"][:25]) or "(aucune)") for r in CACHE["gh"] or []
-            if r.get("kind") != "auto"]
+            if r.get("kind") not in LOT_KINDS]
     past = []
     for p in sorted(RS.ARCHIVES.glob("*.release.json"), key=lambda p: version_key(p.name.removesuffix(".release.json")))[-3:]:
         try:
@@ -3791,6 +3918,58 @@ def lot_ship_view(rel: dict, R: dict, running: set) -> dict:
     return {"checks": checks, "ready": all(c["level"] == "ok" for c in checks), "head": rel["head"], "notes_left": []}
 
 
+def deps_ship_view(rel: dict) -> dict:
+    """The Livraison of a deps lot (norms/L5-quality.md § « Mises à jour de
+    dépendances » 4-5): its PR to main present, not a draft, mergeable; its
+    Guildery review without a blocker, on its last commit; the branch up to date
+    with main; the last full `make ci` of its head green (rel.ci_runs, newest
+    first). `ready` gates his merge (/api/ship/merge re-checks it)."""
+    checks = []
+    s = lambda n: "s" if n > 1 else ""   # noqa: E731
+
+    def add(cid, level, label, detail="", step="", nums=()):
+        checks.append({"id": cid, "level": level, "label": label, "detail": detail, "step": step, "nums": sorted(nums)})
+
+    tm, head = rel.get("to_main"), rel["head"]
+    to_main_check(add, tm, "build", f"bin/build --deps {rel['month']} l'ouvre, label deps, une fois le lot vert "
+                  "(norms/L5-quality.md § « Mises à jour de dépendances » 2)")
+    pr = next((p for p in rel["prs"] if tm and p["number"] == tm["number"]), None)
+    rv = (pr or {}).get("review")
+    n = int(m[1]) if rv and (m := re.search(r"(\d+)\s*blockers?\b", rv["verdict"], re.I)) else 0
+    after = rv and pr.get("last_commit") and (parse_ts(pr["last_commit"]) or datetime.min.replace(tzinfo=timezone.utc)) \
+        > (parse_ts(rv["at"]) or datetime.max.replace(tzinfo=timezone.utc))
+    if not pr:
+        add("review", "warn", "Revue Guildery : pas encore de PR", step="build")
+    elif not rv:
+        add("review", "warn", "Revue Guildery pas encore faite", step="build", nums=[pr["number"]])
+    elif n or rv["needs_fixes"] or rv["base_blocked"]:
+        add("review", "bad", f"Revue Guildery : {n} bloquant{s(n)}" if n else "Revue Guildery : corrections demandées",
+            rv["verdict"], step="build", nums=[pr["number"]])
+    elif after:
+        add("review", "warn", "Commits poussés depuis la revue Guildery, pas encore revus", rv["verdict"], step="build", nums=[pr["number"]])
+    else:
+        add("review", "ok", "Revue Guildery sans bloquant", rv["verdict"], step="build")
+    vm = rel.get("vs_main") or {}
+    if vm.get("error"):
+        add("vs_main", "warn", "Écart avec main illisible", vm["error"])
+    elif vm.get("behind"):
+        add("vs_main", "warn", f"{vm['behind']} commit{s(vm['behind'])} de main manque{'nt' if vm['behind'] > 1 else ''} à {rel['branch']}",
+            "le maestro le rebase sur main, puis relance son make ci complet")
+    else:
+        add("vs_main", "ok", f"À jour de main ({vm.get('ahead') or 0} commit{s(vm.get('ahead') or 0)} d'avance)")
+    run = next((r for r in rel.get("ci_runs") or [] if head and r["sha"] == head), None)
+    if not run:
+        add("ci", "warn", f"Aucun make ci complet sur la tête {head[:8]}" if head else "Pas de tête de branche",
+            f"bin/verify deps {rel['month']} (la file, après tout make ci de release)")
+    elif run["status"] == "green":
+        add("ci", "ok", f"make ci complet vert sur {head[:8]} ({(run['finished_at'] or '')[:16].replace('T', ' ')})")
+    else:
+        add("ci", "bad" if run["status"] == "red" else "warn", f"Dernier make ci complet {run['status']} sur {head[:8]}",
+            ", ".join(run["failed"]) or run.get("reason") or "")
+    return {"checks": checks, "ready": all(c["level"] == "ok" for c in checks), "head": head, "notes_left": []}
+
+
+
 def ship_view(rel: dict, views: dict, running: set) -> dict:
     """The Livraison tab: every condition of his merge into main, each a check
     {id, level ok|warn|bad, label, detail, step, nums}; `ready` when all are ok
@@ -3921,11 +4100,15 @@ def release_view(rel: dict, msgs: list[dict], stks: list[dict], running: set = f
     the sessions, for each issue's state (issue_state) and its card's state line
     (proposal 2026-10-06-d18): `facts`, what its sessions cost (release_sessions,
     as its archive counts it), and `opened_at`."""
-    rv = review_view(rel, msgs)
     cards = [m for m in msgs if m["thread"].startswith("issue-")]
     builds = [s for s in sess if (s.get("role") or "").startswith("build-")]
     rs = release_sessions(rel, sess)
     facts = {k: rs[k] for k in ("cost_usd", "count", "by_kind")}
+    if rel.get("kind") == "deps":   # a deps lot: its PR and its Livraison only (fetch_deps), its make ci read live
+        rel = rel | {"ci_runs": release_ci_runs(rel["branch"])}
+        return rel | {"review": {}, "ship": deps_ship_view(rel), "facts": facts,
+                      "opened_at": next((p["created"] for p in rel["prs"] if p.get("created")), None)}
+    rv = review_view(rel, msgs)
     if rel.get("kind") == "auto":   # a lot: its review and its Livraison only (fetch_lots), its closing read live
         # live: open this week (directed lots: its objectives held); auto_running: its auto chantiers
         # running, the count bin/tick auto_lots orders the lots by (proposal 2026-10-08-d7).
@@ -3968,7 +4151,7 @@ def release_sessions(rel: dict, sess: list[dict]) -> dict:
     nums = {p["number"] for p in rel["prs"]} | {i["number"] for i in rel["issues"]}
     keys = {f"{k}-{n}" for k in ("pr", "issue") for n in nums} \
         | {f"{k}-{v}" for k in ("release", "scope", "grill", "review", "straighten")}
-    rows = [s for s in sess if re.sub(r"^auto/", "auto-", str(s["scope"].get("release") or "").removeprefix("release/")).lstrip("v") == v
+    rows = [s for s in sess if re.sub(r"^(auto|deps)/", r"\1-", str(s["scope"].get("release") or "").removeprefix("release/")).lstrip("v") == v
             or keys & set(s["scope"].get("items") or [])]
     kinds: dict[str, dict] = {}
     for s in rows:
@@ -3983,10 +4166,10 @@ def release_sessions(rel: dict, sess: list[dict]) -> dict:
 def archive(rel: dict) -> None:
     """Parks a release merged into main: its post-mortem request, then its
     record (written last: it is the park mark), which bin/postmortem reads. An
-    auto lot is parked with its runs and no post-mortem request (none for a lot,
-    proposal 2026-10-04-d1)."""
+    auto lot or a deps lot is parked with no post-mortem request (none for a lot,
+    proposal 2026-10-04-d1), an auto lot with its runs."""
     names = lambda x: [l["name"] if isinstance(l, dict) else l for l in x.get("labels") or []]   # noqa: E731
-    v, auto = rel["version"], rel.get("kind") == "auto"
+    v, auto = rel["version"], rel.get("kind") in LOT_KINDS
     rec = {"version": v, "branch": rel["branch"], "archived_at": now_iso(), "note": "",
            "milestone": rel["milestone"], "merged_main": rel["merged_main"],
            "summary": relsum_view(rel)["text"], "priority": relprio_view(rel)["text"],
@@ -3995,7 +4178,9 @@ def archive(rel: dict) -> None:
            "prs": [{k: p.get(k) for k in ("number", "title", "url", "state", "merged", "additions", "deletions",
                                           "issues", "milestone", "labels")} for p in rel["prs"]],
            "sessions": release_sessions(rel, sessions())}
-    if auto:
+    if rel.get("kind") == "deps":
+        rec |= {"kind": "deps", "month": rel["month"], "withdrawn": rel.get("withdrawn") or []}
+    elif auto:
         rec |= {"kind": "auto", "date": rel["date"], "runs": rel.get("runs") or []}
     else:   # the first of its gates (refresh_gates follows the others)
         rec["gates"] = {"merged": rel["merged_main"]["merged"]}
@@ -4076,9 +4261,9 @@ def utc_now() -> str:
 
 
 def gate_pending(rec: dict) -> bool:
-    """A release (not an auto lot) merged into main with a gate still open; a
+    """A release (not a lot) merged into main with a gate still open; a
     backfilled record never waits for `live`."""
-    if rec.get("kind") == "auto" or not (rec.get("merged_main") or {}).get("merged"):
+    if rec.get("kind") in LOT_KINDS or not (rec.get("merged_main") or {}).get("merged"):
         return False
     g = rec.get("gates")
     return g is None or any(not g.get(k) for k in GATES if not (k == "live" and rec.get("gates_backfilled")))
@@ -5414,6 +5599,8 @@ def build_state() -> dict:
         "releases": [release_view(r, msgs, stks, {s["role"] for s in running}, sess) for r in CACHE["gh"] or []] if CACHE["gh"] is not None else None,
         # The « Nouvelle release » form: proposed versions, planned milestones, the last suggestions.
         "new_release": CACHE["newrel"] and CACHE["newrel"] | {"suggest": dict(SUGGEST)},
+        # « Lancer un lot de dépendances » (Releases › En cours, without a deps lot open): deps_view.
+        "deps": deps_view(sess),
         "archives": archives_view({s["role"] for s in running}),
         "topic_grills": topic_grills_view(msgs),
         "gh_at": CACHE["gh_at"] and iso(CACHE["gh_at"]), "gh_error": CACHE["gh_error"],
@@ -5640,12 +5827,13 @@ def one_line(s, n=160) -> str:
 
 def release_of(version: str, auto_ok: bool = False) -> dict:
     """The release a request names, from the last GitHub read. An auto lot only
-    where `auto_ok` (its review, its merge): nothing of it reads a milestone,
-    a cadrage, a grill, a mise au carré or release notes."""
+    where `auto_ok` (its review, its merge), a deps lot never (its merge reads
+    CACHE["gh"] itself): nothing of a lot reads a milestone, a cadrage, a grill,
+    a mise au carré or release notes, and a deps lot's review is its PR's."""
     rel = next((r for r in CACHE["gh"] or [] if r["version"] == version), None)
     if not rel:
         raise ValueError("release inconnue")
-    if rel.get("kind") == "auto" and not auto_ok:
+    if rel.get("kind") == "deps" or rel.get("kind") == "auto" and not auto_ok:
         raise ValueError(f"{version} : {NO_AUTO}")
     return rel
 
@@ -5732,6 +5920,10 @@ def act(path: str, d: dict) -> dict:
             "question": f"**Question sur la PR #{pr}.** Réponds-moi depuis le code et la PR, sans rien lancer.",
             "hold": f"**PR #{pr} : en attente.** Ne l'intègre pas et ne relance rien dessus tant que je ne reviens pas dessus.",
         }
+        if any(r.get("kind") == "deps" and any(p["number"] == pr for p in r["prs"]) for r in CACHE["gh"] or []):
+            # a deps lot's PR goes to main: his merge, from its Livraison (L5 § « Mises à jour de dépendances » 5)
+            lines["approve"] = (f"**PR #{pr} (lot deps) : bon pour main.** Je la merge moi-même depuis la Livraison "
+                                f"du lot : ne la merge pas, dis-moi seulement si quelque chose l'en empêche.")
         if verdict not in lines:
             raise ValueError("verdict inconnu")
         if verdict in ("changes", "question") and not note:
@@ -6137,6 +6329,14 @@ def act(path: str, d: dict) -> dict:
         STATE.bump()
         return {"ok": True, "routine": o}
 
+    if path == "/api/deps/new":
+        # « Lancer un lot de dépendances » (Releases › En cours, proposal
+        # 2026-10-08-d8): bin/tick deps_wake's `from: deps` mail, on his click
+        # (deps_new); the lot shows once bin/build --deps pushes its branch.
+        out = deps_new()
+        STATE.bump()
+        return out
+
     if path == "/api/lots/open":
         # « Lot auto » of « ＋ Nouvelle release » (proposal 2026-10-08-d7): a
         # directed lot, its objectives and its direction (lot_open); it shows
@@ -6425,7 +6625,7 @@ def act(path: str, d: dict) -> dict:
         return {"id": mid, "thread": th}
 
     if path == "/api/ship/merge":
-        # His merge of the release (or of an auto lot, kind auto) into main, from
+        # His merge of the release (or of a lot, kind auto or deps) into main, from
         # the Livraison tab: a squash, one commit in main (L5 *Git flow*, Director
         # 2026-10-07), only when every check of the tab is green on GitHub's
         # state read now, and on the head he saw.
@@ -6451,7 +6651,7 @@ def act(path: str, d: dict) -> dict:
                              capture_output=True, text=True, timeout=120, cwd=HOME)
         if out.returncode != 0:
             raise ValueError(f"GitHub refuse le merge : {(out.stderr or out.stdout).strip()[:300]}")
-        auto = rel.get("kind") == "auto"
+        auto = rel.get("kind") in LOT_KINDS
         write_inbox({"release": version, "thread": f"release-{version}", "channel": "console"},
                     (f"Lot {rel['branch']} mergé dans main depuis la console (#{tm['number']}, squash, tête {rel['head'][:8]}). "
                      f"Il est archivé, sans post-mortem (onglet Releases › Archives).") if auto else
