@@ -149,30 +149,48 @@ const impSubj = id => "proposal-" + id;
 const impThread = id => ({id: impSubj(id), to: "ops", title: "Amélioration " + id});
 function openImp(id) { openThread(impThread(id)); }
 // The board's cards in its order (columns by stage, then as shown, a series' sub-cards in a row): the drawer of
-// one steps to its neighbours. The archived landed items aren't cards: their drawer has no ‹ ›.
+// one steps to its neighbours. The archived landed items aren't cards: their drawer has no ‹ › (but in a series, below).
 const impCards = () => IMP_STAGES.flatMap(([k]) => impGroup(k === "landed" ? impLanded().recent : (S.improvements || []).filter(i => i.stage === k)).flatMap(e => e.items || [e]));
+// A series' deck (proposal 2026-10-08-d5): its cards not closed, every column, the archived landed and the studies
+// included, in the series' order (their ids, the parent card's); each thread keeps the series' mark.
+function impSeriesDeck(s) {
+  const its = (S.improvements || []).filter(i => i.series === s && i.stage !== "closed").sort((x, y) => x.id.localeCompare(y.id, "en", {numeric: true}));
+  return {cols: IMP_STAGES, cards: its.map(i => ({t: {...impThread(i.id), series: s}, col: i.stage}))};
+}
+// The series the drawer walks, "" when none: its filters' pick once set, else the mark of the thread opened.
+const impSerOn = t => impF && impF.t === t ? (impF.ser ? impF.s : "") : t.series || "";
 // The deck of the drawer opened: the cards ‹ › steps through, in the order shown, each {t: its thread, col: its
-// column key}, and its columns ([key, label]). The board's, else the release holding the card (index.html
-// relDeck); null for any other drawer.
+// column key}, and its columns ([key, label]). In series mode, the series' (`series` set); else the board's, else
+// the release holding the card (app.js relDeck), else, for a card marked with a series but on no board (an archived
+// landed one, its series unticked), the series' under the filters; null for any other drawer.
 function impDeck(t) {
-  const cards = impCards().map(i => ({t: impThread(i.id), col: i.stage}));
-  return cards.some(c => c.t.id === t.id) ? {cols: IMP_STAGES, cards} : relDeck(t);
+  const s = impSerOn(t), has = d => d.cards.some(c => c.t.id === t.id);
+  if (s) { const d = impSeriesDeck(s); if (has(d)) return {...d, series: s}; }
+  const d = {cols: IMP_STAGES, cards: impCards().map(i => ({t: impThread(i.id), col: i.stage}))};
+  if (has(d)) return d;
+  const r = relDeck(t), sd = !r && t.series && impSeriesDeck(t.series);
+  return r || (sd && has(sd) ? sd : null);
 }
 // ‹ › only goes through the columns ticked and, « ✓ seulement » on, the cards the model answered last
 // (their ✓). The filters belong to the drawer opened (the `thread` object): opening a card from the
-// board or a release sets the defaults, its column only and ✓ only; a step keeps them. Page memory only.
-let impF = null;   // {t, cols: Set of column keys, ans}
+// board or a release sets the defaults, its column only and ✓ only; opening one from a series' line (its thread
+// marked with the series, impParent) starts in series mode, the whole series whatever the columns and ✓, the
+// « Série » chip pressed; unticking it goes back to the board's deck, the current card's column and ✓ only.
+// A step keeps them, and the mark. Page memory only.
+let impF = null;   // {t, cols: Set of column keys, ans, s: the series marked or "", ser: series mode on}
 function impFilters(t, d) {
   if (impF && impF.t === t) return impF;
-  const c = d.cards.find(c => c.t.id === t.id);
-  return impF = {t, cols: new Set(c ? [c.col] : []), ans: true};
+  const c = d.cards.find(c => c.t.id === t.id), s = t.series || "";
+  return impF = {t, cols: new Set(c ? [c.col] : []), ans: true, s, ser: !!s};
 }
-// The threads ‹ › goes through: the cards passing the filters, the current one always (its anchor).
+// The threads ‹ › goes through: the whole series in series mode, else the cards passing the filters, the
+// current one always (its anchor).
 function impBoard(t, d) {
   const f = impFilters(t, d);
+  if (d.series) return d.cards.map(c => c.t);
   return d.cards.filter(c => c.t.id === t.id || f.cols.has(c.col) && (!f.ans || answered(c.t.id))).map(c => c.t);
 }
-function impNav(t) {   // ‹ n / N › and its filters in the header of a card's drawer (board or release), "" for any other drawer
+function impNav(t) {   // ‹ n / N › and its filters in the header of a card's drawer (board, release or series), "" for any other drawer
   const d = impDeck(t);
   if (!d) return "";
   const f = impFilters(t, d), ts = impBoard(t, d), n = ts.findIndex(x => x.id === t.id), one = ts.length < 2 ? "disabled" : "";
@@ -180,15 +198,23 @@ function impNav(t) {   // ‹ n / N › and its filters in the header of a card'
   return `<div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:0;max-width:60%"><div class="dnav"><button class="small" ${one} onclick="impStep(-1)" aria-label="Carte précédente" title="carte précédente (←)">‹</button>
     <span class="small muted">${n + 1} / ${ts.length}</span>
     <button class="small" ${one} onclick="impStep(1)" aria-label="Carte suivante" title="carte suivante (→)">›</button></div>
-    <div class="dnav" style="flex-wrap:wrap;justify-content:flex-end" role="group" aria-label="Cartes parcourues">${d.cols.map(([k, l]) => chip(f.cols.has(k), `impCol('${k}')`, l, `‹ › passe par les cartes ${esc(l.toLowerCase())}`)).join("")}
+    <div class="dnav" style="flex-wrap:wrap;justify-content:flex-end" role="group" aria-label="Cartes parcourues">${f.s ? chip(f.ser, "impSer()", "Série " + esc(f.s), "‹ › passe par toute la série, quelles que soient la colonne et le ✓") : ""}
+      ${d.cols.map(([k, l]) => chip(f.cols.has(k), `impCol('${k}')`, l, `‹ › passe par les cartes ${esc(l.toLowerCase())}`)).join("")}
       ${chip(f.ans, "impAns()", "✓ seulement", "‹ › ne passe que par les cartes où le modèle a répondu en dernier")}</div></div>`;
 }
 function impCol(k) { const d = impDeck(thread); if (!d) return; const c = impFilters(thread, d).cols; c.has(k) ? c.delete(k) : c.add(k); render(); }
 function impAns() { const d = impDeck(thread); if (!d) return; const f = impFilters(thread, d); f.ans = !f.ans; render(); }
-function impStep(dir) {   // wraps, like the gallery; not counted as an opening; keeps the filters
+function impSer() {   // ticked: the whole series; unticked: the board's deck, the current card's column and ✓ only
+  const d = impDeck(thread); if (!d) return;
+  const f = impFilters(thread, d); f.ser = !f.ser;
+  if (!f.ser) { const c = (impDeck(thread) || {cards: []}).cards.find(c => c.t.id === thread.id); f.cols = new Set(c ? [c.col] : []); f.ans = true; }
+  render();
+}
+function impStep(dir) {   // wraps, like the gallery; not counted as an opening; keeps the filters and the series' mark
   const d = thread && impDeck(thread), ts = d ? impBoard(thread, d) : [], n = ts.findIndex(x => x.id === thread.id);
   if (n < 0 || ts.length < 2) return;
-  thread = impF.t = ts[(n + dir + ts.length) % ts.length]; render();
+  const nx = ts[(n + dir + ts.length) % ts.length];
+  thread = impF.t = impF.s ? {...nx, series: impF.s} : nx; render();
 }
 document.addEventListener("keydown", e => {
   if (gal || !thread || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
@@ -243,7 +269,7 @@ function impParent(e, k) {
       <span class="t">${esc(e.series)}</span><span class="small muted">${e.items.length} ${shut ? "▸" : "▾"}</span></button>
     <div class="why">${esc(impSeriesLine(e.series))}</div>
     ${mine || live && shut ? `<div class="meta">${mine ? whoChip("director") : ""}${live && shut ? `<span class="chip run"><span class="dot live"></span>au travail</span>` : ""}</div>` : ""}
-    ${shut ? "" : `<div class="srows">${e.items.map(i => { const t = impThread(i.id);
+    ${shut ? "" : `<div class="srows">${e.items.map(i => { const t = {...impThread(i.id), series: e.series};   // marked: its drawer walks the series (impFilters)
       return `<div class="srow clickable" role="button" tabindex="0" title="${esc(i.title + " · " + i.why)}" ${cardClick(t)} onkeydown="if(event.key==='Enter')this.click()">
         ${pinMark(t.id)}<span class="sid">${esc(i.id.replace(/^\d{4}-\d{2}-\d{2}-/, ""))}</span><span class="stt">${esc(short(i.title))}</span>${impLive(i) ? `<span class="dot live" title="au travail"></span>` : ""}${i.who ? whoChip(i.who) : ""}${answeredMark(t.id)}</div>`; }).join("")}</div>`}</div>`;
 }
