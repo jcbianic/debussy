@@ -385,6 +385,58 @@ elif [ ! -e "$ipr_last" ] || [ $(( tick_at - $(stat -c %Y "$ipr_last") )) -ge $(
   act "$here/instance-prs" 2>>"$tick_log" 9>&- || log "instance-prs failed rc=$?"
 else step "3' instance-prs: next pass within $INSTANCE_PRS_EVERY_MIN min"; fi
 
+#     Next to it, the release merges (proposal 2026-10-08-d15), no tokens: each
+#     approve waiting in the governor's box (bridge/inbox/to-governor/,
+#     `verdict: approve` + `pr:`) goes to bin/release-merge first, the common
+#     case (base release/*, a green ci-fast on the PR's head) needing no
+#     agent. Merged: one reply in its thread (from the governor, `model:
+#     bin/release-merge`, its `channel:` kept), the message to processed/ (the
+#     console reads the verdict as handled). Refused or error: the message
+#     stays for the governor's turn (4b), the reasons in
+#     runtime/logs/release-merge.log. Never tried: an approve with a note (his
+#     instruction: the governor reads it), one a governor turn took already
+#     (runtime/to-governor.spawned). One try per message
+#     (runtime/release-merge.tried, pruned to the box). After the kill-switch (a
+#     merge acts on GitHub), before the quota (it costs none), on --followup too
+#     (a followup starts turns at 4b).
+release_merges() {
+  local box="$INBOX/to-governor" tried="$RUNTIME/release-merge.tried" taken="$RUNTIME/to-governor.spawned"
+  local f name pr code out line base sha ch
+  local -a todo=() keep=()
+  for f in "$box"/*.md; do
+    [ -e "$f" ] || continue
+    [ "$(fm "$f" verdict)" = approve ] && [[ $(fm "$f" pr) =~ ^[0-9]+$ ]] || continue
+    name=${f##*/}
+    if grep -qxF -- "$name" "$tried" 2>/dev/null; then keep+=("$name"); continue; fi
+    grep -q '^Note : ' <<<"$(body "$f")" && continue
+    grep -qxF -- "$f" "$taken" 2>/dev/null && continue
+    todo+=("$f")
+  done
+  step "3' release-merge: ${#todo[@]} approve(s) for bin/release-merge, ${#keep[@]} refused already (the governor's)"
+  for f in "${todo[@]}"; do
+    pr=$(fm "$f" pr) name=${f##*/}
+    code=0; out=$(act "$here/release-merge" "$pr" 2>&1 9>&-) || code=$?
+    [ -z "$dry" ] || { keep+=("$name"); continue; }
+    line=$(grep -m1 "^merged #$pr " <<<"$out" || true)
+    if [ "$code" = 0 ] && [ -n "$line" ]; then
+      base=$(awk '{print $4}' <<<"$line"); sha=${line##*(}; sha=${sha%)}
+      ch=$(fm "$f" channel)
+      { printf -- '---\nfrom: governor\nthread: %s\nreply_to: %s\nmodel: bin/release-merge\n' "$(fm "$f" thread)" "$(fm "$f" message_id)"
+        [ -z "$ch" ] || printf 'channel: %s\n' "$ch"
+        printf -- '---\n#%s intégrée dans %s (%s).\n' "$pr" "$base" "$sha"
+      } > "$(act -o "$OUTBOX/$(date -u +%Y%m%dT%H%M%S)-release-merge-$pr.md")"
+      act mv "$f" "$INBOX/processed/"
+      log "release-merge: #$pr merged into $base ($sha), $name processed"
+    else
+      keep+=("$name")
+      log "release-merge: #$pr left to the governor (exit $code): $(tail -n 1 <<<"$out")"
+    fi
+  done
+  if [ ${#keep[@]} -gt 0 ]; then printf '%s\n' "${keep[@]}" > "$(act -o "$tried")"
+  elif [ -e "$tried" ]; then act rm -f "$tried"; fi
+}
+( release_merges ) || log "release-merge step failed rc=$?"
+
 # 4. Weekly pacing on the real quota (bin/usage).
 # bin/usage; in a dry run on its cache alone: no credentials file, so no fetch (no curl).
 quota() {

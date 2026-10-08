@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""release-merge — squash-merge one inklyne PR the Director approved (console
+« Approuver », `verdict: approve`) into its release/<x.y.z> branch, only when
+every mechanical rule holds; anything else stays the governor's (proposal
+2026-10-08-d15). bin/tick runs it on each approve waiting in his box, before
+his turn.
+
+  bin/release-merge <pr>           decide, then merge if every rule holds
+  bin/release-merge <pr> --check   decide only (nothing merged, nothing written)
+
+Rules, all checked (every refusal is listed):
+  base      release/<x.y.z>, nothing else (main is the Director's, auto/* is
+            bin/auto-merge's); the PR open, not a draft, not CONFLICTING
+  ci        a green `make ci-fast` on the PR's head commit in the verification
+            queue's results (bin/verify request <pr>)
+  approve   his latest approve of the PR (bridge/inbox, its boxes and
+            processed/), and no hold or changes from him newer than it
+
+Exit: 0 merged (--check: would merge) · 1 refused, the PR stays open · 2 error.
+Each run but --check is a line in runtime/logs/release-merge.log (the governor
+starts from it) and an event release.merge.ok / release.merge.refused.
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+HOME = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(HOME / "bin/lib"))
+from merge_rules import ci_green, conf as read_conf, gh, ts   # noqa: E402  (shared with bin/auto-merge)
+
+conf = read_conf(HOME, ["GUILDERY_HOME", "INKLYNE_REPO", "RUNTIME", "LOGS", "INBOX"])
+REPO = conf["INKLYNE_REPO"]
+RESULTS = Path(conf["RUNTIME"]) / "verify" / "results"
+LOGS = Path(conf["LOGS"])
+INBOX = Path(conf["INBOX"])
+EVENTS = Path(conf["GUILDERY_HOME"]) / "memory/log/events"
+PARIS = ZoneInfo("Europe/Paris")
+
+RELEASE_BASE = re.compile(r"release/\d+\.\d+\.\d+")
+STOPS = ("hold", "changes")   # a verdict of his that takes the approve back
+
+
+def frontmatter(text: str) -> dict:
+    if not text.startswith("---"):
+        return {}
+    head, sep, _ = text[3:].partition("\n---")
+    meta = {}
+    for line in head.splitlines() if sep else ():
+        k, s, v = line.partition(":")
+        if s and k.strip():
+            meta[k.strip()] = v.split(" #")[0].strip().strip("\"'")
+    return meta
+
+
+def verdicts(pr: int) -> list[dict]:
+    """His verdicts on the PR (console /api/pr), oldest first: {verdict, at, file};
+    `at` from the message (its mtime without one)."""
+    out = []
+    for f in [*INBOX.glob("*.md"), *INBOX.glob("to-*/*.md"), *(INBOX / "processed").glob("*.md")]:
+        try:
+            text = f.read_text(errors="replace")
+        except OSError:
+            continue
+        if f"\npr: {pr}\n" not in text:
+            continue
+        meta = frontmatter(text)
+        if meta.get("pr") != str(pr) or not meta.get("verdict"):
+            continue
+        try:
+            at = ts(meta["at"])
+        except (KeyError, ValueError):
+            at = f.stat().st_mtime
+        out.append({"verdict": meta["verdict"], "at": at, "file": f.name})
+    return sorted(out, key=lambda v: v["at"])
+
+
+def iso(t: float) -> str:
+    return datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def decide(pr: int, view: dict, said: list[dict], ci: bool) -> list[str]:
+    """Every rule the PR breaks; empty = it may be merged. `said`: his verdicts
+    (verdicts()); `ci`: a green ci-fast on the head."""
+    why: list[str] = []
+    base = view.get("baseRefName") or ""
+    sha = view.get("headRefOid") or ""
+    if not RELEASE_BASE.fullmatch(base):
+        why.append(f"base {base or '?'} is not release/<x.y.z> (main is the Director's, auto/* is bin/auto-merge's)")
+    if view.get("state") != "OPEN":
+        why.append(f"PR is {str(view.get('state')).lower()}")
+    if view.get("isDraft"):
+        why.append("PR is a draft")
+    if view.get("mergeable") == "CONFLICTING":
+        why.append(f"conflicts with {base or '?'} (rebase it)")
+
+    if not sha or not ci:
+        why.append(f"no green ci-fast on {sha[:8] or '?'} (bin/verify request {pr})")
+
+    approves = [v for v in said if v["verdict"] == "approve"]
+    if not approves:
+        why.append(f"no approve from the Director on #{pr} (console verdict)")
+        return why
+    at = approves[-1]["at"]
+    for v in said:
+        if v["verdict"] in STOPS and v["at"] > at:
+            why.append(f"his {v['verdict']} of {iso(v['at'])} is newer than the approve of {iso(at)}")
+    return why
+
+
+def log(line: str) -> None:
+    LOGS.mkdir(parents=True, exist_ok=True)
+    with open(LOGS / "release-merge.log", "a") as f:
+        f.write(f"{datetime.now().astimezone().isoformat(timespec='seconds')} {line}\n")
+
+
+def event(kind: str, **data) -> None:
+    """One event in memory/log/events/<Paris day>.jsonl, as bin/observe writes them."""
+    d = datetime.now(PARIS)
+    EVENTS.mkdir(parents=True, exist_ok=True)
+    with open(EVENTS / f"{d.date().isoformat()}.jsonl", "a") as f:
+        f.write(json.dumps({"ts": d.isoformat(timespec="seconds"), "kind": kind, **data}, ensure_ascii=False) + "\n")
+
+
+def refuse(pr: int, base: str | None, why: list[str], check: bool) -> int:
+    line = f"refused #{pr} → {base}: " + "; ".join(why)
+    print(line)
+    if not check:
+        log(line)
+        event("release.merge.refused", pr=pr, base=base, reasons=why)
+    return 1
+
+
+def main(argv: list[str]) -> int:
+    if not argv or not argv[0].isdigit() or argv[1:] not in ([], ["--check"]):
+        print(__doc__.strip().split("\n\n")[1], file=sys.stderr)
+        return 2
+    pr, check = int(argv[0]), argv[1:] == ["--check"]
+    base = None
+    try:
+        view = json.loads(gh("pr", "view", str(pr), "-R", REPO, "--json",
+                             "number,state,isDraft,mergeable,baseRefName,headRefOid"))
+        base, sha = view.get("baseRefName"), view.get("headRefOid") or ""
+    except (RuntimeError, ValueError) as e:
+        print(f"release-merge #{pr}: {e}", file=sys.stderr)
+        if not check:
+            log(f"error #{pr} → {base}: {e}")
+            event("release.merge.refused", pr=pr, base=base, reasons=[f"error: {e}"])
+        return 2
+    why = decide(pr, view, verdicts(pr), bool(sha) and ci_green(RESULTS, pr, sha))
+    if why:
+        return refuse(pr, base, why, check)
+    if check:
+        print(f"#{pr} → {base}: every rule holds (--check, not merged)")
+        return 0
+    if not RELEASE_BASE.fullmatch(base or ""):   # decide() refused it already: never reach gh pr merge without it
+        return 2
+    try:
+        gh("pr", "merge", str(pr), "-R", REPO, "--squash", "--match-head-commit", sha)
+    except RuntimeError as e:
+        print(f"release-merge #{pr}: {e}", file=sys.stderr)
+        log(f"error #{pr} → {base}: merge failed: {e}")
+        event("release.merge.refused", pr=pr, base=base, reasons=[f"merge failed: {e}"])
+        return 2
+    try:   # the squash commit on the release branch; the head's sha if GitHub doesn't say yet
+        merged = gh("pr", "view", str(pr), "-R", REPO, "--json", "mergeCommit", "--jq", ".mergeCommit.oid // empty").strip() or sha
+    except RuntimeError:
+        merged = sha
+    log(f"merged #{pr} → {base} ({merged[:8]}, head {sha[:8]})")
+    event("release.merge.ok", pr=pr, base=base, sha=merged, head=sha)
+    print(f"merged #{pr} → {base} ({merged[:8]})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

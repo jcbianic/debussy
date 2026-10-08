@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """auto-merge — squash-merge one inklyne PR into its auto/<date> branch, only
 when every mechanical rule of norms/L5-quality.md § « Branches auto/<date> »
-holds. The Guildery's only merge right: never main, never release/*.
+holds. Never main, never release/* (bin/release-merge, after the Director's
+approve).
 
   bin/auto-merge <pr>           decide, then merge if every rule holds
   bin/auto-merge <pr> --check   decide only (nothing merged)
@@ -33,7 +34,6 @@ from __future__ import annotations
 
 import json
 import re
-import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -41,12 +41,11 @@ from pathlib import Path
 HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
 import auto_scope as AS   # noqa: E402  (AUTO_PATHS + an objective's scope, the protected paths)
+from merge_rules import ci_green, conf as read_conf, gh, ts   # noqa: E402  (shared with bin/release-merge)
 from release_steps import linked_issues   # noqa: E402  (the issues a PR works on)
 
 CONF_KEYS = ["INKLYNE_REPO", "RUNTIME", "LOGS", "AUTO_PATHS", "PR_MAX_FILES", "PR_MAX_TOTAL_LOC"]
-conf = dict(zip(CONF_KEYS, subprocess.run(
-    ["bash", "-c", f'. "{HOME}/guildery.conf" >/dev/null && printf "%s\\n" ' + " ".join(f'"${k}"' for k in CONF_KEYS)],
-    check=True, capture_output=True, text=True).stdout.splitlines()))
+conf = read_conf(HOME, CONF_KEYS)
 REPO = conf["INKLYNE_REPO"]
 AUTO_PATHS = conf["AUTO_PATHS"].split()
 MAX_FILES, MAX_TOTAL = int(conf["PR_MAX_FILES"]), int(conf["PR_MAX_TOTAL_LOC"])
@@ -58,32 +57,10 @@ NO_BLOCKER = re.compile(r"\b(0|no|zero|none|aucun)\b[^.\n]{0,20}\bblockers?\b|\b
                         r"|\bnot\s+(a\s+|any\s+)?blockers?\b", re.I)
 
 
-def gh(*args: str) -> str:
-    p = subprocess.run(["gh", *args], capture_output=True, text=True)
-    if p.returncode:
-        raise RuntimeError(f"gh {' '.join(args[:3])}: {(p.stderr or p.stdout).strip()[:300]}")
-    return p.stdout
-
-
-def ts(s: str) -> float:
-    return datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
-
-
 def blockers(body: str) -> int:
     """Lines of a review that name a blocker, a zero count (« 0 blocker ») or a
     denial (« so not a blocker ») aside."""
     return sum(1 for line in body.splitlines() if re.search(r"\bblockers?\b", line, re.I) and not NO_BLOCKER.search(line))
-
-
-def ci_green(pr: int, sha: str) -> bool:
-    for f in RESULTS.glob(f"*-pr{pr}-{sha[:8]}.json"):
-        try:
-            r = json.loads(f.read_text())
-        except (OSError, ValueError):
-            continue
-        if r.get("pr") == pr and r.get("sha") == sha and r.get("mode") == "fast" and r.get("status") == "green":
-            return True
-    return False
 
 
 def decide(pr: int, view: dict, files: list[dict]) -> list[str]:
@@ -117,7 +94,7 @@ def decide(pr: int, view: dict, files: list[dict]) -> list[str]:
         why.append(f"{added} added lines > {MAX_TOTAL}")
 
     sha = view.get("headRefOid") or ""
-    if not sha or not ci_green(pr, sha):
+    if not sha or not ci_green(RESULTS, pr, sha):
         why.append(f"no green ci-fast on {sha[:8] or '?'} (bin/verify request {pr})")
 
     commits = view.get("commits") or []
