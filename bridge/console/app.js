@@ -1284,11 +1284,11 @@ function renderReleases(arg) {
     const seg = (k, color) => `<i style="width:${cols[k].length / n * 100}%;background:var(${color})"></i>`;
     const asks = relAsks(rel), lot = isLot(rel);
     const shipped = rel.prs.length && !rel.prs.some(p => p.state === "OPEN") && (lot || !todo.length);
-    // A stack behind its branch keeps serving its last build until he asks for one (« Construire »: bin/stack want)
-    // or the release's final make ci is asked on its head (bin/stack refresh); « demandée » while the marker stands.
-    const late = stack && stack.status === "up" && stack.deployed && rel.head && !rel.head.startsWith(stack.deployed);
-    const stackChip = lot ? "" : stack ? `${late ? `<span class="chip warn" title="${esc(stack.detail)} · reconstruite à la demande ou au make ci final"><span class="dot"></span>stack en retard (déployée ${esc(stack.deployed)})</span>
-      <button class="small" ${stack.want || busy["stack-" + rel.version] ? "disabled" : ""} title="${stack.want ? `demandée à ${esc(dayhm(stack.want))} : un prochain battement la construit (5 à 25 min)` : `construire la stack sur ${esc(rel.head.slice(0, 8))} (5 à 25 min)`}" onclick="wantStack('${esc(rel.version)}')">${stack.want ? "demandée" : "Construire"}</button>`
+    // A stack behind its branch keeps serving its last build until he asks for one (bin/stack want, from the panel
+    // its chip opens: relFactsPop) or the release's final make ci is asked on its head (bin/stack refresh);
+    // « demandée HH:MM » on the chip while the marker stands.
+    const late = stackLate(rel, stack);
+    const stackChip = lot ? "" : stack ? `${late ? `<button type="button" class="chip warn" title="${esc(stack.detail)} · déployée ${esc(stack.deployed)}, tête ${esc(rel.head.slice(0, 8))}" aria-expanded="${relPop[rel.version] === "stack"}" onclick="toggleRelPop('${esc(rel.version)}','stack')"><span class="dot"></span>stack en retard${stack.want ? ` · demandée ${esc(hm(stack.want))}` : ""}</button>`
       : `<span class="chip ${stack.status === "up" ? "ok" : stack.status === "building" ? "warn" : "bad"}" title="${esc(stack.detail)}"><span class="dot ${stack.status === "building" ? "live" : ""}"></span>stack ${esc(stack.status)} · ${dayhm(stack.at)}</span>`}
       ${S.portal && (stack.status === "up" || stack.deployed) ? `<a href="${esc(S.portal)}" target="_blank">tester →</a>` : ""}` : `<span class="chip">pas de stack</span>`;
     const current = !lot && rel.branch === S.release_branch ? `<span class="chip vio" title="RELEASE_BRANCH de guildery.conf : la base par défaut de bin/build">sur scène par défaut</span>` : "";
@@ -1387,14 +1387,17 @@ function prodBlock() {
     <p class="small muted" style="margin-top:0">Mergées dans main, pas encore en ligne : leurs portes, lues toutes les 10 min ou au clic.</p>
     ${P.map(a => `<div class="sig"><span style="white-space:nowrap"><a href="#releases/archives/${esc(a.version)}" onclick="archScrolled=''">${esc(relLabel(a))}</a></span>${archGates(a)}</div>`).join("")}</section>` : "";
 }
-// « Construire » on a stack behind its branch: POST /api/stack (bin/stack want), built by a coming tick.
+// A release's stack is late when it is up on a commit that is not its branch's head.
+const stackLate = (rel, stack) => !!stack && stack.status === "up" && !!stack.deployed && !!rel.head && !rel.head.startsWith(stack.deployed);
+// « Reconstruire la stack » from the late stack chip's panel: POST /api/stack (bin/stack want), built by a coming tick.
 function wantStack(v) { send("stack-" + v, "/api/stack", {release: v}, j => j.message && toast(j.message)); }
 // The card's state line (proposal 2026-10-06-d18), right of its progress, in this order: its stack; its last
 // `make ci` (rel.ci_runs) and its release notes (the notes check of rel.ship, none for a lot), a success in
 // green (2026-10-06-u1), only the absence (no make ci) neutral; what its recorded sessions cost (rel.facts, the archive's count);
 // how long it has been open (rel.opened_at; a lot dated on its coming reset shows no age).
-// A click on the make ci or notes chip of a release (proposal 2026-10-08-d2) opens relFactsPop under the line,
-// another click folds it; a lot's opens its Livraison and launches nothing (its title says so, proposal 2026-10-08-d24).
+// A click on the make ci or notes chip of a release (proposal 2026-10-08-d2), or on its late stack chip
+// (2026-10-08-d19), opens relFactsPop under the line, another click folds it; a lot's opens its Livraison
+// and launches nothing (its title says so, proposal 2026-10-08-d24).
 function relFacts(rel, stackChip) {
   const v = rel.version, C = ciState(rel), N = notesState(rel);
   const ship = (which, cls, txt, title) => `<button type="button" class="chip ${cls}" title="${esc(isLot(rel) ? `${title}\nouvre la Livraison, ce clic ne lance rien` : title)}" ${isLot(rel)
@@ -1439,16 +1442,22 @@ function notesState(rel) {
     txt: N.level === "ok" ? "notes à jour" : N.level === "bad" ? "notes absentes" : left ? `notes : ${left} changement${left > 1 ? "s" : ""} après` : "notes illisibles"};
 }
 // The panel under a release's state line (proposal 2026-10-08-d2), closed by default: the chip's detail, readable
-// on a phone where a title isn't, its gesture, and the way to the Livraison. relPop: version → "ci" | "notes".
+// on a phone where a title isn't, its gesture, and the way to the Livraison. relPop: version → "ci" | "notes" | "stack".
 const relPop = {};
 function toggleRelPop(v, which) { relPop[v] = relPop[v] === which ? "" : which; render(); }
 function relFactsPop(rel) {
   const v = rel.version, on = relPop[v], N = on === "notes" && notesState(rel);
-  if (isLot(rel) || !(on === "ci" || N)) return "";
+  const st = on === "stack" && (S.stacks || []).find(s => s.branch === rel.branch), late = st && stackLate(rel, st);
+  if (isLot(rel) || !(on === "ci" || N || late)) return "";
   const txt = s => linkify(s, S.repo).replace(/`([^`]+)`/g, "<code>$1</code>");
   let body;
   if (on === "ci") body = `<div class="small">${esc(ciState(rel).detail).replace(/\n/g, "<br>")}</div>${ciAsk(rel)}`;
-  else {
+  else if (on === "stack") {
+    const head = rel.head.slice(0, 8), k = "stack-" + v;
+    body = `<div class="small">${esc(st.detail || "").replace(/\n/g, "<br>")}<div class="muted">déployée sur <code>${esc(st.deployed)}</code> contre la tête <code>${esc(head)}</code> de ${esc(rel.branch)}</div></div>
+      <div class="form"><div>${st.want ? `<span class="chip warn">demandée à ${esc(hm(st.want))}</span>` : ""}<button class="small" ${st.want || busy[k] ? "disabled" : ""} onclick="wantStack('${esc(v)}')">Reconstruire la stack sur ${esc(head)}</button>
+        <span class="small muted">redéployée sur la tête de la branche (pas un rebase) : 5 à 25 min, au prochain battement</span></div></div>`;
+  } else {
     const Sh = rel.ship || {}, left = Sh.notes_left || [], k = "straight-notes-" + v, asked = (rel.straight || {}).notes_requested;
     const regen = N.N.level === "bad" || left.length;
     body = `<div class="small">${txt(N.N.label)}${N.N.detail ? `<div class="muted">${txt(N.N.detail)}</div>` : ""}</div>
