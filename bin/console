@@ -7237,8 +7237,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if v != seen:
                     self.wfile.write(b"event: state\ndata: " + mine(body) + b"\n\n")
                     seen = v
-                else:
-                    self.wfile.write(b": ping\n\n")
+                else:   # an event, not a comment: the page's watchdog hears it (app.js sseCheck)
+                    self.wfile.write(b"event: ping\ndata: 1\n\n")
                 self.wfile.flush()
                 STATE.wait(seen, 20)
         except (BrokenPipeError, ConnectionResetError, OSError):

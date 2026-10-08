@@ -323,8 +323,9 @@ const ring = (label, pct, title, {mark, text, sub, cls} = {}) => `<span class="r
 const halt = () => S.paused.on ? {label: "En pause", text: S.paused.text}
   : S.hardstop.on ? {label: "Arrêt de quota", text: S.hardstop.text} : null;
 // The heartbeat stopped (bin/console heartbeat()): no tick for stale_min, so nothing moves by itself.
-// Its age in minutes, null while it beats (or on a console too old to say).
-const beatStopped = () => { const b = S.heartbeat; if (!b) return null;
+// Its age in minutes, null while it beats (or on a console too old to say, or while the page hears
+// nothing: its heartbeat is then as old as the rest, and « Hors ligne » says so).
+const beatStopped = () => { const b = S.heartbeat; if (!b || stateOld()) return null;
   const m = b.last ? Math.floor((Date.now() - t(b.last)) / 60000) : Infinity; return m >= b.stale_min ? m : null; };
 const beatSince = m => m === Infinity ? "n'a jamais tourné" : `ne tourne plus depuis ${m >= 120 ? Math.floor(m / 60) + " h" : m + " min"}`;
 function renderBar() {
@@ -345,7 +346,8 @@ function renderBar() {
         title="Toute la navigation${dec.title ? " · " + esc(dec.title) : ""}"><img src="${esc(imgUrl("departments/governor"))}" alt="" onerror="this.remove()"><span class="bn">${esc(brand)}${tagline ? `<small>${esc(tagline)}</small>` : ""}</span>${dec.html}${ico("chev", "chev")}</button>
       ${navOpen ? navMenu(c, at) : ""}</span>
     <span class="cluster">
-      ${consoleStale() ? `<button class="bnew" onclick="reloadConsole()" title="La console a changé sur le serveur (${esc(S.console_rev)}, chargée : ${esc(pageRev.rev)}) : recharger la page"><span class="hide-m">Nouvelle version · </span>Recharger</button>` : ""}
+      ${consoleStale() ? `<button class="bnew" onclick="reloadConsole()" title="La console a changé sur le serveur (${esc(S.console_rev)}, chargée : ${esc(pageRev.rev)}) : recharger la page"><span class="hide-m">Nouvelle version · </span>Recharger</button>`
+        : stateOld() ? `<button class="bnew" onclick="reloadConsole()" title="Plus de nouvelles du serveur : la page se reconnecte d'elle-même ; recharger la page">Recharger</button>` : ""}
       <button class="summary" aria-expanded="${stateOpen}" onclick="stateOpen=!stateOpen;render()" title="État, quota, machine et consigne de budget${hb.length ? " · machine : " + esc(hb.map(m => m.short).join(", ")) : ""}${S.remote && S.remote.on ? " · accès distant ouvert" : ""}${S.build_off.on ? " · orchestre à l'arrêt" : ""}${S.verify_off.on ? " · répétitions à l'arrêt" : ""}">
         <span class="head ${head.cls}">${head.icon}<span class="hide-m">${head.long}</span><span class="show-m">${head.short}</span></span>
         <span class="sep"></span>
@@ -4793,14 +4795,29 @@ async function reloadConsole() {
   location.reload();
 }
 
+// The state stream. bin/console sends a state or a ping at least every 20 s: a stream silent for
+// SSE_STALE_MS (a Wi-Fi change, a device asleep, an installed app back from the background: no
+// error, just nothing more) or closed for good is reopened, and the page shows itself offline
+// meanwhile instead of a frozen state as live (whose heartbeat would then claim the tick stopped).
+const SSE_STALE_MS = 50000;
+let sse = null, heardAt = 0;
+const stateOld = () => !!sse && !live;   // streaming, nothing heard lately: what the page shows is old
 function connect() {
   const once = new URLSearchParams(location.search).has("once");
   const load = () => fetch("/api/state").then(r => { if (r.status === 401) location.reload(); return r.json(); }).then(j => { gotState(j); render(); });
   if (once || !window.EventSource) { load(); return; }
-  const es = new EventSource("/api/events");
-  es.addEventListener("state", e => { gotState(JSON.parse(e.data)); live = true; refreshTranscripts(); render(); });
+  if (sse) sse.close();
+  const es = sse = new EventSource("/api/events");
+  heardAt = Date.now();
+  es.addEventListener("state", e => { heardAt = Date.now(); gotState(JSON.parse(e.data)); live = true; refreshTranscripts(); render(); });
+  es.addEventListener("ping", () => { heardAt = Date.now(); });
   // A dropped stream may be a logged-out device (401 → login page) or a remote one whose access closed (403).
-  es.onerror = () => { live = false; if (S) renderBar(); fetch("/api/state").then(r => { if (r.status === 401 || r.status === 403) location.reload(); }).catch(() => {}); };
+  es.onerror = () => { live = false; if (S) render(); fetch("/api/state").then(r => { if (r.status === 401 || r.status === 403) location.reload(); }).catch(() => {}); };
+}
+function sseCheck() {
+  if (!sse || sse.readyState !== EventSource.CLOSED && Date.now() - heardAt < SSE_STALE_MS) return;
+  live = false; if (S) render();
+  connect();
 }
 window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (!h) return; const k = navRoute(h);
   if (k !== tab) { tab = k; thread = null; gal = null; dv = null; navOpen = false; render(); window.scrollTo(0, 0); } });
@@ -4814,3 +4831,6 @@ connect();
 warmVoice();
 pushCheck();
 setInterval(render, 30000);   // « il y a 3 min », « depuis 12 min »: the state is only pushed when it changes
+setInterval(sseCheck, 10000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") sseCheck(); });
+window.addEventListener("online", sseCheck);
