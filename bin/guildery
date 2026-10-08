@@ -51,10 +51,15 @@ guildery spawn <role> [opts] -- <prompt…>
                                        budget_alert), never stop the session; replaces
                                        the cap of a non-builder session
     --force                            spawn even when ahead of weekly pace or with the
-                                       5-hour window full; never lifts a PAUSE, a quota
-                                       hard stop, an unknown quota nor NO_BUILD
+                                       5-hour window full, and a chantier without
+                                       waiting for SPAWN_GAP_S nor the machine; never
+                                       lifts a PAUSE, a quota hard stop, an unknown
+                                       quota nor NO_BUILD
     --force-unknown                    spawn even when the quota is unknown
                                        (usage check 4; else QUOTA_UNKNOWN_ALLOW)
+    --queued ENTRY                     internal (bin/tick): the start of a waiting
+                                       runtime/spawn-queue/ENTRY; held again, it
+                                       stays there, not queued twice
     --resume ID                        continue session ID's omp session in place
                                        (its cwd, model and scope unless given);
                                        refused while a run of it is going: use tell
@@ -74,6 +79,9 @@ guildery spawn <role> [opts] -- <prompt…>
     conversation turn), runtime/quota.hardstop or usage check 3 (the weekly hard
     cap), usage check 4 (quota unknown; QUOTA_UNKNOWN_ALLOW, same form, or
     --force-unknown), operating/NO_BUILD for a chantier, the pace without --force.
+    Also exit 3, a chantier queued without --force (a chantier started less than
+    SPAWN_GAP_S ago, or machine_saturation): it waits in runtime/spawn-queue/ and
+    the tick starts it; don't relaunch it.
 guildery tell <id> -- <message…>       the Director's message to a session: resumes
                                        it now, or when its current run ends
 guildery stop <id>                     stop a session (SIGTERM its group)
@@ -160,23 +168,24 @@ cmd_spawn() {
   esac
   local role=${1:?role required}; shift
   local model_role="" cwd="" pfile="" budget="" force="" force_unknown="" resume="" thread="" effort="" alert=""
-  local rel="" dept=""
-  local -a items=()
+  local rel="" dept="" queued=""
+  local -a items=() qargs=()   # qargs: the options a queued start replays (bin/tick)
   while [ $# -gt 0 ]; do
     case $1 in
-      --model) model_role=$2; shift 2 ;;
-      --effort) case $2 in low|medium|high|xhigh|max) effort=$2 ;; *) echo "unknown effort: $2" >&2; exit 2 ;; esac; shift 2 ;;
-      --cwd) cwd=$2; shift 2 ;;
+      --model) model_role=$2; qargs+=("$1" "$2"); shift 2 ;;
+      --effort) case $2 in low|medium|high|xhigh|max) effort=$2 ;; *) echo "unknown effort: $2" >&2; exit 2 ;; esac; qargs+=("$1" "$2"); shift 2 ;;
+      --cwd) cwd=$2; if [[ $2 == /* ]]; then qargs+=("$1" "$2"); else qargs+=("$1" "$PWD/$2"); fi; shift 2 ;;
       --prompt-file) pfile=$2; shift 2 ;;
-      --budget) budget=$2; shift 2 ;;
-      --alert-usd) [[ $2 =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "invalid --alert-usd: $2" >&2; exit 2; }; alert=$2; shift 2 ;;
+      --budget) budget=$2; qargs+=("$1" "$2"); shift 2 ;;
+      --alert-usd) [[ $2 =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "invalid --alert-usd: $2" >&2; exit 2; }; alert=$2; qargs+=("$1" "$2"); shift 2 ;;
       --force) force=1; shift ;;
-      --force-unknown) force_unknown=1; shift ;;
-      --resume) resume=$(resolve "$2"); shift 2 ;;
-      --thread) thread=$2; shift 2 ;;
-      --item) items+=("$2"); shift 2 ;;
-      --release) rel=${2#release/}; shift 2 ;;
-      --dept) dept=$2; shift 2 ;;
+      --force-unknown) force_unknown=1; qargs+=("$1"); shift ;;
+      --resume) resume=$(resolve "$2"); qargs+=("$1" "$resume"); shift 2 ;;
+      --thread) thread=$2; qargs+=("$1" "$2"); shift 2 ;;
+      --item) items+=("$2"); qargs+=("$1" "$2"); shift 2 ;;
+      --release) rel=${2#release/}; qargs+=("$1" "$2"); shift 2 ;;
+      --dept) dept=$2; qargs+=("$1" "$2"); shift 2 ;;
+      --queued) queued=$2; shift 2 ;;
       --) shift; break ;;
       *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
@@ -287,6 +296,36 @@ cmd_spawn() {
   fi
   local model_var="MODEL_$start_role" model
   model=${!model_var:?unknown model role: $start_role}
+  # Spaced chantier starts (guildery.conf SPAWN_GAP_S, spawn_gate): a chantier,
+  # a resume included, starts only when no chantier started within SPAWN_GAP_S
+  # and the machine keeps up; otherwise it waits in runtime/spawn-queue/
+  # (<stamp>-<role>.json: its options, the reason, the date; .prompt.md: the
+  # prompt, copied, the caller's file may go) and the tick starts the oldest.
+  # --force skips it. One check at a time (the .lock, held until the record is
+  # written): two spawns in the same second don't both pass the gap. A --queued
+  # start held again stays in its entry.
+  local gate_held=""
+  if [ -z "$force" ] && is_worker "$role" "$thread"; then
+    mkdir -p "$SPAWN_QUEUE_DIR"
+    exec 6>"$SPAWN_QUEUE_DIR.lock"; flock 6; gate_held=1
+    local why; why=$(spawn_gate)
+    if [ -n "$why" ]; then
+      [ -z "$queued" ] || { echo "refusing to spawn $role: $why; it stays in runtime/spawn-queue/${queued##*/}" >&2; exit 3; }
+      local qe; qe="$SPAWN_QUEUE_DIR/$(date -u +%Y%m%dT%H%M%S)-$$-$role"
+      { if [ -n "$pfile" ]; then cat "$pfile"; else printf '%s\n' "$*"; fi; } > "$qe.prompt.md"
+      [ -s "$qe.prompt.md" ] || { rm -f "$qe.prompt.md"; echo "empty prompt" >&2; exit 2; }
+      # The options through NUL-split stdin: jq would read a positional `--item` as its own option.
+      if ! { [ ${#qargs[@]} -eq 0 ] || printf '%s\0' "${qargs[@]}"; } | jq -Rs --arg at "$(now)" --arg role "$role" --arg why "$why" \
+             --arg prompt "${qe##*/}.prompt.md" --arg by "${GUILDERY_SESSION_ID:-}" '
+             {queued_at: $at, role: $role, reason: $why, args: (split("\u0000") | .[:-1]), prompt: $prompt}
+             + (if $by == "" then {} else {queued_by: $by} end)' > "$qe.json.tmp" || ! mv "$qe.json.tmp" "$qe.json"; then
+        rm -f "$qe.json.tmp" "$qe.prompt.md"; echo "refusing to spawn $role: $why, and runtime/spawn-queue/ unwritable" >&2; exit 1
+      fi
+      echo "$(now) spawn-queue: $role en attente (${qe##*/}.json): $why" >> "$LOGS/tick.log"
+      echo "spawn of $role en attente (runtime/spawn-queue/${qe##*/}.json): $why. Le tick le démarre dès que SPAWN_GAP_S est passé et que la machine suit : ne le relance pas, ne le force pas" >&2
+      exit 3
+    fi
+  fi
 
   # No /proc (macOS): uuidgen, lowercased like the kernel's (transcript ids are matched lowercase).
   local id; if [ -r /proc/sys/kernel/random/uuid ]; then id=$(cat /proc/sys/kernel/random/uuid); else id=$(uuidgen | tr 'A-Z' 'a-z'); fi
@@ -342,6 +381,7 @@ cmd_spawn() {
      + (if $alert == "" then {} else {alert_usd:($alert | tonumber)} end)
      + (if $advisor == 1 then {advisor:true} else {} end)
      + (if $plan_yolo == 1 then {plan_yolo:true} else {} end)' > "$SESSIONS/$id.json"
+  [ -z "$gate_held" ] || exec 6>&-   # this start is on record: the next spawn_gate sees it
 
   local args=(-p --mode json --model "$model" --no-title --auto-approve --add-dir "$GUILDERY_HOME")
   if [ -n "$effort" ]; then args+=(--thinking "$effort"); fi
@@ -495,29 +535,12 @@ cmd__finish() { # internal: called by the runner when omp exits
   fi
 }
 
-# The drive's machine guard (improve-2026-10-04-d33), the same rule as bin/tick
-# § 5c's machine_saturation: prints why the machine doesn't keep up (« file de
-# vérif N, charge X/cœur »), nothing when it does; an unreadable reading prints.
-machine_saturation() {
-  local qdir="$RUNTIME/verify/queue" q="?" load cores
-  if [ -d "$qdir" ] && [ -r "$qdir" ] && [ -x "$qdir" ]; then
-    q=$(find "$qdir" -maxdepth 1 -type f -name '*.json' 2>/dev/null | wc -l)
-  fi
-  if [ -r /proc/loadavg ]; then load=$(cut -d' ' -f1 /proc/loadavg 2>/dev/null); else load=$(sysctl -n vm.loadavg 2>/dev/null | tr -d '{}' | awk '{print $1}'); fi; if command -v nproc >/dev/null; then cores=$(nproc 2>/dev/null); else cores=$(sysctl -n hw.ncpu 2>/dev/null); fi
-  LC_ALL=C awk -v q="$q" -v l="$load" -v c="$cores" -v qm="$DRIVE_VERIFY_QUEUE_MAX" -v lm="$DRIVE_LOAD_PER_CORE_MAX" 'BEGIN {
-    num = "^[0-9]+([.][0-9]+)?$"
-    per = (l ~ num && c ~ /^[1-9][0-9]*$/) ? sprintf("%.1f", l / c) : "?"
-    if (q !~ /^[0-9]+$/ || per == "?" || qm !~ /^[0-9]+$/ || lm !~ num || q + 0 > qm + 0 || l + 0 > (lm + 0) * c)
-      printf "file de vérif %s, charge %s/cœur", q, per
-  }'
-}
-
 # A builder that ended done in a worktree of bin/build (improve-2026-10-04-d47):
 # its open PR onto release/* gets `bin/pr-review` now, not after the next sweep
 # pass and a governor wake. Only when no Guildery review is newer than the PR's
 # last commit, no session runs in the worktree (review-<pr>, a builder resumed
 # by a tell), fewer than DRIVE_MAX_WORKERS chantiers run and the machine keeps
-# up (machine_saturation). Anything else (no PR, cap full, gh error, spawn
+# up (machine_saturation, guildery.conf). Anything else (no PR, cap full, gh error, spawn
 # refused) starts nothing: bin/sweep and the governor stay the fallback. One
 # check at a time (runtime/auto-review.lock): two builders ending together
 # don't both take the last slot. tick.log says what it did; a start is also a

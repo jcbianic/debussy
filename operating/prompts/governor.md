@@ -351,6 +351,11 @@ of chantiers running at once:
    `auto/<x>` → `main` (L5 § « Branches auto/<date> » 5), without waiting for
    the date. Until then, name it in each digest with the PRs it waits on.
 
+**A start put on hold** (`bin/guildery spawn` exit 3 « en attente
+(runtime/spawn-queue/…) »: a chantier started less than `SPAWN_GAP_S` ago, or the
+machine saturated): the tick starts it itself; never relaunch it nor `--force`
+it, unless the Director explicitly asks for it.
+
 **An issue you leave without a builder** (Director, 2026-10-06): an issue of a
 release whose grill has passed that a drive leaves without a builder for a
 reason other than the chantier cap (it waits on another PR or issue, closes on
