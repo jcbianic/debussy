@@ -9,10 +9,9 @@ set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 . "$here/../guildery.conf"
 f=$(readlink -f "${1:?usage: committee <convocation.md>}")
-roster="$GUILDERY_HOME/departments/roster.json"
 depts=$(awk '/^departments:/ {sub(/^departments:[ \t]*/, ""); print; exit}' "$f")
 # The governor is in the roster but not a committee member: it gets the actions.
-case ${depts:-all} in all) ids=$(jq -r '.departments[] | select(.id != "governor") | .id' "$roster") ;; *) ids=$(tr ',' '\n' <<<"$depts" | tr -d ' ') ;; esac
+case ${depts:-all} in all) ids=$(jq -r '.departments[] | select(.id != "governor") | .id' "$ROSTER") ;; *) ids=$(tr ',' '\n' <<<"$depts" | tr -d ' ') ;; esac
 prompt="$RUNTIME/committee-$(basename "$f" .md).prompt.md"
 {
   cat "$GUILDERY_HOME/operating/prompts/committee.md"
@@ -22,7 +21,7 @@ prompt="$RUNTIME/committee-$(basename "$f" .md).prompt.md"
   printf '\n## Invited departments\n'
   for id in $ids; do
     printf '\n### %s\n```json\n' "$id"
-    jq --arg id "$id" '.departments[] | select(.id == $id)' "$roster"
+    jq --arg id "$id" '.departments[] | select(.id == $id)' "$ROSTER"
     printf '```\nSignals:\n```json\n'
     jq --arg id "$id" '.[$id] // {}' "$RUNTIME/signals.json" 2>/dev/null || echo '{}'
     printf '```\n'

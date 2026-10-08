@@ -37,13 +37,15 @@ from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 HOME = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(HOME / "bin/lib"))
+from roster import roster_path   # noqa: E402  (bin/lib/roster.py: the instance's departments, else the engine's)
+
 DIR = HOME / "runtime/push"
 VAPID = DIR / "vapid.pem"   # the Guildery's P-256 key (0600)
 SUBS = DIR / "subscriptions.json"   # [{endpoint, keys: {p256dh, auth}, device, at}] (0600)
 LOCK = DIR / "subscriptions.lock"
 PUSH_LOG = HOME / "runtime/logs/push.log"
 EVENTS = HOME / "memory/log/events"
-ROSTER = HOME / "departments/roster.json"
 PARIS = ZoneInfo("Europe/Paris")
 SUBJECT = "https://github.com/jcbianic/guildery"   # VAPID `sub`: who to reach about this sender
 TTL = 86400   # a device off for more than a day misses it
@@ -257,7 +259,7 @@ def deliver(payload: dict, source: str) -> dict:
 
 def title_of(sender: str) -> str:
     try:
-        for d in json.loads(ROSTER.read_text()).get("departments", []):
+        for d in json.loads(roster_path(HOME).read_text()).get("departments", []):
             if d.get("id") == sender and d.get("name"):
                 return str(d["name"])
     except (OSError, ValueError, AttributeError):

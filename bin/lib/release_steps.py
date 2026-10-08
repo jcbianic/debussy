@@ -39,6 +39,8 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+from roster import roster_path   # bin/lib/roster.py: the instance's departments, else the engine's
+
 HOME = Path(__file__).resolve().parent.parent.parent
 INBOX, OUTBOX = HOME / "bridge/inbox", HOME / "bridge/outbox"
 SESSIONS = HOME / "runtime/sessions"
@@ -319,7 +321,7 @@ def grill_answer(version: str, q: dict, choice: str, note: str = "", signed: str
     # « À creuser » goes straight to the department that owns the question;
     # every other answer to Product, which applies it (department.md *Grill*).
     try:
-        roster = {d["id"] for d in json.loads((HOME / "departments/roster.json").read_text())["departments"]}
+        roster = {d["id"] for d in json.loads(roster_path(HOME).read_text())["departments"]}
     except (OSError, ValueError, KeyError, TypeError):
         roster = set()
     owner = line(q.get("owner"), 20)

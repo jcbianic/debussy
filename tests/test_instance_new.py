@@ -15,6 +15,7 @@ from pathlib import Path
 
 from tests import test_workflows as wf   # a module, so its TestCase is not collected here again
 from tests.support import ROOT, load_script
+from roster import roster_path   # bin/lib/roster.py: the departments the instance's scripts read
 
 SCRIPT = ROOT / "bin/instance-new"
 CONF_KEYS = ("INSTANCE_NAME", "PRODUCT_NAME", "PRODUCT_PITCH", "RELEASE_NOTES_URL",
@@ -74,13 +75,15 @@ class InstanceNew(unittest.TestCase):
         out = subprocess.run(["bash", "-c", script], capture_output=True, text=True, env=env, check=True).stdout
         return dict(zip(names, out.split("\0")))
 
-    def assert_instance_dir(self, home: Path):
-        """instance/: its own repository, one commit, instance.conf and no auto objective; the engine's
-        clone tracks none of it and keeps its own operating/routines.json as upstream has it."""
+    def assert_instance_dir(self, home: Path, depts: bool = False):
+        """instance/: its own repository, one commit, instance.conf and no auto objective (and, --depts given,
+        its cut roster); the engine's clone tracks none of it and keeps its own operating/routines.json as
+        upstream has it."""
         inst = home / "instance"
         self.assertEqual(self.git(inst, "log", "--format=%s"), "instance Demo")
         self.assertEqual(self.git(inst, "status", "--porcelain", "--ignored"), "")
-        self.assertEqual(self.git(inst, "ls-files").split(), ["instance.conf", "operating/routines.json"])
+        self.assertEqual(self.git(inst, "ls-files").split(),
+                         ["departments/roster.json"] * depts + ["instance.conf", "operating/routines.json"])
         self.assertEqual(self.git(home, "ls-files", "instance", "instance.conf"), "")
         self.assertEqual(self.git(home, "status", "--porcelain", "--ignored", "instance"), "!! instance/")
         engine = json.loads((home / "operating/routines.json").read_text())
@@ -115,6 +118,7 @@ class InstanceNew(unittest.TestCase):
         self.assertEqual(pipeline["gates"], json.loads((ROOT / "operating/pipeline.json").read_text())["gates"])
         for f in ("departments/roster.json", "operating/workflows.json"):   # no --depts: as upstream
             self.assertEqual(json.loads((home / f).read_text()), json.loads((ROOT / f).read_text()), f)
+        self.assertEqual(roster_path(home), home / "departments/roster.json")   # and the engine's is the one read
 
         r = self.run_script("--check", str(home))
         self.assertIn("test: ok", r.stdout)
@@ -133,8 +137,12 @@ class InstanceNew(unittest.TestCase):
         keep = {"governor"} | ({"ops", "product"} & wf.ROSTER)
         home = self.new("--depts", ",".join(sorted(keep)), "--repo", "acme/demo", "--product-dir", "/srv/demo")
         upstream_roster = json.loads((ROOT / "departments/roster.json").read_text())["departments"]
-        roster = json.loads((home / "departments/roster.json").read_text())
+        roster = json.loads(roster_path(home).read_text())
+        self.assertEqual(roster_path(home), home / "instance/departments/roster.json")
         self.assertEqual([d["id"] for d in roster["departments"]], [d["id"] for d in upstream_roster if d["id"] in keep])
+        # The engine's roster stays the whole catalogue of models.
+        self.assertEqual(json.loads((home / "departments/roster.json").read_text())["departments"], upstream_roster)
+        self.assert_instance_dir(home, depts=True)
         w = json.loads((home / "operating/workflows.json").read_text())
         self.assertEqual(named_departments(w), keep)
         load_script("console").workflows_check(w)   # still a file the console takes
@@ -207,10 +215,10 @@ class InstanceNew(unittest.TestCase):
         self.assertEqual(self.git(home, "config", "merge.ours.driver"), "true")
         self.assertEqual(self.git(home, "ls-files", "operating/NO_BUILD", ".gitattributes").split(),
                          [".gitattributes", "operating/NO_BUILD"])
-        self.assert_instance_dir(home)
+        self.assert_instance_dir(home, depts=True)
         conf = self.conf(home)
         self.assertEqual((conf["INSTANCE_NAME"], conf["INKLYNE_REPO"], conf["INKLYNE_DIR"]), ("Demo", "acme/demo", ""))
-        roster = json.loads((home / "departments/roster.json").read_text())
+        roster = json.loads(roster_path(home).read_text())
         self.assertEqual([d["id"] for d in roster["departments"]], ["governor", "product", "ops"])
 
         head = self.git(home, "rev-parse", "HEAD")

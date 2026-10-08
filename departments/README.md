@@ -10,6 +10,16 @@ guideline — "ship features with less LOC" (LOC economy, complexity budgets,
 delete weightless code) wired to `make pr-metrics` / lizard CCN — and opens it as
 a norm-change proposal, not a silent habit. The same shape holds for every dept.
 
+## Where a department is defined (guildery#29)
+This folder is the engine's **catalogue of models**: `roster.json` and each
+`<dept>/charter.md`. An instance defines its own departments under
+`INSTANCE_DIR` (`instance/departments/roster.json`, `instance/departments/<dept>/charter.md`),
+which win over the models; a file it lacks is the model's. Without
+`instance/departments/`, as on the Guildery, every reader takes this folder:
+`ROSTER` in `guildery.conf` (shell), `bin/lib/roster.py` (Python),
+`operating/instances.md` § 3. A department's roadmap, studies and data stay
+here, in `departments/<dept>/`.
+
 ## Roster
 Core 8 (Director's list) + 2 proposed additions (⊕) + 1 deferred (◇).
 
@@ -97,7 +107,8 @@ when he asks to dig. Details: `operating/prompts/department.md` § *Cadrage*,
 
 ## Charters
 `departments/<dept>/charter.md`, one per department (the governor's role is
-`operating/prompts/governor.md`). `bin/converse` gives it to the head in every
+`operating/prompts/governor.md`), or the instance's own at
+`instance/departments/<dept>/charter.md`, which wins (above). `bin/converse` gives it to the head in every
 conversation; the console shows it on the department page (« Lire la charte »).
 In French, ≤ 60 lines, these six sections in this order:
 1. `## Mission`: 2-3 sentences.

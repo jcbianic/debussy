@@ -112,6 +112,7 @@ from usage_split import split as usage_split, purpose as usage_purpose   # noqa:
 from host import host, HOST_LIMITS, SAMPLE_KEYS as HOST_SAMPLE_KEYS   # noqa: E402  (the machine's vital signs: bin/lib/host.py)
 import auto_scope as AUTO_SCOPE   # noqa: E402  (an auto objective's file scope, the L5 protected paths: bin/lib/auto_scope.py)
 import copy_lexicon as COPY   # noqa: E402  (the strict lexicon outside the app, grill 1.4.0 q8: bin/lib/copy_lexicon.py)
+from roster import roster_path, charter_path   # noqa: E402  (the instance's departments, else the engine's: bin/lib/roster.py)
 PARIS = ZoneInfo("Europe/Paris")
 
 
@@ -965,7 +966,7 @@ def host_signal() -> dict:
 
 def roster() -> list[dict]:
     try:
-        return json.loads(read(HOME / "departments/roster.json"))["departments"]
+        return json.loads(read(roster_path(HOME)))["departments"]
     except (ValueError, KeyError):
         return []
 
@@ -6912,7 +6913,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif url.path == "/api/events":
             self.stream()
         elif url.path == "/api/doc":
-            p = self.safe_path(q.get("path", [""])[0])
+            rel = q.get("path", [""])[0]
+            # A department's charter: the instance's when it has one, else the engine's model (bin/lib/roster.py).
+            m = re.fullmatch(r"departments/([a-z0-9][a-z0-9_-]*)/charter\.md", rel)
+            p = charter_path(HOME, m[1]) if m else HOME / rel
+            p = p if p != HOME / rel else self.safe_path(rel)
             if not p:
                 return
             self.send(200, json.dumps({"path": q["path"][0], "text": read(p)[:400_000]}).encode())

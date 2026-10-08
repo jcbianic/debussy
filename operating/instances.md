@@ -18,10 +18,12 @@ at the home, a git repository of its own that the engine's `.gitignore`
 leaves out, so an update of the engine never touches it (improve-2026-10-06-d41,
 slice 1 of the series « Moteur adoptable »). `INSTANCE_DIR` is that folder when
 `instance/instance.conf` exists, else the home itself (the Guildery, which has
-no `instance/` yet). It holds today `instance.conf` (§ 2) and
-`operating/routines.json`, the auto objectives (§ 3); the rest of what an
-instance owns is still in the engine's tree, under `merge=ours` (§ 3), until
-the next slices.
+no `instance/` yet). It holds today `instance.conf` (§ 2),
+`operating/routines.json`, the auto objectives, and `departments/`, the
+instance's definition of its departments: `roster.json` and
+`<id>/charter.md`, each read over the engine's `departments/`, now the
+catalogue of models (§ 3, guildery#29); the rest of what an instance owns is
+still in the engine's tree, under `merge=ours` (§ 3), until the next slices.
 
 **The map of the layers** (improve-2026-10-07-d4) is `operating/layers.json`:
 each tracked file is `engine`, `instance` (what the next slices move into
@@ -217,29 +219,50 @@ skin that names the product goes there, never in `bridge/console/` (rule 1,
 § 1's neutrality debt). The Guildery, without `instance/`, keeps its own in
 `operating/skins/`, which `operating/layers.json` classes `instance`.
 
+**The departments** (guildery#29): `$INSTANCE_DIR/departments/roster.json`,
+when it exists, is the roster every reader takes, else the engine's
+`departments/roster.json`: `ROSTER` in `guildery.conf` for `bin/tick`,
+`bin/converse`, `bin/committee` and `bin/guildery`; `roster_path` of
+`bin/lib/roster.py` for `bin/console`, `bin/push`, `bin/lib/factory.py` and
+`bin/lib/release_steps.py`. A charter the same way,
+`$INSTANCE_DIR/departments/<id>/charter.md` else the engine's (`charter_path`;
+`bin/converse` applies the rule itself; the console's « Lire la charte »,
+`/api/doc`). The engine's `departments/` is the **catalogue of models**,
+unchanged: the roster and charters an instance's definition starts from.
+`bin/instance-new --depts` writes `instance/departments/roster.json`, the
+catalogue's roster cut to those departments, committed in `instance/`;
+without `--depts` there is no such file and the instance reads the whole
+catalogue. No migration: a home without `instance/departments/` reads the
+engine's as before (the Guildery; an instance made earlier, whose engine
+roster `--depts` cut, keeps it under `merge=ours`). A department's roadmap,
+studies and `bridge/data/` stay in the engine's `departments/<id>/`.
+
 **Still in the engine's tree** until the next slices: the files
 `operating/layers.json` classes `instance` (§ 1), which is authoritative; as
-of improve-2026-10-07-d4: departments (`roster.json`, charters, roadmap,
-studies, `bridge/data/`), then `constitution.md`, `norms/`, `README.md`,
+of improve-2026-10-07-d4: departments (roadmap, studies, `bridge/data/`; the
+roster and charters while the instance has no definition of its own, above),
+then `constitution.md`, `norms/`, `README.md`,
 `memory/decisions/`, `workflows.json`, `pipeline.json`,
 `improvement-themes.json`, `modules.json`, the releases' state
 (`auto-mode.json`, `grill-calibration.md`, `release-*.json`) and the product's
 prompts (`builder.md`, `shaper.md`, `video.md`), held by `merge=ours`.
 `bin/instance-new` writes the `.gitattributes` below plus
 `operating/workflows.json` and `operating/pipeline.json`, enables the driver
-in the clone it makes, cuts `departments/roster.json` to `--depts` (governor
-required; without it every department stays) and `operating/workflows.json` to
+in the clone it makes, writes `instance/departments/roster.json` cut to
+`--depts` (above; governor required; without it no file, every department
+stays) and cuts `operating/workflows.json` to
 those departments (a thread led by another dropped, its voices, topic owners,
 gestures and role rows removed, a row mapping an item kept without its
 department), sets `release_steps: []` in `operating/pipeline.json` and adds
 `operating/NO_BUILD` (§ 6). Another clone of the instance still runs `git
 config merge.ours.driver true`.
 
-`constitution.md`, `norms/`, `departments/` (`roster.json` included) and
+`constitution.md`, `norms/`, `departments/` and
 `operating/prompts/`: the fork rewrites them for its product, departments and
-voice. So does any other tracked file it edits for the same reason:
+voice (its own roster and charters go to `instance/departments/`, above).
+So does any other tracked file it edits for the same reason:
 `operating/workflows.json` as soon as its departments differ
-(`tests/test_workflows.py` wants every department it names in `roster.json`),
+(`tests/test_workflows.py` wants every department it names in the roster it reads),
 `operating/pipeline.json` when its release circuit differs (§ 6).
 
 By hand, for reference: before the first update, the fork declares them in a

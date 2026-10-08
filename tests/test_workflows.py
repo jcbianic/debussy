@@ -8,12 +8,13 @@ import unittest
 from unittest import mock
 
 from tests.support import ROOT, load_script, tmp_home
+from roster import roster_path   # bin/lib, on sys.path once tests.support is imported
 
 CONSOLE = load_script("console")
 FILE = ROOT / "operating/workflows.json"
-# The departments of this tree: the Guildery's, or an instance's cut by
-# bin/instance-new --depts (operating/instances.md § 3).
-ROSTER = {d["id"] for d in json.loads((ROOT / "departments/roster.json").read_text())["departments"]}
+# The departments of this tree, as its scripts resolve them (bin/lib/roster.py): the
+# Guildery's, or an instance's cut by bin/instance-new --depts (operating/instances.md § 3).
+ROSTER = {d["id"] for d in json.loads(roster_path(ROOT).read_text())["departments"]}
 
 
 def cut(w: dict, ids: set) -> dict:
@@ -76,14 +77,13 @@ class Workflows(unittest.TestCase):
         self.assertEqual({k: v for k, v in w.items() if k != "about"}, cut(CONSOLE.WORKFLOWS_BUILTIN, ROSTER))
 
     def test_every_department_named_is_in_the_roster(self):
-        ids = {d["id"] for d in json.loads((ROOT / "departments/roster.json").read_text())["departments"]}
         w = self.shipped()
         named = {("lead", p): k["lead"] for p, k in w["threads"].items() if k["lead"] not in ("owner", "committee")}
         named |= {("voice", p, v): v for p, k in w["threads"].items() for v in k["voices"]}
         named |= {("role", r): d for r, d, _ in w["roles"] if d}
         named |= {("topic_owner", v): v for v in w["topic_owners"]}
         named |= {("gesture", g): v for g, v in w["issue_gestures"].items()}
-        self.assertEqual({k: v for k, v in named.items() if v not in ids}, {})
+        self.assertEqual({k: v for k, v in named.items() if v not in ROSTER}, {})
 
     def test_shipped_file_gives_todays_leads_and_scopes(self):
         # The built-in copy gives today's values; the shipped file too, but for

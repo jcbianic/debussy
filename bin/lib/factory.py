@@ -35,6 +35,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import verify_queue as VQ   # bin/lib/verify_queue.py: the single-slot verification queue
+from roster import roster_path   # bin/lib/roster.py: the instance's departments, else the engine's
 
 CLAUDE = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
 OMP = Path(os.environ.get("PI_CODING_AGENT_DIR") or Path.home() / ".omp/agent")
@@ -475,7 +476,7 @@ def _mail_entries(agent: str, runtime: Path, inbox: Path, n: int) -> list[tuple]
         cands += [(p, True, False, False) for p in _newest(boxes / "governor", n)]
         cands += [(p, False, False, False) for p in _newest(boxes / "governor/processed", n)]
         # A box of no department (a chantier's role): nobody reads it either, the governor's page shows it.
-        ids = {d.get("id") for d in (_read_json(home / "departments/roster.json") or {}).get("departments", [])}
+        ids = {d.get("id") for d in (_read_json(roster_path(home)) or {}).get("departments", [])}
         if boxes.is_dir():
             cands += [(p, False, True, False) for d in sorted(boxes.iterdir())
                       if d.is_dir() and d.name != "governor" and d.name not in ids for p in _newest(d, n)]

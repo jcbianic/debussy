@@ -91,7 +91,6 @@ drive_state() { # decision reason [drive note]
       budget: {week: {mode: $wmode, until: $wuntil}, five_hour: {mode: $fmode, until: $funtil}}}' > "$drive_dir/state.json.tmp" &&
     mv "$drive_dir/state.json.tmp" "$drive_dir/state.json"
 }
-roster="$GUILDERY_HOME/departments/roster.json"
 fm() { awk -v k="$2" 'NR==1 && !/^---/ {exit} NR>1 && /^---/ {exit} $1 == k":" {print $2; exit}' "$1"; }
 fm_add() { # file key value: add a frontmatter line (and the frontmatter if missing)
   # mtime kept: it orders conversations and tells a resumed turn what it missed.
@@ -169,7 +168,7 @@ else step "1c verify: module off"; log "no verify: module off (MODULES_OFF)"; fi
 #    agent's current one; `/new` (Discord) opens a new one, and alone it only
 #    opens it.
 step "2 route: each bridge/inbox/*.md to its agent's box"
-ids=" $(jq -r '[.departments[].id] | join(" ")' "$roster" 2>/dev/null) committee "
+ids=" $(jq -r '[.departments[].id] | join(" ")' "$ROSTER" 2>/dev/null) committee "
 for f in "$INBOX"/*.md; do
   [ -e "$f" ] || continue
   to=$(fm "$f" to | tr -d "\"'@"); case $ids in *" $to "*) ;; *) to=governor ;; esac
@@ -183,7 +182,7 @@ for f in "$INBOX"/*.md; do
     if [[ $text =~ ^/new([[:space:]]|$) ]]; then
       th="dept-$to-$(TZ=Europe/Paris date +%Y%m%d-%H%M%S)"; act fm_add "$f" thread "$th"
       if [ -z "$(sed -E '1s#^/new##' <<<"$text" | tr -d '[:space:]')" ]; then
-        name=$(jq -r --arg id "$to" '.departments[] | select(.id == $id) | .name' "$roster")
+        name=$(jq -r --arg id "$to" '.departments[] | select(.id == $id) | .name' "$ROSTER")
         printf -- '---\nfrom: guildery\nthread: %s\nreply_to: %s\nping: false\n---\nNouvelle conversation avec %s (modèle %s) : elle repart de zéro.\n' \
           "$th" "$(fm "$f" message_id)" "$name" "$MODEL_default" > "$(act -o "$OUTBOX/$(date -u +%Y%m%dT%H%M%S)-new-$to.md")"
         act mv "$f" "$INBOX/processed/" && log "new conversation $th"; continue

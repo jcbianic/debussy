@@ -16,8 +16,7 @@ set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 . "$here/../guildery.conf"
 agent=${1:?usage: converse <agent> <thread>}; thread=${2:?usage: converse <agent> <thread>}
-roster="$GUILDERY_HOME/departments/roster.json"
-row=$(jq -c --arg id "$agent" '.departments[] | select(.id == $id)' "$roster")
+row=$(jq -c --arg id "$agent" '.departments[] | select(.id == $id)' "$ROSTER")
 [ -n "$row" ] || { echo "unknown agent: $agent" >&2; exit 2; }
 box="$INBOX/to-$agent"
 mapfile -t msgs < <(grep -lx "thread: $thread" "$box"/*.md 2>/dev/null | xargs -r ls -tr)
@@ -105,7 +104,8 @@ prompt="$RUNTIME/converse-$agent.prompt.md"
     now
     if [ "$agent" != governor ]; then
       printf '\n## Your department\n```json\n%s\n```\n' "$(jq . <<<"$row")"
-      charter="$GUILDERY_HOME/departments/$agent/charter.md"
+      charter="$INSTANCE_DIR/departments/$agent/charter.md"   # the instance's, else the engine's model (guildery.conf § Instance)
+      [ -f "$charter" ] || charter="$GUILDERY_HOME/departments/$agent/charter.md"
       if [ -f "$charter" ]; then printf '\n## Charter\n'; cat "$charter"; else printf '\n(No charter written yet: departments/README.md is the reference.)\n'; fi
       signals
     fi

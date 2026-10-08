@@ -19,7 +19,9 @@
 #        release-watch discord"; STACK_BIND, CONSOLE_BIND and REVIEW_BIND 127.0.0.1
 #        (loopback only)) and operating/routines.json with no objective (the
 #        engine's « about », "routines": []); one commit « instance <Name> » there
-#     4. --depts (governor among them): departments/roster.json keeps those,
+#     4. --depts (governor among them): instance/departments/roster.json, the
+#        engine's (the catalogue of models, left whole) keeping those, committed
+#        in instance/ (guildery.conf ROSTER, bin/lib/roster.py read it first);
 #        operating/workflows.json names only them (a thread led by another is
 #        dropped, a voice, topic owner or gesture of another removed, a role row
 #        of another dropped or, if it maps an item, kept without its department)
@@ -200,7 +202,9 @@ EOF
         else tojson end)) | "{\n" + join(",\n") + "\n}"' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
   }
   if [ -n "$keep" ]; then
-    rewrite "$dir/departments/roster.json" '.departments |= map(select(.id as $i | any($k[]; . == $i)))' --argjson k "$keep"
+    mkdir -p "$inst/departments"
+    cp "$dir/departments/roster.json" "$inst/departments/roster.json"
+    rewrite "$inst/departments/roster.json" '.departments |= map(select(.id as $i | any($k[]; . == $i)))' --argjson k "$keep"
     rewrite "$dir/operating/workflows.json" '
       def kept: . as $i | any($k[]; . == $i);
       .threads |= with_entries(select(.value.lead | IN("owner", "committee") or kept)

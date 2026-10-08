@@ -122,7 +122,7 @@ is_worker() { # role thread
   [ -z "$2" ] || return 1
   case $1 in governor|committee|brief-*|compact-*|improve-*) return 1 ;; esac
   if [[ $1 == dept-* ]] && jq -e --arg d "${1#dept-}" 'any(.departments[]; .id == $d)' \
-       "$GUILDERY_HOME/departments/roster.json" >/dev/null; then return 1; fi
+       "$ROSTER" >/dev/null; then return 1; fi
   return 0
 }
 
@@ -720,9 +720,9 @@ cmd_send() {
 # agents can't keep each other going.
 send_thread() {
   local to=$1 thread=$2; shift 2
-  local roster="$GUILDERY_HOME/departments/roster.json" from=director rec="$SESSIONS/${GUILDERY_SESSION_ID:-none}.json"
+  local from=director rec="$SESSIONS/${GUILDERY_SESSION_ID:-none}.json"
   [ -f "$rec" ] && from=$(jq -r 'if .role == "governor" then "governor" else (.scope.dept // "?") end' "$rec")
-  jq -e --arg id "$to" 'any(.departments[]; .id == $id)' "$roster" >/dev/null || { echo "unknown agent: $to" >&2; return 2; }
+  jq -e --arg id "$to" 'any(.departments[]; .id == $id)' "$ROSTER" >/dev/null || { echo "unknown agent: $to" >&2; return 2; }
   [ "$to" != "$from" ] || { echo "refused: a message to yourself" >&2; return 2; }
   [[ $thread =~ ^[a-z]+-[A-Za-z0-9._-]{1,60}$ ]] || { echo "invalid thread: $thread" >&2; return 2; }
   [ -n "$*" ] || { echo "empty message" >&2; return 2; }
