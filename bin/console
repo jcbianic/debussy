@@ -4369,9 +4369,11 @@ def lot_ship_view(rel: dict, R: dict, running: set) -> dict:
     """The Livraison of an auto lot: a release's conditions that apply to a batch
     of tests (no cadrage, grill, mise au carré, ledger nor notes): no PR still
     open on the branch, the review without a standing blocker, the branch up to
-    date with main, its PR to main present, not a draft, mergeable, the last full
-    make ci of its head green (lot_ci_check). `ready` gates his merge as for a
-    release (/api/ship/merge re-checks it)."""
+    date with main, its PR to main present, not a draft, mergeable, closing every
+    open issue a PR merged into the lot works on (merge_pr_closes, proposal
+    2026-10-08-d26: GitHub closes an issue only at a merge into main), the last
+    full make ci of its head green (lot_ci_check). `ready` gates his merge as for
+    a release (/api/ship/merge re-checks it)."""
     checks = []
     s = lambda n: "s" if n > 1 else ""   # noqa: E731
 
@@ -4394,10 +4396,19 @@ def lot_ship_view(rel: dict, R: dict, running: set) -> dict:
             "le maestro rebase le lot sur main (norms/L5-quality.md § « Branches auto/<date> » 5)")
     else:
         add("vs_main", "ok", f"À jour de main ({vm.get('ahead') or 0} commit{s(vm.get('ahead') or 0)} d'avance)")
-    to_main_check(add, rel.get("to_main"), "",
+    tm = rel.get("to_main")
+    to_main_check(add, tm, "",
                   "le maestro l'ouvre dès que le lot clos n'a plus de PR ouverte (norms/L5-quality.md § « Branches auto/<date> » 5)"
                   if rel.get("closed") else
                   f"le maestro l'ouvre à l'échéance, le {rel['date']}, ou dès qu'il est clos et n'a plus de PR ouverte (norms/L5-quality.md § « Branches auto/<date> » 5)")
+    covered = {n for p in rel["prs"] if p["state"] == "MERGED" for n in p["issues"]}
+    open_issues = [i["number"] for i in rel.get("issues") or [] if i["state"] == "OPEN" and i["number"] in covered]
+    if tm and (miss := [n for n in open_issues if n not in tm.get("closes", [])]):
+        add("merge_pr_closes", "bad", f"{len(miss)} issue{s(len(miss))} ne se fermer{'ont' if len(miss) > 1 else 'a'} pas au merge : "
+            f"la PR vers main ne {'les' if len(miss) > 1 else 'la'} clôt pas (Closes #N)",
+            "chacune liée à une PR fusionnée dans le lot (governor.md § Auto validation)", nums=miss)
+    elif tm and open_issues:
+        add("merge_pr_closes", "ok", f"Le merge fermera les {len(open_issues)} issue{s(len(open_issues))} des PRs du lot")
     lot_ci_check(add, rel)
     return {"checks": checks, "ready": all(c["level"] == "ok" for c in checks), "head": rel["head"], "notes_left": []}
 

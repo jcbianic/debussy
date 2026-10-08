@@ -558,7 +558,14 @@ tell him which PRs collide, stop. Then open **one** PR `auto/<date>` → `main`
 (`gh pr create --base main --head auto/<date> --label auto`), no milestone,
 listing every PR merged into it (link, one line each) and every test file
 deleted or test skipped (`git diff --diff-filter=D --name-only origin/main...`
-and the added `skip`/`xfail`/`.only` lines). From then on, the tick does the
+and the added `skip`/`xfail`/`.only` lines), and ending with a `## Closes`
+section: one `Closes #N` per open issue a PR merged into the lot covers (its
+body, its line of `memory/log/routines.jsonl`). GitHub closes an issue only at
+a merge into `main`: without it, every auto chantier's issue stays open once
+its work is in `main`. Check it with `gh pr view <n> --json
+closingIssuesReferences`, and keep it up to date (`gh pr edit`) at each PR
+merged into the lot afterwards; the Livraison's `merge_pr_closes` line turns
+red while one is missing. From then on, the tick does the
 rest mechanically (improve-2026-10-06-d32): at each new head of `main` it
 rebases the lot (a `sync-auto-<date>` session, `straightener.md` § Mode sync,
 report in `$GUILDERY_HOME/bridge/straighten/auto-<date>.sync.json`), and at
