@@ -68,6 +68,14 @@ case $subject in
   straighten-*) about="the mise au carré of release ${subject#straighten-} (\`bridge/straighten/${subject#straighten-}.json\`: what bin/straighten put in order and left; branch \`release/${subject#straighten-}\` against main, the milestone's labels, the PR to main)" ;;
   ask-*) about="the open ask \`${subject#ask-}\` of bridge/asks.md" ;;
   proposal-*) about="the improvement \`${subject#proposal-}\` of the Auto-amélioration board (its framing: \`memory/log/proposals/\`, the weekly file or \`${subject#proposal-}.json\`; an idea not framed yet has none: your charter § *Frame an idea*)" ;;
+  unblock-*) # unblock-<x.y.z>-<key>: one blocker of the release's « Bloquée » cards (console blockerOf)
+    ubv=${subject#unblock-}; ubv=${ubv%%-*}; ubk=${subject#unblock-"$ubv"-}
+    case $ubk in
+      main-*) what="« ${ubk#main-} dans main » (its PR to main, merged by the Director)" ;;
+      autre) what="nothing the console could group: neither « X.Y.Z dans main » nor any #N (or no \`Attend :\` comment at all)" ;;
+      *) what="#$ubk (the first #N of the line, no « X.Y.Z dans main » in it)" ;;
+    esac
+    about="the cards of release $ubv blocked on one same thing: the open issues of milestone \`$ubv\` labelled \`status:blocked\` whose last \`Attend :\` comment waits, by its first line, on $what (the console groups them so: « X.Y.Z dans main » first, else the line's first #N, else « autre »; \`gh issue list -R $INKLYNE_REPO --milestone $ubv --label status:blocked --state open --json number,title,comments\`). The Director wants to unblock them in conversation (governor.md § *Unblocking with the Director*)" ;;
   *) about="\`$subject\`" ;;
 esac
 

@@ -1428,6 +1428,31 @@ function blockedWhy(i) {
   const c = (i.comments || []).filter(c => /^\s*Attend\s*:/.test(c.body || "")).pop();
   return c ? {why: c.body.trim().split("\n")[0], at: c.createdAt || null} : {why: "le maestro ne la lance pas : voir l'issue", at: null};
 }
+// The blocker a « Bloquée » card's why names (proposal 2026-10-08-d4): « X.Y.Z dans main » → main-X.Y.Z (ref: the PR to
+// main of that release, else the line's closing « (#N) »), else its first #N, else « autre » (a form not foreseen, the
+// fallback why without an « Attend : » comment). key: the end of its thread unblock-<version>-<key>; what: what they wait on.
+function blockerOf(why) {
+  let m = /(\d+\.\d+\.\d+)\s+dans\s+main/.exec(why);
+  if (m) { const to = ((S.releases || []).find(r => r.version === m[1]) || {}).to_main;
+    return {key: "main-" + m[1], what: m[1] + " dans main", ref: to ? String(to.number) : (/\(#(\d+)\)\W*$/.exec(why) || [])[1] || null}; }
+  m = /#(\d+)/.exec(why);
+  return m ? {key: m[1], what: "#" + m[1], ref: m[1]} : {key: "autre", what: "autre chose", ref: null};
+}
+// A release's « Bloquée » issues grouped by blocker, the biggest group first: [{key, what, ref, items}].
+function blockGroups(issues) {
+  const gs = new Map();
+  for (const i of issues) { const b = blockerOf(blockedWhy(i).why); (gs.get(b.key) || gs.set(b.key, {...b, items: []}).get(b.key)).items.push(i); }
+  return [...gs.values()].sort((a, b) => b.items.length - a.items.length || a.key.localeCompare(b.key));
+}
+// A group's head: what its cards wait on, how many, and « Débloquer », his conversation with the governor about that
+// blocker (thread unblock-<version>-<key>, governor.md § « Unblocking with the Director »).
+function blockHead(rel, g) {
+  const id = `unblock-${rel.version}-${g.key}`, convs = convsOf(id), n = convs.reduce((a, t) => a + t.count, 0), live = convs.some(t => t.running);
+  const ref = g.ref ? `<a href="https://github.com/${esc(S.repo)}/issues/${g.ref}" target="_blank" title="${esc(g.what)}">#${g.ref}</a>` : esc(g.what);
+  return `<div class="small muted" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.25rem .5rem;margin:.5rem 0 .25rem">
+    <span>attend ${ref} · ${g.items.length} carte${g.items.length > 1 ? "s" : ""}</span>
+    <button class="small" style="white-space:nowrap" title="Discuter de ce blocage avec le maestro : lever, garder ou réordonner ces cartes" onclick="openThread(${esc(JSON.stringify({id, to: "governor", title: "Blocage : " + g.what}))})">${live ? `<span class="dot live"></span>` : ""}${ico("chat")} Débloquer${n ? ` · ${n}` : ""}</button></div>`;
+}
 // A lot keeps its own columns: its issues « À construire », its reviewed PRs wait on bin/auto-merge, not on him.
 const LOT_STAGE = {framing: ["À construire", "Issues du lot sans PR : un run fini sans PR"],
   ready: ["Revue OK", "bin/auto-merge la fusionne si chaque règle tient (norms/L5-quality.md § « Branches auto/<date> » 4)"]};
@@ -1439,15 +1464,21 @@ const relStages = rel => !isLot(rel) ? STAGES
 const cardsOpen = store("cardsOpen") || {};
 function toggleCards(b) { cardsOpen[b] = !cardsOpen[b]; store("cardsOpen", cardsOpen); render(); }
 const relByDate = (a, b) => (b.merged || b.updated || "").localeCompare(a.merged || a.updated || "");
+// A section's issues in board order: « Bloquée » group by group (blockGroups), the others as the release lists them.
+const stageIssues = (todo, at, k) => k === "blocked" ? blockGroups(todo.filter(i => at.get(i) === k)).flatMap(g => g.items) : todo.filter(i => at.get(i) === k);
 function pipeline(rel, cols, todo) {
   const lot = isLot(rel), st = relStages(rel), at = new Map(todo.map(i => [i, issueStage(i, rel)]));
   const merged = cols.merged.sort(relByDate), mk = "m" + rel.branch, mopen = opened[mk];
   const toggle = `<button class="small" onclick="opened['${esc(mk)}']=${mopen ? 0 : 1};render()">${mopen ? "replier" : "déplier"}</button>`;
   const prLink = p => `<a href="${esc(p.url)}" target="_blank" title="${esc(p.title)}" onclick="event.preventDefault();openThread(${esc(JSON.stringify({id: "pr-" + p.number, to: "governor", title: "PR #" + p.number}))})">#${p.number}</a>`;
   const fold = k => !cardsOpen[rel.branch] && (lot || k !== "ready") && (lot && k === "framing" ? "todo" : k);
-  const cards = k => todo.filter(i => at.get(i) === k).map(i => issueCard(i, fold(k), k)).concat(cols[k].sort(relByDate).map(p => prCard(p, rel, fold(k))));
+  const prCards = k => cols[k].sort(relByDate).map(p => prCard(p, rel, fold(k)));
+  const groups = blockGroups(todo.filter(i => at.get(i) === "blocked"));
+  const cards = k => (k === "blocked" ? groups.flatMap(g => g.items) : todo.filter(i => at.get(i) === k)).map(i => issueCard(i, fold(k), k)).concat(prCards(k));
   const items = Object.fromEntries(st.map(([k]) => [k, k === "merged" ? merged : cards(k)]));
-  const body = k => k !== "merged" ? items[k].join("") : (mopen ? merged.map(p => prCard(p, rel)).join("") : `<div class="prnums">${merged.map(prLink).join("")}</div>`) + toggle;
+  const blocked = () => { let o = 0;   // « Bloquée »: its cards (items.blocked, group by group) under their group's head, then its PRs if any
+    return groups.map(g => `<div class="blockgrp">${blockHead(rel, g)}${items.blocked.slice(o, o += g.items.length).join("")}</div>`).join("") + items.blocked.slice(o).join(""); };
+  const body = k => k === "blocked" ? blocked() : k !== "merged" ? items[k].join("") : (mopen ? merged.map(p => prCard(p, rel)).join("") : `<div class="prnums">${merged.map(prLink).join("")}</div>`) + toggle;
   const sec = ([k, l, why]) => `<h3 title="${esc(why)}"><span>${l}</span><span>${items[k].length || ""}</span></h3>
     ${items[k].length ? body(k) : `<div class="empty">—</div>`}`;
   const col = ([c, label, ks]) => { const ss = st.filter(([k]) => ks.includes(k) && !(lot && k === "mergeq" && !items.mergeq.length));
@@ -1467,7 +1498,7 @@ function relDeck(t) {
   const covered = new Set(rel.prs.flatMap(p => p.issues || []));
   const todo = rel.issues.filter(i => i.state === "OPEN" && !covered.has(i.number)), at = new Map(todo.map(i => [i, issueStage(i, rel)]));
   const card = (k, n, col) => ({t: {id: k + "-" + n, to: "governor", title: (k === "pr" ? "PR #" : "Issue #") + n}, col});
-  const st = relStages(rel), cards = st.flatMap(([k]) => todo.filter(i => at.get(i) === k).map(i => card("issue", i.number, k))
+  const st = relStages(rel), cards = st.flatMap(([k]) => stageIssues(todo, at, k).map(i => card("issue", i.number, k))
     .concat(rel.prs.filter(p => stageOf(prStage(p)[0])[0] === k).sort(relByDate).map(p => card("pr", p.number, k))));
   return cards.some(c => c.t.id === t.id) ? {cols: st, cards} : null;
 }
@@ -3421,9 +3452,13 @@ function renderDetail(t) {
     const opts = Object.entries(GESTURES).filter(([k]) => k !== "grill" || rel.kind !== "auto").map(([k, G]) => {
       const to = gestTo(k), w = !!to && gestWaits(i, to);
       return `<button class="small ${sel === k ? "sel" : ""}" ${busy[key] || w ? "disabled" : ""} ${w ? `title="Demande envoyée : en attente de ${esc(nameOf(to))}"` : ""} onclick="issuePick(${i.number},'${k}')">${k === "grill" && pooled ? "Retirer du grill" : G.l}</button>`; }).join("");
+    // « Bloquée »: what it waits on (blockedWhy) and its group's head, « Débloquer » opening that blocker's thread (pipeline)
+    const covered = new Set(rel.prs.flatMap(p => p.issues || []));
+    const g = i.state === "OPEN" && !covered.has(i.number) && issueStage(i, rel) === "blocked"
+      && blockGroups(rel.issues.filter(x => x.state === "OPEN" && !covered.has(x.number) && issueStage(x, rel) === "blocked")).find(g => g.items.includes(i));
     return `<div class="detail issued"><div class="t"><a href="${esc(i.url)}" target="_blank">#${i.number}</a> ${esc(i.title)}</div>
       <div class="meta"><span class="chip">${esc(rel.version)}</span><span class="chip">${esc(i.state === "OPEN" ? "ouverte" : "fermée")}</span>${(i.labels || []).map(l => `<span class="chip">${esc(l.name)}</span>`).join("")}${proofChip(i.proof)}${i.who ? whoChip(i.who) : ""}${gestChips(i)}</div>
-      <div class="small muted">Aucune PR ne la traite encore.</div>${issueWhy(i)}${itemSessions([i.number])}${ticketDemos(i.number)}
+      <div class="small muted">Aucune PR ne la traite encore.</div>${issueWhy(g ? {...i, ...blockedWhy(i), reply: ""} : i)}${g ? blockHead(rel, g) : ""}${itemSessions([i.number])}${ticketDemos(i.number)}
       <div class="opts">${opts}</div>
       ${sel ? `<div class="form">${sel === "go" ? proofRow(i.number) : ""}<textarea data-draft="${key}" placeholder="${esc(GESTURES[sel].ph)}"></textarea>
         <div><button class="primary small" ${busy[key] ? "disabled" : ""} onclick="sendGesture(${i.number})">${sel === "grill" ? "Mettre au grill" : "Envoyer"}</button>

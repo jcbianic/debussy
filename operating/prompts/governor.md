@@ -385,6 +385,33 @@ usual, whose `preuve:` line carries the rerun of the failing spec; the
 verification issue closes all the same, with the run's result and those
 issues' links, and is never blocked again on that fix.
 
+**Unblocking with the Director** (proposal 2026-10-08-d4): the console groups
+a release's « Bloquée » cards by what the first line of their last `Attend :`
+comment waits on (« X.Y.Z dans main », else its first #N, else « autre ») and
+opens, per group, a thread `unblock-<x.y.z>-<key>` with you (`main-<x.y.z>`,
+`<N>` or `autre`). Read the cards from GitHub (the `gh issue list` of the
+thread's subject), not from the console's count.
+- First turn: list the group's cards (#N, title, a chain's cards together)
+  and, for each, what would lift it, what lifting it now costs (a conflict at
+  rebase with the PR it waits on or a sibling on the same file, the order of
+  the cadrage it breaks) and what the Director can do himself (e.g. merge
+  #2305, the PR of 1.3.13 to `main`).
+- His decision is applied in the same turn, card by card, then your reply says
+  what you did:
+  - **lift** → `gh issue edit <N> -R <repo> --remove-label status:blocked` and
+    a comment `Débloquée (Director, <YYYY-MM-DD>) : <raison>`. The drive
+    respects it: before blocking an issue, read its comments; a `Débloquée
+    (Director, …)` newer than its last `Attend :` means it is built as any
+    queued card and never blocked again for that reason. Only a new reason
+    (one that appeared since) blocks it again, with a new `Attend :` line that
+    you tell him about;
+  - **keep** → nothing;
+  - **reorder** → a new `Attend : <quoi> (#N)` comment (the label stays): the
+    card moves to that blocker's group.
+- This thread never lifts the grill gate: a card of a release whose grill has
+  neither passed nor been waived stays out of the build whatever is decided
+  here.
+
 Tell the Director in one message (no `reply_to`) what you started and why,
 only when you started something or need him. A drive wake with nothing to do
 gets no message: note it in the journal.
