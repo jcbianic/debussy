@@ -4243,6 +4243,48 @@ def ci_requested(rel: dict, runs: list[dict]) -> str | None:
     return pending[0].get("requested_at") if pending else None
 
 
+def ci_pending(rel: dict, lot_sess: list[dict]) -> dict | None:
+    """A lot's (deps or auto) make ci under way, {state, since, sha}: `running` the
+    queue's slot (current.json) whose key `deps`/`auto` (bin/verify FULL_KINDS) is the
+    lot's, since its start; `queued` a request of the queue with that key, since it
+    was asked; else `builder` while a session of the lot runs (`lot_sess`: deps-<YYYY-MM>,
+    or the auto chantiers on its branch) and no run is green on the head, since the
+    first started. None: nothing runs. Read only: the console never queues a run."""
+    kind, key = rel["branch"].split("/", 1)
+    VQ = FACTORY.VQ
+    cur = VQ.read_json(VQ.vdir(RUNTIME) / "current.json")
+    if isinstance(cur, dict) and cur.get(kind) == key:
+        return {"state": "running", "since": cur.get("started_at"), "sha": cur.get("sha") or ""}
+    if q := next((r for r in VQ.queued(RUNTIME) if isinstance(r, dict) and r.get(kind) == key), None):
+        return {"state": "queued", "since": q.get("requested_at"), "sha": q.get("sha") or ""}
+    head = rel.get("head") or ""
+    if lot_sess and not any(head and r["sha"] == head and r["status"] == "green" for r in rel.get("ci_runs") or []):
+        return {"state": "builder", "since": min((s.get("started_at") or "" for s in lot_sess), default="") or None, "sha": head}
+    return None
+
+
+def lot_ci_check(add, rel: dict) -> None:
+    """A lot's Livraison make ci line: the last full make ci of its head green
+    (rel.ci_runs, newest first); otherwise what is under way (rel.ci_pending) or
+    that nothing runs: the console launches nothing, the builder and the maestro
+    relaunch it (governor.md § deps, bin/verify auto-scan)."""
+    head, P = rel["head"], rel.get("ci_pending")
+    hm = lambda s: (parse_ts(s) or datetime.now(PARIS)).astimezone(PARIS).strftime("%H:%M")   # noqa: E731
+    run = next((r for r in rel.get("ci_runs") or [] if head and r["sha"] == head), None)
+    if run and run["status"] == "green":
+        return add("ci", "ok", f"make ci complet vert sur {head[:8]} ({(run['finished_at'] or '')[:16].replace('T', ' ')})")
+    fact = (f"Dernier make ci complet {run['status']} sur {head[:8]}" if run
+            else f"Aucun make ci complet sur la tête {head[:8]}" if head else "Pas de tête de branche")
+    why = run and (", ".join(run["failed"]) or run.get("reason") or "")
+    level = "bad" if run and run["status"] == "red" else "warn"
+    if not P:
+        return add("ci", level, fact, " · ".join(filter(None, [why, "rien ne tourne : demande-le dans la conversation du lot"])))
+    now = {"queued": f"make ci en file depuis {hm(P['since'])} sur {(P.get('sha') or '')[:8]}",
+           "running": f"make ci en cours depuis {hm(P['since'])}",
+           "builder": "le builder du lot le lance après ci-fast"}[P["state"]]
+    add("ci", level, now, " · ".join(filter(None, [fact, why])))
+
+
 
 def review_check(add, v: str, R: dict, running: set) -> None:
     """The Livraison's review condition, a release's or a lot's: done, without a
@@ -4276,8 +4318,9 @@ def lot_ship_view(rel: dict, R: dict, running: set) -> dict:
     """The Livraison of an auto lot: a release's conditions that apply to a batch
     of tests (no cadrage, grill, mise au carré, ledger nor notes): no PR still
     open on the branch, the review without a standing blocker, the branch up to
-    date with main, its PR to main present, not a draft, mergeable. `ready`
-    gates his merge as for a release (/api/ship/merge re-checks it)."""
+    date with main, its PR to main present, not a draft, mergeable, the last full
+    make ci of its head green (lot_ci_check). `ready` gates his merge as for a
+    release (/api/ship/merge re-checks it)."""
     checks = []
     s = lambda n: "s" if n > 1 else ""   # noqa: E731
 
@@ -4304,6 +4347,7 @@ def lot_ship_view(rel: dict, R: dict, running: set) -> dict:
                   "le maestro l'ouvre dès que le lot clos n'a plus de PR ouverte (norms/L5-quality.md § « Branches auto/<date> » 5)"
                   if rel.get("closed") else
                   f"le maestro l'ouvre à l'échéance, le {rel['date']}, ou dès qu'il est clos et n'a plus de PR ouverte (norms/L5-quality.md § « Branches auto/<date> » 5)")
+    lot_ci_check(add, rel)
     return {"checks": checks, "ready": all(c["level"] == "ok" for c in checks), "head": rel["head"], "notes_left": []}
 
 
@@ -4346,15 +4390,7 @@ def deps_ship_view(rel: dict) -> dict:
             "le maestro le rebase sur main, puis relance son make ci complet")
     else:
         add("vs_main", "ok", f"À jour de main ({vm.get('ahead') or 0} commit{s(vm.get('ahead') or 0)} d'avance)")
-    run = next((r for r in rel.get("ci_runs") or [] if head and r["sha"] == head), None)
-    if not run:
-        add("ci", "warn", f"Aucun make ci complet sur la tête {head[:8]}" if head else "Pas de tête de branche",
-            f"bin/verify deps {rel['month']} (la file, après tout make ci de release)")
-    elif run["status"] == "green":
-        add("ci", "ok", f"make ci complet vert sur {head[:8]} ({(run['finished_at'] or '')[:16].replace('T', ' ')})")
-    else:
-        add("ci", "bad" if run["status"] == "red" else "warn", f"Dernier make ci complet {run['status']} sur {head[:8]}",
-            ", ".join(run["failed"]) or run.get("reason") or "")
+    lot_ci_check(add, rel)
     return {"checks": checks, "ready": all(c["level"] == "ok" for c in checks), "head": head, "notes_left": []}
 
 
@@ -4495,16 +4531,20 @@ def release_view(rel: dict, msgs: list[dict], stks: list[dict], running: set = f
     facts = {k: rs[k] for k in ("cost_usd", "count", "by_kind")}
     if rel.get("kind") == "deps":   # a deps lot: its PR and its Livraison only (fetch_deps), its make ci read live
         rel = rel | {"ci_runs": release_ci_runs(rel["branch"])}
+        rel = rel | {"ci_pending": ci_pending(rel, [s for s in sess if s["status"] == "running"
+                                                    and s.get("role") == f"deps-{rel['month']}"])}
         return rel | {"review": {}, "ship": deps_ship_view(rel), "facts": facts,
                       "opened_at": next((p["created"] for p in rel["prs"] if p.get("created")), None)}
     rv = review_view(rel, msgs)
     if rel.get("kind") == "auto":   # a lot: its review and its Livraison only (fetch_lots), its closing read live
         # live: open this week (directed lots: its objectives held); auto_running: its auto chantiers
         # running, the count bin/tick auto_lots orders the lots by (proposal 2026-10-08-d7).
+        lot_sess = [s for s in sess if s["status"] == "running" and s.get("release") == rel["branch"]]
         rel = rel | {"closed": lot_closed(rel["version"]), "max_prs": AUTO_LOT_MAX_PRS,
-                     "live": lot_live(rel["version"][5:], reset_day()),
-                     "auto_running": sum(1 for s in sess if s["status"] == "running" and s.get("release") == rel["branch"])}
-        return rel | {"review": rv, "ship": lot_ship_view(rel, rv, running), "ci_runs": release_ci_runs(rel["branch"]),
+                     "live": lot_live(rel["version"][5:], reset_day()), "auto_running": len(lot_sess),
+                     "ci_runs": release_ci_runs(rel["branch"])}
+        rel = rel | {"ci_pending": ci_pending(rel, lot_sess)}
+        return rel | {"review": rv, "ship": lot_ship_view(rel, rv, running),
                       "facts": facts, "opened_at": rel["date"],
                       "issues": [i | issue_state(i, cards, builds) for i in rel["issues"]]}
     stk = next((s for s in stks if s.get("branch") == rel["branch"]), None)

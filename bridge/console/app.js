@@ -1394,10 +1394,10 @@ function wantStack(v) { send("stack-" + v, "/api/stack", {release: v}, j => j.me
 // green (2026-10-06-u1), only the absence (no make ci) neutral; what its recorded sessions cost (rel.facts, the archive's count);
 // how long it has been open (rel.opened_at; a lot dated on its coming reset shows no age).
 // A click on the make ci or notes chip of a release (proposal 2026-10-08-d2) opens relFactsPop under the line,
-// another click folds it; a lot's opens its Livraison.
+// another click folds it; a lot's opens its Livraison and launches nothing (its title says so, proposal 2026-10-08-d24).
 function relFacts(rel, stackChip) {
   const v = rel.version, C = ciState(rel), N = notesState(rel);
-  const ship = (which, cls, txt, title) => `<button type="button" class="chip ${cls}" title="${esc(title)}" ${isLot(rel)
+  const ship = (which, cls, txt, title) => `<button type="button" class="chip ${cls}" title="${esc(isLot(rel) ? `${title}\nouvre la Livraison, ce clic ne lance rien` : title)}" ${isLot(rel)
     ? `onclick="pickStep('${esc(v)}','ship')"` : `aria-expanded="${relPop[v] === which}" onclick="toggleRelPop('${esc(v)}','${which}')"`}>${txt}</button>`;
   const ci = C.asked && !C.green ? ship("ci", "run", `make ci demandé ${esc(hm(C.asked))}`, C.detail) : ship("ci", C.cls, C.txt, C.detail);
   const notes = N ? ship("notes", N.cls, N.txt, N.detail) : "";
@@ -1410,7 +1410,16 @@ function relFacts(rel, stackChip) {
 }
 // The last make ci of a release or a lot against its head (or the commit under it when the head only adds the
 // ledger line: the run is on that one): its chip, its detail, green on the head or not, and rel.ci_requested.
+// A lot not green on its head takes rel.ci_pending (bin/console ci_pending: queued, running, or awaited from
+// its builder), its detail the Livraison's make ci line.
 function ciState(rel) {
+  const C = ciRun(rel), P = isLot(rel) && !C.green && rel.ci_pending;
+  if (!P) return C;
+  const line = ((rel.ship || {}).checks || []).find(c => c.id === "ci") || {};
+  return {...C, cls: "run", txt: P.state === "queued" ? `make ci en file ${esc(hm(P.since))}` : P.state === "running" ? "make ci en cours" : "make ci attendu du builder",
+    detail: [line.label, line.detail].filter(Boolean).join("\n")};
+}
+function ciRun(rel) {
   const Sh = rel.ship || {}, led = (Sh.checks || []).find(c => c.id === "ledger"), ledger = led && String(led.label || "").replace(/`/g, "");
   const same = (a, b) => !!a && !!b && (a.startsWith(b) || b.startsWith(a));
   const run = (rel.ci_runs || [])[0], L = (rel.ship_facts || {}).ledger || {}, asked = rel.ci_requested || null;

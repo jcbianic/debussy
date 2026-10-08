@@ -1,9 +1,11 @@
 """bin/console's deps lot (proposal 2026-10-08-d8): fetch_deps reads deps/<YYYY-MM>
 and its PR to main into an entry of the releases (kind deps) with the Dependabot
 PRs it replaces; deps_ship_view gates his merge on the PR, its review, main and
-the last full make ci of the head; POST /api/deps/new writes bin/tick
-deps_wake's `from: deps` mail unless a deps PR, a deps-* session, a waiting
-deps mail or no Dependabot PR says no. gh is faked: nothing reaches GitHub."""
+the last full make ci of the head, its make ci line saying what is under way
+(ci_pending, proposal 2026-10-08-d24: queued, running, its builder's, or nothing);
+POST /api/deps/new writes bin/tick deps_wake's `from: deps` mail unless a deps PR,
+a deps-* session, a waiting deps mail or no Dependabot PR says no. gh is faked:
+nothing reaches GitHub; the queue is the temporary home's."""
 import json
 import re
 import unittest
@@ -167,6 +169,76 @@ class DepsShip(Base):
         for path in ("/api/grill", "/api/review", "/api/straighten", "/api/ship/notes-ok", "/api/release-summary"):
             with self.subTest(path=path), self.assertRaisesRegex(ValueError, "ni milestone"):
                 CONSOLE.act(path, {"version": "deps-2026-10"})
+
+
+class LotCiPending(Base):
+    """A lot's make ci line (deps and auto): what the queue or the lot's session has under
+    way, read only; another lot's or a release's request is not the lot's."""
+    open_prs = [DEPS_PR, *BOT]
+    LOT_SESS = {"role": "deps-2026-10", "status": "running", "started_at": "2026-10-08T19:42:00+02:00", "scope": {}}
+
+    def setUp(self):
+        super().setUp()
+        self.vq = self.runtime / "verify"
+        (self.vq / "queue").mkdir(parents=True, exist_ok=True)
+
+    def queue(self, rid, **req):
+        (self.vq / f"queue/{rid}.json").write_text(json.dumps({"id": rid, "mode": "full", "sha": HEAD} | req))
+
+    def view(self, sess=()):
+        lot = CONSOLE.fetch_deps(self.open_prs, {})[0]
+        rel = CONSOLE.release_view(lot, [], [], sess=list(sess))
+        return rel["ci_pending"], next(c for c in rel["ship"]["checks"] if c["id"] == "ci"), rel["ship"]["ready"]
+
+    def test_a_request_of_the_lot_waiting_in_the_queue(self):
+        self.ci_result(OLD, "green")
+        self.queue("7-deps-2026-10-55555555", deps="2026-10", requested_at="2026-10-08T19:44:00+02:00")
+        pending, line, ready = self.view([self.LOT_SESS])
+        self.assertEqual(pending, {"state": "queued", "since": "2026-10-08T19:44:00+02:00", "sha": HEAD})
+        self.assertEqual((line["level"], line["label"]), ("warn", "make ci en file depuis 19:44 sur 55555555"))
+        self.assertIn("Aucun make ci complet sur la tête 55555555", line["detail"])
+        self.assertFalse(ready)
+
+    def test_the_lots_run_in_the_slot(self):
+        (self.vq / "current.json").write_text(json.dumps({"id": "7-deps", "deps": "2026-10", "sha": HEAD, "mode": "full",
+                                                          "started_at": "2026-10-08T20:01:00+02:00"}))
+        pending, line, ready = self.view()
+        self.assertEqual(pending["state"], "running")
+        self.assertEqual(line["label"], "make ci en cours depuis 20:01")
+        self.assertFalse(ready)
+
+    def test_the_lots_session_running_without_a_green_run_on_the_head(self):
+        self.ci_result(OLD, "green")
+        other = self.LOT_SESS | {"role": "deps-2026-09", "started_at": "2026-10-08T18:00:00+02:00"}
+        pending, line, _ = self.view([self.LOT_SESS, other, self.LOT_SESS | {"status": "done"}])
+        self.assertEqual(pending, {"state": "builder", "since": "2026-10-08T19:42:00+02:00", "sha": HEAD})
+        self.assertEqual(line["label"], "le builder du lot le lance après ci-fast")
+        self.ci_result(HEAD, "green", ns=2)   # green on the head: nothing awaited any more
+        pending, line, ready = self.view([self.LOT_SESS])
+        self.assertIsNone(pending)
+        self.assertEqual(line["level"], "ok")
+        self.assertTrue(ready)
+
+    def test_nothing_runs_another_lots_or_a_releases_run_aside(self):
+        self.queue("1-release-1.3.13-aaaaaaaa", release="1.3.13")
+        self.queue("2-deps-2026-09-aaaaaaaa", deps="2026-09")
+        (self.vq / "current.json").write_text(json.dumps({"id": "3-auto", "auto": "2026-10-10", "sha": HEAD, "mode": "full"}))
+        pending, line, ready = self.view([self.LOT_SESS | {"role": "deps-2026-09"}])
+        self.assertIsNone(pending)
+        self.assertEqual((line["level"], line["label"], line["detail"]),
+                         ("warn", "Aucun make ci complet sur la tête 55555555", "rien ne tourne : demande-le dans la conversation du lot"))
+        self.assertFalse(ready)
+
+    def test_an_auto_lots_livraison_reads_its_own_key(self):
+        lot = {"kind": "auto", "version": "auto-2026-10-10", "branch": "auto/2026-10-10", "date": "2026-10-10",
+               "head": HEAD, "prs": [], "vs_main": {"ahead": 3, "behind": 0}, "to_main": None, "closed": True}
+        self.queue("4-deps-2026-10-55555555", deps="2026-10")
+        self.assertIsNone(CONSOLE.ci_pending(lot | {"ci_runs": []}, []))
+        auto = lot | {"ci_runs": [], "ci_pending": None}
+        self.queue("5-auto-2026-10-10-55555555", auto="2026-10-10", requested_at="2026-10-08T21:05:00+02:00")
+        auto["ci_pending"] = CONSOLE.ci_pending(auto, [])
+        line = next(c for c in CONSOLE.lot_ship_view(auto, {}, set())["checks"] if c["id"] == "ci")
+        self.assertEqual(line["label"], "make ci en file depuis 21:05 sur 55555555")
 
 
 class DepsNew(Base):
