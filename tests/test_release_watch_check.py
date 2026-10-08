@@ -1,0 +1,254 @@
+"""bin/release-watch check, the release collector (improve-2026-10-08-d14):
+on the head-of-queue release only, each finding at its bound, what waits on
+the Director or on a chantier slot never one, the pass at most every
+RELEASE_CHECK_MIN, and a finding woken on once, then again only 30 min later.
+gh, git refs, spawn and bin/conversation are stubbed: nothing reaches GitHub
+or wakes a session."""
+import contextlib
+import io
+import json
+import os
+import types
+import unittest
+import uuid
+from datetime import datetime, timezone
+from unittest import mock
+
+from tests.support import load_script, tmp_home
+
+RW = load_script("release-watch")
+RS = RW.RS
+
+V = "1.3.14"
+NOW = 1_800_000_000
+OLD = NOW - 3 * 3600   # far beyond every bound
+SHA = "a" * 40
+
+
+def iso(t: float) -> str:
+    return datetime.fromtimestamp(t, timezone.utc).isoformat()
+
+
+def review(at: float, verdict: str) -> dict:
+    return {"body": f"## Guildery review\n**Verdict:** {verdict}\n0 blockers", "createdAt": iso(at)}
+
+
+class Collector(unittest.TestCase):
+    def setUp(self):
+        self.home = tmp_home(self)
+        rt = self.home / "runtime"
+        for g, p in {"RUNTIME": rt, "STACKS": rt / "stacks", "STATE": rt / "release-watch",
+                     "VERIFY": rt / "verify", "EVENTS": self.home / "memory/log/events"}.items():
+            self.patch(RW, g, p)
+        c = mock.patch.dict(RW.C, {"INKLYNE_REPO": "o/r", "INKLYNE_DIR": str(self.home / "none"),
+                                   "DRIVE_MAX_WORKERS": "4", "RELEASE_CHECK_MIN": "5",
+                                   "RELEASE_PR_STILL_MIN": "30", "RELEASE_QUIET_MIN": "15"})
+        c.start()
+        self.addCleanup(c.stop)
+        self.clock = NOW
+        self.patch(RW, "time", types.SimpleNamespace(time=lambda: self.clock))
+        (self.home / f"bridge/grills/{V}.waived").write_text("test\n")
+        self.refs = {V: SHA}
+        self.milestones = [{"title": V}]
+        self.issues, self.prs, self.merged, self.calls, self.spawns = [], [], [], [], []
+        self.patch(RW, "release_refs", lambda: dict(self.refs))
+        self.patch(RW, "gh", self.gh)
+        self.patch(RW, "spawn", self.spawn)
+        self.patch(RW, "run", lambda args: "")
+        self.patch(RW, "prs_to_main", lambda: {})
+        out = contextlib.redirect_stdout(io.StringIO())   # the pass's lines go to the tick log
+        out.__enter__()
+        self.addCleanup(out.__exit__, None, None, None)
+
+    def patch(self, obj, name, value):
+        p = mock.patch.object(obj, name, value)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def gh(self, *args):
+        self.calls.append(args)
+        if args[0] == "api":
+            return self.milestones
+        if args[0] == "issue":
+            return self.issues
+        return self.prs if args[args.index("--state") + 1] == "open" else self.merged
+
+    def spawn(self, v, prompt, prev):
+        self.spawns.append((v, prompt, prev))
+        return 0, str(uuid.uuid4())
+
+    def session(self, role, items, silent_s=0, release=V, worker=True):
+        sid = str(uuid.uuid4())
+        tr = self.home / f"{sid}.jsonl"
+        tr.write_text("{}\n")
+        os.utime(tr, (NOW - silent_s, NOW - silent_s))
+        (self.home / f"runtime/sessions/{sid}.json").write_text(json.dumps({
+            "id": sid, "role": role, "agent": "omp", "status": "running", "worker": worker, "release": release,
+            "scope": {"items": items, "release": release}, "transcript": str(tr), "started_at": iso(OLD)}))
+        return sid
+
+    def found(self, now=NOW) -> dict:
+        snap = RW.collect(V, V, SHA, RS.box_messages(), None, {}, now)
+        return RW.findings(snap, now)
+
+    def pr(self, n=2373, committed=OLD, **kw):
+        p = {"number": n, "headRefName": f"2223-fix-{n}", "headRefOid": "b" * 40, "body": "Closes #2223",
+             "commits": [{"committedDate": iso(committed)}], "comments": [], "reviews": []} | kw
+        self.prs.append(p)
+        return p
+
+    # Each finding at its bound
+
+    def test_issue_without_pr_or_session(self):
+        self.issues = [{"number": 2205, "title": "flaky", "labels": []}]
+        self.assertEqual(list(self.found()), ["issue:2205"])
+
+    def test_issue_faced_by_a_pr_a_session_or_a_queued_spawn(self):
+        self.issues = [{"number": n, "title": "t", "labels": []} for n in (2201, 2202, 2203, 2204)]
+        self.pr(2301, body="Closes #2201")
+        self.merged = [{"number": 2302, "headRefName": "2202-fix-x", "body": ""}]
+        self.session("build-2203", ["issue-2203"])
+        (self.home / "runtime/spawn-queue").mkdir()
+        (self.home / "runtime/spawn-queue/x-build-2204.json").write_text(json.dumps(
+            {"role": "build-2204", "args": ["--item", "issue-2204", "--release", f"release/{V}"]}))
+        self.assertEqual([k for k in self.found() if k.startswith("issue:")], [])
+
+    def test_pr_still_at_its_bound(self):
+        self.pr(committed=NOW - 30 * 60 + 1)
+        self.assertEqual(self.found(), {})
+        self.prs.clear()
+        self.pr(committed=NOW - 30 * 60)
+        self.assertEqual(list(self.found()), ["pr:2373"])
+
+    def test_a_review_or_his_verdict_is_movement(self):
+        self.pr(comments=[review(NOW - 60, "needs fixes")])
+        self.assertEqual(self.found(), {})
+        self.prs.clear()
+        self.pr(n=2374)
+        (self.home / "bridge/inbox/processed/v.md").write_text("---\npr: 2374\nverdict: changes\nat: "
+                                                                f"{iso(NOW - 60)}\n---\nfix it\n")
+        self.assertEqual(self.found(), {})
+
+    def test_pr_faced_by_a_session_or_its_ci_fast(self):
+        self.pr()
+        sid = self.session("review-2373", ["pr-2373"])
+        self.assertNotIn("pr:2373", self.found())
+        (self.home / f"runtime/sessions/{sid}.json").unlink()
+        (self.home / "runtime/verify/current.json").write_text(json.dumps(
+            {"id": "1-pr2373-bbbbbbbb", "pr": 2373, "sha": "b" * 40, "started_at": iso(NOW)}))
+        self.assertEqual(self.found(), {})
+
+    def test_session_quiet_at_its_bound(self):
+        self.session("build-2197", ["issue-2197"], silent_s=15 * 60 - 1)
+        self.assertEqual(self.found(), {})
+        sid = self.session("build-2241", ["issue-2241"], silent_s=15 * 60)
+        self.assertEqual(list(self.found()), [f"session:{sid}"])
+
+    def test_only_the_release_sessions_and_never_its_manager(self):
+        self.session("build-9", ["issue-9"], silent_s=3600, release="1.4.0")
+        self.session(RW.role(V), [f"release-{V}"], silent_s=3600)
+        self.assertEqual(self.found(), {})
+
+    def test_verify_queued_beyond_an_hour(self):
+        q = self.home / "runtime/verify/queue"
+        (q / "a.json").write_text(json.dumps({"id": "1-release-1.3.14-aaaaaaaa", "release": V, "sha": SHA,
+                                              "requested_at": iso(NOW - 3600)}))
+        self.assertEqual(self.found(), {})
+        (q / "a.json").write_text(json.dumps({"id": "1-release-1.3.14-aaaaaaaa", "release": V, "sha": SHA,
+                                              "requested_at": iso(NOW - 3601)}))
+        self.assertEqual(list(self.found()), ["verify:1-release-1.3.14-aaaaaaaa"])
+
+    # What waits on the Director or on a slot
+
+    def test_what_waits_on_the_director_is_ignored(self):
+        self.issues = [{"number": 2210, "title": "t", "labels": [{"name": "status:blocked"}]},
+                       {"number": 2211, "title": "t", "labels": []}, {"number": 2212, "title": "t", "labels": []}]
+        (self.home / f"bridge/grills/{V}.pool.json").write_text(json.dumps({"2211": {"note": "", "at": iso(OLD)}}))
+        self.pr(2301, body="Closes #2221", comments=[review(OLD + 60, "ready for Director")])
+        self.pr(2302, body="Closes #2222")
+        (self.home / "bridge/inbox/processed/h.md").write_text(f"---\npr: 2302\nverdict: hold\nat: {iso(OLD)}\n---\n")
+        snap = RW.collect(V, V, SHA, RS.box_messages(), None, {}, NOW)
+        snap["questions"] = [{"id": "q9", "stakes": "medium", "refs": [2212]}]
+        self.assertEqual(RW.findings(snap, NOW), {})
+
+    def test_ready_review_older_than_the_last_commit_is_the_guilderys(self):
+        self.pr(comments=[review(OLD - 60, "ready for Director")])
+        self.assertEqual(list(self.found()), ["pr:2373"])
+
+    def test_his_approve_hands_it_back(self):
+        self.pr(comments=[review(OLD + 60, "ready for Director")])
+        (self.home / "bridge/inbox/processed/a.md").write_text(f"---\npr: 2373\nverdict: approve\nat: {iso(OLD)}\n---\n")
+        self.assertEqual(list(self.found()), ["pr:2373"])
+
+    def test_cap_reached_waits_for_a_slot(self):
+        self.issues = [{"number": 2205, "title": "t", "labels": []}]
+        self.pr()
+        for n in range(4):
+            self.session(f"build-{n}", [f"issue-{n}"], release="1.4.0")
+        self.assertEqual(self.found(), {})
+
+    # The pass
+
+    def test_only_the_smallest_open_version_is_seen(self):
+        self.refs = {"1.3.9": "9" * 40, "1.3.13": "c" * 40, V: SHA, "1.4.0": "b" * 40, "1.10.0": "d" * 40}
+        self.milestones = [{"title": "1.3.13"}, {"title": "v1.10.0"}, {"title": "1.4.0"}, {"title": V}]
+        (self.home / "bridge/archives/1.3.13.release.json").write_text("{}")
+        self.assertEqual(RW.head_release(), (V, V, SHA))
+        RW.check()
+        targets = {a[a.index(o) + 1] for a in self.calls for o in ("--milestone", "--base") if o in a}
+        self.assertEqual(targets, {V, f"release/{V}"})
+        self.assertFalse(any(p.name.startswith("1.4.0") for p in RW.STATE.iterdir()))
+
+    def test_no_check_before_its_grill_passed(self):
+        (self.home / f"bridge/grills/{V}.waived").unlink()
+        RW.check()
+        self.assertEqual([a[0] for a in self.calls], ["api"])
+        self.assertFalse((self.home / "memory/log/events").exists() and any((self.home / "memory/log/events").iterdir()))
+
+    def test_pass_skipped_before_release_check_min(self):
+        RW.STATE.mkdir(parents=True)
+        stamp = RW.STATE / "check.last"
+        stamp.touch()
+        os.utime(stamp, (NOW - 299, NOW - 299))
+        RW.check()
+        self.assertEqual(self.calls, [])
+        os.utime(stamp, (NOW - 300, NOW - 300))
+        RW.check()
+        self.assertTrue(self.calls)
+        self.assertEqual(stamp.stat().st_mtime, NOW)
+
+    def test_one_wake_per_finding_then_30_min_later(self):
+        self.issues = [{"number": 2205, "title": "flaky", "labels": []}]
+        RW.check()
+        self.assertEqual(len(self.spawns), 1)
+        self.assertIn("`issue:2205` (new)", self.spawns[0][1])
+        for dt in (300, 1795):
+            self.clock = NOW + dt
+            RW.check()
+        self.assertEqual(len(self.spawns), 1)
+        self.clock = NOW + 1800 + 300
+        RW.check()
+        self.assertEqual(len(self.spawns), 2)
+        self.assertNotIn("(new)", self.spawns[1][1])
+        self.assertEqual(self.spawns[1][2], None)   # the stub's session has no omp record to resume
+        evs = [json.loads(x) for f in RW.EVENTS.glob("*.jsonl") for x in f.read_text().splitlines()]
+        self.assertEqual({(e["kind"], e["version"], tuple(e["findings"])) for e in evs},
+                         {("release.check", V, ("issue:2205",))})
+
+    def test_a_new_finding_wakes_at_once_but_never_during_its_run(self):
+        self.issues = [{"number": 2205, "title": "t", "labels": []}]
+        RW.check()
+        self.issues.append({"number": 2206, "title": "t", "labels": []})
+        sid = self.session(RW.role(V), [f"release-{V}"])
+        self.clock = NOW + 300
+        RW.check()
+        self.assertEqual(len(self.spawns), 1)
+        (self.home / f"runtime/sessions/{sid}.json").unlink()
+        self.clock = NOW + 600
+        RW.check()
+        self.assertEqual(len(self.spawns), 2)
+        self.assertIn("`issue:2206` (new)", self.spawns[1][1])
+
+
+if __name__ == "__main__":
+    unittest.main()

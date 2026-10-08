@@ -235,6 +235,9 @@ starts; each is a chantier and counts against the drive's cap like a builder:
   queue's worktree to clear). Don't relaunch on your side a run or a stack it
   relaunched (a run's `requester` is its session); without the PR to `main`,
   the cases below are yours alone.
+  Its collector's mails (a session `figé`, a PR `sans relecteur`, an issue
+  `sans builder`, a make ci stuck in the queue: improve-2026-10-08-d14) are
+  handled at *Drive* level 1, **Unblock**.
   - **green** with `ledger_commit`: the queue pushed the metrics row to the
     release branch. Put the run (commit, date, result) in the PR to `main`
     and tell him once the release is ready for his merge.
