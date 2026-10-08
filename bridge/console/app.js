@@ -6,12 +6,12 @@
 // counts. A parent's badge sums its sub-tabs', its title details them. icon: a top tab's ICON (header and brand menu), l its name.
 const NAV = [
   // The Boîte: what waits on him across the views (renderInbox), the view an anchorless URL opens (navRoute), and
-  // the maestro's thread (renderChat, #chat). Its own n: counts().inbox already holds the maestro's unread.
+  // the maestro's thread (renderChat, #chat). Its own n: counts().inbox. The maestro's unread wait on nobody (proposal
+  // 2026-10-08-d23): no badge, only the Maestro sub-tab's hint.
   {k: "inbox", l: "Boîte", icon: "inbox", n: c => c.inbox, nt: n => `${n} élément${n > 1 ? "s" : ""} t'attend${n > 1 ? "ent" : ""}`, kids: [
     {k: "inbox", l: "À traiter", hint: () => { const n = counts().inbox; return n ? `${n} élément${n > 1 ? "s" : ""}` : "rien"; },
       n: c => c.inbox, nt: n => `${n} élément${n > 1 ? "s" : ""} t'attend${n > 1 ? "ent" : ""}`},
-    {k: "chat", l: "Maestro", hint: () => { const n = chatUnread(); return n ? `${n} non lu${n > 1 ? "s" : ""}` : S.discord_off.on ? "Discord coupé" : "Discord allumé"; },
-      n: c => c.chat, nt: n => `${n} message${n > 1 ? "s" : ""} du maestro non lu${n > 1 ? "s" : ""}`}]},
+    {k: "chat", l: "Maestro", hint: () => { const n = chatUnread(); return n ? `${n} non lu${n > 1 ? "s" : ""}` : S.discord_off.on ? "Discord coupé" : "Discord allumé"; }}]},
   {k: "releases", l: "Releases", icon: "releases", kids: [
     {k: "releases", l: "En cours", hint: () => { if (!S.releases) return "lecture de GitHub…"; const n = S.releases.filter(isAuto).length, d = S.releases.filter(isDeps).length, p = toProd().length;
       return `${S.releases.length - n - d} en cours` + (n ? ` · ${n} lot${n > 1 ? "s" : ""} auto` : "") + (d ? ` · lot deps` : "") + (p ? ` · ${p} vers la prod` : ""); },
@@ -775,8 +775,9 @@ function go(k) { tab = k; location.hash = k; if (k === "chat") markChatSeen(); r
 // ------------------------------------------------------------- inbox
 
 // The Boîte (#inbox, proposal 2026-10-06-d27): what waits on him, one group per open release, the self-improvement,
-// each department, the maestro, each line from what its view already reads (relMine, the board's who, deptForYou,
-// chatUnread). Every line opens in the drawer, over the Boîte (proposal 2026-10-06-d30): a release step (openStep),
+// each department, the maestro, each line from what its view already reads (relMine, the board's who, deptForYou).
+// The maestro's group holds only its decisions: its unread messages wait on nobody (proposal 2026-10-08-d23).
+// Every line opens in the drawer, over the Boîte (proposal 2026-10-06-d30): a release step (openStep),
 // a card, a conversation; its `open` is required (renderInbox has no other way out). A decision shows once: in
 // its release, else its department, else the maestro's. Fixed priorities: INBOX_PRIO. The groups sort by their best
 // priority, then version or name; the badge (counts().inbox) is the sum of the lines' n. The pinned cards head it (pinGroup).
@@ -802,11 +803,8 @@ function inboxGroups() {
       ...you.replies.map(c => ({prio: 4, n: 1, label: "Réponse non lue : " + (c.title || c.id), note: ago(c.last), hash: "dept/" + d.id,
         open: `convCur[${js(subj)}]=${js(c.id)};openThread(${js({id: subj, to: d.id, title: d.name})})`}))]});
   });
-  const chat = chatUnread();
-  groups.push({key: "maestro", title: "Maestro", sort: "Maestro", icon: ico("chat"), lines: [
-    ...(S.asks.open || []).filter(a => !a.reply && !placed.has(a.key)).map(a => ask(a, 2)),
-    ...(chat ? [{prio: 4, n: chat, label: `${chat} message${chat > 1 ? "s" : ""} du maestro non lu${chat > 1 ? "s" : ""}`, hash: "chat",
-      open: `openThread(${js({id: "dept-governor", to: "governor", title: "Maestro"})})`}] : [])]});
+  groups.push({key: "maestro", title: "Maestro", sort: "Maestro", icon: ico("chat"),
+    lines: (S.asks.open || []).filter(a => !a.reply && !placed.has(a.key)).map(a => ask(a, 2))});
   const out = groups.filter(g => g.lines.length).map(g => {
     g.lines.sort((a, b) => a.prio - b.prio);
     return Object.assign(g, {best: g.lines[0].prio, n: g.lines.reduce((s, l) => s + l.n, 0)});
@@ -4444,16 +4442,15 @@ function workLink(w) {
 // « Pour toi » (proposal 2026-10-08-d1), at the head of a department's page: what its « N pour toi » counts
 // (deptForYou), its decisions answerable in place, a line per Travaux card framed (its conversation) or delivered
 // (its file, workLink), a line per unread answer (opened in the right column, as deptConvList). The maestro's: the
-// decisions neither a release nor a department holds (the Boîte's Maestro group) and its unread messages (chatUnread).
+// decisions neither a release nor a department holds (the Boîte's Maestro group); not its unread messages (proposal 2026-10-08-d23).
 function forYouPanel(id) {
-  const js = JSON.stringify, line = (what, link, when) => `<div class="sig"><span><span class="small muted">${what}</span> ${link}</span><b class="small muted">${esc(when)}</b></div>`;
+  const line = (what, link, when) => `<div class="sig"><span><span class="small muted">${what}</span> ${link}</span><b class="small muted">${esc(when)}</b></div>`;
   let asks, lines;
   if (id === "governor") {
     const rel = new Set((S.releases || []).flatMap(r => relAsks(r).map(a => a.key)));
     const tags = (S.roster || []).filter(d => d.id !== "governor").map(d => "[@" + d.id + "]");
     asks = (S.asks.open || []).filter(a => !a.reply && !rel.has(a.key) && !tags.some(tg => a.raw.toLowerCase().includes(tg)));
-    const n = chatUnread(), s = n > 1 ? "s" : "";
-    lines = n ? [line("Maestro", `<a href="#" onclick="event.preventDefault();openThread(${esc(js({id: "dept-governor", to: "governor", title: "Maestro"}))})">${n} message${s} non lu${s}</a>`, "")] : [];
+    lines = [];
   } else {
     const you = deptForYou(id), subj = "dept-" + id;
     asks = you.asks;
@@ -4462,7 +4459,7 @@ function forYouPanel(id) {
           + (f && f.kind === "md" && opened[k] ? `<div class="md small panel" style="max-height:24rem;overflow:auto">${md(demoDocs[f.path])}</div>` : ""); }),
       ...you.replies.map(c => line("Réponse non lue", `<a href="#" onclick="event.preventDefault();convCur['${esc(subj)}']='${esc(c.id)}';opened['dc-${esc(id)}']=true;render()">${esc(c.title || "…")}</a>`, ago(c.last)))];
   }
-  const n = asks.length + (id === "governor" ? chatUnread() : lines.length);
+  const n = asks.length + lines.length;
   return `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Pour toi${n ? ` <span class="chip acc">${n}</span>` : ""}</h2>
     ${asks.map(askCard).join("")}${lines.join("")}${n ? "" : `<div class="empty">Rien ne t'attend ici.</div>`}</section>`;
 }
