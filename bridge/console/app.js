@@ -4128,6 +4128,44 @@ function openDeliv(id, path) {
   gal = {paths: media.map(f => f.path), a: path, b: null, on: "a", mode: "one", full: false, x: 50, extra};
   render();
 }
+// A Travaux card's title (proposal 2026-10-08-d1), in Livrables and Pour toi: delivered with a file it can open
+// (workFile: its newest, ok), the title opens that file as delivFile would and « Discussion » its conversation, as the
+// studies' shelf (« Lire » / « Discussion »); delivered without a file (written in its answer) or at another stage,
+// the title opens its conversation.
+const workFile = w => w.stage === "delivered" && (w.deliverables || []).find(f => f.ok) || null;
+function workLink(w) {
+  const f = workFile(w), conv = `<a href="#" onclick="event.preventDefault();workOpen('${esc(w.id)}')">`;
+  if (!f) return `${conv}${esc(w.title)}</a>`;
+  const open = f.kind === "video" || f.kind === "image" ? `<a href="#" data-card="${esc(w.id)}" data-deliv="${esc(f.path)}" onclick="event.preventDefault();openDeliv(this.dataset.card, this.dataset.deliv)" title="${esc(f.path)}">`
+    : f.kind === "md" ? `<a href="#" data-deliv="${esc(f.path)}" onclick="event.preventDefault();toggleDemoNote(this.dataset.deliv)" title="${esc(f.path)}" aria-expanded="${!!opened["dn-" + f.path]}">`
+    : `<a href="/files/${esc(f.path)}" target="_blank" title="${esc(f.path)}">`;
+  return `${open}${esc(w.title)}</a> <span style="white-space:nowrap">· ${conv.replace("<a ", `<a class="small" `)}Discussion</a></span>`;
+}
+// « Pour toi » (proposal 2026-10-08-d1), at the head of a department's page: what its « N pour toi » counts
+// (deptForYou), its decisions answerable in place, a line per Travaux card framed (its conversation) or delivered
+// (its file, workLink), a line per unread answer (opened in the right column, as deptConvList). The maestro's: the
+// decisions neither a release nor a department holds (the Boîte's Maestro group) and its unread messages (chatUnread).
+function forYouPanel(id) {
+  const js = JSON.stringify, line = (what, link, when) => `<div class="sig"><span><span class="small muted">${what}</span> ${link}</span><b class="small muted">${esc(when)}</b></div>`;
+  let asks, lines;
+  if (id === "governor") {
+    const rel = new Set((S.releases || []).flatMap(r => relAsks(r).map(a => a.key)));
+    const tags = (S.roster || []).filter(d => d.id !== "governor").map(d => "[@" + d.id + "]");
+    asks = (S.asks.open || []).filter(a => !a.reply && !rel.has(a.key) && !tags.some(tg => a.raw.toLowerCase().includes(tg)));
+    const n = chatUnread(), s = n > 1 ? "s" : "";
+    lines = n ? [line("Maestro", `<a href="#" onclick="event.preventDefault();openThread(${esc(js({id: "dept-governor", to: "governor", title: "Maestro"}))})">${n} message${s} non lu${s}</a>`, "")] : [];
+  } else {
+    const you = deptForYou(id), subj = "dept-" + id;
+    asks = you.asks;
+    lines = [...you.work.map(w => { const f = workFile(w), k = f && "dn-" + f.path;
+        return line(w.stage === "framed" ? "Travail cadré" : "Travail livré", workLink(w), w.stage === "framed" ? "cadrée " + ago(w.stage_at) : "livrée " + dayhm(w.done_at))
+          + (f && f.kind === "md" && opened[k] ? `<div class="md small panel" style="max-height:24rem;overflow:auto">${md(demoDocs[f.path])}</div>` : ""); }),
+      ...you.replies.map(c => line("Réponse non lue", `<a href="#" onclick="event.preventDefault();convCur['${esc(subj)}']='${esc(c.id)}';opened['dc-${esc(id)}']=true;render()">${esc(c.title || "…")}</a>`, ago(c.last)))];
+  }
+  const n = asks.length + (id === "governor" ? chatUnread() : lines.length);
+  return `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Pour toi${n ? ` <span class="chip acc">${n}</span>` : ""}</h2>
+    ${asks.map(askCard).join("")}${lines.join("")}${n ? "" : `<div class="empty">Rien ne t'attend ici.</div>`}</section>`;
+}
 // At the head of a department's page: its Travaux cards by stage, each with its files, then the landed
 // studies whose report is under departments/<id>/ (S.improvements). Folded while empty.
 const DELIV_STAGES = [["building", "En cours"], ["framed", "Cadrées"], ["dropped", "À qualifier"], ["delivered", "Livrées · 30 j"]];
@@ -4136,7 +4174,7 @@ function delivPanel(id) {
   const studies = (S.improvements || []).filter(i => i.stage === "landed" && (i.report || "").startsWith("departments/" + id + "/")).sort((a, b) => at(b) - at(a));
   const n = cards.filter(w => w.stage !== "closed").length + studies.length, key = "deliv-" + id;
   const card = w => `<div class="sig" style="display:block"><div style="display:flex;justify-content:space-between;gap:.5rem">
-      <span><a href="#" onclick="event.preventDefault();workOpen('${esc(w.id)}')">${esc(w.title)}</a>${w.running ? ` <span class="chip run"><span class="dot live"></span>répond</span>` : ""}</span>
+      <span>${workLink(w)}${w.running ? ` <span class="chip run"><span class="dot live"></span>répond</span>` : ""}</span>
       <b class="small muted">${esc(w.stage === "delivered" ? "livrée " + dayhm(w.done_at) : w.stage === "dropped" ? "déposée " + ago(w.since) : ago(w.stage_at))}</b></div>
     ${w.delivered ? `<div class="small muted">${esc(w.delivered)}</div>` : ""}
     ${(w.deliverables || []).map(f => `<div class="small" style="margin:.2rem 0 0 .6rem">${delivFile(w, f)}</div>`).join("")}</div>`;
@@ -4255,7 +4293,6 @@ function renderDeptPage(arg) {
   if (!d) return nav + `<p>Département inconnu. <a href="#departments">← Pupitres</a></p>`;
   const role = id === "governor" ? "governor" : "dept-" + id;
   const working = convsOf("dept-" + id).some(t => t.running);
-  const asks = (S.asks.open || []).filter(a => a.raw.toLowerCase().includes("[@" + id + "]"));
   const sess = [...(S.running || []), ...(S.sessions || [])].filter(x => x.role === role).slice(0, 8);
   // Running now: its own (scope or role); the governor also gets those no department claims.
   const live = (S.running || []).filter(s => (s.scope || {}).dept === id || s.role === "dept-" + id
@@ -4266,6 +4303,7 @@ function renderDeptPage(arg) {
   return nav + `<p class="small"><a href="#departments">← Pupitres</a></p>
     <div class="deptpage">
       <div>
+        ${forYouPanel(id)}
         <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec" style="font-size:18px;display:flex;align-items:center;gap:.6rem">${emblem(d.id, "big")}${esc(d.name)} ${working ? `<span class="chip run"><span class="dot live"></span>répond</span>` : ""}</h2>
           <div class="small"><b>Exécute</b> ${esc(d.executes)}</div><div class="small"><b>Veille sur</b> ${esc(d.stewards)}</div>
           <div class="small muted" style="margin-bottom:.6rem"><b>KPI</b> ${esc(d.kpi)}</div>
@@ -4283,8 +4321,6 @@ function renderDeptPage(arg) {
         <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Réglages par défaut</h2>
           <div class="convcfg small" style="background:none;border:0;padding:0">${deptDefaults(id)}</div>
           <div class="small muted" style="margin-top:.4rem">Pour toutes ses conversations, sauf celles réglées à part (🤖 ⚙ dans la conversation)${id === "governor" ? ", et ses tours de drive (haiku quand la semaine est en avance)" : id === "ops" ? `, et sauf les cartes d'Auto-amélioration (${esc((S.models || {}).slow || "slow")} · high, réglables une à une via 🤖 ⚙)` : ""}.</div></section>
-        <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Ce qu'il te demande</h2>
-          ${asks.map(askCard).join("") || `<div class="empty">Aucune décision ouverte de sa part.</div>`}</section>
         ${id === "governor" ? "" : `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Comités</h2>
           ${committees.map(c => `<div class="sig"><span>${esc(c.replace("committee-", "Comité du "))}</span>${talk(c, "committee", "Comité " + c.slice(10))}</div>`).join("") || `<div class="empty">Pas encore convoqué.</div>`}
           <div style="margin-top:.5rem"><button class="small" onclick="choice.committee={'${esc(id)}':true};go('committees')">Convoquer avec ${esc(d.name)}…</button></div></section>`}
