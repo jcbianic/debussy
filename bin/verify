@@ -35,8 +35,11 @@ ledger, the same commit queued twice is one run.
   verify worker                            take requests (a release's make ci first, then a deps lot's,
                                            then an auto lot's, then ci-fast, FIFO in each) and run them
                                            (bin/tick starts it, and `request` does; flock on
-                                           runtime/verify/slot.lock makes any number of starts harmless)
-  verify status [--json]                   queue depth, the run in the slot, wait times
+                                           runtime/verify/slot.lock makes any number of starts harmless).
+                                           None taken while operating/NO_VERIFY exists (Répétitions à
+                                           l'arrêt, console switch): the run in the slot finishes, the
+                                           requests wait in the queue
+  verify status [--json]                   queue depth, the run in the slot, wait times, « à l'arrêt »
   verify import-full                       copy each new make ci ledger (logs/ci/runs/<sha>.full of
                                            any inklyne worktree) into the results (bin/tick, each pass)
   verify auto-scan                         each open PR auto/<lot> → main (label auto), not a draft nor
@@ -84,7 +87,7 @@ HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
 import verify_queue as VQ  # noqa: E402
 
-CONF_KEYS = ["INKLYNE_DIR", "INKLYNE_REPO", "RUNTIME", "LOGS"]
+CONF_KEYS = ["GUILDERY_HOME", "INKLYNE_DIR", "INKLYNE_REPO", "RUNTIME", "LOGS"]
 conf = dict(zip(CONF_KEYS, subprocess.run(
     ["bash", "-c", f'. "{HOME}/guildery.conf" >/dev/null && printf "%s\\n" ' + " ".join(f'"${k}"' for k in CONF_KEYS)],
     check=True, capture_output=True, text=True).stdout.splitlines()))
@@ -93,6 +96,9 @@ RUNTIME, LOGS = Path(conf["RUNTIME"]), Path(conf["LOGS"])
 V = VQ.vdir(RUNTIME)
 QUEUE, RESULTS, RUNLOGS = V / "queue", V / "results", V / "logs"
 SLOT, QLOCK, CURRENT = V / "slot.lock", V / "queue.lock", V / "current.json"
+# Répétitions à l'arrêt (console switch, like operating/NO_BUILD for the concerts): while it
+# exists the worker takes no request; `request` still queues and --wait still waits.
+NO_VERIFY = Path(conf["GUILDERY_HOME"]) / "operating/NO_VERIFY"
 
 # A hung run would hold the one slot forever; the longest ci-fast on record is 680 s. Full
 # adds migrations and both e2e tiers, never timed unattended here.
@@ -184,8 +190,9 @@ def kick_worker() -> None:
     --scope execs it in place: same pid, output and flock): the session that asked for the run
     may end long before its make ci, and bin/lib/reap.py, at that session's end, spares what
     runs in a unit of its own. systemd-run failing starts nothing: bin/tick starts a worker
-    within the minute."""
-    if VQ.worker_pid(RUNTIME):
+    within the minute. NO_VERIFY: none started (it would take nothing); the console starts one
+    when the Director turns the Répétitions back on."""
+    if VQ.worker_pid(RUNTIME) or NO_VERIFY.exists():
         return
     with open(LOGS / "verify.log", "a") as out:
         subprocess.Popen(["systemd-run", "--user", "--scope", "--quiet", "--collect",
@@ -684,14 +691,21 @@ def cmd_worker(_: argparse.Namespace) -> int:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
             return 0   # a worker is running; it drains the queue
+        ran = False
         try:
             fd.seek(0), fd.truncate(), fd.write(str(os.getpid())), fd.flush()
             recover_dead_run()
-            while req := dequeue():
+            # NO_VERIFY read before each request: the run in the slot is never cut, the next waits.
+            while not NO_VERIFY.exists() and (req := dequeue()):
                 run_one(req)
+                ran = True
             fd.seek(0), fd.truncate()
         finally:
             fd.close()   # releases the slot
+        if NO_VERIFY.exists():
+            if ran and list(QUEUE.glob("*.json")):
+                log("operating/NO_VERIFY: Répétitions à l'arrêt, the queue waits")
+            return 0
         # A request enqueued while we held the slot saw a live worker and left it to us.
         if not list(QUEUE.glob("*.json")):
             return 0
@@ -825,11 +839,13 @@ def what(r: dict) -> str:
 def cmd_status(a: argparse.Namespace) -> int:
     s = VQ.snapshot(RUNTIME)
     s["queued"].sort(key=priority)   # the worker's order (a deps or auto lot's make ci before ci-fast)
+    s["off"] = NO_VERIFY.exists()
     if a.json:
         print(json.dumps(s, indent=2))
         return 0
     c = s["current"]
-    print(f"depth {s['depth']} · worker {'pid ' + str(s['worker_pid']) if s['worker_pid'] else 'not running'}")
+    print(("à l'arrêt (operating/NO_VERIFY): no request taken · " if s["off"] else "")
+          + f"depth {s['depth']} · worker {'pid ' + str(s['worker_pid']) if s['worker_pid'] else 'not running'}")
     print("running: " + (f"{what(c)} {c['sha'][:8]} for {fmt_s(c['running_s'])} (asked by {c['requester']})" if c else "-"))
     for i, r in enumerate(s["queued"], 1):
         print(f"  {i}. {what(r)} {r['sha'][:8]} waiting {fmt_s(r['waiting_s'])} (asked by {r['requester']})")

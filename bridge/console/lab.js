@@ -105,9 +105,19 @@ function labHistory(rows, max) {
     }).join("")}</table>`;
 }
 
+// Répétitions à l'arrêt (operating/NO_VERIFY): a banner on top, with the switch (app.js verifySwitch).
+function labOff(v) {
+  if (!S.verify_off.on) return "";
+  const q = (v.queued || []).length;
+  return `<div class="banner warn" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span style="flex:1"><b>Répétitions à l'arrêt :</b>
+    la file ne prend aucune demande${v.current ? ", le run en cours finit" : ""}${q ? ` ; ${q} demande${q > 1 ? "s" : ""} attend${q > 1 ? "ent" : ""}` : ""}.
+    Les builders qui attendent un résultat restent bloqués, les PR approuvées ne mergent pas.
+    ${S.verify_off.text ? `<span class="small muted">(${esc(S.verify_off.text)})</span>` : ""}</span>${verifySwitch()}</div>`;
+}
+
 function renderLab() {
   const v = ((S.factory || {}).queues || {}).verify || {}, rc = v.recent || {}, rows = rc.results || [];
-  return subNav("releases") + `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Run en cours <span class="small muted">make ci-fast, un seul créneau${v.worker_pid ? ` · worker pid ${esc(v.worker_pid)}` : ""}</span></h2>
+  return subNav("releases") + labOff(v) + `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Run en cours <span class="small muted">make ci-fast, un seul créneau${v.worker_pid ? ` · worker pid ${esc(v.worker_pid)}` : ""}</span></h2>
       ${labCurrent(v.current)}</section>
     <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">File (${(v.queued || []).length})</h2>${labQueue(v.queued || [])}</section>
     <section class="panel" style="padding:1rem"><h2 class="sec">Derniers résultats <span class="small muted">ci-fast de la file, make ci, runs ciblés</span></h2>${labSummary(v)}${labHistory(rows, rc.history || 50)}</section>`;

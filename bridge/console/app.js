@@ -18,7 +18,7 @@ const NAV = [
       n: c => c.releases, nt: n => `${n} PR prête${n > 1 ? "s" : ""} pour toi`},
     {k: "factory", l: "Orchestre", hint: () => `${poolUsed()}/${(S.pool || {}).pool ?? "?"} en cours`, title: () => poolTitle()},
     {k: "lab", l: "Répétitions", hint: () => { const v = ((S.factory || {}).queues || {}).verify || {}, q = (v.queued || []).length;
-      return (v.current ? "un run en cours" : "aucun run") + (q ? ` · ${q} en file` : ""); }},
+      return (S.verify_off.on ? "à l'arrêt" + (v.current ? " · un run finit" : "") : v.current ? "un run en cours" : "aucun run") + (q ? ` · ${q} en file` : ""); }},
     {k: "releases/archives", l: "Archives", hint: () => { const A = S.archives || [], run = A.filter(a => postmortemRun(a.version) || a.requested != null).length;
       return run ? `${A.length} · ${run} post-mortem en cours` : `${A.length} mergée${A.length > 1 ? "s" : ""} dans main`; }},
     {k: "decisions", l: "Décisions", hint: () => { const n = (S.asks.open || []).filter(a => !a.reply).length; return n ? `${n} en attente de toi` : "rien en attente"; },
@@ -346,13 +346,14 @@ function renderBar() {
       ${navOpen ? navMenu(c, at) : ""}</span>
     <span class="cluster">
       ${consoleStale() ? `<button class="bnew" onclick="reloadConsole()" title="La console a changé sur le serveur (${esc(S.console_rev)}, chargée : ${esc(pageRev.rev)}) : recharger la page"><span class="hide-m">Nouvelle version · </span>Recharger</button>` : ""}
-      <button class="summary" aria-expanded="${stateOpen}" onclick="stateOpen=!stateOpen;render()" title="État, quota, machine et consigne de budget${hb.length ? " · machine : " + esc(hb.map(m => m.short).join(", ")) : ""}${S.remote && S.remote.on ? " · accès distant ouvert" : ""}${S.build_off.on ? " · orchestre à l'arrêt" : ""}">
+      <button class="summary" aria-expanded="${stateOpen}" onclick="stateOpen=!stateOpen;render()" title="État, quota, machine et consigne de budget${hb.length ? " · machine : " + esc(hb.map(m => m.short).join(", ")) : ""}${S.remote && S.remote.on ? " · accès distant ouvert" : ""}${S.build_off.on ? " · orchestre à l'arrêt" : ""}${S.verify_off.on ? " · répétitions à l'arrêt" : ""}">
         <span class="head ${head.cls}">${head.icon}<span class="hide-m">${head.long}</span><span class="show-m">${head.short}</span></span>
         <span class="sep"></span>
         <span class="rings">${ring("semaine", w.utilization, wTitle, {mark: allowed, sub: left(w.resets_at)})}${ring("5 h", f.utilization, fTitle, {sub: left(f.resets_at)})}${ring("concerts", (S.pool || {}).pool ? poolUsed() / S.pool.pool * 100 : null, poolTitle(), {text: `${poolUsed()}/${(S.pool || {}).pool ?? "?"}`, cls: "occ"})}${machineRing()}</span>
         ${BUDGET_KEYS.map(k => { const l = budgetLevel(k); return l ? `<span class="bmode" title="${BLV[k]} : ${esc(budgetTitle(k, l.mode))} jusqu'à ${dayhm(l.until_local)}">${l.mode === "burn" ? "🔥" : "🌙"}${k === "five_hour" ? "<small>5h</small>" : ""}</span>` : ""; }).join("")}
         ${S.remote && S.remote.on ? `<span class="bremote" title="Accès distant ouvert depuis ${dayhm(S.remote.since)}${left(S.remote.until) ? `, fermé dans ${left(S.remote.until)} sans usage` : ""} : Réglages › Accès distant">VPN ouvert</span>` : ""}
         ${S.build_off.on ? `<span class="bstop" title="Orchestre à l'arrêt : aucun concert ne démarre, les conversations continuent${S.build_off.text ? ` (${esc(S.build_off.text)})` : ""} : État › Concerts">Orchestre arrêté</span>` : ""}
+        ${S.verify_off.on ? `<span class="bstop" title="Répétitions à l'arrêt : la file de vérification ne prend aucune demande, elles attendent${S.verify_off.text ? ` (${esc(S.verify_off.text)})` : ""} : État › Répétitions">Répétitions arrêtées</span>` : ""}
         ${ico("chev", "chev")}</button>
       <button class="power" role="switch" aria-checked="${!paused}" onclick="togglePause()"
         title="${paused ? `${h.label} : clique pour reprendre` : "En marche : clique pour mettre en pause (rien de nouveau ne démarre)"}"><span class="sw"></span>${paused ? h.label : "En marche"}</button>
@@ -578,6 +579,8 @@ function statePanel() {
       <button class="small" title="concerts en cours ; leur nombre, le modèle, l'effort et le budget des musiciens : Réglages › Concerts" onclick="stateOpen=false;go('settings/factory')">régler</button>
       <button class="power build" role="switch" aria-checked="${!S.build_off.on}" aria-label="Concerts en marche" onclick="toggleBuild()"
         title="${S.build_off.on ? "Orchestre à l'arrêt : clique pour relancer les concerts" : "Concerts en marche : clique pour arrêter l'orchestre (aucun concert ne démarre, les conversations continuent)"}"><span class="sw"></span></button></b></div>
+    <div class="sp-row"><span>Répétitions</span><b><span class="small muted">${S.verify_off.on ? "à l'arrêt" : "en marche"}</span>
+      ${verifySwitch()}</b></div>
     <div class="sp-row"><span>Coût aujourd'hui</span><b>${usd(S.cost_today)}</b></div>
     <div class="sp-row"><span>Connexion</span><b class="${live ? "" : "stale"}">${live ? "en direct" : "hors ligne"} · ${hm(S.now)}</b></div>
     <div class="sp-h">Quota</div>
@@ -683,6 +686,17 @@ function toggleBuild() {
   const off = !S.build_off.on;
   if (off && !confirm("Arrêter l'orchestre ? Aucun concert ne démarre (les sessions en cours finissent) ; les conversations continuent.")) return;
   send("build", "/api/build", {off});
+}
+// Répétitions à l'arrêt (operating/NO_VERIFY): bin/verify's worker takes no new request, the
+// run in the slot finishes and the requests wait in the queue; back on, the console starts a worker.
+function toggleVerify() {
+  const off = !S.verify_off.on;
+  if (off && !confirm("Arrêter les Répétitions ? Le run en cours finit, les demandes attendent dans la file.")) return;
+  send("verify", "/api/verify", {off});
+}
+function verifySwitch() {
+  return `<button class="power build" role="switch" aria-checked="${!S.verify_off.on}" aria-label="Répétitions en marche" onclick="toggleVerify()"
+    title="${S.verify_off.on ? "Répétitions à l'arrêt : clique pour relancer la file de vérification" : "Répétitions en marche : clique pour les arrêter (le run en cours finit, les demandes attendent)"}"><span class="sw"></span></button>`;
 }
 // Discord off: the replies stay in the console (bin/notify, bin/tick). Writing
 // on Discord turns it back on.

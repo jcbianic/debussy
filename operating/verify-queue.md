@@ -276,6 +276,29 @@ hand; the Director merges it only on a green `make ci` of its rebased head.
   at queue time is a `refused` result (`requester: auto-scan`). The governor opens the PR,
   reads the results at its drives (`operating/prompts/governor.md` § « Auto validation »).
 
+## Interrupteur (2026-10-08, proposal 2026-10-08-d10)
+On 10-08 the slot never emptied from 13:31 to 15:35 (a make ci, then 11 ci-fast in a row): each
+ci-fast holds 1.9 to 2.5 of the 4 cores, the CPU wait reached 90–98 %, and chantiers waited up to
+an hour for « machine saturée ». The Director could stop the orchestra (`operating/NO_BUILD`),
+not the queue.
+- `operating/NO_VERIFY`, a file like `NO_BUILD`: present = Répétitions à l'arrêt.
+- `bin/verify worker` reads it before each dequeue: the run in the slot finishes, nothing is
+  cut, no new request is taken; the worker exits with the queue as it is (`bin/tick`'s start
+  each minute exits at once). `kick_worker` starts none while it exists. `request` still
+  queues and `--wait` still waits; `verify status` says « à l'arrêt » (`off` in `--json`).
+  `bin/testrun` (the agents' targeted runs) is not concerned.
+- `guildery.conf` `machine_saturation`: the queue's depth doesn't count while it exists (a
+  stopped queue that grows uses no CPU; the text says « file de vérif à l'arrêt »); load and
+  CPU wait stay the guard.
+- Console: `POST /api/verify {off}` writes it (with the date, as `/api/build`) or removes it
+  and then starts `bin/verify worker` detached (a systemd scope of its own, as `kick_worker`).
+  The state has `verify_off {on, text}`. État has a « Répétitions » switch (confirmation when
+  stopping), the header a « Répétitions arrêtées » pill, the tab's hint « à l'arrêt », and the
+  Répétitions tab a banner with the switch.
+- **Cost while off**: builders on `verify request --wait` stay blocked and keep their concert
+  place, approved PRs don't merge (auto-merge needs a green ci-fast), a release's final make ci
+  waits. A forgotten switch blocks deliveries; the pill and the growing queue show it.
+
 Still open: a second slot (needs Postgres isolated per slot, measure first); the red-run
 retry policy for ci-fast (a red commit requested again simply runs again); a console button
 for the release run; inklyne's Makefile still says `make ci` is not for an agent session
