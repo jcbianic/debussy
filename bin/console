@@ -1501,7 +1501,7 @@ RETRO_TTL_DAYS = 7     # a retro or production proposal unanswered (or « pas ma
 IDEA_LOCK = threading.Lock()
 IDEA_TAIL = "\n\n— Idée déposée sur le tableau Auto-amélioration"   # the request to AIOps after the idea itself
 _LANDED: dict[str, str] = {}      # improve run id → the commit time that landed it (final)
-_UNLANDED: dict[str, float] = {}  # improve run id → when git last found nothing
+_UNLANDED: dict[str, float] = {}  # improve run id → when git last found nothing (runs before LAND_OK_SINCE)
 
 
 def hgit(*args, timeout=10) -> str | None:
@@ -1513,16 +1513,26 @@ def hgit(*args, timeout=10) -> str | None:
     return out.stdout if out.returncode == 0 else None
 
 
-def landed_at(run: dict, files: list[str]) -> str | None:
-    """The first commit on main touching the proposal's files since its improve
-    run started: the run commits in its worktree and merges (AGENTS.md)."""
+def landed_at(pid: str, run: dict, files: list[str]) -> str | None:
+    """When the proposal's improve run landed: the land.ok of improve-<pid> (bin/land) at or
+    after the run's start. A held, refused or abandoned branch has none, however many other
+    commits touch its files. Before LAND_OK_SINCE there is no land.ok: the first commit on main
+    touching its files since the run started, else the run's end for a card without files."""
     rid = run["id"]
     if rid in _LANDED:
         return _LANDED[rid]
+    since = parse_ts(run.get("started_at"))
+    if since and since >= LAND_OK_SINCE:
+        ts = (last_land_ok().get(f"improve-{pid}") or {}).get("ts")
+        t = parse_ts(ts)
+        if t and t >= since:
+            _LANDED[rid] = ts
+        return _LANDED.get(rid)
+    if not files:
+        return run.get("ended_at")
     if time.time() - _UNLANDED.get(rid, 0) < 60:
         return None
-    since = run.get("started_at")
-    out = since and hgit("log", "--format=%cI", f"--since={since}", "--", *files)
+    out = since and hgit("log", "--format=%cI", f"--since={run['started_at']}", "--", *files)
     if out and out.strip():
         _LANDED[rid] = out.split()[-1]
         return _LANDED[rid]
@@ -1724,13 +1734,13 @@ def improvements(msgs: list[dict], sess: list[dict]) -> list[dict]:
             # Refused for a full pool (bin/guildery spawn, proposal 2026-10-06-d24): the tick relaunches it.
             stage, why, who = "building", "Go en file : pool plein", "guildery"
         elif run and run["status"] == "done":
-            # Landed once a commit on main touches its files since the run
-            # started (a later edit of the same files doesn't take it back).
-            done_at = landed_at(run, files) if files else run.get("ended_at")
+            # Landed once bin/land landed its branch (landed_at; a later edit of the same
+            # files doesn't take it back).
+            done_at = landed_at(pid, run, files)
             if done_at:
                 stage, why, who = "landed", "livrée", ""
             else:
-                stage, why, who = "building", "appliquée, mais rien dans main sur ses fichiers : le maestro vérifie", "governor"
+                stage, why, who = "building", "appliquée, pas encore dans main (bin/land) : le maestro vérifie", "governor"
         elif run:
             st = {"failed": "échouée", "lost": "perdue", "stopped": "arrêtée"}.get(run["status"], run["status"])
             stage, why, who = "building", f"application {st} : le maestro reprend", "governor"
