@@ -106,9 +106,10 @@ when he asks to dig. Details: `operating/prompts/department.md` § *Cadrage*,
 § *Grill*.
 
 ## Charters
-`departments/<dept>/charter.md`, one per department (the governor's role is
-`operating/prompts/governor.md`), or the instance's own at
-`instance/departments/<dept>/charter.md`, which wins (above). `bin/converse` gives it to the head in every
+`departments/<dept>/charter.md`, one per department, the governor's included
+(`departments/governor/charter.md`; its prompt is `operating/prompts/governor.md`),
+or the instance's own at `instance/departments/<dept>/charter.md`, which wins
+(above). `bin/converse` gives it to the head, the governor too, in every
 conversation; the console shows it on the department page (« Lire la charte »).
 In French, ≤ 60 lines, these six sections in this order:
 1. `## Mission`: 2-3 sentences.

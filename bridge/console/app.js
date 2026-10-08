@@ -4589,8 +4589,8 @@ function renderDeptPage(arg) {
         <section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec" style="font-size:18px;display:flex;align-items:center;gap:.6rem">${emblem(d.id, "big")}${esc(d.name)} ${working ? `<span class="chip run"><span class="dot live"></span>répond</span>` : ""}</h2>
           <div class="small"><b>Exécute</b> ${esc(d.executes)}</div><div class="small"><b>Veille sur</b> ${esc(d.stewards)}</div>
           <div class="small muted" style="margin-bottom:.6rem"><b>KPI</b> ${esc(d.kpi)}</div>
-          ${id === "governor" ? "" : `<div class="dnote" style="margin-bottom:.6rem"><button class="small ${opened["dn-departments/" + id + "/charter.md"] ? "sel" : ""}" onclick="toggleDemoNote('departments/${esc(id)}/charter.md', 'Pas encore de charte.')">📜 Lire la charte</button>
-            ${opened["dn-departments/" + id + "/charter.md"] ? `<div class="md small panel">${md(demoDocs["departments/" + id + "/charter.md"])}</div>` : ""}</div>`}
+          <div class="dnote" style="margin-bottom:.6rem"><button class="small ${opened["dn-departments/" + id + "/charter.md"] ? "sel" : ""}" onclick="toggleDemoNote('departments/${esc(id)}/charter.md', 'Pas encore de charte.')">📜 Lire la charte</button>
+            ${opened["dn-departments/" + id + "/charter.md"] ? `<div class="md small panel">${md(demoDocs["departments/" + id + "/charter.md"])}</div>` : ""}</div>
           ${((S.signals || {})[id] || []).map(x => `<div class="sig ${x.level || ""}"><span>${esc(x.label)}${x.detail ? ` <span class="muted small">${linkify(String(x.detail), S.repo)}</span>` : ""}</span><b>${esc(x.value)}</b></div>`).join("")
             || `<div class="empty">Pas de signal automatique : demande-lui directement.</div>`}</section>
         ${delivPanel(id)}

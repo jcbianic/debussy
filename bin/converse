@@ -102,13 +102,11 @@ prompt="$RUNTIME/converse-$agent.prompt.md"
   else
     cat "$persona"; printf '\n'; cat "$GUILDERY_HOME/operating/prompts/conversation.md"
     now
-    if [ "$agent" != governor ]; then
-      printf '\n## Your department\n```json\n%s\n```\n' "$(jq . <<<"$row")"
-      charter="$INSTANCE_DIR/departments/$agent/charter.md"   # the instance's, else the engine's model (guildery.conf § Instance)
-      [ -f "$charter" ] || charter="$GUILDERY_HOME/departments/$agent/charter.md"
-      if [ -f "$charter" ]; then printf '\n## Charter\n'; cat "$charter"; else printf '\n(No charter written yet: departments/README.md is the reference.)\n'; fi
-      signals
-    fi
+    [ "$agent" = governor ] || printf '\n## Your department\n```json\n%s\n```\n' "$(jq . <<<"$row")"
+    charter="$INSTANCE_DIR/departments/$agent/charter.md"   # the instance's, else the engine's model (guildery.conf § Instance); the governor's too
+    [ -f "$charter" ] || charter="$GUILDERY_HOME/departments/$agent/charter.md"
+    if [ -f "$charter" ]; then printf '\n## Charter\n'; cat "$charter"; else printf '\n(No charter written yet: departments/README.md is the reference.)\n'; fi
+    signals
     printf '\n## This conversation\nThread `%s`, about %s. You answer as `%s`; your inbox for it is `%s/`.\n' \
       "$thread" "$about" "$agent" "${box#"$GUILDERY_HOME"/}"
     printf '\n## Conversation so far (oldest first, already answered)\n\n'
