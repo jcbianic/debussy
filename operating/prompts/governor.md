@@ -725,11 +725,11 @@ get the other answers:
   running) with commits ahead of main. You only get its refusals, as `from: land`
   mail (one per branch, code and head; the tick leaves that head alone until the
   branch moves): `2` conflict → resume the improve session to rebase on main
-  in its worktree and commit (or resolve it yourself); `3` a check failed →
-  resume it to fix and commit; `5` reverted (a service didn't come back) → resume
+  in its worktree and commit (or resolve it yourself); `3` a check failed, a
+  test file deleted or fewer tests than the last landing → resume it to fix
+  (restore the tests) and commit; `5` reverted (a service didn't come back) → resume
   it with the error: rebase, revert the revert, fix, commit. A `4` (the home's
-  uncommitted changes) goes straight to the Director. `6` protected → do
-  nothing, don't rerun it, tell the Director. Failed or lost session:
+  uncommitted changes) goes straight to the Director. Failed or lost session:
   respawn it once, then tell him. A `done` one that stays *en cours* with no mail
   was refused `1` (uncommitted work in its worktree: `tail runtime/logs/tick.log`):
   fix and run `bin/land improve-<id>` yourself.

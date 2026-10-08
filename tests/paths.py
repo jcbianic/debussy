@@ -1,6 +1,6 @@
 """paths — per bin/lib module, its path globals, relative to the home: what
-tests/support.py tmp_home points into a throwaway home. Not a protected path
-(operating/protected-paths): a new module's entry lands like any test."""
+tests/support.py tmp_home points into a throwaway home. A new module's entry
+lands like any test."""
 
 PATHS = {
     "asks": {"HOME": ".", "ASKS": "bridge/asks.md", "BRIEFS": "bridge/briefs"},
