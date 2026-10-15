@@ -35,8 +35,9 @@ ledger, the same commit queued twice is one run.
                                            detached at origin/auto/<date> (created or moved to origin's head;
                                            refused if dirty or not pushed). Commits nothing: the result names
                                            the commit it ran on.
-  verify worker                            take requests (a release's make ci first, then a deps lot's,
-                                           then an auto lot's, then ci-fast, FIFO in each) and run them
+  verify worker                            take requests in verify_queue.priority() order (the ones the
+                                           Director put in front first, then a release's make ci, a deps
+                                           lot's, an auto lot's, then ci-fast, FIFO in each) and run them
                                            (bin/tick starts it, and `request` does; flock on
                                            runtime/verify/slot.lock makes any number of starts harmless).
                                            None taken while operating/NO_VERIFY exists (Répétitions à
@@ -125,8 +126,6 @@ RELEASE_RE = re.compile(r"\d+\.\d+\.\d+")
 DEPS_RE = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
 # An auto lot's name: its date, `-<n>` for the next lots of the week (bin/build, bin/auto-merge).
 AUTO_RE = re.compile(r"\d{4}-\d{2}-\d{2}(-\d+)?")
-# The keys of a make ci request, in the worker's order (priority()).
-FULL_KINDS = ("release", "deps", "auto")
 FULL_ONLY = ("mode full runs only as `verify release <x.y.z>`, `verify deps <YYYY-MM>` or "
              "`verify auto <YYYY-MM-DD>`")
 # bin/compact purges results past it: import-full must not bring an older ledger back.
@@ -278,7 +277,7 @@ def cmd_request(a: argparse.Namespace) -> int:
 
 def request_series(a: argparse.Namespace, base: dict, sha: str) -> int:
     """--repeat N: N requests of one commit, queued together so they run in a row (consecutive
-    ids; only a make ci, first in the queue, can come between two of them), each
+    ids; only a make ci or a request put in front, ahead in the queue, can come between two of them), each
     answered by its own run: no ledger answer, no merge with a request already queued. Proof
     that a flake is fixed needs runs, not the ledger's « déjà vert »."""
     with Locked(QLOCK):
@@ -554,15 +553,9 @@ def commit_ledger(req: dict) -> dict:
 
 # ---- worker ------------------------------------------------------------------
 
-def priority(r: dict) -> tuple[int, int]:
-    """The worker's order: a release's make ci, then a deps lot's, then an auto lot's (a full
-    run, never ahead of a release's), then ci-fast; FIFO by the id's ns timestamp in each, as
-    VQ.priority()."""
-    return (next((i for i, k in enumerate(FULL_KINDS) if r.get(k)), len(FULL_KINDS)), VQ.priority(r)[1])
-
-
 def dequeue() -> dict | None:
-    """The next request in priority() order: a release's make ci, a deps lot's, an auto lot's, then ci-fast."""
+    """The next request in VQ.priority() order (the console's and `verify status`'s): the ones
+    put in front, a release's make ci, a deps lot's, an auto lot's, then ci-fast."""
     with Locked(QLOCK):
         reqs = []
         for f in QUEUE.glob("*.json"):
@@ -571,7 +564,7 @@ def dequeue() -> dict | None:
                 log(f"dropping unreadable {f.name}")
                 f.unlink(missing_ok=True)
                 continue
-            reqs.append((priority(req), f, req))
+            reqs.append((VQ.priority(req), f, req))
         if not reqs:
             return None
         _, f, req = min(reqs, key=lambda x: x[0])
@@ -584,16 +577,19 @@ def dequeue() -> dict | None:
 def yield_to_targeted(req: dict) -> bool:
     """Before a ci-fast: hold it back while a targeted run waits for the Postgres lock (a
     live pid's marker in runtime/verify/waiting/), YIELD_MAX_S at most per request, summed in
-    req["yielded_s"]. A make ci (a release's, a deps or auto lot's) queued meanwhile goes first: the
-    request returns to the queue under its own id (False). Nothing running is ever cut."""
+    req["yielded_s"]. A request of a higher priority (VQ.priority() lower) queued meanwhile goes
+    first: a make ci, or one put in front; the request returns to the queue under its own id
+    (False). A ci-fast put in front yields to none queued after it but one put in front after it.
+    Nothing running is ever cut."""
     t0, before = time.monotonic(), req.get("yielded_s", 0)
     held = lambda: before + round(time.monotonic() - t0)   # noqa: E731
+    mine = VQ.priority(req)
     while held() < YIELD_MAX_S and VQ.targeted_waiting(RUNTIME):
         with Locked(QLOCK):
-            if any(r.get(k) for r in VQ.queued(RUNTIME) for k in FULL_KINDS):
+            if any(VQ.priority(r) < mine for r in VQ.queued(RUNTIME)):
                 req["yielded_s"] = held()
                 VQ.write_json(QUEUE / f"{req['id']}.json", {k: v for k, v in req.items() if k != "started_at"})
-                log(f"{req['id']}: back in the queue after {req['yielded_s']} s held back: a make ci goes first")
+                log(f"{req['id']}: back in the queue after {req['yielded_s']} s held back: a request of a higher priority goes first")
                 return False
         time.sleep(POLL_S)
     req["yielded_s"] = held()
@@ -675,7 +671,7 @@ def _run_one(req: dict) -> None:
     res = {**{k: req[k] for k in ("id", "pr", "branch", "worktree", "sha", "mode", "requester", "requested_at")},
            "started_at": started, "source": "run", "wait_s": int((datetime.fromisoformat(started) - datetime.fromisoformat(req["requested_at"])).total_seconds()),
            "duration_s": 0, "ledger": None, "failures_tail": None, **({"repeat": req["repeat"]} if req.get("repeat") else {}),
-           **{k: req[k] for k in FULL_KINDS if req.get(k)},
+           **{k: req[k] for k in VQ.FULL_KINDS if req.get(k)},
            **({"yielded_s": req["yielded_s"]} if "yielded_s" in req else {})}
 
     def done(status: str, **kw) -> None:
@@ -684,7 +680,7 @@ def _run_one(req: dict) -> None:
         CURRENT.unlink(missing_ok=True)
         log(f"{req['id']}: {status} ({res['duration_s']} s, waited {res['wait_s']} s)")
 
-    if req["mode"] not in ("fast", "full") or (full and not any(req.get(k) for k in FULL_KINDS)):
+    if req["mode"] not in ("fast", "full") or (full and not any(req.get(k) for k in VQ.FULL_KINDS)):
         return done("refused", reason=FULL_ONLY)
     if not wt.is_dir() or git(wt, "rev-parse", "HEAD").stdout.strip() != sha:
         return done("stale", reason=f"{wt} is no longer at {sha[:8]}: request again")
@@ -908,12 +904,11 @@ def fmt_s(s: int | None) -> str:
 
 
 def what(r: dict) -> str:
-    return next((f"{k} {r[k]}" for k in FULL_KINDS if r.get(k)), f"#{r['pr']}")
+    return next((f"{k} {r[k]}" for k in VQ.FULL_KINDS if r.get(k)), f"#{r['pr']}")
 
 
 def cmd_status(a: argparse.Namespace) -> int:
-    s = VQ.snapshot(RUNTIME)
-    s["queued"].sort(key=priority)   # the worker's order (a deps or auto lot's make ci before ci-fast)
+    s = VQ.snapshot(RUNTIME)   # queued in VQ.priority() order: the worker's and the console's
     s["off"] = NO_VERIFY.exists()
     if a.json:
         print(json.dumps(s, indent=2))

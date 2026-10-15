@@ -5,7 +5,9 @@ and the agents' targeted runs (bin/testrun).
 Design: operating/verify-queue.md. Everything is a file under runtime/verify/:
 
   queue/<id>.json     a request waiting its turn (ids start with a ns timestamp); taken in
-                      priority() order: a release's make ci first, then ci-fast, FIFO by id in each
+                      priority() order: the ones the Director put in front (front_at, the latest
+                      first), then a release's make ci, a deps lot's, an auto lot's, then ci-fast,
+                      FIFO by id in each
   current.json        the request the worker is running now
   results/<id>.json   an answer, written once, never edited; `mode` names its type:
                         fast      <ns>-pr<N>-<sha8>.json, a make ci-fast of the queue
@@ -18,7 +20,7 @@ Design: operating/verify-queue.md. Everything is a file under runtime/verify/:
   logs/<id>.log       a run's output: inklyne's scripts/ci.sh prints `[STATE] <check>` lines
                       (WAITING → RUNNING → SUCCESS|FAIL|WARN|SKIP) as each check moves
   slot.lock           flock held by the one worker; its pid is written inside
-  queue.lock          flock around enqueue/dequeue (dedup of a commit queued twice)
+  queue.lock          flock around enqueue/dequeue (dedup of a commit queued twice) and front()
   waiting/<pid>       a bin/testrun waiting for the test Postgres lock (removed once it holds
                       it); the worker holds a ci-fast back while one of a live pid exists
 
@@ -27,6 +29,7 @@ in the run's worktree): check_<slug>=<STATE>|<seconds> per check, fact_<slug>=<t
 
 bin/verify and bin/testrun write this state; the console (Usine, Labo) reads it through snapshot().
 """
+import fcntl
 import json
 import os
 import re
@@ -218,11 +221,48 @@ def worker_pid(runtime: Path) -> int | None:
         return None
 
 
-def priority(r: dict) -> tuple[int, int]:
-    """The queue's order: a release's make ci (the run that unblocks a delivery) before any
-    ci-fast, then FIFO by the id's ns timestamp."""
+# The keys of a make ci request, in the queue's order (priority()).
+FULL_KINDS = ("release", "deps", "auto")
+
+
+class NotQueued(LookupError):
+    """front() of an id the queue no longer holds (taken by the worker, answered) or never held."""
+
+
+def priority(r: dict) -> tuple[int, int, int, int]:
+    """The queue's one order (bin/verify's worker, `verify status`, the console): the requests
+    the Director put in front (`front_at`, ns; the latest put in front first), then a release's
+    make ci (the run that unblocks a delivery), a deps lot's, an auto lot's, then ci-fast; FIFO
+    by the id's ns timestamp in each."""
     ns = str(r.get("id") or "").split("-", 1)[0]
-    return (0 if r.get("release") else 1, int(ns) if ns.isdigit() else 0)
+    at = r.get("front_at")
+    at = at if isinstance(at, int) and at > 0 else 0
+    kind = next((i for i, k in enumerate(FULL_KINDS) if r.get(k)), len(FULL_KINDS))
+    return (0 if at else 1, -at, kind, int(ns) if ns.isdigit() else 0)
+
+
+def front(runtime: Path, rid: str) -> list[dict]:
+    """Put a waiting request in front of the queue (the Director's « Passer en tête »): under
+    queue.lock, `front_at` (ns, now) in its file and in each waiting request of the same
+    `--repeat` series (same repeat.series: the series keeps its inner order). Nothing running
+    is cut. The requests changed, `rid`'s first; NotQueued when the queue no longer holds it."""
+    q = vdir(runtime) / "queue"
+    if not re.fullmatch(r"[\w][\w.-]*", rid or "") or not q.is_dir():
+        raise NotQueued(f"{rid or '?'} n'est pas dans la file")
+    with open(vdir(runtime) / "queue.lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        p = q / f"{rid}.json"
+        req = read_json(p)
+        if not isinstance(req, dict):
+            raise NotQueued(f"{rid} n'est plus dans la file : déjà pris par le worker ou fini")
+        series = (req.get("repeat") or {}).get("series")
+        mates = [(x, r) for x in sorted(q.glob("*.json")) if series and x != p and isinstance(r := read_json(x), dict)
+                 and (r.get("repeat") or {}).get("series") == series]
+        at = time.time_ns()
+        for x, r in [(p, req), *mates]:
+            r["front_at"] = at
+            write_json(x, r)
+        return [req, *(r for _, r in mates)]
 
 
 def queued(runtime: Path) -> list[dict]:

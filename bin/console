@@ -28,7 +28,8 @@ auto-amélioration directive: the Director lifts it by deleting the file) and
 NO_VERIFY (« Répétitions »), which are files, and the remote access (« Ouvrir » writes
 REMOTE_ON, « Couper » removes it, « Autoriser… »/« Retirer » edit
 operating/remote-devices.json, the delay and the time window edit
-operating/remote.json); his merge of a release into main from the Livraison tab, done by the
+operating/remote.json); his « Passer en tête » of a request in the verification queue
+(front_at in its file, event verify.front); his merge of a release into main from the Livraison tab, done by the
 page once every check is green, the trace in the release's conversation; his
 launch of a new release (« Nouvelle release »: its branch cut from main and its
 milestone), the trace in the cadrage's conversation; the Installation of an
@@ -4300,7 +4301,7 @@ def ci_requested(rel: dict, runs: list[dict]) -> str | None:
 
 def ci_pending(rel: dict, lot_sess: list[dict]) -> dict | None:
     """A lot's (deps or auto) make ci under way, {state, since, sha}: `running` the
-    queue's slot (current.json) whose key `deps`/`auto` (bin/verify FULL_KINDS) is the
+    queue's slot (current.json) whose key `deps`/`auto` (verify_queue FULL_KINDS) is the
     lot's, since its start; `queued` a request of the queue with that key, since it
     was asked; else `builder` while a session of the lot runs (`lot_sess`: deps-<YYYY-MM>,
     or the auto chantiers on its branch) and no run is green on the head, since the
@@ -6772,6 +6773,15 @@ def act(path: str, d: dict) -> dict:
         STATE.bump()
         return {"verify_off": NO_VERIFY.exists()}
 
+    if path == "/api/verify/front":
+        # « Passer en tête » (Répétitions › File): the request, and the rest of its --repeat series,
+        # goes in front of the queue (verify_queue.front: front_at under queue.lock); the run in the
+        # slot is never cut. Taken by the worker meanwhile: NotQueued, a 404 with its reason.
+        moved = FACTORY.VQ.front(RUNTIME, str(d.get("id") or ""))
+        log_event("verify.front", id=moved[0]["id"], pr=moved[0].get("pr"), by="director")
+        STATE.bump()
+        return {"front": [r["id"] for r in moved]}
+
     if path == "/api/remote/close":
         # « Couper »: the remote access closes now (a remote device may too).
         # It opens on Discord (`REMOTE ON`) or with « Ouvrir » (remote_act).
@@ -7915,6 +7925,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send(200, json.dumps(res).encode())
             if url.path == "/api/install/configure" or url.path == "/api/instance" and res.get("restarting"):
                 threading.Thread(target=restart_console, daemon=True).start()   # re-exec to read instance.conf
+        except FACTORY.VQ.NotQueued as e:   # « Passer en tête » of a request no longer queued
+            self.send(404, json.dumps({"error": str(e)}, ensure_ascii=False).encode())
         except KeyError:
             self.send(404, b'{"error":"not found"}')
         except (InstallBusy, ConnBusy) as e:

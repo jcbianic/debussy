@@ -241,11 +241,10 @@ Dependabot's monthly lots waited weeks with no test run on them, then were fixed
 - A normal answer: `<ns>-deps-<YYYY-MM>-<sha8>.json`, `mode: full`, `source: run`, plus `deps`;
   the Labo lists it as make ci (its `mode`). `verify status` names it `deps <YYYY-MM>`.
 - **Order.** The worker takes a release's make ci, then a deps lot's, then ci-fast, FIFO by id
-  in each (`priority()` in `bin/verify`), and a ci-fast held back for targeted runs returns to
-  the queue for either make ci. A deps run waits behind the release's run in the slot or
-  queued, never ahead of it. `verify status` lists the queue in that order;
-  `verify_queue.queued()` (the console's Usine) still orders it as d16, a deps run among the
-  ci-fast.
+  in each (`verify_queue.priority()`, the one order since d27, below), and a ci-fast held back
+  for targeted runs returns to the queue for either make ci. A deps run waits behind the
+  release's run in the slot or queued, never ahead of it. `verify status` and the console list
+  the queue in that order.
 - Exit codes as `request`. The loop: the deps builder (`bin/build --deps`) asks for it once
   ci-fast is green and pushed, and asks for the Guildery review only on its green.
 
@@ -267,7 +266,7 @@ hand; the Director merges it only on a green `make ci` of its rebased head.
 - A normal answer: `<ns>-auto-<date>-<sha8>.json`, `mode: full`, `source: run`, plus `auto`
   (request key, like `deps`); `checks_log`, no `ledger_commit`. `verify status` names it
   `auto <date>`.
-- **Order.** release, then deps, then auto, then ci-fast (`priority()` in `bin/verify`); a
+- **Order.** release, then deps, then auto, then ci-fast (`verify_queue.priority()`); a
   ci-fast held back for targeted runs returns to the queue for an auto run too.
 - The loop (improve-2026-10-06-d32): `bin/verify auto-scan` (`bin/tick` step 1c, after
   `import-full`, module `verify`, never in a dry run) asks for it on each PR `auto/<lot>` →
@@ -300,6 +299,31 @@ not the queue.
 - **Cost while off**: builders on `verify request --wait` stay blocked and keep their concert
   place, approved PRs don't merge (auto-merge needs a green ci-fast), a release's final make ci
   waits. A forgotten switch blocks deliveries; the pill and the growing queue show it.
+
+## En tête, à la main (2026-10-08, Director, proposal 2026-10-08-d27)
+The order was fixed: the Director could not put the ci-fast of a PR that unblocks the rest
+ahead of up to 6 other runs of ~7 min (ci-fast since 10-06: wait p90 2 478 s, max 4 005 s).
+And there were two orders: `bin/verify`'s (release, deps, auto, ci-fast) and
+`verify_queue.priority()`'s, the console's, which ignored deps and auto.
+- **One order.** `verify_queue.priority()` (`FULL_KINDS` moved there): first the requests
+  carrying `front_at` (ns; the latest put in front first), then release, deps, auto, ci-fast;
+  FIFO by the id's ns timestamp in each. `queued()`, `bin/verify`'s `dequeue()`, `verify status`
+  and the console's Répétitions all use it.
+- **`verify_queue.front(runtime, id)`**: under `queue.lock`, writes `front_at` in the request's
+  file and in each waiting request of the same `--repeat` series (same `repeat.series`, which
+  keeps its inner order); `NotQueued` when the queue no longer holds the id (taken by the
+  worker, answered). Nothing running is ever cut: the request runs next, after the run in the slot.
+- **Targeted hold.** `yield_to_targeted()` returns a held-back ci-fast to the queue only for a
+  request of a higher priority than its own: a ci-fast put in front no longer steps back for a
+  make ci queued after it, only for one put in front after it.
+- **Console.** `POST /api/verify/front {id}` calls `front()` and writes an event `verify.front`
+  (id, pr, by director); a request no longer queued answers 404 with its reason (the page shows
+  it and refreshes). Répétitions › File: « Passer en tête » on each row but the first; a request
+  put in front carries the chip « en tête (toi) ».
+- **Cost.** A ci-fast put ahead of a release's make ci delays the delivery by one run (~7 min):
+  his call, the chip shows it. A request put in front whose commit moved ends `stale` as before.
+- Measure: each `verify.front` event against the `started_at` of its result: the wait after the
+  click ≤ the run in the slot (median 409 s), not the whole queue (up to 67 min).
 
 Still open: a second slot (needs Postgres isolated per slot, measure first); the red-run
 retry policy for ci-fast (a red commit requested again simply runs again); a console button

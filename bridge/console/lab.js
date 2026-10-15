@@ -2,9 +2,10 @@
 // ci-fast, one slot) with one chip per check, the queue, then the last answers of
 // the three types: ci-fast through the queue, the Director's make ci (read from
 // inklyne's CI ledger), the agents' targeted runs (bin/testrun), each with who
-// asked and the load it put on the machine. Read only: runs are requested by the
-// agents and the Director, never here. Loaded before the page script; uses its
-// globals (S, esc, t, dayhm, ago, opened, render, subNav) at call time only. Data:
+// asked and the load it put on the machine. Runs are requested by the agents and the
+// Director, never here; the one gesture is « Passer en tête » on a request waiting
+// (POST /api/verify/front). Loaded before the page script; uses its globals (S, esc, t,
+// dayhm, ago, opened, render, subNav, busy, send) at call time only. Data:
 // S.factory.queues.verify (bin/lib/verify_queue.py snapshot()).
 "use strict";
 
@@ -54,10 +55,16 @@ function labCurrent(c) {
       : `<div class="empty">Aucun check lu dans son log pour l'instant (préparation, ou le format des lignes [ÉTAT] de scripts/ci.sh a changé).</div>`}`;
 }
 
+// The queue in the worker's order (verify_queue.priority()). « Passer en tête » on every row but the first: the
+// request (its whole --repeat series) runs next, the run in the slot is never cut; one taken meanwhile answers 404.
+function labFront(id) { send("lab-front-" + id, "/api/verify/front", {id}); }
 function labQueue(q) {
   if (!q.length) return `<div class="empty">Personne n'attend.</div>`;
-  return `<table class="list">${q.map((r, i) => `<tr><td class="small muted">${i + 1}</td><td>${labMode(r.mode)}</td><td>${labPR(r.pr, r.sha)}</td>
-    <td class="small">demandé par ${labWho(r)}</td><td class="small">attend depuis ${labSecs(labSince(r.requested_at, r.waiting_s))}</td></tr>`).join("")}</table>`;
+  return `<table class="list">${q.map((r, i) => `<tr><td class="small muted">${i + 1}</td><td>${labMode(r.mode)}${r.front_at
+      ? ` <span class="chip acc" title="passée en tête par toi : elle part au prochain run libre">en tête (toi)</span>` : ""}</td><td>${labPR(r.pr, r.sha)}</td>
+    <td class="small">demandé par ${labWho(r)}</td><td class="small">attend depuis ${labSecs(labSince(r.requested_at, r.waiting_s))}</td>
+    <td>${i ? `<button class="small" ${busy["lab-front-" + r.id] ? "disabled" : ""} onclick="labFront('${esc(r.id)}')"
+      title="La faire partir au prochain run libre (avec le reste de sa série --repeat) ; le run en cours n'est pas coupé">Passer en tête</button>` : ""}</td></tr>`).join("")}</table>`;
 }
 
 function labSummary(v) {
