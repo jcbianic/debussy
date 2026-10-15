@@ -8,9 +8,9 @@
 # agent at a time.
 # A turn resumes the thread's previous omp session (in place: --resume), so the agent
 # keeps what it read and said, and only gets the time, what was posted in the
-# thread since and the new messages. The first
-# turn of a thread, one whose transcript is gone, or one whose previous session
-# is heavy or old (bin/lib/converse-resume.sh: CONVERSE_RESUME_MAX_TOKENS,
+# thread since (its own posts cut short: conversation --agent) and the new
+# messages. The first turn of a thread, one whose transcript is gone, or one
+# whose previous session is heavy or old (bin/lib/converse-resume.sh: CONVERSE_RESUME_MAX_TOKENS,
 # CONVERSE_RESUME_MAX_BYTES, CONVERSE_RESUME_MAX_AGE_H; a resumed turn on a cold
 # cache re-writes the whole context, past the turn's budget) starts fresh: the
 # agent's prompt, the conversation protocol (operating/prompts/conversation.md)
@@ -110,7 +110,7 @@ prompt="$RUNTIME/converse-$agent.prompt.md"
     printf '# Next turn of this conversation\nSame thread (`%s`), resumed: your earlier turns are above. Live state may have moved since: check sources again before any status answer.\n' "$thread"
     now; signals
     since=$(date -d "$(jq -r '.ended_at // .started_at' "$SESSIONS/$prev.json")" +%s)
-    posted=$("$here/conversation" --thread "$thread" --since "$since")
+    posted=$("$here/conversation" --thread "$thread" --since "$since" --agent "$agent")
     [ -z "$posted" ] || printf '\n## Posted in this conversation since your last turn\n\n%s\n' "$posted"
   else
     cat "$persona"; printf '\n'; cat "$GUILDERY_HOME/operating/prompts/conversation.md"
