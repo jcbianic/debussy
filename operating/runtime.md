@@ -704,6 +704,13 @@ threads existed are `dept-governor`) and `<subject>-<YYYYmmdd-HHMMSS>`.
   first turn starts from the agent's prompt (`governor.md` or `department.md` +
   the department, charter, signals), `operating/prompts/conversation.md` (the
   reply protocol) and the last 12 messages. A new conversation starts blank.
+  A heavy or old previous session is not resumed and the turn starts like a
+  first one (`bin/lib/converse-resume.sh`, one line on stderr into tick.log):
+  its `context_tokens` at least `CONVERSE_RESUME_MAX_TOKENS` (150000; none
+  recorded, as for a turn stopped at its budget cap: its transcript at least
+  `CONVERSE_RESUME_MAX_BYTES`, 600000), or ended more than
+  `CONVERSE_RESUME_MAX_AGE_H` (5) hours ago. On a cold prompt cache a resumed
+  turn re-writes its whole context, past the turn's budget for a big one.
 - **Who answers.** Sessions carry `thread`, `model_id`, `context_tokens` and
   `context_window` (bin/guildery reads the transcript's last turn when it
   ends). The console shows per conversation the model, the context fill and

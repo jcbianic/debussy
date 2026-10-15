@@ -8,13 +8,18 @@
 # agent at a time.
 # A turn resumes the thread's previous omp session (in place: --resume), so the agent
 # keeps what it read and said, and only gets the time, what was posted in the
-# thread since, and the new messages. The first turn of a thread, or one whose
-# transcript is gone, starts fresh: the agent's prompt, the conversation
-# protocol (operating/prompts/conversation.md) and the last 12 messages.
+# thread since and the new messages. The first
+# turn of a thread, one whose transcript is gone, or one whose previous session
+# is heavy or old (bin/lib/converse-resume.sh: CONVERSE_RESUME_MAX_TOKENS,
+# CONVERSE_RESUME_MAX_BYTES, CONVERSE_RESUME_MAX_AGE_H; a resumed turn on a cold
+# cache re-writes the whole context, past the turn's budget) starts fresh: the
+# agent's prompt, the conversation protocol (operating/prompts/conversation.md)
+# and the last 12 messages; why it did not resume goes to stderr in one line.
 # bin/guildery records the model and the context fill of each turn.
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 . "$here/../guildery.conf"
+. "$here/lib/converse-resume.sh"
 agent=${1:?usage: converse <agent> <thread>}; thread=${2:?usage: converse <agent> <thread>}
 row=$(jq -c --arg id "$agent" '.departments[] | select(.id == $id)' "$ROSTER")
 [ -n "$row" ] || { echo "unknown agent: $agent" >&2; exit 2; }
@@ -49,12 +54,16 @@ history=12; [ -n "$summarize" ] && history=200 && mkdir -p "$SUMMARIES"
 # below carries it). Per agent: a cadrage thread has several voices, each with
 # its own session. A permanent thread (gov-<id>, the governor's with a
 # department) never resumes: each ask is a fresh turn with the last messages,
-# so its context doesn't grow for good.
+# so its context doesn't grow for good. Nor does a heavy or old one (above):
+# that turn starts fresh too, like the first of the thread.
 deleted=$(jq -r '.deleted // ""' "$settings" 2>/dev/null || true)
 prev=""
 [[ $thread == gov-* ]] || prev=$(jq -r --arg t "$thread" --arg d "$deleted" --arg r "$role" 'select(.thread == $t and .role == $r and .status != "running" and .started_at > $d and .transcript != null)
          | "\(.started_at) \(.id) \(.transcript)"' "$SESSIONS"/*.json 2>/dev/null | sort -r | while read -r _ id tr; do
          [ -f "$tr" ] && { echo "$id"; break; }; done || true)
+if [ -n "$prev" ] && why=$(too_heavy_or_old "$SESSIONS/$prev.json"); then
+  echo "converse $agent $thread: fresh session ($why)" >&2; prev=""
+fi
 
 case $subject in
   dept-governor) about="the main chat with the Director (Discord and the console's Conversation tab): your replies are posted to Discord" ;;
