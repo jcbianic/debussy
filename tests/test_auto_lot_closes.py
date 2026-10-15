@@ -3,7 +3,8 @@
 Livraison of a lot (bin/console fetch_lots, then release_view's lot_ship_view)
 says merge_pr_closes « bad » while an open issue a PR merged into the lot works
 on is missing from the Closes of its PR to main, and gates his merge on it. gh
-is faked: nothing reaches GitHub."""
+is faked: nothing reaches GitHub; the repo is the test's own (o/r), not the
+instance's INKLYNE_REPO (empty in an instance without a product)."""
 import unittest
 from unittest import mock
 
@@ -38,7 +39,7 @@ class LotClosesItsIssues(unittest.TestCase):
     def setUp(self):
         self.home = tmp_home(self)
         self.asked = set()
-        for name, val in (("gh", self.gh), ("sessions", lambda: []), ("routine_runs", self.runs)):
+        for name, val in (("gh", self.gh), ("sessions", lambda: []), ("routine_runs", self.runs), ("REPO", "o/r")):
             p = mock.patch.object(CONSOLE, name, val)
             p.start()
             self.addCleanup(p.stop)
