@@ -2160,7 +2160,25 @@ def docs() -> list[dict]:
 
 DEMO_EXT = {".png": "image", ".jpg": "image", ".jpeg": "image", ".gif": "image", ".webp": "image",
             ".webm": "video", ".mp4": "video", ".md": "md"}
-DEMO_SIDE = re.compile(r"^(.+?)-(avant-apres|avant|apres)$")
+DEMO_SIDES = {"avant": "avant", "before": "avant", "apres": "apres", "after": "apres"}
+
+
+def demo_sides(stem: str) -> list[tuple[str, str, bool]]:
+    """The ways a media stem reads as a before/after, by its hyphen-separated
+    segments: [(key, side, last)]. Two consecutive side words (avant-apres,
+    before-after, either order) are the one `both` composite; else each avant,
+    apres, before, after segment, the last first (before = avant, after = apres),
+    `last` when it ends the stem. The key is the stem without that segment."""
+    segs = stem.split("-")
+    for i in range(len(segs) - 2, -1, -1):
+        a, b = DEMO_SIDES.get(segs[i].lower()), DEMO_SIDES.get(segs[i + 1].lower())
+        if a and b and a != b:
+            key = "-".join(segs[:i] + segs[i + 2:])
+            return [(key, "both", True)] if key else []
+    if len(segs) < 2:
+        return []
+    return [("-".join(segs[:j] + segs[j + 1:]), DEMO_SIDES[segs[j].lower()], j == len(segs) - 1)
+            for j in range(len(segs) - 1, -1, -1) if segs[j].lower() in DEMO_SIDES]
 
 
 def demos() -> list[dict]:
@@ -2169,12 +2187,18 @@ def demos() -> list[dict]:
     issue number, the page resolves which), `release-<x.y.z>…` and
     `<x.y.z>-q<n>` (a grill question: `grill-1.4.0-q6-…`, Design's
     `design-1.4.0-q6-…`); a subfolder (`promo/`) is a collection of its own.
-    A pair (proposal 2026-10-08-d25, operating/prompts/video.md): `<key>-avant` and
-    `<key>-apres` of one kind in one folder get `pair` (the key) and `side`
-    (avant, apres; `both` for a `<key>-avant-apres` composite); a `<key>-avant`
-    without its `-apres` pairs with the bare `<key>` of its kind, that exact name
-    only. `expect` is `<key>.txt` (else `<name>.txt`), at most 300 characters;
-    the .txt files are not demos."""
+    A pair (proposal 2026-10-08-d25, operating/prompts/video.md; improve-2026-10-15-g2):
+    two media of one kind in one folder whose stems differ by one side segment,
+    avant/before and apres/after (`<key>-avant` and `<key>-apres`, also
+    `pr-1-avant-2` / `pr-1-apres-2`, `x-before-a` / `x-after-a`), get `pair` (the
+    stem without that segment) and `side` (avant, apres): the last side segment
+    first, an earlier one when only it finds the other half. A side word inside the
+    name and without its other half is a step name (`…-07-texte-avant-import`): no
+    side. A side word ending the name is a half even alone. Two consecutive side
+    words (`<key>-avant-apres`, `before-after`, `-avant-apres-mobile`) are a
+    composite, side `both`. A `<key>-avant` without its `-apres` pairs with the bare
+    `<key>` of its kind, that exact name only. `expect` is `<key>.txt` (else
+    `<name>.txt`), at most 300 characters; the .txt files are not demos."""
     root = HOME / "bridge/review"
     files, txt = [], set()
     for p in root.rglob("*"):
@@ -2187,11 +2211,17 @@ def demos() -> list[dict]:
         elif ext in DEMO_EXT and p.name != "README.md":
             files.append((p.stat().st_mtime, p, rel, DEMO_EXT[ext], rel.as_posix()[:-len(ext)]))
     files.sort(key=lambda f: -f[0])
-    side = {}   # relative path -> (key path, side)
+    side, ways = {}, {}   # relative path -> (key path, side); relative path -> its readings
     for _, p, rel, kind, stem in files:
-        m = kind != "md" and DEMO_SIDE.match(p.stem)
-        if m:
-            side[rel] = ((rel.parent / m.group(1)).as_posix(), {"avant-apres": "both"}.get(m.group(2), m.group(2)))
+        if kind != "md":
+            ways[rel] = [((rel.parent / k).as_posix(), s, last) for k, s, last in demo_sides(p.stem)]
+    readings = {(k, s, kind) for _, _, rel, kind, _ in files for k, s, _ in ways.get(rel, ())}
+    for _, _, rel, kind, _ in files:
+        w = ways.get(rel) or []
+        hit = next((r for r in w if r[1] == "both" or (r[0], {"avant": "apres", "apres": "avant"}[r[1]], kind) in readings), None)
+        hit = hit or next((r for r in w if r[2]), None)   # a side word ending the name: a half, even alone
+        if hit:
+            side[rel] = hit[:2]
     halves = {(*side[r], k) for _, _, r, k, _ in files if r in side}
     for _, _, rel, kind, stem in files:   # a bare <key> is the après of a lone <key>-avant of its kind
         if rel not in side and (stem, "avant", kind) in halves and (stem, "apres", kind) not in halves:

@@ -137,9 +137,11 @@ of files with one key: `<key>-avant.<ext>` and `<key>-apres.<ext>`. The key is
 the ticket, then the scene, then the contexts:
 `pr-2372-username-invalid-dark-fr-mobile`, `improve-<id>-board-jour`. A
 side-by-side composite in one file keeps `<key>-avant-apres.<ext>`. No other
-spelling (`before-`, `-after`, `-avant-1`, a bare name for the après): the
-console pairs only these, shows the two halves as one, and opens them side by
-side, avant as A.
+spelling (`before-`, `-after`, `-avant-1`, a bare name for the après): write
+these. The console shows the two halves as one and opens them side by side,
+avant as A; it also pairs older names whose stems differ by one avant/apres or
+before/after segment (`pr-2238-avant-1` / `pr-2238-apres-1`), but a side word
+inside a name pairs only when its other half exists.
 
 Beside the pair, `<key>.txt`, in French, 300 characters at most, plain text:
 what must change between avant and après, and what must not move. The console

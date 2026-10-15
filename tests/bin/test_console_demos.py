@@ -1,7 +1,9 @@
 """bin/console demos() (proposal 2026-10-08-d25): a before/after is `<key>-avant` and
 `<key>-apres` of one kind in one folder, a lone `<key>-avant` pairs with the bare
 `<key>` only, its expected text is `<key>.txt` (else `<name>.txt`, 300 characters
-at most) and the .txt files are not demos."""
+at most) and the .txt files are not demos. improve-2026-10-15-g2: the older
+spellings pair too (side word inside the name, numbered, before/after), a side
+word inside a name without its other half (a recette step) does not."""
 import unittest
 from unittest import mock
 
@@ -75,6 +77,48 @@ class DemoPairs(unittest.TestCase):
         (self.review / "pr-1234-y.txt").symlink_to(self.home / "secret.env")
         ds = self.demos({"pr-1234-x.png": "", "pr-1234-y.png": ""})
         self.assertEqual((ds["pr-1234-x.png"]["expect"], ds["pr-1234-y.png"]["expect"]), (None, None))
+
+    def test_older_spellings_pair_avant_with_apres_under_one_key(self):
+        pairs = {   # avant, apres -> their key
+            ("pr-2385-avant-epinglage-avant-clair-fr-desktop.png", "pr-2385-avant-epinglage-apres-clair-fr-desktop.png"):
+                "pr-2385-avant-epinglage-clair-fr-desktop",
+            ("pr-2385-epingle-avant-clair-fr-desktop.png", "pr-2385-epingle-apres-clair-fr-desktop.png"):
+                "pr-2385-epingle-clair-fr-desktop",
+            ("pr-2238-avant-1.png", "pr-2238-apres-1.png"): "pr-2238-1",
+            ("pr-2238-avant-2.png", "pr-2238-apres-2.png"): "pr-2238-2",
+            ("improve-x-d47-before-1-galerie-zoom.png", "improve-x-d47-after-1-galerie-zoom.png"): "improve-x-d47-1-galerie-zoom",
+            ("improve-x-d47-before-2-apres-fermeture.png", "improve-x-d47-after-2-apres-fermeture.png"):
+                "improve-x-d47-2-apres-fermeture",
+            ("pr-1997-before-consent-sheet.png", "pr-1997-after-consent-sheet.png"): "pr-1997-consent-sheet",
+            ("pr-1998-before.png", "pr-1998-after.png"): "pr-1998",
+        }
+        ds = self.demos({n: "" for ab in pairs for n in ab})
+        for (a, b), key in pairs.items():
+            self.assertEqual((ds[a]["pair"], ds[a]["side"], ds[b]["pair"], ds[b]["side"]), (key, "avant", key, "apres"), a)
+
+    def test_a_side_word_naming_a_step_stays_unpaired(self):
+        names = ["release-1.5.0-recette-j2-07-texte-avant-import.png", "release-1.5.0-recette-j2-09-apres-import.png",
+                 "release-1.5.0-recette-j2-14-apres-publication.png", "release-1.5.0-recette-j1-14-apres-publication-nouvelle.png",
+                 "release-1.5.0-recette-j2-24-cas1-pastille-pause-avant-rechargement.png",
+                 "release-1.5.0-recette-j2-25-cas1-pastille-apres-rechargement.png"]
+        ds = self.demos({n: "" for n in names})
+        for n in names:
+            self.assertEqual((ds[n]["pair"], ds[n]["side"]), (None, None), n)
+
+    def test_composites_in_any_spelling_are_both(self):
+        ds = self.demos({"pr-2187-before-after.png": "", "pr-1956-mobile-before-after.png": "",
+                         "pr-2360-interrupteur-entites-avant-apres-mobile.mp4": "", "pr-7-flow-after-before.webm": ""})
+        got = {n: (d["pair"], d["side"]) for n, d in ds.items()}
+        self.assertEqual(got, {"pr-2187-before-after.png": ("pr-2187", "both"),
+                               "pr-1956-mobile-before-after.png": ("pr-1956-mobile", "both"),
+                               "pr-2360-interrupteur-entites-avant-apres-mobile.mp4": ("pr-2360-interrupteur-entites-mobile", "both"),
+                               "pr-7-flow-after-before.webm": ("pr-7-flow", "both")})
+
+    def test_halves_of_another_kind_or_folder_do_not_pair(self):
+        ds = self.demos({"pr-9-avant-1.png": "", "pr-9-apres-1.mp4": "",
+                         "promo/pr-8-before-scene.png": "", "pr-8-after-scene.png": ""})
+        for n in ("pr-9-avant-1.png", "pr-9-apres-1.mp4", "promo/pr-8-before-scene.png", "pr-8-after-scene.png"):
+            self.assertIsNone(ds[n]["side"], n)
 
 
 if __name__ == "__main__":
