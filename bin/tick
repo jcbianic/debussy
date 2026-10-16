@@ -1026,9 +1026,10 @@ last_drive=$(stat -c %Y "$drive_dir/drive.last" 2>/dev/null || echo 0)
 # A drive on an unchanged pipeline only wakes the governor to write "nothing
 # changed" (2026-09-30/10-01: ~10 such wakes a day). The hash leaves out the
 # snapshot's first line (clock, workers, quota) and adds the open issues on
-# release milestones; an unchanged pipeline still gets a drive every 4 h.
-# A burn instruction (either level: BUDGET_EAGER) and a console wake (its drive
-# mail waiting) skip the check.
+# release milestones; an unchanged pipeline still gets a drive every 4 h, every
+# hour under a burn instruction (either level: BUDGET_EAGER; 2026-10-13/16: 75 %
+# of its 5-min drives left the governor's list as it was). A console wake (its
+# drive mail waiting) skips the check.
 # The period runs from the last due check (drive.check, the tick's start, mail
 # sent or skipped as unchanged): an unchanged pipeline costs its two gh calls
 # once per DRIVE_EVERY_MIN, not at every minute's tick. Slack: a quarter of the
@@ -1048,11 +1049,11 @@ elif [ "$rc" = 0 ] && [ "$workers" -lt "$DRIVE_MAX_WORKERS" ] && [ "$tick_at" -g
     act gh issue list -R "$INKLYNE_REPO" --state open --limit 200 --json number,milestone \
       --jq '[.[] | select(.milestone != null) | .number] | sort | map(tostring) | join(" ")' 2>/dev/null || echo "(gh unavailable)"
   } | sha256sum | cut -d' ' -f1)
+  drive_cap_h=4; [ -z "${BUDGET_EAGER:-}" ] || drive_cap_h=1
   if [ -n "$dry" ]; then drive_note="drive mail: non évalué : dépend de gh"
-  elif [ -z "${BUDGET_EAGER:-}" ] &&
-     ! grep -qs 'asked for a wake from the console' "$MAILBOXES/governor/"*-drive.md &&
+  elif ! grep -qs 'asked for a wake from the console' "$MAILBOXES/governor/"*-drive.md &&
      [ "$drive_hash" = "$(cat "$drive_dir/drive.hash" 2>/dev/null)" ] &&
-     [ $(( tick_at - last_drive )) -lt $(( 4 * 3600 )) ]; then
+     [ $(( tick_at - last_drive )) -lt $(( drive_cap_h * 3600 )) ]; then
     drive_note="no drive wake: nothing changed since $(TZ=Europe/Paris date -d "@$last_drive" +%H:%M)"
   else
     act touch -d "@$tick_at" "$drive_dir/drive.last"; echo "$drive_hash" > "$(act -o "$drive_dir/drive.hash")"
