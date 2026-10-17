@@ -604,7 +604,8 @@ function statePanel() {
 }
 // Accès distant, in Réglages › Accès distant (class Remote in bin/console): opened by « Ouvrir » (desktop, on the LAN) or on Discord
 // (`REMOTE ON`) or at the start of the time window, closed by « Couper », by Discord (`REMOTE OFF`) or after idle_min without a
-// remote request (never during the window; closed by hand in it, it stays closed until the next one: r.held).
+// remote request (never during the window). A cut by hand (« Couper », `REMOTE OFF` even with the access closed) suspends the
+// window, at every start and whatever it is set to, until the next opening by hand, `REMOTE ON` or « Ouvrir » (r.suspended).
 // « Ouvrir », « Autoriser… », « Retirer », the delay and the window are LAN-only (the console refuses them to a remote client):
 // hidden when the page is served to one (S.client.remote, from the connection's address).
 const REMOTE_ACTIVE_MIN = 5;   // a device is « actif » with a request in the last 5 min
@@ -619,12 +620,13 @@ function remoteRows() {
   const lan = S.client && S.client.remote === false, off = busy.remote ? "disabled" : "";
   const active = d => d.last && Date.now() - new Date(d.last) < REMOTE_ACTIVE_MIN * 60000;
   return `<div class="sp-row"><span>VPN</span><b class="${r.on ? "warn" : "ok"}">${r.on ? `Ouvert depuis ${dayhm(r.since)}` : "Fermé"}
-      ${r.on ? `<button class="small" title="Fermer l'accès distant maintenant ; « Ouvrir » (desktop) ou Discord (REMOTE ON) le rouvre" ${off} onclick="closeRemote()">Couper</button>`
+      ${r.on ? `<button class="small" title="Fermer l'accès distant maintenant et suspendre la plage horaire jusqu'à ta prochaine ouverture à la main : « Ouvrir » (desktop) ou Discord (REMOTE ON)" ${off} onclick="closeRemote()">Couper</button>`
         : lan && r.devices.length ? `<button class="small" title="Ouvrir l'accès distant aux appareils autorisés ; fermé après ${r.idle_min} min sans usage" ${off} onclick="openRemote()">Ouvrir</button>` : ""}</b></div>
     ${r.on ? `<div class="sp-row"><span>Fermeture</span><b>${r.until_by === "window" ? `à ${hm(r.until)} (fin de plage)` : left(r.until) ? `dans ${left(r.until)} sans usage` : "imminente"}</b></div>` : ""}
     <div class="sp-row"><span>Délai sans usage</span><b>${lan ? `<select ${off} aria-label="Délai sans usage" onchange="setRemote({idle_min: +this.value})">${
       [...new Set([...REMOTE_IDLE_CHOICES, r.idle_min])].sort((a, b) => a - b).map(m => `<option value="${m}" ${m === r.idle_min ? "selected" : ""}>${m} min</option>`).join("")}</select>` : `${r.idle_min} min`}</b></div>
-    <div class="sp-row"><span>Plage horaire</span><b>${esc(remoteWindowText(r.window))}${r.held ? " · coupé jusqu'à la suivante" : ""}
+    <div class="sp-row"><span>Plage horaire</span><b>${esc(remoteWindowText(r.window))}${r.suspended ? ` · suspendue depuis ${dayhm(r.suspended.since)} (${
+      r.suspended.by === "console" ? "« Couper »" : "REMOTE OFF"}) : REMOTE ON ou « Ouvrir » la réarme` : ""}
       ${lan ? `<button class="small" title="Ouvert du début à la fin de la plage (heure de Paris), sans fermeture par inactivité" ${off} onclick="editRemoteWindow()">${r.window ? "Modifier" : "Régler…"}</button>` : ""}
       ${lan && r.window ? `<button class="small" ${off} onclick="setRemote({window: null}, 'Désactiver la plage horaire ? Ouverture par Discord ou « Ouvrir » seulement.')">Désactiver</button>` : ""}</b></div>
     ${lan && choice.remoteWin ? `<div class="sp-row" style="flex-wrap:wrap;gap:6px"><span>
@@ -638,10 +640,10 @@ function remoteRows() {
     ${r.recent.length ? `<div class="sp-note">Refus récents : ${r.recent.slice(0, 5).map(x => `${esc(x.device || x.ip)} ${dayhm(x.at)} (${REMOTE_WHY[x.reason] || esc(x.reason)})`).join(" · ")}</div>` : ""}
     ${r.unknown.length ? `<div class="sp-note">Adresses inconnues refusées</div>${r.unknown.map(x => `<div class="sp-row"><span>${esc(x.ip)} <span class="small muted">× ${x.count} · ${dayhm(x.last)}</span></span><b>
       ${lan ? `<button class="small" title="Autoriser cet appareil (un nom te sera demandé) ; il entre tant que l'accès est ouvert" ${off} onclick="authoriseRemote('${esc(x.ip)}')">Autoriser…</button>` : ""}</b></div>`).join("")}` : ""}
-    <div class="sp-note">Ouverture depuis la console du desktop (LAN), Discord (REMOTE ON) ou au début de la plage horaire ; fermeture après ${r.idle_min} min sans usage, jamais pendant la plage. Délai et plage se règlent depuis le LAN seulement.</div>`;
+    <div class="sp-note">Ouverture depuis la console du desktop (LAN), Discord (REMOTE ON) ou au début de la plage horaire ; fermeture après ${r.idle_min} min sans usage, jamais pendant la plage. Une coupure à la main (« Couper », REMOTE OFF) suspend la plage jusqu'à ta prochaine ouverture à la main (REMOTE ON ou « Ouvrir »). Délai et plage se règlent depuis le LAN seulement.</div>`;
 }
 function closeRemote() {
-  if (!confirm("Couper l'accès distant ? « Ouvrir » (desktop) ou Discord (REMOTE ON) le rouvre.")) return;
+  if (!confirm("Couper l'accès distant ? La plage horaire reste suspendue jusqu'à ta prochaine ouverture à la main : « Ouvrir » (desktop) ou Discord (REMOTE ON).")) return;
   send("remote", "/api/remote/close", {});
 }
 function openRemote() {

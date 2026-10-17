@@ -20,8 +20,8 @@ def cfg(window=None, idle=CONF_IDLE):
     return {"idle_min": idle, "window": window}
 
 
-def state(on, activity, held=None):
-    return {"on": on, "activity": activity.timestamp(), "held": held}
+def state(on, activity, suspended=False):
+    return {"on": on, "activity": activity.timestamp(), "suspended": suspended}
 
 
 class Settings(unittest.TestCase):
@@ -89,18 +89,35 @@ class Due(unittest.TestCase):
     def test_no_idle_closing_in_the_window(self):
         self.assertIsNone(RL.remote_due(paris(5, 19, 59), cfg(WEEKDAYS), state(True, paris(5, 8))))
 
-    def test_closed_by_hand_held_until_the_next_window(self):
+    def test_suspended_no_opening_at_any_start(self):
         c = cfg(WEEKDAYS)
-        key = RL.hold(paris(5, 10), c)
-        self.assertEqual(key, "2026-10-05T08:00")
-        self.assertIsNone(RL.remote_due(paris(5, 10, 1), c, state(False, paris(5, 10), key)))
-        self.assertIsNone(RL.remote_due(paris(5, 19, 59), c, state(False, paris(5, 10), key)))
-        self.assertEqual(RL.remote_due(paris(6, 8), c, state(False, paris(5, 10), key)), "open")
-        night = cfg(NIGHT)   # past midnight: the same occurrence after 00:00
-        key = RL.hold(paris(9, 23), night)
-        self.assertEqual(key, "2026-10-09T22:00")
-        self.assertIsNone(RL.remote_due(paris(10, 1), night, state(False, paris(9, 23), key)))
-        self.assertIsNone(RL.hold(paris(9, 21), night))
+        for now in (paris(5, 10, 1), paris(6, 8), paris(7, 8), paris(9, 19, 59), paris(12, 8)):
+            self.assertEqual(RL.remote_due(now, c, state(False, paris(5, 10))), "open", now)   # armed: it would
+            self.assertIsNone(RL.remote_due(now, c, state(False, paris(5, 10), True)), now)
+        night = cfg(NIGHT)   # past midnight: neither its start nor its morning part
+        for now in (paris(9, 22), paris(10, 1), paris(16, 22), paris(17, 0, 30)):
+            self.assertEqual(RL.remote_due(now, night, state(False, paris(9, 21))), "open", now)
+            self.assertIsNone(RL.remote_due(now, night, state(False, paris(9, 21), True)), now)
+
+    def test_suspended_whatever_the_window_is_set_to(self):
+        # Edited or set again from the LAN after the cut, each covering Monday 10:15: none opens.
+        for win in (WEEKDAYS, {"start": "10:00", "end": "10:30", "days": [1]}, {"start": "22:00", "end": "11:00", "days": [7]},
+                    {"start": "00:00", "end": "23:59", "days": [1, 2, 3, 4, 5, 6, 7]}):
+            self.assertEqual(RL.remote_due(paris(5, 10, 15), cfg(win), state(False, paris(5, 10))), "open", win)
+            self.assertIsNone(RL.remote_due(paris(5, 10, 15), cfg(win), state(False, paris(5, 10), True)), win)
+
+    def test_lifted_the_next_start_opens(self):
+        c = cfg(WEEKDAYS)
+        self.assertIsNone(RL.remote_due(paris(6, 8), c, state(False, paris(5, 21), True)))
+        self.assertEqual(RL.remote_due(paris(6, 8), c, state(False, paris(5, 21))), "open")
+        self.assertEqual(RL.remote_due(paris(6, 13), c, state(False, paris(5, 21))), "open")   # mid-window too
+
+    def test_suspended_the_window_is_not_in_force(self):
+        # Open while suspended (between `REMOTE OFF`'s two writes): the idle rule, not the window's.
+        c = cfg(WEEKDAYS)
+        self.assertEqual(RL.remote_due(paris(5, 12), c, state(True, paris(5, 11, 29), True)), "close")
+        self.assertIsNone(RL.remote_due(paris(5, 12), c, state(True, paris(5, 11, 31), True)))
+        self.assertIsNone(RL.remote_due(paris(5, 12), c, state(True, paris(5, 11, 29))))   # armed: open all along
 
     def test_end_of_window_back_to_the_idle_rule(self):
         c = cfg(WEEKDAYS)

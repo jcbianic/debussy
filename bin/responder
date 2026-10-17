@@ -21,6 +21,8 @@ allowed=(
   "Bash(rm -f operating/DISCORD_OFF)"
   "Edit(./operating/REMOTE_ON)"
   "Bash(rm -f operating/REMOTE_ON)"
+  "Edit(./operating/REMOTE_HOLD)"
+  "Bash(rm -f operating/REMOTE_HOLD)"
   "Bash(bin/guildery ps:*)"
   "Bash(tail -n 5 runtime/logs/tick.log)"
   "Bash(bin/lib/svc start guildery-tick.service)"

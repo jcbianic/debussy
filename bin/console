@@ -26,7 +26,8 @@ then applied). The exceptions: PAUSE, the kill-switch (« Reprendre » also
 removes runtime/quota.hardstop), DISCORD_OFF, NO_BUILD (« Concerts »), NO_IMPROVE (the
 auto-amélioration directive: the Director lifts it by deleting the file) and
 NO_VERIFY (« Répétitions »), which are files, and the remote access (« Ouvrir » writes
-REMOTE_ON, « Couper » removes it, « Autoriser… »/« Retirer » edit
+REMOTE_ON and removes REMOTE_HOLD, « Couper » removes REMOTE_ON and writes
+REMOTE_HOLD, « Autoriser… »/« Retirer » edit
 operating/remote-devices.json, the delay and the time window edit
 operating/remote.json); his « Passer en tête » of a request in the verification queue
 (front_at in its file, event verify.front); his merge of a release into main from the Livraison tab, done by the
@@ -45,7 +46,9 @@ a signed cookie keeps the device in for 90 days. Off the LAN (the Freebox's Wire
 the authorised devices get in (REMOTE_DEVICES and operating/remote-devices.json),
 while operating/REMOTE_ON exists (opened on Discord, from the console on the
 LAN or by the time window of operating/remote.json, closed after
-REMOTE_IDLE_MIN or that file's delay without use, never during the window):
+REMOTE_IDLE_MIN or that file's delay without use, never during the window; a
+manual cut, Discord `REMOTE OFF` or « Couper », writes operating/REMOTE_HOLD and
+suspends the window until a manual opening, `REMOTE ON` or « Ouvrir »):
 every other request gets a 403 before the login (« Accès distant », class Remote).
 
 Three guards come before anything else (fiche c08, DNS rebinding and CSRF):
@@ -158,6 +161,7 @@ NO_IMPROVE = HOME / "operating/NO_IMPROVE"   # auto-amélioration suspendue (Dir
 IMPROVE_OFF_MSG = "auto-amélioration suspendue (operating/NO_IMPROVE) : réécriture du cœur Debussy en cours, directive du Director"
 NO_VERIFY = HOME / "operating/NO_VERIFY"   # Répétitions à l'arrêt: bin/verify's worker takes no request
 REMOTE_ON = HOME / "operating/REMOTE_ON"   # remote access open (Discord `REMOTE ON`, bin/responder, or « Ouvrir »); absent = closed
+REMOTE_HOLD = HOME / "operating/REMOTE_HOLD"   # the time window suspended by a manual cut (Discord `REMOTE OFF`, or « Couper ») until `REMOTE ON` or « Ouvrir »
 DEVICES_FILE = HOME / "operating/remote-devices.json"   # {ip: name}: the remote devices authorised from the console (0600)
 REMOTE_SETTINGS = HOME / "operating/remote.json"   # {idle_min, window, by, at}: the delay and time window set from the console (0600)
 BUDGET = HOME / "operating/budget.json"   # read by guildery.conf: the same numbers for every script
@@ -5068,16 +5072,23 @@ class Remote:
     delay set from the console (operating/remote.json, improve-2026-10-05-d7).
     That file's optional time window (bin/lib/remote.py remote_due) opens it at
     its start (text « plage horaire », src=window) and keeps it open until its
-    end, after which the idle closing resumes; closed by hand during the
-    window, it stays closed until the next one (held). He authorises and
+    end, after which the idle closing resumes. A manual cut (Discord `REMOTE
+    OFF`, even with the access already closed; « Couper », from a remote device
+    too; REMOTE_ON removed from outside while open) writes operating/REMOTE_HOLD:
+    the window is suspended, at every start, whatever it is set to meanwhile,
+    until a manual opening (Discord `REMOTE ON` or « Ouvrir ») removes that file
+    (improve-2026-10-17-g4); the window's own opening never does, an idle
+    closing never suspends. He authorises and
     removes devices and sets the delay and the window from the console on the
     LAN (/api/remote/device, /api/remote/device/remove, /api/remote/settings):
     those endpoints and « Ouvrir » are refused to any remote client
     (Handler.do_POST), so a remote device can neither authorise itself, nor
-    reopen, nor lengthen the delay or widen the window. Each opening seen,
-    closing, device change, settings change and refusal is a remote.* event (a
-    console action with its source address, src); refusals are grouped, one
-    event per address and reason per minute with their count."""
+    reopen or re-arm the window, nor lengthen the delay or widen the window.
+    Each opening seen, closing, suspension (remote.suspend), re-arming
+    (remote.rearm), device change, settings change and refusal is a remote.*
+    event (by: discord or console; a console action with its source address,
+    src); refusals are grouped, one event per address and reason per minute
+    with their count."""
 
     def __init__(self):
         try:
@@ -5090,7 +5101,7 @@ class Remote:
         self.last = s.get("last") or {}   # device name → its last remote request (epoch)
         self.refused = s.get("refused") or {}   # unknown address → {count, last}
         self.recent = s.get("recent") or []   # the last 20 refusals: {at, ip, device, reason}
-        self.held = s.get("held")   # RL.hold() of the window occurrence closed by hand: no reopening in it
+        self.hold = s.get("hold")   # the suspension last seen, {at: REMOTE_HOLD's mtime, by, src?}; None: the window armed
         self.pending = {}   # (ip, reason) → [refusals not in an event yet, time of the last event]
         self.dirty = False
 
@@ -5128,7 +5139,9 @@ class Remote:
 
     def _sync(self, now: float, **src) -> float | None:
         """REMOTE_ON's mtime, its opening (or renewal) or closing from outside
-        logged as seen, with src when the console opened it (lock held)."""
+        logged as seen, with src when the console opened it (lock held). A
+        closing from outside is a manual cut: without `REMOTE OFF`'s REMOTE_HOLD
+        (REMOTE_ON removed by hand), the console writes it."""
         try:
             m = REMOTE_ON.stat().st_mtime
         except OSError:
@@ -5139,14 +5152,41 @@ class Remote:
             self.since, self.open_at, self.dirty = self.since or m, m, True
         elif not m and self.since:
             self._closed("discord", now)
+            if not self._hold_mtime():
+                self._suspend("discord", now)
         return m
 
     def _closed(self, by: str, now: float) -> None:
         log_event("remote.close", by=by, opened=iso(self.since), minutes=round((now - self.since) / 60))
         self.since = self.open_at = None
-        if by != "idle":   # by hand during the window: closed until the next one
-            self.held = RL.hold(datetime.fromtimestamp(now, PARIS), remote_settings()) or self.held
         self.dirty = True
+
+    @staticmethod
+    def _hold_mtime() -> float | None:
+        try:
+            return REMOTE_HOLD.stat().st_mtime
+        except OSError:
+            return None
+
+    def _sync_hold(self) -> float | None:
+        """REMOTE_HOLD's mtime, a suspension (or its renewal) or re-arming from
+        outside (bin/responder: `REMOTE OFF`, `REMOTE ON`) logged as seen (lock held)."""
+        m = self._hold_mtime()
+        if m and (not self.hold or self.hold.get("at") != m):
+            log_event("remote.suspend", by="discord", renewed=bool(self.hold), text=read(REMOTE_HOLD).strip()[:200])
+            self.hold, self.dirty = {"at": m, "by": "discord"}, True
+        elif not m and self.hold:
+            log_event("remote.rearm", by="discord", suspended=iso(self.hold["at"]))
+            self.hold, self.dirty = None, True
+        return m
+
+    def _suspend(self, by: str, now: float, **src) -> None:
+        """A manual cut: REMOTE_HOLD written, the window suspended until `REMOTE
+        ON` or « Ouvrir » (lock held)."""
+        REMOTE_HOLD.parent.mkdir(exist_ok=True)
+        REMOTE_HOLD.write_text(f"remote off by Director via {by} {iso(now)}\n")
+        log_event("remote.suspend", by=by, renewed=bool(self.hold), **src)
+        self.hold, self.dirty = {"at": REMOTE_HOLD.stat().st_mtime, "by": by, **src}, True
 
     def _activity(self) -> float:
         return max([self.open_at or 0, *(self.last.get(n, 0) for n in devices().values())])
@@ -5158,19 +5198,21 @@ class Remote:
         RUNTIME.mkdir(exist_ok=True)
         tmp = REMOTE_STATE.with_suffix(".part")
         tmp.write_text(json.dumps({"since": self.since, "open_at": self.open_at, "last": self.last,
-                                   "refused": self.refused, "recent": self.recent, "held": self.held}))
+                                   "refused": self.refused, "recent": self.recent, "hold": self.hold}))
         os.replace(tmp, REMOTE_STATE)
 
     def tick(self) -> None:
         """The watcher's pass (and the start's: after a restart the idle time is
-        recomputed from the saved last requests): openings and closings seen,
-        the time window's opening, the idle closing (RL.remote_due), the
-        refusals' events due."""
+        recomputed from the saved last requests): suspensions, re-armings,
+        openings and closings seen (REMOTE_ON removed from outside while open
+        suspends the window if REMOTE_HOLD is not there yet), the time window's
+        opening, the idle closing (RL.remote_due), the refusals' events due."""
         now = time.time()
         with self.lock:
+            self._sync_hold()
             on = self._sync(now)
             due = RL.remote_due(datetime.fromtimestamp(now, PARIS), remote_settings(),
-                                {"on": bool(on), "activity": self._activity(), "held": self.held})
+                                {"on": bool(on), "activity": self._activity(), "suspended": bool(self._hold_mtime())})
             if due == "close":
                 REMOTE_ON.unlink(missing_ok=True)
                 self._closed("idle", now)
@@ -5184,18 +5226,28 @@ class Remote:
             self.pending = {k: p for k, p in self.pending.items() if p[0] or now - p[1] < 60}
             self._save()
 
-    def close(self, by: str) -> None:
+    def close(self, by: str, src: str) -> None:
+        """« Couper » (from the LAN or a remote device): REMOTE_ON removed and
+        the window suspended, even with the access already closed."""
         now = time.time()
         with self.lock:
+            self._sync_hold()
             if self._sync(now):
                 REMOTE_ON.unlink(missing_ok=True)
                 self._closed(by, now)
+            self._suspend(by, now, src=src)
             self._save()
 
     def open(self, src: str) -> None:
-        """« Ouvrir » (from the LAN): REMOTE_ON written as by Discord's `REMOTE
-        ON`, text « console »; the same idle closing."""
+        """« Ouvrir » (from the LAN): REMOTE_HOLD removed (the window re-armed)
+        and REMOTE_ON written as by Discord's `REMOTE ON`, text « console »; the
+        same idle closing."""
         with self.lock:
+            self._sync_hold()
+            if self.hold:
+                REMOTE_HOLD.unlink(missing_ok=True)
+                log_event("remote.rearm", by="console", suspended=iso(self.hold["at"]), src=src)
+                self.hold, self.dirty = None, True
             REMOTE_ON.parent.mkdir(exist_ok=True)
             REMOTE_ON.write_text("console\n")
             self._sync(time.time(), src=src)
@@ -5252,14 +5304,18 @@ class Remote:
     def view(self) -> dict:
         """The « Accès distant » panel; times to the minute, so that use does
         not push the state at every request. A device's source: "conf"
-        (REMOTE_DEVICES) or "console" (« Retirer » possible)."""
+        (REMOTE_DEVICES) or "console" (« Retirer » possible). suspended: the
+        window's suspension {since, by: "discord" or "console"} while
+        REMOTE_HOLD exists, else None."""
         minute = lambda ts: iso(ts - ts % 60)   # noqa: E731
         cfg, now = remote_settings(), datetime.now(PARIS)
         with self.lock:
-            until, until_by = RL.closes_at(now, cfg, self._activity())
+            m = self._hold_mtime()
+            hold = m and (self.hold if self.hold and self.hold.get("at") == m else {"at": m, "by": "discord"})
+            until, until_by = RL.closes_at(now, cfg | {"window": None} if hold else cfg, self._activity())
             return {"on": bool(self.since), "since": self.since and iso(self.since),
                     "until": self.since and minute(until), "until_by": until_by, "idle_min": cfg["idle_min"],
-                    "window": cfg["window"], "held": bool(self.held) and self.held == RL.hold(now, cfg),
+                    "window": cfg["window"], "suspended": hold and {"since": iso(hold["at"]), "by": hold["by"]} or None,
                     "lan": C["LAN_NET"],
                     "devices": [{"name": n, "ip": ip, "last": minute(self.last[n]) if n in self.last else "",
                                  "source": "conf" if ip in CONF_DEVICES else "console"}
@@ -6782,13 +6838,6 @@ def act(path: str, d: dict) -> dict:
         STATE.bump()
         return {"front": [r["id"] for r in moved]}
 
-    if path == "/api/remote/close":
-        # « Couper »: the remote access closes now (a remote device may too).
-        # It opens on Discord (`REMOTE ON`) or with « Ouvrir » (remote_act).
-        REMOTE.close("console")
-        STATE.bump()
-        return {"remote": REMOTE.view()}
-
     if path == "/api/committee":
         ids = [r["id"] for r in roster() if r["id"] != "governor"]   # it gets the actions, it doesn't sit
         depts = [x for x in d.get("departments") or [] if x in ids]
@@ -7532,11 +7581,15 @@ REMOTE_LAN_ONLY = ("/api/remote/open", "/api/remote/device", "/api/remote/device
 
 
 def remote_act(path: str, d: dict, src: str) -> dict:
-    """« Ouvrir », « Autoriser… », « Retirer », the delay and « Plage horaire »
-    (Réglages › Accès distant); src: the LAN or loopback address that asked, in
-    the remote.* event."""
+    """« Couper », and from the LAN « Ouvrir », « Autoriser… », « Retirer », the
+    delay and « Plage horaire » (Réglages › Accès distant); src: the address that
+    asked, in the remote.* event."""
     d = d if isinstance(d, dict) else {}
-    if path == "/api/remote/open":
+    if path == "/api/remote/close":
+        # « Couper » (a remote device may too): closed and the window suspended
+        # until `REMOTE ON` or « Ouvrir ».
+        REMOTE.close("console", src)
+    elif path == "/api/remote/open":
         REMOTE.open(src)
     elif path == "/api/remote/device":
         REMOTE.authorise(d.get("ip"), d.get("name"), src)
@@ -7918,7 +7971,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         try:
             data = json.loads(raw or b"{}")
             src = client(self.client_address[0])[0]
-            res = remote_act(url.path, data, src) if url.path in REMOTE_LAN_ONLY \
+            res = remote_act(url.path, data, src) if url.path in REMOTE_LAN_ONLY or url.path == "/api/remote/close" \
                 else push_act(url.path, data, src) if url.path.startswith("/api/push/") \
                 else install_act(url.path, data) if installing \
                 else connection_act(url.path, data) if connecting else act(url.path, data)

@@ -9,6 +9,7 @@ operating/PAUSE
 operating/NO_IMPROVE
 operating/DISCORD_OFF
 operating/REMOTE_ON
+operating/REMOTE_HOLD
 operating/remote-devices.json
 operating/remote.json
 operating/budget.json

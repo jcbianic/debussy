@@ -13,11 +13,12 @@ no window): the door stays closed by default.
 
 remote_due(now, cfg, state) → "open", "close" or None, the decision of the
 console's pass (Remote.tick):
-  - in the window: open unless the access already is or was closed by hand
-    during this window (state["held"] == its key: hold until the next one);
-    never closed for idleness;
-  - out of it (and after its end): closed idle_min after the last use, so that
-    the end of the window never cuts it mid-use.
+  - in the window: open unless the access already is or the window is
+    suspended (state["suspended"]: operating/REMOTE_HOLD, a manual cut, Discord
+    `REMOTE OFF` or « Couper », until a manual opening, `REMOTE ON` or
+    « Ouvrir », improve-2026-10-17-g4); never closed for idleness;
+  - out of it (and after its end), or suspended: closed idle_min after the
+    last use, so that the end of the window never cuts it mid-use.
 Checked by tests/lib/test_remote.py (bin/test).
 """
 import re
@@ -92,20 +93,12 @@ def occurrence(now: datetime, win: dict | None) -> tuple[datetime, datetime] | N
     return start, end
 
 
-def hold(now: datetime, cfg: dict) -> str | None:
-    """The key of the window occurrence `now` falls in (its start, Paris
-    "YYYY-MM-DDTHH:MM"): a closing by hand then holds until the next one."""
-    occ = occurrence(now, cfg.get("window"))
-    return occ and occ[0].strftime("%Y-%m-%dT%H:%M")
-
-
 def remote_due(now: datetime, cfg: dict, state: dict) -> str | None:
     """"open", "close" or None. cfg: settings(); state: {on: REMOTE_ON exists,
-    activity: the last use or opening (epoch), held: hold() of a closing by
-    hand, or None}."""
-    key = hold(now, cfg)
-    if key:
-        return None if state["on"] or state.get("held") == key else "open"
+    activity: the last use or opening (epoch), suspended: REMOTE_HOLD exists}:
+    suspended, the window is not in force, at any of its starts."""
+    if not state.get("suspended") and occurrence(now, cfg.get("window")):
+        return None if state["on"] else "open"
     if state["on"] and now.timestamp() - state["activity"] > cfg["idle_min"] * 60:
         return "close"
     return None
