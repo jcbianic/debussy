@@ -214,8 +214,8 @@ class TickDryRun(unittest.TestCase):
 
     def test_auto_goes_when_the_week_is_behind_the_line_though_little_is_lost(self):
         # 96 h of 168 gone: the line is at 57.1 %, the week at 52.1 % (5 points
-        # behind); at 0.5 %/h for the 72 h left, ~12 % lost, under AUTO_MIN_LOST_PCT.
-        drive = self.idle_auto({"pool": 5, "improve": 1}, queued=False, used=52.1, before=51.1)
+        # behind); at 0.6 %/h for the 72 h left, ~5 % lost, under AUTO_MIN_LOST_PCT.
+        drive = self.idle_auto({"pool": 5, "improve": 1}, queued=False, used=52.1, before=50.9)
         self.assertIn("auto: non évalué : dépend de gh (lot de la semaine", drive)
         self.assertIn("déclenché par 5 points de retard sur la ligne droite", drive)
         self.assertNotIn("no auto", drive)
@@ -223,7 +223,17 @@ class TickDryRun(unittest.TestCase):
     def test_no_auto_when_the_week_is_ahead_of_the_line(self):
         # The week at 60 %, 2.9 points ahead of the line; ~4 % lost at 0.5 %/h.
         drive = self.idle_auto({"pool": 5, "improve": 1}, queued=False, used=60, before=59)
-        self.assertIn("no auto: ~4 % perdus, -2.9 points de retard (seuils 20 %, 3 points)", drive)
+        self.assertIn("no auto: ~4 % perdus, -2.9 points de retard (seuils 10 %, 3 points)", drive)
+
+    def test_auto_goes_on_the_projected_loss_late_in_a_week_ahead_of_the_line(self):
+        # Under « Tout consommer » (no weekly pace), the week at 84 %, 26.9 points ahead
+        # of the line: at 0.05 %/h for the 72 h left, ~12.4 % lost, over
+        # AUTO_MIN_LOST_PCT (10) though 20 % can no longer be.
+        until = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 86400))
+        (self.home / "operating/budget.json").write_text(json.dumps({"week": {"mode": "burn", "until": until}}))
+        drive = self.idle_auto({"pool": 5, "improve": 1}, queued=False, used=84, before=83.9)
+        self.assertIn("déclenché par ~12.4 % perdus au reset", drive)
+        self.assertNotIn("no auto", drive)
 
     def test_no_improve_skips_landing_queue_and_instance_prs(self):
         """operating/NO_IMPROVE (Director, 2026-10-08): no landing, no « relance » mail for a queued Go,
