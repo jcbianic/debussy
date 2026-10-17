@@ -4,13 +4,53 @@ refused (exit 2) and nothing is written, so no message is lost in an orphan
 mailbox. --thread still reaches a department through the inbox.
 gov-<id> (chantier 3 of AIR, Director 2026-10-08): the governor's permanent
 thread with a department, where only it writes, to that department, up to
-GOV_THREAD_MAX messages a Paris day."""
+GOV_THREAD_MAX messages a Paris day.
+The signature (improve-2026-10-17-g2): a send from inside a session, its
+GUILDERY_SESSION_ID only in an ancestor (omp's eval kernel) or its record
+missing, is never `from: director`; from outside any session it is. Every send
+runs as an orphan (outside_sessions), so the session running bin/test, if any,
+is never its ancestor."""
 import json
 import os
 import subprocess
+import sys
+import tempfile
+import time
 import unittest
+from pathlib import Path
 
 from tests.support import ROOT, tmp_home
+
+GUILDERY = str(ROOT / "bin/guildery")
+
+
+def outside_sessions(argv: list[str], env: dict) -> subprocess.CompletedProcess:
+    """argv run as an orphan, adopted by init (or the nearest subreaper) once its
+    first parent is gone, under an sh started with `env`: bin/guildery's walk up its
+    ancestors meets no process of the caller's tree, whatever session runs bin/test."""
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        r, w = os.pipe()
+        mid = os.fork()
+        if mid == 0:   # the first parent: forks the orphan and leaves at once
+            try:
+                me = os.getpid()
+                if os.fork() == 0:
+                    while os.getppid() == me:   # adopted: no ancestor of this tree left
+                        time.sleep(0.002)
+                    os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
+                    os.dup2(out.fileno(), 1)
+                    os.dup2(err.fileno(), 2)
+                    os.dup2(w, 3) if w != 3 else os.set_inheritable(3, True)
+                    os.execve("/bin/sh", ["sh", "-c", '"$@"; echo $? >&3', "sh", *argv], env)
+            finally:
+                os._exit(0)
+        os.waitpid(mid, 0)
+        os.close(w)
+        with os.fdopen(r) as f:
+            rc = f.read().strip()
+        out.seek(0)
+        err.seek(0)
+        return subprocess.CompletedProcess(argv, int(rc) if rc else -1, out.read().decode(), err.read().decode())
 
 
 class Send(unittest.TestCase):
@@ -22,7 +62,7 @@ class Send(unittest.TestCase):
             "SECRETS_FILE": str(self.home / "absent.env")}
 
     def send(self, *args):
-        return subprocess.run([str(ROOT / "bin/guildery"), "send", *args], env=self.env, capture_output=True, text=True)
+        return outside_sessions([GUILDERY, "send", *args], self.env)
 
     def test_other_agent_without_thread_refused(self):
         r = self.send("ops", "les idées A/B sont validées")
@@ -65,8 +105,7 @@ class GovThread(unittest.TestCase):
         self.inbox = self.home / "bridge/inbox"
 
     def send(self, sid, *args):
-        return subprocess.run([str(ROOT / "bin/guildery"), "send", *args], env=self.env | {"GUILDERY_SESSION_ID": sid},
-                              capture_output=True, text=True)
+        return outside_sessions([GUILDERY, "send", *args], self.env | {"GUILDERY_SESSION_ID": sid})
 
     def test_department_to_department_without_thread_refused(self):
         r = self.send("sec1", "tech", "ton avis sur #12 ?")
@@ -107,6 +146,48 @@ class GovThread(unittest.TestCase):
         self.assertEqual(r.returncode, 3, r.stderr)
         self.assertIn(f"refused: {cap} agent messages in gov-security today (Paris) since the Director's last one (GOV_THREAD_MAX)", r.stderr)
         self.assertEqual(len(list(self.inbox.glob("*.md"))), 1)
+
+
+class Signature(unittest.TestCase):
+    """Who a send says it is from, on both paths: the governor's mailbox and --thread."""
+    def setUp(self):
+        self.home = tmp_home(self)
+        (self.home / "departments/roster.json").write_text(json.dumps({"departments": [{"id": "ops"}, {"id": "security"}]}))
+        (self.home / "runtime/sessions/sec1.json").write_text(json.dumps({"id": "sec1", "role": "dept-security",
+                                                                          "scope": {"dept": "security"}}))
+        self.env = {k: v for k, v in os.environ.items() if k != "GUILDERY_SESSION_ID"} | {
+            "GUILDERY_HOME": str(self.home), "GUILDERY_CACHE": str(self.home / "absent/cache"),
+            "SECRETS_FILE": str(self.home / "absent.env")}
+
+    def froms(self, run) -> tuple[str, str]:
+        """`from:` of a send to the governor and of one to ops --thread, both made by run(argv)."""
+        got = []
+        for args in (["governor", "relu"], ["ops", "--thread", "proposal-x", "à relire"]):
+            r = run([GUILDERY, "send", *args])
+            self.assertEqual(r.returncode, 0, r.stderr)
+            [line] = [x for x in Path(r.stdout.strip()).read_text().splitlines() if x.startswith("from: ")]
+            got.append(line.removeprefix("from: "))
+        return tuple(got)
+
+    def from_eval_kernel(self, sid: str):
+        """A Python child without GUILDERY_SESSION_ID under a process carrying it: omp's eval
+        kernel under its omp (Release Manager 1b32c9e8, 17/10, three mails signed « director »)."""
+        child = ("import os, subprocess, sys; env = {k: v for k, v in os.environ.items() if k != 'GUILDERY_SESSION_ID'};"
+                 "sys.exit(subprocess.run(sys.argv[1:], env=env).returncode)")
+        return lambda argv: outside_sessions([sys.executable, "-c", child, *argv], self.env | {"GUILDERY_SESSION_ID": sid})
+
+    def test_the_eval_kernel_signs_as_its_session(self):
+        self.assertEqual(self.froms(self.from_eval_kernel("sec1")), ("sec1", "security"))
+
+    def test_a_session_without_its_record_signs_its_id(self):
+        bash_tool = lambda argv: outside_sessions(argv, self.env | {"GUILDERY_SESSION_ID": "ghost"})
+        self.assertEqual(self.froms(bash_tool), ("ghost", "ghost"))
+        self.assertEqual(self.froms(self.from_eval_kernel("ghost")), ("ghost", "ghost"))
+
+    def test_outside_any_session_the_director_signs(self):
+        self.assertEqual(self.froms(lambda argv: outside_sessions(argv, self.env)), ("director", "director"))
+        self.assertEqual(self.froms(lambda argv: outside_sessions(argv, self.env | {"GUILDERY_SESSION_ID": ""})),
+                         ("director", "director"))
 
 
 if __name__ == "__main__":

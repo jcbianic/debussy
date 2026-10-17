@@ -90,9 +90,16 @@ guildery logs <id>                     session log / result
 guildery send governor <message…>      drop a md message in the governor's mailbox
                                        (the only mailbox read; another agent
                                        without --thread is refused, exit 2)
+                                       Signed `from:` the sending session's id:
+                                       GUILDERY_SESSION_ID, else the nearest
+                                       ancestor process's (omp's eval kernel lacks
+                                       it); « director » only from outside any
+                                       session
 guildery send <agent> --thread ID <message…>
                                        ask <agent> in a Director conversation, as
-                                       your department: a turn of <agent> answers
+                                       your department (from inside a session
+                                       whose record is missing: its id; never
+                                       « director »): a turn of <agent> answers
                                        there (refused past THREAD_AGENT_MAX agent
                                        messages since the Director's last one); its
                                        answer to the governor reaches its mailbox.
@@ -710,6 +717,23 @@ cmd_logs() {
   return 0
 }
 
+# The session a send is made from: GUILDERY_SESSION_ID, else the nearest
+# ancestor process's, read in /proc/<pid>/environ as bin/lib/reap.py does (omp's
+# Python eval kernel doesn't carry it, its omp parent does: three agent mails
+# signed « director », improve-2026-10-17-g2); empty outside any session.
+caller_session() {
+  [ -z "${GUILDERY_SESSION_ID:-}" ] || { echo "$GUILDERY_SESSION_ID"; return; }
+  local pid=$PPID kv k v
+  while [[ $pid =~ ^[0-9]+$ ]] && [ "$pid" -gt 1 ] && [ -r "/proc/$pid/environ" ]; do
+    while IFS= read -r -d '' kv; do
+      [[ $kv == GUILDERY_SESSION_ID=?* ]] && { echo "${kv#*=}"; return 0; }
+    done 2>/dev/null < "/proc/$pid/environ" || true
+    k=$pid pid=""
+    while read -r kv v; do [ "$kv" != PPid: ] || pid=$v; done 2>/dev/null < "/proc/$k/status" || true
+  done
+  return 0
+}
+
 cmd_send() {
   local to=${1:?agent required}; shift
   if [ "${1:-}" = --thread ]; then shift; send_thread "$to" "${1:?thread id required}" "${@:2}"; return; fi
@@ -720,8 +744,8 @@ cmd_send() {
     return 2
   fi
   mkdir -p "$MAILBOXES/$to"
-  local f; f="$MAILBOXES/$to/$(date +%Y%m%dT%H%M%S)-$$.md"
-  printf -- '---\nfrom: %s\nat: %s\n---\n%s\n' "${GUILDERY_SESSION_ID:-director}" "$(now)" "$*" > "$f"
+  local f sid; f="$MAILBOXES/$to/$(date +%Y%m%dT%H%M%S)-$$.md"; sid=$(caller_session)
+  printf -- '---\nfrom: %s\nat: %s\n---\n%s\n' "${sid:-director}" "$(now)" "$*" > "$f"
   echo "$f"
 }
 
@@ -738,7 +762,8 @@ cmd_send() {
 # since his last message or the Paris day's start, up to GOV_THREAD_MAX.
 send_thread() {
   local to=$1 thread=$2; shift 2
-  local from=director rec="$SESSIONS/${GUILDERY_SESSION_ID:-none}.json"
+  local sid; sid=$(caller_session)
+  local from=${sid:-director} rec="$SESSIONS/${sid:-none}.json"
   [ -f "$rec" ] && from=$(jq -r 'if .role == "governor" then "governor" else (.scope.dept // "?") end' "$rec")
   jq -e --arg id "$to" 'any(.departments[]; .id == $id)' "$ROSTER" >/dev/null || { echo "unknown agent: $to" >&2; return 2; }
   [ "$to" != "$from" ] || { echo "refused: a message to yourself" >&2; return 2; }

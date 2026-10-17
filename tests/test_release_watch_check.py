@@ -196,6 +196,29 @@ class Collector(unittest.TestCase):
         (self.home / "runtime/spawn-queue/x-build-2309.json").unlink()
         self.assertEqual(sorted(self.found()), ["issue:2268", "pr:2373"])
 
+    def test_a_ci_fast_refused_by_the_disk_waits_on_the_director_while_it_is_short(self):
+        # 1.4.3 on 2026-10-17: reviews « needs fixes » on the ci-fast gate alone, every ci-fast
+        # refused by bin/verify's disk check; the PRs counted as « no session on it ».
+        self.pr(comments=[review(OLD, "needs fixes")])
+        res = self.home / "runtime/verify/results"
+        (res / "1-pr2373-bbbbbbbb.json").write_text(json.dumps(
+            {"id": "1-pr2373-bbbbbbbb", "mode": "fast", "status": "error", "pr": 2373,
+             "reason": "disque : / 5.8 Gio libres (< 8): run not started, a purge is the Director's call; "
+                       "request again once there is room"}))
+        free = {"gib": 5.8}
+        self.patch(RW.VQ, "root_free_gib", lambda: free["gib"])
+        self.assertEqual(self.found(), {})
+        free["gib"] = RW.VQ.MIN_FREE_GIB + 0.1
+        self.assertEqual(list(self.found()), ["pr:2373"])
+        free["gib"] = 5.8
+        (res / "2-pr2373-bbbbbbbb.json").write_text(json.dumps(
+            {"id": "2-pr2373-bbbbbbbb", "mode": "fast", "status": "error", "pr": 2373,
+             "reason": "cannot read the ledger"}))
+        self.assertEqual(list(self.found()), ["pr:2373"])
+        (res / "3-pr2373-bbbbbbbb.json").write_text(json.dumps({"id": "3-pr2373-bbbbbbbb", "mode": "fast",
+                                                                 "status": "red", "pr": 2373}))
+        self.assertEqual(list(self.found()), ["pr:2373"])
+
     # The pass
 
     def test_only_the_smallest_open_version_is_seen(self):
@@ -257,6 +280,29 @@ class Collector(unittest.TestCase):
         RW.check()
         self.assertEqual(len(self.spawns), 2)
         self.assertIn("`issue:2206` (new)", self.spawns[1][1])
+
+    def test_a_held_start_keeps_the_stamps_it_could_not_evaluate(self):
+        # 1.4.3 on 2026-10-17: review-2638 queued at 17:08 Paris, the pass found nothing and
+        # erased its stamps; the next pass with a slot woke on 8 « new » findings at 17:20.
+        self.issues = [{"number": 2205, "title": "t", "labels": []}]
+        self.pr()
+        RW.check()
+        self.assertEqual(len(self.spawns), 1)
+        held = self.home / "runtime/spawn-queue/x-review-2638.json"
+        held.parent.mkdir()
+        held.write_text(json.dumps({"role": "review-2638", "args": ["--item", "pr-2638"]}))
+        self.clock = NOW + 300
+        RW.check()
+        held.unlink()
+        for dt in (600, 1795):
+            self.clock = NOW + dt
+            RW.check()
+        self.assertEqual(len(self.spawns), 1)
+        self.clock = NOW + 1800 + 300
+        RW.check()
+        self.assertEqual(len(self.spawns), 2)
+        self.assertIn("still there 30 min later: issue:2205, pr:2373", self.spawns[1][1])
+        self.assertNotIn("(new)", self.spawns[1][1])
 
 
 if __name__ == "__main__":
