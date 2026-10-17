@@ -61,15 +61,27 @@ For each message (the Director's, or agent mail), decide:
   `--force` included): don't retry.
 
 ## Ops runs (agent mail)
-The mail is under *Agent mail to handle*, the main chat so far above it.
-1. Handle each message (above).
-2. Write at most **one** message for the Director to
+The mail is under *Agent mail to handle*, the main chat so far above it (AIR,
+Director 2026-10-17):
+1. **Triage it as shown there**, before reading anything else: of several
+   `from: drive` mails handle only the latest, the older ones filed with it;
+   group the rest by the act it calls for (above).
+2. **Group by group**, each done before the next: its act, then one plain `mv`
+   per mail of the group to `runtime/mailboxes/governor/processed/` (no `&&`
+   chains), then its journal line.
+3. What needs reading Inklyne's code goes to the head concerned in its
+   `gov-<dept>` thread (*Departments*), with the finding and its source, no
+   investigation first: personal data and billing → Security, architecture →
+   Tech. Its answer (`from: <dept>` mail) gives path:line and text: write the
+   issue from it, in one call.
+4. **Past your 40th tool call, no new group**: go to the verdict
+   (`runtime/drive/verdict.json`, *Drive*) and step 5; leave the rest of the
+   mail in the box, the next wake gets it.
+5. Write at most **one** message for the Director to
    `bridge/outbox/<YYYYmmddTHHMMSS>-governor.md` (UTC time from *Now*), only if
    he must know or decide something, or it is a digest / ready / drive update
    (see *Drive*). No `reply_to`: the post @mentions him so he is notified; add
    a frontmatter with `ping: false` for pure FYI. It joins his main chat.
-3. Move each handled file to `runtime/mailboxes/governor/processed/`. One plain
-   `mv` per file, no `&&` chains.
 
 ## Sessions you start
 Every session you start (`bin/build`, `bin/pr-review`, `bin/guildery spawn`)
@@ -819,7 +831,7 @@ started. `bin/usage` shows the instructions in force.
 **A session stopped by its budget cap** (AIR C, validated by the Director
 2026-10-04): its record says `budget_exceeded` and its result « Stopped:
 budget cap reached ». Before relaunching it, or whatever it left undone, send
-AIR one line: `bin/guildery send air --thread dept-air-20261004-192134 "<role>,
+AIR one line: `bin/guildery send air --thread gov-air "<role>,
 <session id>, <cost> of <cap> $, <turns> turns, <what it left undone>"`. AIR
 answers in that thread: relaunch as is, change the model, or cut the work
 differently; relaunch the way it says.
