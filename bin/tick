@@ -605,6 +605,40 @@ fi
 step "5 sweep: always"
 act "$here/sweep" 2>>"$tick_log" || log "sweep failed rc=$?"
 
+# 5 (disk). Early warning before the disk floor (improve-2026-10-18-p1-1):
+#    under DISK_WARN_GIB free GiB on / (the df of the auto check, 5c'), one
+#    `from: disk` mail to the governor per 24 h (runtime/disk.warned): the free
+#    GiB, the floor MIN_FREE_GIB and the du -sx of the usual fillers of / outside
+#    the system, so that its purge ask reaches the Director before bin/verify
+#    refuses. Nothing is purged here: the purge is the Director's call.
+free_gib() { df -B1 --output=avail / | awk 'NR==2 {print int($1 / 1073741824)}'; }   # whole GiB, rounded down
+# The fillers that sit on /, biggest first. ~/.cache spelled out: guildery.conf
+# points XDG_CACHE_HOME and the yarn/Playwright caches at GUILDERY_CACHE, while
+# the Director's own installs still fill ~/.cache (ask 60046c8ef5).
+disk_fillers() {
+  local d root; root=$(stat -c %d /)
+  for d in ~/.cache/yarn ~/.cache/ms-playwright /tmp ~/.local/share; do
+    { [ -d "$d" ] && [ "$(stat -c %d "$d")" = "$root" ] && du -sxh "$d" 2>/dev/null; } || true
+  done | sort -rh | sed 's/^/    /'
+}
+disk_free=$(free_gib) || disk_free=""
+disk_warned="$RUNTIME/disk.warned"
+if ! [[ $disk_free =~ ^[0-9]+$ ]]; then step "5 disk: free GiB on / unknown (df)"
+elif [ "$disk_free" -ge "$DISK_WARN_GIB" ]; then step "5 disk: $disk_free GiB free on /, warning under $DISK_WARN_GIB"
+elif [ -e "$disk_warned" ] && [ $(( tick_at - $(stat -c %Y "$disk_warned") )) -lt 86400 ]; then
+  step "5 disk: $disk_free GiB free on /, under $DISK_WARN_GIB, governor warned less than 24 h ago"
+else
+  step "5 disk: $disk_free GiB free on /, under $DISK_WARN_GIB: mail the governor"
+  { printf 'from: disk\n\n/ has %s GiB free, under DISK_WARN_GIB (%s). At MIN_FREE_GIB (%s) bin/verify starts no run (ci-fast, make ci) and the tick sends no auto mail (norms/L5-quality.md § « Norms from the 1.3.11 review », 2).\n\n' \
+      "$disk_free" "$DISK_WARN_GIB" "$MIN_FREE_GIB"
+    printf 'Put the purge to the Director as an ask now, before the floor stops the verifications (as ask 60046c8ef5 did on 2026-10-17, once it had). What to purge is his call: nothing is purged by the tick. Next mail in 24 h if / stays under %s GiB.\n\n' "$DISK_WARN_GIB"
+    printf 'The usual fillers of / outside the system (du -sx):\n'
+    fillers=""; [ -n "$dry" ] || fillers=$(disk_fillers)   # a dry run writes the mail to /dev/null: no du
+    printf '%s\n' "${fillers:-    (none of them on /)}"; } > "$(act -o "$MAILBOXES/governor/$(date -u +%Y%m%dT%H%M%S)-disk.md")"
+  act touch -d "@$tick_at" "$disk_warned"
+  log "disk: $disk_free GiB free on /, under $DISK_WARN_GIB: governor mailed"
+fi
+
 # 5a. Decision cards (bin/brief, Director 2026-10-01): a reader session reads
 #     each new open ask as the Director would and writes its card; the console
 #     shows the card, a card it can't make decidable goes back to the governor.
@@ -919,7 +953,7 @@ auto_wake() { # sets auto_note; 0 = mail sent
   if [ "$AUTO_MODE" = off ]; then auto_note="no auto: coupé (Réglages › Chantiers)"; return 1; fi
   pick=$(auto_pick) || { auto_note="no auto: operating/routines.json illisible"; return 1; }
   if [ -z "$pick" ]; then auto_note="no auto: aucune routine active"; return 1; fi
-  local free; free=$(df -B1 --output=avail / | awk 'NR==2 {print int($1 / 1073741824)}')   # whole GiB, rounded down
+  local free; free=$(free_gib)
   if [ "${free:-0}" -lt "$MIN_FREE_GIB" ]; then auto_note="no auto: ${free:-?} GiB free on /, under $MIN_FREE_GIB"; return 1; fi
   u=$(quota --json 2>/dev/null) || { auto_note="no auto: quota unknown"; return 1; }
   lost=$(jq -r '.lost_at_reset // empty' <<<"$u"); resets=$(jq -r '.resets_at // empty' <<<"$u")

@@ -66,11 +66,15 @@ class TickDryRun(unittest.TestCase):
         # quota is never fetched, nor a token read.
         (stubs / "security").write_text("#!/bin/sh\nexit 1\n")
         (stubs / "security").chmod(0o755)
+        # df of / answers TEST_DF_AVAIL_B bytes free (100 GiB by default: the host's disk never shows).
+        (stubs / "df").write_text('#!/bin/sh\nif [ "$*" = "-B1 --output=avail /" ]; then printf \'Avail\\n%s\\n\' "$TEST_DF_AVAIL_B"; exit 0; fi\n'
+                                  f'exec {shutil.which("df")} "$@"\n')
+        (stubs / "df").chmod(0o755)
         self.env = {k: v for k, v in os.environ.items() if k not in ("TICK_DRY_RUN", "MODULES_OFF")}
         self.env.update(GUILDERY_HOME=str(h), PATH=f"{stubs}:{os.environ['PATH']}",
                         GUILDERY_CACHE=str(h / "absent/cache"),   # parent missing: nothing created
                         SECRETS_FILE=str(h / "absent.env"), INKLYNE_DIR=str(h / "absent/inklyne"),
-                        CLAUDE_CREDENTIALS=str(h / "absent/credentials.json"))
+                        CLAUDE_CREDENTIALS=str(h / "absent/credentials.json"), TEST_DF_AVAIL_B=str(100 << 30))
 
     def dry(self, *args: str, **env: str) -> list[str]:
         before = files(self.home)
@@ -234,6 +238,25 @@ class TickDryRun(unittest.TestCase):
         drive = self.idle_auto({"pool": 5, "improve": 1}, queued=False, used=84, before=83.9)
         self.assertIn("déclenché par ~12.4 % perdus au reset", drive)
         self.assertNotIn("no auto", drive)
+
+    def disk_lines(self, gib: int) -> list[str]:
+        """Step 5's disk warning with `gib` GiB free on /: its step line and its acts."""
+        lines = self.dry("--dry-run", TEST_DF_AVAIL_B=str(gib << 30))
+        return [l for l in lines if l.startswith("5 disk") or l.startswith("    act: ") and "disk" in l]
+
+    def test_disk_under_the_warning_mails_the_governor_once_a_day(self):
+        """Under DISK_WARN_GIB (12) free GiB on /, one `from: disk` mail, then none for 24 h."""
+        self.assertEqual(self.disk_lines(10), ["5 disk: 10 GiB free on /, under 12: mail the governor",
+                                               "    act: write runtime/mailboxes/governor/<now>-disk.md",
+                                               "    act: touch -d @<tick> runtime/disk.warned"])
+        for gib in (12, 13):
+            self.assertEqual(self.disk_lines(gib), [f"5 disk: {gib} GiB free on /, warning under 12"])
+        warned = self.home / "runtime/disk.warned"
+        warned.touch()
+        os.utime(warned, (time.time() - 23 * 3600,) * 2)
+        self.assertEqual(self.disk_lines(10), ["5 disk: 10 GiB free on /, under 12, governor warned less than 24 h ago"])
+        os.utime(warned, (time.time() - 25 * 3600,) * 2)
+        self.assertIn("    act: write runtime/mailboxes/governor/<now>-disk.md", self.disk_lines(10))
 
     def test_no_improve_skips_landing_queue_and_instance_prs(self):
         """operating/NO_IMPROVE (Director, 2026-10-08): no landing, no « relance » mail for a queued Go,
