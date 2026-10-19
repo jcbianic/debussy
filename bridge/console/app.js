@@ -2861,7 +2861,7 @@ function demoFig(d) {
 }
 // A pair (proposal 2026-10-08-d25): Avant | Après in one figure, the expected change below; either half opens both side by side.
 function demoPair(a, b) {
-  const half = (d, label) => `<button class="dthumb" data-demo="${esc(d.path)}" onclick="openGallery(this)" title="Ouvrir avant/après côte à côte">${demoThumb(d)}<span class="dside">${label}</span></button>`;
+  const half = (d, label) => `<button class="dthumb" data-demo="${esc(d.path)}" onclick="openGallery(this)" title="Ouvrir avant/après côte à côte">${demoThumb(d)}<span class="dside ${d.side}">${label}</span></button>`;
   return `<figure class="panel dpair" data-key="demo-${esc(a.path)}"><div class="dpair-row">${half(a, "Avant")}${half(b, "Après")}</div>
     <figcaption class="small"><b>${esc(a.pair)}</b> <span class="muted">${dayhm(b.mtime)}</span>${demoExpect(a.expect || b.expect)}</figcaption></figure>`;
 }
@@ -2948,19 +2948,62 @@ function renderDemos(arg) {
 // ticket's in a card's drawer), in their order. ←/→ or the strip switch the
 // active pane; « Côte à côte » shows A beside B, « Superposer » wipes B over A
 // (two captures: before/after, light/dark). A pair's half opens side by side, A = avant, B = après.
+// Items holding pairs (proposal 2026-10-19-d3) go by pair: Sujet then Langue/Thème/Format chips, ←/→ and the
+// strip move both panes to the next pair, subject by subject; a file without its other half stays, alone.
 let gal = null, galSeen = "";   // gal: {paths, a, b, on: "a"|"b", mode: "one"|"two"|"wipe", full, x, all}
-function openGallery(el) {
-  const scope = el.closest(".detail, .demoview") || document;
-  const paths = [...new Set([...scope.querySelectorAll("[data-demo]")].map(e => e.dataset.demo))];
-  gal = {paths, a: el.dataset.demo, b: null, on: "a", mode: "one", full: false, x: 50};
+function galOpen(g) {   // on the file's pair when it has one: avant | après side by side, the file's pane active
+  gal = {b: null, on: "a", mode: "one", full: false, x: 50, ...g};
   const mate = galMate(gal.a);
-  if (mate) Object.assign(gal, mate.side === "avant" ? {a: mate.path, b: gal.a, on: "b"} : {b: mate.path}, {mode: "two"});
+  if (mate) Object.assign(gal, mate.side === "avant" ? {a: mate.path, b: gal.a, on: "b"} : {b: mate.path});
+  if (mate || galUnits(galItems())) gal.mode = "two";   // a file alone shows in one pane all the same, the pairs after it in two
   render();
 }
+function openGallery(el) {
+  const scope = el.closest(".detail, .demoview") || document;
+  galOpen({paths: [...new Set([...scope.querySelectorAll("[data-demo]")].map(e => e.dataset.demo))], a: el.dataset.demo});
+}
 // From a chip: tab, thread, hash and scroll stay; `all` (pr-N, release-X) is the Démos tab's address for the same set.
-function openDemos(paths, all) {
-  gal = {paths, a: paths[0], b: null, on: "a", mode: "one", full: false, x: 50, all};
+function openDemos(paths, all) { galOpen({paths, a: paths[0], all}); }
+// bin/console demos()'s variant axes, their values in order (a width after them, the narrowest first).
+const GAL_AXES = [["lang", "Langue", ["fr", "en"]], ["theme", "Thème", ["clair", "sombre"]], ["device", "Format", ["mobile", "desktop"]]];
+const galRank = (k, x) => { const o = GAL_AXES.find(a => a[0] === k)[2].indexOf(x); return x == null ? -1 : o >= 0 ? o : 10 + +x; };
+const galVal = (k, x) => k === "device" && /^\d+$/.test(x) ? x + " px" : x;
+function galUnits(items) {   // {units, groups, at: path -> unit}, or null when no pair (the gallery of files, as before)
+  const by = new Map(items.map(d => [d.path, d])), units = [], taken = new Set();
+  items.forEach(d => {
+    if (taken.has(d.path)) return;
+    const m = d.mate && by.get(d.mate), [av, ap] = !m ? [d, null] : d.side === "avant" ? [d, m] : [m, d];
+    if (m) taken.add(m.path);
+    units.push({av, ap, path: av.path, v: av.variant || {}, subj: `${av.ticket || ""}|${av.subject || av.name}`});
+  });
+  if (!units.some(u => u.ap)) return null;
+  const num = new Intl.Collator(undefined, {numeric: true});
+  units.sort((x, y) => num.compare(x.subj, y.subj)
+    || GAL_AXES.reduce((c, [k]) => c || galRank(k, x.v[k]) - galRank(k, y.v[k]), 0) || num.compare(x.path, y.path));
+  const many = new Set(units.map(u => u.av.ticket)).size > 1;   // a release's set: the subject says its ticket
+  const groups = groupBy(units, u => u.subj).map(([key, list]) => ({key, list, pairs: list.filter(u => u.ap).length,
+    label: (many && list[0].av.nums && list[0].av.nums.length ? `#${list[0].av.nums[0]} ` : "") + (list[0].av.subject || list[0].av.name)}));
+  const at = new Map();
+  units.forEach(u => { at.set(u.av.path, u); if (u.ap) at.set(u.ap.path, u); });
+  return {units: groups.flatMap(g => g.list), groups, at};
+}
+function galGo(u) {   // both panes on unit u: its avant left, its après right; a file alone in one pane
+  Object.assign(gal, {a: u.av.path, b: u.ap ? u.ap.path : null, on: "a"});
   render();
+}
+function galBest(list, want) {   // the unit of list nearest the variant `want` (most axes kept), a pair first
+  let best = null, score = -1;
+  list.forEach(u => { const s = GAL_AXES.reduce((n, [k]) => n + (u.v[k] === want[k]), 0) + (u.ap ? .5 : 0); if (s > score) [best, score] = [u, s]; });
+  return best;
+}
+function galSubject(i) {   // another subject, the current variant kept when it has it
+  const U = galUnits(galItems()), cur = U && U.at.get(gal.a), g = U && U.groups[i];
+  if (g && cur) galGo(galBest(g.list, cur.v));
+}
+function galAxis(k, x) {   // another value of one axis in the subject, the other axes kept when it can
+  const U = galUnits(galItems()), cur = U && U.at.get(gal.a), g = cur && U.groups.find(g => g.key === cur.subj);
+  const list = g ? g.list.filter(u => u.v[k] === x) : [];
+  if (list.length) galGo(galBest(list, cur.v));
 }
 function galItems() {   // gal.extra: items outside bridge/review/'s index (a department's deliverables)
   const by = new Map(demoIndex().map(d => [d.path, d]));
@@ -2975,10 +3018,14 @@ function galNext(from, dir, ok = () => true) {   // the next item after `from` t
   for (let s = 1; s < ds.length; s++) { const d = ds[(i + dir * s + ds.length * s) % ds.length]; if (ok(d)) return d.path; }
   return from;
 }
-function galStep(dir, pane = gal.on) {   // superposed, only captures can take a pane
+function galStep(dir, pane = gal.on) {   // superposed, only captures can take a pane; by pair, both panes move
+  const U = galUnits(galItems());
+  if (U) { const n = U.units.length, i = U.units.indexOf(U.at.get(gal.a)); galGo(U.units[(i + dir + n) % n]); return; }
   gal[pane] = galNext(gal[pane], dir, d => gal.mode !== "wipe" || d.kind === "image"); gal.on = pane; render();
 }
-function galPick(path, other) {   // the strip: the active pane, or the other one (Shift)
+function galPick(path, other) {   // the strip: the active pane, or the other one (Shift); by pair, the pair
+  const U = galUnits(galItems());
+  if (U) { galGo(U.at.get(path)); return; }
   const pane = gal.mode === "one" ? "a" : other ? (gal.on === "a" ? "b" : "a") : gal.on;
   gal[pane] = path; gal.on = pane; render();
 }
@@ -3028,43 +3075,61 @@ function renderGallery() {
   const A = get(gal.a), B = gal.mode !== "one" ? get(gal.b) : null;
   const mode = !B ? "one" : gal.mode === "wipe" && (A.kind !== "image" || B.kind !== "image") ? "two" : gal.mode;
   const two = mode !== "one", cur = gal[gal.on] || gal.a;
+  const U = galUnits(items), CU = U && U.at.get(gal.a), CG = CU && U.groups.find(g => g.key === CU.subj);
   const src = d => `/files/${esc(d.path)}`;
   const ref = d => d.nums.length ? `<span class="chip">#${d.nums[0]}</span>` : d.folder ? `<span class="chip">${esc(d.folder)}</span>` : "";
   const media = (d, k) => d.kind === "video"
     ? `<video data-key="gal-${k}-${esc(d.path)}" src="${src(d)}" controls playsinline preload="metadata"></video>`
     : `<img data-key="gal-${k}-${esc(d.path)}" src="${src(d)}" alt="${esc(d.name)}">`;
+  const half = d => (d.side === "avant" || d.side === "apres") && d.mate && get(d.mate) ? d.side : null;   // a pair's half here
+  const sideName = s => s === "avant" ? "Avant" : "Après";
+  const label = (d, k, cls = "") => half(d) ? `<span class="gal-side ${half(d)} ${cls}">${sideName(half(d))}</span>`
+    : `<span class="chip ${k === "a" ? "acc" : "vio"} ${cls}">${k.toUpperCase()}</span>`;
   const pane = (d, k) => `<section class="gal-pane ${two && gal.on === k ? "on" : ""}" data-key="gal-pane-${k}" onclick="galFocus('${k}')">
-      <div class="gal-ph">${two ? `<span class="chip ${k === "a" ? "acc" : "vio"}">${k.toUpperCase()}</span>` : ""}
+      ${half(d) ? `<div class="gal-band ${half(d)}">${sideName(half(d))}</div>` : ""}
+      <div class="gal-ph">${two && !half(d) ? label(d, k) : ""}
         <b title="${esc(d.path)}">${esc(d.name)}</b><span class="muted hide-m">${dayhm(d.mtime)}</span>${ref(d)}<span class="spacer"></span>
         <button class="small" onclick="galStep(-1,'${k}')" title="précédente (←)">‹</button><button class="small" onclick="galStep(1,'${k}')" title="suivante (→)">›</button>
         <a class="small" href="${src(d)}" target="_blank" title="ouvrir le fichier seul">↗</a></div>
       <div class="gal-media" onscroll="galSync(this)">${media(d, k)}</div></section>`;
   const wipe = () => `<section class="gal-pane" data-key="gal-pane-wipe">
-      <div class="gal-ph"><span class="chip acc">A</span><b title="${esc(A.path)}">${esc(A.name)}</b><span class="spacer"></span>
-        <span class="muted hide-m">glisse sur l'image</span><span class="spacer"></span><b title="${esc(B.path)}">${esc(B.name)}</b><span class="chip vio">B</span></div>
+      <div class="gal-ph">${label(A, "a")}<b title="${esc(A.path)}">${esc(A.name)}</b><span class="spacer"></span>
+        <span class="muted hide-m">glisse sur l'image</span><span class="spacer"></span><b title="${esc(B.path)}">${esc(B.name)}</b>${label(B, "b")}</div>
       <div class="gal-media"><div class="gal-wipe" style="--x:${gal.x}%" onpointerdown="galWipe(event,this,true)" onpointermove="galWipe(event,this)">
         <img data-key="gal-wa-${esc(A.path)}" src="${src(A)}" alt="A" draggable="false"><img data-key="gal-wb-${esc(B.path)}" src="${src(B)}" alt="B" draggable="false"><i></i>
-        <span class="chip acc">A</span><span class="chip vio">B</span></div></div></section>`;
+        ${label(A, "a", "l")}${label(B, "b", "r")}</div></div></section>`;
   const seg = (val, label, off, tip) => `<button class="small ${mode === val ? "sel" : ""}" ${off ? "disabled" : ""} title="${tip}" onclick="galMode('${val}')">${label}</button>`;
   const images = items.filter(d => d.kind === "image").length;
   const shown = two ? [A, B] : [A];
+  const offTwo = U ? !CU.ap : items.length < 2, offWipe = U ? !CU.ap || CU.av.kind !== "image" || CU.ap.kind !== "image" : A.kind !== "image" || images < 2;
   const top = `<div class="gal-top">
-      <span class="seg">${seg("one", "Une", false, "une démo à la fois")}${seg("two", "Côte à côte", items.length < 2, "A à gauche, B à droite")}${seg("wipe", "Superposer", A.kind !== "image" || images < 2, "B glissé sur A (deux captures)")}</span>
+      <span class="seg">${seg("one", "Une", false, "une démo à la fois")}${seg("two", "Côte à côte", offTwo, "A à gauche, B à droite")}${seg("wipe", "Superposer", offWipe, "B glissé sur A (deux captures)")}</span>
       ${shown.some(d => d.kind === "image") ? `<span class="seg"><button class="small ${gal.full ? "" : "sel"}" onclick="gal.full=false;render()" title="l'image entière à l'écran">Ajuster</button><button class="small ${gal.full ? "sel" : ""}" onclick="gal.full=true;render()" title="taille réelle, défilement synchronisé">100 %</button></span>` : ""}
       ${two ? `<button class="small" onclick="galSwap()" title="échanger A et B">⇄ A/B</button>` : ""}
       ${two && A.kind === "video" && B.kind === "video" ? `<button class="small" onclick="galPlayBoth()">▶ A et B depuis 0</button>` : ""}
       <span class="spacer"></span>${gal.all ? `<a class="small" href="#demos/${esc(gal.all)}">tout voir dans Démos →</a>` : ""}
-      <span class="small muted hide-m">${two ? "vignette : panneau actif · Maj+clic : l'autre · " : ""}← → · Échap</span>
-      <span class="small muted">${items.findIndex(d => d.path === cur) + 1} / ${items.length}</span>
-      <button class="small" onclick="galClose()" title="fermer (Échap)">✕</button></div>`
-    + [...new Set(shown.map(d => d.expect).filter(Boolean))].map(t => `<div class="gal-expect small"><b>À regarder</b> ${esc(t)}</div>`).join("");
-  const strip = items.map(d => {
-    const t = d.path === gal.a ? "a" : two && d.path === gal.b ? "b" : "";
-    return `<button class="${t} ${d.path === cur ? "cur" : ""}" data-key="gs-${esc(d.path)}" data-gal="${esc(d.path)}" title="${esc(d.name)}" onclick="galPick(this.dataset.gal, event.shiftKey)">${demoThumb(d)}${two && t ? `<span class="tag ${t}">${t.toUpperCase()}</span>` : ""}</button>`;
-  }).join("");
-  return `<div class="gal ${gal.full ? "full" : ""} ${mode === "one" && A.kind === "video" ? "vid" : ""}" role="dialog" aria-modal="true" aria-label="Galerie des démos" data-key="gal">${top}
+      <span class="small muted hide-m">${two && !U ? "vignette : panneau actif · Maj+clic : l'autre · " : ""}← → · Échap</span>
+      <span class="small muted">${U ? `${U.units.indexOf(CU) + 1} / ${U.units.length}` : `${items.findIndex(d => d.path === cur) + 1} / ${items.length}`}</span>
+      <button class="small" onclick="galClose()" title="fermer (Échap)">✕</button></div>`;
+  const row = (name, chips) => `<div class="gal-row"><span class="muted">${name}</span><span class="seg">${chips}</span></div>`;
+  const pick = !CG ? "" : `<div class="gal-pick small">${row("Sujet", U.groups.map((g, i) =>
+      `<button class="small ${g === CG ? "sel" : ""}" title="${g.pairs} paire${g.pairs > 1 ? "s" : ""}${g.list.length > g.pairs ? ` · ${g.list.length - g.pairs} sans paire` : ""}" onclick="galSubject(${i})">${esc(g.label)}${g.pairs ? ` <span class="muted">${g.pairs}</span>` : ""}</button>`).join(""))}
+    ${GAL_AXES.map(([k, name]) => {
+      const vals = [...new Set(CG.list.map(u => u.v[k]).filter(Boolean))].sort((x, y) => galRank(k, x) - galRank(k, y));
+      return vals.length ? row(name, vals.map(x => `<button class="small ${CU.v[k] === x ? "sel" : ""}" onclick="galAxis('${k}','${esc(x)}')">${esc(galVal(k, x))}</button>`).join("")) : "";
+    }).join("")}</div>`;
+  const expects = [...new Set(shown.map(d => d.expect).filter(Boolean))].map(t => `<div class="gal-expect small"><b>À regarder</b> ${esc(t)}</div>`).join("");
+  const strip = U ? U.groups.map(g => `<span class="gal-sg" title="${esc(g.label)}">${esc(g.label)}</span>` + g.list.map(u => {
+      const vs = GAL_AXES.map(([k]) => u.v[k] && galVal(k, u.v[k])).filter(Boolean).join(" · ");
+      return `<button class="${u === CU ? "a cur" : ""}" data-key="gs-${esc(u.path)}" data-gal="${esc(u.path)}" title="${esc(u.ap ? u.av.pair : u.av.name)}" onclick="galPick(this.dataset.gal)">${demoThumb(u.ap || u.av)}${vs ? `<span class="vtag">${esc(vs)}</span>` : ""}</button>`;
+    }).join("")).join("")
+    : items.map(d => {
+      const t = d.path === gal.a ? "a" : two && d.path === gal.b ? "b" : "";
+      return `<button class="${t} ${d.path === cur ? "cur" : ""}" data-key="gs-${esc(d.path)}" data-gal="${esc(d.path)}" title="${esc(d.name)}" onclick="galPick(this.dataset.gal, event.shiftKey)">${demoThumb(d)}${two && t ? `<span class="tag ${t}">${t.toUpperCase()}</span>` : ""}</button>`;
+    }).join("");
+  return `<div class="gal ${gal.full ? "full" : ""} ${mode === "one" && A.kind === "video" ? "vid" : ""}" role="dialog" aria-modal="true" aria-label="Galerie des démos" data-key="gal">${top}${pick}${expects}
     <div class="gal-stage ${mode === "two" ? "two" : ""}">${mode === "wipe" ? wipe() : pane(A, "a") + (two ? pane(B, "b") : "")}</div>
-    ${items.length > 1 ? `<div class="gal-strip">${strip}</div>` : ""}</div>`;
+    ${(U ? U.units.length : items.length) > 1 ? `<div class="gal-strip">${strip}</div>` : ""}</div>`;
 }
 // Before the page's own Escape (which closes a drawer the gallery may sit on).
 window.addEventListener("keydown", e => {

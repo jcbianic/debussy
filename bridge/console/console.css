@@ -480,8 +480,12 @@ article.md{padding:20px 28px;min-width:0}article.md>*{max-width:82ch}
 .demos .dpair{grid-column:span 2}.detail .demos .dpair{grid-column:1/-1}
 @media (max-width:640px){.demos .dpair{grid-column:1/-1}}
 .dpair-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.dside{position:absolute;left:4px;top:4px;padding:0 6px;border-radius:var(--pill);font-size:11px;font-weight:600;line-height:18px;
-  background:var(--media-veil);color:var(--media-ink);pointer-events:none}
+/* A pair's halves (proposal 2026-10-19-d3): a full-width band, AVANT on the warning tint, APRÈS on the success tint,
+   on these thumbnails and on the gallery's panes (.gal-band), « Superposer »'s left/right labels (.gal-side) */
+.dside{position:absolute;left:0;right:0;top:0;padding:0 8px;border-radius:var(--r1) var(--r1) 0 0;font-size:11px;font-weight:700;letter-spacing:.04em;
+  text-transform:uppercase;line-height:20px;background:var(--media-veil);color:var(--media-ink);pointer-events:none}
+.dside.avant,.gal-band.avant,.gal-side.avant{background:linear-gradient(var(--warn-soft),var(--warn-soft)) var(--panel);color:var(--warn)}   /* a soft tint may be translucent: over the panel, opaque on an image */
+.dside.apres,.gal-band.apres,.gal-side.apres{background:linear-gradient(var(--ok-soft),var(--ok-soft)) var(--panel);color:var(--ok)}
 .dexpect{margin-top:4px;color:var(--ink);white-space:pre-line}
 
 /* Demo gallery: one demo full screen, or A beside B, or B wiped over A */
@@ -501,7 +505,12 @@ html.galopen{overflow:hidden}
 .gal.full .gal-media>img,.gal.full .gal-wipe>img:first-child{max-width:none;max-height:none}
 .gal-wipe>img+img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:left top;clip-path:inset(0 0 0 var(--x))}
 .gal-wipe>i{position:absolute;top:0;bottom:0;left:var(--x);width:2px;margin-left:-1px;background:var(--media-ink);box-shadow:0 0 0 1px var(--media-edge);pointer-events:none}
-.gal-wipe>.chip{position:absolute;top:8px;pointer-events:none}.gal-wipe>.chip.acc{left:8px}.gal-wipe>.chip.vio{right:8px}
+.gal-wipe>.chip,.gal-wipe>.gal-side{position:absolute;top:8px;pointer-events:none}.gal-wipe>.l{left:8px}.gal-wipe>.r{right:8px}
+.gal-band{flex:none;padding:3px 10px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;line-height:18px;border-bottom:1px solid var(--line)}
+.gal-side{flex:none;padding:0 8px;border-radius:var(--pill);font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;line-height:20px;white-space:nowrap}
+/* By pair: Sujet, then Langue / Thème / Format, one row each (a long row scrolls) */
+.gal-pick{display:grid;gap:4px;padding:6px 12px;border-bottom:1px solid var(--line)}
+.gal-row{display:flex;gap:8px;align-items:center;min-width:0;overflow-x:auto}.gal-row>.muted{flex:0 0 4.5em}.gal-row .seg{flex:none}
 .gal-strip{display:flex;gap:6px;overflow-x:auto;padding:8px 12px 10px;border-top:1px solid var(--line)}
 .gal-strip button{position:relative;flex:0 0 auto;height:64px;padding:0;border:2px solid transparent;border-radius:var(--r1);background:var(--chip);min-height:0;overflow:hidden;opacity:.7}
 .gal-strip button:hover,.gal-strip button.a,.gal-strip button.b{opacity:1}
@@ -509,6 +518,9 @@ html.galopen{overflow:hidden}
 .gal-strip img,.gal-strip video{display:block;height:100%;width:auto;max-width:150px;object-fit:cover}
 .gal-strip .play{width:24px;height:24px;font-size:10px}
 .gal-strip .tag{position:absolute;left:3px;top:3px;padding:0 5px;border-radius:var(--pill);font-size:10px;font-weight:700;line-height:16px;background:var(--accent);color:var(--on-accent)}
+.gal-strip .gal-sg{flex:0 0 auto;align-self:center;max-width:110px;padding-left:4px;font-size:11px;font-weight:600;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gal-strip .gal-sg:not(:first-child){margin-left:8px;padding-left:10px;border-left:1px solid var(--line)}
+.gal-strip .vtag{position:absolute;left:0;right:0;bottom:0;padding:0 4px;font-size:10px;line-height:15px;background:var(--media-veil);color:var(--media-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gal-strip .tag.b{background:var(--violet);color:var(--bg)}
 @media (orientation:portrait){.gal-stage.two{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}}
 /* Phone in landscape on one video: the video alone, edge to edge (back to portrait brings ✕ and the strip back) */
@@ -516,7 +528,7 @@ html.galopen{overflow:hidden}
   /* the page behind overflowing (844 px: 972) widens a phone's layout viewport, and the fixed gallery with it: clipped */
   html.galopen body:has(.gal.vid){overflow:hidden}
   .gal.vid{background:#000;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-  .gal.vid .gal-top,.gal.vid .gal-expect,.gal.vid .gal-ph,.gal.vid .gal-strip{display:none}
+  .gal.vid .gal-top,.gal.vid .gal-pick,.gal.vid .gal-expect,.gal.vid .gal-ph,.gal.vid .gal-band,.gal.vid .gal-strip{display:none}
   .gal.vid .gal-stage{padding:0;gap:0}
   .gal.vid .gal-pane{border:0;border-radius:0;background:#000}
   .gal.vid .gal-media{overflow:hidden}

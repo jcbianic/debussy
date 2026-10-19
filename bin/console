@@ -2190,6 +2190,35 @@ def demo_sides(stem: str) -> list[tuple[str, str, bool]]:
             for j in range(len(segs) - 1, -1, -1) if segs[j].lower() in DEMO_SIDES]
 
 
+DEMO_AXES = {"fr": ("lang", "fr"), "en": ("lang", "en"), "clair": ("theme", "clair"), "light": ("theme", "clair"),
+             "sombre": ("theme", "sombre"), "dark": ("theme", "sombre"), "mobile": ("device", "mobile"),
+             "desktop": ("device", "desktop")}
+
+
+def demo_variant(key: str) -> tuple[str, dict]:
+    """A demo's subject and variant (proposal 2026-10-19-d3), read on its pair key
+    (else its stem), exact hyphen-separated segments only: lang fr|en, theme
+    clair|sombre (light, dark), device mobile|desktop|a 3-4 digit width (not the
+    `pr-<n>`/`issue-<n>` number, not the year of a YYYY-MM-DD run), the last one of
+    an axis. The subject is the key without `pr-<n>`/`issue-<n>` and those segments
+    (pr-2652-proprietaire-sombre-en-1440 -> proprietaire); no segment read, the key."""
+    segs = key.split("-")
+    ticket, year = set(), set()
+    for i in range(len(segs) - 1):
+        if segs[i].lower() in ("pr", "issue") and segs[i + 1].isdigit():
+            ticket |= {i, i + 1}
+        if re.fullmatch(r"\d{4}", segs[i]) and len(segs) > i + 2 and all(re.fullmatch(r"\d{2}", s) for s in segs[i + 1:i + 3]):
+            year.add(i)   # a date (improve-2026-10-19-d3): its year is no width
+    variant, at = {}, {}
+    for i, s in enumerate(segs):
+        hit = None if i in ticket or i in year else DEMO_AXES.get(s.lower()) or (("device", s) if re.fullmatch(r"\d{3,4}", s) else None)
+        if hit:
+            variant[hit[0]], at[hit[0]] = hit[1], i
+    if not variant:
+        return key, {}
+    return "-".join(s for i, s in enumerate(segs) if i not in ticket and i not in at.values()) or key, variant
+
+
 def demos() -> list[dict]:
     """Media and notes under bridge/review/, subfolders included (not their
     `src-*` build sources). The name says what a file shows: `pr-<n>-…` (a PR or
@@ -2207,7 +2236,8 @@ def demos() -> list[dict]:
     words (`<key>-avant-apres`, `before-after`, `-avant-apres-mobile`) are a
     composite, side `both`. A `<key>-avant` without its `-apres` pairs with the bare
     `<key>` of its kind, that exact name only. `expect` is `<key>.txt` (else
-    `<name>.txt`), at most 300 characters; the .txt files are not demos."""
+    `<name>.txt`), at most 300 characters; the .txt files are not demos. A media
+    has `subject` and `variant` (demo_variant() of its pair, else its name); a note None."""
     root = HOME / "bridge/review"
     files, txt = [], set()
     for p in root.rglob("*"):
@@ -2259,10 +2289,13 @@ def demos() -> list[dict]:
         ver = re.search(r"release-(\d+\.\d+(?:\.\d+)?)", p.stem, re.I)
         gq = re.search(r"(?:^|[-_])(\d+\.\d+\.\d+)-(q\d+)(?=\D|$)", p.stem, re.I)
         key, sd = side.get(rel, (None, None))
+        pair = key.rsplit("/", 1)[-1] if key else None
+        subject, variant = demo_variant(pair or p.stem) if kind != "md" else (None, None)
         out.append({"path": str(p.relative_to(HOME)), "name": p.name, "mtime": iso(mtime), "kind": kind,
                     "num": int(num.group(1)) if num else None, "release": ver.group(1) if ver else None,
                     "grill": gq.group(1) if gq else None, "q": gq.group(2).lower() if gq else None,
-                    "folder": "/".join(rel.parts[:-1]), "pair": key.rsplit("/", 1)[-1] if key else None, "side": sd,
+                    "folder": "/".join(rel.parts[:-1]), "pair": pair, "side": sd,
+                    "subject": subject, "variant": variant,
                     "expect": expect(*filter(None, (key, stem))) if kind != "md" else None})
     return out
 

@@ -3,7 +3,8 @@
 `<key>` only, its expected text is `<key>.txt` (else `<name>.txt`, 300 characters
 at most) and the .txt files are not demos. improve-2026-10-15-g2: the older
 spellings pair too (side word inside the name, numbered, before/after), a side
-word inside a name without its other half (a recette step) does not."""
+word inside a name without its other half (a recette step) does not.
+improve-2026-10-19-d3: each media's subject and variant, read on its pair key."""
 import unittest
 from unittest import mock
 
@@ -119,6 +120,29 @@ class DemoPairs(unittest.TestCase):
                          "promo/pr-8-before-scene.png": "", "pr-8-after-scene.png": ""})
         for n in ("pr-9-avant-1.png", "pr-9-apres-1.mp4", "promo/pr-8-before-scene.png", "pr-8-after-scene.png"):
             self.assertIsNone(ds[n]["side"], n)
+
+    def test_subject_and_variant_are_read_on_the_pair_key(self):
+        ds = self.demos({"pr-2652-proprietaire-sombre-en-1440-avant.png": "", "pr-2652-proprietaire-sombre-en-1440-apres.png": "",
+                         "pr-2621-pied-de-page-dark-fr-desktop-avant.png": "", "pr-2621-pied-de-page-dark-fr-desktop-apres.png": "",
+                         "pr-2618-worklist-light-fr-mobile-avant-apres.mp4": "", "pr-2215-notification-apres.png": "",
+                         "pr-2618-worklist.md": ""})
+        got = {n: (d["subject"], d["variant"]) for n, d in ds.items()}
+        self.assertEqual(got, {
+            "pr-2652-proprietaire-sombre-en-1440-avant.png": ("proprietaire", {"theme": "sombre", "lang": "en", "device": "1440"}),
+            "pr-2652-proprietaire-sombre-en-1440-apres.png": ("proprietaire", {"theme": "sombre", "lang": "en", "device": "1440"}),
+            "pr-2621-pied-de-page-dark-fr-desktop-avant.png": ("pied-de-page", {"theme": "sombre", "lang": "fr", "device": "desktop"}),
+            "pr-2621-pied-de-page-dark-fr-desktop-apres.png": ("pied-de-page", {"theme": "sombre", "lang": "fr", "device": "desktop"}),
+            "pr-2618-worklist-light-fr-mobile-avant-apres.mp4": ("worklist", {"theme": "clair", "lang": "fr", "device": "mobile"}),
+            "pr-2215-notification-apres.png": ("pr-2215-notification", {}),
+            "pr-2618-worklist.md": (None, None)})
+
+    def test_a_ticket_number_or_a_year_is_no_width(self):
+        ds = self.demos({"pr-1440-board-avant.png": "", "pr-1440-board-apres.png": "",
+                         "improve-2026-10-08-d2-release-ship-390.png": "", "issue-320-carte-en.png": ""})
+        got = {n: (d["subject"], d["variant"]) for n, d in ds.items()}
+        self.assertEqual(got, {"pr-1440-board-avant.png": ("pr-1440-board", {}), "pr-1440-board-apres.png": ("pr-1440-board", {}),
+                               "improve-2026-10-08-d2-release-ship-390.png": ("improve-2026-10-08-d2-release-ship", {"device": "390"}),
+                               "issue-320-carte-en.png": ("carte", {"lang": "en"})})
 
 
 if __name__ == "__main__":
