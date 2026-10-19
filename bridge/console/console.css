@@ -644,6 +644,12 @@ html.galopen{overflow:hidden}
   margin:0 0 8px;padding:6px 8px;background:var(--glass-top);border:1px solid var(--glass-line);border-radius:var(--r3);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
 .gq-todo>*{flex:none;white-space:nowrap}.gq-todo button.chip{cursor:pointer}
 .ask.gq.done{box-shadow:none;background:transparent}
+/* Where each question is (app.js grillStatusRow, proposal 2026-10-19-d9): the board's pills (.impcols) atop the grill's
+   tab, one per status with its count, wrapped rather than scrolled; not sticky (« À répondre » is, under it). A pick
+   scrolls to the questions, clear of the header and the releases' strip. */
+.impcols.gq-status{position:static;flex-wrap:wrap;margin-bottom:16px}
+.impcols.gq-status button[disabled]{opacity:.45}
+.grill-qs{scroll-margin-top:calc(var(--hdrh, 56px) + var(--railh, 0px) + 8px)}
 .grill-src{margin:4px 0 16px}.grill-src .links{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px}
 /* A grill's page (app.js grillWide, proposal 2026-10-19-d7): over 1000 px the questions take the main width, the
    conversation a 360 px column beside them, or folded (conv-off) into a rail that reopens it; under 1000 px one column

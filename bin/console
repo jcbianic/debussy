@@ -4000,6 +4000,23 @@ def grill_visuals(version: str) -> dict:
     return {k: e for k, e in v.items() if isinstance(e, dict)} if isinstance(v, dict) else {}
 
 
+# The department's reply to his last answer to each question (proposal 2026-10-19-d9): {question: {from, at, text}},
+# the last message of a department whose reply_to is the message_id of that answer (the one RS.answers keeps):
+# the owner explaining his « À creuser », Product applying an option. A reply without that reply_to (several
+# questions at once) is not found: the question stays « Chez <département> » on its card. text: its first 600 characters.
+def grill_follow(msgs: list[dict], step: str, version: str) -> dict:
+    last = {}
+    for m in msgs:
+        if m.get(step) == version and m.get("question") and m.get("answer"):
+            last[m["question"]] = m.get("message_id") or ""
+    of = {mid: q for q, mid in last.items() if mid}
+    out = {}
+    for m in msgs:
+        q = of.get(m.get("reply_to") or "")
+        if q and m.get("who") != "director":
+            out[q] = {"from": m.get("from") or "", "at": m.get("at") or "", "text": (m.get("body") or "")[:600]}
+    return out
+
 
 def grill_view(rel: dict, msgs: list[dict]) -> dict:
     v = rel["version"]
@@ -4009,7 +4026,7 @@ def grill_view(rel: dict, msgs: list[dict]) -> dict:
     covers = {int(x) for x in (g or {}).get("covers") or [] if str(x).isdigit()}
     pool = [{"number": int(k), "note": str(e.get("note") or ""), "at": e.get("at")}
             for k, e in sorted(grill_pool(v).items(), key=lambda x: int(x[0])) if int(k) in nums]
-    return {"doc": g, "answers": ans, "gate": RS.grill_gate(g, ans, RS.grill_waiver(v)),
+    return {"doc": g, "answers": ans, "follow": grill_follow(msgs, "grill", v), "gate": RS.grill_gate(g, ans, RS.grill_waiver(v)),
             "uncovered": sorted(nums - covers) if g else [], "pool": pool,
             "visuals": {q: {"by": str(e.get("by") or ""), "at": e.get("at")} for q, e in grill_visuals(v).items()}} \
         | step_files(RS.GRILLS, v)
@@ -4037,7 +4054,8 @@ def topic_grills_view(msgs: list[dict]) -> list[dict]:
         if about:
             out.append({"name": name, "subject": str(about.get("subject") or name), "owner": about["owner"],
                         "at": str(about.get("at") or ""), "doc": RS.read_doc(RS.GRILLS, name, "questions"),
-                        "answers": RS.answers(msgs, "topic", name, "question")} | step_files(RS.GRILLS, name))
+                        "answers": RS.answers(msgs, "topic", name, "question"),
+                        "follow": grill_follow(msgs, "topic", name)} | step_files(RS.GRILLS, name))
     return sorted(out, key=lambda t: t["at"], reverse=True)
 
 
