@@ -30,8 +30,17 @@ bin/release-watch and bin/publish (the metrics ledger, `ledger_facts`).
 
 The **Livraison** moves on by script (improve-2026-10-08-d18): `close_next`
 names the first of its conditions not held, and bin/release-watch makes the
-gesture it calls for (the notes asked of the governor, the final make ci
-queued), once per head of the branch.
+gesture it calls for (the number asked of the governor, the notes asked of
+him, the final make ci queued), once per head of the branch.
+
+A release is launched under a **provisional name** `<nature>-<word>`
+(PROVISIONAL, improve-2026-10-19-d10: `patch-banniere`, branch
+release/patch-banniere, milestone and threads of the same name): its nature
+is in the name, its number x.y.z is given at the Livraison, once no PR is
+open onto it (`close_next` → `number`, bin/release-rename --number:
+`next_number` of its nature at that instant). Every step reads it as a
+release (VERSION); the notes, the final make ci, the tag and the packages
+only ever see the number.
 
 A **topic grill** (bin/grill topic, Director 2026-10-03) shares bridge/grills/
 but is no release step: its name `topic-<slug>` (TOPIC) never matches
@@ -54,9 +63,16 @@ GRILLS = HOME / "bridge/grills"            # bin/grill
 REVIEWS = HOME / "bridge/release-reviews"  # bin/release-review
 STRAIGHTEN = HOME / "bridge/straighten"    # bin/straighten
 ARCHIVES = HOME / "bridge/archives"        # bin/postmortem: <x.y.z>.release.json parks a release
-# A release's name: a version x.y.z or an auto lot's key (AUTO_LOT's form).
-# Never a topic grill's `topic-…` (TOPIC) nor an option (`--help`).
-VERSION = re.compile(r"\d+\.\d+\.\d+|auto-\d{4}-\d{2}-\d{2}(?:-\d+)?")
+# A release's name: a version x.y.z, a provisional name (PROVISIONAL's form)
+# or an auto lot's key (AUTO_LOT's form). Never a topic grill's `topic-…`
+# (TOPIC) nor an option (`--help`).
+VERSION = re.compile(r"\d+\.\d+\.\d+|auto-\d{4}-\d{2}-\d{2}(?:-\d+)?"
+                     r"|(?:patch|mineure|majeure)-[a-z0-9][a-z0-9-]{0,22}[a-z0-9]")
+# A release not numbered yet: <nature>-<word>, the word 2 to 24 characters of
+# [a-z0-9-], neither starting nor ending with a dash.
+PROVISIONAL = re.compile(r"(patch|mineure|majeure)-([a-z0-9][a-z0-9-]{0,22}[a-z0-9])")
+NATURES = {"patch": "patch", "mineure": "minor", "majeure": "major"}   # a provisional prefix → its nature
+NUMBER = re.compile(r"v?(\d+)\.(\d+)\.(\d+)")
 TOPIC = re.compile(r"topic-[a-z0-9](?:[a-z0-9\-]{0,38}[a-z0-9])?")
 # An auto lot's key (bin/console's version auto-<date>[-<n>]): its branch is
 # auto/<date>[-<n>], it has no milestone (improve-2026-10-06-d32: bin/tick
@@ -437,6 +453,38 @@ def milestone(repo: str, version: str) -> str:
         return ""
 
 
+def number_of(name: str, exact: bool = True) -> tuple[int, int, int] | None:
+    """(x, y, z) of `x.y.z` (`v` allowed); not exact, a milestone title's head
+    (`0.14.1 - Bugfix`). None for anything else, a provisional name included."""
+    m = (NUMBER.fullmatch if exact else NUMBER.match)(str(name or "").strip())
+    return tuple(map(int, m.groups())) if m else None
+
+
+def nature_of(name: str) -> str:
+    """patch, minor or major: a provisional name's prefix, else what its
+    number says (x.y.0 a minor, x.0.0 a major); "" for anything else."""
+    if m := PROVISIONAL.fullmatch(str(name or "")):
+        return NATURES[m[1]]
+    t = number_of(name)
+    return "" if not t else "patch" if t[2] else "minor" if t[1] else "major"
+
+
+def next_number(nature: str, taken, tags) -> str:
+    """The number a release of `nature` (patch, minor, major) takes now. A
+    patch follows the line of the latest release shipped (ARCHIVES, the `tags`
+    v*), after every number of that line `taken` (GitHub's release branches and
+    milestone titles); a minor and a major follow the highest number known.
+    Provisional names count for nothing."""
+    shipped = {t for p in ARCHIVES.glob("*.release.json") if (t := number_of(p.name.removesuffix(".release.json")))}
+    shipped |= {t for x in tags if (t := number_of(x))}
+    known = shipped | {t for v in taken if (t := number_of(v, exact=False))}
+    top = max(known, default=(0, 0, 0))
+    line = max(shipped, default=top)[:2]
+    t = {"patch": (*line, 1 + max((k[2] for k in known if k[:2] == line), default=0)),
+         "minor": (top[0], top[1] + 1, 0), "major": (top[0] + 1, 0, 0)}[nature]
+    return ".".join(map(str, t))
+
+
 def spawn(d: Path, version: str, role: str, prompt: str, opts: list[str]) -> str:
     """One step session for a release: consumes its request; a refused spawn
     leaves <x.y.z>.failed with the error. --force: the Director asked for it."""
@@ -613,9 +661,12 @@ def close_next(v: str, f: dict) -> dict:
     """The Livraison's next step for a release (improve-2026-10-08-d18): the
     first of its conditions not held, from `f` (bin/release-watch close_facts):
     a) a PR open onto release/<v> → wait for it;
-    b) the notes absent or older than a non-docs change he didn't say they
-       cover, with no request of them on this head (<v>.notes.json) and no
-       issue of notes open on the milestone → action `notes`;
+    b) a provisional name (PROVISIONAL) → action `number`, once per release
+       (`number_request`, bin/release-watch's state): nothing else moves it
+       until the governor has numbered it (bin/release-rename --number);
+       then the notes absent or older than a non-docs change he didn't say
+       they cover, with no request of them on this head (<v>.notes.json) and
+       no issue of notes open on the milestone → action `notes`;
     c) no review written, or a blocker of it he hasn't accepted → wait;
     d) the branch behind origin/main, the PR to main missing, a draft or in
        conflict → wait for the sync, the mise au carré;
@@ -623,7 +674,7 @@ def close_next(v: str, f: dict) -> dict:
        `ci`; an `error` as the head's only answer → action `ci` again, key
        `ci-retry` (one relaunch, one).
     The mise au carré's labels and milestones hold nothing: they don't move
-    the head. Returns {step a-e or done, action notes|ci|None, key (the
+    the head. Returns {step a-e or done, action number|notes|ci|None, key (the
     gesture, once per head), why}; for `notes`, `what` too."""
     head = f["head"]
 
@@ -634,6 +685,10 @@ def close_next(v: str, f: dict) -> dict:
         return wait("a", f"PRs onto release/{v} unknown (gh failed)")
     if f["prs_onto"]:
         return wait("a", f"PR open onto release/{v}: " + ", ".join(f"#{n}" for n in f["prs_onto"]))
+    if PROVISIONAL.fullmatch(v):
+        if req := f.get("number_request"):
+            return wait("b", f"{v} not numbered yet: asked of the governor {req.get('at')}")
+        return {"step": "b", "action": "number", "key": "number", "why": f"{v} not numbered yet: numbered before its notes"}
     N = f["notes"]
     if N.get("error"):
         return wait("b", f"release notes unreadable at {head[:8]}: {N['error']}")

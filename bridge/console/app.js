@@ -1354,7 +1354,7 @@ function renderReleases(arg) {
       <div class="rel-head">
         <div class="rel-title">
           <h2><button onclick="toggleRel('${esc(rel.branch)}')" aria-expanded="${!shut}"><span class="caret">${ico("chev")}</span>${esc(relLabel(rel))}</button></h2>
-          <button type="button" class="copy hide-m" data-copy="${esc(rel.branch)}" title="copier le nom de la branche"><code>${esc(rel.branch)}</code></button>${current}${lotChips}
+          <button type="button" class="copy hide-m" data-copy="${esc(rel.branch)}" title="copier le nom de la branche"><code>${esc(rel.branch)}</code></button>${current}${lotChips}${provChip(rel)}
           <span class="rel-acts">${relDemos(rel)}${ship}${talk("release-" + rel.version, "governor", "Release " + rel.version)}</span>
         </div>
         <div class="rel-sub">
@@ -1508,33 +1508,51 @@ function relFactsPop(rel) {
   }
   return `<div class="relfacts-pop">${body}<div><button class="small" onclick="pickStep('${esc(v)}','ship')">Voir la Livraison</button></div></div>`;
 }
-// « Nouvelle release »: he picks the nature, the console proposes the next free
-// version of it (or a milestone already planned), suggests directions on demand
-// (/api/release/suggest, the default model) and, on « Lancer », cuts
-// release/<x.y.z> from main, opens its milestone, records the direction and
-// opens the cadrage with Product (/api/release/new).
+// « Nouvelle release » (improve-2026-10-19-d10): he picks the nature and a short name, proposed from the
+// direction and his to change; the console suggests directions on demand (/api/release/suggest, the default
+// model) and, on « Lancer », cuts release/<nature>-<nom> from main, opens its milestone of the same name, records
+// the direction and opens the cadrage with Product (/api/release/new). Its number x.y.z is given at the
+// Livraison (bin/release-rename --number); its card shows, meanwhile, the one it would take today.
 const NATURES = {patch: ["Patch", "des corrections et de petits changements, jamais une grosse fonctionnalité ni une migration lourde"],
   minor: ["Mineure", "de nouvelles fonctionnalités autour d'un thème"],
   major: ["Majeure", "une rupture : refonte, changements incompatibles, migration lourde"]};
-const natureOf = v => { const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(v || ""); return !m ? "" : +m[3] ? "patch" : +m[2] ? "minor" : "major"; };
+const NATURE_PREFIX = {patch: "patch", minor: "mineure", major: "majeure"};   // release_steps.PROVISIONAL's prefixes
+const PROVISIONAL = /^(patch|mineure|majeure)-([a-z0-9][a-z0-9-]{0,22}[a-z0-9])$/;
+const provisional = v => { const m = PROVISIONAL.exec(v || ""); return m && {nature: Object.keys(NATURE_PREFIX).find(k => NATURE_PREFIX[k] === m[1]), word: m[2]}; };
+// A release not numbered yet: « numéro au départ », the one its nature would take today beside it (bin/console new_release_proposals).
+function provChip(rel) {
+  const p = provisional(rel.version), n = p && ((S.new_release || {}).proposals || {})[p.nature];
+  return p ? `<span class="chip" title="son numéro x.y.z lui est donné au départ, à la Livraison${n ? ` ; aujourd'hui ce serait ${esc(n)}, à titre indicatif` : ""}">numéro au départ${n ? ` · ${esc(n)} aujourd'hui` : ""}</span>` : "";
+}
+// The short name proposed from the direction: its first significant word, without accents.
+const NR_SKIP = new Set(["ameliorer", "ajouter", "corriger", "rendre", "faire", "mettre", "fiabiliser", "simplifier", "renforcer", "permettre",
+  "offrir", "donner", "avec", "dans", "pour", "sans", "plus", "moins", "leur", "leurs", "entre", "vers", "chez", "sous", "toute", "toutes", "tous",
+  "cette", "nouvelle", "nouvelles", "nouveau", "nouveaux", "premier", "premiere", "meilleur", "meilleure"]);
+function nrWord(text) {
+  const words = (text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/);
+  return (words.find(w => w.length >= 4 && !NR_SKIP.has(w)) || "").slice(0, 24);
+}
 function toggleNewRelease() {
   if (choice.newrel) delete choice.newrel;
-  else { choice.newrel = {picks: []}; delete drafts["nr-version"]; }
+  else { choice.newrel = {picks: [], nature: "patch"}; delete drafts["nr-word"]; }
+  render();
+}
+function nrText(text) {   // the direction typed or taken: the short name follows it until he writes his own
+  drafts["nr-text"] = text;
+  if (!choice.newrel.wordSet) drafts["nr-word"] = nrWord(text);
   render();
 }
 function newRelease() {
   const N = S.new_release, c = choice.newrel;
   if (!N) return `<section class="panel newrel"><div class="small muted">Lecture de GitHub…</div></section>`;
-  if (drafts["nr-version"] == null) drafts["nr-version"] = N.proposals.patch;
-  const v = drafts["nr-version"].trim(), nat = natureOf(v), G = N.suggest || {}, mine = G.version === v;
-  const setV = x => `delete choice.newrel.lot;drafts['nr-version']='${esc(x)}';render()`;
-  const kinds = Object.entries(NATURES).map(([k, [label]]) => `<button class="${!c.lot && nat === k && v === N.proposals[k] ? "sel" : ""}" onclick="${setV(N.proposals[k])}">${label} <span class="num">${esc(N.proposals[k])}</span></button>`).join("")
+  const nat = c.nature || "patch", word = (drafts["nr-word"] || "").trim(), name = `${NATURE_PREFIX[nat]}-${word}`, ok = PROVISIONAL.test(name);
+  const G = N.suggest || {}, mine = G.nature === nat;
+  const kinds = Object.entries(NATURES).map(([k, [label]]) => `<button class="${!c.lot && nat === k ? "sel" : ""}" onclick="delete choice.newrel.lot;choice.newrel.nature='${k}';render()">${label}</button>`).join("")
     + `<button class="${c.lot ? "sel" : ""}" title="un lot auto/&lt;date&gt;-&lt;n&gt; avec ses objectifs à lui et sa direction, validé à part dans main" onclick="choice.newrel.lot=true;render()">Lot auto</button>`;
   if (c.lot) return newLot(kinds);
-  const planned = (N.planned || []).map(p => `<button class="small ${v === p.version ? "primary" : ""}" onclick="${setV(p.version)}" title="milestone ouvert sur GitHub, sans branche">${esc(p.version)} · ${p.issues} issue${p.issues > 1 ? "s" : ""}</button>`).join(" ");
   const open = (S.releases || []).filter(r => !isLot(r));   // an auto lot is no release of a version
-  const sugg = !G.version ? "" : `<div class="nr-sugg">
-      <div class="small muted">Suggestions pour ${esc(G.version)}${G.at ? ` · ${dayhm(G.at)}` : ""}${!mine && G.version ? " (une autre version que celle choisie)" : ""}</div>
+  const sugg = !G.nature ? "" : `<div class="nr-sugg">
+      <div class="small muted">Suggestions pour une ${esc((NATURES[G.nature] || [G.nature])[0].toLowerCase())}${G.at ? ` · ${dayhm(G.at)}` : ""}${!mine ? " (une autre nature que celle choisie)" : ""}</div>
       ${G.busy ? `<div class="small"><span class="dot live"></span> Réflexion à partir de L2, de la feuille de route de Product et des issues sans milestone…</div>` : ""}
       ${G.error ? `<div class="banner warn small">${esc(G.error)}</div>` : ""}
       ${(G.items || []).map((s, i) => `<div class="nr-card ${drafts["nr-text"] === s.text ? "on" : ""}">
@@ -1545,19 +1563,19 @@ function newRelease() {
     <h2 class="sec" style="font-size:18px">Nouvelle release</h2>
     <div class="form">
       <div><span class="seg" role="group" aria-label="Nature">${kinds}</span>
-        <label class="small muted" for="nr-version">Version</label>
-        <input id="nr-version" class="nr-version" type="text" maxlength="20" data-draft="nr-version" oninput="drafts['nr-version']=this.value;render()"></div>
-      ${planned ? `<div><span class="small muted">Milestones prévus sans branche :</span> ${planned}</div>` : ""}
-      <div class="small ${nat ? "muted" : ""}">${nat ? `Release ${esc(NATURES[nat][0].toLowerCase())} : ${esc(NATURES[nat][1])}.` : `<span class="chip warn">version x.y.z attendue</span>`}
-        ${open.length ? ` Déjà ${open.length} en cours : ${open.map(r => esc(r.version)).join(", ")}.` : ""}</div>
+        <label class="small muted" for="nr-word">Nom court</label>
+        <input id="nr-word" class="nr-version" style="width:13em" type="text" maxlength="24" data-draft="nr-word" placeholder="banniere" oninput="choice.newrel.wordSet=!!this.value;drafts['nr-word']=this.value;render()"></div>
+      <div class="small muted">Release ${esc(NATURES[nat][0].toLowerCase())} : ${esc(NATURES[nat][1])}.
+        ${open.length ? ` Déjà ${open.length} en cours : ${open.map(r => esc(relLabel(r))).join(", ")}.` : ""}</div>
+      <div class="small">${ok ? `<code>release/${esc(name)}</code> <span class="muted">· numéro au départ</span>` : `<span class="chip warn">nom court : 2 à 24 caractères a-z, 0-9 ou -, sans tiret au bord</span>`}</div>
       <div><label class="small muted" for="nr-text">Direction</label>
-        <input id="nr-text" class="nr-text" type="text" maxlength="200" data-draft="nr-text" placeholder="Direction générale : « Améliorer la densité des annotations »… (vide : Product t'aide à la définir)">
-        <button class="small" ${G.busy || busy["nr-suggest"] || !nat ? "disabled" : ""} onclick="send('nr-suggest','/api/release/suggest',{version:'${esc(v)}'})">${G.busy ? "Suggestions…" : mine && (G.items || []).length ? "D'autres suggestions" : "Suggérer des directions"}</button></div>
+        <input id="nr-text" class="nr-text" type="text" maxlength="200" data-draft="nr-text" oninput="nrText(this.value)" placeholder="Direction générale : « Améliorer la densité des annotations »… (vide : Product t'aide à la définir)">
+        <button class="small" ${G.busy || busy["nr-suggest"] ? "disabled" : ""} onclick="send('nr-suggest','/api/release/suggest',{nature:'${nat}'})">${G.busy ? "Suggestions…" : mine && (G.items || []).length ? "D'autres suggestions" : "Suggérer des directions"}</button></div>
       ${sugg}
       ${(c.picks || []).length ? `<div class="small">Pistes transmises à Product : ${c.picks.map(ghRef).join(" ")} <button class="small" onclick="choice.newrel.picks=[];render()">retirer</button></div>` : ""}
       <textarea data-draft="nr-note" placeholder="Pour Product (facultatif) : ce que tu veux y voir, ce qui doit attendre, une échéance…"></textarea>
-      <div><button class="primary small" ${busy["nr-launch"] || !nat ? "disabled" : ""} onclick="launchRelease()">${busy["nr-launch"] ? "Lancement…" : `Lancer la release ${esc(v)}`}</button>
-        <span class="small muted">Coupe <code>release/${esc(v)}</code> de main, ouvre son milestone et démarre le cadrage avec Product.</span></div>
+      <div><button class="primary small" ${busy["nr-launch"] || !ok ? "disabled" : ""} onclick="launchRelease()">${busy["nr-launch"] ? "Lancement…" : `Lancer la release ${esc(ok ? relLabel({version: name}) : NATURES[nat][0])}`}</button>
+        <span class="small muted">Coupe <code>release/${esc(ok ? name : NATURE_PREFIX[nat] + "-…")}</code> de main, ouvre son milestone et démarre le cadrage avec Product ; son numéro x.y.z lui est donné au départ.</span></div>
     </div></section>`;
 }
 // « Lot auto » (proposal 2026-10-08-d7): a directed lot, one or more active objectives of Réglages › Routines no
@@ -1605,15 +1623,16 @@ function openLot() {
 function takeSuggestion(i) {
   const s = ((S.new_release || {}).suggest || {}).items[i];
   if (!s) return;
-  drafts["nr-text"] = s.text; choice.newrel.picks = s.issues || []; render();
+  choice.newrel.picks = s.issues || [];
+  nrText(s.text);
 }
 function launchRelease() {
-  const v = (drafts["nr-version"] || "").trim();
-  if (!confirm(`Lancer la release ${v} ? La branche release/${v} est coupée de main et son milestone ouvert sur GitHub.`)) return;
-  send("nr-launch", "/api/release/new", {version: v, text: drafts["nr-text"] || "", note: drafts["nr-note"] || "", issues: choice.newrel.picks || []}, () => {
-    ["nr-version", "nr-text", "nr-note"].forEach(k => delete drafts[k]);
+  const c = choice.newrel, name = `${NATURE_PREFIX[c.nature || "patch"]}-${(drafts["nr-word"] || "").trim()}`;
+  if (!confirm(`Lancer la release ${name} ? La branche release/${name} est coupée de main et son milestone ouvert sur GitHub ; son numéro lui est donné au départ.`)) return;
+  send("nr-launch", "/api/release/new", {version: name, text: drafts["nr-text"] || "", note: drafts["nr-note"] || "", issues: c.picks || []}, () => {
+    ["nr-word", "nr-text", "nr-note"].forEach(k => delete drafts[k]);
     delete choice.newrel;
-    go(`releases/${v}/scope`);
+    go(`releases/${name}/scope`);
   });
 }
 // « ＋ Nouvelle issue » (proposal 2026-10-19-d6), in the Releases bar and the Cadrage's header: one form, a title,
@@ -1802,7 +1821,8 @@ const isAuto = rel => !!rel && rel.kind === "auto";
 const isDeps = rel => !!rel && rel.kind === "deps";
 const isLot = rel => isAuto(rel) || isDeps(rel);
 const stepsOf = rel => isDeps(rel) ? DEPS_STEPS : isAuto(rel) ? LOT_STEPS : REL_STEPS;
-const relLabel = rel => isAuto(rel) ? rel.version.replace(/^auto-/, "auto ") : isDeps(rel) ? rel.version.replace(/^deps-/, "deps ") : rel.version;
+const relLabel = rel => isAuto(rel) ? rel.version.replace(/^auto-/, "auto ") : isDeps(rel) ? rel.version.replace(/^deps-/, "deps ")
+  : provisional(rel.version) ? `${NATURES[provisional(rel.version).nature][0]} · ${provisional(rel.version).word}` : rel.version;
 const lotChip = rel => isDeps(rel) ? `<span class="chip vio">deps</span>` : `<span class="chip vio">auto</span>`;
 // The deps lot's PR waiting on his verdict (prStage ready, as a release's PR), none past his verdict.
 const depsReady = rel => rel.prs.filter(p => p.state === "OPEN" && prStage(p)[0] === "ready" && !liveVerdict(p));

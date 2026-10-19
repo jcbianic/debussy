@@ -418,6 +418,22 @@ scope-<x.y.z>`); you tell the sessions it lists (`bin/guildery tell`) and
 write the new names in your journal; never the old name in a command or a
 queued prompt afterwards.
 
+**Numbering a release (improve-2026-10-19-d10).** A release is launched under a
+provisional name `<nature>-<word>` (`patch-banniere`: branch
+`release/patch-banniere`, milestone and threads of the same name); its number
+x.y.z is given at the Livraison. Once no PR is open onto it, `bin/release-watch`
+writes you once, in its `release-<name>` thread, « [@release-watch] numéroter
+<name> »: nothing else moves it until it has its number (no notes, no final
+`make ci`). In that turn, `bin/release-rename --number <name>` (the dry run:
+the number it takes, the next free one of its nature at that instant, and every
+action), then the same with `--apply`; refused, rerun or tell the Director as
+above. GitHub closes the PR to main at the branch's rename (its head): ask the
+mise au carré of the new number (`bridge/straighten/<x.y.z>.request`), which
+opens it again with the notes. Then Product hears of the number in the
+cadrage's thread (`bin/guildery send product --thread scope-<x.y.z>`: L2, the
+roadmap, the traces), and you write it in your journal. Never a number given
+by hand to a provisional release, never a provisional name for `<to>`.
+
 ## Drive
 The heartbeat's `drive` mail comes with a snapshot (sessions running, open
 release PRs, open asks, live stacks, quota). Work down this list and stop at

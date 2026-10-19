@@ -25,7 +25,7 @@ channel plugin). State lives in
 | `bin/sweep` | bash-only, run every tick over open PRs on every `release/*` branch: refreshes each PR's size box when its head moves; flags stalls (review posted blockers / commits pushed, no follow-up session since), PRs newly ready for the Director, and the Director's own GitHub feedback on any open PR, as one `runtime/mailboxes/governor/` message each, dedup'd per trigger. A builder's end usually starts the review itself (`bin/pr-review` row), and that session in the worktree keeps the PR out of the "unreviewed commits" stalls, as does a `review-<pr>` or `build-<pr>` start waiting in `runtime/spawn-queue/` with `--cwd` on the PR's worktree. When the start didn't happen (failed build, PR stacked on another PR, cap full, machine saturée, gh error, spawn refused) or commits came after it, sweep starts the review itself (improve-2026-10-19-d2), once per trigger: `bin/pr-review <pr>`, its output in `runtime/logs/tick.log`; started or queued (`bin/guildery spawn` exit 3 « en attente »), no mail, one `sweep: PR <pr> unreviewed since …` line and a `review.sweep` event `{pr, session}` or `{pr, queued}`; refused, the "unreviewed commits" stalled mail, quoting the refusal's last line. "Needs fixes" stays a mail |
 | `bin/stack` | live stacks, one per open `release/*` branch: `ls`, `up`, `down`, `rm`, `refresh` (tick), `want` (redeploy at the next refresh), `url` (portal link). A deploy (`up`, `refresh`'s job) runs as a transient service `guildery-stack-*` with the Guildery's environment, never its starter's. See *Live stacks* |
 | `bin/publish` | publication of a release merged into `main` (improve-2026-10-08-d22): `scan` (tick), `<x.y.z>`, `--check <x.y.z>` (each rule's verdict, nothing published). Rules, every refusal listed: module `publish` on; the release archived with its `merged` gate, without `packages`, no tag nor GitHub release `v<x.y.z>` (draft included); `origin/main` at its merge commit; that commit's tree the release PR's head's, a ledger-only commit on a parent with a green full `make ci` on a clean tree (`release_steps.ledger_facts`); `PUBLISH_SECRETS` (default `~/.config/guildery/publish.secrets`, the Director's build `.secrets`, never read) present, 0600. Then, in its own clone `runtime/publish/inklyne` (`--reference INKLYNE_DIR`, on `main` at the merge commit, `uv sync` and `yarn install` for ship.sh's preflight, `.secrets` linked), `PUBLISH_CMD` (`infra/scripts/ship.sh v{v} --skip-vps --skip-notes`; `--skip-vps` added whatever it says, a command naming deploy, ssh or `.vps.env` refused) with `SKIP_CI_GATE=1` and one « y », niced, under `runtime/stacks/build.lock`. Log `runtime/logs/publish.log`, state `runtime/publish/<x.y.z>.json` (scan: once per merge commit), events `publish.ok`/`publish.refused`/`publish.failed`. Exit 0 published · 1 refused · 2 failed. Never a deploy: `make deploy-vps` stays the Director's |
-| `bin/release-rename` | `<from> <to>` or `--swap <a> <b>`, a dry run unless `--apply` (improve-2026-10-19-d4): renames a release wherever its name is kept, under `runtime/tick.lock` and `runtime/spawn-queue.lock`. Refused for a version not x.y.z, a missing source, a target that exists (milestone, branch, step files, conversations, message headers, queue, release keys, stack; a swap: its temporary `<a>-swap`), or a running session carrying either release (record, cwd, role, prompt; the caller excepted), each named. Then, each step checking the state first so a rerun resumes (exit 3 names the failed one): `runtime/rename-<from>-<to>[-swap]/backup.tgz`, `manifest.tsv`, `state.json`; the milestone's title; the branch by GitHub's rename API (open PRs follow), `git branch -m`, `fetch --prune`, upstream in `INKLYNE_DIR`; `mv` of `<v>.*` in `bridge/grills{,/judge}`, `bridge/release-reviews`, `bridge/straighten`, `runtime/sync` (+ `version`) and of the threads' conversation files; the header lines `grill:` `scope:` `review:` `release:` `thread:` of `bridge/` messages (mtimes kept); ended session records (release, scope, thread); queued starts (`--release`, `--item`, `release/<v>` in the prompt); the release keys of `operating/release-priorities.json`, `release-summaries.json`, `auto-mode.json`, `release-notes-ok.json`; `operating/release-moves.json` (merged PRs of the old branch); `bridge/review` media named by the version; `bin/stack rm`. A swap runs `a → a-swap`, `b → a`, `a-swap → b`. Last, the check (nothing left under the old name, each store and `bin/grill gate` as the source's were; else exit 4) and one `release.rename` event. It prints what it leaves and whose: L2, roadmap, issue and PR bodies (Product), sessions to tell (governor) |
+| `bin/release-rename` | `<from> <to>`, `--swap <a> <b>` or `--number <provisional>`, a dry run unless `--apply` (improve-2026-10-19-d4): renames a release wherever its name is kept, under `runtime/tick.lock` and `runtime/spawn-queue.lock`. `--number` (improve-2026-10-19-d10) gives a release launched under a provisional name `<nature>-<word>` its number, the next free one of its nature computed under the locks (`release_steps.next_number`; a rerun of an unfinished `--apply` keeps the number it took), then renames it. Refused for a `<to>` not x.y.z, a `<from>` neither x.y.z nor provisional (a swap: two x.y.z), a missing source, a target that exists (milestone, branch, step files, conversations, message headers, queue, release keys, stack; a swap: its temporary `<a>-swap`), or a running session carrying either release (record, cwd, role, prompt; the caller excepted), each named. Then, each step checking the state first so a rerun resumes (exit 3 names the failed one): `runtime/rename-<from>-<to>[-swap]/backup.tgz`, `manifest.tsv`, `state.json`; the milestone's title; the branch by GitHub's rename API (open PRs onto it follow; a PR from it, the PR to main, GitHub closes: printed, the mise au carré opens it again), `git branch -m`, `fetch --prune`, upstream in `INKLYNE_DIR`; `mv` of `<v>.*` in `bridge/grills{,/judge}`, `bridge/release-reviews`, `bridge/straighten`, `runtime/sync` (+ `version`) and of the threads' conversation files; the header lines `grill:` `scope:` `review:` `release:` `thread:` of `bridge/` messages (mtimes kept); ended session records (release, scope, thread); queued starts (`--release`, `--item`, `release/<v>` in the prompt); the release keys of `operating/release-priorities.json`, `release-summaries.json`, `auto-mode.json`, `release-notes-ok.json`; `operating/release-moves.json` (merged PRs of the old branch); `bridge/review` media named by the version; `bin/stack rm`. A swap runs `a → a-swap`, `b → a`, `a-swap → b`. Last, the check (nothing left under the old name, each store and `bin/grill gate` as the source's were; else exit 4) and one `release.rename` event (`mode` rename, swap or number). It prints what it leaves and whose: L2, roadmap, issue and PR bodies (Product), sessions to tell (governor) |
 | `bin/stack-portal` | the portal behind `bin/stack url`: logs the Director into a stack as a demo writer or a new one, which is how he switches release |
 | `bin/serve-demo` | serves `bridge/review/` files read-only on `0.0.0.0:8904` behind a stable secret token (`runtime/serve-demo.token`, 0600, made at first use), with no time limit, so a link once sent keeps working across restarts (Director 2026-10-07). Run by `guildery-serve-demo.service`; `bin/serve-demo links [prefix…]` prints one link per file. Director-authorised (2026-10-01) for sending demos (videos, screenshots) since Discord can't carry attachments |
 | `bin/responder` | always-on Claude Code session with the `discord` channel plugin (inbound) |
@@ -484,23 +484,32 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
   merged PR, and flags those the PR to `main` would not close. GitHub is read
   every 2 min (one GraphQL call for open PRs, one compare against `main` per
   release, one call for the issues its PRs cite outside its milestone).
-- **Nouvelle release** (button above the releases, `/api/release/new`): the
-  Director picks the nature (patch, mineure, majeure) and the console proposes
-  the next free version (`new_release_proposals`: a patch follows the line of
-  the latest release shipped, archives and `v*` tags, after every version of it
-  taken by a branch or a milestone; a minor or a major follows the highest
-  version known), or an open milestone planned without a branch; the version
-  stays editable. « Suggérer des directions » asks the default model
-  (`/api/release/suggest`, in a thread, nothing written) for 3–4 directions
-  from L2, Product's roadmap, the open and last shipped releases and the open
-  issues without a milestone, each with its why and candidate issues; « Prendre »
-  fills the direction and keeps the issues. « Lancer » refuses a version
-  archived, tagged, with a branch or a closed milestone, then opens the
-  milestone (or takes the planned one), cuts `release/<x.y.z>` from `main` on
-  GitHub, records the direction in `operating/release-priorities.json` and
-  opens the cadrage: a message to Product in `scope-<x.y.z>` (nature,
-  direction, kept issues, his note), then reads GitHub again and opens the
-  release's *Cadrage* tab.
+- **Nouvelle release** (button above the releases, `/api/release/new`,
+  improve-2026-10-19-d10): the Director picks the nature (patch, mineure,
+  majeure) and a short name (« Nom court », 2–24 characters `[a-z0-9-]`,
+  proposed from the direction's first significant word, his to change): the
+  release is launched under the provisional name `<nature>-<word>`
+  (`release_steps.PROVISIONAL`, `release/patch-banniere`), its number x.y.z
+  given at the Livraison (`bin/release-watch` → the governor →
+  `bin/release-rename --number`). Its card reads « Patch · banniere » and
+  « numéro au départ · 1.4.7 aujourd'hui », the number its nature would take
+  today (`new_release_proposals` → `release_steps.next_number`: a patch
+  follows the line of the latest release shipped, archives and `v*` tags,
+  after every number of it taken by a branch or a milestone; a minor or a
+  major follows the highest number known; provisional names count for
+  nothing), for information; the provisional releases sort after the numbered
+  ones, the oldest launched first. « Suggérer des directions » asks the
+  default model (`/api/release/suggest` with the nature, in a thread, nothing
+  written) for 3–4 directions from L2, Product's roadmap, the open and last
+  shipped releases and the open issues without a milestone, each with its why
+  and candidate issues; « Prendre » fills the direction (and the short name,
+  until he writes his own) and keeps the issues. « Lancer » refuses a name not
+  provisional, archived, with a branch or a closed milestone, then opens the
+  milestone (or takes the open one of that name), cuts `release/<name>` from
+  `main` on GitHub, records the direction in
+  `operating/release-priorities.json` and opens the cadrage: a message to
+  Product in `scope-<name>` (nature, direction, kept issues, his note), then
+  reads GitHub again and opens the release's *Cadrage* tab.
 - **Release steps** (Director 2026-10-02): six tabs under each release's
   header, each with its state, a pulsing dot while a session works on it,
   and the step's sessions shown first in the tab, thread open

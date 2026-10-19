@@ -9,8 +9,10 @@ his turn.
   bin/release-merge <pr> --check   decide only (nothing merged, nothing written)
 
 Rules, all checked (every refusal is listed):
-  base      release/<x.y.z>, nothing else (main is the Director's, auto/* is
-            bin/auto-merge's); the PR open, not a draft, not CONFLICTING
+  base      release/<x.y.z> or release/<nature>-<word> (a release not numbered
+            yet, release_steps.PROVISIONAL), nothing else (main is the
+            Director's, auto/* is bin/auto-merge's); the PR open, not a draft,
+            not CONFLICTING
   ci        a green `make ci-fast` on the PR's head commit in the verification
             queue's results (bin/verify request <pr>)
   approve   his latest approve of the PR (bridge/inbox, its boxes and
@@ -32,6 +34,7 @@ from zoneinfo import ZoneInfo
 HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
 from merge_rules import ci_green, conf as read_conf, gh, ts   # noqa: E402  (shared with bin/auto-merge)
+from release_steps import PROVISIONAL   # noqa: E402
 
 conf = read_conf(HOME, ["GUILDERY_HOME", "INKLYNE_REPO", "RUNTIME", "LOGS", "INBOX"])
 REPO = conf["INKLYNE_REPO"]
@@ -41,7 +44,7 @@ INBOX = Path(conf["INBOX"])
 EVENTS = Path(conf["GUILDERY_HOME"]) / "memory/log/events"
 PARIS = ZoneInfo("Europe/Paris")
 
-RELEASE_BASE = re.compile(r"release/\d+\.\d+\.\d+")
+RELEASE_BASE = re.compile(rf"release/(?:\d+\.\d+\.\d+|{PROVISIONAL.pattern})")
 STOPS = ("hold", "changes")   # a verdict of his that takes the approve back
 
 
@@ -90,7 +93,8 @@ def decide(pr: int, view: dict, said: list[dict], ci: bool) -> list[str]:
     base = view.get("baseRefName") or ""
     sha = view.get("headRefOid") or ""
     if not RELEASE_BASE.fullmatch(base):
-        why.append(f"base {base or '?'} is not release/<x.y.z> (main is the Director's, auto/* is bin/auto-merge's)")
+        why.append(f"base {base or '?'} is not release/<x.y.z> nor release/<nature>-<word> "
+                   "(main is the Director's, auto/* is bin/auto-merge's)")
     if view.get("state") != "OPEN":
         why.append(f"PR is {str(view.get('state')).lower()}")
     if view.get("isDraft"):

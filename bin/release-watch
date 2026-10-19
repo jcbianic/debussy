@@ -18,9 +18,13 @@ log}): `ci` (and `ci-retry`, once after an `error`, `refused`, `stale` or a gree
 release <v> --no-wait` and bridge/straighten/<v>.ci.json {at, head}, the
 marker « Demander le make ci final » greys on; `notes` → the governor, in the
 straighten-<v> thread, what « Régénérer les notes » sends (what they miss), and
-bridge/straighten/<v>.notes.json {at, last, head}. Not while operating/PAUSE
+bridge/straighten/<v>.notes.json {at, last, head}; `number` (a release still
+under its provisional name <nature>-<word>, improve-2026-10-19-d10) → the
+governor, once per release (state `number`: {at, head}), in the release-<v>
+thread, « [@release-watch] numéroter <v> »: his turn runs bin/release-rename
+--number, never this scan, which runs under the tick's lock. Not while operating/PAUSE
 is there; no `ci` while Répétitions are off (operating/NO_VERIFY), the gesture
-then waits. Each gesture is an event `release.close.<ci|notes>` and a line of
+then waits. Each gesture is an event `release.close.<ci|notes|number>` and a line of
 the Release Manager's next wake (« Gestes du tick »), which says it once in the
 release thread.
 
@@ -106,10 +110,10 @@ FAILED = ("error", "red", "stale", "refused")
 HOURLY_S = 3600
 SEEN_KEEP = 50
 RESULTS_SHOWN = 5
-PR_BRANCH = re.compile(r"release/(\d+\.\d+\.\d+)")
+PR_BRANCH = re.compile(rf"release/(\d+\.\d+\.\d+|{RS.PROVISIONAL.pattern})")
 CHECK_RECALL_S = 1800   # a finding already reported wakes it again only if still there this much later
 VERIFY_WAIT_S = 3600    # the release's make ci waiting this long without starting
-RELEASE_V = re.compile(r"\d+\.\d+\.\d+")
+RELEASE_V = re.compile(rf"\d+\.\d+\.\d+|{RS.PROVISIONAL.pattern}")
 REVIEW = re.compile(r"^\s*#*\s*Guildery review", re.I)   # bin/console guildery_review, bin/auto-merge
 PAUSE = HOME / "operating/PAUSE"          # no gesture at all (bin/tick stops before anyway)
 NO_VERIFY = HOME / "operating/NO_VERIFY"  # Répétitions à l'arrêt (bin/verify): no make ci asked
@@ -123,7 +127,7 @@ def role(v: str) -> str:
 
 
 def prs_to_main() -> dict | None:
-    """{x.y.z: its open PR release/<x.y.z> → main}; None when gh fails."""
+    """{x.y.z or provisional name: its open PR release/<v> → main}; None when gh fails."""
     p = subprocess.run(["gh", "-R", C["INKLYNE_REPO"], "pr", "list", "--base", "main", "--state", "open", "--limit", "100",
                         "--json", "number,url,headRefName,headRefOid,isDraft,mergeable,reviewDecision"],
                        capture_output=True, text=True, timeout=60)
@@ -349,6 +353,25 @@ def ask_notes(v: str, head: str, nxt: dict, last: str) -> dict:
     return {"ok": True, "id": mid, "what": f"notes asked of the governor in {thread}: {nxt['what']}"}
 
 
+def ask_number(v: str, head: str) -> dict:
+    """To the governor, in the release-<v> thread, « numéroter <v> »: his turn
+    runs bin/release-rename --number (governor.md § Renaming)."""
+    thread = run([str(HOME / "bin/conversation"), "--current", f"release-{v}"]) or f"release-{v}"
+    now = datetime.now(timezone.utc)
+    stamp, at = now.strftime("%Y%m%dT%H%M%S"), now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    mid = f"release-watch-{stamp}-{v}"
+    head_fm = {"from": "release-watch", "to": "governor", "thread": thread, "release": v, "channel": "console",
+               "message_id": mid, "at": at}
+    text = ("---\n" + "".join(f"{k}: {x}\n" for k, x in head_fm.items()) + "---\n"
+            + f"[@release-watch] numéroter {v} : plus aucune PR ouverte vers release/{v}, son numéro avant ses notes "
+            f"(bin/release-rename --number {v}, à blanc puis --apply)\n")
+    RS.INBOX.mkdir(parents=True, exist_ok=True)
+    tmp = RS.INBOX / f".{stamp}-release-watch-{v}.md.part"   # bin/tick reads *.md only
+    tmp.write_text(text)
+    os.replace(tmp, RS.INBOX / f"{stamp}-release-watch-{v}.md")
+    return {"ok": True, "id": mid, "what": f"number asked of the governor in {thread}", "at": at}
+
+
 def close(v: str, pr: dict, st: dict, msgs: list[dict]) -> None:
     """The Livraison's next gesture on the release, once per head of its branch (module docstring)."""
     head = pr.get("headRefOid") or ""
@@ -358,7 +381,7 @@ def close(v: str, pr: dict, st: dict, msgs: list[dict]) -> None:
     if cl.get("head") != head:
         cl = {"head": head, "done": [], "log": cl.get("log") or []}
     st["close"] = cl
-    f = close_facts(v, pr, head, msgs)
+    f = close_facts(v, pr, head, msgs) | {"number_request": st.get("number")}
     nxt = RS.close_next(v, f)
     print(f"release-watch close {v} {head[:8]}: {nxt['step']}: {nxt['why']}")
     key = nxt["key"]
@@ -367,7 +390,11 @@ def close(v: str, pr: dict, st: dict, msgs: list[dict]) -> None:
     if PAUSE.exists() or (nxt["action"] == "ci" and NO_VERIFY.exists()):
         print(f"release-watch close {v}: {nxt['action']} waits ({'operating/PAUSE' if PAUSE.exists() else 'Répétitions à l’arrêt, operating/NO_VERIFY'})")
         return
-    got = ask_ci(v, head) if nxt["action"] == "ci" else ask_notes(v, head, nxt, f["notes"]["last"])
+    if nxt["action"] == "number":
+        got = ask_number(v, head)
+        st["number"] = {"at": got["at"], "head": head}
+    else:
+        got = ask_ci(v, head) if nxt["action"] == "ci" else ask_notes(v, head, nxt, f["notes"]["last"])
     cl["done"].append(key)
     at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     cl["log"] = (cl["log"] + [{"at": at, "head": head, "key": key, "ok": got["ok"], "what": got["what"]}])[-CLOSE_LOG_KEEP:]
@@ -478,7 +505,7 @@ def epoch(iso) -> float | None:
 
 
 def release_refs() -> dict:
-    """{x.y.z: head sha} of the product's origin/release/* (bin/tick's release sync fetches them)."""
+    """{x.y.z or provisional name: head sha} of the product's origin/release/* (bin/tick's release sync fetches them)."""
     try:
         out = RS.git("for-each-ref", "--format=%(refname:strip=4) %(objectname)", "refs/remotes/origin/release/",
                      cwd=C["INKLYNE_DIR"])
@@ -490,17 +517,21 @@ def release_refs() -> dict:
 
 def head_release() -> tuple[str, str, str] | None:
     """The head of the queue: the smallest open version (origin/release/<v>, its
-    milestone open, not archived) as (version, milestone title, branch head);
-    None when there is none or gh fails."""
+    milestone open, not archived), the provisional names after the numbers, the
+    oldest launched first (their milestone's creation), as (version, milestone
+    title, branch head); None when there is none or gh fails."""
     ms = gh("api", f"repos/{C['INKLYNE_REPO']}/milestones?state=open&per_page=100")
     if not isinstance(ms, list):
         return None
-    titles = {str(m["title"]).lstrip("v"): m["title"] for m in ms if isinstance(m, dict) and m.get("title")}
+    ms = [m for m in ms if isinstance(m, dict) and m.get("title")]
+    titles = {str(m["title"]).lstrip("v"): m["title"] for m in ms}
+    created = {str(m["title"]).lstrip("v"): str(m.get("created_at") or "") for m in ms}
     refs = release_refs()
     vs = [v for v in refs if v in titles and not (RS.ARCHIVES / f"{v}.release.json").exists()]
     if not vs:
         return None
-    v = min(vs, key=lambda x: tuple(int(n) for n in x.split(".")))
+    v = min(vs, key=lambda x: (1, (), created[x], x) if RS.PROVISIONAL.fullmatch(x)
+            else (0, tuple(int(n) for n in x.split(".")), "", ""))
     return v, titles[v], refs[v]
 
 

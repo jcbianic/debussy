@@ -2970,10 +2970,10 @@ def fetch_releases(open_prs: list[dict]) -> tuple[list[dict], dict]:
     how far the branch stands from main, its PR to main, and the milestone of
     the issues its PRs work on outside its own milestone. A release merged into
     main comes back from its merged PR (GitHub deletes its branch at the merge)
-    until refresh_gh archives it. Also the versions already taken (a branch or
-    a milestone) and the open milestones planned without a branch, for the
-    « Nouvelle release » form. The auto/<date> lots follow the releases
-    (fetch_lots), never in the versions taken nor planned."""
+    until refresh_gh archives it. Also the names already taken (a branch or a
+    milestone), for the number each nature would take today
+    (new_release_proposals). The auto/<date> lots follow the releases
+    (fetch_lots), never in the names taken."""
     refs = gh("api", f"repos/{REPO}/git/matching-refs/heads/release/")
     heads = {r["ref"].removeprefix("refs/heads/"): (r.get("object") or {}).get("sha", "") for r in refs or []}
     done_prs = gh("pr", "list", "-R", REPO, "--state", "merged", "--limit", "120", "--json", DONE_FIELDS)
@@ -3023,13 +3023,11 @@ def fetch_releases(open_prs: list[dict]) -> tuple[list[dict], dict]:
     for r in releases:
         r["foreign"] = {str(n): foreign[n] for p in r["prs"] for n in p["issues"] if n in foreign}
 
-    releases.sort(key=lambda r: version_key(r["version"]))
+    # The provisional names after the numbers, the oldest launched first (their milestone's creation).
+    releases.sort(key=lambda r: version_key(r["version"], (r["milestone"] or {}).get("created") or ""))
     releases += fetch_lots(open_prs, shipped) + fetch_deps(open_prs, shipped)
     taken = {b.removeprefix("release/") for b in branches} | {m["title"].lstrip("v") for m in milestones or []}
-    planned = [{"version": v, "url": m["html_url"], "issues": m["open_issues"] + m["closed_issues"]}
-               for m in milestones or [] if m["state"] == "open" and semver(v := m["title"].lstrip("v"), exact=True)
-               and f"release/{v}" not in branches and not (RS.ARCHIVES / f"{v}.release.json").exists()]
-    return releases, {"taken": sorted(taken), "planned": sorted(planned, key=lambda p: version_key(p["version"]))}
+    return releases, {"taken": sorted(taken)}
 
 
 # The auto/<date> lots (norms/L5-quality.md § « Branches auto/<date> », proposal
@@ -3493,8 +3491,12 @@ def deps_new() -> dict:
     return {"ok": True, "month": month, "prs": [p["number"] for p in lot]}
 
 
-def version_key(v: str) -> list[int]:
-    return [int(x) if x.isdigit() else 0 for x in re.split(r"[.\-]", v)]
+def version_key(v: str, launched: str = "") -> tuple:
+    """The board's order: numbers (and lots' dates) by their numbers, then the
+    provisional names (RS.PROVISIONAL), by `launched` (ISO), then name."""
+    if RS.PROVISIONAL.fullmatch(v):
+        return (1, [], launched, v)
+    return (0, [int(x) if x.isdigit() else 0 for x in re.split(r"[.\-]", v)], "", "")
 
 
 PRIORITY = {"critical": 0, "high": 1, "medium": 2, "low": 3}
@@ -3772,55 +3774,42 @@ def relsum_auto():
 
 # ---------------------------------------------------------------- new release
 
-# « Nouvelle release » (Releases › En cours): the Director picks the nature
-# (semver), the console proposes the next free version of it and, on demand,
-# directions for it (the default model: L2, Product's roadmap, the open and
-# the last shipped releases, the open issues without a milestone). His launch
-# cuts release/<x.y.z> from main, opens its milestone (or takes the one
-# planned), records his direction (release-priorities.json) and opens the
-# cadrage with Product (scope-<x.y.z>), which proposes the scope from there.
-SEMVER = re.compile(r"v?(\d+)\.(\d+)\.(\d+)")
+# « Nouvelle release » (Releases › En cours, improve-2026-10-19-d10): the
+# Director picks the nature and a short word, and, on demand, directions for it
+# (the default model: L2, Product's roadmap, the open and the last shipped
+# releases, the open issues without a milestone). His launch cuts
+# release/<nature>-<word> from main, opens its milestone of the same name,
+# records his direction (release-priorities.json) and opens the cadrage with
+# Product (scope-<nature>-<word>), which proposes the scope from there. Its
+# number x.y.z is given at the Livraison (bin/release-rename --number); the
+# one it would take today is shown on its card.
 NATURE_FR = {"patch": "patch", "minor": "mineure", "major": "majeure"}
 NATURE_RULE = {"patch": "des corrections et de petits changements seulement, jamais une grosse fonctionnalité "
                         "ni une migration lourde (un patch = fiabilité, sans feature)",
                "minor": "de nouvelles fonctionnalités autour d'un thème (une mineure = un thème)",
                "major": "une rupture : refonte, changements incompatibles ou migration lourde"}
-SUGGEST = {"version": "", "busy": False, "items": [], "at": None, "error": ""}   # the last suggestions asked for
+SUGGEST = {"nature": "", "busy": False, "items": [], "at": None, "error": ""}   # the last suggestions asked for
 SUGGEST_LOCK = threading.Lock()
 
 
-def semver(s, exact: bool = False) -> tuple[int, int, int] | None:
-    """(x, y, z) of `x.y.z`; not exact, a milestone title's head (`0.14.1 - Bugfix`)."""
-    m = (SEMVER.fullmatch if exact else SEMVER.match)(str(s or "").strip())
-    return tuple(map(int, m.groups())) if m else None
-
-
 def nature(version: str) -> str:
-    t = semver(version, exact=True)
-    return "" if not t else "patch" if t[2] else "minor" if t[1] else "major"
+    """patch, minor or major: a provisional name's prefix, a number's form; "" otherwise."""
+    return RS.nature_of(version)
 
 
 def new_release_proposals(versions: dict) -> dict:
-    """The next free version of each nature. A patch follows the line of the
-    latest release shipped (archives, tags v*), after every version of that
-    line already taken; a minor and a major follow the highest version known."""
-    shipped = {t for p in RS.ARCHIVES.glob("*.release.json") if (t := semver(p.name.removesuffix(".release.json"), exact=True))}
+    """The number each nature would take today (RS.next_number), shown beside
+    a provisional release, for information: it is given at the Livraison."""
     try:
-        shipped |= {t for x in igit("tag", "-l", "v*").split() if (t := semver(x, exact=True))}
+        tags = igit("tag", "-l", "v*").split()
     except (RuntimeError, subprocess.TimeoutExpired):
-        pass
-    known = shipped | {t for v in versions["taken"] if (t := semver(v))}
-    top = max(known, default=(0, 0, 0))
-    line = max(shipped, default=top)[:2]
-    patch = 1 + max((t[2] for t in known if t[:2] == line), default=0)
-    fmt = lambda t: ".".join(map(str, t))   # noqa: E731
-    return {"proposals": {"patch": fmt((*line, patch)), "minor": fmt((top[0], top[1] + 1, 0)), "major": fmt((top[0] + 1, 0, 0))},
-            "planned": versions["planned"]}
+        tags = []
+    return {"proposals": {n: RS.next_number(n, versions["taken"], tags) for n in NATURE_FR}}
 
 
-def suggest_prompt(version: str) -> tuple[str, set[int]]:
-    """The prompt for directions of a new release, and the issue numbers it may cite."""
-    nat = nature(version)
+def suggest_prompt(nat: str) -> tuple[str, set[int]]:
+    """The prompt for directions of a new release of nature `nat` (patch,
+    minor, major), and the issue numbers it may cite."""
     issues = gh("issue", "list", "-R", REPO, "--state", "open", "--search", "no:milestone sort:updated-desc",
                 "--limit", "150", "--json", "number,title,labels")
     cands = {i["number"] for i in issues or []}
@@ -3838,7 +3827,7 @@ def suggest_prompt(version: str) -> tuple[str, set[int]]:
             continue
         past.append(f"- {a.get('version')} · direction : {a.get('priority') or '(aucune)'} · {one_line(a.get('summary'), 600)}")
     return (f"Tu aides le Director {OF_PRODUCT}{PRODUCT_PITCH} à choisir la direction "
-            f"de sa prochaine release, la {version}, une {NATURE_FR[nat]} : {NATURE_RULE[nat]}.\n"
+            f"de sa prochaine release, une {NATURE_FR[nat]} : {NATURE_RULE[nat]}.\n"
             "Propose 3 ou 4 directions nettement différentes, chacune ancrée dans les priorités L2, la feuille de route "
             "de Product et les issues ouvertes sans milestone ci-dessous. Aucune ne reprend ce que porte déjà une release "
             "ouverte. Chacune tient dans la nature de la release.\n"
@@ -3854,10 +3843,10 @@ def suggest_prompt(version: str) -> tuple[str, set[int]]:
             cands)
 
 
-def suggest_generate(version: str):
-    """Writes SUGGEST for one version now (blocking: run it in a thread)."""
+def suggest_generate(nat: str):
+    """Writes SUGGEST for one nature now (blocking: run it in a thread)."""
     try:
-        prompt, cands = suggest_prompt(version)
+        prompt, cands = suggest_prompt(nat)
         raw = model_text(prompt, MODELS["default"], timeout=300)
         m = re.search(r"\{.*\}", raw, re.S)
         items = []
@@ -3877,21 +3866,19 @@ def suggest_generate(version: str):
 
 
 def launch_release(version: str, text: str, note: str, picks: list[int]) -> None:
-    """Cuts release/<version> from main and opens its milestone on GitHub, then
-    records his direction and opens the cadrage with Product. ValueError when
-    the version is taken or GitHub refuses."""
+    """Cuts release/<version> (a provisional name <nature>-<word>) from main
+    and opens its milestone on GitHub, then records his direction and opens the
+    cadrage with Product. ValueError when the name is taken or GitHub refuses."""
     nat, br = nature(version), f"release/{version}"
     if (RS.ARCHIVES / f"{version}.release.json").exists():
         raise ValueError(f"{version} est déjà livrée (Archives)")
     try:
-        if igit("tag", "-l", f"v{version}").strip():
-            raise ValueError(f"le tag v{version} existe déjà")
         if any(r["ref"] == f"refs/heads/{br}" for r in gh("api", f"repos/{REPO}/git/matching-refs/heads/{br}") or []):
             raise ValueError(f"la branche {br} existe déjà")
         ms = next((m for m in gh("api", f"repos/{REPO}/milestones?state=all&per_page=100") or []
                    if m["title"].lstrip("v") == version), None)
         if ms and ms["state"] != "open":
-            raise ValueError(f"le milestone {ms['title']} est fermé : rouvre-le sur GitHub ou prends une autre version")
+            raise ValueError(f"le milestone {ms['title']} est fermé : rouvre-le sur GitHub ou prends un autre nom")
         planned = bool(ms)
         if not ms:
             gh("api", "-X", "POST", f"repos/{REPO}/milestones", "-f", f"title={version}")
@@ -3902,7 +3889,8 @@ def launch_release(version: str, text: str, note: str, picks: list[int]) -> None
     if text:
         relprio_save(version, text)
     body = [f"J'ouvre la release {version}, une {NATURE_FR[nat]} : branche `{br}` coupée de main ({sha[:8]}), "
-            f"milestone {version}{' (celui qui était prévu)' if planned else ''}.",
+            f"milestone {version}{' (celui qui était prévu)' if planned else ''}. Son numéro x.y.z lui est donné "
+            "au départ, à la Livraison.",
             f"Direction : {text}" if text else "Pas encore de direction : aide-moi à la définir.",
             *([f"Pistes que je retiens pour commencer : {', '.join(f'#{n}' for n in picks)}."] if picks else []),
             *([f"\n{note}"] if note else []),
@@ -6316,7 +6304,8 @@ def build_state() -> dict:
         "modules": read_modules(),   # the Director's modules: a card's scope « Module <label> »
         "dept_work": dept_work(msgs, index),   # Pupitres › Travaux
         "releases": [release_view(r, msgs, stks, {s["role"] for s in running}, sess) for r in CACHE["gh"] or []] if CACHE["gh"] is not None else None,
-        # The « Nouvelle release » form: proposed versions, planned milestones, the last suggestions.
+        # The « Nouvelle release » form and the cards of provisional releases: the number each nature
+        # would take today; the last suggestions.
         "new_release": CACHE["newrel"] and CACHE["newrel"] | {"suggest": dict(SUGGEST)},
         # « Lancer un lot de dépendances » (Releases › En cours, without a deps lot open): deps_view.
         "deps": deps_view(sess),
@@ -7144,14 +7133,14 @@ def act(path: str, d: dict) -> dict:
     if path == "/api/release/suggest":
         # Directions for a new release, by the default model (a thread; the
         # page shows them when SUGGEST changes). Nothing is written.
-        version = one_line(d.get("version"), 20)
-        if not nature(version):
-            raise ValueError("version invalide : x.y.z attendu")
+        nat = one_line(d.get("nature"), 20)
+        if nat not in NATURE_FR:
+            raise ValueError("nature invalide : patch, minor ou major attendu")
         with SUGGEST_LOCK:
             if SUGGEST["busy"]:
                 raise ValueError("des suggestions sont déjà en cours")
-            SUGGEST.update(version=version, busy=True, items=[], at=None, error="")
-        threading.Thread(target=suggest_generate, args=(version,), daemon=True).start()
+            SUGGEST.update(nature=nat, busy=True, items=[], at=None, error="")
+        threading.Thread(target=suggest_generate, args=(nat,), daemon=True).start()
         STATE.bump()
         return {"ok": True}
 
@@ -7159,9 +7148,10 @@ def act(path: str, d: dict) -> dict:
         # His launch of a new release: on GitHub its branch, cut from main, and
         # its milestone; here his direction and the cadrage's first message, to
         # Product. Then GitHub is read again, so the release is on the board.
-        version = one_line(d.get("version"), 20)
-        if not nature(version):
-            raise ValueError("version invalide : x.y.z attendu")
+        version = one_line(d.get("version"), 40)
+        if not RS.PROVISIONAL.fullmatch(version):
+            raise ValueError("nom invalide : <nature>-<mot> attendu (patch, mineure ou majeure, puis 2 à 24 "
+                             "caractères a-z, 0-9 ou -, sans tiret au bord)")
         text = one_line(d.get("text"), RELPRIO_MAX + 1)
         if len(text) > RELPRIO_MAX:
             raise ValueError(f"direction trop longue ({RELPRIO_MAX} caractères au plus)")

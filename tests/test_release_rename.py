@@ -1,7 +1,9 @@
 """bin/release-rename (improve-2026-10-19-d4): a swap moves every store of
 each release under the other's name, GitHub's included (a stub over a real
 origin repository); a dry run changes nothing; a running session on either
-release or an existing target refuses it; a failed step resumes on rerun."""
+release or an existing target refuses it; a failed step resumes on rerun.
+--number (improve-2026-10-19-d10) gives a provisional release the next free
+number of its nature at that instant."""
 import json
 import os
 import shutil
@@ -262,6 +264,59 @@ class ReleaseRename(unittest.TestCase):
         self.assertEqual(self.origin("release/1.4.6"), self.sha["release/1.4.5"])
         self.assertEqual(json.loads((self.home / "bridge/grills/1.4.6.json").read_text())["version"], "1.4.6")
         self.assertIn("check: nothing left under the old name", r.stdout)
+
+    def provisional(self, *names):
+        """Releases launched under a provisional name: a branch on origin, a milestone."""
+        seed, st = self.tmp / "seed", self.state()
+        for i, v in enumerate(names):
+            self.git("checkout", "-q", "-B", f"release/{v}", "main", cwd=seed)
+            self.git("commit", "-q", "--allow-empty", "-m", v, cwd=seed)
+            self.git("push", "-q", "origin", f"release/{v}", cwd=seed)
+            self.sha[f"release/{v}"] = self.git("rev-parse", "HEAD", cwd=seed)
+            st["milestones"].append({"number": 50 + i, "title": v, "open_issues": 3, "closed_issues": 0})
+        (self.tmp / "gh.json").write_text(json.dumps(st))
+
+    def test_number_gives_each_nature_the_next_free_number_at_that_instant(self):
+        self.put("bridge/archives/1.4.3.release.json", "{}\n")   # the line shipped last: 1.4
+        self.provisional("patch-banniere", "patch-volets", "mineure-export", "majeure-refonte")
+        st = self.state()   # 1.5.0 planned (release-moves.json files #1875 under it): the highest number known
+        st["milestones"].append({"number": 45, "title": "1.5.0", "open_issues": 0, "closed_issues": 2})
+        (self.tmp / "gh.json").write_text(json.dumps(st))
+        self.put("bridge/grills/patch-banniere.json", json.dumps({"version": "patch-banniere", "questions": []}) + "\n")
+        msg = self.put("bridge/inbox/processed/20261020T090000-director.md",
+                       "---\nfrom: director\nscope: patch-banniere\nthread: scope-patch-banniere\n---\nOK.\n", OLD)
+        before = self.snapshot()
+        r = self.rename("--number", "patch-banniere")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("number patch-banniere → 1.4.6 (the next free patch now), dry run", r.stdout)
+        self.assertEqual((self.snapshot(), self.gh_writes()), (before, []))
+        # 1.4.4 and 1.4.5 are taken on the 1.4 line, 1.5.0 above it; each number taken counts for the next one.
+        for v, want in (("patch-banniere", "1.4.6"), ("patch-volets", "1.4.7"),
+                        ("mineure-export", "1.6.0"), ("majeure-refonte", "2.0.0")):
+            r = self.rename("--number", v, "--apply")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("check: nothing left under the old name", r.stdout)
+            self.assertEqual(self.origin(f"release/{want}"), self.sha[f"release/{v}"])
+            self.assertEqual(self.origin(f"release/{v}"), "")
+        self.assertEqual({m["number"]: m["title"] for m in self.state()["milestones"] if m["number"] >= 50},
+                         {50: "1.4.6", 51: "1.4.7", 52: "1.6.0", 53: "2.0.0"})
+        self.assertEqual(json.loads((self.home / "bridge/grills/1.4.6.json").read_text())["version"], "1.4.6")
+        self.assertIn("scope: 1.4.6\nthread: scope-1.4.6\n", msg.read_text())
+        ev = [json.loads(l) for f in (self.home / "memory/log/events").glob("*.jsonl") for l in f.read_text().splitlines()]
+        self.assertEqual([(e["mode"], e["from"], e["to"], e["ok"]) for e in ev],
+                         [("number", "patch-banniere", "1.4.6", True), ("number", "patch-volets", "1.4.7", True),
+                          ("number", "mineure-export", "1.6.0", True), ("number", "majeure-refonte", "2.0.0", True)])
+
+    def test_a_provisional_target_or_a_number_to_number_is_refused(self):
+        self.provisional("patch-banniere")
+        for args, why in ((("1.4.4", "patch-banniere"), "<to> a version x.y.z"),
+                          (("--number", "1.4.4"), "--number takes a provisional name"),
+                          (("--swap", "patch-banniere", "1.4.4"), "two distinct versions x.y.z")):
+            with self.subTest(args=args):
+                r = self.rename(*args, "--apply")
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn(why, r.stderr)
+        self.assertEqual(self.gh_writes(), [])
 
 
 if __name__ == "__main__":

@@ -4,18 +4,28 @@
 
     release-rename <from> <to> [--apply]
     release-rename --swap <a> <b> [--apply]
+    release-rename --number <provisional> [--apply]
 
 A dry run by default: the guards, then every action, nothing changed. --apply
 runs them under the tick's lock and the start queue's (runtime/tick.lock,
 runtime/spawn-queue.lock): no tick step and no queued start runs meanwhile,
 so nothing leaves with the old name halfway.
 
-Guards: versions x.y.z; <from> exists (milestone or branch) and <to> nowhere
+--number (improve-2026-10-19-d10): a release launched under a provisional
+name <nature>-<word> (release_steps.PROVISIONAL) gets its number, the next
+free one of its nature at this instant, under the locks
+(release_steps.next_number: GitHub's release branches and milestones, the
+archives, the checkout's v* tags); an unfinished --apply of it resumes with
+the number it had taken. Then as a rename.
+
+Guards: <to> a version x.y.z, <from> one or a provisional name; --swap, two
+versions x.y.z. <from> exists (milestone or branch) and <to> nowhere
 (milestone, branch, step files, conversations, message headers, start queue,
 release keys, stack); --swap: both exist, the temporary name <a>-swap
 nowhere. Refused while a running session carries either release (its record's
 release, scope, thread, role or cwd, or its prompt), each named; the calling
-session excepted.
+session excepted. A PR whose head is the renamed branch (the PR to main) is
+closed by GitHub at the rename: printed, the mise au carré opens it again.
 
 The actions, in this order, each checking the state first (a rerun of
 --apply resumes where a failure stopped it): backup.tgz + manifest.tsv in
@@ -36,7 +46,8 @@ tick redeploys). --swap runs a → a-swap, b → a, a-swap → b in one executio
 
 Then the check: nothing left under the old name (a swap: the temporary one),
 each store of <to> as <from>'s was before (a swap: both ways), `bin/grill
-gate <to>` answering as `<from>` did; one release.rename event. Printed every
+gate <to>` answering as `<from>` did; one release.rename event (its mode:
+rename, swap or number). Printed every
 time: what it does not touch and whose it is.
 
 Exit: 0 done (a dry run: the guards pass); 1 refused, nothing changed;
@@ -61,6 +72,7 @@ from zoneinfo import ZoneInfo
 HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
 from merge_rules import conf as read_conf, gh   # noqa: E402
+import release_steps as RS   # noqa: E402
 
 C = read_conf(HOME, ["GUILDERY_HOME", "INKLYNE_DIR", "INKLYNE_REPO"])
 G = Path(C["GUILDERY_HOME"])
@@ -93,7 +105,10 @@ def thread_rx(v: str):
 
 
 def token_rx(v: str):
-    """The version as a word of prose (v1.4.5, release/1.4.5), not 1.4.50."""
+    """The version as a word of prose (v1.4.5, release/1.4.5), not 1.4.50; a
+    provisional name as a whole word (not patch-banniere-2)."""
+    if not X.fullmatch(v):
+        return re.compile(rf"(?<![\w-]){re.escape(v)}(?![\w-])")
     return re.compile(rf"(?<![\d.]){re.escape(v)}(?!\d|\.\d)")
 
 
@@ -319,8 +334,12 @@ def plan(old: str, new: str, hub: dict):
                                                             "-f", f"title={t}")))
     s["branch"] = ob in hub["branches"]
     s["open_prs"] = prs(ob, "open") if s["branch"] else []
+    s["head_prs"] = sorted(p["number"] for p in gh_json("pr", "list", "-R", REPO, "--head", ob, "--state", "open",
+                                                         "--json", "number", "--limit", "100") or []) if s["branch"] else []
     if s["branch"]:
-        acts.append(Act("github", f"branch {ob} → {nb}, rename API (open PRs follow: {nums(s['open_prs'])})",
+        acts.append(Act("github", f"branch {ob} → {nb}, rename API (open PRs follow: {nums(s['open_prs'])})"
+                        + (f"; GitHub closes the PRs from it, {nums(s['head_prs'])}: the mise au carré opens "
+                           f"the PR to main again from {nb}" if s["head_prs"] else ""),
                         lambda: rename_branch(ob, nb)))
     s["local"] = has_ref(f"refs/heads/{ob}")
     if (INKLYNE / ".git").exists() and (s["local"] or s["branch"]):
@@ -526,30 +545,44 @@ def untouched(versions: list[str]) -> None:
           "prototypes, bridge/review notes' text, runtime/mailboxes")
 
 
+def number_for(p: str) -> str:
+    """--number's target: the number an unfinished --apply of p took (a rerun
+    resumes it), else the next free one of p's nature now (RS.next_number)."""
+    for d in sorted((G / "runtime").glob(f"rename-{p}-*")):
+        st = load(d / "state.json")
+        if isinstance(st, dict) and st.get("mode") == "number" and (st.get("phases") or [[""]])[0][0] == p \
+                and st.get("done", 0) < len(st["phases"]):
+            return st["phases"][0][1]
+    hub = github()
+    taken = {b.removeprefix("release/") for b in hub["branches"]} \
+        | {str(m.get("title", "")).lstrip("v") for m in hub["milestones"]}
+    tags = git("tag", "-l", "v*").stdout.split() if (INKLYNE / ".git").exists() else []
+    return RS.next_number(RS.nature_of(p), taken, tags)
+
+
 def main(argv: list[str]) -> int:
     apply = "--apply" in argv
     args = [a for a in argv if a != "--apply"]
     if len(args) == 3 and args[0] == "--swap":
-        swap, (a, b) = True, args[1:]
+        mode, (a, b) = "swap", args[1:]
+    elif len(args) == 2 and args[0] == "--number":
+        mode, a, b = "number", args[1], ""
     elif len(args) == 2 and not args[0].startswith("-"):
-        swap, (a, b) = False, args
+        mode, (a, b) = "rename", args
     else:
         print(__doc__.split("\n\n")[1], file=sys.stderr)
         return 2
-    if not (X.fullmatch(a) and X.fullmatch(b)) or a == b:
+    swap = mode == "swap"
+    if mode == "number" and not RS.PROVISIONAL.fullmatch(a):
+        print(f"refused: --number takes a provisional name <nature>-<word> ({a})", file=sys.stderr)
+        return 1
+    if swap and (not (X.fullmatch(a) and X.fullmatch(b)) or a == b):
         print(f"refused: two distinct versions x.y.z ({a}, {b})", file=sys.stderr)
         return 1
-    t = f"{a}-swap"
-    phases = [(a, t), (b, a), (t, b)] if swap else [(a, b)]
-    pairs = [(a, b), (b, a)] if swap else [(a, b)]
-    run_dir = G / "runtime" / (f"rename-{a}-{b}" + ("-swap" if swap else ""))
-    state_p = run_dir / "state.json"
-    state = load(state_p)
-    resuming = isinstance(state, dict) and state.get("done", 0) < len(phases)
-    what = f"swap {a} ⇄ {b} (via {t})" if swap else f"rename {a} → {b}"
-    print(f"release-rename: {what}, " + ("--apply" if apply else "dry run, nothing changed (--apply runs it)")
-          + (f"; resuming the run stopped after pass {state['done']} of {len(phases)} ({rel(run_dir)})"
-             if resuming else ""))
+    if mode == "rename" and (not ((X.fullmatch(a) or RS.PROVISIONAL.fullmatch(a)) and X.fullmatch(b)) or a == b):
+        print(f"refused: <from> a version x.y.z or a provisional name <nature>-<word>, <to> a version x.y.z "
+              f"({a}, {b})", file=sys.stderr)
+        return 1
     held = []
     if apply:
         for name in ("tick.lock", "spawn-queue.lock"):
@@ -561,13 +594,28 @@ def main(argv: list[str]) -> int:
                 return 1
             held.append(f)
     try:
-        return run(a, b, t, swap, apply, phases, pairs, run_dir, state if resuming else None)
+        if mode == "number":   # under the locks: no other numbering meanwhile
+            b = number_for(a)
+        t = f"{a}-swap"
+        phases = [(a, t), (b, a), (t, b)] if swap else [(a, b)]
+        pairs = [(a, b), (b, a)] if swap else [(a, b)]
+        run_dir = G / "runtime" / (f"rename-{a}-{b}" + ("-swap" if swap else ""))
+        state = load(run_dir / "state.json")
+        resuming = isinstance(state, dict) and state.get("done", 0) < len(phases)
+        what = {"swap": f"swap {a} ⇄ {b} (via {t})", "rename": f"rename {a} → {b}",
+                "number": f"number {a} → {b} (the next free {RS.nature_of(a)} now)"}[mode]
+        print(f"release-rename: {what}, " + ("--apply" if apply else "dry run, nothing changed (--apply runs it)")
+              + (f"; resuming the run stopped after pass {state['done']} of {len(phases)} ({rel(run_dir)})"
+                 if resuming else ""))
+        return run(a, b, t, mode, apply, phases, pairs, run_dir, state if resuming else None)
     finally:
         for f in held:
             f.close()
 
 
-def run(a, b, t, swap, apply, phases, pairs, run_dir, state) -> int:
+def run(a, b, t, mode, apply, phases, pairs, run_dir, state) -> int:
+    swap = mode == "swap"
+    again = {"swap": f"--swap {a} {b}", "rename": f"{a} {b}", "number": f"--number {a}"}[mode]
     hub = github()
     plans = {old: plan(old, new, hub) for old, new in pairs}
     refusals = []
@@ -613,7 +661,7 @@ def run(a, b, t, swap, apply, phases, pairs, run_dir, state) -> int:
             for f in files:
                 tar.add(f, arcname=rel(f))
         (run_dir / "manifest.tsv").write_text("pass\taction\tdetail\n")
-        state = {"mode": "swap" if swap else "rename", "phases": phases, "done": 0,
+        state = {"mode": mode, "phases": phases, "done": 0,
                  "started_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                  "before": {old: plans[old][1] for old, _ in pairs}, "gates": gates}
         (run_dir / "state.json").write_text(json.dumps(state, ensure_ascii=False, indent=1) + "\n")
@@ -628,7 +676,7 @@ def run(a, b, t, swap, apply, phases, pairs, run_dir, state) -> int:
                     act.run()
                 except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as e:
                     print(f"step failed, pass {i + 1} ({old} → {new}), {act.kind} {act.text}: {e}\n"
-                          f"nothing after it ran; release-rename {'--swap ' if swap else ''}{a} {b} --apply resumes",
+                          f"nothing after it ran; release-rename {again} --apply resumes",
                           file=sys.stderr)
                     event("release.rename", mode=state["mode"], **{"from": a, "to": b}, ok=False,
                           failed=f"pass {i + 1} {act.kind}: {act.text}", error=str(e)[:300], actions=done)
@@ -646,7 +694,7 @@ def run(a, b, t, swap, apply, phases, pairs, run_dir, state) -> int:
     for old, new in pairs:
         after = json.loads(json.dumps(plan(new, "@", hub)[1]))
         for k, v in state["before"][old].items():
-            if k not in ("stack", "sessions") and after[k] != v:
+            if k not in ("stack", "sessions", "head_prs") and after[k] != v:
                 diffs.append(f"{new} {k}: {after[k]} (was {old}'s {v})")
         gates_after[new] = gate(new)
         if gates_after[new] != state["gates"][old]:
