@@ -3,7 +3,6 @@ Description=The Guildery — live stack %i (bin/stack)
 After=network-online.target
 
 [Service]
-Environment=PATH=%h/.nvm/versions/node/v24.12.0/bin:%h/.yarn/bin:%h/.local/bin:/usr/local/bin:/usr/bin:/bin
 ExecStart=/media/jcbianic/FastData/jcbianic/Projets/guildery/bin/stack run %i
 Restart=on-failure
 RestartSec=20

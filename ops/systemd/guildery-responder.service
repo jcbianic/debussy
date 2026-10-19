@@ -7,7 +7,6 @@ Description=The Guildery — Discord responder (always-on)
 # Channels need an interactive session: run it in a dedicated tmux server
 # (socket "guildery") so this unit owns it. Attach: tmux -L guildery attach -t responder
 Type=forking
-Environment=PATH=%h/.nvm/versions/node/v24.12.0/bin:%h/.local/bin:/usr/local/bin:/usr/bin:/bin
 ExecStart=/usr/bin/tmux -L guildery new-session -d -s responder -x 200 -y 50 /media/jcbianic/FastData/jcbianic/Projets/guildery/bin/responder
 ExecStop=/usr/bin/tmux -L guildery kill-session -t responder
 Restart=always

@@ -36,6 +36,7 @@ channel plugin). State lives in
 | `bin/compact` | `compact daily [day]` / `compact weekly [day]`: nightly review and weekly retrospective with improvement proposals |
 | `operating/prompts/governor.md` | governor instructions: triage, act on sweep mail, drive (keep work in flight, digests, ready notices) |
 | `operating/prompts/responder.md` | responder instructions (relay only) |
+| `ops/systemd/guildery-.service.d/environment.conf` | the environment of every `guildery-*` service, static, template instance or transient (prefix drop-in, symlinked into `~/.config/systemd/user/guildery-.service.d/`): `PATH` with the machine's Node 24 (Inklyne's `.nvmrc`) and `CI_CORES=1`. The one place the Guildery's Node is set (Director 2026-10-18, ask 4ff04b606e): no unit nor session sets its own. Changed: a transient unit takes it at once, a static one after `systemctl --user daemon-reload` and its restart |
 | `ops/systemd/guildery-tick.{service,timer}` | user timer `minutely` (`AccuracySec=5s`), symlinked into `~/.config/systemd/user/`: after a change to the timer, `systemctl --user daemon-reload` (`bin/land` doesn't reload systemd) |
 | `ops/systemd/guildery-responder.service` | runs `bin/responder` in tmux (socket `guildery`), `Restart=always` |
 | `ops/systemd/guildery-stack@.service` | one live stack (`bin/stack run <slug>`: backend + frontend), restarted by `bin/stack up` |

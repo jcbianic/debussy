@@ -3,8 +3,6 @@ Description=The Guildery — heartbeat tick
 
 [Service]
 Type=oneshot
-# claude lives under nvm; give the unit the same PATH as an interactive shell.
-Environment=PATH=%h/.nvm/versions/node/v24.12.0/bin:%h/.yarn/bin:%h/.local/bin:/usr/local/bin:/usr/bin:/bin
 # The tick spawns sessions (setsid) and exits. The default KillMode=control-group
 # would SIGTERM them as soon as this oneshot finishes; only reap the main process.
 KillMode=process

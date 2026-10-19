@@ -3,8 +3,6 @@ Description=The Guildery — Director console (releases, decisions, conversation
 After=network-online.target
 
 [Service]
-# gh, claude (nvm) and bin/usage need the interactive PATH.
-Environment=PATH=%h/.nvm/versions/node/v24.12.0/bin:%h/.local/bin:/usr/local/bin:/usr/bin:/bin
 ExecStart=/media/jcbianic/FastData/jcbianic/Projets/guildery/bin/console
 Restart=always
 RestartSec=10
