@@ -4075,10 +4075,15 @@ def review_view(rel: dict, msgs: list[dict]) -> dict:
         | step_files(RS.REVIEWS, v)
 
 
+# `sujet`: the release's subject Product files the issue under at the cadrage
+# (department.md *Cadrage* 3), its first sujet:* label ("" without one);
+# `sujets`: all of them, only when it has several.
 def issue_labels(i: dict) -> dict:
     names = [l["name"] for l in i.get("labels") or []]
     pick = lambda pre: [n[len(pre):] for n in names if n.startswith(pre)]   # noqa: E731
-    return {"priority": (pick("priority:") or [""])[0], "type": (pick("type:") or [""])[0], "depts": pick("dept:")}
+    sujets = pick("sujet:")
+    return {"priority": (pick("priority:") or [""])[0], "type": (pick("type:") or [""])[0], "depts": pick("dept:"),
+            "sujet": (sujets or [""])[0]} | ({"sujets": sujets} if len(sujets) > 1 else {})
 
 
 # An entry into the milestone after his validation follows a decision already

@@ -123,8 +123,15 @@ session of the thread, so it remembers what it said.
    one. **Put the issues in the milestone as you propose them**, so the tab
    *Cadrage* shows what he validates: `gh issue edit N -R jcbianic/inklyne
    --milestone <x.y.z>` (or `--remove-milestone`). Only this release's
-   milestone, only from this thread, only until he validates. `priority:*`
-   labels stay as they are: there is no ranking to keep.
+   milestone, only from this thread, only until he validates. **File each
+   issue you propose under a subject**: one `sujet:<short name>` label (≤ 50
+   characters in all, in French, the name as you say it to him, e.g.
+   `sujet:accélérer la landing`), created when missing (`gh label create
+   "sujet:<name>" -R jcbianic/inklyne`), one per issue (`gh issue edit N -R
+   jcbianic/inklyne --add-label "sujet:<name>"`); the only other label you
+   set, on this milestone's issues and from this thread. Your scope reply
+   presents the scope by subject, as the tab *Cadrage* groups it.
+   `priority:*` labels stay as they are: there is no ranking to keep.
    **Show him the screen when it helps** (Director, 2026-10-07): on his
    request in this conversation (« montre-moi »), or on your own with the
    grill's criteria (his choice depends on what the writer sees and words
@@ -171,6 +178,8 @@ session of the thread, so it remembers what it said.
      the milestone): put it to him in this thread first. The governor tells
      you of the entries he places himself (`governor.md` *Planning a
      release*) and asks you the same way for the others.
+
+   An entry, either way, gets its `sujet:*` label as in 3.
 
 **If you are a second voice**, answer the question asked from your slice, with
 sources (PR/issue numbers, measures), ≤ 1000 characters. Say what you would

@@ -2438,7 +2438,9 @@ function reviewConv(v) {
 // ------------------------------------------------------------- cadrage
 
 // The release's scope (department.md *Cadrage*): its milestone's issues by
-// priority with their department and PR, the release's nature, and his
+// priority with their department and PR, grouped by subject (their sujet:*
+// label, in the order of each one's first issue, « Sans sujet » last; a
+// milestone without any keeps one table), the release's nature, and his
 // validation (a `scope:` message, `covers:` the numbers he saw). Product leads
 // the cadrage's conversation (scope-<x.y.z>) and moves the issues; Tech, QA and
 // Marketing speak in it when Product or he asks them (SCOPE_VOICES).
@@ -2450,14 +2452,21 @@ function scopeBody(rel) {
   const replying = busy[kp] || busy["th-" + cid] || (ti && ti.running) || threadMsgs(cid).some(m => m.inbound && !m.handled);
   const nature = NATURES[P.nature] ? `${NATURES[P.nature][0].toLowerCase()} : ${NATURES[P.nature][1]}` : "";
   const dept = id => { const d = deptOf(id); return `<span class="chip">${d ? emblem(d.id) : ""}${esc(d ? d.name : id)}</span>`; };
-  const table = rows.length ? `<table class="list">${rows.map(i => `<tr>
+  const row = i => `<tr>
       <td style="white-space:nowrap">${ghRef(i.number)}</td>
-      <td class="small">${esc(i.title)}${i.state !== "OPEN" ? ` <span class="chip ok">fermée</span>` : ""} ${demoChip(i.number)}</td>
+      <td class="small">${esc(i.title)}${i.state !== "OPEN" ? ` <span class="chip ok">fermée</span>` : ""}${i.sujets ? ` <span class="chip warn" title="${esc(i.sujets.join(" · "))}">deux sujets</span>` : ""} ${demoChip(i.number)}</td>
       <td>${i.priority ? `<span class="chip ${PRIO_CLS[i.priority] || ""}">${esc(i.priority)}</span>` : `<span class="chip warn" title="pas de priority:*">sans priorité</span>`}</td>
       <td>${i.depts.length ? i.depts.map(dept).join(" ") : `<span class="chip warn">sans département</span>`}${i.depts.length > 1 ? ` <span class="chip bad">double</span>` : ""}</td>
       <td class="small muted">${esc(i.type || "")}</td>
-      <td>${i.pr === "merged" ? `<span class="chip ok">PR intégrée</span>` : i.pr === "open" ? `<span class="chip run">PR en cours</span>` : `<span class="chip">à construire</span>`}</td></tr>`).join("")}</table>`
-    : `<div class="empty">Le milestone ${esc(v)} n'a pas encore d'issue : propose-en dans la conversation, Product les y range.</div>`;
+      <td>${i.pr === "merged" ? `<span class="chip ok">PR intégrée</span>` : i.pr === "open" ? `<span class="chip run">PR en cours</span>` : `<span class="chip">à construire</span>`}</td></tr>`;
+  const groups = [];
+  rows.forEach(i => { let g = groups.find(x => x.name === i.sujet); if (!g) groups.push(g = {name: i.sujet, rows: []}); g.rows.push(i); });
+  groups.sort((x, y) => (x.name === "") - (y.name === ""));
+  const block = g => `<h3 class="gq-theme" style="flex-wrap:wrap;align-items:baseline">${esc(g.name || "Sans sujet")} <span class="chip">${g.rows.length} issue${g.rows.length > 1 ? "s" : ""}</span>
+      <span class="small muted">${g.rows.filter(i => i.state !== "OPEN").length} fermées · ${g.rows.filter(i => i.pr === "merged").length} PR intégrées</span></h3>
+    <table class="list">${g.rows.map(row).join("")}</table>`;
+  const table = !rows.length ? `<div class="empty">Le milestone ${esc(v)} n'a pas encore d'issue : propose-en dans la conversation, Product les y range.</div>`
+    : groups.some(g => g.name) ? groups.map(block).join("") : `<table class="list">${rows.map(row).join("")}</table>`;
   // What moved since his validation: + #N / − #N titled (always there), and on his click a summary by the
   // default model (/api/scope/summary), « périmé » once the moved numbers differ from the ones it covers.
   // Entries are shown for information; only `recheck` (an exit) asks him to validate again.
@@ -2491,7 +2500,7 @@ function agreeScope(v, summaryAt) {
   const k = "scope-note-" + v;
   send(k, "/api/scope/agree", {version: v, note: drafts[k] || "", thread: curConv("scope-" + v), summary_at: summaryAt || ""}, () => delete drafts[k]);
 }
-const SCOPE_PRESENT = "Présente-moi ce cadrage : ce que la release porte et pourquoi, ce que tu as écarté et pourquoi, l'ordre et ses raisons, les risques, ce qui reste à éclaircir, et pour chaque issue si elle a un shape GRID: PASS.";
+const SCOPE_PRESENT = "Présente-moi ce cadrage, par sujet : pour chacun, ce qu'il porte et pourquoi, ses issues et pour chacune si elle a un shape GRID: PASS ; puis ce que tu as écarté et pourquoi, l'ordre et ses raisons, les risques, ce qui reste à éclaircir.";
 // A fixed message to the cadrage's lead (Product), in its current conversation, sent as sendConv does.
 function presentScope(v) {
   const subj = "scope-" + v, id = curConv(subj);
