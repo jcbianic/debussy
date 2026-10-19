@@ -1308,9 +1308,10 @@ function renderReleases(arg) {
   const tools = `<div class="reltools"><span class="small muted">GitHub lu ${dayhm(S.gh_at)}</span>
       ${S.releases.length ? `<button class="small" onclick="toggleAllRel(${!allShut})">${allShut ? "Tout déplier" : "Tout replier"}</button>` : ""}
       <button class="small" ${busy.refresh ? "disabled" : ""} onclick="send('refresh','/api/refresh',{})">${ico("refresh")} ${busy.refresh ? "Lecture…" : "Rafraîchir"}</button>
-      <button class="small ${choice.newrel ? "" : "primary"}" aria-expanded="${!!choice.newrel}" onclick="toggleNewRelease()">${choice.newrel ? "Fermer" : "＋ Nouvelle release"}</button></div>`;
+      <button class="small ${choice.newrel ? "" : "primary"}" aria-expanded="${!!choice.newrel}" onclick="toggleNewRelease()">${choice.newrel ? "Fermer" : "＋ Nouvelle release"}</button>
+      ${newIssueBtn("")}</div>`;
   const notes = (S.gh_error ? `<div class="banner warn">GitHub ne répond pas (${esc(S.gh_error)}). Données du ${dayhm(S.gh_at)}.</div>` : "")
-    + (choice.newrel ? newRelease() : "");
+    + (choice.newrel ? newRelease() : "") + (choice.newissue && choice.newissue.at === "" ? newIssue("") : "");
   if (!S.releases.length) return subNav("releases") + depsLaunch() + prodBlock() + tools + notes + `<div class="panel" style="padding:1rem" class="empty">Aucune branche release ouverte.</div>`;
   const rail = [];
   const list = S.releases.map(rel => {
@@ -1613,6 +1614,41 @@ function launchRelease() {
     ["nr-version", "nr-text", "nr-note"].forEach(k => delete drafts[k]);
     delete choice.newrel;
     go(`releases/${v}/scope`);
+  });
+}
+// « ＋ Nouvelle issue » (proposal 2026-10-19-d6), in the Releases bar and the Cadrage's header: one form, a title,
+// a description, a type (label type:<type>) and a release (its milestone, none, never a lot), the Cadrage's
+// preselected. POST /api/issue/new creates it on GitHub; in a milestone, Product hears of it in scope-<x.y.z>.
+const ISSUE_TYPES = ["bug", "feature", "improvement", "refactor", "chore"];
+function newIssueBtn(at) {
+  const on = !!choice.newissue && choice.newissue.at === at;
+  return `<button class="small" aria-expanded="${on}" onclick="toggleNewIssue('${esc(at)}')">${on ? "Fermer" : "＋ Nouvelle issue"}</button>`;
+}
+function toggleNewIssue(at) {
+  if (choice.newissue && choice.newissue.at === at) delete choice.newissue;
+  else { choice.newissue = {at}; drafts["ni-version"] = at; }
+  render();
+}
+function newIssue(v) {
+  const open = (S.releases || []).filter(r => !isLot(r)), k = "ni-create";
+  return `<section class="panel newrel">
+    <h2 class="sec" style="font-size:18px">Nouvelle issue</h2>
+    <div class="form">
+      <div><label class="small muted" for="ni-title">Titre</label>
+        <input id="ni-title" class="nr-text" type="text" maxlength="200" data-draft="ni-title" placeholder="En une ligne : « L'export PDF perd les annotations de marge »"></div>
+      <textarea data-draft="ni-body" maxlength="20000" placeholder="Description (facultative) : le constat, ce qui est attendu…"></textarea>
+      <div><label class="small muted">Type <select data-draft="ni-type"><option value="">choisir…</option>${ISSUE_TYPES.map(t => `<option value="${t}">${t}</option>`).join("")}</select></label>
+        <label class="small muted">Release <select data-draft="ni-version"><option value="">aucune</option>${open.map(r => `<option value="${esc(r.version)}">${esc(r.version)}</option>`).join("")}</select></label></div>
+      <div><button class="primary small" ${busy[k] ? "disabled" : ""} onclick="createIssue()">${busy[k] ? "Création…" : "Créer l'issue"}</button>
+        <span class="small muted">Crée l'issue sur GitHub${v ? `, au milestone ${esc(v)} si tu le gardes : Product en est prévenu dans le cadrage` : " ; avec une release, elle entre à son milestone et Product en est prévenu"}.</span></div>
+    </div></section>`;
+}
+function createIssue() {
+  const body = {title: drafts["ni-title"] || "", body: drafts["ni-body"] || "", type: drafts["ni-type"] || "", version: drafts["ni-version"] || ""};
+  send("ni-create", "/api/issue/new", body, j => {
+    ["ni-title", "ni-body", "ni-type", "ni-version"].forEach(k => delete drafts[k]);
+    delete choice.newissue;
+    toast(`#${j.number} créée`, {label: "voir sur GitHub", run: () => window.open(j.url, "_blank", "noopener")});
   });
 }
 // An open issue without a PR: in construction once a chantier works on it (its builder before its PR); in a release,
@@ -2390,6 +2426,8 @@ function scopeBody(rel) {
       ${nature ? `<div class="small muted">Release ${esc(nature)}.</div>` : ""}
       <p class="small">Ce que la release contient et dans quel ordre, avant son grill : tu en discutes avec Product (priorités générales, issues à ajouter ou à sortir, ordre), qui demande leur avis à Tech, QA et Marketing dans la conversation et range le milestone. Tu peux t'adresser à chacun directement. Tu valides le périmètre quand il te convient ; rien n'est construit avant.</p>
       ${status}
+      <div style="margin-top:.6rem">${newIssueBtn(v)}</div>
+      ${choice.newissue && choice.newissue.at === v ? newIssue(v) : ""}
       <div class="form"><textarea data-draft="${esc(k)}" placeholder="Note avec ta validation (facultatif) : « #1922 peut glisser à la suivante si ça coince »…"></textarea>
         <div><button class="primary small" ${busy[k] || !rows.length ? "disabled" : ""} onclick="agreeScope('${esc(v)}','${fresh ? esc(C.at) : ""}')">${a ? "Valider à nouveau ce périmètre" : "Valider ce périmètre"}</button>
         <button class="small" ${replying || !rows.length ? "disabled" : ""} onclick="presentScope('${esc(v)}')">Présente-moi ce cadrage</button></div></div>

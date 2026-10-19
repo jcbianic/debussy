@@ -3910,6 +3910,56 @@ def launch_release(version: str, text: str, note: str, picks: list[int]) -> None
     write_inbox({"to": "product", "thread": f"scope-{version}", "release": version, "channel": "console"}, "\n".join(body))
 
 
+# « ＋ Nouvelle issue » (Releases, Cadrage; proposal 2026-10-19-d6): his issue on
+# inklyne, typed, in an open release's milestone or none. With a milestone,
+# Product hears of it in the cadrage's conversation, as at a launch.
+ISSUE_TYPES = ("bug", "feature", "improvement", "refactor", "chore")
+ISSUE_TITLE_MAX, ISSUE_BODY_MAX = 200, 20000
+
+
+def new_issue(title: str, body: str, kind: str, version: str) -> dict:
+    """`gh issue create` with his title, body and `type:<kind>` label, in the
+    milestone of `version` (an open release, never a lot) when given. ValueError
+    on a bad field or when GitHub refuses."""
+    title = title.strip()
+    if not title:
+        raise ValueError("titre requis")
+    if "\n" in title or "\r" in title:
+        raise ValueError("titre sur une ligne")
+    if len(title) > ISSUE_TITLE_MAX:
+        raise ValueError(f"titre trop long ({ISSUE_TITLE_MAX} caractères au plus)")
+    if len(body) > ISSUE_BODY_MAX:
+        raise ValueError(f"description trop longue ({ISSUE_BODY_MAX} caractères au plus)")
+    if kind not in ISSUE_TYPES:
+        raise ValueError(f"type inconnu : {', '.join(ISSUE_TYPES)} attendu")
+    ms = None
+    if version:
+        rel = release_of(version)
+        ms = (rel.get("milestone") or {}).get("title") or version
+    foot = [f"Créée par le Director depuis la console, {datetime.now(PARIS).strftime('%Y-%m-%d %H:%M')} (Paris)."]
+    if version:
+        foot.append(f"Entrée au milestone {version} : placée par le Director (console).")
+    text = (body.strip() + "\n\n---\n" if body.strip() else "") + "\n".join(foot)
+    args = ["gh", "issue", "create", "-R", REPO, "--title", title, "--body", text, "--label", f"type:{kind}"]
+    if ms:
+        args += ["--milestone", ms]
+    try:
+        out = subprocess.run(args, capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise ValueError(f"GitHub : {e}")
+    if out.returncode != 0:
+        raise ValueError(f"GitHub : {out.stderr.strip()[:300] or 'gh issue create a échoué'}")
+    m = re.search(r"https://\S+/issues/(\d+)", out.stdout)
+    if not m:
+        raise ValueError(f"GitHub : réponse inattendue ({one_line(out.stdout, 200)})")
+    number, url = int(m.group(1)), m.group(0)
+    log_event("issue.new", number=number, version=version, type=kind)
+    if version:
+        write_inbox({"to": "product", "thread": f"scope-{version}", "release": version, "channel": "console"},
+                    f"J'ai créé #{number} « {title} » et je l'ai mise au milestone {version} : range-la dans le cadrage.")
+    return {"number": number, "url": url}
+
+
 # ---------------------------------------------------------------- release steps
 
 # The steps of a release (bin/lib/release_steps.py). The cadrage, first: the
@@ -7122,6 +7172,16 @@ def act(path: str, d: dict) -> dict:
             pass
         refresh_gh()
         return {"ok": True, "version": version}
+
+    if path == "/api/issue/new":
+        # « ＋ Nouvelle issue » (Releases, Cadrage): his issue on GitHub, in an open release's
+        # milestone or none; then GitHub is read again, so the Cadrage lists it.
+        res = new_issue(str(d.get("title") or ""), clean(d.get("body"), ISSUE_BODY_MAX + 1),
+                        one_line(d.get("type"), 20), one_line(d.get("version"), 40))
+        with GH_LOCK:   # a read in flight finishes first
+            pass
+        refresh_gh()
+        return {"ok": True, **res}
 
     if path == "/api/stack":
         # « Construire » on a release card whose stack is behind its branch: bin/stack want,
