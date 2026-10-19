@@ -43,11 +43,14 @@ die() { echo "stack: $*" >&2; exit 1; }
 # starts one (`setsid bin/stack up … &`) may end before it, and bin/lib/reap.py, at that
 # session's end, spares what runs in a unit of its own: killing the waiting systemd-run does
 # not stop the deploy. `up` waits for its unit (--wait --pipe): the caller gets its output and
-# exit code. Already in a guildery-stack unit: as is.
+# exit code. Already in a guildery-stack unit (its cgroup, or GUILDERY_STACK_UNIT, which the
+# units started here carry): as is.
 own_unit() { # command args…
   case $(cat /proc/self/cgroup) in */guildery-stack[-@]*) return 0 ;; esac
-  exec systemd-run --user --quiet --collect --wait --pipe --unit="guildery-stack-$1-$$" \
-    --setenv=GUILDERY_HOME="$GUILDERY_HOME" "$here/stack" "$@"
+  [ -z "${GUILDERY_STACK_UNIT:-}" ] || return 0
+  local unit="guildery-stack-$1-$$"
+  exec systemd-run --user --quiet --collect --wait --pipe --unit="$unit" \
+    --setenv=GUILDERY_HOME="$GUILDERY_HOME" --setenv=GUILDERY_STACK_UNIT="$unit" "$here/stack" "$@"
 }
 
 release_of() { local r=${1:?release required}; r=${r#origin/}; r=${r#release/}; printf '%s' "$r"; }
@@ -349,6 +352,7 @@ cmd_refresh() {
   log "refresh: deploying ${stale[*]}"
   # A transient service, as own_unit's, not waited for: the tick goes on; its output to stack.log.
   systemd-run --user --quiet --collect --unit="guildery-stack-refresh-$$" --setenv=GUILDERY_HOME="$GUILDERY_HOME" \
+    --setenv=GUILDERY_STACK_UNIT="guildery-stack-refresh-$$" \
     -p StandardOutput="append:$LOGS/stack.log" -p StandardError="append:$LOGS/stack.log" \
     bash -c 'for r in "${@:2}"; do "$1" up "$r" || true; done' _ "$here/stack" "${stale[@]}" \
     </dev/null >> "$LOGS/stack.log" 2>&1 || log "refresh: the deploy job did not start (systemd-run), next tick"

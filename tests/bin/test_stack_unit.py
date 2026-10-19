@@ -1,24 +1,22 @@
 """bin/stack up runs its deploy as a transient service of its own, whatever shell
 starts it (Director 2026-10-18, ask 4ff04b606e: the Node of a deploy is the
 environment's, not its starter's): the starter's PATH never reaches the deploy,
-and the caller still gets the deploy's message and exit code. Nothing is built:
-the deploy stops at its lock, held here."""
+and the caller still gets the deploy's message and exit code. systemd-run is the
+stand-in of tests/support.py (no real unit); nothing is built: the deploy stops at
+its lock, held here."""
 import fcntl
+import json
 import os
-import shutil
 import subprocess
 import unittest
 
-from tests.support import ROOT, tmp_home
+from tests.support import ROOT, systemd_run_shim, tmp_home
 
 REL = "0.0.0-test"
 
 
 class StackUpUnit(unittest.TestCase):
     def setUp(self):
-        if not shutil.which("systemd-run") or subprocess.run(["systemd-run", "--user", "--wait", "--quiet", "--collect", "true"],
-                                                             capture_output=True).returncode:
-            self.skipTest("no systemd user manager to start a service")
         self.home = tmp_home(self)
         (self.home / "runtime/logs").mkdir(parents=True, exist_ok=True)
 
@@ -28,16 +26,23 @@ class StackUpUnit(unittest.TestCase):
         lock = open(d / "lock", "w")
         self.addCleanup(lock.close)
         fcntl.flock(lock, fcntl.LOCK_EX)
+        manager = {"HOME": os.environ["HOME"], "PATH": "/usr/bin:/bin",
+                   "GUILDERY_CACHE": str(self.home / "absent/cache"), "SECRETS_FILE": str(self.home / "absent.env")}
+        shim, calls = systemd_run_shim(self, manager)
         # The caller's PATH has its own flock: a deploy run with that PATH would take it.
-        shim = self.home / "caller-bin"
-        shim.mkdir()
-        (shim / "flock").write_text(f'#!/bin/sh\ntouch "{self.home}/caller-flock"\nexit 1\n')
-        (shim / "flock").chmod(0o755)
-        env = {**os.environ, "GUILDERY_HOME": str(self.home), "PATH": f"{shim}:/usr/bin:/bin"}
+        caller_bin = self.home / "caller-bin"
+        caller_bin.mkdir()
+        (caller_bin / "flock").write_text(f'#!/bin/sh\ntouch "{self.home}/caller-flock"\nexit 1\n')
+        (caller_bin / "flock").chmod(0o755)
+        env = {**os.environ, "GUILDERY_HOME": str(self.home), "PATH": f"{shim}:{caller_bin}:/usr/bin:/bin"}
         r = subprocess.run([str(ROOT / "bin/stack"), "up", REL], env=env, capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 1, r.stderr)
         self.assertIn(f"stack: {REL}: a deploy is already running", r.stderr)
         self.assertFalse((self.home / "caller-flock").exists(), "the deploy ran with its caller's PATH")
+        # One unit, waited for; the deploy inside it is not wrapped again.
+        [call] = [json.loads(line) for line in calls.read_text().splitlines()]
+        self.assertRegex(call["unit"], r"^guildery-stack-up-\d+$")
+        self.assertTrue(call["wait"] and not call["scope"], call)
 
 
 if __name__ == "__main__":

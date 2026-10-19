@@ -63,3 +63,59 @@ def tmp_home(case) -> Path:
         if stray:
             case.fail(f"path globals still under {ROOT}: {', '.join(stray)} (add them to tests/paths.py PATHS)")
     return home
+
+
+# A stand-in for `systemd-run --user`: a test never starts a real unit. It does what the user
+# manager does with a transient unit, without one: a service gets the manager's environment
+# (MANAGER_ENV, the test's) plus its --setenv, never its caller's; a --scope keeps its caller's;
+# --wait/--pipe run it in the foreground on the caller's fds, systemd-run exiting with its code;
+# otherwise it runs detached in a session of its own and systemd-run exits 0 once it is started.
+# -p StandardOutput=/StandardError=append:<file> as systemd. Each call is one JSON line in CALLS
+# ({unit, scope, wait, setenv, cmd}).
+SYSTEMD_RUN = '''#!{python}
+import json, os, subprocess, sys
+MANAGER_ENV, CALLS = {env!r}, {calls!r}
+args, i, call, out = sys.argv[1:], 0, {{"unit": None, "scope": False, "wait": False, "setenv": {{}}}}, {{}}
+while i < len(args) and args[i].startswith("-"):
+    a = args[i]
+    if a in ("-p", "--property"):
+        k, _, v = args[i + 1].partition("=")
+        if k in ("StandardOutput", "StandardError") and v.startswith("append:"):
+            out[k] = v[len("append:"):]
+        i += 2
+        continue
+    if a.startswith("--setenv="):
+        k, _, v = a[len("--setenv="):].partition("=")
+        call["setenv"][k] = v
+    elif a.startswith("--unit="):
+        call["unit"] = a[len("--unit="):]
+    elif a == "--scope":
+        call["scope"] = True
+    elif a in ("--wait", "--pipe", "-P"):
+        call["wait"] = True
+    elif a not in ("--user", "--quiet", "-q", "--collect", "-G"):
+        sys.exit(f"systemd-run stand-in: {{a}} not known")
+    i += 1
+call["cmd"] = cmd = args[i:]
+with open(CALLS, "a") as f:
+    f.write(json.dumps(call) + "\\n")
+env = dict(os.environ) if call["scope"] else {{**MANAGER_ENV, **call["setenv"]}}
+fds = {{"stdout": open(out["StandardOutput"], "a") if "StandardOutput" in out else None,
+        "stderr": open(out["StandardError"], "a") if "StandardError" in out else None}}
+if call["scope"] or call["wait"]:
+    sys.exit(subprocess.run(cmd, env=env, **fds).returncode)
+subprocess.Popen(cmd, env=env, stdin=subprocess.DEVNULL, start_new_session=True,
+                 **{{k: v or subprocess.DEVNULL for k, v in fds.items()}})
+'''
+
+
+def systemd_run_shim(case, manager_env: dict) -> tuple[Path, Path]:
+    """A directory holding the systemd-run stand-in (put it first in the caller's PATH, never in
+    manager_env's) and the file its calls go to; both removed after the test `case`."""
+    d = Path(tempfile.mkdtemp(prefix="guildery-systemd-run-"))
+    case.addCleanup(shutil.rmtree, d, True)
+    calls = d / "calls.jsonl"
+    calls.touch()
+    (d / "systemd-run").write_text(SYSTEMD_RUN.format(python=sys.executable, env=dict(manager_env), calls=str(calls)))
+    (d / "systemd-run").chmod(0o755)
+    return d, calls
