@@ -69,7 +69,7 @@ class Front(unittest.TestCase):
         """A ci-fast taken while a targeted run « waits » for Postgres (so the worker holds it
         back), a release's make ci queued meanwhile: (the request in the slot after two of the
         worker's polls, the ci-fast's id, the make ci's id). Both answered once the targeted
-        run ends."""
+        run ends; the worker's log is kept in self.out."""
         a = self.queue(1, **({"front_at": time.time_ns()} if front else {}))
         holder = subprocess.Popen(["sleep", "600"])
         self.addCleanup(holder.wait)
@@ -92,11 +92,19 @@ class Front(unittest.TestCase):
         holder.kill(), holder.wait()
         out, _ = w.communicate(timeout=60)
         self.assertEqual(w.returncode, 0, out)
+        self.out = out
         return held, a, r
 
     def answered_first(self, x: str, y: str) -> bool:
-        res = self.v / "results"
-        return os.path.getmtime(res / f"{x}.json") < os.path.getmtime(res / f"{y}.json")
+        """x's answer logged before y's: the worker answers one request at a time and logs
+        `<id>: <status> (…)` as it writes each result. Not the results' mtimes: two writes in a
+        row often share one on ext4 (coarse timestamps), and `<` then fails at random."""
+        def at(rid: str) -> int:
+            status = json.loads((self.v / "results" / f"{rid}.json").read_text())["status"]
+            line = f"] {rid}: {status} ("
+            self.assertEqual(self.out.count(line), 1, self.out)
+            return self.out.index(line)
+        return at(x) < at(y)
 
     def test_a_ci_fast_put_in_front_does_not_yield_to_a_later_make_ci(self):
         held, a, r = self.held_then_make_ci(front=True)
