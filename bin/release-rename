@@ -1,0 +1,667 @@
+#!/usr/bin/env python3
+"""release-rename — rename a release, or swap two, wherever its name is kept
+(improve-2026-10-19-d4): GitHub, the inklyne checkout and the Guildery's files.
+
+    release-rename <from> <to> [--apply]
+    release-rename --swap <a> <b> [--apply]
+
+A dry run by default: the guards, then every action, nothing changed. --apply
+runs them under the tick's lock and the start queue's (runtime/tick.lock,
+runtime/spawn-queue.lock): no tick step and no queued start runs meanwhile,
+so nothing leaves with the old name halfway.
+
+Guards: versions x.y.z; <from> exists (milestone or branch) and <to> nowhere
+(milestone, branch, step files, conversations, message headers, start queue,
+release keys, stack); --swap: both exist, the temporary name <a>-swap
+nowhere. Refused while a running session carries either release (its record's
+release, scope, thread, role or cwd, or its prompt), each named; the calling
+session excepted.
+
+The actions, in this order, each checking the state first (a rerun of
+--apply resumes where a failure stopped it): backup.tgz + manifest.tsv in
+runtime/rename-<from>-<to>/ (a swap: rename-<a>-<b>-swap/); the milestone's
+title (PATCH); the branch by GitHub's rename API (open PRs follow), then
+git branch -m, fetch --prune and upstream in INKLYNE_DIR; mv, never cp, of
+<v>.* in bridge/grills{,/judge}, bridge/release-reviews, bridge/straighten
+and runtime/sync (+ their `version` field); the threads' conversation files
+(bridge/conversations, memory/log/conversations); the header lines grill:,
+scope:, review:, release:, thread: of the bridge/ messages (bodies untouched,
+mtimes kept); ended session records (release, scope, thread: a turn resumes
+its thread's session); start queue entries (--release, --item, release/<v>
+in the prompt); the release keys of operating/release-priorities.json,
+release-summaries.json, auto-mode.json, release-notes-ok.json;
+operating/release-moves.json (the PRs merged onto the old branch filed under
+the new one); the bridge/review media named by the version; bin/stack rm (the
+tick redeploys). --swap runs a → a-swap, b → a, a-swap → b in one execution.
+
+Then the check: nothing left under the old name (a swap: the temporary one),
+each store of <to> as <from>'s was before (a swap: both ways), `bin/grill
+gate <to>` answering as `<from>` did; one release.rename event. Printed every
+time: what it does not touch and whose it is.
+
+Exit: 0 done (a dry run: the guards pass); 1 refused, nothing changed;
+2 usage; 3 a step failed (named; --apply again resumes); 4 the check failed
+(listed; backup.tgz to go back)."""
+from __future__ import annotations
+
+import fcntl
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from urllib.parse import quote
+from zoneinfo import ZoneInfo
+
+HOME = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(HOME / "bin/lib"))
+from merge_rules import conf as read_conf, gh   # noqa: E402
+
+C = read_conf(HOME, ["GUILDERY_HOME", "INKLYNE_DIR", "INKLYNE_REPO"])
+G = Path(C["GUILDERY_HOME"])
+REPO = C["INKLYNE_REPO"]
+INKLYNE = Path(C["INKLYNE_DIR"])
+EVENTS = G / "memory/log/events"
+PARIS = ZoneInfo("Europe/Paris")
+X = re.compile(r"\d+\.\d+\.\d+")
+STEPS = "scope|grill|review|release|straighten|unblock"   # thread ids <step>-<v>[-<stamp>]
+HEADER_KEYS = ("grill", "scope", "review", "release", "thread")
+KEY_LINE = re.compile(r"^([A-Za-z_][\w-]*):[ \t]*(.*?)[ \t]*$")
+STEP_DIRS = ("bridge/grills", "bridge/grills/judge", "bridge/release-reviews", "bridge/straighten", "runtime/sync")
+CONVERSATIONS = ("bridge/conversations", "memory/log/conversations")
+BOXES = ("bridge/inbox", "bridge/outbox")
+KEYED = (("operating/release-priorities.json", "releases"), ("operating/release-summaries.json", "releases"),
+         ("operating/auto-mode.json", None), ("operating/release-notes-ok.json", "releases"))
+MOVES = G / "operating/release-moves.json"
+MEDIA = G / "bridge/review"
+SESSIONS = G / "runtime/sessions"
+QUEUE = G / "runtime/spawn-queue"
+STACKS = G / "runtime/stacks"
+PRODUCT_FILES = ("norms/L2-priorities.md", "departments/product/roadmap.md")
+LOCK_WAIT_S = 300
+
+
+# --- names --------------------------------------------------------------------
+
+def thread_rx(v: str):
+    return re.compile(rf"({STEPS})-{re.escape(v)}(-\d{{8}}-\d{{6}})?")
+
+
+def token_rx(v: str):
+    """The version as a word of prose (v1.4.5, release/1.4.5), not 1.4.50."""
+    return re.compile(rf"(?<![\d.]){re.escape(v)}(?!\d|\.\d)")
+
+
+def branch_rx(v: str):
+    return re.compile(rf"release/{re.escape(v)}(?![\w-]|\.\d)")
+
+
+def renamed(key: str, val: str, old: str, new: str):
+    """val under the new name, None when it doesn't name `old` as a whole."""
+    if key == "thread":
+        m = thread_rx(old).fullmatch(val)
+        return f"{m[1]}-{new}{m[2] or ''}" if m else None
+    if val == old:
+        return new
+    return f"release/{new}" if val == f"release/{old}" else None
+
+
+def slug(v: str) -> str:
+    return re.sub(r"[^A-Za-z0-9]", "-", v)
+
+
+# --- files --------------------------------------------------------------------
+
+def rel(p: Path) -> str:
+    return str(p.relative_to(G))
+
+
+def load(p: Path):
+    try:
+        return json.loads(p.read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def dump_like(text: str, obj) -> str:
+    """obj as JSON in text's layout: one line, or its indent."""
+    body = text.strip()
+    if "\n" not in body:
+        out = json.dumps(obj, ensure_ascii=False)
+    else:
+        second = body.split("\n")[1]
+        out = json.dumps(obj, ensure_ascii=False, indent=max(1, len(second) - len(second.lstrip(" "))))
+    return out + ("\n" if text.endswith("\n") else "")
+
+
+def write_keep(p: Path, text: str) -> None:
+    """Rewrite p in place, its mode and mtime kept (every reader sorts by mtime)."""
+    st = p.stat()
+    tmp = p.with_name(f".{p.name}.rename")
+    tmp.write_text(text)
+    os.chmod(tmp, st.st_mode & 0o7777)
+    os.replace(tmp, p)
+    os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
+
+
+def move(src: Path, dst: Path) -> None:
+    if dst.exists():
+        raise RuntimeError(f"{rel(dst)} already exists")
+    os.rename(src, dst)
+
+
+def header_edit(text: str, old: str, new: str):
+    """(text with its header lines renamed, [changes]); (None, []) if none."""
+    lines = text.split("\n")
+    if not lines or lines[0].strip() != "---":
+        return None, []
+    changes = []
+    for i in range(1, len(lines)):
+        if lines[i].strip() == "---":
+            break
+        m = KEY_LINE.match(lines[i])
+        if m and m[1] in HEADER_KEYS and (nv := renamed(m[1], m[2], old, new)) is not None:
+            lines[i] = lines[i][:m.start(2)] + nv + lines[i][m.end(2):]
+            changes.append(f"{m[1]} {m[2]} → {nv}")
+    else:
+        return None, []
+    return ("\n".join(lines) if changes else None), changes
+
+
+def messages():
+    for root in BOXES:
+        base = G / root
+        for p in sorted(base.rglob("*.md")) if base.is_dir() else ():
+            if "attachments" not in p.relative_to(base).parts:
+                yield p
+
+
+def records():
+    for p in sorted(SESSIONS.glob("*.json")) if SESSIONS.is_dir() else ():
+        d = load(p)
+        if isinstance(d, dict):
+            yield p, d
+
+
+def record_edit(d: dict, old: str, new: str) -> list[str]:
+    """Rename d's release, scope and thread in place; the changes."""
+    sc = d.get("scope") if isinstance(d.get("scope"), dict) else {}
+    changes = []
+    for holder, k, label in ((d, "release", "release"), (sc, "release", "scope.release")):
+        if isinstance(holder.get(k), str) and (nv := renamed("release", holder[k], old, new)) is not None:
+            changes.append(f"{label} {holder[k]} → {nv}")
+            holder[k] = nv
+    items = sc.get("items") if isinstance(sc.get("items"), list) else []
+    for i, it in enumerate(items):
+        if isinstance(it, str) and (nv := renamed("thread", it, old, new)) is not None:
+            changes.append(f"scope.items {it} → {nv}")
+            items[i] = nv
+    if isinstance(d.get("thread"), str) and (nv := renamed("thread", d["thread"], old, new)) is not None:
+        changes.append(f"thread {d['thread']} → {nv}")
+        d["thread"] = nv
+    return changes
+
+
+def carries(p: Path, d: dict, v: str) -> str:
+    """What makes session record d carry release v ("" if nothing)."""
+    sc = d.get("scope") if isinstance(d.get("scope"), dict) else {}
+    for val, label in ((d.get("release"), "release"), (sc.get("release"), "scope.release")):
+        if isinstance(val, str) and val.removeprefix("release/").lstrip("v") == v:
+            return label
+    if any(isinstance(i, str) and thread_rx(v).fullmatch(i) for i in sc.get("items") or []):
+        return "scope.items"
+    if isinstance(d.get("thread"), str) and thread_rx(v).fullmatch(d["thread"]):
+        return "thread"
+    if re.search(rf"-{re.escape(v)}(-\d+)?$", str(d.get("role") or "")):
+        return "role"
+    cwd = str(d.get("cwd") or "")
+    if f"live-{slug(v)}" in cwd or re.search(rf"[-/]{re.escape(v)}(/|$)", cwd):
+        return "cwd"
+    try:
+        if token_rx(v).search((p.parent / f"{p.stem}.prompt.md").read_text(errors="replace")):
+            return "prompt"
+    except OSError:
+        pass
+    return ""
+
+
+def ancestors() -> set[int]:
+    """This process's ancestors (the session that runs it: omp's eval kernel
+    lacks GUILDERY_SESSION_ID)."""
+    out, pid = set(), os.getppid()
+    while pid > 1 and pid not in out:
+        out.add(pid)
+        try:
+            pid = int(Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[1])
+        except (OSError, ValueError, IndexError):
+            break
+    return out
+
+
+# --- GitHub and the checkout --------------------------------------------------
+
+def gh_json(*args: str):
+    return json.loads(gh(*args) or "null")
+
+
+def github() -> dict:
+    """The milestones and release branches, read once per pass."""
+    ms, page = [], 1
+    while True:
+        rows = gh_json("api", f"repos/{REPO}/milestones?state=all&per_page=100&page={page}") or []
+        ms += rows
+        if len(rows) < 100:
+            break
+        page += 1
+    refs = gh_json("api", f"repos/{REPO}/git/matching-refs/heads/release/") or []
+    return {"milestones": ms, "branches": {r["ref"].removeprefix("refs/heads/") for r in refs}}
+
+
+def prs(branch: str, state: str) -> list[int]:
+    return sorted(p["number"] for p in gh_json("pr", "list", "-R", REPO, "--base", branch, "--state", state,
+                                               "--json", "number", "--limit", "500") or [])
+
+
+def git(*args: str, check: bool = True):
+    p = subprocess.run(["git", "-C", str(INKLYNE), *args], capture_output=True, text=True)
+    if check and p.returncode:
+        raise RuntimeError(f"git {' '.join(args[:3])}: {p.stderr.strip()[:300]}")
+    return p
+
+
+def has_ref(ref: str) -> bool:
+    return (INKLYNE / ".git").exists() and git("show-ref", "--verify", "--quiet", ref, check=False).returncode == 0
+
+
+def rename_branch(ob: str, nb: str) -> None:
+    now = github()["branches"]
+    if nb in now:
+        raise RuntimeError(f"{nb} already on GitHub")
+    if ob in now:
+        gh("api", "-X", "POST", f"repos/{REPO}/branches/{quote(ob, safe='')}/rename", "-f", f"new_name={nb}")
+
+
+def checkout(ob: str, nb: str) -> None:
+    if has_ref(f"refs/heads/{ob}") and not has_ref(f"refs/heads/{nb}"):
+        git("branch", "-m", ob, nb)
+    git("fetch", "--prune", "--quiet", "origin")
+    if has_ref(f"refs/heads/{nb}") and has_ref(f"refs/remotes/origin/{nb}"):
+        git("branch", "--quiet", "-u", f"origin/{nb}", nb)
+
+
+# --- the plan of one rename ---------------------------------------------------
+
+class Act:
+    def __init__(self, kind: str, text: str, run, files=()):
+        self.kind, self.text, self.run, self.files = kind, text, run, list(files)
+
+
+def nums(ns) -> str:
+    return " ".join(f"#{n}" for n in ns) or "none"
+
+
+def plan(old: str, new: str, hub: dict):
+    """(the actions renaming `old` to `new`, a summary of what `old` names)."""
+    acts, s = [], {}
+    ob, nb = f"release/{old}", f"release/{new}"
+    ms = next((m for m in hub["milestones"] if str(m.get("title", "")).lstrip("v") == old), None)
+    s["milestone"] = [ms["number"], ms.get("open_issues"), ms.get("closed_issues")] if ms else None
+    if ms:
+        title = ("v" if ms["title"].startswith("v") else "") + new
+        acts.append(Act("github", f"milestone #{ms['number']} « {ms['title']} » → « {title} » "
+                        f"({ms.get('open_issues')} open, {ms.get('closed_issues')} closed)",
+                        lambda n=ms["number"], t=title: gh("api", "-X", "PATCH", f"repos/{REPO}/milestones/{n}",
+                                                            "-f", f"title={t}")))
+    s["branch"] = ob in hub["branches"]
+    s["open_prs"] = prs(ob, "open") if s["branch"] else []
+    if s["branch"]:
+        acts.append(Act("github", f"branch {ob} → {nb}, rename API (open PRs follow: {nums(s['open_prs'])})",
+                        lambda: rename_branch(ob, nb)))
+    s["local"] = has_ref(f"refs/heads/{ob}")
+    if (INKLYNE / ".git").exists() and (s["local"] or s["branch"]):
+        acts.append(Act("checkout", f"{INKLYNE}: git branch -m {ob} {nb}, fetch --prune, upstream origin/{nb}",
+                        lambda: checkout(ob, nb)))
+    files = []
+    for d in STEP_DIRS:
+        base = G / d
+        for p in sorted(base.iterdir()) if base.is_dir() else ():
+            if p.is_file() and p.name.startswith(f"{old}."):
+                dst = p.with_name(new + p.name[len(old):])
+                doc = load(p) if p.suffix == ".json" else None
+                versioned = isinstance(doc, dict) and doc.get("version") == old
+                files.append(p.name.replace(old, "<v>"))
+
+                def run(p=p, dst=dst, versioned=versioned):
+                    if versioned:
+                        text = p.read_text()
+                        write_keep(p, dump_like(text, json.loads(text) | {"version": new}))
+                    move(p, dst)
+                acts.append(Act("mv", f"{rel(p)} → {dst.name}" + (" (version)" if versioned else ""), run, [p]))
+    for d in CONVERSATIONS:
+        base = G / d
+        for p in sorted(base.iterdir()) if base.is_dir() else ():
+            if p.is_file() and (nt := renamed("thread", p.stem, old, new)) is not None:
+                dst = p.with_name(nt + p.suffix)
+                files.append(p.name.replace(old, "<v>"))
+                acts.append(Act("mv", f"{rel(p)} → {dst.name}", lambda p=p, dst=dst: move(p, dst), [p]))
+    s["files"] = sorted(files)
+    s["messages"] = 0
+    for p in messages():
+        try:
+            text = p.read_text()
+        except (OSError, UnicodeDecodeError):
+            continue
+        out, changes = header_edit(text, old, new)
+        if out is not None:
+            s["messages"] += 1
+            acts.append(Act("header", f"{rel(p)}: {', '.join(changes)}", lambda p=p, out=out: write_keep(p, out), [p]))
+    s["sessions"] = 0
+    for p, d in records():
+        if d.get("status") == "running":
+            continue
+        text = p.read_text()
+        changes = record_edit(d, old, new)
+        if changes:
+            s["sessions"] += 1
+
+            def run(p=p, out=dump_like(text, d)):
+                with open(f"{p}.lock", "a") as lk:
+                    fcntl.flock(lk, fcntl.LOCK_EX)
+                    write_keep(p, out)
+            acts.append(Act("session", f"{rel(p)}: {', '.join(changes)}", run, [p]))
+    s["queue"] = 0
+    for p in sorted(QUEUE.glob("*.json")) if QUEUE.is_dir() else ():
+        text, d = p.read_text(), load(p)
+        if not isinstance(d, dict):
+            continue
+        args, changes = list(d.get("args") or []), []
+        for i in range(1, len(args)):
+            if args[i - 1] in ("--release", "--item") and isinstance(args[i], str):
+                nv = renamed("release" if args[i - 1] == "--release" else "thread", args[i], old, new)
+                if nv is not None:
+                    changes.append(f"{args[i - 1]} {args[i]} → {nv}")
+                    args[i] = nv
+        prompt = QUEUE / str(d.get("prompt") or "")
+        ptext = prompt.read_text() if d.get("prompt") and prompt.is_file() else ""
+        pnew = branch_rx(old).sub(nb, ptext)
+        if pnew != ptext:
+            changes.append(f"prompt {ob} → {nb} ×{len(branch_rx(old).findall(ptext))}")
+        if changes:
+            s["queue"] += 1
+
+            def run(p=p, out=dump_like(text, d | {"args": args}), prompt=prompt, pnew=pnew, ptext=ptext):
+                write_keep(p, out)
+                if pnew != ptext:
+                    write_keep(prompt, pnew)
+            acts.append(Act("queue", f"{rel(p)}: {', '.join(changes)}", run, [p] + ([prompt] if pnew != ptext else [])))
+    s["keyed"] = []
+    for f, container in KEYED:
+        p = G / f
+        text = p.read_text() if p.is_file() else ""
+        d = load(p) if text else None
+        box = (d.get(container) if container else d) if isinstance(d, dict) else None
+        if isinstance(box, dict) and old in box:
+            s["keyed"].append(f)
+
+            def run(p=p, container=container):
+                text = p.read_text()
+                d = json.loads(text)
+                box = d[container] if container else d
+                if new in box:
+                    raise RuntimeError(f"{rel(p)}: key {new} already there")
+                if old in box:
+                    fresh = {new if k == old else k: v for k, v in box.items()}
+                    write_keep(p, dump_like(text, d | {container: fresh} if container else fresh))
+            acts.append(Act("key", f"{f}: key {old} → {new}", run, [p]))
+    merged = prs(ob, "merged")
+    text = MOVES.read_text() if MOVES.is_file() else ""
+    moves = (load(MOVES) or {}).get("prs", {}) if text else {}
+    adds = [n for n in merged if str(n) not in moves]
+    vals = sorted(int(k) if k.isdigit() else k for k, v in moves.items() if v == ob)
+    s["merged_here"] = sorted(set(adds) | set(vals), key=str)
+    if adds or vals:
+        def run():
+            text = MOVES.read_text() if MOVES.is_file() else ""
+            d = json.loads(text) if text else {"prs": {}}
+            cur = d.get("prs", {})
+            fresh = {k: nb if v == ob else v for k, v in cur.items()}
+            fresh |= {str(n): nb for n in merged if str(n) not in cur}
+            out = dump_like(text or "{}\n", d | {"prs": fresh})
+            if text:
+                write_keep(MOVES, out)
+            else:
+                MOVES.write_text(out)
+        acts.append(Act("moves", f"{rel(MOVES)}: merged onto {ob} {nums(adds)} → {nb}"
+                        + (f"; filed {ob} {nums(vals)} → {nb}" if vals else ""), run, [MOVES] if text else []))
+    media, mrx = [], re.compile(rf"^((?:[a-z]+-)?){re.escape(old)}([-_.].*)$")
+    for p in sorted(MEDIA.rglob("*")) if MEDIA.is_dir() else ():
+        if p.is_file() and (m := mrx.match(p.name)):
+            dst = p.with_name(f"{m[1]}{new}{m[2]}")
+            media.append(p.name.replace(old, "<v>"))
+            acts.append(Act("media", f"{rel(p)} → {dst.name}", lambda p=p, dst=dst: move(p, dst)))
+    s["media"] = sorted(media)
+    s["stack"] = (STACKS / slug(old) / "env").is_file()
+    if s["stack"]:
+        def run():
+            p = subprocess.run([str(HOME / "bin/stack"), "rm", old], capture_output=True, text=True)
+            if p.returncode:
+                raise RuntimeError(f"bin/stack rm {old}: {(p.stderr or p.stdout).strip()[:300]}")
+        acts.append(Act("stack", f"bin/stack rm {old} (the tick deploys {new} at its next refresh)", run))
+    return acts, s
+
+
+def present(s: dict, history: bool = True) -> list[str]:
+    """What a summary says still carries the name: the leftovers, or, without
+    `history` (ended session records, kept by earlier hand renames), the
+    target guard's."""
+    out = [k for k in ("milestone", "branch", "local", "messages", "queue", "stack") if s[k]]
+    out += ["sessions"] if history and s["sessions"] else []
+    out += [f"{k} {', '.join(s[k])}" for k in ("files", "keyed", "media") if s[k]]
+    return out
+
+
+# --- the run ------------------------------------------------------------------
+
+def gate(v: str) -> list:
+    """`bin/grill gate v`: [rc, its message with v as <v>]."""
+    p = subprocess.run([str(HOME / "bin/grill"), "gate", v], capture_output=True, text=True, timeout=300)
+    return [p.returncode, p.stderr.strip().replace(v, "<v>")]
+
+
+def lock(path: Path, wait: int):
+    f = open(path, "a")
+    deadline = time.monotonic() + wait
+    while True:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return f
+        except BlockingIOError:
+            if time.monotonic() > deadline:
+                f.close()
+                return None
+            time.sleep(1)
+
+
+def event(kind: str, **data) -> None:
+    """One event in memory/log/events/<Paris day>.jsonl, as bin/observe writes them."""
+    d = datetime.now(PARIS)
+    EVENTS.mkdir(parents=True, exist_ok=True)
+    with open(EVENTS / f"{d.date().isoformat()}.jsonl", "a") as f:
+        f.write(json.dumps({"ts": d.isoformat(timespec="seconds"), "kind": kind, **data}, ensure_ascii=False) + "\n")
+
+
+def untouched(versions: list[str]) -> None:
+    print("Not touched, whose it is:")
+    counts = []
+    for f in PRODUCT_FILES:
+        try:
+            lines = (G / f).read_text().splitlines()
+        except OSError:
+            continue
+        counts.append(f"{f} ({sum(1 for l in lines if any(token_rx(v).search(l) for v in versions))} lines)")
+    print(f"  Product: {', '.join(counts) or 'L2, the roadmap'}, and the traces in issue and PR bodies on "
+          "GitHub: tell Product in the release's thread (bin/guildery send product --thread scope-<x.y.z>)")
+    # The ones a resume (tell, a fix round) would continue: scoped to the
+    # release, not a conversation turn (its thread follows), the latest run
+    # of each omp session in the last 7 days.
+    since = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()[:19]
+    last = {}
+    for p, d in records():
+        if d.get("status") != "running" and not d.get("thread") and d.get("role") != "governor" \
+                and str(d.get("started_at") or "") >= since:
+            v = next((v for v in versions if carries(p, d, v) not in ("", "prompt")), None)
+            key = d.get("session") or d.get("id")
+            if v and str(d.get("started_at")) >= str(last.get(key, ({}, ""))[0].get("started_at", "")):
+                last[key] = (d, v)
+    tell = [f"{str(d.get('id'))[:8]} {d.get('role')} ({v})"
+            for d, v in sorted(last.values(), key=lambda x: str(x[0].get("started_at")))]
+    print(f"  Governor: sessions whose transcript has the old name, to tell before they resume "
+          f"(bin/guildery tell <id>): {', '.join(tell) or 'none'}")
+    print("  History left as is: session prompts and transcripts, events, the journal, meetings, briefs, "
+          "prototypes, bridge/review notes' text, runtime/mailboxes")
+
+
+def main(argv: list[str]) -> int:
+    apply = "--apply" in argv
+    args = [a for a in argv if a != "--apply"]
+    if len(args) == 3 and args[0] == "--swap":
+        swap, (a, b) = True, args[1:]
+    elif len(args) == 2 and not args[0].startswith("-"):
+        swap, (a, b) = False, args
+    else:
+        print(__doc__.split("\n\n")[1], file=sys.stderr)
+        return 2
+    if not (X.fullmatch(a) and X.fullmatch(b)) or a == b:
+        print(f"refused: two distinct versions x.y.z ({a}, {b})", file=sys.stderr)
+        return 1
+    t = f"{a}-swap"
+    phases = [(a, t), (b, a), (t, b)] if swap else [(a, b)]
+    pairs = [(a, b), (b, a)] if swap else [(a, b)]
+    run_dir = G / "runtime" / (f"rename-{a}-{b}" + ("-swap" if swap else ""))
+    state_p = run_dir / "state.json"
+    state = load(state_p)
+    resuming = isinstance(state, dict) and state.get("done", 0) < len(phases)
+    what = f"swap {a} ⇄ {b} (via {t})" if swap else f"rename {a} → {b}"
+    print(f"release-rename: {what}, " + ("--apply" if apply else "dry run, nothing changed (--apply runs it)")
+          + (f"; resuming the run stopped after pass {state['done']} of {len(phases)} ({rel(run_dir)})"
+             if resuming else ""))
+    held = []
+    if apply:
+        for name in ("tick.lock", "spawn-queue.lock"):
+            (G / "runtime").mkdir(parents=True, exist_ok=True)
+            f = lock(G / "runtime" / name, LOCK_WAIT_S)
+            if f is None:
+                print(f"refused: runtime/{name} busy for {LOCK_WAIT_S} s (a tick or a start under way); rerun",
+                      file=sys.stderr)
+                return 1
+            held.append(f)
+    try:
+        return run(a, b, t, swap, apply, phases, pairs, run_dir, state if resuming else None)
+    finally:
+        for f in held:
+            f.close()
+
+
+def run(a, b, t, swap, apply, phases, pairs, run_dir, state) -> int:
+    hub = github()
+    plans = {old: plan(old, new, hub) for old, new in pairs}
+    refusals = []
+    me, anc = os.environ.get("GUILDERY_SESSION_ID", ""), ancestors()
+    for p, d in records():
+        if d.get("status") == "running" and d.get("id") != me and d.get("pid") not in anc:
+            why = next(((v, w) for v in (a, b) if (w := carries(p, d, v))), None)
+            if why:
+                refusals.append(f"session {str(d.get('id', p.stem))[:8]} {d.get('role')} running on {why[0]} ({why[1]})")
+    if state is None:
+        for old, _ in pairs:
+            s = plans[old][1]
+            if not (s["milestone"] or s["branch"]):
+                refusals.append(f"{old}: no milestone and no branch release/{old} on GitHub")
+        for v in [t] if swap else [b]:
+            if left := present(plan(v, v, hub)[1], history=False):
+                refusals.append(f"{v} already exists: {'; '.join(left)}")
+    for old, new in pairs:
+        print(f"\n{old} → {new}:")
+        for act in plans[old][0]:
+            print(f"  {act.kind:8} {act.text}")
+        if not plans[old][0]:
+            print("  nothing")
+    if swap:
+        print(f"\nIn three passes: {a} → {t}, {b} → {a}, {t} → {b}.")
+    gates = state["gates"] if state else {old: gate(old) for old, _ in pairs}
+    for old, _ in pairs:
+        print(f"bin/grill gate {old}: rc {gates[old][0]}" + (f" ({gates[old][1]})" if gates[old][1] else ""))
+    print()
+    untouched([a, b])
+    if refusals:
+        print("\nrefused, nothing changed:\n" + "\n".join(f"  {r}" for r in refusals), file=sys.stderr)
+        return 1
+    if not apply:
+        return 0
+
+    if state is None:
+        if run_dir.exists():   # a finished run of the same names: kept aside
+            run_dir.rename(run_dir.with_name(f"{run_dir.name}-{datetime.now(timezone.utc):%Y%m%dT%H%M%S}"))
+        run_dir.mkdir(parents=True)
+        files = sorted({f for old, _ in pairs for act in plans[old][0] for f in act.files if f.exists()})
+        with tarfile.open(run_dir / "backup.tgz", "w:gz") as tar:
+            for f in files:
+                tar.add(f, arcname=rel(f))
+        (run_dir / "manifest.tsv").write_text("pass\taction\tdetail\n")
+        state = {"mode": "swap" if swap else "rename", "phases": phases, "done": 0,
+                 "started_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                 "before": {old: plans[old][1] for old, _ in pairs}, "gates": gates}
+        (run_dir / "state.json").write_text(json.dumps(state, ensure_ascii=False, indent=1) + "\n")
+        print(f"\nbackup {rel(run_dir)}/backup.tgz ({len(files)} files) + manifest.tsv")
+    done = 0
+    with open(run_dir / "manifest.tsv", "a") as man:
+        for i in range(state["done"], len(phases)):
+            old, new = phases[i]
+            print(f"\npass {i + 1}/{len(phases)}: {old} → {new}")
+            for act in plan(old, new, github())[0]:
+                try:
+                    act.run()
+                except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as e:
+                    print(f"step failed, pass {i + 1} ({old} → {new}), {act.kind} {act.text}: {e}\n"
+                          f"nothing after it ran; release-rename {'--swap ' if swap else ''}{a} {b} --apply resumes",
+                          file=sys.stderr)
+                    event("release.rename", mode=state["mode"], **{"from": a, "to": b}, ok=False,
+                          failed=f"pass {i + 1} {act.kind}: {act.text}", error=str(e)[:300], actions=done)
+                    return 3
+                done += 1
+                man.write(f"{i + 1}\t{act.kind}\t{act.text}\n")
+                man.flush()
+                print(f"  done {act.kind:8} {act.text}")
+            state["done"] = i + 1
+            (run_dir / "state.json").write_text(json.dumps(state, ensure_ascii=False, indent=1) + "\n")
+
+    hub = github()
+    left = present(plan(t if swap else a, "@", hub)[1])
+    diffs, gates_after = [], {}
+    for old, new in pairs:
+        after = json.loads(json.dumps(plan(new, "@", hub)[1]))
+        for k, v in state["before"][old].items():
+            if k not in ("stack", "sessions") and after[k] != v:
+                diffs.append(f"{new} {k}: {after[k]} (was {old}'s {v})")
+        gates_after[new] = gate(new)
+        if gates_after[new] != state["gates"][old]:
+            diffs.append(f"bin/grill gate {new}: {gates_after[new]} (was {old}'s {state['gates'][old]})")
+    ok = not left and not diffs
+    event("release.rename", mode=state["mode"], **{"from": a, "to": b}, **({"via": t} if swap else {}), ok=ok,
+          actions=done, left=left, diffs=diffs, gates={v: g[0] for v, g in gates_after.items()},
+          backup=f"{rel(run_dir)}/backup.tgz")
+    print("\ncheck: " + ("nothing left under the old name; every store as before; gates as before" if ok else "FAILED"))
+    for x in left:
+        print(f"  left under {t if swap else a}: {x}")
+    for x in diffs:
+        print(f"  {x}")
+    return 0 if ok else 4
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -400,6 +400,24 @@ starts; each is a chantier and counts against the drive's cap like a builder:
     deleted, the secrets file read or printed. A red or missing `make ci` on
     the release's head (`d tree`) is not the host's: tell the Director.
 
+### Renaming or swapping a release (improve-2026-10-19-d4)
+A release renamed (`1.4.0` becomes `1.5.0`) or two swapped (« l'actuelle
+1.4.4 devient 1.4.5 et inversement ») is done by `bin/release-rename`, never
+by hand: `bin/release-rename <from> <to>` or `bin/release-rename --swap <a>
+<b>`, a dry run first (the guards and every action), then the same with
+`--apply`, in your turn, the one after his answer. It takes the tick's lock and
+the start queue's, so nothing starts on the old name meanwhile; it refuses
+while a running session carries either release (it names them: wait for their
+end, or stop them if he asked for the change now); a step that fails stops it
+(exit 3, the step named): rerun the same `--apply`, it resumes there. Exit 4:
+its check found an old name left or a store that differs; what it lists goes
+to the Director, `runtime/rename-…/backup.tgz` and `manifest.tsv` to go back.
+Then what it prints as not its own: Product gets L2, the roadmap and the
+traces in issue and PR bodies (`bin/guildery send product --thread
+scope-<x.y.z>`); you tell the sessions it lists (`bin/guildery tell`) and
+write the new names in your journal; never the old name in a command or a
+queued prompt afterwards.
+
 ## Drive
 The heartbeat's `drive` mail comes with a snapshot (sessions running, open
 release PRs, open asks, live stacks, quota). Work down this list and stop at
