@@ -645,6 +645,43 @@ html.galopen{overflow:hidden}
 .gq-todo>*{flex:none;white-space:nowrap}.gq-todo button.chip{cursor:pointer}
 .ask.gq.done{box-shadow:none;background:transparent}
 .grill-src{margin:4px 0 16px}.grill-src .links{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px}
+/* A grill's page (app.js grillWide, proposal 2026-10-19-d7): over 1000 px the questions take the main width, the
+   conversation a 360 px column beside them, or folded (conv-off) into a rail that reopens it; under 1000 px one column
+   as before, never folded. Cadrage, revue and mise au carré keep .grillpage as it is. */
+.gq-fold{display:none}
+.gq-rail{display:none;flex-direction:column;align-items:center;gap:10px;width:44px;min-height:0;padding:14px 0;border:1px solid var(--glass-line);
+  border-radius:var(--r3);background:var(--glass);box-shadow:var(--shadow);color:var(--ink2);font-weight:600;cursor:pointer;
+  -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+.gq-rail span{writing-mode:vertical-rl;white-space:nowrap}.gq-rail .ico{width:16px;height:16px}
+.gq-rail:hover,.gq-rail.unread{color:var(--accent)}.gq-rail.unread{border-color:var(--accent)}
+@media (min-width:1001px){
+  .grillpage.grill-wide{grid-template-columns:minmax(0,1fr) 360px}
+  .gq-fold{display:inline-flex}.convh button.chip.gq-fold{min-height:28px}
+  /* the narrow column's head and voices wrap to more rows than the wide one's: the chat gives them the room */
+  .grill-wide .grill-conv .chat{max-height:calc(100vh - var(--hdrh, 56px) - 380px);min-height:240px}
+  .grillpage.grill-wide.conv-off{grid-template-columns:minmax(0,1fr) auto}
+  .grill-wide.conv-off .grill-conv{background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+  .grill-wide.conv-off .grill-conv>:not(.gq-rail){display:none}
+  .grill-wide.conv-off .gq-rail{display:flex}}
+/* « Comment la Guildery s'y prend », folded to its line (grillBody) */
+.grill-how>summary{display:flex;align-items:center;gap:6px;cursor:pointer;list-style:none;font:600 15px/1.3 var(--serif);letter-spacing:-.015em}
+.grill-how>summary::-webkit-details-marker{display:none}
+.grill-how>summary .muted{font:400 13px/1.3 var(--font);letter-spacing:0}
+.grill-how:not([open]) .caret{transform:rotate(-90deg)}.grill-how[open]>summary{margin-bottom:10px}
+/* A question's answer cycle (grillCycle): « Ta réponse » → who reads → who explained, the explanation's first 3 lines
+   (13px/1.5 = 4.5em, plus a paragraph's .5em; the last fading; .fits when it holds: grillClampFit), the answer buttons under it */
+.gq-cycle{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;font-size:12.5px;color:var(--ink2)}
+.gq-cycle li{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px}
+.gq-cycle li+li::before{content:"→";color:var(--muted)}
+.gq-cycle li.live{color:var(--accent)}.gq-cycle li.live b{color:inherit}
+.gq-cycle li:has(details[open]){flex-basis:100%}
+.gq-cycle summary{cursor:pointer}.gq-cycle details[open]>summary{margin-bottom:6px}
+.gq-said{font-size:13px;line-height:1.5;color:var(--ink)}.gq-said p,.gq-said ul,.gq-said ol{margin:0 0 .5em}.gq-said>:last-child{margin-bottom:0}
+.gq-cycle .gq-said{padding:10px 12px;border-radius:var(--r2);background:var(--panel2)}
+.gq-expl{margin-top:8px;padding:10px 12px;border-radius:var(--r2);background:var(--panel2)}
+.gq-expl .clamp:not(.open){max-height:5em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 calc(100% - 1.5em),transparent);mask-image:linear-gradient(#000 calc(100% - 1.5em),transparent)}
+.gq-expl .clamp.fits{-webkit-mask-image:none;mask-image:none}.gq-expl .clamp.fits+button{display:none}
+.gq-expl .clamp+button{margin-top:6px}
 .banner.ok{background:var(--ok-soft);color:var(--ok)}
 /* The six steps of a release, the tabs of its card: cadrage → grill → construction → review → mise au carré → shipping */
 .steps{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;width:fit-content;max-width:100%;padding:4px;border:1px solid var(--glass-line);border-radius:var(--r3);background:var(--glass2);box-shadow:var(--shadow)}

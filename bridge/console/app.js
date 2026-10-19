@@ -1998,6 +1998,38 @@ function grillVisual(v, id, vis) {
   const wait = vis && (+t(vis.at) || 0) > last ? `<span class="chip run" title="${vis.by === "director" ? "demandée par toi" : "préparée d'office par le griller"} ${esc(dayhm(vis.at))}"><span class="dot live"></span>démo en préparation (Design)</span>` : "";
   return chip || wait ? `<div class="small" style="display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin:.4rem 0">${chip}${wait}</div>` : "";
 }
+// A question's answer cycle on its card (proposal 2026-10-19-d7): his answer to it in the grill's conversation shown
+// (curConv; grill = v, or topic = v for a topic grill; question = its id; the one `a` is, by its time), then the reply
+// whose reply_to is that message's id. A reply without one (Product answering several questions at once) is not
+// found: the card then says only what a.handled says.
+function grillReply(v, id, a) {
+  const msgs = threadMsgs(curConv("grill-" + v));
+  const mine = msgs.find(m => m.who === "director" && (m.grill === v || m.topic === v) && m.question === id && m.answer === a.answer && m.at === a.at);
+  return {mine, reply: mine && mine.message_id ? msgs.find(m => m.who !== "director" && m.reply_to === mine.message_id) : null};
+}
+// Its three times: « Ta réponse : À creuser » → « <porteur> lit… » → « <porteur> t'a expliqué ». An explanation
+// (« À creuser », or « Plus tard » to settle: reopen) shows its first 3 lines, « lire plus » for the rest, the answer
+// buttons right under it; any other reply (Product applying an option, « Autrement ») stays folded in its step.
+function grillCycle(v, q, a, key, reopen, {mine, reply: r}) {
+  const to = (mine && mine.to) || ((a.answer === "dig" || v.startsWith("topic-")) && q.owner ? q.owner : "product");
+  const who = esc(nameOf((r && r.from) || to)), you = `<li><span class="muted">Ta réponse :</span> <b>${esc(grillAnswerLabel(q, a.answer))}</b> <span class="muted">${dayhm(a.at)}</span></li>`;
+  if (!r) return a.handled ? "" : `<ol class="gq-cycle">${you}<li class="live"><span class="dot live"></span><b>${who}</b> lit…</li></ol>`;
+  const said = `<b>${who}</b> ${reopen ? "t'a expliqué" : "t'a répondu"} <span class="muted">${dayhm(r.at)}</span>`;
+  if (!reopen) return `<ol class="gq-cycle">${you}<li><details data-open="gqr-${esc(key)}" ${opened["gqr-" + key] ? "open" : ""}><summary>${said}</summary>
+      <div class="md gq-said">${md(r.body)}</div></details></li></ol>`;
+  const k = "gqx-" + key, o = opened[k];
+  return `<ol class="gq-cycle">${you}<li>${said}</li></ol>
+    <div class="gq-expl"><div class="md gq-said clamp ${o ? "open" : ""}">${md(r.body)}</div>
+      <button class="small" aria-expanded="${o ? "true" : "false"}" onclick="opened['${esc(k)}']=!opened['${esc(k)}'];render()">${o ? "réduire" : "lire plus"}</button></div>`;
+}
+// An explanation that holds in its 3 lines gets .fits: no fade, no « lire plus » (as impClampFit, measured after each render).
+function grillClampFit() {
+  document.querySelectorAll(".gq-expl .clamp").forEach(el => {
+    if (!el.getClientRects().length) return;
+    el.classList.toggle("fits", !el.classList.contains("open") && el.scrollHeight <= el.clientHeight + 1);
+  });
+}
+window.addEventListener("resize", grillClampFit);
 function grillCard(v, q, a, vis) {
   const key = `gq-${v}-${q.id}`, sel = choice[key], rec = q.recommendation || {};
   const opts = (Array.isArray(q.options) ? q.options : []).filter(o => o && o.key);
@@ -2010,19 +2042,22 @@ function grillCard(v, q, a, vis) {
     <div class="q">${linkify(q.question, S.repo)}</div>
     ${q.context ? `<div class="why">${linkify(q.context, S.repo)}</div>` : ""}${grillVisual(v, q.id, vis)}
     ${q.approach ? `<div class="why"><b>Approche de la Guildery :</b> ${linkify(q.approach, S.repo)}</div>` : ""}`;
-  if (a && !sel) return `<div class="ask gq${open ? "" : " done"}" id="${esc(key)}">${head}
-    <div class="sent">→ ${esc(grillAnswerLabel(q, a.answer))} · ${dayhm(a.at)} ${a.handled ? "· traitée" : `· en attente ${(a.answer === "dig" || v.startsWith("topic-")) && q.owner ? "de " + esc(nameOf(q.owner)) : "de Product"}`}
-      <button class="small" onclick="choice['${esc(key)}']='other';render()">répondre à nouveau</button></div></div>`;
+  // Explained (« À creuser », or « Plus tard » to settle) and the reply found: the answer buttons open under it.
+  const rp = a ? grillReply(v, q.id, a) : {}, reopen = !!rp.reply && a.handled && (a.answer === "dig" || grillToSettle(q, a));
+  const cycle = a ? grillCycle(v, q, a, key, reopen, rp) : "";
+  const again = `<button class="small" onclick="choice['${esc(key)}']='other';render()">répondre à nouveau</button>`;
+  if (a && !sel && !reopen) return `<div class="ask gq${open ? "" : " done"}" id="${esc(key)}">${head}
+    ${cycle ? `${cycle}<div class="sent">${again}</div>` : `<div class="sent">→ ${esc(grillAnswerLabel(q, a.answer))} · ${dayhm(a.at)} · traitée ${again}</div>`}</div>`;
   const optBtns = opts.map(o => `<button class="${sel === o.key ? "sel" : ""} ${rec.key === o.key ? "rec" : ""}" ${pick(o.key)}><b>${esc(o.key)}</b>
       <span>${linkify(o.label, S.repo)}${rec.key === o.key ? `<span class="rec-tag">recommandé</span>` : ""}</span>
       ${o.effect ? `<span class="eff">${linkify(o.effect, S.repo)}</span>` : ""}</button>`).join("");
   const ph = {other: "Ce que tu veux à la place (requis)", dig: "Ce qui te manque pour trancher (facultatif)", visual: "Ce que tu veux voir (facultatif) : « toute la page sur téléphone »"}[sel] || "Note (facultative)";
-  return `<div class="ask gq" id="${esc(key)}">${head}
+  return `<div class="ask gq" id="${esc(key)}">${head}${cycle}
     ${opts.length ? `<div class="opts stack">${optBtns}</div>` : ""}
     ${rec.text ? `<div class="recwhy"><b>${opts.length ? "Pourquoi " + esc(rec.key || "") : "Recommandé"} :</b> ${linkify(rec.text, S.repo)}</div>` : ""}
     <div class="opts">${opts.length ? "" : `<button class="${sel === "agree" ? "sel" : ""}" ${pick("agree")} ${rec.text ? "" : "disabled"}>D'accord</button>`}
       <button class="${sel === "other" ? "sel" : ""}" ${pick("other")}>Autrement…</button>
-      <button class="${sel === "dig" ? "sel" : ""}" ${pick("dig")} title="${esc(nameOf(q.owner || "product"))} t'explique dans la conversation, sans rien changer">À creuser</button>
+      <button class="${sel === "dig" ? "sel" : ""}" ${pick("dig")} title="${esc(nameOf(q.owner || "product"))} t'explique ici et dans la conversation, sans rien changer">À creuser</button>
       <button class="${sel === "later" ? "sel" : ""}" ${pick("later")}>Plus tard</button>
       ${v.startsWith("topic-") ? "" : `<button class="${sel === "visual" ? "sel" : ""}" ${pick("visual")} title="Design te prépare une démo ou un prototype de l'écran ; ce n'est pas une réponse, la carte reste à trancher">Montre-moi</button>`}</div>
     ${sel ? `<div class="form"><textarea data-draft="${esc(key)}" placeholder="${ph}"></textarea>
@@ -2143,19 +2178,21 @@ function grillBody(rel) {
         <div><button class="primary small" ${waiting ? "disabled" : ""} onclick="askGrill('${esc(v)}')">${g ? "Nouvelle série de questions" : "Préparer le grill"}</button>
         ${g && g.focus ? `<span class="small muted">Focus de cette série : ${linkify(g.focus, S.repo)}</span>` : ""}</div></div>
     </section>`;
-  if (!g) return `<div class="grillpage"><div>${head}</div>${grillConv(v)}</div>`;
+  if (!g) return grillWide(head, grillConv(v));
   const p = g.plan || {}, ap = g.approach || {}, list = (xs, tag = "ul") => (xs || []).length ? `<${tag}>${xs.map(x => `<li>${linkify(x, S.repo)}</li>`).join("")}</${tag}>` : "";
   const plan = `<section class="panel grill-sec"><h2 class="sec">Ce qui est prévu</h2>
       ${p.goal ? `<p>${linkify(p.goal, S.repo)}</p>` : ""}${p.nature ? `<p class="small muted">${linkify(p.nature, S.repo)}</p>` : ""}
       ${(p.scope || []).map(s => `<div class="sig"><span>${ghRef(s.ref)} <b>${esc(s.title || "")}</b> ${s.what ? `<span class="muted">· ${linkify(s.what, S.repo)}</span>` : ""}</span>${s.status ? `<b class="muted">${esc(s.status)}</b>` : ""}</div>`).join("")}
       ${(p.out_of_scope || []).length ? `<div class="small muted" style="margin-top:.6rem">Hors de cette release</div>${list(p.out_of_scope)}` : ""}
     </section>
-    <section class="panel grill-sec"><h2 class="sec">Comment la Guildery s'y prend</h2>
+    <details class="panel grill-sec grill-how" data-open="grill-how-${esc(v)}" ${opened["grill-how-" + v] ? "open" : ""}>
+      <summary><span class="caret">${ico("chev")}</span><b>Comment la Guildery s'y prend</b><span class="muted">${[[ap.steps, "étape"], [ap.risks, "risque"]]
+        .filter(([xs]) => (xs || []).length).map(([xs, w]) => ` · ${xs.length} ${w}${xs.length > 1 ? "s" : ""}`).join("")}</span></summary>
       ${ap.summary ? `<p>${linkify(ap.summary, S.repo)}</p>` : ""}
       ${(ap.steps || []).length ? `<div class="small muted">Étapes</div>${list(ap.steps, "ol")}` : ""}
       ${(ap.assumptions || []).length ? `<div class="small muted">Ce que le plan tient pour acquis</div>${list(ap.assumptions)}` : ""}
       ${(ap.risks || []).length ? `<div class="small muted">Risques</div>${list(ap.risks)}` : ""}
-    </section>`;
+    </details>`;
   const all = opened["grill-all-" + v], hidden = qs.filter(q => ans[q.id] && !grillToSettle(q, ans[q.id])).length;
   const themes = grillThemes(GRILL_THEMES, qs);
   const groups = grillGroups(v, qs, ans, themes, G.visuals);
@@ -2166,12 +2203,25 @@ function grillBody(rel) {
       ${groups || `<div class="empty">${qs.length ? "Tout est répondu. Une nouvelle série creusera ce que tes réponses ont ouvert." : "Aucune question dans cette série."}</div>`}</section>`;
   const sources = (g.sources || []).length ? `<details class="small grill-src" data-open="grill-src-${esc(v)}" ${opened["grill-src-" + v] ? "open" : ""}><summary class="muted">Sources lues (${g.sources.length})</summary>
       <div class="links">${g.sources.map(grillSource).join("")}</div></details>` : "";
-  return `<div class="grillpage"><div>${head}${plan}${questions}${sources}</div>${grillConv(v)}</div>`;
+  return grillWide(head + plan + questions + sources, grillConv(v));
 }
 function grillConv(v) {
-  return `<section class="panel convo grill-conv">${convPanel("grill-" + v, {chatId: "chat-grill-" + v, title: "Conversation du grill",
+  return grillSide("grill-" + v, {chatId: "chat-grill-" + v, title: "Conversation du grill",
     placeholder: "Conteste l'approche, pousse une question… « @tech … » pour t'adresser à Tech (Ctrl+Entrée)",
-    empty: "Tes réponses aux questions arrivent ici : Product les applique au plan de la release, avec le département qui porte la question, et te dit ce qui a changé. « À creuser » va droit au porteur."})}</section>`;
+    empty: "Tes réponses aux questions arrivent ici : Product les applique au plan de la release, avec le département qui porte la question, et te dit ce qui a changé. « À creuser » va droit au porteur."});
+}
+// A grill's page (release and topic grills, proposal 2026-10-19-d7): its questions over the main width, the conversation
+// a 360 px column beside them over 1000 px, folded on his click into a « Conversation (n non lus) » rail that reopens it
+// (store grillConvOff: every grill, this browser); under 1000 px one column as before, never folded (console.css .grill-wide).
+const grillConvOff = () => !!store("grillConvOff");
+function grillConvFold(off) { store("grillConvOff", off); render(); }
+const grillWide = (main, side) => `<div class="grillpage grill-wide${grillConvOff() ? " conv-off" : ""}"><div>${main}</div>${side}</div>`;
+// Unread: the replies since the conversation was last shown (markConvSeen, once it is laid out: not while folded).
+function grillSide(subj, o) {
+  const id = curConv(subj), s = convSeen(), since = t(s[id] || s["*"]);
+  const n = threadMsgs(id).filter(m => m.who === "guildery" && t(m.at) > since).length, unread = n ? ` (${n} non lu${n > 1 ? "s" : ""})` : "";
+  return `<section class="panel convo grill-conv"><button type="button" class="gq-rail${n ? " unread" : ""}" onclick="grillConvFold(false)" title="Rouvrir la conversation">${ico("chat")}<span>Conversation${unread}</span></button>
+    ${convPanel(subj, {...o, tools: `<button class="chip gq-fold" style="border:0" onclick="grillConvFold(true)" title="Replier la conversation : les questions prennent toute la largeur">Replier</button>`})}</section>`;
 }
 
 // A topic grill (bin/grill topic, Director 2026-10-03): one feature agents get
@@ -2233,10 +2283,10 @@ function renderTopicGrill(id, name) {
         <div><button class="primary small" ${waiting ? "disabled" : ""} onclick="askTopicSeries('${esc(name)}')">${g ? "Nouvelle série de questions" : "Relancer la préparation"}</button>
         ${g && g.focus ? `<span class="small muted">Focus de cette série : ${esc(g.focus)}</span>` : ""}</div></div>
     </section>`;
-  const conv = `<section class="panel convo grill-conv">${convPanel("grill-" + name, {chatId: "chat-grill-" + name, title: "Conversation du grill",
+  const conv = grillSide("grill-" + name, {chatId: "chat-grill-" + name, title: "Conversation du grill",
     placeholder: `Conteste, précise… (Ctrl+Entrée)`,
-    empty: `Tes réponses aux questions arrivent ici : ${nameOf(T.owner)} les note pour la doc de la feature et te dit ce qu'il en fait.`})}</section>`;
-  if (!g) return back + `<div class="grillpage"><div>${head}</div>${conv}</div>`;
+    empty: `Tes réponses aux questions arrivent ici : ${nameOf(T.owner)} les note pour la doc de la feature et te dit ce qu'il en fait.`});
+  if (!g) return back + grillWide(head, conv);
   const s = g.summary || {}, list = xs => (xs || []).length ? `<ul>${xs.map(x => `<li>${linkify(x, S.repo)}</li>`).join("")}</ul>` : "";
   const summary = `<section class="panel grill-sec"><h2 class="sec">Ce que disent les sources</h2>
       ${[["what", "À quoi elle sert"], ["design", "Comment elle est pensée"], ["implementation", "Comment elle est construite"]].map(([k, l]) => s[k] ? `<div class="small muted">${l}</div><p>${linkify(s[k], S.repo)}</p>` : "").join("")}
@@ -2252,7 +2302,7 @@ function renderTopicGrill(id, name) {
       ${groups || `<div class="empty">${qs.length ? "Tout est répondu." : "Aucune question dans cette série."}</div>`}</section>`;
   const sources = (g.sources || []).length ? `<details class="small grill-src"><summary class="muted">Sources lues (${g.sources.length})</summary>
       <div class="links">${g.sources.map(grillSource).join("")}</div></details>` : "";
-  return back + `<div class="grillpage"><div>${head}${summary}${questions}${sources}</div>${conv}</div>`;
+  return back + grillWide(head + summary + questions + sources, conv);
 }
 
 // ------------------------------------------------------------- release review
@@ -4006,7 +4056,7 @@ function convPanel(subj, o = {}) {
   const sel = (name, cur, opts) => `<select onchange="setConv(${q(id)}, {${name}: this.value})">${opts.map(([v, l]) => `<option value="${esc(v)}" ${v === (cur || "") ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
   return `<div class="convh"><span class="small">${o.back ? `<button class="chip" style="border:0" onclick="${o.back}">← Conversations</button> ` : ""}${t ? `<b>${esc(o.title || t.title || "Conversation")}</b> <span class="muted">· depuis ${dayhm(t.started)}</span>`
         : `<b>Nouvelle conversation</b> <span class="muted">· ${esc(nameOf(agent))} repart de zéro</span>`}</span>
-      <span class="chips">${committee ? "" : `<button class="chip" style="border:0" title="Modèle et effort de la prochaine réponse : cliquer pour changer" onclick="opened['cfg-${esc(id)}']=!opened['cfg-${esc(id)}'];render()">🤖 ${esc(model)}${effort ? " · " + esc(effort) : ""} ⚙</button>`}
+      <span class="chips">${o.tools || ""}${committee ? "" : `<button class="chip" style="border:0" title="Modèle et effort de la prochaine réponse : cliquer pour changer" onclick="opened['cfg-${esc(id)}']=!opened['cfg-${esc(id)}'];render()">🤖 ${esc(model)}${effort ? " · " + esc(effort) : ""} ⚙</button>`}
         <button class="chip" style="border:0" title="Voix de « écouter » : cliquer pour entendre les trois et choisir" onclick="opened.tts=!opened.tts;render()">🔊 ${esc(ttsName(ttsVoice()))}</button>
         ${MIC && !committee ? vmBtn(subj, id) : ""}
         ${pct != null ? `<span class="chip ${warn ? "warn" : ""}" title="${Math.round((t.context_tokens || 0) / 1000)}k / ${Math.round((t.context_window || 0) / 1000)}k tokens relus à chaque réponse">contexte ${pct} %</span>` : ""}
@@ -5020,6 +5070,7 @@ function render() {
   phoneConv = phone ? phone.dataset.conv : "";
   if (tab === "chat" || (thread && thread.id === "dept-governor")) markChatSeen();   // the maestro's thread, its tab or the Boîte's sheet
   document.querySelectorAll(".chat[data-conv^='dept-']").forEach(c => markConvSeen(c.dataset.conv));   // opened (drawer or dept/<id>): seen
+  document.querySelectorAll(".grill-wide .grill-conv .chat").forEach(c => { if (c.getClientRects().length) markConvSeen(c.dataset.conv); });   // a grill's, unless folded
   document.documentElement.classList.toggle("galopen", !!gal || !!dv);
   // zoom only in the gallery (proposal 2026-10-06-d47); back to the locked viewport, the browser resets the scale to 1
   const vp = document.querySelector('meta[name="viewport"]'), vpWant = gal ? "width=device-width, initial-scale=1" : "width=device-width, initial-scale=1, maximum-scale=1";
@@ -5028,6 +5079,7 @@ function render() {
   if (cur && seen !== galSeen) cur.scrollIntoView({block: "nearest", inline: "nearest"});
   galSeen = seen;
   impClampFit();
+  grillClampFit();
   railWatch();
   grillHeld();
   if (bandAt !== tab) { bandAt = tab; stripKeep(document.querySelector("main nav.compact")); }   // a new view only: he may scroll it
