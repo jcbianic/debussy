@@ -601,7 +601,7 @@ html.galopen{overflow:hidden}
 /* A release step opened from the Boîte (openStep, proposal 2026-10-06-d30): one block scrolling over the sheet's full
    width, not the detail|conversation grid (the step holds its own conversation, stuck to the sheet's top, sized to it) */
 .drawer .db.step{display:block;overflow-y:auto;overscroll-behavior:contain;padding:16px}
-.drawer .db.step .stepruns{margin-bottom:14px}.drawer .db.step .grill-conv{top:0}
+.drawer .db.step .stepruns{margin-bottom:14px}.drawer .db.step .grill-conv,.drawer .db.step .gq-todo{top:0}
 .drawer .db.step>.detail{max-height:none;border:1px solid var(--line);border-radius:var(--r2);margin-bottom:12px}
 @media (min-width:601px){.drawer .db.step .grill-conv .chat{max-height:calc(min(80vh, 920px) - 300px);min-height:200px}}
 .detail{padding:14px 16px;border-bottom:1px solid var(--line);overflow-y:auto;max-height:40vh}
@@ -638,6 +638,11 @@ html.galopen{overflow:hidden}
 .grill-conv .chat{max-height:calc(100vh - var(--hdrh, 56px) - 260px);min-height:280px}
 .gq-theme{font-size:14px;font-weight:650;color:var(--ink2);margin:18px 0 8px;display:flex;gap:8px}
 .gq-meta{display:flex;gap:4px 10px;align-items:center;flex-wrap:wrap}
+/* « À répondre » (app.js grillTodo): the questions still his, one line sticky under the header and the releases' strip
+   (--railh, railWatch); scrolled sideways when it overflows (a phone). */
+.gq-todo{position:sticky;top:calc(var(--hdrh, 56px) + var(--railh, 0px));z-index:8;display:flex;flex-wrap:nowrap;align-items:center;gap:6px;overflow-x:auto;
+  margin:0 0 8px;padding:6px 8px;background:var(--glass-top);border:1px solid var(--glass-line);border-radius:var(--r3);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+.gq-todo>*{flex:none;white-space:nowrap}.gq-todo button.chip{cursor:pointer}
 .ask.gq.done{box-shadow:none;background:transparent}
 .grill-src{margin:4px 0 16px}.grill-src .links{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px}
 .banner.ok{background:var(--ok-soft);color:var(--ok)}

@@ -1273,6 +1273,9 @@ function railMark(id) {
 function railWatch() {
   const bar = matchMedia("(min-width:1001px)").matches && document.querySelector("main>.relbar, main>.relrail"), barh = bar ? bar.offsetHeight : 0;
   document.documentElement.style.setProperty("--relbarh", barh + "px");
+  // The sticky strip at any width (on a phone, the rail alone, sticky under the header): what the grill's « À répondre » sits under.
+  const strip = bar || document.querySelector("main .relrail");
+  document.documentElement.style.setProperty("--railh", (strip && getComputedStyle(strip).position === "sticky" ? strip.offsetHeight : 0) + "px");
   const rail = document.querySelector(".relrail");
   const cards = rail && window.IntersectionObserver ? [...rail.querySelectorAll("a")].map(a => document.getElementById(a.dataset.rail)).filter(Boolean) : [];
   const top = Math.round((parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--hdrh")) || 56) + barh + 12);
@@ -1990,14 +1993,31 @@ function grillCard(v, q, a, vis) {
       <div><button class="primary small" ${busy[key] ? "disabled" : ""} onclick="sendGrill('${esc(v)}','${esc(q.id)}')">${sel === "visual" ? "Demander à Design" : "Envoyer"}</button>
       <button class="small" onclick="choice['${esc(key)}']=null;render()">annuler</button></div></div>` : ""}</div>`;
 }
+// An answer sent, the console brings the next question still his (grillOpenIds, in the order before the send: the
+// one after this, else the first); « Montre-moi » is no answer, nothing moves. The refresh that then takes the
+// answered card away shifts the page by its height: the card brought is centered again then (grillHeld).
 function sendGrill(v, id) {
   const key = `gq-${v}-${id}`, c = choice[key], note = (drafts[key] || "").trim();
   if (c === "other" && !note) return alert("Dis ce que tu veux à la place.");
   const topic = v.startsWith("topic-");   // a topic grill's answer goes to its owner (renderTopicGrill)
   if (c === "visual") return send(key, "/api/grill/visual", {version: v, question: id, note, thread: curConv("grill-" + v)},
        () => { delete drafts[key]; choice[key] = null; });
+  const {qs, ans, themes} = grillOf(v), open = grillOpenIds(qs, ans, themes), i = open.indexOf(id), rest = open.filter(x => x !== id);
+  const next = rest.length ? rest[Math.max(i, 0) % rest.length] : null;
   send(key, topic ? "/api/grill/topic/answer" : "/api/grill/answer", {[topic ? "topic" : "version"]: v, question: id, choice: c, note, thread: curConv("grill-" + v)},
-       () => { delete drafts[key]; choice[key] = null; });
+       () => { delete drafts[key]; choice[key] = null;
+         if (next) { grillHold = {v, id: next, from: id, until: Date.now() + 15000}; requestAnimationFrame(() => grillGoto(v, next)); } });   // after send's render
+}
+// The card sendGrill brought, held until the answered one leaves (a render) or 15 s; his own wheel, touch or key lets go.
+let grillHold = null;
+["wheel", "touchmove", "keydown"].forEach(e => addEventListener(e, () => { grillHold = null; }, {passive: true}));
+function grillHeld() {
+  const h = grillHold;
+  if (!h || Date.now() > h.until) { grillHold = null; return; }
+  if (document.getElementById(`gq-${h.v}-${h.from}`)) return;   // not gone yet: nothing shifted
+  grillHold = null;
+  const el = document.getElementById(`gq-${h.v}-${h.id}`);
+  if (el) el.scrollIntoView({block: "center"});
 }
 function askGrill(v) {
   const k = "grill-focus-" + v;
@@ -2013,6 +2033,29 @@ function grillSource(s) {
   const p = String(s.path || "");
   return SERVED.some(x => p.startsWith(x)) && !p.includes("..") ? `<a href="/files/${p.split("/").map(encodeURIComponent).join("/")}" target="_blank" rel="noopener">${esc(s.label || p)}</a>`
     : `<span>${esc(s.label || "")} <code>${esc(p)}</code></span>`;
+}
+// A grill's themes: the base ones (GRILL_THEMES, TOPIC_THEMES), then any other its questions name.
+const grillThemes = (base, qs) => [...base, ...[...new Set(qs.map(q => q.theme))].filter(t => !base.some(([k]) => k === t)).map(t => [t, t || "Autres"])];
+// A grill by its key (a release's version, a topic grill's name): its questions, his answers, its themes.
+function grillOf(v) {
+  const topic = v.startsWith("topic-"), G = topic ? topicOf(v) : ((S.releases || []).find(r => r.version === v) || {}).grill;
+  const qs = ((G && G.doc && G.doc.questions) || []).filter(q => q && q.id);
+  return {qs, ans: (G && G.answers) || {}, themes: grillThemes(topic ? TOPIC_THEMES : GRILL_THEMES, qs)};
+}
+// The questions still his, in grillGroups' order (by theme, those « à trancher » first in theme): the unanswered, and
+// the high-stakes ones « Plus tard » or « À creuser » left open once Product (or the owner) has replied; an answer
+// it still has to handle is not his to give again.
+function grillOpenIds(qs, ans, themes) {
+  const open = q => !ans[q.id] || (grillToSettle(q, ans[q.id]) && ans[q.id].handled);
+  return themes.flatMap(([k]) => qs.filter(q => q.theme === k && open(q))
+    .sort((x, y) => grillToSettle(y, ans[y.id]) - grillToSettle(x, ans[x.id]))).map(q => q.id);
+}
+// « À répondre (n) » atop the questions, sticky under the header (console.css .gq-todo): a chip per question still
+// his, warn when high-stakes, « à trancher » when left open; a click brings its card. Nothing once none is left.
+function grillTodo(v, qs, ans, themes) {
+  const ids = grillOpenIds(qs, ans, themes), byId = Object.fromEntries(qs.map(q => [q.id, q]));
+  return ids.length ? `<nav class="gq-todo" aria-label="Questions à répondre"><span class="small muted">À répondre (${ids.length})</span>${ids.map(id => { const q = byId[id];
+    return `<button type="button" class="chip${q.stakes === "high" ? " warn" : ""}" title="${esc(String(q.question || "").slice(0, 160))}" onclick="grillGoto('${esc(v)}','${esc(id)}')">${esc(id)}${grillToSettle(q, ans[id]) ? " · à trancher" : ""}</button>`; }).join("")}</nav>` : "";
 }
 // A grill's questions by theme (release and topic grills): the unanswered ones, the high-stakes ones still to settle
 // (first in their theme), the one he answers again; the others only behind « voir aussi les répondues ».
@@ -2078,10 +2121,11 @@ function grillBody(rel) {
       ${(ap.risks || []).length ? `<div class="small muted">Risques</div>${list(ap.risks)}` : ""}
     </section>`;
   const all = opened["grill-all-" + v], hidden = qs.filter(q => ans[q.id] && !grillToSettle(q, ans[q.id])).length;
-  const themes = [...GRILL_THEMES, ...[...new Set(qs.map(q => q.theme))].filter(t => !GRILL_THEMES.some(([k]) => k === t)).map(t => [t, t || "Autres"])];
+  const themes = grillThemes(GRILL_THEMES, qs);
   const groups = grillGroups(v, qs, ans, themes, G.visuals);
   const questions = `<section class="grill-qs"><h2 class="sec">Questions <span class="chip ${answered === qs.length ? "ok" : "acc"}">${answered}/${qs.length} répondues</span>
       ${hidden ? `<button class="small" onclick="opened['grill-all-${esc(v)}']=${all ? 0 : 1};render()">${all ? "masquer les répondues" : hidden > 1 ? `voir aussi les ${hidden} répondues` : "voir aussi la répondue"}</button>` : ""}</h2>
+      ${grillTodo(v, qs, ans, themes)}
       ${g.done ? `<div class="banner small">${linkify(g.done, S.repo)}</div>` : ""}
       ${groups || `<div class="empty">${qs.length ? "Tout est répondu. Une nouvelle série creusera ce que tes réponses ont ouvert." : "Aucune question dans cette série."}</div>`}</section>`;
   const sources = (g.sources || []).length ? `<details class="small grill-src" data-open="grill-src-${esc(v)}" ${opened["grill-src-" + v] ? "open" : ""}><summary class="muted">Sources lues (${g.sources.length})</summary>
@@ -2163,10 +2207,11 @@ function renderTopicGrill(id, name) {
       ${(s.docs || []).length ? `<div class="small muted">Les docs</div>${list(s.docs.map(x => `${x.path || ""} · ${x.state || ""} : ${x.says || ""}`))}` : ""}
       ${s.target_doc ? `<div class="small muted">La doc à réécrire</div><p>${linkify(s.target_doc, S.repo)}</p>` : ""}</section>`;
   const all = opened["grill-all-" + name], hidden = qs.filter(q => ans[q.id] && !grillToSettle(q, ans[q.id])).length;
-  const themes = [...TOPIC_THEMES, ...[...new Set(qs.map(q => q.theme))].filter(t => !TOPIC_THEMES.some(([k]) => k === t)).map(t => [t, t || "Autres"])];
+  const themes = grillThemes(TOPIC_THEMES, qs);
   const groups = grillGroups(name, qs, ans, themes);
   const questions = `<section class="grill-qs"><h2 class="sec">Questions <span class="chip ${answered === qs.length ? "ok" : "acc"}">${answered}/${qs.length} répondues</span>
       ${hidden ? `<button class="small" onclick="opened['grill-all-${esc(name)}']=${all ? 0 : 1};render()">${all ? "masquer les répondues" : "voir aussi les répondues"}</button>` : ""}</h2>
+      ${grillTodo(name, qs, ans, themes)}
       ${g.done ? `<div class="banner small">${linkify(g.done, S.repo)}</div>` : ""}
       ${groups || `<div class="empty">${qs.length ? "Tout est répondu." : "Aucune question dans cette série."}</div>`}</section>`;
   const sources = (g.sources || []).length ? `<details class="small grill-src"><summary class="muted">Sources lues (${g.sources.length})</summary>
@@ -4946,6 +4991,7 @@ function render() {
   galSeen = seen;
   impClampFit();
   railWatch();
+  grillHeld();
   if (bandAt !== tab) { bandAt = tab; stripKeep(document.querySelector("main nav.compact")); }   // a new view only: he may scroll it
   vmWatch();
 }
