@@ -1,6 +1,9 @@
 """bin/verify's kick_worker from a session: the worker it starts outlives that
-session's reaper (bin/lib/reap.py), since it runs in a scope of its own; its
-make ci takes 30 min to 2 h, far past the turn that asked for it."""
+session's reaper (bin/lib/reap.py), since it runs as a transient service of its
+own; its make ci takes 30 min to 2 h, far past the turn that asked for it. And it
+takes the Guildery's environment, not the session's (Director 2026-10-18, ask
+4ff04b606e): the session's PATH (its Node) and variables stay out, guildery.conf's
+exports (its caches off /) are there."""
 import json
 import os
 import signal
@@ -35,9 +38,9 @@ def proc(pid: int, name: str) -> bytes:
 
 class KickedWorker(unittest.TestCase):
     def setUp(self):
-        if not shutil.which("systemd-run") or subprocess.run(["systemd-run", "--user", "--scope", "--quiet", "--collect", "true"],
+        if not shutil.which("systemd-run") or subprocess.run(["systemd-run", "--user", "--wait", "--quiet", "--collect", "true"],
                                                              capture_output=True).returncode:
-            self.skipTest("no systemd user manager to start a scope")
+            self.skipTest("no systemd user manager to start a service")
         self.home = tmp_home(self)
         self.sid = str(uuid.uuid4())
         v = self.home / "runtime/verify"
@@ -67,13 +70,24 @@ class KickedWorker(unittest.TestCase):
             time.sleep(0.1)
         self.fail(f"no worker took the slot: {(self.home / 'runtime/logs/verify.log').read_text()}")
 
-    def test_worker_kicked_from_a_session_survives_its_reaper(self):
-        env = {**os.environ, "GUILDERY_HOME": str(self.home), "GUILDERY_SESSION_ID": self.sid,
+    def test_worker_kicked_from_a_session_survives_its_reaper_with_the_guildery_environment(self):
+        session_path = f"{self.home}/session-bin:/usr/bin:/bin"
+        env = {**os.environ, "GUILDERY_HOME": str(self.home), "GUILDERY_SESSION_ID": self.sid, "PATH": session_path,
                "GUILDERY_CACHE": str(self.home / "absent/cache"), "SECRETS_FILE": str(self.home / "absent.env")}
         subprocess.run([sys.executable, "-c", KICK, str(ROOT / "bin/verify")], env=env, check=True)
         pid = self.worker()
-        self.assertIn(f"GUILDERY_SESSION_ID={self.sid}".encode(), proc(pid, "environ").split(b"\0"))
+        environ = dict(e.split(b"=", 1) for e in proc(pid, "environ").split(b"\0") if b"=" in e)
+        self.assertNotIn(b"GUILDERY_SESSION_ID", environ)
+        self.assertNotEqual(environ.get(b"PATH"), session_path.encode())
+        self.assertEqual(environ.get(b"GUILDERY_HOME"), str(self.home).encode())
+        # guildery.conf's caches as the worker's own guildery.conf sees them (not the session's
+        # GUILDERY_CACHE, whose parent is absent: nothing exported there).
+        conf = subprocess.run(["bash", "-c", '. "$0" >/dev/null; printf %s "${TMPDIR-}"', str(ROOT / "guildery.conf")],
+                              env={"HOME": os.environ["HOME"], "PATH": "/usr/bin:/bin", "GUILDERY_HOME": str(self.home)},
+                              capture_output=True, text=True, check=True).stdout
+        self.assertEqual(environ.get(b"TMPDIR", b"").decode(), conf)
         self.assertIn(b"/guildery-verify-worker-", proc(pid, "cgroup"))
+        self.assertIn(b".service", proc(pid, "cgroup"))
         self.assertNotIn(pid, reap.candidates(self.sid, os.getpid()))
         self.assertEqual(reap.reap(self.sid, os.getpid(), grace=1), [])
         self.assertTrue(proc(pid, "stat"))

@@ -6423,19 +6423,13 @@ def wake():
 
 
 def start_verify_worker():
-    """`bin/verify worker`, detached, when the Répétitions are back on. In a systemd scope of its
-    own, as bin/verify's kick_worker: a console restart must not kill a make ci in the slot.
-    No systemd-run (macOS): a new session; bin/tick starts one at its next pass anyway. A
-    worker already alive: this one exits at once (flock on runtime/verify/slot.lock)."""
-    cmd = [str(HOME / "bin/verify"), "worker"]
+    """`bin/verify kick`, detached, when the Répétitions are back on: the worker in a transient
+    service of its own (kick_worker), with the Guildery's environment, not the console's; a
+    console restart does not touch a make ci in the slot. A worker already alive: nothing starts."""
     (RUNTIME / "logs").mkdir(parents=True, exist_ok=True)
     with open(RUNTIME / "logs/verify.log", "a") as out:
-        try:
-            subprocess.Popen(["systemd-run", "--user", "--scope", "--quiet", "--collect",
-                              f"--unit=guildery-verify-worker-console-{time.time_ns()}", *cmd],
-                             stdin=subprocess.DEVNULL, stdout=out, stderr=out, start_new_session=True)
-        except OSError:
-            subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=out, stderr=out, start_new_session=True)
+        subprocess.Popen([str(HOME / "bin/verify"), "kick"], stdin=subprocess.DEVNULL, stdout=out, stderr=out,
+                         start_new_session=True)
 
 
 def sniff(kind: str, ext: str, data: bytes) -> bool:

@@ -24,10 +24,21 @@ concurrent runs share it]. Result: timeouts, flaky reds, 10+ minute runs.
 ## Design
 - One slot. A request = `{pr, worktree, commit, mode: fast|full, requester}` dropped as a
   file in `runtime/verify/queue/`.
-- One worker (`bin/verify worker`, flock on `runtime/verify/slot.lock`) takes requests
+- One worker (`bin/verify worker`, flock on `runtime/verify/slot.lock`, its pid written in it) takes requests
   FIFO (a release's make ci first since d16, then a deps lot's since d28, then an auto lot's, below), checks the worktree is clean on that commit, runs `make ci-fast` (or `make ci`) there,
   copies `logs/ci/runs/<sha>.<mode>` and the tail of `failures.md` to
   `runtime/verify/results/<id>.json`.
+- The worker takes the Guildery's environment, never its starter's (Director 2026-10-18,
+  ask 4ff04b606e: Node « se règle au niveau environnemental », a test run started
+  « de façon déterministe »). `kick_worker` starts it, unless one is alive, as a transient
+  service of the user manager, `guildery-verify-worker-<pid>` (`systemd-run --user`, not a
+  scope; output to `runtime/logs/verify.log`), whoever kicks: `bin/tick` each pass and the
+  console through `bin/verify kick`, a session's `request`, `release`, `deps`, `auto`. Its
+  environment: the drop-in `ops/systemd/guildery-.service.d/environment.conf` (`PATH` with
+  the machine's Node, `CI_CORES`), `GUILDERY_HOME`, and `guildery.conf`'s exports (its
+  caches: `TMPDIR`, `UV_CACHE_DIR`, `YARN_CACHE_FOLDER`…), the unit sourcing it before it
+  execs the worker, so its `make` gets them. No script picks a Node version.
+  No `systemd-run` (macOS): the worker detached, with its kicker's environment.
 - Agent side: `bin/verify request <pr> --wait` blocks until its result (or `--no-wait`
   and read later); a request for a commit already green is answered from the ledger
   (`make ci-status`) without running. Same commit queued twice = one run, unless asked
@@ -284,15 +295,15 @@ an hour for « machine saturée ». The Director could stop the orchestra (`oper
 not the queue.
 - `operating/NO_VERIFY`, a file like `NO_BUILD`: present = Répétitions à l'arrêt.
 - `bin/verify worker` reads it before each dequeue: the run in the slot finishes, nothing is
-  cut, no new request is taken; the worker exits with the queue as it is (`bin/tick`'s start
-  each minute exits at once). `kick_worker` starts none while it exists. `request` still
+  cut, no new request is taken; the worker exits with the queue as it is. `kick_worker` (the
+  tick's `verify kick` each minute included) starts none while it exists. `request` still
   queues and `--wait` still waits; `verify status` says « à l'arrêt » (`off` in `--json`).
   `bin/testrun` (the agents' targeted runs) is not concerned.
 - `guildery.conf` `machine_saturation`: the queue's depth doesn't count while it exists (a
   stopped queue that grows uses no CPU; the text says « file de vérif à l'arrêt »); load and
   CPU wait stay the guard.
 - Console: `POST /api/verify {off}` writes it (with the date, as `/api/build`) or removes it
-  and then starts `bin/verify worker` detached (a systemd scope of its own, as `kick_worker`).
+  and then runs `bin/verify kick` detached (the worker as a transient service of its own).
   The state has `verify_off {on, text}`. État has a « Répétitions » switch (confirmation when
   stopping), the header a « Répétitions arrêtées » pill, the tab's hint « à l'arrêt », and the
   Répétitions tab a banner with the switch.

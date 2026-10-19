@@ -23,7 +23,7 @@ channel plugin). State lives in
 | `bin/pr-review` | `bin/pr-review <pr> [spawn opts]`: reviewer session in the PR's worktree, against the PR's own base; posts one "Guildery review" comment (`operating/prompts/reviewer.md`). Started on its own when a builder ends (improve-2026-10-04-d47): a `build-*` session ending `done` in a worktree under inklyne's `.claude/worktrees/` runs it, in the background, for its open PR onto `release/*`, if no Guildery review is newer than the PR's last commit, no session runs in that worktree (`review-<pr>` or a resumed builder), fewer than `DRIVE_MAX_WORKERS` chantiers run and the machine keeps up (the d33 guard: verify queue, load per core). One check at a time (`runtime/auto-review.lock`); each outcome is one `review.auto:` line in `runtime/logs/tick.log`, a start also a `review.auto` event. Otherwise nothing starts and `bin/sweep` flags it as before |
 | `bin/pr-size` | `bin/pr-size <pr> [--update]`: the size box (app code added/removed without tests, docs, tooling, comments, blank lines; whole diff; caps `PR_MAX_*`), upserted under the PR's TL;DR. `--local [base]` for a builder's worktree |
 | `bin/sweep` | bash-only, run every tick over open PRs on every `release/*` branch: refreshes each PR's size box when its head moves; flags stalls (review posted blockers / commits pushed, no follow-up session since), PRs newly ready for the Director, and the Director's own GitHub feedback on any open PR, as one `runtime/mailboxes/governor/` message each, dedup'd per trigger. A builder's end usually starts the review itself (`bin/pr-review` row), and that session in the worktree keeps the PR out of the "unreviewed commits" stalls, as does a `review-<pr>` or `build-<pr>` start waiting in `runtime/spawn-queue/` with `--cwd` on the PR's worktree. When the start didn't happen (failed build, PR stacked on another PR, cap full, machine saturée, gh error, spawn refused) or commits came after it, sweep starts the review itself (improve-2026-10-19-d2), once per trigger: `bin/pr-review <pr>`, its output in `runtime/logs/tick.log`; started or queued (`bin/guildery spawn` exit 3 « en attente »), no mail, one `sweep: PR <pr> unreviewed since …` line and a `review.sweep` event `{pr, session}` or `{pr, queued}`; refused, the "unreviewed commits" stalled mail, quoting the refusal's last line. "Needs fixes" stays a mail |
-| `bin/stack` | live stacks, one per open `release/*` branch: `ls`, `up`, `down`, `rm`, `refresh` (tick), `want` (redeploy at the next refresh), `url` (portal link). See *Live stacks* |
+| `bin/stack` | live stacks, one per open `release/*` branch: `ls`, `up`, `down`, `rm`, `refresh` (tick), `want` (redeploy at the next refresh), `url` (portal link). A deploy (`up`, `refresh`'s job) runs as a transient service `guildery-stack-*` with the Guildery's environment, never its starter's. See *Live stacks* |
 | `bin/publish` | publication of a release merged into `main` (improve-2026-10-08-d22): `scan` (tick), `<x.y.z>`, `--check <x.y.z>` (each rule's verdict, nothing published). Rules, every refusal listed: module `publish` on; the release archived with its `merged` gate, without `packages`, no tag nor GitHub release `v<x.y.z>` (draft included); `origin/main` at its merge commit; that commit's tree the release PR's head's, a ledger-only commit on a parent with a green full `make ci` on a clean tree (`release_steps.ledger_facts`); `PUBLISH_SECRETS` (default `~/.config/guildery/publish.secrets`, the Director's build `.secrets`, never read) present, 0600. Then, in its own clone `runtime/publish/inklyne` (`--reference INKLYNE_DIR`, on `main` at the merge commit, `uv sync` and `yarn install` for ship.sh's preflight, `.secrets` linked), `PUBLISH_CMD` (`infra/scripts/ship.sh v{v} --skip-vps --skip-notes`; `--skip-vps` added whatever it says, a command naming deploy, ssh or `.vps.env` refused) with `SKIP_CI_GATE=1` and one « y », niced, under `runtime/stacks/build.lock`. Log `runtime/logs/publish.log`, state `runtime/publish/<x.y.z>.json` (scan: once per merge commit), events `publish.ok`/`publish.refused`/`publish.failed`. Exit 0 published · 1 refused · 2 failed. Never a deploy: `make deploy-vps` stays the Director's |
 | `bin/release-rename` | `<from> <to>` or `--swap <a> <b>`, a dry run unless `--apply` (improve-2026-10-19-d4): renames a release wherever its name is kept, under `runtime/tick.lock` and `runtime/spawn-queue.lock`. Refused for a version not x.y.z, a missing source, a target that exists (milestone, branch, step files, conversations, message headers, queue, release keys, stack; a swap: its temporary `<a>-swap`), or a running session carrying either release (record, cwd, role, prompt; the caller excepted), each named. Then, each step checking the state first so a rerun resumes (exit 3 names the failed one): `runtime/rename-<from>-<to>[-swap]/backup.tgz`, `manifest.tsv`, `state.json`; the milestone's title; the branch by GitHub's rename API (open PRs follow), `git branch -m`, `fetch --prune`, upstream in `INKLYNE_DIR`; `mv` of `<v>.*` in `bridge/grills{,/judge}`, `bridge/release-reviews`, `bridge/straighten`, `runtime/sync` (+ `version`) and of the threads' conversation files; the header lines `grill:` `scope:` `review:` `release:` `thread:` of `bridge/` messages (mtimes kept); ended session records (release, scope, thread); queued starts (`--release`, `--item`, `release/<v>` in the prompt); the release keys of `operating/release-priorities.json`, `release-summaries.json`, `auto-mode.json`, `release-notes-ok.json`; `operating/release-moves.json` (merged PRs of the old branch); `bridge/review` media named by the version; `bin/stack rm`. A swap runs `a → a-swap`, `b → a`, `a-swap → b`. Last, the check (nothing left under the old name, each store and `bin/grill gate` as the source's were; else exit 4) and one `release.rename` event. It prints what it leaves and whose: L2, roadmap, issue and PR bodies (Product), sessions to tell (governor) |
 | `bin/stack-portal` | the portal behind `bin/stack url`: logs the Director into a stack as a demo writer or a new one, which is how he switches release |
@@ -233,11 +233,13 @@ runner's, except the runner, its ancestors and its descendants (the watcher,
 `cmd`, `signal`), and a `reaped …` line in `runtime/logs/<id>.err`. Never by
 name or port; another session's processes carry their own id. What must outlive
 its session runs in a unit of its own and is spared: `bin/stack up` and the
-`refresh` job re-execute in a `guildery-stack-*` scope, and the verify worker a
-session's `bin/verify pr|release|deps` kicks starts in a `guildery-verify-worker-*` scope
-(`systemd-run --user --scope`, same pid, output, exit code and flock). What
-`_finish` starts (`tick --followup` and its `nohup` observe and verify worker,
-`auto_review`) carries the ended session's id but comes after its reap.
+`refresh` job run as a `guildery-stack-*` transient service, and the verify
+worker (`kick_worker`: a session's `bin/verify request|release|deps|auto`, the
+tick's and the console's `bin/verify kick`) as a `guildery-verify-worker-*` one
+(`systemd-run --user`, no `--scope`); reaping the `systemd-run` that `stack up`
+waits on leaves its deploy running. What `_finish` starts (`tick --followup`
+and its `nohup` observe, `auto_review`) carries the ended session's id but
+comes after its reap.
 
 ## Weekly pacing
 Director rule (2026-09-24): the weekly quota resets at the account's own reset
@@ -332,6 +334,17 @@ Director tests a release from his own machine (Director 2026-09-26/27):
 - **By hand:** `bin/stack up 1.3.10`, `bin/stack down 1.3.10`, `bin/stack rm
   1.3.10`. Logs: `runtime/stacks/<slug>/deploy.log`, `run.log`,
   `runtime/logs/stack.log`. State: `runtime/stacks/<slug>/{env,status.json,deployed}`.
+- **Environment** (Director 2026-10-18, ask 4ff04b606e: « le lancement d'une
+  pile de test devrait être lancé de façon déterministe »): a deploy takes the
+  Guildery's environment, never its starter's (the tick, a session, the
+  console, the Director's shell). `bin/stack up` runs as a transient service of
+  the user manager, `guildery-stack-up-<pid>` (`systemd-run --user --wait
+  --pipe`: its caller gets its output and exit code), `refresh`'s job as
+  `guildery-stack-refresh-<pid>` (output to `runtime/logs/stack.log`, not
+  waited for); an `up` inside a `guildery-stack` unit runs as is. Their
+  environment: the drop-in `ops/systemd/guildery-.service.d/environment.conf`
+  (`PATH` with the machine's Node, `CI_CORES`), `guildery.conf`'s exports (its
+  caches off `/`), `GUILDERY_HOME`. No script picks a Node version.
 - Builders and reviewers never touch these stacks (builder.md hard limits).
 
 ## Console

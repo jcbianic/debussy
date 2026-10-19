@@ -165,8 +165,9 @@ else step "1b observe: files only (the PR pass every $SWEEP_MIN_INTERVAL_MIN min
 act -b nohup "$here/observe" "${obs[@]}" >/dev/null 2>>"$observe_log" 9>&-   # 9>&-: not the tick lock
 
 # 1c. Verification queue (bin/verify, operating/verify-queue.md): a worker for
-#     requests that wait with none running (it exits once the queue is empty;
-#     the flock on runtime/verify/slot.lock makes a second start a no-op), and
+#     requests that wait with none running (`verify kick`: a transient service
+#     with the Guildery's environment; it exits once the queue is empty; the
+#     flock on runtime/verify/slot.lock makes a second start a no-op), and
 #     the Director's make ci runs read back from inklyne's ledgers for the Labo.
 #     Then auto-scan (improve-2026-10-06-d32): each open PR auto/<lot> → main
 #     (label auto) whose head contains origin/main gets its lot's make ci
@@ -174,7 +175,7 @@ act -b nohup "$here/observe" "${obs[@]}" >/dev/null 2>>"$observe_log" 9>&-   # 9
 #     Module `verify` (guildery.conf MODULES_OFF).
 if module_on verify; then
   step "1c verify: module on"
-  act -b nohup "$here/verify" worker >/dev/null 2>>"$verify_log" 9>&-
+  act "$here/verify" kick >/dev/null 2>>"$verify_log" 9>&- || log "verify kick failed (see verify.log)"
   act "$here/verify" import-full 2>>"$verify_log" 9>&- || log "verify import-full failed (see verify.log)"
   act "$here/verify" auto-scan 2>>"$verify_log" 9>&- || log "verify auto-scan failed (see verify.log)"
 else step "1c verify: module off"; log "no verify: module off (MODULES_OFF)"; fi

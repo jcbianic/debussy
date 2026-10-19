@@ -38,11 +38,13 @@ ledger, the same commit queued twice is one run.
   verify worker                            take requests in verify_queue.priority() order (the ones the
                                            Director put in front first, then a release's make ci, a deps
                                            lot's, an auto lot's, then ci-fast, FIFO in each) and run them
-                                           (bin/tick starts it, and `request` does; flock on
-                                           runtime/verify/slot.lock makes any number of starts harmless).
-                                           None taken while operating/NO_VERIFY exists (Répétitions à
-                                           l'arrêt, console switch): the run in the slot finishes, the
+                                           (flock on runtime/verify/slot.lock makes any number of starts
+                                           harmless). None taken while operating/NO_VERIFY exists (Répétitions
+                                           à l'arrêt, console switch): the run in the slot finishes, the
                                            requests wait in the queue
+  verify kick                              start a worker unless one is alive, as a transient service
+                                           guildery-verify-worker-<pid> (kick_worker): bin/tick each pass,
+                                           the console; `request`, `release`, `deps`, `auto` kick it too
   verify status [--json]                   queue depth, the run in the slot, wait times, « à l'arrêt »
   verify import-full                       copy each new make ci ledger (logs/ci/runs/<sha>.full of
                                            any inklyne worktree) into the results (bin/tick, each pass)
@@ -81,6 +83,7 @@ import fcntl
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -136,8 +139,8 @@ AUTO_FULL_RETRY_MIN = 60
 AUTO_BRANCH = re.compile(r"auto/(\d{4}-\d{2}-\d{2}(?:-\d+)?)")
 
 
-def log(msg: str) -> None:
-    print(f"{datetime.now().astimezone().isoformat(timespec='seconds')} [verify] {msg}", file=sys.stderr, flush=True)
+def log(msg: str, file=None) -> None:
+    print(f"{datetime.now().astimezone().isoformat(timespec='seconds')} [verify] {msg}", file=file or sys.stderr, flush=True)
 
 
 def git(wt: Path, *args: str) -> subprocess.CompletedProcess:
@@ -191,19 +194,38 @@ class Locked:
 
 def kick_worker() -> None:
     """Start a worker unless one is alive. Races are harmless: the flock lets one win.
-    The worker runs in a systemd scope of its own (guildery-verify-worker-<kicker pid>; systemd-run
-    --scope execs it in place: same pid, output and flock): the session that asked for the run
-    may end long before its make ci, and bin/lib/reap.py, at that session's end, spares what
-    runs in a unit of its own. systemd-run failing starts nothing: bin/tick starts a worker
-    within the minute. NO_VERIFY: none started (it would take nothing); the console starts one
-    when the Director turns the Répétitions back on."""
+    The worker runs as a transient service of the user manager (guildery-verify-worker-<kicker
+    pid>), whoever kicks it (bin/tick and the console through `verify kick`, a session's request):
+    its environment is the Guildery's, never its kicker's: the drop-in
+    ops/systemd/guildery-.service.d (PATH with the machine's Node, CI_CORES), GUILDERY_HOME
+    (which Guildery) and guildery.conf's exports (its caches off /: TMPDIR, UV_CACHE_DIR,
+    YARN_CACHE_FOLDER…), the unit sourcing it before it execs the worker. The session that
+    asked for the run may end long before its make ci, and bin/lib/reap.py, at that session's
+    end, spares what runs in a unit of its own. Its output goes to runtime/logs/verify.log.
+    systemd-run failing starts nothing (said in verify.log): bin/tick kicks again within the
+    minute. No systemd-run at all (macOS): the worker detached in a session of its own, with
+    its kicker's environment. NO_VERIFY: none started (it would take nothing); the console
+    kicks one when the Director turns the Répétitions back on."""
     if VQ.worker_pid(RUNTIME) or NO_VERIFY.exists():
         return
-    with open(LOGS / "verify.log", "a") as out:
-        subprocess.Popen(["systemd-run", "--user", "--scope", "--quiet", "--collect",
-                          f"--unit=guildery-verify-worker-{os.getpid()}",
-                          sys.executable, str(Path(__file__).resolve()), "worker"], stdin=subprocess.DEVNULL,
-                         stdout=out, stderr=out, start_new_session=True)
+    out_path = LOGS / "verify.log"
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    worker = [sys.executable, str(Path(__file__).resolve()), "worker"]
+    with open(out_path, "a") as out:
+        if not shutil.which("systemd-run"):
+            subprocess.Popen(worker, stdin=subprocess.DEVNULL, stdout=out, stderr=out, start_new_session=True)
+            return
+        try:   # returns once the unit is started, without waiting for it
+            rc = subprocess.run(["systemd-run", "--user", "--quiet", "--collect",
+                                 f"--unit=guildery-verify-worker-{os.getpid()}",
+                                 f"--setenv=GUILDERY_HOME={conf['GUILDERY_HOME']}",
+                                 "-p", f"StandardOutput=append:{out_path}", "-p", f"StandardError=append:{out_path}",
+                                 "bash", "-c", '. "$0" >/dev/null; exec "$@"', str(HOME / "guildery.conf"), *worker],
+                                stdin=subprocess.DEVNULL, stdout=out, stderr=out, timeout=60).returncode
+        except subprocess.TimeoutExpired:
+            rc = "timed out"
+        if rc:
+            log(f"kick: systemd-run started no worker ({rc}); bin/tick kicks again within the minute", file=out)
 
 
 # ---- request -----------------------------------------------------------------
@@ -754,6 +776,11 @@ def recover_dead_run() -> None:
     CURRENT.unlink(missing_ok=True)
 
 
+def cmd_kick(_: argparse.Namespace) -> int:
+    kick_worker()
+    return 0
+
+
 def cmd_worker(_: argparse.Namespace) -> int:
     ensure_dirs()
     while True:
@@ -962,6 +989,7 @@ def main() -> int:
     g.add_argument("--no-wait", dest="wait", action="store_false")
     au.set_defaults(fn=cmd_auto, wait=False)
     sub.add_parser("worker").set_defaults(fn=cmd_worker)
+    sub.add_parser("kick").set_defaults(fn=cmd_kick)
     s = sub.add_parser("status")
     s.add_argument("--json", action="store_true")
     s.set_defaults(fn=cmd_status)
