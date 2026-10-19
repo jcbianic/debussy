@@ -5,8 +5,10 @@
 #     box in its body (Director 2026-09-27: every PR shows the app code it adds).
 #  2. Stalls: "review posts blockers -> someone fixes them" used to happen only
 #     if a governor run noticed (2026-09-26 overnight gap, see memory/journal).
-#     A needs-fixes review or pushed commits with no follow-up session since
-#     become one governor mailbox message. A review "blocked by base" (gate red
+#     A needs-fixes review with no follow-up session since becomes one governor
+#     mailbox message. Pushed commits with no review since: sweep starts
+#     bin/pr-review itself (improve 2026-10-19-d2), and mails the governor only
+#     when it is refused, with the refusal. A review "blocked by base" (gate red
 #     outside the diff, improve 2026-10-03-d32) is no stall: no builder to
 #     relaunch; one message once the base's head is no longer the reviewed one.
 #     Commits that only rebase the reviewed head (every commit `=` to git
@@ -24,8 +26,8 @@
 #     step 5 sets them, nothing removed them at merge) and gets <v> too: the
 #     straighten passes kept catching these up (improve 2026-10-06-d21). No
 #     session, no LLM; a failed gh call is logged and retried next pass.
-# The governor decides what to do; apart from that one promotion and the tidy,
-# this script only detects and flags.
+# The governor decides what to do; apart from that one promotion, the tidy and
+# the review start of an unreviewed PR, this script only detects and flags.
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 . "$here/../guildery.conf"
@@ -277,7 +279,9 @@ while IFS=$'\t' read -r pr branch base head has_tldr is_draft release parent mil
 
   # Already actioned: a session in this PR's worktree started after the trigger,
   # or one is still running there (a builder's own commits always postdate its
-  # start). No marker in that case, so the next tick re-checks once it ends.
+  # start), or a review-<pr> / build-<pr> start waits in runtime/spawn-queue/
+  # with --cwd on the worktree. No marker in that case, so the next tick
+  # re-checks once it ends.
   acted=""
   for f in "$SESSIONS"/*.json; do
     [ -e "$f" ] || continue
@@ -286,12 +290,49 @@ while IFS=$'\t' read -r pr branch base head has_tldr is_draft release parent mil
     ts=$(jq -r --arg wt "$wt" 'select(.cwd == $wt) | .started_at' "$f")
     [ -n "$ts" ] && [ "$(epoch "$ts")" -gt "$(epoch "$trigger_at")" ] && { acted=1; break; }
   done
+  if [ -z "$acted" ]; then
+    for f in "$SPAWN_QUEUE_DIR"/*.json; do
+      [ -e "$f" ] || continue
+      jq -e --arg wt "$wt" --arg pr "$pr" '(.role == "review-\($pr)" or .role == "build-\($pr)")
+          and ((.args // []) as $a | any(range(0; ($a | length) - 1); $a[.] == "--cwd" and ($a[. + 1] | rtrimstr("/")) == $wt))' \
+        "$f" >/dev/null 2>&1 && { acted=1; break; }
+    done
+  fi
   [ -n "$acted" ] && continue
 
   # Flag once per trigger: skip if already flagged for this exact trigger_at.
   marker="$flagged_dir/pr$pr.flagged"
   [ -f "$marker" ] && [ "$(cat "$marker")" = "$trigger_at" ] && continue
   echo "$trigger_at" > "$marker"
+
+  # Unreviewed commits: the review starts here, not at a governor wake. Started,
+  # or queued (bin/guildery spawn exit 3 « en attente », the tick starts it): no
+  # mail, one tick.log line and a review.sweep event. Any other failure: the
+  # stalled mail below, with the refusal's last line. Once per trigger (the
+  # marker above): a refusal is not retried, the governor has it.
+  refusal=""
+  if [ "$trigger_kind" = "unreviewed commits" ]; then
+    rc=0; out=$("$here/pr-review" "$pr" </dev/null 2>&1) || rc=$?
+    [ -z "$out" ] || printf '%s\n' "$out" >> "$LOGS/tick.log"
+    if [ "$rc" = 0 ] || { [ "$rc" = 3 ] && grep -q 'en attente' <<<"$out"; }; then
+      if [ "$rc" = 0 ]; then
+        key=session val=$(tail -n 1 <<<"$out")
+        what="review-$pr ${val:0:8}"
+      else
+        key=queued val=$(grep -oE 'spawn-queue/[^)[:space:]]+\.json' <<<"$out" | head -n 1 || true)
+        val=${val#spawn-queue/}
+        what="review-$pr en attente (runtime/spawn-queue/$val)"
+      fi
+      mkdir -p "$GUILDERY_HOME/memory/log/events"
+      jq -nc --arg ts "$(TZ=Europe/Paris date +%FT%T%:z)" --argjson pr "$pr" --arg k "$key" --arg v "$val" \
+        '{ts: $ts, kind: "review.sweep", pr: $pr, ($k): $v}' \
+        >> "$GUILDERY_HOME/memory/log/events/$(TZ=Europe/Paris date +%F).jsonl"
+      echo "$(date -Iseconds) sweep: PR $pr unreviewed since $trigger_at: bin/pr-review $pr → $what" >> "$LOGS/tick.log"
+      continue
+    fi
+    refusal=$(grep . <<<"$out" | tail -n 1 || true)
+    refusal=${refusal:-exit $rc, no output}
+  fi
 
   msg=$(mail "$pr" stalled)
   {
@@ -303,7 +344,8 @@ while IFS=$'\t' read -r pr branch base head has_tldr is_draft release parent mil
       "needs-fixes review")
         printf 'Last Guildery review said needs fixes. Spawn a follow-up builder on it (bin/guildery spawn build-%s --resume <prior id> --cwd %s -- "…the blockers…"), or bin/build if none ran yet.\n' "$pr" "$wt" ;;
       "unreviewed commits")
-        printf 'No Guildery review posted since. Run bin/pr-review %s.\n' "$pr" ;;
+        printf 'No Guildery review posted since. sweep ran bin/pr-review %s, refused (exit %s): « %s ». Fix that cause, then run bin/pr-review %s.\n' \
+          "$pr" "$rc" "$refusal" "$pr" ;;
     esac
   } > "$msg"
 done

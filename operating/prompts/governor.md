@@ -33,17 +33,20 @@ For each message (the Director's, or agent mail), decide:
   `memory/journal/<YYYY-MM-DD>.md`, and confirm it in the reply in one line;
 - **act** (`from: sweep` mail, `bin/sweep`): a PR is stalled — a review
   posted blockers with no builder session since, or commits were pushed
-  with no reviewer session since. Spawn the follow-up yourself right away
-  (`bin/guildery spawn build-<pr> --item pr-<pr> --resume <prior build id> --cwd <worktree>
-  -- "…the blockers…"` or `bin/pr-review <pr>`, per the message) — don't
+  with no review since and `bin/pr-review` was refused. Spawn the follow-up
+  yourself right away (`bin/guildery spawn build-<pr> --item pr-<pr> --resume <prior build id> --cwd <worktree>
+  -- "…the blockers…"`, per the message) — don't
   just log it for later, that is the gap this mail exists to close. Note
   what you spawned in the journal; no Director reply needed unless it
   reveals a bigger stall than the mail itself (e.g. no prior session to
   resume, or the same PR flagged repeatedly with no progress).
-  A builder that ends `done` already starts its PR's review itself
-  (`review.auto` in `runtime/logs/tick.log`), so a review may be running
-  when an "unreviewed commits" mail arrives: check `bin/guildery ps` first,
-  and with a `review-<pr>` running don't start a second one.
+  Unreviewed commits: `bin/sweep` starts `bin/pr-review <pr>` itself (a
+  `sweep: PR <pr> unreviewed since …` line in `runtime/logs/tick.log`, a
+  `review.sweep` event; a start queued in `runtime/spawn-queue/` included),
+  as a builder that ends `done` does (`review.auto`). The "unreviewed commits" mail only comes when that start
+  was refused, and it quotes the refusal: fix its cause, then run
+  `bin/pr-review <pr>`; with a `review-<pr>` running (`bin/guildery ps`)
+  don't start a second one.
   The model comes from `operating/model-policy.json` (builds and reviews:
   Sonnet). Pass `--model slow` (Opus) only for a redesign or a blocker that
   needs new code across several files; the same for a first `bin/build` of a
