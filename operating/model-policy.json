@@ -1,14 +1,15 @@
 {
-  "_doc": "Model policy per kind of session (Director, 2026-10-02). bin/guildery spawn reads it when --model/--effort are not given on the command line (a flag always wins). A key matches a session role equal to it or starting with '<key>-' (longest key wins): 'build' covers build-2026, 'release-review' covers release-review-1.3.10. Fields, all optional: model (scout=haiku | default=sonnet | slow=opus, see guildery.conf), effort (low|medium|high|xhigh|max), advisor (true: omp --advisor, a second model reviews each turn), plan (model role omp uses in plan mode), smol (model role omp uses for lightweight tasks: titles, commit messages), plan_yolo (true: omp --plan-yolo, the session starts in read-only plan mode with the plan model, the plan is auto-approved and implemented with plan_yolo_into; not on a --resume, which goes on with its model), plan_yolo_into (model role that implements the plan; omp's default would be smol, so set it). A role with no key is unchanged. Edit this file to change a kind; the next spawn picks it up.",
-  "grill":          {"model": "slow",    "effort": "high", "advisor": false},
-  "grill-judge":    {"model": "slow",    "effort": "high", "advisor": false},
-  "shaper":         {"model": "slow",    "effort": "high", "advisor": false},
-  "release-review": {"model": "slow",    "effort": "max",  "advisor": false},
-  "postmortem":     {"model": "slow",    "effort": "high", "advisor": false},
-  "improve":        {"model": "slow",    "effort": "high", "advisor": false},
-  "committee":      {"model": "slow",    "advisor": false},
+  "_doc": "Model policy per kind of session (Director, 2026-10-02). bin/guildery spawn reads it when --model/--effort are not given on the command line (a flag always wins). A key matches a session role equal to it or starting with '<key>-' (longest key wins): 'build' covers build-2026, 'release-review' covers release-review-1.3.10. Fields, all optional: model (scout=haiku | default=sonnet | slow=opus, see guildery.conf), effort (low|medium|high|xhigh|max), advisor (true: omp --advisor, a second model reviews each turn), plan (model role omp uses in plan mode), smol (model role omp uses for lightweight tasks: titles, commit messages), plan_yolo (true: omp --plan-yolo, the session starts in read-only plan mode with the plan model, the plan is auto-approved and implemented with plan_yolo_into; not on a --resume, which goes on with its model), plan_yolo_into (model role that implements the plan; omp's default would be smol, so set it). A role with no key is unchanged. 'governor-ops' is no session role: bin/tick (step 6) takes its model for the governor's ops runs (scout when ahead of pace), the console's governor default when the key is absent; the Director's conversations with the governor keep the console's setting. Edit this file to change a kind; the next spawn picks it up.",
+  "grill":          {"model": "slow",    "effort": "high", "smol": "scout", "advisor": false},
+  "grill-judge":    {"model": "slow",    "effort": "high", "smol": "scout", "advisor": false},
+  "shaper":         {"model": "slow",    "effort": "high", "smol": "scout", "advisor": false},
+  "release-review": {"model": "slow",    "effort": "max",  "smol": "scout", "advisor": false},
+  "postmortem":     {"model": "slow",    "effort": "high", "smol": "scout", "advisor": false},
+  "improve":        {"model": "default", "plan": "slow", "plan_yolo": true, "plan_yolo_into": "default", "smol": "scout", "effort": "high", "advisor": false},
+  "committee":      {"model": "slow",    "smol": "scout", "advisor": false},
+  "governor-ops":   {"model": "default", "smol": "scout"},
   "build":          {"model": "default", "plan": "slow", "smol": "scout", "plan_yolo": true, "plan_yolo_into": "default", "advisor": false},
-  "review":         {"model": "default", "effort": "high", "advisor": false},
+  "review":         {"model": "default", "effort": "high", "smol": "scout", "advisor": false},
   "straighten":     {"model": "default", "smol": "scout", "advisor": false},
-  "demo":           {"model": "default", "effort": "low", "advisor": false}
+  "demo":           {"model": "default", "effort": "low", "smol": "scout", "advisor": false}
 }

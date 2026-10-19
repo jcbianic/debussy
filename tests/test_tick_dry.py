@@ -280,6 +280,35 @@ class TickDryRun(unittest.TestCase):
         self.assertEqual(self.steps(lines), ["1", "1b", "1c", "2", "2b", "2c", "3", "3'", "4", "4b",
                                              "5", "5a", "5a'", "5b", "5c", "6"])   # the rest of the tick goes on
 
+    def ops_run_model(self, policy: dict | None, used: float = 10) -> str:
+        """The --model of step 6's ops run, the console's governor default at slow,
+        the week `used` % with 3 days left (10: on pace, 80: ahead)."""
+        conv = self.home / "bridge/conversations"
+        conv.mkdir(parents=True, exist_ok=True)
+        (conv / "defaults.json").write_text('{"governor": {"model": "slow"}}\n')
+        pol = self.home / "operating/model-policy.json"
+        if policy is None:
+            pol.unlink(missing_ok=True)
+        else:
+            pol.write_text(json.dumps(policy))
+        usage = json.loads(self.usage.read_text())
+        usage["seven_day"]["utilization"] = used
+        self.usage.write_text(json.dumps(usage))
+        spawn = [l for l in self.dry("--dry-run") if "act: bin/guildery spawn governor" in l]
+        self.assertEqual(len(spawn), 1, spawn)
+        return re.search(r"--model (\S+)", spawn[0]).group(1)
+
+    def test_ops_run_takes_governor_ops_over_the_governor_default(self):
+        """Proposal 2026-10-19-d1: model-policy.json's governor-ops wins over the
+        console's governor default; ahead of pace, scout all the same."""
+        policy = {"governor-ops": {"model": "default", "smol": "scout"}}
+        self.assertEqual(self.ops_run_model(policy), "default")
+        self.assertEqual(self.ops_run_model(policy, used=80), "scout")
+
+    def test_ops_run_without_governor_ops_takes_the_governor_default(self):
+        self.assertEqual(self.ops_run_model({"build": {"model": "default"}}), "slow")
+        self.assertEqual(self.ops_run_model(None), "slow")
+
 
 if __name__ == "__main__":
     unittest.main()
