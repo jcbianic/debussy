@@ -1,0 +1,168 @@
+"""bin/release-review auto, the pre-review's trigger (improve-2026-10-22-p1-1):
+a round once per content, not per set of heads. The merge of a PR already
+previewed and a sync onto main move the heads, not the content: no round. A
+commit pushed on a PR or an edited PR body (open or merged) is one. Real git
+repositories (origin, the product's checkout); gh and the spawn are stubbed."""
+import contextlib
+import io
+import json
+import os
+import subprocess
+import tempfile
+import shutil
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from tests.support import load_script, tmp_home
+
+RR = load_script("release-review")
+RS = RR.RS
+
+V, BR = "1.4.5", "release/1.4.5"
+ROLE = f"release-review-{V}"
+ENV = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "t",
+       "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+
+
+def git(cwd, *args) -> str:
+    return subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def commit(cwd, path: str, text: str) -> str:
+    (Path(cwd) / path).write_text(text)
+    git(cwd, "add", path)
+    git(cwd, "commit", "-qm", path)
+    return git(cwd, "rev-parse", "HEAD")
+
+
+class AutoPreReview(unittest.TestCase):
+    def setUp(self):
+        self.home = tmp_home(self)
+        env = mock.patch.dict(os.environ, ENV)
+        env.start()
+        self.addCleanup(env.stop)
+        tmp = Path(tempfile.mkdtemp(prefix="release-review-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        self.origin, self.seed, checkout = tmp / "origin.git", tmp / "seed", tmp / "inklyne"
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(self.origin)], check=True)
+        subprocess.run(["git", "clone", "-q", str(self.origin), str(self.seed)], check=True, capture_output=True)
+        git(self.seed, "checkout", "-q", "-b", "main")
+        commit(self.seed, "a.txt", "a\n")
+        git(self.seed, "push", "-q", "origin", "main")
+        git(self.seed, "checkout", "-q", "-b", BR)
+        commit(self.seed, "r.txt", "release\n")
+        git(self.seed, "push", "-q", "origin", BR)
+        self.prs = []
+        for n in (11, 12):
+            git(self.seed, "checkout", "-q", "-b", f"{n}-fix", BR)
+            commit(self.seed, f"p{n}.txt", f"pr {n}\n")
+            self.prs.append({"number": n, "state": "OPEN", "baseRefName": BR, "headRefName": f"{n}-fix",
+                             "headRefOid": "", "body": f"Closes #{n + 90}\n", "closingIssuesReferences": []})
+            self.push_pr(n)
+        subprocess.run(["git", "clone", "-q", str(self.origin), str(checkout)], check=True, capture_output=True)
+
+        (self.home / "guildery.conf").write_text("DRIVE_MAX_WORKERS=4\n")
+        (self.home / "operating/prompts").mkdir(parents=True)
+        (self.home / "operating/prompts/release-reviewer.md").write_text("reviewer\n")
+        for g, p in {"HOME": self.home, "AUTO_STAMP": self.home / "runtime/release-review-auto.last",
+                     "ROUTINES": self.home / "memory/log/routines.jsonl"}.items():
+            self.patch(RR, g, p)
+        c = mock.patch.dict(RR.C, {"INKLYNE_REPO": "o/r", "INKLYNE_DIR": str(checkout)})
+        c.start()
+        self.addCleanup(c.stop)
+        self.spawns = []
+        self.patch(RR, "gh", self.gh)
+        self.patch(RS, "spawn", lambda d, v, role, prompt, opts: self.spawns.append(v) or f"sid{len(self.spawns)}")
+        self.patch(RS, "milestone", lambda repo, v: v)
+
+    def patch(self, obj, name, value):
+        p = mock.patch.object(obj, name, value)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def gh(self, *args):
+        if args[0] == "api":
+            return [{"title": V}]
+        if args[0] == "issue":
+            return [{"number": 101}, {"number": 102}]
+        return [dict(p) for p in self.prs]
+
+    def pr(self, n: int) -> dict:
+        return next(p for p in self.prs if p["number"] == n)
+
+    def push_pr(self, n: int) -> None:
+        br = f"{n}-fix"
+        git(self.seed, "push", "-q", "-f", "origin", f"{br}:{br}", f"{br}:refs/pull/{n}/head")
+        self.pr(n)["headRefOid"] = git(self.seed, "rev-parse", br)
+
+    def run_pass(self) -> str:
+        RR.AUTO_STAMP.unlink(missing_ok=True)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            RR.auto()
+        return out.getvalue()
+
+    def saved(self) -> dict:
+        return json.loads((RS.REVIEWS / f"{V}.auto").read_text())
+
+    def first_round(self) -> None:
+        self.assertIn(f"{ROLE} auto (pre-review #11 #12) → sid1", self.run_pass())
+        self.assertEqual(self.spawns, [V])
+
+    def merge_11(self) -> None:
+        git(self.seed, "checkout", "-q", BR)
+        git(self.seed, "merge", "-q", "--no-ff", "--no-edit", "11-fix")
+        git(self.seed, "push", "-q", "origin", BR)
+        self.pr(11)["state"] = "MERGED"
+
+    def test_merging_a_previewed_pr_launches_nothing_until_its_body_changes(self):
+        self.first_round()
+        self.merge_11()
+        self.assertIn(f"{ROLE} auto: same content, no round", self.run_pass())
+        self.assertEqual(self.spawns, [V])
+        self.assertEqual(self.saved()["head"], git(self.seed, "rev-parse", BR))
+        self.assertEqual(self.saved()["pr_heads"], {"12": self.pr(12)["headRefOid"]})
+        self.assertEqual(self.run_pass(), "")   # the new heads kept: not even a preview
+        self.pr(11)["body"] += "## Cliquets\n- none\n"   # a merged PR's body
+        self.assertIn(f"{ROLE} auto (pre-review #12) → sid2", self.run_pass())
+
+    def test_a_sync_onto_main_launches_nothing(self):
+        self.first_round()
+        git(self.seed, "checkout", "-q", "main")
+        commit(self.seed, "m.txt", "main moved\n")
+        git(self.seed, "push", "-q", "origin", "main")
+        old = git(self.seed, "rev-parse", BR)
+        git(self.seed, "checkout", "-q", BR)
+        git(self.seed, "rebase", "-q", "main")
+        git(self.seed, "push", "-q", "-f", "origin", BR)
+        for n in (11, 12):   # bin/lib/release_sync: each open PR rebased --onto the new branch
+            git(self.seed, "rebase", "-q", "--onto", BR, old, f"{n}-fix")
+            self.push_pr(n)
+        self.assertIn(f"{ROLE} auto: same content, no round", self.run_pass())
+        self.assertEqual(self.spawns, [V])
+
+    def test_a_pushed_commit_launches_a_round(self):
+        self.first_round()
+        git(self.seed, "checkout", "-q", "12-fix")
+        commit(self.seed, "p12.txt", "pr 12, fixed\n")
+        self.push_pr(12)
+        self.assertIn(f"{ROLE} auto (pre-review #11 #12) → sid2", self.run_pass())
+
+    def test_an_edited_open_pr_body_launches_a_round(self):
+        self.first_round()
+        self.pr(12)["body"] += "## Cliquets\n- none\n"
+        self.assertIn(f"{ROLE} auto (pre-review #11 #12) → sid2", self.run_pass())
+        self.assertEqual(self.run_pass(), "")
+
+    def test_a_signature_from_before_the_content_at_the_same_heads_launches_nothing(self):
+        heads = {"head": git(self.seed, "rev-parse", BR),
+                 "pr_heads": {str(n): self.pr(n)["headRefOid"] for n in (11, 12)}}
+        (RS.REVIEWS / f"{V}.auto").write_text(json.dumps(heads | {"at": "2026-10-21T15:22:00+0200"}) + "\n")
+        self.assertIn(f"{ROLE} auto: same content, no round", self.run_pass())
+        self.assertEqual(self.spawns, [])
+        self.assertIn("content", self.saved())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -30,10 +30,17 @@ at most, a lot's audit first:
 - The pre-review: a release whose open milestone issues all have a PR (open or
   merged, drafts included), with at least one PR open and no build-/fix-/split-
   session running on it, gets the same session on a worktree where its open PRs
-  are merged (worktree_preview), once per set of heads: the signature (release
-  head + open PR heads) is <x.y.z>.auto.
+  are merged (worktree_preview), once per content (improve-2026-10-22-p1-1):
+  <x.y.z>.auto keeps the heads (release head + open PR heads) and the content
+  of the last round. The heads and the PR bodies are a prefilter; when they
+  moved, the pre-review is built and its content signed (`content`): the
+  patch-id of its diff from main, the PRs left out, the bodies of the
+  release's PRs. A merge of a PR already previewed or a sync onto main moves
+  the heads, not the content: the new heads are kept, no round.
+  His request (<x.y.z>.request) is outside this rule.
 Its cost is not capped: past ALERT_USD the governor is alerted.
 """
+import hashlib
 import json
 import re
 import subprocess
@@ -93,8 +100,9 @@ def lot_runs(day: str) -> list[str]:
     return out
 
 
-def start(version: str, prs: list[int] | None = None) -> str:
-    """A review round; `prs`: the open PRs to merge locally first (pre-review).
+def start(version: str, prs: list[int] | None = None, preview: tuple | None = None) -> str:
+    """A review round; `prs`: the open PRs to merge locally first (pre-review),
+    `preview`: RS.worktree_preview's result when the caller already built it.
     auto-<date>: the audit of that auto lot."""
     req = RS.REVIEWS / f"{version}.request"
     note = req.read_text().strip() if req.exists() else ""
@@ -106,7 +114,7 @@ def start(version: str, prs: list[int] | None = None) -> str:
         elif prs is None:
             wt, head = RS.worktree(C["INKLYNE_DIR"], version, name)
         else:
-            wt, head, heads, left = RS.worktree_preview(C["INKLYNE_DIR"], version, name, prs)
+            wt, head, heads, left = preview or RS.worktree_preview(C["INKLYNE_DIR"], version, name, prs)
             sim = RS.git("rev-parse", "HEAD", cwd=wt)
     except RuntimeError as e:
         (RS.REVIEWS / f"{version}.failed").write_text(str(e)[:500] + "\n")
@@ -181,6 +189,19 @@ def norm(release) -> str:
     return str(release or "").removeprefix("release/").lstrip("v")
 
 
+def patch_id(wt: Path) -> str:
+    """The patch-id of a worktree's diff from main (`git diff $(git merge-base
+    origin/main HEAD) HEAD | git patch-id --stable`), "" for no diff: the same
+    for the same changes, whatever main or the merges under them."""
+    base = RS.git("merge-base", "origin/main", "HEAD", cwd=wt)
+    diff = subprocess.run(["git", "-C", str(wt), "diff", base, "HEAD"], capture_output=True, timeout=120)
+    out = subprocess.run(["git", "-C", str(wt), "patch-id", "--stable"], input=diff.stdout,
+                         capture_output=True, timeout=120)
+    if diff.returncode or out.returncode:
+        raise RuntimeError(f"patch-id: {(diff.stderr or out.stderr).decode(errors='replace').strip()[:300]}")
+    return out.stdout.decode().split()[0] if out.stdout.strip() else ""
+
+
 def lot_audit(lots: dict, prs: list[dict], running: list[dict]) -> bool:
     """A lot's audit: the first lot whose PR to main is open and whose head
     changed since its last audit (auto-<date>.auto, or the head its review
@@ -216,7 +237,7 @@ def lot_audit(lots: dict, prs: list[dict], running: list[dict]) -> bool:
 
 def auto() -> None:
     """The automatic pass: start at most one session, a lot's audit first, else
-    the pre-review of the first release whose signature changed since its last
+    the pre-review of the first release whose content changed since its last
     pre-review (see the module doc)."""
     if AUTO_STAMP.exists() and time.time() - AUTO_STAMP.stat().st_mtime < AUTO_EVERY_MIN * 60:
         return
@@ -258,12 +279,15 @@ def auto() -> None:
                for s in running):
             continue
         sig = {"head": head, "pr_heads": {str(n): open_prs[n] for n in sorted(open_prs)}}
+        bodies = hashlib.sha256(json.dumps([[p["number"], p.get("body") or ""] for p in
+                                            sorted(mine, key=lambda p: p["number"])]).encode()).hexdigest()
         f = RS.REVIEWS / f"{version}.auto"
         try:
             last = json.loads(f.read_text())
         except (OSError, ValueError):
             last = {}
-        if {k: last.get(k) for k in sig} == sig:
+        same_heads = {k: last.get(k) for k in sig} == sig
+        if same_heads and (last.get("content") or {}).get("bodies") == bodies:
             continue
         try:
             issues = gh("issue", "list", "-R", repo, "--milestone", titles[version], "--state", "open",
@@ -279,9 +303,23 @@ def auto() -> None:
         if workers >= cap:
             print(f"{role} auto: waits for a chantier ({workers}/{cap})")
             return
-        f.write_text(json.dumps(sig | {"at": time.strftime("%Y-%m-%dT%H:%M:%S%z")}) + "\n")
+        at = {"at": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
         try:
-            print(f"{role} auto (pre-review {' '.join(f'#{n}' for n in sorted(open_prs))}) → {start(version, sorted(open_prs))}")
+            preview = RS.worktree_preview(C["INKLYNE_DIR"], version, role, sorted(open_prs))
+            content = {"patch_id": patch_id(preview[0]), "left": sorted(preview[3]), "bodies": bodies}
+        except (RuntimeError, subprocess.TimeoutExpired) as e:
+            (RS.REVIEWS / f"{version}.failed").write_text(str(e)[:500] + "\n")
+            f.write_text(json.dumps(last | sig | at) + "\n")   # as a failed round: again when the heads move
+            print(f"{role} auto: {e}")
+            return
+        f.write_text(json.dumps(sig | {"content": content} | at) + "\n")
+        # A file from before the content (no `content`) at these heads: its round read them.
+        if last.get("content") == content or ("content" not in last and same_heads):
+            print(f"{role} auto: same content, no round")
+            continue
+        try:
+            print(f"{role} auto (pre-review {' '.join(f'#{n}' for n in sorted(open_prs))}) → "
+                  f"{start(version, sorted(open_prs), preview)}")
         except RuntimeError as e:
             print(f"{role} auto: {e}")
         return
