@@ -3,12 +3,18 @@
 # Every session is started through here so runtime/sessions/ stays true.
 # Sessions run on omp (`omp -p --mode json`) since 2026-10-02 (Director): the
 # record's `session` is omp's id, its `transcript` omp's session file, and a
-# resume continues that same session in place (one record per run).
+# resume continues that same session in place (one record per run). A builder
+# may run in Claude Code's cloud instead (`spawn --cloud`, proposal
+# 2026-10-22-d3): its record's `agent` is `claude-cloud`, `session` the cloud
+# session's id; a watcher on the machine reads its end on GitHub.
 set -euo pipefail
 . "$(dirname "$(readlink -f "$0")")/../guildery.conf"
 OMP_DIR=${PI_CODING_AGENT_DIR:-$HOME/.omp/agent}
 TELL="$RUNTIME/tell"   # Director messages waiting for a session's run to end
 mkdir -p "$SESSIONS" "$LOGS" "$MAILBOXES" "$TELL"
+# A cloud builder's watcher (cmd__cloudwatch): GitHub read every CLOUD_POLL_S;
+# no ready PR nor BLOCKED after CLOUD_TIMEOUT_S, the record ends failed.
+CLOUD_POLL_S=${CLOUD_POLL_S:-120} CLOUD_TIMEOUT_S=${CLOUD_TIMEOUT_S:-21600}
 
 # Model policy per kind of session (operating/model-policy.json, Director
 # 2026-10-02): the entry whose key is the role or its '<key>-' prefix (longest
@@ -62,7 +68,17 @@ guildery spawn <role> [opts] -- <prompt…>
                                        stays there, not queued twice
     --resume ID                        continue session ID's omp session in place
                                        (its cwd, model and scope unless given);
-                                       refused while a run of it is going: use tell
+                                       refused while a run of it is going: use tell;
+                                       refused for a cloud session (exit 2): tell
+    --cloud                            a builder in Claude Code's cloud: `claude
+                                       --cloud` from --cwd, a checkout whose branch
+                                       is on GitHub, the prompt as its first
+                                       message. Never held by SPAWN_GAP_S nor the
+                                       machine, no budget cap; it ends when the
+                                       branch's PR has pr:ready-for-review (done),
+                                       a comment starting BLOCKED on its issue (its
+                                       PR without one) since the start (done), or
+                                       after CLOUD_TIMEOUT_S (failed)
     --thread ID                        the Director conversation this turn serves
                                        (bin/converse): recorded, context watched
     --item KEY                         what the session works on (repeatable):
@@ -84,8 +100,11 @@ guildery spawn <role> [opts] -- <prompt…>
     SPAWN_GAP_S ago, or machine_saturation): it waits in runtime/spawn-queue/ and
     the tick starts it; don't relaunch it.
 guildery tell <id> -- <message…>       the Director's message to a session: resumes
-                                       it now, or when its current run ends
-guildery stop <id>                     stop a session (SIGTERM its group)
+                                       it now, or when its current run ends; a
+                                       cloud session gets it at once (claude -p --cloud)
+guildery stop <id>                     stop a session (SIGTERM its group); a cloud
+                                       session: its watcher only, the session goes on
+                                       on claude.ai/code until archived there
 guildery logs <id>                     session log / result
 guildery send governor <message…>      drop a md message in the governor's mailbox
                                        (the only mailbox read; another agent
@@ -180,7 +199,7 @@ cmd_spawn() {
   esac
   local role=${1:?role required}; shift
   local model_role="" cwd="" pfile="" budget="" force="" force_unknown="" resume="" thread="" effort="" alert=""
-  local rel="" dept="" queued=""
+  local rel="" dept="" queued="" cloud=""
   local -a items=() qargs=()   # qargs: the options a queued start replays (bin/tick)
   while [ $# -gt 0 ]; do
     case $1 in
@@ -198,11 +217,17 @@ cmd_spawn() {
       --release) rel=${2#release/}; qargs+=("$1" "$2"); shift 2 ;;
       --dept) dept=$2; qargs+=("$1" "$2"); shift 2 ;;
       --queued) queued=$2; shift 2 ;;
+      --cloud) cloud=1; qargs+=("$1"); shift ;;
       --) shift; break ;;
       *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
   done
   local here; here=$(dirname "$(readlink -f "$0")")
+  # A cloud session goes on in the cloud: a message reaches it, nothing resumes it here.
+  if [ -n "$resume" ] && { [ -n "$cloud" ] || [ "$(jq -r '.agent // ""' "$SESSIONS/$resume.json")" = claude-cloud ]; }; then
+    echo "refusing to resume $resume: a cloud session, it takes a message instead: guildery tell $resume -- …" >&2
+    exit 2
+  fi
   # Usine à l'arrêt (operating/NO_BUILD, console switch « Chantiers »): no
   # chantier starts, a resume included, --force or not; the Guildery's upkeep
   # (conversations, governor, committee, briefs, compaction, improve-*) runs.
@@ -303,6 +328,10 @@ cmd_spawn() {
   if is_build "$role"; then alert=$BUILD_ALERT_USD; [ -n "$budget" ] || budget=$BUILD_HARD_USD
   elif [ -n "$alert" ]; then :   # --alert-usd replaces the cap: no budget, the watcher only alerts
   else : "${budget:=$SESSION_BUDGET_USD}"; fi
+  # A cloud session runs on the account's own model and has no cost reading
+  # here: no model, effort or plan of the policy applies, no cap, no alert, the
+  # weekly pace alone (bin/usage).
+  [ -z "$cloud" ] || { budget="" alert="" effort="" plan="" smol="" advisor="" plan_yolo=""; }
   # A resumed session goes on with its model: no new plan. omp plans with the
   # session's --model (it ignores --plan under --plan-yolo, measured on omp
   # 18.4.12): the session starts on the plan role and hands off to
@@ -323,9 +352,10 @@ cmd_spawn() {
   # prompt, copied, the caller's file may go) and the tick starts the oldest.
   # --force skips it. One check at a time (the .lock, held until the record is
   # written): two spawns in the same second don't both pass the gap. A --queued
-  # start held again stays in its entry.
+  # start held again stays in its entry. A cloud chantier loads no CPU here:
+  # neither the gap nor the machine holds it.
   local gate_held=""
-  if [ -z "$force" ] && is_worker "$role" "$thread"; then
+  if [ -z "$force" ] && [ -z "$cloud" ] && is_worker "$role" "$thread"; then
     mkdir -p "$SPAWN_QUEUE_DIR"
     exec 6>"$SPAWN_QUEUE_DIR.lock"; flock 6; gate_held=1
     local why; why=$(spawn_gate)
@@ -382,13 +412,14 @@ cmd_spawn() {
   fi
   local worker=false; if is_worker "$role" "$thread"; then worker=true; fi
 
-  jq -n --arg id "$id" --arg role "$role" --arg model "$model" --arg mr "$model_role" \
+  local agent=omp; [ -z "$cloud" ] || { agent=claude-cloud model=cloud; }
+  jq -n --arg id "$id" --arg role "$role" --arg model "$model" --arg mr "$model_role" --arg agent "$agent" \
         --arg cwd "$cwd" --arg title "$title" --arg t "$(now)" \
         --arg from "$resume" --arg thread "$thread" --arg effort "$effort" --argjson scope "$scope" \
         --arg os "$osession" --arg otr "$otranscript" --argjson worker "$worker" --arg budget "$budget" \
         --arg alert "$alert" --arg release "$release" --arg plan "$plan" --arg smol "$smol" --argjson advisor "${advisor:-0}" \
         --argjson plan_yolo "${plan_yolo:-0}" \
-    '{id:$id, role:$role, agent:"omp", model:$model, model_role:$mr, cwd:$cwd,
+    '{id:$id, role:$role, agent:$agent, model:$model, model_role:$mr, cwd:$cwd,
       title:$title, scope:$scope, worker:$worker, budget_usd:(if $budget == "" then null else ($budget | tonumber) end),
       status:"running", started_at:$t, pid:null,
       session:(if $os == "" then null else $os end), transcript:(if $otr == "" then null else $otr end)}
@@ -402,6 +433,7 @@ cmd_spawn() {
      + (if $advisor == 1 then {advisor:true} else {} end)
      + (if $plan_yolo == 1 then {plan_yolo:true} else {} end)' > "$SESSIONS/$id.json"
   [ -z "$gate_held" ] || exec 6>&-   # this start is on record: the next spawn_gate sees it
+  if [ -n "$cloud" ]; then cloud_start "$id"; return; fi
 
   local args=(-p --mode json --model "$model" --no-title --auto-approve --add-dir "$GUILDERY_HOME")
   if [ -n "$effort" ]; then args+=(--thinking "$effort"); fi
@@ -441,6 +473,146 @@ cmd_spawn() {
   [ -z "$pool_mark" ] || mv -f "$pool_mark/$$" "$pool_mark/$!"
   update "$id" --argjson pid "$!" '.pid = $pid'
   echo "$id"
+}
+
+# `claude --cloud "<task>"` starts a cloud session only from a terminal
+# (« interactive only » with -p, « requires an interactive terminal » without
+# one): under a pty it prints the session's View: URL and exits within
+# seconds (measured 2026-10-22, Claude Code 2.1.305). The task is the session's
+# first message, verbatim: one argument, so ~120 kB at most. A folder Claude
+# Code doesn't trust stops it on a dialog: refused, never answered here (inklyne's
+# worktrees inherit the trust of the checkout). A branch missing on GitHub
+# would start the session elsewhere: refused too.
+cloud_launch() { # cwd prompt-file → "<session id> <url>"; the CLI's text on stderr
+  python3 - "$1" "$2" <<'PY'
+import os, pty, re, select, signal, sys, time
+cwd, pfile = sys.argv[1], sys.argv[2]
+prompt = open(pfile, encoding="utf-8").read()
+if len(prompt.encode()) > 120_000:
+    sys.exit(f"prompt of {len(prompt.encode())} bytes: over the 120 kB one argument holds")
+pid, fd = pty.fork()
+if pid == 0:
+    try:
+        os.chdir(cwd)
+        os.execvp("claude", ["claude", "--cloud", prompt])
+    finally:
+        os._exit(127)
+ansi = re.compile(rb"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b[]P][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()][A-Z0-9]")
+buf, end, url, why = b"", time.time() + 120, None, ""
+while time.time() < end:
+    if select.select([fd], [], [], 0.5)[0]:
+        try:
+            chunk = os.read(fd, 65536)
+        except OSError:   # EIO: the CLI has exited
+            chunk = b""
+        if not chunk:
+            break
+        buf += chunk
+    text = ansi.sub(b" ", buf).decode("utf-8", "replace")
+    if "trust this folder" in text:
+        why = f"{cwd} is not a folder Claude Code trusts: open claude there once and trust it"
+        break
+    if url is None and (m := re.search(r"https://claude\.ai/code/((?:session|cse)_[A-Za-z0-9]+)", text)):
+        url, end = m, min(end, time.time() + 15)   # the CLI's last lines, then it exits
+try:
+    os.kill(pid, signal.SIGKILL)
+except ProcessLookupError:
+    pass
+os.waitpid(pid, 0)
+lines = []
+for line in ansi.sub(b" ", buf).decode("utf-8", "replace").replace("\r", "\n").split("\n"):
+    line = " ".join(line.split())
+    if line and line not in lines:
+        lines.append(line)
+print("\n".join(lines), file=sys.stderr)
+text = "\n".join(lines)
+if not why and (m := re.search(r"Branch \S+ is not on GitHub", text)):
+    why = f"{m[0]}: the session started elsewhere" + (f", archive it: {url[0]}" if url else "")
+if why or not url:
+    sys.exit(why or "no cloud session URL in the CLI's output")
+print(url[1], url[0])
+PY
+}
+
+# spawn --cloud, once the record is written: the session started from its cwd
+# (the builder's worktree, its branch pushed), the record completed (session,
+# URL, branch; the URL in `result` while it runs, what the console shows), and
+# its watcher detached. Exit 1 if the CLI started nothing: the record ends failed.
+cloud_start() { # id
+  local id=$1 f="$SESSIONS/$1.json" cwd branch out sid url
+  cwd=$(jq -r .cwd "$f")
+  branch=$(git -C "$cwd" symbolic-ref -q --short HEAD 2>/dev/null) || branch=""
+  if ! out=$(cloud_launch "$cwd" "$SESSIONS/$id.prompt.md" 2>>"$LOGS/$id.err"); then
+    update "$id" --arg t "$(now)" --arg r "cloud launch failed: $(tail -n 2 "$LOGS/$id.err" | tr '\n' ' ' | cut -c1-400)" \
+      '.status = "failed" | .ended_at = $t | .result = $r'
+    echo "spawn of $(jq -r .role "$f") failed: claude --cloud started no session ($LOGS/$id.err)" >&2
+    exit 1
+  fi
+  read -r sid url <<<"$out"
+  update "$id" --arg s "$sid" --arg u "$url" --arg b "$branch" \
+    '.session = $s | .cloud_url = $u | .where = "cloud" | .result = "En cloud : \($u)"
+     | if $b == "" then . else .branch = $b end'
+  local detach=(setsid); command -v setsid >/dev/null || detach=(perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV')
+  GUILDERY_SESSION_ID="$id" "${detach[@]}" "$(readlink -f "$0")" _cloudwatch "$id" \
+    </dev/null >>"$LOGS/$id.err" 2>&1 6>&- 7>&- 9>&- &
+  update "$id" --argjson pid "$!" '.pid = $pid'
+  echo "$id"
+}
+
+# A cloud builder's end, read on GitHub (REST) every CLOUD_POLL_S by this
+# watcher, the record's pid (bin/guildery reconcile: a watcher gone is a lost
+# record, the cloud session goes on): its branch's open PR labelled
+# pr:ready-for-review → done, taken out of draft here (the cloud's GitHub proxy
+# refuses GraphQL, so `gh pr ready` there), then the review starts as for a local
+# builder (auto_review); a comment whose first line starts with BLOCKED on its
+# issue (or, with none, on that PR) since the start → done, its text the result;
+# neither after CLOUD_TIMEOUT_S → failed. A gh error waits for the next poll.
+cmd__cloudwatch() { # internal: id
+  local id=$1 f="$SESSIONS/$1.json" t0 since branch issue on pr draft ready blocked status result
+  t0=$(date -d "$(jq -r .started_at "$f")" +%s); since=$(date -u -d "@$t0" +%FT%TZ)
+  branch=$(jq -r '.branch // empty' "$f")
+  issue=$(jq -r '[(.scope.items // [])[] | select(test("^issue-[0-9]+$")) | ltrimstr("issue-")] | first // empty' "$f")
+  while :; do
+    [ "$(jq -r .status "$f")" = running ] || return 0   # stopped meanwhile
+    pr="" draft="" ready="" blocked=""
+    if [ -n "$branch" ]; then
+      read -r pr draft ready < <(gh api "repos/$INKLYNE_REPO/pulls?head=${INKLYNE_REPO%%/*}:$branch&state=open" \
+        --jq '.[0] | select(.) | "\(.number) \(.draft) \([.labels[].name] | index("pr:ready-for-review") != null)"' || true) || true
+    fi
+    on=${issue:-$pr}
+    if [ -n "$on" ]; then
+      blocked=$(gh api "repos/$INKLYNE_REPO/issues/$on/comments?since=$since&per_page=100" \
+        --jq '[.[] | select(.body | test("^\\s*BLOCKED"))] | last | .body // empty' || true)
+    fi
+    if [ "$ready" = true ]; then
+      status=done result="PR #$pr prête (pr:ready-for-review)"
+      if [ "$draft" = true ] && ! gh pr ready "$pr" -R "$INKLYNE_REPO" >/dev/null; then
+        result+=", encore en brouillon : gh pr ready a échoué"
+      fi
+      break
+    elif [ -n "$blocked" ]; then status=done result=$blocked; break
+    elif [ $(( $(date +%s) - t0 )) -ge "$CLOUD_TIMEOUT_S" ]; then
+      status=failed result="Aucune PR prête ni BLOCKED après $(( CLOUD_TIMEOUT_S / 60 )) min : la session cloud continue peut-être, $(jq -r '.cloud_url // ""' "$f")"
+      break
+    fi
+    sleep "$CLOUD_POLL_S"
+  done
+  update "$id" --arg s "$status" --arg t "$(now)" --arg r "$result" \
+    'if .status == "running" then .status = $s | .ended_at = $t | .result = ($r | .[0:2000]) else . end'
+  if [ "$ready" = true ] && [ "$(jq -r .status "$f")" = done ]; then auto_review "$id" </dev/null >>"$LOGS/tick.log" 2>&1; fi
+}
+
+# The Director's message to a cloud session: queued into it by Claude Code
+# (`claude -p --cloud <session>`, which returns at once), whether a turn runs
+# or not; a copy in runtime/tell/<session>/sent/.
+tell_cloud() { # id message
+  local id=$1 key at out; key=$(key_of "$1"); at=$(now)
+  out=$(printf 'The Director wrote to you from the console (%s). Act on it, then end with a short answer to him (French, plain).\n\n%s\n' "$at" "$2" |
+        claude -p --cloud "$key" --output-format json 2>&1) && jq -e '.ok == true' <<<"$out" >/dev/null ||
+    { echo "cloud session $key: message not sent: $(tr '\n' ' ' <<<"$out" | cut -c1-300)" >&2; exit 1; }
+  mkdir -p "$TELL/$key/sent"
+  printf -- '---\nfrom: director\nat: %s\nto: %s\n---\n%s\n' "$at" "$id" "$2" > "$TELL/$key/sent/$(date +%Y%m%dT%H%M%S%N).md"
+  echo "queued $key"
 }
 
 # omp's json mode: one event per line, the first `session` carries its id.
@@ -687,6 +859,7 @@ warn_context() { # id thread
 # queued per omp session in runtime/tell/<key>/ while one of its runs goes,
 # delivered as one resume when none does. Under the key's lock, so a message
 # arriving as a run ends is either seen by that run's deliver or delivers itself.
+# A cloud session takes it at once (tell_cloud).
 cmd_tell() {
   local id; id=$(resolve "${1:?id required}"); shift
   [ "${1:-}" != -- ] || shift
@@ -694,6 +867,7 @@ cmd_tell() {
   [ -n "${msg//[[:space:]]/}" ] || { echo "empty message" >&2; exit 2; }
   [ -z "$(jq -r '.thread // empty' "$SESSIONS/$id.json")" ] ||
     { echo "a conversation turn: answer it in its conversation" >&2; exit 2; }
+  if [ "$(jq -r '.agent // ""' "$SESSIONS/$id.json")" = claude-cloud ]; then tell_cloud "$id" "$msg"; return; fi
   local key; key=$(key_of "$id"); mkdir -p "$TELL/$key"
   (
     flock 8
@@ -869,6 +1043,7 @@ case ${1:-} in
   _watch) shift; cmd__watch "$@" ;;
   _reap) shift; cmd__reap "$@" ;;
   _finish) shift; cmd__finish "$@" ;;
+  _cloudwatch) shift; cmd__cloudwatch "$@" ;;
   ""|-h|--help|help) usage ;;
   *) echo "unknown command: $1" >&2; usage; exit 2 ;;
 esac

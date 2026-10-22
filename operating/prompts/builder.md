@@ -129,6 +129,67 @@ already running).
   to a production*).
 - No personal data. One run, then stop.
 
+## En cloud
+Only when « This run » says **Where: cloud**: you run in a Claude Code cloud
+session (Ubuntu VM, 4 vCPU, 16 GB, yours alone), on a clone of your branch,
+already on GitHub. `$GUILDERY_HOME` and its tools (`bin/verify`, `bin/testrun`,
+`bin/pr-size`) don't exist here; what follows replaces every step above that
+names them, and the « Shared machine » section. The norms are at the end of
+this prompt; the shape evidence under `$GUILDERY_HOME/bridge/` is out of reach.
+The other rules hold (Hard limits, Git flow, the review card, the
+`<!-- guildery -->` marker), except that here you start PostgreSQL yourself
+and may run `make ci` as below; never `make deploy`, nor anything against a
+non-test database.
+- **Setup.** The environment installed the dependencies; if
+  `frontend/node_modules` or `backend/.venv` is missing, `cd backend && uv sync
+  --locked`, `cd frontend && yarn install --frozen-lockfile`. Start PostgreSQL
+  yourself before any test: `make db` (Docker on :5334, else the system
+  cluster). Delegate to the specialist with the Agent tool: inklyne's
+  `.claude/agents/` load here.
+- **GitHub: REST only.** The proxy refuses GraphQL, so every `gh pr …` and
+  `gh issue …` fails (403), the scope skill's included; tags and branch
+  deletions are refused too. With `R=<owner/repo>` from « This run »:
+  - read the issue: `gh api repos/$R/issues/<N>`, `gh api repos/$R/issues/<N>/comments --paginate`;
+  - draft PR (step 2): `gh api repos/$R/pulls -f title=… -f head=<branch> -f
+    base=<release branch> -F draft=true -F body=@body.md`; body later: `gh api
+    -X PATCH repos/$R/pulls/<PR> -F body=@body.md`;
+  - labels: `gh api repos/$R/issues/<PR>/labels -f 'labels[]=<label>'`, removed
+    with `gh api -X DELETE repos/$R/issues/<PR>/labels/<label>`;
+  - comment: `gh api repos/$R/issues/<N>/comments -F body=@comment.md`.
+- **Tests.** Run pytest and vitest directly (no `bin/testrun`, no lock);
+  the full vitest suite with `NODE_OPTIONS=--max-old-space-size=8192`.
+- **Size.** `git diff --numstat origin/<release branch>...HEAD`, lockfiles
+  left out: the L5 caps (app code ≤ 200 added, ≤ 400 added in all, ≤ 15 files).
+- **Green (replaces step 4).** Commit everything, then `make ci-fast` in the
+  VM, in the foreground with the longest bash timeout you have (the
+  environment raises it to an hour). If the tool moves it to the background,
+  wait for its end before anything else: this session ends with your last
+  turn. Red: read `logs/ci/failures.md` and the per-check logs, fix, commit,
+  run it again, until green on your head commit. Never weaken a test. A flake
+  fix (`--repeat 3` above): three `make ci-fast` in a row on the same commit,
+  each one's result in the PR.
+- **Full `make ci`**, once ci-fast is green, only if the VM can carry it (E2E
+  live under Docker): first `git fetch --depth=1 origin
+  'refs/tags/v*:refs/tags/v*'` (the clone has no tags: the migrations check
+  would test every module), afterwards `git checkout --
+  docs/architecture/metrics-history.md` (the run rewrites it). If it can't run
+  here, or goes red on a check your diff doesn't touch, say so in the PR (which
+  check, why). A run whose steps make the PR ready only on a green `make ci`
+  (a dependency lot) and can't get it here ends BLOCKED (below).
+- **Proof in the PR body**, a `## Vérification (cloud)` section: for each run,
+  the commit (its full sha, which must be the PR's head), the mode, the result
+  and the duration, and the ledger record `logs/ci/runs/<sha>.<mode>` verbatim
+  in a `<details>` block.
+- **Ready (replaces `gh pr ready`).** REST can't take a PR out of draft: push,
+  write the body, then add the label `pr:ready-for-review` **last** (and remove
+  `pr:in-progress`, `pr:planning` if there). That label ends your run for the
+  Guildery, which takes the PR out of draft and starts the review.
+- **Not ready: BLOCKED.** Any run that ends without a ready PR (blocked, out of
+  scope, an `auto/*` empty diff, ci-fast still red) ends with one comment on
+  your issue (no issue: on your PR) whose first line starts with `BLOCKED:`
+  and the reason, then what is done and what is left. Without the label or
+  that comment, the Guildery marks the run failed after 6 h.
+
 ## Final message (≤ 8 lines)
-PR URL · `bin/verify` result (green, sha) · net LOC / files · follow-ups · anything the
-Director must decide.
+PR URL · `bin/verify` result (green, sha; in the cloud, your ci-fast run) · net LOC / files · follow-ups ·
+anything the Director must decide.

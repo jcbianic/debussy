@@ -25,9 +25,34 @@
 # deps/<YYYY-MM> (cut from origin/main, or its pushed head on a relaunch), no
 # grill gate, a PR to main labelled `deps` without milestone; session
 # deps-<YYYY-MM>. The Director merges it.
+# Where (proposal 2026-10-22-d3): operating/workers.json `build.where`, `cloud`
+# or `local` (absent or another value: local). In the cloud, the worktree is
+# only the launch point: its branch is pushed (on a relaunch, it follows what
+# the cloud session pushed, fast-forward only), and `bin/guildery spawn --cloud`
+# starts the session in Claude Code's cloud from it, which clones the branch
+# from GitHub; the prompt carries norms/L5-quality.md, which it can't reach.
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 . "$here/../guildery.conf"
+where=$(jq -r '.build.where // "local"' "$WORKERS_FILE" 2>/dev/null) || where=local
+case $where in cloud|local) ;; *) echo "operating/workers.json build.where: « $where » unknown, local" >&2; where=local ;; esac
+cloud_opts=(); [ "$where" = local ] || cloud_opts=(--cloud)
+
+# The branch the cloud session clones, on GitHub at the worktree's head.
+cloud_branch() { # worktree branch
+  if git -C "$INKLYNE_DIR" fetch -q origin "$2" 2>/dev/null; then
+    git -C "$1" merge -q --ff-only "origin/$2" ||
+      { echo "$2: the worktree and origin/$2 have diverged: not launched in the cloud" >&2; exit 5; }
+  else
+    git -C "$1" push -q -u origin "$2"
+  fi
+  echo "where: cloud ($2 on origin)" >&2
+}
+# The prompt's end in the cloud: where it runs, and the norms it can't read there.
+cloud_tail() {
+  printf -- '\n- Where: **cloud** (Claude Code cloud session): the section « En cloud » above replaces every step that names `$GUILDERY_HOME` or its tools; `norms/L5-quality.md` follows.\n\n## norms/L5-quality.md (the Guildery'"'"'s, unreachable from the cloud)\n\n'
+  cat "$GUILDERY_HOME/norms/L5-quality.md"
+}
 
 if [ "${1:-}" = --deps ]; then
   month=${2:?--deps needs YYYY-MM}; shift 2
@@ -49,6 +74,7 @@ if [ "${1:-}" = --deps ]; then
       echo "cut $branch from origin/main" >&2
     fi
   fi
+  [ "$where" = local ] || cloud_branch "$wt" "$branch"
   prompt=$(mktemp)
   trap 'rm -f "$prompt"' EXIT
   {
@@ -67,9 +93,10 @@ if [ "${1:-}" = --deps ]; then
 5. **Full make ci before the review.** Once ci-fast is green, push, then \`\$GUILDERY_HOME/bin/verify deps $month --wait\`: \`make ci\` (E2E, migrations round-trip) on the pushed head of $branch in the queue's own worktree, behind any release's run. Foreground, with the longest bash timeout you have: it can take 2 h and more. If the wait is cut, the run goes on: \`bin/verify status\` shows it; while it is queued or running, \`bin/verify deps $month --wait\` again answers with the same run; once it has ended, read its \`runtime/verify/results/<id>.json\`. Exit 0 green; 1 red (\`failures_tail\`, \`checks_log\`: fix, ci-fast, push, run it again); 2 refused (push first); 3 not verified (stale: you pushed meanwhile; error: \`reason\`, not a test failure; run it again once, then say so in the PR and stop).
 6. **Ready only on a green make ci** on the PR's head commit: PR body = TL;DR (internal: dependencies, no change for the writer unless a fix changes behaviour), the bumps taken (package, from → to, per side), the fixes made (file, why), the bumps withdrawn with their issue, the make ci result (status, commit sha, finished_at, result path), one line \`Remplace #N\` per Dependabot PR above. Then \`gh pr ready\`, label \`pr:ready-for-review\`. The Director merges it; Dependabot closes its own PRs once main has the versions. Never merge, never close a Dependabot PR.
 EOF
+    [ "$where" = local ] || cloud_tail
   } > "$prompt"
   "$here/guildery" spawn "deps-$month" --item "deps-$month" --dept tech \
-    --cwd "$wt" --prompt-file "$prompt" "$@"
+    --cwd "$wt" --prompt-file "$prompt" "${cloud_opts[@]}" "$@"
   exit
 fi
 
@@ -103,12 +130,16 @@ if ! git -C "$INKLYNE_DIR" fetch -q origin "$release" 2>/dev/null; then
   echo "cut $release from origin/main" >&2
 fi
 if [ ! -d "$wt" ]; then
-  git -C "$INKLYNE_DIR" worktree add -q -b "$branch" "$wt" "origin/$release"
+  # A cloud relaunch takes up the branch its session pushed; anywhere else, a new branch off the release.
+  base="origin/$release"
+  if [ "$where" = cloud ] && git -C "$INKLYNE_DIR" fetch -q origin "$branch" 2>/dev/null; then base="origin/$branch"; fi
+  git -C "$INKLYNE_DIR" worktree add -q -b "$branch" "$wt" "$base"
 fi
+[ "$where" = local ] || cloud_branch "$wt" "$branch"
 
 has_effort=""
 for o in "${spawn_opts[@]}"; do [ "$o" = --effort ] && has_effort=1; done
-if [ -z "$has_effort" ]; then
+if [ -z "$has_effort" ] && [ "$where" = local ]; then   # the cloud runs on the account's own model and effort
   label=$(gh issue view "$issue" -R "$INKLYNE_REPO" --json labels \
     --jq '[.labels[].name | select(startswith("effort:"))][0] // ""' 2>/dev/null) || label=""
   levels=(low medium high xhigh max); e=""
@@ -142,7 +173,8 @@ trap 'rm -f "$prompt"' EXIT
     printf '; entries ending in `/` are directories, the others exact files. Never a protected path (auth, billing, migrations, infra, AI prompts), even inside them: bin/auto-merge refuses a PR with any file outside these or protected. '
     printf 'Never weaken a test to make it pass (assertion removed, skip). Only the test-factorisation routine may delete a test, when another covers the same lines with the same or stronger assertions, and then the PR body lists each deletion with its covering test and the coverage before/after (norms/L5-quality.md 2b). If the cause is in a file outside these, change nothing there: say so on the issue and stop (it becomes an issue for a release).\n'
   fi
+  [ "$where" = local ] || cloud_tail
 } > "$prompt"
 
 "$here/guildery" spawn "build-$issue" --item "issue-$issue" --release "$release" --dept tech \
-  --cwd "$wt" --prompt-file "$prompt" "${spawn_opts[@]}"
+  --cwd "$wt" --prompt-file "$prompt" "${cloud_opts[@]}" "${spawn_opts[@]}"
