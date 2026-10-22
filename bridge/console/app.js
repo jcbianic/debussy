@@ -206,11 +206,11 @@ function prStage(pr) {
   if (rev.base_blocked) return ["fixes", `bloquée par la base, ${rev.base_wait ? "attend " + rev.base_wait : "attend un correctif"}`];
   if (rev.needs_fixes) return ["fixes", `revue du ${dayhm(rev.at)} : corrections demandées`];
   // A PR that changes a screen (bin/console's demo_due) enters « Pour toi » once its demo-<n> session has ended with
-  // its media (under the PR or one of its issues): « Preuve » while one runs, media or not (a demo he asks again on a
-  // ready card included), or while none exists yet.
+  // its media (prDemos: named after the PR or one of its issues): « Preuve » while one runs, media or not (a demo he asks
+  // again on a ready card included), or while none exists yet.
   const d = sessionsOn(prKeys(pr), S.running, pr).find(s => /^demo-/.test(s.role || ""));
   if (d) return ["proving", `démo en cours depuis ${dur(d.started_at)}`];
-  if (pr.demo_due && !prKeys(pr).some(n => prMedia(n).length)) return ["proving", "revue OK, démo à faire"];
+  if (pr.demo_due && !prDemoMedia(pr).length) return ["proving", "revue OK, démo à faire"];
   return ["ready", `revue OK ${ago(rev.at)}`];
 }
 // The open asks that wait on him about this release (proposal 2026-10-08-d3): unanswered (!a.reply, as counts() and the
@@ -982,7 +982,7 @@ function proofStatus(pr) {
   if (!a) return "";
   const roles = new Set(prKeys(pr).map(n => "demo-" + n));
   const q = (S.spawn_queue || []).find(e => roles.has(e.role)), run = (S.running || []).find(s => roles.has(s.role));
-  const fresh = demosOf(pr.number).filter(d => d.kind !== "md" && t(d.mtime) > t(a.at)).map(d => d.path);
+  const fresh = prDemos(pr).filter(d => d.kind !== "md" && t(d.mtime) > t(a.at)).map(d => d.path);
   const st = run ? `<span class="chip run"><span class="dot live"></span>démo en cours · ${esc(dur(run.started_at))}</span>`
     : q ? `<span class="chip warn" title="${esc(q.reason)}">en file depuis ${esc(dur(q.queued_at))}${q.reason ? ` (${esc(q.reason)})` : ""}</span>`
     : fresh.length ? `<button type="button" class="chip acc" title="Voir les démos" onclick="openDemos(${esc(JSON.stringify(fresh))}, 'pr-${pr.number}')">livrée ▶</button>`
@@ -1154,7 +1154,7 @@ function prCard(pr, rel, fold) {
     <div class="t">${pinMark("pr-" + pr.number)}<a href="${esc(pr.url)}" target="_blank">#${pr.number}</a> ${esc(pr.title)} ${talk("pr-" + pr.number, "governor", "PR #" + pr.number)}</div>
     <div class="meta">${PR_SUB[st] ? `<span class="chip ${st === "fixes" ? "warn" : "vio"}">${PR_SUB[st]}</span>` : ""}${diffChip(pr)}${ci}
       ${pr.stacked_on ? `<a class="chip warn" href="https://github.com/${S.repo}/pull/${pr.stacked_on}" target="_blank" title="sa base est la branche de #${pr.stacked_on} : à merger après elle, puis à recibler sur ${esc(rel.branch)}">empilée sur #${pr.stacked_on}</a>` : ""}
-      ${issues ? `<span class="small muted">${issues}</span>` : ""}${proofChip(pr.proof)}${demoChip(pr.number)}${mine ? whoChip("director") : ""}${idle ? WAIT_CHIP : ""}</div>
+      ${issues ? `<span class="small muted">${issues}</span>` : ""}${proofChip(pr.proof)}${prDemoChip(pr)}${mine ? whoChip("director") : ""}${idle ? WAIT_CHIP : ""}</div>
     <div class="why">${idle ? waitWhy([pr.number, ...(pr.issues || [])]) : esc(why)}</div>${liveRuns(prKeys(pr), pr)}
     ${st === "ready" && !lot || liveVerdict(pr) || choice["pr" + pr.number] ? verdictBox(pr, rel) : ""}${proofStatus(pr)}
     ${st !== "merged" ? `<details data-open="${k}" ${opened[k] ? "open" : ""}><summary>détails${st !== "ready" ? " · verdict" : ""}</summary>
@@ -3041,10 +3041,15 @@ const verCmp = (a, b) => (b || "").localeCompare(a || "", undefined, {numeric: t
 // A ticket's or a release's media (notes aside), for its chip: they open in the gallery, over the view.
 const prMedia = n => demosOf(n).filter(d => d.kind !== "md").map(d => d.path);
 const relMedia = v => demoIndex().filter(d => d.release === v && d.kind !== "md").map(d => d.path);
-function demoChip(n, label) {
-  const k = prMedia(n).length;
-  return k ? `<button type="button" class="chip acc" title="Voir les démos" onclick="openDemos(prMedia(${n}), 'pr-${n}')">▶ ${k} ${label || "démo" + (k > 1 ? "s" : "")}</button>` : "";
-}
+const mediaChip = (k, open, label) => k ? `<button type="button" class="chip acc" title="Voir les démos" onclick="${open}">▶ ${k} ${label || "démo" + (k > 1 ? "s" : "")}</button>` : "";
+const demoChip = (n, label) => mediaChip(prMedia(n).length, `openDemos(prMedia(${n}), 'pr-${n}')`, label);
+// A PR's demos (proposal 2026-10-22-d1): those whose name carries its number or one of its issues' (d.num, read in the
+// name, not demoIndex's attachment to the first PR citing the issue), so every PR of a split issue shows the issue's
+// proof, and a sibling PR's own (pr-<other PR>-…) stay off it. Its card's chip, its drawer, its proof status and its
+// stage read them, so the four agree.
+const prDemos = pr => { const ns = prKeys(pr); return demoIndex().filter(d => ns.includes(d.num)); };
+const prDemoMedia = pr => prDemos(pr).filter(d => d.kind !== "md").map(d => d.path);
+const prDemoChip = pr => mediaChip(prDemoMedia(pr).length, `openDemos(prDemoMedia(findPR(${pr.number})[0]), 'pr-${pr.number}')`);
 // A demo in a list is a thumbnail: a click opens it in the gallery.
 const demoThumb = d => d.kind === "video"
   ? `<video src="/files/${esc(d.path)}#t=0.1" muted playsinline preload="metadata"></video><span class="play">▶</span>`
@@ -3946,8 +3951,7 @@ function openCard(ev, t) {
   openThread(t);
 }
 const cardClick = t => `onclick="openCard(event, ${esc(JSON.stringify(t))})"`;
-function ticketDemos(n) {
-  const ds = demosOf(n);
+function ticketDemos(n, ds = demosOf(n)) {
   return ds.length ? `<div style="margin:.6rem 0"><b class="small">Démos</b> <a class="small" href="#demos/pr-${n}">ouvrir dans Démos →</a>${demoBlock(ds)}</div>` : "";
 }
 // « Pourquoi ? » (proposal 2026-10-08-d6): why the work is made, from the issues behind a drawer (their `reason`, read by
@@ -3977,7 +3981,7 @@ function renderDetail(t) {
       ${whyBlock(pr.number, (pr.issues || []).map(n => rel.issues.find(i => i.number === n)).filter(Boolean), "Pas de raison écrite dans ses issues")}
       ${pr.size ? `<div class="small muted">${esc(pr.size)}</div>` : ""}
       ${pr.review ? `<p class="small"><a href="${esc(pr.review.url)}" target="_blank">Revue Guildery</a> du ${dayhm(pr.review.at)} · ${esc(pr.review.verdict)}</p>` : ""}
-      ${itemSessions(prKeys(pr), pr)}${ticketDemos(pr.number)}
+      ${itemSessions(prKeys(pr), pr)}${ticketDemos(pr.number, prDemos(pr))}
       ${st !== "merged" ? verdictBox(pr, rel) : `<div class="small muted">Intégrée ${dayhm(pr.merged)}.</div>`}${proofStatus(pr)}</div>`;
   }
   if (kind === "issue") {
