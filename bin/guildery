@@ -509,6 +509,34 @@ alert_governor() { # id cost
   mv "$box/.$name.part" "$box/$name"
 }
 
+# A governor conversation turn stopped by its cap (improve-2026-10-22-g1): its
+# messages stay in bridge/inbox/to-governor/, in the tick's seen list, so no
+# turn takes them again; one mail hands the reply it owes to the next ops run
+# (governor.md § Ops runs). None once it filed them (its reply came first).
+cut_turn_governor() { # id thread
+  local f="$SESSIONS/$1.json" box="$MAILBOXES/governor" name m mid ch
+  local -a msgs
+  jq -e '.budget_exceeded' "$f" >/dev/null || return 0
+  mapfile -t msgs < <(grep -lx "thread: $2" "$INBOX"/to-governor/*.md 2>/dev/null | xargs -r ls -tr)
+  [ ${#msgs[@]} -gt 0 ] || return 0
+  name="$(date -u +%Y%m%dT%H%M%S)-turn-cut-${1:0:8}.md"
+  mkdir -p "$box"
+  {
+    jq -r --arg at "$(now)" --arg th "$2" '
+      def usd: . * 100 | round / 100 | tostring | . + " $";
+      "---\nfrom: budget\nat: \($at)\n---\n"
+      + "Tour de conversation du gouverneur coupé à son plafond, ses messages pas encore rangés : session \(.id)"
+      + " (\(.budget_exceeded | usd) sur \(.budget_usd | usd)), fil `\($th)`. Sa réponse est due, sauf si elle est"
+      + " déjà dans bridge/outbox/ (governor.md § Ops runs). Ses messages, encore dans la boîte :"' "$f"
+    for m in "${msgs[@]}"; do
+      mid=$(awk 'NR==1 && !/^---/ {exit} NR>1 && /^---/ {exit} $1 == "message_id:" {print $2; exit}' "$m")
+      ch=""; ! grep -qm1 '^channel:[[:space:]]*console' "$m" || ch=", channel: console"
+      printf -- '- `%s` (message_id: %s%s)\n' "${m#"$GUILDERY_HOME"/}" "${mid:-?}" "$ch"
+    done
+  } > "$box/.$name.part"
+  mv "$box/.$name.part" "$box/$name"
+}
+
 # What the session left running (detached servers, make qa, an MCP server) is
 # stopped: bin/lib/reap.py, one session.reaped event per process killed.
 cmd__reap() { # internal: id runner-pid, called by the runner once omp has exited
@@ -542,6 +570,7 @@ cmd__finish() { # internal: called by the runner when omp exits
   fi
   local thread; thread=$(jq -r '.thread // empty' "$f")
   [ -z "$thread" ] || warn_context "$id" "$thread"
+  [ "$role" != governor ] || [ -z "$thread" ] || cut_turn_governor "$id" "$thread" || true
   deliver "$id"
   # The Director is waiting on the reply (governor, a department head, a
   # committee): post or file it now, not at the next 15-min tick (and pick up

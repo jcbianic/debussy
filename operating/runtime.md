@@ -806,6 +806,11 @@ threads existed are `dept-governor`) and `<subject>-<YYYYmmdd-HHMMSS>`.
   asks.md, actions to the governor. One committee at a time.
 - A head or committee session that ends without filing its messages is not
   relaunched on the same ones (`runtime/to-<id>.spawned`); a new message is.
+  A governor turn stopped by its cap (`budget_exceeded`) with messages of its
+  thread still in `bridge/inbox/to-governor/`: `bin/guildery _finish` drops one
+  `runtime/mailboxes/governor/*-turn-cut-<id>.md` (`from: budget`: session,
+  thread, those messages), so the next ops run gives the reply it owed
+  (`governor.md` § *Ops runs*; improve-2026-10-22-g1).
 
 ### Budget instructions
 The quota meters (or the *budget* chip) open **Consigne de budget**, two

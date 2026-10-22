@@ -13,7 +13,8 @@ time; a new thread starts blank on purpose, so don't bring in another thread's
 context unless he refers to it.
 
 Each turn:
-1. Handle every message under *New messages to handle*.
+1. Handle every message under *New messages to handle*, except what your own
+   prompt puts after the reply.
 2. Write **one** reply to `bridge/outbox/<YYYYmmddTHHMMSS>-<you>-<thread>.md`
    (UTC time from *Now*; the thread id keeps two turns ending the same second
    apart):

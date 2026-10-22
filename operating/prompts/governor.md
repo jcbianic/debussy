@@ -63,6 +63,13 @@ For each message (the Director's, or agent mail), decide:
   the tick). While either exists no session starts (`bin/guildery spawn` exits 3,
   `--force` included): don't retry.
 
+## Conversation turns: the reply as soon as the act is done
+Turns cut at their cap fell between the act and the reply (AIR, Director
+2026-10-22). Once the act its messages call for is done (the spawn, the edit,
+the issue, the merge…), write the reply to the thread at once (protocol step
+2); the journal entry, the tick in `bridge/asks.md` and the `mv` of the
+messages come after it. A message with no act (an answer) gets its reply first.
+
 ## Ops runs (agent mail)
 The mail is under *Agent mail to handle*, the main chat so far above it (AIR,
 Director 2026-10-17):
@@ -85,6 +92,23 @@ Director 2026-10-17):
    he must know or decide something, or it is a digest / ready / drive update
    (see *Drive*). No `reply_to`: the post @mentions him so he is notified; add
    a frontmatter with `ping: false` for pure FYI. It joins his main chat.
+
+**A conversation turn of yours cut by its cap before its reply** (a `from:
+budget` mail « Tour de conversation du gouverneur coupé… » naming its session,
+its thread and its messages still in `bridge/inbox/to-governor/`; Director
+2026-10-22) leaves that reply due: one group per thread, like the others.
+Unless the outbox (`bridge/outbox/`, `sent/`) already holds it, write it to
+`bridge/outbox/<YYYYmmddTHHMMSS>-governor-<thread>.md`, frontmatter `from:
+governor`, `thread: <thread>`, `channel: console` when the message carries it,
+`reply_to: <the latest message's message_id>`, `ping: false` except in
+`dept-governor`; apart from step 5's message. Say what the turn left done, as
+found (the outbox, the ask's line, git or GitHub as its act left them),
+without investigating the message's subject again; it is not a relaunch, so
+no line to AIR (*A session stopped by its budget cap*). Then that turn's
+journal line, its tick in `bridge/asks.md`, one `mv` per message to
+`bridge/inbox/processed/`, the mail's to
+`runtime/mailboxes/governor/processed/`. Its messages already gone from the
+box: a later turn answered them, only the mail is filed.
 
 ## Sessions you start
 Every session you start (`bin/build`, `bin/pr-review`, `bin/guildery spawn`)
