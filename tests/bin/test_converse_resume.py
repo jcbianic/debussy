@@ -85,7 +85,7 @@ class Converse(unittest.TestCase):
             (h / "bin" / stub).write_text(f'#!/usr/bin/env bash\nprintf "%s\\n" "$*" >> "$GUILDERY_HOME/{stub}.args"\n')
             (h / "bin" / stub).chmod(0o755)
         (h / "departments/roster.json").write_text(json.dumps({"departments": [
-            {"id": "governor", "name": "Maestro"}, {"id": "qa", "name": "QA"}]}))
+            {"id": "governor", "name": "Maestro"}, {"id": "qa", "name": "QA"}, {"id": "ops", "name": "AIOps"}]}))
         (h / "operating/prompts").mkdir()
         for p in ("governor", "department", "conversation"):
             (h / "operating/prompts" / f"{p}.md").write_text(f"PROMPT {p}\n")
@@ -147,6 +147,22 @@ class Converse(unittest.TestCase):
         self.assertNotIn("--resume", args)
         self.assertTrue(prompt.startswith("PROMPT department\n"), prompt)
         self.assertEqual(err, "")
+
+    def test_only_aiops_framing_skips_its_default_in_a_proposal_thread(self):
+        """proposal 2026-10-22-d2: the governor's turns in proposal-* follow its
+        department default (Sonnet); AIOps framing there falls back to slow/high;
+        a conversation's own setting wins for both."""
+        conv = self.home / "bridge/conversations"
+        conv.mkdir(parents=True)
+        (conv / "defaults.json").write_text(json.dumps({
+            "governor": {"model": "default", "effort": "medium"}, "ops": {"model": "scout", "effort": "low"}}))
+        spawned = lambda agent, thread: self.turn(agent, thread)[0].splitlines()[-1]
+        self.assertIn(" --model default --effort medium ", spawned("governor", "proposal-2026-10-22-d2"))
+        self.assertIn(" --model slow --effort high ", spawned("ops", "proposal-2026-10-22-d2-20261022-101500"))
+        self.assertIn(" --model scout --effort low ", spawned("ops", "dept-ops"))
+        (conv / "proposal-2026-10-22-d2.json").write_text(json.dumps({"model": "slow", "effort": "xhigh"}))
+        self.assertIn(" --model slow --effort xhigh ", spawned("governor", "proposal-2026-10-22-d2"))
+        self.assertIn(" --model slow --effort xhigh ", spawned("ops", "proposal-2026-10-22-d2"))
 
 
 if __name__ == "__main__":

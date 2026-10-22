@@ -34,16 +34,19 @@ else
 fi
 
 # Model role and effort: the Director's setting for this conversation, else his
-# default for the department (console), else guildery.conf's. Framing an idea
-# (proposal-*) skips the department's default and falls back to slow/high.
+# default for the department (console), else guildery.conf's. AIOps framing an
+# idea (its proposal-* thread) skips its department's default and falls back to
+# slow/high; any other agent there, the governor included, follows the common
+# order (proposal 2026-10-22-d2).
 settings="$CONVERSATIONS/$thread.json"
 subject=$thread; [[ $thread =~ ^(.*)-[0-9]{8}-[0-9]{6}$ ]] && subject=${BASH_REMATCH[1]}
+framing=""; [[ $agent == ops && $subject == proposal-* ]] && framing=1
 pick() { # key
   { jq -r --arg k "$1" '.[$k] // empty' "$settings" 2>/dev/null
-    [[ $subject == proposal-* ]] || jq -r --arg a "$agent" --arg k "$1" '.[$a][$k] // empty' "$DEPT_DEFAULTS" 2>/dev/null; } | grep -m1 . || true
+    [ -n "$framing" ] || jq -r --arg a "$agent" --arg k "$1" '.[$a][$k] // empty' "$DEPT_DEFAULTS" 2>/dev/null; } | grep -m1 . || true
 }
 mrole=$(pick model); effort=$(pick effort)
-if [[ $subject == proposal-* ]]; then mrole=${mrole:-slow} effort=${effort:-high}; else mrole=${mrole:-default}; fi
+if [ -n "$framing" ]; then mrole=${mrole:-slow} effort=${effort:-high}; else mrole=${mrole:-default}; fi
 # A summary asked for (console: Résumer): the whole history, not the last 12.
 summarize=""; grep -qx 'summarize: true' "${msgs[@]}" && summarize=1
 history=12; [ -n "$summarize" ] && history=200 && mkdir -p "$SUMMARIES"

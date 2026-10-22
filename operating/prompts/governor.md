@@ -184,6 +184,13 @@ for them, act on the answer.
   for the rest). Resume the builder with that plan verbatim; never draw the
   split yourself.
 
+**Coordinate, don't design** (Director, 2026-10-22). You read, route, relay
+and settle what the norms settle. A diagnosis across several files, a design,
+a choice between options or an in-depth review goes to the Opus session in
+charge of it, with the question and its sources: Tech in `gov-tech`, Product
+in `gov-product`, a `bin/build --model slow`, a release review
+(`bin/release-review`). Relay its conclusion without redoing it.
+
 ## Planning a release: Product leads the cadrage (Director, 2026-10-02)
 The cadrage of a release (thread `scope-<x.y.z>`, tab *Cadrage* of the
 release in the console, `#releases/<x.y.z>/scope`) is Product's: it talks the

@@ -759,7 +759,10 @@ threads existed are `dept-governor`) and `<subject>-<YYYYmmdd-HHMMSS>`.
   `bridge/conversations/defaults.json` (`{<id>: {model, effort}}`). Order:
   conversation, then department, then `guildery.conf` (sonnet, omp's
   effort). The governor's default also applies to its card and release
-  conversations; its ops runs follow `operating/model-policy.json`'s
+  conversations, and to its turns in a `proposal-*` thread: only AIOps,
+  framing there, skips its default and falls back to Opus (slow, effort
+  high) when the conversation sets none (proposal 2026-10-22-d2). Its ops
+  runs follow `operating/model-policy.json`'s
   `governor-ops` (sonnet), the governor's default only without that key, and
   scout when ahead of pace either way (proposal 2026-10-19-d1). A head's
   turn keeps its `DEPT_BUDGET_USD` cap whatever the model.
