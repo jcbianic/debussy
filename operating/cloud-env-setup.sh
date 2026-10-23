@@ -24,6 +24,9 @@
 #        10; ci-fast takes ~9 min there, make ci ~46);
 #      - setup script: this file, pasted whole.
 #      Not the trial's `inklyne-ci` / `inklyne-ci-full`: they refuse every push.
+#      No secret in the environment's variables nor in this script: whoever
+#      uses the environment reads both, and GitHub needs none (the proxy holds
+#      the credentials).
 #   3. In a terminal on this machine, `claude`, then `/remote-env` and pick that
 #      environment: it is the default of every `claude --cloud` from here (user
 #      settings, remote.defaultEnvironmentId).
@@ -33,6 +36,49 @@ exec > >(tee -a "$LOG") 2>&1
 log() { echo "[inklyne setup $(date -u +%H:%M:%SZ)] $*"; }
 die() { log "FATAL: $*"; exit 1; }
 log "start"
+
+# >>> push guard
+# The pushes of a cloud builder are held by a system-level pre-push hook, not by
+# its prompt: the GitHub proxy lets any branch be updated (it refuses only tags
+# and deletions), the repository has no branch protection, and Anthropic's Stop
+# hook in every VM asks the agent to « commit and push » what is unpushed. The
+# hook refuses main, release/* and auto/* (the Guildery and the Director own
+# them) and lets every other branch through. It guards a mistaken push, no
+# more: `git push --no-verify`, `-c core.hooksPath=` and the REST API (gh api)
+# go around it; the builder's prompt forbids them, and only GitHub's own
+# protection of main would hold against them. A repository's own (local)
+# core.hooksPath would win over the system one: the clone is checked once its
+# dependencies are in (below), and at each session start (inklyne-db-up), which
+# puts the guard back in the clone if something set another. Set system-wide,
+# checked here, and run against sample refs before the script goes on (a
+# broken guard fails the setup, so no environment is cached without it).
+GUARD_DIR=${GUARD_DIR:-/etc/git-guildery}
+mkdir -p "$GUARD_DIR" || die "cannot create $GUARD_DIR"
+cat > "$GUARD_DIR/pre-push" <<'EOF'
+#!/bin/sh
+# git calls it as: pre-push <remote> <url>, and writes on stdin one line per
+# ref pushed: <local ref> <local sha> <remote ref> <remote sha>.
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case $remote_ref in
+    refs/heads/main|refs/heads/release/*|refs/heads/auto/*)
+      echo "push refused: $remote_ref belongs to the Guildery and the Director. A builder pushes its own branch only." >&2
+      exit 1 ;;
+  esac
+done
+exit 0
+EOF
+chmod 755 "$GUARD_DIR/pre-push"
+git config --system core.hooksPath "$GUARD_DIR"
+[ "$(git config --system --get core.hooksPath)" = "$GUARD_DIR" ] || die "pre-push guard not set (core.hooksPath)"
+push_through() { printf 'refs/heads/work 1111111111111111111111111111111111111111 %s 0000000000000000000000000000000000000000\n' "$1" | "$GUARD_DIR/pre-push" origin url >/dev/null 2>&1; }
+for ref in refs/heads/main refs/heads/release/1.4.5 refs/heads/auto/2026-10-26; do
+  ! push_through "$ref" || die "pre-push guard lets $ref through"
+done
+for ref in refs/heads/7-fix-thing refs/heads/deps/2026-10 refs/heads/mainline refs/heads/releases/x; do
+  push_through "$ref" || die "pre-push guard refuses $ref"
+done
+log "pre-push guard in place ($GUARD_DIR): main, release/*, auto/* refused"
+# <<< push guard
 
 # Node tools ignore the system CA store unless told (yarn failed silently without it, trial d8).
 CA=/etc/ssl/certs/ca-certificates.crt
@@ -78,6 +124,8 @@ done
 log "repo $REPO at $(git -C "$REPO" rev-parse HEAD)"
 (cd "$REPO/backend" && uv sync --locked) || die "uv sync --locked failed"
 (cd "$REPO/frontend" && yarn install --frozen-lockfile --non-interactive) || die "yarn install --frozen-lockfile failed"
+[ "$(git -C "$REPO" config --get core.hooksPath)" = "$GUARD_DIR" ] ||
+  die "the clone's core.hooksPath is $(git -C "$REPO" config --show-origin --get core.hooksPath), not the push guard"
 
 # Playwright's Chromium at the lockfile's version. inklyne's scripts prefer an
 # image browser at /opt/pw-browsers over the lockfile's: set it aside.
@@ -95,6 +143,10 @@ cat > /usr/local/bin/inklyne-db-up <<'EOF'
 #!/bin/bash
 exec >>/tmp/inklyne-db-up.log 2>&1
 echo "== $(date -Is) inklyne-db-up (project ${CLAUDE_PROJECT_DIR:-?})"
+# The push guard of the setup script, the one git uses in this clone.
+if [ -n "${CLAUDE_PROJECT_DIR:-}" ] && [ "$(git -C "$CLAUDE_PROJECT_DIR" config --get core.hooksPath)" != /etc/git-guildery ]; then
+  git -C "$CLAUDE_PROJECT_DIR" config --local core.hooksPath /etc/git-guildery && echo "push guard put back in the clone (core.hooksPath)"
+fi
 docker info >/dev/null 2>&1 || (dockerd >/var/log/dockerd.log 2>&1 &)
 for _ in $(seq 30); do docker info >/dev/null 2>&1 && break; sleep 1; done
 if docker info >/dev/null 2>&1 && [ -f "${CLAUDE_PROJECT_DIR:-.}/docker-compose.dev.yml" ]; then

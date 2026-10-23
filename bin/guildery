@@ -104,7 +104,10 @@ guildery tell <id> -- <message…>       the Director's message to a session: re
                                        cloud session gets it at once (claude -p --cloud)
 guildery stop <id>                     stop a session (SIGTERM its group); a cloud
                                        session: its watcher only, the session goes on
-                                       on claude.ai/code until archived there
+                                       on claude.ai/code until archived there, which
+                                       the governor's mail and stderr say, with its URL
+guildery archived <id>                 a cloud session archived on claude.ai/code by
+                                       the Director: its branch may be started again
 guildery logs <id>                     session log / result
 guildery send governor <message…>      drop a md message in the governor's mailbox
                                        (the only mailbox read; another agent
@@ -323,6 +326,22 @@ cmd_spawn() {
     fi
   fi
   : "${cwd:=$GUILDERY_HOME}" "${model_role:=default}"
+  # A branch whose cloud session may still be working (a running record, or
+  # one that `stop`, the timeout or a lost watcher closed, or one a tell woke
+  # up again: cloud_open, until `archived`; a session that reported its end, a
+  # ready PR or BLOCKED, has stopped by itself) is not started again: two
+  # sessions would write it. Tell it (guildery tell), or archive it first.
+  if [ -n "$cloud" ]; then
+    local cb live
+    cb=$(git -C "$cwd" symbolic-ref -q --short HEAD 2>/dev/null) || cb=""
+    live=$([ -z "$cb" ] || find "$SESSIONS" -maxdepth 1 -name '*.json' -exec cat {} + | jq -sr --arg b "$cb" '
+      [.[] | select(.agent == "claude-cloud" and .cloud_open == true and .branch == $b)] | first
+      | if . then "\(.id[0:8]) \(.cloud_url // "")" else empty end')
+    if [ -n "$live" ]; then
+      echo "refusing to start $cb in the cloud again: the cloud session of record ${live%% *} may still live and write it (${live#* }). guildery tell ${live%% *} -- … to go on with it; or archive it on claude.ai/code, then guildery archived ${live%% *}" >&2
+      exit 4
+    fi
+  fi
   # A builder is stopped past BUILD_HARD_USD only (empty: never) and alerts the
   # governor past BUILD_ALERT_USD (cmd__watch); the others stop at their budget.
   if is_build "$role"; then alert=$BUILD_ALERT_USD; [ -n "$budget" ] || budget=$BUILD_HARD_USD
@@ -550,7 +569,7 @@ cloud_start() { # id
   fi
   read -r sid url <<<"$out"
   update "$id" --arg s "$sid" --arg u "$url" --arg b "$branch" \
-    '.session = $s | .cloud_url = $u | .where = "cloud" | .result = "En cloud : \($u)"
+    '.session = $s | .cloud_url = $u | .where = "cloud" | .cloud_open = true | .result = "En cloud : \($u)"
      | if $b == "" then . else .branch = $b end'
   local detach=(setsid); command -v setsid >/dev/null || detach=(perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV')
   GUILDERY_SESSION_ID="$id" "${detach[@]}" "$(readlink -f "$0")" _cloudwatch "$id" \
@@ -597,19 +616,24 @@ cmd__cloudwatch() { # internal: id
     fi
     sleep "$CLOUD_POLL_S"
   done
+  # A ready PR or BLOCKED: the session reported its end and stopped by itself.
   update "$id" --arg s "$status" --arg t "$(now)" --arg r "$result" \
-    'if .status == "running" then .status = $s | .ended_at = $t | .result = ($r | .[0:2000]) else . end'
+    'if .status == "running" then .status = $s | .ended_at = $t | .result = ($r | .[0:2000])
+       | if $s == "done" then .cloud_open = false else . end else . end'
+  [ "$status" != failed ] || [ "$(jq -r .status "$f")" != failed ] || cloud_open_notice "$id" "délai de $(( CLOUD_TIMEOUT_S / 60 )) min sans PR prête ni BLOCKED" >&2
   if [ "$ready" = true ] && [ "$(jq -r .status "$f")" = done ]; then auto_review "$id" </dev/null >>"$LOGS/tick.log" 2>&1; fi
 }
 
 # The Director's message to a cloud session: queued into it by Claude Code
 # (`claude -p --cloud <session>`, which returns at once), whether a turn runs
-# or not; a copy in runtime/tell/<session>/sent/.
+# or not; a copy in runtime/tell/<session>/sent/. The session works again and
+# nobody watches its end: its branch is held (cloud_open) until `archived`.
 tell_cloud() { # id message
   local id=$1 key at out; key=$(key_of "$1"); at=$(now)
   out=$(printf 'The Director wrote to you from the console (%s). Act on it, then end with a short answer to him (French, plain).\n\n%s\n' "$at" "$2" |
         claude -p --cloud "$key" --output-format json 2>&1) && jq -e '.ok == true' <<<"$out" >/dev/null ||
     { echo "cloud session $key: message not sent: $(tr '\n' ' ' <<<"$out" | cut -c1-300)" >&2; exit 1; }
+  update "$id" '.cloud_open = true'
   mkdir -p "$TELL/$key/sent"
   printf -- '---\nfrom: director\nat: %s\nto: %s\n---\n%s\n' "$at" "$id" "$2" > "$TELL/$key/sent/$(date +%Y%m%dT%H%M%S%N).md"
   echo "queued $key"
@@ -905,12 +929,37 @@ deliver_locked() { # key (lock held): resume the session's latest run with its q
   rm -f "$p"
 }
 
+# A cloud session outlives its record when `stop` or the timeout closes it: it
+# may still run and write on GitHub (the proxy and its VM's push guard are all
+# that hold it), and only archiving it on claude.ai/code cuts it. One mail to
+# the governor, who tells the Director now; the same text on the caller's stderr.
+cloud_open_notice() { # id why
+  local f="$SESSIONS/$1.json" box="$MAILBOXES/governor" role sid url branch text name
+  [ "$(jq -r '.cloud_open // false' "$f")" = true ] || return 0
+  read -r role sid url branch < <(jq -r '[.role, .id[0:8], (.cloud_url // "(URL inconnue)"), (.branch // "?")] | join(" ")' "$f")
+  text=$(printf "La session cloud de %s (%s) reste ouverte : son enregistrement est fermé (%s), pas la session, qui peut encore pousser sa branche %s et écrire sur GitHub. Seul l'archivage la coupe : à archiver sur claude.ai/code, %s. Une fois archivée : \`bin/guildery archived %s\`. D'ici là, sa branche n'est pas relancée (\`bin/guildery tell %s -- …\` pour continuer avec elle)." \
+    "$role" "$sid" "$2" "$branch" "$url" "$sid" "$sid")
+  name="$(date -u +%Y%m%dT%H%M%S)-cloud-open-$sid.md"
+  mkdir -p "$box"
+  printf -- '---\nfrom: cloud\nat: %s\n---\n%s\nDis-le au Director maintenant (pas de reply_to) : le lien à archiver est ci-dessus.\n' "$(now)" "$text" > "$box/.$name.part"
+  mv "$box/.$name.part" "$box/$name"
+  printf '%s\n' "$text"
+}
+
 cmd_stop() {
   local id; id=$(resolve "${1:?id required}")
   local pid; pid=$(jq -r '.pid // empty' "$SESSIONS/$id.json")
   update "$id" --arg t "$(now)" '.status = "stopped" | .ended_at = $t'
   if [ -n "$pid" ]; then kill -TERM -- "-$pid" 2>/dev/null || true; fi
   echo "stopped $id"
+  cloud_open_notice "$id" "arrêtée par stop" >&2
+}
+
+cmd_archived() {
+  local id; id=$(resolve "${1:?id required}")
+  [ "$(jq -r '.agent // ""' "$SESSIONS/$id.json")" = claude-cloud ] || { echo "$id is not a cloud session" >&2; exit 2; }
+  update "$id" '.cloud_open = false'
+  echo "archived $id"
 }
 
 cmd_logs() {
@@ -1028,6 +1077,7 @@ cmd_reconcile() {
       update "$id" --arg t "$(now)" --arg c "$(lost_cause "$id" "$pid")" '.status = "lost" | .ended_at = $t | .lost_cause = $c'
       echo "lost $id"
       deliver "$id"
+      cloud_open_notice "$id" "son veilleur a disparu (lost)" >&2
     fi
   done
 }
@@ -1044,6 +1094,7 @@ case ${1:-} in
   _reap) shift; cmd__reap "$@" ;;
   _finish) shift; cmd__finish "$@" ;;
   _cloudwatch) shift; cmd__cloudwatch "$@" ;;
+  archived) shift; cmd_archived "$@" ;;
   ""|-h|--help|help) usage ;;
   *) echo "unknown command: $1" >&2; usage; exit 2 ;;
 esac

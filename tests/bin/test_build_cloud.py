@@ -8,7 +8,13 @@ pr:ready-for-review (done, taken out of draft), a BLOCKED comment on the issue
 cloud session, a resume is refused, the spawn gap doesn't hold it; absent or
 `local`, the builder runs on the machine as before. A fake `claude` (a TTY or
 nothing, like the real one) and a fake `gh` (REST answers from fixture files,
-through jq) stand in for the network."""
+through jq) stand in for the network.
+A closed record may leave its cloud session alive (Security, 2026-10-22): at
+`stop` and at the timeout the governor gets the URL to archive, and the branch
+is not started again in the cloud until `guildery archived`; a session that
+reported its end (ready, BLOCKED) holds nothing. The environment's push guard
+(operating/cloud-env-setup.sh, its `# >>> push guard` block run as is with a
+throwaway system config) refuses real pushes to main, release/* and auto/*."""
 import json
 import os
 import signal
@@ -193,6 +199,9 @@ class Cloud(unittest.TestCase):
         self.assertTrue(rec["result"].startswith("BLOCKED: the fix needs a migration."), rec["result"])
         since = datetime.fromisoformat(rec["started_at"]).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         self.assertIn(f"issues/7/comments?since={since}", (self.fake / "gh.calls").read_text())
+        # It reported its end: its branch may be started again, and nobody was mailed.
+        self.assertEqual(self.spawn_cloud(wt).returncode, 0)
+        self.assertEqual(self.mails(), [])
 
     def test_no_ready_pr_after_timeout_fails(self):
         wt = self.checkout("7-fix-thing")
@@ -201,6 +210,51 @@ class Cloud(unittest.TestCase):
         rec = self.wait_status(r.stdout.strip())
         self.assertEqual(rec["status"], "failed")
         self.assertIn(f"https://claude.ai/code/{SID}", rec["result"])
+        for _ in range(50):   # the watcher writes it just after the record's end
+            if self.mails():
+                break
+            time.sleep(0.1)
+        [mail] = self.mails()
+        self.assertIn("délai de 0 min", mail)
+        self.assertIn(f"à archiver sur claude.ai/code, https://claude.ai/code/{SID}", mail)
+        self.assertIn(f"bin/guildery archived {r.stdout.strip()[:8]}", mail)
+
+    def mails(self) -> list:
+        return [p.read_text() for p in sorted((self.home / "runtime/mailboxes/governor").glob("*-cloud-open-*.md"))]
+
+    def test_stop_tells_the_url_to_archive_and_holds_the_branch_until_archived(self):
+        wt = self.checkout("7-fix-thing")
+        sid = self.spawn_cloud(wt).stdout.strip()
+        again = self.spawn_cloud(wt)   # its session is running
+        self.assertEqual(again.returncode, 4, again.stderr)
+        self.assertIn(f"the cloud session of record {sid[:8]} may still live", again.stderr)
+        r = self.run_bin("guildery", "stop", sid)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout.strip(), f"stopped {sid}")
+        self.assertIn("son enregistrement est fermé (arrêtée par stop), pas la session", r.stderr)
+        self.assertIn(f"https://claude.ai/code/{SID}", r.stderr)
+        [mail] = self.mails()
+        self.assertIn("from: cloud", mail)
+        self.assertIn("Seul l'archivage la coupe", mail)
+        self.assertEqual(self.rec(sid)["status"], "stopped")
+        again = self.spawn_cloud(wt)   # stopped here, maybe alive there
+        self.assertEqual(again.returncode, 4, again.stderr)
+        self.assertIn(f"guildery archived {sid[:8]}", again.stderr)
+        self.assertEqual(len(list((self.home / "runtime/sessions").glob("*.json"))), 1)
+        r = self.run_bin("guildery", "archived", sid)
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, f"archived {sid}"))
+        self.assertEqual(self.spawn_cloud(wt).returncode, 0)
+
+    def test_a_tell_holds_the_branch_again(self):
+        """A session that ended BLOCKED and is told to go on works again, unwatched: its branch is held."""
+        wt = self.checkout("7-fix-thing")
+        sid = self.spawn_cloud(wt).stdout.strip()
+        (self.fake / "comments.json").write_text(json.dumps([{"body": "BLOCKED: needs a decision"}]))
+        self.wait_status(sid)
+        self.run_bin("guildery", "tell", sid, "--", "Décision : option A, continue.")
+        (self.fake / "comments.json").unlink()
+        again = self.spawn_cloud(wt)
+        self.assertEqual(again.returncode, 4, again.stderr)
 
     def test_tell_queues_into_the_cloud_session_and_resume_is_refused(self):
         wt = self.checkout("7-fix-thing")
@@ -253,6 +307,62 @@ class Cloud(unittest.TestCase):
                 self.assertEqual(rec["agent"], "omp")
                 self.assertFalse((self.fake / "launch.prompt").exists())
                 self.assertEqual(self.git(self.origin, "branch", "--list", branch), "")
+
+
+class PushGuard(unittest.TestCase):
+    """The `# >>> push guard` block of operating/cloud-env-setup.sh, run as the
+    setup script runs it, but with GUARD_DIR and the system git config
+    (GIT_CONFIG_SYSTEM) in a throwaway directory; then real pushes from a clone
+    to a bare origin, through the system-level core.hooksPath it set."""
+
+    def setUp(self):
+        self.d = tmp_home(self)
+        script = (ROOT / "operating/cloud-env-setup.sh").read_text()
+        self.block = script.split("# >>> push guard\n", 1)[1].split("# <<< push guard\n", 1)[0]
+        self.guard = self.d / "git-guildery"
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")} | {
+            "GUARD_DIR": str(self.guard), "GIT_CONFIG_SYSTEM": str(self.d / "gitconfig"),
+            "GIT_CONFIG_GLOBAL": os.devnull, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
+            "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+
+    def install(self) -> subprocess.CompletedProcess:
+        prelude = 'set -u\nlog() { echo "log: $*"; }\ndie() { echo "FATAL: $*" >&2; exit 1; }\n'
+        return subprocess.run(["bash", "-c", prelude + self.block], capture_output=True, text=True, env=self.env, timeout=60)
+
+    def git(self, cwd: Path, *args, check=True) -> subprocess.CompletedProcess:
+        return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, env=self.env, check=check)
+
+    def test_pushes_to_main_release_and_auto_refused_a_work_branch_passes(self):
+        r = self.install()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("pre-push guard in place", r.stdout)
+        self.assertEqual(self.git(self.d, "config", "--system", "--get", "core.hooksPath").stdout.strip(), str(self.guard))
+        origin, clone = self.d / "origin.git", self.d / "clone"
+        self.git(self.d, "init", "-q", "--bare", "-b", "main", str(origin))
+        self.git(self.d, "clone", "-q", str(origin), str(clone))
+        self.assertEqual(self.git(clone, "config", "--get", "core.hooksPath").stdout.strip(), str(self.guard))
+        (clone / "f").write_text("x\n")
+        self.git(clone, "add", "f")
+        self.git(clone, "commit", "-qm", "work")
+        for target in ("main", "release/x", "auto/y", "refs/heads/main"):
+            with self.subTest(target=target):
+                r = self.git(clone, "push", "origin", f"HEAD:{target}", check=False)
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn("push refused:", r.stderr)
+        self.assertEqual(self.git(origin, "for-each-ref", "--format=%(refname)").stdout, "")
+        r = self.git(clone, "push", "origin", "HEAD:7-fix-thing", check=False)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        # Two refs in one push: one forbidden refuses the whole push.
+        r = self.git(clone, "push", "origin", "HEAD:8-other", "HEAD:release/x", check=False)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(self.git(origin, "for-each-ref", "--format=%(refname)").stdout.split(), ["refs/heads/7-fix-thing"])
+
+    def test_a_guard_that_lets_main_through_fails_the_setup(self):
+        """The block checks its own hook against sample refs: a broken one stops the script."""
+        self.block = self.block.replace("refs/heads/main|", "", 1)
+        r = self.install()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("FATAL: pre-push guard lets refs/heads/main through", r.stderr)
 
 
 if __name__ == "__main__":

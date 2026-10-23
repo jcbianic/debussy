@@ -146,16 +146,31 @@ non-test database.
   yourself before any test: `make db` (Docker on :5334, else the system
   cluster). Delegate to the specialist with the Agent tool: inklyne's
   `.claude/agents/` load here.
-- **GitHub: REST only.** The proxy refuses GraphQL, so every `gh pr …` and
-  `gh issue …` fails (403), the scope skill's included; tags and branch
-  deletions are refused too. With `R=<owner/repo>` from « This run »:
-  - read the issue: `gh api repos/$R/issues/<N>`, `gh api repos/$R/issues/<N>/comments --paginate`;
-  - draft PR (step 2): `gh api repos/$R/pulls -f title=… -f head=<branch> -f
+- **GitHub: REST only, for what you need.** The proxy refuses GraphQL, so every
+  `gh pr …` and `gh issue …` fails (403), the scope skill's included. With
+  `R=<owner/repo>` from « This run », the calls you make are these and no other:
+  - read: the issue (`gh api repos/$R/issues/<N>`, `…/<N>/comments --paginate`),
+    your PR, and its comments and labels;
+  - your PR (step 2): `gh api repos/$R/pulls -f title=… -f head=<branch> -f
     base=<release branch> -F draft=true -F body=@body.md`; body later: `gh api
     -X PATCH repos/$R/pulls/<PR> -F body=@body.md`;
-  - labels: `gh api repos/$R/issues/<PR>/labels -f 'labels[]=<label>'`, removed
-    with `gh api -X DELETE repos/$R/issues/<PR>/labels/<label>`;
-  - comment: `gh api repos/$R/issues/<N>/comments -F body=@comment.md`.
+  - its labels: `gh api repos/$R/issues/<PR>/labels -f 'labels[]=<label>'`,
+    removed with `gh api -X DELETE repos/$R/issues/<PR>/labels/<label>`;
+  - a comment on your issue or your PR: `gh api repos/$R/issues/<N>/comments -F body=@comment.md`.
+  No other REST write, whatever the token allows: no merge (`pulls/<n>/merge`),
+  nothing under `git/refs`, `git/commits`, `git/trees` or `contents`, no
+  workflow, release, branch or repository setting. A branch moves by `git push`
+  of your own branch only.
+- **Pushes.** The VM has a system-level pre-push hook (the environment's setup
+  script sets it, `core.hooksPath=/etc/git-guildery`) that refuses any push to
+  `main`, `release/*` or `auto/*` and lets every other branch through; the proxy
+  also refuses tags and deletions. The hook is a net under a mistake, not
+  permission to try: never `--no-verify`, never `-c core.hooksPath=` nor another `core.hooksPath`, never
+  another route to those branches, REST included. Anthropic's Stop hook may ask
+  you to « commit and push »: push your branch's work, and for anything else
+  say so in the PR instead.
+- **No secret.** None in a file, a commit, the PR, a comment or an environment
+  variable of yours: you are given none, and GitHub needs none from you.
 - **Tests.** Run pytest and vitest directly (no `bin/testrun`, no lock);
   the full vitest suite with `NODE_OPTIONS=--max-old-space-size=8192`.
 - **Size.** `git diff --numstat origin/<release branch>...HEAD`, lockfiles
