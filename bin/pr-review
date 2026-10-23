@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
 # pr-review — start one reviewer session on a builder's PR, in its worktree.
 #   bin/pr-review <pr#> [spawn opts…]
+# The worktree first follows origin/<branch>, fast-forward only
+# (bin/lib/follow-origin.sh): a cloud builder pushed commits the worktree, left
+# at the launch commit, lacks. Diverged from it, or the fetch failed: refused
+# (exit 5 or 2), the worktree untouched.
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 . "$here/../guildery.conf"
+. "$here/lib/follow-origin.sh"
 
 pr=${1:?PR number required}; shift
 read -r branch base < <(gh -R "$INKLYNE_REPO" pr view "$pr" --json headRefName,baseRefName --jq '"\(.headRefName) \(.baseRefName)"')
@@ -11,6 +16,7 @@ issue=${branch%%-*}
 wt="$INKLYNE_DIR/.claude/worktrees/$branch"
 [ -d "$wt" ] || { echo "no worktree for $branch at $wt" >&2; exit 1; }
 git -C "$wt" fetch -q origin "$base"
+err=$(follow_origin "$wt" "$branch" 2>&1) || { rc=$?; echo "$err: not reviewed" >&2; exit "$rc"; }
 
 prompt=$(mktemp)
 trap 'rm -f "$prompt"' EXIT

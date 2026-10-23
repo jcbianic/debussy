@@ -14,7 +14,11 @@ A closed record may leave its cloud session alive (Security, 2026-10-22): at
 is not started again in the cloud until `guildery archived`; a session that
 reported its end (ready, BLOCKED) holds nothing. The environment's push guard
 (operating/cloud-env-setup.sh, its `# >>> push guard` block run as is with a
-throwaway system config) refuses real pushes to main, release/* and auto/*."""
+throwaway system config) refuses real pushes to main, release/* and auto/*.
+The cloud session commits on origin only: before the review (the watcher on a
+ready PR, bin/pr-review) the worktree, left at the launch commit, follows
+origin/<branch>, fast-forward only (improve-2026-10-23-g1); diverged, refused
+and untouched; ahead (a local builder's unpushed commits), left as is."""
 import json
 import os
 import signal
@@ -52,6 +56,7 @@ if [ "${1:-}" = api ]; then
   [ -f "$f" ] || { echo '[]' | jq -r "$filter"; exit; }
   jq -r "$filter" "$f"; exit
 fi
+case " $* " in *" pr view "*) [ ! -f "$FAKE_DIR/pr-view" ] || { cat "$FAKE_DIR/pr-view"; exit 0; } ;; esac
 exit 0
 '''
 
@@ -68,7 +73,8 @@ class Cloud(unittest.TestCase):
         (self.path / "omp").write_text(f'#!/bin/sh\necho "$*" >> "{self.fake}/omp.calls"\n')
         (self.path / "omp").chmod(0o755)
         (h / "operating/prompts").mkdir(parents=True)
-        (h / "operating/prompts/builder.md").write_text((ROOT / "operating/prompts/builder.md").read_text())
+        for p in ("builder.md", "reviewer.md"):
+            (h / "operating/prompts" / p).write_text((ROOT / "operating/prompts" / p).read_text())
         (h / "norms").mkdir()
         (h / "norms/L5-quality.md").write_text("# L5 marker-of-the-norms\n")
         # inklyne: a bare origin with main, the checkout bin/build works from.
@@ -307,6 +313,66 @@ class Cloud(unittest.TestCase):
                 self.assertEqual(rec["agent"], "omp")
                 self.assertFalse((self.fake / "launch.prompt").exists())
                 self.assertEqual(self.git(self.origin, "branch", "--list", branch), "")
+
+    def cloud_push(self, branch: str, name: str) -> str:
+        """A commit on origin/<branch> from another clone, as the cloud session pushes it."""
+        c = self.home / "cloud"
+        if not c.exists():
+            self.git(self.home, "clone", "-q", "-b", branch, str(self.origin), str(c))
+        (c / name).write_text("cloud\n")
+        self.git(c, "add", name)
+        self.git(c, "commit", "-qm", f"cloud {name}")
+        self.git(c, "push", "-q", "origin", branch)
+        return self.git(c, "rev-parse", "HEAD")
+
+    def local_commit(self, wt: Path, name: str) -> str:
+        (wt / name).write_text("local\n")
+        self.git(wt, "add", name)
+        self.git(wt, "commit", "-qm", f"local {name}")
+        return self.git(wt, "rev-parse", "HEAD")
+
+    def test_ready_pr_brings_the_worktree_to_what_the_cloud_pushed(self):
+        """The review and the verify queue read the worktree: at origin's head once the PR is ready."""
+        wt = self.checkout("7-fix-thing")
+        launch = self.git(wt, "rev-parse", "HEAD")
+        sid = self.spawn_cloud(wt).stdout.strip()
+        head = self.cloud_push("7-fix-thing", "fix.txt")
+        (self.fake / "pulls.json").write_text(json.dumps(
+            [{"number": 12, "draft": False, "labels": [{"name": "pr:ready-for-review"}]}]))
+        self.assertEqual(self.wait_status(sid)["status"], "done")
+        for _ in range(50):   # the watcher follows origin just after the record's end
+            if self.git(wt, "rev-parse", "HEAD") != launch:
+                break
+            time.sleep(0.1)
+        self.assertEqual(self.git(wt, "rev-parse", "HEAD"), head)
+
+    def review_worktree(self, branch: str) -> Path:
+        """A builder's worktree where bin/pr-review looks for it, its branch pushed; PR #12 is on it."""
+        wt = self.inklyne / ".claude/worktrees" / branch
+        self.git(self.inklyne, "worktree", "add", "-q", "-b", branch, str(wt), "main")
+        self.git(wt, "push", "-q", "origin", branch)
+        (self.fake / "pr-view").write_text(f"{branch} main\n")
+        return wt
+
+    def test_review_refuses_a_diverged_worktree_untouched(self):
+        wt = self.review_worktree("7-fix-thing")
+        mine = self.local_commit(wt, "mine.txt")
+        self.cloud_push("7-fix-thing", "theirs.txt")
+        r = self.run_bin("pr-review", "12", "--force", "--force-unknown")
+        self.assertEqual(r.returncode, 5, r.stderr)
+        self.assertIn("7-fix-thing: the worktree and origin/7-fix-thing have diverged: not reviewed", r.stderr)
+        self.assertEqual(self.git(wt, "rev-parse", "HEAD"), mine)
+        self.assertEqual(self.git(wt, "status", "--porcelain"), "")
+        self.assertEqual(list((self.home / "runtime/sessions").glob("*.json")), [])
+
+    def test_review_leaves_a_worktree_ahead_of_origin(self):
+        """A local builder's commits not pushed yet: no refusal, nothing moved."""
+        wt = self.review_worktree("7-fix-thing")
+        mine = self.local_commit(wt, "mine.txt")
+        r = self.run_bin("pr-review", "12", "--force", "--force-unknown")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.git(wt, "rev-parse", "HEAD"), mine)
+        self.assertEqual(self.rec(r.stdout.strip().splitlines()[-1])["role"], "review-12")
 
 
 class PushGuard(unittest.TestCase):

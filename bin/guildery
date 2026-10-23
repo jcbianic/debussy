@@ -9,6 +9,7 @@
 # session's id; a watcher on the machine reads its end on GitHub.
 set -euo pipefail
 . "$(dirname "$(readlink -f "$0")")/../guildery.conf"
+. "$(dirname "$(readlink -f "$0")")/lib/follow-origin.sh"
 OMP_DIR=${PI_CODING_AGENT_DIR:-$HOME/.omp/agent}
 TELL="$RUNTIME/tell"   # Director messages waiting for a session's run to end
 mkdir -p "$SESSIONS" "$LOGS" "$MAILBOXES" "$TELL"
@@ -582,9 +583,11 @@ cloud_start() { # id
 # watcher, the record's pid (bin/guildery reconcile: a watcher gone is a lost
 # record, the cloud session goes on): its branch's open PR labelled
 # pr:ready-for-review → done, taken out of draft here (the cloud's GitHub proxy
-# refuses GraphQL, so `gh pr ready` there), then the review starts as for a local
-# builder (auto_review); a comment whose first line starts with BLOCKED on its
-# issue (or, with none, on that PR) since the start → done, its text the result;
+# refuses GraphQL, so `gh pr ready` there), then its worktree, left at the launch
+# commit, follows origin/<branch> (follow_origin, fast-forward only: diverged,
+# left to bin/sweep) and the review starts as for a local builder (auto_review);
+# a comment whose first line starts with BLOCKED on its issue (or, with none,
+# on that PR) since the start → done, its text the result;
 # neither after CLOUD_TIMEOUT_S → failed. A gh error waits for the next poll.
 cmd__cloudwatch() { # internal: id
   local id=$1 f="$SESSIONS/$1.json" t0 since branch issue on pr draft ready blocked status result
@@ -621,7 +624,11 @@ cmd__cloudwatch() { # internal: id
     'if .status == "running" then .status = $s | .ended_at = $t | .result = ($r | .[0:2000])
        | if $s == "done" then .cloud_open = false else . end else . end'
   [ "$status" != failed ] || [ "$(jq -r .status "$f")" != failed ] || cloud_open_notice "$id" "délai de $(( CLOUD_TIMEOUT_S / 60 )) min sans PR prête ni BLOCKED" >&2
-  if [ "$ready" = true ] && [ "$(jq -r .status "$f")" = done ]; then auto_review "$id" </dev/null >>"$LOGS/tick.log" 2>&1; fi
+  if [ "$ready" = true ] && [ "$(jq -r .status "$f")" = done ]; then
+    local err
+    if err=$(follow_origin "$(jq -r .cwd "$f")" "$branch" 2>&1); then auto_review "$id" </dev/null >>"$LOGS/tick.log" 2>&1
+    else echo "$(date -Iseconds) review.auto: build ${id:0:8} ($branch): $err: no review, left to bin/sweep" >>"$LOGS/tick.log"; fi
+  fi
 }
 
 # The Director's message to a cloud session: queued into it by Claude Code

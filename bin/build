@@ -27,25 +27,28 @@
 # deps-<YYYY-MM>. The Director merges it.
 # Where (proposal 2026-10-22-d3): operating/workers.json `build.where`, `cloud`
 # or `local` (absent or another value: local). In the cloud, the worktree is
-# only the launch point: its branch is pushed (on a relaunch, it follows what
-# the cloud session pushed, fast-forward only), and `bin/guildery spawn --cloud`
+# only the launch point: its branch is pushed (on a relaunch, and before the
+# review, it follows what the cloud session pushed, fast-forward only:
+# bin/lib/follow-origin.sh), and `bin/guildery spawn --cloud`
 # starts the session in Claude Code's cloud from it, which clones the branch
 # from GitHub; the prompt carries norms/L5-quality.md, which it can't reach.
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 . "$here/../guildery.conf"
+. "$here/lib/follow-origin.sh"
 where=$(jq -r '.build.where // "local"' "$WORKERS_FILE" 2>/dev/null) || where=local
 case $where in cloud|local) ;; *) echo "operating/workers.json build.where: « $where » unknown, local" >&2; where=local ;; esac
 cloud_opts=(); [ "$where" = local ] || cloud_opts=(--cloud)
 
 # The branch the cloud session clones, on GitHub at the worktree's head.
 cloud_branch() { # worktree branch
-  if git -C "$INKLYNE_DIR" fetch -q origin "$2" 2>/dev/null; then
-    git -C "$1" merge -q --ff-only "origin/$2" ||
-      { echo "$2: the worktree and origin/$2 have diverged: not launched in the cloud" >&2; exit 5; }
-  else
-    git -C "$1" push -q -u origin "$2"
-  fi
+  local rc=0 err
+  err=$(follow_origin "$1" "$2" 2>&1) || rc=$?
+  case $rc in
+    0) ;;
+    2) git -C "$1" push -q -u origin "$2" ;;
+    *) echo "$err: not launched in the cloud" >&2; exit 5 ;;
+  esac
   echo "where: cloud ($2 on origin)" >&2
 }
 # The prompt's end in the cloud: where it runs, and the norms it can't read there.
