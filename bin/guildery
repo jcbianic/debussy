@@ -54,6 +54,8 @@ guildery spawn <role> [opts] -- <prompt…>
                                        BUILD_HARD_USD, empty: none; a resume keeps
                                        the previous run's, a builder's takes the
                                        current setting)
+    --tools LIST                       omp's --tools: the comma-separated tools the
+                                       session may use (read,write); default: all
     --alert-usd USD                    past USD, alert the governor once (record
                                        budget_alert), never stop the session; replaces
                                        the cap of a non-builder session
@@ -202,7 +204,7 @@ cmd_spawn() {
     -*) echo "refusing to spawn: role must not start with '-'" >&2; exit 2 ;;
   esac
   local role=${1:?role required}; shift
-  local model_role="" cwd="" pfile="" budget="" force="" force_unknown="" resume="" thread="" effort="" alert=""
+  local model_role="" cwd="" pfile="" budget="" force="" force_unknown="" resume="" thread="" effort="" alert="" tools=""
   local rel="" dept="" queued="" cloud=""
   local -a items=() qargs=()   # qargs: the options a queued start replays (bin/tick)
   while [ $# -gt 0 ]; do
@@ -212,6 +214,7 @@ cmd_spawn() {
       --cwd) cwd=$2; if [[ $2 == /* ]]; then qargs+=("$1" "$2"); else qargs+=("$1" "$PWD/$2"); fi; shift 2 ;;
       --prompt-file) pfile=$2; shift 2 ;;
       --budget) budget=$2; qargs+=("$1" "$2"); shift 2 ;;
+      --tools) tools=$2; qargs+=("$1" "$2"); shift 2 ;;
       --alert-usd) [[ $2 =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "invalid --alert-usd: $2" >&2; exit 2; }; alert=$2; qargs+=("$1" "$2"); shift 2 ;;
       --force) force=1; shift ;;
       --force-unknown) force_unknown=1; qargs+=("$1"); shift ;;
@@ -457,6 +460,7 @@ cmd_spawn() {
 
   local args=(-p --mode json --model "$model" --no-title --auto-approve --add-dir "$GUILDERY_HOME")
   if [ -n "$effort" ]; then args+=(--thinking "$effort"); fi
+  if [ -n "$tools" ]; then args+=("--tools=$tools"); fi
   if [ -n "$plan" ]; then args+=(--plan "$(model_id "$plan")"); fi
   if [ -n "$smol" ]; then args+=(--smol "$(model_id "$smol")"); fi
   if [ -n "$advisor" ]; then args+=(--advisor); fi

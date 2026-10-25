@@ -156,7 +156,7 @@ latest() { # dir [except] → the newest .md there dated on or before $day (name
     awk -v d="$day" -v x="${2:-}" '{ n = $0; sub(/.*\//, "", n) } substr(n, 1, 10) <= d && $0 != x { f = $0 } END { if (f) print f }'
 }
 
-prompt="$RUNTIME/compact/$mode-$day.prompt.md"
+prompt="$RUNTIME/compact/$mode-$day.prompt.md" tools=""   # tools: empty, all of omp's
 case $mode in
   daily)
     out="memory/log/daily/$day.md"
@@ -170,7 +170,9 @@ case $mode in
       events "$day" 1
       printf '```\n'
     } > "$prompt"
-    model=default budget=2 ;;
+    # read and write only (what compact-daily.md asks): without bash it writes from
+    # the inputs instead of recomputing the day until its cap (proposal 2026-10-22-2).
+    model=default budget=2 tools=read,write ;;
   weekly)
     out="memory/log/weekly/$day.md"; props="memory/log/proposals/$day.json"
     {
@@ -225,6 +227,7 @@ esac
 
 # --force: a few dollars of reflection a day is part of the budget, not
 # optional (a pause or the quota's hard stop is: skipped above).
-id=$("$here/guildery" spawn "compact-$mode" --dept ops --force --model "$model" --budget "$budget" --prompt-file "$prompt")
+id=$("$here/guildery" spawn "compact-$mode" --dept ops --force --model "$model" --budget "$budget" \
+  ${tools:+--tools "$tools"} --prompt-file "$prompt")
 echo "$(date -Iseconds) compact $mode $day → $out (session $id)" >> "$LOGS/compact.log"
 echo "$id"
