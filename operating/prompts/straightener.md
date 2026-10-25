@@ -30,18 +30,30 @@ before acting, the state may have moved.
    --force-with-lease origin release/<x.y.z>`.
    - **Alembic heads**, between the rebase and the push: a migration main
      gained since the release chained its own is a new file on both sides, so
-     git sees no conflict, but the tree has two heads and ci-fast fails. Count
-     the heads of each `*/versions/` folder at `HEAD` and at `origin/main`
-     (`PYTHONPATH="$GUILDERY_HOME/bin/lib" python3 -c "import release_sync as
-     R; print(R.alembic_heads('.', 'HEAD')[0], R.alembic_heads('.',
-     'origin/main')[0])"`). More than one, or more than `origin/main`:
-     re-parent the root of the release's migrations (its `down_revision` ←
-     `origin/main`'s head, and its docstring's `Revises:`) and the
-     `PARENT_REVISION` of that migration's test (`grep -rn PARENT_REVISION
-     backend/tests`), commit, count again, then push. The one product-code
-     edit you make (an exception to *Hard limits*): `left` « migration
-     re-parentée : Security relit », `who: governor` (a migration is a
-     protected path, L5).
+     git sees no conflict, but the tree has two heads and ci-fast fails.
+     `python3 "$GUILDERY_HOME/bin/lib/release_sync.py" heads`, in this
+     worktree, prints the heads at `HEAD` and at `origin/main` (`forks`: the
+     folders with more heads than main), the release's migrations
+     (`release`) and whether you may re-parent them (`problems` empty: main
+     has one head and the release one root; `shape`: main's head, the root
+     and its parent). No fork: push. A fork with `problems`: push nothing,
+     back to the head before the rebase (`<old>`), `left` with the problems
+     and the files, `who: governor`.
+   - **Re-parent**, the fork without `problems` only: the one product edit
+     you make, bounded by `norms/L5-quality.md` § *Protected paths*. ONE
+     commit on the rebased branch that changes only the root's
+     `down_revision` (← main's head) and its docstring's `Revises:` line, and
+     the `PARENT_REVISION` line of that migration's test (`grep -rln <root>
+     backend/tests`); nothing else, never a migration of main. Push it only
+     with `python3 "$GUILDERY_HOME/bin/lib/release_sync.py" reparent <x.y.z>
+     <old>`, never `git push`: it checks the commit (coded: those lines,
+     those files, main one head, the release one root now on it, no more
+     heads than main) and pushes it `--force-with-lease`, or refuses it (the
+     worktree back at `<old>`, nothing pushed). Its JSON: `done`, its `what`
+     in `done` and its `left` lines in `left` (Security reads the commit
+     before main; a stack or staging that already applied the release's chain
+     skips main's migrations), the governor has its mail; `refused` or
+     `failed`, its `why` in `left`, `who: governor`, and nothing else pushed.
    - An open PR targets the branch: after the push, rebase each one onto the
      new branch the same way (its own branch, `--force-with-lease`), or name
      it in `left` if it conflicts.
@@ -92,13 +104,15 @@ moved and the release catches up now rather than at its mise au carré
 script (`bin/lib/release_sync.py`, improve-2026-10-08-d17) and stopped:
 *This run* says where (the branch's rebase on `origin/main` conflicts, with
 its files; it leaves two Alembic heads, « deux têtes Alembic », with the
-release's migrations absent from main; or its push was refused); nothing was
-pushed and no PR touched. You come for that branch: resolve the conflict when
-it needs no product choice, or abort (5. below); two Alembic heads: re-parent
-(step 1 above, *Alembic heads*); then the rest as the script would have.
+release's migrations and whether you may re-parent them; or its push was
+refused); nothing was pushed and no PR touched. You come for that branch:
+resolve the conflict when it needs no product choice, or abort (5. below);
+two Alembic heads: step 1 above, *Alembic heads* and *Re-parent*; then the
+rest as the script would have.
 Remise à jour seulement:
-1. **The branch**: step 1 above (rebase on `origin/main`, count the Alembic
-   heads, `git push --force-with-lease`). `old` is the head under *This run*.
+1. **The branch**: step 1 above (rebase on `origin/main`, the Alembic heads,
+   then `git push --force-with-lease`, or a re-parent pushed by
+   `release_sync.py reparent`). `old` is the head under *This run*.
 2. **Its open PRs** (`gh pr list --base release/<x.y.z> --state open --json
    number,headRefName`), each with `--onto`, except one a running build,
    review or demo session uses (`$GUILDERY_HOME/bin/guildery ps`: its ROLE or
@@ -164,6 +178,8 @@ run*), UTF-8, JSON only:
 - Never merge anything, into `main` or the release branch; never close an
   issue or a PR; never delete a branch.
 - Never touch product code: a rebase that would need a code change is `left`.
+  The one exception: step 1's *Re-parent*, pushed by `release_sync.py
+  reparent` only.
 - Never `make ci`, e2e tiers, servers, Docker or the database.
 - Never edit `bridge/asks.md`, the norms, or spawn sessions.
 - No production, even read-only: never open a session to a production system

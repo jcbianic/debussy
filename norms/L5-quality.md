@@ -123,6 +123,20 @@ it (`bin/stack ls`), and the steps to follow there.
 ## Protected paths (never auto-merge, even onto `release/<id>`)
 auth, billing, migrations, infra, AI prompts.
 
+One bounded exception (Security, improve-2026-10-25-d3): when main gained a
+migration since a release chained its own (two Alembic heads after its
+rebase), its sync or mise au carré (`operating/prompts/straightener.md` step
+1) may push onto `release/<x.y.z>`, before Security reads it, the re-parent
+of the release's migration chain on main's head, only through
+`bin/lib/release_sync.py reparent`. That command refuses it (nothing pushed,
+the branch at its head before the rebase) unless main has one Alembic head and
+the release one root; the commit, alone on the rebased branch, changes only the
+release's own migrations (their `down_revision` and `Revises:` lines) and their
+tests' `PARENT_REVISION` lines, never a migration of main; and afterwards the
+root sits on main's head and the tree has no more heads than main. Pushed, it
+mails the governor: Security reads that commit before the release goes to
+`main`. Any other edit of a migration follows the rule above.
+
 ## Branches auto/<date> (Director 2026-10-03, proposal 2026-10-03-d17)
 Work with no product stake runs on its own when the week would otherwise end
 with quota unused, and the Director validates the whole batch once.

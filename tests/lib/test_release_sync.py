@@ -18,7 +18,18 @@ VERS = "backend/app/migrations/versions/"
 
 def mig(rev: str, down) -> str:
     """An Alembic migration's header, as inklyne writes them."""
-    return f'revision: str = "{rev}"\ndown_revision: Union[str, Sequence[str], None] = {down!r}\n'
+    return (f'"""{rev}.\n\nRevision ID: {rev}\nRevises: {down}\n"""\n'
+            f'revision: str = "{rev}"\ndown_revision: Union[str, Sequence[str], None] = {down!r}\n\n'
+            f'def upgrade() -> None:\n    op.execute("SELECT 1")\n')
+
+
+def swap(cwd, name: str, *pairs: tuple[str, str]) -> None:
+    """Edit a file of the worktree in place: each (old, new) replaced."""
+    p = Path(cwd) / name
+    text = p.read_text()
+    for a, b in pairs:
+        text = text.replace(a, b)
+    p.write_text(text)
 
 
 def git(cwd, *args) -> str:
@@ -126,6 +137,8 @@ class Sync(unittest.TestCase):
         res, old, wt = self.run_sync()
         self.assertEqual((res["status"], res["head"], res["files"]), ("conflict", old, [VERS + "r1.py"]))
         self.assertIn("2 têtes Alembic après le rebase (m2, r1)", res["why"])
+        self.assertIn(f"migrations de la release : {VERS}r1.py", res["why"])   # bin/straighten passes only why
+        self.assertIn("re-parentable (main 1 tête m2, la release 1 racine r1 ← m1)", res["why"])
         self.assertEqual((self.remote(BR), self.remote(HEAD)), (old, pr_before))
         self.assertEqual((git(wt, "rev-parse", "HEAD"), git(wt, "status", "--porcelain")), (old, ""))
         self.assertFalse((RS.STRAIGHTEN / f"{V}.sync.json").exists())        # the agent re-parents
@@ -158,6 +171,86 @@ class Sync(unittest.TestCase):
         self.assertEqual(res["status"], "done")
         self.assertNotEqual(self.remote(BR), old)
         self.assertIn(f"illisible(s) par ast : {VERS}r1.py", self.report()["done"][0]["what"])
+
+    TEST_R1 = "backend/tests/test_migration_r1.py"
+
+    def forked(self, release: dict | None = None, main: dict | None = None):
+        """m1; the release chains r1 ← m1, r2 ← r1 (r1's test names its parent);
+        main gains m2 ← m1: the script stops; the session rebases again in its
+        worktree. (old, worktree)."""
+        commit(self.seed, VERS + "m1.py", mig("m1", None))
+        self.branches(release or {VERS + "r1.py": mig("r1", "m1"), VERS + "r2.py": mig("r2", "r1"),
+                                  self.TEST_R1: 'MIGRATION_UNDER_TEST = "r1"\nPARENT_REVISION = "m1"\n'},
+                      {"p.txt": "p\n"}, main or {VERS + "m2.py": mig("m2", "m1")})
+        res, old, wt = self.run_sync()
+        self.assertEqual(res["status"], "conflict")
+        git(wt, "rebase", "-q", "origin/main")
+        return old, wt
+
+    def reparent(self, wt, old, *edits):
+        for name, *pairs in edits:
+            swap(wt, name, *pairs)
+        git(wt, "commit", "-qam", "re-parent")
+        return release_sync.reparent(V, old, wt=wt)
+
+    def refused(self, res, old, wt, why: str):
+        self.assertEqual((res["status"], res["head"]), ("refused", old))
+        self.assertIn(why, res["why"])
+        self.assertEqual(self.remote(BR), old)                              # nothing pushed
+        self.assertEqual((git(wt, "rev-parse", "HEAD"), git(wt, "status", "--porcelain")), (old, ""))
+        self.assertEqual(list((self.home / "runtime/mailboxes/governor").glob("*.md")), [])
+
+    def test_reparent_on_mains_head_is_checked_pushed_and_mailed(self):
+        old, wt = self.forked()
+        res = self.reparent(wt, old, (VERS + "r1.py", ("Revises: m1", "Revises: m2"), ("= 'm1'", "= 'm2'")),
+                            (self.TEST_R1, ('PARENT_REVISION = "m1"', 'PARENT_REVISION = "m2"')))
+        self.assertEqual(res["status"], "done", res.get("why"))
+        new = git(wt, "rev-parse", "HEAD")
+        self.assertEqual((res["head"], self.remote(BR)), (new, new))
+        self.assertEqual(release_sync.fork(wt)["forks"], {})                # one head: r2
+        self.assertIn("migration re-parentée (r1 ← m2)", res["what"])
+        security, stack = res["left"]
+        self.assertIn("Security relit avant main", security["why"])
+        self.assertIn("saute les migrations de main m2", stack["why"])
+        [mail] = (self.home / "runtime/mailboxes/governor").glob("*-reparent-1.4.0.md")
+        self.assertTrue(mail.read_text().startswith("from: straighten\n\n"))
+        self.assertIn("Security relit avant main", mail.read_text())
+        ev = [json.loads(line) for f in (self.home / "memory/log/events").glob("*.jsonl") for line in f.read_text().splitlines()]
+        self.assertEqual([(e["kind"], e["new"]) for e in ev if e["kind"] == "release.reparent"], [("release.reparent", new)])
+
+    def test_reparent_refuses_mains_chain_put_under_the_release(self):
+        # one head too (m2 ← r2), ci-fast green, but a database at m2 would skip the release: refused
+        old, wt = self.forked()
+        res = self.reparent(wt, old, (VERS + "m2.py", ("Revises: m1", "Revises: r2"), ("= 'm1'", "= 'r2'")))
+        self.refused(res, old, wt, f"touche {VERS}m2.py, une migration de main")
+
+    def test_reparent_refuses_any_other_line_of_the_migration(self):
+        old, wt = self.forked()
+        res = self.reparent(wt, old, (VERS + "r1.py", ("= 'm1'", "= 'm2'"), ('"SELECT 1"', '"DROP TABLE x"')))
+        self.refused(res, old, wt, f"{VERS}r1.py : une ligne hors down_revision / Revises:")
+
+    def test_reparent_refuses_a_file_neither_migration_nor_its_test(self):
+        old, wt = self.forked()
+        commit(wt, "backend/app/x.py", 'PARENT_REVISION = "r1"\n')
+        git(wt, "reset", "-q", "--soft", "HEAD^")
+        res = self.reparent(wt, old, (VERS + "r1.py", ("= 'm1'", "= 'm2'")))
+        self.refused(res, old, wt, "touche backend/app/x.py, ni une migration de la release ni son test")
+
+    def test_reparent_refused_when_main_has_two_heads(self):
+        commit(self.seed, VERS + "m1.py", mig("m1", None))
+        self.branches({VERS + "r1.py": mig("r1", "m1")}, {"p.txt": "p\n"},
+                      {VERS + "m2.py": mig("m2", "m1"), VERS + "m3.py": mig("m3", "m1")})
+        res, old, wt = self.run_sync()
+        self.assertEqual(res["status"], "conflict")
+        self.assertIn("pas re-parentable par la session : main a 2 têtes Alembic", res["why"])
+        git(wt, "rebase", "-q", "origin/main")
+        res = self.reparent(wt, old, (VERS + "r1.py", ("= 'm1'", "= 'm2'")))
+        self.refused(res, old, wt, "main a 2 têtes Alembic")
+
+    def test_reparent_refused_when_the_release_has_two_roots(self):
+        old, wt = self.forked(release={VERS + "r1.py": mig("r1", "m1"), VERS + "r9.py": mig("r9", "m1")})
+        res = self.reparent(wt, old, (VERS + "r1.py", ("= 'm1'", "= 'm2'")))
+        self.refused(res, old, wt, "la release a 2 racines")
 
     def test_pr_held_by_a_running_session_is_skipped(self):
         self.branches({"r.txt": "r\n"}, {"p.txt": "p\n"}, {"m.txt": "m\n"})
