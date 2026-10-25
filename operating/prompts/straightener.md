@@ -40,20 +40,24 @@ before acting, the state may have moved.
      back to the head before the rebase (`<old>`), `left` with the problems
      and the files, `who: governor`.
    - **Re-parent**, the fork without `problems` only: the one product edit
-     you make, bounded by `norms/L5-quality.md` § *Protected paths*. ONE
-     commit on the rebased branch that changes only the root's
-     `down_revision` (← main's head) and its docstring's `Revises:` line, and
-     the `PARENT_REVISION` line of that migration's test (`grep -rln <root>
-     backend/tests`); nothing else, never a migration of main. Push it only
-     with `python3 "$GUILDERY_HOME/bin/lib/release_sync.py" reparent <x.y.z>
-     <old>`, never `git push`: it checks the commit (coded: those lines,
-     those files, main one head, the release one root now on it, no more
-     heads than main) and pushes it `--force-with-lease`, or refuses it (the
-     worktree back at `<old>`, nothing pushed). Its JSON: `done`, its `what`
-     in `done` and its `left` lines in `left` (Security reads the commit
-     before main; a stack or staging that already applied the release's chain
-     skips main's migrations), the governor has its mail; `refused` or
-     `failed`, its `why` in `left`, `who: governor`, and nothing else pushed.
+     you make, bounded by `norms/L5-quality.md` § *Protected paths*. On the
+     rebased branch, only the root moves: its `down_revision` (← main's head)
+     and its docstring's `Revises:` line, and the `PARENT_REVISION` line of
+     its test (`grep -rln <root> backend/tests`), each line whole, nothing
+     added to it; never another migration of the release, never one of
+     main, nothing else. Push it only with `python3
+     "$GUILDERY_HOME/bin/lib/release_sync.py" reparent <x.y.z> <old>`, never
+     `git push`: it rebases `<old>` on `origin/main` itself and compares your
+     HEAD with that, whatever your commits (coded: those lines and files,
+     main's migrations byte for byte, main one head, the release one root
+     now on it, no more heads than main), then pushes `--force-with-lease`,
+     or refuses (the worktree back at `<old>`, nothing pushed). A rebase you
+     resolved by hand is refused (its rebase conflicts): `left`. Its JSON:
+     `done`, its `what` in `done` and its `left` lines in `left` (Security
+     reads the diff, in the governor's mail, before main; a stack or staging
+     that already applied the release's chain skips main's migrations);
+     `refused` or `failed`, its `why` in `left`, `who: governor`, and nothing
+     else pushed.
    - An open PR targets the branch: after the push, rebase each one onto the
      new branch the same way (its own branch, `--force-with-lease`), or name
      it in `left` if it conflicts.

@@ -30,13 +30,15 @@ straightener.md § Mode sync steps 1–4, in the straighten-<key> worktree
 
 The session pushes a re-parent only through `release_sync.py reparent
 <version> <old>` (reparent(), norms/L5-quality.md § Protected paths: the one
-migration edit pushed before Security reads it): reparent_check refuses it
-(worktree back at `old`, nothing pushed) unless HEAD is one commit on the
-rebased branch that changes only the release's own migrations' `down_revision`
-/ `Revises:` lines and their tests' `PARENT_REVISION` lines, main has one head,
-the release one root, on it, and the tree no more heads than main. Pushed: one
-release.reparent event and one mail to the governor, Security's read before
-main. `release_sync.py heads` prints fork() for the session.
+migration edit pushed before Security reads it): reparent_check redoes the
+rebase of `old` on origin/main itself (a conflict: refused) and refuses (the
+worktree back at `old`, nothing pushed) unless HEAD differs from that rebase
+only by the release root's `down_revision` / `Revises:` lines and its test's
+`PARENT_REVISION` line (whole lines, old parent → main's head), main's
+migrations are those of origin/main byte for byte, main has one head, the
+release one root, now on it, and the tree no more heads than main. Pushed: one
+release.reparent event and one mail to the governor with that diff, Security's
+read before main. `release_sync.py heads` prints fork() for the session.
 
 Writes <key>.sync.json (straightener.md's format, plus "by": "script") and one
 release.sync event {version, old, new, prs, left} in memory/log/events/. An
@@ -155,64 +157,102 @@ def fork(wt, rev: str = "HEAD", base: str = "origin/main") -> dict:
             "shape": shape, "problems": problems, "graph": graph, "base_graph": base_graph, "base_files": base_files}
 
 
-# The only lines a re-parent commit may change (L5 § Protected paths): in the
-# release's own migrations, `down_revision` and the docstring's `Revises:`; in
-# their tests, `PARENT_REVISION`.
-REPARENT_LINES = {"migration": re.compile(r"^\s*down_revision\b|^\s*Revises:"), "test": re.compile(r"\bPARENT_REVISION\b")}
+# The only lines a re-parent may change (L5 § Protected paths), each matched
+# whole: in the release's root, `down_revision` and its docstring's `Revises:`;
+# in the root's test, `PARENT_REVISION`. The revision named is checked apart.
+_ID = r"""(?P<q>["'])(?P<id>[\w.-]+)(?P=q)"""
+_ANN = r"(?::\s*[\w\[\], .|]+?)?"
+REPARENT_LINES = {"migration": re.compile(rf"\s*down_revision\s*{_ANN}\s*=\s*{_ID}\s*|\s*Revises:\s*(?P<rid>[\w.-]+)\s*"),
+                  "test": re.compile(rf"\s*PARENT_REVISION\s*{_ANN}\s*=\s*{_ID}\s*")}
 
 
-def reparent_check(wt, rev: str = "HEAD", base: str = "origin/main") -> tuple[list[str], dict]:
-    """Security's bound on a re-parent (improve-2026-10-25-d3): `rev` is one
-    commit on the branch rebased on `base`; it touches no migration of main,
-    only the release's migrations and their tests (a file under a test path
-    naming one of its revisions), and in them only REPARENT_LINES; main has one
-    head, the release one root, now on that head, and the tree no more heads
-    than main. (problems, {folder: shape + `skipped`: main's revisions a
-    database at the release's old chain never ran}); no problem: pushable."""
-    since = f"{rev}^"
-    if run("merge-base", "--is-ancestor", base, since, cwd=wt).returncode != 0:
-        return [f"{since} ne contient pas {base} : le re-parentage est un seul commit sur la branche rebasée"], {}
-    f = fork(wt, rev, base)
-    problems, mine, base_files = list(f["problems"]), set(f["release"]), f["base_files"]
-    problems += [f"{p} illisible par ast" for p in f["unread"] if p in mine]
-    ids = {r for revs in f["graph"].values() for r, (_, p) in revs.items() if p in mine}
-    for path in RS.git("diff", "--name-only", "--no-renames", since, rev, cwd=wt).splitlines():
+def changed_lines(wt, a: str, b: str, path: str) -> list[str]:
+    """The lines `git diff a b -- path` changes, `+` or `-` then the content:
+    read after the file's first `@@`, by their first character only, so a
+    content line that itself starts with `++` or `--` is never taken for a
+    header."""
+    out, body = [], False
+    for x in run("diff", "-U0", "--no-renames", "--no-color", "--no-ext-diff", a, b, "--", path, cwd=wt).stdout.split("\n"):
+        if x.startswith("@@"):
+            body = True
+        elif body and x[:1] in ("+", "-"):
+            out.append(x)
+    return out
+
+
+def reparent_check(wt, old: str, base: str = "origin/main") -> tuple[list[str], dict, str, str]:
+    """Security's bound on a re-parent (improve-2026-10-25-d3), HEAD in `wt`
+    (clean, containing `base`): the script rebases `old` on `base` itself (a
+    conflict: refused) and compares HEAD with that rebase, whatever commits
+    led there. Only the root of the release's migrations may move, from its
+    parent to main's head (its file: REPARENT_LINES `migration`, whole lines,
+    those two revisions), with its test (a file under a test path naming the
+    root: `PARENT_REVISION`); main's migrations are base's byte for byte; main
+    has one head, the release one root, and HEAD no more heads than main.
+    Returns (problems, {folder: shape + `skipped`: main's revisions a
+    database at the release's old chain never ran}, the rebase, its diff to
+    HEAD); no problem: pushable. The worktree ends at HEAD, or at `old` when
+    the rebase conflicts."""
+    if run("status", "--porcelain", "--untracked-files=no", cwd=wt).stdout.strip():
+        return ["le worktree a des changements non commités"], {}, "", ""
+    new = RS.git("rev-parse", "HEAD", cwd=wt)
+    if run("merge-base", "--is-ancestor", base, new, cwd=wt).returncode != 0:
+        return [f"HEAD ne contient pas {base} : refaire le rebase"], {}, "", ""
+    RS.git("checkout", "-q", "--detach", old, cwd=wt)
+    stop = rebase(wt, base)
+    if stop:
+        files, err = stop
+        return [f"le rebase de {old[:9]} sur {base}, refait par le script, est en conflit ({', '.join(files) or err}) : "
+                "un rebase résolu à la main ne se re-parente pas"], {}, "", ""
+    rebased = RS.git("rev-parse", "HEAD", cwd=wt)
+    RS.git("checkout", "-q", "--detach", new, cwd=wt)
+    before, after = fork(wt, rebased, base), fork(wt, new, base)
+    problems, base_files = list(before["problems"]), before["base_files"]
+    names = RS.git("diff", "--name-only", "--no-renames", base, new, cwd=wt).splitlines()
+    problems += [f"{p} n'est plus celle de {base}, une migration de main" for p in names if p in base_files]
+    roots = {before["graph"][d][s["root"]][1]: s for d, s in before["shape"].items()}
+    for path in RS.git("diff", "--name-only", "--no-renames", rebased, new, cwd=wt).splitlines():
         if path in base_files:
-            problems.append(f"touche {path}, une migration de main")
+            continue   # said above
+        kind, s = "migration", roots.get(path)
+        if s is None:
+            kind, body = "test", run("show", f"{new}:{path}", cwd=wt)
+            s = next((s for s in roots.values() if body.returncode == 0 and s["root"] in body.stdout
+                      and any("test" in part for part in PurePosixPath(path).parts)), None)
+        if s is None:
+            problems.append(f"touche {path}, ni la racine des migrations de la release ni son test")
             continue
-        kind = "migration" if path in mine else "test"
-        if kind == "test":
-            body = run("show", f"{rev}:{path}", cwd=wt)
-            if body.returncode or not any("test" in part for part in PurePosixPath(path).parts) \
-                    or not any(r in body.stdout for r in ids):
-                problems.append(f"touche {path}, ni une migration de la release ni son test")
-                continue
-        diff = RS.git("diff", "-U0", "--no-renames", since, rev, "--", path, cwd=wt).splitlines()
-        bad = [x for x in diff if x[:1] in "+-" and not x.startswith(("+++", "---")) and not REPARENT_LINES[kind].search(x[1:])]
-        if bad:
-            problems.append(f"{path} : une ligne hors {'down_revision / Revises:' if kind == 'migration' else 'PARENT_REVISION'} "
-                            f"({bad[0][:80]})")
-    before, _, _ = alembic_graph(wt, since)
-    for d, s in f["shape"].items():
-        if s["main"] and s["parents"] != [s["main"]]:
-            problems.append(f"racine {s['root']} ← {', '.join(s['parents']) or 'rien'}, pas sur la tête de main {s['main']}")
-        old_parents = before.get(d, {}).get(s["root"], ([], ""))[0]
-        base_revs = f["base_graph"].get(d, {})
-        s["skipped"] = sorted(ancestors(base_revs, [s["main"]]) - ancestors(base_revs, old_parents)) if s["main"] else []
-    problems += [f"{len(h)} têtes Alembic dans {d} ({', '.join(h)})" for d, h in f["forks"].items()]
-    return problems, f["shape"]
+        lines = changed_lines(wt, rebased, new, path)
+        if not lines:
+            problems.append(f"{path} : changé sans ligne lisible")
+        for x in lines:
+            m = REPARENT_LINES[kind].fullmatch(x[1:])
+            got = m and (m.groupdict().get("id") or m.groupdict().get("rid"))
+            if not m or (got != s["main"] if x[0] == "+" else got not in s["parents"]):
+                problems.append(f"{path} : ligne refusée ({x[:80]})")
+                break
+    problems += [f"{p} illisible par ast" for p in after["unread"] if p in after["release"]]
+    for d, s in before["shape"].items():
+        now = after["shape"].get(d, {})
+        if s["main"] and (now.get("root") != s["root"] or now.get("parents") != [s["main"]]):
+            problems.append(f"racine {s['root']} pas posée sur la tête de main {s['main']}")
+        base_revs = before["base_graph"].get(d, {})
+        s["skipped"] = sorted(ancestors(base_revs, [s["main"]]) - ancestors(base_revs, s["parents"])) if s["main"] else []
+    problems += [f"{len(h)} têtes Alembic dans {d} ({', '.join(h)})" for d, h in after["forks"].items()]
+    return problems, before["shape"], rebased, run("diff", "--no-color", "--no-ext-diff", rebased, new, cwd=wt).stdout
 
 
 def reparent(version: str, old: str, *, wt) -> dict:
     """Push the session's re-parent (straightener.md step 1), HEAD in `wt`:
     reparent_check first. Refused, or the push refused: the worktree back at
     `old`, nothing pushed, status refused | failed with `why`. Pushed: one
-    release.reparent event and one mail to the governor (Security reads the
-    commit before main), status done with `what` for `done` and `left`."""
+    release.reparent event and one mail to the governor with the diff
+    against the script's rebase (Security reads it before main), status done
+    with `what` for `done` and `left`."""
     br = RS.branch(version)
     RS.git("fetch", "-q", "origin", "main", br, cwd=wt)
-    new, since = RS.git("rev-parse", "HEAD", cwd=wt), RS.git("rev-parse", "HEAD^", cwd=wt)
-    problems, shape = reparent_check(wt)
+    new = RS.git("rev-parse", "HEAD", cwd=wt)
+    problems, shape, rebased, diff = reparent_check(wt, old)
     status = "refused" if problems else "done"
     if not problems:
         push = run("push", "-q", f"--force-with-lease={br}:{old}", "origin", f"HEAD:{br}", cwd=wt)
@@ -226,17 +266,19 @@ def reparent(version: str, old: str, *, wt) -> dict:
     roots = ", ".join(f"{s['root']} ← {s['main']}" for s in shape.values())
     what = (f"{br} : migration re-parentée ({roots}), contrôle `release_sync.py reparent` passé, "
             f"push --force-with-lease : {old[:9]} → {new[:9]}")
-    left = [{"check": "other", "why": f"migration re-parentée ({roots}) : Security relit avant main, "
-                                     f"`git diff {since[:12]} {new[:12]}` (L5 § Protected paths)", "who": "governor", "refs": []}]
+    left = [{"check": "other", "why": f"migration re-parentée ({roots}) : Security relit avant main le diff contre le rebase de "
+                                     f"{old[:9]} refait par le script ({rebased[:9]} → {new[:9]}, dans le mail ; "
+                                     "L5 § Protected paths)", "who": "governor", "refs": []}]
     skipped = sorted({x for s in shape.values() for x in s["skipped"]})
     if skipped:
         left.append({"check": "other", "why": f"une stack ou un staging qui a déjà appliqué la chaîne de la release saute "
                                               f"les migrations de main {', '.join(skipped)} (#2906 §5)", "who": "governor", "refs": []})
-    event("release.reparent", version=version, old=old, new=new, since=since, left=[x["why"] for x in left])
+    event("release.reparent", version=version, old=old, new=new, rebased=rebased, left=[x["why"] for x in left])
     box = RS.HOME / "runtime/mailboxes/governor"
     box.mkdir(parents=True, exist_ok=True)
     (box / f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}-reparent-{version}.md").write_text(
-        "from: straighten\n\n" + what + ".\n\n" + "\n".join(f"- {x['why']}" for x in left) + "\n")
+        "from: straighten\n\n" + what + ".\n\n" + "\n".join(f"- {x['why']}" for x in left)
+        + f"\n\nLe diff ({rebased[:9]} → {new[:9]}) :\n\n```diff\n{diff}```\n")
     return {"status": "done", "head": new, "what": what, "left": left}
 
 

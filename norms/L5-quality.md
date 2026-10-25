@@ -128,14 +128,17 @@ migration since a release chained its own (two Alembic heads after its
 rebase), its sync or mise au carré (`operating/prompts/straightener.md` step
 1) may push onto `release/<x.y.z>`, before Security reads it, the re-parent
 of the release's migration chain on main's head, only through
-`bin/lib/release_sync.py reparent`. That command refuses it (nothing pushed,
-the branch at its head before the rebase) unless main has one Alembic head and
-the release one root; the commit, alone on the rebased branch, changes only the
-release's own migrations (their `down_revision` and `Revises:` lines) and their
-tests' `PARENT_REVISION` lines, never a migration of main; and afterwards the
-root sits on main's head and the tree has no more heads than main. Pushed, it
-mails the governor: Security reads that commit before the release goes to
-`main`. Any other edit of a migration follows the rule above.
+`bin/lib/release_sync.py reparent`. That command rebases the release's head
+before the rebase on `main` itself (a conflict: refused) and refuses the push
+(nothing pushed, the branch at that head) unless: main has one Alembic head and
+the release one root; the branch differs from its own rebase only by the
+root's `down_revision` and `Revises:` lines (its parent → main's head) and its
+test's `PARENT_REVISION` line, each line whole: only the root moves, never
+another migration of the release; main's migrations are `main`'s byte for
+byte; and afterwards the root sits on main's head and the tree has no more
+heads than main. Pushed, it mails the governor that diff: Security reads it
+before the release goes to `main`. Any other edit of a migration follows the
+rule above.
 
 ## Branches auto/<date> (Director 2026-10-03, proposal 2026-10-03-d17)
 Work with no product stake runs on its own when the week would otherwise end

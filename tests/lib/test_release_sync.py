@@ -187,11 +187,15 @@ class Sync(unittest.TestCase):
         git(wt, "rebase", "-q", "origin/main")
         return old, wt
 
-    def reparent(self, wt, old, *edits):
+    def reparent(self, wt, old, *edits, push: bool = True):
+        """The session's edits, one commit; then reparent() unless push is False."""
         for name, *pairs in edits:
             swap(wt, name, *pairs)
         git(wt, "commit", "-qam", "re-parent")
-        return release_sync.reparent(V, old, wt=wt)
+        return release_sync.reparent(V, old, wt=wt) if push else None
+
+    ROOT_EDIT = (VERS + "r1.py", ("Revises: m1", "Revises: m2"), ("= 'm1'", "= 'm2'"))
+    TEST_EDIT = (TEST_R1, ('PARENT_REVISION = "m1"', 'PARENT_REVISION = "m2"'))
 
     def refused(self, res, old, wt, why: str):
         self.assertEqual((res["status"], res["head"]), ("refused", old))
@@ -202,8 +206,7 @@ class Sync(unittest.TestCase):
 
     def test_reparent_on_mains_head_is_checked_pushed_and_mailed(self):
         old, wt = self.forked()
-        res = self.reparent(wt, old, (VERS + "r1.py", ("Revises: m1", "Revises: m2"), ("= 'm1'", "= 'm2'")),
-                            (self.TEST_R1, ('PARENT_REVISION = "m1"', 'PARENT_REVISION = "m2"')))
+        res = self.reparent(wt, old, self.ROOT_EDIT, self.TEST_EDIT)
         self.assertEqual(res["status"], "done", res.get("why"))
         new = git(wt, "rev-parse", "HEAD")
         self.assertEqual((res["head"], self.remote(BR)), (new, new))
@@ -215,26 +218,77 @@ class Sync(unittest.TestCase):
         [mail] = (self.home / "runtime/mailboxes/governor").glob("*-reparent-1.4.0.md")
         self.assertTrue(mail.read_text().startswith("from: straighten\n\n"))
         self.assertIn("Security relit avant main", mail.read_text())
+        self.assertIn(f"+++ b/{VERS}r1.py", mail.read_text())               # the diff Security reads
         ev = [json.loads(line) for f in (self.home / "memory/log/events").glob("*.jsonl") for line in f.read_text().splitlines()]
         self.assertEqual([(e["kind"], e["new"]) for e in ev if e["kind"] == "release.reparent"], [("release.reparent", new)])
+
+    def test_reparent_in_two_commits_is_checked_against_the_scripts_rebase(self):
+        # the root, then its test: the last commit alone would hide the root's move and what a stack skips
+        old, wt = self.forked()
+        self.reparent(wt, old, self.ROOT_EDIT, push=False)
+        res = self.reparent(wt, old, self.TEST_EDIT)
+        self.assertEqual(res["status"], "done", res.get("why"))
+        self.assertIn("saute les migrations de main m2", res["left"][1]["why"])
+        [mail] = (self.home / "runtime/mailboxes/governor").glob("*-reparent-1.4.0.md")
+        self.assertIn(f"+++ b/{VERS}r1.py", mail.read_text())
+        self.assertIn(f"+++ b/{self.TEST_R1}", mail.read_text())
+
+    def test_reparent_refuses_an_earlier_commit_on_a_migration_of_main(self):
+        old, wt = self.forked()
+        self.reparent(wt, old, (VERS + "m2.py", ('"SELECT 1"', '"DROP TABLE x"')), push=False)
+        res = self.reparent(wt, old, self.ROOT_EDIT, self.TEST_EDIT)
+        self.refused(res, old, wt, f"{VERS}m2.py n'est plus celle de origin/main")
+
+    def test_reparent_refused_when_the_scripts_rebase_of_old_conflicts(self):
+        # a.txt conflicts: the session resolved it by hand, then re-parented; the script can't redo it
+        commit(self.seed, VERS + "m1.py", mig("m1", None))
+        self.branches({"a.txt": "release\n", VERS + "r1.py": mig("r1", "m1")}, {"p.txt": "p\n"},
+                      {"a.txt": "main\n", VERS + "m2.py": mig("m2", "m1")})
+        res, old, wt = self.run_sync()
+        self.assertEqual((res["status"], res["files"]), ("conflict", ["a.txt"]))
+        subprocess.run(["git", "-C", str(wt), "rebase", "origin/main"], capture_output=True)
+        (Path(wt) / "a.txt").write_text("both\n")
+        git(wt, "add", "a.txt")
+        git(wt, "-c", "core.editor=true", "rebase", "--continue")
+        res = self.reparent(wt, old, (VERS + "r1.py", ("= 'm1'", "= 'm2'")))
+        self.refused(res, old, wt, "refait par le script, est en conflit (a.txt)")
 
     def test_reparent_refuses_mains_chain_put_under_the_release(self):
         # one head too (m2 ← r2), ci-fast green, but a database at m2 would skip the release: refused
         old, wt = self.forked()
         res = self.reparent(wt, old, (VERS + "m2.py", ("Revises: m1", "Revises: r2"), ("= 'm1'", "= 'r2'")))
-        self.refused(res, old, wt, f"touche {VERS}m2.py, une migration de main")
+        self.refused(res, old, wt, f"{VERS}m2.py n'est plus celle de origin/main, une migration de main")
 
     def test_reparent_refuses_any_other_line_of_the_migration(self):
         old, wt = self.forked()
         res = self.reparent(wt, old, (VERS + "r1.py", ("= 'm1'", "= 'm2'"), ('"SELECT 1"', '"DROP TABLE x"')))
-        self.refused(res, old, wt, f"{VERS}r1.py : une ligne hors down_revision / Revises:")
+        self.refused(res, old, wt, f"{VERS}r1.py : ligne refusée")
+
+    def test_reparent_reads_a_content_line_starting_with_plus_plus(self):
+        # its diff line is `+++__import__…`: never taken for a header
+        old, wt = self.forked()
+        res = self.reparent(wt, old, (VERS + "r1.py", ("= 'm1'", "= 'm2'"),
+                                      ('def upgrade', '++__import__("os")\ndef upgrade')))
+        self.refused(res, old, wt, f'{VERS}r1.py : ligne refusée (+++__import__("os")')
+
+    def test_reparent_matches_the_whole_down_revision_line(self):
+        old, wt = self.forked()
+        res = self.reparent(wt, old, (VERS + "r1.py", ("Revises: m1", "Revises: m2"), ("= 'm1'", "= 'm2'; import os")))
+        self.refused(res, old, wt, f"{VERS}r1.py : ligne refusée")
+
+    def test_reparent_moves_the_root_only(self):
+        # r2 ← m2, r1 ← r2: one head on main's head, but the release's chain reordered
+        old, wt = self.forked()
+        res = self.reparent(wt, old, (VERS + "r2.py", ("Revises: r1", "Revises: m2"), ("= 'r1'", "= 'm2'")),
+                            (VERS + "r1.py", ("Revises: m1", "Revises: r2"), ("= 'm1'", "= 'r2'")))
+        self.refused(res, old, wt, f"touche {VERS}r2.py, ni la racine des migrations de la release ni son test")
 
     def test_reparent_refuses_a_file_neither_migration_nor_its_test(self):
         old, wt = self.forked()
         commit(wt, "backend/app/x.py", 'PARENT_REVISION = "r1"\n')
         git(wt, "reset", "-q", "--soft", "HEAD^")
         res = self.reparent(wt, old, (VERS + "r1.py", ("= 'm1'", "= 'm2'")))
-        self.refused(res, old, wt, "touche backend/app/x.py, ni une migration de la release ni son test")
+        self.refused(res, old, wt, "touche backend/app/x.py, ni la racine des migrations de la release ni son test")
 
     def test_reparent_refused_when_main_has_two_heads(self):
         commit(self.seed, VERS + "m1.py", mig("m1", None))
