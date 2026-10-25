@@ -413,3 +413,67 @@ class CloseNext(unittest.TestCase):
         self.assertEqual(self.next(**everything | {"prs_onto": []})["step"], "b")
         self.assertEqual(self.next(blockers=["f1"], behind_main=True)["step"], "c")
         self.assertEqual(self.next(behind_main=True, pending=[{"id": "q"}])["step"], "d")
+
+
+class ReleasePrs(unittest.TestCase):
+    """release_prs (improve-2026-10-25-d1): a release's PRs read by its branch,
+    not in a window of the latest created PRs, with release-moves.json's moves.
+    gh is simulated: `pr list` sorts by creation and cuts at --limit, as
+    GitHub does; `pr view N` answers one PR."""
+    BR, OTHER = "release/1.4.6", "release/1.4.5"
+
+    def setUp(self):
+        def pr(n, base, created, state="MERGED"):
+            return {"number": n, "title": f"t{n}", "baseRefName": base, "state": state, "createdAt": created}
+        self.prs = {p["number"]: p for p in [pr(1967, self.BR, "2026-09-28"), pr(2673, self.OTHER, "2026-10-18"),
+                                             pr(2700, self.BR, "2026-10-19"), pr(2701, self.BR, "2026-10-19", "OPEN")]}
+        for n in range(3000, 3250):   # 250 PRs created since, elsewhere: #1967 is long out of the latest 200
+            self.prs[n] = pr(n, "main", "2026-10-24")
+        self.fail, self.views = set(), []
+
+    def gh(self, *args):
+        a = list(args)
+        if a[:2] == ["pr", "view"]:
+            n = int(a[2])
+            self.views.append(n)
+            if n in self.fail:
+                raise RuntimeError("gh pr view: HTTP 502")
+            return dict(self.prs[n])
+        state = a[a.index("--state") + 1]
+        base = a[a.index("--base") + 1] if "--base" in a else None
+        got = [p for p in self.prs.values() if (base is None or p["baseRefName"] == base)
+               and (state == "all" or p["state"] == state.upper())]
+        got.sort(key=lambda p: p["createdAt"], reverse=True)
+        return [dict(p) for p in got[:int(a[a.index("--limit") + 1])]]
+
+    def read(self, moves, br=BR, state="merged", **kw):
+        return [p["number"] for p in RS.release_prs(self.gh, "o/r", br, state, "number,title", moves, **kw)]
+
+    def test_a_pr_created_long_before_its_merge_is_seen(self):
+        self.assertEqual(self.read({}), [2700, 1967])
+        self.assertEqual(self.read({}, state="all"), [2701, 2700, 1967])
+
+    def test_a_pr_moved_under_the_branch_is_read_by_number_once(self):
+        moves = {"2673": self.BR, "1967": self.BR}   # #1967's base is the branch already: not read again
+        self.assertEqual(self.read(moves), [2700, 2673, 1967])
+        self.assertEqual(self.views, [2673])
+        self.assertEqual(self.read(moves, br=self.OTHER), [])   # filed under 1.4.6, not under its base
+
+    def test_a_pr_of_the_branch_moved_elsewhere_is_not_in_it(self):
+        self.assertEqual(self.read({"1967": "release/1.5.0"}), [2700])
+
+    def test_only_a_merged_pr_is_taken_from_the_moves(self):
+        self.prs[2673]["state"] = "CLOSED"
+        self.assertEqual(self.read({"2673": self.BR}), [2700, 1967])
+
+    def test_a_failed_read_of_a_moved_pr_keeps_its_last_row_or_misses_it(self):
+        moves, kept = {"2673": self.BR}, {}
+        self.fail.add(2673)
+        self.assertEqual(self.read(moves, kept=kept), [2700, 1967])   # no row yet: missing, nothing raised
+        self.fail.clear()
+        self.assertEqual(self.read(moves, kept=kept, keep_s=3600), [2700, 2673, 1967])
+        self.assertEqual(self.read(moves, kept=kept, keep_s=3600), [2700, 2673, 1967])
+        self.assertEqual(self.views, [2673, 2673])   # kept an hour: not read again
+        self.fail.add(2673)
+        self.assertEqual(self.read(moves, kept=kept, keep_s=0), [2700, 2673, 1967])   # stale, unreadable: the last row
+        self.assertEqual(self.views, [2673, 2673, 2673])

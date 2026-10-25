@@ -60,6 +60,7 @@ AUTO_STAMP = HOME / "runtime/release-review-auto.last"
 BUILDING = ("build-", "fix-", "split-")   # sessions still building a release's PRs
 LOT = re.compile(r"auto-(\d{4}-\d{2}-\d{2})")   # an auto lot's version (bin/console fetch_lots)
 ROUTINES = HOME / "memory/log/routines.jsonl"
+PR_FIELDS = "number,state,baseRefName,headRefName,headRefOid,body,closingIssuesReferences"
 
 
 def lot_worktree(version: str, name: str) -> tuple[Path, str]:
@@ -255,8 +256,7 @@ def auto() -> None:
             return
         titles = {m["title"].lstrip("v"): m["title"] for m in gh("api", f"repos/{repo}/milestones?state=open&per_page=100")} \
             if releases else {}
-        prs = gh("pr", "list", "-R", repo, "--state", "all", "--limit", "200", "--json",
-                 "number,state,baseRefName,headRefName,headRefOid,body,closingIssuesReferences")
+        prs = gh("pr", "list", "-R", repo, "--state", "all", "--limit", "200", "--json", PR_FIELDS)   # the lots' audit
     except (RuntimeError, ValueError, subprocess.TimeoutExpired) as e:
         print(f"release-review auto: {e}")
         return
@@ -269,8 +269,12 @@ def auto() -> None:
         moves = {}
     for version, head in sorted(releases.items()):
         role = f"release-review-{version}"
-        mine = [p for p in prs if p["state"] in ("OPEN", "MERGED")
-                and moves.get(str(p["number"]), p["baseRefName"]) == f"release/{version}"]
+        try:   # its PRs by its branch, not in the window of the latest 200 (RS.release_prs)
+            mine = [p for p in RS.release_prs(gh, repo, f"release/{version}", "all", PR_FIELDS, moves)
+                    if p["state"] in ("OPEN", "MERGED")]
+        except (RuntimeError, ValueError, subprocess.TimeoutExpired) as e:
+            print(f"{role} auto: {e}")
+            continue
         open_prs = {p["number"]: p["headRefOid"] for p in mine if p["state"] == "OPEN"}
         if not open_prs or version not in titles or (RS.REVIEWS / f"{version}.request").exists():
             continue

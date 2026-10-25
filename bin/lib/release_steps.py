@@ -443,6 +443,35 @@ def linked_issues(p: dict) -> list[int]:
     return sorted(nums - {p.get("number")})
 
 
+def release_prs(gh, repo: str, br: str, state: str, fields: str, moves: dict,
+                kept: dict | None = None, keep_s: float = 0) -> list[dict]:
+    """The PRs of a release branch `br`, newest first (improve-2026-10-25-d1):
+    read by their base, never in a window of the latest created PRs (a PR
+    created long before its merge stays in its release). operating/release-
+    moves.json (`moves`: {number: branch}) files merged PRs whose recorded base
+    is another branch: those it files elsewhere are dropped, those it files
+    under `br` are read by number (merged only, once). `gh` is the caller's
+    (raises on failure): the list's failure raises; a moved PR's does not, it
+    keeps its last row in `kept` ({number: (monotonic, row)}, read again after
+    keep_s) or is missing."""
+    prs = [p for p in gh("pr", "list", "-R", repo, "--base", br, "--state", state, "--limit", "200", "--json", fields)
+           if moves.get(str(p["number"]), br) == br]
+    seen = {p["number"] for p in prs}
+    kept = {} if kept is None else kept
+    view = fields if "state" in fields.split(",") else f"{fields},state"
+    for n in sorted({int(k) for k, b in moves.items() if b == br and str(k).isdigit()} - seen):
+        hit = kept.get(n)
+        if not hit or time.monotonic() - hit[0] >= keep_s:
+            try:
+                p = gh("pr", "view", str(n), "-R", repo, "--json", view)
+                hit = kept[n] = (time.monotonic(), p if isinstance(p, dict) and p.get("state") == "MERGED" else None)
+            except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired):
+                pass
+        if hit and hit[1]:
+            prs.append(hit[1])
+    return sorted(prs, key=lambda p: -p["number"])
+
+
 def milestone(repo: str, version: str) -> str:
     """The milestone's title (`1.3.11` or `v1.3.11`), "" if none or GitHub fails."""
     out = subprocess.run(["gh", "api", f"repos/{repo}/milestones?state=all&per_page=100"],

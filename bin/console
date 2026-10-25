@@ -2965,6 +2965,12 @@ def pr_diff(n: int, ctx: str) -> dict:
     return out
 
 
+# The rows of the PRs release-moves.json files under another branch than their
+# base (RS.release_prs): a merged PR no longer moves, read again after an hour.
+MOVED_PRS: dict = {}
+MOVED_KEEP_S = 3600
+
+
 def fetch_releases(open_prs: list[dict]) -> tuple[list[dict], dict]:
     """Open release branches, their milestone issues and PRs (open + merged),
     how far the branch stands from main, its PR to main, and the milestone of
@@ -2976,6 +2982,7 @@ def fetch_releases(open_prs: list[dict]) -> tuple[list[dict], dict]:
     (fetch_lots), never in the names taken."""
     refs = gh("api", f"repos/{REPO}/git/matching-refs/heads/release/")
     heads = {r["ref"].removeprefix("refs/heads/"): (r.get("object") or {}).get("sha", "") for r in refs or []}
+    # Only the merges into main (`shipped`): a release's own PRs are read by its branch (RS.release_prs).
     done_prs = gh("pr", "list", "-R", REPO, "--state", "merged", "--limit", "120", "--json", DONE_FIELDS)
     shipped = {}   # branch → its merge into main, newest first
     for p in done_prs:
@@ -3006,7 +3013,8 @@ def fetch_releases(open_prs: list[dict]) -> tuple[list[dict], dict]:
                         "--json", "number,title,state,labels,url,body,comments")
         vs_main = vs_main_of(br, merged_main)
         prs = stacked_prs(br, open_prs)
-        prs += [merged_pr_row(p) for p in done_prs if moves.get(str(p["number"]), p["baseRefName"]) == br]
+        prs += [merged_pr_row(p) for p in RS.release_prs(gh, REPO, br, "merged", DONE_FIELDS, moves,
+                                                         MOVED_PRS, MOVED_KEEP_S)]
         mp = main_prs(to_main, merged_main)
         releases.append({"branch": br, "version": ver, "head": head, "milestone": ms and {
             "title": ms["title"], "url": ms["html_url"], "open": ms["open_issues"], "closed": ms["closed_issues"],

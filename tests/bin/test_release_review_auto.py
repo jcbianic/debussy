@@ -53,7 +53,7 @@ class AutoPreReview(unittest.TestCase):
         git(self.seed, "checkout", "-q", "-b", BR)
         commit(self.seed, "r.txt", "release\n")
         git(self.seed, "push", "-q", "origin", BR)
-        self.prs = []
+        self.prs, self.issues, self.old = [], [101, 102], set()   # old: out of the window of the latest 200
         for n in (11, 12):
             git(self.seed, "checkout", "-q", "-b", f"{n}-fix", BR)
             commit(self.seed, f"p{n}.txt", f"pr {n}\n")
@@ -85,8 +85,11 @@ class AutoPreReview(unittest.TestCase):
         if args[0] == "api":
             return [{"title": V}]
         if args[0] == "issue":
-            return [{"number": 101}, {"number": 102}]
-        return [dict(p) for p in self.prs]
+            return [{"number": n} for n in self.issues]
+        if args[1] == "view":
+            return dict(self.pr(int(args[2])))
+        base = args[args.index("--base") + 1] if "--base" in args else None
+        return [dict(p) for p in self.prs if (p["baseRefName"] == base if base else p["number"] not in self.old)]
 
     def pr(self, n: int) -> dict:
         return next(p for p in self.prs if p["number"] == n)
@@ -162,6 +165,14 @@ class AutoPreReview(unittest.TestCase):
         self.assertIn(f"{ROLE} auto: same content, no round", self.run_pass())
         self.assertEqual(self.spawns, [])
         self.assertIn("content", self.saved())
+
+    def test_an_issue_covered_only_by_an_old_merged_pr_starts_the_pre_review(self):
+        # #5, created long before the others, merged: out of the latest 200, it still covers #103 (improve-2026-10-25-d1).
+        self.issues.append(103)
+        self.prs.append({"number": 5, "state": "MERGED", "baseRefName": BR, "headRefName": "103-fix",
+                         "headRefOid": "", "body": "", "closingIssuesReferences": []})
+        self.old.add(5)
+        self.first_round()
 
 
 if __name__ == "__main__":
