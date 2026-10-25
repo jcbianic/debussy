@@ -141,6 +141,36 @@ class Collector(unittest.TestCase):
         sid = self.session("build-2241", ["issue-2241"], silent_s=15 * 60)
         self.assertEqual(list(self.found()), [f"session:{sid}"])
 
+    def request(self, pr, requester="manual", age=40 * 60):
+        """A ci-fast request of `pr` waiting in runtime/verify/queue/, asked `age` seconds ago."""
+        (self.home / f"runtime/verify/queue/{pr}.json").write_text(json.dumps(
+            {"id": f"1-pr{pr}-bbbbbbbb", "pr": pr, "sha": "b" * 40, "mode": "fast", "requester": requester,
+             "requested_at": iso(NOW - age)}))
+
+    def test_a_session_on_the_pr_of_a_queued_request_waits_on_it(self):
+        # 1.4.5, 17→23/10: 41 wakes on session: findings, the session waiting on its own
+        # bin/verify request --wait; bin/verify keeps the first requester of a sha only.
+        self.pr()   # 2373, Closes #2223
+        self.request(2373)
+        self.session("review-2373", ["pr-2373"], silent_s=40 * 60)
+        self.session("build-2223", ["issue-2223"], silent_s=40 * 60)
+        self.assertEqual(self.found(), {})
+
+    def test_the_requester_waits_on_its_request_until_the_mask_bound(self):
+        sid = self.session("build-2241", ["issue-2241"], silent_s=40 * 60)
+        self.assertEqual(list(self.found()), [f"session:{sid}"])
+        self.request(2400, requester=sid, age=RW.VERIFY_MASK_S - 1)
+        self.assertEqual(self.found(), {})
+        self.request(2400, requester=sid, age=RW.VERIFY_MASK_S)
+        self.assertEqual(list(self.found()), [f"session:{sid}"])
+
+    def test_a_request_of_another_pr_masks_nothing(self):
+        self.pr()
+        self.pr(2400, headRefName="2400-x", body="")
+        self.request(2400)
+        sid = self.session("build-2223", ["issue-2223"], silent_s=40 * 60)
+        self.assertEqual(list(self.found()), [f"session:{sid}"])
+
     def test_only_the_release_sessions_and_never_its_manager(self):
         self.session("build-9", ["issue-9"], silent_s=3600, release="1.4.0")
         self.session(RW.role(V), [f"release-{V}"], silent_s=3600)
@@ -167,6 +197,39 @@ class Collector(unittest.TestCase):
         snap = RW.collect(V, V, SHA, RS.box_messages(), None, {}, NOW)
         snap["questions"] = [{"id": "q9", "stakes": "medium", "refs": [2212]}]
         self.assertEqual(RW.findings(snap, NOW), {})
+
+    def test_a_pr_labelled_status_blocked_is_ignored(self):
+        self.pr(labels=[{"name": "status:blocked"}])
+        self.assertEqual(self.found(), {})
+        self.prs.clear()
+        self.pr(labels=[{"name": "pr:in-progress"}])
+        self.assertEqual(list(self.found()), ["pr:2373"])
+        self.prs.clear()
+        self.pr()
+        self.assertEqual(list(self.found()), ["pr:2373"])
+
+    def asks(self, text):
+        (self.home / "bridge/asks.md").write_text("# Asks\n\n" + text)
+
+    def test_a_pr_cited_by_an_open_ask_waits_on_the_director(self):
+        # 1.4.6, 25/10: 3 wakes, 10.07 $, on #2773 while the ask citing it awaited his A/B/C.
+        self.pr()
+        self.asks("- [ ] 2026-10-25 Keep or close #2373? — options: A) keep / B) close — context: draft\n")
+        self.assertEqual(self.found(), {})
+        self.asks("- [ ] 2026-10-24 Which banner scope? — options: A) merge #2373 / B) drop it — context: x\n")
+        self.assertEqual(self.found(), {})
+        self.asks("- [ ] 2026-10-24 Which banner scope? — options: A) one / B) two — context: x\n"
+                  "  note 25/10: the release notes PR #2373 describe A\n")
+        self.assertEqual(self.found(), {})
+
+    def test_a_checked_or_other_ask_or_none_does_not_hold_a_pr(self):
+        self.pr()
+        self.asks("- [x] 2026-10-25 Keep or close #2373? — options: A) keep / B) close (answered A)\n")
+        self.assertEqual(list(self.found()), ["pr:2373"])
+        self.asks("- [ ] 2026-10-25 Keep or close #23731? — options: A) keep / B) close\n")
+        self.assertEqual(list(self.found()), ["pr:2373"])
+        (self.home / "bridge/asks.md").unlink()
+        self.assertEqual(list(self.found()), ["pr:2373"])
 
     def test_ready_review_older_than_the_last_commit_is_the_guilderys(self):
         self.pr(comments=[review(OLD - 60, "ready for Director")])

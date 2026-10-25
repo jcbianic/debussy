@@ -69,8 +69,11 @@ passed (RS.grill_gate) and until its merge into main. Findings, each a key:
 Never a finding: what waits on the Director (a Guildery review « ready for
 Director » newer than the last commit and no verdict of his since, his « hold »,
 a PR whose latest ci-fast bin/verify refused for want of room on / while / stays
-under VQ.MIN_FREE_GIB, a card labelled status:blocked, an issue in the grill pool
-or cited by a grill question without a settling answer), what waits for a slot
+under VQ.MIN_FREE_GIB, an issue or a PR labelled status:blocked, a PR cited by
+an open ask of bridge/asks.md, an issue in the grill pool or cited by a grill
+question without a settling answer), a session waiting on a bin/verify request
+in the queue or the slot younger than VERIFY_MASK_S (its requester, or one on
+the request's PR or its issues), what waits for a slot
 at the chantier cap or behind runtime/spawn-queue/ (starts held there, by
 SPAWN_GAP_S or the machine's saturation: a new build would only queue behind
 them; a pass without a slot keeps the issue:/pr: stamps it could not evaluate);
@@ -95,6 +98,7 @@ from zoneinfo import ZoneInfo
 
 HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
+import asks as A             # noqa: E402
 import factory as F          # noqa: E402
 import release_steps as RS   # noqa: E402
 import verify_queue as VQ    # noqa: E402
@@ -113,6 +117,7 @@ RESULTS_SHOWN = 5
 PR_BRANCH = re.compile(rf"release/(\d+\.\d+\.\d+|{RS.PROVISIONAL.pattern})")
 CHECK_RECALL_S = 1800   # a finding already reported wakes it again only if still there this much later
 VERIFY_WAIT_S = 3600    # the release's make ci waiting this long without starting
+VERIFY_MASK_S = 4 * 3600   # a verify request this recent masks its sessions' silence (a ci-fast ran 235 min at most)
 RELEASE_V = re.compile(rf"\d+\.\d+\.\d+|{RS.PROVISIONAL.pattern}")
 REVIEW = re.compile(r"^\s*#*\s*Guildery review", re.I)   # bin/console guildery_review, bin/auto-merge
 PAUSE = HOME / "operating/PAUSE"          # no gesture at all (bin/tick stops before anyway)
@@ -564,7 +569,7 @@ def collect(v: str, title: str, head: str, msgs: list[dict], doc, ans: dict, now
                 "--json", "number,title,labels")
     # 40 at most: with commits and their authors, 50 PRs pass GraphQL's 500,000-node limit.
     prs = gh("pr", "list", "-R", repo, "--base", f"release/{v}", "--state", "open", "--limit", "40",
-             "--json", "number,url,headRefName,headRefOid,isDraft,body,closingIssuesReferences,commits,comments,reviews")
+             "--json", "number,url,headRefName,headRefOid,isDraft,body,closingIssuesReferences,commits,comments,reviews,labels")
     merged = gh("pr", "list", "-R", repo, "--base", f"release/{v}", "--state", "merged", "--limit", "300",
                 "--json", "number,headRefName,body")
     if not all(isinstance(x, list) for x in (issues, prs, merged)):
@@ -585,7 +590,7 @@ def collect(v: str, title: str, head: str, msgs: list[dict], doc, ans: dict, now
     return {"version": v, "head": head, "issues": issues, "prs": prs, "merged": merged, "running": running,
             "spawns": [r for p in (RUNTIME / "spawn-queue").glob("*.json") if (r := VQ.read_json(p))],
             "verify": [r for r in VQ.queued(RUNTIME) + [VQ.read_json(VERIFY / "current.json")] if r],
-            "results": results, "pending": pending, "verdicts": verdicts,
+            "results": results, "pending": pending, "verdicts": verdicts, "asks": A.parse_asks()["open"],
             "fast": {p["number"]: r for p in prs if (r := fast_of(p["number"]))},
             "pool": {int(k) for k in pool if str(k).isdigit()} if isinstance(pool, dict) else set(),
             "questions": [q for q in (doc or {}).get("questions") or [] if isinstance(q, dict) and q.get("id")
@@ -639,6 +644,21 @@ def has_slot(snap: dict) -> bool:
     return snap["workers"] < snap["cap"] and not snap["spawns"]
 
 
+def blocked(x: dict) -> bool:
+    """An issue or a PR labelled status:blocked (its `Attend : <quoi> (#N)` comment says on what)."""
+    return any(lb.get("name") == "status:blocked" for lb in x.get("labels") or [])
+
+
+def ask_of(snap: dict, n: int) -> dict | None:
+    """The first open ask of bridge/asks.md citing PR n (#n in its question, options, context or a note)."""
+    return next((a for a in snap["asks"] if RS.cites({"question": a["raw"]}, n)), None)
+
+
+def pr_keys(p: dict) -> set[str]:
+    """The --item's of the sessions working on a PR: pr-N and its issues' issue-k."""
+    return {f"pr-{p['number']}"} | {f"issue-{k}" for k in RS.linked_issues(p)}
+
+
 def findings(snap: dict, now: float) -> dict:
     """{key: what}: what nothing faces, in the order issues, PRs, sessions, verify."""
     v, out = snap["version"], {}
@@ -648,8 +668,7 @@ def findings(snap: dict, now: float) -> dict:
     with_pr = {n for p in snap["prs"] + snap["merged"] for n in RS.linked_issues(p)}
     for i in snap["issues"]:
         n = i["number"]
-        if (not slot or n in with_pr or f"issue-{n}" in on or n in snap["pool"]
-                or any(lb.get("name") == "status:blocked" for lb in i.get("labels") or [])
+        if (not slot or n in with_pr or f"issue-{n}" in on or n in snap["pool"] or blocked(i)
                 or any(RS.cites(q, n) for q in snap["questions"])):
             continue
         out[f"issue:{n}"] = (f"issue #{n} « {i.get('title', '')} »: open, no PR onto release/{v} and no session on it, "
@@ -657,8 +676,7 @@ def findings(snap: dict, now: float) -> dict:
     verifying = {r.get("pr") for r in snap["verify"]}
     for p in snap["prs"]:
         n = p["number"]
-        keys = {f"pr-{n}"} | {f"issue-{k}" for k in RS.linked_issues(p)}
-        if (not slot or keys & on or n in verifying
+        if (not slot or pr_keys(p) & on or n in verifying or blocked(p) or ask_of(snap, n)
                 or waits_on_director(p, snap["verdicts"].get(n), snap["fast"].get(n))):
             continue
         r, verdict = last_review(p), snap["verdicts"].get(n)
@@ -671,8 +689,18 @@ def findings(snap: dict, now: float) -> dict:
                           f"on it, {idle}; last Guildery review: "
                           + (re.sub(r"\s+", " ", (r.get("body") or ""))[:160] if r else "none")
                           + (f"; your last verdict: {verdict['verdict']}" if verdict else ""))
+    # A session waiting on a verify request is silent for the whole queue: the request's
+    # requester, and any session on its PR (bin/verify keeps one request per sha, the first requester).
+    by_n, waiting, masked = {p["number"]: p for p in snap["prs"]}, set(), set()
+    for r in snap["verify"]:
+        if now - (epoch(r.get("requested_at")) or now) >= VERIFY_MASK_S:
+            continue
+        waiting.add(r.get("requester"))
+        if p := by_n.get(r.get("pr")):
+            masked |= pr_keys(p)
     for s in snap["running"]:
-        if "silent_s" in s and s.get("role") != role(v) and s["silent_s"] >= quiet:
+        if ("silent_s" in s and s.get("role") != role(v) and s["silent_s"] >= quiet
+                and s.get("id") not in waiting and not items_of(s) & masked):
             out[f"session:{s.get('id')}"] = (f"session {s.get('role')} ({str(s.get('id'))[:8]}) running, its transcript "
                                              f"silent for {s['silent_s'] // 60} min: frozen")
     for r in snap["verify"]:
@@ -689,6 +717,14 @@ def event(kind: str, **data) -> None:
     EVENTS.mkdir(parents=True, exist_ok=True)
     with open(EVENTS / f"{d.date().isoformat()}.jsonl", "a") as f:
         f.write(json.dumps({"ts": d.isoformat(timespec="seconds"), "kind": kind, **data}, ensure_ascii=False) + "\n")
+
+
+def pr_mark(snap: dict, p: dict) -> str:
+    """What keeps a PR out of the findings without a deadline: a forgotten label or ask shows at each wake."""
+    a = ask_of(snap, p["number"])
+    d = (a or {}).get("date") or ""
+    return ((" (status:blocked)" if blocked(p) else "")
+            + ((f" (ask du {d[8:10]}/{d[5:7]})" if d else " (ask)") if a else ""))
 
 
 def check_facts(snap: dict, found: dict, new: list[str], due: list[str], pr: dict | None, thread: str,
@@ -708,7 +744,8 @@ def check_facts(snap: dict, found: dict, new: list[str], due: list[str], pr: dic
              *(f"- `{k}`{' (new)' if k in new else ''}: {what}" for k, what in found.items()),
              "\n### What the collector saw",
              "- Open issues of the milestone: " + (", ".join(f"#{i['number']}" for i in snap["issues"]) or "none"),
-             "- Open PRs onto the release: " + (", ".join(f"#{p['number']}" for p in snap["prs"]) or "none"),
+             "- Open PRs onto the release: " + (", ".join(f"#{p['number']}{pr_mark(snap, p)}" for p in snap["prs"])
+                                                or "none"),
              "- Sessions of the release running: " + (", ".join(
                  f"{s.get('role')} ({str(s.get('id'))[:8]}, silent {s['silent_s'] // 60} min)"
                  for s in snap["running"] if "silent_s" in s) or "none"),

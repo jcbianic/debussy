@@ -577,6 +577,20 @@ usual, whose `preuve:` line carries the rerun of the failing spec; the
 verification issue closes all the same, with the run's result and those
 issues' links, and is never blocked again on that fix.
 
+**A PR waiting on the Director or on another PR** (improve-2026-10-22-1): an
+open PR onto a release whose only wait is the Director's answer or another PR
+(no builder nor reviewer to start) is said so, else the release collector
+(`bin/release-watch check`) wakes its Release Manager on it every 30 min. The
+wait for the Director's answer is said by the ask, which names the PR (*What
+each message calls for*): the collector skips a PR cited (`#N`) by an open
+entry of `bridge/asks.md`, so cite there only the PRs that wait on that
+answer. A wait without an ask (a question asked in a thread, another PR, the
+Director's own session on it) gets the same label as an issue (`gh pr edit <N>
+-R <repo> --add-label status:blocked`) and a one-line comment `Attend : <quoi>
+(#N)`; remove the label when the wait falls. The collector no longer reports
+either; the Release Manager's wake marks them « (status:blocked) » or « (ask
+du JJ/MM) » under the open PRs.
+
 **Unblocking with the Director** (proposal 2026-10-08-d4): the console groups
 a release's « Bloquée » cards by what the first line of their last `Attend :`
 comment waits on (« X.Y.Z dans main », else its first #N, else « autre ») and
