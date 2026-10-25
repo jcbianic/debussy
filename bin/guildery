@@ -188,14 +188,17 @@ cmd_ps() {
     case $a in -a) all=1 ;; --workers) workers=1 ;; *) echo "unknown option: $a" >&2; exit 2 ;; esac
   done
   printf '%-8s %-10s %-9s %-7s %-8s %-19s %-16s %s\n' ID ROLE STATUS MODEL COST STARTED SCOPE TITLE
-  for f in "$SESSIONS"/*.json; do
-    [ -e "$f" ] || continue
-    jq -r --arg all "$all" --arg w "$workers" '
+  # All records in one jq (one per record took 17 s on 6 000 of them, proposal
+  # 2026-10-23-d2), each behind an RS (json-seq): --seq skips a truncated or
+  # malformed record (a spawn mid-write) with a warning and reads on, where a
+  # parse error would end the stream and fail ps under pipefail.
+  find "$SESSIONS" -maxdepth 1 -name '*.json' -exec awk 'FNR == 1 { printf "\036" } { print }' {} + |
+    jq --seq -r --arg all "$all" --arg w "$workers" '
       select($all != "" or .status == "running") | select($w == "" or .worker == true)
       | [ .id[0:8], .role, .status, .model, ((.cost_usd // 0) | tostring | .[0:6]),
           .started_at[0:19], ((.scope.items // []) | join(",") | if . == "" then "-" else . end),
-          (.title // "")[0:50] ] | @tsv' "$f"
-  done | sort -t$'\t' -k6 | awk -F'\t' '{ printf "%-8s %-10s %-9s %-7s %-8s %-19s %-16s %s\n", $1,$2,$3,$4,$5,$6,$7,$8 }'
+          (.title // "")[0:50] ] | @tsv' |
+    sort -t$'\t' -k6 | awk -F'\t' '{ printf "%-8s %-10s %-9s %-7s %-8s %-19s %-16s %s\n", $1,$2,$3,$4,$5,$6,$7,$8 }'
 }
 
 cmd_spawn() {
@@ -425,7 +428,8 @@ cmd_spawn() {
   # Otherwise left out: no guessing.
   local release; release=$(jq -r '.release // empty' <<<"$scope")
   if [ -z "$release" ]; then
-    # One stream through jq -s: jaq (/usr/bin/jq here) runs a multi-file filter once per file.
+    # One stream through jq -s: jaq (the bash tool's built-in jq) runs a multi-file filter once
+    # per file; /usr/bin/jq, the one the tick and the services find on their PATH, is jq 1.7.
     release=$(find "$SESSIONS" -maxdepth 1 -name '*.json' -exec cat {} + | jq -sr --argjson s "$scope" '
       [($s.items // [])[] | select(test("^(pr|issue)-[0-9]+$"))] as $it
       | if ($it | length) == 0 then empty else
