@@ -11,6 +11,10 @@ straightener.md § Mode sync steps 1–4, in the straighten-<key> worktree
    conflict is aborted, nothing pushed, no PR touched: status `conflict` with
    its files, and bin/straighten spawns sync-<key>, the one case that needs
    judgement (any other stop, a refused push, is `failed`: the agent too).
+   A rebased tree with more Alembic heads than origin/main in a `versions/`
+   folder (alembic_heads: main gained a migration since the release chained
+   its own, improve-2026-10-25-d3) is a `conflict` too, with the release's
+   migrations absent from main: nothing pushed, the worktree back at `old`.
    Else `git push --force-with-lease=<branch>:<old> origin HEAD:<branch>`.
 2. Each open PR onto the branch: skipped while a running session's role or
    scope names it or its issue (HOLDERS, RS.running_records); else in its
@@ -29,11 +33,12 @@ auto lot (auto-<lot>) the same on auto/<lot>: its PR to main is never listed nor
 touched. Paths come from release_steps at call time (RS.HOME, RS.STRAIGHTEN,
 RS.INBOX), so tests/support.py tmp_home covers them.
 """
+import ast
 import json
 import re
 import subprocess
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from zoneinfo import ZoneInfo
 
 import release_steps as RS
@@ -60,6 +65,43 @@ def rebase(cwd, *args) -> tuple[list[str], str] | None:
     files = run("diff", "--name-only", "--diff-filter=U", cwd=cwd).stdout.split()
     run("rebase", "--abort", cwd=cwd)
     return files, (out.stderr or out.stdout).strip()[:300]
+
+
+def alembic_heads(wt, rev: str) -> tuple[dict[str, list[str]], set[str], list[str]]:
+    """Tree `rev`'s Alembic heads by `versions/` folder (every `*/versions/*.py`,
+    no product path): ({folder: [heads]}, its migration files, the files ast
+    can't read). `revision` and `down_revision` are literals (a tuple: several
+    parents); a head is a revision no other one cites. A file whose aren't
+    literals is skipped; one with no `revision` is not a migration."""
+    graph, files, unread = {}, set(), []
+    for path in RS.git("ls-tree", "-r", "--name-only", rev, cwd=wt).splitlines():
+        p = PurePosixPath(path)
+        if p.suffix != ".py" or p.parent.name != "versions":
+            continue
+        files.add(path)
+        ids = {}
+        try:
+            for n in ast.parse(RS.git("show", f"{rev}:{path}", cwd=wt)).body:
+                target = n.target if isinstance(n, ast.AnnAssign) else n.targets[0] if isinstance(n, ast.Assign) else None
+                if isinstance(target, ast.Name) and target.id in ("revision", "down_revision"):
+                    ids[target.id] = ast.literal_eval(n.value)
+        except (SyntaxError, ValueError, TypeError):
+            unread.append(path)
+            continue
+        if "revision" not in ids:
+            continue
+        down = ids.get("down_revision")
+        parents = [] if down is None else [down] if isinstance(down, str) else down
+        if not isinstance(ids["revision"], str) or not isinstance(parents, (list, tuple)) \
+                or not all(isinstance(x, str) for x in parents):
+            unread.append(path)
+            continue
+        graph.setdefault(str(p.parent), {})[ids["revision"]] = parents
+    heads = {}
+    for folder, revs in graph.items():
+        cited = {x for parents in revs.values() for x in parents}
+        heads[folder] = sorted(r for r in revs if r not in cited)
+    return heads, files, unread
 
 
 def open_prs(repo: str, br: str) -> list[dict]:
@@ -229,6 +271,16 @@ def sync(version: str, old: str, *, wt, checkout: str, repo: str) -> dict:
     if new == old:
         done = [{"check": "rebase", "what": f"{br} déjà à jour sur origin/main, rien poussé", "refs": []}]
     else:
+        heads, mine, unread = alembic_heads(wt, "HEAD")
+        base, theirs, _ = alembic_heads(wt, "origin/main")
+        # a main already forked is not the release's business; a new folder may have one head
+        forks = [h for d, h in sorted(heads.items()) if len(h) > max(1, len(base.get(d, [])))]
+        if forks:
+            why = (f"{br} : " + " ; ".join(f"{len(h)} têtes Alembic après le rebase ({', '.join(h)})" for h in forks)
+                   + " ; abandonné, rien poussé, aucune PR touchée")
+            run("checkout", "-q", "--detach", old, cwd=wt)
+            event("release.sync", version=version, old=old, new=old, prs=[], left=[why])
+            return {"status": "conflict", "head": old, "files": sorted(mine - theirs), "why": why}
         push = run("push", "-q", f"--force-with-lease={br}:{old}", "origin", f"HEAD:{br}", cwd=wt)
         if push.returncode != 0:
             why = f"{br} : push --force-with-lease refusé ({old[:9]} → {new[:9]}) : {push.stderr.strip()[:200]}"
@@ -236,7 +288,9 @@ def sync(version: str, old: str, *, wt, checkout: str, repo: str) -> dict:
             event("release.sync", version=version, old=old, new=old, prs=[], left=[why])
             return {"status": "failed", "head": old, "files": [], "why": why}
         done = [{"check": "rebase", "what": f"{br} rebasée sur origin/main ({behind} commit(s) de retard), "
-                                            f"push --force-with-lease : {old[:9]} → {new[:9]}", "refs": []}]
+                                            f"push --force-with-lease : {old[:9]} → {new[:9]}"
+                                            + (f" ; ignoré(s), illisible(s) par ast : {', '.join(unread)}" if unread else ""),
+                 "refs": []}]
     left, rebased = [], []
     running = RS.running_records()
     for p in sorted(prs, key=lambda p: p["number"]):

@@ -26,7 +26,22 @@ before acting, the state may have moved.
    `git rev-list --count HEAD..origin/main`). Behind main: rebase it
    (`norms/L5-quality.md` *Git flow*: always rebase, never a merge commit):
    `git checkout -B release/<x.y.z> origin/release/<x.y.z>`, `git rebase
-   origin/main`, then `git push --force-with-lease origin release/<x.y.z>`.
+   origin/main`, count its Alembic heads (below), then `git push
+   --force-with-lease origin release/<x.y.z>`.
+   - **Alembic heads**, between the rebase and the push: a migration main
+     gained since the release chained its own is a new file on both sides, so
+     git sees no conflict, but the tree has two heads and ci-fast fails. Count
+     the heads of each `*/versions/` folder at `HEAD` and at `origin/main`
+     (`PYTHONPATH="$GUILDERY_HOME/bin/lib" python3 -c "import release_sync as
+     R; print(R.alembic_heads('.', 'HEAD')[0], R.alembic_heads('.',
+     'origin/main')[0])"`). More than one, or more than `origin/main`:
+     re-parent the root of the release's migrations (its `down_revision` ←
+     `origin/main`'s head, and its docstring's `Revises:`) and the
+     `PARENT_REVISION` of that migration's test (`grep -rn PARENT_REVISION
+     backend/tests`), commit, count again, then push. The one product-code
+     edit you make (an exception to *Hard limits*): `left` « migration
+     re-parentée : Security relit », `who: governor` (a migration is a
+     protected path, L5).
    - An open PR targets the branch: after the push, rebase each one onto the
      new branch the same way (its own branch, `--force-with-lease`), or name
      it in `left` if it conflicts.
@@ -76,12 +91,14 @@ moved and the release catches up now rather than at its mise au carré
 (improve-2026-10-04-d38). bin/straighten already ran the steps below by
 script (`bin/lib/release_sync.py`, improve-2026-10-08-d17) and stopped:
 *This run* says where (the branch's rebase on `origin/main` conflicts, with
-its files, or its push was refused); nothing was pushed and no PR touched.
-You come for that branch: resolve the conflict when it needs no product
-choice, or abort (5. below); then the rest as the script would have.
+its files; it leaves two Alembic heads, « deux têtes Alembic », with the
+release's migrations absent from main; or its push was refused); nothing was
+pushed and no PR touched. You come for that branch: resolve the conflict when
+it needs no product choice, or abort (5. below); two Alembic heads: re-parent
+(step 1 above, *Alembic heads*); then the rest as the script would have.
 Remise à jour seulement:
-1. **The branch**: step 1 above (rebase on `origin/main`, `git push
-   --force-with-lease`). `old` is the head under *This run*.
+1. **The branch**: step 1 above (rebase on `origin/main`, count the Alembic
+   heads, `git push --force-with-lease`). `old` is the head under *This run*.
 2. **Its open PRs** (`gh pr list --base release/<x.y.z> --state open --json
    number,headRefName`), each with `--onto`, except one a running build,
    review or demo session uses (`$GUILDERY_HOME/bin/guildery ps`: its ROLE or

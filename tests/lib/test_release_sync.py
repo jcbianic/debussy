@@ -13,6 +13,12 @@ import release_sync
 
 V, BR, PR, HEAD = "1.4.0", "release/1.4.0", 2001, "2001-feature"
 A = "".join(f"line {i}\n" for i in range(1, 8))
+VERS = "backend/app/migrations/versions/"
+
+
+def mig(rev: str, down) -> str:
+    """An Alembic migration's header, as inklyne writes them."""
+    return f'revision: str = "{rev}"\ndown_revision: Union[str, Sequence[str], None] = {down!r}\n'
 
 
 def git(cwd, *args) -> str:
@@ -20,6 +26,7 @@ def git(cwd, *args) -> str:
 
 
 def commit(cwd, name: str, text: str) -> str:
+    (Path(cwd) / name).parent.mkdir(parents=True, exist_ok=True)
     (Path(cwd) / name).write_text(text)
     git(cwd, "add", name)
     git(cwd, "commit", "-q", "-m", f"{name}: {text.splitlines()[0]}")
@@ -110,6 +117,47 @@ class Sync(unittest.TestCase):
         self.assertEqual(git(wt, "status", "--porcelain"), "")
         self.assertFalse((RS.STRAIGHTEN / f"{V}.sync.json").exists())        # the agent writes it
         self.assertFalse((self.checkout / ".claude/worktrees" / HEAD).exists())
+
+    def test_alembic_fork_pushes_nothing(self):
+        # the release chained r1 on m1; main gained m2 on m1 since: no git conflict, two heads
+        commit(self.seed, VERS + "m1.py", mig("m1", None))
+        self.branches({VERS + "r1.py": mig("r1", "m1")}, {"p.txt": "p\n"}, {VERS + "m2.py": mig("m2", "m1")})
+        pr_before = self.remote(HEAD)
+        res, old, wt = self.run_sync()
+        self.assertEqual((res["status"], res["head"], res["files"]), ("conflict", old, [VERS + "r1.py"]))
+        self.assertIn("2 têtes Alembic après le rebase (m2, r1)", res["why"])
+        self.assertEqual((self.remote(BR), self.remote(HEAD)), (old, pr_before))
+        self.assertEqual((git(wt, "rev-parse", "HEAD"), git(wt, "status", "--porcelain")), (old, ""))
+        self.assertFalse((RS.STRAIGHTEN / f"{V}.sync.json").exists())        # the agent re-parents
+        ev = [json.loads(line) for f in (self.home / "memory/log/events").glob("*.jsonl") for line in f.read_text().splitlines()]
+        self.assertEqual([(e["kind"], e["new"], e["left"]) for e in ev], [("release.sync", old, [res["why"]])])
+
+    def test_alembic_release_on_mains_head_is_pushed(self):
+        commit(self.seed, VERS + "m1.py", mig("m1", None))
+        commit(self.seed, VERS + "m2.py", mig("m2", "m1"))
+        self.branches({VERS + "r1.py": mig("r1", "m2")}, {"p.txt": "p\n"}, {"m.txt": "m\n"})
+        res, old, _ = self.run_sync()
+        self.assertEqual(res["status"], "done")
+        self.assertNotEqual(self.remote(BR), old)
+        self.assertEqual(git(self.origin, "rev-parse", f"{BR}^"), self.remote("main"))
+
+    def test_alembic_main_already_forked_is_not_the_releases(self):
+        commit(self.seed, VERS + "m1.py", mig("m1", None))
+        self.branches({"r.txt": "r\n"}, {"p.txt": "p\n"},
+                      {VERS + "m2.py": mig("m2", "m1"), VERS + "m3.py": mig("m3", "m1")})
+        res, old, _ = self.run_sync()
+        self.assertEqual(res["status"], "done")
+        self.assertNotEqual(self.remote(BR), old)
+
+    def test_alembic_unreadable_migration_is_skipped_and_said(self):
+        # a real fork, but r1's revision is no literal: ast can't read it, it doesn't count
+        commit(self.seed, VERS + "m1.py", mig("m1", None))
+        self.branches({VERS + "r1.py": 'revision = make_id()\ndown_revision = "m1"\n'}, {"p.txt": "p\n"},
+                      {VERS + "m2.py": mig("m2", "m1")})
+        res, old, _ = self.run_sync()
+        self.assertEqual(res["status"], "done")
+        self.assertNotEqual(self.remote(BR), old)
+        self.assertIn(f"illisible(s) par ast : {VERS}r1.py", self.report()["done"][0]["what"])
 
     def test_pr_held_by_a_running_session_is_skipped(self):
         self.branches({"r.txt": "r\n"}, {"p.txt": "p\n"}, {"m.txt": "m\n"})
