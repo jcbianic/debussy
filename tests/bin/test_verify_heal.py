@@ -1,9 +1,11 @@
 """bin/verify prepare_release heals the final make ci's own worktree
 (improve-2026-10-08-d18): dirty or diverged with no local commit missing from
 origin (`git cherry`), it is made again from origin; with one, refused and
-left as found. The branch held by another worktree, clean at origin's head, is
-detached there; dirty, refused. Each heal is an event verify.healed. A
-throwaway origin and checkout: never the product's, nor the queue."""
+left as found. The branch held by another clean worktree with no commit missing
+from origin (`git cherry`: at origin's head, behind it after a push, origin
+rewritten with the same patches) is detached where it is (improve-2026-10-25-d2);
+dirty or with an unpushed commit, refused. Each heal is an event verify.healed.
+A throwaway origin and checkout: never the product's, nor the queue."""
 import contextlib
 import io
 import json
@@ -71,6 +73,25 @@ class Heal(unittest.TestCase):
         git("push", "-q", "-f", "origin", f"HEAD:refs/heads/{BR}", cwd=self.co)
         git("checkout", "-q", "--detach", cwd=self.co)
 
+    def push_origin(self) -> None:
+        """The Director pushes a commit onto the release, from elsewhere."""
+        git("fetch", "-q", "origin", cwd=self.co)
+        git("checkout", "-q", "--detach", f"origin/{BR}", cwd=self.co)
+        (self.co / "fix.txt").write_text("director\n")
+        git("add", "fix.txt", cwd=self.co)
+        git("commit", "-q", "-m", "director's fix", cwd=self.co)
+        git("push", "-q", "origin", f"HEAD:refs/heads/{BR}", cwd=self.co)
+        git("checkout", "-q", "--detach", cwd=self.co)
+
+    def hold(self) -> Path:
+        """A straightening session's worktree on the release branch, at origin's head."""
+        other = self.co / f".claude/worktrees/straighten-{REL}"
+        git("worktree", "add", "-q", "--track", "-b", BR, str(other), f"origin/{BR}", cwd=self.co)
+        return other
+
+    def detached(self, wt: Path) -> bool:
+        return subprocess.run(["git", "-C", str(wt), "symbolic-ref", "-q", "HEAD"]).returncode != 0
+
     def healed(self) -> list[dict]:
         return [json.loads(line) for f in sorted(self.events.glob("*.jsonl")) for line in f.read_text().splitlines()
                 if json.loads(line)["kind"] == "verify.healed"]
@@ -125,6 +146,45 @@ class Heal(unittest.TestCase):
         with self.assertRaises(V.Refused):
             self.prepare()
         self.assertEqual(git("symbolic-ref", "--short", "HEAD", cwd=other), BR)
+        self.assertFalse(self.wt.exists())
+        self.assertEqual(self.healed(), [])
+
+    def test_branch_held_by_a_clean_worktree_behind_origin_is_detached(self):
+        other = self.hold()
+        was = git("rev-parse", "HEAD", cwd=other)
+        self.push_origin()
+        self.assertEqual(self.prepare(), self.origin())
+        self.assertNotEqual(was, self.origin())
+        self.assertEqual(git("symbolic-ref", "--short", "HEAD", cwd=self.wt), BR)
+        self.assertEqual(git("rev-parse", "HEAD", cwd=other), was)   # detached where it was
+        self.assertTrue(self.detached(other))
+        [ev] = self.healed()
+        self.assertIn("detached", ev["what"])
+        self.assertIn(was[:8], ev["what"])
+
+    def test_branch_held_by_a_clean_worktree_origin_rewrote_is_detached(self):
+        other = self.hold()
+        was = git("rev-parse", "HEAD", cwd=other)
+        self.rebase_origin()   # same patch, new commit: git cherry lists it with `-`
+        self.assertEqual(self.prepare(), self.origin())
+        self.assertEqual(git("symbolic-ref", "--short", "HEAD", cwd=self.wt), BR)
+        self.assertEqual(git("rev-parse", "HEAD", cwd=other), was)
+        self.assertTrue(self.detached(other))
+        whats = [ev["what"] for ev in self.healed()]
+        self.assertIn("detached", whats[0])
+        self.assertIn("made again from origin", whats[1])
+
+    def test_branch_held_by_a_worktree_with_an_unpushed_commit_is_refused(self):
+        other = self.hold()
+        (other / "mine.txt").write_text("work\n")
+        git("add", "mine.txt", cwd=other)
+        git("commit", "-q", "-m", "unpushed", cwd=other)
+        mine = git("rev-parse", "HEAD", cwd=other)
+        self.push_origin()
+        with self.assertRaises(V.Refused):
+            self.prepare()
+        self.assertEqual(git("symbolic-ref", "--short", "HEAD", cwd=other), BR)
+        self.assertEqual(git("rev-parse", "HEAD", cwd=other), mine)
         self.assertFalse(self.wt.exists())
         self.assertEqual(self.healed(), [])
 

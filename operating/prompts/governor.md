@@ -326,7 +326,8 @@ starts; each is a chantier and counts against the drive's cap like a builder:
   greys his button), again once after an `error`, `refused`, `stale` or a green without `ledger_commit` on that head. You no longer
   request it, nor clear the queue's worktree: `bin/verify` heals it itself
   (dirty or diverged with no local commit: made again from origin; the
-  branch held by another clean worktree at origin's head: detached there;
+  branch held by another clean worktree with no commit missing from origin
+  (`git cherry`), even behind it: detached there;
   event `verify.healed`). The run can take up to 2 h: never wait on it in a
   drive; read `runtime/verify/results/<id>.json` at the next drives
   (`bin/verify status` while it runs). Never run `make ci` yourself, nor
@@ -369,7 +370,7 @@ starts; each is a chantier and counts against the drive's cap like a builder:
     head); an `error` (disk, database, timeout) you can't clear goes to him.
     Refused because the queue's worktree holds a local commit (`git -C <wt>
     cherry origin/release/<x.y.z>` lists a `+`) or another worktree, dirty or
-    not at origin's head, holds the branch: `bin/verify` doesn't heal that;
+    with a commit missing from origin, holds the branch: `bin/verify` doesn't heal that;
     put it to him. Never remove the queue's worktree by hand: `bin/verify`
     does it when nothing of anyone's is there.
   - **red** (the Release Manager's mail names the red checks): one round.

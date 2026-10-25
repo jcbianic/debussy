@@ -146,8 +146,10 @@ Livraison requires). The queue does it now; agents still never run `make ci` by 
   branch, else tracking `origin/release/<x.y.z>`) or fast-forwarded to origin. Dirty or
   diverged (origin rewritten by a rebase) with no local commit (`git cherry
   origin/release/<x.y.z>` lists no `+`): made again from origin (event `verify.healed`); the
-  branch held by another clean worktree at origin's head: that one is detached; refused only
-  when `git cherry` lists a `+` or fails (improve-2026-10-08-d18). A metrics row a previous run left uncommitted is
+  branch held by another clean worktree with no commit missing from origin (`git cherry` lists
+  no `+`: at origin's head, behind it after a push, or origin rewritten with the same patches):
+  that one is detached where it is (improve-2026-10-25-d2); refused only when `git cherry`
+  lists a `+` or fails, or that other worktree is dirty (improve-2026-10-08-d18). A metrics row a previous run left uncommitted is
   dropped first. A run of the release already queued or running is answered with its id.
 - Worker: rechecks HEAD (`stale`), the tree (`refused`), no PR open, origin still at that
   commit (`stale`); runs `bin/ci-prep` (below; until d16 a bare `yarn install

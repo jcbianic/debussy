@@ -17,7 +17,8 @@ ledger, the same commit queued twice is one run.
                                            .claude/worktrees/release-<x.y.z>, on release/<x.y.z> (created or
                                            fast-forwarded to origin; dirty or diverged without a local commit
                                            (git cherry): made again from origin, with one: refused; the branch
-                                           held by another clean worktree at origin's head: detached there;
+                                           held by another clean worktree with no commit missing from origin
+                                           (git cherry): detached there;
                                            event verify.healed). Green on a
                                            clean tree: commits the metrics row it wrote, alone, and pushes it to
                                            release/<x.y.z> (never main). Red: failures_tail and checks_log.
@@ -374,13 +375,19 @@ def holder_of(branch: str) -> Path | None:
     return None
 
 
+def holds_nothing(wt: Path, branch: str) -> bool:
+    """The worktree has no local commit missing from origin: `git cherry
+    origin/<branch>` succeeds and lists no `+`. False when git can't say."""
+    p = git(wt, "cherry", f"origin/{branch}")
+    return not p.returncode and not any(line.startswith("+") for line in p.stdout.splitlines())
+
+
 def heal_own(v: str, branch: str, wt: Path, why: str) -> bool:
     """The queue's own worktree, dirty or diverged, holds nothing of anyone's when
     `git cherry origin/<branch>` lists no `+` (no local commit missing from
     origin): removed with its local branch, so it is made again from origin.
     False, nothing touched, when a commit is there or git can't say."""
-    p = git(wt, "cherry", f"origin/{branch}")
-    if p.returncode or any(line.startswith("+") for line in p.stdout.splitlines()):
+    if not holds_nothing(wt, branch):
         return False
     for args in (("worktree", "remove", "--force", str(wt)), ("branch", "-D", branch)):
         q = git(INKLYNE, *args)
@@ -392,40 +399,44 @@ def heal_own(v: str, branch: str, wt: Path, why: str) -> bool:
     return True
 
 
-def free_branch(v: str, branch: str, wt: Path, head: str) -> None:
-    """The release branch checked out by another worktree, clean and at origin's
-    head: detached there (nothing of it changes), so the queue's worktree can
-    take the branch. Dirty or elsewhere: left, the add then refuses."""
+def free_branch(v: str, branch: str, wt: Path) -> None:
+    """The release branch checked out by another worktree, clean and with no
+    commit missing from origin (holds_nothing: at origin's head, behind it after
+    a push, or diverged by a rewrite of the same patches): detached there
+    (nothing of it changes, its commits stay reachable), so the queue's worktree
+    can take the branch. Dirty, or a local commit, or git can't say: left, the
+    add then refuses."""
     other = holder_of(branch)
     if other is None or other == wt:
         return
     clean = not git(other, "status", "--porcelain").stdout.strip()
-    if not clean or git(other, "rev-parse", "HEAD").stdout.strip() != head:
+    if not clean or not holds_nothing(other, branch):
         return
+    at = git(other, "rev-parse", "HEAD").stdout.strip()
     if git(other, "switch", "-q", "--detach").returncode:
         return
-    log(f"release {v}: {branch} held by {other} (clean, at origin's head): detached there")
-    event("verify.healed", version=v, what=f"worktree {other} detached at {head[:8]}",
-          why=f"it held {branch}, clean and at origin/{branch}'s head, which the final make ci's worktree needs")
+    log(f"release {v}: {branch} held by {other} (clean, nothing missing from origin): detached there at {at[:8]}")
+    event("verify.healed", version=v, what=f"worktree {other} detached at {at[:8]}",
+          why=f"it held {branch}, clean, git cherry origin/{branch} lists no local commit, "
+              "and the final make ci's worktree needs the branch")
 
 
 def prepare_release(v: str) -> tuple[str, Path, str]:
     """The release's own worktree, on release/<v>, created or fast-forwarded to origin. Dirty or
     diverged with no local commit missing from origin (git cherry): healed, made again from
     origin (heal_own); with one, refused: the queue never resets nor forces a branch. The branch
-    held by another worktree, clean at origin's head: detached there first (free_branch). A
-    metrics row a previous run wrote and nobody committed (red, push refused) is dropped first:
-    the next run rewrites it. Each heal is an event verify.healed."""
+    held by another worktree, clean with no commit missing from origin (git cherry): detached
+    there first (free_branch). A metrics row a previous run wrote and nobody committed (red,
+    push refused) is dropped first: the next run rewrites it. Each heal is an event verify.healed."""
     branch, wt = release_paths(v)
-    head = origin_head(INKLYNE, branch)
-    if not head:
+    if not origin_head(INKLYNE, branch):
         refuse(f"cannot fetch {branch} from origin")
     healed = False
     while True:
         if not wt.is_dir():
             local = git(INKLYNE, "rev-parse", "--verify", "-q", f"refs/heads/{branch}").returncode == 0
             if local:
-                free_branch(v, branch, wt, head)
+                free_branch(v, branch, wt)
             p = (git(INKLYNE, "worktree", "add", "-q", str(wt), branch) if local
                  else git(INKLYNE, "worktree", "add", "-q", "--track", "-b", branch, str(wt), f"origin/{branch}"))
             if p.returncode:
