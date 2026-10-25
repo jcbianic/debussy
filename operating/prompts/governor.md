@@ -152,7 +152,14 @@ for them, act on the answer.
   the diff command (`git diff main...improve-<id>`, `gh pr diff <N> -R
   <repo>`) and why it is sensitive. Land or merge only on its OK; its
   blockers go to the session that made the change (resume it with them),
-  then Security re-reads the new head.
+  then Security re-reads the new head. Its answer on a PR says its verdict
+  in a header line, `security-<pr>: ok|blocker <sha8>` (`department.md`
+  § *The governor's thread*): its blockers hold back the Director's approve
+  (`bin/release-merge` refuses it, the reason in
+  `runtime/logs/release-merge.log`), its `ok` in a newer answer frees it; a
+  push after the blocker does not. A blocker it lifts in prose only: ask it
+  to say it again in the header. Your draft (`gh pr ready --undo`) stays the
+  guard for a PR whose answer has no such line.
 - **Design gives its opinion on a screen PR as soon as it is up**: a PR
   touching what a writer sees (pages, components, styles, copy), at the first
   wake that shows it open (drive snapshot, sweep mail), in parallel with the
@@ -830,7 +837,8 @@ asking again:
     what blocks it (conflict, CI, a permission you lack) in one line. An
     approve without a note still in your box was refused by `bin/release-merge`
     (the tick tries it first): its reasons are its last line for that PR in
-    `runtime/logs/release-merge.log`, start from them.
+    `runtime/logs/release-merge.log`, start from them. One may be Security's
+    open blocker: tell the Director, the PR waits for its `ok`.
   - `changes`: resume that PR's builder with his note as the blockers, like a
     "needs fixes" review.
   - `question`: answer from the PR and the code; start nothing. It arrives in

@@ -17,6 +17,11 @@ Rules, all checked (every refusal is listed):
             queue's results (bin/verify request <pr>)
   approve   his latest approve of the PR (bridge/inbox, its boxes and
             processed/), and no hold or changes from him newer than it
+  security  Security's latest verdict on the PR is not a blocker: the
+            `security-<pr>: ok|blocker <sha8>` lines in the header of its
+            answers (bridge/outbox and sent/, department.md § The governor's
+            thread), the latest by mtime counts, whatever the head (a push
+            after the blocker does not lift it: its `ok` does); none: silent
 
 Exit: 0 merged (--check: would merge) · 1 refused, the PR stays open · 2 error.
 Each run but --check is a line in runtime/logs/release-merge.log (the governor
@@ -36,11 +41,12 @@ sys.path.insert(0, str(HOME / "bin/lib"))
 from merge_rules import ci_green, conf as read_conf, gh, ts   # noqa: E402  (shared with bin/auto-merge)
 from release_steps import PROVISIONAL   # noqa: E402
 
-conf = read_conf(HOME, ["GUILDERY_HOME", "INKLYNE_REPO", "RUNTIME", "LOGS", "INBOX"])
+conf = read_conf(HOME, ["GUILDERY_HOME", "INKLYNE_REPO", "RUNTIME", "LOGS", "INBOX", "OUTBOX"])
 REPO = conf["INKLYNE_REPO"]
 RESULTS = Path(conf["RUNTIME"]) / "verify" / "results"
 LOGS = Path(conf["LOGS"])
 INBOX = Path(conf["INBOX"])
+OUTBOX = Path(conf["OUTBOX"])
 EVENTS = Path(conf["GUILDERY_HOME"]) / "memory/log/events"
 PARIS = ZoneInfo("Europe/Paris")
 
@@ -82,13 +88,35 @@ def verdicts(pr: int) -> list[dict]:
     return sorted(out, key=lambda v: v["at"])
 
 
+def security(pr: int) -> list[dict]:
+    """Security's verdicts on the PR, oldest first: {verdict, sha, at, file}, one
+    per `security-<pr>: ok|blocker <sha8>` header line of its answers; `at` is
+    the answer's mtime (they carry no `at`)."""
+    key = f"security-{pr}"
+    out = []
+    for f in [*OUTBOX.glob("*.md"), *(OUTBOX / "sent").glob("*.md")]:
+        try:
+            text = f.read_text(errors="replace")
+            at = f.stat().st_mtime
+        except OSError:
+            continue
+        if f"\n{key}:" not in text:
+            continue
+        meta = frontmatter(text)
+        words = meta.get(key, "").split()
+        if meta.get("from") != "security" or not words or words[0] not in ("ok", "blocker"):
+            continue
+        out.append({"verdict": words[0], "sha": words[1][:8] if len(words) > 1 else "?", "at": at, "file": f.name})
+    return sorted(out, key=lambda v: v["at"])
+
+
 def iso(t: float) -> str:
     return datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def decide(pr: int, view: dict, said: list[dict], ci: bool) -> list[str]:
+def decide(pr: int, view: dict, said: list[dict], sec: list[dict], ci: bool) -> list[str]:
     """Every rule the PR breaks; empty = it may be merged. `said`: his verdicts
-    (verdicts()); `ci`: a green ci-fast on the head."""
+    (verdicts()); `sec`: Security's (security()); `ci`: a green ci-fast on the head."""
     why: list[str] = []
     base = view.get("baseRefName") or ""
     sha = view.get("headRefOid") or ""
@@ -104,6 +132,11 @@ def decide(pr: int, view: dict, said: list[dict], ci: bool) -> list[str]:
 
     if not sha or not ci:
         why.append(f"no green ci-fast on {sha[:8] or '?'} (bin/verify request {pr})")
+
+    if sec and sec[-1]["verdict"] == "blocker":
+        b = sec[-1]
+        why.append(f"Sécurité : bloquant de {iso(b['at'])} sur #{pr} @{b['sha']} toujours ouvert "
+                   f"(tête {sha[:8] or '?'}) : son OK dans une réponse plus récente le lève")
 
     approves = [v for v in said if v["verdict"] == "approve"]
     if not approves:
@@ -155,7 +188,7 @@ def main(argv: list[str]) -> int:
             log(f"error #{pr} → {base}: {e}")
             event("release.merge.refused", pr=pr, base=base, reasons=[f"error: {e}"])
         return 2
-    why = decide(pr, view, verdicts(pr), bool(sha) and ci_green(RESULTS, pr, sha))
+    why = decide(pr, view, verdicts(pr), security(pr), bool(sha) and ci_green(RESULTS, pr, sha))
     if why:
         return refuse(pr, base, why, check)
     if check:

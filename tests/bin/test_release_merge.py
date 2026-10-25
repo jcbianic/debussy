@@ -3,6 +3,7 @@ squash-merged into release/<x.y.z> only when every mechanical rule holds;
 anything else is refused with every reason, for the governor. gh is stubbed:
 nothing reaches GitHub."""
 import json
+import os
 import unittest
 from unittest import mock
 
@@ -18,7 +19,7 @@ class ReleaseMerge(unittest.TestCase):
     def setUp(self):
         self.home = h = tmp_home(self)
         for g, rel in (("RESULTS", "runtime/verify/results"), ("LOGS", "runtime/logs"),
-                       ("INBOX", "bridge/inbox"), ("EVENTS", "memory/log/events")):
+                       ("INBOX", "bridge/inbox"), ("OUTBOX", "bridge/outbox"), ("EVENTS", "memory/log/events")):
             p = mock.patch.object(RM, g, h / rel)
             p.start()
             self.addCleanup(p.stop)
@@ -48,6 +49,16 @@ class ReleaseMerge(unittest.TestCase):
         d.mkdir(parents=True, exist_ok=True)
         (d / f"{at.replace(':', '')}-{verdict}.md").write_text(
             f"---\nfrom: director\nvia: console\nmessage_id: console-x\nat: {at}\npr: {PR}\nverdict: {verdict}\n---\n**PR #{PR}**\n")
+
+    def security(self, minute, *lines, frm="security", box="sent"):
+        """A Security answer in gov-security with these header lines, its mtime at 2026-10-08 13:<minute>Z."""
+        d = self.home / "bridge/outbox" / box
+        d.mkdir(parents=True, exist_ok=True)
+        f = d / f"20261008T13{minute:02d}00-{frm}-gov-{frm}.md"
+        f.write_text(f"---\nfrom: {frm}\nthread: gov-{frm}\nreply_to: 20261008T125900-governor-1\n"
+                     + "".join(l + "\n" for l in lines) + f"ping: false\n---\nNO-GO #{PR} @{SHA[:9]} : un bloquant.\n")
+        t = 1791464400 + minute * 60   # 2026-10-08T13:00:00Z
+        os.utime(f, (t, t))
 
     def run_(self, *flags):
         with mock.patch("builtins.print") as out:
@@ -138,3 +149,37 @@ class ReleaseMerge(unittest.TestCase):
             self.assertEqual(RM.main([str(PR)]), 2)
         [e] = self.events()
         self.assertEqual(e["reasons"], ["error: gh pr view: HTTP 502"])
+
+    def test_an_open_security_blocker_refuses_the_approve(self):
+        self.security(5, f"security-{PR}: blocker {SHA[:8]}")
+        e = self.refused(f"Sécurité : bloquant de 2026-10-08T13:05:00Z sur #{PR} @{SHA[:8]} toujours ouvert "
+                         f"(tête {SHA[:8]}) : son OK dans une réponse plus récente le lève")
+        self.assertEqual(len(e["reasons"]), 1)
+
+    def test_a_newer_security_ok_lifts_the_blocker(self):
+        self.security(5, f"security-{PR}: blocker {OLD[:8]}")
+        self.security(20, f"security-{PR}: ok {SHA[:8]}", box="")
+        self.assertEqual(self.run_()[0], 0)
+        self.assertEqual(len(self.merges()), 1)
+
+    def test_a_blocker_newer_than_the_ok_refuses_even_on_a_new_head(self):
+        # The latest verdict counts, not the head: a push after the blocker does not lift it.
+        self.security(5, f"security-{PR}: ok {OLD[:8]}")
+        self.security(20, f"security-{PR}: blocker {OLD[:8]}")
+        self.refused(f"bloquant de 2026-10-08T13:20:00Z sur #{PR} @{OLD[:8]} toujours ouvert (tête {SHA[:8]})")
+
+    def test_another_prs_blocker_or_another_sender_does_not_count(self):
+        self.security(5, f"security-{PR + 1}: blocker {SHA[:8]}", f"security-{PR}0: blocker {SHA[:8]}")
+        self.security(6, f"security-{PR}: blocker {SHA[:8]}", frm="design")
+        self.assertEqual(self.run_("--check")[0], 0)
+
+    def test_one_answer_on_two_prs_gives_each_its_verdict(self):
+        self.security(5, f"security-{PR + 1}: ok {OLD[:8]}", f"security-{PR}: blocker {SHA[:8]}")
+        self.assertEqual([v["verdict"] for v in RM.security(PR)], ["blocker"])
+        self.assertEqual([(v["verdict"], v["sha"]) for v in RM.security(PR + 1)], [("ok", OLD[:8])])
+        self.refused(f"bloquant de 2026-10-08T13:05:00Z sur #{PR} @{SHA[:8]}")
+
+    def test_an_answer_without_the_header_line_changes_nothing(self):
+        self.security(5)   # « NO-GO #2350 » in prose only: no verdict read
+        self.assertEqual(RM.security(PR), [])
+        self.assertEqual(self.run_("--check")[0], 0)

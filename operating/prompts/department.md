@@ -61,6 +61,15 @@ thread's last messages.
   the plan or why it can't split, what the lot holds), then the reasons with
   sources (`path:line`, #numbers, the run: plumbing is welcome here, *Voice*
   is for the Director). ≤ 1500 characters, `ping: false`.
+- **Security, on a PR**: your answer carries in its header, after
+  `reply_to:`, one line per PR you judge: `security-<pr>: ok <sha8>` or
+  `security-<pr>: blocker <sha8>`, sha8 the head you read (e.g.
+  `security-2834: blocker 03f3ffea`); several PRs, several lines. `blocker`:
+  not to be merged as is; `ok`: nothing stops the merge, even with a point
+  left for later (conditions, host), said in the text. A blocker you lift is
+  an `ok` in the answer that lifts it. Never a `#` in the value (header
+  readers cut at « #»). `bin/release-merge` reads these lines and refuses the
+  Director's approve while your latest one on the PR is `blocker`.
 - **You advise, it acts**: the landing, the merge, the builder resumed with
   your plan are its; *What you may do* above still holds.
 - When the governor writes to you in another thread (a cadrage, a grill:
