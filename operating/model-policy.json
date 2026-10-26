@@ -11,5 +11,6 @@
   "build":          {"model": "default", "plan": "slow", "smol": "scout", "plan_yolo": true, "plan_yolo_into": "default", "advisor": false},
   "review":         {"model": "default", "effort": "high", "smol": "scout", "advisor": false},
   "straighten":     {"model": "default", "smol": "scout", "advisor": false},
+  "compact":        {"effort": "high"},
   "demo":           {"model": "default", "effort": "low", "smol": "scout", "advisor": false}
 }
