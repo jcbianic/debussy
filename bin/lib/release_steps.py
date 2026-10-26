@@ -328,6 +328,9 @@ def grill_answer(version: str, q: dict, choice: str, note: str = "", signed: str
         if not note:
             raise ValueError("une note est requise pour répondre autrement")
         head, tail = "**Autrement** : ma note remplace l'approche de la Guildery.", apply
+    elif choice == "no":
+        head, tail = "**Non** : on ne fait pas ce que la question propose, aucune option.", \
+            "Retire-le du plan de la release, puis dis-moi dans ce fil ce que tu as changé."
     elif choice == "dig":
         head, tail = "**À creuser.**", "Explique-moi d'abord, depuis les sources, dans ce fil. Ne change rien au plan tant que je n'ai pas tranché."
     elif choice == "later":

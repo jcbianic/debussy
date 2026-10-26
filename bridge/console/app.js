@@ -1783,7 +1783,7 @@ function sendRelease(v) {
 // beside), where the governor applies it and replies; a new series reads them.
 const GRILL_THEMES = [["portee", "Portée"], ["approche", "Approche"], ["produit", "Décisions produit"], ["ordre", "Ordre et dépendances"],
   ["risques", "Risques et abus"], ["qualite", "Qualité et preuves"], ["revue", "Ta revue"], ["apres", "Après cette release"]];
-const GRILL_ANSWERS = {agree: "D'accord", other: "Autrement", dig: "À creuser", later: "Plus tard"};
+const GRILL_ANSWERS = {agree: "D'accord", other: "Autrement", no: "Non, on ne le fait pas", dig: "À creuser", later: "Plus tard"};
 // « Plus tard » and « À creuser » leave a question open (release_steps.py UNSETTLED): a high-stakes one so answered
 // still holds the gate, so it stays in sight (grillGroups, grillDefault).
 const grillSettled = a => !!a && !["later", "dig"].includes(a.answer);
@@ -2088,12 +2088,13 @@ function grillCard(v, q, a, vis, f) {
   const optBtns = opts.map(o => `<button class="${sel === o.key ? "sel" : ""} ${rec.key === o.key ? "rec" : ""}" ${pick(o.key)}><b>${esc(o.key)}</b>
       <span>${linkify(o.label, S.repo)}${rec.key === o.key ? `<span class="rec-tag">recommandé</span>` : ""}</span>
       ${o.effect ? `<span class="eff">${linkify(o.effect, S.repo)}</span>` : ""}</button>`).join("");
-  const ph = {other: "Ce que tu veux à la place (requis)", dig: "Ce qui te manque pour trancher (facultatif)", visual: "Ce que tu veux voir (facultatif) : « toute la page sur téléphone »"}[sel] || "Note (facultative)";
+  const ph = {other: "Ce que tu veux à la place (requis)", no: "Pourquoi (facultatif)", dig: "Ce qui te manque pour trancher (facultatif)", visual: "Ce que tu veux voir (facultatif) : « toute la page sur téléphone »"}[sel] || "Note (facultative)";
   return `<div class="ask gq" id="${esc(key)}">${head}${cycle}
     ${opts.length ? `<div class="opts stack">${optBtns}</div>` : ""}
     ${rec.text ? `<div class="recwhy"><b>${opts.length ? "Pourquoi " + esc(rec.key || "") : "Recommandé"} :</b> ${linkify(rec.text, S.repo)}</div>` : ""}
     <div class="opts">${opts.length ? "" : `<button class="${sel === "agree" ? "sel" : ""}" ${pick("agree")} ${rec.text ? "" : "disabled"}>D'accord</button>`}
       <button class="${sel === "other" ? "sel" : ""}" ${pick("other")}>Autrement…</button>
+      ${v.startsWith("topic-") ? "" : `<button class="${sel === "no" ? "sel" : ""}" ${pick("no")} title="Rien de ce que la question propose ne se fait : Product le retire du plan de la release">Non, on ne le fait pas</button>`}
       <button class="${sel === "dig" ? "sel" : ""}" ${pick("dig")} title="${esc(nameOf(q.owner || "product"))} t'explique ici et dans la conversation, sans rien changer">À creuser</button>
       <button class="${sel === "later" ? "sel" : ""}" ${pick("later")}>Plus tard</button>
       ${v.startsWith("topic-") ? "" : `<button class="${sel === "visual" ? "sel" : ""}" ${pick("visual")} title="Design te prépare une démo ou un prototype de l'écran ; ce n'est pas une réponse, la carte reste à trancher">Montre-moi</button>`}

@@ -7465,7 +7465,8 @@ def act(path: str, d: dict) -> dict:
 
     if path == "/api/grill/answer":
         # His answer to one grill question, in the grill's own conversation:
-        # Product applies it (with the question's owner) and replies there.
+        # Product applies it (with the question's owner) and replies there;
+        # « À creuser » goes to the owner (RS.grill_answer, department.md *Grill*).
         version, qid = one_line(d.get("version"), 40), one_line(d.get("question"), 20)
         if not RS.VERSION.fullmatch(version):   # never a topic grill's (/api/grill/topic/answer)
             raise ValueError("release inconnue")
@@ -7475,42 +7476,11 @@ def act(path: str, d: dict) -> dict:
                   if isinstance(x, dict) and x.get("id") == qid), None)
         if not q:
             raise ValueError("question introuvable (le grill a changé ?)")
-        choice, note = one_line(d.get("choice"), 20), clean(d.get("note"), 3000)
-        opts = {o.get("key"): o for o in q.get("options") or [] if isinstance(o, dict) and o.get("key")}
-        rec = q.get("recommendation") if isinstance(q.get("recommendation"), dict) else {}
-        apply = "Applique-la au plan de la release, puis dis-moi dans ce fil ce que tu as changé."
-        if choice in opts:
-            line, tail = f"**{choice}** — {one_line(opts[choice].get('label'), 300)}", apply
-        elif choice == "agree":
-            line, tail = "**D'accord** avec la recommandation de la Guildery.", apply
-        elif choice == "other":
-            if not note:
-                raise ValueError("une note est requise pour répondre autrement")
-            line, tail = "**Autrement** : ma note remplace l'approche de la Guildery.", apply
-        elif choice == "dig":
-            line, tail = "**À creuser.**", "Explique-moi d'abord, depuis les sources, dans ce fil. Ne change rien au plan tant que je n'ai pas tranché."
-        elif choice == "later":
-            line, tail = "**Plus tard** : laisse ce point ouvert.", "Ne change rien au plan."
-        else:
-            raise ValueError("choix inconnu")
-        body = f"Grill de la release {version} · question {qid} ({one_line(q.get('theme'), 20)}) : « {one_line(q.get('question'), 400)} »\n\n"
-        if q.get("approach"):
-            body += f"Approche de la Guildery : {one_line(q['approach'], 800)}\n"
-        if rec.get("text"):
-            body += f"Recommandation{' ' + str(rec['key']) if rec.get('key') else ''} : {one_line(rec['text'], 800)}\n"
-        body += f"\n{line}" + (f"\n\nNote : {note}" if note else "") + f"\n\n{tail}"
+        meta, body = RS.grill_answer(version, q, one_line(d.get("choice"), 20), clean(d.get("note"), 3000))
         th = str(d.get("thread") or "")
         if not re.fullmatch(rf"grill-{re.escape(version)}(-\d{{8}}-\d{{6}})?", th):
             th = f"grill-{version}"
-        # « À creuser » goes straight to the department that owns the question
-        # (it explains, with its memory of the thread); every other answer to
-        # Product, which applies it (department.md *Grill*).
-        owner = one_line(q.get("owner"), 20)
-        owner = owner if owner in {r["id"] for r in roster()} - {"governor"} else "product"
-        if owner != "product":
-            body += f"\n\nPorteur de la question : {owner}."
-        return {"id": write_inbox({"to": owner if choice == "dig" else "product", "grill": version, "question": qid,
-                                   "answer": choice, "release": version, "thread": th, "channel": "console"}, body)}
+        return {"id": write_inbox(meta | {"thread": th, "channel": "console"}, body)}
 
     if path == "/api/grill/visual":
         # « Montre-moi » on a grill card (proposal 2026-10-07-d17): no answer.

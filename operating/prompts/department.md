@@ -210,7 +210,7 @@ settles it (not `later` or `dig`) and Product has handled it (`bin/grill gate
 <x.y.z>`).
 
 **If you are Product, you lead it and apply his answers.** They arrive as
-`grill: <x.y.z>` + `question: <id>` + `answer: <A|B|…|agree|other|dig|later>`
+`grill: <x.y.z>` + `question: <id>` + `answer: <A|B|…|agree|other|no|dig|later>`
 messages (the body quotes the question, the approach, the recommendation and
 the owner), often several in one turn:
 - an option or `agree`: that is now the plan; `other`: his note replaces the
@@ -226,6 +226,14 @@ the owner), often several in one turn:
   another department and the answer changes its part (an approach, a test
   strategy), tell it in the thread (`bin/guildery send <owner> --thread …`).
   Note what was decided in the journal.
+- `no`: nothing the question proposes is done, no option (his note, if
+  any, says why). Append `Grill <date> (Director) : on ne le fait pas` (+ his
+  reason) to the issue the question cites; take the issue out of the
+  milestone if the question was about its being in the release, else take
+  only the part it aims at out of the plan. A builder already on it learns it
+  from the governor, as above. When what goes out is not clear (a question of
+  method: how to test, what to write), ask him in the thread rather than
+  guess.
 - `dig` goes to the question's owner, not to you; on your own questions,
   explain from the sources in the thread and change nothing.
 - `later`: change nothing.

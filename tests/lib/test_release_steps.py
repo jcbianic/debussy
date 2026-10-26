@@ -191,6 +191,15 @@ class GrillAnswer(unittest.TestCase):
         self.assertIn("**Autrement**", body)
         self.assertIn("Note : do C", body)
 
+    def test_no_needs_no_note_and_goes_to_product(self):
+        meta, body = self.answer("no")
+        self.assertEqual((meta["to"], meta["answer"]), ("product", "no"))
+        self.assertIn("**Non** : on ne fait pas ce que la question propose", body)
+        self.assertIn("Retire-le du plan de la release", body)
+        self.assertNotIn("Applique-la", body)
+        self.assertIn("Porteur de la question : tech.", body)
+        self.assertIn("Note : déjà sortie", self.answer("no", note="déjà sortie")[1])
+
     def test_signed(self):
         _, body = RS.grill_answer("1.3.11", self.Q, "agree", "because", signed="Réponse autonome (juge Opus)")
         self.assertIn("Réponse autonome (juge Opus) : because", body)
