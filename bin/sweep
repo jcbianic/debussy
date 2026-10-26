@@ -19,7 +19,8 @@
 #     one governor message, so the Director hears about it without asking. If it
 #     is still draft (a resumed builder doesn't redo builder.md step 5), sweep
 #     takes it out of draft and relabels it pr:ready-for-review first
-#     (improve 2026-10-03-d20).
+#     (improve 2026-10-03-d20). A PR labelled status:blocked is held: neither
+#     promoted nor announced, until the label goes (improve 2026-10-24-d1).
 #  4. Tidy: a PR onto release/<v> (stacked ones included) without a milestone
 #     gets the milestone <v> if it exists, and a PR merged into release/* sheds
 #     its pr:ready-for-review / pr:in-progress / pr:planning labels (builder.md
@@ -214,6 +215,9 @@ while IFS=$'\t' read -r pr branch base head has_tldr is_draft release parent mil
   if [ -z "$trigger_at" ]; then
     # Ready for Director: tell him once per review.
     [ -n "$review_at" ] || continue
+    # Held by the governor (status:blocked): no promotion, no mail; the marker
+    # goes, so lifting the label announces it once (improve 2026-10-24-d1).
+    case ",$labels," in *,status:blocked,*) rm -f "$flagged_dir/pr$pr.ready"; continue ;; esac
     marker="$flagged_dir/pr$pr.ready"
     [ -f "$marker" ] && [ "$(cat "$marker")" = "$review_at" ] && continue
     # Still draft: nothing pushed since a ready review, so draft means nothing

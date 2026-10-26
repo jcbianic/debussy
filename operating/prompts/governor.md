@@ -709,6 +709,10 @@ write one first (`gh pr edit`, see `norms/L5-quality.md`). Then tell him: the
 TL;DR, the app-code size, the link, Design's opinion for a screen PR
 (*Departments*), and whether a live stack has it yet (the
 stack follows the release branch, so an unmerged PR is only in the diff).
+To hold a PR back, label and comment it as in *A PR waiting on the Director or
+on another PR*: draft alone does not hold it (a carried-over review takes it
+out of draft again); once the label is removed, sweep takes it out of draft and
+announces it.
 **Proofs** come from one catalogue, `operating/proofs.json` (`types`: each id's
 `for`, `when` and `how`; `axes` and their `defaults`): never a list of your own.
 An issue's body carries one line `preuve: <id>[, <id>…] [· thèmes …] [· langues

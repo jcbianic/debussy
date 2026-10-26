@@ -2,7 +2,9 @@
 (improve-2026-10-19-d2): bin/pr-review started or queued is no governor mail,
 only a refusal is, quoting it; a review-<pr> start already waiting in
 runtime/spawn-queue/ on the PR's worktree counts as actioned; a "needs fixes"
-review stays a mail. gh and bin/pr-review are simulated."""
+review stays a mail. A ready review takes a draft PR out of draft and is
+announced once, unless the PR is labelled status:blocked (improve-2026-10-24-d1).
+gh and bin/pr-review are simulated."""
 import json
 import os
 import shutil
@@ -70,9 +72,10 @@ class SweepStalled(unittest.TestCase):
             "INKLYNE_DIR": str(h / "inklyne"), "INKLYNE_REPO": "o/r",
             "SECRETS_FILE": str(h / "absent.env"), "GUILDERY_CACHE": str(h / "absent/cache")}
 
-    def state(self, comments: list):
+    def state(self, comments: list, draft=False, labels=()):
         pr = {"number": PR, "headRefName": BRANCH, "baseRefName": "release/1.5.0", "headRefOid": "a" * 40,
-              "body": "TL;DR x", "isDraft": False, "labels": [], "milestone": {"title": "1.5.0"}}
+              "body": "TL;DR x", "isDraft": draft, "labels": [{"name": l} for l in labels],
+              "milestone": {"title": "1.5.0"}}
         (self.fake / "state.json").write_text(json.dumps({"prs": [pr], "views": {str(PR): {
             "commits": [{"committedDate": "2026-10-19T08:00:00Z"}], "comments": comments}}}))
 
@@ -91,6 +94,14 @@ class SweepStalled(unittest.TestCase):
     def events(self) -> list:
         return [json.loads(l) for f in sorted((self.home / "memory/log/events").glob("*.jsonl"))
                 for l in f.read_text().splitlines() if '"review.sweep"' in l]
+
+    def ready_mails(self) -> list:
+        return [p.read_text() for p in sorted((self.home / "runtime/mailboxes/governor").glob(f"*-sweep-pr{PR}-ready.md"))]
+
+    def gh_writes(self) -> list:
+        f = self.fake / "gh.calls"
+        calls = f.read_text().splitlines() if f.exists() else []
+        return [c for c in calls if c.startswith(("pr ready", "pr edit"))]
 
     def test_unreviewed_commits_start_the_review_and_mail_nothing(self):
         self.state([])
@@ -150,6 +161,52 @@ class SweepStalled(unittest.TestCase):
         [mail] = self.mails()
         self.assertIn("needs-fixes review at 2026-10-19T09:00:00Z", mail)
         self.assertIn(f"Spawn a follow-up builder on it (bin/guildery spawn build-{PR} --resume <prior id> --cwd {self.wt}", mail)
+
+    READY = [{"createdAt": "2026-10-19T09:00:00Z", "body": "## Guildery review\n**Verdict:** ready for Director\n"}]
+
+    def hold(self):
+        """A blocked draft whose review was carried over: newer than the marker the last mail left."""
+        marker = self.home / f"runtime/sweep-flagged/pr{PR}.ready"
+        marker.parent.mkdir(parents=True)
+        marker.write_text("2026-10-18T09:00:00Z\n")
+        self.state(self.READY, draft=True, labels=("status:blocked",))
+        self.sweep()
+        return marker
+
+    def test_a_blocked_draft_is_neither_promoted_nor_announced(self):
+        marker = self.hold()
+        self.assertEqual(self.gh_writes(), [])
+        self.assertEqual(self.ready_mails(), [])
+        self.assertFalse(marker.exists())
+
+    def test_lifting_the_label_promotes_and_announces_once(self):
+        marker = self.hold()
+        self.state(self.READY, draft=True)
+        (self.home / "runtime/sweep.last").unlink()
+        self.sweep()
+        self.assertEqual(self.gh_writes(), [f"pr ready {PR} -R o/r",
+                                            f"pr edit {PR} -R o/r --add-label pr:ready-for-review"])
+        [mail] = self.ready_mails()
+        self.assertIn("sweep took it out of draft", mail)
+        self.assertEqual(marker.read_text().strip(), "2026-10-19T09:00:00Z")
+        self.state(self.READY)   # out of draft now
+        (self.home / "runtime/sweep.last").unlink()
+        self.sweep()
+        self.assertEqual(len(self.gh_writes()), 2)
+        self.assertEqual(len(self.ready_mails()), 1)
+
+    def test_an_unblocked_draft_is_promoted_and_announced(self):
+        self.state(self.READY, draft=True, labels=("pr:in-progress",))
+        self.sweep()
+        self.assertEqual(self.gh_writes(), [f"pr ready {PR} -R o/r",
+                                            f"pr edit {PR} -R o/r --add-label pr:ready-for-review --remove-label pr:in-progress"])
+        self.assertEqual(len(self.ready_mails()), 1)
+
+    def test_a_blocked_pr_out_of_draft_is_not_announced(self):
+        self.state(self.READY, labels=("status:blocked",))
+        self.sweep()
+        self.assertEqual(self.gh_writes(), [])
+        self.assertEqual(self.ready_mails(), [])
 
 
 if __name__ == "__main__":
