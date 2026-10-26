@@ -131,14 +131,17 @@ of the release's migration chain on main's head, only through
 `bin/lib/release_sync.py reparent`. That command rebases the release's head
 before the rebase on `main` itself (a conflict: refused) and refuses the push
 (nothing pushed, the branch at that head) unless: main has one Alembic head and
-the release one root; the branch differs from its own rebase only by the
-root's `down_revision` and `Revises:` lines (its parent → main's head) and its
-test's `PARENT_REVISION` line, each line whole: only the root moves, never
+the release one root; the branch's tree differs from its own rebase only by
+the root's `down_revision` and `Revises:` lines (its parent → main's head) and
+its test's `PARENT_REVISION` line, each line whole: only the root moves, never
 another migration of the release; main's migrations are `main`'s byte for
-byte; and afterwards the root sits on main's head and the tree has no more
-heads than main. Pushed, it mails the governor that diff: Security reads it
-before the release goes to `main`. Any other edit of a migration follows the
-rule above.
+byte, and one the release edits is refused whether kept or put back at
+`main`'s byte (its edit would drop unseen); and afterwards the root sits on
+main's head and the tree has no more heads than main. What it pushes is its
+own rebase plus one commit carrying that tree, whose diff is the one it mails
+(none when the trees are equal), never the session's commits. Pushed, it mails
+the governor that diff: Security reads it before the release goes to `main`.
+Any other edit of a migration follows the rule above.
 
 ## Branches auto/<date> (Director 2026-10-03, proposal 2026-10-03-d17)
 Work with no product stake runs on its own when the week would otherwise end

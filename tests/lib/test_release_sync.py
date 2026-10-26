@@ -238,6 +238,7 @@ class Sync(unittest.TestCase):
         self.reparent(wt, old, (VERS + "m2.py", ('"SELECT 1"', '"DROP TABLE x"')), push=False)
         res = self.reparent(wt, old, self.ROOT_EDIT, self.TEST_EDIT)
         self.refused(res, old, wt, f"{VERS}m2.py n'est plus celle de origin/main")
+        self.assertEqual(res["why"].count(f"{VERS}m2.py"), 1)                # said once, not again as put back
 
     def test_reparent_refused_when_the_scripts_rebase_of_old_conflicts(self):
         # a.txt conflicts: the session resolved it by hand, then re-parented; the script can't redo it
@@ -305,6 +306,74 @@ class Sync(unittest.TestCase):
         old, wt = self.forked(release={VERS + "r1.py": mig("r1", "m1"), VERS + "r9.py": mig("r9", "m1")})
         res = self.reparent(wt, old, (VERS + "r1.py", ("= 'm1'", "= 'm2'")))
         self.refused(res, old, wt, "la release a 2 racines")
+
+    def origin_count(self, rev: str) -> int:
+        return int(git(self.origin, "rev-list", "--count", f"main..{rev}"))
+
+    def test_reparent_pushes_the_scripts_rebase_and_one_commit_not_the_sessions(self):
+        # the session holds the branch (checkout -B), commits a secret, then removes it in its re-parent commit
+        old, wt = self.forked()
+        git(wt, "checkout", "-q", "-B", BR)
+        commit(wt, ".env.local", "TOKEN=abc\n")
+        (Path(wt) / ".env.local").unlink()
+        res = self.reparent(wt, old, self.ROOT_EDIT, self.TEST_EDIT)
+        self.assertEqual(res["status"], "done", res.get("why"))
+        new = self.remote(BR)
+        self.assertEqual(res["head"], new)
+        self.assertEqual(self.origin_count(BR), self.origin_count(old) + 1)   # the release's 3, rebased, + 1
+        self.assertEqual(git(self.origin, "log", "--all", "--format=%H", "--", ".env.local"), "")
+        ev = [json.loads(line) for f in (self.home / "memory/log/events").glob("*.jsonl") for line in f.read_text().splitlines()]
+        [e] = [e for e in ev if e["kind"] == "release.reparent"]
+        self.assertEqual((e["new"], git(self.origin, "rev-parse", f"{new}^")), (new, e["rebased"]))
+        [mail] = (self.home / "runtime/mailboxes/governor").glob("*-reparent-1.4.0.md")
+        self.assertIn(git(self.origin, "diff", f"{new}^", new), mail.read_text())   # the pushed commit is the mailed diff
+        # detached on the pushed commit: the session's local branch, still on its commits, no longer held
+        self.assertEqual(git(wt, "branch", "--show-current"), "")
+        self.assertEqual((git(wt, "rev-parse", "HEAD"), git(wt, "rev-parse", f"origin/{BR}")), (new, new))
+
+    def test_reparent_keeps_the_releases_history_when_the_session_squashed_it(self):
+        old, wt = self.forked()
+        git(wt, "reset", "-q", "--soft", "origin/main")
+        git(wt, "commit", "-qm", "squash")
+        res = self.reparent(wt, old, self.ROOT_EDIT, self.TEST_EDIT)
+        self.assertEqual(res["status"], "done", res.get("why"))
+        self.assertEqual(self.origin_count(BR), self.origin_count(old) + 1)
+        self.assertEqual(git(self.origin, "log", "--format=%s", f"main..{BR}").splitlines()[1:],
+                         git(self.origin, "log", "--format=%s", f"main..{old}").splitlines())
+
+    def test_reparent_with_the_rebases_tree_pushes_the_rebase_alone(self):
+        self.branches({"r.txt": "r\n"}, {"p.txt": "p\n"}, {"m.txt": "m\n"})
+        wt, old = RS.worktree(str(self.checkout), V, f"straighten-{V}")
+        git(wt, "rebase", "-q", "origin/main")
+        res = release_sync.reparent(V, old, wt=wt)
+        self.assertEqual(res["status"], "done", res.get("why"))
+        self.assertEqual(res["head"], self.remote(BR))
+        self.assertEqual(git(self.origin, "rev-parse", f"{BR}^"), self.remote("main"))   # no empty commit on top
+        self.assertEqual(git(self.origin, "log", "-1", "--format=%s", BR), "r.txt: r")
+
+    def test_reparent_refuses_mains_migration_put_back_under_the_releases_edit(self):
+        # the release edits m1, a migration of main; put back at main's byte, its edit would drop unseen
+        old, wt = self.forked(release={VERS + "m1.py": mig("m1", None) + "# release\n",
+                                       VERS + "r1.py": mig("r1", "m1"), VERS + "r2.py": mig("r2", "r1"),
+                                       self.TEST_R1: 'MIGRATION_UNDER_TEST = "r1"\nPARENT_REVISION = "m1"\n'})
+        git(wt, "checkout", "origin/main", "--", VERS + "m1.py")
+        res = self.reparent(wt, old, self.ROOT_EDIT, self.TEST_EDIT)
+        self.refused(res, old, wt, f"{VERS}m1.py : la release édite cette migration de main")
+        self.assertNotIn("n'est plus celle", res["why"])
+
+    def test_reparent_mail_cut_mid_write_leaves_no_md_in_the_box(self):
+        old, wt = self.forked()
+        self.reparent(wt, old, self.ROOT_EDIT, self.TEST_EDIT, push=False)
+
+        def cut(path, text, *a, **k):
+            with open(path, "w") as f:
+                f.write(text[:len(text) // 2])
+            raise OSError("cut mid-write")
+        with mock.patch.object(Path, "write_text", cut), self.assertRaises(OSError):
+            release_sync.reparent(V, old, wt=wt)
+        box = self.home / "runtime/mailboxes/governor"
+        self.assertEqual(list(box.glob("*.md")), [])
+        self.assertEqual(len(list(box.glob(".*-reparent-1.4.0.md.part"))), 1)
 
     def test_pr_held_by_a_running_session_is_skipped(self):
         self.branches({"r.txt": "r\n"}, {"p.txt": "p\n"}, {"m.txt": "m\n"})

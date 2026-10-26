@@ -48,16 +48,22 @@ before acting, the state may have moved.
      main, nothing else. Push it only with `python3
      "$GUILDERY_HOME/bin/lib/release_sync.py" reparent <x.y.z> <old>`, never
      `git push`: it rebases `<old>` on `origin/main` itself and compares your
-     HEAD with that, whatever your commits (coded: those lines and files,
-     main's migrations byte for byte, main one head, the release one root
-     now on it, no more heads than main), then pushes `--force-with-lease`,
-     or refuses (the worktree back at `<old>`, nothing pushed). A rebase you
-     resolved by hand is refused (its rebase conflicts): `left`. Its JSON:
-     `done`, its `what` in `done` and its `left` lines in `left` (Security
-     reads the diff, in the governor's mail, before main; a stack or staging
-     that already applied the release's chain skips main's migrations);
-     `refused` or `failed`, its `why` in `left`, `who: governor`, and nothing
-     else pushed.
+     HEAD's tree with that, whatever your commits (coded: those lines and
+     files, main's migrations byte for byte, main one head, the release one
+     root now on it, no more heads than main), then pushes `--force-with-lease`
+     its own rebase plus one commit of its own carrying your tree (its diff is
+     the one Security reads), or refuses (the worktree back at `<old>`,
+     nothing pushed). Your commits never leave the worktree: their messages,
+     merges, a file committed then removed are not pushed; pushed, the
+     worktree ends detached on that commit (your local branch stays on your
+     commits, held by nothing). A rebase you resolved by hand is refused (its
+     rebase conflicts): `left`. A release that edits a migration of main is
+     refused whether you keep its edit or put main's byte back: `left`, never
+     restore the byte. Its JSON: `done`, `head` its commit, its `what` in
+     `done` and its `left` lines in `left` (Security reads the diff, in the
+     governor's mail, before main; a stack or staging that already applied
+     the release's chain skips main's migrations); `refused` or `failed`, its
+     `why` in `left`, `who: governor`, and nothing else pushed.
    - An open PR targets the branch: after the push, rebase each one onto the
      new branch the same way (its own branch, `--force-with-lease`), or name
      it in `left` if it conflicts.
@@ -183,7 +189,8 @@ run*), UTF-8, JSON only:
   issue or a PR; never delete a branch.
 - Never touch product code: a rebase that would need a code change is `left`.
   The one exception: step 1's *Re-parent*, pushed by `release_sync.py
-  reparent` only.
+  reparent` only (its rebase plus one commit carrying your tree, never your
+  commits).
 - Never `make ci`, e2e tiers, servers, Docker or the database.
 - Never edit `bridge/asks.md`, the norms, or spawn sessions.
 - No production, even read-only: never open a session to a production system
