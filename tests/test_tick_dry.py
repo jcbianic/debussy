@@ -10,6 +10,7 @@ import tempfile
 import time
 import unittest
 from datetime import datetime
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 from tests.support import ROOT, tmp_home
@@ -164,6 +165,8 @@ class TickDryRun(unittest.TestCase):
         (h / "operating/routines.json").write_text(json.dumps({"routines": [
             {"id": "flake", "title": "Tests instables", "goal": "g", "priority": "normale", "enabled": True}]}))
         (h / "operating/workers.json").write_text(json.dumps({**pool, "auto": "idle"}))
+        for p in ("operating/routines.json", "operating/workers.json"):   # in the auto key: one state across runs
+            os.utime(h / p, (1_790_000_000,) * 2)
         (h / "instance.conf").write_text('MIN_FREE_GIB="0" DRIVE_LOAD_PER_CORE_MAX="1000" DRIVE_CPU_WAIT_MAX="100"\n')
         if queued:   # a Go refused for a full pool: the chantiers borrow no improve place
             (h / "runtime/improve-queue").mkdir(parents=True, exist_ok=True)
@@ -189,6 +192,65 @@ class TickDryRun(unittest.TestCase):
         # pool 2, improve 1, a Go waiting: the chantiers' cap is 1, its one free slot kept.
         drive = self.idle_auto({"pool": 2, "improve": 1}, queued=True)
         self.assertIn("no auto: 1 slot(s) libre(s), 1 gardé(s) pour la release", drive)
+
+    def test_an_auto_start_waiting_in_the_queue_counts_against_auto_max(self):
+        """Proposal 2026-10-23-d3: a start held in runtime/spawn-queue/ with
+        `--release auto/…` is an auto chantier; one for a release is not."""
+        queue = self.home / "runtime/spawn-queue"
+        queue.mkdir(parents=True)
+        entry = lambda name, rel: (queue / f"{name}.json").write_text(json.dumps({
+            "queued_at": "2026-10-22T20:29:40Z", "role": name, "reason": "gap", "prompt": f"{name}.prompt.md",
+            "args": ["--model", "default", "--release", rel]}))
+        entry("20261022T202940-1-build-1", "1.5.1")
+        self.assertNotIn("no auto", self.idle_auto({"pool": 5, "improve": 1}, queued=False))
+        entry("20261022T202941-2-build-2833", "auto/2026-10-26")
+        self.assertIn("no auto: 1/1 auto chantiers (dont 1 en file)",
+                      self.idle_auto({"pool": 5, "improve": 1}, queued=False))
+
+    def auto_after_mail(self, age_h: float, key: str | None = None, **change) -> str:
+        """The drive line once runtime/drive/auto.key holds the state the previous
+        dry run read (or `key`, written as is) as mailed `age_h` hours ago;
+        `session` adds a session of the lot, `burn` a 5-hour burn instruction."""
+        session, budget = self.home / "runtime/sessions/s-auto.json", self.home / "operating/budget.json"
+        held = self.home / "runtime/drive/auto.key"
+        for p in (session, budget, held):
+            p.unlink(missing_ok=True)
+        first = self.idle_auto({"pool": 5, "improve": 1}, queued=False)
+        branch = re.search(r"sinon (auto/\S+),", first).group(1)
+        at = int(time.time() - age_h * 3600)
+        if key is None:
+            key = json.dumps({"key": re.search(r"clé ([0-9a-f]{64})", first).group(1),
+                              "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(at))})
+        held.parent.mkdir(parents=True, exist_ok=True)
+        held.write_text(key + "\n")
+        if change.get("session"):
+            session.parent.mkdir(parents=True, exist_ok=True)
+            session.write_text(json.dumps({"id": "s-auto", "role": "review-1", "release": branch,
+                                           "status": "done", "model": "m"}))
+        if change.get("burn"):
+            until = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 3600))
+            budget.write_text(json.dumps({"five_hour": {"mode": "burn", "until": until}}))
+        drive = self.idle_auto({"pool": 5, "improve": 1}, queued=False)
+        self.held_at = datetime.fromtimestamp(at, ZoneInfo("Europe/Paris")).strftime("%H:%M")
+        return drive
+
+    def test_auto_held_while_the_state_is_the_last_mails_and_younger_than_the_cap(self):
+        """Proposal 2026-10-23-d3: same lot, objective, sessions and settings as
+        the last auto mail, under 4 h ago: no mail."""
+        for age_h in (0.1, 3.9):
+            with self.subTest(age_h=age_h):
+                drive = self.auto_after_mail(age_h)
+                self.assertIn(f"no auto: même état que le mail de {self.held_at}", drive)
+
+    def test_auto_goes_on_a_new_state_an_old_mail_a_burn_or_an_unreadable_key(self):
+        for why, kw in (("a session of the lot", {"age_h": 0.1, "session": True}),
+                        ("4 h since the mail", {"age_h": 4.02}),
+                        ("1 h cap under burn", {"age_h": 1.02, "burn": True}),
+                        ("unreadable key", {"age_h": 0.1, "key": "not json"})):
+            with self.subTest(why=why):
+                drive = self.auto_after_mail(**kw)
+                self.assertIn("auto: non évalué : dépend de gh (lot de la semaine", drive)
+                self.assertNotIn("no auto", drive)
 
     def objection_wakes(self, thread: str, sender: str, marked: bool) -> list[str]:
         """The sends to Product step 2b prints for one reply of `sender` in

@@ -148,8 +148,15 @@ with quota unused, and the Director validates the whole batch once.
    `AUTO_MIN_LOST_PCT` of the week lost at the reset at the last 24 h's rate
    or the week runs at least `AUTO_MIN_BEHIND_PCT` points behind the straight
    line (hours elapsed / hours of the week × 100 − % used),
-   the 5-hour window is under its hold, chantiers are on (no `NO_BUILD`) and
-   fewer than `AUTO_MAX` auto chantiers run (`guildery.conf`).
+   the 5-hour window is under its hold, chantiers are on (no `NO_BUILD`),
+   fewer than `AUTO_MAX` auto chantiers run or wait in `runtime/spawn-queue/`
+   (a start held there with `--release auto/…` counts, `guildery.conf`), and
+   the state differs from the last `auto` mail's or that mail is 4 h old (1 h
+   under a burn instruction, as the drive's own guard): the lot, the objective
+   picked and its runs, the id:status of the lot's sessions, the mtimes of
+   `operating/workers.json` and `operating/routines.json`
+   (`runtime/drive/auto.key`, written only when the mail goes; proposal
+   2026-10-23-d3).
 2. **What.** An active objective of Réglages › Routines
    (`operating/routines.json`, the one the tick's `auto` mail names), on the
    files under `AUTO_PATHS` (test directories and test configs) plus, per
