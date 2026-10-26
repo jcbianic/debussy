@@ -443,6 +443,19 @@ def linked_issues(p: dict) -> list[int]:
     return sorted(nums - {p.get("number")})
 
 
+def stacked(br: str, open_prs: list[dict]) -> list[tuple[dict, int | None]]:
+    """A branch's open PRs, then those stacked on them (base = the head of a PR
+    already here, improve 2026-10-03-d34): their issues are being built and they
+    keep the branch non-integrated. [(PR, the number of the PR it stacks on, None
+    for one onto `br`)]; `open_prs` carry number, baseRefName and headRefName."""
+    stack, members = {br: None}, {}   # head → its PR number; PR number → (PR, the PR it stacks on)
+    while more := [p for p in open_prs if p["baseRefName"] in stack and p["number"] not in members]:
+        for p in more:
+            members[p["number"]] = (p, stack[p["baseRefName"]])
+            stack.setdefault(p["headRefName"], p["number"])
+    return list(members.values())
+
+
 def release_prs(gh, repo: str, br: str, state: str, fields: str, moves: dict,
                 kept: dict | None = None, keep_s: float = 0) -> list[dict]:
     """The PRs of a release branch `br`, newest first (improve-2026-10-25-d1):

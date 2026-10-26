@@ -415,6 +415,33 @@ class CloseNext(unittest.TestCase):
         self.assertEqual(self.next(behind_main=True, pending=[{"id": "q"}])["step"], "d")
 
 
+class Stacked(unittest.TestCase):
+    """stacked (improve-2026-10-25-d4, bin/console's stacked_prs before it): a
+    branch's open PRs, then those whose base is the head of a PR already in,
+    each with the PR it stacks on."""
+    BR = "release/1.5.0"
+
+    @staticmethod
+    def pr(n, base, head):
+        return {"number": n, "baseRefName": base, "headRefName": head}
+
+    def read(self, prs):
+        return [(p["number"], on) for p, on in RS.stacked(self.BR, prs)]
+
+    def test_a_pr_onto_the_branch(self):
+        self.assertEqual(self.read([self.pr(2478, self.BR, "2478-a")]), [(2478, None)])
+
+    def test_a_pr_on_the_head_of_another_two_levels_up(self):
+        # 1.5.0, 25/10: #2534 → #2492 → #2488 → #2481 → #2478 → release/1.5.0, listed in any order
+        prs = [self.pr(2492, "2481-b", "2492-c"), self.pr(2481, "2478-a", "2481-b"), self.pr(2478, self.BR, "2478-a")]
+        self.assertEqual(self.read(prs), [(2478, None), (2481, 2478), (2492, 2481)])
+
+    def test_an_unknown_base_is_out(self):
+        prs = [self.pr(2478, self.BR, "2478-a"), self.pr(2600, "feat-x", "2600-y"), self.pr(2601, "2600-y", "2601-z"),
+               self.pr(2700, "main", "2700-w")]
+        self.assertEqual(self.read(prs), [(2478, None)])
+
+
 class ReleasePrs(unittest.TestCase):
     """release_prs (improve-2026-10-25-d1): a release's PRs read by its branch,
     not in a window of the latest created PRs, with release-moves.json's moves.

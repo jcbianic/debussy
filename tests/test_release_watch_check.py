@@ -51,6 +51,8 @@ class Collector(unittest.TestCase):
         self.refs = {V: SHA}
         self.milestones = [{"title": V}]
         self.issues, self.prs, self.merged, self.calls, self.spawns = [], [], [], [], []
+        self.others, self.viewed, self.unreadable = [], {}, set()   # open PRs off the base; `pr view` N; its failures
+        self.patch(RW, "MOVES", self.home / "operating/release-moves.json")
         self.patch(RW, "release_refs", lambda: dict(self.refs))
         self.patch(RW, "gh", self.gh)
         self.patch(RW, "spawn", self.spawn)
@@ -71,6 +73,10 @@ class Collector(unittest.TestCase):
             return self.milestones
         if args[0] == "issue":
             return self.issues
+        if args[1] == "view":   # a PR release-moves.json files under a release, by number; None: gh failed
+            return None if int(args[2]) in self.unreadable else self.viewed.get(int(args[2]))
+        if "--base" not in args:   # every open PR, light
+            return [{"baseRefName": f"release/{V}"} | p for p in self.prs] + self.others
         return self.prs if args[args.index("--state") + 1] == "open" else self.merged
 
     def spawn(self, v, prompt, prev):
@@ -109,6 +115,44 @@ class Collector(unittest.TestCase):
         self.merged = [{"number": 2302, "headRefName": "2202-fix-x", "body": ""}]
         self.session("build-2203", ["issue-2203"])
         self.assertEqual(self.found(), {})
+
+    # PRs off the release's base (improve-2026-10-25-d4)
+
+    def moves(self, prs: dict):
+        (self.home / "operating/release-moves.json").write_text(json.dumps({"prs": prs}))
+
+    def test_an_issue_served_by_a_pr_filed_under_the_release(self):
+        # 1.5.0, 25/10: #1986 #1987 #2340 #2366 #2367 found, their PRs merged onto release/1.3.10
+        # or release/1.4.0 (GitHub keeps the base) and filed under 1.5.0 by release-moves.json.
+        self.issues = [{"number": 1986, "title": "t", "labels": []}]
+        self.viewed[1998] = {"number": 1998, "headRefName": "1986-x", "body": "", "state": "MERGED"}
+        self.moves({"1998": f"release/{V}"})
+        self.assertEqual(self.found(), {})
+        self.moves({"1998": "release/1.4.0"})
+        self.assertEqual(list(self.found()), ["issue:1986"])
+
+    def test_an_issue_served_by_a_stacked_pr(self):
+        # 1.5.0, 25/10: #2355 #2462 #2477 #2486 #2497 found, their open PRs stacked on another's branch.
+        self.issues = [{"number": n, "title": "t", "labels": []} for n in (2355, 2462)]
+        self.pr(2478, headRefName="2478-a", body="", committed=NOW)
+        self.others = [{"number": 2481, "baseRefName": "2478-a", "headRefName": "2481-b", "body": ""},
+                       {"number": 2492, "baseRefName": "2481-b", "headRefName": "2492-c", "body": "Closes #2355"},
+                       {"number": 2600, "baseRefName": "feat-x", "headRefName": "2600-d", "body": "Closes #2462"}]
+        self.assertEqual(list(self.found()), ["issue:2462"])
+
+    def test_a_stacked_pr_idle_for_hours_is_no_pr_finding(self):
+        # It waits on its base, which has its own pr: finding.
+        self.pr(2478, headRefName="2478-a", body="", committed=NOW)
+        self.others = [{"number": 2481, "baseRefName": "2478-a", "headRefName": "2481-b", "body": "",
+                        "commits": [{"committedDate": iso(OLD)}]}]
+        self.assertEqual(self.found(), {})
+
+    def test_a_failed_read_of_a_moved_pr_blinds_the_pass(self):
+        self.issues = [{"number": 1986, "title": "t", "labels": []}]
+        self.viewed[1998] = {"number": 1998, "headRefName": "1986-x", "body": "", "state": "MERGED"}
+        self.moves({"1998": f"release/{V}"})
+        self.unreadable.add(1998)
+        self.assertIsNone(RW.collect(V, V, SHA, RS.box_messages(), None, {}, NOW))
 
     def test_pr_still_at_its_bound(self):
         self.pr(committed=NOW - 30 * 60 + 1)

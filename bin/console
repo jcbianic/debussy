@@ -2820,15 +2820,8 @@ def merged_pr_row(p: dict) -> dict:
 
 
 def stacked_prs(br: str, open_prs: list[dict]) -> list[dict]:
-    """A branch's open PRs, then those stacked on them (base = the head of a PR
-    already here, improve 2026-10-03-d34): their issues are being built and they
-    keep the branch non-integrated."""
-    stack, members = {br: None}, {}   # head → its PR number; PR number → (PR, the PR it stacks on)
-    while more := [p for p in open_prs if p["baseRefName"] in stack and p["number"] not in members]:
-        for p in more:
-            members[p["number"]] = (p, stack[p["baseRefName"]])
-            stack.setdefault(p["headRefName"], p["number"])
-    return [open_pr_row(p, on) for p, on in members.values()]
+    """A branch's open PRs and those stacked on them (RS.stacked), as rows."""
+    return [open_pr_row(p, on) for p, on in RS.stacked(br, open_prs)]
 
 
 def vs_main_of(br: str, merged_main) -> dict:

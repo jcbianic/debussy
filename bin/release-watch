@@ -55,8 +55,9 @@ every RELEASE_CHECK_MIN minutes (stamp runtime/release-watch/check.last,
 touched before any gh call), on the head of the queue only: the smallest open
 version (origin/release/<v>, its milestone open, not archived), once its grill
 passed (RS.grill_gate) and until its merge into main. Findings, each a key:
-- issue:<n>   an open issue of the milestone with no PR (open or merged onto
-              release/<v>) and nothing on it (a running session or a queued
+- issue:<n>   an open issue of the milestone with no PR (open or stacked on one,
+              merged onto release/<v> or filed under it by operating/release-
+              moves.json) and nothing on it (a running session or a queued
               spawn), while a chantier slot is free;
 - pr:<n>      an open PR onto release/<v> with nothing on it (a session, a
               queued spawn, a verify request) and no movement (a commit, a
@@ -125,6 +126,7 @@ NO_VERIFY = HOME / "operating/NO_VERIFY"  # Répétitions à l'arrêt (bin/verif
 CLOSE_LOG_KEEP = 20
 VERIFY_ASK_TIMEOUT_S = 600   # bin/verify release prepares its worktree (fetch, checkout) under the queue lock
 VERIFY_BIN = HOME / "bin/verify"
+MOVES = HOME / "operating/release-moves.json"   # merged PRs filed under another release than their base
 
 
 def role(v: str) -> str:
@@ -501,6 +503,14 @@ def gh(*args: str):
         return None
 
 
+def gh_raise(*args: str):
+    """gh, raising on failure (RS.release_prs' contract)."""
+    r = gh(*args)
+    if r is None:
+        raise RuntimeError(f"gh {' '.join(args[:2])} failed")
+    return r
+
+
 def epoch(iso) -> float | None:
     try:
         t = datetime.fromisoformat(str(iso))
@@ -563,16 +573,29 @@ def silence(s: dict, now: float) -> int:
 
 
 def collect(v: str, title: str, head: str, msgs: list[dict], doc, ans: dict, now: float) -> dict | None:
-    """The release's state as the collector sees it; None when gh fails."""
-    repo = C["INKLYNE_REPO"]
+    """The release's state as the collector sees it; None when gh fails, the
+    read of a PR release-moves.json files under the release included."""
+    repo, br = C["INKLYNE_REPO"], f"release/{v}"
     issues = gh("issue", "list", "-R", repo, "--milestone", title, "--state", "open", "--limit", "500",
                 "--json", "number,title,labels")
     # 40 at most: with commits and their authors, 50 PRs pass GraphQL's 500,000-node limit.
-    prs = gh("pr", "list", "-R", repo, "--base", f"release/{v}", "--state", "open", "--limit", "40",
+    prs = gh("pr", "list", "-R", repo, "--base", br, "--state", "open", "--limit", "40",
              "--json", "number,url,headRefName,headRefOid,isDraft,body,closingIssuesReferences,commits,comments,reviews,labels")
-    merged = gh("pr", "list", "-R", repo, "--base", f"release/{v}", "--state", "merged", "--limit", "300",
-                "--json", "number,headRefName,body")
-    if not all(isinstance(x, list) for x in (issues, prs, merged)):
+    # Every open PR, light: those stacked on the release's (their base a PR's head) face their issues too.
+    open_all = gh("pr", "list", "-R", repo, "--state", "open", "--limit", "200",
+                  "--json", "number,baseRefName,headRefName,body")
+    if not all(isinstance(x, list) for x in (issues, prs, open_all)):
+        return None
+    try:
+        moves = json.loads(MOVES.read_text()).get("prs", {})
+    except (OSError, ValueError):
+        moves = {}
+    kept = {}   # filled by a successful read of a moved PR only: a number missing is a failed read
+    try:
+        merged = RS.release_prs(gh_raise, repo, br, "merged", "number,headRefName,body", moves, kept)
+    except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired):
+        return None
+    if {int(k) for k, b in moves.items() if b == br and str(k).isdigit()} - {p["number"] for p in merged} - set(kept):
         return None
     try:
         pool = json.loads((RS.GRILLS / f"{v}.pool.json").read_text())
@@ -588,6 +611,7 @@ def collect(v: str, title: str, head: str, msgs: list[dict], doc, ans: dict, now
             verdicts[int(m["pr"])] = {"verdict": m["verdict"], "at": m.get("at"), "handled": bool(m.get("handled"))}
     results, pending = verify_of(v)
     return {"version": v, "head": head, "issues": issues, "prs": prs, "merged": merged, "running": running,
+            "stacked": [p for p, _ in RS.stacked(br, open_all)],   # the issues' only; `pr:` reads `prs`
             "spawns": [r for p in (RUNTIME / "spawn-queue").glob("*.json") if (r := VQ.read_json(p))],
             "verify": [r for r in VQ.queued(RUNTIME) + [VQ.read_json(VERIFY / "current.json")] if r],
             "results": results, "pending": pending, "verdicts": verdicts, "asks": A.parse_asks()["open"],
@@ -665,7 +689,7 @@ def findings(snap: dict, now: float) -> dict:
     still, quiet = minutes("RELEASE_PR_STILL_MIN", 30), minutes("RELEASE_QUIET_MIN", 15)
     slot = has_slot(snap)
     on = set().union(*(items_of(s) for s in snap["running"] + snap["spawns"]))
-    with_pr = {n for p in snap["prs"] + snap["merged"] for n in RS.linked_issues(p)}
+    with_pr = {n for p in snap["prs"] + snap["stacked"] + snap["merged"] for n in RS.linked_issues(p)}
     for i in snap["issues"]:
         n = i["number"]
         if (not slot or n in with_pr or f"issue-{n}" in on or n in snap["pool"] or blocked(i)
