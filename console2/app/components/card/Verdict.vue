@@ -1,0 +1,110 @@
+<script setup lang="ts">
+import type { Card, CardDetail } from "~/data/types";
+const props = defineProps<{ card: Card; detail: CardDetail }>();
+const emit = defineEmits<{ "open-tab": [tab: "questions"] }>();
+const { verdict, threadFor, closable } = useConsole();
+const { closing, error: closeError, closeCard } = useCloseCard();
+const dock = useChatDock();
+const toast = useToast();
+// Le refus du cœur s'affichait sous la fiche (.close-row, masquée quand la barre porte Fermer) : il passe en toast.
+watch(closeError, (message) => {
+  if (message) toast.add({ title: "Fermeture refusée", description: message, color: "error", icon: "i-lucide-circle-alert" });
+});
+
+const awaiting = computed(() => props.card.step === "awaiting-verdict");
+const open = computed(() => props.detail.questions.filter((q) => q.status === "open"));
+// Questions du cœur : un go reste possible sans réponse, la recommandation du cadreur fait foi (ADR 0005).
+const fromCore = computed(() => open.value.some((q) => q.asAtVersion !== undefined));
+const next = computed(() => props.detail.steps.find((s) => s.status === "planned"));
+const thread = computed(() => threadFor(props.card.task) ?? threadFor(props.card.session ?? ""));
+const note = ref("");
+const focused = ref(false);
+
+async function decide(v: "validate" | "adjust" | "reject") {
+  if (v !== "validate" && !note.value.trim()) { toast.add({ title: "Une note est nécessaire", description: v === "adjust" ? "Dis ce qu'il faut ajuster." : "Dis pourquoi tu rejettes.", color: "warning", icon: "i-lucide-pencil-line" }); return; }
+  const receipt = await verdict(props.card.task, v, note.value.trim());
+  if (!receipt.ok) { toast.add({ title: "Verdict non pris en compte", description: receipt.error.message, color: "error", icon: "i-lucide-circle-alert" }); return; }
+  toast.add({ title: { validate: "Go donné", adjust: "Cadrage renvoyé à l'ajustement", reject: "Cadrage rejeté" }[v], color: "success", icon: "i-lucide-check" });
+  note.value = "";
+}
+defineShortcuts({ meta_enter: () => awaiting.value && decide("validate") });
+const dstatus = computed(() => cardDeliveryStatus(props.card, props.detail.core?.delivery));
+const stopped = computed(() => dstatus.value.kind === "stopped");
+const nowMs = useState<number>("now", () => Date.now());
+const queueLine = computed(() => (props.card.testQueue ? testQueueLine(props.card.testQueue, nowMs.value) : ""));
+const attn = computed(() => awaiting.value || open.value.length > 0);
+const qText = computed(() => (fromCore.value ? `${open.value.length} ${open.value.length > 1 ? "questions sans réponse" : "question sans réponse"}` : `${open.value.length} ${open.value.length > 1 ? "questions ouvertes" : "question ouverte"}`));
+</script>
+
+<template>
+  <section class="bar" :data-attn="attn || undefined" :data-stopped="stopped || undefined" aria-label="Ce qui est attendu de toi">
+    <div class="left">
+      <template v-if="awaiting">
+        <p class="ask"><UIcon name="i-lucide-gavel" class="size-5 ic" />À toi : trancher</p>
+        <UButton v-if="open.length" :label="qText" icon="i-lucide-message-circle-question" trailing-icon="i-lucide-arrow-right" color="neutral" variant="outline" size="sm" class="qbtn" @click="emit('open-tab', 'questions')" />
+        <p v-if="open.length && fromCore" class="hint">La recommandation fait foi : le go reste possible sans réponse.</p>
+        <p v-else-if="!open.length" class="hint">Après le go, la proposition s'applique sans relecture du diff (ADR 0001).</p>
+      </template>
+      <template v-else-if="card.blocked?.kind === 'framing'">
+        <p class="ask stop"><UIcon name="i-lucide-triangle-alert" class="size-5 ic" aria-hidden="true" />Cadrage en échec : {{ card.blocked.reason }}.</p>
+        <p class="hint wide">Le cœur ne le relance pas seul : « Relancer » refait le cadrage.</p>
+      </template>
+      <template v-else-if="stopped">
+        <p class="ask stop"><UIcon name="i-lucide-triangle-alert" class="size-5 ic" aria-hidden="true" />Livraison arrêtée : {{ dstatus.cause }}. Le cœur ne la relance pas seul.</p>
+        <p class="hint wide">« Relancer » redonne un go à la livraison : le plafond d'itérations repart de zéro.</p>
+      </template>
+      <template v-else-if="card.testQueue?.retryable">
+        <p class="ask stop"><UIcon name="i-lucide-triangle-alert" class="size-5 ic" aria-hidden="true" />Les tests de la carte attendent trop : {{ queueLine }}.</p>
+        <p class="hint wide">« Relancer » arrête la livraison en cours puis la relance. « Fermer la carte » reste possible.</p>
+      </template>
+      <template v-else-if="open.length">
+        <p class="ask"><UIcon name="i-lucide-hand" class="size-5 ic" />{{ open.length > 1 ? `${open.length} questions attendent ta réponse` : "Une question attend ta réponse" }}</p>
+      </template>
+      <template v-else>
+        <p class="calm"><UIcon name="i-lucide-check" class="size-4" />Rien n'attend ta décision</p>
+        <p v-if="next" class="hint">Prochaine étape : {{ stepLabel(next.step) }}<template v-if="!detail.reduced && next.min > 0">, ~ <span class="num">{{ fmtDuration(next.min) }}</span></template></p>
+      </template>
+    </div>
+
+    <div v-if="awaiting" class="note" @focusin="focused = true" @focusout="focused = false">
+      <UTextarea v-model="note" :rows="focused || note ? 3 : 1" autoresize :maxrows="5" placeholder="Note pour Ajuster ou Rejeter" class="w-full" aria-label="Note du verdict" />
+    </div>
+    <div v-else class="grow" />
+
+    <div class="acts">
+      <template v-if="awaiting">
+        <UButton label="Go" icon="i-lucide-check" size="xl" @click="decide('validate')"><template #trailing><UKbd value="meta" /><UKbd value="enter" /></template></UButton>
+        <UButton label="Ajuster" icon="i-lucide-pencil-line" color="neutral" variant="outline" size="lg" @click="decide('adjust')" />
+        <UButton label="Rejeter" icon="i-lucide-x" color="error" variant="ghost" size="lg" @click="decide('reject')" />
+      </template>
+      <template v-else-if="stopped || card.blocked || card.testQueue?.retryable">
+        <CardRetryButton :task="card.task" size="lg" />
+        <UButton v-if="closable(card) && (stopped || card.blocked)" label="Fermer" icon="i-lucide-circle-x" color="neutral" variant="outline" size="lg" :disabled="closing" :aria-label="`Fermer la carte ${card.task}`" @click="closeCard(card.task)" />
+      </template>
+      <UButton v-else-if="open.length" label="Voir la question" size="lg" icon="i-lucide-message-circle-question" @click="emit('open-tab', 'questions')" />
+      <UButton v-if="thread" label="Orchestration" icon="i-lucide-messages-square" color="neutral" variant="outline" :aria-label="`Orchestration${thread.unread ? `, ${thread.unread} non lus` : ''}`" @click="dock.show(thread.id)">
+        <template v-if="thread.unread" #trailing><span class="badge num">{{ thread.unread }}</span></template>
+      </UButton>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.bar { display: flex; align-items: center; gap: 12px 20px; flex-wrap: wrap; padding: 10px 84px 10px 28px; margin: 0 -28px -48px; background: var(--sk-raised); border-top: 1px solid var(--sk-line2); box-shadow: 0 -6px 18px color-mix(in oklab, var(--sk-ink) 10%, transparent); position: sticky; bottom: 0; z-index: 20; }
+.bar[data-attn] { min-height: 76px; padding-top: 12px; padding-bottom: 12px; background: color-mix(in oklab, var(--sk-human) 11%, var(--sk-raised)); border-top: 2px solid var(--sk-human); box-shadow: 0 -10px 28px color-mix(in oklab, var(--sk-ink) 20%, transparent); animation: rise .35s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes rise { from { transform: translateY(16px); opacity: 0; } }
+.left { display: flex; flex-direction: column; gap: 4px; min-width: 200px; }
+.left p { margin: 0; }
+.ask { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; } .ic { color: var(--sk-human); }
+.calm { display: flex; align-items: center; gap: 7px; font-size: 14px; color: var(--sk-ink2); }
+.hint { font-size: 12.5px; color: var(--sk-ink2); max-width: 34ch; }
+.bar[data-stopped] { min-height: 64px; background: color-mix(in oklab, var(--sk-bad) 8%, var(--sk-raised)); border-top: 2px dashed var(--sk-bad); }
+.ask.stop { font-size: 15px; } .ask.stop .ic { color: var(--sk-bad); flex: none; } .hint.wide { max-width: 80ch; }
+.qbtn { align-self: flex-start; }
+.note { flex: 1 1 260px; min-width: 260px; max-width: 560px; }
+.note :deep(textarea) { white-space: pre-wrap; }
+.note :deep(textarea::placeholder) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grow { flex: 1; }
+.acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+.badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--sk-human); color: var(--sk-human-on); font-size: 11px; font-weight: 700; }
+</style>

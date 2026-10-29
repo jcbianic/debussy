@@ -1,0 +1,64 @@
+// Copié de debussy@791c1b0 (src/gateway/contract/card.ts), ne pas éditer ici.
+// Les cartes du tableau : l'étape, le cadrage, la file de tests, et la ligne de carte du snapshot.
+
+export type StepView = { id: string; label: string; waitCause?: string };
+
+export type FramingView = {
+  version: number;
+  status: "awaiting-verdict" | "validated" | "adjusting" | "rejected";
+  fields: Record<string, string>;
+  note?: string;
+};
+
+// Où en est la suite de tests d'une carte dans la file du cœur (une suite à la fois). Les instants sont en ISO : la durée écoulée
+// et le délai restant se calculent côté lecture (`deadline` − maintenant), le snapshot reste stable.
+export type CardTestQueue = {
+  // « queued » attend son tour (`since` : entrée dans la file) ; « running » s'exécute (`since` : son départ).
+  state: "queued" | "running";
+  since: string;
+  // Rang parmi les cartes en attente (1 = la prochaine) ; seulement pour « queued ».
+  position?: number;
+  // Échéance de la suite en cours (départ + `testTimeoutMs`) ; seulement pour « running ».
+  deadline?: string;
+  // Remises en file après dépassement de délai, depuis le dernier go.
+  requeues: number;
+  // Une suite coincée en file (au-delà du seuil de `test-queue-stalled`, ou remise en file) : la commande `retry` la relance.
+  retryable?: true;
+};
+
+export type CardView = {
+  // Le contexte de travail de la carte : « self », l'un des contextes que l'instance déclare (`Snapshot.contexts`) : une étiquette
+  // dans le workflow de « self », ou un contexte de production qui a son propre workflow et son dépôt.
+  context: string;
+  task: string;
+  step: string;
+  // Entrée dans l'étape courante, ISO. La durée se calcule côté lecture : le snapshot reste stable.
+  since: string;
+  title?: string;
+  description?: string;
+  framing?: FramingView;
+  // Le thème du cadrage (`framing.fields.theme`) : le sujet sous lequel le board range la carte (regroupement par sujet).
+  theme?: string;
+  // Optionnels : le cœur ne les produit pas encore (voir FUTURE_FEATURES), un adaptateur peut les fournir.
+  session?: string;
+  // Le lieu de la session en cours de la carte (local|cloud) ; absent quand aucune session ne tourne pour elle.
+  where?: "local" | "cloud";
+  pr?: { n: number; state: "draft" | "open" | "merged" | "closed"; checks: "pass" | "fail" | "pending" };
+  // Du go à l'atterrissage, pour une carte livrée (ADR 0004, tranche 2).
+  deliveryMs?: number;
+  // Carte livrée dont le commit atterri n'est pas encore dans le cœur en marche : « en attente de publication ».
+  unpublished?: true;
+  // La PR de la carte (ADR 0011), dès qu'elle est ouverte : `pr.opened`, `landing.awaiting-merge` ou `landing.succeeded`.
+  publishPr?: { url: string };
+  // À l'atterrissage, la PR attend une fusion humaine (fusion automatique désactivée) : « en attente de fusion ».
+  awaitingMerge?: true;
+  // Empreinte stable du contenu de la carte (jamais de l'horloge) : la console recharge le détail quand elle change.
+  rev?: string;
+  // Livraison arrêtée (dernier événement de livraison = `delivery.stopped`, effacé par un `build.started` ultérieur) :
+  // la même règle que `DeliveryDetailView.stopped`, mais lisible sans ouvrir la fiche.
+  stopped?: { reason: string; at: string };
+  // Bloquée jusqu'à une action humaine : livraison arrêtée ou cadrage en échec. La commande `retry` la relance.
+  blocked?: { kind: "delivery" | "framing"; reason: string; at: string };
+  // La suite de tests de la carte attend son tour ou s'exécute ; absent sinon.
+  testQueue?: CardTestQueue;
+};

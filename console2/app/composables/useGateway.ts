@@ -1,0 +1,167 @@
+// Le seam côté client : un snapshot réactif, son flux, et l'envoi de commandes. Tout passe par le BFF (/api/*).
+import { parseSnapshot, type Command, type FutureFeature, type Receipt, type SettingsFeature, type Snapshot } from "@contract";
+import { isReactive, markRaw, toRaw } from "vue";
+
+import { isDelta, reconcile } from "../../wire/delta";
+import { hasFeature, providesFeature } from "../utils/features";
+import { share } from "../utils/share";
+import { createWatchdog } from "../utils/watchdog";
+
+export type LinkStatus = "idle" | "live" | "reconnecting";
+
+// Un onglet caché ne parse ni ne réaffiche rien. Les différences se suivent (chacune part de la précédente) : il n'en garde aucune, note
+// qu'il en a manqué, et au retour rouvre le flux, dont le premier message est le dernier état entier. Caché depuis plus de
+// HIDDEN_CLOSE_MS, il ferme aussi son flux (le cœur ne lui envoie plus rien) et le rouvre de même.
+const HIDDEN_CLOSE_MS = 60_000;
+
+let source: EventSource | undefined;
+let reopen: ReturnType<typeof setTimeout> | undefined;
+let watchdog: ReturnType<typeof createWatchdog> | undefined;
+let missed = false;
+let parkTimer: ReturnType<typeof setTimeout> | undefined;
+let wired = false;
+
+export function useGateway() {
+  const snapshot = useState<Snapshot | null>("gw-snapshot", () => null);
+  const status = useState<LinkStatus>("gw-status", () => "idle");
+  const error = useState<string | null>("gw-error", () => null);
+  // Instant du dernier snapshot reçu : sert à dire « dernières données il y a N s » quand le flux se coupe.
+  const lastAt = useState<number | null>("gw-last-at", () => null);
+
+  // Adopte un snapshot reçu. Il est lu, jamais muté : `markRaw` lui évite des proxys profonds (un accès coûtait un proxy par carte et
+  // par champ), et `share` garde l'identité de tout ce qui n'a pas changé : seules les cartes qui ont bougé se recalculent et se réaffichent.
+  function adopt(next: Snapshot) {
+    const current = snapshot.value;
+    const prev = current ? toRaw(current) : null;
+    let merged = prev ? share(prev, next) : next;
+    // Celui du rendu serveur arrive enveloppé de proxys profonds : on le remplace par un objet brut, même à contenu égal.
+    if (current && isReactive(current) && merged === prev) merged = { ...prev };
+    snapshot.value = markRaw(merged);
+    lastAt.value = Date.now();
+    error.value = null;
+  }
+
+  async function refresh() {
+    try {
+      adopt(parseSnapshot(await $fetch("/api/state")));
+    } catch (e) {
+      error.value = (e as { data?: { message?: string }; message?: string }).data?.message ?? (e as Error).message;
+    }
+  }
+
+  // Flux en direct : le navigateur se reconnecte seul ; à chaque message on remplace l'état.
+  function connect() {
+    if (import.meta.server || source) return;
+    if (!wired) {
+      wired = true;
+      document.addEventListener("visibilitychange", onVisibility);
+    }
+    open();
+  }
+  function applyData(data: string) {
+    try {
+      adopt(parseSnapshot(JSON.parse(data)));
+      status.value = "live";
+    } catch (e) {
+      error.value = (e as Error).message;
+    }
+  }
+  // Une différence part de la révision précédente : appliquée sur elle, ignorée si on a déjà mieux (une relecture directe a pu devancer),
+  // et si un maillon manque, on rouvre le flux, dont le premier message est l'état entier. Le résultat est validé comme un snapshot reçu.
+  function applyDelta(data: string) {
+    try {
+      const delta: unknown = JSON.parse(data);
+      if (!isDelta(delta)) throw new Error("différence invalide reçue du cœur");
+      const current = snapshot.value ? toRaw(snapshot.value) : null;
+      const outcome = reconcile(current, delta);
+      if (outcome.action === "resync") return resync();
+      if (outcome.action === "apply") adopt(parseSnapshot(outcome.next));
+      lastAt.value = Date.now();
+      status.value = "live";
+    } catch (e) {
+      error.value = (e as Error).message;
+      resync();
+    }
+  }
+  function resync() {
+    watchdog?.stop();
+    source?.close();
+    clearTimeout(reopen);
+    open();
+  }
+  function onVisibility() {
+    clearTimeout(parkTimer);
+    if (document.hidden) {
+      parkTimer = setTimeout(() => {
+        source?.close();
+        source = undefined;
+        missed = true;
+        watchdog?.stop();
+        clearTimeout(reopen);
+      }, HIDDEN_CLOSE_MS);
+      return;
+    }
+    if (!source) open();
+    else if (missed) resync();
+    missed = false;
+  }
+  function open() {
+    const es = (source = new EventSource("/api/stream"));
+    // Flux muet (ni ping ni snapshot) : on le dit, puis on ferme et on rouvre /api/stream.
+    watchdog ??= createWatchdog(() => {
+      status.value = "reconnecting";
+      source?.close();
+      clearTimeout(reopen);
+      open();
+    });
+    watchdog.arm();
+    es.addEventListener("ping", () => watchdog?.arm());
+    for (const name of ["snapshot", "delta"] as const) {
+      es.addEventListener(name, (event) => {
+        // Les messages d'un flux que l'on a refermé (resync) n'ont plus cours.
+        if (es !== source) return;
+        watchdog?.arm();
+        if (document.hidden) {
+          // Rien à montrer : on ne parse rien, on note qu'il faudra l'état entier au retour.
+          missed = true;
+          lastAt.value = Date.now();
+          status.value = "live";
+          return;
+        }
+        const data = (event as MessageEvent).data as string;
+        if (name === "snapshot") applyData(data);
+        else applyDelta(data);
+      });
+    }
+    es.onerror = () => {
+      if (es !== source) return;
+      status.value = "reconnecting";
+      // Une réponse d'erreur ferme le flux pour de bon (pas de reconnexion native) : on le rouvre nous-mêmes.
+      if (es.readyState === EventSource.CLOSED) {
+        es.close();
+        clearTimeout(reopen);
+        reopen = setTimeout(open, 3000);
+      }
+    };
+  }
+
+  async function send(command: Command): Promise<Receipt> {
+    try {
+      // Le BFF répond toujours par un reçu, même pour un refus (400, 409, 501, 503).
+      return (await $fetch<Receipt>("/api/command", { method: "POST", body: command, ignoreResponseError: true })) as Receipt;
+    } catch (e) {
+      return { ok: false, error: { code: "unavailable", message: (e as Error).message } };
+    }
+  }
+
+  // Vrai cœur (CONSOLE_CORE_URL) ou démo mock : les écrans simulés n'existent que dans la démo.
+  const dataSource = useState<"live" | "mock">("data-source", () => "mock");
+  const live = computed(() => dataSource.value === "live");
+  // `has` : fonctionnalités d'avant `Snapshot.features` (absentes de `unavailable`). `provides` : celles nées après, les Réglages
+  // compris, servies seulement si le cœur les nomme (ADR 0012). Une fonctionnalité de Réglages se teste toujours par `provides`.
+  const has = (feature: FutureFeature) => hasFeature(snapshot.value, feature);
+  const provides = (feature: SettingsFeature) => providesFeature(snapshot.value, feature);
+  const can = (kind: Command["kind"]) => !!snapshot.value?.capabilities.includes(kind);
+
+  return { snapshot, status, error, lastAt, live, refresh, connect, send, has, provides, can };
+}

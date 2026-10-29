@@ -1,0 +1,96 @@
+// Modèle pur du board : regroupement par sujet et activité « vivante » des cartes. Aucune horloge, aucun Nuxt.
+//
+// Sujet : le thème que le cœur pose sur la carte quand il le connaît (capacité `themes`) ; à défaut, un sujet déduit
+// du titre par des règles ordonnées (la première qui correspond gagne). Un sujet déduit se reconnaît à `inferred`.
+// Vivant : une carte est vivante quand elle consomme du quota maintenant, c'est-à-dire qu'une session tourne pour elle.
+
+export type SubjectCard = { task: string; title: string; theme?: string };
+export type Subject = { name: string; inferred: boolean };
+
+export const NO_SUBJECT = "Autres";
+
+// Ordre = priorité : « Fermer une carte » est une affaire de fermeture avant d'être une affaire de board.
+const RULES: { name: string; test: RegExp }[] = [
+  { name: "Fermeture", test: /\bferm(er|é|ée|eture)\b|\bclose\b|« ?fermer ?»/i },
+  { name: "Livraison", test: /\blivr(é|ée|aison)\b|publication|atterri|atterrissage|\bsync\b/i },
+  { name: "Board & cartes", test: /\bboard\b|carte repli|colonne|swimlane|\bcard ?tile\b|densité/i },
+  { name: "Fiche de carte", test: /\bfiche\b|page de détail|détail d'une/i },
+  { name: "Quota & compte", test: /quota|compte claude|\bcompte\b/i },
+  { name: "Sessions", test: /\bsessions?\b|cadrage|framing|reprise/i },
+  { name: "Console & instance", test: /console|favicon|branding|\brail\b|bandeau|\bheader\b|instance|version|icône|icone/i },
+];
+
+export function subjectOf(card: SubjectCard): Subject {
+  if (card.theme) return { name: card.theme, inferred: false };
+  const hit = RULES.find((r) => r.test.test(card.title));
+  return { name: hit?.name ?? NO_SUBJECT, inferred: true };
+}
+
+export type Lane<T> = { subject: string; inferred: boolean; cards: T[] };
+
+// Les sujets, du plus actif au moins actif : d'abord ceux qui ont des cartes vivantes, puis ceux qui ont des cartes
+// non terminées, puis le nombre de cartes. « Autres » ferme toujours la marche.
+export function lanesOf<T extends SubjectCard & { step: string }>(cards: T[], isLive: (c: T) => boolean, isTerminal: (c: T) => boolean): Lane<T>[] {
+  const by = new Map<string, Lane<T>>();
+  for (const c of cards) {
+    const s = subjectOf(c);
+    const lane = by.get(s.name) ?? { subject: s.name, inferred: s.inferred, cards: [] };
+    lane.cards.push(c);
+    by.set(s.name, lane);
+  }
+  const rank = (l: Lane<T>) => [l.cards.filter(isLive).length, l.cards.filter((c) => !isTerminal(c)).length, l.cards.length];
+  return [...by.values()].sort((a, b) => {
+    if (a.subject === NO_SUBJECT) return 1;
+    if (b.subject === NO_SUBJECT) return -1;
+    const [ra, rb] = [rank(a), rank(b)];
+    return rb[0]! - ra[0]! || rb[1]! - ra[1]! || rb[2]! - ra[2]! || a.subject.localeCompare(b.subject);
+  });
+}
+
+// Les `n` dernières cartes (sinceMin croissant : la plus récente d'abord), à plat ; les autres, dans leur ordre d'origine, pour l'archive.
+export function splitRecent<T extends { sinceMin: number }>(cards: T[], n = 12): { recent: T[]; archive: T[] } {
+  const recent = [...cards].sort((a, b) => a.sinceMin - b.sinceMin).slice(0, n);
+  const kept = new Set(recent);
+  return { recent, archive: cards.filter((c) => !kept.has(c)) };
+}
+
+// Ce qu'une carte consomme en ce moment. `where` : sur cette machine ou dans le nuage (ce qui pèse sur la machine).
+export type Live = { id: string; role: string; minutes: number; costUsd?: number; budgetUsd?: number; where?: "local" | "cloud"; waitingHuman?: boolean };
+
+// Tâche → ses sessions vivantes, la plus ancienne d'abord. Une carte peut en avoir plusieurs (build + review).
+export function liveByTask<S extends { task: string }>(sessions: S[], toLive: (s: S) => Live | null): Map<string, Live[]> {
+  const out = new Map<string, Live[]>();
+  for (const s of sessions) {
+    const l = toLive(s);
+    if (l) out.set(s.task, [...(out.get(s.task) ?? []), l]);
+  }
+  for (const l of out.values()) l.sort((a, b) => b.minutes - a.minutes);
+  return out;
+}
+
+export type Burn = { sessions: number; costUsd: number; cards: number };
+export const burnOf = (live: Map<string, Live[]>): Burn => {
+  const all = [...live.values()].flat();
+  return { sessions: all.length, costUsd: all.reduce((n, l) => n + (l.costUsd ?? 0), 0), cards: live.size };
+};
+
+// Colonnes empilées (bloc `board.columns` du workflow, commit 01f3168) : chaque colonne du board porte une ou plusieurs
+// étapes, empilées verticalement. Les étapes que la configuration oublie gardent leur propre colonne, à la fin.
+export type Stack = string[];
+export const DEFAULT_STACKS: Stack[] = [["framing", "awaiting-verdict"], ["building", "review"], ["landing", "delivered", "closed", "rejected"]];
+export function stacksOf(stepIds: string[], config: Stack[] = DEFAULT_STACKS): Stack[] {
+  const known = new Set(stepIds);
+  const stacks = config.map((s) => s.filter((id) => known.has(id))).filter((s) => s.length);
+  const placed = new Set(stacks.flat());
+  return [...stacks, ...stepIds.filter((id) => !placed.has(id)).map((id) => [id])];
+}
+
+// Ce que fait une carte, en trois états qu'on ne confond pas : elle attend l'humain, elle tourne (une session consomme du
+// quota), ou elle est à l'arrêt (étape active sans session). `known: false` = le cœur ne dit pas ses sessions : jamais « à l'arrêt ».
+export type Activity = "needs-you" | "live" | "idle" | "done" | "unknown";
+export function activityOf(card: { step: string; blocker?: string }, live: boolean, known: boolean, isTerminal: (step: string) => boolean): Activity {
+  if (isTerminal(card.step)) return "done";
+  if (card.step === "awaiting-verdict" || card.blocker) return "needs-you";
+  if (live) return "live";
+  return known ? "idle" : "unknown";
+}

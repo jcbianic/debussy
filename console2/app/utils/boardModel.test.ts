@@ -1,0 +1,66 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { activityOf, burnOf, lanesOf, splitRecent, stacksOf, liveByTask, NO_SUBJECT, subjectOf } from "./boardModel.ts";
+
+test("le thème du cœur l'emporte, et n'est pas déduit", () => {
+  assert.deepEqual(subjectOf({ task: "a", title: "Fermer une carte", theme: "Chartes" }), { name: "Chartes", inferred: false });
+});
+
+test("le sujet se déduit du titre, la première règle gagne", () => {
+  const s = (title: string) => subjectOf({ task: "a", title }).name;
+  assert.equal(s("Bouton « Fermer » sur les cartes en cours"), "Fermeture");
+  assert.equal(s("Carte repliée du board : le nom ouvre la ligne"), "Board & cartes");
+  assert.equal(s("Carte livrée : badge « en attente de publication »"), "Livraison");
+  assert.equal(s("La page de détail d'une fiche est cassée"), "Fiche de carte");
+  assert.equal(s("Sonder le quota d'usage Claude"), "Quota & compte");
+  assert.equal(s("Une phrase sans rapport"), NO_SUBJECT);
+  assert.equal(subjectOf({ task: "a", title: "Une phrase sans rapport" }).inferred, true);
+});
+
+test("les sujets les plus actifs passent devant, « Autres » ferme la marche", () => {
+  const cards = [
+    { task: "1", step: "delivered", title: "Console : favicon" },
+    { task: "2", step: "delivered", title: "Console : bandeau" },
+    { task: "3", step: "building", title: "Board : colonnes" },
+    { task: "4", step: "building", title: "Fermer une carte" },
+    { task: "5", step: "framing", title: "Sans rapport" },
+  ];
+  const lanes = lanesOf(cards, (c) => c.task === "4", (c) => c.step === "delivered");
+  assert.deepEqual(lanes.map((l) => l.subject), ["Fermeture", "Board & cartes", "Console & instance", NO_SUBJECT]);
+});
+
+test("les sessions vivantes se rangent par tâche, la plus ancienne d'abord, et se totalisent", () => {
+  const live = liveByTask(
+    [{ task: "a", m: 3, c: 0.5 }, { task: "a", m: 9, c: 0.25 }, { task: "b", m: 1, c: 0 }, { task: "c", m: 0, c: 0, off: true }],
+    (s) => (("off" in s) ? null : { id: String(s.m), role: "build", minutes: s.m, costUsd: s.c }),
+  );
+  assert.deepEqual(live.get("a")!.map((l) => l.minutes), [9, 3]);
+  assert.equal(live.has("c"), false);
+  assert.deepEqual(burnOf(live), { sessions: 3, costUsd: 0.75, cards: 2 });
+});
+
+test("les colonnes empilées suivent la config, ignorent les étapes inconnues et gardent les oubliées à la fin", () => {
+  const ids = ["framing", "awaiting-verdict", "building", "review", "landing", "delivered", "rejected", "closed"];
+  assert.deepEqual(stacksOf(ids), [["framing", "awaiting-verdict"], ["building", "review"], ["landing", "delivered", "closed", "rejected"]]);
+  assert.deepEqual(stacksOf(["building", "review"], [["building", "ghost"], ["review"]]), [["building"], ["review"]]);
+});
+
+test("trois états distincts : à toi, en cours, à l'arrêt", () => {
+  const done = (s: string) => s === "delivered";
+  assert.equal(activityOf({ step: "awaiting-verdict" }, true, true, done), "needs-you");
+  assert.equal(activityOf({ step: "building", blocker: "?" }, false, true, done), "needs-you");
+  assert.equal(activityOf({ step: "building" }, true, true, done), "live");
+  assert.equal(activityOf({ step: "building" }, false, true, done), "idle");
+  assert.equal(activityOf({ step: "building" }, false, false, done), "unknown");
+  assert.equal(activityOf({ step: "delivered" }, true, true, done), "done");
+});
+
+test("les 12 dernières cartes passent à plat, la plus récente d'abord ; le reste va à l'archive", () => {
+  const cards = Array.from({ length: 15 }, (_, i) => ({ task: `t${i}`, sinceMin: ((i * 7) % 15) * 10 + i }));
+  const { recent, archive } = splitRecent(cards);
+  assert.equal(recent.length, 12);
+  assert.equal(archive.length, 3);
+  assert.deepEqual(recent.map((c) => c.sinceMin), recent.map((c) => c.sinceMin).sort((a, b) => a - b));
+  assert.ok(Math.max(...recent.map((c) => c.sinceMin)) < Math.min(...archive.map((c) => c.sinceMin)));
+  assert.deepEqual(splitRecent(cards.slice(0, 5)).archive, []);
+});

@@ -1,0 +1,58 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { CardView } from "@contract";
+import { contextsOf, shortTitle, stepLabel, stepsOf, stepTint, TITLE_MAX, toCard } from "./cards.ts";
+
+const NOW = Date.parse("2026-10-28T10:00:00Z");
+const view: CardView = { context: "self", task: "si-0001", step: "building", since: "2026-10-28T09:30:00Z" };
+
+test("une carte minimale : le titre est la tâche, la durée se compte depuis l'entrée dans l'étape, rien d'autre n'est inventé", () => {
+  const c = toCard(view, NOW);
+  assert.equal(c.title, "si-0001");
+  assert.equal(c.sinceMin, 30);
+  assert.equal(c.trigger, "");
+  assert.equal(c.deliveryMin, undefined);
+  assert.equal("stopped" in c, false);
+});
+test("une horloge en retard sur le cœur ne remonte pas dans le futur", () => {
+  assert.equal(toCard({ ...view, since: "2026-10-28T10:05:00Z" }, NOW).sinceMin, 0);
+});
+test("le cadrage, le titre, le délai de livraison (en minutes arrondies) et l'arrêt du cœur sont repris", () => {
+  const c = toCard({
+    ...view, title: "Réduire l'attente", deliveryMs: 15 * 60_000 + 20_000, stopped: { reason: "no-commit", at: "2026-10-28T09:45:00Z" },
+    framing: { version: 2, status: "validated", fields: { trigger: "CI lente", title: "x" } },
+  }, NOW);
+  assert.equal(c.title, "Réduire l'attente");
+  assert.equal(c.trigger, "CI lente");
+  assert.equal(c.deliveryMin, 15);
+  assert.deepEqual(c.stopped, { reason: "no-commit", at: "2026-10-28T09:45:00Z" });
+  assert.deepEqual(c.framing && { version: c.framing.version, status: c.framing.status }, { version: 2, status: "validated" });
+});
+
+test("les étapes gardent l'ordre du cœur et reçoivent leur aide ; une étape inconnue a une aide vide", () => {
+  assert.deepEqual(stepsOf([{ id: "framing", label: "Cadrage" }, { id: "autre", label: "Autre" }]), [
+    { id: "framing", label: "Cadrage", hint: "L'agent rédige le cadrage" },
+    { id: "autre", label: "Autre", hint: "" },
+  ]);
+});
+test("un contexte connu a sa couleur, un contexte inconnu la couleur neutre", () => {
+  assert.deepEqual(contextsOf([{ id: "self", label: "Self" }, { id: "x", label: "X" }]), [
+    { id: "self", label: "Self", hint: "", color: "var(--sk-accent)" },
+    { id: "x", label: "X", hint: "", color: "var(--sk-ink3)" },
+  ]);
+});
+
+test("un titre court est gardé tel quel, la première phrase seule compte", () => {
+  assert.equal(shortTitle("  Réduire   l'attente. Le reste est du détail "), "Réduire l'attente");
+});
+test("un titre long est coupé à un mot, avec une ellipse, sous la limite", () => {
+  const t = shortTitle("Une très longue étiquette qui dépasse largement la limite de quarante-huit caractères");
+  assert.ok(t.endsWith("…"));
+  assert.ok(t.length <= TITLE_MAX + 1);
+  assert.equal(t, "Une très longue étiquette qui dépasse largement…");
+});
+test("libellé et teinte d'une étape : un identifiant inconnu est rendu tel quel", () => {
+  assert.equal(stepLabel("awaiting-verdict"), "À trancher");
+  assert.equal(stepLabel("inconnue"), "inconnue");
+  assert.equal(stepTint("review"), "var(--st-review)");
+});

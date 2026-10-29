@@ -1,0 +1,183 @@
+<script setup lang="ts">
+import { featuredOf } from "~/utils/home";
+const { newTask } = useOverlays();
+const cardId = useCardRoute();
+const { gw, cards, context: ctxFilter, card, pipeline, waitingSelf, waitingProd, waitingYou, runningSessions, vThreads, instance, contextInfo, contexts, drift } = useConsole();
+const NuxtLinkC = resolveComponent("NuxtLink");
+const { collapsed: wide, toggle } = useSidebar();
+const nav = useNav();
+// En tiroir (largeur étroite), la barre est toujours dépliée.
+const collapsed = computed(() => wide.value && !nav.narrow.value);
+const route = useRoute();
+defineShortcuts({ meta_b: toggle });
+
+const running = runningSessions;
+const unread = computed(() => vThreads.value.reduce((n, t) => n + t.unread, 0));
+
+// Deux boards distincts : l'auto-amélioration (l'usine qui s'améliore) et la production (le travail que l'usine rend).
+const flow = computed(() => [
+  { label: "Production", sub: contextInfo.value && contextInfo.value.id !== "self" ? `contexte ${contextInfo.value.label}` : contexts.value.filter((c) => c.id !== "self").map((c) => c.label).join(" · "), icon: "i-lucide-factory", to: "/board/production", soon: !gw.has("production-board"), flow: gw.has("production-board") ? pipeline("production") : undefined, badge: waitingProd.value, tone: "human", hint: `${waitingProd.value} à trancher ou à répondre` },
+  { label: "Auto-amélioration", sub: "Mauricio s'améliore", icon: "i-lucide-infinity", to: "/board/self", flow: pipeline("self"), badge: waitingSelf.value, tone: "human", hint: `${waitingSelf.value} à trancher ou à répondre` },
+  { label: "Conversations", sub: "", icon: "i-lucide-messages-square", to: "/conversations", soon: !gw.has("conversations"), badge: unread.value, tone: "info", hint: `${unread.value} non lus` },
+]);
+const cur = computed(() => (cardId.value ? card(cardId.value) : undefined));
+const curBoard = computed(() => (cur.value ? (cur.value.context === "self" ? "/board/self" : "/board/production") : null));
+// Sur une carte : le prochain à trancher exclut la carte affichée.
+const nextShown = computed(() => featuredOf(cards.value, ctxFilter.value, cardId.value ?? undefined));
+const router = useRouter();
+const scrollTop = async (to: string) => { if (route.path !== to) await router.push(to); window.scrollTo({ top: 0, behavior: "smooth" }); nav.open.value = false; };
+// « À toi » : ce que le contexte actif attend de l'humain, le même nombre que sur l'Accueil (les badges des boards gardent leur périmètre).
+const waitingTotal = waitingYou;
+const on = (to: string) => route.path === to || route.path.startsWith(to + "/");
+const inControl = computed(() => on("/control") || on("/sessions"));
+const inSettings = computed(() => on("/instance"));
+</script>
+
+<template>
+  <aside id="rail" class="rail" :data-collapsed="collapsed || undefined" :data-drawer="nav.open.value || undefined" :role="nav.narrow.value ? 'dialog' : undefined" :aria-modal="nav.narrow.value && nav.open.value ? 'true' : undefined" aria-label="Navigation principale">
+    <div class="brand">
+      <NuxtLink to="/" class="id" :aria-label="`${instance.label}, accueil`">
+        <span class="logo"><img :src="brandIconOf(gw.snapshot.value)" alt="" width="40" height="40"></span>
+        <span v-if="!collapsed" class="who"><b>{{ instance.label }}</b><small>sur Debussy</small></span>
+      </NuxtLink>
+      <button v-if="nav.narrow.value" type="button" class="fold" aria-label="Fermer la navigation" @click="nav.open.value = false"><UIcon name="i-lucide-x" class="size-[18px]" /></button>
+      <UTooltip v-else :text="collapsed ? 'Déplier la barre latérale' : 'Replier la barre latérale'" :content="{ side: 'right' }" :kbds="['meta', 'B']">
+        <button type="button" class="fold" :aria-label="collapsed ? 'Déplier la barre latérale' : 'Replier la barre latérale'" :aria-expanded="!collapsed" @click="toggle">
+          <UIcon :name="collapsed ? 'i-lucide-panel-left-open' : 'i-lucide-panel-left-close'" class="size-[18px]" />
+        </button>
+      </UTooltip>
+    </div>
+
+    <UTooltip v-if="gw.has('contexts')" text="Contexte" :kbds="['C', '0-3']" :content="{ side: 'right' }" :disabled="!collapsed"><div class="ctxwrap"><ContextSwitcher :collapsed="collapsed" /></div></UTooltip>
+
+    <nav class="group" aria-label="Accueil">
+      <UTooltip text="Accueil" :content="{ side: 'right' }" :disabled="!collapsed">
+        <NuxtLink to="/" class="link" :aria-current="route.path === '/' ? 'page' : undefined">
+          <UIcon name="i-lucide-house" class="size-[18px] ico" />
+          <span v-if="!collapsed" class="txt"><b>Accueil</b></span>
+        </NuxtLink>
+      </UTooltip>
+    </nav>
+
+    <nav class="group" aria-label="Flux">
+      <p v-if="!collapsed" class="cap"><span>Flux</span><span v-if="waitingTotal" class="tot num">{{ waitingTotal }} à toi</span></p>
+      <UTooltip v-if="cardId && !nextShown" text="Aucun autre à trancher" :content="{ side: 'right' }" :disabled="!collapsed">
+        <span class="link calm none"><UIcon name="i-lucide-gavel" class="size-[18px] ico" /><span v-if="!collapsed" class="txt"><b>Prochain à trancher</b><small>Aucun autre à trancher</small></span></span>
+      </UTooltip>
+      <UTooltip v-else-if="cardId && nextShown" :text="`Prochain à trancher : ${nextShown.title}`" :content="{ side: 'right' }" :disabled="!collapsed">
+        <NuxtLink :to="`/board/tasks/${nextShown.task}`" class="link calm">
+          <UIcon name="i-lucide-gavel" class="size-[18px] ico" />
+          <span v-if="!collapsed" class="txt"><b>Prochain à trancher</b><small class="tr">{{ nextShown.title }}</small></span>
+          <span v-if="waitingTotal" class="badge" data-tone="human"><span aria-hidden="true">{{ waitingTotal }}</span><span class="sr-only">{{ waitingTotal }} à toi</span></span>
+        </NuxtLink>
+      </UTooltip>
+      <UTooltip v-else-if="nextShown" :text="`Prochain à trancher : ${nextShown.title}`" :content="{ side: 'right' }" :disabled="!collapsed">
+        <NuxtLink :to="`/board/tasks/${nextShown.task}`" class="next"><UIcon name="i-lucide-gavel" class="size-4" /><span v-if="!collapsed">Prochain à trancher</span><UIcon v-if="!collapsed" name="i-lucide-arrow-right" class="size-4 ml-auto" /></NuxtLink>
+      </UTooltip>
+      <template v-for="l in flow" :key="l.to">
+      <UTooltip :text="`${l.label} · ${l.hint}`" :content="{ side: 'right' }" :disabled="!collapsed">
+        <component :is="l.soon ? 'span' : NuxtLinkC" :to="l.soon ? undefined : l.to" class="link" :aria-disabled="l.soon || undefined" :class="{ soon: l.soon, here: !l.soon && curBoard === l.to }" :aria-current="!l.soon ? (curBoard === l.to ? 'location' : on(l.to) ? 'page' : undefined) : undefined">
+          <UIcon :name="l.icon" class="size-[18px] ico" />
+          <span v-if="!collapsed" class="txt"><b>{{ l.label }}</b><small v-if="l.sub">{{ l.sub }}</small><span v-if="l.flow" class="pipe" role="img" :aria-label="`Étapes : ${l.flow.map((f) => `${f.label} ${f.n}`).join(', ')}`"><i v-for="f in l.flow" :key="f.id" :data-step="f.id" :style="{ flex: f.n || 0 }" :title="`${f.label} : ${f.n}`" /></span></span>
+          <span v-if="l.soon && !collapsed" class="later">bientôt</span>
+          <span v-else-if="l.badge" class="badge" :data-tone="l.tone"><span aria-hidden="true">{{ l.badge }}</span><span class="sr-only">{{ l.hint }}</span></span>
+        </component>
+      </UTooltip>
+      <NuxtLink v-if="cur && curBoard === l.to && !collapsed" :to="`/board/tasks/${cur.task}`" class="child" :aria-label="`Carte ouverte ${cur.task} : ${cur.title}, retour en haut`" @click.prevent="scrollTop(`/board/tasks/${cur.task}`)">
+        <ContextChip :context="cur.context" size="sm" /><code>{{ cur.task }}</code><span class="tt">{{ cur.title }}</span>
+      </NuxtLink>
+      </template>
+    </nav>
+
+    <div class="foot">
+      <UTooltip v-if="cardId && gw.can('problem')" text="Nouvelle tâche" :kbds="['meta', 'J']" :content="{ side: 'right' }" :disabled="!collapsed">
+        <button type="button" class="newbtn" aria-label="Nouvelle tâche" @click="newTask = true">
+          <UIcon name="i-lucide-plus" class="size-[18px]" />
+          <template v-if="!collapsed"><span class="nl">Nouvelle tâche</span><UKbd value="meta" /><UKbd value="J" /></template>
+        </button>
+      </UTooltip>
+      <UTooltip :text="`Panneau de contrôle · ${running} session${running > 1 ? 's' : ''} en cours`" :content="{ side: 'right' }" :disabled="!collapsed">
+        <NuxtLink to="/control" class="link slim" :aria-current="inControl ? 'page' : undefined">
+          <UIcon name="i-lucide-radar" class="size-[18px] ico" />
+          <span v-if="!collapsed" class="txt"><b>Panneau de contrôle</b><small v-if="gw.has('sessions')" class="run">{{ running }} session{{ running > 1 ? "s" : "" }} en cours</small></span>
+        </NuxtLink>
+      </UTooltip>
+      <UTooltip text="Réglages de l'instance" :content="{ side: 'right' }" :disabled="!collapsed">
+        <NuxtLink to="/instance" class="link slim" :aria-current="inSettings ? 'page' : undefined">
+          <UIcon name="i-lucide-settings" class="size-[18px] ico" />
+          <span v-if="!collapsed" class="txt"><b>Réglages</b></span>
+          <span v-if="drift" class="alert"><span class="sr-only">{{ drift }} composant(s) en retard de version</span></span>
+        </NuxtLink>
+      </UTooltip>
+      
+    </div>
+  </aside>
+</template>
+
+<style scoped>
+.rail { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 6px; padding: 14px 10px 10px; background: var(--sk-rail-bg); color: var(--sk-rail-ink); border-right: 1px solid var(--sk-rail-line); overflow-y: auto; overflow-x: hidden; }
+.rail :focus-visible { outline-color: var(--sk-rail-ink); }
+.brand { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 0 8px; }
+[data-collapsed] .brand { flex-direction: column; gap: 8px; }
+.id { display: flex; align-items: center; gap: 11px; min-width: 0; color: var(--sk-rail-ink); text-decoration: none; }
+.logo { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: calc(var(--sk-radius) * 1.6); background: var(--sk-logo-tile); box-shadow: 0 0 0 1px rgb(255 255 255 / .1); }
+.logo img { width: 34px; height: 34px; object-fit: contain; }
+.who { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.who b { font: var(--sk-title-weight) 17px/1.1 var(--sk-font-display); letter-spacing: .14em; text-transform: uppercase; }
+.who small { margin-top: 3px; font: 11px var(--sk-font-mono); color: var(--sk-rail-ink2); letter-spacing: .04em; }
+.fold { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-rail-ink2); cursor: pointer; }
+.fold:hover { background: var(--sk-rail-on); color: var(--sk-rail-ink); }
+
+
+.group { display: flex; flex-direction: column; gap: 1px; margin-top: 4px; }
+.cap { font-size: 11px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 4px 10px 5px; font: 600 10.5px/1 var(--sk-font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--sk-rail-ink2); }
+.link { display: flex; align-items: center; gap: 11px; padding: 8px 10px; border-radius: var(--sk-radius); color: var(--sk-rail-ink2); text-decoration: none; position: relative; }
+[data-collapsed] .link { justify-content: center; padding: 9px 0; }
+.link:hover { background: var(--sk-rail-on); color: var(--sk-rail-ink); }
+.link[aria-current] { background: var(--sk-rail-on); color: var(--sk-rail-ink); }
+.txt { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+.txt b { font-weight: 500; font-size: 14px; } .link[aria-current] .txt b { font-weight: 600; }
+.txt small { font-size: 12px; }
+.run { color: var(--sk-ink3); }
+.slim { padding: 7px 10px; min-height: 32px; } .slim .txt b { font-size: 13px; font-weight: 400; }
+.badge { margin-left: auto; min-width: 20px; padding: 1px 6px; text-align: center; border-radius: 99px; font: 600 11px/18px var(--sk-font-mono); background: var(--sk-rail-ink); color: var(--sk-rail-bg); }
+[data-collapsed] .badge { position: absolute; top: 2px; right: 6px; margin: 0; min-width: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; }
+.badge[data-tone="human"] { background: var(--sk-human); color: var(--sk-human-on); }
+.badge[data-tone="info"] { background: transparent; color: var(--sk-rail-ink); box-shadow: inset 0 0 0 1.5px var(--sk-rail-ink2); }
+.tot { font: 600 10.5px var(--sk-font-mono); letter-spacing: .02em; text-transform: none; color: var(--sk-rail-warn); }
+.next { display: flex; align-items: center; gap: 9px; margin: 0 0 4px; padding: 7px 10px; border: 1px solid var(--sk-rail-warn); border-radius: var(--sk-radius); background: color-mix(in oklab, var(--sk-rail-warn) 14%, transparent); color: var(--sk-rail-ink); font-size: 13px; font-weight: 600; text-decoration: none; }
+.next:hover { background: color-mix(in oklab, var(--sk-rail-warn) 26%, transparent); }
+[data-collapsed] .next { justify-content: center; padding: 8px 0; }
+.alert { margin-left: auto; width: 8px; height: 8px; border-radius: 99px; background: var(--sk-rail-warn); }
+[data-collapsed] .alert { position: absolute; top: 5px; right: 12px; margin: 0; }
+
+.foot { margin-top: auto; display: flex; flex-direction: column; gap: 1px; padding-top: 8px; border-top: 1px solid var(--sk-rail-line); }
+.cards { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+[data-collapsed] .cards { gap: 2px; }
+.link.here { background: var(--sk-rail-on); color: var(--sk-rail-ink); } .link.here .txt b { font-weight: 700; }
+.child { display: flex; align-items: center; gap: 7px; margin: 1px 0 3px 18px; padding: 5px 8px; border-left: 2px solid var(--sk-rail-line); border-radius: 0 var(--sk-radius) var(--sk-radius) 0; color: var(--sk-rail-ink); text-decoration: none; font-size: 12px; min-width: 0; }
+.child:hover { background: var(--sk-rail-on); }
+.child code { font: 600 11px var(--sk-font-mono); color: var(--sk-rail-ink2); flex: none; }
+.child .tt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.calm { font-size: 13px; } .calm.none { cursor: default; opacity: .8; } .calm.none:hover { background: none; color: var(--sk-rail-ink2); }
+.tr { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.newbtn { display: flex; align-items: center; gap: 10px; width: 100%; margin-bottom: 4px; padding: 8px 10px; min-height: 36px; border: 1px solid var(--sk-rail-line); border-radius: var(--sk-radius); background: var(--sk-rail-on); color: var(--sk-rail-ink); font: 500 13px var(--sk-font-body, inherit); cursor: pointer; }
+.newbtn:hover { border-color: var(--sk-rail-ink2); } .newbtn .nl { flex: 1; text-align: left; }
+[data-collapsed] .newbtn { justify-content: center; padding: 9px 0; }
+</style>
+
+<style scoped>
+.ctxwrap { margin-bottom: 2px; }
+.link.soon { opacity: .62; cursor: default; } .link.soon:hover { background: none; color: var(--sk-rail-ink2); }
+.later { margin-left: auto; font: 600 10.5px var(--sk-font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--sk-rail-ink2); }
+/* Mini-pipeline : l'état du flux d'un coup d'œil. Largeur de segment = nombre de cartes ; ambre = attend l'humain. */
+.pipe { display: flex; gap: 2px; width: 100%; height: 5px; margin-top: 7px; }
+.pipe i { min-width: 0; border-radius: 99px; background: var(--seg, var(--sk-rail-ink2)); }
+.pipe i:not([style*="flex: 0"]) { min-width: 6px; }
+.pipe i[style*="flex: 0"] { flex: 0 0 4px !important; opacity: .28; }
+.pipe i[data-step="framing"] { --seg: var(--sk-rail-ink2); }
+.pipe i[data-step="awaiting-verdict"] { --seg: var(--sk-rail-warn); }
+.pipe i[data-step="building"] { --seg: var(--sk-rail-info); }
+.pipe i[data-step="review"] { --seg: var(--sk-rail-ink); }
+.pipe i[data-step="landing"] { --seg: var(--sk-rail-ok); }
+</style>

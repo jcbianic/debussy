@@ -1,0 +1,7 @@
+# Scripts de build autorisés (pnpm ≥ 10 : onlyBuiltDependencies ; pnpm ≥ 11 : allowBuilds).
+onlyBuiltDependencies:
+  - esbuild
+  - vue-demi
+allowBuilds:
+  esbuild: true
+  vue-demi: true
