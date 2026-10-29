@@ -23,6 +23,15 @@ export const L = {
     chatDockWaiting: (n: number) => `Volet de discussion · ${n} attendent ta réponse`,
   },
 
+  // Quota et compte (pastille de l'en-tête, page Ressources › Quota). Le compte vient du snapshot, l'email y est masqué par la passerelle.
+  quota: {
+    title: "Quota", detail: "Détail du quota", chip: (pct: string) => `Quota : ${pct} %. Ouvrir le détail`, fiveHour: "5 h", sevenDay: "7 j",
+    unknownAccount: "compte inconnu", loggedOut: "Non connecté", mismatch: "Compte inattendu", expected: "Compte attendu",
+    notMeasured: "Quota non mesuré pour l'instant.", probe: "Sonder maintenant", probeFailed: "Sonde impossible",
+    page: "Quota", pageWithConsumption: "Quota et consommation",
+    left: (inMin: string, until: string) => `reste ${inMin} · jusqu'à ${until}`,
+  },
+
   sidebar: {
     nav: "Navigation principale", home: "Accueil", flow: "Flux", toYou: (n: number) => `${n} à toi`,
     expand: "Déplier la barre latérale", collapse: "Replier la barre latérale", close: "Fermer la navigation",

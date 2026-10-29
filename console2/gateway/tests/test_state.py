@@ -45,7 +45,7 @@ def test_nothing_absent_is_made_up(client):
     for k in ("conversations", "contexts", "agents-switch", "card-diff", "consumption", "settings-read"):
         assert k in s["unavailable"]
     assert "themes" not in s["unavailable"] and "host" not in s["unavailable"]
-    for banned in ("quota", "stats", "settings", "brand"):
+    for banned in ("stats", "settings", "brand"):
         assert banned not in s
     for c in s["cards"]:
         assert not {"testQueue", "pr", "publishPr", "awaitingMerge", "unpublished"} & c.keys()

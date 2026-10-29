@@ -108,6 +108,36 @@ class Versions(View):
     instance: VersionView | None = None
 
 
+# ── contract/instance.ts : QuotaView (cache de la v1 + compte local de Claude Code, quota.py) ──
+class QuotaWindowView(View):
+    percent: float
+    resetsAt: str | None = None
+
+
+class QuotaAccountView(View):
+    known: bool
+    loggedIn: bool | None = None
+    email: str | None = None
+    organization: str | None = None
+    subscription: str | None = None
+    reason: str | None = None
+
+
+class QuotaLimitView(View):
+    message: str
+    resetsAt: str | None = None
+
+
+class QuotaView(View):
+    account: QuotaAccountView
+    fiveHour: QuotaWindowView | None = None
+    sevenDay: QuotaWindowView | None = None
+    probedAt: str | None = None
+    error: str | None = None
+    limit: QuotaLimitView | None = None
+    # mismatch : la v1 n'a pas de « compte attendu », jamais produit.
+
+
 class Snapshot(View):
     v: Literal[1] = CONTRACT_VERSION
     rev: int
@@ -123,7 +153,8 @@ class Snapshot(View):
     agents: AgentsView | None = None
     sessionsRunning: int | None = None
     sessionsWhere: dict[str, int] | None = None
-    # brand, stats, quota, settings, settingsState : jamais produits ici (voir MAPPING.md § 5).
+    quota: QuotaView | None = None
+    # brand, stats, settings, settingsState : jamais produits ici (voir MAPPING.md § 5).
 
 
 # ── contract/host.ts ──

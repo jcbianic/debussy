@@ -74,7 +74,7 @@ Hors périmètre, `unsupported` (501) : toute autre `kind` (close, problem, answ
 
 ## 5. `unavailable` (tout ce qui n'est pas dans les 4 écrans)
 
-home, control, conversations, réglages, chat dock, incidents, quota, consommation, agents-switch, host détaillé : masqués via `unavailable`, pas simulés. Servi depuis T1 : `sessions` (retiré de `unavailable`). `features` reste vide (rien de ce que la passerelle sert n'est né après `Snapshot.features`). À confirmer champ par champ contre `contract/features.ts` en J1.
+home, control, conversations, réglages, chat dock, incidents, consommation, agents-switch, host détaillé : masqués via `unavailable`, pas simulés. Servis depuis T1/T3 : `sessions` (retiré de `unavailable`) et `Snapshot.quota`. `features` reste vide (rien de ce que la passerelle sert n'est né après `Snapshot.features`). À confirmer champ par champ contre `contract/features.ts` en J1.
 
 ## 6. Décisions du Director (2026-10-29)
 
@@ -92,7 +92,7 @@ home, control, conversations, réglages, chat dock, incidents, quota, consommati
 - `pnpm` absent de la machine ; Node 24.22 présent.
 - **`brand`** : non produit. Sans lui la console garde le nom et l'icône de Debussy ; un `BrandView` `{name, icon}` demande une icône servie (décision B / Director).
 - **`agents`** : produit, d'après `operating/PAUSE` (`suspended` depuis son mtime). `agents-switch` reste dans `unavailable` (le commutateur est une commande : J3 au mieux). Si la console affiche l'état seulement d'après `agents`, il sera juste ; à confirmer côté B.
-- **`incidents`** : `[]` (champ requis). Guildery n'a pas les incidents de Debussy (`framing-iterations`, `slow-delivery`…) ; aucune règle n'est inventée. `stats`, `quota`, `settings`, `versions` (vide) : non produits.
+- **`incidents`** : `[]` (champ requis). Guildery n'a pas les incidents de Debussy (`framing-iterations`, `slow-delivery`…) ; aucune règle n'est inventée. `stats`, `settings`, `versions` (vide) : non produits. `quota` : produit depuis T3 (§ 9).
 - **`capabilities`** : `[]` (lecture seule) jusqu'à J3 (`verdict`).
 - **`rev`** : retenu, comme Debussy (`snapshot.ts`) : au démarrage de la passerelle, l'heure en ms (pour qu'un redémarrage ne repasse jamais sous la rev que le hub de la console a vue : `hub.ts` ignore `rev <=` dernière), puis +1 exactement quand le contenu du snapshot change (empreinte sha1 du snapshot sans `at`). Rien n'est persisté.
 - **Perf** : `improvements()` coûte ~1,2 s à chaud (5 600 messages, 7 300 sessions) ; le snapshot est mis en cache 2 s (`Source.ttl`).
@@ -135,6 +135,25 @@ Demande du Director : s'assurer que le client est sur une machine autorisée. Fo
 - **Pourquoi `allowed()` et non `admit()`** (celui de `remote_ok()`) : `admit()` compte l'usage de l'appareil, remplit `refused`/`recent` et écrit un événement `remote.refused` dans `memory/log/events/` ; un refus d'accès ne doit rien écrire. `allowed()` rend la même décision sans effet.
 - **Protection des POST** : écoute 127.0.0.1 seulement (`bin/gateway`) ; corps > 4 Ko -> 413 sans lire la suite ; `Content-Type: application/json` obligatoire (415) ; toute requête avec `Origin` -> 403 (un navigateur en envoie toujours, la console Nuxt jamais) ; `Host` hors 127.0.0.1/localhost/[::1] -> 403 (DNS rebinding).
 - **Limite** : la console Nuxt elle-même (:3100, 0.0.0.0) n'a aucun login ; elle sert la lecture à toute machine qui l'atteint. Seul le verdict est contrôlé, par l'IP.
+
+## 9. T3 — quota et compte connecté (`Snapshot.quota`)
+
+Lecture de caches seulement ; aucune actualisation, aucun login/logout (`guildery_gateway/quota.py`).
+
+| Champ `QuotaView` | Source | Règle |
+|---|---|---|
+| `fiveHour`, `sevenDay` : `percent`, `resetsAt` | `quota()` de la v1 = `runtime/usage.json` (écrit par `bin/usage`) : `utilization`, `resets_at` | une fenêtre dont `resets_at` est passé n'est pas montrée (la mesure est d'avant la réinitialisation ; `bin/usage` la tient de même pour périmée) ; sans `resets_at`, elle n'a pas commencé : absente |
+| `probedAt` | `fetched_at` du cache | |
+| `error` | quand le cache manque (« aucune mesure du quota en cache ») ou qu'une fenêtre est périmée | |
+| `limit` | `locked_reason` d'une fenêtre, s'il est renseigné | `resetsAt` = celui de la fenêtre |
+| `account` | `claude auth status --json` (via `conn_run` de la v1, cache 60 s) : `loggedIn`, `subscriptionType`, `orgName`, `email` | seuls ces 4 champs sont gardés ; `known: false` + `reason` (sans sortie du CLI) si le CLI échoue |
+| `mismatch` | aucune source (la v1 n'a pas de « compte attendu ») | jamais produit |
+
+- **Pas de `bin/usage`** : même sans `refresh`, `bin/usage` refait la mesure au réseau (jeton OAuth) quand son cache a plus de `USAGE_TTL_S` (300 s). La passerelle lit le fichier que la v1 lit (`quota()`), c'est tout. Conséquence : la mesure n'est fraîche que si un autre processus (le tick, la console v1) lance `bin/usage`.
+- **Masquage** : le snapshot est partagé et la console Nuxt n'a aucun login (LAN). L'email part masqué (`j***@gmail.com`) ; le nom d'organisation de Claude Code est souvent `<email>'s Organization`, il passe par le même masque. L'interrupteur est `SHOW_EMAIL` (`quota.py`, variable d'environnement `GATEWAY_SHOW_EMAIL=1`). `orgId`, méthode d'authentification, répertoire de config : jamais lus. Aucun jeton ni URL de login ne passe (test).
+- **Aucune quota si ni mesure ni compte** : `quota` est absent, la page Ressources › Quota dit « Le cœur ne mesure pas encore le quota ».
+- **Console** (`console2/app`, minimal) : la pastille de l'en-tête montre 5 h / 7 j ; le panneau montre compte (email masqué), organisation · abonnement, reste avant réinitialisation. « Sonder maintenant » (commande `quota-refresh`, non servie) n'est proposé que si le cœur l'annonce. La mention « Compte attendu » (coche) n'est plus affichée sur un vrai cœur : elle affirmait une vérification que Guildery ne fait pas ; seul un `mismatch` s'affiche. La page `/instance/quota` n'utilise que `Snapshot.quota` (pas `consumption`) : titre « Quota » (« Quota et consommation » seulement si `consumption` est servie, ce qu'elle n'est pas).
+- **Historique** (`consumption`/`quota-history`) : non servi, non simulé.
 
 ## 10. T1 — sessions et détail de carte
 

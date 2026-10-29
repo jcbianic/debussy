@@ -12,6 +12,7 @@ import threading
 import time
 from datetime import datetime, timezone
 
+from . import quota as quota_mod
 from . import sessions as sess_mod
 from . import v1
 from .clock import now_iso, utc
@@ -128,6 +129,7 @@ class Source:
             versions=Versions(), incidents=[], capabilities=list(CAPABILITIES),
             unavailable=[f for f in FUTURE_FEATURES if f not in PRODUCED], features=[],
             agents=agents_view(), sessionsRunning=shown, sessionsWhere={"local": shown, "cloud": 0},
+            quota=quota_mod.quota_view(),
         )
         digest = hashlib.sha1(json.dumps(Snapshot(rev=0, at="", **body).dump(), sort_keys=True).encode()).hexdigest()
         if digest != self._digest:

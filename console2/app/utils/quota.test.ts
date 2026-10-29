@@ -30,6 +30,9 @@ test("le compte reprend le courriel, l'organisation et l'abonnement ; un écart 
   const q: QuotaView = { account: { known: true, email: "a@b.fr", organization: "Libon", subscription: "max" }, mismatch: "autre compte" };
   assert.deepEqual(accountOf(q), { email: "a@b.fr", org: "Libon", plan: "max", expected: false, mismatch: "autre compte" });
   assert.equal(accountOf({ account: { known: true } })?.email, "compte inconnu");
+  // Guildery dit seulement si le compte est connecté ; sans cette information le champ reste absent.
+  assert.equal(accountOf({ account: { known: true, loggedIn: false } })?.loggedIn, false);
+  assert.equal("loggedIn" in (accountOf({ account: { known: true } }) ?? {}), false);
 });
 test("la cible de la fenêtre de 7 jours suit un rythme linéaire jusqu'à l'objectif de fin", () => {
   const half = quotaOf({ account: { known: true }, sevenDay: { percent: 40, resetsAt: iso(3.5 * 24 * 60) } }, NOW, 80);

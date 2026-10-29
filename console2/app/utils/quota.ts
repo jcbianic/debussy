@@ -14,8 +14,9 @@ export const fmtReset = (iso: string | undefined, now: number) => {
   };
 };
 
+// `loggedIn` n'est porté que quand le cœur le dit (Guildery : `claude auth status`) ; `expected` ne dit que « aucun écart signalé ».
 export const accountOf = (q: QuotaView | undefined) =>
-  q && q.account.known ? { email: q.account.email ?? "compte inconnu", org: q.account.organization ?? "", plan: q.account.subscription ?? "", expected: !q.mismatch, mismatch: q.mismatch } : null;
+  q && q.account.known ? { email: q.account.email ?? "compte inconnu", org: q.account.organization ?? "", plan: q.account.subscription ?? "", expected: !q.mismatch, mismatch: q.mismatch, ...(q.account.loggedIn === undefined ? {} : { loggedIn: q.account.loggedIn }) } : null;
 
 // `endTarget` : la cible de la fenêtre de 7 jours (réglage de la console, rythme linéaire).
 export const quotaOf = (q: QuotaView | undefined, now: number, endTarget: number) => {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Quota, machine et versions : toujours visibles à droite du header, détail au clic. Seuils : alerte 70 %, danger 90 %.
 // Chaque pastille n'existe que si le cœur fournit l'information.
-const { system, pressure, updating, update, drift, quotaBusy, refreshQuota } = useConsole();
+const { gw, system, pressure, updating, update, drift, quotaBusy, refreshQuota } = useConsole();
 // Sur un cœur, la pastille Machine relit l'échantillon (toutes les 10 s, onglet visible) ; en démo, rien n'est lu.
 useHost();
 const toast = useToast();
@@ -15,7 +15,7 @@ const pLabel = computed(() => ({ ok: "Pression normale", warn: "Pression élevé
 
 async function probe() {
   const receipt = await refreshQuota();
-  if (receipt && !receipt.ok) toast.add({ title: "Sonde impossible", description: receipt.error.message, icon: "i-lucide-triangle-alert", color: "warning" });
+  if (receipt && !receipt.ok) toast.add({ title: L.quota.probeFailed, description: receipt.error.message, icon: "i-lucide-triangle-alert", color: "warning" });
 }
 
 // Ce que le bouton unique met à jour : les composants en retard, nommés.
@@ -34,20 +34,23 @@ async function run() {
 <template>
   <div class="vitals">
     <UPopover v-if="q" :content="{ align: 'end' }">
-      <button type="button" class="chip" :data-lvl="qLvl" :aria-label="`Quota : ${qText.join(' et ')} %. Ouvrir le détail`">
+      <button type="button" class="chip" :data-lvl="qLvl" :aria-label="L.quota.chip(qText.join(' et '))">
         <UIcon name="i-lucide-gauge" class="size-4" />
         <span v-if="qText.length" class="num"><template v-for="(p, i) in qText" :key="i"><template v-if="i"> · </template><b>{{ p }}</b></template> %</span>
         <span v-else class="num">?</span>
       </button>
       <template #content>
         <div class="pop">
-          <header><h2>Quota</h2><NuxtLink to="/instance/quota">Réglages avancés</NuxtLink></header>
-          <p v-if="a" class="acct"><UIcon name="i-lucide-user-round" class="size-4" /><span>{{ a.email }}</span><UIcon v-if="a.expected" name="i-lucide-badge-check" class="size-4 ok" title="Compte attendu" /><UIcon v-else name="i-lucide-triangle-alert" class="size-4 bad" :title="a.mismatch" /></p>
+          <header><h2>{{ L.quota.title }}</h2><NuxtLink to="/instance/quota">{{ L.quota.detail }}</NuxtLink></header>
+          <!-- Le compte : jamais « attendu » d'office (la passerelle de Guildery ne vérifie aucun compte attendu) ; seul un écart signalé s'affiche. -->
+          <p v-if="a" class="acct"><UIcon name="i-lucide-user-round" class="size-4" /><span>{{ a.loggedIn === false ? L.quota.loggedOut : a.email === "compte inconnu" ? L.quota.unknownAccount : a.email }}</span><UIcon v-if="!a.expected" name="i-lucide-triangle-alert" class="size-4 bad" :title="a.mismatch" /></p>
+          <p v-if="a && (a.org || a.plan)" class="acct2">{{ [a.org, a.plan].filter(Boolean).join(" · ") }}</p>
           <p v-if="q.error" class="err">{{ q.error }}</p>
-          <SideMeter v-if="q.fiveHour" label="5 h" :percent="q.fiveHour.percent" :sub="`reste ${fmtIn(q.fiveHour.resetsInMin)} · jusqu'à ${q.fiveHour.resetAt}`" />
-          <SideMeter v-if="q.sevenDay" label="7 j" :percent="q.sevenDay.percent" :target="q.sevenDay.target" :sub="`reste ${fmtIn(q.sevenDay.resetsInMin)} · ${q.sevenDay.resetAt}`" />
-          <p v-if="!q.fiveHour && !q.sevenDay && !q.error" class="err">Quota non mesuré pour l'instant.</p>
-          <UButton label="Sonder maintenant" icon="i-lucide-refresh-cw" size="xs" color="neutral" variant="outline" :loading="quotaBusy" @click="probe" />
+          <SideMeter v-if="q.fiveHour" :label="L.quota.fiveHour" :percent="q.fiveHour.percent" :sub="L.quota.left(fmtIn(q.fiveHour.resetsInMin), q.fiveHour.resetAt)" />
+          <SideMeter v-if="q.sevenDay" :label="L.quota.sevenDay" :percent="q.sevenDay.percent" :target="q.sevenDay.target" :sub="L.quota.left(fmtIn(q.sevenDay.resetsInMin), q.sevenDay.resetAt)" />
+          <p v-if="!q.fiveHour && !q.sevenDay && !q.error" class="err">{{ L.quota.notMeasured }}</p>
+          <!-- Sonder = commande `quota-refresh` : proposée seulement si le cœur l'accepte (la passerelle de Guildery lit un cache, n'actualise rien). -->
+          <UButton v-if="gw.can('quota-refresh')" :label="L.quota.probe" icon="i-lucide-refresh-cw" size="xs" color="neutral" variant="outline" :loading="quotaBusy" @click="probe" />
         </div>
       </template>
     </UPopover>
@@ -103,6 +106,7 @@ async function run() {
 .pop h2 { margin: 0; font: 600 11px/1 var(--sk-font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--sk-ink2); }
 .pop header a { font-size: 12.5px; color: var(--sk-accent); text-decoration: underline; text-underline-offset: 3px; }
 .acct { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--sk-ink2); } .acct span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ok { color: var(--sk-ok); } .bad { color: var(--sk-bad); }
+.acct2 { margin: -6px 0 0 24px; font-size: 12.5px; color: var(--sk-ink3); }
 .err { margin: 0; font-size: 12.5px; color: var(--sk-ink2); }
 .press { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 13px; font-weight: 600; } .press i { width: 8px; height: 8px; border-radius: 99px; background: var(--sk-ok); }
 .press[data-lvl="warn"] { color: var(--sk-warn); } .press[data-lvl="warn"] i { background: var(--sk-warn); } .press[data-lvl="critical"] { color: var(--sk-bad); } .press[data-lvl="critical"] i { background: var(--sk-bad); }

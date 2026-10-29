@@ -72,6 +72,7 @@ def build_state():
     message("f-go", {"from": "director", "proposal": f"{DAY}-f1", "answer": "go", "at": stamp(80)}, "Go.")
     session("s-f1", f"improve-{DAY}-f1", "failed", 70, 65)
 
+
     # G : Go traité, aucune session, dans la file « pool plein » -> go-sent
     proposal(f"{DAY}-g1", "Carte G")
     message("g-go", {"from": "director", "proposal": f"{DAY}-g1", "answer": "go", "at": stamp(35)}, "Go.")
@@ -93,6 +94,32 @@ def build_state():
 
 
 build_state()
+
+
+ACCOUNT = {"loggedIn": True, "subscriptionType": "max", "orgName": "jean.dupont@example.org's Organization", "email": "jean.dupont@example.org"}
+
+
+def write_usage(five: float | None = 12.5, seven: float | None = 40.0, fetched_minutes_ago: int = 3, five_in_min: int = 120, seven_in_min: int = 3000, **extra):
+    """runtime/usage.json comme bin/usage le laisse (fenêtres à venir par défaut)."""
+    win = lambda u, m: {"utilization": u, "resets_at": (NOW + timedelta(minutes=m)).isoformat(), "limit_dollars": None, "locked_reason": None}   # noqa: E731
+    doc = {"fetched_at": int((NOW - timedelta(minutes=fetched_minutes_ago)).timestamp()),
+           "five_hour": win(five, five_in_min) if five is not None else None, "seven_day": win(seven, seven_in_min) if seven is not None else None, **extra}
+    put("runtime/usage.json", json.dumps(doc))
+
+
+@pytest.fixture(autouse=True)
+def account(monkeypatch):
+    """Jamais le vrai `claude auth status` ni le vrai cache de la v1 : le compte est celui de ACCOUNT (copie modifiable) et
+    runtime/usage.json absent sauf test qui l'écrit."""
+    from guildery_gateway import quota
+    box = dict(ACCOUNT)
+    state = {"value": box}
+    monkeypatch.setattr(quota, "fetch_account", lambda: state["value"])
+    quota.forget()
+    (HOME / "runtime/usage.json").unlink(missing_ok=True)
+    yield state
+    quota.forget()
+    (HOME / "runtime/usage.json").unlink(missing_ok=True)
 
 
 @pytest.fixture(scope="session")

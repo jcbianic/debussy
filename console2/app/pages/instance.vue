@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const route = useRoute();
+const { gw } = useConsole();
 const groups = [
   { label: "Instance", items: [
     { label: "Général", icon: "i-lucide-info", to: "/instance" },
@@ -8,7 +9,7 @@ const groups = [
     { label: "Extensions", icon: "i-lucide-puzzle", to: "/instance?s=ext" },
   ] },
   { label: "Ressources", items: [
-    { label: "Quota et consommation", icon: "i-lucide-gauge", to: "/instance/quota" },
+    { label: gw.has("consumption") ? L.quota.pageWithConsumption : L.quota.page, icon: "i-lucide-gauge", to: "/instance/quota" },
     { label: "Machine", icon: "i-lucide-cpu", to: "/instance/machine" },
     { label: "Versions et déploiement", icon: "i-lucide-git-branch", to: "/instance/versions" },
   ] },
