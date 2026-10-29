@@ -13,6 +13,8 @@ GATEWAY = ROOT / "console2/gateway"
 
 @unittest.skipUnless(shutil.which("uv"), "uv absent : les tests de la passerelle ne tournent pas")
 class GatewayPytest(unittest.TestCase):
+    # bin/instance-new --check lance bin/test dans l'instance neuve et exige qu'elle n'en sorte aucun fichier ignoré : le .venv d'uv en est un.
+    @unittest.skipIf(os.environ.get("INSTANCE_NEW_CHECK"), "bin/instance-new --check : le .venv d'uv salirait l'instance")
     def test_pytest_passes(self):
         env = {k: v for k, v in os.environ.items() if k not in ("GUILDERY_HOME", "GUILDERY_STATE_HOME", "VIRTUAL_ENV")}
         env["PYTHONDONTWRITEBYTECODE"] = "1"
