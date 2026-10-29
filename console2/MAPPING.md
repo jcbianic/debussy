@@ -74,7 +74,7 @@ Hors périmètre, `unsupported` (501) : toute autre `kind` (close, problem, answ
 
 ## 5. `unavailable` (tout ce qui n'est pas dans les 4 écrans)
 
-home, control, conversations, réglages, chat dock, incidents, quota, consommation, agents-switch, host détaillé : masqués via `unavailable`, pas simulés. À confirmer champ par champ contre `contract/features.ts` en J1.
+home, control, conversations, réglages, chat dock, incidents, quota, consommation, agents-switch, host détaillé : masqués via `unavailable`, pas simulés. Servi depuis T1 : `sessions` (retiré de `unavailable`). `features` reste vide (rien de ce que la passerelle sert n'est né après `Snapshot.features`). À confirmer champ par champ contre `contract/features.ts` en J1.
 
 ## 6. Décisions du Director (2026-10-29)
 
@@ -88,7 +88,7 @@ home, control, conversations, réglages, chat dock, incidents, quota, consommati
 
 - ~~Réutiliser `improvements()`~~ : **résolu en A2** (§ 8). Import propre sous Python 3.14.
 - `uv` 0.9.21 et Python 3.14.2 présents ; `fastapi` vient du projet `uv` (`console2/gateway/uv.lock`).
-- Sessions (`/api/sessions`, `/api/session/:id`) et détail de carte (`/api/card/:id`) : A4, pas encore lus.
+- Sessions (`/api/sessions`, `/api/session/:id`) et détail de carte (`/api/card/:id`) : servis (T1), § 10.
 - `pnpm` absent de la machine ; Node 24.22 présent.
 - **`brand`** : non produit. Sans lui la console garde le nom et l'icône de Debussy ; un `BrandView` `{name, icon}` demande une icône servie (décision B / Director).
 - **`agents`** : produit, d'après `operating/PAUSE` (`suspended` depuis son mtime). `agents-switch` reste dans `unavailable` (le commutateur est une commande : J3 au mieux). Si la console affiche l'état seulement d'après `agents`, il sera juste ; à confirmer côté B.
@@ -135,6 +135,12 @@ Demande du Director : s'assurer que le client est sur une machine autorisée. Fo
 - **Pourquoi `allowed()` et non `admit()`** (celui de `remote_ok()`) : `admit()` compte l'usage de l'appareil, remplit `refused`/`recent` et écrit un événement `remote.refused` dans `memory/log/events/` ; un refus d'accès ne doit rien écrire. `allowed()` rend la même décision sans effet.
 - **Protection des POST** : écoute 127.0.0.1 seulement (`bin/gateway`) ; corps > 4 Ko -> 413 sans lire la suite ; `Content-Type: application/json` obligatoire (415) ; toute requête avec `Origin` -> 403 (un navigateur en envoie toujours, la console Nuxt jamais) ; `Host` hors 127.0.0.1/localhost/[::1] -> 403 (DNS rebinding).
 - **Limite** : la console Nuxt elle-même (:3100, 0.0.0.0) n'a aucun login ; elle sert la lecture à toute machine qui l'atteint. Seul le verdict est contrôlé, par l'IP.
+
+## 10. T1 — sessions et détail de carte
+
+**Sessions** (`sessions.py`) : seules les sessions `improve-<id>` (`runtime/sessions/*.json` via `sessions()` de la v1) sont exposées, rôle `build`, `task` = id de la proposition, `profile` `improve`, `where` `local`, `context` `self`, `stepAtStart` `building`. États : `done` → done, `running` → running, `failed|lost|stopped` → failed (`error` = « session échouée|perdue|arrêtée »). Un autre statut n'est pas listé. Governor, `dept-*`, analyses : hors liste, non simulés. Liste : 50 au plus, récentes d'abord, **toutes les sessions en cours toujours incluses** ; `/api/session/:id` répond pour toute session `improve-*`, même hors liste. `usage` absent : le contrat exige des jetons que Guildery ne journalise pas ; le coût (`cost_usd`) et les tours sont dans l'événement `usage` du détail. `sessionsRunning` = sessions `improve-*` en cours = les `running` de la liste ; `sessionsWhere` = `{local: n, cloud: 0}`. `/api/host` compte, lui, TOUTES les sessions en cours (le pool de la machine) : les deux chiffres peuvent différer, ils ne parlent pas de la même chose.
+
+**Détail de carte** (`detail.py`) : `task`, `rev` (celui de `CardView`), `at`, `description`, `deliveryMs` (carte livrée), `steps` (passages datés : entrée/sortie tirées des instants de `improvements()` et des sessions ; un passage n'est ouvert que pour l'étape courante), `journal` (faits datés : idée déposée, cadrage rédigé, verdict, sessions démarrées/terminées, atterrissage, et le `why` de la v1 pour `go-sent`/`building`), `sessions.nodes` (une par session de la carte, `edges: []`). `framed_at` est la date du fichier de cadrage : un Go ou une fermeture plus ancien la contredit, elle n'est alors ni passage ni entrée de journal. Hors détail, non simulé : usage, diff, métriques, questions, pistes, commentaires, fil, preuves, post-mortem, livraison, file de tests (leurs `card-*` restent dans `unavailable`).
 
 ## 11. T2 — étape « Go transmis » (`go-sent`)
 

@@ -11,8 +11,10 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
 from . import commands
+from . import detail as detail_mod
 from . import host as host_mod
 from .models import CONTRACT_VERSION
+from . import sessions as sess_mod
 from . import stream
 from .state import SOURCE
 
@@ -52,15 +54,28 @@ async def api_stream() -> StreamingResponse:
                              headers={"cache-control": "no-store", "connection": "keep-alive"})
 
 
-UNSUPPORTED = {"ok": False, "error": {"code": "unsupported", "message": "pas encore servi par cette passerelle"}}
+NOT_FOUND = {"ok": False, "error": {"code": "invalid", "message": "inconnu"}}
 
 
 @app.get("/api/sessions")
+def sessions() -> JSONResponse:
+    """Les sessions `improve-<id>` seulement (sessions.py) : 50 au plus, les plus récentes d'abord."""
+    raw = SOURCE.pair()
+    return respond({"sessions": [sess_mod.session_view(s).dump() for s in sess_mod.listed(raw.sessions)]})
+
+
 @app.get("/api/session/{ident}")
+def session(ident: str) -> JSONResponse:
+    raw = SOURCE.pair()
+    s = next((x for x in sess_mod.exposed(raw.sessions) if x["id"] == ident), None)
+    return respond(sess_mod.detail_view(s).dump()) if s else respond(NOT_FOUND, 404)
+
+
 @app.get("/api/card/{task}")
-def not_yet(ident: str = "", task: str = "") -> JSONResponse:
-    # Servis en A4 (sessions, détail de carte) : en attendant, la forme d'erreur de Debussy pour « ce cœur ne le sert pas ».
-    return respond(UNSUPPORTED, 404)
+def card(task: str) -> JSONResponse:
+    raw = SOURCE.pair()
+    c, view = raw.cards.get(task), next((x for x in raw.snap.cards if x.task == task), None)
+    return respond(detail_mod.card_detail(c, raw.sessions, view).dump()) if c and view else respond(NOT_FOUND, 404)
 
 
 async def read_body(request: Request) -> bytes:

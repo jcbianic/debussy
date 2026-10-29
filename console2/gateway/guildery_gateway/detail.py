@@ -1,0 +1,138 @@
+"""GET /api/card/:id (contract/detail.ts). Seulement ce que la v1 sait réellement d'une carte : les étapes (passages datés,
+tirés des instants de improvements() et des sessions `improve-<id>`), la description, `deliveryMs`, les sessions de la carte
+et un journal des faits datés (dont le `why` de la v1 pour l'étape courante). Absent : usage, diff, métriques, questions,
+pistes, commentaires, fil, preuves, post-mortem, livraison (MAPPING.md § 10) ; `unavailable` le dit.
+"""
+from __future__ import annotations
+
+import re
+from datetime import datetime, timezone
+
+from . import sessions as sess_mod
+from . import v1
+from .clock import iso, utc
+from .models import (
+    CardDetailView, CardJournalEntryView, CardSessionsView, CardStepView, CardView, SessionNodeView, StepPassView,
+)
+from .steps import BUILDING, CLOSED, DELIVERED, FRAMING, GO_SENT, STEP_LABEL, STEPS, VERDICT, entered_at, step_of
+
+FLOW = [FRAMING, VERDICT, GO_SENT, BUILDING, DELIVERED]
+NOTE_MAX = 500
+ANSWER_TEXT = {"go": "Go donné", "reframe": "Recadrage demandé", "later": "Plus tard", "close": "Carte fermée"}
+
+
+def _t(s):
+    return v1.load().parse_ts(s) if s else None
+
+
+def _passes(c: dict, runs: list[dict], cur: str, now: datetime) -> dict[str, list[tuple[datetime, datetime | None]]]:
+    """Les passages par étape : (entrée, sortie) ; sortie None = en cours. Rien d'estimé : un passage sans ses deux bornes
+    connues n'est ouvert que s'il est l'étape courante."""
+    out: dict[str, list[tuple[datetime, datetime | None]]] = {}
+    reply = c.get("reply") or {}
+    ans, t_ans = reply.get("answer"), _t(reply.get("at"))
+    t_drop, t_framed, t_done = _t(c.get("dropped_at")), _t(c.get("framed_at")), _t(c.get("done_at"))
+
+    def add(step, a, b):
+        # Un passage ne reste ouvert que pour l'étape courante : ailleurs, sa sortie inconnue n'est pas devinée.
+        if a is not None and (b is None and step == cur or b is not None and b >= a):
+            out.setdefault(step, []).append((a, b))
+
+    if t_drop:
+        add(FRAMING, t_drop, t_framed if c.get("framed_at") else t_done)
+    if t_framed:
+        left = t_ans if ans in ("go", "close") and t_ans and t_ans >= t_framed else (t_done if c["stage"] == "closed" and ans != "close" else None)
+        add(VERDICT, t_framed, left)
+    t_go = t_ans if ans == "go" else None
+    mine = [r for r in runs if t_go is None or (_t(r.get("started_at")) or t_go) >= t_go]
+    cursor = t_go
+    for r in mine:
+        t0, t1 = _t(r.get("started_at")), _t(r.get("ended_at"))
+        if t0 is None:
+            continue
+        if cursor is not None:
+            add(GO_SENT, cursor, t0)
+        add(BUILDING, t0, None if r["status"] == "running" else t1)
+        cursor = t1 if r["status"] != "running" else None
+    if cur == GO_SENT and cursor is not None:
+        add(GO_SENT, cursor, None)
+    elif c["stage"] == "landed" and cursor is not None and t_done and t_done > cursor:
+        add(GO_SENT, cursor, t_done)   # appliquée, pas encore dans main : « le maestro vérifie »
+    if c["stage"] == "landed" and t_done:
+        add(DELIVERED, t_done, t_done)
+    if c["stage"] == "closed" and t_done:
+        add(CLOSED, t_done, t_done)
+    return out
+
+
+def _steps(c: dict, runs: list[dict], cur: str, now: datetime) -> list[CardStepView]:
+    passes = _passes(c, runs, cur, now)
+    order = [s.id for s in STEPS]
+    flow = [s for s in order if s in FLOW or s == CLOSED]
+    keep = []
+    for sid in flow:
+        if sid == CLOSED:
+            if cur == CLOSED:
+                keep.append(sid)
+        elif sid in (FRAMING, VERDICT) or sid in passes or sid == cur or (cur != CLOSED and order.index(sid) > order.index(cur)):
+            keep.append(sid)
+    label = {s.id: s for s in STEPS}
+    out = []
+    for sid in keep:
+        ps = passes.get(sid, [])
+        ms = sum(int(((b or now) - a).total_seconds() * 1000) for a, b in ps)
+        status = "now" if sid == cur and cur not in (DELIVERED, CLOSED) else "done" if (ps or order.index(sid) < order.index(cur)) else "planned"
+        out.append(CardStepView(
+            id=sid, label=label[sid].label, status=status,
+            passes=[StepPassView(enteredAt=iso(a), leftAt=iso(b) if b else None) for a, b in ps],
+            ms=ms, humanWaitMs=ms if label[sid].waitCause == "verdict" else 0, waitCause=label[sid].waitCause))
+    return out
+
+
+def _journal(c: dict, runs: list[dict], cur: str) -> list[CardJournalEntryView]:
+    rows: list[tuple[str, str, str, str, str, str | None]] = []   # (at, kind, who, text, step, ref)
+    reply = c.get("reply") or {}
+    who_idea = "humain" if c.get("origin") == "director" else str(c.get("origin") or "humain")
+    if c.get("dropped_at"):
+        rows.append((utc(c["dropped_at"]), "framing", who_idea, "Idée déposée", FRAMING, None))
+    t_ans, t_framed = _t(reply.get("at")), _t(c.get("framed_at"))
+    # framed_at est la date du fichier de cadrage (mtime) : un Go ou une fermeture plus ancien la contredit, elle n'est alors pas datée ici.
+    if t_framed and not (reply.get("answer") in ("go", "close") and t_ans and t_ans < t_framed):
+        rows.append((utc(c["framed_at"]), "framing", "cadreur", "Cadrage rédigé", VERDICT, None))
+    if reply.get("answer") in ANSWER_TEXT and reply.get("at"):
+        m = re.search(r"\n\nNote : (.*)\Z", reply.get("note") or "", re.S)
+        note = f" : {m[1].strip()[:NOTE_MAX]}" if m and m[1].strip() else ""
+        rows.append((utc(reply["at"]), "verdict", "humain", ANSWER_TEXT[reply["answer"]] + note, VERDICT, None))
+    for r in runs:
+        word = sess_mod.ENDED_WORD.get(r["status"])
+        rows.append((utc(r.get("started_at")), "session", sess_mod.PROFILE, "Session démarrée", BUILDING, r["id"]))
+        if word and r.get("ended_at"):
+            rows.append((utc(r["ended_at"]), "session", sess_mod.PROFILE, f"Session {word}", BUILDING, r["id"]))
+    if c["stage"] == "landed" and c.get("done_at"):
+        rows.append((utc(c["done_at"]), "landing", "moteur", "Atterrie dans main", DELIVERED, None))
+    if c["stage"] == "closed" and c.get("done_at") and reply.get("answer") != "close":
+        rows.append((utc(c["done_at"]), "other", "moteur", str(c.get("why") or "fermée"), CLOSED, None))
+    if cur in (GO_SENT, BUILDING) and c.get("why"):
+        # Le `why` de la v1 pour l'étape courante, tel quel (« Go en file : pool plein »…) : le contrat n'a pas de champ par carte.
+        rows.append((entered_at(c), "other", "moteur", str(c["why"]), cur, None))
+    rows = sorted((r for r in rows if r[0]), key=lambda r: r[0])
+    rank: dict[tuple[str, str], int] = {}
+    out = []
+    for at, kind, who, text, step, ref in rows:
+        n = rank[(at, kind)] = rank.get((at, kind), -1) + 1
+        out.append(CardJournalEntryView(id=f"{at}:{kind}:{n}", at=at, step=step, kind=kind, who=who, text=text, ref=ref))
+    return out
+
+
+def card_detail(raw: dict, sess: list[dict], card: CardView) -> CardDetailView:
+    """`raw` : la carte de improvements() ; `sess` : sessions() de la même lecture ; `card` : sa CardView du snapshot (rev, deliveryMs)."""
+    now = datetime.now(timezone.utc)
+    cur = step_of(raw)
+    runs = sorted((s for s in sess_mod.exposed(sess) if sess_mod.task_of(s["role"]) == raw["id"]), key=lambda s: v1.load().parse_ts(s.get("started_at")) or now)
+    nodes = [SessionNodeView(id=s["id"], kind="session", label=STEP_LABEL[BUILDING], profile=sess_mod.PROFILE, sessionId=s["id"], step=BUILDING,
+                             state=(v := sess_mod.session_view(s)).state, startedAt=v.startedAt, finishedAt=v.finishedAt, durationMs=v.durationMs,
+                             error=v.error) for s in runs]
+    return CardDetailView(
+        task=raw["id"], rev=card.rev or "", at=iso(now), description=card.description, deliveryMs=card.deliveryMs,
+        steps=_steps(raw, runs, cur, now), journal=_journal(raw, runs, cur), sessions=CardSessionsView(nodes=nodes, edges=[]),
+    )

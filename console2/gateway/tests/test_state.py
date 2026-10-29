@@ -40,8 +40,9 @@ def test_steps_and_cards_follow_the_v1_stages(client):
 def test_nothing_absent_is_made_up(client):
     s = client.get("/api/state").json()
     assert s["capabilities"] == ["verdict"]   # J3 : le verdict seul
-    assert s["sessionsRunning"] == 1
-    for k in ("sessions", "conversations", "contexts", "agents-switch", "card-diff", "consumption", "settings-read"):
+    assert s["sessionsRunning"] == 1 and s["sessionsWhere"] == {"local": 1, "cloud": 0}   # la session du governor n'est pas comptée
+    assert "sessions" not in s["unavailable"]
+    for k in ("conversations", "contexts", "agents-switch", "card-diff", "consumption", "settings-read"):
         assert k in s["unavailable"]
     assert "themes" not in s["unavailable"] and "host" not in s["unavailable"]
     for banned in ("quota", "stats", "settings", "brand"):
@@ -75,7 +76,7 @@ def test_host_follows_the_contract(client):
     h = client.get("/api/host").json()
     assert set(h) >= {"at", "name", "os", "cores", "cpu", "mem", "sessions"}
     assert len(h["cpu"]["load"]) == 3 and 0 <= h["cpu"]["percent"] <= 100
-    assert h["sessions"]["running"] == 1
+    assert h["sessions"]["running"] == 2   # le pool compte aussi la session du governor
     assert h["sessions"]["shared"] + h["sessions"]["reserved"] == h["sessions"]["max"]
     assert "sensors" not in h
 

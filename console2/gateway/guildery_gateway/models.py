@@ -156,3 +156,89 @@ class HostView(View):
     diskFreeGb: float | None = None
     sessions: HostSessions
     # sensors / sensorsStatus : les capteurs Apple Silicon (macmon) n'existent pas ici, rien d'inventé.
+
+
+# ── contract/sessions.ts ──
+class SessionView(View):
+    id: str
+    task: str
+    role: Literal["cadrage", "build", "review", "lecture", "analyse", "autre"]
+    profile: str
+    state: Literal["running", "done", "failed"]
+    where: Literal["local", "cloud"]
+    startedAt: str
+    finishedAt: str | None = None
+    durationMs: int | None = None
+    stepAtStart: str | None = None
+    error: str | None = None
+    model: str | None = None
+    context: str | None = None
+    # usage : le contrat exige des jetons que Guildery ne journalise pas (coût seul) : absent, le coût est dans les événements.
+    # exitCode, adopted, queuedMs : non journalisés par la v1.
+
+
+class SessionEventView(View):
+    at: str
+    kind: Literal["started", "adopted", "finished", "usage", "error"]
+    text: str
+
+
+class SessionDetailView(SessionView):
+    events: list[SessionEventView]
+    # slot, url, claudeSessionId : aucune source.
+
+
+# ── contract/detail.ts (ce que la v1 sait réellement dire d'une carte) ──
+class StepPassView(View):
+    enteredAt: str
+    leftAt: str | None = None
+
+
+class CardStepView(View):
+    id: str
+    label: str
+    status: Literal["done", "now", "planned"]
+    passes: list[StepPassView]
+    ms: int
+    humanWaitMs: int
+    waitCause: str | None = None
+
+
+class CardJournalEntryView(View):
+    id: str
+    at: str
+    kind: Literal["framing", "verdict", "build", "review", "landing", "session", "incident", "lesson", "error", "interaction", "other"]
+    who: str
+    text: str
+    step: str | None = None
+    ref: str | None = None
+
+
+class SessionNodeView(View):
+    id: str
+    kind: Literal["orchestration", "session", "planned"]
+    label: str
+    state: Literal["running", "done", "failed", "planned"]
+    profile: str | None = None
+    sessionId: str | None = None
+    step: str | None = None
+    startedAt: str | None = None
+    finishedAt: str | None = None
+    durationMs: int | None = None
+    error: str | None = None
+
+
+class CardSessionsView(View):
+    nodes: list[SessionNodeView]
+    edges: list[dict]
+
+
+class CardDetailView(View):
+    task: str
+    rev: str
+    at: str | None = None
+    description: str | None = None
+    deliveryMs: int | None = None
+    steps: list[CardStepView] | None = None
+    journal: list[CardJournalEntryView] | None = None
+    sessions: CardSessionsView | None = None

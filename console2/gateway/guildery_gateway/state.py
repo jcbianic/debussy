@@ -12,8 +12,9 @@ import threading
 import time
 from datetime import datetime, timezone
 
+from . import sessions as sess_mod
 from . import v1
-from .clock import utc
+from .clock import now_iso, utc
 from .models import (
     FUTURE_FEATURES, AgentsView, BlockedView, CardView, Context, FramingView, Snapshot, Versions,
 )
@@ -21,7 +22,7 @@ from .steps import STEPS, entered_at, step_of
 
 SELF = "self"
 # Ce que cette passerelle sert (le reste de FUTURE_FEATURES est `unavailable`). A4 y ajoute ce qu'il sert.
-PRODUCED: set[str] = {"themes", "host"}
+PRODUCED: set[str] = {"themes", "host", "sessions"}
 CAPABILITIES: list[str] = ["verdict"]   # J3 : le seul verdict (commands.py) ; tout autre kind répond « unsupported »
 BLOCKED_RUNS = {"failed": "échouée", "lost": "perdue", "stopped": "arrêtée"}
 
@@ -90,16 +91,25 @@ def agents_view() -> AgentsView:
         return AgentsView(state="active")
 
 
+class Raw:
+    """Ce dont un snapshot a été tiré (la même lecture) : les cartes et sessions de la v1, pour /api/card et /api/session."""
+
+    def __init__(self, cards: list[dict], sessions: list[dict], snap: Snapshot):
+        self.cards = {c["id"]: c for c in cards}
+        self.sessions = sessions
+        self.snap = snap
+
+
 class Source:
     """Le snapshot courant. Recalculé au plus toutes les `ttl` secondes ; `rev` : parti de l'horloge au démarrage
     (comme Debussy, pour qu'un redémarrage ne repasse jamais sous la rev vue), puis +1 exactement quand le contenu change."""
 
     def __init__(self, ttl: float = 2.0):
         self.ttl, self._lock = ttl, threading.Lock()
-        self._rev, self._digest, self._at, self._snap = int(time.time() * 1000), None, 0.0, None
-        self.running = 0
+        self._rev, self._digest, self._at, self._raw = int(time.time() * 1000), None, 0.0, None
+        self.running = 0   # toutes les sessions en cours de la machine (le pool, /api/host) ; sessionsRunning n'en compte qu'une partie
 
-    def compute(self) -> Snapshot:
+    def compute(self) -> Raw:
         m = v1.load()
         msgs, sess = m.messages(), m.sessions()
         cards = m.improvements(msgs, sess)
@@ -109,30 +119,35 @@ class Source:
             if x["who"] == "director" and x["proposal"] and x["answer"] == "reframe":
                 reframes[x["proposal"]] = reframes.get(x["proposal"], 0) + 1
         self.running = sum(1 for s in sess if s["status"] == "running")
+        # sessionsRunning est le compte de ce que /api/sessions liste (les sessions improve-<id>, sessions.listed met toujours
+        # les sessions en cours dans la liste) : le compteur ne dit jamais plus ni moins que la liste.
+        shown = sum(1 for s in sess_mod.exposed(sess) if s["status"] == "running")
         body = dict(
             contexts=[Context(id=SELF, label="Self")], steps=STEPS,
             cards=[card_view(c, reframes.get(c["id"], 0), themes) for c in cards],
             versions=Versions(), incidents=[], capabilities=list(CAPABILITIES),
             unavailable=[f for f in FUTURE_FEATURES if f not in PRODUCED], features=[],
-            agents=agents_view(), sessionsRunning=self.running,
+            agents=agents_view(), sessionsRunning=shown, sessionsWhere={"local": shown, "cloud": 0},
         )
         digest = hashlib.sha1(json.dumps(Snapshot(rev=0, at="", **body).dump(), sort_keys=True).encode()).hexdigest()
         if digest != self._digest:
             self._digest, self._rev = digest, self._rev + (1 if self._digest is not None else 0)
-        return Snapshot(rev=self._rev, at=datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"), **body)
+        return Raw(cards, sess, Snapshot(rev=self._rev, at=now_iso(), **body))
+
+    def pair(self) -> Raw:
+        with self._lock:
+            if self._raw is None or time.monotonic() - self._at >= self.ttl:
+                self._raw, self._at = self.compute(), time.monotonic()
+            return self._raw
 
     def current(self) -> Snapshot:
-        with self._lock:
-            if self._snap is None or time.monotonic() - self._at >= self.ttl:
-                self._snap, self._at = self.compute(), time.monotonic()
-            return self._snap
-
+        return self.pair().snap
 
     def fresh(self) -> Snapshot:
         """Le snapshot recalculé maintenant (après une écriture : le reçu porte la rev qui la contient)."""
         with self._lock:
-            self._snap, self._at = self.compute(), time.monotonic()
-            return self._snap
+            self._raw, self._at = self.compute(), time.monotonic()
+            return self._raw.snap
 
 
 SOURCE = Source()

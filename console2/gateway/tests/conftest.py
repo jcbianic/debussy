@@ -86,6 +86,10 @@ def build_state():
     proposal(f"{DAY}-j1", "Carte J")
     message("j-go", {"from": "director", "proposal": f"{DAY}-j1", "answer": "go", "at": stamp(33)}, "Go.")
     session("s-j1", f"improve-{DAY}-j1", "done", 32, 25)
+    # une session qui n'est pas une amélioration : hors de /api/sessions et du compteur
+    session("s-gov", "governor", "running", 5)
+    put("runtime/sessions/s-c1.json", json.dumps({"id": "s-c1", "role": f"improve-{DAY}-c1", "status": "running", "started_at": stamp(30),
+                                                  "model_id": "claude-sonnet-5-5", "cost_usd": 0.42, "turns": 7, "transcript": "/secret/path.jsonl", "cwd": "/secret"}))
 
 
 build_state()

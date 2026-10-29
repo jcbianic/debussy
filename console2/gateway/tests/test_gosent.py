@@ -15,11 +15,24 @@ def cards(client):
     return {c["task"]: c for c in client.get("/api/state").json()["cards"]}
 
 
+def why(client, task):
+    return [e["text"] for e in client.get(f"/api/card/{task}").json()["journal"] if e["kind"] == "other"]
+
+
 def test_only_a_running_session_is_building(client):
     by = cards(client)
     assert by[C1]["step"] == "building" and by[C1]["session"] == "s-c1" and by[C1]["where"] == "local"
     for t in (F1, G1, H1, I1, J1):
         assert by[t]["step"] == "go-sent" and "where" not in by[t]
+
+
+def test_a_go_sent_card_keeps_the_v1_why(client):
+    assert why(client, G1) == ["Go en file : pool plein"]
+    assert why(client, H1) == ["Go transmis : le maestro la fait appliquer"]
+    assert why(client, I1) == ["Go en attente du maestro"]
+    assert why(client, J1) == ["appliquée, pas encore dans main (bin/land) : le maestro vérifie"]
+    assert why(client, F1) == ["application échouée : le maestro reprend"]
+    assert why(client, C1)[0].startswith("application en cours depuis")   # l'étape building a aussi son why
 
 
 def test_only_a_failed_run_blocks_a_card(client):
