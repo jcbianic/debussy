@@ -913,11 +913,12 @@ asking again:
 change the pacing on two independent levels, each until its own deadline:
 - **week**: `burn` (no weekly pace, hard stop at 99%) or `frugal` (no drive
   wakes: only answer; optional weekly cap);
-- **five_hour**: `burn` (spawn up to the 5h hold, drive every tick) or
+- **five_hour**: `burn` (spawn up to the 5h hold, more frequent drives) or
   `frugal` (hold at a lower cap of the window). There is no working-hours
   reserve: the Guildery has its own account.
   The weekly pace still applies unless the week burns too.
-Either level on `burn` also means a drive wake every tick and a higher worker
+Either level on `burn` also means a drive check every 10 minutes at most (an
+unchanged pipeline wakes you once an hour, not every 4 h) and a higher worker
 cap (a frugal week wins). The Director's message announcing it arrives with
 `budget: week=<mode> five_hour=<mode>`. On a `burn`, drive at once (see
 *Drive*): fill the worker cap with the most valuable work, and say what you

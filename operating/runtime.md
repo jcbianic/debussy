@@ -822,13 +822,15 @@ independent levels, each with its own deadline:
   pace, hard stop 99%), *Rythme normal*, *Économe* (no drive wakes, optional
   weekly cap);
 - **Fenêtre de 5 h** (default deadline: the window's reset): *Tout consommer*
-  (drive every tick, hold at `FIVE_HOUR_HOLD_PCT`), *Règles normales* (hold at
-  `FIVE_HOUR_HOLD_PCT` at all hours: no working-hours reserve since the Guildery
-  has its own account, 2026-10-02), *Garder la fenêtre* (hold at a cap, default
+  (drive check every min(`DRIVE_EVERY_MIN`, 10) min, hold at
+  `FIVE_HOUR_HOLD_PCT`), *Règles normales* (hold at `FIVE_HOUR_HOLD_PCT` at all
+  hours: no working-hours reserve since the Guildery has its own account,
+  2026-10-02), *Garder la fenêtre* (hold at a cap, default
   `FIVE_HOUR_FRUGAL_PCT`). The weekly pace still applies: a normal week
   with a burning window spends the window only while the week is on pace.
-Either level on *Tout consommer*: drive every tick (unchanged pipeline
-included), optional worker cap; an *Économe* week still stops the drive. It
+Either level on *Tout consommer*: a drive check every min(`DRIVE_EVERY_MIN`,
+10) minutes (an unchanged pipeline only once an hour, instead of every 4 h),
+optional worker cap; an *Économe* week still stops the drive. It
 writes `operating/budget.json` (`week`, `five_hour`, `max_workers`), which
 `guildery.conf` applies to every script, each level until its `until` (then it
 is ignored: it expires by itself), and sends the governor the instruction with

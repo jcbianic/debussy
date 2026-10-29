@@ -508,6 +508,9 @@ quota() {
   if [ -z "$dry" ]; then "$here/usage" "$@"; else CLAUDE_CREDENTIALS=/nonexistent/tick-dry-run "$here/usage" "$@"; fi
 }
 pace=$(quota 2>&1 || true)
+# One line: a failed fetch's curl error (stderr) stays beside the summary on the
+# snapshot's first line, out of the drive hash, as on a good reading (2026-10-29-d1).
+pace=${pace//$'\n'/ · }
 rc=0; quota check || rc=$?
 step "4 quota: usage check rc=$rc ($pace)"
 quota_unknown=""
