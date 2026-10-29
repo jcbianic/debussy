@@ -2,7 +2,9 @@
 import type { Card, CardDetail } from "~/data/types";
 const props = defineProps<{ card: Card; detail: CardDetail }>();
 const emit = defineEmits<{ "open-tab": [tab: "questions"] }>();
-const { verdict, threadFor, closable } = useConsole();
+const { gw, verdict, threadFor, closable } = useConsole();
+// Un vrai cœur n'offre le verdict que s'il l'annonce (`capabilities`) ; la démo (mock) l'annonce toujours.
+const canVerdict = computed(() => gw.can("verdict"));
 const { closing, error: closeError, closeCard } = useCloseCard();
 const dock = useChatDock();
 const toast = useToast();
@@ -27,7 +29,7 @@ async function decide(v: "validate" | "adjust" | "reject") {
   toast.add({ title: { validate: L.card.verdict.go, adjust: L.card.verdict.adjusted, reject: L.card.verdict.rejected }[v], color: "success", icon: "i-lucide-check" });
   note.value = "";
 }
-defineShortcuts({ meta_enter: () => awaiting.value && decide("validate") });
+defineShortcuts({ meta_enter: () => awaiting.value && canVerdict.value && decide("validate") });
 const dstatus = computed(() => cardDeliveryStatus(props.card, props.detail.core?.delivery));
 const stopped = computed(() => dstatus.value.kind === "stopped");
 const nowMs = useState<number>("now", () => Date.now());
@@ -43,6 +45,7 @@ const qText = computed(() => (fromCore.value ? L.card.verdict.questionsNoAnswer(
         <p class="ask"><UIcon name="i-lucide-gavel" class="size-5 ic" />{{ L.card.verdict.decide }}</p>
         <UButton v-if="open.length" :label="qText" icon="i-lucide-message-circle-question" trailing-icon="i-lucide-arrow-right" color="neutral" variant="outline" size="sm" class="qbtn" @click="emit('open-tab', 'questions')" />
         <p v-if="open.length && fromCore" class="hint">{{ L.card.verdict.recommendation }}</p>
+        <p v-else-if="!canVerdict" class="hint">{{ L.card.verdict.noVerdict }}</p>
         <p v-else-if="!open.length" class="hint">{{ L.card.verdict.afterGo }}</p>
       </template>
       <template v-else-if="card.blocked?.kind === 'framing'">
@@ -66,16 +69,18 @@ const qText = computed(() => (fromCore.value ? L.card.verdict.questionsNoAnswer(
       </template>
     </div>
 
-    <div v-if="awaiting" class="note" @focusin="focused = true" @focusout="focused = false">
+    <div v-if="awaiting && canVerdict" class="note" @focusin="focused = true" @focusout="focused = false">
       <UTextarea v-model="note" :rows="focused || note ? 3 : 1" autoresize :maxrows="5" placeholder="Note pour Ajuster ou Rejeter" class="w-full" aria-label="Note du verdict" />
     </div>
     <div v-else class="grow" />
 
     <div class="acts">
       <template v-if="awaiting">
+        <template v-if="canVerdict">
         <UButton label="Go" icon="i-lucide-check" size="xl" @click="decide('validate')"><template #trailing><UKbd value="meta" /><UKbd value="enter" /></template></UButton>
         <UButton label="Ajuster" icon="i-lucide-pencil-line" color="neutral" variant="outline" size="lg" @click="decide('adjust')" />
         <UButton label="Rejeter" icon="i-lucide-x" color="error" variant="ghost" size="lg" @click="decide('reject')" />
+        </template>
       </template>
       <template v-else-if="stopped || card.blocked || card.testQueue?.retryable">
         <CardRetryButton :task="card.task" size="lg" />

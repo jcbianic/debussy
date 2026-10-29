@@ -1,4 +1,5 @@
-import { ContractError, parseCommand, type CommandError } from "../../contract/contract";
+import { ContractError, parseCommand, type CommandError, type Command, type Receipt } from "../../contract/contract";
+import type { SendContext } from "../gateway/http-gateway";
 
 const STATUS: Record<CommandError["code"], number> = { invalid: 400, conflict: 409, unsupported: 501, unavailable: 503 };
 
@@ -12,7 +13,9 @@ export default defineEventHandler(async (event) => {
     return { ok: false, error: { code: "invalid", message: (error as Error).message, ...(error instanceof ContractError && error.field ? { field: error.field } : {}) } };
   }
   try {
-    const receipt = await getGateway().send(command);
+    // L'IP du navigateur (adresse du socket, jamais un en-tête du client) : le cœur décide si cette machine peut trancher.
+    const gateway = getGateway() as { send(command: Command, context?: SendContext): Promise<Receipt> };
+    const receipt = await gateway.send(command, { clientIp: getRequestIP(event) });
     setResponseStatus(event, receipt.ok ? 200 : STATUS[receipt.error.code]);
     return receipt;
   } catch (error) {

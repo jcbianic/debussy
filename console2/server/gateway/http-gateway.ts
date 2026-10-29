@@ -9,6 +9,10 @@ export class Unsupported extends Error {}
 
 // Le cœur écrit un battement toutes les 15 s : un flux muet depuis `silenceMs` (45 s, trois battements) est rompu, même si la connexion TCP dit le contraire.
 export const STREAM_SILENCE_MS = 45_000;
+// Ce que le serveur de la console sait de l'appelant et que le cœur ne peut pas voir : l'IP du navigateur (le cœur ne voit que la console).
+// Le cœur ne la croit que si la console lui parle depuis cette machine (J3, contrôle d'accès des verdicts).
+export type SendContext = { clientIp?: string };
+export const CLIENT_IP_HEADER = "x-guildery-client-ip";
 export type HttpGatewayOptions = { fetch?: typeof fetch; reconnectMs?: number; silenceMs?: number };
 
 const isReceipt = (value: unknown): value is Receipt => {
@@ -137,10 +141,12 @@ export function createHttpGateway(baseUrl: string, options: HttpGatewayOptions =
       return body as SessionDetailView;
     },
 
-    async send(command: Command) {
-      const response = await doFetch(`${base}/api/command`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(command) });
+    async send(command: Command, context: SendContext = {}) {
+      const headers: Record<string, string> = { "content-type": "application/json" };
+      if (context.clientIp) headers[CLIENT_IP_HEADER] = context.clientIp;
+      const response = await doFetch(`${base}/api/command`, { method: "POST", headers, body: JSON.stringify(command) });
       const body: unknown = await response.json().catch(() => undefined);
-      // Les refus métier (400, 409, 501, 503) portent aussi un reçu ; autre chose est une panne.
+      // Les refus métier (400, 403, 409, 413, 501, 503) portent aussi un reçu ; autre chose est une panne.
       if (!isReceipt(body)) throw new Error(`réponse inattendue du cœur (${response.status}) sur /api/command`);
       return body;
     },

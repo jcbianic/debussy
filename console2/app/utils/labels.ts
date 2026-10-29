@@ -80,7 +80,7 @@ export const L = {
     prev: "Carte précédente", next: "Carte suivante", near: "Cartes proches",
     askNotSent: "Demande de point non envoyée",
     // Barre de verdict
-    verdict: { aria: "Ce qui est attendu de toi", decide: "À toi : trancher", noteRequired: "Une note est nécessaire", adjustNote: "Dis ce qu'il faut ajuster.", rejectNote: "Dis pourquoi tu rejettes.",
+    verdict: { aria: "Ce qui est attendu de toi", decide: "À toi : trancher", noVerdict: "Ce cœur n'offre pas le verdict à la console.", noteRequired: "Une note est nécessaire", adjustNote: "Dis ce qu'il faut ajuster.", rejectNote: "Dis pourquoi tu rejettes.",
       notTaken: "Verdict non pris en compte", go: "Go donné", adjusted: "Cadrage renvoyé à l'ajustement", rejected: "Cadrage rejeté", closeRefused: "Fermeture refusée",
       questionsNoAnswer: (n: number) => `${n} ${plural(n, "question sans réponse", "questions sans réponse")}`,
       questionsOpen: (n: number) => `${n} ${plural(n, "question ouverte", "questions ouvertes")}`,
