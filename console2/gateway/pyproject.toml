@@ -1,0 +1,23 @@
+[project]
+name = "guildery-gateway"
+version = "0.1.0"
+description = "Passerelle HTTP de la console v2 de Guildery : lit l'état, l'expose selon le contrat de la console Nuxt de Debussy (lecture seule)."
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.34",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28",
+    "pytest>=8",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-p no:cacheprovider"
+
+[tool.uv]
+package = false
