@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Grill 1.4.4 · q11 — tiroir de fin de séance sans compte</title>
+<style>
+  @font-face { font-family: "Gloock"; src: url("../fonts/gloock-latin.woff2") format("woff2"); font-weight: 400; }
+  @font-face { font-family: "Literata"; src: url("../fonts/literata-latin.woff2") format("woff2"); font-weight: 200 900; }
+  @font-face { font-family: "Mono"; src: url("../fonts/spacemono-latin.woff2") format("woff2"); font-weight: 400; }
+  @font-face { font-family: "Inter"; src: url("../fonts/inter-latin.woff2") format("woff2"); font-weight: 100 900; }
+  :root {
+    --paper: #EDF0F2; --veil: #E3E7EA; --sheet: #F7F8F9; --ink: #141922; --soft: #3E4757; --mute: #5F6876;
+    --rule: #CDD3D8; --control: #7A828D; --sapin: #2F7259; --indigo: #33508F; --field: #1B2333;
+    --chalk: #E6EAEE; --softd: #B4BCC8; --ruled: #2E3644; --board: #d9dde1;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--board); font-family: "Inter", system-ui, sans-serif; color: var(--ink); }
+  .board { width: 1704px; padding: 24px 24px 28px; }
+  h1 { font-size: 19px; margin: 0 0 6px; }
+  .lead { font-size: 13.5px; line-height: 1.5; color: #3a414d; margin: 0 0 18px; max-width: 1500px; }
+  .lead b { color: var(--ink); }
+  .row { display: grid; grid-template-columns: repeat(4, 390px); gap: 24px; align-items: start; }
+  .colhead { font-size: 14px; font-weight: 700; line-height: 1.3; min-height: 56px; }
+  .colhead small { display: block; font-weight: 400; font-size: 12.5px; color: #3a414d; margin-top: 2px; }
+  .cap { font-size: 12.5px; line-height: 1.45; color: #2a303a; margin-top: 8px; }
+  .cap b { color: var(--ink); }
+  .num { font-family: "Mono", monospace; font-size: 12px; }
+  .phone { width: 390px; height: 800px; background: var(--veil); border: 1px solid #aeb5bd; position: relative; overflow: hidden; display: flex; flex-direction: column; }
+  .status { height: 28px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 22px; font: 600 12px "Inter"; }
+  .panel { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--veil); }
+  svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .xbtn { width: 44px; height: 44px; display: grid; place-items: center; color: var(--mute); flex: none; }
+
+  /* --- aujourd'hui / B : tiroir actuel --- */
+  .old .hd { padding: 14px 16px 12px; border-bottom: 1px solid var(--rule); }
+  .old .eyebrow { font: 500 11px/1.4 "Mono", monospace; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); margin: 0 0 6px; }
+  .old .ttl { display: flex; justify-content: space-between; align-items: flex-start; }
+  .old h2 { margin: 0; font: 600 18px/1.3 "Literata", serif; letter-spacing: -.01em; }
+  .old.b h2 { font: 400 24px/1.2 "Gloock", serif; }
+  .old .body { padding: 16px; display: flex; flex-direction: column; gap: 16px; flex: 1; }
+  .tiles { background: var(--paper); border-radius: 8px; padding: 16px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 8px; text-align: center; }
+  .tiles .v { font: 600 24px/1.1 "Literata", serif; color: var(--indigo); }
+  .tiles .k { font: 500 10.5px "Mono", monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); margin-top: 4px; }
+  .old .sub { font-size: 14px; line-height: 1.45; color: var(--mute); text-align: center; margin: 0; }
+  .old .ft { padding: 12px 16px 16px; border-top: 1px solid var(--rule); display: flex; flex-direction: column; gap: 8px; background: var(--veil); }
+  .btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; font: 500 14px "Inter"; border-radius: 6px; padding: 0 16px; height: 40px; }
+  .btn.ghost { color: var(--ink); background: transparent; }
+  .btn.green { background: var(--sapin); color: #fff; }
+  .btn.ink { background: var(--ink); color: var(--paper); }
+
+  /* --- A : bloc de clôture partagé --- */
+  .close { background: var(--field); color: var(--chalk); padding: 22px 22px 20px; }
+  .close .r1 { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .close h2 { margin: 0; font: 400 30px/1.1 "Gloock", serif; color: var(--chalk); }
+  .close .sub { margin: 6px 0 0; font: 500 11px/1.4 "Mono", monospace; letter-spacing: .1em; text-transform: uppercase; color: var(--softd); }
+  .close .x { margin: -10px -12px 0 0; width: 44px; height: 44px; display: grid; place-items: center; color: var(--softd); }
+  .close .figs { margin-top: 18px; border-top: 1px solid var(--ruled); padding-top: 14px; display: flex; gap: 32px; }
+  .close .fig .n { font: 400 40px/1 "Gloock", serif; color: var(--chalk); }
+  .close .fig .l { font: 500 11px/1.4 "Mono", monospace; letter-spacing: .1em; text-transform: uppercase; color: var(--softd); margin-top: 7px; }
+  .shared .pad { padding: 22px; display: flex; flex-direction: column; gap: 14px; flex: 1; background: var(--veil); }
+  .shared .why { margin: 0; font: 400 15px/1.5 "Literata", serif; color: var(--soft); }
+  .pbtn { width: 100%; height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--ink); color: var(--paper); font: 600 12.5px "Mono", monospace; letter-spacing: .06em; text-transform: uppercase; }
+  .qbtn { min-height: 44px; display: inline-flex; align-items: center; align-self: flex-start; font: 600 11px "Mono", monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
+  .qbtn.dim { color: #6a7280; }
+  .sel { height: 44px; width: 100%; background: var(--sheet); box-shadow: inset 0 0 0 1px var(--control); padding: 0 10px; display: flex; align-items: center; justify-content: space-between; font-size: 15px; }
+  .lab { font: 500 11px "Mono", monospace; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); margin-bottom: 7px; }
+  .desc { font-size: 13.5px; color: var(--mute); margin: 0; line-height: 1.4; }
+  .disc { margin-top: auto; border-top: 1px solid var(--rule); padding-top: 4px; }
+  .tag { position: absolute; top: 34px; right: 0; font: 600 10px "Inter"; background: #fff; border: 1px solid #aeb5bd; padding: 3px 7px; z-index: 2; }
+</style>
+</head>
+<body>
+<div class="board" id="board-q11">
+  <h1>Grill 1.4.4 · q11 — le tiroir de fin de séance sans compte (/write)</h1>
+  <p class="lead"><b>Maquette de Design, pas une capture de l'app.</b> Téléphone 390 px, FR, clair. Mêmes chiffres partout (412 mots, 23 min, 18 mots/min). Le tiroir d'aujourd'hui est redessiné d'après <span class="num">AnonymousSessionReviewDrawer.vue</span> ; l'option A reprend le bloc de clôture et les boutons du tiroir des connectés (<span class="num">SessionReviewDrawer.vue</span>) ; l'option B n'en change que la couleur du bouton et la police du titre (lecture de Design de « seulement la couleur et le titre »). La quatrième colonne rappelle le tiroir des connectés, qui ne bouge pas. Boutons et lien à leur taille réelle ; les hauteurs sont mesurées dans la maquette.</p>
+  <div class="row" id="cols"></div>
+</div>
+<script>
+const I = {
+  x: '<svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+  user: '<svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>',
+  check: '<svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>',
+  chev: '<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>',
+};
+const status = '<div class="status"><span>9:41</span><span>●●● 5G ▮</span></div>';
+const tiles = '<div class="tiles"><div><div class="v">412</div><div class="k">Mots</div></div><div><div class="v">18</div><div class="k">Mots/min</div></div><div><div class="v">23:04</div><div class="k">Durée</div></div></div>';
+const oldDrawer = (cls, btnCls) => `
+  <div class="phone" data-testid="phone">${status}<div class="panel old ${cls}">
+    <div class="hd"><p class="eyebrow">19 oct. 2026 · 16:08</p><div class="ttl"><h2>Votre séance d'écriture</h2><span class="xbtn">${I.x}</span></div></div>
+    <div class="body">${tiles}<p class="sub">Sauvegardez votre texte et commencez à suivre vos séances d'écriture</p></div>
+    <div class="ft"><div class="btn ghost" data-testid="secondary">Continuer à écrire</div><div class="btn ${btnCls}" data-testid="primary">${I.user}Créer un compte</div></div>
+  </div></div>`;
+const closeBlock = (wpm) => `<div class="close"><div class="r1"><div><h2>Séance terminée</h2><p class="sub">19 oct. · 15:41–16:04</p></div><span class="x">${I.x}</span></div>
+  <div class="figs"><div class="fig"><div class="n">412</div><div class="l">mots</div></div><div class="fig"><div class="n">23 min</div><div class="l">durée</div></div>${wpm ? '<div class="fig"><div class="n">18</div><div class="l">mots/min</div></div>' : ''}</div></div>`;
+const A = `<div class="phone" data-testid="phone">${status}<div class="panel shared">${closeBlock(true)}
+  <div class="pad"><p class="why">Sauvegardez votre texte et commencez à suivre vos séances d'écriture.</p>
+  <div class="pbtn" data-testid="primary">${I.user}Créer un compte</div>
+  <div class="qbtn" data-testid="secondary">Continuer à écrire</div></div></div></div>`;
+const REF = `<div class="phone" data-testid="phone">${status}<div class="panel shared">${closeBlock(false)}
+  <div class="pad"><div><div class="lab">Qui la voit</div><div class="sel">Garder pour moi ${I.chev}</div></div>
+  <p class="desc">Seul vous voyez cette séance.</p>
+  <div class="pbtn" data-testid="primary">${I.check}Garder pour moi</div>
+  <div class="qbtn">${I.chev.replace('<svg','<svg style="width:14px;height:14px;margin-right:7px"')}Ajouter un titre et une note</div>
+  <div class="disc"><div class="qbtn dim">Ne pas garder cette séance…</div></div></div></div></div>`;
+const cols = [
+  ['Aujourd\'hui', 'Trois tuiles dont les mots par minute, titre à empattements ; deux boutons de poids voisin, « Créer un compte » en vert.', oldDrawer('', 'green'), 'g'],
+  ['A · Aligner', 'Bloc de clôture partagé ; « Sauvegardez votre texte… » avant le bouton principal pleine largeur ; « Continuer à écrire » en lien discret ; pas de défausse.', A, 'a'],
+  ['B · Garder un tiroir à part', 'Même tiroir qu\'aujourd\'hui : bouton vert → primaire (encre) et titre en Gloock. Deux dessins de fin de séance restent.', oldDrawer('b', 'ink'), 'b'],
+  ['Référence · tiroir des connectés', 'Inchangé dans les trois cas (il enregistre la version du texte). Montré sans la barre de composition ; titre, note et visibilité repliés comme dans l\'app.', REF, 'r'],
+];
+document.getElementById('cols').innerHTML = cols.map(c => `<div class="cell" data-k="${c[3]}"><div class="colhead">${c[0]}<small>${c[1]}</small></div>${c[2]}<div class="cap" data-cap></div></div>`).join('');
+document.fonts.ready.then(() => {
+  const out = {};
+  document.querySelectorAll('.cell').forEach(cell => {
+    const q = s => cell.querySelector(`[data-testid="${s}"]`);
+    const pr = q('primary').getBoundingClientRect(), se = q('secondary') ? q('secondary').getBoundingClientRect() : null;
+    const k = cell.dataset.k;
+    out[k] = { primaryH: Math.round(pr.height), primaryW: Math.round(pr.width), secondaryH: se ? Math.round(se.height) : null, secondaryW: se ? Math.round(se.width) : null };
+    const cap = cell.querySelector('[data-cap]');
+    if (k === 'r') { cap.innerHTML = 'Bouton principal <span class="num">' + out[k].primaryH + ' px</span> de haut, pleine largeur.'; return; }
+    cap.innerHTML = `Principal : <b>${out[k].primaryH} px</b> de haut, <span class="num">${out[k].primaryW} px</span> de large, ` + (k === 'a' ? 'plein plan' : 'vert') + `. « Continuer à écrire » : <b>${out[k].secondaryH} px</b> de haut, ` + (k === 'a' ? 'lien discret (texte seul)' : 'bouton fantôme pleine largeur') + '.';
+    if (k === 'g') cap.innerHTML += ' <b>Même largeur, même hauteur :</b> deux boutons de poids voisin.';
+    if (k === 'b') cap.innerHTML = cap.innerHTML.replace('vert', 'encre') + ' Même hiérarchie qu\'aujourd\'hui.';
+    if (k === 'a') cap.innerHTML += ' Le visiteur lit pourquoi créer un compte avant le bouton.';
+  });
+  window.__metrics = out;
+  document.body.dataset.ready = '1';
+});
+</script>
+</body>
+</html>

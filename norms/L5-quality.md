@@ -48,8 +48,14 @@ for how work is packaged for the Director.
    ui-integration, backend pytest (TDD, integration first), or an e2e-live journey
    (see inklyne `/create-pr` Step 2). New service/composable/store logic ships
    with tests.
-6. **Ratchets:** no new function above CCN 15, and `make pr-metrics` is clean or its
-   warnings are justified in the PR body.
+6. **Ratchets:** no new function above CCN 15 (`make ci-fast` blocks it once
+   inklyne #2366 lands; until then the reviewer runs `pr_metrics.py --strict`).
+   Every `make pr-metrics` warning (a function new or worsened above CCN 10, a
+   file new, crossing or still growing above its size threshold) is justified in
+   the PR body, in a `## Cliquets` section: why, and the follow-up issue when one
+   is due. An unjustified warning is a reviewer `blocker`. A backend file already
+   above 600 lines that grows counts as a warning even under the script's
+   30-line floor (#2366 removes it). See « Norms from the debt audit ».
 7. **Conventions:** i18n EN+FR (`yarn i18n:check`), Lucide icons, semantic theme
    colours, strict TS without `any`. Comments carry the why, never the what, and
    never a changelog.
@@ -119,6 +125,12 @@ it (`bin/stack ls`), and the steps to follow there.
    blocks the release). The governor no longer writes or rewrites them: it
    opens the work for Marketing and Product (`--dept marketing`, then
    `--dept product`) once the release's PRs are integrated.
+   **Length (Director 2026-10-10, ask c71a3f0980 A).** A fix holds in one
+   sentence of at most 30 words, in the writer's words (what was wrong, and
+   that it works now), with no mechanics (how, limits, edge cases); a new
+   feature, two sentences at most. Nothing invisible to the writer gets a
+   bullet, not even a generic one (his review of #2435, 2026-10-10).
+   Marketing writes by it, Product checks it.
 
 ## Protected paths (never auto-merge, even onto `release/<id>`)
 auth, billing, migrations, infra, AI prompts.
@@ -307,6 +319,28 @@ waits on the `vue-tsc` OOM of #1842 being fixed.
    notes carry, and the release's last commit before his merge (docs only, so
    it doesn't age the notes) writes the merge day. Marketing writes it, the
    straightener checks it.
+
+## Norms from the debt audit (Director 2026-10-08, option A of ask 290ec1f7b8)
+Source: Tech's audit `departments/tech/audit-dette-1.3.10-1.3.12.md` (24 debt
+issues opened in three releases, 0 closed at the merge of 1.3.12; stocks flat
+since 1.3.8). Adopted: P1, P4, P3. P2 (one rule, one source: `find-mutualization`
+on the diff, the L4 rule) comes after a first measurement of these; P5 (Tech's
+KPIs) is not adopted now.
+1. **The ratchet in the gate (P1).** DoD 6 above. Tooling: inklyne #2366
+   (`ci-fast` runs `pr_metrics.py --strict`, no Python growth floor).
+2. **The stock doesn't rise, release by release (P4).** A release's metrics row
+   (`docs/architecture/metrics-history.md`) has Δ ≤ 0 on CCN>15, BE>600L and
+   FE>500L, Δ vs `main` at the release's base (its merge-base with
+   `origin/main`), not vs the last tag: a release merged untagged (v1.3.12)
+   would otherwise hand its gains to the next as credit (Tech, 2026-10-08). A +
+   is a `blocker` finding of the release review, unless the Director accepts it
+   (his `accept` triage). Tooling: inklyne #2367 (`make metrics-ratchet`).
+   Applies from 1.3.14 on.
+3. **Debt-neutral releases (P3, cadrage).** Each release closes at least as
+   many debt issues as its review opens, taking first the oldest ones in the
+   zones it touches. The release review's debt dimension gives the balance
+   (opened, closed); a deficit is a `should` finding. Product applies it, with
+   Tech, to every scope it proposes from now on.
 
 ## No session to a production (Director, grill 1.3.13 q27 B, 2026-10-04)
 Decided in the grill of 1.3.13, question q27, answer B (Product's mail,

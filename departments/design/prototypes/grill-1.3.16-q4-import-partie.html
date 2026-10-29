@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<title>Grill 1.3.16 · q4 — le titre « Partie 1 » sans texte</title>
+<style>
+@font-face{font-family:Inter;src:url(fonts/inter-latin.woff2) format("woff2")}
+@font-face{font-family:SpaceMono;src:url(fonts/spacemono-latin.woff2) format("woff2")}
+*{box-sizing:border-box}
+body{margin:0;background:#efe9df;font:15px/1.45 Inter,system-ui,sans-serif;color:#2b2f36}
+.board{width:880px;padding:28px 26px 30px}
+h1{font-size:23px;line-height:1.25;margin:0 0 6px}
+.sub{color:#555;margin:0 0 14px}
+.ms{display:flex;gap:14px;align-items:flex-start;background:#fffaf2;border:1px solid #ddd3c4;border-radius:12px;padding:12px 14px;margin-bottom:18px}
+.ms pre{margin:0;font:12.5px/1.45 SpaceMono,monospace;color:#333;white-space:pre-wrap;flex:0 0 300px}
+.ms p{margin:0;font-size:13.5px;color:#444}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.head{border-radius:12px;padding:10px 12px;color:#fff}
+.head b{display:block;font-size:17px}
+.head span{font-size:12.5px;opacity:.95}
+.A{background:#2f6b4f}.B{background:#a35a12}
+.row{margin-top:20px}
+.row h2{font-size:15px;margin:0 0 8px;text-transform:uppercase;letter-spacing:.06em;color:#6b5d4a}
+.shot{position:relative;background:#f7f1e7;border:1px solid #d9cfbf;border-radius:12px;padding:10px;overflow:hidden}
+.shot img{display:block;width:100%}
+.tag{position:absolute;top:8px;right:8px;font:700 11px/1 SpaceMono,monospace;letter-spacing:.06em;padding:5px 7px;border-radius:6px;color:#fff}
+.tag.cap{background:#2f6b4f}.tag.maq{background:#a35a12}
+ul.note{margin:8px 0 0;padding-left:18px;font-size:13.5px}
+ul.note li{margin:3px 0}
+.bad{color:#b3261e}.ok{color:#2f6b4f}
+.foot{margin-top:22px;background:#fffaf2;border:1px solid #ddd3c4;border-radius:12px;padding:12px 14px;font-size:13.5px}
+.foot p{margin:4px 0}
+</style>
+<div class="board">
+  <h1>Grill 1.3.16 · q4 — un titre « Partie 1 » sans texte, à l'import d'un manuscrit</h1>
+  <p class="sub">Création d'un recueil de nouvelles › Contenu initial › Importer un document. Téléphone 390 px, français, stack de la release 1.3.16 (10 oct.).</p>
+  <div class="ms">
+<pre># Partie 1
+
+## Chapitre 1
+Le train s'arrêta… (2 paragraphes)
+
+## Chapitre 2
+Quand le train repartit… (1 paragraphe)</pre>
+    <p>Le manuscrit importé : « Partie 1 » est suivi tout de suite de « Chapitre 1 ». La détection voit <b>trois titres</b>, dont « Partie 1 » sans texte à lui.</p>
+  </div>
+
+  <div class="cols">
+    <div class="head A"><b>A — À l'import seulement</b><span>L'écran ne change pas. <b style="display:inline;font-size:inherit">Capture de l'app réelle</b>, telle qu'aujourd'hui.</span></div>
+    <div class="head B"><b>B — Dès la détection</b><span><b style="display:inline;font-size:inherit">Maquette</b> : l'app réelle avec le même manuscrit sans « # Partie 1 », ce que B afficherait.</span></div>
+  </div>
+
+  <div class="row">
+    <h2>1 · L'écran de relecture</h2>
+    <div class="cols">
+      <div>
+        <div class="shot"><span class="tag cap">CAPTURE</span><img src="q4-import/A-review.png" alt=""></div>
+        <ul class="note">
+          <li>La ligne « Partie 1 — 0 mots · 0 paragraphes » est là, cochée.</li>
+          <li class="bad">« 3 chapitres sélectionnés sur 3 » : il n'en sera créé que 2.</li>
+          <li>On peut fusionner « Chapitre 1 » dans « Partie 1 » (flèche ⌃ sur sa ligne) pour titrer l'histoire « Partie 1 ».</li>
+        </ul>
+      </div>
+      <div>
+        <div class="shot"><span class="tag maq">MAQUETTE</span><img src="q4-import/B-review.png" alt=""></div>
+        <ul class="note">
+          <li>La ligne « Partie 1 » disparaît.</li>
+          <li class="ok">« 2 chapitres sélectionnés sur 2 ».</li>
+          <li class="bad">Le titre « Partie 1 » est perdu : plus rien à fusionner (« Chapitre 1 » devient la première ligne, sans flèche).</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <h2>2 · Après « Appliquer à tous » (Chapitre · 1, 2, 3)</h2>
+    <div class="cols">
+      <div>
+        <div class="shot"><span class="tag cap">CAPTURE</span><img src="q4-import/A-named.png" alt=""></div>
+        <ul class="note">
+          <li class="bad">La ligne vide prend « Chapitre 1 » ; les deux vrais chapitres deviennent « Chapitre 2 » et « Chapitre 3 ».</li>
+        </ul>
+      </div>
+      <div>
+        <div class="shot"><span class="tag maq">MAQUETTE</span><img src="q4-import/B-named.png" alt=""></div>
+        <ul class="note">
+          <li class="ok">« Chapitre 1 », « Chapitre 2 ».</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <h2>3 · Le recueil créé, après « Créer le projet »</h2>
+    <div class="cols">
+      <div>
+        <div class="shot"><span class="tag cap">CAPTURE</span><img src="q4-import/A-stories.png" alt=""></div>
+        <ul class="note">
+          <li class="ok">2 histoires, aucune « Partie 1 » vide : la confirmation l'écarte déjà.</li>
+          <li class="bad">Elles s'appellent « Chapitre 2 » et « Chapitre 3 » (la numérotation de l'étape 2).</li>
+          <li class="bad">Objectif du recueil : 3 nouvelles, d'où la case « Nº 03 À écrire ».</li>
+        </ul>
+      </div>
+      <div>
+        <div class="shot"><span class="tag maq">MAQUETTE</span><img src="q4-import/B-stories.png" alt=""></div>
+        <ul class="note">
+          <li class="ok">2 histoires, « Chapitre 1 » et « Chapitre 2 », objectif 2.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <p><b>Ce que A change :</b> rien sur ces trois écrans. A corrige l'import <i>sans</i> relecture (aucun écran n'y mène) pour qu'il écarte la ligne vide comme la confirmation le fait déjà ici.</p>
+    <p><b>Ce que A laisse :</b> le compte « 3 sur 3 », la numérotation décalée et l'objectif de 3 nouvelles. Ce sont des défauts de l'écran, pas de #2137.</p>
+  </div>
+</div>
+</html>

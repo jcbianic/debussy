@@ -1,0 +1,138 @@
+{
+ "q13.html": [
+  {
+   "maintPx": 106,
+   "subPx": 0,
+   "stackPx": 118,
+   "textPx": 288,
+   "lines": 7,
+   "pctScreen": 13,
+   "pctAbove": 19
+  },
+  {
+   "maintPx": 44,
+   "subPx": 0,
+   "stackPx": 56,
+   "textPx": 350,
+   "lines": 9,
+   "pctScreen": 5,
+   "pctAbove": 8
+  },
+  {
+   "maintPx": 44,
+   "subPx": 0,
+   "stackPx": 56,
+   "textPx": 350,
+   "lines": 9,
+   "pctScreen": 5,
+   "pctAbove": 8
+  },
+  {
+   "maintPx": 106,
+   "subPx": 0,
+   "stackPx": 110,
+   "textPx": 360,
+   "lines": 10,
+   "pctScreen": 13,
+   "pctAbove": 19
+  },
+  {
+   "maintPx": 44,
+   "subPx": 0,
+   "stackPx": 48,
+   "textPx": 422,
+   "lines": 11,
+   "pctScreen": 5,
+   "pctAbove": 8
+  },
+  {
+   "maintPx": 0,
+   "subPx": 0,
+   "stackPx": 0,
+   "textPx": 470,
+   "lines": 13,
+   "pctScreen": 0,
+   "pctAbove": 0
+  },
+  {
+   "maintPx": 106,
+   "subPx": 56,
+   "stackPx": 174,
+   "textPx": 296,
+   "lines": 8,
+   "pctScreen": 13,
+   "pctAbove": 19
+  },
+  {
+   "maintPx": 44,
+   "subPx": 56,
+   "stackPx": 112,
+   "textPx": 358,
+   "lines": 9,
+   "pctScreen": 5,
+   "pctAbove": 8
+  },
+  {
+   "maintPx": 0,
+   "subPx": 56,
+   "stackPx": 60,
+   "textPx": 410,
+   "lines": 11,
+   "pctScreen": 0,
+   "pctAbove": 0
+  },
+  {
+   "maintPx": 106,
+   "subPx": 0,
+   "stackPx": 110,
+   "textPx": 360,
+   "lines": 10,
+   "pctScreen": 13,
+   "pctAbove": 19
+  },
+  {
+   "maintPx": 44,
+   "subPx": 0,
+   "stackPx": 48,
+   "textPx": 422,
+   "lines": 11,
+   "pctScreen": 5,
+   "pctAbove": 8
+  },
+  {
+   "maintPx": 116,
+   "subPx": 0,
+   "stackPx": 120,
+   "textPx": 350,
+   "lines": 9,
+   "pctScreen": 14,
+   "pctAbove": 21
+  }
+ ],
+ "q11.html": {
+  "g": {
+   "primaryH": 40,
+   "primaryW": 356,
+   "secondaryH": 40,
+   "secondaryW": 356
+  },
+  "a": {
+   "primaryH": 48,
+   "primaryW": 344,
+   "secondaryH": 44,
+   "secondaryW": 138
+  },
+  "b": {
+   "primaryH": 40,
+   "primaryW": 356,
+   "secondaryH": 40,
+   "secondaryW": 356
+  },
+  "r": {
+   "primaryH": 48,
+   "primaryW": 344,
+   "secondaryH": null,
+   "secondaryW": null
+  }
+ }
+}

@@ -8,9 +8,9 @@
       "goal": "Progrès : un test rouge dans un run de ci-fast et vert sur le même code dans un autre (runtime/verify/results/*.json, logs/ci/runs/ d'inklyne) ne l'est plus, par un correctif de sa cause dans le test ou son setup. Mesure : le test répété, seul puis avec ses voisins, avant/après (« instable 3/20 sur main → 0/20 »). Une cause dans le code applicatif devient une issue de release.",
       "category": "Stabilité",
       "enabled": true,
-      "priority": "normale",
-      "by": "improve-2026-10-04-d52",
-      "at": "2026-10-05T10:33:03+02:00"
+      "priority": "basse",
+      "by": "governor for the Director (console 2026-10-06 17:41Z, thread release-auto-2026-10-12)",
+      "at": "2026-10-06T19:50:00+02:00"
     },
     {
       "id": "order-dependent",
@@ -18,9 +18,9 @@
       "goal": "Progrès : chaque test passe seul, dans l'ordre, à l'envers et mélangé ; il installe et nettoie ce qu'il utilise (mocks de module, stores, fixtures, lignes en base, timers), jamais réordonné ni sauté. Mesure : les fichiers visés lancés seuls, à l'envers et mélangés, avant/après, échecs comptés.",
       "category": "Stabilité",
       "enabled": true,
-      "priority": "normale",
-      "by": "improve-2026-10-04-d52",
-      "at": "2026-10-05T10:33:03+02:00"
+      "priority": "basse",
+      "by": "governor for the Director (console 2026-10-06 17:41Z, thread release-auto-2026-10-12)",
+      "at": "2026-10-06T19:50:00+02:00"
     },
     {
       "id": "suite-speed",
@@ -28,9 +28,9 @@
       "goal": "Progrès : une suite (vitest frontend, pytest backend) plus rapide sans perdre une assertion (fixtures partagées ou plus légères, faux timers au lieu d'attentes réelles, données plus petites). Mesure : durées avant/après (vitest par fichier, pytest --durations=20), au moins 3 runs de chaque côté, médiane et écart ; un gain dans le bruit n'en est pas un.",
       "category": "Vitesse",
       "enabled": true,
-      "priority": "normale",
-      "by": "improve-2026-10-04-d52",
-      "at": "2026-10-05T10:33:03+02:00"
+      "priority": "basse",
+      "by": "governor for the Director (console 2026-10-06 17:41Z, thread release-auto-2026-10-12)",
+      "at": "2026-10-06T19:50:00+02:00"
     },
     {
       "id": "backend-coverage",
@@ -38,9 +38,9 @@
       "goal": "Progrès : la couverture d'un module de backend/app monte par des tests du comportement tel qu'il est, au plus bas niveau qui l'observe, pas des tests de lignes. Mesure : pytest --cov du module avant/après. Un test qui révèle un bug n'est pas marqué xfail : une issue de release à la place.",
       "category": "Couverture",
       "enabled": true,
-      "priority": "normale",
-      "by": "improve-2026-10-04-d52",
-      "at": "2026-10-05T10:33:03+02:00"
+      "priority": "basse",
+      "by": "governor for the Director (console 2026-10-06 17:41Z, thread release-auto-2026-10-12)",
+      "at": "2026-10-06T19:50:00+02:00"
     },
     {
       "id": "test-factorisation",
@@ -48,9 +48,9 @@
       "goal": "Progrès : moins de lignes de test pour les mêmes assertions et la même couverture (fixtures et constructeurs partagés, tests quasi identiques paramétrés, helpers fusionnés). Mesure : git diff --shortstat (plus de lignes retirées qu'ajoutées) et couverture avant/après identique. Un test n'est supprimé que si un autre couvre les mêmes lignes avec des assertions au moins aussi fortes, listé dans la PR (L5 § Branches auto, 2b).",
       "category": "Dette de tests",
       "enabled": true,
-      "priority": "normale",
-      "by": "improve-2026-10-04-d52",
-      "at": "2026-10-05T10:33:03+02:00"
+      "priority": "basse",
+      "by": "governor for the Director (console 2026-10-06 17:41Z, thread release-auto-2026-10-12)",
+      "at": "2026-10-06T19:50:00+02:00"
     },
     {
       "id": "free-test-issue",
@@ -58,9 +58,58 @@
       "goal": "Progrès : une issue ouverte sur les tests (type:test, domain:testing, spec instable ou en échec), sans milestone ni PR dans aucun état, corrigée sans sortir d'AUTO_PATHS. Mesure : le test de l'issue rouge avant, vert après (répété s'il était instable). Jamais une issue de milestone : elle appartient à une release.",
       "category": "Dette de tests",
       "enabled": true,
+      "priority": "basse",
+      "by": "governor for the Director (console 2026-10-06 17:41Z, thread release-auto-2026-10-12)",
+      "at": "2026-10-06T19:50:00+02:00"
+    },
+    {
+      "id": "frontend-coverage",
+      "title": "Monter la couverture du frontend",
+      "goal": "Progrès : la couverture d'un module de frontend/ (composable, store, utilitaire, composant) monte par des tests du comportement tel qu'il est, au plus bas niveau qui l'observe, pas des tests de lignes. Mesure : yarn test:coverage du module avant/après (lignes et branches). Un test qui révèle un bug n'est marqué ni skip ni todo : une issue de release à la place.",
+      "category": "Couverture",
+      "enabled": true,
+      "priority": "haute",
+      "by": "governor for the Director (console 2026-10-06 17:41Z, thread release-auto-2026-10-12)",
+      "at": "2026-10-06T19:50:00+02:00"
+    },
+    {
+      "id": "yarn-test-wallclock",
+      "title": "Réduire le temps horloge de yarn test",
+      "goal": "Progrès : le temps horloge de yarn test complet (frontend, vitest run) baisse sans perdre une assertion : setup, environnement, transformation, fichiers les plus lents, répartition entre workers, faux timers au lieu d'attentes réelles. Mesure : time yarn test complet, au moins 3 runs de chaque côté sur la même machine, médiane et écart ; un gain dans le bruit n'en est pas un, ni une durée par fichier qui baisse sans baisser le total.",
+      "category": "Vitesse",
+      "enabled": true,
+      "priority": "haute",
+      "by": "governor for the Director (console 2026-10-06 17:41Z, thread release-auto-2026-10-12)",
+      "at": "2026-10-06T19:50:00+02:00"
+    },
+    {
+      "id": "backend-layers",
+      "title": "Faire respecter les couches du backend",
+      "goal": "Progrès : moins de dépendances interdites tolérées dans le backend. Mesure : le nombre de lignes ignore_imports de backend/.importlinter (la liste ne fait que rétrécir, jamais une ligne ajoutée), `make` lint-imports vert, et les écarts à ADR-006 (services de domaine contre services de composition) corrigés un par un. Chaque arête retirée l’est par inversion (événement de domaine, registre, couture de composition) ou suppression, jamais en déplaçant l’import ailleurs ni en l’enterrant dans une fonction. Comportement inchangé : mêmes tests verts, aucune assertion retirée ; avant/après du compte d’arêtes dans la PR.",
+      "category": "Architecture",
+      "enabled": true,
       "priority": "normale",
-      "by": "improve-2026-10-04-d52",
-      "at": "2026-10-05T10:33:03+02:00"
+      "paths": [
+        "backend/app/",
+        "backend/.importlinter"
+      ],
+      "by": "governor for the Director (Discord 2026-10-07 15:01Z)",
+      "at": "2026-10-07T17:04:01+02:00"
+    },
+    {
+      "id": "frontend-factorisation",
+      "title": "Factoriser les composants du frontend et retirer le code mort",
+      "goal": "Progrès : moins de code applicatif frontend pour le même rendu. Mesure : lignes nettes retirées sous frontend/app (git diff --shortstat), composants/composables dupliqués fusionnés, code mort supprimé. Code mort = aucune référence, en comptant l’auto-import de Nuxt (balise <NomDeComposant>, composables par nom) et les usages dynamiques : chaque suppression listée dans la PR avec la recherche qui le prouve. Aucun changement visible : typecheck, lint et tests verts, aucune assertion retirée ; captures avant/après des écrans touchés par une fusion.",
+      "category": "Dette de code",
+      "enabled": true,
+      "priority": "normale",
+      "paths": [
+        "frontend/app/components/",
+        "frontend/app/composables/",
+        "frontend/app/utils/"
+      ],
+      "by": "governor for the Director (Discord 2026-10-07 15:01Z)",
+      "at": "2026-10-07T17:04:01+02:00"
     }
   ]
 }

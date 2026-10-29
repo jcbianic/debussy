@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Grill 1.5.1 q6 — les deux portes de la bienvenue</title>
+<style>
+@font-face { font-family: "Inter"; src: url(../fonts/inter-latin.woff2) format("woff2"); font-weight: 100 900; }
+body{margin:0;padding:22px 24px 20px;background:#ddd8cf;font-family:"Inter",system-ui,sans-serif;color:#23211e;width:1640px}
+h1{font-size:18px;margin:0 0 4px}
+.lead{font-size:13px;color:#5b564e;margin:0 0 16px;line-height:1.45;max-width:1500px}
+.tag{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#7a4b2a}
+.grid{display:grid;grid-template-columns:375px 375px 375px 375px;gap:0 26px;align-items:start}
+.hd{font-size:13px;font-weight:700;line-height:1.3;margin-bottom:8px;min-height:52px}
+.hd small{display:block;font-weight:400;color:#6b665e;font-size:12px;margin-top:2px}
+img{width:375px;display:block;border:1px solid #b9b2a5;border-radius:10px;background:#fff}
+.note{margin-top:8px;font-size:12.5px;line-height:1.4;padding:6px 8px;border-radius:6px;width:359px}
+.ko{background:#f4d9cf}.ok{background:#dcebd9}.eq{background:#ece7de}
+.mail{position:relative}
+.mark{position:absolute;left:-12px;width:30px;height:30px;border-radius:50%;background:#c0392b;color:#fff;font-weight:700;font-size:15px;line-height:30px;text-align:center}
+</style></head><body>
+<h1>Grill 1.5.1 · q6 — Que voit l'écrivain en cliquant sur chaque porte du mail de bienvenue ?</h1>
+<p class="lead"><span class="tag">Captures, pas maquette.</span> 375 px, FR, clair. Le mail est le gabarit de la PR #2936 (tête 018431fb), rendu tel quel avec un prénom d'exemple ; les polices du mail sont celles de repli de la machine. Les trois écrans sont les vrais composants de l'app (données simulées, compte neuf). Aujourd'hui, les deux boutons mènent à <i>/app/projects</i>, la liste, dont l'état vide redemande le choix. Avec le lien (option A), chaque bouton ouvrirait directement la fenêtre qu'il annonce, celles que l'app sait déjà ouvrir depuis ces deux cartes. Options B et C ne changent aucun écran, seulement le texte du mail.</p>
+<div class="grid">
+ <div><div class="hd">① Le mail de bienvenue<small>deux boutons : « Importer un manuscrit » et « Partir d'une page blanche »</small></div>
+  <img src="mail-bienvenue-fr-375.png" style="height:auto">
+  <div class="note eq">Le texte promet « Les deux sont à un clic ».</div></div>
+ <div><div class="hd">② Aujourd'hui : le clic sur l'une <i>ou</i> l'autre porte<small>même écran pour les deux : la liste des projets, état vide</small></div>
+  <img src="app-projets-vide-375.png">
+  <div class="note ko">Les deux mêmes cartes reviennent : l'écrivain choisit une deuxième fois, la fenêtre ne s'ouvre qu'au deuxième clic.</div></div>
+ <div><div class="hd">③ Option A, porte « Importer un manuscrit »<small>ce que le lien ouvrirait</small></div>
+  <img src="app-import-375.png">
+  <div class="note ok">Directement « Étape 1 sur 2 » : le choix du fichier, au premier clic.</div></div>
+ <div><div class="hd">④ Option A, porte « Partir d'une page blanche »<small>ce que le lien ouvrirait</small></div>
+  <img src="app-page-blanche-375.png">
+  <div class="note ok">Directement le titre et le type de projet.</div></div>
+</div>
+</body></html>
