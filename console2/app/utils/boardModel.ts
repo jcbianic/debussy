@@ -74,10 +74,11 @@ export const burnOf = (live: Map<string, Live[]>): Burn => {
   return { sessions: all.length, costUsd: all.reduce((n, l) => n + (l.costUsd ?? 0), 0), cards: live.size };
 };
 
+// `go-sent` (Go transmis, propre à Guildery : le Go est donné, aucune session ne tourne) s'empile au-dessus de `building`.
 // Colonnes empilées (bloc `board.columns` du workflow, commit 01f3168) : chaque colonne du board porte une ou plusieurs
 // étapes, empilées verticalement. Les étapes que la configuration oublie gardent leur propre colonne, à la fin.
 export type Stack = string[];
-export const DEFAULT_STACKS: Stack[] = [["framing", "awaiting-verdict"], ["building", "review"], ["landing", "delivered", "closed", "rejected"]];
+export const DEFAULT_STACKS: Stack[] = [["framing", "awaiting-verdict"], ["go-sent", "building", "review"], ["landing", "delivered", "closed", "rejected"]];
 export function stacksOf(stepIds: string[], config: Stack[] = DEFAULT_STACKS): Stack[] {
   const known = new Set(stepIds);
   const stacks = config.map((s) => s.filter((id) => known.has(id))).filter((s) => s.length);

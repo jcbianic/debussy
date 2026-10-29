@@ -19,6 +19,7 @@ import threading
 from typing import Any
 
 from . import v1
+from .steps import BUILDING, GO_SENT, step_of
 
 CLIENT_IP_HEADER = "x-guildery-client-ip"
 MAX_BODY = 4096                      # octets : un verdict + une note de 2000 caractères tient dans ce plafond
@@ -128,7 +129,7 @@ def send_verdict(task: str, answer: str, note: str) -> str:
             raise Refused(400, refusal("invalid", "amélioration introuvable", "task"))
         # Garde propre à cette passerelle (la v1 la laisse passer) : une carte déjà en construction a reçu son Go,
         # un second go/recadrage dupliquerait l'ordre au governor (double clic, onglet périmé). Fermer reste possible.
-        if card["stage"] == "building" and answer != "close":
+        if step_of(card) in (GO_SENT, BUILDING) and answer != "close":
             raise Refused(409, refusal("conflict", "déjà tranchée : le Go est transmis, la carte est en construction"))
         try:
             out = m.act("/api/proposal", {"id": task, "answer": answer, "note": note})

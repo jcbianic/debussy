@@ -13,49 +13,23 @@ import time
 from datetime import datetime, timezone
 
 from . import v1
+from .clock import utc
 from .models import (
-    FUTURE_FEATURES, AgentsView, BlockedView, CardView, Context, FramingView, Snapshot, StepView, Versions,
+    FUTURE_FEATURES, AgentsView, BlockedView, CardView, Context, FramingView, Snapshot, Versions,
 )
+from .steps import STEPS, entered_at, step_of
 
 SELF = "self"
-# Les ids sont ceux que la console Nuxt connaît (app/utils/boardModel.ts DEFAULT_STACKS, cards.ts) : le stage v1 s'y range.
-STEPS = [
-    StepView(id="framing", label="Cadrage"),
-    StepView(id="awaiting-verdict", label="Attente du verdict", waitCause="verdict"),
-    StepView(id="building", label="Construction"),
-    StepView(id="delivered", label="Livrée"),
-    StepView(id="closed", label="Fermée"),
-]
-STEP_OF_STAGE = {"dropped": "framing", "framed": "awaiting-verdict", "building": "building", "landed": "delivered", "closed": "closed"}
 # Ce que cette passerelle sert (le reste de FUTURE_FEATURES est `unavailable`). A4 y ajoute ce qu'il sert.
 PRODUCED: set[str] = {"themes", "host"}
 CAPABILITIES: list[str] = ["verdict"]   # J3 : le seul verdict (commands.py) ; tout autre kind répond « unsupported »
 BLOCKED_RUNS = {"failed": "échouée", "lost": "perdue", "stopped": "arrêtée"}
 
 
-def utc(s) -> str | None:
-    """Un instant v1 (ISO avec ou sans fuseau ; sans, heure de Paris) en ISO UTC « Z »."""
-    d = v1.load().parse_ts(s) if s else None
-    return d.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z") if d else None
-
-
 def _text(x) -> str:
     if isinstance(x, (list, tuple)):
         return "\n".join(str(i) for i in x)
     return "" if x is None else str(x)
-
-
-def _since(c: dict) -> str:
-    run, reply = c.get("run"), c.get("reply") or {}
-    if c["stage"] in ("landed", "closed"):
-        t = c.get("done_at")
-    elif c["stage"] == "building":
-        t = (run or {}).get("started_at") or reply.get("at")
-    elif c["stage"] == "framed":
-        t = c.get("framed_at")
-    else:
-        t = c.get("dropped_at")
-    return utc(t or c.get("since")) or utc(c.get("since")) or ""
 
 
 def _framing(c: dict, reframes: int, themes: dict[str, str]) -> FramingView | None:
@@ -85,7 +59,7 @@ def _framing(c: dict, reframes: int, themes: dict[str, str]) -> FramingView | No
 def card_view(c: dict, reframes: int, themes: dict[str, str]) -> CardView:
     run, reply = c.get("run"), c.get("reply") or {}
     out = dict(
-        context=SELF, task=c["id"], step=STEP_OF_STAGE[c["stage"]], since=_since(c), title=c["title"],
+        context=SELF, task=c["id"], step=step_of(c), since=entered_at(c), title=c["title"],
         description=(c.get("problem") or c.get("idea") or None),
         framing=_framing(c, reframes, themes), theme=themes.get(c.get("theme") or "") or None,
     )

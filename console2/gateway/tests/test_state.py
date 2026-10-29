@@ -17,10 +17,11 @@ def tree() -> dict[str, str]:
 def test_steps_and_cards_follow_the_v1_stages(client):
     s = client.get("/api/state").json()
     assert s["v"] == 1 and s["contexts"] == [{"id": "self", "label": "Self"}]
-    assert [x["id"] for x in s["steps"]] == ["framing", "awaiting-verdict", "building", "delivered", "closed"]
+    assert [x["id"] for x in s["steps"]] == ["framing", "awaiting-verdict", "go-sent", "building", "delivered", "closed"]
+    assert next(x for x in s["steps"] if x["id"] == "go-sent")["label"] == "Go transmis"
     assert next(x for x in s["steps"] if x["id"] == "awaiting-verdict")["waitCause"] == "verdict"
     by = {c["task"]: c for c in s["cards"]}
-    assert Counter(c["step"] for c in s["cards"]) == {"awaiting-verdict": 1, "framing": 1, "building": 2, "delivered": 1, "closed": 1}
+    assert Counter(c["step"] for c in s["cards"]) == {"awaiting-verdict": 1, "framing": 1, "go-sent": 5, "building": 1, "delivered": 1, "closed": 1}
     assert by[f"{DAY}-a1"]["step"] == "awaiting-verdict" and by[f"{DAY}-a1"]["framing"]["status"] == "awaiting-verdict"
     assert by[f"{DAY}-b1"]["step"] == "framing" and "framing" not in by[f"{DAY}-b1"]
     c = by[f"{DAY}-c1"]
@@ -29,7 +30,7 @@ def test_steps_and_cards_follow_the_v1_stages(client):
     assert d["step"] == "delivered" and 0 < d["deliveryMs"] < 3 * 3600_000
     assert by[f"{DAY}-e1"]["step"] == "closed" and by[f"{DAY}-e1"]["framing"]["status"] == "rejected"
     f = by[f"{DAY}-f1"]
-    assert f["step"] == "building" and f["blocked"]["kind"] == "delivery" and "where" not in f
+    assert f["step"] == "go-sent" and f["blocked"]["kind"] == "delivery" and "where" not in f and f["session"] == "s-f1"
     a = by[f"{DAY}-a1"]
     assert a["theme"] == "Board" and a["framing"]["fields"]["expectedEffect"] == "l'effet"
     assert a["framing"]["fields"]["evidence"] == "preuve 1\npreuve 2"

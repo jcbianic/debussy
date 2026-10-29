@@ -6,7 +6,7 @@ import { cardStopped } from "./deliveryStatus.ts";
 
 const MIN = 60_000;
 const STEP_HINTS: Record<string, string> = {
-  framing: "L'agent rédige le cadrage", "awaiting-verdict": "Attend ton go", building: "Une session construit", review: "Revue indépendante",
+  framing: "L'agent rédige le cadrage", "awaiting-verdict": "Attend ton go", building: "Une session construit", "go-sent": "Go donné : aucune session ne tourne encore", review: "Revue indépendante",
   landing: "PR de la carte : rebase, tests, fusion", delivered: "PR fusionnée dans main", rejected: "Refusé au verdict", closed: "Fermée avant la fin",
 };
 const CONTEXT_COLORS: Record<string, string> = { self: "var(--sk-accent)", data: "var(--sk-info)", tempo: "var(--sk-human)", libon: "var(--sk-info)", perso: "var(--sk-human)" };
@@ -49,5 +49,5 @@ export const shortTitle = (text: string) => {
   return (cut.slice(0, cut.lastIndexOf(" ") > 20 ? cut.lastIndexOf(" ") : TITLE_MAX)).trimEnd() + "…";
 };
 
-export const stepLabel = (id: string) => ({ framing: "Cadrage", "awaiting-verdict": "À trancher", building: "Construction", review: "Review", landing: "Atterrissage", delivered: "Livré", rejected: "Rejeté", closed: "Fermé" } as Record<string, string>)[id] ?? id;
+export const stepLabel = (id: string) => ({ framing: "Cadrage", "awaiting-verdict": "À trancher", building: "Construction", "go-sent": "Go transmis", review: "Review", landing: "Atterrissage", delivered: "Livré", rejected: "Rejeté", closed: "Fermé" } as Record<string, string>)[id] ?? id;
 export const stepTint = (id: string) => `var(--st-${id})`;

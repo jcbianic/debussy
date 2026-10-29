@@ -79,7 +79,7 @@ const MISSING: [Parameters<typeof has>[0], string][] = [["card-diff", L.card.mis
 const missing = computed(() => MISSING.filter(([f]) => !has(f)).map(([, label]) => label));
 // Onglet par défaut d'une étape (clic sur l'étape, et onglet initial de la page) : le premier disponible.
 const PREFER: Record<string, TabId[]> = {
-  framing: ["cadrage"], "awaiting-verdict": ["questions", "cadrage"], building: ["sessions", "livraison", "journal"],
+  framing: ["cadrage"], "awaiting-verdict": ["questions", "cadrage"], building: ["sessions", "livraison", "journal"], "go-sent": ["journal", "sessions"],
   review: ["diff", "tests", "livraison", "sessions"], landing: ["postmortem", "livraison", "tests"], delivered: ["postmortem", "livraison", "tests"],
 };
 // Une livraison arrêtée s'ouvre sur son onglet Livraison : c'est là que l'arrêt et sa cause se lisent.

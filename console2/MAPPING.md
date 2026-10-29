@@ -19,7 +19,8 @@ Dérivées du `stage` de la v1, jamais recalculées différemment (critère de t
 |---|---|---|
 | `dropped` | idée déposée, AIOps la cadre | `framing` (« Cadrage ») |
 | `framed` | cadrée, attend le Director | `awaiting-verdict` (« Attente du verdict », `waitCause: "verdict"`) |
-| `building` | Go donné, en file / en cours / reprise | `building` (« Construction ») |
+| `building`, sans session `running` | Go donné : transmis, en file « pool plein », session échouée/perdue/arrêtée « le maestro reprend », appliquée pas encore dans main | `go-sent` (« Go transmis », `waitCause: "governor"`), § 11 |
+| `building`, session `running` | une session `improve-<id>` tourne | `building` (« Construction ») |
 | `landed` | atterrie (`landed_at`) | `delivered` (« Livrée ») |
 | `closed` | fermée ou expirée | `closed` (« Fermée ») |
 
@@ -28,9 +29,11 @@ Dérivées du `stage` de la v1, jamais recalculées différemment (critère de t
 « à-cadrer » casseraient le regroupement du board. Les libellés de `steps[].label` sont ceux de la passerelle ; la console peut
 les surcharger via `labels.ts`. `rejected` et `review`/`landing` n'existent pas dans `steps` : la v1 ne sépare pas « refusée » de
 « fermée » (`closed` couvre `close` du Director et l'expiration sans Go), ni revue et atterrissage de la construction.
-`StepView.waitCause` est un attribut de l'étape (qui attend), pas le `why` de la carte : le `why` v1 n'est pas exposé.
+`StepView.waitCause` est un attribut de l'étape (qui attend), pas le `why` de la carte : le `why` v1 va dans le journal du détail de carte (§ 10).
 
-Libellés dans `console2/app/utils/labels.ts` uniquement. Le `why` de la v1 (« Go en file : pool plein », « recadrage demandé à AIOps »…) alimente `StepView.waitCause`.
+**Révisé en T2 (2026-10-30)** : la v1 range sous `building` trois états différents ; l'étape `go-sent` est ajoutée (§ 11). Les nombres par étape restent ceux de la v1 : `building` v1 = `go-sent` + `building` v2.
+
+Libellés d'écran dans `console2/app/utils/labels.ts` ; les libellés d'étape viennent du snapshot (`guildery_gateway/steps.py`).
 
 ## 3. Champs de `CardView`
 
@@ -39,15 +42,15 @@ Libellés dans `console2/app/utils/labels.ts` uniquement. Le `why` de la v1 (« 
 | `task` | `id` de la proposition (`2026-10-08-d21`) | dispo |
 | `context` | `"self"` | dispo (constante) |
 | `step` | `stage` ci-dessus | dispo |
-| `since` | entrée dans l'étape courante : `dropped_at` (framing), `framed_at` (awaiting-verdict), `run.started_at` ou date du Go (building), `done_at` (delivered/closed) ; en UTC « Z » (la v1 donne l'heure de Paris) | dispo |
+| `since` | entrée dans l'étape courante : `dropped_at` (framing), `framed_at` (awaiting-verdict), `run.ended_at` ou date du Go (go-sent), `run.started_at` (building), `done_at` (delivered/closed) ; en UTC « Z » (la v1 donne l'heure de Paris) | dispo |
 | `title` / `description` | `title` / `problem` | dispo |
 | `framing` | `version` = 1 + nombre de réponses `reframe` ; `fields` : trigger (texte de l'idée), problem, evidence, change, expectedEffect, risk, size, files, kind, scope, theme (libellé) ; `status` : building/landed → `validated`, closed+`close` → `rejected`, `reframe` postérieur au cadrage → `adjusting`, sinon `awaiting-verdict` ; `note` = la note du Director (reframe/later/close). Absent pour une idée non cadrée | dispo (A3) |
 | `theme` | le **libellé** du thème (la console affiche `card.theme` tel quel, `boardModel.ts`) | dispo |
-| `session` / `where` | `run.id` ; `where` = local | dispo si `run` |
+| `session` / `where` | `run.id` (la dernière session `improve-<id>`) ; `where` = local seulement si elle est `running` | dispo si `run` ; une carte `building` a toujours sa session `running` |
 | `pr` | `pr` des instances (`instance_pr`) | partiel : seulement les cartes d'instance |
 | `deliveryMs` | du Go (`reply.at`, sinon `run.started_at`) à `done_at`, comme le contrat (« du go à l'atterrissage ») | dispo pour `landed` |
 | `rev` | sha1 (16 hex) du dict `improvements()` de la carte, sans `age_h` (jamais l'horloge) | dispo (A3) |
-| `blocked` | `building` + `run.status` in failed/lost/stopped → `{kind: delivery, reason, at: run.ended_at}` | dispo ; `stopped` non produit (même information) |
+| `blocked` | `go-sent` + `run.status` in failed/lost/stopped → `{kind: delivery, reason, at: run.ended_at}` (seul blocage ; « en file » et « transmis » n'en sont pas) | dispo |
 | `testQueue`, `publishPr`, `awaitingMerge`, `unpublished` | aucune | absent (ne pas simuler) |
 
 ## 4. Verdicts (J3)
@@ -132,3 +135,7 @@ Demande du Director : s'assurer que le client est sur une machine autorisée. Fo
 - **Pourquoi `allowed()` et non `admit()`** (celui de `remote_ok()`) : `admit()` compte l'usage de l'appareil, remplit `refused`/`recent` et écrit un événement `remote.refused` dans `memory/log/events/` ; un refus d'accès ne doit rien écrire. `allowed()` rend la même décision sans effet.
 - **Protection des POST** : écoute 127.0.0.1 seulement (`bin/gateway`) ; corps > 4 Ko -> 413 sans lire la suite ; `Content-Type: application/json` obligatoire (415) ; toute requête avec `Origin` -> 403 (un navigateur en envoie toujours, la console Nuxt jamais) ; `Host` hors 127.0.0.1/localhost/[::1] -> 403 (DNS rebinding).
 - **Limite** : la console Nuxt elle-même (:3100, 0.0.0.0) n'a aucun login ; elle sert la lecture à toute machine qui l'atteint. Seul le verdict est contrôlé, par l'IP.
+
+## 11. T2 — étape « Go transmis » (`go-sent`)
+
+La v1 (`improvements()`, champ `why`) range sous `stage: building` : (a) une session `running` (« application en cours depuis… ») ; (b) « Go en file : pool plein » (`runtime/improve-queue/<id>`) ; (c) « Go transmis : le maestro la fait appliquer » / « Go en attente du maestro » (Go sans session, message traité ou non) ; (d) session échouée/perdue/arrêtée « le maestro reprend » ; (e) session `done` pas encore dans main « le maestro vérifie ». Le board v2 : `building` = (a) seulement ; `go-sent` = (b) à (e). **Correspondance des nombres : `building` v1 = `go-sent` + `building` v2** (test). L'id `go-sent` est inconnu de la console Nuxt : sans ajout, `stacksOf` le mettrait dans une colonne à lui après « Fermée », sans teinte (`--st-go-sent` absent) ; ajouts minimaux dans `console2/app` : `DEFAULT_STACKS` (empilé sous `building`, test), `STEP_HINTS`/`stepLabel`, teinte dans `skins.css`, onglet par défaut. Pas de règle `needs-you`/`live` à toucher : `activityOf` met une carte non terminée sans session à « idle ». `waitCause: "governor"` (chaîne libre, la console ne la lit pas). Garde de `commands.py` (carte « déjà tranchée ») : go/reframe refusés sur `go-sent` et `building`, `close` reste possible.

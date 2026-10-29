@@ -42,6 +42,8 @@ test("les sessions vivantes se rangent par tâche, la plus ancienne d'abord, et 
 test("les colonnes empilées suivent la config, ignorent les étapes inconnues et gardent les oubliées à la fin", () => {
   const ids = ["framing", "awaiting-verdict", "building", "review", "landing", "delivered", "rejected", "closed"];
   assert.deepEqual(stacksOf(ids), [["framing", "awaiting-verdict"], ["building", "review"], ["landing", "delivered", "closed", "rejected"]]);
+  // L'étape « Go transmis » de Guildery se range dans la colonne de la construction, pas dans une colonne à elle.
+  assert.deepEqual(stacksOf(["framing", "awaiting-verdict", "go-sent", "building", "delivered", "closed"]), [["framing", "awaiting-verdict"], ["go-sent", "building"], ["delivered", "closed"]]);
   assert.deepEqual(stacksOf(["building", "review"], [["building", "ghost"], ["review"]]), [["building"], ["review"]]);
 });
 

@@ -72,6 +72,21 @@ def build_state():
     message("f-go", {"from": "director", "proposal": f"{DAY}-f1", "answer": "go", "at": stamp(80)}, "Go.")
     session("s-f1", f"improve-{DAY}-f1", "failed", 70, 65)
 
+    # G : Go traité, aucune session, dans la file « pool plein » -> go-sent
+    proposal(f"{DAY}-g1", "Carte G")
+    message("g-go", {"from": "director", "proposal": f"{DAY}-g1", "answer": "go", "at": stamp(35)}, "Go.")
+    put(f"runtime/improve-queue/{DAY}-g1", "")
+    # H : Go traité par le governor, pas encore de session -> go-sent « transmis »
+    proposal(f"{DAY}-h1", "Carte H")
+    message("h-go", {"from": "director", "proposal": f"{DAY}-h1", "answer": "go", "at": stamp(34)}, "Go.")
+    # I : Go pas encore lu par le governor (boîte d'entrée) -> go-sent « en attente »
+    proposal(f"{DAY}-i1", "Carte I")
+    message("i-go", {"from": "director", "proposal": f"{DAY}-i1", "answer": "go", "at": stamp(2)}, "Go.", box="bridge/inbox/to-governor")
+    # J : session finie, pas atterrie -> go-sent « le maestro vérifie »
+    proposal(f"{DAY}-j1", "Carte J")
+    message("j-go", {"from": "director", "proposal": f"{DAY}-j1", "answer": "go", "at": stamp(33)}, "Go.")
+    session("s-j1", f"improve-{DAY}-j1", "done", 32, 25)
+
 
 build_state()
 

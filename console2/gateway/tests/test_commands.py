@@ -86,7 +86,7 @@ def test_go_writes_one_inbox_message_with_the_v1_meta(client, wakes):
     assert A1 in body and "Go" in body
     assert r.json() == {"ok": True, "task": A1, "rev": client.get("/api/state").json()["rev"]}
     assert wakes == [1]
-    assert card(client, A1)["step"] == "building"   # la v1 la voit « Go en attente du maestro »
+    assert card(client, A1)["step"] == "go-sent"   # la v1 la voit « Go en attente du maestro » : transmis, aucune session ne tourne
 
 
 def test_go_twice_is_a_conflict_and_writes_once(client):
