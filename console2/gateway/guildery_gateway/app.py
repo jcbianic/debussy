@@ -1,14 +1,16 @@
-"""L'application FastAPI. Lecture seule : aucune route n'écrit dans l'état de Guildery.
+"""L'application FastAPI. Lecture seule, sauf POST /api/command (verdict seul, commands.py).
 Les routes suivent src/gateway/http.ts de Debussy (mêmes chemins, mêmes formes d'erreur)."""
 from __future__ import annotations
 
 import asyncio
+import re
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
+from . import commands
 from . import host as host_mod
 from .models import CONTRACT_VERSION
 from . import stream
@@ -59,3 +61,47 @@ UNSUPPORTED = {"ok": False, "error": {"code": "unsupported", "message": "pas enc
 def not_yet(ident: str = "", task: str = "") -> JSONResponse:
     # Servis en A4 (sessions, détail de carte) : en attendant, la forme d'erreur de Debussy pour « ce cœur ne le sert pas ».
     return respond(UNSUPPORTED, 404)
+
+
+async def read_body(request: Request) -> bytes:
+    """Le corps, jusqu'à MAX_BODY octets : au-delà, refus sans lire le reste."""
+    if int(request.headers.get("content-length") or 0) > commands.MAX_BODY:
+        raise commands.Refused(413, commands.refusal("invalid", f"commande trop grande ({commands.MAX_BODY} octets au plus)"))
+    body = b""
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > commands.MAX_BODY:
+            raise commands.Refused(413, commands.refusal("invalid", f"commande trop grande ({commands.MAX_BODY} octets au plus)"))
+    return body
+
+
+@app.post("/api/command")
+async def command(request: Request) -> JSONResponse:
+    """Le reçu de contract.ts (`Receipt`) : toujours un corps `{ok, ...}`, le statut HTTP en plus (400, 409, 501, 503 comme
+    server/api/command.post.ts ; 403 pour l'accès, 413 pour la taille). Rien n'est écrit tant qu'un contrôle n'est pas passé."""
+    try:
+        # Protection des POST : un navigateur envoie toujours Origin (même vers 127.0.0.1) et ne peut envoyer du JSON
+        # cross-origin sans préalable (que cette passerelle ne répond pas) ; Host local contre le DNS rebinding.
+        if request.headers.get("origin") is not None:
+            raise commands.Refused(403, commands.refusal("conflict", "requête de navigateur refusée : cette passerelle ne parle qu'à la console (sans Origin)"))
+        if re.sub(r":\d+$", "", request.headers.get("host", "")).lower() not in commands.LOCAL_HOSTS:
+            raise commands.Refused(403, commands.refusal("conflict", "Host non admis : la passerelle ne répond que sur 127.0.0.1"))
+        if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
+            raise commands.Refused(415, commands.refusal("invalid", "Content-Type application/json attendu"))
+        body = await read_body(request)
+        try:
+            ip = commands.client_ip(request.client.host if request.client else None, request.headers.get(commands.CLIENT_IP_HEADER))
+        except ValueError as e:
+            raise commands.Refused(403, commands.refusal("conflict", str(e)))
+        why = await run_in_threadpool(commands.access, ip)
+        if why:
+            raise commands.Refused(403, commands.refusal("conflict", why))
+        raw = commands.decode(body)
+        if raw.get("kind") != "verdict":
+            raise commands.Refused(501, commands.refusal("unsupported", "commande non prise en charge : cette passerelle ne sert que le verdict"))
+        task, answer, note = commands.parse_verdict(raw)
+        await run_in_threadpool(commands.send_verdict, task, answer, note)
+        snap = await run_in_threadpool(SOURCE.fresh)
+        return respond({"ok": True, "task": task, "rev": snap.rev})
+    except commands.Refused as r:
+        return respond(r.receipt, r.status)

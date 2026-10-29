@@ -29,7 +29,7 @@ STEPS = [
 STEP_OF_STAGE = {"dropped": "framing", "framed": "awaiting-verdict", "building": "building", "landed": "delivered", "closed": "closed"}
 # Ce que cette passerelle sert (le reste de FUTURE_FEATURES est `unavailable`). A4 y ajoute ce qu'il sert.
 PRODUCED: set[str] = {"themes", "host"}
-CAPABILITIES: list[str] = []   # lecture seule jusqu'à J3
+CAPABILITIES: list[str] = ["verdict"]   # J3 : le seul verdict (commands.py) ; tout autre kind répond « unsupported »
 BLOCKED_RUNS = {"failed": "échouée", "lost": "perdue", "stopped": "arrêtée"}
 
 
@@ -151,6 +151,13 @@ class Source:
         with self._lock:
             if self._snap is None or time.monotonic() - self._at >= self.ttl:
                 self._snap, self._at = self.compute(), time.monotonic()
+            return self._snap
+
+
+    def fresh(self) -> Snapshot:
+        """Le snapshot recalculé maintenant (après une écriture : le reçu porte la rev qui la contient)."""
+        with self._lock:
+            self._snap, self._at = self.compute(), time.monotonic()
             return self._snap
 
 

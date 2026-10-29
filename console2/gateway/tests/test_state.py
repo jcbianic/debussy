@@ -38,7 +38,7 @@ def test_steps_and_cards_follow_the_v1_stages(client):
 
 def test_nothing_absent_is_made_up(client):
     s = client.get("/api/state").json()
-    assert s["capabilities"] == []
+    assert s["capabilities"] == ["verdict"]   # J3 : le verdict seul
     assert s["sessionsRunning"] == 1
     for k in ("sessions", "conversations", "contexts", "agents-switch", "card-diff", "consumption", "settings-read"):
         assert k in s["unavailable"]
