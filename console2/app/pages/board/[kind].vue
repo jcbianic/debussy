@@ -8,18 +8,18 @@ useSessions();
 const { burn, isLive } = useBoardLive();
 const waitingYou = computed(() => (kind === "self" ? waitingSelf.value : waitingProd.value));
 const columns = computed(() => columnsFor(kind));
-useHead({ title: kind === "self" ? "Auto-amélioration · Debussy" : "Production · Debussy" });
+useHead({ title: `${kind === "self" ? L.boards.self : L.boards.production} · ${L.brand.title}` });
 // Le board de production prend la couleur de son contexte ; l'auto-amélioration garde celle de l'instance.
 const accent = computed(() => (kind === "self" ? "var(--sk-accent)" : contextInfo.value && contextInfo.value.id !== "self" ? contextInfo.value.color : "var(--sk-ink3)"));
-const scope = computed(() => (kind === "self" ? "Mauricio s'améliore lui-même" : contextInfo.value && contextInfo.value.id !== "self" ? `Contexte ${contextInfo.value.label}` : "Data et Tempo"));
+const scope = computed(() => (kind === "self" ? L.brand.selfScope : contextInfo.value && contextInfo.value.id !== "self" ? L.sidebar.context_(contextInfo.value.label) : "Data et Tempo"));
 const { newTask } = useOverlays();
 const filter = ref<"all" | "you" | "live">("all");
 // Regroupement par sujet : les colonnes restent celles du board, chaque étape se range en groupes. Mémorisé.
 const bySubject = useCookie<boolean>("debussy-board-subjects", { default: () => false, maxAge: 60 * 60 * 24 * 365 });
 const items = [
-  { label: "Tout", value: "all" },
-  { label: "À moi", value: "you" },
-  { label: "En cours", value: "live" },
+  { label: L.board.all, value: "all" },
+  { label: L.board.mine, value: "you" },
+  { label: L.board.live, value: "live" },
 ];
 const visible = computed(() =>
   columns.value.map((col) => ({
@@ -40,36 +40,36 @@ const soon = computed(() => kind === "production" && !gw.has("production-board")
 </script>
 
 <template>
-  <ComingSoon v-if="soon" title="Board de production" text="Les boards Data et Tempo arrivent avec les workflows de production du cœur. Pour l'instant, Debussy ne gère que l'auto-amélioration." />
+  <ComingSoon v-if="soon" :title="L.boards.productionSoonTitle" :text="L.boards.productionSoon" />
   <div v-else class="page">
     <div class="bar" :style="{ '--kind': accent }">
       <div>
-        <p class="kind"><UIcon :name="kind === 'self' ? 'i-lucide-infinity' : 'i-lucide-factory'" class="size-4" />{{ kind === "self" ? "Auto-amélioration" : "Production" }}<span>{{ scope }}</span></p>
-        <h1>{{ kind === "self" ? "Auto-amélioration" : "Production" }}</h1>
+        <p class="kind"><UIcon :name="kind === 'self' ? 'i-lucide-infinity' : 'i-lucide-factory'" class="size-4" />{{ kind === "self" ? L.boards.self : L.boards.production }}<span>{{ scope }}</span></p>
+        <h1>{{ kind === "self" ? L.boards.self : L.boards.production }}</h1>
         <p class="sum">
-          <span v-if="medianMin !== null" class="num"><b :data-slow="slow || undefined">{{ medianMin }} min</b> de délai médian · cible {{ targetMin }}</span>
-          <span v-if="delivered" class="num">{{ delivered.count }} {{ delivered.count > 1 ? 'livrées' : 'livrée' }} sur {{ snap?.stats?.windowDays }} j</span>
-          <span v-if="waitingYou" class="you num">{{ waitingYou }} attendent ton verdict ou ta réponse</span>
+          <span v-if="medianMin !== null" class="num"><b :data-slow="slow || undefined">{{ medianMin }} min</b> {{ L.board.medianDelay }} {{ targetMin }}</span>
+          <span v-if="delivered" class="num">{{ delivered.count }} {{ L.board.delivered(delivered.count) }} {{ L.board.onDays }} {{ snap?.stats?.windowDays }} {{ L.board.days }}</span>
+          <span v-if="waitingYou" class="you num">{{ L.board.waitingYou(waitingYou) }}</span>
         </p>
       </div>
       <div class="actions">
-        <UTooltip text="Regrouper les cartes par sujet dans chaque colonne"><UButton icon="i-lucide-layers" label="Par sujet" :variant="bySubject ? 'soft' : 'ghost'" color="neutral" :aria-pressed="bySubject" @click="bySubject = !bySubject" /></UTooltip>
-        <div class="dens" role="group" aria-label="Densité des cartes">
-          <UTooltip text="Cartes détaillées"><button type="button" :aria-pressed="density === 'full'" aria-label="Cartes détaillées" @click="density = 'full'; folded = {}"><UIcon name="i-lucide-rows-3" class="size-4" /></button></UTooltip>
-          <UTooltip text="Cartes repliées"><button type="button" :aria-pressed="density === 'compact'" aria-label="Cartes repliées" @click="density = 'compact'; folded = {}"><UIcon name="i-lucide-align-justify" class="size-4" /></button></UTooltip>
+        <UTooltip :text="L.board.groupBySubject"><UButton icon="i-lucide-layers" :label="L.board.bySubject" :variant="bySubject ? 'soft' : 'ghost'" color="neutral" :aria-pressed="bySubject" @click="bySubject = !bySubject" /></UTooltip>
+        <div class="dens" role="group" :aria-label="L.board.density">
+          <UTooltip :text="L.board.full"><button type="button" :aria-pressed="density === 'full'" :aria-label="L.board.full" @click="density = 'full'; folded = {}"><UIcon name="i-lucide-rows-3" class="size-4" /></button></UTooltip>
+          <UTooltip :text="L.board.compact"><button type="button" :aria-pressed="density === 'compact'" :aria-label="L.board.compact" @click="density = 'compact'; folded = {}"><UIcon name="i-lucide-align-justify" class="size-4" /></button></UTooltip>
         </div>
         <UTabs v-model="filter" :items="items" :content="false" size="sm" variant="pill" color="neutral" class="w-auto" />
-        <UButton icon="i-lucide-plus" label="Nouvelle tâche" @click="newTask = true" />
+        <UButton icon="i-lucide-plus" :label="L.board.newTask" @click="newTask = true" />
       </div>
     </div>
 
     <div v-if="burn.sessions" class="burnbar" role="status">
-      <span class="led" /><b class="num">{{ burn.sessions }} session{{ burn.sessions > 1 ? "s" : "" }}</b> en cours sur <b class="num">{{ burn.cards }} carte{{ burn.cards > 1 ? "s" : "" }}</b>
-      <span v-if="burn.costUsd > 0" class="num">· {{ burn.costUsd.toFixed(2) }} $ dépensés</span>
-      <button type="button" class="lnk" @click="filter = filter === 'live' ? 'all' : 'live'">{{ filter === "live" ? "Tout afficher" : "Ne voir que celles-là" }}</button>
+      <span class="led" /><b class="num">{{ L.board.sessionsOnCards(burn.sessions, burn.cards)[0] }}</b> {{ L.board.sessionsOnCards(burn.sessions, burn.cards)[1] }} <b class="num">{{ L.board.sessionsOnCards(burn.sessions, burn.cards)[2] }}</b>
+      <span v-if="burn.costUsd > 0" class="num">· {{ burn.costUsd.toFixed(2) }} $ {{ L.board.spent }}</span>
+      <button type="button" class="lnk" @click="filter = filter === 'live' ? 'all' : 'live'">{{ filter === "live" ? L.board.showAll : L.board.onlyThose }}</button>
     </div>
 
-    <div class="cols" role="region" aria-label="Colonnes du board" tabindex="0">
+    <div class="cols" role="region" :aria-label="L.board.columns" tabindex="0">
       <BoardColumn v-for="st in stacks" :key="st[0]!.step.id" :sections="st" :by-subject="bySubject" />
     </div>
 

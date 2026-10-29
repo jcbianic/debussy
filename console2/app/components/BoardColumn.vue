@@ -2,7 +2,7 @@
 // Une colonne du board : une ou plusieurs étapes empilées. Avec « par sujet », chaque étape se range en groupes, les
 // cartes d'un groupe en lignes (le nom d'abord, l'identifiant dans le détail). Les colonnes restent celles du board.
 import type { Card, Step } from "~/data/types";
-import { lanesOf, splitRecent } from "~/utils/boardModel";
+import { lanesOf, NO_SUBJECT, splitRecent } from "~/utils/boardModel";
 const props = defineProps<{ sections: { step: Step; cards: Card[] }[]; bySubject?: boolean }>();
 const { isLive: live } = useBoardLive();
 
@@ -53,29 +53,29 @@ const first = computed(() => props.sections[0]!.step);
       <header class="head" :data-add="canAdd(s.step) || undefined">
         <h2 :id="`col-${s.step.id}`">{{ s.step.label }}</h2>
         <span class="count num">{{ s.cards.length }}</span>
-        <UTooltip v-if="s.cards.length > 2 && s.step.id !== 'delivered'" :text="grouped(s.step) ? 'Dégrouper cette étape' : 'Grouper cette étape par sujet'">
-          <button type="button" class="grp" :aria-pressed="grouped(s.step)" :aria-label="`Grouper ${s.step.label} par sujet`" @click="setGrouped(s.step)"><UIcon name="i-lucide-layers" class="size-4" /></button>
+        <UTooltip v-if="s.cards.length > 2 && s.step.id !== 'delivered'" :text="grouped(s.step) ? L.board.ungroup : L.board.group">
+          <button type="button" class="grp" :aria-pressed="grouped(s.step)" :aria-label="L.board.groupStep(s.step.label)" @click="setGrouped(s.step)"><UIcon name="i-lucide-layers" class="size-4" /></button>
         </UTooltip>
-        <UTooltip v-if="canAdd(s.step)" text="Nouvelle tâche" :kbds="['meta', 'J']">
-          <button type="button" class="add" aria-label="Nouvelle tâche" @click="newTask = true"><UIcon name="i-lucide-plus" class="size-4" /></button>
+        <UTooltip v-if="canAdd(s.step)" :text="L.board.newTask" :kbds="['meta', 'J']">
+          <button type="button" class="add" :aria-label="L.board.newTask" @click="newTask = true"><UIcon name="i-lucide-plus" class="size-4" /></button>
         </UTooltip>
         <p v-if="sections.length === 1" class="hint">{{ s.step.hint }}</p>
       </header>
 
       <div v-if="s.step.id === 'delivered'" class="groups">
-        <h3 class="sub">Livré récemment</h3>
+        <h3 class="sub">{{ L.board.deliveredRecently }}</h3>
         <ul class="list" role="list">
           <li v-for="c in delivered.recent" :key="c.task"><CardTile :card="c" inline /></li>
-          <li v-if="!s.cards.length" class="empty">Aucune carte</li>
+          <li v-if="!s.cards.length" class="empty">{{ L.board.noCard }}</li>
         </ul>
         <section v-if="delivered.archive.length" class="grpbox">
           <button type="button" class="gh" :aria-expanded="archiveOpen" @click="toggleArchive">
             <UIcon :name="archiveOpen ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="size-4" />
-            <b>Archive des livraisons</b><span class="n num">({{ delivered.archive.length }})</span>
+            <b>{{ L.board.archive }}</b><span class="n num">({{ delivered.archive.length }})</span>
           </button>
           <div v-if="archiveOpen" class="groups arch">
             <section v-for="g in groups({ step: s.step, cards: delivered.archive })" :key="g.subject" class="grpbox">
-              <button type="button" class="gh" :aria-expanded="isOpen(s.step, g)" :title="g.inferred && g.subject !== 'Autres' ? 'Sujet déduit du titre' : undefined" @click="toggle(s.step, g)">
+              <button type="button" class="gh" :aria-expanded="isOpen(s.step, g)" :title="g.inferred && g.subject !== NO_SUBJECT ? L.board.subjectInferred : undefined" @click="toggle(s.step, g)">
                 <UIcon :name="isOpen(s.step, g) ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="size-4" />
                 <b>{{ g.subject }}</b><span class="n num">{{ g.cards.length }}</span>
                 <span v-if="!isOpen(s.step, g)" class="ids">{{ g.cards.slice(0, 2).map((c) => c.title).join(" · ") }}</span>
@@ -88,12 +88,12 @@ const first = computed(() => props.sections[0]!.step);
 
       <ul v-else-if="!grouped(s.step)" class="list" role="list">
         <li v-for="c in s.cards" :key="c.task"><CardTile :card="c" :inline="isTerminal(s.step.id)" /></li>
-        <li v-if="!s.cards.length" class="empty">Aucune carte</li>
+        <li v-if="!s.cards.length" class="empty">{{ L.board.noCard }}</li>
       </ul>
 
       <div v-else class="groups">
         <section v-for="g in groups(s)" :key="g.subject" class="grpbox" :data-live="liveIn(g) || undefined">
-          <button type="button" class="gh" :aria-expanded="isOpen(s.step, g)" :title="g.inferred && g.subject !== 'Autres' ? 'Sujet déduit du titre' : undefined" @click="toggle(s.step, g)">
+          <button type="button" class="gh" :aria-expanded="isOpen(s.step, g)" :title="g.inferred && g.subject !== NO_SUBJECT ? L.board.subjectInferred : undefined" @click="toggle(s.step, g)">
             <UIcon :name="isOpen(s.step, g) ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="size-4" />
             <b>{{ g.subject }}</b><span class="n num">{{ g.cards.length }}</span>
             <span v-if="liveIn(g)" class="gl num"><span class="led" />{{ liveIn(g) }}</span>
@@ -101,7 +101,7 @@ const first = computed(() => props.sections[0]!.step);
           </button>
           <ul v-if="isOpen(s.step, g)" class="list rows" role="list"><li v-for="c in g.cards" :key="c.task"><CardTile :card="c" inline /></li></ul>
         </section>
-        <p v-if="!s.cards.length" class="empty">Aucune carte</p>
+        <p v-if="!s.cards.length" class="empty">{{ L.board.noCard }}</p>
       </div>
     </section>
   </section>

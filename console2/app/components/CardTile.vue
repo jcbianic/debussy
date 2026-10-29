@@ -29,12 +29,12 @@ async function copyId() {
 const short = (min: number) => (min < 60 ? `${Math.max(1, Math.round(min))} min` : min < 1440 ? `${Math.floor(min / 60)} h` : `${Math.floor(min / 1440)} j`);
 const age = computed(() => {
   const c = props.card;
-  if (c.step === "delivered" && c.deliveryMin) return { text: `livré en ${c.deliveryMin} min`, warn: c.deliveryMin > 15, title: `Délai de livraison : ${c.deliveryMin} min de la description à la production (cible 15 min). Livré ${ago(c.sinceMin)}.` };
-  if (c.step === "rejected") return { text: `rejeté ${short(c.sinceMin)}`, warn: false, title: `Rejeté ${ago(c.sinceMin)}.` };
+  if (c.step === "delivered" && c.deliveryMin) return { text: L.tile.deliveredIn(c.deliveryMin), warn: c.deliveryMin > 15, title: `Délai de livraison : ${c.deliveryMin} min de la description à la production (cible 15 min). Livré ${ago(c.sinceMin)}.` };
+  if (c.step === "rejected") return { text: `${L.tile.rejected} ${short(c.sinceMin)}`, warn: false, title: `Rejeté ${ago(c.sinceMin)}.` };
   const step = `« ${stepLabel(c.step)} »`;
-  if (act.value === "needs-you") { const long = c.sinceMin >= 60; return { text: `attend depuis ${short(c.sinceMin)}`, warn: long, title: `${c.blocker ? "Une question attend ta réponse" : "Le cadrage attend ton verdict"} depuis ${short(c.sinceMin)}${long ? " : ça commence à être long" : ""}. La carte est dans l'étape ${step}.` }; }
-  if (act.value === "live") { const l = live.value[0]!; return { text: `en cours depuis ${short(l.minutes)}`, warn: false, title: `Une session ${l.role.toLowerCase()} tourne depuis ${short(l.minutes)} et consomme du quota. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}.` }; }
-  return { text: `${act.value === "idle" ? "à l'arrêt" : "dans l'étape"} depuis ${short(c.sinceMin)}`, warn: false, title: `La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}${act.value === "idle" ? ", et aucune session ne tourne pour elle" : ""}.` };
+  if (act.value === "needs-you") { const long = c.sinceMin >= 60; return { text: `${L.tile.waitingSince} ${short(c.sinceMin)}`, warn: long, title: `${c.blocker ? "Une question attend ta réponse" : "Le cadrage attend ton verdict"} depuis ${short(c.sinceMin)}${long ? " : ça commence à être long" : ""}. La carte est dans l'étape ${step}.` }; }
+  if (act.value === "live") { const l = live.value[0]!; return { text: `${L.tile.runningSince} ${short(l.minutes)}`, warn: false, title: `Une session ${l.role.toLowerCase()} tourne depuis ${short(l.minutes)} et consomme du quota. La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}.` }; }
+  return { text: `${act.value === "idle" ? L.tile.idleShort : L.tile.inStep} ${L.tile.sinceWord} ${short(c.sinceMin)}`, warn: false, title: `La carte est dans l'étape ${step} depuis ${short(c.sinceMin)}${act.value === "idle" ? ", et aucune session ne tourne pour elle" : ""}.` };
 });
 // Livraison arrêtée : portée par la carte (snapshot du cœur ou démo mock) ; le détail déjà chargé, s'il y en a un, a le dernier mot.
 const coreCache = useState<Record<string, { view?: { delivery?: Parameters<typeof deliveryStatus>[1] } }>>("card-core", () => ({}));
@@ -45,14 +45,14 @@ const stopCause_ = computed(() => {
   const d = cardDeliveryStatus(props.card, coreCache.value[props.card.task]?.view?.delivery);
   return d.kind === "stopped" ? d.cause : undefined;
 });
-const blockedLabel = computed(() => (props.card.blocked?.kind === "framing" ? "cadrage en échec" : "arrêtée"));
+const blockedLabel = computed(() => (props.card.blocked?.kind === "framing" ? L.tile.framingFailed : L.tile.stopped));
 const blockedTitle = computed(() => (props.card.blocked?.kind === "framing" ? `Cadrage en échec : ${props.card.blocked.reason}` : `Livraison arrêtée : ${stopCause_.value}`));
 // La file de tests du cœur : une ligne d'état, et « Relancer » quand la suite est coincée (la carte n'est pas bloquée pour autant).
 const nowMs = useState<number>("now", () => Date.now());
 const queueLine = computed(() => (props.card.testQueue ? testQueueLine(props.card.testQueue, nowMs.value) : undefined));
 const canRetry = computed(() => !!props.card.blocked || !!props.card.testQueue?.retryable);
 const retryWhy = computed(() => stopCause_.value ?? queueLine.value);
-const ask = computed(() => (props.card.blocker ? "répondre" : "trancher"));
+const ask = computed(() => (props.card.blocker ? L.tile.answer : L.tile.decide));
 const prLabel = computed(() => (props.card.pr ? `#${props.card.pr.n}` : null));
 const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", pending: "i-lucide-loader-circle" })[props.card.pr?.checks ?? "pending"]);
 </script>
@@ -67,45 +67,45 @@ const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", 
       <span class="sig">
         <span v-if="stopCause_" class="stopped" :title="blockedTitle"><UIcon name="i-lucide-triangle-alert" class="size-3.5" aria-hidden="true" />{{ blockedLabel }}</span>
         <span v-if="queueLine" class="queue-dot" :title="queueLine" :aria-label="queueLine"><UIcon :name="card.testQueue?.state === 'running' ? 'i-lucide-flask-conical' : 'i-lucide-list-ordered'" class="size-3.5" /></span>
-        <span v-if="card.unpublished" class="pub-dot" title="En attente de publication" aria-label="En attente de publication"><UIcon name="i-lucide-upload" class="size-3.5" /></span>
-        <span v-if="needsYou" class="pip" title="À toi" aria-label="À toi" />
-        <span v-if="card.unread" class="unread" :title="`${card.unread} message(s) non lu(s)`"><UIcon name="i-lucide-message-circle" class="size-3.5" />{{ card.unread }}</span>
-        <UIcon v-if="card.where" :name="card.where === 'cloud' ? 'i-lucide-cloud' : 'i-lucide-laptop'" class="size-3.5" :title="`Session ${card.where}`" />
-        <span v-if="live.length || s?.state === 'running'" class="live num" :title="liveText || 'Session active'"><span class="led" data-state="running" />{{ live.length ? short(live[0]!.minutes) : "" }}</span>
-        <span v-else-if="act === 'idle'" class="idle" title="Étape active, aucune session ne tourne" aria-label="à l'arrêt"><UIcon name="i-lucide-pause" class="size-3" /></span>
+        <span v-if="card.unpublished" class="pub-dot" :title="L.tile.awaitingPublishHint" :aria-label="L.tile.awaitingPublishHint"><UIcon name="i-lucide-upload" class="size-3.5" /></span>
+        <span v-if="needsYou" class="pip" :title="L.tile.toYou" :aria-label="L.tile.toYou" />
+        <span v-if="card.unread" class="unread" :title="L.tile.unread(card.unread)"><UIcon name="i-lucide-message-circle" class="size-3.5" />{{ card.unread }}</span>
+        <UIcon v-if="card.where" :name="card.where === 'cloud' ? 'i-lucide-cloud' : 'i-lucide-laptop'" class="size-3.5" :title="L.tile.sessionOf(card.where)" />
+        <span v-if="live.length || s?.state === 'running'" class="live num" :title="liveText || L.tile.activeSession"><span class="led" data-state="running" />{{ live.length ? short(live[0]!.minutes) : "" }}</span>
+        <span v-else-if="act === 'idle'" class="idle" :title="L.tile.idleHint" :aria-label="L.tile.idleShort"><UIcon name="i-lucide-pause" class="size-3" /></span>
       </span>
-      <button type="button" class="fold" :aria-expanded="false" aria-label="Déplier la carte" @click="toggle"><UIcon name="i-lucide-chevron-down" class="size-4" /></button>
+      <button type="button" class="fold" :aria-expanded="false" :aria-label="L.tile.expand" @click="toggle"><UIcon name="i-lucide-chevron-down" class="size-4" /></button>
     </div>
 
     <!-- Déplié -->
     <div v-else class="body">
-      <div v-if="act === 'live'" class="state live" role="status"><span class="led" data-state="running" /><b>En cours</b><span class="num">{{ liveText }}</span></div>
-      <div v-else-if="act === 'idle'" class="state idle"><UIcon name="i-lucide-pause" class="size-3.5" /><span>À l'arrêt · aucune session</span></div>
+      <div v-if="act === 'live'" class="state live" role="status"><span class="led" data-state="running" /><b>{{ L.tile.running }}</b><span class="num">{{ liveText }}</span></div>
+      <div v-else-if="act === 'idle'" class="state idle"><UIcon name="i-lucide-pause" class="size-3.5" /><span>{{ L.tile.idle }}</span></div>
       <h3 class="title"><NuxtLink :to="`/board/tasks/${card.task}`" class="stretch" :title="card.title">{{ card.title }}</NuxtLink></h3>
 
       <header class="top">
-        <button type="button" class="id mono" :title="`Copier ${card.task}`" :aria-label="`Copier l'identifiant ${card.task}`" @click="copyId"><span>{{ card.task }}</span><UIcon :name="copied ? 'i-lucide-check' : 'i-lucide-copy'" class="size-3 cp" /></button>
+        <button type="button" class="id mono" :title="L.tile.copyId(card.task)" :aria-label="L.tile.copyIdAria(card.task)" @click="copyId"><span>{{ card.task }}</span><UIcon :name="copied ? 'i-lucide-check' : 'i-lucide-copy'" class="size-3 cp" /></button>
         <span class="age num" :data-warn="age.warn || undefined" :title="age.title" tabindex="0"><UIcon name="i-lucide-clock" class="size-3" />{{ age.text }}</span>
-        <button type="button" class="fold push" :aria-expanded="true" aria-label="Replier la carte" @click="toggle"><UIcon name="i-lucide-chevron-up" class="size-4" /></button>
+        <button type="button" class="fold push" :aria-expanded="true" :aria-label="L.tile.fold" @click="toggle"><UIcon name="i-lucide-chevron-up" class="size-4" /></button>
       </header>
       <footer class="meta">
         <span v-if="stopCause_" class="m stopped" :title="blockedTitle"><UIcon name="i-lucide-triangle-alert" class="size-3.5" aria-hidden="true" />{{ blockedLabel }}</span>
         <span v-if="queueLine" class="m queue" :data-state="card.testQueue?.state" :title="queueLine"><UIcon :name="card.testQueue?.state === 'running' ? 'i-lucide-flask-conical' : 'i-lucide-list-ordered'" class="size-3.5" aria-hidden="true" />{{ queueLine }}</span>
-        <span v-if="s" class="m" :data-state="s.state" :title="`Session ${s.id}`"><span class="led" :data-state="s.state" />{{ s.state === "running" ? "session active" : s.state === "waiting-human" ? "session en attente" : s.state }}</span>
+        <span v-if="s" class="m" :data-state="s.state" :title="L.tile.sessionOf(s.id)"><span class="led" :data-state="s.state" />{{ s.state === "running" ? L.tile.sessionActive : s.state === "waiting-human" ? L.tile.sessionWaiting : s.state }}</span>
         <span v-if="card.where" class="m" :data-where="card.where" :title="card.where === 'cloud' ? 'La session tourne dans le cloud' : 'La session tourne sur la machine du cœur'"><UIcon :name="card.where === 'cloud' ? 'i-lucide-cloud' : 'i-lucide-laptop'" class="size-3.5" />{{ card.where }}</span>
-        <a v-if="card.awaitingMerge && card.publishPr" class="m pub" :href="card.publishPr.url" target="_blank" rel="noopener" title="La PR attend une fusion humaine (fusion automatique désactivée) : ouvrir la PR" @click.stop><UIcon name="i-lucide-git-pull-request" class="size-3.5" />en attente de fusion<UIcon name="i-lucide-external-link" class="size-3" /></a>
-        <span v-else-if="card.unpublished" class="m pub" title="PR fusionnée, pas encore dans le cœur en marche : mettre à jour le cœur"><UIcon name="i-lucide-upload" class="size-3.5" />en attente de publication</span>
-        <a v-if="card.publishPr && !card.awaitingMerge" class="m pr" :href="card.publishPr.url" target="_blank" rel="noopener" title="Ouvrir la PR de la carte" @click.stop><UIcon name="i-lucide-git-pull-request" class="size-3.5" />PR<UIcon name="i-lucide-external-link" class="size-3" /></a>
+        <a v-if="card.awaitingMerge && card.publishPr" class="m pub" :href="card.publishPr.url" target="_blank" rel="noopener" :title="L.card.awaitingMergeHint" @click.stop><UIcon name="i-lucide-git-pull-request" class="size-3.5" />{{ L.tile.awaitingMerge }}<UIcon name="i-lucide-external-link" class="size-3" /></a>
+        <span v-else-if="card.unpublished" class="m pub" :title="L.card.awaitingPublishHint"><UIcon name="i-lucide-upload" class="size-3.5" />{{ L.tile.awaitingPublish }}</span>
+        <a v-if="card.publishPr && !card.awaitingMerge" class="m pr" :href="card.publishPr.url" target="_blank" rel="noopener" :title="L.tile.openPr" @click.stop><UIcon name="i-lucide-git-pull-request" class="size-3.5" />{{ L.tile.pr }}<UIcon name="i-lucide-external-link" class="size-3" /></a>
         <span v-if="prLabel" class="m mono" :title="`PR ${prLabel} · checks ${card.pr?.checks}`"><UIcon :name="checkIcon" class="size-3.5" :class="card.pr?.checks === 'pending' && 'spin'" />{{ prLabel }}</span>
-        <span v-if="card.unread" class="m unread" :title="`${card.unread} message(s) non lu(s)`"><UIcon name="i-lucide-message-circle" class="size-3.5" />{{ card.unread }}</span>
+        <span v-if="card.unread" class="m unread" :title="L.tile.unread(card.unread)"><UIcon name="i-lucide-message-circle" class="size-3.5" />{{ card.unread }}</span>
       </footer>
 
-      <div v-if="canRetry" class="retry"><CardRetryButton :task="card.task" size="xs" /><UButton v-if="closable(card) && card.blocked" label="Fermer" icon="i-lucide-circle-x" color="neutral" variant="outline" size="xs" :disabled="closing" :aria-label="`Fermer la carte ${card.task}`" @click="closeCard(card.task)" /><span class="why">{{ retryWhy }}</span></div>
-      <button v-if="closable(card) && !card.blocked" type="button" class="close" :disabled="closing" :aria-label="`Fermer la carte ${card.task}`" @click="closeCard(card.task)"><UIcon name="i-lucide-circle-x" class="size-3.5" />Fermer</button>
+      <div v-if="canRetry" class="retry"><CardRetryButton :task="card.task" size="xs" /><UButton v-if="closable(card) && card.blocked" :label="L.tile.close" icon="i-lucide-circle-x" color="neutral" variant="outline" size="xs" :disabled="closing" :aria-label="L.tile.closeCard(card.task)" @click="closeCard(card.task)" /><span class="why">{{ retryWhy }}</span></div>
+      <button v-if="closable(card) && !card.blocked" type="button" class="close" :disabled="closing" :aria-label="L.tile.closeCard(card.task)" @click="closeCard(card.task)"><UIcon name="i-lucide-circle-x" class="size-3.5" />{{ L.tile.close }}</button>
 
-      <div v-if="needsYou" class="ask"><UIcon :name="card.blocker ? 'i-lucide-hand' : 'i-lucide-gavel'" class="size-4" /><span>À toi : {{ ask }}</span><UIcon name="i-lucide-arrow-right" class="size-4 go" /></div>
+      <div v-if="needsYou" class="ask"><UIcon :name="card.blocker ? 'i-lucide-hand' : 'i-lucide-gavel'" class="size-4" /><span>{{ L.tile.toYouAsk(ask) }}</span><UIcon name="i-lucide-arrow-right" class="size-4 go" /></div>
     </div>
-    <span class="sr-only" role="status">{{ copied ? `Identifiant ${card.task} copié` : "" }}</span>
+    <span class="sr-only" role="status">{{ copied ? L.tile.copied(card.task) : "" }}</span>
   </article>
 </template>
 

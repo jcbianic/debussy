@@ -16,9 +16,9 @@ const unread = computed(() => vThreads.value.reduce((n, t) => n + t.unread, 0));
 
 // Deux boards distincts : l'auto-amélioration (l'usine qui s'améliore) et la production (le travail que l'usine rend).
 const flow = computed(() => [
-  { label: "Production", sub: contextInfo.value && contextInfo.value.id !== "self" ? `contexte ${contextInfo.value.label}` : contexts.value.filter((c) => c.id !== "self").map((c) => c.label).join(" · "), icon: "i-lucide-factory", to: "/board/production", soon: !gw.has("production-board"), flow: gw.has("production-board") ? pipeline("production") : undefined, badge: waitingProd.value, tone: "human", hint: `${waitingProd.value} à trancher ou à répondre` },
-  { label: "Auto-amélioration", sub: "Mauricio s'améliore", icon: "i-lucide-infinity", to: "/board/self", flow: pipeline("self"), badge: waitingSelf.value, tone: "human", hint: `${waitingSelf.value} à trancher ou à répondre` },
-  { label: "Conversations", sub: "", icon: "i-lucide-messages-square", to: "/conversations", soon: !gw.has("conversations"), badge: unread.value, tone: "info", hint: `${unread.value} non lus` },
+  { label: L.boards.production, sub: contextInfo.value && contextInfo.value.id !== "self" ? L.sidebar.context_(contextInfo.value.label) : contexts.value.filter((c) => c.id !== "self").map((c) => c.label).join(" · "), icon: "i-lucide-factory", to: "/board/production", soon: !gw.has("production-board"), flow: gw.has("production-board") ? pipeline("production") : undefined, badge: waitingProd.value, tone: "human", hint: L.sidebar.toDecideOrAnswer(waitingProd.value) },
+  { label: L.boards.self, sub: L.brand.self, icon: "i-lucide-infinity", to: "/board/self", flow: pipeline("self"), badge: waitingSelf.value, tone: "human", hint: L.sidebar.toDecideOrAnswer(waitingSelf.value) },
+  { label: L.sidebar.conversations, sub: "", icon: "i-lucide-messages-square", to: "/conversations", soon: !gw.has("conversations"), badge: unread.value, tone: "info", hint: L.sidebar.unread(unread.value) },
 ]);
 const cur = computed(() => (cardId.value ? card(cardId.value) : undefined));
 const curBoard = computed(() => (cur.value ? (cur.value.context === "self" ? "/board/self" : "/board/production") : null));
@@ -34,79 +34,79 @@ const inSettings = computed(() => on("/instance"));
 </script>
 
 <template>
-  <aside id="rail" class="rail" :data-collapsed="collapsed || undefined" :data-drawer="nav.open.value || undefined" :role="nav.narrow.value ? 'dialog' : undefined" :aria-modal="nav.narrow.value && nav.open.value ? 'true' : undefined" aria-label="Navigation principale">
+  <aside id="rail" class="rail" :data-collapsed="collapsed || undefined" :data-drawer="nav.open.value || undefined" :role="nav.narrow.value ? 'dialog' : undefined" :aria-modal="nav.narrow.value && nav.open.value ? 'true' : undefined" :aria-label="L.sidebar.nav">
     <div class="brand">
       <NuxtLink to="/" class="id" :aria-label="`${instance.label}, accueil`">
         <span class="logo"><img :src="brandIconOf(gw.snapshot.value)" alt="" width="40" height="40"></span>
-        <span v-if="!collapsed" class="who"><b>{{ instance.label }}</b><small>sur Debussy</small></span>
+        <span v-if="!collapsed" class="who"><b>{{ instance.label }}</b><small>{{ L.brand.poweredBy }}</small></span>
       </NuxtLink>
-      <button v-if="nav.narrow.value" type="button" class="fold" aria-label="Fermer la navigation" @click="nav.open.value = false"><UIcon name="i-lucide-x" class="size-[18px]" /></button>
-      <UTooltip v-else :text="collapsed ? 'Déplier la barre latérale' : 'Replier la barre latérale'" :content="{ side: 'right' }" :kbds="['meta', 'B']">
-        <button type="button" class="fold" :aria-label="collapsed ? 'Déplier la barre latérale' : 'Replier la barre latérale'" :aria-expanded="!collapsed" @click="toggle">
+      <button v-if="nav.narrow.value" type="button" class="fold" :aria-label="L.sidebar.close" @click="nav.open.value = false"><UIcon name="i-lucide-x" class="size-[18px]" /></button>
+      <UTooltip v-else :text="collapsed ? L.sidebar.expand : L.sidebar.collapse" :content="{ side: 'right' }" :kbds="['meta', 'B']">
+        <button type="button" class="fold" :aria-label="collapsed ? L.sidebar.expand : L.sidebar.collapse" :aria-expanded="!collapsed" @click="toggle">
           <UIcon :name="collapsed ? 'i-lucide-panel-left-open' : 'i-lucide-panel-left-close'" class="size-[18px]" />
         </button>
       </UTooltip>
     </div>
 
-    <UTooltip v-if="gw.has('contexts')" text="Contexte" :kbds="['C', '0-3']" :content="{ side: 'right' }" :disabled="!collapsed"><div class="ctxwrap"><ContextSwitcher :collapsed="collapsed" /></div></UTooltip>
+    <UTooltip v-if="gw.has('contexts')" :text="L.sidebar.context" :kbds="['C', '0-3']" :content="{ side: 'right' }" :disabled="!collapsed"><div class="ctxwrap"><ContextSwitcher :collapsed="collapsed" /></div></UTooltip>
 
-    <nav class="group" aria-label="Accueil">
-      <UTooltip text="Accueil" :content="{ side: 'right' }" :disabled="!collapsed">
+    <nav class="group" :aria-label="L.sidebar.home">
+      <UTooltip :text="L.sidebar.home" :content="{ side: 'right' }" :disabled="!collapsed">
         <NuxtLink to="/" class="link" :aria-current="route.path === '/' ? 'page' : undefined">
           <UIcon name="i-lucide-house" class="size-[18px] ico" />
-          <span v-if="!collapsed" class="txt"><b>Accueil</b></span>
+          <span v-if="!collapsed" class="txt"><b>{{ L.sidebar.home }}</b></span>
         </NuxtLink>
       </UTooltip>
     </nav>
 
-    <nav class="group" aria-label="Flux">
-      <p v-if="!collapsed" class="cap"><span>Flux</span><span v-if="waitingTotal" class="tot num">{{ waitingTotal }} à toi</span></p>
-      <UTooltip v-if="cardId && !nextShown" text="Aucun autre à trancher" :content="{ side: 'right' }" :disabled="!collapsed">
-        <span class="link calm none"><UIcon name="i-lucide-gavel" class="size-[18px] ico" /><span v-if="!collapsed" class="txt"><b>Prochain à trancher</b><small>Aucun autre à trancher</small></span></span>
+    <nav class="group" :aria-label="L.sidebar.flow">
+      <p v-if="!collapsed" class="cap"><span>{{ L.sidebar.flow }}</span><span v-if="waitingTotal" class="tot num">{{ L.sidebar.toYou(waitingTotal) }}</span></p>
+      <UTooltip v-if="cardId && !nextShown" :text="L.sidebar.noneToDecide" :content="{ side: 'right' }" :disabled="!collapsed">
+        <span class="link calm none"><UIcon name="i-lucide-gavel" class="size-[18px] ico" /><span v-if="!collapsed" class="txt"><b>{{ L.sidebar.nextToDecide }}</b><small>{{ L.sidebar.noneToDecide }}</small></span></span>
       </UTooltip>
-      <UTooltip v-else-if="cardId && nextShown" :text="`Prochain à trancher : ${nextShown.title}`" :content="{ side: 'right' }" :disabled="!collapsed">
+      <UTooltip v-else-if="cardId && nextShown" :text="L.sidebar.nextToDecideTitle(nextShown.title)" :content="{ side: 'right' }" :disabled="!collapsed">
         <NuxtLink :to="`/board/tasks/${nextShown.task}`" class="link calm">
           <UIcon name="i-lucide-gavel" class="size-[18px] ico" />
-          <span v-if="!collapsed" class="txt"><b>Prochain à trancher</b><small class="tr">{{ nextShown.title }}</small></span>
-          <span v-if="waitingTotal" class="badge" data-tone="human"><span aria-hidden="true">{{ waitingTotal }}</span><span class="sr-only">{{ waitingTotal }} à toi</span></span>
+          <span v-if="!collapsed" class="txt"><b>{{ L.sidebar.nextToDecide }}</b><small class="tr">{{ nextShown.title }}</small></span>
+          <span v-if="waitingTotal" class="badge" data-tone="human"><span aria-hidden="true">{{ waitingTotal }}</span><span class="sr-only">{{ L.sidebar.toYou(waitingTotal) }}</span></span>
         </NuxtLink>
       </UTooltip>
-      <UTooltip v-else-if="nextShown" :text="`Prochain à trancher : ${nextShown.title}`" :content="{ side: 'right' }" :disabled="!collapsed">
-        <NuxtLink :to="`/board/tasks/${nextShown.task}`" class="next"><UIcon name="i-lucide-gavel" class="size-4" /><span v-if="!collapsed">Prochain à trancher</span><UIcon v-if="!collapsed" name="i-lucide-arrow-right" class="size-4 ml-auto" /></NuxtLink>
+      <UTooltip v-else-if="nextShown" :text="L.sidebar.nextToDecideTitle(nextShown.title)" :content="{ side: 'right' }" :disabled="!collapsed">
+        <NuxtLink :to="`/board/tasks/${nextShown.task}`" class="next"><UIcon name="i-lucide-gavel" class="size-4" /><span v-if="!collapsed">{{ L.sidebar.nextToDecide }}</span><UIcon v-if="!collapsed" name="i-lucide-arrow-right" class="size-4 ml-auto" /></NuxtLink>
       </UTooltip>
       <template v-for="l in flow" :key="l.to">
       <UTooltip :text="`${l.label} · ${l.hint}`" :content="{ side: 'right' }" :disabled="!collapsed">
         <component :is="l.soon ? 'span' : NuxtLinkC" :to="l.soon ? undefined : l.to" class="link" :aria-disabled="l.soon || undefined" :class="{ soon: l.soon, here: !l.soon && curBoard === l.to }" :aria-current="!l.soon ? (curBoard === l.to ? 'location' : on(l.to) ? 'page' : undefined) : undefined">
           <UIcon :name="l.icon" class="size-[18px] ico" />
-          <span v-if="!collapsed" class="txt"><b>{{ l.label }}</b><small v-if="l.sub">{{ l.sub }}</small><span v-if="l.flow" class="pipe" role="img" :aria-label="`Étapes : ${l.flow.map((f) => `${f.label} ${f.n}`).join(', ')}`"><i v-for="f in l.flow" :key="f.id" :data-step="f.id" :style="{ flex: f.n || 0 }" :title="`${f.label} : ${f.n}`" /></span></span>
-          <span v-if="l.soon && !collapsed" class="later">bientôt</span>
+          <span v-if="!collapsed" class="txt"><b>{{ l.label }}</b><small v-if="l.sub">{{ l.sub }}</small><span v-if="l.flow" class="pipe" role="img" :aria-label="`${L.sidebar.steps} : ${l.flow.map((f) => `${f.label} ${f.n}`).join(', ')}`"><i v-for="f in l.flow" :key="f.id" :data-step="f.id" :style="{ flex: f.n || 0 }" :title="`${f.label} : ${f.n}`" /></span></span>
+          <span v-if="l.soon && !collapsed" class="later">{{ L.sidebar.soon }}</span>
           <span v-else-if="l.badge" class="badge" :data-tone="l.tone"><span aria-hidden="true">{{ l.badge }}</span><span class="sr-only">{{ l.hint }}</span></span>
         </component>
       </UTooltip>
-      <NuxtLink v-if="cur && curBoard === l.to && !collapsed" :to="`/board/tasks/${cur.task}`" class="child" :aria-label="`Carte ouverte ${cur.task} : ${cur.title}, retour en haut`" @click.prevent="scrollTop(`/board/tasks/${cur.task}`)">
+      <NuxtLink v-if="cur && curBoard === l.to && !collapsed" :to="`/board/tasks/${cur.task}`" class="child" :aria-label="L.sidebar.openCard(cur.task, cur.title)" @click.prevent="scrollTop(`/board/tasks/${cur.task}`)">
         <ContextChip :context="cur.context" size="sm" /><code>{{ cur.task }}</code><span class="tt">{{ cur.title }}</span>
       </NuxtLink>
       </template>
     </nav>
 
     <div class="foot">
-      <UTooltip v-if="cardId && gw.can('problem')" text="Nouvelle tâche" :kbds="['meta', 'J']" :content="{ side: 'right' }" :disabled="!collapsed">
-        <button type="button" class="newbtn" aria-label="Nouvelle tâche" @click="newTask = true">
+      <UTooltip v-if="cardId && gw.can('problem')" :text="L.sidebar.newTask" :kbds="['meta', 'J']" :content="{ side: 'right' }" :disabled="!collapsed">
+        <button type="button" class="newbtn" :aria-label="L.sidebar.newTask" @click="newTask = true">
           <UIcon name="i-lucide-plus" class="size-[18px]" />
-          <template v-if="!collapsed"><span class="nl">Nouvelle tâche</span><UKbd value="meta" /><UKbd value="J" /></template>
+          <template v-if="!collapsed"><span class="nl">{{ L.sidebar.newTask }}</span><UKbd value="meta" /><UKbd value="J" /></template>
         </button>
       </UTooltip>
-      <UTooltip :text="`Panneau de contrôle · ${running} session${running > 1 ? 's' : ''} en cours`" :content="{ side: 'right' }" :disabled="!collapsed">
+      <UTooltip :text="L.sidebar.controlTitle(running)" :content="{ side: 'right' }" :disabled="!collapsed">
         <NuxtLink to="/control" class="link slim" :aria-current="inControl ? 'page' : undefined">
           <UIcon name="i-lucide-radar" class="size-[18px] ico" />
-          <span v-if="!collapsed" class="txt"><b>Panneau de contrôle</b><small v-if="gw.has('sessions')" class="run">{{ running }} session{{ running > 1 ? "s" : "" }} en cours</small></span>
+          <span v-if="!collapsed" class="txt"><b>{{ L.sidebar.control }}</b><small v-if="gw.has('sessions')" class="run">{{ L.sidebar.sessionsRunning(running) }}</small></span>
         </NuxtLink>
       </UTooltip>
-      <UTooltip text="Réglages de l'instance" :content="{ side: 'right' }" :disabled="!collapsed">
+      <UTooltip :text="L.sidebar.settingsTitle" :content="{ side: 'right' }" :disabled="!collapsed">
         <NuxtLink to="/instance" class="link slim" :aria-current="inSettings ? 'page' : undefined">
           <UIcon name="i-lucide-settings" class="size-[18px] ico" />
-          <span v-if="!collapsed" class="txt"><b>Réglages</b></span>
-          <span v-if="drift" class="alert"><span class="sr-only">{{ drift }} composant(s) en retard de version</span></span>
+          <span v-if="!collapsed" class="txt"><b>{{ L.sidebar.settings }}</b></span>
+          <span v-if="drift" class="alert"><span class="sr-only">{{ L.sidebar.behind(drift) }}</span></span>
         </NuxtLink>
       </UTooltip>
       

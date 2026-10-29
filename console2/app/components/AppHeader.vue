@@ -12,17 +12,17 @@ const waiting = computed(() => vThreads.value.filter((t) => t.state === "waiting
 // Tout part d'Accueil. Les pages d'instance passent par le nom de l'instance, les sessions par le Panneau de contrôle.
 const crumbs = computed(() => {
   const p = route.path.split("/").filter(Boolean);
-  const out: { label: string; to?: string; ctx?: string }[] = [{ label: "Accueil", to: "/" }];
+  const out: { label: string; to?: string; ctx?: string }[] = [{ label: L.header.home, to: "/" }];
   const [a, b, c] = p;
-  const kindLabel = (k: string) => (k === "self" ? "Auto-amélioration" : "Production");
+  const kindLabel = (k: string) => (k === "self" ? L.boards.self : L.boards.production);
   if (a === "board" && b === "tasks" && c) { const k = card(c)?.context === "self" ? "self" : "production"; out.push({ label: kindLabel(k), to: `/board/${k}`, ctx: card(c)?.context }, { label: c }); }
   else if (a === "board") out.push({ label: kindLabel(b ?? "production") });
-  else if (a === "conversations") out.push({ label: "Conversations" });
-  else if (a === "control") out.push({ label: "Panneau de contrôle" });
-  else if (a === "sessions") { out.push({ label: "Panneau de contrôle", to: "/control" }); if (b) out.push({ label: b }); }
+  else if (a === "conversations") out.push({ label: L.header.conversations });
+  else if (a === "control") out.push({ label: L.header.control });
+  else if (a === "sessions") { out.push({ label: L.header.control, to: "/control" }); if (b) out.push({ label: b }); }
   else if (a === "instance") {
     // Même arborescence que la sous-navigation de Réglages : Accueil › Réglages › groupe › page.
-    out.push({ label: "Réglages", to: "/instance" });
+    out.push({ label: L.header.settings, to: "/instance" });
     const res: Record<string, string> = { quota: "Quota et consommation", machine: "Machine", versions: "Versions et déploiement" };
     const gen: Record<string, string> = { skin: "Apparence", profiles: "Profils de session", ext: "Extensions" };
     if (b) out.push({ label: "Ressources", to: "/instance/quota" }, { label: res[b] ?? b });
@@ -34,8 +34,8 @@ const crumbs = computed(() => {
 
 <template>
   <header class="hdr">
-    <button v-if="nav.narrow.value" id="nav-menu" type="button" class="menu" aria-label="Ouvrir la navigation" aria-controls="rail" :aria-expanded="nav.open.value" @click="nav.open.value = true"><UIcon name="i-lucide-menu" class="size-5" /></button>
-    <nav aria-label="Fil d'Ariane" class="crumbs">
+    <button v-if="nav.narrow.value" id="nav-menu" type="button" class="menu" :aria-label="L.header.openNav" aria-controls="rail" :aria-expanded="nav.open.value" @click="nav.open.value = true"><UIcon name="i-lucide-menu" class="size-5" /></button>
+    <nav :aria-label="L.header.breadcrumb" class="crumbs">
       <template v-for="(c, i) in crumbs" :key="i">
         <UIcon v-if="i" name="i-lucide-chevron-right" class="size-3.5 sep" />
         <span v-if="i === crumbs.length - 1" aria-current="page" class="cur">{{ c.label }}</span>
@@ -44,14 +44,14 @@ const crumbs = computed(() => {
     </nav>
 
     <!-- En production, « simulé » est presque toujours une URL du cœur oubliée : la pastille doit se voir. -->
-    <span v-if="mock" class="sim" :class="!dev && 'prod'" :role="dev ? undefined : 'alert'" :title="dev ? 'Le cœur n\'est pas branché : données de démonstration' : 'Console de production sans cœur : CONSOLE_CORE_URL est probablement oubliée'">{{ dev ? "Données simulées" : "Données simulées : cœur non branché" }}</span>
+    <span v-if="mock" class="sim" :class="!dev && 'prod'" :role="dev ? undefined : 'alert'" :title="dev ? L.header.simulatedHint : L.header.simulatedProdHint">{{ dev ? L.header.simulated : L.header.simulatedProd }}</span>
 
     <div class="right">
-      <UTooltip text="Rechercher" :kbds="['meta', 'K']"><UButton icon="i-lucide-search" variant="ghost" color="neutral" aria-label="Rechercher" @click="search = true" /></UTooltip>
+      <UTooltip :text="L.header.search" :kbds="['meta', 'K']"><UButton icon="i-lucide-search" variant="ghost" color="neutral" :aria-label="L.header.search" @click="search = true" /></UTooltip>
       <HeaderVitals />
       <KillSwitch v-if="agentsSwitch" />
-      <UTooltip v-if="gw.has('conversations')" :text="waiting ? `Volet de discussion · ${waiting} attendent ta réponse` : 'Volet de discussion avec les agents'">
-        <UButton icon="i-lucide-panel-right-open" variant="ghost" color="neutral" aria-label="Ouvrir le volet de discussion avec les agents" @click="dock.show()" />
+      <UTooltip v-if="gw.has('conversations')" :text="waiting ? L.header.chatDockWaiting(waiting) : L.header.chatDock">
+        <UButton icon="i-lucide-panel-right-open" variant="ghost" color="neutral" :aria-label="L.header.chatDockOpen" @click="dock.show()" />
       </UTooltip>
     </div>
   </header>

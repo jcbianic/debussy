@@ -16,15 +16,15 @@ const rejected = computed(() => props.card.step === "rejected");
 </script>
 
 <template>
-  <section class="strip" aria-label="Étapes de la carte">
+  <section class="strip" :aria-label="L.card.strip.title">
     <div class="top">
-      <span class="cap">Étapes</span>
-      <p v-if="!reduced" class="totals num" aria-label="Totaux">
-        <span>Temps <b>{{ fmtDuration(totals.min) }}</b></span>
-        <span>attente humaine <b>{{ fmtDuration(totals.humanWaitMin) }}</b></span>
+      <span class="cap">{{ L.card.strip.caption }}</span>
+      <p v-if="!reduced" class="totals num" :aria-label="L.card.strip.totals">
+        <span>{{ L.card.strip.time }} <b>{{ fmtDuration(totals.min) }}</b></span>
+        <span>{{ L.card.strip.humanWait }} <b>{{ fmtDuration(totals.humanWaitMin) }}</b></span>
         <template v-if="usage && (tok(totals.tokens) || totals.cost)">
-          <span>Tokens <b>{{ fmtTokens(tok(totals.tokens)) }}</b></span>
-          <span>Coût <b>{{ fmtCost(totals.cost) }}</b></span>
+          <span>{{ L.card.strip.tokens }} <b>{{ fmtTokens(tok(totals.tokens)) }}</b></span>
+          <span>{{ L.card.strip.cost }} <b>{{ fmtCost(totals.cost) }}</b></span>
         </template>
       </p>
     </div>
@@ -32,7 +32,7 @@ const rejected = computed(() => props.card.step === "rejected");
       <button
         v-for="s in detail.steps" :key="s.step" type="button" class="seg"
         :data-state="rejected && s.status === 'now' ? 'bad' : s.status" :data-focus="focus === s.step || undefined"
-        :aria-pressed="focus === s.step" :title="focus === s.step ? 'Retirer le focus sur cette étape' : `Ouvrir l'étape « ${stepLabel(s.step)} »`"
+        :aria-pressed="focus === s.step" :title="focus === s.step ? L.card.strip.removeFocus : L.card.strip.openStep(stepLabel(s.step))"
         @click="toggle(s.step)"
       >
         <span class="bar" :style="{ '--tint': stepTint(s.step) }" />

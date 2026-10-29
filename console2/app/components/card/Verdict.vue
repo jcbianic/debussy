@@ -8,7 +8,7 @@ const dock = useChatDock();
 const toast = useToast();
 // Le refus du cœur s'affichait sous la fiche (.close-row, masquée quand la barre porte Fermer) : il passe en toast.
 watch(closeError, (message) => {
-  if (message) toast.add({ title: "Fermeture refusée", description: message, color: "error", icon: "i-lucide-circle-alert" });
+  if (message) toast.add({ title: L.card.verdict.closeRefused, description: message, color: "error", icon: "i-lucide-circle-alert" });
 });
 
 const awaiting = computed(() => props.card.step === "awaiting-verdict");
@@ -21,10 +21,10 @@ const note = ref("");
 const focused = ref(false);
 
 async function decide(v: "validate" | "adjust" | "reject") {
-  if (v !== "validate" && !note.value.trim()) { toast.add({ title: "Une note est nécessaire", description: v === "adjust" ? "Dis ce qu'il faut ajuster." : "Dis pourquoi tu rejettes.", color: "warning", icon: "i-lucide-pencil-line" }); return; }
+  if (v !== "validate" && !note.value.trim()) { toast.add({ title: L.card.verdict.noteRequired, description: v === "adjust" ? L.card.verdict.adjustNote : L.card.verdict.rejectNote, color: "warning", icon: "i-lucide-pencil-line" }); return; }
   const receipt = await verdict(props.card.task, v, note.value.trim());
-  if (!receipt.ok) { toast.add({ title: "Verdict non pris en compte", description: receipt.error.message, color: "error", icon: "i-lucide-circle-alert" }); return; }
-  toast.add({ title: { validate: "Go donné", adjust: "Cadrage renvoyé à l'ajustement", reject: "Cadrage rejeté" }[v], color: "success", icon: "i-lucide-check" });
+  if (!receipt.ok) { toast.add({ title: L.card.verdict.notTaken, description: receipt.error.message, color: "error", icon: "i-lucide-circle-alert" }); return; }
+  toast.add({ title: { validate: L.card.verdict.go, adjust: L.card.verdict.adjusted, reject: L.card.verdict.rejected }[v], color: "success", icon: "i-lucide-check" });
   note.value = "";
 }
 defineShortcuts({ meta_enter: () => awaiting.value && decide("validate") });
@@ -33,25 +33,25 @@ const stopped = computed(() => dstatus.value.kind === "stopped");
 const nowMs = useState<number>("now", () => Date.now());
 const queueLine = computed(() => (props.card.testQueue ? testQueueLine(props.card.testQueue, nowMs.value) : ""));
 const attn = computed(() => awaiting.value || open.value.length > 0);
-const qText = computed(() => (fromCore.value ? `${open.value.length} ${open.value.length > 1 ? "questions sans réponse" : "question sans réponse"}` : `${open.value.length} ${open.value.length > 1 ? "questions ouvertes" : "question ouverte"}`));
+const qText = computed(() => (fromCore.value ? L.card.verdict.questionsNoAnswer(open.value.length) : L.card.verdict.questionsOpen(open.value.length)));
 </script>
 
 <template>
-  <section class="bar" :data-attn="attn || undefined" :data-stopped="stopped || undefined" aria-label="Ce qui est attendu de toi">
+  <section class="bar" :data-attn="attn || undefined" :data-stopped="stopped || undefined" :aria-label="L.card.verdict.aria">
     <div class="left">
       <template v-if="awaiting">
-        <p class="ask"><UIcon name="i-lucide-gavel" class="size-5 ic" />À toi : trancher</p>
+        <p class="ask"><UIcon name="i-lucide-gavel" class="size-5 ic" />{{ L.card.verdict.decide }}</p>
         <UButton v-if="open.length" :label="qText" icon="i-lucide-message-circle-question" trailing-icon="i-lucide-arrow-right" color="neutral" variant="outline" size="sm" class="qbtn" @click="emit('open-tab', 'questions')" />
-        <p v-if="open.length && fromCore" class="hint">La recommandation fait foi : le go reste possible sans réponse.</p>
-        <p v-else-if="!open.length" class="hint">Après le go, la proposition s'applique sans relecture du diff (ADR 0001).</p>
+        <p v-if="open.length && fromCore" class="hint">{{ L.card.verdict.recommendation }}</p>
+        <p v-else-if="!open.length" class="hint">{{ L.card.verdict.afterGo }}</p>
       </template>
       <template v-else-if="card.blocked?.kind === 'framing'">
-        <p class="ask stop"><UIcon name="i-lucide-triangle-alert" class="size-5 ic" aria-hidden="true" />Cadrage en échec : {{ card.blocked.reason }}.</p>
-        <p class="hint wide">Le cœur ne le relance pas seul : « Relancer » refait le cadrage.</p>
+        <p class="ask stop"><UIcon name="i-lucide-triangle-alert" class="size-5 ic" aria-hidden="true" />{{ L.card.verdict.framingFailed(card.blocked.reason) }}</p>
+        <p class="hint wide">{{ L.card.verdict.framingRetry }}</p>
       </template>
       <template v-else-if="stopped">
-        <p class="ask stop"><UIcon name="i-lucide-triangle-alert" class="size-5 ic" aria-hidden="true" />Livraison arrêtée : {{ dstatus.cause }}. Le cœur ne la relance pas seul.</p>
-        <p class="hint wide">« Relancer » redonne un go à la livraison : le plafond d'itérations repart de zéro.</p>
+        <p class="ask stop"><UIcon name="i-lucide-triangle-alert" class="size-5 ic" aria-hidden="true" />{{ L.card.verdict.deliveryStopped(dstatus.cause) }}</p>
+        <p class="hint wide">{{ L.card.verdict.deliveryRetry }}</p>
       </template>
       <template v-else-if="card.testQueue?.retryable">
         <p class="ask stop"><UIcon name="i-lucide-triangle-alert" class="size-5 ic" aria-hidden="true" />Les tests de la carte attendent trop : {{ queueLine }}.</p>

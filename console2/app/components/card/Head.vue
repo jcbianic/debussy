@@ -18,14 +18,14 @@ const dstatus = computed(() => cardDeliveryStatus(props.card, props.detail.core?
 // Pastille d'état : où en est la carte, depuis quand, et ce qui est attendu de toi.
 const state = computed(() => {
   const c = props.card;
-  if (c.step === "rejected") return { label: "Rejeté", since: `depuis ${short(c.sinceMin)}`, ask: "Rien à faire", tone: "bad", icon: "i-lucide-circle-x" };
-  if (c.step === "delivered") return { label: "Livré", since: c.deliveryMin ? `en ${c.deliveryMin} min` : `depuis ${short(c.sinceMin)}`, ask: "Rien à faire", tone: "ok", icon: "i-lucide-circle-check" };
-  const since = `depuis ${short(c.sinceMin)}`;
+  if (c.step === "rejected") return { label: L.card.status.rejected, since: L.card.since(short(c.sinceMin)), ask: L.card.status.nothing, tone: "bad", icon: "i-lucide-circle-x" };
+  if (c.step === "delivered") return { label: L.card.status.delivered, since: c.deliveryMin ? L.card.inMin(c.deliveryMin) : L.card.since(short(c.sinceMin)), ask: L.card.status.nothing, tone: "ok", icon: "i-lucide-circle-check" };
+  const since = L.card.since(short(c.sinceMin));
   // Livraison arrêtée sans reprise : une carte bloquée ne se présente jamais comme saine ni comme un verdict à donner.
-  if (dstatus.value.kind === "stopped") return { label: "Livraison arrêtée", since: dstatus.value.sinceMin === undefined ? "" : `depuis ${short(dstatus.value.sinceMin)}`, ask: dstatus.value.cause ?? "", tone: "blocked", icon: "i-lucide-triangle-alert" };
-  if (c.step === "awaiting-verdict") return { label: stepLabel(c.step), since, ask: "À toi : trancher", tone: c.sinceMin >= 60 ? "late" : "human", icon: "i-lucide-gavel" };
-  if (c.blocker || openQ.value) return { label: stepLabel(c.step), since, ask: "À toi : répondre", tone: "human", icon: "i-lucide-hand" };
-  return { label: stepLabel(c.step), since, ask: "En cours — rien à faire", tone: "calm", icon: "i-lucide-loader-circle" };
+  if (dstatus.value.kind === "stopped") return { label: L.card.status.stopped, since: dstatus.value.sinceMin === undefined ? "" : L.card.since(short(dstatus.value.sinceMin)), ask: dstatus.value.cause ?? "", tone: "blocked", icon: "i-lucide-triangle-alert" };
+  if (c.step === "awaiting-verdict") return { label: stepLabel(c.step), since, ask: L.card.status.decide, tone: c.sinceMin >= 60 ? "late" : "human", icon: "i-lucide-gavel" };
+  if (c.blocker || openQ.value) return { label: stepLabel(c.step), since, ask: L.card.status.answer, tone: "human", icon: "i-lucide-hand" };
+  return { label: stepLabel(c.step), since, ask: L.card.status.running, tone: "calm", icon: "i-lucide-loader-circle" };
 });
 
 // « Où en est-on ? » : ouvre le fil de la tâche et y pose la demande de point ; la réponse de l'agent s'y affiche.
@@ -36,7 +36,7 @@ const asking = computed(() => isSending("ask"));
 async function askPoint() {
   await navigateTo({ path: route.path, query: { ...route.query, vue: "orchestration" } }, { replace: true });
   const r = await askStatus();
-  if (!r.ok) toast.add({ title: "Demande de point non envoyée", description: r.message, color: "error", icon: "i-lucide-circle-alert" });
+  if (!r.ok) toast.add({ title: L.card.askNotSent, description: r.message, color: "error", icon: "i-lucide-circle-alert" });
 }
 
 const go = (c?: Card) => c && navigateTo(`/board/tasks/${c.task}`);
@@ -44,24 +44,24 @@ defineShortcuts({ j: () => go(props.siblings.next), k: () => go(props.siblings.p
 const near = computed(() => props.siblings.list.length > 0);
 const total = computed(() => props.siblings.list.length + 1);
 const all = computed(() => { const l = [...props.siblings.list]; l.splice(Math.max(0, props.siblings.index - 1), 0, props.card); return l; });
-const sinceOf = (c: Card) => (c.step === "delivered" && c.deliveryMin ? `livré en ${c.deliveryMin} min` : `depuis ${short(c.sinceMin)}`);
+const sinceOf = (c: Card) => (c.step === "delivered" && c.deliveryMin ? L.card.deliveredIn(c.deliveryMin) : L.card.since(short(c.sinceMin)));
 </script>
 
 <template>
   <header class="head">
     <div class="idrow">
-      <button type="button" class="id mono" :title="`Copier ${card.task}`" :aria-label="`Copier l'identifiant ${card.task}`" @click="copyId"><span>{{ card.task }}</span><UIcon :name="copied ? 'i-lucide-check' : 'i-lucide-copy'" class="size-3 cp" /></button>
+      <button type="button" class="id mono" :title="L.tile.copyId(card.task)" :aria-label="L.tile.copyIdAria(card.task)" @click="copyId"><span>{{ card.task }}</span><UIcon :name="copied ? 'i-lucide-check' : 'i-lucide-copy'" class="size-3 cp" /></button>
       <ContextChip :context="card.context" size="md" />
       <span v-if="card.theme" class="ctx">{{ card.theme }}</span>
 
-      <nav v-if="near" class="nav" aria-label="Cartes proches">
-        <UTooltip text="Carte précédente" :kbds="['k']"><UButton icon="i-lucide-chevron-left" color="neutral" variant="ghost" size="xs" aria-label="Carte précédente" :disabled="!siblings.prev" @click="go(siblings.prev)" /></UTooltip>
+      <nav v-if="near" class="nav" :aria-label="L.card.near">
+        <UTooltip :text="L.card.prev" :kbds="['k']"><UButton icon="i-lucide-chevron-left" color="neutral" variant="ghost" size="xs" :aria-label="L.card.prev" :disabled="!siblings.prev" @click="go(siblings.prev)" /></UTooltip>
         <UPopover :content="{ align: 'end', side: 'bottom' }">
           <button type="button" class="pos" :aria-label="`Cartes proches : ${siblings.index} sur ${total}, ${siblings.label}`">
             <span class="num">{{ siblings.index }} / {{ total }}</span><span class="theme">{{ siblings.label }}</span><UIcon name="i-lucide-chevrons-up-down" class="size-3.5" />
           </button>
           <template #content>
-            <ul class="near" aria-label="Cartes proches">
+            <ul class="near" :aria-label="L.card.near">
               <li v-for="c in all" :key="c.task">
                 <NuxtLink :to="`/board/tasks/${c.task}`" class="near-item" :aria-current="c.task === card.task ? 'page' : undefined">
                   <span class="pip" :style="{ background: stepTint(c.step) }" :title="stepLabel(c.step)" />
@@ -73,7 +73,7 @@ const sinceOf = (c: Card) => (c.step === "delivered" && c.deliveryMin ? `livré 
             </ul>
           </template>
         </UPopover>
-        <UTooltip text="Carte suivante" :kbds="['j']"><UButton icon="i-lucide-chevron-right" color="neutral" variant="ghost" size="xs" aria-label="Carte suivante" :disabled="!siblings.next" @click="go(siblings.next)" /></UTooltip>
+        <UTooltip :text="L.card.next" :kbds="['j']"><UButton icon="i-lucide-chevron-right" color="neutral" variant="ghost" size="xs" :aria-label="L.card.next" :disabled="!siblings.next" @click="go(siblings.next)" /></UTooltip>
       </nav>
     </div>
 

@@ -7,8 +7,8 @@ const { card: find, closable } = useConsole();
 const taskId = computed(() => String(route.params.id));
 const snapCard = computed(() => find(taskId.value));
 // Sans snapshot, le layout affiche l'état de liaison : « introuvable » n'a de sens que sur des données reçues.
-if (!snapCard.value && useGateway().snapshot.value) throw createError({ statusCode: 404, statusMessage: "Carte introuvable", fatal: true });
-useHead({ title: computed(() => `${snapCard.value?.task} · Debussy`) });
+if (!snapCard.value && useGateway().snapshot.value) throw createError({ statusCode: 404, statusMessage: L.card.notFound, fatal: true });
+useHead({ title: computed(() => `${snapCard.value?.task} · ${L.brand.title}`) });
 
 const cd = useCardDetail(taskId);
 const { detail, status, loadError, reload, openQuestions, siblings, totals, draftCount, full } = cd;
@@ -42,10 +42,10 @@ watch(taskId, (id) => rememberCard(id), { immediate: true });
 // Navigation verticale groupée ; l'actif vit dans ?vue=. Un onglet n'apparaît que si sa donnée existe vraiment :
 // sur un vrai cœur, ce que le cœur ne produit pas est masqué (jamais simulé) ; la démo mock garde tout.
 const GROUPS = [
-  { name: "Cadrage", pip: "framing", tabs: [{ id: "cadrage", label: "Cadrage" }, { id: "pistes", label: "Pistes" }, { id: "questions", label: "Questions" }] },
-  { name: "Review", pip: "review", tabs: [{ id: "diff", label: "Diff" }, { id: "tests", label: "Tests" }, { id: "ecrans", label: "Écrans" }, { id: "metriques", label: "Métriques" }] },
-  { name: "Livraison", pip: "delivered", tabs: [{ id: "livraison", label: "Livraison" }, { id: "postmortem", label: "Post-mortem" }] },
-  { name: "Observabilité", pip: "", tabs: [{ id: "sessions", label: "Sessions" }, { id: "orchestration", label: "Orchestration" }, { id: "journal", label: "Journal" }] },
+  { name: L.card.groups.framing, pip: "framing", tabs: [{ id: "cadrage", label: L.card.tabs.cadrage }, { id: "pistes", label: L.card.tabs.pistes }, { id: "questions", label: L.card.tabs.questions }] },
+  { name: L.card.groups.review, pip: "review", tabs: [{ id: "diff", label: L.card.tabs.diff }, { id: "tests", label: L.card.tabs.tests }, { id: "ecrans", label: L.card.tabs.ecrans }, { id: "metriques", label: L.card.tabs.metriques }] },
+  { name: L.card.groups.delivery, pip: "delivered", tabs: [{ id: "livraison", label: L.card.tabs.livraison }, { id: "postmortem", label: L.card.tabs.postmortem }] },
+  { name: L.card.groups.observability, pip: "", tabs: [{ id: "sessions", label: L.card.tabs.sessions }, { id: "orchestration", label: L.card.tabs.orchestration }, { id: "journal", label: L.card.tabs.journal }] },
 ] as const;
 type TabId = (typeof GROUPS)[number]["tabs"][number]["id"];
 type Group = { name: string; pip: string; tabs: { id: TabId; label: string }[] };
@@ -71,11 +71,11 @@ const hasTab = (id: TabId): boolean => {
   }
 };
 // Sur un vrai cœur, « Orchestration » devient le fil de la tâche : le moteur est un orchestrateur, pas un agent à qui parler en direct.
-const labelOf = (t: { id: TabId; label: string }) => (t.id === "orchestration" && !full.value ? "Fil de la tâche" : t.label);
+const labelOf = (t: { id: TabId; label: string }) => (t.id === "orchestration" && !full.value ? L.card.tabs.thread : t.label);
 const SHOWN = computed<Group[]>(() => (GROUPS as unknown as Group[]).map((g) => ({ ...g, tabs: g.tabs.filter((t) => hasTab(t.id)) })).filter((g) => g.tabs.length));
 const TABS = computed(() => SHOWN.value.flatMap((g) => g.tabs));
 // Ce qui manque vraiment, dit en une ligne sous le rail.
-const MISSING: [Parameters<typeof has>[0], string][] = [["card-diff", "diff"], ["card-visual", "écrans"], ["card-metrics", "métriques"], ["card-pistes", "pistes"], ["card-questions", "questions"], ["card-postmortem", "post-mortem"], ["card-comments", "commentaires"], ["card-thread", "fil de discussion"], ["card-usage", "tokens et coût"]];
+const MISSING: [Parameters<typeof has>[0], string][] = [["card-diff", L.card.missing.diff], ["card-visual", L.card.missing.visual], ["card-metrics", L.card.missing.metrics], ["card-pistes", L.card.missing.pistes], ["card-questions", L.card.missing.questions], ["card-postmortem", L.card.missing.postmortem], ["card-comments", L.card.missing.comments], ["card-thread", L.card.missing.thread], ["card-usage", L.card.missing.usage]];
 const missing = computed(() => MISSING.filter(([f]) => !has(f)).map(([, label]) => label));
 // Onglet par défaut d'une étape (clic sur l'étape, et onglet initial de la page) : le premier disponible.
 const PREFER: Record<string, TabId[]> = {
@@ -171,18 +171,18 @@ onBeforeUnmount(() => { ro?.disconnect(); io?.disconnect(); document.documentEle
   <div v-if="card" ref="pageEl" class="page">
     <CardCompactHead v-model:focus="focus" :card="card" :detail="detail" :siblings="siblings" :totals="totals" :shown="compact" />
     <div ref="headEl"><CardHead :card="card" :detail="detail" :siblings="siblings" /></div>
-    <p v-if="card.awaitingMerge" class="pub" title="La PR attend une fusion humaine (fusion automatique désactivée)"><UIcon name="i-lucide-git-pull-request" class="size-3.5" />en attente de fusion<a v-if="card.publishPr" :href="card.publishPr.url" target="_blank" rel="noopener">voir la PR<UIcon name="i-lucide-external-link" class="size-3" /></a></p>
-    <p v-else-if="card.unpublished" class="pub" title="PR fusionnée, pas encore dans le cœur en marche : mettre à jour le cœur"><UIcon name="i-lucide-upload" class="size-3.5" />en attente de publication<a v-if="card.publishPr" :href="card.publishPr.url" target="_blank" rel="noopener">voir la PR<UIcon name="i-lucide-external-link" class="size-3" /></a></p>
+    <p v-if="card.awaitingMerge" class="pub" :title="L.card.awaitingMergeHint"><UIcon name="i-lucide-git-pull-request" class="size-3.5" />{{ L.card.awaitingMerge }}<a v-if="card.publishPr" :href="card.publishPr.url" target="_blank" rel="noopener">{{ L.card.seePr }}<UIcon name="i-lucide-external-link" class="size-3" /></a></p>
+    <p v-else-if="card.unpublished" class="pub" :title="L.card.awaitingPublishHint"><UIcon name="i-lucide-upload" class="size-3.5" />{{ L.card.awaitingPublish }}<a v-if="card.publishPr" :href="card.publishPr.url" target="_blank" rel="noopener">{{ L.card.seePr }}<UIcon name="i-lucide-external-link" class="size-3" /></a></p>
     <p v-if="queueLine" class="queue" :data-state="card.testQueue?.state" role="status"><UIcon :name="card.testQueue?.state === 'running' ? 'i-lucide-flask-conical' : 'i-lucide-list-ordered'" class="size-3.5" aria-hidden="true" />{{ queueLine }}</p>
     <div v-if="closable(card) && !barClose" class="close-row">
-      <button type="button" class="close" :disabled="closing" @click="closeCard(card.task)"><UIcon name="i-lucide-circle-x" class="size-4" />Fermer la carte</button>
+      <button type="button" class="close" :disabled="closing" @click="closeCard(card.task)"><UIcon name="i-lucide-circle-x" class="size-4" />{{ L.card.close }}</button>
       <span v-if="closeError" class="bad" role="alert">{{ closeError }}</span>
     </div>
     <CardStepStrip v-model:focus="focus" :card="card" :detail="detail" :totals="totals" />
     <CardStepSummary :card="card" :detail="detail" :focus="focus" :tabs="TABS.map((t) => t.id)" @open-tab="setTab" />
 
     <main class="main">
-      <div class="rail" role="tablist" aria-label="Contenu de la carte" aria-orientation="vertical">
+      <div class="rail" role="tablist" :aria-label="L.card.content" aria-orientation="vertical">
         <div v-for="g in SHOWN" :key="g.name" class="grp" :data-hot="hot(g) || undefined">
           <span class="gname"><span v-if="g.pip" class="pip" :style="{ background: stepTint(g.pip) }" aria-hidden="true" />{{ g.name }}</span>
           <button
@@ -200,9 +200,9 @@ onBeforeUnmount(() => { ro?.disconnect(); io?.disconnect(); document.documentEle
             <span v-if="t.id === 'diff' && (draftCount || artDraftCount)" class="cnt draft num" :title="`${draftCount + artDraftCount} brouillon(s) de commentaire`">{{ draftCount + artDraftCount }} <UIcon name="i-lucide-message-square-text" class="size-3" /></span>
           </button>
         </div>
-        <p v-if="status === 'loading'" class="later" role="status">Chargement du détail de la carte…</p>
-        <p v-else-if="status === 'error'" class="later bad" role="alert">Détail indisponible : {{ loadError }} <button type="button" class="retry" @click="reload()">Réessayer</button></p>
-        <p v-if="missing.length" class="later">Arrivent quand le cœur les produira : {{ missing.join(", ") }}.</p>
+        <p v-if="status === 'loading'" class="later" role="status">{{ L.card.loading }}</p>
+        <p v-else-if="status === 'error'" class="later bad" role="alert">{{ L.card.detailUnavailable }} : {{ loadError }} <button type="button" class="retry" @click="reload()">{{ L.card.retry }}</button></p>
+        <p v-if="missing.length" class="later">{{ L.card.comingWhen }} : {{ missing.join(", ") }}.</p>
       </div>
       <div :id="`panel-${tab}`" ref="panelEl" class="panel" role="tabpanel" :aria-labelledby="`tab-${tab}`" tabindex="0">
         <CardFramingPane v-if="tab === 'cadrage'" :card="card" :detail="detail" />
