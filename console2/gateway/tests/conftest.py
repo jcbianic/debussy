@@ -1,0 +1,91 @@
+"""Un état de Guildery factice (GUILDERY_STATE_HOME) pour toute la session de tests : hermétique, jamais le vivant.
+bin/console est chargé une fois par processus (guildery_gateway.v1) : l'état est donc fixé ici, avant tout import."""
+import json
+import os
+import tempfile
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+
+HOME = Path(tempfile.mkdtemp(prefix="gateway-state-"))
+os.environ["GUILDERY_STATE_HOME"] = str(HOME)
+os.environ.pop("GUILDERY_HOME", None)
+os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
+
+NOW = datetime.now(timezone.utc)
+DAY = NOW.date().isoformat()
+
+
+def stamp(minutes_ago: int) -> str:
+    return (NOW - timedelta(minutes=minutes_ago)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def put(rel: str, text: str) -> Path:
+    p = HOME / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text)
+    return p
+
+
+def message(name: str, meta: dict, body: str, box="bridge/inbox/processed"):
+    head = "".join(f"{k}: {v}\n" for k, v in meta.items())
+    put(f"{box}/{name}.md", f"---\n{head}---\n{body}\n")
+
+
+def proposal(pid: str, title: str, **extra):
+    put(f"memory/log/proposals/{pid}.json", json.dumps({
+        "source": "retro", "week_ending": DAY,
+        "proposals": [{"id": pid, "title": title, "problem": f"problème de {pid}", "evidence": ["preuve 1", "preuve 2"],
+                       "change": "le changement", "expected_effect": "l'effet", "size": "S", "risk": "faible",
+                       "files": ["bin/x"], "theme": "t1", **extra}]}))
+
+
+def session(sid: str, role: str, status: str, started: int, ended: int | None = None):
+    put(f"runtime/sessions/{sid}.json", json.dumps({"id": sid, "role": role, "status": status, "started_at": stamp(started),
+                                                    **({"ended_at": stamp(ended)} if ended is not None else {})}))
+
+
+def build_state():
+    put("operating/improvement-themes.json", json.dumps({"themes": [{"id": "t1", "label": "Board", "scope": ""}], "assign": {}}))
+    (HOME / "runtime/sessions").mkdir(parents=True)
+    (HOME / "bridge/inbox/processed").mkdir(parents=True)
+    (HOME / "bridge/outbox").mkdir(parents=True)
+    # A : cadrée, sans réponse -> awaiting-verdict
+    proposal(f"{DAY}-a1", "Carte A")
+    # B : une idée déposée, pas cadrée -> framing
+    message("b-idea", {"from": "director", "idea": f"{DAY}-b1", "at": stamp(50)}, "Idée B, une ligne.")
+    # C : Go donné, session qui tourne -> building
+    proposal(f"{DAY}-c1", "Carte C")
+    message("c-go", {"from": "director", "proposal": f"{DAY}-c1", "answer": "go", "at": stamp(40)}, "Go.")
+    session("s-c1", f"improve-{DAY}-c1", "running", 30)
+    # D : Go, session finie, land.ok -> delivered
+    proposal(f"{DAY}-d1", "Carte D")
+    message("d-go", {"from": "director", "proposal": f"{DAY}-d1", "answer": "go", "at": stamp(100)}, "Go.")
+    session("s-d1", f"improve-{DAY}-d1", "done", 90, 60)
+    put(f"memory/log/events/{DAY}.jsonl", json.dumps({"kind": "land.ok", "slug": f"improve-{DAY}-d1", "ts": stamp(55)}) + "\n")
+    # E : fermée par le Director -> closed
+    proposal(f"{DAY}-e1", "Carte E")
+    message("e-close", {"from": "director", "proposal": f"{DAY}-e1", "answer": "close", "at": stamp(20)}, "Fermer.\n\nNote : pas utile")
+    # F : Go, session échouée -> building, bloquée
+    proposal(f"{DAY}-f1", "Carte F")
+    message("f-go", {"from": "director", "proposal": f"{DAY}-f1", "answer": "go", "at": stamp(80)}, "Go.")
+    session("s-f1", f"improve-{DAY}-f1", "failed", 70, 65)
+
+
+build_state()
+
+
+@pytest.fixture(scope="session")
+def state_home() -> Path:
+    return HOME
+
+
+@pytest.fixture()
+def client():
+    from fastapi.testclient import TestClient
+
+    from guildery_gateway.app import app
+    from guildery_gateway.state import SOURCE
+    SOURCE.ttl = 0   # chaque requête relit l'état
+    return TestClient(app)

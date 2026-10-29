@@ -1,0 +1,158 @@
+"""Les modèles Pydantic qui IMPLÉMENTENT le contrat de Debussy (référence : src/gateway/contract.ts et contract/*.ts, 791c1b0,
+vendus en console2/contract/). Mêmes noms de champs que le TypeScript (camelCase), mêmes optionnels. Ils ne définissent rien :
+un écart avec le TypeScript est un bogue d'ici. Sérialisation : `dump()` retire les champs absents (None), jamais les `null` voulus.
+"""
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict
+
+CONTRACT_VERSION = 1
+
+# contract/settings.ts SETTINGS_FEATURES et contract/features.ts FUTURE_FEATURES (test_contract_drift les compare au vendu).
+SETTINGS_FEATURES = ("settings-read", "settings-levers", "settings-write", "settings-assistant", "roles-models", "secrets", "extensions-registry")
+FUTURE_FEATURES = (
+    "sessions", "conversations", "host", "contexts", "agents-switch", "themes", "production-board", "instance-version",
+    "card-usage", "card-diff", "card-runs", "card-metrics", "card-questions", "card-comments", "card-thread", "card-pistes", "card-visual", "card-postmortem",
+    "consumption",
+    *SETTINGS_FEATURES,
+)
+
+
+class View(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    def dump(self) -> dict:
+        return self.model_dump(mode="json", exclude_none=True)
+
+
+# ── contract/card.ts ──
+class StepView(View):
+    id: str
+    label: str
+    waitCause: str | None = None
+
+
+class FramingView(View):
+    version: int
+    status: Literal["awaiting-verdict", "validated", "adjusting", "rejected"]
+    fields: dict[str, str]
+    note: str | None = None
+
+
+class PrView(View):
+    n: int
+    state: Literal["draft", "open", "merged", "closed"]
+    checks: Literal["pass", "fail", "pending"]
+
+
+class StoppedView(View):
+    reason: str
+    at: str
+
+
+class BlockedView(View):
+    kind: Literal["delivery", "framing"]
+    reason: str
+    at: str
+
+
+class CardView(View):
+    context: str
+    task: str
+    step: str
+    since: str
+    title: str | None = None
+    description: str | None = None
+    framing: FramingView | None = None
+    theme: str | None = None
+    session: str | None = None
+    where: Literal["local", "cloud"] | None = None
+    pr: PrView | None = None
+    deliveryMs: int | None = None
+    unpublished: Literal[True] | None = None
+    publishPr: dict[str, str] | None = None
+    awaitingMerge: Literal[True] | None = None
+    rev: str | None = None
+    stopped: StoppedView | None = None
+    blocked: BlockedView | None = None
+    # testQueue : aucune source dans Guildery, jamais produit.
+
+
+# ── contract/instance.ts (ce qui est servi) ──
+class ContextAgentsView(View):
+    state: Literal["active", "suspended"]
+    since: str | None = None
+    reason: str | None = None
+
+
+class AgentsView(ContextAgentsView):
+    contexts: dict[str, ContextAgentsView] | None = None
+
+
+class VersionView(View):
+    running: str
+    latest: str | None = None
+    behind: bool | Literal["unknown"]
+
+
+class Context(View):
+    id: str
+    label: str
+
+
+class Versions(View):
+    core: VersionView | None = None
+    console: VersionView | None = None
+    instance: VersionView | None = None
+
+
+class Snapshot(View):
+    v: Literal[1] = CONTRACT_VERSION
+    rev: int
+    at: str
+    contexts: list[Context]
+    steps: list[StepView]
+    cards: list[CardView]
+    versions: Versions
+    incidents: list[dict]
+    capabilities: list[str]
+    unavailable: list[str]
+    features: list[str] | None = None
+    agents: AgentsView | None = None
+    sessionsRunning: int | None = None
+    sessionsWhere: dict[str, int] | None = None
+    # brand, stats, quota, settings, settingsState : jamais produits ici (voir MAPPING.md § 5).
+
+
+# ── contract/host.ts ──
+class HostCpu(View):
+    percent: float
+    load: tuple[float, float, float]
+
+
+class HostMem(View):
+    usedGb: float
+    totalGb: float
+    swapGb: float | None = None
+
+
+class HostSessions(View):
+    running: int
+    shared: int
+    reserved: int
+    max: int
+    cloud: dict[str, int] | None = None
+
+
+class HostView(View):
+    at: str
+    name: str
+    os: str
+    cores: int
+    cpu: HostCpu
+    mem: HostMem
+    diskFreeGb: float | None = None
+    sessions: HostSessions
+    # sensors / sensorsStatus : les capteurs Apple Silicon (macmon) n'existent pas ici, rien d'inventé.
