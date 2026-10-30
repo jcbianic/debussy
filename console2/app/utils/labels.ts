@@ -92,7 +92,7 @@ export const L = {
     askNotSent: "Demande de point non envoyée",
     // Barre de verdict
     verdict: { aria: "Ce qui est attendu de toi", decide: "À toi : trancher", noVerdict: "Ce cœur n'offre pas le verdict à la console.", noteRequired: "Une note est nécessaire", adjustNote: "Dis ce qu'il faut ajuster.", rejectNote: "Dis pourquoi tu rejettes.",
-      notTaken: "Verdict non pris en compte", go: "Go donné", adjusted: "Cadrage renvoyé à l'ajustement", rejected: "Cadrage rejeté", closeRefused: "Fermeture refusée",
+      notTaken: "Verdict non pris en compte", unconfirmed: "Verdict non confirmé", unconfirmedWhy: "le cœur n'a pas confirmé à temps, la carte est revenue à son état reçu", go: "Go donné", adjusted: "Cadrage renvoyé à l'ajustement", rejected: "Cadrage rejeté", closeRefused: "Fermeture refusée",
       questionsNoAnswer: (n: number) => `${n} ${plural(n, "question sans réponse", "questions sans réponse")}`,
       questionsOpen: (n: number) => `${n} ${plural(n, "question ouverte", "questions ouvertes")}`,
       recommendation: "La recommandation fait foi : le go reste possible sans réponse.", afterGo: "Après le go, la proposition s'applique sans relecture du diff (ADR 0001).",

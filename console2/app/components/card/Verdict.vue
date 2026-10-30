@@ -5,6 +5,8 @@ const emit = defineEmits<{ "open-tab": [tab: "questions"] }>();
 const { gw, verdict, threadFor, closable } = useConsole();
 // Un vrai cœur n'offre le verdict que s'il l'annonce (`capabilities`) ; la démo (mock) l'annonce toujours.
 const canVerdict = computed(() => gw.can("verdict"));
+// Un verdict part : les boutons attendent le cœur (le serveur refuse déjà un second verdict) ; la carte, elle, a déjà changé d'étape.
+const sending = computed(() => gw.sending(props.card.task));
 const { closing, error: closeError, closeCard } = useCloseCard();
 const dock = useChatDock();
 const toast = useToast();
@@ -23,6 +25,7 @@ const note = ref("");
 const focused = ref(false);
 
 async function decide(v: "validate" | "adjust" | "reject") {
+  if (sending.value) return;
   if (v !== "validate" && !note.value.trim()) { toast.add({ title: L.card.verdict.noteRequired, description: v === "adjust" ? L.card.verdict.adjustNote : L.card.verdict.rejectNote, color: "warning", icon: "i-lucide-pencil-line" }); return; }
   const receipt = await verdict(props.card.task, v, note.value.trim());
   if (!receipt.ok) { toast.add({ title: L.card.verdict.notTaken, description: receipt.error.message, color: "error", icon: "i-lucide-circle-alert" }); return; }
@@ -77,9 +80,9 @@ const qText = computed(() => (fromCore.value ? L.card.verdict.questionsNoAnswer(
     <div class="acts">
       <template v-if="awaiting">
         <template v-if="canVerdict">
-        <UButton label="Go" icon="i-lucide-check" size="xl" @click="decide('validate')"><template #trailing><UKbd value="meta" /><UKbd value="enter" /></template></UButton>
-        <UButton label="Ajuster" icon="i-lucide-pencil-line" color="neutral" variant="outline" size="lg" @click="decide('adjust')" />
-        <UButton label="Rejeter" icon="i-lucide-x" color="error" variant="ghost" size="lg" @click="decide('reject')" />
+        <UButton label="Go" icon="i-lucide-check" size="xl" :loading="sending" :disabled="sending" @click="decide('validate')"><template #trailing><UKbd value="meta" /><UKbd value="enter" /></template></UButton>
+        <UButton label="Ajuster" icon="i-lucide-pencil-line" color="neutral" variant="outline" size="lg" :loading="sending" :disabled="sending" @click="decide('adjust')" />
+        <UButton label="Rejeter" icon="i-lucide-x" color="error" variant="ghost" size="lg" :disabled="sending" @click="decide('reject')" />
         </template>
       </template>
       <template v-else-if="stopped || card.blocked || card.testQueue?.retryable">

@@ -4,6 +4,7 @@ import { isReactive, markRaw, toRaw } from "vue";
 
 import { isDelta, reconcile } from "../../wire/delta";
 import { hasFeature, providesFeature } from "../utils/features";
+import { applyPending, createOptimistic, type Pending } from "../utils/optimistic";
 import { share } from "../utils/share";
 import { createWatchdog } from "../utils/watchdog";
 
@@ -20,9 +21,14 @@ let watchdog: ReturnType<typeof createWatchdog> | undefined;
 let missed = false;
 let parkTimer: ReturnType<typeof setTimeout> | undefined;
 let wired = false;
+let optimistic: ReturnType<typeof createOptimistic> | undefined;
 
 export function useGateway() {
-  const snapshot = useState<Snapshot | null>("gw-snapshot", () => null);
+  // Le dernier snapshot reçu (`raw`), et les verdicts envoyés que le cœur n'a pas encore confirmés. `snapshot`, ce que lit toute la console,
+  // est le premier avec les seconds posés dessus (utils/optimistic.ts) : la carte change d'étape au clic, sans attendre la passerelle.
+  const raw = useState<Snapshot | null>("gw-snapshot", () => null);
+  const pending = useState<Pending[]>("gw-optimistic", () => []);
+  const snapshot = computed(() => applyPending(raw.value, pending.value));
   const status = useState<LinkStatus>("gw-status", () => "idle");
   const error = useState<string | null>("gw-error", () => null);
   // Instant du dernier snapshot reçu : sert à dire « dernières données il y a N s » quand le flux se coupe.
@@ -31,14 +37,15 @@ export function useGateway() {
   // Adopte un snapshot reçu. Il est lu, jamais muté : `markRaw` lui évite des proxys profonds (un accès coûtait un proxy par carte et
   // par champ), et `share` garde l'identité de tout ce qui n'a pas changé : seules les cartes qui ont bougé se recalculent et se réaffichent.
   function adopt(next: Snapshot) {
-    const current = snapshot.value;
+    const current = raw.value;
     const prev = current ? toRaw(current) : null;
     let merged = prev ? share(prev, next) : next;
     // Celui du rendu serveur arrive enveloppé de proxys profonds : on le remplace par un objet brut, même à contenu égal.
     if (current && isReactive(current) && merged === prev) merged = { ...prev };
-    snapshot.value = markRaw(merged);
+    raw.value = markRaw(merged);
     lastAt.value = Date.now();
     error.value = null;
+    optimistic?.observe();   // les verdicts que ce snapshot confirme (rev >= celle du reçu) sortent de la surcouche
   }
 
   async function refresh() {
@@ -72,7 +79,7 @@ export function useGateway() {
     try {
       const delta: unknown = JSON.parse(data);
       if (!isDelta(delta)) throw new Error("différence invalide reçue du cœur");
-      const current = snapshot.value ? toRaw(snapshot.value) : null;
+      const current = raw.value ? toRaw(raw.value) : null;
       const outcome = reconcile(current, delta);
       if (outcome.action === "resync") return resync();
       if (outcome.action === "apply") adopt(parseSnapshot(outcome.next));
@@ -145,13 +152,32 @@ export function useGateway() {
     };
   }
 
-  async function send(command: Command): Promise<Receipt> {
+  async function post(command: Command): Promise<Receipt> {
     try {
       // Le BFF répond toujours par un reçu, même pour un refus (400, 409, 501, 503).
       return (await $fetch<Receipt>("/api/command", { method: "POST", body: command, ignoreResponseError: true })) as Receipt;
     } catch (e) {
       return { ok: false, error: { code: "unavailable", message: (e as Error).message } };
     }
+  }
+
+  // Le verdict est optimiste : appliqué tout de suite, annulé si la commande échoue ou si aucun snapshot ne le confirme dans le délai.
+  // Un refus revient dans le reçu (les appelants l'affichent) ; seul le défaut de confirmation est signalé d'ici.
+  const toast = import.meta.client ? useToast() : undefined;
+  if (import.meta.client) optimistic ??= createOptimistic({
+    onChange: (next) => (pending.value = next),
+    currentRev: () => raw.value?.rev ?? -1,
+    refresh,
+    onTimeout: (p) => toast!.add({ title: L.card.verdict.unconfirmed, description: `${p.task} : ${L.card.verdict.unconfirmedWhy}`, color: "warning", icon: "i-lucide-circle-alert" }),
+    now: () => new Date().toISOString(),
+    setTimer: (fn, ms) => setTimeout(fn, ms),
+    clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
+  });
+  const sending = (task: string) => pending.value.some((p) => p.task === task);
+
+  async function send(command: Command): Promise<Receipt> {
+    if (command.kind === "verdict" && optimistic) return optimistic.run(command.task, command.verdict, command.note, () => post(command));
+    return post(command);
   }
 
   // Vrai cœur (CONSOLE_CORE_URL) ou démo mock : les écrans simulés n'existent que dans la démo.
@@ -163,5 +189,5 @@ export function useGateway() {
   const provides = (feature: SettingsFeature) => providesFeature(snapshot.value, feature);
   const can = (kind: Command["kind"]) => !!snapshot.value?.capabilities.includes(kind);
 
-  return { snapshot, status, error, lastAt, live, refresh, connect, send, has, provides, can };
+  return { snapshot, status, error, lastAt, live, refresh, connect, send, sending, has, provides, can };
 }
