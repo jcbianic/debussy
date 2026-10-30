@@ -3961,7 +3961,9 @@ def new_issue(title: str, body: str, kind: str, version: str) -> dict:
 # (bridge/release-reviews/<x.y.z>.json, bin/release-review), or its pre-review
 # while PRs are still open (`preview`: they were merged locally); `stale`: the
 # branch moved past the head it reviewed, or (pre-review) the open PRs or their
-# heads changed since. The mise au carré, before shipping: checks
+# heads changed since; `unchanged` (a lot, proposal 2026-10-30-d1): its branch
+# moved, its content didn't (bin/release-review's <lot>.auto `same_as`): the
+# read head's sha8, and not `stale`. The mise au carré, before shipping: checks
 # read from GitHub and the live stack, fixed by bin/straighten
 # (bridge/straighten/<x.y.z>.json). Answers are messages with `grill:` +
 # `question:` / `review:` + `finding:`, the latest per item counts.
@@ -4075,8 +4077,17 @@ def review_view(rel: dict, msgs: list[dict]) -> dict:
     seen_prs = {str(k): str(s or "") for k, s in (reviewed.get("pr_heads") or {}).items()}
     prs_moved = preview and (heads.keys() != seen_prs.keys()
                              or any(len(s) < 7 or not heads[k].startswith(s) for k, s in seen_prs.items()))
+    unchanged = ""
+    if rel.get("kind") == "auto" and doc and head:   # a skipped round (bin/release-review lot_audit)
+        try:
+            auto = json.loads(read(RS.REVIEWS / f"{v}.auto") or "null")
+        except ValueError:
+            auto = None
+        if isinstance(auto, dict) and auto.get("head") == head and auto.get("same_as") == seen:
+            unchanged = seen[:8]
     return {"doc": doc, "answers": RS.answers(msgs, "review", v, "finding"),
-            "stale": bool(doc and head and len(seen) >= 7 and not head.startswith(seen)) or prs_moved,
+            "stale": not unchanged and (bool(doc and head and len(seen) >= 7 and not head.startswith(seen)) or prs_moved),
+            "unchanged": unchanged,
             "preview": preview, "label": "pré-revue (PR ouvertes simulées fusionnées)" if preview else "",
             "integrated": bool(rel["prs"]) and not open_prs and not todo, "open_prs": open_prs, "todo": todo} \
         | step_files(RS.REVIEWS, v)
@@ -4454,7 +4465,9 @@ def review_check(add, v: str, R: dict, running: set) -> None:
     elif blockers or doc.get("verdict") == "rethink":
         add("review", "bad", f"{name} : {len(blockers)} bloquant{s(len(blockers))}" if blockers else f"{name} : à repenser", step="review")
     else:
-        add("review", "ok", f"{name} sans bloquant" + (" (la branche a bougé depuis)" if R.get("stale") else ""), step="review")
+        add("review", "ok", f"{name} sans bloquant" + (" (la branche a bougé depuis)" if R.get("stale") else
+                                                       f" (contenu inchangé depuis {R['unchanged']})" if R.get("unchanged") else ""),
+            step="review")
 
 
 def to_main_check(add, tm, step: str, missing: str) -> None:

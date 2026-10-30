@@ -25,8 +25,13 @@ The automatic pass (`auto`, at most every AUTO_EVERY_MIN minutes), one session
 at most, a lot's audit first:
 - An auto lot (norms/L5-quality.md § « Branches auto/<date> »): once its PR
   auto/<date> → main is open, its audit (the prompt's *Lot auto*, on a
-  worktree of auto/<date>, no milestone) whenever its head changed since the
-  last one: the signature (the head) is auto-<date>.auto.
+  worktree of auto/<date>, no milestone) once per content (proposal
+  2026-10-30-d1). The head is a prefilter (auto-<date>.auto keeps the last
+  one seen); when it moved, the content (the patch-id of the lot's diff from
+  main) is compared with that of the head the last delivered audit read: a
+  rebase onto a new main moves the head, not the content: the new head is
+  kept with `same_as` (that audit's head, the console's « contenu inchangé »),
+  no round.
 - The pre-review: a release whose open milestone issues all have a PR (open or
   merged, drafts included), with at least one PR open and no build-/fix-/split-
   session running on it, gets the same session on a worktree where its open PRs
@@ -190,23 +195,38 @@ def norm(release) -> str:
     return str(release or "").removeprefix("release/").lstrip("v")
 
 
-def patch_id(wt: Path) -> str:
-    """The patch-id of a worktree's diff from main (`git diff $(git merge-base
-    origin/main HEAD) HEAD | git patch-id --stable`), "" for no diff: the same
-    for the same changes, whatever main or the merges under them."""
-    base = RS.git("merge-base", "origin/main", "HEAD", cwd=wt)
-    diff = subprocess.run(["git", "-C", str(wt), "diff", base, "HEAD"], capture_output=True, timeout=120)
-    out = subprocess.run(["git", "-C", str(wt), "patch-id", "--stable"], input=diff.stdout,
+def patch_id(cwd: Path | str, rev: str = "HEAD") -> str:
+    """The patch-id of `rev`'s diff from main (`git diff $(git merge-base
+    origin/main <rev>) <rev> | git patch-id --stable`), read in `cwd` (a
+    checkout or a worktree holding the object), "" for no diff: the same for
+    the same changes, whatever main or the merges under them."""
+    base = RS.git("merge-base", "origin/main", rev, cwd=cwd)
+    diff = subprocess.run(["git", "-C", str(cwd), "diff", base, rev], capture_output=True, timeout=120)
+    out = subprocess.run(["git", "-C", str(cwd), "patch-id", "--stable"], input=diff.stdout,
                          capture_output=True, timeout=120)
     if diff.returncode or out.returncode:
         raise RuntimeError(f"patch-id: {(diff.stderr or out.stderr).decode(errors='replace').strip()[:300]}")
     return out.stdout.decode().split()[0] if out.stdout.strip() else ""
 
 
+def same_lot_content(day: str, head: str, seen: str) -> bool:
+    """The lot auto/<day> at `head` holds the same changes as at `seen` (the
+    head its last delivered audit read): the same patch-id of their diffs from
+    main. Any failure (git, an object gone): False, a round."""
+    try:
+        RS.git("fetch", "-q", "origin", "main", f"auto/{day}", cwd=C["INKLYNE_DIR"])
+        return patch_id(C["INKLYNE_DIR"], head) == patch_id(C["INKLYNE_DIR"], seen)
+    except (RuntimeError, subprocess.TimeoutExpired) as e:
+        print(f"release-review-auto-{day} auto: {e}")
+        return False
+
+
 def lot_audit(lots: dict, prs: list[dict], running: list[dict]) -> bool:
     """A lot's audit: the first lot whose PR to main is open and whose head
     changed since its last audit (auto-<date>.auto, or the head its review
-    already read). True when one started or waits for a chantier."""
+    already read), unless its content didn't (same_lot_content: `.auto` keeps
+    the new head with `same_as`, no round). True when one started or waits for
+    a chantier."""
     for day, head in sorted(lots.items()):
         version, branch = f"auto-{day}", f"auto/{day}"
         role = f"release-review-{version}"
@@ -221,6 +241,10 @@ def lot_audit(lots: dict, prs: list[dict], running: list[dict]) -> bool:
             last = {}
         seen = str(((RS.read_doc(RS.REVIEWS, version, "findings") or {}).get("reviewed") or {}).get("head") or "")
         if last.get("head") == head or (len(seen) >= 7 and head.startswith(seen)):
+            continue
+        if len(seen) >= 7 and same_lot_content(day, head, seen):
+            f.write_text(json.dumps({"head": head, "same_as": seen, "at": time.strftime("%Y-%m-%dT%H:%M:%S%z")}) + "\n")
+            print(f"{role} auto: same content, no round")
             continue
         workers = sum(1 for s in running if s.get("worker"))
         cap = int(RS.conf("DRIVE_MAX_WORKERS")["DRIVE_MAX_WORKERS"] or 0)

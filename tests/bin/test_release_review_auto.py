@@ -1,8 +1,10 @@
 """bin/release-review auto, the pre-review's trigger (improve-2026-10-22-p1-1):
 a round once per content, not per set of heads. The merge of a PR already
 previewed and a sync onto main move the heads, not the content: no round. A
-commit pushed on a PR or an edited PR body (open or merged) is one. Real git
-repositories (origin, the product's checkout); gh and the spawn are stubbed."""
+commit pushed on a PR or an edited PR body (open or merged) is one. A lot's
+audit likewise (proposal 2026-10-30-d1): a rebase that leaves its diff from
+main as the last delivered audit read it is no round. Real git repositories
+(origin, the product's checkout); gh and the spawn are stubbed."""
 import contextlib
 import io
 import json
@@ -173,6 +175,109 @@ class AutoPreReview(unittest.TestCase):
                          "headRefOid": "", "body": "", "closingIssuesReferences": []})
         self.old.add(5)
         self.first_round()
+
+
+DAY = "2026-10-26"
+LOT_V, LOT_BR = f"auto-{DAY}", f"auto/{DAY}"
+LOT_ROLE = f"release-review-{LOT_V}"
+LINES = "".join(f"l{i}\n" for i in range(1, 21))
+
+
+class LotAudit(unittest.TestCase):
+    """The lot changes f.txt's line 2; main moves far from it (line 19) or in
+    its diff's context (line 4)."""
+    def setUp(self):
+        self.home = tmp_home(self)
+        env = mock.patch.dict(os.environ, ENV)
+        env.start()
+        self.addCleanup(env.stop)
+        tmp = Path(tempfile.mkdtemp(prefix="release-review-lot-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        origin, self.seed, checkout = tmp / "origin.git", tmp / "seed", tmp / "inklyne"
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
+        subprocess.run(["git", "clone", "-q", str(origin), str(self.seed)], check=True, capture_output=True)
+        git(self.seed, "checkout", "-q", "-b", "main")
+        commit(self.seed, "f.txt", LINES)
+        git(self.seed, "push", "-q", "origin", "main")
+        git(self.seed, "checkout", "-q", "-b", LOT_BR)
+        commit(self.seed, "f.txt", LINES.replace("l2\n", "L2\n"))
+        git(self.seed, "push", "-q", "origin", LOT_BR)
+        subprocess.run(["git", "clone", "-q", str(origin), str(checkout)], check=True, capture_output=True)
+        (self.home / "guildery.conf").write_text("DRIVE_MAX_WORKERS=4\n")
+        (self.home / "operating/prompts").mkdir(parents=True)
+        (self.home / "operating/prompts/release-reviewer.md").write_text("reviewer\n")
+        for g, p in {"HOME": self.home, "AUTO_STAMP": self.home / "runtime/release-review-auto.last",
+                     "ROUTINES": self.home / "memory/log/routines.jsonl"}.items():
+            self.patch(RR, g, p)
+        c = mock.patch.dict(RR.C, {"INKLYNE_REPO": "o/r", "INKLYNE_DIR": str(checkout)})
+        c.start()
+        self.addCleanup(c.stop)
+        self.spawns = []
+        pr = {"number": 2983, "state": "OPEN", "baseRefName": "main", "headRefName": LOT_BR, "headRefOid": "",
+              "body": "", "closingIssuesReferences": []}
+        self.patch(RR, "gh", lambda *args: [dict(pr)])
+        self.patch(RS, "spawn", lambda d, v, role, prompt, opts: self.spawns.append(v) or f"sid{len(self.spawns)}")
+
+    patch = AutoPreReview.patch
+    run_pass = AutoPreReview.run_pass
+
+    def head(self) -> str:
+        return git(self.seed, "rev-parse", LOT_BR)
+
+    def saved(self) -> dict:
+        return json.loads((RS.REVIEWS / f"{LOT_V}.auto").read_text())
+
+    def first_round(self, deliver=True) -> str:
+        """The first audit, at the lot's head; `deliver`: its reviewer writes his file."""
+        h = self.head()
+        self.assertIn(f"{LOT_ROLE} auto (audit of the lot, head {h[:8]}) → sid1", self.run_pass())
+        if deliver:
+            (RS.REVIEWS / f"{LOT_V}.json").write_text(json.dumps(
+                {"round": 1, "verdict": "ready", "findings": [], "reviewed": {"mode": "auto", "head": h}}))
+        return h
+
+    def rebase_on_main(self, old: str, new: str) -> None:
+        """main changes one line of f.txt; the lot is rebased on it and pushed (the tick's sync)."""
+        git(self.seed, "checkout", "-q", "main")
+        commit(self.seed, "f.txt", LINES.replace(old, new))
+        git(self.seed, "push", "-q", "origin", "main")
+        git(self.seed, "checkout", "-q", LOT_BR)
+        git(self.seed, "rebase", "-q", "main")
+        git(self.seed, "push", "-q", "-f", "origin", LOT_BR)
+
+    def test_a_rebase_far_from_the_lots_diff_launches_nothing(self):
+        seen = self.first_round()
+        self.rebase_on_main("l19\n", "main 19\n")
+        self.assertIn(f"{LOT_ROLE} auto: same content, no round", self.run_pass())
+        self.assertEqual(self.spawns, [LOT_V])
+        self.assertEqual({k: self.saved()[k] for k in ("head", "same_as")}, {"head": self.head(), "same_as": seen})
+        self.assertEqual(self.run_pass(), "")
+
+    def test_a_commit_pushed_on_the_lot_launches_a_round(self):
+        self.first_round()
+        commit(self.seed, "f.txt", LINES.replace("l2\n", "L2\n").replace("l10\n", "L10\n"))
+        git(self.seed, "push", "-q", "origin", LOT_BR)
+        self.assertIn(f"{LOT_ROLE} auto (audit of the lot, head {self.head()[:8]}) → sid2", self.run_pass())
+        self.assertNotIn("same_as", self.saved())
+
+    def test_a_rebase_that_moves_the_diffs_context_launches_a_round(self):
+        self.first_round()
+        self.rebase_on_main("l4\n", "main 4\n")
+        self.assertIn(f"{LOT_ROLE} auto (audit of the lot, head {self.head()[:8]}) → sid2", self.run_pass())
+
+    def test_without_a_delivered_audit_the_next_head_launches_a_round(self):
+        self.first_round(deliver=False)
+        self.rebase_on_main("l19\n", "main 19\n")
+        self.assertIn(f"{LOT_ROLE} auto (audit of the lot, head {self.head()[:8]}) → sid2", self.run_pass())
+
+    def test_a_failing_patch_id_says_so_and_launches_a_round(self):
+        self.first_round()
+        self.rebase_on_main("l19\n", "main 19\n")
+        with mock.patch.object(RR, "patch_id", side_effect=RuntimeError("patch-id: boom")):
+            out = self.run_pass()
+        self.assertIn(f"{LOT_ROLE} auto: patch-id: boom", out)
+        self.assertIn(f"{LOT_ROLE} auto (audit of the lot, head {self.head()[:8]}) → sid2", out)
+        self.assertNotIn("same_as", self.saved())
 
 
 if __name__ == "__main__":

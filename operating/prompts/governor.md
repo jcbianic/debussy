@@ -681,7 +681,13 @@ body (`gh pr edit`: status, commit sha, finished_at, result path). **Red**:
 the cause becomes an issue, never a retry: a test's cause, an auto PR onto
 `auto/<date>` (its issue, `bin/build … --release auto/<date>`); an app's
 cause, an issue for a release (`gh issue create`, quoting `failures_tail`
-and the red check's log from `checks_log`). `stale`, `error` or `refused`:
+and the red check's log from `checks_log`). **Red on a head the lot's last
+audit did not read** (QA, proposal 2026-10-30-d1:
+`bridge/release-reviews/auto-<date>.auto` carries `same_as`, the console says
+« contenu inchangé depuis <sha8> »): besides the issue, ask a pass, once per
+red result: write `bridge/release-reviews/auto-<date>.request` (one line: the
+red result's path), as for a mise au carré
+(`bridge/straighten/<x.y.z>.request`). `stale`, `error` or `refused`:
 nothing to do, the tick asks again (a new head at once, the same head after
 an hour). A sync's `left` (a rebase conflict: nothing pushed): tell him which
 PRs collide and the files. Never run `make ci` yourself, nor have anyone run

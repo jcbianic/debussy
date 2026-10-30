@@ -233,6 +233,13 @@ with quota unused, and the Director validates the whole batch once.
    opens one PR `auto/<date>[-<n>]` → `main` listing every PR it holds and
    every test deleted or skipped. The Director merges it or not: that is his
    validation of the batch. The Guildery never merges into `main`.
+   **Preuve de la tête** (QA, proposition 2026-10-30-d1) : le patch-id ne
+   remplace pas la preuve de la tête : une PR de lot ne part pas vers `main`
+   sans `make ci` complet vert sur sa tête exacte (la Livraison de la console
+   l'exige avant son merge : `lot_ci_check`, `bin/console` ; la file le
+   demande à chaque nouvelle tête : `bin/verify auto-scan`) ; le gouverneur en
+   dit le résultat dans le corps de la PR et au digest (`governor.md` § Auto
+   validation).
 
 ## Mises à jour de dépendances (Director 2026-10-04, proposal 2026-10-04-d28)
 Dependabot's monthly frontend (npm) and backend (uv) lots, taken together and
