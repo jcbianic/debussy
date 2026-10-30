@@ -384,7 +384,7 @@ cmd_spawn() {
   if [ -z "$force" ] && [ -z "$cloud" ] && is_worker "$role" "$thread"; then
     mkdir -p "$SPAWN_QUEUE_DIR"
     exec 6>"$SPAWN_QUEUE_DIR.lock"; flock 6; gate_held=1
-    local why; why=$(spawn_gate)
+    local why; why=$(spawn_gate "$role")
     if [ -n "$why" ]; then
       [ -z "$queued" ] || { echo "refusing to spawn $role: $why; it stays in runtime/spawn-queue/${queued##*/}" >&2; exit 3; }
       local qe; qe="$SPAWN_QUEUE_DIR/$(date -u +%Y%m%dT%H%M%S)-$$-$role"

@@ -765,7 +765,7 @@ else step "5b stacks: module off"; log "no stacks: module off (MODULES_OFF)"; fi
 #     a chantier that bin/guildery spawn held (another started less than
 #     SPAWN_GAP_S ago, or machine_saturation) waits in runtime/spawn-queue/.
 #     The oldest starts here, one per tick, under the same conditions
-#     (spawn_gate), by `guildery spawn … --queued <entry>`: held again or
+#     (spawn_gate <role>), by `guildery spawn … --queued <entry>`: held again or
 #     refused with exit 3 (the pace), it stays; any other refusal drops it.
 #     Before, its context: a session of its role already running, its --cwd
 #     gone, or none of its issue-<n>/pr-<n> items still open (gh; « non
@@ -791,7 +791,7 @@ spawn_queue() {
   waited=$(( (tick_at - $(date -d "$at" +%s 2>/dev/null || echo "$tick_at")) / 60 ))
   if [ -n "$no_build" ]; then step "5c spawn-queue: $n waiting, $role held: chantiers off (operating/NO_BUILD)"; return 0; fi
   if [ "$rc" != 0 ]; then step "5c spawn-queue: $n waiting, $role held: usage check rc=$rc"; return 0; fi
-  gate=$(spawn_gate)
+  gate=$(spawn_gate "$role")
   if [ -n "$gate" ]; then step "5c spawn-queue: $n waiting, $role held ($waited min): $gate"; return 0; fi
   step "5c spawn-queue: $n waiting, start the oldest, $role ($waited min)"
   sq_drop() { act rm -f "$e" "$prompt"; log "spawn-queue: $role abandonné après $waited min d'attente ($1) ; mis en attente pour : $why"; }

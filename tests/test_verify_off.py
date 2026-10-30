@@ -88,13 +88,13 @@ class SaturationOff(unittest.TestCase):
         for i in range(3):
             (self.home / f"runtime/verify/queue/{i}.json").write_text("{}")
 
-    def saturation(self, load_max: str = "1000") -> str:
+    def saturation(self, load_max: str = "1000", role: str = "") -> str:
         env = {**os.environ, "GUILDERY_HOME": str(self.home),
                "GUILDERY_CACHE": str(self.home / "absent/cache"), "SECRETS_FILE": str(self.home / "absent.env")}
         # Queue max 1 (3 waiting), load out of reach unless load_max says otherwise, CPU wait ≤ 100.
         script = (f'. "{ROOT}/guildery.conf" >/dev/null 2>&1\n'
                   f'DRIVE_VERIFY_QUEUE_MAX=1 DRIVE_LOAD_PER_CORE_MAX={load_max} DRIVE_CPU_WAIT_MAX=100\n'
-                  'machine_saturation')
+                  f'machine_saturation {role}')
         return subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True, check=True).stdout
 
     def test_queue_depth_counts_while_on(self):
@@ -107,6 +107,17 @@ class SaturationOff(unittest.TestCase):
     def test_load_still_guards_while_off(self):
         (self.home / "operating/NO_VERIFY").write_text("off\n")
         self.assertTrue(self.saturation(load_max="x").startswith("file de vérif à l'arrêt,"), self.saturation(load_max="x"))
+
+    def test_queue_depth_ignored_for_a_verify_free_role(self):
+        # improve-2026-10-28-p1-1: a shaper never asks the queue for a run (VERIFY_FREE_ROLES).
+        for i in range(3, 6):
+            (self.home / f"runtime/verify/queue/{i}.json").write_text("{}")   # 6 waiting > max 1
+        self.assertEqual(self.saturation(role="shaper-1.5.1-8"), "")
+        self.assertTrue(self.saturation(role="build-2971").startswith("file de vérif 6,"),
+                        self.saturation(role="build-2971"))
+        # The load still guards it (an unreadable ceiling counts as over).
+        self.assertTrue(self.saturation(load_max="x", role="shaper-1.5.1-8").startswith("file de vérif ignorée (shaper),"),
+                        self.saturation(load_max="x", role="shaper-1.5.1-8"))
 
 
 if __name__ == "__main__":
