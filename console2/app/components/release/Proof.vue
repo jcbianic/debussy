@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // La preuve d'un constat : une maquette de l'écran, ou le journal du test. Une vraie capture viendra du cœur (proofs).
 import type { Finding } from "~/utils/releases";
-defineProps<{ proof: Finding["proof"] }>();
+defineProps<{ proof: NonNullable<Finding["proof"]> }>();
 const R = L.releases.review;
 </script>
 <template>
