@@ -8,13 +8,14 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from . import diffs, landing
+from . import metrics as metrics_mod
 from . import thread as thread_mod
 from . import sessions as sess_mod
 from . import v1
 from .clock import iso, utc
 from .models import (
     BuildIterationView, CardDetailView, CardJournalEntryView, CardSessionsView, CardStepView, CardView, DeliveryDetailView, SessionNodeView,
-    StepPassView, StoppedDetailView,
+    PostmortemView, StepPassView, StoppedDetailView,
 )
 from .steps import BUILDING, CLOSED, DELIVERED, FRAMING, GO_SENT, STEP_LABEL, STEPS, VERDICT, entered_at, step_of
 
@@ -105,7 +106,7 @@ def _journal(c: dict, runs: list[dict], cur: str, evs: list[dict]) -> list[CardJ
         word = sess_mod.ENDED_WORD.get(r["status"])
         rows.append((utc(r.get("started_at")), "session", sess_mod.PROFILE, "Session démarrée", BUILDING, r["id"]))
         if word and r.get("ended_at"):
-            rows.append((utc(r["ended_at"]), "session", sess_mod.PROFILE, f"Session {word}", BUILDING, r["id"]))
+            rows.append((utc(r["ended_at"]), "session", sess_mod.PROFILE, f"Session {word}" + (f" · {ct}" if (ct := sess_mod.cost_text(r)) else ""), BUILDING, r["id"]))
     for e in evs:   # les atterrissages refusés ou retenus (le réussi est dit par `done_at`, ci-dessous)
         if not landing.is_success(e):
             rows.append((utc(e["ts"]), "landing", "moteur", f"Atterrissage {landing.why(e)}", GO_SENT, str((e.get("commits") or [None])[0] or "") or None))
@@ -146,7 +147,16 @@ def _delivery(c: dict, runs: list[dict], evs: list[dict]) -> DeliveryDetailView 
                               stopped=StoppedDetailView(at=stop[1], reason=stop[0]) if stop else None)
 
 
-def card_detail(raw: dict, sess: list[dict], card: CardView, msgs: list[dict] | None = None) -> CardDetailView:
+def _postmortem(c: dict, runs: list[dict], card: CardView) -> PostmortemView | None:
+    """Pour une carte livrée : « à écrire » avec ce qui est déterministe (l'effet attendu du cadrage, le délai du Go à l'atterrissage, le coût
+    des sessions). L'issue et le constaté ne viennent que d'un humain, et Guildery n'a aucun lieu où les écrire : jamais « écrit »."""
+    if c["stage"] != "landed":
+        return None
+    out = dict(status="à écrire", expected=str(c.get("expected_effect") or "").strip() or None, deliveryMs=card.deliveryMs, costUsd=metrics_mod._cost(runs))
+    return PostmortemView(**out)
+
+
+def card_detail(raw: dict, sess: list[dict], card: CardView, msgs: list[dict] | None = None, cards: list[dict] | None = None) -> CardDetailView:
     """`raw` : la carte de improvements() ; `sess` : sessions() de la même lecture ; `card` : sa CardView du snapshot (rev, deliveryMs)."""
     now = datetime.now(timezone.utc)
     cur = step_of(raw)
@@ -155,9 +165,11 @@ def card_detail(raw: dict, sess: list[dict], card: CardView, msgs: list[dict] | 
     nodes = [SessionNodeView(id=s["id"], kind="session", label=STEP_LABEL[BUILDING], profile=sess_mod.PROFILE, sessionId=s["id"], step=BUILDING,
                              state=(v := sess_mod.session_view(s)).state, startedAt=v.startedAt, finishedAt=v.finishedAt, durationMs=v.durationMs,
                              error=v.error) for s in runs]
+    diff = diffs.landed_diff(raw["id"]) if raw["stage"] == "landed" else None
     return CardDetailView(
         task=raw["id"], rev=card.rev or "", at=iso(now), description=card.description, deliveryMs=card.deliveryMs,
         steps=_steps(raw, runs, cur, now), journal=_journal(raw, runs, cur, evs), delivery=_delivery(raw, runs, evs),
         thread=thread_mod.entries(msgs or []) or None,
-        diff=diffs.landed_diff(raw["id"]) if raw["stage"] == "landed" else None, sessions=CardSessionsView(nodes=nodes, edges=[]),
+        diff=diff, metrics=metrics_mod.metrics_of(raw, runs, diff, cards or [raw], sess), postmortem=_postmortem(raw, runs, card),
+        sessions=CardSessionsView(nodes=nodes, edges=[]),
     )

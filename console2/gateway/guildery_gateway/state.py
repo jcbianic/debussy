@@ -25,7 +25,7 @@ from .steps import STEPS, entered_at, step_of
 
 SELF = "self"
 # Ce que cette passerelle sert (le reste de FUTURE_FEATURES est `unavailable`). A4 y ajoute ce qu'il sert.
-PRODUCED: set[str] = {"themes", "host", "sessions", "card-diff", "card-thread"}
+PRODUCED: set[str] = {"themes", "host", "sessions", "card-diff", "card-thread", "card-metrics", "card-postmortem"}
 CAPABILITIES: list[str] = ["verdict"]   # J3 : le seul verdict (commands.py) ; tout autre kind répond « unsupported »
 
 

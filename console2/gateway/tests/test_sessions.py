@@ -103,7 +103,7 @@ def test_card_detail_of_a_building_card(client):
     assert st["building"]["ms"] >= 29 * 60_000
     assert [n["id"] for n in d["sessions"]["nodes"]] == ["s-c1"] and d["sessions"]["nodes"][0]["state"] == "running"
     assert d["sessions"]["edges"] == []
-    for absent in ("usage", "diff", "metrics", "questions", "pistes", "comments", "visual", "postmortem", "testQueue", "deliveryMs"):
+    for absent in ("usage", "diff", "questions", "pistes", "comments", "visual", "postmortem", "testQueue", "deliveryMs"):
         assert absent not in d
 
 

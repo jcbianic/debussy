@@ -52,6 +52,20 @@ def session_view(s: dict) -> SessionView:
     return SessionView(**out)
 
 
+def _num(x) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def cost_text(s: dict) -> str:
+    """« 2,52 $ · 50 tours » d'après `cost_usd` et `turns` du journal de session ; vide quand il n'en dit rien (jamais un zéro supposé)."""
+    parts = []
+    if _num(s.get("cost_usd")):
+        parts.append(f"{s['cost_usd']:.2f}".replace(".", ",") + " $")
+    if _num(s.get("turns")) and isinstance(s["turns"], int):
+        parts.append(f"{s['turns']} tour" + ("s" if s["turns"] > 1 else ""))
+    return " · ".join(parts)
+
+
 def detail_view(s: dict) -> SessionDetailView:
     v = session_view(s)
     events = [SessionEventView(at=v.startedAt, kind="started", text=f"session démarrée ({s['role']})")]

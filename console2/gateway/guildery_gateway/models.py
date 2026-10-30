@@ -331,6 +331,25 @@ class ThreadEntryView(View):
     # consumedIteration : la v1 n'a pas d'itération de build qui « lit » un message.
 
 
+class MetricView(View):
+    id: str
+    label: str
+    value: float
+    direction: Literal["lower", "higher"]
+    state: Literal["ok", "warn", "bad"]
+    unit: str | None = None
+    reference: float | None = None
+    note: str | None = None
+
+
+class PostmortemView(View):
+    status: Literal["à écrire", "écrit"]
+    expected: str | None = None
+    deliveryMs: int | None = None
+    costUsd: float | None = None
+    # targetDeliveryMs : Guildery n'a pas de cible de délai. outcome, observed, wentWell, toImprove, followups, recordedAt : écrits par un humain, nulle part ici.
+
+
 class CardDetailView(View):
     task: str
     rev: str
@@ -342,4 +361,6 @@ class CardDetailView(View):
     sessions: CardSessionsView | None = None
     delivery: DeliveryDetailView | None = None
     diff: DiffView | None = None
+    metrics: list[MetricView] | None = None
+    postmortem: PostmortemView | None = None
     thread: list[ThreadEntryView] | None = None
