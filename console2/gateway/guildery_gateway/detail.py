@@ -19,6 +19,8 @@ from .models import (
 )
 from .steps import BUILDING, CLOSED, DELIVERED, FRAMING, GO_SENT, STEP_LABEL, STEPS, VERDICT, entered_at, step_of
 
+PROOF_MAX = 12
+PROOF_KIND = {"image": "image", "video": "vidéo", "md": "note"}
 FLOW = [FRAMING, VERDICT, GO_SENT, BUILDING, DELIVERED]
 
 
@@ -110,6 +112,15 @@ def _journal(c: dict, runs: list[dict], cur: str, evs: list[dict]) -> list[CardJ
     for e in evs:   # les atterrissages refusés ou retenus (le réussi est dit par `done_at`, ci-dessous)
         if not landing.is_success(e):
             rows.append((utc(e["ts"]), "landing", "moteur", f"Atterrissage {landing.why(e)}", GO_SENT, str((e.get("commits") or [None])[0] or "") or None))
+    # Les preuves que la session a déposées (bridge/review/improve-<id>*) : une ligne par fichier, la note et les médias ; pas de galerie
+    # (le contrat des écrans veut appareil, langue, thème et commit de capture, que ces fichiers ne disent pas).
+    proofs = sorted((f for f in c.get("proof_files") or [] if utc(f.get("mtime"))), key=lambda f: f["mtime"])
+    for f in proofs[:PROOF_MAX]:
+        rows.append((utc(f["mtime"]), "other", sess_mod.PROFILE, f"Preuve déposée : {f['name']} ({PROOF_KIND.get(f['kind'], f['kind'])})", BUILDING, f["path"]))
+    if len(proofs) > PROOF_MAX:
+        rows.append((utc(proofs[PROOF_MAX]["mtime"]), "other", sess_mod.PROFILE, f"et {len(proofs) - PROOF_MAX} autres preuves déposées", BUILDING, None))
+    if c["stage"] == "landed" and c.get("report") and c.get("done_at"):
+        rows.append((utc(c["done_at"]), "other", "moteur", f"Rapport d'étude livré : {c['report']}", DELIVERED, c["report"]))
     if c["stage"] == "landed" and c.get("done_at"):
         rows.append((utc(c["done_at"]), "landing", "moteur", "Atterrie dans main", DELIVERED, None))
     if c["stage"] == "closed" and c.get("done_at") and reply.get("answer") != "close":
