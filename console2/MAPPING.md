@@ -294,7 +294,7 @@ Deux unités Linux (`ops/systemd/guildery-gateway.service`, `guildery-console2.s
 - **Hors périmètre de `bin/land`** : `console2/gateway/` (Python) ne déclenche pas de build Nuxt ; les `.md` de
   `console2/` ne déclenchent ni build ni restart.
 
-## 15. Journal des coupures (2026-10-30)
+## 16. Journal des coupures (2026-10-30)
 
 **Passerelle** (`journal.py`, stderr, une ligne par événement, ISO UTC, jamais de contenu : méthode et chemin seulement, ni requête ni corps) :
 `gateway slow <MÉTHODE> <chemin> status= ms= recompute_ms= waiting= threads=` (toute requête de plus de 1,5 s ; pour `/api/stream`, seul le délai de la première réponse compte) ; `gateway error ... exc=<Type>: <message>` (exception, relancée ensuite) ; `sse-open/sse-close clients= open_s=` ; `start pid= version=<commit> contract=` au démarrage et `stop ... uptime_s=` à l'arrêt propre (un kill -9 n'en laisse pas : un `start` sans `stop` avant lui = arrêt brutal). `recompute_ms` = durée du dernier recalcul du snapshot, `waiting` = threads en attente du verrou du snapshot, `threads` = threads vivants. `/api/health` : `ok, v, pid, uptimeS, recomputeMs, snapshotAgeS, sseClients, waiting` (ne recalcule rien).
