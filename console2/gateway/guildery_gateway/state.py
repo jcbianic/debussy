@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 from . import landing
 from . import thread as thread_mod
 from . import quota as quota_mod
+from . import stats as stats_mod
 from . import sessions as sess_mod
 from . import v1
 from .clock import now_iso, utc
@@ -132,13 +133,14 @@ class Source:
         # sessionsRunning est le compte de ce que /api/sessions liste (les sessions improve-<id>, sessions.listed met toujours
         # les sessions en cours dans la liste) : le compteur ne dit jamais plus ni moins que la liste.
         shown = sum(1 for s in sess_mod.exposed(sess) if s["status"] == "running")
+        views = {c["id"]: card_view(c, reframes.get(c["id"], 0), themes, lands, threads) for c in cards}
         body = dict(
             contexts=[Context(id=SELF, label="Self")], steps=STEPS,
-            cards=[card_view(c, reframes.get(c["id"], 0), themes, lands, threads) for c in cards],
+            cards=[views[c["id"]] for c in cards],
             versions=Versions(), incidents=[], capabilities=list(CAPABILITIES),
             unavailable=[f for f in FUTURE_FEATURES if f not in PRODUCED], features=[],
             agents=agents_view(), sessionsRunning=shown, sessionsWhere={"local": shown, "cloud": 0},
-            quota=quota_mod.quota_view(),
+            quota=quota_mod.quota_view(), stats=stats_mod.stats_view(cards, views, lands),
         )
         digest = hashlib.sha1(json.dumps(Snapshot(rev=0, at="", **body).dump(), sort_keys=True).encode()).hexdigest()
         if digest != self._digest:

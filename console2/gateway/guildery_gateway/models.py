@@ -138,6 +138,28 @@ class QuotaView(View):
     # mismatch : la v1 n'a pas de « compte attendu », jamais produit.
 
 
+# ── contract/instance.ts : StatsView (stats.py) ──
+class StatsDelivered(View):
+    count: int
+    meanMs: int | None
+    medianMs: int | None
+
+
+class StatsView(View):
+    windowDays: int
+    delivered: StatsDelivered
+    targetDeliveryMs: int
+    rejected: int
+    reverted: int
+    unpublished: int | None = None
+    waitingMs: dict[str, int]
+
+    def dump(self) -> dict:
+        d = super().dump()   # le contrat veut `null` (pas l'absence) pour une moyenne ou une médiane sans livraison mesurée
+        d["delivered"] = self.delivered.model_dump(mode="json")
+        return d
+
+
 class Snapshot(View):
     v: Literal[1] = CONTRACT_VERSION
     rev: int
@@ -154,7 +176,14 @@ class Snapshot(View):
     sessionsRunning: int | None = None
     sessionsWhere: dict[str, int] | None = None
     quota: QuotaView | None = None
-    # brand, stats, settings, settingsState : jamais produits ici (voir MAPPING.md § 5).
+    stats: StatsView | None = None
+    # brand, settings, settingsState : jamais produits ici (voir MAPPING.md § 5).
+
+    def dump(self) -> dict:
+        d = super().dump()
+        if self.stats is not None:
+            d["stats"] = self.stats.dump()
+        return d
 
 
 # ── contract/host.ts ──

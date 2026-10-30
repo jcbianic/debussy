@@ -183,7 +183,7 @@ Référence : la console de Debussy (`proto/console`, base vendue 791c1b0 ; son 
 | 8 | Tuile : PR (`pr` : n, état, checks) | D | Guildery n'a que le numéro et l'URL d'une PR d'instance que la carte examine (3 cartes), ni état ni checks |
 | 9 | Tuile : lien `publishPr` | D (décision) | sens différent : c'est la PR *de* la carte chez Debussy, ici une PR d'instance *examinée par* la carte. Pas servi ; à trancher par le Director |
 | 10 | Tuile : file de tests (`testQueue`), « en attente de publication », « en attente de fusion », questions non lues | D | pas de file de tests (bin/test tourne dans `bin/land`), pas de PR de carte, pas de question |
-| 11 | Résumé du board : délai médian, nombre livrées sur 30 j (`Snapshot.stats`) | D (contrat) | `StatsView.targetDeliveryMs` est obligatoire et Guildery n'a pas de cible : produire `stats` serait en inventer une. Utile à la v2 (voir plus bas) |
+| 11 | Résumé du board : délai médian, nombre livrées sur 30 j (`Snapshot.stats`) | ~~D~~ B (§ 13, 2026-10-30) | `StatsView.targetDeliveryMs` est obligatoire : le Director a décidé que les cibles de délai vivent dans l'instance (`delivery_target_min`). Servi |
 | 12 | Bandeau d'incidents | D | aucune règle d'incident dans Guildery |
 | 13 | « Nouvelle tâche », « Fermer » | D | commandes non servies (`capabilities = ["verdict"]`) ; boutons déjà masqués par capacité (`closable`) ; le dépôt d'idée existe en v1 (`/api/idea`) : à noter pour le Director |
 | 14 | Fiche : en-tête, StepStrip, résumé d'étape (passages, durées, attente humaine) | A | + B/S : d21 gagne son étape « refusée à l'atterrissage » dans le journal (lot 1) |
@@ -218,7 +218,7 @@ Décompte (31 lignes ; une ligne mixte compte dans chaque classe qu'elle touche)
 | 5 | Cadrage (`scope` = fichiers, `area` = zone, thème « À classer ») ; UI : Relancer et formulaire de post-mortem sous capacité, durée de livraison sans cible, blocs vides masqués, « À classer » en dernier, intro du fil | B/S, C/S | fait |
 | 6 | Preuves déposées et rapport d'étude au journal | B/M | fait (sans galerie) |
 
-Restent hors de portée sans décision : `stats` du board (cible de délai, contrat), `pr`/`publishPr` des cartes d'instance (sens), commandes (`retry`, `close`, idée, `later`), galerie de preuves libre (contrat).
+Restent hors de portée sans décision : ~~`stats` du board~~ (servi, § 13), `pr`/`publishPr` des cartes d'instance (sens), commandes (`retry`, `close`, idée, `later`), galerie de preuves libre (contrat).
 
 **Écarts introduits dans `console2/app/` (tous minimes, tous dans le sens « ne rien promettre qui n'existe pas »)** : `components/card/RetryButton.vue` (v-if `can('retry')`) ; `components/CardTile.vue` (durée de livraison en h/j, « en retard » seulement si `stats.targetDeliveryMs` existe) ; `components/card/Head.vue` (durée via `fmtDuration`) ; `components/card/FramingPane.vue` (blocs vides masqués) ; `components/card/PostmortemPane.vue` (formulaire sous capacité `postmortem`, phrase sinon) ; `components/card/OrchestrationPane.vue` (« lu à la prochaine itération » seulement si `message` est une capacité ; intro) ; `components/card/MetricsPane.vue` (légende) ; `utils/boardModel.ts` (+ test : « À classer » ferme la marche) ; `utils/labels.ts` (nouveaux libellés, `deliveredIn`/`inMin` prennent une durée dite).
 
@@ -238,3 +238,26 @@ Séries de cartes (`series`, groupe et navigation « ‹ n / N › »), origine 
 - `CardView.rev` inclut maintenant les événements d'atterrissage et le fil de la carte : un nouvel événement relit la fiche.
 - Tous les accès sont en lecture : `memory/log/events` (cache par fichier et mtime), `git show` dans le dépôt de l'état, `messages()` de la v1. Aucune commande ajoutée : `capabilities` reste `["verdict"]`.
 - Piège connu : `bin/land` écrit `land.held`/`land.approved` dans le même fichier de jour ; `land.approved` avec `landed: false` est un échec (ex. nombre de tests en baisse) : compté comme refus.
+
+## 13. `Snapshot.stats` et la cible de délai (2026-10-30, décision du Director : « on ajoute les délais cible dans Guildery, au niveau instance »)
+
+**La cible** : `delivery_target_min` (minutes, entier positif), clé de `operating/improvement-themes.json`, fichier de la couche *instance* de `operating/layers.json` (déjà classé, `tests/test_layers.py` inchangé) : c'est le fichier « du board d'auto-amélioration » (ses thèmes), lu par la v1 (`read_themes`) avec la tolérance habituelle (une clé inconnue est ignorée). Valeur : **120 (2 h)**. Absente ou invalide (zéro, négatif, texte, booléen, > 30 jours, fichier illisible) : 120 aussi (`stats.py` `DEFAULT_TARGET_MIN`). Le vivant n'a pas encore la clé avant le landing : la passerelle sert le même 120.
+
+**Pourquoi 2 h** (délai de livraison = du Go à l'atterrissage, `CardView.deliveryMs`, mesuré en lecture seule sur le vivant le 2026-10-30, 278 cartes livrées) : médiane sur 30 j 31 min, moyenne 3 h 39, p75 1 h 08 ; sur 14 j médiane 1 h 33 (32 livraisons), sur 7 j 4 h 17 (14). La cible de Debussy (15 min) ferait des deux tiers des cartes des retards. 2 h dépasse le p75 des 30 jours (une livraison normale n'est pas « en retard ») et reste sous la médiane de la dernière semaine (la lenteur récente se voit). Sur les 278, 40 (14 %) dépassent 2 h ; à 1 h ce serait 76, à 4 h 29. À réviser par le Director : la valeur est un fichier, pas du code.
+
+**Le résumé** (`stats.py`, 30 jours) :
+
+| Champ | Source | Règle |
+|---|---|---|
+| `windowDays` | constante | 30 |
+| `delivered.count`, `meanMs`, `medianMs` | cartes `landed` dont `done_at` est dans la fenêtre ; `deliveryMs` de leur `CardView` | moyenne et médiane sur celles qui ont un délai ; `null` (jamais 0) sans livraison mesurée |
+| `targetDeliveryMs` | `delivery_target_min` | ci-dessus |
+| `rejected` | cartes fermées par un `close` du Director dans la fenêtre | une fermeture par expiration (sans Go) n'est pas un rejet |
+| `reverted` | événements `land.refused` de raison `inactive` dont le détail dit « reverted by » (bin/land, sortie 5 : un service n'est pas reparti, l'atterrissage est annulé par un commit) | 0 le jour de l'analyse : aucun n'a été journalisé |
+| `unpublished` | `git rev-list main ^origin/main` (références locales, aucun accès réseau) croisé avec les commits des `land.ok` des livraisons de la fenêtre | ABSENT sans dépôt git ou sans `origin/main` ; la mesure vaut ce que vaut `origin/main` local (dernier `git fetch`) |
+| `waitingMs.verdict` | cumul, du cadrage (`framed_at`) à la réponse du Director, des cadrages tranchés dans la fenêtre | les attentes EN COURS n'y sont pas (elles grandiraient à chaque lecture, `rev` changerait sans cesse). `{}` sans attente tranchée. Pas d'autre cause : l'attente du governor (`go-sent`) n'a pas de début fiable |
+
+`framed_at` est la date du fichier de cadrage (§ 10) : l'attente du verdict est une borne haute pour un cadrage recadré. Le dernier verdict seul est connu de la v1 (`reply`).
+
+**Console** (`console2/app`) : la tuile « livré en … » est « en retard » au-delà de `stats.targetDeliveryMs` (déjà conditionnée par le lot 5, rien à remettre dans `Head.vue` : l'en-tête de fiche n'a jamais eu de teinte de retard sur la livraison) ; le résumé du board (`pages/board/[kind].vue`) lisait la cible de Debussy (900 000 ms) à défaut de `stats` et affichait les durées en minutes (« 1839 min ») : il ne prend plus que la cible du cœur, et dit les durées en h/j (`fmtDuration`), comme la tuile.
+

@@ -32,9 +32,10 @@ const visible = computed(() =>
 // Colonnes empilées : plusieurs étapes dans une même colonne, pour donner de la largeur aux cartes.
 const stacks = computed(() => stacksOf(steps.value.map((s) => s.id)).map((ids) => ids.map((id) => visible.value.find((c) => c.id === id)!).map((c) => ({ step: { id: c.id, label: c.label, hint: c.hint }, cards: c.cards }))));
 const delivered = computed(() => snap.value?.stats?.delivered);
-const medianMin = computed(() => (delivered.value?.medianMs == null ? null : Math.round((delivered.value.medianMs / 60000) * 10) / 10));
-const targetMin = computed(() => Math.round((snap.value?.stats?.targetDeliveryMs ?? 900000) / 60000));
-const slow = computed(() => medianMin.value !== null && medianMin.value > targetMin.value);
+const medianMin = computed(() => (delivered.value?.medianMs == null ? null : delivered.value.medianMs / 60000));
+// La cible est celle du cœur, jamais une valeur par défaut d'ici : sans `stats` il n'y a ni résumé ni retard.
+const targetMin = computed(() => (snap.value?.stats ? snap.value.stats.targetDeliveryMs / 60000 : null));
+const slow = computed(() => medianMin.value !== null && targetMin.value !== null && medianMin.value > targetMin.value);
 const soon = computed(() => kind === "production" && !gw.has("production-board"));
 
 </script>
@@ -47,7 +48,7 @@ const soon = computed(() => kind === "production" && !gw.has("production-board")
         <p class="kind"><UIcon :name="kind === 'self' ? 'i-lucide-infinity' : 'i-lucide-factory'" class="size-4" />{{ kind === "self" ? L.boards.self : L.boards.production }}<span>{{ scope }}</span></p>
         <h1>{{ kind === "self" ? L.boards.self : L.boards.production }}</h1>
         <p class="sum">
-          <span v-if="medianMin !== null" class="num"><b :data-slow="slow || undefined">{{ medianMin }} min</b> {{ L.board.medianDelay }} {{ targetMin }}</span>
+          <span v-if="medianMin !== null" class="num"><b :data-slow="slow || undefined">{{ fmtDuration(medianMin) }}</b> {{ L.board.medianDelay }} {{ targetMin === null ? "" : fmtDuration(targetMin) }}</span>
           <span v-if="delivered" class="num">{{ delivered.count }} {{ L.board.delivered(delivered.count) }} {{ L.board.onDays }} {{ snap?.stats?.windowDays }} {{ L.board.days }}</span>
           <span v-if="waitingYou" class="you num">{{ L.board.waitingYou(waitingYou) }}</span>
         </p>
