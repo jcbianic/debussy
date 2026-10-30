@@ -5,10 +5,10 @@ pistes, commentaires, fil, preuves, post-mortem, livraison (MAPPING.md § 10) ; 
 """
 from __future__ import annotations
 
-import re
 from datetime import datetime, timezone
 
 from . import diffs, landing
+from . import thread as thread_mod
 from . import sessions as sess_mod
 from . import v1
 from .clock import iso, utc
@@ -19,8 +19,6 @@ from .models import (
 from .steps import BUILDING, CLOSED, DELIVERED, FRAMING, GO_SENT, STEP_LABEL, STEPS, VERDICT, entered_at, step_of
 
 FLOW = [FRAMING, VERDICT, GO_SENT, BUILDING, DELIVERED]
-NOTE_MAX = 500
-ANSWER_TEXT = {"go": "Go donné", "reframe": "Recadrage demandé", "later": "Plus tard", "close": "Carte fermée"}
 
 
 def _t(s):
@@ -101,10 +99,8 @@ def _journal(c: dict, runs: list[dict], cur: str, evs: list[dict]) -> list[CardJ
     # framed_at est la date du fichier de cadrage (mtime) : un Go ou une fermeture plus ancien la contredit, elle n'est alors pas datée ici.
     if t_framed and not (reply.get("answer") in ("go", "close") and t_ans and t_ans < t_framed):
         rows.append((utc(c["framed_at"]), "framing", "cadreur", "Cadrage rédigé", VERDICT, None))
-    if reply.get("answer") in ANSWER_TEXT and reply.get("at"):
-        m = re.search(r"\n\nNote : (.*)\Z", reply.get("note") or "", re.S)
-        note = f" : {m[1].strip()[:NOTE_MAX]}" if m and m[1].strip() else ""
-        rows.append((utc(reply["at"]), "verdict", "humain", ANSWER_TEXT[reply["answer"]] + note, VERDICT, None))
+    if reply.get("answer") in thread_mod.ANSWER_TEXT and reply.get("at"):
+        rows.append((utc(reply["at"]), "verdict", "humain", thread_mod.verdict_text(reply["answer"], reply.get("note")), VERDICT, None))
     for r in runs:
         word = sess_mod.ENDED_WORD.get(r["status"])
         rows.append((utc(r.get("started_at")), "session", sess_mod.PROFILE, "Session démarrée", BUILDING, r["id"]))
@@ -150,7 +146,7 @@ def _delivery(c: dict, runs: list[dict], evs: list[dict]) -> DeliveryDetailView 
                               stopped=StoppedDetailView(at=stop[1], reason=stop[0]) if stop else None)
 
 
-def card_detail(raw: dict, sess: list[dict], card: CardView) -> CardDetailView:
+def card_detail(raw: dict, sess: list[dict], card: CardView, msgs: list[dict] | None = None) -> CardDetailView:
     """`raw` : la carte de improvements() ; `sess` : sessions() de la même lecture ; `card` : sa CardView du snapshot (rev, deliveryMs)."""
     now = datetime.now(timezone.utc)
     cur = step_of(raw)
@@ -162,5 +158,6 @@ def card_detail(raw: dict, sess: list[dict], card: CardView) -> CardDetailView:
     return CardDetailView(
         task=raw["id"], rev=card.rev or "", at=iso(now), description=card.description, deliveryMs=card.deliveryMs,
         steps=_steps(raw, runs, cur, now), journal=_journal(raw, runs, cur, evs), delivery=_delivery(raw, runs, evs),
+        thread=thread_mod.entries(msgs or []) or None,
         diff=diffs.landed_diff(raw["id"]) if raw["stage"] == "landed" else None, sessions=CardSessionsView(nodes=nodes, edges=[]),
     )

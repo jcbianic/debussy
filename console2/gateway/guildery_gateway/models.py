@@ -322,6 +322,15 @@ class DiffView(View):
     truncated: Literal[True] | None = None
 
 
+class ThreadEntryView(View):
+    id: str
+    at: str
+    from_: Literal["humain", "agent", "moteur"] = Field(alias="from")
+    kind: Literal["message", "comment", "answer", "turn", "piste", "verdict", "system"]
+    text: str
+    # consumedIteration : la v1 n'a pas d'itération de build qui « lit » un message.
+
+
 class CardDetailView(View):
     task: str
     rev: str
@@ -333,3 +342,4 @@ class CardDetailView(View):
     sessions: CardSessionsView | None = None
     delivery: DeliveryDetailView | None = None
     diff: DiffView | None = None
+    thread: list[ThreadEntryView] | None = None

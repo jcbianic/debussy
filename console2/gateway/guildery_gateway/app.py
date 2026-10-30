@@ -75,7 +75,7 @@ def session(ident: str) -> JSONResponse:
 def card(task: str) -> JSONResponse:
     raw = SOURCE.pair()
     c, view = raw.cards.get(task), next((x for x in raw.snap.cards if x.task == task), None)
-    return respond(detail_mod.card_detail(c, raw.sessions, view).dump()) if c and view else respond(NOT_FOUND, 404)
+    return respond(detail_mod.card_detail(c, raw.sessions, view, raw.threads.get(task)).dump()) if c and view else respond(NOT_FOUND, 404)
 
 
 async def read_body(request: Request) -> bytes:

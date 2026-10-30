@@ -13,6 +13,7 @@ import time
 from datetime import datetime, timezone
 
 from . import landing
+from . import thread as thread_mod
 from . import quota as quota_mod
 from . import sessions as sess_mod
 from . import v1
@@ -24,7 +25,7 @@ from .steps import STEPS, entered_at, step_of
 
 SELF = "self"
 # Ce que cette passerelle sert (le reste de FUTURE_FEATURES est `unavailable`). A4 y ajoute ce qu'il sert.
-PRODUCED: set[str] = {"themes", "host", "sessions", "card-diff"}
+PRODUCED: set[str] = {"themes", "host", "sessions", "card-diff", "card-thread"}
 CAPABILITIES: list[str] = ["verdict"]   # J3 : le seul verdict (commands.py) ; tout autre kind répond « unsupported »
 
 
@@ -58,7 +59,8 @@ def _framing(c: dict, reframes: int, themes: dict[str, str]) -> FramingView | No
     return FramingView(version=1 + reframes, status=status, fields=fields, note=note or None)
 
 
-def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, list[dict]] | None = None) -> CardView:
+def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, list[dict]] | None = None,
+              threads: dict[str, list[dict]] | None = None) -> CardView:
     run, reply = c.get("run"), c.get("reply") or {}
     out = dict(
         context=SELF, task=c["id"], step=step_of(c), since=entered_at(c), title=c["title"],
@@ -78,7 +80,9 @@ def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, l
         out["blocked"] = BlockedView(kind="delivery", reason=stop[0], at=stop[1])
     # rev : l'empreinte du contenu de la carte (jamais l'horloge : `age_h` en est exclu).
     # Ce que le détail tire d'ailleurs (atterrissages, fil) y entre aussi : un nouvel événement relit la fiche.
-    stable = {k: v for k, v in c.items() if k != "age_h"} | {"_land": [(e["ts"], e["kind"]) for e in (lands or {}).get(f"improve-{c['id']}", [])]}
+    stable = {k: v for k, v in c.items() if k != "age_h"} | {
+        "_land": [(e["ts"], e["kind"]) for e in (lands or {}).get(f"improve-{c['id']}", [])],
+        "_thread": thread_mod.fingerprint((threads or {}).get(c["id"], []))}
     out["rev"] = hashlib.sha1(json.dumps(stable, sort_keys=True, default=str).encode()).hexdigest()[:16]
     return CardView(**out)
 
@@ -95,10 +99,11 @@ def agents_view() -> AgentsView:
 class Raw:
     """Ce dont un snapshot a été tiré (la même lecture) : les cartes et sessions de la v1, pour /api/card et /api/session."""
 
-    def __init__(self, cards: list[dict], sessions: list[dict], snap: Snapshot):
+    def __init__(self, cards: list[dict], sessions: list[dict], snap: Snapshot, threads: dict[str, list[dict]]):
         self.cards = {c["id"]: c for c in cards}
         self.sessions = sessions
         self.snap = snap
+        self.threads = threads
 
 
 class Source:
@@ -119,14 +124,14 @@ class Source:
         for x in msgs:
             if x["who"] == "director" and x["proposal"] and x["answer"] == "reframe":
                 reframes[x["proposal"]] = reframes.get(x["proposal"], 0) + 1
-        lands = landing.by_slug()
+        lands, threads = landing.by_slug(), thread_mod.index(msgs)
         self.running = sum(1 for s in sess if s["status"] == "running")
         # sessionsRunning est le compte de ce que /api/sessions liste (les sessions improve-<id>, sessions.listed met toujours
         # les sessions en cours dans la liste) : le compteur ne dit jamais plus ni moins que la liste.
         shown = sum(1 for s in sess_mod.exposed(sess) if s["status"] == "running")
         body = dict(
             contexts=[Context(id=SELF, label="Self")], steps=STEPS,
-            cards=[card_view(c, reframes.get(c["id"], 0), themes, lands) for c in cards],
+            cards=[card_view(c, reframes.get(c["id"], 0), themes, lands, threads) for c in cards],
             versions=Versions(), incidents=[], capabilities=list(CAPABILITIES),
             unavailable=[f for f in FUTURE_FEATURES if f not in PRODUCED], features=[],
             agents=agents_view(), sessionsRunning=shown, sessionsWhere={"local": shown, "cloud": 0},
@@ -135,7 +140,7 @@ class Source:
         digest = hashlib.sha1(json.dumps(Snapshot(rev=0, at="", **body).dump(), sort_keys=True).encode()).hexdigest()
         if digest != self._digest:
             self._digest, self._rev = digest, self._rev + (1 if self._digest is not None else 0)
-        return Raw(cards, sess, Snapshot(rev=self._rev, at=now_iso(), **body))
+        return Raw(cards, sess, Snapshot(rev=self._rev, at=now_iso(), **body), threads)
 
     def pair(self) -> Raw:
         with self._lock:
