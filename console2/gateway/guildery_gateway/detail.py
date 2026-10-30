@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from datetime import datetime, timezone
 
-from . import landing
+from . import diffs, landing
 from . import sessions as sess_mod
 from . import v1
 from .clock import iso, utc
@@ -161,5 +161,6 @@ def card_detail(raw: dict, sess: list[dict], card: CardView) -> CardDetailView:
                              error=v.error) for s in runs]
     return CardDetailView(
         task=raw["id"], rev=card.rev or "", at=iso(now), description=card.description, deliveryMs=card.deliveryMs,
-        steps=_steps(raw, runs, cur, now), journal=_journal(raw, runs, cur, evs), delivery=_delivery(raw, runs, evs), sessions=CardSessionsView(nodes=nodes, edges=[]),
+        steps=_steps(raw, runs, cur, now), journal=_journal(raw, runs, cur, evs), delivery=_delivery(raw, runs, evs),
+        diff=diffs.landed_diff(raw["id"]) if raw["stage"] == "landed" else None, sessions=CardSessionsView(nodes=nodes, edges=[]),
     )

@@ -42,9 +42,9 @@ def test_nothing_absent_is_made_up(client):
     assert s["capabilities"] == ["verdict"]   # J3 : le verdict seul
     assert s["sessionsRunning"] == 1 and s["sessionsWhere"] == {"local": 1, "cloud": 0}   # la session du governor n'est pas comptée
     assert "sessions" not in s["unavailable"]
-    for k in ("conversations", "contexts", "agents-switch", "card-diff", "consumption", "settings-read"):
+    for k in ("conversations", "contexts", "agents-switch", "card-usage", "consumption", "settings-read"):
         assert k in s["unavailable"]
-    assert "themes" not in s["unavailable"] and "host" not in s["unavailable"]
+    assert "themes" not in s["unavailable"] and "host" not in s["unavailable"] and "card-diff" not in s["unavailable"]
     for banned in ("stats", "settings", "brand"):
         assert banned not in s
     for c in s["cards"]:

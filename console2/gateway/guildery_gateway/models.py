@@ -297,6 +297,31 @@ class DeliveryDetailView(View):
     stopped: StoppedDetailView | None = None
 
 
+class DiffLineView(View):
+    t: Literal["ctx", "add", "del"]
+    text: str
+
+
+class DiffHunkView(View):
+    header: str
+    lines: list[DiffLineView]
+
+
+class DiffFileView(View):
+    path: str
+    status: Literal["modified", "added", "deleted", "renamed"]
+    added: int
+    removed: int
+    hunks: list[DiffHunkView]
+
+
+class DiffView(View):
+    source: Literal["branch", "landed"]
+    ref: str
+    files: list[DiffFileView]
+    truncated: Literal[True] | None = None
+
+
 class CardDetailView(View):
     task: str
     rev: str
@@ -307,3 +332,4 @@ class CardDetailView(View):
     journal: list[CardJournalEntryView] | None = None
     sessions: CardSessionsView | None = None
     delivery: DeliveryDetailView | None = None
+    diff: DiffView | None = None
