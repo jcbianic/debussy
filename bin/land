@@ -11,23 +11,33 @@
 #     bin/lib/*.mjs), jq empty (*.json); then 3b. bin/test in the worktree,
 #     whatever the branch touches (hermetic: no live home, no network, no service);
 #     fewer tests than the last land.ok: refused (3)
+#  3d. console2/ touched (its gateway console2/gateway/ and *.md apart): the console v2's
+#     production build, bin/console2 build, in the branch's worktree, BEFORE the merge and
+#     into console2/.output.new beside whatever serves (pnpm install --frozen-lockfile when
+#     the lockfile asks): a build that fails is refused (3), nothing merged, no revert needed
 #  4. ff-merge into main in the home; the touched files the home has modified
 #     are stashed (those only), then popped. If they would conflict with the
 #     branch, nothing is merged.
-#  5. restart guildery-console (bin/console, bin/lib/, bridge/console/) and/or
-#     guildery-responder (bin/responder), wait LAND_SETTLE_S (default 3), then
+#  5. put the new build in place (console2/.output, the old one kept as .output.old), restart
+#     guildery-console (bin/console, bin/lib/, bridge/console/), guildery-responder
+#     (bin/responder), guildery-gateway (bin/gateway, console2/gateway/) then guildery-console2
+#     (bin/console2, a build, or the gateway restarted: it talks to it), wait LAND_SETTLE_S (default 3), then
 #     is-active; inactive: revert the landed commits as one new commit, restart
-#     again. (The stash is popped after this step, so the revert is always clean.)
+#     again, the previous build put back. A unit not running before the merge (not installed
+#     yet) is neither restarted nor judged. (The stash is popped after this step, so the
+#     revert is always clean.)
 #  6. remove the worktree and the branch
 #  7. one event land.ok / land.refused in memory/log/events/<Paris day>.jsonl
 # Exit: 0 landed · 1 refused before anything (usage, no branch or worktree,
 # uncommitted work in the worktree, home not on a clean main, nothing to land,
 # lock timeout, main moved meanwhile) · 2 rebase conflict: aborted, the worktree
 # as it was; resolve in the worktree and rerun · 3 a check or bin/test failed, a
-# test file deleted or renamed, or fewer tests than the last landing: nothing merged
+# test file deleted or renamed, fewer tests than the last landing, or the console v2's build
+# failed: nothing merged
 # · 4 the home's uncommitted changes conflict with the branch: nothing merged; or,
 # if the pop after the merge still conflicts, the stash is left: tell the Director
-# · 5 a service inactive after the restart: reverted by a new commit, restarted again
+# · 5 a service inactive after the restart (or the build not put in place): reverted by a new
+# commit, the previous build back, restarted again
 # Refusals 1–4 before the merge leave main and the home as found. Never
 # resets, never forces; the worktree and the branch go only after a landing.
 set -uo pipefail
@@ -175,12 +185,31 @@ main() {
     | tail -n 1)
   [ -z "$last" ] || [ "$n" -ge "$last" ] || refuse 3 tests "bin/test ran $n tests, $last at the last land.ok; nothing merged"
 
+  # 3d. The console v2's production build (console2/ but its gateway and its docs), in the
+  # branch's worktree and into console2/.output.new: it only reaches what serves, after the
+  # merge, at step 5. Built before the merge so that a failure refuses the landing (3) with
+  # main untouched, and never in a unit's start (a slow start reads « activating » = a revert).
+  local built=false
+  if grep -vE '^console2/gateway/|\.md$' <<< "$files" | grep '^console2/' >/dev/null; then
+    [ -x "$wt/bin/console2" ] || refuse 3 build "bin/console2 missing or not executable in $wt; nothing merged"
+    if ! out=$("$wt/bin/console2" build </dev/null 2>&1 9>&-); then
+      printf '%s\n' "$out" >&2
+      refuse 3 build "the console v2's build failed, nothing merged: $(flat "$(tail -n 5 <<< "$out" | cut -c1-200)")"
+    fi
+    built=true
+    checks+="console2 build"$'\n'
+    echo "land $slug: console2 build ok"
+  fi
+
   # 3c. The services that run the changed code, as they are before the merge. One not running
-  # (macOS: the console started by hand) is neither restarted nor judged after it, only named.
+  # (macOS: the console started by hand; Linux: a unit not installed) is neither restarted nor
+  # judged after it, only named. The gateway restarts before the console2 that talks to it.
   local -a units=() up=() down=()
-  local u
+  local u gw=false
   grep -qxE 'bin/console|bin/lib/.*|bridge/console/.*' <<< "$files" && units+=(guildery-console)
   grep -qx 'bin/responder' <<< "$files" && units+=(guildery-responder)
+  grep -qxE 'bin/gateway|console2/gateway/.*' <<< "$files" && { gw=true; units+=(guildery-gateway); }
+  { $built || $gw || grep -qx 'bin/console2' <<< "$files"; } && units+=(guildery-console2)
   for u in ${units[@]+"${units[@]}"}; do
     if "$home/bin/lib/svc" is-active --quiet "$u" 9>&-; then up+=("$u"); else down+=("$u"); fi
   done
@@ -239,19 +268,34 @@ main() {
   landed=true
   echo "land $slug: main ${old:0:7} → ${new:0:7}"
 
-  # 5. Restart what runs the changed code, then make sure it runs.
+  # 5. Put the new console v2 build in place, restart what runs the changed code, then make
+  # sure it runs. The rename is the only moment .output changes: the old build is kept beside.
+  put_build() { # .output.new of the worktree → console2/.output, the old one → .output.old
+    local d="$home/console2/.output"
+    rm -rf "$d.old" "$d.next" && mv "$wt/console2/.output.new" "$d.next" \
+      && { [ ! -e "$d" ] || mv "$d" "$d.old"; } && mv "$d.next" "$d"
+  }
+  undo_build() { # the previous build back (none before: none after)
+    local d="$home/console2/.output"
+    rm -rf "$d" && { [ ! -e "$d.old" ] || mv "$d.old" "$d"; }
+  }
   restart() { # prints the units not active after a restart
     local u
-    for u in "${units[@]}"; do "$home/bin/lib/svc" restart "$u" 9>&- || true; done
+    for u in ${units[@]+"${units[@]}"}; do "$home/bin/lib/svc" restart "$u" 9>&- || true; done
     sleep "${LAND_SETTLE_S:-3}"
-    for u in "${units[@]}"; do "$home/bin/lib/svc" is-active --quiet "$u" 9>&- || echo "$u"; done
+    for u in ${units[@]+"${units[@]}"}; do "$home/bin/lib/svc" is-active --quiet "$u" 9>&- || echo "$u"; done
   }
-  if [ ${#units[@]} -gt 0 ]; then
+  local swapfail=""
+  if $built; then
+    put_build 9>&- || swapfail="the console v2's build could not be put in place"
+  fi
+  if [ ${#units[@]} -gt 0 ] || [ -n "$swapfail" ]; then
     local inactive why still revert
     inactive=$(restart)
-    restarted=$(printf '%s\n' "${units[@]}")
-    if [ -n "$inactive" ]; then
-      why="$(flat "$inactive") inactive after restart"
+    [ ${#units[@]} -eq 0 ] || restarted=$(printf '%s\n' "${units[@]}")
+    if [ -n "$inactive" ] || [ -n "$swapfail" ]; then
+      why="$swapfail"
+      [ -z "$inactive" ] || why="${why:+$why; }$(flat "$inactive") inactive after restart"
       # The stash still holds the home's changes: the touched files are as landed, so
       # the revert is clean. Commit only the touched paths: the home's index may hold
       # the Director's staged changes.
@@ -260,16 +304,17 @@ main() {
               -- "${fs[@]/#/:(literal)}"; then
         revert=$(g "$home" rev-parse --short HEAD)
         landed=false
+        ! $built || undo_build 9>&-
         still=$(restart)
         unstash || refuse 4 stash-pop "$why; reverted by $revert, but the stash pop conflicted; stash $stash left"
         refuse 5 inactive "$why; reverted by $revert, restarted again${still:+, still inactive: $(flat "$still")}. To land again: in $wt, git rebase main, git revert $revert, fix, commit, rerun bin/land $slug"
       fi
       refuse 5 inactive "$why; the revert of $old..$new FAILED, main still holds it: the home (git status) and the stash ${stash:-(none)} need the Director"
     fi
-    echo "land $slug: restarted ${units[*]}, active"
+    [ ${#units[@]} -eq 0 ] || echo "land $slug: restarted ${units[*]}, active"
   fi
   [ ${#down[@]} -eq 0 ] \
-    || echo "land $slug: ${down[*]} not running before the merge: neither restarted nor judged, restart by hand (bin/console, bin/responder)"
+    || echo "land $slug: ${down[*]} not running before the merge: neither restarted nor judged, restart by hand (bin/console, bin/responder, bin/gateway, bin/console2)"
   unstash || refuse 4 stash-pop "landed, but the stash pop conflicted; stash $stash left, the home's files need the Director"
 
   # 6. Clean up.

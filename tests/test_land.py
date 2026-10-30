@@ -32,10 +32,11 @@ FILES = {
     "tests/cases": "one\ntwo\nthree\n",
     "lib.txt": "base\n",
     ".gitignore": "__pycache__/\nruntime/\nmemory/\n",
+    "console2/.gitignore": "node_modules\n.nuxt-build\n.output\n.output.new\n.output.old\n.output.next\n",
 }
 
 
-class Land(unittest.TestCase):
+class LandCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         # One committed template, copied per test: git init and the first commit once.
@@ -46,13 +47,13 @@ class Land(unittest.TestCase):
                        GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
                        GIT_COMMITTER_EMAIL="t@t", LAND_SETTLE_S="0", LAND_LOCK_WAIT_S="5")
         repo = os.path.join(cls.template, "home")
-        files = dict(FILES, **{rel: (ROOT / rel).read_text() for rel in ("bin/land", "bin/lib/svc")})
+        files = dict(FILES, **{rel: (ROOT / rel).read_text() for rel in ("bin/land", "bin/lib/svc", "bin/console2")})
         for rel, text in files.items():
             p = os.path.join(repo, rel)
             os.makedirs(os.path.dirname(p), exist_ok=True)
             with open(p, "w") as f:
                 f.write(text)
-        for rel in ("bin/land", "bin/lib/svc", "bin/test"):
+        for rel in ("bin/land", "bin/lib/svc", "bin/test", "bin/console2"):
             os.chmod(os.path.join(repo, rel), 0o755)
         subprocess.run(["git", "init", "-q", "-b", "main", repo], check=True, env=cls.env)
         subprocess.run(["git", "-C", repo, "add", "-A"], check=True, env=cls.env)
@@ -66,6 +67,18 @@ class Land(unittest.TestCase):
         shim.mkdir()
         (shim / "systemctl").write_text(f'#!/bin/sh\necho "$*" >> "{self.tmp}/systemctl.log"\n')
         (shim / "systemctl").chmod(0o755)
+        # pnpm stand-in: never the real one. `install` makes node_modules, `build` writes the
+        # production output into CONSOLE_OUTPUT_DIR (its index.mjs says which build) unless
+        # pnpm-fail exists. Each call is a line of pnpm.log.
+        (shim / "pnpm").write_text(f'''#!/bin/sh
+echo "$* | out=$CONSOLE_OUTPUT_DIR build=$CONSOLE_BUILD_DIR core=${{CONSOLE_CORE_URL:-}}" >> "{self.tmp}/pnpm.log"
+case "$1" in
+  install) mkdir -p node_modules; : > node_modules/.modules.yaml ;;
+  build) [ ! -e "{self.tmp}/pnpm-fail" ] || {{ echo "ERROR  Nuxt build failed: boom" >&2; exit 1; }}
+         mkdir -p "$CONSOLE_OUTPUT_DIR/server"; echo "build $CONSOLE_BUILD_ID $(cat app/page.txt)" > "$CONSOLE_OUTPUT_DIR/server/index.mjs" ;;
+esac
+''')
+        (shim / "pnpm").chmod(0o755)
         self.env = dict(self.env, PATH=f"{shim}:{self.env['PATH']}")
 
     def git(self, *args, cwd=None):
@@ -104,6 +117,8 @@ class Land(unittest.TestCase):
             out += [json.loads(line) for line in f.read_text().splitlines()]
         return out
 
+
+class Land(LandCase):
     def test_an_ordinary_branch_lands_under_mains_judge(self):
         wt = self.branch("plain", {"lib.txt": "changed\n", "tests/paths.py": 'PATHS = {"m": {}}\n'})
         # main's judge moved on after the branch was cut: the worktree's older copy hands over to it.
@@ -209,6 +224,141 @@ class Land(unittest.TestCase):
         self.assertIn("restart guildery-responder", calls)
         self.assertNotIn("restart guildery-console", calls)
         self.assertEqual(self.events()[-1]["kind"], "land.ok")
+
+
+CONSOLE2 = {"console2/package.json": "{}\n", "console2/pnpm-lock.yaml": "lock\n"}
+
+
+class LandConsole2(LandCase):
+    """The console v2 (J4): the production build before the merge, the units it restarts. Inherits
+    LandCase's repository and shims."""
+
+    def calls(self, name):
+        f = self.tmp / name
+        return f.read_text().splitlines() if f.exists() else []
+
+    def units(self, down=(), broken=()):
+        """systemctl as a host where `down` units are not installed (inactive from the start) and
+        `broken` ones crash after a restart. Same log as the default shim."""
+        shim = self.tmp / "shim"
+        (shim / "systemctl").write_text(f'''#!/bin/sh
+echo "$*" >> "{self.tmp}/systemctl.log"
+eval last=\\${{$#}}
+case "$*" in *restart*) case " {' '.join(broken)} " in *" $last "*) echo "$last" >> "{self.tmp}/broken.now" ;; esac ;; esac
+case "$*" in *is-active*)
+  case " {' '.join(down)} " in *" $last "*) exit 3 ;; esac
+  grep -qx "$last" "{self.tmp}/broken.now" 2>/dev/null && exit 3
+  exit 0 ;;
+esac
+''')
+        (shim / "uname").write_text("#!/bin/sh\necho Linux\n")
+        (shim / "uname").chmod(0o755)
+
+    def restarts(self):
+        return [c.split()[-1] for c in self.calls("systemctl.log") if " restart " in f" {c} "]
+
+    def test_a_console2_change_is_built_before_the_merge_then_swapped_and_restarted(self):
+        self.units()
+        old = self.home / "console2/.output/server"
+        old.mkdir(parents=True)
+        (old / "index.mjs").write_text("old build\n")
+        self.branch("ui", dict(CONSOLE2, **{"console2/app/page.txt": "v1"}))
+        r = self.land("ui")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("console2 build ok", r.stdout)
+        pnpm = self.calls("pnpm.log")
+        self.assertEqual([c.split(" |")[0] for c in pnpm], ["install --frozen-lockfile", "build"])
+        # beside what serves, never in .nuxt, the core read at run time
+        self.assertIn(f"out=", pnpm[1])
+        self.assertIn("/console2/.output.new ", pnpm[1])
+        self.assertIn("build=.nuxt-build", pnpm[1])
+        self.assertTrue(pnpm[1].endswith("core="))
+        self.assertTrue((self.home / "console2/.output/server/index.mjs").read_text().startswith("build "))
+        self.assertIn("v1", (self.home / "console2/.output/server/index.mjs").read_text())
+        self.assertEqual((self.home / "console2/.output.old/server/index.mjs").read_text(), "old build\n")
+        self.assertEqual(self.restarts(), ["guildery-console2"])
+        ok = self.events()[-1]
+        self.assertEqual(ok["restarted"], ["guildery-console2"])
+        self.assertIn("console2 build", ok["checks"])
+
+    def test_a_gateway_change_restarts_the_gateway_then_the_console2_without_a_build(self):
+        self.units()
+        self.branch("gw", {"console2/gateway/guildery_gateway/app.py": "A = 1\n"})
+        r = self.land("gw")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.calls("pnpm.log"), [])
+        self.assertEqual(self.restarts(), ["guildery-gateway", "guildery-console2"])
+        self.assertFalse((self.home / "console2/.output").exists())
+        for rel in ("bin/gateway",):
+            self.branch("gw2", {rel: "#!/usr/bin/env bash\ntrue\n"})
+        self.assertEqual(self.land("gw2").returncode, 0)
+        self.assertEqual(self.restarts()[2:], ["guildery-gateway", "guildery-console2"])
+
+    def test_the_launcher_alone_restarts_the_console2_and_docs_nothing(self):
+        self.units()
+        self.branch("launcher", {"bin/console2": (self.home / "bin/console2").read_text() + "# x\n"})
+        self.assertEqual(self.land("launcher").returncode, 0)
+        self.assertEqual(self.restarts(), ["guildery-console2"])
+        self.assertEqual(self.calls("pnpm.log"), [])
+        self.branch("docs", {"console2/README.md": "# doc\n", "console2/MAPPING.md": "# map\n"})
+        self.assertEqual(self.land("docs").returncode, 0)
+        self.assertEqual(self.restarts(), ["guildery-console2"])   # still the one
+        self.assertEqual(self.calls("pnpm.log"), [])
+
+    def test_other_files_start_no_build_and_restart_no_console2(self):
+        self.units()
+        self.branch("lib", {"lib.txt": "x\n", "bin/console": "#!/usr/bin/env python3\nprint(1)\n"})
+        self.assertEqual(self.land("lib").returncode, 0)
+        self.assertEqual(self.restarts(), ["guildery-console"])
+        self.assertEqual(self.calls("pnpm.log"), [])
+
+    def test_a_failing_build_refuses_the_landing_with_main_and_the_served_build_untouched(self):
+        self.units()
+        (self.tmp / "pnpm-fail").write_text("")
+        served = self.home / "console2/.output/server"
+        served.mkdir(parents=True)
+        (served / "index.mjs").write_text("old build\n")
+        wt = self.branch("broken", dict(CONSOLE2, **{"console2/app/page.txt": "v2"}))
+        main = self.git("rev-parse", "main")
+        r = self.land("broken")
+        self.assertEqual(r.returncode, 3, r.stderr)
+        self.assertEqual(self.git("rev-parse", "main"), main)
+        refused = self.events()[-1]
+        self.assertEqual((refused["kind"], refused["reason"], refused["landed"]), ("land.refused", "build", False))
+        self.assertIn("boom", refused["detail"])
+        self.assertEqual((served / "index.mjs").read_text(), "old build\n")
+        self.assertEqual(self.restarts(), [])
+        self.assertTrue(wt.exists())
+        # the build fixed, the same branch lands
+        (self.tmp / "pnpm-fail").unlink()
+        self.assertEqual(self.land("broken").returncode, 0)
+
+    def test_a_console2_not_installed_is_not_judged_but_its_build_is_still_checked_and_put_aside(self):
+        self.units(down=["guildery-console2"])
+        self.branch("early", dict(CONSOLE2, **{"console2/app/page.txt": "v1"}))
+        r = self.land("early")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("guildery-console2 not running before the merge", r.stdout)
+        self.assertEqual(self.restarts(), [])
+        self.assertNotIn("Revert", self.git("log", "-1", "--format=%s"))
+        self.assertTrue((self.home / "console2/.output/server/index.mjs").exists())
+
+    def test_a_console2_inactive_after_the_restart_reverts_the_landing_and_puts_the_old_build_back(self):
+        self.units()
+        self.branch("v1", dict(CONSOLE2, **{"console2/app/page.txt": "v1"}))
+        self.assertEqual(self.land("v1").returncode, 0)
+        good = (self.home / "console2/.output/server/index.mjs").read_text()
+        self.units(broken=["guildery-console2"])
+        (self.tmp / "broken.now").unlink(missing_ok=True)
+        self.branch("v2", {"console2/app/page.txt": "v2"})
+        r = self.land("v2")
+        self.assertEqual(r.returncode, 5, r.stderr)
+        self.assertIn("guildery-console2 inactive after restart", r.stderr)
+        self.assertIn("Revert v2 landing", self.git("log", "-1", "--format=%s"))
+        self.assertEqual((self.home / "console2/app/page.txt").read_text(), "v1")
+        self.assertEqual((self.home / "console2/.output/server/index.mjs").read_text(), good)
+        self.assertEqual(self.restarts()[-2:], ["guildery-console2", "guildery-console2"])
+        self.assertEqual(self.events()[-1]["reason"], "inactive")
 
 
 if __name__ == "__main__":
