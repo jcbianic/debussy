@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# console2 — la console v2 (Nuxt 4, console2/) servie en production, jamais en dev.
+#   bin/console2          sert console2/.output (le build de production) sur CONSOLE2_BIND:CONSOLE2_PORT
+#                         (127.0.0.1:3150 par défaut, guildery.conf), face à la passerelle
+#                         http://127.0.0.1:${GATEWAY_PORT:-8910} (bin/gateway). Lecture seule.
+#   bin/console2 build    construit console2/ de CET arbre dans console2/.output.new, à côté de
+#                         .output : rien de ce qui sert (ni .nuxt, le dossier de travail du mode dev)
+#                         n'est touché. `pnpm install --frozen-lockfile` d'abord si node_modules manque
+#                         ou est plus ancien que le lockfile. C'est bin/land qui le lance (dans le
+#                         worktree, avant la fusion), puis met .output.new en place avant le restart.
+# La console v2 n'a AUCUN login : son instantané est lisible de tout ce qui l'atteint. L'écoute par
+# défaut est donc la boucle locale ; CONSOLE2_BIND=0.0.0.0 est un choix explicite du Director.
+# Le build n'est JAMAIS fait au démarrage : un démarrage lent ferait juger l'unité « activating » par
+# bin/land, qui reverterait l'atterrissage.
+set -euo pipefail
+here="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+export GUILDERY_HOME="${GUILDERY_HOME:-$here}"
+# shellcheck disable=SC1091
+[ ! -f "$here/guildery.conf" ] || . "$here/guildery.conf"   # caches hors de la partition système, CONSOLE2_*
+cmd=${1:-serve}
+
+build() {
+  command -v pnpm >/dev/null 2>&1 || { echo "console2 build: pnpm introuvable dans le PATH" >&2; exit 1; }
+  cd "$here/console2"
+  # Le dossier de travail du build n'est pas .nuxt : une console dev qui tourne dans cet arbre le garde.
+  export CONSOLE_BUILD_DIR=.nuxt-build CI=true
+  # Le cœur est lu à l'exécution (NUXT_CORE_URL, posé au service), jamais figé au build.
+  unset CONSOLE_CORE_URL NUXT_CORE_URL
+  if [ ! -f node_modules/.modules.yaml ] || [ pnpm-lock.yaml -nt node_modules/.modules.yaml ] \
+     || [ package.json -nt node_modules/.modules.yaml ]; then
+    echo "console2 build: pnpm install --frozen-lockfile"
+    pnpm install --frozen-lockfile
+  fi
+  rm -rf .output.new .nuxt-build
+  CONSOLE_OUTPUT_DIR="$PWD/.output.new" CONSOLE_BUILD_ID="$(git -C "$here" rev-parse --short HEAD 2>/dev/null || echo build)" \
+    pnpm build
+  rm -rf .nuxt-build
+  [ -f .output.new/server/index.mjs ] || { echo "console2 build: pas de .output.new/server/index.mjs après le build" >&2; exit 1; }
+  echo "console2 build: ok (console2/.output.new)"
+}
+
+serve() {
+  local index="$here/console2/.output/server/index.mjs"
+  [ -f "$index" ] || { echo "console2: pas de build ($index). bin/console2 build, puis mettre console2/.output.new en place (bin/land le fait)" >&2; exit 1; }
+  export NITRO_HOST="${CONSOLE2_BIND:-127.0.0.1}" NITRO_PORT="${CONSOLE2_PORT:-3150}"
+  export NUXT_CORE_URL="http://127.0.0.1:${GATEWAY_PORT:-8910}"
+  case $NITRO_HOST in
+    127.0.0.1|localhost|::1) ;;
+    *) echo "console2: écoute sur $NITRO_HOST:$NITRO_PORT, SANS login : l'instantané est lisible de tout le réseau" >&2 ;;
+  esac
+  exec node "$index"
+}
+
+case $cmd in
+  serve) serve ;;
+  build) build ;;
+  *) echo "usage: bin/console2 [build]" >&2; exit 2 ;;
+esac
