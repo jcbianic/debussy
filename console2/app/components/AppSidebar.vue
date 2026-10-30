@@ -2,7 +2,8 @@
 import { featuredOf } from "~/utils/home";
 const { newTask } = useOverlays();
 const cardId = useCardRoute();
-const { gw, cards, context: ctxFilter, card, pipeline, waitingSelf, waitingProd, waitingYou, runningSessions, vThreads, instance, contextInfo, contexts, drift } = useConsole();
+const { gw, cards, context: ctxFilter, card, pipeline, waitingSelf, waitingProd, waitingYou, runningSessions, vThreads, contextInfo, contexts, drift } = useConsole();
+const name = computed(() => brandNameOf(gw.snapshot.value));
 const NuxtLinkC = resolveComponent("NuxtLink");
 const { collapsed: wide, toggle } = useSidebar();
 const nav = useNav();
@@ -18,7 +19,7 @@ const unread = computed(() => vThreads.value.reduce((n, t) => n + t.unread, 0));
 // Deux boards distincts : l'auto-amélioration (l'usine qui s'améliore) et la production (le travail que l'usine rend).
 const flow = computed(() => [
   { label: L.boards.production, sub: contextInfo.value && contextInfo.value.id !== "self" ? L.sidebar.context_(contextInfo.value.label) : contexts.value.filter((c) => c.id !== "self").map((c) => c.label).join(" · "), icon: "i-lucide-factory", to: "/board/production", soon: !gw.has("production-board"), flow: gw.has("production-board") ? pipeline("production") : undefined, badge: waitingProd.value, tone: "human", hint: L.sidebar.toDecideOrAnswer(waitingProd.value) },
-  { label: L.boards.self, sub: L.brand.self, icon: "i-lucide-infinity", to: "/board/self", flow: pipeline("self"), badge: waitingSelf.value, tone: "human", hint: L.sidebar.toDecideOrAnswer(waitingSelf.value) },
+  { label: L.boards.self, sub: L.brand.self(name.value), icon: "i-lucide-infinity", to: "/board/self", flow: pipeline("self"), badge: waitingSelf.value, tone: "human", hint: L.sidebar.toDecideOrAnswer(waitingSelf.value) },
   ...(releasesNav.available.value ? [{ label: L.releases.nav, sub: L.releases.navSub, icon: "i-lucide-rocket", to: "/releases", soon: false, flow: undefined, badge: releasesNav.totalWaiting.value, tone: "human", hint: L.sidebar.toDecideOrAnswer(releasesNav.totalWaiting.value) }] : []),
   { label: L.sidebar.conversations, sub: "", icon: "i-lucide-messages-square", to: "/conversations", soon: !gw.has("conversations"), badge: unread.value, tone: "info", hint: L.sidebar.unread(unread.value) },
 ]);
@@ -38,9 +39,9 @@ const inSettings = computed(() => on("/instance"));
 <template>
   <aside id="rail" class="rail" :data-collapsed="collapsed || undefined" :data-drawer="nav.open.value || undefined" :role="nav.narrow.value ? 'dialog' : undefined" :aria-modal="nav.narrow.value && nav.open.value ? 'true' : undefined" :aria-label="L.sidebar.nav">
     <div class="brand">
-      <NuxtLink to="/" class="id" :aria-label="`${instance.label}, accueil`">
+      <NuxtLink to="/" class="id" :aria-label="`${name}, accueil`">
         <span class="logo"><img :src="brandIconOf(gw.snapshot.value)" alt="" width="40" height="40"></span>
-        <span v-if="!collapsed" class="who"><b>{{ instance.label }}</b><small>{{ L.brand.poweredBy }}</small></span>
+        <span v-if="!collapsed" class="who"><b>{{ name }}</b><small>{{ L.brand.poweredBy }}</small></span>
       </NuxtLink>
       <button v-if="nav.narrow.value" type="button" class="fold" :aria-label="L.sidebar.close" @click="nav.open.value = false"><UIcon name="i-lucide-x" class="size-[18px]" /></button>
       <UTooltip v-else :text="collapsed ? L.sidebar.expand : L.sidebar.collapse" :content="{ side: 'right' }" :kbds="['meta', 'B']">

@@ -90,7 +90,7 @@ home, control, conversations, réglages, chat dock, incidents, consommation, age
 - `uv` 0.9.21 et Python 3.14.2 présents ; `fastapi` vient du projet `uv` (`console2/gateway/uv.lock`).
 - Sessions (`/api/sessions`, `/api/session/:id`) et détail de carte (`/api/card/:id`) : servis (T1), § 10.
 - `pnpm` absent de la machine ; Node 24.22 présent.
-- **`brand`** : non produit. Sans lui la console garde le nom et l'icône de Debussy ; un `BrandView` `{name, icon}` demande une icône servie (décision B / Director).
+- **`brand`** : servi (2026-10-31-d1). `name` = `INSTANCE_NAME` de la v1 (guildery.conf, surchargé par instance.conf) ; `icon` = `/api/brand/icon` quand le logo de la v1 (`image("logo")` : celui de `CONSOLE_IMAGERY`, sinon `bridge/console/logo.png`) se lit et est un PNG, sinon `/debussy.svg`. `GET /api/brand/icon` sert ce logo (`image/png`), 404 sans lui. La console (`utils/brand.ts` `brandNameOf`) affiche ce nom dans la barre latérale, l'Accueil, la page Instance, le sous-titre du board et les titres d'onglet ; sans `brand` (démo, cœur muet), « Debussy ».
 - **`agents`** : produit, d'après `operating/PAUSE` (`suspended` depuis son mtime). `agents-switch` reste dans `unavailable` (le commutateur est une commande : J3 au mieux). Si la console affiche l'état seulement d'après `agents`, il sera juste ; à confirmer côté B.
 - **`incidents`** : `[]` (champ requis). Guildery n'a pas les incidents de Debussy (`framing-iterations`, `slow-delivery`…) ; aucune règle n'est inventée. `stats`, `settings`, `versions` (vide) : non produits. `quota` : produit depuis T3 (§ 9).
 - **`capabilities`** : `[]` (lecture seule) jusqu'à J3 (`verdict`).

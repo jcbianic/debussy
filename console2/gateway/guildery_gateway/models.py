@@ -108,6 +108,12 @@ class Versions(View):
     instance: VersionView | None = None
 
 
+class BrandView(View):
+    """La marque de l'instance : INSTANCE_NAME de la v1 et l'URL de son icône (/api/brand/icon, sinon /debussy.svg de la console)."""
+    name: str
+    icon: str
+
+
 # ── contract/instance.ts : QuotaView (cache de la v1 + compte local de Claude Code, quota.py) ──
 class QuotaWindowView(View):
     percent: float
@@ -177,7 +183,8 @@ class Snapshot(View):
     sessionsWhere: dict[str, int] | None = None
     quota: QuotaView | None = None
     stats: StatsView | None = None
-    # brand, settings, settingsState : jamais produits ici (voir MAPPING.md § 5).
+    brand: BrandView | None = None
+    # settings, settingsState : jamais produits ici (voir MAPPING.md § 5).
 
     def dump(self) -> dict:
         d = super().dump()

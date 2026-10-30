@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { verdictKey } from "~/utils/home";
 
-useHead({ title: "Accueil · Debussy" });
-const { instance, waiting, fresh, elsewhere, hasSessions, waitingYou, sessions, health, groups, resume, lastDone, contextLabel, hasContexts, contextPaused, canRetry, showAll } = useHome();
+const { snapshot } = useGateway();
+const name = computed(() => brandNameOf(snapshot.value));
+useHead({ title: computed(() => `Accueil · ${name.value}`) });
+const { waiting, fresh, elsewhere, hasSessions, waitingYou, sessions, health, groups, resume, lastDone, contextLabel, hasContexts, contextPaused, canRetry, showAll } = useHome();
 </script>
 
 <template>
@@ -12,7 +14,7 @@ const { instance, waiting, fresh, elsewhere, hasSessions, waitingYou, sessions, 
     <header class="phead">
       <h1>Accueil</h1>
       <p class="pmeta">
-        <span>{{ instance.label }}</span>
+        <span>{{ name }}</span>
         <span v-if="hasContexts">contexte {{ contextLabel }}</span>
         <span v-if="waitingYou">{{ waitingYou }} à toi</span>
         <button v-if="elsewhere.n" type="button" class="elsewhere" @click="showAll">{{ elsewhere.n }} en attente ailleurs ({{ elsewhere.labels.join(", ") }})</button>

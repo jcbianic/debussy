@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const { gw, system, endTarget, quotaBusy, refreshQuota } = useConsole();
-useHead({ title: `${gw.has("consumption") ? L.quota.pageWithConsumption : L.quota.page} · ${L.brand.title}` });
+useHead({ title: computed(() => `${gw.has("consumption") ? L.quota.pageWithConsumption : L.quota.page} · ${brandNameOf(gw.snapshot.value)}`) });
 // Stratégie, réserve et plafond de sessions sont des leviers partagés avec le panneau de contrôle : une seule source.
 const { levers, maxSlots } = useControl();
 const toast = useToast();

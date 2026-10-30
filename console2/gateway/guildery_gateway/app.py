@@ -10,7 +10,7 @@ import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
 from . import access as access_mod
@@ -22,7 +22,7 @@ from . import releases as rel_mod
 from .models import CONTRACT_VERSION
 from . import sessions as sess_mod
 from . import stream
-from .state import SOURCE
+from .state import SOURCE, logo
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
@@ -86,6 +86,19 @@ async def api_stream() -> StreamingResponse:
 
 
 NOT_FOUND = {"ok": False, "error": {"code": "invalid", "message": "inconnu"}}
+
+
+@app.get("/api/brand/icon")
+def brand_icon() -> Response:
+    """Le logo de la v1 (state.logo : image("logo"), un PNG lisible) ; 404 sans lui, la console retombe sur l'icône de Debussy."""
+    f = logo()
+    try:
+        body = f.read_bytes() if f else None
+    except OSError:
+        body = None
+    if body is None:
+        return respond(NOT_FOUND, 404)
+    return Response(body, media_type="image/png", headers={"cache-control": "no-store"})
 
 
 @app.get("/api/sessions")

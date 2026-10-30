@@ -8,10 +8,11 @@ useSessions();
 const { burn, isLive } = useBoardLive();
 const waitingYou = computed(() => (kind === "self" ? waitingSelf.value : waitingProd.value));
 const columns = computed(() => columnsFor(kind));
-useHead({ title: `${kind === "self" ? L.boards.self : L.boards.production} · ${L.brand.title}` });
+const brandName = computed(() => brandNameOf(gw.snapshot.value));
+useHead({ title: computed(() => `${kind === "self" ? L.boards.self : L.boards.production} · ${brandName.value}`) });
 // Le board de production prend la couleur de son contexte ; l'auto-amélioration garde celle de l'instance.
 const accent = computed(() => (kind === "self" ? "var(--sk-accent)" : contextInfo.value && contextInfo.value.id !== "self" ? contextInfo.value.color : "var(--sk-ink3)"));
-const scope = computed(() => (kind === "self" ? L.brand.selfScope : contextInfo.value && contextInfo.value.id !== "self" ? L.sidebar.context_(contextInfo.value.label) : "Data et Tempo"));
+const scope = computed(() => (kind === "self" ? L.brand.selfScope(brandName.value) : contextInfo.value && contextInfo.value.id !== "self" ? L.sidebar.context_(contextInfo.value.label) : "Data et Tempo"));
 const { newTask } = useOverlays();
 const filter = ref<"all" | "you" | "live">("all");
 // Regroupement par sujet : les colonnes restent celles du board, chaque étape se range en groupes. Mémorisé.

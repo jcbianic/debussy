@@ -1,6 +1,7 @@
 <script setup lang="ts">
-useHead({ title: "Instance · Debussy" });
-const { instance } = useConsole();
+const { gw, instance } = useConsole();
+const name = computed(() => brandNameOf(gw.snapshot.value));
+useHead({ title: computed(() => `Instance · ${name.value}`) });
 const { levers, setMaxRunning } = useControl();
 const skin = useSkin();
 const colorMode = useColorMode();
@@ -27,14 +28,14 @@ const copy = (t: string) => { navigator.clipboard?.writeText(t); toast.add({ tit
 <template>
   <div class="page">
     <header class="bar">
-      <div><h1>Instance {{ instance.label }}</h1><p v-if="!live">{{ instance.core }} · {{ instance.host }}</p></div>
+      <div><h1>Instance {{ name }}</h1><p v-if="!live">{{ instance.core }} · {{ instance.host }}</p></div>
       <div class="sv" v-if="dirty && !live"><span>Modifications non enregistrées</span><UButton label="Enregistrer" size="sm" @click="save" /></div>
     </header>
 
     <ComingSoon v-if="soon" :title="soonTitle" text="Ces réglages vivent aujourd'hui dans debussy.toml et les fichiers de l'instance. Ils apparaîtront ici quand le cœur les expose." />
     <div v-else class="content">
       <section v-if="tab === 'general'" class="sec" aria-label="Général">
-        <div class="field"><div class="fl"><b>Nom</b><small>Affiché dans la sidebar et le plugin SwiftBar.</small></div><UInput :model-value="instance.label" disabled class="w-64" /></div>
+        <div class="field"><div class="fl"><b>Nom</b><small>Affiché dans la sidebar et le plugin SwiftBar.</small></div><UInput :model-value="name" disabled class="w-64" /></div>
         <div class="field"><div class="fl"><b>Identifiant</b><small>Fixé à la création de l'instance.</small></div><div class="idc"><code class="mono">{{ instance.id }}</code><UButton icon="i-lucide-copy" variant="ghost" color="neutral" size="xs" aria-label="Copier l'identifiant" @click="copy(instance.id)" /></div></div>
         <div class="field"><div class="fl"><b>Console</b><small>Port local ; la console reste sur cette machine.</small></div><code class="mono">http://127.0.0.1:{{ instance.port }}</code></div>
         <div class="field"><div class="fl"><b>Compte attendu</b><small>La sonde de quota refuse un autre compte.</small></div><span>{{ instance.quota.account }}</span></div>

@@ -23,7 +23,7 @@ from . import sessions as sess_mod
 from . import v1
 from .clock import now_iso, utc
 from .models import (
-    FUTURE_FEATURES, AgentsView, BlockedView, CardView, Context, FramingView, Snapshot, Versions,
+    FUTURE_FEATURES, AgentsView, BlockedView, BrandView, CardView, Context, FramingView, Snapshot, Versions,
 )
 from .steps import STEPS, entered_at, step_of
 
@@ -32,6 +32,9 @@ UNSORTED = "À classer"   # le mot de la v1 pour une carte sans thème (bridge/c
 # Ce que cette passerelle sert (le reste de FUTURE_FEATURES est `unavailable`). A4 y ajoute ce qu'il sert.
 PRODUCED: set[str] = {"themes", "host", "sessions", "card-diff", "card-thread", "card-metrics", "card-postmortem"}
 CAPABILITIES: list[str] = list(commands.SERVED)   # ce que commands.py sert (verdict, close, problem) ; tout autre kind répond « unsupported »
+BRAND_ICON = "/api/brand/icon"   # servi par app.py : le logo de la v1
+DEFAULT_ICON = "/debussy.svg"    # servi par la console : l'icône de Debussy
+PNG = b"\x89PNG\r\n\x1a\n"
 
 
 def _text(x) -> str:
@@ -101,6 +104,23 @@ def agents_view() -> AgentsView:
         return AgentsView(state="suspended", since=utc(datetime.fromtimestamp(p.stat().st_mtime, timezone.utc).isoformat()))
     except OSError:
         return AgentsView(state="active")
+
+
+def logo() -> Path | None:
+    """Le logo de la v1, image("logo") (celui de CONSOLE_IMAGERY, sinon bridge/console/logo.png), s'il se lit et est un PNG ; sinon None."""
+    f = v1.load().image("logo")
+    if f is None:
+        return None
+    try:
+        with open(f, "rb") as fh:
+            return f if fh.read(len(PNG)) == PNG else None
+    except OSError:
+        return None
+
+
+def brand_view() -> BrandView:
+    """La marque de la v1 : INSTANCE_NAME (guildery.conf, surchargé par instance.conf) et son logo ; sans logo lisible, l'icône de Debussy."""
+    return BrandView(name=v1.load().C["INSTANCE_NAME"], icon=BRAND_ICON if logo() else DEFAULT_ICON)
 
 
 class Raw:
@@ -211,7 +231,7 @@ class Source:
             versions=Versions(), incidents=[], capabilities=list(CAPABILITIES),
             unavailable=[f for f in FUTURE_FEATURES if f not in PRODUCED], features=["releases"] if rel_mod.available() else [],
             agents=agents_view(), sessionsRunning=shown, sessionsWhere={"local": shown, "cloud": 0},
-            quota=quota_mod.quota_view(), stats=stats_mod.stats_view(cards, views, lands),
+            quota=quota_mod.quota_view(), stats=stats_mod.stats_view(cards, views, lands), brand=brand_view(),
         )
         digest = hashlib.sha1(json.dumps(Snapshot(rev=0, at="", **body).dump(), sort_keys=True).encode()).hexdigest()
         if digest != self._digest:

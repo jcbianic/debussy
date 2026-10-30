@@ -3,7 +3,7 @@ import re
 from collections import Counter
 from pathlib import Path
 
-from conftest import DAY, HOME, message, stamp
+from conftest import DAY, HOME, message, put, stamp
 
 from guildery_gateway.models import FUTURE_FEATURES, SETTINGS_FEATURES
 
@@ -45,11 +45,33 @@ def test_nothing_absent_is_made_up(client):
     for k in ("conversations", "contexts", "agents-switch", "card-usage", "consumption", "settings-read"):
         assert k in s["unavailable"]
     assert "themes" not in s["unavailable"] and "host" not in s["unavailable"] and "card-diff" not in s["unavailable"]
-    for banned in ("settings", "brand"):
-        assert banned not in s
+    assert "settings" not in s
     for c in s["cards"]:
         assert not {"testQueue", "pr", "publishPr", "awaitingMerge", "unpublished"} & c.keys()
     assert s["agents"]["state"] == "active"   # pas de PAUSE dans l'état factice
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"logo"
+
+
+def test_brand_is_the_v1_instance_name_and_its_logo(client):
+    # Le nom : INSTANCE_NAME de guildery.conf (l'état factice n'a pas d'instance.conf), jamais celui des données de démo.
+    s = client.get("/api/state").json()
+    assert s["brand"] == {"name": "Guildery", "icon": "/debussy.svg"}   # sans logo : l'icône de Debussy
+    assert client.get("/api/brand/icon").status_code == 404
+    logo = put("operating/imagery/logo.png", "")
+    try:
+        logo.write_bytes(PNG)
+        assert client.get("/api/state").json()["brand"] == {"name": "Guildery", "icon": "/api/brand/icon"}
+        r = client.get("/api/brand/icon")
+        assert r.status_code == 200 and r.headers["content-type"] == "image/png" and r.content == PNG
+        logo.write_bytes(b"<svg/>")   # illisible comme PNG : l'icône de Debussy, pas une panne
+        assert client.get("/api/state").json()["brand"]["icon"] == "/debussy.svg"
+        assert client.get("/api/brand/icon").status_code == 404
+    finally:
+        logo.unlink()
+        logo.parent.rmdir()
+    assert client.get("/api/brand/icon").status_code == 404
 
 
 def test_rev_follows_content_not_time(client):

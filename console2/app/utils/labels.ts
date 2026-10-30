@@ -8,7 +8,8 @@
 const plural = (n: number, one: string, many: string) => (n > 1 ? many : one);
 
 export const L = {
-  brand: { poweredBy: "sur Debussy", self: "Mauricio s'améliore", selfScope: "Mauricio s'améliore lui-même", title: "Debussy" },
+  // Le nom de l'instance vient du snapshot (brandNameOf) : jamais écrit ici. `title` : le fil d'Ariane des Releases (pages/releases/index.vue).
+  brand: { poweredBy: "sur Debussy", self: (name: string) => `${name} s'améliore`, selfScope: (name: string) => `${name} s'améliore lui-même`, title: "Debussy" },
 
   boards: { self: "Auto-amélioration", production: "Production", productionSoonTitle: "Board de production",
     productionSoon: "Les boards Data et Tempo arrivent avec les workflows de production du cœur. Pour l'instant, Debussy ne gère que l'auto-amélioration." },
