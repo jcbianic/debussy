@@ -52,7 +52,15 @@ ledger, the same commit queued twice is one run.
   verify auto-scan                         each open PR auto/<lot> → main (label auto), not a draft nor
                                            conflicting, whose head contains origin/main: `verify auto
                                            <lot>` once per head, a refused/error/stale one again after
-                                           AUTO_FULL_RETRY_MIN (bin/tick, each pass after import-full)
+                                           AUTO_FULL_RETRY_MIN (bin/tick, each pass after import-full).
+                                           Then, no request waiting or running, no worker alive and no
+                                           operating/NO_VERIFY (prefetch): the ci-fast of one open PR onto
+                                           release/<v>, not a draft, nor status:blocked, nor conflicting,
+                                           its latest Guildery review (or the one bin/sweep carried over a
+                                           rebase) « ready for Director » and newer than its last commit, its
+                                           worktree clean at its head, which has no ci-fast result nor
+                                           request yet; lowest number first, queued without --wait, one per
+                                           pass, each an event verify.prefetch
 
 Exit codes of `request`, `release`, `deps` and `auto`: 0 green · 1 red · 2 refused at once (dirty
 worktree, no worktree, mode full, PR open on the release, bad version/month/date, diverged or unpushed
@@ -95,6 +103,7 @@ from zoneinfo import ZoneInfo
 HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
 import verify_queue as VQ  # noqa: E402
+from release_steps import PROVISIONAL  # noqa: E402
 
 CONF_KEYS = ["GUILDERY_HOME", "INKLYNE_DIR", "INKLYNE_REPO", "RUNTIME", "LOGS"]
 conf = dict(zip(CONF_KEYS, subprocess.run(
@@ -138,6 +147,10 @@ KEEP_DAYS = int(os.environ.get("VERIFY_KEEP_DAYS") or 30)
 # (a refusal loop: one request per hour and head at most).
 AUTO_FULL_RETRY_MIN = 60
 AUTO_BRANCH = re.compile(r"auto/(\d{4}-\d{2}-\d{2}(?:-\d+)?)")
+# prefetch: the base bin/release-merge merges an approve into (no stage: a PR stacked on another
+# waits for it) and the heading bin/sweep, bin/auto-merge and the console read a review by.
+PREFETCH_BASE = re.compile(rf"release/(?:\d+\.\d+\.\d+|{PROVISIONAL.pattern})")
+REVIEW = re.compile(r"^\s*#*\s*Guildery review", re.I)
 
 
 def log(msg: str, file=None) -> None:
@@ -271,23 +284,9 @@ def cmd_request(a: argparse.Namespace) -> int:
 
     if a.repeat is not None:
         return request_series(a, base, sha)
-    rid = f"{time.time_ns()}-pr{a.pr}-{sha[:8]}"
-    green, note = ledger_green(wt, sha)
-    if green:
-        res = {**base, "id": rid, "status": "green", "source": "ledger", "wait_s": 0, "duration_s": 0,
-               "started_at": None, "finished_at": VQ.now_iso(), "ledger": ledger_path(wt, sha),
-               "ledger_note": note, "failures_tail": None}
-        VQ.write_json(RESULTS / f"{rid}.json", res)
+    rid, res = queue_fast(base, wt)
+    if res:
         return finish(res)
-
-    with Locked(QLOCK):
-        same = [r for r in VQ.queued(RUNTIME) + [VQ.read_json(CURRENT)] if r and r["sha"] == sha and r["mode"] == a.mode]
-        if same:
-            rid = same[0]["id"]
-            log(f"#{a.pr} {sha[:8]}: already queued as {rid}, one run")
-        else:
-            VQ.write_json(QUEUE / f"{rid}.json", {**base, "id": rid})
-            log(f"#{a.pr} {sha[:8]}: queued as {rid}")
     kick_worker()
 
     if not a.wait:
@@ -296,6 +295,32 @@ def cmd_request(a: argparse.Namespace) -> int:
                           "result": str(RESULTS / f"{rid}.json")}))
         return 0
     return finish(wait_for(rid))
+
+
+def queue_fast(base: dict, wt: Path) -> tuple[str, dict | None]:
+    """One ci-fast of base["sha"] in `wt` (base: the request's pr, branch, worktree, sha, mode,
+    requester, requested_at): (id, None) once queued, or merged into the request of the same
+    commit already queued or running (its id); (id, its answer) when inklyne's ledger has the
+    commit green already: a `ledger` result written, nothing queued. Kicks no worker."""
+    pr, sha = base["pr"], base["sha"]
+    rid = f"{time.time_ns()}-pr{pr}-{sha[:8]}"
+    green, note = ledger_green(wt, sha)
+    if green:
+        res = {**base, "id": rid, "status": "green", "source": "ledger", "wait_s": 0, "duration_s": 0,
+               "started_at": None, "finished_at": VQ.now_iso(), "ledger": ledger_path(wt, sha),
+               "ledger_note": note, "failures_tail": None}
+        VQ.write_json(RESULTS / f"{rid}.json", res)
+        return rid, res
+
+    with Locked(QLOCK):
+        same = [r for r in VQ.queued(RUNTIME) + [VQ.read_json(CURRENT)] if r and r["sha"] == sha and r["mode"] == base["mode"]]
+        if same:
+            rid = same[0]["id"]
+            log(f"#{pr} {sha[:8]}: already queued as {rid}, one run")
+        else:
+            VQ.write_json(QUEUE / f"{rid}.json", {**base, "id": rid})
+            log(f"#{pr} {sha[:8]}: queued as {rid}")
+    return rid, None
 
 
 def request_series(a: argparse.Namespace, base: dict, sha: str) -> int:
@@ -892,9 +917,15 @@ def auto_due(pr: dict, results: list[dict], queued: list[dict], now: float) -> t
 
 
 def cmd_auto_scan(_: argparse.Namespace) -> int:
-    """bin/tick, each pass: queue the make ci auto_due() asks for, each PR auto/<lot> → main
-    (label auto) open. A refusal at queue time becomes a `refused` result of that head."""
+    """bin/tick, each pass: the auto lots' make ci (scan_auto_lots), then, the lane idle, one
+    release PR's ci-fast (prefetch)."""
     ensure_dirs()
+    return max(scan_auto_lots(), prefetch())
+
+
+def scan_auto_lots() -> int:
+    """Queue the make ci auto_due() asks for, each PR auto/<lot> → main (label auto) open. A
+    refusal at queue time becomes a `refused` result of that head."""
     p = subprocess.run(["gh", "-R", conf["INKLYNE_REPO"], "pr", "list", "--base", "main", "--state", "open",
                         "--label", "auto", "--limit", "50", "--json", "number,headRefName,headRefOid,isDraft,mergeable"],
                        capture_output=True, text=True)
@@ -932,6 +963,116 @@ def cmd_auto_scan(_: argparse.Namespace) -> int:
                 "source": "run", "wait_s": None, "duration_s": 0, "ledger": None, "failures_tail": None, "reason": e.reason})
     if asked:
         kick_worker()
+    return 0
+
+
+# ---- prefetch (auto-scan) -----------------------------------------------------------
+# A release PR reviewed « ready » (or its review carried over a rebase by bin/sweep) whose head
+# has no ci-fast: its approve would be refused by bin/release-merge (« no green ci-fast »), its
+# merge left waiting on a run, while the lane sits empty (improve-2026-10-29-p1-1).
+
+def lane_busy() -> str | None:
+    """Why the lane is not idle for a prefetch, None when it is: operating/NO_VERIFY, a request
+    waiting or running, a live worker."""
+    if NO_VERIFY.exists():
+        return "operating/NO_VERIFY"
+    if VQ.queued(RUNTIME) or VQ.read_json(CURRENT):
+        return "a request waits or runs"
+    if VQ.worker_pid(RUNTIME):
+        return "a worker is alive"
+    return None
+
+
+def prefetch_due(pr: dict, results: list[dict], queued: list[dict]) -> tuple[bool, str]:
+    """Whether prefetch may ask for the ci-fast of an open PR's head, before its review is read:
+    (due, why). pr: gh's number, baseRefName, headRefOid, isDraft, mergeable, labels; results:
+    the queue's answers; queued: the requests waiting and the one running."""
+    n, head, base = pr["number"], pr.get("headRefOid") or "", pr.get("baseRefName") or ""
+    if not PREFETCH_BASE.fullmatch(base):
+        return False, f"base {base or '?'} is not release/<v>"   # a stage waits for the PR under it
+    if pr.get("isDraft"):
+        return False, "draft"
+    if "status:blocked" in {lab.get("name") for lab in pr.get("labels") or []}:
+        return False, "status:blocked"
+    if pr.get("mergeable") == "CONFLICTING":
+        return False, f"conflicts with {base}"
+    if not head:
+        return False, "no head"
+    mine = lambda r: r.get("pr") == n and r.get("sha") == head and r.get("mode") == "fast"   # noqa: E731
+    if any(mine(r) for r in queued):
+        return False, f"a ci-fast on {head[:8]} is queued or running"
+    if done := next((r for r in results if mine(r)), None):
+        return False, f"ci-fast {done.get('status')} on {head[:8]} ({done.get('id')})"
+    return True, f"no ci-fast on {head[:8]}"
+
+
+def review_ready(view: dict) -> tuple[bool, str]:
+    """Whether the PR's latest Guildery review (bin/pr-review's, or the one bin/sweep carried
+    over a rebase) says ready for Director and is newer than its last commit: (ready, why).
+    view: gh's comments and commits."""
+    reviews = [c for c in view.get("comments") or [] if REVIEW.match(c.get("body") or "")]
+    if not reviews:
+        return False, "no Guildery review"
+    r = reviews[-1]
+    body = r.get("body") or ""
+    commits = view.get("commits") or []
+    if commits and iso_ts(r.get("createdAt")) < iso_ts(commits[-1].get("committedDate")):
+        return False, "commits since its latest Guildery review"
+    if re.search(r"verdict.*(needs fixes|blocked by base)", body, re.I) or not re.search(r"verdict\W*ready for director", body, re.I):
+        return False, "latest Guildery review is not « ready for Director »"
+    return True, "review carried over a rebase" if re.search(r"Guildery review \(reconduite\)", body, re.I) else "review ready"
+
+
+def gh_json(*args: str):
+    """gh's JSON output on inklyne, None when gh fails (said in verify.log)."""
+    p = subprocess.run(["gh", *args, "-R", conf["INKLYNE_REPO"]], capture_output=True, text=True)
+    if p.returncode:
+        log(f"prefetch: gh {' '.join(args[:3])}: {p.stderr.strip()[:300]}")
+        return None
+    try:
+        return json.loads(p.stdout or "null")
+    except ValueError:
+        log(f"prefetch: gh {' '.join(args[:3])}: unreadable output")
+        return None
+
+
+def prefetch() -> int:
+    """The lane idle (lane_busy), the ci-fast of one open PR onto release/<v> (prefetch_due),
+    its worktree clean at the PR's head and its latest Guildery review ready (review_ready),
+    lowest number first, queued without waiting (queue_fast: answered from the ledger when it
+    has the commit green) and the worker kicked. One PR per pass; each request an event
+    verify.prefetch."""
+    if lane_busy():
+        return 0
+    prs = gh_json("pr", "list", "--state", "open", "--limit", "100",
+                  "--json", "number,baseRefName,headRefName,headRefOid,isDraft,mergeable,labels")
+    if prs is None:
+        return 1
+    queued = [r for r in VQ.queued(RUNTIME) + [VQ.read_json(CURRENT)] if isinstance(r, dict)]
+    for pr in sorted(prs, key=lambda p: p["number"]):
+        n, head = pr["number"], pr.get("headRefOid") or ""
+        results = [r for x in RESULTS.glob(f"*-pr{n}-{head[:8]}.json") if isinstance(r := VQ.read_json(x), dict)]
+        if not prefetch_due(pr, results, queued)[0]:
+            continue
+        branch = pr.get("headRefName") or ""
+        wt = INKLYNE / ".claude/worktrees" / branch
+        if not branch or not wt.is_dir() or git(wt, "rev-parse", "HEAD").stdout.strip() != head or is_dirty(wt):
+            continue   # `request` would run another commit, or refuse
+        view = gh_json("pr", "view", str(n), "--json", "comments,commits")
+        if not isinstance(view, dict):
+            continue
+        ready, why = review_ready(view)
+        if not ready:
+            continue
+        rid, res = queue_fast({"pr": n, "branch": branch, "worktree": str(wt), "sha": head, "mode": "fast",
+                               "requester": "prefetch", "requested_at": VQ.now_iso()}, wt)
+        log(f"prefetch: #{n} → {pr['baseRefName']} {head[:8]}: {why}, no ci-fast: "
+            + (f"green in the ledger ({rid})" if res else f"queued as {rid}"))
+        event("verify.prefetch", pr=n, base=pr["baseRefName"], sha=head, id=rid, review=why,
+              answer="ledger" if res else "queued")
+        if not res:
+            kick_worker()
+        return 0
     return 0
 
 
