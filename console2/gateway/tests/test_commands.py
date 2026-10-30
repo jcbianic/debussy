@@ -125,10 +125,42 @@ def test_any_other_command_is_unsupported(client, command):
     assert written() == []
 
 
-def test_later_does_not_exist_in_the_contract(client):
+def test_later_is_served_through_the_v1_with_an_optional_note(client, wakes):
     r = verdict(client, A1, "later")
-    assert r.status_code == 501 and r.json()["error"]["code"] == "unsupported"
+    assert r.status_code == 200 and r.json() == {"ok": True, "task": A1, "rev": client.get("/api/state").json()["rev"]}
+    (f,) = written()
+    m, body = meta(f)
+    assert m["proposal"] == A1 and m["answer"] == "later" and m["to"] == "governor" and m["thread"] == f"proposal-{A1}" and "Pas maintenant" in body
+    assert wakes == [1] and card(client, A1)["step"] == "awaiting-verdict"   # la carte reste à décider : le contrat n'a pas de champ « reportée »
+    assert verdict(client, A1, "later", "après la release").status_code == 200
+    assert any("Note : après la release" in meta(f)[1] for f in written())
+
+
+def test_later_keeps_the_guards_of_the_other_verdicts(client):
+    for task, step in ((C1, "building"), (D1, "delivered"), (E1, "closed"), (B1, "framing")):
+        assert card(client, task)["step"] == step
+        r = verdict(client, task, "later")
+        assert r.status_code == 409 and r.json()["error"]["code"] == "conflict", task
+    assert verdict(client, f"{DAY}-zz9", "later").status_code == 400
+    assert verdict(client, A1, "later", "x" * 2001).status_code == 400
     assert written() == []
+
+
+def test_later_is_allowed_under_no_improve_and_off_lan_is_403(client):
+    flag = HOME / "operating/NO_IMPROVE"
+    flag.write_text("Director\n")
+    assert verdict(client, A1, "later").status_code == 200 and len(written()) == 1   # `later` reste permis (v1)
+    flag.unlink()
+    before = tree()
+    assert verdict(client, A1, "later", headers={**JSON, commands.CLIENT_IP_HEADER: "203.0.113.9"}).status_code == 403
+    assert tree() == before
+
+
+def test_the_vendored_contract_carries_the_local_later_patch():
+    from pathlib import Path
+    text = (Path(__file__).resolve().parents[2] / "contract/contract.ts").read_text()
+    assert 'export type VerdictKind = "validate" | "adjust" | "reject" | "later";' in text
+    assert set(commands.VERDICTS) == {"validate", "adjust", "reject", "later"}
 
 
 @pytest.mark.parametrize("command", [
@@ -198,7 +230,7 @@ def test_no_improve_refuses_go_and_reframe_but_accepts_close(client):
 # ── accès ──
 def test_capabilities_announce_what_is_served_and_only_that(client):
     caps = client.get("/api/state").json()["capabilities"]
-    assert caps == ["verdict", "close", "problem"] and "retry" not in caps   # la v1 ne sait pas relancer : pas annoncé
+    assert caps == ["verdict", "close", "problem", "later"] and "retry" not in caps   # la v1 ne sait pas relancer : pas annoncé
 
 
 def test_lan_client_through_the_console_is_allowed(client):

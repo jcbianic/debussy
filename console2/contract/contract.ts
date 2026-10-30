@@ -1,4 +1,4 @@
-// Copié de debussy@791c1b0 (src/gateway/contract.ts), ne pas éditer ici.
+// Copié de debussy@791c1b0 (src/gateway/contract.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (verdict `later`).
 // Le contrat entre le cœur et la console : la seule chose que les deux côtés connaissent.
 // Aucune dépendance, aucun HTML, aucun type interne du cœur (ni JournalEvent, ni WorkflowDefinition).
 // Il évolue par ajout de champs optionnels ou de variantes de commande ; une rupture incrémente CONTRACT_VERSION.
@@ -68,7 +68,8 @@ export type Snapshot = {
   features?: string[];
 };
 
-export type VerdictKind = "validate" | "adjust" | "reject";
+// ÉCART LOCAL Guildery (à proposer à Debussy) : `later` (« Pas maintenant ») ajouté. La v1 de Guildery le sait ; voir LOCAL-PATCHES.md.
+export type VerdictKind = "validate" | "adjust" | "reject" | "later";
 
 // Un retour ancré sur le diff : fichier, numéro de bloc (hunk) et ligne dans ce bloc.
 export type DiffCommentInput = { file: string; hunk: number; line: number; text: string };
@@ -137,7 +138,8 @@ export type LeverKind = (typeof LEVER_KINDS)[number];
 export const SESSION_ACTIONS = ["session-pause", "session-stop", "session-move"] as const;
 
 
-export type CommandKind = Command["kind"];
+// ÉCART LOCAL Guildery : `later` est annoncé dans `capabilities` (le verdict « Pas maintenant » n'est pas un `kind` de commande, LOCAL-PATCHES.md).
+export type CommandKind = Command["kind"] | "later";
 
 export type CommandError = {
   // invalid : refusé tel quel, jamais corrigé en silence ; conflict : l'état ne le permet pas ;
@@ -312,7 +314,8 @@ export function parseCommand(raw: unknown): Command {
     case "verdict": {
       only(["kind", "task", "verdict", "note"]);
       if (typeof c.task !== "string" || !TASK.test(c.task)) throw new ContractError("identifiant de tâche invalide", "task");
-      if (c.verdict !== "validate" && c.verdict !== "adjust" && c.verdict !== "reject") throw new ContractError("verdict manquant ou inconnu", "verdict");
+      // ÉCART LOCAL Guildery : `later` accepté (LOCAL-PATCHES.md).
+      if (c.verdict !== "validate" && c.verdict !== "adjust" && c.verdict !== "reject" && c.verdict !== "later") throw new ContractError("verdict manquant ou inconnu", "verdict");
       if (c.note !== undefined && (typeof c.note !== "string" || c.note.length > MAX_DESCRIPTION)) throw new ContractError(`note : texte de ${MAX_DESCRIPTION} caractères au plus`, "note");
       return { kind: "verdict", task: c.task, verdict: c.verdict, ...(c.note === undefined ? {} : { note: c.note }) };
     }

@@ -24,12 +24,12 @@ const thread = computed(() => threadFor(props.card.task) ?? threadFor(props.card
 const note = ref("");
 const focused = ref(false);
 
-async function decide(v: "validate" | "adjust" | "reject") {
+async function decide(v: "validate" | "adjust" | "reject" | "later") {
   if (sending.value) return;
-  if (v !== "validate" && !note.value.trim()) { toast.add({ title: L.card.verdict.noteRequired, description: v === "adjust" ? L.card.verdict.adjustNote : L.card.verdict.rejectNote, color: "warning", icon: "i-lucide-pencil-line" }); return; }
+  if ((v === "adjust" || v === "reject") && !note.value.trim()) { toast.add({ title: L.card.verdict.noteRequired, description: v === "adjust" ? L.card.verdict.adjustNote : L.card.verdict.rejectNote, color: "warning", icon: "i-lucide-pencil-line" }); return; }
   const receipt = await verdict(props.card.task, v, note.value.trim());
   if (!receipt.ok) { toast.add({ title: L.card.verdict.notTaken, description: receipt.error.message, color: "error", icon: "i-lucide-circle-alert" }); return; }
-  toast.add({ title: { validate: L.card.verdict.go, adjust: L.card.verdict.adjusted, reject: L.card.verdict.rejected }[v], color: "success", icon: "i-lucide-check" });
+  toast.add({ title: { validate: L.card.verdict.go, adjust: L.card.verdict.adjusted, reject: L.card.verdict.rejected, later: L.card.verdict.deferred }[v], color: "success", icon: "i-lucide-check" });
   note.value = "";
 }
 defineShortcuts({ meta_enter: () => awaiting.value && canVerdict.value && decide("validate") });
@@ -82,6 +82,7 @@ const qText = computed(() => (fromCore.value ? L.card.verdict.questionsNoAnswer(
         <template v-if="canVerdict">
         <UButton label="Go" icon="i-lucide-check" size="xl" :loading="sending" :disabled="sending" @click="decide('validate')"><template #trailing><UKbd value="meta" /><UKbd value="enter" /></template></UButton>
         <UButton label="Ajuster" icon="i-lucide-pencil-line" color="neutral" variant="outline" size="lg" :loading="sending" :disabled="sending" @click="decide('adjust')" />
+        <UButton v-if="gw.can('later')" :label="L.card.verdict.later" icon="i-lucide-clock" color="neutral" variant="ghost" size="lg" :disabled="sending" :title="L.card.verdict.laterHint" @click="decide('later')" />
         <UButton label="Rejeter" icon="i-lucide-x" color="error" variant="ghost" size="lg" :disabled="sending" @click="decide('reject')" />
         </template>
       </template>

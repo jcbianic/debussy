@@ -8,13 +8,13 @@
 // Ajuster -> la carte reste à l'étape du verdict, son cadrage passe à « adjusting » (la v1 : « recadrage demandé à AIOps »).
 import type { Receipt, Snapshot } from "@contract";
 
-export type VerdictKind = "validate" | "adjust" | "reject";
+export type VerdictKind = "validate" | "adjust" | "reject" | "later";
 export type Pending = { task: string; verdict: VerdictKind; note?: string; sentAt: string; rev?: number };
 
 export const SAFETY_MS = 15_000;
 const VERDICT_STEP = "awaiting-verdict";
 const TARGET: Record<"validate" | "reject", string> = { validate: "go-sent", reject: "closed" };
-const FRAMING: Record<VerdictKind, "validated" | "adjusting" | "rejected"> = { validate: "validated", adjust: "adjusting", reject: "rejected" };
+const FRAMING: Record<Exclude<VerdictKind, "later">, "validated" | "adjusting" | "rejected"> = { validate: "validated", adjust: "adjusting", reject: "rejected" };
 
 type Card = Snapshot["cards"][number];
 
@@ -24,11 +24,14 @@ function overlaid(card: Card, p: Pending, steps: Snapshot["steps"]): Card | unde
     if (card.step !== VERDICT_STEP || !card.framing) return undefined;
     return { ...card, framing: { ...card.framing, status: FRAMING.adjust, ...(p.note ? { note: p.note } : {}) } };
   }
-  const step = TARGET[p.verdict];
+  // « Pas maintenant » : la carte reste à décider, le contrat n'a aucun champ « reportée » à lui poser (LOCAL-PATCHES.md) : rien à montrer d'avance,
+  // la confirmation est un toast (Verdict.vue) ; la surcouche ne sert qu'à garder les boutons occupés jusqu'au snapshot.
+  if (p.verdict === "later") return undefined;
+  const step = TARGET[p.verdict as "validate" | "reject"];
   if (!steps.some((s) => s.id === step)) return undefined;
   if (p.verdict === "validate" && card.step !== VERDICT_STEP) return undefined;
   if (p.verdict === "reject" && (card.step === "closed" || card.step === "delivered")) return undefined;
-  return { ...card, step, since: p.sentAt, framing: card.framing && { ...card.framing, status: FRAMING[p.verdict], ...(p.note ? { note: p.note } : {}) } };
+  return { ...card, step, since: p.sentAt, framing: card.framing && { ...card.framing, status: FRAMING[p.verdict as Exclude<VerdictKind, "later">], ...(p.note ? { note: p.note } : {}) } };
 }
 
 // Le snapshot avec les verdicts en cours posés dessus. Sans surcouche applicable : le même objet (l'identité garde les rendus au repos).

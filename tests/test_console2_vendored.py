@@ -1,5 +1,6 @@
 """Console v2 : le contrat vendu et le fichier des libellés sont là (hermétique, sans réseau)."""
 import pathlib
+import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -11,9 +12,18 @@ class Console2Vendored(unittest.TestCase):
         files = sorted(CONTRACT.rglob("*.ts"))
         self.assertTrue((CONTRACT / "contract.ts").is_file())
         self.assertGreater(len(files), 1)
+        patched = {m for m in re.findall(r"^Fichier : `console2/contract/([^`]+)`", (CONTRACT / "LOCAL-PATCHES.md").read_text(encoding="utf-8"), re.M)}
         for f in files:
             head = f.read_text(encoding="utf-8").splitlines()[0]
             self.assertIn("debussy@791c1b0", head, f"{f}: en-tête de provenance manquant")
+            # un écart local est déclaré des deux côtés : en-tête du fichier ET liste LOCAL-PATCHES.md, jamais l'un sans l'autre
+            self.assertEqual("ÉCART LOCAL Guildery" in head, str(f.relative_to(CONTRACT)) in patched, f"{f}: écart local non documenté (ou documenté sans en-tête)")
+
+    def test_the_only_local_patch_is_later_and_is_additive(self):
+        text = (CONTRACT / "contract.ts").read_text(encoding="utf-8")
+        self.assertIn('export type VerdictKind = "validate" | "adjust" | "reject" | "later";', text)
+        self.assertIn('export type CommandKind = Command["kind"] | "later";', text)
+        self.assertEqual(text.count("ÉCART LOCAL Guildery"), 4)
 
     def test_labels_file_exists(self):
         self.assertTrue((ROOT / "console2" / "app" / "utils" / "labels.ts").is_file())

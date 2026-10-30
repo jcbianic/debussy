@@ -2,9 +2,8 @@
 d'une idée). Elles passent par les règles de la v1 (`act("/api/proposal", …)`, `act("/api/idea", …)` de bin/console, en processus) :
 cette passerelle ne réécrit aucune règle de refus, elle traduit le contrat de Debussy vers la v1 et la réponse de la v1 vers un reçu.
 
-Mapping (MAPPING.md §§ 4 et 14) : validate -> go, adjust -> reframe (note obligatoire), reject et close -> close ; problem -> /api/idea.
-Hors de ce périmètre, « unsupported » (toute autre commande, dont `retry` que la v1 ne sait pas faire, et le verdict `later`
-qui n'existe pas dans le contrat).
+Mapping (MAPPING.md §§ 4, 14 et 19) : validate -> go, adjust -> reframe (note obligatoire), reject et close -> close, later -> later (note facultative) ; problem -> /api/idea.
+Hors de ce périmètre, « unsupported » (toute autre commande, dont `retry` que la v1 ne sait pas faire).
 
 Contrôle d'accès : l'IP du client RÉEL (relayée par la console Nuxt dans X-Guildery-Client-Ip, crue seulement si le pair
 direct est loopback) doit être locale (loopback ou LAN_NET) ou un appareil autorisé quand l'accès distant est ouvert
@@ -28,10 +27,10 @@ CLIENT_IP_HEADER = "x-guildery-client-ip"
 MAX_BODY = 4096                      # octets : un verdict + une note de 2000 caractères tient dans ce plafond
 MAX_NOTE = 2000                      # contract.ts MAX_DESCRIPTION (la description d'une idée a le même plafond)
 DUPLICATE_IDEA_S = 300               # la même idée redéposée dans ce délai : double clic ou onglet périmé, refusée (conflict)
-SERVED = ("verdict", "close", "problem")   # Snapshot.capabilities
+SERVED = ("verdict", "close", "problem", "later")   # Snapshot.capabilities
 TASK = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$", re.I)   # contract.ts TASK
 V1_ID_MAX = 40                       # act() tronque l'id à 40 caractères : au-delà il désignerait une autre carte
-VERDICTS = {"validate": "go", "adjust": "reframe", "reject": "close"}
+VERDICTS = {"validate": "go", "adjust": "reframe", "reject": "close", "later": "later"}   # `later` : écart local du contrat (contract/LOCAL-PATCHES.md)
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
 
 # Les refus de act() sont des ValueError dont le message est celui de la v1 (affiché tel quel). Leur code de reçu :
@@ -96,8 +95,6 @@ def parse_verdict(raw: Any) -> tuple[str, str, str]:
         raise Refused(400, refusal("invalid", f"champ inconnu : {extra[0]}", extra[0]))
     task = _task(raw)
     verdict = raw.get("verdict")
-    if verdict == "later":
-        raise Refused(501, refusal("unsupported", "« Plus tard » n'existe pas dans le contrat : verdict non pris en charge", "verdict"))
     if verdict not in VERDICTS:
         raise Refused(400, refusal("invalid", "verdict manquant ou inconnu", "verdict"))
     note = raw.get("note", "")

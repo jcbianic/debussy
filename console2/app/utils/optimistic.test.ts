@@ -97,3 +97,9 @@ test("délai de sécurité : une relecture directe qui confirme (flux coupé) ga
   await fire();
   assert.equal(o.isPending("a"), false); assert.equal(log.timeouts.length, 0);
 });
+
+test("Pas maintenant : la carte ne change ni d'étape ni de cadrage (le contrat n'a pas de champ « reportée »), la surcouche n'est que le verrou des boutons", () => {
+  const base = snap(100);
+  const out = applyPending(base, [{ task: "a", verdict: "later", sentAt: "T" }]);
+  assert.equal(out, base);
+});

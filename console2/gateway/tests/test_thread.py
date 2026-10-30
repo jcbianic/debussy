@@ -46,7 +46,7 @@ def test_a_card_without_messages_has_no_thread(client):
 
 def test_the_feature_is_served_and_nothing_is_writable(client):
     s = client.get("/api/state").json()
-    assert "card-thread" not in s["unavailable"] and s["capabilities"] == ["verdict", "close", "problem"]
+    assert "card-thread" not in s["unavailable"] and s["capabilities"] == ["verdict", "close", "problem", "later"]
 
 
 def test_rev_follows_the_thread(client):

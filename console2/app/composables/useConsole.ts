@@ -87,7 +87,7 @@ export function useConsole() {
   const waitingYou = computed(() => vCards.value.filter(needsHuman).length);
 
   // Le verdict passe par le cœur : la carte bouge quand le snapshot suivant arrive, pas avant.
-  const verdict = (task: string, v: "validate" | "adjust" | "reject", note = "") => gw.send({ kind: "verdict", task, verdict: v, ...(note.trim() ? { note: note.trim() } : {}) });
+  const verdict = (task: string, v: "validate" | "adjust" | "reject" | "later", note = "") => gw.send({ kind: "verdict", task, verdict: v, ...(note.trim() ? { note: note.trim() } : {}) });
 
   // Fermer une carte en cours passe par le cœur, qui interrompt ce qui tourne pour elle ; l'offre suit `capabilities`.
   const closable = (c: Card) => gw.can("close") && !["delivered", "rejected", "closed"].includes(c.step);
