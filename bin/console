@@ -883,6 +883,9 @@ def ledger(sess: list[dict], per_item: int = 20) -> dict:
     return out
 
 
+STACK_FILES = ("env", "status.json", "deployed", "want")   # what stacks() reads of a stack, all the watcher hashes of it
+
+
 def stacks() -> list[dict]:
     out = []
     for d in sorted((RUNTIME / "stacks").glob("*/env")):
@@ -5438,45 +5441,83 @@ REMOTE = Remote()
 
 # ---------------------------------------------------------------- state + push
 
-def watched_signature(include_events: bool) -> str:
-    h = hashlib.sha1()
+def watched_signature() -> tuple[str, str, str]:
+    """One pass over what the page shows, in three parts (common, events, transcripts):
+    common, a change records an observe event and pushes the state; events (the event
+    log, the live processes, the verification queue), a change pushes it; transcripts
+    (the live ones, by 15 s bucket), the watcher pushes it at most every TRANSCRIPTS_EVERY s."""
+    common, events, transcripts = hashlib.sha1(), hashlib.sha1(), hashlib.sha1()
     paths = [HOME / "bridge/asks.md", PAUSE, HARDSTOP, DISCORD_OFF, NO_BUILD, NO_IMPROVE, NO_VERIFY, BUDGET, RUNTIME / "usage.json", RUNTIME / "logs/tick.log",
              RUNTIME / "drive/state.json", RUNTIME / "drive/verdict.json"]
     dirs = [INBOX, INBOX / "processed", OUTBOX, OUTBOX / "sent", MAIL, SESSIONS, LOG / "proposals",
             LOG / "daily", LOG / "weekly", HOME / "memory/journal", BRIEFS, HOME / "bridge/review", CONVERSATIONS, SUMMARIES,
             RS.GRILLS, RS.REVIEWS, RS.STRAIGHTEN, RS.ARCHIVES]
-    dirs += list((RUNTIME / "stacks").glob("*")) + list(INBOX.glob("to-*")) + [TELL] + list(TELL.glob("*"))
+    # The stacks (state.stacks, state.portal): a stack added or removed (its name), the files
+    # directly under runtime/stacks (portal.token) and, per stack, the files stacks() reads;
+    # never its run.log nor deploy.log, which grow at every line a live stack writes.
+    try:
+        for e in sorted(os.scandir(RUNTIME / "stacks"), key=lambda e: e.name):
+            if e.is_dir():
+                common.update(f"stack {e.name};".encode())
+                paths += [Path(e.path) / f for f in STACK_FILES]
+            else:
+                paths.append(Path(e.path))
+    except OSError:
+        pass
+    dirs += list(INBOX.glob("to-*")) + [TELL] + list(TELL.glob("*"))
     dirs.append(SPAWN_QUEUE)   # a start held or taken: a PR card's « en file depuis » (state.spawn_queue)
     dirs += list((RUNTIME / "mailboxes").glob("*"))   # the boxes nobody reads (a department's page, orphan mail)
-    if include_events:
-        dirs.append(LOG / "events")
-        # Live Claude Code and omp processes and what they do (Orchestre tab): a new process at
-        # once, a transcript that grows at most every 15 s (not an observe event).
-        dirs.append(FACTORY.CLAUDE / "sessions")
-        for tr in FACTORY.watched():
-            try:
-                h.update(f"{tr}:{int(tr.stat().st_mtime) // 15};".encode())
-            except OSError:
-                pass
-        # The verification queue (Répétitions tab): a request queued, taken or answered (its
-        # directories' mtimes), a check moving in the running run's log.
-        vq = FACTORY.VQ.vdir(RUNTIME)
-        cur = FACTORY.VQ.read_json(vq / "current.json") or {}
-        paths += [vq / "current.json", vq / "queue", vq / "results", vq / "logs" / f"{cur.get('id')}.log"]
-    for p in paths:
+    ev_paths, ev_dirs = [], [LOG / "events"]
+    # Live Claude Code and omp processes and what they do (Orchestre tab): a new process at
+    # once, a transcript that grows in its 15 s bucket (not an observe event).
+    ev_dirs.append(FACTORY.CLAUDE / "sessions")
+    for tr in FACTORY.watched():
         try:
-            st = p.stat(); h.update(f"{p}:{st.st_mtime_ns}:{st.st_size};".encode())
-        except OSError:
-            h.update(f"{p}:-;".encode())
-    for d in dirs:
-        try:
-            for e in os.scandir(d):
-                if e.name.endswith(".lock"):
-                    continue
-                st = e.stat(); h.update(f"{e.path}:{st.st_mtime_ns}:{st.st_size};".encode())
+            transcripts.update(f"{tr}:{int(tr.stat().st_mtime) // 15};".encode())
         except OSError:
             pass
-    return h.hexdigest()
+    # The verification queue (Répétitions tab): a request queued, taken or answered (its
+    # directories' mtimes), a check moving in the running run's log.
+    vq = FACTORY.VQ.vdir(RUNTIME)
+    cur = FACTORY.VQ.read_json(vq / "current.json") or {}
+    ev_paths += [vq / "current.json", vq / "queue", vq / "results", vq / "logs" / f"{cur.get('id')}.log"]
+    for h, ps, ds in ((common, paths, dirs), (events, ev_paths, ev_dirs)):
+        for p in ps:
+            try:
+                st = p.stat(); h.update(f"{p}:{st.st_mtime_ns}:{st.st_size};".encode())
+            except OSError:
+                h.update(f"{p}:-;".encode())
+        for d in ds:
+            try:
+                for e in os.scandir(d):
+                    if e.name.endswith(".lock"):
+                        continue
+                    st = e.stat(); h.update(f"{e.path}:{st.st_mtime_ns}:{st.st_size};".encode())
+            except OSError:
+                pass
+    return common.hexdigest(), events.hexdigest(), transcripts.hexdigest()
+
+
+TRANSCRIPTS_EVERY = 15   # s: the live transcripts alone push the state at most this often (the Orchestre tab)
+
+
+class Watch:
+    """The watcher's turn, from watched_signature's three parts: a common or an events
+    change pushes the state at once; a change of the live transcripts alone, at most every
+    TRANSCRIPTS_EVERY s since the last push (each transcript turns its 15 s bucket in turn,
+    several of them would push far more often). Any push carries the transcripts as they are."""
+
+    def __init__(self):
+        self.sig, self.pushed = None, float("-inf")
+
+    def turn(self, sig: tuple[str, str, str], now: float) -> tuple[bool, bool]:
+        """(push, observe): observe on a change of the common part only."""
+        old = self.sig or (None, None, None)
+        observe = sig[0] != old[0]
+        push = observe or sig[1] != old[1] or (sig[2] != old[2] and now - self.pushed >= TRANSCRIPTS_EVERY)
+        if push:
+            self.sig, self.pushed = sig, now
+        return push, observe
 
 
 # The version of the page the server hands out (proposal 2026-10-04-d40): a short sha1 of what
@@ -6390,11 +6431,12 @@ STATE = State()
 
 
 def watcher():
-    """Polls file signatures; a change rebuilds the state for every page, and
+    """Polls file signatures (one watched_signature pass a turn); a change rebuilds the
+    state for every page (Watch: the live transcripts alone at most every 15 s), and
     (debounced) records the change in the event log (bin/observe --no-gh).
     Also the remote access's pass (Remote.tick): its panel is pushed when it
     changes, at most every 15 s unless it opened or closed."""
-    sig_state = sig_events = ""
+    watch = Watch()
     last_observe = last_gh = last_pace = last_sum = last_remote = last_gates = 0.0
     pending_observe = False
     seen_remote: dict = {}
@@ -6407,13 +6449,11 @@ def watcher():
         if rv != seen_remote and (rv["on"] != seen_remote.get("on") or time.time() - last_remote > 15):
             seen_remote, last_remote = rv, time.time()
             STATE.bump()
-        s1, s2 = watched_signature(False), watched_signature(True)
-        if s1 != sig_state:
-            sig_state, pending_observe = s1, True
-        if s2 != sig_events:
-            sig_events = s2
-            STATE.bump()
         t = time.time()
+        push, observe = watch.turn(watched_signature(), t)
+        pending_observe = pending_observe or observe
+        if push:
+            STATE.bump()
         if pending_observe and t - last_observe > 5:
             pending_observe, last_observe = False, t
             if installed():   # a fresh clone's first pass (its host.sample) would make it look installed
