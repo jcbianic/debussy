@@ -43,6 +43,11 @@ function sharedViews(): Views {
 export function useConsole() {
   const gw = useGateway();
   const snap = gw.snapshot;
+  // « MAURICIO » est l'instance de la démo ; branchée à un cœur, la console est celle du Guildery (le snapshot ne nomme pas l'instance).
+  const named = Object.defineProperties({ ...instance }, {
+    name: { enumerable: true, get: () => (gw.live.value ? "guildery" : instance.name) },
+    label: { enumerable: true, get: () => (gw.live.value ? "GUILDERY" : instance.label) },
+  }) as typeof instance;
   const has = gw.has;
 
   // Cartes, étapes et contextes du snapshot : calculés une fois pour toute l'application, pas une fois par composant.
@@ -108,5 +113,5 @@ export function useConsole() {
 
   const incidents = computed(() => snap.value?.incidents ?? []);
   const hasThemes = computed(() => cards.value.some((c) => c.theme));
-  return { gw, snap, incidents, hasThemes, addProblem, retry, endTarget, pipeline, nextVerdict, drift, folded, density, selfCards, prodCards, columnsFor, waitingSelf, waitingProd, context, contexts, contextInfo, vCards, vSessions, vThreads, agentsOn, agentsOffSince, agentsReason, agentsBusy, agentsSwitch, setAgents, contextAgents, setContextAgents, runningSessions, system, updating, pressure, update, quotaBusy, refreshQuota, cards, sessions, threads, steps, instance, card, session, thread, threadFor, waitingYou, verdict, closable, close, send };
+  return { gw, snap, incidents, hasThemes, addProblem, retry, endTarget, pipeline, nextVerdict, drift, folded, density, selfCards, prodCards, columnsFor, waitingSelf, waitingProd, context, contexts, contextInfo, vCards, vSessions, vThreads, agentsOn, agentsOffSince, agentsReason, agentsBusy, agentsSwitch, setAgents, contextAgents, setContextAgents, runningSessions, system, updating, pressure, update, quotaBusy, refreshQuota, cards, sessions, threads, steps, instance: named, card, session, thread, threadFor, waitingYou, verdict, closable, close, send };
 }

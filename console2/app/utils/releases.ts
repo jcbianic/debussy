@@ -1,5 +1,6 @@
 // Les releases du produit : types, versions, cadence, budget et portes. Fonctions pures, l'instant est passé en argument.
 // Fichier sans dépendance Nuxt : importable par les tests (node --test).
+import type { ReleaseDetailView } from "../../contract-guildery/releases.ts";
 // Une release suit huit portes (L5, « Release gates ») : Scope, Grill, Build, Revue, puis trois contrôles (mise au carré, CI finale,
 // notes), la fusion dans main, la publication de l'image et le post-mortem.
 
@@ -31,7 +32,7 @@ export const LATER = "Plus tard";
 export type Verdict = "fix" | "issue" | "accept";
 export type Finding = {
   id: string; sev: "blocker" | "major" | "minor"; title: string; context: string[]; file: string; diff: Diff[];
-  proof: { kind: "counter" | "dup" | "label" | "test"; caption: string };
+  proof?: { kind: "counter" | "dup" | "label" | "test"; caption: string }; evidence?: string[];
   suggestions: { id: string; label: string; effect: string; patch: Diff[] }[];
   verdict: Verdict | null; chosen: string | null;
 };
@@ -51,7 +52,11 @@ export type ReleaseState = {
 export type Release = {
   id: string; type: RelType; title: string; budget: { usd: number; days: number }; spent: number;
   merged?: boolean; version?: string; startedAt?: string; state: ReleaseState;
+  provisional?: boolean; live?: LiveInfo;
 };
+// Une release lue au cœur (et non simulée) : lecture seule, portes calculées par la passerelle, détail brut gardé pour ce que le modèle
+// local n'exprime pas (contrôles de la Livraison, notes). `kind` : un lot (auto, deps) n'a pas de portes. `budget` à 0 : non fixé.
+export type LiveInfo = { kind: "release" | "auto" | "deps"; gates: Gate[]; waiting: number; unavailable: string[]; detail?: ReleaseDetailView };
 
 // ───────── Versions et cadence ─────────
 
@@ -60,7 +65,7 @@ export function releaseVersions(releases: Release[], base: string): Record<strin
   const out: Record<string, string> = {};
   let cur = base.split(".").map(Number) as [number, number, number];
   for (const r of releases) {
-    if (r.merged && r.version) { out[r.id] = r.version; cur = r.version.split(".").map(Number) as [number, number, number]; continue; }
+    if (r.version && (r.merged || r.live)) { out[r.id] = r.version; if (!r.provisional) cur = r.version.split(".").map(Number) as [number, number, number]; continue; }
     cur = r.type === "major" ? [cur[0] + 1, 0, 0] : r.type === "minor" ? [cur[0], cur[1] + 1, 0] : [cur[0], cur[1], cur[2] + 1];
     out[r.id] = cur.join(".");
   }
@@ -68,6 +73,8 @@ export function releaseVersions(releases: Release[], base: string): Record<strin
 }
 
 const DAY = 86_400_000;
+// Une release sans budget de jours (lue au cœur, plan vide) prend cette durée pour la frise : rien ne la fixe, c'est une aide de lecture.
+export const DEFAULT_DAYS = 14;
 const addDays = (d: Date, n: number) => new Date(d.getTime() + n * DAY);
 export const isRunning = (r: Release) => !r.merged && !!r.startedAt;
 export const isPlanned = (r: Release) => !r.merged && !r.startedAt;
@@ -79,7 +86,7 @@ export function scheduleOf(releases: Release[], now: Date): Record<string, { sta
   for (const r of releases) {
     if (r.merged) continue;
     const start = r.startedAt ? new Date(r.startedAt) : tail && tail > now ? tail : now;
-    const end = addDays(start, r.budget.days);
+    const end = addDays(start, r.budget.days || DEFAULT_DAYS);
     out[r.id] = { start, end };
     tail = end;
   }
@@ -154,7 +161,7 @@ export const readyToShip = (s: ReleaseState) => s.scope.frozen && grillDone(s) &
 export const needsYouCards = (s: ReleaseState) => s.cards.filter((c) => c.step === "awaiting-verdict");
 
 // Les faits d'une porte, sans texte : `a` et `b` sont des compteurs que l'écran met en phrase (« 3/12 livrées »).
-export type Gate = { id: GateId; status: GateStatus; progress: number; a: number; b: number; waiting?: number };
+export type Gate = { id: GateId; status: GateStatus; progress: number; a: number; b: number; waiting?: number; reason?: string; live?: boolean };
 export function gatesOf(s: ReleaseState): Gate[] {
   const fz = s.scope.frozen;
   const high = grillHigh(s), highOpen = high.filter((q) => !isSettled(q)).length;
@@ -184,7 +191,7 @@ export function firstGate(s: ReleaseState): GateId {
 }
 
 // Ce qui attend le Directeur dans une release, toutes portes confondues.
-export type Waiting = { gate: GateId; kind: "scope" | "grill" | "card" | "review" | "ship" | "publish" | "postmortem"; ref?: string; n?: number };
+export type Waiting = { gate: GateId; kind: "scope" | "grill" | "card" | "review" | "ship" | "publish" | "postmortem" | "gate"; ref?: string; n?: number; reason?: string };
 export function waitingOf(s: ReleaseState): Waiting[] {
   const out: Waiting[] = [];
   if (!s.scope.frozen) out.push({ gate: "scope", kind: "scope" });
@@ -221,6 +228,16 @@ export function budgetOf(r: Release, now: Date): BudgetView {
   const est = estCost(r.state);
   const cost = real ? r.spent : est;
   const days = r.merged ? r.budget.days : isRunning(r) ? daysSince(r.startedAt!, now) : estDays(est);
-  const pu = (cost / r.budget.usd) * 100, pd = (days / r.budget.days) * 100;
+  const pu = r.budget.usd > 0 ? (cost / r.budget.usd) * 100 : 0, pd = r.budget.days > 0 ? (days / r.budget.days) * 100 : 0;
   return { cost, days, pu, pd, estimated: !real, tone: budgetTone(pu), toneDays: budgetTone(pd), late: isRunning(r) && pu > pd + 5 };
+}
+
+// La porte est fermée : pour une release lue au cœur, c'est ce que dit la passerelle ; sinon `fallback`, le calcul local.
+export const gateLocked = (r: Release, id: GateId, fallback: boolean): boolean => (r.live ? r.live.gates.find((g) => g.id === id)?.status === "locked" : fallback);
+export const hasBudget = (r: Release) => r.budget.usd > 0 && r.budget.days > 0;
+// Les portes et ce qui attend le Directeur d'une release, lues au cœur quand elle en vient, calculées sur l'état local sinon.
+export const gatesFor = (r: Release): Gate[] => r.live?.gates ?? (r.live ? [] : gatesOf(r.state));
+export function waitingFor(r: Release): Waiting[] {
+  if (!r.live) return waitingOf(r.state);
+  return r.live.gates.filter((g) => g.status === "you").map((g) => ({ gate: g.id, kind: "gate" as const, n: g.waiting ?? 0, ...(g.reason ? { reason: g.reason } : {}) }));
 }

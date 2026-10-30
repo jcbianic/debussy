@@ -16,7 +16,7 @@ const open = (id: string) => toast.add({ title: R.notInSnapshot, description: `#
 
 <template>
   <section class="r-panel">
-    <ReleaseLock v-if="!s.scope.frozen" :text="L.releases.lock.build" />
+    <ReleaseLock v-if="!release.live && !s.scope.frozen" :text="L.releases.lock.build" />
     <div class="r-phead"><div><h2>{{ R.title }}</h2><p>{{ R.intro }}</p></div>
       <div class="r-row"><span class="r-pill" data-t="ok">{{ R.deliveredN(g.a) }}</span><span class="r-pill" data-t="info">{{ R.inFlight(inFlight) }}</span><span class="r-pill" data-t="you">{{ R.toYouN(g.waiting ?? 0) }}</span></div></div>
     <div v-if="!s.cards.length" class="r-empty">{{ R.none }}</div>
@@ -25,7 +25,7 @@ const open = (id: string) => toast.add({ title: R.notInSnapshot, description: `#
         <button v-for="k in c.cards" :key="k.id" type="button" class="r-card" :data-you="k.needsYou || undefined" @click="open(k.id)">
           <span class="t">{{ k.title }}</span>
           <span class="m"><span class="r-dept">{{ k.dept }}</span><span class="r-mono">#{{ k.issue }}</span><span v-if="k.pr" class="r-mono">PR #{{ k.pr }}</span></span>
-          <span class="m"><span v-if="k.needsYou" class="r-pill" data-t="you">{{ L.releases.toYou }}</span><span v-if="k.session" class="r-pill" data-t="info"><span class="r-led" />{{ k.session }}</span><span>{{ k.step === "delivered" ? R.deliveredAgo : R.inStepSince }} {{ short(k.sinceMin) }}</span></span>
+          <span class="m"><span v-if="k.needsYou" class="r-pill" data-t="you">{{ L.releases.toYou }}</span><span v-if="k.session" class="r-pill" data-t="info"><span class="r-led" />{{ k.session }}</span><span v-if="!release.live">{{ k.step === "delivered" ? R.deliveredAgo : R.inStepSince }} {{ short(k.sinceMin) }}</span></span>
         </button>
         <span v-if="!c.cards.length" class="r-cap" style="padding: 4px">{{ R.noCard }}</span></div>
     </div>

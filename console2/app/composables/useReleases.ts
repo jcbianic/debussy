@@ -1,34 +1,81 @@
 import { makeReleases, RELEASE_BASE_VERSION } from "~/data/releases";
-import { dropPlanned, firstGate, gatesOf, isPlanned, movePlanned, scheduleOf, releaseVersions, waitingOf, type Release } from "~/utils/releases";
+import { dropPlanned, firstGate, gatesFor, isPlanned, movePlanned, releaseVersions, scheduleOf, waitingFor, type Release } from "~/utils/releases";
 import { addIncident, addObjective, sayInGrill, publishTick, runCi } from "~/utils/releaseOps";
+import { detailToState, rowToRelease } from "~/utils/releaseLive";
+import type { ReleaseDetailView, ReleasesView } from "../../contract-guildery/releases";
 
-// Le magasin des releases. Le cœur ne sert pas encore les releases : la console les garde en local (démo) et ne les montre
-// jamais sur un cœur qui ne les annonce pas (`features` ne nomme pas « releases »). Les gestes sont les fonctions de `utils/releaseOps`.
+const POLL_MS = 20_000;
+// Les releases lues au cœur, gardées d'un rafraîchissement à l'autre : tant qu'une release n'a pas changé, c'est le même objet, et l'état
+// d'affichage de ses écrans (question et constat courants) ne revient pas à zéro. Côté client seulement : rien n'est lu au cœur côté serveur.
+const memo = new Map<string, { sig: string; release: Release }>();
+
+// Le magasin des releases. Branchée à un cœur qui les annonce (`features` nomme « releases »), la console les lit (lecture seule) ; sans cœur,
+// elle montre sa démo ; sur un cœur qui ne les annonce pas, elle le dit. Les gestes locaux sont les fonctions de `utils/releaseOps` (démo).
 export function useReleases() {
   const gw = useGateway();
   const nowMs = useState("now", () => Date.now());
   const today = computed(() => new Date(nowMs.value));
-  const releases = useState<Release[]>("releases", () => makeReleases(new Date(Date.now())));
-  const available = computed(() => !gw.live.value || providesFeature(gw.snapshot.value, "releases"));
+  const demo = useState<Release[]>("releases", () => makeReleases(new Date(Date.now())));
+  const list = useState<ReleasesView | null>("releases-live", () => null);
+  const details = useState<Record<string, ReleaseDetailView>>("releases-details", () => ({}));
+  const error = useState("releases-error", () => "");
+  const detailError = useState<Record<string, string>>("releases-detail-error", () => ({}));
+
+  const rev = computed(() => list.value?.rev ?? "");
+  const live = computed(() => gw.live.value && providesFeature(gw.snapshot.value, "releases"));
+  const available = computed(() => !gw.live.value || live.value);
   const simulated = computed(() => !gw.live.value);
+
+  const releases = computed<Release[]>(() => {
+    if (!live.value) return demo.value;
+    const view = list.value;
+    if (!view) return [];
+    const at = new Date(view.at);
+    return view.releases.map((row) => {
+      const d = details.value[row.id];
+      const sig = `${JSON.stringify(row)}|${d?.rev ?? ""}`;
+      const hit = memo.get(row.id);
+      if (hit?.sig === sig) return hit.release;
+      const r = rowToRelease(row, at);
+      r.live!.unavailable = d?.unavailable ?? view.unavailable;
+      if (d) {
+        r.state = detailToState(d);
+        r.live!.detail = d;
+        if (hit) { r.state.grillAt = hit.release.state.grillAt; r.state.findingAt = hit.release.state.findingAt; }
+      }
+      memo.set(row.id, { sig, release: r });
+      return r;
+    });
+  });
 
   const versions = computed(() => releaseVersions(releases.value, RELEASE_BASE_VERSION));
   const schedule = computed(() => scheduleOf(releases.value, today.value));
   const byId = (id: string) => releases.value.find((r) => r.id === id);
   const label = computed(() => today.value.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }));
   const fmtDate = (d: Date) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
-  const gates = (r: Release) => gatesOf(r.state);
-  const waiting = (r: Release) => waitingOf(r.state);
+  const gates = (r: Release) => gatesFor(r);
+  const waiting = (r: Release) => waitingFor(r);
   const totalWaiting = computed(() => releases.value.filter((r) => !r.merged).reduce((n, r) => n + waiting(r).length, 0));
   const next = () => releases.value.filter(isPlanned).map((r) => r.id);
 
-  const move = (id: string, d: -1 | 1) => { releases.value = movePlanned(releases.value, id, d); };
-  const drop = (dragId: string, overId: string) => { releases.value = dropPlanned(releases.value, dragId, overId); };
-  const setType = (id: string, t: Release["type"]) => { const r = byId(id); if (r && !r.merged) r.type = t; };
-  const setBudget = (id: string, k: "usd" | "days", v: number) => { const r = byId(id); if (r) r.budget[k] = Math.max(1, Math.round(v) || 1); };
-  const uid = () => Math.random().toString(36).slice(2, 8);
+  // Lecture au cœur. Le détail d'une release se relit avec la liste (même cadence) tant que l'écran est ouvert.
+  async function refresh() {
+    if (!live.value) return;
+    try { list.value = await $fetch<ReleasesView>("/api/releases"); error.value = ""; }
+    catch (e) { error.value = (e as { statusMessage?: string; message?: string }).statusMessage ?? (e as Error).message; }
+  }
+  async function loadDetail(id: string) {
+    if (!live.value) return;
+    try { details.value = { ...details.value, [id]: await $fetch<ReleaseDetailView>(`/api/release/${encodeURIComponent(id)}`) }; detailError.value = { ...detailError.value, [id]: "" }; }
+    catch (e) { detailError.value = { ...detailError.value, [id]: (e as { statusMessage?: string; message?: string }).statusMessage ?? (e as Error).message }; }
+  }
 
-  // Gestes à effet différé ou à identifiant : l'écran n'a pas à connaître les détails.
+  // Démo seulement : réordonner, type, budget, et les gestes de la démo.
+  const move = (id: string, d: -1 | 1) => { demo.value = movePlanned(demo.value, id, d); };
+  const drop = (dragId: string, overId: string) => { demo.value = dropPlanned(demo.value, dragId, overId); };
+  const setType = (id: string, t: Release["type"]) => { const r = demo.value.find((x) => x.id === id); if (r && !r.merged) r.type = t; };
+  const setBudget = (id: string, k: "usd" | "days", v: number) => { const r = demo.value.find((x) => x.id === id); if (r) r.budget[k] = Math.max(1, Math.round(v) || 1); };
+  const uid = () => Math.random().toString(36).slice(2, 8);
   const say = (r: Release, qid: string, text: string, done?: () => void) => {
     const q = r.state.grill.find((x) => x.id === qid); if (!q) return;
     const nx = sayInGrill(q, text);
@@ -41,8 +88,17 @@ export function useReleases() {
   };
   const incident = (r: Release, title: string) => addIncident(r.state, title, label.value, `i${uid()}`);
   const objective = (r: Release, name: string) => addObjective(r.state, name, `o${uid()}`);
+  const reset = () => { demo.value = makeReleases(new Date(Date.now())); };
 
-  const reset = () => { releases.value = makeReleases(new Date(Date.now())); };
+  // Interrogation périodique, pour la page qui l'utilise : à appeler au montage, l'arrêt est rendu.
+  function poll(id?: string): () => void {
+    const tick = () => { refresh().then(() => { if (id) loadDetail(id); }); };
+    tick();
+    const t = setInterval(tick, POLL_MS);
+    const stop = watch(live, (v) => { if (v) tick(); });
+    return () => { clearInterval(t); stop(); };
+  }
 
-  return { reset, releases, available, simulated, today, versions, schedule, byId, label, fmtDate, gates, waiting, totalWaiting, next, move, drop, setType, setBudget, firstGate, say, ci, publish, incident, objective, gw };
+  return { reset, rev, releases, live, available, simulated, today, versions, schedule, byId, label, fmtDate, gates, waiting, totalWaiting, next, move, drop, setType, setBudget, firstGate,
+    say, ci, publish, incident, objective, gw, error, detailError, refresh, loadDetail, poll };
 }

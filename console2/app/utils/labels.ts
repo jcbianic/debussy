@@ -138,6 +138,20 @@ export const L = {
       shipDone: "fusionnée", shipReady: "prête, à toi", shipWaiting: "portes en attente",
       publishLocked: "après la fusion", publishDone: (v: string) => `image ${v} en ligne`, publishRun: (a: number, b: number) => `étape ${a}/${b}`, publishTodo: "image à publier",
       postmortemDone: "release close", postmortem: (n: number) => `${n} incidents · journal ouvert`,
+      liveLocked: "pas ouverte", liveWaiting: (n: number) => `${n} à toi`, liveNone: "—",
+    },
+    // Releases lues au cœur : lecture seule, et ce que le cœur ne dit pas.
+    live: {
+      readOnlyShort: "lecture seule · données du Guildery",
+      readOnly: "Lecture seule : les données viennent du Guildery, l'écriture n'est pas encore servie par la passerelle.",
+      noBudget: "non fixé", noBudgetHint: "Aucun budget n'est fixé pour cette release : la v1 n'en a pas, il viendra du plan.",
+      lot: "Un lot (auto ou dépendances) n'a ni cadrage, ni grill, ni revue, ni notes : seule sa livraison existe.",
+      loading: "Chargement de la release…", loadFailed: "Le cœur ne répond pas pour cette release", retry: "Réessayer",
+      noSizes: "Tailles et coûts par ticket : le Guildery n'en a pas.", scopeTickets: "Issues du jalon", pr: { merged: "PR fusionnée", open: "PR ouverte", none: "sans PR" } as Record<string, string>,
+      evidence: "Éléments de preuve", ciNone: "Aucun make ci de release.", shipChecks: "Contrôles de la Livraison", shipLevel: { ok: "ok", info: "info", warn: "à voir", bad: "bloque" } as Record<string, string>,
+      noPublish: "La publication de l'image n'est pas modélisée : l'archive d'une release suppose le déploiement.",
+      noIncidents: "Le journal d'incidents n'a pas de source dans le Guildery.", postmortemWritten: "Post-mortem écrit", postmortemMissing: "Post-mortem pas encore écrit",
+      sessions: (n: number) => `${n} sessions`, cost: "Coût des sessions", archivedAt: (d: string) => `archivée le ${d}`, mergedNote: "Release fusionnée : seule son archive est lue.",
     },
     waiting: {
       scope: (n: number, cost: string, budget: number) => `Définir le périmètre et le geler (${n} tickets, ${cost} $ sur ${budget} $)`,

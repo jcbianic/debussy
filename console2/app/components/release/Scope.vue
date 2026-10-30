@@ -21,7 +21,17 @@ void _a; void budgetOf;
 </script>
 
 <template>
-  <section class="r-panel">
+  <section v-if="release.live?.detail?.scope" class="r-panel">
+    <div class="r-phead"><div><h2>{{ R.title }}</h2><p>{{ L.releases.live.noSizes }}</p></div>
+      <span v-if="release.live.detail.scope.agreedAt" class="r-pill" data-t="ok">{{ R.frozen(release.live.detail.scope.agreedAt.slice(0, 10)) }}</span><span v-else class="r-pill" data-t="you">{{ L.releases.status.you }}</span></div>
+    <div class="r-pbody">
+      <div class="r-field"><span class="r-cap">{{ R.direction }}</span><p style="margin: 0">{{ release.live.detail.scope.direction || "—" }}</p></div>
+      <div class="r-list"><div v-for="t in release.live.detail.scope.tickets" :key="t.n" class="r-li"><span class="r-ic" :data-t="t.state === 'closed' ? 'ok' : undefined">{{ t.state === "closed" ? "✓" : "·" }}</span>
+        <div><div style="font-weight: 600; overflow-wrap: anywhere">{{ t.title }}</div><div class="d"><span class="r-mono">#{{ t.n }}</span><template v-if="t.dept"> · {{ t.dept }}</template><template v-if="t.type"> · {{ t.type }}</template><template v-if="t.priority"> · {{ t.priority }}</template></div></div>
+        <span class="r-pill" :data-t="t.pr === 'merged' ? 'ok' : t.pr === 'open' ? 'info' : undefined">{{ L.releases.live.pr[t.pr ?? 'none'] }}</span></div></div>
+    </div>
+  </section>
+  <section v-else class="r-panel">
     <div class="r-phead"><div><h2>{{ R.title }}</h2><p>{{ R.intro }}</p></div>
       <div class="r-row"><span v-if="frozen" class="r-pill" data-t="ok">{{ R.frozen(s.scope.frozenAt) }}</span><button v-else type="button" class="r-btn" data-k="human" :disabled="!inCount" @click="freeze">{{ R.freeze }}</button></div></div>
     <div class="r-pbody">

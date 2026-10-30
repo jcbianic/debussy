@@ -6,6 +6,8 @@ const G = L.releases.gateLine;
 export const fmtNum = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
 
 export function gateLine(g: Gate, s: ReleaseState, version: string): string {
+  // Une porte lue au cœur : ses compteurs « fait/total » et ce qui attend, la raison complète est en infobulle.
+  if (g.live) return g.status === "locked" ? G.liveLocked : [g.b ? `${g.a}/${g.b}` : "", g.waiting ? G.liveWaiting(g.waiting) : ""].filter(Boolean).join(" · ") || G.liveNone;
   const locked = g.status === "locked";
   switch (g.id) {
     case "scope": return G.scope(s.scope.frozen, g.a, g.b, fmtNum(estCost(s)));
@@ -31,5 +33,6 @@ export function waitingText(w: Waiting, r: Release): string {
     case "ship": return T.ship;
     case "publish": return T.publish;
     case "postmortem": return T.postmortem;
+    case "gate": return `${w.n ? `${w.n} · ` : ""}${w.reason ?? ""}`.trim() || L.releases.gateName[w.gate] || "";
   }
 }

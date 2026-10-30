@@ -293,3 +293,7 @@
 .r-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--sk-line2); flex: none; }
 .r-dot[data-t="ok"] { background: var(--sk-ok); } .r-dot[data-t="info"] { background: var(--sk-info); } .r-dot[data-t="you"] { background: var(--sk-human); } .r-dot[data-t="bad"] { background: var(--sk-bad); }
 .r-stack > header span:first-child { font-size: 10px; }
+
+.r-ch:disabled { cursor: default; }
+.r-qnav { max-height: 78vh; overflow-y: auto; }
+@media (max-width: 860px) { .r-qnav { max-height: none; } }

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 // Revue : un constat à la fois, avec son contexte, son diff, sa preuve et des corrections suggérées. Les trois verdicts sont inchangés.
-import { buildDone, findingsOpen, reviewDone, type Release, type Verdict } from "~/utils/releases";
+import { buildDone, findingsOpen, gateLocked, reviewDone, type Release, type Verdict } from "~/utils/releases";
 import { chooseSuggestion, setVerdict } from "~/utils/releaseOps";
 import { fmtNum } from "~/utils/releaseText";
 const props = defineProps<{ release: Release }>();
 const R = L.releases.review;
 const s = computed(() => props.release.state);
-const locked = computed(() => !buildDone(s.value));
+const ro = computed(() => !!props.release.live);
+const locked = computed(() => gateLocked(props.release, "review", !buildDone(s.value)));
 const fs = computed(() => s.value.findings);
 const i = computed(() => Math.min(s.value.findingAt, Math.max(0, fs.value.length - 1)));
 const f = computed(() => fs.value[i.value]);
@@ -31,14 +32,15 @@ void fmtNum;
           <span class="r-row"><button type="button" class="r-btn" data-sm :disabled="i === 0" :aria-label="R.prev" @click="go(i - 1)">←</button><button type="button" class="r-btn" data-sm :disabled="i === fs.length - 1" :aria-label="R.next" @click="go(i + 1)">→</button></span></div>
         <h3>{{ f.title }}</h3>
         <div class="r-sec"><h4>{{ R.context }}</h4><ul class="r-ctxl"><li v-for="c in f.context" :key="c">{{ c }}</li></ul></div>
-        <div class="r-sec"><h4>{{ R.diff }} · <span class="r-mono">{{ f.file }}</span></h4><ReleaseDiff :lines="f.diff" /></div>
-        <div class="r-sec"><h4>{{ R.proof }}</h4><ReleaseProof :proof="f.proof" /></div>
-        <div class="r-sec"><h4>{{ R.suggestions }}</h4><div class="r-choices">
+        <div v-if="f.diff.length" class="r-sec"><h4>{{ R.diff }} · <span class="r-mono">{{ f.file }}</span></h4><ReleaseDiff :lines="f.diff" /></div>
+        <div v-if="f.evidence?.length" class="r-sec"><h4>{{ L.releases.live.evidence }}</h4><ul class="r-ctxl"><li v-for="e in f.evidence" :key="e">{{ e }}</li></ul></div>
+        <div v-if="f.proof" class="r-sec"><h4>{{ R.proof }}</h4><ReleaseProof :proof="f.proof" /></div>
+        <div v-if="f.suggestions.length" class="r-sec"><h4>{{ R.suggestions }}</h4><div class="r-choices">
           <div v-for="sg in f.suggestions" :key="sg.id" class="r-sg"><div><b>{{ sg.label }}</b><small>{{ sg.effect }}</small><ReleaseDiff v-if="sg.patch.length" :lines="sg.patch" /></div>
-            <button type="button" class="r-btn" data-sm :data-k="f.chosen === sg.id ? 'main' : undefined" :disabled="locked" @click="chooseSuggestion(f, sg.id)">{{ f.chosen === sg.id ? R.chosen : sg.patch.length ? R.apply : R.openFollowUp }}</button></div></div></div>
-        <div class="r-qfoot"><div class="r-seg" role="group" :aria-label="R.verdictAria"><button v-for="v in verdicts" :key="v" type="button" :aria-pressed="f.verdict === v" :disabled="locked" @click="setVerdict(f, v)">{{ R.verdicts[v] }}</button></div>
+            <button type="button" class="r-btn" data-sm :data-k="f.chosen === sg.id ? 'main' : undefined" :disabled="locked || ro" @click="chooseSuggestion(f, sg.id)">{{ f.chosen === sg.id ? R.chosen : sg.patch.length ? R.apply : R.openFollowUp }}</button></div></div></div>
+        <div class="r-qfoot"><div class="r-seg" role="group" :aria-label="R.verdictAria"><button v-for="v in verdicts" :key="v" type="button" :aria-pressed="f.verdict === v" :disabled="locked || ro" @click="setVerdict(f, v)">{{ R.verdicts[v] }}</button></div>
           <button v-if="i < fs.length - 1" type="button" class="r-btn" :data-k="f.verdict ? 'main' : undefined" @click="go(i + 1)">{{ f.verdict ? R.following : R.skip }} →</button><span v-else class="r-cap">{{ reviewDone(s) ? R.finished : R.remaining }}</span></div>
-        <div class="r-diffstat"><span><b class="r-mono">+1 842</b> / <b class="r-mono">−967</b> lignes</span><span>{{ R.debtNet }} <b class="r-mono" style="color: var(--sk-ok)">−310</b></span><span>{{ R.coverage }} <b class="r-mono">+1,2 pt</b></span><span>{{ R.prsRead }}</span></div>
+        <div v-if="!ro" class="r-diffstat"><span><b class="r-mono">+1 842</b> / <b class="r-mono">−967</b> lignes</span><span>{{ R.debtNet }} <b class="r-mono" style="color: var(--sk-ok)">−310</b></span><span>{{ R.coverage }} <b class="r-mono">+1,2 pt</b></span><span>{{ R.prsRead }}</span></div>
       </div>
     </div>
   </section>

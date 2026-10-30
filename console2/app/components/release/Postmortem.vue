@@ -14,6 +14,9 @@ const down = computed(() => s.value.incidents.reduce((n, x) => n + x.minutes, 0)
 const red = computed(() => s.value.ci.rounds.filter((r) => r.result === "red").length);
 const running = computed(() => !props.release.merged && !!props.release.startedAt);
 const wait = computed(() => (running.value ? 4.2 : 0));
+const ro = computed(() => !!props.release.live);
+const facts = computed(() => props.release.live?.detail?.facts);
+const pm = computed(() => props.release.live?.detail?.postmortem);
 const title = ref("");
 const add = () => { rel.incident(props.release, title.value); title.value = ""; };
 </script>
@@ -21,8 +24,16 @@ const add = () => { rel.incident(props.release, title.value); title.value = ""; 
 <template>
   <section class="r-panel">
     <div class="r-phead"><div><h2>{{ R.title }}</h2><p>{{ R.intro }}</p></div>
-      <button type="button" class="r-btn" data-k="human" :disabled="!s.publish.done || s.postmortem.closed" @click="closePostmortem(s)">{{ s.postmortem.closed ? R.closed : R.close }}</button></div>
-    <div class="r-pbody">
+      <button type="button" class="r-btn" data-k="human" :disabled="ro || !s.publish.done || s.postmortem.closed" @click="closePostmortem(s)">{{ s.postmortem.closed ? R.closed : R.close }}</button></div>
+    <div v-if="ro" class="r-pbody">
+      <div class="r-vitals" style="width: fit-content; max-width: 100%">
+        <div class="r-vit"><span>{{ L.releases.live.cost }}</span><b class="r-mono">{{ fmtNum(facts?.costUsd ?? release.spent) }} $</b><small>{{ L.releases.live.sessions(facts?.sessions ?? 0) }}</small></div>
+        <div class="r-vit"><span>{{ R.duration }}</span><b class="r-mono">{{ b.days }} j</b></div>
+      </div>
+      <p v-if="pm" class="r-cap" style="margin: 0">{{ pm.written ? L.releases.live.postmortemWritten : L.releases.live.postmortemMissing }}<template v-if="pm.archivedAt"> · {{ L.releases.live.archivedAt(pm.archivedAt.slice(0, 10)) }}</template></p>
+      <p class="r-cap" style="margin: 0">{{ L.releases.live.noIncidents }}</p>
+    </div>
+    <div v-else class="r-pbody">
       <div class="r-vitals" style="width: fit-content; max-width: 100%">
         <div class="r-vit"><span>{{ R.duration }}</span><b class="r-mono">{{ b.days }} j</b><small>{{ R.budget(release.budget.days, "j") }}</small></div>
         <div class="r-vit"><span>{{ R.cost }}</span><b class="r-mono">{{ fmtNum(release.spent) }} $</b><small>{{ R.budget(release.budget.usd, "$") }}</small></div>
