@@ -11,7 +11,11 @@ itself (/tmp/inklyne-pg-tests.lock, the one `make ci-fast` takes) and sets
 NODE_OPTIONS=--max-old-space-size=8192; a command that names the lock keeps its own.
 While it waits for that lock it leaves runtime/verify/waiting/<pid>, removed once it holds
 it: the queue's worker holds the next ci-fast back meanwhile (bin/verify, at most 300 s;
-a make ci never, and a run already going is never cut).
+a make ci never, and a run already going is never cut). It holds the lock for its whole
+command, at most HOLD_MAX_S (600 s) from the moment it takes it: past that the command
+is cut with its whole tree (SIGTERM, SIGKILL after 5 s) and testrun exits 124. One run
+per testrun, never a script or a loop of runs under one. A command without the lock is
+not bounded.
 A shell construct goes through `bash -c '…'`.
 
 Then writes runtime/verify/results/<ns>-targeted-<sha8>.json: mode targeted, requester
@@ -40,6 +44,7 @@ import verify_queue as VQ  # noqa: E402
 CMD_CHARS = 200
 TAIL_LINES, TAIL_CHARS = 80, 8000
 NODE_HEAP = "--max-old-space-size=8192"
+HOLD_MAX_S = 600   # the longest a testrun holds the Postgres lock: past it its command is cut (exit 124)
 SHELL_OPS = {"&&", "||", ";", "|", "&"}
 VITEST_SCRIPTS = {"test", "test:coverage"}   # inklyne frontend/package.json: `vitest run …`
 PACKAGE_RUNNERS = {"yarn", "npm", "pnpm", "run"}
@@ -157,7 +162,8 @@ def run_it(argv: list[str], env: dict, take: bool, waiting: Path | None, log: st
         tee = subprocess.Popen(["tee", "-i", log], stdin=subprocess.PIPE)
         t1 = time.monotonic()
         try:
-            rc, run["profile"] = VQ.run_profiled(argv, os.getcwd(), env, tee.stdin, new_session=False)
+            rc, run["profile"] = VQ.run_profiled(argv, os.getcwd(), env, tee.stdin,
+                                                 timeout=HOLD_MAX_S if take else None, new_session=False)
         except FileNotFoundError:
             warn(f"{argv[0]}: command not found")
             run["skip"] = True
@@ -168,6 +174,10 @@ def run_it(argv: list[str], env: dict, take: bool, waiting: Path | None, log: st
             return 126
         run["duration_s"], run["exit_code"] = round(time.monotonic() - t1), rc
         run["status"] = "green" if rc == 0 else "red"
+        if rc is None:
+            run["reason"] = f"verrou tenu plus de {HOLD_MAX_S} s, commande coupée : un testrun par run"
+            warn(run["reason"])
+            return 124
         if rc < 0:
             run["reason"] = f"killed by {signal.Signals(-rc).name}"
             return 128 - rc

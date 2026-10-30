@@ -98,6 +98,13 @@ Director, « à la main » for a shell without a Guildery session) and the load.
   code (128+N when a signal N killed it), and records requester (`GUILDERY_SESSION_ID`),
   branch, sha, PR (gh, best effort), command (200 characters), exit_code, duration, profile,
   and on red the output's tail. A failure to record never changes the exit code.
+  testrun holds the lock for its whole command, at most `HOLD_MAX_S` (600 s, bin/testrun)
+  from the moment it takes it: past that the command is cut with its whole process tree,
+  read in /proc (SIGTERM, then SIGKILL after `KILL_GRACE_S`, 5 s; a process detached from
+  the tree is not reached), testrun exits 124 and records `status: red`, reason « verrou
+  tenu plus de 600 s, commande coupée : un testrun par run ». One run per testrun: a script
+  or a loop of runs under one makes everything queue behind it. A command without the lock
+  is not bounded (proposal 2026-10-27-d5).
 
 `profile`, from `run_profiled()` (sampled every 3 s, faster in the first seconds): the run
 itself, `cpu_s` (user+sys of its processes, getrusage), `cores_avg` (cpu_s / wall time),
@@ -195,7 +202,8 @@ of 934 waited, 14 over 60 s, up to 503 s; 2026-10-02 → 10-04).
   per request, and records `yielded_s` in the result (in the Labo's data, `result_row`); the
   wait (`wait_s`) then runs to the actual start. A release's make ci queued during that hold
   goes first: the ci-fast returns to the queue under its id, its hold kept toward the 300 s.
-- Nothing running is ever cut: a targeted run arriving during a ci-fast still waits for its
+- Nothing running is ever cut, except the command of a testrun holding the lock longer than
+  `HOLD_MAX_S` (Targeted, above): a targeted run arriving during a ci-fast still waits for its
   end, a release's make ci waits at worst for the run in the slot.
 - Measure: a release's make ci waits at most the run in progress; targeted runs waiting > 60 s
   for the lock (14 of 934) → almost none outside make ci; ci-fast p90 wait a little higher

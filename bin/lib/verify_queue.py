@@ -104,28 +104,78 @@ def machine_sample() -> dict:
     return s
 
 
-def tree_rss(root: int) -> int:
-    """Bytes resident, summed over `root` and its descendants (the run's tree; a process
-    that detached from it is lost). Shared pages count once per process."""
-    kids: dict[int, list[int]] = {}
-    rss: dict[int, int] = {}
+def _procs() -> dict[int, tuple[int, str, int, int]]:
+    """Every process now, read in /proc: pid → (ppid, state, start time in ticks, RSS in
+    bytes). A process gone meanwhile is just missing."""
+    out: dict[int, tuple[int, str, int, int]] = {}
     for d in os.listdir("/proc"):
         if not d.isdigit():
             continue
         try:
             with open(f"/proc/{d}/stat", "rb") as f:
                 st = f.read()
-            fields = st[st.rindex(b")") + 2:].split()   # from field 3 (state): ppid is 4, rss (pages) is 24
-            kids.setdefault(int(fields[1]), []).append(int(d))
-            rss[int(d)] = int(fields[21]) * PAGE
+            # from field 3 (state): ppid is 4, starttime 22, rss (pages) 24
+            fields = st[st.rindex(b")") + 2:].split()
+            out[int(d)] = (int(fields[1]), fields[0].decode(), int(fields[19]), int(fields[21]) * PAGE)
         except (OSError, ValueError, IndexError):
             continue   # gone meanwhile
-    total, todo = 0, [root]
+    return out
+
+
+def _tree(roots: list[int], procs: dict) -> set[int]:
+    """`roots` still in `procs` and their descendants there."""
+    kids: dict[int, list[int]] = {}
+    for pid, (ppid, *_) in procs.items():
+        kids.setdefault(ppid, []).append(pid)
+    seen: set[int] = set()
+    todo = [r for r in roots if r in procs]
     while todo:
         p = todo.pop()
-        total += rss.get(p, 0)
-        todo += kids.get(p, [])
-    return total
+        if p not in seen:
+            seen.add(p)
+            todo += kids.get(p, [])
+    return seen
+
+
+def tree_rss(root: int) -> int:
+    """Bytes resident, summed over `root` and its descendants (the run's tree; a process
+    that detached from it is lost). Shared pages count once per process."""
+    procs = _procs()
+    return sum(procs[p][3] for p in _tree([root], procs))
+
+
+def _stop_tree(proc: subprocess.Popen) -> None:
+    """Cut a run that shares its caller's process group (that group is the caller's too):
+    SIGTERM its descendants, read in /proc, and itself; SIGKILL whatever of them is left
+    after KILL_GRACE_S, read again until none is. A process once seen stays followed (pid and
+    start time), the child a dying parent left to init included; a zombie is dead. A process
+    that detached from the tree (setsid, systemd-run) is not reached, as for rss_peak."""
+    seen: dict[int, int] = {}   # pid → start time: a pid reused meanwhile is not followed
+
+    def alive() -> list[int]:
+        procs = _procs()
+        # proc.pid is not reaped before the end: dead, it stays a zombie and its pid is not reused.
+        tree = _tree([proc.pid] + [p for p, start in seen.items() if p in procs and procs[p][2] == start], procs)
+        for p in tree:
+            seen.setdefault(p, procs[p][2])
+        return sorted((p for p in tree if procs[p][1] != "Z"), key=lambda p: p == proc.pid)   # itself last
+
+    def send(sig) -> list[int]:
+        live = alive()
+        for p in live:
+            try:
+                os.kill(p, sig)
+            except (ProcessLookupError, PermissionError):
+                pass
+        return live
+
+    send(signal.SIGTERM)
+    end = time.monotonic() + KILL_GRACE_S
+    while alive() and time.monotonic() < end:
+        time.sleep(0.1)
+    while send(signal.SIGKILL):
+        time.sleep(0.1)
+    proc.wait()
 
 
 def _stop(proc: subprocess.Popen, group: bool) -> None:
@@ -150,8 +200,9 @@ def run_profiled(cmd: list[str], cwd, env: dict, out, timeout: float | None = No
     negative = killed by that signal.
     new_session (the queue's worker): the run leads its own session, a timeout kills its
     whole group. new_session=False (bin/testrun): it stays in the caller's process group,
-    so a signal to that group (an agent's bash timeout, Ctrl-C) reaches it as before;
-    no timeout then. Any other way out before the run ended (an exception, a signal the
+    so a signal to that group (an agent's bash timeout, Ctrl-C) reaches it as before; a
+    timeout then cuts its tree read in /proc (_stop_tree), never the group, the caller's
+    too. Any other way out before the run ended (an exception, a signal the
     caller turned into one) stops it too and lets the exception through: never an orphan.
 
     profile, the run itself: cpu_s (user+sys of the waited children, getrusage),
@@ -159,8 +210,6 @@ def run_profiled(cmd: list[str], cwd, env: dict, out, timeout: float | None = No
     The whole machine during the run, other work included: load_peak (1-min load average),
     cpu_wait_peak_pct (PSI cpu some avg10), mem_stall_peak_pct (PSI memory full avg10),
     mem_avail_min_gib (MemAvailable)."""
-    if timeout is not None and not new_session:
-        raise ValueError("a timeout needs new_session: only a group of its own can be killed whole")
     ru0 = resource.getrusage(resource.RUSAGE_CHILDREN)
     t0 = time.monotonic()
     proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=out,
@@ -173,7 +222,9 @@ def run_profiled(cmd: list[str], cwd, env: dict, out, timeout: float | None = No
             samples.append(machine_sample())
             left = None if timeout is None else t0 + timeout - time.monotonic()
             if left is not None and left <= 0:
-                break   # timed out: the finally kills it
+                if not new_session:
+                    _stop_tree(proc)
+                break   # timed out: the finally kills a run of its own session (its group)
             try:
                 rc = proc.wait(timeout=step if left is None else min(step, left))
                 break

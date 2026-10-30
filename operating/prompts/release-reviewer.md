@@ -263,7 +263,11 @@ for the release as it is now.
 - Never `make ci`, `make ci-fast`, e2e tiers, servers, Docker or the database.
   You MAY run a targeted test file to confirm a suspicion (and, for a lot, the
   measures of *Lot auto*), prefixed by `$GUILDERY_HOME/bin/testrun --` (it
-  takes the Postgres lock for pytest itself).
+  takes the Postgres lock for pytest itself, and holds it for its whole
+  command). One run per testrun, never a script or a loop of runs under one:
+  everything queues behind it, and past 10 min it is cut (exit 124). A
+  repeated measure is as many testrun calls; a script that repeats runs calls
+  testrun for each run and is never wrapped itself.
 - No production, even read-only: never open a session to a production system
   (ssh, psql or any DB client, admin API, cloud CLI or console on a prod
   account). When production data would help, write the exact query or command
