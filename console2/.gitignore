@@ -3,3 +3,5 @@ node_modules
 .output
 dist
 .data
+# La règle `instance/` de la racine (config de l instance) ignorerait app/pages/instance/ : on la lève ici.
+!/app/pages/instance/

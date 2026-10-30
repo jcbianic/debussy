@@ -11,12 +11,12 @@ Prérequis : Node 24, pnpm 12.
 ```sh
 cd console2
 pnpm install
-env -u CONSOLE_CORE_URL pnpm exec nuxt dev --port 3100 --host 127.0.0.1
-# puis : curl -s http://127.0.0.1:3100/api/state   (ou http://127.0.0.1:3100/board/self)
+env -u CONSOLE_CORE_URL pnpm exec nuxt dev --port 3150 --host 127.0.0.1
+# puis : curl -s http://127.0.0.1:3150/api/state   (ou http://127.0.0.1:3150/board/self)
 ```
 
 Sans `CONSOLE_CORE_URL`, la console sert les données simulées de `server/gateway/mock-gateway.ts`
-(pastille « Données simulées » dans l'en-tête). Port 3100 (éviter 3200-3299, 8902-8905, 8910).
+(pastille « Données simulées » dans l'en-tête). Port 3150 (éviter 3200-3299, 8902-8905, 8910).
 
 Vérifications : `pnpm typecheck` ; `pnpm test` (203 tests de la console, hors tests liés au cœur de Debussy).
 
@@ -25,7 +25,7 @@ Vérifications : `pnpm typecheck` ; `pnpm test` (203 tests de la console, hors t
 L'adaptateur http existant se branche par `CONSOLE_CORE_URL`, 127.0.0.1 obligatoire, sans en-tête Origin :
 
 ```sh
-CONSOLE_CORE_URL=http://127.0.0.1:8910 pnpm exec nuxt dev --port 3100 --host 127.0.0.1
+CONSOLE_CORE_URL=http://127.0.0.1:8910 pnpm exec nuxt dev --port 3150 --host 127.0.0.1
 ```
 
 8910 est le port de la passerelle (piste A, `bin/gateway`). Rien n'est configuré de ce côté ici.

@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "nuxt dev --port 3100",
+    "dev": "nuxt dev --port 3150",
     "build": "nuxt build",
     "typecheck": "nuxt typecheck",
     "test": "node --test --test-timeout=120000 \"server/**/*.test.ts\" \"wire/**/*.test.ts\" \"app/**/*.test.ts\"",

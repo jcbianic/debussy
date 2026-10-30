@@ -15,7 +15,7 @@ Header, sidebar gauche, board d'auto-amélioration, page de détail d'une carte.
 - Worktree : `git -C "$GUILDERY_HOME" worktree add ../guildery-console-v2 -b console-v2 main` (déjà créé). Tout commit se fait dans ce worktree. Atterrissage : `bin/land console-v2`. `bin/land` refuse si le nombre de tests baisse ou si un test est supprimé : chaque jalon ajoute ses tests dans `tests/` (hermétiques).
 - Guildery est EN PAUSE (`operating/PAUSE`) : ne pas le reprendre. Le worktree a un runtime vide ; pour lire le vrai état, la passerelle prend une variable `GUILDERY_STATE_HOME` (lecture seule) qui pointe vers le checkout vivant.
 - Ne toucher QUE : `console2/`, `bin/gateway`, `tests/gateway*`. Le glossaire (`GLOSSARY.md`, `docs/`) et les skills (`.claude/`, `.agents/`) sont faits dans une autre session : zéro chevauchement.
-- Ports : passerelle 8910, Nuxt dev 3100 (éviter 8902-8905 et 3200-3299, pris par les stacks). Node 24 (`ops/systemd/guildery-.service.d`). Hôte 127.0.0.1, sans en-tête Origin (le client http de Debussy l'exige).
+- Ports : passerelle 8910, Nuxt dev 3150 (éviter 8902-8905 et 3200-3299, pris par les stacks). Node 24 (`ops/systemd/guildery-.service.d`). Hôte 127.0.0.1, sans en-tête Origin (le client http de Debussy l'exige).
 - Mots affichés : classiques (Board, Cadrage, Release, Session...), PAS le lexique musical (`operating/lexicon.md` est abandonné). Tous les libellés dans UN fichier `console2/app/utils/labels.ts`, pour que le glossaire puisse les changer ensuite sans toucher aux composants.
 
 ## Jalons (un landing par jalon, chacun utilisable)
@@ -25,7 +25,7 @@ Header, sidebar gauche, board d'auto-amélioration, page de détail d'une carte.
 - étapes du board (`steps`) : à dériver de cet état (proposée, en file, en cours, atterrie, refusée...). Lire `bin/tick`, `bin/guildery`, `bin/land` et `bin/console` (8400 lignes, endpoints `/api/proposal`, `/api/state`...) pour trouver où et comment la v1 donne le « go ».
 - Lister aussi ce qui manque pour chaque champ du contrat et décider s'il va dans `unavailable`.
 
-**J1 - Copie.** Copier `proto/console` vers `console2/` et vendre le contrat (`src/gateway/contract*` vers `console2/contract/`, avec le commit source en en-tête) : pas d'import entre dépôts. `pnpm install`, typecheck, tests, et la console tourne en mock sur :3100.
+**J1 - Copie.** Copier `proto/console` vers `console2/` et vendre le contrat (`src/gateway/contract*` vers `console2/contract/`, avec le commit source en en-tête) : pas d'import entre dépôts. `pnpm install`, typecheck, tests, et la console tourne en mock sur :3150.
 
 **J2 - Passerelle en lecture.** `bin/gateway` sert : `/api/state`, `/api/stream` (SSE, battement 15 s, `rev` strictement croissante qui suit le contenu), `/api/card/:id`, `/api/sessions`, `/api/session/:id`, `/api/host`. Lecture seule, dérivée des fichiers de J0. Le même test de contrat que Debussy (`server/gateway/gateway.test.ts`) passe contre elle. Critère : la console v2 branchée sur le vrai état (`GUILDERY_STATE_HOME`) affiche header, sidebar, board et détail de carte, avec les vraies propositions.
 

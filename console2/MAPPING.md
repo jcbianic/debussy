@@ -82,7 +82,7 @@ home, control, conversations, réglages, chat dock, incidents, consommation, age
 - **Contrat** : la référence reste le TypeScript de Debussy (vendu en `console2/contract/`). Les modèles Pydantic l'implémentent, ils ne le définissent pas ; la conformité se prouve par le test de contrat de Debussy rejoué contre la passerelle.
 - **Tests** : `tests/gateway*` reste du `unittest` sous `python3` 3.12 (hermétique), qui lance `uv run pytest` en sous-processus ; `bin/test` et `bin/land` ne changent pas.
 - **Go (J3)** : `POST /api/proposal` de la v1 (:8905) demandé ; réalisé par l'appel en processus de `act()` (§ 4 : déviation, à valider). `later` → `unsupported`.
-- **Découpage** : deux pistes parallèles. A = passerelle (lit `GUILDERY_STATE_HOME`, `/api/state`, `/api/host`, puis stream/card/sessions). B = copie de la console Nuxt en mock sur :3100 (nécessite `pnpm`). Jonction : B branchée sur A.
+- **Découpage** : deux pistes parallèles. A = passerelle (lit `GUILDERY_STATE_HOME`, `/api/state`, `/api/host`, puis stream/card/sessions). B = copie de la console Nuxt en mock sur :3150 (nécessite `pnpm`). Jonction : B branchée sur A.
 
 ## 7. Points ouverts
 
@@ -134,7 +134,7 @@ Demande du Director : s'assurer que le client est sur une machine autorisée. Fo
 - **Décision** : `client(ip)` de la v1 (loopback ou `LAN_NET` -> local ; un appareil de `REMOTE_DEVICES` est toujours distant) puis, pour un client distant, `devices()` (REMOTE_DEVICES + `operating/remote-devices.json`) et `REMOTE.allowed()` (`operating/REMOTE_ON`). Sinon 403, corps `{ok:false, error:{code:"conflict", message}}` (le contrat n'a pas de code « interdit » ; la console Nuxt le retransmet en 409).
 - **Pourquoi `allowed()` et non `admit()`** (celui de `remote_ok()`) : `admit()` compte l'usage de l'appareil, remplit `refused`/`recent` et écrit un événement `remote.refused` dans `memory/log/events/` ; un refus d'accès ne doit rien écrire. `allowed()` rend la même décision sans effet.
 - **Protection des POST** : écoute 127.0.0.1 seulement (`bin/gateway`) ; corps > 4 Ko -> 413 sans lire la suite ; `Content-Type: application/json` obligatoire (415) ; toute requête avec `Origin` -> 403 (un navigateur en envoie toujours, la console Nuxt jamais) ; `Host` hors 127.0.0.1/localhost/[::1] -> 403 (DNS rebinding).
-- **Limite** : la console Nuxt elle-même (:3100, 0.0.0.0) n'a aucun login ; elle sert la lecture à toute machine qui l'atteint. Seul le verdict est contrôlé, par l'IP.
+- **Limite** : la console Nuxt elle-même (:3150, 0.0.0.0) n'a aucun login ; elle sert la lecture à toute machine qui l'atteint. Seul le verdict est contrôlé, par l'IP.
 
 ## 9. T3 — quota et compte connecté (`Snapshot.quota`)
 
@@ -164,3 +164,62 @@ Lecture de caches seulement ; aucune actualisation, aucun login/logout (`guilder
 ## 11. T2 — étape « Go transmis » (`go-sent`)
 
 La v1 (`improvements()`, champ `why`) range sous `stage: building` : (a) une session `running` (« application en cours depuis… ») ; (b) « Go en file : pool plein » (`runtime/improve-queue/<id>`) ; (c) « Go transmis : le maestro la fait appliquer » / « Go en attente du maestro » (Go sans session, message traité ou non) ; (d) session échouée/perdue/arrêtée « le maestro reprend » ; (e) session `done` pas encore dans main « le maestro vérifie ». Le board v2 : `building` = (a) seulement ; `go-sent` = (b) à (e). **Correspondance des nombres : `building` v1 = `go-sent` + `building` v2** (test). L'id `go-sent` est inconnu de la console Nuxt : sans ajout, `stacksOf` le mettrait dans une colonne à lui après « Fermée », sans teinte (`--st-go-sent` absent) ; ajouts minimaux dans `console2/app` : `DEFAULT_STACKS` (empilé sous `building`, test), `STEP_HINTS`/`stepLabel`, teinte dans `skins.css`, onglet par défaut. Pas de règle `needs-you`/`live` à toucher : `activityOf` met une carte non terminée sans session à « idle ». `waitCause: "governor"` (chaîne libre, la console ne la lit pas). Garde de `commands.py` (carte « déjà tranchée ») : go/reframe refusés sur `go-sent` et `building`, `close` reste possible.
+
+## 12. Parité board (analyse du 2026-10-30, avant tout code)
+
+Référence : la console de Debussy (`proto/console`, base vendue 791c1b0 ; son mock `server/gateway/mock-gateway.ts` sert tout ce que l'UI sait montrer). La console de Guildery EST cette console : la parité est donc d'abord une affaire de **données servies** (la fiche n'affiche un onglet que si sa section existe, `hasTab`, et `MISSING` nomme ce qui manque d'après `unavailable`). Classes : **A** déjà identique ; **B** faisable avec une donnée que Guildery a déjà, pas servie ou mal mappée ; **C** frontend seul ; **D** impossible : la donnée n'existe pas (jamais simulée). Effort S/M/L. Rendu : l'extension Chrome n'est pas connectée ; Chrome headless a pu rendre le board de la console v2, pas celui du mock Debussy (copie hors dépôt sans ses `node_modules` propres) : la comparaison s'est faite sur les JSON (`/api/state`, `/api/card/:id`), le code des composants et le mock.
+
+### Tableau
+
+| # | Fonctionnalité (Debussy) | Classe | Constat / décision |
+|---|---|---|---|
+| 1 | Colonnes empilées par étape | A | `DEFAULT_STACKS` (+ `go-sent`, § 11) |
+| 2 | Filtres Tout / À toi / En cours, densité, repli, barre « sessions en cours » | A | `needsHuman`, `activityOf`, sessions `improve-*` |
+| 3 | Recherche (palette de commandes : cartes du contexte) | A | `CommandSearch` lit les cartes du snapshot ; la recherche v1 couvrait aussi série et libellé de thème (voir « utile à la v2 ») |
+| 4 | Regroupement par thème (`card.theme`) | A + B | thèmes servis (A). 24 cartes sur 301 n'ont pas de thème : la console les range alors par règles de titre propres à Debussy (« Fermeture », « Livraison »…), des sujets inventés pour Guildery. La v1 dit « À classer » : B/S (servir `theme` = « À classer », mot de la v1) |
+| 5 | Tuile : titre, id copiable, durée dans l'étape, état vivant/arrêt/à toi, session et lieu | A | |
+| 6 | Tuile carte livrée : « livré en N min », rouge au-delà de 15 min | C/S | la cible de 15 min est celle de Debussy ; les livraisons Guildery vont de quelques heures à 10 jours (le Go attend le governor) : tout serait rouge. Montrer la durée en h/j, sans cible |
+| 7 | Tuile : blocage « livraison arrêtée » + Relancer | A + B + C | `blocked` servi pour une session échouée (A). **B/M** : pour un Go dont la branche est retenue ou refusée à l'atterrissage (`land.refused` / `land.held`), aujourd'hui « Go transmis » sans rien dire (carte 2026-10-05-d21). **C/S** : « Relancer » est proposé sans que `retry` soit servi : le masquer sans la capacité |
+| 8 | Tuile : PR (`pr` : n, état, checks) | D | Guildery n'a que le numéro et l'URL d'une PR d'instance que la carte examine (3 cartes), ni état ni checks |
+| 9 | Tuile : lien `publishPr` | D (décision) | sens différent : c'est la PR *de* la carte chez Debussy, ici une PR d'instance *examinée par* la carte. Pas servi ; à trancher par le Director |
+| 10 | Tuile : file de tests (`testQueue`), « en attente de publication », « en attente de fusion », questions non lues | D | pas de file de tests (bin/test tourne dans `bin/land`), pas de PR de carte, pas de question |
+| 11 | Résumé du board : délai médian, nombre livrées sur 30 j (`Snapshot.stats`) | D (contrat) | `StatsView.targetDeliveryMs` est obligatoire et Guildery n'a pas de cible : produire `stats` serait en inventer une. Utile à la v2 (voir plus bas) |
+| 12 | Bandeau d'incidents | D | aucune règle d'incident dans Guildery |
+| 13 | « Nouvelle tâche », « Fermer » | D | commandes non servies (`capabilities = ["verdict"]`) ; boutons déjà masqués par capacité (`closable`) ; le dépôt d'idée existe en v1 (`/api/idea`) : à noter pour le Director |
+| 14 | Fiche : en-tête, StepStrip, résumé d'étape (passages, durées, attente humaine) | A | + B/S : d21 gagne son étape « refusée à l'atterrissage » dans le journal (lot 1) |
+| 15 | Cadrage : champs, version, statut, note du Director | A | version = 1 + nombre de `reframe` |
+| 16 | Cadrage : « Dans / Hors périmètre » | B + C | le périmètre de Guildery est la liste `files` ; la console reçoit `scope` = `core`/`instance` (un mot). B/S : `scope` = les fichiers ; C/S : ne pas afficher un « Hors périmètre » vide |
+| 17 | Cadrage : historique des versions, « ce que je n'ai pas compris » | D | un recadrage remplace le fichier de cadrage (`framed[id]` : le dernier gagne) ; aucune version antérieure, aucun champ « non compris » |
+| 18 | Verdict Go / Ajuster / Rejeter + note | A | `later` : `unsupported` (§ 4) |
+| 19 | Diff (`card-diff`) | B/L | `land.ok.commits` + git du dépôt en lecture seule : diff réel du commit atterri, borné comme le contrat |
+| 20 | Livraison (`delivery` : Go, itérations, atterrissages, arrêt) | B/M | `land.ok` / `land.refused` / `land.held` / `land.approved` de `memory/log/events` (raison, détail, nombre de tests, commits) ; itérations = sessions de la carte |
+| 21 | Onglet Tests (`runs` : suites, échecs) | D | les tests tournent dans `bin/land` ; seuls le compte et la durée (`tests: 601 (218.0 s)`) et le premier échec (`detail`) sont journalisés, aucune suite : ils vont dans « Livraison » (`landings.tests`) |
+| 22 | Journal | A + B/S | + atterrissages (réussis, refusés, retenus), coût et tours de chaque session |
+| 23 | Sessions et graphe | A | nœuds servis ; arêtes (délégations) : D, `edges: []` |
+| 24 | Orchestration / fil de la tâche (`thread`) | B/M | conversation `proposal-<id>` (idée du Director, réponses d'AIOps) tenue par la v1 (`messages()`) ; lecture seule, l'écriture serait une commande |
+| 25 | Usage et jetons (`card-usage`) | D | `UsageView` exige `in/out/cacheRead/cacheWrite` : Guildery journalise seulement `cost_usd` et `turns`. Le coût passe par le journal et les métriques, jamais par un `usage` aux jetons à zéro |
+| 26 | Métriques (`card-metrics`) | B/M | déterministes sur ce que la carte a (délai de livraison, attente du verdict, sessions, coût, tentatives d'atterrissage), référence = médiane des 20 dernières livrées (≥ 5), seuils du contrat |
+| 27 | Post-mortem (`card-postmortem`) | B/S + C/S | `à écrire` avec ce qui est déterministe (effet attendu du cadrage, délai, coût) ; Guildery n'a aucun lieu où un humain l'écrit : C/S, le formulaire n'est offert que si `postmortem` est une capacité |
+| 28 | Questions, pistes | D | un cadrage Guildery n'a ni question ni option recommandée (champs : id, title, problem, evidence, change, files, expected_effect, size, risk, kind, theme, scope, proof, series, origin, pr) ; les réponses du Director sont du texte libre |
+| 29 | Retours sur le diff, retours sur captures | D | aucun mécanisme de retour (le Director répond à la carte par un verdict + note) |
+| 30 | Écrans / preuves (`card-visual` : clés, appareil × langue × thème, avant/après, revue) | D (partiel B) | les preuves Guildery sont des fichiers libres `bridge/review/improve-<id>*` (note .md, images, vidéos) et un `proof.types/screens` du cadrage : aucun appareil/langue/thème ni commit de capture, `ProofVariantView` les exige. Le contrat n'a pas de galerie libre. B/M possible : entrées de journal et liste dans la fiche (lot 6) |
+| 31 | Rapport d'étude (`report`, REPORT_RE) | B/S | cartes dont un fichier `departments/<d>/<n>.md` est livré : une entrée de journal (lot 6) |
+
+Décompte : **A 10** (n° 1, 2, 3, 5, 14, 15, 18, 23, + parties de 4 et 7 comptées en B/C), **B 11** (4, 7, 16, 19, 20, 22, 24, 26, 27, 31, + 30 partiel), **C 4** (6, 7, 16, 27), **D 12** (8, 9, 10, 11, 12, 13, 17, 21, 25, 28, 29, 30). Une ligne mixte compte dans chaque classe qu'elle touche.
+
+### Lots (ordre de réalisation) et effort
+
+1. Atterrissages (`delivery`, `blocked` pour une branche retenue/refusée, journal) : B/M. Traite aussi la carte 2026-10-05-d21 (voir ci-dessous).
+2. Diff d'une carte livrée : B/L.
+3. Fil de discussion de la carte : B/M.
+4. Coût dans le journal, métriques, post-mortem « à écrire » (+ formulaire sous capacité) : B/M, C/S.
+5. Cadrage (`scope` = fichiers, thème « À classer ») et réglages de l'UI (Relancer sous capacité, durée sans cible de 15 min, « Hors périmètre » vide) : B/S, C/S.
+6. Preuves et rapport dans le journal : B/M (reste en liste si le temps manque).
+
+### La carte 2026-10-05-d21 (« Go transmis » depuis 23 jours)
+
+Journal des événements : session finie le 06/10 10:40 (« held for your review »), puis `land.refused` le 06/10 14:19 (`conflict` : le rebase sur main conflicte dans `bin/tick`), et rien depuis. La v1 range la carte sous `building` (« appliquée, pas encore dans main : le maestro vérifie ») : exact mais trompeur, personne ne vérifie. Présentation retenue, dans le contrat : l'étape reste `go-sent` (les nombres de la v1 sont préservés, § 11) et la carte porte `blocked` `{kind: delivery, reason: « atterrissage refusé : <raison> », at}` avec la ligne d'atterrissage refusé dans « Livraison » et le journal. Pas de nouvelle étape : l'id serait inconnu de la console et romprait l'égalité des nombres. Le `since` de l'étape reste celui de la v1.
+
+### Ce que la v1 montre et Debussy n'a pas (« utile à la v2 », non implémenté)
+
+Séries de cartes (`series`, groupe et navigation « ‹ n / N › »), origine de la carte (`origin` : instance, auto, département, Director), « qui agit ensuite » (`who`), âge en heures, étagère des études livrées (rapport conservé), contexte d'écran où l'idée a été déposée (`screen_context`), recherche par série et par thème, dépôt d'idée. Et, côté contrat, un `stats` sans cible obligatoire.

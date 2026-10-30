@@ -6,7 +6,7 @@ Prototype jetable (Nuxt 4 + Nuxt UI, données simulées) qui sert de spec visuel
 
 ```
 pnpm install
-pnpm dev                 # http://localhost:3100, données simulées
+pnpm dev                 # http://localhost:3150, données simulées
 ```
 
 En service, la console ne se lance pas seule : le superviseur du cœur (`npm run supervise` à la racine, ADR 0013) la construit avec le cœur, la lance derrière son proxy (:3000) et la bascule avec lui.
