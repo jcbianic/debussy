@@ -12,6 +12,7 @@ import threading
 import time
 from datetime import datetime, timezone
 
+from . import landing
 from . import quota as quota_mod
 from . import sessions as sess_mod
 from . import v1
@@ -25,7 +26,6 @@ SELF = "self"
 # Ce que cette passerelle sert (le reste de FUTURE_FEATURES est `unavailable`). A4 y ajoute ce qu'il sert.
 PRODUCED: set[str] = {"themes", "host", "sessions"}
 CAPABILITIES: list[str] = ["verdict"]   # J3 : le seul verdict (commands.py) ; tout autre kind répond « unsupported »
-BLOCKED_RUNS = {"failed": "échouée", "lost": "perdue", "stopped": "arrêtée"}
 
 
 def _text(x) -> str:
@@ -58,7 +58,7 @@ def _framing(c: dict, reframes: int, themes: dict[str, str]) -> FramingView | No
     return FramingView(version=1 + reframes, status=status, fields=fields, note=note or None)
 
 
-def card_view(c: dict, reframes: int, themes: dict[str, str]) -> CardView:
+def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, list[dict]] | None = None) -> CardView:
     run, reply = c.get("run"), c.get("reply") or {}
     out = dict(
         context=SELF, task=c["id"], step=step_of(c), since=entered_at(c), title=c["title"],
@@ -74,11 +74,11 @@ def card_view(c: dict, reframes: int, themes: dict[str, str]) -> CardView:
         t0, t1 = v1.load().parse_ts(go or (run or {}).get("started_at")), v1.load().parse_ts(c["done_at"])
         if t0 and t1 and t1 >= t0:
             out["deliveryMs"] = int((t1 - t0).total_seconds() * 1000)
-    if c["stage"] == "building" and run and run["status"] in BLOCKED_RUNS:
-        out["blocked"] = BlockedView(kind="delivery", reason=f"application {BLOCKED_RUNS[run['status']]} : le maestro reprend",
-                                     at=utc(run.get("ended_at") or run.get("started_at")) or "")
+    if (stop := landing.blocked_of(c, (lands or {}).get(f"improve-{c['id']}", []))):
+        out["blocked"] = BlockedView(kind="delivery", reason=stop[0], at=stop[1])
     # rev : l'empreinte du contenu de la carte (jamais l'horloge : `age_h` en est exclu).
-    stable = {k: v for k, v in c.items() if k != "age_h"}
+    # Ce que le détail tire d'ailleurs (atterrissages, fil) y entre aussi : un nouvel événement relit la fiche.
+    stable = {k: v for k, v in c.items() if k != "age_h"} | {"_land": [(e["ts"], e["kind"]) for e in (lands or {}).get(f"improve-{c['id']}", [])]}
     out["rev"] = hashlib.sha1(json.dumps(stable, sort_keys=True, default=str).encode()).hexdigest()[:16]
     return CardView(**out)
 
@@ -119,13 +119,14 @@ class Source:
         for x in msgs:
             if x["who"] == "director" and x["proposal"] and x["answer"] == "reframe":
                 reframes[x["proposal"]] = reframes.get(x["proposal"], 0) + 1
+        lands = landing.by_slug()
         self.running = sum(1 for s in sess if s["status"] == "running")
         # sessionsRunning est le compte de ce que /api/sessions liste (les sessions improve-<id>, sessions.listed met toujours
         # les sessions en cours dans la liste) : le compteur ne dit jamais plus ni moins que la liste.
         shown = sum(1 for s in sess_mod.exposed(sess) if s["status"] == "running")
         body = dict(
             contexts=[Context(id=SELF, label="Self")], steps=STEPS,
-            cards=[card_view(c, reframes.get(c["id"], 0), themes) for c in cards],
+            cards=[card_view(c, reframes.get(c["id"], 0), themes, lands) for c in cards],
             versions=Versions(), incidents=[], capabilities=list(CAPABILITIES),
             unavailable=[f for f in FUTURE_FEATURES if f not in PRODUCED], features=[],
             agents=agents_view(), sessionsRunning=shown, sessionsWhere={"local": shown, "cloud": 0},

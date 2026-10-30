@@ -8,11 +8,13 @@ from __future__ import annotations
 import re
 from datetime import datetime, timezone
 
+from . import landing
 from . import sessions as sess_mod
 from . import v1
 from .clock import iso, utc
 from .models import (
-    CardDetailView, CardJournalEntryView, CardSessionsView, CardStepView, CardView, SessionNodeView, StepPassView,
+    BuildIterationView, CardDetailView, CardJournalEntryView, CardSessionsView, CardStepView, CardView, DeliveryDetailView, SessionNodeView,
+    StepPassView, StoppedDetailView,
 )
 from .steps import BUILDING, CLOSED, DELIVERED, FRAMING, GO_SENT, STEP_LABEL, STEPS, VERDICT, entered_at, step_of
 
@@ -89,7 +91,7 @@ def _steps(c: dict, runs: list[dict], cur: str, now: datetime) -> list[CardStepV
     return out
 
 
-def _journal(c: dict, runs: list[dict], cur: str) -> list[CardJournalEntryView]:
+def _journal(c: dict, runs: list[dict], cur: str, evs: list[dict]) -> list[CardJournalEntryView]:
     rows: list[tuple[str, str, str, str, str, str | None]] = []   # (at, kind, who, text, step, ref)
     reply = c.get("reply") or {}
     who_idea = "humain" if c.get("origin") == "director" else str(c.get("origin") or "humain")
@@ -108,11 +110,16 @@ def _journal(c: dict, runs: list[dict], cur: str) -> list[CardJournalEntryView]:
         rows.append((utc(r.get("started_at")), "session", sess_mod.PROFILE, "Session démarrée", BUILDING, r["id"]))
         if word and r.get("ended_at"):
             rows.append((utc(r["ended_at"]), "session", sess_mod.PROFILE, f"Session {word}", BUILDING, r["id"]))
+    for e in evs:   # les atterrissages refusés ou retenus (le réussi est dit par `done_at`, ci-dessous)
+        if not landing.is_success(e):
+            rows.append((utc(e["ts"]), "landing", "moteur", f"Atterrissage {landing.why(e)}", GO_SENT, str((e.get("commits") or [None])[0] or "") or None))
     if c["stage"] == "landed" and c.get("done_at"):
         rows.append((utc(c["done_at"]), "landing", "moteur", "Atterrie dans main", DELIVERED, None))
     if c["stage"] == "closed" and c.get("done_at") and reply.get("answer") != "close":
         rows.append((utc(c["done_at"]), "other", "moteur", str(c.get("why") or "fermée"), CLOSED, None))
-    if cur in (GO_SENT, BUILDING) and c.get("why"):
+    refused = cur == GO_SENT and (stop := landing.stop_of(evs, None)) is not None and landing.blocked_of(c, evs) == stop
+    # Le `why` de la v1 pour une branche refusée à l'atterrissage (« le maestro vérifie ») serait faux : la ligne d'atterrissage le dit.
+    if cur in (GO_SENT, BUILDING) and c.get("why") and not refused:
         # Le `why` de la v1 pour l'étape courante, tel quel (« Go en file : pool plein »…) : le contrat n'a pas de champ par carte.
         rows.append((entered_at(c), "other", "moteur", str(c["why"]), cur, None))
     rows = sorted((r for r in rows if r[0]), key=lambda r: r[0])
@@ -124,15 +131,35 @@ def _journal(c: dict, runs: list[dict], cur: str) -> list[CardJournalEntryView]:
     return out
 
 
+def _delivery(c: dict, runs: list[dict], evs: list[dict]) -> DeliveryDetailView | None:
+    """La livraison : le Go, une itération par session de la carte, les atterrissages de bin/land, l'arrêt (même règle que
+    `CardView.blocked`). Absente tant que la carte n'a ni Go, ni session, ni atterrissage."""
+    reply = c.get("reply") or {}
+    if not (reply.get("answer") == "go" or runs or evs):
+        return None
+    t = v1.load().parse_ts
+    its = []
+    for n, r in enumerate(runs, 1):
+        prev_end = t(runs[n - 2].get("ended_at")) if n > 1 else None
+        # La cause n'est dite que quand un événement la prouve : un atterrissage refusé entre la fin de la session précédente et celle-ci.
+        refused = n > 1 and any(not landing.is_success(e) and prev_end and prev_end <= (t(e["ts"]) or prev_end) <= (t(r.get("started_at")) or prev_end) for e in evs)
+        its.append(BuildIterationView(iteration=n, startedAt=utc(r.get("started_at")) or "", branch=f"improve-{c['id']}", cause="landing-refused" if refused else None))
+    stop = landing.blocked_of(c, evs)
+    return DeliveryDetailView(goAt=utc(reply["at"]) if reply.get("answer") == "go" and reply.get("at") else None, iterations=its,
+                              landings=[landing.attempt_view(e) for e in evs],
+                              stopped=StoppedDetailView(at=stop[1], reason=stop[0]) if stop else None)
+
+
 def card_detail(raw: dict, sess: list[dict], card: CardView) -> CardDetailView:
     """`raw` : la carte de improvements() ; `sess` : sessions() de la même lecture ; `card` : sa CardView du snapshot (rev, deliveryMs)."""
     now = datetime.now(timezone.utc)
     cur = step_of(raw)
     runs = sorted((s for s in sess_mod.exposed(sess) if sess_mod.task_of(s["role"]) == raw["id"]), key=lambda s: v1.load().parse_ts(s.get("started_at")) or now)
+    evs = landing.events_of(raw["id"])
     nodes = [SessionNodeView(id=s["id"], kind="session", label=STEP_LABEL[BUILDING], profile=sess_mod.PROFILE, sessionId=s["id"], step=BUILDING,
                              state=(v := sess_mod.session_view(s)).state, startedAt=v.startedAt, finishedAt=v.finishedAt, durationMs=v.durationMs,
                              error=v.error) for s in runs]
     return CardDetailView(
         task=raw["id"], rev=card.rev or "", at=iso(now), description=card.description, deliveryMs=card.deliveryMs,
-        steps=_steps(raw, runs, cur, now), journal=_journal(raw, runs, cur), sessions=CardSessionsView(nodes=nodes, edges=[]),
+        steps=_steps(raw, runs, cur, now), journal=_journal(raw, runs, cur, evs), delivery=_delivery(raw, runs, evs), sessions=CardSessionsView(nodes=nodes, edges=[]),
     )

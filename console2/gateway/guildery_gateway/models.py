@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 CONTRACT_VERSION = 1
 
@@ -21,10 +21,10 @@ FUTURE_FEATURES = (
 
 
 class View(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
     def dump(self) -> dict:
-        return self.model_dump(mode="json", exclude_none=True)
+        return self.model_dump(mode="json", exclude_none=True, by_alias=True)
 
 
 # ── contract/card.ts ──
@@ -264,6 +264,39 @@ class CardSessionsView(View):
     edges: list[dict]
 
 
+class BuildIterationView(View):
+    iteration: int
+    startedAt: str
+    branch: str | None = None
+    cause: str | None = None
+    # tests, testState, review : la v1 ne les journalise pas par itération.
+
+
+class LandingAttemptView(View):
+    at: str
+    outcome: Literal["succeeded", "refused", "reverted"]
+    branch: str | None = None
+    reason: str | None = None
+    tests: int | None = None
+    before: int | None = None
+    after: int | None = None
+    from_: str | None = Field(None, alias="from")   # `from` est un mot réservé de Python
+    to: str | None = None
+    revert: str | None = None
+
+
+class StoppedDetailView(View):
+    at: str
+    reason: str
+
+
+class DeliveryDetailView(View):
+    goAt: str | None = None
+    iterations: list[BuildIterationView]
+    landings: list[LandingAttemptView]
+    stopped: StoppedDetailView | None = None
+
+
 class CardDetailView(View):
     task: str
     rev: str
@@ -273,3 +306,4 @@ class CardDetailView(View):
     steps: list[CardStepView] | None = None
     journal: list[CardJournalEntryView] | None = None
     sessions: CardSessionsView | None = None
+    delivery: DeliveryDetailView | None = None
