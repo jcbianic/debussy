@@ -18,7 +18,9 @@ const { detail: live, full, can, recordPostmortem, isSending } = useCardDetail(p
 const core = computed(() => (full.value ? undefined : live.value.core?.postmortem ?? props.detail.core?.postmortem));
 const draft = ref<PostmortemDraft>(draftOf(core.value));
 const editing = ref(false);
-const showForm = computed(() => !!core.value && (core.value.status === "à écrire" || editing.value));
+// Le formulaire n'existe que si le cœur reçoit un post-mortem (commande `postmortem`) : sinon, l'écrire n'est offert à personne.
+const canWrite = computed(() => useGateway().can("postmortem"));
+const showForm = computed(() => !!core.value && canWrite.value && (core.value.status === "à écrire" || editing.value));
 const sending = computed(() => isSending("postmortem"));
 const problem = ref<string | null>(null);
 const toast = useToast();
@@ -54,6 +56,7 @@ const recorded = computed(() => (core.value?.recordedMin === undefined ? "" : ag
         <div v-if="core.costUsd !== undefined"><h3>Coût</h3><span class="num"><b>{{ fmtCost(core.costUsd) }}</b></span></div>
       </div>
 
+      <p v-if="!canWrite && core.status === 'à écrire'" class="lead">{{ L.card.postmortem.readOnly }}</p>
       <form v-if="showForm" class="form" aria-label="Écrire le post-mortem" @submit.prevent="submit">
         <p v-if="core.status === 'à écrire'" class="lead">Pas encore de post-mortem pour cette carte livrée. Il est écrit par un humain, après la livraison : ce que le cœur ne peut pas mesurer, c'est si l'effet attendu est vraiment là.</p>
         <p v-else class="lead">Tu modifies le post-mortem écrit : le dernier enregistrement fait foi.</p>

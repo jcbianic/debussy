@@ -38,7 +38,7 @@ const summary = computed(() => {
     <div v-if="metrics?.length" class="metrics">
       <p class="sum">{{ summary }}</p>
       <table>
-        <caption class="sr">Métriques de qualité calculées sur le diff</caption>
+        <caption class="sr">Mesures de la carte, comparées aux 20 dernières cartes livrées</caption>
         <thead>
           <tr><th scope="col">Mesure</th><th scope="col" class="r">Valeur</th><th scope="col" class="r">Repère</th><th scope="col" class="r">Écart</th><th scope="col" class="g"><span class="sr">Comparaison</span></th><th scope="col">État</th></tr>
         </thead>

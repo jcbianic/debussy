@@ -2,7 +2,7 @@
 import type { Card } from "~/data/types";
 import { foldedCardParts } from "~/utils/foldedCard";
 const props = defineProps<{ card: Card; inline?: boolean }>();
-const { session, folded, density, closable } = useConsole();
+const { session, folded, density, closable, snap } = useConsole();
 const { closing, closeCard } = useCloseCard();
 const s = computed(() => session(props.card.session));
 // Ce que la carte consomme maintenant : une ou plusieurs sessions vivantes (build + review, par exemple).
@@ -29,7 +29,9 @@ async function copyId() {
 const short = (min: number) => (min < 60 ? `${Math.max(1, Math.round(min))} min` : min < 1440 ? `${Math.floor(min / 60)} h` : `${Math.floor(min / 1440)} j`);
 const age = computed(() => {
   const c = props.card;
-  if (c.step === "delivered" && c.deliveryMin) return { text: L.tile.deliveredIn(c.deliveryMin), warn: c.deliveryMin > 15, title: `Délai de livraison : ${c.deliveryMin} min de la description à la production (cible 15 min). Livré ${ago(c.sinceMin)}.` };
+  // La cible de délai est celle du cœur (`stats.targetDeliveryMs`) : sans elle, la durée est dite telle quelle, jamais en retard.
+  const target = snap.value?.stats ? Math.round(snap.value.stats.targetDeliveryMs / 60_000) : undefined;
+  if (c.step === "delivered" && c.deliveryMin) return { text: L.tile.deliveredIn(short(c.deliveryMin)), warn: target !== undefined && c.deliveryMin > target, title: `Délai de livraison : ${short(c.deliveryMin)} du Go à l'atterrissage${target !== undefined ? ` (cible ${target} min)` : ""}. Livré ${ago(c.sinceMin)}.` };
   if (c.step === "rejected") return { text: `${L.tile.rejected} ${short(c.sinceMin)}`, warn: false, title: `Rejeté ${ago(c.sinceMin)}.` };
   const step = `« ${stepLabel(c.step)} »`;
   if (act.value === "needs-you") { const long = c.sinceMin >= 60; return { text: `${L.tile.waitingSince} ${short(c.sinceMin)}`, warn: long, title: `${c.blocker ? "Une question attend ta réponse" : "Le cadrage attend ton verdict"} depuis ${short(c.sinceMin)}${long ? " : ça commence à être long" : ""}. La carte est dans l'étape ${step}.` }; }

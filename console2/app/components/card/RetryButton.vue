@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const props = defineProps<{ task: string; size?: "xs" | "sm" | "lg" }>();
-const { retry } = useConsole();
+const { retry, gw } = useConsole();
 const toast = useToast();
 const busy = ref(false);
 
@@ -15,5 +15,5 @@ async function relancer() {
 </script>
 
 <template>
-  <UButton label="Relancer" icon="i-lucide-rotate-cw" :size="size ?? 'sm'" :loading="busy" :aria-label="`Relancer ${task}`" @click.stop.prevent="relancer" />
+  <UButton v-if="gw.can('retry')" label="Relancer" icon="i-lucide-rotate-cw" :size="size ?? 'sm'" :loading="busy" :aria-label="`Relancer ${task}`" @click.stop.prevent="relancer" />
 </template>

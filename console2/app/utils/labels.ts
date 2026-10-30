@@ -68,7 +68,7 @@ export const L = {
     stopped: "arrêtée", framingFailed: "cadrage en échec", awaitingMerge: "en attente de fusion", awaitingPublish: "en attente de publication",
     awaitingPublishHint: "En attente de publication", openPr: "Ouvrir la PR de la carte", pr: "PR",
     unread: (n: number) => `${n} message(s) non lu(s)`, sessionOf: (id: string) => `Session ${id}`,
-    deliveredIn: (m: number) => `livré en ${m} min`, rejected: "rejeté", waitingSince: "attend depuis", runningSince: "en cours depuis",
+    deliveredIn: (d: string) => `livré en ${d}`, rejected: "rejeté", waitingSince: "attend depuis", runningSince: "en cours depuis",
     inStep: "dans l'étape", sinceWord: "depuis",
   },
 
@@ -82,10 +82,12 @@ export const L = {
     groups: { framing: "Cadrage", review: "Review", delivery: "Livraison", observability: "Observabilité" },
     tabs: { cadrage: "Cadrage", pistes: "Pistes", questions: "Questions", diff: "Diff", tests: "Tests", ecrans: "Écrans", metriques: "Métriques",
       livraison: "Livraison", postmortem: "Post-mortem", sessions: "Sessions", orchestration: "Orchestration", journal: "Journal", thread: "Fil de la tâche" },
+    thread: { intro: "Le fil de la tâche : tes messages, tes réponses et ce que le moteur en a fait.", introReadOnly: "Le fil de la tâche : l'idée, les réponses du cadreur et tes verdicts. Il se lit ici ; ce cœur ne reçoit pas de message sur une carte." },
+    postmortem: { readOnly: "Aucun post-mortem n'est écrit : ce cœur ne sait pas en recevoir. Ce qu'il mesure est ci-dessus." },
     missing: { diff: "diff", visual: "écrans", metrics: "métriques", pistes: "pistes", questions: "questions", postmortem: "post-mortem", comments: "commentaires", thread: "fil de discussion", usage: "tokens et coût" },
     // Tête de fiche
     status: { rejected: "Rejeté", delivered: "Livré", stopped: "Livraison arrêtée", nothing: "Rien à faire", running: "En cours — rien à faire", decide: "À toi : trancher", answer: "À toi : répondre" },
-    since: (t: string) => `depuis ${t}`, inMin: (m: number) => `en ${m} min`, deliveredIn: (m: number) => `livré en ${m} min`,
+    since: (t: string) => `depuis ${t}`, inMin: (d: string) => `en ${d}`, deliveredIn: (d: string) => `livré en ${d}`,
     prev: "Carte précédente", next: "Carte suivante", near: "Cartes proches",
     askNotSent: "Demande de point non envoyée",
     // Barre de verdict

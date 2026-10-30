@@ -8,6 +8,8 @@ export type SubjectCard = { task: string; title: string; theme?: string };
 export type Subject = { name: string; inferred: boolean };
 
 export const NO_SUBJECT = "Autres";
+// Guildery sert « À classer » pour une carte sans thème (le mot de sa v1) : comme « Autres », il ferme la marche.
+const LAST = new Set([NO_SUBJECT, "À classer"]);
 
 // Ordre = priorité : « Fermer une carte » est une affaire de fermeture avant d'être une affaire de board.
 const RULES: { name: string; test: RegExp }[] = [
@@ -40,8 +42,7 @@ export function lanesOf<T extends SubjectCard & { step: string }>(cards: T[], is
   }
   const rank = (l: Lane<T>) => [l.cards.filter(isLive).length, l.cards.filter((c) => !isTerminal(c)).length, l.cards.length];
   return [...by.values()].sort((a, b) => {
-    if (a.subject === NO_SUBJECT) return 1;
-    if (b.subject === NO_SUBJECT) return -1;
+    if (LAST.has(a.subject) !== LAST.has(b.subject)) return LAST.has(a.subject) ? 1 : -1;
     const [ra, rb] = [rank(a), rank(b)];
     return rb[0]! - ra[0]! || rb[1]! - ra[1]! || rb[2]! - ra[2]! || a.subject.localeCompare(b.subject);
   });

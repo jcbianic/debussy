@@ -24,7 +24,7 @@ const sessionLink = computed(() => (props.card.session ? `/sessions/${props.card
       <header class="bar">
         <span class="ver mono">v{{ card.framing!.version }}</span>
         <UBadge :label="statusLabel[status!]" :color="statusColor[status!]" variant="subtle" />
-        <span class="trig">Déclencheur : {{ f.trigger }}</span>
+        <span v-if="f.trigger" class="trig">Déclencheur : {{ f.trigger }}</span>
       </header>
 
       <section v-if="f.notUnderstood" class="unsure" aria-labelledby="fr-nu">
@@ -33,25 +33,25 @@ const sessionLink = computed(() => (props.card.session ? `/sessions/${props.card
       </section>
 
       <section class="decide" aria-label="Ce que tu décides">
-        <div class="blk"><h3>Problème</h3><p>{{ f.problem }}</p></div>
-        <div class="blk"><h3>Changement</h3><p>{{ f.change }}</p></div>
-        <div class="blk"><h3>Effet attendu</h3><p>{{ f.expectedEffect }}</p></div>
+        <div v-if="f.problem" class="blk"><h3>Problème</h3><p>{{ f.problem }}</p></div>
+        <div v-if="f.change" class="blk"><h3>Changement</h3><p>{{ f.change }}</p></div>
+        <div v-if="f.expectedEffect" class="blk"><h3>Effet attendu</h3><p>{{ f.expectedEffect }}</p></div>
       </section>
 
-      <section class="bounds" aria-label="Périmètre">
-        <div class="in">
+      <section v-if="f.scope || f.outOfScope" class="bounds" aria-label="Périmètre">
+        <div v-if="f.scope" class="in">
           <h3><UIcon name="i-lucide-square-check" class="ic ok" />Dans le périmètre</h3>
           <ul v-if="scopeItems.length > 1 || scopePaths" :class="{ paths: scopePaths }"><li v-for="s in scopeItems" :key="s" :class="{ mono: scopePaths }">{{ s }}</li></ul>
           <p v-else>{{ f.scope }}</p>
         </div>
-        <div class="out">
+        <div v-if="f.outOfScope" class="out">
           <h3><UIcon name="i-lucide-square-minus" class="ic" />Hors périmètre</h3>
           <ul v-if="outItems.length > 1 || outPaths" :class="{ paths: outPaths }"><li v-for="s in outItems" :key="s" :class="{ mono: outPaths }">{{ s }}</li></ul>
           <p v-else>{{ f.outOfScope }}</p>
         </div>
       </section>
 
-      <section class="proofs" aria-labelledby="fr-pr">
+      <section v-if="f.evidence || detail.evidence.journal.length" class="proofs" aria-labelledby="fr-pr">
         <h3 id="fr-pr">Preuves du problème</h3>
         <p>{{ f.evidence }}</p>
         <div v-if="problemCaps.length" class="caps"><CardCapture v-for="c in problemCaps" :key="c.id" :capture="c" /></div>
@@ -60,7 +60,7 @@ const sessionLink = computed(() => (props.card.session ? `/sessions/${props.card
         </ul>
       </section>
 
-      <section class="foot"><div class="blk"><h3>Risque</h3><p>{{ f.risk }}</p></div></section>
+      <section v-if="f.risk" class="foot"><div class="blk"><h3>Risque</h3><p>{{ f.risk }}</p></div></section>
     </div>
 
     <div v-else class="empty">

@@ -29,6 +29,15 @@ test("les sujets les plus actifs passent devant, « Autres » ferme la marche", 
   assert.deepEqual(lanes.map((l) => l.subject), ["Fermeture", "Board & cartes", "Console & instance", NO_SUBJECT]);
 });
 
+test("« À classer » (carte sans thème chez Guildery) ferme la marche, même avec des cartes actives", () => {
+  const cards = [
+    { task: "1", step: "building", theme: "À classer", title: "a" },
+    { task: "2", step: "building", theme: "À classer", title: "b" },
+    { task: "3", step: "delivered", theme: "Console", title: "c" },
+  ];
+  assert.deepEqual(lanesOf(cards, () => false, (c) => c.step === "delivered").map((l) => l.subject), ["Console", "À classer"]);
+});
+
 test("les sessions vivantes se rangent par tâche, la plus ancienne d'abord, et se totalisent", () => {
   const live = liveByTask(
     [{ task: "a", m: 3, c: 0.5 }, { task: "a", m: 9, c: 0.25 }, { task: "b", m: 1, c: 0 }, { task: "c", m: 0, c: 0, off: true }],

@@ -19,7 +19,7 @@ const dstatus = computed(() => cardDeliveryStatus(props.card, props.detail.core?
 const state = computed(() => {
   const c = props.card;
   if (c.step === "rejected") return { label: L.card.status.rejected, since: L.card.since(short(c.sinceMin)), ask: L.card.status.nothing, tone: "bad", icon: "i-lucide-circle-x" };
-  if (c.step === "delivered") return { label: L.card.status.delivered, since: c.deliveryMin ? L.card.inMin(c.deliveryMin) : L.card.since(short(c.sinceMin)), ask: L.card.status.nothing, tone: "ok", icon: "i-lucide-circle-check" };
+  if (c.step === "delivered") return { label: L.card.status.delivered, since: c.deliveryMin ? L.card.inMin(fmtDuration(c.deliveryMin)) : L.card.since(short(c.sinceMin)), ask: L.card.status.nothing, tone: "ok", icon: "i-lucide-circle-check" };
   const since = L.card.since(short(c.sinceMin));
   // Livraison arrêtée sans reprise : une carte bloquée ne se présente jamais comme saine ni comme un verdict à donner.
   if (dstatus.value.kind === "stopped") return { label: L.card.status.stopped, since: dstatus.value.sinceMin === undefined ? "" : L.card.since(short(dstatus.value.sinceMin)), ask: dstatus.value.cause ?? "", tone: "blocked", icon: "i-lucide-triangle-alert" };
@@ -44,7 +44,7 @@ defineShortcuts({ j: () => go(props.siblings.next), k: () => go(props.siblings.p
 const near = computed(() => props.siblings.list.length > 0);
 const total = computed(() => props.siblings.list.length + 1);
 const all = computed(() => { const l = [...props.siblings.list]; l.splice(Math.max(0, props.siblings.index - 1), 0, props.card); return l; });
-const sinceOf = (c: Card) => (c.step === "delivered" && c.deliveryMin ? L.card.deliveredIn(c.deliveryMin) : L.card.since(short(c.sinceMin)));
+const sinceOf = (c: Card) => (c.step === "delivered" && c.deliveryMin ? L.card.deliveredIn(fmtDuration(c.deliveryMin)) : L.card.since(short(c.sinceMin)));
 </script>
 
 <template>

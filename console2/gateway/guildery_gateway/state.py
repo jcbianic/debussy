@@ -24,6 +24,7 @@ from .models import (
 from .steps import STEPS, entered_at, step_of
 
 SELF = "self"
+UNSORTED = "À classer"   # le mot de la v1 pour une carte sans thème (bridge/console/selfimprove.js) ; sans lui, la console devine un sujet d'après le titre
 # Ce que cette passerelle sert (le reste de FUTURE_FEATURES est `unavailable`). A4 y ajoute ce qu'il sert.
 PRODUCED: set[str] = {"themes", "host", "sessions", "card-diff", "card-thread", "card-metrics", "card-postmortem"}
 CAPABILITIES: list[str] = ["verdict"]   # J3 : le seul verdict (commands.py) ; tout autre kind répond « unsupported »
@@ -50,8 +51,10 @@ def _framing(c: dict, reframes: int, themes: dict[str, str]) -> FramingView | No
         status = "awaiting-verdict"
     fields = {
         "trigger": c.get("idea"), "problem": c.get("problem"), "evidence": c.get("evidence"), "change": c.get("change"),
-        "expectedEffect": c.get("expected_effect"), "risk": c.get("risk"), "size": c.get("size"), "files": c.get("files"),
-        "kind": c.get("kind"), "scope": c.get("scope"), "theme": themes.get(c.get("theme") or ""),
+        "expectedEffect": c.get("expected_effect"), "risk": c.get("risk"), "size": c.get("size"),
+        # Le périmètre d'une carte Guildery, ce sont les fichiers qu'elle change (`files`) ; son `scope` (instance, core, module:<id>) est une zone.
+        "scope": c.get("files"), "area": c.get("scope"),
+        "kind": c.get("kind"), "theme": themes.get(c.get("theme") or "") or UNSORTED,
     }
     fields = {k: t for k, v in fields.items() if (t := _text(v).strip())}
     m = re.search(r"\n\nNote : (.*)\Z", reply.get("note") or "", re.S)
@@ -65,7 +68,7 @@ def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, l
     out = dict(
         context=SELF, task=c["id"], step=step_of(c), since=entered_at(c), title=c["title"],
         description=(c.get("problem") or c.get("idea") or None),
-        framing=_framing(c, reframes, themes), theme=themes.get(c.get("theme") or "") or None,
+        framing=_framing(c, reframes, themes), theme=themes.get(c.get("theme") or "") or UNSORTED,
     )
     if run:
         out["session"] = run["id"]

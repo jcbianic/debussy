@@ -34,7 +34,7 @@ const stick = () => nextTick(() => scroller.value && (scroller.value.scrollTop =
 watch(() => entries.value.length, stick, { immediate: true, flush: "post" });
 onMounted(stick);
 // Un message ou un retour humain que le moteur n'a pas encore lu : c'est dit, sobrement.
-const pending = (m: { from: string; kind?: string; consumedIteration?: number; label?: string }) => m.from === "human" && m.consumedIteration === undefined && (m.kind === "text" || m.label === "retour sur le diff");
+const pending = (m: { from: string; kind?: string; consumedIteration?: number; label?: string }) => can.value.message && m.from === "human" && m.consumedIteration === undefined && (m.kind === "text" || m.label === "retour sur le diff");
 </script>
 
 <template>
@@ -50,7 +50,7 @@ const pending = (m: { from: string; kind?: string; consumedIteration?: number; l
   </section>
 
   <section v-else class="orch" aria-label="Fil de la tâche">
-    <div class="bar"><p>Le fil de la tâche : tes messages, tes réponses et ce que le moteur en a fait. Le moteur est un orchestrateur, pas un agent à qui parler en direct : il lit tes messages à l'itération suivante, sans rien bloquer.</p>
+    <div class="bar"><p>{{ can.message ? L.card.thread.intro : L.card.thread.introReadOnly }}</p>
       <UButton v-if="can.ask && !closed" icon="i-lucide-message-circle-question" label="Où en est-on ?" variant="ghost" color="neutral" size="xs" :loading="asking" :disabled="asking" @click="askPoint" />
     </div>
     <div class="body">
