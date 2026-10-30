@@ -48,11 +48,11 @@ class Units(unittest.TestCase):
             text = (UNITS / name).read_text()
             self.assertNotRegex(text, r"0\.0\.0\.0|CONSOLE2_BIND=|NITRO_HOST")
 
-    def test_the_conf_listens_on_loopback_by_default(self):
+    def test_the_conf_listens_on_the_network_by_default_the_access_being_filtered(self):
         out = subprocess.run(["bash", "-c", f'. "{ROOT}/guildery.conf"; echo "$CONSOLE2_BIND $CONSOLE2_PORT"'],
                              capture_output=True, text=True, env={k: v for k, v in os.environ.items()
                                                                   if k not in ("CONSOLE2_BIND", "CONSOLE2_PORT")})
-        self.assertEqual(out.stdout.split(), ["127.0.0.1", "3150"])
+        self.assertEqual(out.stdout.split(), ["0.0.0.0", "3150"])   # filtered per request: console2/MAPPING.md § 17
 
 
 class Launcher(unittest.TestCase):
@@ -108,7 +108,8 @@ class Launcher(unittest.TestCase):
         log = (self.tmp / "node.log").read_text()
         for want in ("NITRO_HOST=0.0.0.0", "NITRO_PORT=3999", "NUXT_CORE_URL=http://127.0.0.1:8911"):
             self.assertIn(want, log)
-        self.assertIn("SANS login", r.stderr)
+        self.assertIn("accès filtré par IP/appareil", r.stderr)
+        self.assertNotIn("SANS login", r.stderr)
 
     def test_build_goes_beside_the_served_output_and_the_dev_workdir(self):
         self.build_present()

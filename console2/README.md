@@ -40,11 +40,17 @@ Deux unités systemd utilisateur, `ops/systemd/` (même esprit que `guildery-con
 | `guildery-gateway.service` | `bin/gateway` | 127.0.0.1:8910 | la passerelle, lecture de l'état du checkout dont elle sort (`GUILDERY_STATE_HOME` = `GUILDERY_HOME`) |
 | `guildery-console2.service` | `bin/console2` | `CONSOLE2_BIND`:`CONSOLE2_PORT`, 127.0.0.1:3150 | le serveur Nuxt de **production** (`node console2/.output/server/index.mjs`), `NUXT_CORE_URL=http://127.0.0.1:8910` ; `After=`/`Wants=` de la passerelle |
 
-**Écoute : la boucle locale par défaut.** La console v2 n'a aucun login et son instantané est lisible de tout ce qui
-l'atteint. L'ouvrir au réseau local est un acte explicite du Director : un drop-in de l'unité
-(`systemctl --user edit guildery-console2`, puis `[Service]` `Environment=CONSOLE2_BIND=0.0.0.0`, puis
-`systemctl --user restart guildery-console2`). Le lanceur le dit alors sur stderr (journal). La passerelle, elle,
-reste sur 127.0.0.1 (`GATEWAY_HOST`/`GATEWAY_PORT` ne sont pas posés par l'unité).
+**Écoute : le réseau local et le VPN, accès filtré (§ 17 de MAPPING.md).** `guildery.conf` pose `CONSOLE2_BIND=0.0.0.0`
+(`127.0.0.1` ramène la console à la machine). Chaque requête de la console (page, ressource, `/api/*`, flux) est soumise
+d'abord à la passerelle (`GET /api/access`, sur 127.0.0.1:8910, jamais exposée), qui applique les règles de la v1 : un client
+du LAN (`LAN_NET`) ou de la machine passe ; un client hors LAN (le VPN WireGuard de la Freebox) n'est admis que s'il est un
+appareil autorisé ET que l'accès distant est ouvert (`operating/REMOTE_ON`) ; un nom d'hôte hors de la liste de la v1
+(`CONSOLE_HOSTS`, nom de la machine, `<nom>.local`, IP du LAN) est refusé ; passerelle muette = refus (sauf la machine).
+**Comment un appareil VPN obtient l'accès** : (1) l'autoriser une fois, depuis la console v1 sur le LAN, État › Accès distant
+(ou `REMOTE_DEVICES` dans `guildery.conf`, ou `operating/remote-devices.json`) ; (2) ouvrir l'accès distant : `REMOTE ON` sur
+Discord (ou « Ouvrir » dans la console v1 sur le LAN, ou la plage horaire de `operating/remote.json`) ; (3) ouvrir
+`http://<nom ou IP de la machine>:3150`. Le nom utilisé doit être dans la liste d'hôtes de la v1. Sans `REMOTE_ON`,
+403 « Accès distant fermé ».
 
 **Le build n'est pas fait par l'unité.** `bin/land` vérifie `is-active` 3 s après le restart et reverte le landing
 si l'unité n'est pas active : un `ExecStartPre` de build la laisserait « activating » et ferait reverter chaque

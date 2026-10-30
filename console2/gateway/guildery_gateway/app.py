@@ -3,6 +3,7 @@ Les routes suivent src/gateway/http.ts de Debussy (mêmes chemins, mêmes formes
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import os
 import re
 import time
@@ -12,6 +13,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
+from . import access as access_mod
 from . import commands
 from . import detail as detail_mod
 from . import host as host_mod
@@ -50,6 +52,19 @@ def health() -> dict:
     return {"ok": True, "v": CONTRACT_VERSION, "pid": os.getpid(), "uptimeS": round(time.monotonic() - journal.STARTED),
             "recomputeMs": None if took is None else round(took * 1000), "snapshotAgeS": None if age is None else round(age, 1),
             "sseClients": stream.CLIENTS, "waiting": SOURCE.waiting}
+
+
+@app.get("/api/access")
+def access(request: Request, ip: str = "", host: str = "") -> JSONResponse:
+    """La décision d'accès pour un client de la console (access.py). Réservée à la console, sur cette machine : un pair non loopback
+    n'a pas à demander (et ne peut pas sonder les appareils autorisés)."""
+    try:
+        local = ipaddress.ip_address(commands.client_ip(request.client.host if request.client else None, None)).is_loopback
+    except ValueError:
+        local = False
+    if not local:
+        return respond({"allow": False, "status": 403, "reason": "peer", "message": "réservé à la console de cette machine"}, 403)
+    return respond(access_mod.decide(ip, host))
 
 
 @app.get("/api/state")

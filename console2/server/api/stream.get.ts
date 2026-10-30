@@ -11,7 +11,8 @@ export default defineEventHandler(async (event) => {
   }
   const stream = createEventStream(event);
   // Un battement régulier : un proxy ou le navigateur ne coupe pas un flux silencieux.
-  const beat = setInterval(() => void stream.push({ event: "ping", data: "" }), 20_000);
+  // À chaque battement l'accès est revérifié (cache de quelques secondes) : un appareil révoqué, ou l'accès distant refermé, coupe le flux ouvert.
+  const beat = setInterval(() => { void guardCheck(event).then((d) => (d.allow ? stream.push({ event: "ping", data: "" }) : end())); }, 20_000);
   let ended = false;
   let leave = () => {};
   const end = async () => {

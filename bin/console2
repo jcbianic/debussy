@@ -9,8 +9,8 @@
 #                         fichiers de console2/ (pnpm install --frozen-lockfile, pnpm build). C'est
 #                         bin/land qui le lance (dans le worktree, avant la fusion), puis met
 #                         .output.new en place avant le restart.
-# La console v2 n'a AUCUN login : son instantané est lisible de tout ce qui l'atteint. L'écoute par
-# défaut est donc la boucle locale ; CONSOLE2_BIND=0.0.0.0 est un choix explicite du Director.
+# La console v2 n'a pas de login : chaque requête est admise par la passerelle (règles de la v1, voir
+# guildery.conf). Sans guildery.conf, l'écoute retombe sur la boucle locale ; guildery.conf pose 0.0.0.0.
 # Le build n'est JAMAIS fait au démarrage : un démarrage lent ferait juger l'unité « activating » par
 # bin/land, qui reverterait l'atterrissage.
 set -euo pipefail
@@ -49,7 +49,7 @@ serve() {
   export NUXT_CORE_URL="http://127.0.0.1:${GATEWAY_PORT:-8910}"
   case $NITRO_HOST in
     127.0.0.1|localhost|::1) ;;
-    *) echo "console2: écoute sur $NITRO_HOST:$NITRO_PORT, SANS login : l'instantané est lisible de tout le réseau" >&2 ;;
+    *) echo "console2: écoute sur $NITRO_HOST:$NITRO_PORT, accès filtré par IP/appareil (LAN_NET, appareils autorisés + REMOTE_ON, comme la console v1)" >&2 ;;
   esac
   exec node "$index"
 }
