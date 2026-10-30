@@ -5,7 +5,8 @@ const { collapsed } = useSidebar();
 const nav = useNav();
 const route = useRoute();
 const { gw, agentsOn, agentsOffSince, agentsReason, agentsBusy, agentsSwitch, setAgents } = useConsole();
-const resume = async () => { const r = await setAgents(true); if (r && !r.ok) useToast().add({ title: "Le cœur n'a pas relancé les agents", description: r.error.message, icon: "i-lucide-triangle-alert", color: "warning" }); };
+const toast = useToast();   // dans setup() : `useToast()` appelle `inject()`, impossible après un await
+const resume = async () => { const r = await setAgents(true); if (r && !r.ok) toast.add({ title: "Le cœur n'a pas relancé les agents", description: r.error.message, icon: "i-lucide-triangle-alert", color: "warning" }); };
 
 // État de la liaison avec le cœur : jamais un board vide quand le cœur est en panne.
 // « Dernières données il y a N s » se compte en secondes, mais seulement quand la liaison est coupée : sinon, aucun tic.

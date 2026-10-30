@@ -117,9 +117,27 @@ class Source:
     def __init__(self, ttl: float = 2.0):
         self.ttl, self._lock = ttl, threading.Lock()
         self._rev, self._digest, self._at, self._raw = int(time.time() * 1000), None, 0.0, None
+        self.last_compute_s: float | None = None   # durée du dernier recalcul (journal.py, /api/health)
+        self.computed_mono: float | None = None    # quand il s'est terminé (monotonic) : l'âge du snapshot
+        self.waiting = 0                           # threads qui attendent le verrou du snapshot (pendant un recalcul)
         self.running = 0   # toutes les sessions en cours de la machine (le pool, /api/host) ; sessionsRunning n'en compte qu'une partie
 
     def compute(self) -> Raw:
+        t0 = time.monotonic()
+        try:
+            return self._compute()
+        finally:
+            self.last_compute_s = time.monotonic() - t0
+            self.computed_mono = time.monotonic()
+
+    def _acquire(self) -> None:
+        self.waiting += 1
+        try:
+            self._lock.acquire()
+        finally:
+            self.waiting -= 1
+
+    def _compute(self) -> Raw:
         m = v1.load()
         msgs, sess = m.messages(), m.sessions()
         cards = m.improvements(msgs, sess)
@@ -148,19 +166,29 @@ class Source:
         return Raw(cards, sess, Snapshot(rev=self._rev, at=now_iso(), **body), threads)
 
     def pair(self) -> Raw:
-        with self._lock:
+        self._acquire()
+        try:
             if self._raw is None or time.monotonic() - self._at >= self.ttl:
                 self._raw, self._at = self.compute(), time.monotonic()
             return self._raw
+        finally:
+            self._lock.release()
 
     def current(self) -> Snapshot:
         return self.pair().snap
 
     def fresh(self) -> Snapshot:
         """Le snapshot recalculé maintenant (après une écriture : le reçu porte la rev qui la contient)."""
-        with self._lock:
+        self._acquire()
+        try:
             self._raw, self._at = self.compute(), time.monotonic()
             return self._raw.snap
+        finally:
+            self._lock.release()
+
+    def age_s(self) -> float | None:
+        """L'âge du dernier snapshot calculé (None avant le premier) : sans rien recalculer."""
+        return None if self.computed_mono is None else time.monotonic() - self.computed_mono
 
 
 SOURCE = Source()

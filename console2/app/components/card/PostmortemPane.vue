@@ -19,7 +19,8 @@ const core = computed(() => (full.value ? undefined : live.value.core?.postmorte
 const draft = ref<PostmortemDraft>(draftOf(core.value));
 const editing = ref(false);
 // Le formulaire n'existe que si le cœur reçoit un post-mortem (commande `postmortem`) : sinon, l'écrire n'est offert à personne.
-const canWrite = computed(() => useGateway().can("postmortem"));
+const gateway = useGateway();   // dans setup() : un `useGateway()` dans un computed s'exécute hors composant (avertissement inject())
+const canWrite = computed(() => gateway.can("postmortem"));
 const showForm = computed(() => !!core.value && canWrite.value && (core.value.status === "à écrire" || editing.value));
 const sending = computed(() => isSending("postmortem"));
 const problem = ref<string | null>(null);

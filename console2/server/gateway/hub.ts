@@ -6,6 +6,7 @@
 import type { Snapshot } from "../../contract/contract.ts";
 import { diffSnapshots } from "../../wire/delta.ts";
 import type { StreamOptions } from "./artifact.ts";
+import { stamp } from "./linklog.ts";
 
 export type HubSource = {
   snapshot(): Promise<Snapshot>;
@@ -20,8 +21,9 @@ export type HubListener = { send(event: HubEvent, json: string): void; down(): v
 // Un flux sans onglet reste ouvert ce temps-là : un rechargement de page ou une reconnexion ne relit pas tout le snapshot.
 export const IDLE_GRACE_MS = 15_000;
 
-export function createHub(source: HubSource, { graceMs = IDLE_GRACE_MS }: { graceMs?: number } = {}) {
+export function createHub(source: HubSource, { graceMs = IDLE_GRACE_MS, log = (line) => console.log(line) }: { graceMs?: number; log?: (line: string) => void } = {}) {
   const listeners = new Set<HubListener>();
+  const say = (text: string) => log(`${stamp()} Console : flux partagé ${text}`);
   // Le dernier snapshot, et son JSON entier, sérialisé à la demande (un onglet qui arrive, une différence trop grosse) et une fois.
   let last: { rev: number; snapshot: Snapshot; json?: string } | undefined;
   let upstream: AbortController | undefined;
@@ -45,6 +47,7 @@ export function createHub(source: HubSource, { graceMs = IDLE_GRACE_MS }: { grac
   function broken() {
     last = undefined;
     const gone = [...listeners];
+    say(`rompu : ${gone.length} onglet${gone.length > 1 ? "s" : ""} fermé${gone.length > 1 ? "s" : ""}, ils se reconnectent`);
     listeners.clear();
     for (const listener of gone) listener.down();
     scheduleStop();
@@ -52,11 +55,13 @@ export function createHub(source: HubSource, { graceMs = IDLE_GRACE_MS }: { grac
 
   function start() {
     if (upstream) return;
+    say("ouvert vers le cœur");
     upstream = new AbortController();
     source.subscribe(publish, { signal: upstream.signal, onStatus: (up) => { if (!up) broken(); } });
   }
 
   function stop() {
+    if (upstream) say(`fermé vers le cœur : aucun onglet depuis ${graceMs / 1000} s`);
     upstream?.abort();
     upstream = undefined;
     last = undefined;
@@ -74,6 +79,9 @@ export function createHub(source: HubSource, { graceMs = IDLE_GRACE_MS }: { grac
       clearTimeout(idle);
       try {
         if (!last) publish(await source.snapshot());
+      } catch (error) {
+        say(`: lecture directe du cœur en échec (${(error as Error).message}), l'onglet reçoit 502`);
+        throw error;
       } finally {
         // Ni un échec ni un onglet qui n'arrive pas ne laissent le flux amont ouvert pour personne.
         scheduleStop();

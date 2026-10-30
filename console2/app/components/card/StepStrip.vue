@@ -9,7 +9,8 @@ const tok = (t: Tokens) => t.in + t.out;
 const toggle = (id: StepId) => (focus.value = focus.value === id ? null : id);
 const reduced = computed(() => !!props.detail.reduced);
 // Tokens et coût : seulement si le cœur les produit (sinon des « 0 k » seraient faux).
-const usage = computed(() => useGateway().has("card-usage"));
+const gateway = useGateway();   // dans setup() : un `useGateway()` dans un computed s'exécute hors composant (avertissement inject())
+const usage = computed(() => gateway.has("card-usage"));
 // Une étape à venir sans estimation du cœur n'affiche aucune durée.
 const dur = (s: { status: string; min: number }) => (s.min === 0 && s.status !== "now" ? "" : `${s.status === "planned" ? "~ " : ""}${fmtDuration(s.min)}`);
 const rejected = computed(() => props.card.step === "rejected");

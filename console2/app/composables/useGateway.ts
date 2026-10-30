@@ -1,11 +1,12 @@
 // Le seam côté client : un snapshot réactif, son flux, et l'envoi de commandes. Tout passe par le BFF (/api/*).
 import { parseSnapshot, type Command, type FutureFeature, type Receipt, type SettingsFeature, type Snapshot } from "@contract";
-import { isReactive, markRaw, toRaw } from "vue";
+import { getCurrentInstance, isReactive, markRaw, toRaw } from "vue";
 
 import { isDelta, reconcile } from "../../wire/delta";
 import { hasFeature, providesFeature } from "../utils/features";
 import { applyPending, createOptimistic, type Pending } from "../utils/optimistic";
 import { share } from "../utils/share";
+import { createSetupOnce } from "../utils/setupOnce";
 import { createWatchdog } from "../utils/watchdog";
 
 export type LinkStatus = "idle" | "live" | "reconnecting";
@@ -22,6 +23,9 @@ let missed = false;
 let parkTimer: ReturnType<typeof setTimeout> | undefined;
 let wired = false;
 let optimistic: ReturnType<typeof createOptimistic> | undefined;
+// `useToast()` appelle `inject()` : seulement dans `setup()`. useGateway() est aussi appelé par le plugin Nuxt (hors composant) : le toast naît
+// au premier appel fait dans un composant (sinon, un avertissement « inject() can only be used inside setup() » à chaque chargement de page).
+const toaster = createSetupOnce(() => useToast(), () => !!getCurrentInstance());
 
 export function useGateway() {
   // Le dernier snapshot reçu (`raw`), et les verdicts envoyés que le cœur n'a pas encore confirmés. `snapshot`, ce que lit toute la console,
@@ -163,12 +167,12 @@ export function useGateway() {
 
   // Le verdict est optimiste : appliqué tout de suite, annulé si la commande échoue ou si aucun snapshot ne le confirme dans le délai.
   // Un refus revient dans le reçu (les appelants l'affichent) ; seul le défaut de confirmation est signalé d'ici.
-  const toast = import.meta.client ? useToast() : undefined;
+  if (import.meta.client) toaster();
   if (import.meta.client) optimistic ??= createOptimistic({
     onChange: (next) => (pending.value = next),
     currentRev: () => raw.value?.rev ?? -1,
     refresh,
-    onTimeout: (p) => toast!.add({ title: L.card.verdict.unconfirmed, description: `${p.task} : ${L.card.verdict.unconfirmedWhy}`, color: "warning", icon: "i-lucide-circle-alert" }),
+    onTimeout: (p) => toaster()?.add({ title: L.card.verdict.unconfirmed, description: `${p.task} : ${L.card.verdict.unconfirmedWhy}`, color: "warning", icon: "i-lucide-circle-alert" }),
     now: () => new Date().toISOString(),
     setTimer: (fn, ms) => setTimeout(fn, ms),
     clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),

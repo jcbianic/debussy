@@ -2,7 +2,8 @@
 import type { Card, CardDetail, StepId } from "~/data/types";
 type Tab = "cadrage" | "livraison" | "pistes" | "questions" | "diff" | "tests" | "ecrans" | "metriques" | "sessions" | "postmortem";
 const props = defineProps<{ card: Card; detail: CardDetail; focus: StepId | null; tabs?: string[] }>();
-const usage = computed(() => useGateway().has("card-usage"));
+const gateway = useGateway();   // dans setup() : un `useGateway()` dans un computed s'exécute hors composant (avertissement inject())
+const usage = computed(() => gateway.has("card-usage"));
 const emit = defineEmits<{ "open-tab": [tab: Tab] }>();
 
 const stepId = computed<StepId>(() => props.focus ?? props.detail.steps.find((s) => s.status === "now")?.step ?? props.card.step);

@@ -3,7 +3,9 @@ Les routes suivent src/gateway/http.ts de Debussy (mêmes chemins, mêmes formes
 from __future__ import annotations
 
 import asyncio
+import os
 import re
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -13,6 +15,7 @@ from starlette.concurrency import run_in_threadpool
 from . import commands
 from . import detail as detail_mod
 from . import host as host_mod
+from . import journal
 from .models import CONTRACT_VERSION
 from . import sessions as sess_mod
 from . import stream
@@ -22,7 +25,11 @@ from .state import SOURCE
 async def lifespan(_: FastAPI):
     # Le premier calcul à froid coûte ~6 s (7 300 sessions, git pour les vieilles cartes) : fait au démarrage, pas à la 1re requête.
     warm = asyncio.create_task(run_in_threadpool(SOURCE.current))   # noqa: F841 (gardée vivante jusqu au yield)
-    yield
+    journal.started(SOURCE)
+    try:
+        yield
+    finally:
+        journal.stopped(SOURCE)
 
 
 app = FastAPI(title="guildery-gateway", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -32,9 +39,17 @@ def respond(body, status: int = 200) -> JSONResponse:
     return JSONResponse(body, status_code=status, headers={"cache-control": "no-store"})
 
 
+app.add_middleware(journal.Journal, source=SOURCE)
+
+
 @app.get("/api/health")
 def health() -> dict:
-    return {"ok": True, "v": CONTRACT_VERSION}
+    """Vivante, et de quoi comprendre une coupure : depuis quand, combien a coûté le dernier recalcul, quel âge a le snapshot, combien de flux
+    SSE sont ouverts, combien de threads attendent le verrou. Ne recalcule rien (une santé qui attend un recalcul ne dirait rien)."""
+    age, took = SOURCE.age_s(), SOURCE.last_compute_s
+    return {"ok": True, "v": CONTRACT_VERSION, "pid": os.getpid(), "uptimeS": round(time.monotonic() - journal.STARTED),
+            "recomputeMs": None if took is None else round(took * 1000), "snapshotAgeS": None if age is None else round(age, 1),
+            "sseClients": stream.CLIENTS, "waiting": SOURCE.waiting}
 
 
 @app.get("/api/state")

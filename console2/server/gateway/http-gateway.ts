@@ -2,6 +2,7 @@
 // Il valide tout ce qui arrive (parseSnapshot) : un cœur d'une autre version de contrat est refusé, pas deviné.
 // Le cœur exige un Host 127.0.0.1:<port> et aucun en-tête Origin : l'URL de base doit donc être en 127.0.0.1.
 import { parseSnapshot, type ArtifactFile, type CardDetailView, type Command, type ConsumptionRow, type EffectiveSettingsView, type HostView, type Receipt, type SessionDetailView, type SessionView, type SettingsHistoryEntry, type SettingsSchemaView, type Snapshot } from "../../contract/contract.ts";
+import { createLinkLog, type LinkLog } from "./linklog.ts";
 import { RELAYED_HEADERS, type ArtifactRelay, type RelayingGateway, type StreamOptions } from "./artifact.ts";
 
 // Le cœur répond 404 sur une route qu'il ne sert pas (cœur plus ancien que la tranche 5) : ce n'est pas une panne.
@@ -13,7 +14,7 @@ export const STREAM_SILENCE_MS = 45_000;
 // Le cœur ne la croit que si la console lui parle depuis cette machine (J3, contrôle d'accès des verdicts).
 export type SendContext = { clientIp?: string };
 export const CLIENT_IP_HEADER = "x-guildery-client-ip";
-export type HttpGatewayOptions = { fetch?: typeof fetch; reconnectMs?: number; silenceMs?: number };
+export type HttpGatewayOptions = { fetch?: typeof fetch; reconnectMs?: number; silenceMs?: number; log?: LinkLog };
 
 const isReceipt = (value: unknown): value is Receipt => {
   const r = value as Receipt | null;
@@ -23,6 +24,8 @@ const isReceipt = (value: unknown): value is Receipt => {
 export function createHttpGateway(baseUrl: string, options: HttpGatewayOptions = {}): RelayingGateway {
   const base = baseUrl.replace(/\/+$/, "");
   const doFetch = options.fetch ?? fetch;
+  // Une ligne par transition de la liaison (linklog.ts), pour tous les abonnements de ce processus.
+  const link = options.log ?? createLinkLog();
 
   // L'artefact du cœur, en flux avec ses en-têtes : 404 = absent (undefined) ; toute autre réponse non valide est une panne (lève).
   async function relayArtifact(task: string, path: string): Promise<ArtifactRelay | undefined> {
@@ -171,6 +174,7 @@ export function createHttpGateway(baseUrl: string, options: HttpGatewayOptions =
             const response = await doFetch(`${base}/api/stream`, { headers: { accept: "text/event-stream" }, signal: AbortSignal.any([stopped.signal, attempt.signal]) });
             if (!response.ok || !response.body) throw new Error(`le cœur répond ${response.status} sur /api/stream`);
             report(true);
+            link.connected();
             arm();
             const reader = response.body.getReader();
             const decoder = new TextDecoder();
@@ -188,14 +192,18 @@ export function createHttpGateway(baseUrl: string, options: HttpGatewayOptions =
               }
             }
             report(false);
+            link.broken("flux fermé", "le cœur a terminé le flux");
           } catch (error) {
-            if (stopped.signal.aborted) return;
+            if (stopped.signal.aborted) { link.closed(); return; }
             report(false);
-            console.error("Console : flux du cœur interrompu, nouvelle tentative", (attempt.signal.reason as Error | undefined)?.message ?? (error as Error).message);
+            const silent = attempt.signal.aborted && attempt.signal.reason instanceof Error;
+            const cause = (attempt.signal.reason as Error | undefined)?.message ?? (error as Error).message;
+            link.broken(silent ? "flux muet" : "erreur", cause);
           } finally {
             clearTimeout(silence);
           }
           await new Promise((r) => setTimeout(r, options.reconnectMs ?? 1000));
+          if (!stopped.signal.aborted) link.retrying();
         }
       })();
       return stop;

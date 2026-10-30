@@ -5,7 +5,8 @@ const props = defineProps<{ detail: CardDetail }>();
 const { comments, draftCount, addComment, removeComment, sendComments, full, isSending } = useCardDetail(props.detail.task);
 const toast = useToast();
 // Lecture seule tant que le cœur ne sait pas recevoir de commentaires : pas de « + », pas de barre « Renvoyer », pas de brouillons.
-const readonly = computed(() => !useGateway().has("card-comments"));
+const gateway = useGateway();   // dans setup() : un `useGateway()` dans un computed s'exécute hors composant (avertissement inject())
+const readonly = computed(() => !gateway.has("card-comments"));
 const diff = computed(() => props.detail.diff);
 const files = computed(() => diff.value?.files ?? []);
 const idx = ref(0);
