@@ -7,12 +7,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import threading
 import time
 from datetime import datetime, timezone
+from pathlib import Path
 
-from . import commands, landing
+from . import commands, journal, landing
 from . import thread as thread_mod
 from . import quota as quota_mod
 from . import stats as stats_mod
@@ -110,17 +112,67 @@ class Raw:
         self.threads = threads
 
 
-class Source:
-    """Le snapshot courant. Recalculé au plus toutes les `ttl` secondes ; `rev` : parti de l'horloge au démarrage
-    (comme Debussy, pour qu'un redémarrage ne repasse jamais sous la rev vue), puis +1 exactement quand le contenu change."""
+def _scan(path: Path, deep: bool = False, only_dirs: bool = False) -> list:
+    """(nom, mtime, taille) des entrées d'un dossier (récursif si `deep`) : l'empreinte bon marché d'une source. Absent : []."""
+    out: list = []
+    try:
+        with os.scandir(path) as it:
+            for e in it:
+                try:
+                    isdir = e.is_dir(follow_symlinks=False)
+                    if isdir and deep:
+                        out.append((e.name, e.stat().st_mtime_ns))   # le dossier, puis ce qu'il contient
+                        out.extend(_scan(Path(e.path), True))
+                    elif not (only_dirs and not isdir):
+                        st = e.stat()
+                        out.append((e.name, st.st_mtime_ns, st.st_size))
+                except OSError:
+                    continue
+    except OSError:
+        pass
+    return sorted(out)
 
-    def __init__(self, ttl: float = 2.0):
-        self.ttl, self._lock = ttl, threading.Lock()
+
+def _stat(path: Path) -> list:
+    try:
+        st = path.stat()
+        return [(path.name, st.st_mtime_ns, st.st_size)]
+    except OSError:
+        return []
+
+
+class Source:
+    """Le snapshot courant, recalculé seulement quand l'état a pu changer.
+
+    Un JETON de changement bon marché (`token()` : mtime et taille des sources que le calcul lit, voir MAPPING.md § 18) est relevé au plus
+    toutes les `ttl` secondes ; inchangé, le snapshot en cache est resservi sans calcul ; au plus toutes les `safety` secondes il est recalculé
+    quand même (une source oubliée). Un recalcul se fait en arrière-plan, un à la fois : les lecteurs reçoivent le dernier snapshot
+    (stale-while-revalidate) au lieu d'attendre ; seul le tout premier appel attend. `ttl == 0` : synchrone, toujours recalculé (les tests).
+    `fresh()` (après une commande) recalcule tout de suite, en attendant un recalcul en cours.
+    `rev` : parti de l'horloge au démarrage (comme Debussy, pour qu'un redémarrage ne repasse jamais sous la rev vue), puis +1 exactement
+    quand le contenu change."""
+
+    def __init__(self, ttl: float = 2.0, safety: float = 20.0):
+        self.ttl, self.safety, self._lock, self._meta = ttl, safety, threading.Lock(), threading.Lock()
         self._rev, self._digest, self._at, self._raw = int(time.time() * 1000), None, 0.0, None
+        self._tok, self._checked, self._busy = None, 0.0, False
+        self.recomputes = 0                        # nombre de recalculs faits (tests, /api/health)
         self.last_compute_s: float | None = None   # durée du dernier recalcul (journal.py, /api/health)
         self.computed_mono: float | None = None    # quand il s'est terminé (monotonic) : l'âge du snapshot
         self.waiting = 0                           # threads qui attendent le verrou du snapshot (pendant un recalcul)
         self.running = 0   # toutes les sessions en cours de la machine (le pool, /api/host) ; sessionsRunning n'en compte qu'une partie
+
+    def token(self) -> str:
+        """L'empreinte des sources lues par compute() : messages (bridge/inbox, outbox), sessions, cadrages, journal des événements,
+        file d'attente des Go, preuves déposées, rapports d'étude, et les fichiers de operating/ (PAUSE, NO_IMPROVE, REMOTE_*, thèmes,
+        modules, workflows…) et runtime/ (usage.json)."""
+        m = v1.load()
+        h = hashlib.sha1()
+        for part in (_scan(m.INBOX, True), _scan(m.OUTBOX, True), _scan(m.SESSIONS), _scan(m.LOG / "proposals"), _scan(m.LOG / "events"),
+                     _scan(m.IMPROVE_QUEUE), _scan(m.HOME / "bridge/review"), _scan(m.HOME / "departments", only_dirs=True),
+                     _scan(m.HOME / "operating"), _stat(m.HOME / "runtime/usage.json")):
+            h.update(repr(part).encode())
+        return h.hexdigest()
 
     def compute(self) -> Raw:
         t0 = time.monotonic()
@@ -165,26 +217,46 @@ class Source:
             self._digest, self._rev = digest, self._rev + (1 if self._digest is not None else 0)
         return Raw(cards, sess, Snapshot(rev=self._rev, at=now_iso(), **body), threads)
 
-    def pair(self) -> Raw:
+    def _recompute(self) -> Raw:
+        """Un recalcul, sous le verrou (un seul à la fois). Le jeton est relevé AVANT : un changement pendant le calcul en provoque un autre."""
+        tok = self.token()
         self._acquire()
         try:
-            if self._raw is None or time.monotonic() - self._at >= self.ttl:
-                self._raw, self._at = self.compute(), time.monotonic()
-            return self._raw
+            raw = self.compute()
+            self._raw, self._at, self._tok, self._checked = raw, time.monotonic(), tok, time.monotonic()
+            self.recomputes += 1
+            return raw
         finally:
             self._lock.release()
+            self._busy = False
+
+    def _background(self) -> None:
+        try:
+            self._recompute()
+        except Exception as e:   # noqa: BLE001 : le lecteur garde l'ancien snapshot ; la panne est dite dans le journal
+            journal.emit("error", "recompute", exc=f"{type(e).__name__}: {e}"[:200])
+
+    def pair(self) -> Raw:
+        if self._raw is None or self.ttl <= 0:
+            if self.ttl > 0 or self._raw is None:
+                self._busy = True
+            return self._recompute()
+        now = time.monotonic()
+        if not self._busy and now - self._checked >= self.ttl:
+            with self._meta:   # un seul lecteur relève le jeton
+                if not self._busy and now - self._checked >= self.ttl:
+                    self._checked = now
+                    if now - self._at >= self.safety or self.token() != self._tok:
+                        self._busy = True
+                        threading.Thread(target=self._background, name="snapshot-recompute", daemon=True).start()
+        return self._raw
 
     def current(self) -> Snapshot:
         return self.pair().snap
 
     def fresh(self) -> Snapshot:
         """Le snapshot recalculé maintenant (après une écriture : le reçu porte la rev qui la contient)."""
-        self._acquire()
-        try:
-            self._raw, self._at = self.compute(), time.monotonic()
-            return self._raw.snap
-        finally:
-            self._lock.release()
+        return self._recompute().snap
 
     def age_s(self) -> float | None:
         """L'âge du dernier snapshot calculé (None avant le premier) : sans rien recalculer."""

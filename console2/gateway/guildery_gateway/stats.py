@@ -82,5 +82,5 @@ def stats_view(cards: list[dict], views: dict, lands: dict[str, list[dict]], now
     if (unpub := _unpublished_commits()) is not None:
         out["unpublished"] = sum(
             1 for pid in shipped
-            if any(c in unpub for e in landing.events_of(pid) if landing.is_success(e) for c in (e.get("commits") or []) if isinstance(c, str)))
+            if any(c in unpub for e in lands.get(f"improve-{pid}", []) if landing.is_success(e) for c in (e.get("commits") or []) if isinstance(c, str)))
     return StatsView(**out)
