@@ -57,6 +57,14 @@ if [ "${1:-}" = api ]; then
   jq -r "$filter" "$f"; exit
 fi
 case " $* " in *" pr view "*) [ ! -f "$FAKE_DIR/pr-view" ] || { cat "$FAKE_DIR/pr-view"; exit 0; } ;; esac
+# pr list --head <branch>: the open PRs heads.json gives that branch; gh-list-fails: gh failing.
+case " $* " in *" pr list "*)
+  [ ! -f "$FAKE_DIR/gh-list-fails" ] || exit 1
+  [ -f "$FAKE_DIR/heads.json" ] || exit 0
+  head="" filter=.
+  while [ $# -gt 0 ]; do case $1 in --head) head=$2; shift 2 ;; --jq) filter=$2; shift 2 ;; *) shift ;; esac; done
+  jq -r --arg h "$head" ".[\$h] // [] | $filter" "$FAKE_DIR/heads.json"; exit ;;
+esac
 exit 0
 '''
 
@@ -346,12 +354,12 @@ class Cloud(unittest.TestCase):
             time.sleep(0.1)
         self.assertEqual(self.git(wt, "rev-parse", "HEAD"), head)
 
-    def review_worktree(self, branch: str) -> Path:
-        """A builder's worktree where bin/pr-review looks for it, its branch pushed; PR #12 is on it."""
+    def review_worktree(self, branch: str, base: str = "main") -> Path:
+        """A builder's worktree where bin/pr-review looks for it, its branch and base pushed; PR #12 is on it."""
         wt = self.inklyne / ".claude/worktrees" / branch
         self.git(self.inklyne, "worktree", "add", "-q", "-b", branch, str(wt), "main")
-        self.git(wt, "push", "-q", "origin", branch)
-        (self.fake / "pr-view").write_text(f"{branch} main\n")
+        self.git(wt, "push", "-q", "origin", branch, f"main:refs/heads/{base}")
+        (self.fake / "pr-view").write_text(f"{branch} {base}\n")
         return wt
 
     def test_review_refuses_a_diverged_worktree_untouched(self):
@@ -373,6 +381,43 @@ class Cloud(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(self.git(wt, "rev-parse", "HEAD"), mine)
         self.assertEqual(self.rec(r.stdout.strip().splitlines()[-1])["role"], "review-12")
+
+    def review_prompt(self, r) -> str:
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return (self.home / "runtime/sessions" / f"{r.stdout.strip().splitlines()[-1]}.prompt.md").read_text()
+
+    def test_review_of_a_stack_floor_marks_it_and_says_so(self):
+        """Base = the head of open PR #11: the prompt's This run says so, the marker holds #11."""
+        self.review_worktree("7-fix-thing", "6-below")
+        (self.fake / "heads.json").write_text(json.dumps({"6-below": [{"number": 11}]}))
+        prompt = self.review_prompt(self.run_bin("pr-review", "12", "--force", "--force-unknown"))
+        self.assertIn("- Stack floor: base 6-below is the head of open PR #11\n", prompt)
+        self.assertEqual((self.home / "runtime/review-floor/pr12").read_text().strip(), "11")
+
+    def test_a_release_or_auto_base_is_no_floor_and_clears_the_marker(self):
+        """A root (no open PR on its base) or an auto/* batch (its PR not even asked for): no floor."""
+        (self.fake / "heads.json").write_text(json.dumps({"auto/2026-10-26": [{"number": 30}]}))
+        marker = self.home / "runtime/review-floor/pr12"
+        for branch, base in (("7-fix-thing", "release/1.5.0"), ("8-other", "auto/2026-10-26")):
+            with self.subTest(base=base):
+                self.review_worktree(branch, base)
+                marker.parent.mkdir(parents=True, exist_ok=True)
+                marker.write_text("11\n")   # left by its review as a floor
+                (self.fake / "gh.calls").unlink(missing_ok=True)
+                prompt = self.review_prompt(self.run_bin("pr-review", "12", "--force", "--force-unknown"))
+                self.assertNotIn("Stack floor", prompt.split("## This run", 1)[1])
+                self.assertFalse(marker.exists())
+                lists = [c for c in (self.fake / "gh.calls").read_text().splitlines() if "pr list" in c]
+                self.assertEqual(lists, [f"-R o/inklyne pr list --state open --head {base} --json number --jq .[0].number // empty"]
+                                 if base.startswith("release/") else [])
+
+    def test_gh_failing_is_no_floor(self):
+        self.review_worktree("7-fix-thing", "6-below")
+        (self.fake / "heads.json").write_text(json.dumps({"6-below": [{"number": 11}]}))
+        (self.fake / "gh-list-fails").touch()
+        prompt = self.review_prompt(self.run_bin("pr-review", "12", "--force", "--force-unknown"))
+        self.assertNotIn("Stack floor", prompt.split("## This run", 1)[1])
+        self.assertFalse((self.home / "runtime/review-floor/pr12").exists())
 
 
 class PushGuard(unittest.TestCase):

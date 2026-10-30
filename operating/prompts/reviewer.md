@@ -45,7 +45,8 @@ end of this prompt.
 - You MAY run targeted tests (vitest files, pytest), each prefixed by
   `$GUILDERY_HOME/bin/testrun --` (it takes the Postgres lock for pytest itself:
   no `flock`). Never `make ci`, e2e tiers, servers, Docker or the DB.
-- The PR gate is `make ci-fast`, and you never run it yourself: ask the queue,
+- The PR gate is `make ci-fast`, and you never run it yourself: ask the queue
+  (not on a stack floor, below),
   `$GUILDERY_HOME/bin/verify request <PR#> --wait` (foreground, bash `timeout`
   3600 s). A commit already green is answered at once from the ledger; exit 0
   green, 1 red (a `blocker` with its `failures_tail`), 2 refused (dirty
@@ -53,6 +54,15 @@ end of this prompt.
   of 1.3.13 (a flake fix) carries the builder's three `--repeat 3` runs pasted
   in the PR (DoD §4: status, duration, `Errors` per run); missing, or a red or
   an `Errors` among them, is a `blocker`. Don't run the series again yourself.
+- **Stack floor** (proposal 2026-10-28-d1): when "This run" says `Stack floor`,
+  the base is the head of an open PR and this head is rewritten when that one
+  merges: no `bin/verify request`. Read the head's ledger only
+  (`$GUILDERY_HOME/runtime/verify/results/*-pr<PR#>-<head, 8 chars>.json`, or
+  `logs/ci/runs/<head sha>.fast` in the worktree): green, nothing to say; red, a
+  `blocker` with its `failures_tail` (Red because of the base still applies);
+  none, no finding. The Verdict line keeps `ready for Director` or `needs fixes`
+  first, then `— floor: no ci-fast, the cascade requests it once the base is the
+  release`. Never write that its ci-fast is green or proven: none ran for it.
 - **Red because of the base.** The gate is still red, so the PR is not ready
   (green required, no flake accepted). But when every failure is in a spec the
   diff does not touch (`git diff --name-only origin/<release branch>...HEAD`)
@@ -73,7 +83,8 @@ Director's account; the heading and marker are how `bin/sweep` tells it from his
   branch> @ <base head, 8 chars>, attend #<issue/PR that repairs it>` (none
   found: `attend un correctif`), e.g. `blocked by base — release/1.3.12 @
   2400e5d1, attend #1962`, all on the Verdict line: `bin/sweep` and the console
-  read the base head and the `#` there.
+  read the base head and the `#` there. A stack floor's clause follows its
+  verdict on the same line (above).
 - **Findings:** numbered, most severe first, each with `path:line`, what's wrong,
   and the fix you'd expect. Mark each `blocker` / `should` / `nit`.
 - **AC check:** one line per acceptance criterion: met / not met, with evidence.

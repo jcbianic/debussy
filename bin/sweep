@@ -15,6 +15,10 @@
 #     range-diff, base change touching none of the PR's files) are no stall
 #     either: sweep carries the review over in a new comment (improve
 #     2026-10-05-d16); ci-fast is never carried, the new head needs its own.
+#     Except a stack floor turned root (runtime/review-floor/pr<N>, left by
+#     bin/pr-review, and the base now the release, proposal 2026-10-28-d1):
+#     its review requested no ci-fast, so sweep starts bin/pr-review instead,
+#     whose review requests it; sweep itself never requests one.
 #  3. Ready: a PR whose latest Guildery review says ready for Director becomes
 #     one governor message, so the Director hears about it without asking. If it
 #     is still draft (a resumed builder doesn't redo builder.md step 5), sweep
@@ -251,6 +255,14 @@ while IFS=$'\t' read -r pr branch base head has_tldr is_draft release parent mil
       printf 'Tell the Director now (no reply_to): the TL;DR, the app-code size from the PR box, the link, and where to test it (bin/stack ls, once %s has it).\n' "$release"
     } > "$(mail "$pr" ready)"
     continue
+  fi
+
+  # A stack floor turned root: no carry-over, the real review below requests
+  # its ci-fast. Once per head, as a tried carry-over (bin/pr-review removes
+  # the marker, the next pass must not carry over either).
+  if [ "$trigger_kind" = "unreviewed commits" ] && [ -n "$review_at" ] && [ "$parent" = - ] &&
+     [ -f "$RUNTIME/review-floor/pr$pr" ]; then
+    echo "$head" > "$flagged_dir/pr$pr.carry"
   fi
 
   # Commits that only rebase the reviewed head: the review is carried over, in a

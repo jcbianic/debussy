@@ -4,7 +4,10 @@ only a refusal is, quoting it; a review-<pr> start already waiting in
 runtime/spawn-queue/ on the PR's worktree counts as actioned; a "needs fixes"
 review stays a mail. A ready review takes a draft PR out of draft and is
 announced once, unless the PR is labelled status:blocked (improve-2026-10-24-d1).
-gh and bin/pr-review are simulated."""
+A head that only rebases the reviewed one carries the review over, except for a
+stack floor turned root (runtime/review-floor/pr<N>, proposal 2026-10-28-d1):
+its review is started instead, once per head.
+gh and bin/pr-review are simulated; the rebase is a real git one."""
 import json
 import os
 import shutil
@@ -15,8 +18,9 @@ from tests.support import ROOT, tmp_home
 
 PR, BRANCH = 42, "41-some-fix"
 
-# gh: the open PR list, its commits and comments from state.json, everything
-# else empty; --jq applied by jq like gh does. Each call recorded.
+# gh: the open PR list, its commits and comments, the force-push timeline from
+# state.json, everything else empty; --jq applied by jq like gh does. Each call
+# recorded, each `pr comment --body-file -` body kept in comments.out.
 FAKE_GH = r'''#!/usr/bin/env python3
 import json, os, subprocess, sys
 a = sys.argv[1:]
@@ -29,8 +33,13 @@ if a[:2] == ["pr", "list"]:
     data = st["prs"] if "open" in a else []
 elif a[:2] == ["pr", "view"]:
     data = st["views"][a[2]]
+elif a[:2] == ["pr", "comment"]:
+    with open(os.path.join(d, "comments.out"), "a") as f:
+        f.write(sys.stdin.read() + "\0")
+    sys.exit(0)
 elif a[:2] == ["api", "graphql"]:
-    data = {"data": {"repository": {"pullRequest": {"timelineItems": {"nodes": []}}, "pullRequests": {"nodes": []}}}}
+    data = {"data": {"repository": {"pullRequest": {"timelineItems": {"nodes": st.get("timeline", [])}},
+                                    "pullRequests": {"nodes": []}}}}
 elif a[:1] == ["api"]:
     data = []
 else:
@@ -72,12 +81,13 @@ class SweepStalled(unittest.TestCase):
             "INKLYNE_DIR": str(h / "inklyne"), "INKLYNE_REPO": "o/r",
             "SECRETS_FILE": str(h / "absent.env"), "GUILDERY_CACHE": str(h / "absent/cache")}
 
-    def state(self, comments: list, draft=False, labels=()):
-        pr = {"number": PR, "headRefName": BRANCH, "baseRefName": "release/1.5.0", "headRefOid": "a" * 40,
+    def state(self, comments: list, draft=False, labels=(), head="a" * 40, base="release/1.5.0",
+              committed="2026-10-19T08:00:00Z", timeline=(), more_prs=()):
+        pr = {"number": PR, "headRefName": BRANCH, "baseRefName": base, "headRefOid": head,
               "body": "TL;DR x", "isDraft": draft, "labels": [{"name": l} for l in labels],
               "milestone": {"title": "1.5.0"}}
-        (self.fake / "state.json").write_text(json.dumps({"prs": [pr], "views": {str(PR): {
-            "commits": [{"committedDate": "2026-10-19T08:00:00Z"}], "comments": comments}}}))
+        (self.fake / "state.json").write_text(json.dumps({"prs": [*more_prs, pr], "timeline": list(timeline),
+            "views": {str(PR): {"commits": [{"committedDate": committed}], "comments": comments}}}))
 
     def sweep(self, pr_review: str = "start"):
         r = subprocess.run([str(self.home / "bin/sweep")], env=self.env | {"FAKE_PR_REVIEW": pr_review},
@@ -102,6 +112,126 @@ class SweepStalled(unittest.TestCase):
         f = self.fake / "gh.calls"
         calls = f.read_text().splitlines() if f.exists() else []
         return [c for c in calls if c.startswith(("pr ready", "pr edit"))]
+
+    def comments(self) -> list:
+        f = self.fake / "comments.out"
+        return [c for c in f.read_text().split("\0") if c] if f.exists() else []
+
+    def carried(self) -> list:
+        return [json.loads(l) for f in sorted((self.home / "memory/log/events").glob("*.jsonl"))
+                for l in f.read_text().splitlines() if '"review.carried"' in l]
+
+    def git(self, *args) -> str:
+        return subprocess.run(["git", "-C", str(self.home / "inklyne"), *args], capture_output=True, text=True,
+                              check=True, env=self.env | {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
+                                                          "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}).stdout.strip()
+
+    def commit(self, name: str) -> str:
+        (self.home / "inklyne" / name).write_text(name + "\n")
+        self.git("add", name)
+        self.git("commit", "-qm", name)
+        return self.git("rev-parse", "HEAD")
+
+    def rebased(self, *bases: str) -> tuple:
+        """inklyne with a bare origin: R0, C1 on the PR's branch, R1 on release/1.5.0
+        (also pushed as each of `bases`), C1 rebased onto R1. Returns (C1, C1 rebased)."""
+        origin = self.home / "origin.git"
+        self.git("init", "-q", "--bare", str(origin))
+        self.git("init", "-q", "-b", "release/1.5.0")
+        self.git("remote", "add", "origin", str(origin))
+        self.commit("r0.txt")
+        self.git("checkout", "-q", "-b", BRANCH)
+        c1 = self.commit("c1.txt")
+        self.git("checkout", "-q", "release/1.5.0")
+        r1 = self.commit("r1.txt")
+        for b in ("release/1.5.0", *bases):
+            self.git("push", "-q", "origin", f"{r1}:refs/heads/{b}")
+        self.git("checkout", "-q", BRANCH)
+        self.git("rebase", "-q", "release/1.5.0")
+        return c1, self.git("rev-parse", "HEAD")
+
+    FLOOR = ("## Guildery review\n**Verdict:** ready for Director — floor: no ci-fast, "
+             "the cascade requests it once the base is the release\n<!-- guildery -->\n")
+
+    def floor_rebased(self, base="release/1.5.0", more_prs=()):
+        """A floor review at 09:00, then a force-push at 10:00 that only rebases its head."""
+        c1, c1r = self.rebased(*([base] if base != "release/1.5.0" else []))
+        self.state([{"createdAt": "2026-10-19T09:00:00Z", "body": self.FLOOR}], head=c1r, base=base,
+                   committed="2026-10-19T10:00:00Z", more_prs=more_prs, timeline=[
+                       {"__typename": "HeadRefForcePushedEvent", "createdAt": "2026-10-19T10:00:00Z",
+                        "beforeCommit": {"oid": c1, "committedDate": "2026-10-19T08:00:00Z"},
+                        "afterCommit": {"oid": c1r}}])
+        return c1r
+
+    def floor_marker(self):
+        m = self.home / f"runtime/review-floor/pr{PR}"
+        m.parent.mkdir(parents=True)
+        m.write_text("41\n")
+        return m
+
+    def again(self, pr_review="start"):
+        (self.home / "runtime/sweep.last").unlink()
+        self.sweep(pr_review)
+
+    def test_a_rebase_only_head_carries_the_review_over(self):
+        """Without the floor marker, a ready review, floor clause included, is carried over."""
+        head = self.floor_rebased()
+        self.sweep()
+        [comment] = self.comments()
+        self.assertIn("## Guildery review (reconduite)", comment)
+        self.assertIn("ready for Director — floor: no ci-fast", comment)
+        self.assertEqual([(e["pr"], e["new"]) for e in self.carried()], [(PR, head)])
+        self.assertEqual(self.pr_review_calls(), [])
+
+    def test_a_floor_turned_root_is_reviewed_not_carried_over_once_per_head(self):
+        head = self.floor_rebased()
+        marker = self.floor_marker()
+        self.sweep()
+        self.assertEqual(self.pr_review_calls(), [str(PR)])
+        self.assertEqual(self.comments(), [])
+        self.assertEqual(self.carried(), [])
+        self.assertEqual((self.home / f"runtime/sweep-flagged/pr{PR}.carry").read_text().strip(), head)
+        marker.unlink()   # what bin/pr-review does at the root review
+        self.again()
+        self.assertEqual(self.pr_review_calls(), [str(PR)])
+        self.assertEqual(self.comments(), [])
+        self.assertEqual(self.carried(), [])
+        self.assertEqual(self.mails(), [])
+
+    def test_a_floor_still_stacked_is_carried_over(self):
+        below = {"number": 41, "headRefName": "40-below", "baseRefName": "release/1.5.0", "headRefOid": "b" * 40,
+                 "body": "TL;DR y", "isDraft": False, "labels": [], "milestone": {"title": "1.5.0"}}
+        self.floor_rebased(base="40-below", more_prs=[below])
+        self.floor_marker()
+        self.sweep()
+        [comment] = self.comments()
+        self.assertIn("## Guildery review (reconduite)", comment)
+        self.assertEqual(len(self.carried()), 1)
+        self.assertEqual(self.pr_review_calls(), [])
+
+    def test_a_red_root_review_after_the_floor_is_a_stall_never_ready(self):
+        """QA's case: the root review's ci-fast came back red, a needs fixes newer than the head."""
+        self.test_a_floor_turned_root_is_reviewed_not_carried_over_once_per_head()
+        st = json.loads((self.fake / "state.json").read_text())
+        st["views"][str(PR)]["comments"].append(
+            {"createdAt": "2026-10-19T11:00:00Z", "body": "## Guildery review\n**Verdict:** needs fixes — ci-fast rouge\n"})
+        (self.fake / "state.json").write_text(json.dumps(st))
+        self.again()
+        self.again()
+        [mail] = self.mails()
+        self.assertIn("needs-fixes review at 2026-10-19T11:00:00Z", mail)
+        self.assertEqual(self.ready_mails(), [])
+        self.assertEqual(self.comments(), [])
+        self.assertEqual(self.pr_review_calls(), [str(PR)])
+
+    def test_a_floor_verdict_reads_ready(self):
+        self.state([{"createdAt": "2026-10-19T09:00:00Z", "body": self.FLOOR}])
+        self.sweep()
+        self.again()
+        [mail] = self.ready_mails()
+        self.assertIn("is ready for the Director", mail)
+        self.assertEqual(self.mails(), [])
+        self.assertEqual(self.pr_review_calls(), [])
 
     def test_unreviewed_commits_start_the_review_and_mail_nothing(self):
         self.state([])

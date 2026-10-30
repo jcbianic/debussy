@@ -43,6 +43,12 @@ concurrent runs share it]. Result: timeouts, flaky reds, 10+ minute runs.
   and read later); a request for a commit already green is answered from the ledger
   (`make ci-status`) without running. Same commit queued twice = one run, unless asked
   with `--repeat N` (below).
+- Stack floors (proposal 2026-10-28-d1): the review of a PR whose base is the head of an
+  open PR (not `auto/*`; `bin/pr-review` says `Stack floor` in its prompt) requests
+  nothing: its head is rewritten when the PR below merges. It reads the head's ledger
+  only, a red one stays a blocker. The rewritten head's ci-fast is requested once the
+  base is the release, by the review `bin/sweep` starts then (no carry-over for a floor
+  turned root); `bin/release-merge` (green ci-fast on the exact head) stays the guard.
 - `full` mode runs only as a release's final run (`bin/verify release`, below), a
   dependency lot's (`bin/verify deps`, below) and an auto lot's (`bin/verify auto`, below);
   `request --mode full` stays refused.

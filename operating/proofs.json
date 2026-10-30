@@ -9,7 +9,7 @@
  "defaults": {"thème": "clair", "langue": "fr", "appareil": "desktop"},
  "types": [
   {"id": "tests-verts", "label": "Tests verts (ci-fast)", "for": ["inklyne"], "required": true, "axes": false,
-   "when": "Toujours : aucune PR ne passe en revue sans make ci-fast vert sur sa tête.",
+   "when": "Toujours, sauf PR empilée (base = tête d'une PR ouverte, hors auto/*) : sa relecture lit le registre sans le demander ; le ci-fast vert de la tête est exigé dès que sa base est la release, et au merge.",
    "how": "Le builder la demande à la file de vérification (bin/verify request <pr> --wait), jamais make ci-fast à la main ; un commit déjà vert répond depuis le registre (norms/L5-quality.md, DoD 4)."},
   {"id": "serie-repetee", "label": "Série répétée", "for": ["inklyne"], "required": false, "axes": false,
    "when": "Un correctif de flake : le test doit tenir plusieurs runs de suite.",

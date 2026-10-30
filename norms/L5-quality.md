@@ -31,6 +31,11 @@ for how work is packaged for the Director.
    runs on PRs). Agents get it through the verification queue, one run at a time
    on the machine: `bin/verify request <pr> --wait`, never `make ci-fast` by hand.
    A commit already green is answered from the ledger without running.
+   **Exception, PR empilée** (QA, proposition 2026-10-28-d1) : une PR dont la
+   base est la tête d'une PR ouverte (hors `auto/*`) n'a pas besoin de ci-fast
+   vert pour sa relecture ; le builder l'a demandé sur sa tête (builder.md:36),
+   un registre rouge reste un blocker. Son ci-fast est demandé par la relecture
+   qui suit quand sa base devient la release, et reste exigé au merge.
    **Repeated runs** (Director, grill 1.3.13 q13, 2026-10-03): a test PR of 1.3.13
    (a flake fix) proves itself with `bin/verify request <pr> --wait --repeat 3`:
    three runs of its head commit in a row through the same queue, each recorded
