@@ -5,6 +5,7 @@ import os
 import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -14,7 +15,8 @@ os.environ.pop("GUILDERY_HOME", None)
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 NOW = datetime.now(timezone.utc)
-DAY = NOW.date().isoformat()
+# Le jour de la v1 est celui de Paris (bin/console PARIS) : en UTC, ce test échouait chaque nuit entre minuit et 1 h à Paris (l'id d'une idée porte déjà le lendemain).
+DAY = NOW.astimezone(ZoneInfo("Europe/Paris")).date().isoformat()
 
 
 def stamp(minutes_ago: int) -> str:
