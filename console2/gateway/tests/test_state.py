@@ -39,7 +39,7 @@ def test_steps_and_cards_follow_the_v1_stages(client):
 
 def test_nothing_absent_is_made_up(client):
     s = client.get("/api/state").json()
-    assert s["capabilities"] == ["verdict"]   # J3 : le verdict seul
+    assert s["capabilities"] == ["verdict", "close", "problem"]   # verdict, close, problem (commands.SERVED)
     assert s["sessionsRunning"] == 1 and s["sessionsWhere"] == {"local": 1, "cloud": 0}   # la session du governor n'est pas comptée
     assert "sessions" not in s["unavailable"]
     for k in ("conversations", "contexts", "agents-switch", "card-usage", "consumption", "settings-read"):

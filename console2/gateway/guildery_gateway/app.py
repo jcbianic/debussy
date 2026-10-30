@@ -1,4 +1,4 @@
-"""L'application FastAPI. Lecture seule, sauf POST /api/command (verdict seul, commands.py).
+"""L'application FastAPI. Lecture seule, sauf POST /api/command (verdict, close, problem : commands.py).
 Les routes suivent src/gateway/http.ts de Debussy (mêmes chemins, mêmes formes d'erreur)."""
 from __future__ import annotations
 
@@ -112,9 +112,14 @@ async def command(request: Request) -> JSONResponse:
         if why:
             raise commands.Refused(403, commands.refusal("conflict", why))
         raw = commands.decode(body)
-        if raw.get("kind") != "verdict":
-            raise commands.Refused(501, commands.refusal("unsupported", "commande non prise en charge : cette passerelle ne sert que le verdict"))
-        task, answer, note = commands.parse_verdict(raw)
+        kind = raw.get("kind")
+        if kind == "problem":
+            pid = await run_in_threadpool(commands.send_idea, commands.parse_problem(raw))
+            snap = await run_in_threadpool(SOURCE.fresh)
+            return respond({"ok": True, "task": pid, "rev": snap.rev})
+        if kind not in ("verdict", "close"):
+            raise commands.Refused(501, commands.refusal("unsupported", "commande non prise en charge : cette passerelle sert verdict, close et problem"))
+        task, answer, note = commands.parse_verdict(raw) if kind == "verdict" else (commands.parse_close(raw), "close", "")
         await run_in_threadpool(commands.send_verdict, task, answer, note)
         snap = await run_in_threadpool(SOURCE.fresh)
         return respond({"ok": True, "task": task, "rev": snap.rev})

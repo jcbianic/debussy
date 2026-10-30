@@ -116,7 +116,7 @@ def test_reject_is_close(client):
 
 # ── ce que la passerelle ne sert pas ──
 @pytest.mark.parametrize("command", [
-    {"kind": "close", "task": A1}, {"kind": "problem", "description": "x"}, {"kind": "retry", "task": A1},
+    {"kind": "retry", "task": A1}, {"kind": "message", "task": A1, "text": "t"},
     {"kind": "answer", "task": A1, "question": "q", "text": "t"}, {"kind": "quota-refresh"}, {"kind": "nimportequoi"}, {},
 ])
 def test_any_other_command_is_unsupported(client, command):
@@ -196,8 +196,9 @@ def test_no_improve_refuses_go_and_reframe_but_accepts_close(client):
 
 
 # ── accès ──
-def test_capabilities_announce_the_verdict(client):
-    assert client.get("/api/state").json()["capabilities"] == ["verdict"]
+def test_capabilities_announce_what_is_served_and_only_that(client):
+    caps = client.get("/api/state").json()["capabilities"]
+    assert caps == ["verdict", "close", "problem"] and "retry" not in caps   # la v1 ne sait pas relancer : pas annoncé
 
 
 def test_lan_client_through_the_console_is_allowed(client):
@@ -279,7 +280,7 @@ def test_browser_requests_content_type_and_host_are_refused(client):
     assert post(client, ok, headers={"content-type": "text/plain"}).status_code == 415
     assert post(client, ok, headers={"x-autre": "1"}).status_code == 415
     assert post(gw(host="evil.example:8910"), ok).status_code == 403
-    assert post(gw(host="localhost:8910"), json.dumps({"kind": "close"})).status_code == 501   # localhost est admis
+    assert post(gw(host="localhost:8910"), json.dumps({"kind": "retry", "task": A1})).status_code == 501   # localhost est admis
     assert written() == []
 
 
@@ -287,3 +288,128 @@ def test_the_gateway_listens_on_loopback_only():
     from pathlib import Path
     text = (Path(__file__).resolve().parents[3] / "bin/gateway").read_text()
     assert re.search(r'--host "\$\{GATEWAY_HOST:-127\.0\.0\.1\}"', text)
+
+
+# ── close (la même chose que le verdict reject) ──
+def close(c, task, **kw):
+    return post(c, {"kind": "close", "task": task}, **kw)
+
+
+def test_close_writes_the_same_message_as_reject(client, wakes):
+    r = close(client, A1)
+    assert r.status_code == 200 and r.json() == {"ok": True, "task": A1, "rev": client.get("/api/state").json()["rev"]}
+    (f,) = written()
+    m, body = meta(f)
+    assert m["proposal"] == A1 and m["answer"] == "close" and m["to"] == "governor" and m["thread"] == f"proposal-{A1}" and "Fermer" in body
+    assert wakes == [1] and card(client, A1)["step"] == "closed"
+
+
+def test_close_twice_or_on_a_terminal_card_is_a_conflict_and_writes_once(client):
+    assert close(client, A1).status_code == 200
+    for task in (A1, D1, E1):
+        r = close(client, task)
+        assert r.status_code == 409 and r.json()["error"]["code"] == "conflict" and "déjà livrée ou fermée" in r.json()["error"]["message"]
+    assert len(written()) == 1
+
+
+@pytest.mark.parametrize("command", [{"kind": "close"}, {"kind": "close", "task": "../x"}, {"kind": "close", "task": A1, "note": "x"}, {"kind": "close", "task": 3}])
+def test_malformed_close_is_invalid(client, command):
+    r = post(client, command)
+    assert r.status_code == 400 and r.json()["ok"] is False and r.json()["error"]["code"] == "invalid"
+    assert written() == []
+
+
+def test_close_of_an_unknown_card_is_invalid(client):
+    r = close(client, f"{DAY}-zz9")
+    assert r.status_code == 400 and r.json()["error"] == {"code": "invalid", "message": "amélioration introuvable", "field": "task"}
+    assert written() == []
+
+
+def test_close_is_allowed_under_no_improve(client):
+    flag = HOME / "operating/NO_IMPROVE"
+    flag.write_text("Director\n")
+    assert close(client, A1).status_code == 200 and len(written()) == 1   # `later` et `close` restent permis (v1)
+    flag.unlink()
+
+
+def test_close_off_lan_is_403_and_writes_nothing(client):
+    before = tree()
+    r = close(client, A1, headers={**JSON, commands.CLIENT_IP_HEADER: "203.0.113.9"})
+    assert r.status_code == 403 and r.json()["ok"] is False
+    assert tree() == before
+
+
+# ── problem (le dépôt d'une idée, /api/idea de la v1) ──
+def problem(c, description="Le bouton Go est trop petit sur téléphone", **kw):
+    return post(c, {"kind": "problem", "description": description, **kw.pop("extra", {})}, **kw)
+
+
+def test_problem_drops_an_idea_for_aiops_with_the_v1_meta(client, wakes):
+    r = problem(client)
+    assert r.status_code == 200 and r.json()["rev"] == client.get("/api/state").json()["rev"]
+    pid = r.json()["task"]
+    assert re.fullmatch(rf"{DAY}-d\d+", pid)
+    (f,) = written()
+    m, body = meta(f)
+    assert m["idea"] == pid and m["to"] == "ops" and m["thread"] == f"proposal-{pid}" and m["from"] == "director" and m["via"] == "console" and m["channel"] == "console"
+    assert "proposal" not in m and "answer" not in m and body.startswith("Le bouton Go est trop petit sur téléphone")
+    assert wakes == [1]
+    c = card(client, pid)
+    assert c["step"] == "framing" and "framing" not in c and c["title"] == "Le bouton Go est trop petit sur téléphone"
+
+
+def test_problem_context_self_is_accepted_and_trimmed(client):
+    r = problem(client, "  une idée  ", extra={"context": "self"})
+    assert r.status_code == 200 and meta(written()[0])[1].startswith("une idée") and card(client, r.json()["task"])["title"] == "une idée"
+
+
+@pytest.mark.parametrize("command", [
+    {"kind": "problem"}, {"kind": "problem", "description": ""}, {"kind": "problem", "description": "   "}, {"kind": "problem", "description": 3},
+    {"kind": "problem", "description": "x" * 2001}, {"kind": "problem", "description": "x", "context": "production"},
+    {"kind": "problem", "description": "x", "task": A1},
+])
+def test_malformed_problem_is_invalid_and_writes_nothing(client, command):
+    r = post(client, command)
+    assert r.status_code == 400 and r.json()["ok"] is False and r.json()["error"]["code"] == "invalid" and r.json()["error"]["field"]
+    assert written() == []
+
+
+def test_problem_twice_in_a_row_is_a_conflict_and_writes_once(client):
+    assert problem(client).status_code == 200
+    r = problem(client)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "conflict" and "déjà déposée" in r.json()["error"]["message"]
+    assert len(written()) == 1
+    assert problem(client, "une autre idée").status_code == 200   # un texte différent n'est pas un doublon
+    assert len(written()) == 2
+
+
+def test_an_old_identical_idea_is_not_a_duplicate(client, monkeypatch):
+    assert problem(client).status_code == 200
+    monkeypatch.setattr(commands, "DUPLICATE_IDEA_S", 0)
+    assert problem(client).status_code == 200
+    assert len(written()) == 2
+
+
+def test_problem_is_refused_under_no_improve_without_writing(client):
+    flag = HOME / "operating/NO_IMPROVE"
+    flag.write_text("Director\n")
+    r = problem(client)
+    assert r.status_code == 409 and r.json()["error"] == {"code": "conflict", "message": v1.load().IMPROVE_OFF_MSG}
+    assert written() == []
+    flag.unlink()
+
+
+def test_problem_off_lan_is_403_and_writes_nothing(client):
+    before = tree()
+    r = problem(client, headers={**JSON, commands.CLIENT_IP_HEADER: "203.0.113.9"})
+    assert r.status_code == 403 and r.json()["ok"] is False and tree() == before
+    assert problem(gw("203.0.113.9")).status_code == 403 and written() == []
+    assert problem(client, headers={**JSON, "origin": "http://evil.example"}).status_code == 403 and written() == []
+
+
+def test_problem_unwritable_inbox_is_unavailable(client, monkeypatch):
+    def boom(path, d):
+        raise PermissionError(13, "Permission denied")
+    monkeypatch.setattr(v1.load(), "act", boom)
+    r = problem(client)
+    assert r.status_code == 503 and r.json()["error"]["code"] == "unavailable"

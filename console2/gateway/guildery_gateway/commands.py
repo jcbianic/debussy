@@ -1,9 +1,10 @@
-"""POST /api/command : la seule commande servie est le verdict sur une carte. Il passe par la règle de la v1
-(`act("/api/proposal", …)` de bin/console, en processus) : cette passerelle ne réécrit aucune règle de refus,
-elle traduit le contrat de Debussy vers la v1 et la réponse de la v1 vers un reçu.
+"""POST /api/command : les commandes servies sont `verdict`, `close` (même chose que le verdict `reject`) et `problem` (le dépôt
+d'une idée). Elles passent par les règles de la v1 (`act("/api/proposal", …)`, `act("/api/idea", …)` de bin/console, en processus) :
+cette passerelle ne réécrit aucune règle de refus, elle traduit le contrat de Debussy vers la v1 et la réponse de la v1 vers un reçu.
 
-Mapping (MAPPING.md § 4) : validate -> go, adjust -> reframe (note obligatoire), reject -> close.
-Hors de ce périmètre, « unsupported » (autre commande, verdict `later` qui n'existe pas dans le contrat).
+Mapping (MAPPING.md §§ 4 et 14) : validate -> go, adjust -> reframe (note obligatoire), reject et close -> close ; problem -> /api/idea.
+Hors de ce périmètre, « unsupported » (toute autre commande, dont `retry` que la v1 ne sait pas faire, et le verdict `later`
+qui n'existe pas dans le contrat).
 
 Contrôle d'accès : l'IP du client RÉEL (relayée par la console Nuxt dans X-Guildery-Client-Ip, crue seulement si le pair
 direct est loopback) doit être locale (loopback ou LAN_NET) ou un appareil autorisé quand l'accès distant est ouvert
@@ -16,6 +17,8 @@ import ipaddress
 import json
 import re
 import threading
+import time
+from datetime import datetime, timezone
 from typing import Any
 
 from . import v1
@@ -23,7 +26,9 @@ from .steps import BUILDING, GO_SENT, step_of
 
 CLIENT_IP_HEADER = "x-guildery-client-ip"
 MAX_BODY = 4096                      # octets : un verdict + une note de 2000 caractères tient dans ce plafond
-MAX_NOTE = 2000                      # contract.ts MAX_DESCRIPTION
+MAX_NOTE = 2000                      # contract.ts MAX_DESCRIPTION (la description d'une idée a le même plafond)
+DUPLICATE_IDEA_S = 300               # la même idée redéposée dans ce délai : double clic ou onglet périmé, refusée (conflict)
+SERVED = ("verdict", "close", "problem")   # Snapshot.capabilities
 TASK = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$", re.I)   # contract.ts TASK
 V1_ID_MAX = 40                       # act() tronque l'id à 40 caractères : au-delà il désignerait une autre carte
 VERDICTS = {"validate": "go", "adjust": "reframe", "reject": "close"}
@@ -34,6 +39,7 @@ V1_REFUSALS = (   # (début du message, code, champ)
     ("amélioration introuvable", "invalid", "task"),
     ("une note est requise", "invalid", "note"),
     ("réponse inconnue", "invalid", "verdict"),
+    ("idée vide", "invalid", "description"),
 )   # tout autre refus de la v1 (auto-amélioration suspendue, pas encore cadrée, déjà livrée ou fermée) : conflict
 
 _lock = threading.Lock()   # un verdict à la fois : la garde « déjà tranchée » et l'écriture ne se croisent pas
@@ -88,9 +94,7 @@ def parse_verdict(raw: Any) -> tuple[str, str, str]:
     extra = sorted(set(raw) - {"kind", "task", "verdict", "note"})
     if extra:
         raise Refused(400, refusal("invalid", f"champ inconnu : {extra[0]}", extra[0]))
-    task = raw.get("task")
-    if not isinstance(task, str) or not TASK.match(task):
-        raise Refused(400, refusal("invalid", "identifiant de tâche invalide", "task"))
+    task = _task(raw)
     verdict = raw.get("verdict")
     if verdict == "later":
         raise Refused(501, refusal("unsupported", "« Plus tard » n'existe pas dans le contrat : verdict non pris en charge", "verdict"))
@@ -100,6 +104,36 @@ def parse_verdict(raw: Any) -> tuple[str, str, str]:
     if not isinstance(note, str) or len(note) > MAX_NOTE:
         raise Refused(400, refusal("invalid", f"note : texte de {MAX_NOTE} caractères au plus", "note"))
     return task, VERDICTS[verdict], note
+
+
+def _task(raw: dict) -> str:
+    task = raw.get("task")
+    if not isinstance(task, str) or not TASK.match(task):
+        raise Refused(400, refusal("invalid", "identifiant de tâche invalide", "task"))
+    return task
+
+
+def parse_close(raw: dict) -> str:
+    """La tâche d'une commande `close` : même chemin que le verdict `reject` (answer `close` de la v1)."""
+    extra = sorted(set(raw) - {"kind", "task"})
+    if extra:
+        raise Refused(400, refusal("invalid", f"champ inconnu : {extra[0]}", extra[0]))
+    return _task(raw)
+
+
+def parse_problem(raw: dict) -> str:
+    """La description d'une commande `problem` (contract.ts : texte non vide, 2000 caractères au plus, rogné). Le seul contexte est `self`."""
+    extra = sorted(set(raw) - {"kind", "description", "context"})
+    if extra:
+        raise Refused(400, refusal("invalid", f"champ inconnu : {extra[0]}", extra[0]))
+    text = raw.get("description")
+    if not isinstance(text, str) or not text.strip():
+        raise Refused(400, refusal("invalid", "description manquante", "description"))
+    if len(text.strip()) > MAX_NOTE:
+        raise Refused(400, refusal("invalid", f"description trop longue ({MAX_NOTE} caractères max)", "description"))
+    if raw.get("context", "self") != "self":
+        raise Refused(400, refusal("invalid", "contexte inconnu : cette instance n'en déclare qu'un, « self »", "context"))
+    return text.strip()
 
 
 def decode(body: bytes) -> dict:
@@ -138,3 +172,20 @@ def send_verdict(task: str, answer: str, note: str) -> str:
         except OSError as e:
             raise Refused(503, refusal("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}"))
         return out["id"]
+
+
+def send_idea(text: str) -> str:
+    """L'idée déposée par la fonction de la v1 (`act("/api/idea")`) ; rend son id. Refused sinon. Rien n'est écrit en cas de refus
+    (NO_IMPROVE et idée vide sont refusés par la v1 avant toute écriture)."""
+    m = v1.load()
+    with _lock:
+        wanted, now = m.clean(text, 4000), time.time()
+        for x in m.messages():   # garde propre à cette passerelle : la v1 laisse déposer deux fois la même idée
+            if x["inbound"] and x["idea"] and x["body"].split(m.IDEA_TAIL)[0].strip() == wanted and now - (m.parse_ts(x["at"]) or datetime.fromtimestamp(0, timezone.utc)).timestamp() < DUPLICATE_IDEA_S:
+                raise Refused(409, refusal("conflict", f"idée déjà déposée à l'instant ({x['idea']}) : elle est en cours de cadrage"))
+        try:
+            return m.act("/api/idea", {"text": text})["id"]
+        except ValueError as e:
+            raise v1_refusal(e)
+        except OSError as e:
+            raise Refused(503, refusal("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}"))
