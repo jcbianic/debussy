@@ -2,7 +2,7 @@
 export default defineNuxtConfig({
   compatibilityDate: "2026-10-01",
   modules: ["@nuxt/ui", "@nuxt/fonts"],
-  css: ["~/assets/css/main.css", "~/assets/css/skins.css"],
+  css: ["~/assets/css/main.css", "~/assets/css/skins.css", "~/assets/css/releases.css"],
   colorMode: { preference: "system", fallback: "light", classSuffix: "" },
   // Le superviseur (src/supervisor) choisit le dossier de sortie : chaque release est autonome.
   nitro: { output: { dir: process.env.CONSOLE_OUTPUT_DIR ?? ".output" } },
