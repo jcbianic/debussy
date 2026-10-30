@@ -333,3 +333,49 @@ Seule extension du contrat vendu, additive et marquée : `VerdictKind` gagne `la
 - **Passerelle** : `later` -> `act("/api/proposal", {answer: "later"})`, même chemin, mêmes gardes que le verdict (carte inconnue 400 ; livrée, fermée, pas encore cadrée, déjà `go-sent`/`building` : 409 ; note facultative ≤ 2000 caractères ; `NO_IMPROVE` : permis, comme dans la v1 ; accès hors LAN : 403 sans écriture). Le garde « déjà tranchée » compte aussi pour `later` : sur une carte au Go donné, la réponse `later` la ferait repasser à l'étape « à décider » dans `improvements()`.
 - **Ce que le contrat ne peut pas dire** : aucun champ « reportée » (`FramingView.status` : awaiting-verdict | validated | adjusting | rejected). La carte reste à `awaiting-verdict`, identique, sa `rev` change (la v1 écrit « pas maintenant » dans `why`) ; le report se lit dans le fil de la carte (verdict). La console reste honnête : bouton « Pas maintenant » (visible si `later` est annoncé, note facultative), pas de changement d'étape anticipé (`optimistic.ts` : la surcouche ne verrouille que les boutons jusqu'au snapshot confirmant), confirmation par toast « Mise de côté : pas maintenant ».
 - Limite : un second `later` sur la même carte écrit un second message (la v1 ne l'interdit pas) ; le bouton est verrouillé pendant l'envoi.
+
+## 20. Releases du produit (extension de contrat, lecture seule)
+
+Debussy n'a pas cette notion (sa « release » est une version de son cœur). Le contrat est donc une **extension Guildery**, à côté du contrat vendu et jamais dedans : `console2/contract-guildery/releases.ts` (types, `ReleaseCommand`, `ReleasePlanFile`), implémentée par `guildery_gateway/release_models.py` (Pydantic, mêmes noms) et `guildery_gateway/releases.py` (lecture). Le test `test_releases.py` compare les portes, les niveaux, les états et les `unavailable` de ce fichier TypeScript aux modèles Python.
+
+**Annonce** : `Snapshot.features` contient `releases` quand `runtime/console-gh.json` (le cache GitHub que la boucle de `bin/console` écrit) est lisible et porte sa liste. La console l'attend par `providesFeature` (positif seulement, ADR 0012). Sans lui, `/api/releases` et `/api/release/:id` répondent 404 `invalid`.
+
+**Aucun appel réseau** : la passerelle ne lance ni `gh` ni `git fetch`. Elle recharge le cache de la v1 (`gh_cache_load`) puis appelle `release_view` de la v1 sur chaque release : la même fonction sur le même état. La fraîcheur est donc celle de la boucle de la v1 (`CACHE["gh"]`, `gh_at`) ; le calcul est mémorisé 20 s et par mtime du cache et du plan (`TTL_S`).
+
+| Endpoint | Contenu | Source |
+|---|---|---|
+| `GET /api/releases` | `ReleasesView` : liste ordonnée, `base` (dernière fusionnée), `next` (le numéro que chaque nature prendrait), `unavailable` | cache `gh`, archives, plan |
+| `GET /api/release/:id` | `ReleaseDetailView` : `row` + `scope`, `grill`, `build`, `review`, `straighten`, `ci`, `notes`, `ship`, `postmortem`, `facts` | `release_view` (v1), archives |
+
+**Lignes de la liste** : en tête les fusionnées (les 5 dernières archives `bridge/archives/<v>.release.json`), puis les releases en route dans l'ordre de la v1 (`version_key`), puis les planifiées dans l'ordre du plan. Les fusionnées et les releases en route sont `pinned` (on ne les déplace pas). Les lots `auto/` et `deps/` sont des lignes `kind: auto|deps`, sans portes ni type. `type` = `nature_of(version)` de la v1 (x.y.z avec z>0 patch, x.y.0 mineure, x.0.0 majeure ; `next` n'a pas de nature).
+
+**Portes** (`gates_of`, une `GateView` par porte, 10 pour une release) : la v1 dit le niveau par ses contrôles (`ship.checks`, niveaux `ok|info|warn|bad`), la passerelle n'invente rien.
+
+| Porte | `done` quand | `you` quand | Compteurs `done/total` |
+|---|---|---|---|
+| scope | contrôle `scope` ok (cadrage validé) | sinon | issues couvertes / issues du jalon |
+| grill | `gate.open` | questions `stakes: high` sans réponse tranchée (`later` ne tranche pas) | questions à enjeu fort tranchées / total |
+| build | `review.integrated` | jamais (`active`) | PR fusionnées / PR |
+| review | contrôle `review` ok | constats sans réponse, ou contrôle non ok | constats répondus / constats ; `locked` tant que les PR ne sont pas intégrées et qu'aucune revue n'existe |
+| straighten | `straight.checks` sans point ouvert | jamais (`active`) | contrôles en ordre / contrôles |
+| ci | dernier `make ci` de release vert (`ci_runs`) | jamais (`active`, `locked` avant revue et mise au carré propres) | 1/1 |
+| notes | contrôle `notes` ok | jamais | 1 si ok |
+| ship | `merged_main` | `ship.ready` | |
+| publish | `merged_main` (l'archive suppose le déploiement) | | `locked` + raison avant : **non modélisé** |
+| postmortem | | | toujours `active` : **pas de journal d'incidents** |
+
+Chaque porte porte sa `reason` (le libellé du contrôle de la v1, la raison du grill) pour que l'écran dise pourquoi.
+
+**Écarts avec le prototype de l'artefact (à décider côté écran)**
+1. **Le type ne fait pas le numéro.** Le prototype recalcule la version selon l'ordre et le type ; dans Guildery, le nom de la branche est choisi au lancement (`next_number(nature, taken, tags)`) et une release en route a déjà le sien. Une release **planifiée** (sans branche) porte `provisional: true` : son numéro est celui que sa nature prendrait aujourd'hui (`next`), il n'est pas stable.
+2. **Pas d'ordre de la file côté v1** : la v1 trie par version. L'ordre des planifiées vient du plan (`operating/release-plan.json`, `ReleasePlanFile`), que la v1 ne lit pas.
+3. **Budget** (`$` et jours) : n'existe pas dans la v1 ; porté par le plan, donc `budget` absent jusqu'au premier réglage. `spentUsd` est le coût des sessions de la release (`facts.cost_usd`), pas celui des PR du produit.
+4. **Scope** : la v1 a un texte de direction (`release-priorities.json`) et un cadrage validé par le Directeur, pas de priorités classées ni de tailles/coûts par ticket (`scope-priorities`, `scope-estimates` dans `unavailable`).
+5. **Grill** : le modèle réel est plus riche que le prototype (tours, thème, responsable, `stakes`, contexte long, approche, options `{key,label,effect}`, recommandation, fil des réponses). Les suggestions « par Product » du prototype sont la `recommendation` ; la discussion avec nouvelles options n'existe pas (le fil est lecture seule).
+6. **Revue** : même verdicts (`fix|issue|accept`), mais un constat porte `detail`, `evidence`, `proposal`, `effort`, `recommendation` : pas de diff ni d'écran en preuve par constat (`unavailable` à venir : la v1 ne les produit pas).
+
+**Plan** (`ReleasePlanFile`, `operating/release-plan.json`) : `order` (ids : versions et `p-…`), `budgets` (par id), `planned` (releases sans branche : `id`, `type`, `title`, `direction`, `createdAt`). Lecture seulement pour l'instant ; un type inconnu est ignoré, un id absent de `order` passe après les autres.
+
+**Commandes** (`ReleaseCommand`) : déclarées, **non servies**. `capabilities` reste `["verdict"]`, tout autre `kind` répond `unsupported` (501). Quand elles le seront : `release-plan-*` écrivent le plan (Data, en place, comme `release-priorities.json`) ; `release-direction`, `grill-answer`, `review-answer`, `ship-merge` appellent les actes de la v1 (`/api/priority`, `/api/grill/answer`, `/api/review/answer`, `/api/ship/merge`) en processus, avec les mêmes garde-fous que le verdict (J3).
+
+**Constaté sur l'état vivant (2026-10-30)** : `base` 1.5.1 ; en route `next`, 1.5.2 (patch), 1.6.0 (mineure : 58 questions, 16 constats, 55 PR) ; lots `auto-2026-10-26` et `auto-2026-11-02` ; 5 fusionnées en archive.

@@ -18,6 +18,7 @@ from . import commands
 from . import detail as detail_mod
 from . import host as host_mod
 from . import journal
+from . import releases as rel_mod
 from .models import CONTRACT_VERSION
 from . import sessions as sess_mod
 from . import stream
@@ -99,6 +100,20 @@ def session(ident: str) -> JSONResponse:
     raw = SOURCE.pair()
     s = next((x for x in sess_mod.exposed(raw.sessions) if x["id"] == ident), None)
     return respond(sess_mod.detail_view(s).dump()) if s else respond(NOT_FOUND, 404)
+
+
+@app.get("/api/releases")
+def releases() -> JSONResponse:
+    """Les releases du produit (releases.py, extension Guildery) : lues dans le cache GitHub de la v1, sans appel réseau."""
+    if not rel_mod.available():
+        return respond(NOT_FOUND, 404)
+    return respond(rel_mod.listing().dump())
+
+
+@app.get("/api/release/{ident}")
+def release(ident: str) -> JSONResponse:
+    body = rel_mod.detail(ident) if rel_mod.available() else None
+    return respond(body.dump()) if body else respond(NOT_FOUND, 404)
 
 
 @app.get("/api/card/{task}")

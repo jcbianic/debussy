@@ -18,6 +18,7 @@ from . import commands, journal, landing
 from . import thread as thread_mod
 from . import quota as quota_mod
 from . import stats as stats_mod
+from . import releases as rel_mod
 from . import sessions as sess_mod
 from . import v1
 from .clock import now_iso, utc
@@ -208,7 +209,7 @@ class Source:
             contexts=[Context(id=SELF, label="Self")], steps=STEPS,
             cards=[views[c["id"]] for c in cards],
             versions=Versions(), incidents=[], capabilities=list(CAPABILITIES),
-            unavailable=[f for f in FUTURE_FEATURES if f not in PRODUCED], features=[],
+            unavailable=[f for f in FUTURE_FEATURES if f not in PRODUCED], features=["releases"] if rel_mod.available() else [],
             agents=agents_view(), sessionsRunning=shown, sessionsWhere={"local": shown, "cloud": 0},
             quota=quota_mod.quota_view(), stats=stats_mod.stats_view(cards, views, lands),
         )
