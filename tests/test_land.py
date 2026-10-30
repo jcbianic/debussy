@@ -32,7 +32,7 @@ FILES = {
     "tests/cases": "one\ntwo\nthree\n",
     "lib.txt": "base\n",
     ".gitignore": "__pycache__/\nruntime/\nmemory/\n",
-    "console2/.gitignore": "node_modules\n.nuxt-build\n.output\n.output.new\n.output.old\n.output.next\n",
+    "console2/.gitignore": "node_modules\n.output\n.output.new\n.output.old\n.output.next\n",
 }
 
 
@@ -268,10 +268,10 @@ esac
         self.assertIn("console2 build ok", r.stdout)
         pnpm = self.calls("pnpm.log")
         self.assertEqual([c.split(" |")[0] for c in pnpm], ["install --frozen-lockfile", "build"])
-        # beside what serves, never in .nuxt, the core read at run time
+        # beside what serves, the core read at run time
         self.assertIn(f"out=", pnpm[1])
         self.assertIn("/console2/.output.new ", pnpm[1])
-        self.assertIn("build=.nuxt-build", pnpm[1])
+        self.assertIn("build= ", pnpm[1])   # a copy of its own: never the dev's .nuxt
         self.assertTrue(pnpm[1].endswith("core="))
         self.assertTrue((self.home / "console2/.output/server/index.mjs").read_text().startswith("build "))
         self.assertIn("v1", (self.home / "console2/.output/server/index.mjs").read_text())

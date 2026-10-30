@@ -4,10 +4,11 @@
 #                         (127.0.0.1:3150 par défaut, guildery.conf), face à la passerelle
 #                         http://127.0.0.1:${GATEWAY_PORT:-8910} (bin/gateway). Lecture seule.
 #   bin/console2 build    construit console2/ de CET arbre dans console2/.output.new, à côté de
-#                         .output : rien de ce qui sert (ni .nuxt, le dossier de travail du mode dev)
-#                         n'est touché. `pnpm install --frozen-lockfile` d'abord si node_modules manque
-#                         ou est plus ancien que le lockfile. C'est bin/land qui le lance (dans le
-#                         worktree, avant la fusion), puis met .output.new en place avant le restart.
+#                         .output : rien de ce qui sert (ni .nuxt ni node_modules de la console dev de
+#                         cet arbre) n'est touché, le build se fait dans une copie temporaire des
+#                         fichiers de console2/ (pnpm install --frozen-lockfile, pnpm build). C'est
+#                         bin/land qui le lance (dans le worktree, avant la fusion), puis met
+#                         .output.new en place avant le restart.
 # La console v2 n'a AUCUN login : son instantané est lisible de tout ce qui l'atteint. L'écoute par
 # défaut est donc la boucle locale ; CONSOLE2_BIND=0.0.0.0 est un choix explicite du Director.
 # Le build n'est JAMAIS fait au démarrage : un démarrage lent ferait juger l'unité « activating » par
@@ -21,21 +22,23 @@ cmd=${1:-serve}
 
 build() {
   command -v pnpm >/dev/null 2>&1 || { echo "console2 build: pnpm introuvable dans le PATH" >&2; exit 1; }
-  cd "$here/console2"
-  # Le dossier de travail du build n'est pas .nuxt : une console dev qui tourne dans cet arbre le garde.
-  export CONSOLE_BUILD_DIR=.nuxt-build CI=true
+  # Dans une copie de console2/ (les fichiers suivis et non ignorés : ni node_modules, ni .nuxt, ni
+  # .output*, ni le .venv de la passerelle) : la console dev qui tourne dans cet arbre garde son .nuxt
+  # et ses node_modules, et le build ne dépend que de ce que git voit. (Pas de .nuxt ailleurs :
+  # tsconfig.json étend .nuxt/tsconfig.json.)
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/console2-build.XXXXXX")
+  trap 'rm -rf "$tmp"' EXIT
+  out="$here/console2/.output.new"
+  (cd "$here" && git ls-files -z --cached --others --exclude-standard -- console2 | tar --null -T - -cf -) | tar -C "$tmp" -xf -
+  cd "$tmp/console2"
+  export CI=true
   # Le cœur est lu à l'exécution (NUXT_CORE_URL, posé au service), jamais figé au build.
-  unset CONSOLE_CORE_URL NUXT_CORE_URL
-  if [ ! -f node_modules/.modules.yaml ] || [ pnpm-lock.yaml -nt node_modules/.modules.yaml ] \
-     || [ package.json -nt node_modules/.modules.yaml ]; then
-    echo "console2 build: pnpm install --frozen-lockfile"
-    pnpm install --frozen-lockfile
-  fi
-  rm -rf .output.new .nuxt-build
-  CONSOLE_OUTPUT_DIR="$PWD/.output.new" CONSOLE_BUILD_ID="$(git -C "$here" rev-parse --short HEAD 2>/dev/null || echo build)" \
-    pnpm build
-  rm -rf .nuxt-build
-  [ -f .output.new/server/index.mjs ] || { echo "console2 build: pas de .output.new/server/index.mjs après le build" >&2; exit 1; }
+  unset CONSOLE_CORE_URL NUXT_CORE_URL CONSOLE_BUILD_DIR
+  echo "console2 build: pnpm install --frozen-lockfile"
+  pnpm install --frozen-lockfile
+  rm -rf "$out"
+  CONSOLE_OUTPUT_DIR="$out" CONSOLE_BUILD_ID="$(git -C "$here" rev-parse --short HEAD 2>/dev/null || echo build)" pnpm build
+  [ -f "$out/server/index.mjs" ] || { echo "console2 build: pas de console2/.output.new/server/index.mjs après le build" >&2; exit 1; }
   echo "console2 build: ok (console2/.output.new)"
 }
 

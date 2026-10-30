@@ -277,3 +277,19 @@ Même circuit que le verdict (§§ 4 et 8) : `POST /api/command` ; mêmes protec
 **`later`** : n'existe pas au contrat (`VerdictKind` = validate/adjust/reject) ; la v1 le sait (réponse `later`, « Pas maintenant : ne la repropose pas avant qu'elle expire »). Proposition au Director, non faite : une commande `later` côté Guildery supposerait de modifier le contrat vendu (propriété de Debussy) ; en attendant le verdict `later` reste `unsupported`.
 
 **Console** : rien à changer dans `console2/app` : `NewTask`, la colonne « Cadrage » (`BoardColumn` `canAdd`), la barre latérale, les boutons « Fermer » (`closable`) et « Relancer » (`RetryButton`) testent `gw.can(kind)` sur `Snapshot.capabilities`. Les deux premiers paraissent maintenant, le dernier non.
+
+## 15. J4 : service permanent (2026-10-30)
+
+Deux unités Linux (`ops/systemd/guildery-gateway.service`, `guildery-console2.service`), le lanceur `bin/console2`,
+`CONSOLE2_BIND` (127.0.0.1) et `CONSOLE2_PORT` (3150) dans `guildery.conf`, une étape de build dans `bin/land`
+(README, « Service permanent »). Rien n'est installé ni activé : c'est au Director (procédure dans le README).
+
+- **Circuit d'installation** : il n'y a pas d'installateur systemd dans `bin/` (`bin/doctor` et les `bin/install*`
+  n'en parlent pas) ; les unités existantes sont liées à la main dans `~/.config/systemd/user/`
+  (`operating/runtime.md`). J4 suit ce circuit, sans l'automatiser.
+- **macOS** : pas d'agent launchd pour les deux services (`bin/launchd` ne connaît que tick, console, responder,
+  sync). Non fait volontairement : `bin/lib/svc` mappe `guildery-gateway` sur `app.guildery.gateway`, non chargé,
+  donc `is-active` dit inactive et `bin/land` ne les juge ni ne les redémarre (« restart by hand »). Un plist ne
+  s'ajoute que si le Director veut la console v2 permanente sur un Mac.
+- **Hors périmètre de `bin/land`** : `console2/gateway/` (Python) ne déclenche pas de build Nuxt ; les `.md` de
+  `console2/` ne déclenchent ni build ni restart.

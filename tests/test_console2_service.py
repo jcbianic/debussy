@@ -63,10 +63,13 @@ class Launcher(unittest.TestCase):
         (self.tmp / "bin/console2").write_text((ROOT / "bin/console2").read_text())
         (self.tmp / "bin/console2").chmod(0o755)
         (self.tmp / "console2").mkdir()
+        (self.tmp / "console2/package.json").write_text("{}\n")
+        (self.tmp / "console2/pnpm-lock.yaml").write_text("lock\n")
+        subprocess.run(["git", "init", "-q", str(self.tmp)], check=True)   # the build copies what git sees
         shim = self.tmp / "shim"
         shim.mkdir()
         for name in ("node", "pnpm"):
-            (shim / name).write_text(f'#!/bin/sh\n{{ echo "{name} $*"; env | grep -E "^(NITRO_|NUXT_|CONSOLE_)"; }} >> "{self.tmp}/{name}.log"\n')
+            (shim / name).write_text(f'#!/bin/sh\n{{ echo "{name} $*"; env | grep -E "^(NITRO_|NUXT_|CONSOLE_)"; true; }} >> "{self.tmp}/{name}.log"\n')
             (shim / name).chmod(0o755)
         self.env = {k: v for k, v in os.environ.items()
                     if not re.match(r"(CONSOLE|NITRO|NUXT|GATEWAY|GUILDERY)", k)}
@@ -115,7 +118,7 @@ class Launcher(unittest.TestCase):
         log = (self.tmp / "pnpm.log").read_text()
         self.assertIn("pnpm install --frozen-lockfile", log)
         self.assertIn("pnpm build", log)
-        self.assertIn("CONSOLE_BUILD_DIR=.nuxt-build", log)
+        self.assertNotIn("CONSOLE_BUILD_DIR", log)   # a copy of its own, not the dev's .nuxt
         self.assertIn(f"CONSOLE_OUTPUT_DIR={self.tmp}/console2/.output.new", log)
         self.assertNotIn("CONSOLE_CORE_URL", log)
         self.assertTrue((self.tmp / "console2/.output/server/index.mjs").exists(), "the served build is untouched")

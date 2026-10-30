@@ -30,6 +30,94 @@ CONSOLE_CORE_URL=http://127.0.0.1:8910 pnpm exec nuxt dev --port 3150 --host 127
 
 8910 est le port de la passerelle (piste A, `bin/gateway`). Rien n'est configuré de ce côté ici.
 
+## Service permanent (J4)
+
+Deux unités systemd utilisateur, `ops/systemd/` (même esprit que `guildery-console.service`, `Restart=always`,
+`RestartSec=5`, PATH Node 24 par le drop-in `guildery-.service.d`) :
+
+| Unité | Lanceur | Écoute | Rôle |
+|---|---|---|---|
+| `guildery-gateway.service` | `bin/gateway` | 127.0.0.1:8910 | la passerelle, lecture de l'état du checkout dont elle sort (`GUILDERY_STATE_HOME` = `GUILDERY_HOME`) |
+| `guildery-console2.service` | `bin/console2` | `CONSOLE2_BIND`:`CONSOLE2_PORT`, 127.0.0.1:3150 | le serveur Nuxt de **production** (`node console2/.output/server/index.mjs`), `NUXT_CORE_URL=http://127.0.0.1:8910` ; `After=`/`Wants=` de la passerelle |
+
+**Écoute : la boucle locale par défaut.** La console v2 n'a aucun login et son instantané est lisible de tout ce qui
+l'atteint. L'ouvrir au réseau local est un acte explicite du Director : un drop-in de l'unité
+(`systemctl --user edit guildery-console2`, puis `[Service]` `Environment=CONSOLE2_BIND=0.0.0.0`, puis
+`systemctl --user restart guildery-console2`). Le lanceur le dit alors sur stderr (journal). La passerelle, elle,
+reste sur 127.0.0.1 (`GATEWAY_HOST`/`GATEWAY_PORT` ne sont pas posés par l'unité).
+
+**Le build n'est pas fait par l'unité.** `bin/land` vérifie `is-active` 3 s après le restart et reverte le landing
+si l'unité n'est pas active : un `ExecStartPre` de build la laisserait « activating » et ferait reverter chaque
+landing. Donc, quand un landing touche `console2/` (hors `console2/gateway/` et les `.md`) :
+
+1. avant la fusion, dans le worktree, `bin/console2 build` : copie des fichiers de `console2/` dans un dossier
+   temporaire, `pnpm install --frozen-lockfile`, `pnpm build` vers `console2/.output.new` (une console dev qui tourne
+   dans le worktree garde son `.nuxt` et ses `node_modules`). Environ 30 s sur cette machine, pendant lesquelles
+   l'ancien build continue de servir. Un build qui échoue **refuse le landing (code 3, raison `build`), rien n'est
+   fusionné** ;
+2. après la fusion, juste avant le restart : `console2/.output` devient `.output.old`, `.output.new` devient
+   `.output` (trois renommages) ;
+3. restart de `guildery-gateway` (si `bin/gateway` ou `console2/gateway/` ont changé) puis de `guildery-console2`
+   (build neuf, `bin/console2` modifié, ou passerelle redémarrée) ; inactive ensuite : landing reverté et
+   **l'ancien build remis** (`.output.old`), exit 5, comme pour les autres unités.
+
+Une unité qui ne tourne pas avant la fusion (non installée) n'est ni redémarrée ni jugée, `bin/land` le dit : un
+landing de `console2/` reste sûr tant que les unités ne sont pas installées. Le build, lui, est fait et mis en
+place quand même (il valide le code, et le premier démarrage a de quoi servir).
+
+**Indisponibilité d'une mise à jour.** Le build ne coupe rien. La coupure est le restart : la passerelle puis la
+console, quelques secondes (démarrage de `uv run` + Python, de Node, premier calcul de l'état, ~1,5 s sur le vrai
+état), pendant lesquelles la page déjà ouverte garde ce qu'elle affiche. Le navigateur rouvre seul son flux
+`/api/stream` (`useGateway`) et le serveur Nuxt rouvre le sien vers la passerelle toutes les secondes
+(`http-gateway`) : rien à rafraîchir à la main. (Valeur à mesurer au premier landing réel avec les unités.)
+
+### Installation (à faire par le Director, rien n'est installé ni démarré par les landings)
+
+Les unités arrivent dans `~/.config/systemd/user/` par des liens vers le checkout vivant, comme les autres
+(`operating/runtime.md`). Le build doit exister avant le premier démarrage : il est fait par le landing qui
+apporte J4 (`console2/.output` dans le checkout vivant). Sinon, depuis le checkout vivant :
+`bin/console2 build && mv console2/.output.new console2/.output`.
+
+```sh
+H=/media/jcbianic/FastData/jcbianic/Projets/guildery
+test -f $H/console2/.output/server/index.mjs && echo "build présent"
+
+# 1. retirer l'ancien Nuxt dev (:3150) et la passerelle lancée à la main (:8910), s'ils tournent
+ss -ltnp | grep -E ':(3150|8910) '          # repérer les PID, puis les arrêter (kill <pid>)
+
+# 2. installer les deux unités, sans rien démarrer
+ln -s $H/ops/systemd/guildery-gateway.service  ~/.config/systemd/user/
+ln -s $H/ops/systemd/guildery-console2.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+
+# 3. activer et démarrer (la console tire la passerelle par Wants=)
+systemctl --user enable --now guildery-gateway guildery-console2
+
+# 4. vérifier
+systemctl --user is-active guildery-gateway guildery-console2
+curl -s http://127.0.0.1:3150/api/health      # {"ok":true,"build":"<sha>","source":"live",...}
+journalctl --user -u guildery-console2 -n 20
+```
+
+Dès qu'elles sont installées, `bin/land` les juge : un landing qui les laisse inactives est reverté.
+
+### Retour arrière
+
+```sh
+systemctl --user disable --now guildery-console2 guildery-gateway
+rm ~/.config/systemd/user/guildery-gateway.service ~/.config/systemd/user/guildery-console2.service
+systemctl --user daemon-reload
+# la console dev reprend : cd console2 && pnpm exec nuxt dev --port 3150 --host 127.0.0.1 (voir plus haut)
+```
+
+Un mauvais build servi à la main : `mv console2/.output console2/.output.bad && mv console2/.output.old console2/.output
+&& systemctl --user restart guildery-console2`. Un mauvais landing se reverte comme les autres (`git revert`), le
+landing suivant reconstruit.
+
+macOS : pas d'équivalent launchd (`ops/launchd/` n'a que tick, console, responder, sync, voir `MAPPING.md` § 15) ; sur
+un Mac, `bin/gateway` et `bin/console2` se lancent à la main, `bin/land` les voit « non démarrés » (`bin/lib/svc`) et
+ne les juge pas.
+
 ## Libellés
 
 Tous les libellés des écrans du périmètre (en-tête, barre latérale, board d'auto-amélioration, détail d'une carte)
