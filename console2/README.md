@@ -18,7 +18,7 @@ env -u CONSOLE_CORE_URL pnpm exec nuxt dev --port 3150 --host 127.0.0.1
 Sans `CONSOLE_CORE_URL`, la console sert les données simulées de `server/gateway/mock-gateway.ts`
 (pastille « Données simulées » dans l'en-tête). Port 3150 (éviter 3200-3299, 8902-8905, 8910).
 
-Vérifications : `pnpm typecheck` ; `pnpm test` (203 tests de la console, hors tests liés au cœur de Debussy).
+Vérifications : `pnpm typecheck` ; `pnpm test` (206 tests de la console, hors tests liés au cœur de Debussy).
 
 ## Point de jonction : la passerelle Guildery
 

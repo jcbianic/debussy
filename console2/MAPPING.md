@@ -159,7 +159,7 @@ Lecture de caches seulement ; aucune actualisation, aucun login/logout (`guilder
 
 **Sessions** (`sessions.py`) : seules les sessions `improve-<id>` (`runtime/sessions/*.json` via `sessions()` de la v1) sont exposées, rôle `build`, `task` = id de la proposition, `profile` `improve`, `where` `local`, `context` `self`, `stepAtStart` `building`. États : `done` → done, `running` → running, `failed|lost|stopped` → failed (`error` = « session échouée|perdue|arrêtée »). Un autre statut n'est pas listé. Governor, `dept-*`, analyses : hors liste, non simulés. Liste : 50 au plus, récentes d'abord, **toutes les sessions en cours toujours incluses** ; `/api/session/:id` répond pour toute session `improve-*`, même hors liste. `usage` absent : le contrat exige des jetons que Guildery ne journalise pas ; le coût (`cost_usd`) et les tours sont dans l'événement `usage` du détail. `sessionsRunning` = sessions `improve-*` en cours = les `running` de la liste ; `sessionsWhere` = `{local: n, cloud: 0}`. `/api/host` compte, lui, TOUTES les sessions en cours (le pool de la machine) : les deux chiffres peuvent différer, ils ne parlent pas de la même chose.
 
-**Détail de carte** (`detail.py`) : `task`, `rev` (celui de `CardView`), `at`, `description`, `deliveryMs` (carte livrée), `steps` (passages datés : entrée/sortie tirées des instants de `improvements()` et des sessions ; un passage n'est ouvert que pour l'étape courante), `journal` (faits datés : idée déposée, cadrage rédigé, verdict, sessions démarrées/terminées, atterrissage, et le `why` de la v1 pour `go-sent`/`building`), `sessions.nodes` (une par session de la carte, `edges: []`). `framed_at` est la date du fichier de cadrage : un Go ou une fermeture plus ancien la contredit, elle n'est alors ni passage ni entrée de journal. Hors détail, non simulé : usage, diff, métriques, questions, pistes, commentaires, fil, preuves, post-mortem, livraison, file de tests (leurs `card-*` restent dans `unavailable`).
+**Détail de carte** (`detail.py`) : `task`, `rev` (celui de `CardView`), `at`, `description`, `deliveryMs` (carte livrée), `steps` (passages datés : entrée/sortie tirées des instants de `improvements()` et des sessions ; un passage n'est ouvert que pour l'étape courante), `journal` (faits datés : idée déposée, cadrage rédigé, verdict, sessions démarrées/terminées, atterrissage, et le `why` de la v1 pour `go-sent`/`building`), `sessions.nodes` (une par session de la carte, `edges: []`). `framed_at` est la date du fichier de cadrage : un Go ou une fermeture plus ancien la contredit, elle n'est alors ni passage ni entrée de journal. Hors détail, non simulé : usage, questions, pistes, commentaires, écrans, file de tests (leurs `card-*` restent dans `unavailable`). **Depuis le § 12** (2026-10-30) le détail sert aussi `delivery`, `diff`, `thread`, `metrics`, `postmortem`.
 
 ## 11. T2 — étape « Go transmis » (`go-sent`)
 
@@ -205,21 +205,34 @@ Référence : la console de Debussy (`proto/console`, base vendue 791c1b0 ; son 
 | 30 | Écrans / preuves (`card-visual` : clés, appareil × langue × thème, avant/après, revue) | D (partiel B) | les preuves Guildery sont des fichiers libres `bridge/review/improve-<id>*` (note .md, images, vidéos) et un `proof.types/screens` du cadrage : aucun appareil/langue/thème ni commit de capture, `ProofVariantView` les exige. Le contrat n'a pas de galerie libre. B/M possible : entrées de journal et liste dans la fiche (lot 6) |
 | 31 | Rapport d'étude (`report`, REPORT_RE) | B/S | cartes dont un fichier `departments/<d>/<n>.md` est livré : une entrée de journal (lot 6) |
 
-Décompte : **A 10** (n° 1, 2, 3, 5, 14, 15, 18, 23, + parties de 4 et 7 comptées en B/C), **B 11** (4, 7, 16, 19, 20, 22, 24, 26, 27, 31, + 30 partiel), **C 4** (6, 7, 16, 27), **D 12** (8, 9, 10, 11, 12, 13, 17, 21, 25, 28, 29, 30). Une ligne mixte compte dans chaque classe qu'elle touche.
+Décompte (31 lignes ; une ligne mixte compte dans chaque classe qu'elle touche) : **A 8** (1, 2, 3, 5, 14, 15, 18, 23), **B 11** (4, 7, 16, 19, 20, 22, 24, 26, 27, 30 partiel, 31), **C 5** (6, 7, 16, 27, et l'intro du fil, ligne 24), **D 13** (8, 9, 10, 11, 12, 13, 17, 21, 25, 28, 29, 30, partie « galerie »).
 
-### Lots (ordre de réalisation) et effort
+### Lots (ordre de réalisation) et état
 
-1. Atterrissages (`delivery`, `blocked` pour une branche retenue/refusée, journal) : B/M. Traite aussi la carte 2026-10-05-d21 (voir ci-dessous).
-2. Diff d'une carte livrée : B/L.
-3. Fil de discussion de la carte : B/M.
-4. Coût dans le journal, métriques, post-mortem « à écrire » (+ formulaire sous capacité) : B/M, C/S.
-5. Cadrage (`scope` = fichiers, thème « À classer ») et réglages de l'UI (Relancer sous capacité, durée sans cible de 15 min, « Hors périmètre » vide) : B/S, C/S.
-6. Preuves et rapport dans le journal : B/M (reste en liste si le temps manque).
+| Lot | Contenu | Effort | État |
+|---|---|---|---|
+| 1 | Atterrissages : `delivery` (Go, itérations = sessions, atterrissages, arrêt), `blocked` pour une branche refusée/retenue, journal | B/M | fait (`landing.py`) |
+| 2 | Diff d'une carte livrée, `git show` des commits de `land.ok`, fusionné par fichier, borné | B/L | fait (`diffs.py`), `card-diff` servi |
+| 3 | Fil de la carte : conversation `proposal-<id>` + verdicts, lecture seule | B/M | fait (`thread.py`), `card-thread` servi |
+| 4 | Coût et tours dans le journal, métriques (fichiers, lignes +/−, coût ; référence = médiane des 20 dernières livrées, ≥ 5), post-mortem « à écrire » | B/M | fait (`metrics.py`), `card-metrics` et `card-postmortem` servis |
+| 5 | Cadrage (`scope` = fichiers, `area` = zone, thème « À classer ») ; UI : Relancer et formulaire de post-mortem sous capacité, durée de livraison sans cible, blocs vides masqués, « À classer » en dernier, intro du fil | B/S, C/S | fait |
+| 6 | Preuves déposées et rapport d'étude au journal | B/M | fait (sans galerie) |
+
+Restent hors de portée sans décision : `stats` du board (cible de délai, contrat), `pr`/`publishPr` des cartes d'instance (sens), commandes (`retry`, `close`, idée, `later`), galerie de preuves libre (contrat).
+
+**Écarts introduits dans `console2/app/` (tous minimes, tous dans le sens « ne rien promettre qui n'existe pas »)** : `components/card/RetryButton.vue` (v-if `can('retry')`) ; `components/CardTile.vue` (durée de livraison en h/j, « en retard » seulement si `stats.targetDeliveryMs` existe) ; `components/card/Head.vue` (durée via `fmtDuration`) ; `components/card/FramingPane.vue` (blocs vides masqués) ; `components/card/PostmortemPane.vue` (formulaire sous capacité `postmortem`, phrase sinon) ; `components/card/OrchestrationPane.vue` (« lu à la prochaine itération » seulement si `message` est une capacité ; intro) ; `components/card/MetricsPane.vue` (légende) ; `utils/boardModel.ts` (+ test : « À classer » ferme la marche) ; `utils/labels.ts` (nouveaux libellés, `deliveredIn`/`inMin` prennent une durée dite).
 
 ### La carte 2026-10-05-d21 (« Go transmis » depuis 23 jours)
 
-Journal des événements : session finie le 06/10 10:40 (« held for your review »), puis `land.refused` le 06/10 14:19 (`conflict` : le rebase sur main conflicte dans `bin/tick`), et rien depuis. La v1 range la carte sous `building` (« appliquée, pas encore dans main : le maestro vérifie ») : exact mais trompeur, personne ne vérifie. Présentation retenue, dans le contrat : l'étape reste `go-sent` (les nombres de la v1 sont préservés, § 11) et la carte porte `blocked` `{kind: delivery, reason: « atterrissage refusé : <raison> », at}` avec la ligne d'atterrissage refusé dans « Livraison » et le journal. Pas de nouvelle étape : l'id serait inconnu de la console et romprait l'égalité des nombres. Le `since` de l'étape reste celui de la v1.
+Journal des événements : session finie le 06/10 10:40 (« held for your review »), puis `land.refused` le 06/10 14:19 (`conflict` : le rebase sur main conflicte dans `bin/tick`), et rien depuis. La v1 range la carte sous `building` (« appliquée, pas encore dans main : le maestro vérifie ») : exact mais trompeur, personne ne vérifie. Réalisé au lot 1. Présentation retenue, dans le contrat : l'étape reste `go-sent` (les nombres de la v1 sont préservés, § 11) et la carte porte `blocked` `{kind: delivery, reason: « atterrissage refusé : <raison> », at}` avec la ligne d'atterrissage refusé dans « Livraison » et le journal. Pas de nouvelle étape : l'id serait inconnu de la console et romprait l'égalité des nombres. Le `since` de l'étape reste celui de la v1.
 
 ### Ce que la v1 montre et Debussy n'a pas (« utile à la v2 », non implémenté)
 
 Séries de cartes (`series`, groupe et navigation « ‹ n / N › »), origine de la carte (`origin` : instance, auto, département, Director), « qui agit ensuite » (`who`), âge en heures, étagère des études livrées (rapport conservé), contexte d'écran où l'idée a été déposée (`screen_context`), recherche par série et par thème, dépôt d'idée. Et, côté contrat, un `stats` sans cible obligatoire.
+
+### Ajouts de passerelle (lots 1 à 6), pour mémoire
+
+- `Snapshot.unavailable` ne contient plus `card-diff`, `card-thread`, `card-metrics`, `card-postmortem` ; restent `card-usage` (jetons non journalisés), `card-runs`, `card-questions`, `card-comments`, `card-pistes`, `card-visual`. Un onglet n'existe que si la section du détail existe pour CETTE carte (diff : carte livrée avec commits ; fil : au moins un message ; métriques : un diff ou un coût).
+- `CardView.rev` inclut maintenant les événements d'atterrissage et le fil de la carte : un nouvel événement relit la fiche.
+- Tous les accès sont en lecture : `memory/log/events` (cache par fichier et mtime), `git show` dans le dépôt de l'état, `messages()` de la v1. Aucune commande ajoutée : `capabilities` reste `["verdict"]`.
+- Piège connu : `bin/land` écrit `land.held`/`land.approved` dans le même fichier de jour ; `land.approved` avec `landed: false` est un échec (ex. nombre de tests en baisse) : compté comme refus.
