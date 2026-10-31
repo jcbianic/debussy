@@ -159,7 +159,7 @@ export function useGateway() {
   async function post(command: Command): Promise<Receipt> {
     try {
       // Le BFF répond toujours par un reçu, même pour un refus (400, 409, 501, 503).
-      return (await $fetch<Receipt>("/api/command", { method: "POST", body: command, ignoreResponseError: true })) as Receipt;
+      return (await $fetch<Receipt>("/api/command", { method: "POST", body: command, headers: { "X-Guildery": "1" }, ignoreResponseError: true })) as Receipt;
     } catch (e) {
       return { ok: false, error: { code: "unavailable", message: (e as Error).message } };
     }
