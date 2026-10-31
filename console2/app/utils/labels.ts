@@ -46,6 +46,8 @@ export const L = {
     context_: (label: string) => `contexte ${label}`,
     openCard: (task: string, title: string) => `Carte ouverte ${task} : ${title}, retour en haut`,
     steps: "Étapes",
+    showReleases: "Afficher les releases en cours", hideReleases: "Masquer les releases en cours", noRunningRelease: "Aucune release en cours",
+    releaseToYou: (version: string, n: number) => `Release ${version} : ${n} à toi`,
   },
 
   board: {

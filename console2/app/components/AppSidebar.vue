@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { featuredOf } from "~/utils/home";
+import { isRunning } from "~/utils/releases";
 const { newTask } = useOverlays();
 const cardId = useCardRoute();
-const { gw, cards, context: ctxFilter, card, pipeline, waitingSelf, waitingProd, waitingYou, runningSessions, vThreads, contextInfo, contexts, drift } = useConsole();
+const { gw, cards, context: ctxFilter, card, pipeline, waitingSelf, waitingYou, runningSessions, vThreads, drift } = useConsole();
 const name = computed(() => brandNameOf(gw.snapshot.value));
 const NuxtLinkC = resolveComponent("NuxtLink");
 const { collapsed: wide, toggle } = useSidebar();
@@ -16,15 +17,27 @@ defineShortcuts({ meta_b: toggle });
 
 const running = runningSessions;
 const releasesNav = useReleases();
+usePoll(releasesNav.refresh, 30_000);
 const mailNav = useMail();
 usePoll(mailNav.refresh, 30_000);
 const unread = computed(() => vThreads.value.reduce((n, t) => n + t.unread, 0));
 
-// Deux boards distincts : l'auto-amélioration (l'usine qui s'améliore) et la production (le travail que l'usine rend).
+// Les releases en cours, sous le lien Releases : repliées par défaut (état retenu par navigateur), dépliées d'office sur une page /releases/<id>.
+const relOpen = useCookie<boolean>("debussy-sidebar-releases", { default: () => false, maxAge: 60 * 60 * 24 * 365 });
+const relHereId = computed(() => { const m = /^\/releases\/([^/]+)/.exec(route.path); return m ? decodeURIComponent(m[1]!) : null; });
+const relForced = ref(false);
+watch(relHereId, (id) => { relForced.value = !!id; }, { immediate: true });
+const relShown = computed(() => relOpen.value || relForced.value);
+const relToggle = () => { const open = !relShown.value; relOpen.value = open; relForced.value = false; };
+const relRunning = computed(() => releasesNav.releases.value.filter(isRunning)
+  .map((r) => ({ id: r.id, title: r.title, version: releasesNav.versions.value[r.id] ?? r.version ?? r.id, waiting: releasesNav.waiting(r).length }))
+  .sort((a, b) => a.version.localeCompare(b.version, undefined, { numeric: true })));
+
+// Le flux : les releases (la production de la Guildery), l'auto-amélioration (l'usine qui s'améliore), le courrier, les conversations.
+// Le board de production (/board/production) reste une route, hors barre.
 const flow = computed(() => [
-  { label: L.boards.production, sub: contextInfo.value && contextInfo.value.id !== "self" ? L.sidebar.context_(contextInfo.value.label) : contexts.value.filter((c) => c.id !== "self").map((c) => c.label).join(" · "), icon: "i-lucide-factory", to: "/board/production", soon: !gw.has("production-board"), flow: gw.has("production-board") ? pipeline("production") : undefined, badge: waitingProd.value, tone: "human", hint: L.sidebar.toDecideOrAnswer(waitingProd.value) },
+  ...(releasesNav.available.value ? [{ label: L.releases.nav, sub: L.releases.navSub, icon: "i-lucide-rocket", to: "/releases", soon: false, flow: undefined, badge: releasesNav.totalWaiting.value, tone: "human", hint: L.sidebar.toDecideOrAnswer(releasesNav.totalWaiting.value), fold: true }] : []),
   { label: L.boards.self, sub: L.brand.self(name.value), icon: "i-lucide-infinity", to: "/board/self", flow: pipeline("self"), badge: waitingSelf.value, tone: "human", hint: L.sidebar.toDecideOrAnswer(waitingSelf.value) },
-  ...(releasesNav.available.value ? [{ label: L.releases.nav, sub: L.releases.navSub, icon: "i-lucide-rocket", to: "/releases", soon: false, flow: undefined, badge: releasesNav.totalWaiting.value, tone: "human", hint: L.sidebar.toDecideOrAnswer(releasesNav.totalWaiting.value) }] : []),
   ...(mailNav.available.value ? [{ label: L.mail.nav, sub: L.mail.navSub, icon: "i-lucide-mail", to: "/courrier", soon: false, flow: undefined, badge: mailNav.waiting.value, tone: "human", hint: L.sidebar.toDecideOrAnswer(mailNav.waiting.value) }] : []),
   { label: L.sidebar.conversations, sub: "", icon: "i-lucide-messages-square", to: "/conversations", soon: !gw.has("conversations"), badge: unread.value, tone: "info", hint: L.sidebar.unread(unread.value) },
 ]);
@@ -83,6 +96,7 @@ const inSettings = computed(() => on("/instance"));
         <NuxtLink :to="`/board/tasks/${nextShown.task}`" class="next"><UIcon name="i-lucide-gavel" class="size-4" /><span v-if="!collapsed">{{ L.sidebar.nextToDecide }}</span><UIcon v-if="!collapsed" name="i-lucide-arrow-right" class="size-4 ml-auto" /></NuxtLink>
       </UTooltip>
       <template v-for="l in flow" :key="l.to">
+      <div class="row">
       <UTooltip :text="`${l.label} · ${l.hint}`" :content="{ side: 'right' }" :disabled="!collapsed">
         <component :is="l.soon ? 'span' : NuxtLinkC" :to="l.soon ? undefined : l.to" class="link" :aria-disabled="l.soon || undefined" :class="{ soon: l.soon, here: !l.soon && curBoard === l.to }" :aria-current="!l.soon ? (curBoard === l.to ? 'location' : on(l.to) ? 'page' : undefined) : undefined">
           <UIcon :name="l.icon" class="size-[18px] ico" />
@@ -91,6 +105,21 @@ const inSettings = computed(() => on("/instance"));
           <span v-else-if="l.badge" class="badge" :data-tone="l.tone"><span aria-hidden="true">{{ l.badge }}</span><span class="sr-only">{{ l.hint }}</span></span>
         </component>
       </UTooltip>
+      <UTooltip v-if="l.fold && !collapsed" :text="relShown ? L.sidebar.hideReleases : L.sidebar.showReleases" :content="{ side: 'right' }">
+        <button type="button" class="fold sub" :aria-label="relShown ? L.sidebar.hideReleases : L.sidebar.showReleases" :aria-expanded="relShown" aria-controls="rail-releases" @click="relToggle">
+          <UIcon name="i-lucide-chevron-down" class="size-4 chev" :data-open="relShown || undefined" />
+        </button>
+      </UTooltip>
+      </div>
+      <ul v-if="l.fold && relShown && !collapsed" id="rail-releases" class="kids">
+        <li v-for="r in relRunning" :key="r.id">
+          <NuxtLink :to="`/releases/${encodeURIComponent(r.id)}`" class="child" :aria-current="relHereId === r.id ? 'page' : undefined">
+            <code>{{ r.version }}</code><span class="sep" aria-hidden="true">·</span><span class="tt">{{ r.title }}</span>
+            <span v-if="r.waiting" class="badge" data-tone="human"><span aria-hidden="true">{{ r.waiting }}</span><span class="sr-only">{{ L.sidebar.releaseToYou(r.version, r.waiting) }}</span></span>
+          </NuxtLink>
+        </li>
+        <li v-if="!relRunning.length" class="child none">{{ L.sidebar.noRunningRelease }}</li>
+      </ul>
       <NuxtLink v-if="cur && curBoard === l.to && !collapsed" :to="`/board/tasks/${cur.task}`" class="child" :aria-label="L.sidebar.openCard(cur.task, cur.title)" @click.prevent="scrollTop(`/board/tasks/${cur.task}`)">
         <ContextChip :context="cur.context" size="sm" /><code>{{ cur.task }}</code><span class="tt">{{ cur.title }}</span>
       </NuxtLink>
@@ -172,6 +201,12 @@ const inSettings = computed(() => on("/instance"));
 .child:hover { background: var(--sk-rail-on); }
 .child code { font: 600 11px var(--sk-font-mono); color: var(--sk-rail-ink2); flex: none; }
 .child .tt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.row { display: flex; align-items: center; gap: 2px; } .row > .link { flex: 1; min-width: 0; }
+.fold.sub { width: 28px; height: 28px; } .chev { transition: transform .15s; transform: rotate(-90deg); } .chev[data-open] { transform: none; }
+.kids { list-style: none; margin: 0; padding: 0; }
+.kids .child { color: var(--sk-rail-ink2); } .kids .child[aria-current] { background: var(--sk-rail-on); color: var(--sk-rail-ink); font-weight: 600; }
+.kids .sep { color: var(--sk-rail-ink2); flex: none; } .kids .badge { flex: none; }
+.child.none { cursor: default; opacity: .8; } .child.none:hover { background: none; }
 .calm { font-size: 13px; } .calm.none { cursor: default; opacity: .8; } .calm.none:hover { background: none; color: var(--sk-rail-ink2); }
 .tr { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .newbtn { display: flex; align-items: center; gap: 10px; width: 100%; margin-bottom: 4px; padding: 8px 10px; min-height: 36px; border: 1px solid var(--sk-rail-line); border-radius: var(--sk-radius); background: var(--sk-rail-on); color: var(--sk-rail-ink); font: 500 13px var(--sk-font-body, inherit); cursor: pointer; }
