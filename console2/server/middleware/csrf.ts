@@ -1,4 +1,5 @@
 import { CSRF_HEADER, csrfCheck } from "../gateway/csrf";
+import { tlsOn } from "../gateway/tls";
 
 // Après access.ts : un refus d'accès (hôte, appareil) prime. Le corps n'est pas lu ici, ni par personne si la requête est refusée.
 export default defineEventHandler((event) => {
@@ -10,7 +11,7 @@ export default defineEventHandler((event) => {
     host: h.host,
     contentType: h["content-type"],
     marker: h[CSRF_HEADER] as string | undefined,
-    scheme: process.env.NITRO_SSL_CERT ? "https" : "http",
+    scheme: tlsOn() ? "https" : "http",
   });
   if (decision.ok) return;
   event.node.res.shouldKeepAlive = false;   // le corps n'est pas lu : la connexion ne sert plus

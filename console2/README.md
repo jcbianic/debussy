@@ -52,6 +52,13 @@ Discord (ou « Ouvrir » dans la console v1 sur le LAN, ou la plage horaire de `
 `http://<nom ou IP de la machine>:3150`. Le nom utilisé doit être dans la liste d'hôtes de la v1. Sans `REMOTE_ON`,
 403 « Accès distant fermé ».
 
+**HTTPS (interrupteur `CONSOLE2_TLS`, `off` à la livraison).** `on` : `bin/console2` lit `CONSOLE_TLS_CERT` et `CONSOLE_TLS_KEY` (ceux de `bin/tls`), pose
+`NITRO_SSL_CERT` et `NITRO_SSL_KEY` (les deux, jamais l'une seule) et la console sert en `https://<hôte>:3150` ; un PEM absent ou illisible arrête l'unité
+(jamais de service en clair). `auto` : https si les deux fichiers sont lisibles, sinon http avec un avertissement. Cookie `Secure` et Origin `https://` attendus
+dès que le TLS est actif (`tlsOn()`, `server/gateway/tls.ts`) ; la passerelle reste en HTTP sur 127.0.0.1. Activer : `bin/tls renew` (le certificat porte alors
+127.0.0.1 et `CONSOLE_HOSTS` ; même autorité, rien à refaire sur les appareils), `CONSOLE2_TLS=on` (guildery.conf ou drop-in `guildery-console2.service.d`),
+`systemctl --user restart guildery-console2`, puis `curl --cacert runtime/tls/ca.crt https://localhost:3150/api/health`. Retour : `CONSOLE2_TLS=off`.
+
 **Le build n'est pas fait par l'unité.** `bin/land` vérifie `is-active` 3 s après le restart et reverte le landing
 si l'unité n'est pas active : un `ExecStartPre` de build la laisserait « activating » et ferait reverter chaque
 landing. Donc, quand un landing touche `console2/` (hors `console2/gateway/` et les `.md`) :

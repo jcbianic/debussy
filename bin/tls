@@ -29,6 +29,13 @@ if [[ -n "$STACK_HOST" && ",$san," != *":$STACK_HOST,"* ]]; then
   [[ "$STACK_HOST" =~ ^[0-9.]+$ ]] && san+=",IP:$STACK_HOST" || san+=",DNS:$STACK_HOST"
 fi
 
+# the console v2 (loopback checks) and the names in CONSOLE_HOSTS (spaces or commas): renew, nothing to redo on the devices
+[[ ",$san," == *",IP:127.0.0.1,"* ]] || san+=",IP:127.0.0.1"
+for h in $(printf "%s" "${CONSOLE_HOSTS:-}" | tr "," " "); do
+  [[ ",$san," == *",DNS:$h,"* || ",$san," == *",IP:$h,"* ]] && continue
+  [[ "$h" =~ ^[0-9.]+$ ]] && san+=",IP:$h" || san+=",DNS:$h"
+done
+
 if [[ ! -e "$dir/ca.key" ]]; then
   ossl req -x509 "${ec[@]}" -days 3650 -subj "/CN=Guildery local CA ($host)" \
     -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" \
@@ -52,7 +59,7 @@ if [[ "${1:-}" == renew || ! -s "$crt" || ! -s "$key" ]]; then
   mv "$tmp/key" "$key"
   mv "$tmp/crt" "$crt"
   echo "Certificat serveur signé : $crt ($san)"
-  echo "La console le prend à son prochain démarrage : systemctl --user restart guildery-console"
+  echo "La console le prend à son prochain démarrage : systemctl --user restart guildery-console guildery-console2"
 fi
 
 echo "Valable jusqu'au $(openssl x509 -enddate -noout -in "$crt" | cut -d= -f2) ; renouveler : bin/tls renew"

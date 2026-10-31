@@ -1,4 +1,5 @@
 import { LOGIN_BODY_LIMIT, relayLogin } from "../gateway/login";
+import { tlsOn } from "../gateway/tls";
 
 // Le formulaire de connexion (urlencoded). L'Origin a été vérifiée par le garde CSRF avant d'arriver ici. Le relais vers la passerelle se fait en
 // loopback, avec l'IP du socket (jamais un en-tête du client) ; le cookie est posé ici, jamais lisible par le navigateur (HttpOnly).
@@ -15,7 +16,7 @@ export default defineEventHandler(async (event) => {
     coreUrl: useRuntimeConfig(event).coreUrl as string,
     body,
     ip: event.node.req.socket?.remoteAddress,
-    secure: !!process.env.NITRO_SSL_CERT,
+    secure: tlsOn(),
   });
   setResponseHeader(event, "cache-control", "no-store");
   if ("location" in result) {

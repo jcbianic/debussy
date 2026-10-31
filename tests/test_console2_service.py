@@ -5,6 +5,7 @@ stand-ins that record their environment: nothing is started, nothing installed."
 import configparser
 import os
 import re
+import shutil
 import subprocess
 import unittest
 
@@ -126,6 +127,103 @@ class Launcher(unittest.TestCase):
 
     def test_an_unknown_command_is_a_usage_error(self):
         self.assertEqual(self.run_console2("dev").returncode, 2)
+
+class Https(unittest.TestCase):
+    """H1: HTTPS is a switch (CONSOLE2_TLS, off as delivered); the PEM goes to node's environment, never to stderr."""
+    setUp = Launcher.setUp
+    run_console2 = Launcher.run_console2
+    build_present = Launcher.build_present
+    CERT = "-----BEGIN CERTIFICATE-----\nFAKECERT\n-----END CERTIFICATE-----"
+    KEY = "-----BEGIN PRIVATE KEY-----\nFAKEKEY\n-----END PRIVATE KEY-----"
+
+    def pem(self, cert=True, key=True):
+        (self.tmp / "tls").mkdir(exist_ok=True)
+        if cert:
+            (self.tmp / "tls/c.crt").write_text(self.CERT + "\n")
+        if key:
+            (self.tmp / "tls/c.key").write_text(self.KEY + "\n")
+        (self.tmp / "console2/.output/server").mkdir(parents=True, exist_ok=True)
+        (self.tmp / "console2/.output/server/index.mjs").write_text("")
+        return dict(CONSOLE_TLS_CERT=str(self.tmp / "tls/c.crt"), CONSOLE_TLS_KEY=str(self.tmp / "tls/c.key"))
+
+    def node_env(self):
+        return (self.tmp / "node.log").read_text()
+
+    def test_off_is_the_default_even_with_pem_files_and_inherited_values_are_dropped(self):
+        env = self.pem()
+        r = self.run_console2(NITRO_SSL_CERT="x", NITRO_SSL_KEY="y", **env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("NITRO_SSL", self.node_env())
+        self.assertEqual(r.stderr, "")
+
+    def test_the_conf_ships_it_off(self):
+        out = subprocess.run(["bash", "-c", f'. "{ROOT}/guildery.conf"; echo "$CONSOLE2_TLS"'], capture_output=True, text=True,
+                             env={k: v for k, v in os.environ.items() if k != "CONSOLE2_TLS"})
+        self.assertEqual(out.stdout.strip(), "off")
+
+    def test_on_gives_node_both_variables_and_never_shows_them(self):
+        r = self.run_console2(CONSOLE2_TLS="on", **self.pem())
+        self.assertEqual(r.returncode, 0, r.stderr)
+        log = self.node_env()
+        self.assertIn("NITRO_SSL_CERT=-----BEGIN CERTIFICATE-----", log)
+        self.assertIn("NITRO_SSL_KEY=-----BEGIN PRIVATE KEY-----", log)
+        self.assertIn("https", r.stderr)
+        self.assertNotIn("FAKE", r.stderr)
+
+    def test_on_with_a_missing_or_unreadable_pem_refuses_and_never_serves_in_clear(self):
+        for kw in (dict(key=False), dict(cert=False)):
+            with self.subTest(kw):
+                for f in (self.tmp / "tls/c.crt", self.tmp / "tls/c.key"):
+                    f.unlink(missing_ok=True)
+                env = self.pem(**kw)
+                r = self.run_console2(CONSOLE2_TLS="on", **env)
+                self.assertEqual(r.returncode, 1)
+                self.assertFalse((self.tmp / "node.log").exists())
+                self.assertNotIn("FAKE", r.stderr)
+        env = self.pem()
+        (self.tmp / "tls/c.key").write_text("not a pem\n")
+        self.assertEqual(self.run_console2(CONSOLE2_TLS="on", **env).returncode, 1)
+        (self.tmp / "tls/c.key").write_text("")
+        self.assertEqual(self.run_console2(CONSOLE2_TLS="on", **env).returncode, 1)
+        self.assertFalse((self.tmp / "node.log").exists())
+
+    def test_auto_with_a_single_file_sets_neither_and_warns(self):
+        r = self.run_console2(CONSOLE2_TLS="auto", NITRO_SSL_CERT="inherited", **self.pem(key=False))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("NITRO_SSL", self.node_env())
+        self.assertIn("http", r.stderr)
+
+    def test_auto_with_both_files_serves_https(self):
+        r = self.run_console2(CONSOLE2_TLS="auto", **self.pem())
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("NITRO_SSL_CERT=", self.node_env())
+        self.assertIn("NITRO_SSL_KEY=", self.node_env())
+
+    def test_an_unknown_mode_refuses(self):
+        self.build_present()
+        self.assertEqual(self.run_console2(CONSOLE2_TLS="yes").returncode, 1)
+        self.assertFalse((self.tmp / "node.log").exists())
+
+
+@unittest.skipUnless(shutil.which("openssl"), "openssl absent")
+class TlsNames(unittest.TestCase):
+    def test_the_certificate_names_loopback_and_console_hosts(self):
+        tmp = tmp_home(self)
+        (tmp / "bin").mkdir()
+        (tmp / "bin/tls").write_text((ROOT / "bin/tls").read_text())
+        (tmp / "bin/tls").chmod(0o755)
+        (tmp / "guildery.conf").write_text(
+            f'GUILDERY_HOME="{tmp}"\nSTACK_HOST=""\nCONSOLE_PORT=8905\n'
+            f'CONSOLE_TLS_CERT="{tmp}/runtime/tls/console.crt"\nCONSOLE_TLS_KEY="{tmp}/runtime/tls/console.key"\n')
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("CONSOLE", "GUILDERY"))}
+        env["CONSOLE_HOSTS"] = "vpn.example, 10.9.0.2"
+        r = subprocess.run([str(tmp / "bin/tls")], capture_output=True, text=True, env=env, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        text = subprocess.run(["openssl", "x509", "-noout", "-text", "-in", f"{tmp}/runtime/tls/console.crt"],
+                              capture_output=True, text=True).stdout
+        for want in ("IP Address:127.0.0.1", "DNS:vpn.example", "IP Address:10.9.0.2", "DNS:localhost"):
+            self.assertIn(want, text)
+        self.assertIn("guildery-console2", r.stdout)
 
 
 if __name__ == "__main__":
