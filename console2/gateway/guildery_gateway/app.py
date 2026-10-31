@@ -15,6 +15,7 @@ from starlette.concurrency import run_in_threadpool
 
 from . import access as access_mod
 from . import commands
+from . import consumption as cons_mod
 from . import detail as detail_mod
 from . import host as host_mod
 from . import journal
@@ -113,6 +114,16 @@ def session(ident: str) -> JSONResponse:
     raw = SOURCE.pair()
     s = next((x for x in sess_mod.exposed(raw.sessions) if x["id"] == ident), None)
     return respond(sess_mod.detail_view(s).dump()) if s else respond(NOT_FOUND, 404)
+
+
+@app.get("/api/consumption")
+def consumption(days: str | None = None) -> JSONResponse:
+    """Une ConsumptionRow par session terminée des `days` derniers jours (1 à 90, 7 par défaut ; consumption.py), tirée des
+    sessions du snapshot en cache : aucune relecture du journal par appel. Hors bornes : 400, comme src/gateway/http.ts de Debussy."""
+    n = cons_mod.parse_days(days)
+    if n is None:
+        return respond({"ok": False, "error": {"code": "invalid", "message": f"days : entier entre 1 et {cons_mod.DAYS_MAX}", "field": "days"}}, 400)
+    return respond({"days": n, "rows": [r.dump() for r in cons_mod.rows(SOURCE.pair().sessions, n)]})
 
 
 @app.get("/api/releases")

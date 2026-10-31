@@ -255,6 +255,23 @@ class SessionDetailView(SessionView):
     # slot, url, claudeSessionId : aucune source.
 
 
+# ── contract/consumption.ts : ConsumptionRow (consumption.py) ──
+class ConsumptionRow(View):
+    day: str
+    arrivedAt: str
+    context: str
+    task: str
+    activity: Literal["cadrage", "production", "review", "discussion", "moteur", "orchestration", "inconnu"]
+    model: str
+    place: Literal["local", "cloud", "inconnu"]
+    durationMs: int
+    outcome: Literal["ok", "failed", "stopped"]
+    cause: str | None = None
+    costUsd: float | None = None
+    turns: int | None = None
+    # queuedMs, quota : la v1 ne les journalise pas par session, jamais produits.
+
+
 # ── contract/detail.ts (ce que la v1 sait réellement dire d'une carte) ──
 class StepPassView(View):
     enteredAt: str

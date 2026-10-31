@@ -74,7 +74,7 @@ Hors périmètre, `unsupported` (501) : toute autre `kind` (answer, retry, messa
 
 ## 5. `unavailable` (tout ce qui n'est pas dans les 4 écrans)
 
-home, control, conversations, réglages, chat dock, incidents, consommation, agents-switch, host détaillé : masqués via `unavailable`, pas simulés. Servis depuis T1/T3 : `sessions` (retiré de `unavailable`) et `Snapshot.quota`. `features` reste vide (rien de ce que la passerelle sert n'est né après `Snapshot.features`). À confirmer champ par champ contre `contract/features.ts` en J1.
+home, control, conversations, réglages, chat dock, incidents, agents-switch, host détaillé : masqués via `unavailable`, pas simulés. Servis depuis T1/T3 : `sessions` (retiré de `unavailable`) et `Snapshot.quota` ; depuis 2026-10-31-d2 : `consumption` (§ 21). `features` reste vide (rien de ce que la passerelle sert n'est né après `Snapshot.features`). À confirmer champ par champ contre `contract/features.ts` en J1.
 
 ## 6. Décisions du Director (2026-10-29)
 
@@ -152,8 +152,8 @@ Lecture de caches seulement ; aucune actualisation, aucun login/logout (`guilder
 - **Pas de `bin/usage`** : même sans `refresh`, `bin/usage` refait la mesure au réseau (jeton OAuth) quand son cache a plus de `USAGE_TTL_S` (300 s). La passerelle lit le fichier que la v1 lit (`quota()`), c'est tout. Conséquence : la mesure n'est fraîche que si un autre processus (le tick, la console v1) lance `bin/usage`.
 - **Masquage** : le snapshot est partagé et la console Nuxt n'a aucun login (LAN). L'email part masqué (`j***@gmail.com`) ; le nom d'organisation de Claude Code est souvent `<email>'s Organization`, il passe par le même masque. L'interrupteur est `SHOW_EMAIL` (`quota.py`, variable d'environnement `GATEWAY_SHOW_EMAIL=1`). `orgId`, méthode d'authentification, répertoire de config : jamais lus. Aucun jeton ni URL de login ne passe (test).
 - **Aucune quota si ni mesure ni compte** : `quota` est absent, la page Ressources › Quota dit « Le cœur ne mesure pas encore le quota ».
-- **Console** (`console2/app`, minimal) : la pastille de l'en-tête montre 5 h / 7 j ; le panneau montre compte (email masqué), organisation · abonnement, reste avant réinitialisation. « Sonder maintenant » (commande `quota-refresh`, non servie) n'est proposé que si le cœur l'annonce. La mention « Compte attendu » (coche) n'est plus affichée sur un vrai cœur : elle affirmait une vérification que Guildery ne fait pas ; seul un `mismatch` s'affiche. La page `/instance/quota` n'utilise que `Snapshot.quota` (pas `consumption`) : titre « Quota » (« Quota et consommation » seulement si `consumption` est servie, ce qu'elle n'est pas).
-- **Historique** (`consumption`/`quota-history`) : non servi, non simulé.
+- **Console** (`console2/app`, minimal) : la pastille de l'en-tête montre 5 h / 7 j ; le panneau montre compte (email masqué), organisation · abonnement, reste avant réinitialisation. « Sonder maintenant » (commande `quota-refresh`, non servie) n'est proposé que si le cœur l'annonce. La mention « Compte attendu » (coche) n'est plus affichée sur un vrai cœur : elle affirmait une vérification que Guildery ne fait pas ; seul un `mismatch` s'affiche. La page `/instance/quota` n'utilise que `Snapshot.quota` (pas `consumption`) : titre « Quota et consommation », puisque `consumption` est servie (§ 21).
+- **Historique** : `consumption` servie (§ 21) ; `quota-history` non servi, non simulé.
 
 ## 10. T1 — sessions et détail de carte
 
@@ -379,3 +379,23 @@ Chaque porte porte sa `reason` (le libellé du contrôle de la v1, la raison du 
 **Commandes** (`ReleaseCommand`) : déclarées, **non servies**. `capabilities` reste `["verdict"]`, tout autre `kind` répond `unsupported` (501). Quand elles le seront : `release-plan-*` écrivent le plan (Data, en place, comme `release-priorities.json`) ; `release-direction`, `grill-answer`, `review-answer`, `ship-merge` appellent les actes de la v1 (`/api/priority`, `/api/grill/answer`, `/api/review/answer`, `/api/ship/merge`) en processus, avec les mêmes garde-fous que le verdict (J3).
 
 **Constaté sur l'état vivant (2026-10-30)** : `base` 1.5.1 ; en route `next`, 1.5.2 (patch), 1.6.0 (mineure : 58 questions, 16 constats, 55 PR) ; lots `auto-2026-10-26` et `auto-2026-11-02` ; 5 fusionnées en archive.
+
+## 21. Consommation (`GET /api/consumption`, 2026-10-31-d2)
+
+`consumption.py` : `GET /api/consumption?days=N` (1 à 90, 7 par défaut ; autre chose → 400 `invalid`, `field: "days"`, comme `src/gateway/http.ts` de Debussy) rend `{days, rows}` : une `ConsumptionRow` (`models.py`, calquée sur `contract/consumption.ts`) par session **terminée** de `sessions()` de la v1, **toutes** (governor, review, dept-*, build…, pas seulement les `improve-<id>` de § 10), arrivée depuis `maintenant − N × 24 h` (fenêtre glissante, comme `projectConsumption` de Debussy ; la console demande `2 × période + 1` jours pour cela), les plus anciennes d'abord. Les sessions viennent du snapshot en cache (`SOURCE.pair()`, § 18) : aucun appel ne relit `runtime/sessions`. `consumption` est dans `PRODUCED` (hors `unavailable`) : « Coûts & modèles » et « Échecs » du panneau de contrôle lisent l'historique réel.
+
+| Champ | Source (fiche `runtime/sessions/*.json`) | Règle |
+|---|---|---|
+| `arrivedAt`, `day` | `started_at` (heure de Paris avec décalage) | converti en UTC « Z » (`clock.iso`), `day` = sa date UTC : un départ à 00:30 Paris est le jour UTC d'avant |
+| `context` | | toujours `self` |
+| `task` | `thread`, à défaut `role` | le slug tel quel (`proposal-2026-10-31-d2`, `build-1948`, `governor`) |
+| `activity` | `usage_split.purpose(role, thread)` (la ventilation du « Coût aujourd'hui » de la v1), puis : | auto-guidage → `orchestration` ; conversation → `discussion` ; release : rôle `shaper*`/`grill*` ou fil `scope-*`/`grill-*` → `cadrage`, rôle `review*`/`release-review*` → `review`, le reste → `production` ; auto-amélioration : `improve-*` → `production`, `dept-ops` sur `proposal-*` → `cadrage`, le reste (le governor sur `proposal-*`) → `inconnu` ; autre (`release-manager-*`, `sync-*`, `restack-*`…) → `inconnu` |
+| `model` | `model` | `inconnu` s'il manque |
+| `place` | | toujours `local` |
+| `durationMs` | `ended_at − started_at` | une fiche sans l'un des deux n'a pas de ligne (la durée est requise) |
+| `outcome`, `cause` | `status` | `done` → `ok` ; `failed` → `failed` sans cause ; `lost` → `failed`, cause `lost` ; `stopped` → `stopped`, cause `stopped` ; `running` et tout autre statut : pas de ligne |
+| `costUsd`, `turns` | `cost_usd`, `turns` | seulement s'ils sont dans la fiche (une session arrêtée n'en a pas) : jamais 0 supposé |
+
+**Ce qui manque** : `queuedMs` (l'attente avant le départ) et `quota` (la sonde à la fin de la session) : Guildery ne les journalise pas par session, absents. Les jetons non plus : `UsageView` reste hors de `/api/sessions` (§ 10). `moteur` et `cloud` ne sont jamais produits.
+
+**Constaté sur l'état vivant (2026-10-31 01:27 Paris, passerelle d'essai :8915 en lecture)** : 7 388 lignes sur 90 jours (141 ms), 1 147 sur 7 (27 ms), 69 sur 1. Sur 7 jours : orchestration 493, review 188, discussion 170, inconnu 128 (`release-manager` 67, governor sur `proposal-*` 29, `sync` 15, `restack` 15), production 109, cadrage 59 ; `ok` 1 053, `failed` 60, `stopped` 34 (aucune avec coût). Somme de `costUsd` par jour de Paris = le « Coût aujourd'hui » de la v1 (`started_at` de Paris, sessions non en cours) au cent près sur les 8 derniers jours (31 octobre : 57,91 $, 30 lignes).
