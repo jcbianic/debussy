@@ -210,6 +210,20 @@ channel plugin). State lives in
    governor` with `runtime/governor.prompt.md` = `governor.md` + the time,
    release branch, latest journal, the main chat's last 12 messages and the
    mail. Otherwise log `idle` or `busy`.
+   **Launch outage** (proposal 2026-10-31-d7; notified like the quota unknown
+   of step 4): before the wake, `bin/lib/launch_watch.py`
+   reads the session records of the last 2 hours. A launch death is a record
+   `failed`, 0 turn, ≤ 10 s from `started_at` to `ended_at`; its error, the
+   first `error:` line of `runtime/logs/<id>.err` (else its last non-empty
+   line) and omp's help after it. The governor's last 3 sessions dead at
+   launch of one error (one running, one that held, another error resets the
+   count; an unreadable record: no outage) → no wake until the next try, 5,
+   10, then 15 min after the last death (`launch-outage` in
+   `runtime/drive/state.json`), and one `bin/notify` per outage (the error,
+   the help, the roles touched, the next try; stamp
+   `runtime/drive/launch-outage.notified`, again after 6 h). With no outage
+   the stamp goes (`launch outage over` in `tick.log`). Conversation turns
+   (4b) are never held: a governor start that holds lifts it.
 
 When a turn or an ops run ends, its runner calls `tick --followup`: replies are
 posted at once, the next waiting conversation turn starts, and the rest of the

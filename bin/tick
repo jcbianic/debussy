@@ -1140,6 +1140,31 @@ if [ -z "$reason" ]; then
 fi
 if [ "$running" -gt 0 ]; then log "busy: governor running ($reason)"; drive_state busy "governor already running ($reason)" "$drive_note"; exit 0; fi
 
+# 6, launch outage (proposal 2026-10-31-d7): omp dies at launch (the governor's
+# last 3 sessions failed in ≤ 10 s, 0 turn, one error: a lost API key on
+# 2026-10-31, 13 h of wakes every pass and nobody told). bin/lib/launch_watch.py
+# reads it from the records; the ops wake waits for the next try (5, 10, then 15
+# min after the last death) and the Director gets one notice per outage (stamp
+# under runtime/drive/, again after 6 h). Conversation turns (4b) never pass
+# here: a governor start that holds, wake or turn, lifts the outage.
+lo=$(python3 "$here/lib/launch_watch.py" --role governor --now "$tick_at" 2>>"$tick_log" || true)
+lo_stamp="$drive_dir/launch-outage.notified"
+if [ -n "$lo" ] && [ "$tick_at" -lt "$(jq -r .next_try <<<"$lo")" ]; then
+  hm() { TZ=Europe/Paris date -d "@$1" +%H:%M; }
+  lo_err=$(jq -r .error <<<"$lo") lo_n=$(jq -r .deaths <<<"$lo")
+  lo_since=$(hm "$(jq -r .since <<<"$lo")") lo_next=$(hm "$(jq -r .next_try <<<"$lo")")
+  step "6 launch-outage: governor, $lo_n launch deaths since $lo_since ($lo_err), next try $lo_next Paris"
+  log "launch outage: $lo_err, $lo_n governor launch deaths since $lo_since, next try $lo_next ($reason)"
+  if [ ! -e "$lo_stamp" ] || [ $(( tick_at - $(stat -c %Y "$lo_stamp") )) -ge 21600 ]; then
+    act touch -d "@$tick_at" "$lo_stamp"
+    act "$here/notify" "⏸ Guildery : omp ne démarre plus — $lo_err $(jq -r .help <<<"$lo") · $lo_n démarrages du gouverneur morts au lancement depuis $lo_since ; rôles touchés : $(jq -r '[.touched[] | "\(.role) ×\(.deaths)"] | join(", ")' <<<"$lo") ; prochain réveil ops à $lo_next (Paris)." ||
+      log "launch outage: notify failed"
+  fi
+  drive_state launch-outage "$lo_err : $lo_n morts depuis $lo_since, prochain essai $lo_next" "$drive_note"
+  exit 0
+fi
+if [ -z "$lo" ] && [ -e "$lo_stamp" ]; then act rm -f "$lo_stamp"; log "launch outage over"; fi
+
 # Agent mail only: the model of operating/model-policy.json's `governor-ops`
 # (proposal 2026-10-19-d1), else the Director's default for the governor
 # (console), but ahead of pace (1) → scout. Effort: his default, if any. His

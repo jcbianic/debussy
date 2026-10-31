@@ -121,6 +121,63 @@ class TickDryRun(unittest.TestCase):
         self.assertEqual(self.steps(lines)[-1], "4")
         self.assertFalse([l for l in lines if l.startswith("    act: bin/notify ")])
 
+    def launch_deaths(self, n: int, ago: int = 300):
+        """The governor's last `n` sessions died at launch (1 s, 0 turn, omp's
+        « No API key »), 150 s apart, the last one started `ago` s ago."""
+        now = int(time.time())
+        iso = lambda t: datetime.fromtimestamp(t).astimezone().isoformat(timespec="seconds")
+        for i in range(n):
+            at = now - ago - (n - 1 - i) * 150
+            sid = f"dead{i}"
+            rec = self.home / f"runtime/sessions/{sid}.json"
+            rec.write_text(json.dumps({"id": sid, "role": "governor", "status": "failed", "started_at": iso(at),
+                                       "ended_at": iso(at + 1), "exit_code": 1, "turns": 0, "cost_usd": 0}))
+            os.utime(rec, (at + 1,) * 2)
+            (self.home / "runtime/logs").mkdir(parents=True, exist_ok=True)
+            (self.home / f"runtime/logs/{sid}.err").write_text(
+                "error: No API key found for anthropic.\n\nUse /login, set an API key environment variable\n")
+
+    def test_launch_outage_holds_the_wake_and_notifies_once(self):
+        """Proposal 2026-10-31-d7: 4 launch deaths, the last 5 min ago: the next try is 10 min after it."""
+        self.launch_deaths(4)
+        lines = self.dry("--dry-run")
+        text = "\n".join(lines)
+        self.assertEqual(self.steps(lines)[-1], "6")
+        self.assertNotIn("act: bin/guildery spawn governor", text)
+        notices = [l for l in lines if l.startswith("    act: bin/notify ")]
+        self.assertEqual(len(notices), 1)
+        self.assertIn("error: No API key found for anthropic. Use /login", notices[0])
+        self.assertIn("rôles touchés : governor ×4", notices[0])
+        self.assertIn("    act: drive_state launch-outage error: No API key found for anthropic. : 4 morts depuis", text)
+        self.assertIn("act: touch -d @<tick> runtime/drive/launch-outage.notified", text)
+        # A conversation turn still starts (step 4b, before the guard).
+        self.assertIn("act: bin/converse governor dept-governor", text)
+        # Notified less than 6 hours ago: held, no second notice.
+        stamp = self.home / "runtime/drive/launch-outage.notified"
+        stamp.parent.mkdir(exist_ok=True)
+        stamp.touch()
+        os.utime(stamp, (time.time() - 5 * 3600,) * 2)
+        lines = self.dry("--dry-run")
+        self.assertFalse([l for l in lines if l.startswith("    act: bin/notify ")])
+        self.assertNotIn("act: bin/guildery spawn governor", "\n".join(lines))
+        self.assertIn("act: drive_state launch-outage", "\n".join(lines))
+        # Past the next try (3 deaths: 5 min after the last one, started 7 min ago): one wake.
+        for p in (self.home / "runtime/sessions").glob("dead*.json"):
+            p.unlink()
+        self.launch_deaths(3, ago=420)
+        self.assertIn("act: bin/guildery spawn governor", "\n".join(self.dry("--dry-run")))
+
+    def test_no_outage_wakes_and_clears_the_stamp(self):
+        self.launch_deaths(2)
+        stamp = self.home / "runtime/drive/launch-outage.notified"
+        stamp.parent.mkdir(exist_ok=True)
+        stamp.touch()
+        text = "\n".join(self.dry("--dry-run"))
+        self.assertIn("act: rm -f runtime/drive/launch-outage.notified", text)
+        self.assertIn("    log: launch outage over", text)
+        self.assertIn("act: bin/guildery spawn governor", text)
+        self.assertNotIn("launch-outage", text.replace("runtime/drive/launch-outage.notified", ""))
+
     def test_lists_the_steps_and_acts_nothing(self):
         for how, args, env in (("--dry-run", ("--dry-run",), {}), ("TICK_DRY_RUN=1", (), {"TICK_DRY_RUN": "1"})):
             with self.subTest(how=how):
