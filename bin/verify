@@ -67,8 +67,10 @@ worktree, no worktree, mode full, PR open on the release, bad version/month/date
 branch) · 3 not verified (stale commit, worker error, timeout). With --repeat: 0 all green · 1 one red
 at least · 3 otherwise one not verified.
 Result: runtime/verify/results/<id>.json — sha, status (green|red|refused|stale|error),
-source (run|ledger), wait_s, duration_s, ledger (logs/ci/runs/<sha>.<mode>), failures_tail,
-profile (a run's load, verify_queue.run_profiled()); a ci-fast run adds yielded_s (time held back
+source (run|ledger), wait_s, duration_s (time in the slot, the lock's wait included), ledger
+(logs/ci/runs/<sha>.<mode>), failures_tail, profile (the make's load, verify_queue.run_profiled());
+a run adds lock_wait_s (time waiting for the test Postgres lock before make, LOCK_WAIT_MAX_S at
+most; not taken: `error`, make not started); a ci-fast run adds yielded_s (time held back
 for targeted runs waiting for the test Postgres lock or just done with it, YIELD_MAX_S at most); a
 --repeat run adds repeat {run, of, series} and checks_log (runtime/verify/logs/<id>.checks.log:
 the per-check logs of that run, logs/ci/*.log and failures.md, which the next run of the series
@@ -122,8 +124,12 @@ EVENTS = HOME / "memory/log/events"   # verify.healed (prepare_release)
 PARIS = ZoneInfo("Europe/Paris")
 
 # A hung run would hold the one slot forever; the longest ci-fast on record is 680 s. Full
-# adds migrations and both e2e tiers, never timed unattended here.
+# adds migrations and both e2e tiers, never timed unattended here. The limit counts the make
+# alone, from the moment the worker holds the test Postgres lock: the wait for it never cuts a run.
 RUN_TIMEOUT_S = {"fast": 3600, "full": 7200}
+# The worker's wait for that lock before a make, at most (≈ twice the longest seen, 3 663 s,
+# #2984 on 2026-10-27): not taken by then = a holder of over 2 h, `error`, make not started.
+LOCK_WAIT_MAX_S = 7200
 # bin/ci-prep bounds each of its steps (yarn install twice at worst); this only guards a hang.
 PREP_TIMEOUT_S = 4800
 POLL_S = 3
@@ -781,10 +787,21 @@ def _run_one(req: dict) -> None:
                                             + (f" — {prep['detail']}" if prep.get("detail") else ""),
                             prep=prep["prep"], duration_s=round(time.monotonic() - t0), output_log=str(out))
             f.flush()
-        cmd = ["flock", VQ.PG_LOCK, "make", "ci" if full else "ci-fast"]
-        rc, profile = VQ.run_profiled(cmd, wt, env, f, RUN_TIMEOUT_S[req["mode"]])
-    extra = {"duration_s": round(time.monotonic() - t0), "output_log": str(out), "profile": profile,
-             **({"prep": prep["prep"]} if full else {})}
+        # The lock first, then make under RUN_TIMEOUT_S: make and its children inherit the lock's fd
+        # (pass_fds) and hold it as under flock(1), a make that outlives the worker included.
+        t1 = time.monotonic()
+        lock = VQ.take_pg_lock(LOCK_WAIT_MAX_S)
+        extra = {"lock_wait_s": round(time.monotonic() - t1), "output_log": str(out),
+                 **({"prep": prep["prep"]} if full else {})}
+        if lock is None:   # `error`, never `red`: no test said anything
+            return done("error", reason=f"verrou Postgres non pris en {LOCK_WAIT_MAX_S} s : make n'a pas démarré, redemander",
+                        duration_s=round(time.monotonic() - t0), **extra)
+        try:
+            rc, profile = VQ.run_profiled(["make", "ci" if full else "ci-fast"], wt, env, f,
+                                          RUN_TIMEOUT_S[req["mode"]], pass_fds=[lock.fileno()])
+        finally:
+            lock.close()
+    extra.update(duration_s=round(time.monotonic() - t0), profile=profile)
     if req.get("repeat") or full:
         extra["checks_log"] = save_check_logs(wt, since, RUNLOGS / f"{req['id']}.checks.log")
     if rc is None:

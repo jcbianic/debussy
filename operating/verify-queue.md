@@ -64,12 +64,17 @@ concurrent runs share it]. Result: timeouts, flaky reds, 10+ minute runs.
   run. The same commit queued twice shares one request id, one run. Default is `--no-wait`
   (prints the id and the result path); agents use `--wait` (exit 0 green, 1 red, 2 refused
   at once, 3 not verified).
-- `worker`: flock on `runtime/verify/slot.lock`, FIFO over `runtime/verify/queue/`, runs
-  `flock /tmp/inklyne-pg-tests.lock make ci-fast` (`NODE_OPTIONS=--max-old-space-size=8192`) in
-  the worktree, then writes `runtime/verify/results/<id>.json`: sha, status, duration, wait,
-  the `logs/ci/runs/<sha>.fast` path, and on red the tail of `failures.md`. Before running, it
+- `worker`: flock on `runtime/verify/slot.lock`, FIFO over `runtime/verify/queue/`, takes
+  `/tmp/inklyne-pg-tests.lock` (a blocking flock in the worker, at most 7200 s,
+  `LOCK_WAIT_MAX_S`), then runs `make ci-fast` (`NODE_OPTIONS=--max-old-space-size=8192`) in
+  the worktree, make and its children holding the lock by inheriting its fd (as under
+  `flock(1)`), then writes `runtime/verify/results/<id>.json`: sha, status, duration, wait,
+  `lock_wait_s` (the wait for the lock; `duration_s` includes it, `profile` measures the make
+  alone), the `logs/ci/runs/<sha>.fast` path, and on red the tail of `failures.md`. Before running, it
   rechecks the commit (HEAD moved → `stale`), the tree (dirty → `refused`) and the ledger (went
-  green meanwhile → answered without a run). A run past 3600 s is killed (`error`); a worker
+  green meanwhile → answered without a run). A make past 3600 s from the lock taken is killed
+  (`error`); the lock not taken in 7200 s: `error`, reason « verrou Postgres non pris en 7200 s :
+  make n'a pas démarré, redemander » (proposal 2026-10-27-d6); a worker
   that died mid-run is recovered by the next one. Started by `bin/tick` (step 1c) and by
   `request` itself; the flock makes any number of starts harmless.
 - `status [--json]`: depth, the run in the slot, the queue, wait times (last 50 ci-fast answers).
@@ -153,7 +158,7 @@ The end of every release waited on his terminal: `make ci` on the release head, 
 debugging when red, then the commit of the metrics row it writes (the last commit
 Livraison requires). The queue does it now; agents still never run `make ci` by hand.
 - `bin/verify release <x.y.z> [--wait|--no-wait]`: mode full, same single slot and same
-  Postgres lock as ci-fast. Refused (exit 2) while a PR is open onto `release/<x.y.z>` (gh
+  Postgres lock as ci-fast (taken after `bin/ci-prep`, before make). Refused (exit 2) while a PR is open onto `release/<x.y.z>` (gh
   `--base`; its own PR to `main` doesn't count). Its worktree is the queue's own,
   `<checkout>/.claude/worktrees/release-<x.y.z>` on `release/<x.y.z>`: created (from the local
   branch, else tracking `origin/release/<x.y.z>`) or fast-forwarded to origin. Dirty or
@@ -166,7 +171,8 @@ Livraison requires). The queue does it now; agents still never run `make ci` by 
   dropped first. A run of the release already queued or running is answered with its id.
 - Worker: rechecks HEAD (`stale`), the tree (`refused`), no PR open, origin still at that
   commit (`stale`); runs `bin/ci-prep` (below; until d16 a bare `yarn install
-  --frozen-lockfile --ignore-engines`) then `flock /tmp/inklyne-pg-tests.lock make ci`, killed after 7200 s.
+  --frozen-lockfile --ignore-engines`), takes `/tmp/inklyne-pg-tests.lock` (at most 7200 s), then
+  `make ci` holding it, killed 7200 s after the lock is taken.
 - **green** (exit 0 and this run's `logs/ci/runs/<sha>.full` says green, dirty false):
   commits `docs/architecture/metrics-history.md` alone, `chore(metrics): make ci <sha8>
   green, ledger row for <x.y.z>`, and pushes it to `release/<x.y.z>` (never `main`, never
@@ -174,7 +180,7 @@ Livraison requires). The queue does it now; agents still never run `make ci` by 
   written, push refused: the commit is undone, request again on the new head).
 - **red** (this run's ledger says red): no commit; `failures_tail` and `checks_log`
   (`runtime/verify/logs/<id>.checks.log`, as `--repeat`).
-- **error** (timeout, no fresh ledger: disk full, no database, yarn install failed; or `/` under
+- **error** (timeout, lock not taken in 7200 s, no fresh ledger: disk full, no database, yarn install failed; or `/` under
   8 GiB free before the run starts, reason « disque »): not a
   test failure; no fix round opens on it.
 - A normal answer: `<ns>-release-<x.y.z>-<sha8>.json`, `mode: full`, `source: run`, plus
@@ -266,7 +272,7 @@ Dependabot's monthly lots waited weeks with no test run on them, then were fixed
 (`norms/L5-quality.md` § « Mises à jour de dépendances »). The Director asked for the full
 `make ci` on them, not ci-fast.
 - `bin/verify deps <YYYY-MM> [--wait|--no-wait]`: mode full on `deps/<YYYY-MM>`, same single
-  slot, Postgres lock, `bin/ci-prep`, 8 GiB floor and 7200 s timeout as a release's. Its
+  slot, Postgres lock (at most 7200 s of wait), `bin/ci-prep`, 8 GiB floor and 7200 s timeout from the lock taken as a release's. Its
   worktree is the queue's own, `<checkout>/.claude/worktrees/deps-<YYYY-MM>`, **detached** at
   `origin/deps/<YYYY-MM>` (the builder's worktree, `.claude/worktrees/deps/<YYYY-MM>`, holds the
   branch): created or moved to origin's head; refused (exit 2) when dirty or the branch is not
@@ -294,8 +300,8 @@ hand; the Director merges it only on a green `make ci` of its rebased head.
   `<checkout>/.claude/worktrees/auto-full-<date>`, **detached** at `origin/auto/<date>` (never
   `.claude/worktrees/auto/<date>`, the lot's builders' and its ci-fast requests', nor the
   governor's `auto-<date>`): created or moved to origin's head; refused (exit 2) when the name
-  is not a date, the tree is dirty or the branch is not on origin. Same slot, Postgres lock,
-  `bin/ci-prep`, 8 GiB floor and 7200 s timeout. No PR check. A run of the lot already queued
+  is not a date, the tree is dirty or the branch is not on origin. Same slot, Postgres lock (at most 7200 s of wait),
+  `bin/ci-prep`, 8 GiB floor and 7200 s timeout from the lock taken. No PR check. A run of the lot already queued
   or running is answered with its id.
 - Worker: as a deps run: HEAD (`stale`), tree (`refused`), `origin/auto/<date>` still at that
   commit (`stale`: a rebase or a merge into the lot while it waited), then `make ci`. **green**

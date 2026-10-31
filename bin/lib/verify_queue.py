@@ -193,7 +193,7 @@ def _stop(proc: subprocess.Popen, group: bool) -> None:
 
 
 def run_profiled(cmd: list[str], cwd, env: dict, out, timeout: float | None = None,
-                 new_session: bool = True) -> tuple[int | None, dict]:
+                 new_session: bool = True, pass_fds=()) -> tuple[int | None, dict]:
     """Run argv `cmd` in `cwd`, stdout and stderr to the file object `out`, and sample the
     load while it runs: every POLL_S, faster during its first seconds so a short run is
     measured too. Returns (exit code, profile); exit code None = cut after `timeout` s,
@@ -204,6 +204,8 @@ def run_profiled(cmd: list[str], cwd, env: dict, out, timeout: float | None = No
     timeout then cuts its tree read in /proc (_stop_tree), never the group, the caller's
     too. Any other way out before the run ended (an exception, a signal the
     caller turned into one) stops it too and lets the exception through: never an orphan.
+    pass_fds: open fds the run inherits (Popen's), the Postgres lock's (take_pg_lock): the
+    run and its children hold that lock as long as one of them has it open.
 
     profile, the run itself: cpu_s (user+sys of the waited children, getrusage),
     cores_avg (cpu_s / wall time), rss_peak_gib (peak of the summed RSS of its tree).
@@ -213,7 +215,7 @@ def run_profiled(cmd: list[str], cwd, env: dict, out, timeout: float | None = No
     ru0 = resource.getrusage(resource.RUSAGE_CHILDREN)
     t0 = time.monotonic()
     proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=out,
-                            stderr=subprocess.STDOUT, start_new_session=new_session)
+                            stderr=subprocess.STDOUT, start_new_session=new_session, pass_fds=pass_fds)
     samples: list[dict] = []
     rss_peak, rc, step = 0, None, 0.25
     try:
@@ -247,6 +249,47 @@ def run_profiled(cmd: list[str], cwd, env: dict, out, timeout: float | None = No
                 "rss_peak_gib": round(rss_peak / GIB, 2), "load_peak": peak("load"),
                 "cpu_wait_peak_pct": peak("cpu_wait"), "mem_stall_peak_pct": peak("mem_stall"),
                 "mem_avail_min_gib": round(min(avail) / GIB, 2) if avail else None, "samples": len(samples)}
+
+
+def take_pg_lock(max_wait_s: float):
+    """The test Postgres lock (PG_LOCK), held when this returns its open file; None when it
+    is not taken within `max_wait_s` (its fd closed, nothing held). Free: taken at once.
+    Otherwise a blocking flock in the kernel, in the same wait queue as bin/testrun's and
+    flock(1)'s (never a polling loop, which would go behind the blocked ones), bounded by an
+    ITIMER_REAL timer whose SIGALRM raises TimeoutError in it; the timer and the previous
+    SIGALRM handler are given back on every way out. Main thread only (signals).
+    The lock taken as the timer fires: fd closed, None; never a lock kept by mistake."""
+    fd = open(PG_LOCK, "a")
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return fd
+    except BlockingIOError:
+        pass
+    except BaseException:
+        fd.close()
+        raise
+
+    def alarm(_signum, _frame):
+        raise TimeoutError
+
+    old = signal.signal(signal.SIGALRM, alarm)
+    try:
+        if max_wait_s <= 0:   # setitimer(0) would disarm, never fire: no wait at all
+            raise TimeoutError
+        signal.setitimer(signal.ITIMER_REAL, max_wait_s)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+        finally:
+            signal.setitimer(signal.ITIMER_REAL, 0)
+    except TimeoutError:
+        fd.close()
+        return None
+    except BaseException:
+        fd.close()
+        raise
+    finally:
+        signal.signal(signal.SIGALRM, old)
+    return fd
 
 
 def read_json(p: Path):
