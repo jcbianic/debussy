@@ -19,7 +19,7 @@ def test_health_says_how_the_gateway_is_doing(client):
     client.get("/api/state")
     h = client.get("/api/health").json()
     assert h["ok"] is True and h["v"] == 1
-    assert set(h) == {"ok", "v", "pid", "uptimeS", "recomputeMs", "snapshotAgeS", "sseClients", "waiting"}
+    assert set(h) == {"ok", "v", "pid", "uptimeS", "recomputeMs", "snapshotAgeS", "sseClients", "waiting", "loops"}
     assert h["uptimeS"] >= 0 and h["recomputeMs"] > 0 and 0 <= h["snapshotAgeS"] < 5 and h["sseClients"] == 0 and h["waiting"] == 0
 
 

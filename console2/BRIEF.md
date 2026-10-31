@@ -39,7 +39,7 @@ Header, sidebar gauche, board d'auto-amélioration, page de détail d'une carte.
 
 ## Ne pas faire
 
-Modifier `bin/console` ou l'état vivant ; reprendre Guildery ; écrire dans `memory/`, `bridge/` ou `operating/` depuis la passerelle (sauf le go, J3) ; copier le superviseur/mise à jour de Debussy (ADR 0013) ; simuler une donnée absente.
+Modifier l'état vivant depuis un worktree ; reprendre Guildery ; écrire dans `memory/`, `bridge/` ou `operating/` depuis la passerelle, sauf par les commandes servies (le go, J3, `release-*`) et par les boucles de fond de la v1 (`loops.py`, Directeur 2026-10-31 : la passerelle n'est plus « lecture seule » ; `GATEWAY_LOOPS=auto`, seulement si `guildery-console` est inactif) ; copier le superviseur/mise à jour de Debussy (ADR 0013) ; simuler une donnée absente.
 
 ## À vérifier en J0 (non vérifié à la rédaction)
 

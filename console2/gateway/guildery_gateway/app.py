@@ -1,4 +1,5 @@
-"""L'application FastAPI. Lecture seule, sauf POST /api/command (verdict, close, problem : commands.py).
+"""L'application FastAPI. Elle écrit par POST /api/command (commands.py, release_commands.py) et, avec GATEWAY_LOOPS=auto et la v1 arrêtée, par les
+boucles de fond de la v1 (loops.py : accès distant, GitHub, archives, quota, portes, résumés).
 Les routes suivent src/gateway/http.ts de Debussy (mêmes chemins, mêmes formes d'erreur)."""
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ from . import consumption as cons_mod
 from . import detail as detail_mod
 from . import host as host_mod
 from . import journal
+from . import loops as loops_mod
 from . import media as media_mod
 from . import releases as rel_mod
 from .models import CONTRACT_VERSION
@@ -34,9 +36,11 @@ async def lifespan(_: FastAPI):
     # Le premier calcul à froid coûte ~6 s (7 300 sessions, git pour les vieilles cartes) : fait au démarrage, pas à la 1re requête.
     warm = asyncio.create_task(run_in_threadpool(SOURCE.current))   # noqa: F841 (gardée vivante jusqu au yield)
     journal.started(SOURCE)
+    loops_mod.LOOPS.start()   # ne fait rien en GATEWAY_LOOPS=off (défaut) ; en auto, un thread démon, sans bloquer le démarrage
     try:
         yield
     finally:
+        loops_mod.LOOPS.stop()
         journal.stopped(SOURCE)
 
 
@@ -57,7 +61,7 @@ def health() -> dict:
     age, took = SOURCE.age_s(), SOURCE.last_compute_s
     return {"ok": True, "v": CONTRACT_VERSION, "pid": os.getpid(), "uptimeS": round(time.monotonic() - journal.STARTED),
             "recomputeMs": None if took is None else round(took * 1000), "snapshotAgeS": None if age is None else round(age, 1),
-            "sseClients": stream.CLIENTS, "waiting": SOURCE.waiting}
+            "sseClients": stream.CLIENTS, "waiting": SOURCE.waiting, "loops": loops_mod.LOOPS.health()}
 
 
 @app.get("/api/access")
