@@ -7,6 +7,8 @@ const name = computed(() => brandNameOf(gw.snapshot.value));
 const NuxtLinkC = resolveComponent("NuxtLink");
 const { collapsed: wide, toggle } = useSidebar();
 const nav = useNav();
+// Déconnexion en POST (un site tiers ne peut pas déconnecter) : fetch porte l'Origin, un formulaire sous Referrer-Policy no-referrer porterait `null`.
+async function logout() { try { await fetch("/logout", { method: "POST", redirect: "manual" }); } finally { location.assign("/"); } }
 // En tiroir (largeur étroite), la barre est toujours dépliée.
 const collapsed = computed(() => wide.value && !nav.narrow.value);
 const route = useRoute();
@@ -112,7 +114,12 @@ const inSettings = computed(() => on("/instance"));
           <span v-if="drift" class="alert"><span class="sr-only">{{ L.sidebar.behind(drift) }}</span></span>
         </NuxtLink>
       </UTooltip>
-      
+      <UTooltip :text="L.sidebar.logout" :content="{ side: 'right' }" :disabled="!collapsed">
+        <button type="button" class="link slim logout" @click="logout">
+          <UIcon name="i-lucide-log-out" class="size-[18px] ico" />
+          <span v-if="!collapsed" class="txt"><b>{{ L.sidebar.logout }}</b></span>
+        </button>
+      </UTooltip>
     </div>
   </aside>
 </template>
@@ -167,6 +174,7 @@ const inSettings = computed(() => on("/instance"));
 .newbtn { display: flex; align-items: center; gap: 10px; width: 100%; margin-bottom: 4px; padding: 8px 10px; min-height: 36px; border: 1px solid var(--sk-rail-line); border-radius: var(--sk-radius); background: var(--sk-rail-on); color: var(--sk-rail-ink); font: 500 13px var(--sk-font-body, inherit); cursor: pointer; }
 .newbtn:hover { border-color: var(--sk-rail-ink2); } .newbtn .nl { flex: 1; text-align: left; }
 [data-collapsed] .newbtn { justify-content: center; padding: 9px 0; }
+.logout { background: none; border: 0; width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 </style>
 
 <style scoped>

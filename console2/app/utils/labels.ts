@@ -39,7 +39,7 @@ export const L = {
     context: "Contexte", nextToDecide: "Prochain à trancher", noneToDecide: "Aucun autre à trancher",
     nextToDecideTitle: (t: string) => `Prochain à trancher : ${t}`,
     toDecideOrAnswer: (n: number) => `${n} à trancher ou à répondre`, unread: (n: number) => `${n} non lus`,
-    conversations: "Conversations", soon: "bientôt", newTask: "Nouvelle tâche", control: "Panneau de contrôle",
+    conversations: "Conversations", soon: "bientôt", newTask: "Nouvelle tâche", logout: "Se déconnecter", control: "Panneau de contrôle",
     sessionsRunning: (n: number) => `${n} ${plural(n, "session", "sessions")} en cours`,
     controlTitle: (n: number) => `Panneau de contrôle · ${n} ${plural(n, "session", "sessions")} en cours`,
     settings: "Réglages", settingsTitle: "Réglages de l'instance", behind: (n: number) => `${n} composant(s) en retard de version`,

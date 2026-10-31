@@ -9,8 +9,9 @@
 #                         fichiers de console2/ (pnpm install --frozen-lockfile, pnpm build). C'est
 #                         bin/land qui le lance (dans le worktree, avant la fusion), puis met
 #                         .output.new en place avant le restart.
-# La console v2 n'a pas de login : chaque requête est admise par la passerelle (règles de la v1, voir
-# guildery.conf). Sans guildery.conf, l'écoute retombe sur la boucle locale ; guildery.conf pose 0.0.0.0.
+# Chaque requête est admise par la passerelle (règles de la v1, voir
+# guildery.conf), puis soumise au login (formulaire /login, cookie guildery_console2 ; bin/console passwd).
+# Sans guildery.conf, l'écoute retombe sur la boucle locale ; guildery.conf pose 0.0.0.0.
 # Le build n'est JAMAIS fait au démarrage : un démarrage lent ferait juger l'unité « activating » par
 # bin/land, qui reverterait l'atterrissage.
 set -euo pipefail

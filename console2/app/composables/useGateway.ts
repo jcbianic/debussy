@@ -150,6 +150,7 @@ export function useGateway() {
       // Une réponse d'erreur ferme le flux pour de bon (pas de reconnexion native) : on le rouvre nous-mêmes.
       if (es.readyState === EventSource.CLOSED) {
         es.close();
+        void $fetch("/api/health").catch(() => {});   // un 401 (session perdue) recharge la page, donc le login ; sinon on rouvre le flux
         clearTimeout(reopen);
         reopen = setTimeout(open, 3000);
       }
