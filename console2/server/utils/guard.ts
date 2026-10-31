@@ -8,7 +8,12 @@ export async function guardCheck(event: H3Event): Promise<Decision> {
   const coreUrl = useRuntimeConfig(event).coreUrl as string;
   // Sans cœur (données simulées) il n'y a personne à qui demander : la boucle locale seule est servie.
   guard ??= createGuard(coreUrl || "http://127.0.0.1:1");
+  // Appel interne de Nitro (le rendu serveur qui lit /api/state) : son socket est le faux socket d'unenv (adresse vide, propriété __unenv__) ;
+  // la requête de la page qui l'a déclenché a déjà été contrôlée ici. Une connexion réseau réelle a toujours une adresse et n'a pas __unenv__.
+  const socket = event.node.req.socket as (typeof event.node.req.socket & { __unenv__?: unknown }) | undefined;
+  if (socket && socket.remoteAddress === "" && "__unenv__" in socket) return { allow: true };
+  const ip = socket?.remoteAddress;
   // L'adresse du socket, jamais un en-tête du client.
-  return guard.check(event.node.req.socket.remoteAddress, event.node.req.headers.host);
+  return guard.check(ip, event.node.req.headers.host);
 }
 
