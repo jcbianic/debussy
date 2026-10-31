@@ -12,6 +12,7 @@ SAMPLES = {
     "release-plan-order": {"ids": ["1.7.0"]}, "release-plan-add": {"type": "minor", "title": "t"}, "release-plan-budget": {"id": "1.7.0", "usd": 5},
     "release-direction": {"id": "1.7.0", "text": "t"}, "release-new": {"version": "patch-x1", "text": "t"},
     "grill-answer": {"id": "1.6.0", "question": "q1", "key": "A"}, "grill-visual": {"id": "1.6.0", "question": "q1"},
+    "grill-message": {"id": "1.6.0", "text": "bonjour"},
     "review-answer": {"id": "1.6.0", "finding": "f1", "verdict": "fix"}, "ship-merge": {"id": "1.6.0", "head": "abc1234"}, "pr-verdict": {"id": "1.6.0", "pr": 12, "verdict": "approve"},
 }
 

@@ -248,7 +248,24 @@ def _compute() -> tuple[ReleasesView, dict[str, dict], dict]:
     body.rev = hashlib.sha1(json.dumps(body.model_dump(mode="json", exclude={"rev", "at"}), sort_keys=True, default=str).encode()).hexdigest()[:12]
     # Les sources de pr_stage, celles de S.running, S.verdicts et des démos de la v1, appelées et non copiées.
     ctx = {"running": [s for s in sess if s["status"] == "running"], "verdicts": m.pr_verdicts(msgs)[0], "demos": m.demos()}
+    ctx["talk"] = _talk(msgs, set(views), m)
     return body, views, ctx
+
+
+def _talk(msgs: list[dict], versions: set, m) -> dict[str, list[dict]]:
+    """La conversation libre du grill de chaque release (threads `grill-<version>[-YYYYmmdd-HHMMSS]`, ceux de la v1), du plus ancien au plus récent."""
+    out: dict[str, list[dict]] = {}
+    tail = m.IDEA_TAIL
+    for x in msgs:
+        subj = m.subject(x.get("thread") or "")
+        if not subj.startswith("grill-") or subj[6:] not in versions:
+            continue
+        body = (x.get("body") or "").split(tail)[0].strip()
+        if body:
+            me = x.get("who") == "director"
+            out.setdefault(subj[6:], []).append({"from": "director" if me else x.get("from") or x.get("to") or "", "at": x.get("at") or "",
+                                                 "text": body if len(body) <= 2000 else body[:2000].rstrip() + "…", "me": me})
+    return out
 
 
 def _fresh() -> tuple[ReleasesView, dict[str, dict], dict]:
@@ -348,7 +365,8 @@ def detail(ident: str) -> ReleaseDetailView | None:
     if qs or grill.get("gate"):
         gate = grill.get("gate") or {}
         sections["grill"] = GrillSection(open=bool(gate.get("open")), waived=True if gate.get("waived") else None, reason=gate.get("reason") or None,
-                                         unanswered=gate.get("unanswered") or [], questions=[_question(q, grill.get("answers") or {}, grill.get("follow") or {}) for q in qs])
+                                         unanswered=gate.get("unanswered") or [], questions=[_question(q, grill.get("answers") or {}, grill.get("follow") or {}) for q in qs],
+                                         discussion=ctx["talk"].get(ident) or None)
     sections["build"] = BuildSection(pulls=[_pull(p, ctx) for p in view.get("prs") or []], integrated=bool(rev.get("integrated")), todo=rev.get("todo") or [])
     doc = rev.get("doc") or {}
     if doc:

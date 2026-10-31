@@ -192,6 +192,8 @@ export const L = {
         noTitle: "Rien de ce que la question propose ne se fait : Product le retire du plan de la release", digTitle: (by: string) => `${by} t'explique ici et dans la conversation, sans rien changer`,
         visualTitle: "Design te prépare une démo ou un prototype de l'écran ; ce n'est pas une réponse, la carte reste à trancher",
         ph: { other: "Ce que tu veux à la place (requis)", no: "Pourquoi (facultatif)", dig: "Ce qui te manque pour trancher (facultatif)", visual: "Ce que tu veux voir (facultatif) : « toute la page sur téléphone »", note: "Note (facultative)" } as Record<string, string>,
+        conversation: "Conversation du grill", conversationHint: "Écris à Product, qui tient le grill : la discussion est celle de la v1.", noMessages: "Aucun message pour l'instant.",
+        writeMessage: "Écrire à Product…", sendMessage: "Envoyer", messageSent: "Envoyé : Product te répond ici.", messageEmpty: "Le message est vide.", messageTooLong: "Le message est trop long (4000 caractères au plus).", messageLabel: "Message à Product",
         send: "Envoyer", sendVisual: "Demander à Design", cancel: "Annuler", sending: "Envoi…", sent: "Envoyé : Product l'applique au plan.", sentVisual: "Demandé à Design : la carte reste à trancher.",
         answered: (k: string) => `Ta réponse : ${k}`, again: "Répondre à nouveau", noteRequired: "Dis ce que tu veux à la place.", noteTooLong: "La note est trop longue (3000 caractères au plus).", failed: "Envoi impossible", note: "Note" } },
     build: { title: "Build", intro: "Les issues du jalon, par étape. Ouvre une carte pour voir sa fiche : étape, CI, revue, démos et diff (une issue sans PR s'ouvre sur GitHub).",

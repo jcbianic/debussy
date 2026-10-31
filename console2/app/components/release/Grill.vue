@@ -2,7 +2,7 @@
 // Grill : une question à la fois, avec les tickets concernés, une suggestion, des réponses et une discussion.
 import { LATER, grillHigh, grillDone, isSettled, type Release } from "~/utils/releases";
 import { acceptSuggestions, adoptOption, answerQuestion } from "~/utils/releaseOps";
-import { canAgree, grillCommand, needsNote, type GrillChoice } from "~/utils/grillLive";
+import { canAgree, grillCommand, messageCommand, needsNote, talkLines, type GrillChoice } from "~/utils/grillLive";
 const props = defineProps<{ release: Release }>();
 const R = L.releases.grill;
 const rel = useReleases();
@@ -16,6 +16,20 @@ const writable = computed(() => isLive.value && rel.canRelease("grill-answer"));
 const ro = computed(() => isLive.value && !writable.value);   // le cœur ne sert pas l'écriture : on lit seulement
 const L2 = R.live;
 const sendRelease = useGrillWrite();
+const canTalk = computed(() => isLive.value && rel.canRelease("grill-message"));   // le fil libre à Product, s'il est servi
+const talk = computed(() => talkLines(props.release.live?.detail?.grill?.discussion, R.me, R.agent));
+const live = ref(""), liveBusy = ref(false), liveFb = ref<{ ok: boolean; text: string } | null>(null);
+async function sendTalk() {
+  if (liveBusy.value) return;
+  const built = messageCommand(props.release.id, live.value, { empty: L2.messageEmpty, tooLong: L2.messageTooLong });
+  if (!built.ok) { liveFb.value = { ok: false, text: built.error }; return; }
+  liveBusy.value = true; liveFb.value = null;
+  const receipt = await sendRelease(built.command);
+  liveBusy.value = false;
+  if (!receipt.ok) { liveFb.value = { ok: false, text: `${L2.failed} : ${receipt.error.message}` }; return; }
+  liveFb.value = { ok: true, text: L2.messageSent }; live.value = "";
+  await rel.refresh(); await rel.loadDetail(props.release.id);
+}
 const sel = ref<Record<string, GrillChoice | null>>({});   // le choix en cours, par question
 const notes = ref<Record<string, string>>({});
 const busy = ref("");
@@ -109,6 +123,12 @@ onBeforeUnmount(() => window.removeEventListener("keydown", keys));
               <div v-if="m.option && !q.options.some((o) => o.label === m.option!.label)" style="margin-top: 5px"><button type="button" class="r-btn" data-sm @click="adoptOption(q, m.option!)">{{ R.addOption(m.option.label) }}</button></div></div></div>
           <div v-if="!isLive" class="r-row" style="padding: 0 10px 8px"><button v-for="p in R.quick" :key="p" type="button" class="r-btn" data-sm @click="send(p)">{{ p }}</button></div>
           <form v-if="!isLive" class="r-composer" @submit.prevent="send(msg)"><label for="r-msg" class="sr-only">{{ R.message }}</label><input id="r-msg" v-model="msg" :placeholder="R.write" autocomplete="off"><button type="submit" class="r-btn" data-k="main" data-sm>{{ R.send }}</button></form></div>
+        <div v-if="canTalk" class="r-thread"><h4><span>{{ L2.conversation }}</span><span>{{ R.messages(talk.length) }}</span></h4>
+          <div class="r-msgs" aria-live="polite"><span v-if="!talk.length" class="r-cap">{{ L2.noMessages }}</span>
+            <div v-for="(m, k) in talk" :key="k" class="r-msg" :data-me="m.me || undefined"><span class="by">{{ m.by }}</span>{{ m.text }}</div></div>
+          <form class="r-composer" @submit.prevent="sendTalk"><label for="r-talk" class="sr-only">{{ L2.messageLabel }}</label><textarea id="r-talk" v-model="live" :placeholder="L2.writeMessage" rows="2" maxlength="4000" :disabled="liveBusy" />
+            <button type="submit" class="r-btn" data-k="main" data-sm :disabled="liveBusy">{{ liveBusy ? L2.sending : L2.sendMessage }}</button></form>
+          <p v-if="liveFb" class="r-cap" :data-t="liveFb.ok ? 'ok' : 'bad'" role="status" aria-live="polite">{{ liveFb.text }}</p></div>
         <div class="r-qfoot"><span class="r-cap">{{ R.keysTouches }} 1–{{ q.options.length + 1 }} {{ R.keys }} ← → {{ R.keysNav }}</span>
           <button v-if="i < qs.length - 1" type="button" class="r-btn" :data-k="q.answer ? 'main' : undefined" @click="go(i + 1)">{{ q.answer ? R.following : R.skip }} →</button>
           <NuxtLink v-else-if="grillDone(s)" :to="`/releases/${release.id}/build`" class="r-btn" data-k="main" style="text-decoration: none">{{ R.toBuild }}</NuxtLink><span v-else class="r-cap">{{ R.remaining }}</span></div>

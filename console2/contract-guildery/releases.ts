@@ -82,7 +82,8 @@ export type GrillQuestionView = {
   thread: { from: string; at: string; text: string }[];       // le fil : ce que le griller et Product ont répondu
   settled: boolean;
 };
-export type GrillSection = { open: boolean; waived?: boolean; reason?: string; unanswered: string[]; questions: GrillQuestionView[] };
+export type GrillTalk = { from: string; at: string; text: string; me: boolean };   // un message de la conversation du grill (grill-<version>)
+export type GrillSection = { discussion?: GrillTalk[]; open: boolean; waived?: boolean; reason?: string; unanswered: string[]; questions: GrillQuestionView[] };
 
 // Les choix de la v1 (bin/console, /api/review/answer, app.js) : fix, follow-up (= « issue », gardé comme alias), accept, dig.
 export const FINDING_VERDICTS = ["fix", "issue", "follow-up", "accept", "dig"] as const;
@@ -150,13 +151,14 @@ export type ReleaseCommand =
   | { kind: "release-new"; version: string; text: string; issues?: number[]; note?: string }   // = /api/release/new (version : <patch|mineure|majeure>-<mot>)
   | { kind: "grill-answer"; id: string; question: string; key: string; note?: string }        // = /api/grill/answer ; key : une option, agree|other|no|dig|later
   | { kind: "grill-visual"; id: string; question: string; note?: string }                     // = /api/grill/visual (« Montre-moi »)
+  | { kind: "grill-message"; id: string; text: string }                                       // = /api/message du fil du grill (grill-<version>), à Product
   | { kind: "review-answer"; id: string; finding: string; verdict: FindingVerdict; note?: string } // = /api/review/answer
   | { kind: "ship-merge"; id: string; head: string }                                          // = /api/ship/merge : la tête vue par le Directeur
   | { kind: "pr-verdict"; id: string; pr: number; verdict: PullVerdictKind; note?: string; proof?: string }; // = /api/pr : id = la release de la PR ; changes et question veulent une note                                         // = /api/ship/merge : la tête vue par le Directeur
 export type ReleaseCommandKind = ReleaseCommand["kind"];
 export const PULL_VERDICT_KINDS = ["approve", "changes", "question", "hold", "proof"] as const;
 export type PullVerdictKind = (typeof PULL_VERDICT_KINDS)[number];
-export const RELEASE_COMMAND_KINDS: readonly ReleaseCommandKind[] = ["release-plan-order", "release-plan-add", "release-plan-budget", "release-direction", "release-new", "grill-answer", "grill-visual", "review-answer", "ship-merge", "pr-verdict"];
+export const RELEASE_COMMAND_KINDS: readonly ReleaseCommandKind[] = ["release-plan-order", "release-plan-add", "release-plan-budget", "release-direction", "release-new", "grill-answer", "grill-visual", "grill-message", "review-answer", "ship-merge", "pr-verdict"];
 export const isReleaseCommandKind = (kind: unknown): kind is ReleaseCommandKind => typeof kind === "string" && (RELEASE_COMMAND_KINDS as readonly string[]).includes(kind);
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;        // une version (« 1.6.0 »), un lot (« auto-2026-10-26 »), un identifiant du plan (« p-… »)
@@ -166,6 +168,7 @@ const HEAD = /^[0-9a-f]{7,40}$/i;
 const PROVISIONAL = /^(patch|mineure|majeure)-[a-z0-9][a-z0-9-]{0,22}[a-z0-9]$/;
 export const RELEASE_LINE_MAX = 200;                    // RELPRIO_MAX de la v1
 export const RELEASE_NOTE_MAX = 3000;
+export const RELEASE_MESSAGE_MAX = 4000;                // clean() de la v1 coupe un message à 4000
 export const RELEASE_PLAN_MAX = 200;
 
 // Valide une commande de release reçue de l'extérieur. Refuse, ne corrige pas (comme parseCommand) : une clé inconnue est une erreur.
@@ -239,6 +242,10 @@ export function parseReleaseCommand(raw: unknown): ReleaseCommand {
       only(["id", "question", "note"]);
       const note = text("note", RELEASE_NOTE_MAX);
       return { kind, id: id("id", ID), question: id("question", REF), ...note ? { note } : {} };
+    }
+    case "grill-message": {
+      only(["id", "text"]);
+      return { kind, id: id("id", ID), text: text("text", RELEASE_MESSAGE_MAX, true)!.trim() };
     }
     case "review-answer": {
       only(["id", "finding", "verdict", "note"]);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canAgree, grillCommand, needsNote } from "./grillLive.ts";
+import { canAgree, grillCommand, messageCommand, needsNote, talkLines } from "./grillLive.ts";
 import { parseReleaseCommand } from "../../contract-guildery/releases.ts";
 
 const q = { id: "q1", options: [{ key: "A", label: "Oui", effect: "" }] };
@@ -34,4 +34,22 @@ test("« D'accord » n'existe que sans option et avec une recommandation", () =>
   assert.equal(canAgree({ options: [], rec: { label: "x", by: "p", why: "w" } }), true);
   assert.equal(canAgree({ options: [], rec: undefined }), false);
   assert.equal(canAgree({ options: q.options, rec: { label: "x", by: "p", why: "w" } }), false);
+});
+
+test("un message libre est un grill-message rogné que le contrat accepte ; vide ou trop long est refusé", () => {
+  const say2 = { empty: "vide", tooLong: "long" };
+  const b = messageCommand("1.6.0", "  Quel coût ?  ", say2);
+  assert.ok(b.ok);
+  assert.deepEqual(b.command, { kind: "grill-message", id: "1.6.0", text: "Quel coût ?" });
+  assert.deepEqual(parseReleaseCommand(b.command), b.command);
+  assert.deepEqual(messageCommand("1.6.0", "  ", say2), { ok: false, error: "vide" });
+  assert.deepEqual(messageCommand("1.6.0", "x".repeat(4001), say2), { ok: false, error: "long" });
+  assert.throws(() => parseReleaseCommand({ kind: "grill-message", id: "1.6.0", text: "x", extra: 1 }));
+  assert.throws(() => parseReleaseCommand({ kind: "grill-message", id: "1.6.0", text: " " }));
+});
+
+test("le fil libre se lit : Toi pour le Directeur, le département sinon", () => {
+  const l = talkLines([{ from: "director", at: "1", text: "a", me: true }, { from: "product", at: "2", text: "b", me: false }, { from: "", at: "3", text: "c", me: false }], "Toi", "Product");
+  assert.deepEqual(l.map((x) => [x.by, x.me]), [["Toi", true], ["product", false], ["Product", false]]);
+  assert.deepEqual(talkLines(undefined, "Toi", "Product"), []);
 });
