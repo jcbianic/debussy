@@ -69,9 +69,10 @@ at least · 3 otherwise one not verified.
 Result: runtime/verify/results/<id>.json — sha, status (green|red|refused|stale|error),
 source (run|ledger), wait_s, duration_s, ledger (logs/ci/runs/<sha>.<mode>), failures_tail,
 profile (a run's load, verify_queue.run_profiled()); a ci-fast run adds yielded_s (time held back
-for targeted runs waiting for the test Postgres lock, YIELD_MAX_S at most); a --repeat run adds
-repeat {run, of, series} and checks_log (runtime/verify/logs/<id>.checks.log: the per-check logs of
-that run, logs/ci/*.log and failures.md, which the next run of the series overwrites in the worktree).
+for targeted runs waiting for the test Postgres lock or just done with it, YIELD_MAX_S at most); a
+--repeat run adds repeat {run, of, series} and checks_log (runtime/verify/logs/<id>.checks.log:
+the per-check logs of that run, logs/ci/*.log and failures.md, which the next run of the series
+overwrites in the worktree).
 A release run (mode full, id <ns>-release-<x.y.z>-<sha8>) runs bin/ci-prep first and adds prep
 ({step: ok|réparé|échec}), release, checks_log, and on green ledger_commit (the pushed commit of
 the metrics row; null with a reason when none). A step of ci-prep failed: `error`, reason
@@ -129,6 +130,9 @@ POLL_S = 3
 # Before a ci-fast, the worker waits while a bin/testrun waits for the Postgres lock (its marker in
 # runtime/verify/waiting/), at most this long per ci-fast: targeted runs take ~14 s, a ci-fast ~7 min.
 YIELD_MAX_S = 300
+# ...and while one let it go less than this ago (runtime/verify/targeted.last): a builder's next
+# targeted run of a series comes 0 to 28 s after the last (proposal 2026-10-27-d2), within YIELD_MAX_S.
+TARGETED_GRACE_S = 60
 KICK_EVERY_S = 30
 TAIL_LINES = 80
 TAIL_CHARS = 8000
@@ -634,15 +638,16 @@ def dequeue() -> dict | None:
 
 def yield_to_targeted(req: dict) -> bool:
     """Before a ci-fast: hold it back while a targeted run waits for the Postgres lock (a
-    live pid's marker in runtime/verify/waiting/), YIELD_MAX_S at most per request, summed in
-    req["yielded_s"]. A request of a higher priority (VQ.priority() lower) queued meanwhile goes
-    first: a make ci, or one put in front; the request returns to the queue under its own id
-    (False). A ci-fast put in front yields to none queued after it but one put in front after it.
+    live pid's marker in runtime/verify/waiting/) or let it go less than TARGETED_GRACE_S ago
+    (VQ.targeted_recent), YIELD_MAX_S at most per request, summed in req["yielded_s"]. A
+    request of a higher priority (VQ.priority() lower) queued meanwhile goes first: a make ci,
+    or one put in front; the request returns to the queue under its own id (False). A ci-fast
+    put in front yields to none queued after it but one put in front after it.
     Nothing running is ever cut."""
     t0, before = time.monotonic(), req.get("yielded_s", 0)
     held = lambda: before + round(time.monotonic() - t0)   # noqa: E731
     mine = VQ.priority(req)
-    while held() < YIELD_MAX_S and VQ.targeted_waiting(RUNTIME):
+    while held() < YIELD_MAX_S and (VQ.targeted_waiting(RUNTIME) or VQ.targeted_recent(RUNTIME, TARGETED_GRACE_S)):
         with Locked(QLOCK):
             if any(VQ.priority(r) < mine for r in VQ.queued(RUNTIME)):
                 req["yielded_s"] = held()

@@ -11,11 +11,14 @@ itself (/tmp/inklyne-pg-tests.lock, the one `make ci-fast` takes) and sets
 NODE_OPTIONS=--max-old-space-size=8192; a command that names the lock keeps its own.
 While it waits for that lock it leaves runtime/verify/waiting/<pid>, removed once it holds
 it: the queue's worker holds the next ci-fast back meanwhile (bin/verify, at most 300 s;
-a make ci never, and a run already going is never cut). It holds the lock for its whole
-command, at most HOLD_MAX_S (600 s) from the moment it takes it: past that the command
-is cut with its whole tree (SIGTERM, SIGKILL after 5 s) and testrun exits 124. One run
-per testrun, never a script or a loop of runs under one. A command without the lock is
-not bounded.
+a make ci never, and a run already going is never cut). Once it lets the lock go, whatever
+its exit code, it touches runtime/verify/targeted.last: the worker holds a ci-fast back for
+60 s more (TARGETED_GRACE_S, within the same 300 s), so the next test of a builder's series
+(test, fix, test) does not wait a whole ci-fast. A command without the lock marks nothing.
+It holds the lock for its whole command, at most HOLD_MAX_S (600 s) from the moment it
+takes it: past that the command is cut with its whole tree (SIGTERM, SIGKILL after 5 s)
+and testrun exits 124. One run per testrun, never a script or a loop of runs under one.
+A command without the lock is not bounded.
 A shell construct goes through `bash -c '…'`.
 
 Then writes runtime/verify/results/<ns>-targeted-<sha8>.json: mode targeted, requester
@@ -146,8 +149,9 @@ def take_lock(waiting: Path | None):
     return fd
 
 
-def run_it(argv: list[str], env: dict, take: bool, waiting: Path | None, log: str, run: dict) -> int:
-    """Run the command (after the lock if `take`); fill `run`; return testrun's exit code."""
+def run_it(argv: list[str], env: dict, take: bool, runtime: Path | None, log: str, run: dict) -> int:
+    """Run the command (after the lock if `take`); fill `run`; return testrun's exit code.
+    A run that went for the lock marks it let go (VQ.mark_targeted_done), whatever its end."""
     def interrupt(signum, _frame):
         raise Interrupted(signum)
     for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
@@ -156,7 +160,7 @@ def run_it(argv: list[str], env: dict, take: bool, waiting: Path | None, log: st
     try:
         t0 = time.monotonic()
         if take:
-            lock_fd = take_lock(waiting)
+            lock_fd = take_lock(VQ.waiting_dir(runtime) if runtime else None)
         run["wait_s"], run["started_at"] = round(time.monotonic() - t0), VQ.now_iso()
         # tee -i: the output reaches the caller as it comes, whole even on Ctrl-C.
         tee = subprocess.Popen(["tee", "-i", log], stdin=subprocess.PIPE)
@@ -190,6 +194,11 @@ def run_it(argv: list[str], env: dict, take: bool, waiting: Path | None, log: st
             signal.signal(sig, signal.SIG_IGN)   # clean up and record, whatever comes now
         if lock_fd:
             lock_fd.close()
+        if take and runtime:
+            try:
+                VQ.mark_targeted_done(runtime)
+            except OSError as e:
+                warn(f"cannot mark this run done ({e}): the queue won't hold its next ci-fast for a follow-up")
         if tee:
             try:
                 tee.stdin.close()
@@ -253,11 +262,11 @@ def main() -> int:
     log = tempfile.NamedTemporaryFile(prefix="testrun-", suffix=".log", delete=False).name
     run = {"status": "error", "reason": None, "exit_code": None, "profile": None, "wait_s": 0, "duration_s": 0, "started_at": None}
     try:
-        waiting = VQ.waiting_dir(Path(c["RUNTIME"])) if c.get("RUNTIME") else None
-        code = run_it(argv, env, ctx["locked"], waiting, log, run)
-        if c.get("RUNTIME") and not run.get("skip"):
+        runtime = Path(c["RUNTIME"]) if c.get("RUNTIME") else None
+        code = run_it(argv, env, ctx["locked"], runtime, log, run)
+        if runtime and not run.get("skip"):
             try:
-                record(Path(c["RUNTIME"]), argv, ctx, run, log, pr_proc)
+                record(runtime, argv, ctx, run, log, pr_proc)
             except Exception as e:   # the record never changes the run's outcome
                 warn(f"cannot record this run: {e!r}")
         return code

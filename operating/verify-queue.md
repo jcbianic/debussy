@@ -202,6 +202,16 @@ of 934 waited, 14 over 60 s, up to 503 s; 2026-10-02 → 10-04).
   per request, and records `yielded_s` in the result (in the Labo's data, `result_row`); the
   wait (`wait_s`) then runs to the actual start. A release's make ci queued during that hold
   goes first: the ci-fast returns to the queue under its id, its hold kept toward the 300 s.
+- **Grace after a targeted run** (proposal 2026-10-27-d2). The marker alone let the next
+  ci-fast start the moment a testrun held the lock, so a builder's next targeted run of a
+  series (test, fix, test: 0 to 28 s later) waited that whole ci-fast (6 of 20 such runs,
+  403 to 1 095 s, 95 of 163 min of waiting in 24 h). A testrun that went for the lock, once it
+  lets it go and whatever its exit code, touches `runtime/verify/targeted.last`
+  (`verify_queue.mark_targeted_done()`); the worker also holds a ci-fast while that file is
+  less than `TARGETED_GRACE_S` (60 s, bin/verify) old (`targeted_recent()`), in the same
+  `YIELD_MAX_S` per request and with the same return to the queue before a higher priority. A
+  testrun without the lock (vitest on named files) marks nothing; one killed outright
+  (SIGKILL) marks nothing either: the grace only ever holds back, never locks.
 - Nothing running is ever cut, except the command of a testrun holding the lock longer than
   `HOLD_MAX_S` (Targeted, above): a targeted run arriving during a ci-fast still waits for its
   end, a release's make ci waits at worst for the run in the slot.

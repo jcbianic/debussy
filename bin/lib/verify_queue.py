@@ -343,6 +343,23 @@ def targeted_waiting(runtime: Path) -> list[int]:
     return pids
 
 
+def mark_targeted_done(runtime: Path) -> None:
+    """A bin/testrun that went for the Postgres lock has let it go: touches
+    runtime/verify/targeted.last, the start of the grace targeted_recent() reads."""
+    p = vdir(runtime) / "targeted.last"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.touch()
+
+
+def targeted_recent(runtime: Path, grace_s: float) -> bool:
+    """A targeted run let the Postgres lock go less than grace_s ago (mark_targeted_done):
+    a builder testing in series (test, fix, test) asks again within seconds."""
+    try:
+        return time.time() - (vdir(runtime) / "targeted.last").stat().st_mtime < grace_s
+    except OSError:
+        return False
+
+
 def check_slug(name: str) -> str:
     """A check's id in the ledger and logs/ci/, as inklyne's scripts/lib/progress.sh _p_slug() makes it."""
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).rstrip("-")
