@@ -24,10 +24,13 @@ before acting, the state may have moved.
 ## Put in order, in this order
 1. **The branch against `main`** (`git fetch origin main release/<x.y.z>`,
    `git rev-list --count HEAD..origin/main`). Behind main: rebase it
-   (`norms/L5-quality.md` *Git flow*: always rebase, never a merge commit):
-   `git checkout -B release/<x.y.z> origin/release/<x.y.z>`, `git rebase
-   origin/main`, count its Alembic heads (below), then `git push
-   --force-with-lease origin release/<x.y.z>`.
+   (`norms/L5-quality.md` *Git flow*: always rebase, never a merge commit),
+   staying detached where you are (at `<old>`, the head under *This run*):
+   never `git checkout -B` nor `git switch -C` on `release/<x.y.z>` (`bin/verify`
+   holds that name for the final make ci, and a branch made here stays in the
+   checkout). `git rebase origin/main`, count its Alembic heads (below), then
+   `git push --force-with-lease=release/<x.y.z>:<old> origin
+   HEAD:release/<x.y.z>`.
    - **Alembic heads**, between the rebase and the push: a migration main
      gained since the release chained its own is a new file on both sides, so
      git sees no conflict, but the tree has two heads and ci-fast fails.
@@ -55,9 +58,8 @@ before acting, the state may have moved.
      the one Security reads), or refuses (the worktree back at `<old>`,
      nothing pushed). Your commits never leave the worktree: their messages,
      merges, a file committed then removed are not pushed; pushed, the
-     worktree ends detached on that commit (your local branch
-     `release/<x.y.z>` is moved onto that commit). A rebase you resolved by
-     hand is refused (its rebase conflicts): `left`. A release that edits a
+     worktree ends detached on that commit. A rebase you resolved by hand is
+     refused (its rebase conflicts): `left`. A release that edits a
      migration of main is refused whether you keep its edit or put main's
      byte back: `left`, never restore the byte. Its JSON: `done`, `head` its
      commit, its `what` in `done` and its `left` lines in `left` (Security

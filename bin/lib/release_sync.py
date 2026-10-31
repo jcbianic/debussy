@@ -42,9 +42,11 @@ one commit of its own carrying the tree of the HEAD it checked (its diff the
 mailed one; none when the trees are equal), never the session's commits, the
 worktree then detached on it and the checkout's local branch, if there is
 one, moved onto it (one another worktree holds is left where it is, a `left`
-line names it); one release.reparent event and one mail to the governor with
-that diff, Security's read before main. `release_sync.py heads` prints
-fork() for the session.
+line names it, and the session's commits it carries, if any); one
+release.reparent event and one mail to the governor with that diff,
+Security's read before main. `release_sync.py heads` prints fork() for the
+session, which stays detached and never takes the branch's name
+(straightener.md step 1, improve-2026-10-31-d6).
 
 Writes <key>.sync.json (straightener.md's format, plus "by": "script") and one
 release.sync event {version, old, new, prs, left} in memory/log/events/. An
@@ -266,13 +268,17 @@ def reparent(version: str, old: str, *, wt) -> dict:
     HEAD reparent_check checked, never one read after it, so `git show` of it
     is the mailed diff; that tree equal to the rebase's: the rebase alone, no
     empty commit. The session's commits, merges and removed files stay in the
-    worktree, which ends detached on the pushed commit, and its local branch,
-    if there is one, is moved onto it (improve-2026-10-26-d3: nothing pushed
-    by that name brings them back); another worktree holding it, git refuses:
-    still done, a `left` line names it. Pushed: one release.reparent
-    event and one mail to the governor (a hidden `.part` then os.replace:
-    bin/tick only reads *.md) with that diff, Security's read before main;
-    status done with `what` for `done` and `left`, `head` the pushed commit."""
+    worktree, which ends detached on the pushed commit, and the checkout's
+    local branch, if there is one, is moved onto it (improve-2026-10-26-d3:
+    nothing pushed by that name brings them back); another worktree holding
+    it, git refuses: still done, a `left` line names it; when it carries
+    commits `git cherry <new> <branch>` finds nowhere in the push (a session
+    that took the name with `checkout -B`, improve-2026-10-31-d6), the line
+    counts them and says never to push it by its name. Pushed: one
+    release.reparent event and one mail to the governor (a hidden `.part`
+    then os.replace: bin/tick only reads *.md) with that diff, Security's
+    read before main; status done with `what` for `done` and `left`, `head`
+    the pushed commit."""
     br = RS.branch(version)
     RS.git("fetch", "-q", "origin", "main", br, cwd=wt)
     problems, shape, rebased, checked, diff = reparent_check(wt, old)
@@ -306,8 +312,13 @@ def reparent(version: str, old: str, *, wt) -> dict:
                                      f"{old[:9]} refait par le script ({rebased[:9]} → {new[:9]}, dans le mail ; "
                                      "L5 § Protected paths)", "who": "governor", "refs": []}]
     if moved is not None and moved.returncode != 0:
-        left.append({"check": "other", "why": f"la branche locale {br} n'a pas été déplacée sur {new[:9]} : "
-                                              f"{(moved.stderr or moved.stdout).strip()[:200]}", "who": "governor", "refs": []})
+        msg = (moved.stderr or moved.stdout).strip()[:200]
+        n = run("cherry", new, br, cwd=wt).stdout.split().count("+")
+        s = "s" if n > 1 else ""
+        left.append({"check": "other", "why": (f"la branche locale {br} porte {n} commit{s} non poussé{s} (git cherry {new[:9]} {br}) "
+                                               f"et une autre worktree la tient : ne jamais la pousser par son nom ; {msg}" if n
+                                               else f"la branche locale {br} n'a pas été déplacée sur {new[:9]} : {msg}"),
+                     "who": "governor", "refs": []})
     skipped = sorted({x for s in shape.values() for x in s["skipped"]})
     if skipped:
         left.append({"check": "other", "why": f"une stack ou un staging qui a déjà appliqué la chaîne de la release saute "

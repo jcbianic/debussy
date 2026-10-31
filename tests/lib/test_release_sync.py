@@ -350,6 +350,29 @@ class Sync(unittest.TestCase):
         [mail] = (self.home / "runtime/mailboxes/governor").glob("*-reparent-1.4.0.md")
         self.assertIn(moved["why"], mail.read_text())
 
+    def test_reparent_says_a_held_local_branch_carries_the_sessions_unpushed_commits(self):
+        # bin/verify's worktree holds the branch; a session took its name anyway (checkout -B resets it,
+        # git 2.43 lets it): the name carries the session's commits, git refuses to move it (improve-2026-10-31-d6)
+        old, wt = self.forked()
+        held = self.checkout.parent / "release-1.4.0"
+        git(self.checkout, "worktree", "add", "-q", "-b", BR, str(held), old)
+        commit(wt, ".env.local", "TOKEN=abc\n")
+        (Path(wt) / ".env.local").unlink()
+        self.reparent(wt, old, self.ROOT_EDIT, self.TEST_EDIT, push=False)
+        session = git(wt, "rev-parse", "HEAD")
+        git(wt, "update-ref", f"refs/heads/{BR}", "HEAD")                   # what checkout -B does to the name
+        res = release_sync.reparent(V, old, wt=wt)
+        self.assertEqual(res["status"], "done", res.get("why"))
+        self.assertEqual(self.remote(BR), res["head"])                      # pushed all the same
+        self.assertEqual(git(self.checkout, "rev-parse", BR), session)      # git refused to move it
+        [moved] = [x for x in res["left"] if "branche locale" in x["why"]]
+        self.assertEqual(moved["who"], "governor")
+        self.assertIn(f"la branche locale {BR} porte 2 commits non poussés (git cherry {res['head'][:9]} {BR})", moved["why"])
+        self.assertIn("ne jamais la pousser par son nom", moved["why"])
+        self.assertIn(str(held), moved["why"])                              # git's message names the worktree
+        [mail] = (self.home / "runtime/mailboxes/governor").glob("*-reparent-1.4.0.md")
+        self.assertIn(moved["why"], mail.read_text())
+
     def test_reparent_creates_no_local_branch(self):
         old, wt = self.forked()
         res = self.reparent(wt, old, self.ROOT_EDIT, self.TEST_EDIT)
