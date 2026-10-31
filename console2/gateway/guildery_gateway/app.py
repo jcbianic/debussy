@@ -11,7 +11,7 @@ import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
 from . import access as access_mod
@@ -21,6 +21,7 @@ from . import consumption as cons_mod
 from . import detail as detail_mod
 from . import host as host_mod
 from . import journal
+from . import media as media_mod
 from . import releases as rel_mod
 from .models import CONTRACT_VERSION
 from . import sessions as sess_mod
@@ -204,6 +205,17 @@ def release_pr_diff(ident: str, n: str, ctx: str = "3") -> JSONResponse:
     if "error" in d:
         return respond({"ok": False, "error": {"code": "invalid", "message": str(d["error"])}}, 404)
     return respond(d)
+
+
+@app.get("/api/review/media")
+def review_media(path: str = "") -> Response:
+    """Une démo (image ou vidéo) de bridge/review/, lue en lecture seule : le chemin est celui d'une fiche de PR, relatif à HOME (media.py :
+    liste blanche stricte, pas de `..`, pas de lien symbolique, types fixes). Range pris en charge (la vidéo se déplace). Tout refus : 404."""
+    hit = media_mod.resolve(path)
+    if not hit:
+        return respond(NOT_FOUND, 404)
+    return FileResponse(hit[0], media_type=hit[1], headers={"cache-control": "private, no-cache", "x-content-type-options": "nosniff",
+                                                          "content-disposition": "inline", "content-security-policy": "sandbox"})
 
 
 @app.get("/api/card/{task}")
