@@ -953,6 +953,7 @@ def budget_mode(level: str) -> str:
 WORKERS_CONF = ("POOL_SET", "IMPROVE_SET", "DRIVE_EVERY_SET", "AUTO_MODE", "AUTO_MAX_SET", "BUILD_MODEL", "BUILD_EFFORT", "BUILD_ALERT_USD", "BUILD_HARD_USD")
 AUTO_MODES = ("off", "idle", "on")   # chantiers auto: never, only while more chantier slots are free than AUTO_IDLE_KEEP, always (guildery.conf AUTO_MODE)
 DRIVE_EVERY = (1, 120)   # minutes between two drive wakes, an integer within these bounds (guildery.conf, same rule)
+BUILD_WHERE = ("local", "cloud")   # where the builders run (operating/workers.json build.where, read by bin/build; another value: local)
 
 
 def workers_cfg(live: dict | None = None) -> dict:
@@ -961,18 +962,23 @@ def workers_cfg(live: dict | None = None) -> dict:
     (proposal 2026-10-06-d24) and the drive's period without a budget
     instruction's, whether auto chantiers start (off|idle|on) and how many at
     once (auto_max, proposal 2026-10-07-d15), the builders' model, effort,
-    alert and safety stop (None: never)."""
+    alert and safety stop (None: never), and where they build (`where`, local
+    or cloud, proposal 2026-10-26-d2: read from the file itself, guildery.conf
+    doesn't carry it; anything else is local, as bin/build reads it)."""
     try:
         w = json.loads(read(WORKERS))
     except ValueError:
         w = {}
+    w = w if isinstance(w, dict) else {}
+    b = w.get("build") if isinstance(w.get("build"), dict) else {}
     num = lambda s: float(s) if s else None   # noqa: E731
     live = live or conf(*WORKERS_CONF)
     return {"pool": int(live["POOL_SET"] or 0), "improve": int(live["IMPROVE_SET"] or 0),
             "drive_every_min": int(live["DRIVE_EVERY_SET"] or 0),
             "auto": live["AUTO_MODE"], "auto_max": int(live["AUTO_MAX_SET"] or 1),
             "build": {"model": live["BUILD_MODEL"], "effort": live["BUILD_EFFORT"],
-                      "alert_usd": num(live["BUILD_ALERT_USD"]), "hard_usd": num(live["BUILD_HARD_USD"])},
+                      "alert_usd": num(live["BUILD_ALERT_USD"]), "hard_usd": num(live["BUILD_HARD_USD"]),
+                      "where": b.get("where") if b.get("where") in BUILD_WHERE else "local"},
             "by": w.get("by"), "at": w.get("at")}
 
 
@@ -7080,8 +7086,10 @@ def act(path: str, d: dict) -> dict:
 
     if path == "/api/workers":
         # The global pool and its improve-* share (proposal 2026-10-06-d24), the drive's period and the
-        # builders' model, effort, alert and safety stop (Orchestre): like the budget, a control the
-        # loop reads (guildery.conf), written directly; it applies to the next sessions.
+        # builders' model, effort, alert, safety stop and where they build (local|cloud, bin/build;
+        # absent: the value in force, so a page that doesn't send it keeps it, proposal 2026-10-26-d2)
+        # (Orchestre): like the budget, a control the loop reads (guildery.conf), written directly; it
+        # applies to the next sessions.
         amount = lambda v: str(v if v is not None else "").strip()   # noqa: E731
         n, imp = amount(d.get("pool")), amount(d.get("improve"))
         alert, hard = amount(d.get("alert_usd")), amount(d.get("hard_usd"))
@@ -7104,10 +7112,13 @@ def act(path: str, d: dict) -> dict:
             raise ValueError("alerte budget : un montant > 0 attendu")
         if hard and (not re.fullmatch(r"\d+(\.\d+)?", hard) or float(hard) < float(alert)):
             raise ValueError("arrêt de sécurité : un montant au moins égal à l'alerte, ou vide (jamais)")
+        where = amount(d.get("where")) or workers_cfg()["build"]["where"]   # absent: the value in force
+        if where not in BUILD_WHERE:
+            raise ValueError("où construire : local ou cloud")
         usd = lambda s: int(float(s)) if float(s).is_integer() else float(s)   # noqa: E731
         doc = {"pool": int(n), "improve": int(imp), "drive_every_min": int(every), "auto": d["auto"], "auto_max": int(amax),
                "build": {"model": d["model"], "effort": d["effort"], "alert_usd": usd(alert),
-                         "hard_usd": usd(hard) if hard else None},
+                         "hard_usd": usd(hard) if hard else None, "where": where},
                "by": "director via console", "at": now_iso()}
         tmp = WORKERS.with_suffix(".tmp")
         tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1))

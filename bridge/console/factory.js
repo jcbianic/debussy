@@ -331,16 +331,18 @@ function queuePanel() {
 
 // Réglages des concerts, shown in Réglages › Concerts (bin/console /api/workers → operating/workers.json,
 // read by guildery.conf): the global pool (sessions at once, concerts and improve-*) and its improve-*
-// share (proposal 2026-10-06-d24), the drive's period, and the builders' model, effort, budget alert and
-// safety stop, for the next sessions. Whether auto chantiers start (`auto`, off|idle|on) and how many at
+// share (proposal 2026-10-06-d24), the drive's period, and the builders' model, effort, budget alert,
+// safety stop and where they build (`where`, local|cloud, bin/build, proposal 2026-10-26-d2), for the
+// next sessions. Whether auto chantiers start (`auto`, off|idle|on) and how many at
 // once (`auto_max`, proposal 2026-10-07-d15) are set from Réglages › Routines (proposal 2026-10-06-d11,
 // autoModeSend, autoMaxSend); /api/workers takes every field each time, so each page sends the other's as
 // they are in force (workersBody).
-const WK = ["pool", "improve", "drive_every_min", "model", "effort", "alert_usd", "hard_usd"];
+const WK = ["pool", "improve", "drive_every_min", "model", "effort", "alert_usd", "hard_usd", "where"];
+const BUILD_WHERE = [["local", "sur la machine"], ["cloud", "dans Claude Code Cloud"]];
 const AUTO_MODES = [["off", "coupés"], ["idle", "si des concerts sont libres (1 gardé)"], ["on", "toujours"]];
 const autoModeLabel = m => (AUTO_MODES.find(([v]) => v === m) || [m, m || "?"])[1];
 const workersCur = w => { const b = w.build || {};
-  return {pool: w.pool, improve: w.improve, drive_every_min: w.drive_every_min, auto: w.auto, auto_max: w.auto_max, model: b.model, effort: b.effort, alert_usd: b.alert_usd, hard_usd: b.hard_usd}; };
+  return {pool: w.pool, improve: w.improve, drive_every_min: w.drive_every_min, auto: w.auto, auto_max: w.auto_max, model: b.model, effort: b.effort, alert_usd: b.alert_usd, hard_usd: b.hard_usd, where: b.where || "local"}; };
 const workersBody = (w, over) => Object.fromEntries(Object.entries({...workersCur(w), ...over}).map(([k, v]) => [k, String(v ?? "").trim()]));
 function workersPanel() {
   const w = S.workers_cfg;
@@ -359,8 +361,12 @@ function workersPanel() {
       <label>Effort${sel("effort", (S.efforts || []).map(e => [e, e]))}</label>
       <label>Alerte budget ($)<input type="number" min="0" step="any" data-draft="wk-alert_usd" style="width:6rem"></label>
       <label>Arrêt de sécurité ($)<input type="number" min="0" step="any" data-draft="wk-hard_usd" placeholder="jamais" style="width:7rem"></label>
+      <label>Les musiciens construisent<select data-draft="wk-where" onchange="drafts['wk-where']=this.value;render()">${BUILD_WHERE.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("")}</select></label>
       <button class="primary" ${busy.workers ? "disabled" : ""} onclick="sendWorkers()">Appliquer</button>
     </div>
+    ${drafts["wk-where"] === "cloud" ? `<p class="small muted" style="margin:.25rem 0 0">Dans le cloud, deux gestes uniques sur <a href="https://claude.ai/code" target="_blank" rel="noopener">claude.ai/code</a> d'abord :
+      l'environnement <code>inklyne-build</code> avec <code>operating/cloud-env-setup.sh</code>, puis <code>/remote-env</code>.
+      Revenir à « sur la machine » suffit pour le défaire.</p>` : ""}
     <p class="small muted" style="margin:.25rem 0 0">Soit ${esc(w.pool - w.improve)} concerts + ${esc(w.improve)} améliorations ; les concerts prennent les places d'amélioration libres tant qu'aucun Go n'attend.</p>
     <p class="small muted" style="margin:.25rem 0 0">Au-delà, le drive attend que la machine suive (file de vérif ≤ 4, charge ≤ 3/cœur).</p>
     <p class="small muted" style="margin:.25rem 0 0">Concerts auto : <b>${esc(autoModeLabel(w.auto))}, ${esc(w.auto_max)} à la fois</b> — <a href="#settings/routines">Réglages › Routines</a>.</p>
