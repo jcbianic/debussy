@@ -188,6 +188,8 @@ class PullView(View):
     additions: int | None = None
     deletions: int | None = None
     labels: list[str] | None = None
+    issues: list[int] | None = None
+    draft: bool | None = None
 
 
 class CiRunView(View):

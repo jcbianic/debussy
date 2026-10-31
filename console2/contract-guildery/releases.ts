@@ -96,7 +96,7 @@ export type ReviewSection = {
 
 export type CheckLevel = "ok" | "info" | "warn" | "bad"; // « info » : un point sans conséquence sur la porte (mise au carré de la v1)
 export type CheckView = { id: string; level: CheckLevel; label: string; detail?: string; nums?: number[] };
-export type PullView = { n: number; title: string; url?: string; state: "draft" | "open" | "merged" | "closed"; additions?: number; deletions?: number; labels?: string[] };
+export type PullView = { n: number; title: string; url?: string; state: "draft" | "open" | "merged" | "closed"; additions?: number; deletions?: number; labels?: string[]; issues?: number[]; draft?: boolean };
 export type CiRunView = { sha?: string; state: "pass" | "fail" | "pending"; at?: string; label?: string };
 
 export type ReleaseDetailView = {

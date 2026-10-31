@@ -2,6 +2,7 @@
 // Pures, sans Nuxt : testées par releaseLive.test.ts. Ce que le cœur ne dit pas reste vide ou neutre, jamais inventé ; l'écran le sait par
 // `release.live` (lecture seule, pas de tailles, pas de budget).
 import type { CheckView, GateView, ReleaseDetailView, ReleaseRowView } from "../../contract-guildery/releases.ts";
+import { buildCards } from "./buildCards.ts";
 import { LATER, type Bullet, type CardStep, type Check, type CiRound, type Finding, type Gate, type GrillQuestion, type Release, type ReleaseCard, type ReleaseState, type Ticket } from "./releases.ts";
 
 const noPublish = () => ({ running: false, done: false, steps: [] });
@@ -26,7 +27,6 @@ export function rowToRelease(row: ReleaseRowView, now: Date): Release {
 }
 
 const short = (s: string | undefined) => (s ? s.slice(0, 7) : "");
-const picks = (labels: string[] | undefined, prefix: string) => labels?.find((l) => l.startsWith(prefix))?.slice(prefix.length);
 
 // Le détail d'une release : ce que les écrans lisent (scope, grill, build, revue, contrôles, CI). Les contrôles de la Livraison et les notes
 // restent dans `live.detail`, les écrans les lisent tels quels.
@@ -56,9 +56,7 @@ export function detailToState(d: ReleaseDetailView): ReleaseState {
     evidence: f.evidence, suggestions: f.proposal ? [{ id: "p", label: f.proposal, effect: f.effort ? `Effort : ${f.effort}` : "", patch: [] }] : [],
     verdict: f.answer?.verdict ?? null, chosen: null,
   }));
-  s.cards = (d.build?.pulls ?? []).filter((p) => p.state !== "closed").map((p): ReleaseCard => ({
-    id: String(p.n), title: p.title, dept: picks(p.labels, "dept:") ?? "", step: (p.state === "merged" ? "delivered" : p.state === "draft" ? "building" : "review") as CardStep, pr: p.n, issue: p.n, sinceMin: 0,
-  }));
+  s.cards = buildCards(d);
   s.checks = (d.straighten?.checks ?? []).map((c: CheckView): Check => ({ id: c.id, title: c.label, detail: c.detail ?? "", ok: c.level === "ok" || c.level === "info" }));
   s.ci.rounds = (d.ci?.runs ?? []).filter((r) => r.state !== "pending").map((r): CiRound => ({ result: r.state === "pass" ? "green" : "red", head: short(r.sha), duration: "" })).reverse();
   s.bullets = (d.notes ?? []).map((c): Bullet => ({ id: c.id, text: c.label, pr: null, verdict: c.level === "ok" ? "ok" : null }));

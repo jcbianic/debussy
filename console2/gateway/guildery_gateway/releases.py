@@ -289,7 +289,8 @@ def _pull(p: dict) -> PullView:
     st = p.get("state")
     state = "merged" if st == "MERGED" or p.get("merged") else "closed" if st == "CLOSED" else "draft" if p.get("draft") else "open"
     return PullView(n=p["number"], title=p.get("title") or "", url=p.get("url"), state=state, additions=p.get("additions"),
-                    deletions=p.get("deletions"), labels=_names(p.get("labels")) or None)
+                    deletions=p.get("deletions"), labels=_names(p.get("labels")) or None,
+                    issues=[n for n in p.get("issues") or [] if isinstance(n, int)] or None, draft=True if p.get("draft") else None)
 
 
 def _ticket(i: dict, prs: dict[int, str]) -> TicketView:

@@ -41,7 +41,7 @@ export type CiRound = { result: "green" | "red"; head: string; duration: string;
 export type Bullet = { id: string; text: string; pr: number | null; verdict: "ok" | "no" | null };
 export type PublishStep = { label: string; state: "todo" | "run" | "done" };
 export type Incident = { id: string; at: string; gate: string; sev: "major" | "minor"; title: string; cause: string; response: string; open: boolean; minutes: number };
-export type ReleaseCard = { id: string; title: string; dept: string; step: CardStep; pr: number | null; issue: number; sinceMin: number; session?: string; needsYou?: boolean; blocker?: string };
+export type ReleaseCard = { id: string; title: string; dept: string; step: CardStep; pr: number | null; issue?: number; url?: string; sinceMin: number; session?: string; needsYou?: boolean; blocker?: string };
 
 export type ReleaseState = {
   scope: Scope; cards: ReleaseCard[]; grill: GrillQuestion[]; grillAt: number;

@@ -113,6 +113,8 @@ def test_the_detail_of_a_running_release(client, cache):
     t = d["scope"]["tickets"][0]
     assert t["state"] == "closed" and t["pr"] == "merged" and t["dept"] == "tech" and t["type"] == "feature"
     assert [(p["n"], p["state"]) for p in d["build"]["pulls"]] == [(11, "merged"), (12, "draft")] and d["build"]["integrated"] is False
+    pulls = {p["n"]: p for p in d["build"]["pulls"]}
+    assert pulls[11]["issues"] == [101] and pulls[12]["issues"] == [102] and pulls[12]["draft"] is True and "draft" not in pulls[11]
     assert d["ship"]["ready"] is False and {c["id"] for c in d["ship"]["checks"]} >= {"scope", "grill", "build"}
     assert all(c["level"] in ("ok", "info", "warn", "bad") for c in d["ship"]["checks"])
     assert d["ci"] == {"runs": [], "requested": False} and d["facts"]["costUsd"] == 0
@@ -162,6 +164,8 @@ def test_the_python_gates_and_levels_match_the_typescript_contract():
     assert set(re.findall(r'"(\w+)"', level)) == {"ok", "info", "warn", "bad"}
     status = re.search(r"export type GateStatus = ([^;]*);", ts)[1]
     assert set(re.findall(r'"(\w+)"', status)) == {"done", "active", "you", "bad", "locked"}
+    pull = re.search(r"export type PullView = \{(.*?)\};", ts, re.S)[1]
+    assert set(re.findall(r"(\w+)\??:", pull)) == set(rel_models().PullView.model_fields)
     feats = re.search(r"export type ReleaseFeature =(.*?);", ts, re.S)[1]
     assert set(re.findall(r'^\s*\| "([\w-]+)"', feats, re.M)) == set(rel.UNAVAILABLE)
 
