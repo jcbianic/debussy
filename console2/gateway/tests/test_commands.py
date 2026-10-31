@@ -236,7 +236,7 @@ def test_no_improve_refuses_go_and_reframe_but_accepts_close(client):
     flag = HOME / "operating/NO_IMPROVE"
     flag.write_text("Director\n")
     r = verdict(client, A1, "validate")
-    assert r.status_code == 409 and r.json()["error"]["code"] == "conflict" and r.json()["error"]["message"] == v1.load().IMPROVE_OFF_MSG
+    assert r.status_code == 409 and r.json()["error"]["code"] == "conflict" and r.json()["error"]["message"] == v1.load().improve_off_msg()
     assert verdict(client, A1, "adjust", "n").status_code == 409
     assert written() == []
     assert verdict(client, A1, "reject").status_code == 200
@@ -443,7 +443,7 @@ def test_problem_is_refused_under_no_improve_without_writing(client):
     flag = HOME / "operating/NO_IMPROVE"
     flag.write_text("Director\n")
     r = problem(client)
-    assert r.status_code == 409 and r.json()["error"] == {"code": "conflict", "message": v1.load().IMPROVE_OFF_MSG}
+    assert r.status_code == 409 and r.json()["error"] == {"code": "conflict", "message": v1.load().improve_off_msg()}
     assert written() == []
     flag.unlink()
 

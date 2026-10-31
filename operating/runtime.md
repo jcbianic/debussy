@@ -276,20 +276,21 @@ included) refuses every chantier (`is_worker`: everything but conversation
 turns, the governor, department heads, the committee, `brief-*`, `compact-*`,
 `improve-*`), `--force` or not, with « usine à l'arrêt (operating/NO_BUILD) »:
 the caller waits, it doesn't retry.
-While `operating/NO_IMPROVE` exists (Director 2026-10-08: the Debussy core is
-being rewritten, all hands on it; the file's text is the reason the console
-shows), the Guildery's self-improvement is suspended: `guildery spawn` refuses
+While `operating/NO_IMPROVE` exists (Director 2026-10-08; the « Auto-amélioration »
+switch in État writes it, or the Director by hand; the file's first line is the
+motif the console shows), the Guildery's self-improvement is suspended: `guildery spawn` refuses
 every `improve-*` (exit 3, `--force` and `--resume` included, a `tell` too) with
-« auto-amélioration suspendue (operating/NO_IMPROVE) : réécriture du cœur Debussy
-en cours, directive du Director », before the improve pool, so no Go is put in
+« auto-amélioration en pause (operating/NO_IMPROVE) : <the file's first line> »,
+before the improve pool, so no Go is put in
 `runtime/improve-queue/`; the tick skips step 2c (landing and improve-queue
 relaunch) and 3' instance-prs (its pass stays due), `bin/compact weekly` and
-`production` exit 0 with `skipped: auto-amélioration suspendue …` (they write the
+`production` exit 0 with `skipped: auto-amélioration en pause …` (they write the
 proposals; `daily` runs); the console refuses `/api/proposal` `go` and `reframe`
 and `/api/idea` (`later` and `close` stay) and shows a header pill and a frozen
 board (`state.improve_off`). Not concerned: product work on inklyne, conversations,
-governor turns, the nightly `compact daily`, `bin/instance-request`. No toggle:
-the Director lifts it by deleting the file (git-ignored, data layer).
+governor turns, the nightly `compact daily`, `bin/instance-request`. The Director
+lifts it by the switch (`POST /api/improve {off: false}`) or by deleting the file
+(git-ignored, data layer).
 While `operating/PAUSE` exists (Director 2026-10-05, ask be2011160d), `guildery
 spawn` refuses every session (exit 3), `--force` or not: a resume, a `tell`,
 a compaction (`bin/compact` exits 0 with `skipped: paused`), the builder's

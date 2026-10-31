@@ -355,7 +355,7 @@ function renderBar() {
         ${BUDGET_KEYS.map(k => { const l = budgetLevel(k); return l ? `<span class="bmode" title="${BLV[k]} : ${esc(budgetTitle(k, l.mode))} jusqu'à ${dayhm(l.until_local)}">${l.mode === "burn" ? "🔥" : "🌙"}${k === "five_hour" ? "<small>5h</small>" : ""}</span>` : ""; }).join("")}
         ${S.remote && S.remote.on ? `<span class="bremote" title="Accès distant ouvert depuis ${dayhm(S.remote.since)}${S.remote.until_by === "window" ? `, fermé à ${hm(S.remote.until)} (fin de plage)` : left(S.remote.until) ? `, fermé dans ${left(S.remote.until)} sans usage` : ""} : Réglages › Accès distant">VPN ouvert</span>` : ""}
         ${S.build_off.on ? `<span class="bstop" title="Orchestre à l'arrêt : aucun concert ne démarre, les conversations continuent${S.build_off.text ? ` (${esc(S.build_off.text)})` : ""} : État › Concerts">Orchestre arrêté</span>` : ""}
-        ${improveOff() ? `<span class="bstop" title="${esc((S.improve_off.text || "auto-amélioration suspendue (operating/NO_IMPROVE) : réécriture du cœur Debussy en cours, directive du Director") + " : seul le Director la lève (supprimer operating/NO_IMPROVE)")}">Auto-amélioration suspendue</span>` : ""}
+        ${improveOff() ? `<span class="bstop" title="Auto-amélioration en pause : tableau gelé, ni Go, ni Recadrer, ni idée, ni landing${S.improve_off.text ? ` (${esc(S.improve_off.text)})` : ""} : État › Auto-amélioration">Auto-amélioration suspendue</span>` : ""}
         ${S.verify_off.on ? `<span class="bstop" title="Répétitions à l'arrêt : la file de vérification ne prend aucune demande, elles attendent${S.verify_off.text ? ` (${esc(S.verify_off.text)})` : ""} : État › Répétitions">Répétitions arrêtées</span>` : ""}
         ${ico("chev", "chev")}</button>
       <button class="power" role="switch" aria-checked="${!paused}" onclick="togglePause()"
@@ -584,6 +584,9 @@ function statePanel() {
         title="${S.build_off.on ? "Orchestre à l'arrêt : clique pour relancer les concerts" : "Concerts en marche : clique pour arrêter l'orchestre (aucun concert ne démarre, les conversations continuent)"}"><span class="sw"></span></button></b></div>
     <div class="sp-row"><span>Répétitions</span><b><span class="small muted">${S.verify_off.on ? "à l'arrêt" : "en marche"}</span>
       ${verifySwitch()}</b></div>
+    <div class="sp-row"><span>Auto-amélioration</span><b><span class="small muted">${improveOff() ? "en pause" : "en marche"}</span>
+      <button class="power build" role="switch" aria-checked="${!improveOff()}" aria-label="Auto-amélioration en marche" onclick="toggleImprove()"
+        title="${improveOff() ? "Auto-amélioration en pause : clique pour relancer le tableau" : "Auto-amélioration en marche : clique pour la mettre en pause (tableau gelé : ni Go, ni idée, ni landing ; les correctifs à la main sur la Guildery attendent aussi)"}"><span class="sw"></span></button></b></div>
     <div class="sp-row"><span>Coût aujourd'hui</span><b>${usd(S.cost_today)}</b></div>
     <div class="sp-row"><span>Connexion</span><b class="${live ? "" : "stale"}">${live ? "en direct" : "hors ligne"} · ${hm(S.now)}</b></div>
     <div class="sp-h">Quota</div>
@@ -684,7 +687,7 @@ window.addEventListener("resize", () => { if (S) renderBar(); });
 // leaving the screen that raised it; its draft is the board's, kept when the pane closes (Escape, a click
 // elsewhere). On the board it focuses the board's own form; hidden on a phone's Boîte › Maestro (its composer).
 let ideaOpen = false;
-// Auto-amélioration suspendue (operating/NO_IMPROVE, the Director's directive): the board is frozen, no Go,
+// Auto-amélioration en pause (operating/NO_IMPROVE: État › Auto-amélioration, or by hand): the board is frozen, no Go,
 // no Recadrer, no new idea (bin/console refuses them too). Optional-safe: an older server sends no improve_off.
 const improveOff = () => !!(S.improve_off || {}).on;
 const ideaBoard = () => tab === "self" || tab === "self/board";
@@ -737,6 +740,13 @@ function toggleVerify() {
 function verifySwitch() {
   return `<button class="power build" role="switch" aria-checked="${!S.verify_off.on}" aria-label="Répétitions en marche" onclick="toggleVerify()"
     title="${S.verify_off.on ? "Répétitions à l'arrêt : clique pour relancer la file de vérification" : "Répétitions en marche : clique pour les arrêter (le run en cours finit, les demandes attendent)"}"><span class="sw"></span></button>`;
+}
+// Auto-amélioration en pause (operating/NO_IMPROVE): the board freezes (no improve-* spawn, landing,
+// relance, instance-PR pass, retro, Go, Recadrer, idea); « Pas maintenant » and « Fermer » stay.
+function toggleImprove() {
+  const off = !improveOff();
+  if (off && !confirm("Mettre l'auto-amélioration en pause ? Le tableau se fige : ni Go, ni Recadrer, ni idée, ni landing ; les correctifs à la main sur la Guildery attendent aussi (AGENTS.md). « Pas maintenant » et « Fermer » restent possibles.")) return;
+  send("improve", "/api/improve", {off});
 }
 // Discord off: the replies stay in the console (bin/notify, bin/tick). Writing
 // on Discord turns it back on.

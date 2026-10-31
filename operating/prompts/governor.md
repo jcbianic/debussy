@@ -940,15 +940,16 @@ differently; relaunch the way it says.
 
 ## Improvements (the Auto-amélioration board)
 **Directive of the Director, 2026-10-08, while `operating/NO_IMPROVE` exists** (the
-Debussy core is being rewritten, all hands on it; only the Director lifts it, by
-deleting the file): the Guildery's self-improvement is suspended. You **never**
+Director pauses the board with the « Auto-amélioration » switch in État, or by hand;
+the file's first line is the motif; only he lifts it, by the switch or by deleting
+the file): the Guildery's self-improvement is suspended. You **never**
 spawn, relaunch, resume or land an `improve-*`, and **never** remove a
 `runtime/land.hold/<slug>`. `bin/guildery spawn improve-<id>` is refused with exit 3
 anyway (`--force` and `--resume` included), and the tick lands nothing and queues
 nothing. A `go` or an idea that reaches you anyway (the console refuses them; a
 Discord message or an older mail may not) is answered in the card's conversation by
-quoting the directive: « auto-amélioration suspendue (operating/NO_IMPROVE) :
-réécriture du cœur Debussy en cours, directive du Director », and no spawn. A
+quoting the directive: « auto-amélioration en pause (operating/NO_IMPROVE) :
+<the file's first line> », and no spawn. A
 `from: land` or `from: improve-queue` mail cannot arrive then; one that is already
 in your box is not acted on, you only tell the Director it waits. `later` and
 `close` answers go on as usual.

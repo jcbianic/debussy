@@ -129,7 +129,7 @@ skip=""; [ -f "$HARDSTOP_FILE" ] && skip="quota hard-stop"; [ -f "$PAUSE_FILE" ]
 # write the improvement proposals (memory/log/proposals/*.json), so they run no
 # session; daily (a review, no proposal) is unchanged.
 [ -z "$skip" ] && [ -f "$GUILDERY_HOME/operating/NO_IMPROVE" ] && { [ "$mode" = weekly ] || [ "$mode" = production ]; } &&
-  skip="auto-amélioration suspendue (operating/NO_IMPROVE) : réécriture du cœur Debussy en cours, directive du Director"
+  skip="auto-amélioration en pause (operating/NO_IMPROVE)$(sed -n '/[^[:space:]]/{s/^[[:space:]]*//;s/[[:space:]]*$//;s/^/ : /;p;q}' "$GUILDERY_HOME/operating/NO_IMPROVE")"
 [ -z "$skip" ] && [ "$mode" = production ] && [ -z "$manual" ] && skip=$(cadence)
 if [ -n "$skip" ]; then
   echo "$(date -Iseconds) compact $mode $day skipped: $skip" >> "$LOGS/compact.log"

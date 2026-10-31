@@ -1,11 +1,11 @@
 # Working on the Guildery itself
 
-**Director, 2026-10-08.** While the Debussy core is rewritten from scratch, **no
-self-improvement of the Guildery runs, in any way**: as long as the file
-`operating/NO_IMPROVE` exists, no change to the Guildery's own code, prompts,
-configuration or docs is made (no `improve-<id>`, no fix, no proposal); all hands
-are on the Debussy rewrite until it is done. Only the Director lifts it, by
-deleting the file.
+**Director, 2026-10-08.** While the file `operating/NO_IMPROVE` exists
+(« auto-amélioration en pause (operating/NO_IMPROVE) » + the file's first line,
+its motif), **no self-improvement of the Guildery runs, in any way**: no change
+to the Guildery's own code, prompts, configuration or docs is made (no
+`improve-<id>`, no fix, no proposal). Only the Director lifts it, by the
+« Auto-amélioration » switch in the console's État panel or by deleting the file.
 
 **Director, 2026-10-02.** Every change to the Guildery's own code, prompts,
 configuration or docs (a feature, a fix, an applied improvement proposal

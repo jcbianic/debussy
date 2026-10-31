@@ -1,8 +1,10 @@
-"""operating/NO_IMPROVE (Director, 2026-10-08): while the Debussy core is rewritten,
-no self-improvement job runs. bin/guildery refuses every improve-* (and leaves no
-Go in runtime/improve-queue/), the console refuses a Go, a Recadrer and a new
-idea (a « Pas maintenant » and a « Fermer » stay), bin/compact weekly and
-production run no session. The tick's skipped steps are in tests/test_tick_dry.py."""
+"""operating/NO_IMPROVE (Director, 2026-10-08): while it exists, no self-improvement
+job runs. bin/guildery refuses every improve-* (and leaves no Go in
+runtime/improve-queue/), the console refuses a Go, a Recadrer and a new idea (a
+« Pas maintenant » and a « Fermer » stay), bin/compact weekly and production run
+no session; each says the file's first line as the motif. The console's
+« Auto-amélioration » switch (/api/improve) writes and removes the file. The
+tick's skipped steps are in tests/test_tick_dry.py."""
 import json
 import os
 import subprocess
@@ -17,8 +19,9 @@ from tests.test_doctor import farm, stub
 
 CONSOLE = load_script("console")
 PID = "2026-10-08-d98"
-WORDING = ("auto-amélioration suspendue (operating/NO_IMPROVE) : réécriture du cœur Debussy en cours, "
-           "directive du Director")
+MOTIF = "réécriture en cours"
+FLAG = f"  {MOTIF}  \nposé à la main, cette ligne n'est pas le motif\n"   # the motif is the first line, trimmed
+WORDING = f"auto-amélioration en pause (operating/NO_IMPROVE) : {MOTIF}"
 
 
 class Spawn(unittest.TestCase):
@@ -48,7 +51,7 @@ class Spawn(unittest.TestCase):
         return sorted(p.name for p in (self.home / "runtime/improve-queue").glob("*"))
 
     def test_improve_refused_force_included(self):
-        self.flag.write_text("Debussy\n")
+        self.flag.write_text(FLAG)
         r = self.spawn("improve-x", "--force", "--force-unknown", "--", "apply")
         self.assertEqual(r.returncode, 3, r.stderr)
         self.assertIn("refusing to spawn improve-x", r.stderr)
@@ -58,7 +61,7 @@ class Spawn(unittest.TestCase):
         self.assertEqual(list((self.home / "runtime/sessions").glob("*.json")), [])
 
     def test_improve_resume_refused(self):
-        self.flag.write_text("Debussy\n")
+        self.flag.write_text(FLAG)
         sid = "0123abcd-0000-4000-8000-0123456789ab"
         (self.home / "runtime/sessions" / f"{sid}.json").write_text(json.dumps(
             {"id": sid, "role": "improve-x", "status": "done", "cwd": str(self.home),
@@ -69,7 +72,7 @@ class Spawn(unittest.TestCase):
         self.assertEqual(self.queue(), [])
 
     def test_another_role_not_refused_for_it(self):
-        self.flag.write_text("Debussy\n")
+        self.flag.write_text(FLAG)
         r = self.spawn("doctor-check", "--force", "--force-unknown", "--", "nothing")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertNotIn("NO_IMPROVE", r.stderr)
@@ -108,7 +111,7 @@ class ConsoleBoard(unittest.TestCase):
         return CONSOLE.act("/api/proposal", {"id": PID, "answer": answer, "note": "n"})
 
     def test_go_and_reframe_refused(self):
-        self.flag.write_text("Debussy\n")
+        self.flag.write_text(FLAG)
         for answer in ("go", "reframe"):
             with self.subTest(answer=answer):
                 with self.assertRaises(ValueError) as e:
@@ -117,7 +120,7 @@ class ConsoleBoard(unittest.TestCase):
         self.assertEqual(self.inbox(), [])
 
     def test_later_and_close_still_accepted(self):
-        self.flag.write_text("Debussy\n")
+        self.flag.write_text(FLAG)
         for answer in ("later", "close"):
             with self.subTest(answer=answer):
                 self.assertIn("id", self.answer(answer))
@@ -128,7 +131,7 @@ class ConsoleBoard(unittest.TestCase):
         self.assertEqual(len(self.inbox()), 1)
 
     def test_idea_refused(self):
-        self.flag.write_text("Debussy\n")
+        self.flag.write_text(FLAG)
         with self.assertRaises(ValueError) as e:
             CONSOLE.act("/api/idea", {"text": "Une idée de plus"})
         self.assertEqual(str(e.exception), WORDING)
@@ -137,13 +140,32 @@ class ConsoleBoard(unittest.TestCase):
         self.assertIn("id", CONSOLE.act("/api/idea", {"text": "Une idée de plus"}))
         self.assertEqual(len(self.inbox()), 1)
 
+    def test_switch_pauses_then_resumes_the_board(self):
+        self.assertEqual(CONSOLE.act("/api/improve", {"off": True}), {"improve_off": True})
+        motif = self.flag.read_text().splitlines()[0]
+        self.assertTrue(motif.startswith("auto-amélioration en pause par le Director via la console "), motif)
+        with self.assertRaises(ValueError) as e:
+            self.answer("go")
+        self.assertEqual(str(e.exception), f"auto-amélioration en pause (operating/NO_IMPROVE) : {motif}")
+        self.assertEqual(self.inbox(), [])
+        self.assertEqual(CONSOLE.act("/api/improve", {"off": False}), {"improve_off": False})
+        self.assertFalse(self.flag.exists())
+        self.assertIn("id", self.answer("go"))
+        self.assertEqual(len(self.inbox()), 1)
+
+    def test_empty_file_refuses_without_a_motif(self):
+        self.flag.write_text("\n")
+        with self.assertRaises(ValueError) as e:
+            self.answer("go")
+        self.assertEqual(str(e.exception), "auto-amélioration en pause (operating/NO_IMPROVE)")
+
 
 class Compact(unittest.TestCase):
     """bin/compact: weekly and production write the improvement proposals, so under the directive they run no session."""
 
     def setUp(self):
         self.home = tmp_home(self)
-        (self.home / "operating/NO_IMPROVE").write_text("Debussy\n")
+        (self.home / "operating/NO_IMPROVE").write_text(FLAG)
         self.path = farm(self.home / "path", {"omp", "curl", "gh"})
         self.calls = self.home / "omp.calls"
         stub(self.path, "omp", f'echo "$*" >> "{self.calls}"')

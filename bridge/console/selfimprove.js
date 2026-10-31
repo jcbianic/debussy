@@ -5,7 +5,7 @@
 // Loaded before the page script; uses its globals (S, tab, thread, gal, esc, md, linkify, dayhm,
 // ago, choice, drafts, busy, opened, send, store, render, go, cardClick, talk,
 // convsOf, curConv, answered, answeredMark, openThread, itemSessions, whoChip, renderActivity,
-// renderJournal, subNav, navLabel, nameOf, ideaScreen, improveOff, toggleDemoNote, demoDocs, demoBlock, relDeck, hm, pageRev, consoleStale, reloadConsole,
+// renderJournal, subNav, navLabel, nameOf, ideaScreen, improveOff, toggleImprove, toggleDemoNote, demoDocs, demoBlock, relDeck, hm, pageRev, consoleStale, reloadConsole,
 // pinMark) at call time only.
 "use strict";
 
@@ -23,11 +23,12 @@ const IMP_ANSWERS = {go: "Go", later: "Pas maintenant", reframe: "Recadrer…", 
 function renderSelf(sub) {
   return subNav("self") + improveBanner() + consoleVersion() + ({board: renderBoard, activity: renderActivity, journal: renderJournal, usage: renderUsage}[sub] || renderBoard)();
 }
-// The directive of the Director (operating/NO_IMPROVE, 2026-10-08): the whole tab says the board is frozen.
+// Auto-amélioration en pause (operating/NO_IMPROVE, État › Auto-amélioration): the whole tab says the board is frozen, and why.
 function improveBanner() {
   if (!improveOff()) return "";
-  return `<div class="banner warn"><b>Auto-amélioration suspendue :</b> le tableau est gelé, pas de Go, pas de Recadrer, pas de nouvelle idée, pas de landing,
-    tant que le Director n'a pas levé la directive${S.improve_off.text ? ` (${esc(S.improve_off.text)})` : ""}. « Pas maintenant » et « Fermer » restent possibles.</div>`;
+  const motif = (S.improve_off.text || "").split("\n")[0].trim();
+  return `<div class="banner warn"><b>Auto-amélioration en pause.</b>${motif ? ` Motif : « ${esc(motif)} ».` : ""} Le tableau est gelé : pas de Go, pas de Recadrer, pas de nouvelle idée, pas de landing.
+    « Pas maintenant » et « Fermer » restent possibles. <button class="small" onclick="toggleImprove()">Relancer</button></div>`;
 }
 function consoleVersion() {
   const stale = consoleStale();

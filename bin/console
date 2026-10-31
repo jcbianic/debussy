@@ -23,8 +23,8 @@ The page never acts. Every answer (a message, an ask answer, a verdict on a PR,
 a reply to a proposal) is written to bridge/inbox/ like a Discord message, and
 the governor applies it with a trace (Mauricio's rule: an answer is recorded,
 then applied). The exceptions: PAUSE, the kill-switch (« Reprendre » also
-removes runtime/quota.hardstop), DISCORD_OFF, NO_BUILD (« Concerts »), NO_IMPROVE (the
-auto-amélioration directive: the Director lifts it by deleting the file) and
+removes runtime/quota.hardstop), DISCORD_OFF, NO_BUILD (« Concerts »), NO_IMPROVE
+(« Auto-amélioration »: lifted by its switch or by deleting the file) and
 NO_VERIFY (« Répétitions »), which are files, and the remote access (« Ouvrir » writes
 REMOTE_ON and removes REMOTE_HOLD, « Couper » removes REMOTE_ON and writes
 REMOTE_HOLD, « Autoriser… »/« Retirer » edit
@@ -157,8 +157,7 @@ PAUSE = HOME / "operating/PAUSE"   # the kill-switch: no session starts (bin/gui
 HARDSTOP = RUNTIME / "quota.hardstop"   # the weekly quota's hard stop (bin/tick): the same, until « Reprendre »
 DISCORD_OFF = Path(C["DISCORD_OFF_FILE"])   # nothing posted to Discord while it exists (bin/notify, bin/tick)
 NO_BUILD = HOME / "operating/NO_BUILD"   # orchestre à l'arrêt: no chantier spawns (bin/guildery, bin/tick)
-NO_IMPROVE = HOME / "operating/NO_IMPROVE"   # auto-amélioration suspendue (Director, 2026-10-08): no improve-* spawn, landing, framing, Go, idea (bin/guildery, bin/tick, bin/compact); lifted by deleting the file
-IMPROVE_OFF_MSG = "auto-amélioration suspendue (operating/NO_IMPROVE) : réécriture du cœur Debussy en cours, directive du Director"
+NO_IMPROVE = HOME / "operating/NO_IMPROVE"   # auto-amélioration en pause (« Auto-amélioration » in État, or by hand): no improve-* spawn, landing, framing, Go, idea (bin/guildery, bin/tick, bin/compact); lifted by the switch or by deleting the file
 NO_VERIFY = HOME / "operating/NO_VERIFY"   # Répétitions à l'arrêt: bin/verify's worker takes no request
 REMOTE_ON = HOME / "operating/REMOTE_ON"   # remote access open (Discord `REMOTE ON`, bin/responder, or « Ouvrir »); absent = closed
 REMOTE_HOLD = HOME / "operating/REMOTE_HOLD"   # the time window suspended by a manual cut (Discord `REMOTE OFF`, or « Couper ») until `REMOTE ON` or « Ouvrir »
@@ -560,6 +559,12 @@ def read(p: Path) -> str:
         return p.read_text(errors="replace")
     except OSError:
         return ""
+
+
+def improve_off_msg() -> str:
+    """The refusal while operating/NO_IMPROVE holds: its motif is the file's first line (bin/guildery, bin/compact say the same)."""
+    motif = next(iter(read(NO_IMPROVE).strip().splitlines()), "").strip()
+    return "auto-amélioration en pause (operating/NO_IMPROVE)" + (f" : {motif}" if motif else "")
 
 
 # ---------------------------------------------------------------- file state
@@ -6773,7 +6778,7 @@ def act(path: str, d: dict) -> dict:
         if answer not in lines:
             raise ValueError("réponse inconnue")
         if NO_IMPROVE.exists() and answer in ("go", "reframe"):
-            raise ValueError(IMPROVE_OFF_MSG)   # later and close stay allowed
+            raise ValueError(improve_off_msg())   # later and close stay allowed
         if answer == "reframe" and not note:
             raise ValueError("une note est requise pour recadrer")
         if p["stage"] == "dropped" and answer != "close":
@@ -6804,7 +6809,7 @@ def act(path: str, d: dict) -> dict:
         if not text:
             raise ValueError("idée vide")
         if NO_IMPROVE.exists():
-            raise ValueError(IMPROVE_OFF_MSG)   # dropping an idea wakes AIOps to frame it
+            raise ValueError(improve_off_msg())   # dropping an idea wakes AIOps to frame it
         meta, where, s = {"to": "ops", "channel": "console"}, "", d.get("screen")
         if isinstance(s, dict) and re.fullmatch(r"[\w./-]{1,80}", route := str(s.get("route") or "")):
             dr = s.get("drawer") if isinstance(s.get("drawer"), dict) else {}
@@ -6984,6 +6989,16 @@ def act(path: str, d: dict) -> dict:
             NO_BUILD.unlink(missing_ok=True)
         STATE.bump()
         return {"build_off": NO_BUILD.exists()}
+
+    if path == "/api/improve":
+        # « Auto-amélioration » (État): off, the board pauses (no improve-* spawn, landing, framing, Go,
+        # Recadrer, idea: bin/guildery, bin/tick, bin/compact and the gestures above read the file).
+        if d.get("off"):
+            NO_IMPROVE.write_text(f"auto-amélioration en pause par le Director via la console {now_iso()}\n")
+        else:
+            NO_IMPROVE.unlink(missing_ok=True)
+        STATE.bump()
+        return {"improve_off": NO_IMPROVE.exists()}
 
     if path == "/api/verify":
         # Répétitions: off, bin/verify's worker takes no new request (the run in the slot finishes,

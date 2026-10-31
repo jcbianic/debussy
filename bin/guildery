@@ -251,7 +251,8 @@ cmd_spawn() {
   # not. Refused here, before the improve pool below, so no Go is put in
   # runtime/improve-queue/ either.
   if [ -f "$GUILDERY_HOME/operating/NO_IMPROVE" ] && [[ $role == improve-* ]]; then
-    echo "refusing to spawn $role: auto-amélioration suspendue (operating/NO_IMPROVE) : réécriture du cœur Debussy en cours, directive du Director; wait for the Director to lift it, don't retry" >&2
+    motif=$(sed -n '/[^[:space:]]/{s/^[[:space:]]*//;s/[[:space:]]*$//;p;q}' "$GUILDERY_HOME/operating/NO_IMPROVE")
+    echo "refusing to spawn $role: auto-amélioration en pause (operating/NO_IMPROVE)${motif:+ : $motif}; wait for the Director to lift it, don't retry" >&2
     exit 3
   fi
   # Kill-switch (operating/PAUSE, « En pause », Discord PAUSE): nothing new
