@@ -20,7 +20,8 @@
 #     branch, nothing is merged.
 #  5. put the new build in place (console2/.output, the old one kept as .output.old), restart
 #     guildery-console (bin/console, bin/lib/, bridge/console/), guildery-responder
-#     (bin/responder), guildery-gateway (bin/gateway, console2/gateway/) then guildery-console2
+#     (bin/responder), guildery-gateway (bin/gateway, console2/gateway/, and whatever restarts
+#     guildery-console: the gateway runs bin/console in process) then guildery-console2
 #     (bin/console2, a build, or the gateway restarted: it talks to it), wait LAND_SETTLE_S (default 3), then
 #     is-active; inactive: revert the landed commits as one new commit, restart
 #     again, the previous build put back. A unit not running before the merge (not installed
@@ -206,9 +207,12 @@ main() {
   # judged after it, only named. The gateway restarts before the console2 that talks to it.
   local -a units=() up=() down=()
   local u gw=false
-  grep -qxE 'bin/console|bin/lib/.*|bridge/console/.*' <<< "$files" && units+=(guildery-console)
+  # The gateway runs bin/console in process (console v2 serves the v1 acts through it): it keeps
+  # the old code until restarted, so a v1 console change restarts it too.
+  grep -qxE 'bin/console|bin/lib/.*|bridge/console/.*' <<< "$files" && { gw=true; units+=(guildery-console); }
   grep -qx 'bin/responder' <<< "$files" && units+=(guildery-responder)
-  grep -qxE 'bin/gateway|console2/gateway/.*' <<< "$files" && { gw=true; units+=(guildery-gateway); }
+  grep -qxE 'bin/gateway|console2/gateway/.*' <<< "$files" && gw=true
+  $gw && units+=(guildery-gateway)
   { $built || $gw || grep -qx 'bin/console2' <<< "$files"; } && units+=(guildery-console2)
   for u in ${units[@]+"${units[@]}"}; do
     if "$home/bin/lib/svc" is-active --quiet "$u" 9>&-; then up+=("$u"); else down+=("$u"); fi

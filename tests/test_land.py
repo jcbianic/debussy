@@ -216,8 +216,9 @@ class Land(LandCase):
                                 "bin/responder": "#!/usr/bin/env python3\nprint('new')\n"})
         r = self.land("console")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("guildery-console not running before the merge", r.stdout)
-        self.assertIn("restarted guildery-responder, active", r.stdout)
+        # the shim also reports the console2 down (glob guildery-console*); the gateway follows the console change
+        self.assertIn("guildery-console guildery-console2 not running before the merge", r.stdout)
+        self.assertIn("restarted guildery-responder guildery-gateway, active", r.stdout)
         self.assertEqual((self.home / "bin/console").read_text(), "#!/usr/bin/env python3\nprint('new')\n")
         self.assertNotIn("Revert", self.git("log", "-1", "--format=%s"))
         calls = (self.tmp / "systemctl.log").read_text()
@@ -294,6 +295,23 @@ esac
         self.assertEqual(self.land("gw2").returncode, 0)
         self.assertEqual(self.restarts()[2:], ["guildery-gateway", "guildery-console2"])
 
+    def test_a_bridge_console_or_lib_change_restarts_the_gateway_and_a_responder_change_does_not(self):
+        self.units()
+        self.branch("bc", {"bridge/console/x.js": "export const a = 1\n"})
+        self.assertEqual(self.land("bc").returncode, 0)
+        self.assertEqual(self.restarts(), ["guildery-console", "guildery-gateway", "guildery-console2"])
+        self.branch("resp", {"bin/responder": "#!/usr/bin/env python3\nprint('r')\n"})
+        self.assertEqual(self.land("resp").returncode, 0)
+        self.assertEqual(self.restarts()[3:], ["guildery-responder"])
+
+    def test_a_gateway_not_running_is_named_not_restarted_on_a_console_change(self):
+        self.units(down=("guildery-gateway",))
+        self.branch("cd", {"bin/console": "#!/usr/bin/env python3\nprint(2)\n"})
+        r = self.land("cd")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("guildery-gateway not running before the merge", r.stdout)
+        self.assertEqual(self.restarts(), ["guildery-console", "guildery-console2"])
+
     def test_the_launcher_alone_restarts_the_console2_and_docs_nothing(self):
         self.units()
         self.branch("launcher", {"bin/console2": (self.home / "bin/console2").read_text() + "# x\n"})
@@ -309,7 +327,8 @@ esac
         self.units()
         self.branch("lib", {"lib.txt": "x\n", "bin/console": "#!/usr/bin/env python3\nprint(1)\n"})
         self.assertEqual(self.land("lib").returncode, 0)
-        self.assertEqual(self.restarts(), ["guildery-console"])
+        # the gateway runs bin/console in process, so it restarts too (then the console2)
+        self.assertEqual(self.restarts(), ["guildery-console", "guildery-gateway", "guildery-console2"])
         self.assertEqual(self.calls("pnpm.log"), [])
 
     def test_a_failing_build_refuses_the_landing_with_main_and_the_served_build_untouched(self):
