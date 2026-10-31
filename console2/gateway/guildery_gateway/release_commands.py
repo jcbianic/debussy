@@ -1,7 +1,7 @@
 """Les commandes de release de POST /api/command (extension Guildery, console2/contract-guildery/releases.ts : `ReleaseCommand`).
 
 Un registre `HANDLERS` : `kind` -> fonction qui valide la commande et l'exécute (par les actes de la v1, en processus), et rend les champs
-du reçu (`task` : l'objet touché). Il est VIDE : aucune commande de release n'est encore servie. Chaque lot d'écriture (grill, revue, plan,
+du reçu (`task` : l'objet touché). Chaque lot d'écriture (grill, revue, plan,
 livraison...) ajoute sa ligne ici ; `ReleasesView.commands` annonce `list(HANDLERS)`, jamais plus.
 
 Un `kind` de release non servi répond 501 « unsupported » avec une raison explicite (pas le 400 « commande inconnue » du contrat vendu), sans rien écrire.
@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
+from . import release_cmd_grill
 from .commands import Refused, refusal
 
 Handler = Callable[[dict], dict]
@@ -20,6 +21,7 @@ Handler = Callable[[dict], dict]
 KINDS = ("release-plan-order", "release-plan-add", "release-plan-budget", "release-direction", "release-new",
          "grill-answer", "grill-visual", "review-answer", "ship-merge")
 HANDLERS: dict[str, Handler] = {}
+HANDLERS.update(release_cmd_grill.HANDLERS)   # A1 : le grill
 
 # Pourquoi un kind n'est pas servi, quand on le sait (sinon : « pas encore servie »).
 NOT_PLANNED = {

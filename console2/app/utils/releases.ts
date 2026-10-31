@@ -20,12 +20,12 @@ export type Ticket = { n: number; title: string; dept: string; obj: string; size
 export type Scope = { frozen: boolean; frozenAt?: string; direction: string; objectives: Objective[]; tickets: Ticket[] };
 
 export type Diff = { kind: "hunk" | "ctx" | "add" | "del" | "flag"; text: string };
-export type GrillOption = { label: string; effect: string; proposed?: boolean };
+export type GrillOption = { label: string; effect: string; proposed?: boolean; key?: string };   // key : lue au cœur, celle que `grill-answer` envoie
 export type GrillMessage = { me?: boolean; text: string; option?: GrillOption };
 export type GrillQuestion = {
   id: string; text: string; high: boolean; why: string; tickets: { n: number; title: string }[];
-  options: GrillOption[]; rec?: { label: string; by: string; why: string };
-  answer: string | null; thread: GrillMessage[]; pool: { reply: string; option?: GrillOption }[];
+  options: GrillOption[]; rec?: { label: string; by: string; why: string; key?: string };
+  answer: string | null; answerKey?: string; thread: GrillMessage[]; pool: { reply: string; option?: GrillOption }[];
 };
 export const LATER = "Plus tard";
 

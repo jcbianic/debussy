@@ -71,6 +71,7 @@ test("le détail du cœur remplit le modèle local sans rien inventer", () => {
   assert.deepEqual(q1!.tickets, [{ n: 1, title: "Issue un" }, { n: 9, title: "#9" }]);   // un renvoi hors du jalon garde son numéro
   assert.deepEqual(q1!.thread, [{ text: "product : appliqué" }]); assert.deepEqual(q1!.pool, []);
   assert.equal(q2!.answer, LATER); assert.equal(q2!.rec, undefined);
+  assert.deepEqual(q1!.options.map((o) => o.key), ["A", "B"]); assert.equal(q1!.rec!.key, "A"); assert.equal(q1!.answerKey, "A"); assert.equal(q2!.answerKey, "later");   // les clés d'option sont gardées : grill-answer les envoie
   const [f1, f2] = s.findings;
   assert.equal(f1!.verdict, "fix"); assert.deepEqual(f1!.context, ["D", "Recommandation : R"]); assert.deepEqual(f1!.evidence, ["e1"]); assert.deepEqual(f1!.diff, []); assert.equal(f1!.proof, undefined);
   assert.equal(f1!.suggestions[0]!.label, "Faire X"); assert.equal(f1!.suggestions[0]!.effect, "Effort : S"); assert.equal(f2!.verdict, null); assert.deepEqual(f2!.suggestions, []);

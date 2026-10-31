@@ -45,9 +45,9 @@ export function detailToState(d: ReleaseDetailView): ReleaseState {
     const label = (key: string) => q.options.find((o) => o.key === key)?.label ?? key;
     return {
       id: q.id, text: q.question, high: q.high, why: q.context ?? "", tickets: (q.refs ?? []).map((n) => ({ n, title: titleOf.get(n) ?? `#${n}` })),
-      options: q.options.map((o) => ({ label: o.label, effect: o.effect })),
-      ...(q.recommendation ? { rec: { label: label(q.recommendation.key), by: q.owner ?? "", why: q.recommendation.text } } : {}),
-      answer: q.answer ? (q.answer.key === "later" ? LATER : label(q.answer.key)) : null,
+      options: q.options.map((o) => ({ key: o.key, label: o.label, effect: o.effect })),
+      ...(q.recommendation ? { rec: { label: label(q.recommendation.key), by: q.owner ?? "", why: q.recommendation.text, key: q.recommendation.key } } : {}),
+      answer: q.answer ? (q.answer.key === "later" ? LATER : label(q.answer.key)) : null, ...(q.answer ? { answerKey: q.answer.key } : {}),
       thread: q.thread.map((t) => ({ text: `${t.from} : ${t.text}` })), pool: [],
     };
   });
