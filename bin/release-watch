@@ -64,7 +64,10 @@ passed (RS.grill_gate) and until its merge into main. Findings, each a key:
               review, the Director's verdict) for RELEASE_PR_STILL_MIN, while
               a chantier slot is free;
 - session:<id> a running session of the release (its record's `release`)
-              whose transcript (else its start) is silent for RELEASE_QUIET_MIN;
+              whose transcript (else its start) is silent for RELEASE_QUIET_MIN,
+              its runtime log (runtime/logs/<id>.jsonl, written all through a
+              `wait` on sub-agents) too while the transcript has been silent
+              for less than RELEASE_WAIT_MAX_MIN;
 - verify:<id> the release's make ci queued for more than VERIFY_WAIT_S without
               starting.
 Never a finding: what waits on the Director (a Guildery review « ready for
@@ -105,7 +108,7 @@ import release_steps as RS   # noqa: E402
 import verify_queue as VQ    # noqa: E402
 
 C = RS.conf("INKLYNE_REPO", "INKLYNE_DIR", "RUNTIME", "STACKS", "DRIVE_MAX_WORKERS",
-            "RELEASE_CHECK_MIN", "RELEASE_PR_STILL_MIN", "RELEASE_QUIET_MIN")
+            "RELEASE_CHECK_MIN", "RELEASE_PR_STILL_MIN", "RELEASE_QUIET_MIN", "RELEASE_WAIT_MAX_MIN")
 RUNTIME, STACKS = Path(C["RUNTIME"]), Path(C["STACKS"])
 STATE = RUNTIME / "release-watch"
 VERIFY = VQ.vdir(RUNTIME)
@@ -563,13 +566,25 @@ def items_of(s: dict) -> set[str]:
 
 
 def silence(s: dict, now: float) -> int:
-    """Seconds since a running session's transcript last moved (its start while it has none)."""
-    tr = F.transcript(s.get("id") or "")
+    """Seconds since a running session last moved: its transcript (its start
+    while it has none), or its runtime log if that moved later, while the
+    transcript has been silent for less than RELEASE_WAIT_MAX_MIN (a `wait` on
+    sub-agents writes the log, not the transcript); beyond, the transcript
+    alone: a log moved by a `wait` only no longer hides a stuck session."""
+    sid = s.get("id") or ""
+    tr = F.transcript(sid)
     try:
         at = tr.stat().st_mtime if tr else None
     except OSError:
         at = None
-    return int(now - (at or epoch(s.get("started_at")) or now))
+    quiet = int(now - (at or epoch(s.get("started_at")) or now))
+    try:
+        log = (RUNTIME / "logs" / f"{sid}.jsonl").stat().st_mtime if sid else None
+    except OSError:   # none (a cloud session): the transcript alone
+        log = None
+    if log and quiet < minutes("RELEASE_WAIT_MAX_MIN", 120):
+        return min(quiet, int(now - log))
+    return quiet
 
 
 def collect(v: str, title: str, head: str, msgs: list[dict], doc, ans: dict, now: float) -> dict | None:
@@ -726,6 +741,8 @@ def findings(snap: dict, now: float) -> dict:
         if ("silent_s" in s and s.get("role") != role(v) and s["silent_s"] >= quiet
                 and s.get("id") not in waiting and not items_of(s) & masked):
             out[f"session:{s.get('id')}"] = (f"session {s.get('role')} ({str(s.get('id'))[:8]}) running, its transcript "
+                                             f"(and its runtime log, while the transcript is silent under "
+                                             f"{minutes('RELEASE_WAIT_MAX_MIN', 120) // 60} min) "
                                              f"silent for {s['silent_s'] // 60} min: frozen")
     for r in snap["verify"]:
         waited = now - (epoch(r.get("requested_at")) or now)

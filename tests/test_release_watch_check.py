@@ -42,7 +42,8 @@ class Collector(unittest.TestCase):
             self.patch(RW, g, p)
         c = mock.patch.dict(RW.C, {"INKLYNE_REPO": "o/r", "INKLYNE_DIR": str(self.home / "none"),
                                    "DRIVE_MAX_WORKERS": "4", "RELEASE_CHECK_MIN": "5",
-                                   "RELEASE_PR_STILL_MIN": "30", "RELEASE_QUIET_MIN": "15"})
+                                   "RELEASE_PR_STILL_MIN": "30", "RELEASE_QUIET_MIN": "15",
+                                   "RELEASE_WAIT_MAX_MIN": "120"})
         c.start()
         self.addCleanup(c.stop)
         self.clock = NOW
@@ -83,11 +84,18 @@ class Collector(unittest.TestCase):
         self.spawns.append((v, prompt, prev))
         return 0, str(uuid.uuid4())
 
-    def session(self, role, items, silent_s=0, release=V, worker=True):
+    def session(self, role, items, silent_s=0, release=V, worker=True, log_silent_s=None):
+        """A running record whose transcript is `silent_s` old; its runtime log
+        `log_silent_s` old (None: no log, as a cloud session)."""
         sid = str(uuid.uuid4())
         tr = self.home / f"{sid}.jsonl"
         tr.write_text("{}\n")
         os.utime(tr, (NOW - silent_s, NOW - silent_s))
+        if log_silent_s is not None:
+            log = self.home / f"runtime/logs/{sid}.jsonl"
+            log.parent.mkdir(exist_ok=True)
+            log.write_text("{}\n")
+            os.utime(log, (NOW - log_silent_s, NOW - log_silent_s))
         (self.home / f"runtime/sessions/{sid}.json").write_text(json.dumps({
             "id": sid, "role": role, "agent": "omp", "status": "running", "worker": worker, "release": release,
             "scope": {"items": items, "release": release}, "transcript": str(tr), "started_at": iso(OLD)}))
@@ -183,6 +191,25 @@ class Collector(unittest.TestCase):
         self.session("build-2197", ["issue-2197"], silent_s=15 * 60 - 1)
         self.assertEqual(self.found(), {})
         sid = self.session("build-2241", ["issue-2241"], silent_s=15 * 60)
+        self.assertEqual(list(self.found()), [f"session:{sid}"])
+
+    def test_a_session_waiting_on_its_sub_agents_is_not_frozen(self):
+        # build-2936, 26/10: its transcript silent 29 then 30 min while it waited on its
+        # sub-agent BackendFixes, its runtime log written all along; flagged twice.
+        self.session("build-2936", ["issue-2936"], silent_s=29 * 60, log_silent_s=5)
+        self.assertEqual(self.found(), {})
+
+    def test_transcript_and_log_both_quiet_at_the_bound(self):
+        self.session("build-2197", ["issue-2197"], silent_s=40 * 60, log_silent_s=15 * 60 - 1)
+        self.assertEqual(self.found(), {})
+        sid = self.session("build-2241", ["issue-2241"], silent_s=40 * 60, log_silent_s=15 * 60)
+        self.assertEqual(list(self.found()), [f"session:{sid}"])
+
+    def test_a_log_moving_beyond_the_wait_bound_hides_nothing(self):
+        # review-2838, 24/10: stopped twice by the governor, stuck in a `wait` whose log kept moving.
+        self.session("review-2838", ["pr-2838"], silent_s=120 * 60 - 1, log_silent_s=5)
+        self.assertEqual(self.found(), {})
+        sid = self.session("review-2839", ["pr-2839"], silent_s=120 * 60, log_silent_s=5)
         self.assertEqual(list(self.found()), [f"session:{sid}"])
 
     def request(self, pr, requester="manual", age=40 * 60):
