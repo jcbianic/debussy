@@ -17,6 +17,7 @@ from starlette.concurrency import run_in_threadpool
 from . import access as access_mod
 from . import auth as auth_mod
 from . import commands
+from . import release_commands as rc_mod
 from . import consumption as cons_mod
 from . import detail as detail_mod
 from . import host as host_mod
@@ -263,6 +264,10 @@ async def command(request: Request) -> JSONResponse:
             raise commands.Refused(401, commands.refusal("conflict", "Session absente ou expirée : reconnecte-toi."))
         raw = commands.decode(body)
         kind = raw.get("kind")
+        if rc_mod.is_release(kind):
+            fields = await run_in_threadpool(rc_mod.dispatch, raw)
+            snap = await run_in_threadpool(SOURCE.fresh)
+            return respond({"ok": True, **fields, "rev": snap.rev})
         if kind == "problem":
             pid = await run_in_threadpool(commands.send_idea, commands.parse_problem(raw))
             snap = await run_in_threadpool(SOURCE.fresh)

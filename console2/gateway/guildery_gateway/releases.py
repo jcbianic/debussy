@@ -18,6 +18,7 @@ from pathlib import Path
 
 from . import pr_stage, v1
 from .clock import now_iso
+from .release_commands import HANDLERS
 from .release_models import (
     WhyIssueView,
     BudgetView, BuildSection, CheckView, CiRunView, CiSection, Counts, Debt, Dimension, Facts, FindingAnswer, FindingView, GateView,
@@ -29,6 +30,8 @@ from .release_models import (
 UNAVAILABLE = ["scope-priorities", "scope-estimates", "budget", "publish", "incidents", "commands"]
 TTL_S = 20.0            # une liste calcule release_view de chaque release (le grill de 1.6.0 pèse 58 questions) : pas à chaque requête
 LATER = "later"
+FINDING_ANSWERS = ("fix", "issue", "follow-up", "accept", "dig")   # les choix de la v1 (/api/review/answer)
+FINDING_ALIAS = {"follow-up": "issue"}                              # un seul bouton pour les deux : la lecture rend « issue »
 _lock = threading.Lock()
 _memo: dict = {"at": 0.0, "key": None, "list": None, "views": {}, "ctx": None}
 _diff_lock = threading.Lock()   # un diff à la fois : git sur le checkout du produit
@@ -241,7 +244,7 @@ def _compute() -> tuple[ReleasesView, dict[str, dict], dict]:
     rows = _ordered(rows, plan)
     base = next((r.version for r in reversed(rows) if r.status == "shipped" and r.kind == "release"), None)
     props = (m.CACHE.get("newrel") or {}).get("proposals")
-    body = ReleasesView(rev="", at=now_iso(), base=base, next=props or None, releases=rows, unavailable=list(UNAVAILABLE))
+    body = ReleasesView(rev="", at=now_iso(), base=base, next=props or None, releases=rows, unavailable=unavailable(), commands=list(HANDLERS) or None)
     body.rev = hashlib.sha1(json.dumps(body.model_dump(mode="json", exclude={"rev", "at"}), sort_keys=True, default=str).encode()).hexdigest()[:12]
     # Les sources de pr_stage, celles de S.running, S.verdicts et des démos de la v1, appelées et non copiées.
     ctx = {"running": [s for s in sess if s["status"] == "running"], "verdicts": m.pr_verdicts(msgs)[0], "demos": m.demos()}
@@ -257,6 +260,11 @@ def _fresh() -> tuple[ReleasesView, dict[str, dict], dict]:
     with _lock:
         _memo.update(at=time.time(), key=key, list=body, views=views, ctx=ctx)
     return body, views, ctx
+
+
+def unavailable() -> list[str]:
+    """UNAVAILABLE, moins « commands » dès que la passerelle sert au moins une commande de release."""
+    return [f for f in UNAVAILABLE if f != "commands" or not HANDLERS]
 
 
 def listing() -> ReleasesView:
@@ -300,6 +308,14 @@ def _pull(p: dict, ctx: dict | None = None) -> PullView:
                     stage=pr_stage.pr_stage(p, ctx["running"], ctx["verdicts"], ctx["demos"])[0] if ctx else None)
 
 
+def _finding_answer(a: dict | None) -> FindingAnswer | None:
+    """La réponse de la v1 à un constat ; `follow-up` est rendu `issue` (un seul bouton pour les deux), `dig` est gardé."""
+    v = (a or {}).get("answer")
+    if v not in FINDING_ANSWERS:
+        return None
+    return FindingAnswer(verdict=FINDING_ALIAS.get(v, v), at=a.get("at") or "", note=a.get("note") or None)
+
+
 def _ticket(i: dict, prs: dict[int, str]) -> TicketView:
     labels = _names(i.get("labels"))
     pick = lambda pre: next((x[len(pre):] for x in labels if x.startswith(pre)), None)   # noqa: E731
@@ -317,7 +333,7 @@ def detail(ident: str) -> ReleaseDetailView | None:
     if view is None:   # fusionnée (archive) ou planifiée : pas de vue vivante
         arch = next((a for a in _archives() if a["version"] == ident), None)
         pm = (v1.state_home() / f"bridge/archives/{ident}.json").is_file()
-        return ReleaseDetailView(rev=listing_.rev, at=now_iso(), row=row, unavailable=list(UNAVAILABLE),
+        return ReleaseDetailView(rev=listing_.rev, at=now_iso(), row=row, unavailable=unavailable(),
                                  postmortem=PostmortemSection(archivedAt=(arch or {}).get("archived_at"), written=pm) if arch else None,
                                  facts=Facts(costUsd=round(float(((arch or {}).get("sessions") or {}).get("cost_usd") or 0), 2), sessions=int(((arch or {}).get("sessions") or {}).get("count") or 0)) if arch else None)
     scope, grill, rev, straight, ship = (view.get(k) or {} for k in ("scope", "grill", "review", "straight", "ship"))
@@ -344,8 +360,7 @@ def detail(ident: str) -> ReleaseDetailView | None:
                                   title=f.get("title") or "", detail=f.get("detail") or "", evidence=[str(x) for x in f.get("evidence") or []],
                                   refs=[n for n in f.get("refs") or [] if isinstance(n, int)], proposal=f.get("proposal") or None, effort=f.get("effort") or None,
                                   recommendation=(f.get("recommendation") if isinstance(f.get("recommendation"), str) else (f.get("recommendation") or {}).get("text")) or None,
-                                  answer=FindingAnswer(verdict=ra[f["id"]]["answer"], at=ra[f["id"]].get("at") or "", note=(ra[f["id"]].get("note") or None))
-                                  if ra.get(f["id"], {}).get("answer") in ("fix", "issue", "accept") else None)
+                                  answer=_finding_answer(ra.get(f["id"])))
                       for f in doc.get("findings") or [] if isinstance(f, dict) and f.get("id")],
             debt=Debt(added=[str(x) for x in (doc.get("debt") or {}).get("added") or []], removed=[str(x) for x in (doc.get("debt") or {}).get("removed") or []]) if doc.get("debt") else None,
             metrics=[str(x) for x in doc.get("metrics") or []] or None)
@@ -359,7 +374,7 @@ def detail(ident: str) -> ReleaseDetailView | None:
     sections["ship"] = ShipSection(ready=bool(ship.get("ready")), head=ship.get("head") or view.get("head") or None, checks=[_level(c) for c in ship.get("checks") or []])
     facts = view.get("facts") or {}
     sections["facts"] = Facts(costUsd=round(float(facts.get("cost_usd") or 0), 2), sessions=int(facts.get("count") or 0))
-    return ReleaseDetailView(rev=listing_.rev, at=now_iso(), row=row, unavailable=list(UNAVAILABLE), **{k: v for k, v in sections.items() if v is not None})
+    return ReleaseDetailView(rev=listing_.rev, at=now_iso(), row=row, unavailable=unavailable(), **{k: v for k, v in sections.items() if v is not None})
 
 
 # ── la fiche d'une PR et son diff ──
@@ -396,7 +411,7 @@ def pull_detail(ident: str, n: int) -> ReleasePullDetailView | None:
         verdict=PullVerdictView(kind=v["verdict"], at=v.get("at") or "", handled=bool(v.get("handled"))) if v else None,
         sessions=[PullSessionView(id=str(s.get("id") or ""), role=s.get("role") or "", status=s.get("status") or "", startedAt=s.get("started_at")) for s in sess],
         demos=media or None, stackedOn=p.get("stacked_on") if isinstance(p.get("stacked_on"), int) else None, whyIssues=why or None,
-        unavailable=list(UNAVAILABLE))
+        unavailable=unavailable())
 
 
 def pull_diff(ident: str, n: int, ctx: str) -> dict | None:

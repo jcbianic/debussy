@@ -197,7 +197,7 @@ export const L = {
       toTreat: (n: number) => `${n} à traiter`, allDone: "Tout est traité", closed: "Pas ouverte", findings: "Constats", sev: { blocker: "Bloquant", major: "Important", minor: "Mineur" } as Record<string, string>,
       fOf: (i: number, n: number) => `Constat ${i} sur ${n}`, prev: "Constat précédent", next: "Constat suivant", context: "Contexte", diff: "Diff", proof: "Preuve", suggestions: "Corrections suggérées",
       apply: "Appliquer", openFollowUp: "Ouvrir le suivi", chosen: "Retenue", verdictAria: "Verdict", verdicts: { fix: "Corriger ici", issue: "Suivi", accept: "Accepter" } as Record<string, string>,
-      verdictText: { fix: "Corriger dans la release", issue: "Issue de suivi", accept: "Accepté" } as Record<string, string>,
+      verdictText: { fix: "Corriger dans la release", issue: "Issue de suivi", accept: "Accepté", dig: "À creuser" } as Record<string, string>,
       skip: "Passer", following: "Suivant", remaining: "Il reste des constats.", finished: "Revue terminée.", empty: "Les constats apparaîtront ici une fois la revue lancée.",
       stats: (a: string, d: string) => `${a} / ${d} lignes`, debtNet: "Dette nette", coverage: "Couverture", prsRead: "12 PR lues",
       counter: { head: "Prima Lectio · Chapitre 4", row: "Points traités", note: "10 traités sur 9 chapitres actifs" }, remove: "Remove pin", unpin: "Unpin", card: "Carte", margin: "Marge" },

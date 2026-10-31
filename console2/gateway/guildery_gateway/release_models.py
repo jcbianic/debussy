@@ -10,6 +10,7 @@ GateId = Literal["scope", "grill", "build", "review", "straighten", "ci", "notes
 RELEASE_GATES = ("scope", "grill", "build", "review", "straighten", "ci", "notes", "ship", "publish", "postmortem")
 GateStatus = Literal["done", "active", "you", "bad", "locked"]
 ReleaseType = Literal["patch", "minor", "major"]
+ReleaseCommandKind = Literal["release-plan-order", "release-plan-add", "release-plan-budget", "release-direction", "release-new", "grill-answer", "grill-visual", "review-answer", "ship-merge"]
 ReleaseFeature = Literal["scope-priorities", "scope-estimates", "budget", "publish", "incidents", "commands"]
 
 
@@ -64,6 +65,7 @@ class ReleasesView(View):
     next: dict[str, str] | None = None
     releases: list[ReleaseRowView]
     unavailable: list[ReleaseFeature]
+    commands: list[ReleaseCommandKind] | None = None
 
 
 class TicketView(View):
@@ -130,7 +132,7 @@ class GrillSection(View):
 
 
 class FindingAnswer(View):
-    verdict: Literal["fix", "issue", "accept"]
+    verdict: Literal["fix", "issue", "follow-up", "accept", "dig"]
     at: str
     note: str | None = None
 

@@ -54,7 +54,7 @@ export function detailToState(d: ReleaseDetailView): ReleaseState {
   s.findings = (d.review?.findings ?? []).map((f): Finding => ({
     id: f.id, sev: f.severity, title: f.title, context: [f.detail, ...(f.recommendation ? [`Recommandation : ${f.recommendation}`] : [])], file: f.dimension, diff: [],
     evidence: f.evidence, suggestions: f.proposal ? [{ id: "p", label: f.proposal, effect: f.effort ? `Effort : ${f.effort}` : "", patch: [] }] : [],
-    verdict: f.answer?.verdict ?? null, chosen: null,
+    verdict: f.answer ? (f.answer.verdict === "follow-up" ? "issue" : f.answer.verdict) : null, chosen: null,
   }));
   s.cards = buildCards(d);
   s.checks = (d.straighten?.checks ?? []).map((c: CheckView): Check => ({ id: c.id, title: c.label, detail: c.detail ?? "", ok: c.level === "ok" || c.level === "info" }));

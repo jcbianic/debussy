@@ -29,7 +29,7 @@ export type GrillQuestion = {
 };
 export const LATER = "Plus tard";
 
-export type Verdict = "fix" | "issue" | "accept";
+export type Verdict = "fix" | "issue" | "accept" | "dig";   // les choix de la v1 ; « follow-up » est lu comme « issue »
 export type Finding = {
   id: string; sev: "blocker" | "major" | "minor"; title: string; context: string[]; file: string; diff: Diff[];
   proof?: { kind: "counter" | "dup" | "label" | "test"; caption: string }; evidence?: string[];

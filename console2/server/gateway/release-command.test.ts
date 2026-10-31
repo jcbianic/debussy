@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { ContractError } from "../../contract/contract.ts";
+import { RELEASE_COMMAND_KINDS, isReleaseCommandKind, parseReleaseCommand } from "../../contract-guildery/releases.ts";
+
+const bad = (raw: unknown, field?: string) =>
+  assert.throws(() => parseReleaseCommand(raw), (e: unknown) => e instanceof ContractError && (field === undefined || e.field === field));
+
+test("chaque kind de release est reconnu, les autres non", () => {
+  for (const k of RELEASE_COMMAND_KINDS) assert.equal(isReleaseCommandKind(k), true);
+  for (const k of ["verdict", "close", "problem", "", undefined, 3, "ship-merge2"]) assert.equal(isReleaseCommandKind(k), false);
+  bad({ kind: "verdict", task: "x" }, "kind");
+  bad("ship-merge");
+  bad(null);
+});
+
+test("release-plan-order : une liste d'identifiants sans doublon", () => {
+  assert.deepEqual(parseReleaseCommand({ kind: "release-plan-order", ids: ["1.7.0", "p-1-ab"] }), { kind: "release-plan-order", ids: ["1.7.0", "p-1-ab"] });
+  bad({ kind: "release-plan-order", ids: ["a", "a"] }, "ids");
+  bad({ kind: "release-plan-order", ids: [3] }, "ids");
+  bad({ kind: "release-plan-order", ids: ["a"], extra: 1 }, "extra");
+});
+
+test("release-plan-add : nature, titre non vide et borné, direction facultative", () => {
+  assert.deepEqual(parseReleaseCommand({ kind: "release-plan-add", type: "minor", title: " Le plan " }), { kind: "release-plan-add", type: "minor", title: "Le plan" });
+  assert.deepEqual(parseReleaseCommand({ kind: "release-plan-add", type: "patch", title: "t", direction: "d" }), { kind: "release-plan-add", type: "patch", title: "t", direction: "d" });
+  bad({ kind: "release-plan-add", type: "huge", title: "t" }, "type");
+  bad({ kind: "release-plan-add", type: "patch", title: "  " }, "title");
+  bad({ kind: "release-plan-add", type: "patch", title: "x".repeat(201) }, "title");
+});
+
+test("release-plan-budget et release-direction", () => {
+  assert.deepEqual(parseReleaseCommand({ kind: "release-plan-budget", id: "1.7.0", usd: 40 }), { kind: "release-plan-budget", id: "1.7.0", usd: 40 });
+  bad({ kind: "release-plan-budget", id: "1.7.0" }, "usd");
+  bad({ kind: "release-plan-budget", id: "1.7.0", usd: -1 }, "usd");
+  assert.deepEqual(parseReleaseCommand({ kind: "release-direction", id: "1.7.0", text: "" }), { kind: "release-direction", id: "1.7.0", text: "" });
+  bad({ kind: "release-direction", id: "1.7.0" }, "text");
+  bad({ kind: "release-direction", id: "../x", text: "t" }, "id");
+});
+
+test("release-new : nom provisoire de la v1, issues bornées", () => {
+  assert.deepEqual(parseReleaseCommand({ kind: "release-new", version: "mineure-plan", text: "t", issues: [3, 4] }), { kind: "release-new", version: "mineure-plan", text: "t", issues: [3, 4] });
+  bad({ kind: "release-new", version: "1.7.0", text: "t" }, "version");
+  bad({ kind: "release-new", version: "patch-x", text: "t" }, "version");
+  bad({ kind: "release-new", version: "patch-ok", text: "" }, "text");
+  bad({ kind: "release-new", version: "patch-ok", text: "t", issues: Array.from({ length: 13 }, (_, i) => i + 1) }, "issues");
+});
+
+test("grill-answer et grill-visual : la clé d'option est gardée telle quelle", () => {
+  assert.deepEqual(parseReleaseCommand({ kind: "grill-answer", id: "1.6.0", question: "q1", key: "B", note: "n" }), { kind: "grill-answer", id: "1.6.0", question: "q1", key: "B", note: "n" });
+  for (const key of ["agree", "other", "no", "dig", "later"]) parseReleaseCommand({ kind: "grill-answer", id: "1.6.0", question: "q1", key });
+  bad({ kind: "grill-answer", id: "1.6.0", question: "q1", key: "a b" }, "key");
+  bad({ kind: "grill-answer", id: "1.6.0", question: "", key: "A" }, "question");
+  bad({ kind: "grill-answer", id: "1.6.0", question: "q1", key: "A", note: "x".repeat(3001) }, "note");
+  assert.deepEqual(parseReleaseCommand({ kind: "grill-visual", id: "1.6.0", question: "q1" }), { kind: "grill-visual", id: "1.6.0", question: "q1" });
+});
+
+test("review-answer : les cinq choix, `issue` et `follow-up` acceptés", () => {
+  for (const verdict of ["fix", "issue", "follow-up", "accept", "dig"]) assert.equal(parseReleaseCommand({ kind: "review-answer", id: "1.6.0", finding: "f1", verdict }).kind, "review-answer");
+  bad({ kind: "review-answer", id: "1.6.0", finding: "f1", verdict: "later" }, "verdict");
+  bad({ kind: "review-answer", id: "1.6.0", finding: "f1" }, "verdict");
+});
+
+test("ship-merge : la tête vue par le Directeur est obligatoire", () => {
+  assert.deepEqual(parseReleaseCommand({ kind: "ship-merge", id: "1.6.0", head: "abc1234" }), { kind: "ship-merge", id: "1.6.0", head: "abc1234" });
+  bad({ kind: "ship-merge", id: "1.6.0" }, "head");
+  bad({ kind: "ship-merge", id: "1.6.0", head: "main" }, "head");
+});

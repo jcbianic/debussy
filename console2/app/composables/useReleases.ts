@@ -2,7 +2,7 @@ import { makeReleases, RELEASE_BASE_VERSION } from "~/data/releases";
 import { dropPlanned, firstGate, gatesFor, isPlanned, movePlanned, releaseVersions, scheduleOf, waitingFor, type Release } from "~/utils/releases";
 import { addIncident, addObjective, sayInGrill, publishTick, runCi } from "~/utils/releaseOps";
 import { detailToState, rowToRelease } from "~/utils/releaseLive";
-import type { ReleaseDetailView, ReleasesView } from "../../contract-guildery/releases";
+import type { ReleaseCommandKind, ReleaseDetailView, ReleasesView } from "../../contract-guildery/releases";
 
 const POLL_MS = 20_000;
 // Les releases lues au cœur, gardées d'un rafraîchissement à l'autre : tant qu'une release n'a pas changé, c'est le même objet, et l'état
@@ -48,6 +48,8 @@ export function useReleases() {
     });
   });
 
+  // Ce que la passerelle sert en écriture (`ReleasesView.commands`) : en démo, les gestes sont locaux ; en direct, un bouton n'existe que si son kind est annoncé.
+  const canRelease = (kind: ReleaseCommandKind) => live.value && (list.value?.commands ?? []).includes(kind);
   const versions = computed(() => releaseVersions(releases.value, RELEASE_BASE_VERSION));
   const schedule = computed(() => scheduleOf(releases.value, today.value));
   const byId = (id: string) => releases.value.find((r) => r.id === id);
@@ -99,6 +101,6 @@ export function useReleases() {
     return () => { clearInterval(t); stop(); };
   }
 
-  return { reset, rev, releases, live, available, simulated, today, versions, schedule, byId, label, fmtDate, gates, waiting, totalWaiting, next, move, drop, setType, setBudget, firstGate,
+  return { reset, rev, canRelease, releases, live, available, simulated, today, versions, schedule, byId, label, fmtDate, gates, waiting, totalWaiting, next, move, drop, setType, setBudget, firstGate,
     say, ci, publish, incident, objective, gw, error, detailError, refresh, loadDetail, poll };
 }

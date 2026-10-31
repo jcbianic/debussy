@@ -1,0 +1,44 @@
+"""Les commandes de release de POST /api/command (extension Guildery, console2/contract-guildery/releases.ts : `ReleaseCommand`).
+
+Un registre `HANDLERS` : `kind` -> fonction qui valide la commande et l'exécute (par les actes de la v1, en processus), et rend les champs
+du reçu (`task` : l'objet touché). Il est VIDE : aucune commande de release n'est encore servie. Chaque lot d'écriture (grill, revue, plan,
+livraison...) ajoute sa ligne ici ; `ReleasesView.commands` annonce `list(HANDLERS)`, jamais plus.
+
+Un `kind` de release non servi répond 501 « unsupported » avec une raison explicite (pas le 400 « commande inconnue » du contrat vendu), sans rien écrire.
+Après un succès : la lecture des releases est oubliée (`releases.forget()` : un message dans l'inbox ne change ni le cache GitHub ni le plan,
+donc ni la clé de la mémoire de 20 s) et le snapshot est recalculé par l'appelant.
+"""
+from __future__ import annotations
+
+from typing import Any, Callable
+
+from .commands import Refused, refusal
+
+Handler = Callable[[dict], dict]
+
+# Les kinds de release, dans l'ordre du contrat (contract-guildery/releases.ts RELEASE_COMMAND_KINDS ; concordance testée).
+KINDS = ("release-plan-order", "release-plan-add", "release-plan-budget", "release-direction", "release-new",
+         "grill-answer", "grill-visual", "review-answer", "ship-merge")
+HANDLERS: dict[str, Handler] = {}
+
+# Pourquoi un kind n'est pas servi, quand on le sait (sinon : « pas encore servie »).
+NOT_PLANNED = {
+    "release-plan-budget": "la v1 n'a pas de budget par release (seulement la consigne de budget de l'instance, /api/budget) : cette commande n'est pas servie",
+}
+
+
+def is_release(kind: Any) -> bool:
+    return isinstance(kind, str) and kind in KINDS
+
+
+def dispatch(raw: dict) -> dict:
+    """Les champs du reçu d'une commande de release servie ; Refused(501) pour un kind non servi. Les refus du handler (Refused) passent tels quels."""
+    kind = raw.get("kind")
+    handler = HANDLERS.get(kind) if isinstance(kind, str) else None
+    if handler is None:
+        why = NOT_PLANNED.get(str(kind), "cette passerelle ne la sert pas encore")
+        raise Refused(501, refusal("unsupported", f"commande de release non servie ({kind}) : {why}"))
+    out = handler(raw)
+    from . import releases   # import tardif : releases lit ce registre
+    releases.forget()
+    return out

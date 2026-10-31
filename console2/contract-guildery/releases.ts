@@ -4,8 +4,10 @@
 // (jamais simulé), `unavailable` pour nommer ce qui manque. Implémenté par console2/gateway/guildery_gateway/releases.py.
 //
 // Annonce : `Snapshot.features` contient « releases » quand le cache GitHub de la v1 (runtime/console-gh.json) est lisible.
-// Lecture : GET /api/releases (la liste) et GET /api/release/:id (une release, ses portes en détail). Écriture : voir `ReleaseCommand`,
-// pas encore servie (`capabilities` ne la nomme pas).
+// Lecture : GET /api/releases (la liste) et GET /api/release/:id (une release, ses portes en détail). Écriture : voir `ReleaseCommand` ; `ReleasesView.commands`
+// nomme les `kind` que la passerelle sert (aucun tant qu'elle n'en sert pas).
+
+import { ContractError } from "../contract/contract.ts";
 
 export const RELEASE_GATES = ["scope", "grill", "build", "review", "straighten", "ci", "notes", "ship", "publish", "postmortem"] as const;
 export type ReleaseGateId = (typeof RELEASE_GATES)[number];
@@ -59,6 +61,7 @@ export type ReleasesView = {
   next?: Partial<Record<ReleaseType, string>>;    // le numéro que chaque nature prendrait aujourd'hui (new_release_proposals)
   releases: ReleaseRowView[];
   unavailable: ReleaseFeature[];
+  commands?: ReleaseCommandKind[];                // les commandes de release que la passerelle sert (absent ou vide : aucune)
 };
 
 // ── le détail d'une release ──
@@ -81,7 +84,9 @@ export type GrillQuestionView = {
 };
 export type GrillSection = { open: boolean; waived?: boolean; reason?: string; unanswered: string[]; questions: GrillQuestionView[] };
 
-export type FindingVerdict = "fix" | "issue" | "accept";      // les mêmes que la v1 (bin/console, /api/review/answer)
+// Les choix de la v1 (bin/console, /api/review/answer, app.js) : fix, follow-up (= « issue », gardé comme alias), accept, dig.
+export const FINDING_VERDICTS = ["fix", "issue", "follow-up", "accept", "dig"] as const;
+export type FindingVerdict = (typeof FINDING_VERDICTS)[number];
 export type FindingView = {
   id: string; round: number; dimension: string; severity: "blocker" | "major" | "minor"; title: string; detail: string;
   evidence: string[]; refs: number[]; proposal?: string; effort?: string; recommendation?: string;
@@ -133,17 +138,117 @@ export type ReleaseDetailView = {
   unavailable: ReleaseFeature[];
 };
 
-// ── les commandes d'écriture (pas encore servies) ──
+// ── les commandes d'écriture ──
 // Elles écrivent dans l'état vivant : operating/release-plan.json (Data, comme release-priorities.json) pour le plan, et les actes
-// de la v1 pour le reste. Chacune sera un `kind` de POST /api/command, refusé en « unsupported » tant que `capabilities` ne la nomme pas.
+// de la v1 pour le reste. Chacune est un `kind` de POST /api/command ; la passerelle ne sert que ceux de `ReleasesView.commands`
+// et répond « unsupported » (501, message explicite) aux autres. `release-plan-budget` n'est pas servi : la v1 n'a pas de budget par release.
 export type ReleaseCommand =
   | { kind: "release-plan-order"; ids: string[] }                                             // l'ordre des releases planifiées
   | { kind: "release-plan-add"; type: ReleaseType; title: string; direction?: string }         // une release planifiée, sans branche
   | { kind: "release-plan-budget"; id: string; usd?: number; days?: number }
-  | { kind: "release-direction"; id: string; text: string }                                   // = /api/priority de la v1
-  | { kind: "grill-answer"; id: string; question: string; key: string; note?: string }        // = /api/grill/answer
+  | { kind: "release-direction"; id: string; text: string }                                   // = /api/release-priority de la v1 (vide : l'efface)
+  | { kind: "release-new"; version: string; text: string; issues?: number[]; note?: string }   // = /api/release/new (version : <patch|mineure|majeure>-<mot>)
+  | { kind: "grill-answer"; id: string; question: string; key: string; note?: string }        // = /api/grill/answer ; key : une option, agree|other|no|dig|later
+  | { kind: "grill-visual"; id: string; question: string; note?: string }                     // = /api/grill/visual (« Montre-moi »)
   | { kind: "review-answer"; id: string; finding: string; verdict: FindingVerdict; note?: string } // = /api/review/answer
-  | { kind: "ship-merge"; id: string };                                                       // = /api/ship/merge
+  | { kind: "ship-merge"; id: string; head: string };                                         // = /api/ship/merge : la tête vue par le Directeur
+export type ReleaseCommandKind = ReleaseCommand["kind"];
+export const RELEASE_COMMAND_KINDS: readonly ReleaseCommandKind[] = ["release-plan-order", "release-plan-add", "release-plan-budget", "release-direction", "release-new", "grill-answer", "grill-visual", "review-answer", "ship-merge"];
+export const isReleaseCommandKind = (kind: unknown): kind is ReleaseCommandKind => typeof kind === "string" && (RELEASE_COMMAND_KINDS as readonly string[]).includes(kind);
+
+const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;        // une version (« 1.6.0 »), un lot (« auto-2026-10-26 »), un identifiant du plan (« p-… »)
+const REF = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$/;     // une question du grill, un constat de la revue
+const KEY = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;
+const HEAD = /^[0-9a-f]{7,40}$/i;
+const PROVISIONAL = /^(patch|mineure|majeure)-[a-z0-9][a-z0-9-]{0,22}[a-z0-9]$/;
+export const RELEASE_LINE_MAX = 200;                    // RELPRIO_MAX de la v1
+export const RELEASE_NOTE_MAX = 3000;
+export const RELEASE_PLAN_MAX = 200;
+
+// Valide une commande de release reçue de l'extérieur. Refuse, ne corrige pas (comme parseCommand) : une clé inconnue est une erreur.
+export function parseReleaseCommand(raw: unknown): ReleaseCommand {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) throw new ContractError("commande attendue : un objet");
+  const c = raw as Record<string, unknown>;
+  if (!isReleaseCommandKind(c.kind)) throw new ContractError("commande de release inconnue", "kind");
+  const kind = c.kind;
+  const only = (keys: string[]) => { for (const key of Object.keys(c)) if (!["kind", ...keys].includes(key)) throw new ContractError(`champ inconnu : ${key}`, key); };
+  const text = (field: string, max: number, required = false): string | undefined => {
+    const v = c[field];
+    if (v === undefined) { if (required) throw new ContractError(`${field} manquant`, field); return undefined; }
+    if (typeof v !== "string" || (required && v.trim() === "")) throw new ContractError(`${field} : texte${required ? " non vide" : ""} attendu`, field);
+    if (v.length > max) throw new ContractError(`${field} : ${max} caractères au plus`, field);
+    return v;
+  };
+  const id = (field: string, re: RegExp): string => {
+    const v = c[field];
+    if (typeof v !== "string" || !re.test(v)) throw new ContractError(`${field} invalide`, field);
+    return v;
+  };
+  switch (kind) {
+    case "release-plan-order": {
+      only(["ids"]);
+      if (!Array.isArray(c.ids) || c.ids.length > RELEASE_PLAN_MAX || !c.ids.every((x) => typeof x === "string" && ID.test(x))) throw new ContractError("ids : une liste d'identifiants", "ids");
+      if (new Set(c.ids).size !== c.ids.length) throw new ContractError("ids : un identifiant deux fois", "ids");
+      return { kind, ids: c.ids as string[] };
+    }
+    case "release-plan-add": {
+      only(["type", "title", "direction"]);
+      if (c.type !== "patch" && c.type !== "minor" && c.type !== "major") throw new ContractError("type : patch, minor ou major", "type");
+      const title = text("title", RELEASE_LINE_MAX, true)!.trim();
+      const direction = text("direction", RELEASE_LINE_MAX);
+      return { kind, type: c.type, title, ...direction ? { direction } : {} };
+    }
+    case "release-plan-budget": {
+      only(["id", "usd", "days"]);
+      const out: { usd?: number; days?: number } = {};
+      for (const f of ["usd", "days"] as const) {
+        if (c[f] === undefined) continue;
+        if (typeof c[f] !== "number" || !Number.isFinite(c[f]) || (c[f] as number) < 0 || (c[f] as number) > 1e6) throw new ContractError(`${f} : un nombre positif`, f);
+        out[f] = c[f] as number;
+      }
+      if (out.usd === undefined && out.days === undefined) throw new ContractError("usd ou days attendu", "usd");
+      return { kind, id: id("id", ID), ...out };
+    }
+    case "release-direction": {
+      only(["id", "text"]);
+      const direction = text("text", RELEASE_LINE_MAX);   // vide : efface la direction
+      if (direction === undefined) throw new ContractError("text manquant", "text");
+      return { kind, id: id("id", ID), text: direction.trim() };
+    }
+    case "release-new": {
+      only(["version", "text", "issues", "note"]);
+      const version = id("version", PROVISIONAL);
+      const t = text("text", RELEASE_LINE_MAX, true)!.trim();
+      let issues: number[] | undefined;
+      if (c.issues !== undefined) {
+        if (!Array.isArray(c.issues) || c.issues.length > 12 || !c.issues.every((n) => Number.isInteger(n) && n > 0)) throw new ContractError("issues : douze numéros au plus", "issues");
+        issues = c.issues as number[];
+      }
+      const note = text("note", RELEASE_NOTE_MAX);
+      return { kind, version, text: t, ...issues ? { issues } : {}, ...note ? { note } : {} };
+    }
+    case "grill-answer": {
+      only(["id", "question", "key", "note"]);
+      const note = text("note", RELEASE_NOTE_MAX);
+      return { kind, id: id("id", ID), question: id("question", REF), key: id("key", KEY), ...note ? { note } : {} };
+    }
+    case "grill-visual": {
+      only(["id", "question", "note"]);
+      const note = text("note", RELEASE_NOTE_MAX);
+      return { kind, id: id("id", ID), question: id("question", REF), ...note ? { note } : {} };
+    }
+    case "review-answer": {
+      only(["id", "finding", "verdict", "note"]);
+      if (!(FINDING_VERDICTS as readonly unknown[]).includes(c.verdict)) throw new ContractError("verdict manquant ou inconnu", "verdict");
+      const note = text("note", RELEASE_NOTE_MAX);
+      return { kind, id: id("id", ID), finding: id("finding", REF), verdict: c.verdict as FindingVerdict, ...note ? { note } : {} };
+    }
+    case "ship-merge": {
+      only(["id", "head"]);
+      return { kind, id: id("id", ID), head: id("head", HEAD) };
+    }
+  }
+}
 
 // Le plan : operating/release-plan.json. Le seul fichier que cette extension crée ; la v1 ne le lit pas.
 export type ReleasePlanFile = {
