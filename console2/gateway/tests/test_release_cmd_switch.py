@@ -1,0 +1,202 @@
+"""F3 : les interrupteurs par les actes de la v1 (/api/pause, /api/build, /api/discord, /api/verify, /api/wake, /api/quota/refresh, /api/refresh, /api/budget)
+sur l'état factice : les mêmes drapeaux de operating/, les refus sans écriture, la garde de doublons, la lecture GET /api/switches. Jamais le vivant."""
+import json
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from conftest import HOME, put
+from test_commands import gw, post, restore, signed_in, tree, wakes  # noqa: F401
+
+from guildery_gateway import release_cmd_switch as sw
+from guildery_gateway import releases as rel
+from guildery_gateway import switches, v1
+
+OP = HOME / "operating"
+FLAGS = {"pause": "operating/PAUSE", "build": "operating/NO_BUILD", "verify": "operating/NO_VERIFY"}
+
+
+@pytest.fixture(autouse=True)
+def fresh(monkeypatch):
+    sw._recent.clear()
+    m = v1.load()
+    calls = {"quota": 0, "gh": 0}
+    monkeypatch.setattr(m, "refresh_pace", lambda force=False: calls.__setitem__("quota", calls["quota"] + 1))
+    monkeypatch.setattr(m, "refresh_gh", lambda *a, **k: calls.__setitem__("gh", calls["gh"] + 1))
+    monkeypatch.setattr(m, "start_verify_worker", lambda: calls.__setitem__("verify", calls.get("verify", 0) + 1))
+    yield calls
+    sw._recent.clear()
+    for p in (m.PAUSE, m.NO_BUILD, m.NO_VERIFY, m.DISCORD_OFF, m.HARDSTOP, m.BUDGET):
+        p.unlink(missing_ok=True)
+    rel.forget()
+
+
+def cmd(kind, **kw):
+    return post(gw(), {"kind": kind, **kw})
+
+
+def state():
+    return {s["name"]: s["enabled"] for s in switches.view().dump()["switches"]}
+
+
+def test_the_commands_are_served_and_announced():
+    from guildery_gateway import release_commands as rc
+    for k in switches.SWITCH_KINDS:
+        assert k in rc.HANDLERS and k in rel.listing().dump()["commands"]
+    assert switches.view().dump()["commands"] == list(switches.SWITCH_KINDS)
+
+
+def test_a_fresh_state_has_everything_running():
+    v = switches.view().dump()
+    assert state() == {"pause": True, "build": True, "discord": True, "verify": True}
+    assert v["hardstop"] == {"on": False} and v["improve"]["on"] is False and "budget" not in v
+
+
+@pytest.mark.parametrize("name", ["pause", "build", "discord", "verify"])
+def test_a_switch_is_cut_and_restored_by_the_v1_act(name, wakes):
+    m = v1.load()
+    flag = sw._flag(m, name)
+    r = cmd("switch-set", name=name, enabled=False)
+    assert r.status_code == 200 and r.json()["ok"] is True and r.json()["task"] == name, r.json()
+    assert flag.exists() and "by Director via console" in flag.read_text() and state()[name] is False
+    got = [s for s in switches.view().dump()["switches"] if s["name"] == name][0]
+    assert got["since"] and "Director" in got["text"]
+    assert cmd("switch-set", name=name, enabled=False).status_code == 409   # déjà coupé
+    r = cmd("switch-set", name=name, enabled=True)
+    assert r.status_code == 200 and not flag.exists() and state()[name] is True
+    assert cmd("switch-set", name=name, enabled=True).status_code == 409    # déjà en marche
+
+
+def test_resuming_lifts_the_quota_hard_stop_too_and_wakes_the_tick(wakes):
+    m = v1.load()
+    m.HARDSTOP.parent.mkdir(parents=True, exist_ok=True)
+    m.HARDSTOP.write_text("quota hebdo à 99 %\n")
+    assert switches.view().dump()["hardstop"]["on"] is True and state()["pause"] is True
+    assert cmd("switch-set", name="pause", enabled=True).status_code == 200   # pas de PAUSE mais l'arrêt dur dure : « Reprendre » agit
+    assert not m.HARDSTOP.exists() and len(wakes) == 1
+
+
+def test_resuming_the_verify_switch_starts_a_worker(fresh):
+    assert cmd("switch-set", name="verify", enabled=False).status_code == 200
+    assert cmd("switch-set", name="verify", enabled=True).status_code == 200
+    assert fresh["verify"] == 1
+
+
+@pytest.mark.parametrize("raw,field", [
+    ({"name": "improve", "enabled": False}, "name"), ({"name": "pause"}, "enabled"), ({"name": "pause", "enabled": "no"}, "enabled"),
+    ({"name": "pause", "enabled": False, "reason": "x"}, "reason"), ({"enabled": False}, "name"),
+])
+def test_invalid_switch_commands_are_refused_without_writing(raw, field):
+    before = tree()
+    r = cmd("switch-set", **raw)
+    assert r.status_code == 400 and r.json()["error"]["field"] == field and tree() == before
+
+
+def test_wake_writes_the_drive_mail_the_tick_writes(wakes):
+    before = set(tree())
+    r = cmd("wake")
+    assert r.status_code == 200 and r.json()["task"] == "wake" and len(wakes) == 1
+    [new] = set(tree()) - before
+    assert new.endswith("-drive.md") and "from: drive" in (HOME / new).read_text()
+    assert cmd("wake").status_code == 409 and len(wakes) == 1   # doublon de 30 s
+
+
+def test_wake_is_refused_while_halted_and_writes_nothing(wakes):
+    assert cmd("switch-set", name="pause", enabled=False).status_code == 200
+    before = tree()
+    r = cmd("wake")
+    assert r.status_code == 409 and "à l'arrêt" in r.json()["error"]["message"] and tree() == before and wakes == []
+
+
+def test_the_rereads_call_the_v1_acts_once_per_window(fresh):
+    assert cmd("quota-reread").status_code == 200 and fresh["quota"] == 1
+    assert cmd("quota-reread").status_code == 409 and fresh["quota"] == 1
+    assert cmd("gh-refresh").status_code == 200 and fresh["gh"] == 1
+    assert cmd("gh-refresh").status_code == 409 and fresh["gh"] == 1
+    assert cmd("gh-refresh", x=1).status_code == 400
+
+
+def test_a_failing_quota_read_is_unavailable(monkeypatch):
+    def boom(force=False):
+        raise OSError("réseau coupé")
+    monkeypatch.setattr(v1.load(), "refresh_pace", boom)
+    r = cmd("quota-reread")
+    assert r.status_code == 503 and r.json()["error"]["code"] == "unavailable"
+
+
+def soon(hours=3):
+    return (datetime.now(timezone.utc) + timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def test_the_budget_is_the_v1_file_and_the_governor_gets_the_instruction(wakes):
+    m = v1.load()
+    before = set(tree())
+    r = cmd("budget-set", week={"mode": "burn", "until": soon(48)}, fiveHour={"mode": "frugal", "until": soon(2), "capPct": 40}, maxWorkers=6, note="  go  ")
+    assert r.status_code == 200 and r.json()["task"] == "budget", r.json()
+    doc = json.loads(m.BUDGET.read_text())
+    assert doc["week"]["mode"] == "burn" and doc["five_hour"] == {"mode": "frugal", "until": doc["five_hour"]["until"], "cap_pct": 40}
+    assert doc["max_workers"] == 6 and doc["note"] == "go" and doc["by"] == "director via console"
+    inbox = [p for p in set(tree()) - before if "inbox" in p]
+    assert len(inbox) == 1 and "Consigne budget" in (HOME / inbox[0]).read_text()
+    v = switches.view().dump()["budget"]
+    assert v["week"]["mode"] == "burn" and v["week"]["active"] is True and v["fiveHour"]["capPct"] == 40 and v["maxWorkers"] == 6 and v["note"] == "go"
+
+
+def test_the_same_budget_twice_in_a_row_is_a_duplicate():
+    body = {"week": {"mode": "frugal", "until": soon(10)}}
+    assert cmd("budget-set", **body).status_code == 200
+    assert cmd("budget-set", **body).status_code == 409
+
+
+def test_all_normal_clears_the_budget_file():
+    m = v1.load()
+    assert cmd("budget-set", week={"mode": "burn", "until": soon(20)}).status_code == 200 and m.BUDGET.exists()
+    r = cmd("budget-set")
+    assert r.status_code == 200 and not m.BUDGET.exists() and "budget" not in switches.view().dump()
+
+
+@pytest.mark.parametrize("raw,field", [
+    ({"week": {"mode": "yolo"}}, "week"), ({"week": {"mode": "burn"}}, "week"), ({"week": "burn"}, "week"),
+    ({"week": {"mode": "burn", "until": soon(), "capPct": 50}}, "week"), ({"fiveHour": {"mode": "frugal", "until": soon(), "capPct": 100}}, "five_hour"),
+    ({"fiveHour": {"mode": "normal", "until": soon()}}, "five_hour"), ({"maxWorkers": 0}, "maxWorkers"), ({"maxWorkers": 25}, "maxWorkers"),
+    ({"note": "x" * 1001}, "note"), ({"nope": 1}, "nope"), ({"week": {"mode": "burn", "until": soon(), "x": 1}}, "week"),
+])
+def test_invalid_budgets_are_refused_without_writing(raw, field):
+    before = tree()
+    r = cmd("budget-set", **raw)
+    assert r.status_code == 400 and r.json()["error"]["field"] == field and tree() == before
+
+
+@pytest.mark.parametrize("until", ["2020-01-01T00:00:00Z", "pas une date"])
+def test_the_v1_deadline_refusals_pass_as_they_are_and_write_nothing(until):
+    before = tree()
+    r = cmd("budget-set", week={"mode": "burn", "until": until})
+    assert r.status_code == 400 and "échéance invalide" in r.json()["error"]["message"] and tree() == before
+
+
+def test_the_deadline_is_8_days_at_most():
+    r = cmd("budget-set", week={"mode": "burn", "until": soon(24 * 9)})
+    assert r.status_code == 400 and "échéance invalide" in r.json()["error"]["message"]
+
+
+def test_access_and_session_are_checked_before_anything():
+    before = tree()
+    assert post(gw(session=False), {"kind": "switch-set", "name": "pause", "enabled": False}).status_code == 401
+    assert post(gw("203.0.113.9"), {"kind": "wake"}).status_code == 403
+    assert tree() == before
+
+
+def test_the_read_route_serves_the_view():
+    r = gw().get("/api/switches")
+    assert r.status_code == 200 and [s["name"] for s in r.json()["switches"]] == ["pause", "build", "discord", "verify"]
+
+
+def test_improve_and_hardstop_are_read_not_written():
+    v1.load().NO_IMPROVE.parent.mkdir(parents=True, exist_ok=True)
+    put("operating/NO_IMPROVE", "réécriture en cours\n")
+    try:
+        v = switches.view().dump()
+        assert v["improve"]["on"] is True and v["improve"]["text"] == "réécriture en cours"
+        assert cmd("switch-set", name="improve", enabled=True).status_code == 400
+        assert (HOME / "operating/NO_IMPROVE").exists()
+    finally:
+        (HOME / "operating/NO_IMPROVE").unlink(missing_ok=True)

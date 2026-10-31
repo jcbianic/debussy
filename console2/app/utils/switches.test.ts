@@ -1,0 +1,55 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { parseReleaseCommand } from "../../contract-guildery/releases.ts";
+import { SWITCHES, SWITCH_ORDER, budgetCommand, budgetForm, haltOf, isoToParis, parisToIso, switchCommand } from "./switches.ts";
+
+const view = (pause: boolean, hard = false) => ({ switches: [{ name: "pause" as const, enabled: pause, text: "paused by Director" }], hardstop: { on: hard, text: "quota" } });
+
+test("la pause du Directeur, puis l'arrêt dur du quota ; sinon rien", () => {
+  assert.equal(haltOf(view(true))?.label, undefined);
+  assert.deepEqual(haltOf(view(false)), { label: "En pause", text: "paused by Director", since: undefined });
+  assert.equal(haltOf(view(true, true))?.label, "Arrêt de quota");
+  assert.equal(haltOf(view(false, true))?.label, "En pause");
+});
+
+test("seuls la pause, l'orchestre et les Répétitions se confirment (comme la page de la v1)", () => {
+  assert.deepEqual(SWITCH_ORDER.filter((n) => SWITCHES[n].confirm), ["pause", "build", "verify"]);
+});
+
+test("la commande d'un interrupteur est valide pour le contrat", () => {
+  for (const n of SWITCH_ORDER) for (const on of [true, false]) assert.deepEqual(parseReleaseCommand(switchCommand(n, on)), switchCommand(n, on));
+});
+
+test("heure de Paris <-> ISO, été comme hiver", () => {
+  assert.equal(parisToIso("2026-07-01T12:00"), "2026-07-01T10:00:00.000Z");
+  assert.equal(parisToIso("2026-12-01T12:00"), "2026-12-01T11:00:00.000Z");
+  assert.equal(isoToParis("2026-12-01T11:00:00Z"), "2026-12-01T12:00");
+});
+
+const form = (over = {}) => ({ week: { mode: "normal" as const, until: "", cap: "" }, fiveHour: { mode: "normal" as const, until: "", cap: "" }, maxWorkers: "", note: "", ...over });
+
+test("tout normal : une commande vide, qui efface la consigne", () => {
+  assert.deepEqual(budgetCommand(form()), { command: { kind: "budget-set" } });
+});
+
+test("une échéance est exigée hors normal", () => {
+  assert.deepEqual(budgetCommand(form({ week: { mode: "burn", until: "", cap: "" } })), { error: "Choisis une échéance pour « Semaine »." });
+});
+
+test("le plafond ne va qu'avec économe, le pool qu'avec tout consommer, le tout valide pour le contrat", () => {
+  const r = budgetCommand(form({ week: { mode: "burn", until: "2026-12-01T12:00", cap: "50" }, fiveHour: { mode: "frugal", until: "2026-12-01T12:00", cap: "120" }, maxWorkers: "30", note: " go " }));
+  assert.ok("command" in r);
+  const c = parseReleaseCommand(r.command);
+  assert.deepEqual(c, { kind: "budget-set", week: { mode: "burn", until: "2026-12-01T11:00:00.000Z" }, fiveHour: { mode: "frugal", until: "2026-12-01T11:00:00.000Z", capPct: 99 }, maxWorkers: 24, note: "go" });
+  const none = budgetCommand(form({ fiveHour: { mode: "frugal", until: "2026-12-01T12:00", cap: "" }, maxWorkers: "5" }));
+  assert.ok("command" in none);
+  assert.equal((none.command as { maxWorkers?: number }).maxWorkers, undefined);
+});
+
+test("le formulaire part de la consigne en vigueur ; un niveau expiré revient à normal", () => {
+  const f = budgetForm({ week: { mode: "burn", until: "2026-12-01T11:00:00Z", active: true }, fiveHour: { mode: "frugal", until: "2026-01-01T11:00:00Z", capPct: 40, active: false }, maxWorkers: 6, note: "n" }, { week: "d1", fiveHour: "d2" });
+  assert.deepEqual(f.week, { mode: "burn", until: "2026-12-01T12:00", cap: "" });
+  assert.deepEqual(f.fiveHour, { mode: "normal", until: "d2", cap: "" });
+  assert.equal(f.maxWorkers, "6");
+  assert.equal(budgetForm(undefined, { week: "d1", fiveHour: "d2" }).week.until, "d1");
+});

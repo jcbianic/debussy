@@ -105,3 +105,38 @@ test("mail-send : un destinataire, un texte non vide de 4000 au plus, un fil fac
   bad({ kind: "mail-send", to: "product", text: "t", thread: "../x" }, "thread");
   bad({ kind: "mail-send", to: "product", text: "t", nope: 1 }, "nope");
 });
+
+test("switch-set : un des quatre interrupteurs, enabled booléen", () => {
+  assert.deepEqual(parseReleaseCommand({ kind: "switch-set", name: "pause", enabled: false }), { kind: "switch-set", name: "pause", enabled: false });
+  for (const name of ["pause", "build", "discord", "verify"]) parseReleaseCommand({ kind: "switch-set", name, enabled: true });
+  bad({ kind: "switch-set", name: "improve", enabled: true }, "name");
+  bad({ kind: "switch-set", name: "pause" }, "enabled");
+  bad({ kind: "switch-set", name: "pause", enabled: "off" }, "enabled");
+  bad({ kind: "switch-set", name: "pause", enabled: true, reason: "x" }, "reason");
+});
+
+test("wake, quota-reread et gh-refresh : aucun champ", () => {
+  for (const kind of ["wake", "quota-reread", "gh-refresh"]) {
+    assert.deepEqual(parseReleaseCommand({ kind }), { kind });
+    bad({ kind, x: 1 }, "x");
+  }
+});
+
+test("budget-set : deux niveaux, échéance requise hors normal, plafond seulement pour économe", () => {
+  assert.deepEqual(parseReleaseCommand({ kind: "budget-set" }), { kind: "budget-set" });
+  assert.deepEqual(
+    parseReleaseCommand({ kind: "budget-set", week: { mode: "burn", until: " 2026-11-02T10:00:00Z " }, fiveHour: { mode: "frugal", until: "2026-11-01T10:00:00Z", capPct: 40 }, maxWorkers: 6, note: " go " }),
+    { kind: "budget-set", week: { mode: "burn", until: "2026-11-02T10:00:00Z" }, fiveHour: { mode: "frugal", until: "2026-11-01T10:00:00Z", capPct: 40 }, maxWorkers: 6, note: "go" });
+  assert.deepEqual(parseReleaseCommand({ kind: "budget-set", week: { mode: "normal" } }), { kind: "budget-set", week: { mode: "normal" } });
+  bad({ kind: "budget-set", week: { mode: "yolo" } }, "week");
+  bad({ kind: "budget-set", week: { mode: "burn" } }, "week");
+  bad({ kind: "budget-set", week: "burn" }, "week");
+  bad({ kind: "budget-set", week: { mode: "burn", until: "2026-11-02T10:00:00Z", capPct: 50 } }, "week");
+  bad({ kind: "budget-set", fiveHour: { mode: "frugal", until: "x", capPct: 100 } }, "fiveHour");
+  bad({ kind: "budget-set", fiveHour: { mode: "normal", until: "x" } }, "fiveHour");
+  bad({ kind: "budget-set", week: { mode: "burn", until: "x", extra: 1 } }, "week");
+  bad({ kind: "budget-set", maxWorkers: 0 }, "maxWorkers");
+  bad({ kind: "budget-set", maxWorkers: 25 }, "maxWorkers");
+  bad({ kind: "budget-set", note: "x".repeat(1001) }, "note");
+  bad({ kind: "budget-set", other: 1 }, "other");
+});

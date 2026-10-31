@@ -271,4 +271,15 @@ export const L = {
       throughputValue: (v: string) => `${v} carte/j`, throughputMedian: "médiane 0,8" },
     demo: { deliver: "Démo · livrer toutes les cartes", green: "Démo · tout passer au vert jusqu'à main", reset: "Démo · état de départ" },
   },
+  // Réglages › Interrupteurs : les mêmes drapeaux que la v1 (operating/), les mêmes mots. Les libellés de chaque interrupteur sont dans utils/switches.ts.
+  switches: { page: "Interrupteurs", intro: "Les drapeaux de operating/ que la boucle lit : le geste écrit le même fichier que la console de la v1.",
+    demo: "Cette console n'est pas branchée à un cœur : il n'y a pas d'interrupteurs à montrer.", unsupported: "Ce cœur ne sert pas les interrupteurs.", loading: "Lecture des interrupteurs…",
+    readFailed: (m: string) => `Les interrupteurs ne sont pas lisibles : ${m}`, since: (t: string) => `depuis ${t}`, confirm: "Confirmer", cancel: "Annuler", working: "…", done: "Fait.",
+    failed: "Refusé", halt: "À l'arrêt", running: "En marche", hardstop: "Arrêt de quota", hardstopText: "Le quota hebdomadaire a atteint son arrêt dur : rien ne démarre. « Reprendre » le lève avec la pause.",
+    improve: "Auto-amélioration suspendue", improveText: "Décidé par le Director (operating/NO_IMPROVE) : on ne le pose ni ne le lève d'ici.",
+    actions: "Gestes", wake: "Réveiller le governor", wakeHint: "Le governor cherche du travail maintenant, comme à chaque battement.", wakeHalted: "La Guildery est à l'arrêt : reprends d'abord.",
+    quota: "Relire le quota", quotaHint: "Relire le quota maintenant, sans attendre le cache (changement de compte, fenêtre remise à zéro).",
+    gh: "Relire GitHub", ghHint: "Relire les issues, PR et releases sans attendre la boucle.",
+    budget: { title: "Consigne de budget", intro: "Deux niveaux indépendants, chacun avec son échéance. Appliquée tout de suite par la boucle ; le governor reçoit aussi la consigne.", inForce: (t: string, u: string) => `en vigueur : ${t} jusqu'à ${u}`,
+      expired: "échue", normal: "normal", until: "Jusqu'à (Paris)", cap: (k: string) => `Plafond ${k} (%)`, pool: "Pool global", note: "Consigne pour le governor (facultatif)", apply: "Appliquer", applied: "Consigne appliquée.", reset: "Retour au rythme normal" } },
 } as const;

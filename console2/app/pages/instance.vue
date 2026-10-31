@@ -7,6 +7,7 @@ const groups = [
     { label: "Apparence", icon: "i-lucide-palette", to: "/instance?s=skin" },
     { label: "Profils de session", icon: "i-lucide-shield-check", to: "/instance?s=profiles" },
     { label: "Extensions", icon: "i-lucide-puzzle", to: "/instance?s=ext" },
+    { label: L.switches.page, icon: "i-lucide-toggle-right", to: "/instance/switches" },
   ] },
   { label: "Ressources", items: [
     { label: gw.has("consumption") ? L.quota.pageWithConsumption : L.quota.page, icon: "i-lucide-gauge", to: "/instance/quota" },

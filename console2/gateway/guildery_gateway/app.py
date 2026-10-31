@@ -20,6 +20,7 @@ from . import auth as auth_mod
 from . import commands
 from . import release_commands as rc_mod
 from . import consumption as cons_mod
+from . import switches as switches_mod
 from . import detail as detail_mod
 from . import host as host_mod
 from . import journal
@@ -170,6 +171,12 @@ def consumption(days: str | None = None) -> JSONResponse:
     if n is None:
         return respond({"ok": False, "error": {"code": "invalid", "message": f"days : entier entre 1 et {cons_mod.DAYS_MAX}", "field": "days"}}, 400)
     return respond({"days": n, "rows": [r.dump() for r in cons_mod.rows(SOURCE.pair().sessions, n)]})
+
+
+@app.get("/api/switches")
+def switches() -> JSONResponse:
+    """L'état des interrupteurs de la v1 (switches.py, extension Guildery) : les drapeaux de operating/, lus sans rien écrire."""
+    return respond(switches_mod.view().dump())
 
 
 @app.get("/api/releases")

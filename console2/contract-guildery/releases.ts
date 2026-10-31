@@ -157,14 +157,24 @@ export type ReleaseCommand =
   | { kind: "ask-answer"; key: string; choice: AskChoice; note?: string }                      // = /api/ask : key = la clé de l'ask (asks.md), choice A à D, later ou other (note requise)
   | { kind: "ask-brief"; key: string; note: string }                                          // = /api/brief (« Pas assez clair ») : la remarque faite au lecteur
   | { kind: "mail-send"; to: string; text: string; thread?: string }                          // = /api/message : au maestro (governor) ou à un département, dans un fil (le plus récent du département par défaut)
-  | { kind: "pr-verdict"; id: string; pr: number; verdict: PullVerdictKind; note?: string; proof?: string }; // = /api/pr : id = la release de la PR ; changes et question veulent une note                                         // = /api/ship/merge : la tête vue par le Directeur
+  | { kind: "pr-verdict"; id: string; pr: number; verdict: PullVerdictKind; note?: string; proof?: string } // = /api/pr : id = la release de la PR ; changes et question veulent une note
+  | { kind: "switch-set"; name: SwitchName; enabled: boolean }                                 // = /api/pause|build|discord|verify : enabled = la chose marche (false : pause posée, orchestre coupé...)
+  | { kind: "wake" }                                                                          // = /api/wake : le governor cherche du travail maintenant
+  | { kind: "quota-reread" }                                                                 // = /api/quota/refresh : relire le quota sans attendre le cache (autre kind que le `quota-refresh` du contrat vendu, que la passerelle ne sert pas)
+  | { kind: "gh-refresh" }                                                                    // = /api/refresh : relire GitHub
+  | { kind: "budget-set"; week?: BudgetLevelSet; fiveHour?: BudgetLevelSet; maxWorkers?: number; note?: string }; // = /api/budget : un niveau absent est « normal » ; tout normal efface la consigne
+export const SWITCH_NAMES = ["pause", "build", "discord", "verify"] as const;
+export type SwitchName = (typeof SWITCH_NAMES)[number];
+export const BUDGET_MODES = ["burn", "frugal", "normal"] as const;
+export type BudgetMode = (typeof BUDGET_MODES)[number];
+export type BudgetLevelSet = { mode: BudgetMode; until?: string; capPct?: number };   // until : date ISO, dans le futur, 8 jours au plus (refus de la v1 sinon)
 export type ReleaseCommandKind = ReleaseCommand["kind"];
 export const ASK_CHOICES = ["A", "B", "C", "D", "later", "other"] as const;
 export type AskChoice = (typeof ASK_CHOICES)[number];
 export const MAIL_KINDS: readonly ReleaseCommandKind[] = ["ask-answer", "ask-brief", "mail-send"];
 export const PULL_VERDICT_KINDS = ["approve", "changes", "question", "hold", "proof"] as const;
 export type PullVerdictKind = (typeof PULL_VERDICT_KINDS)[number];
-export const RELEASE_COMMAND_KINDS: readonly ReleaseCommandKind[] = ["release-plan-order", "release-plan-add", "release-plan-budget", "release-direction", "release-new", "grill-answer", "grill-visual", "grill-message", "review-answer", "ship-merge", "ask-answer", "ask-brief", "mail-send", "pr-verdict"];
+export const RELEASE_COMMAND_KINDS: readonly ReleaseCommandKind[] = ["release-plan-order", "release-plan-add", "release-plan-budget", "release-direction", "release-new", "grill-answer", "grill-visual", "grill-message", "review-answer", "ship-merge", "ask-answer", "ask-brief", "mail-send", "pr-verdict", "switch-set", "wake", "quota-reread", "gh-refresh", "budget-set"];
 export const isReleaseCommandKind = (kind: unknown): kind is ReleaseCommandKind => typeof kind === "string" && (RELEASE_COMMAND_KINDS as readonly string[]).includes(kind);
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;        // une version (« 1.6.0 »), un lot (« auto-2026-10-26 »), un identifiant du plan (« p-… »)
@@ -182,6 +192,7 @@ export const RELEASE_PLAN_MAX = 200;
 export const MAIL_TEXT_MAX = 4000;                      // clean() de la v1 : un message
 export const ASK_NOTE_MAX = 3000;                       // la note d'une réponse à une ask
 export const ASK_BRIEF_MAX = 2000;                      // la remarque faite au lecteur
+export const BUDGET_NOTE_MAX = 1000;                    // clean(note, 1000) de la v1
 
 // Valide une commande de release reçue de l'extérieur. Refuse, ne corrige pas (comme parseCommand) : une clé inconnue est une erreur.
 export function parseReleaseCommand(raw: unknown): ReleaseCommand {
@@ -295,8 +306,58 @@ export function parseReleaseCommand(raw: unknown): ReleaseCommand {
       if (c.verdict !== "proof" && proof) throw new ContractError("proof : seulement pour une preuve", "proof");
       return { kind, id: id("id", ID), pr: c.pr, verdict: c.verdict as PullVerdictKind, ...note ? { note } : {}, ...proof ? { proof } : {} };
     }
+    case "switch-set": {
+      only(["name", "enabled"]);
+      if (!(SWITCH_NAMES as readonly unknown[]).includes(c.name)) throw new ContractError("name : pause, build, discord ou verify", "name");
+      if (typeof c.enabled !== "boolean") throw new ContractError("enabled : true ou false", "enabled");
+      return { kind, name: c.name as SwitchName, enabled: c.enabled };
+    }
+    case "wake": case "quota-reread": case "gh-refresh": {
+      only([]);
+      return { kind };
+    }
+    case "budget-set": {
+      only(["week", "fiveHour", "maxWorkers", "note"]);
+      const level = (field: "week" | "fiveHour"): BudgetLevelSet | undefined => {
+        const v = c[field];
+        if (v === undefined) return undefined;
+        if (typeof v !== "object" || v === null || Array.isArray(v)) throw new ContractError(`${field} : un objet { mode, until, capPct }`, field);
+        const l = v as Record<string, unknown>;
+        for (const key of Object.keys(l)) if (!["mode", "until", "capPct"].includes(key)) throw new ContractError(`champ inconnu : ${field}.${key}`, field);
+        if (!(BUDGET_MODES as readonly unknown[]).includes(l.mode)) throw new ContractError(`${field}.mode : burn, frugal ou normal`, field);
+        if (l.mode === "normal") {
+          if (Object.keys(l).length > 1) throw new ContractError(`${field} : normal n'a ni échéance ni plafond`, field);
+          return { mode: "normal" };
+        }
+        if (typeof l.until !== "string" || l.until.trim() === "" || l.until.length > 40) throw new ContractError(`${field}.until : une échéance (date ISO) est requise`, field);
+        if (l.capPct !== undefined) {
+          if (l.mode !== "frugal") throw new ContractError(`${field}.capPct : seulement pour « économe »`, field);
+          if (typeof l.capPct !== "number" || !Number.isInteger(l.capPct) || l.capPct < 1 || l.capPct > 99) throw new ContractError(`${field}.capPct : un entier de 1 à 99`, field);
+        }
+        return { mode: l.mode as BudgetMode, until: l.until.trim(), ...l.capPct !== undefined ? { capPct: l.capPct as number } : {} };
+      };
+      const week = level("week");
+      const fiveHour = level("fiveHour");
+      if (c.maxWorkers !== undefined && (typeof c.maxWorkers !== "number" || !Number.isInteger(c.maxWorkers) || c.maxWorkers < 1 || c.maxWorkers > 24)) throw new ContractError("maxWorkers : un entier de 1 à 24", "maxWorkers");
+      const note = text("note", BUDGET_NOTE_MAX);
+      return { kind, ...week ? { week } : {}, ...fiveHour ? { fiveHour } : {}, ...c.maxWorkers !== undefined ? { maxWorkers: c.maxWorkers as number } : {}, ...note?.trim() ? { note: note.trim() } : {} };
+    }
   }
 }
+
+// ── les interrupteurs (GET /api/switches) : l'état des fichiers-drapeaux de operating/, lu sans rien écrire ──
+export type SwitchView = { name: SwitchName; enabled: boolean; since?: string; text?: string };   // enabled : la chose marche ; since et text : le drapeau qui la coupe
+export type StopView = { on: boolean; since?: string; text?: string };
+export type BudgetLevelView = { mode: BudgetMode; until?: string; capPct?: number; active: boolean };   // active faux : l'échéance est passée
+export type BudgetView = { week?: BudgetLevelView; fiveHour?: BudgetLevelView; maxWorkers?: number; note?: string; by?: string; at?: string };
+export type SwitchesView = {
+  rev: string; at: string;
+  switches: SwitchView[];
+  hardstop: StopView;      // l'arrêt dur du quota hebdomadaire (bin/tick) : « Reprendre » le lève avec la pause
+  improve: StopView;       // operating/NO_IMPROVE : décidé par le Director, jamais posé ni levé d'ici
+  budget?: BudgetView;
+  commands?: ReleaseCommandKind[];   // ceux de ces kinds que la passerelle sert
+};
 
 // Le plan : operating/release-plan.json. Le seul fichier que cette extension crée ; la v1 ne le lit pas.
 export type ReleasePlanFile = {
