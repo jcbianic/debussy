@@ -132,7 +132,7 @@ export type ReleaseDetailView = {
   rev: string; at: string; row: ReleaseRowView;
   scope?: ScopeSection; grill?: GrillSection; build?: { pulls: PullView[]; integrated: boolean; todo: number[] };
   review?: ReviewSection; straighten?: { level: CheckLevel; checks: CheckView[] }; ci?: { runs: CiRunView[]; requested: boolean };
-  notes?: CheckView[]; ship?: { ready: boolean; head?: string; checks: CheckView[] };
+  notes?: CheckView[]; ship?: { ready: boolean; head?: string; pr?: number; checks: CheckView[] };
   postmortem?: { archivedAt?: string; written: boolean };
   facts?: { costUsd: number; sessions: number };
   unavailable: ReleaseFeature[];

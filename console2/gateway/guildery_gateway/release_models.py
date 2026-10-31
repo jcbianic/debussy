@@ -275,6 +275,7 @@ class CiSection(View):
 class ShipSection(View):
     ready: bool
     head: str | None = None
+    pr: int | None = None   # le numéro de la PR release -> main (celle que ship-merge fusionne)
     checks: list[CheckView]
 
 

@@ -49,3 +49,5 @@ def dispatch(raw: dict) -> dict:
 # Le registre : une ligne par lot d'écriture servi.
 from . import release_review  # noqa: E402
 HANDLERS["review-answer"] = release_review.handle
+from .release_cmd_ship import ship_merge  # noqa: E402
+HANDLERS["ship-merge"] = ship_merge

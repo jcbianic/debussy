@@ -371,7 +371,7 @@ def detail(ident: str) -> ReleaseDetailView | None:
                                                at=r.get("finished_at"), label=r.get("reason") or None) for r in runs], requested=bool(view.get("ci_requested")))
     sc = {c["id"]: c for c in ship.get("checks") or []}
     sections["notes"] = [_level(sc[k]) for k in ("notes", "ledger", "copy") if k in sc] or None
-    sections["ship"] = ShipSection(ready=bool(ship.get("ready")), head=ship.get("head") or view.get("head") or None, checks=[_level(c) for c in ship.get("checks") or []])
+    sections["ship"] = ShipSection(ready=bool(ship.get("ready")), head=ship.get("head") or view.get("head") or None, pr=(view.get("to_main") or {}).get("number"), checks=[_level(c) for c in ship.get("checks") or []])
     facts = view.get("facts") or {}
     sections["facts"] = Facts(costUsd=round(float(facts.get("cost_usd") or 0), 2), sessions=int(facts.get("count") or 0))
     return ReleaseDetailView(rev=listing_.rev, at=now_iso(), row=row, unavailable=unavailable(), **{k: v for k, v in sections.items() if v is not None})
