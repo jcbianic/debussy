@@ -676,16 +676,29 @@ learn_session() { # id: record .session and .transcript once omp has started
 }
 
 # What a run cost and said, from its events (main agent's assistant messages).
+# usage: the same messages' tokens (UsageView of console2/contract/consumption.ts),
+# per model too; null when no message carries one (absent, never zero).
 run_summary() { # events file
-  jq -R -n '[inputs | fromjson?] as $e
+  jq -R -n 'def sum(f): [.[] | f // 0] | add // 0;
+    [inputs | fromjson?] as $e
     | [$e[] | select(.type == "message_end" and .message.role == "assistant") | .message] as $a
     | ($a | last) as $m
-    | {cost: ([$a[] | .usage.cost.total // 0] | add // 0),
-       turns: ([$e[] | select(.type == "turn_end")] | length),
+    | ($a | sum(.usage.cost.total)) as $cost
+    | ([$e[] | select(.type == "turn_end")] | length) as $turns
+    | [$a[] | select((.usage | type) == "object")] as $u
+    | {cost: $cost, turns: $turns,
        error: (($m.stopReason // "") == "error"),
        result: (if $m == null then ""
                 elif $m.stopReason == "error" then ($m.errorMessage // "error")
-                else ([$m.content[]? | select(.type == "text") | .text] | join("\n")) end)}' "$1" 2>/dev/null \
+                else ([$m.content[]? | select(.type == "text") | .text] | join("\n")) end),
+       usage: (if $u == [] then null else
+         {in: ($u | sum(.usage.input)), out: ($u | sum(.usage.output)),
+          cacheRead: ($u | sum(.usage.cacheRead)), cacheWrite: ($u | sum(.usage.cacheWrite)),
+          costUsd: $cost, turns: $turns,
+          models: ([$u[] | select((.model | type) == "string")] | group_by(.model)
+                   | map({key: .[0].model, value: {costUsd: sum(.usage.cost.total), in: sum(.usage.input), out: sum(.usage.output)}})
+                   | from_entries)}
+         | if .models == {} then del(.models) else . end end)}' "$1" 2>/dev/null \
     || echo '{"cost":0,"turns":0,"error":true,"result":""}'
 }
 
@@ -777,6 +790,7 @@ cmd__finish() { # internal: called by the runner when omp exits
     update "$id" --arg s "$status" --arg t "$(now)" --argjson rc "$rc" --argjson r "$(run_summary "$LOGS/$id.jsonl")" '
       .status = (if $r.error or .budget_exceeded then "failed" else $s end) | .ended_at = $t | .exit_code = $rc
       | .cost_usd = $r.cost | .turns = $r.turns
+      | if $r.usage then .usage = $r.usage else . end
       | .result = ((if .budget_exceeded then "Stopped: budget cap reached ($\(.budget_exceeded * 100 | round / 100) of $\(.budget_usd)). " else "" end)
                    + $r.result | .[0:2000])'
     context "$id"
@@ -785,6 +799,13 @@ cmd__finish() { # internal: called by the runner when omp exits
     update "$id" --arg s "$status" --arg t "$(now)" --argjson rc "$rc" --slurpfile r "$LOGS/$id.json" '
       .status = (if $r[0].is_error then "failed" else $s end) | .ended_at = $t | .exit_code = $rc
       | .cost_usd = ($r[0].total_cost_usd // 0) | .turns = $r[0].num_turns
+      | ($r[0].usage | if type == "object" then
+          {in: (.input_tokens // 0), out: (.output_tokens // 0),
+           cacheRead: (.cache_read_input_tokens // 0), cacheWrite: (.cache_creation_input_tokens // 0),
+           costUsd: ($r[0].total_cost_usd // 0)}
+          + ($r[0].num_turns | if type == "number" then {turns: .} else {} end)
+        else null end) as $use
+      | if $use then .usage = $use else . end
       | .result = (($r[0].result // "") | .[0:2000])'
   else
     update "$id" --arg s "$status" --arg t "$(now)" --argjson rc "$rc" \

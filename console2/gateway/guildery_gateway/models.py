@@ -225,6 +225,23 @@ class HostView(View):
     # sensors / sensorsStatus : les capteurs Apple Silicon (macmon) n'existent pas ici, rien d'inventé.
 
 
+# ── contract/consumption.ts : UsageView (l'usage d'une session, bin/guildery _finish l'écrit dans son enregistrement) ──
+class ModelUsageView(View):
+    costUsd: float
+    in_: int = Field(alias="in")
+    out: int
+
+
+class UsageView(View):
+    in_: int = Field(alias="in")
+    out: int
+    cacheRead: int
+    cacheWrite: int
+    costUsd: float
+    turns: int | None = None
+    models: dict[str, ModelUsageView] | None = None
+
+
 # ── contract/sessions.ts ──
 class SessionView(View):
     id: str
@@ -240,7 +257,8 @@ class SessionView(View):
     error: str | None = None
     model: str | None = None
     context: str | None = None
-    # usage : le contrat exige des jetons que Guildery ne journalise pas (coût seul) : absent, le coût est dans les événements.
+    # usage : `.usage` de l'enregistrement, absent pour une session finie avant que bin/guildery ne l'écrive (coût seul, dans les événements).
+    usage: UsageView | None = None
     # exitCode, adopted, queuedMs : non journalisés par la v1.
 
 
@@ -286,6 +304,7 @@ class CardStepView(View):
     ms: int
     humanWaitMs: int
     waitCause: str | None = None
+    usage: UsageView | None = None
 
 
 class CardJournalEntryView(View):
@@ -310,11 +329,17 @@ class SessionNodeView(View):
     finishedAt: str | None = None
     durationMs: int | None = None
     error: str | None = None
+    usage: UsageView | None = None
 
 
 class CardSessionsView(View):
     nodes: list[SessionNodeView]
     edges: list[dict]
+
+
+class CardUsageView(View):
+    total: UsageView
+    bySession: dict[str, UsageView]
 
 
 class BuildIterationView(View):
@@ -417,6 +442,7 @@ class CardDetailView(View):
     metrics: list[MetricView] | None = None
     postmortem: PostmortemView | None = None
     thread: list[ThreadEntryView] | None = None
+    usage: CardUsageView | None = None
 
 
 # ── contract/settings.ts (settings-read : GET /api/settings/schema et /api/settings, settings.py) ──

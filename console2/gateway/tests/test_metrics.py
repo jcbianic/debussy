@@ -104,7 +104,7 @@ def test_postmortem_only_for_a_delivered_card(client):
 
 def test_features_are_served(client):
     u = client.get("/api/state").json()["unavailable"]
-    assert "card-metrics" not in u and "card-postmortem" not in u and "card-usage" in u   # les jetons ne sont pas journalisés
+    assert "card-metrics" not in u and "card-postmortem" not in u and "card-usage" not in u
 
 
 def test_journal_gives_the_cost_and_turns_of_a_session(client):

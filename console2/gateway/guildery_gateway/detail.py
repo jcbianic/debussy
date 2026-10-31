@@ -1,7 +1,7 @@
 """GET /api/card/:id (contract/detail.ts). Seulement ce que la v1 sait réellement d'une carte : les étapes (passages datés,
 tirés des instants de improvements() et des sessions `improve-<id>`), la description, `deliveryMs`, les sessions de la carte
-et un journal des faits datés (dont le `why` de la v1 pour l'étape courante). Absent : usage, diff, métriques, questions,
-pistes, commentaires, fil, preuves, post-mortem, livraison (MAPPING.md § 10) ; `unavailable` le dit.
+et un journal des faits datés (dont le `why` de la v1 pour l'étape courante). `usage` : les jetons et le coût des sessions qui
+les ont dans leur enregistrement (MAPPING.md § 10, ligne 25). Absent : questions, pistes, commentaires, preuves (`unavailable` le dit).
 """
 from __future__ import annotations
 
@@ -14,8 +14,8 @@ from . import sessions as sess_mod
 from . import v1
 from .clock import iso, utc
 from .models import (
-    BuildIterationView, CardDetailView, CardJournalEntryView, CardSessionsView, CardStepView, CardView, DeliveryDetailView, SessionNodeView,
-    PostmortemView, StepPassView, StoppedDetailView,
+    BuildIterationView, CardDetailView, CardJournalEntryView, CardSessionsView, CardStepView, CardUsageView, CardView, DeliveryDetailView,
+    ModelUsageView, SessionNodeView, PostmortemView, StepPassView, StoppedDetailView, UsageView,
 )
 from .steps import BUILDING, CLOSED, DELIVERED, FRAMING, GO_SENT, STEP_LABEL, STEPS, VERDICT, entered_at, step_of
 
@@ -167,6 +167,32 @@ def _postmortem(c: dict, runs: list[dict], card: CardView) -> PostmortemView | N
     return PostmortemView(**out)
 
 
+def _sum(us: list[UsageView]) -> UsageView | None:
+    """La somme de plusieurs usages (modèles fusionnés, `turns` de ceux qui en ont) ; None sans usage."""
+    if not us:
+        return None
+    models: dict[str, ModelUsageView] = {}
+    for u in us:
+        for name, mu in (u.models or {}).items():
+            prev = models.get(name)
+            models[name] = mu if prev is None else ModelUsageView(costUsd=prev.costUsd + mu.costUsd, in_=prev.in_ + mu.in_, out=prev.out + mu.out)
+    turns = [u.turns for u in us if u.turns is not None]
+    return UsageView(in_=sum(u.in_ for u in us), out=sum(u.out for u in us), cacheRead=sum(u.cacheRead for u in us),
+                     cacheWrite=sum(u.cacheWrite for u in us), costUsd=sum(u.costUsd for u in us),
+                     turns=sum(turns) if turns else None, models=models or None)
+
+
+def _usage(nodes: list[SessionNodeView], steps: list[CardStepView]) -> CardUsageView | None:
+    """Le total et le détail par nœud des sessions qui ont un `usage`, et sur chaque étape celui de ses sessions (la console fait ses
+    totaux de la fiche à partir des étapes) ; None quand aucune n'en a (une carte d'avant : le coût seul)."""
+    by = {n.id: n.usage for n in nodes if n.usage}
+    if not by:
+        return None
+    for s in steps:
+        s.usage = _sum([n.usage for n in nodes if n.usage and n.step == s.id])
+    return CardUsageView(total=_sum(list(by.values())), bySession=by)
+
+
 def card_detail(raw: dict, sess: list[dict], card: CardView, msgs: list[dict] | None = None, cards: list[dict] | None = None) -> CardDetailView:
     """`raw` : la carte de improvements() ; `sess` : sessions() de la même lecture ; `card` : sa CardView du snapshot (rev, deliveryMs)."""
     now = datetime.now(timezone.utc)
@@ -175,12 +201,14 @@ def card_detail(raw: dict, sess: list[dict], card: CardView, msgs: list[dict] | 
     evs = landing.events_of(raw["id"])
     nodes = [SessionNodeView(id=s["id"], kind="session", label=STEP_LABEL[BUILDING], profile=sess_mod.PROFILE, sessionId=s["id"], step=BUILDING,
                              state=(v := sess_mod.session_view(s)).state, startedAt=v.startedAt, finishedAt=v.finishedAt, durationMs=v.durationMs,
-                             error=v.error) for s in runs]
+                             error=v.error, usage=v.usage) for s in runs]
     diff = diffs.landed_diff(raw["id"]) if raw["stage"] == "landed" else None
+    steps = _steps(raw, runs, cur, now)
+    usage = _usage(nodes, steps)
     return CardDetailView(
         task=raw["id"], rev=card.rev or "", at=iso(now), description=card.description, deliveryMs=card.deliveryMs,
-        steps=_steps(raw, runs, cur, now), journal=_journal(raw, runs, cur, evs), delivery=_delivery(raw, runs, evs),
+        steps=steps, journal=_journal(raw, runs, cur, evs), delivery=_delivery(raw, runs, evs),
         thread=thread_mod.entries(msgs or []) or None,
         diff=diff, metrics=metrics_mod.metrics_of(raw, runs, diff, cards or [raw], sess), postmortem=_postmortem(raw, runs, card),
-        sessions=CardSessionsView(nodes=nodes, edges=[]),
+        sessions=CardSessionsView(nodes=nodes, edges=[]), usage=usage,
     )

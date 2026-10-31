@@ -1,15 +1,16 @@
 """GET /api/sessions et /api/session/:id (contract/sessions.ts). Décision du Director (2026-10-30) : on n'expose d'abord que les
 sessions `improve-<id>` (rôle du contrat `build`, `task` = l'id de la proposition) ; governor, dept-* et le reste restent HORS
 liste, sans être simulés. Source : `sessions()` de la v1 (runtime/sessions/*.json). Seul ce que le journal sait : début, fin,
-coût (dans les événements : le contrat veut des jetons que Guildery ne journalise pas, `usage` est donc absent).
+coût, et `usage` (jetons et coût) quand bin/guildery _finish l'a écrit dans l'enregistrement ; absent pour les sessions d'avant.
 """
 from __future__ import annotations
 
+import json
 import re
 
 from . import v1
 from .clock import utc
-from .models import SessionDetailView, SessionEventView, SessionView
+from .models import SessionDetailView, SessionEventView, SessionView, UsageView
 
 LIST_MAX = 50   # contract.ts : « 50 au plus, plus récentes d'abord »
 STATE_OF = {"running": "running", "done": "done", "failed": "failed", "lost": "failed", "stopped": "failed"}
@@ -36,10 +37,22 @@ def listed(sess: list[dict]) -> list[dict]:
     return sorted(running + rest, key=lambda s: s.get("started_at") or "", reverse=True)
 
 
+def usage_of(s: dict) -> UsageView | None:
+    """`.usage` que bin/guildery _finish écrit dans l'enregistrement runtime/sessions/<id>.json (sessions() de la v1 ne le garde pas :
+    relu ici, une session finie seulement) ; None quand il manque ou ne se laisse pas lire (jamais des jetons à zéro)."""
+    if s.get("status") == "running" or not re.fullmatch(r"[\w.-]+", s.get("id") or ""):
+        return None
+    try:
+        u = json.loads((v1.load().SESSIONS / f"{s['id']}.json").read_text()).get("usage")
+        return UsageView.model_validate(u) if isinstance(u, dict) else None
+    except (OSError, ValueError, AttributeError):   # ValidationError est une ValueError
+        return None
+
+
 def session_view(s: dict) -> SessionView:
     t0, t1 = v1.load().parse_ts(s.get("started_at")), v1.load().parse_ts(s.get("ended_at"))
     out = dict(id=s["id"], task=task_of(s["role"]), role="build", profile=PROFILE, state=STATE_OF[s["status"]], where="local",
-               startedAt=utc(s.get("started_at")) or "", stepAtStart="building", context=SELF)
+               startedAt=utc(s.get("started_at")) or "", stepAtStart="building", context=SELF, usage=usage_of(s))
     if s["status"] != "running" and t1:
         out["finishedAt"] = utc(s["ended_at"])
         if t0 and t1 >= t0:
