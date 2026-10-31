@@ -6,6 +6,7 @@ import pytest
 from conftest import DAY, HOME, session
 
 from guildery_gateway import v1
+from test_commands import signed_in  # noqa: F401  (fixture : les écritures exigent une session)
 from guildery_gateway.state import SOURCE
 
 C1, F1, G1, H1, I1, J1 = (f"{DAY}-{x}1" for x in "cfghij")
@@ -58,7 +59,7 @@ def test_same_numbers_as_the_v1_building_is_go_sent_plus_building(client):
 
 
 @pytest.mark.parametrize("task", [G1, H1, I1, F1, J1])
-def test_a_go_sent_card_is_already_decided(client, task):
+def test_a_go_sent_card_is_already_decided(client, task, signed_in):
     from test_commands import gw, verdict, written
     c = gw()
     assert verdict(c, task, "validate").status_code == 409

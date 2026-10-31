@@ -246,6 +246,9 @@ async def command(request: Request) -> JSONResponse:
         why = await run_in_threadpool(commands.access, ip)
         if why:
             raise commands.Refused(403, commands.refusal("conflict", why))
+        # Le login, revérifié à CHAQUE écriture (le cache de 5 s de la console a pu admettre une session depuis expirée ou révoquée par `passwd`).
+        if await run_in_threadpool(auth_mod.level, ip, request.headers.get(SESSION_HEADER)) != "ok":
+            raise commands.Refused(401, commands.refusal("conflict", "Session absente ou expirée : reconnecte-toi."))
         raw = commands.decode(body)
         kind = raw.get("kind")
         if kind == "problem":

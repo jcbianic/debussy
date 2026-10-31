@@ -7,7 +7,7 @@ import re
 import pytest
 from conftest import DAY, HOME
 
-from guildery_gateway import commands, v1
+from guildery_gateway import auth, commands, v1
 from guildery_gateway.state import SOURCE
 
 A1, B1, C1, D1, E1 = (f"{DAY}-{x}1" for x in "abcde")
@@ -40,12 +40,29 @@ def wakes(monkeypatch):
     return calls
 
 
-def gw(peer="127.0.0.1", host="127.0.0.1:8910"):
+SESSION = {}
+
+
+@pytest.fixture(autouse=True)
+def signed_in(monkeypatch):
+    """Les écritures exigent une session (L4) : un identifiant factice, et gw() porte un cookie valide (sauf `session=None`)."""
+    import secrets
+    m = v1.load()
+    salt = secrets.token_hex(16)
+    (HOME / "runtime").mkdir(exist_ok=True)
+    m.AUTH_FILE.write_text(json.dumps({"user": "director", "salt": salt, "hash": m.pw_hash("correct horse battery", salt), "secret": secrets.token_hex(32)}))
+    SESSION["cookie"] = m.session_cookie(m.auth())
+    monkeypatch.setattr(auth, "_bind", "0.0.0.0")
+    yield
+    m.AUTH_FILE.unlink(missing_ok=True)
+
+
+def gw(peer="127.0.0.1", host="127.0.0.1:8910", session=True):
     from fastapi.testclient import TestClient
 
     from guildery_gateway.app import app
     SOURCE.ttl = 0
-    return TestClient(app, base_url=f"http://{host}", client=(peer, 50000))
+    return TestClient(app, base_url=f"http://{host}", client=(peer, 50000), headers={"x-guildery-session": SESSION["cookie"]} if session else {})
 
 
 @pytest.fixture()
@@ -445,3 +462,29 @@ def test_problem_unwritable_inbox_is_unavailable(client, monkeypatch):
     monkeypatch.setattr(v1.load(), "act", boom)
     r = problem(client)
     assert r.status_code == 503 and r.json()["error"]["code"] == "unavailable"
+
+
+def test_write_without_a_valid_session_is_refused_401_and_writes_nothing(wakes):
+    before = tree()
+    body = {"kind": "close", "task": A1}
+    assert post(gw(session=False), body).status_code == 401
+    r = post(gw(session=False), {"kind": "problem", "description": "x"})
+    assert r.status_code == 401 and r.json() == {"ok": False, "error": {"code": "conflict", "message": "Session absente ou expirée : reconnecte-toi."}}
+    assert post(gw(session=False), body, headers={**JSON, "x-guildery-session": "director.9999999999.deadbeef"}).status_code == 401
+    assert tree() == before and wakes == []
+
+
+def test_a_session_revoked_by_passwd_stops_writing_at_once(wakes):
+    c = gw()
+    assert post(c, {"kind": "close", "task": "inconnu-1"}).status_code != 401   # la session passe (le refus est celui de la v1)
+    import secrets
+    m = v1.load()
+    a = m.auth()
+    m.AUTH_FILE.write_text(json.dumps({**a, "secret": secrets.token_hex(32)}))   # un nouveau `passwd` fait tourner le secret
+    assert post(c, {"kind": "close", "task": "inconnu-1"}).status_code == 401
+
+
+def test_session_is_checked_after_access_and_loopback_is_exempt_when_bound_locally(wakes, monkeypatch):
+    assert post(gw("203.0.113.9", session=True), {"kind": "close", "task": A1}).status_code == 403   # l'accès d'abord, comme la v1
+    monkeypatch.setattr(auth, "_bind", "127.0.0.1")
+    assert post(gw(session=False), {"kind": "close", "task": "inconnu-1"}).status_code != 401

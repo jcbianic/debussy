@@ -1,5 +1,6 @@
 import { ContractError, parseCommand, type CommandError, type Command, type Receipt } from "../../contract/contract";
-import type { SendContext } from "../gateway/http-gateway";
+import { SessionRequired, type SendContext } from "../gateway/http-gateway";
+import { SESSION_COOKIE } from "../gateway/login";
 
 const STATUS: Record<CommandError["code"], number> = { invalid: 400, conflict: 409, unsupported: 501, unavailable: 503 };
 
@@ -15,10 +16,15 @@ export default defineEventHandler(async (event) => {
   try {
     // L'IP du navigateur (adresse du socket, jamais un en-tête du client) : le cœur décide si cette machine peut trancher.
     const gateway = getGateway() as { send(command: Command, context?: SendContext): Promise<Receipt> };
-    const receipt = await gateway.send(command, { clientIp: getRequestIP(event) });
+    const receipt = await gateway.send(command, { clientIp: getRequestIP(event), session: getCookie(event, SESSION_COOKIE) });
     setResponseStatus(event, receipt.ok ? 200 : STATUS[receipt.error.code]);
     return receipt;
   } catch (error) {
+    if (error instanceof SessionRequired) {
+      // La passerelle revérifie la session à chaque écriture : le cache de 5 s du garde a pu l'admettre trop tard.
+      setResponseStatus(event, 401);
+      return { ok: false, error: { code: "conflict", message: "login required" } };
+    }
     console.error("Console : commande en panne", error);
     setResponseStatus(event, 503);
     return { ok: false, error: { code: "unavailable", message: "le cœur ne répond pas" } };
