@@ -14,6 +14,10 @@ Fenêtre de recouvrement (honnête) : entre le redémarrage de la v1 et le const
 Pour GitHub et les archives cela ne duplique rien (`archive()` idempotente, verrou de fichier, voir release_cmd_ship.py) ; un `remote.open` peut
 être journalisé deux fois.
 
+Tâches (G1 : remote ; G2 : le reste), chacune dans son thread comme dans la v1 pour que GitHub ou le modèle, lents, ne retardent pas l'accès distant :
+remote = Remote.tick ; gh = refresh_gh (et archive() des releases fusionnées) ; summaries = relsum_auto ; pace = refresh_pace (bin/usage) ;
+gates = refresh_gates (portes d'une release fusionnée). Une erreur est gardée dans `/api/health` loops.errors, jamais propagée.
+
 Aucun thread ne tourne dans les tests ni au démarrage tant que `GATEWAY_LOOPS` n'est pas `auto` (lifespan : `LOOPS.start()` ne fait rien en `off`).
 """
 from __future__ import annotations
@@ -102,11 +106,46 @@ def _remote_tick() -> None:
 
 
 def _takeover() -> None:
-    reload_remote(v1.load())
+    """La prise de main : la garde d'archive de ship-merge posée AVANT tout refresh_gh (une seule archive() idempotente dans ce processus,
+    la même sous le verrou de fichier que la v1), le cache GitHub relu comme au démarrage de la v1, l'accès distant relu."""
+    from . import release_cmd_ship
+    m = v1.load()
+    release_cmd_ship._guard_archive(m)
+    m.gh_cache_load()
+    reload_remote(m)
+
+
+def _gh() -> None:
+    """Une lecture de GitHub (archive() des releases fusionnées, cache runtime/console-gh.json). `GH_LOCK` est celui de ship-merge : une lecture
+    en cours rend la suivante muette (refresh_gh ne bloque jamais)."""
+    from . import releases
+    v1.load().refresh_gh()
+    releases.forget()
+
+
+def _summaries() -> None:
+    """Les résumés de release (appel au modèle), sous les règles de la v1 : ni en pause, ni en mode frugal, ni au-dessus du rythme de la semaine."""
+    from . import releases
+    v1.load().relsum_auto()
+    releases.forget()
+
+
+def _pace() -> None:
+    """Le quota : `bin/usage` met à jour runtime/usage.json, que quota.py lit (Snapshot.quota)."""
+    v1.load().refresh_pace()
+
+
+def _gates() -> None:
+    from . import releases
+    m = v1.load()
+    if recs := m.gates_open():
+        m.refresh_gates(recs)
+        releases.forget()
 
 
 def default_tasks() -> dict[str, Task]:
-    return {"remote": Task(_remote_tick)}
+    return {"remote": Task(_remote_tick), "gh": Task(_gh, threaded=True), "summaries": Task(_summaries, threaded=True),
+            "pace": Task(_pace, threaded=True), "gates": Task(_gates, threaded=True)}
 
 
 class Loops:

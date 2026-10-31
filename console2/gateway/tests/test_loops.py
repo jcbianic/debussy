@@ -184,7 +184,7 @@ def events(kind):
 def takeover(m):
     """Une passerelle qui vient de prendre la main, avec les vraies tâches (Remote.tick) et le vrai rechargement de l'état."""
     clock, svc = Clock(time.time()), Svc(up=False)
-    lp = Loops(clock=clock, active=svc, sync=True)
+    lp = Loops(clock=clock, active=svc, sync=True, tasks={"remote": loops.default_tasks()["remote"]}, on_takeover=[lambda: loops.reload_remote(v1.load())])
     lp.step(); clock.t += 11
     assert lp.step() == {"remote"} and lp.owner == "gateway"
     return lp, clock

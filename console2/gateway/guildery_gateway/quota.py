@@ -1,8 +1,9 @@
 """Snapshot.quota (contract/instance.ts QuotaView) : lecture de caches, jamais d'actualisation.
 
 Sources (MAPPING.md § 9) :
-- la mesure : `quota()` de la v1, c'est-à-dire `runtime/usage.json` tel que `bin/usage` l'a laissé. Cette passerelle
-  n'appelle PAS `bin/usage` (même sans `refresh`, il va chercher la mesure au réseau quand son cache est périmé) ;
+- la mesure : `quota()` de la v1, c'est-à-dire `runtime/usage.json` tel que `bin/usage` l'a laissé. Ce module n'appelle PAS `bin/usage`
+  (même sans `refresh`, il va chercher la mesure au réseau quand son cache est périmé) : c'est la v1 (watcher) ou le tick qui le fait, ou,
+  avec GATEWAY_LOOPS=auto et la v1 arrêtée, loops.py (tâche `pace`, toutes les 300 s) ;
 - le compte : `claude auth status --json` (le compte local de Claude Code, un seul), lancé par `conn_run` de la v1,
   mis en cache `ACCOUNT_TTL_S` secondes. Ni login, ni logout, ni jeton lu : seuls `loggedIn`, `subscriptionType`,
   `orgName` et `email` sont gardés ; l'identifiant d'organisation, le répertoire de config et la méthode ne passent pas.
