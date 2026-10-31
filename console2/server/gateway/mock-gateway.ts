@@ -87,6 +87,8 @@ export function createMockGateway(options: { now?: () => number; framingDelayMs?
         const card = cards.find((c) => c.task === command.task);
         if (card?.framing?.status !== "awaiting-verdict") return { ok: false, error: { code: "conflict", message: `aucun cadrage en attente de verdict pour ${command.task}`, field: "task" } };
         if (command.verdict === "adjust" && !command.note?.trim()) return { ok: false, error: { code: "invalid", message: "un ajustement demande une note", field: "note" } };
+        // « Pas maintenant » : la carte reste à décider (contrat local, LOCAL-PATCHES.md), rien ne change.
+        if (command.verdict === "later") return { ok: true, task: command.task, rev: publish() };
         const next = { validate: "building", adjust: "framing", reject: "rejected" }[command.verdict];
         card.step = next;
         card.since = new Date(now()).toISOString();

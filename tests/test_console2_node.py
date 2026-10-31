@@ -1,7 +1,6 @@
 """La console v2 (console2/, Nuxt 4, Node 24, pnpm) a ses tests en node --test (`pnpm test`) ;
-ce test les lance dans une copie temporaire de console2/ (comme `bin/console2 build`) pour que bin/test, donc bin/land, les juge.
-Hermétique : rien n'est écrit dans l'arbre (copie des fichiers suivis dans un dossier temporaire), ni réseau hors le store pnpm.
-`pnpm typecheck` n'y est pas : il échoue déjà sur main (Verdict.vue / mock-gateway.ts, « later »), à rétablir puis à ajouter ici."""
+ce test les lance, avec `pnpm typecheck`, dans une copie temporaire de console2/ (comme `bin/console2 build`) pour que bin/test, donc bin/land, les juge.
+Hermétique : rien n'est écrit dans l'arbre (copie des fichiers suivis dans un dossier temporaire), ni réseau hors le store pnpm."""
 import os
 import shutil
 import subprocess
@@ -34,7 +33,7 @@ class Console2Node(unittest.TestCase):
             subprocess.run(["tar", "-C", str(ROOT), "--null", "-T", "-", "-cf", os.path.join(tmp, "c2.tar")], input=files, check=True)
             subprocess.run(["tar", "-C", tmp, "-xf", os.path.join(tmp, "c2.tar")], check=True)
             cwd = os.path.join(tmp, "console2")
-            for cmd in (["pnpm", "install", "--frozen-lockfile"], ["pnpm", "test"]):
+            for cmd in (["pnpm", "install", "--frozen-lockfile"], ["pnpm", "test"], ["pnpm", "typecheck"]):
                 r = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, timeout=600)
                 self.assertEqual(r.returncode, 0, " ".join(cmd) + "\n" + r.stdout[-4000:] + r.stderr[-2000:])
 

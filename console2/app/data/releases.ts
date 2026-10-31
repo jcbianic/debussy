@@ -88,7 +88,7 @@ export function makeReleases(now: Date): Release[] {
     scope: {
       frozen: true, frozenAt: "12 oct.", direction: "Attraper tous les follow-up des releases 1.3.x récentes. Pas de nouvelle fonctionnalité, seulement ce qui a été laissé derrière.",
       objectives: [{ id: "o1", label: "Finir ce qui a été laissé derrière" }, { id: "o2", label: "Lecture : épingles et annotations" }, { id: "o3", label: "Fiabilité technique" }],
-      tickets: cards.map((c, i) => ({ n: c.issue, title: c.title, dept: c.dept, obj: ["o2", "o2", "o2", "o2", "o3", "o1", "o2", "o1", "o2", "o2", "o3", "o3"][i]!, size: (["M", "S", "M", "M", "S", "M", "M", "S", "M", "M", "S", "M"] as const)[i]!, src: "jalon", in: true })),
+      tickets: cards.map((c, i) => ({ n: c.issue ?? 0, title: c.title, dept: c.dept, obj: ["o2", "o2", "o2", "o2", "o3", "o1", "o2", "o1", "o2", "o2", "o3", "o3"][i]!, size: (["M", "S", "M", "M", "S", "M", "M", "S", "M", "M", "S", "M"] as const)[i]!, src: "jalon", in: true })),
     },
     grill: grillLive(), findings: findings(),
     checks: [

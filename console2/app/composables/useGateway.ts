@@ -1,5 +1,5 @@
 // Le seam côté client : un snapshot réactif, son flux, et l'envoi de commandes. Tout passe par le BFF (/api/*).
-import { parseSnapshot, type Command, type FutureFeature, type Receipt, type SettingsFeature, type Snapshot } from "@contract";
+import { parseSnapshot, type Command, type CommandKind, type FutureFeature, type Receipt, type SettingsFeature, type Snapshot } from "@contract";
 import { getCurrentInstance, isReactive, markRaw, toRaw } from "vue";
 
 import { isDelta, reconcile } from "../../wire/delta";
@@ -192,7 +192,7 @@ export function useGateway() {
   // compris, servies seulement si le cœur les nomme (ADR 0012). Une fonctionnalité de Réglages se teste toujours par `provides`.
   const has = (feature: FutureFeature) => hasFeature(snapshot.value, feature);
   const provides = (feature: SettingsFeature) => providesFeature(snapshot.value, feature);
-  const can = (kind: Command["kind"]) => !!snapshot.value?.capabilities.includes(kind);
+  const can = (kind: CommandKind) => !!snapshot.value?.capabilities.includes(kind);
 
   return { snapshot, status, error, lastAt, live, refresh, connect, send, sending, has, provides, can };
 }
