@@ -13,7 +13,7 @@ import os
 import re
 import threading
 
-from . import v1
+from . import auth, v1
 
 _names: frozenset[str] | None = None
 _lock = threading.Lock()
@@ -41,18 +41,19 @@ def host_ok(host: str | None) -> bool:
     return bool(name) and name in names() and port in ports()
 
 
-def decide(ip: str, host: str | None) -> dict:
-    """{allow: True} ou {allow: False, status, reason, message} ; `reason` : host | unknown | closed."""
+def decide(ip: str, host: str | None, session: str | None = None) -> dict:
+    """{allow: True, login} ou {allow: False, status, reason, message} ; `reason` : host | unknown | closed. L'ordre est celui de la v1 :
+    nom d'hôte, appareil (REMOTE_ON), puis login : `login` vaut `ok` (client exempté ou cookie de session valide) ou `required`."""
     if not host_ok(host):
         return {"allow": False, "status": 403, "reason": "host",
                 "message": "Nom d'hôte non admis par la console : l'ajouter à CONSOLE_HOSTS, puis redémarrer la console."}
     m = v1.load()
     addr, remote = m.client(ip)
     if not remote:
-        return {"allow": True, "remote": False}
+        return {"allow": True, "remote": False, "login": auth.level(ip, session)}
     why = m.REMOTE.admit(ip)   # distant : journalise le refus, compte l'usage (la v1 fait de même)
     if not why:
-        return {"allow": True, "remote": True}
+        return {"allow": True, "remote": True, "login": auth.level(ip, session)}
     msg = "Accès distant fermé : ouvre-le sur Discord (REMOTE ON)." if why == "closed" else \
         f"Appareil non autorisé ({addr}) : à autoriser depuis la console du desktop, État › Accès distant."
     return {"allow": False, "status": 403, "reason": why, "message": msg}

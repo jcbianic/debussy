@@ -1,0 +1,172 @@
+"""Le login de la console v2 côté passerelle (auth.py, POST /api/login, X-Guildery-Session sur /api/access), sur l'état factice.
+Les fonctions de la v1 (auth, pw_hash, session_cookie, cookie_ok) font foi : le fichier runtime/console.auth est écrit comme `passwd`."""
+import json
+import secrets
+import time
+
+import pytest
+from conftest import HOME
+
+from guildery_gateway import access, auth, v1
+
+LAN = "192.168.1.42"
+VPN = "192.168.27.99"
+HOST = "127.0.0.1:3150"
+PW = "correct horse battery"
+
+
+def write_auth(user="director", pw=PW, secret=None):
+    m = v1.load()
+    salt = secrets.token_hex(16)
+    (HOME / "runtime").mkdir(exist_ok=True)
+    m.AUTH_FILE.write_text(json.dumps({"user": user, "salt": salt, "hash": m.pw_hash(pw, salt), "secret": secret or secrets.token_hex(32)}))
+
+
+@pytest.fixture(autouse=True)
+def clean(monkeypatch, capsys):
+    m = v1.load()
+    monkeypatch.setattr(auth.time, "sleep", lambda s: None)
+    monkeypatch.setattr(auth, "_bind", "0.0.0.0")
+    m.AUTH_FILE.unlink(missing_ok=True)
+    saved = (dict(m.REMOTE.last), list(m.REMOTE.recent), dict(m.REMOTE.refused), dict(m.REMOTE.pending))
+    files = {p: p.read_bytes() for p in HOME.rglob("*") if p.is_file()}
+    yield
+    for p in [p for p in HOME.rglob("*") if p.is_file() and p not in files]:   # l'audit remote.refused de la v1 : rendu tel quel
+        p.unlink()
+    for p, data in files.items():
+        p.write_bytes(data)
+    m.AUTH_FILE.unlink(missing_ok=True)
+    m.REMOTE.last, m.REMOTE.recent, m.REMOTE.refused, m.REMOTE.pending = saved
+
+
+@pytest.fixture()
+def client():
+    from fastapi.testclient import TestClient
+
+    from guildery_gateway.app import app
+    return TestClient(app, base_url="http://127.0.0.1:8910", client=("127.0.0.1", 50000))
+
+
+def post(client, body, **kw):
+    return client.post("/api/login", content=json.dumps(body), headers={"content-type": "application/json", **kw})
+
+
+def level(client, ip, session=None, host=HOST):
+    h = {"x-guildery-session": session} if session else {}
+    return client.get("/api/access", params={"ip": ip, "host": host}, headers=h).json()
+
+
+def test_login_ok_gives_a_cookie_the_v1_accepts(client, capsys):
+    write_auth()
+    r = post(client, {"user": "director", "password": PW, "ip": LAN})
+    j = r.json()
+    assert r.status_code == 200 and j["ok"] is True and j["maxAge"] == 90 * 86400
+    assert v1.load().cookie_ok(j["cookie"]) and auth.session_ok(j["cookie"])
+    err = capsys.readouterr().err
+    assert "login.ok" in err and PW not in err and j["cookie"] not in err
+
+
+def test_login_wrong_password_or_user_is_401_and_waits(client, monkeypatch, capsys):
+    write_auth()
+    slept = []
+    monkeypatch.setattr(auth.time, "sleep", slept.append)
+    for body in ({"user": "director", "password": "nope-nope"}, {"user": "intrus", "password": PW}):
+        r = post(client, body)
+        assert r.status_code == 401 and r.json()["ok"] is False and "cookie" not in r.json()
+    assert slept == [1, 1]
+    err = capsys.readouterr().err
+    assert "login.failed" in err and PW not in err and "nope-nope" not in err
+
+
+def test_login_without_auth_file_is_409(client):
+    r = post(client, {"user": "director", "password": PW})
+    assert r.status_code == 409 and "passwd" in r.json()["error"]["message"]
+
+
+def test_login_refuses_bad_shapes(client):
+    write_auth()
+    assert post(client, {"user": "director"}).status_code == 400
+    assert post(client, {"user": 1, "password": 2}).status_code == 400
+    assert client.post("/api/login", content="user=a", headers={"content-type": "application/x-www-form-urlencoded"}).status_code == 415
+    assert post(client, {"user": "director", "password": PW}, origin="http://evil.example").status_code == 403
+    assert post(client, {"user": "director", "password": PW}, host="evil.example").status_code == 403
+
+
+def test_login_from_a_non_loopback_peer_is_403():
+    from fastapi.testclient import TestClient
+
+    from guildery_gateway.app import app
+    write_auth()
+    c = TestClient(app, base_url="http://127.0.0.1:8910", client=(LAN, 50000))
+    r = post(c, {"user": "director", "password": PW})
+    assert r.status_code == 403 and "cookie" not in r.json()
+
+
+def test_access_reports_login_required_then_ok(client):
+    write_auth()
+    assert level(client, LAN)["login"] == "required"
+    cookie = post(client, {"user": "director", "password": PW}).json()["cookie"]
+    j = level(client, LAN, cookie)
+    assert j["allow"] is True and j["login"] == "ok"
+
+
+def test_forged_tampered_or_expired_cookie_is_required(client):
+    write_auth()
+    m = v1.load()
+    a = m.auth()
+    good = m.session_cookie(a)
+    user, exp, sig = good.split(".")
+    expired = f"{user}.{int(time.time()) - 10}." + __import__("hmac").new(bytes.fromhex(a["secret"]), f"{user}.{int(time.time()) - 10}".encode(), "sha256").hexdigest()
+    for bad in (f"{user}.{exp}.{'0' * 64}", f"{user}.{int(exp) + 1}.{sig}", f"autre.{exp}.{sig}", expired, "n.importe.quoi", "", "x"):
+        assert level(client, LAN, bad)["login"] == "required", bad
+    assert level(client, LAN, good)["login"] == "ok"
+
+
+def test_password_change_invalidates_the_session(client):
+    write_auth()
+    cookie = post(client, {"user": "director", "password": PW}).json()["cookie"]
+    assert level(client, LAN, cookie)["login"] == "ok"
+    write_auth(pw="un autre mot de passe")   # passwd : nouveau sel, nouveau secret
+    assert level(client, LAN, cookie)["login"] == "required"
+
+
+def test_missing_auth_file_never_validates(client):
+    write_auth()
+    cookie = post(client, {"user": "director", "password": PW}).json()["cookie"]
+    v1.load().AUTH_FILE.unlink()
+    assert level(client, LAN, cookie)["login"] == "required"
+
+
+def test_loopback_is_exempt_only_when_bound_to_loopback(client, monkeypatch):
+    write_auth()
+    assert level(client, "127.0.0.1")["login"] == "required"   # écoute 0.0.0.0 : le loopback aussi se connecte
+    monkeypatch.setattr(auth, "_bind", "127.0.0.1")
+    assert level(client, "127.0.0.1")["login"] == "ok" and level(client, "::ffff:127.0.0.1")["login"] == "ok"
+    assert level(client, LAN)["login"] == "required"   # le LAN n'est jamais exempté
+
+
+def test_login_comes_after_host_and_device_checks(client):
+    write_auth()
+    j = level(client, LAN, host="evil.example:3150")
+    assert j["allow"] is False and j["reason"] == "host" and "login" not in j
+    j = level(client, VPN)   # appareil inconnu : refusé avant le login
+    assert j["allow"] is False and j["reason"] == "unknown" and "login" not in j
+
+
+def test_session_header_is_not_believed_from_a_non_loopback_peer():
+    from fastapi.testclient import TestClient
+
+    from guildery_gateway.app import app
+    write_auth()
+    cookie = v1.load().session_cookie(v1.load().auth())
+    c = TestClient(app, base_url="http://127.0.0.1:8910", client=(LAN, 50000))
+    r = c.get("/api/access", params={"ip": LAN, "host": HOST}, headers={"x-guildery-session": cookie})
+    assert r.status_code == 403 and r.json()["allow"] is False and "login" not in r.json()
+
+
+def test_no_secret_in_responses(client):
+    write_auth()
+    a = v1.load().auth()
+    texts = [post(client, {"user": "director", "password": "mauvais-mdp"}).text, level(client, LAN) and json.dumps(level(client, LAN))]
+    for t in texts:
+        assert a["secret"] not in t and a["hash"] not in t and a["salt"] not in t

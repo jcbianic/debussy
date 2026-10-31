@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import ipaddress
+import json
 import os
 import re
 import time
@@ -14,6 +15,7 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
 from . import access as access_mod
+from . import auth as auth_mod
 from . import commands
 from . import consumption as cons_mod
 from . import detail as detail_mod
@@ -60,13 +62,50 @@ def health() -> dict:
 def access(request: Request, ip: str = "", host: str = "") -> JSONResponse:
     """La décision d'accès pour un client de la console (access.py). Réservée à la console, sur cette machine : un pair non loopback
     n'a pas à demander (et ne peut pas sonder les appareils autorisés)."""
-    try:
-        local = ipaddress.ip_address(commands.client_ip(request.client.host if request.client else None, None)).is_loopback
-    except ValueError:
-        local = False
-    if not local:
+    if not from_loopback(request):
         return respond({"allow": False, "status": 403, "reason": "peer", "message": "réservé à la console de cette machine"}, 403)
-    return respond(access_mod.decide(ip, host))
+    # La session (cookie guildery_console2 de la console) n'est crue que d'un pair loopback : on est ici derrière ce contrôle.
+    return respond(access_mod.decide(ip, host, request.headers.get(SESSION_HEADER)))
+
+
+SESSION_HEADER = "x-guildery-session"
+
+
+def from_loopback(request: Request) -> bool:
+    try:
+        return ipaddress.ip_address(commands.client_ip(request.client.host if request.client else None, None)).is_loopback
+    except ValueError:
+        return False
+
+
+@app.post("/api/login")
+async def login(request: Request) -> JSONResponse:
+    """Le login de la console (auth.py) : {user, password, ip} -> {ok, cookie, maxAge}. Réservé à la console de cette machine (pair loopback,
+    Host local, sans Origin, JSON) ; l'IP du client réel vient du corps, jamais journalisée avec le mot de passe."""
+    try:
+        if not from_loopback(request):
+            raise auth_mod.Refused(403, "réservé à la console de cette machine")
+        if request.headers.get("origin") is not None:
+            raise auth_mod.Refused(403, "requête de navigateur refusée : cette passerelle ne parle qu'à la console (sans Origin)")
+        if re.sub(r":\d+$", "", request.headers.get("host", "")).lower() not in commands.LOCAL_HOSTS:
+            raise auth_mod.Refused(403, "Host non admis : la passerelle ne répond que sur 127.0.0.1")
+        if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
+            raise auth_mod.Refused(415, "Content-Type application/json attendu")
+        try:
+            raw = await read_body(request)
+        except commands.Refused as r:
+            raise auth_mod.Refused(r.status, r.receipt["error"]["message"])
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            data = None
+        if not isinstance(data, dict) or not all(isinstance(data.get(k), str) for k in ("user", "password")):
+            raise auth_mod.Refused(400, "user et password (texte) attendus")
+        ip = data.get("ip") if isinstance(data.get("ip"), str) else ""
+        cookie, max_age = await run_in_threadpool(auth_mod.login, data["user"], data["password"], ip)
+        return respond({"ok": True, "cookie": cookie, "maxAge": max_age})
+    except auth_mod.Refused as r:
+        return respond({"ok": False, "error": {"code": "conflict" if r.status in (403, 409) else "invalid", "message": r.message}}, r.status)
 
 
 @app.get("/api/state")

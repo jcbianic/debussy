@@ -80,7 +80,7 @@ def test_vpn_client_listed_and_remote_on_is_allowed_and_counted(client):
     authorise()
     (HOME / "operating/REMOTE_ON").write_text("console\n")
     j = ask(client, VPN).json()
-    assert j == {"allow": True, "remote": True}
+    assert j["allow"] is True and j["remote"] is True
     assert "telephone" in v1.load().REMOTE.last   # l'usage de l'appareil est compté, comme dans la v1
 
 
