@@ -4781,6 +4781,21 @@ def release_sessions(rel: dict, sess: list[dict]) -> dict:
 
 
 def archive(rel: dict) -> None:
+    """Idempotent park: under runtime/archive.lock (the same flock as the v2 gateway's
+    guard, console2/gateway release_cmd_ship.py), nothing if the record already exists
+    (parked by the other process: no `.request` redeposited, no wake)."""
+    RUNTIME.mkdir(parents=True, exist_ok=True)
+    with open(RUNTIME / "archive.lock", "a") as fh:
+        fcntl.flock(fh, fcntl.LOCK_EX)
+        try:
+            if (RS.ARCHIVES / f"{rel['version']}.release.json").exists():
+                return
+            _archive_write(rel)
+        finally:
+            fcntl.flock(fh, fcntl.LOCK_UN)
+
+
+def _archive_write(rel: dict) -> None:
     """Parks a release merged into main: its post-mortem request, then its
     record (written last: it is the park mark), which bin/postmortem reads. An
     auto lot or a deps lot is parked with no post-mortem request (none for a lot,
@@ -4811,6 +4826,9 @@ def archive(rel: dict) -> None:
     os.replace(tmp, path)
     if not auto:
         wake()
+
+
+archive.unlocked = _archive_write   # for the gateway's guard, which holds the lock itself
 
 
 def archives_view(running: set) -> list[dict]:

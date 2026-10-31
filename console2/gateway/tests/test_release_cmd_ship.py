@@ -133,7 +133,8 @@ def merged_rel() -> dict:
 
 def v1_archive(m):
     """L'archive() de la v1 telle quelle, comme l'autre processus (la v1) l'exécute."""
-    return getattr(m.archive, "__wrapped__", m.archive)
+    a = getattr(m.archive, "__wrapped__", m.archive)
+    return getattr(a, "unlocked", a)   # le corps sans verrou ni garde : l'écriture brute
 
 
 def test_the_hazard_is_real_the_v1_archive_alone_redeposits_a_consumed_post_mortem_request(world, monkeypatch):
@@ -203,6 +204,31 @@ def test_two_real_processes_racing_leave_one_valid_record(world):
     assert [p.returncode for p in procs] == [0, 0, 0, 0], outs
     assert sum(o[0].count("WAKE") for o in outs) == 1   # un seul processus a rangé, les autres ont vu l'enregistrement
     assert json.loads((archive_dir() / f"{VERSION}.release.json").read_text())["version"] == VERSION
+    assert not list(archive_dir().glob("*.tmp"))
+
+
+def test_a_v1_process_and_a_gateway_process_racing_write_one_archive_and_wake_once(world):
+    """Fenêtre fermée : deux vrais processus v1 (archive() nue, bin/console) et deux processus passerelle (archive() gardée) rangent la même release
+    en même temps, l'écriture élargie (0,4 s) sous le verrou : un seul enregistrement, un seul `wake`, un seul dépôt de `.request`."""
+    import subprocess
+    import sys
+    gateway = Path(__file__).resolve().parents[1]
+    code = ("import sys, json, time; from guildery_gateway import v1, release_cmd_ship as s\n"
+            "m = v1.load(); m.wake = lambda: print('WAKE')\n"
+            "real = m.release_sessions; m.release_sessions = lambda *a, **k: (time.sleep(0.4), real(*a, **k))[1]\n"
+            "if sys.argv[2] == 'gateway': s._guard_archive(m)\n"
+            "time.sleep(max(0, float(sys.argv[3]) - time.time()))\n"
+            "m.archive(json.loads(sys.argv[1]))\n")
+    env = {**os.environ, "GUILDERY_STATE_HOME": str(HOME), "PYTHONDONTWRITEBYTECODE": "1"}
+    env.pop("GUILDERY_HOME", None)
+    start = str(time.time() + 3)
+    procs = [subprocess.Popen([sys.executable, "-c", code, json.dumps(merged_rel()), who, start], env=env, cwd=gateway,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for who in ("v1", "gateway", "v1", "gateway")]
+    outs = [p.communicate(timeout=120) for p in procs]
+    assert [p.returncode for p in procs] == [0, 0, 0, 0], outs
+    assert sum(o[0].count("WAKE") for o in outs) == 1
+    assert json.loads((archive_dir() / f"{VERSION}.release.json").read_text())["version"] == VERSION
+    assert (archive_dir() / f"{VERSION}.request").read_text() == "\n"
     assert not list(archive_dir().glob("*.tmp"))
 
 

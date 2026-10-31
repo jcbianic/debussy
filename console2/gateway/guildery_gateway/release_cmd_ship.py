@@ -49,6 +49,7 @@ def parse(raw: dict) -> tuple[str, str]:
 
 def guard(m, original):
     """`original` (l'archive() de la v1) rendue idempotente : verrou de thread + verrou de fichier, puis « déjà rangée : rien »."""
+    original = getattr(original, "unlocked", original)   # l'archive() de la v1 prend déjà ce verrou : ici on le tient, on appelle son corps
     def archive(rel: dict) -> None:
         lock = m.RUNTIME / "archive.lock"
         record = m.RS.ARCHIVES / f"{rel['version']}.release.json"
