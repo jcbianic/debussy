@@ -104,13 +104,13 @@ Valid JSON, exactly this shape, **0 to 2** proposals, most valuable first, ids
    "id": "<YYYY-MM-DD>-p<n>-1",
    "kind": "process",
    "title": "<impératif, ≤ 80 caractères>",
-   "problem": "<le goulot, 1–2 phrases>",
-   "evidence": ["<fait chiffré avec sa source : jour, demi-heures, sessions, PR, %, dollars>"],
-   "change": "<quoi modifier, concrètement : fichier et ce qui change dedans>",
+   "problem": "<le goulot, une ligne, son chiffre en tête, ≤ 300 caractères>",
+   "evidence": ["<2 à 4 faits chiffrés, ≤ 220 caractères chacun, avec leur source : jour, demi-heures, sessions, PR, %, dollars>"],
+   "change": "<ce qui change et dans quels fichiers, en une ou deux phrases, ≤ 400 caractères>",
    "files": ["guildery.conf"],
-   "expected_effect": "<quel chiffre des stats bouge, et de combien : idle_pct, lost_at_reset, PR fusionnées>",
+   "expected_effect": "<quel chiffre des stats bouge, de combien : idle_pct, lost_at_reset, PR fusionnées ; ≤ 200 caractères>",
    "size": "S|M|L",
-   "risk": "<ce qui peut mal tourner, et comment on le verrait>",
+   "risk": "<ce qui peut casser, et comment on le verrait ; ≤ 250 caractères>",
    "theme": "<l'id d'un thème de operating/improvement-themes.json : le sujet de la proposition>",
    "proof": {"types": ["tests-guildery", "smoke"], "screens": []}
  }]}
@@ -119,7 +119,10 @@ Valid JSON, exactly this shape, **0 to 2** proposals, most valuable first, ids
 `operating/proofs.json` whose `for` holds `amélioration`, chosen by their
 `when` (the `required` ones always), `screens` the `bin/lib/mobile-audit.mjs
 --screens` ids when `capture-console` is in `types` (else `[]`).
-Re-read the file after writing it: valid JSON or nothing.
+Re-read the file after writing it: valid JSON or nothing; then `python3
+bin/lib/framing_check.py <the .json>` exits 0 (problem ≤ 300, 2 to 4 evidence
+lines ≤ 220, change ≤ 400, expected_effect ≤ 200, risk ≤ 250 characters);
+exit 1 prints the fields to shorten: shorten them and run it again.
 
 ## Rules for a lever
 - **Throughput only.** A lever acts on the cadence (when the tick starts work,
@@ -141,6 +144,12 @@ Re-read the file after writing it: valid JSON or nothing.
 - **Earned by numbers.** Each lever cites the stats of these 7 days and names
   the number that should move, so the next pass can tell whether it worked.
   Nothing clear: zero proposals is a fine answer — say so in the report.
+- **Debussy's template** (`docs/cadrage.md` of Debussy): a lever reads in
+  under a minute. One line per field: a field that needs a paragraph is a
+  lever too wide, propose its first slice. Numbers first, never an
+  impression; a field with no verifiable number says « non mesuré ».
+  `change` says what changes, not how: the how is the Go session's, which
+  reads the files.
 - **Small and reversible.** One mechanism per proposal; prefer a conf value or
   a script check over prose in a prompt.
 - **Never re-propose** what is on the board (listed under *The board*, all

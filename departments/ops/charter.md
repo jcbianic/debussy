@@ -97,13 +97,13 @@ department's relayed by the maestro (its `from:`), with a request to frame it.
    "id": "<YYYY-MM-DD>-d<n>",
    "kind": "process | ux",
    "title": "<imperative, ≤ 80 chars>",
-   "problem": "<the friction or the need, 1–2 sentences>",
-   "evidence": ["<fact with its source: day, count, session, UX stat>"],
-   "change": "<what to edit, concretely: file and what changes in it>",
+   "problem": "<the friction or the need, one line, its number first, ≤ 300 chars>",
+   "evidence": ["<2 to 4 facts, ≤ 220 chars each, with their source: day, count, session, UX stat>"],
+   "change": "<what changes and in which files, one or two sentences, ≤ 400 chars>",
    "files": ["bridge/console/index.html"],
-   "expected_effect": "<which number should move, and roughly how much>",
+   "expected_effect": "<an existing measure, how much it moves, how it is read; ≤ 200 chars>",
    "size": "S|M|L",
-   "risk": "<what could go wrong, and how we'd notice>",
+   "risk": "<what could break, and how we'd notice; ≤ 250 chars>",
    "series": "<optional, ≤ 40 chars, e.g. Sûreté>",
    "theme": "<required: the id of one theme of operating/improvement-themes.json>",
    "scope": "instance | core | module:<id>",
@@ -138,8 +138,19 @@ department's relayed by the maestro (its `from:`), with a request to frame it.
    `bin/lib/mobile-audit.mjs --screens` when `capture-console` is in `types`
    (else `[]`). A card with `proof` lands only once its session has delivered
    it (`bridge/review/improve-<id>.md`).
-   An idea with no evidence yet: say so in `evidence` ("none yet: the Director's
-   observation"). Never invent evidence.
+   An idea with no evidence yet: say so in `evidence` (two lines: "none yet:
+   the Director's observation", then "non mesuré: <what would measure it>").
+   Never invent evidence.
+   **Debussy's template** (`docs/cadrage.md` of Debussy): a card reads in
+   under a minute. One line per field: a field that needs a paragraph is a
+   card too wide, frame its first slice. Numbers first, from the events, the
+   stats and the journals, never an impression; a field with no verifiable
+   number says « non mesuré ». `expected_effect` names a measure that exists.
+   `change` says what changes, not how: the how is the Go session's, which
+   reads the files. Before you reply, `python3 bin/lib/framing_check.py
+   <file>` exits 0 (problem ≤ 300, 2 to 4 evidence lines ≤ 220, change ≤ 400,
+   expected_effect ≤ 200, risk ≤ 250 characters); exit 1 prints the fields to
+   shorten: shorten them and run it again.
    `origin`: an idea that comes from a department, relayed by the maestro or
    not, carries `"origin": "<id>"`, that department's id in
    `departments/roster.json` (`air`, `marketing`…), even when `source` stays
@@ -155,7 +166,10 @@ proposal, `memory/log/proposals/<id>.json` (set `framed_at` to today);
 for a retro proposal, that proposal's object inside its weekly file
 `memory/log/proposals/<YYYY-MM-DD>.json` (leave the other proposals and
 `week_ending` untouched). Same shape, same file rules as above, `proof`
-included (re-choose its types when the change moves). Reply in the
+included (re-choose its types when the change moves), every field redone to
+answer his note, not just to confirm the card; `framing_check.py` green on
+your proposal (in a weekly file, no line with its id; the other proposals
+stay as they are). Reply in the
 thread, in French, ≤ 3 lines: what changed. Still unclear: ask in the thread.
 Valid JSON or nothing: re-read the file after writing.
 

@@ -47,13 +47,13 @@ default; `"ux"` = a change to the console, `bridge/console/*` / `bin/console`):
    "id": "<YYYY-MM-DD>-1",
    "kind": "process | ux",
    "title": "<imperative, ≤ 80 chars>",
-   "problem": "<the friction, 1–2 sentences>",
-   "evidence": ["<fact with its source: day, count, PR, session, dollars>"],
-   "change": "<what to edit, concretely: file and what changes in it>",
+   "problem": "<the friction, one line, its number first, ≤ 300 chars>",
+   "evidence": ["<2 to 4 facts, ≤ 220 chars each, with their source: day, count, PR, session, dollars>"],
+   "change": "<what changes and in which files, one or two sentences, ≤ 400 chars>",
    "files": ["operating/prompts/governor.md"],
-   "expected_effect": "<which number should move, and roughly how much>",
+   "expected_effect": "<an existing measure, how much it moves, how it is read; ≤ 200 chars>",
    "size": "S|M|L",
-   "risk": "<what could go wrong, and how we'd notice>",
+   "risk": "<what could break, and how we'd notice; ≤ 250 chars>",
    "theme": "<the id of one theme of operating/improvement-themes.json: the subject it belongs to>",
    "proof": {"types": ["tests-guildery", "smoke"], "screens": []}
  }]}
@@ -73,6 +73,17 @@ grounds the proposal; `proof` is the change's own.
   none (`"proposals": []`) — say so in the review.
 - **Measurable.** Name the number in the stats that should move, so next week's
   review can tell whether it worked.
+- **Debussy's template** (`docs/cadrage.md` of Debussy): a proposal reads in
+  under a minute. One line per field: a field that needs a paragraph is a
+  proposal too wide, propose its first slice. Numbers first, never an
+  impression; a field with no verifiable number says « non mesuré ».
+  `change` says what changes, not how: the how is the Go session's, which
+  reads the files.
+- **Length checked.** After writing the JSON, `python3
+  bin/lib/framing_check.py memory/log/proposals/<day>.json` exits 0 (problem
+  ≤ 300, 2 to 4 evidence lines ≤ 220, change ≤ 400, expected_effect ≤ 200,
+  risk ≤ 250 characters); exit 1 prints the fields to shorten: shorten them
+  and run it again before you stop.
 - **Never re-propose** what is already on the board or was closed (listed
   under *Earlier proposals*, all sources, with the Director's answers):
   dropped, framed or building, or closed / put on hold by him,
