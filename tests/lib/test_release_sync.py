@@ -327,9 +327,52 @@ class Sync(unittest.TestCase):
         self.assertEqual((e["new"], git(self.origin, "rev-parse", f"{new}^")), (new, e["rebased"]))
         [mail] = (self.home / "runtime/mailboxes/governor").glob("*-reparent-1.4.0.md")
         self.assertIn(git(self.origin, "diff", f"{new}^", new), mail.read_text())   # the pushed commit is the mailed diff
-        # detached on the pushed commit: the session's local branch, still on its commits, no longer held
+        # detached on the pushed commit, and the session's local branch moved onto it (improve-2026-10-26-d3):
+        # pushed by its name (a PR rebased onto it, a reflex push), it brings back none of its commits
         self.assertEqual(git(wt, "branch", "--show-current"), "")
-        self.assertEqual((git(wt, "rev-parse", "HEAD"), git(wt, "rev-parse", f"origin/{BR}")), (new, new))
+        self.assertEqual((git(wt, "rev-parse", "HEAD"), git(wt, "rev-parse", f"origin/{BR}"), git(wt, "rev-parse", BR)),
+                         (new, new, new))
+        self.assertNotIn("+", git(wt, "cherry", f"origin/{BR}", BR))
+        self.assertEqual(git(wt, "log", "--format=%H", BR, "--", ".env.local"), "")
+
+    def test_reparent_leaves_a_local_branch_another_worktree_holds_and_says_so(self):
+        old, wt = self.forked()
+        held = self.checkout.parent / "release-1.4.0"   # bin/verify's worktree on the branch
+        git(self.checkout, "worktree", "add", "-q", "-b", BR, str(held), old)
+        res = self.reparent(wt, old, self.ROOT_EDIT, self.TEST_EDIT)
+        self.assertEqual(res["status"], "done", res.get("why"))
+        self.assertEqual(self.remote(BR), res["head"])                      # pushed all the same
+        self.assertEqual(git(self.checkout, "rev-parse", BR), old)          # git refused to move it
+        [moved] = [x for x in res["left"] if "branche locale" in x["why"]]
+        self.assertEqual(moved["who"], "governor")
+        self.assertIn(f"la branche locale {BR} n'a pas été déplacée sur {res['head'][:9]}", moved["why"])
+        self.assertIn(str(held), moved["why"])                              # git's message names the worktree
+        [mail] = (self.home / "runtime/mailboxes/governor").glob("*-reparent-1.4.0.md")
+        self.assertIn(moved["why"], mail.read_text())
+
+    def test_reparent_creates_no_local_branch(self):
+        old, wt = self.forked()
+        res = self.reparent(wt, old, self.ROOT_EDIT, self.TEST_EDIT)
+        self.assertEqual(res["status"], "done", res.get("why"))
+        self.assertNotEqual(subprocess.run(["git", "-C", str(self.checkout), "show-ref", "--verify", "--quiet",
+                                            f"refs/heads/{BR}"]).returncode, 0)
+        self.assertFalse(any("branche locale" in x["why"] for x in res["left"]))
+
+    def test_reparent_pushes_the_checked_tree_not_a_commit_made_after_the_check(self):
+        old, wt = self.forked()
+        real = release_sync.reparent_check
+
+        def late(*a, **k):
+            out = real(*a, **k)
+            commit(wt, ".env.local", "TOKEN=abc\n")                         # a second process, after the check
+            return out
+        with mock.patch.object(release_sync, "reparent_check", late):
+            res = self.reparent(wt, old, self.ROOT_EDIT, self.TEST_EDIT)
+        self.assertEqual(res["status"], "done", res.get("why"))
+        self.assertNotIn(".env.local", git(self.origin, "ls-tree", "-r", "--name-only", BR).splitlines())
+        self.assertIn(f"{VERS}r1.py", git(self.origin, "diff", "--name-only", f"{BR}^", BR).splitlines())
+        [mail] = (self.home / "runtime/mailboxes/governor").glob("*-reparent-1.4.0.md")
+        self.assertNotIn(".env.local", mail.read_text())
 
     def test_reparent_keeps_the_releases_history_when_the_session_squashed_it(self):
         old, wt = self.forked()

@@ -55,17 +55,19 @@ before acting, the state may have moved.
      the one Security reads), or refuses (the worktree back at `<old>`,
      nothing pushed). Your commits never leave the worktree: their messages,
      merges, a file committed then removed are not pushed; pushed, the
-     worktree ends detached on that commit (your local branch stays on your
-     commits, held by nothing). A rebase you resolved by hand is refused (its
-     rebase conflicts): `left`. A release that edits a migration of main is
-     refused whether you keep its edit or put main's byte back: `left`, never
-     restore the byte. Its JSON: `done`, `head` its commit, its `what` in
-     `done` and its `left` lines in `left` (Security reads the diff, in the
-     governor's mail, before main; a stack or staging that already applied
-     the release's chain skips main's migrations); `refused` or `failed`, its
-     `why` in `left`, `who: governor`, and nothing else pushed.
-   - An open PR targets the branch: after the push, rebase each one onto the
-     new branch the same way (its own branch, `--force-with-lease`), or name
+     worktree ends detached on that commit (your local branch
+     `release/<x.y.z>` is moved onto that commit). A rebase you resolved by
+     hand is refused (its rebase conflicts): `left`. A release that edits a
+     migration of main is refused whether you keep its edit or put main's
+     byte back: `left`, never restore the byte. Its JSON: `done`, `head` its
+     commit, its `what` in `done` and its `left` lines in `left` (Security
+     reads the diff, in the governor's mail, before main; a stack or staging
+     that already applied the release's chain skips main's migrations);
+     `refused` or `failed`, its `why` in `left`, `who: governor`, and nothing
+     else pushed.
+   - An open PR targets the branch: after the push, rebase each one onto
+     `head` (the commit you pushed; after a re-parent, the commit `reparent`
+     returned) the same way (its own branch, `--force-with-lease`), or name
      it in `left` if it conflicts.
    - A conflict you can't resolve without choosing product behaviour: `git
      rebase --abort`, push nothing, put it in `left` with the files.

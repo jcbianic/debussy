@@ -38,9 +38,11 @@ test's `PARENT_REVISION` line (whole lines, old parent → main's head), main's
 migrations are those of origin/main byte for byte (one the release edits
 stays as the rebase has it), main has one head, the release one root, now on
 it, and the tree no more heads than main. Pushed: the script's rebase plus
-one commit of its own carrying HEAD's tree (its diff the mailed one; none
-when the trees are equal), never the session's commits, the worktree then
-detached on it; one release.reparent event and one mail to the governor with
+one commit of its own carrying the tree of the HEAD it checked (its diff the
+mailed one; none when the trees are equal), never the session's commits, the
+worktree then detached on it and the checkout's local branch, if there is
+one, moved onto it (one another worktree holds is left where it is, a `left`
+line names it); one release.reparent event and one mail to the governor with
 that diff, Security's read before main. `release_sync.py heads` prints
 fork() for the session.
 
@@ -185,7 +187,7 @@ def changed_lines(wt, a: str, b: str, path: str) -> list[str]:
     return out
 
 
-def reparent_check(wt, old: str, base: str = "origin/main") -> tuple[list[str], dict, str, str]:
+def reparent_check(wt, old: str, base: str = "origin/main") -> tuple[list[str], dict, str, str, str]:
     """Security's bound on a re-parent (improve-2026-10-25-d3), HEAD in `wt`
     (clean, containing `base`): the script rebases `old` on `base` itself (a
     conflict: refused) and compares HEAD's tree with that rebase, whatever
@@ -198,20 +200,21 @@ def reparent_check(wt, old: str, base: str = "origin/main") -> tuple[list[str], 
     byte, the release's edit would drop unseen: refused, improve-2026-10-25-d5);
     main has one head, the release one root, and HEAD no more heads than main.
     Returns (problems, {folder: shape + `skipped`: main's revisions a
-    database at the release's old chain never ran}, the rebase, its diff to
-    HEAD); no problem: pushable. The worktree ends at HEAD, or at `old` when
-    the rebase conflicts."""
+    database at the release's old chain never ran}, the rebase, the HEAD it
+    checked, its diff to the rebase); no problem: pushable, that HEAD's tree
+    and none read later (improve-2026-10-26-d3). The worktree ends at HEAD,
+    or at `old` when the rebase conflicts."""
     if run("status", "--porcelain", "--untracked-files=no", cwd=wt).stdout.strip():
-        return ["le worktree a des changements non commités"], {}, "", ""
+        return ["le worktree a des changements non commités"], {}, "", "", ""
     new = RS.git("rev-parse", "HEAD", cwd=wt)
     if run("merge-base", "--is-ancestor", base, new, cwd=wt).returncode != 0:
-        return [f"HEAD ne contient pas {base} : refaire le rebase"], {}, "", ""
+        return [f"HEAD ne contient pas {base} : refaire le rebase"], {}, "", "", ""
     RS.git("checkout", "-q", "--detach", old, cwd=wt)
     stop = rebase(wt, base)
     if stop:
         files, err = stop
         return [f"le rebase de {old[:9]} sur {base}, refait par le script, est en conflit ({', '.join(files) or err}) : "
-                "un rebase résolu à la main ne se re-parente pas"], {}, "", ""
+                "un rebase résolu à la main ne se re-parente pas"], {}, "", "", ""
     rebased = RS.git("rev-parse", "HEAD", cwd=wt)
     RS.git("checkout", "-q", "--detach", new, cwd=wt)
     before, after = fork(wt, rebased, base), fork(wt, new, base)
@@ -250,7 +253,7 @@ def reparent_check(wt, old: str, base: str = "origin/main") -> tuple[list[str], 
         base_revs = before["base_graph"].get(d, {})
         s["skipped"] = sorted(ancestors(base_revs, [s["main"]]) - ancestors(base_revs, s["parents"])) if s["main"] else []
     problems += [f"{len(h)} têtes Alembic dans {d} ({', '.join(h)})" for d, h in after["forks"].items()]
-    return problems, before["shape"], rebased, run("diff", "--no-color", "--no-ext-diff", rebased, new, cwd=wt).stdout
+    return problems, before["shape"], rebased, new, run("diff", "--no-color", "--no-ext-diff", rebased, new, cwd=wt).stdout
 
 
 def reparent(version: str, old: str, *, wt) -> dict:
@@ -259,21 +262,24 @@ def reparent(version: str, old: str, *, wt) -> dict:
     worktree back at `old`, nothing pushed, status refused | failed with
     `why`. Else it pushes what Security reads, not the session's commits
     (improve-2026-10-25-d5): the script's rebase of `old` plus one commit of
-    its own (`commit-tree`, the checkout's identity) carrying HEAD's tree, so
-    `git show` of it is the mailed diff; HEAD's tree equal to the rebase's:
-    the rebase alone, no empty commit. The session's commits, merges and
-    removed files stay in the worktree, which ends detached on the pushed
-    commit (its local branch no longer held). Pushed: one release.reparent
+    its own (`commit-tree`, the checkout's identity) carrying the tree of the
+    HEAD reparent_check checked, never one read after it, so `git show` of it
+    is the mailed diff; that tree equal to the rebase's: the rebase alone, no
+    empty commit. The session's commits, merges and removed files stay in the
+    worktree, which ends detached on the pushed commit, and its local branch,
+    if there is one, is moved onto it (improve-2026-10-26-d3: nothing pushed
+    by that name brings them back); another worktree holding it, git refuses:
+    still done, a `left` line names it. Pushed: one release.reparent
     event and one mail to the governor (a hidden `.part` then os.replace:
     bin/tick only reads *.md) with that diff, Security's read before main;
     status done with `what` for `done` and `left`, `head` the pushed commit."""
     br = RS.branch(version)
     RS.git("fetch", "-q", "origin", "main", br, cwd=wt)
-    problems, shape, rebased, diff = reparent_check(wt, old)
+    problems, shape, rebased, checked, diff = reparent_check(wt, old)
     status, new = ("refused" if problems else "done"), rebased
     roots = ", ".join(f"{s['root']} ← {s['main']}" for s in shape.values())
-    if not problems and RS.git("rev-parse", "HEAD^{tree}", cwd=wt) != RS.git("rev-parse", f"{rebased}^{{tree}}", cwd=wt):
-        made = run("commit-tree", "HEAD^{tree}", "-p", rebased, "-m",
+    if not problems and RS.git("rev-parse", f"{checked}^{{tree}}", cwd=wt) != RS.git("rev-parse", f"{rebased}^{{tree}}", cwd=wt):
+        made = run("commit-tree", f"{checked}^{{tree}}", "-p", rebased, "-m",
                    f"Re-parent the release's Alembic root on main's head ({roots})\n\n"
                    f"release_sync.py reparent {version}: old {old}, rebased on origin/main {rebased}", cwd=wt)
         if made.returncode != 0:
@@ -289,6 +295,9 @@ def reparent(version: str, old: str, *, wt) -> dict:
         event("release.reparent", version=version, old=old, new=old, left=[why])
         return {"status": status, "head": old, "why": why}
     run("checkout", "-q", "--detach", new, cwd=wt)
+    moved = None
+    if run("show-ref", "--verify", "--quiet", f"refs/heads/{br}", cwd=wt).returncode == 0:
+        moved = run("branch", "-f", br, new, cwd=wt)
     what = (f"{br} : migration re-parentée ({roots}), contrôle `release_sync.py reparent` passé, push --force-with-lease "
             + ("du rebase refait par le script, tel quel" if new == rebased
                else "du rebase refait par le script et d'un commit portant l'arbre contrôlé")
@@ -296,6 +305,9 @@ def reparent(version: str, old: str, *, wt) -> dict:
     left = [{"check": "other", "why": f"migration re-parentée ({roots}) : Security relit avant main le diff contre le rebase de "
                                      f"{old[:9]} refait par le script ({rebased[:9]} → {new[:9]}, dans le mail ; "
                                      "L5 § Protected paths)", "who": "governor", "refs": []}]
+    if moved is not None and moved.returncode != 0:
+        left.append({"check": "other", "why": f"la branche locale {br} n'a pas été déplacée sur {new[:9]} : "
+                                              f"{(moved.stderr or moved.stdout).strip()[:200]}", "who": "governor", "refs": []})
     skipped = sorted({x for s in shape.values() for x in s["skipped"]})
     if skipped:
         left.append({"check": "other", "why": f"une stack ou un staging qui a déjà appliqué la chaîne de la release saute "
