@@ -173,3 +173,91 @@ def test_the_python_gates_and_levels_match_the_typescript_contract():
 def rel_models():
     from guildery_gateway import release_models
     return release_models
+
+
+# ── la fiche d'une PR et son diff (B2b) ──
+
+def open_release(version="1.4.0", **pr_extra):
+    r = gh_release(version)
+    r["prs"][1] = {**r["prs"][1], "head": "b12", "sha": "c" * 40, "ci": "failing", "ci_failing": ["lint"], "tldr": "Le résumé", "size": "app code 3 lines",
+                   "last_commit": "2026-10-22T10:00:00Z", "review": {"at": "2026-10-21T10:00:00Z", "needs_fixes": False, "base_blocked": False, "base_wait": "",
+                                                                      "verdict": "verdict: ok", "url": "https://github.com/o/r/pull/12#c"}, **pr_extra}
+    return r
+
+
+def test_the_pr_sheet_carries_the_stage_and_what_the_v1_shows(client, cache):
+    cache([open_release(draft=False)])
+    body = client.get("/api/release/1.4.0/pr/12").json()
+    assert body["release"] == "1.4.0" and body["pull"]["n"] == 12 and body["pull"]["issues"] == [102]
+    assert (body["pull"]["stage"], body["reasonKey"]) == ("review", "commits_unreviewed")   # un commit après la revue
+    assert body["ci"] == "failing" and body["ciFailing"] == ["lint"] and body["tldr"] == "Le résumé" and body["size"] == "app code 3 lines"
+    assert body["review"]["verdict"] == "verdict: ok" and body["sessions"] == [] and "verdict" not in body
+    assert body["whyIssues"] == [{"n": 102, "title": "Une autre", "reason": []}]
+    assert json.dumps(body).count("null") == 0
+
+
+def test_the_stage_follows_the_sessions_the_verdicts_and_the_demos(client, cache):
+    from conftest import session
+    cache([open_release(last_commit="2026-10-01T10:00:00Z", draft=False)])
+    assert client.get("/api/release/1.4.0/pr/12").json()["pull"]["stage"] == "ready"
+    put("runtime/sessions/demo.json", json.dumps({"id": "demo", "role": "demo-12", "status": "running", "started_at": "2026-10-21T11:00:00Z", "scope": {"items": ["pr-12"]}, "cwd": "/x"}))
+    rel.forget()
+    try:
+        b = client.get("/api/release/1.4.0/pr/12").json()
+        assert (b["pull"]["stage"], b["reasonKey"]) == ("proving", "demo_running")
+        assert [(s["id"], s["role"], s["status"]) for s in b["sessions"]] == [("demo", "demo-12", "running")]
+        assert client.get("/api/release/1.4.0").json()["build"]["pulls"][1]["stage"] == "proving"
+    finally:
+        (HOME / "runtime/sessions/demo.json").unlink()
+        rel.forget()
+    assert client.get("/api/release/1.4.0").json()["build"]["pulls"][0]["stage"] == "merged"
+
+
+def test_the_pr_sheet_is_found_only_inside_its_release(client, cache):
+    cache([open_release(), gh_release("1.5.0") | {"prs": [{"number": 99, "title": "x", "url": "u", "state": "OPEN", "draft": False, "issues": [], "labels": [], "milestone": "1.5.0"}]}])
+    assert client.get("/api/release/1.4.0/pr/99").status_code == 404      # la PR d'une autre release
+    assert client.get("/api/release/1.5.0/pr/99").status_code == 200
+    for bad in ("abc", "-1", "1234567", "12.5"):
+        assert client.get(f"/api/release/1.4.0/pr/{bad}").status_code == 404
+        assert client.get(f"/api/release/1.4.0/pr/{bad}/diff").status_code == 404
+    assert client.get("/api/release/9.9.9/pr/12").status_code == 404
+
+
+def test_the_diff_validates_ctx_checks_the_release_and_reports_a_missing_diff(client, cache, monkeypatch):
+    cache([open_release()])
+    assert client.get("/api/release/1.4.0/pr/12/diff?ctx=zzz").status_code == 400
+    assert client.get("/api/release/1.4.0/pr/99/diff").status_code == 404
+    r = client.get("/api/release/1.4.0/pr/12/diff")   # pas de dépôt local dans l'état factice : le diff est absent
+    assert r.status_code == 404 and "error" in r.json()
+    calls = []
+    from guildery_gateway import v1
+    monkeypatch.setattr(v1.load(), "pr_diff", lambda n, ctx: calls.append((n, ctx)) or {"n": n, "ctx": ctx, "files": [{"path": "a", "hunks": []}]})
+    ok = client.get("/api/release/1.4.0/pr/12/diff?ctx=fn")
+    assert ok.status_code == 200 and ok.json()["files"][0]["path"] == "a" and calls == [(12, "fn")]
+
+
+def test_a_huge_diff_is_capped(client, cache, monkeypatch):
+    from guildery_gateway import v1
+    cache([open_release()])
+    monkeypatch.setattr(rel, "DIFF_CAP", 300)
+    files = [{"path": f"f{i}", "hunks": [{"header": "@@", "lines": [{"t": "+", "text": "x" * 100}]}]} for i in range(5)]
+    monkeypatch.setattr(v1.load(), "pr_diff", lambda n, ctx: {"n": n, "ctx": ctx, "files": files})
+    d = client.get("/api/release/1.4.0/pr/12/diff").json()
+    assert d["truncated"] is True and 1 <= len(d["files"]) < 5 and d["omitted"] == 5 - len(d["files"])
+
+
+def test_the_pr_sheet_models_match_the_typescript_contract():
+    ts = (ROOT / "console2/contract-guildery/releases.ts").read_text(encoding="utf-8")
+    m = rel_models()
+    for name in ("PullSessionView", "PullReviewView", "PullVerdictView", "PullDemoView", "WhyIssueView"):
+        body = re.search(rf"export type {name} = \{{(.*?)\}};", ts, re.S)[1]
+        assert set(re.findall(r"(\w+)\??:", body)) == set(getattr(m, name).model_fields), name
+    sheet = re.search(r"export type ReleasePullDetailView = \{(.*?)\n\};", ts, re.S)[1].replace("PullView & { stage: PullStage }", "PullView")
+    assert set(re.findall(r"(\w+)\??:", sheet)) - {"string", "unknown"} == set(m.ReleasePullDetailView.model_fields)
+    stage = re.search(r'export type PullStage = ([^;]*);', ts)[1]
+    assert tuple(re.findall(r'"(\w+)"', stage)) == pr_stage_stages()
+
+
+def pr_stage_stages():
+    from guildery_gateway.pr_stage import STAGES
+    return STAGES

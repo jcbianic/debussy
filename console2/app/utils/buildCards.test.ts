@@ -29,3 +29,10 @@ test("une PR fermée n'est pas une carte, une URL hors GitHub n'est pas un lien"
 });
 
 test("sans section build, aucune carte", () => assert.deepEqual(buildCards(d(undefined)), []));
+
+test("l'étape de la passerelle place la carte dans sa colonne, « à toi » sur ready", () => {
+  const stages = ["building", "fixes", "review", "proving", "ready", "mergeq", "merged"] as const;
+  const cs = buildCards(d({ integrated: false, todo: [], pulls: stages.map((stage, i) => ({ n: i + 1, title: stage, state: "open" as const, stage })) }));
+  assert.deepEqual(cs.map((c) => c.step), ["building", "building", "review", "review", "awaiting-verdict", "landing", "delivered"]);
+  assert.deepEqual(cs.map((c) => c.needsYou === true), [false, false, false, false, true, false, false]);
+});

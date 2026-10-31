@@ -24,3 +24,23 @@ export function relayRelease(coreUrl: string, id: string, doFetch: typeof fetch 
   if (!RELEASE_ID.test(id)) return Promise.resolve({ status: 400, message: "Identifiant de release invalide" });
   return coreUrl ? relay(coreUrl, `/api/release/${encodeURIComponent(id)}`, doFetch) : Promise.resolve({ status: 404, message: "Cette console n'a pas de releases réelles (données simulées)" });
 }
+
+export const PR_NUMBER = /^\d{1,6}$/;
+export const DIFF_CTX = ["3", "fn", "all"] as const;
+const NO_RELEASES = "Cette console n'a pas de releases réelles (données simulées)";
+
+// La fiche d'une PR de la release (`GET /api/release/{id}/pr/{n}`) : id et n validés avant tout appel.
+export function relayReleasePull(coreUrl: string, id: string, n: string, doFetch: typeof fetch = fetch): Promise<Relayed> {
+  if (!RELEASE_ID.test(id)) return Promise.resolve({ status: 400, message: "Identifiant de release invalide" });
+  if (!PR_NUMBER.test(n)) return Promise.resolve({ status: 400, message: "Numéro de PR invalide" });
+  return coreUrl ? relay(coreUrl, `/api/release/${encodeURIComponent(id)}/pr/${n}`, doFetch) : Promise.resolve({ status: 404, message: NO_RELEASES });
+}
+
+// Son diff (`…/diff?ctx=3|fn|all`, 3 par défaut) : lu par la passerelle dans le checkout local, jamais construit d'après un chemin du navigateur.
+export function relayReleasePullDiff(coreUrl: string, id: string, n: string, ctx: string | undefined, doFetch: typeof fetch = fetch): Promise<Relayed> {
+  if (!RELEASE_ID.test(id)) return Promise.resolve({ status: 400, message: "Identifiant de release invalide" });
+  if (!PR_NUMBER.test(n)) return Promise.resolve({ status: 400, message: "Numéro de PR invalide" });
+  const c = ctx ?? "3";
+  if (!(DIFF_CTX as readonly string[]).includes(c)) return Promise.resolve({ status: 400, message: "ctx : 3, fn ou all" });
+  return coreUrl ? relay(coreUrl, `/api/release/${encodeURIComponent(id)}/pr/${n}/diff?ctx=${c}`, doFetch) : Promise.resolve({ status: 404, message: NO_RELEASES });
+}

@@ -190,6 +190,61 @@ class PullView(View):
     labels: list[str] | None = None
     issues: list[int] | None = None
     draft: bool | None = None
+    stage: Literal["merged", "building", "review", "fixes", "mergeq", "proving", "ready"] | None = None   # pr_stage.py, la règle de la v1
+
+
+class PullSessionView(View):
+    id: str
+    role: str
+    status: str
+    startedAt: str | None = None
+
+
+class PullReviewView(View):
+    verdict: str
+    at: str | None = None
+    url: str | None = None
+    needsFixes: bool | None = None
+    baseBlocked: bool | None = None
+    baseWait: str | None = None
+
+
+class PullVerdictView(View):
+    kind: str
+    at: str
+    handled: bool
+
+
+class PullDemoView(View):
+    path: str
+    kind: str
+
+
+class WhyIssueView(View):
+    n: int
+    title: str
+    reason: list[str]
+
+
+class ReleasePullDetailView(View):
+    """GET /api/release/{id}/pr/{n} : une PR de la release et ce que la v1 en montre au clic (prCard, renderDetail)."""
+    rev: str
+    at: str
+    release: str
+    pull: PullView
+    reasonKey: str
+    reasonArgs: dict
+    ci: Literal["ok", "pending", "failing"] | None = None
+    ciFailing: list[str] | None = None
+    tldr: str | None = None
+    size: str | None = None
+    review: PullReviewView | None = None
+    verdict: PullVerdictView | None = None
+    sessions: list[PullSessionView]
+    demos: list[PullDemoView] | None = None
+    stackedOn: int | None = None
+    whyIssues: list[WhyIssueView] | None = None
+    unavailable: list[str]
 
 
 class CiRunView(View):

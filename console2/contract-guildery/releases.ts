@@ -96,8 +96,32 @@ export type ReviewSection = {
 
 export type CheckLevel = "ok" | "info" | "warn" | "bad"; // « info » : un point sans conséquence sur la porte (mise au carré de la v1)
 export type CheckView = { id: string; level: CheckLevel; label: string; detail?: string; nums?: number[] };
-export type PullView = { n: number; title: string; url?: string; state: "draft" | "open" | "merged" | "closed"; additions?: number; deletions?: number; labels?: string[]; issues?: number[]; draft?: boolean };
+// L'étape d'une PR, la règle `prStage` de la v1 (gateway pr_stage.py). Colonnes du Build : building|fixes → Build, review|proving → Revue PR,
+// ready → À valider (« à toi »), mergeq → Intégration, merged → Livrée.
+export type PullStage = "merged" | "building" | "review" | "fixes" | "mergeq" | "proving" | "ready";
+export type PullView = { n: number; title: string; url?: string; state: "draft" | "open" | "merged" | "closed"; additions?: number; deletions?: number; labels?: string[]; issues?: number[]; draft?: boolean; stage?: PullStage };
 export type CiRunView = { sha?: string; state: "pass" | "fail" | "pending"; at?: string; label?: string };
+
+// GET /api/release/{id}/pr/{n} : la fiche d'une PR de la release, lue sans appel réseau. Les textes de raison sont rendus par la console
+// d'après `reasonKey` (merged, worker_running, review_running, draft, approved, director_feedback, never_reviewed, commits_unreviewed,
+// base_blocked, fixes_requested, demo_running, demo_due, review_ok) et `reasonArgs` (horodatages ISO bruts : at, since, wait).
+export type PullSessionView = { id: string; role: string; status: string; startedAt?: string };
+export type PullReviewView = { verdict: string; at?: string; url?: string; needsFixes?: boolean; baseBlocked?: boolean; baseWait?: string };
+export type PullVerdictView = { kind: string; at: string; handled: boolean };
+export type PullDemoView = { path: string; kind: string };
+export type WhyIssueView = { n: number; title: string; reason: string[] };
+export type ReleasePullDetailView = {
+  rev: string; at: string; release: string; pull: PullView & { stage: PullStage };
+  reasonKey: string; reasonArgs: Record<string, unknown>;
+  ci?: "ok" | "pending" | "failing"; ciFailing?: string[]; tldr?: string; size?: string;
+  review?: PullReviewView; verdict?: PullVerdictView;
+  sessions: PullSessionView[]; demos?: PullDemoView[]; stackedOn?: number; whyIssues?: WhyIssueView[];
+  unavailable: ReleaseFeature[];
+};
+// GET /api/release/{id}/pr/{n}/diff?ctx=3|fn|all : `pr_diff` de la v1 ; au-delà d'un plafond, les derniers fichiers sont omis.
+export type PullDiffLine = { t: "+" | "-" | " "; old: number | null; new: number | null; text: string };
+export type PullDiffFile = { path: string; previous: string | null; status: string; additions: number; deletions: number; binary: boolean; hunks: { header: string; lines: PullDiffLine[] }[] };
+export type PullDiffView = { n: number; sha: string; base: string; ctx: "3" | "fn" | "all"; files: PullDiffFile[]; truncated?: boolean; omitted?: number };
 
 export type ReleaseDetailView = {
   rev: string; at: string; row: ReleaseRowView;

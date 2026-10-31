@@ -16,12 +16,13 @@ import threading
 import time
 from pathlib import Path
 
-from . import v1
+from . import pr_stage, v1
 from .clock import now_iso
 from .release_models import (
+    WhyIssueView,
     BudgetView, BuildSection, CheckView, CiRunView, CiSection, Counts, Debt, Dimension, Facts, FindingAnswer, FindingView, GateView,
-    GrillAnswer, GrillOption, GrillQuestionView, GrillSection, PostmortemSection, PullView, Recommendation, ReleaseDetailView,
-    ReleaseRowView, ReleasesView, ReviewSection, ScopeSection, ShipSection, StraightenSection, TicketView,
+    GrillAnswer, GrillOption, GrillQuestionView, GrillSection, PostmortemSection, PullDemoView, PullReviewView, PullSessionView, PullVerdictView, PullView, Recommendation, ReleaseDetailView,
+    ReleasePullDetailView, ReleaseRowView, ReleasesView, ReviewSection, ScopeSection, ShipSection, StraightenSection, TicketView,
 )
 
 # Ce que l'extension ne sait pas dire, nommé comme `unavailable` du snapshot. `budget` et `commands` : voir le contrat.
@@ -29,7 +30,10 @@ UNAVAILABLE = ["scope-priorities", "scope-estimates", "budget", "publish", "inci
 TTL_S = 20.0            # une liste calcule release_view de chaque release (le grill de 1.6.0 pèse 58 questions) : pas à chaque requête
 LATER = "later"
 _lock = threading.Lock()
-_memo: dict = {"at": 0.0, "key": None, "list": None, "views": {}}
+_memo: dict = {"at": 0.0, "key": None, "list": None, "views": {}, "ctx": None}
+_diff_lock = threading.Lock()   # un diff à la fois : git sur le checkout du produit
+DIFF_CTX = ("3", "fn", "all")  # = DIFF_CTX de bin/console
+DIFF_CAP = 2_000_000            # octets de JSON au plus par réponse de diff
 
 
 def gh_file() -> Path:
@@ -214,7 +218,7 @@ def _ordered(rows: list[ReleaseRowView], plan: dict) -> list[ReleaseRowView]:
     return out
 
 
-def _compute() -> tuple[ReleasesView, dict[str, dict]]:
+def _compute() -> tuple[ReleasesView, dict[str, dict], dict]:
     m = v1.load()
     m.gh_cache_load()
     raw = m.CACHE.get("gh") or []
@@ -239,18 +243,20 @@ def _compute() -> tuple[ReleasesView, dict[str, dict]]:
     props = (m.CACHE.get("newrel") or {}).get("proposals")
     body = ReleasesView(rev="", at=now_iso(), base=base, next=props or None, releases=rows, unavailable=list(UNAVAILABLE))
     body.rev = hashlib.sha1(json.dumps(body.model_dump(mode="json", exclude={"rev", "at"}), sort_keys=True, default=str).encode()).hexdigest()[:12]
-    return body, views
+    # Les sources de pr_stage, celles de S.running, S.verdicts et des démos de la v1, appelées et non copiées.
+    ctx = {"running": [s for s in sess if s["status"] == "running"], "verdicts": m.pr_verdicts(msgs)[0], "demos": m.demos()}
+    return body, views, ctx
 
 
-def _fresh() -> tuple[ReleasesView, dict[str, dict]]:
+def _fresh() -> tuple[ReleasesView, dict[str, dict], dict]:
     key = (_mtime(gh_file()), _mtime(plan_file()))
     with _lock:
         if _memo["list"] is not None and _memo["key"] == key and time.time() - _memo["at"] < TTL_S:
-            return _memo["list"], _memo["views"]
-    body, views = _compute()
+            return _memo["list"], _memo["views"], _memo["ctx"]
+    body, views, ctx = _compute()
     with _lock:
-        _memo.update(at=time.time(), key=key, list=body, views=views)
-    return body, views
+        _memo.update(at=time.time(), key=key, list=body, views=views, ctx=ctx)
+    return body, views, ctx
 
 
 def listing() -> ReleasesView:
@@ -260,7 +266,7 @@ def listing() -> ReleasesView:
 def forget() -> None:
     """Oublie le calcul (tests, et une commande d'écriture quand il y en aura)."""
     with _lock:
-        _memo.update(at=0.0, key=None, list=None, views={})
+        _memo.update(at=0.0, key=None, list=None, views={}, ctx=None)
 
 
 # ── détail ──
@@ -285,12 +291,13 @@ def _question(q: dict, ans: dict, follow: dict, high_only=False) -> GrillQuestio
         settled=_settled(a))
 
 
-def _pull(p: dict) -> PullView:
+def _pull(p: dict, ctx: dict | None = None) -> PullView:
     st = p.get("state")
     state = "merged" if st == "MERGED" or p.get("merged") else "closed" if st == "CLOSED" else "draft" if p.get("draft") else "open"
     return PullView(n=p["number"], title=p.get("title") or "", url=p.get("url"), state=state, additions=p.get("additions"),
                     deletions=p.get("deletions"), labels=_names(p.get("labels")) or None,
-                    issues=[n for n in p.get("issues") or [] if isinstance(n, int)] or None, draft=True if p.get("draft") else None)
+                    issues=[n for n in p.get("issues") or [] if isinstance(n, int)] or None, draft=True if p.get("draft") else None,
+                    stage=pr_stage.pr_stage(p, ctx["running"], ctx["verdicts"], ctx["demos"])[0] if ctx else None)
 
 
 def _ticket(i: dict, prs: dict[int, str]) -> TicketView:
@@ -302,7 +309,7 @@ def _ticket(i: dict, prs: dict[int, str]) -> TicketView:
 
 
 def detail(ident: str) -> ReleaseDetailView | None:
-    listing_, views = _fresh()
+    listing_, views, ctx = _fresh()
     row = next((r for r in listing_.releases if r.id == ident), None)
     if not row:
         return None
@@ -326,7 +333,7 @@ def detail(ident: str) -> ReleaseDetailView | None:
         gate = grill.get("gate") or {}
         sections["grill"] = GrillSection(open=bool(gate.get("open")), waived=True if gate.get("waived") else None, reason=gate.get("reason") or None,
                                          unanswered=gate.get("unanswered") or [], questions=[_question(q, grill.get("answers") or {}, grill.get("follow") or {}) for q in qs])
-    sections["build"] = BuildSection(pulls=[_pull(p) for p in view.get("prs") or []], integrated=bool(rev.get("integrated")), todo=rev.get("todo") or [])
+    sections["build"] = BuildSection(pulls=[_pull(p, ctx) for p in view.get("prs") or []], integrated=bool(rev.get("integrated")), todo=rev.get("todo") or [])
     doc = rev.get("doc") or {}
     if doc:
         ra = rev.get("answers") or {}
@@ -353,3 +360,59 @@ def detail(ident: str) -> ReleaseDetailView | None:
     facts = view.get("facts") or {}
     sections["facts"] = Facts(costUsd=round(float(facts.get("cost_usd") or 0), 2), sessions=int(facts.get("count") or 0))
     return ReleaseDetailView(rev=listing_.rev, at=now_iso(), row=row, unavailable=list(UNAVAILABLE), **{k: v for k, v in sections.items() if v is not None})
+
+
+# ── la fiche d'une PR et son diff ──
+
+def _pr_row(ident: str, n: int) -> tuple[ReleasesView, dict, dict, dict] | None:
+    """(liste, vue de la release, contexte, PR) : la PR doit appartenir à la release vivante `ident`, sinon None."""
+    listing_, views, ctx = _fresh()
+    view = views.get(ident)
+    pr = next((p for p in (view or {}).get("prs") or [] if p.get("number") == n), None)
+    return (listing_, view, ctx, pr) if pr else None
+
+
+def pull_detail(ident: str, n: int) -> ReleasePullDetailView | None:
+    """Ce que la v1 montre d'une PR au clic : son étape et sa raison (pr_stage), CI, TL;DR, revue, verdict du Directeur, sessions,
+    démos, empilement, « Pourquoi ? ». Lu dans la vue mémorisée : aucun appel réseau."""
+    hit = _pr_row(ident, n)
+    if not hit:
+        return None
+    listing_, view, ctx, p = hit
+    stage, key, args = pr_stage.pr_stage(p, ctx["running"], ctx["verdicts"], ctx["demos"])
+    rev = p.get("review") or {}
+    v = pr_stage.live_verdict(p, ctx["verdicts"])
+    sess = pr_stage.sessions_on(pr_stage.pr_keys(p), ctx["running"], p)
+    wanted = set(p.get("issues") or [])
+    why = [WhyIssueView(n=i["number"], title=i.get("title") or "", reason=[str(x) for x in i.get("reason") or []])
+           for i in view.get("issues") or [] if isinstance(i, dict) and i.get("number") in wanted]
+    media = [PullDemoView(path=d["path"], kind=d["kind"]) for d in ctx["demos"] if d.get("num") in pr_stage.pr_keys(p) and d.get("kind") != "md"]
+    return ReleasePullDetailView(
+        rev=listing_.rev, at=now_iso(), release=ident, pull=_pull(p, ctx), reasonKey=key, reasonArgs={k: v_ for k, v_ in args.items() if v_ is not None},
+        ci=p.get("ci") if p.get("ci") in ("ok", "pending", "failing") else None, ciFailing=[str(x) for x in p.get("ci_failing") or [] if x] or None,
+        tldr=p.get("tldr") or None, size=p.get("size") or None,
+        review=PullReviewView(verdict=rev.get("verdict") or "", at=rev.get("at"), url=rev.get("url"), needsFixes=True if rev.get("needs_fixes") else None,
+                              baseBlocked=True if rev.get("base_blocked") else None, baseWait=rev.get("base_wait") or None) if rev else None,
+        verdict=PullVerdictView(kind=v["verdict"], at=v.get("at") or "", handled=bool(v.get("handled"))) if v else None,
+        sessions=[PullSessionView(id=str(s.get("id") or ""), role=s.get("role") or "", status=s.get("status") or "", startedAt=s.get("started_at")) for s in sess],
+        demos=media or None, stackedOn=p.get("stacked_on") if isinstance(p.get("stacked_on"), int) else None, whyIssues=why or None,
+        unavailable=list(UNAVAILABLE))
+
+
+def pull_diff(ident: str, n: int, ctx: str) -> dict | None:
+    """`pr_diff` de la v1 en processus (mêmes contextes `3|fn|all`, même cache par sha), un à la fois, plafonné à DIFF_CAP octets :
+    les fichiers au-delà sont omis (`truncated`, `omitted`). None : PR hors de la release ; {"error"} : la v1 ne peut pas le lire."""
+    if not _pr_row(ident, n):
+        return None
+    m = v1.load()
+    with _diff_lock:
+        d = m.pr_diff(n, ctx)
+    if "error" in d:
+        return d
+    size, keep = 0, []
+    for f in d["files"]:
+        size += len(json.dumps(f, ensure_ascii=False))
+        if size > DIFF_CAP and keep:
+            break
+        keep.append(f)
+    return d if len(keep) == len(d["files"]) else {**d, "files": keep, "truncated": True, "omitted": len(d["files"]) - len(keep)}

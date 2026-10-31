@@ -179,6 +179,33 @@ def release(ident: str) -> JSONResponse:
     return respond(body.dump()) if body else respond(NOT_FOUND, 404)
 
 
+def _release_pr(n: str) -> int | None:
+    return int(n) if n.isdigit() and len(n) <= 6 else None
+
+
+@app.get("/api/release/{ident}/pr/{n}")
+def release_pr(ident: str, n: str) -> JSONResponse:
+    num = _release_pr(n)
+    body = rel_mod.pull_detail(ident, num) if num is not None and rel_mod.available() else None
+    return respond(body.dump()) if body else respond(NOT_FOUND, 404)
+
+
+@app.get("/api/release/{ident}/pr/{n}/diff")
+def release_pr_diff(ident: str, n: str, ctx: str = "3") -> JSONResponse:
+    """Le diff d'une PR de la release (`pr_diff` de la v1 : le checkout local du produit). ctx hors 3|fn|all : 400, comme la v1."""
+    num = _release_pr(n)
+    if num is None or not rel_mod.available():
+        return respond(NOT_FOUND, 404)
+    if ctx not in rel_mod.DIFF_CTX:
+        return respond({"ok": False, "error": {"code": "invalid", "message": "ctx : 3, fn ou all", "field": "ctx"}}, 400)
+    d = rel_mod.pull_diff(ident, num, ctx)
+    if d is None:
+        return respond(NOT_FOUND, 404)
+    if "error" in d:
+        return respond({"ok": False, "error": {"code": "invalid", "message": str(d["error"])}}, 404)
+    return respond(d)
+
+
 @app.get("/api/card/{task}")
 def card(task: str) -> JSONResponse:
     raw = SOURCE.pair()
