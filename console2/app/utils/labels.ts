@@ -139,6 +139,7 @@ export const L = {
     upcoming: "À venir", upcomingSub: "dont 1 en route", totalBudget: "Budget total", horizon: "Horizon", horizonSub: "fin de la dernière",
     searchLabel: "Aller à une release", searchPlaceholder: "1.4, majeure, notes…", searchHint: "pour chercher · glisse une ligne ou utilise ▲ ▼ pour réordonner. Le numéro de version suit l'ordre et le type.",
     noMatch: "Aucune release ne correspond.",
+    showMerged: (n: number) => (n === 1 ? "Afficher la release fusionnée" : `Afficher les ${n} releases fusionnées`), hideMerged: "Masquer les releases fusionnées", noneRunning: "Aucune release en cours",
     goTo: "Aller à", switchAria: "Changer de release", gatesAria: "Portes de la release", waitingAria: "Ce qui attend le Directeur",
     direction: "Direction fixée par le Directeur", cards: "Cartes", scopeOpen: "scope ouvert", deliveredWord: "livrées",
     cost: "Coût", costEst: "Coût estimé", days: "Jours", daysEst: "Jours estimés", pace: "Rythme", paceOk: "dans le rythme", paceLate: "en retard sur le rythme", paceEst: "estimation",

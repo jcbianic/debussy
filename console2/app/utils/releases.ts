@@ -78,6 +78,13 @@ export const DEFAULT_DAYS = 14;
 const addDays = (d: Date, n: number) => new Date(d.getTime() + n * DAY);
 export const isRunning = (r: Release) => !r.merged && !!r.startedAt;
 export const isPlanned = (r: Release) => !r.merged && !r.startedAt;
+// Les lignes de la liste des releases : sans recherche, les non fusionnées (plus les fusionnées si `withMerged`) ; une recherche non vide
+// porte sur toutes, fusionnées comprises, par version, titre et libellé du type. L'ordre reste celui reçu.
+export function listed(releases: Release[], versions: Record<string, string>, typeLabel: Record<string, string>, query: string, withMerged: boolean): Release[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return withMerged ? releases : releases.filter((r) => !r.merged);
+  return releases.filter((r) => `${versions[r.id]} ${r.title} ${typeLabel[r.type]}`.toLowerCase().includes(q));
+}
 
 // Début et fin visés de chaque release non fusionnée : la release en route démarre à sa date, les suivantes s'enchaînent.
 export function scheduleOf(releases: Release[], now: Date): Record<string, { start: Date; end: Date }> {

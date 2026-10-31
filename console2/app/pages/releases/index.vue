@@ -1,17 +1,23 @@
 <script setup lang="ts">
 // Page Releases : la cadence, l'ordre des releases à venir, le type et le budget de chacune. Réordonner change les numéros de version.
-import { DEFAULT_DAYS, budgetOf, gatesFor as gatesOfRelease, hasBudget, isPlanned, isRunning, type Release, type RelType } from "~/utils/releases";
+import { DEFAULT_DAYS, budgetOf, gatesFor as gatesOfRelease, hasBudget, isPlanned, isRunning, listed, type Release, type RelType } from "~/utils/releases";
 import { fmtNum } from "~/utils/releaseText";
 import { planAddCommand, type PlanForm } from "~/utils/releasePlan";
 import { NEW_NATURES, newReleaseCommand, type NewReleaseForm } from "~/utils/releaseNew";
 const R = L.releases;
 const rel = useReleases();
+const route = useRoute();
 const filter = ref("");
 const flt = ref<HTMLInputElement | null>(null);
 const dragging = ref<string | null>(null);
 const over = ref<string | null>(null);
 const live = computed(() => rel.releases.value.filter((r) => !r.merged));
-const shown = computed(() => { const q = filter.value.trim().toLowerCase(); return rel.releases.value.filter((r) => !q || `${rel.versions.value[r.id]} ${r.title} ${R.type[r.type]}`.toLowerCase().includes(q)); });
+// Les fusionnées sont repliées par défaut ; les montrer vit dans l'URL (?fusionnees=1) pour qu'un retour depuis le détail d'une fusionnée les retrouve.
+const withMerged = computed(() => route.query.fusionnees === "1");
+const mergedCount = computed(() => rel.releases.value.length - live.value.length);
+const toggleMerged = () => navigateTo({ path: route.path, query: { ...route.query, fusionnees: withMerged.value ? undefined : "1" } }, { replace: true });
+const searching = computed(() => !!filter.value.trim());
+const shown = computed(() => listed(rel.releases.value, rel.versions.value, R.type, filter.value, withMerged.value));
 const planned = computed(() => rel.next());
 const first = computed(() => (live.value[0]?.startedAt ? new Date(live.value[0].startedAt) : rel.today.value));
 const last = computed(() => rel.schedule.value[live.value.at(-1)!.id]!.end);
@@ -130,6 +136,8 @@ const drop = (e: DragEvent, id: string) => { e.preventDefault(); if (dragging.va
         <span class="r-bar"><i :data-tone="budgetOf(r, rel.today.value).toneDays" :style="{ width: Math.min(100, budgetOf(r, rel.today.value).pd) + '%' }" /></span></div>
       <div class="r-act"><button type="button" class="r-btn" :data-k="r.merged ? undefined : 'main'" @click="open(r)">{{ r.merged ? R.see : R.open }}</button></div>
     </div>
-    <div v-if="!shown.length" class="r-empty">{{ R.noMatch }}</div>
+    <div v-if="searching && !shown.length" class="r-empty">{{ R.noMatch }}</div>
+    <div v-if="!searching && !live.length" class="r-empty">{{ R.noneRunning }}</div>
   </div>
+  <div v-if="mergedCount" class="r-act" style="margin: 8px 0"><button type="button" class="r-btn" :aria-pressed="withMerged" @click="toggleMerged">{{ withMerged ? R.hideMerged : R.showMerged(mergedCount) }}</button></div>
 </template>

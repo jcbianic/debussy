@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { budgetTone, buildDone, dropPlanned, estCost, firstGate, freezeScope, gatesOf, movePlanned, phasesOf, readyToShip, scheduleOf, scopeRows, releaseVersions, waitingOf } from "./releases.ts";
+import { budgetTone, buildDone, dropPlanned, estCost, firstGate, freezeScope, gatesOf, listed, movePlanned, phasesOf, readyToShip, scheduleOf, scopeRows, releaseVersions, waitingOf } from "./releases.ts";
 import { acceptSuggestions, addIncident, answerQuestion, chooseSuggestion, closePostmortem, deliverAll, greenToMain, mergeRelease, publishTick, runCi, sayInGrill, setBullet, toggleTicket } from "./releaseOps.ts";
 import { makeReleases, RELEASE_BASE_VERSION } from "../data/releases.ts";
 
@@ -33,6 +33,17 @@ test("cadence : les releases planifiées s'enchaînent après la fin de la relea
   assert.equal(s.r3!.start.getTime(), s.r2!.end.getTime());
   assert.equal(s.r4!.start.getTime(), s.r3!.end.getTime());
   assert.equal((s.r2!.end.getTime() - s.r2!.start.getTime()) / 86_400_000, 21);
+});
+
+test("liste : les fusionnées repliées par défaut, montrées à la bascule, atteintes par la recherche", () => {
+  const rs = makeReleases(NOW);   // r1 fusionnée en tête, r2 en route, r3 à r5 planifiées
+  const versions = { r1: "1.4.4", r2: "1.5.2", r3: "1.6.0", r4: "1.6.1", r5: "2.0.0" };
+  const types = { patch: "Patch", minor: "Mineure", major: "Majeure" };
+  assert.equal(ids(listed(rs, versions, types, "", false)), "r2,r3,r4,r5", "sans recherche ni bascule : en cours et planifiées seulement");
+  assert.equal(ids(listed(rs, versions, types, "  ", false)), "r2,r3,r4,r5", "une recherche blanche ne compte pas");
+  assert.equal(ids(listed(rs, versions, types, "", true)), "r1,r2,r3,r4,r5", "la bascule rend les fusionnées, à leur place");
+  assert.equal(ids(listed(rs, versions, types, "1.4", false)), "r1", "la recherche trouve la fusionnée 1.4.4 sans la bascule");
+  assert.equal(ids(listed(rs, versions, types, "majeure", true)), "r5");
 });
 
 test("scope : la ligne de budget coupe au premier ticket qui dépasse", () => {
