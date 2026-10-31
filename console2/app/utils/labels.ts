@@ -144,6 +144,9 @@ export const L = {
     // Releases lues au cœur : lecture seule, et ce que le cœur ne dit pas.
     live: {
       readOnlyShort: "lecture seule · données du Guildery",
+      planAdd: { open: "Planifier une release", nature: "Nature", title: "Titre", titlePh: "Ce que la release doit apporter", direction: "Direction (facultatif)", directionPh: "Une ligne d'orientation", submit: "Ajouter au plan", sending: "Ajout…", cancel: "Annuler",
+        needTitle: "Le titre est obligatoire (200 caractères au plus, sur une ligne).", needDirection: "La direction tient sur une ligne de 200 caractères au plus.", added: "Release ajoutée au plan.", queueChanged: "La file a changé : elle vient d'être rechargée, range de nouveau." },
+      orderFailed: "Réordonnancement refusé",
       readOnly: "Lecture seule : les données viennent du Guildery, l'écriture n'est pas encore servie par la passerelle.",
       noBudget: "non fixé", noBudgetHint: "Aucun budget n'est fixé pour cette release : la v1 n'en a pas, il viendra du plan.",
       lot: "Un lot (auto ou dépendances) n'a ni cadrage, ni grill, ni revue, ni notes : seule sa livraison existe.",

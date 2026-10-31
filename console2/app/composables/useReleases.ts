@@ -2,7 +2,10 @@ import { makeReleases, RELEASE_BASE_VERSION } from "~/data/releases";
 import { dropPlanned, firstGate, gatesFor, isPlanned, movePlanned, releaseVersions, scheduleOf, waitingFor, type Release } from "~/utils/releases";
 import { addIncident, addObjective, sayInGrill, publishTick, runCi } from "~/utils/releaseOps";
 import { detailToState, rowToRelease } from "~/utils/releaseLive";
-import type { ReleaseCommandKind, ReleaseDetailView, ReleasesView } from "../../contract-guildery/releases";
+import { droppedIds, movedIds } from "~/utils/releasePlan";
+import { refusal } from "~/utils/refusal";
+import type { Receipt } from "@contract";
+import type { ReleaseCommand, ReleaseCommandKind, ReleaseDetailView, ReleasesView } from "../../contract-guildery/releases";
 
 const POLL_MS = 20_000;
 // Les releases lues au cœur, gardées d'un rafraîchissement à l'autre : tant qu'une release n'a pas changé, c'est le même objet, et l'état
@@ -72,9 +75,29 @@ export function useReleases() {
     catch (e) { detailError.value = { ...detailError.value, [id]: (e as { statusMessage?: string; message?: string }).statusMessage ?? (e as Error).message }; }
   }
 
-  // Démo seulement : réordonner, type, budget, et les gestes de la démo.
-  const move = (id: string, d: -1 | 1) => { demo.value = movePlanned(demo.value, id, d); };
-  const drop = (dragId: string, overId: string) => { demo.value = dropPlanned(demo.value, dragId, overId); };
+  // Une commande de release au cœur (le BFF répond toujours par un reçu) ; la liste est relue ensuite, que la commande ait réussi ou non
+  // (un refus « la file a changé » veut justement la file à jour).
+  const planError = useState("releases-plan-error", () => "");
+  const planBusy = useState("releases-plan-busy", () => false);
+  async function sendRelease(command: ReleaseCommand): Promise<Receipt> {
+    planBusy.value = true;
+    try {
+      const receipt = (await $fetch<Receipt>("/api/command", { method: "POST", body: command, headers: { "X-Guildery": "1" }, ignoreResponseError: true })) as Receipt;
+      planError.value = receipt.ok ? "" : `${L.releases.live.orderFailed} · ${refusal(receipt.error)}`;
+      await refresh();
+      return receipt;
+    } catch (e) {
+      planError.value = `${L.releases.live.orderFailed} · ${(e as Error).message}`;
+      return { ok: false, error: { code: "unavailable", message: (e as Error).message } };
+    } finally { planBusy.value = false; }
+  }
+  const planAdd = (command: Extract<ReleaseCommand, { kind: "release-plan-add" }>) => sendRelease(command);
+  const ordering = computed(() => live.value && canRelease("release-plan-order"));
+  const order = (ids: string[] | null) => { if (ids && !planBusy.value) void sendRelease({ kind: "release-plan-order", ids }); };
+
+  // Réordonner : en direct, la file complète part à la passerelle ; en démo, c'est local. Type, budget et gestes de la démo : démo seulement.
+  const move = (id: string, d: -1 | 1) => { if (live.value) order(movedIds(next(), id, d)); else demo.value = movePlanned(demo.value, id, d); };
+  const drop = (dragId: string, overId: string) => { if (live.value) order(droppedIds(next(), dragId, overId)); else demo.value = dropPlanned(demo.value, dragId, overId); };
   const setType = (id: string, t: Release["type"]) => { const r = demo.value.find((x) => x.id === id); if (r && !r.merged) r.type = t; };
   const setBudget = (id: string, k: "usd" | "days", v: number) => { const r = demo.value.find((x) => x.id === id); if (r) r.budget[k] = Math.max(1, Math.round(v) || 1); };
   const uid = () => Math.random().toString(36).slice(2, 8);
@@ -101,6 +124,6 @@ export function useReleases() {
     return () => { clearInterval(t); stop(); };
   }
 
-  return { reset, rev, canRelease, releases, live, available, simulated, today, versions, schedule, byId, label, fmtDate, gates, waiting, totalWaiting, next, move, drop, setType, setBudget, firstGate,
+  return { reset, rev, canRelease, ordering, planAdd, planError, planBusy, releases, live, available, simulated, today, versions, schedule, byId, label, fmtDate, gates, waiting, totalWaiting, next, move, drop, setType, setBudget, firstGate,
     say, ci, publish, incident, objective, gw, error, detailError, refresh, loadDetail, poll };
 }

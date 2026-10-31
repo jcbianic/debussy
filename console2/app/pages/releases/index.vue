@@ -2,6 +2,7 @@
 // Page Releases : la cadence, l'ordre des releases à venir, le type et le budget de chacune. Réordonner change les numéros de version.
 import { DEFAULT_DAYS, budgetOf, gatesFor as gatesOfRelease, hasBudget, isPlanned, isRunning, type Release, type RelType } from "~/utils/releases";
 import { fmtNum } from "~/utils/releaseText";
+import { planAddCommand, type PlanForm } from "~/utils/releasePlan";
 const R = L.releases;
 const rel = useReleases();
 const filter = ref("");
@@ -18,7 +19,19 @@ const todayPct = computed(() => Math.round(((rel.today.value.getTime() - first.v
 const totals = computed(() => ({ usd: live.value.reduce((n, r) => n + r.budget.usd, 0), days: live.value.reduce((n, r) => n + r.budget.days, 0) }));
 const fillPct = (r: Release) => (isRunning(r) ? Math.round(Math.min(100, budgetOf(r, rel.today.value).pd) * 10) / 10 : 0);
 const gatesFor = (r: Release) => (r.merged ? [] : gatesOfRelease(r));
-const ro = computed(() => rel.live.value);   // lu au cœur : pas de réordonnancement, de type ni de budget à régler d'ici
+const ro = computed(() => rel.live.value);   // lu au cœur : pas de type ni de budget à régler d'ici
+const canOrder = computed(() => !ro.value || rel.ordering.value);   // réordonner : en démo, ou si la passerelle sert release-plan-order
+const canAdd = computed(() => ro.value && rel.canRelease("release-plan-add"));
+const adding = ref(false);
+const form = reactive<PlanForm>({ type: "minor", title: "", direction: "" });
+const formError = ref("");
+async function submitAdd() {
+  const r = planAddCommand(form);
+  if ("field" in r) { formError.value = r.field === "title" ? R.live.planAdd.needTitle : R.live.planAdd.needDirection; return; }
+  formError.value = "";
+  const receipt = await rel.planAdd(r.command);
+  if (receipt.ok) { form.title = form.direction = ""; adding.value = false; }
+}
 const youCount = (r: Release) => (r.merged ? 0 : rel.waiting(r).length);
 const where = (r: Release) => { const g = gatesFor(r); const k = g.findIndex((x) => x.status !== "done"); return k < 0 ? R.allGatesPassed : `${k + 1}/${g.length} · ${R.gateName[g[k]!.id]}`; };
 const open = (r: Release) => navigateTo(`/releases/${r.id}/${rel.firstGate(r.state)}`);
@@ -28,7 +41,7 @@ function onKey(e: KeyboardEvent) { const t = e.target as HTMLElement; if (e.key 
 onMounted(() => window.addEventListener("keydown", onKey));
 onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
 const dragStart = (e: DragEvent, id: string) => { dragging.value = id; e.dataTransfer && (e.dataTransfer.effectAllowed = "move"); try { e.dataTransfer?.setData("text/plain", id); } catch { /* le glisser reste suivi par la page */ } };
-const dragOver = (e: DragEvent, id: string) => { if (dragging.value && isPlanned(rel.byId(id)!)) { e.preventDefault(); over.value = id; } };
+const dragOver = (e: DragEvent, id: string) => { if (canOrder.value && dragging.value && isPlanned(rel.byId(id)!)) { e.preventDefault(); over.value = id; } };
 const drop = (e: DragEvent, id: string) => { e.preventDefault(); if (dragging.value) rel.drop(dragging.value, id); dragging.value = over.value = null; };
 </script>
 
@@ -51,11 +64,26 @@ const drop = (e: DragEvent, id: string) => { e.preventDefault(); if (dragging.va
 
   <div class="r-search"><label class="r-cap" for="r-flt">{{ R.searchLabel }}</label><input id="r-flt" ref="flt" v-model="filter" type="search" :placeholder="R.searchPlaceholder" autocomplete="off"><span class="r-cap"><kbd class="r-kbd">/</kbd> {{ R.searchHint }}</span></div>
 
+  <section v-if="canAdd" class="r-tlcard r-planadd" :aria-label="R.live.planAdd.open">
+    <button v-if="!adding" type="button" class="r-btn" data-k="main" @click="adding = true">{{ R.live.planAdd.open }}</button>
+    <form v-else @submit.prevent="submitAdd" style="display: grid; gap: 8px">
+      <div class="r-seg" role="group" :aria-label="R.live.planAdd.nature"><button v-for="k in types" :key="k" type="button" :aria-pressed="form.type === k" @click="form.type = k">{{ R.type[k] }}</button></div>
+      <label class="r-cap" for="pa-title">{{ R.live.planAdd.title }}</label>
+      <input id="pa-title" v-model="form.title" type="text" maxlength="200" required :placeholder="R.live.planAdd.titlePh" autocomplete="off">
+      <label class="r-cap" for="pa-dir">{{ R.live.planAdd.direction }}</label>
+      <input id="pa-dir" v-model="form.direction" type="text" maxlength="200" :placeholder="R.live.planAdd.directionPh" autocomplete="off">
+      <div v-if="formError" class="r-cap" role="alert" style="color: var(--sk-bad)">{{ formError }}</div>
+      <div class="r-act"><button type="submit" class="r-btn" data-k="main" :disabled="rel.planBusy.value">{{ rel.planBusy.value ? R.live.planAdd.sending : R.live.planAdd.submit }}</button>
+        <button type="button" class="r-btn" :disabled="rel.planBusy.value" @click="adding = false; formError = ''">{{ R.live.planAdd.cancel }}</button></div>
+    </form>
+  </section>
+  <div v-if="rel.planError.value" class="r-cap" role="alert" style="color: var(--sk-bad); margin: 8px 0">{{ rel.planError.value }}</div>
+
   <div class="r-rlist">
-    <div v-for="r in shown" :key="r.id" class="r-rrow" :data-rid="r.id" :data-pin="!isPlanned(r) || undefined" :draggable="isPlanned(r) && !ro" :data-drag="dragging === r.id || undefined" :data-drop="(over === r.id && dragging !== r.id) || undefined"
-         @dragstart="isPlanned(r) && dragStart($event, r.id)" @dragover="dragOver($event, r.id)" @drop="drop($event, r.id)" @dragend="dragging = over = null">
+    <div v-for="r in shown" :key="r.id" class="r-rrow" :data-rid="r.id" :data-pin="!isPlanned(r) || undefined" :draggable="isPlanned(r) && canOrder && !rel.planBusy.value" :data-drag="dragging === r.id || undefined" :data-drop="(over === r.id && dragging !== r.id) || undefined"
+         @dragstart="isPlanned(r) && canOrder && dragStart($event, r.id)" @dragover="dragOver($event, r.id)" @drop="drop($event, r.id)" @dragend="dragging = over = null">
       <div class="r-grip"><UIcon v-if="!isPlanned(r)" name="i-lucide-lock" class="size-4" :title="r.merged ? R.pinnedMerged : R.pinnedRunning" />
-        <template v-else><button type="button" :aria-label="R.up(rel.versions.value[r.id]!)" :disabled="ro || planned.indexOf(r.id) === 0" @click="rel.move(r.id, -1)">▲</button><button type="button" :aria-label="R.down(rel.versions.value[r.id]!)" :disabled="ro || planned.indexOf(r.id) === planned.length - 1" @click="rel.move(r.id, 1)">▼</button></template></div>
+        <template v-else><button type="button" :aria-label="R.up(rel.versions.value[r.id]!)" :disabled="!canOrder || rel.planBusy.value || planned.indexOf(r.id) === 0" @click="rel.move(r.id, -1)">▲</button><button type="button" :aria-label="R.down(rel.versions.value[r.id]!)" :disabled="!canOrder || rel.planBusy.value || planned.indexOf(r.id) === planned.length - 1" @click="rel.move(r.id, 1)">▼</button></template></div>
       <div><div class="v">{{ rel.versions.value[r.id] }}</div><span class="r-cap">{{ r.merged ? R.merged : `${rel.fmtDate(rel.schedule.value[r.id]!.start)} → ${rel.fmtDate(rel.schedule.value[r.id]!.end)}` }}</span></div>
       <div class="r-ttl"><b>{{ r.title }}</b><span>{{ r.merged ? R.mergedSub : isRunning(r) ? R.running(where(r)) : R.planned }}</span>
         <span v-if="!r.merged" class="r-frise" aria-hidden="true"><i v-for="g in gatesFor(r)" :key="g.id" :data-st="g.status" /></span>
