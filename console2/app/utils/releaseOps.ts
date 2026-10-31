@@ -34,6 +34,9 @@ export function chooseSuggestion(f: Finding, id: string) {
   f.chosen = id;
   f.verdict = sg.patch.length ? "fix" : "issue";
 }
+// Revue en direct : la réponse à un constat, telle que la passerelle la sert (`review-answer` = /api/review/answer de la v1). `issue` = « Issue de suivi ».
+export const reviewAnswerCommand = (releaseId: string, finding: string, verdict: Verdict, note = "") =>
+  ({ kind: "review-answer" as const, id: releaseId, finding, verdict, ...(note.trim() ? { note: note.trim() } : {}) });
 export const setVerdict = (f: Finding, v: Verdict) => { f.verdict = f.verdict === v ? null : v; };
 
 export const fixCheck = (s: ReleaseState, id: string) => { const c = s.checks.find((x) => x.id === id); if (c) c.ok = true; };

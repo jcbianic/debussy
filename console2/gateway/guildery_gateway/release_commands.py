@@ -42,3 +42,8 @@ def dispatch(raw: dict) -> dict:
     from . import releases   # import tardif : releases lit ce registre
     releases.forget()
     return out
+
+
+# Le registre : une ligne par lot d'écriture servi.
+from . import release_review  # noqa: E402
+HANDLERS["review-answer"] = release_review.handle

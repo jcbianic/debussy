@@ -51,7 +51,7 @@ def test_the_list_maps_a_running_release(client, cache):
     cache([gh_release("1.4.0")], newrel={"proposals": {"patch": "1.4.1", "minor": "1.5.0", "major": "2.0.0"}})
     body = client.get("/api/releases").json()
     assert body["next"] == {"patch": "1.4.1", "minor": "1.5.0", "major": "2.0.0"}
-    assert {"budget", "commands", "publish"} <= set(body["unavailable"])   # jamais simulé : nommé
+    assert {"budget", "publish"} <= set(body["unavailable"])   # jamais simulé : nommé
     (r,) = body["releases"]
     assert r["id"] == "1.4.0" and r["kind"] == "release" and r["status"] == "running" and r["type"] == "minor" and r["pinned"] is True
     assert r["branch"] == "release/1.4.0" and r["head"] == "a" * 40 and r["order"] == 0
