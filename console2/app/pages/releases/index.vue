@@ -3,6 +3,7 @@
 import { DEFAULT_DAYS, budgetOf, gatesFor as gatesOfRelease, hasBudget, isPlanned, isRunning, type Release, type RelType } from "~/utils/releases";
 import { fmtNum } from "~/utils/releaseText";
 import { planAddCommand, type PlanForm } from "~/utils/releasePlan";
+import { NEW_NATURES, newReleaseCommand, type NewReleaseForm } from "~/utils/releaseNew";
 const R = L.releases;
 const rel = useReleases();
 const filter = ref("");
@@ -31,6 +32,18 @@ async function submitAdd() {
   formError.value = "";
   const receipt = await rel.planAdd(r.command);
   if (receipt.ok) { form.title = form.direction = ""; adding.value = false; }
+}
+const canLaunch = computed(() => ro.value && rel.canRelease("release-new"));
+const launching = ref(false);
+const nform = reactive<NewReleaseForm>({ nature: "mineure", word: "", text: "", issues: "", note: "" });
+const nerror = ref("");
+async function submitNew() {
+  const r = newReleaseCommand(nform);
+  if ("field" in r) { const N = R.live.newRelease; nerror.value = { word: N.needWord, text: N.needDirection, issues: N.needIssues, note: N.needNote }[r.field]; return; }
+  nerror.value = "";
+  if (!window.confirm(R.live.newRelease.confirm(r.command.version))) return;
+  const receipt = await rel.launchRelease(r.command);
+  if (receipt.ok) { nform.word = nform.text = nform.issues = nform.note = ""; launching.value = false; }
 }
 const youCount = (r: Release) => (r.merged ? 0 : rel.waiting(r).length);
 const where = (r: Release) => { const g = gatesFor(r); const k = g.findIndex((x) => x.status !== "done"); return k < 0 ? R.allGatesPassed : `${k + 1}/${g.length} · ${R.gateName[g[k]!.id]}`; };
@@ -77,6 +90,24 @@ const drop = (e: DragEvent, id: string) => { e.preventDefault(); if (dragging.va
         <button type="button" class="r-btn" :disabled="rel.planBusy.value" @click="adding = false; formError = ''">{{ R.live.planAdd.cancel }}</button></div>
     </form>
   </section>
+  <section v-if="canLaunch" class="r-tlcard r-newrel" :aria-label="R.live.newRelease.open">
+    <button v-if="!launching" type="button" class="r-btn" data-k="main" @click="launching = true">{{ R.live.newRelease.open }}</button>
+    <form v-else @submit.prevent="submitNew" style="display: grid; gap: 8px">
+      <div class="r-seg" role="group" :aria-label="R.live.newRelease.nature"><button v-for="k in NEW_NATURES" :key="k" type="button" :aria-pressed="nform.nature === k" @click="nform.nature = k">{{ k }}</button></div>
+      <label class="r-cap" for="nr-word">{{ R.live.newRelease.word }}</label>
+      <input id="nr-word" v-model="nform.word" type="text" maxlength="24" required :placeholder="R.live.newRelease.wordPh" autocomplete="off">
+      <label class="r-cap" for="nr-dir">{{ R.live.newRelease.direction }}</label>
+      <input id="nr-dir" v-model="nform.text" type="text" maxlength="200" :placeholder="R.live.newRelease.directionPh" autocomplete="off">
+      <label class="r-cap" for="nr-issues">{{ R.live.newRelease.issues }}</label>
+      <input id="nr-issues" v-model="nform.issues" type="text" :placeholder="R.live.newRelease.issuesPh" autocomplete="off">
+      <label class="r-cap" for="nr-note">{{ R.live.newRelease.note }}</label>
+      <textarea id="nr-note" v-model="nform.note" rows="3" maxlength="3000" />
+      <div v-if="nerror" class="r-cap" role="alert" style="color: var(--sk-bad)">{{ nerror }}</div>
+      <div class="r-act"><button type="submit" class="r-btn" data-k="main" :disabled="rel.launchBusy.value">{{ rel.launchBusy.value ? R.live.newRelease.sending : R.live.newRelease.submit }}</button>
+        <button type="button" class="r-btn" :disabled="rel.launchBusy.value" @click="launching = false; nerror = ''">{{ R.live.newRelease.cancel }}</button></div>
+    </form>
+  </section>
+  <div v-if="rel.launchMessage.value" class="r-cap" role="status" style="margin: 8px 0">{{ rel.launchMessage.value }}</div>
   <div v-if="rel.planError.value" class="r-cap" role="alert" style="color: var(--sk-bad); margin: 8px 0">{{ rel.planError.value }}</div>
 
   <div class="r-rlist">

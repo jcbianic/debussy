@@ -53,3 +53,5 @@ from .release_cmd_ship import ship_merge  # noqa: E402
 HANDLERS["ship-merge"] = ship_merge
 from . import release_cmd_plan  # noqa: E402
 HANDLERS.update(release_cmd_plan.HANDLERS)   # plan : release-plan-add, release-plan-order
+from . import release_cmd_new  # noqa: E402
+HANDLERS.update(release_cmd_new.HANDLERS)   # A6 : release-new

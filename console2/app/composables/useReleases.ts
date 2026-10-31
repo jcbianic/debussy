@@ -92,6 +92,23 @@ export function useReleases() {
     } finally { planBusy.value = false; }
   }
   const planAdd = (command: Extract<ReleaseCommand, { kind: "release-plan-add" }>) => sendRelease(command);
+  // « Nouvelle release » : sa propre pastille de travail et son propre message (un lancement dure quelques secondes : branche et milestone sur GitHub).
+  const launchBusy = useState("releases-launch-busy", () => false);
+  const launchMessage = useState("releases-launch-message", () => "");
+  async function launchRelease(command: Extract<ReleaseCommand, { kind: "release-new" }>): Promise<Receipt> {
+    if (launchBusy.value) return { ok: false, error: { code: "conflict", message: L.releases.live.newRelease.sending } };
+    launchBusy.value = true;
+    launchMessage.value = "";
+    try {
+      const receipt = (await $fetch<Receipt>("/api/command", { method: "POST", body: command, headers: { "X-Guildery": "1" }, ignoreResponseError: true })) as Receipt;
+      launchMessage.value = receipt.ok ? L.releases.live.newRelease.done(command.version) : `${L.releases.live.newRelease.failed} · ${refusal(receipt.error)}`;
+      await refresh();
+      return receipt;
+    } catch (e) {
+      launchMessage.value = `${L.releases.live.newRelease.failed} · ${(e as Error).message}`;
+      return { ok: false, error: { code: "unavailable", message: (e as Error).message } };
+    } finally { launchBusy.value = false; }
+  }
   const ordering = computed(() => live.value && canRelease("release-plan-order"));
   const order = (ids: string[] | null) => { if (ids && !planBusy.value) void sendRelease({ kind: "release-plan-order", ids }); };
 
@@ -124,6 +141,6 @@ export function useReleases() {
     return () => { clearInterval(t); stop(); };
   }
 
-  return { reset, rev, canRelease, ordering, planAdd, planError, planBusy, releases, live, available, simulated, today, versions, schedule, byId, label, fmtDate, gates, waiting, totalWaiting, next, move, drop, setType, setBudget, firstGate,
+  return { reset, rev, canRelease, ordering, planAdd, launchRelease, launchBusy, launchMessage, planError, planBusy, releases, live, available, simulated, today, versions, schedule, byId, label, fmtDate, gates, waiting, totalWaiting, next, move, drop, setType, setBudget, firstGate,
     say, ci, publish, incident, objective, gw, error, detailError, refresh, loadDetail, poll };
 }
