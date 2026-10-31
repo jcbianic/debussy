@@ -4,7 +4,7 @@ un écart avec le TypeScript est un bogue d'ici. Sérialisation : `dump()` retir
 """
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -417,3 +417,67 @@ class CardDetailView(View):
     metrics: list[MetricView] | None = None
     postmortem: PostmortemView | None = None
     thread: list[ThreadEntryView] | None = None
+
+
+# ── contract/settings.ts (settings-read : GET /api/settings/schema et /api/settings, settings.py) ──
+SettingLayer = Literal["core", "instance", "host", "lever", "env"]
+
+
+class SettingKeyView(View):
+    key: str
+    type: Literal["string", "int", "number", "bool", "duration", "enum", "command", "list", "table"]
+    enum: list[str] | None = None
+    min: float | None = None
+    max: float | None = None
+    default: Any = None
+    label: str
+    doc: str
+    docLong: str | None = None
+    effect: Literal["immediate", "next-sessions", "reload", "restart"]
+    layers: list[Literal["instance", "host", "lever"]]
+    risk: Literal["low", "medium", "high"]
+    protected: Literal[True] | None = None
+    secret: Literal[True] | None = None
+    produced: bool
+    group: str
+    scope: Literal["context"] | None = None
+
+
+class SettingsSchemaView(View):
+    schema_: int = Field(alias="schema")   # `schema` masquerait BaseModel.schema
+    keys: list[SettingKeyView]
+
+
+class ShadowedValueView(View):
+    layer: SettingLayer
+    value: Any
+    source: str
+
+
+class SettingLeverView(View):
+    until: str | None = None
+    by: Literal["human"]
+    at: str
+    reason: str | None = None
+
+
+class SettingValueView(View):
+    key: str
+    value: Any = None   # absente pour un secret
+    layer: SettingLayer
+    source: str
+    shadowed: list[ShadowedValueView] | None = None
+    drift: Literal["lever-differs", "env-override", "not-pulled"] | None = None
+    lever: SettingLeverView | None = None
+    editable: bool
+    why: Literal["env", "unavailable", "protected-locked", "no-manifest"] | None = None
+
+
+class EffectiveSettingsView(View):
+    rev: str | None = None
+    head: str | None = None
+    manifest: Literal["toml", "legacy"]
+    values: list[SettingValueView]
+    orphans: list[str]
+    envOverrides: list[str]
+    obsoleteEnv: list[str]

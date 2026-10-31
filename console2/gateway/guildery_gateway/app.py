@@ -30,6 +30,7 @@ from . import media as media_mod
 from . import releases as rel_mod
 from .models import CONTRACT_VERSION
 from . import sessions as sess_mod
+from . import settings as settings_mod
 from . import stream
 from .state import SOURCE, logo
 
@@ -177,6 +178,17 @@ def consumption(days: str | None = None) -> JSONResponse:
 def switches() -> JSONResponse:
     """L'état des interrupteurs de la v1 (switches.py, extension Guildery) : les drapeaux de operating/, lus sans rien écrire."""
     return respond(switches_mod.view().dump())
+
+
+@app.get("/api/settings")
+def settings() -> JSONResponse:
+    """Réglages › Général en lecture (settings.py, settings-read) : la valeur effective des clés de l'onglet et leur source. Rien n'est écrit."""
+    return respond(settings_mod.values().dump())
+
+
+@app.get("/api/settings/schema")
+def settings_schema() -> JSONResponse:
+    return respond(settings_mod.schema().dump())
 
 
 @app.get("/api/releases")

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { EffectiveSettingsView, SettingsSchemaView } from "@contract";
+import type { SettingRow } from "~/utils/settings";
 const { gw, instance } = useConsole();
 const name = computed(() => brandNameOf(gw.snapshot.value));
 useHead({ title: computed(() => `Instance · ${name.value}`) });
@@ -8,11 +10,28 @@ const colorMode = useColorMode();
 const toast = useToast();
 const route = useRoute();
 const tab = computed(() => String(route.query.s ?? "general"));
-// Branchée sur un vrai cœur, cette page n'a rien de réel à montrer sauf l'apparence (réglage local de la console) :
-// identité, profils de session et extensions viennent de données simulées, donc on ne les affiche pas.
+// Branchée sur un vrai cœur, cette page ne montre que le réel : l'apparence (réglage local de la console) et Général si le cœur annonce
+// `settings-read` (lu au cœur, en lecture seule). Profils de session et extensions viennent de données simulées : on ne les affiche pas.
 const live = computed(() => useState("data-source").value === "live");
-const soon = computed(() => live.value && tab.value !== "skin");
+const reads = computed(() => live.value && gw.provides("settings-read"));
+const general = ref<SettingRow[] | null>(null);
+const generalError = ref("");
+async function readGeneral() {
+  try {
+    const [schema, settings] = await Promise.all([$fetch<SettingsSchemaView>("/api/settings/schema"), $fetch<EffectiveSettingsView>("/api/settings")]);
+    general.value = settingRows(schema, settings, "general");
+    generalError.value = "";
+  } catch (e) {
+    general.value = null;
+    generalError.value = (e as { data?: { message?: string } }).data?.message ?? (e as Error).message;
+  }
+}
+onMounted(() => watch(reads, (on) => { if (on) void readGeneral(); }, { immediate: true }));
+const soon = computed(() => live.value && tab.value !== "skin" && !(tab.value === "general" && reads.value && !generalError.value));
 const soonTitle = computed(() => ({ general: "Général", profiles: "Profils de session", ext: "Extensions" } as Record<string, string>)[tab.value] ?? "Réglages");
+const soonText = computed(() => tab.value === "general" && generalError.value
+  ? `Le cœur n'a pas pu lire ces réglages : ${generalError.value}`
+  : "Ces réglages vivent aujourd'hui dans debussy.toml et les fichiers de l'instance. Ils apparaîtront ici quand le cœur les expose.");
 const exts = ref(instance.extensions.map((e) => ({ ...e })));
 // Le plafond de sessions est un levier partagé avec le panneau de contrôle et la page Machine : une seule source.
 const maxRunning = ref(levers.value.maxRunning);
@@ -32,9 +51,17 @@ const copy = (t: string) => { navigator.clipboard?.writeText(t); toast.add({ tit
       <div class="sv" v-if="dirty && !live"><span>Modifications non enregistrées</span><UButton label="Enregistrer" size="sm" @click="save" /></div>
     </header>
 
-    <ComingSoon v-if="soon" :title="soonTitle" text="Ces réglages vivent aujourd'hui dans debussy.toml et les fichiers de l'instance. Ils apparaîtront ici quand le cœur les expose." />
+    <ComingSoon v-if="soon" :title="soonTitle" :text="soonText" />
     <div v-else class="content">
-      <section v-if="tab === 'general'" class="sec" aria-label="Général">
+      <section v-if="tab === 'general' && live" class="sec" aria-label="Général">
+        <p class="lead">{{ general ? "Lecture seule : la valeur effective de chaque réglage et d'où elle vient." : "Lecture des réglages…" }}</p>
+        <div v-for="r in general ?? []" :key="r.key" class="field">
+          <div class="fl"><b>{{ r.label }}</b><small>{{ r.doc }}</small></div>
+          <div class="val"><span>{{ r.value }}</span><small class="mono">{{ r.source }}</small></div>
+        </div>
+      </section>
+
+      <section v-else-if="tab === 'general'" class="sec" aria-label="Général">
         <div class="field"><div class="fl"><b>Nom</b><small>Affiché dans la sidebar et le plugin SwiftBar.</small></div><UInput :model-value="name" disabled class="w-64" /></div>
         <div class="field"><div class="fl"><b>Identifiant</b><small>Fixé à la création de l'instance.</small></div><div class="idc"><code class="mono">{{ instance.id }}</code><UButton icon="i-lucide-copy" variant="ghost" color="neutral" size="xs" aria-label="Copier l'identifiant" @click="copy(instance.id)" /></div></div>
         <div class="field"><div class="fl"><b>Console</b><small>Port local ; la console reste sur cette machine.</small></div><code class="mono">http://127.0.0.1:{{ instance.port }}</code></div>
@@ -80,6 +107,7 @@ h1 { margin: 0; font: var(--sk-title-weight) 26px/1.1 var(--sk-font-display); }
 .field { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 16px 0; border-top: 1px solid var(--sk-line); }
 .fl { display: flex; flex-direction: column; gap: 3px; max-width: 60ch; } .fl b { font-size: 14px; } .fl small { font-size: 12.5px; color: var(--sk-ink3); line-height: 1.4; }
 .idc { display: flex; align-items: center; gap: 4px; } .idc code, .field code { font-size: 12.5px; color: var(--sk-ink2); }
+.val { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; max-width: 48ch; text-align: right; font-size: 14px; overflow-wrap: anywhere; } .val small { font-size: 11.5px; color: var(--sk-ink3); }
 .qb { width: 260px; } .qb :deep(.q) { color: var(--sk-ink2); } .qb :deep(.v) { color: var(--sk-ink); } .qb :deep(.track) { background: var(--sk-line); }
 .skins { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-bottom: 8px; }
 .skin { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px; background: var(--sk-raised); border: 1px solid var(--sk-line); border-radius: var(--sk-radius); color: inherit; text-align: left; font: inherit; cursor: pointer; }

@@ -44,7 +44,7 @@ def test_releases_are_announced_only_when_the_v1_cache_is_readable(client, cache
     assert client.get("/api/releases").status_code == 404 and client.get("/api/release/1.4.0").status_code == 404
     assert "releases" not in (client.get("/api/state").json().get("features") or [])
     cache([gh_release("1.4.0")])
-    assert client.get("/api/state").json()["features"] == ["releases"]
+    assert "releases" in client.get("/api/state").json()["features"]
 
 
 def test_the_list_maps_a_running_release(client, cache):

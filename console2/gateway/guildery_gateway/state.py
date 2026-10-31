@@ -30,7 +30,7 @@ from .steps import STEPS, entered_at, step_of
 SELF = "self"
 UNSORTED = "À classer"   # le mot de la v1 pour une carte sans thème (bridge/console/selfimprove.js) ; sans lui, la console devine un sujet d'après le titre
 # Ce que cette passerelle sert (le reste de FUTURE_FEATURES est `unavailable`). A4 y ajoute ce qu'il sert.
-PRODUCED: set[str] = {"themes", "host", "sessions", "card-diff", "card-thread", "card-metrics", "card-postmortem", "consumption"}
+PRODUCED: set[str] = {"themes", "host", "sessions", "card-diff", "card-thread", "card-metrics", "card-postmortem", "consumption", "settings-read"}
 CAPABILITIES: list[str] = list(commands.SERVED)   # ce que commands.py sert (verdict, close, problem) ; tout autre kind répond « unsupported »
 BRAND_ICON = "/api/brand/icon"   # servi par app.py : le logo de la v1
 DEFAULT_ICON = "/debussy.svg"    # servi par la console : l'icône de Debussy
@@ -229,7 +229,9 @@ class Source:
             contexts=[Context(id=SELF, label="Self")], steps=STEPS,
             cards=[views[c["id"]] for c in cards],
             versions=Versions(), incidents=[], capabilities=list(CAPABILITIES),
-            unavailable=[f for f in FUTURE_FEATURES if f not in PRODUCED], features=["releases"] if rel_mod.available() else [],
+            unavailable=[f for f in FUTURE_FEATURES if f not in PRODUCED],
+            # Les Réglages ne valent que par déclaration positive (providesFeature) : settings-read est nommé ici, toujours servi (settings.py).
+            features=[*(["releases"] if rel_mod.available() else []), "settings-read"],
             agents=agents_view(), sessionsRunning=shown, sessionsWhere={"local": shown, "cloud": 0},
             quota=quota_mod.quota_view(), stats=stats_mod.stats_view(cards, views, lands), brand=brand_view(),
         )

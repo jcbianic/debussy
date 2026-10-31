@@ -42,8 +42,10 @@ def test_nothing_absent_is_made_up(client):
     assert s["capabilities"] == ["verdict", "close", "problem", "later"]   # verdict, close, problem (commands.SERVED)
     assert s["sessionsRunning"] == 1 and s["sessionsWhere"] == {"local": 1, "cloud": 0}   # la session du governor n'est pas comptée
     assert "sessions" not in s["unavailable"]
-    for k in ("conversations", "contexts", "agents-switch", "card-usage", "settings-read"):
+    for k in ("conversations", "contexts", "agents-switch", "card-usage", "settings-write"):
         assert k in s["unavailable"]
+    # Une fonctionnalité des Réglages ne vaut que nommée dans `features` (providesFeature) : settings-read l'est, et n'est plus indisponible.
+    assert "settings-read" in s["features"] and "settings-read" not in s["unavailable"]
     assert "themes" not in s["unavailable"] and "host" not in s["unavailable"] and "card-diff" not in s["unavailable"]
     assert "settings" not in s
     for c in s["cards"]:
