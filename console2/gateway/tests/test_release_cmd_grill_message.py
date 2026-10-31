@@ -11,6 +11,7 @@ from guildery_gateway import releases as rel
 from guildery_gateway import v1
 
 V = "1.6.0"
+W = "1.6.1"   # le détail lit un grill propre à ce test : celui de 1.6.0 est à d'autres
 
 
 @pytest.fixture(autouse=True)
@@ -53,12 +54,12 @@ def test_it_joins_the_live_conversation_of_the_grill(wakes):
 
 def test_the_thread_is_read_in_the_release_detail(wakes):
     from test_releases import gh_release
-    put("runtime/console-gh.json", json.dumps({"gh": [gh_release(V)], "newrel": None, "roadmap": None, "deps": [], "gh_at": 1}))
-    put(f"bridge/grills/{V}.json", json.dumps({"questions": [{"id": "q1", "question": "Q ?", "stakes": "high", "options": []}]}))
+    put("runtime/console-gh.json", json.dumps({"gh": [gh_release(W)], "newrel": None, "roadmap": None, "deps": [], "gh_at": 1}))
+    put(f"bridge/grills/{W}.json", json.dumps({"questions": [{"id": "q1", "question": "Q ?", "stakes": "high", "options": []}]}))
     try:
-        assert say(gw(), "Quel coût ?").status_code == 200
+        assert say(gw(), "Quel coût ?", id=W).status_code == 200
         rel.forget()
-        talk = rel.detail(V).grill.discussion
+        talk = rel.detail(W).grill.discussion
         assert [(t["from"], t["text"], t["me"]) for t in talk] == [("director", "Quel coût ?", True)]
     finally:
         (HOME / "runtime/console-gh.json").unlink(missing_ok=True)
