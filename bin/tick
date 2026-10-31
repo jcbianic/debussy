@@ -45,8 +45,28 @@ act() {
   [ -z "${tick_at:-}" ] || s=${s//"@$tick_at"/@<tick>}
   printf '    act: %s\n' "$s" | sed -E 's/[0-9]{8}T[0-9]{6}/<now>/g' >&"$dry_fd"
 }
-# step: a step's line in a dry run, `<id> <name>: <guard>`; nothing otherwise.
-step() { [ -z "$dry" ] || printf '%s\n' "$*" >&"$dry_fd"; }
+# step: a step's line in a dry run, `<id> <name>: <guard>`. In a regular run its
+# clock (proposal 2026-10-27-d3): a step that lasted over STEP_SLOW_S, up to the
+# next step or the pass's end, is one tick.log line `step <id> <name> <s> s`, to
+# read what makes a pass long. The clock lives in runtime/tick.step (the start
+# and the step), so a step inside a ( … ) is timed too; indented lines are not
+# steps.
+STEP_SLOW_S=30
+step_clock="$RUNTIME/tick.step"
+step_done() {
+  local t0 id now
+  IFS=$'\t' read -r t0 id < "$step_clock" 2>/dev/null || return 0
+  printf -v now '%(%s)T' -1
+  [[ $t0 =~ ^[0-9]+$ ]] && [ $(( now - t0 )) -gt "$STEP_SLOW_S" ] &&
+    echo "$(date -Iseconds) step $id $(( now - t0 )) s" >> "$LOGS/tick.log"
+  rm -f "$step_clock"
+}
+step() {
+  if [ -n "$dry" ]; then printf '%s\n' "$*" >&"$dry_fd"; return 0; fi
+  [[ $1 != " "* ]] || return 0
+  step_done || true
+  printf '%(%s)T\t%s\n' -1 "${1%%:*}" > "$step_clock" || true
+}
 act mkdir -p "$LOGS" "$INBOX/processed" "$OUTBOX/sent" "$MAILBOXES/governor/processed"
 
 if [ -z "$dry" ]; then
@@ -59,6 +79,9 @@ if [ -z "$dry" ]; then
     "$here/spawn-drain" 9>&- || echo "$(date -Iseconds) spawn-drain failed rc=$?" >> "$LOGS/tick.log"
     exit 0
   }
+  # The step clock is this pass's (one a killed pass left goes); its last step
+  # ends with the pass.
+  rm -f "$step_clock"; trap step_done EXIT
 fi
 # The tick's start, once it holds the lock: the clock of the throttled steps
 # (observe's PR pass, the drive). A tick takes 1–2 min: a stamp taken when a
@@ -550,7 +573,7 @@ esac
 #     the « skip » branch (top) while a pass runs: the queue moves every minute,
 #     not once per pass. Its dry run is this step's line (id 4).
 if [ -n "$dry" ]; then "$here/spawn-drain" --dry-run | sed 's/^[^ ]/4 &/' >&"$dry_fd" || log "spawn-drain failed rc=$?"
-else "$here/spawn-drain" 9>&- || log "spawn-drain failed rc=$?"; fi
+else step "4 spawn-queue"; "$here/spawn-drain" 9>&- || log "spawn-drain failed rc=$?"; fi
 
 # 4b. Conversation turns (bin/converse): per department, one turn at a time, on
 #     the conversation with the oldest waiting message; the governor, up to

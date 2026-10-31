@@ -100,8 +100,9 @@ guildery spawn <role> [opts] -- <prompt…>
     --force-unknown), operating/NO_BUILD for a chantier, operating/NO_IMPROVE for an
     improve-* (--force and --resume included; no Go queued), the pace without --force.
     Also exit 3, a chantier queued without --force (a chantier started less than
-    SPAWN_GAP_S ago, or machine_saturation): it waits in runtime/spawn-queue/ and
-    the tick starts it; don't relaunch it.
+    SPAWN_GAP_S ago, machine_saturation, or other chantiers already waiting there,
+    a release-manager-* excepted): it waits in runtime/spawn-queue/ and the tick
+    starts it in its turn, oldest first; don't relaunch it.
 guildery tell <id> -- <message…>       the Director's message to a session: resumes
                                        it now, or when its current run ends; a
                                        cloud session gets it at once (claude -p --cloud)
@@ -375,16 +376,25 @@ cmd_spawn() {
   # a resume included, starts only when no chantier started within SPAWN_GAP_S
   # and the machine keeps up; otherwise it waits in runtime/spawn-queue/
   # (<stamp>-<role>.json: its options, the reason, the date; .prompt.md: the
-  # prompt, copied, the caller's file may go) and the tick starts the oldest.
-  # --force skips it. One check at a time (the .lock, held until the record is
-  # written): two spawns in the same second don't both pass the gap. A --queued
-  # start held again stays in its entry. A cloud chantier loads no CPU here:
-  # neither the gap nor the machine holds it.
+  # prompt, copied, the caller's file may go) and the tick starts the oldest
+  # (bin/spawn-drain). The queue is first come, first served (proposal
+  # 2026-10-27-d3): while it holds an entry, a direct start goes to its tail,
+  # gate open or not; a release-manager-* (its wakes follow a release's failures)
+  # and --force skip that, and --force the gate too. One check at a time (the
+  # .lock, held until the record is written): two spawns in the same second
+  # don't both pass the gap. A --queued start held again stays in its entry. A
+  # cloud chantier loads no CPU here: neither the gap, the machine nor the queue
+  # holds it.
   local gate_held=""
   if [ -z "$force" ] && [ -z "$cloud" ] && is_worker "$role" "$thread"; then
     mkdir -p "$SPAWN_QUEUE_DIR"
     exec 6>"$SPAWN_QUEUE_DIR.lock"; flock 6; gate_held=1
-    local why; why=$(spawn_gate "$role")
+    local why="" waiting=0
+    if [ -z "$queued" ] && [[ $role != release-manager-* ]]; then
+      waiting=$(find "$SPAWN_QUEUE_DIR" -maxdepth 1 -type f -name '*.json' | wc -l)
+    fi
+    if [ "$waiting" -gt 0 ]; then why="file de démarrage non vide ($waiting en attente avant lui)"
+    else why=$(spawn_gate "$role"); fi
     if [ -n "$why" ]; then
       [ -z "$queued" ] || { echo "refusing to spawn $role: $why; it stays in runtime/spawn-queue/${queued##*/}" >&2; exit 3; }
       local qe; qe="$SPAWN_QUEUE_DIR/$(date -u +%Y%m%dT%H%M%S)-$$-$role"
@@ -398,7 +408,7 @@ cmd_spawn() {
         rm -f "$qe.json.tmp" "$qe.prompt.md"; echo "refusing to spawn $role: $why, and runtime/spawn-queue/ unwritable" >&2; exit 1
       fi
       echo "$(now) spawn-queue: $role en attente (${qe##*/}.json): $why" >> "$LOGS/tick.log"
-      echo "spawn of $role en attente (runtime/spawn-queue/${qe##*/}.json): $why. Le tick le démarre dès que SPAWN_GAP_S est passé et que la machine suit : ne le relance pas, ne le force pas" >&2
+      echo "spawn of $role en attente (runtime/spawn-queue/${qe##*/}.json): $why. Le tick le démarre à son tour, le plus ancien d'abord, dès que SPAWN_GAP_S est passé et que la machine suit : ne le relance pas, ne le force pas" >&2
       exit 3
     fi
   fi
