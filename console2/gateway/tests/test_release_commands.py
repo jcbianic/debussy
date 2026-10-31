@@ -88,4 +88,4 @@ def test_the_python_release_commands_match_the_typescript_contract():
 def test_the_review_reader_keeps_follow_up_and_dig_from_the_v1():
     got = {k: rel._finding_answer({"answer": k, "at": "t", "note": " "}) for k in ("fix", "issue", "follow-up", "accept", "dig", "nope")}
     assert {k: (v.verdict if v else None) for k, v in got.items()} == {"fix": "fix", "issue": "issue", "follow-up": "issue", "accept": "accept", "dig": "dig", "nope": None}
-    assert rel._finding_answer(None) is None and got["fix"].note is None
+    assert rel._finding_answer(None) is None and rel._finding_answer({"answer": "fix"}).note is None
