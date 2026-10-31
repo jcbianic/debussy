@@ -24,6 +24,7 @@ from . import detail as detail_mod
 from . import host as host_mod
 from . import journal
 from . import loops as loops_mod
+from . import mail as mail_mod
 from . import media as media_mod
 from . import releases as rel_mod
 from .models import CONTRACT_VERSION
@@ -210,6 +211,18 @@ def release_pr_diff(ident: str, n: str, ctx: str = "3") -> JSONResponse:
     if "error" in d:
         return respond({"ok": False, "error": {"code": "invalid", "message": str(d["error"])}}, 404)
     return respond(d)
+
+
+@app.get("/api/mail")
+def mail() -> JSONResponse:
+    """Le courrier du Directeur (mail.py) : asks ouvertes et fermées, conversations, destinataires, commandes servies. Lecture seule."""
+    return respond(mail_mod.listing())
+
+
+@app.get("/api/mail/thread/{tid}")
+def mail_thread(tid: str) -> JSONResponse:
+    body = mail_mod.thread(tid)
+    return respond(body) if body else respond(NOT_FOUND, 404)
 
 
 @app.get("/api/review/media")

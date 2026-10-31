@@ -5,10 +5,10 @@ export type Relayed = { status: 200; body: unknown } | { status: 400 | 404 | 502
 
 export const RELEASE_ID = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
 
-async function relay(base: string, path: string, doFetch: typeof fetch): Promise<Relayed> {
+export async function relay(base: string, path: string, doFetch: typeof fetch, notFound = "Ce cœur ne sert pas cette release"): Promise<Relayed> {
   try {
     const response = await doFetch(`${base.replace(/\/+$/, "")}${path}`, { headers: { accept: "application/json" } });
-    if (response.status === 404) { await response.body?.cancel(); return { status: 404, message: "Ce cœur ne sert pas cette release" }; }
+    if (response.status === 404) { await response.body?.cancel(); return { status: 404, message: notFound }; }
     if (!response.ok) { await response.body?.cancel(); return { status: 502, message: `Le cœur répond ${response.status} sur ${path}` }; }
     return { status: 200, body: await response.json() };
   } catch (error) {

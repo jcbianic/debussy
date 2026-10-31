@@ -13,6 +13,7 @@ SAMPLES = {
     "release-direction": {"id": "1.7.0", "text": "t"}, "release-new": {"version": "patch-x1", "text": "t"},
     "grill-answer": {"id": "1.6.0", "question": "q1", "key": "A"}, "grill-visual": {"id": "1.6.0", "question": "q1"},
     "grill-message": {"id": "1.6.0", "text": "bonjour"},
+    "ask-answer": {"key": "0123456789", "choice": "A"}, "ask-brief": {"key": "0123456789", "note": "n"}, "mail-send": {"to": "tech", "text": "t"},
     "review-answer": {"id": "1.6.0", "finding": "f1", "verdict": "fix"}, "ship-merge": {"id": "1.6.0", "head": "abc1234"}, "pr-verdict": {"id": "1.6.0", "pr": 12, "verdict": "approve"},
 }
 

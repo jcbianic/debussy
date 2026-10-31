@@ -154,22 +154,34 @@ export type ReleaseCommand =
   | { kind: "grill-message"; id: string; text: string }                                       // = /api/message du fil du grill (grill-<version>), à Product
   | { kind: "review-answer"; id: string; finding: string; verdict: FindingVerdict; note?: string } // = /api/review/answer
   | { kind: "ship-merge"; id: string; head: string }                                          // = /api/ship/merge : la tête vue par le Directeur
+  | { kind: "ask-answer"; key: string; choice: AskChoice; note?: string }                      // = /api/ask : key = la clé de l'ask (asks.md), choice A à D, later ou other (note requise)
+  | { kind: "ask-brief"; key: string; note: string }                                          // = /api/brief (« Pas assez clair ») : la remarque faite au lecteur
+  | { kind: "mail-send"; to: string; text: string; thread?: string }                          // = /api/message : au maestro (governor) ou à un département, dans un fil (le plus récent du département par défaut)
   | { kind: "pr-verdict"; id: string; pr: number; verdict: PullVerdictKind; note?: string; proof?: string }; // = /api/pr : id = la release de la PR ; changes et question veulent une note                                         // = /api/ship/merge : la tête vue par le Directeur
 export type ReleaseCommandKind = ReleaseCommand["kind"];
+export const ASK_CHOICES = ["A", "B", "C", "D", "later", "other"] as const;
+export type AskChoice = (typeof ASK_CHOICES)[number];
+export const MAIL_KINDS: readonly ReleaseCommandKind[] = ["ask-answer", "ask-brief", "mail-send"];
 export const PULL_VERDICT_KINDS = ["approve", "changes", "question", "hold", "proof"] as const;
 export type PullVerdictKind = (typeof PULL_VERDICT_KINDS)[number];
-export const RELEASE_COMMAND_KINDS: readonly ReleaseCommandKind[] = ["release-plan-order", "release-plan-add", "release-plan-budget", "release-direction", "release-new", "grill-answer", "grill-visual", "grill-message", "review-answer", "ship-merge", "pr-verdict"];
+export const RELEASE_COMMAND_KINDS: readonly ReleaseCommandKind[] = ["release-plan-order", "release-plan-add", "release-plan-budget", "release-direction", "release-new", "grill-answer", "grill-visual", "grill-message", "review-answer", "ship-merge", "ask-answer", "ask-brief", "mail-send", "pr-verdict"];
 export const isReleaseCommandKind = (kind: unknown): kind is ReleaseCommandKind => typeof kind === "string" && (RELEASE_COMMAND_KINDS as readonly string[]).includes(kind);
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;        // une version (« 1.6.0 »), un lot (« auto-2026-10-26 »), un identifiant du plan (« p-… »)
 const REF = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$/;     // une question du grill, un constat de la revue
 const KEY = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;
+const ASK_KEY = /^[0-9a-f]{10}$/;
+const DEPT = /^[a-z][a-z0-9_-]{0,19}$/;
+const MAIL_THREAD = /^[a-z][a-z0-9]*-[\w.-]{1,70}$/;
 const HEAD = /^[0-9a-f]{7,40}$/i;
 const PROVISIONAL = /^(patch|mineure|majeure)-[a-z0-9][a-z0-9-]{0,22}[a-z0-9]$/;
 export const RELEASE_LINE_MAX = 200;                    // RELPRIO_MAX de la v1
 export const RELEASE_NOTE_MAX = 3000;
 export const RELEASE_MESSAGE_MAX = 4000;                // clean() de la v1 coupe un message à 4000
 export const RELEASE_PLAN_MAX = 200;
+export const MAIL_TEXT_MAX = 4000;                      // clean() de la v1 : un message
+export const ASK_NOTE_MAX = 3000;                       // la note d'une réponse à une ask
+export const ASK_BRIEF_MAX = 2000;                      // la remarque faite au lecteur
 
 // Valide une commande de release reçue de l'extérieur. Refuse, ne corrige pas (comme parseCommand) : une clé inconnue est une erreur.
 export function parseReleaseCommand(raw: unknown): ReleaseCommand {
@@ -246,6 +258,22 @@ export function parseReleaseCommand(raw: unknown): ReleaseCommand {
     case "grill-message": {
       only(["id", "text"]);
       return { kind, id: id("id", ID), text: text("text", RELEASE_MESSAGE_MAX, true)!.trim() };
+    }
+    case "ask-answer": {
+      only(["key", "choice", "note"]);
+      if (!(ASK_CHOICES as readonly unknown[]).includes(c.choice)) throw new ContractError("choice : A à D, later ou other", "choice");
+      const note = text("note", ASK_NOTE_MAX)?.trim();
+      if (c.choice === "other" && !note) throw new ContractError("note : une autre réponse veut une note", "note");
+      return { kind, key: id("key", ASK_KEY), choice: c.choice as AskChoice, ...note ? { note } : {} };
+    }
+    case "ask-brief": {
+      only(["key", "note"]);
+      return { kind, key: id("key", ASK_KEY), note: text("note", ASK_BRIEF_MAX, true)!.trim() };
+    }
+    case "mail-send": {
+      only(["to", "text", "thread"]);
+      const thread = c.thread === undefined ? undefined : id("thread", MAIL_THREAD);
+      return { kind, to: id("to", DEPT), text: text("text", MAIL_TEXT_MAX, true)!.trim(), ...thread ? { thread } : {} };
     }
     case "review-answer": {
       only(["id", "finding", "verdict", "note"]);

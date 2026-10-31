@@ -16,6 +16,8 @@ defineShortcuts({ meta_b: toggle });
 
 const running = runningSessions;
 const releasesNav = useReleases();
+const mailNav = useMail();
+usePoll(mailNav.refresh, 30_000);
 const unread = computed(() => vThreads.value.reduce((n, t) => n + t.unread, 0));
 
 // Deux boards distincts : l'auto-amélioration (l'usine qui s'améliore) et la production (le travail que l'usine rend).
@@ -23,6 +25,7 @@ const flow = computed(() => [
   { label: L.boards.production, sub: contextInfo.value && contextInfo.value.id !== "self" ? L.sidebar.context_(contextInfo.value.label) : contexts.value.filter((c) => c.id !== "self").map((c) => c.label).join(" · "), icon: "i-lucide-factory", to: "/board/production", soon: !gw.has("production-board"), flow: gw.has("production-board") ? pipeline("production") : undefined, badge: waitingProd.value, tone: "human", hint: L.sidebar.toDecideOrAnswer(waitingProd.value) },
   { label: L.boards.self, sub: L.brand.self(name.value), icon: "i-lucide-infinity", to: "/board/self", flow: pipeline("self"), badge: waitingSelf.value, tone: "human", hint: L.sidebar.toDecideOrAnswer(waitingSelf.value) },
   ...(releasesNav.available.value ? [{ label: L.releases.nav, sub: L.releases.navSub, icon: "i-lucide-rocket", to: "/releases", soon: false, flow: undefined, badge: releasesNav.totalWaiting.value, tone: "human", hint: L.sidebar.toDecideOrAnswer(releasesNav.totalWaiting.value) }] : []),
+  ...(mailNav.available.value ? [{ label: L.mail.nav, sub: L.mail.navSub, icon: "i-lucide-mail", to: "/courrier", soon: false, flow: undefined, badge: mailNav.waiting.value, tone: "human", hint: L.sidebar.toDecideOrAnswer(mailNav.waiting.value) }] : []),
   { label: L.sidebar.conversations, sub: "", icon: "i-lucide-messages-square", to: "/conversations", soon: !gw.has("conversations"), badge: unread.value, tone: "info", hint: L.sidebar.unread(unread.value) },
 ]);
 const cur = computed(() => (cardId.value ? card(cardId.value) : undefined));

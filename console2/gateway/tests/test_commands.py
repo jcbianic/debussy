@@ -316,9 +316,9 @@ def test_client_ip_rules():
 
 # ── protection des POST ──
 def test_body_over_the_cap_is_refused_unread(client):
-    r = post(client, json.dumps({"kind": "verdict", "task": A1, "verdict": "adjust", "note": "x" * 5000}))
+    r = post(client, json.dumps({"kind": "verdict", "task": A1, "verdict": "adjust", "note": "x" * 40000}))
     assert r.status_code == 413 and r.json()["ok"] is False
-    r = client.post("/api/command", content=iter([b"{" + b" " * 3000, b" " * 3000, b"}"]), headers=JSON)   # sans Content-Length
+    r = client.post("/api/command", content=iter([b"{" + b" " * 20000, b" " * 20000, b"}"]), headers=JSON)   # sans Content-Length
     assert r.status_code == 413
     assert written() == []
 

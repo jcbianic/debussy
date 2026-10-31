@@ -77,3 +77,31 @@ test("pr-verdict : un numéro de PR, un des cinq verdicts, la ligne de preuve se
   bad({ kind: "pr-verdict", id: "1.6.0", pr: 12, verdict: "proof" }, "proof");
   bad({ kind: "pr-verdict", id: "1.6.0", pr: 12, verdict: "approve", proof: "preuve: x" }, "proof");
 });
+
+test("ask-answer : une clé d'ask, un choix A à D, later ou other (note requise)", () => {
+  assert.deepEqual(parseReleaseCommand({ kind: "ask-answer", key: "13bd15dea3", choice: "B", note: " ok " }), { kind: "ask-answer", key: "13bd15dea3", choice: "B", note: "ok" });
+  assert.deepEqual(parseReleaseCommand({ kind: "ask-answer", key: "13bd15dea3", choice: "later" }), { kind: "ask-answer", key: "13bd15dea3", choice: "later" });
+  bad({ kind: "ask-answer", key: "13bd15dea3", choice: "E" }, "choice");
+  bad({ kind: "ask-answer", key: "13bd15dea3", choice: "other" }, "note");
+  bad({ kind: "ask-answer", key: "13bd15dea3", choice: "other", note: "  " }, "note");
+  bad({ kind: "ask-answer", key: "../x", choice: "A" }, "key");
+  bad({ kind: "ask-answer", key: "13bd15dea3", choice: "A", note: "x".repeat(3001) }, "note");
+  bad({ kind: "ask-answer", key: "13bd15dea3", choice: "A", extra: 1 }, "extra");
+});
+
+test("ask-brief : la remarque est requise et bornée", () => {
+  assert.deepEqual(parseReleaseCommand({ kind: "ask-brief", key: "13bd15dea3", note: " il manque le coût " }), { kind: "ask-brief", key: "13bd15dea3", note: "il manque le coût" });
+  bad({ kind: "ask-brief", key: "13bd15dea3" }, "note");
+  bad({ kind: "ask-brief", key: "13bd15dea3", note: "  " }, "note");
+  bad({ kind: "ask-brief", key: "13bd15dea3", note: "x".repeat(2001) }, "note");
+});
+
+test("mail-send : un destinataire, un texte non vide de 4000 au plus, un fil facultatif", () => {
+  assert.deepEqual(parseReleaseCommand({ kind: "mail-send", to: "product", text: " Salut " }), { kind: "mail-send", to: "product", text: "Salut" });
+  assert.deepEqual(parseReleaseCommand({ kind: "mail-send", to: "governor", text: "t", thread: "dept-governor-20261001-101500" }), { kind: "mail-send", to: "governor", text: "t", thread: "dept-governor-20261001-101500" });
+  bad({ kind: "mail-send", to: "Prod!", text: "t" }, "to");
+  bad({ kind: "mail-send", to: "product", text: "  " }, "text");
+  bad({ kind: "mail-send", to: "product", text: "x".repeat(4001) }, "text");
+  bad({ kind: "mail-send", to: "product", text: "t", thread: "../x" }, "thread");
+  bad({ kind: "mail-send", to: "product", text: "t", nope: 1 }, "nope");
+});

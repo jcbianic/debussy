@@ -24,7 +24,7 @@ from . import v1
 from .steps import BUILDING, GO_SENT, step_of
 
 CLIENT_IP_HEADER = "x-guildery-client-ip"
-MAX_BODY = 4096                      # octets : un verdict + une note de 2000 caractères tient dans ce plafond
+MAX_BODY = 32768                     # octets : un message de 4000 caractères tient dans ce plafond, même échappé en \uXXXX (6 octets chacun)
 MAX_NOTE = 2000                      # contract.ts MAX_DESCRIPTION (la description d'une idée a le même plafond)
 DUPLICATE_IDEA_S = 300               # la même idée redéposée dans ce délai : double clic ou onglet périmé, refusée (conflict)
 SERVED = ("verdict", "close", "problem", "later")   # Snapshot.capabilities

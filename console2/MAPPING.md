@@ -409,3 +409,22 @@ Chaque porte porte sa `reason` (le libellé du contrôle de la v1, la raison du 
 **Ce qui manque** : `queuedMs` (l'attente avant le départ) et `quota` (la sonde à la fin de la session) : Guildery ne les journalise pas par session, absents. Les jetons non plus : `UsageView` reste hors de `/api/sessions` (§ 10). `moteur` et `cloud` ne sont jamais produits.
 
 **Constaté sur l'état vivant (2026-10-31 01:27 Paris, passerelle d'essai :8915 en lecture)** : 7 388 lignes sur 90 jours (141 ms), 1 147 sur 7 (27 ms), 69 sur 1. Sur 7 jours : orchestration 493, review 188, discussion 170, inconnu 128 (`release-manager` 67, governor sur `proposal-*` 29, `sync` 15, `restack` 15), production 109, cadrage 59 ; `ok` 1 053, `failed` 60, `stopped` 34 (aucune avec coût). Somme de `costUsd` par jour de Paris = le « Coût aujourd'hui » de la v1 (`started_at` de Paris, sessions non en cours) au cent près sur les 8 derniers jours (31 octobre : 57,91 $, 30 lignes).
+
+## 22. Courrier du Directeur (lot F1, 2026-10-31)
+
+Avec `DISCORD_OFF`, la console est le seul canal entrant du Directeur (hors terminal) : la v2 a donc lecture ET écriture des asks et des conversations, par les actes de la v1 en processus (aucune règle recopiée).
+
+| Lecture (passerelle, `mail.py`) | Source v1 |
+|---|---|
+| `GET /api/mail` : `asks.open` (clé, date, question, options, réponse envoyée, relecture demandée, carte du lecteur réduite à du texte borné), `asks.closed` (8), `threads` (60 au plus, archivées après les autres), `recipients` (roster + maestro), `commands` | `parse_asks()`, `messages()`, `read_brief()`, `thread_index()`, `roster()` |
+| `GET /api/mail/thread/{id}` : 200 derniers messages, du plus ancien au plus récent, texte borné à 8000, liste des pièces jointes retirée | `messages()`, `conv_settings()` |
+
+| Commande (`release_cmd_mail.py`) | Acte de la v1 | Refus (rien d'écrit) |
+|---|---|---|
+| `ask-answer` `{key, choice, note?}` : choice A à D, `later`, `other` (note requise) ; note 3000 | `act("/api/ask")`, dans la conversation `ask-<clé>` la plus récente non archivée, sinon une nouvelle horodatée (Paris) | clé, choix, note : 400 `invalid` (+ `field`) ; ask déjà fermée : 409 `conflict` (message de la v1) |
+| `ask-brief` `{key, note}` (« Pas assez clair ») : note requise, 2000 | `act("/api/brief")` : `bridge/briefs/<clé>.redo` ; refusée si la relecture est déjà demandée (la v1 n'offre plus le bouton) | note vide ou trop longue : 400 ; relecture déjà demandée : 409 |
+| `mail-send` `{to, text, thread?}` : au maestro ou à un département ; texte 4000 | `act("/api/message")` ; sans `thread`, la conversation `dept-<to>` la plus récente non archivée, sinon une nouvelle ; une conversation archivée en est sortie (`/api/conversation`) comme le fait la page | destinataire hors roster, texte vide ou trop long, fil mal formé : 400 |
+
+Garde de doublon de 30 s (même ask/choix/note, même message), session revérifiée à chaque écriture (L4). `MAX_BODY` passe de 4096 à 32768 octets : 4000 caractères échappés en `\uXXXX` en font 24 000 (le plafond de 4096 refusait dès 680 caractères accentués échappés). Console : page `/courrier` (« Décisions » et « Conversations », libellés de la v1), entrée de la barre latérale avec le nombre d'asks sans réponse ; masquée en démo et sur un cœur qui répond 404.
+
+**Hors du lot** : pièces jointes (`/api/upload`, second temps), lecture d'un courrier d'agent (`/api/mail?agent&name`, la « Courrier » d'un département), résumer/archiver/réglages d'une conversation (`/api/conversation*`), dictée et lecture à voix haute. Le chat « maestro » de la v1 est la conversation `dept-governor` : ici, les messages au maestro vont dans `dept-governor-<horodatage>` (une conversation `console`), comme « ＋ Nouvelle » de la v1.

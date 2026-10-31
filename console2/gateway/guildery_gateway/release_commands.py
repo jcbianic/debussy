@@ -19,7 +19,9 @@ Handler = Callable[[dict], dict]
 
 # Les kinds de release, dans l'ordre du contrat (contract-guildery/releases.ts RELEASE_COMMAND_KINDS ; concordance testée).
 KINDS = ("release-plan-order", "release-plan-add", "release-plan-budget", "release-direction", "release-new",
-         "grill-answer", "grill-visual", "grill-message", "review-answer", "ship-merge", "pr-verdict")
+         "grill-answer", "grill-visual", "grill-message", "review-answer", "ship-merge",
+         "ask-answer", "ask-brief", "mail-send", "pr-verdict")
+MAIL_KINDS = ("ask-answer", "ask-brief", "mail-send")   # F1 : le courrier du Directeur (annoncé aussi par GET /api/mail)
 HANDLERS: dict[str, Handler] = {}
 HANDLERS.update(release_cmd_grill.HANDLERS)   # A1 : le grill
 
@@ -59,3 +61,5 @@ from . import release_cmd_pr  # noqa: E402
 HANDLERS.update(release_cmd_pr.HANDLERS)   # A7 : pr-verdict
 from . import release_cmd_grill_message  # noqa: E402
 HANDLERS.update(release_cmd_grill_message.HANDLERS)   # A8 : le fil libre du grill
+from . import release_cmd_mail  # noqa: E402
+HANDLERS.update(release_cmd_mail.HANDLERS)   # F1 : asks et courrier
