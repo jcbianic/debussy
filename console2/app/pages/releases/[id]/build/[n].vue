@@ -14,6 +14,8 @@ const sec = computed(() => (d.value ? pullSections(d.value) : null));
 const has = (s: string) => sec.value?.sections.includes(s as never) ?? false;
 const pr = computed(() => d.value?.pull);
 const why = ref(false);
+const canVerdict = computed(() => rel.canRelease("pr-verdict") && pr.value?.state !== "merged" && pr.value?.state !== "closed");
+const afterVerdict = () => { P.load(); rel.refresh(); };
 let stop: (() => void) | undefined;
 let stopList: (() => void) | undefined;
 onMounted(() => { stop = P.start(); stopList = rel.poll(id.value); });
@@ -67,6 +69,7 @@ const whyList = computed(() => d.value?.whyIssues ?? []);
         <p v-if="d.review"><template v-if="ghLink(d.review.url)"><a :href="ghLink(d.review.url)" target="_blank" rel="noopener noreferrer" class="r-link">{{ R.review }}</a></template><b v-else>{{ R.review }}</b>
           <template v-if="d.review.at"> {{ R.reviewOn(pullDayhm(d.review.at, now)) }}</template> · {{ d.review.verdict }}
           <span v-if="d.review.needsFixes" class="r-pill" data-t="bad">{{ R.reviewFixes }}</span><span v-if="d.review.baseBlocked" class="r-pill" data-t="bad">{{ R.reviewBlocked }}</span></p>
+        <ReleasePullVerdict v-if="canVerdict" :id="id" :pr="pr!.n" @done="afterVerdict" />
         <p v-if="d.verdict"><b>{{ R.verdict }}</b> : {{ R.verdictKinds[d.verdict.kind] ?? d.verdict.kind }} {{ R.verdictOn(pullDayhm(d.verdict.at, now)) }} · {{ d.verdict.handled ? R.handled : R.unhandled }}</p>
         <div v-if="has('sessions')"><b>{{ R.sessions }}</b>
           <ul style="margin: 4px 0; padding-left: 1.2rem"><li v-for="s in d.sessions" :key="s.id"><span class="r-mono">{{ s.id }}</span> · {{ R.sessionLine(s.role, s.status, s.startedAt ? pullDur(s.startedAt, now) : '') }}</li></ul></div>

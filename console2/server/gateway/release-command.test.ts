@@ -66,3 +66,14 @@ test("ship-merge : la tête vue par le Directeur est obligatoire", () => {
   bad({ kind: "ship-merge", id: "1.6.0" }, "head");
   bad({ kind: "ship-merge", id: "1.6.0", head: "main" }, "head");
 });
+
+test("pr-verdict : un numéro de PR, un des cinq verdicts, la ligne de preuve seulement pour une preuve", () => {
+  assert.deepEqual(parseReleaseCommand({ kind: "pr-verdict", id: "1.6.0", pr: 12, verdict: "approve" }), { kind: "pr-verdict", id: "1.6.0", pr: 12, verdict: "approve" });
+  assert.deepEqual(parseReleaseCommand({ kind: "pr-verdict", id: "1.6.0", pr: 12, verdict: "changes", note: "reprends" }), { kind: "pr-verdict", id: "1.6.0", pr: 12, verdict: "changes", note: "reprends" });
+  assert.equal(parseReleaseCommand({ kind: "pr-verdict", id: "1.6.0", pr: 12, verdict: "proof", proof: "preuve: tests-verts" }).kind, "pr-verdict");
+  bad({ kind: "pr-verdict", id: "1.6.0", pr: "12", verdict: "approve" }, "pr");
+  bad({ kind: "pr-verdict", id: "1.6.0", pr: 0, verdict: "approve" }, "pr");
+  bad({ kind: "pr-verdict", id: "1.6.0", pr: 12, verdict: "later" }, "verdict");
+  bad({ kind: "pr-verdict", id: "1.6.0", pr: 12, verdict: "proof" }, "proof");
+  bad({ kind: "pr-verdict", id: "1.6.0", pr: 12, verdict: "approve", proof: "preuve: x" }, "proof");
+});

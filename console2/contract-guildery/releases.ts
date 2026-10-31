@@ -151,9 +151,12 @@ export type ReleaseCommand =
   | { kind: "grill-answer"; id: string; question: string; key: string; note?: string }        // = /api/grill/answer ; key : une option, agree|other|no|dig|later
   | { kind: "grill-visual"; id: string; question: string; note?: string }                     // = /api/grill/visual (« Montre-moi »)
   | { kind: "review-answer"; id: string; finding: string; verdict: FindingVerdict; note?: string } // = /api/review/answer
-  | { kind: "ship-merge"; id: string; head: string };                                         // = /api/ship/merge : la tête vue par le Directeur
+  | { kind: "ship-merge"; id: string; head: string }                                          // = /api/ship/merge : la tête vue par le Directeur
+  | { kind: "pr-verdict"; id: string; pr: number; verdict: PullVerdictKind; note?: string; proof?: string }; // = /api/pr : id = la release de la PR ; changes et question veulent une note                                         // = /api/ship/merge : la tête vue par le Directeur
 export type ReleaseCommandKind = ReleaseCommand["kind"];
-export const RELEASE_COMMAND_KINDS: readonly ReleaseCommandKind[] = ["release-plan-order", "release-plan-add", "release-plan-budget", "release-direction", "release-new", "grill-answer", "grill-visual", "review-answer", "ship-merge"];
+export const PULL_VERDICT_KINDS = ["approve", "changes", "question", "hold", "proof"] as const;
+export type PullVerdictKind = (typeof PULL_VERDICT_KINDS)[number];
+export const RELEASE_COMMAND_KINDS: readonly ReleaseCommandKind[] = ["release-plan-order", "release-plan-add", "release-plan-budget", "release-direction", "release-new", "grill-answer", "grill-visual", "review-answer", "ship-merge", "pr-verdict"];
 export const isReleaseCommandKind = (kind: unknown): kind is ReleaseCommandKind => typeof kind === "string" && (RELEASE_COMMAND_KINDS as readonly string[]).includes(kind);
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;        // une version (« 1.6.0 »), un lot (« auto-2026-10-26 »), un identifiant du plan (« p-… »)
@@ -246,6 +249,16 @@ export function parseReleaseCommand(raw: unknown): ReleaseCommand {
     case "ship-merge": {
       only(["id", "head"]);
       return { kind, id: id("id", ID), head: id("head", HEAD) };
+    }
+    case "pr-verdict": {
+      only(["id", "pr", "verdict", "note", "proof"]);
+      if (typeof c.pr !== "number" || !Number.isInteger(c.pr) || c.pr < 1 || c.pr > 1e9) throw new ContractError("pr : un numéro de PR", "pr");
+      if (!(PULL_VERDICT_KINDS as readonly unknown[]).includes(c.verdict)) throw new ContractError("verdict manquant ou inconnu", "verdict");
+      const note = text("note", RELEASE_NOTE_MAX);
+      const proof = text("proof", 300);
+      if (c.verdict === "proof" && !proof) throw new ContractError("proof : la ligne de preuve demandée", "proof");
+      if (c.verdict !== "proof" && proof) throw new ContractError("proof : seulement pour une preuve", "proof");
+      return { kind, id: id("id", ID), pr: c.pr, verdict: c.verdict as PullVerdictKind, ...note ? { note } : {}, ...proof ? { proof } : {} };
     }
   }
 }

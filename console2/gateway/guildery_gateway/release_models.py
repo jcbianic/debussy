@@ -10,7 +10,7 @@ GateId = Literal["scope", "grill", "build", "review", "straighten", "ci", "notes
 RELEASE_GATES = ("scope", "grill", "build", "review", "straighten", "ci", "notes", "ship", "publish", "postmortem")
 GateStatus = Literal["done", "active", "you", "bad", "locked"]
 ReleaseType = Literal["patch", "minor", "major"]
-ReleaseCommandKind = Literal["release-plan-order", "release-plan-add", "release-plan-budget", "release-direction", "release-new", "grill-answer", "grill-visual", "review-answer", "ship-merge"]
+ReleaseCommandKind = Literal["release-plan-order", "release-plan-add", "release-plan-budget", "release-direction", "release-new", "grill-answer", "grill-visual", "review-answer", "ship-merge", "pr-verdict"]
 ReleaseFeature = Literal["scope-priorities", "scope-estimates", "budget", "publish", "incidents", "commands"]
 
 
