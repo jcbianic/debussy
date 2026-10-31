@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { featuredOf } from "~/utils/home";
-import { isRunning } from "~/utils/releases";
+import { isRunning, releasePipeline } from "~/utils/releases";
 const { newTask } = useOverlays();
 const cardId = useCardRoute();
 const { gw, cards, context: ctxFilter, card, pipeline, waitingSelf, waitingYou, runningSessions, vThreads, drift } = useConsole();
@@ -17,7 +17,12 @@ defineShortcuts({ meta_b: toggle });
 
 const running = runningSessions;
 const releasesNav = useReleases();
-usePoll(releasesNav.refresh, 30_000);
+// La liste, puis le détail de chaque release en cours : ses cartes font la mini-ligne sous Releases. L'un après l'autre :
+// loadDetail écrit `details` d'un bloc ({ ...details, [id] } lu avant sa requête), deux lectures simultanées s'écraseraient.
+usePoll(async () => {
+  await releasesNav.refresh();
+  for (const r of releasesNav.releases.value.filter(isRunning)) await releasesNav.loadDetail(r.id);
+}, 30_000);
 const mailNav = useMail();
 usePoll(mailNav.refresh, 30_000);
 const unread = computed(() => vThreads.value.reduce((n, t) => n + t.unread, 0));
@@ -36,7 +41,7 @@ const relRunning = computed(() => releasesNav.releases.value.filter(isRunning)
 // Le flux : les releases (la production de la Guildery), l'auto-amélioration (l'usine qui s'améliore), le courrier, les conversations.
 // Le board de production (/board/production) reste une route, hors barre.
 const flow = computed(() => [
-  ...(releasesNav.available.value ? [{ label: L.releases.nav, sub: L.releases.navSub, icon: "i-lucide-rocket", to: "/releases", soon: false, flow: undefined, badge: releasesNav.totalWaiting.value, tone: "human", hint: L.sidebar.toDecideOrAnswer(releasesNav.totalWaiting.value), fold: true }] : []),
+  ...(releasesNav.available.value ? [{ label: L.releases.nav, sub: L.releases.navSub, icon: "i-lucide-rocket", to: "/releases", soon: false, flow: releasePipeline(releasesNav.releases.value), badge: releasesNav.totalWaiting.value, tone: "human", hint: L.sidebar.toDecideOrAnswer(releasesNav.totalWaiting.value), fold: true }] : []),
   { label: L.boards.self, sub: L.brand.self(name.value), icon: "i-lucide-infinity", to: "/board/self", flow: pipeline("self"), badge: waitingSelf.value, tone: "human", hint: L.sidebar.toDecideOrAnswer(waitingSelf.value) },
   ...(mailNav.available.value ? [{ label: L.mail.nav, sub: L.mail.navSub, icon: "i-lucide-mail", to: "/courrier", soon: false, flow: undefined, badge: mailNav.waiting.value, tone: "human", hint: L.sidebar.toDecideOrAnswer(mailNav.waiting.value) }] : []),
   { label: L.sidebar.conversations, sub: "", icon: "i-lucide-messages-square", to: "/conversations", soon: !gw.has("conversations"), badge: unread.value, tone: "info", hint: L.sidebar.unread(unread.value) },

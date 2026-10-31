@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { budgetTone, buildDone, dropPlanned, estCost, firstGate, freezeScope, gatesOf, listed, movePlanned, phasesOf, readyToShip, scheduleOf, scopeRows, releaseVersions, waitingOf } from "./releases.ts";
+import { budgetTone, buildDone, dropPlanned, estCost, firstGate, freezeScope, gatesOf, listed, movePlanned, phasesOf, readyToShip, releasePipeline, scheduleOf, scopeRows, releaseVersions, waitingOf, type CardStep, type ReleaseCard } from "./releases.ts";
 import { acceptSuggestions, addIncident, answerQuestion, chooseSuggestion, closePostmortem, deliverAll, greenToMain, mergeRelease, publishTick, runCi, sayInGrill, setBullet, toggleTicket } from "./releaseOps.ts";
+import { rowToRelease } from "./releaseLive.ts";
+import type { ReleaseRowView } from "../../contract-guildery/releases.ts";
 import { makeReleases, RELEASE_BASE_VERSION } from "../data/releases.ts";
 
 const NOW = new Date("2026-10-30T12:00:00Z");
@@ -144,4 +146,17 @@ test("post-mortem : une porte terminée sans mesure reprend la médiane, le buil
   const b = p.find((x) => x.gate === "build")!;
   assert.ok(b.ongoing); assert.equal(b.days, 16.5);
   assert.equal(p.find((x) => x.gate === "review")!.days, null);
+});
+
+test("la mini-ligne de la barre : les cartes des releases en cours par étape, livrées exclues ; sans détail chargé, une release ne compte pas", () => {
+  const row = (id: string, kind: "release" | "auto"): ReleaseRowView => ({ id, kind, status: "running", version: id, title: id, openedAt: "2026-10-20T00:00:00Z", order: 0, pinned: true,
+    counts: { issues: 0, issuesClosed: 0, prs: 0, prsMerged: 0 }, gates: [], waiting: 0 });
+  const card = (id: string, step: CardStep): ReleaseCard => ({ id, title: id, dept: "Data", step, pr: null, sinceMin: 0 });
+  const release = rowToRelease(row("1.6.0", "release"), NOW);
+  release.state.cards = [card("a", "building"), card("b", "building"), card("c", "awaiting-verdict"), card("d", "landing"), card("e", "delivered")];
+  const lot = rowToRelease(row("auto-2026-10-26", "auto"), NOW);   // détail pas encore chargé
+  const line = () => releasePipeline([release, lot]).map((s) => [s.id, s.label, s.n]);
+  assert.deepEqual(line(), [["framing", "Cadrage", 0], ["awaiting-verdict", "À valider", 1], ["building", "Build", 2], ["review", "Revue PR", 0], ["landing", "Intégration", 1]]);
+  lot.state.cards = [card("f", "building")];   // son détail chargé, le lot s'ajoute
+  assert.deepEqual(line()[2], ["building", "Build", 3]);
 });

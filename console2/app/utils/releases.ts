@@ -1,6 +1,7 @@
 // Les releases du produit : types, versions, cadence, budget et portes. Fonctions pures, l'instant est passé en argument.
 // Fichier sans dépendance Nuxt : importable par les tests (node --test).
 import type { ReleaseDetailView } from "../../contract-guildery/releases.ts";
+import { L } from "./labels.ts";
 // Une release suit huit portes (L5, « Release gates ») : Scope, Grill, Build, Revue, puis trois contrôles (mise au carré, CI finale,
 // notes), la fusion dans main, la publication de l'image et le post-mortem.
 
@@ -247,4 +248,12 @@ export const gatesFor = (r: Release): Gate[] => r.live?.gates ?? (r.live ? [] : 
 export function waitingFor(r: Release): Waiting[] {
   if (!r.live) return waitingOf(r.state);
   return r.live.gates.filter((g) => g.status === "you").map((g) => ({ gate: g.id, kind: "gate" as const, n: g.waiting ?? 0, ...(g.reason ? { reason: g.reason } : {}) }));
+}
+
+// La mini-ligne de la barre sous Releases : les cartes des releases en cours (lots compris), additionnées par étape, livrées exclues,
+// au format de pipeline() (useBoardColumns). Une release dont le détail n'est pas chargé n'a pas de cartes : elle ne compte pas.
+const PIPE_STEPS: CardStep[] = ["framing", "awaiting-verdict", "building", "review", "landing"];
+export function releasePipeline(releases: Release[]): { id: CardStep; label: string; n: number }[] {
+  const cards = releases.filter(isRunning).flatMap((r) => r.state.cards);
+  return PIPE_STEPS.map((s) => ({ id: s, label: L.releases.build.steps[s] ?? s, n: cards.filter((c) => c.step === s).length }));
 }
