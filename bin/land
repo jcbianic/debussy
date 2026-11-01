@@ -10,6 +10,7 @@
 #     python3 -m py_compile (Python), node --check (bridge/console/*.js,
 #     bin/lib/*.mjs), jq empty (*.json); then 3b. bin/test in the worktree,
 #     whatever the branch touches (hermetic: no live home, no network, no service);
+#     killed by a signal (exit > 128): run once more, killed again: refused (1, signal);
 #     fewer tests than the last land.ok: refused (3)
 #  3d. console2/ touched (its gateway console2/gateway/ and *.md apart): the console v2's
 #     production build, bin/console2 build, in the branch's worktree, BEFORE the merge and
@@ -31,7 +32,8 @@
 #  7. one event land.ok / land.refused in memory/log/events/<Paris day>.jsonl
 # Exit: 0 landed · 1 refused before anything (usage, no branch or worktree,
 # uncommitted work in the worktree, home not on a clean main, nothing to land,
-# lock timeout, main moved meanwhile) · 2 rebase conflict: aborted, the worktree
+# lock timeout, main moved meanwhile, bin/test killed by a signal twice)
+# · 2 rebase conflict: aborted, the worktree
 # as it was; resolve in the worktree and rerun · 3 a check or bin/test failed, a
 # test file deleted or renamed, fewer tests than the last landing, or the console v2's build
 # failed: nothing merged
@@ -169,8 +171,19 @@ main() {
   # bin/test unsets GUILDERY_HOME and the tests make their own throwaway home.
   local t0 ms secs n
   [ -x "$wt/bin/test" ] || refuse 3 test "bin/test missing or not executable in $wt; nothing merged"
-  t0=$(date +%s%N)
-  if ! out=$(cd "$wt" && bin/test </dev/null 2>&1 9>&-); then
+  # Killed by a signal (exit > 128: another run's `pkill -f`, not a failure): run once more;
+  # killed again, refused 1 like `lock` (the tick retries it, no mail, no head frozen).
+  local rc try
+  for try in 1 2; do
+    t0=$(date +%s%N); rc=0
+    out=$(cd "$wt" && bin/test </dev/null 2>&1 9>&-) || rc=$?
+    [ "$rc" -gt 128 ] && [ "$try" = 1 ] || break
+    echo "land $slug: bin/test killed by a signal (exit $rc), running it again" >&2
+  done
+  if [ "$rc" -gt 128 ]; then
+    printf '%s\n' "$out" >&2
+    refuse 1 signal "bin/test interrupted by a signal twice (exit $rc), nothing merged; rerun bin/land $slug"
+  elif [ "$rc" -ne 0 ]; then
     printf '%s\n' "$out" >&2
     msg=$(grep -m 5 -E '^(FAIL|ERROR): |^not ok |^✖ ' <<< "$out") || msg=$(tail -n 3 <<< "$out")
     refuse 3 test "bin/test failed, nothing merged: $(flat "${msg:0:400}")"

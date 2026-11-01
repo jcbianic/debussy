@@ -167,7 +167,50 @@ class Land(LandCase):
         self.branch("red", {"tests/fail": "1\n"})
         r = self.land("red")
         self.assertEqual(r.returncode, 3, r.stderr)
-        self.assertEqual(self.events()[-1]["kind"], "land.refused")
+        self.assertNotIn("running it again", r.stderr)
+        refused = self.events()[-1]
+        self.assertEqual((refused["kind"], refused["reason"]), ("land.refused", "test"))
+
+    def killed_bin_test(self, kills):
+        """The branch's bin/test: killed by SIGTERM on its first `kills` runs (another run's
+        `pkill -f 'unittest discover'`), then green; each run counted in the tmp dir's runs."""
+        runs = self.tmp / "runs"
+        return runs, f"""#!/usr/bin/env bash
+set -e
+n=$(cat "{runs}" 2>/dev/null || echo 0); echo $((n + 1)) > "{runs}"
+[ "$n" -ge {kills} ] || sh -c 'kill -TERM $$'
+echo "Ran 3 tests in 0.001s"
+"""
+
+    def test_a_bin_test_killed_by_a_signal_once_is_run_again_and_lands(self):
+        runs, stub = self.killed_bin_test(1)
+        self.branch("sig", {"bin/test": stub, "lib.txt": "sig\n"})
+        r = self.land("sig")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("bin/test killed by a signal (exit 143), running it again", r.stderr)
+        self.assertEqual(runs.read_text().strip(), "2")
+        self.assertEqual((self.home / "lib.txt").read_text(), "sig\n")
+        ok = self.events()[-1]
+        self.assertEqual(ok["kind"], "land.ok")
+        self.assertIn("tests: 3", " ".join(ok["checks"]))
+
+    def test_a_bin_test_killed_twice_is_refused_1_signal_with_main_untouched(self):
+        runs, stub = self.killed_bin_test(2)
+        wt = self.branch("sig2", {"bin/test": stub, "lib.txt": "sig2\n"})
+        main = self.git("rev-parse", "main")
+        r = self.land("sig2")
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertEqual(runs.read_text().strip(), "2")
+        self.assertEqual(self.git("rev-parse", "main"), main)
+        self.assertTrue(wt.exists())
+        refused = self.events()[-1]
+        self.assertEqual((refused["kind"], refused["reason"], refused["landed"]),
+                         ("land.refused", "signal", False))
+        self.assertIn("interrupted by a signal twice (exit 143)", refused["detail"])
+        # the signals gone, the same head lands at the next try (the tick retries a 1)
+        r = self.land("sig2")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((self.home / "lib.txt").read_text(), "sig2\n")
 
     def test_no_lock_wait_refuses_at_once_while_held_and_lands_once_free(self):
         # The tick passes LAND_LOCK_WAIT_S=0, which Homebrew's flock refuses as « -w 0 ».

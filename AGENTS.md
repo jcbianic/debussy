@@ -24,7 +24,10 @@ The product repo (inklyne) has its own flow (`norms/L5-quality.md`).
 2. **Work and commit there.** Scripts run from the worktree resolve
    `GUILDERY_HOME` to it (`guildery.conf`): an empty runtime and bridge, a safe
    place for smoke tests that never reaches the live Guildery. `gh` still
-   writes to the real GitHub.
+   writes to the real GitHub. To stop a test run or a script of yours, kill
+   its PID; never `pkill -f` on a pattern other runs share (`unittest`,
+   `bin/test`, `discover -s tests`): it kills their runs too, `bin/land`'s
+   included.
 3. **Land it: `bin/land <slug>`** (from the home or the worktree; the home is
    always the main checkout, and the judge always the home's `bin/land`: run
    from a worktree, it hands over to it). One landing at a time (`runtime/land.lock`, 5 min
@@ -45,7 +48,8 @@ The product repo (inklyne) has its own flow (`norms/L5-quality.md`).
    The checks are a floor: your own smoke test is still required. Exit codes:
    - `0` landed and cleaned up.
    - `1` refused before anything (no branch or worktree, uncommitted work in the
-     worktree, the home not on a clean `main`, nothing to land, lock timeout):
+     worktree, the home not on a clean `main`, nothing to land, lock timeout,
+     `bin/test` killed by a signal twice: a signal is rerun once, never a `3`):
      fix the cause, rerun.
    - `2` the rebase conflicts: aborted, files listed. The session that wrote
      the change resolves it in its worktree (`git rebase main`) and reruns.
