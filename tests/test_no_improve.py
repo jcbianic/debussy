@@ -25,15 +25,15 @@ WORDING = f"auto-amélioration en pause (operating/NO_IMPROVE) : {MOTIF}"
 
 
 class Spawn(unittest.TestCase):
-    """bin/guildery spawn in a throwaway home, omp stubbed."""
+    """bin/guildery spawn in a throwaway home, claude stubbed."""
 
     def setUp(self):
         self.home = tmp_home(self)
         self.env = {**os.environ, "GUILDERY_HOME": str(self.home), "SECRETS_FILE": str(self.home / "no-secrets.env"),
                     "GUILDERY_CACHE": str(self.home / "cache"), "CLAUDE_CREDENTIALS": str(self.home / "none.json"),
                     "PI_CODING_AGENT_DIR": str(self.home / "omp"), "TZ": "UTC"}
-        self.path = farm(self.home / "path", {"omp", "curl", "gh"})
-        stub(self.path, "omp")
+        self.path = farm(self.home / "path", {"omp", "claude", "curl", "gh"})
+        stub(self.path, "claude")
         self.flag = self.home / "operating/NO_IMPROVE"
 
     def spawn(self, *args):
@@ -166,9 +166,9 @@ class Compact(unittest.TestCase):
     def setUp(self):
         self.home = tmp_home(self)
         (self.home / "operating/NO_IMPROVE").write_text(FLAG)
-        self.path = farm(self.home / "path", {"omp", "curl", "gh"})
-        self.calls = self.home / "omp.calls"
-        stub(self.path, "omp", f'echo "$*" >> "{self.calls}"')
+        self.path = farm(self.home / "path", {"omp", "claude", "curl", "gh"})
+        self.calls = self.home / "claude.calls"
+        stub(self.path, "claude", f'echo "$*" >> "{self.calls}"')
         self.env = {**os.environ, "GUILDERY_HOME": str(self.home), "GUILDERY_CACHE": str(self.home / "cache"),
                     "SECRETS_FILE": str(self.home / "no-secrets.env"), "PATH": str(self.path), "TZ": "UTC",
                     "INKLYNE_DIR": str(self.home / "absent/inklyne")}   # no worktree to reap, no gh

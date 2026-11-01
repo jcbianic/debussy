@@ -7,14 +7,17 @@ else starts. Sources, all files:
 - Claude Code's own registry of live processes, ~/.claude/sessions/<pid>.json,
   so sessions started outside the Guildery (the Director's own terminal, a
   plugin) show too, marked as such. Their transcripts are
-  ~/.claude/projects/<slug>/<session id>.jsonl, written as they go. A legacy
-  Guildery record (no `agent`) is one of them: its id is the Claude session id.
+  ~/.claude/projects/<slug>/<session id>.jsonl, written as they go. A Guildery
+  record of Claude Code (`agent: claude`, proposal 2026-10-31-d14) names its
+  session (`session`: the first run's record id, several runs of one session
+  share it, one running at most); a legacy record (no `agent`, before
+  2026-10-02) is its session by its own id.
 - omp (oh-my-pi) processes, which keep no pid registry: found in /proc (none,
   macOS: through ps, and one lsof for the file each holds open and its cwd),
   their transcript is the session file they hold open,
   ~/.omp/agent/sessions/<slug>/<timestamp>_<session id>.jsonl. A Guildery
-  record of omp (`agent: omp`) names that session (`session`, several runs of
-  one session share it, one running at most) and its file (`transcript`).
+  record of omp (`agent: omp`, 2026-10-02 to proposal 2026-10-31-d14) names
+  that session (`session`) and its file (`transcript`).
 - runtime/sessions/*.json: the Guildery's sessions (role, budget, title,
   `worker`: a chantier the drive caps, and scope: the item, release and
   department each works for).
@@ -85,12 +88,12 @@ def _cmdline(pid: int) -> list[str]:
 
 
 def transcript(sid: str) -> Path | None:
-    """The transcript of a Guildery record id (an omp record: its session's
-    file), an omp session id, or a Claude Code session id (a legacy record's id)."""
+    """The transcript of a Guildery record id (an omp or Claude Code record:
+    its session's file), an omp session id, or a Claude Code session id."""
     if not re.fullmatch(r"[0-9a-f-]{36}", sid or ""):
         return None
     rec = _read_json(RECORDS / f"{sid}.json") or {}
-    if rec.get("agent") == "omp":
+    if rec.get("agent") in ("omp", "claude"):
         if rec.get("transcript") and Path(rec["transcript"]).is_file():
             return Path(rec["transcript"])
         sid = rec.get("session") or ""
@@ -343,12 +346,15 @@ def _instance_dirs(home: Path, roots: list[Path]):
 def host_sessions(guildery_sessions: list[dict], home: Path, roots: list[Path]) -> list[dict]:
     """The live Claude Code or omp processes of this instance: governed (a
     record knows the session) or working in its directories (_instance_dirs);
-    another repository's are neither listed nor read. A Claude process is a
-    legacy record's by id; an omp process is the running record's of its
-    session. gid: that record's id."""
+    another repository's are neither listed nor read. A Claude process is the
+    running `agent: claude` record's of its session, or a legacy record's by
+    id; an omp process is the running record's of its session. gid: that
+    record's id."""
     mine = _instance_dirs(home, roots)
+    running = [s for s in guildery_sessions if s.get("session") and s.get("status") == "running"]
     ours = {s["id"]: s for s in guildery_sessions if not s.get("agent")}
-    by_session = {s["session"]: s for s in guildery_sessions if s.get("agent") and s.get("session") and s.get("status") == "running"}
+    ours |= {s["session"]: s for s in running if s.get("agent") == "claude"}
+    by_session = {s["session"]: s for s in running if s.get("agent") == "omp"}
     rows = []
     for f in (CLAUDE / "sessions").glob("*.json"):
         reg = _read_json(f) or {}

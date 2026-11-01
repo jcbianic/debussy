@@ -6,9 +6,10 @@ chantier whose watcher ends it on GitHub: the branch's PR labelled
 pr:ready-for-review (done, taken out of draft), a BLOCKED comment on the issue
 (done), or nothing before CLOUD_TIMEOUT_S (failed). `tell` queues into the
 cloud session, a resume is refused, the spawn gap doesn't hold it; absent or
-`local`, the builder runs on the machine as before. A fake `claude` (a TTY or
-nothing, like the real one) and a fake `gh` (REST answers from fixture files,
-through jq) stand in for the network.
+`local`, the builder runs on the machine as before (`claude -p`, proposal
+2026-10-31-d14). A fake `claude` (a TTY or nothing, like the real one; `-p`
+without --cloud: a local session, its arguments kept) and a fake `gh` (REST
+answers from fixture files, through jq) stand in for the network.
 A closed record may leave its cloud session alive (Security, 2026-10-22): at
 `stop` and at the timeout the governor gets the URL to archive, and the branch
 is not started again in the cloud until `guildery archived`; a session that
@@ -34,10 +35,11 @@ from tests.test_doctor import farm
 SID = "session_01FakeAbc123"
 CLAUDE = r'''#!/bin/bash
 d=$FAKE_DIR
-if [ "${1:-}" = -p ]; then
+if [ "${1:-}" = -p ] && [ "${2:-}" = --cloud ]; then
   printf '%s\n' "$@" > "$d/tell.args"; cat > "$d/tell.stdin"
   printf '{"ok":true,"session_id":"%s","url":"https://claude.ai/code/%s?from=cli&m=0"}\n' "$3" "$3"; exit 0
 fi
+[ "${1:-}" != -p ] || { printf '%s\n' "$@" >> "$d/local.args"; cat > /dev/null; exit 0; }
 [ -t 0 ] && [ -t 1 ] || { echo "Error: --cloud requires an interactive terminal." >&2; exit 1; }
 pwd > "$d/launch.cwd"; printf '%s' "$1" > "$d/launch.flag"; printf '%s' "$2" > "$d/launch.prompt"
 [ -z "${FAKE_NO_URL:-}" ] || { echo "Error: cloud sessions are not enabled"; exit 1; }
@@ -78,8 +80,6 @@ class Cloud(unittest.TestCase):
         for name, body in (("claude", CLAUDE), ("gh", GH)):
             (self.path / name).write_text(body)
             (self.path / name).chmod(0o755)
-        (self.path / "omp").write_text(f'#!/bin/sh\necho "$*" >> "{self.fake}/omp.calls"\n')
-        (self.path / "omp").chmod(0o755)
         (h / "operating/prompts").mkdir(parents=True)
         for p in ("builder.md", "reviewer.md"):
             (h / "operating/prompts" / p).write_text((ROOT / "operating/prompts" / p).read_text())
@@ -170,7 +170,7 @@ class Cloud(unittest.TestCase):
         self.assertIn("## En cloud", prompt)
         self.assertIn("- Where: **cloud**", prompt)
         self.assertIn("marker-of-the-norms", prompt)
-        self.assertFalse((self.fake / "omp.calls").exists())
+        self.assertFalse((self.fake / "local.args").exists())   # no session on the machine
         rec = self.rec(sid)
         self.assertEqual((rec["agent"], rec["status"], rec["worker"], rec["session"], rec["branch"], rec["where"]),
                          ("claude-cloud", "running", True, SID, "7-fix-thing", "cloud"))
@@ -282,7 +282,7 @@ class Cloud(unittest.TestCase):
         r = self.run_bin("guildery", "spawn", "build-7", "--resume", sid, "--force", "--force-unknown", "--", "go on")
         self.assertEqual(r.returncode, 2, r.stderr)
         self.assertIn(f"guildery tell {sid}", r.stderr)
-        self.assertFalse((self.fake / "omp.calls").exists())
+        self.assertFalse((self.fake / "local.args").exists())
 
     def test_not_held_by_the_spawn_gap(self):
         """A chantier started a second ago holds a local one (SPAWN_GAP_S), not a cloud one."""
@@ -308,7 +308,7 @@ class Cloud(unittest.TestCase):
         self.assertIn("cloud sessions are not enabled", rec["result"])
 
     def test_local_where_runs_on_the_machine(self):
-        """build.where local (the way back) or absent: omp on the machine, no claude --cloud, no push."""
+        """build.where local (the way back) or absent: claude -p on the machine, no claude --cloud, no push."""
         for where in ("local", None):
             with self.subTest(where=where):
                 if where:
@@ -318,8 +318,9 @@ class Cloud(unittest.TestCase):
                                  "--force", "--force-unknown")
                 self.assertEqual(r.returncode, 0, r.stderr)
                 rec = self.wait_status(r.stdout.strip().splitlines()[-1])
-                self.assertEqual(rec["agent"], "omp")
+                self.assertEqual(rec["agent"], "claude")
                 self.assertFalse((self.fake / "launch.prompt").exists())
+                self.assertNotIn("--cloud", (self.fake / "local.args").read_text().splitlines())
                 self.assertEqual(self.git(self.origin, "branch", "--list", branch), "")
 
     def cloud_push(self, branch: str, name: str) -> str:

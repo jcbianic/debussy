@@ -2,7 +2,9 @@
 (macOS) one ps lists the omp processes and one lsof gives each the session file
 it holds open and its cwd; the Usine keeps the instance's sessions only, a
 governed one wherever it runs, another one if it works under the home, a
-sibling worktree of it (<home>-*) or the product's checkout."""
+sibling worktree of it (<home>-*) or the product's checkout. A Claude Code
+process (its registry ~/.claude/sessions/<pid>.json) is the running
+`agent: claude` record's of its session (proposal 2026-10-31-d14)."""
 import json
 import os
 import unittest
@@ -71,6 +73,29 @@ class NoProcHost(unittest.TestCase):
                          (True, "dept-ops", "g1"))
         self.assertEqual(by["sid-home"]["cwd"], str(self.home / "bin"))
         self.assertFalse(by["sid-home"]["governed"])
+
+    def test_claude_process_is_its_records_by_session(self):
+        self.stubs()
+        sid, again = "5e55102d-0000-4000-8000-000000000001", "5e55102d-0000-4000-8000-000000000002"
+        reg = factory.CLAUDE / "sessions" / f"{os.getpid()}.json"   # a live pid: this test's
+        reg.parent.mkdir(parents=True, exist_ok=True)
+        reg.write_text(json.dumps({"pid": os.getpid(), "sessionId": sid, "cwd": str(self.tmp / "elsewhere"),
+                                   "kind": "interactive", "entrypoint": "sdk-cli", "startedAt": 1793493451844}))
+        tr = factory.CLAUDE / "projects/-slug-" / f"{sid}.jsonl"
+        tr.parent.mkdir(parents=True, exist_ok=True)
+        tr.write_text(json.dumps({"type": "assistant", "timestamp": "2026-11-01T00:37:36Z",
+                                  "message": {"content": [{"type": "text", "text": "pong"}]}}) + "\n")
+        records = [{"id": sid, "agent": "claude", "session": sid, "status": "done", "role": "dept-ops"},
+                   {"id": again, "agent": "claude", "session": sid, "status": "running", "role": "dept-ops",
+                    "worker": False, "title": "second turn", "resumed_from": sid}]
+        [row] = factory.host_sessions(records, self.home, [self.home, self.product])
+        self.assertEqual((row["agent"], row["session_id"], row["governed"], row["gid"], row["title"]),
+                         ("claude", sid, True, again, "second turn"))
+        self.assertEqual(row["last"]["text"], "pong")
+        # The resumed run's record id finds its session's transcript.
+        factory.RECORDS.mkdir(parents=True, exist_ok=True)
+        (factory.RECORDS / f"{again}.json").write_text(json.dumps(records[1]))
+        self.assertEqual(factory.transcript(again), tr)
 
 
 if __name__ == "__main__":

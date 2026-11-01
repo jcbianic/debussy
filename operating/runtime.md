@@ -1,19 +1,19 @@
 # Runtime — heartbeat, sessions, bridge (v0)
 
-Implements ADR 0009. Everything is bash + `omp -p` (since 2026-10-02, Director:
-every session runs on omp; only the Discord responder stays Claude Code, for its
-channel plugin). State lives in
+Implements ADR 0009. Everything is bash + `claude -p` (Claude Code: every
+session since proposal 2026-10-31-d14, as the Discord responder; omp ran them
+from 2026-10-02 until then). State lives in
 `runtime/`, which is gitignored and ephemeral. Durable conversation lives in
 `bridge/` and `memory/`.
 
 ## Pieces
 | File | Role |
 |---|---|
-| `guildery.conf` | paths, AIR model roles (`scout`→haiku, `default`→sonnet, `slow`→opus, omp model names), budgets |
-| `operating/model-policy.json` | Model policy per kind of session (Director 2026-10-02): for a role equal to a key or starting with `<key>-` (longest wins) `bin/guildery spawn` takes `model` (scout/default/slow), `effort`, `advisor` (omp `--advisor`), `plan` (omp `--plan` model role) and `smol` (omp `--smol`: titles, commit messages) when the command line doesn't give them; a flag always wins, a role with no key is unchanged. Today (proposal 2026-10-19-d1: Opus plans, Sonnet executes, Haiku the small tasks): grill, shaper, release-review, postmortem, committee = opus (high effort except committee, max for release-review); build and improve = sonnet, opus for plan mode (`plan_yolo`, read-only plan then sonnet applies it), improve high effort; review = sonnet high; straighten = sonnet; demo = sonnet low; every key haiku smol. `governor-ops` is no session role: `bin/tick` (step 6) takes its `model` (sonnet) for the governor's ops runs, scout when ahead of pace; without the key, the console's governor default. Edit the file, the next spawn applies it. Recorded on the session (`effort`, `plan_role`, `smol_role`, `advisor`). |
+| `guildery.conf` | paths, AIR model roles (`scout`→haiku, `default`→sonnet, `slow`→opus, exact model ids), `MODEL_PRICES` (the watcher's cost estimate), budgets |
+| `operating/model-policy.json` | Model policy per kind of session (Director 2026-10-02): for a role equal to a key or starting with `<key>-` (longest wins) `bin/guildery spawn` takes `model` (scout/default/slow) and `effort` (Claude Code's `--effort`; absent, the model's own: medium on sonnet and opus 5.5) when the command line doesn't give them; a flag always wins, a role with no key is unchanged. A session runs on that one model: omp's plan phase, small model and advisor (`plan`, `plan_yolo`, `smol`, `advisor`) have no Claude Code equivalent in `-p` and went with omp (proposal 2026-10-31-d14). Today (proposal 2026-10-19-d1): grill, shaper, release-review, postmortem, committee = opus (high effort except committee, max for release-review); build and improve = sonnet, improve high effort; review = sonnet high; straighten = sonnet; demo = sonnet low. `governor-ops` is no session role: `bin/tick` (step 6) takes its `model` (sonnet) for the governor's ops runs, scout when ahead of pace; without the key, the console's governor default. Edit the file, the next spawn applies it. Recorded on the session (`effort`). |
 | `operating/workers.json` | Chantiers and builders, set from the console (Usine › *Réglages des chantiers*, Director 2026-10-03; host state, git-ignored): `max_workers` (the drive's cap, `DRIVE_MAX_WORKERS`), `drive_every_min` (the drive's period, `DRIVE_EVERY_MIN`: an integer from 1 to 120) and `build` {`model`, `effort`, `alert_usd`, `hard_usd`}. `guildery.conf` reads it over its defaults (10 chantiers, a drive every 15 min, sonnet, high, alert $10, stop $30) at every run. See *Chantiers and builders* |
 | `bin/tick` | the heartbeat, every minute. Bash gate, zero tokens when idle (see below) |
-| `bin/guildery` | control plane: `ps [--workers]`, `spawn`, `tell`, `stop`, `logs`, `send`, `reconcile`. A session is one `omp -p --mode json` run (`--auto-approve`); its record `runtime/sessions/<id>.json` holds omp's `session` id and `transcript` (`~/.omp/agent/sessions/*/*_<session>.jsonl`), `budget_usd` (omp has no cap: a watcher next to the run stops it past the budget, from omp's per-message cost) and `worker`: whether it is a **chantier**, decided at spawn: every session except the Guildery's upkeep (a conversation turn, `governor`, `dept-<roster id>`, `committee`, `brief-*`, `compact-*`, `improve-*`); the drive's cap and the Usine count those. `release` (only when known: `--release`, a `release-*` thread, an inherited `--resume` scope, or the single release the other records give the same `pr-`/`issue-` item; never guessed) lets cost be summed per release. Console aggregates by model (`Coût par modèle`) group by family (`sonnet`/`opus`/`haiku`, from `model_id` else `model`); the record keeps the raw ids. `--resume` continues the same omp session in place (one record per run; refused while a run of it goes). Each spawn records the session's **scope**, the ledger the console reads: `items` (`pr-<n>`, `issue-<n>`, `release-<v>`, `ask-<key>`, `proposal-<id>`; from `--item`, and a `--thread`'s subject), `release` (`--release`), `dept` (`--dept`, a roster id); `--resume` inherits and adds. `bin/build`, `bin/pr-review`, `bin/converse`, `bin/brief`, `bin/tick` and `bin/compact` declare theirs; the console guesses one from the role for older records. Records from before the cutover are Claude Code's (no `agent`; transcript `~/.claude/projects/*/<id>.jsonl`); resuming one starts a fresh omp session from its transcript path and last result |
+| `bin/guildery` | control plane: `ps [--workers]`, `spawn`, `tell`, `stop`, `logs`, `send`, `reconcile`. A session is one `claude -p --output-format stream-json --verbose` run (proposal 2026-10-31-d14): `--permission-mode bypassPermissions`, `--add-dir` the home, the Director's own Claude Code layer kept out (`--setting-sources project,local`: none of his `~/.claude/settings.json` hooks, plugins, language or model, nor his `~/.claude/CLAUDE.md`; `--strict-mcp-config`: no MCP server; `--settings '{"autoMemoryEnabled": false}'`: no auto-memory), the repository's own `.claude/` settings and `CLAUDE.md` loaded. Its record `runtime/sessions/<id>.json` holds the Claude `session` id (a new session's is the record's own id: `--session-id`) and `transcript` (`~/.claude/projects/*/<session>.jsonl`), `budget_usd` (Claude Code's `--max-budget-usd`: past it the run ends `failed`, `budget_exceeded` set), `alert_usd` (the watcher estimates the running cost from the stream's messages and `MODEL_PRICES`) and `worker`: whether it is a **chantier**, decided at spawn: every session except the Guildery's upkeep (a conversation turn, `governor`, `dept-<roster id>`, `committee`, `brief-*`, `compact-*`, `improve-*`); the drive's cap and the Usine count those. `release` (only when known: `--release`, a `release-*` thread, an inherited `--resume` scope, or the single release the other records give the same `pr-`/`issue-` item; never guessed) lets cost be summed per release. Console aggregates by model (`Coût par modèle`) group by family (`sonnet`/`opus`/`haiku`, from `model_id` else `model`); the record keeps the raw ids. `--resume` continues the same Claude Code session in place (one record per run; refused while a run of it goes). Each spawn records the session's **scope**, the ledger the console reads: `items` (`pr-<n>`, `issue-<n>`, `release-<v>`, `ask-<key>`, `proposal-<id>`; from `--item`, and a `--thread`'s subject), `release` (`--release`), `dept` (`--dept`, a roster id); `--resume` inherits and adds. `bin/build`, `bin/pr-review`, `bin/converse`, `bin/brief`, `bin/tick` and `bin/compact` declare theirs; the console guesses one from the role for older records. Records from before 2026-10-02 are Claude Code's (no `agent`; their id is their session); records `agent: omp` (2026-10-02 to proposal 2026-10-31-d14) are still closed from omp's events (`_finish`), and resuming one starts a new Claude Code session from its omp transcript path and last result |
 | `bin/usage` | real subscription quota (weekly + 5-hour) and the weekly pace check; `refresh` re-reads it now, past the cache (console: *Actualiser* in État) |
 | `bin/notify` | posts to `#guildery` as the responder's bot (threaded via `reply_to:` frontmatter), notifying the Director: a reply mentions him, any other post starts with `@Director` (`ping: false` opts out); webhook fallback, then log only |
 | `bin/conversation` | conversations from `bridge/`, oldest first: `--thread <id> [N]`, `--thread <id> --since <epoch> [--agent <id>]` (what a resumed turn missed; that agent's own posts cut at 400 characters, with the file holding the rest), `--current <subject>`, `--pending` (governor mail); bare = the governor's current chat |
@@ -213,7 +213,9 @@ channel plugin). State lives in
    **Launch outage** (proposal 2026-10-31-d7; notified like the quota unknown
    of step 4): before the wake, `bin/lib/launch_watch.py`
    reads the session records of the last 2 hours. A launch death is a record
-   `failed`, 0 turn, ≤ 10 s from `started_at` to `ended_at`; its error, the
+   `failed`, 0 turn, ≤ 10 s from `started_at` to `ended_at`; its error, for a
+   Claude Code session the failed `result` of `runtime/logs/<id>.jsonl` (« Not
+   logged in · Please run /login »: no model answered, so 0 turn), else the
    first `error:` line of `runtime/logs/<id>.err` (else its last non-empty
    line) and omp's help after it. The governor's last 3 sessions dead at
    launch of one error (one running, one that held, another error resets the
@@ -237,7 +239,7 @@ own process group, and `stop` kills the whole tree. The tick unit uses
 spawned as soon as the tick exits.
 
 **Session reaper** (Security, Director 2026-10-06: « make qa doit être
-systématiquement arrêté quand on n'en a plus besoin »). Once omp has exited,
+systématiquement arrêté quand on n'en a plus besoin »). Once claude has exited,
 the runner runs `bin/lib/reap.py` before `_finish`; a `stop` too (the runner
 traps its TERM and goes on to reap). It kills every process whose environment
 carries `GUILDERY_SESSION_ID=<that session>` and whose cgroup is still the
@@ -634,9 +636,11 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
 - **Usine** (`bin/lib/factory.py`, `bridge/console/factory.js`): why nothing
   moves. *Chantiers* (records with `worker`) first, then every other live
   process on the host: Claude Code ones from Claude Code's own registry
-  `~/.claude/sessions/<pid>.json`, omp ones (no registry: found in `/proc`, its
-  transcript is the session file it holds open under `~/.omp/agent/sessions/`;
-  matched to the running record with that `session`); one not in
+  `~/.claude/sessions/<pid>.json` (a Guildery one matched to the running
+  `agent: claude` record of that `session`, or a legacy record by its id), omp
+  ones (no registry: found in `/proc`, its transcript is the session file it
+  holds open under `~/.omp/agent/sessions/`; matched to the running record
+  with that `session`); one not in
   `runtime/sessions/` is marked *hors gouvernance* (no budget, no registry). A
   Guildery one says whose it is: its department (emblem), its release and
   step (opens that tab) and the item it works on (opens the card's drawer).
@@ -700,7 +704,7 @@ It is a **view on the files**, never a second source of truth (Mauricio's rule):
 - **Écrire à une session** (Director 2026-10-02): every Guildery session that is
   not a conversation turn has a box, live (Usine, card drawers, department
   pages) or finished (« écrire » on its row). `POST /api/session/message` runs
-  `guildery tell <id> -- <text>`: with no run of that omp session going, it is
+  `guildery tell <id> -- <text>`: with no run of that session going, it is
   resumed now with the message; while one goes, the message waits in
   `runtime/tell/<session>/` (chip « N message(s) en attente ») and the run's end
   (or `reconcile` finding it lost) resumes it with everything waiting, oldest
@@ -745,8 +749,10 @@ in `departments/roster.json`), a release, a card (💬 on a PR, issue, ask,
 proposal; a proposal's thread `proposal-<id>` is AIOps's). A **subject** (`dept-<id>`, `pr-<n>`, `release-<x.y.z>`, …) holds any
 number of conversations: thread `<subject>` (the first; messages from before
 threads existed are `dept-governor`) and `<subject>-<YYYYmmdd-HHMMSS>`.
-- **Resumed sessions.** `bin/converse` resumes the thread's previous omp session
-  (`guildery spawn --resume`, in place) when its session file still exists: the
+- **Resumed sessions.** `bin/converse` resumes the thread's previous Claude Code session
+  (`guildery spawn --resume`, in place) when its transcript still exists
+  (`~/.claude/projects/*/<session>.jsonl`; an omp turn is not resumed: the
+  history carries it): the
   agent keeps what it read and said, and the turn only adds the time, what was
   posted in the thread since (`conversation --since`, its own posts cut short) and the new messages. A
   first turn starts from the agent's prompt (`governor.md` or `department.md` +
@@ -781,8 +787,8 @@ threads existed are `dept-governor`) and `<subject>-<YYYYmmdd-HHMMSS>`.
 - **Department defaults** (department page, *Réglages par défaut*): model and
   effort for all of a department's conversations not set on their own, in
   `bridge/conversations/defaults.json` (`{<id>: {model, effort}}`). Order:
-  conversation, then department, then `guildery.conf` (sonnet, omp's
-  effort). The governor's default also applies to its card and release
+  conversation, then department, then `guildery.conf` (sonnet, the model's
+  own effort: medium on sonnet and opus 5.5). The governor's default also applies to its card and release
   conversations, and to its turns in a `proposal-*` thread: only AIOps,
   framing there, skips its default and falls back to Opus (slow, effort
   high) when the conversation sets none (proposal 2026-10-22-d2). Its ops
@@ -893,9 +899,9 @@ what it started with.
   moderate load): raise them in `guildery.conf`; the queue growing anyway:
   lower the chantiers in the Usine.
 - `bin/guildery` lays `BUILD_MODEL`/`BUILD_EFFORT` over `model-policy.json`'s
-  `build` for every `build-*` spawn (a flag still wins): the omp plan mode
-  stays and hands off to that same model (`plan_yolo_into`): the plan phase runs on Opus (the policy's `plan`),
-  the execution on `BUILD_MODEL` (sonnet by default).
+  `build` for every `build-*` spawn (a flag still wins): a build runs on
+  `BUILD_MODEL` (sonnet by default) from plan to code, no plan phase on Opus
+  since Claude Code has none in `-p` (proposal 2026-10-31-d14).
 - `bin/build` (an issue, not `--deps`) sets the builder's effort from the
   issue's `effort:*` label (improve-2026-10-05-d5), relative to the console's
   `BUILD_EFFORT` (E) on low < medium < high < xhigh < max, bounded to low and
@@ -991,7 +997,7 @@ bin/usage                                  # week used vs allowed, 5h window
 bin/guildery ps -a                         # what ran / is running, with cost
 bin/guildery spawn fix-journey-split --dept tech --release 1.4.0 --model slow --cwd "$INKLYNE_DIR" -- "…"
 bin/guildery stop 575b                     # id prefix is enough
-bin/guildery spawn build-1903 --resume 8cea57ea -- "follow-up for the builder"   # same omp session, cwd, model
+bin/guildery spawn build-1903 --resume 8cea57ea -- "follow-up for the builder"   # same Claude Code session, cwd, model
 bin/guildery tell 8cea57ea -- "…"           # the Director's way in: now, or when its run ends
 bin/build 1904 1904-feat-margin-current-worklist backend-dev --model slow --budget 12
 bin/pr-review 1906 --model slow --budget 4
@@ -1093,6 +1099,6 @@ the Guildery: `operating/instances.md`.
   Fix: `systemctl --user restart guildery-responder.service`. The boot-time
   case (DNS not up yet: user units cannot wait on `network-online.target`) is
   handled by `bin/responder`, which waits for `discord.com` to resolve.
-- Governor replies reach Discord when the governor ends (omp -p start + one
+- Governor replies reach Discord when the governor ends (claude -p start + one
   run, usually 1–2 min). The responder's own `status` replies are not persisted,
   so the governor does not see them in the conversation.

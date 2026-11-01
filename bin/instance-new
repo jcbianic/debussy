@@ -262,7 +262,7 @@ check() {
   local iconf="$home/instance/instance.conf"; [ -f "$iconf" ] || iconf="$home/instance.conf"
   printf '\nDIGEST_HOURS="0"   # bin/instance-new --check: a digest due at any hour\n' >> "$iconf"
   local s
-  for s in gh omp curl systemctl notify; do
+  for s in gh omp claude curl systemctl notify; do
     printf '#!/usr/bin/env bash\n{ printf %%s %s; for a; do printf " %%q" "$a"; done; echo; } >> %q\nexit 1\n' "$s" "$calls" > "$shims/$s"
     chmod +x "$shims/$s"
   done

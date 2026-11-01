@@ -1,16 +1,21 @@
 #!/usr/bin/env bash
 # guildery — session control plane (ADR 0009 D26).
 # Every session is started through here so runtime/sessions/ stays true.
-# Sessions run on omp (`omp -p --mode json`) since 2026-10-02 (Director): the
-# record's `session` is omp's id, its `transcript` omp's session file, and a
-# resume continues that same session in place (one record per run). A builder
-# may run in Claude Code's cloud instead (`spawn --cloud`, proposal
-# 2026-10-22-d3): its record's `agent` is `claude-cloud`, `session` the cloud
-# session's id; a watcher on the machine reads its end on GitHub.
+# Sessions run on Claude Code (`claude -p --output-format stream-json`) since
+# proposal 2026-10-31-d14, as before the omp interlude (2026-10-02): a new
+# session's Claude id is its record's id (`--session-id`), the record's
+# `session` names it and `transcript` is Claude Code's file
+# ($CLAUDE_DIR/projects/<slug>/<session>.jsonl); a resume continues that same
+# session in place (`--resume`, one record per run). A record `agent: omp` is
+# still closed from omp's events (_finish), and resumed as a new Claude session
+# carrying its omp transcript. A builder may run in Claude Code's cloud
+# instead (`spawn --cloud`, proposal 2026-10-22-d3): its record's `agent` is
+# `claude-cloud`, `session` the cloud session's id; a watcher on the machine
+# reads its end on GitHub.
 set -euo pipefail
 . "$(dirname "$(readlink -f "$0")")/../guildery.conf"
 . "$(dirname "$(readlink -f "$0")")/lib/follow-origin.sh"
-OMP_DIR=${PI_CODING_AGENT_DIR:-$HOME/.omp/agent}
+OMP_DIR=${PI_CODING_AGENT_DIR:-$HOME/.omp/agent}   # the omp records' transcripts (closed, never started)
 TELL="$RUNTIME/tell"   # Director messages waiting for a session's run to end
 mkdir -p "$SESSIONS" "$LOGS" "$MAILBOXES" "$TELL"
 # A cloud builder's watcher (cmd__cloudwatch): GitHub read every CLOUD_POLL_S;
@@ -19,10 +24,9 @@ CLOUD_POLL_S=${CLOUD_POLL_S:-120} CLOUD_TIMEOUT_S=${CLOUD_TIMEOUT_S:-21600}
 
 # Model policy per kind of session (operating/model-policy.json, Director
 # 2026-10-02): the entry whose key is the role or its '<key>-' prefix (longest
-# wins) gives model, effort, advisor, plan and smol. {} when none. Builders
-# (build, build-*): the console's model and effort (guildery.conf BUILD_MODEL,
-# BUILD_EFFORT, from operating/workers.json) over it; the plan phase stays and
-# hands off to that same model.
+# wins) gives model and effort. {} when none. Builders (build, build-*): the
+# console's model and effort (guildery.conf BUILD_MODEL, BUILD_EFFORT, from
+# operating/workers.json) over it.
 POLICY="$GUILDERY_HOME/operating/model-policy.json"
 is_build() { [[ $1 == build || $1 == build-* ]]; }
 policy() { # role → JSON object
@@ -32,13 +36,9 @@ policy() { # role → JSON object
       | select($r == $k or ($r | startswith($k + "-")))] | sort_by(.key | length) | (last // {value: {}}).value' "$POLICY")
   fi
   if is_build "$1"; then
-    p=$(jq -c --arg m "$BUILD_MODEL" --arg e "$BUILD_EFFORT" \
-      '. + {model: $m, effort: $e} + (if .plan_yolo then {plan_yolo_into: $m} else {} end)' <<<"$p")
+    p=$(jq -c --arg m "$BUILD_MODEL" --arg e "$BUILD_EFFORT" '. + {model: $m, effort: $e}' <<<"$p")
   fi
   printf '%s\n' "$p"
-}
-model_id() { # AIR role → omp model id
-  local v="MODEL_$1"; printf '%s' "${!v:?unknown model role: $1}"
 }
 
 usage() {
@@ -47,15 +47,17 @@ guildery ps [-a] [--workers]           running sessions (-a: all; --workers: cha
 guildery spawn <role> [opts] -- <prompt…>
     --model scout|default|slow        AIR model role (default: operating/model-policy.json
                                        for the role, else default)
-    --effort low|medium|high|xhigh|max thinking level (default: the policy's, else omp's)
+    --effort low|medium|high|xhigh|max Claude Code's --effort (default: the policy's, else
+                                       the model's own: medium on sonnet and opus 5.5)
     --cwd DIR                          working dir (default: guildery home)
     --prompt-file FILE                 read prompt from FILE instead of args
-    --budget USD                       per-session cap (default: conf, builders
-                                       BUILD_HARD_USD, empty: none; a resume keeps
-                                       the previous run's, a builder's takes the
-                                       current setting)
-    --tools LIST                       omp's --tools: the comma-separated tools the
-                                       session may use (read,write); default: all
+    --budget USD                       per-session cap, Claude Code's --max-budget-usd
+                                       (default: conf, builders BUILD_HARD_USD, empty:
+                                       none; a resume keeps the previous run's, a
+                                       builder's takes the current setting)
+    --tools LIST                       the comma-separated tools the session may use
+                                       (read,write: Claude Code's Read,Write; a Claude
+                                       name passes as is; "": none); default: all
     --alert-usd USD                    past USD, alert the governor once (record
                                        budget_alert), never stop the session; replaces
                                        the cap of a non-builder session
@@ -69,8 +71,10 @@ guildery spawn <role> [opts] -- <prompt…>
     --queued ENTRY                     internal (bin/tick): the start of a waiting
                                        runtime/spawn-queue/ENTRY; held again, it
                                        stays there, not queued twice
-    --resume ID                        continue session ID's omp session in place
-                                       (its cwd, model and scope unless given);
+    --resume ID                        continue session ID's Claude Code session in
+                                       place (its cwd, model and scope unless given;
+                                       an omp record's: a new session carrying its
+                                       transcript and last result);
                                        refused while a run of it is going: use tell;
                                        refused for a cloud session (exit 2): tell
     --cloud                            a builder in Claude Code's cloud: `claude
@@ -176,8 +180,25 @@ allowed_by() { # list role thread
   return 1
 }
 
-# The omp session a record runs on (legacy Claude Code records: their own id).
+# The session a record runs on (records from before 2026-10-02: their own id).
 key_of() { jq -r '.session // .id' "$SESSIONS/$1.json"; }
+claude_transcript() { # Claude Code session id → its transcript, if any
+  ls "$CLAUDE_DIR"/projects/*/"$1".jsonl 2>/dev/null | head -n 1 || true
+}
+claude_tools() { # read,write → Claude Code's Read,Write; a Claude name passes as is; "" → ""
+  local t; local -a list out=()
+  IFS=, read -ra list <<<"$1"
+  for t in "${list[@]}"; do
+    t=${t//[[:space:]]/}
+    case $t in
+      "") continue ;;
+      read) t=Read ;; write) t=Write ;; edit) t=Edit ;; bash) t=Bash ;; grep) t=Grep ;; find|glob) t=Glob ;;
+      fetch) t=WebFetch ;; web_search) t=WebSearch ;; task) t=Task ;;
+    esac
+    out+=("$t")
+  done
+  local IFS=,; printf '%s' "${out[*]}"
+}
 running_on() { # key → the running record on that session, if any
   jq -r --arg k "$1" 'select(.status == "running" and ((.session // .id) == $k)) | .id' \
     "$SESSIONS"/*.json 2>/dev/null | head -n 1
@@ -209,7 +230,7 @@ cmd_spawn() {
   esac
   local role=${1:?role required}; shift
   local model_role="" cwd="" pfile="" budget="" force="" force_unknown="" resume="" thread="" effort="" alert="" tools=""
-  local rel="" dept="" queued="" cloud=""
+  local rel="" dept="" queued="" cloud="" tools_given=""
   local -a items=() qargs=()   # qargs: the options a queued start replays (bin/tick)
   while [ $# -gt 0 ]; do
     case $1 in
@@ -218,7 +239,7 @@ cmd_spawn() {
       --cwd) cwd=$2; if [[ $2 == /* ]]; then qargs+=("$1" "$2"); else qargs+=("$1" "$PWD/$2"); fi; shift 2 ;;
       --prompt-file) pfile=$2; shift 2 ;;
       --budget) budget=$2; qargs+=("$1" "$2"); shift 2 ;;
-      --tools) tools=$2; qargs+=("$1" "$2"); shift 2 ;;
+      --tools) tools=$2 tools_given=1; qargs+=("$1" "$2"); shift 2 ;;
       --alert-usd) [[ $2 =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "invalid --alert-usd: $2" >&2; exit 2; }; alert=$2; qargs+=("$1" "$2"); shift 2 ;;
       --force) force=1; shift ;;
       --force-unknown) force_unknown=1; qargs+=("$1"); shift ;;
@@ -269,16 +290,11 @@ cmd_spawn() {
     exit 3
   fi
   # Policy for this kind of session fills what the command line left out.
-  local pol advisor="" plan="" smol="" plan_yolo="" plan_yolo_into=""
-  local explicit_role=$model_role
+  local pol
   pol=$(policy "$role")
   : "${model_role:=$(jq -r '.model // empty' <<<"$pol")}"
   : "${effort:=$(jq -r '.effort // empty' <<<"$pol")}"
   case $effort in ""|low|medium|high|xhigh|max) ;; *) echo "unknown effort in $POLICY for $role: $effort" >&2; exit 2 ;; esac
-  plan=$(jq -r '.plan // empty' <<<"$pol"); smol=$(jq -r '.smol // empty' <<<"$pol")
-  [ "$(jq -r '.advisor // false' <<<"$pol")" = true ] && advisor=1
-  [ "$(jq -r '.plan_yolo // false' <<<"$pol")" = true ] && plan_yolo=1
-  plan_yolo_into=$(jq -r '.plan_yolo_into // empty' <<<"$pol")
   local rc=0; "$here/usage" check || rc=$?
   if [ "$rc" = 3 ]; then
     echo "refusing to spawn $role: weekly quota hard cap: $("$here/usage") (usage check rc=3; --force does not override)" >&2
@@ -320,18 +336,20 @@ cmd_spawn() {
   fi
   local osession="" otranscript="" carry=""
   if [ -n "$resume" ]; then
-    local prev="$SESSIONS/$resume.json"
+    local prev="$SESSIONS/$resume.json" key busy
     : "${cwd:=$(jq -r .cwd "$prev")}" "${model_role:=$(jq -r .model_role "$prev")}"
     is_build "$role" || : "${budget:=$(jq -r '.budget_usd // empty' "$prev")}" "${alert:=$(jq -r '.alert_usd // empty' "$prev")}"
-    osession=$(jq -r '.session // empty' "$prev"); otranscript=$(jq -r '.transcript // empty' "$prev")
-    if [ -n "$osession" ]; then
-      local busy; busy=$(running_on "$osession")
-      [ -z "$busy" ] || { echo "session $osession is running ($busy): guildery tell $resume -- …" >&2; exit 4; }
+    key=$(key_of "$resume")
+    busy=$(running_on "$key")
+    [ -z "$busy" ] || { echo "session $key is running ($busy): guildery tell $resume -- …" >&2; exit 4; }
+    if [ "$(jq -r '.agent // ""' "$prev")" != omp ] && otranscript=$(claude_transcript "$key") && [ -n "$otranscript" ]; then
+      osession=$key
     else
-      # A Claude Code session (before the omp cutover): omp can't resume it, so
-      # a fresh omp session starts from its transcript and last result.
-      carry=$(jq -r --arg tr "$(ls "$HOME"/.claude/projects/*/"$resume".jsonl 2>/dev/null | head -n 1)" '
-        "You continue Claude Code session \(.id) (role \(.role)), which omp cannot resume. Its full transcript is \(if $tr == "" then "gone" else $tr end); its last result:\n\n\(.result // "(none)")\n\n---\n"' "$prev")
+      # An omp session (Claude Code can't resume it), or a Claude one whose
+      # transcript is gone: a new session starts from its transcript and last result.
+      local otr; otr=$(jq -r 'if .agent == "omp" then .transcript // "" else "" end' "$prev"); [ -f "$otr" ] || otr=""
+      carry=$(jq -r --arg tr "$otr" '
+        "You continue \(if .agent == "omp" then "omp" else "Claude Code" end) session \(.session // .id) (role \(.role)), which Claude Code cannot resume here. Its full transcript is \(if $tr == "" then "gone" else $tr end); its last result:\n\n\(.result // "(none)")\n\n---\n"' "$prev")
     fi
   fi
   : "${cwd:=$GUILDERY_HOME}" "${model_role:=default}"
@@ -357,22 +375,11 @@ cmd_spawn() {
   elif [ -n "$alert" ]; then :   # --alert-usd replaces the cap: no budget, the watcher only alerts
   else : "${budget:=$SESSION_BUDGET_USD}"; fi
   # A cloud session runs on the account's own model and has no cost reading
-  # here: no model, effort or plan of the policy applies, no cap, no alert, the
+  # here: no model or effort of the policy applies, no cap, no alert, the
   # weekly pace alone (bin/usage).
-  [ -z "$cloud" ] || { budget="" alert="" effort="" plan="" smol="" advisor="" plan_yolo=""; }
-  # A resumed session goes on with its model: no new plan. omp plans with the
-  # session's --model (it ignores --plan under --plan-yolo, measured on omp
-  # 18.4.12): the session starts on the plan role and hands off to
-  # plan_yolo_into; model_role records the role that executes. An explicit
-  # --model runs the whole session on that model, no plan phase.
-  [ -z "$resume" ] || plan_yolo=""
-  local start_role=$model_role
-  if [ -n "$plan_yolo" ]; then
-    if [ -n "$explicit_role" ] || [ -z "$plan" ]; then plan_yolo=""
-    else plan_yolo_into=${plan_yolo_into:-$model_role}; start_role=$plan; model_role=$plan_yolo_into; fi
-  fi
-  local model_var="MODEL_$start_role" model
-  model=${!model_var:?unknown model role: $start_role}
+  [ -z "$cloud" ] || { budget="" alert="" effort=""; }
+  local model_var="MODEL_$model_role" model
+  model=${!model_var:?unknown model role: $model_role}
   # Spaced chantier starts (guildery.conf SPAWN_GAP_S, spawn_gate): a chantier,
   # a resume included, starts only when no chantier started within SPAWN_GAP_S
   # and the machine keeps up; otherwise it waits in runtime/spawn-queue/
@@ -450,13 +457,12 @@ cmd_spawn() {
   fi
   local worker=false; if is_worker "$role" "$thread"; then worker=true; fi
 
-  local agent=omp; [ -z "$cloud" ] || { agent=claude-cloud model=cloud; }
+  local agent=claude session=${osession:-$id}; [ -z "$cloud" ] || { agent=claude-cloud model=cloud session=""; }
   jq -n --arg id "$id" --arg role "$role" --arg model "$model" --arg mr "$model_role" --arg agent "$agent" \
         --arg cwd "$cwd" --arg title "$title" --arg t "$(now)" \
         --arg from "$resume" --arg thread "$thread" --arg effort "$effort" --argjson scope "$scope" \
-        --arg os "$osession" --arg otr "$otranscript" --argjson worker "$worker" --arg budget "$budget" \
-        --arg alert "$alert" --arg release "$release" --arg plan "$plan" --arg smol "$smol" --argjson advisor "${advisor:-0}" \
-        --argjson plan_yolo "${plan_yolo:-0}" \
+        --arg os "$session" --arg otr "$otranscript" --argjson worker "$worker" --arg budget "$budget" \
+        --arg alert "$alert" --arg release "$release" \
     '{id:$id, role:$role, agent:$agent, model:$model, model_role:$mr, cwd:$cwd,
       title:$title, scope:$scope, worker:$worker, budget_usd:(if $budget == "" then null else ($budget | tonumber) end),
       status:"running", started_at:$t, pid:null,
@@ -465,41 +471,43 @@ cmd_spawn() {
      + (if $thread == "" then {} else {thread:$thread} end)
      + (if $effort == "" then {} else {effort:$effort} end)
      + (if $release == "" then {} else {release:$release} end)
-     + (if $plan == "" then {} else {plan_role:$plan} end)
-     + (if $smol == "" then {} else {smol_role:$smol} end)
-     + (if $alert == "" then {} else {alert_usd:($alert | tonumber)} end)
-     + (if $advisor == 1 then {advisor:true} else {} end)
-     + (if $plan_yolo == 1 then {plan_yolo:true} else {} end)' > "$SESSIONS/$id.json"
+     + (if $alert == "" then {} else {alert_usd:($alert | tonumber)} end)' > "$SESSIONS/$id.json"
   [ -z "$gate_held" ] || exec 6>&-   # this start is on record: the next spawn_gate sees it
   if [ -n "$cloud" ]; then cloud_start "$id"; return; fi
 
-  local args=(-p --mode json --model "$model" --no-title --auto-approve --add-dir "$GUILDERY_HOME")
-  if [ -n "$effort" ]; then args+=(--thinking "$effort"); fi
-  if [ -n "$tools" ]; then args+=("--tools=$tools"); fi
-  if [ -n "$plan" ]; then args+=(--plan "$(model_id "$plan")"); fi
-  if [ -n "$smol" ]; then args+=(--smol "$(model_id "$smol")"); fi
-  if [ -n "$advisor" ]; then args+=(--advisor); fi
-  if [ -n "$plan_yolo" ]; then args+=(--plan-yolo --plan-yolo-into "$(model_id "${plan_yolo_into:-$model_role}")"); fi
-  if [ -n "$osession" ]; then args+=(--resume "${otranscript:-$osession}"); fi
+  # The Director's own Claude Code layer stays out of every session: his
+  # ~/.claude/settings.json (hooks, plugins, language, model), ~/.claude/CLAUDE.md
+  # and rules, his MCP servers and claude.ai connectors, and the auto-memory that
+  # reads and writes ~/.claude/projects/<slug>/memory/. --setting-sources
+  # project,local loads only the repository's own settings and CLAUDE.md,
+  # --strict-mcp-config no MCP server (none is given), autoMemoryEnabled false
+  # no memory. The login stays Claude Code's own (OAuth): --bare would drop it.
+  local args=(-p --output-format stream-json --verbose --model "$model" --permission-mode bypassPermissions
+    --add-dir "$GUILDERY_HOME" --setting-sources project,local --strict-mcp-config
+    --settings '{"autoMemoryEnabled": false}')
+  if [ -n "$effort" ]; then args+=(--effort "$effort"); fi
+  if [ -n "$tools_given" ]; then args+=(--tools "$(claude_tools "$tools")"); fi
+  if [ -n "$budget" ]; then args+=(--max-budget-usd "$budget"); fi
+  if [ -n "$osession" ]; then args+=(--resume "$osession"); else args+=(--session-id "$id"); fi
 
   # Runner: own process group (setsid) so `stop` can kill the whole tree. The
-  # watcher records omp's session id and enforces the budget (omp has no cap).
-  # The runner outlives a `stop` (its TERM trapped; omp and the watcher take it)
-  # so that once omp has exited, stopped or not, _reap stops what the session
-  # left running (bin/lib/reap.py), before _finish starts its own followups.
+  # watcher records the transcript and alerts past alert_usd; the budget cap is
+  # Claude Code's (--max-budget-usd). The runner outlives a `stop` (its TERM
+  # trapped; claude and the watcher take it) so that once claude has exited,
+  # stopped or not, _reap stops what the session left running
+  # (bin/lib/reap.py), before _finish starts its own followups.
   # No setsid (macOS): perl's POSIX::setsid, then exec, same pid.
   local detach=(setsid); command -v setsid >/dev/null || detach=(perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV')
   GUILDERY_SESSION_ID="$id" "${detach[@]}" bash -c '
     self=$1; id=$2; cwd=$3; prompt=$4; out=$5; err=$6; mark=$7; shift 7
-    # Drop inherited descriptors: a spawning omp session (the governor) would
-    # otherwise pass its own session file down, and the Usine reads which
-    # session file each omp process holds open. No /proc (macOS): /dev/fd.
+    # Drop inherited descriptors: a spawning session (the governor) would
+    # otherwise pass its own files down. No /proc (macOS): /dev/fd.
     fds=/proc/self/fd; [ -d "$fds" ] || fds=/dev/fd
     for fd in "$fds"/*; do n=${fd##*/}; [ "$n" -gt 2 ] 2>/dev/null && eval "exec $n>&-" 2>/dev/null; done
     trap : TERM
     rc=1
     if cd "$cwd"; then
-      omp "$@" < "$prompt" > "$out" 2> "$err" & pid=$!
+      claude "$@" < "$prompt" > "$out" 2> "$err" & pid=$!
       "$self" _watch "$id" "$pid" &
       wait "$pid"; rc=$?
       while kill -0 "$pid" 2>/dev/null; do wait "$pid"; rc=$?; done   # a trapped TERM cut the wait short
@@ -665,20 +673,31 @@ tell_cloud() { # id message
   echo "queued $key"
 }
 
-# omp's json mode: one event per line, the first `session` carries its id.
-learn_session() { # id: record .session and .transcript once omp has started
+# Where a run's session and transcript come from: a Claude Code run's
+# stream-json, its `system` init event; an omp run's json mode (the records
+# started before proposal 2026-10-31-d14), its first `session` event.
+learn_session() { # id: record .session and .transcript once the run has started
   local f="$SESSIONS/$1.json" out="$LOGS/$1.jsonl" sid tr
   [ -z "$(jq -r '.transcript // empty' "$f")" ] || return 0
-  sid=$(jq -R -r 'fromjson? | select(.type == "session") | .id' "$out" 2>/dev/null | head -n 1)
-  [ -n "$sid" ] || return 0
-  tr=$(ls "$OMP_DIR"/sessions/*/*_"$sid".jsonl 2>/dev/null | head -n 1 || true)
+  if [ "$(jq -r '.agent // ""' "$f")" = omp ]; then
+    sid=$(jq -R -r 'fromjson? | select(.type == "session") | .id' "$out" 2>/dev/null | head -n 1)
+    [ -n "$sid" ] || return 0
+    tr=$(ls "$OMP_DIR"/sessions/*/*_"$sid".jsonl 2>/dev/null | head -n 1 || true)
+  else
+    sid=$(jq -R -r 'fromjson? | objects | select(.type == "system" and .subtype == "init") | .session_id // empty' "$out" 2>/dev/null | head -n 1)
+    [ -n "$sid" ] || return 0
+    tr=$(claude_transcript "$sid")
+  fi
   update "$1" --arg s "$sid" --arg tr "$tr" '.session = $s | .transcript = (if $tr == "" then null else $tr end)'
 }
 
-# What a run cost and said, from its events (main agent's assistant messages).
-# usage: the same messages' tokens (UsageView of console2/contract/consumption.ts),
-# per model too; null when no message carries one (absent, never zero).
-run_summary() { # events file
+# What a run cost and said, as one object for _finish: {cost, turns, error,
+# capped (stopped at its budget cap), result, usage}. usage: its tokens
+# (UsageView of console2/contract/consumption.ts), per model too; null when no
+# message carries one (absent, never zero).
+# An omp run (a record started before proposal 2026-10-31-d14), from its events:
+# the main agent's assistant messages.
+run_summary_omp() { # events file
   jq -R -n 'def sum(f): [.[] | f // 0] | add // 0;
     [inputs | fromjson?] as $e
     | [$e[] | select(.type == "message_end" and .message.role == "assistant") | .message] as $a
@@ -686,7 +705,7 @@ run_summary() { # events file
     | ($a | sum(.usage.cost.total)) as $cost
     | ([$e[] | select(.type == "turn_end")] | length) as $turns
     | [$a[] | select((.usage | type) == "object")] as $u
-    | {cost: $cost, turns: $turns,
+    | {cost: $cost, turns: $turns, capped: false,
        error: (($m.stopReason // "") == "error"),
        result: (if $m == null then ""
                 elif $m.stopReason == "error" then ($m.errorMessage // "error")
@@ -699,31 +718,71 @@ run_summary() { # events file
                    | map({key: .[0].model, value: {costUsd: sum(.usage.cost.total), in: sum(.usage.input), out: sum(.usage.output)}})
                    | from_entries)}
          | if .models == {} then del(.models) else . end end)}' "$1" 2>/dev/null \
-    || echo '{"cost":0,"turns":0,"error":true,"result":""}'
+    || echo '{"cost":0,"turns":0,"capped":false,"error":true,"result":""}'
 }
 
-cmd__watch() { # internal: id pid, run next to omp by the runner
-  local id=$1 pid=$2 f="$SESSIONS/$1.json" budget alert cost
-  budget=$(jq -r '.budget_usd // empty' "$f")
-  # A builder's alert (alert_usd) is told once; the run goes on.
+# A Claude Code run, from its stream-json: its `result` event gives the cost
+# (total_cost_usd), the turns (none when no model answered: modelUsage empty, a
+# launch that died), the error, the budget cap (subtype error_max_budget_usd)
+# and what it said; usage from its modelUsage (every model, subagents
+# included). Without a result (the run was killed), its assistant messages
+# priced from MODEL_PRICES. cost_est: those messages' price, what the watcher
+# reads while the run goes (the main agent's messages: a subagent's are not in
+# the stream).
+run_summary_claude() { # events file
+  jq -R -n --argjson p "$MODEL_PRICES" 'def n: . // 0;
+    def price: .message.usage as $x | ($p[.message.model] // $p[.message.model | sub("-[0-9]{8}$"; "")] // $p["*"]) as $q
+      | ($x.cache_creation.ephemeral_1h_input_tokens | n) as $w1
+      | (($x.input_tokens | n) * $q.in + ($x.output_tokens | n) * $q.out + ($x.cache_read_input_tokens | n) * $q.cacheRead
+         + (($x.cache_creation_input_tokens | n) - $w1) * $q.cacheWrite5m + $w1 * $q.cacheWrite1h) / 1e6;
+    def tok(f): [.[] | f | n] | add // 0;
+    [inputs | fromjson? | objects] as $e
+    | ([$e[] | select(.type == "result")] | last) as $r
+    | [$e[] | select(.type == "assistant" and (.message.usage | type) == "object" and .message.model != "<synthetic>")]
+      | group_by(.message.id) | map(last) as $u   # one per API message: stream-json repeats it per content block
+    | ($u | map(price) | add // 0) as $est
+    | ([$e[] | select(.type == "assistant" and .parent_tool_use_id == null)] | last) as $m
+    | ($r.modelUsage // {}) as $mu
+    | (if $r == null then ($u | length) elif ($r | has("modelUsage")) and $mu == {} then 0 else ($r.num_turns | n) end) as $turns
+    | (if $r == null then $est else ($r.total_cost_usd | n) end) as $cost
+    | {cost: $cost, cost_est: $est, turns: $turns,
+       error: ($r.is_error == true), capped: ($r.subtype == "error_max_budget_usd"),
+       result: (if $r == null then ([$m.message.content[]? | select(.type == "text") | .text] | join("\n"))
+                else ($r.result // ($r.errors // [] | map(tostring) | join("\n"))) end),
+       usage: (if $mu != {} then
+         {in: ($mu | tok(.inputTokens)), out: ($mu | tok(.outputTokens)),
+          cacheRead: ($mu | tok(.cacheReadInputTokens)), cacheWrite: ($mu | tok(.cacheCreationInputTokens)),
+          costUsd: $cost, turns: $turns,
+          models: ($mu | map_values({costUsd: (.costUSD | n), in: (.inputTokens | n), out: (.outputTokens | n)}))}
+        elif $u != [] then
+         {in: ($u | tok(.message.usage.input_tokens)), out: ($u | tok(.message.usage.output_tokens)),
+          cacheRead: ($u | tok(.message.usage.cache_read_input_tokens)),
+          cacheWrite: ($u | tok(.message.usage.cache_creation_input_tokens)),
+          costUsd: $cost, turns: $turns,
+          models: ($u | group_by(.message.model) | map({key: .[0].message.model, value:
+                   {costUsd: (map(price) | add), in: tok(.message.usage.input_tokens), out: tok(.message.usage.output_tokens)}})
+                   | from_entries)}
+        else null end)}' "$1" 2>/dev/null \
+    || echo '{"cost":0,"cost_est":0,"turns":0,"capped":false,"error":true,"result":""}'
+}
+
+cmd__watch() { # internal: id pid, run next to claude by the runner
+  local id=$1 pid=$2 f="$SESSIONS/$1.json" alert cost
+  # A builder's alert (alert_usd) is told once, from the cost estimated on the
+  # stream; the run goes on. The cap (budget_usd) is Claude Code's own.
   alert=$(jq -r 'if .budget_alert then empty else (.alert_usd // empty) end' "$f")
   while kill -0 "$pid" 2>/dev/null; do
     learn_session "$id"
-    if [ -n "$budget$alert" ]; then
-      cost=$(run_summary "$LOGS/$id.jsonl" | jq -r .cost)
-      if [ -n "$budget" ] && jq -n -e --argjson c "$cost" --argjson b "$budget" '$c > $b' >/dev/null; then
-        update "$id" --argjson c "$cost" '.budget_exceeded = $c'
-        kill -TERM "$pid" 2>/dev/null || true
-        return 0
-      fi
-      if [ -n "$alert" ] && jq -n -e --argjson c "$cost" --argjson a "$alert" '$c > $a' >/dev/null; then
+    if [ -n "$alert" ]; then
+      cost=$(run_summary_claude "$LOGS/$id.jsonl" | jq -r .cost_est)
+      if jq -n -e --argjson c "$cost" --argjson a "$alert" '$c > $a' >/dev/null; then
         update "$id" --argjson c "$cost" '.budget_alert = $c'
-        alert_governor "$id" "$cost" || true   # the watcher keeps guarding the run
+        alert_governor "$id" "$cost" || true   # the watcher keeps watching the run
         alert=""
       fi
     fi
-    # Every second until omp's session is known (the console matches the live
-    # process by it), then every 10 s.
+    # Every second until the transcript is known (the console reads the live
+    # session in it), then every 10 s.
     if [ -n "$(jq -r '.transcript // empty' "$f")" ]; then sleep 10; else sleep 1; fi
   done
 }
@@ -774,21 +833,26 @@ cut_turn_governor() { # id thread
 
 # What the session left running (detached servers, make qa, an MCP server) is
 # stopped: bin/lib/reap.py, one session.reaped event per process killed.
-cmd__reap() { # internal: id runner-pid, called by the runner once omp has exited
+cmd__reap() { # internal: id runner-pid, called by the runner once claude has exited
   python3 "$(dirname "$(readlink -f "$0")")/lib/reap.py" "$1" "$2" "$(jq -r '.role // ""' "$SESSIONS/$1.json")" \
     >>"$LOGS/$1.err" 2>&1 || true
 }
 
-cmd__finish() { # internal: called by the runner when omp exits
-  local id=$1 rc=$2 f="$SESSIONS/$1.json" cur role
+# internal: called by the runner when claude exits; a record `agent: omp` (its
+# run started before proposal 2026-10-31-d14) is closed from omp's events.
+cmd__finish() {
+  local id=$1 rc=$2 f="$SESSIONS/$1.json" cur role agent
   cur=$(jq -r .status "$f")
   role=$(jq -r .role "$f")
   [ "$cur" = stopped ] && return 0
   local status=done; [ "$rc" = 0 ] || status=failed
-  if [ "$(jq -r '.agent // ""' "$f")" = omp ]; then
+  agent=$(jq -r '.agent // ""' "$f")
+  if [ "$agent" = claude ] || [ "$agent" = omp ]; then
     learn_session "$id"
-    update "$id" --arg s "$status" --arg t "$(now)" --argjson rc "$rc" --argjson r "$(run_summary "$LOGS/$id.jsonl")" '
-      .status = (if $r.error or .budget_exceeded then "failed" else $s end) | .ended_at = $t | .exit_code = $rc
+    local r; r=$("run_summary_$agent" "$LOGS/$id.jsonl")
+    update "$id" --arg s "$status" --arg t "$(now)" --argjson rc "$rc" --argjson r "$r" '
+      (if $r.capped then .budget_exceeded = $r.cost else . end)
+      | .status = (if $r.error or .budget_exceeded then "failed" else $s end) | .ended_at = $t | .exit_code = $rc
       | .cost_usd = $r.cost | .turns = $r.turns
       | if $r.usage then .usage = $r.usage else . end
       | .result = ((if .budget_exceeded then "Stopped: budget cap reached ($\(.budget_exceeded * 100 | round / 100) of $\(.budget_usd)). " else "" end)
@@ -886,10 +950,29 @@ auto_review() { # id (run in the background, its output to tick.log)
 }
 
 # How full the context was at the last turn: what the next resume re-reads.
-# From the omp session file (main agent only: subagents have their own), the
-# window from omp's model catalog.
+# A Claude Code run: the main agent's last message in its stream-json, the
+# window from its result's modelUsage (null without one). An omp run: its
+# session file (main agent only: subagents have their own), the window from
+# omp's model catalog.
 context() { # id
   local f="$SESSIONS/$1.json" tr last win
+  if [ "$(jq -r '.agent // ""' "$f")" = claude ]; then
+    last=$(jq -c -R -n '[inputs | fromjson? | objects] as $e
+      | ([$e[] | select(.type == "assistant" and .parent_tool_use_id == null and .message.model != "<synthetic>"
+                        and (.message.usage | type) == "object")] | last) as $m
+      | if $m == null then empty else
+          ([$e[] | select(.type == "result")] | last | .modelUsage // {}) as $mu
+          | $m.message.model as $id
+          | {tokens: ($m.message.usage | (.input_tokens // 0) + (.cache_read_input_tokens // 0)
+                                        + (.cache_creation_input_tokens // 0) + (.output_tokens // 0)),
+             model: $id,
+             window: ($mu[$id].contextWindow
+                      // ([$mu | to_entries[] | .key as $k | select(($k | startswith($id)) or ($id | startswith($k))) | .value.contextWindow] | first)
+                      // null)} end' "$LOGS/$1.jsonl" 2>/dev/null) || last=""
+    [ -n "$last" ] || return 0
+    update "$1" --argjson l "$last" '.context_tokens = $l.tokens | .model_id = ($l.model // .model) | .context_window = $l.window'
+    return 0
+  fi
   tr=$(jq -r '.transcript // empty' "$f")
   [ -f "$tr" ] || return 0
   last=$(jq -c -n '[inputs | select(.type == "message" and .message.role == "assistant") | .message] | last // empty
@@ -927,7 +1010,7 @@ warn_context() { # id thread
 }
 
 # The Director's messages to a session (console « Écris à cette session »),
-# queued per omp session in runtime/tell/<key>/ while one of its runs goes,
+# queued per session in runtime/tell/<key>/ while one of its runs goes,
 # delivered as one resume when none does. Under the key's lock, so a message
 # arriving as a run ends is either seen by that run's deliver or delivers itself.
 # A cloud session takes it at once (tell_cloud).
@@ -1091,7 +1174,7 @@ send_thread() {
 
 # Why a run vanished without `_finish` (AIR, committee 2026-10-04: a "lost" session
 # left no cause). Facts only, read where reconcile runs: the host rebooted after the
-# start, the runner's pid, the last event omp wrote and when, the tail of its stderr.
+# start, the runner's pid, the last event the run wrote and when, the tail of its stderr.
 lost_cause() { # id pid → one line
   local id=$1 pid=$2 f="$SESSIONS/$1.json" out="$LOGS/$1.jsonl" err="$LOGS/$1.err"
   local started boot=0 boot_at parts=() last tail_err
@@ -1107,8 +1190,8 @@ lost_cause() { # id pid → one line
   else parts+=("runner pid $pid gone without _finish (killed: service restart, kill, OOM?)"); fi
   if [ -s "$out" ]; then
     last=$(tail -n 1 "$out" | jq -r '.type // empty' 2>/dev/null || true)
-    parts+=("last omp event ${last:-unreadable} at $(date -d @"$(stat -c %Y "$out")" -Iseconds)")
-  else parts+=("omp wrote no event (${out##*/} empty or missing)"); fi
+    parts+=("last $(jq -r '.agent // "run"' "$f") event ${last:-unreadable} at $(date -d @"$(stat -c %Y "$out")" -Iseconds)")
+  else parts+=("the run wrote no event (${out##*/} empty or missing)"); fi
   tail_err=$(tail -n 2 "$err" 2>/dev/null | tr '\n' ' ' | cut -c1-200 || true)
   [ -z "${tail_err// }" ] || parts+=("stderr: $tail_err")
   local out_s p; for p in "${parts[@]}"; do out_s+="${out_s:+; }$p"; done; echo "$out_s"

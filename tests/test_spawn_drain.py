@@ -3,7 +3,7 @@ runtime/spawn-queue/ starts from bin/tick's « skip: previous tick still running
 branch too, while a long pass holds runtime/tick.lock, as soon as the gate is
 open; it stays while SPAWN_GAP_S runs or the machine is saturated. A pass runs
 the drain first, right after the quota. Real bin/guildery spawn in a throwaway
-home, omp stubbed: no session starts."""
+home, claude stubbed: no session starts."""
 import fcntl
 import json
 import os
@@ -33,8 +33,8 @@ class SpawnDrain(unittest.TestCase):
             "fetched_at": int(now),
             "five_hour": {"utilization": 10, "resets_at": iso(now + 7200)},
             "seven_day": {"utilization": 10, "resets_at": iso(now + 3 * 86400)}}))
-        self.path = farm(h / "path", {"omp", "curl", "gh", "systemctl"})
-        stub(self.path, "omp")
+        self.path = farm(h / "path", {"omp", "claude", "curl", "gh", "systemctl"})
+        stub(self.path, "claude")
         self.env = {k: v for k, v in os.environ.items() if k not in ("TICK_DRY_RUN", "MODULES_OFF")}
         self.env.update(GUILDERY_HOME=str(h), GUILDERY_INSTANCE_CONF=str(conf), PATH=str(self.path), TZ="UTC",
                         SECRETS_FILE=str(h / "absent.env"), GUILDERY_CACHE=str(h / "cache"),

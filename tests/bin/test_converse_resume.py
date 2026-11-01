@@ -4,7 +4,9 @@ the whole context, and a 648k-token one costs more than the turn's cap. Heavy:
 context_tokens >= CONVERSE_RESUME_MAX_TOKENS, or, with no context recorded (a
 turn stopped at its budget cap), a transcript >= CONVERSE_RESUME_MAX_BYTES; old:
 ended more than CONVERSE_RESUME_MAX_AGE_H hours ago. Then the turn starts fresh,
-like the first of the thread, and says why on stderr. gov-* never resumes."""
+like the first of the thread, and says why on stderr. gov-* never resumes.
+Only a Claude Code turn whose transcript is still in $CLAUDE_CONFIG_DIR/projects/
+is resumed (proposal 2026-10-31-d14): an omp turn's history is carried instead."""
 import json
 import os
 import shutil
@@ -93,17 +95,22 @@ class Converse(unittest.TestCase):
         (h / "memory/journal/2026-10-15.md").write_text("# journal\n")
         self.env = {k: v for k, v in os.environ.items()
                     if k not in ("GUILDERY_HOME", "GUILDERY_INSTANCE_CONF") and not k.startswith("CONVERSE_RESUME_")} | {
-            "GUILDERY_HOME": str(h), "SECRETS_FILE": str(h / "absent.env"), "GUILDERY_CACHE": str(h / "absent/cache")}
+            "GUILDERY_HOME": str(h), "SECRETS_FILE": str(h / "absent.env"), "GUILDERY_CACHE": str(h / "absent/cache"),
+            "CLAUDE_CONFIG_DIR": str(h / "claude")}
 
-    def previous(self, agent: str, thread: str, tokens: int, ago_min: int):
-        tr = self.home / "omp" / f"{thread}.jsonl"
-        tr.parent.mkdir(exist_ok=True)
+    def previous(self, agent: str, thread: str, tokens: int, ago_min: int, engine="claude"):
+        sid = "5e55102d-0000-4000-8000-000000000001"
+        tr = (self.home / "claude/projects/-slug-" / f"{sid}.jsonl" if engine == "claude"
+              else self.home / "omp" / f"2026-10-31_{sid}.jsonl")
+        tr.parent.mkdir(parents=True, exist_ok=True)
         tr.write_text("{}\n")
         end = datetime.now(timezone.utc) - timedelta(minutes=ago_min)
         (self.home / "runtime/sessions/prev1.json").write_text(json.dumps({
             "id": "prev1", "role": "governor" if agent == "governor" else f"dept-{agent}", "thread": thread,
+            "agent": engine, "session": sid,
             "status": "done", "started_at": (end - timedelta(minutes=2)).isoformat(), "ended_at": end.isoformat(),
             "transcript": str(tr), "context_tokens": tokens}))
+        return tr
 
     def turn(self, agent: str, thread: str) -> tuple[str, str, str]:
         """(guildery's arguments, the prompt, stderr)"""
@@ -120,6 +127,19 @@ class Converse(unittest.TestCase):
         args, prompt, err = self.turn("governor", "dept-governor")
         self.assertIn(" --resume prev1 ", args)
         self.assertTrue(prompt.startswith("# Next turn of this conversation\n"), prompt)
+        self.assertEqual(err, "")
+
+    def test_only_a_claude_transcript_on_disk_is_resumed(self):
+        tr = self.previous("governor", "dept-governor", tokens=40000, ago_min=30)
+        tr.unlink()
+        args, prompt, _ = self.turn("governor", "dept-governor")
+        self.assertNotIn("--resume", args)
+        (self.home / "guildery.args").unlink()
+        self.previous("governor", "dept-governor", tokens=40000, ago_min=30, engine="omp")   # its file is there
+        args, prompt, err = self.turn("governor", "dept-governor")
+        self.assertNotIn("--resume", args)
+        self.assertTrue(prompt.startswith("PROMPT governor\n"), prompt)
+        self.assertIn("## Conversation so far", prompt)
         self.assertEqual(err, "")
 
     def test_a_heavy_session_starts_fresh_and_says_why(self):

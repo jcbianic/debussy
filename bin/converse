@@ -6,7 +6,7 @@
 # conversation (see bin/conversation). Its waiting messages sit in
 # bridge/inbox/to-<agent>/, routed there by bin/tick, which runs one turn per
 # agent at a time.
-# A turn resumes the thread's previous omp session (in place: --resume), so the agent
+# A turn resumes the thread's previous Claude Code session (in place: --resume), so the agent
 # keeps what it read and said, and only gets the time, what was posted in the
 # thread since (its own posts cut short: conversation --agent) and the new
 # messages. The first turn of a thread, one whose transcript is gone, or one
@@ -51,19 +51,21 @@ if [ -n "$framing" ]; then mrole=${mrole:-slow} effort=${effort:-high}; else mro
 summarize=""; grep -qx 'summarize: true' "${msgs[@]}" && summarize=1
 history=12; [ -n "$summarize" ] && history=200 && mkdir -p "$SUMMARIES"
 
-# The thread's last finished turn of this agent whose omp session file is still
-# on disk (none from before the Director deleted a conversation of the same id;
-# a Claude Code turn from before the omp cutover can't be resumed: the history
-# below carries it). Per agent: a cadrage thread has several voices, each with
+# The thread's last finished turn of this agent whose Claude Code transcript
+# is still on disk ($CLAUDE_DIR/projects/<slug>/<session>.jsonl; none from
+# before the Director deleted a conversation of the same id; an omp turn, from
+# 2026-10-02 to proposal 2026-10-31-d14, isn't resumed: the history below
+# carries it). Per agent: a cadrage thread has several voices, each with
 # its own session. A permanent thread (gov-<id>, the governor's with a
 # department) never resumes: each ask is a fresh turn with the last messages,
 # so its context doesn't grow for good. Nor does a heavy or old one (above):
 # that turn starts fresh too, like the first of the thread.
 deleted=$(jq -r '.deleted // ""' "$settings" 2>/dev/null || true)
 prev=""
-[[ $thread == gov-* ]] || prev=$(jq -r --arg t "$thread" --arg d "$deleted" --arg r "$role" 'select(.thread == $t and .role == $r and .status != "running" and .started_at > $d and .transcript != null)
-         | "\(.started_at) \(.id) \(.transcript)"' "$SESSIONS"/*.json 2>/dev/null | sort -r | while read -r _ id tr; do
-         [ -f "$tr" ] && { echo "$id"; break; }; done || true)
+[[ $thread == gov-* ]] || prev=$(jq -r --arg t "$thread" --arg d "$deleted" --arg r "$role" 'select(.thread == $t and .role == $r and .status != "running" and .started_at > $d
+                                and .agent == "claude" and .session != null)
+         | "\(.started_at) \(.id) \(.session)"' "$SESSIONS"/*.json 2>/dev/null | sort -r | while read -r _ id sid; do
+         compgen -G "$CLAUDE_DIR/projects/*/$sid.jsonl" >/dev/null && { echo "$id"; break; }; done || true)
 if [ -n "$prev" ] && why=$(too_heavy_or_old "$SESSIONS/$prev.json"); then
   echo "converse $agent $thread: fresh session ($why)" >&2; prev=""
 fi

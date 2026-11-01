@@ -1,4 +1,4 @@
-"""launch_watch — omp no longer starts (proposal 2026-10-31-d7).
+"""launch_watch — sessions no longer start (proposal 2026-10-31-d7).
 
 On 2026-10-31 omp lost its Anthropic key: every session died within a second
 (0 turn, $0) and the tick woke the governor 17 to 23 times an hour, for 13 h,
@@ -13,9 +13,14 @@ One JSON line per role in outage (only R's with --role), nothing otherwise:
    "touched": [{"role", "deaths"}, …]}   (times in epoch seconds)
 
 - A launch death: a record with status failed, 0 turn, and DEATH_S seconds or
-  less between started_at and ended_at. Its error: the first `error:` line of
-  runtime/logs/<id>.err (else its last non-empty line), and the non-empty line
-  after it (omp's help); nothing else of the .err is quoted. No .err: not a death.
+  less between started_at and ended_at. Its error: for a Claude Code session
+  (`agent: claude`, proposal 2026-10-31-d14), the text of the failed `result`
+  of runtime/logs/<id>.jsonl (« Not logged in · Please run /login », on stdout,
+  nothing on stderr; bin/guildery records no turn when no model answered), its
+  first line and the next one as help. Otherwise, or without one, the first
+  `error:` line of runtime/logs/<id>.err (else its last non-empty line), and the
+  non-empty line after it (omp's help); nothing else of either file is quoted.
+  Neither: not a death.
 - An outage: a role's last OUTAGE_N sessions are launch deaths with the same
   error. A session running or that held (a turn, or over DEATH_S), or another
   error, resets the count.
@@ -54,6 +59,29 @@ def _epoch(value) -> float:
         raise Unreadable(value) from e
 
 
+def _help(lines: list[str], at: int) -> tuple[str, str]:
+    return lines[at], next((l for l in lines[at + 1:] if l), "")
+
+
+def stream_error(events: Path) -> tuple[str, str] | None:
+    """(error, help) from a Claude Code run's failed `result` event, or None."""
+    try:
+        raw = events.read_text(errors="replace").splitlines()
+    except OSError:
+        return None
+    for line in reversed(raw):
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(e, dict) and e.get("type") == "result":
+            text = e.get("result") if e.get("is_error") else None
+            lines = [l.strip() for l in text.splitlines()] if isinstance(text, str) else []
+            at = next((i for i, l in enumerate(lines) if l), None)
+            return None if at is None else _help(lines, at)
+    return None
+
+
 def launch_error(err: Path) -> tuple[str, str] | None:
     """(error, help) from a session's .err, or None when there is none to read."""
     try:
@@ -65,8 +93,7 @@ def launch_error(err: Path) -> tuple[str, str] | None:
         at = next((i for i in range(len(lines) - 1, -1, -1) if lines[i]), None)
         if at is None:
             return None
-    help_ = next((l for l in lines[at + 1:] if l), "")
-    return lines[at], help_
+    return _help(lines, at)
 
 
 def records(sessions: Path, now: float) -> list[dict]:
@@ -103,7 +130,7 @@ def death(r: dict, logs: Path, now: float) -> dict | None:
     end = _epoch(r["ended_at"])
     if end > now or not 0 <= end - r["_start"] <= DEATH_S:
         return None
-    err = launch_error(logs / f"{r['id']}.err")
+    err = (r.get("agent") == "claude" and stream_error(logs / f"{r['id']}.jsonl")) or launch_error(logs / f"{r['id']}.err")
     if err is None:
         return None
     return {"end": end, "error": err[0], "help": err[1]}

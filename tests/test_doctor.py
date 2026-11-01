@@ -129,9 +129,9 @@ class Guildery(unittest.TestCase):
         """The runner leads its own session (stop kills its group), with setsid and, without it, through perl."""
         for without in (set(), {"setsid"}):
             with self.subTest(without=without):
-                path = farm(self.home / f"path-{len(without)}", without | {"omp", "curl", "gh"})
-                sid = self.home / f"omp-{len(without)}.sid"
-                stub(path, "omp", f'python3 -c "import os; print(os.getsid(0))" > "{sid}"')   # macOS ps has no sid
+                path = farm(self.home / f"path-{len(without)}", without | {"omp", "claude", "curl", "gh"})
+                sid = self.home / f"claude-{len(without)}.sid"
+                stub(path, "claude", f'python3 -c "import os; print(os.getsid(0))" > "{sid}"')   # macOS ps has no sid
                 # --force: two chantier starts in a row, the second within SPAWN_GAP_S, whatever the host's load.
                 r = self.run_guildery(path, "spawn", "doctor-check", "--force", "--force-unknown", "--", "nothing")
                 self.assertEqual(r.returncode, 0, r.stderr)
