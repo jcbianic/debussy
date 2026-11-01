@@ -70,25 +70,21 @@ def test_vpn_client_not_listed_is_refused_and_audited(client):
     assert "remote.refused" in events()   # l'audit normal de la v1 (admit)
 
 
-def test_vpn_client_listed_but_remote_off_is_refused_closed(client):
+def test_vpn_client_listed_is_allowed_without_any_opening_and_counted(client):
     authorise()
+    assert not (HOME / "operating/REMOTE_ON").exists()
     j = ask(client, VPN).json()
-    assert j["allow"] is False and j["reason"] == "closed" and "Accès distant fermé" in j["message"]
-
-
-def test_vpn_client_listed_and_remote_on_is_allowed_and_counted(client):
-    authorise()
-    (HOME / "operating/REMOTE_ON").write_text("console\n")
-    j = ask(client, VPN).json()
-    assert j["allow"] is True and j["remote"] is True
+    assert j["allow"] is True and j["remote"] is True and j["login"] == "required"   # puis le login, comme la v1
     assert "telephone" in v1.load().REMOTE.last   # l'usage de l'appareil est compté, comme dans la v1
 
 
-def test_remote_hold_does_not_open_by_itself(client):
+def test_remote_hold_cuts_a_listed_device_until_removed(client):
     authorise()
-    (HOME / "operating/REMOTE_HOLD").write_text("remote off by Director\n")
-    assert ask(client, VPN).json()["reason"] == "closed"   # REMOTE_HOLD suspend la plage horaire, il n'ouvre rien
-    (HOME / "operating/REMOTE_ON").write_text("console\n")
+    (HOME / "operating/REMOTE_HOLD").write_text("remote off by Director via Discord\n")   # REMOTE OFF (bin/responder)
+    j = ask(client, VPN).json()
+    assert j["allow"] is False and j["reason"] == "closed" and "Accès distant coupé" in j["message"]
+    assert ask(client, LAN).json()["allow"] is True   # le LAN n'est jamais coupé
+    (HOME / "operating/REMOTE_HOLD").unlink()   # REMOTE ON
     assert ask(client, VPN).json()["allow"] is True
 
 

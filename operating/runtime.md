@@ -367,7 +367,16 @@ Director tests a release from his own machine (Director 2026-09-26/27):
 portal's reach, port 8905). `bin/console url` prints the link. Off loopback it
 asks for the login set with `bin/console passwd` (identifier + password,
 PBKDF2 in `runtime/console.auth`); a signed cookie then keeps the device in for
-90 days, and a new password logs every device out. **HTTPS** (proposal
+`CONSOLE_SESSION_H` hours (6 by default, on the LAN and through the VPN alike,
+the console v2's too; a cookie signed for longer is refused), and a new
+password logs every device out. Each login is an event, `login.ok` or
+`login.failed` (the client's address, never what was typed). **Remote
+access** (the Freebox's WireGuard VPN, proposal 2026-10-31-d11): an authorised
+device (`REMOTE_DEVICES`, or Réglages › Accès distant on the LAN) gets in at
+any hour, then logs in; any other remote client gets a 403 before the login
+(`remote.refused`). The emergency cut is `operating/REMOTE_HOLD` (Discord
+`REMOTE OFF` or « Couper »): every remote device is refused until Discord
+`REMOTE ON` or « Rouvrir » (LAN only) removes it. **HTTPS** (proposal
 2026-10-03-d51: the browser's microphone needs a secure context) once `bin/tls`
 has written `CONSOLE_TLS_CERT` and `CONSOLE_TLS_KEY` (default
 `runtime/tls/console.{crt,key}`, signed by a local authority,

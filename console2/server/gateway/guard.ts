@@ -1,5 +1,5 @@
 // Le contrôle d'accès de la console : toute requête hors boucle locale (page, /api/*, flux) est soumise à la passerelle, qui applique les
-// règles de la v1 (LAN, appareils autorisés, REMOTE_ON, noms d'hôte admis : `/api/access`). Logique pure (sans Nitro), testée.
+// règles de la v1 (LAN, appareils autorisés hors coupure REMOTE_HOLD, noms d'hôte admis : `/api/access`). Logique pure (sans Nitro), testée.
 // - L'IP est celle du SOCKET (jamais un en-tête X-Forwarded-* : la console est directe, sans proxy) ; le Host est celui de la requête.
 // - Le cookie de session (guildery_console2) part à la passerelle dans X-Guildery-Session ; elle répond `login: ok|required` (l'allow ne dit rien
 //   du login : c'est à l'appelant de rediriger / refuser). Une réponse sans `login` vaut `required` (fail closed).

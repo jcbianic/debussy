@@ -60,7 +60,8 @@ def test_login_ok_gives_a_cookie_the_v1_accepts(client, capsys):
     write_auth()
     r = post(client, {"user": "director", "password": PW, "ip": LAN})
     j = r.json()
-    assert r.status_code == 200 and j["ok"] is True and j["maxAge"] == 90 * 86400
+    assert r.status_code == 200 and j["ok"] is True and j["maxAge"] == v1.load().SESSION_S == 6 * 3600   # CONSOLE_SESSION_H
+    assert abs(int(j["cookie"].split(".")[1]) - time.time() - 6 * 3600) < 5
     assert v1.load().cookie_ok(j["cookie"]) and auth.session_ok(j["cookie"])
     err = capsys.readouterr().err
     assert "login.ok" in err and PW not in err and j["cookie"] not in err
@@ -110,14 +111,16 @@ def test_access_reports_login_required_then_ok(client):
     assert j["allow"] is True and j["login"] == "ok"
 
 
-def test_forged_tampered_or_expired_cookie_is_required(client):
+def test_forged_tampered_expired_or_too_long_cookie_is_required(client):
     write_auth()
     m = v1.load()
     a = m.auth()
     good = m.session_cookie(a)
     user, exp, sig = good.split(".")
-    expired = f"{user}.{int(time.time()) - 10}." + __import__("hmac").new(bytes.fromhex(a["secret"]), f"{user}.{int(time.time()) - 10}".encode(), "sha256").hexdigest()
-    for bad in (f"{user}.{exp}.{'0' * 64}", f"{user}.{int(exp) + 1}.{sig}", f"autre.{exp}.{sig}", expired, "n.importe.quoi", "", "x"):
+    signed = lambda e: f"{user}.{e}." + __import__("hmac").new(bytes.fromhex(a["secret"]), f"{user}.{e}".encode(), "sha256").hexdigest()  # noqa: E731
+    expired = signed(int(time.time()) - 10)
+    before = signed(int(time.time()) + 90 * 86400)   # un cookie émis avant les sessions de 6 h (90 jours) : une reconnexion
+    for bad in (f"{user}.{exp}.{'0' * 64}", f"{user}.{int(exp) + 1}.{sig}", f"autre.{exp}.{sig}", expired, before, "n.importe.quoi", "", "x"):
         assert level(client, LAN, bad)["login"] == "required", bad
     assert level(client, LAN, good)["login"] == "ok"
 

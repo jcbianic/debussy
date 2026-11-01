@@ -1,6 +1,7 @@
 """Le login de la console v2 (côté passerelle) : les fonctions de la v1 (bin/console : auth, pw_hash, session_cookie, cookie_ok), appelées en
 processus, aucune copiée. Le cookie `guildery_console2` porte la même valeur signée que celui de la v1 (`<user>.<expiry>.<hmac>`, secret de
-runtime/console.auth) : `bin/console passwd` le fait tourner, donc un mot de passe changé déconnecte tous les appareils.
+runtime/console.auth) : `bin/console passwd` le fait tourner, donc un mot de passe changé déconnecte tous les appareils. La session dure
+CONSOLE_SESSION_H heures (SESSION_S de la v1, 6 par défaut) ; un cookie signé pour plus longtemps est refusé par cookie_ok.
 
 Seule la console Nuxt, depuis cette machine, parle à ces fonctions (app.py : pair loopback exigé) ; le navigateur ne voit que le cookie.
 """
@@ -57,7 +58,8 @@ def level(ip: str, session: str | None) -> str:
 
 
 def login(user: str, password: str, ip: str = "") -> tuple[str, int]:
-    """(valeur du cookie, durée en secondes) ; Refused(409) sans fichier d'identifiants, Refused(401) sinon. Un échec attend 1 s, comme la v1."""
+    """(valeur du cookie, durée en secondes : SESSION_S de la v1) ; Refused(409) sans fichier d'identifiants, Refused(401) sinon. Un échec
+    attend 1 s, comme la v1."""
     m = v1.load()
     a = m.auth()
     if not a:
@@ -65,7 +67,7 @@ def login(user: str, password: str, ip: str = "") -> tuple[str, int]:
     user = (user or "").strip()
     if hmac.compare_digest(user.encode(), a["user"].encode()) and hmac.compare_digest(m.pw_hash(password or "", a["salt"]), a["hash"]):
         journal.emit("login.ok", ip=ip or None)
-        return m.session_cookie(a), m.COOKIE_DAYS * 86400
+        return m.session_cookie(a), m.SESSION_S
     time.sleep(1)   # LAN, mais pas d'essais gratuits
     journal.emit("login.failed", ip=ip or None)
     raise Refused(401, "Identifiant ou mot de passe incorrect.")

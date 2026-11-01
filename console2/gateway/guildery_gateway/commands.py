@@ -81,10 +81,8 @@ def access(ip: str) -> str:
     addr, remote = m.client(ip)
     if not remote:
         return ""
-    if addr not in m.devices():
-        return f"Appareil non autorisé ({addr}) : à autoriser depuis la console du desktop, État › Accès distant."
     if not m.REMOTE.allowed(addr):
-        return "Accès distant fermé : ouvre-le sur Discord (REMOTE ON)."
+        return m.remote_refusal("unknown" if addr not in m.devices() else "closed", addr)
     return ""
 
 

@@ -11,11 +11,11 @@ Pilotage, `GATEWAY_LOOPS` (guildery.conf, défaut `off`) :
   10 s). Un doute (svc muet, en échec, trop lent) vaut « la v1 tourne » : jamais deux écrivains par erreur.
 
 Fenêtre de recouvrement (honnête) : entre le redémarrage de la v1 et le constat suivant de la passerelle (10 s au plus) les deux peuvent tourner.
-Pour GitHub et les archives cela ne duplique rien (`archive()` idempotente, verrou de fichier, voir release_cmd_ship.py) ; un `remote.open` peut
-être journalisé deux fois.
+Pour GitHub et les archives cela ne duplique rien (`archive()` idempotente, verrou de fichier, voir release_cmd_ship.py) ; un `remote.cut`
+ou `remote.reopen` vu sur Discord peut être journalisé deux fois.
 
 Tâches (G1 : remote ; G2 : le reste), chacune dans son thread comme dans la v1 pour que GitHub ou le modèle, lents, ne retardent pas l'accès distant :
-remote = Remote.tick ; gh = refresh_gh (et archive() des releases fusionnées) ; summaries = relsum_auto ; pace = refresh_pace (bin/usage) ;
+remote = Remote.flush ; gh = refresh_gh (et archive() des releases fusionnées) ; summaries = relsum_auto ; pace = refresh_pace (bin/usage) ;
 gates = refresh_gates (portes d'une release fusionnée). Une erreur est gardée dans `/api/health` loops.errors, jamais propagée.
 
 Aucun thread ne tourne dans les tests ni au démarrage tant que `GATEWAY_LOOPS` n'est pas `auto` (lifespan : `LOOPS.start()` ne fait rien en `off`).
@@ -33,7 +33,7 @@ from typing import Callable
 from . import journal, v1
 
 UNIT = "guildery-console"
-TURN_S = 2.0            # un tour de la boucle (Remote.tick : chaque tour, comme watcher())
+TURN_S = 2.0            # un tour de la boucle (Remote.flush : chaque tour, comme watcher())
 OWNER_TTL_S = 10.0      # âge maximal d'un constat « la v1 tourne-t-elle ? »
 TAKEOVER_READINGS = 2   # constats d'inactivité successifs avant de prendre la main
 SVC_TIMEOUT_S = 5.0
@@ -93,14 +93,14 @@ def reload_remote(m) -> None:
     r = m.REMOTE
     with r.lock:
         mine = dict(r.last)
-        r.since, r.open_at, r.refused, r.recent, r.hold = fresh.since, fresh.open_at, fresh.refused, fresh.recent, fresh.hold
+        r.refused, r.recent, r.hold = fresh.refused, fresh.recent, fresh.hold
         r.last = {n: max(fresh.last.get(n, 0), mine.get(n, 0)) for n in {*fresh.last, *mine}}
-        r.dirty = True   # le fusionné est réécrit au premier tick
+        r.dirty = True   # le fusionné est réécrit au premier tour
 
 
 def _remote_tick() -> None:
     try:
-        v1.load().REMOTE.tick()
+        v1.load().REMOTE.flush()
     except OSError as e:   # comme watcher() : un disque plein ne tue pas la boucle
         raise RuntimeError(f"accès distant : {e}") from e
 

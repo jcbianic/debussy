@@ -1,8 +1,10 @@
 """POST /api/command (J3) : le verdict seul, par la fonction de la v1, sur l'état factice. Chaque test rend l'état tel qu'il l'a trouvé
 (les autres fichiers de tests comptent les cartes) ; un refus n'écrit RIEN."""
 import hashlib
+import hmac
 import json
 import re
+import time
 
 import pytest
 from conftest import DAY, HOME
@@ -284,13 +286,14 @@ def test_unreadable_client_header_is_refused(client):
     assert r.status_code == 403 and written() == []
 
 
-def test_authorised_device_needs_remote_on(client):
+def test_authorised_device_writes_unless_the_access_is_cut(client):
     (HOME / "operating").mkdir(exist_ok=True)
     (HOME / "operating/remote-devices.json").write_text(json.dumps({"203.0.113.9": "telephone"}))
     h = {**JSON, commands.CLIENT_IP_HEADER: "203.0.113.9"}
+    (HOME / "operating/REMOTE_HOLD").write_text("remote off by Director via Discord\n")   # REMOTE OFF
     r = verdict(client, A1, "validate", headers=h)
-    assert r.status_code == 403 and "Accès distant fermé" in r.json()["error"]["message"] and written() == []
-    (HOME / "operating/REMOTE_ON").write_text("console\n")
+    assert r.status_code == 403 and "Accès distant coupé" in r.json()["error"]["message"] and written() == []
+    (HOME / "operating/REMOTE_HOLD").unlink()   # REMOTE ON : aucune ouverture de plus
     assert verdict(client, A1, "validate", headers=h).status_code == 200
     assert len(written()) == 1
 
@@ -471,6 +474,10 @@ def test_write_without_a_valid_session_is_refused_401_and_writes_nothing(wakes):
     r = post(gw(session=False), {"kind": "problem", "description": "x"})
     assert r.status_code == 401 and r.json() == {"ok": False, "error": {"code": "conflict", "message": "Session absente ou expirée : reconnecte-toi."}}
     assert post(gw(session=False), body, headers={**JSON, "x-guildery-session": "director.9999999999.deadbeef"}).status_code == 401
+    m = v1.load()
+    a, exp = m.auth(), int(time.time()) + 90 * 86400   # bien signé, mais pour 90 jours : émis avant les sessions de 6 h
+    old = f"director.{exp}." + hmac.new(bytes.fromhex(a["secret"]), f"director.{exp}".encode(), "sha256").hexdigest()
+    assert post(gw(session=False), body, headers={**JSON, "x-guildery-session": old}).status_code == 401
     assert tree() == before and wakes == []
 
 

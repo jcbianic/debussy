@@ -74,7 +74,7 @@ serve() {
   tls_setup
   case $NITRO_HOST in
     127.0.0.1|localhost|::1) ;;
-    *) echo "console2: écoute sur $NITRO_HOST:$NITRO_PORT, accès filtré par IP/appareil (LAN_NET, appareils autorisés + REMOTE_ON, comme la console v1)" >&2 ;;
+    *) echo "console2: écoute sur $NITRO_HOST:$NITRO_PORT, accès filtré par IP/appareil (LAN_NET, appareils autorisés hors coupure REMOTE_HOLD, puis le login, comme la console v1)" >&2 ;;
   esac
   exec node "$index"
 }

@@ -1,6 +1,5 @@
 """G1 : les boucles de la passerelle (loops.py). Horloge simulée, svc simulé : aucun thread, aucun `systemctl`, aucun `gh`, rien hors de l'état factice."""
 import json
-import os
 import stat
 import time
 
@@ -10,7 +9,7 @@ from conftest import HOME
 from guildery_gateway import journal, loops, v1
 from guildery_gateway.loops import Loops, Task, due
 
-REMOTE_ON = HOME / "operating/REMOTE_ON"
+REMOTE_HOLD = HOME / "operating/REMOTE_HOLD"
 EVENTS = HOME / "memory/log/events"
 
 
@@ -159,19 +158,18 @@ def test_owner_change_is_journaled_once(auto, capfd):
 @pytest.fixture()
 def remote(auto, monkeypatch):
     m = v1.load()
-    for p in (m.REMOTE_ON, m.REMOTE_HOLD, m.REMOTE_STATE, HOME / "operating/remote.json", HOME / "operating/remote-devices.json"):
+    for p in (m.REMOTE_HOLD, m.REMOTE_STATE, HOME / "operating/remote-devices.json"):
         p.unlink(missing_ok=True)
     r = m.REMOTE
-    saved = (r.since, r.open_at, dict(r.last), r.hold, r.dirty)
-    r.since = r.open_at = r.hold = None
-    r.last, r.dirty = {}, False
+    saved = (dict(r.last), r.hold, r.dirty, dict(r.refused), list(r.recent), dict(r.pending))
+    r.hold, r.last, r.dirty, r.refused, r.recent, r.pending = None, {}, False, {}, [], {}
     monkeypatch.setattr(m, "devices", lambda: {"10.8.0.2": "tel"})
-    monkeypatch.setattr(m, "client", lambda ip: (ip, ip.startswith("10.8.")))
+    monkeypatch.setattr(m, "client", lambda ip: (ip, not ip.startswith("192.168.1.")))
     (HOME / "memory/log/events").mkdir(parents=True, exist_ok=True)
     yield m
-    for p in (m.REMOTE_ON, m.REMOTE_HOLD, m.REMOTE_STATE, HOME / "operating/remote.json"):
+    for p in (m.REMOTE_HOLD, m.REMOTE_STATE):
         p.unlink(missing_ok=True)
-    r.since, r.open_at, r.last, r.hold, r.dirty = saved
+    r.last, r.hold, r.dirty, r.refused, r.recent, r.pending = saved
 
 
 def events(kind):
@@ -182,7 +180,7 @@ def events(kind):
 
 
 def takeover(m):
-    """Une passerelle qui vient de prendre la main, avec les vraies tâches (Remote.tick) et le vrai rechargement de l'état."""
+    """Une passerelle qui vient de prendre la main, avec les vraies tâches (Remote.flush) et le vrai rechargement de l'état."""
     clock, svc = Clock(time.time()), Svc(up=False)
     lp = Loops(clock=clock, active=svc, sync=True, tasks={"remote": loops.default_tasks()["remote"]}, on_takeover=[lambda: loops.reload_remote(v1.load())])
     lp.step(); clock.t += 11
@@ -190,51 +188,49 @@ def takeover(m):
     return lp, clock
 
 
-def test_idle_remote_access_closes_once_and_state_is_saved(remote):
+def test_a_cut_made_on_discord_is_logged_once_and_state_is_saved(remote):
     m = remote
-    REMOTE_ON.parent.mkdir(exist_ok=True)
-    REMOTE_ON.write_text("console\n")
-    old = time.time() - (m.remote_settings()["idle_min"] * 60 + 600)
-    os.utime(REMOTE_ON, (old, old))
-    before = len(events("remote.close"))
-    m.REMOTE.since = m.REMOTE.open_at = None   # la passerelle ne l'a pas encore vu ouvert
+    REMOTE_HOLD.parent.mkdir(exist_ok=True)
+    REMOTE_HOLD.write_text("remote off by Director via Discord\n")   # REMOTE OFF, la v1 arrêtée
+    before = len(events("remote.cut"))
     lp, clock = takeover(m)
-    assert not REMOTE_ON.exists()
-    assert len(events("remote.close")) == before + 1
-    assert m.REMOTE_STATE.exists() and json.loads(m.REMOTE_STATE.read_text())["since"] is None
+    assert len(events("remote.cut")) == before + 1 and events("remote.cut")[-1]["by"] == "discord"
+    assert m.REMOTE_STATE.exists() and json.loads(m.REMOTE_STATE.read_text())["hold"]["by"] == "discord"
+    assert m.REMOTE.admit("10.8.0.2") == "closed"
     clock.t += 2
     lp.step(); clock.t += 2; lp.step()
-    assert len(events("remote.close")) == before + 1     # une seule fois
+    assert len(events("remote.cut")) == before + 1     # une seule fois
+    REMOTE_HOLD.unlink()   # REMOTE ON
+    clock.t += 2; lp.step()
+    assert events("remote.reopen")[-1]["by"] == "discord" and m.REMOTE.admit("10.8.0.2") == ""
 
 
-def test_a_device_in_use_postpones_the_closing(remote):
+def test_a_device_in_use_is_saved_by_the_loop(remote):
     m = remote
-    REMOTE_ON.parent.mkdir(exist_ok=True)
-    REMOTE_ON.write_text("console\n")
-    old = time.time() - (m.remote_settings()["idle_min"] * 60 + 600)
-    os.utime(REMOTE_ON, (old, old))
-    assert m.REMOTE.admit("10.8.0.2") == ""     # /api/access : l'appareil sert, l'usage est compté dans ce processus
-    lp, clock = takeover(m)
-    assert REMOTE_ON.exists()                    # vu par tick() : même objet Remote
+    assert m.REMOTE.admit("10.8.0.2") == ""     # /api/access : l'appareil entre sans ouverture, l'usage est compté dans ce processus
+    takeover(m)
     saved = json.loads(m.REMOTE_STATE.read_text())
-    assert saved["last"]["tel"] > old            # et enfin écrit (admit() ne fait que marquer)
+    assert saved["last"]["tel"] > time.time() - 60   # et enfin écrit (admit() ne fait que marquer)
 
 
 def test_takeover_rereads_what_the_v1_wrote_meanwhile(remote):
     m = remote
     m.REMOTE_STATE.parent.mkdir(exist_ok=True)
-    m.REMOTE_STATE.write_text(json.dumps({"since": None, "open_at": None, "last": {"tel": time.time()}, "refused": {"1.2.3.4": {"count": 3, "last": "x"}}, "recent": [], "hold": None}))
+    m.REMOTE_STATE.write_text(json.dumps({"last": {"tel": time.time()}, "refused": {"1.2.3.4": {"count": 3, "last": "x"}}, "recent": [], "hold": None}))
     takeover(m)
     assert m.REMOTE.refused["1.2.3.4"]["count"] == 3 and m.REMOTE.last["tel"] > time.time() - 60
 
 
-def test_time_window_opens_the_access(remote, monkeypatch):
+def test_refusals_due_are_written_by_the_loop(remote, monkeypatch):
     m = remote
-    (HOME / "operating").mkdir(exist_ok=True)
-    (HOME / "operating/remote.json").write_text(json.dumps({"window": {"start": "00:00", "end": "23:59", "days": [1, 2, 3, 4, 5, 6, 7]}}))
-    assert m.remote_settings()["window"]
+    t0 = time.time()
+    monkeypatch.setattr(m.time, "time", lambda: t0)
+    assert m.REMOTE.admit("203.0.113.9") == "unknown" and m.REMOTE.admit("203.0.113.9") == "unknown"
+    before = [e["count"] for e in events("remote.refused") if e["ip"] == "203.0.113.9"]
+    assert before[-1:] == [1]   # la première tout de suite, la seconde attend la minute
+    monkeypatch.setattr(m.time, "time", lambda: t0 + 61)
     takeover(m)
-    assert REMOTE_ON.exists() and REMOTE_ON.read_text().strip() == "plage horaire"
+    assert [e["count"] for e in events("remote.refused") if e["ip"] == "203.0.113.9"] == before + [1]
 
 
 def test_loop_thread_does_not_delay_startup(monkeypatch):

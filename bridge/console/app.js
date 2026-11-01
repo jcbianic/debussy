@@ -43,7 +43,7 @@ const NAV = [
     {k: "settings/routines", l: "Routines", hint: () => { const n = (S.routines || []).filter(o => o.enabled).length; return `${n} active${n > 1 ? "s" : ""}`; }},
     {k: "settings/models", l: "Modèles", hint: () => "par département"},
     {k: "settings/connections", l: "Connexions", hint: connHint},
-    {k: "settings/remote", l: "Accès distant", hint: () => !S.remote ? "" : S.remote.on ? "ouvert" : "fermé"},
+    {k: "settings/remote", l: "Accès distant", hint: () => !S.remote ? "" : S.remote.on ? "ouverte" : "coupée"},
     {k: "settings/usage", l: "Usage", hint: () => `${usd(S.cost_today) || "$0"} aujourd'hui`},
     {k: "settings/machine", l: "Machine", hint: () => { const h = S.host || {}; return ((h.measures || []).find(m => m.key === h.worst) || {}).short || ""; }},
     {k: "settings/skin", l: "Apparence", hint: () => ((S.skins || []).find(s => s.id === S.skin) || {}).name || ""},
@@ -353,7 +353,7 @@ function renderBar() {
         <span class="sep"></span>
         <span class="rings">${ring("semaine", w.utilization, wTitle, {mark: allowed, sub: left(w.resets_at)})}${ring("5 h", f.utilization, fTitle, {sub: left(f.resets_at)})}${ring("concerts", (S.pool || {}).pool ? poolUsed() / S.pool.pool * 100 : null, poolTitle(), {text: `${poolUsed()}/${(S.pool || {}).pool ?? "?"}`, cls: "occ"})}${machineRing()}</span>
         ${BUDGET_KEYS.map(k => { const l = budgetLevel(k); return l ? `<span class="bmode" title="${BLV[k]} : ${esc(budgetTitle(k, l.mode))} jusqu'à ${dayhm(l.until_local)}">${l.mode === "burn" ? "🔥" : "🌙"}${k === "five_hour" ? "<small>5h</small>" : ""}</span>` : ""; }).join("")}
-        ${S.remote && S.remote.on ? `<span class="bremote" title="Accès distant ouvert depuis ${dayhm(S.remote.since)}${S.remote.until_by === "window" ? `, fermé à ${hm(S.remote.until)} (fin de plage)` : left(S.remote.until) ? `, fermé dans ${left(S.remote.until)} sans usage` : ""} : Réglages › Accès distant">VPN ouvert</span>` : ""}
+        ${S.remote && !S.remote.on ? `<span class="bstop" title="Accès distant coupé depuis ${dayhm(S.remote.cut.since)} : aucun appareil distant n'entre jusqu'à « Rouvrir » ou REMOTE ON : Réglages › Accès distant">VPN coupé</span>` : ""}
         ${S.build_off.on ? `<span class="bstop" title="Orchestre à l'arrêt : aucun concert ne démarre, les conversations continuent${S.build_off.text ? ` (${esc(S.build_off.text)})` : ""} : État › Concerts">Orchestre arrêté</span>` : ""}
         ${improveOff() ? `<span class="bstop" title="Auto-amélioration en pause : tableau gelé, ni Go, ni Recadrer, ni idée, ni landing${S.improve_off.text ? ` (${esc(S.improve_off.text)})` : ""} : État › Auto-amélioration">Auto-amélioration suspendue</span>` : ""}
         ${S.verify_off.on ? `<span class="bstop" title="Répétitions à l'arrêt : la file de vérification ne prend aucune demande, elles attendent${S.verify_off.text ? ` (${esc(S.verify_off.text)})` : ""} : État › Répétitions">Répétitions arrêtées</span>` : ""}
@@ -597,77 +597,46 @@ function statePanel() {
     ${quotaCharts()}
     <div class="sp-h">Machine</div>
     ${hostRows()}
-    ${S.remote ? `<div class="sp-row"><span>Accès distant</span><b class="${S.remote.on ? "warn" : "ok"}">${S.remote.on ? "ouvert" : "fermé"}
-      <button class="small" title="Appareils autorisés, ouverture et fermeture : Réglages › Accès distant" onclick="stateOpen=false;go('settings/remote')">régler</button></b></div>` : ""}
+    ${S.remote ? `<div class="sp-row"><span>Accès distant</span><b class="${S.remote.on ? "ok" : "warn"}">${S.remote.on ? "ouverte" : "coupée"}
+      <button class="small" title="Appareils autorisés, coupure et session : Réglages › Accès distant" onclick="stateOpen=false;go('settings/remote')">régler</button></b></div>` : ""}
     <div class="sp-h">Consigne de budget</div>
     ${BUDGET_KEYS.map(k => { const l = budgetLevel(k);
       return `<div class="sp-row"><span>${BLV[k]}</span><b>${l ? `${esc(budgetTitle(k, l.mode))} jusqu'à ${dayhm(l.until_local)}` : "normal"}</b></div>`; }).join("")}
     <div class="sp-row"><span></span><b><button class="small" title="Réglages › Budget" onclick="stateOpen=false;go('settings/budget')">Régler…</button></b></div>
   </div>`;
 }
-// Accès distant, in Réglages › Accès distant (class Remote in bin/console): opened by « Ouvrir » (desktop, on the LAN) or on Discord
-// (`REMOTE ON`) or at the start of the time window, closed by « Couper », by Discord (`REMOTE OFF`) or after idle_min without a
-// remote request (never during the window). A cut by hand (« Couper », `REMOTE OFF` even with the access closed) suspends the
-// window, at every start and whatever it is set to, until the next opening by hand, `REMOTE ON` or « Ouvrir » (r.suspended).
-// « Ouvrir », « Autoriser… », « Retirer », the delay and the window are LAN-only (the console refuses them to a remote client):
-// hidden when the page is served to one (S.client.remote, from the connection's address).
+// Accès distant, in Réglages › Accès distant (class Remote in bin/console, proposal 2026-10-31-d11): an authorised device
+// gets in through the VPN at any hour, then logs in (a session of r.session_h hours, CONSOLE_SESSION_H). « Couper » or
+// Discord (`REMOTE OFF`) cuts it for every remote device (r.cut) until « Rouvrir » (desktop, on the LAN) or `REMOTE ON`.
+// « Rouvrir », « Autoriser… » and « Retirer » are LAN-only (the console refuses them to a remote client): hidden when
+// the page is served to one (S.client.remote, from the connection's address).
 const REMOTE_ACTIVE_MIN = 5;   // a device is « actif » with a request in the last 5 min
-const REMOTE_WHY = {closed: "accès fermé", unknown: "adresse inconnue"};
-const REMOTE_IDLE_CHOICES = [15, 30, 60, 120, 240];   // minutes; the console accepts 5–720
-const REMOTE_DAYS = ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"];   // ISO 1 (lundi) … 7
-const remoteWindowText = w => !w ? "aucune" : `${w.start}–${w.end}${w.end < w.start ? " (passe minuit)" : ""} · ${
-  w.days.length === 7 ? "tous les jours" : w.days.map(d => REMOTE_DAYS[d - 1]).join(" ")}`;
+const REMOTE_WHY = {closed: "accès coupé", unknown: "adresse inconnue"};
 function remoteRows() {
   const r = S.remote;
   if (!r) return "";
   const lan = S.client && S.client.remote === false, off = busy.remote ? "disabled" : "";
   const active = d => d.last && Date.now() - new Date(d.last) < REMOTE_ACTIVE_MIN * 60000;
-  return `<div class="sp-row"><span>VPN</span><b class="${r.on ? "warn" : "ok"}">${r.on ? `Ouvert depuis ${dayhm(r.since)}` : "Fermé"}
-      ${r.on ? `<button class="small" title="Fermer l'accès distant maintenant et suspendre la plage horaire jusqu'à ta prochaine ouverture à la main : « Ouvrir » (desktop) ou Discord (REMOTE ON)" ${off} onclick="closeRemote()">Couper</button>`
-        : lan && r.devices.length ? `<button class="small" title="Ouvrir l'accès distant aux appareils autorisés ; fermé après ${r.idle_min} min sans usage" ${off} onclick="openRemote()">Ouvrir</button>` : ""}</b></div>
-    ${r.on ? `<div class="sp-row"><span>Fermeture</span><b>${r.until_by === "window" ? `à ${hm(r.until)} (fin de plage)` : left(r.until) ? `dans ${left(r.until)} sans usage` : "imminente"}</b></div>` : ""}
-    <div class="sp-row"><span>Délai sans usage</span><b>${lan ? `<select ${off} aria-label="Délai sans usage" onchange="setRemote({idle_min: +this.value})">${
-      [...new Set([...REMOTE_IDLE_CHOICES, r.idle_min])].sort((a, b) => a - b).map(m => `<option value="${m}" ${m === r.idle_min ? "selected" : ""}>${m} min</option>`).join("")}</select>` : `${r.idle_min} min`}</b></div>
-    <div class="sp-row"><span>Plage horaire</span><b>${esc(remoteWindowText(r.window))}${r.suspended ? ` · suspendue depuis ${dayhm(r.suspended.since)} (${
-      r.suspended.by === "console" ? "« Couper »" : "REMOTE OFF"}) : REMOTE ON ou « Ouvrir » la réarme` : ""}
-      ${lan ? `<button class="small" title="Ouvert du début à la fin de la plage (heure de Paris), sans fermeture par inactivité" ${off} onclick="editRemoteWindow()">${r.window ? "Modifier" : "Régler…"}</button>` : ""}
-      ${lan && r.window ? `<button class="small" ${off} onclick="setRemote({window: null}, 'Désactiver la plage horaire ? Ouverture par Discord ou « Ouvrir » seulement.')">Désactiver</button>` : ""}</b></div>
-    ${lan && choice.remoteWin ? `<div class="sp-row" style="flex-wrap:wrap;gap:6px"><span>
-      <input type="time" aria-label="Début" value="${esc(choice.remoteWin.start)}" onchange="choice.remoteWin.start=this.value"> –
-      <input type="time" aria-label="Fin" value="${esc(choice.remoteWin.end)}" onchange="choice.remoteWin.end=this.value">
-      ${REMOTE_DAYS.map((n, i) => `<label class="chk"><input type="checkbox" ${choice.remoteWin.days.includes(i + 1) ? "checked" : ""} onchange="toggleRemoteDay(${i + 1}, this.checked)">${n}</label>`).join("")}</span>
-      <b><button class="small primary" ${off} onclick="saveRemoteWindow()">Enregistrer</button> <button class="small" onclick="choice.remoteWin=null;render()">Annuler</button></b></div>` : ""}
+  return `<div class="sp-row"><span>Entrée par le VPN</span><b class="${r.on ? "ok" : "warn"}">${r.on ? "Ouverte" : `Coupée depuis ${dayhm(r.cut.since)} (${
+      r.cut.by === "console" ? "« Couper »" : "REMOTE OFF"})`}
+      ${r.on ? `<button class="small" title="Refuser tout appareil distant maintenant, jusqu'à « Rouvrir » (desktop) ou REMOTE ON sur Discord" ${off} onclick="cutRemote()">Couper</button>`
+        : lan ? `<button class="small" title="Laisser entrer de nouveau les appareils autorisés, avec le login" ${off} onclick="reopenRemote()">Rouvrir</button>` : ""}</b></div>
+    <div class="sp-row"><span>Session</span><b>${r.session_h} h, puis reconnexion</b></div>
     ${r.devices.map(d => `<div class="sp-row"><span>${esc(d.name)} <span class="small muted">${esc(d.ip)}</span></span><b class="${active(d) ? "ok" : ""}">${active(d) ? "actif · " : ""}${d.last ? ago(d.last) : "jamais vu"}
       ${lan && d.source === "console" ? `<button class="small" title="Retirer cet appareil des appareils autorisés" ${off} onclick="revokeRemote('${esc(d.ip)}')">Retirer</button>` : ""}</b></div>`).join("")
       || `<div class="sp-row"><span class="small muted">aucun appareil autorisé : l'accès distant est fermé à tous${lan && r.unknown.length ? " (autorise une adresse refusée ci-dessous)" : ""}</span></div>`}
     ${r.recent.length ? `<div class="sp-note">Refus récents : ${r.recent.slice(0, 5).map(x => `${esc(x.device || x.ip)} ${dayhm(x.at)} (${REMOTE_WHY[x.reason] || esc(x.reason)})`).join(" · ")}</div>` : ""}
     ${r.unknown.length ? `<div class="sp-note">Adresses inconnues refusées</div>${r.unknown.map(x => `<div class="sp-row"><span>${esc(x.ip)} <span class="small muted">× ${x.count} · ${dayhm(x.last)}</span></span><b>
-      ${lan ? `<button class="small" title="Autoriser cet appareil (un nom te sera demandé) ; il entre tant que l'accès est ouvert" ${off} onclick="authoriseRemote('${esc(x.ip)}')">Autoriser…</button>` : ""}</b></div>`).join("")}` : ""}
-    <div class="sp-note">Ouverture depuis la console du desktop (LAN), Discord (REMOTE ON) ou au début de la plage horaire ; fermeture après ${r.idle_min} min sans usage, jamais pendant la plage. Une coupure à la main (« Couper », REMOTE OFF) suspend la plage jusqu'à ta prochaine ouverture à la main (REMOTE ON ou « Ouvrir »). Délai et plage se règlent depuis le LAN seulement.</div>`;
+      ${lan ? `<button class="small" title="Autoriser cet appareil (un nom te sera demandé) ; il entre avec le login, sauf coupure" ${off} onclick="authoriseRemote('${esc(x.ip)}')">Autoriser…</button>` : ""}</b></div>`).join("")}` : ""}
+    <div class="sp-note">Un appareil autorisé entre par le VPN à toute heure, avec le login (session de ${r.session_h} h, CONSOLE_SESSION_H). « Couper » ou REMOTE OFF sur Discord le refuse à tous les appareils distants jusqu'à « Rouvrir » (desktop) ou REMOTE ON. Appareils et « Rouvrir » : depuis le LAN seulement.</div>`;
 }
-function closeRemote() {
-  if (!confirm("Couper l'accès distant ? La plage horaire reste suspendue jusqu'à ta prochaine ouverture à la main : « Ouvrir » (desktop) ou Discord (REMOTE ON).")) return;
+function cutRemote() {
+  if (!confirm("Couper l'accès distant ? Plus aucun appareil distant n'entre jusqu'à « Rouvrir » (desktop) ou REMOTE ON sur Discord.")) return;
   send("remote", "/api/remote/close", {});
 }
-function openRemote() {
-  if (!confirm(`Ouvrir l'accès distant aux appareils autorisés ? Il se ferme après ${S.remote.idle_min} min sans usage.`)) return;
+function reopenRemote() {
+  if (!confirm("Rouvrir l'accès distant aux appareils autorisés ? Ils entrent avec le login.")) return;
   send("remote", "/api/remote/open", {});
-}
-function setRemote(body, ask) {
-  if (ask && !confirm(ask)) return;
-  send("remote", "/api/remote/settings", body);
-}
-function editRemoteWindow() {
-  const w = S.remote.window;
-  choice.remoteWin = w ? {start: w.start, end: w.end, days: [...w.days]} : {start: "08:00", end: "20:00", days: [1, 2, 3, 4, 5, 6, 7]};
-  render();
-}
-function toggleRemoteDay(d, on) {
-  const w = choice.remoteWin;
-  w.days = on ? [...new Set([...w.days, d])].sort((a, b) => a - b) : w.days.filter(x => x !== d);
-}
-function saveRemoteWindow() {
-  send("remote", "/api/remote/settings", {window: choice.remoteWin}, () => { choice.remoteWin = null; });
 }
 function authoriseRemote(ip) {
   const name = prompt(`Autoriser ${ip} : nom de l'appareil (ex. téléphone)`);

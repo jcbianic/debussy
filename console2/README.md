@@ -44,13 +44,14 @@ Deux unités systemd utilisateur, `ops/systemd/` (même esprit que `guildery-con
 (`127.0.0.1` ramène la console à la machine). Chaque requête de la console (page, ressource, `/api/*`, flux) est soumise
 d'abord à la passerelle (`GET /api/access`, sur 127.0.0.1:8910, jamais exposée), qui applique les règles de la v1 : un client
 du LAN (`LAN_NET`) ou de la machine passe ; un client hors LAN (le VPN WireGuard de la Freebox) n'est admis que s'il est un
-appareil autorisé ET que l'accès distant est ouvert (`operating/REMOTE_ON`) ; un nom d'hôte hors de la liste de la v1
-(`CONSOLE_HOSTS`, nom de la machine, `<nom>.local`, IP du LAN) est refusé ; passerelle muette = refus (sauf la machine).
-**Comment un appareil VPN obtient l'accès** : (1) l'autoriser une fois, depuis la console v1 sur le LAN, État › Accès distant
-(ou `REMOTE_DEVICES` dans `guildery.conf`, ou `operating/remote-devices.json`) ; (2) ouvrir l'accès distant : `REMOTE ON` sur
-Discord (ou « Ouvrir » dans la console v1 sur le LAN, ou la plage horaire de `operating/remote.json`) ; (3) ouvrir
-`http://<nom ou IP de la machine>:3150`. Le nom utilisé doit être dans la liste d'hôtes de la v1. Sans `REMOTE_ON`,
-403 « Accès distant fermé ».
+appareil autorisé, à toute heure, sauf coupure (`operating/REMOTE_HOLD`) ; un nom d'hôte hors de la liste de la v1
+(`CONSOLE_HOSTS`, nom de la machine, `<nom>.local`, IP du LAN) est refusé ; passerelle muette = refus (sauf la machine). Puis
+le login : une session de `CONSOLE_SESSION_H` heures (6 par défaut), la même que la v1.
+**Comment un appareil VPN obtient l'accès** : (1) l'autoriser une fois, depuis la console v1 sur le LAN, Réglages › Accès distant
+(ou `REMOTE_DEVICES` dans `guildery.conf`, ou `operating/remote-devices.json`) ; (2) ouvrir
+`http://<nom ou IP de la machine>:3150` et se connecter. Le nom utilisé doit être dans la liste d'hôtes de la v1. La coupure
+d'urgence : `REMOTE OFF` sur Discord ou « Couper » (v1) ; tant qu'elle dure, 403 « Accès distant coupé », jusqu'à `REMOTE ON`
+ou « Rouvrir » (console v1 sur le LAN).
 
 **HTTPS (interrupteur `CONSOLE2_TLS`, `off` à la livraison).** `on` : `bin/console2` lit `CONSOLE_TLS_CERT` et `CONSOLE_TLS_KEY` (ceux de `bin/tls`), pose
 `NITRO_SSL_CERT` et `NITRO_SSL_KEY` (les deux, jamais l'une seule) et la console sert en `https://<hôte>:3150` ; un PEM absent ou illisible arrête l'unité
