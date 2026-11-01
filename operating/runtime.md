@@ -379,7 +379,17 @@ PBKDF2 in `runtime/console.auth`); a signed cookie then keeps the device in for
 `CONSOLE_SESSION_H` hours (6 by default, on the LAN and through the VPN alike,
 the console v2's too; a cookie signed for longer is refused), and a new
 password logs every device out. Each login is an event, `login.ok` or
-`login.failed` (the client's address, never what was typed). **Remote
+`login.failed` (the client's address, never what was typed). **Login cap**
+(proposal 2026-11-01-d7): one login is verified at a time; a failure waits
+1 s, and 5 failures from one address within 15 min (sliding) lock it:
+`login.locked` once, then 429 (v1: + `Retry-After`; v2: the wait in the
+page's message), with neither hash nor wait,
+until the oldest failure ages out, the right password included (LAN too,
+counted per address; a `login.ok` clears its address). The count is in memory
+(`bin/lib/remote.py` `LoginTries`, one per process: the v1 and the v2's
+gateway, which calls the v1's `login_check`): a restart forgets it. The
+Director gets a Discord notice (detached `bin/notify`) for each remote
+`login.ok` (`ping: false`) and for each lock, once, when it is set. **Remote
 access** (the Freebox's WireGuard VPN, proposal 2026-10-31-d11): an authorised
 device (`REMOTE_DEVICES`, or Réglages › Accès distant on the LAN) gets in at
 any hour, then logs in; any other remote client gets a 403 before the login

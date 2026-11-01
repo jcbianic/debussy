@@ -54,6 +54,8 @@ export async function relayLogin(input: RelayInput): Promise<LoginResult> {
     }
     const message = typeof body?.error?.message === "string" ? body.error.message : "";
     if (response.status === 401 || response.status === 409) return fail(response.status, message || "Identifiant ou mot de passe incorrect.");
+    // Trop d'essais ratés depuis cette adresse (proposition 2026-11-01-d7) : le message de la passerelle (l'attente), pas « le cœur ne répond pas ».
+    if (response.status === 429) return fail(429, message || "Trop d'essais ratés depuis cette adresse : réessaie plus tard.");
   } catch { /* injoignable : ci-dessous */ }
   return fail(502, "Le cœur ne répond pas : la connexion est impossible.");
 }

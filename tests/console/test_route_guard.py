@@ -90,7 +90,7 @@ class RouteGuard(unittest.TestCase):
         cls.auth = {"user": "director", "salt": secrets.token_hex(16), "secret": secrets.token_hex(32)}
         cls.auth["hash"] = CONSOLE.pw_hash("correct horse", cls.auth["salt"])
         (home / "runtime/console.auth").write_text(json.dumps(cls.auth))
-        cls.reached, cls.peer, cls.home = [], [PHONE], home
+        cls.reached, cls.peer, cls.home, cls.notices = [], [PHONE], home, []
         reach = lambda name: lambda *a, **k: cls.reached.append(name) or {}   # noqa: E731
         srv = CONSOLE.Server(("127.0.0.1", 0), CONSOLE.Handler)
         cls.port = srv.server_address[1]
@@ -102,6 +102,7 @@ class RouteGuard(unittest.TestCase):
                    (CONSOLE, "client", lambda ip: cls.peer[0]),
                    (CONSOLE, "HOSTS", frozenset({f"127.0.0.1:{cls.port}"})), (CONSOLE, "SCHEME", "http"),
                    (CONSOLE, "BIND", "0.0.0.0"),   # the loopback needs a login too: the peer is never exempt
+                   (CONSOLE, "notify_bg", cls.notices.append),   # bin/notify never runs from a test
                    *((CONSOLE, f, reach(f)) for f in (*DISPATCH, "push_cmd", "connections")),
                    *((CONSOLE.Handler, f, reach(f)) for f in ("stream", "upload", "imagery", "transcribe", "speak", "voice_warm"))]
         for target, name, value in patches:
@@ -119,6 +120,10 @@ class RouteGuard(unittest.TestCase):
     def setUp(self):
         self.reached.clear()
         self.peer[0] = PHONE
+        self.notices.clear()
+        p = mock.patch.object(CONSOLE, "LOGIN_TRIES", CONSOLE.RL.LoginTries())   # each test its own counter
+        p.start()
+        self.addCleanup(p.stop)
 
     def request(self, method: str, path: str, cookie: str = "", body: bytes = b"{}", ctype="application/json"):
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
@@ -242,6 +247,48 @@ class RouteGuard(unittest.TestCase):
         text = "".join(f.read_text() for f in (self.home / "memory/log/events").glob("*.jsonl"))
         self.assertNotIn("wrong-guess", text)
         self.assertNotIn("correct horse", text)
+        self.assertEqual(self.notices, ["---\nping: false\n---\nConsole : connexion distante depuis 10.8.0.2 (tel)."])
+
+    def test_five_failed_logins_lock_the_address_then_429_without_hash(self):
+        form = "application/x-www-form-urlencoded"
+        hashed, real = [], CONSOLE.pw_hash
+        with mock.patch.object(CONSOLE.time, "sleep", lambda s: None), \
+                mock.patch.object(CONSOLE, "pw_hash", lambda pw, salt: hashed.append(1) or real(pw, salt)):
+            for i in range(5):
+                code, body, _ = self.request("POST", "/login", body=b"user=director&password=guess", ctype=form)
+                self.assertEqual(code, 401)
+            self.assertIn("réessaie dans 15 min".encode(), body)   # the 5th says so
+            self.assertEqual(len(hashed), 5)
+            for pw in (b"guess", b"correct+horse"):   # locked: even the right password, no hash, no cookie
+                code, body, h = self.request("POST", "/login", body=b"user=director&password=" + pw, ctype=form)
+                self.assertEqual(code, 429)
+                self.assertTrue(895 <= int(h["Retry-After"]) <= 900, h["Retry-After"])
+                self.assertIsNone(h["Set-Cookie"])
+                self.assertIn("Trop d'essais ratés depuis cette adresse".encode(), body)
+            self.assertEqual(len(hashed), 5)
+            self.peer[0] = LAN   # counted per address: the LAN still logs in, and that clears only its own
+            self.assertEqual(self.request("POST", "/login", body=b"user=director&password=correct+horse", ctype=form)[0], 303)
+            self.peer[0] = PHONE
+            self.assertEqual(self.request("POST", "/login", body=b"user=director&password=correct+horse", ctype=form)[0], 429)
+        locked = self.events("login.locked")
+        self.assertEqual([(e["ip"], e["fails"]) for e in locked][-1:], [(PHONE[0], 5)])
+        self.assertEqual(len([e for e in locked if e["ip"] == PHONE[0]]), 1)   # set once, the 429s write nothing
+        self.assertEqual(len(self.notices), 1)   # the lock (the LAN login.ok is not remote: no notice)
+        self.assertIn("5 logins ratés en 15 min depuis 10.8.0.2", self.notices[0])
+        self.assertNotIn("ping: false", self.notices[0])
+
+    def test_parallel_logins_from_one_address_get_five_tries(self):
+        form = "application/x-www-form-urlencoded"
+        codes: list[int] = []
+        nap = time.sleep
+        with mock.patch.object(CONSOLE.time, "sleep", lambda s: nap(0.05)):
+            threads = [threading.Thread(target=lambda: codes.append(
+                self.request("POST", "/login", body=b"user=director&password=guess", ctype=form)[0])) for _ in range(12)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+        self.assertEqual(sorted(codes), [401] * 5 + [429] * 7)
 
 
 def urlpath_api(path: str) -> bool:

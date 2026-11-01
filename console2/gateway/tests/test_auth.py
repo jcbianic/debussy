@@ -2,6 +2,7 @@
 Les fonctions de la v1 (auth, pw_hash, session_cookie, cookie_ok) font foi : le fichier runtime/console.auth est écrit comme `passwd`."""
 import json
 import secrets
+import threading
 import time
 
 import pytest
@@ -13,6 +14,7 @@ LAN = "192.168.1.42"
 VPN = "192.168.27.99"
 HOST = "127.0.0.1:3150"
 PW = "correct horse battery"
+NOTICES: list[str] = []
 
 
 def write_auth(user="director", pw=PW, secret=None):
@@ -27,6 +29,9 @@ def clean(monkeypatch, capsys):
     m = v1.load()
     monkeypatch.setattr(auth.time, "sleep", lambda s: None)
     monkeypatch.setattr(auth, "_bind", "0.0.0.0")
+    monkeypatch.setattr(m, "LOGIN_TRIES", m.RL.LoginTries())   # chaque test son compteur
+    monkeypatch.setattr(m, "notify_bg", NOTICES.append)       # bin/notify ne part jamais d'un test
+    NOTICES.clear()
     m.AUTH_FILE.unlink(missing_ok=True)
     saved = (dict(m.REMOTE.last), list(m.REMOTE.recent), dict(m.REMOTE.refused), dict(m.REMOTE.pending))
     files = {p: p.read_bytes() for p in HOME.rglob("*") if p.is_file()}
@@ -77,6 +82,60 @@ def test_login_wrong_password_or_user_is_401_and_waits(client, monkeypatch, caps
     assert slept == [1, 1]
     err = capsys.readouterr().err
     assert "login.failed" in err and PW not in err and "nope-nope" not in err
+
+
+def test_five_failures_lock_the_address_then_429_without_hash_nor_wait(client, monkeypatch, capsys):
+    write_auth()
+    m = v1.load()
+    slept, hashed, real = [], [], m.pw_hash
+    monkeypatch.setattr(auth.time, "sleep", slept.append)
+    monkeypatch.setattr(m, "pw_hash", lambda pw, salt: hashed.append(1) or real(pw, salt))
+    monkeypatch.setattr(m, "client", lambda ip: (ip, ip == VPN))
+    for i in range(5):
+        r = post(client, {"user": "director", "password": "devine", "ip": VPN})
+        assert r.status_code == 401
+    assert "réessaie dans 15 min" in r.json()["error"]["message"]   # le 5e le dit
+    assert len(hashed) == 5 and slept == [1] * 5
+    for pw in ("devine", PW):   # bloquée : même le bon mot de passe, ni hash, ni attente, ni cookie
+        r = post(client, {"user": "director", "password": pw, "ip": VPN})
+        assert r.status_code == 429 and "cookie" not in r.json() and "Trop d'essais ratés" in r.json()["error"]["message"]
+    assert len(hashed) == 5 and slept == [1] * 5
+    assert post(client, {"user": "director", "password": PW, "ip": LAN}).status_code == 200   # compté par adresse
+    err = capsys.readouterr().err
+    assert err.count("login.locked") == 1 and f"ip={VPN}" in err and "devine" not in err
+    assert len(NOTICES) == 1 and f"5 logins ratés en 15 min depuis {VPN}" in NOTICES[0]   # le LAN n'est pas distant : pas d'avis
+
+
+def test_a_login_ok_clears_the_tries_and_a_remote_one_is_a_quiet_notice(client, monkeypatch):
+    write_auth()
+    m = v1.load()
+    monkeypatch.setattr(m, "client", lambda ip: (ip, ip == VPN))
+    monkeypatch.setattr(m, "devices", lambda: {VPN: "tel"})
+    for _ in range(4):
+        assert post(client, {"user": "director", "password": "devine", "ip": VPN}).status_code == 401
+    assert post(client, {"user": "director", "password": PW, "ip": VPN}).status_code == 200
+    for _ in range(4):   # effacé au login.ok : quatre essais de plus sans blocage
+        assert post(client, {"user": "director", "password": "devine", "ip": VPN}).status_code == 401
+    assert NOTICES == [f"---\nping: false\n---\nConsole : connexion distante depuis {VPN} (tel)."]
+
+
+def test_parallel_logins_from_one_address_get_five_tries():
+    write_auth()
+    codes: list[int] = []
+    threads = [threading.Thread(target=lambda: codes.append(auth_code("devine", VPN))) for _ in range(12)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert sorted(codes) == [401] * 5 + [429] * 7
+
+
+def auth_code(password: str, ip: str) -> int:
+    try:
+        auth.login("director", password, ip)
+        return 200
+    except auth.Refused as r:
+        return r.status
 
 
 def test_login_without_auth_file_is_409(client):

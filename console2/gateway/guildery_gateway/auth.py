@@ -7,7 +7,6 @@ Seule la console Nuxt, depuis cette machine, parle à ces fonctions (app.py : pa
 """
 from __future__ import annotations
 
-import hmac
 import ipaddress
 import os
 import threading
@@ -58,16 +57,26 @@ def level(ip: str, session: str | None) -> str:
 
 
 def login(user: str, password: str, ip: str = "") -> tuple[str, int]:
-    """(valeur du cookie, durée en secondes : SESSION_S de la v1) ; Refused(409) sans fichier d'identifiants, Refused(401) sinon. Un échec
-    attend 1 s, comme la v1."""
+    """(valeur du cookie, durée en secondes : SESSION_S de la v1) ; Refused(409) sans fichier d'identifiants, Refused(401) sinon, Refused(429)
+    quand l'adresse a raté 5 logins en 15 min (proposition 2026-11-01-d7). Le verdict est `login_check` de la v1 : un login vérifié à la fois,
+    l'essai compté avant le hash, effacé au login.ok ; une adresse bloquée est refusée sans hash ni attente, un échec attend 1 s comme la v1.
+    Un login.ok distant et chaque blocage, une fois, préviennent le Directeur (`login_notice` : bin/notify détaché)."""
     m = v1.load()
     a = m.auth()
     if not a:
         raise Refused(409, "Aucun identifiant enregistré : lance bin/console passwd.")
-    user = (user or "").strip()
-    if hmac.compare_digest(user.encode(), a["user"].encode()) and hmac.compare_digest(m.pw_hash(password or "", a["salt"]), a["hash"]):
+    ip = (ip or "").strip()
+    outcome, wait = m.login_check(a, (user or "").strip(), password or "", ip)
+    if outcome == "wait":
+        raise Refused(429, m.login_refusal(wait))
+    if outcome == "ok":
         journal.emit("login.ok", ip=ip or None)
+        m.login_notice(outcome, ip)
         return m.session_cookie(a), m.SESSION_S
     time.sleep(1)   # LAN, mais pas d'essais gratuits
     journal.emit("login.failed", ip=ip or None)
+    if outcome == "locked":
+        journal.emit("login.locked", ip=ip or None, wait=wait)
+        m.login_notice(outcome, ip, wait)
+        raise Refused(401, "Identifiant ou mot de passe incorrect. " + m.login_refusal(wait))
     raise Refused(401, "Identifiant ou mot de passe incorrect.")

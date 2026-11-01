@@ -66,6 +66,18 @@ test("relais : aucun identifiant enregistré -> 409 et le message de la passerel
   assert.match((r as { page: string }).page, /bin\/console passwd/);
 });
 
+test("relais : adresse bloquée (5 logins ratés en 15 min) -> 429 et le message de la passerelle, ni cookie ni « le cœur ne répond pas »", async () => {
+  const message = "Trop d'essais ratés depuis cette adresse (5 en 15 min) : réessaie dans 12 min.";
+  const r = await relayLogin({ coreUrl: "http://x", body: form, secure: false, fetch: core(429, { ok: false, error: { code: "invalid", message } }).fetch });
+  assert.equal(r.status, 429);
+  assert.ok(!("setCookie" in r));
+  assert.match((r as { page: string }).page, /réessaie dans 12 min\./);
+  assert.doesNotMatch((r as { page: string }).page, /Le cœur ne répond pas/);
+  const bare = await relayLogin({ coreUrl: "http://x", body: form, secure: false, fetch: core(429, {}).fetch });
+  assert.equal(bare.status, 429);
+  assert.match((bare as { page: string }).page, /Trop d&#39;essais ratés/);
+});
+
 test("relais : passerelle absente, en panne, ou cookie douteux -> 502, jamais de cookie posé", async () => {
   const down = (async () => { throw new Error("ECONNREFUSED"); }) as unknown as typeof fetch;
   assert.equal((await relayLogin({ coreUrl: "http://x", body: form, secure: false, fetch: down })).status, 502);
