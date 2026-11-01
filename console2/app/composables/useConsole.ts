@@ -2,6 +2,7 @@ import { instance, allSessions, allThreads } from "~/data/mock";
 import { effectScope, type ComputedRef } from "vue";
 import { contextsOf, stepsOf, toCard } from "~/utils/cards";
 import { featuredOf, needsHuman } from "~/utils/home";
+import { sendCommand, toThread } from "~/utils/mail";
 import { stable } from "~/utils/stable";
 import type { CardView } from "@contract";
 import type { Card, Message, Session, Thread } from "~/data/types";
@@ -58,7 +59,18 @@ export function useConsole() {
   const localThreads = useState<Thread[]>("threads", () => structuredClone(allThreads));
   // Les sessions simulées (forme du prototype) n'existent que dans la démo ; sur un cœur, les sessions réelles passent par `useSessions`.
   const sessions = computed(() => (has("sessions") && !gw.live.value ? localSessions.value : []));
-  const threads = computed(() => (has("conversations") ? localThreads.value : []));
+  // Les conversations : simulées dans la démo ; sur un cœur qui sert le courrier, ses fils directs (messages chargés à l'ouverture d'un fil).
+  // Le drapeau `conversations` reste éteint sur un cœur : le dock et le fil de session restent masqués.
+  const mail = useMail();
+  const mailLive = computed(() => !has("conversations") && mail.available.value);
+  const nowMs = useState("now", () => Date.now());
+  const mailThreads = computed(() => {
+    const v = mail.view.value;
+    if (!mailLive.value || !v) return [];
+    const people = { recipients: v.recipients, me: L.mail.me };
+    return v.threads.map((r) => ({ row: r, thread: toThread(r, mail.threads.value[r.id], nowMs.value, people) }));
+  });
+  const threads = computed(() => (has("conversations") ? localThreads.value : mailThreads.value.filter((t) => !t.row.archived).map((t) => t.thread)));
 
   const { endTarget, account, quota, quotaBusy, refreshQuota } = useQuota();
   const { host, pressure } = useHostDisplay();
@@ -86,7 +98,8 @@ export function useConsole() {
   const nextVerdict = computed(() => featuredOf(cards.value, context.value));
   const card = (id: string) => cards.value.find((c) => c.task === id);
   const session = (id?: string) => sessions.value.find((s) => s.id === id);
-  const thread = (id: string) => threads.value.find((t) => t.id === id);
+  // Une conversation archivée du courrier s'ouvre aussi (la liste ne la montre que repliée).
+  const thread = (id: string) => threads.value.find((t) => t.id === id) ?? mailThreads.value.find((t) => t.row.id === id)?.thread;
   const threadFor = (ref: string) => threads.value.find((t) => t.ref === ref);
   // Ce qui attend l'humain dans le contexte actif : cadrages à trancher et cartes bloquées. Un seul compte pour la sidebar et l'Accueil.
   const waitingYou = computed(() => vCards.value.filter(needsHuman).length);
@@ -98,9 +111,19 @@ export function useConsole() {
   const closable = (c: Card) => gw.can("close") && !["delivered", "rejected", "closed"].includes(c.step);
   const close = (task: string) => gw.send({ kind: "close", task });
 
-  function send(threadId: string, text: string, kind: Message["kind"] = "text") {
+  // Sur un fil direct du courrier : la commande `mail-send` dans ce fil, au destinataire du fil ; rend l'erreur à afficher ("" si envoyé).
+  // Dans la démo : le message s'ajoute au fil simulé, et l'agent accuse réception.
+  async function send(threadId: string, text: string, kind: Message["kind"] = "text"): Promise<string> {
+    const real = mailThreads.value.find((t) => t.row.id === threadId);
+    if (real) {
+      const say = { noteRequired: L.mail.empty, tooLong: L.mail.tooLong, empty: L.mail.empty };
+      const b = sendCommand(real.row.agent || "governor", text, threadId, say);
+      if (!b.ok) return b.error;
+      const r = await mail.send(b.command, threadId);
+      return r.ok ? "" : `${L.mail.failed} · ${mail.said(r)}`;
+    }
     const t = thread(threadId);
-    if (!t || !text.trim()) return;
+    if (!t || !text.trim()) return "";
     t.messages.push({ id: `h${Date.now()}`, from: "human", author: "Jean-Christophe", atMin: 0, kind, text: text.trim() });
     t.lastMin = 0; t.unread = 0;
     if (t.state === "waiting-you") t.state = "active";
@@ -109,9 +132,10 @@ export function useConsole() {
       t.messages.push({ id: `a${Date.now()}`, from: "agent", author: t.agent, atMin: 0, text: kind === "intervention" ? "Intervention reçue, je l'intègre au prochain tour." : "Bien reçu." });
       t.lastMin = 0;
     }, 900);
+    return "";
   }
 
   const incidents = computed(() => snap.value?.incidents ?? []);
   const hasThemes = computed(() => cards.value.some((c) => c.theme));
-  return { gw, snap, incidents, hasThemes, addProblem, retry, endTarget, pipeline, nextVerdict, drift, folded, density, selfCards, prodCards, columnsFor, waitingSelf, waitingProd, context, contexts, contextInfo, vCards, vSessions, vThreads, agentsOn, agentsOffSince, agentsReason, agentsBusy, agentsSwitch, setAgents, contextAgents, setContextAgents, runningSessions, system, updating, pressure, update, quotaBusy, refreshQuota, cards, sessions, threads, steps, instance: named, card, session, thread, threadFor, waitingYou, verdict, closable, close, send };
+  return { gw, snap, incidents, hasThemes, addProblem, retry, endTarget, pipeline, nextVerdict, drift, folded, density, selfCards, prodCards, columnsFor, waitingSelf, waitingProd, context, contexts, contextInfo, vCards, vSessions, vThreads, agentsOn, agentsOffSince, agentsReason, agentsBusy, agentsSwitch, setAgents, contextAgents, setContextAgents, runningSessions, system, updating, pressure, update, quotaBusy, refreshQuota, cards, sessions, threads, mailLive, steps, instance: named, card, session, thread, threadFor, waitingYou, verdict, closable, close, send };
 }

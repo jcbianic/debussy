@@ -1,17 +1,14 @@
 <script setup lang="ts">
-// Courrier du Directeur (lot F1) : les asks à trancher (réponse, « Pas assez clair ») et les conversations avec le maestro et les départements
-// (lecture, écriture). Tout passe par les commandes ask-answer, ask-brief et mail-send ; rien n'est simulé.
+// Décisions du Directeur (lot F1) : les asks à trancher (réponse, « Pas assez clair »), par les commandes ask-answer et ask-brief ; rien n'est
+// simulé. Les conversations avec le maestro et les départements sont dans la page Conversations.
 import { ASK_CHOICES, type AskChoice } from "../../contract-guildery/releases";
-import type { AskView, MailThreadRow } from "../../contract-guildery/mail";
-import { answerCommand, askOptions, briefCommand, briefState, deptSubject, newThreadId, sendCommand } from "~/utils/mail";
-useHead({ title: "Courrier · Debussy" });
+import type { AskView } from "../../contract-guildery/mail";
+import { answerCommand, askOptions, briefCommand, briefState } from "~/utils/mail";
+useHead({ title: "Décisions · Debussy" });
 const M = L.mail;
 const mail = useMail();
-const route = useRoute();
-const tab = ref<"asks" | "threads">(route.query.t === "threads" ? "threads" : "asks");
 usePoll(mail.refresh, 20_000);
 
-// ── Décisions ──
 type Pick = AskChoice | "unclear" | null;
 const sel = reactive<Record<string, Pick>>({});
 const drafts = reactive<Record<string, string>>({});
@@ -40,40 +37,6 @@ async function submitAsk(a: AskView) {
   else errors[a.key] = `${M.failed} · ${mail.said(r)}`;
 }
 
-// ── Conversations ──
-const recipients = computed(() => mail.view.value?.recipients ?? []);
-const nameOf = (id: string) => recipients.value.find((r) => r.id === id)?.name ?? id;
-const live = computed(() => (mail.view.value?.threads ?? []).filter((t) => !t.archived));
-const archived = computed(() => (mail.view.value?.threads ?? []).filter((t) => t.archived));
-const activeId = ref(String(route.query.id ?? ""));
-const fresh = ref<{ id: string; to: string } | null>(null);   // une conversation à ouvrir par son premier message
-const target = ref("governor");
-const text = ref("");
-const sendError = ref("");
-const active = computed<MailThreadRow | undefined>(() => (mail.view.value?.threads ?? []).find((t) => t.id === activeId.value));
-const thread = computed(() => mail.threads.value[activeId.value]);
-watch(() => [mail.view.value, activeId.value] as const, () => {
-  if (!activeId.value && !fresh.value && live.value[0]) activeId.value = live.value[0].id;
-}, { immediate: true });
-watch(activeId, (id) => { sendError.value = ""; if (id) { const t = active.value; if (t) target.value = t.agent || "governor"; void mail.loadThread(id); } }, { immediate: true });
-usePoll(() => (tab.value === "threads" && activeId.value ? mail.loadThread(activeId.value) : undefined), 10_000);
-function pickThread(id: string) { fresh.value = null; activeId.value = id; }
-function startConversation() {
-  const to = target.value || "governor";
-  const id = newThreadId(deptSubject(to), new Date());
-  fresh.value = { id, to };
-  activeId.value = id;
-  text.value = "";
-}
-async function submitMessage() {
-  const to = fresh.value?.to ?? target.value;
-  const b = sendCommand(to, text.value, activeId.value || undefined, { noteRequired: M.empty, tooLong: M.tooLong, empty: M.empty });
-  if (!b.ok) { sendError.value = b.error; return; }
-  const r = await mail.send(b.command, activeId.value);
-  if (r.ok) { text.value = ""; sendError.value = ""; fresh.value = null; notice.value = M.messageSent; }
-  else sendError.value = `${M.failed} · ${mail.said(r)}`;
-}
-const writable = computed(() => mail.can("mail-send"));
 const askable = computed(() => mail.can("ask-answer"));
 const briefable = computed(() => mail.can("ask-brief"));
 const optionsOf = (a: AskView) => askOptions(a);
@@ -85,15 +48,11 @@ const isChoice = (k: string): k is AskChoice => (ASK_CHOICES as readonly string[
   <div v-else class="mail">
     <header class="top">
       <h1>{{ M.title }}</h1>
-      <div class="tabs" role="tablist" :aria-label="M.title">
-        <button type="button" role="tab" :aria-selected="tab === 'asks'" @click="tab = 'asks'">{{ M.tabs.asks }}<span v-if="mail.waiting.value" class="n">{{ mail.waiting.value }}</span></button>
-        <button type="button" role="tab" :aria-selected="tab === 'threads'" @click="tab = 'threads'">{{ M.tabs.threads }}</button>
-      </div>
     </header>
     <p v-if="mail.error.value" class="err" role="alert">{{ M.loadFailed }} · {{ mail.error.value }}</p>
     <p v-if="notice" class="ok" role="status">{{ notice }} <button type="button" class="link" @click="notice = ''">×</button></p>
 
-    <section v-if="tab === 'asks'" class="asks" :aria-label="M.tabs.asks">
+    <section class="asks" :aria-label="M.title">
       <p class="intro">{{ M.intro }}</p>
       <h2>{{ M.open(waiting.length) }}</h2>
       <p v-if="!waiting.length" class="empty">{{ M.nothingWaiting }}</p>
@@ -139,44 +98,6 @@ const isChoice = (k: string): k is AskChoice => (ASK_CHOICES as readonly string[
       </template>
       <details v-if="closed.length" class="closed"><summary>{{ M.closedAsks }}</summary><p v-for="a in closed" :key="a.key">{{ a.raw }}</p></details>
     </section>
-
-    <section v-else class="threads" :aria-label="M.tabs.threads">
-      <aside class="list" :aria-label="M.threads">
-        <div class="new">
-          <select v-model="target" :aria-label="M.to"><option v-for="r in recipients" :key="r.id" :value="r.id">{{ r.name }}</option></select>
-          <button v-if="writable" type="button" class="go" @click="startConversation">{{ M.newConversation }}</button>
-        </div>
-        <p v-if="!live.length && !fresh" class="empty">{{ M.noThreads }}</p>
-        <button v-if="fresh" type="button" class="row-t" :aria-current="activeId === fresh.id" @click="activeId = fresh.id"><b>{{ M.newFor(nameOf(fresh.to)) }}</b></button>
-        <button v-for="t in live" :key="t.id" type="button" class="row-t" :aria-current="activeId === t.id" @click="pickThread(t.id)">
-          <b>{{ t.title || t.id }}</b>
-          <small>{{ nameOf(t.agent) }} · {{ M.messages(t.count) }} · {{ when(t.last) }}<template v-if="t.running"> · {{ M.running }}</template><template v-else-if="t.answered"> · {{ M.answered }}</template></small>
-        </button>
-        <details v-if="archived.length"><summary>{{ M.archived(archived.length) }}</summary>
-          <button v-for="t in archived" :key="t.id" type="button" class="row-t" :aria-current="activeId === t.id" @click="pickThread(t.id)"><b>{{ t.title || t.id }}</b><small>{{ nameOf(t.agent) }} · {{ when(t.last) }}</small></button>
-        </details>
-      </aside>
-      <div class="view">
-        <p v-if="!activeId" class="empty">{{ M.pick }}</p>
-        <template v-else>
-          <p v-if="mail.threadError.value" class="err" role="alert">{{ M.loadFailed }} · {{ mail.threadError.value }}</p>
-          <div v-if="thread?.messages.length" class="msgs" role="log" :aria-label="M.threads">
-            <div v-for="m in thread.messages" :key="m.id" class="msg" :data-me="m.me || undefined">
-              <div class="who">{{ m.me ? M.me : nameOf(m.from) }} · {{ when(m.at) }}<template v-if="m.me && !m.handled"> · {{ M.pending }}</template></div>
-              <p>{{ m.text }}</p>
-              <small v-if="m.attachments">{{ M.attachments(m.attachments) }}</small>
-            </div>
-          </div>
-          <p v-else class="empty">{{ M.noMessages }}</p>
-          <form v-if="writable" class="compose" @submit.prevent="submitMessage">
-            <label v-if="!fresh" class="to">{{ M.to }} <select v-model="target"><option v-for="r in recipients" :key="r.id" :value="r.id">{{ r.name }}</option></select></label>
-            <textarea v-model="text" :placeholder="M.write" :aria-label="M.writeLabel" rows="3" @keydown.ctrl.enter.prevent="submitMessage" @keydown.meta.enter.prevent="submitMessage" />
-            <div class="row"><button type="submit" class="go" :disabled="mail.busy.value">{{ mail.busy.value ? M.sending : M.send }}</button><small>{{ M.noAttachments }}</small></div>
-            <p v-if="sendError" class="err" role="alert">{{ sendError }}</p>
-          </form>
-        </template>
-      </div>
-    </section>
   </div>
 </template>
 
@@ -186,10 +107,6 @@ const isChoice = (k: string): k is AskChoice => (ASK_CHOICES as readonly string[
 h1 { margin: 0; font: var(--sk-title-weight) 22px/1.1 var(--sk-font-display); }
 h2 { margin: 22px 0 8px; font: 600 13px/1.2 var(--sk-font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--sk-ink2); }
 h3 { margin: 4px 0 6px; font: 600 16px/1.3 var(--sk-font-display); }
-.tabs { display: flex; gap: 4px; }
-.tabs button { padding: 6px 14px; border: 1px solid var(--sk-line); border-radius: 99px; background: transparent; color: var(--sk-ink2); cursor: pointer; font-size: 13px; }
-.tabs button[aria-selected="true"] { background: var(--sk-sunk); color: var(--sk-ink); border-color: var(--sk-line2); }
-.n { margin-left: 6px; padding: 0 7px; border-radius: 99px; background: var(--sk-ink); color: var(--sk-bg, #fff); font-size: 11px; }
 .intro, .empty, .why, .qq { font-size: 13.5px; line-height: 1.5; color: var(--sk-ink2); max-width: 70ch; margin: 6px 0; }
 .ask { border: 1px solid var(--sk-line); border-radius: var(--sk-radius); padding: 14px 16px; margin: 10px 0; }
 .ask.sent { opacity: .85; }
@@ -205,7 +122,7 @@ h3 { margin: 4px 0 6px; font: 600 16px/1.3 var(--sk-font-display); }
 .opt:disabled { opacity: .5; cursor: not-allowed; }
 .opts.small .opt { display: inline-block; }
 .rec { margin-left: 8px; font-size: 11px; font-style: normal; color: var(--sk-ink3); }
-.form, .compose { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.form { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: transparent; color: inherit; font: inherit; resize: vertical; }
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .go { padding: 6px 16px; border-radius: var(--sk-radius); border: 1px solid var(--sk-ink); background: var(--sk-ink); color: var(--sk-bg, #fff); cursor: pointer; font-size: 13px; }
@@ -215,18 +132,5 @@ textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--sk-line2); bo
 .ok { color: var(--sk-ink2); font-size: 13px; }
 .links a { margin-right: 12px; font-size: 13px; }
 .raw, .closed { margin-top: 10px; font-size: 13px; color: var(--sk-ink2); }
-.threads { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 24px; }
-.list { display: flex; flex-direction: column; gap: 4px; }
-.new { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
-select { padding: 5px 8px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: transparent; color: inherit; font: inherit; }
-.row-t { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 8px 10px; border: 1px solid transparent; border-radius: var(--sk-radius); background: transparent; color: inherit; cursor: pointer; font-size: 13.5px; }
-.row-t[aria-current="true"] { background: var(--sk-sunk); border-color: var(--sk-line); }
-.row-t small { color: var(--sk-ink3); font-size: 12px; }
-.msgs { display: flex; flex-direction: column; gap: 10px; max-height: 60dvh; overflow-y: auto; padding-right: 6px; }
-.msg { padding: 8px 12px; border-radius: var(--sk-radius); background: var(--sk-sunk); max-width: 80ch; }
-.msg[data-me] { align-self: flex-end; border: 1px solid var(--sk-line2); background: transparent; }
-.msg p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.5; }
-.who { font-size: 12px; color: var(--sk-ink3); }
-.compose .to { font-size: 13px; color: var(--sk-ink2); }
-@media (max-width: 900px) { .threads { grid-template-columns: 1fr; } .mail { padding: 16px; } }
+@media (max-width: 900px) { .mail { padding: 16px; } }
 </style>

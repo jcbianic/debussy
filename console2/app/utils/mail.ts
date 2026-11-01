@@ -1,5 +1,6 @@
 import { ASK_BRIEF_MAX, ASK_NOTE_MAX, MAIL_TEXT_MAX, type AskChoice, type ReleaseCommand } from "../../contract-guildery/releases.ts";
-import type { AskView } from "../../contract-guildery/mail.ts";
+import type { AskView, MailThreadRow, MailThreadView, Recipient } from "../../contract-guildery/mail.ts";
+import type { Message, Thread } from "../data/types.ts";
 
 type Say = { noteRequired: string; tooLong: string; empty?: string };
 export type Build<K extends ReleaseCommand["kind"]> = { ok: true; command: Extract<ReleaseCommand, { kind: K }> } | { ok: false; error: string };
@@ -52,3 +53,22 @@ export function newThreadId(subject: string, now: Date): string {
 
 // Le sujet d'une conversation de département : le fil `dept-<id>` (une conversation par sujet, la plus récente non archivée reçoit les messages).
 export const deptSubject = (to: string) => `dept-${to}`;
+
+// Une conversation du courrier à la forme du prototype (page Conversations). Les noms viennent de `recipients` (l'identifiant sinon) ;
+// `me` est l'auteur affiché des messages du Directeur. Minutes depuis `at` : 0 pour une date illisible ou à venir.
+export type People = { recipients: readonly Recipient[]; me: string };
+const minutesSince = (iso: string, now: number) => { const t = Date.parse(iso); return Number.isFinite(t) ? Math.max(0, Math.floor((now - t) / 60_000)) : 0; };
+
+export const toMessages = (view: Pick<MailThreadView, "messages">, now: number, p: People): Message[] =>
+  view.messages.map((m) => ({ id: m.id, from: m.me ? "human" : "agent", author: m.me ? p.me : p.recipients.find((r) => r.id === m.from)?.name ?? m.from, atMin: minutesSince(m.at, now), kind: "text", text: m.text }));
+
+// `answered` (v1 : le dernier message est celui de l'agent, aucun tour ne tourne) = « attend ta réponse » ; `running` = l'agent travaille.
+// Pas de non-lus : la v1 ne les tient pas. Pas de `ref` : un fil direct n'est ni celui d'une carte ni celui d'une session.
+export function toThread(row: MailThreadRow, view: MailThreadView | undefined, now: number, p: People): Thread {
+  const to = row.agent || "governor";
+  return {
+    context: "self", id: row.id, title: row.title || row.id, kind: "direct", agent: p.recipients.find((r) => r.id === to)?.name ?? to,
+    state: row.answered ? "waiting-you" : row.running ? "active" : "idle", unread: 0, lastMin: minutesSince(row.last, now),
+    messages: view ? toMessages(view, now, p) : [],
+  };
+}

@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import type { Message } from "~/data/types";
 const props = defineProps<{ threadId: string; compact?: boolean }>();
-const { thread: find, send, session: findSession } = useConsole();
+const { thread: find, send, session: findSession, mailLive } = useConsole();
 const thread = computed(() => find(props.threadId));
 const session = computed(() => findSession(thread.value?.ref));
 const isSession = computed(() => thread.value?.kind === "session");
+// Un fil direct du courrier (vrai cœur) : l'envoi est une commande, son refus s'affiche, « actif » veut dire que l'agent répond.
+const isMail = computed(() => thread.value?.kind === "direct" && mailLive.value);
 
 const text = ref("");
 // Sur une session, on choisit comment intervenir ; ailleurs, c'est un simple message.
@@ -20,10 +22,16 @@ const stick = () => nextTick(() => scroller.value && (scroller.value.scrollTop =
 watch(() => thread.value?.messages.length, stick, { immediate: true, flush: "post" });
 onMounted(stick);
 
-function submit() {
-  if (!thread.value) return;
-  send(thread.value.id, text.value, isSession.value && mode.value === "intervention" ? "intervention" : "text");
-  text.value = "";
+const error = ref("");
+const sending = ref(false);
+watch(() => props.threadId, () => { error.value = ""; });
+async function submit() {
+  if (!thread.value || sending.value || !text.value.trim()) return;
+  sending.value = true;
+  try {
+    error.value = await send(thread.value.id, text.value, isSession.value && mode.value === "intervention" ? "intervention" : "text");
+    if (!error.value) text.value = "";
+  } finally { sending.value = false; }
 }
 const when = (m: Message) => ago(m.atMin);
 const groupedAuthor = (i: number) => i > 0 && thread.value!.messages[i - 1]!.author === thread.value!.messages[i]!.author && thread.value!.messages[i]!.kind !== "event";
@@ -55,7 +63,7 @@ const groupedAuthor = (i: number) => i > 0 && thread.value!.messages[i - 1]!.aut
           <p class="txt">{{ m.text }}</p>
         </article>
       </template>
-      <p v-if="session?.state === 'running'" class="typing" aria-hidden="true"><span /><span /><span /> {{ thread.agent }} travaille</p>
+      <p v-if="session?.state === 'running' || (isMail && thread.state === 'active')" class="typing" aria-hidden="true"><span /><span /><span /> {{ isMail ? L.mail.replying(thread.agent) : `${thread.agent} travaille` }}</p>
     </div>
 
     <form class="composer" @submit.prevent="submit">
@@ -71,10 +79,11 @@ const groupedAuthor = (i: number) => i > 0 && thread.value!.messages[i - 1]!.aut
       />
       <div class="send">
         <span class="hint">{{ isSession && mode === "intervention" ? "Injecté dans la session en cours" : "Envoyé à l'agent" }}</span>
-        <UButton type="submit" size="sm" icon="i-lucide-arrow-up" :label="isSession && mode === 'intervention' ? 'Intervenir' : 'Envoyer'" :disabled="!text.trim()">
+        <UButton type="submit" size="sm" icon="i-lucide-arrow-up" :label="sending ? L.mail.sending : isSession && mode === 'intervention' ? 'Intervenir' : 'Envoyer'" :disabled="!text.trim() || sending">
           <template #trailing><UKbd value="meta" /><UKbd value="enter" /></template>
         </UButton>
       </div>
+      <p v-if="error" class="err" role="alert">{{ error }}</p>
     </form>
   </div>
 </template>
@@ -109,5 +118,6 @@ const groupedAuthor = (i: number) => i > 0 && thread.value!.messages[i - 1]!.aut
 .modes button[aria-pressed="true"] { background: var(--sk-raised); color: var(--sk-ink); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
 .send { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .hint { font-size: 11.5px; color: var(--sk-ink3); }
+.err { margin: 0; font-size: 12.5px; color: var(--sk-bad, #b3261e); }
 html[data-skin="partition"] .txt { font-family: var(--sk-font-display); font-size: 15.5px; }
 </style>

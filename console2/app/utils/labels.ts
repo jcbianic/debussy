@@ -38,7 +38,7 @@ export const L = {
     expand: "Déplier la barre latérale", collapse: "Replier la barre latérale", close: "Fermer la navigation",
     context: "Contexte", nextToDecide: "Prochain à trancher", noneToDecide: "Aucun autre à trancher",
     nextToDecideTitle: (t: string) => `Prochain à trancher : ${t}`,
-    toDecideOrAnswer: (n: number) => `${n} à trancher ou à répondre`, unread: (n: number) => `${n} non lus`,
+    toDecideOrAnswer: (n: number) => `${n} à trancher ou à répondre`, waitingReply: (n: number) => `${n} ${plural(n, "attend", "attendent")} ta réponse`,
     conversations: "Conversations", soon: "bientôt", newTask: "Nouvelle tâche", logout: "Se déconnecter", control: "Panneau de contrôle",
     sessionsRunning: (n: number) => `${n} ${plural(n, "session", "sessions")} en cours`,
     controlTitle: (n: number) => `Panneau de contrôle · ${n} ${plural(n, "session", "sessions")} en cours`,
@@ -106,10 +106,10 @@ export const L = {
       removeFocus: "Retirer le focus sur cette étape", openStep: (s: string) => `Ouvrir l'étape « ${s} »` },
   },
   // Releases : liste, portes et leurs écrans. Les libellés qui viennent des données (titres, directions, constats) restent ceux de la source.
-  // Courrier du Directeur (lot F1) : les asks à trancher et les conversations avec le maestro et les départements. Les libellés sont ceux de la console v1.
+  // Décisions du Directeur (lot F1) : les asks à trancher ; les conversations avec le maestro et les départements (page Conversations). Les libellés sont ceux de la console v1.
   mail: {
-    nav: "Courrier", navSub: "Asks et conversations", title: "Courrier", tabs: { asks: "Décisions", threads: "Conversations" },
-    unavailableTitle: "Courrier", unavailableText: "Ce cœur ne sert pas le courrier : les asks et les conversations restent dans la console v1.", loadFailed: "Courrier illisible",
+    nav: "Décisions", navSub: "Asks à trancher", title: "Décisions",
+    unavailableTitle: "Décisions", unavailableText: "Ce cœur ne sert pas le courrier : les asks et les conversations restent dans la console v1.", loadFailed: "Courrier illisible",
     intro: "Chaque ask est relue par le lecteur Director avant d'arriver ici : assez de contexte pour décider, assez court pour être lu en moins de deux minutes. Si une carte ne te suffit pas, « Pas assez clair » la fait refaire avec ta remarque.",
     open: (n: number) => `Asks ouvertes (${n})`, nothingWaiting: "Rien n'attend ta décision.", answeredAsks: "Répondues, pas encore cochées", closedAsks: "Dernières asks fermées",
     other: "Autre / recadrer", later: "Pas maintenant", unclear: "Pas assez clair", unclearHint: "Le lecteur refait la carte avec ta remarque",
@@ -119,10 +119,9 @@ export const L = {
     state: { redo: "relecture demandée", unread: "pas encore relue", bounced: "contexte incomplet · renvoyée au maestro", read: (s: number) => `relue · ~${s} s de lecture` },
     answerSent: "Réponse envoyée · le maestro la traite.", briefSent: "Relecture demandée : le lecteur refait la carte au prochain battement.",
     noteRequired: "Une note est requise.", noteTooLong: "La note est trop longue.", failed: "Envoi impossible",
-    threads: "Conversations", noThreads: "Aucune conversation.", archived: (n: number) => `Archivées · ${n}`, pick: "Choisis une conversation.", noMessages: "Aucun message.",
-    me: "Toi", running: "réponse en cours", answered: "répondu", messages: (n: number) => `${n} message${n > 1 ? "s" : ""}`, to: "À", newConversation: "＋ Nouvelle conversation", newFor: (name: string) => `Nouvelle conversation avec ${name}`,
-    write: "Écris ici (Ctrl+Entrée pour envoyer)", writeLabel: "Message", messageSent: "Envoyé : la réponse arrivera dans cette conversation.", empty: "Le message est vide.", tooLong: "Le message est trop long (4000 caractères au plus).",
-    attachments: (n: number) => `${n} pièce${n > 1 ? "s" : ""} jointe${n > 1 ? "s" : ""} (non affichée${n > 1 ? "s" : ""} ici)`, noAttachments: "Les pièces jointes ne sont pas encore prises en charge ici.", pending: "en attente",
+    noThreads: "Aucune conversation.", archived: (n: number) => `Archivées · ${n}`, pick: "Choisis une conversation.",
+    me: "Toi", to: "À", newConversation: "Nouvelle conversation", replying: (name: string) => `${name} répond…`,
+    write: "Écris ici (Ctrl+Entrée pour envoyer)", writeLabel: "Message", empty: "Le message est vide.", tooLong: "Le message est trop long (4000 caractères au plus).",
   },
 
   releases: {

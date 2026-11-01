@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { newThreadId, deptSubject, answerCommand, askOptions, briefCommand, briefState, sendCommand, waitingAsks } from "./mail.ts";
+import { newThreadId, deptSubject, answerCommand, askOptions, briefCommand, briefState, sendCommand, toMessages, toThread, waitingAsks } from "./mail.ts";
 import { parseReleaseCommand } from "../../contract-guildery/releases.ts";
 
 const say = { noteRequired: "note requise", tooLong: "trop long", empty: "vide" };
@@ -56,4 +56,32 @@ test("une nouvelle conversation est horodatée à Paris et acceptée par le cont
   const b = sendCommand("product", "t", id, { noteRequired: "", tooLong: "" });
   assert.ok(b.ok);
   assert.deepEqual(parseReleaseCommand(b.command), b.command);
+});
+
+const people = { recipients: [{ id: "governor", name: "Maestro" }, { id: "product", name: "Produit" }], me: "Toi" };
+const now = Date.parse("2026-11-01T10:00:00Z");
+const row = { id: "dept-product-20261101-100000", subject: "dept-product", title: "Le coût", agent: "product", count: 2, last: "2026-11-01T09:45:30Z", running: false, answered: false, archived: false };
+
+test("un fil du courrier devient un fil direct : « attend ta réponse » quand l'agent a répondu, actif quand il travaille, sinon au repos", () => {
+  const t = toThread(row, undefined, now, people);
+  assert.deepEqual(t, { context: "self", id: row.id, title: "Le coût", kind: "direct", agent: "Produit", state: "idle", unread: 0, lastMin: 14, messages: [] });
+  assert.equal(toThread({ ...row, answered: true }, undefined, now, people).state, "waiting-you");
+  assert.equal(toThread({ ...row, running: true }, undefined, now, people).state, "active");
+  // Sans titre, l'identifiant ; sans destinataire, le maestro ; un destinataire hors roster garde son identifiant.
+  assert.equal(toThread({ ...row, title: "" }, undefined, now, people).title, row.id);
+  assert.equal(toThread({ ...row, agent: "" }, undefined, now, people).agent, "Maestro");
+  assert.equal(toThread({ ...row, agent: "ops" }, undefined, now, people).agent, "ops");
+});
+
+test("les messages d'un fil : les miens à droite (« human »), ceux de l'agent avec son nom, âgés depuis `at`", () => {
+  const view = { id: row.id, subject: row.subject, archived: false, agent: "product", count: 2, messages: [
+    { id: "m1", at: "2026-11-01T09:00:00Z", me: true, from: "director", to: "product", text: "Combien ?", handled: true, attachments: 0 },
+    { id: "m2", at: "2026-11-01T09:59:59Z", me: false, from: "product", to: "director", text: "Peu.", handled: false, attachments: 0 },
+    { id: "m3", at: "pas une date", me: false, from: "ops", to: "director", text: "?", handled: false, attachments: 0 },
+  ] };
+  assert.deepEqual(toMessages(view, now, people), [
+    { id: "m1", from: "human", author: "Toi", atMin: 60, kind: "text", text: "Combien ?" },
+    { id: "m2", from: "agent", author: "Produit", atMin: 0, kind: "text", text: "Peu." },
+    { id: "m3", from: "agent", author: "ops", atMin: 0, kind: "text", text: "?" },
+  ]);
 });

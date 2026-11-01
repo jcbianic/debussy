@@ -3,7 +3,7 @@ import { featuredOf } from "~/utils/home";
 import { isRunning, releasePipeline } from "~/utils/releases";
 const { newTask } = useOverlays();
 const cardId = useCardRoute();
-const { gw, cards, context: ctxFilter, card, pipeline, waitingSelf, waitingYou, runningSessions, vThreads, drift } = useConsole();
+const { gw, cards, context: ctxFilter, card, pipeline, waitingSelf, waitingYou, runningSessions, vThreads, mailLive, drift } = useConsole();
 const name = computed(() => brandNameOf(gw.snapshot.value));
 const NuxtLinkC = resolveComponent("NuxtLink");
 const { collapsed: wide, toggle } = useSidebar();
@@ -25,7 +25,8 @@ usePoll(async () => {
 }, 30_000);
 const mailNav = useMail();
 usePoll(mailNav.refresh, 30_000);
-const unread = computed(() => vThreads.value.reduce((n, t) => n + t.unread, 0));
+// Les conversations qui attendent ta réponse (l'agent a répondu en dernier) : la v1 ne tient pas de non-lus par fil.
+const waitingReply = computed(() => vThreads.value.filter((t) => t.state === "waiting-you").length);
 
 // Les releases en cours, sous le lien Releases : repliées par défaut (état retenu par navigateur), dépliées d'office sur une page /releases/<id>.
 const relOpen = useCookie<boolean>("debussy-sidebar-releases", { default: () => false, maxAge: 60 * 60 * 24 * 365 });
@@ -38,13 +39,13 @@ const relRunning = computed(() => releasesNav.releases.value.filter(isRunning)
   .map((r) => ({ id: r.id, title: r.title, version: releasesNav.versions.value[r.id] ?? r.version ?? r.id, waiting: releasesNav.waiting(r).length }))
   .sort((a, b) => a.version.localeCompare(b.version, undefined, { numeric: true })));
 
-// Le flux : les releases (la production de la Guildery), l'auto-amélioration (l'usine qui s'améliore), le courrier, les conversations.
+// Le flux : les releases (la production de la Guildery), l'auto-amélioration (l'usine qui s'améliore), les décisions (asks), les conversations.
 // Le board de production (/board/production) reste une route, hors barre.
 const flow = computed(() => [
   ...(releasesNav.available.value ? [{ label: L.releases.nav, sub: L.releases.navSub, icon: "i-lucide-rocket", to: "/releases", soon: false, flow: releasePipeline(releasesNav.releases.value), badge: releasesNav.totalWaiting.value, tone: "human", hint: L.sidebar.toDecideOrAnswer(releasesNav.totalWaiting.value), fold: true }] : []),
   { label: L.boards.self, sub: L.brand.self(name.value), icon: "i-lucide-infinity", to: "/board/self", flow: pipeline("self"), badge: waitingSelf.value, tone: "human", hint: L.sidebar.toDecideOrAnswer(waitingSelf.value) },
   ...(mailNav.available.value ? [{ label: L.mail.nav, sub: L.mail.navSub, icon: "i-lucide-mail", to: "/courrier", soon: false, flow: undefined, badge: mailNav.waiting.value, tone: "human", hint: L.sidebar.toDecideOrAnswer(mailNav.waiting.value) }] : []),
-  { label: L.sidebar.conversations, sub: "", icon: "i-lucide-messages-square", to: "/conversations", soon: !gw.has("conversations"), badge: unread.value, tone: "info", hint: L.sidebar.unread(unread.value) },
+  { label: L.sidebar.conversations, sub: "", icon: "i-lucide-messages-square", to: "/conversations", soon: !gw.has("conversations") && !mailLive.value, badge: waitingReply.value, tone: "human", hint: L.sidebar.waitingReply(waitingReply.value) },
 ]);
 const cur = computed(() => (cardId.value ? card(cardId.value) : undefined));
 const curBoard = computed(() => (cur.value ? (cur.value.context === "self" ? "/board/self" : "/board/production") : null));
