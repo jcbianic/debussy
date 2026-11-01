@@ -188,7 +188,14 @@ from 2026-10-02 until then). State lives in
    old, new, prs, left} and removes the request. Only when the branch's
    rebase conflicts (aborted, nothing pushed, no PR touched) or its push is
    refused does the request get a `sync-<x.y.z>` session (§ Mode sync of the
-   straightener's prompt), told where the script stopped. An auto lot
+   straightener's prompt), told where the script stopped. A session started
+   on a conflict keeps its wall in `runtime/sync/<x.y.z>.wall` (the branch's
+   head, the files where the script stopped, `origin/main`'s sha;
+   improve-2026-11-01-d6): while the script meets that same wall (same head,
+   same files, `main` touching none of them since, nor a migration's
+   `versions/` folder), the request is removed, « mur inchangé » in the
+   tick's log, no session; a done sync removes the wall; head, files or sha
+   absent or unreadable, or a refused push: a session as before. An auto lot
    (`auto-<lot>`, branch `auto/<lot>`) the same, its PR to `main` untouched.
    5h. `bin/postmortem scan` (Director 2026-10-02, automatic since
    2026-10-03): a release merged into `main` is archived by the console at the

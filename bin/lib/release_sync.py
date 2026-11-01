@@ -48,6 +48,16 @@ Security's read before main. `release_sync.py heads` prints fork() for the
 session, which stays detached and never takes the branch's name
 (straightener.md step 1, improve-2026-10-31-d6).
 
+The wall (improve-2026-11-01-d6): a sync-<key> session started on a
+`conflict` leaves runtime/sync/<key>.wall (keep_wall: the branch's head `old`,
+the files where the script stopped, origin/main's sha when it stopped). At the
+next request, wall_unchanged() says whether the script meets that same wall:
+same head, same files, and origin/main, since the kept sha, touches none of
+them (nor, for a migration, its `versions/` folder). Then bin/straighten
+removes the request, « mur inchangé » in the tick's log, no session. Head,
+files or sha absent or unreadable, a `failed` stop, a diff git can't make: not
+the same wall, a session as before.
+
 Writes <key>.sync.json (straightener.md's format, plus "by": "script") and one
 release.sync event {version, old, new, prs, left} in memory/log/events/. An
 auto lot (auto-<lot>) the same on auto/<lot>: its PR to main is never listed nor
@@ -421,6 +431,59 @@ def event(kind: str, **data) -> None:
     with open(RS.HOME / "memory/log/events" / f"{d.date().isoformat()}.jsonl", "a") as f:
         f.write(json.dumps({"ts": d.isoformat(timespec="seconds"), "kind": kind, **data}, ensure_ascii=False) + "\n")
 
+
+def wall_path(version: str) -> Path:
+    return RS.HOME / "runtime/sync" / f"{version}.wall"
+
+
+def watched(files: list[str]) -> list[str]:
+    """The paths main must not touch for a wall to hold: its files, plus the
+    `versions/` folder of a migration (a new head on main changes a fork)."""
+    dirs = {str(PurePosixPath(f).parent) for f in files if PurePosixPath(f).parent.name == "versions"}
+    return sorted(set(files) | dirs)
+
+
+def main_sha(wt) -> str:
+    """origin/main's sha in the worktree (the one sync() just fetched), "" if none."""
+    return run("rev-parse", "-q", "--verify", "origin/main", cwd=wt).stdout.strip()
+
+
+def keep_wall(version: str, res: dict) -> None:
+    """The wall a sync-<key> session is started on: a conflict's head, files and
+    res["main"] (main_sha() read right after sync()). Anything else, none kept."""
+    p = wall_path(version)
+    main = res.get("main") or ""
+    if res.get("status") != "conflict" or not res.get("files") or not res.get("head") or not main:
+        p.unlink(missing_ok=True)
+        return
+    p.parent.mkdir(parents=True, exist_ok=True)
+    doc = {"version": version, "head": res["head"], "files": sorted(res["files"]), "main": main,
+           "at": datetime.now(PARIS).isoformat(timespec="seconds")}
+    tmp = p.with_name(p.name + ".tmp")
+    tmp.write_text(json.dumps(doc, ensure_ascii=False) + "\n")
+    tmp.replace(p)
+
+
+def wall_unchanged(version: str, res: dict, wt) -> str:
+    """Whether sync()'s stop `res` is the kept wall: a conflict, the same head
+    and files, origin/main touching none of watched(files) since the kept sha.
+    Its reason when it is, "" otherwise (a session as before)."""
+    try:
+        w = json.loads(wall_path(version).read_text())
+        head, files, main = w["head"], w["files"], w["main"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return ""
+    if not (isinstance(head, str) and isinstance(main, str) and isinstance(files, list) and files
+            and all(isinstance(f, str) and f for f in files)):
+        return ""
+    if res.get("status") != "conflict" or res.get("head") != head or sorted(res.get("files") or []) != sorted(files):
+        return ""
+    now = main_sha(wt)
+    diff = run("diff", "--name-only", main, now, "--", *watched(files), cwd=wt) if now else None
+    if diff is None or diff.returncode != 0 or diff.stdout.strip():
+        return ""
+    return (f"mur inchangé depuis {w.get('at') or '?'} : {RS.branch(version)} à {head[:9]}, "
+            f"bute sur {', '.join(files)}, que main n'a pas touchés ({main[:9]} → {now[:9]}) ; pas de session")
 
 def sync_pr(p: dict, br: str, old: str, new: str, checkout: str, done: list, left: list) -> bool:
     """One open PR rebased onto the new branch (step 2–4): True once pushed."""

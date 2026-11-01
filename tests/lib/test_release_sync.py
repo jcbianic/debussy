@@ -44,9 +44,8 @@ def commit(cwd, name: str, text: str) -> str:
     return git(cwd, "rev-parse", "HEAD")
 
 
-class Sync(unittest.TestCase):
-    """release_sync.sync on a local bare origin: main moved, release/1.4.0 and
-    one PR onto it (2001-feature) follow it, or stop where judgement is needed."""
+class Origin(unittest.TestCase):
+    """A local bare origin, a seed clone that writes it and a checkout of it."""
 
     def setUp(self):
         self.home = tmp_home(self)
@@ -95,6 +94,11 @@ class Sync(unittest.TestCase):
 
     def report(self) -> dict:
         return json.loads((RS.STRAIGHTEN / f"{V}.sync.json").read_text())
+
+
+class Sync(Origin):
+    """release_sync.sync on a local bare origin: main moved, release/1.4.0 and
+    one PR onto it (2001-feature) follow it, or stop where judgement is needed."""
 
     def test_clean_rebase_pushed_and_pr_rebased_onto(self):
         self.branches({"r.txt": "r\n"}, {"p.txt": "p\n"}, {"m.txt": "m\n"})
@@ -478,6 +482,123 @@ class Sync(unittest.TestCase):
         self.assertIn("re-revue", left["why"])
         self.assertEqual(self.verified, [])                                 # neither red nor approved
 
+
+def load_straighten():
+    """bin/straighten as a module (its main() not run), on the release_steps and
+    release_sync already imported, so tmp_home's paths hold."""
+    import importlib.machinery
+    import importlib.util
+    path = str(Path(release_sync.__file__).resolve().parent.parent / "straighten")
+    loader = importlib.machinery.SourceFileLoader("straighten_under_test", path)
+    spec = importlib.util.spec_from_loader(loader.name, loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+class Wall(Origin):
+    """improve-2026-11-01-d6: a sync-<v> session started on a conflict keeps its
+    wall (runtime/sync/<v>.wall); the next request that meets the same wall (same
+    head, same files, main touching none of them) starts no session."""
+
+    def setUp(self):
+        super().setUp()
+        self.st = load_straighten()
+        self.spawned = []
+        for target, attr, val in ((self.st, "C", {"INKLYNE_DIR": str(self.checkout), "INKLYNE_REPO": "o/r"}),
+                                  (self.st, "TRIED", {}),
+                                  (RS, "spawn", lambda d, v, role, prompt, opts: (self.spawned.append(role),
+                                                                                (d / f"{v}.request").unlink(missing_ok=True),
+                                                                                f"started {role}")[-1]),
+                                  (RS, "conf", lambda *keys: {k: "4" for k in keys}),   # a chantier slot free
+                                  (release_sync, "open_prs", lambda repo, br: [])):
+            p = mock.patch.object(target, attr, val)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def request(self):
+        (RS.STRAIGHTEN / f"{V}.request").write_text("sync\n")
+
+    def main_moves(self, name: str, text: str):
+        git(self.seed, "checkout", "-q", "main")
+        commit(self.seed, name, text)
+        git(self.seed, "push", "-q", "origin", "main")
+
+    def scan(self) -> str:
+        with mock.patch("sys.stdout", new_callable=__import__("io").StringIO) as out:
+            self.st.scan_scripted()
+            RS.scan(RS.STRAIGHTEN, "straighten-", self.st.start)
+        return out.getvalue()
+
+    def wall(self) -> dict:
+        return json.loads(release_sync.wall_path(V).read_text())
+
+    def first_session(self) -> str:
+        self.branches({"a.txt": "release\n"}, {}, {"a.txt": "main\n"})
+        self.request()
+        out = self.scan()
+        self.assertEqual(self.spawned, [f"sync-{V}"], out)
+        old = self.remote(BR)
+        self.assertEqual({k: self.wall()[k] for k in ("version", "head", "files", "main")},
+                         {"version": V, "head": old, "files": ["a.txt"], "main": self.remote("main")})
+        return old
+
+    def test_same_wall_main_moved_elsewhere_starts_no_session(self):
+        self.first_session()
+        self.main_moves("m.txt", "m\n")
+        self.request()
+        out = self.scan()
+        self.assertEqual(self.spawned, [f"sync-{V}"])                        # no second session
+        self.assertFalse((RS.STRAIGHTEN / f"{V}.request").exists())          # the request removed
+        self.assertIn("mur inchangé", out)
+        self.assertIn("a.txt", out)
+
+    def test_main_touching_a_wall_file_starts_a_session(self):
+        self.first_session()
+        self.main_moves("a.txt", "main again\n")
+        self.request()
+        self.assertNotIn("mur inchangé", self.scan())
+        self.assertEqual(self.spawned, [f"sync-{V}"] * 2)
+        self.assertEqual(self.wall()["main"], self.remote("main"))           # the new session's wall
+
+    def test_new_release_head_starts_a_session(self):
+        self.first_session()
+        git(self.seed, "checkout", "-q", BR)
+        git(self.seed, "pull", "-q", "origin", BR)
+        commit(self.seed, "r.txt", "r\n")
+        git(self.seed, "push", "-q", "origin", BR)
+        self.request()
+        self.scan()
+        self.assertEqual(self.spawned, [f"sync-{V}"] * 2)
+        self.assertEqual(self.wall()["head"], self.remote(BR))
+
+    def test_absent_or_unreadable_wall_starts_a_session(self):
+        self.first_session()
+        for text in (None, "{not json", json.dumps({"head": self.remote(BR), "files": []}),
+                     json.dumps({"head": self.remote(BR), "files": ["a.txt"], "main": "0" * 40})):
+            with self.subTest(wall=text):
+                if text is None:
+                    release_sync.wall_path(V).unlink()
+                else:
+                    release_sync.wall_path(V).write_text(text)
+                n = len(self.spawned)
+                self.request()
+                self.assertNotIn("mur inchangé", self.scan())
+                self.assertEqual(len(self.spawned), n + 1)
+
+    def test_a_migration_wall_watches_its_versions_folder(self):
+        self.assertEqual(release_sync.watched([f"{VERS}r1.py", "a.txt"]), sorted(["a.txt", f"{VERS}r1.py", VERS.rstrip("/")]))
+
+    def test_a_done_sync_removes_the_wall_and_a_failed_push_keeps_none(self):
+        self.first_session()
+        self.assertEqual(release_sync.keep_wall(V, {"status": "failed", "head": "x", "files": [], "main": "y"}), None)
+        self.assertFalse(release_sync.wall_path(V).exists())
+        release_sync.keep_wall(V, {"status": "conflict", "head": self.remote(BR), "files": ["a.txt"], "main": self.remote("main")})
+        self.main_moves("a.txt", A)                                          # main takes its change back: the wall falls
+        self.request()
+        self.assertIn("rebasée sur main", self.scan())
+        self.assertEqual(self.spawned, [f"sync-{V}"])
+        self.assertFalse(release_sync.wall_path(V).exists())
 
 class OpenPrs(unittest.TestCase):
     """A gh that hangs or answers garbage is a RuntimeError: bin/straighten's scan

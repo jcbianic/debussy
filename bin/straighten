@@ -24,7 +24,11 @@ without a chantier slot. Only when the script stops (the branch's rebase
 conflicts, a refused push) does the request get a session: role sync-<x.y.z>,
 same worktree and prompt (straightener.md § Mode sync), told where the script
 stopped. One of straighten-<x.y.z> and sync-<x.y.z> at a time: the other's
-request waits.
+request waits. A sync session started on a conflict keeps its wall
+(runtime/sync/<x.y.z>.wall, release_sync.keep_wall); while the script meets
+that same wall (same head, same files, main touching none of them since), the
+request is removed, « mur inchangé » in the log, no session
+(improve-2026-11-01-d6).
 
 An auto lot whose PR auto/<lot> → main is open gets the same sync from bin/tick
 (improve-2026-10-06-d32): key auto-<lot>, branch auto/<lot> (RS.branch), no
@@ -49,11 +53,19 @@ def is_sync(version: str) -> bool:
 
 
 def scripted(version: str, wt: Path, head: str) -> dict:
-    """release_sync on the release's worktree; done: its request removed."""
+    """release_sync on the release's worktree; done: its request removed (and
+    the wall); the last session's wall met again: status "wall", its request
+    removed too, no session."""
     res = release_sync.sync(version, head, wt=wt, checkout=C["INKLYNE_DIR"], repo=C["INKLYNE_REPO"])
     if res["status"] == "done":
         (RS.STRAIGHTEN / f"{version}.request").unlink(missing_ok=True)
         (RS.STRAIGHTEN / f"{version}.failed").unlink(missing_ok=True)
+        release_sync.wall_path(version).unlink(missing_ok=True)
+        return res
+    res["main"] = release_sync.main_sha(wt)   # the sha a session's wall keeps
+    if why := release_sync.wall_unchanged(version, res, wt):
+        (RS.STRAIGHTEN / f"{version}.request").unlink(missing_ok=True)
+        res = {**res, "status": "wall", "summary": why}
     return res
 
 
@@ -73,7 +85,7 @@ def scan_scripted() -> None:
             print(f"sync-{v}: script: {e}")
             continue
         print(f"sync-{v}: script: {res.get('summary') or res['why']}")
-        if res["status"] != "done":
+        if res["status"] not in ("done", "wall"):
             TRIED[v] = res
 
 
@@ -93,7 +105,7 @@ def start(version: str) -> str:
         raise
     if sync:   # the script first: the agent only where it stopped
         script = TRIED.pop(version, None) or scripted(version, wt, head)
-        if script["status"] == "done":
+        if script["status"] in ("done", "wall"):
             return f"script: {script['summary']}"
     msgs = RS.box_messages()
     talk = RS.conversation(msgs, f"straighten-{version}")
@@ -141,9 +153,12 @@ def start(version: str) -> str:
         lines += ["\n## Your previous run\n", "```json", json.dumps(prev, ensure_ascii=False, indent=1), "```"]
     if talk:
         lines += ["\n## The mise au carré's conversation (his instructions, the governor's replies)\n", talk]
-    return RS.spawn(RS.STRAIGHTEN, version, role, "\n".join(lines) + "\n",
-                    ["--item", f"straighten-{version}", "--release", version, "--dept", "devops", "--cwd", str(wt),
-                     "--budget", "2"])
+    out = RS.spawn(RS.STRAIGHTEN, version, role, "\n".join(lines) + "\n",
+                   ["--item", f"straighten-{version}", "--release", version, "--dept", "devops", "--cwd", str(wt),
+                    "--budget", "2"])
+    if sync:   # started: its wall kept for the next request (none on a failed push)
+        release_sync.keep_wall(version, script)
+    return out
 
 
 def main(argv: list[str]) -> int:
