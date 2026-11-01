@@ -15,7 +15,7 @@ SAMPLES = {
     "grill-message": {"id": "1.6.0", "text": "bonjour"},
     "ask-answer": {"key": "0123456789", "choice": "A"}, "ask-brief": {"key": "0123456789", "note": "n"}, "mail-send": {"to": "tech", "text": "t"},
     "review-answer": {"id": "1.6.0", "finding": "f1", "verdict": "fix"}, "ship-merge": {"id": "1.6.0", "head": "abc1234"}, "pr-verdict": {"id": "1.6.0", "pr": 12, "verdict": "approve"},
-    "switch-set": {"name": "pause", "enabled": False}, "wake": {}, "quota-reread": {}, "gh-refresh": {}, "budget-set": {},
+    "switch-set": {"name": "pause", "enabled": False}, "line-set": {"line": "improve", "enabled": False}, "wake": {}, "quota-reread": {}, "gh-refresh": {}, "budget-set": {},
 }
 
 

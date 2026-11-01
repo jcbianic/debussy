@@ -1,4 +1,4 @@
-import type { BudgetMode, ReleaseCommand, SwitchesView, SwitchName } from "../../contract-guildery/releases";
+import type { BudgetMode, LineName, ReleaseCommand, SwitchesView, SwitchName } from "../../contract-guildery/releases";
 
 // Les interrupteurs de la v1 (Réglages › Interrupteurs), leurs libellés et ce qui demande une confirmation : la page de la v1 (bridge/console/app.js
 // togglePause, toggleBuild, toggleVerify, toggleDiscord) confirme avant de couper la pause, l'orchestre et les Répétitions, pas Discord.
@@ -24,6 +24,14 @@ export function haltOf(view: Pick<SwitchesView, "switches" | "hardstop">): { lab
 
 // La commande d'un interrupteur : `enabled` dit l'état voulu. « Reprendre » (pause) reste offert tant que l'arrêt dur dure.
 export const switchCommand = (name: SwitchName, enabled: boolean): ReleaseCommand => ({ kind: "switch-set", name, enabled });
+
+// Les lignes de production (`SwitchesView.lines`, le nom vient de la passerelle) : le même interrupteur, l'arrêt se confirme.
+export const LINES: Record<LineName, Omit<SwitchMeta, "label">> = {
+  improve: { on: "En marche : les améliorations démarrent et atterrissent.", off: "À l'arrêt : aucune amélioration ne démarre ni n'atterrit, les sessions en cours finissent.",
+    cut: "Arrêter l'auto-amélioration", resume: "Relancer l'auto-amélioration",
+    confirm: "Arrêter l'auto-amélioration ? Aucune amélioration ne démarre ni n'atterrit, les sessions en cours finissent." },
+};
+export const lineCommand = (line: LineName, enabled: boolean): ReleaseCommand => ({ kind: "line-set", line, enabled });
 
 // ── la consigne de budget (formulaire) ──
 export const BUDGET_LEVELS = [{ key: "week", label: "Semaine" }, { key: "fiveHour", label: "Fenêtre de 5 h" }] as const;

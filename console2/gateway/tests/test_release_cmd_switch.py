@@ -1,5 +1,5 @@
-"""F3 : les interrupteurs par les actes de la v1 (/api/pause, /api/build, /api/discord, /api/verify, /api/wake, /api/quota/refresh, /api/refresh, /api/budget)
-sur l'état factice : les mêmes drapeaux de operating/, les refus sans écriture, la garde de doublons, la lecture GET /api/switches. Jamais le vivant."""
+"""F3 : les interrupteurs par les actes de la v1 (/api/pause, /api/build, /api/discord, /api/verify, /api/improve, /api/wake, /api/quota/refresh, /api/refresh,
+/api/budget) sur l'état factice : les mêmes drapeaux de operating/, les refus sans écriture, la garde de doublons, la lecture GET /api/switches. Jamais le vivant."""
 import json
 from datetime import datetime, timedelta, timezone
 
@@ -25,7 +25,7 @@ def fresh(monkeypatch):
     monkeypatch.setattr(m, "start_verify_worker", lambda: calls.__setitem__("verify", calls.get("verify", 0) + 1))
     yield calls
     sw._recent.clear()
-    for p in (m.PAUSE, m.NO_BUILD, m.NO_VERIFY, m.DISCORD_OFF, m.HARDSTOP, m.BUDGET):
+    for p in (m.PAUSE, m.NO_BUILD, m.NO_VERIFY, m.DISCORD_OFF, m.HARDSTOP, m.BUDGET, m.NO_IMPROVE):
         p.unlink(missing_ok=True)
     rel.forget()
 
@@ -48,7 +48,7 @@ def test_the_commands_are_served_and_announced():
 def test_a_fresh_state_has_everything_running():
     v = switches.view().dump()
     assert state() == {"pause": True, "build": True, "discord": True, "verify": True}
-    assert v["hardstop"] == {"on": False} and v["improve"]["on"] is False and "budget" not in v
+    assert v["hardstop"] == {"on": False} and v["lines"] == [{"line": "improve", "label": "Auto-amélioration", "enabled": True}] and "budget" not in v
 
 
 @pytest.mark.parametrize("name", ["pause", "build", "discord", "verify"])
@@ -190,13 +190,38 @@ def test_the_read_route_serves_the_view():
     assert r.status_code == 200 and [s["name"] for s in r.json()["switches"]] == ["pause", "build", "discord", "verify"]
 
 
-def test_improve_and_hardstop_are_read_not_written():
-    v1.load().NO_IMPROVE.parent.mkdir(parents=True, exist_ok=True)
+def line(name="improve"):
+    return [x for x in switches.view().dump()["lines"] if x["line"] == name][0]
+
+
+def test_the_improve_line_is_stopped_and_resumed_by_the_v1_act():
+    m = v1.load()
+    m.NO_IMPROVE.parent.mkdir(parents=True, exist_ok=True)
+    r = cmd("line-set", line="improve", enabled=False)
+    assert r.status_code == 200 and r.json()["ok"] is True and r.json()["task"] == "improve", r.json()
+    assert m.NO_IMPROVE.read_text().startswith("auto-amélioration en pause par le Director via la console ")
+    got = line()
+    assert got["enabled"] is False and got["since"] and got["text"].startswith("auto-amélioration en pause par le Director")
+    before = tree()
+    r = cmd("line-set", line="improve", enabled=False)   # déjà arrêtée : rien n'est réécrit, ni le motif ni l'heure
+    assert r.status_code == 409 and "déjà à l'arrêt" in r.json()["error"]["message"] and tree() == before
+    assert cmd("line-set", line="improve", enabled=True).status_code == 200
+    assert not m.NO_IMPROVE.exists() and line()["enabled"] is True and "since" not in line()
+    r = cmd("line-set", line="improve", enabled=True)
+    assert r.status_code == 409 and "déjà en marche" in r.json()["error"]["message"]
+
+
+def test_a_line_stopped_elsewhere_shows_its_motive_and_resumes_from_here():
     put("operating/NO_IMPROVE", "réécriture en cours\n")
-    try:
-        v = switches.view().dump()
-        assert v["improve"]["on"] is True and v["improve"]["text"] == "réécriture en cours"
-        assert cmd("switch-set", name="improve", enabled=True).status_code == 400
-        assert (HOME / "operating/NO_IMPROVE").exists()
-    finally:
-        (HOME / "operating/NO_IMPROVE").unlink(missing_ok=True)
+    assert line()["enabled"] is False and line()["text"] == "réécriture en cours"
+    assert cmd("line-set", line="improve", enabled=True).status_code == 200 and not (HOME / "operating/NO_IMPROVE").exists()
+
+
+@pytest.mark.parametrize("raw,field", [
+    ({"line": "release", "enabled": False}, "line"), ({"line": "pause", "enabled": False}, "line"), ({"enabled": False}, "line"),
+    ({"line": "improve"}, "enabled"), ({"line": "improve", "enabled": "off"}, "enabled"), ({"line": "improve", "enabled": False, "name": "x"}, "name"),
+])
+def test_invalid_line_commands_are_refused_without_writing(raw, field):
+    before = tree()
+    r = cmd("line-set", **raw)
+    assert r.status_code == 400 and r.json()["error"]["field"] == field and tree() == before

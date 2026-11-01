@@ -21,7 +21,7 @@ Handler = Callable[[dict], dict]
 KINDS = ("release-plan-order", "release-plan-add", "release-plan-budget", "release-direction", "release-new",
          "grill-answer", "grill-visual", "grill-message", "review-answer", "ship-merge",
          "ask-answer", "ask-brief", "mail-send", "pr-verdict",
-         "switch-set", "wake", "quota-reread", "gh-refresh", "budget-set")
+         "switch-set", "line-set", "wake", "quota-reread", "gh-refresh", "budget-set")
 MAIL_KINDS = ("ask-answer", "ask-brief", "mail-send")   # F1 : le courrier du Directeur (annoncé aussi par GET /api/mail)
 HANDLERS: dict[str, Handler] = {}
 HANDLERS.update(release_cmd_grill.HANDLERS)   # A1 : le grill
@@ -65,4 +65,4 @@ HANDLERS.update(release_cmd_grill_message.HANDLERS)   # A8 : le fil libre du gri
 from . import release_cmd_mail  # noqa: E402
 HANDLERS.update(release_cmd_mail.HANDLERS)   # F1 : asks et courrier
 from . import release_cmd_switch  # noqa: E402
-HANDLERS.update(release_cmd_switch.HANDLERS)   # F3 : pause, orchestre, Discord, Répétitions, wake, relectures, budget
+HANDLERS.update(release_cmd_switch.HANDLERS)   # F3 : pause, orchestre, Discord, Répétitions, lignes de production, wake, relectures, budget

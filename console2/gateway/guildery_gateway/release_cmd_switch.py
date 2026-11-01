@@ -1,12 +1,12 @@
-"""F3 : les interrupteurs de la v1 (extension Guildery, contract-guildery/releases.ts) : pause, orchestre, Discord, Répétitions, la relance du
-governor, la relecture du quota et de GitHub, la consigne de budget. Chaque kind passe par l'acte de la v1, en processus (`act("/api/pause")`,
-`/api/build`, `/api/discord`, `/api/verify`, `/api/wake`, `/api/quota/refresh`, `/api/refresh`, `/api/budget` de bin/console) : mêmes fichiers-drapeaux
-de operating/, mêmes écritures, mêmes refus. Cette passerelle ne copie aucune règle d'écriture.
+"""F3 : les interrupteurs de la v1 (extension Guildery, contract-guildery/releases.ts) : pause, orchestre, Discord, Répétitions, les lignes de
+production (l'auto-amélioration), la relance du governor, la relecture du quota et de GitHub, la consigne de budget. Chaque kind passe par l'acte de
+la v1, en processus (`act("/api/pause")`, `/api/build`, `/api/discord`, `/api/verify`, `/api/improve`, `/api/wake`, `/api/quota/refresh`, `/api/refresh`,
+`/api/budget` de bin/console) : mêmes fichiers-drapeaux de operating/, mêmes écritures, mêmes refus. Cette passerelle ne copie aucune règle d'écriture.
 
-Ce qui lui est propre : la validation stricte de la commande, le sens unifié de `enabled` (la chose marche), le refus sans écriture d'un geste déjà fait
-(pause déjà posée, orchestre déjà arrêté...), la garde de doublons de 30 s des gestes sans état (wake, relectures, budget identique), et la garde de la
-v1 (page) « La Guildery est à l'arrêt » pour la relance du governor. `operating/NO_IMPROVE` et l'arrêt dur du quota (`runtime/quota.hardstop`) ne
-se posent pas d'ici (la v1 ne le fait pas non plus) : ils se lisent (switches.py), et « Reprendre » lève l'arrêt dur avec la pause.
+Ce qui lui est propre : la validation stricte de la commande, le sens unifié de `enabled` (la chose marche, la ligne tourne), le refus sans écriture
+d'un geste déjà fait (pause déjà posée, orchestre déjà arrêté, auto-amélioration déjà à l'arrêt...), la garde de doublons de 30 s des gestes sans état
+(wake, relectures, budget identique), et la garde de la v1 (page) « La Guildery est à l'arrêt » pour la relance du governor. L'arrêt dur du quota
+(`runtime/quota.hardstop`) ne se pose pas d'ici (la v1 ne le fait pas non plus) : il se lit (switches.py), et « Reprendre » le lève avec la pause.
 """
 from __future__ import annotations
 
@@ -27,6 +27,11 @@ ALREADY = {
     ("discord", True): "Discord est déjà allumé", ("discord", False): "Discord est déjà éteint",
     ("verify", True): "les Répétitions sont déjà en marche", ("verify", False): "les Répétitions sont déjà à l'arrêt",
 }
+# Les lignes de production (`line-set`) : ligne -> acte de la v1 (clé `off`), nom, refus « déjà … » ; le drapeau dans line_flag. 2026-10-31-d17 ajoutera les releases.
+LINES = ("improve",)
+LINE_ACTS = {"improve": "/api/improve"}
+LINE_LABELS = {"improve": "Auto-amélioration"}
+LINE_ALREADY = {("improve", True): "l'auto-amélioration est déjà en marche", ("improve", False): "l'auto-amélioration est déjà à l'arrêt"}
 MODES = {"week": ("burn", "frugal", "normal"), "five_hour": ("burn", "frugal", "normal")}
 MAX_NOTE = 1000   # clean(note, 1000) de la v1
 
@@ -46,6 +51,15 @@ def enabled(m, name: str) -> bool:
 def halted(m) -> str | None:
     """« en pause » ou « arrêt de quota » (la même lecture que halt() de la page de la v1), sinon None."""
     return "en pause" if m.PAUSE.exists() else "arrêt de quota" if m.HARDSTOP.exists() else None
+
+
+def line_flag(m, line: str):
+    return {"improve": m.NO_IMPROVE}[line]
+
+
+def line_running(m, line: str) -> bool:
+    """La ligne tourne : son drapeau d'arrêt n'est pas posé."""
+    return not line_flag(m, line).exists()
 
 
 def _only(raw: dict, fields: tuple[str, ...]) -> None:
@@ -86,6 +100,22 @@ def switch_set(raw: dict) -> dict:
             raise Refused(409, refusal("conflict", ALREADY[(name, on)]))
         _act(m, ACTS[name], {"on": not on} if name == "pause" else {"off": not on})
     return {"task": name}
+
+
+def line_set(raw: dict) -> dict:
+    """Arrêter ou relancer une ligne de production : le même geste que les interrupteurs (refus « déjà … » sans écriture, puis l'acte de la v1)."""
+    _only(raw, ("line", "enabled"))
+    line, on = raw.get("line"), raw.get("enabled")
+    if line not in LINES:
+        raise Refused(400, refusal("invalid", "line : improve", "line"))
+    if not isinstance(on, bool):
+        raise Refused(400, refusal("invalid", "enabled : true ou false", "enabled"))
+    m = v1.load()
+    with _lock:
+        if line_running(m, line) == on:
+            raise Refused(409, refusal("conflict", LINE_ALREADY[(line, on)]))
+        _act(m, LINE_ACTS[line], {"off": not on})
+    return {"task": line}
 
 
 def wake(raw: dict) -> dict:
@@ -170,7 +200,7 @@ def budget_set(raw: dict) -> dict:
 
 
 HANDLERS: dict[str, Callable[[dict], dict]] = {
-    "switch-set": switch_set, "wake": wake, "budget-set": budget_set,
+    "switch-set": switch_set, "line-set": line_set, "wake": wake, "budget-set": budget_set,
     "quota-reread": _refresh("/api/quota/refresh", "quota-reread", "la lecture du quota"),
     "gh-refresh": _refresh("/api/refresh", "gh-refresh", "la relecture de GitHub"),
 }

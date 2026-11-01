@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Receipt } from "@contract";
-import type { ReleaseCommand } from "../../../contract-guildery/releases";
-import { BUDGET_CHOICES, BUDGET_LEVELS, SWITCHES, SWITCH_ORDER, budgetCommand, budgetForm, haltOf, isoToParis, switchCommand, type BudgetForm } from "~/utils/switches";
+import type { LineView, ReleaseCommand } from "../../../contract-guildery/releases";
+import { BUDGET_CHOICES, BUDGET_LEVELS, LINES, SWITCHES, SWITCH_ORDER, budgetCommand, budgetForm, haltOf, isoToParis, lineCommand, switchCommand, type BudgetForm } from "~/utils/switches";
 
 const { gw } = useConsole();
 const { view, error, busy, live, can, act } = useSwitches();
@@ -27,6 +27,13 @@ function toggle(name: (typeof SWITCH_ORDER)[number], enabled: boolean) {
 const isOn = (name: (typeof SWITCH_ORDER)[number]) => view.value?.switches.find((s) => s.name === name);
 // « Reprendre » reste offert tant que l'arrêt dur du quota dure, même sans pause posée.
 const pauseResumable = computed(() => !!halt.value);
+// Une ligne de production : le même geste, l'arrêt se confirme toujours.
+const lineKey = (l: LineView) => `line:${l.line}`;
+function toggleLine(l: LineView, enabled: boolean) {
+  const meta = LINES[l.line];
+  if (!enabled && asking.value !== lineKey(l)) { asking.value = lineKey(l); return; }
+  void run(lineKey(l), lineCommand(l.line, enabled), enabled ? meta.resume : meta.cut);
+}
 
 // La consigne de budget : les échéances par défaut sont les remises à zéro du quota (celles de la page de la v1), sinon dans 5 h.
 const defaults = () => {
@@ -61,7 +68,6 @@ async function applyBudget() {
 
       <div v-if="halt" class="halt" role="alert"><UIcon name="i-lucide-octagon-pause" class="size-5" /><div><b>{{ halt.label }}</b><small>{{ halt.text }} <template v-if="halt.since">· {{ L.switches.since(clock(halt.since)) }}</template></small></div></div>
       <div v-if="view.hardstop.on" class="note" role="status"><b>{{ L.switches.hardstop }}</b> {{ L.switches.hardstopText }}</div>
-      <div v-if="view.improve.on" class="note" role="status"><b>{{ L.switches.improve }}</b> {{ L.switches.improveText }}<small v-if="view.improve.text"> · {{ view.improve.text }}</small></div>
 
       <section class="sec" aria-label="Interrupteurs">
         <div v-for="name in SWITCH_ORDER" :key="name" class="field" :data-off="isOn(name)?.enabled === false || undefined">
@@ -79,6 +85,29 @@ async function applyBudget() {
               <UButton v-else :label="SWITCHES[name].cut" color="neutral" variant="outline" size="sm" :disabled="!can('switch-set')" :loading="busy[name]" @click="toggle(name, false)" />
             </template>
             <UButton v-else :label="SWITCHES[name].resume" color="primary" size="sm" :disabled="!can('switch-set')" :loading="busy[name]" @click="toggle(name, true)" />
+          </div>
+        </div>
+      </section>
+
+      <section v-if="view.lines.length" class="sec" aria-label="Lignes de production">
+        <h2>{{ L.switches.lines }}</h2>
+        <p class="lead">{{ L.switches.linesIntro }}</p>
+        <div v-for="l in view.lines" :key="l.line" class="field" :data-off="!l.enabled || undefined">
+          <div class="fl">
+            <b>{{ l.label }}</b>
+            <small>{{ l.enabled ? LINES[l.line].on : LINES[l.line].off }}<template v-if="!l.enabled && l.since"> · {{ L.switches.since(clock(l.since)) }}</template></small>
+            <small v-if="!l.enabled && l.text">{{ l.text }}</small>
+            <small v-if="asking === lineKey(l)" class="ask" role="alert">{{ LINES[l.line].confirm }}</small>
+          </div>
+          <div class="acts">
+            <template v-if="l.enabled">
+              <template v-if="asking === lineKey(l)">
+                <UButton :label="L.switches.confirm" color="error" size="sm" :loading="busy[lineKey(l)]" @click="toggleLine(l, false)" />
+                <UButton :label="L.switches.cancel" color="neutral" variant="ghost" size="sm" @click="asking = ''" />
+              </template>
+              <UButton v-else :label="LINES[l.line].cut" color="neutral" variant="outline" size="sm" :disabled="!can('line-set')" :loading="busy[lineKey(l)]" @click="toggleLine(l, false)" />
+            </template>
+            <UButton v-else :label="LINES[l.line].resume" color="primary" size="sm" :disabled="!can('line-set')" :loading="busy[lineKey(l)]" @click="toggleLine(l, true)" />
           </div>
         </div>
       </section>

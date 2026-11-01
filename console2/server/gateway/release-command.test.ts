@@ -115,6 +115,17 @@ test("switch-set : un des quatre interrupteurs, enabled booléen", () => {
   bad({ kind: "switch-set", name: "pause", enabled: true, reason: "x" }, "reason");
 });
 
+test("line-set : une ligne de production (improve), enabled booléen", () => {
+  assert.deepEqual(parseReleaseCommand({ kind: "line-set", line: "improve", enabled: false }), { kind: "line-set", line: "improve", enabled: false });
+  assert.deepEqual(parseReleaseCommand({ kind: "line-set", line: "improve", enabled: true }), { kind: "line-set", line: "improve", enabled: true });
+  bad({ kind: "line-set", line: "pause", enabled: false }, "line");
+  bad({ kind: "line-set", line: "release:1.6.0", enabled: false }, "line");
+  bad({ kind: "line-set", enabled: false }, "line");
+  bad({ kind: "line-set", line: "improve" }, "enabled");
+  bad({ kind: "line-set", line: "improve", enabled: "off" }, "enabled");
+  bad({ kind: "line-set", line: "improve", enabled: true, name: "improve" }, "name");
+});
+
 test("wake, quota-reread et gh-refresh : aucun champ", () => {
   for (const kind of ["wake", "quota-reread", "gh-refresh"]) {
     assert.deepEqual(parseReleaseCommand({ kind }), { kind });

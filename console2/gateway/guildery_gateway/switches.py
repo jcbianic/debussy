@@ -1,7 +1,8 @@
 """F3 : l'état des interrupteurs de la v1 (GET /api/switches, extension Guildery, contract-guildery/releases.ts `SwitchesView`), lu dans les mêmes
-fichiers-drapeaux que la page de la v1 (`state()` de bin/console : paused, hardstop, discord_off, build_off, improve_off, verify_off, budget).
-Lecture seule, sans appel réseau ; ce qu'un drapeau dit (`text`) est la première ligne que la v1 y a écrite. Les commandes qui les basculent
-sont dans release_cmd_switch.py ; `commands` n'annonce que celles qui sont enregistrées."""
+fichiers-drapeaux que la page de la v1 (`state()` de bin/console : paused, hardstop, discord_off, build_off, improve_off, verify_off, budget), et
+les lignes de production (`lines` : l'auto-amélioration, operating/NO_IMPROVE). Lecture seule, sans appel réseau ; ce qu'un drapeau dit (`text`)
+est la première ligne que la v1 y a écrite. Les commandes qui les basculent sont dans release_cmd_switch.py ; `commands` n'annonce que celles qui
+sont enregistrées."""
 from __future__ import annotations
 
 import hashlib
@@ -12,11 +13,12 @@ from typing import Literal
 from . import v1
 from .clock import now_iso, utc
 from .models import View
-from .release_cmd_switch import SWITCHES, enabled
+from .release_cmd_switch import LINE_LABELS, LINES, SWITCHES, enabled, line_flag
 from .release_commands import HANDLERS
 
 SwitchName = Literal["pause", "build", "discord", "verify"]
-SWITCH_KINDS = ("switch-set", "wake", "quota-reread", "gh-refresh", "budget-set")
+LineName = Literal["improve"]
+SWITCH_KINDS = ("switch-set", "line-set", "wake", "quota-reread", "gh-refresh", "budget-set")
 
 
 class SwitchView(View):
@@ -30,6 +32,14 @@ class StopView(View):
     on: bool
     since: str | None = None
     text: str | None = None
+
+
+class LineView(View):
+    line: LineName
+    label: str
+    enabled: bool              # la ligne tourne
+    since: str | None = None   # depuis quand elle est arrêtée (mtime du drapeau)
+    text: str | None = None    # le motif : la première ligne du drapeau
 
 
 class BudgetLevelView(View):
@@ -53,7 +63,7 @@ class SwitchesView(View):
     at: str
     switches: list[SwitchView]
     hardstop: StopView         # l'arrêt dur du quota hebdomadaire (bin/tick) : « Reprendre » le lève avec la pause
-    improve: StopView          # operating/NO_IMPROVE : décidé par le Director, jamais posé ni levé d'ici
+    lines: list[LineView]      # les lignes de production, arrêtées et relancées par line-set
     budget: BudgetView | None = None
     commands: list[str] | None = None
 
@@ -94,9 +104,13 @@ def view() -> SwitchesView:
         flag = {"pause": m.PAUSE, "build": m.NO_BUILD, "discord": m.DISCORD_OFF, "verify": m.NO_VERIFY}[name]
         off, since, text = _stop(flag)
         rows.append(SwitchView(name=name, enabled=enabled(m, name), since=since, text=text))
-    hs, hi = _stop(m.HARDSTOP), _stop(m.NO_IMPROVE)
+    hs = _stop(m.HARDSTOP)
+    lines = []
+    for line in LINES:
+        off, since, text = _stop(line_flag(m, line))
+        lines.append(LineView(line=line, label=LINE_LABELS[line], enabled=not off, since=since, text=text))
     body = SwitchesView(rev="", at=now_iso(), switches=rows, hardstop=StopView(on=hs[0], since=hs[1], text=hs[2]),
-                        improve=StopView(on=hi[0], since=hi[1], text=hi[2]), budget=_budget(m),
+                        lines=lines, budget=_budget(m),
                         commands=[k for k in SWITCH_KINDS if k in HANDLERS] or None)
     body.rev = hashlib.sha1(json.dumps(body.model_dump(mode="json", exclude={"rev", "at"}), sort_keys=True, default=str).encode()).hexdigest()[:12]
     return body
