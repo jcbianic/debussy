@@ -44,10 +44,12 @@ export function useReleases() {
       if (d) {
         r.state = detailToState(d);
         r.live!.detail = d;
-        if (hit) { r.state.grillAt = hit.release.state.grillAt; r.state.findingAt = hit.release.state.findingAt; }
+        if (hit) { const was = toRaw(hit.release).state; r.state.grillAt = was.grillAt; r.state.findingAt = was.findingAt; }   // lu brut : le curseur n'est pas une dépendance de la liste
       }
-      memo.set(row.id, { sig, release: r });
-      return r;
+      // Réactive : les curseurs que les écrans y écrivent (Grill, Review, Head) redessinent l'écran, comme en démo (un useState).
+      const rr = reactive(r) as Release;
+      memo.set(row.id, { sig, release: rr });
+      return rr;
     });
   });
 

@@ -2,7 +2,7 @@
 // avec node --test. Les choix sont ceux de la v1 (bridge/console/app.js, grill) : une option (sa clé), agree, other, no, dig, later ; « Montre-moi »
 // n'est pas une réponse.
 import { RELEASE_MESSAGE_MAX, type GrillTalk, type ReleaseCommand } from "../../contract-guildery/releases.ts";
-import type { GrillQuestion } from "./releases.ts";
+import { isSettled, type GrillQuestion } from "./releases.ts";
 
 export const GRILL_NOTE_MAX = 3000;
 export type GrillChoice = "agree" | "other" | "no" | "dig" | "later" | "visual" | (string & {});   // ou la clé d'une option
@@ -33,3 +33,11 @@ export function messageCommand(releaseId: string, text: string, say: { empty: st
 
 // Les lignes du fil libre : « Toi » pour le Directeur, le nom du département pour le reste (Product tient le fil).
 export const talkLines = (talk: readonly GrillTalk[] | undefined, me: string, agent: string) => (talk ?? []).map((t) => ({ me: t.me, by: t.me ? me : t.from || agent, text: t.text, at: t.at }));
+
+// La question ouverte (non tranchée) qui suit `index`, sinon la première ouverte ; aucune ouverte : `index` tel quel. Ce que la console amène
+// après une réponse envoyée (la v1, sendGrill).
+export function nextOpen(questions: readonly Pick<GrillQuestion, "answer">[], index: number): number {
+  const n = questions.length;
+  for (let k = 1; k <= n; k++) { const j = (index + k) % n; if (!isSettled(questions[j] as GrillQuestion)) return j; }
+  return index;
+}

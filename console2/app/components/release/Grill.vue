@@ -2,7 +2,7 @@
 // Grill : une question à la fois, avec les tickets concernés, une suggestion, des réponses et une discussion.
 import { LATER, grillHigh, grillDone, isSettled, type Release } from "~/utils/releases";
 import { acceptSuggestions, adoptOption, answerQuestion } from "~/utils/releaseOps";
-import { canAgree, grillCommand, messageCommand, needsNote, talkLines, type GrillChoice } from "~/utils/grillLive";
+import { canAgree, grillCommand, messageCommand, needsNote, nextOpen, talkLines, type GrillChoice } from "~/utils/grillLive";
 const props = defineProps<{ release: Release }>();
 const R = L.releases.grill;
 const rel = useReleases();
@@ -49,7 +49,9 @@ async function submit() {
   if (!receipt.ok) { fb.value = { qid: x.id, ok: false, text: `${L2.failed} : ${receipt.error.message}` }; return; }
   fb.value = { qid: x.id, ok: true, text: isVisual(c) ? L2.sentVisual : L2.sent };
   sel.value = { ...sel.value, [x.id]: null }; notes.value = { ...notes.value, [x.id]: "" };
-  await rel.refresh(); await rel.loadDetail(props.release.id);
+  await rel.refresh(); await rel.loadDetail(props.release.id); await nextTick();
+  // Une réponse envoyée amène la question ouverte suivante, sur l'état relu (la v1) ; « Montre-moi » n'est pas une réponse : rien ne bouge.
+  if (!isVisual(c)) { const at = qs.value.findIndex((y) => y.id === x.id); go(nextOpen(qs.value, at < 0 ? i.value : at)); }
 }
 const keyLabel = (x: typeof q.value) => (x?.answerKey ? x.options.find((o) => o.key === x.answerKey)?.label ?? ((L2 as Record<string, unknown>)[x.answerKey] as string | undefined) ?? x.answerKey : "");
 const msg = ref("");
