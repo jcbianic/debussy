@@ -6,7 +6,9 @@ the paths do_GET and do_POST compare, and those of the act functions do_POST dis
 covered without editing this file (a pattern or prefix route needs its sample in SAMPLES, a test says which). Not
 covered, by design: PUBLIC_PATHS (the static files an installed app and the service worker fetch on their own, pinned
 here) and POST /login (the form). A remote device gets 403 before the login on the LAN-only routes (« Rouvrir »,
-devices, install, connections): no action either."""
+devices, install, connections): no action either. The admission comes before the login on every route, POST /login
+included (proposal 2026-11-01-d8): with a valid cookie, an unknown device (203.0.113.9), then the authorised phone
+under a cut (operating/REMOTE_HOLD), gets 403 and nothing behind the gate runs."""
 import ast
 import hmac
 import http.client
@@ -43,6 +45,7 @@ SAMPLES = {
         "/api/connections/omp/login", "/api/connections/omp/login/code"],
 }
 PHONE, LAN = ("10.8.0.2", True), ("192.168.1.10", False)   # client(): (address, remote?)
+UNKNOWN = ("203.0.113.9", True)   # a remote address that is no authorised device
 
 
 def found() -> tuple[dict[str, set[str]], set[str]]:
@@ -142,6 +145,28 @@ class RouteGuard(unittest.TestCase):
                     self.assertEqual(code, 200)
                     self.assertIn(b'<form method="post" action="/login">', body)
                 self.assertEqual(self.reached, [])
+        self.assert_admission(method, path)
+
+    def assert_admission(self, method: str, path: str):
+        """With a valid session, an unknown device, then the phone under a cut: 403 before the login, nothing run."""
+        session = CONSOLE.session_cookie(self.auth)
+        hold = self.home / "operating/REMOTE_HOLD"
+        for why, peer in (("unknown", UNKNOWN), ("closed", PHONE)):
+            with self.subTest(admission=why):
+                self.peer[0] = peer
+                if why == "closed":
+                    hold.parent.mkdir(exist_ok=True)
+                    hold.write_text("remote off by Director via Discord\n")
+                try:
+                    code, body, _ = self.request(method, path, session)
+                finally:
+                    hold.unlink(missing_ok=True)
+                msg = CONSOLE.remote_refusal(why, peer[0])
+                if urlpath_api(path):
+                    self.assertEqual((code, json.loads(body)), (403, {"error": msg, "remote": why}))
+                else:
+                    self.assertEqual((code, body.decode()), (403, msg))
+                self.assertEqual(self.reached, [])
 
     def cookie(self, exp: int) -> str:
         a = self.auth
@@ -192,6 +217,11 @@ class RouteGuard(unittest.TestCase):
         code, body, _ = self.request("GET", "/")
         self.assertEqual(code, 403)
         self.assertIn("Appareil non autorisé (203.0.113.9)".encode(), body)
+
+    def test_post_login_is_behind_the_admission(self):
+        before = len(self.events("login.failed") + self.events("login.ok"))
+        self.assert_admission("POST", "/login")
+        self.assertEqual(len(self.events("login.failed") + self.events("login.ok")), before)   # the form never ran
 
     def test_login_gives_a_session_of_console_session_h_and_logs_it(self):
         with mock.patch.object(CONSOLE.time, "sleep", lambda s: None):
