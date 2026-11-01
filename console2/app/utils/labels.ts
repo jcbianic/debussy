@@ -75,6 +75,15 @@ export const L = {
     inStep: "dans l'étape", sinceWord: "depuis",
   },
 
+  // Page d'une session : le fil (écart local n° 2), en lecture seule, relu toutes les 5 s tant que la session tourne.
+  sessionThread: {
+    title: "Fil", loading: "Lecture du fil…", failed: (m: string) => `Le fil n'est pas lisible : ${m}`,
+    empty: "Aucune étape lisible : le transcript de cette session est introuvable ou vide.",
+    live: "Relu toutes les 5 s tant que la session tourne.", ended: (n: number) => `${n} dernière${n > 1 ? "s" : ""} étape${n > 1 ? "s" : ""} du transcript.`,
+    readOnly: "Lecture seule : la console lit le transcript, elle n'écrit pas à la session et ne l'arrête pas. Les textes longs sont coupés.",
+    kind: { prompt: "Consigne", say: "Réponse", tool: "Outil", result: "Résultat", error: "Erreur" },
+  },
+
   card: {
     notFound: "Carte introuvable", content: "Contenu de la carte", close: "Fermer la carte",
     loading: "Chargement du détail de la carte…", detailUnavailable: "Détail indisponible", retry: "Réessayer",

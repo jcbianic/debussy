@@ -1,16 +1,19 @@
 <script setup lang="ts">
-// Une session du cœur, en lecture seule (ADR 0007) : profil, rôle, état, durées, code de sortie, usage, événements liés, carte.
-// Le fil de la session en direct, la pause et l'arrêt n'existent pas : `conversations` est indisponible, rien n'est simulé.
+// Une session du cœur, en lecture seule (ADR 0007) : profil, rôle, état, durées, code de sortie, usage, événements liés, carte, et son fil
+// (écart local n° 2 : les dernières étapes de son transcript, relues toutes les 5 s tant qu'elle tourne). Ni pause, ni arrêt, ni message.
 const route = useRoute();
 const { card, gw } = useConsole();
 const id = computed(() => String(route.params.id));
 const { detail: s, status, error } = useSessionDetail(id);
+const { thread, status: threadStatus, error: threadError } = useSessionThread(id);
 const nowMs = useState("now", () => Date.now());
 const c = computed(() => (s.value ? card(s.value.task) : undefined));
 useHead({ title: computed(() => `${id.value} · Debussy`) });
 const when = (iso: string | undefined) => (iso ? new Date(iso).toLocaleString("fr-FR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "");
 const dur = computed(() => (s.value ? sessionMinutes(s.value, nowMs.value) : undefined));
 const EVENT_ICON = { started: "i-lucide-play", adopted: "i-lucide-rotate-ccw", finished: "i-lucide-flag", usage: "i-lucide-coins", error: "i-lucide-triangle-alert" } as const;
+const STEP_ICON = { prompt: "i-lucide-message-square-text", say: "i-lucide-bot", tool: "i-lucide-wrench", result: "i-lucide-corner-down-right", error: "i-lucide-triangle-alert" } as const;
+const clock = (iso: string | undefined) => (iso ? new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "");
 const safeUrl = computed(() => (s.value?.url && /^https:\/\//.test(s.value.url) ? s.value.url : undefined));
 </script>
 
@@ -43,7 +46,26 @@ const safeUrl = computed(() => (s.value?.url && /^https:\/\//.test(s.value.url) 
           </li>
         </ol>
         <p v-if="!s.events.length" class="muted">Le journal ne porte aucun événement pour cette session.</p>
-        <p class="note"><UIcon name="i-lucide-radio-tower" class="size-4" /> Le fil de la session en direct n'est pas encore disponible : la console lit ce que le cœur a journalisé, elle n'intervient pas dans la session.</p>
+
+        <section class="thread" aria-labelledby="fil" :aria-busy="threadStatus === 'loading'">
+          <h2 id="fil">{{ L.sessionThread.title }}</h2>
+          <p v-if="threadStatus === 'loading'" class="muted" role="status">{{ L.sessionThread.loading }}</p>
+          <p v-else-if="threadStatus === 'missing'" class="muted">{{ L.sessionThread.empty }}</p>
+          <p v-else-if="threadStatus === 'error' || !thread" class="muted" role="alert">{{ L.sessionThread.failed(threadError ?? "") }}</p>
+          <template v-else>
+            <p v-if="threadError" class="muted" role="alert">{{ L.sessionThread.failed(threadError) }}</p>
+            <ol v-if="thread.steps.length" class="steps">
+              <li v-for="(st, i) in thread.steps" :key="i" :data-kind="st.kind">
+                <UIcon :name="STEP_ICON[st.kind]" class="size-4 ic" :aria-label="L.sessionThread.kind[st.kind]" />
+                <span class="num when">{{ clock(st.at) }}</span>
+                <span class="txt" :class="{ mono: st.kind === 'tool' || st.kind === 'result' || st.kind === 'error' }">{{ st.text }}</span>
+              </li>
+            </ol>
+            <p v-else class="muted">{{ L.sessionThread.empty }}</p>
+            <p class="note"><UIcon :name="thread.live ? 'i-lucide-radio-tower' : 'i-lucide-scroll-text'" class="size-4" />
+              {{ thread.live ? L.sessionThread.live : L.sessionThread.ended(thread.steps.length) }} {{ L.sessionThread.readOnly }}</p>
+          </template>
+        </section>
       </section>
 
       <aside class="meta" aria-label="Détails de la session">
@@ -87,6 +109,11 @@ h2 { margin: 0 0 12px; font: 600 12px/1 var(--sk-font-mono); letter-spacing: .08
 .events { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--sk-line); }
 .events li { display: grid; grid-template-columns: 20px 150px minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 10px 4px; border-bottom: 1px solid var(--sk-line); font-size: 13.5px; }
 .events li[data-kind="error"] { color: var(--sk-bad); } .ic { color: var(--sk-ink3); position: relative; top: 3px; }
+.thread { margin-top: 28px; }
+.steps { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--sk-line); }
+.steps li { display: grid; grid-template-columns: 20px 70px minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 7px 4px; border-bottom: 1px solid var(--sk-line); font-size: 13px; }
+.steps li[data-kind="error"] { color: var(--sk-bad); } .steps li[data-kind="result"] { color: var(--sk-ink2); }
+.steps .txt { overflow-wrap: anywhere; white-space: pre-wrap; } .steps .mono { font-size: 12px; }
 .when { font-size: 12px; color: var(--sk-ink3); }
 .meta dl { margin: 0 0 16px; display: grid; gap: 10px; font-size: 13px; }
 .meta dl div { display: grid; grid-template-columns: 110px 1fr; gap: 8px; }
@@ -94,5 +121,5 @@ h2 { margin: 0 0 12px; font: 600 12px/1 var(--sk-font-mono); letter-spacing: .08
 .small { font-size: 11.5px; } .err { color: var(--sk-bad); }
 .note { display: flex; gap: 8px; align-items: flex-start; margin: 18px 0 0; font-size: 12.5px; color: var(--sk-ink3); line-height: 1.5; max-width: 70ch; }
 .muted { color: var(--sk-ink3); font-size: 13.5px; }
-@media (max-width: 1000px) { .grid { grid-template-columns: 1fr; gap: 24px; } .events li { grid-template-columns: 20px 1fr; } .events li .when { display: none; } }
+@media (max-width: 1000px) { .grid { grid-template-columns: 1fr; gap: 24px; } .events li, .steps li { grid-template-columns: 20px 1fr; } .events li .when, .steps li .when { display: none; } }
 </style>

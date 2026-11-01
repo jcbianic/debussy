@@ -1,8 +1,8 @@
-"""T1 : /api/sessions, /api/session/:id et /api/card/:id sur l'état factice. Seules les sessions improve-<id> sont exposées."""
+"""T1 : /api/sessions, /api/session/:id, /api/session/:id/thread et /api/card/:id sur l'état factice. Seules les sessions improve-<id> sont exposées."""
 import json
 import re
 
-from conftest import DAY, HOME, session
+from conftest import DAY, HOME, put, session
 
 C1, D1, F1, G1, J1 = (f"{DAY}-{x}1" for x in "cdfgj")
 
@@ -77,6 +77,73 @@ def test_unknown_or_non_improve_sessions_are_404(client):
     assert client.get("/api/session/nope").status_code == 404
     assert client.get("/api/session/s-gov").status_code == 404   # le governor n'est pas exposé
     assert client.get("/api/card/nope").status_code == 404
+
+
+# ── le fil d'une session (écart local n° 2) ──
+T_ID, T_GOV = "0b5e7a1c-0000-4000-8000-00000000d015", "0b5e7a1c-0000-4000-8000-0000000060f0"
+
+
+def omp_line(role: str, content, at: str | None = "2026-10-31T22:47:06.042Z", **extra) -> str:
+    return json.dumps({"type": "message", **({"timestamp": at} if at else {}), "message": {"role": role, "content": content, **extra}}) + "\n"
+
+
+def omp_session(sid: str, role: str, status: str, lines: list[str]):
+    """Un enregistrement omp qui nomme son transcript (`transcript`), comme bin/guildery l'écrit ; le transcript sous l'état factice."""
+    path = HOME / f"transcripts/{sid}.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(lines))
+    put(f"runtime/sessions/{sid}.json", json.dumps({"id": sid, "role": role, "status": status, "started_at": "2026-10-31T23:47:04+01:00",
+                                                    "agent": "omp", "session": sid, "transcript": str(path)}))
+    return path
+
+
+def test_thread_reads_the_transcript_steps_truncated_like_v1(client):
+    lines = [omp_line("user", "x" * 1000),
+             omp_line("assistant", [{"type": "text", "text": "Je lis le\n  fichier."}, {"type": "toolCall", "name": "read", "arguments": {"path": "a" * 500}}]),
+             omp_line("toolResult", [{"type": "text", "text": "r" * 1000}], at=None),
+             omp_line("toolResult", [{"type": "text", "text": "boom"}], isError=True),
+             json.dumps({"type": "custom", "timestamp": "2026-10-31T22:47:07Z"}) + "\n", "pas du json\n"]
+    omp_session(T_ID, f"improve-{DAY}-t1", "running", lines)
+    try:
+        t = client.get(f"/api/session/{T_ID}/thread").json()
+        assert t["live"] is True
+        assert [s["kind"] for s in t["steps"]] == ["prompt", "say", "tool", "result", "error"]
+        prompt, say, tool, result, error = t["steps"]
+        assert prompt["text"] == "x" * 400 and prompt["at"] == "2026-10-31T22:47:06Z"
+        assert say["text"] == "Je lis le fichier."
+        assert tool["text"] == "read: " + "a" * 160 and result["text"] == "r" * 160
+        assert "at" not in result and error["text"] == "boom"   # une ligne sans instant n'en reçoit pas d'inventé
+        assert "transcript" not in json.dumps(t) and str(HOME) not in json.dumps(t)
+    finally:
+        (HOME / f"runtime/sessions/{T_ID}.json").unlink()
+
+
+def test_thread_keeps_the_last_200_steps_and_rereads_a_growing_transcript(client):
+    path = omp_session(T_ID, f"improve-{DAY}-t1", "running", [omp_line("assistant", f"étape {i}") for i in range(250)])
+    try:
+        steps = client.get(f"/api/session/{T_ID}/thread").json()["steps"]
+        assert len(steps) == 200 and steps[0]["text"] == "étape 50" and steps[-1]["text"] == "étape 249"
+        with path.open("a") as f:   # la session écrit encore : le cache (taille, mtime) ne doit pas resservir l'ancien fil
+            f.write(omp_line("assistant", "étape 250"))
+        steps = client.get(f"/api/session/{T_ID}/thread").json()["steps"]
+        assert len(steps) == 200 and steps[-1]["text"] == "étape 250"
+        put(f"runtime/sessions/{T_ID}.json", json.dumps({"id": T_ID, "role": f"improve-{DAY}-t1", "status": "done", "agent": "omp",
+                                                          "started_at": "2026-10-31T23:47:04+01:00", "ended_at": "2026-11-01T00:14:07+01:00",
+                                                          "session": T_ID, "transcript": str(path)}))
+        assert client.get(f"/api/session/{T_ID}/thread").json()["live"] is False   # finie : la console cesse de relire
+    finally:
+        (HOME / f"runtime/sessions/{T_ID}.json").unlink()
+
+
+def test_thread_is_404_unless_the_session_is_exposed_and_empty_without_transcript(client):
+    omp_session(T_GOV, "governor", "running", [omp_line("assistant", "secret du governor")])
+    try:
+        assert client.get(f"/api/session/{T_GOV}/thread").status_code == 404   # un transcript existe, mais la session n'est pas exposée
+        assert client.get("/api/session/s-gov/thread").status_code == 404
+        assert client.get("/api/session/nope/thread").status_code == 404
+        assert client.get("/api/session/s-d1/thread").json() == {"live": False, "steps": []}   # exposée, sans transcript lisible
+    finally:
+        (HOME / f"runtime/sessions/{T_GOV}.json").unlink()
 
 
 # ── le détail de carte ──

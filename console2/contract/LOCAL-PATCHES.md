@@ -14,7 +14,7 @@ la carte reste à `awaiting-verdict` ; le report se lit dans le fil de la carte 
 
 ```diff
 -// Copié de debussy@791c1b0 (src/gateway/contract.ts), ne pas éditer ici.
-+// Copié de debussy@791c1b0 (src/gateway/contract.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (verdict `later`).
++// Copié de debussy@791c1b0 (src/gateway/contract.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (verdict `later`, n° 1 ; fil de session, n° 2).
 @@ export type VerdictKind
 -export type VerdictKind = "validate" | "adjust" | "reject";
 +// ÉCART LOCAL Guildery (à proposer à Debussy) : `later` (« Pas maintenant ») ajouté. La v1 de Guildery le sait ; voir LOCAL-PATCHES.md.
@@ -30,3 +30,32 @@ la carte reste à `awaiting-verdict` ; le report se lit dans le fil de la carte 
 ```
 
 Côté Debussy, une cœur qui ne connaît pas `later` répond `unsupported` ; une console qui ne connaît pas la capacité `later` n'offre pas le bouton.
+
+## 2. Le fil d'une session (`sessionThread`), 2026-10-31, idée du Director (proposition 2026-10-31-d15)
+
+Fichier : `console2/contract/contract/sessions.ts` (première ligne, `SessionStepView`, `SessionThreadView`). Additif : aucun type existant n'est modifié.
+Fichier : `console2/contract/contract.ts` (première ligne, l'import de `SessionThreadView`, `ConsoleGateway.sessionThread`). Membre optionnel, comme `session`.
+Raison : la page d'une session de la console v2 ne montrait que début, fin et coût ; la v1 de Guildery lit déjà le transcript d'une session
+(`/api/session?id=` de bin/console : `factory.transcript()` puis `factory.events(limit=200)`, omp et Claude Code). La passerelle sert
+`GET /api/session/<id>/thread` = `{live, steps[{at?, kind, text}]}` pour une session exposée (sinon 404). Lecture seule : écrire à la session,
+la mettre en pause ou l'arrêter reste hors du contrat (`session-pause`, `session-stop` ne sont pas servis).
+Limite : ce n'est pas `conversations` (pas d'intervention ni de flux) ; `kind` reprend les mots de la v1 (`prompt`, `say`, `tool`, `result`, `error`).
+
+```diff
+@@ contract/sessions.ts, première ligne
+-// Copié de debussy@791c1b0 (src/gateway/contract/sessions.ts), ne pas éditer ici.
++// Copié de debussy@791c1b0 (src/gateway/contract/sessions.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (n° 2, fil de session).
+@@ contract/sessions.ts, après SessionDetailView
++// Écart local n° 2 (LOCAL-PATCHES.md, à proposer à Debussy) : le fil d'une session, en lecture seule (`GET /api/session/<id>/thread`).
++// Les dernières étapes de son transcript (200 au plus, les plus anciennes d'abord) ; `live` tant qu'elle tourne. Rien n'y écrit.
++export type SessionStepView = { at?: string; kind: "prompt" | "say" | "tool" | "result" | "error"; text: string };
++export type SessionThreadView = { live: boolean; steps: SessionStepView[] };
+@@ contract.ts, import de contract/sessions.ts
+-import type { SessionDetailView, SessionView } from "./contract/sessions.ts";
++import type { SessionDetailView, SessionThreadView, SessionView } from "./contract/sessions.ts";
+@@ contract.ts, ConsoleGateway, après session?()
++  // Écart local n° 2 (LOCAL-PATCHES.md) : le fil d'une session (`GET /api/session/<id>/thread`) ; `undefined` quand elle est inconnue.
++  sessionThread?(id: string): Promise<SessionThreadView | undefined>;
+```
+
+Côté Debussy, un cœur qui ne sert pas la route répond 404 et une console qui n'a pas `sessionThread` ne montre pas le fil.

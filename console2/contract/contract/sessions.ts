@@ -1,4 +1,4 @@
-// Copié de debussy@791c1b0 (src/gateway/contract/sessions.ts), ne pas éditer ici.
+// Copié de debussy@791c1b0 (src/gateway/contract/sessions.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (n° 2, fil de session).
 import type { UsageView } from "./consumption.ts";
 
 // Les sessions, en lecture seule, dérivées du journal. Pas de fil ni d'intervention en direct (`conversations` reste indisponible).
@@ -36,3 +36,8 @@ export type SessionDetailView = SessionView & {
   claudeSessionId?: string;
   events: SessionEventView[];
 };
+
+// Écart local n° 2 (LOCAL-PATCHES.md, à proposer à Debussy) : le fil d'une session, en lecture seule (`GET /api/session/<id>/thread`).
+// Les dernières étapes de son transcript (200 au plus, les plus anciennes d'abord) ; `live` tant qu'elle tourne. Rien n'y écrit.
+export type SessionStepView = { at?: string; kind: "prompt" | "say" | "tool" | "result" | "error"; text: string };
+export type SessionThreadView = { live: boolean; steps: SessionStepView[] };

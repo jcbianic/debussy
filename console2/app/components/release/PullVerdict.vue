@@ -14,7 +14,7 @@ async function submit() {
   const r = prVerdictCommand(props.id, props.pr, choice.value, note.value);
   if ("field" in r) { failed.value = true; message.value = r.field === "note" ? V.needNote : V.pick; return; }
   busy.value = true; failed.value = false; message.value = V.sending;
-  const receipt = await sendPrVerdict((command) => $fetch("/api/command", { method: "POST", body: command, headers: { "X-Guildery": "1" }, ignoreResponseError: true }), r.command);
+  const receipt = await sendPrVerdict((command) => $fetch<unknown>("/api/command", { method: "POST", body: command, headers: { "X-Guildery": "1" }, ignoreResponseError: true }), r.command);
   busy.value = false;
   failed.value = !receipt.ok;
   message.value = receipt.ok ? V.sent : `${V.failed} : ${receipt.error.message}`;

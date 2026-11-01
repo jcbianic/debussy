@@ -1,5 +1,5 @@
 // Le relais BFF de la machine et des sessions (ADR 0007) : logique pure (sans Nitro) pour être testée ;
-// les routes `server/api/host.get.ts`, `sessions.get.ts` et `session/[id].get.ts` n'en sont que la peau.
+// les routes `server/api/host.get.ts`, `sessions.get.ts`, `session/[id].get.ts` et `session/[id]/thread.get.ts` n'en sont que la peau.
 import type { ConsoleGateway } from "../../contract/contract.ts";
 import { Unsupported } from "./http-gateway.ts";
 
@@ -38,6 +38,13 @@ export function relaySession(gateway: ConsoleGateway, id: string): Promise<Relay
   if (!SESSION_ID.test(id)) return Promise.resolve({ status: 400, message: "Identifiant de session invalide" });
   if (!gateway.session) return Promise.resolve({ status: 404, message: "Cette console n'a pas de sessions réelles (données simulées)" });
   return relay(() => gateway.session!(id), `Aucune session ${id}`);
+}
+
+// Le fil d'une session (écart local n° 2, `ConsoleGateway.sessionThread`) : mêmes refus que le détail, 400 avant tout relais.
+export function relaySessionThread(gateway: ConsoleGateway, id: string): Promise<Relayed> {
+  if (!SESSION_ID.test(id)) return Promise.resolve({ status: 400, message: "Identifiant de session invalide" });
+  if (!gateway.sessionThread) return Promise.resolve({ status: 404, message: "Cette console n'a pas de sessions réelles (données simulées)" });
+  return relay(() => gateway.sessionThread!(id), `Aucune session ${id}`);
 }
 
 // Les Réglages en lecture (ADR 0012) : la configuration effective, son schéma et l'historique du dépôt de l'instance. Une console en

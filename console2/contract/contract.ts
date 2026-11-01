@@ -1,4 +1,4 @@
-// Copié de debussy@791c1b0 (src/gateway/contract.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (verdict `later`).
+// Copié de debussy@791c1b0 (src/gateway/contract.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (verdict `later`, n° 1 ; fil de session, n° 2).
 // Le contrat entre le cœur et la console : la seule chose que les deux côtés connaissent.
 // Aucune dépendance, aucun HTML, aucun type interne du cœur (ni JournalEvent, ni WorkflowDefinition).
 // Il évolue par ajout de champs optionnels ou de variantes de commande ; une rupture incrémente CONTRACT_VERSION.
@@ -11,7 +11,7 @@ import type { HostView } from "./contract/host.ts";
 import type { AgentsView, BrandView, IncidentView, QuotaView, SettingsView, StatsView, VersionView } from "./contract/instance.ts";
 import { FOLLOWUP_KINDS, POSTMORTEM_OUTCOMES, type FollowupKind, type PostmortemFollowupInput, type PostmortemOutcome } from "./contract/postmortem.ts";
 import { PROOF_DEVICES, PROOF_LANGS, PROOF_THEMES, type ProofVariantView } from "./contract/proof.ts";
-import type { SessionDetailView, SessionView } from "./contract/sessions.ts";
+import type { SessionDetailView, SessionThreadView, SessionView } from "./contract/sessions.ts";
 import type { EffectiveSettingsView, SettingsHistoryEntry, SettingsSchemaView, SettingsStateView } from "./contract/settings.ts";
 
 export const CONTRACT_VERSION = 1;
@@ -171,6 +171,8 @@ export interface ConsoleGateway {
   // Les sessions récentes (50 au plus, plus récentes d'abord) et le détail d'une session ; `undefined` quand elle est inconnue.
   sessions?(): Promise<SessionView[]>;
   session?(id: string): Promise<SessionDetailView | undefined>;
+  // Écart local n° 2 (LOCAL-PATCHES.md) : le fil d'une session (`GET /api/session/<id>/thread`) ; `undefined` quand elle est inconnue.
+  sessionThread?(id: string): Promise<SessionThreadView | undefined>;
   // La consommation des `days` derniers jours (`GET /api/consumption?days=`, 1 à 90), les plus anciennes d'abord.
   consumption?(days: number): Promise<ConsumptionRow[]>;
   // Les Réglages en lecture (ADR 0012, fonctionnalité `settings-read`) : `GET /api/settings`, `GET /api/settings/schema` et

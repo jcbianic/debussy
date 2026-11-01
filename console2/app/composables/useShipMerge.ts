@@ -14,7 +14,7 @@ export function useShipMerge() {
     busy.value = id;
     message.value = L.releases.ship.merging;
     failed.value = false;
-    const receipt = await sendShipMerge((command) => $fetch("/api/command", { method: "POST", body: command, headers: { "X-Guildery": "1" }, ignoreResponseError: true }), id, head);
+    const receipt = await sendShipMerge((command) => $fetch<unknown>("/api/command", { method: "POST", body: command, headers: { "X-Guildery": "1" }, ignoreResponseError: true }), id, head);
     busy.value = "";
     failed.value = !receipt.ok;
     message.value = receipt.ok ? L.releases.ship.mergeDone : `${L.releases.ship.mergeFailed} : ${receipt.error.message}`;

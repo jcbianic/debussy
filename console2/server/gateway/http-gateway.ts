@@ -1,7 +1,7 @@
 // Adaptateur « http » du seam ConsoleGateway : parle au cœur par /api/state, /api/stream et /api/command.
 // Il valide tout ce qui arrive (parseSnapshot) : un cœur d'une autre version de contrat est refusé, pas deviné.
 // Le cœur exige un Host 127.0.0.1:<port> et aucun en-tête Origin : l'URL de base doit donc être en 127.0.0.1.
-import { parseSnapshot, type ArtifactFile, type CardDetailView, type Command, type ConsumptionRow, type EffectiveSettingsView, type HostView, type Receipt, type SessionDetailView, type SessionView, type SettingsHistoryEntry, type SettingsSchemaView, type Snapshot } from "../../contract/contract.ts";
+import { parseSnapshot, type ArtifactFile, type CardDetailView, type Command, type ConsumptionRow, type EffectiveSettingsView, type HostView, type Receipt, type SessionDetailView, type SessionThreadView, type SessionView, type SettingsHistoryEntry, type SettingsSchemaView, type Snapshot } from "../../contract/contract.ts";
 import type { ReleaseCommand } from "../../contract-guildery/releases.ts";
 import { createLinkLog, type LinkLog } from "./linklog.ts";
 import { RELAYED_HEADERS, type ArtifactRelay, type RelayingGateway, type StreamOptions } from "./artifact.ts";
@@ -146,6 +146,16 @@ export function createHttpGateway(baseUrl: string, options: HttpGatewayOptions =
       const body = (await response.json()) as Partial<SessionDetailView> | null;
       if (typeof body !== "object" || body === null || typeof body.id !== "string" || !Array.isArray(body.events)) throw new Error("détail de session invalide reçu du cœur");
       return body as SessionDetailView;
+    },
+
+    // Le fil d'une session (écart local n° 2) : 404 = inconnue ou non exposée (undefined) ; toute autre réponse non valide est une panne.
+    async sessionThread(id: string): Promise<SessionThreadView | undefined> {
+      const response = await doFetch(`${base}/api/session/${encodeURIComponent(id)}/thread`, { headers: { accept: "application/json" } });
+      if (response.status === 404) { await response.body?.cancel(); return undefined; }
+      if (!response.ok) { await response.body?.cancel(); throw new Error(`le cœur répond ${response.status} sur /api/session/${id}/thread`); }
+      const body = (await response.json()) as Partial<SessionThreadView> | null;
+      if (typeof body !== "object" || body === null || typeof body.live !== "boolean" || !Array.isArray(body.steps)) throw new Error("fil de session invalide reçu du cœur");
+      return body as SessionThreadView;
     },
 
     async send(command: Command | ReleaseCommand, context: SendContext = {}) {

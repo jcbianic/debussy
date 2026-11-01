@@ -1,16 +1,20 @@
-"""GET /api/sessions et /api/session/:id (contract/sessions.ts). Décision du Director (2026-10-30) : on n'expose d'abord que les
-sessions `improve-<id>` (rôle du contrat `build`, `task` = l'id de la proposition) ; governor, dept-* et le reste restent HORS
+"""GET /api/sessions, /api/session/:id et /api/session/:id/thread (contract/sessions.ts). Décision du Director (2026-10-30) : on n'expose
+d'abord que les sessions `improve-<id>` (rôle du contrat `build`, `task` = l'id de la proposition) ; governor, dept-* et le reste restent HORS
 liste, sans être simulés. Source : `sessions()` de la v1 (runtime/sessions/*.json). Seul ce que le journal sait : début, fin,
 coût, et `usage` (jetons et coût) quand bin/guildery _finish l'a écrit dans l'enregistrement ; absent pour les sessions d'avant.
+Le fil (écart local n° 2) : les étapes du transcript que la v1 lit pour /api/session?id= (factory.transcript puis factory.events).
 """
 from __future__ import annotations
 
 import json
 import re
+import threading
+from collections import OrderedDict
 
 from . import v1
 from .clock import utc
-from .models import SessionDetailView, SessionEventView, SessionView, UsageView
+from .models import SessionDetailView, SessionEventView, SessionStepView, SessionThreadView, SessionView, UsageView
+
 
 LIST_MAX = 50   # contract.ts : « 50 au plus, plus récentes d'abord »
 STATE_OF = {"running": "running", "done": "done", "failed": "failed", "lost": "failed", "stopped": "failed"}
@@ -91,3 +95,44 @@ def detail_view(s: dict) -> SessionDetailView:
         text = f"coût {cost:.2f} USD" + (f" en {turns} tours" if isinstance(turns, int) and not isinstance(turns, bool) else "")
         events.append(SessionEventView(at=v.finishedAt or v.startedAt, kind="usage", text=text))
     return SessionDetailView(**v.model_dump(), events=events)
+
+
+# Le fil : les mêmes bornes que /api/session?id= de la v1 (bin/console) : les 200 dernières étapes lues dans les 8 derniers Mo du transcript ;
+# chaque texte coupé par factory._one_line (400 caractères pour un prompt ou une réponse, 160 pour un appel d'outil ou son résultat).
+THREAD_STEPS = 200
+THREAD_TAIL_BYTES = 8_000_000
+THREAD_CACHE_MAX = 16   # transcripts gardés : relus seulement quand leur taille ou leur mtime change (une session en cours, toutes les 5 s)
+_thread_cache: OrderedDict[str, tuple[tuple[int, int], list[SessionStepView]]] = OrderedDict()
+_thread_lock = threading.Lock()
+
+
+def thread_steps(sid: str) -> list[SessionStepView]:
+    """Les étapes du transcript de la session `sid` (un id d'enregistrement : factory.transcript le refuse s'il n'est pas un UUID) ;
+    [] sans transcript lisible. Le cache tient THREAD_CACHE_MAX transcripts, clé = chemin, valide tant que (taille, mtime) ne bouge pas."""
+    factory = v1.load().FACTORY
+    path = factory.transcript(sid)
+    if path is None:
+        return []
+    try:
+        st = path.stat()
+    except OSError:
+        return []
+    key, sig = str(path), (st.st_size, st.st_mtime_ns)
+    with _thread_lock:
+        hit = _thread_cache.get(key)
+        if hit and hit[0] == sig:
+            _thread_cache.move_to_end(key)
+            return hit[1]
+    steps = [SessionStepView(at=utc(e.get("at")) if isinstance(e.get("at"), str) else None, kind=e["kind"], text=e["text"])
+             for e in factory.events(path, limit=THREAD_STEPS, tail_bytes=THREAD_TAIL_BYTES)]
+    with _thread_lock:
+        _thread_cache[key] = (sig, steps)
+        _thread_cache.move_to_end(key)
+        while len(_thread_cache) > THREAD_CACHE_MAX:
+            _thread_cache.popitem(last=False)
+    return steps
+
+
+def thread_view(s: dict) -> SessionThreadView:
+    """Le fil d'une session exposée : `live` tant qu'elle tourne (la console le relit alors toutes les 5 s), ses étapes."""
+    return SessionThreadView(live=s["status"] == "running", steps=thread_steps(s["id"]))

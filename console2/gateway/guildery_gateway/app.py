@@ -164,6 +164,15 @@ def session(ident: str) -> JSONResponse:
     return respond(sess_mod.detail_view(s).dump()) if s else respond(NOT_FOUND, 404)
 
 
+@app.get("/api/session/{ident}/thread")
+def session_thread(ident: str) -> JSONResponse:
+    """Le fil d'une session (écart local n° 2, sessions.thread_view) : seule une session exposée (improve-*) l'a, sinon 404 avant toute lecture
+    de transcript ; `steps` vide quand son transcript ne se trouve pas. Lecture seule."""
+    raw = SOURCE.pair()
+    s = next((x for x in sess_mod.exposed(raw.sessions) if x["id"] == ident), None)
+    return respond(sess_mod.thread_view(s).dump()) if s else respond(NOT_FOUND, 404)
+
+
 @app.get("/api/consumption")
 def consumption(days: str | None = None) -> JSONResponse:
     """Une ConsumptionRow par session terminée des `days` derniers jours (1 à 90, 7 par défaut ; consumption.py), tirée des

@@ -273,6 +273,19 @@ class SessionDetailView(SessionView):
     # slot, url, claudeSessionId : aucune source.
 
 
+# ── contract/sessions.ts, écart local n° 2 (LOCAL-PATCHES.md) : le fil d'une session, en lecture (sessions.thread_view) ──
+class SessionStepView(View):
+    at: str | None = None   # l'instant de la ligne du transcript ; absent quand elle n'en porte pas (jamais inventé)
+    kind: Literal["prompt", "say", "tool", "result", "error"]
+    text: str
+
+
+class SessionThreadView(View):
+    live: bool
+    steps: list[SessionStepView]
+
+
+
 # ── contract/consumption.ts : ConsumptionRow (consumption.py) ──
 class ConsumptionRow(View):
     day: str
