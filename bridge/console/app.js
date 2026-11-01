@@ -1428,7 +1428,9 @@ function relFacts(rel, stackChip) {
     `${F.count || 0} session${F.count > 1 ? "s" : ""} enregistrée${F.count > 1 ? "s" : ""}, depuis le 2 oct. (scopes enregistrés depuis)`].join("\n"))}">${usd(F.cost_usd || 0)}</span>`;
   const o = t(rel.opened_at), days = o ? Math.floor((Date.now() - o) / 86400000) : -1;
   const age = days < 0 ? "" : `<span class="chip" title="ouverte le ${esc(o.toLocaleDateString("fr-FR", {day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris"}))}">ouverte depuis ${days} j</span>`;
-  return `<span class="relfacts">${stackChip}${ci}${notes}${cost}${age}</span>`;
+  // A release en pause (operating/RELEASE_OFF/<v>, state.release_off: its motif): nothing of it starts but its conversations.
+  const off = (S.release_off || {})[v], paused = off == null ? "" : `<span class="chip warn" title="${esc(`Release en pause : aucune session ni étape ne démarre, ni geste de Livraison ni make ci ; ses conversations continuent${off ? ` (${off})` : ""}`)}">en pause</span>`;
+  return `<span class="relfacts">${paused}${stackChip}${ci}${notes}${cost}${age}</span>`;
 }
 // The last make ci of a release or a lot against its head (or the commit under it when the head only adds the
 // ledger line: the run is on that one): its chip, its detail, green on the head or not, and rel.ci_requested.

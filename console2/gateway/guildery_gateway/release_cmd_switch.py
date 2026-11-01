@@ -1,7 +1,7 @@
 """F3 : les interrupteurs de la v1 (extension Guildery, contract-guildery/releases.ts) : pause, orchestre, Discord, Répétitions, les lignes de
-production (l'auto-amélioration), la relance du governor, la relecture du quota et de GitHub, la consigne de budget. Chaque kind passe par l'acte de
+production (l'auto-amélioration et chaque release ouverte), la relance du governor, la relecture du quota et de GitHub, la consigne de budget. Chaque kind passe par l'acte de
 la v1, en processus (`act("/api/pause")`, `/api/build`, `/api/discord`, `/api/verify`, `/api/improve`, `/api/wake`, `/api/quota/refresh`, `/api/refresh`,
-`/api/budget` de bin/console) : mêmes fichiers-drapeaux de operating/, mêmes écritures, mêmes refus. Cette passerelle ne copie aucune règle d'écriture.
+`/api/release/line`, `/api/budget` de bin/console) : mêmes fichiers-drapeaux de operating/, mêmes écritures, mêmes refus. Cette passerelle ne copie aucune règle d'écriture.
 
 Ce qui lui est propre : la validation stricte de la commande, le sens unifié de `enabled` (la chose marche, la ligne tourne), le refus sans écriture
 d'un geste déjà fait (pause déjà posée, orchestre déjà arrêté, auto-amélioration déjà à l'arrêt...), la garde de doublons de 30 s des gestes sans état
@@ -27,7 +27,9 @@ ALREADY = {
     ("discord", True): "Discord est déjà allumé", ("discord", False): "Discord est déjà éteint",
     ("verify", True): "les Répétitions sont déjà en marche", ("verify", False): "les Répétitions sont déjà à l'arrêt",
 }
-# Les lignes de production (`line-set`) : ligne -> acte de la v1 (clé `off`), nom, refus « déjà … » ; le drapeau dans line_flag. 2026-10-31-d17 ajoutera les releases.
+# Les lignes de production (`line-set`) : `improve` (acte /api/improve, drapeau NO_IMPROVE) ou `release:<version>` d'une version ouverte (acte /api/release/line,
+# drapeau operating/RELEASE_OFF/<version>) ; l'acte prend la clé `off` ; line_flag donne le drapeau, line_label le nom, line_already le refus « déjà … ».
+LINE_PREFIX = "release:"
 LINES = ("improve",)
 LINE_ACTS = {"improve": "/api/improve"}
 LINE_LABELS = {"improve": "Auto-amélioration"}
@@ -53,8 +55,35 @@ def halted(m) -> str | None:
     return "en pause" if m.PAUSE.exists() else "arrêt de quota" if m.HARDSTOP.exists() else None
 
 
+def open_versions(m) -> dict[str, str]:
+    """Les versions ouvertes (releases et lots, pas encore fusionnées dans main) du dernier cache GitHub de la v1 -> leur sorte (`release`, `auto`, `deps`)."""
+    m.gh_cache_load()
+    return {r["version"]: r.get("kind") or "release" for r in m.CACHE.get("gh") or [] if isinstance(r, dict) and isinstance(r.get("version"), str)}
+
+
+def release_line(version: str) -> str:
+    return LINE_PREFIX + version
+
+
+def line_version(line: str) -> str | None:
+    """La version d'une ligne `release:<version>`, None pour les autres lignes."""
+    return line[len(LINE_PREFIX):] if line.startswith(LINE_PREFIX) else None
+
+
 def line_flag(m, line: str):
-    return {"improve": m.NO_IMPROVE}[line]
+    return m.RELEASE_OFF / v if (v := line_version(line)) is not None else {"improve": m.NO_IMPROVE}[line]
+
+
+def line_label(m, line: str, kind: str = "release") -> str:
+    v = line_version(line)
+    return LINE_LABELS[line] if v is None else f"{'Lot' if kind in m.LOT_KINDS else 'Release'} {v}"
+
+
+def line_already(line: str, on: bool) -> str:
+    v = line_version(line)
+    if v is None:
+        return LINE_ALREADY[(line, on)]
+    return f"la release {v} tourne déjà" if on else f"la release {v} est déjà en pause"
 
 
 def line_running(m, line: str) -> bool:
@@ -106,15 +135,16 @@ def line_set(raw: dict) -> dict:
     """Arrêter ou relancer une ligne de production : le même geste que les interrupteurs (refus « déjà … » sans écriture, puis l'acte de la v1)."""
     _only(raw, ("line", "enabled"))
     line, on = raw.get("line"), raw.get("enabled")
-    if line not in LINES:
-        raise Refused(400, refusal("invalid", "line : improve", "line"))
+    m = v1.load()
+    v = line_version(line) if isinstance(line, str) else None
+    if line != "improve" and (v is None or v not in open_versions(m)):
+        raise Refused(400, refusal("invalid", "line : improve ou release:<version ouverte>", "line"))
     if not isinstance(on, bool):
         raise Refused(400, refusal("invalid", "enabled : true ou false", "enabled"))
-    m = v1.load()
     with _lock:
         if line_running(m, line) == on:
-            raise Refused(409, refusal("conflict", LINE_ALREADY[(line, on)]))
-        _act(m, LINE_ACTS[line], {"off": not on})
+            raise Refused(409, refusal("conflict", line_already(line, on)))
+        _act(m, LINE_ACTS[line] if v is None else "/api/release/line", {"off": not on} if v is None else {"version": v, "off": not on})
     return {"task": line}
 
 

@@ -474,6 +474,20 @@ roadmap, the traces), and you write it in your journal. Never a number given
 by hand to a provisional release, never a provisional name for `<to>`.
 
 ## Drive
+**A release en pause** (`operating/RELEASE_OFF/<version>`, one file per release, its
+first line the motif; the Director pauses and relaunches it from the v2's
+Interrupteurs › Lignes de production or the head of its page, the same gesture as
+the auto-improvement; only he lifts it): it gets **no session, no step, no merge
+request** from you: no builder, musician or step of it (grill, review, mise au
+carré, Release Manager), no `bin/build` onto it, no merge of it or into it asked.
+Its conversations go on (a turn in its threads still runs). `bin/guildery spawn`
+refuses its sessions with exit 3 anyway (`--force` and `--resume` included;
+« release <v> en pause (operating/RELEASE_OFF/<v>) : <motif> »), but only for a
+session whose release is known (`--release`, its `release-*` thread, `--resume`,
+or the ledger for its items): one started without any of these passes, nothing is
+guessed, so give every session of a release its `--release`. Your drive verdict
+names each release en pause, « en pause », and moves on to the next level.
+
 The heartbeat's `drive` mail comes with a snapshot (sessions running, open
 release PRs, open asks, live stacks, quota). Work down this list and stop at
 the first level that gives you enough to do, keeping at most the snapshot's cap

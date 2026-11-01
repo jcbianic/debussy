@@ -288,6 +288,7 @@ export const L = {
     readFailed: (m: string) => `Les interrupteurs ne sont pas lisibles : ${m}`, since: (t: string) => `depuis ${t}`, confirm: "Confirmer", cancel: "Annuler", working: "…", done: "Fait.",
     failed: "Refusé", halt: "À l'arrêt", running: "En marche", hardstop: "Arrêt de quota", hardstopText: "Le quota hebdomadaire a atteint son arrêt dur : rien ne démarre. « Reprendre » le lève avec la pause.",
     lines: "Lignes de production", linesIntro: "Chaque ligne s'arrête et repart d'un même geste ; à l'arrêt, son motif et son heure.",
+    releaseLine: "Ligne de production de la release", releasePaused: "Release en pause",
     actions: "Gestes", wake: "Réveiller le governor", wakeHint: "Le governor cherche du travail maintenant, comme à chaque battement.", wakeHalted: "La Guildery est à l'arrêt : reprends d'abord.",
     quota: "Relire le quota", quotaHint: "Relire le quota maintenant, sans attendre le cache (changement de compte, fenêtre remise à zéro).",
     gh: "Relire GitHub", ghHint: "Relire les issues, PR et releases sans attendre la boucle.",

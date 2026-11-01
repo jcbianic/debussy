@@ -7,6 +7,7 @@ bridge/outbox/*
 !bridge/outbox/.gitkeep
 operating/PAUSE
 operating/NO_IMPROVE
+operating/RELEASE_OFF/
 operating/DISCORD_OFF
 operating/REMOTE_ON
 operating/REMOTE_HOLD

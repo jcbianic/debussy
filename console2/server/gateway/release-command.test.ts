@@ -115,11 +115,13 @@ test("switch-set : un des quatre interrupteurs, enabled booléen", () => {
   bad({ kind: "switch-set", name: "pause", enabled: true, reason: "x" }, "reason");
 });
 
-test("line-set : une ligne de production (improve), enabled booléen", () => {
+test("line-set : une ligne de production (improve ou release:<version>), enabled booléen", () => {
   assert.deepEqual(parseReleaseCommand({ kind: "line-set", line: "improve", enabled: false }), { kind: "line-set", line: "improve", enabled: false });
   assert.deepEqual(parseReleaseCommand({ kind: "line-set", line: "improve", enabled: true }), { kind: "line-set", line: "improve", enabled: true });
   bad({ kind: "line-set", line: "pause", enabled: false }, "line");
-  bad({ kind: "line-set", line: "release:1.6.0", enabled: false }, "line");
+  assert.deepEqual(parseReleaseCommand({ kind: "line-set", line: "release:1.5.2", enabled: false }), { kind: "line-set", line: "release:1.5.2", enabled: false });
+  assert.deepEqual(parseReleaseCommand({ kind: "line-set", line: "release:auto-2026-10-31", enabled: true }), { kind: "line-set", line: "release:auto-2026-10-31", enabled: true });
+  for (const line of ["release:", "release", "release:1.5 2", "release:../x", "release:1.5.2/x", `release:${"1".repeat(41)}`, "Release:1.5.2", "improve:1", 3, null]) bad({ kind: "line-set", line, enabled: false }, "line");
   bad({ kind: "line-set", enabled: false }, "line");
   bad({ kind: "line-set", line: "improve" }, "enabled");
   bad({ kind: "line-set", line: "improve", enabled: "off" }, "enabled");

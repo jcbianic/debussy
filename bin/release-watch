@@ -24,7 +24,9 @@ governor, once per release (state `number`: {at, head}), in the release-<v>
 thread, « [@release-watch] numéroter <v> »: his turn runs bin/release-rename
 --number, never this scan, which runs under the tick's lock. Not while operating/PAUSE
 is there; no `ci` while Répétitions are off (operating/NO_VERIFY), the gesture
-then waits. Each gesture is an event `release.close.<ci|notes|number>` and a line of
+then waits. A release en pause (operating/RELEASE_OFF/<v>, its card or the v2's
+line-set) gets neither gesture nor wake from `scan`, nor a `check` pass, until he
+relaunches it. Each gesture is an event `release.close.<ci|notes|number>` and a line of
 the Release Manager's next wake (« Gestes du tick »), which says it once in the
 release thread.
 
@@ -126,6 +128,7 @@ RELEASE_V = re.compile(rf"\d+\.\d+\.\d+|{RS.PROVISIONAL.pattern}")
 REVIEW = re.compile(r"^\s*#*\s*Guildery review", re.I)   # bin/console guildery_review, bin/auto-merge
 PAUSE = HOME / "operating/PAUSE"          # no gesture at all (bin/tick stops before anyway)
 NO_VERIFY = HOME / "operating/NO_VERIFY"  # Répétitions à l'arrêt (bin/verify): no make ci asked
+RELEASE_OFF = HOME / "operating/RELEASE_OFF"   # a release en pause (its card, the v2's line-set): no gesture, no wake, no check pass on it
 CLOSE_LOG_KEEP = 20
 VERIFY_ASK_TIMEOUT_S = 600   # bin/verify release prepares its worktree (fetch, checkout) under the queue lock
 VERIFY_BIN = HOME / "bin/verify"
@@ -134,6 +137,14 @@ MOVES = HOME / "operating/release-moves.json"   # merged PRs filed under another
 
 def role(v: str) -> str:
     return f"release-manager-{v}"
+
+
+def paused(v: str) -> str | None:
+    """The motif of a release en pause (operating/RELEASE_OFF/<v>'s first line, « » if empty), None while it runs."""
+    try:
+        return next(iter((RELEASE_OFF / v).read_text().strip().splitlines()), "").strip()
+    except OSError:
+        return None
 
 
 def prs_to_main() -> dict | None:
@@ -439,6 +450,9 @@ def scan() -> dict | None:
     workers, cap = sum(1 for s in running if s.get("worker")), int(C["DRIVE_MAX_WORKERS"] or 0)
     msgs = None   # the bridge's messages (the review's answers), read once if a release needs them
     for v, pr in sorted(prs.items()):
+        if (why_off := paused(v)) is not None:
+            print(f"release-watch {v}: en pause (operating/RELEASE_OFF/{v}){f' : {why_off}' if why_off else ''}: no gesture, no wake")
+            continue
         path = STATE / f"{v}.json"
         st = VQ.read_json(path) or {}
         msgs = msgs if msgs is not None else RS.box_messages()
@@ -817,6 +831,9 @@ def check(prs: dict | None = None, dry: bool = False) -> None:
         print("release-watch check: no open release")
         return
     v, title, sha = head
+    if (why_off := paused(v)) is not None:
+        print(f"release-watch check {v}: en pause (operating/RELEASE_OFF/{v}){f' : {why_off}' if why_off else ''}: nothing checked")
+        return
     msgs = RS.box_messages()
     doc, ans = RS.read_doc(RS.GRILLS, v, "questions"), RS.answers(msgs, "grill", v, "question")
     gate = RS.grill_gate(doc, ans, RS.grill_waiver(v))

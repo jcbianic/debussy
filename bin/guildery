@@ -102,7 +102,10 @@ guildery spawn <role> [opts] -- <prompt…>
     conversation turn), runtime/quota.hardstop or usage check 3 (the weekly hard
     cap), usage check 4 (quota unknown; QUOTA_UNKNOWN_ALLOW, same form, or
     --force-unknown), operating/NO_BUILD for a chantier, operating/NO_IMPROVE for an
-    improve-* (--force and --resume included; no Go queued), the pace without --force.
+    improve-* (--force and --resume included; no Go queued), operating/RELEASE_OFF/<v>
+    for a session of release <v> (the release its record carries; --force and --resume
+    included; a conversation turn passes, a session with no known release too), the
+    pace without --force.
     Also exit 3, a chantier queued without --force (a chantier started less than
     SPAWN_GAP_S ago, machine_saturation, or other chantiers already waiting there,
     a release-manager-* excepted): it waits in runtime/spawn-queue/ and the tick
@@ -454,6 +457,19 @@ cmd_spawn() {
           [.[] | (.scope | objects) | select((.release // "") != "" and any((.items // [])[]; . as $i | any($it[]; . == $i))) | .release]
           | unique | if length == 1 then .[0] else empty end
         end')
+  fi
+  # Release en pause (operating/RELEASE_OFF/<version>: its card, the v2's line-set
+  # "release:<version>"): no session of that release starts, a resume included,
+  # --force or not; a conversation turn (--thread) still runs, he still talks to
+  # it. The release is the one the record would carry (above): a session with no
+  # known release passes, nothing is guessed. A lot's branch auto/<d>, deps/<m>
+  # is its version auto-<d>, deps-<m>.
+  local lane=$release; case $lane in auto/*|deps/*) lane=${lane/\//-} ;; esac
+  if [ -n "$lane" ] && [ -z "$thread" ] && [[ $lane =~ ^[A-Za-z0-9._-]{1,40}$ ]] && [ -f "$GUILDERY_HOME/operating/RELEASE_OFF/$lane" ]; then
+    rm -f "$prompt"
+    motif=$(sed -n '/[^[:space:]]/{s/^[[:space:]]*//;s/[[:space:]]*$//;p;q}' "$GUILDERY_HOME/operating/RELEASE_OFF/$lane")
+    echo "refusing to spawn $role: release $lane en pause (operating/RELEASE_OFF/$lane)${motif:+ : $motif}; wait for the Director to relaunch it, don't retry" >&2
+    exit 3
   fi
   local worker=false; if is_worker "$role" "$thread"; then worker=true; fi
 

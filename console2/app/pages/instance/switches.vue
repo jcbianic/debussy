@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Receipt } from "@contract";
 import type { LineView, ReleaseCommand } from "../../../contract-guildery/releases";
-import { BUDGET_CHOICES, BUDGET_LEVELS, LINES, SWITCHES, SWITCH_ORDER, budgetCommand, budgetForm, haltOf, isoToParis, lineCommand, switchCommand, type BudgetForm } from "~/utils/switches";
+import { BUDGET_CHOICES, BUDGET_LEVELS, SWITCHES, SWITCH_ORDER, budgetCommand, budgetForm, haltOf, isoToParis, lineCommand, lineMeta, switchCommand, type BudgetForm } from "~/utils/switches";
 
 const { gw } = useConsole();
 const { view, error, busy, live, can, act } = useSwitches();
@@ -30,7 +30,7 @@ const pauseResumable = computed(() => !!halt.value);
 // Une ligne de production : le même geste, l'arrêt se confirme toujours.
 const lineKey = (l: LineView) => `line:${l.line}`;
 function toggleLine(l: LineView, enabled: boolean) {
-  const meta = LINES[l.line];
+  const meta = lineMeta(l.line);
   if (!enabled && asking.value !== lineKey(l)) { asking.value = lineKey(l); return; }
   void run(lineKey(l), lineCommand(l.line, enabled), enabled ? meta.resume : meta.cut);
 }
@@ -95,9 +95,9 @@ async function applyBudget() {
         <div v-for="l in view.lines" :key="l.line" class="field" :data-off="!l.enabled || undefined">
           <div class="fl">
             <b>{{ l.label }}</b>
-            <small>{{ l.enabled ? LINES[l.line].on : LINES[l.line].off }}<template v-if="!l.enabled && l.since"> · {{ L.switches.since(clock(l.since)) }}</template></small>
+            <small>{{ l.enabled ? lineMeta(l.line).on : lineMeta(l.line).off }}<template v-if="!l.enabled && l.since"> · {{ L.switches.since(clock(l.since)) }}</template></small>
             <small v-if="!l.enabled && l.text">{{ l.text }}</small>
-            <small v-if="asking === lineKey(l)" class="ask" role="alert">{{ LINES[l.line].confirm }}</small>
+            <small v-if="asking === lineKey(l)" class="ask" role="alert">{{ lineMeta(l.line).confirm }}</small>
           </div>
           <div class="acts">
             <template v-if="l.enabled">
@@ -105,9 +105,9 @@ async function applyBudget() {
                 <UButton :label="L.switches.confirm" color="error" size="sm" :loading="busy[lineKey(l)]" @click="toggleLine(l, false)" />
                 <UButton :label="L.switches.cancel" color="neutral" variant="ghost" size="sm" @click="asking = ''" />
               </template>
-              <UButton v-else :label="LINES[l.line].cut" color="neutral" variant="outline" size="sm" :disabled="!can('line-set')" :loading="busy[lineKey(l)]" @click="toggleLine(l, false)" />
+              <UButton v-else :label="lineMeta(l.line).cut" color="neutral" variant="outline" size="sm" :disabled="!can('line-set')" :loading="busy[lineKey(l)]" @click="toggleLine(l, false)" />
             </template>
-            <UButton v-else :label="LINES[l.line].resume" color="primary" size="sm" :disabled="!can('line-set')" :loading="busy[lineKey(l)]" @click="toggleLine(l, true)" />
+            <UButton v-else :label="lineMeta(l.line).resume" color="primary" size="sm" :disabled="!can('line-set')" :loading="busy[lineKey(l)]" @click="toggleLine(l, true)" />
           </div>
         </div>
       </section>

@@ -719,6 +719,10 @@ act "$here/brief" scan >>"$tick_log" 2>&1 || log "brief scan failed rc=$?"
 #     or `sync` (sync_releases); an id not among them or a script missing is a
 #     log line, the others still run; an empty list skips 5a'. A file absent or
 #     not of that form: the list written here, today's.
+#     A release en pause (operating/RELEASE_OFF/<v>: its card, the v2's
+#     line-set) gets no step: no sync asked here, its sessions refused by
+#     bin/guildery spawn (exit 3, the request stays), release-watch skips it;
+#     the step line names it.
 sync_dir="$RUNTIME/sync"
 sync_releases() {
   local main ref v req roles merged open_ms br lots
@@ -732,6 +736,7 @@ sync_releases() {
   while read -r ref; do
     v=${ref#refs/remotes/origin/release/}; req="$GUILDERY_HOME/bridge/straighten/$v.request"
     [[ $v =~ ^[A-Za-z0-9._-]{1,40}$ ]] || continue
+    [ -e "$GUILDERY_HOME/operating/RELEASE_OFF/$v" ] && continue   # en pause: no step
     [ "$(cat "$sync_dir/$v.main" 2>/dev/null)" = "$main" ] && continue
     git -C "$INKLYNE_DIR" merge-base --is-ancestor "$main" "$ref" && continue   # up to date
     # Ancestry means merged only once its milestone is closed: a release just
@@ -756,6 +761,7 @@ sync_releases() {
     [[ $br =~ ^auto/([0-9]{4}-[0-9]{2}-[0-9]{2}(-[0-9]+)?)$ ]] || continue
     v=auto-${BASH_REMATCH[1]}; ref=refs/remotes/origin/$br; req="$GUILDERY_HOME/bridge/straighten/$v.request"
     git -C "$INKLYNE_DIR" rev-parse -q --verify "$ref" >/dev/null || continue
+    [ -e "$GUILDERY_HOME/operating/RELEASE_OFF/$v" ] && continue   # en pause: no step
     [ "$(cat "$sync_dir/$v.main" 2>/dev/null)" = "$main" ] && continue
     git -C "$INKLYNE_DIR" merge-base --is-ancestor "$main" "$ref" && continue   # up to date
     grep -qxF -e "straighten-$v" -e "sync-$v" <<<"$roles" && continue
@@ -777,7 +783,8 @@ read_release_steps() { # → release_steps: the file's list, or the default
 if [ -n "$no_build" ]; then step "5a' release steps: skipped (operating/NO_BUILD)"; log "build off: release-step scans skipped (operating/NO_BUILD)"
 else
   read_release_steps
-  step "5a' release steps: ${release_steps[*]:-none}"
+  release_off=$(find "$GUILDERY_HOME/operating/RELEASE_OFF" -maxdepth 1 -type f -printf '%f ' 2>/dev/null | sed 's/ $//') || release_off=""
+  step "5a' release steps: ${release_steps[*]:-none}${release_off:+ (en pause, no step: $release_off)}"
   [ ${#release_steps[@]} -gt 0 ] || log "no release steps (operating/pipeline.json)"
   for id in "${release_steps[@]}"; do
     case $id in

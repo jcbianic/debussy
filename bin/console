@@ -24,7 +24,8 @@ a reply to a proposal) is written to bridge/inbox/ like a Discord message, and
 the governor applies it with a trace (Mauricio's rule: an answer is recorded,
 then applied). The exceptions: PAUSE, the kill-switch (« Reprendre » also
 removes runtime/quota.hardstop), DISCORD_OFF, NO_BUILD (« Concerts »), NO_IMPROVE
-(« Auto-amélioration »: lifted by its switch or by deleting the file) and
+(« Auto-amélioration »: lifted by its switch or by deleting the file),
+RELEASE_OFF/<version> (a release's line, « en pause » on its card) and
 NO_VERIFY (« Répétitions »), which are files, and the remote access (« Couper »
 writes REMOTE_HOLD, « Rouvrir » removes it, « Autoriser… »/« Retirer » edit
 operating/remote-devices.json); his « Passer en tête » of a request in the verification queue
@@ -156,6 +157,7 @@ DISCORD_OFF = Path(C["DISCORD_OFF_FILE"])   # nothing posted to Discord while it
 NO_BUILD = HOME / "operating/NO_BUILD"   # orchestre à l'arrêt: no chantier spawns (bin/guildery, bin/tick)
 NO_IMPROVE = HOME / "operating/NO_IMPROVE"   # auto-amélioration en pause (« Auto-amélioration » in État, or by hand): no improve-* spawn, landing, framing, Go, idea (bin/guildery, bin/tick, bin/compact); lifted by the switch or by deleting the file
 NO_VERIFY = HOME / "operating/NO_VERIFY"   # Répétitions à l'arrêt: bin/verify's worker takes no request
+RELEASE_OFF = HOME / "operating/RELEASE_OFF"   # a release en pause: one file per version (POST /api/release/line, its card, the v2's line-set): no session of it, no step, no Livraison gesture, no prefetch nor make ci (bin/guildery, bin/tick, bin/release-watch, bin/verify); its conversations go on
 REMOTE_HOLD = HOME / "operating/REMOTE_HOLD"   # the remote access cut (Discord `REMOTE OFF`, bin/responder, or « Couper ») until `REMOTE ON` or « Rouvrir »
 DEVICES_FILE = HOME / "operating/remote-devices.json"   # {ip: name}: the remote devices authorised from the console (0600)
 BUDGET = HOME / "operating/budget.json"   # read by guildery.conf: the same numbers for every script
@@ -566,6 +568,14 @@ def improve_off_msg() -> str:
     """The refusal while operating/NO_IMPROVE holds: its motif is the file's first line (bin/guildery, bin/compact say the same)."""
     motif = next(iter(read(NO_IMPROVE).strip().splitlines()), "").strip()
     return "auto-amélioration en pause (operating/NO_IMPROVE)" + (f" : {motif}" if motif else "")
+
+
+def release_off() -> dict:
+    """The releases en pause: {version: the flag's first line} (operating/RELEASE_OFF/<version>)."""
+    try:
+        return {p.name: next(iter(read(p).strip().splitlines()), "").strip()[:300] for p in sorted(RELEASE_OFF.iterdir()) if p.is_file()}
+    except OSError:
+        return {}
 
 
 # ---------------------------------------------------------------- file state
@@ -5389,7 +5399,7 @@ def watched_signature() -> tuple[str, str, str]:
              RUNTIME / "drive/state.json", RUNTIME / "drive/verdict.json"]
     dirs = [INBOX, INBOX / "processed", OUTBOX, OUTBOX / "sent", MAIL, SESSIONS, LOG / "proposals",
             LOG / "daily", LOG / "weekly", HOME / "memory/journal", BRIEFS, HOME / "bridge/review", CONVERSATIONS, SUMMARIES,
-            RS.GRILLS, RS.REVIEWS, RS.STRAIGHTEN, RS.ARCHIVES]
+            RS.GRILLS, RS.REVIEWS, RS.STRAIGHTEN, RS.ARCHIVES, RELEASE_OFF]
     # The stacks (state.stacks, state.portal): a stack added or removed (its name), the files
     # directly under runtime/stacks (portal.token) and, per stack, the files stacks() reads;
     # never its run.log nor deploy.log, which grow at every line a live stack writes.
@@ -6270,6 +6280,7 @@ def build_state() -> dict:
         "build_off": {"on": NO_BUILD.exists(), "text": read(NO_BUILD).strip()[:300]},
         "improve_off": {"on": NO_IMPROVE.exists(), "text": read(NO_IMPROVE).strip()[:300]},   # auto-amélioration suspendue: the board is frozen
         "verify_off": {"on": NO_VERIFY.exists(), "text": read(NO_VERIFY).strip()[:300]},
+        "release_off": release_off(),   # the releases en pause, {version: motif}: their card says « en pause »
         "heartbeat": heartbeat(),   # the tick's last run: the page warns when it stopped
         "remote": REMOTE.view(),   # État › Accès distant
         "budget": budget(), "quota": q, "max_workers": live["DRIVE_MAX_WORKERS"], "drive_every_min": live["DRIVE_EVERY_MIN"],
@@ -6908,6 +6919,22 @@ def act(path: str, d: dict) -> dict:
             NO_IMPROVE.unlink(missing_ok=True)
         STATE.bump()
         return {"improve_off": NO_IMPROVE.exists()}
+
+    if path == "/api/release/line":
+        # A release's line (its card, the v2's line-set "release:<v>"): off, operating/RELEASE_OFF/<v>, no session of it
+        # starts (bin/guildery, conversation turns excepted), no step (bin/tick 5a'), no Livraison gesture nor check
+        # (bin/release-watch), no prefetch and its queued make ci waits (bin/verify). An open release or lot only.
+        version = one_line(d.get("version"), 40)
+        if not version or not any(r["version"] == version for r in CACHE["gh"] or []):
+            raise ValueError("release inconnue ou déjà mergée dans main")
+        flag = RELEASE_OFF / version
+        if d.get("off"):
+            RELEASE_OFF.mkdir(parents=True, exist_ok=True)
+            flag.write_text(f"release {version} en pause par le Director via la console {now_iso()}\n")
+        else:
+            flag.unlink(missing_ok=True)
+        STATE.bump()
+        return {"release_off": flag.exists()}
 
     if path == "/api/verify":
         # Répétitions: off, bin/verify's worker takes no new request (the run in the slot finishes,

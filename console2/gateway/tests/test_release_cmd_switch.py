@@ -25,8 +25,11 @@ def fresh(monkeypatch):
     monkeypatch.setattr(m, "start_verify_worker", lambda: calls.__setitem__("verify", calls.get("verify", 0) + 1))
     yield calls
     sw._recent.clear()
-    for p in (m.PAUSE, m.NO_BUILD, m.NO_VERIFY, m.DISCORD_OFF, m.HARDSTOP, m.BUDGET, m.NO_IMPROVE):
+    for p in (m.PAUSE, m.NO_BUILD, m.NO_VERIFY, m.DISCORD_OFF, m.HARDSTOP, m.BUDGET, m.NO_IMPROVE, HOME / "runtime/console-gh.json"):
         p.unlink(missing_ok=True)
+    for p in m.RELEASE_OFF.glob("*") if m.RELEASE_OFF.exists() else []:
+        p.unlink()
+    m.CACHE["gh"] = None
     rel.forget()
 
 
@@ -218,10 +221,57 @@ def test_a_line_stopped_elsewhere_shows_its_motive_and_resumes_from_here():
 
 
 @pytest.mark.parametrize("raw,field", [
-    ({"line": "release", "enabled": False}, "line"), ({"line": "pause", "enabled": False}, "line"), ({"enabled": False}, "line"),
+    ({"line": "release", "enabled": False}, "line"), ({"line": "release:", "enabled": False}, "line"), ({"line": "release:9.9.9", "enabled": False}, "line"), ({"line": 3, "enabled": False}, "line"), ({"line": "pause", "enabled": False}, "line"), ({"enabled": False}, "line"),
     ({"line": "improve"}, "enabled"), ({"line": "improve", "enabled": "off"}, "enabled"), ({"line": "improve", "enabled": False, "name": "x"}, "name"),
 ])
 def test_invalid_line_commands_are_refused_without_writing(raw, field):
     before = tree()
     r = cmd("line-set", **raw)
     assert r.status_code == 400 and r.json()["error"]["field"] == field and tree() == before
+
+
+# ── la ligne d'une release (2026-10-31-d17) : operating/RELEASE_OFF/<version>, par l'acte /api/release/line de la v1 ──
+def open_releases(*versions, **lots):
+    """Le cache GitHub de la v1 avec ces versions ouvertes ; `lots` : version -> kind (auto, deps)."""
+    rows = [{"branch": f"release/{v}", "version": v} for v in versions] + [{"branch": f"release/{v}", "version": v, "kind": k} for v, k in lots.items()]
+    put("runtime/console-gh.json", json.dumps({"gh": rows, "newrel": None, "roadmap": None, "deps": [], "gh_at": 1}))
+    rel.forget()
+
+
+def test_a_release_line_is_paused_and_resumed_by_the_v1_act():
+    open_releases("1.5.2")
+    m = v1.load()
+    flag = m.RELEASE_OFF / "1.5.2"
+    assert line("release:1.5.2") == {"line": "release:1.5.2", "label": "Release 1.5.2", "enabled": True}
+    r = cmd("line-set", line="release:1.5.2", enabled=False)
+    assert r.status_code == 200 and r.json()["ok"] is True and r.json()["task"] == "release:1.5.2", r.json()
+    assert flag.read_text().startswith("release 1.5.2 en pause par le Director via la console ") and not m.NO_IMPROVE.exists()
+    got = line("release:1.5.2")
+    assert got["enabled"] is False and got["since"] and got["text"].startswith("release 1.5.2 en pause par le Director") and line()["enabled"] is True
+    before = tree()
+    r = cmd("line-set", line="release:1.5.2", enabled=False)   # déjà en pause : rien n'est réécrit
+    assert r.status_code == 409 and r.json()["error"]["message"] == "la release 1.5.2 est déjà en pause" and tree() == before
+    assert cmd("line-set", line="release:1.5.2", enabled=True).status_code == 200
+    assert not flag.exists() and line("release:1.5.2")["enabled"] is True
+    r = cmd("line-set", line="release:1.5.2", enabled=True)
+    assert r.status_code == 409 and r.json()["error"]["message"] == "la release 1.5.2 tourne déjà"
+
+
+def test_an_unknown_or_merged_release_is_refused_without_writing():
+    open_releases("1.5.2")
+    before = tree()
+    for v in ("1.4.0", "../1.5.2", "1.5"):
+        r = cmd("line-set", line=f"release:{v}", enabled=False)
+        assert r.status_code == 400 and r.json()["error"]["field"] == "line" and "release:<version ouverte>" in r.json()["error"]["message"]
+    assert tree() == before and not (v1.load().RELEASE_OFF / "1.4.0").exists()
+
+
+def test_the_lines_list_every_open_version_and_name_the_lots():
+    open_releases("1.5.2", **{"auto-2026-10-31": "auto", "deps-2026-10": "deps"})
+    put("operating/RELEASE_OFF/auto-2026-10-31", "lot en pause\n")   # posé ailleurs : son motif se lit, la console le relance
+    got = {x["line"]: x for x in switches.view().dump()["lines"]}
+    assert list(got) == ["improve", "release:1.5.2", "release:auto-2026-10-31", "release:deps-2026-10"]
+    assert got["release:1.5.2"]["label"] == "Release 1.5.2" and got["release:deps-2026-10"]["label"] == "Lot deps-2026-10"
+    assert got["release:auto-2026-10-31"]["enabled"] is False and got["release:auto-2026-10-31"]["text"] == "lot en pause"
+    assert cmd("line-set", line="release:auto-2026-10-31", enabled=True).status_code == 200
+    assert not (HOME / "operating/RELEASE_OFF/auto-2026-10-31").exists()

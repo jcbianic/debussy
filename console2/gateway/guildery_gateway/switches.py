@@ -1,6 +1,6 @@
 """F3 : l'état des interrupteurs de la v1 (GET /api/switches, extension Guildery, contract-guildery/releases.ts `SwitchesView`), lu dans les mêmes
 fichiers-drapeaux que la page de la v1 (`state()` de bin/console : paused, hardstop, discord_off, build_off, improve_off, verify_off, budget), et
-les lignes de production (`lines` : l'auto-amélioration, operating/NO_IMPROVE). Lecture seule, sans appel réseau ; ce qu'un drapeau dit (`text`)
+les lignes de production (`lines` : l'auto-amélioration, operating/NO_IMPROVE, puis chaque release ouverte, operating/RELEASE_OFF/<version>). Lecture seule, sans appel réseau ; ce qu'un drapeau dit (`text`)
 est la première ligne que la v1 y a écrite. Les commandes qui les basculent sont dans release_cmd_switch.py ; `commands` n'annonce que celles qui
 sont enregistrées."""
 from __future__ import annotations
@@ -8,16 +8,18 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import datetime, timezone
-from typing import Literal
+from typing import Annotated, Literal
+
+from pydantic import StringConstraints
 
 from . import v1
 from .clock import now_iso, utc
 from .models import View
-from .release_cmd_switch import LINE_LABELS, LINES, SWITCHES, enabled, line_flag
+from .release_cmd_switch import LINES, SWITCHES, enabled, line_flag, line_label, open_versions, release_line
 from .release_commands import HANDLERS
 
 SwitchName = Literal["pause", "build", "discord", "verify"]
-LineName = Literal["improve"]
+LineName = Annotated[str, StringConstraints(pattern=r"^(improve|release:.+)$")]   # improve, ou release:<version ouverte>
 SWITCH_KINDS = ("switch-set", "line-set", "wake", "quota-reread", "gh-refresh", "budget-set")
 
 
@@ -108,7 +110,11 @@ def view() -> SwitchesView:
     lines = []
     for line in LINES:
         off, since, text = _stop(line_flag(m, line))
-        lines.append(LineView(line=line, label=LINE_LABELS[line], enabled=not off, since=since, text=text))
+        lines.append(LineView(line=line, label=line_label(m, line), enabled=not off, since=since, text=text))
+    for version, kind in open_versions(m).items():
+        line = release_line(version)
+        off, since, text = _stop(line_flag(m, line))
+        lines.append(LineView(line=line, label=line_label(m, line, kind), enabled=not off, since=since, text=text))
     body = SwitchesView(rev="", at=now_iso(), switches=rows, hardstop=StopView(on=hs[0], since=hs[1], text=hs[2]),
                         lines=lines, budget=_budget(m),
                         commands=[k for k in SWITCH_KINDS if k in HANDLERS] or None)

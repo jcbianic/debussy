@@ -159,15 +159,17 @@ export type ReleaseCommand =
   | { kind: "mail-send"; to: string; text: string; thread?: string }                          // = /api/message : au maestro (governor) ou à un département, dans un fil (le plus récent du département par défaut)
   | { kind: "pr-verdict"; id: string; pr: number; verdict: PullVerdictKind; note?: string; proof?: string } // = /api/pr : id = la release de la PR ; changes et question veulent une note
   | { kind: "switch-set"; name: SwitchName; enabled: boolean }                                 // = /api/pause|build|discord|verify : enabled = la chose marche (false : pause posée, orchestre coupé...)
-  | { kind: "line-set"; line: LineName; enabled: boolean }                                     // = /api/improve : une ligne de production (improve : l'auto-amélioration) ; enabled = elle tourne (false : arrêtée)
+  | { kind: "line-set"; line: LineName; enabled: boolean }                                     // = /api/improve (improve : l'auto-amélioration) ou /api/release/line (release:<version> : une release ouverte) ; enabled = elle tourne (false : arrêtée)
   | { kind: "wake" }                                                                          // = /api/wake : le governor cherche du travail maintenant
   | { kind: "quota-reread" }                                                                 // = /api/quota/refresh : relire le quota sans attendre le cache (autre kind que le `quota-refresh` du contrat vendu, que la passerelle ne sert pas)
   | { kind: "gh-refresh" }                                                                    // = /api/refresh : relire GitHub
   | { kind: "budget-set"; week?: BudgetLevelSet; fiveHour?: BudgetLevelSet; maxWorkers?: number; note?: string }; // = /api/budget : un niveau absent est « normal » ; tout normal efface la consigne
 export const SWITCH_NAMES = ["pause", "build", "discord", "verify"] as const;
 export type SwitchName = (typeof SWITCH_NAMES)[number];
-export const LINE_NAMES = ["improve"] as const;
-export type LineName = (typeof LINE_NAMES)[number];
+export type LineName = "improve" | `release:${string}`;   // improve : l'auto-amélioration ; release:<version> : une release (ou un lot) ouverte
+export const RELEASE_LINE_PREFIX = "release:";
+export const RELEASE_LINE = /^release:[A-Za-z0-9._-]{1,40}$/;
+export const releaseLine = (version: string): LineName => `${RELEASE_LINE_PREFIX}${version}`;
 export const BUDGET_MODES = ["burn", "frugal", "normal"] as const;
 export type BudgetMode = (typeof BUDGET_MODES)[number];
 export type BudgetLevelSet = { mode: BudgetMode; until?: string; capPct?: number };   // until : date ISO, dans le futur, 8 jours au plus (refus de la v1 sinon)
@@ -317,7 +319,7 @@ export function parseReleaseCommand(raw: unknown): ReleaseCommand {
     }
     case "line-set": {
       only(["line", "enabled"]);
-      if (!(LINE_NAMES as readonly unknown[]).includes(c.line)) throw new ContractError("line : improve", "line");
+      if (c.line !== "improve" && !(typeof c.line === "string" && RELEASE_LINE.test(c.line))) throw new ContractError("line : improve ou release:<version>", "line");
       if (typeof c.enabled !== "boolean") throw new ContractError("enabled : true ou false", "enabled");
       return { kind, line: c.line as LineName, enabled: c.enabled };
     }
@@ -364,7 +366,7 @@ export type SwitchesView = {
   rev: string; at: string;
   switches: SwitchView[];
   hardstop: StopView;      // l'arrêt dur du quota hebdomadaire (bin/tick) : « Reprendre » le lève avec la pause
-  lines: LineView[];       // les lignes de production, chacune arrêtée et relancée par line-set (operating/NO_IMPROVE pour l'auto-amélioration)
+  lines: LineView[];       // les lignes de production, chacune arrêtée et relancée par line-set (operating/NO_IMPROVE pour l'auto-amélioration, operating/RELEASE_OFF/<version> pour une release)
   budget?: BudgetView;
   commands?: ReleaseCommandKind[];   // ceux de ces kinds que la passerelle sert
 };

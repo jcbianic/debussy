@@ -25,12 +25,18 @@ export function haltOf(view: Pick<SwitchesView, "switches" | "hardstop">): { lab
 // La commande d'un interrupteur : `enabled` dit l'état voulu. « Reprendre » (pause) reste offert tant que l'arrêt dur dure.
 export const switchCommand = (name: SwitchName, enabled: boolean): ReleaseCommand => ({ kind: "switch-set", name, enabled });
 
-// Les lignes de production (`SwitchesView.lines`, le nom vient de la passerelle) : le même interrupteur, l'arrêt se confirme.
-export const LINES: Record<LineName, Omit<SwitchMeta, "label">> = {
+// Les lignes de production (`SwitchesView.lines`, le nom vient de la passerelle) : le même interrupteur, l'arrêt se confirme. `improve` a ses mots ; une release (`release:<version>`) a les siens.
+export const LINES: Record<"improve", Omit<SwitchMeta, "label">> = {
   improve: { on: "En marche : les améliorations démarrent et atterrissent.", off: "À l'arrêt : aucune amélioration ne démarre ni n'atterrit, les sessions en cours finissent.",
     cut: "Arrêter l'auto-amélioration", resume: "Relancer l'auto-amélioration",
     confirm: "Arrêter l'auto-amélioration ? Aucune amélioration ne démarre ni n'atterrit, les sessions en cours finissent." },
 };
+export const RELEASE_LINE_META: Omit<SwitchMeta, "label"> = {
+  on: "En marche : ses sessions démarrent, ses étapes avancent.", off: "En pause : aucune session de cette release ne démarre, ses étapes et sa livraison attendent ; ses conversations continuent.",
+  cut: "Mettre en pause", resume: "Relancer",
+  confirm: "Mettre cette release en pause ? Aucune session ne démarre, ses étapes et sa livraison attendent (les sessions en cours finissent) ; ses conversations continuent.",
+};
+export const lineMeta = (line: LineName): Omit<SwitchMeta, "label"> => (line === "improve" ? LINES.improve : RELEASE_LINE_META);
 export const lineCommand = (line: LineName, enabled: boolean): ReleaseCommand => ({ kind: "line-set", line, enabled });
 
 // ── la consigne de budget (formulaire) ──

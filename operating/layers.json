@@ -7,7 +7,7 @@
     "bridge/inbox/", "bridge/outbox/", "bridge/asks.md", "bridge/briefs/", "bridge/grills/",
     "bridge/release-reviews/", "bridge/straighten/", "bridge/archives/", "bridge/meetings/",
     "bridge/conversations/",
-    "operating/ledger/", "operating/PAUSE", "operating/NO_IMPROVE", "operating/DISCORD_OFF", "operating/REMOTE_ON", "operating/REMOTE_HOLD",
+    "operating/ledger/", "operating/PAUSE", "operating/NO_IMPROVE", "operating/RELEASE_OFF/", "operating/DISCORD_OFF", "operating/REMOTE_ON", "operating/REMOTE_HOLD",
     "operating/remote-devices.json", "operating/budget.json", "operating/workers.json",
     "operating/production.json", "operating/skin.json", "operating/imagery/"]},
   {"layer": "instance", "paths": [

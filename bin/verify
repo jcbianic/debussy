@@ -42,7 +42,9 @@ ledger, the same commit queued twice is one run.
                                            (flock on runtime/verify/slot.lock makes any number of starts
                                            harmless). None taken while operating/NO_VERIFY exists (Répétitions
                                            à l'arrêt, console switch): the run in the slot finishes, the
-                                           requests wait in the queue
+                                           requests wait in the queue. A request of a release en pause
+                                           (operating/RELEASE_OFF/<v>: its make ci, a lot's, a prefetch onto
+                                           release/<v>) waits in the queue until he relaunches it
   verify kick                              start a worker unless one is alive, as a transient service
                                            guildery-verify-worker-<pid> (kick_worker): bin/tick each pass,
                                            the console; `request`, `release`, `deps`, `auto` kick it too
@@ -59,7 +61,8 @@ ledger, the same commit queued twice is one run.
                                            its latest Guildery review (or the one bin/sweep carried over a
                                            rebase) « ready for Director » and newer than its last commit, its
                                            worktree clean at its head, which has no ci-fast result nor
-                                           request yet; lowest number first, queued without --wait, one per
+                                           request yet, its release not en pause (operating/RELEASE_OFF/<v>);
+                                           lowest number first, queued without --wait, one per
                                            pass, each an event verify.prefetch
 
 Exit codes of `request`, `release`, `deps` and `auto`: 0 green · 1 red · 2 refused at once (dirty
@@ -120,6 +123,9 @@ SLOT, QLOCK, CURRENT = V / "slot.lock", V / "queue.lock", V / "current.json"
 # Répétitions à l'arrêt (console switch, like operating/NO_BUILD for the concerts): while it
 # exists the worker takes no request; `request` still queues and --wait still waits.
 NO_VERIFY = Path(conf["GUILDERY_HOME"]) / "operating/NO_VERIFY"
+# A release en pause (its card, the v2's line-set; one file per version): no prefetch onto release/<v>,
+# and its requests (a release's or a lot's make ci, a prefetch onto release/<v>) wait in the queue.
+RELEASE_OFF = Path(conf["GUILDERY_HOME"]) / "operating/RELEASE_OFF"
 EVENTS = HOME / "memory/log/events"   # verify.healed (prepare_release)
 PARIS = ZoneInfo("Europe/Paris")
 
@@ -623,7 +629,8 @@ def commit_ledger(req: dict) -> dict:
 
 def dequeue() -> dict | None:
     """The next request in VQ.priority() order (the console's and `verify status`'s): the ones
-    put in front, a release's make ci, a deps lot's, an auto lot's, then ci-fast."""
+    put in front, a release's make ci, a deps lot's, an auto lot's, then ci-fast. A request of a
+    release en pause (paused_release) stays in the queue."""
     with Locked(QLOCK):
         reqs = []
         for f in QUEUE.glob("*.json"):
@@ -632,7 +639,8 @@ def dequeue() -> dict | None:
                 log(f"dropping unreadable {f.name}")
                 f.unlink(missing_ok=True)
                 continue
-            reqs.append((VQ.priority(req), f, req))
+            if not paused_release(req):
+                reqs.append((VQ.priority(req), f, req))
         if not reqs:
             return None
         _, f, req = min(reqs, key=lambda x: x[0])
@@ -640,6 +648,15 @@ def dequeue() -> dict | None:
         VQ.write_json(CURRENT, req)   # current.json exists before the queue file goes: dedup never sees a gap
         f.unlink()
         return req
+
+
+def paused_release(req: dict) -> str | None:
+    """The version of a request's release when it is en pause (operating/RELEASE_OFF/<v>), else None: a
+    release's make ci (release), a lot's (auto-<d>, deps-<m>), a prefetch onto release/<v> (base)."""
+    v = str(req.get("release") or (f"auto-{req['auto']}" if req.get("auto") else f"deps-{req['deps']}" if req.get("deps") else ""))
+    if not v and PREFETCH_BASE.fullmatch(base := str(req.get("base") or "")):
+        v = base.removeprefix("release/")
+    return v if re.fullmatch(r"[\w.-]{1,40}", v) and (RELEASE_OFF / v).is_file() else None
 
 
 def yield_to_targeted(req: dict) -> bool:
@@ -862,8 +879,8 @@ def cmd_worker(_: argparse.Namespace) -> int:
             if ran and list(QUEUE.glob("*.json")):
                 log("operating/NO_VERIFY: Répétitions à l'arrêt, the queue waits")
             return 0
-        # A request enqueued while we held the slot saw a live worker and left it to us.
-        if not list(QUEUE.glob("*.json")):
+        # A request enqueued while we held the slot saw a live worker and left it to us; a release en pause's waits.
+        if not [r for r in VQ.queued(RUNTIME) if not paused_release(r)]:
             return 0
 
 
@@ -1076,6 +1093,8 @@ def prefetch() -> int:
         results = [r for x in RESULTS.glob(f"*-pr{n}-{head[:8]}.json") if isinstance(r := VQ.read_json(x), dict)]
         if not prefetch_due(pr, results, queued)[0]:
             continue
+        if (RELEASE_OFF / (pr.get("baseRefName") or "").removeprefix("release/")).is_file():
+            continue   # its release en pause: nothing asked onto it
         branch = pr.get("headRefName") or ""
         wt = INKLYNE / ".claude/worktrees" / branch
         if not branch or not wt.is_dir() or git(wt, "rev-parse", "HEAD").stdout.strip() != head or is_dirty(wt):
@@ -1086,7 +1105,7 @@ def prefetch() -> int:
         ready, why = review_ready(view)
         if not ready:
             continue
-        rid, res = queue_fast({"pr": n, "branch": branch, "worktree": str(wt), "sha": head, "mode": "fast",
+        rid, res = queue_fast({"pr": n, "branch": branch, "worktree": str(wt), "sha": head, "mode": "fast", "base": pr["baseRefName"],
                                "requester": "prefetch", "requested_at": VQ.now_iso()}, wt)
         log(f"prefetch: #{n} → {pr['baseRefName']} {head[:8]}: {why}, no ci-fast: "
             + (f"green in the ledger ({rid})" if res else f"queued as {rid}"))
