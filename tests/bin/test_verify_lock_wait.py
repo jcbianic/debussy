@@ -2,7 +2,9 @@
 lock (proposal 2026-10-27-d6): bin/verify's _run_one takes it first (VQ.take_pg_lock, at most
 LOCK_WAIT_MAX_S), then runs make under RUN_TIMEOUT_S, make inheriting the lock's fd. A
 throwaway worktree, a fake `make` first in PATH and a PG_LOCK in a tmp: never the live lock,
-queue, worker nor Postgres."""
+queue, worker nor Postgres. No bound here is a delay the machine must keep: each test waits for
+the event it proves (the lock let go, the wait cut) with a high bound only against a hang, so a
+loaded machine (sessions, parallel bin/test) cannot fail them (proposal 2026-11-01-d5)."""
 import contextlib
 import fcntl
 import io
@@ -33,6 +35,9 @@ eval "$FAKE_MAKE_DO"
 """
 
 
+BOUND_S = 30   # a hang's guard, never a delay to keep: each wait below ends on its event
+
+
 def free(path: str) -> bool:
     """The lock at `path` can be taken now (and is let go at once)."""
     with open(path, "a") as fd:
@@ -41,6 +46,15 @@ def free(path: str) -> bool:
             return True
         except BlockingIOError:
             return False
+
+
+def free_within(path: str, s: float = BOUND_S) -> bool:
+    """The lock at `path` is let go within `s` s (polled): a killed holder lets it go once the
+    kernel delivered its signal, not at the instant its killer returns."""
+    end = time.monotonic() + s
+    while not free(path) and time.monotonic() < end:
+        time.sleep(0.1)
+    return free(path)
 
 
 class LockWait(unittest.TestCase):
@@ -80,13 +94,28 @@ class LockWait(unittest.TestCase):
         err.__enter__()
         self.addCleanup(err.__exit__, None, None, None)
 
-    def hold_for(self, s: float) -> None:
-        """Another holder (a testrun, a ci-fast) has the lock now and lets it go in `s` s."""
+    def hold(self, s: float, from_wait: bool = False):
+        """Another holder (a testrun, a ci-fast) has the lock now and lets it go `s` s later,
+        counted from the moment the worker starts waiting for it when `from_wait` (its git and
+        ledger steps before, slow under load, then never eat the wait). Returns the release,
+        for a test that lets go itself before."""
         fd = open(self.lock, "a")
         fcntl.flock(fd, fcntl.LOCK_EX)
         t = threading.Timer(s, fd.close)
-        t.start()
-        self.addCleanup(t.join)
+        self.addCleanup(fd.close)
+        self.addCleanup(lambda: (t.cancel(), t.ident and t.join()))
+        if from_wait:
+            take = VQ.take_pg_lock
+
+            def waiting(max_wait_s):
+                t.start()
+                return take(max_wait_s)
+            p = mock.patch.object(VQ, "take_pg_lock", waiting)
+            p.start()
+            self.addCleanup(p.stop)
+        else:
+            t.start()
+        return lambda: (t.cancel(), fd.close())
 
     def run_one(self) -> tuple[dict, float]:
         now = VQ.now_iso()
@@ -101,7 +130,7 @@ class LockWait(unittest.TestCase):
         return p.read_text().split() if p.exists() else []
 
     def test_a_wait_longer_than_the_limit_no_longer_cuts_the_run(self):
-        self.hold_for(3)   # RUN_TIMEOUT_S 2: before, `flock … make` under it was cut, « timed out after 2 s »
+        self.hold(3, from_wait=True)   # RUN_TIMEOUT_S 2: before, `flock … make` under it was cut, « timed out after 2 s »
         res, _ = self.run_one()
         self.assertEqual(res["status"], "green", res.get("reason"))
         self.assertGreaterEqual(res["lock_wait_s"], 2)
@@ -109,47 +138,47 @@ class LockWait(unittest.TestCase):
         self.assertEqual(self.lines("lock"), ["held"])   # make ran holding the lock
 
     def test_a_make_longer_than_the_limit_is_cut_at_it_and_lets_the_lock_go(self):
-        os.environ["FAKE_MAKE_DO"] = "sleep 30"
+        os.environ["FAKE_MAKE_DO"] = "sleep 300"
         res, took = self.run_one()
         self.assertEqual(res["status"], "error")
-        self.assertEqual(res["reason"], "timed out after 2 s")
+        self.assertEqual(res["reason"], "timed out after 2 s")   # cut at RUN_TIMEOUT_S
         self.assertEqual(res["lock_wait_s"], 0)
-        self.assertLess(took, 2 + VQ.KILL_GRACE_S + 3)
-        self.assertTrue(free(self.lock))
+        self.assertLess(took, 4 * BOUND_S)   # far from make's 300 s: it did not run to its end
+        self.assertTrue(free_within(self.lock))   # the killed sleep lets it go, long before its 300 s
 
     def test_make_keeps_the_lock_once_the_worker_closed_its_fd(self):
-        # make leaves a child behind (it outlives make and the worker's fd): the inherited fd holds the lock.
-        os.environ["FAKE_MAKE_DO"] = "sleep 2 </dev/null >/dev/null 2>&1 & exit 0"
+        # make leaves a child behind (it outlives make and the worker's fd): the inherited fd holds the
+        # lock. The child ends when the test says so ($FAKE_DIR/go), BOUND_S at most.
+        os.environ["FAKE_MAKE_DO"] = ('for i in $(seq 300); do [ -e "$FAKE_DIR/go" ] && break; sleep 0.1; done '
+                                      '</dev/null >/dev/null 2>&1 & exit 0')
         res, _ = self.run_one()
         self.assertEqual(res["status"], "green", res.get("reason"))
         self.assertFalse(free(self.lock))   # the worker's fd is closed: the child alone holds it
-        end = time.monotonic() + 10
-        while not free(self.lock) and time.monotonic() < end:
-            time.sleep(0.1)
-        self.assertTrue(free(self.lock))    # let go when the child ends: the worker kept nothing
+        (self.root / "go").touch()
+        self.assertTrue(free_within(self.lock))   # let go when the child ends: the worker kept nothing
 
     def test_the_wait_is_capped_make_never_starts_nothing_is_kept(self):
         handler = signal.getsignal(signal.SIGALRM)
         fds = len(os.listdir("/proc/self/fd"))
         V.LOCK_WAIT_MAX_S = 1
-        self.hold_for(4)
-        res, took = self.run_one()
+        release = self.hold(2 * BOUND_S)   # held all through the run: only the cap ends the wait
+        res, _ = self.run_one()
         self.assertEqual(res["status"], "error")
         self.assertEqual(res["reason"], "verrou Postgres non pris en 1 s : make n'a pas démarré, redemander")
         self.assertGreaterEqual(res["lock_wait_s"], 1)
-        self.assertLess(took, 3)
+        self.assertLess(res["lock_wait_s"], BOUND_S)   # cut by the cap, not by the holder letting go
         self.assertEqual(self.lines("started"), [])   # make never ran
         self.assertEqual(signal.getitimer(signal.ITIMER_REAL), (0.0, 0.0))
         self.assertIs(signal.getsignal(signal.SIGALRM), handler)
         self.assertEqual(len(os.listdir("/proc/self/fd")), fds + 1)   # only the holder's fd, still open
-        time.sleep(3.5)
-        self.assertTrue(free(self.lock))
+        release()
+        self.assertTrue(free(self.lock))   # the holder gone, nothing of the worker's holds it
 
     def test_a_free_lock_is_taken_without_waiting(self):
         res, took = self.run_one()
         self.assertEqual(res["status"], "green", res.get("reason"))
-        self.assertEqual(res["lock_wait_s"], 0)
-        self.assertLess(took, 2)
+        self.assertEqual(res["lock_wait_s"], 0)   # taken at once: no wait
+        self.assertLess(took, BOUND_S)
         self.assertEqual(self.lines("started"), ["ci-fast"])
         self.assertTrue(free(self.lock))
 

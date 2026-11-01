@@ -3,7 +3,8 @@ order (front_at first, the latest put in front first, then release, deps, auto, 
 FIFO by id in each); front() puts a waiting request, its --repeat series with it, in front
 and refuses an id the queue no longer holds; bin/verify's worker takes that order, and a
 ci-fast put in front held back for a targeted run no longer steps back for a make ci queued
-after it."""
+after it. The worker's polls are waited for as events (a dead pid's marker it removes), never as
+a fixed delay a loaded machine may not keep (proposal 2026-11-01-d5)."""
 import json
 import os
 import subprocess
@@ -15,6 +16,17 @@ from datetime import datetime
 from tests.support import ROOT, tmp_home
 
 import verify_queue as VQ
+
+BOUND_S = 60   # a hang's guard, never a delay to keep: each wait below ends on its event
+
+
+def until(cond, what: str, s: float = BOUND_S) -> None:
+    """Wait for `cond()`, polled; fail naming `what` after `s` s."""
+    end = time.monotonic() + s
+    while not cond():
+        if time.monotonic() > end:
+            raise AssertionError(f"{what}: not within {s} s")
+        time.sleep(0.05)
 
 
 class Front(unittest.TestCase):
@@ -69,7 +81,12 @@ class Front(unittest.TestCase):
         """A ci-fast taken while a targeted run « waits » for Postgres (so the worker holds it
         back), a release's make ci queued meanwhile: (the request in the slot after two of the
         worker's polls, the ci-fast's id, the make ci's id). Both answered once the targeted
-        run ends; the worker's log is kept in self.out."""
+        run ends; the worker's log is kept in self.out.
+
+        A poll is seen, not timed: each one reads waiting/ (VQ.targeted_waiting) and removes the
+        marker of a dead pid, then, the targeted run still waiting, weighs the queue. A dead
+        marker gone twice after r was queued = the queue weighed at least once with r in it, and
+        the worker back in a's hold (yielded, r answered and a taken again, or never yielded)."""
         a = self.queue(1, **({"front_at": time.time_ns()} if front else {}))
         holder = subprocess.Popen(["sleep", "600"])
         self.addCleanup(holder.wait)
@@ -80,14 +97,14 @@ class Front(unittest.TestCase):
         self.addCleanup(lambda: w.poll() is None and (w.kill(), w.communicate()))
         cur = self.v / "current.json"
         slot = lambda: cur.exists() and json.loads(cur.read_text() or "{}").get("id") or None   # noqa: E731
-        for _ in range(300):
-            if slot() == a:
-                break
-            time.sleep(0.1)
-        else:
-            self.fail(f"the worker never took {a}")
+        until(lambda: slot() == a, f"the worker taking {a}")
         r = self.queue(kind="release")
-        time.sleep(2 * 3 + 1)   # two of the worker's POLL_S
+        for n in (1, 2):
+            dead = subprocess.Popen(["true"])
+            dead.wait()
+            marker = self.v / "waiting" / str(dead.pid)
+            marker.touch()
+            until(lambda: not marker.exists(), f"the worker's poll {n} after {r} was queued")
         held = slot()
         holder.kill(), holder.wait()
         out, _ = w.communicate(timeout=60)
