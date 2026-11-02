@@ -15,12 +15,9 @@ T = load_script("testrun")
 
 
 def alive(pid: int) -> bool:
-    """Still running: in /proc and not a zombie."""
-    try:
-        st = Path(f"/proc/{pid}/stat").read_bytes()
-    except OSError:
-        return False
-    return st[st.rindex(b")") + 2:].split()[0] != b"Z"
+    """Still running: in the process table (/proc, or ps where there is none) and not a zombie."""
+    p = VQ._procs().get(pid)
+    return p is not None and p[1][:1] != "Z"
 
 
 class Hold(unittest.TestCase):

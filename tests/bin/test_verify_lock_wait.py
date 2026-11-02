@@ -25,6 +25,8 @@ import verify_queue as VQ
 
 V = load_script("verify")
 
+FD_DIR = "/proc/self/fd" if os.path.isdir("/proc/self/fd") else "/dev/fd"   # macOS has no /proc
+
 # `make -s ci-status …` (ledger_green): never green. `make ci-fast`: notes it started and whether
 # the lock was held while it ran (flock -n on a fresh open fails), then runs $FAKE_MAKE_DO.
 FAKE_MAKE = """#!/bin/bash
@@ -159,7 +161,7 @@ class LockWait(unittest.TestCase):
 
     def test_the_wait_is_capped_make_never_starts_nothing_is_kept(self):
         handler = signal.getsignal(signal.SIGALRM)
-        fds = len(os.listdir("/proc/self/fd"))
+        fds = len(os.listdir(FD_DIR))
         V.LOCK_WAIT_MAX_S = 1
         release = self.hold(2 * BOUND_S)   # held all through the run: only the cap ends the wait
         res, _ = self.run_one()
@@ -170,7 +172,7 @@ class LockWait(unittest.TestCase):
         self.assertEqual(self.lines("started"), [])   # make never ran
         self.assertEqual(signal.getitimer(signal.ITIMER_REAL), (0.0, 0.0))
         self.assertIs(signal.getsignal(signal.SIGALRM), handler)
-        self.assertEqual(len(os.listdir("/proc/self/fd")), fds + 1)   # only the holder's fd, still open
+        self.assertEqual(len(os.listdir(FD_DIR)), fds + 1)   # only the holder's fd, still open
         release()
         self.assertTrue(free(self.lock))   # the holder gone, nothing of the worker's holds it
 

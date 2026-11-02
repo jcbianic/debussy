@@ -95,7 +95,10 @@ def machine_sample() -> dict:
     try:
         s["load"] = float(_proc_text("/proc/loadavg").split()[0])
     except (IndexError, ValueError):
-        pass
+        try:
+            s["load"] = os.getloadavg()[0]   # no /proc/loadavg (macOS): the kernel's
+        except OSError:
+            pass
     for key, path, kind in (("cpu_wait", "/proc/pressure/cpu", "some"), ("mem_stall", "/proc/pressure/memory", "full")):
         if m := re.search(rf"^{kind} avg10=([0-9.]+)", _proc_text(path), re.M):
             s[key] = float(m[1])
@@ -108,6 +111,20 @@ def _procs() -> dict[int, tuple[int, str, int, int]]:
     """Every process now, read in /proc: pid → (ppid, state, start time in ticks, RSS in
     bytes). A process gone meanwhile is just missing."""
     out: dict[int, tuple[int, str, int, int]] = {}
+    if not os.path.isdir("/proc"):   # macOS: ps, start time to the second (epoch), RSS in KiB
+        try:
+            txt = subprocess.run(["ps", "-axo", "pid=,ppid=,stat=,rss=,lstart="], capture_output=True, text=True,
+                                 timeout=10, env={**os.environ, "LC_ALL": "C"}).stdout
+        except (OSError, subprocess.SubprocessError):
+            return out
+        for line in txt.splitlines():
+            f = line.split(None, 4)
+            try:
+                start = int(datetime.strptime(" ".join(f[4].split()), "%a %b %d %H:%M:%S %Y").timestamp())
+                out[int(f[0])] = (int(f[1]), f[2], start, int(f[3]) * 1024)
+            except (ValueError, IndexError):
+                continue
+        return out
     for d in os.listdir("/proc"):
         if not d.isdigit():
             continue
@@ -158,7 +175,7 @@ def _stop_tree(proc: subprocess.Popen) -> None:
         tree = _tree([proc.pid] + [p for p, start in seen.items() if p in procs and procs[p][2] == start], procs)
         for p in tree:
             seen.setdefault(p, procs[p][2])
-        return sorted((p for p in tree if procs[p][1] != "Z"), key=lambda p: p == proc.pid)   # itself last
+        return sorted((p for p in tree if procs[p][1][:1] != "Z"), key=lambda p: p == proc.pid)   # itself last
 
     def send(sig) -> list[int]:
         live = alive()
