@@ -30,6 +30,8 @@ from zoneinfo import ZoneInfo
 
 HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
+sys.path.insert(0, str(HOME / "src"))
+from guildery.domain.limits import FLAG_FILES   # noqa: E402  (where each flag file lives)
 from usage_split import split as usage_split   # noqa: E402  (what each session's cost went to)
 sys.path.insert(0, str(HOME / "src"))
 from guildery.domain import verdict as VD   # noqa: E402
@@ -182,7 +184,7 @@ def observe_files(st: dict, log: Log, now: str):
         asks[k] = "done" if done else "open"
 
     # Kill-switch.
-    pause = HOME / "operating/PAUSE"
+    pause = HOME / FLAG_FILES["PAUSE"]
     on = pause.exists()
     if on != st.get("paused", False):
         why = pause.read_text().strip()[:200] if on else ""
@@ -191,7 +193,7 @@ def observe_files(st: dict, log: Log, now: str):
 
     # The weekly quota's hard stop (runtime/quota.hardstop, bin/tick): apart from
     # PAUSE, so a stop the Director wanted and one the quota forced count apart.
-    hs = RUNTIME / "quota.hardstop"
+    hs = HOME / FLAG_FILES["HARDSTOP"]
     on = hs.exists()
     if on != st.get("hardstop", False):
         why = hs.read_text().strip()[:200] if on else ""
@@ -199,7 +201,7 @@ def observe_files(st: dict, log: Log, now: str):
     st["hardstop"] = on
 
     # Usine à l'arrêt (operating/NO_BUILD): no chantier starts, conversations run.
-    nob = HOME / "operating/NO_BUILD"
+    nob = HOME / FLAG_FILES["NO_BUILD"]
     on = nob.exists()
     if on != st.get("build_off", False):
         why = nob.read_text().strip()[:200] if on else ""

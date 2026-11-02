@@ -84,6 +84,8 @@ from pathlib import Path
 
 HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
+sys.path.insert(0, str(HOME / "src"))
+from guildery.domain.policy import Policy   # noqa: E402
 from roster import prompt_path   # noqa: E402
 import release_steps as RS   # noqa: E402
 
@@ -95,7 +97,11 @@ JUDGE = "grill-judge"
 JUDGE_DIR = RS.GRILLS / "judge"   # <x.y.z>.failed when the judge's spawn fails
 ROUNDS_MAX = 3
 SIGNED = "Réponse autonome (juge Opus)"
-TOPIC_OWNERS = ("product", "tech")
+
+
+def topic_owners() -> tuple:
+    """The departments that hold topic grills: operating/workflows.json `topic_owners` (guildery.domain.policy)."""
+    return Policy.from_docs(json.loads((HOME / "operating/workflows.json").read_text())).topic_owners
 
 
 def gate(version: str) -> dict:
@@ -489,7 +495,7 @@ def topic_start(name: str, dept: str = "") -> str:
     about_p, req = RS.GRILLS / f"{name}.subject.json", RS.GRILLS / f"{name}.request"
     about, prev = read_json(about_p), RS.read_doc(RS.GRILLS, name, "questions")
     owner = dept or about.get("owner") or (prev or {}).get("owner") or ""
-    if owner not in TOPIC_OWNERS:
+    if owner not in topic_owners():
         req.unlink(missing_ok=True)
         err = f"département propriétaire inconnu ({owner or 'aucun'}) : product ou tech"
         (RS.GRILLS / f"{name}.failed").write_text(err + "\n")
@@ -593,7 +599,7 @@ def main(argv: list[str]) -> int:
     if argv[:1] == ["topic"] and len(argv) in (2, 4) and (len(argv) == 2 or argv[2] == "--dept"):
         name = argv[1] if argv[1].startswith("topic-") else f"topic-{argv[1]}"
         dept = argv[3] if len(argv) == 4 else ""
-        if not RS.TOPIC.fullmatch(name) or (dept and dept not in TOPIC_OWNERS):
+        if not RS.TOPIC.fullmatch(name) or (dept and dept not in topic_owners()):
             print("topic: a slug of a-z, 0-9 and -, --dept product or tech", file=sys.stderr)
             return 2
         print(topic_start(name, dept))

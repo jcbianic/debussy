@@ -43,6 +43,8 @@ from zoneinfo import ZoneInfo
 
 PARIS = ZoneInfo("Europe/Paris")
 TREE = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(TREE / "src"))
+from guildery.domain.limits import FLAG_FILES   # noqa: E402  (where each flag file lives)
 TEMPLATE_REL = "departments/ops/prototypes/plomberie.html"
 AMBER_S = 3600                       # a queue whose oldest item waits longer: amber
 FIELDS = ("from", "to", "thread", "at", "via")
@@ -458,10 +460,10 @@ def dry_run(home: Path) -> dict:
 # ---------------------------------------------------------------- the snapshot
 
 FLAGS = (
-    ("PAUSE", "operating/PAUSE", "le tick s'arrête à l'étape 3 : aucun tour, aucun chantier"),
-    ("quota.hardstop", "runtime/quota.hardstop", "arrêt dur du quota hebdo : le tick s'arrête à l'étape 3"),
-    ("NO_BUILD", "operating/NO_BUILD", "chantiers à l'arrêt : pas d'étape 5a', pas de drive (5c)"),
-    ("NO_IMPROVE", "operating/NO_IMPROVE", "auto-amélioration en pause : 2c sautée, rien n'atterrit"),
+    ("PAUSE", FLAG_FILES["PAUSE"], "le tick s'arrête à l'étape 3 : aucun tour, aucun chantier"),
+    ("quota.hardstop", FLAG_FILES["HARDSTOP"], "arrêt dur du quota hebdo : le tick s'arrête à l'étape 3"),
+    ("NO_BUILD", FLAG_FILES["NO_BUILD"], "chantiers à l'arrêt : pas d'étape 5a', pas de drive (5c)"),
+    ("NO_IMPROVE", FLAG_FILES["NO_IMPROVE"], "auto-amélioration en pause : 2c sautée, rien n'atterrit"),
 )
 
 
@@ -485,7 +487,7 @@ def snapshot(home: Path, now: float | None = None, dry: bool = True, systemd: bo
          "state": sd.get("timer_active")},
         {"id": "responder", "label": "Répondeur Discord", "how": "bin/responder : svc start guildery-tick.service",
          "source": "bin/responder", "last": None, "state": sd.get("responder"),
-         "note": "Discord coupé (operating/DISCORD_OFF)" if (home / "operating/DISCORD_OFF").exists() else None},
+         "note": "Discord coupé (operating/DISCORD_OFF)" if (home / FLAG_FILES["DISCORD_OFF"]).exists() else None},
         {"id": "console", "label": "Console", "how": "bin/console wake() : svc start guildery-tick.service à chaque écriture du Director",
          "source": "bin/console (wake)", "last": None, "state": sd.get("console")},
         {"id": "followup", "label": "Fin de session", "how": "bin/guildery, fin d'un gouverneur, dept-* ou committee : bin/tick --followup",
