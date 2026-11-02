@@ -226,5 +226,33 @@ class PromptPath(Base):
         self.assertIn(engine[:2000], p)
 
 
+class InstancePrompts(unittest.TestCase):
+    """The Mauricio instance's builder and reviewer: the delivery process, the bans in so many words, no other product."""
+    DIR = ROOT / "instances/mauricio/operating/prompts"
+
+    def test_both_exist_and_are_neutral(self):
+        for name in ("builder.md", "reviewer.md"):
+            text = (self.DIR / name).read_text()
+            low = text.lower()
+            for word in ("inklyne", "yarn", "make ci", "milestone", "grill", "bin/verify request"):
+                self.assertNotIn(word, low.replace("no `bin/verify`", ""), f"{name}: {word}")
+
+    def test_builder_process_and_bans(self):
+        text = (self.DIR / "builder.md").read_text()
+        for needle in ("AWAITING-VERDICT", ".scopes/scope-<branch>.md", "`scope` skill", "`review-and-fix`", "`/commit`",
+                       "`create-pr`", "rebasing", "never a merge commit", "uv run ruff check && uv run pytest",
+                       "npm run lint && npm run stylelint && npm test", "`git push` to `staging` or to `main`",
+                       "`gh pr merge`, with or without `--admin`", "Promoting `staging` to `main`", "`render`, `gcloud` or `bq`",
+                       "Any write outside your work branch", ".github/", "render.yaml", "backend/alembic/", "Stripe",
+                       "Never work on, or branch from, `main`", "<!-- guildery -->"):
+            self.assertIn(needle, text)
+
+    def test_reviewer_keeps_the_contract(self):
+        text = (self.DIR / "reviewer.md").read_text()
+        for needle in ("`Guildery review`", "<!-- guildery -->", "ready for Director", "needs fixes", "blocked by base",
+                       "gh pr checks", "`gh pr merge` (with or without `--admin`)", "`git push` of any kind"):
+            self.assertIn(needle, text)
+
+
 if __name__ == "__main__":
     unittest.main()

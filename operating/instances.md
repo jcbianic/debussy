@@ -311,6 +311,35 @@ no conflict. Limits:
 - A file one side deleted and the other changed is still a conflict (the
   driver does not run): `git rm` it again, or `git add` the fork's.
 
+### Prompts per instance, and the delivery base
+
+**Prompts.** A session prompt is looked for in
+`$INSTANCE_DIR/operating/prompts/<name>.md`, else in the engine's
+`operating/prompts/<name>.md`: the rule of the roster and the charters.
+`prompt_path <name>` in `guildery.conf` (shell) and `roster.prompt_path(home,
+name)` in `bin/lib/roster.py` (Python) are the one implementation; every reader
+of `operating/prompts/` in `bin/` goes through it (`build`, `pr-review`,
+`converse`, `tick`, `committee`, `compact`, `responder`, `grill`, `brief`,
+`straighten`, `postmortem`, `release-watch`, `release-review`). Without an
+override the engine's file is read, as before. An instance that overrides a
+prompt keeps its input and output contract (the « This run » lines `bin/build`
+and `bin/pr-review` append, the final message and the review comment formats),
+which the governor and the console read.
+
+**Delivery base.** `DELIVERY_BASE` in `instance.conf` (empty: off, nothing
+changes) names the branch the product's work is delivered onto directly, with
+no release train. Set, `bin/build` takes it as the base without `--release`
+(that value alone is accepted without the `release/` prefix), runs no `bin/grill
+gate` for it, only fetches `origin/<base>` (absent: exit 3, never created nor
+pushed, and no `git fetch origin main`), and cuts the worktree from it; the work
+branch and the issue are named as before. `release/*` and `auto/*` keep their
+rules, and `bin/release-merge` and `bin/auto-merge` still refuse any other base.
+`bin/sweep` writes nothing on GitHub in that mode (« delivery mode: sweep
+skipped »). The tick itself and `bin/observe` only read from the product
+repository (`gh pr list/view`, `gh api` GETs); the other writers stay behind
+their modules (`MODULES_OFF`) or their own triggers (a cloud build's `gh pr
+ready` in `bin/guildery`, the reviewer's one PR comment in `bin/pr-review`).
+
 ## 4. The Mac
 On `main` the engine runs on Linux, under the systemd user units of
 `ops/systemd/` (`operating/runtime.md` § Pieces). On macOS:
