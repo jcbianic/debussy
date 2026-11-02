@@ -66,6 +66,9 @@ class Base(unittest.TestCase):
                         PATH=str(self.path), INKLYNE_DIR=str(self.inklyne), INKLYNE_REPO="o/product",
                         FAKE_DIR=str(self.fake), REAL_GIT=real_git, **GIT_ENV)
         self.env.pop("GUILDERY_SESSION_ID", None)
+        # The host's load and CPU wait never hold a build's spawn here (guildery.conf spawn_gate: a loaded machine defers it, exit 3).
+        self.load_conf = h / "load.conf"
+        self.load_conf.write_text('DRIVE_LOAD_PER_CORE_MAX="100000"\nDRIVE_CPU_WAIT_MAX="100"\n')
 
     def git(self, cwd: Path, *args) -> str:
         return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, check=True,
@@ -84,7 +87,8 @@ class Base(unittest.TestCase):
 
     def build(self, *extra, **env):
         return subprocess.run([str(ROOT / "bin/build"), "7", "7-fix-thing", "frontend-dev", "--force-unknown", *extra],
-                              capture_output=True, text=True, env={**self.env, **env}, timeout=60)
+                              capture_output=True, text=True,
+                              env={**self.env, "GUILDERY_INSTANCE_CONF": str(self.load_conf), **env}, timeout=60)
 
     def calls(self, name="git.calls") -> list:
         f = self.fake / name
