@@ -16,6 +16,7 @@
   <dict>
     <key>PATH</key>
     <string>__PATH__</string>
+    <!--__INSTANCE_ENV__-->
   </dict>
   <key>StartInterval</key>
   <integer>60</integer>

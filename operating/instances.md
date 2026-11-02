@@ -336,6 +336,11 @@ On `main` the engine runs on Linux, under the systemd user units of
    10 min. Services are then started and checked with `bin/lib/svc
    start|restart|is-active <unit>` (systemctl on Linux, launchctl on macOS); a
    templated unit (`guildery-compact@…`, `guildery-stack@…`) has no plist.
+   Console v2 only (instance mauricio): `bin/console2 build` once, `bin/console
+   passwd` for the login, then `GUILDERY_INSTANCE=mauricio bin/launchd install
+   tick gateway console2`: `install` writes the `GUILDERY_INSTANCE` it runs with
+   into every agent it renders (launchd reads no profile; without it an agent
+   starts the legacy instance), and `console2` never builds at start.
 4. `bin/test` (what `bin/land` runs) is green on macOS with the `PATH` of step 2
    and `python3` ≥ 3.12 first in it (macOS's is 3.9): 873 tests, 9 skipped (the
    ones that read `/proc`), about 13 min. It runs with no git config of the

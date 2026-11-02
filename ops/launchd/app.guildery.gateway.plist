@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Install, from the home: mkdir -p runtime/logs ~/Library/LaunchAgents && sed -e "s|__GUILDERY_HOME__|$PWD|g" -e "s|__PATH__|/opt/homebrew/opt/coreutils/libexec/gnubin:/opt/homebrew/opt/gnu-sed/libexec/gnubin:/opt/homebrew/opt/grep/libexec/gnubin:/opt/homebrew/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin|g" ops/launchd/app.guildery.gateway.plist > ~/Library/LaunchAgents/app.guildery.gateway.plist && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/app.guildery.gateway.plist -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The Guildery: console v2 gateway, always on, read-only (ops/systemd/guildery-gateway.service, Restart=always, RestartSec=5). uv comes from $HOME/.local/bin or Homebrew, both in the PATH. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>app.guildery.gateway</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>__GUILDERY_HOME__/bin/gateway</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>__GUILDERY_HOME__</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>__PATH__</string>
+    <!--__INSTANCE_ENV__-->
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>5</integer>
+  <key>StandardOutPath</key>
+  <string>__GUILDERY_HOME__/runtime/logs/launchd.gateway.log</string>
+  <key>StandardErrorPath</key>
+  <string>__GUILDERY_HOME__/runtime/logs/launchd.gateway.log</string>
+</dict>
+</plist>

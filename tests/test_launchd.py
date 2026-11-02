@@ -40,6 +40,10 @@ class LaunchdTest(unittest.TestCase):
         self.env.update(PATH=f"{stubs}:{os.environ['PATH']}", GUILDERY_HOME=str(self.home),
                         LAUNCH_AGENTS_DIR=str(self.agents), GUILDERY_CACHE=str(self.tmp / "absent/cache"))
 
+    def with_instance(self, name="mauricio"):
+        (self.home / "instances" / name).mkdir(parents=True)
+        (self.home / "instances" / name / "instance.conf").write_text("")
+
     def run_(self, *args, **env):
         return subprocess.run([str(SCRIPT), *args], capture_output=True, text=True, env={**self.env, **env}, timeout=60)
 
@@ -89,6 +93,54 @@ class LaunchdTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         tick = plistlib.loads((self.agents / "app.guildery.tick.plist").read_bytes())
         self.assertTrue(tick["EnvironmentVariables"]["PATH"].endswith(":/opt/a&b|c"))
+
+    def test_v2_agents_rendered_with_their_launchers(self):
+        r = self.run_("install", "tick", "gateway", "console2")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        for name in ("gateway", "console2"):
+            p = plistlib.loads((self.agents / f"app.guildery.{name}.plist").read_bytes())
+            self.assertEqual(p["Label"], f"app.guildery.{name}")
+            self.assertEqual(p["ProgramArguments"], [str(self.home / f"bin/{name}")])
+            self.assertTrue(p["KeepAlive"])
+            self.assertEqual(p["EnvironmentVariables"]["PATH"], self.env["PATH"])
+            self.assertEqual(p["StandardOutPath"], str(self.home / f"runtime/logs/launchd.{name}.log"))
+            self.assertNotIn("build", " ".join(p["ProgramArguments"]))  # never built at start
+        self.assertEqual(self.run_("status", "tick", "gateway", "console2").returncode, 0)
+        self.assertEqual(self.run_("uninstall", "gateway", "console2").returncode, 0)
+        self.assertFalse((self.agents / "app.guildery.gateway.plist").exists())
+
+    def test_plists_lint_when_plutil_exists(self):
+        import shutil
+        plutil = shutil.which("plutil", path=os.environ["PATH"])
+        if not plutil:
+            self.skipTest("no plutil")
+        self.with_instance()
+        self.run_("install", "tick", "console", "responder", "sync", "gateway", "console2", GUILDERY_INSTANCE="mauricio")
+        for f in self.agents.glob("*.plist"):
+            r = subprocess.run([plutil, "-lint", str(f)], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_instance_passed_to_every_agent_when_set(self):
+        self.with_instance()
+        every = ("tick", "gateway", "console2", "console", "responder", "sync")
+        self.assertEqual(self.run_("install", *every, GUILDERY_INSTANCE="mauricio").returncode, 0)
+        for name in every:
+            env = plistlib.loads((self.agents / f"app.guildery.{name}.plist").read_bytes())["EnvironmentVariables"]
+            self.assertEqual(env["GUILDERY_INSTANCE"], "mauricio", name)
+            self.assertEqual(env["PATH"], self.env["PATH"])
+
+    def test_no_instance_in_the_agents_when_unset(self):
+        env = {k: v for k, v in self.env.items() if k != "GUILDERY_INSTANCE"}
+        self.env = env
+        self.assertEqual(self.run_("install", "tick", "gateway", "console2", "console", "responder", "sync").returncode, 0)
+        for f in self.agents.glob("*.plist"):
+            self.assertNotIn("GUILDERY_INSTANCE", f.read_text())
+            self.assertNotIn("__INSTANCE_ENV__", f.read_text())
+
+    def test_default_services_stay_tick_and_console(self):
+        self.assertEqual(self.run_("install").returncode, 0)
+        self.assertEqual(sorted(p.name for p in self.agents.glob("*.plist")),
+                         ["app.guildery.console.plist", "app.guildery.tick.plist"])
 
 
 if __name__ == "__main__":

@@ -7,7 +7,7 @@
 # made before (start with --no-block); the exit code is systemctl's.
 # Darwin: the launchd agent gui/$UID/app.guildery.<name> (ops/launchd/), <name> the
 # unit without .service nor its guildery- prefix: guildery-console → app.guildery.console.
-# Only tick, console, responder and sync have a plist: a templated unit (guildery-compact@production)
+# Only tick, console, responder, sync, gateway and console2 have a plist: a templated unit (guildery-compact@production)
 # is not mapped there, its kickstart fails and is-active says inactive.
 set -uo pipefail
 
