@@ -109,7 +109,8 @@ from zoneinfo import ZoneInfo
 HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
 import verify_queue as VQ  # noqa: E402
-from release_steps import PROVISIONAL  # noqa: E402
+sys.path.insert(0, str(HOME / "src"))
+from guildery.domain import release_model as RM, verdict as VD   # noqa: E402
 
 CONF_KEYS = ["GUILDERY_HOME", "INKLYNE_DIR", "INKLYNE_REPO", "RUNTIME", "LOGS"]
 conf = dict(zip(CONF_KEYS, subprocess.run(
@@ -165,8 +166,6 @@ AUTO_FULL_RETRY_MIN = 60
 AUTO_BRANCH = re.compile(r"auto/(\d{4}-\d{2}-\d{2}(?:-\d+)?)")
 # prefetch: the base bin/release-merge merges an approve into (no stage: a PR stacked on another
 # waits for it) and the heading bin/sweep, bin/auto-merge and the console read a review by.
-PREFETCH_BASE = re.compile(rf"release/(?:\d+\.\d+\.\d+|{PROVISIONAL.pattern})")
-REVIEW = re.compile(r"^\s*#*\s*Guildery review", re.I)
 
 
 def log(msg: str, file=None) -> None:
@@ -654,7 +653,7 @@ def paused_release(req: dict) -> str | None:
     """The version of a request's release when it is en pause (operating/RELEASE_OFF/<v>), else None: a
     release's make ci (release), a lot's (auto-<d>, deps-<m>), a prefetch onto release/<v> (base)."""
     v = str(req.get("release") or (f"auto-{req['auto']}" if req.get("auto") else f"deps-{req['deps']}" if req.get("deps") else ""))
-    if not v and PREFETCH_BASE.fullmatch(base := str(req.get("base") or "")):
+    if not v and RM.release_of_branch(base := str(req.get("base") or "")):
         v = base.removeprefix("release/")
     return v if re.fullmatch(r"[\w.-]{1,40}", v) and (RELEASE_OFF / v).is_file() else None
 
@@ -1027,7 +1026,7 @@ def prefetch_due(pr: dict, results: list[dict], queued: list[dict]) -> tuple[boo
     (due, why). pr: gh's number, baseRefName, headRefOid, isDraft, mergeable, labels; results:
     the queue's answers; queued: the requests waiting and the one running."""
     n, head, base = pr["number"], pr.get("headRefOid") or "", pr.get("baseRefName") or ""
-    if not PREFETCH_BASE.fullmatch(base):
+    if not RM.release_of_branch(base):
         return False, f"base {base or '?'} is not release/<v>"   # a stage waits for the PR under it
     if pr.get("isDraft"):
         return False, "draft"
@@ -1049,15 +1048,14 @@ def review_ready(view: dict) -> tuple[bool, str]:
     """Whether the PR's latest Guildery review (bin/pr-review's, or the one bin/sweep carried
     over a rebase) says ready for Director and is newer than its last commit: (ready, why).
     view: gh's comments and commits."""
-    reviews = [c for c in view.get("comments") or [] if REVIEW.match(c.get("body") or "")]
-    if not reviews:
+    v = VD.read_verdict(view.get("comments"))
+    if not v.posted:
         return False, "no Guildery review"
-    r = reviews[-1]
-    body = r.get("body") or ""
+    body = v.body
     commits = view.get("commits") or []
-    if commits and iso_ts(r.get("createdAt")) < iso_ts(commits[-1].get("committedDate")):
+    if commits and iso_ts(v.at) < iso_ts(commits[-1].get("committedDate")):
         return False, "commits since its latest Guildery review"
-    if re.search(r"verdict.*(needs fixes|blocked by base)", body, re.I) or not re.search(r"verdict\W*ready for director", body, re.I):
+    if v.state != "ready":
         return False, "latest Guildery review is not « ready for Director »"
     return True, "review carried over a rebase" if re.search(r"Guildery review \(reconduite\)", body, re.I) else "review ready"
 

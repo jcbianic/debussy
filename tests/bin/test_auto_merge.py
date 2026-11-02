@@ -2,12 +2,20 @@
 is allowed under AUTO_PATHS or under the scope of the objective the PR serves,
 found through memory/log/routines.jsonl; never a protected path."""
 import json
+import sys
 import unittest
 from unittest import mock
 
-from tests.support import load_script, tmp_home
+from tests.support import ROOT, load_script, tmp_home
+
+sys.path.insert(0, str(ROOT / "src"))
+from guildery.domain import verdict as VD  # noqa: E402
 
 AM = load_script("auto-merge")
+
+
+def blockers(body):   # the review's blocker lines (guildery.domain.verdict, which bin/auto-merge reads them with)
+    return VD.read_verdict([{"body": "## Guildery review\n" + body}]).blockers
 
 PR, ISSUE, SHA = 2101, 2100, "0123456789abcdef0123456789abcdef01234567"
 AUTO = ["frontend/tests/", "backend/tests/", "backend/pytest.ini"]
@@ -86,9 +94,9 @@ class Blockers(unittest.TestCase):
         body = ("1. `nit` — developer wording; the first sentence is sufficient, so not a blocker.\n"
                 "No blockers, no protected path touched.\n"
                 "Blockers: none\n")
-        self.assertEqual(AM.blockers(body), 0)
+        self.assertEqual(blockers(body), 0)
 
     def test_a_named_blocker_counts(self):
         body = ("1. **blocker** `app/x.py:3` — the guard is missing.\n"
                 "2. not fixed since the last round, still a blocker.\n")
-        self.assertEqual(AM.blockers(body), 2)
+        self.assertEqual(blockers(body), 2)

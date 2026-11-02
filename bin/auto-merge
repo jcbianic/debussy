@@ -43,6 +43,8 @@ sys.path.insert(0, str(HOME / "bin/lib"))
 import auto_scope as AS   # noqa: E402  (AUTO_PATHS + an objective's scope, the protected paths)
 from merge_rules import ci_green, conf as read_conf, gh, ts   # noqa: E402  (shared with bin/release-merge)
 from release_steps import linked_issues   # noqa: E402  (the issues a PR works on)
+sys.path.insert(0, str(HOME / "src"))
+from guildery.domain import verdict as VD   # noqa: E402
 
 CONF_KEYS = ["INKLYNE_REPO", "RUNTIME", "LOGS", "AUTO_PATHS", "PR_MAX_FILES", "PR_MAX_TOTAL_LOC"]
 conf = read_conf(HOME, CONF_KEYS)
@@ -52,15 +54,6 @@ MAX_FILES, MAX_TOTAL = int(conf["PR_MAX_FILES"]), int(conf["PR_MAX_TOTAL_LOC"])
 RESULTS = Path(conf["RUNTIME"]) / "verify" / "results"
 
 AUTO_BASE = re.compile(r"auto/\d{4}-\d{2}-\d{2}(-\d+)?")
-REVIEW = re.compile(r"^\s*#*\s*Guildery review", re.I)
-NO_BLOCKER = re.compile(r"\b(0|no|zero|none|aucun)\b[^.\n]{0,20}\bblockers?\b|\bblockers?\b\W{0,5}(0|none)\b"
-                        r"|\bnot\s+(a\s+|any\s+)?blockers?\b", re.I)
-
-
-def blockers(body: str) -> int:
-    """Lines of a review that name a blocker, a zero count (« 0 blocker ») or a
-    denial (« so not a blocker ») aside."""
-    return sum(1 for line in body.splitlines() if re.search(r"\bblockers?\b", line, re.I) and not NO_BLOCKER.search(line))
 
 
 def decide(pr: int, view: dict, files: list[dict]) -> list[str]:
@@ -99,19 +92,17 @@ def decide(pr: int, view: dict, files: list[dict]) -> list[str]:
 
     commits = view.get("commits") or []
     last_commit = ts(commits[-1]["committedDate"]) if commits else None
-    reviews = [c for c in view.get("comments") or [] if REVIEW.match(c.get("body") or "")]
-    if not reviews:
+    v = VD.read_verdict(view.get("comments"))
+    if not v.posted:
         why.append("no Guildery review")
     else:
-        r = reviews[-1]
-        body = r.get("body") or ""
-        if last_commit is not None and ts(r["createdAt"]) < last_commit:
+        if last_commit is not None and ts(v.at) < last_commit:
             why.append("Guildery review older than the last commit")
-        if not re.search(r"verdict\W*ready for director", body, re.I) or re.search(r"verdict.*needs fixes", body, re.I):
+        # « blocked by base » is not ready either (bin/verify's reading; the stricter of the two copies).
+        if v.state != "ready":
             why.append("Guildery review verdict is not « ready for Director »")
-        n = blockers(body)
-        if n:
-            why.append(f"Guildery review names {n} blocker line(s)")
+        if v.blockers:
+            why.append(f"Guildery review names {v.blockers} blocker line(s)")
     return why
 
 

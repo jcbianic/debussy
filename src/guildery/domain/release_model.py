@@ -68,7 +68,7 @@ def parse_name(name: str) -> ReleaseName | None:
 def release_of_branch(ref: str) -> ReleaseName | None:
     """The release a `release/<name>` branch carries (a version or a provisional
     name only: not a lot, not a topic); None for any other branch."""
-    name = str(ref or "").removeprefix("refs/heads/")
+    name = str(ref or "")
     if not name.startswith("release/"):
         return None
     r = parse_name(name[len("release/"):])

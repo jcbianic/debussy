@@ -48,7 +48,7 @@ class ParseName(unittest.TestCase):
 class ReleaseOfBranch(unittest.TestCase):
     def test_table(self):
         for ref, want in [("release/1.6.2", "1.6.2"), ("release/patch-banniere", "patch-banniere"),
-                          ("refs/heads/release/mineure-x1", "mineure-x1"), ("release/auto-2026-10-26", None),
+                          ("refs/heads/release/mineure-x1", None), ("release/auto-2026-10-26", None),
                           ("auto/2026-10-26", None), ("release/1.6", None), ("release/1.6.2-x", None), ("main", None), ("", None)]:
             with self.subTest(ref=ref):
                 r = M.release_of_branch(ref)

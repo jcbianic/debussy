@@ -108,6 +108,8 @@ from roster import prompt_path   # noqa: E402
 import asks as A             # noqa: E402
 import factory as F          # noqa: E402
 import release_steps as RS   # noqa: E402
+sys.path.insert(0, str(HOME / "src"))
+from guildery.domain import release_model as RM, verdict as VD   # noqa: E402
 import verify_queue as VQ    # noqa: E402
 
 C = RS.conf("INKLYNE_REPO", "INKLYNE_DIR", "RUNTIME", "STACKS", "DRIVE_MAX_WORKERS",
@@ -121,12 +123,9 @@ FAILED = ("error", "red", "stale", "refused")
 HOURLY_S = 3600
 SEEN_KEEP = 50
 RESULTS_SHOWN = 5
-PR_BRANCH = re.compile(rf"release/(\d+\.\d+\.\d+|{RS.PROVISIONAL.pattern})")
 CHECK_RECALL_S = 1800   # a finding already reported wakes it again only if still there this much later
 VERIFY_WAIT_S = 3600    # the release's make ci waiting this long without starting
 VERIFY_MASK_S = 4 * 3600   # a verify request this recent masks its sessions' silence (a ci-fast ran 235 min at most)
-RELEASE_V = re.compile(rf"\d+\.\d+\.\d+|{RS.PROVISIONAL.pattern}")
-REVIEW = re.compile(r"^\s*#*\s*Guildery review", re.I)   # bin/console guildery_review, bin/auto-merge
 PAUSE = HOME / "operating/PAUSE"          # no gesture at all (bin/tick stops before anyway)
 NO_VERIFY = HOME / "operating/NO_VERIFY"  # Répétitions à l'arrêt (bin/verify): no make ci asked
 RELEASE_OFF = HOME / "operating/RELEASE_OFF"   # a release en pause (its card, the v2's line-set): no gesture, no wake, no check pass on it
@@ -156,7 +155,7 @@ def prs_to_main() -> dict | None:
     if p.returncode:
         print(f"release-watch: gh pr list failed: {p.stderr.strip()[:300]}")
         return None
-    return {m[1]: pr for pr in json.loads(p.stdout) if (m := PR_BRANCH.fullmatch(pr.get("headRefName") or ""))}
+    return {r.name: pr for pr in json.loads(p.stdout) if (r := RM.release_of_branch(pr.get("headRefName") or ""))}
 
 
 def verify_of(v: str) -> tuple[list[dict], list[dict]]:
@@ -545,7 +544,7 @@ def release_refs() -> dict:
     except RuntimeError as e:
         print(f"release-watch check: {e}")
         return {}
-    return {v: sha for v, _, sha in (line.partition(" ") for line in out.splitlines()) if RELEASE_V.fullmatch(v)}
+    return {v: sha for v, _, sha in (line.partition(" ") for line in out.splitlines()) if (r := RM.parse_name(v)) and r.kind in ("version", "provisional")}
 
 
 def head_release() -> tuple[str, str, str] | None:
@@ -657,7 +656,7 @@ def last_commit(p: dict) -> float | None:
 
 
 def last_review(p: dict) -> dict | None:
-    revs = [c for c in p.get("comments") or [] if REVIEW.match(c.get("body") or "")]
+    revs = [c for c in p.get("comments") or [] if VD.is_review(c.get("body") or "")]
     return revs[-1] if revs else None
 
 
@@ -687,10 +686,9 @@ def waits_on_director(p: dict, verdict: dict | None, fast: dict | None = None) -
     if verdict:
         return verdict["verdict"] == "hold"
     r = last_review(p)
-    body = (r or {}).get("body") or ""
+    # A review that says both « needs fixes » and « blocked by base » is not ready either (the stricter reading).
     return bool(r and (commit is None or (epoch(r.get("createdAt")) or 0) >= commit)
-                and re.search(r"verdict\W*ready for director", body, re.I)
-                and not re.search(r"verdict.*needs fixes", body, re.I))
+                and VD.read_verdict([r]).state == "ready")
 
 
 def has_slot(snap: dict) -> bool:
