@@ -981,7 +981,7 @@ get the other answers, in the card's conversation (thread `proposal-<id>`,
 - `go`: find the proposal by its id: in `memory/log/proposals/<id>.json`, or for a
   retro proposal inside `memory/log/proposals/<YYYY-MM-DD>.json` (the date in
   the id). Spawn one session to apply it, in the Guildery home, never in the
-  product repo: `bin/guildery spawn improve-<id> --item proposal-<id> --dept ops
+  product repo (a card of a production context is the next bullet's): `bin/guildery spawn improve-<id> --item proposal-<id> --dept ops
   --model slow --budget 12 -- "<the proposal JSON, verbatim> Apply exactly this change to the files it names, nothing
   else, following AGENTS.md: worktree .worktrees/improve-<id> (in the home), commit there. End with a short summary
   of the diff and the commit; commit, do not merge."`. When the card carries `proof` (`types`, ids of
@@ -992,6 +992,24 @@ get the other answers, in the card's conversation (thread `proposal-<id>`,
   it has landed (the card goes *landed*), tell him what changed and the commit. Both go in the card's
   conversation, never the main one: your reply carries `thread: proposal-<id>` and `channel: console`,
   also when you announce the landing from another wake (a `from: land` mail, a Security OK).
+- `go` on a card of a **production context** (its proposal carries `"context": "<id>"`: the product of
+  `contexts/<id>.json` in the instance, not the Guildery): the apply above does not run, nothing is written in the
+  Guildery home. The Director's Go is the order to open its issue and start its build, in this order:
+  1. Read `contexts/<id>.json`: `repo.github` is the product's repository, `branches.pr_target` the base.
+  2. The issue. The proposal's `issue` (an integer) says the Director picked an existing one: use it. Otherwise
+     create it **once**: `gh issue create -R <repo.github> --title "<the proposal's title>" --body "<problem, change,
+     expected effect and files of the proposal; last line: Guildery card <id>>"`, then write the number it prints
+     into the proposal's JSON (`memory/log/proposals/<id>.json`) as `"issue": <N>`: the card finds its builder by it.
+     A card whose JSON already has `issue` never gets a second one (a resume, a tell).
+  3. The builder: `bin/build <N> <id>-<short-slug> <specialist> --budget 12`, the branch starting with the
+     card's id (the console finds the card's PR by its branch: `<id>` or `<id>-…`), the specialist (`frontend-dev`,
+     `backend-dev`) matching the files. bin/build is in delivery mode (DELIVERY_BASE): the branch is cut from
+     origin/<base>, the builder's PR targets it, nothing is pushed to or merged into `main` or the base:
+     the Director merges. Never touch the context's `protected_paths`.
+  4. Tell the Director in the card's conversation (`thread: proposal-<id>`, `channel: console`): the issue
+     (`<repo.github>#<N>`) and that a builder is on it. The card then moves by itself: its PR open is « PR vers
+     staging », merged is « Livré » (the console reads GitHub). There is no `bin/land` for these cards and no
+     landing to announce; relay the PR's link when it opens.
 - **The global pool** (proposal 2026-10-06-d24): improve-* sessions have their
   own share of the machine's pool (`guildery.conf` POOL_MAX, IMPROVE_MAX). A
   spawn of `improve-<id>` (a resume or a tell included) refused with exit 3

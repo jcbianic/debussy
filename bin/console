@@ -1859,11 +1859,20 @@ def improvements(msgs: list[dict], sess: list[dict]) -> list[dict]:
         m = re.match(r"improve-(.+)$", s.get("role") or "")
         if m:
             runs.setdefault(m[1], s)
+    builds = {}   # a production-context card's builder: bin/build's session build-<issue>, the issue being its framing's `issue`
+    for s in sess:   # newest first
+        m = re.match(r"build-(\d+)$", s.get("role") or "")
+        if m:
+            builds.setdefault(int(m[1]), s)
     out, (themes, assign), lands = [], read_themes(), last_land_ok()
     theme_ids = {t["id"] for t in themes}
     module_ids = {m["id"] for m in read_modules()}
     for pid in framed.keys() | ideas.keys():
         p, idea, a, run = framed.get(pid) or {}, ideas.get(pid), answers.get(pid), runs.get(pid)
+        # The production context the card belongs to (contexts/<id>.json): the idea's, else its framing's; "" = the Guildery itself.
+        ctx = (idea or {}).get("card_context") or (p.get("context") if isinstance(p.get("context"), str) else "") or ""
+        if ctx and not run and type(p.get("issue")) is int:
+            run = builds.get(p["issue"])   # built from its issue by bin/build (governor.md, a Go on a context card), not by an improve-<id> session
         ans = (a or {}).get("answer")
         if run and ans == "go" and (parse_ts(a["at"]) or now) > (parse_ts(run["started_at"]) or now):
             run = None   # a new Go since that run: the governor applies it again
@@ -1877,6 +1886,9 @@ def improvements(msgs: list[dict], sess: list[dict]) -> list[dict]:
         elif (IMPROVE_QUEUE / pid).is_file():
             # Refused for a full pool (bin/guildery spawn, proposal 2026-10-06-d24): the tick relaunches it.
             stage, why, who = "building", "Go en file : pool plein", "guildery"
+        elif run and run["status"] == "done" and ctx:
+            # A context card is never landed by bin/land: its PR to the delivery base gives its step (console2 steps.pr_of).
+            stage, why, who = "building", "construction terminée : la PR vers la base n'est pas ouverte", "governor"
         elif run and run["status"] == "done":
             # Landed once bin/land landed its branch (landed_at; a later edit of the same
             # files doesn't take it back).
@@ -1911,8 +1923,6 @@ def improvements(msgs: list[dict], sess: list[dict]) -> list[dict]:
         orig = p.get("origin") if isinstance(p.get("origin"), str) else ""
         origin = "instance" if source == "instance" else "auto" if source in ("retro", "production", "ux") \
             else orig if orig in dept_ids else idea["from"] if idea and idea["from"] != "director" else "director"
-        # The production context the card belongs to (contexts/<id>.json): the idea's, else its framing's; "" = the Guildery itself.
-        ctx = (idea or {}).get("card_context") or (p.get("context") if isinstance(p.get("context"), str) else "") or ""
         out.append({"id": pid, "stage": stage, "why": why, "who": who, "done_at": done_at, "context": ctx,
                     "source": source, "origin": origin, "kind": p.get("kind") or "process",
                     "title": p.get("title") or re.sub(r"[*#>_`]", "", text).strip().split("\n")[0][:90] or pid,

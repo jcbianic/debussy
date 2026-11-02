@@ -585,3 +585,23 @@ def test_a_context_card_takes_its_step_from_its_pr_and_the_pr_is_not_shown_twice
     finally:
         shutil.rmtree(HOME / "contexts", ignore_errors=True)
         production.forget()
+
+
+# ── la construction d'une carte d'un contexte de production : la session de bin/build, retrouvée par l'issue de la proposition ──
+def test_a_context_card_follows_the_build_session_of_its_issue(client):
+    from conftest import DAY, message, proposal, session, stamp
+    pid, sid = f"{DAY}-t1", f"{DAY}-t2"
+    proposal(pid, "Carte Tempo", context="tempo", issue=77)
+    message("t-go", {"from": "director", "proposal": pid, "answer": "go", "at": stamp(40)}, "Go.")
+    session("s-t1", "build-77", "running", 30)
+    c = card(client, pid)
+    assert c["context"] == "tempo" and c["step"] == "building" and c["session"] == "s-t1"
+    session("s-t1", "build-77", "done", 30, 5)   # finie, pas de PR : plus d'attente de bin/land
+    assert card(client, pid)["step"] == "go-sent"
+    why = [e["text"] for e in client.get(f"/api/card/{pid}").json()["journal"] if e["kind"] == "other"]
+    assert why == ["construction terminée : la PR vers la base n'est pas ouverte"]
+    # une carte de self n'a pas ce raccord : la session build-77 ne lui sert à rien
+    proposal(sid, "Carte self", issue=77)
+    message("t2-go", {"from": "director", "proposal": sid, "answer": "go", "at": stamp(39)}, "Go.")
+    c = card(client, sid)
+    assert c["context"] == "self" and c["step"] == "go-sent" and "session" not in c
