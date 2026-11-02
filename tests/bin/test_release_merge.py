@@ -44,11 +44,11 @@ class ReleaseMerge(unittest.TestCase):
         (self.home / f"runtime/verify/results/1-pr{PR}-{sha[:8]}.json").write_text(
             json.dumps({"pr": PR, "sha": sha, "mode": "fast", "status": "green"}))
 
-    def says(self, verdict, at, box="processed"):
+    def says(self, verdict, at, box="processed", body=""):
         d = self.home / "bridge/inbox" / box
         d.mkdir(parents=True, exist_ok=True)
         (d / f"{at.replace(':', '')}-{verdict}.md").write_text(
-            f"---\nfrom: director\nvia: console\nmessage_id: console-x\nat: {at}\npr: {PR}\nverdict: {verdict}\n---\n**PR #{PR}**\n")
+            f"---\nfrom: director\nvia: console\nmessage_id: console-x\nat: {at}\npr: {PR}\nverdict: {verdict}\n---\n**PR #{PR}**\n{body}")
 
     def security(self, minute, *lines, frm="security", box="sent"):
         """A Security answer in gov-security with these header lines, its mtime at 2026-10-08 13:<minute>Z."""
@@ -128,6 +128,16 @@ class ReleaseMerge(unittest.TestCase):
     def test_an_approve_after_the_hold_counts(self):
         self.says("changes", "2026-10-08T11:30:00Z")
         self.assertEqual(self.run_("--check")[0], 0)
+
+    def test_an_approve_with_a_note_is_the_governors_as_in_the_tick(self):
+        # bin/tick leaves an approve whose body has a `Note : ` line to the governor; the hand-run script agrees.
+        self.says("approve", "2026-10-08T12:30:00Z", box="to-governor", body="Note : vérifier le libellé\n")
+        self.refused("carries a note")
+
+    def test_a_later_plain_approve_replaces_the_noted_one(self):
+        self.says("approve", "2026-10-08T11:00:00Z", box="to-governor", body="Note : x\n")
+        code, out = self.run_()
+        self.assertEqual(code, 0, out)
 
     def test_no_approve_is_refused(self):
         for f in (self.home / "bridge/inbox/to-governor").glob("*.md"):

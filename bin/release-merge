@@ -16,7 +16,9 @@ Rules, all checked (every refusal is listed):
   ci        a green `make ci-fast` on the PR's head commit in the verification
             queue's results (bin/verify request <pr>)
   approve   his latest approve of the PR (bridge/inbox, its boxes and
-            processed/), and no hold or changes from him newer than it
+            processed/), no hold or changes from him newer than it, and no
+            `Note : ` line in it (an approve with a note is the governor's to
+            read, as bin/tick leaves it: guildery.domain.verdict.may_merge)
   security  Security's latest verdict on the PR is not a blocker: the
             `security-<pr>: ok|blocker <sha8>` lines in the header of its
             answers (bridge/outbox and sent/, department.md § The governor's
@@ -30,7 +32,6 @@ starts from it) and an event release.merge.ok / release.merge.refused.
 from __future__ import annotations
 
 import json
-import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -39,7 +40,8 @@ from zoneinfo import ZoneInfo
 HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
 from merge_rules import ci_green, conf as read_conf, gh, ts   # noqa: E402  (shared with bin/auto-merge)
-from release_steps import PROVISIONAL   # noqa: E402
+sys.path.insert(0, str(HOME / "src"))
+from guildery.domain import release_model as RM, verdict as VD   # noqa: E402
 
 conf = read_conf(HOME, ["GUILDERY_HOME", "INKLYNE_REPO", "RUNTIME", "LOGS", "INBOX", "OUTBOX"])
 REPO = conf["INKLYNE_REPO"]
@@ -50,20 +52,19 @@ OUTBOX = Path(conf["OUTBOX"])
 EVENTS = Path(conf["GUILDERY_HOME"]) / "memory/log/events"
 PARIS = ZoneInfo("Europe/Paris")
 
-RELEASE_BASE = re.compile(rf"release/(?:\d+\.\d+\.\d+|{PROVISIONAL.pattern})")
-STOPS = ("hold", "changes")   # a verdict of his that takes the approve back
 
 
-def frontmatter(text: str) -> dict:
+def frontmatter(text: str) -> tuple[dict, str]:
+    """(header, body): the body as bin/tick's body() sees it."""
     if not text.startswith("---"):
-        return {}
-    head, sep, _ = text[3:].partition("\n---")
+        return {}, text
+    head, sep, rest = text[3:].partition("\n---")
     meta = {}
     for line in head.splitlines() if sep else ():
         k, s, v = line.partition(":")
         if s and k.strip():
             meta[k.strip()] = v.split(" #")[0].strip().strip("\"'")
-    return meta
+    return meta, rest.split("\n", 1)[1] if sep and "\n" in rest else ""
 
 
 def verdicts(pr: int) -> list[dict]:
@@ -77,14 +78,14 @@ def verdicts(pr: int) -> list[dict]:
             continue
         if f"\npr: {pr}\n" not in text:
             continue
-        meta = frontmatter(text)
+        meta, body = frontmatter(text)
         if meta.get("pr") != str(pr) or not meta.get("verdict"):
             continue
         try:
             at = ts(meta["at"])
         except (KeyError, ValueError):
             at = f.stat().st_mtime
-        out.append({"verdict": meta["verdict"], "at": at, "file": f.name})
+        out.append({"verdict": meta["verdict"], "at": at, "file": f.name, "body": body})
     return sorted(out, key=lambda v: v["at"])
 
 
@@ -102,7 +103,7 @@ def security(pr: int) -> list[dict]:
             continue
         if f"\n{key}:" not in text:
             continue
-        meta = frontmatter(text)
+        meta, _ = frontmatter(text)
         words = meta.get(key, "").split()
         if meta.get("from") != "security" or not words or words[0] not in ("ok", "blocker"):
             continue
@@ -120,7 +121,7 @@ def decide(pr: int, view: dict, said: list[dict], sec: list[dict], ci: bool) -> 
     why: list[str] = []
     base = view.get("baseRefName") or ""
     sha = view.get("headRefOid") or ""
-    if not RELEASE_BASE.fullmatch(base):
+    if not RM.release_of_branch(base):
         why.append(f"base {base or '?'} is not release/<x.y.z> nor release/<nature>-<word> "
                    "(main is the Director's, auto/* is bin/auto-merge's)")
     if view.get("state") != "OPEN":
@@ -138,15 +139,7 @@ def decide(pr: int, view: dict, said: list[dict], sec: list[dict], ci: bool) -> 
         why.append(f"Sécurité : bloquant de {iso(b['at'])} sur #{pr} @{b['sha']} toujours ouvert "
                    f"(tête {sha[:8] or '?'}) : son OK dans une réponse plus récente le lève")
 
-    approves = [v for v in said if v["verdict"] == "approve"]
-    if not approves:
-        why.append(f"no approve from the Director on #{pr} (console verdict)")
-        return why
-    at = approves[-1]["at"]
-    for v in said:
-        if v["verdict"] in STOPS and v["at"] > at:
-            why.append(f"his {v['verdict']} of {iso(v['at'])} is newer than the approve of {iso(at)}")
-    return why
+    return why + VD.merge_refusals(said, pr=pr)
 
 
 def log(line: str) -> None:
@@ -194,7 +187,7 @@ def main(argv: list[str]) -> int:
     if check:
         print(f"#{pr} → {base}: every rule holds (--check, not merged)")
         return 0
-    if not RELEASE_BASE.fullmatch(base or ""):   # decide() refused it already: never reach gh pr merge without it
+    if not RM.release_of_branch(base or ""):   # decide() refused it already: never reach gh pr merge without it
         return 2
     try:
         gh("pr", "merge", str(pr), "-R", REPO, "--squash", "--match-head-commit", sha)
