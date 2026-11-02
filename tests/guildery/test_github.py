@@ -5,11 +5,13 @@ import os
 import stat
 import subprocess
 import tempfile
+import sys
 import unittest
 from pathlib import Path
 
-from guildery.repository.github import GhCli, GithubError
-from guildery.repository.github_fake import FakeGithub
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+from guildery.repository.github import GhCli, GithubError  # noqa: E402
+from guildery.repository.github_fake import FakeGithub  # noqa: E402
 
 PRS = [
     {"number": 1, "state": "OPEN", "baseRefName": "main", "headRefName": "release/1.0.0", "headRefOid": "a1", "body": "b1",
