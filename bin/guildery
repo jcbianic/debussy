@@ -1126,6 +1126,14 @@ cmd_logs() {
 caller_session() {
   [ -z "${GUILDERY_SESSION_ID:-}" ] || { echo "$GUILDERY_SESSION_ID"; return; }
   local pid=$PPID kv k v
+  if [ ! -d /proc ]; then   # no /proc (macOS): ps -E prints the environment after the command line
+    while [[ $pid =~ ^[0-9]+$ ]] && [ "$pid" -gt 1 ]; do
+      kv=$(ps -Eww -o command= -p "$pid" 2>/dev/null) || break
+      [[ $kv =~ (^|[[:space:]])GUILDERY_SESSION_ID=([^[:space:]]+) ]] && { echo "${BASH_REMATCH[2]}"; return 0; }
+      pid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')
+    done
+    return 0
+  fi
   while [[ $pid =~ ^[0-9]+$ ]] && [ "$pid" -gt 1 ] && [ -r "/proc/$pid/environ" ]; do
     while IFS= read -r -d '' kv; do
       [[ $kv == GUILDERY_SESSION_ID=?* ]] && { echo "${kv#*=}"; return 0; }

@@ -10,6 +10,8 @@
 # (each writes its call to the folder's calls file and exits 1), so a test that
 # reaches the agent without its own stub spends nothing, and any call written
 # fails the run, the calls listed.
+# No git config of the machine either (GIT_CONFIG_GLOBAL, GIT_CONFIG_NOSYSTEM): a developer's
+# tag.gpgsign / commit.gpgsign made the tests' throwaway repos ask for a signature and a message.
 # Exit: 0 all passed; else the code of the first runner that failed; 1 if they
 # passed but an agent was called.
 # bin/land runs it before every landing (step 3b): a failure refuses it, code 3.
@@ -24,10 +26,10 @@ for agent in claude omp; do
 done
 export PATH="$fakes:$PATH"
 rc=0
-env -u GUILDERY_HOME PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -t . -p 'test_*.py' || rc=$?
+env -u GUILDERY_HOME GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -t . -p 'test_*.py' || rc=$?
 shopt -s globstar nullglob
 js=(tests/**/*.test.mjs)
-if [ "$rc" -eq 0 ] && [ ${#js[@]} -gt 0 ]; then env -u GUILDERY_HOME node --test 'tests/**/*.test.mjs' || rc=$?; fi
+if [ "$rc" -eq 0 ] && [ ${#js[@]} -gt 0 ]; then env -u GUILDERY_HOME GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 node --test 'tests/**/*.test.mjs' || rc=$?; fi
 if [ -s "$calls" ]; then
   echo "bin/test: a real agent was called during the tests (a test without its own stub):" >&2
   sed 's/^/  /' "$calls" >&2

@@ -322,7 +322,7 @@ def reparent(version: str, old: str, *, wt) -> dict:
                                      f"{old[:9]} refait par le script ({rebased[:9]} → {new[:9]}, dans le mail ; "
                                      "L5 § Protected paths)", "who": "governor", "refs": []}]
     if moved is not None and moved.returncode != 0:
-        msg = (moved.stderr or moved.stdout).strip()[:200]
+        msg = (moved.stderr or moved.stdout).strip()[:400]   # git's message names the worktree: cut at 200 it lost that path (French git, /private/var)
         n = run("cherry", new, br, cwd=wt).stdout.split().count("+")
         s = "s" if n > 1 else ""
         left.append({"check": "other", "why": (f"la branche locale {br} porte {n} commit{s} non poussé{s} (git cherry {new[:9]} {br}) "

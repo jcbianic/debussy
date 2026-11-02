@@ -163,7 +163,7 @@ class Cloud(unittest.TestCase):
         self.assertEqual(self.git(self.origin, "rev-parse", "refs/heads/7-fix-thing"),
                          self.git(self.origin, "rev-parse", "refs/heads/auto/2026-10-26"))
         # claude --cloud ran under a TTY from the worktree, the whole prompt as its task.
-        self.assertEqual((self.fake / "launch.cwd").read_text().strip(), str(wt))
+        self.assertEqual((self.fake / "launch.cwd").read_text().strip(), str(wt.resolve()))   # the shell's pwd: real path (/private/var on macOS)
         self.assertEqual((self.fake / "launch.flag").read_text(), "--cloud")
         prompt = (self.fake / "launch.prompt").read_text()
         self.assertTrue(prompt.startswith("Build inklyne #7 on 7-fix-thing (frontend-dev)"))

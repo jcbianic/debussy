@@ -350,7 +350,7 @@ class Sync(Origin):
         [moved] = [x for x in res["left"] if "branche locale" in x["why"]]
         self.assertEqual(moved["who"], "governor")
         self.assertIn(f"la branche locale {BR} n'a pas été déplacée sur {res['head'][:9]}", moved["why"])
-        self.assertIn(str(held), moved["why"])                              # git's message names the worktree
+        self.assertIn(str(held.resolve()), moved["why"])                    # git's message names the worktree (real path: /private/var on macOS)
         [mail] = (self.home / "runtime/mailboxes/governor").glob("*-reparent-1.4.0.md")
         self.assertIn(moved["why"], mail.read_text())
 
@@ -373,7 +373,7 @@ class Sync(Origin):
         self.assertEqual(moved["who"], "governor")
         self.assertIn(f"la branche locale {BR} porte 2 commits non poussés (git cherry {res['head'][:9]} {BR})", moved["why"])
         self.assertIn("ne jamais la pousser par son nom", moved["why"])
-        self.assertIn(str(held), moved["why"])                              # git's message names the worktree
+        self.assertIn(str(held.resolve()), moved["why"])                    # git's message names the worktree (real path: /private/var on macOS)
         [mail] = (self.home / "runtime/mailboxes/governor").glob("*-reparent-1.4.0.md")
         self.assertIn(moved["why"], mail.read_text())
 
