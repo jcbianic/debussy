@@ -1,0 +1,109 @@
+"""git: the Guildery's one door to git, for the scripts that rebase and push release branches.
+
+A `Git` is bound to one checkout (or worktree); six verbs. Reads go through `read`, which
+only runs the read-only subcommands below; every other command is a named verb that
+cannot do harm by construction: `push` only ever pushes with an explicit
+`--force-with-lease=<branch>:<expected>` (never a bare force, never to a ref the caller
+did not read first), `rebase` aborts itself on a conflict, `worktree` and `detach`
+only move detached heads. Nothing here runs `reset --hard`. Every failure is a `GitError`.
+
+    g = Git("/path/to/checkout")
+    wt = Git(g.worktree(path, "origin/release/1.2.3"))
+    wt.fetch("main")
+    if (stop := wt.rebase("origin/main")):
+        ...stop.files, stop.error
+    err = wt.push("HEAD", "release/1.2.3", expect=old)
+"""
+from __future__ import annotations
+
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+READ_ONLY = frozenset({
+    "rev-parse", "rev-list", "diff", "diff-tree", "show", "log", "ls-tree", "ls-remote", "ls-files", "merge-base",
+    "cherry", "range-diff", "status", "show-ref", "for-each-ref", "cat-file", "commit-tree", "remote",
+})
+
+
+class GitError(RuntimeError):
+    """A git command that failed; `returncode` and `stderr` are git's."""
+
+    def __init__(self, message: str, returncode: int = 1, stderr: str = ""):
+        super().__init__(message)
+        self.returncode, self.stderr = returncode, stderr
+
+
+@dataclass(frozen=True)
+class Conflict:
+    """A rebase that stopped (and was aborted): the files in conflict, git's error."""
+    files: list[str]
+    error: str
+
+
+class Git:
+    def __init__(self, cwd: str | Path, *, exe: str = "git", timeout: float = 120):
+        self.cwd, self.exe, self.timeout = Path(cwd), exe, timeout
+
+    def read(self, *args: str, strip: bool = True) -> str:
+        """stdout of a read-only subcommand (`worktree list` included); GitError on failure or on any other subcommand."""
+        sub = args[0] if args else ""
+        if sub not in READ_ONLY and args[:2] != ("worktree", "list"):
+            raise GitError(f"git {sub}: not a read-only command (use a verb of Git)")
+        out = self._run(*args).stdout
+        return out.strip() if strip else out
+
+    def fetch(self, *refspecs: str) -> None:
+        """`git fetch -q origin <refspecs>`."""
+        self._run("fetch", "-q", "origin", *refspecs)
+
+    def worktree(self, path: str | Path, rev: str, *, branch: bool = False) -> Path:
+        """A worktree of this checkout at `path`, detached at `rev` (on the branch `rev` with `branch=True`):
+        created, or if it exists moved to `rev` (detached). A stale registration of a deleted folder is pruned.
+        Returns `path`."""
+        path = Path(path)
+        if (path / ".git").exists():
+            if not branch:
+                Git(path, exe=self.exe, timeout=self.timeout).detach(rev)
+            return path
+        add = ["worktree", "add", "-q", *(() if branch else ("--detach",)), str(path), rev]
+        try:
+            self._run(*add)
+        except GitError:
+            self._run("worktree", "prune")   # a registration whose folder was deleted
+            self._run(*add)
+        return path
+
+    def detach(self, rev: str) -> None:
+        """`git checkout -q --detach <rev>`."""
+        self._run("checkout", "-q", "--detach", rev)
+
+    def rebase(self, onto: str, *, base: str | None = None) -> Conflict | None:
+        """`git rebase <onto>` (`--onto <onto> <base>` with a base). None when it went through; else the rebase is
+        aborted and the files in conflict and git's error come back."""
+        p = self._run("rebase", *(("--onto", onto, base) if base else (onto,)), check=False)
+        if p.returncode == 0:
+            return None
+        files = self._run("diff", "--name-only", "--diff-filter=U", check=False).stdout.split()
+        self._run("rebase", "--abort", check=False)
+        return Conflict(files, (p.stderr or p.stdout).strip()[:300])
+
+    def push(self, src: str, branch: str, *, expect: str) -> str | None:
+        """Push `src` to origin's `branch` iff the branch is still at `expect` (--force-with-lease, never a bare
+        force). None when pushed, else git's refusal."""
+        if not expect:
+            raise GitError("push: no expected sha for the lease, refused")
+        p = self._run("push", "-q", f"--force-with-lease={branch}:{expect}", "origin", f"{src}:refs/heads/{branch}", check=False)
+        return None if p.returncode == 0 else (p.stderr or p.stdout).strip()[:300]
+
+    def _run(self, *args: str, check: bool = True) -> subprocess.CompletedProcess:
+        try:
+            p = subprocess.run([self.exe, "-C", str(self.cwd), *args], capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", timeout=self.timeout, stdin=subprocess.DEVNULL)
+        except subprocess.TimeoutExpired as e:
+            raise GitError(f"git {args[0]}: timed out after {self.timeout:g}s", 124) from e
+        except OSError as e:
+            raise GitError(f"git {args[0]}: {e}", 127) from e
+        if check and p.returncode:
+            raise GitError(f"git {' '.join(args)}: {p.stderr.strip()[:300]}", p.returncode, p.stderr)
+        return p
