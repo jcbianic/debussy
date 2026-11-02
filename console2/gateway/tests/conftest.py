@@ -13,6 +13,13 @@ HOME = Path(tempfile.mkdtemp(prefix="gateway-state-"))
 os.environ["GUILDERY_STATE_HOME"] = str(HOME)
 os.environ.pop("GUILDERY_HOME", None)
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
+# Jamais un vrai agent : un omp et un claude factices (sortie 1) en tête de PATH, pour bin/console chargé ici (model_text des
+# résumés) comme pour ses sous-processus ; sans eux, un tour des boucles lançait le vrai omp (proposition 2026-11-01-d9).
+AGENTS = Path(tempfile.mkdtemp(prefix="gateway-agents-"))
+for _agent in ("omp", "claude"):
+    (AGENTS / _agent).write_text("#!/bin/sh\nexit 1\n")
+    (AGENTS / _agent).chmod(0o755)
+os.environ["PATH"] = f"{AGENTS}{os.pathsep}{os.environ.get('PATH', '')}"
 
 NOW = datetime.now(timezone.utc)
 # Le jour de la v1 est celui de Paris (bin/console PARIS) : en UTC, ce test échouait chaque nuit entre minuit et 1 h à Paris (l'id d'une idée porte déjà le lendemain).

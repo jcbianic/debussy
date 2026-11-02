@@ -30,15 +30,16 @@ WORDING = f"release {V} en pause (operating/RELEASE_OFF/{V}) : {MOTIF}"
 
 
 class Spawn(unittest.TestCase):
-    """bin/guildery spawn in a throwaway home, omp stubbed."""
+    """bin/guildery spawn in a throwaway home, claude and omp stubbed: never a real session."""
 
     def setUp(self):
         self.home = tmp_home(self)
         self.env = {**os.environ, "GUILDERY_HOME": str(self.home), "SECRETS_FILE": str(self.home / "no-secrets.env"),
                     "GUILDERY_CACHE": str(self.home / "cache"), "CLAUDE_CREDENTIALS": str(self.home / "none.json"),
                     "PI_CODING_AGENT_DIR": str(self.home / "omp"), "TZ": "UTC"}
-        self.path = farm(self.home / "path", {"omp", "curl", "gh"})
+        self.path = farm(self.home / "path", {"omp", "claude", "curl", "gh"})
         stub(self.path, "omp")
+        stub(self.path, "claude")
         self.flag = self.home / "operating/RELEASE_OFF" / V
         self.flag.parent.mkdir(parents=True)
         self.flag.write_text(f"  {MOTIF}  \nla seconde ligne n'est pas le motif\n")
