@@ -49,6 +49,7 @@ VERSION, so no step, gate, judge or auto mode ever reads it as a release.
 import json
 import re
 import subprocess
+import sys
 import tempfile
 import time
 from datetime import datetime, timezone
@@ -57,27 +58,21 @@ from pathlib import Path
 from roster import roster_path   # bin/lib/roster.py: the instance's departments, else the engine's
 
 HOME = Path(__file__).resolve().parent.parent.parent
+sys.path.insert(0, str(HOME / "src"))   # the guildery package (src/guildery)
 INBOX, OUTBOX = HOME / "bridge/inbox", HOME / "bridge/outbox"
 SESSIONS = HOME / "runtime/sessions"
 GRILLS = HOME / "bridge/grills"            # bin/grill
 REVIEWS = HOME / "bridge/release-reviews"  # bin/release-review
 STRAIGHTEN = HOME / "bridge/straighten"    # bin/straighten
 ARCHIVES = HOME / "bridge/archives"        # bin/postmortem: <x.y.z>.release.json parks a release
-# A release's name: a version x.y.z, a provisional name (PROVISIONAL's form)
-# or an auto lot's key (AUTO_LOT's form). Never a topic grill's `topic-…`
-# (TOPIC) nor an option (`--help`).
-VERSION = re.compile(r"\d+\.\d+\.\d+|auto-\d{4}-\d{2}-\d{2}(?:-\d+)?"
-                     r"|(?:patch|mineure|majeure)-[a-z0-9][a-z0-9-]{0,22}[a-z0-9]")
-# A release not numbered yet: <nature>-<word>, the word 2 to 24 characters of
-# [a-z0-9-], neither starting nor ending with a dash.
-PROVISIONAL = re.compile(r"(patch|mineure|majeure)-([a-z0-9][a-z0-9-]{0,22}[a-z0-9])")
-NATURES = {"patch": "patch", "mineure": "minor", "majeure": "major"}   # a provisional prefix → its nature
-NUMBER = re.compile(r"v?(\d+)\.(\d+)\.(\d+)")
-TOPIC = re.compile(r"topic-[a-z0-9](?:[a-z0-9\-]{0,38}[a-z0-9])?")
-# An auto lot's key (bin/console's version auto-<date>[-<n>]): its branch is
-# auto/<date>[-<n>], it has no milestone (improve-2026-10-06-d32: bin/tick
-# syncs it on main like a release).
-AUTO_LOT = re.compile(r"auto-(\d{4}-\d{2}-\d{2}(?:-\d+)?)")
+# The names' forms live in src/guildery/domain/release_model.py: a release's name
+# (VERSION: a version x.y.z, a provisional name, an auto lot's key; never a
+# topic grill's `topic-…` (TOPIC) nor an option (`--help`)), PROVISIONAL, NATURES
+# (a provisional prefix -> its nature), NUMBER, TOPIC, AUTO_LOT. An auto lot's
+# key (bin/console's version auto-<date>[-<n>]): its branch is auto/<date>[-<n>],
+# it has no milestone (improve-2026-10-06-d32: bin/tick syncs it on main like a
+# release).
+from guildery.domain.release_model import AUTO_LOT, NATURES, NUMBER, PROVISIONAL, TOPIC, VERSION  # noqa: E402,F401
 UNSETTLED = ("later", "dig")   # an answer that leaves the question open
 TALK_MAX_CHARS = 60_000
 # Shape after the cadrage (improve-2026-10-06-d46): releases whose scope the
