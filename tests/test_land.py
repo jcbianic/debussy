@@ -47,13 +47,13 @@ class LandCase(unittest.TestCase):
                        GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
                        GIT_COMMITTER_EMAIL="t@t", LAND_SETTLE_S="0", LAND_LOCK_WAIT_S="5")
         repo = os.path.join(cls.template, "home")
-        files = dict(FILES, **{rel: (ROOT / rel).read_text() for rel in ("bin/land", "bin/lib/svc", "bin/console2")})
+        files = dict(FILES, **{rel: (ROOT / rel).read_text() for rel in ("bin/land", "bin/lib/svc", "bin/lib/python312", "bin/console2")})
         for rel, text in files.items():
             p = os.path.join(repo, rel)
             os.makedirs(os.path.dirname(p), exist_ok=True)
             with open(p, "w") as f:
                 f.write(text)
-        for rel in ("bin/land", "bin/lib/svc", "bin/test", "bin/console2"):
+        for rel in ("bin/land", "bin/lib/svc", "bin/lib/python312", "bin/test", "bin/console2"):
             os.chmod(os.path.join(repo, rel), 0o755)
         subprocess.run(["git", "init", "-q", "-b", "main", repo], check=True, env=cls.env)
         subprocess.run(["git", "-C", repo, "add", "-A"], check=True, env=cls.env)
