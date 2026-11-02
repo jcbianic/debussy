@@ -132,14 +132,17 @@ class DeliveryBuild(Base):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(self.git(self.inklyne / ".claude/worktrees/7-fix-thing", "rev-parse", "HEAD"), sha)
 
-    def test_other_bases_keep_the_rules_of_before_in_delivery_mode(self):
-        r = self.build("--release", "1.0.0", DELIVERY_BASE="staging")     # release/1.0.0: the grill gate refuses it
-        self.assertEqual(r.returncode, 4, r.stderr)
-        self.assertIn("grill comes first", r.stderr)
-        self.assertFalse([c for c in self.calls() if " push" in f" {c}"])
-        r = self.build("--release", "auto/2026-10-26", DELIVERY_BASE="staging")   # auto/*: cut from main and pushed, as before
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertTrue(self.git(self.origin, "rev-parse", "refs/heads/auto/2026-10-26"))
+    def test_other_bases_are_refused_in_delivery_mode_without_any_push(self):
+        # In delivery mode the release train's path (cut release/* or auto/* from origin/main and
+        # push it to the product's repository) is closed: a stale release name must never reach it.
+        for rel in ("1.0.0", "release/1.0.0", "auto/2026-10-26"):
+            self.fake_calls_reset()
+            r = self.build("--release", rel, DELIVERY_BASE="staging")
+            self.assertEqual(r.returncode, 2, (rel, r.stderr))
+            self.assertIn("delivery mode (staging): refusing", r.stderr)
+            self.assertFalse([c for c in self.calls() if " push" in f" {c}"], (rel, self.calls()))
+            self.assertEqual(self.git(self.origin, "branch", "--list", "release/*", "auto/*"), "", rel)
+            self.assertFalse((self.inklyne / ".claude/worktrees/7-fix-thing").exists(), rel)
 
     def test_base_not_set_behaves_as_before(self):
         r = self.build("--release", "auto/2026-10-26")

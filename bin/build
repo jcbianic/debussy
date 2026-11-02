@@ -118,6 +118,12 @@ while [ $# -gt 0 ]; do
 done
 # Delivery mode (DELIVERY_BASE, guildery.conf): that branch, and only it, is taken as it is.
 delivery=0; [ -z "$DELIVERY_BASE" ] || [ "$release" != "$DELIVERY_BASE" ] || delivery=1
+# And nothing else: any other base would take the release train's path below, which cuts a
+# release/* or auto/* branch from origin/main and PUSHES it to the product's repository.
+if [ -n "$DELIVERY_BASE" ] && [ "$delivery" = 0 ]; then
+  echo "delivery mode ($DELIVERY_BASE): refusing --release $release: the Guildery builds on the delivery base only, never cuts or pushes another branch" >&2
+  exit 2
+fi
 if [ "$delivery" = 0 ]; then
   case $release in release/*|auto/*) ;; *) release="release/$release" ;; esac
   [[ $release =~ ^(release/.+|auto/[0-9]{4}-[0-9]{2}-[0-9]{2}(-[0-9]+)?)$ ]] || { echo "bad --release: $release (auto/<YYYY-MM-DD>[-<n>])" >&2; exit 2; }
