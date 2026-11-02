@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import os
 import platform
+import re
 import shutil
+import subprocess
 import time
 from datetime import datetime, timezone
 
@@ -11,6 +13,14 @@ from . import v1
 from .models import HostCpu, HostMem, HostSessions, HostView
 
 GIB = 1024 ** 3
+
+
+def _sh(*cmd: str) -> str:
+    """Sortie d'une commande (LC_ALL=C : points décimaux, mois en anglais), "" si elle échoue : lecteur sans /proc (macOS)."""
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=10, env={**os.environ, "LC_ALL": "C"}).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
 
 
 def _cpu_times() -> tuple[int, int]:
@@ -27,6 +37,9 @@ _last: tuple[float, tuple[int, int]] | None = None
 def cpu_percent(window: float = 0.25) -> float:
     """% d'occupation depuis l'échantillon précédent ; au premier appel, mesuré sur `window` secondes."""
     global _last
+    if not os.path.exists("/proc/stat"):   # macOS : deux échantillons de top, le second est l'occupation depuis le premier
+        m = re.findall(r"CPU usage:.*?([0-9.]+)% idle", _sh("top", "-l", "2", "-n", "0", "-s", "1"))
+        return round(100 - float(m[-1]), 1) if m else 0.0
     now, cur = time.monotonic(), _cpu_times()
     if _last is None or now - _last[0] < 0.05:
         time.sleep(window)
@@ -37,8 +50,23 @@ def cpu_percent(window: float = 0.25) -> float:
     return round(100 * (1 - (cur[0] - prev[0]) / d_total), 1) if d_total > 0 else 0.0
 
 
+def _meminfo_darwin() -> dict[str, int]:
+    """Les clés de /proc/meminfo qu'on lit, en octets, d'après sysctl et vm_stat : disponible = libre + inactif + spéculatif."""
+    vm = _sh("vm_stat")
+    page = int((re.search(r"page size of (\d+) bytes", vm) or [0, 16384])[1])
+    pages = lambda k: int((re.search(rf"^{k}:\s+(\d+)\.", vm, re.M) or [0, 0])[1]) * page   # noqa: E731
+    out = {"MemTotal": int(_sh("sysctl", "-n", "hw.memsize").strip() or 0),
+           "MemAvailable": pages("Pages free") + pages("Pages inactive") + pages("Pages speculative")}
+    sw = re.search(r"total = ([0-9.]+)M\s+used = ([0-9.]+)M", _sh("sysctl", "-n", "vm.swapusage"))
+    if sw:
+        out["SwapTotal"], out["SwapFree"] = int(float(sw[1]) * 2**20), int((float(sw[1]) - float(sw[2])) * 2**20)
+    return out
+
+
 def meminfo() -> dict[str, int]:
     out = {}
+    if not os.path.exists("/proc/meminfo"):
+        return _meminfo_darwin()
     with open("/proc/meminfo") as f:
         for line in f:
             k, _, v = line.partition(":")

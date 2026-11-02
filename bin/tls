@@ -22,7 +22,12 @@ mkdir -p "$dir" "$(dirname "$crt")" "$(dirname "$key")"
 ec=(-newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -sha256)
 ossl() { local e; e=$(openssl "$@" 2>&1 >/dev/null) || { printf '%s\n' "$e" >&2; return 1; }; }   # errors only
 
-ip=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')
+if command -v ip >/dev/null; then
+  ip=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' || true)
+else   # no iproute2 (macOS): the address of the interface that routes out
+  iface=$(route -n get 1.1.1.1 2>/dev/null | awk '/interface:/ { print $2 }' || true)
+  ip=$([ -z "$iface" ] || ipconfig getifaddr "$iface" 2>/dev/null || true)
+fi
 host=$(hostname)
 san="DNS:$host,DNS:$host.local,DNS:localhost${ip:+,IP:$ip}"
 if [[ -n "$STACK_HOST" && ",$san," != *":$STACK_HOST,"* ]]; then

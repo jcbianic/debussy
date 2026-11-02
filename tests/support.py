@@ -47,7 +47,7 @@ def tmp_home(case) -> Path:
     of the bin/lib modules imported so far point into it until then. A module
     still holding a Path under the tree afterwards (a global PATHS doesn't know)
     fails the test before it can touch the live home."""
-    home = Path(tempfile.mkdtemp(prefix="guildery-test-"))
+    home = Path(tempfile.mkdtemp(prefix="guildery-test-")).resolve()   # real path: macOS's /var/folders is /private/var, what a shell's pwd prints
     case.addCleanup(shutil.rmtree, home, True)
     for d in DIRS:
         (home / d).mkdir(parents=True, exist_ok=True)
