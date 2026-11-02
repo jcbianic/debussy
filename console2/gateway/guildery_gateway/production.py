@@ -22,11 +22,13 @@ from datetime import datetime, timedelta, timezone
 from . import journal, v1
 from .clock import utc
 from .models import CardView, Context, StepView
+from .release_models import ProductionLineView, ProductionStepView
 
 TTL_S = 120.0          # durée de vie d'une lecture GitHub (la période de `gh` dans loops.py)
 WINDOW_DAYS = 14       # fusionnées / fermées : les 14 derniers jours
 MAX_CARDS = 60         # par contexte
 GH_TIMEOUT_S = 30
+SYNC = False           # les tests : la lecture GitHub est faite et attendue par l'appelant, jamais en fil
 ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
 REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 BRANCH = re.compile(r"^[A-Za-z0-9._/-]{1,100}$")
@@ -41,11 +43,12 @@ class ProdContext:
     repo: str | None
     pr_target: str | None
     steps: list[StepView]
-    cards: list[CardView] = field(default_factory=list)
+    train: list[dict] = field(default_factory=list)   # [{id, label, kind, manual?, reason?}] : voir train_of
+    merge: str | None = None
 
 
 _lock = threading.Lock()
-_cache: dict[str, tuple[float, list[CardView]]] = {}   # id du contexte -> (instant de la lecture, cartes)
+_cache: dict[str, tuple[float, list[CardView], bool]] = {}   # id du contexte -> (instant de la lecture, cartes, lecture réussie)
 _busy: set[str] = set()
 _logged: set[str] = set()   # une ligne de journal par fichier invalide (tant qu'il ne change pas)
 _version = 0                # +1 à chaque lecture GitHub terminée : le jeton du snapshot
@@ -100,7 +103,35 @@ def _parse(path, doc) -> ProdContext | None:
     repo = repo if isinstance(repo, str) and REPO.match(repo) else None
     target = (doc.get("branches") or {}).get("pr_target") if isinstance(doc.get("branches"), dict) else None
     target = target if isinstance(target, str) and BRANCH.match(target) and not target.startswith("-") else None
-    return ProdContext(id=cid, label=label.strip(), repo=repo, pr_target=target, steps=steps)
+    ctx = ProdContext(id=cid, label=label.strip(), repo=repo, pr_target=target, steps=steps,
+                      merge=doc["merge"] if isinstance(doc.get("merge"), str) else None)
+    ctx.train = train_of(path, ctx, doc.get("train"))
+    return ctx
+
+
+TRAIN_KINDS = ("work", "pr", "base", "promotion")
+
+
+def train_of(path, ctx: ProdContext, raw) -> list[dict]:
+    """Le train du contexte : `train` du fichier, liste ordonnée d'étapes {id, label, kind: work|pr|base|promotion, manual?, reason?} ; absent ou
+    invalide (dit une fois dans le journal), un train par défaut sans promotion : travail, PR vers la base, base."""
+    base = ctx.pr_target or "base"
+    default = [{"id": "work", "label": "Travail", "kind": "work"}, {"id": "pr", "label": f"PR vers {base}", "kind": "pr"}, {"id": "base", "label": base, "kind": "base"}]
+    if raw is None:
+        return default
+    ok = isinstance(raw, list) and raw
+    out: list[dict] = []
+    for x in raw if ok else []:
+        if not (isinstance(x, dict) and isinstance(x.get("id"), str) and STEP_ID.match(x["id"]) and isinstance(x.get("label"), str) and x["label"].strip()
+                and x.get("kind") in TRAIN_KINDS and all(x["id"] != y["id"] for y in out)):
+            ok = False
+            break
+        out.append({"id": x["id"], "label": x["label"].strip(), "kind": x["kind"], "manual": x.get("manual") is True,
+                    "reason": x["reason"].strip()[:300] if isinstance(x.get("reason"), str) and x["reason"].strip() else None})
+    if not ok:
+        _once(f"{path}:train", "train-ignored", file=path.name, why="train invalide : train par défaut")
+        return default
+    return out
 
 
 def declared() -> list[ProdContext]:
@@ -176,13 +207,14 @@ def _fetch(ctx: ProdContext) -> list[CardView]:
 
 def _read(ctx: ProdContext) -> None:
     global _version
+    ok = True
     try:
         cards = _fetch(ctx)
     except Exception as e:   # noqa: BLE001 : gh absent, hors ligne, non authentifié, sortie illisible : pas de carte, une ligne
-        cards = []
+        cards, ok = [], False
         journal.emit("warn", "production", what="gh-failed", context=ctx.id, exc=f"{type(e).__name__}: {e}"[:160])
     with _lock:
-        _cache[ctx.id] = (time.monotonic(), cards)
+        _cache[ctx.id] = (time.monotonic(), cards, ok)
         _busy.discard(ctx.id)
         _version += 1
 
@@ -206,6 +238,54 @@ def cards_of(ctx: ProdContext, wait: bool = False) -> list[CardView]:
     with _lock:
         hit = _cache.get(ctx.id)
     return list(hit[1]) if hit else []
+
+
+def read_ok(ctx: ProdContext) -> bool | None:
+    """La dernière lecture GitHub du contexte : True, False (échec), None (pas encore faite)."""
+    with _lock:
+        hit = _cache.get(ctx.id)
+    return None if hit is None else hit[2]
+
+
+# ── la ligne du contexte sur la page Releases ──
+def _when(c: CardView) -> str:
+    return c.since[:10]
+
+
+def line_of(ctx: ProdContext, wait: bool = False) -> ProductionLineView:
+    """Une ligne par contexte : son train, chaque étape dite par les cartes lues (`cards_of`) ; jamais simulée. Une étape que GitHub ne dit pas
+    (lecture pas faite ou en échec) est `locked` avec sa raison ; une promotion est `locked` avec la raison que déclare le fichier."""
+    cards = cards_of(ctx, wait or SYNC)
+    ok = read_ok(ctx)
+    by = {step: [c for c in cards if c.step == step] for step in MARK}
+    steps: list[ProductionStepView] = []
+    for t in ctx.train:
+        n, st, reason, at, waiting = 0, "locked", t.get("reason"), None, None
+        if t["kind"] == "promotion":
+            st, reason = "locked", t.get("reason") or "promotion manuelle"
+        elif not ctx.repo:
+            reason = "aucun dépôt déclaré"
+        elif ok is not True:
+            reason = "lecture GitHub en cours" if ok is None else "lecture GitHub indisponible"
+        else:
+            if t["kind"] == "work":
+                lst = by["framing"]
+                n, st, reason = len(lst), "active" if lst else "locked", f"{len(lst)} issue(s) ouverte(s)" if lst else "aucune issue ouverte"
+            elif t["kind"] == "pr":
+                lst = by["review"]
+                manual = t.get("manual") or ctx.merge == "manual"
+                n, st = len(lst), ("you" if manual else "active") if lst else "locked"
+                waiting = n if st == "you" else None
+                reason = (f"{n} PR ouverte(s)" + (", fusion manuelle" if manual else "")) if lst else "aucune PR ouverte"
+            else:
+                lst = sorted(by["delivered"], key=lambda c: c.since, reverse=True)
+                n, st = len(lst), "done" if lst else "locked"
+                at = lst[0].since if lst else None
+                reason = f"{n} PR fusionnée(s) en {WINDOW_DAYS} j, la dernière {lst[0].task} le {_when(lst[0])}" if lst else f"aucune PR fusionnée en {WINDOW_DAYS} j"
+        steps.append(ProductionStepView(id=t["id"], label=t["label"], kind=t["kind"], status=st, done=n if st == "done" else 0, total=n,
+                                        progress=1.0 if st == "done" else 0.0, waiting=waiting, reason=reason, at=at, manual=True if t.get("manual") else None))
+    return ProductionLineView(id=f"ctx-{ctx.id}", context=ctx.id, label=ctx.label, repo=ctx.repo, base=ctx.pr_target, steps=steps,
+                              waiting=sum(x.waiting or 0 for x in steps))
 
 
 def context_views(contexts: list[ProdContext]) -> list[Context]:

@@ -58,6 +58,32 @@ class ReleaseRowView(View):
     waiting: int
 
 
+class ProductionStepView(View):
+    """Une étape du train d'un contexte de production (`train` de contexts/<id>.json) : l'état que disent les cartes lues sur GitHub."""
+    id: str
+    label: str
+    kind: Literal["work", "pr", "base", "promotion"]
+    status: GateStatus
+    progress: float
+    done: int
+    total: int
+    waiting: int | None = None
+    reason: str | None = None
+    at: str | None = None
+    manual: Literal[True] | None = None
+
+
+class ProductionLineView(View):
+    """Une ligne de la page Releases par contexte de production : son train, étape par étape."""
+    id: str
+    context: str
+    label: str
+    repo: str | None = None
+    base: str | None = None
+    steps: list[ProductionStepView]
+    waiting: int
+
+
 class ReleasesView(View):
     rev: str
     at: str
@@ -66,6 +92,7 @@ class ReleasesView(View):
     releases: list[ReleaseRowView]
     unavailable: list[ReleaseFeature]
     commands: list[ReleaseCommandKind] | None = None
+    production: list[ProductionLineView] | None = None   # une ligne par contexte de production déclaré (production.py) ; absent sans contexte
 
 
 class TicketView(View):

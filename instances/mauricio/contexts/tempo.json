@@ -29,6 +29,12 @@
     ],
     "board": [["framing"], ["awaiting-verdict"], ["building", "review"], ["landing"], ["delivered"], ["rejected"]]
   },
+  "train": [
+    { "id": "work", "label": "Branche de travail", "kind": "work" },
+    { "id": "pr", "label": "PR vers staging", "kind": "pr", "manual": true },
+    { "id": "base", "label": "staging (déployé)", "kind": "base" },
+    { "id": "promotion", "label": "Promotion vers main", "kind": "promotion", "manual": true, "reason": "promotion manuelle par le Director (staging → main)" }
+  ],
   "never": ["git push", "gh pr merge", "gh pr merge --admin", "render", "gcloud", "bq"],
   "protected_paths": [".github/", "render.yaml", "backend/alembic/", "payment (Stripe)", "authentication and admin accounts"],
   "activation_requires": [

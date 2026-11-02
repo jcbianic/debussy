@@ -55,6 +55,16 @@ export type ReleaseFeature =
   | "incidents"          // le journal d'incidents d'une release : pas de source
   | "commands";          // les commandes d'écriture (ReleaseCommand)
 
+// Une étape du train d'un contexte de production (`train` de contexts/<id>.json, console2/MAPPING.md § 25), dite par les cartes que la
+// passerelle lit sur GitHub : jamais simulée. `status` réutilise celui des portes : `locked` = pas ouverte ou pas dite, avec `reason`.
+export type ProductionStepView = {
+  id: string; label: string; kind: "work" | "pr" | "base" | "promotion";
+  status: GateStatus; progress: number; done: number; total: number;
+  waiting?: number; reason?: string; at?: string; manual?: true;
+};
+// Une ligne de la page Releases par contexte de production, présente même sans aucune release.
+export type ProductionLineView = { id: string; context: string; label: string; repo?: string; base?: string; steps: ProductionStepView[]; waiting: number };
+
 export type ReleasesView = {
   rev: string; at: string;
   base?: string;                                  // la dernière version fusionnée
@@ -62,6 +72,7 @@ export type ReleasesView = {
   releases: ReleaseRowView[];
   unavailable: ReleaseFeature[];
   commands?: ReleaseCommandKind[];                // les commandes de release que la passerelle sert (absent ou vide : aucune)
+  production?: ProductionLineView[];              // une ligne par contexte de production déclaré par l'instance (absent sans contexte)
 };
 
 // ── le détail d'une release ──

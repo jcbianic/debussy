@@ -53,6 +53,7 @@ def clean():
 
 @pytest.fixture()
 def gh(monkeypatch):
+    monkeypatch.setattr(production, "SYNC", True)
     g = Gh()
     monkeypatch.setattr(v1.load(), "gh", g)
     return g
@@ -173,3 +174,73 @@ def test_a_step_missing_from_the_workflow_gets_no_card(client, gh):
     gh.rows["issue"] = [{"number": 1, "title": "Idée", "createdAt": iso(1), "url": "https://github.com/acme/shop/issues/1"}]
     declare({**CTX, "workflow": {"steps": [{"id": "framing", "label": "Cadrage"}]}})
     assert [c["task"] for c in state(client)["cards"] if c["context"] == "tempo"] == ["gh-1"]
+
+
+# ── la page Releases : une ligne par contexte, avec les étapes de son train ──
+from conftest import put   # noqa: E402
+
+from guildery_gateway import releases as rel   # noqa: E402
+
+TRAIN = [{"id": "work", "label": "Branche de travail", "kind": "work"}, {"id": "pr", "label": "PR vers la base", "kind": "pr", "manual": True},
+         {"id": "base", "label": "Base déployée", "kind": "base"}, {"id": "promotion", "label": "Promotion", "kind": "promotion", "manual": True,
+                                                                     "reason": "promotion manuelle par le Director (staging → main)"}]
+
+
+@pytest.fixture()
+def v1cache():
+    yield
+    (HOME / "runtime/console-gh.json").unlink(missing_ok=True)
+    rel.forget()
+
+
+def test_releases_page_without_context_is_what_it_was(client, gh, v1cache):
+    import hashlib
+    from guildery_gateway.release_models import ReleasesView
+    (HOME / "runtime/console-gh.json").unlink(missing_ok=True)
+    rel.forget()
+    assert not rel.available() and client.get("/api/releases").status_code == 404
+    assert "releases" not in (client.get("/api/state").json().get("features") or [])
+    put("runtime/console-gh.json", json.dumps({"gh": [], "newrel": None, "roadmap": None, "deps": [], "gh_at": 1}))
+    rel.forget()
+    body = client.get("/api/releases").json()
+    assert "production" not in body and body["releases"] == []
+    old = hashlib.sha1(json.dumps(ReleasesView.model_validate(body).model_dump(mode="json", exclude={"rev", "at", "production"}), sort_keys=True, default=str).encode()).hexdigest()[:12]
+    assert body["rev"] == old   # le rev d'avant : le champ `production` n'y entre pas
+    assert gh.calls == []
+
+
+def test_a_context_gives_one_row_with_its_train_even_without_any_release(client, gh, v1cache):
+    (HOME / "runtime/console-gh.json").unlink(missing_ok=True)
+    rel.forget()
+    gh.rows.update(issue=[{"number": 7, "title": "Idée", "createdAt": iso(1), "url": "https://github.com/acme/shop/issues/7"}],
+                   open=[{"number": 8, "title": "PR", "createdAt": iso(2), "url": "https://github.com/acme/shop/pull/8"}],
+                   merged=[{"number": 5, "title": "Livrée", "mergedAt": iso(3), "url": "https://github.com/acme/shop/pull/5"},
+                           {"number": 6, "title": "Livrée 2", "mergedAt": iso(1), "url": "https://github.com/acme/shop/pull/6"}])
+    declare({**CTX, "train": TRAIN})
+    assert "releases" in state(client)["features"]
+    body = client.get("/api/releases").json()
+    assert body["releases"] == [] and len(body["production"]) == 1
+    (line,) = body["production"]
+    assert line["id"] == "ctx-tempo" and line["context"] == "tempo" and line["label"] == "Tempo" and line["base"] == "staging" and line["repo"] == "acme/shop"
+    assert [s["id"] for s in line["steps"]] == ["work", "pr", "base", "promotion"]
+    work, pr, base, promo = line["steps"]
+    assert (work["status"], work["total"]) == ("active", 1)
+    assert (pr["status"], pr["total"], pr["waiting"]) == ("you", 1, 1) and line["waiting"] == 1
+    assert (base["status"], base["total"], base["at"][:10]) == ("done", 2, iso(1)[:10]) and "gh-6" in base["reason"]
+    assert promo["status"] == "locked" and promo["reason"] == "promotion manuelle par le Director (staging → main)" and promo["done"] == 0
+    assert client.get("/api/release/ctx-tempo").status_code == 404   # pas de détail de release pour une ligne de contexte
+    assert not [a for a in gh.calls if a[1] != "list"]
+
+
+def test_the_train_is_locked_with_a_reason_when_gh_fails_and_defaults_when_absent(client, gh, v1cache):
+    gh.fail = RuntimeError("offline")
+    declare(CTX)   # sans `train` : le train par défaut, sans promotion
+    (line,) = client.get("/api/releases").json()["production"]
+    assert [s["id"] for s in line["steps"]] == ["work", "pr", "base"] and line["steps"][1]["label"] == "PR vers staging"
+    assert all(s["status"] == "locked" and s["reason"] == "lecture GitHub indisponible" for s in line["steps"])
+
+
+def test_an_invalid_train_falls_back_to_the_default(client, gh, v1cache):
+    declare({**CTX, "train": [{"id": "x", "label": "X", "kind": "magic"}]})
+    (line,) = client.get("/api/releases").json()["production"]
+    assert [s["id"] for s in line["steps"]] == ["work", "pr", "base"]

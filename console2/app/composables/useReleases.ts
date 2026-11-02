@@ -25,6 +25,7 @@ export function useReleases() {
   const detailError = useState<Record<string, string>>("releases-detail-error", () => ({}));
 
   const rev = computed(() => list.value?.rev ?? "");
+  const production = computed(() => (live.value ? list.value?.production ?? [] : []));   // une ligne par contexte de production
   const live = computed(() => gw.live.value && providesFeature(gw.snapshot.value, "releases"));
   const available = computed(() => !gw.live.value || live.value);
   const simulated = computed(() => !gw.live.value);
@@ -143,6 +144,6 @@ export function useReleases() {
     return () => { clearInterval(t); stop(); };
   }
 
-  return { reset, rev, canRelease, ordering, planAdd, launchRelease, launchBusy, launchMessage, planError, planBusy, releases, live, available, simulated, today, versions, schedule, byId, label, fmtDate, gates, waiting, totalWaiting, next, move, drop, setType, setBudget, firstGate,
+  return { reset, rev, production, canRelease, ordering, planAdd, launchRelease, launchBusy, launchMessage, planError, planBusy, releases, live, available, simulated, today, versions, schedule, byId, label, fmtDate, gates, waiting, totalWaiting, next, move, drop, setType, setBudget, firstGate,
     say, ci, publish, incident, objective, gw, error, detailError, refresh, loadDetail, poll };
 }

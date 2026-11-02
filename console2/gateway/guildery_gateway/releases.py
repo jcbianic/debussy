@@ -16,7 +16,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import pr_stage, v1
+from . import pr_stage, production, v1
 from .clock import now_iso
 from .release_commands import HANDLERS
 from .release_models import (
@@ -48,7 +48,9 @@ def plan_file() -> Path:
 
 
 def available() -> bool:
-    """`releases` est annoncé quand le cache GitHub de la v1 est lisible et porte sa liste."""
+    """`releases` est annoncé quand le cache GitHub de la v1 est lisible et porte sa liste, ou dès qu'un contexte de production est déclaré."""
+    if production.declared():
+        return True
     try:
         d = json.loads(gh_file().read_text())
     except (OSError, ValueError):
@@ -244,8 +246,10 @@ def _compute() -> tuple[ReleasesView, dict[str, dict], dict]:
     rows = _ordered(rows, plan)
     base = next((r.version for r in reversed(rows) if r.status == "shipped" and r.kind == "release"), None)
     props = (m.CACHE.get("newrel") or {}).get("proposals")
-    body = ReleasesView(rev="", at=now_iso(), base=base, next=props or None, releases=rows, unavailable=unavailable(), commands=list(HANDLERS) or None)
-    body.rev = hashlib.sha1(json.dumps(body.model_dump(mode="json", exclude={"rev", "at"}), sort_keys=True, default=str).encode()).hexdigest()[:12]
+    prod = [production.line_of(c) for c in production.declared()]
+    body = ReleasesView(rev="", at=now_iso(), base=base, next=props or None, releases=rows, unavailable=unavailable(), commands=list(HANDLERS) or None,
+                        production=prod or None)
+    body.rev = hashlib.sha1(json.dumps(body.model_dump(mode="json", exclude={"rev", "at"} | ({"production"} if not prod else set())), sort_keys=True, default=str).encode()).hexdigest()[:12]
     # Les sources de pr_stage, celles de S.running, S.verdicts et des démos de la v1, appelées et non copiées.
     ctx = {"running": [s for s in sess if s["status"] == "running"], "verdicts": m.pr_verdicts(msgs)[0], "demos": m.demos()}
     ctx["talk"] = _talk(msgs, set(views), m)
@@ -268,8 +272,16 @@ def _talk(msgs: list[dict], versions: set, m) -> dict[str, list[dict]]:
     return out
 
 
+def _ctx_stamp() -> tuple:
+    """Les contextes déclarés (les fichiers), pour que la liste soit recalculée quand l'un change."""
+    try:
+        return tuple(sorted((p.name, p.stat().st_mtime_ns) for p in (v1.load().INSTANCE_DIR / "contexts").glob("*.json")))
+    except OSError:
+        return ()
+
+
 def _fresh() -> tuple[ReleasesView, dict[str, dict], dict]:
-    key = (_mtime(gh_file()), _mtime(plan_file()))
+    key = (_mtime(gh_file()), _mtime(plan_file()), production.version(), _ctx_stamp())
     with _lock:
         if _memo["list"] is not None and _memo["key"] == key and time.time() - _memo["at"] < TTL_S:
             return _memo["list"], _memo["views"], _memo["ctx"]

@@ -138,6 +138,8 @@ export const L = {
     soonTitle: "Releases", soon: "Les releases du produit (scope, grill, revue, publication, post-mortem) arrivent quand le cœur les produira : il ne les sert pas encore.",
     type: { patch: "Patch", minor: "Mineure", major: "Majeure" } as Record<string, string>,
     typeShort: { patch: "P", minor: "M", major: "X" } as Record<string, string>,
+    production: { title: "Contextes de production", hint: "une ligne par contexte, son train étape par étape", base: (b: string) => `base ${b}`, manual: "manuel", toYou: (n: number) => `${n} à toi`,
+      step: (k: number, n: number) => `étape ${k}/${n}`, none: "Aucune release du produit : seuls les contextes de production ont un train." },
     listCrumb: "Releases", open: "Ouvrir", see: "Voir", merged: "fusionnée", mergedSub: "Squash-merge dans main", planned: "Planifiée",
     running: (gate: string) => `En route · ${gate}`, allGatesPassed: "toutes passées",
     pinnedMerged: "Fusionnée", pinnedRunning: "Déjà en route : on ne la déplace plus",

@@ -12,6 +12,8 @@ const flt = ref<HTMLInputElement | null>(null);
 const dragging = ref<string | null>(null);
 const over = ref<string | null>(null);
 const live = computed(() => rel.releases.value.filter((r) => !r.merged));
+const production = rel.production;
+const tone = (st: string) => (st === "done" ? "ok" : st === "you" ? "you" : st === "bad" ? "bad" : st === "active" ? "info" : undefined);
 // Les fusionnées sont repliées par défaut ; les montrer vit dans l'URL (?fusionnees=1) pour qu'un retour depuis le détail d'une fusionnée les retrouve.
 const withMerged = computed(() => route.query.fusionnees === "1");
 const mergedCount = computed(() => rel.releases.value.length - live.value.length);
@@ -20,7 +22,7 @@ const searching = computed(() => !!filter.value.trim());
 const shown = computed(() => listed(rel.releases.value, rel.versions.value, R.type, filter.value, withMerged.value));
 const planned = computed(() => rel.next());
 const first = computed(() => (live.value[0]?.startedAt ? new Date(live.value[0].startedAt) : rel.today.value));
-const last = computed(() => rel.schedule.value[live.value.at(-1)!.id]!.end);
+const last = computed(() => { const l = live.value.at(-1); return l ? rel.schedule.value[l.id]!.end : first.value; });   // sans release : le contexte de production n'a pas de calendrier
 const span = computed(() => Math.max(1, (last.value.getTime() - first.value.getTime()) / 86_400_000));
 const todayPct = computed(() => Math.round(((rel.today.value.getTime() - first.value.getTime()) / 86_400_000 / span.value) * 1000) / 10);
 const totals = computed(() => ({ usd: live.value.reduce((n, r) => n + r.budget.usd, 0), days: live.value.reduce((n, r) => n + r.budget.days, 0) }));
@@ -68,14 +70,26 @@ const drop = (e: DragEvent, id: string) => { e.preventDefault(); if (dragging.va
   <div class="r-head">
     <div class="r-crumbs"><span>{{ L.brand.title }}</span><span>›</span><span>{{ R.listCrumb }}</span></div>
     <div class="r-title"><h1>{{ R.title }}<span v-if="ro" class="r-pill" data-t="info" style="font-size: 12px">{{ R.live.readOnlyShort }}</span></h1>
-      <div class="r-vitals" role="group">
+      <div v-if="live.length" class="r-vitals" role="group">
         <div class="r-vit"><span>{{ R.upcoming }}</span><b class="r-mono">{{ live.length }}</b><small>{{ R.upcomingSub }}</small></div>
         <div v-if="totals.usd" class="r-vit"><span>{{ R.totalBudget }}</span><b class="r-mono">{{ totals.usd }} $</b><small>{{ totals.days }} j</small></div>
         <div class="r-vit"><span>{{ R.horizon }}</span><b class="r-mono">{{ rel.fmtDate(last) }}</b><small>{{ R.horizonSub }}</small></div>
       </div></div>
   </div>
 
-  <section class="r-tlcard" :aria-label="R.cadence"><h3>{{ R.cadence }} · {{ R.cadenceHint }}</h3>
+  <section v-if="production.length" class="r-tlcard r-prod" :aria-label="R.production.title"><h3>{{ R.production.title }} · {{ R.production.hint }}</h3>
+    <div v-for="p in production" :key="p.id" class="r-prow" :data-rid="p.id">
+      <div class="r-ttl"><b>{{ p.label }}</b><span>{{ p.repo }}<template v-if="p.base"> · {{ R.production.base(p.base) }}</template></span>
+        <span v-if="p.waiting" class="r-pill" data-t="you" style="justify-self: start">{{ R.production.toYou(p.waiting) }}</span></div>
+      <ol class="r-train"><li v-for="(s, k) in p.steps" :key="s.id" :data-st="s.status" :title="s.reason">
+        <span class="r-cap">{{ R.production.step(k + 1, p.steps.length) }}{{ s.manual ? ` · ${R.production.manual}` : "" }}</span><b>{{ s.label }}</b>
+        <span class="r-pill" :data-t="tone(s.status)">{{ R.status[s.status] }}<template v-if="s.total"> · {{ s.total }}</template></span>
+        <small v-if="s.reason">{{ s.reason }}</small></li></ol>
+    </div>
+    <p v-if="!rel.releases.value.length" class="r-cap">{{ R.production.none }}</p>
+  </section>
+
+  <section v-if="live.length" class="r-tlcard" :aria-label="R.cadence"><h3>{{ R.cadence }} · {{ R.cadenceHint }}</h3>
     <div class="r-tlwrap"><div class="r-tlbar" role="img" :aria-label="R.cadenceAria">
       <div v-for="r in live" :key="r.id" class="r-tlseg" :data-t="r.type" :style="{ flex: `${r.budget.days || DEFAULT_DAYS} 1 0` }"><b>{{ rel.versions.value[r.id] }} · {{ R.type[r.type] }}</b><span>{{ hasBudget(r) ? `${r.budget.days} j · ${r.budget.usd} $` : R.live.noBudget }}</span><i v-if="isRunning(r)" class="fill" :style="{ width: fillPct(r) + '%' }" /></div>
       <i class="r-today" :style="{ left: todayPct + '%' }" :title="R.today" /></div>
@@ -137,7 +151,16 @@ const drop = (e: DragEvent, id: string) => { e.preventDefault(); if (dragging.va
       <div class="r-act"><button type="button" class="r-btn" :data-k="r.merged ? undefined : 'main'" @click="open(r)">{{ r.merged ? R.see : R.open }}</button></div>
     </div>
     <div v-if="searching && !shown.length" class="r-empty">{{ R.noMatch }}</div>
-    <div v-if="!searching && !live.length" class="r-empty">{{ R.noneRunning }}</div>
+    <div v-if="!searching && !live.length && !production.length" class="r-empty">{{ R.noneRunning }}</div>
   </div>
   <div v-if="mergedCount" class="r-act" style="margin: 8px 0"><button type="button" class="r-btn" :aria-pressed="withMerged" @click="toggleMerged">{{ withMerged ? R.hideMerged : R.showMerged(mergedCount) }}</button></div>
 </template>
+
+<style scoped>
+.r-prow { display: grid; grid-template-columns: minmax(160px, 1fr) 4fr; gap: 16px; align-items: start; padding: 12px 0; border-top: 1px solid var(--sk-line); }
+.r-train { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(130px, 1fr); gap: 10px; }
+.r-train li { display: grid; gap: 4px; align-content: start; padding: 8px 10px; border: 1px solid var(--sk-line); border-radius: 8px; }
+.r-train li[data-st="locked"] { opacity: 0.8; }
+.r-train small { color: var(--sk-ink3); font-size: 12px; overflow-wrap: anywhere; }
+@media (max-width: 800px) { .r-prow { grid-template-columns: 1fr; } .r-train { grid-auto-flow: row; } }
+</style>
