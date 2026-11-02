@@ -61,13 +61,15 @@ sys.path.insert(0, str(HOME / "bin/lib"))
 sys.path.insert(0, str(HOME / "src"))   # the guildery package (src/)
 from guildery.repository.state_store import StateStore   # noqa: E402
 import release_steps as RS   # noqa: E402  (the archives, the metrics ledger)
-from merge_rules import conf as read_conf, gh   # noqa: E402
+from merge_rules import conf as read_conf   # noqa: E402
 sys.path.insert(0, str(HOME / "src"))
 from guildery.domain import release_model as RM   # noqa: E402
+from guildery.repository.github import GhCli   # noqa: E402
 
 conf = read_conf(HOME, ["GUILDERY_HOME", "INKLYNE_DIR", "INKLYNE_REPO", "RUNTIME", "LOGS", "STACKS",
                         "MODULES_OFF", "PUBLISH_CMD", "PUBLISH_SECRETS"])
 REPO = conf["INKLYNE_REPO"]
+GH = GhCli(REPO)
 INKLYNE = conf["INKLYNE_DIR"]
 STATE = Path(conf["RUNTIME"]) / "publish"
 LOGS = Path(conf["LOGS"])
@@ -172,7 +174,7 @@ def tree_rule(sha: str, pr, facts: dict) -> tuple[bool, str]:
     if not sha or not pr:
         return False, "no merge commit or PR number in the record"
     try:
-        head = json.loads(gh("pr", "view", str(pr), "-R", REPO, "--json", "headRefOid"))["headRefOid"]
+        head = GH.pr(pr, "headRefOid")["headRefOid"]
     except (RuntimeError, ValueError, KeyError, TypeError) as e:
         return False, f"head of PR #{pr} unknown: {e}"
     facts["head"] = head
@@ -255,7 +257,7 @@ def rules(v: str) -> tuple[list[tuple[str, bool, str]], dict, list[str] | str]:
     except (RuntimeError, subprocess.TimeoutExpired) as e:
         why.append(f"tags on origin unknown: {e}")
     try:
-        hit = next((r for r in json.loads(gh("api", f"repos/{REPO}/releases?per_page=100") or "[]")
+        hit = next((r for r in GH.api(f"repos/{REPO}/releases?per_page=100") or []
                     if isinstance(r, dict) and r.get("tag_name") == f"v{v}"), None)
         if hit:
             why.append(f"GitHub release v{v} exists" + (" (draft)" if hit.get("draft") else ""))

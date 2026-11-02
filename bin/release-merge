@@ -41,12 +41,13 @@ HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
 sys.path.insert(0, str(HOME / "src"))   # the guildery package (src/)
 from guildery.repository.state_store import StateStore   # noqa: E402
-from merge_rules import ci_green, conf as read_conf, gh, ts   # noqa: E402  (shared with bin/auto-merge)
-sys.path.insert(0, str(HOME / "src"))
+from merge_rules import ci_green, conf as read_conf, ts   # noqa: E402  (shared with bin/auto-merge)
 from guildery.domain import release_model as RM, verdict as VD   # noqa: E402
+from guildery.repository.github import GhCli   # noqa: E402
 
 conf = read_conf(HOME, ["GUILDERY_HOME", "INKLYNE_REPO", "RUNTIME", "LOGS", "INBOX", "OUTBOX"])
 REPO = conf["INKLYNE_REPO"]
+GH = GhCli(REPO)
 RESULTS = Path(conf["RUNTIME"]) / "verify" / "results"
 LOGS = Path(conf["LOGS"])
 INBOX = Path(conf["INBOX"])
@@ -163,8 +164,7 @@ def main(argv: list[str]) -> int:
     pr, check = int(argv[0]), argv[1:] == ["--check"]
     base = None
     try:
-        view = json.loads(gh("pr", "view", str(pr), "-R", REPO, "--json",
-                             "number,state,isDraft,mergeable,baseRefName,headRefOid"))
+        view = GH.pr(pr, "number,state,isDraft,mergeable,baseRefName,headRefOid")
         base, sha = view.get("baseRefName"), view.get("headRefOid") or ""
     except (RuntimeError, ValueError) as e:
         print(f"release-merge #{pr}: {e}", file=sys.stderr)
@@ -181,14 +181,14 @@ def main(argv: list[str]) -> int:
     if not RM.release_of_branch(base or ""):   # decide() refused it already: never reach gh pr merge without it
         return 2
     try:
-        gh("pr", "merge", str(pr), "-R", REPO, "--squash", "--match-head-commit", sha)
+        GH.merge(pr, sha=sha)
     except RuntimeError as e:
         print(f"release-merge #{pr}: {e}", file=sys.stderr)
         log(f"error #{pr} → {base}: merge failed: {e}")
         event("release.merge.refused", pr=pr, base=base, reasons=[f"merge failed: {e}"])
         return 2
     try:   # the squash commit on the release branch; the head's sha if GitHub doesn't say yet
-        merged = gh("pr", "view", str(pr), "-R", REPO, "--json", "mergeCommit", "--jq", ".mergeCommit.oid // empty").strip() or sha
+        merged = (GH.pr(pr, "mergeCommit").get("mergeCommit") or {}).get("oid") or sha
     except RuntimeError:
         merged = sha
     log(f"merged #{pr} → {base} ({merged[:8]}, head {sha[:8]})")

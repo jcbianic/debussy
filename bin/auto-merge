@@ -41,14 +41,16 @@ from pathlib import Path
 HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
 import auto_scope as AS   # noqa: E402  (AUTO_PATHS + an objective's scope, the protected paths)
-from merge_rules import ci_green, conf as read_conf, gh, ts   # noqa: E402  (shared with bin/release-merge)
+from merge_rules import ci_green, conf as read_conf, ts   # noqa: E402  (shared with bin/release-merge)
 from release_steps import linked_issues   # noqa: E402  (the issues a PR works on)
 sys.path.insert(0, str(HOME / "src"))
 from guildery.domain import verdict as VD   # noqa: E402
+from guildery.repository.github import GhCli   # noqa: E402
 
 CONF_KEYS = ["INKLYNE_REPO", "RUNTIME", "LOGS", "AUTO_PATHS", "PR_MAX_FILES", "PR_MAX_TOTAL_LOC"]
 conf = read_conf(HOME, CONF_KEYS)
 REPO = conf["INKLYNE_REPO"]
+GH = GhCli(REPO)
 AUTO_PATHS = conf["AUTO_PATHS"].split()
 MAX_FILES, MAX_TOTAL = int(conf["PR_MAX_FILES"]), int(conf["PR_MAX_TOTAL_LOC"])
 RESULTS = Path(conf["RUNTIME"]) / "verify" / "results"
@@ -119,10 +121,8 @@ def main(argv: list[str]) -> int:
         return 2
     pr, check = int(argv[0]), argv[1:] == ["--check"]
     try:
-        view = json.loads(gh("pr", "view", str(pr), "-R", REPO, "--json",
-                             "number,state,isDraft,baseRefName,headRefName,headRefOid,changedFiles,commits,comments,body,closingIssuesReferences"))
-        files = [json.loads(line) for line in gh("api", f"repos/{REPO}/pulls/{pr}/files", "--paginate",
-                                                 "--jq", ".[]").splitlines() if line.strip()]
+        view = GH.pr(pr, "number,state,isDraft,baseRefName,headRefName,headRefOid,changedFiles,commits,comments,body,closingIssuesReferences")
+        files = GH.api(f"repos/{REPO}/pulls/{pr}/files", paginate=True)
     except (RuntimeError, ValueError) as e:
         print(f"auto-merge #{pr}: {e}", file=sys.stderr)
         return 2
@@ -139,7 +139,7 @@ def main(argv: list[str]) -> int:
     if not AUTO_BASE.fullmatch(base or ""):   # decide() refused it already: never reach gh pr merge without it
         return 2
     try:
-        gh("pr", "merge", str(pr), "-R", REPO, "--squash", "--match-head-commit", view["headRefOid"])
+        GH.merge(pr, sha=view["headRefOid"])
     except RuntimeError as e:
         print(f"auto-merge #{pr}: {e}", file=sys.stderr)
         log(f"merge failed #{pr} → {base}: {e}")

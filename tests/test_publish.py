@@ -9,6 +9,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -16,6 +17,8 @@ from pathlib import Path
 from unittest import mock
 
 from tests.support import load_script, tmp_home
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from guildery.repository.github_fake import FakeGithub  # noqa: E402
 
 P = load_script("publish")
 
@@ -73,12 +76,13 @@ class Publish(unittest.TestCase):
         self.secrets.write_text("FAKE=1\n")
         self.secrets.chmod(0o600)
         self.record = t / "ship.calls"
-        self.releases = []
+        self.github = FakeGithub("o/inklyne", prs=[{"number": PR, "headRefOid": self.head}],
+                                 rest={"repos/o/inklyne/releases?per_page=100": []})
         for g, val in (("INKLYNE", str(ink)), ("REPO", "o/inklyne"), ("STATE", h / "runtime/publish"),
                        ("LOGS", h / "runtime/logs"), ("BUILD_LOCK", h / "runtime/stacks/build.lock"),
                        ("EVENTS", h / "memory/log/events"), ("MODULES_OFF", []), ("SECRETS", self.secrets),
                        ("PUBLISH_CMD", "infra/scripts/ship.sh v{v} --skip-vps --skip-notes"),
-                       ("DEPS", [("backend", ["true"]), ("frontend", ["true"])]), ("gh", self.gh)):
+                       ("DEPS", [("backend", ["true"]), ("frontend", ["true"])]), ("GH", self.github)):
             p = mock.patch.object(P, g, val)
             p.start()
             self.addCleanup(p.stop)
@@ -107,13 +111,6 @@ class Publish(unittest.TestCase):
             "version": v, "branch": f"release/{v}",
             "merged_main": {"number": PR, "merged": "2026-10-08T15:55:14Z", "commit": commit},
             "gates": gates or {"merged": "2026-10-08T15:55:14Z"}}))
-
-    def gh(self, *args):
-        if args == ("api", "repos/o/inklyne/releases?per_page=100"):
-            return json.dumps(self.releases)
-        if args[:3] == ("pr", "view", str(PR)):
-            return json.dumps({"headRefOid": self.head})
-        raise AssertionError(f"unexpected gh {args}")
 
     def run_(self, *argv):
         out = io.StringIO()
@@ -177,7 +174,7 @@ class Publish(unittest.TestCase):
     def test_an_existing_tag_or_release_is_refused(self):
         git(self.ink, "tag", f"v{V}", self.base)
         git(self.ink, "push", "-q", "origin", f"v{V}")
-        self.releases = [{"tag_name": f"v{V}", "draft": True}]
+        self.github.rest["repos/o/inklyne/releases?per_page=100"] = [{"tag_name": f"v{V}", "draft": True}]
         e = self.refused(f"tag v{V} exists on origin", f"GitHub release v{V} exists (draft)")
         self.assertEqual(len(e["reasons"]), 1)   # one rule, b, both reasons in it
 
