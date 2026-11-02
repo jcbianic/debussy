@@ -5,7 +5,7 @@
 // Loaded before the page script; uses its globals (S, tab, thread, gal, esc, md, linkify, dayhm,
 // ago, choice, drafts, busy, opened, send, store, render, go, cardClick, talk,
 // convsOf, curConv, answered, answeredMark, openThread, itemSessions, whoChip, renderActivity,
-// renderJournal, subNav, navLabel, nameOf, ideaScreen, improveOff, toggleImprove, toggleDemoNote, demoDocs, demoBlock, relDeck, hm, pageRev, consoleStale, reloadConsole,
+// renderJournal, subNav, navLabel, nameOf, ideaScreen, improveOff, toggleImprove, toggleDemoNote, demoDocs, demoBlock, demoIndex, demoPair, relDeck, hm, pageRev, consoleStale, reloadConsole,
 // pinMark) at call time only.
 "use strict";
 
@@ -13,10 +13,12 @@ const IMP_STAGES = [
   ["dropped", "Déposées", "Une idée, pas encore cadrée : AIOps la cadre"],
   ["framed", "Cadrées", "Problème, changement, effet attendu, risque : à toi de dire Go"],
   ["building", "En cours", "Go donné : une session l'applique dans un worktree, puis la merge dans main"],
+  // A kind ux card applied (proposal 2026-11-02-d1, bin/console ux_gate): the tick lands it only once he validated it.
+  ["validate", "À valider", "Une carte UI/UX appliquée : regarde son avant/après, puis Valider (le tick la lande) ou Refuser avec une note (renvoyée à sa session)"],
   ["landed", "Livrées", "Dans main (30 derniers jours)"],
 ];
 const IMP_SRC = {retro: "rétro du jeudi", director: "idée du Directeur", ux: "usage de la console", production: "analyse de production", instance: "PR d'une instance"};
-const IMP_ANSWERS = {go: "Go", later: "Pas maintenant", reframe: "Recadrer…", close: "Fermer"};
+const IMP_ANSWERS = {go: "Go", later: "Pas maintenant", reframe: "Recadrer…", close: "Fermer", validate: "Valider", refuse: "Refuser…"};
 
 // Its sub-tabs are the tree's (index.html NAV): #self/board, activity, journal, usage. Above them
 // all, the console's own version (proposal 2026-10-04-d40): the one loaded, the server's, a reload.
@@ -80,21 +82,21 @@ function renderBoard() {
     ["auto", "Auto", "Les analyses automatiques : rétro, production, usage de la console"],
     ...insts.map(s => ["i:" + s, impInstName(s) || "Instance", s ? "Les cartes des PR de l'instance " + impInstName(s) : "Les cartes des PR d'une instance sans nom connu"])].map(([v, l, tip]) =>
     `<button class="small ${v === f ? "sel" : ""}" aria-pressed="${v === f}" title="${esc(tip)}" onclick="opened['imp-orig']='${esc(v)}';render()">${esc(l)}</button>`).join("")}</span>`;
-  const shelf = impShelf(), empty = {dropped: "Aucune idée en attente de cadrage.", framed: "Rien à décider.", building: "Rien en cours.", landed: "Rien de livré ces 30 jours."};
+  const shelf = impShelf(), empty = {dropped: "Aucune idée en attente de cadrage.", framed: "Rien à décider.", building: "Rien en cours.", validate: "Rien à valider.", landed: "Rien de livré ces 30 jours."};
   const how = "Une gêne, un geste de trop, une règle qui manque. AIOps la cadre (problème, changement, effet attendu, risque) en te posant ses questions dans la carte, puis elle attend ton Go ; le maestro la fait appliquer et merger dans main. La rétro du jeudi et ton usage de la console en déposent aussi.";
   const ph = "« Le tiroir d'une PR devrait montrer ses démos avant la discussion »…";
   // Phone: the form stays open and first but compact, the cards come sooner (proposal 2026-10-04-u2).
   // The field is 1 line until focused (DOM, no render) or holding a draft; a render while it is focused keeps 4.
   const big = drafts.idea || document.activeElement?.dataset?.draft === "idea", phone = matchMedia("(max-width:600px)").matches;
-  // Phone: one column at a time, picked from a sticky strip of four pills with their counts (proposal
-  // 2026-10-06-d43); Cadrées first when it has cards (waiting on his Go), else the first not empty; the pick
+  // Phone: one column at a time, picked from a sticky strip of five pills with their counts (proposal
+  // 2026-10-06-d43); Cadrées first when it has cards (waiting on his Go), else À valider (his look), else the first not empty; the pick
   // kept for the page (opened['imp-col']). A search shows every column with a hit, as before.
   const cols = IMP_STAGES.map(([k, l, sub]) => {
     const all = k === "landed" ? impLanded() : {recent: b.filter(i => i.stage === k), archived: []};
     const recent = all.recent.filter(hit), archived = all.archived.filter(hit);
     return {k, l, sub, recent, archived, n: recent.length + archived.length};
   });
-  const pick = phone && !q ? opened["imp-col"] || (cols[1].n ? "framed" : (cols.find(c => c.n) || cols[1]).k) : "";
+  const pick = phone && !q ? opened["imp-col"] || (cols[1].n ? "framed" : cols[3].n ? "validate" : (cols.find(c => c.n) || cols[1]).k) : "";
   const strip = pick ? `<div class="impcols" role="tablist" aria-label="Colonnes du Tableau">${cols.map(c =>
     `<button role="tab" class="${c.k === pick ? "on" : ""}" aria-selected="${c.k === pick}" title="${esc(c.sub)}" onclick="opened['imp-col']='${c.k}';render()">${c.l}<b>${c.n}</b></button>`).join("")}</div>` : "";
   const form = improveOff() ? `<section class="panel" style="padding:1rem;margin-bottom:16px"><h2 class="sec">Déposer une idée</h2>
@@ -113,7 +115,7 @@ function renderBoard() {
   return `<div class="dbar panel"><input type="search" data-draft="imp-q" placeholder="chercher : 2026-10-04-d7, titre, mot, fichier…" oninput="drafts['imp-q']=this.value;render()"><span class="small muted">Origine</span>${origSeg}
       <span class="spacer"></span><span class="small muted">${b.filter(hit).length}/${b.length} cartes</span></div>
     ${form}${strip}
-    <section class="panel kanban">${cols.filter(c => !pick || c.k === pick).map(({k, l, sub, recent, archived, n}) =>
+    <section class="panel kanban" ${!pick && matchMedia("(min-width:1001px)").matches ? `style="grid-template-columns:repeat(${cols.length},minmax(0,1fr))"` : ""}>${cols.filter(c => !pick || c.k === pick).map(({k, l, sub, recent, archived, n}) =>
       `<div class="col ${n || pick ? "" : "empty-col"}"><h3 title="${esc(sub)}"><span>${l}</span><span>${n || ""}</span></h3>
         ${impGroup(recent).map(e => e.items ? impParent(e, k) : impCard(e)).join("") || (archived.length ? "" : `<div class="empty">${q || f ? "Aucune carte ne correspond." : empty[k]}</div>`)}${impArchive(archived, q)}</div>`).join("")}</section>
     ${shelf.length ? impShelfHtml(shelf.filter(hit)) : ""}
@@ -264,7 +266,7 @@ function impGroup(list, n = impSeriesCount()) {
 function impSeriesLine(s) {
   const all = (S.improvements || []).filter(i => i.series === s && i.stage !== "closed"), c = k => all.filter(i => i.stage === k).length;
   const pl = (n, w) => n ? `${n} ${w}${n > 1 ? "s" : ""}` : "";
-  return [`${c("landed")}/${all.length} livrée${c("landed") > 1 ? "s" : ""}`, c("building") && `${c("building")} en cours`,
+  return [`${c("landed")}/${all.length} livrée${c("landed") > 1 ? "s" : ""}`, c("building") && `${c("building")} en cours`, c("validate") && `${c("validate")} à valider`,
     pl(c("framed"), "cadrée"), pl(c("dropped"), "déposée")].filter(Boolean).join(" · ");
 }
 // The parent: unfolded by default, folded in page memory (opened, per column); the Director's chip as soon as
@@ -285,8 +287,8 @@ function impParent(e, k) {
 // The card's drawer: the idea, its framing, his answer, its sessions.
 function impDetail(i) {
   const key = "prop" + i.id, sel = choice[key];
-  const allowed = ({dropped: ["close"], framed: ["go", "later", "reframe", "close"], building: ["close"]}[i.stage] || [])
-    .filter(k => !improveOff() || (k !== "go" && k !== "reframe"));   // frozen board: later and close only (bin/console /api/proposal)
+  const allowed = ({dropped: ["close"], framed: ["go", "later", "reframe", "close"], building: ["close"], validate: ["validate", "refuse", "close"]}[i.stage] || [])
+    .filter(k => !improveOff() || k === "later" || k === "close");   // frozen board: later and close only (bin/console /api/proposal)
   const stage = (IMP_STAGES.find(([k]) => k === i.stage) || [, "Fermée"])[1];
   const r = i.reply, ev = i.evidence || [];
   // Each section folded to 3 lines with its own « lire plus » (opened['fr' + key + '-' + section]).
@@ -304,13 +306,25 @@ function impDetail(i) {
       : i.stage === "dropped" ? `<p class="small muted">AIOps la cadre : ses questions et son cadrage arrivent dans la discussion à côté.</p>` : ""}
     ${ev.length ? `<details data-open="ev${key}" ${opened["ev" + key] ? "open" : ""}><summary class="small muted">fondements (${ev.length})</summary>
       <ul class="small">${ev.map(e => `<li>${linkify(e, S.repo)}</li>`).join("")}</ul></details>` : ""}
-    ${impProof(i)}
+    ${impValidate(i)}${impProof(i)}
     ${r ? `<div class="sent">→ ${esc((IMP_ANSWERS[r.answer] || r.answer).replace("…", ""))} · ${dayhm(r.at)} ${r.handled ? "(transmis)" : "(en attente)"}</div>` : ""}
     ${allowed.length ? `<div class="opts">${allowed.map(k => `<button class="${sel === k ? "sel" : ""}" onclick="impPick('${key}','${k}')">${IMP_ANSWERS[k]}</button>`).join("")}</div>` : ""}
-    ${sel ? `<div class="form"><textarea data-draft="${key}" placeholder="${sel === "reframe" ? "Comment la recadrer (requis) : AIOps réécrit son cadrage" : "Note (facultative)"}"></textarea>
+    ${sel ? `<div class="form"><textarea data-draft="${key}" placeholder="${sel === "reframe" ? "Comment la recadrer (requis) : AIOps réécrit son cadrage" : sel === "refuse" ? "Ce qui ne va pas (requis) : renvoyé à sa session" : "Note (facultative)"}"></textarea>
       <div><button class="primary small" ${busy[key] ? "disabled" : ""} onclick="sendProp('${esc(i.id)}')">Envoyer</button>
       <button class="small" onclick="choice['${key}']=null;render()">annuler</button></div></div>` : ""}
     ${itemSessions([impSubj(i.id)])}</div>`;
+}
+// « À valider » (proposal 2026-11-02-d1): the before/after pairs its session delivered (bridge/review/
+// improve-<id>-<écran>-avant/-apres, their attendu .txt, paired by demoIndex()) side by side, above the proof;
+// Valider has the tick land it, Refuser sends his note back to its session. No pair: refuse it.
+function impValidate(i) {
+  if (i.stage !== "validate") return "";
+  const ds = demoIndex().filter(d => d.name.startsWith(`improve-${i.id}-`)), by = new Map(ds.map(d => [d.path, d]));
+  const pairs = ds.filter(d => d.side === "avant" && by.has(d.mate)).map(d => demoPair(d, by.get(d.mate)));
+  return `<div class="panel" style="padding:.75rem;margin-top:.6rem"><b>À valider</b>
+    <p class="small muted" style="margin:.25rem 0 .5rem">Sa session est finie ; le tick ne la lande pas sans toi. Regarde l'avant/après et son attendu :
+      <b>Valider</b> la lande, <b>Refuser</b> renvoie ta note à sa session.</p>
+    ${pairs.length ? `<div class="demos">${pairs.join("")}</div>` : `<span class="chip warn">pas de paire avant/après déposée : refuse-la pour la renvoyer à sa session</span>`}</div>`;
 }
 // « Preuve » (proposal 2026-10-06-d2): the proof the card was framed with (catalogue types for amélioration, the
 // screens of capture-console), then, once applied, what its session delivered in the home (bridge/review/
@@ -320,7 +334,7 @@ function impProof(i) {
   if (!p && !land && !files.length) return "";
   const label = id => { const x = (S.proofs && S.proofs.types || []).find(t => t.id === id); return x ? `<span title="${esc(x.when)}">${esc(x.label)}</span>` : esc(id); };
   // Missing once its session ended done (bin/tick holds its landing until the note is there) or once landed.
-  const after = i.stage === "building" || i.stage === "landed";
+  const after = i.stage === "building" || i.stage === "validate" || i.stage === "landed";
   const missing = i.stage === "landed" || !!(i.run && i.run.status === "done") && !impLive(i);
   return `<div class="small" style="margin-top:.6rem"><b>Preuve</b>
     ${p ? `<div>demandée : ${p.types.map(label).join(", ")}${(p.screens || []).length ? ` · écrans ${p.screens.map(s => `<code>${esc(s)}</code>`).join(" ")}` : ""}</div>` : ""}
@@ -498,7 +512,7 @@ function impFunnel() {
   const from = paris(new Date(Date.parse(paris(new Date()) + "T12:00:00Z") - (uxDays - 1) * 864e5));
   const rows = (S.improvements || []).filter(i => { const d = t(i.dropped_at || i.since); return d && paris(d) >= from; }).map(i => {
     const r = i.reply || {}, run = i.run || {}, closed = i.stage === "closed", go = r.answer === "go" && r.at;
-    const reach = closed ? (run.started_at ? 2 : i.framed_at ? 1 : 0) : ["dropped", "framed", "building", "landed"].indexOf(i.stage);
+    const reach = closed ? (run.started_at ? 2 : i.framed_at ? 1 : 0) : ["dropped", "framed", "building", "landed"].indexOf(i.stage === "validate" ? "building" : i.stage);
     return {i, reach, closed, fb: reach >= 2 && !go, at: [i.dropped_at, i.framed_at, go ? r.at : run.started_at, i.done_at].map(t)};
   });
   const seg = `<span class="seg" role="group" aria-label="Période">${UX_PERIODS.map(([d, l]) => `<button class="small ${uxDays === d ? "sel" : ""}" onclick="uxPick(${d}, uxOnly)">${l}</button>`).join("")}</span>`;

@@ -1155,9 +1155,10 @@ def signals(rels, sess, evs, asks, stks, q, board) -> dict:
         "improvements": lambda: {"label": "Auto-amélioration", "value": " · ".join(f"{n} {l}" for n, l in (
                                      (sum(i["stage"] == "dropped" for i in board), "à cadrer"),
                                      (sum(i["who"] == "director" for i in board), "pour toi"),
+                                     (sum(i["stage"] == "validate" for i in board), "à valider"),
                                      (sum(i["stage"] == "building" for i in board), "en cours")) if n) or "rien en attente",
                                  "level": lvl(0, any(i["stage"] == "dropped" and i["age_h"] > 24 for i in board)),
-                                 "detail": " ".join(i["id"] for i in board if i["stage"] in ("dropped", "building"))},
+                                 "detail": " ".join(i["id"] for i in board if i["stage"] in ("dropped", "building", "validate"))},
         "host": host_signal,
     }
     out = {}
@@ -1628,6 +1629,59 @@ def landed_at(pid: str, run: dict, files: list[str]) -> str | None:
     return None
 
 
+# « À valider » (proposal 2026-11-02-d1): a kind ux card's session done, bin/tick does not land
+# it until the Director validated its before/after pair. Valider writes the branch's patch id in
+# runtime/land.valid/improve-<id> (the tick lands it while the id still matches: a clean rebase
+# keeps it, a change asks again); Refuser sends his note to the governor, who resumes its session.
+_PATCH: dict[str, tuple[str, str]] = {}   # slug → (main's and the branch's heads, the branch's patch id)
+
+
+def branch_patch(slug: str) -> str:
+    """The patch id of improve-<id>'s change (`git diff main...<slug> | git patch-id --stable`),
+    the one bin/tick compares; "" without a branch or a change."""
+    heads = hgit("rev-parse", "main", f"refs/heads/{slug}")
+    if not heads or len(heads.split()) != 2:
+        return ""
+    hit = _PATCH.get(slug)
+    if hit and hit[0] == heads:
+        return hit[1]
+    try:
+        diff = subprocess.run(["git", "-C", str(HOME), "diff", f"main...{slug}"], capture_output=True, timeout=20)
+        pid = subprocess.run(["git", "-C", str(HOME), "patch-id", "--stable"], input=diff.stdout,
+                             capture_output=True, timeout=20) if diff.returncode == 0 and diff.stdout else None
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    out = pid.stdout.decode(errors="replace").split(" ")[0].strip() if pid and pid.returncode == 0 else ""
+    _PATCH[slug] = (heads, out)
+    return out
+
+
+def ux_pairs(pid: str) -> int:
+    """The before/after pairs its session delivered: bridge/review/improve-<id>-<écran>-avant.<ext>
+    with its -apres.<ext> (proofs.json capture-console)."""
+    root = HOME / "bridge/review"
+    try:
+        return sum((root / (p.name[:-len(f"-avant{p.suffix}")] + f"-apres{p.suffix}")).is_file()
+                   for p in root.glob(f"improve-{pid}-*-avant.*") if p.suffix.lower() in DELIVERABLE_KINDS)
+    except OSError:
+        return 0
+
+
+def ux_gate(pid: str, run: dict, a: dict | None) -> tuple[str, str, str]:
+    """(stage, why, who) of a kind ux card whose session ended done, not landed."""
+    asked, ended = parse_ts((a or {}).get("at")), parse_ts(run.get("ended_at") or run.get("started_at"))
+    if (a or {}).get("answer") == "refuse" and asked and ended and asked > ended:
+        return "building", "refusée : le maestro la renvoie à sa session avec ta note", "governor"
+    if not (HOME / f"bridge/review/improve-{pid}.md").is_file():
+        return "building", "appliquée, preuve pas encore déposée : le maestro la demande", "governor"
+    patch = branch_patch(f"improve-{pid}")
+    if not patch:
+        return "building", "appliquée, pas encore dans main (bin/land) : le maestro vérifie", "governor"
+    if read(RUNTIME / "land.valid" / f"improve-{pid}").strip() == patch:
+        return "building", "validée : le tick la lande", "guildery"
+    return "validate", "à valider : regarde son avant/après", "director"
+
+
 # The board's themes (proposal 2026-10-06-d7): where a landed card goes once out
 # of « Livrées »' recent cards (bridge/console/selfimprove.js impArchive).
 # operating/improvement-themes.json `themes` (ordered, each {id, label, scope})
@@ -1827,6 +1881,8 @@ def improvements(msgs: list[dict], sess: list[dict]) -> list[dict]:
             done_at = landed_at(pid, run, files)
             if done_at:
                 stage, why, who = "landed", "livrée", ""
+            elif p.get("kind") == "ux":   # « À valider » (proposal 2026-11-02-d1): his look before bin/land
+                stage, why, who = ux_gate(pid, run, a)
             else:
                 stage, why, who = "building", "appliquée, pas encore dans main (bin/land) : le maestro vérifie", "governor"
         elif run:
@@ -1864,6 +1920,7 @@ def improvements(msgs: list[dict], sess: list[dict]) -> list[dict]:
                     "age_h": int((now - (parse_ts(since) or now)).total_seconds() // 3600),
                     **{k: p.get(k) for k in ("problem", "evidence", "change", "files", "expected_effect", "size", "risk")},
                     "reply": a, "report": report, **improve_proof(pid, p.get("proof"), lands),
+                    **({"pairs": ux_pairs(pid)} if stage == "validate" else {}),
                     **({"series": p["series"].strip()[:40]} if isinstance(p.get("series"), str) and p["series"].strip() else {}),
                     "theme": p["theme"] if isinstance(p.get("theme"), str) and p["theme"] in theme_ids else assign.get(pid, ""),
                     **card_scope(p.get("scope"), module_ids),
@@ -2649,10 +2706,13 @@ PROOFS_BUILTIN = {
          "when": "Le changement modifie un chemin qui s'exécute : un script, le tick, la console côté serveur.",
          "how": ("La commande qui exerce le chemin changé, lancée dans le worktree (son GUILDERY_HOME, vide), et "
                  "sa sortie utile, dans la note bridge/review/improve-<id>.md.")},
-        {"id": "capture-console", "label": "Capture de la console", "for": ["amélioration"], "required": False, "axes": False,
-         "when": "Le changement modifie un écran de la console.",
+        {"id": "capture-console", "label": "Capture de la console", "for": ["amélioration"], "required": False,
+         "required_kinds": ["ux"], "axes": False,
+         "when": ("Le changement modifie un écran de la console ; due d'office pour une carte kind ux, en paire "
+                  "avant/après que le Directeur valide avant le landing."),
          "how": ("node bin/lib/mobile-audit.mjs --screens <les screens de la carte> depuis le worktree ; les "
-                 "captures copiées en bridge/review/improve-<id>-<écran>.png et nommées dans la note.")},
+                 "captures copiées en bridge/review/improve-<id>-<écran>.png et nommées dans la note ; carte ux : "
+                 "au moins une paire improve-<id>-<écran>-avant.png et -apres.png, que le Directeur valide.")},
         {"id": "video-console", "label": "Vidéo de la console", "for": ["amélioration"], "required": False, "axes": False,
          "when": "Un parcours de la console change : une suite de gestes, pas un seul écran.",
          "how": ("Une courte vidéo du parcours sur la console du worktree servie comme mobile-audit la sert (un "
@@ -2691,6 +2751,8 @@ def proofs_check(d) -> dict:
         strs(t.get("for"), f"types.{t['id']}.for")
         if not set(t["for"]) <= set(PROOF_FOR):
             raise ValueError(f"types.{t['id']}.for: among {', '.join(PROOF_FOR)}")
+        if "required_kinds" in t:   # an improvement card's kinds that owe it whatever their framing (proposal 2026-11-02-d1)
+            strs(t["required_kinds"], f"types.{t['id']}.required_kinds")
         s = t.get("suggest")
         if s is None:
             continue
@@ -6737,6 +6799,9 @@ def act(path: str, d: dict) -> dict:
         # item's own conversation (proposal 2026-10-08-d21). Go, later and close
         # go to the governor (he spawns the improve-<id> session and answers
         # there); a reframe goes to AIOps, which rewrites the framing and replies.
+        # « À valider » (proposal 2026-11-02-d1), a kind ux card applied: validate writes
+        # runtime/land.valid/improve-<id> (bin/tick lands it), no message; refuse sends his note
+        # to the governor, who resumes its session.
         pid, answer, note = one_line(d.get("id"), 40), one_line(d.get("answer"), 20), clean(d.get("note"), 3000)
         p = next((x for x in improvements(messages(), sessions()) if x["id"] == pid), None)
         if not p:
@@ -6745,13 +6810,33 @@ def act(path: str, d: dict) -> dict:
                  "later": "**Pas maintenant.** Ne la repropose pas avant qu'elle expire.",
                  "reframe": "**Recadrer.** Réécris son cadrage avec la note ci-dessous, même id "
                             "(charte AIOps § Reframe), puis dis-moi en trois lignes ce qui change.",
-                 "close": "**Fermer.** Ne la repropose pas."}
-        if answer not in lines:
+                 "close": "**Fermer.** Ne la repropose pas.",
+                 "refuse": "**Refusée à la validation.** Son avant/après ne fait pas ce que je voulais : reprends sa "
+                           "session improve (son worktree, sa branche) avec la note ci-dessous, puis redépose sa paire "
+                           "avant/après et sa note : elle repasse « à valider », le tick ne la lande pas avant."}
+        if answer not in lines and answer != "validate":
             raise ValueError("réponse inconnue")
-        if NO_IMPROVE.exists() and answer in ("go", "reframe"):
+        if NO_IMPROVE.exists() and answer in ("go", "reframe", "validate", "refuse"):
             raise ValueError(improve_off_msg())   # later and close stay allowed
         if answer == "reframe" and not note:
             raise ValueError("une note est requise pour recadrer")
+        if answer in ("validate", "refuse") and p["stage"] != "validate":
+            raise ValueError("pas à valider : sa session n'a pas fini, ou elle est déjà validée ou livrée")
+        if answer == "refuse" and not note:
+            raise ValueError("une note est requise pour refuser : ce qui ne va pas, pour sa session")
+        if answer == "validate":
+            if not p.get("pairs"):
+                raise ValueError("pas de paire avant/après déposée : refuse-la pour la renvoyer à sa session")
+            slug = f"improve-{pid}"
+            patch = branch_patch(slug)
+            if not patch:
+                raise ValueError("sa branche est introuvable ou vide")
+            (RUNTIME / "land.valid").mkdir(parents=True, exist_ok=True)
+            tmp = RUNTIME / "land.valid" / f".{slug}.tmp"
+            tmp.write_text(patch + "\n")
+            tmp.replace(RUNTIME / "land.valid" / slug)
+            log_event("improve.validated", slug=slug, patch=patch, pairs=p["pairs"], **({"note": note[:500]} if note else {}))
+            return {"validated": slug}
         if p["stage"] == "dropped" and answer != "close":
             raise ValueError("pas encore cadrée : AIOps la cadre d'abord")
         if p["stage"] in ("landed", "closed"):

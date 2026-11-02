@@ -138,6 +138,13 @@ department's relayed by the maestro (its `from:`), with a request to frame it.
    `bin/lib/mobile-audit.mjs --screens` when `capture-console` is in `types`
    (else `[]`). A card with `proof` lands only once its session has delivered
    it (`bridge/review/improve-<id>.md`).
+   A `kind: "ux"` card always holds `capture-console` (its `required_kinds`
+   in `operating/proofs.json`), with the screens it touches in `screens`, and
+   its session delivers at least one before/after pair
+   (`improve-<id>-<écran>-avant.png`, `-apres.png`, its attendu `.txt`). Its
+   session done, it waits « À valider » on the board: the tick lands it only
+   once the Director validated the pair (Valider); Refuser sends his note to
+   its session, which redelivers the pair, and it waits again.
    An idea with no evidence yet: say so in `evidence` (two lines: "none yet:
    the Director's observation", then "non mesuré: <what would measure it>").
    Never invent evidence.

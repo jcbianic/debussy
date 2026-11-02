@@ -309,10 +309,17 @@ done
 #     moving (a fix, a rebase) re-arms it. A failure here never stops the tick.
 #     Skipped while operating/NO_IMPROVE exists (Director's directive
 #     2026-10-08): nothing lands, no held or proof mail.
+#     A card of kind ux (proposal 2026-11-02-d1) owes its proof whatever its
+#     framing says, and lands only once the Director validated its before/after
+#     pair in the console (« À valider »): runtime/land.valid/<slug> holds the
+#     branch's patch id then (`git diff main...<slug> | git patch-id --stable`,
+#     which a clean rebase keeps); until it matches, no landing and no mail (the
+#     board shows it to him), one log line per head. Refused, his note goes to
+#     the governor, who resumes its session; its new head waits again.
 land_dir="$RUNTIME/land"
 land_improvements() {
   local -A last=() running=()
-  local r s slug head st out code err
+  local r s slug head st out code err kind proof patch
   local -a ready=()
   act mkdir -p "$land_dir"
   # Each improve role's latest run (started_at order) and whether one still runs.
@@ -336,16 +343,19 @@ land_improvements() {
     fi
     st=$(cat "$land_dir/$slug" 2>/dev/null || true)
     [ -n "$st" ] && [ "${st%% *}" != 1 ] && [ "${st#* }" = "$head" ] && continue
-    # Proof gate (proposal 2026-10-06-d2): a card framed with a `proof` (types) lands once
-    # bridge/review/<slug>.md, its delivered proof, is in the home; until then one `from: land`
-    # mail per head (runtime/land.proof/<slug>). No valid operating/proofs.json, no card or
-    # no proof: as before.
+    # Its card (memory/log/proposals): its kind and whether it asks for a proof; none: "".
+    kind= proof=
+    IFS=$'\t' read -r proof kind < <(grep -lF "\"${slug#improve-}\"" "$GUILDERY_HOME"/memory/log/proposals/*.json 2>/dev/null \
+      | xargs -r jq -rn --arg id "${slug#improve-}" \
+          '[inputs | .proposals[]? | select(.id == $id)] | last // empty
+           | [(try ((.proof.types // []) | length > 0) catch false), ((.kind | strings) // "")] | @tsv' 2>/dev/null | tail -n 1) || true
+    # Proof gate (proposal 2026-10-06-d2): a card framed with a `proof` (types), or of kind ux,
+    # lands once bridge/review/<slug>.md, its delivered proof, is in the home; until then one
+    # `from: land` mail per head (runtime/land.proof/<slug>). No valid operating/proofs.json,
+    # no card or no proof: as before.
     if [ ! -e "$GUILDERY_HOME/bridge/review/$slug.md" ] \
        && jq -e '.version == 1 and (.types | type) == "array"' "$GUILDERY_HOME/operating/proofs.json" >/dev/null 2>&1 \
-       && grep -lF "\"${slug#improve-}\"" "$GUILDERY_HOME"/memory/log/proposals/*.json 2>/dev/null \
-          | xargs -r jq -n --arg id "${slug#improve-}" \
-              '[inputs | .proposals[]? | select(.id == $id) | try ((.proof.types // []) | length > 0) catch false] | any' 2>/dev/null \
-          | grep -qx true; then
+       && { [ "$proof" = true ] || [ "$kind" = ux ]; }; then
       [ "$(cat "$RUNTIME/land.proof/$slug" 2>/dev/null)" = "$head" ] && continue
       act mkdir -p "$RUNTIME/land.proof"
       { printf 'from: land\n\n%s is done, preuve manquante at %s: its card asks for a proof and bridge/review/%s.md is not in the home. Resume its improve session to deliver it, or write the note yourself with the reason (governor.md § Improvements).\n\n' \
@@ -354,6 +364,17 @@ land_improvements() {
       } > "$(act -o "$MAILBOXES/governor/$(date -u +%Y%m%dT%H%M%S)-proof-$slug.md")" \
         && echo "$head" > "$(act -o "$RUNTIME/land.proof/$slug")" && log "land: $slug waits for its proof, notified"
       continue
+    fi
+    # Validation gate (proposal 2026-11-02-d1): a ux card waits for the Director's Valider.
+    if [ "$kind" = ux ]; then
+      patch=$(git -C "$GUILDERY_HOME" diff "main...$head" 2>/dev/null | git -C "$GUILDERY_HOME" patch-id --stable 2>/dev/null | cut -d' ' -f1)
+      if [ -z "$patch" ] || [ "$(cat "$RUNTIME/land.valid/$slug" 2>/dev/null)" != "$patch" ]; then
+        if [ "$(cat "$RUNTIME/land.wait/$slug" 2>/dev/null)" != "$head" ]; then
+          act mkdir -p "$RUNTIME/land.wait"
+          echo "$head" > "$(act -o "$RUNTIME/land.wait/$slug")" && log "land: $slug waits for the Director's validation (À valider)"
+        fi
+        continue
+      fi
     fi
     ready+=("$(stat -c %Y "$land_dir/$slug" 2>/dev/null || echo 0) $slug")
   done < <(git -C "$GUILDERY_HOME" for-each-ref --format='%(refname:short) %(objectname)' 'refs/heads/improve-*')
@@ -365,7 +386,7 @@ land_improvements() {
   head=$(git -C "$GUILDERY_HOME" rev-parse -q --verify "refs/heads/$slug" || true)
   err=$(grep -m1 ': refused (' <<<"$out" || tail -n 1 <<<"$out")
   # The state first: whatever happens next, this head is not tried again.
-  if [ "$code" = 0 ]; then act rm -f "$land_dir/$slug"; else echo "$code $head" > "$(act -o "$land_dir/$slug")"; fi
+  if [ "$code" = 0 ]; then act rm -f "$land_dir/$slug" "$RUNTIME/land.valid/$slug" "$RUNTIME/land.wait/$slug"; else echo "$code $head" > "$(act -o "$land_dir/$slug")"; fi
   case $code in
     0|1) ;;
     4) act "$here/notify" "bin/land $slug (amélioration) refusé, code 4 : $err — rien de fusionné (ou le stash est resté dans la home). Nettoie la home, puis bin/land $slug : le tick ne le retente pas tant que la branche n'a pas bougé." 9>&- \
