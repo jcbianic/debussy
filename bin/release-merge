@@ -39,6 +39,8 @@ from zoneinfo import ZoneInfo
 
 HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
+sys.path.insert(0, str(HOME / "src"))   # the guildery package (src/)
+from guildery.repository.state_store import StateStore   # noqa: E402
 from merge_rules import ci_green, conf as read_conf, gh, ts   # noqa: E402  (shared with bin/auto-merge)
 sys.path.insert(0, str(HOME / "src"))
 from guildery.domain import release_model as RM, verdict as VD   # noqa: E402
@@ -56,15 +58,7 @@ PARIS = ZoneInfo("Europe/Paris")
 
 def frontmatter(text: str) -> tuple[dict, str]:
     """(header, body): the body as bin/tick's body() sees it."""
-    if not text.startswith("---"):
-        return {}, text
-    head, sep, rest = text[3:].partition("\n---")
-    meta = {}
-    for line in head.splitlines() if sep else ():
-        k, s, v = line.partition(":")
-        if s and k.strip():
-            meta[k.strip()] = v.split(" #")[0].strip().strip("\"'")
-    return meta, rest.split("\n", 1)[1] if sep and "\n" in rest else ""
+    return StateStore.frontmatter(text)
 
 
 def verdicts(pr: int) -> list[dict]:
@@ -150,10 +144,7 @@ def log(line: str) -> None:
 
 def event(kind: str, **data) -> None:
     """One event in memory/log/events/<Paris day>.jsonl, as bin/observe writes them."""
-    d = datetime.now(PARIS)
-    EVENTS.mkdir(parents=True, exist_ok=True)
-    with open(EVENTS / f"{d.date().isoformat()}.jsonl", "a") as f:
-        f.write(json.dumps({"ts": d.isoformat(timespec="seconds"), "kind": kind, **data}, ensure_ascii=False) + "\n")
+    StateStore(EVENTS.parents[2]).log(kind, **data)   # EVENTS = <home>/memory/log/events
 
 
 def refuse(pr: int, base: str | None, why: list[str], check: bool) -> int:

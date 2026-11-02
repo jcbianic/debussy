@@ -108,14 +108,16 @@ from zoneinfo import ZoneInfo
 
 HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
+sys.path.insert(0, str(HOME / "src"))   # the guildery package (src/)
+from guildery.repository.settings import Settings  # noqa: E402
+from guildery.repository.state_store import StateStore  # noqa: E402
 import verify_queue as VQ  # noqa: E402
 sys.path.insert(0, str(HOME / "src"))
 from guildery.domain import release_model as RM, verdict as VD   # noqa: E402
 
 CONF_KEYS = ["GUILDERY_HOME", "INKLYNE_DIR", "INKLYNE_REPO", "RUNTIME", "LOGS"]
-conf = dict(zip(CONF_KEYS, subprocess.run(
-    ["bash", "-c", f'. "{HOME}/guildery.conf" >/dev/null && printf "%s\\n" ' + " ".join(f'"${k}"' for k in CONF_KEYS)],
-    check=True, capture_output=True, text=True).stdout.splitlines()))
+_settings = Settings.load(HOME)
+conf = {k: _settings.get(k) for k in CONF_KEYS}
 INKLYNE = Path(conf["INKLYNE_DIR"])
 RUNTIME, LOGS = Path(conf["RUNTIME"]), Path(conf["LOGS"])
 V = VQ.vdir(RUNTIME)
@@ -397,10 +399,7 @@ def origin_head(wt: Path, branch: str) -> str | None:
 
 def event(kind: str, **data) -> None:
     """One event in memory/log/events/<Paris day>.jsonl, as bin/push writes them."""
-    d = datetime.now(PARIS)
-    EVENTS.mkdir(parents=True, exist_ok=True)
-    with open(EVENTS / f"{d.date().isoformat()}.jsonl", "a") as f:
-        f.write(json.dumps({"ts": d.isoformat(timespec="seconds"), "kind": kind, **data}, ensure_ascii=False) + "\n")
+    StateStore(EVENTS.parents[2]).log(kind, **data)   # EVENTS = <home>/memory/log/events
 
 
 def holder_of(branch: str) -> Path | None:

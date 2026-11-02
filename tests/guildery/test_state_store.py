@@ -115,7 +115,7 @@ class Frontmatter(unittest.TestCase):
     def test_block_comment_and_quotes(self):
         meta, body = self.fm('---\nfrom: "gov"\nat: 2026-11-03 # note\nurl: http://x/#a\n---\n\nBody\n')
         self.assertEqual(meta, {"from": "gov", "at": "2026-11-03", "url": "http://x/#a"})
-        self.assertEqual(body, "Body")
+        self.assertEqual(body, "Body\n")
 
     def test_no_block_or_unclosed_is_not_frontmatter(self):
         self.assertEqual(self.fm("plain"), ({}, "plain"))

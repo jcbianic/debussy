@@ -23,9 +23,11 @@ from pathlib import Path
 
 HOME = Path(__file__).resolve().parent.parent
 CONF_KEYS = ["INKLYNE_DIR", "INKLYNE_REPO", "RELEASE_BRANCH", "PR_MAX_APP_LOC", "PR_MAX_TOTAL_LOC", "PR_MAX_FILES"]
-conf = dict(zip(CONF_KEYS, subprocess.run(
-    ["bash", "-c", f'. "{HOME}/guildery.conf" >/dev/null && printf "%s\\n" ' + " ".join(f'"${k}"' for k in CONF_KEYS)],
-    check=True, capture_output=True, text=True).stdout.splitlines()))
+sys.path.insert(0, str(HOME / "src"))   # the guildery package (src/)
+from guildery.repository.settings import Settings   # noqa: E402
+
+_settings = Settings.load(HOME)
+conf = {k: _settings.get(k) for k in CONF_KEYS}
 MAX_APP, MAX_TOTAL, MAX_FILES = (int(conf[k]) for k in ("PR_MAX_APP_LOC", "PR_MAX_TOTAL_LOC", "PR_MAX_FILES"))
 
 sys.path.insert(0, str(Path(conf["INKLYNE_DIR"]) / "scripts" / "loc-history"))

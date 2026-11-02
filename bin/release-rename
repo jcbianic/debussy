@@ -71,6 +71,8 @@ from zoneinfo import ZoneInfo
 
 HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
+sys.path.insert(0, str(HOME / "src"))   # the guildery package (src/)
+from guildery.repository.state_store import StateStore   # noqa: E402
 from merge_rules import conf as read_conf, gh   # noqa: E402
 import release_steps as RS   # noqa: E402
 sys.path.insert(0, str(HOME / "src"))
@@ -401,8 +403,7 @@ def plan(old: str, new: str, hub: dict):
             s["sessions"] += 1
 
             def run(p=p, out=dump_like(text, d)):
-                with open(f"{p}.lock", "a") as lk:
-                    fcntl.flock(lk, fcntl.LOCK_EX)
+                with StateStore(p.parent).lock(f"{p}.lock"):
                     write_keep(p, out)
             acts.append(Act("session", f"{rel(p)}: {', '.join(changes)}", run, [p]))
     s["queue"] = 0
@@ -520,10 +521,7 @@ def lock(path: Path, wait: int):
 
 def event(kind: str, **data) -> None:
     """One event in memory/log/events/<Paris day>.jsonl, as bin/observe writes them."""
-    d = datetime.now(PARIS)
-    EVENTS.mkdir(parents=True, exist_ok=True)
-    with open(EVENTS / f"{d.date().isoformat()}.jsonl", "a") as f:
-        f.write(json.dumps({"ts": d.isoformat(timespec="seconds"), "kind": kind, **data}, ensure_ascii=False) + "\n")
+    StateStore(EVENTS.parents[2]).log(kind, **data)   # EVENTS = <home>/memory/log/events
 
 
 def untouched(versions: list[str]) -> None:

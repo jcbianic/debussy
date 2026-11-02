@@ -17,6 +17,9 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 home = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(home / "src"))   # the guildery package (src/)
+from guildery.repository.state_store import StateStore   # noqa: E402
+
 root = home / "bridge" / "review"
 token_file = home / "runtime" / "serve-demo.token"
 port = int(os.environ.get("DEMO_PORT", "8904"))
@@ -32,12 +35,7 @@ def read_token() -> str:
     if len(t) >= 16:
         return t
     t = secrets.token_urlsafe(16)
-    token_file.parent.mkdir(parents=True, exist_ok=True)
-    tmp = token_file.with_name(f".{token_file.name}.{os.getpid()}")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as w:
-        w.write(t + "\n")
-    os.replace(tmp, token_file)
+    StateStore(home).write(token_file, t + "\n", private=True)
     return t
 
 

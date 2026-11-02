@@ -45,7 +45,6 @@ done) · 1 refused · 2 failed.
 """
 from __future__ import annotations
 
-import fcntl
 import json
 import os
 import re
@@ -53,13 +52,14 @@ import shlex
 import stat
 import subprocess
 import sys
-from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
+sys.path.insert(0, str(HOME / "src"))   # the guildery package (src/)
+from guildery.repository.state_store import StateStore   # noqa: E402
 import release_steps as RS   # noqa: E402  (the archives, the metrics ledger)
 from merge_rules import conf as read_conf, gh   # noqa: E402
 sys.path.insert(0, str(HOME / "src"))
@@ -119,10 +119,7 @@ def log(line: str) -> None:
 
 def event(kind: str, **data) -> None:
     """One event in memory/log/events/<Paris day>.jsonl, as bin/observe writes them."""
-    d = datetime.now(PARIS)
-    EVENTS.mkdir(parents=True, exist_ok=True)
-    with open(EVENTS / f"{d.date().isoformat()}.jsonl", "a") as f:
-        f.write(json.dumps({"ts": d.isoformat(timespec="seconds"), "kind": kind, **data}, ensure_ascii=False) + "\n")
+    StateStore(EVENTS.parents[2]).log(kind, **data)   # EVENTS = <home>/memory/log/events
 
 
 def state(v: str) -> dict:
@@ -134,25 +131,12 @@ def state(v: str) -> dict:
 
 
 def save(v: str, **data) -> None:
-    STATE.mkdir(parents=True, exist_ok=True)
-    p = STATE / f"{v}.json"
-    tmp = p.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"version": v, "at": now_iso(), **data}, ensure_ascii=False, indent=1))
-    os.replace(tmp, p)
+    StateStore(STATE).write(STATE / f"{v}.json", {"version": v, "at": now_iso(), **data}, indent=1)
 
 
-@contextmanager
 def locked(path: Path, wait: bool):
     """flock on `path`: yields True once held, False when `wait` is off and another holds it."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "a") as f:
-        try:
-            fcntl.flock(f, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
-        except BlockingIOError:
-            held = False
-        else:
-            held = True
-        yield held
+    return StateStore(path.parent).lock(path, wait)
 
 
 def record(v: str) -> dict | None:

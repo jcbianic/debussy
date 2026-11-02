@@ -33,6 +33,8 @@ import sys
 from pathlib import Path
 
 HOME = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(HOME / "src"))   # the guildery package (src/)
+from guildery.repository.settings import Settings   # noqa: E402
 MIN_FREE_GIB = 8   # same floor as bin/lib/verify_queue.py (here also on the worktree's and the cache's volumes)
 GIB = 1024 ** 3
 PORT = 3100
@@ -46,8 +48,7 @@ PW_OVERRIDE = "/opt/pw-browsers/chromium"
 CORRUPT_LINE = re.compile(r"^error .*(corrupt|Extracting tar content|[Ii]ntegrity|EINTEGRITY)")
 URL_PKG = re.compile(r"https?://\S+?/((?:@[^/\s]+/)?[^/\s@]+)/-/")
 QUOTED_PKG = re.compile(r'[Ii]ntegrity check failed for "((?:@[^/"]+/)?[^"@]+)')
-CONF_KEYS = ["GUILDERY_CACHE", "YARN_CACHE_FOLDER", "PLAYWRIGHT_BROWSERS_PATH", "TMPDIR", "npm_config_cache",
-             "XDG_CACHE_HOME", "NODE_COMPILE_CACHE"]
+
 
 
 class Failed(Exception):
@@ -60,12 +61,7 @@ def say(msg: str) -> None:
 
 def conf_env() -> dict:
     """os.environ plus the caches guildery.conf exports (a worker started without them)."""
-    out = subprocess.run(["bash", "-c", f'. "{HOME}/guildery.conf" >/dev/null && printf "%s\\n" '
-                          + " ".join(f'"${{{k}:-}}"' for k in CONF_KEYS)],
-                         check=True, capture_output=True, text=True).stdout.split("\n")
-    env = dict(os.environ)
-    env.update({k: v for k, v in zip(CONF_KEYS, out) if v})
-    return env
+    return {**os.environ, **Settings.load(HOME).cache_env()}
 
 
 def run(cmd: list[str], cwd: Path, env: dict, timeout: int) -> tuple[int, str]:

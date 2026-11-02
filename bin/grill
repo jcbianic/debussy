@@ -86,6 +86,7 @@ HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
 sys.path.insert(0, str(HOME / "src"))
 from guildery.domain.policy import Policy   # noqa: E402
+from guildery.repository.state_store import StateStore   # noqa: E402
 from roster import prompt_path   # noqa: E402
 import release_steps as RS   # noqa: E402
 
@@ -149,9 +150,7 @@ def read_json(p: Path) -> dict:
 
 
 def write_json(p: Path, data: dict) -> None:
-    tmp = p.with_name(f".{p.name}.part")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
-    os.replace(tmp, p)
+    StateStore(p.parent).write(p, data, indent=1)
 
 
 def series(doc) -> int:
@@ -267,16 +266,11 @@ def modes() -> dict:
 
 def post(meta: dict, body: str, sender: str = JUDGE) -> str:
     """An inbox message in the console's format (bin/tick routes it by `to`)."""
-    RS.INBOX.mkdir(parents=True, exist_ok=True)
     now = datetime.now(timezone.utc)
     stamp = now.strftime("%Y%m%dT%H%M%S")
     mid = f"{sender}-{stamp}-{meta['question']}"
-    head = {"from": sender, "via": "auto", "message_id": mid, "at": now.strftime("%Y-%m-%dT%H:%M:%SZ")} | meta
-    text = "---\n" + "".join(f"{k}: {v}\n" for k, v in head.items() if v not in (None, "")) + "---\n" + body.strip() + "\n"
-    name = f"{stamp}-{sender}-{meta['question']}.md"
-    tmp = RS.INBOX / f".{name}.part"   # bin/tick only reads *.md
-    tmp.write_text(text)
-    os.replace(tmp, RS.INBOX / name)
+    head = {"via": "auto", "message_id": mid, "at": now.strftime("%Y-%m-%dT%H:%M:%SZ")} | meta
+    StateStore(RS.HOME, clock=lambda: now).post(RS.INBOX, sender, body, f"{sender}-{meta['question']}", headers=head)
     return mid
 
 

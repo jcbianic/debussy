@@ -22,6 +22,8 @@ from pathlib import Path
 
 HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
+sys.path.insert(0, str(HOME / "src"))   # the guildery package (src/)
+from guildery.repository.settings import Settings   # noqa: E402
 from roster import prompt_path   # noqa: E402
 from asks import BRIEFS, parse_asks, read_brief   # noqa: E402
 
@@ -29,8 +31,7 @@ SESSIONS = HOME / "runtime/sessions"
 MARKS = HOME / "runtime/briefs"   # <key>.tries: spawn attempts, so a failing reader isn't relaunched forever
 PER_SCAN = 2
 MAX_TRIES = 2
-REPO = subprocess.run(["bash", "-c", f'. "{HOME}/guildery.conf"; printf %s "$INKLYNE_REPO"'],
-                      capture_output=True, text=True).stdout
+REPO = Settings.load(HOME).get("INKLYNE_REPO")
 
 
 def running_roles() -> set[str]:

@@ -97,7 +97,9 @@ def conf(*names: str) -> dict:
     return {n: settings.get(n) for n in names}
 
 
-frontmatter = StateStore.frontmatter
+def frontmatter(text: str) -> tuple[dict, str]:
+    meta, body = StateStore.frontmatter(text)
+    return (meta, body.strip()) if meta else (meta, body)
 
 
 def read_doc(d: Path, version: str, items: str):

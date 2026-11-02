@@ -32,6 +32,8 @@ HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
 sys.path.insert(0, str(HOME / "src"))
 from guildery.domain.limits import FLAG_FILES   # noqa: E402  (where each flag file lives)
+from guildery.repository.settings import Settings   # noqa: E402
+from guildery.repository.state_store import StateStore   # noqa: E402
 from usage_split import split as usage_split   # noqa: E402  (what each session's cost went to)
 sys.path.insert(0, str(HOME / "src"))
 from guildery.domain import verdict as VD   # noqa: E402
@@ -44,9 +46,7 @@ MAIL = RUNTIME / "mailboxes/governor"
 
 
 def conf(name: str) -> str:
-    out = subprocess.run(["bash", "-c", f'. "{HOME}/guildery.conf"; printf %s "${name}"'],
-                         capture_output=True, text=True)
-    return out.stdout
+    return Settings.load(HOME).get(name)
 
 
 def iso(ts: float) -> str:
@@ -61,18 +61,7 @@ def parse_ts(s: str) -> datetime | None:
         return None
 
 
-def frontmatter(text: str) -> tuple[dict, str]:
-    if not text.startswith("---"):
-        return {}, text
-    head, sep, body = text[3:].partition("\n---")
-    if not sep:
-        return {}, text
-    meta = {}
-    for line in head.splitlines():
-        k, s, v = line.partition(":")
-        if s and k.strip():
-            meta[k.strip()] = v.split("#")[0].strip().strip("\"'")
-    return meta, body.lstrip("\n")
+frontmatter = StateStore.frontmatter
 
 
 def ask_blocks(text: str) -> list[tuple[bool, str]]:
@@ -93,15 +82,10 @@ def ask_key(first_line: str) -> str:
 class Log:
     def __init__(self):
         self.n = 0
-        EVENTS.mkdir(parents=True, exist_ok=True)
+        self.store = StateStore(EVENTS.parents[2])   # EVENTS = <home>/memory/log/events
 
     def __call__(self, ts: str, kind: str, **data):
-        d = parse_ts(ts) or datetime.now(PARIS)
-        day = d.astimezone(PARIS).date().isoformat()
-        line = json.dumps({"ts": d.astimezone(PARIS).isoformat(timespec="seconds"), "kind": kind, **data},
-                          ensure_ascii=False)
-        with open(EVENTS / f"{day}.jsonl", "a") as f:
-            f.write(line + "\n")
+        self.store.log(kind, when=parse_ts(ts), **data)
         self.n += 1
 
 
@@ -401,8 +385,7 @@ def main():
         print(json.dumps(stats(day, int(args[2]) if len(args) > 2 else 1), indent=1, ensure_ascii=False))
         return
     RUNTIME.mkdir(exist_ok=True)
-    with open(RUNTIME / "observe.lock", "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with StateStore(RUNTIME).lock(RUNTIME / "observe.lock"):
         try:
             st = json.loads(STATE.read_text())
         except (OSError, ValueError):
@@ -414,9 +397,7 @@ def main():
                 observe_prs(st, log, now)
             except (subprocess.TimeoutExpired, OSError, ValueError) as e:
                 log(now, "observe.error", detail=str(e)[:200])
-        tmp = STATE.with_suffix(".tmp")
-        tmp.write_text(json.dumps(st))
-        os.replace(tmp, STATE)
+        StateStore(RUNTIME).write(STATE, st, indent=None)
     if log.n and sys.stdout.isatty():
         print(f"{log.n} events")
 

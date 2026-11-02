@@ -104,6 +104,8 @@ from zoneinfo import ZoneInfo
 
 HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
+sys.path.insert(0, str(HOME / "src"))   # the guildery package (src/)
+from guildery.repository.state_store import StateStore   # noqa: E402
 from roster import prompt_path   # noqa: E402
 import asks as A             # noqa: E402
 import factory as F          # noqa: E402
@@ -363,12 +365,9 @@ def ask_notes(v: str, head: str, nxt: dict, last: str) -> dict:
     mid = f"release-watch-{stamp}-{v}"
     head_fm = {"from": "release-watch", "to": "governor", "thread": thread, "release": v, "channel": "console",
                "message_id": mid, "at": at}
-    text = ("---\n" + "".join(f"{k}: {x}\n" for k, x in head_fm.items()) + "---\n"
-            + f"[@release-watch] régénérer les notes de release {v} : {nxt['what']}\n")
-    RS.INBOX.mkdir(parents=True, exist_ok=True)
-    tmp = RS.INBOX / f".{stamp}-release-watch-{v}.md.part"   # bin/tick reads *.md only
-    tmp.write_text(text)
-    os.replace(tmp, RS.INBOX / f"{stamp}-release-watch-{v}.md")
+    StateStore(RS.HOME, clock=lambda: now).post(
+        RS.INBOX, "release-watch", f"[@release-watch] régénérer les notes de release {v} : {nxt['what']}",
+        f"release-watch-{v}", headers={k: x for k, x in head_fm.items() if k != "from"})
     RS.STRAIGHTEN.mkdir(parents=True, exist_ok=True)
     VQ.write_json(RS.STRAIGHTEN / f"{v}.notes.json", {"at": at, "last": last, "head": head})
     return {"ok": True, "id": mid, "what": f"notes asked of the governor in {thread}: {nxt['what']}"}
@@ -383,13 +382,11 @@ def ask_number(v: str, head: str) -> dict:
     mid = f"release-watch-{stamp}-{v}"
     head_fm = {"from": "release-watch", "to": "governor", "thread": thread, "release": v, "channel": "console",
                "message_id": mid, "at": at}
-    text = ("---\n" + "".join(f"{k}: {x}\n" for k, x in head_fm.items()) + "---\n"
-            + f"[@release-watch] numéroter {v} : plus aucune PR ouverte vers release/{v}, son numéro avant ses notes "
-            f"(bin/release-rename --number {v}, à blanc puis --apply)\n")
-    RS.INBOX.mkdir(parents=True, exist_ok=True)
-    tmp = RS.INBOX / f".{stamp}-release-watch-{v}.md.part"   # bin/tick reads *.md only
-    tmp.write_text(text)
-    os.replace(tmp, RS.INBOX / f"{stamp}-release-watch-{v}.md")
+    StateStore(RS.HOME, clock=lambda: now).post(
+        RS.INBOX, "release-watch",
+        f"[@release-watch] numéroter {v} : plus aucune PR ouverte vers release/{v}, son numéro avant ses notes "
+        f"(bin/release-rename --number {v}, à blanc puis --apply)",
+        f"release-watch-{v}", headers={k: x for k, x in head_fm.items() if k != "from"})
     return {"ok": True, "id": mid, "what": f"number asked of the governor in {thread}", "at": at}
 
 
@@ -767,10 +764,7 @@ def findings(snap: dict, now: float) -> dict:
 
 def event(kind: str, **data) -> None:
     """One event in memory/log/events/<Paris day>.jsonl, as bin/push writes them."""
-    d = datetime.now(PARIS)
-    EVENTS.mkdir(parents=True, exist_ok=True)
-    with open(EVENTS / f"{d.date().isoformat()}.jsonl", "a") as f:
-        f.write(json.dumps({"ts": d.isoformat(timespec="seconds"), "kind": kind, **data}, ensure_ascii=False) + "\n")
+    StateStore(EVENTS.parents[2]).log(kind, **data)   # EVENTS = <home>/memory/log/events
 
 
 def pr_mark(snap: dict, p: dict) -> str:

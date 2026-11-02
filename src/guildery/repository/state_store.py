@@ -102,7 +102,7 @@ class StateStore:
     @staticmethod
     def frontmatter(text: str, bare_from: bool = False) -> tuple[dict, str]:
         """(meta, body) of a markdown message. The header is the `---` block at the
-        very top (`key: value` lines, a ` #` comment and one pair of quotes dropped);
+        very top (`key: value` lines, a ` #` comment and one pair of quotes dropped; the body without its leading newlines);
         no (closed) block: ({}, text). `bare_from`: a first line `from: X` with no
         block is the header too (the tick's mail), its body what follows the blank line."""
         if text.startswith("---"):
@@ -113,7 +113,7 @@ class StateStore:
                     k, s, v = line.partition(":")
                     if s and k.strip():
                         meta[k.strip()] = v.split(" #")[0].strip().strip("\"'")
-                return meta, body.strip()
+                return meta, body.lstrip("\n")
         elif bare_from and (m := re.match(r"from:[ \t]*(\S+)[^\n]*\n", text)):
             return {"from": m.group(1)}, text[m.end():].lstrip("\n")
         return {}, text

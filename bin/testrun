@@ -43,6 +43,8 @@ from pathlib import Path
 HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
 import verify_queue as VQ  # noqa: E402
+sys.path.insert(0, str(HOME / "src"))   # the guildery package (src/)
+from guildery.repository.settings import Settings   # noqa: E402
 
 CMD_CHARS = 200
 TAIL_LINES, TAIL_CHARS = 80, 8000
@@ -97,10 +99,8 @@ def heavy(argv: list[str]) -> bool:
 
 
 def conf() -> dict:
-    keys = ["RUNTIME", "INKLYNE_REPO"]
-    out = subprocess.run(["bash", "-c", f'. "{HOME}/guildery.conf" >/dev/null && printf "%s\\n" ' + " ".join(f'"${k}"' for k in keys)],
-                         check=True, capture_output=True, text=True).stdout.splitlines()
-    return dict(zip(keys, out))
+    settings = Settings.load(HOME)
+    return {k: settings.get(k) for k in ("RUNTIME", "INKLYNE_REPO")}
 
 
 def git(*args: str) -> str:
@@ -242,7 +242,7 @@ def main() -> int:
     ctx = {"requested_at": VQ.now_iso(), "branch": git("rev-parse", "--abbrev-ref", "HEAD"), "sha": git("rev-parse", "HEAD")}
     try:
         c = conf()
-    except (subprocess.CalledProcessError, OSError) as e:
+    except (ValueError, OSError) as e:
         c = {}
         warn(f"cannot read guildery.conf ({e}): this run is not recorded")
     pr_proc = None

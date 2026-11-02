@@ -22,7 +22,6 @@ stays 0 (subscribe and unsubscribe: {"error"} and 1 on a bad input, the console
 shows it).
 """
 import base64
-import fcntl
 import json
 import os
 import re
@@ -38,6 +37,8 @@ from zoneinfo import ZoneInfo
 
 HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
+sys.path.insert(0, str(HOME / "src"))   # the guildery package (src/)
+from guildery.repository.state_store import StateStore   # noqa: E402
 from roster import roster_path   # noqa: E402  (bin/lib/roster.py: the instance's departments, else the engine's)
 
 DIR = HOME / "runtime/push"
@@ -77,10 +78,7 @@ def log(msg: str) -> None:
 
 def event(kind: str, **data) -> None:
     """One event in memory/log/events/<Paris day>.jsonl, as bin/observe writes them."""
-    d = now()
-    EVENTS.mkdir(parents=True, exist_ok=True)
-    with open(EVENTS / f"{d.date().isoformat()}.jsonl", "a") as f:
-        f.write(json.dumps({"ts": d.isoformat(timespec="seconds"), "kind": kind, **data}, ensure_ascii=False) + "\n")
+    StateStore(EVENTS.parents[2], clock=now).log(kind, **data)   # EVENTS = <home>/memory/log/events
 
 
 def private_dir() -> None:
@@ -90,13 +88,7 @@ def private_dir() -> None:
 
 def write_private(p: Path, data: bytes) -> None:
     """p replaced at once (a .part file, 0600)."""
-    tmp = p.with_name(p.name + ".part")
-    tmp.unlink(missing_ok=True)
-    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
-        f.write(data)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(tmp, p)
+    StateStore(p.parent).write(p, data, private=True)
 
 
 # ---------------------------------------------------------------- keys
@@ -106,8 +98,7 @@ def vapid_key():
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric import ec
     private_dir()
-    with open(LOCK, "a") as lk:
-        fcntl.flock(lk, fcntl.LOCK_EX)
+    with StateStore(LOCK.parent).lock(LOCK):
         if not VAPID.is_file():
             k = ec.generate_private_key(ec.SECP256R1())
             write_private(VAPID, k.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
@@ -179,8 +170,7 @@ def subscriptions() -> list:
 def edit_subscriptions(change) -> list:
     """change(subs) → the new list, written under the lock."""
     private_dir()
-    with open(LOCK, "a") as lk:
-        fcntl.flock(lk, fcntl.LOCK_EX)
+    with StateStore(LOCK.parent).lock(LOCK):
         subs = change(subscriptions())
         write_private(SUBS, json.dumps(subs, ensure_ascii=False, indent=1).encode())
     return subs
