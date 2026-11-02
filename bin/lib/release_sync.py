@@ -74,6 +74,7 @@ from pathlib import Path, PurePosixPath
 from zoneinfo import ZoneInfo
 
 import release_steps as RS
+from guildery.domain import verdict as VD   # noqa: E402  (src/ is on sys.path since release_steps)
 
 PARIS = ZoneInfo("Europe/Paris")
 # The sessions that hold a PR (straightener.md § Mode sync): role or scope item
@@ -391,14 +392,15 @@ def approved(p: dict) -> bool:
     n, said = p["number"], []
     for f in [*RS.INBOX.glob("*.md"), *RS.INBOX.glob("to-*/*.md"), *(RS.INBOX / "processed").glob("*.md")]:
         try:
-            meta, _ = RS.frontmatter(f.read_text(errors="replace"))
+            meta, body = RS.frontmatter(f.read_text(errors="replace"))
             mtime = f.stat().st_mtime
         except OSError:
             continue
         if meta.get("pr") == str(n) and meta.get("verdict") in VERDICTS:
             at = RS._when(meta.get("at", ""))
-            said.append((at.timestamp() if at else mtime, meta["verdict"]))
-    return bool(said) and max(said)[1] == "approve"
+            said.append({"verdict": meta["verdict"], "at": at.timestamp() if at else mtime, "body": body})
+    # An approve with a note is waiting for the governor's read, still an approve here.
+    return VD.may_merge(sorted(said, key=lambda v: v["at"]), notes_block=False)
 
 
 def verify(n: int) -> str:

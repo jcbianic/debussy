@@ -31,6 +31,8 @@ from zoneinfo import ZoneInfo
 HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
 from usage_split import split as usage_split   # noqa: E402  (what each session's cost went to)
+sys.path.insert(0, str(HOME / "src"))
+from guildery.domain import verdict as VD   # noqa: E402
 PARIS = ZoneInfo("Europe/Paris")
 RUNTIME = HOME / "runtime"
 EVENTS = HOME / "memory/log/events"
@@ -320,15 +322,15 @@ def observe_prs(st: dict, log: Log, now: str):
     for n, v in prs.items():
         if v["state"] != "OPEN":
             continue
-        out = subprocess.run(["gh", "pr", "view", n, "-R", repo, "--json", "comments", "--jq",
-                              '[.comments[] | select(.body | test("^\\\\s*#*\\\\s*Guildery review"; "i"))] | last // empty'
-                              ' | [.createdAt, (if (.body | test("verdict.*needs fixes"; "i")) then "needs fixes"'
-                              ' elif (.body | test("verdict.*blocked by base"; "i")) then "blocked by base"'
-                              ' else "ready" end)] | @tsv'],
+        out = subprocess.run(["gh", "pr", "view", n, "-R", repo, "--json", "comments"],
                              capture_output=True, text=True, timeout=30)
-        line = out.stdout.strip()
+        try:
+            got = VD.read_verdict(json.loads(out.stdout or "{}").get("comments")) if out.returncode == 0 else VD.Verdict()
+        except ValueError:
+            got = VD.Verdict()
+        line = f"{got.at}\t{got.label}" if got.posted else ""
         # One event per review (its createdAt): states stored before improve-2026-10-03-d32 read "<at>\ttrue|false".
-        if out.returncode == 0 and line and line.split("\t")[0] != (v.get("review") or "").split("\t")[0]:
+        if line and line.split("\t")[0] != (v.get("review") or "").split("\t")[0]:
             at, verdict = line.split("\t")
             log(at, "pr.reviewed", pr=int(n), verdict=verdict)
             v["review"] = line
