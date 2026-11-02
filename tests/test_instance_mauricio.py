@@ -43,7 +43,8 @@ class Mauricio(unittest.TestCase):
     def test_no_product_name_in_the_instance(self):
         for p in SRC.rglob("*"):
             if p.is_file() and p.name != "instance.conf":
-                self.assertNotIn("inklyne", p.read_text().lower(), p)
+                # bytes, not text: the instance ships a binary logo (imagery/logo.png), still checked
+                self.assertNotIn(b"inklyne", p.read_bytes().lower(), p)
 
     def test_json_valid(self):
         files = list(SRC.rglob("*.json"))
