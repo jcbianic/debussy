@@ -498,9 +498,13 @@ cmd_spawn() {
   # project,local loads only the repository's own settings and CLAUDE.md,
   # --strict-mcp-config no MCP server (none is given), autoMemoryEnabled false
   # no memory. The login stays Claude Code's own (OAuth): --bare would drop it.
+  # disableAllHooks true no hook either, the project's own included: the
+  # .claude/settings.json of the branch a session runs on (inklyne's) is read
+  # from its worktree, so a commit there would run its shell at the next
+  # session before any review; its CLAUDE.md and skills are kept.
   local args=(-p --output-format stream-json --verbose --model "$model" --permission-mode bypassPermissions
     --add-dir "$GUILDERY_HOME" --setting-sources project,local --strict-mcp-config
-    --settings '{"autoMemoryEnabled": false}')
+    --settings '{"autoMemoryEnabled": false, "disableAllHooks": true}')
   if [ -n "$effort" ]; then args+=(--effort "$effort"); fi
   if [ -n "$tools_given" ]; then args+=(--tools "$(claude_tools "$tools")"); fi
   if [ -n "$budget" ]; then args+=(--max-budget-usd "$budget"); fi

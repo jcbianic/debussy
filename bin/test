@@ -6,11 +6,31 @@
 # tests/**/*.test.mjs, if there are any. Hermetic: GUILDERY_HOME unset and no
 # bytecode written; the tests make their own throwaway home (tests/support.py
 # tmp_home) and never read the live one, nor the network, nor a service.
-# Exit: 0 all passed; else the code of the first runner that failed.
+# Nor a real agent: a throwaway folder heads PATH with a fake claude and omp
+# (each writes its call to the folder's calls file and exits 1), so a test that
+# reaches the agent without its own stub spends nothing, and any call written
+# fails the run, the calls listed.
+# Exit: 0 all passed; else the code of the first runner that failed; 1 if they
+# passed but an agent was called.
 # bin/land runs it before every landing (step 3b): a failure refuses it, code 3.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
-env -u GUILDERY_HOME PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -t . -p 'test_*.py'
+fakes=$(mktemp -d "${TMPDIR:-/tmp}/guildery-test.XXXXXX")
+trap 'rm -rf "$fakes"' EXIT
+calls=$fakes/calls
+for agent in claude omp; do
+  printf '#!/bin/sh\nprintf "%%s %%s | %%s\\n" "%s" "$*" "$PWD" >> "%s"\nexit 1\n' "$agent" "$calls" > "$fakes/$agent"
+  chmod 755 "$fakes/$agent"
+done
+export PATH="$fakes:$PATH"
+rc=0
+env -u GUILDERY_HOME PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -t . -p 'test_*.py' || rc=$?
 shopt -s globstar nullglob
 js=(tests/**/*.test.mjs)
-[ ${#js[@]} -eq 0 ] || env -u GUILDERY_HOME node --test 'tests/**/*.test.mjs'
+if [ "$rc" -eq 0 ] && [ ${#js[@]} -gt 0 ]; then env -u GUILDERY_HOME node --test 'tests/**/*.test.mjs' || rc=$?; fi
+if [ -s "$calls" ]; then
+  echo "bin/test: a real agent was called during the tests (a test without its own stub):" >&2
+  sed 's/^/  /' "$calls" >&2
+  [ "$rc" -ne 0 ] || rc=1
+fi
+exit "$rc"
