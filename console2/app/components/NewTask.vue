@@ -2,21 +2,34 @@
 // FAB + modale : décrire un problème depuis n'importe quel écran. Le cœur cadre le problème et rend une proposition à trancher.
 const { newTask } = useOverlays();
 const dock = useChatDock();
-const { gw, addProblem } = useConsole();
+const { gw, addProblem, contexts, context } = useConsole();
+const route = useRoute();
 const toast = useToast();
 const onCard = useCardRoute(); // sur une page de carte, le bouton vit dans la sidebar
 const text = ref("");
 const sending = ref(false);
 const failure = ref("");
 const canSend = computed(() => gw.can("problem"));
+// Où naît la tâche : un contexte de production déclaré par l'instance (Tempo…), ou Self (l'auto-amélioration du Guildery).
+const prod = computed(() => contexts.value.filter((c) => c.id !== "self"));
+const target = ref("self");
+const options = computed(() => [{ label: "Auto-amélioration (Guildery)", value: "self" }, ...prod.value.map((c) => ({ label: c.label, value: c.id }))]);
+const targetLabel = computed(() => options.value.find((o) => o.value === target.value)?.label ?? "");
+// À l'ouverture : le contexte actif s'il est de production, sinon l'unique contexte de production quand on est sur le board de production, sinon Self.
+watch(newTask, (open) => {
+  if (!open) return;
+  const active = prod.value.find((c) => c.id === context.value);
+  const only = route.path.startsWith("/board/production") && prod.value.length === 1 ? prod.value[0] : undefined;
+  target.value = (active ?? only)?.id ?? "self";
+});
 async function submit() {
   if (!text.value.trim() || sending.value) return;
   sending.value = true;
   failure.value = "";
-  const receipt = await addProblem(text.value);
+  const receipt = await addProblem(text.value, target.value);
   sending.value = false;
   if (!receipt.ok) { failure.value = receipt.error.message; return; }
-  toast.add({ title: `Tâche ${receipt.task} créée`, description: "Une session de cadrage démarre.", icon: "i-lucide-check", color: "success", actions: [{ label: "Ouvrir", to: `/board/tasks/${receipt.task}` }] });
+  toast.add({ title: `Tâche ${receipt.task} créée`, description: `Une session de cadrage démarre${target.value === "self" ? "" : ` · ${targetLabel.value}`}.`, icon: "i-lucide-check", color: "success", actions: [{ label: "Ouvrir", to: `/board/tasks/${receipt.task}` }] });
   text.value = ""; newTask.value = false;
 }
 defineShortcuts({ meta_j: () => canSend.value && (newTask.value = true) });
@@ -30,6 +43,7 @@ defineShortcuts({ meta_j: () => canSend.value && (newTask.value = true) });
   <UModal v-if="canSend" v-model:open="newTask" title="Nouvelle tâche" description="Décris le problème en quelques phrases : une session de cadrage en fait une proposition à trancher.">
     <template #body>
       <div class="f">
+        <UFormField v-if="prod.length" label="Pour quel produit" :help="target === 'self' ? 'La carte va sur le tableau d\'auto-amélioration.' : `La carte va sur le tableau de production de ${targetLabel}.`"><USelect v-model="target" :items="options" class="w-full" /></UFormField>
         <UFormField label="Ce qui ne va pas" required><UTextarea v-model="text" :rows="6" autofocus class="w-full" placeholder="Ex. : les revues restent muettes quand le diff est vide" @keydown.meta.enter.prevent="submit" /></UFormField>
         <UAlert v-if="failure" color="error" variant="subtle" icon="i-lucide-triangle-alert" title="Tâche refusée" :description="failure" />
       </div>
