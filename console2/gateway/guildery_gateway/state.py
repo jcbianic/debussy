@@ -25,7 +25,7 @@ from .clock import now_iso, utc
 from .models import (
     FUTURE_FEATURES, AgentsView, BlockedView, BrandView, CardView, Context, FramingView, Snapshot, Versions,
 )
-from .steps import STEPS, entered_at, step_of
+from .steps import STEPS, entered_at, pr_of, step_of
 
 SELF = "self"
 UNSORTED = "À classer"   # le mot de la v1 pour une carte sans thème (bridge/console/selfimprove.js) ; sans lui, la console devine un sujet d'après le titre
@@ -86,13 +86,19 @@ def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, l
         t0, t1 = v1.load().parse_ts(go or (run or {}).get("started_at")), v1.load().parse_ts(c["done_at"])
         if t0 and t1 and t1 >= t0:
             out["deliveryMs"] = int((t1 - t0).total_seconds() * 1000)
+    if (p := pr_of(c)):   # la PR de la carte (contexte de production) : lien, et « en attente de fusion » tant qu'elle est ouverte
+        if p.url:
+            out["publishPr"] = {"url": p.url}
+        if p.step == "landing":
+            out["awaitingMerge"] = True
     if (stop := landing.blocked_of(c, (lands or {}).get(f"improve-{c['id']}", []))):
         out["blocked"] = BlockedView(kind="delivery", reason=stop[0], at=stop[1])
     # rev : l'empreinte du contenu de la carte (jamais l'horloge : `age_h` en est exclu).
     # Ce que le détail tire d'ailleurs (atterrissages, fil) y entre aussi : un nouvel événement relit la fiche.
     stable = {k: v for k, v in c.items() if k != "age_h"} | {
         "_land": [(e["ts"], e["kind"]) for e in (lands or {}).get(f"improve-{c['id']}", [])],
-        "_thread": thread_mod.fingerprint((threads or {}).get(c["id"], []))}
+        "_thread": thread_mod.fingerprint((threads or {}).get(c["id"], [])),
+        "_pr": (p.step, p.at, p.url) if (p := pr_of(c)) else None}
     out["rev"] = hashlib.sha1(json.dumps(stable, sort_keys=True, default=str).encode()).hexdigest()[:16]
     return CardView(**out)
 
@@ -225,10 +231,11 @@ class Source:
         # sessionsRunning est le compte de ce que /api/sessions liste (les sessions improve-<id>, sessions.listed met toujours
         # les sessions en cours dans la liste) : le compteur ne dit jamais plus ni moins que la liste.
         shown = sum(1 for s in sess_mod.exposed(sess) if s["status"] == "running")
-        views = {c["id"]: card_view(c, reframes.get(c["id"], 0), themes, lands, threads) for c in cards}
-        # Les contextes de production déclarés par l'instance (production.py) : sans eux, contextes, étapes et capacités sont ceux de « self ».
+        # Lus avant les vues : la PR d'une carte native donne son étape (steps.pr_of). Les contextes de production déclarés par l'instance (production.py) : sans eux, contextes, étapes et capacités sont ceux de « self ».
         prod = production.declared()
-        prod_cards = [v for p in prod for v in production.cards_of(p, wait=self.ttl <= 0)]
+        natives = {c["id"] for c in cards if c.get("context")}
+        prod_cards = [v for p in prod for v in production.cards_of(p, wait=self.ttl <= 0) if not production.adopts(v.task, natives)]
+        views = {c["id"]: card_view(c, reframes.get(c["id"], 0), themes, lands, threads) for c in cards}
         produced = PRODUCED | ({"contexts", "production-board"} if prod else set())
         body = dict(
             contexts=[Context(id=SELF, label="Self"), *production.context_views(prod)], steps=production.merge_steps(STEPS, prod),

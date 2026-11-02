@@ -544,3 +544,44 @@ def test_commands_on_a_production_context_card_are_refused_and_create_nothing(cl
     finally:
         shutil.rmtree(HOME / "contexts", ignore_errors=True)
         production.forget()
+
+
+# ── la fin du build d'une carte d'un contexte de production : sa PR sur GitHub lui donne son étape ──
+def test_a_context_card_takes_its_step_from_its_pr_and_the_pr_is_not_shown_twice(client, wakes, monkeypatch):
+    import shutil
+    from guildery_gateway import production
+    prs: list[dict] = []
+
+    def gh(*a, timeout=60):
+        return [r for r in prs if r["_state"] == a[a.index("--state") + 1]] if a[:2] == ("pr", "list") else []
+    monkeypatch.setattr(v1.load(), "gh", gh)
+    (HOME / "contexts").mkdir()
+    (HOME / "contexts/tempo.json").write_text(json.dumps({"id": "tempo", "label": "Tempo", "repo": {"github": "acme/shop"}, "branches": {"pr_target": "staging"},
+        "workflow": {"steps": [{"id": s, "label": s} for s in ("framing", "review", "landing", "delivered", "rejected")]}}))
+    production.forget()
+    try:
+        pid = problem(client, "Le formulaire HealthLite est trop long", extra={"context": "tempo"}).json()["task"]
+        assert card(client, pid)["step"] == "framing"
+        row = {"number": 42, "title": "HealthLite en une page", "createdAt": "2026-11-02T10:00:00Z", "mergedAt": "2026-11-02T12:00:00Z",
+               "closedAt": "2026-11-02T12:00:00Z", "url": "https://github.com/acme/shop/pull/42", "headRefName": f"{pid}-single-page"}
+        prs[:] = [dict(row, _state="open"), {"number": 43, "title": "Autre", "createdAt": "2026-11-02T09:00:00Z", "url": "https://github.com/acme/shop/pull/43",
+                                            "headRefName": "renovate/eslint", "_state": "open"}]
+        production.forget()
+        cards = client.get("/api/state").json()["cards"]
+        c = next(x for x in cards if x["task"] == pid)
+        assert c["step"] == "landing" and c["context"] == "tempo" and c["publishPr"] == {"url": row["url"]} and c["awaitingMerge"] is True
+        assert [x["task"] for x in cards if x["task"].startswith("gh-")] == ["gh-43"]   # gh-42 is this card, shown once
+        # fusionnée : livrée, plus « en attente de fusion »
+        prs[:] = [dict(row, _state="merged")]
+        production.forget()
+        c = card(client, pid)
+        assert c["step"] == "delivered" and "awaitingMerge" not in c and c["publishPr"] == {"url": row["url"]}
+        # fermée par le Directeur : la carte reste fermée, la PR ne la rouvre pas
+        assert post(client, {"kind": "close", "task": pid}).json()["ok"] is True
+        assert card(client, pid)["step"] == "closed"
+        # une carte de self n'est jamais rattachée à une PR du contexte
+        sid = problem(client, "Une idée pour le Guildery").json()["task"]
+        assert card(client, sid)["step"] == "framing"
+    finally:
+        shutil.rmtree(HOME / "contexts", ignore_errors=True)
+        production.forget()

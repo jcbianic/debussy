@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from . import production, v1
-from .steps import BUILDING, GO_SENT, step_of
+from .steps import BUILDING, GO_SENT, LANDING, step_of
 
 CLIENT_IP_HEADER = "x-guildery-client-ip"
 MAX_BODY = 32768                     # octets : un message de 4000 caractères tient dans ce plafond, même échappé en \uXXXX (6 octets chacun)
@@ -162,7 +162,7 @@ def send_verdict(task: str, answer: str, note: str) -> str:
             raise Refused(400, refusal("invalid", "amélioration introuvable", "task"))
         # Garde propre à cette passerelle (la v1 la laisse passer) : une carte déjà en construction a reçu son Go,
         # un second go/recadrage dupliquerait l'ordre au governor (double clic, onglet périmé). Fermer reste possible.
-        if step_of(card) in (GO_SENT, BUILDING) and answer != "close":
+        if step_of(card) in (GO_SENT, BUILDING, LANDING) and answer != "close":
             raise Refused(409, refusal("conflict", "déjà tranchée : le Go est transmis, la carte est en construction"))
         try:
             out = m.act("/api/proposal", {"id": task, "answer": answer, "note": note})

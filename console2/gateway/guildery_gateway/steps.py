@@ -7,10 +7,12 @@ Les nombres de la v1 se retrouvent : building v1 = go-sent + building v2.
 """
 from __future__ import annotations
 
+from . import production
 from .clock import utc
 from .models import StepView
 
 FRAMING, VERDICT, GO_SENT, BUILDING, DELIVERED, CLOSED = "framing", "awaiting-verdict", "go-sent", "building", "delivered", "closed"
+LANDING = "landing"   # une carte d'un contexte de production dont la PR vers la base est ouverte (étape du workflow du contexte, pas de self)
 # Les ids de Debussy sont ceux que la console connaît (boardModel.ts DEFAULT_STACKS) ; `go-sent` est propre à Guildery
 # (la console le range dans la colonne de `building`, boardModel.ts).
 STEPS = [
@@ -27,14 +29,25 @@ STEP_OF_STAGE = {"dropped": FRAMING, "framed": VERDICT, "validate": VERDICT, "bu
 
 
 def step_of(c: dict) -> str:
-    """L'étape d'une carte de improvements() : `building` seulement pour une session `running` (la 1re branche de la v1)."""
+    """L'étape d'une carte de improvements() : `building` seulement pour une session `running` (la 1re branche de la v1).
+    Une carte d'un contexte de production dont la PR est sur GitHub prend l'étape de cette PR (landing, delivered, rejected), sauf fermée."""
+    if (p := pr_of(c)):
+        return p.step
     if c["stage"] == "building":
         return BUILDING if (c.get("run") or {}).get("status") == "running" else GO_SENT
     return STEP_OF_STAGE[c["stage"]]
 
 
+def pr_of(c: dict):
+    """La PR GitHub d'une carte native d'un contexte de production (production.adopted), `None` pour une carte de self ou fermée."""
+    ctx = c.get("context")
+    return production.adopted(c["id"], ctx) if ctx and c.get("stage") != "closed" else None
+
+
 def entered_at(c: dict) -> str:
     """Quand la carte est entrée dans son étape courante (ISO UTC « Z »)."""
+    if (p := pr_of(c)):
+        return p.at
     run, reply = c.get("run"), c.get("reply") or {}
     step = step_of(c)
     if step in (DELIVERED, CLOSED):

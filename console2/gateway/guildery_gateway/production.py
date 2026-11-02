@@ -47,8 +47,20 @@ class ProdContext:
     merge: str | None = None
 
 
+@dataclass(frozen=True)
+class Pr:
+    """Une PR du contexte lue sur GitHub, avec sa branche : ce qui rattache une carte native (une idée cadrée dans ce contexte) à sa PR."""
+    task: str       # la carte gh-<n> qu'elle fait aussi
+    head: str       # sa branche de tête
+    step: str       # l'étape qu'elle donne à la carte native : landing (ouverte), delivered (fusionnée), rejected (fermée)
+    at: str
+    url: str | None
+
+
 _lock = threading.Lock()
 _cache: dict[str, tuple[float, list[CardView], bool]] = {}   # id du contexte -> (instant de la lecture, cartes, lecture réussie)
+_prs: dict[str, list[Pr]] = {}                               # id du contexte -> ses PR avec leur branche (même lecture que le cache)
+PR_STEP = {"review": "landing", "delivered": "delivered", "rejected": "rejected"}   # étape de la carte gh-<n> -> étape de la carte native
 _busy: set[str] = set()
 _logged: set[str] = set()   # une ligne de journal par fichier invalide (tant qu'il ne change pas)
 _version = 0                # +1 à chaque lecture GitHub terminée : le jeton du snapshot
@@ -62,7 +74,7 @@ def forget() -> None:
     """Les tests : oublier le cache et les journaux déjà dits."""
     global _version
     with _lock:
-        _cache.clear(), _busy.clear(), _logged.clear()
+        _cache.clear(), _prs.clear(), _busy.clear(), _logged.clear()
         _version = 0
 
 
@@ -184,37 +196,43 @@ def _card(ctx: ProdContext, row: dict, step: str, at: str | None, *, pr: bool) -
                     **({"publishPr": {"url": url}} if pr and url else {}))
 
 
-def _fetch(ctx: ProdContext) -> list[CardView]:
-    """Les cartes d'un contexte, lues sur GitHub (lecture seule). Lève à la première erreur de gh."""
+def _fetch(ctx: ProdContext) -> tuple[list[CardView], list[Pr]]:
+    """Les cartes d'un contexte, lues sur GitHub (lecture seule), et ses PR avec leur branche. Lève à la première erreur de gh."""
     gh = v1.load().gh
     since = (datetime.now(timezone.utc) - timedelta(days=WINDOW_DAYS)).strftime("%Y-%m-%d")
     lim = str(MAX_CARDS)
     steps = {s.id for s in ctx.steps}
     out: list[CardView] = []
+    prs: list[Pr] = []
 
     def add(step: str, rows, stamp: str, pr: bool):
         if step in steps:
             out.extend(c for r in (rows or []) if isinstance(r, dict) and (c := _card(ctx, r, step, r.get(stamp), pr=pr)))
+            # La branche d'une PR rattache à sa carte l'idée native qui l'a fait naître ; l'étape cible doit être au workflow du contexte.
+            if pr and PR_STEP[step] in steps:
+                prs.extend(Pr(f"gh-{r['number']}", r["headRefName"], PR_STEP[step], _since(r.get(stamp)), r.get("url"))
+                           for r in (rows or []) if isinstance(r, dict) and isinstance(r.get("number"), int) and isinstance(r.get("headRefName"), str) and _since(r.get(stamp)))
     add("framing", gh("issue", "list", "-R", ctx.repo, "--state", "open", "--limit", lim, "--json", "number,title,createdAt,url", timeout=GH_TIMEOUT_S), "createdAt", False)
     base = ["--base", ctx.pr_target] if ctx.pr_target else []
-    add("review", gh("pr", "list", "-R", ctx.repo, "--state", "open", *base, "--limit", lim, "--json", "number,title,createdAt,url", timeout=GH_TIMEOUT_S), "createdAt", True)
-    add("delivered", gh("pr", "list", "-R", ctx.repo, "--state", "merged", *base, "--search", f"merged:>={since}", "--limit", lim, "--json", "number,title,mergedAt,url", timeout=GH_TIMEOUT_S), "mergedAt", True)
-    add("rejected", gh("pr", "list", "-R", ctx.repo, "--state", "closed", *base, "--search", f"closed:>={since}", "--limit", lim, "--json", "number,title,closedAt,url", timeout=GH_TIMEOUT_S), "closedAt", True)
+    add("review", gh("pr", "list", "-R", ctx.repo, "--state", "open", *base, "--limit", lim, "--json", "number,title,createdAt,url,headRefName", timeout=GH_TIMEOUT_S), "createdAt", True)
+    add("delivered", gh("pr", "list", "-R", ctx.repo, "--state", "merged", *base, "--search", f"merged:>={since}", "--limit", lim, "--json", "number,title,mergedAt,url,headRefName", timeout=GH_TIMEOUT_S), "mergedAt", True)
+    add("rejected", gh("pr", "list", "-R", ctx.repo, "--state", "closed", *base, "--search", f"closed:>={since}", "--limit", lim, "--json", "number,title,closedAt,url,headRefName", timeout=GH_TIMEOUT_S), "closedAt", True)
     seen: set[str] = set()
     uniq = [c for c in out if not (c.task in seen or seen.add(c.task))]
-    return sorted(uniq, key=lambda c: c.since, reverse=True)[:MAX_CARDS]
+    return sorted(uniq, key=lambda c: c.since, reverse=True)[:MAX_CARDS], prs
 
 
 def _read(ctx: ProdContext) -> None:
     global _version
     ok = True
     try:
-        cards = _fetch(ctx)
+        cards, prs = _fetch(ctx)
     except Exception as e:   # noqa: BLE001 : gh absent, hors ligne, non authentifié, sortie illisible : pas de carte, une ligne
-        cards, ok = [], False
+        cards, prs, ok = [], [], False
         journal.emit("warn", "production", what="gh-failed", context=ctx.id, exc=f"{type(e).__name__}: {e}"[:160])
     with _lock:
         _cache[ctx.id] = (time.monotonic(), cards, ok)
+        _prs[ctx.id] = prs
         _busy.discard(ctx.id)
         _version += 1
 
@@ -238,6 +256,24 @@ def cards_of(ctx: ProdContext, wait: bool = False) -> list[CardView]:
     with _lock:
         hit = _cache.get(ctx.id)
     return list(hit[1]) if hit else []
+
+
+def _matches(head: str, task: str) -> bool:
+    return head == task or head.startswith(task + "-")
+
+
+def adopted(task: str, context: str) -> Pr | None:
+    """La PR d'une carte native du contexte : celle dont la branche est l'id de la carte (`<id>` ou `<id>-…`, la convention de bin/build),
+    la plus récente. Rien tant que la lecture GitHub n'a pas eu lieu, ou si l'étape cible n'est pas au workflow du contexte."""
+    with _lock:
+        recs = [r for r in _prs.get(context, ()) if _matches(r.head, task)]
+    return max(recs, key=lambda r: r.at, default=None)
+
+
+def adopts(gh_task: str, natives: set[str]) -> bool:
+    """La carte gh-<n> est la PR d'une carte native : elle ne s'affiche pas deux fois."""
+    with _lock:
+        return any(r.task == gh_task and any(_matches(r.head, n) for n in natives) for recs in _prs.values() for r in recs)
 
 
 def read_ok(ctx: ProdContext) -> bool | None:
