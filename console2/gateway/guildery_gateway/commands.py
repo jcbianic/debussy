@@ -20,7 +20,7 @@ import time
 from datetime import datetime, timezone
 from typing import Any
 
-from . import v1
+from . import production, v1
 from .steps import BUILDING, GO_SENT, step_of
 
 CLIENT_IP_HEADER = "x-guildery-client-ip"
@@ -117,7 +117,8 @@ def parse_close(raw: dict) -> str:
 
 
 def parse_problem(raw: dict) -> str:
-    """La description d'une commande `problem` (contract.ts : texte non vide, 2000 caractères au plus, rogné). Le seul contexte est `self`."""
+    """La description et le contexte d'une commande `problem` (contract.ts : texte non vide, 2000 caractères au plus, rogné).
+    Le contexte est `self` (rendu `""`) ou un contexte de production déclaré par l'instance (contexts/<id>.json)."""
     extra = sorted(set(raw) - {"kind", "description", "context"})
     if extra:
         raise Refused(400, refusal("invalid", f"champ inconnu : {extra[0]}", extra[0]))
@@ -126,9 +127,12 @@ def parse_problem(raw: dict) -> str:
         raise Refused(400, refusal("invalid", "description manquante", "description"))
     if len(text.strip()) > MAX_NOTE:
         raise Refused(400, refusal("invalid", f"description trop longue ({MAX_NOTE} caractères max)", "description"))
-    if raw.get("context", "self") != "self":
-        raise Refused(400, refusal("invalid", "contexte inconnu ou en lecture seule : on ne dépose une idée que dans « self » (les contextes de production sont lus sur GitHub)", "context"))
-    return text.strip()
+    ctx = raw.get("context", "self")
+    if ctx == "self":
+        return text.strip(), ""
+    if not isinstance(ctx, str) or ctx not in {c.id for c in production.declared()}:
+        raise Refused(400, refusal("invalid", "contexte inconnu : « self » ou un contexte déclaré par l'instance (contexts/<id>.json)", "context"))
+    return text.strip(), ctx
 
 
 def decode(body: bytes) -> dict:
@@ -169,7 +173,7 @@ def send_verdict(task: str, answer: str, note: str) -> str:
         return out["id"]
 
 
-def send_idea(text: str) -> str:
+def send_idea(text: str, context: str = "") -> str:
     """L'idée déposée par la fonction de la v1 (`act("/api/idea")`) ; rend son id. Refused sinon. Rien n'est écrit en cas de refus
     (NO_IMPROVE et idée vide sont refusés par la v1 avant toute écriture)."""
     m = v1.load()
@@ -179,7 +183,7 @@ def send_idea(text: str) -> str:
             if x["inbound"] and x["idea"] and x["body"].split(m.IDEA_TAIL)[0].strip() == wanted and now - (m.parse_ts(x["at"]) or datetime.fromtimestamp(0, timezone.utc)).timestamp() < DUPLICATE_IDEA_S:
                 raise Refused(409, refusal("conflict", f"idée déjà déposée à l'instant ({x['idea']}) : elle est en cours de cadrage"))
         try:
-            return m.act("/api/idea", {"text": text})["id"]
+            return m.act("/api/idea", {"text": text, **({"context": context} if context else {})})["id"]
         except ValueError as e:
             raise v1_refusal(e)
         except OSError as e:

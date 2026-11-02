@@ -777,6 +777,7 @@ def messages() -> list[dict]:
                     "scope": meta.get("scope", ""), "covers": meta.get("covers", ""),
                     "proposal": meta.get("proposal", ""), "answer": meta.get("answer", ""), "idea": meta.get("idea", ""),
                     "screen_context": meta.get("screen_context", ""), "screen_context_drawer": meta.get("screen_context_drawer", ""),
+                    "card_context": meta.get("card_context", ""),
                     "release": meta.get("release", ""), "thread": meta.get("thread", "") or "dept-governor",
                     "channel": meta.get("channel", ""), "to": meta.get("to", ""), "from": meta.get("from", ""),
                     "model": meta.get("model", ""), "context": meta.get("context", ""), "effort": meta.get("effort", ""),
@@ -1838,7 +1839,8 @@ def improvements(msgs: list[dict], sess: list[dict]) -> list[dict]:
         if m["inbound"] and m["idea"]:   # his, or relayed by the maestro or a department (proposal 2026-10-07-d20)
             ideas.setdefault(m["idea"], {"text": m["body"].split(IDEA_TAIL)[0].strip(), "at": m["at"], "thread": m["thread"],
                                          "from": m["from"] or "director",
-                                         "screen_context": m["screen_context"], "screen_context_drawer": m["screen_context_drawer"]})
+                                         "screen_context": m["screen_context"], "screen_context_drawer": m["screen_context_drawer"],
+                                         "card_context": m["card_context"]})
     dept_ids = {d.get("id") for d in roster() if isinstance(d, dict)}
     framed = {}
     for f in (LOG / "proposals").glob("*.json"):
@@ -1909,7 +1911,9 @@ def improvements(msgs: list[dict], sess: list[dict]) -> list[dict]:
         orig = p.get("origin") if isinstance(p.get("origin"), str) else ""
         origin = "instance" if source == "instance" else "auto" if source in ("retro", "production", "ux") \
             else orig if orig in dept_ids else idea["from"] if idea and idea["from"] != "director" else "director"
-        out.append({"id": pid, "stage": stage, "why": why, "who": who, "done_at": done_at,
+        # The production context the card belongs to (contexts/<id>.json): the idea's, else its framing's; "" = the Guildery itself.
+        ctx = (idea or {}).get("card_context") or (p.get("context") if isinstance(p.get("context"), str) else "") or ""
+        out.append({"id": pid, "stage": stage, "why": why, "who": who, "done_at": done_at, "context": ctx,
                     "source": source, "origin": origin, "kind": p.get("kind") or "process",
                     "title": p.get("title") or re.sub(r"[*#>_`]", "", text).strip().split("\n")[0][:90] or pid,
                     "idea": text, "dropped_at": idea and idea["at"], "week": p.get("week") or since[:10],
@@ -6876,6 +6880,14 @@ def act(path: str, d: dict) -> dict:
                      + (f", tiroir « {one_line(dr.get('title'), 120) or did} » ({did}) ouvert" if did else "")
                      + " : le contexte d'où elle part, pas son périmètre ; ton cadrage peut conclure qu'elle vise "
                      "un autre écran ou toute la console.")
+        # A production context (contexts/<id>.json, validated by the gateway): the card belongs to that product, not to the Guildery.
+        ctx = str(d.get("context") or "")
+        if ctx and (ctx == "self" or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,39}", ctx)):
+            raise ValueError("contexte invalide")
+        if ctx:
+            meta |= {"card_context": ctx}
+            where += (f"\n\nCette idée vise le produit du contexte « {ctx} » (`contexts/{ctx}.json` de l'instance), "
+                      f"pas le Guildery : cadre-la pour ce produit et écris `\"context\": \"{ctx}\"` dans la proposition.")
         with IDEA_LOCK:
             pid = next_idea_id(messages())
             body = (f"{text}{IDEA_TAIL} ({pid}). Cadre-la (charte AIOps § Frame an idea) : si elle n'est pas claire, "

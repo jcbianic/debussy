@@ -314,7 +314,7 @@ async def command(request: Request) -> JSONResponse:
             snap = await run_in_threadpool(SOURCE.fresh)
             return respond({"ok": True, **fields, "rev": snap.rev})
         if kind == "problem":
-            pid = await run_in_threadpool(commands.send_idea, commands.parse_problem(raw))
+            pid = await run_in_threadpool(commands.send_idea, *commands.parse_problem(raw))
             snap = await run_in_threadpool(SOURCE.fresh)
             return respond({"ok": True, "task": pid, "rev": snap.rev})
         if kind not in ("verdict", "close"):

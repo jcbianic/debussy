@@ -415,6 +415,30 @@ def test_problem_context_self_is_accepted_and_trimmed(client):
     assert r.status_code == 200 and meta(written()[0])[1].startswith("une idée") and card(client, r.json()["task"])["title"] == "une idée"
 
 
+def test_problem_in_a_declared_context_tags_the_idea_and_the_card(client, wakes, monkeypatch):
+    import shutil
+    from guildery_gateway import production
+    monkeypatch.setattr(v1.load(), "gh", lambda *a, timeout=60: [])
+    (HOME / "contexts").mkdir()
+    (HOME / "contexts/tempo.json").write_text(json.dumps({"id": "tempo", "label": "Tempo", "repo": {"github": "acme/shop"}, "branches": {"pr_target": "staging"},
+                                                          "workflow": {"steps": [{"id": "framing", "label": "Cadrage"}]}}))
+    production.forget()
+    try:
+        r = problem(client, "Le formulaire HealthLite est trop long", extra={"context": "tempo"})
+        assert r.status_code == 200
+        head, body = meta(written()[0])
+        assert head["card_context"] == "tempo" and "contexts/tempo.json" in body
+        c = card(client, r.json()["task"])
+        assert c["context"] == "tempo" and c["step"] == "framing"
+        assert post(client, {"kind": "problem", "description": "x", "context": "nope"}).status_code == 400
+        pid = problem(client, "Une idée pour le Guildery").json()["task"]
+        assert card(client, pid)["context"] == "self"
+        assert all("card_context" not in h for h, _ in map(meta, written()) if h.get("idea") == pid)
+    finally:
+        shutil.rmtree(HOME / "contexts", ignore_errors=True)
+        production.forget()
+
+
 @pytest.mark.parametrize("command", [
     {"kind": "problem"}, {"kind": "problem", "description": ""}, {"kind": "problem", "description": "   "}, {"kind": "problem", "description": 3},
     {"kind": "problem", "description": "x" * 2001}, {"kind": "problem", "description": "x", "context": "production"},
@@ -511,7 +535,7 @@ def test_commands_on_a_production_context_card_are_refused_and_create_nothing(cl
         assert card(client, "gh-8")["step"] == "review"
         n, before = len(calls), tree()
         for body in ({"kind": "verdict", "task": "gh-8", "verdict": "validate"}, {"kind": "verdict", "task": "gh-8", "verdict": "reject"},
-                     {"kind": "close", "task": "gh-8"}, {"kind": "problem", "description": "une idée", "context": "tempo"}, {"kind": "retry", "task": "gh-8"}):
+                     {"kind": "close", "task": "gh-8"}, {"kind": "retry", "task": "gh-8"}):
             r = post(client, body)
             assert r.json()["ok"] is False and r.json()["error"]["code"] in ("unsupported", "invalid"), (body, r.text)
         assert client.get("/api/card/gh-8").status_code == 404

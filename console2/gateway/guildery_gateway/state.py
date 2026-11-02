@@ -73,7 +73,7 @@ def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, l
               threads: dict[str, list[dict]] | None = None) -> CardView:
     run, reply = c.get("run"), c.get("reply") or {}
     out = dict(
-        context=SELF, task=c["id"], step=step_of(c), since=entered_at(c), title=c["title"],
+        context=c.get("context") or SELF, task=c["id"], step=step_of(c), since=entered_at(c), title=c["title"],
         description=(c.get("problem") or c.get("idea") or None),
         framing=_framing(c, reframes, themes), theme=themes.get(c.get("theme") or "") or UNSORTED,
     )
