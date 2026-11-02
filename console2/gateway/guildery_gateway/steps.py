@@ -44,7 +44,8 @@ def entered_at(c: dict) -> str:
     elif step == GO_SENT:
         t = (run or {}).get("ended_at") or reply.get("at") or (run or {}).get("started_at")
     elif step == VERDICT:
-        t = c.get("framed_at")
+        t = (run or {}).get("ended_at") if c["stage"] == "validate" else None
+        t = t or c.get("framed_at")
     else:
         t = c.get("dropped_at")
     return utc(t or c.get("since")) or utc(c.get("since")) or ""

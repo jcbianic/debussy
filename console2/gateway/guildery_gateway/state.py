@@ -48,7 +48,7 @@ def _framing(c: dict, reframes: int, themes: dict[str, str]) -> FramingView | No
         return None
     reply = c.get("reply") or {}
     ans = reply.get("answer")
-    if c["stage"] in ("building", "landed"):
+    if c["stage"] in ("building", "validate", "landed"):
         status = "validated"
     elif c["stage"] == "closed":
         status = "rejected" if ans == "close" else "awaiting-verdict"
