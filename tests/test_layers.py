@@ -45,7 +45,8 @@ class Rules(unittest.TestCase):
 class TrackedTree(unittest.TestCase):
     # Tracked in a fork only, written there by bin/instance-new: its bin/test
     # (bin/instance-new --check) needs it classified; this repository has none.
-    FORK_ONLY = {".gitattributes"}
+    # instances/ (lot S1 Roots) is the same: this repository ships no instances/<id>/ yet.
+    FORK_ONLY = {".gitattributes", "instances/"}
 
     @classmethod
     def setUpClass(cls):

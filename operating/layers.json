@@ -8,10 +8,10 @@
     "bridge/release-reviews/", "bridge/straighten/", "bridge/archives/", "bridge/meetings/",
     "bridge/conversations/",
     "operating/ledger/", "operating/PAUSE", "operating/NO_IMPROVE", "operating/RELEASE_OFF/", "operating/DISCORD_OFF", "operating/REMOTE_ON", "operating/REMOTE_HOLD",
-    "operating/remote-devices.json", "operating/budget.json", "operating/workers.json",
+    "state/", "operating/remote-devices.json", "operating/budget.json", "operating/workers.json",
     "operating/production.json", "operating/skin.json", "operating/imagery/"]},
   {"layer": "instance", "paths": [
-    "departments/", "constitution.md", "norms/", "bridge/data/",
+    "instances/", "departments/", "constitution.md", "norms/", "bridge/data/",
     "operating/routines.json", "operating/workflows.json", "operating/pipeline.json",
     "operating/improvement-themes.json", "operating/modules.json",
     "operating/auto-mode.json", "operating/grill-calibration.md", "operating/release-moves.json",

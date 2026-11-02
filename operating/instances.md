@@ -10,6 +10,9 @@ Two slices of the series are not on `main` yet; their steps are marked
 until they land.
 
 ## 1. The model
+> *Superseded by Roots (below): the fork model described in this section
+> gives way to one repository running N instances.*
+
 Four layers (guildery#1; `guildery.conf` § Instance): the **engine** (this
 repository), its **modules** (`MODULES_OFF`, § 6), the **instance's
 configuration** and the **instance's data** (`runtime/`, `bridge/`,
@@ -24,6 +27,25 @@ instance's definition of its departments: `roster.json` and
 `<id>/charter.md`, each read over the engine's `departments/`, now the
 catalogue of models (§ 3, guildery#29); the rest of what an instance owns is
 still in the engine's tree, under `merge=ours` (§ 3), until the next slices.
+
+**Roots** (lot S1). `guildery.conf` resolves four roots once: `CORE_DIR` (the
+engine, `$GUILDERY_HOME`); `GUILDERY_INSTANCE` (the instance id from the
+environment, `[a-z0-9][a-z0-9-]*`, else an error and exit 1); `INSTANCE_DIR`
+(its configuration) and `STATE_DIR` (its data, `RUNTIME` is `$STATE_DIR/runtime`).
+This is the model « one repository, N instances »: one checkout starts either
+the `guildery` instance (Inklyne) or `mauricio`, chosen by `GUILDERY_INSTANCE`.
+The fork model of this section (`upstream`, `merge=ours`, `bin/instance-new`,
+`bin/instance-prs`, `bin/instance-request`) is superseded by Roots; it is left
+as written until its scripts are retired. Chain: with `GUILDERY_INSTANCE` set
+and `$CORE_DIR/instances/<id>/instance.conf` present, `INSTANCE_DIR` is that
+folder. Otherwise, legacy and unchanged: `INSTANCE_DIR` is `instance/` when it
+holds an `instance.conf`, else the home. `STATE_DIR` is, in every mode, the
+home itself (`GUILDERY_STATE_DIR` overrides it): about 170 sites write state at
+the home's root without going through `$RUNTIME`, so for now the state is the
+home's root, one home per running instance, and the live Guildery's state stays
+in place. `/state/` is git-ignored and classed `data` for the later migration
+to `state/<id>`, which `guildery.conf` does not select. The four roots are
+exported. An instance's extensions are the modules of `operating/modules.json`.
 
 **The map of the layers** (improve-2026-10-07-d4) is `operating/layers.json`:
 each tracked file is `engine`, `instance` (what the next slices move into
@@ -132,8 +154,9 @@ makes a « Demo » instance and runs it at every landing.
     `gh issue list -R <ENGINE_REPO> --label demande-instance`.
 
   The fork's `origin` is its own repository (`bin/sync` pushes `main` there).
-- **This repository never holds a file, a value or a proper name of another
-  instance** (guildery#1, rule 1). An engine change an instance needs is made
+- **This repository may hold an instance's configuration definition
+  (`instances/<id>/`), never a managed product's repository or data, nor its
+  state** (guildery#1, rule 1). An engine change an instance needs is made
   here in generic terms and reaches it at its next update.
 
 By hand, for reference:
