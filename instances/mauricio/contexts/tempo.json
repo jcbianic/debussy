@@ -1,0 +1,41 @@
+{
+  "_doc": "The Tempo delivery context of the Mauricio instance, as DATA. Declared, not wired: nothing in the engine reads this file yet and the product repository and checkout settings stay empty in instance.conf, so the instance does not touch the product's repository. Taken from the former Mauricio's contexts.json/profiles/workflows (branch wip/feat-contexte-tempo of jcbianic/mauricio) and from Tempo's own CLAUDE.md § Branch workflow and docs/DEPLOY.md.",
+  "id": "tempo",
+  "label": "Tempo",
+  "status": "declared-not-wired",
+  "repo": {
+    "github": "libon/Libon-Tempo",
+    "clone": "a dedicated clone, never edited, to be made at activation (not the Director's working checkout)"
+  },
+  "branches": {
+    "from": "staging",
+    "pr_target": "staging",
+    "production": "main",
+    "pr_style": "rebase the branch onto staging, squash-merge"
+  },
+  "merge": "manual",
+  "promotion": "staging to main is human only: a merge commit with the admin bypass, never squash, never rebase",
+  "prepare": ["bash", "-c", "(cd backend && uv sync) && (cd frontend && npm ci)"],
+  "test": ["bash", "-c", "set -e; (cd backend && uv run ruff check && uv run pytest); (cd frontend && npm run lint && npm run stylelint && npm test)"],
+  "workflow": {
+    "steps": [
+      { "id": "framing", "label": "Cadrage" },
+      { "id": "awaiting-verdict", "label": "Attente du verdict", "waitCause": "verdict" },
+      { "id": "building", "label": "Construction" },
+      { "id": "review", "label": "Review" },
+      { "id": "landing", "label": "PR vers staging" },
+      { "id": "delivered", "label": "Livré sur staging" },
+      { "id": "rejected", "label": "Rejeté" }
+    ],
+    "board": [["framing"], ["awaiting-verdict"], ["building", "review"], ["landing"], ["delivered"], ["rejected"]]
+  },
+  "never": ["git push", "gh pr merge", "gh pr merge --admin", "render", "gcloud", "bq"],
+  "protected_paths": [".github/", "render.yaml", "backend/alembic/", "payment (Stripe)", "authentication and admin accounts"],
+  "activation_requires": [
+    "a GitHub identity for the engine without admin rights (role Write or a fine-grained token): the engine's sessions run in bypassPermissions, so the rulesets and this identity are the real guard",
+    "a delivery base that is not release/* (bin/build only builds from release/* or auto/* cut from main)",
+    "a way to read the PR's checks (Jenkins and test.yml) instead of the local verify ledger",
+    "Tempo-specific builder prompts (scope in .scopes/, review, PR to staging, protected paths)",
+    "bin/sweep silent outside release/* (it writes labels and comments on GitHub)"
+  ]
+}
