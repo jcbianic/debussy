@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from tests import gitfix
 from tests.support import tmp_home
 import release_steps as RS
 import release_sync
@@ -36,12 +37,12 @@ def git(cwd, *args) -> str:
     return subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True, text=True).stdout.strip()
 
 
-def commit(cwd, name: str, text: str) -> str:
+def commit(cwd, name: str, text: str, rev: bool = True) -> str:
     (Path(cwd) / name).parent.mkdir(parents=True, exist_ok=True)
     (Path(cwd) / name).write_text(text)
     git(cwd, "add", name)
     git(cwd, "commit", "-q", "-m", f"{name}: {text.splitlines()[0]}")
-    return git(cwd, "rev-parse", "HEAD")
+    return git(cwd, "rev-parse", "HEAD") if rev else ""
 
 
 class Origin(unittest.TestCase):
@@ -58,29 +59,40 @@ class Origin(unittest.TestCase):
         p.start()
         self.addCleanup(p.stop)
         self.origin, self.seed, self.checkout = tmp / "origin.git", tmp / "seed", tmp / "checkout"
-        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(self.origin)], check=True)
-        subprocess.run(["git", "clone", "-q", str(self.origin), str(self.seed)], check=True, capture_output=True)
-        git(self.seed, "checkout", "-q", "-b", "main")
-        commit(self.seed, "a.txt", A)
+        gitfix.clone_tree(gitfix.template("sync-base", self._build_base), tmp)
         self.verified = []
         p = mock.patch.object(release_sync, "verify", lambda n: self.verified.append(n) or f"vid-{n}")
         p.start()
         self.addCleanup(p.stop)
 
+    @staticmethod
+    def _build_base(d: Path):
+        origin, seed = d / "origin.git", d / "seed"
+        subprocess.run(["git", *gitfix.NO_HOOKS, "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
+        subprocess.run(["git", *gitfix.NO_HOOKS, "clone", "-q", str(origin), str(seed)], check=True, capture_output=True)
+        git(seed, "checkout", "-q", "-b", "main")
+        commit(seed, "a.txt", A, rev=False)
+
     def branches(self, release: dict, pr: dict, main: dict):
-        """main, then release/1.4.0 on it, the PR on the release, then main moves."""
-        git(self.seed, "checkout", "-q", "-b", BR, "main")
-        for name, text in release.items():
-            commit(self.seed, name, text)
-        git(self.seed, "checkout", "-q", "-b", HEAD, BR)
-        for name, text in pr.items():
-            commit(self.seed, name, text)
-        git(self.seed, "push", "-q", "origin", "main", BR, HEAD)
-        git(self.seed, "checkout", "-q", "main")
-        for name, text in main.items():
-            commit(self.seed, name, text)
-        git(self.seed, "push", "-q", "origin", "main")
-        subprocess.run(["git", "clone", "-q", str(self.origin), str(self.checkout)], check=True, capture_output=True)
+        """main (and whatever the test already committed to the seed), then release/1.4.0 on it, the PR on the release, then main moves."""
+        def build(d: Path):
+            gitfix.clone_tree(self.origin.parent, d)   # the seed as the test left it
+            seed, origin = d / "seed", d / "origin.git"
+            git(seed, "checkout", "-q", "-b", BR, "main")
+            for name, text in release.items():
+                commit(seed, name, text, rev=False)
+            git(seed, "checkout", "-q", "-b", HEAD, BR)
+            for name, text in pr.items():
+                commit(seed, name, text, rev=False)
+            git(seed, "checkout", "-q", "main")
+            for name, text in main.items():
+                commit(seed, name, text, rev=False)
+            git(seed, "push", "-q", "origin", "main", BR, HEAD)
+            subprocess.run(["git", *gitfix.NO_HOOKS, "clone", "-q", str(origin), str(d / "checkout")], check=True, capture_output=True)
+        tpl = gitfix.template(("sync-branches", json.dumps([git(self.seed, "rev-parse", "HEAD^{tree}"), release, pr, main], sort_keys=True)), build)
+        shutil.rmtree(self.origin)
+        shutil.rmtree(self.seed)
+        gitfix.clone_tree(tpl, self.origin.parent)
 
     def remote(self, ref: str) -> str:
         return git(self.origin, "rev-parse", ref)

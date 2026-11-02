@@ -29,6 +29,7 @@ import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 
+from tests import gitfix
 from tests.support import ROOT, tmp_home
 from tests.test_doctor import farm
 
@@ -71,15 +72,43 @@ exit 0
 '''
 
 
+def _alive(pgid: int) -> bool:
+    try:
+        os.killpg(pgid, 0)
+        return True
+    except (ProcessLookupError, PermissionError):
+        return False
+
+
+def _build_stubs(d: Path):
+    """The PATH the builds run with, made once: today's executables but omp, curl, gh and claude, then the fake claude and gh."""
+    path = farm(d / "path", {"omp", "curl", "gh", "claude"})
+    for name, body in (("claude", CLAUDE), ("gh", GH)):
+        (path / name).write_text(body)
+        (path / name).chmod(0o755)
+
+
+def _build_origin(d: Path):
+    """inklyne: a bare origin with main, and the checkout bin/build works from."""
+    env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
+           "GIT_COMMITTER_EMAIL": "t@t"}
+
+    def git(cwd, *args):
+        subprocess.run(["git", *gitfix.NO_HOOKS, "-C", str(cwd), *args], capture_output=True, text=True, check=True, env=env)
+    git(d, "init", "-q", "--bare", "-b", "main", str(d / "origin.git"))
+    git(d, "clone", "-q", str(d / "origin.git"), str(d / "inklyne"))
+    (d / "inklyne/README").write_text("inklyne\n")
+    git(d / "inklyne", "add", "README")
+    git(d / "inklyne", "commit", "-qm", "init")
+    git(d / "inklyne", "push", "-q", "origin", "main")
+
+
 class Cloud(unittest.TestCase):
     def setUp(self):
         self.home = h = tmp_home(self)
         self.fake = h / "fake"
         self.fake.mkdir()
-        self.path = farm(h / "path", {"omp", "curl", "gh", "claude"})
-        for name, body in (("claude", CLAUDE), ("gh", GH)):
-            (self.path / name).write_text(body)
-            (self.path / name).chmod(0o755)
+        self.path = gitfix.template("cloud-path", _build_stubs) / "path"   # shared: no test writes in it
         (h / "operating/prompts").mkdir(parents=True)
         for p in ("builder.md", "reviewer.md"):
             (h / "operating/prompts" / p).write_text((ROOT / "operating/prompts" / p).read_text())
@@ -87,18 +116,13 @@ class Cloud(unittest.TestCase):
         (h / "norms/L5-quality.md").write_text("# L5 marker-of-the-norms\n")
         # inklyne: a bare origin with main, the checkout bin/build works from.
         self.origin, self.inklyne = h / "origin.git", h / "inklyne"
-        self.git(h, "init", "-q", "--bare", "-b", "main", str(self.origin))
-        self.git(h, "clone", "-q", str(self.origin), str(self.inklyne))
-        (self.inklyne / "README").write_text("inklyne\n")
-        self.git(self.inklyne, "add", "README")
-        self.git(self.inklyne, "commit", "-qm", "init")
-        self.git(self.inklyne, "push", "-q", "origin", "main")
+        gitfix.clone_tree(gitfix.template("cloud-origin", _build_origin), h)
         self.env = {**os.environ, "GUILDERY_HOME": str(h), "SECRETS_FILE": str(h / "no-secrets.env"),
                     "GUILDERY_CACHE": str(h / "cache"), "CLAUDE_CREDENTIALS": str(h / "none.json"),
                     "PI_CODING_AGENT_DIR": str(h / "omp"), "TZ": "UTC", "PATH": str(self.path),
                     "INKLYNE_DIR": str(self.inklyne), "INKLYNE_REPO": "o/inklyne",
                     "FAKE_DIR": str(self.fake), "FAKE_SID": SID,
-                    "CLOUD_POLL_S": "0.2", "CLOUD_TIMEOUT_S": "3600",
+                    "CLOUD_POLL_S": "0.05", "CLOUD_TIMEOUT_S": "3600",
                     "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
                     "GIT_COMMITTER_EMAIL": "t@t"}
         self.env.pop("GUILDERY_SESSION_ID", None)
@@ -110,14 +134,20 @@ class Cloud(unittest.TestCase):
                                    "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}).stdout.strip()
 
     def stop_watchers(self):
+        pids = []
         for f in (self.home / "runtime/sessions").glob("*.json"):
             pid = json.loads(f.read_text()).get("pid")
             if pid:
                 try:
                     os.killpg(pid, signal.SIGTERM)
+                    pids.append(pid)
                 except (ProcessLookupError, PermissionError):
                     pass
-        time.sleep(0.3)
+        for _ in range(100):   # gone, not a fixed pause (a zombie answers too: they are the test's children's, reaped by init)
+            pids = [p for p in pids if _alive(p)]
+            if not pids:
+                break
+            time.sleep(0.01)
 
     def run_bin(self, *argv, env=None, timeout=60):
         return subprocess.run([str(ROOT / "bin" / argv[0]), *argv[1:]], capture_output=True, text=True,
@@ -127,11 +157,11 @@ class Cloud(unittest.TestCase):
         return json.loads((self.home / "runtime/sessions" / f"{sid}.json").read_text())
 
     def wait_status(self, sid: str, timeout=20) -> dict:
-        for _ in range(int(timeout * 10)):
+        for _ in range(int(timeout * 50)):
             r = self.rec(sid)
             if r["status"] != "running":
                 return r
-            time.sleep(0.1)
+            time.sleep(0.02)
         self.fail(f"still running: {r}")
 
     def workers(self, where):
@@ -196,7 +226,7 @@ class Cloud(unittest.TestCase):
         r = self.spawn_cloud(wt)
         self.assertEqual(r.returncode, 0, r.stderr)
         sid = r.stdout.strip()
-        time.sleep(1.5)
+        time.sleep(0.6)
         self.assertEqual(self.rec(sid)["status"], "running")
         self.assertNotIn("pr ready", (self.fake / "gh.calls").read_text())
 
