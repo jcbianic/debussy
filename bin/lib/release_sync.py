@@ -75,6 +75,7 @@ from zoneinfo import ZoneInfo
 
 import release_steps as RS
 from guildery.domain import verdict as VD   # noqa: E402  (src/ is on sys.path since release_steps)
+from guildery.repository.state_store import StateStore   # RS puts src/ on sys.path
 
 PARIS = ZoneInfo("Europe/Paris")
 # The sessions that hold a PR (straightener.md § Mode sync): role or scope item
@@ -335,13 +336,8 @@ def reparent(version: str, old: str, *, wt) -> dict:
         left.append({"check": "other", "why": f"une stack ou un staging qui a déjà appliqué la chaîne de la release saute "
                                               f"les migrations de main {', '.join(skipped)} (#2906 §5)", "who": "governor", "refs": []})
     event("release.reparent", version=version, old=old, new=new, rebased=rebased, left=[x["why"] for x in left])
-    box = RS.HOME / "runtime/mailboxes/governor"
-    box.mkdir(parents=True, exist_ok=True)
-    name = f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}-reparent-{version}.md"
-    tmp = box / f".{name}.part"   # bin/tick only reads *.md
-    tmp.write_text("from: straighten\n\n" + what + ".\n\n" + "\n".join(f"- {x['why']}" for x in left)
-                   + f"\n\nLe diff ({rebased[:9]} → {new[:9]}) :\n\n```diff\n{diff}```\n")
-    os.replace(tmp, box / name)
+    StateStore(RS.HOME).post("governor", "straighten", what + ".\n\n" + "\n".join(f"- {x['why']}" for x in left)
+                             + f"\n\nLe diff ({rebased[:9]} → {new[:9]}) :\n\n```diff\n{diff}```", f"reparent-{version}")
     return {"status": "done", "head": new, "what": what, "left": left}
 
 
@@ -428,10 +424,7 @@ def review_holds(old: str, prev: str, new: str, cur: str, cwd) -> tuple[bool, st
 
 def event(kind: str, **data) -> None:
     """One event in memory/log/events/<Paris day>.jsonl, as bin/observe writes them."""
-    d = datetime.now(PARIS)
-    (RS.HOME / "memory/log/events").mkdir(parents=True, exist_ok=True)
-    with open(RS.HOME / "memory/log/events" / f"{d.date().isoformat()}.jsonl", "a") as f:
-        f.write(json.dumps({"ts": d.isoformat(timespec="seconds"), "kind": kind, **data}, ensure_ascii=False) + "\n")
+    StateStore(RS.HOME).log(kind, **data)
 
 
 def wall_path(version: str) -> Path:

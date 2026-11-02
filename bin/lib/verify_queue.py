@@ -36,11 +36,15 @@ import re
 import resource
 import signal
 import subprocess
+import sys
 import time
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
 from statistics import median
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))   # the guildery package (src/)
+from guildery.repository.state_store import StateStore  # noqa: E402
 
 HISTORY = 50   # per mode: finished answers the Labo lists; the ci-fast waits and red rate are taken over them
 STATE_LINE = re.compile(r"\[(WAITING|RUNNING|SUCCESS|FAIL|WARN|SKIP)\] (.+)")
@@ -317,9 +321,7 @@ def read_json(p: Path):
 
 
 def write_json(p: Path, data: dict) -> None:
-    tmp = p.with_name(p.name + ".tmp")
-    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
-    os.replace(tmp, p)
+    StateStore(p.parent).write(p, data, indent=2)
 
 
 def worker_pid(runtime: Path) -> int | None:

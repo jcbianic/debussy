@@ -29,6 +29,8 @@ from zoneinfo import ZoneInfo
 
 PARIS = ZoneInfo("Europe/Paris")
 HOME = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(HOME / "src"))   # the guildery package (src/)
+from guildery.repository.settings import Settings  # noqa: E402
 EVENTS = HOME / "memory/log/events"
 PRODUCTION = ("build", "release", "review", "split", "demo", "shaper")   # session families that produce
 SLOT = timedelta(minutes=30)
@@ -139,10 +141,8 @@ def usage_now() -> dict | None:
 def conf_load_max() -> float:
     """DRIVE_LOAD_PER_CORE_MAX of guildery.conf (the drive's own load ceiling), default 3."""
     try:
-        out = subprocess.run(["bash", "-c", f'. "{HOME}/guildery.conf"; printf %s "$DRIVE_LOAD_PER_CORE_MAX"'],
-                             capture_output=True, text=True, timeout=10).stdout
-        return float(out)
-    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return float(Settings.load(HOME).get("DRIVE_LOAD_PER_CORE_MAX"))
+    except (OSError, ValueError):
         return 3.0
 
 

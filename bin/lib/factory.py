@@ -37,7 +37,8 @@ import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
-import verify_queue as VQ   # bin/lib/verify_queue.py: the single-slot verification queue
+import verify_queue as VQ   # bin/lib/verify_queue.py: the single-slot verification queue (puts src/ on sys.path)
+from guildery.repository.state_store import StateStore  # noqa: E402
 from roster import roster_path   # bin/lib/roster.py: the instance's departments, else the engine's
 
 CLAUDE = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
@@ -430,14 +431,7 @@ def _mail_parse(p: Path) -> dict | None:
         text = p.read_text(errors="replace")
     except OSError:
         return None
-    meta, body = {}, text
-    if m := re.match(r"---\n(.*?)\n---\n?", text, re.S):
-        body = text[m.end():]
-        for line in m.group(1).splitlines():
-            k, _, v = line.partition(":")
-            meta[k.strip()] = v.strip()
-    elif m := re.match(r"from:\s*(\S+)[^\n]*\n", text):
-        meta["from"], body = m.group(1), text[m.end():]
+    meta, body = StateStore.frontmatter(text, bare_from=True)
     try:
         at = datetime.fromisoformat(meta.get("at", "")).timestamp()
     except ValueError:

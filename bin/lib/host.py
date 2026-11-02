@@ -18,14 +18,15 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 HOME = Path(__file__).resolve().parent.parent.parent
+sys.path.insert(0, str(HOME / "src"))   # the guildery package (src/)
+from guildery.repository.settings import Settings  # noqa: E402
 PARIS = ZoneInfo("Europe/Paris")
 DARWIN = sys.platform == "darwin"   # a measure whose Linux source is missing there reads « indisponible »
 HWMON = Path("/sys/class/hwmon")
 
 
 def _conf(name: str) -> str:
-    return subprocess.run(["bash", "-c", f'. "{HOME}/guildery.conf"; printf %s "${name}"'],
-                          capture_output=True, text=True).stdout
+    return Settings.load(HOME).get(name)
 
 
 def read(p: Path) -> str:

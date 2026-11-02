@@ -32,6 +32,9 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 HOME = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(HOME / "src"))   # the guildery package (src/)
+from guildery.repository.state_store import StateStore  # noqa: E402
+
 EVENTS = HOME / "memory/log/events"
 PARIS = ZoneInfo("Europe/Paris")
 GRACE_S = 5
@@ -98,12 +101,7 @@ def _cmdline(pid: int) -> str:
 
 
 def _event(sid: str, role: str, pid: int, cmd: str, sig: str) -> None:
-    now = datetime.now(PARIS)
-    EVENTS.mkdir(parents=True, exist_ok=True)
-    line = {"ts": now.isoformat(timespec="seconds"), "kind": "session.reaped", "id": sid[:8],
-            "session": sid, "role": role, "pid": pid, "cmd": cmd, "signal": sig}
-    with open(EVENTS / f"{now:%Y-%m-%d}.jsonl", "a") as f:
-        f.write(json.dumps(line, ensure_ascii=False) + "\n")
+    StateStore(HOME).log("session.reaped", id=sid[:8], session=sid, role=role, pid=pid, cmd=cmd, signal=sig)
 
 
 def reap(sid: str, runner: int, role: str = "", grace: float = GRACE_S) -> list[dict]:

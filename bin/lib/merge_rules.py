@@ -6,17 +6,19 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 from datetime import datetime
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))   # the guildery package (src/)
+from guildery.repository.settings import Settings  # noqa: E402
 
 
 def conf(home: Path, keys: list[str]) -> dict[str, str]:
     """`keys` as guildery.conf sets them for `home` (GUILDERY_HOME from the
     environment wins, as in every script)."""
-    out = subprocess.run(
-        ["bash", "-c", f'. "{home}/guildery.conf" >/dev/null && printf "%s\\n" ' + " ".join(f'"${k}"' for k in keys)],
-        check=True, capture_output=True, text=True).stdout.splitlines()
-    return dict(zip(keys, out))
+    settings = Settings.load(home)
+    return {k: settings.get(k) for k in keys}
 
 
 def gh(*args: str) -> str:

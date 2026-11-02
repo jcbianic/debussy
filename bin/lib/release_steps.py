@@ -59,6 +59,9 @@ from roster import roster_path   # bin/lib/roster.py: the instance's departments
 
 HOME = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(HOME / "src"))   # the guildery package (src/guildery)
+from guildery.repository.settings import Settings  # noqa: E402
+from guildery.repository.state_store import StateStore  # noqa: E402
+
 INBOX, OUTBOX = HOME / "bridge/inbox", HOME / "bridge/outbox"
 SESSIONS = HOME / "runtime/sessions"
 GRILLS = HOME / "bridge/grills"            # bin/grill
@@ -90,23 +93,11 @@ _MEMO: dict = {}
 
 
 def conf(*names: str) -> dict:
-    script = f'. "{HOME}/guildery.conf"; ' + "; ".join(f'printf "%s\\0" "${n}"' for n in names)
-    vals = subprocess.run(["bash", "-c", script], capture_output=True, text=True).stdout.split("\0")
-    return dict(zip(names, vals))
+    settings = Settings.load(HOME)
+    return {n: settings.get(n) for n in names}
 
 
-def frontmatter(text: str) -> tuple[dict, str]:
-    if not text.startswith("---"):
-        return {}, text
-    head, sep, body = text[3:].partition("\n---")
-    if not sep:
-        return {}, text
-    meta = {}
-    for line in head.splitlines():
-        k, s, v = line.partition(":")
-        if s and k.strip():
-            meta[k.strip()] = v.split(" #")[0].strip().strip("\"'")
-    return meta, body.strip()
+frontmatter = StateStore.frontmatter
 
 
 def read_doc(d: Path, version: str, items: str):

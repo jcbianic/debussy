@@ -25,6 +25,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))   # the guildery package (src/)
+from guildery.repository.settings import Settings  # noqa: E402
+
 LAYERS = ("engine", "instance", "data")
 MAP = "operating/layers.json"
 MODULES = "operating/modules.json"
@@ -121,11 +124,11 @@ def tracked(root: Path) -> list[str]:
 def terms(root: Path) -> list[str]:
     """PRODUCT_NAME and INKLYNE_REPO as guildery.conf (and the instance.conf it
     sources) set them for this tree, case folded, the empty ones left out."""
-    names = ("PRODUCT_NAME", "INKLYNE_REPO")
-    script = f'. "{root}/guildery.conf" >/dev/null 2>&1; ' + "; ".join(f'printf "%s\\0" "${n}"' for n in names)
-    env = {**os.environ, "GUILDERY_HOME": str(root)}
-    out = subprocess.run(["bash", "-c", script], capture_output=True, text=True, env=env).stdout
-    return sorted({v.casefold() for v in out.split("\0")[:len(names)] if v})
+    try:
+        settings = Settings.load(root, {**os.environ, "GUILDERY_HOME": str(root)})
+    except (OSError, ValueError):
+        return []
+    return sorted({v.casefold() for v in (settings.get("PRODUCT_NAME"), settings.get("INKLYNE_REPO")) if v})
 
 
 def naming_lines(file: Path, ts: list[str]) -> int:
