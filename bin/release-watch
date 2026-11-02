@@ -112,10 +112,12 @@ import factory as F          # noqa: E402
 import release_steps as RS   # noqa: E402
 sys.path.insert(0, str(HOME / "src"))
 from guildery.domain import release_model as RM, verdict as VD   # noqa: E402
+from guildery.repository.github import GhCli, GithubError   # noqa: E402
 import verify_queue as VQ    # noqa: E402
 
 C = RS.conf("INKLYNE_REPO", "INKLYNE_DIR", "RUNTIME", "STACKS", "DRIVE_MAX_WORKERS",
             "RELEASE_CHECK_MIN", "RELEASE_PR_STILL_MIN", "RELEASE_QUIET_MIN", "RELEASE_WAIT_MAX_MIN")
+GH = GhCli(C["INKLYNE_REPO"])
 RUNTIME, STACKS = Path(C["RUNTIME"]), Path(C["STACKS"])
 STATE = RUNTIME / "release-watch"
 VERIFY = VQ.vdir(RUNTIME)
@@ -151,13 +153,12 @@ def paused(v: str) -> str | None:
 
 def prs_to_main() -> dict | None:
     """{x.y.z or provisional name: its open PR release/<v> → main}; None when gh fails."""
-    p = subprocess.run(["gh", "-R", C["INKLYNE_REPO"], "pr", "list", "--base", "main", "--state", "open", "--limit", "100",
-                        "--json", "number,url,headRefName,headRefOid,isDraft,mergeable,reviewDecision"],
-                       capture_output=True, text=True, timeout=60)
-    if p.returncode:
-        print(f"release-watch: gh pr list failed: {p.stderr.strip()[:300]}")
+    try:
+        rows = GH.prs(base="main", fields="number,url,headRefName,headRefOid,isDraft,mergeable,reviewDecision")
+    except GithubError as e:
+        print(f"release-watch: {e}")
         return None
-    return {r.name: pr for pr in json.loads(p.stdout) if (r := RM.release_of_branch(pr.get("headRefName") or ""))}
+    return {r.name: pr for pr in rows if (r := RM.release_of_branch(pr.get("headRefName") or ""))}
 
 
 def verify_of(v: str) -> tuple[list[dict], list[dict]]:
@@ -312,8 +313,7 @@ def close_facts(v: str, pr: dict | None, head: str, msgs: list[dict]) -> dict:
     """What release_steps.close_next reads, from GitHub, the product's checkout,
     the release's step documents and the verify queue."""
     repo = C["INKLYNE_REPO"]
-    onto = gh("pr", "list", "-R", repo, "--base", f"release/{v}", "--state", "open", "--limit", "100",
-              "--json", "number")
+    onto = ask(GH.prs, base=f"release/{v}", fields="number")
     try:
         notes = RS.notes_after(head, v, C["INKLYNE_DIR"])
     except (RuntimeError, subprocess.TimeoutExpired) as e:
@@ -321,8 +321,7 @@ def close_facts(v: str, pr: dict | None, head: str, msgs: list[dict]) -> dict:
     left = RS.notes_left(v, notes.get("after") or [])
     work: list[int] | None = []
     if not notes.get("error") and (notes["missing"] or left):
-        issues = gh("issue", "list", "-R", repo, "--milestone", RS.milestone(repo, v) or v, "--state", "open",
-                    "--limit", "500", "--json", "number,title,labels")
+        issues = ask(GH.issues, milestone=RS.milestone(repo, v) or v, limit=500, fields="number,title,labels")
         work = [i["number"] for i in issues if RS.notes_issue(i)] if isinstance(issues, list) else None
     req = VQ.read_json(RS.STRAIGHTEN / f"{v}.notes.json")
     doc = RS.read_doc(RS.REVIEWS, v, "findings")
@@ -505,24 +504,13 @@ def minutes(name: str, default: int) -> int:
         return default * 60
 
 
-def gh(*args: str):
-    """A gh call's JSON; None when it fails (printed)."""
-    p = subprocess.run(["gh", *args], capture_output=True, text=True, timeout=60)
-    if p.returncode:
-        print(f"release-watch check: gh {' '.join(args[:2])} failed: {p.stderr.strip()[:300]}")
-        return None
+def ask(read, *args, **kw):
+    """A GH read's answer; None when it fails (printed)."""
     try:
-        return json.loads(p.stdout or "null")
-    except ValueError:
+        return read(*args, **kw)
+    except GithubError as e:
+        print(f"release-watch check: {e}")
         return None
-
-
-def gh_raise(*args: str):
-    """gh, raising on failure (RS.release_prs' contract)."""
-    r = gh(*args)
-    if r is None:
-        raise RuntimeError(f"gh {' '.join(args[:2])} failed")
-    return r
 
 
 def epoch(iso) -> float | None:
@@ -549,7 +537,7 @@ def head_release() -> tuple[str, str, str] | None:
     milestone open, not archived), the provisional names after the numbers, the
     oldest launched first (their milestone's creation), as (version, milestone
     title, branch head); None when there is none or gh fails."""
-    ms = gh("api", f"repos/{C['INKLYNE_REPO']}/milestones?state=open&per_page=100")
+    ms = ask(GH.api, f"repos/{C['INKLYNE_REPO']}/milestones?state=open&per_page=100")
     if not isinstance(ms, list):
         return None
     ms = [m for m in ms if isinstance(m, dict) and m.get("title")]
@@ -602,14 +590,12 @@ def collect(v: str, title: str, head: str, msgs: list[dict], doc, ans: dict, now
     """The release's state as the collector sees it; None when gh fails, the
     read of a PR release-moves.json files under the release included."""
     repo, br = C["INKLYNE_REPO"], f"release/{v}"
-    issues = gh("issue", "list", "-R", repo, "--milestone", title, "--state", "open", "--limit", "500",
-                "--json", "number,title,labels")
+    issues = ask(GH.issues, milestone=title, limit=500, fields="number,title,labels")
     # 40 at most: with commits and their authors, 50 PRs pass GraphQL's 500,000-node limit.
-    prs = gh("pr", "list", "-R", repo, "--base", br, "--state", "open", "--limit", "40",
-             "--json", "number,url,headRefName,headRefOid,isDraft,body,closingIssuesReferences,commits,comments,reviews,labels")
+    prs = ask(GH.prs, base=br, limit=40,
+              fields="number,url,headRefName,headRefOid,isDraft,body,closingIssuesReferences,commits,comments,reviews,labels")
     # Every open PR, light: those stacked on the release's (their base a PR's head) face their issues too.
-    open_all = gh("pr", "list", "-R", repo, "--state", "open", "--limit", "200",
-                  "--json", "number,baseRefName,headRefName,body")
+    open_all = ask(GH.prs, limit=200, fields="number,baseRefName,headRefName,body")
     if not all(isinstance(x, list) for x in (issues, prs, open_all)):
         return None
     try:
@@ -618,7 +604,7 @@ def collect(v: str, title: str, head: str, msgs: list[dict], doc, ans: dict, now
         moves = {}
     kept = {}   # filled by a successful read of a moved PR only: a number missing is a failed read
     try:
-        merged = RS.release_prs(gh_raise, repo, br, "merged", "number,headRefName,body", moves, kept)
+        merged = RS.release_prs(GH, br, "merged", "number,headRefName,body", moves, kept)
     except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired):
         return None
     if {int(k) for k, b in moves.items() if b == br and str(k).isdigit()} - {p["number"] for p in merged} - set(kept):

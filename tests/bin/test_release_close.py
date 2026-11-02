@@ -17,6 +17,21 @@ from tests.support import load_script, tmp_home
 
 RW = load_script("release-watch")
 RS = RW.RS
+from guildery.repository.github_fake import FakeGithub   # noqa: E402  (src/ is on sys.path since release_steps)
+
+
+class Onto(FakeGithub):
+    """The PRs open onto the release (`test.onto`) and its open issues (`test.issues`), as the test sets them."""
+
+    def __init__(self, test):
+        super().__init__("o/r")
+        self.test = test
+
+    def prs(self, **kw):
+        return [{"number": n} for n in self.test.onto]
+
+    def issues(self, **kw):
+        return self.test.issues
 
 V = "1.3.14"
 H1, H2 = "a" * 40, "b" * 40
@@ -48,7 +63,7 @@ class Close(unittest.TestCase):
         self.patch(RW, "VERIFY_BIN", stub)
         self.onto, self.issues = [], []
         self.notes = {"missing": [], "last": NOTES_LAST, "after": []}
-        self.patch(RW, "gh", self.gh)
+        self.patch(RW, "GH", Onto(self))
         self.patch(RW, "run", lambda args: "")   # bin/conversation: no current thread
         self.patch(RW, "behind_main", lambda head: False)
         self.patch(RS, "notes_after", lambda head, ver, checkout: dict(self.notes))
@@ -63,9 +78,6 @@ class Close(unittest.TestCase):
         p = mock.patch.object(obj, name, value)
         p.start()
         self.addCleanup(p.stop)
-
-    def gh(self, *args):
-        return [{"number": n} for n in self.onto] if args[0] == "pr" else self.issues
 
     def close(self, head=H1):
         RW.close(V, {"number": 2400, "headRefOid": head, "isDraft": False, "mergeable": "MERGEABLE"}, self.st, [])

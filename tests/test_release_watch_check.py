@@ -18,6 +18,38 @@ from tests.support import load_script, tmp_home
 
 RW = load_script("release-watch")
 RS = RW.RS
+from guildery.repository.github import GithubError   # noqa: E402  (src/ is on sys.path since release_steps)
+from guildery.repository.github_fake import FakeGithub   # noqa: E402
+
+
+class FromTest(FakeGithub):
+    """GitHub as the test sets it: `milestones`, `issues`, the release's open `prs` and `merged` ones, the open
+    PRs `others` off its base, `pr view` rows `viewed` (`unreadable` ones fail). Every call is in test.calls."""
+
+    def __init__(self, test):
+        super().__init__("o/r")
+        self.test, self.calls = test, test.calls
+
+    def prs(self, *, base=None, state="open", **kw):
+        self._enter("prs", base, state)
+        t = self.test
+        if base is None:   # every open PR, light
+            return [{"baseRefName": f"release/{V}"} | p for p in t.prs] + t.others
+        return t.prs if state == "open" else t.merged
+
+    def pr(self, ref, fields):
+        self._enter("pr", ref)
+        if int(ref) in self.test.unreadable:
+            raise GithubError(f"gh pr view: HTTP 502 on {ref}")
+        return self.test.viewed.get(int(ref))
+
+    def issues(self, **kw):
+        self._enter("issues", kw["milestone"], kw.get("state", "open"))
+        return self.test.issues
+
+    def api(self, path, **kw):
+        self._enter("api", path)
+        return self.test.milestones
 
 V = "1.3.14"
 NOW = 1_800_000_000
@@ -55,7 +87,7 @@ class Collector(unittest.TestCase):
         self.others, self.viewed, self.unreadable = [], {}, set()   # open PRs off the base; `pr view` N; its failures
         self.patch(RW, "MOVES", self.home / "operating/release-moves.json")
         self.patch(RW, "release_refs", lambda: dict(self.refs))
-        self.patch(RW, "gh", self.gh)
+        self.patch(RW, "GH", FromTest(self))
         self.patch(RW, "spawn", self.spawn)
         self.patch(RW, "run", lambda args: "")
         self.patch(RW, "prs_to_main", lambda: {})
@@ -67,18 +99,6 @@ class Collector(unittest.TestCase):
         p = mock.patch.object(obj, name, value)
         p.start()
         self.addCleanup(p.stop)
-
-    def gh(self, *args):
-        self.calls.append(args)
-        if args[0] == "api":
-            return self.milestones
-        if args[0] == "issue":
-            return self.issues
-        if args[1] == "view":   # a PR release-moves.json files under a release, by number; None: gh failed
-            return None if int(args[2]) in self.unreadable else self.viewed.get(int(args[2]))
-        if "--base" not in args:   # every open PR, light
-            return [{"baseRefName": f"release/{V}"} | p for p in self.prs] + self.others
-        return self.prs if args[args.index("--state") + 1] == "open" else self.merged
 
     def spawn(self, v, prompt, prev):
         self.spawns.append((v, prompt, prev))
@@ -361,14 +381,14 @@ class Collector(unittest.TestCase):
         (self.home / "bridge/archives/1.3.13.release.json").write_text("{}")
         self.assertEqual(RW.head_release(), (V, V, SHA))
         RW.check()
-        targets = {a[a.index(o) + 1] for a in self.calls for o in ("--milestone", "--base") if o in a}
+        targets = {c[1] for c in self.calls if c[0] == "issues" or (c[0] == "prs" and c[1])}
         self.assertEqual(targets, {V, f"release/{V}"})
         self.assertFalse(any(p.name.startswith("1.4.0") for p in RW.STATE.iterdir()))
 
     def test_no_check_before_its_grill_passed(self):
         (self.home / f"bridge/grills/{V}.waived").unlink()
         RW.check()
-        self.assertEqual([a[0] for a in self.calls], ["api"])
+        self.assertEqual([c[0] for c in self.calls], ["api"])
         self.assertFalse((self.home / "memory/log/events").exists() and any((self.home / "memory/log/events").iterdir()))
 
     def test_pass_skipped_before_release_check_min(self):
