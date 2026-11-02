@@ -95,12 +95,25 @@ class Roots(unittest.TestCase):
                 self.assertIn("GUILDERY_INSTANCE", r.stderr)
         self.assertFalse((self.home / "state").exists())
 
-    def test_instance_folder_without_conf_falls_back(self):
+    def test_instance_folder_without_conf_falls_back_to_legacy_instance(self):
         self.make_instance("demo", conf=False)
+        (self.home / "instance").mkdir()
+        (self.home / "instance" / "instance.conf").write_text('INSTANCE_NAME="Fork"\n')
         r, v = self.run_conf("demo")
         self.assertEqual(r.returncode, 0, r.stderr)
         h = str(self.home)
-        self.assertEqual((v["INSTANCE_DIR"], v["STATE_DIR"], v["RUNTIME"]), (h, h, f"{h}/runtime"))
+        self.assertEqual((v["INSTANCE_DIR"], v["STATE_DIR"], v["RUNTIME"]), (f"{h}/instance", h, f"{h}/runtime"))
+        self.assertFalse((self.home / "state").exists())
+
+    def test_unknown_instance_without_legacy_is_an_error(self):
+        for conf in (None, False):
+            with self.subTest(folder=conf):
+                if conf is False:
+                    self.make_instance("demo", conf=False)
+                r, _ = self.run_conf("demo")
+                self.assertEqual(r.returncode, 1)
+                self.assertIn("GUILDERY_INSTANCE 'demo'", r.stderr)
+                self.assertIn("instances/demo/instance.conf", r.stderr)
         self.assertFalse((self.home / "state").exists())
 
 

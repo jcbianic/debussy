@@ -1,0 +1,60 @@
+"""instances/mauricio (lot S3): the minimal instance, as guildery.conf reads it."""
+import json
+import os
+import shutil
+import subprocess
+import unittest
+from unittest import mock
+
+from tests.support import ROOT, tmp_home
+
+SRC = ROOT / "instances/mauricio"
+
+
+class Mauricio(unittest.TestCase):
+    def setUp(self):
+        self.home = tmp_home(self)
+        shutil.copy(ROOT / "guildery.conf", self.home / "guildery.conf")
+        shutil.copytree(SRC, self.home / "instances/mauricio")
+        env = {k: v for k, v in os.environ.items()
+               if k not in ("GUILDERY_HOME", "GUILDERY_INSTANCE", "GUILDERY_INSTANCE_CONF", "MODULES_OFF")}
+        env.update(SECRETS_FILE=str(self.home / "no-secrets.env"), GUILDERY_CACHE=str(self.home / "cache"),
+                   GUILDERY_INSTANCE="mauricio")
+        p = mock.patch.dict(os.environ, env, clear=True)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def conf(self, *names):
+        script = f'. "{self.home}/guildery.conf" || exit $?; ' + "; ".join(f'printf "%s\\0" "${n}"' for n in names)
+        r = subprocess.run(["bash", "-c", script], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.split("\0")[:-1]
+
+    def test_name_roster_modules(self):
+        name, product, inst, roster, off, repo = self.conf(
+            "INSTANCE_NAME", "PRODUCT_NAME", "INSTANCE_DIR", "ROSTER", "MODULES_OFF", "INKLYNE_REPO")
+        self.assertEqual((name, product, repo), ("Mauricio", "Mauricio", ""))
+        self.assertEqual(inst, f"{self.home}/instances/mauricio")
+        self.assertEqual(roster, f"{self.home}/instances/mauricio/departments/roster.json")
+        self.assertTrue(off.split())
+        self.assertEqual([d["id"] for d in json.load(open(roster))["departments"]], ["governor"])
+        self.assertTrue((self.home / "instances/mauricio/departments/governor/charter.md").is_file())
+
+    def test_no_product_name_in_the_instance(self):
+        for p in SRC.rglob("*"):
+            if p.is_file() and p.name != "instance.conf":
+                self.assertNotIn("inklyne", p.read_text().lower(), p)
+
+    def test_json_valid(self):
+        files = list(SRC.rglob("*.json"))
+        self.assertTrue(files)
+        for f in files:
+            with self.subTest(f=f.name):
+                if shutil.which("jq"):
+                    r = subprocess.run(["jq", "empty", str(f)], capture_output=True, text=True)
+                    self.assertEqual(r.returncode, 0, r.stderr)
+                json.loads(f.read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()
