@@ -98,7 +98,7 @@ def test_a_context_is_produced_with_its_steps_cards_and_capabilities(client, gh)
     assert "contexts" not in s["unavailable"] and "production-board" not in s["unavailable"]
     assert sorted(s["unavailable"] + ["contexts", "production-board"]) == sorted(UNAVAILABLE_NO_CONTEXT)
     cards = {c["task"]: c for c in s["cards"] if c["context"] == "tempo"}
-    assert {k: v["step"] for k, v in cards.items()} == {"gh-7": "framing", "gh-8": "review", "gh-5": "delivered", "gh-4": "rejected"}
+    assert {k: v["step"] for k, v in cards.items()} == {"gh-7": "framing", "gh-8": "landing", "gh-5": "delivered", "gh-4": "rejected"}
     assert cards["gh-8"]["title"] == "Ajoute X" and cards["gh-8"]["publishPr"] == {"url": "https://github.com/acme/shop/pull/8"}
     assert "issues/7" in cards["gh-7"]["description"]
     assert any(c["context"] == "self" for c in s["cards"])

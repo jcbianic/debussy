@@ -33,7 +33,7 @@ ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
 REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 BRANCH = re.compile(r"^[A-Za-z0-9._/-]{1,100}$")
 STEP_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
-MARK = ("framing", "review", "delivered", "rejected")   # les étapes que posent les cartes
+MARK = ("framing", "review", "landing", "delivered", "rejected")   # les étapes que posent les cartes
 
 
 @dataclass
@@ -60,7 +60,7 @@ class Pr:
 _lock = threading.Lock()
 _cache: dict[str, tuple[float, list[CardView], bool]] = {}   # id du contexte -> (instant de la lecture, cartes, lecture réussie)
 _prs: dict[str, list[Pr]] = {}                               # id du contexte -> ses PR avec leur branche (même lecture que le cache)
-PR_STEP = {"review": "landing", "delivered": "delivered", "rejected": "rejected"}   # étape de la carte gh-<n> -> étape de la carte native
+PR_STEP = {"review": "landing", "landing": "landing", "delivered": "delivered", "rejected": "rejected"}   # étape de la carte gh-<n> -> étape de la carte native
 _busy: set[str] = set()
 _logged: set[str] = set()   # une ligne de journal par fichier invalide (tant qu'il ne change pas)
 _version = 0                # +1 à chaque lecture GitHub terminée : le jeton du snapshot
@@ -214,7 +214,8 @@ def _fetch(ctx: ProdContext) -> tuple[list[CardView], list[Pr]]:
                            for r in (rows or []) if isinstance(r, dict) and isinstance(r.get("number"), int) and isinstance(r.get("headRefName"), str) and _since(r.get(stamp)))
     add("framing", gh("issue", "list", "-R", ctx.repo, "--state", "open", "--limit", lim, "--json", "number,title,createdAt,url", timeout=GH_TIMEOUT_S), "createdAt", False)
     base = ["--base", ctx.pr_target] if ctx.pr_target else []
-    add("review", gh("pr", "list", "-R", ctx.repo, "--state", "open", *base, "--limit", lim, "--json", "number,title,createdAt,url,headRefName", timeout=GH_TIMEOUT_S), "createdAt", True)
+    # Une PR ouverte vers la base est « PR vers staging » (landing) quand le workflow du contexte a cette étape ; sinon « review » comme avant.
+    add("landing" if "landing" in steps else "review", gh("pr", "list", "-R", ctx.repo, "--state", "open", *base, "--limit", lim, "--json", "number,title,createdAt,url,headRefName", timeout=GH_TIMEOUT_S), "createdAt", True)
     add("delivered", gh("pr", "list", "-R", ctx.repo, "--state", "merged", *base, "--search", f"merged:>={since}", "--limit", lim, "--json", "number,title,mergedAt,url,headRefName", timeout=GH_TIMEOUT_S), "mergedAt", True)
     add("rejected", gh("pr", "list", "-R", ctx.repo, "--state", "closed", *base, "--search", f"closed:>={since}", "--limit", lim, "--json", "number,title,closedAt,url,headRefName", timeout=GH_TIMEOUT_S), "closedAt", True)
     seen: set[str] = set()
@@ -308,7 +309,7 @@ def line_of(ctx: ProdContext, wait: bool = False) -> ProductionLineView:
                 lst = by["framing"]
                 n, st, reason = len(lst), "active" if lst else "locked", f"{len(lst)} issue(s) ouverte(s)" if lst else "aucune issue ouverte"
             elif t["kind"] == "pr":
-                lst = by["review"]
+                lst = by["landing"] + by["review"]
                 manual = t.get("manual") or ctx.merge == "manual"
                 n, st = len(lst), ("you" if manual else "active") if lst else "locked"
                 waiting = n if st == "you" else None
