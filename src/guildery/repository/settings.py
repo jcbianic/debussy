@@ -15,15 +15,21 @@ Guildery's own settings depend on, which are done here, in the file's order:
      SECRETS_FILE so it overrides what is above,
   3. ROSTER's fallback to the engine's roster.
 
-Not read: the secrets file, the budget (operating/budget.json, time-bound: ask
-`operating("budget")` for the raw JSON), DRIVE_MAX_WORKERS (it counts files) and
-the shell functions. The operating/ JSON files are handed over raw.
+4. the Director's budget instruction (operating/budget.json, valid until its own
+   `until`) over the weekly and five-hour caps, the drive period and the pool,
+5. DRIVE_MAX_WORKERS, which the conf's pool_counts() computes from the files of
+   runtime/pool/improve/ (a live pid each) and runtime/improve-queue/.
+
+Not read: the secrets file and the shell functions. The operating/ JSON files are
+handed over raw by `operating()`.
 """
 from __future__ import annotations
 
 import json
 import os
 import re
+import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -53,14 +59,16 @@ class Settings:
         self._operating: dict[str, Any] = {}
 
     @classmethod
-    def load(cls, home: Path | str, environ: Mapping[str, str] | None = None) -> "Settings":
+    def load(cls, home: Path | str, environ: Mapping[str, str] | None = None, now: float | None = None) -> "Settings":
         """Read `home`/guildery.conf as `. guildery.conf` would set its variables, the
         instance's instance.conf included. `environ` (default os.environ) is what
-        `${X:-default}` and `$HOME` see. An invalid GUILDERY_INSTANCE, or one with no
+        `${X:-default}` and `$HOME` see, `now` (epoch seconds, default the clock) is what a budget instruction's
+        `until` is compared with. An invalid GUILDERY_INSTANCE, or one with no
         instance.conf and no legacy instance/, is a ValueError, as the file's own exit 1."""
         home = Path(home)
-        reader = _Reader(home, dict(os.environ if environ is None else environ))
+        reader = _Reader(home, dict(os.environ if environ is None else environ), time.time() if now is None else now)
         reader.run((home / "guildery.conf").read_text(), home)
+        reader.pool_counts()
         return cls(home, reader.values, reader.environ)
 
     def get(self, key: str, default: str = "") -> str:
@@ -116,12 +124,13 @@ class Settings:
 class _Reader:
     """The sourcing itself: statements in file order, values in `values`."""
 
-    def __init__(self, home: Path, environ: dict[str, str]):
+    def __init__(self, home: Path, environ: dict[str, str], now: float):
         self.home = home
         self.environ = environ
+        self.now = now
         self.values: dict[str, str] = {}
         self._after = {"GUILDERY_INSTANCE": self._resolve_instance, "W_HARD": self._workers,
-                       "ROSTER": self._roster}
+                       "ROSTER": self._roster, "BUDGET_EAGER": self._budget}
         self._before = {"SECRETS_FILE": self._instance_conf}
 
     # ------------------------------------------------------------ statements
@@ -308,7 +317,7 @@ class _Reader:
         path = Path(self._lookup("GUILDERY_INSTANCE_CONF") or "") if self._lookup("GUILDERY_INSTANCE_CONF") \
             else Path(self.values.get("INSTANCE_DIR", "")) / "instance.conf"
         if path.is_file():
-            sub = _Reader(self.home, self.environ)
+            sub = _Reader(self.home, self.environ, self.now)
             sub.values = self.values
             sub._after, sub._before = {}, {}
             sub.run(path.read_text(), self._own_folder)
@@ -328,6 +337,8 @@ class _Reader:
             drive, auto, auto_max = _sh(w.get("drive_every_min")), _sh(w.get("auto")), _sh(w.get("auto_max"))
             model, effort, alert = _sh(b.get("model")), _sh(b.get("effort")), _sh(b.get("alert_usd"))
             hard = (_sh(b.get("hard_usd")) or "never") if "hard_usd" in b else ""
+            v.update(W_POOL=pool, W_IMPROVE=improve, W_MAX=wmax, W_DRIVE=drive, W_AUTO=auto, W_AUTO_MAX=auto_max,
+                     W_MODEL=model, W_EFFORT=effort, W_ALERT=alert, W_HARD=hard)
             if _DIGITS.fullmatch(pool) and 1 <= int(pool) <= 24:
                 v["POOL_MAX"] = pool
                 if _DIGITS.fullmatch(improve) and int(improve) < int(pool):
@@ -352,6 +363,66 @@ class _Reader:
                 v["BUILD_HARD_USD"] = hard
         if not int(v["IMPROVE_MAX"]) < int(v["POOL_MAX"]):
             v["IMPROVE_MAX"] = str(int(v["POOL_MAX"]) - 1)
+
+    def _budget(self) -> None:
+        """operating/budget.json: each level (week, five_hour) counts until its own `until`."""
+        v = self.values
+        try:
+            b = json.loads(Path(v.get("BUDGET_FILE", "")).read_text())
+        except (OSError, ValueError):
+            return
+        if not isinstance(b, dict):
+            return
+
+        def live(level: Any) -> dict:
+            if not isinstance(level, dict):
+                return {}
+            try:
+                until = datetime.strptime(re.sub(r"\.[0-9]+", "", str(level.get("until") or "")), "%Y-%m-%dT%H:%M:%SZ")
+            except ValueError:
+                return {}
+            return level if until.replace(tzinfo=timezone.utc).timestamp() > self.now else {}
+
+        w, f = live(b.get("week")), live(b.get("five_hour"))
+        v.update(BUDGET_WEEK=_sh(w.get("mode")), BUDGET_WEEK_UNTIL=_sh(w.get("until")), BUDGET_WEEK_CAP=_sh(w.get("cap_pct")),
+                 BUDGET_5H=_sh(f.get("mode")), BUDGET_5H_UNTIL=_sh(f.get("until")), BUDGET_5H_CAP=_sh(f.get("cap_pct")),
+                 BUDGET_WORKERS=_sh(b.get("max_workers")))
+        if v["BUDGET_WEEK"] == "burn":
+            v.update(BUDGET_NO_PACE="1", WEEKLY_HARD_PCT="99", BUDGET_EAGER="1")
+        elif v["BUDGET_WEEK"] == "frugal" and _DIGITS.fullmatch(v["BUDGET_WEEK_CAP"]):
+            v["WEEKLY_HARD_PCT"] = v["BUDGET_WEEK_CAP"]
+        if v["BUDGET_5H"] == "burn":
+            v["BUDGET_EAGER"] = "1"
+        elif v["BUDGET_5H"] == "frugal":
+            if not _DIGITS.fullmatch(v["BUDGET_5H_CAP"]):
+                v["BUDGET_5H_CAP"] = v.get("FIVE_HOUR_FRUGAL_PCT", "")
+            v["FIVE_HOUR_HOLD_PCT"] = str(min(int(v["BUDGET_5H_CAP"]), int(v["FIVE_HOUR_HOLD_PCT"])))
+        if v["BUDGET_WEEK"] == "frugal":
+            v.update(DRIVE_EVERY_MIN="100000", BUDGET_EAGER="")
+        elif v["BUDGET_EAGER"]:
+            v["DRIVE_EVERY_MIN"] = str(min(int(v["DRIVE_EVERY_MIN"]), 10))
+            if _DIGITS.fullmatch(v["BUDGET_WORKERS"]) and int(v["BUDGET_WORKERS"]) >= 1:
+                v["POOL_MAX"] = v["BUDGET_WORKERS"]
+            if not int(v["IMPROVE_MAX"]) < int(v["POOL_MAX"]):
+                v["IMPROVE_MAX"] = str(int(v["POOL_MAX"]) - 1)
+            v["AUTO_MAX"] = str(max(int(v["AUTO_MAX"]), 3))
+
+    def pool_counts(self) -> None:
+        """The conf's pool_counts(): IMPROVE_RUNNING, IMPROVE_QUEUED and DRIVE_MAX_WORKERS."""
+        v = self.values
+        running = queued = 0
+        pool, queue = Path(v.get("POOL_IMPROVE_DIR", "")), Path(v.get("IMPROVE_QUEUE_DIR", ""))
+        for f in pool.glob("*") if v.get("POOL_IMPROVE_DIR") else ():
+            try:
+                os.kill(int(f.name), 0)
+                running += 1
+            except (OSError, ValueError, OverflowError):
+                pass
+        for f in queue.glob("*") if v.get("IMPROVE_QUEUE_DIR") else ():
+            queued += f.is_file()
+        pool_max, improve_max = int(v.get("POOL_MAX") or 0), int(v.get("IMPROVE_MAX") or 0)
+        free = pool_max - improve_max if queued else pool_max - running
+        v.update(IMPROVE_RUNNING=str(running), IMPROVE_QUEUED=str(queued), DRIVE_MAX_WORKERS=str(max(free, 0)))
 
 
 def _sh(x: Any) -> str:

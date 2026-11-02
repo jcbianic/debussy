@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -114,6 +115,40 @@ class Conf(unittest.TestCase):
         (self.home / "operating/workers.json").write_text(json.dumps({"pool": 2, "improve": 5}))
         s = Settings.load(self.home, {"HOME": "/h", "GUILDERY_HOME": str(self.home)})
         self.assertEqual((s.get("POOL_MAX"), s.get("IMPROVE_MAX")), ("2", "1"))
+
+    def _copy_conf(self):
+        shutil.copy(ROOT / "guildery.conf", self.home / "guildery.conf")
+        (self.home / "operating").mkdir(exist_ok=True)
+        return {"HOME": "/h", "GUILDERY_HOME": str(self.home)}
+
+    def test_budget_instruction_counts_until_its_own_time(self):
+        env = self._copy_conf()
+        (self.home / "operating/budget.json").write_text(json.dumps(
+            {"week": {"mode": "burn", "until": "2026-11-05T10:00:00.123Z"},
+             "five_hour": {"mode": "frugal", "until": "2026-11-01T00:00:00Z", "cap_pct": 20}, "max_workers": 8}))
+        now = datetime(2026, 11, 4, tzinfo=timezone.utc).timestamp()
+        s = Settings.load(self.home, env, now=now)
+        self.assertEqual([s.get(k) for k in ("BUDGET_WEEK", "BUDGET_5H", "WEEKLY_HARD_PCT", "FIVE_HOUR_HOLD_PCT", "BUDGET_EAGER")],
+                         ["burn", "", "99", "90", "1"])
+        self.assertEqual([s.get(k) for k in ("DRIVE_EVERY_MIN", "POOL_MAX", "AUTO_MAX", "DRIVE_EVERY_SET")], ["10", "8", "3", "15"])
+        later = Settings.load(self.home, env, now=now + 3 * 86400)   # the instruction has expired
+        self.assertEqual([later.get(k) for k in ("BUDGET_WEEK", "WEEKLY_HARD_PCT", "DRIVE_EVERY_MIN", "POOL_MAX")], ["", "95", "15", "13"])
+        (self.home / "operating/budget.json").write_text(json.dumps({"week": {"mode": "frugal", "until": "2027-01-01T00:00:00Z", "cap_pct": 70}}))
+        f = Settings.load(self.home, env, now=now)
+        self.assertEqual((f.get("WEEKLY_HARD_PCT"), f.get("DRIVE_EVERY_MIN")), ("70", "100000"))
+
+    def test_drive_max_workers_counts_live_improvements_and_the_queue(self):
+        env = self._copy_conf()
+        pool, queue = self.home / "runtime/pool/improve", self.home / "runtime/improve-queue"
+        pool.mkdir(parents=True)
+        queue.mkdir(parents=True)
+        (pool / str(os.getpid())).write_text("")
+        (pool / "999999999").write_text("")   # a dead pid
+        s = Settings.load(self.home, env)
+        self.assertEqual((s.get("IMPROVE_RUNNING"), s.get("IMPROVE_QUEUED"), s.get("DRIVE_MAX_WORKERS")), ("1", "0", "12"))
+        (queue / "go.json").write_text("{}")
+        s = Settings.load(self.home, env)
+        self.assertEqual((s.get("IMPROVE_QUEUED"), s.get("DRIVE_MAX_WORKERS")), ("1", "10"))
 
     def test_operating_json_raw_and_read_once(self):
         s = self.load("A=1\n")
