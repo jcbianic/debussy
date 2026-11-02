@@ -65,3 +65,12 @@ test("csrf : le schéma suit le service (https quand Nitro porte un certificat)"
 test("csrf : /apix n'est pas l'API", () => {
   assert.deepEqual(csrfCheck({ method: "POST", path: "/apix", host: "h", origin: "http://h" }), { ok: true });
 });
+
+test("csrf : la dictée envoie de l'audio (audio/*), jamais du JSON ni autre chose ; Origin et marqueur restent exigés", () => {
+  const voice = { ...base, path: "/api/voice/transcribe", contentType: "audio/webm;codecs=opus" };
+  assert.deepEqual(csrfCheck(voice), { ok: true });
+  for (const contentType of ["application/json", "text/plain", "multipart/form-data; boundary=x", undefined, "audio/"]) assert.equal(csrfCheck({ ...voice, contentType }).ok, false, String(contentType));
+  assert.equal(csrfCheck({ ...voice, marker: undefined }).ok, false);
+  assert.equal(csrfCheck({ ...voice, origin: "http://evil.example" }).ok, false);
+  assert.equal(csrfCheck({ ...base, path: "/api/voice/speak", contentType: "audio/webm" }).ok, false, "le reste de l'API reste JSON seulement");
+});
