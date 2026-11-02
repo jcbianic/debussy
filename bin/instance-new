@@ -237,10 +237,14 @@ check() {
     if [ "$rc" = 0 ]; then echo "doctor: ok"; else echo "doctor: exit $rc"; sed 's/^/    /' <<<"$out"; failed+=(doctor); fi
   else echo "doctor: none in this instance, skipped"; fi
 
-  # 2. bin/test
-  rc=0; out=$(INSTANCE_NEW_CHECK=1 "$dir/bin/test" 2>&1) || rc=$?
-  if [ "$rc" = 0 ]; then echo "test: ok ($(grep -m1 '^Ran ' <<<"$out" || echo '?'))"
-  else echo "test: exit $rc"; tail -n 40 <<<"$out" | sed 's/^/    /'; failed+=(test); fi
+  # 2. bin/test (INSTANCE_CHECK_SKIP_TEST=1: not run, for the engine's own test of this check, which would
+  #    otherwise run the whole suite inside the suite)
+  if [ -n "${INSTANCE_CHECK_SKIP_TEST:-}" ]; then echo "test: skipped (INSTANCE_CHECK_SKIP_TEST)"
+  else
+    rc=0; out=$(INSTANCE_NEW_CHECK=1 "$dir/bin/test" 2>&1) || rc=$?
+    if [ "$rc" = 0 ]; then echo "test: ok ($(grep -m1 '^Ran ' <<<"$out" || echo '?'))"
+    else echo "test: exit $rc"; tail -n 40 <<<"$out" | sed 's/^/    /'; failed+=(test); fi
+  fi
 
   # 3. one tick in a scratch copy, shims first in PATH
   local home="$tmp/home" shims="$tmp/shims" calls="$tmp/calls.log"

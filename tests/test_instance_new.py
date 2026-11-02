@@ -62,8 +62,8 @@ class InstanceNew(unittest.TestCase):
                         GIT_COMMITTER_NAME="test", GIT_COMMITTER_EMAIL="test@example.invalid",
                         GUILDERY_LAUNCHD_OFF="1")   # bin/launchd never loads an agent from a test
 
-    def run_script(self, *args) -> subprocess.CompletedProcess:
-        return subprocess.run([str(SCRIPT), *args], capture_output=True, text=True, env=self.env, timeout=600)
+    def run_script(self, *args, env=None) -> subprocess.CompletedProcess:
+        return subprocess.run([str(SCRIPT), *args], capture_output=True, text=True, env=env or self.env, timeout=600)
 
     def git(self, home: Path, *args) -> str:
         return subprocess.run(["git", "-C", str(home), *args], capture_output=True, text=True, check=True).stdout.strip()
@@ -127,8 +127,9 @@ class InstanceNew(unittest.TestCase):
             self.assertEqual(json.loads((home / f).read_text()), json.loads((ROOT / f).read_text()), f)
         self.assertEqual(roster_path(home), home / "departments/roster.json")   # and the engine's is the one read
 
-        r = self.run_script("--check", str(home))
-        self.assertIn("test: ok", r.stdout)
+        # Its bin/test is not run here (it would be this whole suite again, most of its duration): see test_check_runs_the_instances_bin_test.
+        r = self.run_script("--check", str(home), env={**self.env, "INSTANCE_CHECK_SKIP_TEST": "1"})
+        self.assertIn("test: skipped", r.stdout)
         self.assertIn("tick: ok", r.stdout)
         self.assertRegex(r.stdout, re.compile(r"^calls: [1-9]", re.M))   # the shims saw the tick's calls
         self.assertRegex(r.stdout, re.compile(r"^    gh ", re.M))
@@ -138,6 +139,19 @@ class InstanceNew(unittest.TestCase):
         self.assertEqual(self.git(home, "status", "--porcelain", "--ignored", "--untracked-files=all").splitlines(),
                          ["!! instance/", "!! runtime/usage.json"])
         self.assertEqual(self.git(home / "instance", "status", "--porcelain", "--ignored"), "")
+
+    def test_check_runs_the_instances_bin_test(self):
+        home = self.new()
+        stub = home / "bin/test"   # stands for the instance's suite: the check runs it and reports its "Ran" line
+        stub.write_text('#!/bin/sh\necho "Ran 7 tests in 0.1s"\n')
+        stub.chmod(0o755)
+        r = self.run_script("--check", str(home))
+        self.assertIn("test: ok (Ran 7 tests in 0.1s)", r.stdout)
+        stub.write_text("#!/bin/sh\necho boom\nexit 3\n")
+        r = self.run_script("--check", str(home))
+        self.assertIn("test: exit 3", r.stdout)
+        self.assertIn("check: failed (test)", r.stdout)
+        self.assertEqual(r.returncode, 1)
 
     def test_depts_keep_only_those_in_roster_and_workflows(self):
         # governor, ops and product, those of them this tree has (an instance may have cut them already)
