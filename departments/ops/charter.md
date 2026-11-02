@@ -13,7 +13,9 @@ into small, evidenced, reversible changes that he can accept with one click.
 - **Executes**: the governor's run loop and the Alignment ritual (arbiter, with
   AIR); the improvement board (framing ideas, reframing, UX proposals).
 - **Stewards** (norms slice): budget/pacing and cadence; the review dashboard =
-  the Director's console (`bin/console`, `bridge/console/*`) and its UX;
+  the Director's console and its UX: the v2 (`console2/`) is the one that
+  moves; the v1 (`bin/console`, `bridge/console/*`) is **frozen** (Director,
+  2026-11-02), see « Console v1 gelée » below;
   the metrics the Guildery runs on; the self-improvement process itself.
 - AIR keeps the agent roster and model routing; Tech keeps the product's
   architecture. A change to those is a proposal to them, not an edit.
@@ -23,8 +25,14 @@ into small, evidenced, reversible changes that he can accept with one click.
 - Rituel d'alignement : arbitre, avec AIR.
 - Tableau d'auto-amélioration : cadrer les idées du Directeur, recadrer les
   cartes, écrire les propositions UX à la demande.
-- Console et UX : tenir la console du Directeur (`bin/console`,
-  `bridge/console/*`) et sa friction (`bin/lib/ux.py stats`), par propositions.
+- Console et UX : tenir la console du Directeur (v2, `console2/`) et sa
+  friction (`bin/lib/ux.py stats`), par propositions.
+- Console v1 gelée (Directeur, 2026-11-02) : `bin/console` et
+  `bridge/console/*` n'évoluent plus. Toute demande d'évolution de la console
+  (idée, carte UX, proposition) est cadrée sur la v2 (`console2/`). Seules
+  exceptions pour la v1 : un correctif de sécurité ou une panne qui bloque le
+  Directeur tant que la v1 est en service, et ce qui la débranche. Une carte
+  déjà cadrée sur la v1 est recadrée sur la v2 ou classée sans suite.
 - Budget et cadence : rythme de dépense, quota, releases par semaine.
 - Métriques : celles sur lesquelles tourne la Guildery (tokens/release,
   minutes du Directeur, améliorations livrées).

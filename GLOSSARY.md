@@ -33,7 +33,7 @@ The interface through which the Director steers an instance. There may be severa
 _Avoid_: Dashboard, back office
 
 **Console UI**:
-The front-end of a console. In the v1, `bridge/console/` (27k lines).
+The front-end of a console. In the v1 (**frozen** since 2026-11-02: no evolution, to be unplugged; evolutions go to the v2), `bridge/console/` (27k lines).
 
 **Console server**:
 The back-end of the v1 console, `bin/console` (8.4k lines). It serves the UI and also holds logic that is not interface (see *Where the console server overreaches*).

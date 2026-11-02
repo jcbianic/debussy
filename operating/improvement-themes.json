@@ -3,7 +3,7 @@
  "delivery_target_min": 120,
  "themes": [
   {"id": "releases", "label": "Releases : déroulé et écran", "scope": "Le déroulé d'une release (cadrage, grill, revue, portes après le merge, mise à jour sur main, Release Manager, branches auto) et son écran (rail, colonnes, cartes d'issue et de PR, tiroirs)."},
-  {"id": "console", "label": "Console : navigation, mobile, rendu", "scope": "La console en général : en-tête et onglets, tiroirs, téléphone, champs de saisie, style et prototypes, Réglages, rechargement et PWA."},
+  {"id": "console", "label": "Console : navigation, mobile, rendu", "scope": "La console v2 (la v1 est gelée, Directeur 2026-11-02) en général : en-tête et onglets, tiroirs, téléphone, champs de saisie, style et prototypes, Réglages, rechargement et PWA."},
   {"id": "voice-video", "label": "Voix et vidéos", "scope": "Dictée, « écouter » et conversation vocale ; les vidéos de démo, avant/après et de release, leur outillage et la galerie Démos."},
   {"id": "builders", "label": "Builders, revue et PR", "scope": "Ce qui construit et suit une PR : bin/build, bin/sweep, la revue Guildery, les PR empilées ou de dépendances, les verdicts du Director, « Pour toi »."},
   {"id": "board", "label": "Tableau d'auto-amélioration", "scope": "Le tableau Auto-amélioration (cartes, colonnes, tiroir, séries, étagère, recherche, archive) et l'Analytics de l'usage de la console."},
