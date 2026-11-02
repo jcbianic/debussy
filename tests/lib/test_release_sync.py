@@ -447,15 +447,11 @@ class Sync(Origin):
         old, wt = self.forked()
         self.reparent(wt, old, self.ROOT_EDIT, self.TEST_EDIT, push=False)
 
-        def cut(path, text, *a, **k):
-            with open(path, "w") as f:
-                f.write(text[:len(text) // 2])
-            raise OSError("cut mid-write")
-        with mock.patch.object(Path, "write_text", cut), self.assertRaises(OSError):
+        with mock.patch("os.replace", side_effect=OSError("cut before the rename")), self.assertRaises(OSError):
             release_sync.reparent(V, old, wt=wt)
         box = self.home / "runtime/mailboxes/governor"
         self.assertEqual(list(box.glob("*.md")), [])
-        self.assertEqual(len(list(box.glob(".*-reparent-1.4.0.md.part"))), 1)
+        self.assertEqual(list(box.glob(".*.part")), [])   # StateStore.write removes its half-written file
 
     def test_pr_held_by_a_running_session_is_skipped(self):
         self.branches({"r.txt": "r\n"}, {"p.txt": "p\n"}, {"m.txt": "m\n"})

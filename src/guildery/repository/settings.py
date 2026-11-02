@@ -64,11 +64,15 @@ class Settings:
         instance's instance.conf included. `environ` (default os.environ) is what
         `${X:-default}` and `$HOME` see, `now` (epoch seconds, default the clock) is what a budget instruction's
         `until` is compared with. An invalid GUILDERY_INSTANCE, or one with no
-        instance.conf and no legacy instance/, is a ValueError, as the file's own exit 1."""
+        instance.conf and no legacy instance/, is a ValueError; a missing guildery.conf
+        sets nothing, as the file's own exit 1."""
         home = Path(home)
         reader = _Reader(home, dict(os.environ if environ is None else environ), time.time() if now is None else now)
-        reader.run((home / "guildery.conf").read_text(), home)
-        reader.pool_counts()
+        try:
+            text = (home / "guildery.conf").read_text()
+        except OSError:
+            text = ""   # `. missing` fails and sets nothing: the environment alone answers
+        reader.run(text, home)
         return cls(home, reader.values, reader.environ)
 
     def get(self, key: str, default: str = "") -> str:
@@ -128,6 +132,7 @@ class _Reader:
         self.home = home
         self.environ = environ
         self.now = now
+        self._functions: set[str] = set()
         self.values: dict[str, str] = {}
         self._after = {"GUILDERY_INSTANCE": self._resolve_instance, "W_HARD": self._workers,
                        "ROSTER": self._roster, "BUDGET_EAGER": self._budget}
@@ -150,10 +155,13 @@ class _Reader:
             elif _OPENER.match(line):
                 pos = self._skip_block(text, pos)
             elif _FUNCTION.match(line):
+                self._functions.add(line.split("(")[0].strip())
                 end = re.compile(r"^\}", re.M).search(text, eol + 1)
                 pos = text.find("\n", end.end()) + 1 if end else n
                 pos = pos if pos > 0 else n
             else:
+                if stripped == "pool_counts" and "pool_counts" in self._functions:
+                    self.pool_counts()   # the conf calls its own function once, after defining it
                 pos = self._skip_command(text, pos)
 
     def _skip_command(self, text: str, pos: int) -> int:
