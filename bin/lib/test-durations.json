@@ -1,0 +1,860 @@
+{
+ "_doc": "bin/lib/suite.py's scheduling table, from the last `bin/test --record`: per module (and Node file) its seconds run whole and its fixtures' seconds, per test its own. Only an order and a cut: a stale table slows bin/test, never changes a result.",
+ "modules": {
+  "tests.bin.test_auto_merge": {
+   "fixture": 0.2,
+   "secs": 0.3
+  },
+  "tests.bin.test_build_cloud": {
+   "fixture": 0.3,
+   "secs": 53.6
+  },
+  "tests.bin.test_console_deliverables": {
+   "fixture": 0.6,
+   "secs": 0.7
+  },
+  "tests.bin.test_console_demos": {
+   "fixture": 0.7,
+   "secs": 0.9
+  },
+  "tests.bin.test_console_idea": {
+   "fixture": 0.7,
+   "secs": 0.9
+  },
+  "tests.bin.test_console_issue_new": {
+   "fixture": 0.6,
+   "secs": 1.1
+  },
+  "tests.bin.test_console_landed": {
+   "fixture": 0.6,
+   "secs": 1.0
+  },
+  "tests.bin.test_console_pr_diff": {
+   "fixture": 1.6,
+   "secs": 3.0
+  },
+  "tests.bin.test_console_pr_proof": {
+   "fixture": 0.7,
+   "secs": 0.8
+  },
+  "tests.bin.test_console_proposal": {
+   "fixture": 0.8,
+   "secs": 0.8
+  },
+  "tests.bin.test_console_routines": {
+   "fixture": 0.7,
+   "secs": 0.7
+  },
+  "tests.bin.test_console_scope": {
+   "fixture": 0.7,
+   "secs": 0.7
+  },
+  "tests.bin.test_console_workers": {
+   "fixture": 1.2,
+   "secs": 1.2
+  },
+  "tests.bin.test_conversation_since": {
+   "fixture": 0.2,
+   "secs": 1.4
+  },
+  "tests.bin.test_converse_charter": {
+   "fixture": 0.1,
+   "secs": 2.3
+  },
+  "tests.bin.test_converse_resume": {
+   "fixture": 0.2,
+   "secs": 8.4
+  },
+  "tests.bin.test_delivery_base": {
+   "fixture": 0.4,
+   "secs": 21.3
+  },
+  "tests.bin.test_guildery_ps": {
+   "fixture": 0.3,
+   "secs": 0.9
+  },
+  "tests.bin.test_guildery_send": {
+   "fixture": 0.2,
+   "secs": 5.7
+  },
+  "tests.bin.test_guildery_usage": {
+   "fixture": 0.2,
+   "secs": 1.8
+  },
+  "tests.bin.test_release_close": {
+   "fixture": 0.6,
+   "secs": 2.1
+  },
+  "tests.bin.test_release_merge": {
+   "fixture": 0.2,
+   "secs": 0.5
+  },
+  "tests.bin.test_release_review_auto": {
+   "fixture": 0.3,
+   "secs": 28.9
+  },
+  "tests.bin.test_serve_demo": {
+   "fixture": 0.2,
+   "secs": 0.9
+  },
+  "tests.bin.test_spawn_tools": {
+   "fixture": 0.3,
+   "secs": 14.1
+  },
+  "tests.bin.test_stack_unit": {
+   "fixture": 0.2,
+   "secs": 0.6
+  },
+  "tests.bin.test_sweep_stalled": {
+   "fixture": 0.2,
+   "secs": 28.4
+  },
+  "tests.bin.test_verify_auto_scan": {
+   "fixture": 0.4,
+   "secs": 0.4
+  },
+  "tests.bin.test_verify_heal": {
+   "fixture": 0.7,
+   "secs": 14.1
+  },
+  "tests.bin.test_verify_kick": {
+   "fixture": 0.8,
+   "secs": 0.8
+  },
+  "tests.bin.test_verify_lock_wait": {
+   "fixture": 0.5,
+   "secs": 8.1
+  },
+  "tests.console.test_ci_request": {
+   "fixture": 0.6,
+   "secs": 0.7
+  },
+  "tests.console.test_connections": {
+   "fixture": 1.7,
+   "secs": 8.1
+  },
+  "tests.console.test_deps_lot": {
+   "fixture": 1.6,
+   "secs": 1.9
+  },
+  "tests.console.test_dept_graph": {
+   "fixture": 1.2,
+   "secs": 1.2
+  },
+  "tests.console.test_heartbeat": {
+   "fixture": 0.9,
+   "secs": 0.9
+  },
+  "tests.console.test_imagery": {
+   "fixture": 0.8,
+   "secs": 0.8
+  },
+  "tests.console.test_lot_review": {
+   "fixture": 0.6,
+   "secs": 0.6
+  },
+  "tests.console.test_page": {
+   "fixture": 0.6,
+   "secs": 0.6
+  },
+  "tests.console.test_remote_access": {
+   "fixture": 0.6,
+   "secs": 1.7
+  },
+  "tests.console.test_route_guard": {
+   "fixture": 1.8,
+   "secs": 5.2
+  },
+  "tests.console.test_skins": {
+   "fixture": 1.0,
+   "secs": 1.3
+  },
+  "tests.console.test_watch_signature": {
+   "fixture": 0.9,
+   "secs": 1.5
+  },
+  "tests.gateway.test_pytest": {
+   "fixture": 0.1,
+   "secs": 0.1
+  },
+  "tests.lib.test_asks": {
+   "fixture": 0.2,
+   "secs": 0.3
+  },
+  "tests.lib.test_factory": {
+   "fixture": 0.2,
+   "secs": 0.5
+  },
+  "tests.lib.test_framing_check": {
+   "fixture": 0.2,
+   "secs": 0.5
+  },
+  "tests.lib.test_launch_watch": {
+   "fixture": 0.3,
+   "secs": 0.8
+  },
+  "tests.lib.test_production": {
+   "fixture": 0.5,
+   "secs": 0.5
+  },
+  "tests.lib.test_reap": {
+   "fixture": 0.4,
+   "secs": 0.4
+  },
+  "tests.lib.test_release_steps": {
+   "fixture": 0.3,
+   "secs": 3.8
+  },
+  "tests.lib.test_release_sync": {
+   "fixture": 0.3,
+   "secs": 107.7
+  },
+  "tests.lib.test_remote": {
+   "fixture": 0.2,
+   "secs": 0.2
+  },
+  "tests.lib.test_roster": {
+   "fixture": 0.2,
+   "secs": 0.5
+  },
+  "tests.lib.test_testrun_hold": {
+   "fixture": 0.2,
+   "secs": 7.3
+  },
+  "tests.lib.test_usage_split": {
+   "fixture": 0.2,
+   "secs": 0.2
+  },
+  "tests.lib.test_ux": {
+   "fixture": 0.2,
+   "secs": 0.4
+  },
+  "tests.lib.test_verify_queue": {
+   "fixture": 0.3,
+   "secs": 0.4
+  },
+  "tests.lib.test_verify_targeted_grace": {
+   "fixture": 0.3,
+   "secs": 4.1
+  },
+  "tests.test_auto_lot_closes": {
+   "fixture": 0.6,
+   "secs": 0.6
+  },
+  "tests.test_auto_lots": {
+   "fixture": 0.9,
+   "secs": 13.7
+  },
+  "tests.test_console2_gateway": {
+   "fixture": 0.1,
+   "secs": 119.4
+  },
+  "tests.test_console2_node": {
+   "fixture": 0.2,
+   "secs": 69.3
+  },
+  "tests.test_console2_service": {
+   "fixture": 0.3,
+   "secs": 4.9
+  },
+  "tests.test_console2_vendored": {
+   "fixture": 0.2,
+   "secs": 0.2
+  },
+  "tests.test_copy_lexicon": {
+   "fixture": 0.5,
+   "secs": 0.5
+  },
+  "tests.test_cut_turn": {
+   "fixture": 0.7,
+   "secs": 9.0
+  },
+  "tests.test_doctor": {
+   "fixture": 0.3,
+   "secs": 12.6
+  },
+  "tests.test_factory_host": {
+   "fixture": 0.5,
+   "secs": 1.6
+  },
+  "tests.test_gates": {
+   "fixture": 1.1,
+   "secs": 1.3
+  },
+  "tests.test_gov_threads": {
+   "fixture": 0.2,
+   "secs": 2.4
+  },
+  "tests.test_improvement_themes": {
+   "fixture": 1.2,
+   "secs": 1.4
+  },
+  "tests.test_install": {
+   "fixture": 2.3,
+   "secs": 5.6
+  },
+  "tests.test_instance_conf": {
+   "fixture": 0.4,
+   "secs": 4.8
+  },
+  "tests.test_instance_mauricio": {
+   "fixture": 0.4,
+   "secs": 1.0
+  },
+  "tests.test_instance_new": {
+   "fixture": 1.8,
+   "secs": 59.0
+  },
+  "tests.test_instance_prs": {
+   "fixture": 0.4,
+   "secs": 6.2
+  },
+  "tests.test_instance_request": {
+   "fixture": 0.2,
+   "secs": 2.8
+  },
+  "tests.test_land": {
+   "fixture": 0.6,
+   "secs": 65.4
+  },
+  "tests.test_launchd": {
+   "fixture": 0.2,
+   "secs": 11.4
+  },
+  "tests.test_layers": {
+   "fixture": 0.2,
+   "secs": 0.6
+  },
+  "tests.test_modules": {
+   "fixture": 0.3,
+   "secs": 0.9
+  },
+  "tests.test_no_improve": {
+   "fixture": 1.6,
+   "secs": 8.7
+  },
+  "tests.test_pipeline": {
+   "fixture": 1.3,
+   "secs": 1.4
+  },
+  "tests.test_plumbing": {
+   "fixture": 0.3,
+   "secs": 0.6
+  },
+  "tests.test_proofs": {
+   "fixture": 0.8,
+   "secs": 0.9
+  },
+  "tests.test_publish": {
+   "fixture": 0.3,
+   "secs": 19.4
+  },
+  "tests.test_python312": {
+   "fixture": 0.2,
+   "secs": 0.3
+  },
+  "tests.test_release_off": {
+   "fixture": 1.3,
+   "secs": 11.3
+  },
+  "tests.test_release_rename": {
+   "fixture": 0.3,
+   "secs": 42.0
+  },
+  "tests.test_release_watch_check": {
+   "fixture": 0.7,
+   "secs": 2.0
+  },
+  "tests.test_roots": {
+   "fixture": 0.3,
+   "secs": 1.3
+  },
+  "tests.test_spawn_drain": {
+   "fixture": 0.6,
+   "secs": 12.2
+  },
+  "tests.test_spawn_queue": {
+   "fixture": 0.5,
+   "secs": 17.2
+  },
+  "tests.test_stack_want": {
+   "fixture": 0.2,
+   "secs": 5.7
+  },
+  "tests.test_svc": {
+   "fixture": 0.2,
+   "secs": 3.1
+  },
+  "tests.test_tick_dry": {
+   "fixture": 0.2,
+   "secs": 78.3
+  },
+  "tests.test_ux_validation_gate": {
+   "fixture": 1.1,
+   "secs": 9.8
+  },
+  "tests.test_verify_front": {
+   "fixture": 0.2,
+   "secs": 18.7
+  },
+  "tests.test_verify_off": {
+   "fixture": 0.2,
+   "secs": 4.8
+  },
+  "tests.test_verify_prefetch": {
+   "fixture": 0.3,
+   "secs": 2.9
+  },
+  "tests.test_workflows": {
+   "fixture": 0.5,
+   "secs": 0.5
+  },
+  "tests/console2_prstage.test.mjs": {
+   "fixture": 0.3,
+   "secs": 0.3
+  }
+ },
+ "tests": {
+  "tests.bin.test_build_cloud.Cloud.test_a_release_or_auto_base_is_no_floor_and_clears_the_marker": 3.12,
+  "tests.bin.test_build_cloud.Cloud.test_a_tell_holds_the_branch_again": 3.11,
+  "tests.bin.test_build_cloud.Cloud.test_blocked_comment_ends_done_with_its_text": 3.58,
+  "tests.bin.test_build_cloud.Cloud.test_build_cloud_pushes_launches_records_and_ends_on_ready_label": 2.94,
+  "tests.bin.test_build_cloud.Cloud.test_gh_failing_is_no_floor": 2.56,
+  "tests.bin.test_build_cloud.Cloud.test_label_missing_keeps_running": 3.51,
+  "tests.bin.test_build_cloud.Cloud.test_launch_without_session_fails_the_record": 2.26,
+  "tests.bin.test_build_cloud.Cloud.test_local_where_runs_on_the_machine": 4.55,
+  "tests.bin.test_build_cloud.Cloud.test_no_ready_pr_after_timeout_fails": 3.31,
+  "tests.bin.test_build_cloud.Cloud.test_not_held_by_the_spawn_gap": 3.44,
+  "tests.bin.test_build_cloud.Cloud.test_ready_pr_brings_the_worktree_to_what_the_cloud_pushed": 3.59,
+  "tests.bin.test_build_cloud.Cloud.test_review_leaves_a_worktree_ahead_of_origin": 3.07,
+  "tests.bin.test_build_cloud.Cloud.test_review_of_a_stack_floor_marks_it_and_says_so": 2.79,
+  "tests.bin.test_build_cloud.Cloud.test_review_refuses_a_diverged_worktree_untouched": 3.03,
+  "tests.bin.test_build_cloud.Cloud.test_stop_tells_the_url_to_archive_and_holds_the_branch_until_archived": 4.28,
+  "tests.bin.test_build_cloud.Cloud.test_tell_queues_into_the_cloud_session_and_resume_is_refused": 2.67,
+  "tests.bin.test_build_cloud.PushGuard.test_a_guard_that_lets_main_through_fails_the_setup": 0.26,
+  "tests.bin.test_build_cloud.PushGuard.test_pushes_to_main_release_and_auto_refused_a_work_branch_passes": 1.25,
+  "tests.bin.test_console_issue_new.IssueNew.test_github_refusal": 0.11,
+  "tests.bin.test_console_issue_new.IssueNew.test_with_milestone_tells_product": 0.13,
+  "tests.bin.test_console_issue_new.IssueNew.test_without_milestone": 0.2,
+  "tests.bin.test_console_landed.CardLanded.test_a_branch_not_landed_is_not_delivered_whatever_touches_its_files": 0.15,
+  "tests.bin.test_console_landed.CardLanded.test_a_land_ok_of_an_earlier_run_does_not_count": 0.15,
+  "tests.bin.test_console_landed.CardLanded.test_its_land_ok_after_the_run_started_delivers_it": 0.13,
+  "tests.bin.test_console_pr_diff.PrDiff.test_head_nowhere_is_an_error": 0.27,
+  "tests.bin.test_console_pr_diff.PrDiff.test_merged_pr_from_its_merge_commit": 0.24,
+  "tests.bin.test_console_pr_diff.PrDiff.test_open_pr_head_fetched_from_pull_ref": 0.52,
+  "tests.bin.test_console_pr_diff.PrDiff.test_whole_file_context": 0.41,
+  "tests.bin.test_conversation_since.SinceAgent.test_a_department_s_own_posts_are_cut_not_the_governor_s": 0.39,
+  "tests.bin.test_conversation_since.SinceAgent.test_the_governor_s_own_posts_are_cut_the_director_s_kept": 0.46,
+  "tests.bin.test_conversation_since.SinceAgent.test_without_agent_every_post_keeps_4000": 0.4,
+  "tests.bin.test_converse_charter.ConverseCharter.test_a_department_gets_its_row_then_its_charter": 0.6,
+  "tests.bin.test_converse_charter.ConverseCharter.test_the_governor_gets_its_charter_not_a_department_row": 0.88,
+  "tests.bin.test_converse_charter.ConverseCharter.test_the_instance_s_governor_charter_wins": 0.7,
+  "tests.bin.test_converse_resume.Converse.test_a_gov_thread_never_resumes": 0.9,
+  "tests.bin.test_converse_resume.Converse.test_a_heavy_session_starts_fresh_and_says_why": 0.58,
+  "tests.bin.test_converse_resume.Converse.test_a_light_recent_session_is_resumed": 0.72,
+  "tests.bin.test_converse_resume.Converse.test_an_old_session_starts_fresh_and_the_limit_can_be_overridden": 1.13,
+  "tests.bin.test_converse_resume.Converse.test_only_a_claude_transcript_on_disk_is_resumed": 1.31,
+  "tests.bin.test_converse_resume.Converse.test_only_aiops_framing_skips_its_default_in_a_proposal_thread": 2.91,
+  "tests.bin.test_converse_resume.Decision.test_a_small_context_ignores_a_big_transcript": 0.07,
+  "tests.bin.test_converse_resume.Decision.test_heavy_context_starts_fresh": 0.08,
+  "tests.bin.test_converse_resume.Decision.test_light_and_recent_resumes": 0.08,
+  "tests.bin.test_converse_resume.Decision.test_no_context_recorded_falls_back_on_the_transcript_size": 0.24,
+  "tests.bin.test_converse_resume.Decision.test_old_starts_fresh": 0.14,
+  "tests.bin.test_delivery_base.DeliveryBuild.test_base_absent_is_an_error_without_push": 1.17,
+  "tests.bin.test_delivery_base.DeliveryBuild.test_base_not_set_behaves_as_before": 2.8,
+  "tests.bin.test_delivery_base.DeliveryBuild.test_base_set_cuts_from_origin_base_and_never_pushes": 3.03,
+  "tests.bin.test_delivery_base.DeliveryBuild.test_explicit_release_equal_to_base_is_taken_as_is": 2.26,
+  "tests.bin.test_delivery_base.DeliveryBuild.test_other_bases_are_refused_in_delivery_mode_without_any_push": 1.53,
+  "tests.bin.test_delivery_base.DeliverySweep.test_delivery_mode_writes_nothing_on_github": 1.29,
+  "tests.bin.test_delivery_base.DeliverySweep.test_without_delivery_base_sweep_runs_as_before": 0.99,
+  "tests.bin.test_delivery_base.PromptPath.test_build_prompt_follows_the_override": 2.51,
+  "tests.bin.test_delivery_base.PromptPath.test_build_prompt_without_override_is_the_engines": 2.92,
+  "tests.bin.test_delivery_base.PromptPath.test_no_override_is_the_engines": 1.16,
+  "tests.bin.test_delivery_base.PromptPath.test_override_wins_in_shell_and_python": 1.27,
+  "tests.bin.test_guildery_ps.Ps.test_all": 0.14,
+  "tests.bin.test_guildery_ps.Ps.test_no_records": 0.13,
+  "tests.bin.test_guildery_ps.Ps.test_running_by_start_time": 0.09,
+  "tests.bin.test_guildery_ps.Ps.test_truncated_record_skipped": 0.12,
+  "tests.bin.test_guildery_ps.Ps.test_workers": 0.14,
+  "tests.bin.test_guildery_send.GovThread.test_cap_counts_the_paris_day_only": 1.38,
+  "tests.bin.test_guildery_send.GovThread.test_department_to_department_without_thread_refused": 0.09,
+  "tests.bin.test_guildery_send.GovThread.test_governor_asks_in_its_thread": 0.28,
+  "tests.bin.test_guildery_send.GovThread.test_only_the_governor_writes_there_to_that_department": 0.38,
+  "tests.bin.test_guildery_send.Send.test_department_with_thread_reaches_inbox": 0.26,
+  "tests.bin.test_guildery_send.Send.test_governor_without_thread_dropped": 0.18,
+  "tests.bin.test_guildery_send.Send.test_other_agent_without_thread_refused": 0.09,
+  "tests.bin.test_guildery_send.Signature.test_a_session_without_its_record_signs_its_id": 0.97,
+  "tests.bin.test_guildery_send.Signature.test_outside_any_session_the_director_signs": 1.08,
+  "tests.bin.test_guildery_send.Signature.test_the_eval_kernel_signs_as_its_session": 0.76,
+  "tests.bin.test_guildery_usage.FinishUsage.test_claude_code_run_maps_its_result_usage": 0.41,
+  "tests.bin.test_guildery_usage.FinishUsage.test_no_usage_in_the_events_leaves_none": 0.83,
+  "tests.bin.test_guildery_usage.FinishUsage.test_omp_run_records_its_tokens_per_model": 0.32,
+  "tests.bin.test_release_close.Close.test_a_refused_request_is_not_repeated_on_the_head": 0.23,
+  "tests.bin.test_release_close.Close.test_covered_notes_by_his_word_hold_nothing": 0.19,
+  "tests.bin.test_release_close.Close.test_error_on_the_head_relaunched_once": 0.3,
+  "tests.bin.test_release_close.Close.test_make_ci_asked_once_per_head": 0.24,
+  "tests.bin.test_release_close.Close.test_repetitions_off_or_pause_hold_the_gesture_without_spending_it": 0.2,
+  "tests.bin.test_release_close.Close.test_the_wake_carries_each_gesture_once": 0.24,
+  "tests.bin.test_release_review_auto.AutoPreReview.test_a_pushed_commit_launches_a_round": 3.11,
+  "tests.bin.test_release_review_auto.AutoPreReview.test_a_signature_from_before_the_content_at_the_same_heads_launches_nothing": 2.14,
+  "tests.bin.test_release_review_auto.AutoPreReview.test_a_sync_onto_main_launches_nothing": 4.15,
+  "tests.bin.test_release_review_auto.AutoPreReview.test_an_edited_open_pr_body_launches_a_round": 3.04,
+  "tests.bin.test_release_review_auto.AutoPreReview.test_an_issue_covered_only_by_an_old_merged_pr_starts_the_pre_review": 1.99,
+  "tests.bin.test_release_review_auto.AutoPreReview.test_merging_a_previewed_pr_launches_nothing_until_its_body_changes": 3.35,
+  "tests.bin.test_release_review_auto.LotAudit.test_a_commit_pushed_on_the_lot_launches_a_round": 1.77,
+  "tests.bin.test_release_review_auto.LotAudit.test_a_failing_patch_id_says_so_and_launches_a_round": 2.05,
+  "tests.bin.test_release_review_auto.LotAudit.test_a_rebase_far_from_the_lots_diff_launches_nothing": 2.03,
+  "tests.bin.test_release_review_auto.LotAudit.test_a_rebase_that_moves_the_diffs_context_launches_a_round": 2.24,
+  "tests.bin.test_release_review_auto.LotAudit.test_without_a_delivered_audit_the_next_head_launches_a_round": 2.78,
+  "tests.bin.test_serve_demo.ServeDemo.test_empty_token_file_is_replaced_never_trusted": 0.24,
+  "tests.bin.test_serve_demo.ServeDemo.test_link_sent_before_a_restart_still_works": 0.51,
+  "tests.bin.test_spawn_tools.SpawnClaude.test_no_tools_option_all_tools": 1.93,
+  "tests.bin.test_spawn_tools.SpawnClaude.test_resume_in_place_or_from_an_omp_transcript": 4.41,
+  "tests.bin.test_spawn_tools.SpawnClaude.test_the_directors_layer_stays_out_and_claude_code_holds_the_cap": 1.77,
+  "tests.bin.test_spawn_tools.SpawnClaude.test_tools_given_with_claude_names": 2.92,
+  "tests.bin.test_spawn_tools.TestRunnerFakeAgents.test_an_agent_called_fails_the_run": 1.76,
+  "tests.bin.test_spawn_tools.TestRunnerFakeAgents.test_no_call_passes_and_a_failure_keeps_its_code": 1.02,
+  "tests.bin.test_stack_unit.StackUpUnit.test_a_refused_deploy_answers_its_caller_from_a_unit_without_the_callers_path": 0.42,
+  "tests.bin.test_sweep_stalled.SweepStalled.test_a_blocked_draft_is_neither_promoted_nor_announced": 1.08,
+  "tests.bin.test_sweep_stalled.SweepStalled.test_a_blocked_pr_out_of_draft_is_not_announced": 0.97,
+  "tests.bin.test_sweep_stalled.SweepStalled.test_a_floor_still_stacked_is_carried_over": 2.76,
+  "tests.bin.test_sweep_stalled.SweepStalled.test_a_floor_turned_root_is_reviewed_not_carried_over_once_per_head": 2.79,
+  "tests.bin.test_sweep_stalled.SweepStalled.test_a_floor_verdict_reads_ready": 1.77,
+  "tests.bin.test_sweep_stalled.SweepStalled.test_a_queued_start_elsewhere_does_not_count": 1.25,
+  "tests.bin.test_sweep_stalled.SweepStalled.test_a_queued_start_on_the_worktree_counts_as_actioned": 1.02,
+  "tests.bin.test_sweep_stalled.SweepStalled.test_a_rebase_only_head_carries_the_review_over": 2.19,
+  "tests.bin.test_sweep_stalled.SweepStalled.test_a_red_root_review_after_the_floor_is_a_stall_never_ready": 4.11,
+  "tests.bin.test_sweep_stalled.SweepStalled.test_a_refused_review_is_mailed_with_the_refusal_once": 1.83,
+  "tests.bin.test_sweep_stalled.SweepStalled.test_a_review_queued_by_spawn_is_no_stall": 1.06,
+  "tests.bin.test_sweep_stalled.SweepStalled.test_an_unblocked_draft_is_promoted_and_announced": 1.14,
+  "tests.bin.test_sweep_stalled.SweepStalled.test_lifting_the_label_promotes_and_announces_once": 3.2,
+  "tests.bin.test_sweep_stalled.SweepStalled.test_needs_fixes_stays_a_mail": 1.76,
+  "tests.bin.test_sweep_stalled.SweepStalled.test_unreviewed_commits_start_the_review_and_mail_nothing": 1.26,
+  "tests.bin.test_verify_heal.Heal.test_a_local_commit_is_refused_and_kept": 2.12,
+  "tests.bin.test_verify_heal.Heal.test_branch_held_by_a_clean_worktree_at_origin_is_detached": 1.38,
+  "tests.bin.test_verify_heal.Heal.test_branch_held_by_a_clean_worktree_behind_origin_is_detached": 1.83,
+  "tests.bin.test_verify_heal.Heal.test_branch_held_by_a_clean_worktree_origin_rewrote_is_detached": 1.94,
+  "tests.bin.test_verify_heal.Heal.test_branch_held_by_a_dirty_worktree_is_refused": 1.01,
+  "tests.bin.test_verify_heal.Heal.test_branch_held_by_a_worktree_with_an_unpushed_commit_is_refused": 1.61,
+  "tests.bin.test_verify_heal.Heal.test_dirty_without_local_commit_is_made_again": 1.5,
+  "tests.bin.test_verify_heal.Heal.test_diverged_without_local_commit_is_made_again": 2.04,
+  "tests.bin.test_verify_lock_wait.LockWait.test_a_free_lock_is_taken_without_waiting": 0.28,
+  "tests.bin.test_verify_lock_wait.LockWait.test_a_make_longer_than_the_limit_is_cut_at_it_and_lets_the_lock_go": 2.35,
+  "tests.bin.test_verify_lock_wait.LockWait.test_a_wait_longer_than_the_limit_no_longer_cuts_the_run": 3.25,
+  "tests.bin.test_verify_lock_wait.LockWait.test_make_keeps_the_lock_once_the_worker_closed_its_fd": 0.44,
+  "tests.bin.test_verify_lock_wait.LockWait.test_the_wait_is_capped_make_never_starts_nothing_is_kept": 1.24,
+  "tests.console.test_connections.Connections.test_a_login_left_waiting_is_killed_after_its_delay": 1.57,
+  "tests.console.test_connections.Connections.test_claude_login_url_then_code_then_logout": 1.19,
+  "tests.console.test_connections.Connections.test_no_url_shows_the_output_and_a_new_login_ends_the_previous": 0.81,
+  "tests.console.test_connections.Connections.test_omp_login_adds_an_account_and_a_wrong_code_fails": 1.47,
+  "tests.console.test_connections.Connections.test_remote_device_sees_the_state_but_cannot_act": 0.68,
+  "tests.console.test_connections.Connections.test_state_shows_the_accounts_in_clear_and_keeps_omp_accounts_week_and_window": 0.68,
+  "tests.console.test_deps_lot.DepsShip.test_a_blocker_commits_after_the_review_or_main_ahead_hold_it": 0.06,
+  "tests.console.test_deps_lot.DepsShip.test_green_when_pr_review_main_and_the_heads_make_ci_are": 0.1,
+  "tests.console.test_remote_access.RemoteAccess.test_remote_device_can_cut_but_never_lift_a_cut": 0.54,
+  "tests.console.test_remote_access.RemoteAccess.test_the_delay_and_the_window_are_gone": 0.52,
+  "tests.console.test_route_guard.RouteGuard.test_GET_api_pr_diff_needs_a_session": 0.08,
+  "tests.console.test_route_guard.RouteGuard.test_POST_api_connections_omp_login_needs_a_session": 0.06,
+  "tests.console.test_route_guard.RouteGuard.test_POST_api_session_message_needs_a_session": 0.08,
+  "tests.console.test_route_guard.RouteGuard.test_five_failed_logins_lock_the_address_then_429_without_hash": 0.49,
+  "tests.console.test_route_guard.RouteGuard.test_login_gives_a_session_of_console_session_h_and_logs_it": 0.2,
+  "tests.console.test_route_guard.RouteGuard.test_parallel_logins_from_one_address_get_five_tries": 0.47,
+  "tests.console.test_route_guard.RouteGuard.test_the_routes_are_read_from_the_source": 0.68,
+  "tests.console.test_skins.Skins.test_id_outside_the_pattern_is_neither_listed_nor_served": 0.05,
+  "tests.console.test_skins.Skins.test_instance_skin_is_listed_served_and_chosen": 0.13,
+  "tests.console.test_skins.Skins.test_oklch_colours_fill_the_swatches": 0.06,
+  "tests.console.test_watch_signature.Signature.test_a_message_changes_the_common_part": 0.17,
+  "tests.console.test_watch_signature.Signature.test_a_transcript_moves_its_own_part_by_15_s_bucket": 0.07,
+  "tests.console.test_watch_signature.Signature.test_want_dropped_changes_the_common_part": 0.15,
+  "tests.console.test_watch_signature.Signature.test_what_the_state_reads_of_a_stack_changes_the_common_part": 0.1,
+  "tests.lib.test_asks.ReadBrief.test_card_or_none": 0.06,
+  "tests.lib.test_factory.Mail.test_mail_text_only_from_the_listing": 0.06,
+  "tests.lib.test_factory.Mail.test_parse_bare_from_and_cache": 0.08,
+  "tests.lib.test_factory.Mail.test_senders": 0.1,
+  "tests.lib.test_framing_check.FramingCheck.test_unreadable_or_not_proposals_is_2": 0.14,
+  "tests.lib.test_launch_watch.LaunchWatch.test_a_session_that_held_resets_the_count": 0.13,
+  "tests.lib.test_launch_watch.LaunchWatch.test_claude_code_not_logged_in_is_an_outage": 0.11,
+  "tests.lib.test_launch_watch.LaunchWatch.test_other_roles_and_the_window": 0.09,
+  "tests.lib.test_release_steps.StepWorktree.test_key_picks_its_branch": 1.59,
+  "tests.lib.test_release_steps.StepWorktree.test_lot_worktree_moves_to_the_rebased_head": 1.64,
+  "tests.lib.test_release_sync.Sync.test_alembic_fork_pushes_nothing": 2.1,
+  "tests.lib.test_release_sync.Sync.test_alembic_main_already_forked_is_not_the_releases": 2.87,
+  "tests.lib.test_release_sync.Sync.test_alembic_release_on_mains_head_is_pushed": 3.53,
+  "tests.lib.test_release_sync.Sync.test_alembic_unreadable_migration_is_skipped_and_said": 3.33,
+  "tests.lib.test_release_sync.Sync.test_branch_conflict_pushes_nothing": 1.63,
+  "tests.lib.test_release_sync.Sync.test_clean_rebase_pushed_and_pr_rebased_onto": 2.57,
+  "tests.lib.test_release_sync.Sync.test_pr_conflict_is_left_with_its_files": 2.26,
+  "tests.lib.test_release_sync.Sync.test_pr_held_by_a_running_session_is_skipped": 2.09,
+  "tests.lib.test_release_sync.Sync.test_range_diff_change_asks_a_new_review": 2.72,
+  "tests.lib.test_release_sync.Sync.test_reparent_creates_no_local_branch": 3.99,
+  "tests.lib.test_release_sync.Sync.test_reparent_in_two_commits_is_checked_against_the_scripts_rebase": 4.19,
+  "tests.lib.test_release_sync.Sync.test_reparent_keeps_the_releases_history_when_the_session_squashed_it": 3.98,
+  "tests.lib.test_release_sync.Sync.test_reparent_leaves_a_local_branch_another_worktree_holds_and_says_so": 3.78,
+  "tests.lib.test_release_sync.Sync.test_reparent_mail_cut_mid_write_leaves_no_md_in_the_box": 3.92,
+  "tests.lib.test_release_sync.Sync.test_reparent_matches_the_whole_down_revision_line": 3.51,
+  "tests.lib.test_release_sync.Sync.test_reparent_moves_the_root_only": 3.49,
+  "tests.lib.test_release_sync.Sync.test_reparent_on_mains_head_is_checked_pushed_and_mailed": 4.13,
+  "tests.lib.test_release_sync.Sync.test_reparent_pushes_the_checked_tree_not_a_commit_made_after_the_check": 3.96,
+  "tests.lib.test_release_sync.Sync.test_reparent_pushes_the_scripts_rebase_and_one_commit_not_the_sessions": 4.86,
+  "tests.lib.test_release_sync.Sync.test_reparent_reads_a_content_line_starting_with_plus_plus": 3.69,
+  "tests.lib.test_release_sync.Sync.test_reparent_refused_when_main_has_two_heads": 3.5,
+  "tests.lib.test_release_sync.Sync.test_reparent_refused_when_the_release_has_two_roots": 3.63,
+  "tests.lib.test_release_sync.Sync.test_reparent_refused_when_the_scripts_rebase_of_old_conflicts": 3.24,
+  "tests.lib.test_release_sync.Sync.test_reparent_refuses_a_file_neither_migration_nor_its_test": 3.56,
+  "tests.lib.test_release_sync.Sync.test_reparent_refuses_an_earlier_commit_on_a_migration_of_main": 3.45,
+  "tests.lib.test_release_sync.Sync.test_reparent_refuses_any_other_line_of_the_migration": 2.99,
+  "tests.lib.test_release_sync.Sync.test_reparent_refuses_mains_chain_put_under_the_release": 2.51,
+  "tests.lib.test_release_sync.Sync.test_reparent_refuses_mains_migration_put_back_under_the_releases_edit": 2.82,
+  "tests.lib.test_release_sync.Sync.test_reparent_says_a_held_local_branch_carries_the_sessions_unpushed_commits": 2.69,
+  "tests.lib.test_release_sync.Sync.test_reparent_with_the_rebases_tree_pushes_the_rebase_alone": 1.53,
+  "tests.lib.test_release_sync.Wall.test_a_done_sync_removes_the_wall_and_a_failed_push_keeps_none": 1.96,
+  "tests.lib.test_release_sync.Wall.test_a_migration_wall_watches_its_versions_folder": 0.2,
+  "tests.lib.test_release_sync.Wall.test_absent_or_unreadable_wall_starts_a_session": 3.3,
+  "tests.lib.test_release_sync.Wall.test_main_touching_a_wall_file_starts_a_session": 1.92,
+  "tests.lib.test_release_sync.Wall.test_new_release_head_starts_a_session": 1.92,
+  "tests.lib.test_release_sync.Wall.test_same_wall_main_moved_elsewhere_starts_no_session": 1.52,
+  "tests.lib.test_roster.Roster.test_a_folder_without_instance_conf_is_not_the_instance_s": 0.08,
+  "tests.lib.test_roster.Roster.test_the_instance_s_roster_wins": 0.09,
+  "tests.lib.test_roster.Roster.test_without_an_instance_definition_the_engine_s": 0.14,
+  "tests.lib.test_testrun_hold.Hold.test_a_command_without_the_lock_is_not_cut": 3.06,
+  "tests.lib.test_testrun_hold.Hold.test_a_locked_command_past_the_cap_is_cut_with_its_tree": 4.0,
+  "tests.lib.test_testrun_hold.Hold.test_a_locked_run_under_the_cap_keeps_its_exit_code": 0.06,
+  "tests.lib.test_verify_targeted_grace.Grace.test_a_ci_fast_waits_out_the_grace_after_a_targeted_run": 2.02,
+  "tests.lib.test_verify_targeted_grace.Grace.test_a_run_with_the_lock_marks_done_after_letting_it_go_whatever_its_code": 0.14,
+  "tests.lib.test_verify_targeted_grace.Grace.test_a_run_without_the_lock_marks_nothing": 0.08,
+  "tests.lib.test_verify_targeted_grace.Grace.test_yield_max_bounds_the_hold_summed_per_request": 1.55,
+  "tests.test_auto_lots.TickPicksTheLot.test_a_closed_directed_lot_frees_its_objectives_for_the_default_lot": 2.49,
+  "tests.test_auto_lots.TickPicksTheLot.test_a_lot_without_an_active_objective_is_skipped": 2.98,
+  "tests.test_auto_lots.TickPicksTheLot.test_the_default_lot_is_the_first_with_neither_marker": 2.62,
+  "tests.test_auto_lots.TickPicksTheLot.test_the_lot_with_fewest_chantiers_running_goes_first": 2.28,
+  "tests.test_auto_lots.TickPicksTheLot.test_ties_go_to_the_oldest_lot_and_the_default_lot_leaves_held_objectives": 2.29,
+  "tests.test_console2_gateway.Console2Gateway.test_pytest_passes": 119.26,
+  "tests.test_console2_node.Console2Node.test_pnpm_test_passes": 69.14,
+  "tests.test_console2_service.Https.test_an_unknown_mode_refuses": 0.25,
+  "tests.test_console2_service.Https.test_auto_with_a_single_file_sets_neither_and_warns": 0.46,
+  "tests.test_console2_service.Https.test_auto_with_both_files_serves_https": 0.47,
+  "tests.test_console2_service.Https.test_off_is_the_default_even_with_pem_files_and_inherited_values_are_dropped": 0.44,
+  "tests.test_console2_service.Https.test_on_gives_node_both_variables_and_never_shows_them": 0.38,
+  "tests.test_console2_service.Https.test_on_with_a_missing_or_unreadable_pem_refuses_and_never_serves_in_clear": 0.34,
+  "tests.test_console2_service.Https.test_the_conf_ships_it_off": 0.09,
+  "tests.test_console2_service.Launcher.test_an_unknown_command_is_a_usage_error": 0.14,
+  "tests.test_console2_service.Launcher.test_build_goes_beside_the_served_output_and_the_dev_workdir": 0.53,
+  "tests.test_console2_service.Launcher.test_it_serves_the_build_on_loopback_towards_the_gateway": 0.43,
+  "tests.test_console2_service.Launcher.test_opening_it_to_the_lan_is_explicit_and_said": 0.35,
+  "tests.test_console2_service.Launcher.test_without_a_build_it_refuses_at_once_and_builds_nothing": 0.22,
+  "tests.test_console2_service.TlsNames.test_the_certificate_names_loopback_and_console_hosts": 0.53,
+  "tests.test_cut_turn.ClaudeFinish.test_cost_turns_result_tokens_and_context_from_the_stream": 0.72,
+  "tests.test_cut_turn.ClaudeFinish.test_killed_without_a_result_prices_its_messages": 0.61,
+  "tests.test_cut_turn.ClaudeFinish.test_not_logged_in_is_a_failed_run_without_a_turn": 0.56,
+  "tests.test_cut_turn.CutTurn.test_claude_code_cap_cuts_the_turn": 0.85,
+  "tests.test_cut_turn.CutTurn.test_cut_before_filing_leaves_one_mail": 0.75,
+  "tests.test_cut_turn.CutTurn.test_no_mail_when_nothing_is_owed": 2.26,
+  "tests.test_cut_turn.OmpRecordAfterTheSwitch.test_closed_from_omp_events_and_its_message_delivered_on_claude": 2.5,
+  "tests.test_doctor.Doctor.test_all_there": 1.12,
+  "tests.test_doctor.Doctor.test_bsd_find_and_sed": 1.41,
+  "tests.test_doctor.Doctor.test_flock_missing": 1.43,
+  "tests.test_doctor.Doctor.test_quota_from_keychain": 1.53,
+  "tests.test_doctor.Doctor.test_quota_unknown": 1.12,
+  "tests.test_doctor.Guildery.test_reboot_without_uptime_s": 1.15,
+  "tests.test_doctor.Guildery.test_spawn_own_session": 4.3,
+  "tests.test_doctor.NoProc.test_omp_processes": 0.18,
+  "tests.test_factory_host.NoProcHost.test_claude_process_is_its_records_by_session": 0.28,
+  "tests.test_factory_host.NoProcHost.test_instance_sessions_only": 0.48,
+  "tests.test_factory_host.NoProcHost.test_lsof_gives_session_and_cwd": 0.42,
+  "tests.test_gates.GatesCheck.test_live_seen_follows_the_page": 0.06,
+  "tests.test_gov_threads.RelayToGovernor.test_answers_reach_the_governor_once_others_wake_no_one": 2.15,
+  "tests.test_improvement_themes.CardTheme.test_unknown_theme_id_falls_to_unfiled": 0.15,
+  "tests.test_install.Install.test_configure_on_an_installed_instance_is_409_and_runs_nothing": 0.53,
+  "tests.test_install.Install.test_doctor_from_loopback_keeps_its_lines_and_leaves_the_clone_not_installed": 0.52,
+  "tests.test_install.Install.test_install_routes_are_refused_off_the_lan": 0.52,
+  "tests.test_install.Install.test_instance_save_on_an_instance_rewrites_the_keys_sent_keeps_the_rest_and_commits": 0.65,
+  "tests.test_install.Install.test_instance_save_on_the_guildery_writes_only_what_changed": 0.54,
+  "tests.test_install.Install.test_instance_save_refuses_a_bad_value_and_touches_nothing": 0.54,
+  "tests.test_instance_conf.InstanceConf.test_guildery_instance_conf_names_another_file": 1.43,
+  "tests.test_instance_conf.InstanceConf.test_instance_conf_overrides_and_the_console_reads_it": 0.89,
+  "tests.test_instance_conf.InstanceConf.test_instance_dir_is_the_home_without_instance_and_instance_with_its_conf": 1.2,
+  "tests.test_instance_conf.InstanceConf.test_without_instance_conf_the_values_are_todays": 0.88,
+  "tests.test_instance_mauricio.Mauricio.test_json_valid": 0.32,
+  "tests.test_instance_mauricio.Mauricio.test_name_roster_modules": 0.11,
+  "tests.test_instance_mauricio.Mauricio.test_no_product_name_in_the_instance": 0.13,
+  "tests.test_instance_new.InstanceNew.test_check_runs_the_instances_bin_test": 20.47,
+  "tests.test_instance_new.InstanceNew.test_demo_instance_is_one_commit_and_its_check_finds_no_inklyne_call": 13.44,
+  "tests.test_instance_new.InstanceNew.test_depts_keep_only_those_in_roster_and_workflows": 3.04,
+  "tests.test_instance_new.InstanceNew.test_here_configures_its_own_clone_once": 6.16,
+  "tests.test_instance_new.InstanceNew.test_here_refuses_an_installed_or_modified_home_and_leaves_it": 13.75,
+  "tests.test_instance_new.InstanceNew.test_refusals_leave_nothing": 0.33,
+  "tests.test_instance_prs.InstancePrs.test_a_card_waiting_for_its_go_leaves_the_pr_open": 0.66,
+  "tests.test_instance_prs.InstancePrs.test_a_closed_card_closes_its_pr_with_a_fixed_text_never_his_note": 0.76,
+  "tests.test_instance_prs.InstancePrs.test_a_landed_card_closes_its_pr_with_the_commits": 0.85,
+  "tests.test_instance_prs.InstancePrs.test_a_new_pr_is_one_message_to_ops_once": 0.65,
+  "tests.test_instance_prs.InstancePrs.test_an_empty_mark_of_an_open_pr_gets_its_branch": 0.72,
+  "tests.test_instance_prs.InstancePrs.test_gh_down_writes_nothing_and_the_next_pass_takes_it": 0.87,
+  "tests.test_instance_prs.InstancePrs.test_his_latest_answer_counts": 0.83,
+  "tests.test_instance_prs.InstancePrs.test_nothing_in_an_instance_or_without_engine_repo": 0.55,
+  "tests.test_instance_request.InstanceRequest.test_one_labelled_issue_on_the_engine_repo_and_nothing_else": 0.83,
+  "tests.test_instance_request.InstanceRequest.test_refused_in_the_mother_without_upstream": 0.58,
+  "tests.test_instance_request.InstanceRequest.test_refused_with_an_unknown_scope": 0.56,
+  "tests.test_instance_request.InstanceRequest.test_refused_without_an_instance_name": 0.54,
+  "tests.test_land.Land.test_a_bin_test_killed_by_a_signal_once_is_run_again_and_lands": 1.86,
+  "tests.test_land.Land.test_a_bin_test_killed_twice_is_refused_1_signal_with_main_untouched": 2.67,
+  "tests.test_land.Land.test_a_failing_bin_test_is_still_3": 1.75,
+  "tests.test_land.Land.test_a_fast_run_lands_then_the_whole_suite_runs_in_the_background": 2.62,
+  "tests.test_land.Land.test_a_run_that_was_the_whole_suite_starts_no_background_one": 1.73,
+  "tests.test_land.Land.test_a_service_not_running_before_the_merge_lands_unrestarted_and_named": 3.06,
+  "tests.test_land.Land.test_a_test_file_deleted_or_renamed_is_refused_before_its_bin_test_runs": 2.06,
+  "tests.test_land.Land.test_an_ordinary_branch_lands_under_mains_judge": 2.45,
+  "tests.test_land.Land.test_fewer_tests_than_the_last_landing_is_refused_until_restored": 4.32,
+  "tests.test_land.Land.test_no_lock_wait_refuses_at_once_while_held_and_lands_once_free": 1.98,
+  "tests.test_land.Land.test_the_judge_and_the_tests_land_like_any_file": 2.18,
+  "tests.test_land.Land.test_the_whole_suite_failing_after_the_merge_tells_the_director_and_reverts_nothing": 2.95,
+  "tests.test_land.LandConsole2.test_a_bridge_console_or_lib_change_restarts_the_gateway_and_a_responder_change_does_not": 4.74,
+  "tests.test_land.LandConsole2.test_a_console2_change_is_built_before_the_merge_then_swapped_and_restarted": 3.7,
+  "tests.test_land.LandConsole2.test_a_console2_inactive_after_the_restart_reverts_the_landing_and_puts_the_old_build_back": 5.65,
+  "tests.test_land.LandConsole2.test_a_console2_not_installed_is_not_judged_but_its_build_is_still_checked_and_put_aside": 3.23,
+  "tests.test_land.LandConsole2.test_a_failing_build_refuses_the_landing_with_main_and_the_served_build_untouched": 4.41,
+  "tests.test_land.LandConsole2.test_a_gateway_change_restarts_the_gateway_then_the_console2_without_a_build": 4.68,
+  "tests.test_land.LandConsole2.test_a_gateway_not_running_is_named_not_restarted_on_a_console_change": 2.74,
+  "tests.test_land.LandConsole2.test_other_files_start_no_build_and_restart_no_console2": 2.61,
+  "tests.test_land.LandConsole2.test_the_launcher_alone_restarts_the_console2_and_docs_nothing": 3.41,
+  "tests.test_launchd.LaunchdTest.test_console_skipped_when_a_hand_started_one_holds_the_port": 0.62,
+  "tests.test_launchd.LaunchdTest.test_default_services_stay_tick_and_console": 0.95,
+  "tests.test_launchd.LaunchdTest.test_home_and_path_with_xml_and_sed_characters": 0.76,
+  "tests.test_launchd.LaunchdTest.test_install_writes_and_loads_both_agents": 1.35,
+  "tests.test_launchd.LaunchdTest.test_instance_passed_to_every_agent_when_set": 1.75,
+  "tests.test_launchd.LaunchdTest.test_no_instance_in_the_agents_when_unset": 1.64,
+  "tests.test_launchd.LaunchdTest.test_nothing_off_macos_or_when_off": 0.3,
+  "tests.test_launchd.LaunchdTest.test_plists_lint_when_plutil_exists": 1.71,
+  "tests.test_launchd.LaunchdTest.test_uninstall_unloads_and_removes": 0.78,
+  "tests.test_launchd.LaunchdTest.test_usage": 0.13,
+  "tests.test_launchd.LaunchdTest.test_v2_agents_rendered_with_their_launchers": 1.19,
+  "tests.test_layers.TrackedTree.test_data_paths_are_ignored_by_git": 0.07,
+  "tests.test_layers.TrackedTree.test_no_dead_path": 0.27,
+  "tests.test_modules.ModuleOn.test_empty_list_switches_nothing_off": 0.09,
+  "tests.test_modules.ModuleOn.test_list_read_at_the_call": 0.09,
+  "tests.test_modules.ModuleOn.test_listed_names_are_off": 0.12,
+  "tests.test_modules.ModuleOn.test_only_whole_names_match": 0.12,
+  "tests.test_modules.ModuleOn.test_tabs_and_newlines_separate_names": 0.08,
+  "tests.test_modules.ModuleOn.test_unknown_name_switches_nothing_off": 0.12,
+  "tests.test_no_improve.Compact.test_weekly_and_production_skip": 1.3,
+  "tests.test_no_improve.Spawn.test_another_role_not_refused_for_it": 1.87,
+  "tests.test_no_improve.Spawn.test_improve_refused_force_included": 0.95,
+  "tests.test_no_improve.Spawn.test_improve_resume_refused": 1.13,
+  "tests.test_no_improve.Spawn.test_improve_starts_without_the_file": 1.75,
+  "tests.test_plumbing.Plumbing.test_a_refusal_whose_branch_is_gone_is_residue_not_waiting": 0.2,
+  "tests.test_plumbing.Plumbing.test_a_seen_message_still_in_its_box_is_an_orphan": 0.06,
+  "tests.test_plumbing.Plumbing.test_an_unrouted_message_waits_for_step_2_and_says_where_it_goes": 0.05,
+  "tests.test_plumbing.Plumbing.test_the_queue_age_is_its_oldest_message": 0.07,
+  "tests.test_publish.Publish.test_a_merge_whose_tree_differs_from_the_head_is_refused": 1.5,
+  "tests.test_publish.Publish.test_a_red_dirty_or_missing_make_ci_is_refused": 1.6,
+  "tests.test_publish.Publish.test_a_run_that_died_is_recorded_as_failed_by_the_next_scan": 0.86,
+  "tests.test_publish.Publish.test_an_existing_tag_or_release_is_refused": 1.38,
+  "tests.test_publish.Publish.test_check_lists_every_rule_and_publishes_nothing": 1.18,
+  "tests.test_publish.Publish.test_every_rule_holds_ships_the_merge_commit_without_vps": 1.82,
+  "tests.test_publish.Publish.test_main_moved_past_the_merge_is_refused": 1.53,
+  "tests.test_publish.Publish.test_module_off_refuses_and_scan_does_nothing": 1.14,
+  "tests.test_publish.Publish.test_scan_skips_released_packages_and_lots": 0.81,
+  "tests.test_publish.Publish.test_scan_tries_a_merge_commit_once": 3.05,
+  "tests.test_publish.Publish.test_secrets_absent_or_readable_by_others_are_refused": 1.35,
+  "tests.test_publish.Publish.test_the_command_always_skips_the_vps_and_never_deploys": 2.96,
+  "tests.test_python312.Python312.test_it_prints_an_interpreter_that_is_at_least_3_12": 0.13,
+  "tests.test_release_off.Spawn.test_another_release_not_refused": 2.27,
+  "tests.test_release_off.Spawn.test_conversation_turn_passes": 2.15,
+  "tests.test_release_off.Spawn.test_refused_force_included_then_accepted_once_lifted": 2.2,
+  "tests.test_release_off.Spawn.test_release_from_the_ledger_refused": 1.35,
+  "tests.test_release_off.Spawn.test_session_without_a_known_release_passes": 1.99,
+  "tests.test_release_rename.ReleaseRename.test_a_dry_run_changes_nothing": 3.2,
+  "tests.test_release_rename.ReleaseRename.test_a_failed_step_stops_and_a_rerun_resumes": 6.23,
+  "tests.test_release_rename.ReleaseRename.test_a_provisional_target_or_a_number_to_number_is_refused": 2.15,
+  "tests.test_release_rename.ReleaseRename.test_a_rename_onto_an_existing_release_is_refused": 2.85,
+  "tests.test_release_rename.ReleaseRename.test_a_running_session_on_either_release_refuses_it_by_name": 3.22,
+  "tests.test_release_rename.ReleaseRename.test_number_gives_each_nature_the_next_free_number_at_that_instant": 15.55,
+  "tests.test_release_rename.ReleaseRename.test_swap_moves_every_store_to_the_other_name": 8.44,
+  "tests.test_release_watch_check.Collector.test_a_ci_fast_refused_by_the_disk_waits_on_the_director_while_it_is_short": 0.13,
+  "tests.test_release_watch_check.Collector.test_a_held_start_keeps_the_stamps_it_could_not_evaluate": 0.12,
+  "tests.test_release_watch_check.Collector.test_a_new_finding_wakes_at_once_but_never_during_its_run": 0.11,
+  "tests.test_release_watch_check.Collector.test_a_request_of_another_pr_masks_nothing": 0.07,
+  "tests.test_release_watch_check.Collector.test_cap_reached_waits_for_a_slot": 0.08,
+  "tests.test_release_watch_check.Collector.test_only_the_release_sessions_and_never_its_manager": 0.15,
+  "tests.test_release_watch_check.Collector.test_session_quiet_at_its_bound": 0.23,
+  "tests.test_release_watch_check.Collector.test_starts_held_in_the_spawn_queue_wait_for_capacity": 0.07,
+  "tests.test_roots.Roots.test_instance_folder_without_conf_falls_back_to_legacy_instance": 0.1,
+  "tests.test_roots.Roots.test_instances_mode": 0.08,
+  "tests.test_roots.Roots.test_instances_mode_sources_instance_conf": 0.06,
+  "tests.test_roots.Roots.test_invalid_id_refused": 0.29,
+  "tests.test_roots.Roots.test_legacy_ignores_instances_folder_without_id": 0.07,
+  "tests.test_roots.Roots.test_legacy_instance_folder_unchanged": 0.09,
+  "tests.test_roots.Roots.test_legacy_unchanged": 0.08,
+  "tests.test_roots.Roots.test_state_dir_override": 0.08,
+  "tests.test_roots.Roots.test_unknown_instance_without_legacy_is_an_error": 0.11,
+  "tests.test_spawn_drain.SpawnDrain.test_a_pass_drains_right_after_the_quota": 3.33,
+  "tests.test_spawn_drain.SpawnDrain.test_skip_branch_starts_the_oldest_once_the_gate_opens": 3.16,
+  "tests.test_spawn_drain.SpawnDrain.test_stays_while_spawn_gap_runs": 2.68,
+  "tests.test_spawn_drain.SpawnDrain.test_stays_while_the_machine_is_saturated": 2.43,
+  "tests.test_spawn_queue.SpawnQueue.test_a_direct_start_takes_the_tail_of_a_non_empty_queue_with_the_gate_open": 3.0,
+  "tests.test_spawn_queue.SpawnQueue.test_a_release_manager_starts_past_a_non_empty_queue": 2.5,
+  "tests.test_spawn_queue.SpawnQueue.test_an_empty_queue_and_an_open_gate_start_directly": 2.74,
+  "tests.test_spawn_queue.SpawnQueue.test_force_starts_past_a_non_empty_queue": 2.46,
+  "tests.test_spawn_queue.SpawnQueue.test_pause_holds_the_queue": 1.59,
+  "tests.test_spawn_queue.SpawnQueue.test_the_drain_starts_one_per_call_oldest_first_while_the_gate_is_open": 4.43,
+  "tests.test_stack_want.StackRefresh.test_behind_and_wanted_is_redeployed": 0.87,
+  "tests.test_stack_want.StackRefresh.test_behind_with_final_ci_asked_on_the_tip_is_redeployed": 1.5,
+  "tests.test_stack_want.StackRefresh.test_behind_without_want_nor_final_ci_keeps_its_build": 0.54,
+  "tests.test_stack_want.StackRefresh.test_failed_tip_is_not_retried_even_wanted": 0.63,
+  "tests.test_stack_want.StackRefresh.test_never_deployed_is_deployed_and_behind_one_waits": 1.01,
+  "tests.test_stack_want.StackRefresh.test_want_marks_a_stack_behind_and_a_current_one_drops_it": 0.97,
+  "tests.test_svc.Svc.test_a_bad_command_or_an_unknown_system_calls_nothing": 0.34,
+  "tests.test_svc.Svc.test_darwin_is_active_follows_the_agents_state": 0.83,
+  "tests.test_svc.Svc.test_darwin_start_and_restart_kickstart_the_agent": 0.48,
+  "tests.test_svc.Svc.test_linux_is_active_returns_systemctls_code_and_state": 0.54,
+  "tests.test_svc.Svc.test_linux_restart_is_todays_call_and_its_exit_code": 0.36,
+  "tests.test_svc.Svc.test_linux_start_does_not_block": 0.31,
+  "tests.test_tick_dry.TickDryRun.test_an_auto_start_waiting_in_the_queue_counts_against_auto_max": 7.62,
+  "tests.test_tick_dry.TickDryRun.test_an_objection_in_a_cadrage_wakes_product": 4.91,
+  "tests.test_tick_dry.TickDryRun.test_auto_goes_on_a_new_state_an_old_mail_a_burn_or_an_unreadable_key": 18.53,
+  "tests.test_tick_dry.TickDryRun.test_auto_goes_on_the_projected_loss_late_in_a_week_ahead_of_the_line": 2.72,
+  "tests.test_tick_dry.TickDryRun.test_auto_goes_when_the_week_is_behind_the_line_though_little_is_lost": 2.3,
+  "tests.test_tick_dry.TickDryRun.test_auto_held_while_the_state_is_the_last_mails_and_younger_than_the_cap": 6.41,
+  "tests.test_tick_dry.TickDryRun.test_delivery_mode_runs_no_release_step": 2.32,
+  "tests.test_tick_dry.TickDryRun.test_disk_under_the_warning_mails_the_governor_once_a_day": 5.28,
+  "tests.test_tick_dry.TickDryRun.test_governor_threads_get_a_turn_each_up_to_the_cap": 1.48,
+  "tests.test_tick_dry.TickDryRun.test_governor_turns_max_1_starts_the_oldest_thread_only": 1.43,
+  "tests.test_tick_dry.TickDryRun.test_idle_auto_goes_on_while_more_slots_are_free_than_kept": 1.71,
+  "tests.test_tick_dry.TickDryRun.test_idle_auto_refused_when_free_slots_are_only_the_kept_one": 1.63,
+  "tests.test_tick_dry.TickDryRun.test_launch_outage_holds_the_wake_and_notifies_once": 3.25,
+  "tests.test_tick_dry.TickDryRun.test_lists_the_steps_and_acts_nothing": 2.32,
+  "tests.test_tick_dry.TickDryRun.test_no_auto_when_the_week_is_ahead_of_the_line": 1.68,
+  "tests.test_tick_dry.TickDryRun.test_no_improve_skips_landing_queue_and_instance_prs": 2.32,
+  "tests.test_tick_dry.TickDryRun.test_no_marker_product_itself_or_a_topic_grill_wakes_no_one": 3.9,
+  "tests.test_tick_dry.TickDryRun.test_no_outage_wakes_and_clears_the_stamp": 1.56,
+  "tests.test_tick_dry.TickDryRun.test_ops_run_takes_governor_ops_over_the_governor_default": 2.54,
+  "tests.test_tick_dry.TickDryRun.test_ops_run_without_governor_ops_takes_the_governor_default": 2.61,
+  "tests.test_tick_dry.TickDryRun.test_paused_stops_at_paused": 0.49,
+  "tests.test_tick_dry.TickDryRun.test_quota_unknown_stops_at_4_and_notifies_once_an_hour": 1.09,
+  "tests.test_ux_validation_gate.ConsoleGate.test_a_branch_changed_since_the_validation_asks_again": 0.57,
+  "tests.test_ux_validation_gate.ConsoleGate.test_a_process_card_is_untouched": 0.66,
+  "tests.test_ux_validation_gate.ConsoleGate.test_no_improve_freezes_it": 0.41,
+  "tests.test_ux_validation_gate.ConsoleGate.test_no_note_yet_stays_in_progress": 0.31,
+  "tests.test_ux_validation_gate.ConsoleGate.test_note_delivered_waits_for_him_with_its_pair": 0.4,
+  "tests.test_ux_validation_gate.ConsoleGate.test_only_a_card_to_validate_takes_validate_or_refuse": 0.34,
+  "tests.test_ux_validation_gate.ConsoleGate.test_refuse_needs_a_note_and_goes_to_the_governor": 0.5,
+  "tests.test_ux_validation_gate.ConsoleGate.test_validate_needs_a_pair": 0.31,
+  "tests.test_ux_validation_gate.ConsoleGate.test_validate_writes_the_patch_id_and_logs_it": 0.44,
+  "tests.test_ux_validation_gate.TickGate.test_a_process_card_lands_without_validation": 1.17,
+  "tests.test_ux_validation_gate.TickGate.test_a_ux_card_lands_only_once_validated": 2.5,
+  "tests.test_ux_validation_gate.TickGate.test_a_ux_card_owes_its_proof_even_framed_without_one": 1.11,
+  "tests.test_verify_front.Front.test_a_ci_fast_put_in_front_does_not_yield_to_a_later_make_ci": 9.26,
+  "tests.test_verify_front.Front.test_a_plain_ci_fast_still_yields_to_a_make_ci": 9.2,
+  "tests.test_verify_off.SaturationOff.test_load_still_guards_while_off": 0.16,
+  "tests.test_verify_off.SaturationOff.test_queue_depth_counts_while_on": 0.15,
+  "tests.test_verify_off.SaturationOff.test_queue_depth_ignored_for_a_verify_free_role": 0.48,
+  "tests.test_verify_off.SaturationOff.test_queue_depth_ignored_while_off": 0.08,
+  "tests.test_verify_off.VerifyOff.test_run_in_the_slot_finishes_the_next_waits": 3.41,
+  "tests.test_verify_off.VerifyOff.test_takes_nothing_while_off_then_drains_once_on": 0.34,
+  "tests.test_verify_prefetch.Prefetch.test_busy_lane_asks_nothing": 0.17,
+  "tests.test_verify_prefetch.Prefetch.test_head_green_in_the_ledger_is_answered_and_release_merge_sees_it": 0.21,
+  "tests.test_verify_prefetch.Prefetch.test_head_with_a_result_or_a_worktree_elsewhere_asks_nothing": 0.17,
+  "tests.test_verify_prefetch.Prefetch.test_idle_lane_queues_one_ready_release_pr_then_nothing_while_it_waits": 0.39,
+  "tests.test_verify_prefetch.Prefetch.test_review_must_be_ready_and_newer_than_the_last_commit": 0.98,
+  "tests.test_verify_prefetch.Prefetch.test_stage_draft_blocked_or_conflicting_pr_asks_nothing": 0.71
+ }
+}

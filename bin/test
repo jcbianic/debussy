@@ -1,9 +1,16 @@
 #!/usr/bin/env bash
 # test — the Guildery's own tests, run from the root of the tree this script sits in
 # (the home, or a worktree: each tests itself).
-#   bin/test
-# Python: unittest over tests/**/test_*.py; then Node: node --test over
-# tests/**/*.test.mjs, if there are any. Hermetic: GUILDERY_HOME unset and no
+#   bin/test                  the whole suite
+#   bin/test --fast [FILE…]   the core and the tests FILE… touch (tests/impact.json; an
+#                             unmapped path: the whole suite); no FILE: the branch's changes
+#   bin/test --record         the whole suite, then bin/lib/test-durations.json rewritten
+#   GUILDERY_TEST_JOBS=N      units run at a time (default: the cores)
+# The runner is bin/lib/suite.py: the Python tests (tests/**/test_*.py, as `unittest discover
+# -s tests -t .` finds them) and the Node ones (tests/**/*.test.mjs, node --test) in parallel
+# processes, one per test module (per class for a long one), the longest first, each with its
+# own TMPDIR; only the failures' output is printed, then a recap and the counts bin/land reads
+# (`Ran N tests`, `# tests M`, `Suite T tests`). Hermetic: GUILDERY_HOME unset and no
 # bytecode written; the tests make their own throwaway home (tests/support.py
 # tmp_home) and never read the live one, nor the network, nor a service.
 # Nor a real agent: a throwaway folder heads PATH with a fake claude and omp
@@ -12,9 +19,10 @@
 # fails the run, the calls listed.
 # No git config of the machine either (GIT_CONFIG_GLOBAL, GIT_CONFIG_NOSYSTEM): a developer's
 # tag.gpgsign / commit.gpgsign made the tests' throwaway repos ask for a signature and a message.
-# Exit: 0 all passed; else the code of the first runner that failed; 1 if they
-# passed but an agent was called.
-# bin/land runs it before every landing (step 3b): a failure refuses it, code 3.
+# Exit: 0 all passed; 128+n a test process killed by signal n; else 1 a Python test failed,
+# else the Node runner's code; 1 if they passed but an agent was called.
+# bin/land runs `bin/test --fast <touched files>` before every landing (step 3b): a failure
+# refuses it, code 3; the full suite then runs in the background after the merge.
 set -euo pipefail
 [ "${BASH_VERSINFO[0]}" -ge 5 ] || { echo "bin/test: refused, bash >= 5 is required (this is $BASH_VERSION, macOS's own): brew install bash, with /opt/homebrew/bin before /usr/bin in PATH" >&2; exit 2; }
 cd "$(dirname "$(readlink -f "$0")")/.."
@@ -31,10 +39,7 @@ py=$(bin/lib/python312) || { echo "bin/test: refused, no Python >= 3.12 (see abo
 ln -s "$py" "$fakes/python3"
 export PATH="$fakes:$PATH"
 rc=0
-env -u GUILDERY_HOME GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -t . -p 'test_*.py' || rc=$?
-shopt -s globstar nullglob
-js=(tests/**/*.test.mjs)
-if [ "$rc" -eq 0 ] && [ ${#js[@]} -gt 0 ]; then env -u GUILDERY_HOME GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 node --test 'tests/**/*.test.mjs' || rc=$?; fi
+env -u GUILDERY_HOME GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 PYTHONDONTWRITEBYTECODE=1 python3 bin/lib/suite.py "$@" || rc=$?
 if [ -s "$calls" ]; then
   echo "bin/test: a real agent was called during the tests (a test without its own stub):" >&2
   sed 's/^/  /' "$calls" >&2

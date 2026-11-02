@@ -8,10 +8,11 @@
 #  2b. refused (3) if the branch deletes or renames a file under tests/
 #  3. checks on the files the branch touches: bash -n (shell, guildery.conf),
 #     python3 -m py_compile (Python), node --check (bridge/console/*.js,
-#     bin/lib/*.mjs), jq empty (*.json); then 3b. bin/test in the worktree,
-#     whatever the branch touches (hermetic: no live home, no network, no service);
+#     bin/lib/*.mjs), jq empty (*.json); then 3b. `bin/test --fast <touched files>` in the
+#     worktree: the core and the tests those files touch (tests/impact.json; a path it does
+#     not map: the whole suite) (hermetic: no live home, no network, no service);
 #     killed by a signal (exit > 128): run once more, killed again: refused (1, signal);
-#     fewer tests than the last land.ok: refused (3)
+#     the suite's count (`Suite N tests`, else the tests run) below the last land.ok's: refused (3)
 #  3d. console2/ touched (its gateway console2/gateway/ and *.md apart): the console v2's
 #     production build, bin/console2 build, in the branch's worktree, BEFORE the merge and
 #     into console2/.output.new beside whatever serves (pnpm install --frozen-lockfile when
@@ -30,6 +31,12 @@
 #     revert is always clean.)
 #  6. remove the worktree and the branch
 #  7. one event land.ok / land.refused in memory/log/events/<Paris day>.jsonl
+#  8. the test run at 3b a fast one (`bin/test: fast run`): the whole suite on the landed
+#     commit, in the background (bin/land --full-suite, its own session), in a detached
+#     worktree .worktrees/land-full-<sha>, one such run at a time (runtime/land-full.lock,
+#     never the landing's lock); its log in runtime/land-full/. Event land.full_ok, or
+#     land.full_failed and the Director told (bin/notify): never a revert, he decides.
+#     LAND_FULL_SUITE=0: none.
 # Exit: 0 landed · 1 refused before anything (usage, no branch or worktree,
 # uncommitted work in the worktree, home not on a clean main, nothing to land,
 # lock timeout, main moved meanwhile, bin/test killed by a signal twice)
@@ -46,9 +53,11 @@
 set -uo pipefail
 
 main() {
-  local here home slug
+  local here home slug mode=land full_sha=""
   local -a args=("$@")
   here=$(dirname "$(readlink -f "$0")")
+  # bin/land --full-suite <slug> <sha>: step 8, started by a landing, never by hand.
+  if [ "${1:-}" = --full-suite ] && [ $# -eq 3 ]; then mode=full; full_sha=$3; set -- "$2"; fi
   slug=${1:-}
   if [ $# -ne 1 ] || [ -z "$slug" ]; then echo "usage: bin/land <slug>" >&2; exit 1; fi
   home=$(git -C "$here" rev-parse --path-format=absolute --git-common-dir) || exit 1
@@ -79,6 +88,44 @@ main() {
     exit "$1"
   }
   flat() { local s=${1//$'\n'/ }; echo "${s% }"; }
+  full_suite() { # sha: step 8, the whole suite on the landed commit $sha, in the background
+    local sha=$1 dir log rc=0 try out t0 ms n msg
+    commits=$(git -C "$home" rev-parse --short "$sha" 2>/dev/null) || commits=$sha
+    landed=true
+    dir="$home/.worktrees/land-full-${sha:0:12}"
+    mkdir -p "$home/runtime/land-full"
+    log="$home/runtime/land-full/$slug-${sha:0:12}.log"
+    alert() { # reason detail: the event, then the Director told (no revert: he decides)
+      event land.full_failed "$1" "$2"
+      [ ! -x "$home/bin/notify" ] || "$home/bin/notify" "bin/land $slug : la suite complète a échoué après le landing (${sha:0:7}, déjà dans main, rien n'est annulé) : $2" </dev/null >/dev/null 2>&1 8>&- || true
+    }
+    exec 8>>"$home/runtime/land-full.lock"
+    flock -w 7200 8 || { alert lock "runtime/land-full.lock held for 2 h: the whole suite not run on ${sha:0:12}"; return; }   # one whole suite at a time: two at once on the same cores only slow both
+    rm -rf "$dir"; git -C "$home" worktree prune 8>&- 2>/dev/null || true
+    if ! out=$(git -C "$home" worktree add -q --detach "$dir" "$sha" 2>&1 8>&-); then
+      alert worktree "no worktree for the whole suite: $(flat "${out:0:300}")"; return
+    fi
+    for try in 1 2; do
+      t0=$(date +%s%N); rc=0
+      (cd "$dir" && bin/test </dev/null >"$log" 2>&1 8>&-) || rc=$?
+      [ "$rc" -gt 128 ] && [ "$try" = 1 ] || break
+    done
+    ms=$(( ($(date +%s%N) - t0) / 1000000 ))
+    out=$(cat "$log")
+    n=$(tests_counted <<< "$out")
+    checks="tests: $n ($((ms / 1000)).$((ms % 1000 / 100)) s, full)"$'\n'
+    # Its own throwaway checkout: what the tests left in it (builds, deps) is nobody's work.
+    git -C "$home" worktree remove --force "$dir" 8>&- 2>/dev/null || { rm -rf "$dir"; git -C "$home" worktree prune 8>&- 2>/dev/null; }
+    if [ "$rc" -eq 0 ]; then event land.full_ok "" ""; return; fi
+    msg=$(grep -m 5 -E '^(FAIL|ERROR): |^not ok |^✖ |^bin/test: ' <<< "$out" | grep -v '^bin/test: [0-9]* of ') || msg=$(tail -n 3 <<< "$out")
+    alert test "bin/test exit $rc: $(flat "${msg:0:400}"); log $log"
+  }
+  # The suite's count in a bin/test output: its `Suite N tests` (a fast run too), else the tests run.
+  tests_counted() {
+    awk '/^Suite [0-9]+ tests?$/ { s = $2 } /^Ran [0-9]+ tests? in / { n += $2 } /^(ℹ|#) tests [0-9]+$/ { n += $3 }
+      END { print (s != "" ? s : n + 0) }'
+  }
+  [ "$mode" = full ] && { full_suite "$full_sha"; exit 0; }
   # git with the lock's fd closed, so a background `gc --auto` never holds it.
   g() { git -C "$1" "${@:2}" 9>&-; }
   busy() { # a merge, rebase, cherry-pick or revert in progress in worktree $1
@@ -178,7 +225,7 @@ main() {
   local rc try
   for try in 1 2; do
     t0=$(date +%s%N); rc=0
-    out=$(cd "$wt" && bin/test </dev/null 2>&1 9>&-) || rc=$?
+    out=$(cd "$wt" && bin/test --fast ${fs[@]+"${fs[@]}"} </dev/null 2>&1 9>&-) || rc=$?
     [ "$rc" -gt 128 ] && [ "$try" = 1 ] || break
     echo "land $slug: bin/test killed by a signal (exit $rc), running it again" >&2
   done
@@ -191,9 +238,11 @@ main() {
     refuse 3 test "bin/test failed, nothing merged: $(flat "${msg:0:400}")"
   fi
   ms=$(( ($(date +%s%N) - t0) / 1000000 )); secs="$((ms / 1000)).$((ms % 1000 / 100)) s"
-  n=$(awk '/^Ran [0-9]+ tests? in / { n += $2 } /^(ℹ|#) tests [0-9]+$/ { n += $3 } END { print n + 0 }' <<< "$out")
-  checks+="tests: $n ($secs)"$'\n'
-  echo "land $slug: tests ok ($n in $secs)"
+  n=$(tests_counted <<< "$out")
+  local fast=false
+  grep -q '^bin/test: fast run' <<< "$out" && fast=true
+  checks+="tests: $n ($secs$($fast && echo ", fast"))"$'\n'
+  echo "land $slug: tests ok ($n in $secs$($fast && echo ", fast: the whole suite after the merge"))"
   # Fewer tests than at the last landing: some were taken out, refused like 2b.
   local last
   last=$(cat "$home"/memory/log/events/*.jsonl 2>/dev/null | grep -F '"kind":"land.ok"' \
@@ -345,6 +394,16 @@ main() {
   # 7. Record it.
   event land.ok "" "$cleanup"
   echo "land $slug: landed $(flat "$commits")"
+
+  # 8. A fast test run: the whole suite on what landed, in the background, in a session of its own.
+  if $fast && [ "${LAND_FULL_SUITE:-1}" != 0 ]; then
+    local -a detach=()
+    command -v setsid >/dev/null && detach=(setsid)
+    mkdir -p "$home/runtime/land-full"
+    ${detach[@]+"${detach[@]}"} "$home/bin/land" --full-suite "$slug" "$new" \
+      </dev/null >>"$home/runtime/land-full/runs.log" 2>&1 9>&- &
+    echo "land $slug: the whole suite runs in the background (runtime/land-full/, event land.full_ok or land.full_failed)"
+  fi
 }
 
 main "$@"

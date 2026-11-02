@@ -252,6 +252,74 @@ echo "Ran 3 tests in 0.001s"
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual((self.home / "lib.txt").read_text(), "fewer\n")
 
+    def fast_bin_test(self):
+        """A bin/test that knows --fast: notes its arguments, a fast run of one test whose suite
+        counts tests/cases; the whole suite fails while tests/full-fail exists."""
+        return f"""#!/usr/bin/env bash
+cd "$(dirname "$(readlink -f "$0")")/.."
+echo "$*" >> "{self.tmp}/bin-test.args"
+if [ "${{1:-}}" = --fast ]; then
+  echo "bin/test: fast run, 1 of 3 units"; echo "Ran 1 test in 0.001s"; echo "Suite $(grep -c . tests/cases) tests"; exit 0
+fi
+[ ! -e tests/full-fail ] || {{ echo "FAIL: test_full (tests.full)"; exit 1; }}
+echo "Ran $(grep -c . tests/cases) tests in 0.001s"
+"""
+
+    def wait_event(self, kind, timeout=30):
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            got = [e for e in self.events() if e["kind"] == kind]
+            if got:
+                return got[-1]
+            time.sleep(0.2)
+        self.fail(f"no {kind} event within {timeout}s: {[e['kind'] for e in self.events()]}")
+
+    def test_a_fast_run_lands_then_the_whole_suite_runs_in_the_background(self):
+        self.branch("quick", {"bin/test": self.fast_bin_test(), "lib.txt": "quick\n"})
+        r = self.land("quick")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("the whole suite runs in the background", r.stdout)
+        ok = [e for e in self.events() if e["kind"] == "land.ok"][-1]
+        # the suite's count (Suite 3), not the one test the fast run ran
+        self.assertIn("tests: 3 (", " ".join(ok["checks"]))
+        self.assertIn("fast", " ".join(ok["checks"]))
+        full = self.wait_event("land.full_ok")
+        self.assertIn("tests: 3 (", " ".join(full["checks"]))
+        self.assertEqual(full["slug"], "quick")
+        args = (self.tmp / "bin-test.args").read_text().splitlines()
+        self.assertEqual(args[0].split()[0], "--fast")
+        self.assertEqual(sorted(args[0].split()[1:]), ["bin/test", "lib.txt"])
+        self.assertEqual(args[1], "")   # the whole suite: no argument
+        self.assertEqual(list((self.home / ".worktrees").glob("land-full-*")), [])
+
+    def test_the_whole_suite_failing_after_the_merge_tells_the_director_and_reverts_nothing(self):
+        told = self.tmp / "notify.log"
+        (self.home / "bin/notify").write_text(f'#!/bin/sh\necho "$*" >> "{told}"\n')
+        (self.home / "bin/notify").chmod(0o755)
+        self.git("add", "bin/notify")
+        self.git("commit", "-qm", "notify stand-in")
+        self.branch("late", {"bin/test": self.fast_bin_test(), "tests/full-fail": "1\n", "lib.txt": "late\n"})
+        r = self.land("late")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        landed = self.git("rev-parse", "main")
+        failed = self.wait_event("land.full_failed")
+        self.assertEqual((failed["reason"], failed["landed"], failed["slug"]), ("test", True, "late"))
+        self.assertIn("FAIL: test_full (tests.full)", failed["detail"])
+        end = time.monotonic() + 10
+        while not told.exists() and time.monotonic() < end:
+            time.sleep(0.1)
+        self.assertIn("la suite complète a échoué", told.read_text())
+        self.assertEqual(self.git("rev-parse", "main"), landed)
+        self.assertEqual((self.home / "lib.txt").read_text(), "late\n")
+        self.assertEqual(list((self.home / ".worktrees").glob("land-full-*")), [])
+
+    def test_a_run_that_was_the_whole_suite_starts_no_background_one(self):
+        self.branch("whole", {"lib.txt": "whole\n"})
+        r = self.land("whole")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("background", r.stdout)
+        self.assertFalse((self.home / "runtime/land-full").exists())
+
     def test_a_service_not_running_before_the_merge_lands_unrestarted_and_named(self):
         # macOS: the console started by hand is no launchd agent, svc says it inactive. uname says
         # Linux so svc goes through the shim on any host, never a real service manager.
