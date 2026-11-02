@@ -1,0 +1,72 @@
+"""github_fake: FakeGithub, the in-memory Github for tests (same contract as GhCli)."""
+from __future__ import annotations
+
+from typing import Any
+
+from guildery.repository.github import GithubError
+
+
+class FakeGithub:
+    """PRs and issues as gh's JSON rows (`state` OPEN|CLOSED|MERGED, `baseRefName`, `headRefName`,
+    `labels` [{name}], `milestone` {title}); `rest` maps an api path to its answer. `fail` makes every
+    call raise. `merged` and `bodies` record the writes, `calls` every verb."""
+
+    def __init__(self, repo: str = "o/r", *, prs: list[dict] | None = None, issues: list[dict] | None = None,
+                 rest: dict[str, Any] | None = None, fail: str = ""):
+        self.repo, self._prs, self._issues, self.rest, self.fail = repo, list(prs or []), list(issues or []), dict(rest or {}), fail
+        self.calls: list[tuple] = []
+        self.merged: list[tuple[int, str]] = []
+        self.bodies: dict[int, str] = {}
+
+    def prs(self, *, base=None, head=None, state="open", label=None, fields, limit=100):
+        self._enter("prs", base, head, state, label)
+        rows = [p for p in sorted(self._prs, key=lambda p: -p["number"])
+                if (base is None or p.get("baseRefName") == base) and (head is None or p.get("headRefName") == head)
+                and (state == "all" or p.get("state", "OPEN").lower() == state)
+                and (label is None or label in [x["name"] for x in p.get("labels") or []])]
+        return [_project(p, fields) for p in rows[:limit]]
+
+    def pr(self, ref, fields):
+        self._enter("pr", ref)
+        for p in self._prs:
+            if str(p["number"]) == str(ref) or p.get("headRefName") == ref:
+                return _project(p, fields)
+        raise GithubError(f"gh pr view: no pull request found for {ref}")
+
+    def issues(self, *, milestone, state="open", fields, limit=100):
+        self._enter("issues", milestone, state)
+        rows = [i for i in self._issues if (i.get("milestone") or {}).get("title") == milestone
+                and (state == "all" or i.get("state", "OPEN").lower() == state)]
+        return [_project(i, fields) for i in rows[:limit]]
+
+    def api(self, path, *, paginate=False):
+        self._enter("api", path)
+        if path not in self.rest:
+            raise GithubError(f"gh api {path}: HTTP 404")
+        return self.rest[path]
+
+    def merge(self, n, *, sha):
+        self._enter("merge", n, sha)
+        pr = next((p for p in self._prs if p["number"] == n), None)
+        if pr is None or pr.get("state", "OPEN") != "OPEN":
+            raise GithubError(f"gh pr merge: #{n} is not open")
+        if pr.get("headRefOid") != sha:
+            raise GithubError(f"gh pr merge: head of #{n} is not {sha}")
+        pr["state"], pr["mergeCommit"] = "MERGED", {"oid": "merge-" + sha}
+        self.merged.append((n, sha))
+
+    def edit_body(self, n, body):
+        self._enter("edit_body", n)
+        pr = next((p for p in self._prs if p["number"] == n), None)
+        if pr is None:
+            raise GithubError(f"gh pr edit: no pull request {n}")
+        pr["body"] = self.bodies[n] = body
+
+    def _enter(self, verb: str, *args) -> None:
+        self.calls.append((verb, *args))
+        if self.fail:
+            raise GithubError(f"gh {verb}: {self.fail}")
+
+
+def _project(row: dict, fields: str) -> dict:
+    return {k: row[k] for k in fields.split(",") if k in row}

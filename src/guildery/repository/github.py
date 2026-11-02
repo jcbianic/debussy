@@ -1,0 +1,119 @@
+"""github: the Guildery's one door to GitHub.
+
+`Github` is the port (six verbs); `GhCli` is the production adapter (the `gh`
+CLI), `repository.github_fake.FakeGithub` the in-memory one. Every caller used to
+carry its own `subprocess.run(["gh", ...])` wrapper and its own listing of the
+open PRs; they all go through here, so a timeout, a lock, a failure message and
+a short cache are decided once.
+
+    gh = GhCli("owner/repo")
+    for pr in gh.prs(base="release/1.2.3", fields="number,headRefName"): ...
+    gh.merge(42, sha=head)          # squash, refused by GitHub if the head moved
+
+Every failure (gh missing, non-zero exit, timeout, unreadable answer) is a
+`GithubError`, a RuntimeError.
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+import threading
+import time
+from collections.abc import Callable
+from typing import Any, Protocol
+
+GH_LOCK = threading.RLock()   # one gh call at a time per process: they share one rate limit and one token
+
+
+class GithubError(RuntimeError):
+    """A GitHub call that failed, timed out or answered something unreadable."""
+
+
+class Github(Protocol):
+    def prs(self, *, base: str | None = None, head: str | None = None, state: str = "open",
+            label: str | None = None, fields: str, limit: int = 100) -> list[dict]:
+        """PRs, newest first; `state` open|closed|merged|all; `fields` gh's --json list."""
+
+    def pr(self, ref: int | str, fields: str) -> dict:
+        """One PR by number or head branch."""
+
+    def issues(self, *, milestone: str, state: str = "open", fields: str, limit: int = 100) -> list[dict]:
+        """The issues of a milestone (its title)."""
+
+    def api(self, path: str, *, paginate: bool = False) -> Any:
+        """A read-only REST GET (`repos/o/r/milestones?state=open`); paginated: one flat list."""
+
+    def merge(self, n: int, *, sha: str) -> None:
+        """Squash-merge PR `n` if its head is still `sha`."""
+
+    def edit_body(self, n: int, body: str) -> None:
+        """Replace PR `n`'s description."""
+
+
+class GhCli:
+    """The `gh` CLI as a Github. `gh` is looked up in PATH unless `exe` says otherwise; reads are
+    answered from a `ttl`-second cache (any write empties it)."""
+
+    def __init__(self, repo: str, *, exe: str = "gh", timeout: float = 60, ttl: float = 5.0,
+                 clock: Callable[[], float] = time.monotonic):
+        self.repo, self.exe, self.timeout, self.ttl, self._clock = repo, exe, timeout, ttl, clock
+        self._cache: dict[tuple, tuple[float, Any]] = {}
+
+    # -- reads
+    def prs(self, *, base=None, head=None, state="open", label=None, fields, limit=100):
+        args = ["pr", "list", "-R", self.repo]
+        for flag, value in (("--base", base), ("--head", head), ("--label", label)):
+            if value:
+                args += [flag, value]
+        return self._json([*args, "--state", state, "--limit", str(limit), "--json", fields])
+
+    def pr(self, ref, fields):
+        return self._json(["pr", "view", str(ref), "-R", self.repo, "--json", fields])
+
+    def issues(self, *, milestone, state="open", fields, limit=100):
+        return self._json(["issue", "list", "-R", self.repo, "--milestone", milestone, "--state", state,
+                           "--limit", str(limit), "--json", fields])
+
+    def api(self, path, *, paginate=False):
+        if not paginate:
+            return self._json(["api", path])
+        out = self._run(["api", path, "--paginate", "--jq", ".[]"], cache=True)   # one JSON value per line
+        try:
+            return [json.loads(line) for line in out.splitlines() if line.strip()]
+        except ValueError as e:
+            raise GithubError(f"gh api {path}: unreadable answer ({e})") from e
+
+    # -- writes
+    def merge(self, n, *, sha):
+        self._run(["pr", "merge", str(n), "-R", self.repo, "--squash", "--match-head-commit", sha], cache=False)
+
+    def edit_body(self, n, body):
+        self._run(["pr", "edit", str(n), "-R", self.repo, "--body-file", "-"], cache=False, stdin=body)
+
+    # -- inside
+    def _json(self, args: list[str]):
+        out = self._run(args, cache=True)
+        try:
+            return json.loads(out or "null")
+        except ValueError as e:
+            raise GithubError(f"gh {' '.join(args[:2])}: unreadable answer ({e})") from e
+
+    def _run(self, args: list[str], *, cache: bool, stdin: str | None = None) -> str:
+        key = tuple(args)
+        with GH_LOCK:
+            if cache and self.ttl > 0 and (hit := self._cache.get(key)) and self._clock() - hit[0] < self.ttl:
+                return hit[1]
+            try:
+                feed = {"input": stdin} if stdin is not None else {"stdin": subprocess.DEVNULL}
+                p = subprocess.run([self.exe, *args], capture_output=True, text=True, timeout=self.timeout, **feed)
+            except subprocess.TimeoutExpired as e:
+                raise GithubError(f"gh {' '.join(args[:2])}: timed out after {self.timeout:g}s") from e
+            except OSError as e:
+                raise GithubError(f"gh {' '.join(args[:2])}: {e}") from e
+            if p.returncode:
+                raise GithubError(f"gh {' '.join(args[:3])}: {(p.stderr or p.stdout).strip()[:300]}")
+            if cache:
+                self._cache[key] = (self._clock(), p.stdout)
+            else:
+                self._cache.clear()
+            return p.stdout
