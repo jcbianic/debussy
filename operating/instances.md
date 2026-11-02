@@ -336,6 +336,12 @@ On `main` the engine runs on Linux, under the systemd user units of
    10 min. Services are then started and checked with `bin/lib/svc
    start|restart|is-active <unit>` (systemctl on Linux, launchctl on macOS); a
    templated unit (`guildery-compact@…`, `guildery-stack@…`) has no plist.
+4. `bin/test` (what `bin/land` runs) is green on macOS with the `PATH` of step 2
+   and `python3` ≥ 3.12 first in it (macOS's is 3.9): 873 tests, 9 skipped (the
+   ones that read `/proc`), about 13 min. It runs with no git config of the
+   machine (`GIT_CONFIG_GLOBAL=/dev/null`, so a `tag.gpgsign` is harmless) and
+   needs no particular locale: the engine reads `vm.loadavg` under `LC_ALL=C`
+   (a French `3,46` once held every start as « machine saturée »).
 
 Then the console's login: `operating/runtime.md` § Console.
 
