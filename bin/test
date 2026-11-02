@@ -17,6 +17,10 @@
 # (each writes its call to the folder's calls file and exits 1), so a test that
 # reaches the agent without its own stub spends nothing, and any call written
 # fails the run, the calls listed.
+# Nor the instance of whoever runs it: guildery.conf exports GUILDERY_INSTANCE, INSTANCE_DIR,
+# CORE_DIR and STATE_DIR, so a bin/land started from an instance's process (mauricio's tick) handed
+# them down and every throwaway home's guildery.conf exited 1 (« GUILDERY_INSTANCE 'mauricio' has no
+# …/instance.conf »): unset, with GUILDERY_INSTANCE_CONF and GUILDERY_STATE_DIR, for every runner.
 # No git config of the machine either (GIT_CONFIG_GLOBAL, GIT_CONFIG_NOSYSTEM): a developer's
 # tag.gpgsign / commit.gpgsign made the tests' throwaway repos ask for a signature and a message.
 # Exit: 0 all passed; 128+n a test process killed by signal n; else 1 a Python test failed,
@@ -26,6 +30,7 @@
 set -euo pipefail
 [ "${BASH_VERSINFO[0]}" -ge 5 ] || { echo "bin/test: refused, bash >= 5 is required (this is $BASH_VERSION, macOS's own): brew install bash, with /opt/homebrew/bin before /usr/bin in PATH" >&2; exit 2; }
 cd "$(dirname "$(readlink -f "$0")")/.."
+unset GUILDERY_INSTANCE GUILDERY_INSTANCE_CONF GUILDERY_STATE_DIR INSTANCE_DIR CORE_DIR STATE_DIR
 fakes=$(mktemp -d "${TMPDIR:-/tmp}/guildery-test.XXXXXX")
 trap 'rm -rf "$fakes"' EXIT
 calls=$fakes/calls
