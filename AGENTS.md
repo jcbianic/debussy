@@ -18,9 +18,17 @@ Not concerned: what the running Guildery writes as part of its job (journal,
 stewards, `operating/release-priorities.json`): in place, as its prompts say.
 The product repo (inklyne) has its own flow (`norms/L5-quality.md`).
 
+**Director, 2026-11-02.** Worktrees live in **`.worktrees/`, inside the
+Guildery's folder** (`$GUILDERY_HOME/.worktrees/<slug>`, git-ignored), never as
+siblings of the home. One per task, removed once its branch is landed (`bin/land`
+does it) or abandoned: a finished branch leaves no folder behind, only its
+commits. `git worktree list` is the inventory; clean up what no running process
+uses (`git worktree remove`, never `--force` on uncommitted work). The same goes
+for every repository the Guildery works on.
+
 ## Procedure
-1. **Worktree**, a sibling of the home, one per task:
-   `git -C "$GUILDERY_HOME" worktree add ../guildery-<slug> -b <slug> main`.
+1. **Worktree**, inside the home's `.worktrees/`, one per task:
+   `git -C "$GUILDERY_HOME" worktree add .worktrees/<slug> -b <slug> main`.
 2. **Work and commit there.** Scripts run from the worktree resolve
    `GUILDERY_HOME` to it (`guildery.conf`): an empty runtime and bridge, a safe
    place for smoke tests that never reaches the live Guildery. `gh` still

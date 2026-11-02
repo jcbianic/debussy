@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # land — land one Guildery branch into main (AGENTS.md § Procedure), one at a time.
-#   bin/land <slug>   the branch <slug> and its worktree (../guildery-<slug>)
+#   bin/land <slug>   the branch <slug> and its worktree (.worktrees/<slug>, found by branch name)
 # The home is the repository's main worktree, whichever worktree this runs from;
 # the judge is always the home's bin/land: run from anywhere else, it execs it.
 #  1. lock runtime/land.lock, waiting LAND_LOCK_WAIT_S (default 300) at most

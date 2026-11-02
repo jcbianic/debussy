@@ -1,4 +1,6 @@
 .DS_Store
+# Worktrees of the Guildery's own work (AGENTS.md, Director 2026-11-02): inside the home, never versioned.
+.worktrees/
 *.log
 .swarm_*/
 bridge/inbox/*

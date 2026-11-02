@@ -983,7 +983,7 @@ get the other answers, in the card's conversation (thread `proposal-<id>`,
   the id). Spawn one session to apply it, in the Guildery home, never in the
   product repo: `bin/guildery spawn improve-<id> --item proposal-<id> --dept ops
   --model slow --budget 12 -- "<the proposal JSON, verbatim> Apply exactly this change to the files it names, nothing
-  else, following AGENTS.md: worktree ../guildery-improve-<id>, commit there. End with a short summary
+  else, following AGENTS.md: worktree .worktrees/improve-<id> (in the home), commit there. End with a short summary
   of the diff and the commit; commit, do not merge."`. When the card carries `proof` (`types`, ids of
   `operating/proofs.json` for `amélioration`, and `screens` for `capture-console`), add to that prompt: « Proof:
   <its proof JSON>. Produce each type by its `how` in operating/proofs.json and deliver it in the home, not the
