@@ -8553,6 +8553,7 @@ class Plain(Handler):
 class Server(ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
     allow_reuse_address = True
+    request_queue_size = 64   # the default 5 resets simultaneous connections on macOS (Linux queues them): phones and parallel logins
     tls = None   # ssl.SSLContext when TLS is on
 
     def finish_request(self, request, client_address):
