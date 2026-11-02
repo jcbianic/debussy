@@ -40,6 +40,7 @@ from pathlib import Path
 
 HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
+from roster import prompt_path   # noqa: E402
 import release_steps as RS   # noqa: E402
 import release_sync          # noqa: E402
 
@@ -109,7 +110,7 @@ def start(version: str) -> str:
             return f"script: {script['summary']}"
     msgs = RS.box_messages()
     talk = RS.conversation(msgs, f"straighten-{version}")
-    lines = [(HOME / "operating/prompts/straightener.md").read_text(), "\n## This run",
+    lines = [prompt_path(HOME, "straightener").read_text(), "\n## This run",
              f"- GUILDERY_HOME: {HOME}",
              f"- Product repo: {C['INKLYNE_REPO']} (`gh -R {C['INKLYNE_REPO']} …`)"]
     br = RS.branch(version)

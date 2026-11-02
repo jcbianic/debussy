@@ -41,4 +41,4 @@ exec claude --channels plugin:discord@claude-plugins-official \
   --model "$MODEL_default" --permission-mode "$PERMISSION_MODE" \
   --name guildery:responder \
   --allowedTools "${allowed[@]}" \
-  --append-system-prompt "$(cat "$GUILDERY_HOME/operating/prompts/responder.md")"
+  --append-system-prompt "$(cat "$(prompt_path responder)")"

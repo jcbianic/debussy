@@ -1206,7 +1206,7 @@ if [ "$rc" = 1 ]; then model=scout; fi
 # Built by act: a dry run reads no conversation for it.
 prompt="$RUNTIME/governor.prompt.md"
 governor_prompt() {
-  cat "$GUILDERY_HOME/operating/prompts/governor.md"
+  cat "$(prompt_path governor)"
   printf '\n## Now\n%s UTC · %s Paris\n' "$(date -u '+%F %H:%M')" "$(LC_ALL=C TZ=Europe/Paris date '+%a %F %H:%M')"
   printf -- '- Release branch: `%s` · product repo: `%s` (`gh -R %s …`), checkout `%s`\n' \
     "$RELEASE_BRANCH" "$INKLYNE_REPO" "$INKLYNE_REPO" "$INKLYNE_DIR"

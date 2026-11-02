@@ -28,9 +28,9 @@ mapfile -t msgs < <(grep -lx "thread: $thread" "$box"/*.md 2>/dev/null | xargs -
 [ ${#msgs[@]} -gt 0 ] || { echo "nothing for $agent in $thread"; exit 0; }
 
 if [ "$agent" = governor ]; then
-  role=governor budget=$SESSION_BUDGET_USD persona="$GUILDERY_HOME/operating/prompts/governor.md"
+  role=governor budget=$SESSION_BUDGET_USD persona="$(prompt_path governor)"
 else
-  role="dept-$agent" budget=$DEPT_BUDGET_USD persona="$GUILDERY_HOME/operating/prompts/department.md"
+  role="dept-$agent" budget=$DEPT_BUDGET_USD persona="$(prompt_path department)"
 fi
 
 # Model role and effort: the Director's setting for this conversation, else his
@@ -118,7 +118,7 @@ prompt="$RUNTIME/converse-$agent.prompt.md"
     posted=$("$here/conversation" --thread "$thread" --since "$since" --agent "$agent")
     [ -z "$posted" ] || printf '\n## Posted in this conversation since your last turn\n\n%s\n' "$posted"
   else
-    cat "$persona"; printf '\n'; cat "$GUILDERY_HOME/operating/prompts/conversation.md"
+    cat "$persona"; printf '\n'; cat "$(prompt_path conversation)"
     now
     [ "$agent" = governor ] || printf '\n## Your department\n```json\n%s\n```\n' "$(jq . <<<"$row")"
     charter="$INSTANCE_DIR/departments/$agent/charter.md"   # the instance's, else the engine's model (guildery.conf § Instance); the governor's too

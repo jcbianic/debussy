@@ -8,6 +8,9 @@
 # low<medium<high<xhigh<max: effort:small one step below E, effort:medium or no
 # label (gh failing included) E, effort:large/epic one step above, bounded to
 # low and max. A --effort given here wins. Not for --deps.
+# Delivery mode (DELIVERY_BASE set, guildery.conf): --release defaults to it, it
+# alone is taken without the release/ prefix, no grill gate, and the Guildery
+# only fetches origin/<base>: absent, exit 3, never created nor pushed.
 # --release defaults to RELEASE_BRANCH. A release branch that doesn't exist yet
 # is cut from origin/main and pushed (the Guildery owns release/*, README §5).
 # Refused while the release's grill hasn't passed (bin/grill gate, Director
@@ -82,7 +85,7 @@ if [ "${1:-}" = --deps ]; then
   trap 'rm -f "$prompt"' EXIT
   {
     printf 'Dependency update %s: the Dependabot lots of %s for inklyne\n\n' "$branch" "$month"
-    cat "$GUILDERY_HOME/operating/prompts/builder.md"
+    cat "$(prompt_path builder)"
     printf '\n## This run: a dependency lot (overrides the steps above where they differ)\n'
     printf -- '- GUILDERY_HOME: %s\n- Branch: %s (worktree: %s), the PR head; base branch: `main`\n' \
       "$GUILDERY_HOME" "$branch" "$wt"
@@ -105,7 +108,7 @@ fi
 
 issue=${1:?issue number required}; branch=${2:?branch required}; specialist=${3:?specialist required}
 shift 3
-release=$RELEASE_BRANCH; routine=""; spawn_opts=()
+release=${DELIVERY_BASE:-$RELEASE_BRANCH}; routine=""; spawn_opts=()
 while [ $# -gt 0 ]; do
   case $1 in
     --release) release=${2:?--release needs a branch}; shift 2 ;;
@@ -113,8 +116,12 @@ while [ $# -gt 0 ]; do
     *) spawn_opts+=("$1"); shift ;;
   esac
 done
-case $release in release/*|auto/*) ;; *) release="release/$release" ;; esac
-[[ $release =~ ^(release/.+|auto/[0-9]{4}-[0-9]{2}-[0-9]{2}(-[0-9]+)?)$ ]] || { echo "bad --release: $release (auto/<YYYY-MM-DD>[-<n>])" >&2; exit 2; }
+# Delivery mode (DELIVERY_BASE, guildery.conf): that branch, and only it, is taken as it is.
+delivery=0; [ -z "$DELIVERY_BASE" ] || [ "$release" != "$DELIVERY_BASE" ] || delivery=1
+if [ "$delivery" = 0 ]; then
+  case $release in release/*|auto/*) ;; *) release="release/$release" ;; esac
+  [[ $release =~ ^(release/.+|auto/[0-9]{4}-[0-9]{2}-[0-9]{2}(-[0-9]+)?)$ ]] || { echo "bad --release: $release (auto/<YYYY-MM-DD>[-<n>])" >&2; exit 2; }
+fi
 scope=""
 if [ -n "$routine" ]; then
   [[ $release == auto/* ]] || { echo "--routine is for auto/<YYYY-MM-DD> only, not $release" >&2; exit 2; }
@@ -122,15 +129,21 @@ if [ -n "$routine" ]; then
 fi
 wt="$INKLYNE_DIR/.claude/worktrees/$branch"
 
-if [[ $release != auto/* ]]; then
+if [[ $release != auto/* && $delivery = 0 ]]; then
   "$here/grill" gate "$release" || { echo "refusing to build #$issue on $release: its grill comes first" >&2; exit 4; }
 fi
 
-git -C "$INKLYNE_DIR" fetch -q origin main
-if ! git -C "$INKLYNE_DIR" fetch -q origin "$release" 2>/dev/null; then
-  git -C "$INKLYNE_DIR" push -q origin "origin/main:refs/heads/$release"
-  git -C "$INKLYNE_DIR" fetch -q origin "$release"
-  echo "cut $release from origin/main" >&2
+if [ "$delivery" = 1 ]; then
+  # The delivery base is the product's: fetched, never created nor pushed.
+  git -C "$INKLYNE_DIR" fetch -q origin "$release" 2>/dev/null ||
+    { echo "delivery base $release: origin/$release is absent (fetch failed); the Guildery never creates or pushes it" >&2; exit 3; }
+else
+  git -C "$INKLYNE_DIR" fetch -q origin main
+  if ! git -C "$INKLYNE_DIR" fetch -q origin "$release" 2>/dev/null; then
+    git -C "$INKLYNE_DIR" push -q origin "origin/main:refs/heads/$release"
+    git -C "$INKLYNE_DIR" fetch -q origin "$release"
+    echo "cut $release from origin/main" >&2
+  fi
 fi
 if [ ! -d "$wt" ]; then
   # A cloud relaunch takes up the branch its session pushed; anywhere else, a new branch off the release.
@@ -161,9 +174,12 @@ prompt=$(mktemp)
 trap 'rm -f "$prompt"' EXIT
 {
   printf 'Build inklyne #%s on %s (%s)\n\n' "$issue" "$branch" "$specialist"
-  cat "$GUILDERY_HOME/operating/prompts/builder.md"
+  cat "$(prompt_path builder)"
   printf '\n## This run\n- GUILDERY_HOME: %s\n- Issue: #%s (%s)\n- Branch: %s (worktree: %s)\n- Release branch: %s\n- Specialist: %s\n' \
     "$GUILDERY_HOME" "$issue" "$INKLYNE_REPO" "$branch" "$wt" "$release" "$specialist"
+  if [ "$delivery" = 1 ]; then
+    printf -- '- Delivery base: `%s` (DELIVERY_BASE): the branch is cut from origin/%s and the PR targets it; no release, no milestone. Never push or merge into it.\n' "$release" "$release"
+  fi
   if [[ $release == auto/* ]]; then
     printf -- '- Auto branch (norms/L5-quality.md § « Branches auto/<date> »): the PR targets `%s`, no milestone, label `auto`.' "$release"
     if [ -n "$routine" ]; then

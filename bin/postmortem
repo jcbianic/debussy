@@ -23,6 +23,7 @@ from pathlib import Path
 
 HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
+from roster import prompt_path   # noqa: E402
 import release_steps as RS   # noqa: E402
 
 C = RS.conf("INKLYNE_REPO", "INKLYNE_DIR")
@@ -84,7 +85,7 @@ def start(version: str) -> str:
         raise RuntimeError(f"{version} is not archived: {e}") from e
     msgs = RS.box_messages()
     m = rel.get("merged_main") or {}
-    lines = [(HOME / "operating/prompts/postmortem.md").read_text(), "\n## This run",
+    lines = [prompt_path(HOME, "postmortem").read_text(), "\n## This run",
              f"- GUILDERY_HOME: {HOME}",
              f"- Product repo: {C['INKLYNE_REPO']} (`gh -R {C['INKLYNE_REPO']} …`); its checkout, read-only: "
              f"`git -C {C['INKLYNE_DIR']} …` (fetch is fine, nothing else that writes)",

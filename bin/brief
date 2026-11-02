@@ -22,6 +22,7 @@ from pathlib import Path
 
 HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
+from roster import prompt_path   # noqa: E402
 from asks import BRIEFS, parse_asks, read_brief   # noqa: E402
 
 SESSIONS = HOME / "runtime/sessions"
@@ -56,7 +57,7 @@ def spawn(ask: dict) -> str:
     redo = BRIEFS / f"{key}.redo"
     note = redo.read_text().strip() if redo.exists() else ""
     prev = read_brief(key)
-    lines = [(HOME / "operating/prompts/director-reader.md").read_text(), "\n## This run",
+    lines = [prompt_path(HOME, "director-reader").read_text(), "\n## This run",
              f"- GUILDERY_HOME: {HOME} (your working directory)", f"- Product repo: {REPO}",
              f"- Ask key: `{key}` → write `bridge/briefs/{key}.json`",
              "\n## The ask, as the governor wrote it\n", ask["raw"]]

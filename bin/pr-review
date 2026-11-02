@@ -40,7 +40,7 @@ prompt=$(mktemp)
 trap 'rm -f "$prompt"' EXIT
 {
   printf 'Review inklyne PR #%s (%s)\n\n' "$pr" "$branch"
-  cat "$GUILDERY_HOME/operating/prompts/reviewer.md"
+  cat "$(prompt_path reviewer)"
   printf '\n## This run\n- GUILDERY_HOME: %s\n- PR: #%s (%s)\n- Issue: #%s\n- Branch: %s (worktree: %s)\n- Release branch: %s\n' \
     "$GUILDERY_HOME" "$pr" "$INKLYNE_REPO" "$issue" "$branch" "$wt" "$base"
   [ -z "$floor" ] || printf -- '- Stack floor: base %s is the head of open PR #%s\n' "$base" "$floor"

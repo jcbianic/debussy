@@ -14,7 +14,7 @@ depts=$(awk '/^departments:/ {sub(/^departments:[ \t]*/, ""); print; exit}' "$f"
 case ${depts:-all} in all) ids=$(jq -r '.departments[] | select(.id != "governor") | .id' "$ROSTER") ;; *) ids=$(tr ',' '\n' <<<"$depts" | tr -d ' ') ;; esac
 prompt="$RUNTIME/committee-$(basename "$f" .md).prompt.md"
 {
-  cat "$GUILDERY_HOME/operating/prompts/committee.md"
+  cat "$(prompt_path committee)"
   printf '\n## Now\n%s UTC · %s Paris · product repo `%s`, checkout `%s`\n' \
     "$(date -u '+%F %H:%M')" "$(LC_ALL=C TZ=Europe/Paris date '+%a %F %H:%M')" "$INKLYNE_REPO" "$INKLYNE_DIR"
   printf '\n## Convocation (`%s`)\n' "${f#"$GUILDERY_HOME"/}"; cat "$f"

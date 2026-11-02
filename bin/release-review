@@ -55,6 +55,7 @@ from pathlib import Path
 
 HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
+from roster import prompt_path   # noqa: E402
 import release_steps as RS   # noqa: E402
 import auto_scope as AS   # noqa: E402  (an objective's file scope: bin/lib/auto_scope.py)
 
@@ -131,7 +132,7 @@ def start(version: str, prs: list[int] | None = None, preview: tuple | None = No
     grill = None if lot else RS.read_doc(RS.GRILLS, version, "questions")
     rnd = int((prev or {}).get("round") or 0) + 1
     ms = "" if lot else RS.milestone(C["INKLYNE_REPO"], version)
-    lines = [(HOME / "operating/prompts/release-reviewer.md").read_text(), "\n## This run",
+    lines = [prompt_path(HOME, "release-reviewer").read_text(), "\n## This run",
              f"- GUILDERY_HOME: {HOME}",
              f"- Product repo: {C['INKLYNE_REPO']} (`gh -R {C['INKLYNE_REPO']} …`)",
              (f"- **Lot auto** (see *Lot auto*): `{version}`, branch `auto/{lot[1]}`, head `{head}`, no milestone; "

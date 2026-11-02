@@ -84,6 +84,7 @@ from pathlib import Path
 
 HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
+from roster import prompt_path   # noqa: E402
 import release_steps as RS   # noqa: E402
 
 C = RS.conf("INKLYNE_REPO", "INKLYNE_DIR")
@@ -111,7 +112,7 @@ def start(version: str) -> str:
     scope = RS.conversation(msgs, f"scope-{version}")
     ms = RS.milestone(C["INKLYNE_REPO"], version)
     rnd = int((prev or {}).get("round") or 0) + 1
-    lines = [(HOME / "operating/prompts/griller.md").read_text(), "\n## This run",
+    lines = [prompt_path(HOME, "griller").read_text(), "\n## This run",
              f"- GUILDERY_HOME: {HOME} (your working directory)",
              f"- Product repo: {C['INKLYNE_REPO']} (`gh -R {C['INKLYNE_REPO']} …`); the Director's checkout, read only: {C['INKLYNE_DIR']}",
              f"- Release: `{version}`, branch `release/{version}`, "
@@ -198,7 +199,7 @@ def judge(version: str, doc: dict, todo: list[str], msgs: list[dict]) -> str:
     rnd = series(doc)
     talk = RS.conversation(msgs, f"grill-{version}")
     scope = RS.conversation(msgs, f"scope-{version}")
-    lines = [(HOME / "operating/prompts/grill-judge.md").read_text(), "\n## This run",
+    lines = [prompt_path(HOME, "grill-judge").read_text(), "\n## This run",
              f"- GUILDERY_HOME: {HOME} (your working directory)",
              f"- Product repo: {C['INKLYNE_REPO']} (`gh -R {C['INKLYNE_REPO']} …`, read only); the Director's checkout, read only: {C['INKLYNE_DIR']}",
              f"- Release: `{version}`; the grill: `bridge/grills/{version}.json`, series (round) {rnd}",
@@ -499,7 +500,7 @@ def topic_start(name: str, dept: str = "") -> str:
     note = req.read_text().strip() if req.exists() else ""
     talk = RS.conversation(RS.box_messages(), f"grill-{name}")
     rnd = int((prev or {}).get("round") or 0) + 1
-    lines = [(HOME / "operating/prompts/topic-griller.md").read_text(), "\n## This run",
+    lines = [prompt_path(HOME, "topic-griller").read_text(), "\n## This run",
              f"- GUILDERY_HOME: {HOME} (your working directory)",
              f"- Product repo: {C['INKLYNE_REPO']} (`gh -R {C['INKLYNE_REPO']} …`, read only); the Director's checkout, read only: {C['INKLYNE_DIR']}",
              f"- Topic: `{name}`, « {subj} »",

@@ -104,6 +104,7 @@ from zoneinfo import ZoneInfo
 
 HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
+from roster import prompt_path   # noqa: E402
 import asks as A             # noqa: E402
 import factory as F          # noqa: E402
 import release_steps as RS   # noqa: E402
@@ -486,7 +487,7 @@ def scan() -> dict | None:
             prev = resumable(st.get("session"))
             thread = run([str(HOME / "bin/conversation"), "--current", f"release-{v}"]) or f"release-{v}"
             body = facts(v, pr, why, results, pending, stack, st, thread)
-            prompt = body if prev else (HOME / "operating/prompts/release-manager.md").read_text() + body
+            prompt = body if prev else prompt_path(HOME, "release-manager").read_text() + body
             rc, out = spawn(v, prompt, prev)
             if rc == 0:
                 st.update(session=out, woken_at=now, hash=h,
@@ -867,7 +868,7 @@ def check(prs: dict | None = None, dry: bool = False) -> None:
         thread = run([str(HOME / "bin/conversation"), "--current", f"release-{v}"]) or f"release-{v}"
         pr = (prs if prs is not None else prs_to_main() or {}).get(v)
         body = check_facts(snap, found, new, due, pr, thread, now, st)
-        prompt = body if prev else (HOME / "operating/prompts/release-manager.md").read_text() + body
+        prompt = body if prev else prompt_path(HOME, "release-manager").read_text() + body
         rc, out = spawn(v, prompt, prev)
         if rc == 0:
             reported = held | {k: now for k in found}

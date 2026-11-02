@@ -161,7 +161,7 @@ case $mode in
   daily)
     out="memory/log/daily/$day.md"
     {
-      cat "$GUILDERY_HOME/operating/prompts/compact-daily.md"
+      cat "$(prompt_path compact-daily)"
       printf '\n## Day\n%s (Paris). Write `%s`.\n\n## Stats (computed, trust these numbers)\n```json\n' "$day" "$out"
       "$here/observe" stats "$day" 1
       printf '```\n\n## Governor journal for the day\n'
@@ -176,7 +176,7 @@ case $mode in
   weekly)
     out="memory/log/weekly/$day.md"; props="memory/log/proposals/$day.json"
     {
-      cat "$GUILDERY_HOME/operating/prompts/compact-weekly.md"
+      cat "$(prompt_path compact-weekly)"
       printf '\n## Week\n7 days ending %s (Paris). Write `%s` and `%s`.\n\n## Stats (computed, trust these numbers)\n```json\n' \
         "$day" "$out" "$props"
       "$here/observe" stats "$day" 7
@@ -206,7 +206,7 @@ case $mode in
     prompt="$RUNTIME/compact/production-$day-p$n.prompt.md"
     note="$RUNTIME/compact/production-note.txt"
     {
-      cat "$GUILDERY_HOME/operating/prompts/production-analyst.md"
+      cat "$(prompt_path production-analyst)"
       printf '\n## Run\nPass %s of %s (Paris), on the 7 days ending that day. Write `%s` and `%s`; proposal ids `%s-p%s-<k>`.\n' \
         "$n" "$day" "$out" "$props" "$day" "$n"
       printf '\n## Production stats (computed by bin/lib/production.py, trust these numbers)\n```json\n'
