@@ -36,6 +36,10 @@ IS_INSTANCE = (ROOT / "operating/NO_BUILD").exists() and subprocess.run(
     ["git", "-C", str(ROOT), "ls-files", "--error-unmatch", "operating/NO_BUILD"], capture_output=True).returncode == 0
 
 
+# Tests that start a real doctor and a real tick (about 20 s each) run only when GUILDERY_SLOW is set (bin/test --slow).
+SLOW = unittest.skipUnless(os.environ.get("GUILDERY_SLOW"), "slow: set GUILDERY_SLOW=1 (bin/test --slow)")
+
+
 @unittest.skipIf(os.environ.get("INSTANCE_NEW_CHECK"), "inside an instance's --check")
 @unittest.skipIf(IS_INSTANCE, "this tree is an instance (operating/NO_BUILD committed): the engine runs these")
 class InstanceNew(unittest.TestCase):
@@ -127,6 +131,9 @@ class InstanceNew(unittest.TestCase):
             self.assertEqual(json.loads((home / f).read_text()), json.loads((ROOT / f).read_text()), f)
         self.assertEqual(roster_path(home), home / "departments/roster.json")   # and the engine's is the one read
 
+    @SLOW
+    def test_demo_instance_check_runs_a_real_doctor_and_tick_and_finds_no_inklyne_call(self):
+        home = self.new()
         # Its bin/test is not run here (it would be this whole suite again, most of its duration): see test_check_runs_the_instances_bin_test.
         r = self.run_script("--check", str(home), env={**self.env, "INSTANCE_CHECK_SKIP_TEST": "1"})
         self.assertIn("test: skipped", r.stdout)
@@ -145,7 +152,11 @@ class InstanceNew(unittest.TestCase):
         stub = home / "bin/test"   # stands for the instance's suite: the check runs it and reports its "Ran" line
         stub.write_text('#!/bin/sh\necho "Ran 7 tests in 0.1s"\n')
         stub.chmod(0o755)
+        for name in ("doctor", "tick"):   # the check's own steps 1 and 3 (real ones: the slow test above); here they only have to pass
+            (home / "bin" / name).write_text("#!/bin/sh\necho stub\nexit 0\n")
         r = self.run_script("--check", str(home))
+        self.assertIn("doctor: ok", r.stdout)
+        self.assertIn("tick: ok", r.stdout)
         self.assertIn("test: ok (Ran 7 tests in 0.1s)", r.stdout)
         stub.write_text("#!/bin/sh\necho boom\nexit 3\n")
         r = self.run_script("--check", str(home))
@@ -192,26 +203,40 @@ class InstanceNew(unittest.TestCase):
         self.assertEqual(r.returncode, 2, r.stderr)
         self.assertEqual(os.listdir(self.tmp / "full"), ["x"])
 
+    _src = _base = None   # per class: this tree as a repository, and one clone of it, made once (git clone is most of these tests' time)
+
     def source(self) -> Path:
         """This tree as a repository: its HEAD, plus its uncommitted and untracked files in one more
         commit, so that a clone of it runs the bin/instance-new under test."""
-        src = self.tmp / "source"
-        subprocess.run(["git", "clone", "-q", str(ROOT), str(src)], check=True, env=self.env)
-        changed = self.git(ROOT, "ls-files", "-z", "-m", "-o", "--exclude-standard").split("\0")
-        for f in filter(None, changed):
-            if (ROOT / f).is_file():
-                (src / f).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(ROOT / f, src / f)
-            else:
-                (src / f).unlink(missing_ok=True)
-        if self.git(src, "status", "--porcelain"):
-            subprocess.run(["git", "-C", str(src), "add", "-A"], check=True, env=self.env)
-            subprocess.run(["git", "-C", str(src), "commit", "-q", "-m", "tree under test"], check=True, env=self.env)
-        return src
+        cls = type(self)
+        if cls._src is None:
+            root = Path(tempfile.mkdtemp(prefix="guildery-test-src-"))
+            cls.addClassCleanup(shutil.rmtree, root, True)
+            src = root / "source"
+            subprocess.run(["git", "clone", "-q", str(ROOT), str(src)], check=True, env=self.env)
+            changed = self.git(ROOT, "ls-files", "-z", "-m", "-o", "--exclude-standard").split("\0")
+            for f in filter(None, changed):
+                if (ROOT / f).is_file():
+                    (src / f).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(ROOT / f, src / f)
+                else:
+                    (src / f).unlink(missing_ok=True)
+            if self.git(src, "status", "--porcelain"):
+                subprocess.run(["git", "-C", str(src), "add", "-A"], check=True, env=self.env)
+                subprocess.run(["git", "-C", str(src), "commit", "-q", "-m", "tree under test"], check=True, env=self.env)
+            subprocess.run(["git", "clone", "-q", str(src), str(root / "base")], check=True, env=self.env)
+            subprocess.run(["git", "-C", str(root / "base"), "gc", "-q"], check=True, env=self.env)   # few files to copy
+            cls._src, cls._base = src, root / "base"
+        return cls._src
 
     def clone(self, src: Path, name: str) -> Path:
+        """A fresh clone of src (origin = src): a copy of the one clone made once, as git clone would leave it."""
+        self.assertEqual(src, self.source())
         home = self.tmp / name
-        subprocess.run(["git", "clone", "-q", str(src), str(home)], check=True, env=self.env)
+        # macOS: /bin/cp -c clones the files (copy-on-write), where a creation per file is what costs; elsewhere a plain copy.
+        if subprocess.run(["/bin/cp", "-cR", str(type(self)._base), str(home)], capture_output=True).returncode != 0:
+            shutil.rmtree(home, True)
+            shutil.copytree(type(self)._base, home, symlinks=True)
         return home
 
     def here(self, home: Path, *args) -> subprocess.CompletedProcess:
