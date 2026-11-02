@@ -22,6 +22,22 @@ from tests.support import load_script, tmp_home
 
 RR = load_script("release-review")
 RS = RR.RS
+from guildery.repository.github_fake import FakeGithub   # noqa: E402  (src/ is on sys.path since release_steps)
+
+
+class Window(FakeGithub):
+    """The test's PRs and issues; a listing with no base only reaches the latest PRs (`test.old` are out of its window)."""
+
+    def __init__(self, test):
+        super().__init__("o/r", prs=test.prs, rest={"repos/o/r/milestones?state=open&per_page=100": [{"title": V}]})
+        self.test = test
+
+    def prs(self, *, base=None, **kw):
+        rows = super().prs(base=base, **kw)
+        return rows if base else [r for r in rows if r["number"] not in self.test.old]
+
+    def issues(self, **kw):
+        return [{"number": n} for n in self.test.issues]
 
 V, BR = "1.4.5", "release/1.4.5"
 ROLE = f"release-review-{V}"
@@ -104,7 +120,7 @@ class AutoPreReview(unittest.TestCase):
         c.start()
         self.addCleanup(c.stop)
         self.spawns = []
-        self.patch(RR, "gh", self.gh)
+        self.patch(RR, "GH", Window(self))
         self.patch(RS, "spawn", lambda d, v, role, prompt, opts: self.spawns.append(v) or f"sid{len(self.spawns)}")
         self.patch(RS, "milestone", lambda repo, v: v)
 
@@ -112,16 +128,6 @@ class AutoPreReview(unittest.TestCase):
         p = mock.patch.object(obj, name, value)
         p.start()
         self.addCleanup(p.stop)
-
-    def gh(self, *args):
-        if args[0] == "api":
-            return [{"title": V}]
-        if args[0] == "issue":
-            return [{"number": n} for n in self.issues]
-        if args[1] == "view":
-            return dict(self.pr(int(args[2])))
-        base = args[args.index("--base") + 1] if "--base" in args else None
-        return [dict(p) for p in self.prs if (p["baseRefName"] == base if base else p["number"] not in self.old)]
 
     def pr(self, n: int) -> dict:
         return next(p for p in self.prs if p["number"] == n)
@@ -242,7 +248,7 @@ class LotAudit(unittest.TestCase):
         self.spawns = []
         pr = {"number": 2983, "state": "OPEN", "baseRefName": "main", "headRefName": LOT_BR, "headRefOid": "",
               "body": "", "closingIssuesReferences": []}
-        self.patch(RR, "gh", lambda *args: [dict(pr)])
+        self.patch(RR, "GH", FakeGithub("o/r", prs=[pr]))
         self.patch(RS, "spawn", lambda d, v, role, prompt, opts: self.spawns.append(v) or f"sid{len(self.spawns)}")
 
     patch = AutoPreReview.patch

@@ -76,6 +76,7 @@ ARCHIVES = HOME / "bridge/archives"        # bin/postmortem: <x.y.z>.release.jso
 # it has no milestone (improve-2026-10-06-d32: bin/tick syncs it on main like a
 # release).
 from guildery.domain.release_model import AUTO_LOT, NATURES, NUMBER, PROVISIONAL, TOPIC, VERSION  # noqa: E402,F401
+from guildery.repository.github import GhCli, GithubError  # noqa: E402
 UNSETTLED = ("later", "dig")   # an answer that leaves the question open
 TALK_MAX_CHARS = 60_000
 # Shape after the cadrage (improve-2026-10-06-d46): releases whose scope the
@@ -245,11 +246,9 @@ def open_issues(version: str):
         title = milestone(repo, version) if repo else ""
         if not title:
             return None
-        out = subprocess.run(["gh", "issue", "list", "-R", repo, "--milestone", title, "--state", "open",
-                              "--json", "number", "--limit", "500"], capture_output=True, text=True, timeout=60)
         try:
-            return sorted(i["number"] for i in json.loads(out.stdout)) if out.returncode == 0 else None
-        except (ValueError, TypeError, KeyError):
+            return sorted(i["number"] for i in GhCli(repo).issues(milestone=title, fields="number", limit=500))
+        except (GithubError, TypeError, KeyError):
             return None
     return _memo(("issues", version), read)
 
@@ -447,7 +446,7 @@ def stacked(br: str, open_prs: list[dict]) -> list[tuple[dict, int | None]]:
     return list(members.values())
 
 
-def release_prs(gh, repo: str, br: str, state: str, fields: str, moves: dict,
+def release_prs(gh, br: str, state: str, fields: str, moves: dict,
                 kept: dict | None = None, keep_s: float = 0) -> list[dict]:
     """The PRs of a release branch `br`, newest first (improve-2026-10-25-d1):
     read by their base, never in a window of the latest created PRs (a PR
@@ -455,10 +454,10 @@ def release_prs(gh, repo: str, br: str, state: str, fields: str, moves: dict,
     moves.json (`moves`: {number: branch}) files merged PRs whose recorded base
     is another branch: those it files elsewhere are dropped, those it files
     under `br` are read by number (merged only, once). `gh` is the caller's
-    (raises on failure): the list's failure raises; a moved PR's does not, it
+    Github (raises on failure): the list's failure raises; a moved PR's does not, it
     keeps its last row in `kept` ({number: (monotonic, row)}, read again after
     keep_s) or is missing."""
-    prs = [p for p in gh("pr", "list", "-R", repo, "--base", br, "--state", state, "--limit", "200", "--json", fields)
+    prs = [p for p in gh.prs(base=br, state=state, limit=200, fields=fields)
            if moves.get(str(p["number"]), br) == br]
     seen = {p["number"] for p in prs}
     kept = {} if kept is None else kept
@@ -467,7 +466,7 @@ def release_prs(gh, repo: str, br: str, state: str, fields: str, moves: dict,
         hit = kept.get(n)
         if not hit or time.monotonic() - hit[0] >= keep_s:
             try:
-                p = gh("pr", "view", str(n), "-R", repo, "--json", view)
+                p = gh.pr(n, view)
                 hit = kept[n] = (time.monotonic(), p if isinstance(p, dict) and p.get("state") == "MERGED" else None)
             except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired):
                 pass
@@ -478,11 +477,10 @@ def release_prs(gh, repo: str, br: str, state: str, fields: str, moves: dict,
 
 def milestone(repo: str, version: str) -> str:
     """The milestone's title (`1.3.11` or `v1.3.11`), "" if none or GitHub fails."""
-    out = subprocess.run(["gh", "api", f"repos/{repo}/milestones?state=all&per_page=100"],
-                         capture_output=True, text=True, timeout=60)
     try:
-        return next((m["title"] for m in json.loads(out.stdout) if m["title"].lstrip("v") == version), "")
-    except (ValueError, TypeError, KeyError):
+        return next((m["title"] for m in GhCli(repo).api(f"repos/{repo}/milestones?state=all&per_page=100")
+                     if m["title"].lstrip("v") == version), "")
+    except (GithubError, TypeError, KeyError):
         return ""
 
 

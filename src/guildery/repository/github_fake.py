@@ -7,20 +7,20 @@ from guildery.repository.github import GithubError
 
 
 class FakeGithub:
-    """PRs and issues as gh's JSON rows (`state` OPEN|CLOSED|MERGED, `baseRefName`, `headRefName`,
+    """PRs and issues (the lists given are kept, a test may change them later) as gh's JSON rows (`state` OPEN|CLOSED|MERGED, `baseRefName`, `headRefName`,
     `labels` [{name}], `milestone` {title}); `rest` maps an api path to its answer. `fail` makes every
-    call raise. `merged` and `bodies` record the writes, `calls` every verb."""
+    call raise, `unreadable` only the `pr` read of those refs; PRs sort by createdAt, then number. `merged` and `bodies` record the writes, `calls` every verb."""
 
     def __init__(self, repo: str = "o/r", *, prs: list[dict] | None = None, issues: list[dict] | None = None,
-                 rest: dict[str, Any] | None = None, fail: str = ""):
-        self.repo, self._prs, self._issues, self.rest, self.fail = repo, list(prs or []), list(issues or []), dict(rest or {}), fail
+                 rest: dict[str, Any] | None = None, fail: str = "", unreadable: set | None = None):
+        self.repo, self._prs, self._issues, self.rest, self.fail, self.unreadable = repo, prs if prs is not None else [], issues if issues is not None else [], dict(rest or {}), fail, {str(x) for x in unreadable or ()}
         self.calls: list[tuple] = []
         self.merged: list[tuple[int, str]] = []
         self.bodies: dict[int, str] = {}
 
     def prs(self, *, base=None, head=None, state="open", label=None, fields, limit=100):
         self._enter("prs", base, head, state, label)
-        rows = [p for p in sorted(self._prs, key=lambda p: -p["number"])
+        rows = [p for p in sorted(self._prs, key=lambda p: (p.get("createdAt") or "", p["number"]), reverse=True)
                 if (base is None or p.get("baseRefName") == base) and (head is None or p.get("headRefName") == head)
                 and (state == "all" or p.get("state", "OPEN").lower() == state)
                 and (label is None or label in [x["name"] for x in p.get("labels") or []])]
@@ -28,6 +28,8 @@ class FakeGithub:
 
     def pr(self, ref, fields):
         self._enter("pr", ref)
+        if str(ref) in self.unreadable:
+            raise GithubError(f"gh pr view: HTTP 502 on {ref}")
         for p in self._prs:
             if str(p["number"]) == str(ref) or p.get("headRefName") == ref:
                 return _project(p, fields)

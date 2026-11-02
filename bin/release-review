@@ -60,6 +60,8 @@ import release_steps as RS   # noqa: E402
 import auto_scope as AS   # noqa: E402  (an objective's file scope: bin/lib/auto_scope.py)
 
 C = RS.conf("INKLYNE_REPO", "INKLYNE_DIR", "AUTO_PATHS")
+from guildery.repository.github import GhCli   # noqa: E402  (src/ is on sys.path since release_steps)
+GH = GhCli(C["INKLYNE_REPO"], timeout=120)
 ALERT_USD = "5"
 AUTO_EVERY_MIN = 15
 AUTO_STAMP = HOME / "runtime/release-review-auto.last"
@@ -185,13 +187,6 @@ def start(version: str, prs: list[int] | None = None, preview: tuple | None = No
                      "--alert-usd", ALERT_USD])
 
 
-def gh(*args):
-    out = subprocess.run(["gh", *args], capture_output=True, text=True, timeout=120)
-    if out.returncode != 0:
-        raise RuntimeError(f"gh {' '.join(args[:2])}: {out.stderr.strip()[:200]}")
-    return json.loads(out.stdout or "null")
-
-
 def norm(release) -> str:
     return str(release or "").removeprefix("release/").lstrip("v")
 
@@ -279,9 +274,9 @@ def auto() -> None:
                 and not (RS.ARCHIVES / f"auto-{m[1]}.release.json").exists()}
         if not releases and not lots:
             return
-        titles = {m["title"].lstrip("v"): m["title"] for m in gh("api", f"repos/{repo}/milestones?state=open&per_page=100")} \
+        titles = {m["title"].lstrip("v"): m["title"] for m in GH.api(f"repos/{repo}/milestones?state=open&per_page=100")} \
             if releases else {}
-        prs = gh("pr", "list", "-R", repo, "--state", "all", "--limit", "200", "--json", PR_FIELDS)   # the lots' audit
+        prs = GH.prs(state="all", limit=200, fields=PR_FIELDS)   # the lots' audit
     except (RuntimeError, ValueError, subprocess.TimeoutExpired) as e:
         print(f"release-review auto: {e}")
         return
@@ -295,7 +290,7 @@ def auto() -> None:
     for version, head in sorted(releases.items()):
         role = f"release-review-{version}"
         try:   # its PRs by its branch, not in the window of the latest 200 (RS.release_prs)
-            mine = [p for p in RS.release_prs(gh, repo, f"release/{version}", "all", PR_FIELDS, moves)
+            mine = [p for p in RS.release_prs(GH, f"release/{version}", "all", PR_FIELDS, moves)
                     if p["state"] in ("OPEN", "MERGED")]
         except (RuntimeError, ValueError, subprocess.TimeoutExpired) as e:
             print(f"{role} auto: {e}")
@@ -319,8 +314,7 @@ def auto() -> None:
         if same_heads and (last.get("content") or {}).get("bodies") == bodies:
             continue
         try:
-            issues = gh("issue", "list", "-R", repo, "--milestone", titles[version], "--state", "open",
-                        "--limit", "200", "--json", "number")
+            issues = GH.issues(milestone=titles[version], limit=200, fields="number")
         except (RuntimeError, ValueError, subprocess.TimeoutExpired) as e:
             print(f"{role} auto: {e}")
             continue

@@ -9,6 +9,7 @@ from unittest import mock
 
 from tests.support import tmp_home
 import release_steps as RS
+from guildery.repository.github_fake import FakeGithub   # noqa: E402  (src/ is on sys.path since release_steps)
 
 
 class Frontmatter(unittest.TestCase):
@@ -465,25 +466,15 @@ class ReleasePrs(unittest.TestCase):
                                              pr(2700, self.BR, "2026-10-19"), pr(2701, self.BR, "2026-10-19", "OPEN")]}
         for n in range(3000, 3250):   # 250 PRs created since, elsewhere: #1967 is long out of the latest 200
             self.prs[n] = pr(n, "main", "2026-10-24")
-        self.fail, self.views = set(), []
+        self.fake = FakeGithub("o/r", prs=list(self.prs.values()))   # sorts by creation and cuts at the limit, as GitHub does
+        self.fail = self.fake.unreadable
 
-    def gh(self, *args):
-        a = list(args)
-        if a[:2] == ["pr", "view"]:
-            n = int(a[2])
-            self.views.append(n)
-            if n in self.fail:
-                raise RuntimeError("gh pr view: HTTP 502")
-            return dict(self.prs[n])
-        state = a[a.index("--state") + 1]
-        base = a[a.index("--base") + 1] if "--base" in a else None
-        got = [p for p in self.prs.values() if (base is None or p["baseRefName"] == base)
-               and (state == "all" or p["state"] == state.upper())]
-        got.sort(key=lambda p: p["createdAt"], reverse=True)
-        return [dict(p) for p in got[:int(a[a.index("--limit") + 1])]]
+    @property
+    def views(self):
+        return [c[1] for c in self.fake.calls if c[0] == "pr"]
 
     def read(self, moves, br=BR, state="merged", **kw):
-        return [p["number"] for p in RS.release_prs(self.gh, "o/r", br, state, "number,title", moves, **kw)]
+        return [p["number"] for p in RS.release_prs(self.fake, br, state, "number,title", moves, **kw)]
 
     def test_a_pr_created_long_before_its_merge_is_seen(self):
         self.assertEqual(self.read({}), [2700, 1967])
@@ -504,12 +495,12 @@ class ReleasePrs(unittest.TestCase):
 
     def test_a_failed_read_of_a_moved_pr_keeps_its_last_row_or_misses_it(self):
         moves, kept = {"2673": self.BR}, {}
-        self.fail.add(2673)
+        self.fail.add("2673")
         self.assertEqual(self.read(moves, kept=kept), [2700, 1967])   # no row yet: missing, nothing raised
         self.fail.clear()
         self.assertEqual(self.read(moves, kept=kept, keep_s=3600), [2700, 2673, 1967])
         self.assertEqual(self.read(moves, kept=kept, keep_s=3600), [2700, 2673, 1967])
         self.assertEqual(self.views, [2673, 2673])   # kept an hour: not read again
-        self.fail.add(2673)
+        self.fail.add("2673")
         self.assertEqual(self.read(moves, kept=kept, keep_s=0), [2700, 2673, 1967])   # stale, unreadable: the last row
         self.assertEqual(self.views, [2673, 2673, 2673])
