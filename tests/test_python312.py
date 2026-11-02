@@ -13,6 +13,16 @@ class Python312(unittest.TestCase):
         v = subprocess.run([r.stdout.strip(), "-c", "import sys; print(sys.version_info >= (3, 12))"], capture_output=True, text=True)
         self.assertEqual(v.stdout.strip(), "True")
 
+    def test_it_prefers_the_python_version_file_and_warns_once_when_it_falls_back(self):
+        want = (ROOT / ".python-version").read_text().strip()
+        r = subprocess.run([str(ROOT / "bin/lib/python312")], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        v = subprocess.run([r.stdout.strip(), "-c", "import sys; print('%d.%d' % sys.version_info[:2])"], capture_output=True, text=True)
+        if v.stdout.strip() == want:
+            self.assertEqual(r.stderr, "")
+        else:  # no such interpreter on this host: a >= 3.12 one, one warning line
+            self.assertEqual(len(r.stderr.strip().splitlines()), 1, r.stderr)
+
     def test_bin_test_and_bin_land_use_it_not_the_bare_python3(self):
         self.assertIn("bin/lib/python312", (ROOT / "bin/test").read_text())
         land = (ROOT / "bin/land").read_text()

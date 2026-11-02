@@ -191,6 +191,7 @@ def impacted(files, impact, test_paths):
     return want, None
 
 
+WALL_BUDGET_S = 60
 RAN = re.compile(r"^Ran (\d+) tests? in ", re.M)
 DURATION = re.compile(r"^([\d.]+)s\s+\S+ \((\S+)\)$", re.M)
 RESULT = re.compile(r"^(OK|FAILED)(?: \((.*)\))?\s*$", re.M)
@@ -347,6 +348,9 @@ def main():
     if nd:
         print(f"# tests {node_n}")
     print(f"Suite {total + node_n} tests")
+    print(f"Suite wall {secs:.0f}s (budget {WALL_BUDGET_S} s)")
+    if secs > WALL_BUDGET_S:
+        print(f"bin/test: warning: the run took {secs:.0f} s, over the {WALL_BUDGET_S} s budget (not a failure)")
     if a.record and not a.fast:
         record([u for u in done if u.rc == 0], table)
     if not failed:

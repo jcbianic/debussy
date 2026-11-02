@@ -25,6 +25,18 @@
   ".gitignore"
  ],
  "map": {
+  ".python-version": [
+   "tests/test_python312.py"
+  ],
+  "src/": [
+   "tests/test_architecture.py"
+  ],
+  "pyproject.toml": [
+   "tests/test_architecture.py"
+  ],
+  "uv.lock": [
+   "tests/test_architecture.py"
+  ],
   ".claude/": [
    "tests/bin/test_build_cloud.py",
    "tests/bin/test_delivery_base.py",
