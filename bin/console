@@ -6403,6 +6403,7 @@ def build_state() -> dict:
         "console_rev": console_rev(),   # the page offers a reload when it differs from the one it loaded with
         "paused": {"on": PAUSE.exists(), "text": read(PAUSE).strip()[:300]},
         "hardstop": {"on": HARDSTOP.exists(), "text": read(HARDSTOP).strip()[:300]},   # the quota's hard stop, apart from his pause
+        "pace": pace(),   # the header's selector: pause | play | ff | custom (set_pace)
         "discord_off": {"on": DISCORD_OFF.exists(), "text": read(DISCORD_OFF).strip()[:300]},
         "build_off": {"on": NO_BUILD.exists(), "text": read(NO_BUILD).strip()[:300]},
         "improve_off": {"on": NO_IMPROVE.exists(), "text": read(NO_IMPROVE).strip()[:300]},   # auto-amélioration suspendue: the board is frozen
@@ -6692,6 +6693,115 @@ def release_of(version: str, auto_ok: bool = False) -> dict:
     if rel.get("kind") == "deps" or rel.get("kind") == "auto" and not auto_ok:
         raise ValueError(f"{version} : {NO_AUTO}")
     return rel
+
+
+def set_budget(d: dict) -> None:
+    """Write operating/budget.json from an instruction (week, five_hour: {mode, until, cap_pct},
+    max_workers, note) and tell the governor: /api/budget and the header's selector (set_pace)."""
+    # Like PAUSE, a control the deterministic loop reads (guildery.conf), so
+    # it is written directly; the governor also gets the instruction as a
+    # message, to drive accordingly and confirm. Two independent levels,
+    # each with its own deadline: the week's pace and the 5-hour window.
+    note = clean(d.get("note"), 1000)
+    labels = {"week": {"burn": "on consomme la semaine (plus de rythme hebdo, arrêt à 99 %)",
+                       "frugal": "économe : pas de drive, seulement répondre",
+                       "normal": "rythme normal"},
+              "five_hour": {"burn": "on consomme la fenêtre",
+                            "frugal": "on garde la fenêtre",
+                            "normal": "règles normales"}}
+    doc, lines, now = {}, [], datetime.now(PARIS)
+    for k in BUDGET_LEVELS:
+        lv = d.get(k) if isinstance(d.get(k), dict) else {}
+        mode = one_line(lv.get("mode") or "normal", 10)
+        if mode not in labels[k]:
+            raise ValueError("mode inconnu")
+        name = "Semaine" if k == "week" else "Fenêtre de 5 h"
+        if mode == "normal":
+            lines.append(f"- {name} : {labels[k][mode]}.")
+            continue
+        until = parse_ts(clean(lv.get("until"), 40))
+        if not until or until <= now or until > now + timedelta(days=8):
+            raise ValueError(f"échéance invalide pour « {name} » (dans le futur, 8 jours au plus)")
+        doc[k] = {"mode": mode, "until": until.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+        if mode == "frugal" and str(lv.get("cap_pct") or "").isdigit():
+            doc[k]["cap_pct"] = max(1, min(int(lv["cap_pct"]), 99))
+        cap = f", plafond {doc[k]['cap_pct']} %" if "cap_pct" in doc[k] else ""
+        lines.append(f"- {name} jusqu'à {until.astimezone(PARIS).strftime('%a %d %H:%M')} (Paris) : {labels[k][mode]}{cap}.")
+    burn = any(v["mode"] == "burn" for v in doc.values())
+    if burn and str(d.get("max_workers") or "").isdigit():
+        doc["max_workers"] = max(1, min(int(d["max_workers"]), 24))
+    if doc:
+        doc |= {"note": note, "by": "director via console", "at": now_iso()}
+        tmp = BUDGET.with_suffix(".tmp")
+        tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1))
+        os.replace(tmp, BUDGET)
+        body = "**Consigne budget** (guildery.conf) :\n" + "\n".join(lines)
+    else:
+        BUDGET.unlink(missing_ok=True)
+        body = "**Budget : retour au rythme normal** (guildery.conf), semaine et fenêtre de 5 h."
+    week = doc.get("week", {}).get("mode", "normal")
+    if burn and week != "frugal":
+        cfg = workers_cfg()
+        pool = doc.get("max_workers", cfg["pool"])
+        body += (f"\n\nDrive à chaque battement, pool global de {pool} sessions (chantiers et auto-amélioration,"
+                 f" dont {min(cfg['improve'], pool - 1)} réservées à l'auto-amélioration)"
+                 + ("" if week == "burn" else ", tant que la semaine reste dans le rythme") + "."
+                 " Mets du travail en route dès maintenant (governor.md § Drive) et dis-moi ce que tu lances.")
+    elif week == "frugal":
+        body += "\n\nPas de nouveau chantier de toi-même ; réponds seulement à mes messages."
+    if note:
+        body += f"\n\nNote : {note}"
+    write_inbox({"budget": " ".join(f"{k}={doc.get(k, {}).get('mode', 'normal')}" for k in BUDGET_LEVELS)}, body)
+
+
+PACES = ("pause", "play", "ff")   # the header's selector (proposal 2026-11-02-d1): Pause, Lecture, Avance rapide
+
+
+def pace() -> str:
+    """Where the header's selector stands: pause while operating/PAUSE (or the quota's hard stop)
+    is there, ff while both budget levels burn, play while neither has an instruction in force,
+    custom otherwise (a frugal level, a single level burning: Réglages › Budget says which)."""
+    if PAUSE.exists() or HARDSTOP.exists():
+        return "pause"
+    modes = {budget_mode(k) for k in BUDGET_LEVELS}
+    return "ff" if modes == {"burn"} else "play" if modes == {"normal"} else "custom"
+
+
+def set_pace(to: str) -> None:
+    """The header's selector, one gesture on both files: pause = operating/PAUSE; play = no PAUSE
+    (nor the quota's hard stop, like « Reprendre ») and budget.json back to normal; ff = no PAUSE
+    and both levels on burn, each keeping the deadline budget.json already gives it, else its own
+    reset (the 5-hour window's when the week's is unknown, now + 5 h without either). A level
+    already where it should be is not rewritten, so the governor hears only of a change."""
+    if to not in PACES:
+        raise ValueError("rythme inconnu")
+    was = pace()
+    if to == "pause":
+        PAUSE.write_text(f"paused by Director via console {now_iso()}\n")
+    else:
+        PAUSE.unlink(missing_ok=True)
+        HARDSTOP.unlink(missing_ok=True)
+        cur = budget() or {}
+        if to == "play" and any(budget_mode(k) != "normal" for k in BUDGET_LEVELS):
+            set_budget({"note": "Lecture (header) : rythme normal"})   # its message to the governor wakes the tick
+        elif to == "ff" and any(budget_mode(k) != "burn" for k in BUDGET_LEVELS):
+            q, now = quota(), datetime.now(PARIS)
+            fallback = parse_ts(q["five_hour"].get("resets_at") or "")
+            fallback = fallback if fallback and now < fallback <= now + timedelta(days=8) else now + timedelta(hours=5)
+            doc = {"note": "Avance rapide (header) : semaine et fenêtre de 5 h en burn",
+                   "max_workers": str(cur.get("max_workers") or "")}
+            for k in BUDGET_LEVELS:
+                lv = cur.get(k)
+                until = parse_ts(lv["until"]) if lv and lv["active"] else None   # « garder les échéances de budget.json »
+                if not until:
+                    r = parse_ts(q[k].get("resets_at") or "")
+                    until = r if r and now < r <= now + timedelta(days=8) else fallback
+                doc[k] = {"mode": "burn", "until": until.isoformat()}
+            set_budget(doc)
+        else:
+            wake()
+    log_event("pace", **{"from": was, "to": pace(), "asked": to, "by": "director via console"})
+    STATE.bump()
 
 
 def act(path: str, d: dict) -> dict:
@@ -7041,6 +7151,9 @@ def act(path: str, d: dict) -> dict:
         return {"deleted": n}
 
     if path == "/api/pause":
+        if d.get("pace") is not None:   # the header's selector (set_pace); « on » stays État's and Réglages' switch
+            set_pace(one_line(d.get("pace"), 10))
+            return {"paused": PAUSE.exists(), "pace": pace()}
         if d.get("on"):
             PAUSE.write_text(f"paused by Director via console {now_iso()}\n")
         else:   # « Reprendre » lifts the quota's hard stop too (bin/tick wrote it)
@@ -7130,60 +7243,7 @@ def act(path: str, d: dict) -> dict:
         return {"id": mid, "thread": f"committee-{stamp}"}
 
     if path == "/api/budget":
-        # Like PAUSE, a control the deterministic loop reads (guildery.conf), so
-        # it is written directly; the governor also gets the instruction as a
-        # message, to drive accordingly and confirm. Two independent levels,
-        # each with its own deadline: the week's pace and the 5-hour window.
-        note = clean(d.get("note"), 1000)
-        labels = {"week": {"burn": "on consomme la semaine (plus de rythme hebdo, arrêt à 99 %)",
-                           "frugal": "économe : pas de drive, seulement répondre",
-                           "normal": "rythme normal"},
-                  "five_hour": {"burn": "on consomme la fenêtre",
-                                "frugal": "on garde la fenêtre",
-                                "normal": "règles normales"}}
-        doc, lines, now = {}, [], datetime.now(PARIS)
-        for k in BUDGET_LEVELS:
-            lv = d.get(k) if isinstance(d.get(k), dict) else {}
-            mode = one_line(lv.get("mode") or "normal", 10)
-            if mode not in labels[k]:
-                raise ValueError("mode inconnu")
-            name = "Semaine" if k == "week" else "Fenêtre de 5 h"
-            if mode == "normal":
-                lines.append(f"- {name} : {labels[k][mode]}.")
-                continue
-            until = parse_ts(clean(lv.get("until"), 40))
-            if not until or until <= now or until > now + timedelta(days=8):
-                raise ValueError(f"échéance invalide pour « {name} » (dans le futur, 8 jours au plus)")
-            doc[k] = {"mode": mode, "until": until.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
-            if mode == "frugal" and str(lv.get("cap_pct") or "").isdigit():
-                doc[k]["cap_pct"] = max(1, min(int(lv["cap_pct"]), 99))
-            cap = f", plafond {doc[k]['cap_pct']} %" if "cap_pct" in doc[k] else ""
-            lines.append(f"- {name} jusqu'à {until.astimezone(PARIS).strftime('%a %d %H:%M')} (Paris) : {labels[k][mode]}{cap}.")
-        burn = any(v["mode"] == "burn" for v in doc.values())
-        if burn and str(d.get("max_workers") or "").isdigit():
-            doc["max_workers"] = max(1, min(int(d["max_workers"]), 24))
-        if doc:
-            doc |= {"note": note, "by": "director via console", "at": now_iso()}
-            tmp = BUDGET.with_suffix(".tmp")
-            tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1))
-            os.replace(tmp, BUDGET)
-            body = "**Consigne budget** (guildery.conf) :\n" + "\n".join(lines)
-        else:
-            BUDGET.unlink(missing_ok=True)
-            body = "**Budget : retour au rythme normal** (guildery.conf), semaine et fenêtre de 5 h."
-        week = doc.get("week", {}).get("mode", "normal")
-        if burn and week != "frugal":
-            cfg = workers_cfg()
-            pool = doc.get("max_workers", cfg["pool"])
-            body += (f"\n\nDrive à chaque battement, pool global de {pool} sessions (chantiers et auto-amélioration,"
-                     f" dont {min(cfg['improve'], pool - 1)} réservées à l'auto-amélioration)"
-                     + ("" if week == "burn" else ", tant que la semaine reste dans le rythme") + "."
-                     " Mets du travail en route dès maintenant (governor.md § Drive) et dis-moi ce que tu lances.")
-        elif week == "frugal":
-            body += "\n\nPas de nouveau chantier de toi-même ; réponds seulement à mes messages."
-        if note:
-            body += f"\n\nNote : {note}"
-        write_inbox({"budget": " ".join(f"{k}={doc.get(k, {}).get('mode', 'normal')}" for k in BUDGET_LEVELS)}, body)
+        set_budget(d)
         return {"budget": budget()}
 
     if path == "/api/skin":
