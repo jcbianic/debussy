@@ -802,6 +802,7 @@ read_release_steps() { # → release_steps: the file's list, or the default
   if [ "${got[0]:-}" = v1 ]; then release_steps=("${got[@]:1}"); else release_steps=("${release_steps_default[@]}"); fi
 }
 if [ -n "$no_build" ]; then step "5a' release steps: skipped (operating/NO_BUILD)"; log "build off: release-step scans skipped (operating/NO_BUILD)"
+elif [ -n "$DELIVERY_BASE" ]; then step "5a' release steps: skipped (delivery mode: DELIVERY_BASE=$DELIVERY_BASE, no release train)"
 else
   read_release_steps
   release_off=$(find "$GUILDERY_HOME/operating/RELEASE_OFF" -maxdepth 1 -type f -printf '%f ' 2>/dev/null | sed 's/ $//') || release_off=""

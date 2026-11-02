@@ -194,6 +194,15 @@ class TickDryRun(unittest.TestCase):
                 self.assertIn("act: bin/guildery spawn governor", text)
                 self.assertIn("5a' sync: non évalué : dépend de gh", text)
 
+    def test_delivery_mode_runs_no_release_step(self):
+        # DELIVERY_BASE (an instance that delivers straight onto a branch): no release train, so no
+        # release step is scanned (grill, release-review, sync, straighten, release-watch, postmortem).
+        text = "\n".join(self.dry("--dry-run", DELIVERY_BASE="staging"))
+        self.assertIn("5a' release steps: skipped (delivery mode: DELIVERY_BASE=staging", text)
+        self.assertNotIn("5a' sync", text)
+        # Unset, the steps are asked as before.
+        self.assertIn("5a' sync: non évalué : dépend de gh", "\n".join(self.dry("--dry-run")))
+
     def turns_at_4b(self) -> list[str]:
         """The governor's turns step 4b starts, with a second thread waiting
         (newer than dept-governor's message)."""
