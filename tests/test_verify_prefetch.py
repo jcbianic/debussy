@@ -38,7 +38,7 @@ class Prefetch(unittest.TestCase):
         v = runtime / "verify"
         for d in ("queue", "results", "logs"):
             (v / d).mkdir(parents=True)
-        self.queue, self.results, self.events = v / "queue", v / "results", root / "events"
+        self.queue, self.results, self.events = v / "queue", v / "results", root / "memory/log/events"
         self.kick = mock.Mock()
         self.gh_calls: list[tuple] = []
         self.prs: list[dict] = []

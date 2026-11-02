@@ -79,7 +79,7 @@ class LockWait(unittest.TestCase):
         (bin_ / "make").chmod(0o755)
         self.results = v / "results"
         for name, val in {"RUNTIME": rt, "QUEUE": v / "queue", "RESULTS": self.results, "RUNLOGS": v / "logs",
-                          "CURRENT": v / "current.json", "QLOCK": v / "queue.lock", "EVENTS": root / "events",
+                          "CURRENT": v / "current.json", "QLOCK": v / "queue.lock", "EVENTS": root / "memory/log/events",
                           "RUN_TIMEOUT_S": {"fast": 2, "full": 2}, "LOCK_WAIT_MAX_S": 30}.items():
             p = mock.patch.object(V, name, val)
             p.start()

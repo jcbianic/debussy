@@ -24,6 +24,7 @@ class ServeDemo(unittest.TestCase):
         self.home = tmp_home(self)
         (self.home / "bin").mkdir()
         shutil.copy2(ROOT / "bin/serve-demo", self.home / "bin/serve-demo")
+        shutil.copytree(ROOT / "src", self.home / "src", ignore=shutil.ignore_patterns("__pycache__"))   # the guildery package it imports
         review = self.home / "bridge/review"
         review.mkdir(parents=True)
         (review / "pr-1-demo.md").write_text("demo\n")

@@ -46,7 +46,7 @@ class Heal(unittest.TestCase):
         git("push", "-q", "origin", f"HEAD:refs/heads/{BR}", cwd=self.co)
         git("checkout", "-q", "--detach", cwd=self.co)
         git("branch", "-q", "-D", "work", cwd=self.co)
-        self.events = root / "events"
+        self.events = root / "memory/log/events"
         for name, val in {"INKLYNE": self.co, "EVENTS": self.events}.items():
             p = mock.patch.object(V, name, val)
             p.start()
