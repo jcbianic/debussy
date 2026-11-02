@@ -164,13 +164,17 @@ def send_verdict(task: str, answer: str, note: str) -> str:
         # un second go/recadrage dupliquerait l'ordre au governor (double clic, onglet périmé). Fermer reste possible.
         if step_of(card) in (GO_SENT, BUILDING, LANDING) and answer != "close":
             raise Refused(409, refusal("conflict", "déjà tranchée : le Go est transmis, la carte est en construction"))
+        if card["stage"] == "validate":
+            # « À valider » (v1, ux_gate) : sa session a fini, il ne reste que son avant/après. Valider n'est pas un Go (un Go ne valide rien :
+            # la carte repart « Go transmis », sans `land.valid`, le tick ne la lande jamais) ; ajuster, c'est la refuser avec sa note.
+            answer = {"go": "validate", "reframe": "refuse"}.get(answer, answer)
         try:
             out = m.act("/api/proposal", {"id": task, "answer": answer, "note": note})
         except ValueError as e:
             raise v1_refusal(e)
         except OSError as e:
             raise Refused(503, refusal("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}"))
-        return out["id"]
+        return out.get("id") or out["validated"]   # `validate` n'écrit aucun message : la v1 rend le slug validé
 
 
 def send_idea(text: str, context: str = "") -> str:
