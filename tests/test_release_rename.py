@@ -13,6 +13,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests.gitfix_b import Template
 from tests.support import ROOT, tmp_home
 
 GH = r'''#!/usr/bin/env python3
@@ -65,13 +66,55 @@ STACK = '#!/bin/sh\necho "$*" >> "$STACK_LOG"\nrm -rf "$GUILDERY_HOME/runtime/st
 OLD = 1_700_000_000   # the messages' mtime, which readers sort by
 
 
+def build(root: Path) -> dict:
+    """The tree every test starts from, built once (tests/gitfix_b.py): h/ the home's bin and conf, t/ the
+    GitHub side (origin.git, its seed and the product's checkout, gh.json). Returns the branches' commit ids."""
+    h, t = root / "h", root / "t"
+    shutil.copytree(ROOT / "bin", h / "bin", ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copy2(ROOT / "guildery.conf", h / "guildery.conf")
+    seed = t / "seed"
+    env = {"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_AUTHOR_NAME": "t",
+           "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t",
+           "GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "gc.auto", "GIT_CONFIG_VALUE_0": "0",   # no detached gc while the template is copied
+           "GIT_CONFIG_KEY_1": "maintenance.auto", "GIT_CONFIG_VALUE_1": "false"}
+
+    def git(*args, cwd=None):
+        return subprocess.run(["git", *args], cwd=cwd, env={**os.environ, **env}, capture_output=True, text=True,
+                              check=True).stdout.strip()
+    t.mkdir()
+    git("init", "-q", "--bare", "-b", "main", str(t / "origin.git"))
+    git("clone", "-q", str(t / "origin.git"), str(seed))
+    sha = {}
+    for br in ("main", "release/1.4.4", "release/1.4.5"):
+        git("checkout", "-q", "-B", br, cwd=seed)
+        git("commit", "-q", "--allow-empty", "-m", br, cwd=seed)
+        git("push", "-q", "origin", br, cwd=seed)
+        sha[br] = git("rev-parse", "HEAD", cwd=seed)
+    git("clone", "-q", str(t / "origin.git"), str(t / "inklyne"))
+    for br in ("release/1.4.4", "release/1.4.5"):
+        git("branch", "-q", "--track", br, f"origin/{br}", cwd=t / "inklyne")
+    (t / "gh.json").write_text(json.dumps({
+        "milestones": [{"number": 41, "title": "1.4.4", "open_issues": 21, "closed_issues": 0},
+                       {"number": 42, "title": "1.4.5", "open_issues": 10, "closed_issues": 1}],
+        "prs": [{"number": 2664, "base": "release/1.4.5", "state": "open"},
+                {"number": 2600, "base": "release/1.4.4", "state": "open"},
+                {"number": 2673, "base": "release/1.4.5", "state": "merged"}]}))
+    return sha
+
+
 class ReleaseRename(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tpl = Template(build)
+        cls.addClassCleanup(cls.tpl.cleanup)
+
     def setUp(self):
         self.home = h = tmp_home(self)
         self.tmp = t = Path(tempfile.mkdtemp(prefix="guildery-rename-"))
         self.addCleanup(shutil.rmtree, t, True)
-        shutil.copytree(ROOT / "bin", h / "bin", ignore=shutil.ignore_patterns("__pycache__"))
-        shutil.copy2(ROOT / "guildery.conf", h / "guildery.conf")
+        self.tpl.copy(h, "h")
+        self.tpl.copy(t, "t")
+        self.sha = dict(self.tpl.meta)
         (h / "bin/stack").write_text(STACK)
         stubs = t / "stubs"
         stubs.mkdir()
@@ -85,32 +128,11 @@ class ReleaseRename(unittest.TestCase):
                         GH_STATE=str(t / "gh.json"), GH_ORIGIN=str(t / "origin.git"), STACK_LOG=str(t / "stack.log"),
                         GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull, GIT_AUTHOR_NAME="t",
                         GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
-        self.github()
         self.files()
 
     def git(self, *args, cwd=None):
         return subprocess.run(["git", *args], cwd=cwd, env=self.env, capture_output=True, text=True,
                               check=True).stdout.strip()
-
-    def github(self):
-        t, seed = self.tmp, self.tmp / "seed"
-        self.git("init", "-q", "--bare", "-b", "main", str(t / "origin.git"))
-        self.git("clone", "-q", str(t / "origin.git"), str(seed))
-        self.sha = {}
-        for br in ("main", "release/1.4.4", "release/1.4.5"):
-            self.git("checkout", "-q", "-B", br, cwd=seed)
-            self.git("commit", "-q", "--allow-empty", "-m", br, cwd=seed)
-            self.git("push", "-q", "origin", br, cwd=seed)
-            self.sha[br] = self.git("rev-parse", "HEAD", cwd=seed)
-        self.git("clone", "-q", str(t / "origin.git"), str(t / "inklyne"))
-        for br in ("release/1.4.4", "release/1.4.5"):
-            self.git("branch", "-q", "--track", br, f"origin/{br}", cwd=t / "inklyne")
-        (t / "gh.json").write_text(json.dumps({
-            "milestones": [{"number": 41, "title": "1.4.4", "open_issues": 21, "closed_issues": 0},
-                           {"number": 42, "title": "1.4.5", "open_issues": 10, "closed_issues": 1}],
-            "prs": [{"number": 2664, "base": "release/1.4.5", "state": "open"},
-                    {"number": 2600, "base": "release/1.4.4", "state": "open"},
-                    {"number": 2673, "base": "release/1.4.5", "state": "merged"}]}))
 
     def put(self, rel, text, mtime=None):
         p = self.home / rel

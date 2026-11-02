@@ -6,6 +6,7 @@ audit likewise (proposal 2026-10-30-d1): a rebase that leaves its diff from
 main as the last delivered audit read it is no round. Real git repositories
 (origin, the product's checkout); gh and the spawn are stubbed."""
 import contextlib
+import copy
 import io
 import json
 import os
@@ -16,6 +17,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from tests.gitfix_b import Template
 from tests.support import load_script, tmp_home
 
 RR = load_script("release-review")
@@ -38,7 +40,49 @@ def commit(cwd, path: str, text: str) -> str:
     return git(cwd, "rev-parse", "HEAD")
 
 
+def build_auto(root: Path) -> list:
+    """origin, seed, the product's checkout; main, the release branch, PRs 11 and 12 on it. Returns the PRs."""
+    origin, seed = root / "origin.git", root / "seed"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
+    subprocess.run(["git", "clone", "-q", str(origin), str(seed)], check=True, capture_output=True)
+    git(seed, "checkout", "-q", "-b", "main")
+    commit(seed, "a.txt", "a\n")
+    git(seed, "push", "-q", "origin", "main")
+    git(seed, "checkout", "-q", "-b", BR)
+    commit(seed, "r.txt", "release\n")
+    git(seed, "push", "-q", "origin", BR)
+    prs = []
+    for n in (11, 12):
+        git(seed, "checkout", "-q", "-b", f"{n}-fix", BR)
+        commit(seed, f"p{n}.txt", f"pr {n}\n")
+        prs.append({"number": n, "state": "OPEN", "baseRefName": BR, "headRefName": f"{n}-fix",
+                    "headRefOid": "", "body": f"Closes #{n + 90}\n", "closingIssuesReferences": []})
+        git(seed, "push", "-q", "-f", "origin", f"{n}-fix:{n}-fix", f"{n}-fix:refs/pull/{n}/head")
+        prs[-1]["headRefOid"] = git(seed, "rev-parse", f"{n}-fix")
+    subprocess.run(["git", "clone", "-q", str(origin), str(root / "inklyne")], check=True, capture_output=True)
+    return prs
+
+
+def build_lot(root: Path) -> None:
+    origin, seed = root / "origin.git", root / "seed"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
+    subprocess.run(["git", "clone", "-q", str(origin), str(seed)], check=True, capture_output=True)
+    git(seed, "checkout", "-q", "-b", "main")
+    commit(seed, "f.txt", LINES)
+    git(seed, "push", "-q", "origin", "main")
+    git(seed, "checkout", "-q", "-b", LOT_BR)
+    commit(seed, "f.txt", LINES.replace("l2\n", "L2\n"))
+    git(seed, "push", "-q", "origin", LOT_BR)
+    subprocess.run(["git", "clone", "-q", str(origin), str(root / "inklyne")], check=True, capture_output=True)
+
+
 class AutoPreReview(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # The repositories are built once (gitfix_b), copied per test.
+        cls.tpl = Template(build_auto)
+        cls.addClassCleanup(cls.tpl.cleanup)
+
     def setUp(self):
         self.home = tmp_home(self)
         env = mock.patch.dict(os.environ, ENV)
@@ -46,23 +90,9 @@ class AutoPreReview(unittest.TestCase):
         self.addCleanup(env.stop)
         tmp = Path(tempfile.mkdtemp(prefix="release-review-"))
         self.addCleanup(shutil.rmtree, tmp, True)
+        self.tpl.copy(tmp)
         self.origin, self.seed, checkout = tmp / "origin.git", tmp / "seed", tmp / "inklyne"
-        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(self.origin)], check=True)
-        subprocess.run(["git", "clone", "-q", str(self.origin), str(self.seed)], check=True, capture_output=True)
-        git(self.seed, "checkout", "-q", "-b", "main")
-        commit(self.seed, "a.txt", "a\n")
-        git(self.seed, "push", "-q", "origin", "main")
-        git(self.seed, "checkout", "-q", "-b", BR)
-        commit(self.seed, "r.txt", "release\n")
-        git(self.seed, "push", "-q", "origin", BR)
-        self.prs, self.issues, self.old = [], [101, 102], set()   # old: out of the window of the latest 200
-        for n in (11, 12):
-            git(self.seed, "checkout", "-q", "-b", f"{n}-fix", BR)
-            commit(self.seed, f"p{n}.txt", f"pr {n}\n")
-            self.prs.append({"number": n, "state": "OPEN", "baseRefName": BR, "headRefName": f"{n}-fix",
-                             "headRefOid": "", "body": f"Closes #{n + 90}\n", "closingIssuesReferences": []})
-            self.push_pr(n)
-        subprocess.run(["git", "clone", "-q", str(self.origin), str(checkout)], check=True, capture_output=True)
+        self.prs, self.issues, self.old = copy.deepcopy(self.tpl.meta), [101, 102], set()   # old: out of the window of the latest 200
 
         (self.home / "guildery.conf").write_text("DRIVE_MAX_WORKERS=4\n")
         (self.home / "operating/prompts").mkdir(parents=True)
@@ -186,6 +216,11 @@ LINES = "".join(f"l{i}\n" for i in range(1, 21))
 class LotAudit(unittest.TestCase):
     """The lot changes f.txt's line 2; main moves far from it (line 19) or in
     its diff's context (line 4)."""
+    @classmethod
+    def setUpClass(cls):
+        cls.tpl = Template(build_lot)
+        cls.addClassCleanup(cls.tpl.cleanup)
+
     def setUp(self):
         self.home = tmp_home(self)
         env = mock.patch.dict(os.environ, ENV)
@@ -193,16 +228,8 @@ class LotAudit(unittest.TestCase):
         self.addCleanup(env.stop)
         tmp = Path(tempfile.mkdtemp(prefix="release-review-lot-"))
         self.addCleanup(shutil.rmtree, tmp, True)
-        origin, self.seed, checkout = tmp / "origin.git", tmp / "seed", tmp / "inklyne"
-        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
-        subprocess.run(["git", "clone", "-q", str(origin), str(self.seed)], check=True, capture_output=True)
-        git(self.seed, "checkout", "-q", "-b", "main")
-        commit(self.seed, "f.txt", LINES)
-        git(self.seed, "push", "-q", "origin", "main")
-        git(self.seed, "checkout", "-q", "-b", LOT_BR)
-        commit(self.seed, "f.txt", LINES.replace("l2\n", "L2\n"))
-        git(self.seed, "push", "-q", "origin", LOT_BR)
-        subprocess.run(["git", "clone", "-q", str(origin), str(checkout)], check=True, capture_output=True)
+        self.tpl.copy(tmp)
+        self.seed, checkout = tmp / "seed", tmp / "inklyne"
         (self.home / "guildery.conf").write_text("DRIVE_MAX_WORKERS=4\n")
         (self.home / "operating/prompts").mkdir(parents=True)
         (self.home / "operating/prompts/release-reviewer.md").write_text("reviewer\n")

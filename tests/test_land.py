@@ -45,7 +45,11 @@ class LandCase(unittest.TestCase):
         cls.env = {k: v for k, v in os.environ.items() if k != "GUILDERY_HOME"}
         cls.env.update(HOME=cls.template, GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
                        GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
-                       GIT_COMMITTER_EMAIL="t@t", LAND_SETTLE_S="0", LAND_LOCK_WAIT_S="5")
+                       GIT_COMMITTER_EMAIL="t@t", LAND_SETTLE_S="0", LAND_LOCK_WAIT_S="5",
+                       # A commit's detached `gc --auto` / `maintenance run --auto` writes gc.pid and
+                       # objects/maintenance.lock in the template's .git while a test copies it.
+                       GIT_CONFIG_COUNT="2", GIT_CONFIG_KEY_0="gc.auto", GIT_CONFIG_VALUE_0="0",
+                       GIT_CONFIG_KEY_1="maintenance.auto", GIT_CONFIG_VALUE_1="false")
         repo = os.path.join(cls.template, "home")
         files = dict(FILES, **{rel: (ROOT / rel).read_text() for rel in ("bin/land", "bin/lib/svc", "bin/lib/python312", "bin/console2")})
         for rel, text in files.items():
@@ -62,7 +66,8 @@ class LandCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tmp_home(self)
         self.home = self.tmp / "home"
-        shutil.copytree(os.path.join(self.template, "home"), self.home, symlinks=True)
+        shutil.copytree(os.path.join(self.template, "home"), self.home, symlinks=True,
+                        ignore=shutil.ignore_patterns("*.lock", "gc.pid"))   # never a lock a git left running
         shim = self.tmp / "shim"
         shim.mkdir()
         (shim / "systemctl").write_text(f'#!/bin/sh\necho "$*" >> "{self.tmp}/systemctl.log"\n')
