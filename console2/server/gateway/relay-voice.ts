@@ -31,7 +31,7 @@ export async function relayVoice(coreUrl: string, route: VoiceRoute, request: Vo
   if (request.session) headers[SESSION_HEADER] = request.session;
   try {
     const url = `${coreUrl.replace(/\/+$/, "")}${VOICE_PATHS[route]}${query.size ? `?${query}` : ""}`;
-    const response = await doFetch(url, { method: "POST", headers, body: request.body, redirect: "error" });
+    const response = await doFetch(url, { method: "POST", headers, body: request.body as BodyInit | undefined, redirect: "error" });
     // Le statut et le corps du cœur tels quels (`{error}` d'un refus, le texte, le flux audio) : la passerelle porte déjà tous les refus.
     return { status: response.status, contentType: response.headers.get("content-type") ?? "application/json", body: response.status === 204 ? null : response.body };
   } catch (error) {

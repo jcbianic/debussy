@@ -59,6 +59,7 @@ const groupedAuthor = (i: number) => i > 0 && thread.value!.messages[i - 1]!.aut
             <span v-if="m.kind === 'verdict'" class="tag">verdict</span>
             <span v-else-if="m.kind === 'intervention'" class="tag">intervention</span>
             <time class="when num">{{ when(m) }}</time>
+            <VoiceSpeak v-if="isMail && m.from === 'agent'" :thread="thread.id" :message="m.id" />
           </header>
           <p class="txt">{{ m.text }}</p>
         </article>
@@ -78,7 +79,7 @@ const groupedAuthor = (i: number) => i > 0 && thread.value!.messages[i - 1]!.aut
         @keydown.meta.enter.prevent="submit" @keydown.ctrl.enter.prevent="submit"
       />
       <div class="send">
-        <span class="hint">{{ isSession && mode === "intervention" ? "Injecté dans la session en cours" : "Envoyé à l'agent" }}</span>
+        <span class="hint"><VoiceMic v-model="text" />{{ isSession && mode === "intervention" ? "Injecté dans la session en cours" : "Envoyé à l'agent" }}</span>
         <UButton type="submit" size="sm" icon="i-lucide-arrow-up" :label="sending ? L.mail.sending : isSession && mode === 'intervention' ? 'Intervenir' : 'Envoyer'" :disabled="!text.trim() || sending">
           <template #trailing><UKbd value="meta" /><UKbd value="enter" /></template>
         </UButton>
@@ -117,7 +118,7 @@ const groupedAuthor = (i: number) => i > 0 && thread.value!.messages[i - 1]!.aut
 .modes button { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border: 0; border-radius: 99px; background: none; color: var(--sk-ink2); font: inherit; font-size: 12px; cursor: pointer; }
 .modes button[aria-pressed="true"] { background: var(--sk-raised); color: var(--sk-ink); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
 .send { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.hint { font-size: 11.5px; color: var(--sk-ink3); }
+.hint { display: inline-flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--sk-ink3); }
 .err { margin: 0; font-size: 12.5px; color: var(--sk-bad, #b3261e); }
 html[data-skin="partition"] .txt { font-family: var(--sk-font-display); font-size: 15.5px; }
 </style>

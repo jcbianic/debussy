@@ -45,6 +45,7 @@ defineShortcuts({ meta_j: () => canSend.value && (newTask.value = true) });
       <div class="f">
         <UFormField v-if="prod.length" label="Pour quel produit" :help="target === 'self' ? 'La carte va sur le tableau d\'auto-amélioration.' : `La carte va sur le tableau de production de ${targetLabel}.`"><USelect v-model="target" :items="options" class="w-full" /></UFormField>
         <UFormField label="Ce qui ne va pas" required><UTextarea v-model="text" :rows="6" autofocus class="w-full" placeholder="Ex. : les revues restent muettes quand le diff est vide" @keydown.meta.enter.prevent="submit" /></UFormField>
+        <VoiceMic v-model="text" />
         <UAlert v-if="failure" color="error" variant="subtle" icon="i-lucide-triangle-alert" title="Tâche refusée" :description="failure" />
       </div>
     </template>
