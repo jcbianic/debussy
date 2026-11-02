@@ -22,7 +22,8 @@ STEPS = [
     StepView(id=CLOSED, label="Fermée"),
 ]
 STEP_LABEL = {s.id: s.label for s in STEPS}
-STEP_OF_STAGE = {"dropped": FRAMING, "framed": VERDICT, "building": BUILDING, "landed": DELIVERED, "closed": CLOSED}
+# `validate` (v1, « À valider » : une carte ux appliquée dont le Directeur doit voir l'avant/après) attend le Directeur : c'est un verdict.
+STEP_OF_STAGE = {"dropped": FRAMING, "framed": VERDICT, "validate": VERDICT, "building": BUILDING, "landed": DELIVERED, "closed": CLOSED}
 
 
 def step_of(c: dict) -> str:
