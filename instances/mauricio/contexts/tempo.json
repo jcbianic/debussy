@@ -1,5 +1,5 @@
 {
-  "_doc": "The Tempo delivery context of the Mauricio instance, as DATA. Declared, not wired: nothing in the engine reads this file yet and the product repository and checkout settings stay empty in instance.conf, so the instance does not touch the product's repository. Taken from the former Mauricio's contexts.json/profiles/workflows (branch wip/feat-contexte-tempo of jcbianic/mauricio) and from Tempo's own CLAUDE.md § Branch workflow and docs/DEPLOY.md.",
+  "_doc": "The Tempo delivery context of the Mauricio instance, as DATA. Declared, not wired for delivery: the product repository and checkout settings stay empty in instance.conf, so no session touches the product's repository. The console v2 gateway reads this file read-only (console2/MAPPING.md § 25): the context, its workflow steps and, through gh list reads of repo.github, its board cards. Taken from the former Mauricio's contexts.json/profiles/workflows (branch wip/feat-contexte-tempo of jcbianic/mauricio) and from Tempo's own CLAUDE.md § Branch workflow and docs/DEPLOY.md.",
   "id": "tempo",
   "label": "Tempo",
   "status": "declared-not-wired",

@@ -127,7 +127,7 @@ def parse_problem(raw: dict) -> str:
     if len(text.strip()) > MAX_NOTE:
         raise Refused(400, refusal("invalid", f"description trop longue ({MAX_NOTE} caractères max)", "description"))
     if raw.get("context", "self") != "self":
-        raise Refused(400, refusal("invalid", "contexte inconnu : cette instance n'en déclare qu'un, « self »", "context"))
+        raise Refused(400, refusal("invalid", "contexte inconnu ou en lecture seule : on ne dépose une idée que dans « self » (les contextes de production sont lus sur GitHub)", "context"))
     return text.strip()
 
 

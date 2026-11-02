@@ -14,7 +14,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import commands, journal, landing
+from . import commands, journal, landing, production
 from . import thread as thread_mod
 from . import quota as quota_mod
 from . import stats as stats_mod
@@ -185,13 +185,14 @@ class Source:
 
     def token(self) -> str:
         """L'empreinte des sources lues par compute() : messages (bridge/inbox, outbox), sessions, cadrages, journal des événements,
-        file d'attente des Go, preuves déposées, rapports d'étude, et les fichiers de operating/ (PAUSE, NO_IMPROVE, REMOTE_*, thèmes,
+        file d'attente des Go, preuves déposées, rapports d'étude, contextes de production (contexts/*.json, lectures GitHub faites), et les fichiers de operating/ (PAUSE, NO_IMPROVE, REMOTE_*, thèmes,
         modules, workflows…) et runtime/ (usage.json)."""
         m = v1.load()
         h = hashlib.sha1()
         for part in (_scan(m.INBOX, True), _scan(m.OUTBOX, True), _scan(m.SESSIONS), _scan(m.LOG / "proposals"), _scan(m.LOG / "events"),
                      _scan(m.IMPROVE_QUEUE), _scan(m.HOME / "bridge/review"), _scan(m.HOME / "departments", only_dirs=True),
-                     _scan(m.HOME / "operating"), _stat(m.HOME / "runtime/usage.json")):
+                     _scan(m.HOME / "operating"), _stat(m.HOME / "runtime/usage.json"), _scan(m.INSTANCE_DIR / "contexts"),
+                     production.version()):
             h.update(repr(part).encode())
         return h.hexdigest()
 
@@ -225,11 +226,15 @@ class Source:
         # les sessions en cours dans la liste) : le compteur ne dit jamais plus ni moins que la liste.
         shown = sum(1 for s in sess_mod.exposed(sess) if s["status"] == "running")
         views = {c["id"]: card_view(c, reframes.get(c["id"], 0), themes, lands, threads) for c in cards}
+        # Les contextes de production déclarés par l'instance (production.py) : sans eux, contextes, étapes et capacités sont ceux de « self ».
+        prod = production.declared()
+        prod_cards = [v for p in prod for v in production.cards_of(p, wait=self.ttl <= 0)]
+        produced = PRODUCED | ({"contexts", "production-board"} if prod else set())
         body = dict(
-            contexts=[Context(id=SELF, label="Self")], steps=STEPS,
-            cards=[views[c["id"]] for c in cards],
+            contexts=[Context(id=SELF, label="Self"), *production.context_views(prod)], steps=production.merge_steps(STEPS, prod),
+            cards=[*(views[c["id"]] for c in cards), *prod_cards],
             versions=Versions(), incidents=[], capabilities=list(CAPABILITIES),
-            unavailable=[f for f in FUTURE_FEATURES if f not in PRODUCED],
+            unavailable=[f for f in FUTURE_FEATURES if f not in produced],
             # Les Réglages ne valent que par déclaration positive (providesFeature) : settings-read est nommé ici, toujours servi (settings.py).
             features=[*(["releases"] if rel_mod.available() else []), "settings-read"],
             agents=agents_view(), sessionsRunning=shown, sessionsWhere={"local": shown, "cloud": 0},

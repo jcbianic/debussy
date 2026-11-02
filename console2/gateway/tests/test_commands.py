@@ -495,3 +495,28 @@ def test_session_is_checked_after_access_and_loopback_is_exempt_when_bound_local
     assert post(gw("203.0.113.9", session=True), {"kind": "close", "task": A1}).status_code == 403   # l'accès d'abord, comme la v1
     monkeypatch.setattr(auth, "_bind", "127.0.0.1")
     assert post(gw(session=False), {"kind": "close", "task": "inconnu-1"}).status_code != 401
+
+
+# ── une carte d'un contexte de production (production.py) : lue sur GitHub, aucune commande ne l'atteint ──
+def test_commands_on_a_production_context_card_are_refused_and_create_nothing(client, wakes, monkeypatch):
+    import shutil
+    from guildery_gateway import production
+    calls = []
+    monkeypatch.setattr(v1.load(), "gh", lambda *a, timeout=60: calls.append(a) or ([{"number": 8, "title": "PR", "createdAt": "2026-10-30T10:00:00Z", "url": "https://github.com/acme/shop/pull/8"}] if a[:2] == ("pr", "list") and "open" in a else []))
+    (HOME / "contexts").mkdir()
+    (HOME / "contexts/tempo.json").write_text(json.dumps({"id": "tempo", "label": "Tempo", "repo": {"github": "acme/shop"}, "branches": {"pr_target": "staging"},
+                                                          "workflow": {"steps": [{"id": "framing", "label": "Cadrage"}, {"id": "review", "label": "Review"}]}}))
+    production.forget()
+    try:
+        assert card(client, "gh-8")["step"] == "review"
+        n, before = len(calls), tree()
+        for body in ({"kind": "verdict", "task": "gh-8", "verdict": "validate"}, {"kind": "verdict", "task": "gh-8", "verdict": "reject"},
+                     {"kind": "close", "task": "gh-8"}, {"kind": "problem", "description": "une idée", "context": "tempo"}, {"kind": "retry", "task": "gh-8"}):
+            r = post(client, body)
+            assert r.json()["ok"] is False and r.json()["error"]["code"] in ("unsupported", "invalid"), (body, r.text)
+        assert client.get("/api/card/gh-8").status_code == 404
+        assert len(calls) == n and written() == [] and tree() == before
+        assert not [a for a in calls if a[:2] not in (("issue", "list"), ("pr", "list"))]
+    finally:
+        shutil.rmtree(HOME / "contexts", ignore_errors=True)
+        production.forget()
