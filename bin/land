@@ -141,7 +141,9 @@ main() {
   [ -z "$gone" ] || refuse 3 tests "deletes or renames under tests/: $(flat "$gone"); nothing merged, keep or restore them"
 
   # 3. Checks on the touched files, as they will land.
-  local first failed="" tool msg
+  local first failed="" tool msg py
+  # The py_compile judge is a Python >= 3.12 too (bin/lib/python312), never the Command Line Tools' 3.9.
+  py=$("$home/bin/lib/python312") || refuse 1 python "no Python >= 3.12 on this machine: uv python install 3.12, then rerun"
   for f in "${fs[@]}"; do
     [ -f "$wt/$f" ] || continue   # deleted by the branch
     first=""; IFS= read -r first < "$wt/$f" || true
@@ -159,7 +161,7 @@ main() {
     case $tool in
       json) msg=$(jq empty "$wt/$f" 2>&1 </dev/null) && checks+="jq empty $f"$'\n' ;;
       node) msg=$(node --check "$wt/$f" 2>&1 9>&-) && checks+="node --check $f"$'\n' ;;
-      python) msg=$(python3 -m py_compile "$wt/$f" 2>&1) && checks+="py_compile $f"$'\n' ;;
+      python) msg=$("$py" -m py_compile "$wt/$f" 2>&1) && checks+="py_compile $f"$'\n' ;;
       bash) msg=$(bash -n "$wt/$f" 2>&1) && checks+="bash -n $f"$'\n' ;;
       *) continue ;;
     esac || failed+="$tool $f: ${msg:0:400}"$'\n'

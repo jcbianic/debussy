@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# python312 — print the path of a Python >= 3.12 (the version the Guildery's code needs), or exit 2.
+#   py=$(bin/lib/python312) || exit 2
+# macOS puts the Command Line Tools' python3 (3.9) first on PATH, and it fails every test on
+# `X | None` annotations: bin/test and bin/land take their interpreter from here instead of
+# whatever `python3` is. Looks in PATH (python3.15 .. python3.12, then python3), then asks uv
+# (`uv python find '>=3.12'`, uv-managed installs included). It installs nothing.
+PATH="$PATH:/opt/homebrew/bin:$HOME/.local/bin"
+ok() { "$1" -c 'import sys; sys.exit(sys.version_info < (3, 12))' >/dev/null 2>&1; }
+for c in python3.15 python3.14 python3.13 python3.12 python3; do
+  p=$(command -v "$c") || continue
+  if ok "$p"; then echo "$p"; exit 0; fi
+done
+if command -v uv >/dev/null 2>&1 && p=$(uv python find '>=3.12' 2>/dev/null) && ok "$p"; then echo "$p"; exit 0; fi
+echo "python312: no Python >= 3.12 found (python3 is $(python3 -V 2>&1)); install one: uv python install 3.12" >&2
+exit 2
