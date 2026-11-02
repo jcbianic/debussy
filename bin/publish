@@ -62,6 +62,8 @@ HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
 import release_steps as RS   # noqa: E402  (the archives, the metrics ledger)
 from merge_rules import conf as read_conf, gh   # noqa: E402
+sys.path.insert(0, str(HOME / "src"))
+from guildery.domain import release_model as RM   # noqa: E402
 
 conf = read_conf(HOME, ["GUILDERY_HOME", "INKLYNE_DIR", "INKLYNE_REPO", "RUNTIME", "LOGS", "STACKS",
                         "MODULES_OFF", "PUBLISH_CMD", "PUBLISH_SECRETS"])
@@ -76,7 +78,13 @@ PUBLISH_CMD = conf["PUBLISH_CMD"]
 SECRETS = Path(conf["PUBLISH_SECRETS"])
 PARIS = ZoneInfo("Europe/Paris")
 
-VERSION = re.compile(r"\d+\.\d+\.\d+")
+
+def is_version(v: str) -> bool:
+    """x.y.z: only a numbered release is published."""
+    r = RM.parse_name(v)
+    return bool(r and r.kind == "version")
+
+
 FORBIDDEN = re.compile(r"deploy|ssh|\.vps\.env", re.I)
 # What ship.sh's preflight runs on in the clone (ruff, pyright, alembic via uv;
 # vitest and the notes check via yarn): bin/stack's installs.
@@ -161,7 +169,7 @@ def waiting() -> list[str]:
     out = []
     for p in RS.ARCHIVES.glob("*.release.json"):
         v = p.name.removesuffix(".release.json")
-        rec = record(v) if VERSION.fullmatch(v) else None
+        rec = record(v) if is_version(v) else None
         g = (rec or {}).get("gates") or {}
         if rec and g.get("merged") and not g.get("packages") and (rec.get("merged_main") or {}).get("commit"):
             out.append((str(g["merged"]), v))
@@ -403,9 +411,9 @@ def scan() -> int:
 def main(argv: list[str]) -> int:
     if argv == ["scan"]:
         return scan()
-    if len(argv) == 2 and argv[0] == "--check" and VERSION.fullmatch(argv[1]):
+    if len(argv) == 2 and argv[0] == "--check" and is_version(argv[1]):
         return attempt(argv[1], check=True)
-    if len(argv) == 1 and VERSION.fullmatch(argv[0]):
+    if len(argv) == 1 and is_version(argv[0]):
         with locked(STATE / "publish.lock", wait=False) as held:
             if not held:
                 print("another bin/publish runs (runtime/publish/publish.lock)")

@@ -71,6 +71,7 @@ def build(root: Path) -> dict:
     GitHub side (origin.git, its seed and the product's checkout, gh.json). Returns the branches' commit ids."""
     h, t = root / "h", root / "t"
     shutil.copytree(ROOT / "bin", h / "bin", ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copytree(ROOT / "src", h / "src", ignore=shutil.ignore_patterns("__pycache__"))   # the guildery package the scripts import
     shutil.copy2(ROOT / "guildery.conf", h / "guildery.conf")
     seed = t / "seed"
     env = {"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_AUTHOR_NAME": "t",
@@ -192,7 +193,7 @@ class ReleaseRename(unittest.TestCase):
     def snapshot(self):
         return {str(p.relative_to(self.home)): (p.read_bytes(), p.stat().st_mtime_ns)
                 for p in self.home.rglob("*")
-                if p.is_file() and p.parts[len(self.home.parts)] != "bin" and p.suffix != ".lock"}
+                if p.is_file() and p.parts[len(self.home.parts)] not in ("bin", "src") and p.suffix != ".lock"}
 
     def test_swap_moves_every_store_to_the_other_name(self):
         r = self.rename("--swap", "1.4.4", "1.4.5", "--apply")

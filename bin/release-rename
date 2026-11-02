@@ -73,6 +73,8 @@ HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
 from merge_rules import conf as read_conf, gh   # noqa: E402
 import release_steps as RS   # noqa: E402
+sys.path.insert(0, str(HOME / "src"))
+from guildery.domain import release_model as RM   # noqa: E402
 
 C = read_conf(HOME, ["GUILDERY_HOME", "INKLYNE_DIR", "INKLYNE_REPO"])
 G = Path(C["GUILDERY_HOME"])
@@ -80,7 +82,6 @@ REPO = C["INKLYNE_REPO"]
 INKLYNE = Path(C["INKLYNE_DIR"])
 EVENTS = G / "memory/log/events"
 PARIS = ZoneInfo("Europe/Paris")
-X = re.compile(r"\d+\.\d+\.\d+")
 STEPS = "scope|grill|review|release|straighten|unblock"   # thread ids <step>-<v>[-<stamp>]
 HEADER_KEYS = ("grill", "scope", "review", "release", "thread")
 KEY_LINE = re.compile(r"^([A-Za-z_][\w-]*):[ \t]*(.*?)[ \t]*$")
@@ -104,10 +105,21 @@ def thread_rx(v: str):
     return re.compile(rf"({STEPS})-{re.escape(v)}(-\d{{8}}-\d{{6}})?")
 
 
+def is_version(v: str) -> bool:
+    """x.y.z, a number and not a provisional name."""
+    r = RM.parse_name(v)
+    return bool(r and r.kind == "version")
+
+
+def is_provisional(v: str) -> bool:
+    r = RM.parse_name(v)
+    return bool(r and r.kind == "provisional")
+
+
 def token_rx(v: str):
     """The version as a word of prose (v1.4.5, release/1.4.5), not 1.4.50; a
     provisional name as a whole word (not patch-banniere-2)."""
-    if not X.fullmatch(v):
+    if not is_version(v):
         return re.compile(rf"(?<![\w-]){re.escape(v)}(?![\w-])")
     return re.compile(rf"(?<![\d.]){re.escape(v)}(?!\d|\.\d)")
 
@@ -573,13 +585,13 @@ def main(argv: list[str]) -> int:
         print(__doc__.split("\n\n")[1], file=sys.stderr)
         return 2
     swap = mode == "swap"
-    if mode == "number" and not RS.PROVISIONAL.fullmatch(a):
+    if mode == "number" and not is_provisional(a):
         print(f"refused: --number takes a provisional name <nature>-<word> ({a})", file=sys.stderr)
         return 1
-    if swap and (not (X.fullmatch(a) and X.fullmatch(b)) or a == b):
+    if swap and (not (is_version(a) and is_version(b)) or a == b):
         print(f"refused: two distinct versions x.y.z ({a}, {b})", file=sys.stderr)
         return 1
-    if mode == "rename" and (not ((X.fullmatch(a) or RS.PROVISIONAL.fullmatch(a)) and X.fullmatch(b)) or a == b):
+    if mode == "rename" and (not ((is_version(a) or is_provisional(a)) and is_version(b)) or a == b):
         print(f"refused: <from> a version x.y.z or a provisional name <nature>-<word>, <to> a version x.y.z "
               f"({a}, {b})", file=sys.stderr)
         return 1

@@ -152,7 +152,6 @@ TAIL_CHARS = 8000
 METRICS = "docs/architecture/metrics-history.md"
 # Same dirtiness as inklyne's scripts/ci.sh git_dirty(): the metrics ledger a run rewrites is not a change.
 DIRTY_PATHSPEC = ["--", ".", f":!{METRICS}"]
-RELEASE_RE = re.compile(r"\d+\.\d+\.\d+")
 DEPS_RE = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
 # An auto lot's name: its date, `-<n>` for the next lots of the week (bin/build, bin/auto-merge).
 AUTO_RE = re.compile(r"\d{4}-\d{2}-\d{2}(-\d+)?")
@@ -505,7 +504,7 @@ def prepare_release(v: str) -> tuple[str, Path, str]:
 
 def cmd_release(a: argparse.Namespace) -> int:
     v = a.version
-    if not RELEASE_RE.fullmatch(v):
+    if not ((r := RM.parse_name(v)) and r.kind == "version"):
         refuse(f"{v}: a release is x.y.z")
     ensure_dirs()
     branch, _ = release_paths(v)
