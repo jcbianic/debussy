@@ -31,9 +31,15 @@ class Mauricio(unittest.TestCase):
         return r.stdout.split("\0")[:-1]
 
     def test_name_roster_modules(self):
-        name, product, inst, roster, off, repo = self.conf(
-            "INSTANCE_NAME", "PRODUCT_NAME", "INSTANCE_DIR", "ROSTER", "MODULES_OFF", "INKLYNE_REPO")
-        self.assertEqual((name, product, repo), ("Mauricio", "Mauricio", ""))
+        name, product, inst, roster, off, repo, pdir, base = self.conf(
+            "INSTANCE_NAME", "PRODUCT_NAME", "INSTANCE_DIR", "ROSTER", "MODULES_OFF", "INKLYNE_REPO",
+            "INKLYNE_DIR", "DELIVERY_BASE")
+        self.assertEqual((name, product, repo), ("Mauricio", "Libon Tempo", "libon/Libon-Tempo"))
+        # Delivery is direct onto staging, and the checkout is the instance's own product's, never the
+        # engine's default one (guildery.conf sets that default before instance.conf is read).
+        self.assertEqual(base, "staging")
+        self.assertTrue(pdir.endswith("/Projects/Libon/libon-tempo"), pdir)
+        self.assertNotIn("/media/", pdir)
         self.assertEqual(inst, f"{self.home}/instances/mauricio")
         self.assertEqual(roster, f"{self.home}/instances/mauricio/departments/roster.json")
         self.assertTrue(off.split())
