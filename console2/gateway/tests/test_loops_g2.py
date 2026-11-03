@@ -226,7 +226,7 @@ def test_summaries_follow_the_session_rules(world, auto, usage, monkeypatch):
     assert launch.tools == "" and "1.7.0" in launch.prompt_file.read_text()
     entry = json.loads(summaries.read_text())["releases"]["1.7.0"]
     assert entry["text"] == "Vous pouvez désormais écrire plus vite." and entry["error"] == "" and entry["fingerprint"]
-    assert [r.role for r in Sessions(StateStore(HOME), conf.settings(), agent, ledger(), home=HOME).list() if r.id == launch.id] == ["summary-1.7.0"]
+    assert [r.role for r in Sessions(StateStore(HOME), conf.settings(), agent, ledger(), home=HOME).list(settle=False) if r.id == launch.id] == ["summary-1.7.0"]
     summaries.unlink()
     for p in (HOME / "runtime/sessions").glob(f"{launch.id}*"):   # la session du résumé n'est pas celle d'un autre test
         p.unlink()
