@@ -23,6 +23,7 @@ The files keep the format bin/spawn-drain, bin/tick and bin/console read.
 """
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 from contextlib import contextmanager
@@ -141,6 +142,10 @@ class SpawnQueue:
         with open(self._logs / "tick.log", "a", encoding="utf-8") as f:
             f.write(f"{self._clock().isoformat(timespec='seconds')} {text}\n")
 
+    def drain(self, **kw) -> None:
+        """Start the oldest waiting chantier, if it may (see `_drain`)."""
+        _drain(self, **kw)
+
     # ------------------------------------------------------------------ the pool
 
     def pool(self) -> Pool:
@@ -177,3 +182,166 @@ class SpawnQueue:
         """The session ended: its place in the pool is free."""
         if runner_pid:
             (self.pool_dir / str(runner_pid)).unlink(missing_ok=True)
+
+
+# ---------------------------------------------------------------------- the drain (bin/spawn-drain)
+
+_ITEM = re.compile(r"(issue|pr)-[0-9]+")
+_STAMP = re.compile(r"[0-9]{8}T[0-9]{6}")
+
+
+def _drain(q: "SpawnQueue", *, dry: bool, usage_rc: Callable[[], int], spawn: Callable[[list], "tuple[int, str]"],
+           github, repo: str, say: Callable[[str], None], sleep: Callable[[float], None], queue_wait_s: float = 5.0) -> None:
+    """Start the oldest chantier waiting in the queue, at most one (what bin/spawn-drain does; bin/tick runs it at the
+    start of each pass, after the PAUSE and quota checks). `usage_rc`: `usage check`; `spawn(argv)`: `guildery spawn`'s
+    (exit code, output), the argv being `<role> <its options> --queued <entry> --prompt-file <prompt>`; `github`: to
+    see whether the issues and PRs it works on are still open; `say(line)`: the dry run's lines, the guard as
+    `spawn-queue: <guard>` and the acts and log lines indented (bin/tick --dry-run's format).
+
+    Held, the entry stays and nothing is logged: NO_BUILD, PAUSE, the quota hard stop, `usage check` ≠ 0, the gate (SPAWN_GAP_S,
+    the machine). Dropped unstarted, one tick.log line: an unreadable entry, a session of its role already running, its
+    prompt or its --cwd gone, none of its issue/PR items still open (« non évalué » in a dry run). Otherwise `guildery
+    spawn … --queued`, which checks the gate again: started, the entry goes; held again or refused with exit 3, it stays;
+    any other refusal drops it. One drain at a time (runtime/spawn-drain.lock: held elsewhere, nothing this time), and the
+    queue's lock from the pick to the spawn, 5 s at most (a start or a rename under way: nothing this time). Under
+    `dry`: nothing is written, no lock, no gh, no quota fetch."""
+    home = str(q._home) + "/"
+
+    def act(*words: str) -> None:
+        s = " ".join(words).replace(home, "").replace("\n", "\\n")
+        say("    act: " + _STAMP.sub("<now>", s))
+
+    def log(text: str) -> None:
+        say("    log: " + text) if dry else q._log(text)
+
+    def step(text: str) -> None:
+        if dry:
+            say("spawn-queue: " + text)
+
+    def remove(*paths: Path) -> None:
+        if dry:
+            act("rm", "-f", *map(str, paths))
+        else:
+            for p in paths:
+                p.unlink(missing_ok=True)
+
+    def oldest() -> str:
+        return min((p.name for p in q.dir.glob("*.json") if p.is_file()), default="") if q.dir.is_dir() else ""
+
+    if not oldest():
+        step("empty")
+        return
+    with contextlib.ExitStack() as stack:
+        if not dry:
+            if not stack.enter_context(q._store.lock(q._runtime / "spawn-drain.lock", wait=False)):
+                return
+            queue_lock = contextlib.ExitStack()
+            stack.callback(queue_lock.close)
+            tries = max(1, int(queue_wait_s * 10))
+            for i in range(tries):
+                if queue_lock.enter_context(q._store.lock(Path(str(q.dir) + ".lock"), wait=False)):
+                    break
+                queue_lock.close()
+                queue_lock = contextlib.ExitStack()
+                stack.callback(queue_lock.close)
+                if i == tries - 1:
+                    return
+                sleep(0.1)
+        entry = oldest()
+        if not entry:
+            step("empty")
+            return
+        n = len(list(q.dir.glob("*.json")))
+        e = q.dir / entry
+        try:
+            doc = q._store.read(e)
+        except OSError:
+            doc = None
+        role = doc.get("role") if isinstance(doc, dict) and isinstance(doc.get("role"), str) else ""
+        if not role:
+            step(f"{n} waiting, {entry} unreadable: dropped")
+            remove(e, e.with_name(e.name[:-len(".json")] + ".prompt.md"))
+            log(f"spawn-queue: {entry} illisible, abandonné")
+            return
+        at, why = str(doc.get("queued_at") or ""), str(doc.get("reason") or "")
+        prompt = q.dir / str(doc.get("prompt") or "")
+        args = [str(a) for a in (doc.get("args") or [])] if isinstance(doc.get("args"), list) else []
+        now = int(q._clock().timestamp())
+        try:
+            queued = int(datetime.fromisoformat(at.replace("Z", "+00:00")).timestamp())
+        except ValueError:
+            queued = now
+        waited = int((now - queued) / 60)
+
+        def held(why_held: str) -> None:
+            step(f"{n} waiting, {role} held ({waited} min): {why_held}")
+
+        pause = Path(q._settings.get("PAUSE_FILE") or q._home / "operating/PAUSE")
+        hard = Path(q._settings.get("HARDSTOP_FILE") or q._runtime / "quota.hardstop")
+        if (q._home / "operating/NO_BUILD").exists():
+            return held("chantiers off (operating/NO_BUILD)")
+        if pause.exists():
+            return held("operating/PAUSE")
+        if hard.exists():
+            return held("quota hard-stop (runtime/quota.hardstop)")
+        rc = usage_rc()
+        if rc != 0:
+            return held(f"usage check rc={rc}")
+        gate = q.gate(role)
+        if gate:
+            return held(gate)
+        step(f"{n} waiting, start the oldest, {role} ({waited} min)")
+
+        def drop(why_dropped: str) -> None:
+            remove(e, prompt)
+            log(f"spawn-queue: {role} abandonné après {waited} min d'attente ({why_dropped}) ; mis en attente pour : {why}")
+
+        busy = next((str(r.get("id"))[:8] for r in q._records() if r.get("status") == "running" and r.get("role") == role), "")
+        if busy:
+            return drop(f"{role} déjà en cours, {busy}")
+        if not prompt.is_file() or prompt.stat().st_size == 0:
+            return drop(f"prompt {prompt.name} absent")
+        cwd, asked = "", []
+        for i, a in enumerate(args):
+            nxt = args[i + 1] if i + 1 < len(args) else ""
+            if a == "--cwd":
+                cwd = nxt
+            elif a == "--item" and _ITEM.fullmatch(nxt):
+                asked.append(nxt)
+        if cwd and not Path(cwd).is_dir():
+            return drop(f"dossier {cwd} disparu")
+        still_open, closed = [], ""
+        for item in asked:
+            kind, num = item.split("-")
+            if dry:
+                act("gh", kind, "view", num, "-R", repo, "--json", "state", "--jq", ".state")
+                still_open.append(item)
+                continue
+            try:
+                state = str(github.pr(int(num), "state")["state"] if kind == "pr"
+                            else github.api(f"repos/{repo}/issues/{num}")["state"]).upper()
+            except Exception:   # gh failed: the entry stays, the next pass looks again
+                return log(f"spawn-queue: {role} gardé : gh {kind} view {num} a échoué")
+            if state == "OPEN":
+                still_open.append(item)
+            else:
+                closed += f" {item} {state}"
+        if dry and asked:
+            say(f"    spawn-queue: état de {' '.join(asked)} non évalué : dépend de gh")
+        if asked and not still_open:
+            return drop(f"plus rien d'ouvert :{closed}")
+        argv = [role, *args, "--queued", entry, "--prompt-file", str(prompt)]
+        if dry:
+            act("bin/guildery", "spawn", *argv)
+            return
+        queue_lock.close()   # `guildery spawn` takes it again
+        rc_s, out = spawn(argv)
+        oneline = out.replace("\n", " ")
+        if rc_s == 0:
+            remove(e, prompt)
+            started = (out.strip().splitlines() or [""])[-1][:8]
+            log(f"spawn-queue: {role} démarré {started or '<id>'} après {waited} min d'attente (mis en attente pour : {why}), {n - 1} encore en attente")
+        elif rc_s == 3:
+            log(f"spawn-queue: {role} gardé : {oneline}")
+        else:
+            drop(f"spawn refusé, exit {rc_s} : {oneline}")

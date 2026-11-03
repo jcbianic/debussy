@@ -236,6 +236,14 @@ class Control:
                     pass
             o._sleep(10 if rec.get("transcript") else 1)
 
+    def drain(self, *, dry: bool, usage_rc: Callable[[], int], spawn: Callable[[list], "tuple[int, str]"],
+              say: Callable[[str], None], sleep: Callable[[float], None] = time.sleep) -> None:
+        """`bin/spawn-drain`: start the oldest chantier waiting in runtime/spawn-queue/, if it may (see `_spawn_queue._drain`).
+        `usage_rc`: `usage check`; `spawn(argv)`: `guildery spawn <argv>` (exit code, output); `say`: the dry run's lines."""
+        o = self._o
+        o._queue.drain(dry=dry, usage_rc=usage_rc, spawn=spawn, github=o._github, repo=o._settings.get("INKLYNE_REPO"),
+                       say=say, sleep=sleep)
+
     def stderr_tail(self, id: str, lines: int = 50) -> str:
         """The last lines of the run's stderr file (`guildery logs`); "" when it is empty or absent."""
         try:
