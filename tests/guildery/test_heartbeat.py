@@ -62,6 +62,15 @@ class FakeConverse:
             raise ConverseError("unknown agent: ghost", 2)
         return Turn(True, self.rc, "0123abcd-1111\n" if self.rc == 0 else "", self.err)
 
+    def current(self, subject):
+        return subject
+
+    def history(self, thread, last=12):
+        return f"(history of {thread}, {last})\n"
+
+    def pending(self):
+        return "(pending)\n"
+
     def committee(self, path):
         self.committees.append(Path(path).name)
         return Spawned(0, "cafe0000\n", "")

@@ -9,6 +9,7 @@ tick goes on or stops there (bin/tick's `exit 0` in the middle of a pass).
   steps()                                   the names of the steps it runs, in the pass's order
   step(name)                                one step: True when it ends the pass
   run(names)                                the steps in that order, up to the first that ends the pass
+  tick()                                    the whole pass: the lock, then every step (PASS), bin/tick's flow
   exports()                                 what the bash that follows needs: `pace`, `rc`, `quota_unknown`, `no_build`,
                                             as shell assignments
 
@@ -31,7 +32,8 @@ from typing import Callable, Mapping, TextIO
 
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import StateStore
-from guildery.service import _tick_land, _tick_messages, _tick_quota, _tick_turns
+from guildery.service import (_tick_chores, _tick_drive, _tick_gate, _tick_land, _tick_messages, _tick_quota, _tick_release,
+                              _tick_turns)
 from guildery.service._tick_pass import STOP, Pass, Ports
 
 __all__ = ["Heartbeat", "STOP"]
@@ -41,8 +43,17 @@ _STEPS: dict[str, Callable] = {
     "route": _tick_messages.route, "flush": _tick_messages.flush,
     "land": _tick_land.land, "improve-queue": _tick_land.improve_queue,
     "pause": _tick_quota.pause, "build": _tick_quota.build, "quota": _tick_quota.quota,
-    "spawn-queue": _tick_turns.spawn_queue, "dispatch": _tick_turns.dispatch, "dispatch-again": _tick_turns.dispatch_again,
+    "instance-prs": _tick_chores.instance_prs, "release-merge": _tick_chores.release_merge, "publish": _tick_chores.publish,
+    "spawn-queue": _tick_turns.spawn_queue, "dispatch": _tick_turns.dispatch, "follow": _tick_chores.follow,
+    "sweep": _tick_chores.sweep, "disk": _tick_chores.disk, "brief": _tick_chores.brief,
+    "release-steps": _tick_release.release_steps, "stacks": _tick_release.stacks, "drive": _tick_drive.drive,
+    "dispatch-again": _tick_turns.dispatch_again, "gate": _tick_gate.gate,
 }
+
+# bin/tick's pass, in order. Each step may end it (the kill-switch, a hard stop, an idle pass...).
+PASS = ("reconcile", "observe", "verify", "route", "flush", "land", "improve-queue", "pause", "build", "instance-prs", "release-merge",
+        "publish", "quota", "spawn-queue", "dispatch", "follow", "sweep", "disk", "brief", "release-steps", "stacks", "drive",
+        "dispatch-again", "gate")
 
 
 class Heartbeat:
@@ -99,7 +110,7 @@ class Heartbeat:
         ledger = Ledger.for_tree(code, env)
         prs: list = []
 
-        def verify(task: str) -> int:
+        def get_prs():
             if not prs:
                 from guildery.service.pull_requests import PullRequests
 
@@ -108,7 +119,37 @@ class Heartbeat:
                     with open(p.logs / "verify.log", "a", encoding="utf-8") as f:
                         f.write((f"{p.iso()} [verify] {text}" if tag == "verify" else f"verify: refused: {text}") + "\n")
                 prs.append(PullRequests.open(code, env, say=say))
-            return prs[0].work(task)
+            return prs[0]
+
+        def verify(task: str) -> int:
+            return get_prs().work(task)
+
+        def child(argv: list) -> "tuple[int, str, str]":
+            try:
+                r = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", env=env)
+            except OSError as e:
+                return 127, "", str(e)
+            return r.returncode, r.stdout, r.stderr
+
+        def sweep() -> int:
+            def inherited(argv: list) -> int:
+                return subprocess.run(argv, env=env).returncode
+            return get_prs().chantiers(call=inherited, out=lambda t: (p.out.write(t + "\n"), p.out.flush()), err=p.append_log).sweep()
+
+        def instance_prs():
+            from guildery.service.instance_link import InstanceLink
+            return InstanceLink.open(code, env).review_prs()
+
+        def stacks():
+            from guildery.service.stacks import Stacks
+            return Stacks.open(code, env).refresh()
+
+        def stack_listing() -> str:
+            from guildery.service.stack_portal import Portal
+            return Portal.open(code, env).listing()
+
+        from guildery.repository.git import Git
+        from guildery.repository.github import GhCli
 
         def wake(department: str, thread: str, session: str, text: str) -> str:
             as_session = Sessions.for_tree(code, {**env, "GUILDERY_SESSION_ID": session})
@@ -118,7 +159,10 @@ class Heartbeat:
             sessions.control.drain(**kw)
 
         ports = Ports(sessions=sessions, talk=talk, converse=converse, git=_git(home), run=run, background=background,
-                      verify=verify, notify=notify.send, usage=lambda: ledger.usage(fetch=not dry), wake=wake, drain=drain)
+                      verify=verify, notify=notify.send, usage=lambda: ledger.usage(fetch=not dry), wake=wake, drain=drain,
+                      github=GhCli(settings.get("INKLYNE_REPO"), ttl=0), inklyne=Git(settings.get("INKLYNE_DIR") or code, timeout=120),
+                      instance_prs=instance_prs, merge=lambda pr: get_prs().merge(pr, into="release"), stacks=stacks,
+                      stack_listing=stack_listing, sweep=sweep, child=child)
         return cls(p, ports)
 
     def steps(self) -> tuple[str, ...]:
@@ -137,6 +181,48 @@ class Heartbeat:
     def run(self, names: list[str]) -> bool:
         """The steps in that order; True when one ended the pass (the later ones did not run)."""
         return any(self.step(name) for name in names)
+
+    def tick(self) -> int:
+        """The whole pass (bin/tick): the lock runtime/tick.lock, then PASS's steps in order. A regular tick that finds the lock
+        held is a no-op (it moves the spawn queue, a pass may last 6 to 19 min); a followup waits for it up to 300 s (the next turn
+        must not wait for the next tick). A dry run takes no lock."""
+        p, x = self._p, self._ports
+        p.mkdir(p.logs, p.inbox / "processed", p.outbox / "sent", p.mailboxes / "governor" / "processed")
+        if not p.dry:
+            if not self._lock(300 if p.followup else 0):
+                p.log("skip: previous tick still running")
+                try:
+                    x.drain(dry=False, usage_rc=lambda: x.usage().rc, spawn=lambda argv: x.run([str(p.bin / "guildery"), "spawn", *argv], None),
+                            say=p.say)
+                except Exception as e:
+                    p.log(f"spawn-drain failed ({e})")
+                return 0
+            # The step clock is this pass's (one a killed pass left goes); its last step ends with the pass.
+            (p.runtime / "tick.step").unlink(missing_ok=True)
+        # The tick's start, once it holds the lock: the clock of the throttled steps (observe's PR pass, the drive).
+        p.tick_at = int(time.time())
+        p.mkdir(p.runtime / "drive")
+        try:
+            self.run(list(PASS))
+        finally:
+            if not p.dry:
+                p.step_done()
+        return 0
+
+    def _lock(self, wait_s: int) -> bool:
+        import fcntl
+        self._p.runtime.mkdir(parents=True, exist_ok=True)
+        self._lock_file = open(self._p.runtime / "tick.lock", "a")   # not inherited by the children (PEP 446); held to the end of the process
+        deadline = time.time() + wait_s
+        while True:
+            try:
+                fcntl.flock(self._lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return True
+            except OSError:
+                if time.time() >= deadline:
+                    self._lock_file.close()
+                    return False
+                time.sleep(1)
 
     def exports(self) -> str:
         return self._p.shell_vars()

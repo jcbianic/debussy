@@ -28,9 +28,9 @@
   ".python-version": [
    "tests/test_python312.py"
   ],
-  "src/guildery/service/heartbeat.py": ["tests/guildery/test_heartbeat.py", "tests/test_auto_lots.py", "tests/test_gov_threads.py", "tests/test_no_improve.py", "tests/test_tick_dry.py", "tests/test_ux_validation_gate.py"],
-  "src/guildery/service/_tick_*.py": ["tests/guildery/test_heartbeat.py", "tests/test_auto_lots.py", "tests/test_gov_threads.py", "tests/test_no_improve.py", "tests/test_tick_dry.py", "tests/test_ux_validation_gate.py"],
-  "src/guildery/api/cli/tick.py": ["tests/guildery/test_heartbeat.py", "tests/test_auto_lots.py", "tests/test_gov_threads.py", "tests/test_no_improve.py", "tests/test_tick_dry.py", "tests/test_ux_validation_gate.py"],
+  "src/guildery/service/heartbeat.py": ["tests/guildery/test_heartbeat.py", "tests/guildery/test_heartbeat_pass.py", "tests/test_auto_lots.py", "tests/test_gov_threads.py", "tests/test_no_improve.py", "tests/test_tick_dry.py", "tests/test_ux_validation_gate.py"],
+  "src/guildery/service/_tick_*.py": ["tests/guildery/test_heartbeat.py", "tests/guildery/test_heartbeat_pass.py", "tests/test_auto_lots.py", "tests/test_gov_threads.py", "tests/test_no_improve.py", "tests/test_tick_dry.py", "tests/test_ux_validation_gate.py"],
+  "src/guildery/api/cli/tick.py": ["tests/guildery/test_heartbeat.py", "tests/guildery/test_heartbeat_pass.py", "tests/test_auto_lots.py", "tests/test_gov_threads.py", "tests/test_no_improve.py", "tests/test_tick_dry.py", "tests/test_ux_validation_gate.py"],
   "src/guildery/service/talk.py": ["tests/guildery/test_heartbeat.py", "tests/guildery/test_talk.py", "tests/test_gov_threads.py", "tests/test_tick_dry.py"],
   "src/": [
    "tests/test_architecture.py"

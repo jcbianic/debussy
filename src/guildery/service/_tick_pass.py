@@ -144,6 +144,10 @@ class Pass:
         stamp = self.clock().astimezone(timezone.utc).strftime("%Y%m%dT%H%M%S")
         self.write(self.mailboxes / box / f"{stamp}-{slug}.md", text)
 
+    def var(self, name: str, default: str = "") -> str:
+        """What an earlier step exported (`pace`, `rc`, `no_build`, `quota_unknown`)."""
+        return self.exported.get(name, default)
+
     def export(self, **values: Any) -> None:
         """What the bash after this run reads (its variables: `pace`, `rc`, `quota_unknown`, `no_build`)."""
         self.exported.update({k: str(v) for k, v in values.items()})
@@ -209,3 +213,11 @@ class Ports:
     wake: Callable[[str, str, str, str], str]
     drain: Callable[..., None]
     state: dict = field(default_factory=dict)   # what one step tells the next (the quota's rc)
+    github: Any = None                  # the product repository's Github port (ttl 0)
+    inklyne: Any = None                 # a Git on the product checkout (INKLYNE_DIR)
+    instance_prs: Callable[[], Any] = None   # InstanceLink.review_prs: a Result (out, err)
+    merge: Callable[[int], Any] = None   # PullRequests.merge(pr, into="release"): a MergeResult
+    stacks: Callable[[], Any] = None     # Stacks.refresh(): a Result (code, out, err)
+    stack_listing: Callable[[], str] = None   # Portal.listing()
+    sweep: Callable[[], int] = None      # bin/sweep: Chantiers.sweep
+    child: Callable[..., tuple] = None   # (code, stdout, stderr) of a command, stdin closed
