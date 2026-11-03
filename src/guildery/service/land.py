@@ -37,6 +37,7 @@ from guildery.service import _land_deploy as deploy
 from guildery.service._land_checks import check_files, failure_lines, one_line, tests_counted
 from guildery.service._land_ctx import Landing, Refused, Services, busy, flat, held, run_merged
 from guildery.service._land_full import run_full
+from guildery.service._land_marker import Marker
 from guildery.service._land_merge import Stash, clashes, flat_clashes, touched_dirty
 from guildery.service._land_services import UnitsServices
 
@@ -84,13 +85,15 @@ class Land:
         self._spawn = spawn or (lambda slug, sha: _spawn_detached(self.home, slug, sha))
         self._env = dict(os.environ if env is None else env)
         self._out, self._err = out, err
+        self._marker = None
 
     # ------------------------------------------------------------------ public
 
     def land(self, slug: str) -> int:
         ld = self._landing(slug)
         try:
-            return self._land(ld)
+            with Marker(self.home, slug) as self._marker:   # runtime/landing/<slug>: « queued » until the lock is held, then « running »
+                return self._land(ld)
         except Refused as r:
             print(f"land {slug}: refused ({r.reason}): {r.message}", file=ld.err, flush=True)
             ld.event("land.refused", r.reason, r.message)
@@ -138,6 +141,7 @@ class Land:
         with held(self._store, "runtime/land.lock", max(wait, 0), self._sleep, self._monotonic) as got:
             if not got:
                 raise ld.refuse(1, "lock", f"another landing held runtime/land.lock for {wait}s; rerun later")
+            self._marker.running()
             return self._locked(ld)
 
     def _locked(self, ld: Landing) -> int:
