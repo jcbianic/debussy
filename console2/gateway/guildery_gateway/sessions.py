@@ -17,7 +17,7 @@ from guildery.repository.settings import Settings
 from guildery.repository.state_store import PARIS, StateStore
 from guildery.service.sessions import SessionError, Sessions
 
-from . import v1
+from .paths import state_home
 from .clock import utc
 from .quota import ledger
 from .models import SessionDetailView, SessionEventView, SessionStepView, SessionThreadView, SessionView, UsageView
@@ -63,7 +63,7 @@ def usage_of(s: dict) -> UsageView | None:
 def service() -> Sessions:
     """Les sessions de l'état lu (guildery.service.sessions), reconstruites à chaque appel : la conf se relit. La passerelle ne lance rien
     et ne règle rien (`settle=False` partout) : seul le tick ou bin/guildery écrit un enregistrement."""
-    home = v1.state_home()
+    home = state_home()
     settings = Settings.load(home)
     runner = ClaudeCli(settings.get("LOGS") or home / "runtime/logs", settings.get("CLAUDE_DIR") or Path.home() / ".claude", _prices(settings),
                        omp_dir=os.environ.get("PI_CODING_AGENT_DIR") or Path.home() / ".omp/agent")

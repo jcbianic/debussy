@@ -10,7 +10,7 @@ from guildery.repository.settings import Settings
 from guildery.repository.state_store import StateStore
 from guildery.service.talk import Talk
 
-from . import v1
+from .paths import state_home
 from .sessions import service as sessions_service
 
 THREADS_MAX = 60
@@ -45,7 +45,7 @@ def _brief(b) -> dict | None:
 
 def service() -> Talk:
     """Les messages de l'état lu (guildery.service.talk), reconstruits à chaque appel : la conf se relit. La passerelle ne lit que : pas de canal."""
-    home = v1.state_home()
+    home = state_home()
     return Talk(StateStore(home), Settings.load(home), sessions_service(), None, home=home)
 
 

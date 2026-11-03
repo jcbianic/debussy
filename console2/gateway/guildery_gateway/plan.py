@@ -13,14 +13,14 @@ import threading
 from pathlib import Path
 from typing import Callable
 
-from . import v1
+from .paths import state_home
 from .commands import Refused, refusal
 
 _lock = threading.Lock()
 
 
 def plan_file() -> Path:
-    return v1.state_home() / "operating/release-plan.json"
+    return state_home() / "operating/release-plan.json"
 
 
 def _load(p: Path) -> dict:
@@ -42,7 +42,7 @@ def _load(p: Path) -> dict:
 def update_plan(mutate: Callable[[dict], None]) -> dict:
     """Lit le plan, applique `mutate(plan)` (qui peut lever Refused : alors rien n'est écrit), l'écrit atomiquement, et le rend."""
     p = plan_file()
-    lock = v1.state_home() / "runtime/release-plan.lock"
+    lock = state_home() / "runtime/release-plan.lock"
     with _lock:
         try:
             lock.parent.mkdir(parents=True, exist_ok=True)

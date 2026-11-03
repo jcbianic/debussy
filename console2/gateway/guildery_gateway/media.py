@@ -8,7 +8,7 @@ import os
 import re
 from pathlib import Path
 
-from . import v1
+from .paths import state_home
 
 PREFIX = "bridge/review/"
 # = DEMO_EXT de bin/console, sans .md (une note n'est pas un média).
@@ -29,7 +29,7 @@ def resolve(rel: str) -> tuple[Path, str] | None:
     ctype = MEDIA_TYPES.get(Path(rel).suffix.lower())
     if not ctype:
         return None
-    home = v1.state_home()
+    home = state_home()
     try:
         cur = home
         for p in parts:   # aucun maillon n'est un lien symbolique : on remonte de HOME vers le fichier, un à un
