@@ -23,7 +23,7 @@ from . import sessions as sess_mod
 from . import flow
 from . import mail as mail_mod
 from . import voice as voice_mod
-from guildery.service import _land_marker as land_marker
+from guildery.service import land
 from .clock import now_iso, parse, utc
 from .paths import state_home
 from .models import (
@@ -262,7 +262,7 @@ class Source:
         prod = production.declared()
         natives = {c["id"] for c in cards if c.get("context")}
         prod_cards = [v for p in prod for v in production.cards_of(p, wait=self.ttl <= 0) if not production.adopts(v.task, natives)]
-        marks = land_marker.active(state_home())
+        marks = land.active_landings(state_home())
         views = {c["id"]: card_view(c, reframes.get(c["id"], 0), themes, lands, threads, marks) for c in cards}
         produced = PRODUCED | ({"contexts", "production-board"} if prod else set())
         body = dict(

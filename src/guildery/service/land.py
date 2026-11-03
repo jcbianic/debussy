@@ -41,11 +41,11 @@ from guildery.service import _land_deploy as deploy
 from guildery.service._land_checks import check_files, failure_lines, one_line, tests_counted
 from guildery.service._land_ctx import Landing, Refused, Services, busy, flat, held, run_merged
 from guildery.service._land_full import run_full
-from guildery.service._land_marker import Marker
+from guildery.service._land_marker import Marker, active as active_landings
 from guildery.service._land_merge import Stash, clashes, flat_clashes, touched_dirty
 from guildery.service._land_services import UnitsServices
 
-__all__ = ["Land", "NotFound", "home_of"]
+__all__ = ["Land", "NotFound", "active_landings", "home_of"]
 
 
 class NotFound(RuntimeError):
