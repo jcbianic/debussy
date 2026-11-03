@@ -77,6 +77,20 @@ class Cloud:
             raise SessionError(str(e), 1) from e
         return o._update(id, lambda r: r.update(pid=pid))
 
+    # ------------------------------------------------------------------ an improve-* (_improve_cloud)
+
+    def improve_wanted(self) -> bool:
+        """operating/workers.json says `improve_where: cloud`."""
+        return self._improve.wanted()
+
+    def improve_prepare(self, role: str, prompt: str) -> tuple[str, str]:
+        """(cwd, prompt) of a new improve-* started in the cloud: its worktree and branch made and pushed here."""
+        return self._improve.prepare(role, prompt)
+
+    def improve_where(self, value: str = "") -> str:
+        """The value in force, `local` or `cloud`; `value` sets it (SessionError 2 for another)."""
+        return self._improve.where(value)
+
     # ------------------------------------------------------------------ the Director's message
 
     def tell(self, rec: dict, message: str):

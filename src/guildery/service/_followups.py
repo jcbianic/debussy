@@ -265,6 +265,11 @@ class Control:
         o = self._o
         o._cloud.watch(id)
 
+    def improve_where(self, value: str = "") -> str:
+        """Where a new improve-* runs, `local` or `cloud` (operating/workers.json improve_where; `value` sets it): the
+        sessions already started stay where they are. SessionError 2 for another value."""
+        return self._o._cloud.improve_where(value)
+
     def archived(self, id: str) -> str:
         """The full id of the record archived."""
         o = self._o

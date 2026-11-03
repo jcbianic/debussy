@@ -93,8 +93,10 @@ class Git:
             return f"{branch}: fast-forward to origin/{branch} refused ({text})"
         return ""
 
-    def worktree(self, path: str | Path, rev: str | None, *, branch: bool = False, scrub: bool = False) -> Path:
-        """A worktree of this checkout at `path`, detached at `rev` (on the branch `rev` with `branch=True`):
+    def worktree(self, path: str | Path, rev: str | None, *, branch: bool = False, scrub: bool = False,
+                 base: str | None = None) -> Path:
+        """A worktree of this checkout at `path`, detached at `rev` (on the branch `rev` with `branch=True`; with `base`
+        too, that branch is made from `base` when it does not exist yet, taken up as it is when it does, never moved):
         created, or if it exists moved to `rev` (detached: `worktree(path, "HEAD")` detaches a worktree where it is). A stale registration of a deleted folder is pruned.
         `scrub` (a deploy's throwaway worktree, never a developer's): an existing one is forced to `rev` and cleaned of
         what git does not track (`checkout -f`, `clean -fdq`); a folder without a `.git` of its own is not a worktree
@@ -115,23 +117,10 @@ class Git:
             elif not branch:
                 Git(path, exe=self.exe, timeout=self.timeout)._run("checkout", "-q", "--detach", rev)
             return path
-        add = ["worktree", "add", "-q", *(() if branch else ("--detach",)), str(path), rev]
-        try:
-            self._run(*add)
-        except GitError:
-            self._run("worktree", "prune")   # a registration whose folder was deleted
-            self._run(*add)
-        return path
-
-    def branch_worktree(self, path: str | Path, branch: str, base: str) -> Path:
-        """A worktree of this checkout at `path` on `branch`: the branch made from `base` when it does not exist yet,
-        taken up as it is when it does (an improvement started again). A worktree already at `path` is left alone.
-        Never moves an existing branch, never forces. Returns `path`."""
-        path = Path(path)
-        if path.is_dir() and (path / ".git").exists():
-            return path
-        exists = self._run("rev-parse", "-q", "--verify", f"refs/heads/{branch}", check=False).returncode == 0
-        add = ["worktree", "add", "-q", *(() if exists else ("-b", branch)), str(path), *((branch,) if exists else (base,))]
+        if branch and base and self._run("rev-parse", "-q", "--verify", f"refs/heads/{rev}", check=False).returncode:
+            add = ["worktree", "add", "-q", "-b", rev, str(path), base]
+        else:
+            add = ["worktree", "add", "-q", *(() if branch else ("--detach",)), str(path), rev]
         try:
             self._run(*add)
         except GitError:
@@ -150,13 +139,6 @@ class Git:
             raise GitError(f"git show {rev}:{path}: {p.stderr.decode(errors='replace').strip()[:300]}", p.returncode)
         return p.stdout
 
-    def drop_remote(self, branch: str) -> bool:
-        """Delete a `report/*` branch from origin (what an improvement's cloud session pushed to say it was done, once
-        read). Refused for any other branch: this is not a way to delete one. True when it is gone."""
-        if not branch.startswith("report/") or ".." in branch:
-            raise GitError(f"drop_remote: {branch} is not a report/* branch, refused")
-        return self._run("push", "-q", "origin", "--delete", branch, check=False).returncode == 0
-
     def rebase(self, onto: str, *, base: str | None = None) -> Conflict | None:
         """`git rebase <onto>` (`--onto <onto> <base>` with a base). None when it went through; else the rebase is
         aborted and the files in conflict and git's error come back."""
@@ -170,9 +152,13 @@ class Git:
     def push(self, src: str, branch: str, *, expect: str | None) -> str | None:
         """Push `src` to origin's `branch` iff the branch is still at `expect` (--force-with-lease, never a bare
         force); `expect=None` is the plain push of bin/sync, which a non-fast-forward refuses (never forced either).
-        None when pushed, else git's refusal (a `Refusal`: a str with git's exit code as `returncode`)."""
+        `src=""` deletes the branch instead (a `report/*` one only, an improvement's cloud session's "done" signal, once read;
+        never with a lease, never another branch). None when pushed, else git's refusal (a `Refusal`: a str with git's exit
+        code as `returncode`)."""
         if expect is not None and not expect:
             raise GitError("push: no expected sha for the lease, refused")
+        if not src and (not branch.startswith("report/") or ".." in branch or expect is not None):
+            raise GitError(f"push: deleting {branch} refused (only a report/* branch, without a lease)")
         lease = [] if expect is None else [f"--force-with-lease={branch}:{expect}"]
         p = self._run("push", "-q", *lease, "origin", f"{src}:refs/heads/{branch}", check=False)
         return None if p.returncode == 0 else Refusal((p.stderr or p.stdout).strip()[:300], p.returncode)

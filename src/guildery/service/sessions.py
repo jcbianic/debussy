@@ -245,10 +245,10 @@ class Sessions:
             if mark is None:
                 raise SessionError(f"refusing to spawn {role}: {why}", 3, "POOL")
         try:
-            if role.startswith("improve-") and prev is None and not cwd and (cloud or self._cloud._improve.wanted()):
+            if role.startswith("improve-") and prev is None and not cwd and (cloud or self._cloud.improve_wanted()):
                 # An improvement goes to Claude Code's cloud when workers.json says so (improve_where), or when asked:
                 # its worktree and branch are made here, the session started from them (_improve_cloud).
-                cwd, prompt = self._cloud._improve.prepare(role, prompt)
+                cwd, prompt = self._cloud.improve_prepare(role, prompt)
                 cloud = True
             return self._open(role, prompt, cwd, model, effort, budget_usd, alert_usd, tools, thread, items, release, dept,
                               prev, force, cloud, queued, replay, mark)
@@ -351,11 +351,6 @@ class Sessions:
             self._queue.pool_adopt(mark, ref.pid)   # the marker names the runner now, whose end frees it
         record = self._update(run_id, lambda r: r.update(pid=ref.pid))
         return _session(record)
-
-    def improve_where(self, value: str = "") -> str:
-        """Where a new improve-* runs, `local` or `cloud` (operating/workers.json improve_where); `value` sets it. The
-        sessions already started stay where they are. SessionError 2 for another value."""
-        return self._cloud._improve.where(value)
 
     def _gate(self, role: str, prompt: str, queued: str, replay: Sequence[str]) -> None:
         """A chantier waits its turn: first come, first served; a release-manager-* (its wakes follow a release's

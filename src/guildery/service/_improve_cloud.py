@@ -108,7 +108,7 @@ class ImproveCloud:
         o = self._o
         wt = o._home / ".worktrees" / role
         try:
-            o._git(str(o._home)).branch_worktree(wt, role, "main")
+            o._git(str(o._home)).worktree(wt, role, branch=True, base="main")
             inner = o._git(str(wt))
             why = inner.follow(role)
             if why and why.endswith("cannot fetch it from origin"):
@@ -261,6 +261,6 @@ class ImproveCloud:
     @staticmethod
     def _drop(g, ref: str) -> None:
         try:
-            g.drop_remote(ref)   # best effort: the next report is a new branch, not a forced one
+            g.push("", ref, expect=None)   # best effort: the next report is a new branch, not a forced one
         except GitError:
             pass

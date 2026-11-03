@@ -325,7 +325,7 @@ def _stop(svc: Sessions, args: list, out: TextIO, err: TextIO, env, code_root) -
 def _improve_where(svc: Sessions, args: list, out: TextIO, err: TextIO, env, code_root) -> int:
     if len(args) > 1:
         raise _Usage("improve-where [local|cloud]", 1)
-    out.write(svc.improve_where(args[0] if args else "") + "\n")
+    out.write(svc.control.improve_where(args[0] if args else "") + "\n")
     return 0
 
 
