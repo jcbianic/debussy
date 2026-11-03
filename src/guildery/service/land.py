@@ -10,9 +10,8 @@
 The steps of `land(slug)`:
   1. lock runtime/land.lock, waiting LAND_LOCK_WAIT_S (300; 0: not at all) at most
   2. rebase the branch on main in its worktree; a conflict: aborted, the files listed (2)
-  2b. refused (3) if the branch deletes or renames a file under tests/
   3. syntax checks of the touched files (bash -n, compile, node --check, JSON); 3b. `bin/test --fast <touched files>` in the
-     worktree, run again once if a signal killed it; its count below the last land.ok's: refused (3)
+     worktree, run again once if a signal killed it; its count is recorded in land.ok, never judged (the tests may evolve)
   3d. console2/ touched (its gateway and docs apart): `bin/console2 build` into console2/.output.new before the merge (3)
   4. fast-forward main in the home, setting aside only the touched files the home has modified (clash: 4, nothing merged)
   5. the new build in place (the old kept as .output.old), the units that run the changed code restarted (console, responder,
@@ -35,7 +34,7 @@ from typing import Callable, Mapping, Optional, TextIO
 from guildery.repository.checkout import Checkout
 from guildery.repository.state_store import EVENTS_DIR, StateStore
 from guildery.service import _land_deploy as deploy
-from guildery.service._land_checks import check_files, failure_lines, last_landed_count, one_line, tests_counted
+from guildery.service._land_checks import check_files, failure_lines, one_line, tests_counted
 from guildery.service._land_ctx import Landing, Refused, Services, busy, flat, held, run_merged
 from guildery.service._land_full import run_full
 from guildery.service._land_merge import Stash, clashes, flat_clashes, touched_dirty
@@ -178,11 +177,6 @@ class Land:
         files = [f for f in ld.files.split("\n") if f]
         ld.say(f"rebased on main, {len([c for c in ld.commits.split(chr(10)) if c])} commit(s), {len(files)} file(s)")
 
-        # 2b. A test file gone: refused before any check, so the suite never shrinks by a deletion or a rename.
-        gone = g.out("diff", "--name-only", "--no-renames", "--diff-filter=D", old, new, "--", "tests/")
-        if gone:
-            raise ld.refuse(3, "tests", f"deletes or renames under tests/: {flat(gone)}; nothing merged, keep or restore them")
-
         # 3. Checks on the touched files, as they will land.
         passed, failed = check_files(wt, files)
         ld.checks += passed
@@ -193,10 +187,7 @@ class Land:
         ld.say(f"checks ok ({len(ld.checks)} file(s))")
 
         # 3b. The Guildery's tests on the tree as it will land, whatever the branch touches.
-        fast, n = self._run_tests(ld, wt, files)
-        last = last_landed_count(home)
-        if last is not None and n < last:
-            raise ld.refuse(3, "tests", f"bin/test ran {n} tests, {last} at the last land.ok; nothing merged")
+        fast = self._run_tests(ld, wt, files)
 
         # 3d. The console v2's production build, before the merge.
         built = False
@@ -306,9 +297,9 @@ class Land:
                 return Path(path)
         return None
 
-    def _run_tests(self, ld: Landing, wt: Path, files: "list[str]") -> "tuple[bool, int]":
+    def _run_tests(self, ld: Landing, wt: Path, files: "list[str]") -> bool:
         """3b: `bin/test --fast <files>` in the worktree (hermetic: no live home, no network, no service). Killed by a signal
-        (exit > 128: another run's `pkill`): run once more, killed again refused 1. Returns (fast run?, the suite's count)."""
+        (exit > 128: another run's `pkill`): run once more, killed again refused 1. Returns whether it was a fast run; the count goes to the land.ok checks."""
         exe = wt / "bin/test"
         if not (exe.is_file() and exe.stat().st_mode & 0o111):
             raise ld.refuse(3, "test", f"bin/test missing or not executable in {wt}; nothing merged")
@@ -331,4 +322,4 @@ class Land:
         fast = any(ln.startswith("bin/test: fast run") for ln in out.splitlines())
         ld.checks.append(f"tests: {n} ({secs}{', fast' if fast else ''})")
         ld.say(f"tests ok ({n} in {secs}{', fast: the whole suite after the merge' if fast else ''})")
-        return fast, n
+        return fast

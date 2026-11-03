@@ -463,5 +463,37 @@ class Compatibility(Case):
         self.assertEqual(set(real) - self.OPTIONAL, self.FINISHED_KEYS)
 
 
+class ForTree(unittest.TestCase):
+    """The factory on the real adapters, read only (nothing is launched): the gateway's service is `supervised=False`."""
+
+    def tree(self, **kw):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        home = Path(tmp.name).resolve()
+        return Sessions.for_tree(ROOT, {"GUILDERY_HOME": str(home), "HOME": str(home), **kw.pop("env", {})}, **kw), home
+
+    def test_it_reads_the_sessions_of_the_state(self):
+        svc, home = self.tree(supervised=False)
+        self.assertEqual(svc.list(settle=False), [])
+        (home / "runtime/sessions").mkdir(parents=True, exist_ok=True)
+        (home / "runtime/sessions/a.json").write_text(json.dumps({**BASH_FINISHED, "id": "a", "session": "a"}))
+        self.assertEqual([s.id for s in svc.list(settle=False)], ["a"])
+
+    def test_supervised_or_not_only_the_runs_callback_and_the_host_differ(self):
+        on, _ = self.tree()
+        off, _ = self.tree(supervised=False)
+        self.assertEqual((on._runner._control is not None, on._host is not None), (True, True))
+        self.assertEqual((off._runner._control, off._host), (None, None))
+
+    def test_a_malformed_price_table_is_loud_for_the_supervisor_and_lenient_for_a_reader(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            code = Path(tmp).resolve()
+            (code / "guildery.conf").write_text('MODEL_PRICES="not json"\n')
+            env = {"GUILDERY_HOME": str(code), "HOME": str(code)}
+            self.assertEqual(Sessions.for_tree(code, env, supervised=False).list(settle=False), [])   # the console still starts
+            with self.assertRaises(ValueError):   # bin/guildery: a typo must not blind the cost guards in silence
+                Sessions.for_tree(code, env)
+
+
 if __name__ == "__main__":
     unittest.main()

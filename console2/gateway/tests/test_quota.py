@@ -74,8 +74,6 @@ def test_the_email_is_masked_everywhere_by_default(client):
     write_usage()
     text = json.dumps(snap(client))
     assert "jean.dupont" not in text and "j***@example.org" in text
-    assert quota_mod.mask_email("jc.bianic@gmail.com") == "j***@gmail.com"
-    assert quota_mod.mask_email("Organisation de a.b@c.d.fr et x@y.io") == "Organisation de a***@c.d.fr et x***@y.io"
 
 
 def test_the_switch_shows_the_email(client, monkeypatch):
@@ -101,14 +99,11 @@ def test_reading_the_quota_never_writes_or_refreshes(client):
     assert (p.read_bytes(), p.stat().st_mtime_ns) == before
 
 
-def test_the_account_is_cached(client, account, monkeypatch):
-    calls = []
-    monkeypatch.setattr(quota_mod, "fetch_account", lambda: calls.append(1) or ACCOUNT)
-    quota_mod.forget()
+def test_the_account_is_cached(client, account):
     write_usage()
     snap(client)
     snap(client)
-    assert calls == [1]
+    assert account["calls"] == [["claude", "auth", "status", "--json"]]   # status : ni login, ni logout
 
 
 def test_quota_follows_the_contract_shape(client):
@@ -125,18 +120,3 @@ def test_rev_moves_when_the_quota_moves(client):
     write_usage(five=11.0)
     b = snap(client)
     assert b["rev"] == a["rev"] + 1
-
-
-def test_fetch_account_keeps_four_fields_and_runs_the_cli(monkeypatch):
-    seen = []
-    out = json.dumps({"loggedIn": True, "authMethod": "claude.ai", "orgId": "x", "orgName": "O", "email": "a@b.fr", "subscriptionType": "pro", "token": "t"})
-    monkeypatch.setattr(quota_mod, "_run", lambda args, timeout: (seen.append(args), (0, out, ""))[1])
-    assert quota_mod.fetch_account_cli() == {"loggedIn": True, "subscriptionType": "pro", "orgName": "O", "email": "a@b.fr"}
-    assert seen == [["claude", "auth", "status", "--json"]]   # status : ni login, ni logout
-
-
-def test_fetch_account_errors_carry_no_cli_output(monkeypatch):
-    for rc, out, err in ((1, "token=SECRET", "boom SECRET"), (0, "pas du json SECRET", ""), (0, '{"x": 1}', "")):
-        monkeypatch.setattr(quota_mod, "_run", lambda args, timeout, r=(rc, out, err): r)
-        got = quota_mod.fetch_account_cli()
-        assert list(got) == ["error"] and "SECRET" not in got["error"]

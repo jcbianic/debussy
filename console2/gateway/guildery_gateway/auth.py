@@ -4,7 +4,7 @@ sur guildery.conf et l'état ; les règles ne sont copiées de personne. Le cook
 appareils. La session dure CONSOLE_SESSION_H heures (6 par défaut) ; un cookie signé pour plus longtemps est refusé.
 
 Seule la console Nuxt, depuis cette machine, parle à ces fonctions (app.py : pair loopback exigé) ; le navigateur ne voit que le cookie.
-L'avis au Directeur d'une connexion (`login_notice`) part par le canal Discord (flow.channel), dans un fil à part : un envoi lent ne retient pas le login.
+L'avis au Directeur d'une connexion (`login_notice`) part par le canal Discord (Notify.channels de guildery.service.notify), dans un fil à part : un envoi lent ne retient pas le login.
 """
 from __future__ import annotations
 
@@ -18,9 +18,10 @@ import time
 
 from guildery.api import access as rules_api
 from guildery.repository.state_store import StateStore
+from guildery.service.notify import Notify
 
-from . import conf, flow, journal
-from .paths import state_home
+from . import conf, journal
+from .paths import CODE_ROOT, state_home
 
 _bind: str | None = None
 _lock = threading.Lock()
@@ -58,6 +59,12 @@ def _detach(fn) -> None:
     threading.Thread(target=fn, daemon=True, name="login-notice").start()
 
 
+def director_channel():
+    """Le canal Discord du Directeur (ce que bin/notify poste ; Web Push exclu : l'avis ne passe que par Discord), de guildery.conf, du fichier d'environnement du bot
+    et du fichier de secrets : relu à chaque appel."""
+    return Notify.open(CODE_ROOT, {**os.environ, "GUILDERY_HOME": str(state_home())}).channels()[0]
+
+
 def login_notice(outcome: str, ip: str, wait: int = 0) -> None:
     """Le Directeur apprend chaque login.ok distant (sans ping) et chaque blocage, une fois, au moment où il est posé (avec ping) : les connexions
     qu'il n'a pas faites se voient. Le message part sur le canal Discord, sans que le login l'attende ni n'en échoue."""
@@ -73,7 +80,7 @@ def login_notice(outcome: str, ip: str, wait: int = 0) -> None:
 
     def send() -> None:
         try:
-            flow.channel().send(text)
+            director_channel().send(text)
         except Exception as e:   # noqa: BLE001 : un avis perdu ne défait pas un login
             journal.emit("warn", "login", what=f"avis non envoyé : {type(e).__name__}")
     _detach(send)

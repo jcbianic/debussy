@@ -1,5 +1,9 @@
-"""_verify_prepare: the git and worktree side of a verification (Verifier's private helper): the release / deps / auto worktrees
-brought to the commit to verify, the ledger inklyne keeps of a green run, and bin/ci-prep (`_Prep`: a worktree ready for make ci)."""
+"""_verify_prepare: the git and worktree side of a verification: `Worktrees`, what the queue asks of inklyne's checkout and its
+worktrees (reads, the release / deps / auto worktrees brought to the commit to verify, the ledger of a green run, the heal of a branch
+held elsewhere), and bin/ci-prep (`_Prep`: a worktree ready for make ci).
+
+`Worktrees` is built by `Verifier` and handed to the queue's collaborators (`Admission`, `Worker`, `Feeder`): each gets the one thing it
+reads git and the worktrees through, and none reads the state of another."""
 from __future__ import annotations
 
 import os
@@ -8,8 +12,9 @@ import subprocess
 from pathlib import Path
 from typing import Callable
 
-from guildery.repository.git import GitError
-from guildery.repository.github import GithubError
+from guildery.repository.git import Git, GitError
+from guildery.repository.github import Github, GithubError
+from guildery.repository.state_store import StateStore
 from guildery.service import _verify_queue as _vq
 from guildery.service._pr_config import Refused
 
@@ -157,15 +162,61 @@ class _Prep:
         return "ok"
 
 
-class _Prepare:
+class Worktrees:
     """What a verification needs of git and of the worktrees: reads and the few writes `Git` has no verb for, the ledger
-    inklyne keeps, the heal of a release branch held elsewhere, the worktrees of a release, a deps lot and an auto lot, ci-prep
-    (`_prep`). A mixin of `Verifier` (service/verification.py): it reads the attributes `Verifier.__init__` sets."""
+    inklyne keeps, the heal of a release branch held elsewhere, the worktrees of a release, a deps lot and an auto lot, ci-prep.
 
-    def _prep(self, wt: Path, say: Callable[[str, str], None]) -> dict:
+    `inklyne`: the product checkout; `git(cwd)`: the `Git` port on a folder; `github`: the PRs open onto a release branch; `store`: the
+    `verify.healed` events; `shell(argv, cwd, env, timeout)`: runs a command -> (exit code, output), TimeoutError when it ran too long;
+    `environ`, `cache_env`: the environment of the runs, and what guildery.conf exports on top of it for ci-prep; `min_free_gib`: the room
+    ci-prep wants; `say(tag, text)`: where progress and refusals go (tags verify, refused, ci-prep). A refusal that stops a command is a
+    `Refused`.
+
+    Reads: `worktree_of`, `release_paths`, `auto_paths`, `head_of`, `is_dirty`, `ledger_green`, `fresh_ledger`, `open_prs_onto`,
+    `origin_head`, and, for the scans, `worktrees`, `fetch_auto_refs`, `main_is_ancestor_of`. Writes: `prepare(kind, key)` (the worktree of
+    a release, a deps lot or an auto lot, at origin's head), `commit_ledger(req)`, and `prep(wt, say)` (ci-prep)."""
+
+    def __init__(self, inklyne: Path, *, git: Callable[[Path | str], Git], github: Github, store: StateStore, shell: Callable,
+                 environ: dict, cache_env: dict, min_free_gib: float, say: Callable[[str, str], None]):
+        self._inklyne, self._git_for, self._github, self._store, self._shell = inklyne, git, github, store, shell
+        self._environ, self._cache_env, self._min_free_gib, self._say = environ, cache_env, min_free_gib, say
+
+    def _log(self, msg: str) -> None:
+        self._say("verify", msg)
+
+    def _refuse(self, msg: str) -> None:
+        self._say("refused", msg)
+        raise Refused(msg)
+
+    def prep(self, wt: Path, say: Callable[[str, str], None]) -> dict:
+        """bin/ci-prep on the worktree `wt`: {prep: {step: result}, failed, detail}. Refused when it is not an inklyne worktree."""
         if not (wt / "frontend/package.json").is_file() or not (wt / "scripts/ci.sh").is_file():
             raise Refused(f"{wt} is not an inklyne worktree")
-        return _Prep(wt, {**self._environ, **self._cache_env}, self._shell, say, self._cfg.tuning.min_free_gib).run()
+        return _Prep(wt, {**self._environ, **self._cache_env}, self._shell, say, self._min_free_gib).run()
+
+    def worktree_of(self, branch: str) -> Path:
+        return self._inklyne / ".claude/worktrees" / branch
+
+    def head_of(self, wt: Path) -> str:
+        """HEAD of the worktree; "" when git fails."""
+        return self._out(wt, "rev-parse", "HEAD")
+
+    def worktrees(self) -> list[Path]:
+        """Every worktree of inklyne (git worktree list)."""
+        return [Path(line[9:]) for line in self._out(self._inklyne, "worktree", "list", "--porcelain").splitlines()
+                if line.startswith("worktree ")]
+
+    def fetch_auto_refs(self) -> None:
+        """origin's main and auto/* branches fetched; GitError when git says no."""
+        self._git_for(self._inklyne).fetch("+refs/heads/main:refs/remotes/origin/main", "+refs/heads/auto/*:refs/remotes/origin/auto/*")
+
+    def main_is_ancestor_of(self, sha: str) -> bool:
+        """origin/main is an ancestor of `sha` (in inklyne's checkout)."""
+        return self._ok(self._inklyne, "merge-base", "--is-ancestor", "refs/remotes/origin/main", sha)
+
+    def prepare(self, kind: str, key: str) -> tuple[str, Path, str]:
+        """The worktree of a make ci of `kind` (release, deps or auto) for `key`, at origin's head: (branch, worktree, sha); Refused."""
+        return {"release": self._prepare_release, "deps": self._prepare_deps, "auto": self._prepare_auto}[kind](key)
 
     def _out(self, wt: Path, *args: str) -> str:
         """stdout of a read-only git command in `wt`; "" when git fails."""
@@ -187,10 +238,10 @@ class _Prepare:
         commit, a plain push, reset --keep)."""
         return subprocess.run(["git", "-C", str(wt), *args], capture_output=True, text=True)
 
-    def _is_dirty(self, wt: Path) -> bool:
+    def is_dirty(self, wt: Path) -> bool:
         return bool(self._out(wt, "status", "--porcelain", *_DIRTY_PATHSPEC))
 
-    def _ledger_green(self, wt: Path, sha: str) -> tuple[bool, str]:
+    def ledger_green(self, wt: Path, sha: str) -> tuple[bool, str]:
         """`make ci-status` in the worktree: exit 0 = a green, clean-tree fast run covers this commit."""
         try:
             rc, text = self._shell(["make", "-s", "ci-status", "MODE=fast", f"COMMIT={sha}"], wt, self._environ, None)
@@ -198,7 +249,7 @@ class _Prepare:
             return False, str(e)
         return rc == 0, text.strip()
 
-    def _fresh_ledger(self, wt: Path, sha: str, since: float) -> dict | None:
+    def fresh_ledger(self, wt: Path, sha: str, since: float) -> dict | None:
         """The make ci ledger of this commit if this run wrote it (not one left by an earlier run)."""
         p = wt / "logs/ci/runs" / f"{sha}.full"
         try:
@@ -208,17 +259,17 @@ class _Prepare:
             return None
         return _vq.read_ledger(str(p))
 
-    def _release_paths(self, v: str) -> tuple[str, Path]:
-        return f"release/{v}", self._worktree_of(f"release-{v}")
+    def release_paths(self, v: str) -> tuple[str, Path]:
+        return f"release/{v}", self.worktree_of(f"release-{v}")
 
-    def _open_prs_onto(self, branch: str) -> list[int] | None:
+    def open_prs_onto(self, branch: str) -> list[int] | None:
         """PRs open onto the release branch (its own PR to main has it as head, not base); None: gh failed."""
         try:
             return [int(p["number"]) for p in self._github.prs(base=branch, fields="number", limit=1000)]
         except GithubError:
             return None
 
-    def _origin_head(self, wt: Path, branch: str) -> str | None:
+    def origin_head(self, wt: Path, branch: str) -> str | None:
         try:
             self._git_for(wt).fetch(branch)
         except GitError:
@@ -228,7 +279,7 @@ class _Prepare:
     def _holder_of(self, branch: str) -> Path | None:
         """The worktree that has `branch` checked out, if any."""
         wt = None
-        for line in self._out(self._cfg.inklyne, "worktree", "list", "--porcelain").splitlines():
+        for line in self._out(self._inklyne, "worktree", "list", "--porcelain").splitlines():
             if line.startswith("worktree "):
                 wt = Path(line[9:])
             elif line == f"branch refs/heads/{branch}":
@@ -251,7 +302,7 @@ class _Prepare:
         if not self._holds_nothing(wt, branch):
             return False
         for args in (("worktree", "remove", "--force", str(wt)), ("branch", "-D", branch)):
-            q = self._write_git(self._cfg.inklyne, *args)
+            q = self._write_git(self._inklyne, *args)
             if q.returncode:
                 self._refuse(f"cannot heal {wt}: git {' '.join(args[:2])}: {q.stderr.strip()}")
         self._log(f"release {v}: worktree {wt} {why}, no local commit (git cherry): removed with {branch}, made again from origin")
@@ -287,9 +338,9 @@ class _Prepare:
         with no commit missing from origin (git cherry): detached there first (_free_branch). A metrics row a
         previous run wrote and nobody committed (red, push refused) is dropped first: the next run rewrites it.
         Each heal is an event verify.healed."""
-        inklyne = self._cfg.inklyne
-        branch, wt = self._release_paths(v)
-        if not self._origin_head(inklyne, branch):
+        inklyne = self._inklyne
+        branch, wt = self.release_paths(v)
+        if not self.origin_head(inklyne, branch):
             self._refuse(f"cannot fetch {branch} from origin")
         healed = False
         while True:
@@ -305,7 +356,7 @@ class _Prepare:
             if self._out(wt, "rev-parse", "--abbrev-ref", "HEAD") != branch:
                 self._refuse(f"{wt} is not on {branch}")
             self._write_git(wt, "checkout", "-q", "--", _METRICS)
-            dirty = self._is_dirty(wt)
+            dirty = self.is_dirty(wt)
             diverged = not self._ok(wt, "merge-base", "--is-ancestor", "HEAD", f"origin/{branch}")
             if not (dirty or diverged):
                 break
@@ -326,8 +377,8 @@ class _Prepare:
         """A deps or auto lot's own worktree, detached at origin/<branch> (its builders' worktree holds the
         branch), created or moved to origin's head. Refused when dirty. A run commits nothing there: the metrics
         row the last one wrote is dropped first."""
-        inklyne = self._cfg.inklyne
-        head = self._origin_head(inklyne, branch)
+        inklyne = self._inklyne
+        head = self.origin_head(inklyne, branch)
         if not head:
             self._refuse(f"cannot fetch {branch} from origin: push it first")
         if not wt.is_dir():
@@ -336,7 +387,7 @@ class _Prepare:
                 self._refuse(f"cannot create {wt} at {branch}: {p.stderr.strip()}")
             self._log(f"{kind} {key}: worktree {wt} created at {head[:8]}")
         self._write_git(wt, "checkout", "-q", "--", _METRICS)
-        if self._is_dirty(wt):
+        if self.is_dirty(wt):
             self._refuse(f"worktree {wt} is dirty: the {kind} make ci runs on a clean tree only")
         p = self._write_git(wt, "checkout", "-q", "--detach", head)
         if p.returncode:
@@ -344,25 +395,25 @@ class _Prepare:
         return branch, wt, self._out(wt, "rev-parse", "HEAD")
 
     def _prepare_deps(self, m: str) -> tuple[str, Path, str]:
-        return self._prepare_detached("deps", m, f"deps/{m}", self._worktree_of(f"deps-{m}"))
+        return self._prepare_detached("deps", m, f"deps/{m}", self.worktree_of(f"deps-{m}"))
 
     @staticmethod
-    def _auto_paths(d: str) -> tuple[str, str]:
+    def auto_paths(d: str) -> tuple[str, str]:
         """auto-full-<d>, never auto/<d>: that one is the lot's builders' and its ci-fast requests'."""
         return f"auto/{d}", f"auto-full-{d}"
 
     def _prepare_auto(self, d: str) -> tuple[str, Path, str]:
-        branch, name = self._auto_paths(d)
-        return self._prepare_detached("auto", d, branch, self._worktree_of(name))
+        branch, name = self.auto_paths(d)
+        return self._prepare_detached("auto", d, branch, self.worktree_of(name))
 
-    def _commit_ledger(self, req: dict) -> dict:
+    def commit_ledger(self, req: dict) -> dict:
         """A green make ci on a clean tree: commit the metrics row it wrote, alone, and push it to the release
         branch (never main). Livraison wants it as the head, on a parent with a green full run. Push refused
         (the release moved): the commit is undone, the run stays green."""
         wt, sha, branch = Path(req["worktree"]), req["sha"], req["branch"]
         if not branch.startswith("release/"):
             return {"ledger_commit": None, "reason": f"{branch} is not a release branch: no ledger commit"}
-        if self._out(wt, "rev-parse", "HEAD") != sha or self._is_dirty(wt):
+        if self._out(wt, "rev-parse", "HEAD") != sha or self.is_dirty(wt):
             return {"ledger_commit": None, "reason": f"{wt} moved or changed during the run: request again"}
         if not self._out(wt, "status", "--porcelain", "--", _METRICS):
             return {"ledger_commit": None, "reason": f"make ci left {_METRICS} unchanged (no row written, see output_log)"}

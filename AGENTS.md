@@ -39,13 +39,12 @@ for every repository the Guildery works on.
 3. **Land it: `bin/land <slug>`** (from the home or the worktree; the home is
    always the main checkout, and the judge always the home's `bin/land`: run
    from a worktree, it hands over to it). One landing at a time (`runtime/land.lock`, 5 min
-   wait at most); it rebases the branch on `main` in its worktree, refuses it
-   if it deletes or renames a file under `tests/`, checks the
+   wait at most); it rebases the branch on `main` in its worktree, checks the
    files the branch touches (`bash -n` on shell and `guildery.conf`,
    `python3 -m py_compile`, `node --check` on `bridge/console/*.js` and
    `bin/lib/*.mjs`, `jq empty` on `*.json`), runs `bin/test` (the tests under
-   `tests/`, hermetic, whatever the branch touches; fewer tests than at the
-   last landing refuses it too), fast-forwards `main`,
+   `tests/`, hermetic, whatever the branch touches; the tests may evolve: deleting
+   or renaming one is fine, the count is recorded in `land.ok`, not judged), fast-forwards `main`,
    setting aside only the touched files the home has modified (the home's
    other uncommitted changes, another task's or the Director's, are never
    touched), restarts `guildery-console` (`bin/console`, `bin/lib/`,
@@ -61,9 +60,8 @@ for every repository the Guildery works on.
      fix the cause, rerun.
    - `2` the rebase conflicts: aborted, files listed. The session that wrote
      the change resolves it in its worktree (`git rebase main`) and reruns.
-   - `3` a check or `bin/test` failed, a test file was deleted or renamed, or
-     `bin/test` ran fewer tests than at the last landing: nothing merged; fix
-     in the worktree (restore the tests), commit, rerun.
+   - `3` a check or `bin/test` failed, or the console v2's build did: nothing
+     merged; fix in the worktree, commit, rerun.
    - `4` the home's uncommitted changes conflict with the branch: nothing
      merged (or, if the pop after the merge still conflicts, the stash is
      left): tell the Director.

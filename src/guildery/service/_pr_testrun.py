@@ -1,28 +1,31 @@
-"""_pr_testrun: the targeted test runs of `PullRequests.run_tests` (private helper): which commands take the test Postgres lock,
-the run itself (cut past its hold, signals relayed), and its record for the Labo."""
+"""_pr_testrun: `TargetedRuns`, the targeted test runs of `PullRequests.run_tests` (private helper): the run itself (the
+command run behind the test Postgres lock when it is heavy, cut past its hold, signals relayed) and its record for the Labo.
+Which commands are heavy is the domain's rule (guildery.domain.testrun). Takes the `Github` and `Git` ports, the `Config`
+(runtime, tuning), the environment the command gets and where progress goes; reads nothing of `PullRequests`. The lock and the
+runtime files are the verification queue's (`_verify_queue`)."""
 from __future__ import annotations
 
 import fcntl
 import os
-import re
 import shlex
 import signal
 import subprocess
+import tempfile
 import threading
 import time
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Callable
 
+from guildery.domain import testrun as rules
+from guildery.repository.git import Git, GitError
 from guildery.repository.github import Github, GithubError
 from guildery.service import _verify_queue as _vq
+from guildery.service._pr_config import Config
 
 
 _CMD_CHARS = 200
 _NODE_HEAP = "--max-old-space-size=8192"
-_SHELL_OPS = {"&&", "||", ";", "|", "&"}
-_VITEST_SCRIPTS = {"test", "test:coverage"}   # inklyne frontend/package.json: `vitest run …`
-_PACKAGE_RUNNERS = {"yarn", "npm", "pnpm", "run"}
-# An argument that picks test files: a path, or a file name (`Foo.spec.ts`, `bar.test.js`, `x.vue`).
-_FILE_ARG = re.compile(r"/|\.(spec|test)\.|\.(m?[jt]sx?|vue)$")
 
 
 class _Interrupted(Exception):
@@ -51,45 +54,62 @@ class _Lookup:
         return self._found
 
 
-def _words(argv: list[str]) -> list[str]:
-    """The command's words; an argument holding a shell script (`bash -c '…'`) is split too."""
-    out: list[str] = []
-    for a in argv:
-        if any(c.isspace() for c in a):
+class TargetedRuns:
+    """A targeted run, its Postgres lock and its record. One verb: `run`."""
+
+    def __init__(self, config: Config, *, github: Github, git: Callable[[Path | str], Git], environ: Mapping[str, str] | None = None,
+                 say: Callable[[str, str], None] | None = None, conf_error: str = ""):
+        """`environ`: the environment the command gets; `say(tag, text)`: where progress goes (default: nowhere);
+        `conf_error`: why guildery.conf could not be read (the run is then not recorded, and says so)."""
+        self._cfg, self._github, self._git_for = config, github, git
+        self._environ, self._conf_error = dict(environ or {}), conf_error
+        self._say = say or (lambda tag, text: None)
+
+    def run(self, argv: list[str], *, cwd: Path | str | None = None) -> int:
+        """Run a targeted command in `cwd` (default: the current directory), its output shown as it comes,
+        and record it for the Labo (runtime/verify/results/<ns>-targeted-<sha8>.json: mode targeted, requester,
+        branch, sha, PR (best effort), command, exit_code, wait_s, duration_s, profile, the tail when red).
+        Returns the command's exit code (128+N if a signal N killed it, 124 when it held the Postgres lock past
+        `hold_max_s` and was cut, 127/126 not found/not executable: nothing recorded then). A command running
+        pytest or the whole vitest suite first takes the shared test Postgres lock (and a large Node heap);
+        while it waits it leaves runtime/verify/waiting/<pid>, and once it lets go it touches
+        targeted.last: the queue's worker holds a ci-fast back meanwhile (see yield_to_targeted).
+        Recording never changes the exit code: a failure to record is only a warning (tag testrun)."""
+        cwd = Path(cwd) if cwd else Path.cwd()
+        cfg, t = self._cfg, self._cfg.tuning
+        git = self._git_for(cwd)
+
+        def head(*args: str) -> str:
             try:
-                out += shlex.split(a)
-            except ValueError:
-                out += a.split()
-        else:
-            out.append(a)
-    return out
+                return git.read(*args)
+            except GitError:
+                return ""
+        ctx = {"requested_at": _vq.now_iso(), "branch": head("rev-parse", "--abbrev-ref", "HEAD"), "sha": head("rev-parse", "HEAD")}
+        recording = str(cfg.runtime) not in ("", ".")
+        if self._conf_error:
+            self._say("testrun", f"cannot read guildery.conf ({self._conf_error}): this run is not recorded")
+        pr = _Lookup(self._github, ctx["branch"]) if cfg.repo and ctx["branch"] not in ("", "HEAD") else None
+        big = rules.heavy(argv)
+        env = dict(self._environ)
+        if big and "--max-old-space-size" not in env.get("NODE_OPTIONS", ""):
+            env["NODE_OPTIONS"] = f"{env.get('NODE_OPTIONS', '')} {_NODE_HEAP}".strip()
+        pg_lock = t.pg_lock or _vq.PG_LOCK
+        ctx["locked"] = big and pg_lock not in " ".join(argv)   # a command naming the lock takes it itself
+        fd, log = tempfile.mkstemp(prefix="testrun-", suffix=".log")
+        os.close(fd)
+        run = {"status": "error", "reason": None, "exit_code": None, "profile": None, "wait_s": 0, "duration_s": 0, "started_at": None}
+        try:
+            code = self._execute(argv, env, ctx["locked"], cwd, cfg.runtime if recording else None, log, run, pg_lock)
+            if recording and not run.get("skip"):
+                try:
+                    self._record(argv, cwd, ctx, run, log, pr)
+                except Exception as e:   # the record never changes the run's outcome
+                    self._say("testrun", f"cannot record this run: {e!r}")
+            return code
+        finally:
+            Path(log).unlink(missing_ok=True)
 
-
-def _full_vitest(ws: list[str]) -> bool:
-    """vitest (or the frontend's `test` script) with no argument naming test files."""
-    for i, w in enumerate(ws):
-        if not (os.path.basename(w) == "vitest" or (w in _VITEST_SCRIPTS and i and ws[i - 1] in _PACKAGE_RUNNERS)):
-            continue
-        args = []
-        for a in ws[i + 1:]:
-            if a in _SHELL_OPS:
-                break
-            args.append(a)
-        if not any(not a.startswith("-") and _FILE_ARG.search(a) for a in args):
-            return True
-    return False
-
-
-def _heavy(argv: list[str]) -> bool:
-    """Needs the Postgres lock and the large Node heap: any pytest, the whole vitest suite."""
-    ws = _words(argv)
-    return any(re.search(r"\bpytest\b", w) for w in ws) or _full_vitest(ws)
-
-
-class _TestRuns:
-    """A targeted run, its Postgres lock and its record. A mixin of `PullRequests` (service/pull_requests.py): it reads the attributes its `__init__` sets."""
-
-    def _targeted_run(self, argv: list[str], env: dict, take: bool, cwd: Path, runtime: Path | None, log: str, run: dict,
+    def _execute(self, argv: list[str], env: dict, take: bool, cwd: Path, runtime: Path | None, log: str, run: dict,
                       pg_lock: str) -> int:
         """Run the command (after the lock if `take`); fill `run`; return testrun's exit code. A run that
         went for the lock marks it let go (mark_targeted_done), whatever its end."""
@@ -103,7 +123,7 @@ class _TestRuns:
         try:
             t0 = time.monotonic()
             if take:
-                lock_fd = self._take_targeted_lock(_vq.waiting_dir(runtime) if runtime else None, pg_lock)
+                lock_fd = self._take_lock(_vq.waiting_dir(runtime) if runtime else None, pg_lock)
             run["wait_s"], run["started_at"] = round(time.monotonic() - t0), _vq.now_iso()
             # tee -i: the output reaches the caller as it comes, whole even on Ctrl-C.
             tee = subprocess.Popen(["tee", "-i", log], stdin=subprocess.PIPE)
@@ -151,7 +171,7 @@ class _TestRuns:
                 except subprocess.TimeoutExpired:
                     tee.kill()   # a process the command left behind still holds the pipe
 
-    def _take_targeted_lock(self, waiting: Path | None, pg_lock: str):
+    def _take_lock(self, waiting: Path | None, pg_lock: str):
         """The Postgres lock, held when this returns (its file object). Not free at once: the marker
         waiting/<pid> says so to the queue's worker until it is, whatever happens."""
         fd = open(pg_lock, "a")
@@ -179,7 +199,7 @@ class _TestRuns:
                 marker.unlink(missing_ok=True)
         return fd
 
-    def _record_targeted(self, argv: list[str], cwd: Path, ctx: dict, run: dict, log: str, pr: "_Lookup | None") -> None:
+    def _record(self, argv: list[str], cwd: Path, ctx: dict, run: dict, log: str, pr: "_Lookup | None") -> None:
         number = pr.number(0 if run.get("reason") else 10) if pr else None
         sha = ctx["sha"]
         rid = f"{time.time_ns()}-targeted-{sha[:8] or 'nosha'}"

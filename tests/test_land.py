@@ -152,22 +152,21 @@ class Land(LandCase):
         self.assertEqual((self.home / "bin/land").read_text(), new_land)
         self.assertEqual(self.events()[-1]["kind"], "land.ok")
 
-    def test_a_test_file_deleted_or_renamed_is_refused_before_its_bin_test_runs(self):
+    def test_a_test_file_deleted_or_renamed_lands_like_any_other_change(self):
+        # The tests may evolve (Director, 2026-11-03): a deletion or a rename is judged by the branch's bin/test, not refused.
         ran = self.tmp / "branch-bin-test-ran"
         weak = f'#!/usr/bin/env bash\ntouch "{ran}"\necho "Ran 9 tests in 0s"\n'
-        main = self.git("rev-parse", "main")
-        for slug, change in (("gone", None), ("moved", ("mv", "tests/test_b.py"))):
+        for slug, change in (("gone", {"tests/test_a.py": None}), ("moved", {"tests/paths.py": ("mv", "tests/places.py")})):
             with self.subTest(slug):
-                wt = self.branch(slug, {"tests/test_a.py": change, "bin/test": weak})
+                ran.unlink(missing_ok=True)
+                wt = self.branch(slug, {**change, "bin/test": weak})
                 r = self.land(slug)
-                self.assertEqual(r.returncode, 3, r.stderr)
-                self.assertFalse(ran.exists(), "the branch's bin/test ran")
-                self.assertEqual(self.git("rev-parse", "main"), main)
-                refused = self.events()[-1]
-                self.assertEqual((refused["kind"], refused["reason"], refused["landed"]),
-                                 ("land.refused", "tests", False))
-                self.assertIn("tests/test_a.py", refused["detail"])
-                self.assertTrue(wt.exists())
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertTrue(ran.exists(), "the branch's bin/test did not run")
+                self.assertEqual(self.events()[-1]["kind"], "land.ok")
+                self.assertFalse(wt.exists())
+        self.assertFalse((self.home / "tests/test_a.py").exists())
+        self.assertEqual(((self.home / "tests/paths.py").exists(), (self.home / "tests/places.py").exists()), (False, True))
 
     def test_a_failing_bin_test_is_still_3(self):
         self.branch("red", {"tests/fail": "1\n"})
@@ -237,20 +236,15 @@ echo "Ran 3 tests in 0.001s"
         self.assertEqual(self.events()[-1]["kind"], "land.ok")
         self.assertEqual((self.home / "lib.txt").read_text(), "now\n")
 
-    def test_fewer_tests_than_the_last_landing_is_refused_until_restored(self):
+    def test_fewer_tests_than_the_last_landing_lands_and_the_count_is_recorded(self):
         self.branch("more", {"tests/cases": "one\ntwo\nthree\nfour\n"})
         self.assertEqual(self.land("more").returncode, 0)
-        wt = self.branch("fewer", {"tests/cases": "one\ntwo\nthree\n", "lib.txt": "fewer\n"})
-        main = self.git("rev-parse", "main")
-        r = self.land("fewer")
-        self.assertEqual(r.returncode, 3, r.stderr)
-        self.assertEqual(self.git("rev-parse", "main"), main)
-        refused = self.events()[-1]
-        self.assertEqual((refused["kind"], refused["reason"]), ("land.refused", "tests"))
-        self.assertIn("ran 3 tests, 4 at the last land.ok", refused["detail"])
-        self.commit(wt, {"tests/cases": "one\ntwo\nthree\nfour\n"}, "restore")
+        self.branch("fewer", {"tests/cases": "one\ntwo\nthree\n", "lib.txt": "fewer\n"})
         r = self.land("fewer")
         self.assertEqual(r.returncode, 0, r.stderr)
+        landed = self.events()[-1]
+        self.assertEqual(landed["kind"], "land.ok")
+        self.assertTrue(any(c.startswith("tests: 3 (") for c in landed["checks"]), landed["checks"])
         self.assertEqual((self.home / "lib.txt").read_text(), "fewer\n")
 
     def test_a_rebase_conflict_is_2_and_a_clash_with_the_homes_work_is_4_end_to_end(self):

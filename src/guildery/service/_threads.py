@@ -1,8 +1,8 @@
-"""_threads: what `Talk` and `Converse` both read of the conversations, once (private to the service layer).
+"""_threads: what `Talk`, `Converse` and `Publication` read of the conversations, once (private to the service layer).
 
 The latest conversation of a subject, the settings of a thread (archived or not), the entries of `bridge/asks.md`, the
-brief card of an ask, the way a mailbox file is read, and the wiring of the real adapters both services start from. Neither
-service reaches into the other's private attributes: they share this.
+brief card of an ask, the way a mailbox file is read, and the wiring of the real adapters both services start from. None
+of them reaches into another's private attributes: they share this.
 """
 from __future__ import annotations
 

@@ -1,6 +1,7 @@
-"""F3 : les interrupteurs (pause, orchestre, Discord, Répétitions, auto-amélioration, wake, budget : `limits.FLAG_FILES` et `StateStore`, le tick par le port `Host` ;
-relecture du quota : bin/usage ; de GitHub : l'acte /api/refresh de la v1) sur l'état factice : les mêmes drapeaux de operating/ que la page de la v1, les refus sans
-écriture, la garde de doublons, la lecture GET /api/switches. Jamais le vivant : aucun tick, aucun bin/usage, aucun bin/verify n'est lancé."""
+"""F3 : les interrupteurs (pause, orchestre, Discord, Répétitions, auto-amélioration, wake, budget ; relecture du quota : bin/usage ; de GitHub : l'acte /api/refresh
+de la v1) sur l'état factice, par le contrat : la traduction (champs refusés en 400 avec leur nom, gestes déjà faits et arrêts en 409, doublons de 30 s, 503), le câblage des services
+(`Switches`, `Budget`, le tick par le port `Host`) et la lecture GET /api/switches. Ce que les gestes font (la pause qui lève l'arrêt dur, le worker des Répétitions, le courrier du
+drive, les règles du budget) est testé à l'interface des services : tests/guildery/test_switches.py, test_budget.py, test_budget_order.py. Jamais le vivant : aucun tick, aucun bin/usage."""
 import json
 from datetime import datetime, timedelta, timezone
 
@@ -27,7 +28,6 @@ def fresh(monkeypatch):
     monkeypatch.setattr(sw, "HOST", FakeHost())
     monkeypatch.setattr(sw, "_usage_refresh", lambda: calls.__setitem__("quota", calls["quota"] + 1))
     monkeypatch.setattr(sw, "_gh_refresh", lambda: calls.__setitem__("gh", calls["gh"] + 1))
-    monkeypatch.setattr(sw, "_kick_verify", lambda: calls.__setitem__("verify", calls.get("verify", 0) + 1))
     yield calls
     sw._recent.clear()
     for p in (PAUSE, NO_BUILD, NO_VERIFY, DISCORD_OFF, HARDSTOP, BUDGET, NO_IMPROVE, HOME / "runtime/console-gh.json", *(HOME / "runtime/mailboxes/governor").glob("*-drive.md")):
@@ -60,7 +60,7 @@ def test_a_fresh_state_has_everything_running():
 
 @pytest.mark.parametrize("name", ["pause", "build", "discord", "verify"])
 def test_a_switch_is_cut_and_restored_like_the_v1_page_does(name):
-    flag = sw._flag(name)
+    flag = OP / {"pause": "PAUSE", "build": "NO_BUILD", "discord": "DISCORD_OFF", "verify": "NO_VERIFY"}[name]
     r = cmd("switch-set", name=name, enabled=False)
     assert r.status_code == 200 and r.json()["ok"] is True and r.json()["task"] == name, r.json()
     assert flag.exists() and "by Director via console" in flag.read_text() and state()[name] is False
@@ -70,20 +70,6 @@ def test_a_switch_is_cut_and_restored_like_the_v1_page_does(name):
     r = cmd("switch-set", name=name, enabled=True)
     assert r.status_code == 200 and not flag.exists() and state()[name] is True
     assert cmd("switch-set", name=name, enabled=True).status_code == 409    # déjà en marche
-
-
-def test_resuming_lifts_the_quota_hard_stop_too_and_wakes_the_tick():
-    HARDSTOP.parent.mkdir(parents=True, exist_ok=True)
-    HARDSTOP.write_text("quota hebdo à 99 %\n")
-    assert switches.view().dump()["hardstop"]["on"] is True and state()["pause"] is True
-    assert cmd("switch-set", name="pause", enabled=True).status_code == 200   # pas de PAUSE mais l'arrêt dur dure : « Reprendre » agit
-    assert not HARDSTOP.exists() and sw.HOST.calls == [("start", "guildery-tick.service")]
-
-
-def test_resuming_the_verify_switch_starts_a_worker(fresh):
-    assert cmd("switch-set", name="verify", enabled=False).status_code == 200
-    assert cmd("switch-set", name="verify", enabled=True).status_code == 200
-    assert fresh["verify"] == 1
 
 
 @pytest.mark.parametrize("raw,field", [
@@ -96,12 +82,12 @@ def test_invalid_switch_commands_are_refused_without_writing(raw, field):
     assert r.status_code == 400 and r.json()["error"]["field"] == field and tree() == before
 
 
-def test_wake_writes_the_drive_mail_the_tick_writes():
+def test_wake_wakes_the_tick_through_the_host_and_a_double_click_is_a_duplicate():
     before = set(tree())
     r = cmd("wake")
     assert r.status_code == 200 and r.json()["task"] == "wake" and sw.HOST.calls == [("start", "guildery-tick.service")]
     [new] = set(tree()) - before
-    assert new.endswith("-drive.md") and "from: drive" in (HOME / new).read_text()
+    assert new.endswith("-drive.md")   # le courrier du drive (son contenu : tests/guildery/test_switches.py)
     assert cmd("wake").status_code == 409 and len(sw.HOST.calls) == 1   # doublon de 30 s
 
 

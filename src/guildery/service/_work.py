@@ -17,17 +17,17 @@ from __future__ import annotations
 import os
 import re
 import tempfile
+from collections.abc import Mapping
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable
+from typing import Callable
 
 from guildery.domain import verdict as VD
 from guildery.repository.git import Git, GitError
-from guildery.repository.github import GithubError
+from guildery.repository.github import Github, GithubError
 from guildery.repository.settings import Settings
-
-if TYPE_CHECKING:
-    from guildery.service.pull_requests import PullRequests
+from guildery.repository.state_store import StateStore
+from guildery.service._pr_config import Config
 
 _TLDR = re.compile(r"(^|\n)[ \t>*_#]*TL;?DR", re.I)
 _STATE_LABELS = ("pr:ready-for-review", "pr:in-progress", "pr:planning")
@@ -50,11 +50,14 @@ class Chantiers:
     `out` / `err` write a line to the caller's stdout / stderr; `run(argv) -> (exit code, stdout + stderr)` runs one and
     keeps what it says; `settings` is guildery.conf of the home."""
 
-    def __init__(self, o: "PullRequests", settings: Settings, *, call: Callable[[list], int], out: Callable[[str], None],
+    def __init__(self, config: Config, *, github: Github, store: StateStore, shell: Callable, environ: Mapping[str, str],
+                 clock: Callable[[], datetime], settings: Settings, call: Callable[[list], int], out: Callable[[str], None],
                  err: Callable[[str], None], run: Callable[[list], "tuple[int, str]"] | None = None):
-        self._o, self._s, self._call, self.out, self.err = o, settings, call, out, err
-        self._cfg, self._gh, self._store = o._cfg, o._github, o._store
-        self._run = run or (lambda argv: o._shell(argv, o._cfg.home, o._environ, 600))
+        """`shell(argv, cwd, env, timeout) -> (exit code, output)` runs a command (the default of `run`, in the home with
+        `environ`, 600 s); `clock` stamps tick.log and the sweep's marks."""
+        self._s, self._call, self.out, self.err = settings, call, out, err
+        self._cfg, self._gh, self._store, self._clock = config, github, store, clock
+        self._run = run or (lambda argv: shell(argv, config.home, environ, 600))
         self.bin = self._cfg.home / "bin"
         self.runtime = self._cfg.runtime
         self.worktrees = self._cfg.inklyne / ".claude/worktrees"
@@ -82,7 +85,7 @@ class Chantiers:
         """One line of tick.log, as `date -Iseconds` stamps it."""
         self._cfg.logs.mkdir(parents=True, exist_ok=True)
         with open(self._cfg.logs / "tick.log", "a", encoding="utf-8") as f:
-            f.write(f"{self._o._clock().astimezone().isoformat(timespec='seconds')} {text}\n")
+            f.write(f"{self._clock().astimezone().isoformat(timespec='seconds')} {text}\n")
 
     def build(self, argv: list) -> int:
         """bin/build (see `_build`)."""
@@ -154,7 +157,7 @@ class Chantiers:
         if s.get("DELIVERY_BASE"):
             self.out("delivery mode: sweep skipped")
             return 0
-        now = self._o._clock().timestamp()
+        now = self._clock().timestamp()
         stamp = self.runtime / "sweep.last"
         try:
             if now - stamp.stat().st_mtime < s.number("SWEEP_MIN_INTERVAL_MIN", 5) * 60:

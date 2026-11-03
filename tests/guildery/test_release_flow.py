@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
@@ -315,7 +316,7 @@ class Kinds(Case):
         self.refused("wake", {}, "unsupported", "non servie")
 
     def test_the_public_interface_stays_small(self):
-        public = [n for n in dir(ReleaseFlow) if not n.startswith("_")]
+        public = [n for n in dir(ReleaseFlow) if not n.startswith("_") and n != "for_tree"]   # the factory is not a verb
         self.assertEqual(sorted(public), ["command", "forget", "lines", "list", "pull", "refresh", "view"])
 
 
@@ -745,6 +746,24 @@ class Mail(Cached):
                 self.assertEqual(self.refused("mail-send", {"to": "design", "text": "hi", **payload}, "invalid").field, field)
         self.flow.command("mail-send", {"to": "design", "text": "hi"})
         self.refused("mail-send", {"to": "design", "text": "hi"}, "conflict", "vient d'être envoyé")
+
+
+class ForTree(unittest.TestCase):
+    """The factory wires the state's own policy, roster and real adapters: seen from the interface (a throwaway home, no GitHub read)."""
+
+    def test_the_departments_are_the_rosters_and_the_wake_is_the_callers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home, woken = Path(tmp).resolve(), []
+            (home / "departments").mkdir()
+            (home / "departments/roster.json").write_text(json.dumps({"departments": [{"id": "design"}]}))
+            settings = Settings.load(Path(__file__).resolve().parents[2], {"GUILDERY_HOME": str(home)})
+            flow = ReleaseFlow.for_tree(StateStore(home), settings, SimpleNamespace(list=lambda **kw: []), home=home, wake=lambda: woken.append(1))
+            self.assertEqual(flow.list(), {"base": None, "next": None, "releases": []})
+            flow.command("mail-send", {"to": "design", "text": "hi"})
+            self.assertEqual(woken, [1])
+            with self.assertRaises(ReleaseRefused) as refused:
+                flow.command("mail-send", {"to": "ghost", "text": "hi"})
+            self.assertEqual(refused.exception.code, "invalid")
 
 
 if __name__ == "__main__":

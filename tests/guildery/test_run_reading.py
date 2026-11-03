@@ -1,0 +1,198 @@
+"""run_reading: what a stream-json and a transcript say, from plain lines and plain prices (no file, no process, no agent)."""
+import json
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src"))
+
+from guildery.domain.run_reading import Context, Step, steps, summarize  # noqa: E402
+
+PRICES = {"claude-sonnet-5-5": {"in": 2, "out": 10, "cacheRead": 0.1, "cacheWrite5m": 2.5, "cacheWrite1h": 4},
+          "*": {"in": 4, "out": 20, "cacheRead": 0.2, "cacheWrite5m": 5, "cacheWrite1h": 8}}
+
+
+def asst(msg_id, text="hi", model="claude-sonnet-5-5", out=100, parent=None, usage=None):
+    usage = {"input_tokens": 10, "output_tokens": out, "cache_read_input_tokens": 1000, "cache_creation_input_tokens": 500} \
+        if usage is None else usage
+    return {"type": "assistant", "parent_tool_use_id": parent,
+            "message": {"id": msg_id, "model": model, "content": [{"type": "text", "text": text}], "usage": usage}}
+
+
+def jl(*docs):
+    return [json.dumps(d) for d in docs]
+
+
+def worth(out, i=10, read=1000, write=500, q=PRICES["claude-sonnet-5-5"]):
+    return (i * q["in"] + out * q["out"] + read * q["cacheRead"] + write * q["cacheWrite5m"]) / 1e6
+
+
+class Summarize(unittest.TestCase):
+    def test_an_empty_stream_says_nothing(self):
+        s = summarize([], PRICES)
+        self.assertEqual((s.summary.cost, s.summary.turns, s.summary.result, s.summary.usage), (0, 0, "", None))
+        self.assertEqual((s.context, s.session, s.last_event), (None, "", ""))
+
+    def test_the_stream_unpacks_as_summary_context_session_last_event(self):
+        summary, context, session, last = summarize(jl({"type": "system", "subtype": "init", "session_id": "S"}, asst("m1")), PRICES)
+        self.assertEqual((session, last, context.model, summary.turns), ("S", "assistant", "claude-sonnet-5-5", 1))
+
+    def test_a_result_gives_the_cost_the_turns_the_answer_and_the_usage_per_model(self):
+        result = {"type": "result", "subtype": "success", "is_error": False, "result": "all done", "num_turns": 4, "total_cost_usd": 1.25,
+                  "modelUsage": {"claude-sonnet-5-5": {"inputTokens": 30, "outputTokens": 300, "cacheReadInputTokens": 3000,
+                                                       "cacheCreationInputTokens": 1500, "costUSD": 1.25, "contextWindow": 1000000}}}
+        s, ctx, _, last = summarize(jl(asst("m1", out=100), asst("m1", out=100), asst("m2", out=200), result), PRICES)
+        self.assertEqual((s.cost, s.turns, s.error, s.capped, s.result, last), (1.25, 4, False, False, "all done", "result"))
+        self.assertEqual(s.usage, {"in": 30, "out": 300, "cacheRead": 3000, "cacheWrite": 1500, "costUsd": 1.25, "turns": 4,
+                                   "models": {"claude-sonnet-5-5": {"costUsd": 1.25, "in": 30, "out": 300}}})
+        self.assertAlmostEqual(s.cost_est, worth(100) + worth(200))   # m1 once: stream-json repeats a message per content block
+        self.assertEqual(ctx, Context(tokens=10 + 1000 + 500 + 200, model="claude-sonnet-5-5", window=1000000))
+
+    def test_without_a_result_the_run_is_worth_its_messages_and_the_answer_is_the_last_main_text(self):
+        s, _, _, last = summarize(jl(asst("m1", text="first"), asst("m2", text="last words"), asst("sub", text="sub", parent="t1")), PRICES)
+        self.assertEqual((s.turns, s.result, last), (3, "last words", "assistant"))   # the subagent's message counts as a turn, not as the answer
+        self.assertAlmostEqual(s.cost, s.cost_est)
+        self.assertAlmostEqual(s.cost, 3 * worth(100))
+        self.assertEqual(s.usage, {"in": 30, "out": 300, "cacheRead": 3000, "cacheWrite": 1500, "costUsd": s.cost, "turns": 3,
+                                   "models": {"claude-sonnet-5-5": {"costUsd": s.cost, "in": 30, "out": 300}}})
+
+    def test_synthetic_messages_and_messages_without_usage_are_neither_priced_nor_counted(self):
+        s, ctx, _, _ = summarize(jl(asst("m1"), asst("syn", model="<synthetic>"), {"type": "assistant", "message": {"id": "x", "content": []}}), PRICES)
+        self.assertEqual(s.turns, 1)
+        self.assertAlmostEqual(s.cost_est, worth(100))
+        self.assertEqual(ctx.model, "claude-sonnet-5-5")
+
+    def test_only_the_main_agents_last_message_tells_the_context(self):
+        _, ctx, _, _ = summarize(jl(asst("m1", out=1), asst("sub", out=999, parent="t")), PRICES)
+        self.assertEqual(ctx.tokens, 10 + 1000 + 500 + 1)
+        self.assertIsNone(summarize(jl(asst("sub", parent="t")), PRICES)[1])
+
+    def test_the_context_window_is_found_by_model_or_by_a_dated_alias(self):
+        def window(model_usage):
+            return summarize(jl(asst("m1", model="claude-x-1"), {"type": "result", "modelUsage": model_usage}), PRICES)[1].window
+        self.assertEqual(window({"claude-x-1": {"contextWindow": 200000}}), 200000)
+        self.assertEqual(window({"claude-x-1[1m]": {"contextWindow": 1000000}}), 1000000)
+        self.assertIsNone(window({"other": {"contextWindow": 5}}))
+        self.assertIsNone(window({"claude-x-1": {"contextWindow": "big"}}))
+
+    def test_the_budget_cap_and_errors_are_flagged_and_their_messages_are_the_answer(self):
+        s = summarize(jl({"type": "result", "subtype": "error_max_budget_usd", "is_error": True, "total_cost_usd": 5.2,
+                          "num_turns": 9, "errors": ["a", "b"]}), PRICES)[0]
+        self.assertEqual((s.capped, s.error, s.result, s.cost, s.turns), (True, True, "a\nb", 5.2, 9))
+        self.assertFalse(summarize(jl({"type": "result", "is_error": "yes"}), PRICES)[0].error)   # only a real True is an error
+
+    def test_a_launch_that_died_has_no_turns_and_no_usage(self):
+        s = summarize(["not json", *jl({"type": "result", "is_error": True, "result": "boom", "modelUsage": {}, "num_turns": 1})], PRICES)[0]
+        self.assertEqual((s.turns, s.usage, s.result), (0, None, "boom"))
+
+    def test_lines_that_are_not_json_objects_are_skipped(self):
+        s, _, session, last = summarize(["", "garbled {", "[1, 2]", "3", *jl({"type": "system", "subtype": "init", "session_id": "S"})], PRICES)
+        self.assertEqual((session, last, s.turns), ("S", "system", 0))
+
+    def test_numbers_that_are_not_numbers_count_for_nothing(self):
+        s = summarize(jl({"type": "result", "num_turns": True, "total_cost_usd": "1.5"}), PRICES)[0]
+        self.assertEqual((s.turns, s.cost), (0, 0))
+
+
+class Price(unittest.TestCase):
+    """What a message is worth, seen through `cost_est`."""
+
+    def est(self, model, **usage):
+        return summarize(jl(asst("m", model=model, usage=usage)), PRICES)[0].cost_est
+
+    def test_the_model_the_dated_model_then_the_star_price(self):
+        usage = {"input_tokens": 100, "output_tokens": 10}
+        self.assertAlmostEqual(self.est("claude-sonnet-5-5", **usage), (100 * 2 + 10 * 10) / 1e6)
+        self.assertAlmostEqual(self.est("claude-sonnet-5-5-20260101", **usage), (100 * 2 + 10 * 10) / 1e6)
+        self.assertAlmostEqual(self.est("claude-x-1-20260101", **usage), (100 * 4 + 10 * 20) / 1e6)
+        self.assertEqual(summarize(jl(asst("m", model="claude-x-1", usage=usage)), {})[0].cost_est, 0)   # no price at all: free, not an error
+
+    def test_one_hour_cache_writes_are_priced_apart_from_the_five_minute_ones(self):
+        usage = {"cache_creation_input_tokens": 1000, "cache_creation": {"ephemeral_1h_input_tokens": 400}}
+        self.assertAlmostEqual(self.est("claude-sonnet-5-5", **usage), (600 * 2.5 + 400 * 4) / 1e6)
+
+
+class OmpStream(unittest.TestCase):
+    """A record started before 2026-10-31: omp's json mode (no system, assistant or result event)."""
+
+    def message(self, text="done", **kw):
+        return {"type": "message_end", "message": {"role": "assistant", "model": "m", "content": [{"type": "text", "text": text}],
+                                                    "usage": {"input": 1, "output": 2, "cacheRead": 3, "cacheWrite": 4, "cost": {"total": 0.5}}, **kw}}
+
+    def test_the_cost_is_the_one_omp_wrote_and_there_is_no_context(self):
+        s, ctx, session, last = summarize(jl({"type": "session", "id": "sid"}, self.message("one"), {"type": "turn_end"},
+                                              self.message("two"), {"type": "turn_end"}), PRICES)
+        self.assertEqual((s.cost, s.cost_est, s.turns, s.result, s.error, s.capped), (1.0, 1.0, 2, "two", False, False))
+        self.assertEqual(s.usage, {"in": 2, "out": 4, "cacheRead": 6, "cacheWrite": 8, "costUsd": 1.0, "turns": 2,
+                                   "models": {"m": {"costUsd": 1.0, "in": 2, "out": 4}}})
+        self.assertEqual((ctx, session, last), (None, "sid", "turn_end"))
+
+    def test_an_error_message_is_the_answer(self):
+        s = summarize(jl({"type": "session", "id": "s"}, {"type": "message_end", "message": {"role": "assistant", "stopReason": "error",
+                                                                                              "errorMessage": "overloaded"}}), PRICES)[0]
+        self.assertEqual((s.error, s.result, s.usage), (True, "overloaded", None))
+        s = summarize(jl({"type": "turn_end"}, {"type": "message_end", "message": {"role": "assistant", "stopReason": "error"}}), PRICES)[0]
+        self.assertEqual(s.result, "error")
+
+    def test_a_stream_with_a_claude_event_is_not_omp(self):
+        s = summarize(jl({"type": "session", "id": "s"}, {"type": "result", "result": "claude", "total_cost_usd": 2}), PRICES)[0]
+        self.assertEqual((s.result, s.cost), ("claude", 2))
+
+
+class Steps(unittest.TestCase):
+    def test_what_was_asked_said_called_and_returned(self):
+        lines = jl({"type": "user", "timestamp": "t0", "message": {"content": "the  prompt\n here"}},
+                   {"type": "user", "isMeta": True, "message": {"content": "meta"}},
+                   {"type": "assistant", "timestamp": "t1", "message": {"content": [
+                       {"type": "text", "text": "  "}, {"type": "text", "text": "étape"},
+                       {"type": "tool_use", "name": "Bash", "input": {"command": "echo 1", "description": "say one"}}]}},
+                   {"type": "user", "timestamp": "t2", "message": {"content": [
+                       {"type": "tool_result", "content": [{"type": "text", "text": "out"}, "x", {"type": "text", "text": "put"}]},
+                       {"type": "tool_result", "content": "plain", "is_error": True},
+                       {"type": "text", "text": "follow-up"}]}})
+        self.assertEqual(steps(lines, 50), [
+            Step("t0", "prompt", "the prompt here"), Step("t1", "say", "étape"), Step("t1", "tool", "Bash: say one"),
+            Step("t2", "result", "out put"), Step("t2", "error", "plain"), Step("t2", "prompt", "follow-up")])
+
+    def test_only_the_last_steps_are_kept(self):
+        lines = jl(*({"type": "assistant", "message": {"content": [{"type": "text", "text": f"s{i}"}]}} for i in range(10)))
+        self.assertEqual([s.text for s in steps(lines, 3)], ["s7", "s8", "s9"])
+        self.assertEqual(len(steps(lines, 50)), 10)
+
+    def test_a_tool_call_is_told_by_its_first_known_argument_and_a_long_one_is_cut(self):
+        def tool(name, inp):
+            return steps(jl({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": name, "input": inp}]}}), 1)[0].text
+        self.assertEqual(tool("Read", {"file_path": "/a/b", "path": "/c"}), "Read: /a/b")
+        self.assertEqual(tool("Grep", {"pattern": "x", "query": "y"}), "Grep: x")
+        self.assertEqual(tool("Task", {"unknown": 1}), "Task")
+        self.assertEqual(tool("Task", "not a dict"), "Task")
+        self.assertEqual(tool("Bash", {"command": "x" * 500}), "Bash: " + "x" * 160)
+        self.assertEqual(steps(jl({"type": "assistant", "message": {"content": [{"type": "tool_use", "input": {}}]}}), 1)[0].text, "?")
+
+    def test_a_long_say_is_cut_at_400_and_a_long_result_at_160(self):
+        lines = jl({"type": "assistant", "message": {"content": [{"type": "text", "text": "w " * 500}]}},
+                   {"type": "user", "message": {"content": [{"type": "tool_result", "content": "r" * 500}]}})
+        say, result = steps(lines, 5)
+        self.assertEqual((len(say.text), len(result.text)), (400, 160))
+
+    def test_lines_that_are_not_events_with_content_are_skipped(self):
+        lines = ["", "garbled {", "[1]", "7", *jl({"type": "summary"}, {"type": "user"}, {"type": "assistant", "message": {}},
+                                                   {"type": "user", "message": {"content": "kept"}})]
+        self.assertEqual([s.text for s in steps(lines, 5)], ["kept"])
+        self.assertEqual(steps([], 5), [])
+
+    def test_omp_message_lines(self):
+        lines = jl({"type": "message", "timestamp": "t1", "message": {"role": "user", "content": "go"}},
+                   {"type": "message", "timestamp": "t2", "message": {"role": "assistant", "content": [
+                       {"type": "text", "text": "ok"}, {"type": "toolCall", "name": "bash", "arguments": {"command": "ls"}}]}},
+                   {"type": "message", "timestamp": "t3", "message": {"role": "toolResult", "content": [{"type": "text", "text": "a"}, {"type": "text", "text": "b"}]}},
+                   {"type": "message", "timestamp": "t4", "message": {"role": "toolResult", "isError": True, "content": [{"type": "text", "text": "no"}]}},
+                   {"type": "message", "message": {"role": "developer", "content": "hidden"}},
+                   {"type": "message", "message": {"role": "user", "content": 5}})
+        self.assertEqual(steps(lines, 50), [Step("t1", "prompt", "go"), Step("t2", "say", "ok"), Step("t2", "tool", "bash: ls"),
+                                            Step("t3", "result", "a b"), Step("t4", "error", "no")])
+
+
+if __name__ == "__main__":
+    unittest.main()

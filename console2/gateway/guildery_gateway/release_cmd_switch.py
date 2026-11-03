@@ -1,13 +1,13 @@
 """F3 : les interrupteurs de la v1 (extension Guildery, contract-guildery/releases.ts) : pause, orchestre, Discord, Répétitions, les lignes de
-production (l'auto-amélioration et chaque release ouverte), la relance du governor, la relecture du quota et de GitHub, la consigne de budget. Les
-interrupteurs, la ligne `improve`, `wake` et le budget écrivent les mêmes fichiers-drapeaux de operating/ que la page de la v1 (les chemins sont
-`guildery.domain.limits.FLAG_FILES`, l'écriture est atomique : `StateStore`), avec les mêmes textes et les mêmes refus ; la relance du tick passe par
-le port `Host` (systemd ou launchd). La relecture de GitHub reste l'acte `/api/refresh` de la v1 (le cache des releases).
+production (l'auto-amélioration et chaque release ouverte), la relance du governor, la relecture du quota et de GitHub, la consigne de budget.
 
-Ce qui lui est propre : la validation stricte de la commande, le sens unifié de `enabled` (la chose marche, la ligne tourne), le refus sans écriture
-d'un geste déjà fait (pause déjà posée, orchestre déjà arrêté, auto-amélioration déjà à l'arrêt...), la garde de doublons de 30 s des gestes sans état
-(wake, relectures, budget identique), et la garde de la v1 (page) « La Guildery est à l'arrêt » pour la relance du governor. L'arrêt dur du quota
-(`runtime/quota.hardstop`) ne se pose pas d'ici (la v1 ne le fait pas non plus) : il se lit (switches.py), et « Reprendre » le lève avec la pause.
+La passerelle ne garde ici que la traduction du contrat : la validation stricte de la commande (champs connus, types), les refus HTTP (400 un refus de
+valeur, 409 un geste déjà fait ou un doublon, 503 un disque ou un réseau qui refuse), et la garde de doublons de 30 s des gestes sans état (wake,
+relectures, budget identique : le double clic). Ce que les gestes font est `guildery.service.switches.Switches` (les drapeaux de operating/ : écriture
+atomique, la pause qui lève l'arrêt dur du quota, le worker des Répétitions, le tick par le port `Host`), `guildery.service.budget.Budget` (operating/budget.json
+et la consigne au governor) et les règles `guildery.domain.switches` et `guildery.domain.budget_order`. La relecture de GitHub reste l'acte `/api/refresh`
+de la v1 (le cache des releases) ; celle du quota, `bin/usage refresh`. L'arrêt dur du quota (`runtime/quota.hardstop`) ne se pose pas d'ici (la v1 ne le fait
+pas non plus) : il se lit (switches.py), et « Reprendre » le lève avec la pause.
 """
 from __future__ import annotations
 
@@ -15,67 +15,37 @@ import re
 import subprocess
 import threading
 import time
-from datetime import datetime, timedelta, timezone
-from pathlib import Path
+from datetime import datetime, timezone
 from typing import Callable
 
-from guildery.domain.limits import FLAG_FILES
-from guildery.service.switches import Switches
-from guildery.repository import host as host_port
-from guildery.repository.state_store import PARIS, StateStore
+from guildery.domain import budget_order
+from guildery.domain.switches import FLAG_OF, LINES, SWITCHES
+from guildery.service.budget import Budget
+from guildery.service.switches import Already, Halted, Switches
 
 from . import conf, mail, releases
 from .paths import state_home
 from .commands import Refused, refusal
 DUPLICATE_S = 30   # la même commande dans ce délai : double clic, refusée (conflict)
 
-SWITCHES = ("pause", "build", "discord", "verify")
-ALREADY = {
-    ("pause", True): "déjà en marche : rien n'est en pause", ("pause", False): "déjà en pause",
-    ("build", True): "l'orchestre est déjà en marche", ("build", False): "l'orchestre est déjà à l'arrêt",
-    ("discord", True): "Discord est déjà allumé", ("discord", False): "Discord est déjà éteint",
-    ("verify", True): "les Répétitions sont déjà en marche", ("verify", False): "les Répétitions sont déjà à l'arrêt",
-}
-# Les lignes de production (`line-set`) : `improve` (acte /api/improve, drapeau NO_IMPROVE) ; l'acte prend la clé `off`. Celles des releases
-# (`release:<version>`, drapeau operating/RELEASE_OFF/<version>) sont à ReleaseFlow (`lines`, `line-set`).
-LINES = ("improve",)
-LINE_LABELS = {"improve": "Auto-amélioration"}
-LINE_ALREADY = {("improve", True): "l'auto-amélioration est déjà en marche", ("improve", False): "l'auto-amélioration est déjà à l'arrêt"}
-MODES = {"week": ("burn", "frugal", "normal"), "five_hour": ("burn", "frugal", "normal")}
-MAX_NOTE = 1000   # clean(note, 1000) de la v1
-
 _lock = threading.Lock()
 _recent: dict[tuple, float] = {}
 
-
-# nom -> le drapeau (chemin relatif à l'état) : `limits.FLAG_FILES`, sauf NO_VERIFY, que la limite ne connaît pas (le worker de bin/verify le lit seul)
-FLAGS = {"pause": FLAG_FILES["PAUSE"], "build": FLAG_FILES["NO_BUILD"], "discord": FLAG_FILES["DISCORD_OFF"], "verify": "operating/NO_VERIFY",
-         "improve": FLAG_FILES["NO_IMPROVE"]}
-# Ce que la v1 y écrit quand on coupe (la première ligne du drapeau : qui, d'où, quand).
-OFF_TEXT = {"pause": "paused by Director via console", "build": "concerts off by Director via console",
-            "discord": "discord off by Director via console", "verify": "répétitions off by Director via console",
-            "improve": "auto-amélioration en pause par le Director via la console"}
-HOST: host_port.Host | None = None   # le Host de la machine, construit au premier besoin
+HOST = None   # un Host de test (FakeHost) ; None : celui de la machine (systemd ou launchd), que `Switches` construit au premier besoin
 
 
-def _home() -> Path:
+def _home():
     return state_home()
 
 
-def _flag(name: str) -> Path:
-    return _home() / FLAGS[name]
-
-
-def host() -> host_port.Host:
-    global HOST
-    if HOST is None:
-        HOST = host_port.for_platform(_home())
-    return HOST
+def switches() -> Switches:
+    """Les interrupteurs de l'état lu : relus à chaque appel (le service ne garde rien)."""
+    return Switches(_home(), host=HOST)
 
 
 def _wake() -> None:
     """Le tick maintenant, par son service (systemd ou launchd), sans attendre ; jamais une erreur pour l'écriture qui le demande."""
-    host().start("guildery-tick.service")
+    switches().wake(drive=False)
 
 
 def wake_tick() -> None:
@@ -83,22 +53,9 @@ def wake_tick() -> None:
     _wake()
 
 
-def _write_flag(name: str, off: bool) -> None:
-    if off:
-        StateStore(_home()).write(FLAGS[name], f"{OFF_TEXT[name]} {datetime.now(PARIS).isoformat(timespec='seconds')}\n")
-    else:
-        _flag(name).unlink(missing_ok=True)
-
-
 def enabled(name: str) -> bool:
-    """La chose marche : pas de pause, orchestre / Discord / Répétitions non coupés."""
-    return not _flag(name).exists()
-
-
-def halted() -> str | None:
-    """« en pause » ou « arrêt de quota » (la même lecture que halt() de la page de la v1), sinon None."""
-    sw = Switches(_home())
-    return "en pause" if sw.on("PAUSE") else "arrêt de quota" if sw.on("HARDSTOP") else None
+    """La chose marche : pas de pause, orchestre / Discord / Répétitions / auto-amélioration non coupés."""
+    return not switches().on(FLAG_OF[name])
 
 
 def _only(raw: dict, fields: tuple[str, ...]) -> None:
@@ -117,25 +74,17 @@ def _duplicate(sig: tuple, window: int = DUPLICATE_S) -> None:
 
 
 def _write(do: Callable[[], None]) -> None:
-    """Une écriture de l'état : un refus de valeur est un 400, un disque qui refuse un 503."""
+    """Une écriture de l'état : un refus de valeur est un 400, un geste déjà fait ou un arrêt un 409, un disque qui refuse un 503."""
     try:
         do()
-    except ValueError as e:
+    except budget_order.Invalid as e:
+        raise Refused(400, refusal("invalid", e.message, e.field))
+    except ValueError as e:   # le message d'un refus de valeur d'un service (TalkError : le destinataire n'existe pas)
         raise Refused(400, refusal("invalid", str(e)))
+    except (Already, Halted) as e:
+        raise Refused(409, refusal("conflict", str(e)))
     except OSError as e:
         raise Refused(503, refusal("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}"))
-
-
-def _kick_verify() -> None:
-    """`bin/verify kick`, détaché, quand les Répétitions reviennent : le worker dans un service à lui, avec l'environnement de la Guildery ; un worker déjà
-    vivant : rien ne démarre. Un échec de lancement n'est pas une erreur de l'écriture (le prochain tick le relance)."""
-    try:
-        log = _home() / "runtime/logs/verify.log"
-        log.parent.mkdir(parents=True, exist_ok=True)
-        with open(log, "a") as out:
-            subprocess.Popen([str(_home() / "bin/verify"), "kick"], stdin=subprocess.DEVNULL, stdout=out, stderr=out, start_new_session=True)
-    except OSError:
-        pass
 
 
 def _usage_refresh() -> None:
@@ -153,20 +102,8 @@ def switch_set(raw: dict) -> dict:
     if not isinstance(on, bool):
         raise Refused(400, refusal("invalid", "enabled : true ou false", "enabled"))
     with _lock:
-        # Un geste déjà fait n'écrit rien (la v1 réécrirait le drapeau et son horodatage). « Reprendre » a un effet tant que l'arrêt de quota dure.
-        if enabled(name) == on and not (name == "pause" and on and Switches(_home()).on("HARDSTOP")):
-            raise Refused(409, refusal("conflict", ALREADY[(name, on)]))
-        _write(lambda: _set_switch(name, on))
+        _write(lambda: switches().turn(name, on))   # un geste déjà fait n'écrit rien : 409
     return {"task": name}
-
-
-def _set_switch(name: str, on: bool) -> None:
-    _write_flag(name, not on)
-    if name == "pause" and on:   # « Reprendre » lève aussi l'arrêt dur du quota (bin/tick l'a posé)
-        Switches(_home()).path("HARDSTOP").unlink(missing_ok=True)
-        _wake()
-    elif name == "verify" and on:
-        _kick_verify()
 
 
 def line_set(raw: dict) -> dict:
@@ -174,14 +111,12 @@ def line_set(raw: dict) -> dict:
     Les lignes `release:<version>` sont celles d'une release : ReleaseFlow (release_commands.line_set les lui envoie)."""
     _only(raw, ("line", "enabled"))
     line, on = raw.get("line"), raw.get("enabled")
-    if line != "improve":
+    if line not in LINES:
         raise Refused(400, refusal("invalid", "line : improve ou release:<version ouverte>", "line"))
     if not isinstance(on, bool):
         raise Refused(400, refusal("invalid", "enabled : true ou false", "enabled"))
     with _lock:
-        if enabled(line) == on:
-            raise Refused(409, refusal("conflict", LINE_ALREADY[(line, on)]))
-        _write(lambda: _write_flag(line, not on))
+        _write(lambda: switches().turn(line, on))
     return {"task": line}
 
 
@@ -189,14 +124,8 @@ def wake(raw: dict) -> dict:
     """Une relance du drive à la demande : le même courrier que le tick écrit toutes les DRIVE_EVERY_MIN, puis le tick lui-même."""
     _only(raw, ())
     with _lock:
-        if (why := halted()):   # la garde de la page : un wake à l'arrêt n'aurait aucun effet
-            raise Refused(409, refusal("conflict", f"La Guildery est à l'arrêt ({why}) : reprends d'abord"))
         _duplicate(("wake",))
-        _write(lambda: StateStore(_home()).post(
-            "governor", "drive", "The Director asked for a wake from the console: put work in flight now "
-            "(governor.md § Drive), within the worker cap, and tell him in one message what you started "
-            "or why nothing could start.", "drive"))
-        _wake()
+        _write(lambda: switches().wake())   # la garde de la page : un wake à l'arrêt n'aurait aucun effet, 409
         _recent[("wake",)] = time.monotonic()
     return {"task": "wake"}
 
@@ -222,118 +151,22 @@ def _gh_refresh() -> None:
     threading.Thread(target=lambda: releases.refresh(wait=False), daemon=True).start()
 
 
-def _level(raw, key: str) -> dict:
-    if raw is None:
-        return {"mode": "normal"}
-    if not isinstance(raw, dict):
-        raise Refused(400, refusal("invalid", f"{key} : un objet {{mode, until, capPct}}", key))
-    extra = sorted(set(raw) - {"mode", "until", "capPct"})
-    if extra:
-        raise Refused(400, refusal("invalid", f"champ inconnu : {key}.{extra[0]}", key))
-    mode = raw.get("mode", "normal")
-    if mode not in MODES[key]:
-        raise Refused(400, refusal("invalid", f"{key}.mode : burn, frugal ou normal", key))
-    if mode == "normal":
-        if len(raw) > 1:
-            raise Refused(400, refusal("invalid", f"{key} : normal n'a ni échéance ni plafond", key))
-        return {"mode": "normal"}
-    until = raw.get("until")
-    if not isinstance(until, str) or not until.strip() or len(until) > 40:
-        raise Refused(400, refusal("invalid", f"{key}.until : une échéance (date ISO) est requise", key))
-    out = {"mode": mode, "until": until.strip()}
-    cap = raw.get("capPct")
-    if cap is not None:
-        if mode != "frugal":
-            raise Refused(400, refusal("invalid", f"{key}.capPct : seulement pour « économe »", key))
-        if isinstance(cap, bool) or not isinstance(cap, int) or not 1 <= cap <= 99:
-            raise Refused(400, refusal("invalid", f"{key}.capPct : un entier de 1 à 99", key))
-        out["cap_pct"] = cap
-    return out
-
-
 def budget_set(raw: dict) -> dict:
     """La consigne de budget de l'instance (deux niveaux indépendants, chacun avec son échéance). Un niveau absent est « normal » : comme la page de la v1
-    (qui envoie les deux), la commande dit tout l'état voulu ; tout à « normal » efface operating/budget.json."""
+    (qui envoie les deux), la commande dit tout l'état voulu ; tout à « normal » efface operating/budget.json. Les règles (modes, échéances, plafonds) sont
+    `domain.budget_order`, l'écriture et le message au governor `service.budget.Budget`."""
     _only(raw, ("week", "fiveHour", "maxWorkers", "note"))
-    body = {"week": _level(raw.get("week"), "week"), "five_hour": _level(raw.get("fiveHour"), "five_hour")}
-    note = raw.get("note", "")
-    if not isinstance(note, str) or len(note.strip()) > MAX_NOTE:
-        raise Refused(400, refusal("invalid", f"note : {MAX_NOTE} caractères au plus", "note"))
-    body["note"] = note.strip()
-    workers = raw.get("maxWorkers")
-    if workers is not None:
-        if isinstance(workers, bool) or not isinstance(workers, int) or not 1 <= workers <= 24:
-            raise Refused(400, refusal("invalid", "maxWorkers : un entier de 1 à 24", "maxWorkers"))
-        body["max_workers"] = str(workers)
-    sig = ("budget-set", repr(sorted(body.items())))
+    sw = switches()
     with _lock:
+        try:
+            order = budget_order.parse(raw.get("week"), raw.get("fiveHour"), raw.get("maxWorkers"), raw.get("note", ""), datetime.now(timezone.utc))
+        except budget_order.Invalid as e:
+            raise Refused(400, refusal("invalid", e.message, e.field))
+        sig = ("budget-set", order)
         _duplicate(sig)
-        _write(lambda: _apply_budget(body))   # l'échéance dans le futur (8 jours au plus), le mode : les refus de la v1, tels quels
+        _write(lambda: Budget(_home(), settings=conf.settings(), post=mail.service().post, switches=sw).set(order))
         _recent[sig] = time.monotonic()
     return {"task": "budget"}
-
-
-BUDGET_LABELS = {"week": {"burn": "on consomme la semaine (plus de rythme hebdo, arrêt à 99 %)",
-                          "frugal": "économe : pas de drive, seulement répondre", "normal": "rythme normal"},
-                 "five_hour": {"burn": "on consomme la fenêtre", "frugal": "on garde la fenêtre", "normal": "règles normales"}}
-BUDGET_NAMES = {"week": "Semaine", "five_hour": "Fenêtre de 5 h"}
-BUDGET_MAX_DAYS = 8
-
-
-def _ts(s) -> datetime | None:
-    try:
-        d = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
-        return d if d.tzinfo else d.replace(tzinfo=PARIS)
-    except ValueError:
-        return None
-
-
-def _apply_budget(d: dict) -> None:
-    """La consigne de budget, comme l'acte /api/budget de la v1 : operating/budget.json (lu par guildery.conf, les mêmes chiffres pour chaque script),
-    écrit tel quel ; le governor reçoit aussi la consigne en message, pour piloter en conséquence et confirmer ; tout à « normal » efface le fichier."""
-    store, now = StateStore(_home()), datetime.now(PARIS)
-    note = d.get("note", "")
-    doc, lines = {}, []
-    for k in ("week", "five_hour"):
-        lv = d.get(k) if isinstance(d.get(k), dict) else {}
-        mode = lv.get("mode") or "normal"
-        if mode not in BUDGET_LABELS[k]:
-            raise ValueError("mode inconnu")
-        name = BUDGET_NAMES[k]
-        if mode == "normal":
-            lines.append(f"- {name} : {BUDGET_LABELS[k][mode]}.")
-            continue
-        until = _ts(str(lv.get("until") or "").strip()[:40])
-        if not until or until <= now or until > now + timedelta(days=BUDGET_MAX_DAYS):
-            raise ValueError(f"échéance invalide pour « {name} » (dans le futur, {BUDGET_MAX_DAYS} jours au plus)")
-        doc[k] = {"mode": mode, "until": until.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
-        if mode == "frugal" and str(lv.get("cap_pct") or "").isdigit():
-            doc[k]["cap_pct"] = max(1, min(int(lv["cap_pct"]), 99))
-        cap = f", plafond {doc[k]['cap_pct']} %" if "cap_pct" in doc[k] else ""
-        lines.append(f"- {name} jusqu'à {until.astimezone(PARIS).strftime('%a %d %H:%M')} (Paris) : {BUDGET_LABELS[k][mode]}{cap}.")
-    burn = any(v["mode"] == "burn" for v in doc.values())
-    if burn and str(d.get("max_workers") or "").isdigit():
-        doc["max_workers"] = max(1, min(int(d["max_workers"]), 24))
-    if doc:
-        store.write("operating/budget.json", doc | {"note": note, "by": "director via console", "at": now.isoformat(timespec="seconds")})
-        body = "**Consigne budget** (guildery.conf) :\n" + "\n".join(lines)
-    else:
-        (_home() / "operating/budget.json").unlink(missing_ok=True)
-        body = "**Budget : retour au rythme normal** (guildery.conf), semaine et fenêtre de 5 h."
-    week = doc.get("week", {}).get("mode", "normal")
-    if burn and week != "frugal":
-        cfg = conf.settings()
-        pool = doc.get("max_workers", int(cfg.get("POOL_SET") or 0))
-        body += (f"\n\nDrive à chaque battement, pool global de {pool} sessions (chantiers et auto-amélioration,"
-                 f" dont {min(int(cfg.get('IMPROVE_SET') or 0), pool - 1)} réservées à l'auto-amélioration)"
-                 + ("" if week == "burn" else ", tant que la semaine reste dans le rythme") + "."
-                 " Mets du travail en route dès maintenant (governor.md § Drive) et dis-moi ce que tu lances.")
-    elif week == "frugal":
-        body += "\n\nPas de nouveau chantier de toi-même ; réponds seulement à mes messages."
-    if note:
-        body += f"\n\nNote : {note}"
-    mail.service().post(body, meta={"budget": " ".join(f"{k}={doc.get(k, {}).get('mode', 'normal')}" for k in ("week", "five_hour"))})
-    _wake()
 
 
 HANDLERS: dict[str, Callable[[dict], dict]] = {

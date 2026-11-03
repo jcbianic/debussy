@@ -1,13 +1,16 @@
-"""_pr_size: the size box of `PullRequests.size` (private helper): the PR's real size measured on its diff (the lines of code
-bin/lib loc-history counts, not the comments), the markdown box and its place in the PR body."""
+"""_pr_size: `Sizer`, the size of a product PR (private helper of service/pull_requests.py): measured on its diff (the lines of
+code inklyne's loc-history counts, not the comments), then written as the box the domain rule makes (guildery.domain.pr_size)
+and put in the PR body. Takes the `Github` and `Git` ports and the caps it is given; reads nothing of `PullRequests`."""
 from __future__ import annotations
 
-import re
 import sys
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Callable
 
+from guildery.domain import pr_size as box_rules
 from guildery.repository.git import Git, GitError
+from guildery.repository.github import Github
 
 
 @dataclass(frozen=True)
@@ -18,13 +21,6 @@ class SizeReport:
     updated: bool = False
 
 
-_BEGIN, _END = "<!-- guildery:size -->", "<!-- /guildery:size -->"
-_HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
-_APP = {"backend_app": "backend", "frontend_app": "frontend", "mcp_app": "mcp"}
-_TESTS = {"backend_test", "frontend_test", "mcp_test"}
-_TLDR = re.compile(r"^\s*(?:[>*_#\s]*)TL;?DR", re.I | re.M)
-
-
 def _show(git: Git, rev: str, path: str) -> str:
     try:
         return git.read("show", f"{rev}:{path}", strip=False)
@@ -32,42 +28,48 @@ def _show(git: Git, rev: str, path: str) -> str:
         return ""   # a file the revision does not have
 
 
-def _changed_numbers(git: Git, base: str, head: str, path: str) -> tuple[set[int], set[int]]:
-    """(removed line numbers in base, added line numbers in head) for one file."""
-    removed: set[int] = set()
-    added: set[int] = set()
-    for line in git.read("diff", "-U0", "--no-renames", base, head, "--", path).splitlines():
-        m = _HUNK.match(line)
-        if m:
-            o, oc = int(m[1]), 1 if m[2] is None else int(m[2])
-            n, nc = int(m[3]), 1 if m[4] is None else int(m[4])
-            removed.update(range(o, o + oc))
-            added.update(range(n, n + nc))
-    return removed, added
+class Sizer:
+    """How much product code a PR really adds. One verb: `size`."""
 
+    def __init__(self, *, github: Github, git: Callable[[Path | str], Git], inklyne: Path, release_branch: str,
+                 max_app_loc: int, max_total_loc: int, max_files: int, loc_tools: tuple[Callable, Callable] | None = None):
+        """`git(path)`: the Git port on a checkout; `inklyne`: the product checkout (its scripts/loc-history is the
+        measure's tooling); the three caps are the box's thresholds; `loc_tools`: (classify, comment_counter) of inklyne's
+        scripts/loc-history, loaded on first use when not given."""
+        self._github, self._git_for, self._inklyne = github, git, inklyne
+        self._release_branch = release_branch
+        self._caps = {"max_app_loc": max_app_loc, "max_total_loc": max_total_loc, "max_files": max_files}
+        self._loc_tools = loc_tools
 
-def _upsert(body: str, block: str) -> str:
-    """Body with the size box in place: TL;DR paragraph first (moved up if
-    something else got above it), then the box, then the rest."""
-    if _BEGIN in body and _END in body:
-        start, end = body.index(_BEGIN), body.index(_END) + len(_END)
-        body = body[:start].rstrip("\n") + ("\n\n" if body[:start].strip() else "") + body[end:].lstrip("\n")
-    m = _TLDR.search(body)
-    if not m:
-        return block + "\n\n" + body
-    para_end = body.find("\n\n", m.start())
-    para_end = len(body) if para_end < 0 else para_end
-    tldr = body[m.start():para_end].strip("\n")
-    rest = (body[:m.start()].rstrip("\n") + "\n\n" + body[para_end:].lstrip("\n")).strip("\n")
-    return tldr + "\n\n" + block + ("\n\n" + rest if rest else "") + "\n"
-
-
-class _Sizing:
-    """The measure and the box of a PR's size. A mixin of `PullRequests` (service/pull_requests.py): it reads the attributes its `__init__` sets."""
+    def size(self, pr: int | str | None = None, *, update: bool = False, base: str | None = None,
+             repo: Path | str | None = None) -> SizeReport:
+        """The box for PR `pr` (its diff against the merge base with its base branch, fetched). `update`: upsert the box
+        into the PR's body, under its TL;DR. `pr` None: the checkout `repo`'s HEAD against origin/<base> (default
+        RELEASE_BRANCH). GitError when git fails."""
+        if pr is None:
+            git = self._git_for(repo or Path.cwd())
+            base_branch = base or self._release_branch
+            git.fetch(base_branch)
+            merge_base = git.read("merge-base", f"origin/{base_branch}", "HEAD")
+            m = self._measure(git, merge_base, "HEAD")
+            return SizeReport(box_rules.box(m, **self._caps), m)
+        info = self._github.pr(pr, "baseRefName,headRefOid,body")
+        git = self._git_for(self._inklyne)
+        git.fetch(info["baseRefName"], f"pull/{pr}/head")
+        merge_base = git.read("merge-base", f"origin/{info['baseRefName']}", info["headRefOid"])
+        m = self._measure(git, merge_base, info["headRefOid"])
+        block = box_rules.box(m, **self._caps)
+        done = False
+        if update:
+            new = box_rules.upsert(info["body"] or "", block)
+            if new != info["body"]:
+                self._github.edit_body(int(pr), new)
+                done = True
+        return SizeReport(block, m, done)
 
     def _tools(self) -> tuple[Callable, Callable]:
         if self._loc_tools is None:
-            sys.path.insert(0, str(self._cfg.inklyne / "scripts" / "loc-history"))
+            sys.path.insert(0, str(self._inklyne / "scripts" / "loc-history"))
             from collect_loc_history import classify   # inklyne's own, so the numbers match its report
             from pr_metrics import _comment_counter
             self._loc_tools = (classify, _comment_counter)
@@ -86,19 +88,19 @@ class _Sizing:
             if a == "-":  # binary
                 continue
             a, d = int(a), int(d)
-            if cat in _APP:
-                removed, added = _changed_numbers(git, base, head, path)
+            if cat in box_rules.APP_ROWS:
+                removed, added = box_rules.changed_numbers(git.read("diff", "-U0", "--no-renames", base, head, "--", path))
                 code_a = self._code_lines(_show(git, head, path), path, added)
                 code_d = self._code_lines(_show(git, base, path), path, removed)
-                rows[_APP[cat]][0] += code_a
-                rows[_APP[cat]][1] += code_d
+                rows[box_rules.APP_ROWS[cat]][0] += code_a
+                rows[box_rules.APP_ROWS[cat]][1] += code_d
                 rows["app_other"][0] += a - code_a
                 rows["app_other"][1] += d - code_d
             else:
-                key = "tests" if cat in _TESTS else "docs" if cat == "docs" else "tooling"
+                key = "tests" if cat in box_rules.TEST_CATEGORIES else "docs" if cat == "docs" else "tooling"
                 rows[key][0] += a
                 rows[key][1] += d
-        app = [sum(rows[k][i] for k in _APP.values()) for i in (0, 1)]
+        app = [sum(rows[k][i] for k in box_rules.APP_ROWS.values()) for i in (0, 1)]
         total = [sum(r[i] for r in rows.values()) for i in (0, 1)]
         return {"rows": rows, "app": app, "total": total, "files": files}
 
@@ -108,30 +110,3 @@ class _Sizing:
         counter = self._tools()[1](path)
         comments = counter(text)[1] if counter else set()
         return sum(1 for n in numbers if n <= len(lines) and lines[n - 1].strip() and n not in comments)
-
-    def _box(self, m: dict) -> str:
-        cfg = self._cfg
-        over = []
-        if m["app"][0] > cfg.max_app_loc:
-            over.append(f"app code +{m['app'][0]} > {cfg.max_app_loc}")
-        if m["total"][0] > cfg.max_total_loc:
-            over.append(f"total +{m['total'][0]} > {cfg.max_total_loc}")
-        if m["files"] > cfg.max_files:
-            over.append(f"{m['files']} files > {cfg.max_files}")
-        r = m["rows"]
-        table = [
-            ("App code — backend", r["backend"]), ("App code — frontend", r["frontend"]), ("App code — MCP", r["mcp"]),
-            ("App files — comments, blank lines", r["app_other"]), ("Tests", r["tests"]), ("Docs", r["docs"]),
-            ("Tooling (scripts, config, CI)", r["tooling"]),
-        ]
-        lines = [_BEGIN, "> [!WARNING]" if over else "> [!NOTE]",
-                 f"> **App code: +{m['app'][0]} / −{m['app'][1]} lines** — product code only, without tests, docs, "
-                 f"tooling, comments or blank lines (cap {cfg.max_app_loc}).", ">",
-                 "> | | added | removed |", "> |---|---:|---:|"]
-        lines += [f"> | {name} | {a} | {d} |" for name, (a, d) in table if a or d]
-        lines.append(f"> | **Whole diff** ({m['files']} files, lockfiles excluded) | **{m['total'][0]}** | **{m['total'][1]}** |")
-        if over:
-            lines += [">", f"> ⚠ Over the review cap ({', '.join(over)}). Split it, or cut tests down to what "
-                           "the acceptance criteria need (norms/L5-quality.md)."]
-        lines.append(_END)
-        return "\n".join(lines)

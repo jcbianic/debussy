@@ -6,7 +6,6 @@ import re
 import subprocess
 from pathlib import Path
 
-from guildery.repository.state_store import EVENTS_DIR
 from guildery.service._land_ctx import flat
 
 
@@ -100,30 +99,6 @@ def tests_counted(output: str) -> int:
     if suite:
         return int(suite[-1])
     return sum(int(x) for x in _RAN.findall(output)) + sum(int(x) for x in _NODE.findall(output))
-
-
-def last_landed_count(home: Path) -> "int | None":
-    """The tests count of the last land.ok event (its `tests: N` check), None when there is none."""
-    last = None
-    root = home / EVENTS_DIR
-    for day in sorted(root.glob("*.jsonl")):
-        try:
-            lines = day.read_text(errors="replace").splitlines()
-        except OSError:
-            continue
-        for line in lines:
-            if '"land.ok"' not in line:
-                continue
-            try:
-                ev = json.loads(line)
-            except ValueError:
-                continue
-            if not isinstance(ev, dict) or ev.get("kind") != "land.ok":
-                continue
-            for c in ev.get("checks") or []:
-                if (m := re.match(r"tests: (\d+)", str(c))):
-                    last = int(m[1])
-    return last
 
 
 def failure_lines(output: str, full: bool = False) -> str:

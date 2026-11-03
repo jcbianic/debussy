@@ -1,6 +1,6 @@
 """Les releases du produit : la lecture, par ReleaseFlow (src/guildery/service/release_flow.py), jamais simulé.
 
-La passerelle ne garde ici que la fabrique du service (ses ports sur l'état lu), la mémoire de la liste servie, les modèles Pydantic du contrat
+La passerelle ne garde ici que la fabrique du service (`ReleaseFlow.for_tree` : le stockage et guildery.conf de l'état lu, son réveil du tick et son délai `gh`), la mémoire de la liste servie, les modèles Pydantic du contrat
 (qui valident ce que le service rend), le plafond de la réponse d'un diff de PR et `refresh()` (la relecture de GitHub, que les boucles et « Actualiser » lancent).
 Le reste (liste, ordre, portes, vues de chaque release, fiche d'une release et d'une PR, plan, archives, commandes) est ReleaseFlow.
 
@@ -18,12 +18,9 @@ import threading
 import time
 from pathlib import Path
 
-from guildery.domain.policy import Policy
-from guildery.repository.github import GhCli
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import StateStore
 from guildery.service.release_flow import ReleaseFlow, ReleaseRefused
-from guildery.service.sessions import Sessions
 
 from . import conf, production
 from .paths import state_home
@@ -100,15 +97,7 @@ def flow() -> ReleaseFlow:
     key = str(home)
     with _lock:
         if key not in _flows:
-            settings, store = _settings(), StateStore(home)
-            workflows = store.read("operating/workflows.json") or settings.operating("workflows")
-            policy = Policy.from_docs(workflows, settings.operating("model-policy") or {}, store.read("operating/proofs.json") or settings.operating("proofs"))
-            roster = lambda: (store.read(settings.get("ROSTER")) if settings.get("ROSTER") else None) or {}   # relu à chaque demande
-            _flows[key] = ReleaseFlow(
-                store, settings, GhCli(settings.get("INKLYNE_REPO"), timeout=GH_TIMEOUT_S, ttl=0), sessions_gw.service(), home=home,
-                repo=settings.get("INKLYNE_REPO"), policy=policy,
-                departments=lambda: {d["id"] for d in roster().get("departments", []) if isinstance(d, dict) and d.get("id")},
-                wake=_wake, monotonic=lambda: time.monotonic())
+            _flows[key] = ReleaseFlow.for_tree(StateStore(home), _settings(), sessions_gw.service(), home=home, wake=_wake, gh_timeout_s=GH_TIMEOUT_S)
         return _flows[key]
 
 
