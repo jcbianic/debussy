@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 
 
 PARIS = ZoneInfo("Europe/Paris")
+SHIP_BASE = "bridge/archives"
 
 
 class ReleaseRefused(Exception):
@@ -70,3 +71,7 @@ def _issue_labels(i: dict) -> dict:
     sujets = pick("sujet:")
     return {"priority": (pick("priority:") or [""])[0], "type": (pick("type:") or [""])[0], "depts": pick("dept:"),
             "sujet": (sujets or [""])[0]} | ({"sujets": sujets} if len(sujets) > 1 else {})
+
+
+class _NoName:
+    nature = ""

@@ -290,7 +290,7 @@ class Sheet:
                 return sorted(i["number"] for i in self._o._github.issues(milestone=ms, fields="number", limit=500)) if ms else None
             except (GithubError, TypeError, KeyError):
                 return None
-        return self._o._remember(("issues", version), MEMO_S, read)
+        return self._o._boards.remember(("issues", version), MEMO_S, read)
 
     def view(self, rel: dict, msgs: list[dict], stks: list[dict], running: set, sess: list[dict], others: list[dict]) -> dict:
         """One release as the page shows it: GitHub's row of it and each step's view (a lot: its review and its Livraison only)."""
