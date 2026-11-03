@@ -96,7 +96,7 @@ def flow() -> ReleaseFlow:
         if key not in _flows:
             settings, store = _settings(), StateStore(home)
             workflows = store.read("operating/workflows.json") or settings.operating("workflows")
-            policy = Policy.from_docs(workflows, settings.operating("model-policy") or {})
+            policy = Policy.from_docs(workflows, settings.operating("model-policy") or {}, store.read("operating/proofs.json") or settings.operating("proofs"))
             roster = store.read(settings.get("ROSTER")) if settings.get("ROSTER") else None
             _flows[key] = ReleaseFlow(
                 store, settings, GhCli(settings.get("INKLYNE_REPO"), timeout=GH_TIMEOUT_S, ttl=0), sessions_gw.service(), home=home,

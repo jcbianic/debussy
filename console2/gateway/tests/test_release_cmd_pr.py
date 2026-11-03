@@ -1,11 +1,12 @@
-"""A7 : `pr-verdict` (verdict du Directeur sur une PR de carte) par l'acte de la v1 (/api/pr), sur l'état factice. Un message exactement dans
+"""A7 : `pr-verdict` (verdict du Directeur sur une PR de carte) par ReleaseFlow, sur l'état factice. Un message exactement dans
 bridge/inbox avec le frontmatter et le corps que la v1 écrit, chaque refus de la v1 sans écriture, la PR d'une autre release refusée, 403 et 401
 sans écriture, doublon de 30 s. Aucun appel réseau, aucun `gh`."""
+import time
+
 import pytest
 from test_commands import JSON, gw, meta, post, restore, signed_in, tree, wakes, written  # noqa: F401
 from test_releases import cache, open_release  # noqa: F401
 
-from guildery_gateway import release_cmd_pr as p
 from guildery_gateway import release_commands as rc
 from guildery_gateway import releases as rel
 from guildery_gateway import v1
@@ -16,9 +17,9 @@ REL = "1.4.0"
 @pytest.fixture(autouse=True)
 def card(cache):  # noqa: F811
     cache([open_release(draft=False)])
-    p._recent.clear()
+    rel.reset()   # une garde de doublons vide
     yield
-    p._recent.clear()
+    rel.reset()
     rel.forget()
 
 
@@ -27,7 +28,7 @@ def verdict(c, v, pr=12, id=REL, **kw):
 
 
 def test_it_is_served_and_announced():
-    assert set(p.HANDLERS) == {"pr-verdict"} and "pr-verdict" in rc.HANDLERS
+    assert "pr-verdict" in rc.HANDLERS
     assert "pr-verdict" in rel.listing().dump()["commands"]
 
 
@@ -109,7 +110,7 @@ def test_a_duplicate_within_30_seconds_is_refused_once(wakes):
 
 def test_the_duplicate_guard_lets_go_after_30_seconds(monkeypatch, wakes):
     t = [1000.0]
-    monkeypatch.setattr(p.time, "monotonic", lambda: t[0])
+    monkeypatch.setattr(time, "monotonic", lambda: t[0])
     assert verdict(gw(), "approve").status_code == 200
     t[0] += 31
     assert verdict(gw(), "approve").status_code == 200

@@ -54,8 +54,12 @@ _REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$")
 _KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$")
 _CTRL = re.compile(r"[\x00-\x1f\x7f]")
 _REVIEW_ALIAS = {"issue": "follow-up"}
+PROOF_MAX = 300
+VERDICTS = ("approve", "changes", "question", "hold", "proof")
+_PROOF_LINE = re.compile(r"(?im)^[ \t>*_-]*preuve[*_]*[ \t]*:[ \t]*(.*?)[ \t*_]*$")   # the `preuve:` line, emphasis and a list marker tolerated
+_PROOF_AXES = {"thème": ["clair", "sombre"], "langue": ["fr", "en"], "appareil": ["desktop", "mobile"]}   # operating/proofs.json's `axes`, when it has none
 KINDS = ("release-plan-add", "release-plan-order", "release-new", "grill-answer", "grill-visual", "grill-message",
-         "review-answer", "line-set")   # the command kinds `command` serves
+         "review-answer", "line-set", "pr-verdict")   # the command kinds `command` serves
 
 
 class ReleaseRefused(Exception):
@@ -117,7 +121,7 @@ class ReleaseFlow:
         self._handlers: dict[str, Callable[[dict], dict]] = {
             "release-plan-add": self._plan_add, "release-plan-order": self._plan_order, "release-new": self._new,
             "grill-answer": self._grill_answer, "grill-visual": self._grill_visual, "grill-message": self._grill_message,
-            "review-answer": self._review_answer, "line-set": self._line_set,
+            "review-answer": self._review_answer, "line-set": self._line_set, "pr-verdict": self._pr_verdict,
         }
 
     # ------------------------------------------------------------------ verbs
@@ -1196,6 +1200,93 @@ class ReleaseFlow:
         body += f"\n{line}" + (f"\n\nNote : {note}" if note else "") + f"\n\n{tail}"
         self._post({"review": version, "finding": fid, "answer": choice, "release": version,
                     "thread": self._thread(version, "review"), "channel": "console"}, body)
+
+    # -- the Director's verdict on a PR
+
+    def _proof_line(self, text: str) -> str | None:
+        """A `preuve: <id>[, <id>...] [· thèmes ...] [· langues ...] [· appareils ...]` line read against the catalogue (the types
+        asked for an inklyne PR, the axes' values); None when an id or an axis value is not in it or the line is malformed."""
+        m = _PROOF_LINE.search(text or "")
+        if not m:
+            return None
+        line = f"preuve: {m[1].strip()}".strip()[:300]
+        head, *segs = [x.strip() for x in m[1].split("·")]
+        ids = [x.strip().lower() for x in head.split(",")]
+        known = {p.id for p in self._policy.proofs_for("inklyne") if "inklyne" in p.for_}
+        if not all(ids) or len(set(ids)) != len(ids) or not set(ids) <= known:
+            return None
+        doc = self._store.read("operating/proofs.json")
+        axes = doc.get("axes") if isinstance(doc, dict) and isinstance(doc.get("axes"), dict) else _PROOF_AXES
+        seen: set[str] = set()
+        for seg in segs:
+            word, _, rest = seg.partition(" ")
+            word = word.lower()
+            ax = word if word in axes else word[:-1] if word.endswith("s") and word[:-1] in axes else None
+            vals = [v for v in re.split(r"[,\s]+", rest.lower()) if v]
+            if not ax or ax in seen or not vals or len(set(vals)) != len(vals) or not set(vals) <= set(axes[ax]):
+                return None
+            seen.add(ax)
+        return line
+
+    def _pr_verdict(self, raw: dict) -> dict:
+        """`pr-verdict` {id, pr, verdict, note?, proof?}: his verdict on a PR of the release `id` (good for the release, changes, question, on
+        hold) or a proof he asks for. ONE message in bridge/inbox; a question and a proof go to the card's conversation `pr-<n>`."""
+        self._only(raw, ("id", "pr", "verdict", "note", "proof"))
+        ident, pr = raw.get("id"), raw.get("pr")
+        if not isinstance(ident, str) or not _ID.match(ident):
+            raise _invalid("id invalide", "id")
+        if not isinstance(pr, int) or isinstance(pr, bool) or not 1 <= pr <= 10**9:
+            raise _invalid("pr : un numéro de PR", "pr")
+        verdict = raw.get("verdict")
+        if verdict not in VERDICTS:
+            raise _invalid("verdict inconnu", "verdict")
+        note, proof = raw.get("note", ""), raw.get("proof", "")
+        if not isinstance(note, str) or len(note.strip()) > NOTE_MAX:
+            raise _invalid(f"note : texte de {NOTE_MAX} caractères au plus", "note")
+        if not isinstance(proof, str) or len(proof.strip()) > PROOF_MAX or re.search(r"[\r\n]", proof.strip()):
+            raise _invalid(f"proof : une ligne de {PROOF_MAX} caractères au plus", "proof")
+        note, proof = note.strip(), proof.strip()
+        if verdict == "proof" and not proof:
+            raise _invalid("proof : la ligne de preuve demandée", "proof")
+        if verdict != "proof" and proof:
+            raise _invalid("proof : seulement pour une preuve", "proof")
+        if self.pull(ident, pr) is None:
+            raise _invalid(f"la PR #{pr} n'appartient pas à la release {ident}", "pr")
+        lines = {
+            "approve": f"**PR #{pr} : bon pour la release.** Intègre-la dans sa branche release (rebase si besoin), ou dis-moi ce qui l'en empêche.",
+            "changes": f"**PR #{pr} : changements demandés** avant intégration. Relance son builder avec la note ci-dessous.",
+            "question": f"**Question sur la PR #{pr}.** Réponds-moi depuis le code et la PR, sans rien lancer.",
+            "hold": f"**PR #{pr} : en attente.** Ne l'intègre pas et ne relance rien dessus tant que je ne reviens pas dessus.",
+            "proof": f"**Preuve demandée sur la PR #{pr}.** Produis-la par la recette `pr {pr}` (governor.md § Sending demos) "
+                     f"avec les types et les contextes de cette ligne, pas ceux de l'issue, mise en file comme toute démo ; "
+                     f"réponds-moi ici avec ce que tu as lancé et l'état de la file. Intégrée ou fermée entre-temps : "
+                     f"dis-le ici, sans rien lancer.",
+        }
+        if any(v.get("kind") == "deps" and any(p["number"] == pr for p in v.get("prs") or []) for v in self._open().views.values()):
+            # a deps lot's PR goes to main: his merge, from its Livraison (L5 § « Mises à jour de dépendances » 5)
+            lines["approve"] = (f"**PR #{pr} (lot deps) : bon pour main.** Je la merge moi-même depuis la Livraison "
+                                f"du lot : ne la merge pas, dis-moi seulement si quelque chose l'en empêche.")
+        if verdict in ("changes", "question") and not note:
+            raise _invalid("une note est requise", "note")
+        meta: dict = {"pr": pr, "verdict": verdict, "release": ident}
+        body = lines[verdict]
+        if verdict == "proof":
+            line = self._proof_line(proof)
+            if not line:
+                raise _invalid("preuve hors du catalogue", "proof")
+            meta["proof"] = line
+            body += f"\n\n`{line}`"
+        if verdict in ("question", "proof"):
+            meta |= {"thread": f"pr-{pr}", "channel": "console"}
+        sig = ("pr-verdict", ident, pr, verdict, note, proof)
+        with self._lock:
+            self._guard(sig, f"déjà envoyé à l'instant (PR #{pr}, {verdict}) : le maestro le traite")
+            try:
+                self._post(meta, body + (f"\n\nNote : {note}" if note else ""))
+            except OSError as e:
+                raise self._unavailable(e)
+            self._mark(sig)
+        return {"task": ident}
 
     # -- the release's own line
 

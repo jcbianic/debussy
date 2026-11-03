@@ -24,6 +24,7 @@ from guildery.service.sessions import Sessions  # noqa: E402
 
 V = "1.6.0"
 WORKFLOWS = {"version": 1, "threads": {"grill": {"lead": "product", "holds": True, "voices": []}}, "roles": [], "topic_owners": [], "issue_gestures": {}}
+PROOFS = {"version": 1, "types": [{"id": "tests-verts", "for": ["inklyne"]}, {"id": "capture", "for": ["inklyne"], "axes": True}, {"id": "notes", "for": ["notes"]}]}
 QUESTIONS = {"questions": [
     {"id": "q1", "theme": "portee", "owner": "design", "stakes": "high", "question": "Q ?", "approach": "faire",
      "options": [{"key": "A", "label": "Oui", "effect": "e"}], "recommendation": {"key": "A", "text": "parce que"}}]}
@@ -58,7 +59,7 @@ class Case(unittest.TestCase):
         self.live, self.github, self.clock, self.woken, self.mono = FakeLive(), FakeGithub("o/r"), Clock(), [], [100.0]
         self.put("guildery.conf", 'INKLYNE_DIR="/work/inklyne"\n')
         settings, store = Settings.load(self.home, {}), StateStore(self.home)
-        policy = Policy.from_docs(WORKFLOWS)
+        policy = Policy.from_docs(WORKFLOWS, None, PROOFS)
         sessions = Sessions(store, settings, FakeAgent(), Ledger(store, settings, home=self.home, clock=self.clock), home=self.home, policy=policy, clock=self.clock)
         self.flow = ReleaseFlow(store, settings, self.github, sessions, home=self.home, repo="o/r", policy=policy,
                                 departments=lambda: {"product", "design", "governor"}, wake=lambda: self.woken.append(1),
@@ -523,6 +524,59 @@ class Computed(Case):
         self.assertIs(self.flow._open(), first)
         self.flow.forget()
         self.assertIsNot(self.flow._open(), first)
+
+
+class Verdict(Computed):
+    """`pr-verdict`: his verdict on a PR of an open release, one message in the inbox."""
+
+    def setUp(self):
+        super().setUp()
+        self.cache(gh_rel(), gh_rel("deps-2026-11", kind="deps", month="2026-11", branch="deps/2026-11", prs=[
+            {"number": 30, "state": "OPEN", "issues": [], "labels": [], "created": "2026-11-01T00:00:00Z"}], to_main=None))
+
+    def sent(self):
+        return [StateStore.frontmatter(p.read_text()) for p in self.inbox()]
+
+    def test_a_verdict_is_one_message_with_the_words_the_governor_reads(self):
+        self.assertEqual(self.flow.command("pr-verdict", {"id": V, "pr": 12, "verdict": "approve"}), {"task": V})
+        ((meta, body),) = self.sent()
+        self.assertEqual((meta["pr"], meta["verdict"], meta["release"], meta["to"], meta["from"]), ("12", "approve", V, "governor", "director"))
+        self.assertIn("**PR #12 : bon pour la release.**", body)
+        self.assertNotIn("thread", meta)
+        self.assertEqual(len(self.woken), 1)
+
+    def test_a_question_and_a_proof_go_to_the_card_conversation_with_their_note_and_line(self):
+        self.flow.command("pr-verdict", {"id": V, "pr": 12, "verdict": "question", "note": "pourquoi ?"})
+        self.flow.command("pr-verdict", {"id": V, "pr": 12, "verdict": "proof", "proof": "preuve: Capture · thèmes clair, sombre"})
+        by = {m["verdict"]: (m, b) for m, b in self.sent()}
+        (q, _), (r, body) = by["question"], by["proof"]
+        self.assertEqual((q["thread"], q["channel"], r["thread"], r["proof"]), ("pr-12", "console", "pr-12", "preuve: Capture · thèmes clair, sombre"))
+        self.assertIn("`preuve: Capture · thèmes clair, sombre`", body)
+
+    def test_a_deps_lot_pr_is_approved_for_main_by_his_own_merge(self):
+        self.flow.command("pr-verdict", {"id": "deps-2026-11", "pr": 30, "verdict": "approve"})
+        self.assertIn("(lot deps) : bon pour main", self.sent()[0][1])
+
+    def test_the_refusals_write_nothing(self):
+        for payload, code, field in [({"verdict": "zzz"}, "invalid", "verdict"), ({"verdict": "changes"}, "invalid", "note"), ({"verdict": "question"}, "invalid", "note"),
+                                     ({"verdict": "proof"}, "invalid", "proof"), ({"verdict": "proof", "proof": "preuve: nope"}, "invalid", "proof"),
+                                     ({"verdict": "proof", "proof": "preuve: notes"}, "invalid", "proof"),   # a kind of proof the product does not take
+                                     ({"verdict": "proof", "proof": "preuve: capture · thèmes rose"}, "invalid", "proof"), ({"verdict": "approve", "proof": "preuve: x"}, "invalid", "proof"),
+                                     ({"verdict": "approve", "pr": 0}, "invalid", "pr"), ({"verdict": "approve", "pr": True}, "invalid", "pr"),
+                                     ({"verdict": "approve", "id": ""}, "invalid", "id"), ({"verdict": "approve", "note": "x" * 3001}, "invalid", "note"),
+                                     ({"verdict": "approve", "nope": 1}, "invalid", "nope"), ({"verdict": "approve", "pr": 99}, "invalid", "pr"),
+                                     ({"verdict": "approve", "id": "9.9.9"}, "invalid", "pr")]:
+            with self.subTest(payload=payload):
+                self.assertEqual(self.refused("pr-verdict", {"id": V, "pr": 12, **payload}, code).field, field)
+        self.assertEqual(self.woken, [])
+
+    def test_the_same_verdict_again_within_30_seconds_is_a_conflict_and_a_refusal_does_not_arm_the_guard(self):
+        self.refused("pr-verdict", {"id": V, "pr": 12, "verdict": "changes"}, "invalid")
+        self.flow.command("pr-verdict", {"id": V, "pr": 12, "verdict": "changes", "note": "ok"})
+        self.refused("pr-verdict", {"id": V, "pr": 12, "verdict": "changes", "note": "ok"}, "conflict", "déjà envoyé")
+        self.flow.command("pr-verdict", {"id": V, "pr": 12, "verdict": "hold"})   # another verdict passes
+        self.mono[0] += 31
+        self.flow.command("pr-verdict", {"id": V, "pr": 12, "verdict": "changes", "note": "ok"})
 
 
 if __name__ == "__main__":
