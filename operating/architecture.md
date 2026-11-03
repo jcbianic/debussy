@@ -1,0 +1,253 @@
+# Architecture de la Guildery (état au 2026-11-03)
+
+Lecteur : le Directeur, puis tout agent qui modifie le code. Ce document décrit le code tel qu'il est dans `main`, vérifié
+par lecture de `src/guildery/**`, de `bin/` et de `tests/`. Il remplace `departments/ops/architecture-audit.md` (audit du
+2026-10-04, d'avant la migration). Le comportement des scripts, des fichiers d'état et des événements reste décrit par
+`operating/runtime.md` ; les règles de travail sur le code par `AGENTS.md`.
+
+Écarts à la règle : voir la dernière section, « Dette connue ». Elle n'excuse rien.
+
+## 1. La pile
+
+| Couche de la pile | Ce qui tourne | Où |
+|---|---|---|
+| Bash résiduel | lanceurs de 2-3 lignes, `bin/tick` (déroulé de la passe), `bin/console2`, `bin/gateway`, `bin/responder`, `bin/review`, `bin/test`, `bin/console` (v1), `bin/lib/python312`, `bin/lib/pyrun` | `bin/`, `bin/lib/` |
+| Python 3.14 | le paquet `guildery` : toute la logique portée | `src/guildery/` |
+| Python « legacy » | modules de `bin/lib/*.py` (asks, factory, release_steps, verify_queue, remote, …) et scripts Python de `bin/` que le port n'a pas absorbés | `bin/lib/`, `bin/` |
+| Console v2 | front Nuxt 4 (Node 24) + passerelle FastAPI (Python 3.14, `uv`) | `console2/`, `console2/gateway/` |
+| Console v1 | `bin/console` (8 606 lignes) + `bridge/console/` (HTML, JS, CSS) | retirée du service, code conservé en attendant la décision du Directeur (voir `runtime.md`, § Console) |
+
+- **Python 3.14 est figé** par `.python-version` (`3.14`) et `pyproject.toml` (`requires-python = ">=3.14"`, `dependencies = []`,
+  `[tool.uv] package = false`). Le paquet n'a aucune dépendance : pas d'environnement virtuel, `uv` ne sert qu'à trouver
+  l'interpréteur et à lancer la passerelle (`uv run --frozen`, `console2/gateway/pyproject.toml`: fastapi, uvicorn).
+- `bin/lib/python312` (nom conservé, appelé par `bin/test` et `bin/land`) imprime le chemin de l'interpréteur : 3.14 d'abord
+  (PATH, puis `uv python find 3.14`) ; à défaut tout Python >= 3.12 avec une ligne d'avertissement ; sinon code 2. Le
+  `python3` de macOS (3.9) ne convient pas. Les scripts de `bin/` peuvent donc encore tourner sous 3.12 : pas de
+  fonctionnalité réservée à 3.13/3.14 dans le paquet tant que ce repli existe.
+- **Console v2** : `bin/console2` sert le build de production Nuxt (`console2/.output`, construit par `bin/console2 build`, que
+  `bin/land` appelle) ; `bin/gateway` lance `uvicorn guildery_gateway.app:app` (127.0.0.1:8910) avec `src/` dans `PYTHONPATH` : la passerelle importe le
+  paquet `guildery` en processus.
+
+```
+ Directeur ── navigateur ──▶ Nuxt (console2/server : login, CSRF, garde, relais)
+                                │  HTTP, contrat console2/contract
+                                ▼
+                       passerelle FastAPI (console2/gateway/guildery_gateway)
+                                │  import en processus
+                                ▼
+ bin/<script> ─ pyrun ─▶ guildery.api ─▶ guildery.service ─▶ guildery.repository ─▶ fichiers, git, gh, claude, systemd…
+                                   └──────────────▶ guildery.domain (règles pures)
+```
+
+## 2. Les quatre couches
+
+`src/guildery/{api,service,repository,domain}`. Le code est en anglais. Sens des imports (une flèche = « peut importer ») :
+
+```
+ api ──▶ service ──▶ repository
+  │         │            │
+  └────────▶┴───────────▶┴──▶ domain ──▶ bibliothèque standard seule
+```
+
+| Couche | Rôle | Peut importer |
+|---|---|---|
+| `api` | points d'entrée : CLI (`api/cli`), admission HTTP (`api/access.py`) ; arguments, sorties, codes de sortie | `api`, `service`, `domain` (jamais `repository`) |
+| `service` | cas d'usage : orchestre les ports et les règles | `service`, `repository`, `domain` (jamais `api`) |
+| `repository` | stockage et systèmes externes derrière des ports, avec adaptateurs réels et faux | `repository`, `domain` |
+| `domain` | règles pures : pas d'E/S, pas d'horloge (le temps est un paramètre) | `domain`, bibliothèque standard |
+
+**Le test qui l'impose : `tests/test_architecture.py`.** Il parcourt `src/guildery/**/*.py` avec `ast`, résout les imports relatifs, et
+échoue sur tout import hors de la table ci-dessus ou, pour `domain`, sur tout import non standard
+(`sys.stdlib_module_names`). Il vérifie aussi que les quatre dossiers existent et que sa propre détection voit un import interdit
+(cinq cas). Il est dans le noyau de `bin/test --fast`. Il ne contrôle PAS le plafond de verbes ni l'accès aux privés d'un autre module
+(voir « Dette connue »).
+
+Convention de profondeur : un module profond a une petite interface (6 à 7 verbes publics) et garde le reste privé (`_`). Un module
+trop gros se découpe en sous-modules privés (`_land_*.py`, `_tick_*.py`) que seul le module public importe.
+
+## 3. Les modules
+
+### 3.1 `domain` : règles pures
+
+| Module | Porte | Interface publique | Remplace |
+|---|---|---|---|
+| `stage.py` | où en est une carte du board, quels verdicts elle accepte, où mène un verdict (une machine d'états pour les propositions Guildery et les cartes de contexte de production) | `stage_of`, `step_of`, `next`, `allowed_verdicts`, `v1_answer` ; types `Stage`, `Verdict`, `CardFacts`… | la règle `stage` de `bin/console` et `bridge/console/app.js` |
+| `verdict.py` | ce que disent les verdicts d'une PR, et si un script peut la fusionner | `read_verdict`, `may_merge`, `merge_refusals`, `is_review`, `is_guildery_post` | les lecteurs de verdicts de `bin/console`, `bin/release-merge`, `bin/tick` |
+| `release_model.py` | nom d'une release, branche, étapes suivantes, état des portes, rang d'une PR | `parse_name`, `release_of_branch`, `next_steps`, `gate_state`, `order`, `pr_stage`, `pr_facts` | `bin/lib/release_steps.py` (noms), `prStage` de la v1 |
+| `limits.py` | toutes les questions « cela peut-il démarrer maintenant ? » sur un instantané : drapeaux, quota, arrêt dur, budget | `allow`, `pace`, `is_worker`, `hardstop`, `budget_alert` | les gardes dispersées de `bin/tick`, `bin/guildery`, `bin/usage` |
+| `policy.py` | qui fait le travail d'une session et avec quoi : modèle, département, preuves | `Policy.from_docs` puis `model_for`, `dept_for`, `holder_for`, `voices_for`, `role_scope`, `proofs_for` | les lectures de `model-policy.json`, `workflows.json`, `proofs.json` |
+| `spend.py` | à quoi est allé le coût d'une session | `purpose` | la règle d'objet de coût de la console |
+| `instance.py` | validité d'une nouvelle instance, son `instance.conf`, la découpe du roster (modèle « fork », déclaré remplacé par Roots, gardé tant qu'il sert) | `check_repo`, `keep_departments`, `instance_conf`, `cut_roster`, `cut_workflows`, `layout`, `plain` | la logique pure de `bin/instance-new` |
+
+### 3.2 `repository` : ports et adaptateurs
+
+| Module | Porte | Interface publique | Adaptateurs | Remplace |
+|---|---|---|---|---|
+| `state_store.py` | écriture atomique (.part, fsync, rename ; 0600 pour un secret), flock, frontmatter, journal d'événements JSONL, boîtes aux lettres ; horloge injectée | `StateStore`: `read`, `write`, `lock`, `frontmatter`, `log`, `post` | un seul (réel) | les copies de `atomic write`, `flock`, `log` de chaque script |
+| `settings.py` | `guildery.conf` lu sans bash (affectations de premier niveau, `${X:-…}`, les trois instructions composées qui comptent) | `Settings`: `load`, `get`, `number`, `words`, `operating`, `cache_env` | un seul | `. guildery.conf` (une fourche bash par lecteur) |
+| `github.py` | la seule porte vers GitHub | port `Github`: `prs`, `pr`, `issues`, `api`, `merge`, `edit_body`, `ready` | réel `GhCli` (CLI `gh`, avec `graphql`, `edit`, `comment`) ; faux `github_fake.FakeGithub` | les `subprocess.run(["gh", …])` de chaque appelant |
+| `git.py` | la seule porte vers git pour rebaser/pousser des branches de release, sans commande destructrice | `Git`: `read`, `fetch`, `branch`, `follow`, `worktree`, `drop`, `detach`, `rebase`, `push`, `patch_id` (dix : voir dette) | un seul | `bin/lib/follow-origin.sh`, les `git` de `bin/release-*` |
+| `checkout.py` | la porte de git pour un atterrissage : toute commande de lecture/merge, REFUSE `reset`, `push`, `clean`, `--force`, `--hard` | `Checkout`: `run`, `out`, `ok`, `show`, `merges`, `drop_throwaway` | un seul | les `git` de `bin/land` |
+| `host.py` | la machine : services et signes vitaux | port `Host`: `start`, `restart`, `state`, `is_active`, `metrics`, `load`, `boot_time`, `stack_up` ; `for_platform` | réels `Systemd` (Linux), `Launchd` (macOS) ; faux `host_fake.FakeHost` | `bin/lib/svc.bash`, les lectures `systemctl`/`launchctl`/`top` |
+| `agent_runner.py` | comment la Guildery lance un agent et lit ce qu'il a fait | port `AgentRunner`: `start`, `send`, `events`, `stop`, `reap`, `cloud_launch`, `cloud_send`, `watch_cloud` | réel `ClaudeCli` (`claude -p --output-format stream-json`) ; faux `agent_fake.FakeAgent` (script de jeu : `say`, `finish`, `vanish`) | le lancement et la lecture de flux de `bin/guildery`, `bin/lib/factory.py` |
+| `channel.py` | où sortent les paroles de la Guildery au Directeur | port `Channel`: `send` | réels `Discord` (bot, puis webhook), `WebPush`, `LogOnly` ; faux `channel_fake.FakeChannel` | l'envoi de `bin/notify`, `bin/push` |
+| `command.py` | lancer un programme de la machine et dire ce qu'il a répondu (jamais d'exception : 127 non démarré, 124 délai) | `run`, `race`, `Answer` | un seul | les `subprocess` de service (openssl, launchctl, lsof, uname…) |
+| `_launchd_render.py` | privé : le plist d'un agent launchd à partir du gabarit `ops/launchd/` | `label`, `template`, `render` | n/a | le rendu de `bin/launchd` |
+
+### 3.3 `service` : cas d'usage
+
+| Module | Porte | Interface publique | Remplace |
+|---|---|---|---|
+| `sessions.py` | toute la vie d'une session d'agent : démarrage (gardes, modèle, budget, portée), reprise, arrêt, réconciliation, pool des `improve-*` | `Sessions`: `for_tree`, `open`, `tell`, `output`, `stop`, `list`, `reconcile`, `pool`, `wait` | `bin/guildery` (`spawn`, `tell`, `stop`, `reconcile`) et ses lecteurs |
+| `talk.py` | les paroles entre le Directeur et les agents : dépôt, routage, expédition de la boîte de sortie, lecture des fils | `Talk`: `open`, `post`, `route`, `flush`, `messages`, `overview`, `thread` | étapes 2 et 2b de `bin/tick`, lecteurs de messages de `bin/console`, `mail.py` de la passerelle |
+| `converse.py` | les tours de conversation des agents et ce qu'ils lisent ; comités ; lecteur de demandes | `Converse`: `open`, `current`, `history`, `pending`, `turn`, `committee`, `brief` | `bin/conversation`, `bin/converse`, `bin/committee`, `bin/brief`, `bin/lib/converse-resume.sh` |
+| `notify.py` | un message au Directeur, hors de la boucle | `Notify`: `open`, `channels`, `send` | `bin/notify` |
+| `ledger.py` | ce qui s'est passé et ce que cela a coûté : événements, journal, coûts, quota réel et allure | `Ledger`: `record`, `events`, `journal`, `cost`, `quota`, `for_tree`, `usage`, `stats` | `bin/usage`, les lecteurs de coûts de `bin/console` et de la passerelle |
+| `pull_requests.py` | la vie d'une PR produit : boîte de taille, fusion, vérification, tests ciblés, travaux des chantiers | `PullRequests`: `open`, `chantiers`, `size`, `verify`, `work`, `status`, `run_tests`, `merge` | `bin/pr-size`, `bin/auto-merge`, `bin/release-merge`, `bin/verify`, `bin/testrun`, `bin/ci-prep` |
+| `release_flow.py` | la vie d'une release produit telle que la console la lit et la pilote : tableau, vue, commandes du Directeur, lecture GitHub | `ReleaseFlow`: `command`, `list`, `view`, `pull`, `refresh`, `forget`, `lines` | une douzaine de modules de la passerelle, `refresh_gh` de `bin/console` |
+| `proposal_flow.py` | la vie d'une carte du board (proposition d'amélioration ou carte de contexte) : lecture, décisions du Directeur, idées | `ProposalFlow`: `board`, `contexts`, `read_context`, `decide`, `idea`, `landings` | `/api/proposal`, `write_inbox`, `improvements()` de `bin/console` |
+| `land.py` | atterrir une branche de la Guildery dans `main`, une à la fois (étapes, événements `land.*`, codes 0 à 5 inchangés) | `Land`: `open`, `land`, `full_suite`, `status` | `bin/land` (ancien bash : `bin/land.bash`) |
+| `heartbeat.py` | les pas du tick, dans un seul processus par passe | `Heartbeat`: `open`, `steps`, `step`, `run`, `exports` | `bin/tick`, étapes 1 à 4b (voir 3.5) |
+| `sync.py` | pousser `main` vers origin, sous le verrou des atterrissages | `Sync`: `open`, `run` | `bin/sync` |
+| `stacks.py` | une pile vivante inklyne par branche `release/*` | `Stacks`: `open`, `up`, `down`, `rm`, `refresh`, `want`, `run` | `bin/stack` |
+| `stack_portal.py` | les piles vues par le Directeur et la connexion à l'une d'elles | `Portal`: `open`, `token`, `bind`, `port`, `stacks`, `listing`, `url`, `tunnel`, `login`, `admit` | `bin/stack-portal` |
+| `demo.py` | les fichiers de démonstration de `bridge/review/` servis en LAN | `Demo`: `root`, `token`, `links`, `allows`, `file` | `bin/serve-demo` |
+| `tls.py` | l'autorité locale et le certificat serveur de la console | `Tls`: `open`, `issue` | `bin/tls` |
+| `transcripts.py` | déplacer les transcriptions de sessions hors de la partition système, une fois | `Transcripts`: `open`, `relocate` | `bin/relocate-transcripts` |
+| `units.py` | démarrer, redémarrer, interroger un service Guildery quel que soit le gestionnaire | `Units`: `open`, `start`, `restart`, `state` | `bin/lib/svc` |
+| `launch_agents.py` | les services de la Guildery comme agents launchd (macOS) | `LaunchAgents`: `open`, `known`, `install`, `uninstall`, `status` | `bin/launchd` |
+| `doctor.py` | ce dont le moteur a besoin sur cette machine, vérifié | `Doctor`: `check` | `bin/doctor` |
+| `instance_new.py`, `instance_link.py` | nouvelle instance en une commande ; l'instance et le moteur se parlent sur GitHub (modèle « fork », remplacé par Roots, gardé) | `InstanceNew`: `create`, `adopt`, `check` ; `InstanceLink`: `open`, `request`, `review_prs` | `bin/instance-new`, `bin/instance-request`, `bin/instance-prs` |
+
+Sous-modules privés d'un module public (préfixe `_`, jamais importés par l'`api`) :
+
+| Privé | Appartient à | Porte |
+|---|---|---|
+| `_build.py`, `_work.py` | `PullRequests.chantiers()` (`Chantiers`: `build`, `review`, `sweep`) | `bin/build`, `bin/pr-review`, `bin/sweep` |
+| `_gh_sync.py` | `ReleaseFlow` | la lecture GitHub de la console, le cache `runtime/console-gh.json`, le rangement des fusionnées |
+| `_verify_queue.py` | `PullRequests` | l'état de la file de vérification à un créneau (`runtime/verify/`) |
+| `_converse.py` | `Converse` | rendu d'une conversation, mots d'un prompt de tour, règle de non-reprise d'une session lourde |
+| `_followups.py`, `_cloud.py`, `_spawn_queue.py` | `Sessions` | fin d'un run (`Followups`, `Control`), builder dans le cloud de Claude Code, file d'attente des chantiers et pool |
+| `_compact.py` | `Control.compact` | `bin/compact` (journaux, revues quotidienne, hebdomadaire, production) |
+| `_usage.py` | `Ledger` | lecture du quota réel, fraîcheur, rythme des 24 h, chiffres de `usage --json` |
+| `_stack_layout.py` | `Stacks`, `Portal` | où vit une pile et ce qu'on en sait |
+| `_land_ctx.py`, `_land_checks.py`, `_land_merge.py`, `_land_deploy.py`, `_land_full.py`, `_land_services.py` | `Land` | contexte partagé, contrôles de syntaxe et décompte des tests, travail non commité du home, build console v2 / services à relancer / revert, suite complète en arrière-plan, vrai gestionnaire de services |
+| `_tick_pass.py`, `_tick_messages.py`, `_tick_land.py`, `_tick_quota.py`, `_tick_turns.py` | `Heartbeat` | une passe (horloge, dry run, actes), puis un groupe de pas chacun |
+
+### 3.4 `api` : points d'entrée
+
+- `api/access.py` : qui peut parler à la console, et le login qui l'admet (règles de `bin/console`, `Remote.allowed` et
+  `bin/lib/remote.py` en un module sans framework : la passerelle transforme une requête en `Request`, demande `admit`). Interface :
+  `admit`, `login_refusal`, `Rules`, `Session`, `Request`, `Allowed`, `Refused`.
+- `api/cli/<nom>.py` : un module par script porté, avec `main(argv, home) -> int`. Arguments, messages et codes de sortie du
+  bash d'origine ; le travail est dans un service. `api/cli/_chantiers.py` est le démarrage commun de `bin/pr-review`, `bin/sweep`, `bin/build`.
+
+| `api/cli/…` | `bin/…` | `api/cli/…` | `bin/…` |
+|---|---|---|---|
+| `guildery` | `guildery` | `release_merge` | `release-merge` |
+| `notify` | `notify` | `relocate_transcripts` | `relocate-transcripts` |
+| `conversation`, `converse`, `committee`, `brief` | idem | `serve_demo` | `serve-demo` |
+| `usage` | `usage` | `spawn_drain` | `spawn-drain` |
+| `pr_review`, `pr_size`, `sweep`, `build` | `pr-review`, `pr-size`, `sweep`, `build` | `stack`, `stack_portal` | `stack`, `stack-portal` |
+| `compact`, `sync`, `doctor`, `tls`, `launchd` | idem | `svc` | `lib/svc` |
+| `verify`, `testrun`, `ci_prep`, `auto_merge` | `verify`, `testrun`, `ci-prep`, `auto-merge` | `instance_new`, `instance_prs`, `instance_request` | `instance-new`, `instance-prs`, `instance-request` |
+| `land` | `land` | `tick` | `tick` (étapes 1 à 4b seulement) |
+
+### 3.5 Le tick : « en cours de finalisation »
+
+`bin/tick` (830 lignes ; l'ancien script de 1 224 lignes est gardé en `bin/tick.bash`) n'est PAS entièrement porté. Dans `main` :
+
+- Portés (`service/heartbeat.py`, groupes `_tick_*`, entrée `api/cli/tick.py`) : reconcile (1), observe (1b), verify (1c), route (2), flush (2b),
+  land (2c) et improve-queue, pause (3), build (3'), quota (4), spawn-queue (4), dispatch (4b). Deux démarrages Python par passe.
+- Restent en bash dans `bin/tick` : le déroulé de la passe, le verrou, `--dry-run` côté bash, les pas 5 (sweep, brief, étapes de
+  release, publish, drive…) et 6 (garde du gouverneur et son run d'ops). Le port est en cours de finalisation par un autre agent ;
+  relire `bin/tick` et `service/heartbeat.py` avant de s'appuyer sur ce paragraphe.
+
+## 4. Le front : console v2
+
+`console2/` en deux étages, plus la passerelle.
+
+**Orchestration (donne les données et les commandes, ne dessine rien)**
+- `console2/app/composables/*.ts` : un composable par besoin (`useBoardLive`, `useCardDetail` + `card-detail/{load,actions,overlays}`, `useCommand`,
+  `useSessions`, `useQuota`, `useReleases`, `useGateway`, `useSwitches`, `useMail`, `useSupervisor`, `usePoll`…) ; le modèle pur est dans
+  `console2/app/utils/*.ts` (`boardModel`, `cardView`, `consumption`…) et `console2/wire/delta.ts` (deltas du flux).
+- `console2/server/` (Nitro) : `api/**` relaie vers la passerelle (`state`, `stream`, `card/[task]`, `session/[id]`, `release/[id]`, `mail`,
+  `command.post`, `host`, `settings`, `switches`, `consumption`, `review/media`, `health`), `routes/{login,logout}`, `middleware/{access,csrf,security-headers,build-header}`,
+  `gateway/{guard,csrf,errors,artifact}` et `utils/{gateway,guard}`. Le TLS, le cookie et le CSRF restent ici.
+- `console2/contract/` : le contrat de la passerelle, vendu depuis Debussy (`LOCAL-PATCHES.md` liste les écarts).
+
+**Présentation (dessine, n'appelle ni la passerelle ni `fetch`)**
+- `console2/app/components/**` (`card/`, `control/`, `home/`, `release/`, `session/`, plus les composants racine : `BoardColumn`, `CardTile`, `ChatDock`…),
+  `console2/app/pages/**`, `layouts/default.vue`, `app.vue`.
+
+**Passerelle** (`console2/gateway/guildery_gateway/`, FastAPI) : traduit le contrat en appels du paquet `guildery` (`app.py`, `state.py`, `stream.py`,
+`commands.py`, `releases.py`, `sessions.py`, `consumption.py`, `mail.py`, `loops.py`…). `loops.py` tient les tâches de fond de l'ancienne
+console (`watcher()` de `bin/console`) quand l'unité `guildery-console` est inactive (`GATEWAY_LOOPS=auto`). Plusieurs modules citent encore
+`bin/console` dans leurs commentaires (parité), aucun ne l'importe.
+
+## 5. Les tests
+
+| Palier | Où | Ce qu'il fait | Quand |
+|---|---|---|---|
+| Rapide, sans sous-processus | `tests/guildery/` (services, ports et domaine avec faux, pas d'horloge réelle ni de `sleep`), `tests/test_architecture.py`, noyau `tests/impact.json` (`test_layers`, `test_modules`, `test_plumbing`, `test_python312`, `test_copy_lexicon`) | règles, états, orchestration sur `FakeGithub`, `FakeAgent`, `FakeHost`, `FakeChannel` | `bin/test --fast` pendant le travail |
+| Parité (sous-processus) | `tests/*.py`, `tests/bin/`, `tests/lib/` | lancent les vrais scripts avec un faux `claude`/`gh`/`curl` en tête de PATH : le filet de parité du port | `bin/test` complet, une fois en fin de travail |
+| Console v1 | `tests/console/` | la console v1 tant que son code est conservé | complet |
+| Passerelle | `tests/test_console2_gateway.py` (pytest de `console2/gateway/tests/` dans un venv temporaire), `test_console2_service.py`, `test_console2_node.py`, `test_console2_vendored.py` | passerelle FastAPI, service, tests Node de la console, contrat vendu | complet |
+| Node | `tests/**/*.test.mjs` (`node --test`) ; `console2/**/*.test.ts` (`node --test`, script `test` de `console2/package.json`) via `test_console2_node.py` | modèles, relais et gardes du front | complet ; le rapide ne lance que les `.mjs` touchés |
+
+- `bin/test` (bash >= 5 exigé) : crée un dossier de faux `claude` et `omp` (écrivent leur appel et sortent en 1 : tout appel d'agent réel fait échouer le run), met
+  l'interpréteur de `bin/lib/python312` en `python3`, retire `GUILDERY_HOME` et la configuration git de la machine, puis lance
+  `bin/lib/suite.py`.
+- `bin/lib/suite.py` : découvre les tests comme `unittest discover -s tests -t .`, un module = une unité, un module long (durées dans
+  `bin/lib/test-durations.json`, au-delà de 15 s) est coupé en tronçons d'environ 12 s, les unités tournent en parallèle
+  (`GUILDERY_TEST_JOBS`, défaut le nombre de coeurs), les plus longues d'abord, chacune avec son `TMPDIR`. Seules les sorties des échecs sont
+  imprimées, puis les lignes que lit `bin/land` (`Ran N tests`, `# tests M`, `Suite T tests`). `--fast [FICHIER…]` ne lance que le noyau
+  et les tests que `tests/impact.json` associe aux fichiers touchés ; un chemin inconnu ou de la liste `full` lance tout. `--record` réécrit les durées.
+- **Budget de 60 s** : `WALL_BUDGET_S = 60` dans `suite.py` ; la suite imprime `Suite wall Ns (budget 60 s)` et un avertissement au-delà (ce n'est pas un
+  échec).
+- `bin/land` refuse un atterrissage qui supprime ou renomme un test, ou dont le décompte baisse (`AGENTS.md` § Procédure).
+
+## 6. La convention de port d'un script
+
+1. Le travail va dans un service (`service/`), l'adaptation (arguments, sorties, codes) dans `api/cli/<nom>.py` avec `main(argv, home) -> int`.
+2. `bin/<nom>` devient un lanceur : `exec "$(dirname "$(readlink -f "$0")")/lib/pyrun" <nom> "$@"` (le `<nom>` est le nom du module, tirets du script
+   devenus soulignés : `pr-review` appelle `pr_review`).
+3. `bin/lib/pyrun` choisit l'interpréteur (`bin/lib/python312`), met `src/` dans `PYTHONPATH`, importe `guildery.api.cli.<nom>` et sort avec la valeur de `main`.
+4. L'ancien script est gardé en `bin/<nom>.bash`, copie exécutable que rien ne référence : retour arrière par simple remplacement du lanceur.
+5. Mêmes arguments, mêmes codes de sortie, mêmes messages, mêmes fichiers, mêmes lignes de `runtime/logs/tick.log` ; la suite existante en est le filet.
+
+`bin/*.bash` présents : `brief`, `build`, `committee`, `compact`, `conversation`, `converse`, `doctor`, `guildery`, `instance-new`, `instance-prs`,
+`instance-request`, `land`, `launchd`, `notify`, `pr-review`, `relocate-transcripts`, `spawn-drain`, `stack`, `sweep`, `sync`, `tick`, `tls`, `usage`
+(23 fichiers, plus `bin/lib/svc.bash`).
+
+Variantes : `bin/auto-merge`, `bin/ci-prep`, `bin/pr-size`, `bin/release-merge`, `bin/testrun`, `bin/verify` étaient des scripts Python : ils restent des scripts
+Python de 26 à 105 lignes qui ajoutent `src/` à `sys.path` et appellent `guildery.api.cli.<nom>.main` (pas de `.bash`). `bin/serve-demo` et `bin/stack-portal`
+sont des lanceurs `pyrun`, leur ancien code est en `*.legacy`. `bin/lib/svc` passe par `pyrun svc` (ancien : `bin/lib/svc.bash`).
+
+Restent hors port : `bin/tick` (partiel, 3.5), `bin/console2`, `bin/gateway`, `bin/responder` (lanceurs sans logique), `bin/review`, `bin/test`, `bin/lib/python312`, `bin/lib/pyrun`,
+`bin/console` (v1), et des scripts que le port n'a pas touchés (`bin/observe`, `bin/publish`, `bin/push`, `bin/grill`, `bin/straighten`, `bin/postmortem`,
+`bin/voice`, `bin/release-rename`, `bin/release-review`, `bin/release-watch`) avec les 20 modules de `bin/lib/*.py` (`factory`, `release_steps`,
+`verify_queue`, `remote`, `asks`, `roster`, …). `bin/lib/verify_queue.py` n'est qu'une cale : `import verify_queue` rend le module `service/_verify_queue.py` lui-même (pas une copie) pour `bin/console`, `bin/release-watch`, `bin/lib/factory.py`, la passerelle et les tests.
+
+## 7. Dette connue
+
+Aucune de ces entorses n'est excusée ; aucune n'est vérifiée par un test.
+
+**Plafond de 7 verbes publics dépassé** (méthodes publiques de la classe d'entrée) :
+- `repository/git.py` `Git` : 10 verbes (`read`, `fetch`, `branch`, `follow`, `worktree`, `drop`, `detach`, `rebase`, `push`, `patch_id`), alors que sa docstring en annonce six.
+- `repository/github.py` `GhCli` : 10 (le port `Github` en a 7 ; `graphql`, `edit`, `comment` sont des ajouts de l'adaptateur, non portés par le port).
+- `service/sessions.py` `Sessions` : 9 ; `service/stack_portal.py` `Portal` : 10 ; `service/_followups.py` `Control` : 10 ; `service/_spawn_queue.py` `SpawnQueue` : 10 ;
+  `service/_tick_pass.py` `Pass` : 19 ; `service/ledger.py` `Ledger` : 8 ; `service/pull_requests.py` `PullRequests` : 8 ; `repository/host.py` `Host` : 8.
+- `service/_verify_queue.py` n'a pas d'objet : une trentaine de fonctions publiques de module (`root_free_gib`, `vdir`, `machine_sample`, `take_pg_lock`, `priority`, `snapshot`…), 537 lignes.
+
+**Couches et privés** :
+- `service/converse.py` lit des privés de `service/talk.py` : `talk._store`, `talk._settings`, `talk._sessions`, `talk._home`, `talk._current`, `talk._parse_asks`, `talk._card`. Ni la couche ni le plafond ne l'interdisent, le test d'architecture ne le voit pas.
+- `service/pull_requests.py` (1 951 lignes) et `service/release_flow.py` (2 095 lignes) sont des modules de plusieurs milliers de lignes ; `service/_gh_sync.py` (985), `service/proposal_flow.py` (832), `service/sessions.py` (808) suivent.
+- `repository/settings.py` (492 lignes) réimplémente en Python l'interprétation de `guildery.conf` (un fichier bash) : les deux doivent rester d'accord, sans test d'équivalence automatique.
+- `repository/agent_runner.py` (731 lignes) porte à la fois le port, `ClaudeCli` et la lecture de flux.
+
+**Pile** :
+- Le port de `bin/tick` n'est pas fini (3.5) ; la v1 (`bin/console`, `bridge/console/`, `tests/console/`) coexiste avec la v2 en attendant la décision du Directeur ; `bin/lib/*.py` double une partie du paquet.
+- `bin/lib/python312` retombe encore sur Python 3.12 : le paquet doit rester compatible 3.12 (aucun test ne le vérifie sous 3.12).
+- `console2/gateway/` a ses propres dépendances (fastapi, uvicorn) hors du paquet sans dépendance ; la passerelle importe `guildery` par `PYTHONPATH`.
+- Le front n'a pas de test qui interdise à un composant de présentation d'appeler la passerelle.
