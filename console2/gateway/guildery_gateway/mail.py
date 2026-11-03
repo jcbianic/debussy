@@ -1,14 +1,18 @@
-"""Le courrier du Directeur (lot F1) : les asks de `bridge/asks.md`, les conversations et leurs messages, lus dans la v1 en processus.
+"""Le courrier du Directeur (lot F1) : les asks de `bridge/asks.md`, les conversations et leurs messages, lus par `guildery.service.talk`.
 
-Lecture seule ; l'écriture est `release_cmd_mail.py` (`ask-answer`, `ask-brief`, `mail-send`). Aucune règle n'est recopiée : les asks sont celles de
-`parse_asks()`, la carte du lecteur celle de `read_brief()`, les conversations celles de `thread_index()` et `messages()` de bin/console.
+Lecture seule ; l'écriture est `release_cmd_mail.py` (`ask-answer`, `ask-brief`, `mail-send`). Aucune règle n'est recopiée : les asks, la carte du lecteur, les conversations et leurs messages sont ceux de `Talk.overview()` et `Talk.thread()`.
 Tailles bornées : 60 conversations, 200 messages par fil, 8000 caractères par message, 2000 par champ de la carte du lecteur.
 """
 from __future__ import annotations
 
 import re
 
+from guildery.repository.settings import Settings
+from guildery.repository.state_store import StateStore
+from guildery.service.talk import Talk
+
 from . import v1
+from .sessions import service as sessions_service
 
 THREADS_MAX = 60
 MESSAGES_MAX = 200
@@ -40,58 +44,60 @@ def _brief(b) -> dict | None:
             "links": links, "words": words if isinstance(words, int) and 0 <= words < 100000 else 0}
 
 
+def service() -> Talk:
+    """Les messages de l'état lu (guildery.service.talk), reconstruits à chaque appel : la conf se relit. La passerelle ne lit que : pas de canal."""
+    home = v1.state_home()
+    return Talk(StateStore(home), Settings.load(home), sessions_service(), None, home=home)
+
+
 def asks() -> dict:
     """{open: [...], closed: [...]} : les asks ouvertes avec leur réponse envoyée, leur relecture demandée et la carte du lecteur."""
-    m = v1.load()
-    parsed = m.parse_asks()
-    answered = {}
-    for x in m.messages():
-        if x["ask"]:
-            answered[x["ask"]] = {"at": x["at"], "handled": x["handled"], "text": _s(x["body"], 600)}
-    out = []
-    for a in parsed["open"]:
-        out.append({"key": a["key"], "date": a["date"], "question": _s(a["question"]), "context": _s(a["context"]), "raw": _s(a["raw"], 3000),
-                    "options": [{"key": o["key"], "label": _s(o["label"], 400)} for o in a["options"]],
-                    "reply": answered.get(a["key"]), "redo": (m.BRIEFS / f"{a['key']}.redo").exists(), "brief": _brief(m.read_brief(a["key"]))})
-    return {"open": out, "closed": [{"key": a["key"], "date": a["date"], "raw": _s(a["raw"], 3000)} for a in parsed["closed"]]}
+    ov = service().overview()
+    return _asks(ov)
+
+
+def _asks(ov) -> dict:
+    out = [{"key": a.key, "date": a.date, "question": _s(a.question), "context": _s(a.context), "raw": _s(a.raw, 3000),
+            "options": [{"key": k, "label": _s(label, 400)} for k, label in a.options],
+            "reply": {"at": a.reply.at, "handled": a.reply.handled, "text": _s(a.reply.text, 600)} if a.reply else None,
+            "redo": a.redo, "brief": _brief(a.brief)} for a in ov.asks]
+    return {"open": out, "closed": [{"key": a.key, "date": a.date, "raw": _s(a.raw, 3000)} for a in ov.closed]}
+
+
+def _recipients(ov) -> list[dict]:
+    return [{"id": r.id, "name": r.name if r.id == "governor" else _s(r.name, 60)} for r in ov.recipients]
 
 
 def recipients() -> list[dict]:
-    m = v1.load()
-    out = [{"id": "governor", "name": "Maestro"}]
-    for r in m.roster():
-        if isinstance(r, dict) and isinstance(r.get("id"), str) and r["id"] != "governor":
-            out.append({"id": r["id"], "name": _s(r.get("name") or r.get("label") or r["id"], 60)})
-    return out
+    return _recipients(service().overview())
 
 
-def threads() -> list[dict]:
-    """Les conversations, la plus récemment active d'abord (thread_index de la v1) ; les archivées après les autres."""
-    from .state import SOURCE   # tardif : state importe releases, qui importe le registre des commandes, qui importe ce module
-    m = v1.load()
-    idx = m.thread_index(m.messages(), SOURCE.pair().sessions)
-    rows = [{"id": t["id"], "subject": t["subject"], "title": _s(t["title"], 90), "agent": t["agent"], "count": t["count"], "last": t["last"],
-             "running": bool(t["running"]), "answered": bool(t["answered"]), "archived": bool(t["archived"])} for t in idx]
+def _threads(ov) -> list[dict]:
+    rows = [{"id": t.id, "subject": t.subject, "title": _s(t.title, 90), "agent": t.agent, "count": t.count, "last": t.last,
+             "running": t.running, "answered": t.answered, "archived": bool(t.archived)} for t in ov.threads]
     rows.sort(key=lambda r: r["archived"])   # tri stable : l'ordre d'activité est gardé dans chaque groupe
     return rows[:THREADS_MAX]
 
 
+def threads() -> list[dict]:
+    """Les conversations, la plus récemment active d'abord ; les archivées après les autres."""
+    return _threads(service().overview())
+
+
 def listing() -> dict:
     from .release_commands import MAIL_KINDS, HANDLERS
-    return {"asks": asks(), "threads": threads(), "recipients": recipients(), "commands": [k for k in MAIL_KINDS if k in HANDLERS]}
+    ov = service().overview()   # une seule lecture des messages pour les trois listes
+    return {"asks": _asks(ov), "threads": _threads(ov), "recipients": _recipients(ov), "commands": [k for k in MAIL_KINDS if k in HANDLERS]}
 
 
 def thread(tid: str) -> dict | None:
     """Les messages d'un fil (200 derniers, du plus ancien au plus récent) ; None pour un identifiant mal formé ou un fil sans message."""
     if not THREAD.match(tid):
         return None
-    m = v1.load()
-    msgs = [x for x in m.messages() if x["thread"] == tid]
-    if not msgs:
+    t = service().thread(tid)
+    if t is None:
         return None
-    rows = [{"id": x["file"], "at": x["at"], "me": x["who"] == "director", "from": _s(x["from"] or ("director" if x["who"] == "director" else ""), 40),
-             "to": _s(x["to"], 40), "text": _s(TAIL.sub("", x["body"]), TEXT_MAX), "handled": bool(x["handled"]),
-             "attachments": len(x["attachments"])} for x in msgs[-MESSAGES_MAX:]]
-    st = m.conv_settings(tid)
-    return {"id": tid, "subject": m.subject(tid), "archived": bool(st.get("archived")), "agent": m.thread_agent(m.subject(tid), msgs[0]["to"]),
-            "count": len(msgs), "messages": rows}
+    rows = [{"id": x.file, "at": x.at, "me": x.who == "director", "from": _s(x.sender or ("director" if x.who == "director" else ""), 40),
+             "to": _s(x.to, 40), "text": _s(TAIL.sub("", x.body), TEXT_MAX), "handled": x.handled,
+             "attachments": len(x.attachments)} for x in t.messages[-MESSAGES_MAX:]]
+    return {"id": tid, "subject": t.subject, "archived": t.archived, "agent": t.agent, "count": len(t.messages), "messages": rows}
