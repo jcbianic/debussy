@@ -1,57 +1,31 @@
 """La décision d'accès de la console v2 (MAPPING.md § 17) : la console Nuxt demande, pour CHAQUE requête qu'elle reçoit (pages, /api/*,
-flux), si ce client peut lire. Les règles sont celles de la v1 (bin/console), appelées en processus, aucune copiée :
-`console_hosts()` (garde anti DNS-rebinding), `client(ip)` (loopback ou LAN_NET = local), `devices()` et `REMOTE` (appareil autorisé, hors
-coupure operating/REMOTE_HOLD). Seule la console, depuis cette machine, peut poser la question (GET /api/access) : la passerelle n'écoute que
-127.0.0.1.
+flux), si ce client peut lire. Les règles sont celles de `guildery.api.access` (garde anti DNS-rebinding, loopback ou LAN_NET = local, appareil
+autorisé hors coupure operating/REMOTE_HOLD, login) ; ce module n'en traduit que le verdict. Seule la console, depuis cette machine, peut poser
+la question (GET /api/access) : la passerelle n'écoute que 127.0.0.1.
 
-Clients DISTANTS admis ou refusés : `REMOTE.admit()` (comme `remote_ok()` de la v1) : il journalise le refus (`remote.refused`, l'audit
-normal) et compte l'usage de l'appareil. Clients LAN et loopback : jamais d'écriture.
+Clients DISTANTS : la comptabilité de l'accès (journal `remote.refused`, l'audit normal, usage de l'appareil, panneau « Accès distant ») reste
+l'objet `Remote` de la v1 (`REMOTE.admit()`, flush par loops.py) : elle est appelée pour chaque client distant jugé. Clients LAN et loopback :
+jamais d'écriture.
 """
 from __future__ import annotations
 
-import os
-import re
-import threading
+from guildery.api.access import Refused, Request, admit
 
 from . import auth, v1
 
-_names: frozenset[str] | None = None
-_lock = threading.Lock()
-
-
-def ports() -> frozenset[str]:
-    """Les ports sous lesquels la console v2 répond : GATEWAY_CONSOLE_PORTS (liste), à défaut CONSOLE2_PORT de guildery.conf (3150)."""
-    raw = os.environ.get("GATEWAY_CONSOLE_PORTS") or v1.conf("CONSOLE2_PORT").get("CONSOLE2_PORT") or "3150"
-    return frozenset(p for p in re.split(r"[\s,]+", raw) if p.isdigit())
-
-
-def names() -> frozenset[str]:
-    """Les noms d'hôte admis par la v1 (localhost, 127.0.0.1, [::1], le nom de la machine et <nom>.local, l'IP du LAN, STACK_HOST,
-    CONSOLE_HOSTS), sans leur port : `console_hosts()` de la v1, lue une fois (un nom ajouté demande un redémarrage, comme là-bas)."""
-    global _names
-    with _lock:
-        if _names is None:
-            _names = frozenset(h.rsplit(":", 1)[0] for h in v1.load().console_hosts())
-        return _names
-
 
 def host_ok(host: str | None) -> bool:
-    h = (host or "").strip().lower()
-    name, _, port = h.rpartition(":")
-    return bool(name) and name in names() and port in ports()
+    return auth.rules().host_ok(host)
 
 
 def decide(ip: str, host: str | None, session: str | None = None) -> dict:
-    """{allow: True, login} ou {allow: False, status, reason, message} ; `reason` : host | unknown | closed (coupure). L'ordre est celui de la
+    """{allow: True, remote, login} ou {allow: False, status, reason, message} ; `reason` : host | unknown | closed (coupure). L'ordre est celui de la
     v1 : nom d'hôte, appareil (hors coupure), puis login : `login` vaut `ok` (client exempté ou cookie de session valide) ou `required`."""
-    if not host_ok(host):
-        return {"allow": False, "status": 403, "reason": "host",
-                "message": "Nom d'hôte non admis par la console : l'ajouter à CONSOLE_HOSTS, puis redémarrer la console."}
-    m = v1.load()
-    addr, remote = m.client(ip)
-    if not remote:
-        return {"allow": True, "remote": False, "login": auth.level(ip, session)}
-    why = m.REMOTE.admit(ip)   # distant : journalise le refus, compte l'usage (la v1 fait de même)
-    if not why:
-        return {"allow": True, "remote": True, "login": auth.level(ip, session)}
-    return {"allow": False, "status": 403, "reason": why, "message": m.remote_refusal(why, addr)}
+    verdict = admit(Request(ip, host, session), auth.rules(), auth.session())
+    if isinstance(verdict, Refused):
+        if verdict.reason in ("unknown", "closed"):
+            v1.load().REMOTE.admit(ip)   # distant refusé : journalise le refus (la v1 fait de même)
+        return {"allow": False, "status": verdict.code, "reason": verdict.reason, "message": verdict.message}
+    if verdict.remote:
+        v1.load().REMOTE.admit(ip)   # distant admis : compte l'usage de l'appareil
+    return {"allow": True, "remote": verdict.remote, "login": verdict.login}

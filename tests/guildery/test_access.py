@@ -107,6 +107,14 @@ class Admission(Case):
         self.state.write("operating/remote-devices.json", "not json")
         self.assertEqual(self.rules.devices(), {"192.168.27.66": "phone"})
 
+    def test_refusal_is_the_device_rule_alone(self):
+        self.assertIsNone(self.rules.refusal(LAN))
+        self.assertEqual(self.rules.refusal(VPN).reason, "unknown")
+        self.state.write("operating/remote-devices.json", {VPN: "telephone"})
+        self.assertIsNone(self.rules.refusal(VPN))
+        (self.home / "operating/REMOTE_HOLD").write_text("cut\n")
+        self.assertEqual(self.rules.refusal(VPN).reason, "closed")
+
     def test_a_browser_write_is_refused_first(self):
         r = self.ask("127.0.0.1", "evil.example", origin="https://evil.example", write=True)
         self.assertEqual(r.reason, "csrf")

@@ -19,7 +19,7 @@ from typing import Any
 
 from guildery.service.proposal_flow import FlowRefused
 
-from . import flow, production, v1
+from . import auth, flow, production, v1
 
 CLIENT_IP_HEADER = "x-guildery-client-ip"
 MAX_BODY = 32768                     # octets : un message de 4000 caractères tient dans ce plafond, même échappé en \uXXXX (6 octets chacun)
@@ -75,13 +75,8 @@ def client_ip(peer: str | None, header: str | None) -> str:
 
 def access(ip: str) -> str:
     """"" quand ce client peut émettre un verdict ; sinon pourquoi. Sans écrire (ni événement, ni état distant)."""
-    m = v1.load()
-    addr, remote = m.client(ip)
-    if not remote:
-        return ""
-    if not m.REMOTE.allowed(addr):
-        return m.remote_refusal("unknown" if addr not in m.devices() else "closed", addr)
-    return ""
+    refused = auth.rules().refusal(ip)
+    return refused.message if refused else ""
 
 
 def parse_verdict(raw: Any) -> tuple[str, str, str]:

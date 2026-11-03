@@ -8,6 +8,8 @@ import time
 import pytest
 from conftest import HOME
 
+from guildery.api import access as rules_api
+
 from guildery_gateway import access, auth, v1
 
 LAN = "192.168.1.42"
@@ -29,7 +31,7 @@ def clean(monkeypatch, capsys):
     m = v1.load()
     monkeypatch.setattr(auth.time, "sleep", lambda s: None)
     monkeypatch.setattr(auth, "_bind", "0.0.0.0")
-    monkeypatch.setattr(m, "LOGIN_TRIES", m.RL.LoginTries())   # chaque test son compteur
+    monkeypatch.setattr(auth.session(), "_tries", {})   # chaque test son compteur
     monkeypatch.setattr(m, "notify_bg", NOTICES.append)       # bin/notify ne part jamais d'un test
     NOTICES.clear()
     m.AUTH_FILE.unlink(missing_ok=True)
@@ -87,9 +89,9 @@ def test_login_wrong_password_or_user_is_401_and_waits(client, monkeypatch, caps
 def test_five_failures_lock_the_address_then_429_without_hash_nor_wait(client, monkeypatch, capsys):
     write_auth()
     m = v1.load()
-    slept, hashed, real = [], [], m.pw_hash
+    slept, hashed, real = [], [], rules_api._pw_hash
     monkeypatch.setattr(auth.time, "sleep", slept.append)
-    monkeypatch.setattr(m, "pw_hash", lambda pw, salt: hashed.append(1) or real(pw, salt))
+    monkeypatch.setattr(rules_api, "_pw_hash", lambda pw, salt: hashed.append(1) or real(pw, salt))
     monkeypatch.setattr(m, "client", lambda ip: (ip, ip == VPN))
     for i in range(5):
         r = post(client, {"user": "director", "password": "devine", "ip": VPN})

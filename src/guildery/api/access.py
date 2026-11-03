@@ -127,6 +127,16 @@ class Rules:
         """The authorised remote devices {ip: name}: REMOTE_DEVICES (its name wins) and the ones authorised from the console."""
         return {**self.file_devices(), **self.conf_devices}
 
+    def refusal(self, ip: str) -> Optional["Refused"]:
+        """Why this address may not go on, the device rule alone (no host, no login): `unknown` for a remote client that is
+        not an authorised device, `closed` while the access is cut; None for a local client or an admitted device. What a
+        live stream asks again and again to know whether it must end."""
+        addr, remote = self.client(ip)
+        if not remote:
+            return None
+        why = "unknown" if addr not in self.devices() else "closed" if self.cut() else ""
+        return Refused(403, why, REFUSALS[why].format(ip=addr)) if why else None
+
     def host_ok(self, host: Optional[str]) -> bool:
         name, _, port = (host or "").strip().lower().rpartition(":")
         return bool(name) and name in self.names and port in self.ports
@@ -150,12 +160,10 @@ def admit(req: Request, rules: Rules, session: Optional["Session"] = None) -> Un
         return Refused(403, "csrf", REFUSALS["csrf"])
     if not rules.host_ok(req.host):
         return Refused(403, "host", REFUSALS["host"])
+    if (refused := rules.refusal(req.ip)) is not None:
+        return refused
     addr, remote = rules.client(req.ip)
     device = rules.devices().get(addr, "") if remote else ""
-    if remote:
-        why = "unknown" if not device else "closed" if rules.cut() else ""
-        if why:
-            return Refused(403, why, REFUSALS[why].format(ip=addr))
     ok = rules.exempt(req.ip) or (session is not None and session.valid(req.session))
     return Allowed(remote, "ok" if ok else "required", device)
 
