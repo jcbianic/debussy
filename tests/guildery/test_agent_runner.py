@@ -182,6 +182,15 @@ class ClaudeCliReading(Case):
         self.assertEqual(small.steps[-1].kind, "error")   # the first (cut) line is dropped, not misread
         self.assertTrue(path.stat().st_size > 3000)
 
+    def test_a_growing_transcript_is_read_again_and_an_unchanged_one_is_not(self):
+        path = self.transcript(2)
+        ref = Ref(SID, None, SID)
+        self.assertEqual(len(self.cli.events(ref, steps=200).steps), 6)
+        with path.open("a") as f:
+            f.write(jl(assistant("late", text="étape tardive")))
+        self.assertEqual(self.cli.events(ref, steps=200).steps[-1].text, "étape tardive")
+        self.assertEqual(self.cli.events(ref, steps=200).steps, self.cli.events(ref, steps=200).steps)
+
     def test_the_records_own_transcript_wins_when_it_is_still_there(self):
         other = self.tmp / "mine.jsonl"
         other.write_text(jl({"type": "user", "message": {"content": "hello"}}))

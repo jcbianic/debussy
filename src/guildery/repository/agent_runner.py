@@ -25,10 +25,13 @@ import re
 import signal
 import subprocess
 import sys
+import threading
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Optional, Protocol
 
+CACHE_MAX = 16                # transcripts and streams kept parsed: re-read only when their size or mtime moves
 TAIL_BYTES = 400_000          # what a transcript read keeps by default (bin/lib/factory.py)
 SESSION_ID = re.compile(r"[0-9a-f-]{36}")
 # The Claude Code settings every session gets: no auto-memory, no hook (the project's own included).
@@ -126,6 +129,8 @@ class ClaudeCli:
         self._claude = claude
         self._omp_dir = Path(omp_dir) if omp_dir else None
         self._procs: dict[str, subprocess.Popen] = {}
+        self._cache: OrderedDict[tuple, Any] = OrderedDict()
+        self._lock = threading.Lock()
 
     def start(self, launch: Launch) -> Ref:
         return self._run(launch, ["--session-id", launch.id], launch.id)
@@ -136,13 +141,14 @@ class ClaudeCli:
     def events(self, ref: Ref, steps: int = 0, tail_bytes: int = TAIL_BYTES) -> Events:
         proc = self._procs.get(ref.id)
         alive = proc.poll() is None if proc is not None else _alive(ref.pid)
-        lines = _read_lines(self._logs / f"{ref.id}.jsonl")
-        summary, context, init, last = _summarize(lines, self._prices)
+        summary, context, init, last = self._cached(self._logs / f"{ref.id}.jsonl", (),
+                                                    lambda p: _summarize(_read_lines(p), self._prices))
         session = init or ref.session or ref.id
         transcript = self._transcript(session, ref.transcript)
         return Events(alive=alive, exit_code=self._exit_code(ref.id), session=session, transcript=transcript,
                       summary=summary, context=context, last_event=last,
-                      steps=tuple(_steps(Path(transcript), steps, tail_bytes)) if steps and transcript else ())
+                      steps=tuple(self._cached(Path(transcript), (steps, tail_bytes), lambda p: _steps(p, steps, tail_bytes)))
+                      if steps and transcript else ())
 
     def stop(self, ref: Ref) -> None:
         if ref.pid:
@@ -166,6 +172,27 @@ class ClaudeCli:
                                 env=env, start_new_session=True, close_fds=True)
         self._procs[launch.id] = proc
         return Ref(launch.id, proc.pid, session, None)
+
+    def _cached(self, path: Path, params: tuple, read):
+        """read(path), kept while the file's (size, mtime) and the read's parameters stay: a session going
+        is polled every few seconds, a finished one is read once."""
+        try:
+            st = path.stat()
+        except OSError:
+            return read(path)
+        key, sig = (str(path), params), (st.st_size, st.st_mtime_ns)
+        with self._lock:
+            hit = self._cache.get(key)
+            if hit and hit[0] == sig:
+                self._cache.move_to_end(key)
+                return hit[1]
+        value = read(path)
+        with self._lock:
+            self._cache[key] = (sig, value)
+            self._cache.move_to_end(key)
+            while len(self._cache) > CACHE_MAX:
+                self._cache.popitem(last=False)
+        return value
 
     def _exit_code(self, run_id: str) -> Optional[int]:
         try:

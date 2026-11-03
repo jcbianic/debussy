@@ -264,16 +264,20 @@ class Sessions:
 
     # ---------------------------------------------------------------- output
 
-    def output(self, id: str, *, steps: int = STEPS, tail_bytes: int = TAIL_BYTES) -> Output:
+    def output(self, id: str, *, steps: int = STEPS, tail_bytes: int = TAIL_BYTES, settle: bool = True) -> Output:
         """A session's account: its record, the last `steps` steps of its transcript (read in its last
         `tail_bytes`), its result and its cost. A run still going is looked at first (settled if it
-        ended). Without a readable transcript: no steps."""
-        rid = self._resolve(id)
-        rec = self._refresh(self._record(rid))
-        ev = self._runner.events(self._ref(rec), steps=steps, tail_bytes=tail_bytes)
-        if rec["status"] == "running":
-            return Output(_session(rec), True, tuple(ev.steps), "", ev.summary.cost_est, ev.summary.turns or None)
-        return Output(_session(rec), False, tuple(ev.steps), rec.get("result") or "", rec.get("cost_usd"), rec.get("turns"))
+        ended; `settle=False`: a pure read, nothing is written, for a reader that only watches).
+        Without a readable transcript: no steps."""
+        rec = self._record(self._resolve(id))
+        if settle:
+            rec = self._refresh(rec)
+        running = rec["status"] == "running"
+        ev = self._runner.events(self._ref(rec), steps=steps, tail_bytes=tail_bytes) if running or steps > 0 else None
+        found = tuple(ev.steps) if ev else ()
+        if running:
+            return Output(_session(rec), True, found, "", ev.summary.cost_est, ev.summary.turns or None)
+        return Output(_session(rec), False, found, rec.get("result") or "", rec.get("cost_usd"), rec.get("turns"))
 
     # ------------------------------------------------------------------ stop
 
@@ -286,13 +290,14 @@ class Sessions:
 
     # ------------------------------------------------------------------ list
 
-    def list(self, *, status: str = "", workers: bool = False, limit: int = 0) -> list[Session]:
+    def list(self, *, status: str = "", workers: bool = False, limit: int = 0, settle: bool = True) -> list[Session]:
         """The records, newest first; `status`: only that one (running, done...), `workers`: only the
         chantiers; `limit`: at most that many. Sessions that say running while their process is gone
-        are settled first (done or failed from their stream if they left an exit code, else lost)."""
+        are settled first (done or failed from their stream if they left an exit code, else lost;
+        `settle=False`: the records as they stand, nothing is written)."""
         out = []
         for rec in self._records():
-            if rec.get("status") == "running":
+            if settle and rec.get("status") == "running":
                 rec = self._refresh(rec)
             if (status and rec.get("status") != status) or (workers and rec.get("worker") is not True):
                 continue

@@ -343,6 +343,15 @@ class Reading(Case):
                          (False, ["one", "two"], "final", 0.42, 3, "done"))
         self.assertEqual(self.svc.output(s.id, steps=0).steps, ())
 
+    def test_a_reader_that_only_watches_changes_nothing(self):
+        s = self.svc.open("x", "p")
+        self.agent.finish(s.id, result="r", cost=1.0)
+        before = (self.home / f"runtime/sessions/{s.id}.json").read_text()
+        self.assertEqual(self.svc.output(s.id, settle=False).session.status, "running")
+        self.assertEqual(self.svc.list(settle=False)[0].status, "running")
+        self.assertEqual((self.home / f"runtime/sessions/{s.id}.json").read_text(), before)
+        self.assertEqual(self.svc.list()[0].status, "done")   # the one that settles is the next `list` or `wait`
+
     def test_list_is_newest_first_and_filters(self):
         a = self.svc.open("review-1", "p")
         self.now += timedelta(minutes=1)
