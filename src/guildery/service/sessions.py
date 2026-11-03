@@ -423,6 +423,33 @@ class Sessions:
         self.list()
         return [s.id for s in sorted(self.list(settle=False, status="lost"), key=lambda s: s.id) if s.id in before]
 
+    PS_FORMAT = "%-8s %-10s %-9s %-7s %-8s %-19s %-16s %s"
+
+    def ps(self, *, every: bool = False, workers: bool = False) -> list[str]:
+        """`bin/guildery ps` without its header: one line per running session (`every`: all of them), the chantiers only
+        with `workers`, oldest first. The records as they stand: a read, nothing is written."""
+        def cell(x) -> str:
+            return "" if x is None else str(x)
+
+        def num(x) -> str:
+            x = 0 if x is None else x
+            return str(int(x)) if isinstance(x, float) and x == int(x) else str(x)
+
+        rows = []
+        for s in self.list(settle=False):
+            r = s.raw
+            if not (every or r.get("status") == "running") or (workers and r.get("worker") is not True):
+                continue
+            items = (r.get("scope") or {}).get("items") or [] if isinstance(r.get("scope"), dict) else []
+            rows.append([cell(r["id"])[:8], cell(r.get("role")), cell(r.get("status")), cell(r.get("model")),
+                         num(r.get("cost_usd") or 0)[:6], cell(r.get("started_at"))[:19], ",".join(map(str, items)) or "-",
+                         cell(r.get("title"))[:50]])
+        return [self.PS_FORMAT % tuple(cols) for cols in sorted(rows, key=lambda c: "\t".join(c[5:]))]
+
+    def saturation(self, role: str = "") -> str:
+        """guildery.conf's machine_saturation: why the machine does not keep up, "" when it does."""
+        return self._queue.saturation(role)
+
     def pool(self):
         """guildery.conf's pool_counts: the improve-* running, the Go waiting, and the chantiers' cap that follows."""
         return self._queue.pool()

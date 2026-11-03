@@ -187,17 +187,8 @@ def _ps(svc: Sessions, args: list, out: TextIO, err: TextIO, env, code_root) -> 
         else:
             raise _Usage(f"unknown option: {a}")
     out.write(_HEADER % ("ID", "ROLE", "STATUS", "MODEL", "COST", "STARTED", "SCOPE", "TITLE") + "\n")
-    rows = []
-    for s in svc.list(settle=False):   # the records as they stand: a read, nothing is written
-        r = s.raw
-        if not (every or r.get("status") == "running") or (workers and r.get("worker") is not True):
-            continue
-        items = (r.get("scope") or {}).get("items") or [] if isinstance(r.get("scope"), dict) else []
-        rows.append([_cell(r["id"])[:8], _cell(r.get("role")), _cell(r.get("status")), _cell(r.get("model")),
-                     _num(r.get("cost_usd") or 0)[:6], _cell(r.get("started_at"))[:19], ",".join(map(str, items)) or "-",
-                     _cell(r.get("title"))[:50]])
-    for cols in sorted(rows, key=lambda c: "\t".join(c[5:])):
-        out.write(_HEADER % tuple(cols) + "\n")
+    for line in svc.ps(every=every, workers=workers):
+        out.write(line + "\n")
     return 0
 
 
