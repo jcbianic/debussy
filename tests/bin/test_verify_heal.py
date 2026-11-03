@@ -1,4 +1,4 @@
-"""bin/verify prepare_release heals the final make ci's own worktree
+"""verify("release") heals the final make ci's own worktree
 (improve-2026-10-08-d18): dirty or diverged with no local commit missing from
 origin (`git cherry`), it is made again from origin; with one, refused and
 left as found. The branch held by another clean worktree with no commit missing
@@ -6,19 +6,22 @@ from origin (`git cherry`: at origin's head, behind it after a push, origin
 rewritten with the same patches) is detached where it is (improve-2026-10-25-d2);
 dirty or with an unpushed commit, refused. Each heal is an event verify.healed.
 A throwaway origin and checkout: never the product's, nor the queue."""
-import contextlib
-import io
 import json
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
-from tests.support import load_script
+from tests.support import ROOT
 
-V = load_script("verify")
+sys.path.insert(0, str(ROOT / "src"))
+from guildery.repository.git import Git  # noqa: E402
+from guildery.repository.github_fake import FakeGithub  # noqa: E402
+from guildery.repository.state_store import StateStore  # noqa: E402
+from guildery.service.pull_requests import Config, PullRequests, Refused  # noqa: E402
+
 REL = "1.3.14"
 BR = f"release/{REL}"
 
@@ -47,17 +50,19 @@ class Heal(unittest.TestCase):
         git("checkout", "-q", "--detach", cwd=self.co)
         git("branch", "-q", "-D", "work", cwd=self.co)
         self.events = root / "memory/log/events"
-        for name, val in {"INKLYNE": self.co, "EVENTS": self.events}.items():
-            p = mock.patch.object(V, name, val)
-            p.start()
-            self.addCleanup(p.stop)
+        self.queue = root / "runtime/verify/queue"
+        cfg = Config(home=root, state=root, inklyne=self.co, repo="o/inklyne", release_branch=BR, runtime=root / "runtime",
+                     logs=root / "runtime/logs", inbox=root / "bridge/inbox", outbox=root / "bridge/outbox", auto_paths=(),
+                     max_app_loc=0, max_total_loc=0, max_files=0, catalogue=root / "c.json", routine_runs=root / "r.jsonl")
+        self.service = PullRequests(cfg, github=FakeGithub("o/inklyne"), git=Git, store=StateStore(root), kick=lambda: None)
         self.wt = self.co / ".claude/worktrees" / f"release-{REL}"
-        err = contextlib.redirect_stderr(io.StringIO())
-        err.__enter__()
-        self.addCleanup(err.__exit__, None, None, None)
 
     def prepare(self) -> str:
-        return V.prepare_release(REL)[2]
+        """The sha the final make ci is queued on, its worktree prepared (a run already queued answers instead of
+        preparing: the queue is emptied between two calls, as the worker would)."""
+        for f in self.queue.glob("*.json"):
+            f.unlink()
+        return self.service.verify("release", REL).queued["sha"]
 
     def origin(self) -> str:
         return git("rev-parse", f"origin/{BR}", cwd=self.co)
@@ -121,10 +126,10 @@ class Heal(unittest.TestCase):
         git("commit", "-q", "-m", "unpushed", cwd=self.wt)
         mine = git("rev-parse", "HEAD", cwd=self.wt)
         self.rebase_origin()   # diverged, and the commit is nowhere else
-        with self.assertRaises(V.Refused):
+        with self.assertRaises(Refused):
             self.prepare()
         (self.wt / "more.txt").write_text("dirty too\n")
-        with self.assertRaises(V.Refused):
+        with self.assertRaises(Refused):
             self.prepare()
         self.assertEqual(git("rev-parse", "HEAD", cwd=self.wt), mine)
         self.assertTrue((self.wt / "more.txt").exists())
@@ -143,7 +148,7 @@ class Heal(unittest.TestCase):
         other = self.co / ".claude/worktrees/straighten-1.3.14"
         git("worktree", "add", "-q", "--track", "-b", BR, str(other), f"origin/{BR}", cwd=self.co)
         (other / "app.txt").write_text("in progress\n")
-        with self.assertRaises(V.Refused):
+        with self.assertRaises(Refused):
             self.prepare()
         self.assertEqual(git("symbolic-ref", "--short", "HEAD", cwd=other), BR)
         self.assertFalse(self.wt.exists())
@@ -181,7 +186,7 @@ class Heal(unittest.TestCase):
         git("commit", "-q", "-m", "unpushed", cwd=other)
         mine = git("rev-parse", "HEAD", cwd=other)
         self.push_origin()
-        with self.assertRaises(V.Refused):
+        with self.assertRaises(Refused):
             self.prepare()
         self.assertEqual(git("symbolic-ref", "--short", "HEAD", cwd=other), BR)
         self.assertEqual(git("rev-parse", "HEAD", cwd=other), mine)

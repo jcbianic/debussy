@@ -1,26 +1,27 @@
-"""bin/verify auto-scan's prefetch (improve-2026-10-29-p1-1): the lane idle (no request
+"""PullRequests.work("auto-scan")'s prefetch (improve-2026-10-29-p1-1): the lane idle (no request
 waiting or running, no worker alive, no operating/NO_VERIFY), the ci-fast of one open PR
 onto release/<v> whose latest Guildery review (or the one bin/sweep carried over a rebase)
 says ready for Director, newer than its last commit, and whose head has no ci-fast yet: queued
 without waiting, one per pass, an event verify.prefetch each; a stage (a PR stacked on another)
 never. Throwaway worktrees, queue and events; gh and the worker kick are stand-ins."""
-import contextlib
-import io
 import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 from tests.gh_listed import Listed
-from tests.support import load_script
+from tests.support import ROOT
 
-import merge_rules
+sys.path.insert(0, str(ROOT / "src"))
+from guildery.repository.git import Git  # noqa: E402
+from guildery.repository.state_store import StateStore  # noqa: E402
+from guildery.service.pull_requests import Config, PullRequests  # noqa: E402
 
-V = load_script("verify")
 REL = "release/1.6.0"
 REVIEWED, COMMITTED = "2026-10-28T22:00:00Z", "2026-10-28T21:00:00Z"
 READY = "## Guildery review\n- **Verdict:** `ready for Director`\n- 0 blockers\n"
@@ -44,16 +45,10 @@ class Prefetch(unittest.TestCase):
         self.gh_calls: list[tuple] = []
         self.prs: list[dict] = []
         self.views: dict[int, dict] = {}
-        for name, val in {"RUNTIME": runtime, "QUEUE": self.queue, "RESULTS": self.results,
-                          "CURRENT": v / "current.json", "QLOCK": v / "queue.lock",
-                          "NO_VERIFY": root / "operating/NO_VERIFY", "EVENTS": self.events,
-                          "INKLYNE": root / "inklyne", "kick_worker": self.kick, "GH": Listed(self)}.items():
-            p = mock.patch.object(V, name, val)
-            p.start()
-            self.addCleanup(p.stop)
-        err = contextlib.redirect_stderr(io.StringIO())
-        err.__enter__()
-        self.addCleanup(err.__exit__, None, None, None)
+        cfg = Config(home=root, state=root, inklyne=root / "inklyne", repo="o/inklyne", release_branch=REL,
+                     runtime=runtime, logs=runtime / "logs", inbox=root / "bridge/inbox", outbox=root / "bridge/outbox",
+                     auto_paths=(), max_app_loc=0, max_total_loc=0, max_files=0, catalogue=root / "c.json", routine_runs=root / "r.jsonl")
+        self.service = PullRequests(cfg, github=Listed(self), git=Git, store=StateStore(root), environ=dict(os.environ), kick=self.kick)
 
     def worktree(self, branch: str, ledger_green: bool = False) -> str:
         """The PR's worktree in inklyne/.claude/worktrees, one commit; `make ci-status` says green
@@ -80,7 +75,11 @@ class Prefetch(unittest.TestCase):
         return head
 
     def scan(self) -> int:
-        return V.prefetch()
+        return self.service.work("auto-scan")
+
+    def calls(self) -> list[tuple]:
+        """The GitHub calls the prefetch made: the auto lots' listing, which every pass starts with, apart."""
+        return [c for c in self.gh_calls if c[:2] != ("prs", "main")]
 
     def requests(self) -> list[dict]:
         return [json.loads(p.read_text()) for p in sorted(self.queue.glob("*.json"))]
@@ -102,7 +101,7 @@ class Prefetch(unittest.TestCase):
         self.gh_calls.clear()
         self.assertEqual(self.scan(), 0)
         self.assertEqual(len(self.requests()), 1)
-        self.assertEqual(self.gh_calls, [])
+        self.assertEqual(self.calls(), [])
 
     def test_busy_lane_asks_nothing(self):
         self.add_pr(2464)
@@ -118,7 +117,7 @@ class Prefetch(unittest.TestCase):
                 make_busy()
                 self.assertEqual(self.scan(), 0)
                 self.assertEqual(self.requests(), [])
-                self.assertEqual(self.gh_calls, [])
+                self.assertEqual(self.calls(), [])
                 self.kick.assert_not_called()
                 for p in (current, slot, self.root / "operating/NO_VERIFY"):
                     p.unlink(missing_ok=True)
@@ -173,7 +172,8 @@ class Prefetch(unittest.TestCase):
         self.assertEqual(self.requests(), [])
         self.kick.assert_not_called()
         self.assertEqual(self.prefetch_events()[0]["answer"], "ledger")
-        self.assertTrue(merge_rules.ci_green(self.results, 2464, head))
+        [answer] = [json.loads(p.read_text()) for p in self.results.glob(f"*-pr2464-{head[:8]}.json")]
+        self.assertEqual((answer["status"], answer["source"], answer["sha"]), ("green", "ledger", head))   # what release-merge reads
 
 
 if __name__ == "__main__":

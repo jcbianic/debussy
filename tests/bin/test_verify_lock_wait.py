@@ -1,18 +1,17 @@
 """The queue's limit counts the make alone, from the moment the worker holds the test Postgres
-lock (proposal 2026-10-27-d6): bin/verify's _run_one takes it first (VQ.take_pg_lock, at most
-LOCK_WAIT_MAX_S), then runs make under RUN_TIMEOUT_S, make inheriting the lock's fd. A
+lock (proposal 2026-10-27-d6): the worker (PullRequests.work("worker")) takes it first (at most
+lock_wait_max_s), then runs make under run_timeout_s, make inheriting the lock's fd. A
 throwaway worktree, a fake `make` first in PATH and a PG_LOCK in a tmp: never the live lock,
 queue, worker nor Postgres. No bound here is a delay the machine must keep: each test waits for
 the event it proves (the lock let go, the wait cut) with a high bound only against a hang, so a
 loaded machine (sessions, parallel bin/test) cannot fail them (proposal 2026-11-01-d5)."""
-import contextlib
 import fcntl
-import io
 import json
 import os
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -20,10 +19,14 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from tests.support import load_script
-import verify_queue as VQ
+from tests.support import ROOT
 
-V = load_script("verify")
+sys.path.insert(0, str(ROOT / "src"))
+from guildery.repository.git import Git  # noqa: E402
+from guildery.repository.github_fake import FakeGithub  # noqa: E402
+from guildery.repository.state_store import StateStore  # noqa: E402
+from guildery.service import _verify_queue as VQ  # noqa: E402  (the lock's wait is observed where it is taken)
+from guildery.service.pull_requests import Config, PullRequests, Tuning  # noqa: E402
 
 FD_DIR = "/proc/self/fd" if os.path.isdir("/proc/self/fd") else "/dev/fd"   # macOS has no /proc
 
@@ -77,24 +80,18 @@ class LockWait(unittest.TestCase):
             d.mkdir(parents=True)
         (bin_ / "make").write_text(FAKE_MAKE)
         (bin_ / "make").chmod(0o755)
-        self.results = v / "results"
-        for name, val in {"RUNTIME": rt, "QUEUE": v / "queue", "RESULTS": self.results, "RUNLOGS": v / "logs",
-                          "CURRENT": v / "current.json", "QLOCK": v / "queue.lock", "EVENTS": root / "memory/log/events",
-                          "RUN_TIMEOUT_S": {"fast": 2, "full": 2}, "LOCK_WAIT_MAX_S": 30}.items():
-            p = mock.patch.object(V, name, val)
-            p.start()
-            self.addCleanup(p.stop)
-        for name, val in (("PG_LOCK", self.lock), ("KILL_GRACE_S", 1), ("root_free_gib", lambda: 100.0)):
-            p = mock.patch.object(VQ, name, val)
-            p.start()
-            self.addCleanup(p.stop)
-        p = mock.patch.dict(os.environ, {"PATH": f"{bin_}:{os.environ['PATH']}", "FAKE_DIR": str(root),
-                                         "FAKE_PG_LOCK": self.lock, "FAKE_MAKE_DO": "exit 0"})
-        p.start()
-        self.addCleanup(p.stop)
-        err = contextlib.redirect_stderr(io.StringIO())
-        err.__enter__()
-        self.addCleanup(err.__exit__, None, None, None)
+        self.results, self.queue = v / "results", v / "queue"
+        self.env = {**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}", "FAKE_DIR": str(root),
+                    "FAKE_PG_LOCK": self.lock, "FAKE_MAKE_DO": "exit 0"}
+
+    def service(self, **tuning) -> PullRequests:
+        t = Tuning(**{"run_timeout_s": {"fast": 2, "full": 2}, "lock_wait_max_s": 30, "kill_grace_s": 1, "pg_lock": self.lock,
+                      "root_free_gib": lambda: 100.0, **tuning})
+        cfg = Config(home=self.root, state=self.root, inklyne=self.root / "inklyne", repo="o/inklyne", release_branch="release/1.0.0",
+                     runtime=self.root / "runtime", logs=self.root / "runtime/logs", inbox=self.root, outbox=self.root, auto_paths=(),
+                     max_app_loc=0, max_total_loc=0, max_files=0, catalogue=self.root / "c.json", routine_runs=self.root / "r.jsonl",
+                     tuning=t)
+        return PullRequests(cfg, github=FakeGithub("o/inklyne"), git=Git, store=StateStore(self.root), environ=self.env)
 
     def hold(self, s: float, from_wait: bool = False):
         """Another holder (a testrun, a ci-fast) has the lock now and lets it go `s` s later,
@@ -109,9 +106,9 @@ class LockWait(unittest.TestCase):
         if from_wait:
             take = VQ.take_pg_lock
 
-            def waiting(max_wait_s):
+            def waiting(max_wait_s, path=None):
                 t.start()
-                return take(max_wait_s)
+                return take(max_wait_s, path)
             p = mock.patch.object(VQ, "take_pg_lock", waiting)
             p.start()
             self.addCleanup(p.stop)
@@ -119,13 +116,16 @@ class LockWait(unittest.TestCase):
             t.start()
         return lambda: (t.cancel(), fd.close())
 
-    def run_one(self) -> tuple[dict, float]:
-        now = VQ.now_iso()
-        req = {"id": f"{time.time_ns()}-pr1-{self.sha[:8]}", "pr": 1, "branch": "b", "worktree": str(self.wt),
-               "sha": self.sha, "mode": "fast", "requester": "manual", "requested_at": now, "started_at": now}
+    def run_one(self, **tuning) -> tuple[dict, float]:
+        """A ci-fast request taken by the worker, run, answered: (its result file, seconds)."""
+        rid = f"{time.time_ns()}-pr1-{self.sha[:8]}"
+        (self.queue / f"{rid}.json").write_text(json.dumps({
+            "id": rid, "pr": 1, "branch": "b", "worktree": str(self.wt), "sha": self.sha, "mode": "fast",
+            "requester": "manual", "requested_at": VQ.now_iso()}))
+        svc = self.service(**tuning)
         t0 = time.monotonic()
-        V.run_one(req)
-        return json.loads((self.results / f"{req['id']}.json").read_text()), time.monotonic() - t0
+        svc.work("worker")
+        return json.loads((self.results / f"{rid}.json").read_text()), time.monotonic() - t0
 
     def lines(self, name: str) -> list[str]:
         p = self.root / name
@@ -140,7 +140,7 @@ class LockWait(unittest.TestCase):
         self.assertEqual(self.lines("lock"), ["held"])   # make ran holding the lock
 
     def test_a_make_longer_than_the_limit_is_cut_at_it_and_lets_the_lock_go(self):
-        os.environ["FAKE_MAKE_DO"] = "sleep 300"
+        self.env["FAKE_MAKE_DO"] = "sleep 300"
         res, took = self.run_one()
         self.assertEqual(res["status"], "error")
         self.assertEqual(res["reason"], "timed out after 2 s")   # cut at RUN_TIMEOUT_S
@@ -151,7 +151,7 @@ class LockWait(unittest.TestCase):
     def test_make_keeps_the_lock_once_the_worker_closed_its_fd(self):
         # make leaves a child behind (it outlives make and the worker's fd): the inherited fd holds the
         # lock. The child ends when the test says so ($FAKE_DIR/go), BOUND_S at most.
-        os.environ["FAKE_MAKE_DO"] = ('for i in $(seq 300); do [ -e "$FAKE_DIR/go" ] && break; sleep 0.1; done '
+        self.env["FAKE_MAKE_DO"] = ('for i in $(seq 300); do [ -e "$FAKE_DIR/go" ] && break; sleep 0.1; done '
                                       '</dev/null >/dev/null 2>&1 & exit 0')
         res, _ = self.run_one()
         self.assertEqual(res["status"], "green", res.get("reason"))
@@ -162,9 +162,8 @@ class LockWait(unittest.TestCase):
     def test_the_wait_is_capped_make_never_starts_nothing_is_kept(self):
         handler = signal.getsignal(signal.SIGALRM)
         fds = len(os.listdir(FD_DIR))
-        V.LOCK_WAIT_MAX_S = 1
         release = self.hold(2 * BOUND_S)   # held all through the run: only the cap ends the wait
-        res, _ = self.run_one()
+        res, _ = self.run_one(lock_wait_max_s=1)
         self.assertEqual(res["status"], "error")
         self.assertEqual(res["reason"], "verrou Postgres non pris en 1 s : make n'a pas démarré, redemander")
         self.assertGreaterEqual(res["lock_wait_s"], 1)

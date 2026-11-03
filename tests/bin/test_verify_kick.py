@@ -1,4 +1,4 @@
-"""bin/verify's kick_worker from a session: the worker it starts outlives that
+"""The queue worker's kick (PullRequests.work("kick"), bin/verify kick) from a session: the worker it starts outlives that
 session's reaper (bin/lib/reap.py), since it runs as a transient service of its
 own; its make ci takes 30 min to 2 h, far past the turn that asked for it. And it
 takes the Guildery's environment, not the session's (Director 2026-10-18, ask
@@ -19,12 +19,11 @@ from tests.support import ROOT, systemd_run_shim, tmp_home
 
 import reap
 
-# The session's side: load bin/verify as a module (its main() doesn't run), kick, exit.
-KICK = """import importlib.machinery, importlib.util, sys
-loader = importlib.machinery.SourceFileLoader("verify", sys.argv[1])
-m = importlib.util.module_from_spec(importlib.util.spec_from_loader("verify", loader))
-loader.exec_module(m)
-m.kick_worker()
+# The session's side: the service on this tree's guildery.conf (GUILDERY_HOME is the test's home), kick, exit.
+KICK = """import sys
+sys.path.insert(0, sys.argv[1] + "/src")
+from guildery.service.pull_requests import PullRequests
+PullRequests.open(sys.argv[1]).work("kick")
 """
 
 
@@ -76,7 +75,7 @@ class KickedWorker(unittest.TestCase):
         session_path = f"{shim}:{self.home}/session-bin:/usr/bin:/bin"
         env = {**os.environ, "GUILDERY_HOME": str(self.home), "GUILDERY_SESSION_ID": self.sid, "PATH": session_path,
                "GUILDERY_CACHE": str(self.home / "absent/cache"), "SECRETS_FILE": str(self.home / "absent.env")}
-        subprocess.run([sys.executable, "-c", KICK, str(ROOT / "bin/verify")], env=env, check=True)
+        subprocess.run([sys.executable, "-c", KICK, str(ROOT)], env=env, check=True)
         pid = self.worker()
         [call] = [json.loads(line) for line in calls.read_text().splitlines()]
         self.assertRegex(call["unit"], r"^guildery-verify-worker-\d+$")
