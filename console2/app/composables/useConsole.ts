@@ -83,7 +83,7 @@ export function useConsole() {
   const vThreads = computed(() => inCtx(threads.value));
 
   const { agentsOn, agentsOffSince, agentsReason, agentsBusy, agentsSwitch, setAgents, contextAgents, setContextAgents } = useAgentsSwitch();
-  const { selfCards, prodCards, columnsFor, pipeline, waitingSelf, waitingProd, folded, density } = useBoardColumns({ cards, steps, context });
+  const { selfCards, prodCards, columnsFor, pipeline, waitingSelf, waitingProd, folded, density } = useBoardColumns({ cards, steps, context, contexts });
 
   // Sessions en cours : le compteur du cœur (`sessionsRunning`), ou celui de la démo simulée.
   const runningSessions = computed(() => (gw.live.value ? snap.value?.sessionsRunning ?? 0 : sessions.value.filter((s) => s.state === "running" || s.state === "waiting-human").length));

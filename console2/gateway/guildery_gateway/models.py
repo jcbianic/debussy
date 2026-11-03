@@ -103,9 +103,20 @@ class VersionView(View):
     behind: bool | Literal["unknown"]
 
 
+class ContextReadView(View):
+    """La lecture GitHub d'un contexte de production (MAPPING.md § 25) : `at` = la dernière réussie (l'âge des cartes servies),
+    `failedAt` et `reason` = le dernier échec quand la lecture n'est pas `ok`."""
+    state: Literal["pending", "ok", "stale", "failed"]
+    at: str | None = None
+    failedAt: str | None = None
+    reason: str | None = None
+
+
 class Context(View):
     id: str
     label: str
+    steps: list[StepView] | None = None      # un contexte de production : les étapes de son workflow (les colonnes de son board)
+    read: ContextReadView | None = None      # un contexte de production avec dépôt : l'état de sa lecture GitHub
 
 
 class Versions(View):

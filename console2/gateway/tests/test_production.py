@@ -39,6 +39,7 @@ def clean():
 @pytest.fixture()
 def gh(monkeypatch, fake_gh):
     monkeypatch.setattr(production, "SYNC", True)
+    monkeypatch.setattr(production, "RETRY_S", 0)   # la nouvelle tentative sans attendre
     return fake_gh
 
 
@@ -75,7 +76,12 @@ def test_a_context_is_produced_with_its_steps_cards_and_capabilities(client, gh)
                    closed=[{"number": 4, "title": "Essai Z", "closedAt": iso(4), "url": "https://github.com/acme/shop/pull/4"}])
     declare()
     s = state(client)
-    assert s["contexts"] == [{"id": "self", "label": "Self"}, {"id": "tempo", "label": "Tempo"}]
+    assert [{"id": c["id"], "label": c["label"]} for c in s["contexts"]] == [{"id": "self", "label": "Self"}, {"id": "tempo", "label": "Tempo"}]
+    assert s["contexts"][0] == {"id": "self", "label": "Self"}   # self : ni étapes propres ni lecture
+    tempo = s["contexts"][1]
+    # les étapes du workflow du contexte, avec ses libellés : les colonnes de son board
+    assert [(x["id"], x["label"]) for x in tempo["steps"]] == [(x["id"], x["label"]) for x in CTX["workflow"]["steps"]]
+    assert tempo["read"]["state"] == "ok" and tempo["read"]["at"] and "reason" not in tempo["read"]
     assert [x["id"] for x in s["steps"]] == ["framing", "awaiting-verdict", "go-sent", "building", "review", "landing", "validation", "delivered", "rejected", "closed"]
     assert {x["id"]: x["label"] for x in s["steps"]}["delivered"] == "Livrée"   # une étape connue garde son libellé
     assert "contexts" not in s["unavailable"] and "production-board" not in s["unavailable"]
@@ -133,8 +139,9 @@ def test_a_context_without_repo_has_no_cards_and_calls_nothing(client, gh):
     assert {c["context"] for c in s["cards"]} == {"self"}
 
 
-@pytest.mark.parametrize("fail", ["gh: not logged in (gh auth login)", "gh: HTTP 502", "garbage"])
-def test_gh_failing_gives_no_card_and_one_log_line(client, gh, capfd, fail):
+@pytest.mark.parametrize("fail,calls,reason", [("gh: not logged in (gh auth login)", 1, "gh n'est pas authentifié"),
+                                               ("gh: HTTP 502", 2, "GitHub répond 502"), ("garbage", 1, "lecture de GitHub en erreur")])
+def test_gh_failing_gives_no_card_and_one_log_line(client, gh, capfd, fail, calls, reason):
     gh.fail = fail
     declare()
     r = client.get("/api/state")
@@ -142,7 +149,72 @@ def test_gh_failing_gives_no_card_and_one_log_line(client, gh, capfd, fail):
     s = r.json()
     assert "tempo" in [c["id"] for c in s["contexts"]] and {c["context"] for c in s["cards"]} == {"self"}
     assert capfd.readouterr().err.count("gh-failed") == 1
-    assert len(gh.calls) == 1   # la première commande échoue : on n'insiste pas
+    # la première commande échoue : un échec passager (5xx, délai, réseau) est retenté une fois, les autres non
+    assert len(gh.calls) == calls
+    # échec à froid : pas de carte, et le contexte dit pourquoi (le bandeau du board)
+    (read,) = [c["read"] for c in s["contexts"] if c["id"] == "tempo"]
+    assert read["state"] == "failed" and read["reason"] == reason and read["failedAt"] and "at" not in read
+
+
+ROWS = dict(issue=[{"number": 7, "title": "Idée", "createdAt": iso(1), "url": "https://github.com/acme/shop/issues/7"}],
+            open=[{"number": 8, "title": "Ajoute X", "createdAt": iso(2), "url": "https://github.com/acme/shop/pull/8"}])
+
+
+def test_a_failure_after_a_success_keeps_the_last_cards_marked_stale(client, gh, capfd, monkeypatch):
+    gh.rows.update(**ROWS)
+    declare()
+    s = state(client)
+    ok_at = next(c["read"]["at"] for c in s["contexts"] if c["id"] == "tempo")
+    assert sorted(c["task"] for c in s["cards"] if c["context"] == "tempo") == ["gh-7", "gh-8"]
+    monkeypatch.setattr(production, "TTL_S", 0)   # la lecture suivante est due tout de suite
+    gh.fail = "gh api repos/acme/shop/issues?state=open&per_page=60: timed out after 30s"
+    s = state(client)
+    # les cartes de la dernière lecture réussie restent, le contexte dit qu'elles sont périmées, depuis quand et pourquoi
+    assert sorted(c["task"] for c in s["cards"] if c["context"] == "tempo") == ["gh-7", "gh-8"]
+    read = next(c["read"] for c in s["contexts"] if c["id"] == "tempo")
+    assert read["state"] == "stale" and read["at"] == ok_at and read["reason"] == "GitHub n'a pas répondu en 30 s" and read["failedAt"]
+    assert capfd.readouterr().err.count("gh-failed") == 1
+    # GitHub répond de nouveau : les cartes sont relues, la lecture est ok
+    gh.fail = ""
+    gh.rows["open"] = []
+    s = state(client)
+    assert [c["task"] for c in s["cards"] if c["context"] == "tempo"] == ["gh-7"]
+    assert next(c["read"] for c in s["contexts"] if c["id"] == "tempo")["state"] == "ok"
+
+
+def test_a_passing_failure_is_retried_once_before_concluding(client, gh, capfd, monkeypatch):
+    real, n = production._fetch, []
+
+    def flaky(ctx):
+        n.append(1)
+        if len(n) == 1:
+            raise RuntimeError("GithubError: gh api graphql: HTTP 504: Gateway Timeout")
+        return real(ctx)
+    monkeypatch.setattr(production, "_fetch", flaky)
+    gh.rows.update(**ROWS)
+    declare()
+    s = state(client)
+    assert len(n) == 2 and sorted(c["task"] for c in s["cards"] if c["context"] == "tempo") == ["gh-7", "gh-8"]
+    assert next(c["read"] for c in s["contexts"] if c["id"] == "tempo")["state"] == "ok"
+    assert capfd.readouterr().err.count("gh-failed") == 0   # rattrapé : pas d'échec à dire
+
+
+@pytest.mark.parametrize("text,reason,again", [
+    ("gh api repos/x/issues: timed out after 30s", "GitHub n'a pas répondu en 30 s", True),
+    ("gh: HTTP 504: Gateway Timeout (https://api.github.com/graphql)", "GitHub répond 504", True),
+    ("gh: HTTP 404: Not Found", "GitHub répond 404", False),
+    ("error connecting to api.github.com check your internet connection", "GitHub injoignable (réseau)", True),
+    ("gh: not logged in (gh auth login)", "gh n'est pas authentifié", False),
+])
+def test_the_reason_is_said_plainly_and_only_passing_failures_are_retried(text, reason, again):
+    e = RuntimeError(text)
+    assert production.reason_of(e) == reason and production.transient(e) is again
+
+
+def test_a_context_without_repo_has_no_read_state(client, gh):
+    declare({k: v for k, v in CTX.items() if k != "repo"})
+    (tempo,) = [c for c in state(client)["contexts"] if c["id"] == "tempo"]
+    assert "read" not in tempo and [x["id"] for x in tempo["steps"]][0] == "framing"
 
 
 def test_a_missing_gh_gives_no_card_and_one_log_line(client, gh, capfd, monkeypatch, tmp_path):

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { CardView } from "@contract";
-import { contextsOf, shortTitle, stepLabel, stepsOf, stepTint, TITLE_MAX, toCard } from "./cards.ts";
+import { contextsOf, readBanner, shortTitle, stepLabel, stepsOf, stepTint, TITLE_MAX, toCard } from "./cards.ts";
 
 const NOW = Date.parse("2026-10-28T10:00:00Z");
 const view: CardView = { context: "self", task: "si-0001", step: "building", since: "2026-10-28T09:30:00Z" };
@@ -40,6 +40,29 @@ test("un contexte connu a sa couleur, un contexte inconnu la couleur neutre", ()
     { id: "self", label: "Self", hint: "", color: "var(--sk-accent)" },
     { id: "x", label: "X", hint: "", color: "var(--sk-ink3)" },
   ]);
+});
+
+test("un contexte de production garde les étapes de son workflow (avec leur aide) et l'état de sa lecture GitHub", () => {
+  const [tempo] = contextsOf([{ id: "tempo", label: "Tempo", steps: [{ id: "landing", label: "PR vers staging" }], read: { state: "stale", at: "2026-11-03T12:30:00Z" } }] as never);
+  assert.deepEqual(tempo, {
+    id: "tempo", label: "Tempo", hint: "", color: "var(--sk-human)",
+    steps: [{ id: "landing", label: "PR vers staging", hint: "PR de la carte : rebase, tests, fusion" }], read: { state: "stale", at: "2026-11-03T12:30:00Z" },
+  });
+});
+
+const hhmm = (iso: string) => iso.slice(11, 16);
+test("le bandeau du board de production : rien quand la lecture est ok ou sans dépôt", () => {
+  assert.equal(readBanner("Tempo", undefined, hhmm), null);
+  assert.equal(readBanner("Tempo", { state: "ok", at: "2026-11-03T12:30:00Z" }, hhmm), null);
+});
+test("le bandeau : échec après un succès, les dernières cartes et leur heure, la raison et l'heure de l'échec", () => {
+  assert.deepEqual(readBanner("Tempo", { state: "stale", at: "2026-11-03T12:30:00Z", failedAt: "2026-11-03T12:41:00Z", reason: "GitHub répond 504" }, hhmm),
+    { tone: "warn", text: "Tempo : GitHub ne répond pas — dernières cartes de 12:30 (GitHub répond 504, 12:41)" });
+});
+test("le bandeau : échec à froid, aucune carte lue et pourquoi ; en cours, un simple mot", () => {
+  assert.deepEqual(readBanner("Tempo", { state: "failed", failedAt: "2026-11-03T11:02:00Z", reason: "GitHub n'a pas répondu en 30 s" }, hhmm),
+    { tone: "warn", text: "Tempo : GitHub ne répond pas — aucune carte lue (GitHub n'a pas répondu en 30 s, 11:02)" });
+  assert.deepEqual(readBanner("Tempo", { state: "pending" }, hhmm), { tone: "info", text: "Tempo : lecture de GitHub en cours" });
 });
 
 test("un titre court est gardé tel quel, la première phrase seule compte", () => {

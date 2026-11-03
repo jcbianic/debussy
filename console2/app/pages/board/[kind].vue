@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { stacksOf } from "~/utils/boardModel";
 import { needsHuman } from "~/utils/home";
+import { hhmmLocal, readBanner } from "~/utils/cards";
 const route = useRoute();
 const kind = String(route.params.kind) === "self" ? "self" : "production";
-const { gw, snap, steps, columnsFor, waitingSelf, waitingProd, contextInfo, density, folded, hasThemes } = useConsole();
+const { gw, snap, contexts, columnsFor, waitingSelf, waitingProd, contextInfo, density, folded, hasThemes } = useConsole();
 useSessions();
 const { burn, isLive } = useBoardLive();
 const waitingYou = computed(() => (kind === "self" ? waitingSelf.value : waitingProd.value));
@@ -30,14 +31,21 @@ const visible = computed(() =>
     ),
   })),
 );
-// Colonnes empilées : plusieurs étapes dans une même colonne, pour donner de la largeur aux cartes.
-const stacks = computed(() => stacksOf(steps.value.map((s) => s.id)).map((ids) => ids.map((id) => visible.value.find((c) => c.id === id)!).map((c) => ({ step: { id: c.id, label: c.label, hint: c.hint }, cards: c.cards }))));
+// Colonnes empilées : plusieurs étapes dans une même colonne, pour donner de la largeur aux cartes. Même disposition pour les deux boards
+// (DEFAULT_STACKS) ; seules les étapes changent (celles du workflow du contexte pour la production).
+const stacks = computed(() => stacksOf(columns.value.map((s) => s.id)).map((ids) => ids.map((id) => visible.value.find((c) => c.id === id)!).map((c) => ({ step: { id: c.id, label: c.label, hint: c.hint }, cards: c.cards }))));
 const delivered = computed(() => snap.value?.stats?.delivered);
 const medianMin = computed(() => (delivered.value?.medianMs == null ? null : delivered.value.medianMs / 60000));
 // La cible est celle du cœur, jamais une valeur par défaut d'ici : sans `stats` il n'y a ni résumé ni retard.
 const targetMin = computed(() => (snap.value?.stats ? snap.value.stats.targetDeliveryMs / 60000 : null));
 const slow = computed(() => medianMin.value !== null && targetMin.value !== null && medianMin.value > targetMin.value);
 const soon = computed(() => kind === "production" && !gw.has("production-board"));
+// GitHub ne répond pas pour un contexte du board : un bandeau dit depuis quand les cartes sont celles affichées, et pourquoi.
+const banners = computed(() => {
+  if (kind !== "production") return [];
+  const prod = contexts.value.filter((c) => c.id !== "self" && (!contextInfo.value || contextInfo.value.id === "self" || c.id === contextInfo.value.id));
+  return prod.map((c) => readBanner(c.label, c.read, hhmmLocal)).filter((b) => b !== null);
+});
 
 </script>
 
@@ -64,6 +72,8 @@ const soon = computed(() => kind === "production" && !gw.has("production-board")
         <UButton icon="i-lucide-plus" :label="L.board.newTask" @click="newTask = true" />
       </div>
     </div>
+
+    <p v-for="b in banners" :key="b.text" class="readbar" :data-tone="b.tone" role="status"><UIcon :name="b.tone === 'warn' ? 'i-lucide-cloud-off' : 'i-lucide-loader'" class="size-4" />{{ b.text }}</p>
 
     <div v-if="burn.sessions" class="burnbar" role="status">
       <span class="led" /><b class="num">{{ L.board.sessionsOnCards(burn.sessions, burn.cards)[0] }}</b> {{ L.board.sessionsOnCards(burn.sessions, burn.cards)[1] }} <b class="num">{{ L.board.sessionsOnCards(burn.sessions, burn.cards)[2] }}</b>
@@ -96,6 +106,9 @@ h1 { margin: 0; font: var(--sk-title-weight) 26px/1.1 var(--sk-font-display); le
 .burnbar b { color: var(--sk-ink); }
 .burnbar .led { width: 7px; height: 7px; border-radius: 99px; background: var(--sk-ok); animation: breathe 2s ease-in-out infinite; }
 .lnk { margin-left: auto; border: 0; background: none; color: var(--sk-accent); font: 600 12.5px var(--sk-font-ui); cursor: pointer; }
+.readbar { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 12px; border-radius: var(--sk-radius); background: color-mix(in oklab, var(--sk-warn) 14%, transparent); color: var(--sk-ink); font-size: 13px; }
+.readbar[data-tone="info"] { background: var(--sk-sunk); color: var(--sk-ink2); }
+.readbar[data-tone="warn"] > :first-child { flex: none; color: var(--sk-warn); }
 @keyframes breathe { 50% { opacity: .35; } }
 .cols { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 12px; align-items: flex-start; }
 html[data-skin="partition"] .cols { gap: 0; }

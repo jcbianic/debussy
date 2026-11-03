@@ -1,6 +1,7 @@
 // Le snapshot du cœur en cartes, étapes et contextes de la console. Fonctions pures : l'instant est passé, rien n'est lu de l'horloge.
 // Fichier sans dépendance Nuxt : importable par les tests (node --test).
 import type { CardView, Snapshot } from "@contract";
+import type { ContextReadView, ProductionContextView } from "../../contract-guildery/production.ts";
 import type { Card, StepId } from "../data/types.ts";
 import { cardStopped } from "./deliveryStatus.ts";
 
@@ -39,7 +40,25 @@ export const toCard = (c: CardView, nowMs: number): Card => ({
   ...stoppedProp(c),
 });
 export const stepsOf = (steps: Snapshot["steps"]) => steps.map((s) => ({ id: s.id as StepId, label: s.label, hint: STEP_HINTS[s.id] ?? "" }));
-export const contextsOf = (contexts: Snapshot["contexts"]) => contexts.map((c) => ({ id: c.id, label: c.label, hint: "", color: CONTEXT_COLORS[c.id] ?? "var(--sk-ink3)" }));
+// Un contexte de production peut porter les étapes de son workflow (les colonnes de son board) et l'état de sa lecture GitHub
+// (contract-guildery/production.ts) : repris seulement quand le cœur les sert.
+export const contextsOf = (contexts: Snapshot["contexts"]) => (contexts as ProductionContextView[]).map((c) => ({
+  id: c.id, label: c.label, hint: "", color: CONTEXT_COLORS[c.id] ?? "var(--sk-ink3)",
+  ...(c.steps ? { steps: stepsOf(c.steps) } : {}),
+  ...(c.read ? { read: c.read } : {}),
+}));
+
+// Le bandeau d'un board de production quand GitHub ne répond pas : rien quand la lecture est ok ou qu'il n'y a rien à lire. `hhmm` met
+// une date ISO à l'heure locale (passé : la fonction reste pure). En cours (`pending`) : un mot, pas une alerte.
+export type ReadBanner = { tone: "warn" | "info"; text: string };
+export const readBanner = (label: string, read: ContextReadView | undefined, hhmm: (iso: string) => string): ReadBanner | null => {
+  if (!read || read.state === "ok") return null;
+  if (read.state === "pending") return { tone: "info", text: `${label} : lecture de GitHub en cours` };
+  const why = read.reason ? ` (${read.reason}${read.failedAt ? `, ${hhmm(read.failedAt)}` : ""})` : "";
+  if (read.state === "stale" && read.at) return { tone: "warn", text: `${label} : GitHub ne répond pas — dernières cartes de ${hhmm(read.at)}${why}` };
+  return { tone: "warn", text: `${label} : GitHub ne répond pas — aucune carte lue${why}` };
+};
+export const hhmmLocal = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 
 // Un titre de carte est une étiquette, pas une phrase : 48 caractères au plus, coupé à un mot.
 export const TITLE_MAX = 48;

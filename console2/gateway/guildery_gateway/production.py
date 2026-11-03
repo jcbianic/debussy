@@ -8,22 +8,27 @@ fusionnée (14 jours) -> `rejected`. Une carte n'est posée que si son étape fi
 Aucune écriture sur GitHub : seulement des lectures (ProposalFlow.read_context : `gh api` des issues, `gh pr list`), chacune bornée (--limit, délai).
 Les contextes et la lecture sont ceux du service (guildery.service.proposal_flow) ; ce module en fait des vues (cartes, ligne de la page Releases) et garde le cache.
 La lecture se fait HORS du recalcul du snapshot (un fil, un à la fois) et se garde TTL_S secondes : le snapshot ne lit que le cache.
-gh absent, en erreur, hors ligne : pas de carte de ce contexte et UNE ligne de journal par échec, jamais une exception.
+Une lecture qui échoue sur un délai, un 5xx ou le réseau est retentée une fois après RETRY_S secondes avant de conclure ; en échec, le contexte GARDE les dernières cartes
+lues avec succès (périmées) et UNE ligne de journal par échec, jamais une exception. L'état de la lecture (ok, périmé depuis, en échec et sa
+raison) est servi avec le contexte (`read`), et ses étapes (`steps`) avec lui : le board de production les prend pour colonnes.
 Un fichier de contexte invalide est ignoré (une ligne de journal), jamais une erreur du snapshot.
 """
 from __future__ import annotations
 
+import re
 import threading
 import time
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 
 from . import flow, journal
-from .models import CardView, Context, StepView
+from .models import CardView, Context, ContextReadView, StepView
 from .release_models import ProductionLineView, ProductionStepView
 
 TTL_S = 120.0          # durée de vie d'une lecture GitHub (la période de `gh` dans loops.py)
 WINDOW_DAYS = 14       # fusionnées / fermées : les 14 derniers jours
 MAX_CARDS = 60         # par contexte
+RETRY_S = 5.0          # une lecture en échec est retentée une fois après ce délai (un 504 ou un délai passager de GitHub)
 SYNC = False           # les tests : la lecture GitHub est faite et attendue par l'appelant, jamais en fil
 MARK = ("framing", "review", "landing", "delivered", "rejected")   # les étapes que posent les cartes
 
@@ -51,6 +56,7 @@ class Pr:
 
 _lock = threading.Lock()
 _cache: dict[str, tuple[float, list[CardView], bool]] = {}   # id du contexte -> (instant de la lecture, cartes, lecture réussie)
+_state: dict[str, ContextReadView] = {}                      # id du contexte -> l'état de sa dernière lecture (ce que dit le bandeau du board)
 _prs: dict[str, list[Pr]] = {}                               # id du contexte -> ses PR avec leur branche (même lecture que le cache)
 PR_STEP = {"review": "landing", "landing": "landing", "delivered": "delivered", "rejected": "rejected"}   # étape de la carte gh-<n> -> étape de la carte native
 _busy: set[str] = set()
@@ -66,7 +72,7 @@ def forget() -> None:
     global _version
     flow.reset()
     with _lock:
-        _cache.clear(), _prs.clear(), _busy.clear()
+        _cache.clear(), _prs.clear(), _busy.clear(), _state.clear()
         _version = 0
 
 
@@ -106,19 +112,63 @@ def _fetch(ctx: ProdContext) -> tuple[list[CardView], list[Pr]]:
     return [_card(ctx, c) for c in r.cards], [Pr(p.task, p.head, p.step, p.at, p.url) for p in r.prs]
 
 
+def _now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def reason_of(e: Exception) -> str:
+    """Pourquoi la lecture a échoué, en quelques mots pour le bandeau du board (le détail est dans la ligne de journal)."""
+    text = str(e)
+    if isinstance(e, FileNotFoundError) or "No such file" in text:
+        return "gh introuvable sur cette machine"
+    if m := re.search(r"HTTP (\d{3})", text):   # avant le délai : « HTTP 504: Gateway Timeout » est une réponse de GitHub
+        return f"GitHub répond {m.group(1)}"
+    if "timed out" in text or "timeout" in text.lower():
+        return "GitHub n'a pas répondu en 30 s"
+    if "error connecting" in text or "internet connection" in text:
+        return "GitHub injoignable (réseau)"
+    if "auth login" in text or "not logged" in text:
+        return "gh n'est pas authentifié"
+    return "lecture de GitHub en erreur"
+
+
+def transient(e: Exception) -> bool:
+    """Un échec qui peut passer d'un instant à l'autre (délai, 5xx, réseau) : il vaut une nouvelle tentative ; gh absent, non authentifié ou une
+    sortie illisible, non."""
+    r = reason_of(e)
+    return r.startswith(("GitHub n'a pas répondu", "GitHub injoignable")) or bool(re.match(r"GitHub répond 5\d\d", r))
+
+
 def _read(ctx: ProdContext) -> None:
     global _version
-    ok = True
-    try:
-        cards, prs = _fetch(ctx)
-    except Exception as e:   # noqa: BLE001 : gh absent, hors ligne, non authentifié, sortie illisible : pas de carte, une ligne
-        cards, prs, ok = [], [], False
-        journal.emit("warn", "production", what="gh-failed", context=ctx.id, exc=f"{type(e).__name__}: {e}"[:160])
+    err: Exception | None = None
+    for attempt in range(2):   # une nouvelle tentative après RETRY_S avant de conclure à l'échec
+        try:
+            cards, prs = _fetch(ctx)
+            err = None
+            break
+        except Exception as e:   # noqa: BLE001 : gh absent, hors ligne, non authentifié, sortie illisible
+            err = e
+            if attempt == 1 or not transient(e):
+                break
+            if RETRY_S > 0:
+                time.sleep(RETRY_S)
     with _lock:
-        _cache[ctx.id] = (time.monotonic(), cards, ok)
-        _prs[ctx.id] = prs
+        prev = _cache.get(ctx.id)
+        last = _state.get(ctx.id)
+        if err is None:
+            _cache[ctx.id] = (time.monotonic(), cards, True)
+            _prs[ctx.id] = prs
+            _state[ctx.id] = ContextReadView(state="ok", at=_now())
+        else:
+            # Les dernières cartes lues avec succès sont gardées (périmées), jamais remplacées par rien.
+            ok_at = last.at if last is not None else None
+            _cache[ctx.id] = (time.monotonic(), prev[1] if prev else [], False)
+            _state[ctx.id] = ContextReadView(state="stale" if ok_at else "failed", at=ok_at, failedAt=_now(), reason=reason_of(err))
         _busy.discard(ctx.id)
         _version += 1
+    if err is not None:
+        journal.emit("warn", "production", what="gh-failed", context=ctx.id, exc=f"{type(err).__name__}: {err}"[:160])
 
 
 def cards_of(ctx: ProdContext, wait: bool = False) -> list[CardView]:
@@ -158,6 +208,15 @@ def adopts(gh_task: str, natives: set[str]) -> bool:
     """La carte gh-<n> est la PR d'une carte native : elle ne s'affiche pas deux fois."""
     with _lock:
         return any(r.task == gh_task and any(_matches(r.head, n) for n in natives) for recs in _prs.values() for r in recs)
+
+
+def read_view(ctx: ProdContext) -> ContextReadView | None:
+    """L'état de la lecture GitHub du contexte, pour le snapshot : `pending` (pas encore faite), `ok`, `stale` (en échec, les cartes sont celles
+    de `at`), `failed` (jamais réussie). Sans dépôt déclaré : None (rien à lire)."""
+    if not ctx.repo:
+        return None
+    with _lock:
+        return _state.get(ctx.id) or ContextReadView(state="pending")
 
 
 def read_ok(ctx: ProdContext) -> bool | None:
@@ -209,4 +268,5 @@ def line_of(ctx: ProdContext, wait: bool = False) -> ProductionLineView:
 
 
 def context_views(contexts: list[ProdContext]) -> list[Context]:
-    return [Context(id=c.id, label=c.label) for c in contexts]
+    """Chaque contexte avec les étapes de son workflow (les colonnes de son board) et l'état de sa lecture GitHub."""
+    return [Context(id=c.id, label=c.label, steps=c.steps, read=read_view(c)) for c in contexts]
