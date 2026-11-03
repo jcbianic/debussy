@@ -43,7 +43,8 @@ class LandCase(unittest.TestCase):
         cls.template = tempfile.mkdtemp(prefix="guildery-land-")
         cls.addClassCleanup(shutil.rmtree, cls.template, True)
         cls.env = {k: v for k, v in os.environ.items() if k != "GUILDERY_HOME"}
-        cls.env.update(HOME=cls.template, GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
+        cls.env.update(HOME=cls.template, PYTHONPATH=str(ROOT / "src"),   # bin/lib/svc is a launcher on the package
+                       GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
                        GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
                        GIT_COMMITTER_EMAIL="t@t", LAND_SETTLE_S="0", LAND_LOCK_WAIT_S="5",
                        # A commit's detached `gc --auto` / `maintenance run --auto` writes gc.pid and
@@ -51,13 +52,13 @@ class LandCase(unittest.TestCase):
                        GIT_CONFIG_COUNT="2", GIT_CONFIG_KEY_0="gc.auto", GIT_CONFIG_VALUE_0="0",
                        GIT_CONFIG_KEY_1="maintenance.auto", GIT_CONFIG_VALUE_1="false")
         repo = os.path.join(cls.template, "home")
-        files = dict(FILES, **{rel: (ROOT / rel).read_text() for rel in ("bin/land", "bin/lib/svc", "bin/lib/python312", "bin/console2")})
+        files = dict(FILES, **{rel: (ROOT / rel).read_text() for rel in ("bin/land", "bin/lib/svc", "bin/lib/pyrun", "bin/lib/python312", "bin/console2")})
         for rel, text in files.items():
             p = os.path.join(repo, rel)
             os.makedirs(os.path.dirname(p), exist_ok=True)
             with open(p, "w") as f:
                 f.write(text)
-        for rel in ("bin/land", "bin/lib/svc", "bin/lib/python312", "bin/test", "bin/console2"):
+        for rel in ("bin/land", "bin/lib/svc", "bin/lib/pyrun", "bin/lib/python312", "bin/test", "bin/console2"):
             os.chmod(os.path.join(repo, rel), 0o755)
         subprocess.run(["git", "init", "-q", "-b", "main", repo], check=True, env=cls.env)
         subprocess.run(["git", "-C", repo, "add", "-A"], check=True, env=cls.env)
