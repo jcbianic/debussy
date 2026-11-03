@@ -7,6 +7,9 @@
 # departments/ops/cloud-make-ci-trial.md). Each step logs to
 # /var/log/inklyne-setup.log; a missing tool exits 1, so a broken environment
 # fails loudly instead of handing a builder a VM without its tools.
+# The same environment serves the Guildery's own improve-* when operating/workers.json
+# improve_where = cloud (_improve_cloud.py): in a session on the Guildery's repository the inklyne
+# steps are skipped and the tools bin/test needs are checked instead (« guildery tools » below).
 #
 # What the Director does once, before `build.where` is `cloud`:
 #   1. The Claude GitHub app on jcbianic/inklyne (github.com/apps/claude): the
@@ -120,22 +123,40 @@ REPO=""
 for d in /home/user/inklyne "$PWD/inklyne" "$PWD"; do
   [ -f "$d/frontend/yarn.lock" ] && [ -f "$d/backend/uv.lock" ] && { REPO=$d; break; }
 done
-[ -n "$REPO" ] || die "inklyne checkout not found (looked in /home/user/inklyne, \$PWD)"
-log "repo $REPO at $(git -C "$REPO" rev-parse HEAD)"
-(cd "$REPO/backend" && uv sync --locked) || die "uv sync --locked failed"
-(cd "$REPO/frontend" && yarn install --frozen-lockfile --non-interactive) || die "yarn install --frozen-lockfile failed"
-[ "$(git -C "$REPO" config --get core.hooksPath)" = "$GUARD_DIR" ] ||
-  die "the clone's core.hooksPath is $(git -C "$REPO" config --show-origin --get core.hooksPath), not the push guard"
+# No inklyne checkout: the clone is the Guildery's own (an improve-*, operating/workers.json improve_where = cloud), which
+# has nothing of inklyne to install. Neither: fail loudly, as before.
+if [ -z "$REPO" ]; then
+  GUILDERY=""
+  for d in /home/user/guildery "$PWD"; do
+    [ -x "$d/bin/test" ] && [ -f "$d/guildery.conf" ] && { GUILDERY=$d; break; }
+  done
+  [ -n "$GUILDERY" ] || die "neither an inklyne checkout nor the Guildery's found (looked in /home/user/inklyne, /home/user/guildery, \$PWD)"
+  log "guildery $GUILDERY at $(git -C "$GUILDERY" rev-parse HEAD): no inklyne dependency to install"
+else
+  log "repo $REPO at $(git -C "$REPO" rev-parse HEAD)"
+  (cd "$REPO/backend" && uv sync --locked) || die "uv sync --locked failed"
+  (cd "$REPO/frontend" && yarn install --frozen-lockfile --non-interactive) || die "yarn install --frozen-lockfile failed"
+  [ "$(git -C "$REPO" config --get core.hooksPath)" = "$GUARD_DIR" ] ||
+    die "the clone's core.hooksPath is $(git -C "$REPO" config --show-origin --get core.hooksPath), not the push guard"
 
-# Playwright's Chromium at the lockfile's version. inklyne's scripts prefer an
-# image browser at /opt/pw-browsers over the lockfile's: set it aside.
-if [ -e /opt/pw-browsers ]; then
-  rm -rf /opt/pw-browsers-image && mv /opt/pw-browsers /opt/pw-browsers-image
+  # Playwright's Chromium at the lockfile's version. inklyne's scripts prefer an
+  # image browser at /opt/pw-browsers over the lockfile's: set it aside.
+  if [ -e /opt/pw-browsers ]; then
+    rm -rf /opt/pw-browsers-image && mv /opt/pw-browsers /opt/pw-browsers-image
+  fi
+  (cd "$REPO/frontend" && yarn -s playwright install --with-deps chromium) \
+    || (cd "$REPO/frontend" && yarn -s playwright install chromium) \
+    || die "playwright install chromium failed"
+  log "playwright $(cd "$REPO/frontend" && node -p "require('./node_modules/@playwright/test/package.json').version")"
 fi
-(cd "$REPO/frontend" && yarn -s playwright install --with-deps chromium) \
-  || (cd "$REPO/frontend" && yarn -s playwright install chromium) \
-  || die "playwright install chromium failed"
-log "playwright $(cd "$REPO/frontend" && node -p "require('./node_modules/@playwright/test/package.json').version")"
+
+# What the Guildery's own tests need (bin/test, an improve-* in the cloud): bash >= 5, a Python >= 3.12 (uv's 3.14 above),
+# node (the .mjs tests) and jq. Checked here whichever repository the session is for: a VM without them fails now, loudly.
+[ "${BASH_VERSINFO[0]}" -ge 5 ] || die "bash >= 5 required by bin/test, this is $BASH_VERSION"
+command -v jq >/dev/null 2>&1 || apt-get install -y -qq jq >/dev/null 2>&1 || die "jq not available (bin/land and the tests use it)"
+command -v node >/dev/null 2>&1 || die "node not available (the Guildery's .mjs tests)"
+py=$(uv python find 3.14 2>/dev/null || command -v python3) && "$py" -c 'import sys; sys.exit(sys.version_info[:2] < (3, 12))' || die "no Python >= 3.12 for bin/test"
+log "guildery tools ok: bash $BASH_VERSION, $(jq --version), node $(node --version), $("$py" -V 2>&1)"
 
 # At each session start: dockerd, then inklyne's compose Postgres (:5334); the
 # system cluster when Docker won't start. The cache keeps files, not processes.

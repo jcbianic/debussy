@@ -123,6 +123,40 @@ class Git:
             self._run(*add)
         return path
 
+    def branch_worktree(self, path: str | Path, branch: str, base: str) -> Path:
+        """A worktree of this checkout at `path` on `branch`: the branch made from `base` when it does not exist yet,
+        taken up as it is when it does (an improvement started again). A worktree already at `path` is left alone.
+        Never moves an existing branch, never forces. Returns `path`."""
+        path = Path(path)
+        if path.is_dir() and (path / ".git").exists():
+            return path
+        exists = self._run("rev-parse", "-q", "--verify", f"refs/heads/{branch}", check=False).returncode == 0
+        add = ["worktree", "add", "-q", *(() if exists else ("-b", branch)), str(path), *((branch,) if exists else (base,))]
+        try:
+            self._run(*add)
+        except GitError:
+            self._run("worktree", "prune")   # a registration whose folder was deleted
+            self._run(*add)
+        return path
+
+    def blob(self, rev: str, path: str) -> bytes:
+        """The bytes of `path` as `rev` has it (`git show rev:path`, binary-safe: a screenshot is not text)."""
+        try:
+            p = subprocess.run([self.exe, "-C", str(self.cwd), "show", f"{rev}:{path}"], capture_output=True,
+                               timeout=self.timeout, stdin=subprocess.DEVNULL)
+        except (subprocess.TimeoutExpired, OSError) as e:
+            raise GitError(f"git show {rev}:{path}: {e}", 124) from e
+        if p.returncode:
+            raise GitError(f"git show {rev}:{path}: {p.stderr.decode(errors='replace').strip()[:300]}", p.returncode)
+        return p.stdout
+
+    def drop_remote(self, branch: str) -> bool:
+        """Delete a `report/*` branch from origin (what an improvement's cloud session pushed to say it was done, once
+        read). Refused for any other branch: this is not a way to delete one. True when it is gone."""
+        if not branch.startswith("report/") or ".." in branch:
+            raise GitError(f"drop_remote: {branch} is not a report/* branch, refused")
+        return self._run("push", "-q", "origin", "--delete", branch, check=False).returncode == 0
+
     def rebase(self, onto: str, *, base: str | None = None) -> Conflict | None:
         """`git rebase <onto>` (`--onto <onto> <base>` with a base). None when it went through; else the rebase is
         aborted and the files in conflict and git's error come back."""

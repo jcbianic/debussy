@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Any, Optional
 
 from guildery.repository.agent_runner import CloudError
 from guildery.repository.github import GithubError
+from guildery.service._improve_cloud import ImproveCloud
 
 if TYPE_CHECKING:   # the owner is a Sessions: this module is its private half
     from guildery.service.sessions import Sessions
@@ -31,6 +32,7 @@ _BLOCKED = re.compile(r"\s*BLOCKED")
 class Cloud:
     def __init__(self, owner: "Sessions"):
         self._o = owner
+        self._improve = ImproveCloud(owner)   # the Guildery's own improve-* (no issue, no PR, landed from the machine)
 
     # ------------------------------------------------------------------ starting
 
@@ -66,6 +68,8 @@ class Cloud:
             if branch:
                 r["branch"] = branch
         o._update(id, complete)
+        if ImproveCloud.is_improve(rec):
+            self._improve.note_sync(id)
         try:
             pid = o._runner.watch_cloud(id)
         except CloudError as e:
@@ -82,12 +86,16 @@ class Cloud:
         o = self._o
         key = rec.get("session") or rec["id"]
         at = o._now()
-        text = f"The Director wrote to you from the console ({at}). Act on it, then end with a short answer to him (French, plain).\n\n{message}\n"
+        improve = ImproveCloud.is_improve(rec)
+        front = self._improve.before_tell(rec) if improve else ""
+        text = f"The Director wrote to you from the console ({at}). Act on it, then end with a short answer to him (French, plain).\n\n{front}{message}\n"
         try:
             o._runner.cloud_send(key, text)
         except CloudError as e:
             raise SessionError(e.why, 1) from e
         o._update(rec["id"], lambda r: r.update(cloud_open=True))
+        if improve:   # it works again and reports again: its end is watched again
+            self._improve.resume_watch(rec)
         now = o._clock()
         stamp = now.strftime("%Y%m%dT%H%M%S") + f"{now.microsecond * 1000:09d}"
         o._store.write(o._tell / key / "sent" / f"{stamp}.md", f"---\nfrom: director\nat: {at}\nto: {rec['id']}\n---\n{message}\n")
@@ -124,8 +132,10 @@ class Cloud:
     # ------------------------------------------------------------------ the watcher
 
     def watch(self, id: str) -> None:
-        """Until the session's end is read on GitHub (a gh error waits for the next poll)."""
+        """Until the session's end is read on GitHub (a gh error waits for the next poll); an improve-*'s, on origin."""
         o = self._o
+        if ImproveCloud.is_improve(o._record(id)):
+            return self._improve.watch(id)
         s = o._settings
         poll, timeout = s.number("CLOUD_POLL_S", 120), s.number("CLOUD_TIMEOUT_S", 21600)
         repo = s.get("INKLYNE_REPO")

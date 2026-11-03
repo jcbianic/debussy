@@ -217,7 +217,8 @@ class Sessions:
         (its cwd, model and scope unless given; refused while a run of it goes: use `tell`).
         `model`: scout | default | slow; `tools`: the tools it may use ("read,write", "": none).
         `cloud`: a builder in Claude Code's cloud, from `cwd` (a checkout whose branch is on GitHub): never held by
-        the gap, the machine or the queue, no budget cap. `queued`: the start of a waiting entry of
+        the gap, the machine or the queue, no budget cap. A new improve-* without `cwd` goes there too when
+        operating/workers.json says `improve_where: cloud` (its worktree and branch are made here: _improve_cloud). `queued`: the start of a waiting entry of
         runtime/spawn-queue/ (bin/spawn-drain): held again, it stays there, not queued twice. `replay`: the
         options (the caller's words) a queued start replays.
         Raises SessionError: 2 invalid, 3 refused by the limits (a flag file, the quota, a release put on hold, a
@@ -244,6 +245,11 @@ class Sessions:
             if mark is None:
                 raise SessionError(f"refusing to spawn {role}: {why}", 3, "POOL")
         try:
+            if role.startswith("improve-") and prev is None and not cwd and (cloud or self._cloud._improve.wanted()):
+                # An improvement goes to Claude Code's cloud when workers.json says so (improve_where), or when asked:
+                # its worktree and branch are made here, the session started from them (_improve_cloud).
+                cwd, prompt = self._cloud._improve.prepare(role, prompt)
+                cloud = True
             return self._open(role, prompt, cwd, model, effort, budget_usd, alert_usd, tools, thread, items, release, dept,
                               prev, force, cloud, queued, replay, mark)
         except BaseException:
@@ -331,7 +337,10 @@ class Sessions:
                 record["alert_usd"] = alert
             self._store.write(self._file(run_id), record)   # this start is on record: the next gate sees it
         if cloud:
-            return _session(self._cloud.start(run_id))
+            started = self._cloud.start(run_id)
+            if mark is not None and started.get("pid"):
+                self._queue.pool_adopt(mark, started["pid"])   # an improve-* in the cloud keeps its place: the watcher's pid
+            return _session(started)
         launch = Launch(run_id, prompt_file, cwd, model_id, str(self._home), effort, budget, tools)
         try:
             ref = self._runner.send(osession, launch) if osession else self._runner.start(launch)
@@ -342,6 +351,11 @@ class Sessions:
             self._queue.pool_adopt(mark, ref.pid)   # the marker names the runner now, whose end frees it
         record = self._update(run_id, lambda r: r.update(pid=ref.pid))
         return _session(record)
+
+    def improve_where(self, value: str = "") -> str:
+        """Where a new improve-* runs, `local` or `cloud` (operating/workers.json improve_where); `value` sets it. The
+        sessions already started stay where they are. SessionError 2 for another value."""
+        return self._cloud._improve.where(value)
 
     def _gate(self, role: str, prompt: str, queued: str, replay: Sequence[str]) -> None:
         """A chantier waits its turn: first come, first served; a release-manager-* (its wakes follow a release's

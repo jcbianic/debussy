@@ -1019,6 +1019,17 @@ get the other answers, in the card's conversation (thread `proposal-<id>`,
   frees, the tick sends you one `from: improve-queue` mail « relance
   improve-<id> : une place est libre »: that mail is the signal; spawn it then,
   with the same command and prompt as its Go above.
+- **Where an improvement runs** (`operating/workers.json` `improve_where`, set with `bin/guildery improve-where
+  [local|cloud]`; absent: local). With `cloud`, the same `bin/guildery spawn improve-<id> …` (same command, same prompt)
+  makes the worktree `.worktrees/improve-<id>` and its branch itself, pushes that branch and starts the session in Claude
+  Code's cloud (the session's tests run in its VM, `bin/land` stays here): the record's `where` is `cloud`, its URL in
+  `result`. Only what you do after changes: a cloud session is never resumed (`spawn --resume`: exit 2), so every « resume
+  it … » of this section is `bin/guildery tell <id> -- "<what to do>"` (when the landing had rebased the branch, the tell
+  pushes it and tells the session to reset on it; exit 4 « not overwritten »: the session pushed meanwhile, tell the
+  Director); the session ends by pushing its report (done: the tick lands the branch as usual and its proof is already in
+  `bridge/review/`; `BLOCKED`, or a branch that cannot follow origin: the record is `failed`, its words in `result`, yours
+  as for a local failure); no `--budget` cap there. After a timeout or `stop` the session stays open: the mail `from:
+  cloud` carries its URL to archive on claude.ai/code, then `bin/guildery archived <id>`.
 - **Landing is the tick's** (step 2c): at most one branch per pass, it runs
   `bin/land improve-<id>` on a branch whose latest session is `done` (none
   running) with commits ahead of main. You only get its refusals, as `from: land`
