@@ -11,164 +11,16 @@ tooling, lockfiles, comments nor blank. Categories and comment detection are
 inklyne's own (scripts/loc-history: the loc-history report and `make
 pr-metrics`), so the numbers match what the product repo reports. Caps come
 from guildery.conf (PR_MAX_*), the same ones norms/L5-quality.md states.
-"""
-from __future__ import annotations
 
-import re
-import subprocess
+A thin launcher: the logic is guildery.service.pull_requests, the arguments and messages
+guildery.api.cli.pr_size.
+"""
 import sys
 from pathlib import Path
 
 HOME = Path(__file__).resolve().parent.parent
-CONF_KEYS = ["INKLYNE_DIR", "INKLYNE_REPO", "RELEASE_BRANCH", "PR_MAX_APP_LOC", "PR_MAX_TOTAL_LOC", "PR_MAX_FILES"]
 sys.path.insert(0, str(HOME / "src"))   # the guildery package (src/)
-from guildery.repository.settings import Settings   # noqa: E402
-
-_settings = Settings.load(HOME)
-conf = {k: _settings.get(k) for k in CONF_KEYS}
-MAX_APP, MAX_TOTAL, MAX_FILES = (int(conf[k]) for k in ("PR_MAX_APP_LOC", "PR_MAX_TOTAL_LOC", "PR_MAX_FILES"))
-
-sys.path.insert(0, str(Path(conf["INKLYNE_DIR"]) / "scripts" / "loc-history"))
-from collect_loc_history import classify  # noqa: E402
-from guildery.repository.github import GhCli  # noqa: E402
-from pr_metrics import _comment_counter  # noqa: E402
-
-BEGIN, END = "<!-- guildery:size -->", "<!-- /guildery:size -->"
-HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
-APP = {"backend_app": "backend", "frontend_app": "frontend", "mcp_app": "mcp"}
-TESTS = {"backend_test", "frontend_test", "mcp_test"}
-
-
-def git(repo: Path, *args: str, check: bool = True) -> str:
-    return subprocess.run(["git", "-C", str(repo), *args], check=check, capture_output=True, text=True).stdout
-
-
-def show(repo: Path, rev: str, path: str) -> str:
-    return git(repo, "show", f"{rev}:{path}", check=False)
-
-
-def code_lines(text: str, path: str, numbers: set[int]) -> int:
-    """How many of these line numbers are code: non-blank and not a comment."""
-    lines = text.splitlines()
-    counter = _comment_counter(path)
-    comments = counter(text)[1] if counter else set()
-    return sum(1 for n in numbers if n <= len(lines) and lines[n - 1].strip() and n not in comments)
-
-
-def changed_numbers(repo: Path, base: str, head: str, path: str) -> tuple[set[int], set[int]]:
-    """(removed line numbers in base, added line numbers in head) for one file."""
-    removed: set[int] = set()
-    added: set[int] = set()
-    for line in git(repo, "diff", "-U0", "--no-renames", base, head, "--", path).splitlines():
-        m = HUNK.match(line)
-        if m:
-            o, oc = int(m[1]), 1 if m[2] is None else int(m[2])
-            n, nc = int(m[3]), 1 if m[4] is None else int(m[4])
-            removed.update(range(o, o + oc))
-            added.update(range(n, n + nc))
-    return removed, added
-
-
-def measure(repo: Path, base: str, head: str) -> dict:
-    rows = {k: [0, 0] for k in ("backend", "frontend", "mcp", "app_other", "tests", "docs", "tooling")}
-    files = 0
-    for line in git(repo, "diff", "--numstat", "--no-renames", base, head).splitlines():
-        a, d, path = line.split("\t", 2)
-        cat = classify(path)
-        if cat == "lockfiles":
-            continue
-        files += 1
-        if a == "-":  # binary
-            continue
-        a, d = int(a), int(d)
-        if cat in APP:
-            removed, added = changed_numbers(repo, base, head, path)
-            code_a = code_lines(show(repo, head, path), path, added)
-            code_d = code_lines(show(repo, base, path), path, removed)
-            rows[APP[cat]][0] += code_a
-            rows[APP[cat]][1] += code_d
-            rows["app_other"][0] += a - code_a
-            rows["app_other"][1] += d - code_d
-        else:
-            key = "tests" if cat in TESTS else "docs" if cat == "docs" else "tooling"
-            rows[key][0] += a
-            rows[key][1] += d
-    app = [sum(rows[k][i] for k in APP.values()) for i in (0, 1)]
-    total = [sum(r[i] for r in rows.values()) for i in (0, 1)]
-    return {"rows": rows, "app": app, "total": total, "files": files}
-
-
-def box(m: dict) -> str:
-    over = []
-    if m["app"][0] > MAX_APP:
-        over.append(f"app code +{m['app'][0]} > {MAX_APP}")
-    if m["total"][0] > MAX_TOTAL:
-        over.append(f"total +{m['total'][0]} > {MAX_TOTAL}")
-    if m["files"] > MAX_FILES:
-        over.append(f"{m['files']} files > {MAX_FILES}")
-    r = m["rows"]
-    table = [
-        ("App code — backend", r["backend"]), ("App code — frontend", r["frontend"]), ("App code — MCP", r["mcp"]),
-        ("App files — comments, blank lines", r["app_other"]), ("Tests", r["tests"]), ("Docs", r["docs"]),
-        ("Tooling (scripts, config, CI)", r["tooling"]),
-    ]
-    lines = [BEGIN, "> [!WARNING]" if over else "> [!NOTE]",
-             f"> **App code: +{m['app'][0]} / −{m['app'][1]} lines** — product code only, without tests, docs, "
-             f"tooling, comments or blank lines (cap {MAX_APP}).", ">",
-             "> | | added | removed |", "> |---|---:|---:|"]
-    lines += [f"> | {name} | {a} | {d} |" for name, (a, d) in table if a or d]
-    lines.append(f"> | **Whole diff** ({m['files']} files, lockfiles excluded) | **{m['total'][0]}** | **{m['total'][1]}** |")
-    if over:
-        lines += [">", f"> ⚠ Over the review cap ({', '.join(over)}). Split it, or cut tests down to what "
-                  "the acceptance criteria need (norms/L5-quality.md)."]
-    lines.append(END)
-    return "\n".join(lines)
-
-
-TLDR = re.compile(r"^\s*(?:[>*_#\s]*)TL;?DR", re.I | re.M)
-
-
-def upsert(body: str, block: str) -> str:
-    """Body with the size box in place: TL;DR paragraph first (moved up if
-    something else got above it), then the box, then the rest."""
-    if BEGIN in body and END in body:
-        start, end = body.index(BEGIN), body.index(END) + len(END)
-        body = body[:start].rstrip("\n") + ("\n\n" if body[:start].strip() else "") + body[end:].lstrip("\n")
-    m = TLDR.search(body)
-    if not m:
-        return block + "\n\n" + body
-    para_end = body.find("\n\n", m.start())
-    para_end = len(body) if para_end < 0 else para_end
-    tldr = body[m.start():para_end].strip("\n")
-    rest = (body[:m.start()].rstrip("\n") + "\n\n" + body[para_end:].lstrip("\n")).strip("\n")
-    return tldr + "\n\n" + block + ("\n\n" + rest if rest else "") + "\n"
-
-
-def main(argv: list[str]) -> int:
-    if not argv or argv[0] in ("-h", "--help"):
-        print(__doc__.strip())
-        return 0
-    if argv[0] == "--local":
-        repo = Path.cwd()
-        base_branch = argv[1] if len(argv) > 1 else conf["RELEASE_BRANCH"]
-        git(repo, "fetch", "-q", "origin", base_branch)
-        base = git(repo, "merge-base", f"origin/{base_branch}", "HEAD").strip()
-        print(box(measure(repo, base, "HEAD")))
-        return 0
-    pr = argv[0]
-    repo = Path(conf["INKLYNE_DIR"])
-    gh = GhCli(conf["INKLYNE_REPO"])
-    info = gh.pr(pr, "baseRefName,headRefOid,body")
-    git(repo, "fetch", "-q", "origin", info["baseRefName"], f"pull/{pr}/head")
-    base = git(repo, "merge-base", f"origin/{info['baseRefName']}", info["headRefOid"]).strip()
-    block = box(measure(repo, base, info["headRefOid"]))
-    print(block)
-    if "--update" in argv[1:]:
-        new = upsert(info["body"] or "", block)
-        if new != info["body"]:
-            gh.edit_body(pr, new)
-    return 0
-
+from guildery.api.cli.pr_size import main   # noqa: E402
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], home=HOME))
