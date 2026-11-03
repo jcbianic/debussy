@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { voiceDiagnosis, SETUP_LOG } from "./voiceDiagnosis.ts";
+import { diagnosisAgent, voiceDiagnosis, SETUP_LOG } from "./voiceDiagnosis.ts";
 import { MAIL_TEXT_MAX } from "../../contract-guildery/releases.ts";
 import type { VoiceExtView } from "../../contract-guildery/extensions.ts";
 
@@ -12,11 +12,24 @@ test("le message dit ce que la page sait : l'état, le GPU, le dossier, l'échec
     "Failed to build `nvidia-cublas-cu12`", "voice-setup: exit 1", SETUP_LOG]) assert.ok(t.includes(part), part);
 });
 
-test("il demande un diagnostic sans installation, et nomme les deux sorties permises", () => {
-  const t = voiceDiagnosis(failed);
-  assert.match(t, /sans rien installer toi-même/);
+test("AIOps ne reçoit pas de quoi installer : une carte d'auto-amélioration ou les commandes exactes", () => {
+  const t = voiceDiagnosis(failed, "ops");
+  assert.match(t, /Rien à installer toi-même/);
   assert.match(t, /carte d'auto-amélioration/);
   assert.match(t, /commandes exactes/);
+});
+
+test("le Maestro peut faire corriger par une session, sans téléchargement lourd sans accord", () => {
+  const t = voiceDiagnosis(failed, "governor");
+  assert.match(t, /fais-le corriger par une session/);
+  assert.match(t, /sans mon accord/);
+  assert.ok(!t.includes("Rien à installer toi-même"));
+});
+
+test("l'agent est AIOps s'il existe, sinon le Maestro, sinon personne", () => {
+  assert.equal(diagnosisAgent([{ id: "governor" }, { id: "ops" }]), "ops");
+  assert.equal(diagnosisAgent([{ id: "governor" }]), "governor");
+  assert.equal(diagnosisAgent([{ id: "tech" }]), undefined);
 });
 
 test("sans sortie d'installation, pas de bloc de code ; bin/voice muet est dit", () => {

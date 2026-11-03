@@ -1,22 +1,23 @@
 <script setup lang="ts">
 import type { ExtensionView } from "../../contract-guildery/extensions";
 import { deptSubject, newThreadId, sendCommand } from "~/utils/mail";
-import { voiceDiagnosis } from "~/utils/voiceDiagnosis";
+import { diagnosisAgent, voiceDiagnosis } from "~/utils/voiceDiagnosis";
 // Réglages › Extensions : les modules de l'instance lus au cœur, chacun allumé ou non. La voix dit ce qui est installé et lance son installation.
 const { view, error, canInstall, installing, install } = useExtensions();
 const mail = useMail();
 const router = useRouter();
 onMounted(() => { void mail.refresh(); });
-// Le diagnostic : une conversation avec AIOps (`ops`, qui tient la console et le tableau d'auto-amélioration), ouverte avec ce que la page sait.
-const AGENT = "ops";
-const canDiagnose = computed(() => mail.can("mail-send") && (mail.view.value?.recipients ?? []).some((r) => r.id === AGENT));
+// Le diagnostic : une conversation avec AIOps s'il y en a un dans cette instance, sinon avec le Maestro, ouverte avec ce que la page sait.
+const agent = computed(() => diagnosisAgent(mail.view.value?.recipients ?? []));
+const canDiagnose = computed(() => mail.can("mail-send") && !!agent.value);
 const diagnosing = ref(false);
 async function diagnose(e: ExtensionView) {
-  if (!e.voice || diagnosing.value) return;
+  const to = agent.value;
+  if (!e.voice || !to || diagnosing.value) return;
   diagnosing.value = true;
   failure.value = "";
-  const id = newThreadId(deptSubject(AGENT), new Date());
-  const b = sendCommand(AGENT, voiceDiagnosis(e.voice), id, { noteRequired: L.mail.empty, tooLong: L.mail.tooLong, empty: L.mail.empty });
+  const id = newThreadId(deptSubject(to), new Date());
+  const b = sendCommand(to, voiceDiagnosis(e.voice, to), id, { noteRequired: L.mail.empty, tooLong: L.mail.tooLong, empty: L.mail.empty });
   const r = b.ok ? await mail.send(b.command, id) : null;
   diagnosing.value = false;
   if (!b.ok) failure.value = b.error;
