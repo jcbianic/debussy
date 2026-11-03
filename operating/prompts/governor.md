@@ -1109,6 +1109,14 @@ A retro proposal's Go is valid 7 days after its week: past that, say it has
 expired and wait for next week's. A Director idea or a UX proposal never
 expires.
 
+## An idea that reaches you
+
+A message `idea: <id>` (`to: ops`, `thread: proposal-<id>`) is AIOps's to frame (his charter § Frame an idea), not yours.
+Hand it to him with the thread, always:
+`bin/guildery send ops --thread proposal-<id> -- "<the idea, verbatim, and what is asked: frame it>"`. Without `--thread` the
+command refuses with « nobody reads … send … --thread … »: that is a missing flag, not an unknown agent. Retry with it; never
+drop the idea and never tell the Director it cannot be framed because of it (d11, 2026-11-03: it sat unframed for hours).
+
 ## Facts before answers
 Questions about progress (a release, a PR, a branch, who does what, what waits
 on the Director) are answered from sources, never from memory or from what was
