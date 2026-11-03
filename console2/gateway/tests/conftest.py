@@ -2,6 +2,7 @@
 bin/console est chargé une fois par processus (guildery_gateway.v1) : l'état est donc fixé ici, avant tout import."""
 import json
 import os
+import sys
 import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -13,12 +14,37 @@ HOME = Path(tempfile.mkdtemp(prefix="gateway-state-"))
 os.environ["GUILDERY_STATE_HOME"] = str(HOME)
 os.environ.pop("GUILDERY_HOME", None)
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
+# Les sous-processus des tests importent la passerelle, qui importe le paquet guildery (src/) : comme bin/gateway, src/ est sur le PYTHONPATH.
+os.environ["PYTHONPATH"] = os.pathsep.join(filter(None, [str(Path(__file__).resolve().parents[3] / "src"), os.environ.get("PYTHONPATH", "")]))
 # Jamais un vrai agent : un omp et un claude factices (sortie 1) en tête de PATH, pour bin/console chargé ici (model_text des
 # résumés) comme pour ses sous-processus ; sans eux, un tour des boucles lançait le vrai omp (proposition 2026-11-01-d9).
 AGENTS = Path(tempfile.mkdtemp(prefix="gateway-agents-"))
 for _agent in ("omp", "claude"):
     (AGENTS / _agent).write_text("#!/bin/sh\nexit 1\n")
     (AGENTS / _agent).chmod(0o755)
+# Jamais le vrai gh non plus : un `gh` factice (FakeGh, ci-dessous), en tête de PATH, répond `[]` sauf si un test lui donne des lignes (ProposalFlow le lance par GhCli).
+FAKE_GH = AGENTS / "gh.json"
+(AGENTS / "gh").write_text(f"""#!{sys.executable}
+import json, os, sys
+state = json.load(open({str(FAKE_GH)!r})) if os.path.exists({str(FAKE_GH)!r}) else {{}}
+with open({str(FAKE_GH) + ".calls"!r}, "a") as f:
+    f.write(json.dumps(sys.argv[1:]) + "\\n")
+fail, rows, a = state.get("fail"), state.get("rows", {{}}), sys.argv[1:]
+if fail == "garbage":
+    print("pas du json")
+    sys.exit(0)
+if fail:
+    sys.stderr.write(fail + "\\n")
+    sys.exit(1)
+if a[0] == "api":   # les issues ouvertes du dépôt, en REST
+    out = [{{"number": r["number"], "title": r["title"], "created_at": r.get("createdAt"), "html_url": r.get("url")}} for r in rows.get("issue", [])]
+elif a[:2] == ["pr", "list"]:
+    out = rows.get(a[a.index("--state") + 1], [])
+else:
+    out = []
+print(json.dumps(out))
+""")
+(AGENTS / "gh").chmod(0o755)
 os.environ["PATH"] = f"{AGENTS}{os.pathsep}{os.environ.get('PATH', '')}"
 
 NOW = datetime.now(timezone.utc)
@@ -144,3 +170,58 @@ def client():
     from guildery_gateway.state import SOURCE
     SOURCE.ttl = 0   # chaque requête relit l'état
     return TestClient(app)
+
+
+class FakeGh:
+    """Le `gh` factice du PATH : `rows` {issue, open, merged, closed} (lignes telles que gh les rend), `fail` (le message dont gh sort en erreur,
+    ou "garbage" : une sortie illisible), `calls` (les arguments de chaque appel, depuis le dernier reset)."""
+    def __init__(self):
+        self._rows, self._fail = {}, ""
+
+    def _save(self):
+        FAKE_GH.write_text(json.dumps({"rows": self._rows, "fail": self._fail}))
+
+    @property
+    def rows(self):
+        owner = self
+
+        class Rows(dict):
+            def __setitem__(self, k, v):
+                super().__setitem__(k, v)
+                owner._rows = dict(self)
+                owner._save()
+
+            def update(self, *a, **k):
+                super().update(*a, **k)
+                owner._rows = dict(self)
+                owner._save()
+        return Rows(self._rows)
+
+    @property
+    def fail(self):
+        return self._fail
+
+    @fail.setter
+    def fail(self, v):
+        self._fail = v
+        self._save()
+
+    @property
+    def calls(self) -> list[tuple]:
+        try:
+            return [tuple(json.loads(x)) for x in Path(str(FAKE_GH) + ".calls").read_text().splitlines()]
+        except OSError:
+            return []
+
+    def reset(self):
+        self._rows, self._fail = {}, ""
+        FAKE_GH.unlink(missing_ok=True)
+        Path(str(FAKE_GH) + ".calls").unlink(missing_ok=True)
+
+
+@pytest.fixture()
+def fake_gh():
+    g = FakeGh()
+    g.reset()
+    yield g
+    g.reset()
