@@ -40,7 +40,9 @@ causes it>
 ## 2. The proposals — `memory/log/proposals/<day>.json`
 Valid JSON, exactly this shape, 1 to 4 proposals (plus at most one `kind: "ux"`,
 see the rules), most valuable first. `kind` is optional (`"process"` by
-default; `"ux"` = a change to the console, `bridge/console/*` / `bin/console`):
+default; `"ux"` = a change to the console v2, `console2/` and its gateway; the
+v1, `bin/console` / `bridge/console/*`, is on ice, `operating/ice.md`: never in
+`files`, no proposal targets it):
 ```json
 {"week_ending": "<YYYY-MM-DD>",
  "proposals": [{
@@ -93,7 +95,8 @@ grounds the proposal; `proof` is the change's own.
   back-and-forth between tabs). When it earns it, you may add **at most one**
   extra proposal with `"kind": "ux"` on top of the 1–4: cite the numbers
   (views, bounces, rage, errors, back-and-forth), and ground the change in
-  `bridge/console/*` (the mechanism behind the numbers, the lines to edit). No
+  `console2/app/` (the mechanism behind the numbers, the lines to edit; never
+  the v1, on ice). No
   usage, or numbers that don't point at a fix: no `ux` proposal.
 - Never propose weakening a non-negotiable of `constitution.md` (the Director
   owns `main`, budget reserve, privacy, traceability), widening the Guildery's

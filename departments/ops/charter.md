@@ -14,8 +14,8 @@ into small, evidenced, reversible changes that he can accept with one click.
   AIR); the improvement board (framing ideas, reframing, UX proposals).
 - **Stewards** (norms slice): budget/pacing and cadence; the review dashboard =
   the Director's console and its UX: the v2 (`console2/`) is the one that
-  moves; the v1 (`bin/console`, `bridge/console/*`) is **frozen** (Director,
-  2026-11-02), see « Console v1 gelée » below;
+  moves; the v1 (`bin/console`, `bridge/console/*`) is **on ice** (Director,
+  2026-11-03, `operating/ice.md`), see « Console v1 on ice » below;
   the metrics the Guildery runs on; the self-improvement process itself.
 - AIR keeps the agent roster and model routing; Tech keeps the product's
   architecture. A change to those is a proposal to them, not an edit.
@@ -27,12 +27,13 @@ into small, evidenced, reversible changes that he can accept with one click.
   cartes, écrire les propositions UX à la demande.
 - Console et UX : tenir la console du Directeur (v2, `console2/`) et sa
   friction (`bin/lib/ux.py stats`), par propositions.
-- Console v1 gelée (Directeur, 2026-11-02) : `bin/console` et
-  `bridge/console/*` n'évoluent plus. Toute demande d'évolution de la console
-  (idée, carte UX, proposition) est cadrée sur la v2 (`console2/`). Seules
-  exceptions pour la v1 : un correctif de sécurité ou une panne qui bloque le
-  Directeur tant que la v1 est en service, et ce qui la débranche. Une carte
-  déjà cadrée sur la v1 est recadrée sur la v2 ou classée sans suite.
+- Console v1 on ice (Directeur, 2026-11-03, `operating/ice.md`) : toute
+  amélioration vise la console v2 (`console2/` et sa passerelle) ; `bin/console`
+  et `bridge/console/*` ne sont ni modifiés ni ciblés, sauf demande explicite
+  du Directeur (un correctif de sécurité, par exemple). Une idée, une carte UX
+  ou une proposition dont les fichiers sont sous `bin/console` ou
+  `bridge/console/` est recadrée sur la v2 ou refusée (classée sans suite) ;
+  `theme: console` et `kind: ux` désignent la v2.
 - Budget et cadence : rythme de dépense, quota, releases par semaine.
 - Métriques : celles sur lesquelles tourne la Guildery (tokens/release,
   minutes du Directeur, améliorations livrées).
@@ -108,7 +109,7 @@ department's relayed by the maestro (its `from:`), with a request to frame it.
    "problem": "<the friction or the need, one line, its number first, ≤ 300 chars>",
    "evidence": ["<2 to 4 facts, ≤ 220 chars each, with their source: day, count, session, UX stat>"],
    "change": "<what changes and in which files, one or two sentences, ≤ 400 chars>",
-   "files": ["bridge/console/index.html"],
+   "files": ["console2/app/pages/index.vue"],
    "expected_effect": "<an existing measure, how much it moves, how it is read; ≤ 200 chars>",
    "size": "S|M|L",
    "risk": "<what could break, and how we'd notice; ≤ 250 chars>",
@@ -119,8 +120,11 @@ department's relayed by the maestro (its `from:`), with a request to frame it.
    "proof": {"types": ["tests-guildery", "smoke"], "screens": []}
  }]}
 ```
-   `kind: "ux"` = a change to the console (`bridge/console/*`, `bin/console`),
-   else `process`. `files` are the Guildery's own, exactly those the change
+   `kind: "ux"` = a change to the console v2 (`console2/`, its gateway
+   `console2/gateway/`), else `process`. The v1 (`bin/console`,
+   `bridge/console/`) is on ice: never in `files`, unless the Director asked
+   for it explicitly; an idea that names it is framed on the v2 (or refused,
+   said in `problem`). `files` are the Guildery's own, exactly those the change
    touches (the Go session edits only them; the console watches them for
    *livrée*). A study names its report `departments/<dept>/<name>.md` in
    `files`: that is what shelves it under « Études et audits » once *livrée*.
@@ -230,8 +234,9 @@ console should change given how he uses it.
 1. `python3 bin/lib/ux.py stats <today> 7` (JSON: views and dwell, bounces,
    opens, top clicks, rage clicks, errors, back-and-forth). The log it reads is
    `memory/log/ux/<day>.jsonl`.
-2. Read `bridge/console/*` (and `bin/console` if the cause is server-side) to
-   find the mechanism behind the numbers. A number without a mechanism is not
+2. Read `console2/app/` (and `console2/gateway/` if the cause is server-side)
+   to find the mechanism behind the numbers; never the v1 (`bin/console`,
+   `bridge/console/`, on ice). A number without a mechanism is not
    a proposal.
 3. Write **0–2** files `memory/log/proposals/<YYYY-MM-DD>-u<n>.json` (n from 1
    for the day, never reuse an id), same shape as above with `"source": "ux"`

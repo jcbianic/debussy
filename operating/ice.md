@@ -9,6 +9,10 @@ Ce qui est **conservé mais gelé** : le code reste dans le dépôt, rien ne le 
   `ops/launchd/app.guildery.console.plist`), et ses tests : `tests/console/*.py` (183 tests) et `tests/bin/test_console_*.py` (53 tests).
 - **Pourquoi** : la console v2 (`console2/` + la passerelle Python) la remplace ; la passerelle n'importe plus `bin/console` (le module `v1.py` n'existe plus).
 - **État** : l'agent launchd de la console v1 est désinstallé sur cette machine ; ses tests sont **sautés par défaut**.
+- **Règle** : toute amélioration (carte, idée, proposition UX, correctif) vise la console v2 (`console2/` et sa passerelle) ; la v1 n'est ni
+  modifiée ni ciblée, sauf demande explicite du Directeur (un correctif de sécurité, par exemple). Une carte dont les fichiers sont sous
+  `bin/console` ou `bridge/console/` est recadrée sur la v2 ou refusée ; `theme: console` et `kind: ux` désignent la v2 (`AGENTS.md`,
+  `departments/ops/charter.md`).
 - **Rejouer ses tests** : `GUILDERY_ICE=1 bin/test` (ou un fichier : `GUILDERY_ICE=1 python3 -m unittest tests.console.test_page`).
   Le drapeau est `tests/support.py` (`ICE`, décorateur `ice`).
 - **Dégeler** : retirer les `@ice` (ou ne plus définir `ICE`) rend ses tests à la suite normale ; rien d'autre n'est à changer.

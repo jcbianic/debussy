@@ -26,6 +26,14 @@ commits. `git worktree list` is the inventory; clean up what no running process
 uses (`git worktree remove`, never `--force` on uncommitted work). The same goes
 for every repository the Guildery works on.
 
+**Director, 2026-11-03 — the console.** Improvements concern the **console
+v2** (`console2/` and its gateway, `console2/gateway/`, `bin/console2`,
+`bin/gateway`); the **console v1** (`bin/console`, `bridge/console/`) is **on
+ice** (`operating/ice.md`): don't modify it or target it, unless the Director
+asks for it explicitly. A card, an idea or a fix whose files are under
+`bin/console` or `bridge/console/` is reframed on the v2 or refused;
+`theme: console` and `kind: ux` mean the v2.
+
 ## Procedure
 1. **Worktree**, inside the home's `.worktrees/`, one per task:
    `git -C "$GUILDERY_HOME" worktree add .worktrees/<slug> -b <slug> main`.
@@ -41,15 +49,19 @@ for every repository the Guildery works on.
    from a worktree, it hands over to it). One landing at a time (`runtime/land.lock`, 5 min
    wait at most); it rebases the branch on `main` in its worktree, checks the
    files the branch touches (`bash -n` on shell and `guildery.conf`,
-   `python3 -m py_compile`, `node --check` on `bridge/console/*.js` and
-   `bin/lib/*.mjs`, `jq empty` on `*.json`), runs `bin/test` (the tests under
+   `python3 -m py_compile`, `node --check` on `bin/lib/*.mjs` (and on
+   `bridge/console/*.js`, the v1 on ice, if a branch the Director asked for
+   touches it), `jq empty` on `*.json`), runs `bin/test` (the tests under
    `tests/`, hermetic, whatever the branch touches; the tests may evolve: deleting
    or renaming one is fine, the count is recorded in `land.ok`, not judged), fast-forwards `main`,
    setting aside only the touched files the home has modified (the home's
    other uncommitted changes, another task's or the Director's, are never
-   touched), restarts `guildery-console` (`bin/console`, `bin/lib/`,
-   `bridge/console/`) or `guildery-responder` (`bin/responder`) and checks they
-   are active, then removes the worktree and the branch. The tick,
+   touched), puts the console v2's build in place when `console2/` was touched
+   (built before the merge, `bin/console2 build`), restarts the units that run
+   the changed code (`guildery-gateway` and `guildery-console2` for the console
+   v2 and `bin/lib/`, `guildery-responder` for `bin/responder`) and checks they are active,
+   then removes the worktree and the branch. The v1's `guildery-console` is on
+   ice, not running: neither restarted nor judged. The tick,
    `bin/converse` and the other `bin/` scripts pick the change up at their next
    run. Each run is a `land.ok` / `land.refused` event in `memory/log/events/`.
    The checks are a floor: your own smoke test is still required. Exit codes:

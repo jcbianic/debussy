@@ -33,7 +33,7 @@ modules and the ports are in `operating/architecture.md`.
 | `bin/stack-portal` | the portal behind `bin/stack url`: logs the Director into a stack as a demo writer or a new one, which is how he switches release **→ Python: `src/guildery/service/stack_portal.py`; `bin/stack-portal.legacy` = way back.** |
 | `bin/serve-demo` | serves `bridge/review/` files read-only on `0.0.0.0:8904` behind a stable secret token (`runtime/serve-demo.token`, 0600, made at first use), with no time limit, so a link once sent keeps working across restarts (Director 2026-10-07). Run by `guildery-serve-demo.service`; `bin/serve-demo links [prefix…]` prints one link per file. Director-authorised (2026-10-01) for sending demos (videos, screenshots) since Discord can't carry attachments **→ Python: `src/guildery/service/demo.py`; `bin/serve-demo.legacy` = way back.** |
 | `bin/responder` | always-on Claude Code session with the `discord` channel plugin (inbound) |
-| `bin/console` | the Director's management page (see *Console*): `bin/console url` prints the link, `bin/console passwd` sets its login |
+| `bin/console` | the console v1, **on ice** (`operating/ice.md`: not served, don't modify or target it unless the Director asks; improvements go to the v2, `console2/`). It was the Director's management page (see *Console*): `bin/console url` printed the link, `bin/console passwd` set its login |
 | `bin/tls` | the console's HTTPS (see *Console*): creates the local authority once, signs the server certificate (397 days); `bin/tls renew` signs a new one **→ Python: `src/guildery/service/tls.py`; `bin/tls.bash` = way back.** |
 | `bin/voice` | the console's voice (see *Console*): `bin/voice setup` installs Whisper and the three Piper voices once under `VOICE_DIR`; `bin/voice transcribe <file>` prints the text; `bin/voice serve` is the console's resident dictation worker (JSON lines on stdin/stdout, no port); `bin/voice speak [--voice V] [--device cuda\|cpu] [--format wav\|opus] < text` writes the audio sentence by sentence; `bin/voice speak-serve` is the console's resident read-aloud worker (JSON lines and PCM frames on stdin/stdout, no port) |
 | `bin/observe` | the event log (see *Event log*): diffs the file state + release PRs into `memory/log/events/<day>.jsonl`; `observe stats <day> [days]` |
@@ -47,7 +47,7 @@ modules and the ports are in `operating/architecture.md`.
 | `ops/systemd/guildery-stack@.service` | one live stack (`bin/stack run <slug>`: backend + frontend), restarted by `bin/stack up` |
 | `ops/systemd/guildery-stack-portal.service` | the portal, `Restart=always` |
 | `ops/systemd/guildery-serve-demo.service` | the demo links (`bin/serve-demo`), `Restart=always` |
-| `ops/systemd/guildery-console.service` | the console v1, `Restart=always` (retired from the service, unit file kept with the v1 code) |
+| `ops/systemd/guildery-console.service` | the console v1, `Restart=always` (on ice, `operating/ice.md`: retired from the service, unit file kept with the v1 code) |
 | `ops/systemd/guildery-compact@.service` + `guildery-compact-{daily,weekly}.timer` | nightly 23:40 Paris, weekly Thursday 23:55 |
 | `ops/systemd/guildery-sync.{service,timer}` | `bin/sync` every 6 h (00/06/12/18:15 Paris, `Persistent=true`): pushes `main` (only `main`, never forced) to origin under `runtime/land.lock`; origin diverged: `sync.refused` + notify, nothing written; fetch/push failed: `sync.failed` + notify; pushed: `sync.ok` |
 
@@ -376,9 +376,12 @@ Director tests a release from his own machine (Director 2026-09-26/27):
 - Builders and reviewers never touch these stacks (builder.md hard limits).
 
 ## Console
-> **Console v1 (`bin/console`, `bridge/console/`): retired from the service, code kept pending the Director's decision.** What
-> runs for the Director is the console v2 (`bin/console2`, `bin/gateway`; `console2/`, see `operating/architecture.md` § 4). This
-> section describes the v1 as it was; where it says « the console », read it as the v1 unless it names the v2.
+> **Improvements concern the console v2** (`console2/` and its gateway: `console2/gateway/`, `bin/console2`, `bin/gateway`;
+> see `operating/architecture.md` § 4). **The console v1 (`bin/console`, `bridge/console/`) is on ice** (Director, 2026-11-03,
+> `operating/ice.md`): not served, its launchd agent uninstalled, its tests skipped; don't modify it or target it, unless the
+> Director asks for it explicitly. `theme: console` and `kind: ux` mean the v2. `bin/land` does not restart the v1's
+> `guildery-console` (not running: neither restarted nor judged). This section describes the v1 as it was; where it says « the
+> console », read it as the v1 unless it names the v2.
 
 `bin/console` serves one page on `CONSOLE_BIND:CONSOLE_PORT` (default the stack
 portal's reach, port 8905). `bin/console url` prints the link. Off loopback it

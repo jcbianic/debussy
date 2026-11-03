@@ -35,6 +35,10 @@ and the product with `gh pr view|list`, `gh issue view|list -R <repo>` and
 - **AIOps only** (self-improvement board): write framing files in
   `memory/log/proposals/`, as its charter (`departments/ops/charter.md`)
   prescribes: frame a dropped idea, reframe a card, write UX proposals.
+  The console is the v2 (`console2/` and its gateway): an idea or a card whose
+  files are under `bin/console` or `bridge/console/` (the v1, on ice,
+  `operating/ice.md`) is reframed on the v2 or refused, unless the Director
+  asked for the v1 explicitly; `theme: console` and `kind: ux` mean the v2.
 - No production, even read-only: never open a session to a production system
   (ssh, psql or any DB client, admin API, cloud CLI or console on a prod
   account). When production data would help, write the exact query or command
