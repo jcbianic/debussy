@@ -1,7 +1,12 @@
 <script setup lang="ts">
+import type { SwitchesView } from "../../contract-guildery/releases";
 const route = useRoute();
 const dock = useChatDock();
 const { gw, vThreads, card, agentsSwitch } = useConsole();
+// Le sélecteur Pause · Lecture · Avance rapide (proposition 2026-11-02-d1) sur une passerelle Guildery qui sert `pace-set` : il couvre la pause,
+// l'interrupteur des agents (le même PAUSE) s'efface devant lui ; la démo et un cœur qui ne le sert pas gardent l'interrupteur.
+const switchesView = useState<SwitchesView | null>("switches-view", () => null);
+const pace = computed(() => gw.live.value && (switchesView.value?.commands ?? []).includes("pace-set"));
 const cardId = useCardRoute();
 const dev = import.meta.dev;
 const mock = computed(() => useState("data-source").value === "mock");
@@ -49,7 +54,8 @@ const crumbs = computed(() => {
     <div class="right">
       <UTooltip :text="L.header.search" :kbds="['meta', 'K']"><UButton icon="i-lucide-search" variant="ghost" color="neutral" :aria-label="L.header.search" @click="search = true" /></UTooltip>
       <HeaderVitals />
-      <KillSwitch v-if="agentsSwitch" />
+      <PaceSelector v-if="gw.live.value" />
+      <KillSwitch v-if="agentsSwitch && !pace" />
       <UTooltip v-if="gw.has('conversations')" :text="waiting ? L.header.chatDockWaiting(waiting) : L.header.chatDock">
         <UButton icon="i-lucide-panel-right-open" variant="ghost" color="neutral" :aria-label="L.header.chatDockOpen" @click="dock.show()" />
       </UTooltip>

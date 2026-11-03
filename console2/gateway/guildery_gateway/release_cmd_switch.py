@@ -15,11 +15,12 @@ import re
 import subprocess
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Callable
 
-from guildery.domain import budget_order
+from guildery.domain import budget_order, moment
 from guildery.domain.switches import FLAG_OF, LINES, SWITCHES
+from guildery.repository.state_store import StateStore
 from guildery.service.budget import Budget
 from guildery.service.switches import Already, Halted, Switches
 
@@ -169,8 +170,82 @@ def budget_set(raw: dict) -> dict:
     return {"task": "budget"}
 
 
+# ── le sélecteur du header (proposition 2026-11-02-d1) : Pause, Lecture, Avance rapide, un geste sur PAUSE et operating/budget.json ──
+PACES = ("pause", "play", "ff")
+PACE_ALREADY = {"pause": "déjà en pause", "play": "déjà en lecture : en marche, au rythme normal",
+                "ff": "déjà en avance rapide : semaine et fenêtre de 5 h en « Tout consommer »"}
+
+
+def _levels() -> dict[str, budget_order.Level]:
+    """{niveau: sa consigne en vigueur} de operating/budget.json ; un niveau absent ou échu est « normal »."""
+    standing = Budget(_home()).read()
+    return {k: lv if standing and (lv := getattr(standing, k)) and lv.active else budget_order.Level() for k in budget_order.LEVELS}
+
+
+def pace() -> str:
+    """Où en est le sélecteur : pause tant que PAUSE (ou l'arrêt dur du quota) est là, ff quand les deux niveaux brûlent, play quand aucune consigne n'est en
+    vigueur, custom sinon (un niveau économe, un seul niveau qui brûle : Réglages › Interrupteurs dit lequel)."""
+    sw = switches()
+    if sw.on("PAUSE") or sw.on("HARDSTOP"):
+        return "pause"
+    modes = {lv.mode for lv in _levels().values()}
+    return "ff" if modes == {"burn"} else "play" if modes == {"normal"} else "custom"
+
+
+def _ff_until(key: str, kept: datetime | None, usage: dict, now: datetime) -> datetime:
+    """L'échéance d'un niveau mis à « Tout consommer » : celle que budget.json lui donne déjà (gardée), sinon sa propre remise à zéro (runtime/usage.json),
+    sinon celle de la fenêtre de 5 h, sinon maintenant + 5 h ; jamais au-delà de budget_order.MAX_DAYS."""
+    if kept:
+        return kept
+    def reset(k: str) -> datetime | None:
+        d = moment.parse((usage.get(k) or {}).get("resets_at") or "") if isinstance(usage.get(k), dict) else None
+        return d if d and now < d <= now + timedelta(days=budget_order.MAX_DAYS) else None
+    return reset("seven_day" if key == "week" else "five_hour") or reset("five_hour") or now + timedelta(hours=5)
+
+
+def pace_set(raw: dict) -> dict:
+    """Le sélecteur du header, un seul geste sur les deux fichiers : pause = operating/PAUSE (le budget reste) ; play = ni PAUSE ni arrêt dur (comme
+    « Reprendre ») et budget.json au rythme normal ; ff = ni PAUSE ni arrêt dur, semaine et fenêtre de 5 h en burn, chacune avec l'échéance que budget.json
+    lui donne déjà, sinon sa remise à zéro. Un niveau déjà où il doit être n'est pas réécrit : le governor n'apprend qu'un changement. Chaque bascule est un
+    événement `pace` (from, to) de memory/log/events, où se lit l'effet de la proposition."""
+    _only(raw, ("pace",))
+    to = raw.get("pace")
+    if to not in PACES:
+        raise Refused(400, refusal("invalid", "pace : pause, play ou ff", "pace"))
+    with _lock:
+        was = pace()
+        if was == to:
+            raise Refused(409, refusal("conflict", PACE_ALREADY[to]))
+        _write(lambda: _set_pace(to))
+        StateStore(_home()).log("pace", **{"from": was, "to": pace(), "by": "director via console2"})
+    return {"task": "pace"}
+
+
+def _set_pace(to: str) -> None:
+    sw = switches()
+    if to == "pause":
+        sw.turn("pause", False)
+        return
+    sw.path("PAUSE").unlink(missing_ok=True)   # ni `turn` (son réveil du tick s'ajouterait à celui du courrier) : le même geste que « Reprendre »
+    sw.path("HARDSTOP").unlink(missing_ok=True)
+    levels = _levels()
+    if to == "play" and any(lv.mode != "normal" for lv in levels.values()):
+        order = budget_order.Order(note="Lecture (header) : rythme normal")
+    elif to == "ff" and any(lv.mode != "burn" for lv in levels.values()):
+        now, store = datetime.now(timezone.utc), StateStore(_home())
+        usage, doc = store.read("runtime/usage.json"), store.read("operating/budget.json")
+        usage = usage if isinstance(usage, dict) else {}
+        mw = Budget(_home()).read().max_workers if isinstance(doc, dict) else None
+        order = budget_order.Order(*(budget_order.Level("burn", _ff_until(k, lv.until, usage, now)) for k, lv in levels.items()),
+                                   max_workers=mw, note="Avance rapide (header) : semaine et fenêtre de 5 h en burn")
+    else:
+        _wake()
+        return
+    Budget(_home(), settings=conf.settings(), post=mail.service().post, switches=sw).set(order)
+
+
 HANDLERS: dict[str, Callable[[dict], dict]] = {
-    "switch-set": switch_set, "line-set": line_set, "wake": wake, "budget-set": budget_set,
+    "switch-set": switch_set, "line-set": line_set, "wake": wake, "budget-set": budget_set, "pace-set": pace_set,
     "quota-reread": _refresh("quota-reread", "la lecture du quota", lambda: _usage_refresh()),
     "gh-refresh": _refresh("gh-refresh", "la relecture de GitHub", lambda: _gh_refresh()),
 }

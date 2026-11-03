@@ -17,7 +17,7 @@ from guildery.domain.switches import FLAG_OF, LINE_LABELS, LINES, SWITCHES
 from guildery.service.budget import Budget
 from guildery.service.switches import Switches
 
-from . import releases
+from . import release_cmd_switch as rcs, releases
 from .clock import iso, now_iso, utc
 from .models import View
 from .paths import state_home
@@ -25,7 +25,7 @@ from .release_commands import HANDLERS
 
 SwitchName = Literal["pause", "build", "discord", "verify"]
 LineName = Annotated[str, StringConstraints(pattern=r"^(improve|release:.+)$")]   # improve, ou release:<version ouverte>
-SWITCH_KINDS = ("switch-set", "line-set", "wake", "quota-reread", "gh-refresh", "budget-set")
+SWITCH_KINDS = ("switch-set", "line-set", "wake", "quota-reread", "gh-refresh", "budget-set", "pace-set")
 
 
 class SwitchView(View):
@@ -72,6 +72,7 @@ class SwitchesView(View):
     hardstop: StopView         # l'arrêt dur du quota hebdomadaire (bin/tick) : « Reprendre » le lève avec la pause
     lines: list[LineView]      # les lignes de production, arrêtées et relancées par line-set
     budget: BudgetView | None = None
+    pace: Literal["pause", "play", "ff", "custom"] = "play"   # le sélecteur du header (pace-set) : où il en est, lu des mêmes fichiers
     commands: list[str] | None = None
 
 
@@ -116,7 +117,7 @@ def view() -> SwitchesView:
         lines.append(LineView(line=line, label=LINE_LABELS[line], enabled=not off, since=since, text=text))
     lines += _release_lines()
     body = SwitchesView(rev="", at=now_iso(), switches=rows, hardstop=StopView(on=hs[0], since=hs[1], text=hs[2]),
-                        lines=lines, budget=_budget(home),
+                        lines=lines, budget=_budget(home), pace=rcs.pace(),
                         commands=[k for k in SWITCH_KINDS if k in HANDLERS] or None)
     body.rev = hashlib.sha1(json.dumps(body.model_dump(mode="json", exclude={"rev", "at"}), sort_keys=True, default=str).encode()).hexdigest()[:12]
     return body

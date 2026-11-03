@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseReleaseCommand } from "../../contract-guildery/releases.ts";
-import { SWITCHES, SWITCH_ORDER, budgetCommand, budgetForm, haltOf, isoToParis, parisToIso, switchCommand } from "./switches.ts";
+import { PACES, PACE_ORDER, SWITCHES, SWITCH_ORDER, budgetCommand, budgetForm, haltOf, isoToParis, paceCommand, paceTitle, parisToIso, switchCommand } from "./switches.ts";
 
 const view = (pause: boolean, hard = false) => ({ switches: [{ name: "pause" as const, enabled: pause, text: "paused by Director" }], hardstop: { on: hard, text: "quota" } });
 
@@ -52,4 +52,24 @@ test("le formulaire part de la consigne en vigueur ; un niveau expiré revient �
   assert.deepEqual(f.fiveHour, { mode: "normal", until: "d2", cap: "" });
   assert.equal(f.maxWorkers, "6");
   assert.equal(budgetForm(undefined, { week: "d1", fiveHour: "d2" }).week.until, "d1");
+});
+
+// Le sélecteur du header (proposition 2026-11-02-d1).
+test("pace-set : pause, play ou ff, rien d'autre", () => {
+  for (const p of PACE_ORDER) assert.deepEqual(parseReleaseCommand(paceCommand(p)), { kind: "pace-set", pace: p });
+  for (const bad of [{ kind: "pace-set" }, { kind: "pace-set", pace: "custom" }, { kind: "pace-set", pace: "ff", x: 1 }]) assert.throws(() => parseReleaseCommand(bad));
+});
+
+test("seules Pause et Avance rapide se confirment", () => {
+  assert.deepEqual(PACE_ORDER.filter((p) => PACES[p].confirm), ["pause", "ff"]);
+});
+
+test("le titre du segment en vigueur : l'arrêt de quota se nomme, l'avance rapide donne ses échéances", () => {
+  const when = (iso: string) => iso.slice(11, 16);
+  const ff = { switches: [{ name: "pause" as const, enabled: true }], hardstop: { on: false }, pace: "ff" as const,
+    budget: { week: { mode: "burn" as const, until: "2026-11-05T18:00:00Z", active: true }, fiveHour: { mode: "burn" as const, until: "2026-11-03T15:00:00Z", active: true } } };
+  assert.equal(paceTitle("ff", ff, when), "Avance rapide : semaine jusqu'à 18:00, fenêtre de 5 h jusqu'à 15:00");
+  assert.equal(paceTitle("play", ff, when), PACES.play.hint);
+  const stop = { switches: [{ name: "pause" as const, enabled: true }], hardstop: { on: true, text: "quota 95 %" }, pace: "pause" as const };
+  assert.equal(paceTitle("pause", stop, when), "Arrêt de quota (quota 95 %)");
 });

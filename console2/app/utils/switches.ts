@@ -1,4 +1,4 @@
-import type { BudgetMode, LineName, ReleaseCommand, SwitchesView, SwitchName } from "../../contract-guildery/releases";
+import type { BudgetMode, LineName, PaceName, PaceView, ReleaseCommand, SwitchesView, SwitchName } from "../../contract-guildery/releases";
 
 // Les interrupteurs de la v1 (Réglages › Interrupteurs), leurs libellés et ce qui demande une confirmation : la page de la v1 (bridge/console/app.js
 // togglePause, toggleBuild, toggleVerify, toggleDiscord) confirme avant de couper la pause, l'orchestre et les Répétitions, pas Discord.
@@ -24,6 +24,30 @@ export function haltOf(view: Pick<SwitchesView, "switches" | "hardstop">): { lab
 
 // La commande d'un interrupteur : `enabled` dit l'état voulu. « Reprendre » (pause) reste offert tant que l'arrêt dur dure.
 export const switchCommand = (name: SwitchName, enabled: boolean): ReleaseCommand => ({ kind: "switch-set", name, enabled });
+
+// Le sélecteur du header (proposition 2026-11-02-d1) : Pause · Lecture · Avance rapide, un geste sur PAUSE et operating/budget.json (`pace-set`).
+// Pause et Avance rapide se confirment (Avance rapide peut vider le quota de la semaine) ; Lecture part tout de suite.
+export type PaceMeta = { label: string; icon: string; hint: string; done: string; confirm?: string };
+export const PACES: Record<PaceName, PaceMeta> = {
+  pause: { label: "Pause", icon: "i-lucide-pause", hint: "Pause : rien de nouveau ne démarre, les sessions en cours continuent.", done: "La Guildery est en pause.",
+    confirm: "Mettre la Guildery en pause ? Rien de nouveau ne démarre (les sessions en cours continuent)." },
+  play: { label: "Lecture", icon: "i-lucide-play", hint: "Lecture : en marche, semaine et fenêtre de 5 h au rythme normal.", done: "En marche, au rythme normal." },
+  ff: { label: "Avance rapide", icon: "i-lucide-fast-forward", hint: "Avance rapide : en marche, semaine et fenêtre de 5 h en « Tout consommer » (arrêt à 99 %).", done: "Avance rapide : on consomme le quota.",
+    confirm: "Avance rapide ? Semaine et fenêtre de 5 h en « Tout consommer » jusqu'à leur échéance : le quota de la semaine peut être vidé (arrêt à 99 %)." },
+};
+export const PACE_ORDER: PaceName[] = ["pause", "play", "ff"];
+export const PACE_CUSTOM = "Consigne de budget sur mesure (Réglages › Interrupteurs) : choisis un rythme pour la remplacer.";
+export const paceCommand = (pace: PaceName): ReleaseCommand => ({ kind: "pace-set", pace });
+// Ce que dit le segment en vigueur : l'arrêt de quota se nomme, l'avance rapide donne ses échéances.
+export function paceTitle(p: PaceName, view: Pick<SwitchesView, "switches" | "hardstop" | "budget"> & { pace?: PaceView }, when: (iso: string) => string): string {
+  const h = haltOf(view);
+  if (p === "pause" && view.pace === "pause" && h) return `${h.label}${h.text ? ` (${h.text})` : ""}`;
+  if (p === "ff" && view.pace === "ff") {
+    const u = [["semaine", view.budget?.week?.until], ["fenêtre de 5 h", view.budget?.fiveHour?.until]].filter(([, x]) => x).map(([k, x]) => `${k} jusqu'à ${when(x!)}`);
+    return `Avance rapide${u.length ? ` : ${u.join(", ")}` : ""}`;
+  }
+  return PACES[p].hint;
+}
 
 // Les lignes de production (`SwitchesView.lines`, le nom vient de la passerelle) : le même interrupteur, l'arrêt se confirme. `improve` a ses mots ; une release (`release:<version>`) a les siens.
 export const LINES: Record<"improve", Omit<SwitchMeta, "label">> = {

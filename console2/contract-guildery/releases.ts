@@ -174,13 +174,17 @@ export type ReleaseCommand =
   | { kind: "wake" }                                                                          // = /api/wake : le governor cherche du travail maintenant
   | { kind: "quota-reread" }                                                                 // = /api/quota/refresh : relire le quota sans attendre le cache (autre kind que le `quota-refresh` du contrat vendu, que la passerelle ne sert pas)
   | { kind: "gh-refresh" }                                                                    // = /api/refresh : relire GitHub
-  | { kind: "budget-set"; week?: BudgetLevelSet; fiveHour?: BudgetLevelSet; maxWorkers?: number; note?: string }; // = /api/budget : un niveau absent est « normal » ; tout normal efface la consigne
+  | { kind: "budget-set"; week?: BudgetLevelSet; fiveHour?: BudgetLevelSet; maxWorkers?: number; note?: string } // = /api/budget : un niveau absent est « normal » ; tout normal efface la consigne
+  | { kind: "pace-set"; pace: PaceName };                                                       // le sélecteur du header (proposition 2026-11-02-d1) : pause = PAUSE ; play = ni PAUSE ni consigne ; ff = ni PAUSE, semaine et fenêtre en burn
 export const SWITCH_NAMES = ["pause", "build", "discord", "verify"] as const;
 export type SwitchName = (typeof SWITCH_NAMES)[number];
 export type LineName = "improve" | `release:${string}`;   // improve : l'auto-amélioration ; release:<version> : une release (ou un lot) ouverte
 export const RELEASE_LINE_PREFIX = "release:";
 export const RELEASE_LINE = /^release:[A-Za-z0-9._-]{1,40}$/;
 export const releaseLine = (version: string): LineName => `${RELEASE_LINE_PREFIX}${version}`;
+export const PACE_NAMES = ["pause", "play", "ff"] as const;
+export type PaceName = (typeof PACE_NAMES)[number];
+export type PaceView = PaceName | "custom";   // custom : une consigne sur mesure (un niveau économe, un seul niveau qui brûle), aucun des trois
 export const BUDGET_MODES = ["burn", "frugal", "normal"] as const;
 export type BudgetMode = (typeof BUDGET_MODES)[number];
 export type BudgetLevelSet = { mode: BudgetMode; until?: string; capPct?: number };   // until : date ISO, dans le futur, 8 jours au plus (refus de la v1 sinon)
@@ -190,7 +194,7 @@ export type AskChoice = (typeof ASK_CHOICES)[number];
 export const MAIL_KINDS: readonly ReleaseCommandKind[] = ["ask-answer", "ask-brief", "mail-send"];
 export const PULL_VERDICT_KINDS = ["approve", "changes", "question", "hold", "proof"] as const;
 export type PullVerdictKind = (typeof PULL_VERDICT_KINDS)[number];
-export const RELEASE_COMMAND_KINDS: readonly ReleaseCommandKind[] = ["release-plan-order", "release-plan-add", "release-plan-budget", "release-direction", "release-new", "grill-answer", "grill-visual", "grill-message", "review-answer", "ship-merge", "ask-answer", "ask-brief", "mail-send", "pr-verdict", "switch-set", "line-set", "wake", "quota-reread", "gh-refresh", "budget-set"];
+export const RELEASE_COMMAND_KINDS: readonly ReleaseCommandKind[] = ["release-plan-order", "release-plan-add", "release-plan-budget", "release-direction", "release-new", "grill-answer", "grill-visual", "grill-message", "review-answer", "ship-merge", "ask-answer", "ask-brief", "mail-send", "pr-verdict", "switch-set", "line-set", "wake", "quota-reread", "gh-refresh", "budget-set", "pace-set"];
 export const isReleaseCommandKind = (kind: unknown): kind is ReleaseCommandKind => typeof kind === "string" && (RELEASE_COMMAND_KINDS as readonly string[]).includes(kind);
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;        // une version (« 1.6.0 »), un lot (« auto-2026-10-26 »), un identifiant du plan (« p-… »)
@@ -364,6 +368,11 @@ export function parseReleaseCommand(raw: unknown): ReleaseCommand {
       const note = text("note", BUDGET_NOTE_MAX);
       return { kind, ...week ? { week } : {}, ...fiveHour ? { fiveHour } : {}, ...c.maxWorkers !== undefined ? { maxWorkers: c.maxWorkers as number } : {}, ...note?.trim() ? { note: note.trim() } : {} };
     }
+    case "pace-set": {
+      only(["pace"]);
+      if (!(PACE_NAMES as readonly unknown[]).includes(c.pace)) throw new ContractError("pace : pause, play ou ff", "pace");
+      return { kind, pace: c.pace as PaceName };
+    }
   }
 }
 
@@ -379,6 +388,7 @@ export type SwitchesView = {
   hardstop: StopView;      // l'arrêt dur du quota hebdomadaire (bin/tick) : « Reprendre » le lève avec la pause
   lines: LineView[];       // les lignes de production, chacune arrêtée et relancée par line-set (operating/NO_IMPROVE pour l'auto-amélioration, operating/RELEASE_OFF/<version> pour une release)
   budget?: BudgetView;
+  pace?: PaceView;                   // le sélecteur du header (pace-set), lu des mêmes fichiers ; absent d'une passerelle qui ne le sert pas
   commands?: ReleaseCommandKind[];   // ceux de ces kinds que la passerelle sert
 };
 
