@@ -1,7 +1,7 @@
-"""switches: what the flag files say, read in one place.
+"""switches: the flag files, read and written in one place.
 
-A switch is a flag file (domain/limits.FLAG_FILES: PAUSE, HARDSTOP, NO_BUILD, NO_IMPROVE, DISCORD_OFF,
-REMOTE_HOLD). Every caller used to redo the existence test, the guildery.conf path override (PAUSE_FILE,
+A switch is a flag file (domain/limits.FLAG_FILES: PAUSE, HARDSTOP, NO_BUILD, NO_IMPROVE, DISCORD_OFF, REMOTE_HOLD; and NO_VERIFY, which
+the verify worker reads alone). Every caller used to redo the existence test, the guildery.conf path override (PAUSE_FILE,
 HARDSTOP_FILE), the motif (the file's first non-empty line) and the refusal text. They ask here instead:
 
   on(flag) -> bool                 the file exists
@@ -10,16 +10,33 @@ HARDSTOP_FILE), the motif (the file's first non-empty line) and the refusal text
   path(flag) -> Path               where the flag lives (the override applied), for the one who writes or reads it whole
   flags() -> {name: motif}         every flag present: the `flags` of a limits.Snapshot
 
-The refusal text is domain/limits.flag_refusal's: one rule, not a copy. Files are read from the disk of `home`
-(a temporary folder is the fake in a test).
+and the Director's console turns them (the rules are domain/switches.py):
+
+  turn(name, on)                   cut (the flag says who and when) or restore (the flag goes) a switch or a line, with what the
+                                   gesture means: « Reprendre » lifts the quota's hard stop and wakes the tick, the Répétitions
+                                   back start a worker; a gesture already made raises `Already`, writing nothing
+  wake(drive=True)                 start the tick now; with `drive`, first ask the governor to put work in flight (`Halted`
+                                   while the Guildery is paused or at the quota's hard stop: it would have no effect)
+
+The refusal text is domain/limits.flag_refusal's: one rule, not a copy. Files are read from the disk of `home` (a temporary folder
+is the fake in a test); the tick is woken through a `Host` (a FakeHost in a test), `kick_verify` starts the verify worker (a
+recorder in a test), `clock` is an aware datetime. Only the console's writes need them: a reader builds `Switches(home)` alone.
 """
 from __future__ import annotations
 
+import subprocess
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 from guildery.domain import limits
+from guildery.domain import switches as rules
+from guildery.domain.moment import PARIS
+from guildery.repository.host import Host, for_platform
+from guildery.repository.state_store import StateStore
+
+TICK = "guildery-tick.service"
 
 _OVERRIDES = {"PAUSE": "PAUSE_FILE", "HARDSTOP": "HARDSTOP_FILE"}   # guildery.conf keys that move a flag file
 
@@ -31,11 +48,28 @@ class Held:
     since: float
 
 
+class Already(RuntimeError):
+    """`turn`: the switch is already as asked, nothing was written. The message is the sentence for the Director."""
+
+
+class Halted(RuntimeError):
+    """`wake`: the Guildery is paused or at the quota's hard stop, a drive would have no effect. The message is the sentence."""
+
+
 class Switches:
-    def __init__(self, home: Path | str, settings=None, runtime: Path | str | None = None):
+    def __init__(self, home: Path | str, settings=None, runtime: Path | str | None = None, *, host: Host | None = None,
+                 kick_verify: Callable[[], None] | None = None, clock: Callable[[], datetime] | None = None):
         self._home = Path(home)
         self._settings = settings
         self._runtime = Path(runtime) if runtime is not None else None
+        self._clock = clock or (lambda: datetime.now(PARIS))
+        self._store = StateStore(self._home, self._clock)
+        self._host, self._kick = host, kick_verify or self._kick_worker
+
+    def _tick_host(self) -> Host:
+        if self._host is None:
+            self._host = for_platform(self._home)   # the machine's (systemd or launchd), built when first needed
+        return self._host
 
     def path(self, flag: str) -> Path:
         key = _OVERRIDES.get(flag)
@@ -44,7 +78,7 @@ class Switches:
             return Path(over)
         if flag == "HARDSTOP" and self._runtime is not None:
             return self._runtime / "quota.hardstop"
-        return self._home / limits.FLAG_FILES[flag]
+        return self._home / (limits.FLAG_FILES.get(flag) or rules.EXTRA_FILES[flag])
 
     def on(self, flag: str) -> bool:
         return self.path(flag).exists()
@@ -72,6 +106,47 @@ class Switches:
             if h is not None:
                 out[name] = h.motif
         return out
+
+    def turn(self, name: str, on: bool) -> None:
+        """`name`: a console switch (domain/switches.SWITCHES) or line (LINES). Off: the flag is written (who, from where, when);
+        on: it goes. `Already` (nothing written) when it is as asked; OSError when the disk refuses."""
+        flag = rules.FLAG_OF.get(name)
+        if flag is None:
+            raise ValueError(f"unknown switch: {name}")
+        t = rules.transition(name, on, running=not self.on(flag), hardstop=self.on("HARDSTOP"))
+        if t.already:
+            raise Already(t.already)
+        if on:
+            self.path(flag).unlink(missing_ok=True)
+        else:
+            self._store.write(self.path(flag), rules.off_line(name, self._clock()))
+        if t.lift_hardstop:
+            self.path("HARDSTOP").unlink(missing_ok=True)   # « Reprendre » lifts the quota's hard stop too (bin/tick laid it)
+        if t.wake_tick:
+            self.wake(drive=False)
+        if t.kick_verify:
+            self._kick()
+
+    def wake(self, drive: bool = True) -> None:
+        """The tick now, by its service, without waiting (the Host never raises). `drive`: the governor first gets the mail the
+        tick itself writes every DRIVE_EVERY_MIN, asking for work in flight; `Halted` (nothing written) while paused or at the hard stop."""
+        if drive:
+            why = rules.halt_reason(pause=self.on("PAUSE"), hardstop=self.on("HARDSTOP"))
+            if why:
+                raise Halted(rules.halted_text(why))
+            self._store.post("governor", "drive", rules.DRIVE_ASK, "drive")
+        self._tick_host().start(TICK)
+
+    def _kick_worker(self) -> None:
+        """`bin/verify kick`, detached, when the Répétitions come back: the worker in a service of its own, with the Guildery's
+        environment; one already alive: nothing starts. A launch that fails is no error of the write (the next tick kicks again)."""
+        try:
+            log = self._home / "runtime/logs/verify.log"
+            log.parent.mkdir(parents=True, exist_ok=True)
+            with open(log, "a") as out:
+                subprocess.Popen([str(self._home / "bin/verify"), "kick"], stdin=subprocess.DEVNULL, stdout=out, stderr=out, start_new_session=True)
+        except OSError:
+            pass
 
 
 def _first_line(text: str) -> str:

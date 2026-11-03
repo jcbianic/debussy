@@ -3,11 +3,15 @@ import os
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from guildery.domain import limits  # noqa: E402
-from guildery.service.switches import Switches  # noqa: E402
+from guildery.repository.host_fake import FakeHost  # noqa: E402
+from guildery.service.switches import Already, Halted, Switches  # noqa: E402
+
+NOW = datetime(2026, 11, 3, 12, 0, 0, tzinfo=timezone.utc)
 
 
 class _Conf:
@@ -84,6 +88,128 @@ class SwitchesTest(unittest.TestCase):
         v = limits.allow(limits.Action("improve"), snap)
         self.assertEqual(v.reason, Switches(self.home).refusal("NO_IMPROVE"))
         self.assertEqual(v.cause, "NO_IMPROVE")
+
+
+class TurnTest(unittest.TestCase):
+    """The console's gestures: the flag files the v1 page writes, the effects of « Reprendre », the drive wake. No real clock, tick or worker."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.home = Path(self._tmp.name)
+        self.host, self.kicks = FakeHost(), []
+        self.sw = Switches(self.home, host=self.host, kick_verify=lambda: self.kicks.append(1), clock=lambda: NOW)
+
+    def tree(self):
+        return sorted(str(p.relative_to(self.home)) for p in self.home.rglob("*") if p.is_file())
+
+    def test_a_switch_is_cut_and_restored_like_the_v1_page_does(self):
+        for name, rel in (("pause", "operating/PAUSE"), ("build", "operating/NO_BUILD"), ("discord", "operating/DISCORD_OFF"),
+                          ("verify", "operating/NO_VERIFY"), ("improve", "operating/NO_IMPROVE")):
+            with self.subTest(name):
+                flag = self.home / rel
+                self.sw.turn(name, False)
+                self.assertIn("by Director via console" if name != "improve" else "par le Director via la console", flag.read_text())
+                self.assertTrue(flag.read_text().rstrip().endswith("2026-11-03T13:00:00+01:00"))   # the time, in Paris
+                with self.assertRaises(Already):
+                    self.sw.turn(name, False)
+                self.sw.turn(name, True)
+                self.assertFalse(flag.exists())
+                with self.assertRaises(Already):
+                    self.sw.turn(name, True)
+
+    def test_the_sentences_of_a_gesture_already_made(self):
+        for name, on, text in (("pause", True, "déjà en marche : rien n'est en pause"), ("build", True, "l'orchestre est déjà en marche"),
+                               ("discord", True, "Discord est déjà allumé"), ("verify", True, "les Répétitions sont déjà en marche"),
+                               ("improve", True, "l'auto-amélioration est déjà en marche")):
+            with self.assertRaises(Already) as caught:
+                self.sw.turn(name, on)
+            self.assertEqual(str(caught.exception), text)
+
+    def test_a_gesture_already_made_writes_nothing_and_wakes_nobody(self):
+        self.sw.turn("pause", False)
+        before = (self.tree(), (self.home / "operating/PAUSE").read_text())
+        with self.assertRaises(Already):
+            self.sw.turn("pause", False)
+        self.assertEqual((self.tree(), (self.home / "operating/PAUSE").read_text()), before)
+        self.assertEqual(self.host.calls, [])
+
+    def test_a_flag_cut_elsewhere_is_restored_from_here_and_keeps_its_motif_until_then(self):
+        (self.home / "operating").mkdir()
+        (self.home / "operating/NO_IMPROVE").write_text("réécriture en cours\n")
+        with self.assertRaises(Already):
+            self.sw.turn("improve", False)
+        self.assertEqual((self.home / "operating/NO_IMPROVE").read_text(), "réécriture en cours\n")
+        self.sw.turn("improve", True)
+        self.assertFalse((self.home / "operating/NO_IMPROVE").exists())
+
+    def test_resuming_lifts_the_quota_hard_stop_too_and_wakes_the_tick(self):
+        (self.home / "runtime").mkdir()
+        (self.home / "runtime/quota.hardstop").write_text("quota hebdo à 99 %\n")
+        self.sw.turn("pause", True)   # no PAUSE, but the hard stop lasts: « Reprendre » acts
+        self.assertFalse((self.home / "runtime/quota.hardstop").exists())
+        self.assertEqual(self.host.calls, [("start", "guildery-tick.service")])
+        with self.assertRaises(Already):
+            self.sw.turn("pause", True)
+
+    def test_resuming_after_a_pause_wakes_the_tick_once(self):
+        self.sw.turn("pause", False)
+        self.assertEqual(self.host.calls, [])   # cutting wakes nobody
+        self.sw.turn("pause", True)
+        self.assertEqual(self.host.calls, [("start", "guildery-tick.service")])
+
+    def test_only_the_repetitions_coming_back_start_a_worker(self):
+        self.sw.turn("verify", False)
+        self.assertEqual(self.kicks, [])
+        self.sw.turn("verify", True)
+        self.assertEqual(self.kicks, [1])
+        for name in ("build", "discord", "improve"):
+            self.sw.turn(name, False)
+            self.sw.turn(name, True)
+        self.assertEqual(self.kicks, [1])
+
+    def test_an_unknown_switch_is_a_value_error(self):
+        with self.assertRaises(ValueError):
+            self.sw.turn("hardstop", False)
+
+    def test_the_wake_mails_the_governor_the_drive_the_tick_writes_then_starts_the_tick(self):
+        self.sw.wake()
+        [mail] = (self.home / "runtime/mailboxes/governor").glob("*-drive.md")
+        self.assertTrue(mail.read_text().startswith("from: drive\n"))
+        self.assertIn("governor.md § Drive", mail.read_text())
+        self.assertEqual(self.host.calls, [("start", "guildery-tick.service")])
+
+    def test_the_wake_is_refused_while_paused_or_at_the_hard_stop_and_writes_nothing(self):
+        self.sw.turn("pause", False)
+        before = self.tree()
+        with self.assertRaises(Halted) as caught:
+            self.sw.wake()
+        self.assertEqual(str(caught.exception), "La Guildery est à l'arrêt (en pause) : reprends d'abord")
+        self.sw.turn("pause", True)
+        (self.home / "runtime").mkdir(exist_ok=True)
+        (self.home / "runtime/quota.hardstop").write_text("stop\n")
+        with self.assertRaises(Halted) as caught:
+            self.sw.wake()
+        self.assertIn("arrêt de quota", str(caught.exception))
+        self.assertEqual([p for p in self.tree() if "mailboxes" in p], [p for p in before if "mailboxes" in p])
+        self.assertEqual(self.host.calls, [("start", "guildery-tick.service")])   # the one of « Reprendre »
+
+    def test_a_tick_wake_without_a_drive_asks_nobody_and_ignores_a_pause(self):
+        self.sw.turn("pause", False)
+        self.sw.wake(drive=False)
+        self.assertEqual(self.host.calls, [("start", "guildery-tick.service")])
+        self.assertEqual([p for p in self.tree() if "mailboxes" in p], [])
+
+    def test_a_disk_that_refuses_is_an_os_error_for_the_caller(self):
+        (self.home / "operating").write_text("a file where the folder should be")
+        with self.assertRaises(OSError):
+            self.sw.turn("pause", False)
+
+    def test_the_flag_of_the_verify_worker_reads_like_the_others(self):
+        self.sw.turn("verify", False)
+        self.assertTrue(self.sw.on("NO_VERIFY"))
+        self.assertIn("répétitions off", self.sw.held("NO_VERIFY").motif)
+        self.assertNotIn("NO_VERIFY", self.sw.flags())   # the limits' snapshot does not know it
 
 
 if __name__ == "__main__":
