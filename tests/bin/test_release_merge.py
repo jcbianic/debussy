@@ -10,6 +10,7 @@ from unittest import mock
 from tests.support import load_script, tmp_home
 
 RM = load_script("release-merge")
+from guildery.repository.github_fake import FakeGithub   # noqa: E402  (bin/release-merge put src/ on sys.path)
 
 PR, SHA, OLD = 2350, "0123456789abcdef0123456789abcdef01234567", "fedcba9876543210fedcba9876543210fedcba98"
 APPROVED = "2026-10-08T12:00:00Z"
@@ -24,21 +25,13 @@ class ReleaseMerge(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
         self.view = {"number": PR, "state": "OPEN", "isDraft": False, "mergeable": "MERGEABLE",
-                     "baseRefName": "release/1.3.14", "headRefOid": SHA}
-        self.calls = []
-        p = mock.patch.object(RM, "gh", self.gh)
+                     "baseRefName": "release/1.3.14", "headRefOid": SHA, "mergeCommit": {"oid": "9" * 40}}
+        self.fake = FakeGithub("o/inklyne", prs=[self.view])   # the row is the test's: it edits it
+        p = mock.patch.object(RM, "GH", self.fake)
         p.start()
         self.addCleanup(p.stop)
         self.green(SHA)
         self.says("approve", APPROVED, box="to-governor")
-
-    def gh(self, *args):
-        self.calls.append(args)
-        if args[:2] == ("pr", "view"):
-            return "9" * 40 if "mergeCommit" in args else json.dumps(self.view)
-        if args[:2] == ("pr", "merge"):
-            return ""
-        raise AssertionError(f"unexpected gh {args}")
 
     def green(self, sha):
         (self.home / f"runtime/verify/results/1-pr{PR}-{sha[:8]}.json").write_text(
@@ -66,7 +59,7 @@ class ReleaseMerge(unittest.TestCase):
         return code, " ".join(str(c.args[0]) for c in out.call_args_list)
 
     def merges(self):
-        return [c for c in self.calls if c[:2] == ("pr", "merge")]
+        return list(self.fake.merged)
 
     def events(self):
         return [json.loads(l) for f in (self.home / "memory/log/events").glob("*.jsonl") for l in f.read_text().splitlines()]
@@ -85,7 +78,7 @@ class ReleaseMerge(unittest.TestCase):
     def test_every_rule_holds_squash_merges_the_checked_head(self):
         code, out = self.run_()
         self.assertEqual(code, 0, out)
-        self.assertEqual(self.merges(), [("pr", "merge", str(PR), "-R", RM.REPO, "--squash", "--match-head-commit", SHA)])
+        self.assertEqual(self.merges(), [(PR, SHA)])
         self.assertIn(f"merged #{PR} → release/1.3.14 (99999999)", out)
         [e] = self.events()
         self.assertEqual((e["kind"], e["base"], e["head"]), ("release.merge.ok", "release/1.3.14", SHA))
@@ -102,7 +95,7 @@ class ReleaseMerge(unittest.TestCase):
         for base in ("main", "auto/2026-10-08"):
             with self.subTest(base=base):
                 self.view["baseRefName"] = base
-                self.calls.clear()
+                self.fake.merged.clear()
                 code, out = self.run_("--check")
                 self.assertEqual(code, 1)
                 self.assertIn(f"base {base} is not release/<x.y.z>", out)
@@ -150,12 +143,10 @@ class ReleaseMerge(unittest.TestCase):
         self.refused(f"no green ci-fast on {OLD[:8]}")
         self.green(OLD)
         self.assertEqual(self.run_()[0], 0)
-        self.assertEqual(self.merges(), [("pr", "merge", str(PR), "-R", RM.REPO, "--squash", "--match-head-commit", OLD)])
+        self.assertEqual(self.merges(), [(PR, OLD)])
 
     def test_gh_failure_is_an_error(self):
-        def broken(*args):
-            raise RuntimeError("gh pr view: HTTP 502")
-        with mock.patch.object(RM, "gh", broken), mock.patch("sys.stderr"):
+        with mock.patch.object(RM, "GH", FakeGithub(fail="HTTP 502")), mock.patch("sys.stderr"):
             self.assertEqual(RM.main([str(PR)]), 2)
         [e] = self.events()
         self.assertEqual(e["reasons"], ["error: gh pr view: HTTP 502"])

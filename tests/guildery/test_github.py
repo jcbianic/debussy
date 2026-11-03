@@ -163,7 +163,7 @@ class GhCliContract(Contract, unittest.TestCase):
         self.gh = GhCli("o/r", exe=str(self.exe), clock=lambda: self.clock[0])
 
     def written(self):
-        return [(a[2], a[3], dict(f.split("=", 1) for f in a[4::2]).copy()) for a in self.calls() if a[0] == "api" and "-X" in a]
+        return [(a[2], a[3], dict(f.split("=", 1) for f in a[5::2]).copy()) for a in self.calls() if a[0] == "api" and "-X" in a]
 
     def calls(self):
         log = self.tmp / "log"

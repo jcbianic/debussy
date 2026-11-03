@@ -59,7 +59,8 @@ class FakeGithub:
             raise GithubError(f"gh pr merge: #{n} is not open")
         if pr.get("headRefOid") != sha:
             raise GithubError(f"gh pr merge: head of #{n} is not {sha}")
-        pr["state"], pr["mergeCommit"] = "MERGED", {"oid": "merge-" + sha}
+        pr["state"] = "MERGED"
+        pr.setdefault("mergeCommit", {"oid": "merge-" + sha})
         self.merged.append((n, sha))
 
     def edit_body(self, n, body):
@@ -72,7 +73,10 @@ class FakeGithub:
     def _enter(self, verb: str, *args) -> None:
         self.calls.append((verb, *args))
         if self.fail:
-            raise GithubError(f"gh {verb}: {self.fail}")
+            raise GithubError(f"gh {_CMD[verb]}: {self.fail}")
+
+
+_CMD = {"prs": "pr list", "pr": "pr view", "issues": "issue list", "api": "api", "merge": "pr merge", "edit_body": "pr edit"}
 
 
 def _project(row: dict, fields: str) -> dict:
