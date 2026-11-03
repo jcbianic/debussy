@@ -14,6 +14,8 @@ from guildery_gateway.app import app
 FAKE = """#!/bin/sh
 case "$1" in
   serve|speak-serve) echo "voice: pas installé" >&2; exit 2 ;;
+  status) echo '{"dir": "/v", "dictation": false, "reading": false, "gpu": ""}' ;;
+  setup) echo "installation"; exit 0 ;;
   transcribe) echo '{"text": "bonjour la passerelle", "audio_s": 1.0}' ;;
   speak) cat >/dev/null; printf 'RIFFun'; printf 'deux' ;;
 esac
@@ -26,7 +28,7 @@ def fake_voice(tmp_path, monkeypatch):
     fake = tmp_path / "voice"
     fake.write_text(FAKE)
     fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
-    monkeypatch.setattr(voice, "_voice", voice.Voice(fake, tmp_path / "lexicon.tsv"))   # le service de ce processus, sur le faux bin/voice
+    monkeypatch.setattr(voice, "_voice", voice.Voice(fake, tmp_path / "lexicon.tsv", setup_log=tmp_path / "setup.log"))   # le service de ce processus, sur le faux bin/voice
     COOKIE["v"] = signed_cookie(write_credentials())
     monkeypatch.setattr(auth, "_bind", "0.0.0.0")
     yield
@@ -94,3 +96,45 @@ def test_speak_reads_the_guildery_message_on_disk_never_the_pages_text(monkeypat
 def test_warm_never_waits_and_refuses_an_unknown_voice():
     assert gw().post("/api/voice/warm", json={}).status_code == 204
     assert gw().post("/api/voice/warm", json={"voice": "nope"}).status_code == 400
+
+
+def test_the_extensions_page_lists_the_modules_and_the_voice_state():
+    d = gw().get("/api/extensions").json()
+    rows = {e["id"]: e for e in d["extensions"]}
+    assert {"voix", "discord", "vpn"} <= set(rows)
+    assert rows["voix"]["on"] and not rows["voix"]["switchable"]
+    assert rows["voix"]["voice"] == {"dir": "/v", "dictation": False, "reading": False, "gpu": "", "setup": {"state": "idle", "tail": []}}
+    assert "voice" not in rows["discord"] and d["commands"] == ["voice-setup"] and d["rev"]
+    assert "extensions-registry" in gw().get("/api/state").json()["features"]
+
+
+def test_a_module_with_a_switch_is_off_when_guildery_conf_says_so(monkeypatch):
+    from guildery_gateway import extensions
+    monkeypatch.setattr(extensions, "settings", lambda: type("S", (), {"words": lambda self, k: ["discord"]})())
+    rows = {e["id"]: e for e in extensions.view()["extensions"]}
+    assert (rows["discord"]["on"], rows["discord"]["switchable"], rows["vpn"]["on"]) == (False, True, True)
+
+
+def test_the_setup_starts_in_the_background_once():
+    import time
+    r = gw().post("/api/voice/setup", json={})
+    assert (r.status_code, r.json()) == (202, {"ok": True})
+    for _ in range(100):
+        s = gw().get("/api/extensions").json()["extensions"]
+        state = next(e for e in s if e["id"] == "voix")["voice"]["setup"]
+        if state["state"] == "done":
+            break
+        time.sleep(0.1)
+    assert state == {"state": "done", "tail": ["installation", "voice-setup: exit 0"]}
+
+
+def test_the_setup_has_the_writes_guards_and_refuses_when_installed(tmp_path, monkeypatch):
+    kw = {"json": {}}
+    assert gw(session=False).post("/api/voice/setup", **kw).status_code == 401
+    assert gw(headers={"origin": "http://evil.example"}).post("/api/voice/setup", **kw).status_code == 403
+    done = tmp_path / "voice"
+    done.write_text(FAKE.replace('"dictation": false, "reading": false', '"dictation": true, "reading": true'))
+    done.chmod(0o755)
+    monkeypatch.setattr(voice, "_voice", voice.Voice(done, tmp_path / "l.tsv", setup_log=tmp_path / "s.log"))
+    r = gw().post("/api/voice/setup", **kw)
+    assert r.status_code == 409 and "déjà installée" in r.json()["error"]

@@ -11,7 +11,7 @@ import threading
 
 from guildery.service.ledger import Ledger
 from guildery.service.talk import Message
-from guildery.service.voice import MAX_BYTES, Cut, Refused, Voice  # noqa: F401  (Refused et Cut : ce que la route attrape)
+from guildery.service.voice import MAX_BYTES, Cut, Refused, Voice, parse_from  # noqa: F401  (Refused et Cut : ce que la route attrape)
 
 from .mail import service as talk_service
 from .paths import CODE_ROOT, state_home

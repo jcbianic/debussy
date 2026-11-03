@@ -1,7 +1,7 @@
 import { providesFeature } from "../utils/features";
 import { createPcmStream, voiceFailure } from "../utils/voice";
 
-// L'extension Voix (bin/lib/voice_ext.py, relayée par /api/voice/*) : dictée du brouillon et lecture à voix haute d'un message de Guildery.
+// L'extension Voix (guildery.service.voice, relayée par /api/voice/*) : dictée du brouillon et lecture à voix haute d'un message de Guildery.
 // Rien n'est gardé : l'enregistrement part au cœur et n'existe plus ensuite, l'audio lu passe par la mémoire de la page.
 const HEADERS = { "X-Guildery": "1" };
 const MAX_DICTATION_MS = 170_000;   // bin/voice refuse plus de 3 min (413)

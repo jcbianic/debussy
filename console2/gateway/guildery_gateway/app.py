@@ -23,6 +23,7 @@ from . import consumption as cons_mod
 from . import switches as switches_mod
 from . import voice as voice_mod
 from . import detail as detail_mod
+from . import extensions as ext_mod
 from . import host as host_mod
 from . import journal
 from . import loops as loops_mod
@@ -182,6 +183,12 @@ def consumption(days: str | None = None) -> JSONResponse:
     if n is None:
         return respond({"ok": False, "error": {"code": "invalid", "message": f"days : entier entre 1 et {cons_mod.DAYS_MAX}", "field": "days"}}, 400)
     return respond({"days": n, "rows": [r.dump() for r in cons_mod.rows(SOURCE.pair().sessions, n)]})
+
+
+@app.get("/api/extensions")
+def extensions() -> JSONResponse:
+    """Les extensions de l'instance (extensions.py) : les modules de operating/modules.json, et l'état de la voix (installée, installation en cours)."""
+    return respond(ext_mod.view())
 
 
 @app.get("/api/switches")
@@ -358,7 +365,7 @@ async def voice_transcribe(request: Request, partial: str = "") -> Response:
     `{segments, audio_s}` de l'enregistrement jusqu'ici (dictée en direct). Pas de Content-Type imposé : c'est de l'audio."""
     voice = voice_mod.service()
     is_partial = partial == "1"
-    from_s = voice.parse_from(is_partial, request.query_params.get("from", "0"))
+    from_s = voice_mod.parse_from(is_partial, request.query_params.get("from", "0"))
     try:
         await guard_write(request, content_type=None)
         if from_s < 0:
@@ -407,3 +414,18 @@ async def voice_speak(request: Request) -> Response:
         finally:
             await run_in_threadpool(chunks.close)
     return StreamingResponse(stream(), media_type="audio/wav", headers={"cache-control": "no-store", "x-content-type-options": "nosniff"})
+
+
+@app.post("/api/voice/setup")
+async def voice_setup(request: Request) -> Response:
+    """Lance `bin/voice setup` en arrière-plan (le venv, Whisper et les trois voix : plusieurs Go). 202 ; 409 si elle tourne déjà ou si la voix
+    est installée. L'état se lit sur GET /api/extensions."""
+    voice = voice_mod.service()
+    try:
+        await voice_json(request)
+        await run_in_threadpool(voice.install)
+        return respond({"ok": True}, 202)
+    except commands.Refused as r:
+        return voice_error(r.status, r.receipt["error"]["message"])
+    except voice_mod.Refused as r:
+        return voice_error(r.status, r.msg)

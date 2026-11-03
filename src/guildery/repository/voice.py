@@ -3,6 +3,7 @@
     DictationWorker(binary)   `bin/voice serve`, kept loaded between dictations: ask, why, stop
     ReadingWorker(binary)     `bin/voice speak-serve`, the loaded Piper voices: warm, ask, frame, line, why, stop
     SpeakProcess(argv)        `bin/voice speak`, one reading by a process of its own: start, read, end
+    SetupRun(binary, log)     `bin/voice setup`, the install, detached from the caller: start, running, tail
     wav_header(rate)          the header of a WAV stream
 
 A worker that cannot start, or fails, is not tried again for `retry_s`: the caller falls back to the one-shot process.
@@ -247,3 +248,44 @@ class SpeakProcess:
         self._reader.join(5)
         self._proc.stdout.close()
         return code, self._errs
+
+
+class SetupRun:
+    """`bin/voice setup` (the venv, Whisper and the three voices: several GB, minutes) run detached, its output appended to `log`
+    with a last line `voice-setup: exit <code>` when it ends. It outlives the caller: `running` also finds a run of an earlier
+    process by its pid file (`log` + `.pid`)."""
+
+    def __init__(self, binary: Path | str, log: Path | str):
+        self._bin, self._log = str(binary), Path(log)
+        self._pidfile = self._log.with_suffix(".pid")
+        self._proc: subprocess.Popen | None = None
+
+    def start(self) -> bool:
+        """False when a run is under way or `bin/voice` cannot start."""
+        if self.running():
+            return False
+        self._log.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            with open(self._log, "w") as out:   # a new run, a new log
+                self._proc = subprocess.Popen(["sh", "-c", '"$0" setup; echo "voice-setup: exit $?"', self._bin], stdin=subprocess.DEVNULL,
+                                              stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+        except OSError:
+            return False
+        self._pidfile.write_text(str(self._proc.pid))
+        return True
+
+    def running(self) -> bool:
+        if self._proc is not None:
+            return self._proc.poll() is None
+        try:
+            os.kill(int(self._pidfile.read_text()), 0)
+        except (OSError, ValueError):
+            return False
+        return True
+
+    def tail(self, n: int = 12) -> list[str]:
+        """The last `n` lines of the log, [] when there was no run."""
+        try:
+            return self._log.read_text(errors="replace").splitlines()[-n:]
+        except OSError:
+            return []

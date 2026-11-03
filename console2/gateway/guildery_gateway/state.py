@@ -264,7 +264,7 @@ class Source:
             versions=Versions(), incidents=[], capabilities=list(CAPABILITIES),
             unavailable=[f for f in FUTURE_FEATURES if f not in produced],
             # Les Réglages ne valent que par déclaration positive (providesFeature) : settings-read est nommé ici, toujours servi (settings.py).
-            features=[*(["releases"] if rel_mod.available() else []), "settings-read", *(["voice"] if voice_mod.available() else [])],
+            features=[*(["releases"] if rel_mod.available() else []), "settings-read", "extensions-registry", *(["voice"] if voice_mod.available() else [])],
             agents=agents_view(), sessionsRunning=shown, sessionsWhere={"local": shown, "cloud": 0},
             quota=quota_mod.quota_view(), stats=stats_mod.stats_view(cards, views, lands), brand=brand_view(),
         )

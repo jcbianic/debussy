@@ -1,11 +1,13 @@
 """voice: the Voix extension (operating/modules.json, id `voix`): dictation (Whisper) and read-aloud (Piper), with no HTTP in it.
 Each console only does the transport.
 
-  parse_from(partial, raw)          the `from` of a partial pass: seconds into the recording, -1 when unreadable or out of range
+  parse_from(partial, raw)          (module) the `from` of a partial pass: seconds into the recording, -1 when unreadable or out of range
   transcribe(audio, partial, from_s) {text}, or {segments, audio_s} for a partial pass; raises Refused
   speak_request(d, message_body)    (voice, sample, text) of a reading request; raises Refused
   speak(voice, text, sample)        an iterator of WAV chunks: Refused before the first one, Cut after it
   warm(voice)                       the read-aloud worker woken, never waited for; raises Refused (unknown voice)
+  status()                          what is installed and the install's state (`bin/voice status`, the setup run)
+  install()                         `bin/voice setup` started in the background; raises Refused (already running, or installed)
   close()                           the workers stopped
 
 `bin/voice` does the work (setup, Whisper, Piper); `repository.voice` keeps its two resident workers; this holds the locks that make
@@ -30,7 +32,7 @@ from typing import Callable, Iterator, Mapping
 from guildery.domain.speakable import lexicon_of, speakable
 from guildery.repository import command
 from guildery.repository.settings import Settings
-from guildery.repository.voice import DictationWorker, ReadingWorker, SpeakProcess, wav_header
+from guildery.repository.voice import DictationWorker, ReadingWorker, SetupRun, SpeakProcess, wav_header
 
 MAX_BYTES, TIMEOUT = 4 * 1024 * 1024, 60   # 3 min of audio at most: bin/voice refuses longer (code 4)
 PARTIAL_TIMEOUT = 20   # s for a partial pass (beam 1: 0.1 to 1 s once loaded); its loading has TIMEOUT
@@ -39,6 +41,15 @@ VOICES = ("fr_FR-siwis-medium", "fr_FR-upmc-medium", "fr_FR-tom-medium")   # bin
 SAMPLE = "Bonjour, je suis la voix de la Guildery. Voici le point de la journée."   # a voice's sample (the page's choice)
 SPEAK_TIMEOUT = 300    # s; 1 528 characters took 1.6 s on the GPU, 8 to 21 s on the CPU (runtime.md)
 SPEAK_LOAD_TIMEOUT = 60   # s to a reading's first sentence by the worker, loading included; else the one-shot process
+
+
+def parse_from(partial: bool, raw: str) -> float:
+    """The `from` of a partial pass: seconds into the recording, -1 when unreadable or out of range (0 when it is not a partial pass)."""
+    try:
+        from_s = float(raw) if partial else 0.0
+    except ValueError:
+        return -1.0
+    return from_s if 0 <= from_s <= FROM_MAX else -1.0
 
 
 class Refused(Exception):
@@ -55,8 +66,9 @@ class Cut(Exception):
 
 class Voice:
     def __init__(self, binary: Path | str, lexicon: Path | str, *, tts: str = VOICES[0], device: str = "cuda",
-                 log: Callable[..., None] = lambda kind, **data: None, retry_s: float = 60):
+                 log: Callable[..., None] = lambda kind, **data: None, retry_s: float = 60, setup_log: Path | str | None = None):
         self._bin, self._lexicon, self._log = Path(binary), Path(lexicon), log
+        self._setup = SetupRun(self._bin, setup_log or Path(tempfile.gettempdir()) / "voice-setup.log")
         self.tts = tts if tts in VOICES else VOICES[0]   # the read-aloud's default voice (guildery.conf), the page's choice over it
         self._device = device if device in ("cuda", "cpu") else "cuda"
         self._tmp = "/dev/shm" if os.path.isdir("/dev/shm") else None
@@ -72,21 +84,40 @@ class Voice:
         settings = Settings.load(Path(home), dict(os.environ if environ is None else environ))
         state = Path(state or settings.get("GUILDERY_HOME") or home)
         return cls(Path(home) / "bin/voice", state / "operating/voice-lexicon.tsv", tts=settings.get("VOICE_TTS"),
-                   device=settings.get("VOICE_TTS_DEVICE"), log=log)
+                   device=settings.get("VOICE_TTS_DEVICE"), log=log, setup_log=state / "runtime/logs/voice-setup.log")
 
     def close(self) -> None:
         self._dictation.stop()
         self._reader.stop()
 
-    # ------------------------------------------------------------------ dictation
+    # -------------------------------------------------------------------- install
 
-    @staticmethod
-    def parse_from(partial: bool, raw: str) -> float:
+    def status(self) -> dict:
+        """{dir, dictation, reading, gpu, setup: {state, tail}}. dictation / reading: set up (`bin/voice status`; both false when it
+        cannot answer, with `error`); gpu: why the GPU cannot take a job now, or ""; setup.state: idle (never run) | running | done |
+        failed, tail the last lines of its output."""
+        r = command.run([str(self._bin), "status"], timeout=15)
         try:
-            from_s = float(raw) if partial else 0.0
+            out = json.loads(r.out)
         except ValueError:
-            return -1.0
-        return from_s if 0 <= from_s <= FROM_MAX else -1.0
+            out = {"dir": "", "dictation": False, "reading": False, "gpu": "", "error": (r.err.strip().splitlines() or ["bin/voice ne répond pas"])[-1]}
+        tail = self._setup.tail()
+        ended = next((x for x in reversed(tail) if x.startswith("voice-setup: exit ")), "")
+        state = "running" if self._setup.running() else "idle" if not tail else "done" if ended.endswith(" 0") else "failed"
+        return {**out, "setup": {"state": state, "tail": tail}}
+
+    def install(self) -> None:
+        """`bin/voice setup` started in the background (the venv, Whisper, the three voices: several GB). Never twice at once, and not
+        when both are set up already."""
+        s = self.status()
+        if s["setup"]["state"] == "running":
+            raise Refused(409, "l'installation est déjà en cours")
+        if s["dictation"] and s["reading"]:
+            raise Refused(409, "la voix est déjà installée")
+        if not self._setup.start():
+            raise Refused(503, "bin/voice ne démarre pas")
+
+    # ------------------------------------------------------------------ dictation
 
     def transcribe(self, audio: bytes, partial: bool, from_s: float) -> dict:
         """The recording (webm/opus from MediaRecorder) as text, for the draft, never sent on its own: {text}, by the resident worker
@@ -177,12 +208,12 @@ class Voice:
         body = message_body(str(d.get("thread") or ""), str(d.get("message") or ""))
         if body is None:
             raise Refused(404, "message introuvable")
-        text = self.speakable(body)
+        text = self._speakable(body)
         if not text:
             raise Refused(400, "rien à lire dans ce message")
         return voice, False, text
 
-    def speakable(self, md: str) -> str:
+    def _speakable(self, md: str) -> str:
         """A message as it is read aloud, the lexicon read at each reading (a new pronunciation needs no restart)."""
         try:
             lexicon = lexicon_of(self._lexicon.read_text())

@@ -7,6 +7,9 @@ on the host's GPU, read-aloud with Piper, on the GPU by default.
                                   piper-tts 1.8.0, onnxruntime-gpu 1.26 for CUDA 12, cuBLAS,
                                   cuDNN and CUDA runtime wheels), download Whisper and the
                                   three French voices (VOICES) once
+  voice status                    what is installed, as one JSON line: {"dir", "dictation",
+                                  "reading", "gpu"} (gpu: why it cannot take a job now, or "");
+                                  exit 0 whatever it says (the console v2's Extensions page)
   voice transcribe [--json] FILE  the French text of an audio file on stdout, offline
                                   (--json: {"text", "audio_s", "secs"}: bin/console)
   voice serve                     a resident worker for bin/console (proposal 2026-10-04-d6):
@@ -110,6 +113,19 @@ def setup() -> None:
     step(str(PY), "-m", "piper.download_voices", "--data-dir", str(PIPER), *VOICES)
     print(f"Voix installée dans {DIR}. Essais : bin/voice transcribe <fichier audio> ; "
           "echo Bonjour. | bin/voice speak > essai.wav")
+
+
+def installed() -> tuple[bool, bool]:
+    """(dictation, read-aloud) set up: the checks transcribe/serve and speak make before they start."""
+    dictation = PY.exists() and any((DIR / "hf/hub").glob(f"models--*{MODEL}"))
+    reading = PY.exists() and any(VENV.glob("lib/python3*/site-packages/piper/voice.py")) \
+        and all((PIPER / f"{v}.onnx").is_file() and (PIPER / f"{v}.onnx.json").is_file() for v in VOICES)
+    return bool(dictation), bool(reading)
+
+
+def status() -> None:
+    dictation, reading = installed()
+    print(json.dumps({"dir": str(DIR), "dictation": dictation, "reading": reading, "gpu": gpu_refusal()}, ensure_ascii=False))
 
 
 def gpu_refusal() -> str:
@@ -463,6 +479,8 @@ if __name__ == "__main__":
     cmd, rest = (sys.argv[1:2] or [""])[0], sys.argv[2:]
     if cmd == "setup":
         setup()
+    elif cmd == "status" and not rest:
+        status()
     elif cmd == "transcribe":
         transcribe(rest)
     elif cmd == "_run" and len(rest) == 2:
@@ -481,5 +499,5 @@ if __name__ == "__main__":
     elif cmd == "_speak_serve" and len(rest) == 2:
         speak_serve_run(rest[0], rest[1] == "1")
     else:
-        fail(1, "usage: voice setup | voice transcribe [--json] <fichier> | voice serve | "
+        fail(1, "usage: voice setup | voice status | voice transcribe [--json] <fichier> | voice serve | "
              + SPEAK_USAGE.removeprefix("usage: ") + " | voice speak-serve [--device cuda|cpu]")

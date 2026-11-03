@@ -1,0 +1,64 @@
+<script setup lang="ts">
+import type { ExtensionView } from "../../contract-guildery/extensions";
+// Réglages › Extensions : les modules de l'instance lus au cœur, chacun allumé ou non. La voix dit ce qui est installé et lance son installation.
+const { view, error, canInstall, installing, install } = useExtensions();
+const confirming = ref(false);
+const failure = ref("");
+const voix = (e: ExtensionView) => e.voice;
+async function go() {
+  confirming.value = false;
+  failure.value = await install();
+}
+const SETUP_LABEL = { idle: "", running: "Installation en cours…", done: "Installation terminée.", failed: "Installation en échec." };
+const mark = (ok: boolean) => (ok ? "installée" : "non installée");
+</script>
+
+<template>
+  <section class="sec" aria-label="Extensions">
+    <p class="lead">Les extensions de cette instance. Un module à interrupteur se coupe dans <code>MODULES_OFF</code> de guildery.conf ; ici, lecture seule, sauf l'installation de la voix.</p>
+    <p v-if="error" class="err" role="alert">Les extensions n'ont pas pu être lues : {{ error }}</p>
+    <p v-else-if="!view" class="lead">Lecture des extensions…</p>
+    <div v-for="e in view?.extensions ?? []" :key="e.id" class="ext">
+      <div class="row">
+        <div class="fl"><b>{{ e.label }}</b><small>{{ e.owner === 'guildery' ? 'Fournie par le moteur' : `Propre à l'instance ${e.owner}` }}{{ e.switchable ? '' : ' · sans interrupteur' }}</small></div>
+        <UBadge :label="e.on ? 'active' : 'coupée'" :color="e.on ? 'success' : 'neutral'" variant="subtle" />
+      </div>
+
+      <div v-if="voix(e)" class="voice">
+        <p class="st">Dictée (Whisper) <b :data-ok="voix(e)!.dictation || undefined">{{ mark(voix(e)!.dictation) }}</b> · Lecture à voix haute (Piper, trois voix) <b :data-ok="voix(e)!.reading || undefined">{{ mark(voix(e)!.reading) }}</b></p>
+        <p v-if="voix(e)!.gpu" class="note">{{ voix(e)!.gpu }}. La dictée a besoin d'un GPU NVIDIA libre ; la lecture bascule sur le processeur.</p>
+        <p v-if="voix(e)!.error" class="err">bin/voice ne répond pas : {{ voix(e)!.error }}</p>
+        <p class="note">S'installe dans <code>{{ voix(e)!.dir || 'VOICE_DIR' }}</code> : environnement Python, modèle Whisper et trois voix, plusieurs Go à télécharger.</p>
+
+        <div v-if="canInstall && !(voix(e)!.dictation && voix(e)!.reading) && voix(e)!.setup.state !== 'running'" class="act">
+          <UButton v-if="!confirming" :label="voix(e)!.setup.state === 'failed' ? 'Réessayer l\'installation' : 'Installer la voix'" icon="i-lucide-download" :loading="installing" @click="confirming = true" />
+          <template v-else>
+            <UButton label="Confirmer : lancer l'installation" icon="i-lucide-check" color="warning" @click="go" />
+            <UButton label="Annuler" color="neutral" variant="ghost" @click="confirming = false" />
+          </template>
+        </div>
+        <p v-if="failure" class="err" role="alert">{{ failure }}</p>
+
+        <div v-if="voix(e)!.setup.state !== 'idle'" class="run" role="status">
+          <p class="st"><UIcon :name="voix(e)!.setup.state === 'running' ? 'i-lucide-loader' : voix(e)!.setup.state === 'done' ? 'i-lucide-check' : 'i-lucide-triangle-alert'" class="size-4" />
+            {{ SETUP_LABEL[voix(e)!.setup.state] }}</p>
+          <pre class="mono">{{ voix(e)!.setup.tail.join('\n') }}</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.sec { display: flex; flex-direction: column; }
+.lead { margin: 4px 0 14px; max-width: 80ch; color: var(--sk-ink2); font-size: 14px; }
+.ext { padding: 16px 0; border-top: 1px solid var(--sk-line); display: flex; flex-direction: column; gap: 10px; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 24px; }
+.fl { display: flex; flex-direction: column; gap: 3px; } .fl b { font-size: 14px; } .fl small { font-size: 12.5px; color: var(--sk-ink3); }
+.voice { display: flex; flex-direction: column; gap: 8px; max-width: 80ch; }
+.st { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13.5px; } .st b { color: var(--sk-ink3); } .st b[data-ok] { color: var(--sk-ok, #1a7f4b); }
+.note { margin: 0; font-size: 12.5px; color: var(--sk-ink3); } code { font-size: 12.5px; color: var(--sk-ink2); }
+.act { display: flex; gap: 8px; }
+.err { margin: 0; font-size: 12.5px; color: var(--sk-bad, #b3261e); }
+.run pre { margin: 6px 0 0; padding: 10px 12px; max-height: 220px; overflow: auto; background: var(--sk-sunk); border-radius: var(--sk-radius); font-size: 12px; white-space: pre-wrap; word-break: break-word; }
+</style>

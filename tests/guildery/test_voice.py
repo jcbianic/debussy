@@ -5,6 +5,7 @@ import shutil
 import stat
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -18,6 +19,8 @@ from guildery.service import voice as V  # noqa: E402
 FAKE = """#!/bin/sh
 case "$1" in
   serve|speak-serve) echo "voice: pas installé" >&2; exit 2 ;;
+  status) echo '{"dir": "/v", "dictation": false, "reading": false, "gpu": ""}' ;;
+  setup) echo "installation"; exit 0 ;;
   transcribe) echo '{"text": "bonjour tout le monde", "audio_s": 1.5}' ;;
   speak) cat >/dev/null; printf 'RIFFaudio-one'; printf 'audio-two'
          echo '{"device": "cpu", "audio_s": 2.0}' >&2 ;;
@@ -33,7 +36,7 @@ class Case(unittest.TestCase):
         self.write(FAKE)
         self.lexicon = self.dir / "lexicon.tsv"
         self.events = []
-        self.voice = V.Voice(self.fake, self.lexicon, tts="fr_FR-tom-medium", device="cpu",
+        self.voice = V.Voice(self.fake, self.lexicon, tts="fr_FR-tom-medium", device="cpu", setup_log=self.dir / "setup.log",
                              log=lambda kind, **data: self.events.append((kind, data)))
         self.addCleanup(self.voice.close)
 
@@ -55,10 +58,10 @@ class Config(Case):
 
 class ParseFrom(unittest.TestCase):
     def test_range(self):
-        self.assertEqual(V.Voice.parse_from(True, "12.5"), 12.5)
-        self.assertEqual(V.Voice.parse_from(False, "999"), 0.0)   # not a partial pass: ignored
+        self.assertEqual(V.parse_from(True, "12.5"), 12.5)
+        self.assertEqual(V.parse_from(False, "999"), 0.0)   # not a partial pass: ignored
         for bad in ("abc", "-1", "301"):
-            self.assertEqual(V.Voice.parse_from(True, bad), -1.0, bad)
+            self.assertEqual(V.parse_from(True, bad), -1.0, bad)
 
 
 class Transcribe(Case):
@@ -177,6 +180,50 @@ class SpeakRequest(Case):
         with self.assertRaises(V.Refused):
             self.voice.warm("nope")
         self.voice.warm(None)   # not set up: never an error, never waited for
+
+
+class Install(Case):
+    def wait(self, state: str) -> dict:
+        for _ in range(100):
+            s = self.voice.status()
+            if s["setup"]["state"] == state:
+                return s
+            time.sleep(0.1)
+        self.fail(f"setup never {state}: {self.voice.status()}")
+
+    def test_never_run(self):
+        s = self.voice.status()
+        self.assertEqual((s["dictation"], s["reading"], s["setup"]), (False, False, {"state": "idle", "tail": []}))
+
+    def test_the_install_runs_in_the_background_and_says_how_it_ended(self):
+        self.voice.install()
+        s = self.wait("done")
+        self.assertEqual(s["setup"]["tail"], ["installation", "voice-setup: exit 0"])
+
+    def test_a_failed_install_is_failed_with_its_output(self):
+        self.write(FAKE.replace('setup) echo "installation"; exit 0', 'setup) echo "voice: uv introuvable" >&2; exit 1'))
+        self.voice.install()
+        s = self.wait("failed")
+        self.assertIn("voice: uv introuvable", s["setup"]["tail"])
+
+    def test_never_twice_at_once(self):
+        self.write(FAKE.replace('setup) echo "installation"; exit 0', 'setup) sleep 2'))
+        self.voice.install()
+        with self.assertRaises(V.Refused) as e:
+            self.voice.install()
+        self.assertEqual((e.exception.status, self.voice.status()["setup"]["state"]), (409, "running"))
+        self.wait("done")
+
+    def test_not_when_both_are_installed(self):
+        self.write(FAKE.replace('"dictation": false, "reading": false', '"dictation": true, "reading": true'))
+        with self.assertRaises(V.Refused) as e:
+            self.voice.install()
+        self.assertEqual(e.exception.status, 409)
+
+    def test_a_binary_that_does_not_answer_is_not_installed(self):
+        self.write("#!/bin/sh\necho 'voice: cassé' >&2; exit 1\n")
+        s = self.voice.status()
+        self.assertEqual((s["dictation"], s["reading"], s["error"]), (False, False, "voice: cassé"))
 
 
 class Speakable(unittest.TestCase):

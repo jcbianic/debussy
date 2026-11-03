@@ -43,6 +43,13 @@ test("la lecture et le réveil : JSON en corps, statut et flux du cœur tels que
   assert.ok("body" in refused && refused.status === 400);
 });
 
+test("l'installation : JSON en corps, vers /api/voice/setup", async () => {
+  const { calls, doFetch } = spy(() => new Response('{"ok":true}', { status: 202, headers: { "content-type": "application/json" } }));
+  const r = await relayVoice("http://x", "setup", { body: "{}", session: "abc" }, doFetch);
+  assert.ok("body" in r && r.status === 202);
+  assert.equal(calls[0]!.url, "http://x/api/voice/setup");
+});
+
 test("un cœur muet : 502", async () => {
   const down = (async () => { throw new Error("ECONNREFUSED"); }) as unknown as typeof fetch;
   const r = await relayVoice("http://x", "speak", { body: "{}" }, down);

@@ -57,7 +57,7 @@ def test_without_contexts_folder_the_snapshot_is_what_it_was(client, gh):
     assert [x["id"] for x in s["steps"]] == SELF_STEPS
     assert [x["label"] for x in s["steps"]] == ["Cadrage", "Attente du verdict", "Go transmis", "Construction", "Livrée", "Fermée"]
     assert sorted(s["unavailable"]) == sorted(UNAVAILABLE_NO_CONTEXT)
-    assert [f for f in s["features"] if f != "voice"] in (["settings-read"], ["releases", "settings-read"])   # voice : l'extension Voix, test_voice.py
+    assert [f for f in s["features"] if f not in ("voice", "extensions-registry")] in (["settings-read"], ["releases", "settings-read"])   # voice : l'extension Voix, test_voice.py
     assert {c["context"] for c in s["cards"]} == {"self"}
     assert gh.calls == []
 

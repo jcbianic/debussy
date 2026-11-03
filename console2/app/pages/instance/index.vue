@@ -9,11 +9,12 @@ const toast = useToast();
 const route = useRoute();
 const tab = computed(() => String(route.query.s ?? "general"));
 // Branchée sur un vrai cœur, cette page ne montre que le réel : l'apparence (réglage local de la console) et Général si le cœur annonce
-// `settings-read` (lu au cœur, en lecture seule). Profils de session et extensions viennent de données simulées : on ne les affiche pas.
+// `settings-read` (lu au cœur, en lecture seule). Les extensions si le cœur annonce `extensions-registry` (modules.json, la voix). Les profils de session viennent de données simulées : on ne les affiche pas.
 const live = computed(() => useState("data-source").value === "live");
 const reads = computed(() => live.value && gw.provides("settings-read"));
 const { rows: general, error: generalError } = useGeneralSettings(reads);
-const soon = computed(() => live.value && tab.value !== "skin" && !(tab.value === "general" && reads.value && !generalError.value));
+const extReal = computed(() => live.value && gw.provides("extensions-registry"));   // les extensions lues au cœur (modules.json, la voix)
+const soon = computed(() => live.value && tab.value !== "skin" && !(tab.value === "general" && reads.value && !generalError.value) && !(tab.value === "ext" && extReal.value));
 const soonTitle = computed(() => ({ general: "Général", profiles: "Profils de session", ext: "Extensions" } as Record<string, string>)[tab.value] ?? "Réglages");
 const soonText = computed(() => tab.value === "general" && generalError.value
   ? `Le cœur n'a pas pu lire ces réglages : ${generalError.value}`
@@ -65,6 +66,8 @@ const copy = (t: string) => { navigator.clipboard?.writeText(t); toast.add({ tit
         </div>
         <div class="field"><div class="fl"><b>Thème</b><small>Suit le système par défaut.</small></div><USelect v-model="colorMode.preference" :items="[{ label: 'Clair', value: 'light' }, { label: 'Sombre', value: 'dark' }, { label: 'Système', value: 'system' }]" class="w-40" /></div>
       </section>
+
+      <ExtensionsPane v-else-if="tab === 'ext' && extReal" />
 
       <section v-else-if="tab === 'profiles'" class="sec" aria-label="Profils de session">
         <p class="lead">Ce que l'agent a le droit de faire dans une session. Chaque profil appartient à un workflow.</p>
