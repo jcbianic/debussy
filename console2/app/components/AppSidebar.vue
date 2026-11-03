@@ -23,6 +23,7 @@ usePoll(async () => {
   await releasesNav.refresh();
   for (const r of releasesNav.releases.value.filter(isRunning)) await releasesNav.loadDetail(r.id);
 }, 30_000);
+// Le courrier relu en fond : il nourrit le badge de Conversations (les fils qui attendent ta réponse), sur toutes les pages.
 const mailNav = useMail();
 usePoll(mailNav.refresh, 30_000);
 // Les conversations qui attendent ta réponse (l'agent a répondu en dernier) : la v1 ne tient pas de non-lus par fil.
@@ -39,12 +40,12 @@ const relRunning = computed(() => releasesNav.releases.value.filter(isRunning)
   .map((r) => ({ id: r.id, title: r.title, version: releasesNav.versions.value[r.id] ?? r.version ?? r.id, waiting: releasesNav.waiting(r).length }))
   .sort((a, b) => a.version.localeCompare(b.version, undefined, { numeric: true })));
 
-// Le flux : les releases (la production de la Guildery), l'auto-amélioration (l'usine qui s'améliore), les décisions (asks), les conversations.
-// Le board de production (/board/production) reste une route, hors barre.
+// Le flux : les releases (la production de la Guildery), l'auto-amélioration (l'usine qui s'améliore), les conversations.
+// Le board de production (/board/production) reste une route, hors barre. La page Décisions (/courrier) est débranchée (proposition
+// 2026-11-03-d7) : on parle au maestro dans Conversations ; une ask n'y est pas lisible sans son fil, son nombre ne fait donc pas badge ici.
 const flow = computed(() => [
   ...(releasesNav.available.value ? [{ label: L.releases.nav, sub: L.releases.navSub, icon: "i-lucide-rocket", to: "/releases", soon: false, flow: releasePipeline(releasesNav.releases.value), badge: releasesNav.totalWaiting.value, tone: "human", hint: L.sidebar.toDecideOrAnswer(releasesNav.totalWaiting.value), fold: true }] : []),
   { label: L.boards.self, sub: L.brand.self(name.value), icon: "i-lucide-infinity", to: "/board/self", flow: pipeline("self"), badge: waitingSelf.value, tone: "human", hint: L.sidebar.toDecideOrAnswer(waitingSelf.value) },
-  ...(mailNav.available.value ? [{ label: L.mail.nav, sub: L.mail.navSub, icon: "i-lucide-mail", to: "/courrier", soon: false, flow: undefined, badge: mailNav.waiting.value, tone: "human", hint: L.sidebar.toDecideOrAnswer(mailNav.waiting.value) }] : []),
   { label: L.sidebar.conversations, sub: "", icon: "i-lucide-messages-square", to: "/conversations", soon: !gw.has("conversations") && !mailLive.value, badge: waitingReply.value, tone: "human", hint: L.sidebar.waitingReply(waitingReply.value) },
 ]);
 const cur = computed(() => (cardId.value ? card(cardId.value) : undefined));

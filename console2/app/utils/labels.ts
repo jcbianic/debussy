@@ -118,7 +118,8 @@ export const L = {
       removeFocus: "Retirer le focus sur cette étape", openStep: (s: string) => `Ouvrir l'étape « ${s} »` },
   },
   // Releases : liste, portes et leurs écrans. Les libellés qui viennent des données (titres, directions, constats) restent ceux de la source.
-  // Décisions du Directeur (lot F1) : les asks à trancher ; les conversations avec le maestro et les départements (page Conversations). Les libellés sont ceux de la console v1.
+  // Le courrier du Directeur (lot F1) : les conversations avec le maestro et les départements (page Conversations). Les libellés sont ceux de la console v1 ;
+  // ceux de la page Décisions (les asks à trancher) sont partis avec elle (proposition 2026-11-03-d7).
   // L'extension Voix (guildery.service.voice) : dictée et lecture à voix haute.
   voice: { dictate: "Dicter", dictateStop: "Arrêter la dictée", transcribing: "Transcription…", listen: "Écouter ce message", listenStop: "Arrêter la lecture", preparing: "Préparation…",
     micDenied: "Micro refusé : autorise-le pour ce site dans le navigateur.", noMic: "Pas de micro (ou page non sécurisée : HTTPS ou localhost seulement).", empty: "Rien entendu.",
@@ -126,17 +127,8 @@ export const L = {
     diagnoseHint: "Ouvre une conversation avec l'agent de l'instance (AIOps, sinon le Maestro), avec l'état et la sortie de l'installation. Il cherche la cause et propose ou fait faire le correctif." },
 
   mail: {
-    nav: "Décisions", navSub: "Asks à trancher", title: "Décisions",
-    unavailableTitle: "Décisions", unavailableText: "Ce cœur ne sert pas le courrier : les asks et les conversations restent dans la console v1.", loadFailed: "Courrier illisible",
-    intro: "Chaque ask est relue par le lecteur Director avant d'arriver ici : assez de contexte pour décider, assez court pour être lu en moins de deux minutes. Si une carte ne te suffit pas, « Pas assez clair » la fait refaire avec ta remarque.",
-    open: (n: number) => `Asks ouvertes (${n})`, nothingWaiting: "Rien n'attend ta décision.", answeredAsks: "Répondues, pas encore cochées", closedAsks: "Dernières asks fermées",
-    other: "Autre / recadrer", later: "Pas maintenant", unclear: "Pas assez clair", unclearHint: "Le lecteur refait la carte avec ta remarque",
-    placeholderOther: "Ta réponse (requise)", placeholderUnclear: "Qu'est-ce qui te manque, ou qu'est-ce qui est de trop ? (requis)", placeholderNote: "Note (facultative)",
-    send: "Envoyer", redo: "Faire relire", cancel: "annuler", sending: "Envoi…", recommended: "recommandé", readerRecommends: "Le lecteur recommande", whyNow: "Pourquoi maintenant :", missing: "Il manque :", rawAsk: "ask brute du maestro",
-    replySent: (at: string, handled: boolean) => `→ réponse envoyée ${at} ${handled ? "· transmise, le maestro va cocher l'ask" : "· en attente du maestro"}`, answerAgain: "répondre à nouveau",
-    state: { redo: "relecture demandée", unread: "pas encore relue", bounced: "contexte incomplet · renvoyée au maestro", read: (s: number) => `relue · ~${s} s de lecture` },
-    answerSent: "Réponse envoyée · le maestro la traite.", briefSent: "Relecture demandée : le lecteur refait la carte au prochain battement.",
-    noteRequired: "Une note est requise.", noteTooLong: "La note est trop longue.", failed: "Envoi impossible",
+    loadFailed: "Courrier illisible",
+    send: "Envoyer", cancel: "annuler", sending: "Envoi…", failed: "Envoi impossible",
     noThreads: "Aucune conversation.", archived: (n: number) => `Archivées · ${n}`, pick: "Choisis une conversation.",
     me: "Toi", to: "À", newConversation: "Nouvelle conversation", replying: (name: string) => `${name} répond…`,
     write: "Écris ici (Ctrl+Entrée pour envoyer)", writeLabel: "Message", empty: "Le message est vide.", tooLong: "Le message est trop long (4000 caractères au plus).",
