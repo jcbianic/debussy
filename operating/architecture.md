@@ -62,7 +62,7 @@ par lecture de `src/guildery/**`, de `bin/` et de `tests/`. Il remplace `departm
 (cinq cas). Il est dans le noyau de `bin/test --fast`. Il contrôle aussi le plafond de 7 verbes publics par classe (tableau explicite `VERB_EXCEPTIONS`, cliquet) et l'accès aux privés d'un autre module.
 
 Convention de profondeur : un module profond a une petite interface (6 à 7 verbes publics) et garde le reste privé (`_`). Un module
-trop gros se découpe en sous-modules privés (`_land_*.py`, `_tick_*.py`) que seul le module public importe.
+trop gros se découpe en sous-modules privés (`_land_*.py`, `_tick_*.py`, `_release_*.py`, `_gh_*.py`) que seul le module public importe ; chaque partie reçoit la façade comme propriétaire (`self._o`) pour lire l'état, et s'adresse aux autres parties par leurs méthodes publiques (`self._o._sheets.view(...)`), jamais par un privé.
 
 ## 3. Les modules
 
@@ -124,7 +124,9 @@ Sous-modules privés d'un module public (préfixe `_`, jamais importés par l'`a
 | Privé | Appartient à | Porte |
 |---|---|---|
 | `_build.py`, `_work.py` | `PullRequests.chantiers()` (`Chantiers`: `build`, `review`, `sweep`) | `bin/build`, `bin/pr-review`, `bin/sweep` |
-| `_gh_sync.py` | `ReleaseFlow` | la lecture GitHub de la console, le cache `runtime/console-gh.json`, le rangement des fusionnées |
+| `_release_board.py`, `_release_sheet.py`, `_release_ship.py`, `_release_pull.py`, `_release_commands.py`, `_release_dialogue.py`, `_release_lines.py`, `_release_common.py` | `ReleaseFlow` (façade de 130 lignes : état, verrous, mémo, délégation) | le tableau (lectures, mémo, lignes, ordre, plan, archives, portes) ; la fiche d'une release (périmètre, grill, revue, mise au carré, livraison, lots, runs `make ci`) et ses contrôles de livraison (fonctions pures) ; une PR et les sections de la page ; les commandes qui écrivent (plan, nouvelle release, revue, verdict, fusion) ; le grill, les demandes et le courrier ; les lignes de production ; ce qu'ils partagent |
+| `_gh_sync.py` (façade `GhSync`: `refresh`, `diff`, la lecture, le catalogue de preuves), `_gh_releases.py`, `_gh_lots.py`, `_gh_facts.py`, `_gh_archive.py`, `_gh_diff.py`, `_gh_common.py` | `ReleaseFlow` | la lecture GitHub de la console, le cache `runtime/console-gh.json`, le rangement des fusionnées, le diff d'une PR |
+| `_verify_queue.py` | `PullRequests` | l'état de la file de vérification à un créneau (`runtime/verify/`) |
 | `_verify_queue.py` | `Verifier`, `PullRequests.run_tests` | l'état de la file de vérification à un créneau (`runtime/verify/`), le verrou Postgres, l'échantillon de charge |
 | `_verify_worker.py`, `_verify_prepare.py` | `Verifier` | le worker (kick, dequeue, run, import-full, auto-scan, prefetch) ; git, worktrees des lots et ledger, ci-prep (`_Prep`) |
 | `_pr_merge.py`, `_pr_size.py`, `_pr_testrun.py` | `PullRequests` | les règles et la fusion ; la mesure et la boîte de taille ; l'exécution ciblée et son enregistrement |
@@ -245,7 +247,7 @@ Aucune de ces entorses n'est excusée ; les plafonds de verbes sont verrouillés
 
 **Couches et privés** :
 - `service/converse.py` ne lit plus les privés de `service/talk.py` : la logique partagée est dans `service/_threads.py` (`Threads`, `real_parts`) ; `tests/test_architecture.py` vérifie par ast qu'aucun module ne lit un `self.<attr>._x` ni un `Module._x` d'un autre (la seule exception : `self._o`, le propriétaire d'un module-assistant privé).
-- `service/release_flow.py` (2 095 lignes) est un module de plusieurs milliers de lignes (`service/pull_requests.py`, 1 951 lignes, est découpé : 184 lignes + des privés de 140 à 500) ; `service/_gh_sync.py` (985), `service/proposal_flow.py` (832), `service/sessions.py` (808) suivent.
+- `service/proposal_flow.py` (832 lignes) et `service/sessions.py` (808) sont les deux plus gros modules restants. `service/pull_requests.py` (184 lignes, découpé en privés de 140 à 500), `service/release_flow.py` (133) et `service/_gh_sync.py` (187) sont des façades sur des parties privées (aucune ne dépasse 430 lignes) ; les crochets de test de `ReleaseFlow` (`_open`, `_view`) et de `GhSync` (`_releases`, `_archive`…) restent des méthodes de la façade qui délèguent.
 - `repository/settings.py` (492 lignes) réimplémente en Python l'interprétation de `guildery.conf` (un fichier bash) : les deux doivent rester d'accord, sans test d'équivalence automatique.
 - `repository/agent_runner.py` (731 lignes) porte à la fois le port, `ClaudeCli` et la lecture de flux.
 

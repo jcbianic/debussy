@@ -9,7 +9,7 @@ the deps lots, the roadmap; the merged ones are parked (`bridge/archives/<v>.rel
 processes park a release once), and `runtime/console-gh.json` is rewritten with the others. A failed read keeps the last file and returns the error.
 
 `GhSync` keeps the read itself (`refresh`, `_read`, the proofs catalogue) and the hooks the tests replace (`_releases`, `_open_prs`, `_deps_open`,
-`_roadmap`, `_new_release_proposals`, `diff`); the work is in private parts that hold it as their owner (`self._o`): `_gh_releases` (open PRs and
+`_roadmap`, `_new_release_proposals`, `_archive`, `diff`); the work is in private parts that hold it as their owner (`self._o`): `_gh_releases` (open PRs and
 release branches), `_gh_lots` (auto and deps lots, roadmap), `_gh_facts` (heads, ledger, notes, proposals), `_gh_archive` (parking a merged
 release), `_gh_diff` (a PR's patch); `_gh_common` holds what they share.
 """
@@ -130,7 +130,7 @@ class GhSync:
             rels, versions = self._releases(open_prs)
             for r in rels:
                 if r["merged_main"]:   # merged into main: archived, its post-mortem asked for
-                    self._arch.archive(r)
+                    self._archive(r)
             doc: dict[str, Any] = {"gh": [r for r in rels if not r["merged_main"]], "deps": self._deps_open(open_prs),
                                    "newrel": self._new_release_proposals(versions)}
             try:   # its own failure (label search, rate limit) keeps the last roadmap, not the releases
@@ -174,6 +174,12 @@ class GhSync:
         """Per-department roadmap: issues labelled `roadmap` + `dept:<id>` (one call). State is derived: closed = livré, open with an open PR referencing it =
         en cours, else à venir. An issue with two dept:* labels is a double claim."""
         return self._lotsr.roadmap(open_prs)
+
+    def _archive(self, rel: dict) -> None:
+        """Park a release merged into main, once: under the runtime/archive.lock flock (also taken by the v1 console), nothing when the record already
+        exists (parked by the other process: no `.request` redeposited, no wake). Its post-mortem request first, then its record (written last: it is the
+        park mark), which bin/postmortem reads. A lot is parked with no post-mortem request, an auto lot with its runs."""
+        return self._arch.archive(rel)
 
     def diff(self, n: int, ctx: str) -> dict:
         """PR #n's files and hunks, or {error}: open, its base's tip...its head (stacked, the head of the PR under it); merged, its merge commit against its
