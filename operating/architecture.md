@@ -59,8 +59,7 @@ par lecture de `src/guildery/**`, de `bin/` et de `tests/`. Il remplace `departm
 **Le test qui l'impose : `tests/test_architecture.py`.** Il parcourt `src/guildery/**/*.py` avec `ast`, résout les imports relatifs, et
 échoue sur tout import hors de la table ci-dessus ou, pour `domain`, sur tout import non standard
 (`sys.stdlib_module_names`). Il vérifie aussi que les quatre dossiers existent et que sa propre détection voit un import interdit
-(cinq cas). Il est dans le noyau de `bin/test --fast`. Il ne contrôle PAS le plafond de verbes ni l'accès aux privés d'un autre module
-(voir « Dette connue »).
+(cinq cas). Il est dans le noyau de `bin/test --fast`. Il contrôle aussi le plafond de 7 verbes publics par classe (tableau explicite `VERB_EXCEPTIONS`, cliquet) et l'accès aux privés d'un autre module.
 
 Convention de profondeur : un module profond a une petite interface (6 à 7 verbes publics) et garde le reste privé (`_`). Un module
 trop gros se découpe en sous-modules privés (`_land_*.py`, `_tick_*.py`) que seul le module public importe.
@@ -231,7 +230,7 @@ Restent hors port : `bin/tick` (partiel, 3.5), `bin/console2`, `bin/gateway`, `b
 
 ## 7. Dette connue
 
-Aucune de ces entorses n'est excusée ; aucune n'est vérifiée par un test.
+Aucune de ces entorses n'est excusée ; les plafonds de verbes sont verrouillés par `VERB_EXCEPTIONS`, le reste n'est vérifié par aucun test.
 
 **Plafond de 7 verbes publics dépassé** (méthodes publiques de la classe d'entrée) :
 - `repository/git.py` `Git` : 8 verbes (`read`, `fetch`, `follow`, `worktree`, `detach`, `rebase`, `push`, `patch_id`) ; `branch` est devenu `read("branch", "--show-current")` et `drop` `worktree(path, None)` ; `detach` et `patch_id` restent tant que `service/pull_requests.py` et `service/_tick_land.py` les appellent.
@@ -241,7 +240,7 @@ Aucune de ces entorses n'est excusée ; aucune n'est vérifiée par un test.
 - `service/_verify_queue.py` n'a pas d'objet : une trentaine de fonctions publiques de module (`root_free_gib`, `vdir`, `machine_sample`, `take_pg_lock`, `priority`, `snapshot`…), 537 lignes.
 
 **Couches et privés** :
-- `service/converse.py` lit des privés de `service/talk.py` : `talk._store`, `talk._settings`, `talk._sessions`, `talk._home`, `talk._current`, `talk._parse_asks`, `talk._card`. Ni la couche ni le plafond ne l'interdisent, le test d'architecture ne le voit pas.
+- `service/converse.py` ne lit plus les privés de `service/talk.py` : la logique partagée est dans `service/_threads.py` (`Threads`, `real_parts`) ; `tests/test_architecture.py` vérifie par ast qu'aucun module ne lit un `self.<attr>._x` ni un `Module._x` d'un autre (la seule exception : `self._o`, le propriétaire d'un module-assistant privé).
 - `service/pull_requests.py` (1 951 lignes) et `service/release_flow.py` (2 095 lignes) sont des modules de plusieurs milliers de lignes ; `service/_gh_sync.py` (985), `service/proposal_flow.py` (832), `service/sessions.py` (808) suivent.
 - `repository/settings.py` (492 lignes) réimplémente en Python l'interprétation de `guildery.conf` (un fichier bash) : les deux doivent rester d'accord, sans test d'équivalence automatique.
 - `repository/agent_runner.py` (731 lignes) porte à la fois le port, `ClaudeCli` et la lecture de flux.

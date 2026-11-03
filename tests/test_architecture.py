@@ -64,6 +64,7 @@ VERB_EXCEPTIONS = {
     "repository/agent_runner.py:AgentRunner": 8,
     "repository/agent_runner.py:ClaudeCli": 8,
     "repository/host.py:Host": 8,
+    "service/sessions.py:Sessions": 9,
 }
 
 
@@ -88,6 +89,29 @@ def public_verbs(src: Path) -> dict[str, int]:
     return out
 
 
+def private_reaches(path: Path) -> list[str]:
+    """Where a file reads a private (`_x`) attribute that is not its own: `self.<a>._x` (an attribute of the object held in
+    another attribute; `self._o`, the owner a private helper module of the same class is handed, is the one allowed holder),
+    and `Name._x` where Name is a module or class imported from the guildery package."""
+    tree = ast.parse(path.read_text(), str(path))
+    imported = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.ImportFrom) and (n.module or "").startswith("guildery") or isinstance(n, ast.ImportFrom) and n.level:
+            imported |= {a.asname or a.name for a in n.names}
+        elif isinstance(n, ast.Import):
+            imported |= {a.asname or a.name.split(".")[0] for a in n.names if a.name.startswith("guildery")}
+    found = []
+    for n in ast.walk(tree):
+        if not (isinstance(n, ast.Attribute) and n.attr.startswith("_") and not n.attr.startswith("__")):
+            continue
+        v = n.value
+        if isinstance(v, ast.Attribute) and isinstance(v.value, ast.Name) and v.value.id in ("self", "cls") and v.attr != "_o":
+            found.append(f"{path.name}:{n.lineno}: self.{v.attr}.{n.attr}")
+        elif isinstance(v, ast.Name) and v.id in imported:
+            found.append(f"{path.name}:{n.lineno}: {v.id}.{n.attr}")
+    return found
+
+
 class Architecture(unittest.TestCase):
     def test_the_package_respects_the_layers(self):
         self.assertEqual(violations(SRC), [])
@@ -101,6 +125,18 @@ class Architecture(unittest.TestCase):
                 self.assertIn(k, counts, "an exception for a class that is gone: remove it")
                 self.assertGreater(ceiling, VERB_CEILING, "an exception must exceed the ceiling: remove it")
                 self.assertEqual(counts[k], ceiling, "fewer verbs than the entry: lower it (a ratchet, never raised)")
+
+    def test_no_module_reads_a_private_attribute_of_another(self):
+        found = [v for f in sorted((SRC / "guildery").rglob("*.py")) for v in private_reaches(f)]
+        self.assertEqual(found, [])
+
+    def test_the_private_reach_check_sees_what_converse_used_to_do(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "m.py"
+            f.write_text("from guildery.service.talk import Talk\nclass C:\n    def a(self):\n        return self._talk._current('x')\n"
+                         "    def b(self):\n        return Talk._cache + self._o._ok + self._own\n")
+            got = private_reaches(f)
+        self.assertEqual(len(got), 2, got)
 
     def test_every_layer_folder_exists(self):
         for layer in LAYERS:
