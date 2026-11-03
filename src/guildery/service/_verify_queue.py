@@ -207,8 +207,8 @@ def _stop(proc: subprocess.Popen, group: bool, grace_s: float | None = None) -> 
     for sig in (signal.SIGTERM, signal.SIGKILL):
         try:
             os.killpg(proc.pid, sig) if group else proc.send_signal(sig)
-        except ProcessLookupError:
-            pass
+        except (ProcessLookupError, PermissionError):
+            pass   # the group is gone: macOS answers EPERM, not ESRCH, for a group of zombies only
         try:
             proc.wait(timeout=(KILL_GRACE_S if grace_s is None else grace_s) if sig == signal.SIGTERM else None)
         except subprocess.TimeoutExpired:

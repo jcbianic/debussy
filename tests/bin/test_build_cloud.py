@@ -226,7 +226,10 @@ class Cloud(unittest.TestCase):
         r = self.spawn_cloud(wt)
         self.assertEqual(r.returncode, 0, r.stderr)
         sid = r.stdout.strip()
-        time.sleep(0.6)
+        calls = self.fake / "gh.calls"
+        end = time.monotonic() + 30   # the watch looked at the PR: its gh call is journaled
+        while not (calls.exists() and "pulls?head=o:7-fix-thing" in calls.read_text()) and time.monotonic() < end:
+            time.sleep(0.05)
         self.assertEqual(self.rec(sid)["status"], "running")
         self.assertNotIn("pr ready", (self.fake / "gh.calls").read_text())
 
