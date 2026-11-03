@@ -188,6 +188,15 @@ def account(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_leftover_remote_audit():
+    """L'audit de l'accès distant (runtime/remote.json) qu'un test écrit n'est pas celui du suivant : retiré s'il n'existait pas avant le test."""
+    existed = (HOME / "runtime/remote.json").exists()
+    yield
+    if not existed:
+        (HOME / "runtime/remote.json").unlink(missing_ok=True)
+
+
+@pytest.fixture(autouse=True)
 def no_real_tick(monkeypatch):
     """Jamais le vrai tick : le Host de la passerelle (release_cmd_switch.host(), d'où part `wake_tick`) est un faux, ses appels dans `.calls`."""
     from guildery.repository.host_fake import FakeHost

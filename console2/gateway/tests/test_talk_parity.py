@@ -15,11 +15,14 @@ def mailbox():
     for n, meta, body, box in names:
         message(n, meta, body, box)
     put("bridge/conversations/dept-tech-20261101-090000.json", '{"archived": "2026-11-02T10:00:00+01:00"}')
+    asks = HOME / "bridge/asks.md"
+    kept = asks.read_text() if asks.exists() else None   # rendu tel quel : d'autres tests comparent l'arbre
     put("bridge/asks.md", "- [ ] 2026-11-01 Faut-il livrer ? — options: A) oui / B) non — context: c1\n- [x] 2026-10-01 Vieille\n")
     yield
     for n, _, _, box in names:
         (HOME / box / f"{n}.md").unlink(missing_ok=True)
     (HOME / "bridge/conversations/dept-tech-20261101-090000.json").unlink(missing_ok=True)
+    asks.unlink(missing_ok=True) if kept is None else asks.write_text(kept)
 
 
 def test_the_messages_are_the_mailbox_messages(client):
