@@ -118,7 +118,7 @@ GATEWAY = ROOT / "console2" / "gateway" / "guildery_gateway"
 # `guildery.repository.<module>` imports. Only ever lowered (the test fails when a file has fewer than its entry: lower it, or
 # remove the entry at 0), never raised, no new file enters.
 GATEWAY_REPOSITORY_REACH = {
-    "access.py": 1, "auth.py": 1, "conf.py": 1, "flow.py": 4, "host.py": 1, "loops.py": 2, "mail.py": 2, "quota.py": 3,
+    "access.py": 1, "auth.py": 1, "conf.py": 1, "flow.py": 4, "host.py": 1, "mail.py": 2,
     "releases.py": 3, "sessions.py": 3,
 }
 
