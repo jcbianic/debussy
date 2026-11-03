@@ -109,6 +109,7 @@ class TestRunnerFakeAgents(unittest.TestCase):
         (tree / "bin/lib").mkdir()
         shutil.copy2(ROOT / "bin/lib/python312", tree / "bin/lib/python312")   # bin/test's mandatory interpreter
         shutil.copy2(ROOT / "bin/lib/suite.py", tree / "bin/lib/suite.py")   # its runner
+        shutil.copy2(ROOT / "bin/lib/testqueue.py", tree / "bin/lib/testqueue.py")   # the runner's test queue
         (tree / "tests").mkdir()
         (tree / "tests/__init__.py").write_text("")
         (tree / "tests/test_one.py").write_text(
