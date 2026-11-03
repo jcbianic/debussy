@@ -18,7 +18,7 @@ watch(closeError, (message) => {
 
 const awaiting = computed(() => VERDICT_STEPS.includes(props.card.step));
 // À « À valider » (propre à Self) le verdict porte sur l'avant/après d'une carte construite : Valider (le tick atterrit la branche), non un Go.
-const validating = computed(() => props.card.step === "validation");
+const validating = computed(() => (props.card.step as string) === "validation");   // `validation` est propre à Self : hors du StepId de la démo
 const open = computed(() => props.detail.questions.filter((q) => q.status === "open"));
 // Questions du cœur : un go reste possible sans réponse, la recommandation du cadreur fait foi (ADR 0005).
 const fromCore = computed(() => open.value.some((q) => q.asAtVersion !== undefined));
