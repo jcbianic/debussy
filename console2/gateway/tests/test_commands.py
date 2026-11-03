@@ -245,7 +245,7 @@ def test_no_improve_refuses_go_and_reframe_but_accepts_close(client):
 # ── accès ──
 def test_capabilities_announce_what_is_served_and_only_that(client):
     caps = client.get("/api/state").json()["capabilities"]
-    assert caps == ["verdict", "close", "problem", "later"] and "retry" not in caps   # la v1 ne sait pas relancer : pas annoncé
+    assert caps == ["verdict", "close", "problem", "later", "comment"] and "retry" not in caps   # la v1 ne sait pas relancer : pas annoncé
 
 
 def test_lan_client_through_the_console_is_allowed(client):

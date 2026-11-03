@@ -1,8 +1,10 @@
-"""POST /api/command : les commandes servies sont `verdict`, `close` (même chose que le verdict `reject`) et `problem` (le dépôt
-d'une idée). Elles passent par le ProposalFlow (guildery.service.proposal_flow : `decide`, `idea`) :
-cette passerelle ne réécrit aucune règle de refus, elle traduit le contrat de Debussy vers le service et son refus vers un reçu.
+"""POST /api/command : les commandes servies sont `verdict`, `close` (même chose que le verdict `reject`), `problem` (le dépôt
+d'une idée) et `comment` (un lot de retours sur le diff de branche d'une carte). Les trois premières passent par le ProposalFlow
+(guildery.service.proposal_flow : `decide`, `idea`) : cette passerelle ne réécrit aucune règle de refus, elle traduit le contrat de
+Debussy vers le service et son refus vers un reçu.
 
-Mapping (MAPPING.md §§ 4, 14 et 19) : validate -> go, adjust -> reframe (note obligatoire), reject et close -> close, later -> later (note facultative) ; problem -> ProposalFlow.idea.
+Mapping (MAPPING.md §§ 4, 12, 14 et 19) : validate -> go, adjust -> reframe (note obligatoire), reject et close -> close, later -> later (note facultative) ; problem -> ProposalFlow.idea ;
+comment -> `bin/guildery tell <dernière session improve-<id>>` (en file si elle tourne, sinon une reprise), les retours en bloquants, puis gardés (diffs.record_comments).
 Hors de ce périmètre, « unsupported » (toute autre commande, dont `retry` que la v1 ne sait pas faire).
 
 Contrôle d'accès : l'IP du client RÉEL (relayée par la console Nuxt dans X-Guildery-Client-Ip, crue seulement si le pair
@@ -14,17 +16,27 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import os
 import re
+import secrets
+import subprocess
+from datetime import datetime, timezone
 from typing import Any
 
 from guildery.service.proposal_flow import FlowRefused
 
-from . import auth, flow, production
+from guildery.repository.state_store import StateStore
+
+from . import auth, diffs, flow, journal, production
+from . import sessions as sess_mod
+from .paths import state_home
 
 CLIENT_IP_HEADER = "x-guildery-client-ip"
 MAX_BODY = 32768                     # octets : un message de 4000 caractères tient dans ce plafond, même échappé en \uXXXX (6 octets chacun)
 MAX_NOTE = 2000                      # contract.ts MAX_DESCRIPTION (la description d'une idée a le même plafond)
-SERVED = ("verdict", "close", "problem", "later")   # Snapshot.capabilities
+SERVED = ("verdict", "close", "problem", "later", "comment")   # Snapshot.capabilities
+MAX_COMMENTS, MAX_FILE, MAX_HUNK, MAX_LINE = 50, 512, 10_000, 100_000   # contract.ts (un lot de retours sur le diff)
+TELL_TIMEOUT_S = 60
 TASK = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$", re.I)   # contract.ts TASK
 VERDICTS = {"validate": "go", "adjust": "reframe", "reject": "close", "later": "later"}   # `later` : écart local du contrat (contract/LOCAL-PATCHES.md)
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
@@ -164,3 +176,105 @@ def send_idea(text: str, context: str = "") -> str:
         return flow.get().idea(text, context)
     except FlowRefused as e:
         raise flow_refusal(e)
+
+
+
+def parse_comment(raw: dict) -> tuple[str, list[dict]]:
+    """(tâche, retours) d'une commande `comment`, validée comme contract.ts : 1 à 50 retours, chacun {file, hunk, line, text}."""
+    extra = sorted(set(raw) - {"kind", "task", "comments"})
+    if extra:
+        raise Refused(400, refusal("invalid", f"champ inconnu : {extra[0]}", extra[0]))
+    task = _task(raw)
+    items = raw.get("comments")
+    if not isinstance(items, list) or not items:
+        raise Refused(400, refusal("invalid", "au moins un retour attendu", "comments"))
+    if len(items) > MAX_COMMENTS:
+        raise Refused(400, refusal("invalid", f"{MAX_COMMENTS} retours au plus par lot", "comments"))
+    out = []
+    for i, x in enumerate(items):
+        field = lambda name: f"comments[{i}].{name}"
+        if not isinstance(x, dict):
+            raise Refused(400, refusal("invalid", "objet attendu", f"comments[{i}]"))
+        bad = sorted(set(x) - {"file", "hunk", "line", "text"})
+        if bad:
+            raise Refused(400, refusal("invalid", f"champ inconnu : {bad[0]}", field(bad[0])))
+        f = x.get("file")
+        if not isinstance(f, str) or not f.strip() or len(f) > MAX_FILE or re.search(r"[\x00-\x1f]", f):
+            raise Refused(400, refusal("invalid", "fichier invalide", field("file")))
+        for name, top in (("hunk", MAX_HUNK), ("line", MAX_LINE)):
+            v = x.get(name)
+            if not isinstance(v, int) or isinstance(v, bool) or not 0 <= v <= top:
+                raise Refused(400, refusal("invalid", f"{name} : entier entre 0 et {top}", field(name)))
+        t = x.get("text")
+        if not isinstance(t, str) or not t.strip():
+            raise Refused(400, refusal("invalid", f"{field('text')} : texte vide", field("text")))
+        if len(t.strip()) > MAX_NOTE:
+            raise Refused(400, refusal("invalid", f"{field('text')} : texte de {MAX_NOTE} caractères au plus", field("text")))
+        out.append({"file": f, "hunk": x["hunk"], "line": x["line"], "text": t.strip()})
+    return task, out
+
+
+def _builder_message(slug: str, items: list[dict]) -> str:
+    """Le lot tel que la session de la carte le lit : chaque retour avec sa ligne citée, à traiter avant de rendre la carte."""
+    sign = {"add": "+", "del": "-", "ctx": " "}
+    parts = [f"Retours du Director sur le diff de {slug} ({len(items)}), envoyés de la console à l'étape de revue. "
+             "Ils sont bloquants : traite chacun avant de rendre la carte."]
+    for n, c in enumerate(items, 1):
+        a = c["anchor"]
+        parts.append(f"{n}. {c['file']}:{a['n']} ({a['header']})\n   {sign[a['t']]}{a['quote']}\n   → {c['text']}")
+    parts.append(f"Corrige dans ton worktree (.worktrees/{slug}), commite sur {slug}, relance bin/test ; si la carte doit une preuve "
+                 "avant/après, redépose-la (bridge/review/) : elle repasse « À valider » et le Director relit le diff.")
+    return "\n\n".join(parts)
+
+
+def _tell(session: str, message: str) -> str:
+    """`bin/guildery tell <session> -- <message>` du dépôt de l'état (le superviseur : la reprise est réglée par lui, jamais par la
+    passerelle, qui ne lance rien elle-même) ; rend sa ligne « queued <session> » ou « resumed <run> ». Refused (503) s'il échoue."""
+    home = state_home()
+    try:
+        r = subprocess.run([str(home / "bin/guildery"), "tell", session, "--", message], capture_output=True, text=True, timeout=TELL_TIMEOUT_S,
+                           stdin=subprocess.DEVNULL, env={**os.environ, "GUILDERY_HOME": str(home)}, cwd=str(home))
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise Refused(503, refusal("unavailable", f"la session de la carte n'a pas pu être jointe ({e.__class__.__name__}) : rien n'est envoyé"))
+    if r.returncode:
+        why = re.sub(r"\s+", " ", r.stderr or r.stdout).strip()[:300] or f"code {r.returncode}"
+        raise Refused(503, refusal("unavailable", f"bin/guildery tell a échoué : {why}"))
+    return r.stdout.strip()
+
+
+def send_comments(task: str, items: list[dict], card: dict | None, sess: list[dict]) -> str:
+    """Le lot remis au builder de la carte, puis gardé et journalisé ; rend « queued » (la session tourne : il l'attend) ou « resumed ».
+    Refusé avant toute écriture : carte inconnue, auto-amélioration en pause, carte livrée (un retour y ouvre un correctif, pas une reprise)
+    ou hors construction, pas de diff de branche, un retour qui ne tombe plus sur le diff du moment, aucune session de la carte."""
+    if card is None:
+        raise Refused(400, refusal("invalid", "amélioration introuvable", "task"))
+    home = state_home()
+    if (home / "operating/NO_IMPROVE").exists():
+        raise Refused(409, refusal("conflict", "auto-amélioration en pause (operating/NO_IMPROVE) : aucune reprise"))
+    if card.get("stage") == "landed":
+        raise Refused(409, refusal("conflict", "carte livrée : un retour sur son diff ouvre un correctif (dépose une idée), pas une reprise"))
+    if card.get("stage") not in ("building", "validate"):
+        raise Refused(409, refusal("conflict", "pas de construction en cours : aucune session à qui renvoyer ces retours"))
+    view = diffs.branch_diff(task)
+    if view is None:
+        raise Refused(409, refusal("conflict", f"pas de diff de branche : {diffs.branch_of(task)} absente ou sans commit en avance sur main"))
+    for i, c in enumerate(items):
+        c["anchor"] = diffs.anchor(view, c["file"], c["hunk"], c["line"])
+        if c["anchor"] is None:
+            raise Refused(409, refusal("conflict", "le diff a changé depuis ce retour : recharge la fiche", f"comments[{i}]"))
+    runs = sorted((s for s in sess_mod.exposed(sess) if sess_mod.task_of(s["role"]) == task), key=lambda s: str(s.get("started_at") or ""))
+    if not runs:
+        raise Refused(409, refusal("conflict", "aucune session de la carte à reprendre"))
+    slug = diffs.branch_of(task)
+    told = _tell(runs[-1]["id"], _builder_message(slug, items))
+    outcome = told.split()[0] if told else "queued"
+    now = datetime.now(timezone.utc)
+    at, batch = now.strftime("%Y-%m-%dT%H:%M:%SZ"), f"{now.strftime('%Y%m%dT%H%M%S')}-{secrets.token_hex(2)}"
+    try:
+        diffs.record_comments(task, [{"id": f"{batch}-{n}", "at": at, "batch": batch, "session": runs[-1]["id"], "outcome": outcome,
+                                      "file": c["file"], "hunk": c["hunk"], "line": c["line"], "text": c["text"], "quote": c["anchor"]["quote"]}
+                                     for n, c in enumerate(items)])
+        StateStore(home).log("improve.comments", slug=slug, n=len(items), session=runs[-1]["id"], outcome=outcome, batch=batch)
+    except OSError as e:   # remis à la session : le reçu le dit, seule la trace manque
+        journal.emit("warn", "comments", what=f"retours remis à {slug} mais non gardés : {e.strerror or e}")
+    return outcome

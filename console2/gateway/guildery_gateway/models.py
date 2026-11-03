@@ -419,6 +419,18 @@ class DiffView(View):
     truncated: Literal[True] | None = None
 
 
+class DiffCommentView(View):
+    """contract/interactions.ts DiffCommentView : un retour envoyé sur le diff (diffs.comments_of)."""
+    id: str
+    file: str
+    hunk: int
+    line: int
+    text: str
+    at: str
+    status: Literal["sent", "considered"]
+    consumedIteration: int | None = None
+
+
 class ThreadEntryView(View):
     id: str
     at: str
@@ -485,6 +497,7 @@ class CardDetailView(View):
     sessions: CardSessionsView | None = None
     delivery: DeliveryDetailView | None = None
     diff: DiffView | None = None
+    comments: list[DiffCommentView] | None = None
     metrics: list[MetricView] | None = None
     visual: VisualView | None = None
     postmortem: PostmortemView | None = None

@@ -1,7 +1,9 @@
 """GET /api/card/:id (contract/detail.ts). Seulement ce que la v1 sait réellement d'une carte : les étapes (passages datés,
 tirés des instants de improvements() et des sessions `improve-<id>`), la description, `deliveryMs`, les sessions de la carte
 et un journal des faits datés (dont le `why` de la v1 pour l'étape courante). `usage` : les jetons et le coût des sessions qui
-les ont dans leur enregistrement (MAPPING.md § 10, ligne 25). Absent : questions, pistes, commentaires, preuves (`unavailable` le dit).
+les ont dans leur enregistrement (MAPPING.md § 10, ligne 25). `diff` : celui de la branche de la carte tant qu'elle se construit ou attend
+sa validation, celui des commits atterris une fois livrée (diffs.py) ; `comments` : les retours envoyés sur ce diff (MAPPING.md § 12, lignes
+19 et 29). Absent : questions, pistes, preuves (`unavailable` le dit).
 """
 from __future__ import annotations
 
@@ -22,6 +24,7 @@ from .steps import BUILDING, CLOSED, DELIVERED, FRAMING, GO_SENT, STEP_LABEL, ST
 PROOF_MAX = 12
 PROOF_KIND = {"image": "image", "video": "vidéo", "md": "note"}
 FLOW = [FRAMING, VERDICT, GO_SENT, BUILDING, VALIDATION, DELIVERED]
+PRE_LANDING = ("building", "validate")   # les `stage` de la v1 dont la branche improve-<id> est le diff : Go transmis, construction, « À valider »
 
 
 def _t(s):
@@ -231,13 +234,13 @@ def card_detail(raw: dict, sess: list[dict], card: CardView, msgs: list[dict] | 
     nodes = [SessionNodeView(id=s["id"], kind="session", label=STEP_LABEL[BUILDING], profile=sess_mod.PROFILE, sessionId=s["id"], step=BUILDING,
                              state=(v := sess_mod.session_view(s)).state, startedAt=v.startedAt, finishedAt=v.finishedAt, durationMs=v.durationMs,
                              error=v.error, usage=v.usage) for s in runs]
-    diff = diffs.landed_diff(raw["id"]) if raw["stage"] == "landed" else None
+    diff = diffs.landed_diff(raw["id"]) if raw["stage"] == "landed" else diffs.branch_diff(raw["id"]) if raw["stage"] in PRE_LANDING else None
     steps = _steps(raw, runs, cur, now)
     usage = _usage(nodes, steps)
     return CardDetailView(
         task=raw["id"], rev=card.rev or "", at=iso(now), description=card.description, deliveryMs=card.deliveryMs,
         steps=steps, journal=_journal(raw, runs, cur, evs), delivery=_delivery(raw, runs, evs),
         thread=thread_mod.entries(msgs or []) or None,
-        diff=diff, metrics=metrics_mod.metrics_of(raw, runs, diff, cards or [raw], sess), visual=visual_of(raw), postmortem=_postmortem(raw, runs, card),
+        diff=diff, comments=diffs.comments_of(raw["id"], runs), metrics=metrics_mod.metrics_of(raw, runs, diff if diff and diff.source == "landed" else None, cards or [raw], sess), visual=visual_of(raw), postmortem=_postmortem(raw, runs, card),
         sessions=CardSessionsView(nodes=nodes, edges=[]), usage=usage,
     )

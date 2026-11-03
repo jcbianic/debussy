@@ -5,8 +5,10 @@ const props = defineProps<{ detail: CardDetail }>();
 const { comments, draftCount, addComment, removeComment, sendComments, full, isSending } = useCardDetail(props.detail.task);
 const toast = useToast();
 // Lecture seule tant que le cœur ne sait pas recevoir de commentaires : pas de « + », pas de barre « Renvoyer », pas de brouillons.
+// Une carte livrée aussi (son post-mortem existe) : un retour sur son diff ouvre un correctif, pas une reprise (le cœur le refuse).
 const gateway = useCapabilities();   // dans setup() : un `useCapabilities()` dans un computed s'exécute hors composant (avertissement inject())
-const readonly = computed(() => !gateway.has("card-comments"));
+const delivered = computed(() => !!props.detail.core?.postmortem);
+const readonly = computed(() => !gateway.has("card-comments") || delivered.value);
 const diff = computed(() => props.detail.diff);
 const files = computed(() => diff.value?.files ?? []);
 const idx = ref(0);
@@ -56,10 +58,10 @@ async function sendAll() {
   err.value = "";
   const r = await sendComments();
   if (!r.ok) { err.value = r.message; toast.add({ title: "Retours non envoyés", description: r.message, color: "error", icon: "i-lucide-circle-alert" }); return; }
-  toast.add({ title: `${n} retour${n > 1 ? "s" : ""} ${full.value ? "renvoyé" + (n > 1 ? "s" : "") + " à la session" : "envoyé" + (n > 1 ? "s" : "")}`, description: full.value ? diff.value?.source : "Lus à la prochaine itération de build", color: "success", icon: "i-lucide-send" });
+  toast.add({ title: `${n} retour${n > 1 ? "s" : ""} ${full.value ? "renvoyé" + (n > 1 ? "s" : "") + " à la session" : "envoyé" + (n > 1 ? "s" : "")}`, description: full.value ? diff.value?.source : "La session de la carte reprend avec ces retours, puis la carte repasse « À valider »", color: "success", icon: "i-lucide-send" });
 }
-// Statut d'un retour : brouillon local, envoyé au cœur, ou lu par une itération de build.
-const statusOf = (c: { status: string; consumedIteration?: number }) => (c.status === "draft" ? "brouillon" : c.status === "considered" ? (c.consumedIteration === undefined ? "pris en compte" : `pris en compte à l'itération ${c.consumedIteration}`) : full.value ? "envoyé" : "envoyé, lu à la prochaine itération");
+// Statut d'un retour : brouillon local, envoyé à la session de la carte, ou pris en compte par une session finie après lui.
+const statusOf = (c: { status: string; consumedIteration?: number }) => (c.status === "draft" ? "brouillon" : c.status === "considered" ? (c.consumedIteration === undefined ? "pris en compte" : `pris en compte à l'itération ${c.consumedIteration}`) : full.value ? "envoyé" : "envoyé à la session");
 watch(idx, () => { composer.value = null; });
 const dir = (p: string) => p.includes("/") ? p.slice(0, p.lastIndexOf("/") + 1) : "";
 const base = (p: string) => p.slice(p.lastIndexOf("/") + 1);
@@ -86,7 +88,7 @@ const base = (p: string) => p.slice(p.lastIndexOf("/") + 1);
         <span class="num"><b>{{ draftCount }}</b> {{ draftCount > 1 ? "retours en brouillon" : "retour en brouillon" }}</span>
         <UButton label="Renvoyer à la session" icon="i-lucide-send" size="sm" :loading="sending" :disabled="draftCount === 0 || sending" @click="sendAll" />
         <span v-if="sending" class="hint2" role="status">envoi…</span>
-        <span v-else-if="!full" class="hint2">Lus à la prochaine itération de build, sans rien bloquer.</span>
+        <span v-else-if="!full" class="hint2">Bloquants : la session de la carte reprend avec eux, puis la carte repasse « À valider ».</span>
       </div>
       <p v-if="err" class="trunc bad" role="alert"><UIcon name="i-lucide-circle-alert" class="ic" />{{ err }}</p>
 
@@ -132,13 +134,13 @@ const base = (p: string) => p.slice(p.lastIndexOf("/") + 1);
           </div>
         </section>
       </div>
-      <p class="legend"><UKbd value="arrowup" /> <UKbd value="arrowdown" /> change de fichier<template v-if="readonly"> · lecture seule : les commentaires sur le diff arrivent quand le cœur saura les recevoir</template><template v-else> · survole une ligne pour la commenter<template v-if="full"> · diff simulé</template></template></p>
+      <p class="legend"><UKbd value="arrowup" /> <UKbd value="arrowdown" /> change de fichier<template v-if="readonly && delivered"> · carte livrée : un retour sur ce diff ouvre un correctif (dépose une idée)</template><template v-else-if="readonly"> · lecture seule : les commentaires sur le diff arrivent quand le cœur saura les recevoir</template><template v-else> · survole une ligne pour la commenter<template v-if="full"> · diff simulé</template></template></p>
     </div>
 
     <div v-else class="empty">
       <UIcon name="i-lucide-git-compare" class="big" />
       <p class="t">Pas encore de diff.</p>
-      <p class="s">Le diff arrive à la construction : il montrera ce que la session a réellement changé, fichier par fichier.</p>
+      <p class="s">Le diff arrive avec les premiers commits de la branche de la carte : il montre ce que la session a réellement changé, fichier par fichier, avant l'atterrissage.</p>
     </div>
   </div>
 </template>
