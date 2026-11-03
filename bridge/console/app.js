@@ -255,15 +255,13 @@ function markConvSeen(id) {
 // ------------------------------------------------------------- header
 
 // One row: brand · tabs · a status summary that opens « État » (governor,
-// workers, cost, connection, quota, machine, budget) · the pace selector, Pause · Lecture · Avance rapide
-// (paceSelector; the plain on/off switch and « Concerts »'s are in « État » and Réglages › Marche). Narrower
-// screens put the tabs on a second row; on a phone the brand's menu stands for them, the selector stays
-// (one row, all of it sticky; a paused head and « Orchestre arrêté » say what is off).
+// workers, cost, connection, quota, machine, budget) · the kill switch as a
+// power switch (« Concerts »'s is in « État » and Réglages › Marche). Narrower screens put the tabs on a second row;
+// on a phone the brand's menu stands for them and the switch is in « État »
+// only (one row, all of it sticky; a paused head and « Orchestre arrêté » say what is off).
 let stateOpen = false;
 const ICON = {
   pause: '<path d="M6 3.5v9M10 3.5v9"/>',
-  play: '<path d="M5 3.2v9.6L12.6 8z"/>',
-  ff: '<path d="M2.5 3.6v8.8L8 8zM8 3.6v8.8L13.5 8z"/>',
   chev: '<path d="M4 6l4 4 4-4"/>',
   refresh: '<path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.8h-2.8"/>',
   chat: '<path d="M3 3.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H8.2L5 14v-2.5H3a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z"/>',
@@ -360,7 +358,9 @@ function renderBar() {
         ${improveOff() ? `<span class="bstop" title="Auto-amélioration en pause : tableau gelé, ni Go, ni Recadrer, ni idée, ni landing${S.improve_off.text ? ` (${esc(S.improve_off.text)})` : ""} : État › Auto-amélioration">Auto-amélioration suspendue</span>` : ""}
         ${S.verify_off.on ? `<span class="bstop" title="Répétitions à l'arrêt : la file de vérification ne prend aucune demande, elles attendent${S.verify_off.text ? ` (${esc(S.verify_off.text)})` : ""} : État › Répétitions">Répétitions arrêtées</span>` : ""}
         ${ico("chev", "chev")}</button>
-      ${paceSelector()}
+      <button class="power" role="switch" aria-checked="${!paused}" onclick="togglePause()"
+        title="${paused ? `${h.label} : clique pour reprendre` : "En marche : clique pour mettre en pause (rien de nouveau ne démarre)"}"><span class="sw"></span>${paused ? h.label : "En marche"}</button>
+
     </span>`);
   const tabs = document.getElementById("tabs");
   morph(tabs, NAV.map(p => {
@@ -686,36 +686,6 @@ const ideaScreen = () => !ideaOpen ? null
 function wakeGov() {
   if (halt()) return alert(`La Guildery est à l'arrêt (${halt().label.toLowerCase()}) : clique d'abord sur Reprendre.`);
   send("wake", "/api/wake", {});
-}
-// The header's selector (proposal 2026-11-02-d1): Pause · Lecture · Avance rapide, one gesture on
-// operating/PAUSE and operating/budget.json (bin/console set_pace, through /api/pause). Where it stands
-// comes from the server (S.pace); « custom » (a frugal level, one level burning) lights none of the three.
-// Each switch is a « pace » event in memory/log/events/ (from, to), the ux log keeping its click.
-const PACE = [["pause", "Pause", "Pause : rien de nouveau ne démarre (les sessions en cours continuent)"],
-  ["play", "Lecture", "Lecture : en marche, semaine et fenêtre de 5 h au rythme normal"],
-  ["ff", "Avance rapide", "Avance rapide : en marche, semaine et fenêtre de 5 h en « Tout consommer » (arrêt à 99 %)"]];
-const paceNow = () => S.pace || (halt() ? "pause" : "play");   // a console too old to say: the pause alone
-function paceTitle(p) {
-  const h = halt();
-  if (p === "pause" && h) return `${h.label}${h.text ? ` (${h.text})` : ""}`;
-  if (p === "ff" && paceNow() === "ff") return `Avance rapide jusqu'à ${BUDGET_KEYS.map(k => `${BLV[k].toLowerCase()} ${dayhm(budgetLevel(k).until_local)}`).join(", ")}`;
-  return PACE.find(([k]) => k === p)[2];
-}
-function paceSelector() {
-  const now = paceNow(), dis = busy.pause ? "disabled" : "";
-  return `<span class="pace" data-pace="${now}" role="radiogroup" aria-label="Rythme de la Guildery"
-      title="${now === "custom" ? "Consigne de budget sur mesure (Réglages › Budget) : choisis un rythme pour la remplacer" : ""}">
-    ${PACE.map(([k, l]) => `<button role="radio" class="pc-${k}" aria-checked="${now === k}" aria-label="${l}" ${dis} onclick="setPace('${k}')"
-      title="${esc(paceTitle(k))}">${ico(k)}<span class="hide-m">${k === "pause" && now === "pause" && halt() ? esc(halt().label) : l}</span></button>`).join("")}
-  </span>`;
-}
-function setPace(p) {
-  const now = paceNow();
-  if (p === now) return;
-  if (p === "pause" && !confirm("Mettre la Guildery en pause ? Rien de nouveau ne démarre (les sessions en cours continuent).")) return;
-  if (p === "ff" && !confirm("Avance rapide ? Semaine et fenêtre de 5 h en « Tout consommer » jusqu'à leur échéance : le quota de la semaine peut être vidé (arrêt à 99 %)."))
-    return;
-  send("pause", "/api/pause", {pace: p});
 }
 function togglePause() {
   const on = !halt();

@@ -48,9 +48,9 @@ a.chip:hover,button.chip:hover{text-decoration:none;filter:brightness(.97)}butto
   font:700 11px/1 var(--font);letter-spacing:0;font-variant-numeric:tabular-nums}
 .talk .n{min-width:16px;height:16px;font-size:10px}
 
-/* Header: one row (brand · tabs · status summary · the pace selector). Narrower
+/* Header: one row (brand · tabs · status summary · power switches). Narrower
    screens give the tabs a second row; on a phone the brand's menu stands for them
-   and the other switches live in « État » only. */
+   and the switches live in « État » only. */
 header{position:sticky;top:0;z-index:10;background:var(--glass-top);border:1px solid var(--glass-line);border-top:0;border-radius:0 0 var(--r3) var(--r3);box-shadow:var(--shadow);
   -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
   display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:14px;margin:0 max(16px,calc((100% - 1368px) / 2));padding:0 16px}
@@ -118,19 +118,6 @@ button.bnew:hover{filter:brightness(.96)}
 .power.build[aria-checked="false"]{border-color:var(--warn);background:var(--warn-soft);color:var(--warn)}
 .power.build[aria-checked="false"] .sw{background:var(--warn)}
 .sp-row .power{padding:4px}   /* « État »: the track alone, its row names it */
-/* The header's selector (proposal 2026-11-02-d1): Pause · Lecture · Avance rapide, three segments of one pill;
-   the one in force is lit and named, the others are their icon (their title says what they do). « custom »
-   (Réglages › Budget sur mesure) lights none. Always in the header, the phone's included. */
-.pace{display:inline-flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--line);border-radius:var(--pill);background:var(--panel);flex:0 0 auto}
-.pace button{display:inline-flex;align-items:center;gap:6px;min-height:34px;min-width:34px;justify-content:center;padding:0 9px;border:0;border-radius:var(--pill);
-  background:none;color:var(--muted);font-weight:600;white-space:nowrap;cursor:pointer}
-.pace button:hover:not([aria-checked="true"]):not(:disabled){background:var(--accent-soft);color:var(--ink2)}
-.pace button .ico{width:15px;height:15px;fill:currentColor}
-.pace button:not([aria-checked="true"]) span{display:none}
-.pace .pc-pause[aria-checked="true"]{background:var(--bad-soft);color:var(--bad)}
-.pace .pc-play[aria-checked="true"]{background:var(--ok-soft);color:var(--ok)}
-.pace .pc-ff[aria-checked="true"]{background:var(--warn-soft);color:var(--warn)}
-.pace[data-pace="custom"]{border-style:dashed}
 .statepanel{position:fixed;z-index:15;top:calc(var(--hdrh, 60px) + 8px);right:max(12px,calc((100% - 1400px) / 2 + 16px));width:min(420px,calc(100% - 24px));
   padding:8px 16px 16px;box-shadow:var(--shadow-2);max-height:calc(100vh - var(--hdrh, 60px) - 24px);overflow-y:auto}
 .panel.statepanel{background:var(--glass-top)}
@@ -805,7 +792,6 @@ html.speaking .fab{bottom:calc(16px + var(--pillh))}
   .summary{flex:1 1 auto;gap:8px;padding:4px 8px 4px 10px}.summary .head{flex:1 1 auto;min-width:0;max-width:none}
   .summary .rings{gap:6px}.ring .rv,.summary .chev{display:none}
   .power{padding:4px 10px 4px 5px}header .power{display:none}   /* the switch: « État » › Guildery */
-  .pace{padding:2px}.pace button{min-height:32px;min-width:32px;padding:0 7px}   /* the selector stays: icons, the lit one's name hidden (hide-m) */
   .statepanel{right:12px}
   textarea,select,input:not([type=checkbox]):not([type=radio]){font-size:16px}
   button.primary,.opts button,.acts button{min-height:40px}
