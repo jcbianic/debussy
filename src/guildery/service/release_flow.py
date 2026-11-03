@@ -11,6 +11,12 @@ themselves (bin/grill, bin/release-review, bin/straighten...) are scripts: this 
 Reading GitHub again and archiving what was merged is `refresh()` (`_gh_sync.GhSync`: the releases, the auto and deps lots, the roadmap, the
 cache file); `pull(..., diff=ctx)` reads a PR's diff from the product's checkout.
 
+`ReleaseFlow` is only the facade: it builds the state (store, settings, GitHub, clock, locks, memo) and delegates, each part holding the
+facade as its owner (`self._o`) to read that state: `_release_board` (the board: reads, memo, rows, order, plan, archives, gates),
+`_release_sheet` + `_release_ship` (one release's sheet and its ship checks), `_release_pull` (a PR and the page's sections),
+`_release_commands` (plan, new release, review, verdict, merge), `_release_dialogue` (grill, asks, mail), `_release_lines` (the
+production lines); `_release_common` holds what they share.
+
 Results are plain JSON-shaped dicts named as the contract's views (the gateway validates them); a refused
 command raises `ReleaseRefused(code, message, field)`, the caller maps the code to its status
 (invalid, conflict, unavailable). Nothing here reads the environment, the system clock or a subprocess:
@@ -24,7 +30,6 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from guildery.domain.policy import Policy
-from guildery.domain.release_model import NATURES, NUMBER, PROVISIONAL
 from guildery.repository.git import Git
 from guildery.repository.github import Github
 from guildery.repository.settings import Settings
@@ -42,17 +47,6 @@ from guildery.service.sessions import Sessions
 
 KINDS = ("release-plan-add", "release-plan-order", "release-new", "grill-answer", "grill-visual", "grill-message",
          "review-answer", "line-set", "pr-verdict", "ship-merge", "ask-answer", "ask-brief", "mail-send")   # the command kinds `command` serves
-
-
-def _nature(version: str) -> str:
-    """patch, minor or major: a provisional name's prefix, a number's form; "" otherwise."""
-    if m := PROVISIONAL.fullmatch(str(version or "")):
-        return NATURES[m[1]]
-    t = NUMBER.fullmatch(str(version or "").strip())
-    if not t:
-        return ""
-    x, y, z = map(int, t.groups())
-    return "patch" if z else "minor" if y else "major"
 
 
 def _no_clock() -> float:

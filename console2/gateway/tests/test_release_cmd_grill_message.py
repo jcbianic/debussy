@@ -7,7 +7,7 @@ import pytest
 from conftest import HOME, put
 from test_commands import gw, meta, post, restore, signed_in, tree, wakes, written  # noqa: F401
 
-from guildery.service.release_flow import ReleaseFlow
+from guildery.service._release_board import Board
 from guildery_gateway import releases as rel
 
 V = "1.6.0"
@@ -71,7 +71,7 @@ def test_talk_groups_the_messages_of_the_grill_threads_by_release():
             {"thread": f"grill-{V}", "who": "guildery", "body": "b", "at": "2", "from": "product"},
             {"thread": "grill-9.9.9", "who": "director", "body": "c", "at": "3"}, {"thread": "dept-governor", "who": "director", "body": "d", "at": "4"},
             {"thread": f"grill-{V}", "who": "guildery", "body": "  ", "at": "5"}]
-    assert ReleaseFlow._talk(msgs, {V}) == {V: [{"from": "director", "at": "1", "text": "a", "me": True}, {"from": "product", "at": "2", "text": "b", "me": False}]}
+    assert Board.talk(msgs, {V}) == {V: [{"from": "director", "at": "1", "text": "a", "me": True}, {"from": "product", "at": "2", "text": "b", "me": False}]}
 
 
 @pytest.mark.parametrize("raw,status,field", [({"id": "v9", "text": "x"}, 400, "id"), ({"id": "zz zz", "text": "x"}, 400, "id"), ({"id": V, "text": "  "}, 400, "text"),
