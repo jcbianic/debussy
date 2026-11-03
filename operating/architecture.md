@@ -73,6 +73,7 @@ trop gros se découpe en sous-modules privés (`_land_*.py`, `_tick_*.py`, `_rel
 | `stage.py` | où en est une carte du board, quels verdicts elle accepte, où mène un verdict (une machine d'états pour les propositions Guildery et les cartes de contexte de production) | `stage_of`, `step_of`, `next`, `allowed_verdicts`, `v1_answer` ; types `Stage`, `Verdict`, `CardFacts`… | la règle `stage` de `bin/console` et `bridge/console/app.js` |
 | `verdict.py` | ce que disent les verdicts d'une PR, et si un script peut la fusionner | `read_verdict`, `may_merge`, `merge_refusals`, `is_review`, `is_guildery_post` | les lecteurs de verdicts de `bin/console`, `bin/release-merge`, `bin/tick` |
 | `release_model.py` | nom d'une release, branche, étapes suivantes, état des portes, rang d'une PR | `parse_name`, `release_of_branch`, `next_steps`, `gate_state`, `order`, `pr_stage`, `pr_facts` | `bin/lib/release_steps.py` (noms), `prStage` de la v1 |
+| `release_gates.py` | la règle des portes grill et shape d'une release (peut-elle être construite) : verdicts, issues, grill, réponses, dérogation et date de validation en entrées | `grill_gate`, `shape_gate`, `shape_applies`, `grid_verdicts`, `cites` | la règle de `bin/lib/release_steps.py` et de `service/_release_sheet.py` (une seule copie) |
 | `limits.py` | toutes les questions « cela peut-il démarrer maintenant ? » sur un instantané : drapeaux, quota, arrêt dur, budget | `allow`, `pace`, `is_worker`, `hardstop`, `budget_alert`, `flag_refusal` | les gardes dispersées de `bin/tick`, `bin/guildery`, `bin/usage` |
 | `policy.py` | qui fait le travail d'une session et avec quoi : modèle, département, preuves | `Policy.from_docs` puis `model_for`, `dept_for`, `holder_for`, `voices_for`, `role_scope`, `proofs_for` | les lectures de `model-policy.json`, `workflows.json`, `proofs.json` |
 | `spend.py` | à quoi est allé le coût d'une session | `purpose` | la règle d'objet de coût de la console |
@@ -256,7 +257,7 @@ Aucune de ces entorses n'est excusée ; les plafonds de verbes sont verrouillés
 - `repository/agent_runner.py` (731 lignes) porte à la fois le port, `ClaudeCli` et la lecture de flux.
 
 **Pile** :
-- Le port de `bin/tick` n'est pas fini (3.5) ; la v1 (`bin/console`, `bridge/console/`, `tests/console/`) coexiste avec la v2 en attendant la décision du Directeur ; `bin/lib/*.py` double une partie du paquet.
+- Le port de `bin/tick` n'est pas fini (3.5) ; la v1 (`bin/console`, `bridge/console/`, `tests/console/`) coexiste avec la v2 en attendant la décision du Directeur ; `bin/lib/*.py` double une partie du paquet (`release_steps` y délègue la règle des portes grill et shape).
 - `bin/lib/python312` retombe encore sur Python 3.12 : le paquet doit rester compatible 3.12 (aucun test ne le vérifie sous 3.12).
 - `console2/gateway/` a ses propres dépendances (fastapi, uvicorn) hors du paquet sans dépendance ; la passerelle importe `guildery` par `PYTHONPATH`.
 - Le front n'a pas de test qui interdise à un composant de présentation d'appeler la passerelle.

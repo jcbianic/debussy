@@ -5,8 +5,9 @@ import json
 import re
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable
+from typing import TYPE_CHECKING, Any
 
+from guildery.domain.release_gates import grid_verdicts, grill_gate, shape_applies, shape_gate
 from guildery.domain.release_model import VERSION
 from guildery.repository.github import GithubError
 from guildery.service._release_common import _issue_labels, _subject, _ts
@@ -17,9 +18,6 @@ if TYPE_CHECKING:
 
 
 PRIORITY = {"critical": 0, "high": 1, "medium": 2, "low": 3}
-UNSETTLED = ("later", "dig")   # an answer that leaves a question open
-SHAPE_GATE_SINCE = datetime(2026, 10, 6, 22, 50, tzinfo=timezone.utc)   # scopes validated after it need a shaper's verdict per open issue
-GRID_LINE = re.compile(r"^[\s*`>-]*GRID #(\d+):\s*(PASS|BLOCKED)\b", re.M)
 MEMO_S = 60            # a shape gate's reading of GitHub: the board asks for every release at each refresh
 FULL_KINDS = ("release", "deps", "auto")   # the keys of a full make ci request (verify queue)
 _STATE_LINE = re.compile(r"\[(WAITING|RUNNING|SUCCESS|FAIL|WARN|SKIP)\] (.+)")
@@ -51,13 +49,6 @@ def _follow(msgs: list[dict], step: str, version: str) -> dict:
     return out
 
 
-def _cites(q: dict, n: int) -> bool:
-    """Whether a grill question is about issue n: in its refs, or #n in its text."""
-    refs = {int(r) for r in q.get("refs") or [] if str(r).isdigit()}
-    text = f"{q.get('question') or ''} {q.get('context') or ''}"
-    return n in refs or re.search(rf"#{n}(?!\d)", text) is not None
-
-
 def _scope_view(rel: dict, msgs: list[dict], others: list[dict]) -> dict:
     """The release's issues by priority; his latest validation of the scope and the numbers that moved since: `added` (in the
     milestone, not in what he saw), `removed` (he saw it, the milestone no longer has it: found in `others`, the other open
@@ -80,50 +71,6 @@ def _scope_view(rel: dict, msgs: list[dict], others: list[dict]) -> dict:
     removed = [{"number": n, **elsewhere.get(n, {"title": "", "milestone": ""})} for n in moved if n not in titles]
     return {"issues": rows, "agreed": agreed, "moved": moved, "added": added, "removed": removed,
             "recheck": [n for n in moved if n not in titles]}
-
-
-def _grill_gate(doc: Any, ans: dict, waived: str, shape: Callable[[], dict]) -> dict:
-    """Whether a release may be built: the Director waived its grill, or a grill exists, each high-stakes question has a settling
-    answer Product has handled, and the shapes pass (`shape`: the shape gate, asked only here)."""
-    if waived:
-        return {"open": True, "reason": "", "waived": waived, "unanswered": [], "pending": []}
-    if not doc:
-        return {"open": False, "reason": "pas encore de grill", "unanswered": [], "pending": []}
-    unanswered, pending = [], []
-    for q in doc["questions"]:
-        if not isinstance(q, dict) or q.get("stakes") != "high" or not q.get("id"):
-            continue
-        a = ans.get(q["id"])
-        if not a or a["answer"] in UNSETTLED:
-            unanswered.append(q["id"])
-        elif not a["handled"]:
-            pending.append(q["id"])
-    parts = ([f"sans réponse tranchée : {', '.join(unanswered)}"] if unanswered else []) \
-        + ([f"réponse pas encore appliquée par Product : {', '.join(pending)}"] if pending else [])
-    shape = shape()
-    reason = " ; ".join((["questions à enjeu fort " + " ; ".join(parts)] if parts else []) + ([shape["reason"]] if shape["reason"] else []))
-    return {"open": not reason, "reason": reason, "unanswered": unanswered, "pending": pending,
-            "unshaped": shape["unshaped"], "blocked": shape["blocked"]}
-
-
-def _shape_gate(validated: datetime | None, issues: list[int] | None, verdicts: dict, doc: Any, ans: dict) -> dict:
-    """Whether each open issue of the milestone has been shaped: a `GRID #N: PASS`, or a `GRID #N: BLOCKED` that a grill question citing
-    #N settled. Only for releases whose scope was first validated after SHAPE_GATE_SINCE; open otherwise. `issues` None: GitHub could not say."""
-    out = {"applies": bool(validated and validated > SHAPE_GATE_SINCE), "validated": validated.isoformat() if validated else "",
-           "open": True, "reason": "", "unshaped": [], "blocked": []}
-    if not out["applies"]:
-        return out
-    if issues is None:
-        return out | {"open": False, "reason": "issues ouvertes du milestone illisibles (GitHub)"}
-    unshaped = [n for n in issues if n not in verdicts]
-    blocked = [n for n in issues if verdicts.get(n) == "BLOCKED"]
-    if blocked:
-        qs = [q for q in (doc or {}).get("questions", []) if isinstance(q, dict) and q.get("id")]
-        settled = lambda n: any(_cites(q, n) and (a := ans.get(q["id"])) and a["answer"] not in UNSETTLED and a["handled"] for q in qs)   # noqa: E731
-        blocked = [n for n in blocked if not settled(n)]
-    parts = ([f"sans shape : {', '.join(f'#{n}' for n in unshaped)}"] if unshaped else []) \
-        + ([f"bloquées hors grill : {', '.join(f'#{n}' for n in blocked)}"] if blocked else [])
-    return out | {"open": not parts, "reason": " ; ".join(parts), "unshaped": unshaped, "blocked": blocked}
 
 
 def _review_view(rel: dict, doc: dict | None, ans: dict, auto: Any) -> dict:
@@ -270,16 +217,15 @@ class Sheet:
         return [c for c in after if c["pr"] not in (ok.get("prs") or []) and c["sha"] not in (ok.get("shas") or [])]
 
     def _shape(self, version: str, validated: datetime | None, doc: Any, ans: dict) -> dict:
-        """The shape gate of a release (see `_shape_gate`): the shaper's verdicts, and the milestone's open issues from GitHub."""
-        applies = bool(validated and validated > SHAPE_GATE_SINCE)
+        """The shape gate of a release (see `release_gates.shape_gate`): the shaper's verdicts, and the milestone's open issues from GitHub."""
+        applies = shape_applies(validated)
         issues = self._open_issues(version) if applies else None
         verdicts: dict[int, str] = {}
         if applies and issues is not None:
             files = sorted((self._o._home / "bridge/meetings").glob("*/shape-*.md"), key=lambda p: (p.parent.name, p.stat().st_mtime, p.name))
             for p in files:
-                for m in GRID_LINE.finditer(self._o._store.read(p)):
-                    verdicts[int(m[1])] = m[2]
-        return _shape_gate(validated, issues, verdicts, doc, ans)
+                grid_verdicts(self._o._store.read(p), verdicts)
+        return shape_gate(validated, issues, verdicts, doc, ans)
 
     def _open_issues(self, version: str) -> list[int] | None:
         """The open issues of a release's milestone, None when GitHub cannot say (kept MEMO_S seconds)."""
@@ -324,7 +270,7 @@ class Sheet:
         # when he first validated the scope (his later re-validations don't move it)
         agreed = [t for m in msgs if m.get("scope") == gversion and m["answer"] == "agree" and m["inbound"] and m["who"] == "director" and (t := _ts(m["at"]))]
         validated = min(agreed, default=None) if VERSION.fullmatch(gversion) else None
-        gate = _grill_gate(gdoc, gans, waived, lambda: self._shape(gversion, validated, gdoc, gans))
+        gate = grill_gate(gdoc, gans, waived, lambda: self._shape(gversion, validated, gdoc, gans))
         grill = {"doc": gdoc, "answers": gans, "follow": _follow(msgs, "grill", v), "gate": gate} | self._step_files("bridge/grills", v)
         straight = _straight_view(rel, stk, rv, lambda: self._final_ci_on(v, rel.get("head") or "")) | self._step_files("bridge/straighten", v)
         views = {"scope": _scope_view(rel, msgs, others), "grill": grill, "review": rv, "straight": straight}
