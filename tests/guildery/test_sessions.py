@@ -485,12 +485,14 @@ class ForTree(unittest.TestCase):
         self.assertEqual((on._runner._control is not None, on._host is not None), (True, True))
         self.assertEqual((off._runner._control, off._host), (None, None))
 
-    def test_a_malformed_price_table_leaves_the_runs_unpriced_instead_of_failing(self):
+    def test_a_malformed_price_table_is_loud_for_the_supervisor_and_lenient_for_a_reader(self):
         with tempfile.TemporaryDirectory() as tmp:
             code = Path(tmp).resolve()
             (code / "guildery.conf").write_text('MODEL_PRICES="not json"\n')
-            svc = Sessions.for_tree(code, {"GUILDERY_HOME": str(code), "HOME": str(code)}, supervised=False)
-            self.assertEqual(svc.list(settle=False), [])
+            env = {"GUILDERY_HOME": str(code), "HOME": str(code)}
+            self.assertEqual(Sessions.for_tree(code, env, supervised=False).list(settle=False), [])   # the console still starts
+            with self.assertRaises(ValueError):   # bin/guildery: a typo must not blind the cost guards in silence
+                Sessions.for_tree(code, env)
 
 
 if __name__ == "__main__":

@@ -136,13 +136,17 @@ class Told:
     run: str = ""                # the record of the resume, when resumed
 
 
-def _prices(settings: Settings) -> dict:
-    """MODEL_PRICES (a JSON object in guildery.conf); {} when it is not one: runs unpriced, never a service that does not start."""
+def _prices(settings: Settings, lenient: bool) -> dict:
+    """MODEL_PRICES (a JSON object in guildery.conf). Strict (the supervisor's): a malformed table raises, so that a typo never
+    turns the cost guards blind without a word. Lenient (a reader's service, which settles nothing): {} when it is not an object,
+    the runs it shows are unpriced rather than the console not starting."""
     try:
         prices = json.loads(settings.get("MODEL_PRICES") or "{}")
     except ValueError:
+        if not lenient:
+            raise
         return {}
-    return prices if isinstance(prices, dict) else {}
+    return prices if isinstance(prices, dict) or not lenient else {}
 
 
 class Sessions:
@@ -188,7 +192,8 @@ class Sessions:
         the state), `claude` and `gh` of the PATH, git, this machine's host and service manager. The runs it starts call
         back `<code_root>/bin/guildery` (the supervisor's `_watch` and `_finish`, the cloud watcher).
         `supervised=False`: a reader's service (the console's gateway, which settles nothing itself): the runs do not call
-        back bin/guildery and no host is read for the gate of a new chantier. A malformed MODEL_PRICES leaves the runs unpriced."""
+        back bin/guildery and no host is read for the gate of a new chantier. A malformed MODEL_PRICES leaves its runs unpriced
+        (supervised: it raises, as bin/guildery always did)."""
         env = dict(os.environ if environ is None else environ)
         code_root = Path(code_root)
         settings = Settings.load(code_root, env)
@@ -197,7 +202,7 @@ class Sessions:
         runtime = Path(settings.get("RUNTIME") or state / "runtime")
         omp = env.get("PI_CODING_AGENT_DIR") or str(Path(env.get("HOME", "~")).expanduser() / ".omp/agent")
         runner = ClaudeCli(settings.get("LOGS") or runtime / "logs", settings.get("CLAUDE_DIR") or Path("~/.claude").expanduser(),
-                           _prices(settings), omp_dir=omp, control=[str(code_root / "bin/guildery")] if supervised else None)
+                           _prices(settings, lenient=not supervised), omp_dir=omp, control=[str(code_root / "bin/guildery")] if supervised else None)
         return cls(store, settings, runner, Ledger(store, settings, home=state, git=Git(state, timeout=10)), home=state, code=code_root,
                    host=for_platform(state) if supervised else None, github=GhCli(settings.get("INKLYNE_REPO"), ttl=0), environ=env, warn=warn)
 
