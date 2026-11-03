@@ -7,6 +7,17 @@ Status: **shape approved; four founding decisions locked (see §10).** Runtime v
 
 ---
 
+## État actuel (2026-11-03)
+
+Ce document est le design v1 de septembre : il n'est pas réécrit. Ce qui tourne aujourd'hui :
+- le code vit dans `src/guildery/` (Python 3.14, quatre couches `api` / `service` / `repository` / `domain`) ; les scripts de `bin/` sont des lanceurs ou
+  du bash résiduel (`bin/tick` en cours de portage) : voir `operating/architecture.md` ;
+- le fonctionnement (tick, sessions, bridge, événements, secrets) est décrit par `operating/runtime.md` ;
+- la console du Directeur est la v2 (`console2/`, Nuxt 4 + passerelle FastAPI) ; la v1 (`bin/console`) est retirée du service, son code conservé en attendant sa décision ;
+- les règles de travail sur le code de la Guildery elle-même : `AGENTS.md`.
+
+---
+
 ## 0. What this is (one paragraph)
 
 **The Guildery** is the **operating layer** of a one-person SaaS: a durable, plain-md
