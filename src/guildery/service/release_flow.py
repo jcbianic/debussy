@@ -20,72 +20,33 @@ from __future__ import annotations
 
 import hashlib
 import re
-import secrets
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from guildery.domain.policy import Policy
-from guildery.domain.release_model import AUTO_LOT, NATURES, NUMBER, PROVISIONAL, VERSION, parse_name
+from guildery.domain.release_model import AUTO_LOT, NATURES, NUMBER, PROVISIONAL, VERSION
 from guildery.repository.git import Git
-from guildery.repository.github import Github, GithubError
+from guildery.repository.github import Github
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import StateStore
 from guildery.service._gh_sync import GhSync
 from guildery.service._release_board import Board
-from guildery.service._release_common import _Board, _clean, _conflict, FINDING_ANSWERS, _invalid, _NoName, _one_line, PARIS, ReleaseRefused, SHIP_BASE, _subject
+from guildery.service._release_commands import Commands
+from guildery.service._release_common import _Board, _clean, _conflict, _ID, _invalid, LOT_KINDS, NOTE_MAX, _one_line, PARIS, _REF, ReleaseRefused, _subject
 from guildery.service._release_pull import Pulls
 from guildery.service._release_sheet import Sheet
 from guildery.service.sessions import Sessions
 
 
-DUPLICATE_S = 30       # the same command again inside this delay: a double click or a stale tab, refused
-
-
-TITLE_MAX = 200        # RELPRIO_MAX of the v1: a release's direction, a planned release's title
-
-
-PLAN_MAX = 200
-
-
-NOTE_MAX = 3000        # RELEASE_NOTE_MAX of the contract
-
-
 MESSAGE_MAX = 4000     # RELEASE_MESSAGE_MAX
-
-
-ISSUES_MAX = 12
 
 
 NO_AUTO = "un lot (auto ou deps) n'a ni milestone, ni cadrage, ni grill, ni mise au carré, ni notes de release"
 
 
-NATURE_FR = {"patch": "patch", "minor": "mineure", "major": "majeure"}
-
-
-_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
-
-
-_REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$")
-
-
 _KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$")
-
-
-_CTRL = re.compile(r"[\x00-\x1f\x7f]")
-
-
-_REVIEW_ALIAS = {"issue": "follow-up"}
-
-
-PROOF_MAX = 300
-
-
-_VERSION_ARG = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$")   # ID of the contract, bounded like one_line(..., 40) of the v1
-
-
-_HEAD = re.compile(r"^[0-9a-f]{7,40}$", re.I)
 
 
 _ASK_KEY = re.compile(r"^[0-9a-f]{10}$")
@@ -109,20 +70,8 @@ BRIEF_MAX = 2000       # the remark made to the reader
 MAIL_MAX = 4000        # a message: refusing beats cutting it silently
 
 
-VERDICTS = ("approve", "changes", "question", "hold", "proof")
-
-
-_PROOF_LINE = re.compile(r"(?im)^[ \t>*_-]*preuve[*_]*[ \t]*:[ \t]*(.*?)[ \t*_]*$")   # the `preuve:` line, emphasis and a list marker tolerated
-
-
-_PROOF_AXES = {"thème": ["clair", "sombre"], "langue": ["fr", "en"], "appareil": ["desktop", "mobile"]}   # operating/proofs.json's `axes`, when it has none
-
-
 KINDS = ("release-plan-add", "release-plan-order", "release-new", "grill-answer", "grill-visual", "grill-message",
          "review-answer", "line-set", "pr-verdict", "ship-merge", "ask-answer", "ask-brief", "mail-send")   # the command kinds `command` serves
-
-
-LOT_KINDS = ("auto", "deps")
 
 
 def _nature(version: str) -> str:
@@ -160,15 +109,16 @@ class ReleaseFlow:
         self._sheets = Sheet(self)
         self._boards = Board(self)
         self._pulls = Pulls(self)
+        self._cmds = Commands(self)
         inklyne = settings.get("INKLYNE_DIR")
         self._sync = GhSync(store, settings, github, git if git is not None else Git(inklyne, timeout=90) if inklyne else None, home=self._home,
                             repo=repo, sessions=self._boards.sessions, ci_runs=self._sheets.ci_runs, departments=departments, wake=wake, forget=self.forget,
                             clock=self._clock, monotonic=monotonic)
         self._refresh = refresh or (lambda: self.refresh())
         self._handlers: dict[str, Callable[[dict], dict]] = {
-            "release-plan-add": self._plan_add, "release-plan-order": self._plan_order, "release-new": self._new,
+            "release-plan-add": self._cmds.plan_add, "release-plan-order": self._cmds.plan_order, "release-new": self._cmds.new,
             "grill-answer": self._grill_answer, "grill-visual": self._grill_visual, "grill-message": self._grill_message,
-            "review-answer": self._review_answer, "line-set": self._line_set, "pr-verdict": self._pr_verdict, "ship-merge": self._ship_merge,
+            "review-answer": self._cmds.review_answer, "line-set": self._line_set, "pr-verdict": self._cmds.pr_verdict, "ship-merge": self._cmds.ship_merge,
             "ask-answer": self._ask_answer, "ask-brief": self._ask_brief, "mail-send": self._mail_send,
         }
 
@@ -211,201 +161,8 @@ class ReleaseFlow:
         """One release as the page shows it: GitHub's row of it and each step's view (a lot: its review and its Livraison only)."""
         return self._sheets.view(rel, msgs, stks, running, sess, others)
 
-    def _guard(self, sig: tuple, message: str) -> None:
-        """Under the lock: refuse the same command again inside DUPLICATE_S; an old one is forgotten."""
-        now = self._mono()
-        for k in [k for k, t in self._recent.items() if now - t >= DUPLICATE_S]:
-            del self._recent[k]
-        if sig in self._recent:
-            raise _conflict(message)
-
-    def _mark(self, sig: tuple) -> None:
-        self._recent[sig] = self._mono()
-
-    @staticmethod
-    def _only(raw: dict, allowed: Iterable[str]) -> None:
-        extra = sorted(set(raw) - {"kind", *allowed})
-        if extra:
-            raise _invalid(f"champ inconnu : {extra[0]}", extra[0])
-
-    @staticmethod
-    def _unavailable(e: OSError) -> ReleaseRefused:
-        return ReleaseRefused("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}")
-
-    def _stamp(self) -> datetime:
-        return self._clock().astimezone(timezone.utc)
-
-    def _post(self, meta: dict, body: str) -> str:
-        """One message from the Director in bridge/inbox (what the v1's write_inbox writes); its id. The tick is woken."""
-        now = self._stamp()
-        stamp = now.strftime("%Y%m%dT%H%M%S")
-        mid = f"console-{stamp}-{secrets.token_hex(2)}"
-        head = {"from": "director", "via": "console", "to": "governor", "message_id": mid, "at": now.strftime("%Y-%m-%dT%H:%M:%SZ")} | meta
-        text = "---\n" + "".join(f"{k}: {v}\n" for k, v in head.items() if v not in (None, "")) + "---\n" + body.strip() + "\n"
-        name, i = f"{stamp}-director.md", 1
-        while (self._home / "bridge/inbox" / name).exists():
-            name, i = f"{stamp}-{i}-director.md", i + 1
-        self._store.write(f"bridge/inbox/{name}", text)
-        self._wake()
-        return mid
-
-    @staticmethod
-    def _plan_text(raw: dict, name: str, required: bool) -> str | None:
-        v = raw.get(name)
-        if v is None and not required:
-            return None
-        if not isinstance(v, str):
-            raise _invalid(f"{name} : un texte", name)
-        v = v.strip()
-        if required and not v:
-            raise _invalid(f"{name} : un texte non vide", name)
-        if len(v) > TITLE_MAX or _CTRL.search(v):
-            raise _invalid(f"{name} : {TITLE_MAX} caractères au plus, sans saut de ligne", name)
-        return v or None
-
-    def _update_plan(self, mutate: Callable[[dict], None]) -> None:
-        """Read the plan, apply `mutate` (which may refuse: nothing is written), write it at once. An unreadable file is never overwritten."""
-        path = "operating/release-plan.json"
-        with self._lock, self._store.lock("runtime/release-plan.lock"):
-            if (self._home / path).exists():
-                plan = self._store.read(path)
-                if not isinstance(plan, dict):
-                    raise ReleaseRefused("unavailable", "le plan des releases (operating/release-plan.json) n'est pas un JSON lisible : rien n'est écrit, corrige le fichier")
-            else:
-                plan = {}
-            mutate(plan)
-            try:
-                self._store.write(path, plan)
-            except OSError as e:
-                raise ReleaseRefused("unavailable", f"le plan des releases est illisible ({e.__class__.__name__}) : rien n'est écrit")
-
-    @staticmethod
-    def _planned_ids(plan: dict) -> list[str]:
-        """The planned releases a read shows (valid id and nature), in the plan's order, then their creation order."""
-        items = [p for p in plan.get("planned") or [] if isinstance(p, dict) and p.get("id") and p.get("type") in ("patch", "minor", "major")]
-        want = [x for x in plan.get("order") or [] if isinstance(x, str)]
-        items.sort(key=lambda p: want.index(p["id"]) if p["id"] in want else len(want))
-        return [p["id"] for p in items]
-
-    def _plan_add(self, raw: dict) -> dict:
-        self._only(raw, ("type", "title", "direction"))
-        if raw.get("type") not in ("patch", "minor", "major"):
-            raise _invalid("type : patch, minor ou major", "type")
-        title, direction = self._plan_text(raw, "title", True), self._plan_text(raw, "direction", False)
-        now = self._stamp()
-        pid = f"p-{now:%Y%m%d%H%M%S}-{secrets.token_hex(3)}"
-
-        def mutate(plan: dict) -> None:
-            planned = plan.get("planned")
-            if planned is None:
-                planned = plan["planned"] = []
-            if not isinstance(planned, list):
-                raise ReleaseRefused("unavailable", "le plan (operating/release-plan.json) a un champ « planned » illisible : rien n'est écrit")
-            if len(planned) >= PLAN_MAX:
-                raise _conflict(f"le plan compte déjà {PLAN_MAX} releases planifiées")
-            planned.append({"id": pid, "type": raw["type"], "title": title, **({"direction": direction} if direction else {}),
-                            "createdAt": now.strftime("%Y-%m-%dT%H:%M:%SZ")})
-
-        self._update_plan(mutate)
-        return {"task": pid}
-
-    def _plan_order(self, raw: dict) -> dict:
-        self._only(raw, ("ids",))
-        ids = raw.get("ids")
-        if not isinstance(ids, list) or len(ids) > PLAN_MAX or not all(isinstance(x, str) and _ID.match(x) for x in ids):
-            raise _invalid("ids : une liste d'identifiants", "ids")
-        if len(set(ids)) != len(ids):
-            raise _invalid("ids : un identifiant deux fois", "ids")
-
-        def mutate(plan: dict) -> None:
-            if not isinstance(plan.get("planned") or [], list):
-                raise ReleaseRefused("unavailable", "le plan (operating/release-plan.json) a un champ « planned » illisible : rien n'est écrit")
-            if sorted(self._planned_ids(plan)) != sorted(ids):
-                raise ReleaseRefused("conflict", "la file a changé : recharge la page, puis range de nouveau", "ids")
-            plan["order"] = ids
-
-        self._update_plan(mutate)
-        return {"task": ids[0] if ids else "plan"}
-
-    def _new(self, raw: dict) -> dict:
-        self._only(raw, ("version", "text", "issues", "note"))
-        version = raw.get("version")
-        if not isinstance(version, str) or not PROVISIONAL.fullmatch(version):
-            raise _invalid("version invalide : <nature>-<mot> attendu (patch, mineure ou majeure, puis 2 à 24 caractères a-z, 0-9 ou -)", "version")
-        text = raw.get("text", "")
-        if not isinstance(text, str) or len(text.strip()) > TITLE_MAX or re.search(r"[\r\n]", text.strip()):
-            raise _invalid(f"text : une ligne de {TITLE_MAX} caractères au plus", "text")
-        note = raw.get("note", "")
-        if not isinstance(note, str) or len(note.strip()) > NOTE_MAX:
-            raise _invalid(f"note : texte de {NOTE_MAX} caractères au plus", "note")
-        issues = raw.get("issues", [])
-        if (not isinstance(issues, list) or len(issues) > ISSUES_MAX
-                or not all(isinstance(n, int) and not isinstance(n, bool) and n > 0 for n in issues)):
-            raise _invalid(f"issues : {ISSUES_MAX} numéros au plus", "issues")
-        text, note, picks = text.strip(), note.strip(), sorted(set(issues))
-        if not self._launch.acquire(blocking=False):
-            raise _conflict("un lancement de release est déjà en cours : attends sa fin")
-        try:
-            sig = ("release-new", version, text, tuple(picks), note)
-            with self._lock:
-                self._guard(sig, f"le lancement de {version} vient d'être demandé : Product traite le cadrage")
-            try:
-                self._launch_release(version, text, note, picks)
-            except OSError as e:
-                raise ReleaseRefused("unavailable", f"écriture ou gh impossible : {e.strerror or e}")
-            with self._lock:
-                self._mark(sig)
-            self._refresh()
-            return {"task": version}
-        finally:
-            self._launch.release()
-
-    def _launch_release(self, version: str, text: str, note: str, picks: list[int]) -> None:
-        """Cut release/<version> from main, open its milestone, record the direction and open the cadrage with Product."""
-        nat, branch, repo = (parse_name(version) or _NoName).nature, f"release/{version}", self._repo
-        if (self._home / SHIP_BASE / f"{version}.release.json").exists():
-            raise _conflict(f"{version} est déjà livrée (Archives)")
-        gh = self._github
-        try:
-            if any(r["ref"] == f"refs/heads/{branch}" for r in gh.api(f"repos/{repo}/git/matching-refs/heads/{branch}") or []):
-                raise _conflict(f"la branche {branch} existe déjà")
-            ms = next((m for m in gh.api(f"repos/{repo}/milestones?state=all&per_page=100") or [] if m["title"].lstrip("v") == version), None)
-            if ms and ms["state"] != "open":
-                raise _conflict(f"le milestone {ms['title']} est fermé : rouvre-le sur GitHub ou prends un autre nom")
-            planned = bool(ms)
-            if not ms:
-                gh.api(f"repos/{repo}/milestones", method="POST", fields={"title": version})
-            sha = gh.api(f"repos/{repo}/git/ref/heads/main")["object"]["sha"]
-            gh.api(f"repos/{repo}/git/refs", method="POST", fields={"ref": f"refs/heads/{branch}", "sha": sha})
-        except GithubError as e:
-            if "timed out" in str(e).lower() or "timeout" in str(e).lower():
-                raise ReleaseRefused("unavailable", "GitHub n'a pas répondu à temps : vérifie la branche et le milestone avant de réessayer")
-            raise ReleaseRefused("unavailable", f"GitHub : {e}")
-        if text:
-            self._save_direction(version, text)
-        fr = NATURE_FR.get(nat, nat)
-        body = [f"J'ouvre la release {version}, une {fr} : branche `{branch}` coupée de main ({sha[:8]}), "
-                f"milestone {version}{' (celui qui était prévu)' if planned else ''}. Son numéro x.y.z lui est donné "
-                "au départ, à la Livraison.",
-                f"Direction : {text}" if text else "Pas encore de direction : aide-moi à la définir.",
-                *([f"Pistes que je retiens pour commencer : {', '.join(f'#{n}' for n in picks)}."] if picks else []),
-                *([f"\n{note}"] if note else []),
-                f"\nMène le cadrage : propose-moi un périmètre dans cette direction qui tienne dans une {fr}."]
-        self._post({"to": "product", "thread": f"scope-{version}", "release": version, "channel": "console"}, "\n".join(body))
-
-    def _save_direction(self, version: str, text: str) -> None:
-        path = "operating/release-priorities.json"
-        with self._store.lock("runtime/release-priorities.lock"):
-            doc = self._store.read(path)
-            cur = doc.get("releases", {}) if isinstance(doc, dict) else {}
-            cur[version] = {"text": text, "updated_at": self._clock().astimezone(PARIS).isoformat(timespec="seconds")}
-            self._store.write(path, {"_doc": "General direction of each release, set by the Director from the console "
-                                     "(short free text; not a ranking of issues, not priority:* labels). Read by "
-                                     "Product for the cadrage (department.md, Cadrage) and the release summary prompt.",
-                                     "releases": cur})
-
     def _grill_fields(self, raw: dict, fields: tuple[str, ...]) -> dict:
-        self._only(raw, fields)
+        self._cmds.only(raw, fields)
         for name, rx in (("id", _ID), ("question", _REF), ("key", _KEY)):
             if name in fields and (not isinstance(raw.get(name), str) or not rx.match(raw[name])):
                 raise _invalid(f"{name} invalide", name)
@@ -433,12 +190,12 @@ class ReleaseFlow:
     def _grill_do(self, kind: str, a: dict, act: Callable[[], str]) -> dict:
         sig = (kind, *sorted(a.items()))
         with self._lock:
-            self._guard(sig, f"déjà envoyée à l'instant ({kind}, question {a['question']}) : Product la traite")
+            self._cmds.guard(sig, f"déjà envoyée à l'instant ({kind}, question {a['question']}) : Product la traite")
             try:
                 act()
             except OSError as e:
-                raise self._unavailable(e)
-            self._mark(sig)
+                raise self._cmds.unavailable(e)
+            self._cmds.mark(sig)
         return {"task": a["id"]}
 
     def _grill_answer(self, raw: dict) -> dict:
@@ -448,7 +205,7 @@ class ReleaseFlow:
         def act() -> str:
             q = self._grill_question(version, qid, True)
             meta, body = self._grill_answer_message(version, q, _one_line(choice, 20), note)
-            return self._post(meta | {"thread": self._thread(version, "grill"), "channel": "console"}, body)
+            return self._cmds.post(meta | {"thread": self._thread(version, "grill"), "channel": "console"}, body)
         return self._grill_do("grill-answer", a, act)
 
     def _grill_answer_message(self, version: str, q: dict, choice: str, note: str) -> tuple[dict, str]:
@@ -508,7 +265,7 @@ class ReleaseFlow:
                      + "\n\nPrépare le visuel (department.md *Grill*, « Visuel demandé ») : "
                      f"`bridge/review/grill-{version}-{qid}-<slug>.<png|webm>`, puis une ligne dans ce fil. "
                      "Ce n'est pas une réponse : ne change rien au plan.")
-            mid = self._post({"to": "design", "visual": "request", "grill": version, "question": qid, "release": version,
+            mid = self._cmds.post({"to": "design", "visual": "request", "grill": version, "question": qid, "release": version,
                               "thread": self._thread(version, "grill"), "channel": "console"}, body)
             path = f"bridge/grills/{version}.visuals.json"
             reg = self._store.read(path)
@@ -520,7 +277,7 @@ class ReleaseFlow:
 
     def _grill_message(self, raw: dict) -> dict:
         """A free message from the Director in the grill's conversation (thread `grill-<version>`, which Product holds)."""
-        self._only(raw, ("id", "text"))
+        self._cmds.only(raw, ("id", "text"))
         version, text = raw.get("id"), raw.get("text")
         if not isinstance(version, str) or not _ID.match(version):
             raise _invalid("id invalide", "id")
@@ -531,17 +288,17 @@ class ReleaseFlow:
             raise _invalid(f"text : {MESSAGE_MAX} caractères au plus", "text")
         sig = ("grill-message", version, text)
         with self._lock:
-            self._guard(sig, "ce message vient d'être envoyé : Product le traite")
+            self._cmds.guard(sig, "ce message vient d'être envoyé : Product le traite")
             if not VERSION.fullmatch(version):   # the grill's own guards: a version, never a lot
                 raise _invalid("release inconnue", "id")
             if AUTO_LOT.fullmatch(version):
                 raise _conflict(f"{version} : {NO_AUTO}")
             try:
                 thread = self._conversation(f"grill-{version}")
-                self._post({"to": self._policy.dept_for(thread), "thread": thread, "channel": "console", "release": version}, text)
+                self._cmds.post({"to": self._policy.dept_for(thread), "thread": thread, "channel": "console", "release": version}, text)
             except OSError as e:
-                raise self._unavailable(e)
-            self._mark(sig)
+                raise self._cmds.unavailable(e)
+            self._cmds.mark(sig)
         return {"task": version}
 
     def _conversation(self, subject: str) -> str:
@@ -571,203 +328,6 @@ class ReleaseFlow:
             if not (isinstance(settings, dict) and settings.get("archived")):
                 return tid
         return f"{subject}-{self._clock().astimezone(PARIS):%Y%m%d-%H%M%S}"
-
-    def _review_answer(self, raw: dict) -> dict:
-        version, finding, verdict, note = raw.get("id"), raw.get("finding"), raw.get("verdict"), raw.get("note") or ""
-        self._only(raw, ("id", "finding", "verdict", "note"))
-        if not (isinstance(version, str) and _ID.match(version)):
-            raise _invalid("identifiant de release invalide", "id")
-        if not (isinstance(finding, str) and _REF.match(finding)):
-            raise _invalid("identifiant de constat invalide", "finding")
-        if verdict not in FINDING_ANSWERS:
-            raise _invalid("verdict manquant ou inconnu", "verdict")
-        if not isinstance(note, str) or len(note) > NOTE_MAX:
-            raise _invalid(f"note : texte de {NOTE_MAX} caractères au plus", "note")
-        choice = _REVIEW_ALIAS.get(verdict, verdict)
-        sig = (version, finding, choice, note.strip())
-        with self._lock:
-            self._guard(sig, f"constat {finding} déjà tranché à l'instant ({choice}) : la réponse est partie")
-            try:
-                self._review_post(version, finding, choice, _clean(note, NOTE_MAX))
-            except OSError as e:
-                raise self._unavailable(e)
-            self._mark(sig)
-        return {"task": f"{version}/{finding}"}
-
-    def _review_post(self, version: str, fid: str, choice: str, note: str) -> None:
-        if not VERSION.fullmatch(version):
-            raise _conflict("release inconnue")
-        doc = self._store.read(f"bridge/release-reviews/{version}.json")
-        findings = doc.get("findings") if isinstance(doc, dict) and isinstance(doc.get("findings"), list) else []
-        f = next((x for x in findings if isinstance(x, dict) and x.get("id") == fid), None)
-        if not f:
-            raise _conflict("constat introuvable (la revue a changé ?)")
-        lot = bool(AUTO_LOT.fullmatch(version))
-        lines = {
-            "fix": ("**À corriger dans ce lot.**",
-                    f"Ouvre une issue `auto` (sans milestone) avec ce constat et la proposition, lance sa construction "
-                    f"sur auto/{version[5:]}, puis dis-moi dans ce fil où elle en est.") if lot else
-                   ("**À corriger dans cette release.**",
-                    f"Ouvre une issue dans le milestone {version} avec ce constat et la proposition, lance sa construction "
-                    f"sur release/{version}, puis dis-moi dans ce fil où elle en est."),
-            "follow-up": ("**Issue de suivi.**",
-                          "Ouvre une issue pour plus tard (hors de ce milestone) avec ce constat et la proposition, "
-                          "et donne-moi son lien dans ce fil."),
-            "accept": ("**Accepté tel quel.**", "Note-le au journal ; ne change rien."),
-            "dig": ("**À creuser.**", "Explique-moi d'abord, depuis le code, dans ce fil. Ne lance rien tant que je n'ai pas tranché."),
-        }
-        if choice not in lines:
-            raise _conflict("choix inconnu")
-        line, tail = lines[choice]
-        body = (f"Revue de la release {version} · constat {fid} ({_one_line(f.get('severity'), 20)}, "
-                f"{_one_line(f.get('dimension'), 20)}) : « {_one_line(f.get('title'), 200)} »\n\n{_one_line(f.get('detail'), 1200)}\n")
-        if f.get("evidence"):
-            body += "Preuves : " + ", ".join(_one_line(e, 160) for e in f["evidence"][:8] if isinstance(e, str)) + "\n"
-        if f.get("proposal"):
-            body += f"Proposition : {_one_line(f['proposal'], 800)}\n"
-        if f.get("recommendation"):
-            body += f"Recommandation de la revue : {_one_line(f['recommendation'], 20)}\n"
-        body += f"\n{line}" + (f"\n\nNote : {note}" if note else "") + f"\n\n{tail}"
-        self._post({"review": version, "finding": fid, "answer": choice, "release": version,
-                    "thread": self._thread(version, "review"), "channel": "console"}, body)
-
-    def _proof_line(self, text: str) -> str | None:
-        """A `preuve: <id>[, <id>...] [· thèmes ...] [· langues ...] [· appareils ...]` line read against the catalogue (the types
-        asked for an inklyne PR, the axes' values); None when an id or an axis value is not in it or the line is malformed."""
-        m = _PROOF_LINE.search(text or "")
-        if not m:
-            return None
-        line = f"preuve: {m[1].strip()}".strip()[:300]
-        head, *segs = [x.strip() for x in m[1].split("·")]
-        ids = [x.strip().lower() for x in head.split(",")]
-        known = {p.id for p in self._policy.proofs_for("inklyne") if "inklyne" in p.for_}
-        if not all(ids) or len(set(ids)) != len(ids) or not set(ids) <= known:
-            return None
-        doc = self._store.read("operating/proofs.json")
-        axes = doc.get("axes") if isinstance(doc, dict) and isinstance(doc.get("axes"), dict) else _PROOF_AXES
-        seen: set[str] = set()
-        for seg in segs:
-            word, _, rest = seg.partition(" ")
-            word = word.lower()
-            ax = word if word in axes else word[:-1] if word.endswith("s") and word[:-1] in axes else None
-            vals = [v for v in re.split(r"[,\s]+", rest.lower()) if v]
-            if not ax or ax in seen or not vals or len(set(vals)) != len(vals) or not set(vals) <= set(axes[ax]):
-                return None
-            seen.add(ax)
-        return line
-
-    def _pr_verdict(self, raw: dict) -> dict:
-        """`pr-verdict` {id, pr, verdict, note?, proof?}: his verdict on a PR of the release `id` (good for the release, changes, question, on
-        hold) or a proof he asks for. ONE message in bridge/inbox; a question and a proof go to the card's conversation `pr-<n>`."""
-        self._only(raw, ("id", "pr", "verdict", "note", "proof"))
-        ident, pr = raw.get("id"), raw.get("pr")
-        if not isinstance(ident, str) or not _ID.match(ident):
-            raise _invalid("id invalide", "id")
-        if not isinstance(pr, int) or isinstance(pr, bool) or not 1 <= pr <= 10**9:
-            raise _invalid("pr : un numéro de PR", "pr")
-        verdict = raw.get("verdict")
-        if verdict not in VERDICTS:
-            raise _invalid("verdict inconnu", "verdict")
-        note, proof = raw.get("note", ""), raw.get("proof", "")
-        if not isinstance(note, str) or len(note.strip()) > NOTE_MAX:
-            raise _invalid(f"note : texte de {NOTE_MAX} caractères au plus", "note")
-        if not isinstance(proof, str) or len(proof.strip()) > PROOF_MAX or re.search(r"[\r\n]", proof.strip()):
-            raise _invalid(f"proof : une ligne de {PROOF_MAX} caractères au plus", "proof")
-        note, proof = note.strip(), proof.strip()
-        if verdict == "proof" and not proof:
-            raise _invalid("proof : la ligne de preuve demandée", "proof")
-        if verdict != "proof" and proof:
-            raise _invalid("proof : seulement pour une preuve", "proof")
-        if self.pull(ident, pr) is None:
-            raise _invalid(f"la PR #{pr} n'appartient pas à la release {ident}", "pr")
-        lines = {
-            "approve": f"**PR #{pr} : bon pour la release.** Intègre-la dans sa branche release (rebase si besoin), ou dis-moi ce qui l'en empêche.",
-            "changes": f"**PR #{pr} : changements demandés** avant intégration. Relance son builder avec la note ci-dessous.",
-            "question": f"**Question sur la PR #{pr}.** Réponds-moi depuis le code et la PR, sans rien lancer.",
-            "hold": f"**PR #{pr} : en attente.** Ne l'intègre pas et ne relance rien dessus tant que je ne reviens pas dessus.",
-            "proof": f"**Preuve demandée sur la PR #{pr}.** Produis-la par la recette `pr {pr}` (governor.md § Sending demos) "
-                     f"avec les types et les contextes de cette ligne, pas ceux de l'issue, mise en file comme toute démo ; "
-                     f"réponds-moi ici avec ce que tu as lancé et l'état de la file. Intégrée ou fermée entre-temps : "
-                     f"dis-le ici, sans rien lancer.",
-        }
-        if any(v.get("kind") == "deps" and any(p["number"] == pr for p in v.get("prs") or []) for v in self._open().views.values()):
-            # a deps lot's PR goes to main: his merge, from its Livraison (L5 § « Mises à jour de dépendances » 5)
-            lines["approve"] = (f"**PR #{pr} (lot deps) : bon pour main.** Je la merge moi-même depuis la Livraison "
-                                f"du lot : ne la merge pas, dis-moi seulement si quelque chose l'en empêche.")
-        if verdict in ("changes", "question") and not note:
-            raise _invalid("une note est requise", "note")
-        meta: dict = {"pr": pr, "verdict": verdict, "release": ident}
-        body = lines[verdict]
-        if verdict == "proof":
-            line = self._proof_line(proof)
-            if not line:
-                raise _invalid("preuve hors du catalogue", "proof")
-            meta["proof"] = line
-            body += f"\n\n`{line}`"
-        if verdict in ("question", "proof"):
-            meta |= {"thread": f"pr-{pr}", "channel": "console"}
-        sig = ("pr-verdict", ident, pr, verdict, note, proof)
-        with self._lock:
-            self._guard(sig, f"déjà envoyé à l'instant (PR #{pr}, {verdict}) : le maestro le traite")
-            try:
-                self._post(meta, body + (f"\n\nNote : {note}" if note else ""))
-            except OSError as e:
-                raise self._unavailable(e)
-            self._mark(sig)
-        return {"task": ident}
-
-    def _ship_merge(self, raw: dict) -> dict:
-        """`ship-merge` {id, head}: the squash-merge of a release (or a lot) into main, from its Livraison. It reads GitHub again (`refresh`),
-        refuses when GitHub is silent, the release is unknown or has no PR to main, the head moved since his screen, or a check of the
-        Livraison is not green; then `gh pr merge --squash --match-head-commit <head>`, a trace to the governor, and one more read of GitHub."""
-        self._only(raw, ("id", "head"))
-        for name, rx in (("id", _VERSION_ARG), ("head", _HEAD)):
-            if not isinstance(raw.get(name), str) or not rx.fullmatch(raw[name]):
-                raise _invalid(f"{name} invalide", name)
-        version, head = raw["id"], raw["head"]
-        if not self._merging.acquire(blocking=False):
-            raise _conflict("une fusion est déjà en cours : attends sa fin")
-        try:
-            sig = ("ship-merge", version, head)
-            with self._lock:
-                self._guard(sig, f"la fusion de {version} vient d'être demandée")
-            if error := self._refresh():
-                raise ReleaseRefused("unavailable", f"GitHub ne répond pas : {error}")
-            d = self._store.read("runtime/console-gh.json")
-            raw_rels = d["gh"] if isinstance(d, dict) and isinstance(d.get("gh"), list) else []
-            rel = next((r for r in raw_rels if r.get("version") == version), None)
-            if not rel or not rel.get("to_main"):
-                raise _invalid("release inconnue ou sans PR vers main", "id")
-            if rel["head"] != head:
-                raise _conflict(f"la branche a bougé ({rel['head'][:8]}) depuis ton écran : relis la Livraison")
-            sess = self._boards.sessions()
-            ship = self._view(rel, self._boards.messages(), self._boards.stacks(), {s["role"] for s in sess if s["status"] == "running"}, sess, raw_rels)["ship"]
-            if not ship["ready"]:
-                raise _conflict("pas tout vert : " + " ; ".join(c["label"] for c in ship["checks"] if c["level"] != "ok"))
-            tm = rel["to_main"]
-            try:
-                self._github.merge(tm["number"], sha=rel["head"])
-            except GithubError as e:
-                if "timed out" in str(e):
-                    raise ReleaseRefused("unavailable", "GitHub n'a pas répondu à temps : vérifie l'état de la PR avant de réessayer")
-                if "[Errno" in str(e):   # gh itself could not run
-                    raise ReleaseRefused("unavailable", f"gh est inutilisable : {e}")
-                raise _conflict(f"GitHub refuse le merge : {str(e)[:300]}")
-            lot = rel.get("kind") in LOT_KINDS
-            try:
-                self._post({"release": version, "thread": f"release-{version}", "channel": "console"},
-                           (f"Lot {rel['branch']} mergé dans main depuis la console (#{tm['number']}, squash, tête {rel['head'][:8]}). "
-                            f"Il est archivé, sans post-mortem (onglet Releases › Archives).") if lot else
-                           (f"Release {version} mergée dans main depuis la console (#{tm['number']}, squash, tête {rel['head'][:8]}). "
-                            f"Elle est archivée et son post-mortem démarre (bin/postmortem, onglet Releases › Archives)."))
-            except OSError as e:
-                raise self._unavailable(e)
-            with self._lock:
-                self._mark(sig)
-            threading.Thread(target=self._refresh, daemon=True).start()   # the merged release is archived by that read
-            return {"task": version}
-        finally:
-            self._merging.release()
 
     def _ask_text(self, raw: dict, name: str, limit: int, required: bool = False) -> str:
         v = raw.get(name, "")
@@ -833,18 +393,18 @@ class ReleaseFlow:
     def _mailed(self, sig: tuple, send: Callable[[], Any]) -> Any:
         """The duplicate guard, then `send()`; a refusal or a failed write arms nothing."""
         with self._lock:
-            self._guard(sig, "ce courrier vient d'être envoyé : le maestro le traite")
+            self._cmds.guard(sig, "ce courrier vient d'être envoyé : le maestro le traite")
             try:
                 out = send()
             except OSError as e:
-                raise self._unavailable(e)
-            self._mark(sig)
+                raise self._cmds.unavailable(e)
+            self._cmds.mark(sig)
         return out
 
     def _ask_answer(self, raw: dict) -> dict:
         """`ask-answer` {key, choice, note?}: his answer to an open ask, A to D, `later` (not now) or `other` (a note is required); one
         message in the ask's own conversation `ask-<key>`, where the governor's reply and the follow-up stay on the card."""
-        self._only(raw, ("key", "choice", "note"))
+        self._cmds.only(raw, ("key", "choice", "note"))
         key = self._ask_key(raw)
         choice = raw.get("choice")
         if not isinstance(choice, str) or not _CHOICE.match(choice):
@@ -874,13 +434,13 @@ class ReleaseFlow:
             if note:
                 body += f"\n\nNote : {note}"
             body += "\n\nCoche l'ask dans bridge/asks.md avec cette réponse, puis applique-la."
-            return {"id": self._post({"ask": key, "answer": choice, "thread": self._open_thread(f"ask-{key}"), "channel": "console"}, body)}
+            return {"id": self._cmds.post({"ask": key, "answer": choice, "thread": self._open_thread(f"ask-{key}"), "channel": "console"}, body)}
         self._mailed(("ask-answer", key, choice, note), send)
         return {"task": key}
 
     def _ask_brief(self, raw: dict) -> dict:
         """`ask-brief` {key, note}: « Pas assez clair »: the reader redoes the ask's card with the remark at the next tick (bridge/briefs/<key>.redo)."""
-        self._only(raw, ("key", "note"))
+        self._cmds.only(raw, ("key", "note"))
         key = self._ask_key(raw)
         note = self._ask_text(raw, "note", BRIEF_MAX, required=True)
 
@@ -896,7 +456,7 @@ class ReleaseFlow:
     def _mail_send(self, raw: dict) -> dict:
         """`mail-send` {to, text, thread?}: a message from the Director to a department (or the governor), in a conversation (the most recent
         of `dept-<to>` when none is named; writing in an archived one takes it out of the archives). A cadrage or a grill is its lead's."""
-        self._only(raw, ("to", "text", "thread"))
+        self._cmds.only(raw, ("to", "text", "thread"))
         to = raw.get("to")
         if not isinstance(to, str) or not _DEPT.match(to):
             raise _invalid("destinataire invalide", "to")
@@ -917,7 +477,7 @@ class ReleaseFlow:
             meta = {"to": (self._policy.holder_for(th) or to) if to == "governor" else to, "thread": th}
             if _subject(th) != "dept-governor":   # the governor's main chat is the Discord one; every other conversation stays in the console
                 meta["channel"] = "console"
-            return self._post(meta, text)
+            return self._cmds.post(meta, text)
         return {"task": self._mailed(("mail-send", to, thread or "", text), send)}
 
     def _open_versions(self) -> dict[str, str]:
@@ -944,7 +504,7 @@ class ReleaseFlow:
     def _line_set(self, raw: dict) -> dict:
         """Stop or restart a release's line (`release:<version>` of an open release or lot): the flag operating/RELEASE_OFF/<version>.
         No session of it starts, no step, no Livraison gesture, no prefetch while it is set; its conversations go on."""
-        self._only(raw, ("line", "enabled"))
+        self._cmds.only(raw, ("line", "enabled"))
         line, on = raw.get("line"), raw.get("enabled")
         version = line[len("release:"):] if isinstance(line, str) and line.startswith("release:") else None
         if version is None or version not in self._open_versions():
@@ -962,5 +522,5 @@ class ReleaseFlow:
                     self._store.write(flag, f"release {version} en pause par le Director via la console "
                                       f"{self._clock().astimezone(PARIS).isoformat(timespec='seconds')}\n")
             except OSError as e:
-                raise self._unavailable(e)
+                raise self._cmds.unavailable(e)
         return {"task": line}

@@ -9,8 +9,11 @@ from zoneinfo import ZoneInfo
 
 
 PARIS = ZoneInfo("Europe/Paris")
+NOTE_MAX = 3000        # RELEASE_NOTE_MAX of the contract
 FINDING_ANSWERS = ("fix", "issue", "follow-up", "accept", "dig")   # the v1's choices (/api/review/answer)
 SHIP_BASE = "bridge/archives"
+_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+_REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$")
 
 
 class ReleaseRefused(Exception):
@@ -51,6 +54,9 @@ def _invalid(message: str, field_: str | None = None) -> ReleaseRefused:
 
 def _conflict(message: str) -> ReleaseRefused:
     return ReleaseRefused("conflict", message)
+
+
+LOT_KINDS = ("auto", "deps")
 
 
 def _ts(s: Any) -> datetime | None:
