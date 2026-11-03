@@ -7,7 +7,7 @@ steps, the messages and the exit codes are bin/land.bash's, kept for a way back)
 
 The home is the repository's main worktree, whichever worktree this runs from; the judge is always the home's bin/land: run
 from anywhere else, this hands over to it (before importing anything of the package, so a branch that broke the package
-still lands). Exit 0 landed; 1 refused before anything; 2 rebase conflict; 3 a check, bin/test, a deleted test, fewer tests
+still lands). Exit 0 landed; 1 refused before anything; 2 rebase conflict; 3 a check, bin/test
 or the console v2 build failed; 4 the home's changes clash; 5 a unit inactive after the restart: reverted.
 """
 from __future__ import annotations

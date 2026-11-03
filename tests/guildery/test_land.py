@@ -172,11 +172,8 @@ class ExitCodes(LandCase):
         self.assertEqual(self.git("rev-parse", "clash"), before)
         self.assertFalse(Path(self.git("rev-parse", "--path-format=absolute", "--git-path", "rebase-merge", cwd=wt)).exists())
 
-    def test_3_a_deleted_test_a_bad_file_a_failing_suite_and_fewer_tests_are_refused(self):
+    def test_3_a_bad_file_and_a_failing_suite_are_refused_a_deleted_test_and_fewer_tests_land(self):
         main = self.git("rev-parse", "main")
-        self.branch("gone", {"tests/test_a.py": None})
-        self.assertEqual(self.land_obj().land("gone"), 3)
-        self.assertEqual(self.refusal()["reason"], "tests")
         self.branch("badjson", {"data.json": "{nope"})
         self.assertEqual(self.land_obj().land("badjson"), 3)
         self.assertEqual(self.refusal()["reason"], "check")
@@ -184,13 +181,17 @@ class ExitCodes(LandCase):
         self.assertEqual(self.land_obj().land("red"), 3)
         self.assertEqual(self.refusal()["reason"], "test")
         self.assertEqual(self.git("rev-parse", "main"), main)
+        # The tests may evolve (Director, 2026-11-03): a deleted test, a smaller suite are landed, the count is recorded.
+        self.branch("gone", {"tests/test_a.py": None})
+        self.assertEqual(self.land_obj().land("gone"), 0, self.err.getvalue())
+        self.assertFalse((self.home / "tests/test_a.py").exists())
         self.branch("more", {"tests/cases": "one\ntwo\nthree\nfour\n"})
         self.assertEqual(self.land_obj().land("more"), 0, self.err.getvalue())
         self.branch("fewer", {"tests/cases": "one\ntwo\n"})
-        self.assertEqual(self.land_obj().land("fewer"), 3)
-        ev = self.refusal()
-        self.assertEqual(ev["reason"], "tests")
-        self.assertIn("ran 2 tests, 4 at the last land.ok", ev["detail"])
+        self.assertEqual(self.land_obj().land("fewer"), 0, self.err.getvalue())
+        ev = self.events()[-1]
+        self.assertEqual(ev["kind"], "land.ok")
+        self.assertTrue(any(c.startswith("tests: 2 (") for c in ev["checks"]), ev["checks"])
 
     def test_4_the_homes_work_on_a_touched_file_that_clashes_stops_the_landing(self):
         self.branch("c", {"lib.txt": "branch\nmiddle\nend\n"})
