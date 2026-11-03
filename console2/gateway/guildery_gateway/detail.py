@@ -5,6 +5,7 @@ les ont dans leur enregistrement (MAPPING.md § 10, ligne 25). Absent : question
 """
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
 
 from . import diffs, landing
@@ -14,7 +15,7 @@ from . import sessions as sess_mod
 from .clock import iso, utc
 from .models import (
     BuildIterationView, CardDetailView, CardJournalEntryView, CardSessionsView, CardStepView, CardUsageView, CardView, DeliveryDetailView,
-    ModelUsageView, SessionNodeView, PostmortemView, StepPassView, StoppedDetailView, UsageView,
+    ModelUsageView, ProofKeyView, ProofVariantView, SessionNodeView, PostmortemView, StepPassView, StoppedDetailView, UsageView, VisualView,
 )
 from .steps import BUILDING, CLOSED, DELIVERED, FRAMING, GO_SENT, STEP_LABEL, STEPS, VALIDATION, VERDICT, entered_at, step_of
 
@@ -194,6 +195,33 @@ def _usage(nodes: list[SessionNodeView], steps: list[CardStepView]) -> CardUsage
     return CardUsageView(total=_sum(list(by.values())), bySession=by)
 
 
+_SHOT = r"-(?P<screen>[a-z0-9][a-z0-9-]*?)(?:-(?P<device>mobile|desktop))?-(?P<side>avant|apres)\.[a-z0-9]+$"
+
+
+def visual_of(raw: dict) -> VisualView | None:
+    """Les paires avant/après d'une carte (bridge/review/improve-<id>-<écran>[-mobile|-desktop]-avant|apres.<ext>, les `proof_files` de la v1) :
+    un écran par `<écran>`, une variante par appareil (bureau sans suffixe), langue fr et thème clair (la v1 n'en capture pas d'autres).
+    Une paire sans son « après » est écartée ; un « avant » sans « après » ne passe pas pour un écran nouveau. None sans paire."""
+    pid, pairs = raw["id"], {}
+    shot = re.compile(f"^improve-{re.escape(pid)}{_SHOT}")
+    for f in raw.get("proof_files") or []:
+        m = shot.match(f.get("name") or "")
+        if not m or f.get("kind") != "image":
+            continue
+        pairs.setdefault((m["screen"], m["device"] or "desktop"), {})[m["side"]] = f
+    screens: dict[str, list[ProofVariantView]] = {}
+    seen: dict[str, str] = {}
+    for (screen, device), p in sorted(pairs.items()):
+        if "avant" not in p or "apres" not in p:
+            continue
+        url = lambda f: f"/api/card/{pid}/artifact/{f['name']}"
+        screens.setdefault(screen, []).append(ProofVariantView(device=device, lang="fr", theme="light", beforeUrl=url(p["avant"]), afterUrl=url(p["apres"])))
+        seen[screen] = max(seen.get(screen, ""), p["apres"]["mtime"])
+    keys = [ProofKeyView(id=s, name=s.replace("-", " ").capitalize(), expected=str(raw.get("expected_effect") or ""), commit="", capturedAt=seen[s],
+                         devices=sorted({v.device for v in vs}, reverse=True), langs=["fr"], themes=["light"], variants=vs) for s, vs in screens.items()]
+    return VisualView(keys=keys) if keys else None
+
+
 def card_detail(raw: dict, sess: list[dict], card: CardView, msgs: list[dict] | None = None, cards: list[dict] | None = None) -> CardDetailView:
     """`raw` : la carte de improvements() ; `sess` : sessions() de la même lecture ; `card` : sa CardView du snapshot (rev, deliveryMs)."""
     now = datetime.now(timezone.utc)
@@ -210,6 +238,6 @@ def card_detail(raw: dict, sess: list[dict], card: CardView, msgs: list[dict] | 
         task=raw["id"], rev=card.rev or "", at=iso(now), description=card.description, deliveryMs=card.deliveryMs,
         steps=steps, journal=_journal(raw, runs, cur, evs), delivery=_delivery(raw, runs, evs),
         thread=thread_mod.entries(msgs or []) or None,
-        diff=diff, metrics=metrics_mod.metrics_of(raw, runs, diff, cards or [raw], sess), postmortem=_postmortem(raw, runs, card),
+        diff=diff, metrics=metrics_mod.metrics_of(raw, runs, diff, cards or [raw], sess), visual=visual_of(raw), postmortem=_postmortem(raw, runs, card),
         sessions=CardSessionsView(nodes=nodes, edges=[]), usage=usage,
     )

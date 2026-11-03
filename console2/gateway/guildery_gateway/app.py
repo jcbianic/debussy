@@ -272,6 +272,19 @@ def review_media(path: str = "") -> Response:
                                                           "content-disposition": "inline", "content-security-policy": "sandbox"})
 
 
+@app.get("/api/card/{task}/artifact/{name}")
+def card_artifact(task: str, name: str) -> Response:
+    """Une capture avant/après de la carte (detail.visual_of) : bridge/review/improve-<tâche>-…, par la liste blanche de media.resolve ; le nom
+    doit commencer par la tâche, jamais celui d'une autre carte. Tout refus : 404."""
+    if not re.fullmatch(r"[\w-]+", task) or not name.startswith(f"improve-{task}-"):
+        return respond(NOT_FOUND, 404)
+    hit = media_mod.resolve(media_mod.PREFIX + name)
+    if not hit or not hit[1].startswith("image/"):
+        return respond(NOT_FOUND, 404)
+    return FileResponse(hit[0], media_type=hit[1], headers={"cache-control": "private, no-cache", "x-content-type-options": "nosniff",
+                                                          "content-disposition": "inline", "content-security-policy": "sandbox"})
+
+
 @app.get("/api/card/{task}")
 def card(task: str) -> JSONResponse:
     raw = SOURCE.pair()

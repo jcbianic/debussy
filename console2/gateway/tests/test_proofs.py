@@ -44,5 +44,5 @@ def test_a_landed_study_has_its_report_in_the_journal(client):
     assert {"Rapport d'étude livré : departments/ops/etude.md": "departments/ops/etude.md"}.items() <= {e["text"]: e.get("ref") for e in rows(client)}.items()
 
 
-def test_there_is_still_no_visual_section(client):
-    assert "visual" not in client.get(f"/api/card/{R1}").json() and "card-visual" in client.get("/api/state").json()["unavailable"]
+def test_a_card_without_screens_has_no_visual_section(client):
+    assert "visual" not in client.get(f"/api/card/{R1}").json() and "card-visual" not in client.get("/api/state").json()["unavailable"]

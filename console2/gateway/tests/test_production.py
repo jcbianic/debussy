@@ -13,7 +13,7 @@ from guildery_gateway.models import FUTURE_FEATURES
 SELF_STEPS = ["framing", "awaiting-verdict", "go-sent", "building", "validation", "delivered", "closed"]
 # Ce que la passerelle disait avant les contextes : tout FUTURE_FEATURES sauf ce qu'elle produit.
 UNAVAILABLE_NO_CONTEXT = ["conversations", "contexts", "agents-switch", "production-board", "instance-version", "card-runs", "card-questions",
-                          "card-comments", "card-pistes", "card-visual", "settings-levers", "settings-write", "settings-assistant", "roles-models",
+                          "card-comments", "card-pistes", "settings-levers", "settings-write", "settings-assistant", "roles-models",
                           "secrets", "extensions-registry"]
 CTX = {"id": "tempo", "label": "Tempo", "repo": {"github": "acme/shop"}, "branches": {"from": "staging", "pr_target": "staging"},
        "workflow": {"steps": [{"id": "framing", "label": "Cadrage"}, {"id": "awaiting-verdict", "label": "Attente du verdict", "waitCause": "verdict"},

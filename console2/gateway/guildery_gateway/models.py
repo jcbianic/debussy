@@ -441,6 +441,33 @@ class PostmortemView(View):
     # targetDeliveryMs : Guildery n'a pas de cible de délai. outcome, observed, wentWell, toImprove, followups, recordedAt : écrits par un humain, nulle part ici.
 
 
+class ProofVariantView(View):
+    device: Literal["mobile", "desktop"]
+    lang: Literal["fr", "en"]
+    theme: Literal["light", "dark"]
+    beforeUrl: str | None = None
+    afterUrl: str
+
+
+class ProofKeyView(View):
+    id: str
+    name: str
+    expected: str
+    commit: str
+    capturedAt: str
+    stale: bool | None = None
+    devices: list[Literal["mobile", "desktop"]]
+    langs: list[Literal["fr", "en"]]
+    themes: list[Literal["light", "dark"]]
+    variants: list[ProofVariantView]
+    comments: list[dict] = []   # Guildery n'a pas de commentaires sur une capture
+
+
+class VisualView(View):
+    head: str | None = None
+    keys: list[ProofKeyView]
+
+
 class CardDetailView(View):
     task: str
     rev: str
@@ -453,6 +480,7 @@ class CardDetailView(View):
     delivery: DeliveryDetailView | None = None
     diff: DiffView | None = None
     metrics: list[MetricView] | None = None
+    visual: VisualView | None = None
     postmortem: PostmortemView | None = None
     thread: list[ThreadEntryView] | None = None
     usage: CardUsageView | None = None
