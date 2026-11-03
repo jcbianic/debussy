@@ -40,8 +40,9 @@ class Github(Protocol):
     def issues(self, *, milestone: str, state: str = "open", fields: str, limit: int = 100) -> list[dict]:
         """The issues of a milestone (its title)."""
 
-    def api(self, path: str, *, paginate: bool = False) -> Any:
-        """A read-only REST GET (`repos/o/r/milestones?state=open`); paginated: one flat list."""
+    def api(self, path: str, *, paginate: bool = False, method: str = "GET", fields: dict[str, str] | None = None) -> Any:
+        """A REST call (`repos/o/r/milestones?state=open`); paginated: one flat list. A write (`method` POST or
+        PATCH, `fields` its form fields) is for what no other verb says (a milestone's title, a branch's name)."""
 
     def merge(self, n: int, *, sha: str) -> None:
         """Squash-merge PR `n` if its head is still `sha`."""
@@ -74,7 +75,14 @@ class GhCli:
         return self._json(["issue", "list", "-R", self.repo, "--milestone", milestone, "--state", state,
                            "--limit", str(limit), "--json", fields])
 
-    def api(self, path, *, paginate=False):
+    def api(self, path, *, paginate=False, method="GET", fields=None):
+        if method != "GET":
+            out = self._run(["api", "-X", method, path, *(a for k, v in (fields or {}).items() for a in ("-f", f"{k}={v}"))],
+                            cache=False)
+            try:
+                return json.loads(out or "null")
+            except ValueError:
+                return None
         if not paginate:
             return self._json(["api", path])
         out = self._run(["api", path, "--paginate", "--jq", ".[]"], cache=True)   # one JSON value per line

@@ -56,6 +56,8 @@ elif a[:2] == ["issue", "list"]:
     rows = [i for i in st["issues"] if i["milestone"]["title"] == opt("--milestone")
             and (opt("--state") == "all" or i["state"].lower() == opt("--state"))]
     print(json.dumps(proj(rows[:int(opt("--limit"))], opt("--json"))))
+elif a[:2] == ["api", "-X"]:
+    print("{}")
 elif a[0] == "api":
     if a[1] not in st["rest"]:
         sys.exit("HTTP 404")
@@ -123,12 +125,19 @@ class Contract:
         self.gh.merge(2, sha="b2")
         self.assertEqual(self.gh.prs(base="release/1.0.0", fields="number"), [])
 
+    def test_a_rest_write_goes_with_its_method_and_fields(self):
+        self.gh.api("repos/o/r/milestones/4", method="PATCH", fields={"title": "1.0.1"})
+        self.assertEqual(self.written(), [("PATCH", "repos/o/r/milestones/4", {"title": "1.0.1"})])
+
     def test_edit_body(self):
         self.gh.edit_body(2, "new\nbody")
         self.assertEqual(self.gh.pr(2, "body")["body"], "new\nbody")
 
 
 class FakeContract(Contract, unittest.TestCase):
+    def written(self):
+        return self.gh.writes
+
     def setUp(self):
         self.gh = FakeGithub(prs=json.loads(json.dumps(PRS)), issues=ISSUES, rest=REST)
 
@@ -152,6 +161,9 @@ class GhCliContract(Contract, unittest.TestCase):
         self.addCleanup(lambda: [os.environ.pop(k, None) for k in ("GH_DIR", "GH_FAIL", "GH_SLEEP")])
         self.clock = [0.0]
         self.gh = GhCli("o/r", exe=str(self.exe), clock=lambda: self.clock[0])
+
+    def written(self):
+        return [(a[2], a[3], dict(f.split("=", 1) for f in a[4::2]).copy()) for a in self.calls() if a[0] == "api" and "-X" in a]
 
     def calls(self):
         log = self.tmp / "log"

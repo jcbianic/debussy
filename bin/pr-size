@@ -14,11 +14,9 @@ from guildery.conf (PR_MAX_*), the same ones norms/L5-quality.md states.
 """
 from __future__ import annotations
 
-import json
 import re
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 HOME = Path(__file__).resolve().parent.parent
@@ -32,6 +30,8 @@ MAX_APP, MAX_TOTAL, MAX_FILES = (int(conf[k]) for k in ("PR_MAX_APP_LOC", "PR_MA
 
 sys.path.insert(0, str(Path(conf["INKLYNE_DIR"]) / "scripts" / "loc-history"))
 from collect_loc_history import classify  # noqa: E402
+sys.path.insert(0, str(HOME / "src"))
+from guildery.repository.github import GhCli  # noqa: E402
 from pr_metrics import _comment_counter  # noqa: E402
 
 BEGIN, END = "<!-- guildery:size -->", "<!-- /guildery:size -->"
@@ -145,10 +145,6 @@ def upsert(body: str, block: str) -> str:
     return tldr + "\n\n" + block + ("\n\n" + rest if rest else "") + "\n"
 
 
-def gh(*args: str) -> str:
-    return subprocess.run(["gh", *args], check=True, capture_output=True, text=True).stdout
-
-
 def main(argv: list[str]) -> int:
     if not argv or argv[0] in ("-h", "--help"):
         print(__doc__.strip())
@@ -162,7 +158,8 @@ def main(argv: list[str]) -> int:
         return 0
     pr = argv[0]
     repo = Path(conf["INKLYNE_DIR"])
-    info = json.loads(gh("pr", "view", pr, "-R", conf["INKLYNE_REPO"], "--json", "baseRefName,headRefOid,body"))
+    gh = GhCli(conf["INKLYNE_REPO"])
+    info = gh.pr(pr, "baseRefName,headRefOid,body")
     git(repo, "fetch", "-q", "origin", info["baseRefName"], f"pull/{pr}/head")
     base = git(repo, "merge-base", f"origin/{info['baseRefName']}", info["headRefOid"]).strip()
     block = box(measure(repo, base, info["headRefOid"]))
@@ -170,10 +167,7 @@ def main(argv: list[str]) -> int:
     if "--update" in argv[1:]:
         new = upsert(info["body"] or "", block)
         if new != info["body"]:
-            with tempfile.NamedTemporaryFile("w", suffix=".md") as f:
-                f.write(new)
-                f.flush()
-                gh("pr", "edit", pr, "-R", conf["INKLYNE_REPO"], "--body-file", f.name)
+            gh.edit_body(pr, new)
     return 0
 
 

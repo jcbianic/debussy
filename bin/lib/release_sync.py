@@ -74,6 +74,7 @@ from pathlib import Path, PurePosixPath
 from zoneinfo import ZoneInfo
 
 import release_steps as RS
+from guildery.repository.github import GhCli   # noqa: E402
 from guildery.domain import verdict as VD   # noqa: E402  (src/ is on sys.path since release_steps)
 from guildery.repository.state_store import StateStore   # RS puts src/ on sys.path
 
@@ -343,19 +344,8 @@ def reparent(version: str, old: str, *, wt) -> dict:
 
 def open_prs(repo: str, br: str) -> list[dict]:
     """Open PRs onto `br`; a gh failure, timeout or unreadable answer is a
-    RuntimeError, so bin/straighten's scan skips this sync and goes on."""
-    try:
-        out = subprocess.run(["gh", "pr", "list", "-R", repo, "--base", br, "--state", "open", "--limit", "100",
-                              "--json", "number,headRefName,body,closingIssuesReferences,reviewDecision"],
-                             capture_output=True, text=True, timeout=60)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        raise RuntimeError(f"gh pr list --base {br}: {e}") from e
-    if out.returncode != 0:
-        raise RuntimeError(f"gh pr list --base {br}: {out.stderr.strip()[:300]}")
-    try:
-        return json.loads(out.stdout)
-    except ValueError as e:
-        raise RuntimeError(f"gh pr list --base {br}: unreadable answer ({e})") from e
+    GithubError (a RuntimeError), so bin/straighten's scan skips this sync and goes on."""
+    return GhCli(repo).prs(base=br, limit=100, fields="number,headRefName,body,closingIssuesReferences,reviewDecision")
 
 
 def holder(p: dict, running: list[dict]) -> str:

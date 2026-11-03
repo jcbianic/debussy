@@ -37,6 +37,7 @@ from guildery.repository.state_store import StateStore   # noqa: E402
 from usage_split import split as usage_split   # noqa: E402  (what each session's cost went to)
 sys.path.insert(0, str(HOME / "src"))
 from guildery.domain import verdict as VD   # noqa: E402
+from guildery.repository.github import GhCli, GithubError   # noqa: E402
 PARIS = ZoneInfo("Europe/Paris")
 RUNTIME = HOME / "runtime"
 EVENTS = HOME / "memory/log/events"
@@ -274,12 +275,13 @@ def observe_prs(st: dict, log: Log, now: str):
     if not repo:
         return
     fields = "number,title,state,isDraft,baseRefName,headRefName,headRefOid,mergedAt,closedAt,createdAt,additions,deletions"
-    out = subprocess.run(["gh", "pr", "list", "-R", repo, "--state", "all", "--limit", "150", "--json", fields],
-                         capture_output=True, text=True, timeout=60)
-    if out.returncode != 0:
+    gh = GhCli(repo)
+    try:
+        listed = gh.prs(state="all", limit=150, fields=fields)
+    except GithubError:
         return
     prs = st.setdefault("prs", {})
-    for p in json.loads(out.stdout):
+    for p in listed:
         rel = p["baseRefName"].startswith("release/") or p["headRefName"].startswith("release/")
         if not rel:
             continue
@@ -308,11 +310,9 @@ def observe_prs(st: dict, log: Log, now: str):
     for n, v in prs.items():
         if v["state"] != "OPEN":
             continue
-        out = subprocess.run(["gh", "pr", "view", n, "-R", repo, "--json", "comments"],
-                             capture_output=True, text=True, timeout=30)
         try:
-            got = VD.read_verdict(json.loads(out.stdout or "{}").get("comments")) if out.returncode == 0 else VD.Verdict()
-        except ValueError:
+            got = VD.read_verdict(gh.pr(n, "comments").get("comments"))
+        except GithubError:
             got = VD.Verdict()
         line = f"{got.at}\t{got.label}" if got.posted else ""
         # One event per review (its createdAt): states stored before improve-2026-10-03-d32 read "<at>\ttrue|false".

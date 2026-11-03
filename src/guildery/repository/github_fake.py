@@ -9,7 +9,7 @@ from guildery.repository.github import GithubError
 class FakeGithub:
     """PRs and issues (the lists given are kept, a test may change them later) as gh's JSON rows (`state` OPEN|CLOSED|MERGED, `baseRefName`, `headRefName`,
     `labels` [{name}], `milestone` {title}); `rest` maps an api path to its answer. `fail` makes every
-    call raise, `unreadable` only the `pr` read of those refs; PRs sort by createdAt, then number. `merged` and `bodies` record the writes, `calls` every verb."""
+    call raise, `unreadable` only the `pr` read of those refs; PRs sort by createdAt, then number. `merged`, `bodies` and `writes` record the writes, `calls` every verb."""
 
     def __init__(self, repo: str = "o/r", *, prs: list[dict] | None = None, issues: list[dict] | None = None,
                  rest: dict[str, Any] | None = None, fail: str = "", unreadable: set | None = None):
@@ -17,6 +17,7 @@ class FakeGithub:
         self.calls: list[tuple] = []
         self.merged: list[tuple[int, str]] = []
         self.bodies: dict[int, str] = {}
+        self.writes: list[tuple[str, str, dict]] = []   # REST writes: (method, path, fields)
 
     def prs(self, *, base=None, head=None, state="open", label=None, fields, limit=100):
         self._enter("prs", base, head, state, label)
@@ -41,7 +42,11 @@ class FakeGithub:
                 and (state == "all" or i.get("state", "OPEN").lower() == state)]
         return [_project(i, fields) for i in rows[:limit]]
 
-    def api(self, path, *, paginate=False):
+    def api(self, path, *, paginate=False, method="GET", fields=None):
+        if method != "GET":
+            self._enter("api", path, method, fields)
+            self.writes.append((method, path, dict(fields or {})))
+            return {}
         self._enter("api", path)
         if path not in self.rest:
             raise GithubError(f"gh api {path}: HTTP 404")

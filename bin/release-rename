@@ -73,14 +73,15 @@ HOME = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOME / "bin/lib"))
 sys.path.insert(0, str(HOME / "src"))   # the guildery package (src/)
 from guildery.repository.state_store import StateStore   # noqa: E402
-from merge_rules import conf as read_conf, gh   # noqa: E402
+from merge_rules import conf as read_conf   # noqa: E402
 import release_steps as RS   # noqa: E402
-sys.path.insert(0, str(HOME / "src"))
 from guildery.domain import release_model as RM   # noqa: E402
+from guildery.repository.github import GhCli   # noqa: E402
 
 C = read_conf(HOME, ["GUILDERY_HOME", "INKLYNE_DIR", "INKLYNE_REPO"])
 G = Path(C["GUILDERY_HOME"])
 REPO = C["INKLYNE_REPO"]
+GH = GhCli(REPO)
 INKLYNE = Path(C["INKLYNE_DIR"])
 EVENTS = G / "memory/log/events"
 PARIS = ZoneInfo("Europe/Paris")
@@ -274,26 +275,21 @@ def ancestors() -> set[int]:
 
 # --- GitHub and the checkout --------------------------------------------------
 
-def gh_json(*args: str):
-    return json.loads(gh(*args) or "null")
-
-
 def github() -> dict:
     """The milestones and release branches, read once per pass."""
     ms, page = [], 1
     while True:
-        rows = gh_json("api", f"repos/{REPO}/milestones?state=all&per_page=100&page={page}") or []
+        rows = GH.api(f"repos/{REPO}/milestones?state=all&per_page=100&page={page}") or []
         ms += rows
         if len(rows) < 100:
             break
         page += 1
-    refs = gh_json("api", f"repos/{REPO}/git/matching-refs/heads/release/") or []
+    refs = GH.api(f"repos/{REPO}/git/matching-refs/heads/release/") or []
     return {"milestones": ms, "branches": {r["ref"].removeprefix("refs/heads/") for r in refs}}
 
 
 def prs(branch: str, state: str) -> list[int]:
-    return sorted(p["number"] for p in gh_json("pr", "list", "-R", REPO, "--base", branch, "--state", state,
-                                               "--json", "number", "--limit", "500") or [])
+    return sorted(p["number"] for p in GH.prs(base=branch, state=state, fields="number", limit=500))
 
 
 def git(*args: str, check: bool = True):
@@ -312,7 +308,7 @@ def rename_branch(ob: str, nb: str) -> None:
     if nb in now:
         raise RuntimeError(f"{nb} already on GitHub")
     if ob in now:
-        gh("api", "-X", "POST", f"repos/{REPO}/branches/{quote(ob, safe='')}/rename", "-f", f"new_name={nb}")
+        GH.api(f"repos/{REPO}/branches/{quote(ob, safe='')}/rename", method="POST", fields={"new_name": nb})
 
 
 def checkout(ob: str, nb: str) -> None:
@@ -344,12 +340,11 @@ def plan(old: str, new: str, hub: dict):
         title = ("v" if ms["title"].startswith("v") else "") + new
         acts.append(Act("github", f"milestone #{ms['number']} « {ms['title']} » → « {title} » "
                         f"({ms.get('open_issues')} open, {ms.get('closed_issues')} closed)",
-                        lambda n=ms["number"], t=title: gh("api", "-X", "PATCH", f"repos/{REPO}/milestones/{n}",
-                                                            "-f", f"title={t}")))
+                        lambda n=ms["number"], t=title: GH.api(f"repos/{REPO}/milestones/{n}", method="PATCH",
+                                                                fields={"title": t})))
     s["branch"] = ob in hub["branches"]
     s["open_prs"] = prs(ob, "open") if s["branch"] else []
-    s["head_prs"] = sorted(p["number"] for p in gh_json("pr", "list", "-R", REPO, "--head", ob, "--state", "open",
-                                                         "--json", "number", "--limit", "100") or []) if s["branch"] else []
+    s["head_prs"] = sorted(p["number"] for p in GH.prs(head=ob, fields="number", limit=100)) if s["branch"] else []
     if s["branch"]:
         acts.append(Act("github", f"branch {ob} → {nb}, rename API (open PRs follow: {nums(s['open_prs'])})"
                         + (f"; GitHub closes the PRs from it, {nums(s['head_prs'])}: the mise au carré opens "
