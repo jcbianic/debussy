@@ -2,17 +2,24 @@
 d'abord que les sessions `improve-<id>` (rôle du contrat `build`, `task` = l'id de la proposition) ; governor, dept-* et le reste restent HORS
 liste, sans être simulés. Source : `sessions()` de la v1 (runtime/sessions/*.json). Seul ce que le journal sait : début, fin,
 coût, et `usage` (jetons et coût) quand bin/guildery _finish l'a écrit dans l'enregistrement ; absent pour les sessions d'avant.
-Le fil (écart local n° 2) : les étapes du transcript que la v1 lit pour /api/session?id= (factory.transcript puis factory.events).
+Le fil (écart local n° 2) et l'usage : lus par Sessions.output (guildery.service.sessions), qui remplace factory.transcript et factory.events de la v1.
 """
 from __future__ import annotations
 
 import json
+import os
 import re
-import threading
-from collections import OrderedDict
+from datetime import datetime
+from pathlib import Path
+
+from guildery.repository.agent_runner import ClaudeCli
+from guildery.repository.settings import Settings
+from guildery.repository.state_store import PARIS, StateStore
+from guildery.service.sessions import SessionError, Sessions
 
 from . import v1
 from .clock import utc
+from .quota import ledger
 from .models import SessionDetailView, SessionEventView, SessionStepView, SessionThreadView, SessionView, UsageView
 
 
@@ -42,19 +49,46 @@ def listed(sess: list[dict]) -> list[dict]:
 
 
 def usage_of(s: dict) -> UsageView | None:
-    """`.usage` que bin/guildery _finish écrit dans l'enregistrement runtime/sessions/<id>.json (sessions() de la v1 ne le garde pas :
-    relu ici, une session finie seulement) ; None quand il manque ou ne se laisse pas lire (jamais des jetons à zéro)."""
+    """`.usage` que bin/guildery _finish écrit dans l'enregistrement (Sessions.output : sessions() de la v1 ne le garde pas), une session
+    finie seulement ; None quand il manque ou ne se laisse pas lire (jamais des jetons à zéro)."""
     if s.get("status") == "running" or not re.fullmatch(r"[\w.-]+", s.get("id") or ""):
         return None
     try:
-        u = json.loads((v1.load().SESSIONS / f"{s['id']}.json").read_text()).get("usage")
+        u = service().output(s["id"], steps=0, settle=False).session.usage
         return UsageView.model_validate(u) if isinstance(u, dict) else None
-    except (OSError, ValueError, AttributeError):   # ValidationError est une ValueError
+    except (SessionError, ValueError):   # ValidationError est une ValueError
         return None
 
 
+def service() -> Sessions:
+    """Les sessions de l'état lu (guildery.service.sessions), reconstruites à chaque appel : la conf se relit. La passerelle ne lance rien
+    et ne règle rien (`settle=False` partout) : seul le tick ou bin/guildery écrit un enregistrement."""
+    home = v1.state_home()
+    settings = Settings.load(home)
+    runner = ClaudeCli(settings.get("LOGS") or home / "runtime/logs", settings.get("CLAUDE_DIR") or Path.home() / ".claude", _prices(settings),
+                       omp_dir=os.environ.get("PI_CODING_AGENT_DIR") or Path.home() / ".omp/agent")
+    return Sessions(StateStore(home), settings, runner, ledger(), home=home)
+
+
+def _prices(settings: Settings) -> dict:
+    try:
+        prices = json.loads(settings.get("MODEL_PRICES") or "{}")
+    except ValueError:
+        return {}
+    return prices if isinstance(prices, dict) else {}
+
+
+def _parse_ts(s):
+    """Un instant de la v1 (ISO avec ou sans fuseau ; sans, heure de Paris) ; None s'il n'en est pas un."""
+    try:
+        d = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return d if d.tzinfo else d.replace(tzinfo=PARIS)
+
+
 def session_view(s: dict) -> SessionView:
-    t0, t1 = v1.load().parse_ts(s.get("started_at")), v1.load().parse_ts(s.get("ended_at"))
+    t0, t1 = _parse_ts(s.get("started_at")), _parse_ts(s.get("ended_at"))
     out = dict(id=s["id"], task=task_of(s["role"]), role="build", profile=PROFILE, state=STATE_OF[s["status"]], where="local",
                startedAt=utc(s.get("started_at")) or "", stepAtStart="building", context=SELF, usage=usage_of(s))
     if s["status"] != "running" and t1:
@@ -97,40 +131,20 @@ def detail_view(s: dict) -> SessionDetailView:
     return SessionDetailView(**v.model_dump(), events=events)
 
 
-# Le fil : les mêmes bornes que /api/session?id= de la v1 (bin/console) : les 200 dernières étapes lues dans les 8 derniers Mo du transcript ;
-# chaque texte coupé par factory._one_line (400 caractères pour un prompt ou une réponse, 160 pour un appel d'outil ou son résultat).
+# Le fil : les mêmes bornes que /api/session?id= de la v1 (bin/console) : les 200 dernières étapes lues dans les 8 derniers Mo du transcript, chaque
+# texte coupé à 400 caractères (un prompt ou une réponse) ou 160 (un appel d'outil ou son résultat). Sessions.output les porte ; le cache des
+# transcripts relus (taille, mtime) est celui de ClaudeCli.
 THREAD_STEPS = 200
 THREAD_TAIL_BYTES = 8_000_000
-THREAD_CACHE_MAX = 16   # transcripts gardés : relus seulement quand leur taille ou leur mtime change (une session en cours, toutes les 5 s)
-_thread_cache: OrderedDict[str, tuple[tuple[int, int], list[SessionStepView]]] = OrderedDict()
-_thread_lock = threading.Lock()
 
 
 def thread_steps(sid: str) -> list[SessionStepView]:
-    """Les étapes du transcript de la session `sid` (un id d'enregistrement : factory.transcript le refuse s'il n'est pas un UUID) ;
-    [] sans transcript lisible. Le cache tient THREAD_CACHE_MAX transcripts, clé = chemin, valide tant que (taille, mtime) ne bouge pas."""
-    factory = v1.load().FACTORY
-    path = factory.transcript(sid)
-    if path is None:
-        return []
+    """Les étapes du transcript de la session `sid` (un id d'enregistrement) ; [] sans transcript lisible."""
     try:
-        st = path.stat()
-    except OSError:
+        out = service().output(sid, steps=THREAD_STEPS, tail_bytes=THREAD_TAIL_BYTES, settle=False)
+    except SessionError:
         return []
-    key, sig = str(path), (st.st_size, st.st_mtime_ns)
-    with _thread_lock:
-        hit = _thread_cache.get(key)
-        if hit and hit[0] == sig:
-            _thread_cache.move_to_end(key)
-            return hit[1]
-    steps = [SessionStepView(at=utc(e.get("at")) if isinstance(e.get("at"), str) else None, kind=e["kind"], text=e["text"])
-             for e in factory.events(path, limit=THREAD_STEPS, tail_bytes=THREAD_TAIL_BYTES)]
-    with _thread_lock:
-        _thread_cache[key] = (sig, steps)
-        _thread_cache.move_to_end(key)
-        while len(_thread_cache) > THREAD_CACHE_MAX:
-            _thread_cache.popitem(last=False)
-    return steps
+    return [SessionStepView(at=utc(t.at) if isinstance(t.at, str) else None, kind=t.kind, text=t.text) for t in out.steps]
 
 
 def thread_view(s: dict) -> SessionThreadView:
