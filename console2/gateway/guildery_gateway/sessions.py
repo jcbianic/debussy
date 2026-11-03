@@ -6,20 +6,16 @@ Le fil (écart local n° 2) et l'usage : lus par Sessions.output (guildery.servi
 """
 from __future__ import annotations
 
-import json
 import os
 import re
 from pathlib import Path
 
 from guildery.domain.policy import Policy
-from guildery.repository.agent_runner import ClaudeCli
 from guildery.repository.settings import Settings
-from guildery.repository.state_store import StateStore
 from guildery.service.sessions import SessionError, Sessions
 
 from .paths import state_home
 from .clock import parse, utc
-from .quota import ledger
 from .models import SessionDetailView, SessionEventView, SessionStepView, SessionThreadView, SessionView, UsageView
 
 
@@ -62,12 +58,9 @@ def usage_of(s: dict) -> UsageView | None:
 
 def service() -> Sessions:
     """Les sessions de l'état lu (guildery.service.sessions), reconstruites à chaque appel : la conf se relit. La passerelle ne lance rien
-    et ne règle rien (`settle=False` partout) : seul le tick ou bin/guildery écrit un enregistrement."""
+    et ne règle rien (`settle=False` partout) : seul le tick ou bin/guildery écrit un enregistrement, d'où `supervised=False`."""
     home = state_home()
-    settings = Settings.load(home)
-    runner = ClaudeCli(settings.get("LOGS") or home / "runtime/logs", settings.get("CLAUDE_DIR") or Path.home() / ".claude", _prices(settings),
-                       omp_dir=os.environ.get("PI_CODING_AGENT_DIR") or Path.home() / ".omp/agent")
-    return Sessions(StateStore(home), settings, runner, ledger(), home=home)
+    return Sessions.for_tree(home, {**os.environ, "GUILDERY_HOME": str(home)}, supervised=False)
 
 
 _FIELDS = ("id", "role", "status", "model", "model_id", "cost_usd", "turns", "started_at", "ended_at", "cwd", "resumed_from", "thread",
@@ -118,14 +111,6 @@ def _scope_of(r: dict, policy: Policy) -> dict:
 
 
 _TICK = re.compile(r"-\d{8}-\d{6}$")
-
-
-def _prices(settings: Settings) -> dict:
-    try:
-        prices = json.loads(settings.get("MODEL_PRICES") or "{}")
-    except ValueError:
-        return {}
-    return prices if isinstance(prices, dict) else {}
 
 
 def session_view(s: dict) -> SessionView:
