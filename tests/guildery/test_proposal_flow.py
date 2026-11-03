@@ -1,5 +1,6 @@
 """guildery.service.proposal_flow on a throwaway home: files in, cards and messages out; FakeGithub for the contexts."""
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -65,6 +66,8 @@ class Case(unittest.TestCase):
     def proposal(self, pid, title="Une amélioration", **extra):
         self.put(f"memory/log/proposals/{pid}.json", {"source": "director", "framed_at": ago(hours=2),
                                                        "proposals": [{"id": pid, "title": title, "kind": "process", **extra}]})
+        t = NOW.timestamp() - 7200   # framed_at d'une proposition vient du mtime de son fichier : NOW − 2 h, pas l'heure réelle (le test ne tient plus une fois NOW passé)
+        os.utime(self.home / f"memory/log/proposals/{pid}.json", (t, t))
 
     def idea(self, pid, text="Mon idée", **meta):
         self.message(f"idea-{pid}", {"idea": pid, "thread": f"proposal-{pid}", **meta}, text + "\n\n— Idée déposée sur le tableau Auto-amélioration")
@@ -200,7 +203,7 @@ class Ux(Case):
         self.assertEqual(self.card("u1")["why"], "appliquée, pas encore dans main (bin/land) : le maestro vérifie")
         self.deliver()
         c = self.card("u1")
-        self.assertEqual((c["stage"], c["why"], c["who"], c.step, c["pairs"]), ("validate", "à valider : regarde son avant/après", "director", "awaiting-verdict", 1))
+        self.assertEqual((c["stage"], c["why"], c["who"], c.step, c["pairs"]), ("validate", "à valider : regarde son avant/après", "director", "validation", 1))
 
     def test_validate_writes_land_valid_and_the_event_and_no_message(self):
         self.deliver()
