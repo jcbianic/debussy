@@ -8,23 +8,11 @@
 Exit 0 done; 1 openssl failed or the authority is half made; 2 usage."""
 from __future__ import annotations
 
-import os
-import subprocess
 import sys
 from pathlib import Path
 from typing import Optional, Sequence
 
-from guildery.repository.settings import Settings
-from guildery.service.tls import Report, Tls, TlsError
-
-
-def run(argv: list) -> "tuple[int, str, str]":
-    """The real `run`: (127, "", "") for a command that does not exist."""
-    try:
-        p = subprocess.run(argv, capture_output=True, text=True, stdin=subprocess.DEVNULL)
-    except OSError:
-        return 127, "", ""
-    return p.returncode, p.stdout, p.stderr
+from guildery.service.tls import Tls, TlsError
 
 
 def _instructions(url: str, ca_dir: Path) -> str:
@@ -47,25 +35,16 @@ def main(argv: Sequence[str], *, home: Path | str, tls: Optional[Tls] = None) ->
     if list(argv) not in ([], ["renew"]):
         print("usage: tls [renew]", file=sys.stderr)
         return 2
-    settings = Settings.load(home)
-    g = settings.get
-    state = Path(g("GUILDERY_HOME") or home)
-    old = os.umask(0o077)   # the keys: 0600 whatever the caller's umask
     try:
-        tls = tls or Tls(state / "runtime/tls", g("CONSOLE_TLS_CERT"), g("CONSOLE_TLS_KEY"), run=run,
-                         stack_host=g("STACK_HOST"), console_hosts=g("CONSOLE_HOSTS"))
-        try:
-            report: Report = tls.issue(renew=bool(argv))
-        except TlsError as e:
-            print(e, file=sys.stderr)
-            return 1
-    finally:
-        os.umask(old)
+        report = (tls or Tls.open(home)).issue(renew=bool(argv))
+    except TlsError as e:
+        print(e, file=sys.stderr)
+        return 1
     if report.ca_created:
         print(f"Autorité créée : {report.ca_dir}/ca.crt")
     if report.issued:
-        print(f"Certificat serveur signé : {g('CONSOLE_TLS_CERT')} ({report.san})")
+        print(f"Certificat serveur signé : {report.cert} ({report.san})")
         print("La console le prend à son prochain démarrage : systemctl --user restart guildery-console guildery-console2")
     print(f"Valable jusqu'au {report.expires} ; renouveler : bin/tls renew")
-    print(_instructions(f"http://{report.host}:{g('CONSOLE_PORT') or '8905'}/ca.crt", report.ca_dir))
+    print(_instructions(report.url, report.ca_dir))
     return 0

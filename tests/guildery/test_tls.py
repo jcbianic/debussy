@@ -72,7 +72,7 @@ class Issue(Case):
     def test_the_names_add_stack_host_and_console_hosts_once(self):
         r = self.tls(stack_host="10.0.0.9", console_hosts="a.example, 192.168.1.20 b.example,a.example").issue()
         self.assertEqual(r.san, "DNS:box,DNS:box.local,DNS:localhost,IP:192.168.1.20,IP:10.0.0.9,IP:127.0.0.1,DNS:a.example,DNS:b.example")
-        self.assertEqual(r.host, "10.0.0.9")
+        self.assertEqual(r.url, "http://10.0.0.9:8905/ca.crt")
         self.assertIn("DNS:mac.lan", self.tls(stack_host="mac.lan").issue().san)
 
     def test_without_iproute2_the_interface_route_names_is_asked(self):

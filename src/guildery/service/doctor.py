@@ -11,10 +11,11 @@
 from __future__ import annotations
 
 import shutil
-import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Mapping, Optional
+
+from guildery.repository import command
 
 Run = Callable[[list], "tuple[int, str]"]
 
@@ -33,12 +34,9 @@ class Finding:
 
 
 def run_command(argv: list) -> "tuple[int, str]":
-    """The machine's `run`: the exit code and stdout of a command, (127, "") when it cannot start or takes over a minute."""
-    try:
-        r = subprocess.run(argv, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
-        return r.returncode, r.stdout
-    except (OSError, subprocess.SubprocessError):
-        return 127, ""
+    """The machine's `run`: the exit code and stdout of a command, (127, "") when it cannot start, (124, "") after a minute."""
+    a = command.run(argv, timeout=60)
+    return a.code, a.out
 
 
 class Doctor:

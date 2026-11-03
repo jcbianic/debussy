@@ -13,6 +13,7 @@ written where `ca_dir`, `cert` and `key` say. A failed openssl is a `TlsError` c
 """
 from __future__ import annotations
 
+import os
 import re
 import secrets
 import shutil
@@ -20,7 +21,10 @@ import socket
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Mapping
+
+from guildery.repository import command
+from guildery.repository.settings import Settings
 
 Run = Callable[[list], "tuple[int, str, str]"]
 EC = ["-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-sha256"]
@@ -33,24 +37,46 @@ class TlsError(RuntimeError):
 
 @dataclass(frozen=True)
 class Report:
-    """What `issue` did: the authority created now, the server certificate signed now, the names it carries, its end date
-    (openssl's `notAfter` text), the host the CA's URL is on and the folder the authority lives in."""
+    """What `issue` did: the authority created now, the server certificate signed now (`cert`, with the names it carries),
+    its end date (openssl's `notAfter` text), the URL the console serves the authority's certificate at and the folder it
+    lives in."""
     ca_created: bool
     issued: bool
     san: str
     expires: str
-    host: str
+    url: str
     ca_dir: Path
+    cert: Path
+
+
+def _openssl_run(argv: list) -> "tuple[int, str, str]":
+    a = command.run(argv)
+    return a.code, a.out, a.err
 
 
 class Tls:
+    @classmethod
+    def open(cls, home: Path | str, environ: Mapping[str, str] | None = None) -> "Tls":
+        """The real thing for this home: the authority under runtime/tls/, the files and names guildery.conf says."""
+        g = Settings.load(home, environ).get
+        return cls(Path(g("GUILDERY_HOME") or home) / "runtime/tls", g("CONSOLE_TLS_CERT"), g("CONSOLE_TLS_KEY"),
+                   run=_openssl_run, stack_host=g("STACK_HOST"), console_hosts=g("CONSOLE_HOSTS"), port=g("CONSOLE_PORT") or "8905")
+
     def __init__(self, ca_dir: Path | str, cert: Path | str, key: Path | str, *, run: Run, hostname: str | None = None,
-                 stack_host: str = "", console_hosts: str = "", chmod: Callable[[Path, int], None] = lambda p, m: p.chmod(m)):
+                 stack_host: str = "", console_hosts: str = "", port: str = "8905",
+                 chmod: Callable[[Path, int], None] = lambda p, m: p.chmod(m)):
         self._dir, self._crt, self._key = Path(ca_dir), Path(cert), Path(key)
         self._run, self._host = run, hostname or socket.gethostname()
-        self._stack_host, self._console_hosts, self._chmod = stack_host, console_hosts, chmod
+        self._stack_host, self._console_hosts, self._port, self._chmod = stack_host, console_hosts, port, chmod
 
     def issue(self, renew: bool = False) -> Report:
+        old = os.umask(0o077)   # the keys: 0600 whatever the caller's umask
+        try:
+            return self._issue(renew)
+        finally:
+            os.umask(old)
+
+    def _issue(self, renew: bool) -> Report:
         for d in (self._dir, self._crt.parent, self._key.parent):
             d.mkdir(parents=True, exist_ok=True)
         ip = self._lan_ip()
@@ -70,7 +96,8 @@ class Tls:
             self._sign(ip, san, ca_crt, ca_key)
         code, out, _ = self._run(["openssl", "x509", "-enddate", "-noout", "-in", str(self._crt)])
         expires = out.strip().partition("=")[2] if code == 0 else ""
-        return Report(created, issued, san, expires, self._stack_host or ip or "localhost", self._dir)
+        return Report(created, issued, san, expires, f"http://{self._stack_host or ip or 'localhost'}:{self._port}/ca.crt",
+                      self._dir, self._crt)
 
     def _sign(self, ip: str, san: str, ca_crt: Path, ca_key: Path) -> None:
         tmp = Path(tempfile.mkdtemp(prefix="guildery-tls-"))

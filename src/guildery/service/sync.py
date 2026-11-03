@@ -17,9 +17,13 @@ import time
 from dataclasses import dataclass
 from typing import Callable
 
+from pathlib import Path
+
 from guildery.repository.git import Git, GitError
+from guildery.repository.settings import Settings
 from guildery.repository.state_store import StateStore
 from guildery.service.ledger import Ledger
+from guildery.service.notify import Notify
 
 LOCK = "runtime/land.lock"
 POLL_S = 0.2
@@ -33,7 +37,35 @@ class Result:
     message: str = ""
 
 
+class NotFound(RuntimeError):
+    """The home has no main worktree to push from: the message is the line for the caller (git's own words when it failed)."""
+
+    def __init__(self, message: str):
+        super().__init__(message)
+
+
 class Sync:
+    @classmethod
+    def open(cls, home: Path | str, tell: Callable[[str], None] | None = None) -> "Sync":
+        """The real thing for the repository `home` is a worktree of: the pushes and events are the MAIN worktree's, whichever
+        worktree this runs from (`NotFound` when there is none); the Director is told through bin/notify unless `tell` says."""
+        try:
+            common = Git(home).read("rev-parse", "--path-format=absolute", "--git-common-dir")
+        except GitError as e:
+            raise NotFound(e.stderr.strip()) from e
+        if not common.endswith("/.git"):
+            raise NotFound(f"sync: no main worktree at {common}")
+        main = Path(common[: -len("/.git")])
+        settings, store = Settings.load(main), StateStore(main)
+
+        def notify(text: str) -> None:
+            try:
+                (tell or Notify.open(main).send)(text)
+            except Exception:   # a notice never fails the sync
+                pass
+
+        return cls(Git(main), store, Ledger(store, settings, home=main), notify, wait=settings.number("SYNC_LOCK_WAIT_S", 300))
+
     def __init__(self, git: Git, store: StateStore, ledger: Ledger, tell: Callable[[str], None], *, wait: float = 300,
                  sleep: Callable[[float], None] = time.sleep, monotonic: Callable[[], float] = time.monotonic):
         self._git, self._store, self._ledger, self._tell = git, store, ledger, tell
