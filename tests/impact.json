@@ -1358,6 +1358,10 @@
    "tests/bin/test_delivery_base.py",
    "tests/test_instance_new.py"
   ],
+  "src/guildery/service/_improve_cloud.py": [
+   "tests/guildery/test_sessions_improve_cloud.py",
+   "tests/guildery/test_sessions_cloud.py"
+  ],
   "operating/cloud-env-setup.sh": [
    "tests/bin/test_build_cloud.py"
   ],

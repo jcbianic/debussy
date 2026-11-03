@@ -3,7 +3,7 @@ stays true. The arguments, the messages and the exit codes are the bash script's
 way back); the work is `guildery.service.sessions.Sessions`.
 
   ps [-a] [--workers] · spawn <role> [opts] -- <prompt…> · tell <id> -- <message…> · stop <id> · archived <id>
-  logs <id> · send <agent> [--thread ID] <message…> · reconcile · help
+  logs <id> · send <agent> [--thread ID] <message…> · improve-where [local|cloud] · reconcile · help
 
 and, for the supervisor of a run and the cloud watcher, the internal verbs `_watch <id> <pid>`, `_finish <id> <rc>
 [runner pid]`, `_reap <id> <runner pid>`, `_cloudwatch <id>`.
@@ -94,6 +94,11 @@ guildery spawn <role> [opts] -- <prompt…>
 guildery tell <id> -- <message…>       the Director's message to a session: resumes
                                        it now, or when its current run ends; a
                                        cloud session gets it at once (claude -p --cloud)
+guildery improve-where [local|cloud]   where a new improve-* runs: on this machine, or in Claude Code's
+                                       cloud (its tests then run in the session's VM; bin/land stays here).
+                                       Without argument: the value in force. One setting
+                                       (operating/workers.json improve_where): `local` is the way back; sessions
+                                       already started stay where they are
 guildery stop <id>                     stop a session (SIGTERM its group); a cloud
                                        session: its watcher only, the session goes on
                                        on claude.ai/code until archived there, which
@@ -317,6 +322,13 @@ def _stop(svc: Sessions, args: list, out: TextIO, err: TextIO, env, code_root) -
     return 0
 
 
+def _improve_where(svc: Sessions, args: list, out: TextIO, err: TextIO, env, code_root) -> int:
+    if len(args) > 1:
+        raise _Usage("improve-where [local|cloud]", 1)
+    out.write(svc.control.improve_where(args[0] if args else "") + "\n")
+    return 0
+
+
 def _archived(svc: Sessions, args: list, out: TextIO, err: TextIO, env, code_root) -> int:
     if not args:
         raise _Usage("id required", 1)
@@ -365,5 +377,5 @@ def _cloudwatch(svc: Sessions, args: list, out: TextIO, err: TextIO, env, code_r
 
 _VERBS: dict[str, Callable] = {
     "ps": _ps, "spawn": _spawn, "tell": _tell, "stop": _stop, "logs": _logs, "send": _send, "reconcile": _reconcile,
-    "archived": _archived, "_watch": _watch, "_reap": _reap, "_finish": _finish, "_cloudwatch": _cloudwatch,
+    "archived": _archived, "improve-where": _improve_where, "_watch": _watch, "_reap": _reap, "_finish": _finish, "_cloudwatch": _cloudwatch,
 }
