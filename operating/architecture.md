@@ -246,8 +246,7 @@ Aucune de ces entorses n'est excusée ; les plafonds de verbes sont verrouillés
 
 **Plafond de 7 verbes publics dépassé** (méthodes publiques de la classe d'entrée) :
 - `repository/github.py` `GhCli` : 10 (le port `Github` en a 7 ; `graphql`, `edit`, `comment` sont des ajouts de l'adaptateur, non portés par le port).
-- `service/sessions.py` `Sessions` : 9 ; `service/stack_portal.py` `Portal` : 10 ; `service/_followups.py` `Control` : 10 ; `service/_spawn_queue.py` `SpawnQueue` : 10 ;
-  `service/_tick_pass.py` `Pass` : 19 ; `service/ledger.py` `Ledger` : 8 ; `repository/host.py` `Host` : 8.
+- `service/sessions.py` `Sessions` : 9 ; `repository/host.py` `Host` : 8 (les deux de `VERB_EXCEPTIONS`). Le cliquet ne mesure que les modules publics ; mesurés avec sa règle, les helpers privés dépassent aussi : `service/_tick_pass.py` `Pass` : 20, `_release_commands.py` `Commands` : 11, `_stack_layout.py` `Layout` : 10, `_spawn_queue.py` `SpawnQueue` : 10, `_followups.py` `Control` : 10, `_gh_releases.py` `Releases` : 9, `_release_board.py` `Board` : 8 (`Portal` et `Ledger` sont à 7 ou moins).
 - `service/_verify_queue.py` n'a pas d'objet : une trentaine de fonctions publiques de module (`root_free_gib`, `vdir`, `machine_sample`, `take_pg_lock`, `priority`, `snapshot`…), 564 lignes ; il reste privé (`Verifier` et `PullRequests.run_tests` seuls l'importent, `bin/lib/verify_queue.py` le montre à la console v1).
 - `Verifier` et `PullRequests` sont composés de mixins privés (`_Worker`, `_Prepare` ; `_Merging`, `_Sizing`, `_TestRuns`) qui lisent les attributs de la classe d'entrée : un découpage par cohésion, pas encore des objets à interface propre.
 
@@ -255,7 +254,7 @@ Aucune de ces entorses n'est excusée ; les plafonds de verbes sont verrouillés
 - La passerelle (`console2/gateway/guildery_gateway/`) construit encore elle-même des objets de `repository` (`StateStore`, `Settings`, `GhCli`, `Git`, `ClaudeCli`, `Discord`) dans 14 modules, 30 imports : le cliquet `GATEWAY_REPOSITORY_REACH` de `tests/test_architecture.py` les liste ; la cible est zéro (un service porte la règle et ses ports, la passerelle traduit le contrat).
 - `service/converse.py` ne lit plus les privés de `service/talk.py` : la logique partagée est dans `service/_threads.py` (`Threads`, `real_parts`) ; `tests/test_architecture.py` vérifie par ast qu'aucun module ne lit un `self.<attr>._x` ni un `Module._x` d'un autre (la seule exception : `self._o`, le propriétaire d'un module-assistant privé).
 - `service/proposal_flow.py` (832 lignes) et `service/sessions.py` (808) sont les deux plus gros modules restants. `service/pull_requests.py` (184 lignes, découpé en privés de 140 à 500), `service/release_flow.py` (133) et `service/_gh_sync.py` (187) sont des façades sur des parties privées (aucune ne dépasse 430 lignes) ; les crochets de test de `ReleaseFlow` (`_open`, `_view`) et de `GhSync` (`_releases`, `_archive`…) restent des méthodes de la façade qui délèguent.
-- `repository/settings.py` (492 lignes) réimplémente en Python l'interprétation de `guildery.conf` (un fichier bash) : les deux doivent rester d'accord, sans test d'équivalence automatique.
+- `repository/settings.py` (492 lignes) réimplémente en Python l'interprétation de `guildery.conf` (un fichier bash) : les deux doivent rester d'accord ; `tests/guildery/test_settings.py::test_the_real_file_matches_what_bash_sources` compare plus de 100 clés avec ce que bash source (pour l'instance par défaut et `mauricio`).
 - `repository/agent_runner.py` (731 lignes) porte à la fois le port, `ClaudeCli` et la lecture de flux.
 
 **Pile** :
