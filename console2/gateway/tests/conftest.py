@@ -174,16 +174,22 @@ def improve_off_msg() -> str:
 
 @pytest.fixture(autouse=True)
 def account(monkeypatch):
-    """Jamais le vrai `claude auth status` ni le vrai cache de la v1 : le compte est celui de ACCOUNT (copie modifiable) et
-    runtime/usage.json absent sauf test qui l'écrit."""
+    """Jamais le vrai `claude auth status` ni le vrai cache de la v1 : le compte est celui de ACCOUNT (copie modifiable ; `{"error": ...}` : le CLI ne répond pas)
+    et runtime/usage.json absent sauf test qui l'écrit. `calls` : les lancements du CLI factice."""
+    import time
+
+    from guildery.repository.command import Answer
+    from guildery.service.account import Accounts
     from guildery_gateway import quota
-    box = dict(ACCOUNT)
-    state = {"value": box}
-    monkeypatch.setattr(quota, "fetch_account", lambda: state["value"])
-    quota.forget()
+    state = {"value": dict(ACCOUNT), "calls": []}
+
+    def run(argv):
+        state["calls"].append(argv)
+        return Answer(1) if "error" in state["value"] else Answer(0, json.dumps(state["value"]))
+    fake = Accounts(run, time.monotonic)
+    monkeypatch.setattr(quota, "accounts", lambda: fake)
     (HOME / "runtime/usage.json").unlink(missing_ok=True)
     yield state
-    quota.forget()
     (HOME / "runtime/usage.json").unlink(missing_ok=True)
 
 
