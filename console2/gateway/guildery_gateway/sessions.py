@@ -9,17 +9,16 @@ from __future__ import annotations
 import json
 import os
 import re
-from datetime import datetime
 from pathlib import Path
 
 from guildery.domain.policy import Policy
 from guildery.repository.agent_runner import ClaudeCli
 from guildery.repository.settings import Settings
-from guildery.repository.state_store import PARIS, StateStore
+from guildery.repository.state_store import StateStore
 from guildery.service.sessions import SessionError, Sessions
 
 from .paths import state_home
-from .clock import utc
+from .clock import parse, utc
 from .quota import ledger
 from .models import SessionDetailView, SessionEventView, SessionStepView, SessionThreadView, SessionView, UsageView
 
@@ -129,17 +128,8 @@ def _prices(settings: Settings) -> dict:
     return prices if isinstance(prices, dict) else {}
 
 
-def _parse_ts(s):
-    """Un instant de la v1 (ISO avec ou sans fuseau ; sans, heure de Paris) ; None s'il n'en est pas un."""
-    try:
-        d = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return d if d.tzinfo else d.replace(tzinfo=PARIS)
-
-
 def session_view(s: dict) -> SessionView:
-    t0, t1 = _parse_ts(s.get("started_at")), _parse_ts(s.get("ended_at"))
+    t0, t1 = parse(s.get("started_at")), parse(s.get("ended_at"))
     out = dict(id=s["id"], task=task_of(s["role"]), role="build", profile=PROFILE, state=STATE_OF[s["status"]], where="local",
                startedAt=utc(s.get("started_at")) or "", stepAtStart="building", context=SELF, usage=usage_of(s))
     if s["status"] != "running" and t1:

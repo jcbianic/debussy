@@ -24,6 +24,8 @@ from guildery.repository.settings import Settings
 from guildery.repository.state_store import PARIS, StateStore
 from guildery.service.sessions import SessionError, Sessions
 
+from .clock import parse
+
 FILE = "operating/release-summaries.json"
 PRIORITIES = "operating/release-priorities.json"
 EVERY = timedelta(hours=1)   # at most one automatic attempt per release and hour
@@ -59,7 +61,7 @@ class Summaries:
         saved = self._saved()
         for rel in self._releases():
             e = saved.get(rel["version"], {})
-            tried = self._parse(e.get("attempted_at", ""))
+            tried = parse(e.get("attempted_at", ""))
             if (rel.get("kind") in LOT_KINDS or e.get("fingerprint") == fingerprint(rel) or rel["version"] in self._busy
                     or not (rel["issues"] or rel["prs"])):   # a lot has no milestone to summarise
                 continue
@@ -89,16 +91,9 @@ class Summaries:
             cur[version] = cur.get(version, {}) | entry
             self._store.write(FILE, {"_doc": _DOC, "releases": cur})
 
-    def _parse(self, s) -> datetime | None:
-        try:
-            d = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
-        except ValueError:
-            return None
-        return d if d.tzinfo else d.replace(tzinfo=PARIS)
-
     def _frugal(self) -> bool:
         """The Director's budget instruction for the week is `frugal` and still in force."""
-        until = self._parse(self._settings.get("BUDGET_WEEK_UNTIL"))
+        until = parse(self._settings.get("BUDGET_WEEK_UNTIL"))
         return self._settings.get("BUDGET_WEEK") == "frugal" and until is not None and until > self._clock()
 
     def _write(self, rel: dict, *, quiet: bool) -> bool:

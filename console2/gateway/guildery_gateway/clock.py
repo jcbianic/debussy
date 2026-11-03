@@ -1,29 +1,11 @@
-"""Les instants de la v1 en ISO UTC « Z » (le contrat ne parle que cela)."""
+"""Les instants de la v1 en ISO UTC « Z » (le contrat ne parle que cela) : le module du temps du paquet (`guildery.domain.moment`) sous les noms de la passerelle."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from zoneinfo import ZoneInfo
 
-PARIS = ZoneInfo("Europe/Paris")
+from guildery.domain.moment import PARIS, parse, z as iso, z_of as utc
 
-
-def iso(d: datetime) -> str:
-    return d.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
-
-
-def parse(s) -> datetime | None:
-    """Un instant ISO (avec ou sans fuseau ; sans, heure de Paris), ou None : `parse_ts` de la v1."""
-    try:
-        d = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return d if d.tzinfo else d.replace(tzinfo=PARIS)
-
-
-def utc(s) -> str | None:
-    """Un instant v1 (ISO avec ou sans fuseau ; sans, heure de Paris) en ISO UTC « Z »."""
-    d = parse(s) if s else None
-    return iso(d) if d else None
+__all__ = ["PARIS", "iso", "parse", "utc", "now_iso"]
 
 
 def now_iso() -> str:

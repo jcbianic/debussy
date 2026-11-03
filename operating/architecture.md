@@ -78,6 +78,7 @@ trop gros se découpe en sous-modules privés (`_land_*.py`, `_tick_*.py`, `_rel
 | `policy.py` | qui fait le travail d'une session et avec quoi : modèle, département, preuves | `Policy.from_docs` puis `model_for`, `dept_for`, `holder_for`, `voices_for`, `role_scope`, `proofs_for` | les lectures de `model-policy.json`, `workflows.json`, `proofs.json` |
 | `spend.py` | à quoi est allé le coût d'une session | `purpose` | la règle d'objet de coût de la console |
 | `speakable.py` | un message tel qu'on le lit à voix haute : markdown retiré, mots que Piper lit mal dits comme le lexique le dit (extension Voix) | `speakable`, `pronounce`, `lexicon_of` | le texte lisible de `bin/console` |
+| `moment.py` | les instants : lire un ISO (avec ou sans fuseau ; sans, Paris) ou une epoch, l'écrire en ISO Paris (`+01:00`/`+02:00`) ou UTC « Z » ; reçoit les instants, ne lit jamais l'horloge (la passerelle l'habille dans `clock.py`) | `parse`, `paris_epoch`, `z`, `z_epoch`, `z_of` ; constante `PARIS` | les `_iso`/`_ts`/`_parse_ts`/`_utc` privés de `talk`, `proposal_flow`, `_release_*`, `_pr_merge`, `verdict`, `ledger`, `_converse`, `_gh_lots` et de la passerelle |
 | `instance.py` | validité d'une nouvelle instance, son `instance.conf`, la découpe du roster (modèle « fork », déclaré remplacé par Roots, gardé tant qu'il sert) | `check_repo`, `keep_departments`, `instance_conf`, `cut_roster`, `cut_workflows`, `layout`, `plain` | la logique pure de `bin/instance-new` |
 
 ### 3.2 `repository` : ports et adaptateurs

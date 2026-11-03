@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
-from ..domain import stage as stg
+from ..domain import moment, stage as stg
 from ..domain.stage import CardFacts, PrFacts, RunFacts, Stage, UxFacts, Verdict
 from ..repository.git import Git, GitError
 from ..repository.github import Github, GithubError
@@ -227,7 +227,7 @@ class ProposalFlow:
             for r in rows or []:
                 if not isinstance(r, dict):
                     continue
-                at, n, title = _utc(r.get(stamp)), r.get("number"), r.get("title")
+                at, n, title = moment.z_of(r.get(stamp)), r.get("number"), r.get("title")
                 if not at or not isinstance(n, int) or isinstance(n, bool):
                     continue
                 if isinstance(title, str):
@@ -305,7 +305,7 @@ class ProposalFlow:
         with self._lock:
             msgs, now = self._messages(), self._clock()
             for m in msgs:   # the v1 lets the same idea be dropped twice: refused here
-                at = _parse_ts(m.at)
+                at = moment.parse(m.at)
                 if m.inbound and m.idea and m.body.split(IDEA_TAIL)[0].strip() == wanted and at and (now - at).total_seconds() < self.DUPLICATE_S:
                     raise FlowRefused("conflict", f"idée déjà déposée à l'instant ({m.idea}) : elle est en cours de cadrage")
             meta: dict[str, Any] = {"to": "ops", "channel": "console"}
@@ -343,7 +343,7 @@ class ProposalFlow:
                 out.setdefault(slug, []).extend(evs)
         epoch = datetime.min.replace(tzinfo=timezone.utc)
         for evs in out.values():
-            evs.sort(key=lambda e: _parse_ts(e["ts"]) or epoch)
+            evs.sort(key=lambda e: moment.parse(e["ts"]) or epoch)
         if card_id is not None:
             slug = f"improve-{card_id}"
             return {slug: out.get(slug, [])}
@@ -375,7 +375,7 @@ class ProposalFlow:
             week = str(doc.get("week_ending") or doc.get("framed_at") or f.stem)[:10]
             for p in doc.get("proposals") or []:
                 if isinstance(p, dict) and p.get("id"):
-                    framed[str(p["id"])] = p | {"source": doc.get("source") or "retro", "week": week, "framed_at": _iso(mtime)}
+                    framed[str(p["id"])] = p | {"source": doc.get("source") or "retro", "week": week, "framed_at": moment.paris_epoch(mtime)}
         runs, builds = {}, {}
         for s in sess:   # newest first: the latest run of each
             if (m := re.match(r"improve-(.+)$", s.get("role") or "")):
@@ -396,8 +396,8 @@ class ProposalFlow:
             if ctx and not run and type(p.get("issue")) is int:
                 run = builds.get(p["issue"])
             ans = (a or {}).get("answer")
-            a_at = _parse_ts((a or {}).get("at"))
-            if run and ans == "go" and (a_at or now) > (_parse_ts(run["started_at"]) or now):
+            a_at = moment.parse((a or {}).get("at"))
+            if run and ans == "go" and (a_at or now) > (moment.parse(run["started_at"]) or now):
                 run = None   # a new Go since that run: the governor applies it again
             files = [str(x) for x in p.get("files") or [] if isinstance(x, str)]
             since = idea["at"] if idea else p.get("week", "")[:10] + "T23:59:00"
@@ -412,14 +412,14 @@ class ProposalFlow:
                     ux = self._ux_facts(pid)
             facts = CardFacts(
                 id=pid, now=now, context=ctx, framed=bool(p), kind=str(p.get("kind") or ""), source=str(p.get("source") or ""),
-                framed_week_end=_parse_ts(p["week"] + "T23:59:00") if p else None, answer=ans or None, answer_at=a_at,
-                run=RunFacts(status, _parse_ts(run.get("started_at")), _parse_ts(run.get("ended_at"))) if run else None,
+                framed_week_end=moment.parse(p["week"] + "T23:59:00") if p else None, answer=ans or None, answer_at=a_at,
+                run=RunFacts(status, moment.parse(run.get("started_at")), moment.parse(run.get("ended_at"))) if run else None,
                 queued=queued, landed=bool(landed_at), ux=ux, paused=paused)
             st = stg.stage_of(facts)
             why, who, done_at = self._why(st, facts, run, a, p, landed_at)
             report = next((f for f in files if REPORT_RE.fullmatch(f)), None)
             if st in (Stage.LANDED, Stage.CLOSED) and not (st is Stage.LANDED and report) \
-                    and (_parse_ts(done_at) or now) < now - timedelta(days=BOARD_KEEP_DAYS):
+                    and (moment.parse(done_at) or now) < now - timedelta(days=BOARD_KEEP_DAYS):
                 continue
             text, source = (idea or {}).get("text", ""), p.get("source") or "director"
             orig = p.get("origin") if isinstance(p.get("origin"), str) else ""
@@ -432,7 +432,7 @@ class ProposalFlow:
                     "screen_context": (idea or {}).get("screen_context", ""),
                     "screen_context_drawer": (idea or {}).get("screen_context_drawer", ""),
                     "framed_at": p.get("framed_at"), "since": since,
-                    "age_h": int((now - (_parse_ts(since) or now)).total_seconds() // 3600),
+                    "age_h": int((now - (moment.parse(since) or now)).total_seconds() // 3600),
                     **{k: p.get(k) for k in ("problem", "evidence", "change", "files", "expected_effect", "size", "risk")},
                     "reply": a, "report": report, **self._proof(pid, p.get("proof"), lands),
                     **({"pairs": ux.pairs} if st is Stage.VALIDATE else {}),
@@ -442,7 +442,7 @@ class ProposalFlow:
                     "run": run and {k: run.get(k) for k in ("id", "status", "started_at", "ended_at", "cost_usd")},
                     **self._instance_pr(p.get("pr"))}
             c = ctxs.get(ctx)
-            pr_facts = tuple(PrFacts(r.head, _PR_STATE[r.step], _parse_ts(r.at) or now) for r in self._prs.get(ctx, ())) if ctx else ()
+            pr_facts = tuple(PrFacts(r.head, _PR_STATE[r.step], moment.parse(r.at) or now) for r in self._prs.get(ctx, ())) if ctx else ()
             full = replace(facts, prs=pr_facts)
             out.append((Card(data, self._step_id(stg.stage_of(full), c), frozenset(v.value for v in stg.allowed_verdicts(full))), facts))
         out.sort(key=lambda cf: cf[0]["done_at"] or cf[0]["since"] or "", reverse=True)
@@ -489,7 +489,7 @@ class ProposalFlow:
             return "Go " + ("transmis : le maestro la fait appliquer" if a.get("handled") else "en attente du maestro"), "governor", None
         if st is Stage.DROPPED:
             return "AIOps la cadre", "ops", None
-        if ans == "reframe" and (f.answer_at or f.now) >= (_parse_ts(p["framed_at"]) or f.now):
+        if ans == "reframe" and (f.answer_at or f.now) >= (moment.parse(p["framed_at"]) or f.now):
             return "recadrage demandé à AIOps", "ops", None
         if ans == "later":
             return "pas maintenant", "", None
@@ -514,11 +514,11 @@ class ProposalFlow:
             except OSError:
                 continue
             meta, body = self._store.frontmatter(self._store.read(p) or "")
-            at = _parse_ts(meta["at"]) if meta.get("at") else None
+            at = moment.parse(meta["at"]) if meta.get("at") else None
             inbound = who == "director"
             if inbound and meta.get("from", "director") != "director":
                 who = "guildery"
-            out.append(_Msg(who, inbound, _iso(at.timestamp()) if at else _iso(mtime), mtime, meta.get("idea", ""),
+            out.append(_Msg(who, inbound, moment.paris_epoch(at.timestamp()) if at else moment.paris_epoch(mtime), mtime, meta.get("idea", ""),
                             meta.get("proposal", ""), meta.get("answer", ""), meta.get("thread", "") or "dept-governor",
                             meta.get("from", ""), meta.get("screen_context", ""), meta.get("screen_context_drawer", ""),
                             meta.get("card_context", ""), body.strip(), handled))
@@ -601,7 +601,7 @@ class ProposalFlow:
                 kind = DELIVERABLE_KINDS.get(p.suffix.lower())
                 try:
                     if kind and p.is_file():
-                        files.append({"path": str(p.relative_to(self._home)), "name": p.name, "kind": kind, "mtime": _iso(p.stat().st_mtime)})
+                        files.append({"path": str(p.relative_to(self._home)), "name": p.name, "kind": kind, "mtime": moment.paris_epoch(p.stat().st_mtime)})
                 except OSError:
                     continue
             out["proof_files"] = files
@@ -632,10 +632,10 @@ class ProposalFlow:
         rid = run["id"]
         if rid in self._landed:
             return self._landed[rid]
-        since = _parse_ts(run.get("started_at"))
+        since = moment.parse(run.get("started_at"))
         if since and since >= LAND_OK_SINCE:
             ts = (lands.get(f"improve-{pid}") or {}).get("ts")
-            t = _parse_ts(ts)
+            t = moment.parse(ts)
             if t and t >= since:
                 self._landed[rid] = ts
             return self._landed.get(rid)
@@ -798,23 +798,6 @@ class ProposalFlow:
 
 
 # -------------------------------------------------------------------- helpers
-
-def _parse_ts(s) -> datetime | None:
-    try:
-        d = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
-        return d if d.tzinfo else d.replace(tzinfo=PARIS)
-    except ValueError:
-        return None
-
-
-def _utc(s) -> str | None:
-    d = _parse_ts(s) if s else None
-    return d.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z") if d else None
-
-
-def _iso(ts: float) -> str:
-    return datetime.fromtimestamp(ts, timezone.utc).astimezone(PARIS).isoformat(timespec="seconds")
-
 
 def _clean(s, n: int = 4000) -> str:
     return str(s or "").replace("\r", "").strip()[:n]

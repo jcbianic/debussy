@@ -29,22 +29,12 @@ from guildery.repository.settings import Settings
 from guildery.repository.state_store import PARIS, StateStore
 from guildery.service.ledger import Ledger
 
+from .clock import iso, parse
+
 ARCHIVES = "bridge/archives"
 GATES_FR = {"merged": "mergée dans main", "packages": "paquets poussés (brouillon de release)", "published": "publiée", "live": "en ligne"}
 PAGE_MAX = 4 * 1024 * 1024
 RELEASES_PER_PAGE = 20
-
-
-def _stamp(d: datetime) -> str:
-    return d.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def _parse(s) -> datetime | None:
-    try:
-        d = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return d if d.tzinfo else d.replace(tzinfo=PARIS)
 
 
 def _gap(s: float) -> str:
@@ -125,17 +115,17 @@ class Gates:
                 if page is None:
                     checked = False
                 elif f'data-version="{v}"' in page:
-                    g["live"] = _stamp(self._clock())
+                    g["live"] = iso(self._clock())
                     crossed.append("live")
             rec["gates"] = g
             if backfill:
-                rec["gates_backfilled"] = _stamp(self._clock())
+                rec["gates_backfilled"] = iso(self._clock())
             if checked:
-                rec["gates_checked"] = _stamp(self._clock())
+                rec["gates_checked"] = iso(self._clock())
             self._store.write(f"{ARCHIVES}/{v}.release.json", rec)
-            merged = _parse(mm["merged"])
+            merged = parse(mm["merged"])
             for k in crossed:
-                self._ledger.record("release.gate", version=v, gate=k, at=g[k], minutes=round((_parse(g[k]) - merged).total_seconds() / 60))
+                self._ledger.record("release.gate", version=v, gate=k, at=g[k], minutes=round((parse(g[k]) - merged).total_seconds() / 60))
             if "live" in crossed:
                 self._announce(v, mm, g, gates, url)
 
@@ -143,14 +133,14 @@ class Gates:
         """The gates' times of a release now live: a console message in its conversation, filed straight into outbox/sent/ (nothing to send, no wake)."""
         lines, prev = [], None
         for k in (k for k in gates if g.get(k)):
-            at = _parse(g[k])
+            at = parse(g[k])
             gap = "" if prev is None else f", {_gap((at - prev).total_seconds())} après"
             lines.append(f"- {GATES_FR[k]} : {at.astimezone(PARIS).strftime('%d/%m %H:%M')}{gap}"
                          + (f" (#{mm['number']})" if k == "merged" else " (à 10 min près)" if k == "live" else ""))
             prev = at
         body = (f"Release {v} en ligne : {url} la montre. "
-                f"De la merge à la page, {_gap((_parse(g['live']) - _parse(g['merged'])).total_seconds())}.\n\n" + "\n".join(lines))
-        head = {"thread": self._conversation(v), "release": v, "channel": "console", "at": _stamp(self._clock())}
+                f"De la merge à la page, {_gap((parse(g['live']) - parse(g['merged'])).total_seconds())}.\n\n" + "\n".join(lines))
+        head = {"thread": self._conversation(v), "release": v, "channel": "console", "at": iso(self._clock())}
         self._store.post(self._home / "bridge/outbox/sent", "console", body, f"gates-{v}", head)
 
     def _current_thread(self, v: str) -> str:

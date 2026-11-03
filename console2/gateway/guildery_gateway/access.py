@@ -11,12 +11,12 @@ from __future__ import annotations
 
 import threading
 import time
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
 from guildery.api.access import HOLD_FILE, Refused, Request, Rules, admit
-from guildery.repository.state_store import PARIS, StateStore
+from guildery.domain.moment import paris_epoch
+from guildery.repository.state_store import StateStore
 from guildery.service.ledger import Ledger
 
 from . import auth, conf
@@ -25,10 +25,6 @@ from .paths import state_home
 STATE = "runtime/remote.json"   # le panneau : {last, refused, recent, hold}, relu au démarrage et à la prise de main
 EVENT_EVERY_S = 60              # les refus d'une adresse, pour une raison, font un événement par minute (avec leur nombre)
 RECENT = 20
-
-
-def _iso(ts: float) -> str:
-    return datetime.fromtimestamp(ts, timezone.utc).astimezone(PARIS).isoformat(timespec="seconds")
 
 
 class Audit:
@@ -64,7 +60,7 @@ class Audit:
                 self.last[device] = now
                 return ""
             reason = refusal.reason
-            at = _iso(now)
+            at = paris_epoch(now)
             self.recent = (self.recent + [{"at": at, "ip": addr, "device": device, "reason": reason}])[-RECENT:]
             if not device:
                 r = self.refused.setdefault(addr, {"count": 0, "last": ""})
@@ -116,7 +112,7 @@ class Audit:
                                 text=self._store.read(HOLD_FILE).strip()[:200])
             self.hold, self.dirty = {"at": m, "by": "discord"}, True
         elif not m and self.hold:
-            self._ledger.record("remote.reopen", by="discord", cut=_iso(self.hold["at"]))
+            self._ledger.record("remote.reopen", by="discord", cut=paris_epoch(self.hold["at"]))
             self.hold, self.dirty = None, True
 
     def _save(self) -> None:

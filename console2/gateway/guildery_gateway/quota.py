@@ -19,13 +19,14 @@ import re
 import threading
 import subprocess
 import time
-from datetime import datetime, timezone
+from datetime import datetime
 
 from guildery.repository.git import Git
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import StateStore
 from guildery.service.ledger import Ledger
 
+from .clock import iso
 from .paths import state_home
 from .models import QuotaAccountView, QuotaLimitView, QuotaView, QuotaWindowView
 
@@ -110,7 +111,7 @@ def ledger() -> Ledger:
 
 
 def _iso(d: datetime | None) -> str | None:
-    return d.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z") if d is not None else None
+    return iso(d) if d is not None else None
 
 
 def quota_view() -> QuotaView | None:

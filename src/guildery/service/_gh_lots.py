@@ -3,10 +3,10 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from guildery.repository.github import GithubError
+from guildery.domain import moment
 from guildery.service._gh_common import ARCHIVES, DONE_FIELDS, _guildery_review, _linked_issues, _names, PARIS, _tldr
 
 if TYPE_CHECKING:
@@ -18,14 +18,6 @@ AUTO_VERSION = re.compile(r"auto-\d{4}-\d{2}-\d{2}(?:-\d+)?")
 DEPS_BRANCH = re.compile(r"deps/(\d{4}-\d{2})")
 DEPENDABOT_HEAD = re.compile(r"dependabot/[^/]+/(frontend|backend)/")   # the lot bin/tick deps_wake takes: frontend and backend only
 PRIORITY = {"critical": 0, "high": 1, "medium": 2, "low": 3}
-
-
-def _ts(s: Any) -> datetime | None:
-    try:
-        d = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return d if d.tzinfo else d.replace(tzinfo=PARIS)
 
 
 class Lots:
@@ -66,7 +58,7 @@ class Lots:
     def _reset_day(self) -> str | None:
         """The day (Paris) of the coming weekly reset, as bin/tick dates the lots of the week; None while the quota has never been read."""
         usage = self._o._store.read("runtime/usage.json")
-        at = _ts(((usage or {}).get("seven_day") or {}).get("resets_at") or "") if isinstance(usage, dict) else None
+        at = moment.parse(((usage or {}).get("seven_day") or {}).get("resets_at") or "") if isinstance(usage, dict) else None
         return at.astimezone(PARIS).date().isoformat() if at else None
 
     def _directed_lots(self, day: str | None) -> dict[str, dict]:
@@ -141,7 +133,7 @@ class Lots:
                                 "note": str(r.get("note") or ""),
                                 "state": "none" if not r.get("pr") else pr["state"].lower() if pr else "closed"})
         for lot in lots.values():
-            lot["runs"].sort(key=lambda r: str(_ts(r["at"]) or r["at"]))
+            lot["runs"].sort(key=lambda r: str(moment.parse(r["at"]) or r["at"]))
             nums = {n for p in lot["prs"] for n in p["issues"]} | {r["issue"] for r in lot["runs"] if isinstance(r["issue"], int)}
             try:
                 lot["issues"] = self._lot_issues(nums)

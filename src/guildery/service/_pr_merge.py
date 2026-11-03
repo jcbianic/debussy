@@ -5,10 +5,10 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 
-from guildery.domain import release_model as RM, verdict as VD
+from guildery.domain import moment, release_model as RM, verdict as VD
 from guildery.repository.state_store import StateStore
 
 
@@ -105,10 +105,6 @@ def _linked_issues(p: dict) -> list[int]:
 
 def _ts(s: str) -> float:
     return datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
-
-
-def _iso(t: float) -> str:
-    return datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 class _Merging:
@@ -245,7 +241,7 @@ class _Merging:
             why.append(f"no green ci-fast on {sha[:8] or '?'} (bin/verify request {pr})")
         if sec and sec[-1]["verdict"] == "blocker":
             b = sec[-1]
-            why.append(f"Sécurité : bloquant de {_iso(b['at'])} sur #{pr} @{b['sha']} toujours ouvert "
+            why.append(f"Sécurité : bloquant de {moment.z_epoch(b['at'])} sur #{pr} @{b['sha']} toujours ouvert "
                        f"(tête {sha[:8] or '?'}) : son OK dans une réponse plus récente le lève")
         return why + VD.merge_refusals(said, pr=pr)
 

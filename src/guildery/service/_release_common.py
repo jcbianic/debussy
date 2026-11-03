@@ -3,9 +3,10 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from datetime import datetime
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
+
+from guildery.domain import moment
 
 
 PARIS = ZoneInfo("Europe/Paris")
@@ -59,12 +60,7 @@ def _conflict(message: str) -> ReleaseRefused:
 LOT_KINDS = ("auto", "deps")
 
 
-def _ts(s: Any) -> datetime | None:
-    try:
-        d = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
-        return d if d.tzinfo else d.replace(tzinfo=PARIS)
-    except ValueError:
-        return None
+_ts = moment.parse   # kept for its importers (_release_ship, _release_sheet)
 
 
 def _subject(thread: str) -> str:

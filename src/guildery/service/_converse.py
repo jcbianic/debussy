@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping, Optional
 
+from guildery.domain import moment
 from guildery.repository.state_store import PARIS
 
 _DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")   # `date +%a` under LC_ALL=C
@@ -192,9 +193,4 @@ def why_not_resumed(rec: Mapping, now: float, g, transcript_bytes: int) -> str:
     return f"idle {hours:.1f} h > {maxs} h" if hours > float(maxs) else ""
 
 
-def parse_time(s: Any) -> Optional[datetime]:
-    try:
-        d = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
-        return d if d.tzinfo else d.replace(tzinfo=PARIS)
-    except ValueError:
-        return None
+parse_time = moment.parse   # an ISO time as an aware datetime (naive = Paris), None when it is not one (converse reads it)

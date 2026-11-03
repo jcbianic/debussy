@@ -36,6 +36,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Optional
 
+from guildery.domain import moment
 from guildery.repository.channel import Channel
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import PARIS, StateStore
@@ -404,9 +405,9 @@ class Talk:
                 meta, body = read_message(p)
                 inbound = who == "director"
                 w = "guildery" if inbound and meta.get("from", "director") != "director" else who
-                at = _ts(meta["at"]) if meta.get("at") else None
+                at = moment.parse(meta["at"]) if meta.get("at") else None
                 out.append(Message(
-                    p.name, w, handled, inbound, mtime, _iso(at.timestamp() if at else mtime),
+                    p.name, w, handled, inbound, mtime, moment.paris_epoch(at.timestamp() if at else mtime),
                     meta.get("thread", "") or "dept-governor", meta.get("to", ""), meta.get("from", ""), body.strip(),
                     tuple(a.strip() for a in meta.get("attachments", "").split(",") if a.strip()), meta, str(p)))
         out.sort(key=lambda m: m.mtime)
@@ -497,7 +498,7 @@ class Talk:
                 continue
             if role and r.get("role") != role:
                 continue
-            started = _ts(s.started_at)
+            started = moment.parse(s.started_at)
             if started is None or started > limit:
                 continue
             if best is None or started > best[0]:
@@ -612,13 +613,3 @@ def _subject(thread: str) -> str:
     return _STAMP_SUFFIX.sub("", thread)
 
 
-def _ts(s: Any) -> datetime | None:
-    try:
-        d = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
-        return d if d.tzinfo else d.replace(tzinfo=PARIS)
-    except ValueError:
-        return None
-
-
-def _iso(ts: float) -> str:
-    return datetime.fromtimestamp(ts, timezone.utc).astimezone(PARIS).isoformat(timespec="seconds")

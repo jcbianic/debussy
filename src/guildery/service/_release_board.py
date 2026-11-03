@@ -2,12 +2,12 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any, Callable
 
+from guildery.domain import moment
 from guildery.domain.release_model import parse_name, pr_facts, pr_stage
 from guildery.repository.state_store import StateStore
-from guildery.service._release_common import _Board, _NoName, PARIS, SHIP_BASE, _subject, _ts
+from guildery.service._release_common import _Board, _NoName, SHIP_BASE, _subject
 
 if TYPE_CHECKING:
     from guildery.service.release_flow import ReleaseFlow
@@ -17,10 +17,6 @@ LATER = "later"
 BOARD_TTL_S = 20.0     # a computed board is kept this long (until the cache or the plan changes)
 DEMO_EXT = {".png": "image", ".jpg": "image", ".jpeg": "image", ".gif": "image", ".webp": "image", ".webm": "video", ".mp4": "video", ".md": "md"}
 IDEA_TAIL = "\n\n— Idée déposée sur le tableau Auto-amélioration"
-
-
-def _iso(ts: float) -> str:
-    return datetime.fromtimestamp(ts, timezone.utc).astimezone(PARIS).isoformat(timespec="seconds")
 
 
 class Board:
@@ -104,11 +100,11 @@ class Board:
                 except OSError:
                     continue
                 meta, body = StateStore.frontmatter(self._o._store.read(p))
-                at = _ts(meta["at"]) if meta.get("at") else None
+                at = moment.parse(meta["at"]) if meta.get("at") else None
                 inbound, sender = who == "director", who
                 if inbound and meta.get("from", "director") != "director":
                     sender = "guildery"
-                out.append({"who": sender, "handled": handled, "mtime": mtime, "inbound": inbound, "at": _iso(at.timestamp() if at else mtime),
+                out.append({"who": sender, "handled": handled, "mtime": mtime, "inbound": inbound, "at": moment.paris_epoch(at.timestamp() if at else mtime),
                             "thread": meta.get("thread", "") or "dept-governor", "body": body.strip(),
                             **{k: meta.get(k, "") for k in ("message_id", "reply_to", "pr", "verdict", "proof", "grill", "question", "review",
                                                             "finding", "scope", "covers", "answer", "to", "from")}})

@@ -19,9 +19,8 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterator
-from zoneinfo import ZoneInfo
 
-PARIS = ZoneInfo("Europe/Paris")
+from guildery.domain.moment import PARIS
 EVENTS_DIR = "memory/log/events"
 MAILBOXES_DIR = "runtime/mailboxes"
 

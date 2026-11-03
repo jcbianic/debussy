@@ -10,24 +10,13 @@ from __future__ import annotations
 
 import re
 from datetime import datetime, timezone
-from zoneinfo import ZoneInfo
 
 from . import flow
-from .clock import utc
+from .clock import parse as ts, utc
 from .models import LandingAttemptView
 
 DETAIL_MAX = 400
-PARIS = ZoneInfo("Europe/Paris")
 EPOCH = datetime.min.replace(tzinfo=timezone.utc)
-
-
-def ts(s) -> datetime | None:
-    """Un instant ISO (avec ou sans fuseau ; sans, heure de Paris), ou None."""
-    try:
-        d = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return d if d.tzinfo else d.replace(tzinfo=PARIS)
 
 
 def by_slug() -> dict[str, list[dict]]:

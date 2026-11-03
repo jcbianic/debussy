@@ -25,7 +25,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Optional
 
-from guildery.domain import limits
+from guildery.domain import limits, moment
 from guildery.service import _usage
 from guildery.service._usage import QuotaSource, UsageReport
 from guildery.domain.spend import purpose
@@ -383,15 +383,7 @@ def _day(d: str | date | None) -> Optional[date]:
     return date.fromisoformat(d) if isinstance(d, str) else d
 
 
-def _ts(s: Any) -> Optional[datetime]:
-    """An ISO timestamp as an aware datetime (a naive one is Paris time); None when it is not one."""
-    if not s:
-        return None
-    try:
-        d = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return d if d.tzinfo else d.replace(tzinfo=PARIS)
+_ts = moment.parse   # an ISO timestamp as an aware datetime (a naive one is Paris time); None when it is not one
 
 
 def _utc(epoch: float) -> datetime:

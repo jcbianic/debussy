@@ -26,9 +26,9 @@ import subprocess
 import threading
 import time
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from typing import Callable
 
+from guildery.domain.moment import z_epoch
 from guildery.repository.github import GhCli
 from guildery.repository.state_store import StateStore
 
@@ -87,10 +87,6 @@ def svc_active() -> bool:
 class Task:
     fn: Callable[[], None]
     threaded: bool = False   # une tâche lente (réseau, modèle) a son thread : elle ne retarde pas l'accès distant
-
-
-def _iso(t: float) -> str:
-    return datetime.fromtimestamp(t, timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
 def _remote_tick() -> None:
@@ -261,7 +257,7 @@ class Loops:
             t.join(timeout=2)
 
     def health(self) -> dict:
-        return {"mode": mode(), "owner": self.owner, "last": {k: _iso(v) for k, v in self.last.items()}, "errors": dict(self.errors)}
+        return {"mode": mode(), "owner": self.owner, "last": {k: z_epoch(v) for k, v in self.last.items()}, "errors": dict(self.errors)}
 
 
 LOOPS = Loops()

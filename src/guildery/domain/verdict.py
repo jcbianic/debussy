@@ -17,7 +17,8 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import datetime, timezone
+
+from guildery.domain import moment
 
 _REVIEW = re.compile(r"^\s*#*\s*Guildery review", re.I)
 _MARKER = "<!-- guildery -->"   # what bin/sweep's reposts carry besides a review heading
@@ -92,10 +93,6 @@ def read_verdict(comments) -> Verdict:
     return Verdict(state, str(c.get("createdAt") or ""), body, n)
 
 
-def _iso(t: float) -> str:
-    return datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
 def merge_refusals(said, *, pr=None, notes_block: bool = True) -> list[str]:
     """Why the Director's verdicts do not let a script merge: empty = they do.
     `said`: his verdicts on the PR, oldest first, dicts {verdict, at (epoch),
@@ -109,9 +106,9 @@ def merge_refusals(said, *, pr=None, notes_block: bool = True) -> list[str]:
     last = approves[-1]
     for v in said:
         if v["verdict"] in STOPS and v["at"] > last["at"]:
-            why.append(f"his {v['verdict']} of {_iso(v['at'])} is newer than the approve of {_iso(last['at'])}")
+            why.append(f"his {v['verdict']} of {moment.z_epoch(v['at'])} is newer than the approve of {moment.z_epoch(last['at'])}")
     if notes_block and _NOTE.search(last.get("body") or ""):
-        why.append(f"his approve of {_iso(last['at'])} carries a note: the governor reads it")
+        why.append(f"his approve of {moment.z_epoch(last['at'])} carries a note: the governor reads it")
     return why
 
 
