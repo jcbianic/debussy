@@ -113,19 +113,22 @@ def private_reaches(path: Path) -> list[str]:
 
 GATEWAY = ROOT / "console2" / "gateway" / "guildery_gateway"
 # The console v2's gateway is an `api`-tier caller of the package (console2/gateway/): it may import `api`, `service` and `domain`,
-# never `repository` (it asks a service, which holds the ports) and never a private `_` module of a service. Today some modules
-# still build the repository's objects themselves; this is the ratchet of that debt: "<file>" -> its number of distinct
-# `guildery.repository.<module>` imports. Only ever lowered (the test fails when a file has fewer than its entry: lower it, or
-# remove the entry at 0), never raised, no new file enters.
-GATEWAY_REPOSITORY_REACH = {
-    "access.py": 1, "auth.py": 1, "conf.py": 1, "flow.py": 1, "host.py": 1, "mail.py": 2,
-    "releases.py": 2, "sessions.py": 1,
-}
+# never an adapter of an external system from `repository` (gh, git, claude, Discord, the host: it asks a service, which holds the
+# ports and the factory `for_tree`/`open` that builds the real ones) and never a private `_` module of a service.
+# The kernel (Director, 2026-11-03): `StateStore` and `Settings` are the two primitives the whole package is built on (the state
+# files, guildery.conf), not systems of their own: the gateway is the composition root, it builds them to hand them to the services
+# (`Sessions.for_tree(...)`, `ProposalFlow.for_tree(home, StateStore(home), settings(), ...)`), and hiding them behind a facade would be
+# a pass-through that fails the deletion test. What the gateway must NOT do with them is keep business rules that read and write
+# the state itself: those are a service's.
+GATEWAY_KERNEL = ("guildery.repository.state_store", "guildery.repository.settings")
+# The ratchet of what is left outside the kernel: "<file>" -> its number of distinct `guildery.repository.<module>` imports.
+# Only ever lowered (the test fails when a file has fewer than its entry: lower it, or remove the entry at 0), never raised, no new file.
+GATEWAY_REPOSITORY_REACH = {"host.py": 1}
 
 
 def gateway_imports(gateway: Path) -> "tuple[dict[str, int], list[str]]":
-    """What the gateway's files import of the package: ({file: number of distinct guildery.repository.<module> imports},
-    [`file: guildery.service._x` for each private service module imported])."""
+    """What the gateway's files import of the package: ({file: number of distinct guildery.repository.<module> imports, the kernel
+    (`GATEWAY_KERNEL`) apart}, [`file: guildery.service._x` for each private service module imported])."""
     reach, private = {}, []
     for f in sorted(gateway.rglob("*.py")):
         targets = set()
@@ -137,7 +140,7 @@ def gateway_imports(gateway: Path) -> "tuple[dict[str, int], list[str]]":
             elif isinstance(n, ast.Import):
                 names = [a.name for a in n.names]
             for name in names:
-                if name.startswith("guildery.repository."):
+                if name.startswith("guildery.repository.") and name not in GATEWAY_KERNEL:
                     targets.add(name)
                 parts = name.split(".")
                 if parts[:2] == ["guildery", "service"] and len(parts) > 2 and parts[2].startswith("_"):
@@ -192,7 +195,7 @@ class Architecture(unittest.TestCase):
                                           "from guildery.service._y import Y\nfrom guildery.service.ledger import Ledger\n")
             (Path(d) / "b.py").write_text("from guildery.service.talk import Talk\nfrom . import a\n")
             reach, private = gateway_imports(Path(d))
-        self.assertEqual(reach, {"a.py": 4})
+        self.assertEqual(reach, {"a.py": 3})   # settings is the kernel: not counted
         self.assertEqual(private, ["a.py: guildery.service._x", "a.py: guildery.service._y"])
 
     def test_every_layer_folder_exists(self):
