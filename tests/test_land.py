@@ -253,6 +253,26 @@ echo "Ran 3 tests in 0.001s"
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual((self.home / "lib.txt").read_text(), "fewer\n")
 
+    def test_a_rebase_conflict_is_2_and_a_clash_with_the_homes_work_is_4_end_to_end(self):
+        # The launcher, the package and real git, as the tick runs it: exit 2 (aborted, the worktree as it was), exit 4.
+        wt = self.branch("conf", {"lib.txt": "branch\n"})
+        (self.home / "lib.txt").write_text("main\n")
+        self.git("commit", "-qam", "main moves")
+        head = self.git("rev-parse", "conf")
+        r = self.land("conf")
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("lib.txt", r.stderr)
+        self.assertEqual(self.git("rev-parse", "conf"), head)
+        self.assertEqual((self.events()[-1]["kind"], self.events()[-1]["reason"]), ("land.refused", "conflict"))
+        self.branch("clash", {"tests/cases": "one\ntwo\nthree\nfour\n"})
+        (self.home / "tests/cases").write_text("one\ntwo\nthree\nfive\n")   # the home's own, uncommitted
+        main = self.git("rev-parse", "main")
+        r = self.land("clash")
+        self.assertEqual(r.returncode, 4, r.stderr)
+        self.assertEqual(self.git("rev-parse", "main"), main)
+        self.assertEqual((self.home / "tests/cases").read_text(), "one\ntwo\nthree\nfive\n")
+        self.assertEqual(self.events()[-1]["reason"], "stash")
+
     def fast_bin_test(self):
         """A bin/test that knows --fast: notes its arguments, a fast run of one test whose suite
         counts tests/cases; the whole suite fails while tests/full-fail exists."""

@@ -1,0 +1,59 @@
+"""bin/land's entry point: land one Guildery branch into main, one at a time (the work is `guildery.service.land.Land`; the
+steps, the messages and the exit codes are bin/land.bash's, kept for a way back).
+
+  bin/land <slug>                 the branch <slug> and its worktree (.worktrees/<slug>, found by branch name)
+  bin/land --status               the last landing events, the lock, the whole suites running
+  bin/land --full-suite <slug> <sha>   step 8, started by a landing, never by hand
+
+The home is the repository's main worktree, whichever worktree this runs from; the judge is always the home's bin/land: run
+from anywhere else, this hands over to it (before importing anything of the package, so a branch that broke the package
+still lands). Exit 0 landed; 1 refused before anything; 2 rebase conflict; 3 a check, bin/test, a deleted test, fewer tests
+or the console v2 build failed; 4 the home's changes clash; 5 a unit inactive after the restart: reverted.
+"""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import Callable, Optional, Sequence
+
+
+def _main_worktree(tree: Path) -> Optional[Path]:
+    p = subprocess.run(["git", "-C", str(tree), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                       capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    common = p.stdout.strip()
+    return Path(common[: -len("/.git")]) if p.returncode == 0 and common.endswith("/.git") else None
+
+
+def main(argv: Sequence[str], *, home: "Path | str", land=None, execv: Callable[[str, list], None] = os.execv) -> int:
+    args = list(argv)
+    full = args[:1] == ["--full-suite"] and len(args) == 3
+    status = args == ["--status"]
+    slug = args[1] if full else ("" if status else (args[0] if args else ""))
+    if not (full or status) and (len(args) != 1 or not slug):
+        print("usage: bin/land <slug>", file=sys.stderr)
+        return 1
+    tree = Path(home)
+    main_tree = _main_worktree(tree)
+    if main_tree is None:
+        print(f"land: no main worktree for {tree}", file=sys.stderr)
+        return 1
+    # The judge is main's: a branch never lands under its own bin/land.
+    if land is None and main_tree.resolve() != tree.resolve():
+        judge = main_tree / "bin/land"
+        if not (judge.is_file() and os.access(judge, os.X_OK)):
+            print(f"land: no executable bin/land in the home {main_tree}", file=sys.stderr)
+            return 1
+        sys.stdout.flush()
+        sys.stderr.flush()
+        execv(str(judge), [str(judge), *args])
+        return 1   # only when execv is a test's
+    if land is None:
+        from guildery.service.land import Land
+        land = Land(main_tree)
+    if status:
+        import json
+        print(json.dumps(land.status(), ensure_ascii=False, indent=1, default=str))
+        return 0
+    return land.full_suite(slug, args[2]) if full else land.land(slug)

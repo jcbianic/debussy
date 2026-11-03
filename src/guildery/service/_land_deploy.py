@@ -1,0 +1,102 @@
+"""What a landing does to what runs: the console v2 build, the units to restart and judge, the revert (service.land steps 3c, 3d, 5)."""
+from __future__ import annotations
+
+import re
+import shutil
+from pathlib import Path
+
+from guildery.service._land_ctx import Landing, Services, flat, run_merged
+
+_CONSOLE = re.compile(r"bin/console|bin/lib/.*|bridge/console/.*")
+_GATEWAY = re.compile(r"bin/gateway|console2/gateway/.*")
+
+
+def needs_build(files: "list[str]") -> bool:
+    """console2/ touched, its gateway and its docs apart."""
+    return any(f.startswith("console2/") and not f.startswith("console2/gateway/") and not f.endswith(".md") for f in files)
+
+
+def units_for(files: "list[str]", built: bool) -> "list[str]":
+    """The units that run the changed code, in the order they restart: the gateway before the console2 that talks to it. The
+    gateway runs bin/console in process, so a console change restarts it too."""
+    units, gw = [], False
+    if any(_CONSOLE.fullmatch(f) for f in files):
+        gw = True
+        units.append("guildery-console")
+    if "bin/responder" in files:
+        units.append("guildery-responder")
+    if any(_GATEWAY.fullmatch(f) for f in files):
+        gw = True
+    if gw:
+        units.append("guildery-gateway")
+    if built or gw or "bin/console2" in files:
+        units.append("guildery-console2")
+    return units
+
+
+def split_running(svc: Services, units: "list[str]") -> "tuple[list[str], list[str]]":
+    """(running, not running) before the merge: a unit not running (not installed yet) is neither restarted nor judged."""
+    up, down = [], []
+    for u in units:
+        (up if svc.is_active(u) else down).append(u)
+    return up, down
+
+
+def build_console2(ld: Landing, wt: Path) -> "str | None":
+    """The console v2's production build in the worktree (into console2/.output.new, beside what serves). None when it
+    passed, else the last 5 lines of its output, on one line."""
+    code, out = run_merged([str(wt / "bin/console2"), "build"], wt)
+    if code == 0:
+        return None
+    ld.raw_err(out)
+    return flat("\n".join(ln[:200] for ln in out.rstrip("\n").splitlines()[-5:]))
+
+
+def put_build(home: Path, wt: Path) -> bool:
+    """The worktree's .output.new becomes console2/.output, the old one kept as .output.old; False when it could not."""
+    d = home / "console2/.output"
+    try:
+        shutil.rmtree(f"{d}.old", ignore_errors=True)
+        shutil.rmtree(f"{d}.next", ignore_errors=True)
+        shutil.move(str(wt / "console2/.output.new"), f"{d}.next")
+        if d.exists():
+            shutil.move(str(d), f"{d}.old")
+        shutil.move(f"{d}.next", str(d))
+    except OSError:
+        return False
+    return True
+
+
+def undo_build(home: Path) -> None:
+    """The previous build back (none before: none after)."""
+    d = home / "console2/.output"
+    shutil.rmtree(d, ignore_errors=True)
+    if Path(f"{d}.old").exists():
+        shutil.move(f"{d}.old", str(d))
+
+
+def restart(ld: Landing, svc: Services, units: "list[str]") -> "list[str]":
+    """Restart each unit, wait LAND_SETTLE_S (3), and answer the ones not active."""
+    for u in units:
+        try:
+            svc.restart(u)
+        except Exception:   # a manager that fails is judged by is_active below, as `|| true` did
+            pass
+    try:
+        settle = float(ld.env.get("LAND_SETTLE_S", "3"))
+    except ValueError:
+        settle = 3.0
+    ld.sleep(settle)
+    return [u for u in units if not svc.is_active(u)]
+
+
+def revert_landing(ld: Landing, old: str, new: str, files: "list[str]", why: str) -> "str | None":
+    """Revert old..new as one new commit of the touched paths only (the home's index may hold the Director's staged changes).
+    The short id of the revert, None when it failed."""
+    if not ld.git.ok("revert", "--no-commit", f"{old}..{new}"):
+        return None
+    msg = f"Revert {ld.slug} landing ({flat(ld.commits)}): {why} (bin/land)"
+    paths = ["--", *(f":(literal){f}" for f in files)] if files else []
+    if ld.git.run("commit", "-q", "-m", msg, *paths).code:
+        return None
+    return ld.git.out("rev-parse", "--short", "HEAD")
