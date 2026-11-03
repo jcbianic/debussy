@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from conftest import HOME, put
+from flow_helpers import finding_answer, gates_of, question_of  # noqa: F401
 from guildery_gateway import releases as rel
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -129,7 +130,7 @@ def test_gates_from_a_v1_view_grill_and_review_progress():
             "review": {"doc": {"findings": [{"id": "f1"}, {"id": "f2"}]}, "answers": {"f1": {"answer": "fix"}}, "integrated": True},
             "straight": {"checks": [{}, {}, {}], "open": 1}, "ship": {"checks": [{"id": "scope", "level": "ok", "label": "ok"}, {"id": "review", "level": "bad", "label": "bloquant"}], "ready": False},
             "prs": [{"state": "MERGED"}, {"state": "OPEN"}], "ci_runs": [{"status": "red", "failed": ["lint"]}]}
-    g = {x.id: x for x in rel.gates_of(view)}
+    g = {x.id: x for x in gates_of(view)}
     assert (g["scope"].status, g["scope"].done, g["scope"].total) == ("done", 2, 3)
     assert (g["grill"].status, g["grill"].done, g["grill"].total, g["grill"].waiting) == ("you", 1, 3, 2)   # q1 « later » compte comme ouverte
     assert (g["build"].status, g["build"].done, g["build"].total) == ("done", 1, 2)
@@ -139,19 +140,19 @@ def test_gates_from_a_v1_view_grill_and_review_progress():
     assert g["ship"].status == "locked" and g["postmortem"].status == "active"
     view["grill"]["gate"] = {"open": True}
     view["grill"]["answers"]["q1"] = {"answer": "B"}; view["grill"]["answers"]["q2"] = {"answer": "A"}
-    assert {x.id: x for x in rel.gates_of(view)}["grill"].status == "done"
+    assert {x.id: x for x in gates_of(view)}["grill"].status == "done"
     view["scope"]["agreed"] = None
-    assert {x.id: x for x in rel.gates_of(view)}["grill"].status == "locked"
+    assert {x.id: x for x in gates_of(view)}["grill"].status == "locked"
 
 
 def test_a_question_is_mapped_with_its_answer_and_thread():
     q = {"id": "q1", "round": 2, "theme": "portee", "owner": "product", "stakes": "high", "question": "Q ?", "context": "ctx", "refs": [5, "x"],
          "options": [{"key": "A", "label": "Oui", "effect": "e1"}, {"key": "B", "label": "Non", "effect": "e2"}, {"label": "sans clé"}], "recommendation": {"key": "A", "text": "parce que"}}
-    v = rel._question(q, {"q1": {"answer": "A", "at": "2026-10-05T10:00:00+02:00", "note": " ok "}}, {"q1": {"from": "product", "at": "t", "text": "appliqué"}}).dump()
+    v = question_of(q, {"q1": {"answer": "A", "at": "2026-10-05T10:00:00+02:00", "note": " ok "}}, {"q1": {"from": "product", "at": "t", "text": "appliqué"}})
     assert v["high"] is True and v["settled"] is True and v["answer"] == {"key": "A", "at": "2026-10-05T10:00:00+02:00", "note": "ok"}
     assert [o["key"] for o in v["options"]] == ["A", "B"] and v["recommendation"] == {"key": "A", "text": "parce que"} and v["refs"] == [5]
     assert v["thread"] == [{"from": "product", "at": "t", "text": "appliqué"}] and "approach" not in v
-    later = rel._question(q, {"q1": {"answer": "later", "at": "t"}}, {}).dump()
+    later = question_of(q, {"q1": {"answer": "later", "at": "t"}}, {})
     assert later["settled"] is False and later["answer"]["key"] == "later"
 
 

@@ -16,7 +16,7 @@ from typing import Callable
 
 from . import v1
 from .commands import Refused, refusal
-from .release_cmd_grill import DUPLICATE_S
+DUPLICATE_S = 30   # la même commande dans ce délai : double clic, refusée (conflict)
 
 SWITCHES = ("pause", "build", "discord", "verify")
 # nom -> (acte de la v1, clé de l'acte : `on` pour la pause, `off` pour les autres, libellé « déjà … » quand on le redemande)
@@ -132,19 +132,19 @@ def switch_set(raw: dict) -> dict:
 
 
 def line_set(raw: dict) -> dict:
-    """Arrêter ou relancer une ligne de production : le même geste que les interrupteurs (refus « déjà … » sans écriture, puis l'acte de la v1)."""
+    """Arrêter ou relancer l'auto-amélioration : le même geste que les interrupteurs (refus « déjà … » sans écriture, puis l'acte de la v1).
+    Les lignes `release:<version>` sont celles d'une release : ReleaseFlow (release_commands.line_set les lui envoie)."""
     _only(raw, ("line", "enabled"))
     line, on = raw.get("line"), raw.get("enabled")
-    m = v1.load()
-    v = line_version(line) if isinstance(line, str) else None
-    if line != "improve" and (v is None or v not in open_versions(m)):
+    if line != "improve":
         raise Refused(400, refusal("invalid", "line : improve ou release:<version ouverte>", "line"))
     if not isinstance(on, bool):
         raise Refused(400, refusal("invalid", "enabled : true ou false", "enabled"))
+    m = v1.load()
     with _lock:
         if line_running(m, line) == on:
             raise Refused(409, refusal("conflict", line_already(line, on)))
-        _act(m, LINE_ACTS[line] if v is None else "/api/release/line", {"off": not on} if v is None else {"version": v, "off": not on})
+        _act(m, LINE_ACTS[line], {"off": not on})
     return {"task": line}
 
 

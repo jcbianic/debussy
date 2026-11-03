@@ -2,13 +2,14 @@
 `issue` = `follow-up` ; garde de doublons de 30 s ; un refus n'écrit rien."""
 import json
 import re
+import time
 
 import pytest
 from test_commands import JSON, gw, post, restore, signed_in, tree, written  # noqa: F401
 
 from conftest import HOME, put
+from flow_helpers import finding_answer
 from guildery_gateway import release_commands as rc
-from guildery_gateway import release_review as rr
 from guildery_gateway import releases as rel
 from guildery_gateway import v1
 
@@ -17,15 +18,14 @@ V = "1.6.0"
 
 @pytest.fixture(autouse=True)
 def served(monkeypatch):
-    monkeypatch.setattr(rc, "HANDLERS", {"review-answer": rr.handle})
-    monkeypatch.setattr(rel, "HANDLERS", rc.HANDLERS)
-    rr._recent.clear()
+    monkeypatch.setattr(rc, "HANDLERS", {"review-answer": rc.HANDLERS["review-answer"]})
+    rel.reset()
     put(f"bridge/release-reviews/{V}.json", json.dumps({"findings": [
         {"id": "f1", "severity": "blocker", "dimension": "tests", "title": "Un test manque", "detail": "Le cas limite.", "evidence": ["a.py:3"], "proposal": "L'ajouter", "recommendation": "fix"},
         {"id": "f2", "severity": "should", "dimension": "docs", "title": "Doc"}]}))
     rel.forget()
     yield
-    rr._recent.clear()
+    rel.reset()
     rel.forget()
 
 
@@ -65,8 +65,8 @@ def test_the_same_answer_twice_within_30_seconds_is_a_conflict_and_writes_nothin
     assert r.status_code == 409 and r.json()["error"]["code"] == "conflict" and tree() == before
     assert cmd("accept").status_code == 200          # un autre choix du même constat passe (changement d'avis)
     assert cmd("fix", finding="f2").status_code == 200   # un autre constat aussi
-    clock = [rr.time.monotonic() + 31]
-    monkeypatch.setattr(rr.time, "monotonic", lambda: clock[0])
+    clock = [time.monotonic() + 31]
+    monkeypatch.setattr(time, "monotonic", lambda: clock[0])
     assert cmd("fix").status_code == 200              # au-delà de 30 s
 
 
@@ -89,6 +89,6 @@ def test_the_command_is_announced():
 
 
 def test_the_read_side_renders_follow_up_as_issue_and_keeps_dig():
-    assert rel._finding_answer({"answer": "follow-up", "at": "t"}).verdict == "issue"
-    assert rel._finding_answer({"answer": "dig", "at": "t"}).verdict == "dig"
-    assert rel._finding_answer({"answer": "nope"}) is None
+    assert finding_answer({"answer": "follow-up", "at": "t"}).verdict == "issue"
+    assert finding_answer({"answer": "dig", "at": "t"}).verdict == "dig"
+    assert finding_answer({"answer": "nope"}) is None

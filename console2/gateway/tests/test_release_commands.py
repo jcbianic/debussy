@@ -5,6 +5,7 @@ import re
 import pytest
 from test_commands import JSON, gw, post, signed_in, tree  # noqa: F401
 
+from flow_helpers import finding_answer
 from guildery_gateway import release_commands as rc
 from guildery_gateway import releases as rel
 
@@ -22,7 +23,6 @@ SAMPLES = {
 @pytest.fixture(autouse=True)
 def clean_handlers(monkeypatch):
     monkeypatch.setattr(rc, "HANDLERS", {})
-    monkeypatch.setattr(rel, "HANDLERS", rc.HANDLERS)
     rel.forget()
     yield
     rel.forget()
@@ -89,6 +89,6 @@ def test_the_python_release_commands_match_the_typescript_contract():
 
 
 def test_the_review_reader_keeps_follow_up_and_dig_from_the_v1():
-    got = {k: rel._finding_answer({"answer": k, "at": "t", "note": " "}) for k in ("fix", "issue", "follow-up", "accept", "dig", "nope")}
+    got = {k: finding_answer({"answer": k, "at": "t", "note": " "}) for k in ("fix", "issue", "follow-up", "accept", "dig", "nope")}
     assert {k: (v.verdict if v else None) for k, v in got.items()} == {"fix": "fix", "issue": "issue", "follow-up": "issue", "accept": "accept", "dig": "dig", "nope": None}
-    assert rel._finding_answer(None) is None and rel._finding_answer({"answer": "fix"}).note is None
+    assert finding_answer(None) is None and finding_answer({"answer": "fix"}).note is None

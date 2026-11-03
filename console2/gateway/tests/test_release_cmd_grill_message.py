@@ -1,12 +1,12 @@
 """A8 : `grill-message` par l'acte de la v1 (/api/message), sur l'état factice : le message de la v1 dans bridge/inbox, la conversation choisie
 comme la page la choisit, la lecture du fil dans le détail, les refus sans écriture, le doublon de 30 s."""
 import json
+import time
 
 import pytest
 from conftest import HOME, put
 from test_commands import gw, meta, post, restore, signed_in, tree, wakes, written  # noqa: F401
 
-from guildery_gateway import release_cmd_grill_message as g
 from guildery_gateway import releases as rel
 from guildery_gateway import v1
 
@@ -17,10 +17,10 @@ W = "1.6.1"   # le détail lit un grill propre à ce test : celui de 1.6.0 est �
 @pytest.fixture(autouse=True)
 def grill():
     put("departments/roster.json", json.dumps({"departments": [{"id": "product"}, {"id": "design"}, {"id": "governor"}]}))
-    g._recent.clear()
+    rel.reset()
     rel.forget()
     yield
-    g._recent.clear()
+    rel.reset()
     rel.forget()
 
 
@@ -89,7 +89,7 @@ def test_refusals_write_nothing(raw, status, field, wakes):
 
 def test_a_duplicate_within_30_seconds_is_refused_once(monkeypatch, wakes):
     t = [1000.0]
-    monkeypatch.setattr(g.time, "monotonic", lambda: t[0])
+    monkeypatch.setattr(time, "monotonic", lambda: t[0])
     assert say(gw()).status_code == 200
     again = say(gw())
     assert again.status_code == 409 and "vient d'être envoyé" in again.json()["error"]["message"]

@@ -1,10 +1,13 @@
 """Les commandes de release de POST /api/command (extension Guildery, console2/contract-guildery/releases.ts : `ReleaseCommand`).
 
-Un registre `HANDLERS` : `kind` -> fonction qui valide la commande et l'exécute (par les actes de la v1, en processus), et rend les champs
-du reçu (`task` : l'objet touché). Chaque lot d'écriture (grill, revue, plan,
-livraison...) ajoute sa ligne ici ; `ReleasesView.commands` annonce `list(HANDLERS)`, jamais plus.
+La table `HANDLERS` : `kind` -> la fonction qui valide la commande et l'exécute, et rend les champs du reçu (`task` : l'objet touché).
+Les kinds de `guildery.service.release_flow.KINDS` (plan, nouvelle release, grill, revue, ligne d'une release) sont des méthodes de ReleaseFlow :
+ce module ne fait que les nommer et traduire leurs refus (releases.flow_command). Les autres passent encore par les actes de la v1,
+en processus : `pr-verdict`, `ship-merge`, le courrier (`ask-*`, `mail-send`) et les interrupteurs (release_cmd_*).
+`ReleasesView.commands` annonce `list(HANDLERS)`, jamais plus (releases.served, posé ici).
 
 Un `kind` de release non servi répond 501 « unsupported » avec une raison explicite (pas le 400 « commande inconnue » du contrat vendu), sans rien écrire.
+`release-direction` est annoncé dans KINDS du contrat mais n'a pas de handler : il répond 501.
 Après un succès : la lecture des releases est oubliée (`releases.forget()` : un message dans l'inbox ne change ni le cache GitHub ni le plan,
 donc ni la clé de la mémoire de 20 s) et le snapshot est recalculé par l'appelant.
 """
@@ -12,7 +15,9 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from . import release_cmd_grill
+from guildery.service.release_flow import KINDS as FLOW_KINDS
+
+from . import release_cmd_mail, release_cmd_pr, release_cmd_ship, release_cmd_switch, releases
 from .commands import Refused, refusal
 
 Handler = Callable[[dict], dict]
@@ -23,13 +28,34 @@ KINDS = ("release-plan-order", "release-plan-add", "release-plan-budget", "relea
          "ask-answer", "ask-brief", "mail-send", "pr-verdict",
          "switch-set", "line-set", "wake", "quota-reread", "gh-refresh", "budget-set")
 MAIL_KINDS = ("ask-answer", "ask-brief", "mail-send")   # F1 : le courrier du Directeur (annoncé aussi par GET /api/mail)
-HANDLERS: dict[str, Handler] = {}
-HANDLERS.update(release_cmd_grill.HANDLERS)   # A1 : le grill
 
 # Pourquoi un kind n'est pas servi, quand on le sait (sinon : « pas encore servie »).
 NOT_PLANNED = {
     "release-plan-budget": "la v1 n'a pas de budget par release (seulement la consigne de budget de l'instance, /api/budget) : cette commande n'est pas servie",
+    "release-direction": "annoncée par le contrat, sans handler : pas encore servie",
 }
+
+
+def _flow(kind: str) -> Handler:
+    return lambda raw: releases.flow_command(kind, raw)
+
+
+def line_set(raw: dict) -> dict:
+    """`line-set` : une ligne `release:<version>` est celle d'une release (ReleaseFlow), toute autre est un interrupteur (release_cmd_switch)."""
+    line = raw.get("line")
+    if isinstance(line, str) and line.startswith("release:"):
+        return releases.flow_command("line-set", raw)
+    return release_cmd_switch.line_set(raw)
+
+
+# Le registre : kind -> méthode de ReleaseFlow, ou handler de la v1 pour ce qui n'est pas encore porté.
+HANDLERS: dict[str, Handler] = {k: _flow(k) for k in FLOW_KINDS if k != "line-set"}
+HANDLERS["line-set"] = line_set
+HANDLERS["pr-verdict"] = release_cmd_pr.pr_verdict
+HANDLERS["ship-merge"] = release_cmd_ship.ship_merge
+HANDLERS.update(release_cmd_mail.HANDLERS)       # F1 : asks et courrier
+HANDLERS.update({k: h for k, h in release_cmd_switch.HANDLERS.items() if k != "line-set"})   # F3 : pause, orchestre, Discord, Répétitions, wake, relectures, budget
+releases.served = lambda: list(HANDLERS)
 
 
 def is_release(kind: Any) -> bool:
@@ -44,25 +70,5 @@ def dispatch(raw: dict) -> dict:
         why = NOT_PLANNED.get(str(kind), "cette passerelle ne la sert pas encore")
         raise Refused(501, refusal("unsupported", f"commande de release non servie ({kind}) : {why}"))
     out = handler(raw)
-    from . import releases   # import tardif : releases lit ce registre
     releases.forget()
     return out
-
-
-# Le registre : une ligne par lot d'écriture servi.
-from . import release_review  # noqa: E402
-HANDLERS["review-answer"] = release_review.handle
-from .release_cmd_ship import ship_merge  # noqa: E402
-HANDLERS["ship-merge"] = ship_merge
-from . import release_cmd_plan  # noqa: E402
-HANDLERS.update(release_cmd_plan.HANDLERS)   # plan : release-plan-add, release-plan-order
-from . import release_cmd_new  # noqa: E402
-HANDLERS.update(release_cmd_new.HANDLERS)   # A6 : release-new
-from . import release_cmd_pr  # noqa: E402
-HANDLERS.update(release_cmd_pr.HANDLERS)   # A7 : pr-verdict
-from . import release_cmd_grill_message  # noqa: E402
-HANDLERS.update(release_cmd_grill_message.HANDLERS)   # A8 : le fil libre du grill
-from . import release_cmd_mail  # noqa: E402
-HANDLERS.update(release_cmd_mail.HANDLERS)   # F1 : asks et courrier
-from . import release_cmd_switch  # noqa: E402
-HANDLERS.update(release_cmd_switch.HANDLERS)   # F3 : pause, orchestre, Discord, Répétitions, lignes de production, wake, relectures, budget

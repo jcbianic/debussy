@@ -1,12 +1,13 @@
 """A1 : `grill-answer` et `grill-visual` par les actes de la v1 (/api/grill/answer, /api/grill/visual), sur l'état factice. Un seul message dans
 bridge/inbox, avec le frontmatter et le corps que la v1 écrit ; chaque refus de la v1 sans écriture ; 403 et 401 sans écriture ; doublon de 30 s."""
 import json
+import time
 
 import pytest
+from guildery.service.release_flow import KINDS as FLOW_KINDS
 from conftest import HOME, put
 from test_commands import JSON, gw, meta, post, restore, signed_in, tree, wakes, written  # noqa: F401
 
-from guildery_gateway import release_cmd_grill as g
 from guildery_gateway import releases as rel
 from guildery_gateway import v1
 
@@ -22,10 +23,10 @@ QUESTIONS = {"questions": [
 def grill():
     put(f"bridge/grills/{V}.json", json.dumps(QUESTIONS))
     put("departments/roster.json", json.dumps({"departments": [{"id": "product"}, {"id": "design"}, {"id": "governor"}]}))
-    g._recent.clear()
+    rel.reset()
     rel.forget()
     yield
-    g._recent.clear()
+    rel.reset()
     rel.forget()
 
 
@@ -34,7 +35,7 @@ def answer(c, key, q="q1", note=None, id=V, **kw):
 
 
 def test_the_grill_commands_are_served_and_announced():
-    assert set(g.HANDLERS) == {"grill-answer", "grill-visual"}
+    assert {"grill-answer", "grill-visual"} <= set(FLOW_KINDS)
     from guildery_gateway import release_commands as rc
     assert {"grill-answer", "grill-visual"} <= set(rc.HANDLERS)
     assert {"grill-answer", "grill-visual"} <= set(rel.listing().dump()["commands"])
@@ -103,7 +104,7 @@ def test_a_duplicate_within_30_seconds_is_refused_once(wakes):
 
 def test_the_duplicate_guard_lets_go_after_30_seconds(monkeypatch, wakes):
     t = [1000.0]
-    monkeypatch.setattr(g.time, "monotonic", lambda: t[0])
+    monkeypatch.setattr(time, "monotonic", lambda: t[0])
     assert answer(gw(), "A").status_code == 200
     t[0] += 31
     assert answer(gw(), "A").status_code == 200

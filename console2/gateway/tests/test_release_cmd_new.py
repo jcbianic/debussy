@@ -2,6 +2,7 @@
 ses arguments et ne sait que les appels `api` du lancement) : aucun test ne touche GitHub. Un message exactement dans bridge/inbox, la direction
 enregistrée, chaque refus de la v1 sans écriture, 403 et 401 sans écriture, doublon de 30 s."""
 import json
+import time
 import os
 import stat
 from pathlib import Path
@@ -10,7 +11,7 @@ import pytest
 from conftest import HOME
 from test_commands import JSON, gw, meta, post, restore, signed_in, tree, wakes, written  # noqa: F401
 
-from guildery_gateway import release_cmd_new as n
+from guildery.service.release_flow import KINDS as FLOW_KINDS
 from guildery_gateway import release_commands as rc
 from guildery_gateway import releases as rel
 from guildery_gateway import v1
@@ -59,7 +60,7 @@ def fake(tmp_path, monkeypatch, wakes):
     m = v1.load()
     refreshed = []
     monkeypatch.setattr(m, "refresh_gh", lambda: refreshed.append(1))
-    monkeypatch.setattr(n, "_recent", {})
+    rel.reset()
     rel.forget()
     yield type("F", (), {"dir": d, "refreshed": refreshed, "set": lambda self, name, v: (d / name).write_text(json.dumps(v)),
                          "calls": lambda self: [json.loads(x) for x in (d / "calls.log").read_text().splitlines()] if (d / "calls.log").exists() else []})()
@@ -75,7 +76,7 @@ def prio_file() -> Path:
 
 
 def test_release_new_is_served_and_announced():
-    assert set(n.HANDLERS) == {"release-new"} and "release-new" in rc.HANDLERS
+    assert "release-new" in rc.HANDLERS and "release-new" in FLOW_KINDS
     assert "release-new" in rel.listing().dump()["commands"]
 
 
@@ -164,7 +165,7 @@ def test_a_duplicate_within_30_seconds_is_refused_once(fake, wakes):
 
 def test_the_duplicate_guard_lets_go_after_30_seconds(monkeypatch, fake):
     t = [1000.0]
-    monkeypatch.setattr(n.time, "monotonic", lambda: t[0])
+    monkeypatch.setattr(time, "monotonic", lambda: t[0])
     assert new(gw()).status_code == 200
     t[0] += 31
     # la v1 elle-même refuserait un vrai second lancement (la branche existe) : le faux GitHub la montre absente
