@@ -268,7 +268,7 @@ class Land(Beat):
         self.assertEqual(len(self.due_runs), 1)
 
     def test_a_done_branch_ahead_of_main_lands_with_no_lock_wait_and_leaves_no_state(self):
-        self.put(f"runtime/land/{self.SLUG}", f"3 {'b' * 40}\n")
+        self.put(f"runtime/land/{self.SLUG}", f"3 {'b' * 40} 2\n")
         self.land()
         self.assertEqual(self.runs, [([str(self.home / "bin/land"), self.SLUG], {"LAND_LOCK_WAIT_S": "0"})])
         self.assertFalse((self.home / f"runtime/land/{self.SLUG}").exists())
@@ -276,12 +276,12 @@ class Land(Beat):
         self.assertIn("    landed", (self.home / "runtime/logs/tick.log").read_text())
 
     def test_a_refusal_is_one_mail_per_head_and_exit_1_is_retried(self):
-        self.run_answer = (3, "bin/land: refused (tests failed)\nmore\n")
+        self.run_answer = (2, "bin/land: refused (conflict)\nmore\n")
         self.land()
-        self.assertEqual((self.home / f"runtime/land/{self.SLUG}").read_text(), f"3 {HEAD}\n")
+        self.assertEqual((self.home / f"runtime/land/{self.SLUG}").read_text(), f"2 {HEAD} 0\n")
         [(name, text)] = self.mails().items()
         self.assertEqual(name, f"land-{self.SLUG}.md")
-        self.assertEqual(text, f"from: land\n\n`bin/land {self.SLUG}` refused, exit 3, at {HEAD[:12]}: bin/land: refused (tests failed)\n\n"
+        self.assertEqual(text, f"from: land\n\n`bin/land {self.SLUG}` refused, exit 2, at {HEAD[:12]}: bin/land: refused (conflict)\n\n"
                                "The tick leaves this head alone until the branch moves (governor.md § Improvements).\n")
         self.land()   # same head: left alone
         self.assertEqual(len(self.runs), 1)
@@ -289,6 +289,19 @@ class Land(Beat):
         self.land()
         self.assertEqual(len(self.runs), 2)
         self.assertEqual(len(self.mails()), 1)
+
+    def test_exit_3_is_retried_twice_on_the_same_head_before_the_governor_is_mailed(self):
+        self.run_answer = (3, "bin/land: refused (tests failed)\n")
+        self.land()
+        self.land()
+        self.assertEqual(self.mails(), {})   # two runs, still no mail
+        self.assertEqual((self.home / f"runtime/land/{self.SLUG}").read_text(), f"3 {HEAD} 1\n")
+        self.land()
+        self.assertEqual(len(self.runs), 3)
+        self.assertEqual((self.home / f"runtime/land/{self.SLUG}").read_text(), f"3 {HEAD} 2\n")
+        self.assertEqual(list(self.mails()), [f"land-{self.SLUG}.md"])
+        self.land()   # retries spent: left alone until the branch moves
+        self.assertEqual(len(self.runs), 3)
 
     def test_exit_4_is_one_notice_to_the_director_not_a_mail(self):
         self.run_answer = (4, "bin/land: home dirty\n")

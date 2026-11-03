@@ -10,9 +10,11 @@ lock: next pass). A branch is left alone
   - if runtime/land.hold/<slug> exists: the governor reads it first and lands it by hand, one `from: land` mail to him per
     head, which is then written in the hold file, so the branch moving re-arms it;
   - if it was refused at its current head: runtime/land/<slug> keeps "<code> <head>" of its last refusal. Exit 1 is
-    retried next pass; 4 (the home's changes) is one notice to the Director; any other code (2 conflict, 3 check, 5
-    reverted) one `from: land` mail to the governor, which wakes him at step 6. Once per slug, code and head: the branch
-    moving (a fix, a rebase) re-arms it.
+    retried next pass, and so is 3 (a check or the tests failed: under load a red run is often not the branch's) up to
+    LAND_RETRIES more times on the same head; 4 (the home's changes) is one notice to the Director; any other code (2
+    conflict, 5 reverted, 3 once its retries are spent) one `from: land` mail to the governor, who owns the branch from
+    there (governor.md § Landing queue: he rebases or fixes it and lands it in that wake, it never waits for the Director).
+    Once per slug, code and head: the branch moving (a fix, a rebase) re-arms it.
 
 Skipped while operating/NO_IMPROVE exists (Director's directive 2026-10-08): nothing lands, no held or proof mail.
 
@@ -35,6 +37,9 @@ from pathlib import Path
 
 from guildery.repository.git import GitError
 from guildery.service._tick_pass import Pass, Ports
+
+
+LAND_RETRIES = 2   # extra runs of a branch whose tests failed (exit 3) at the same head, before the governor is woken
 
 
 def land(p: Pass, x: Ports) -> None:
@@ -90,6 +95,12 @@ def _proofs_valid(p: Pass) -> bool:
     return isinstance(doc, dict) and doc.get("version") == 1 and isinstance(doc.get("types"), list)
 
 
+def _refusal(state: str) -> tuple[str, str, int]:
+    """runtime/land/<slug> = "<code> <head> <tries>" (tries: consecutive exit-3 runs at that head; absent: 0)."""
+    code, at, tries = (state.split() + ["", "", ""])[:3]
+    return code, at, int(tries) if tries.isdigit() else 0
+
+
 def _read(path: Path) -> str:
     try:
         return path.read_text().rstrip("\n")
@@ -131,11 +142,9 @@ def _land_improvements(p: Pass, x: Ports) -> None:
             p.write(hold, head + "\n")
             p.log(f"land: held {slug} notified")
             continue
-        state = _read(land_dir / slug)
-        if state:
-            code, _, at = state.partition(" ")
-            if code != "1" and at == head:
-                continue
+        code, at, tries = _refusal(_read(land_dir / slug))
+        if code and code != "1" and at == head and not (code == "3" and tries < LAND_RETRIES):
+            continue
         proof, kind = _card(p, slug)
         # Proof gate: a card framed with a `proof` (types), or of kind ux, lands once its delivered proof is in the home.
         if not (p.home / "bridge/review" / f"{slug}.md").exists() and _proofs_valid(p) and (proof or kind == "ux"):
@@ -177,8 +186,12 @@ def _land_improvements(p: Pass, x: Ports) -> None:
     if code == 0:
         p.remove(land_dir / slug, p.runtime / "land.valid" / slug, p.runtime / "land.wait" / slug)
     else:
-        p.write(land_dir / slug, f"{code} {head}\n")
-    if code == 4:
+        _, at, tries = _refusal(_read(land_dir / slug))
+        tries = tries + 1 if code == 3 and at == head else 0
+        p.write(land_dir / slug, f"{code} {head} {tries}\n")
+    if code == 3 and tries < LAND_RETRIES:
+        p.log(f"land: {slug} refused at {head[:12]} (exit 3), retry {tries}/{LAND_RETRIES} before the governor: {err}")
+    elif code == 4:
         text = (f"bin/land {slug} (amélioration) refusé, code 4 : {err} — rien de fusionné (ou le stash est resté dans la home). "
                 f"Nettoie la home, puis bin/land {slug} : le tick ne le retente pas tant que la branche n'a pas bougé.")
         if not x.notify(text):

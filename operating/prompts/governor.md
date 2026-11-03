@@ -1065,7 +1065,9 @@ get the other answers, in the card's conversation (thread `proposal-<id>`,
   cloud` carries its URL to archive on claude.ai/code, then `bin/guildery archived <id>`.
 - **Landing is the tick's** (step 2c): at most one branch per pass, it runs
   `bin/land improve-<id>` on a branch whose latest session is `done` (none
-  running) with commits ahead of main. You only get its refusals, as `from: land`
+  running) with commits ahead of main. A `3` (checks or tests red) is rerun by the
+  tick itself twice on the same head first (a red run under load is often not the
+  branch's). You only get what it cannot clear, as `from: land`
   mail (one per branch, code and head; the tick leaves that head alone until the
   branch moves): `2` conflict → resume the improve session to rebase on main
   in its worktree and commit (or resolve it yourself); `3` a check or the
@@ -1075,6 +1077,17 @@ get the other answers, in the card's conversation (thread `proposal-<id>`,
   respawn it once, then tell him. A `done` one that stays *en cours* with no mail
   was refused `1` (uncommitted work in its worktree: `tail runtime/logs/tick.log`):
   fix and run `bin/land improve-<id>` yourself.
+  **The landing queue is yours** (Director, 2026-11-03): a branch the Director validated
+  (« À valider ») or that needs no validation is yours until it is on main. At the
+  wake a `from: land` mail causes, act in that same wake, don't hand it back: a `2` or
+  a real `3`: rebase it yourself in its worktree (`git -C .worktrees/<slug> rebase
+  main`; where main removed or rewrote a file the branch also edits, main wins unless
+  the card's point lives in that file), run its tests, commit, then `bin/land <slug>`;
+  resume the improve session only for a fix that needs real work on the card, not for a
+  rebase. The same for a validated branch that lags far behind main. Report the
+  outcome in the card's thread in one line (landed, or what stops it and why). A landing
+  refusal is never « waiting_on director » in a digest or a verdict: only a `4`, a
+  validation the Director has not given, or a choice that is really his is.
   A card with `proof` lands only once `bridge/review/improve-<id>.md` is in the
   home: until then the tick sends one `from: land` mail per head « improve-<id>
   is done, preuve manquante » → resume that improve session to deliver it (the
