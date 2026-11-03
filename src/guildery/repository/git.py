@@ -1,6 +1,6 @@
 """git: the Guildery's one door to git, for the scripts that rebase and push release branches.
 
-A `Git` is bound to one checkout (or worktree); six verbs. Reads go through `read`, which
+A `Git` is bound to one checkout (or worktree); ten verbs (over the ceiling of seven: see tests/test_architecture.py). Reads go through `read`, which
 only runs the read-only subcommands below; every other command is a named verb that
 cannot do harm by construction: `push` only ever pushes with an explicit
 `--force-with-lease=<branch>:<expected>` (never a bare force, never to a ref the caller

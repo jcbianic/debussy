@@ -55,10 +55,52 @@ def imported_modules_of(path: Path, pkg: list[str]) -> list[str]:
                 out += [f"{n.module}.{a.name}" for a in n.names if a.name != "*"]
     return out
 
+VERB_CEILING = 7
+# The explicit exceptions to the ceiling: "<layer>/<module>.py:<Class>" -> its current number of public verbs. A ratchet: a
+# ceiling is only ever lowered (the test fails when a class has fewer verbs than its entry: lower the entry), never raised.
+VERB_EXCEPTIONS = {
+    "repository/git.py:Git": 10,
+    "repository/github.py:GhCli": 10,
+    "repository/agent_runner.py:AgentRunner": 8,
+    "repository/agent_runner.py:ClaudeCli": 8,
+    "repository/host.py:Host": 8,
+}
+
+
+def public_verbs(src: Path) -> dict[str, int]:
+    """Public verbs per public class of every public module (no `_` prefix, no `*_fake`) of service/ and repository/.
+
+    A verb is a public method of a top-level class whose name has no `_` prefix: instance methods, classmethods and
+    staticmethods alike, except the factories `open` and `for_tree` (and `__init__`, which is not public); properties
+    are attributes, not verbs. Exception classes are skipped (they have no verbs of their own)."""
+    out = {}
+    for layer in ("service", "repository"):
+        for f in sorted((src / "guildery" / layer).glob("*.py")):
+            if f.name.startswith("_") or f.stem.endswith("_fake"):
+                continue
+            for c in ast.parse(f.read_text()).body:
+                if not isinstance(c, ast.ClassDef) or c.name.startswith("_"):
+                    continue
+                verbs = [m.name for m in c.body if isinstance(m, ast.FunctionDef | ast.AsyncFunctionDef)
+                         and not m.name.startswith("_") and m.name not in ("open", "for_tree")
+                         and not any(isinstance(d, ast.Name) and d.id in ("property", "cached_property") for d in m.decorator_list)]
+                out[f"{layer}/{f.name}:{c.name}"] = len(verbs)
+    return out
+
 
 class Architecture(unittest.TestCase):
     def test_the_package_respects_the_layers(self):
         self.assertEqual(violations(SRC), [])
+
+    def test_no_public_class_exceeds_the_verb_ceiling_but_the_listed_ones(self):
+        counts = public_verbs(SRC)
+        over = {k: n for k, n in counts.items() if n > VERB_EXCEPTIONS.get(k, VERB_CEILING)}
+        self.assertEqual(over, {}, f"more public verbs than allowed ({VERB_CEILING}, or the entry of VERB_EXCEPTIONS)")
+        for k, ceiling in VERB_EXCEPTIONS.items():
+            with self.subTest(k):
+                self.assertIn(k, counts, "an exception for a class that is gone: remove it")
+                self.assertGreater(ceiling, VERB_CEILING, "an exception must exceed the ceiling: remove it")
+                self.assertEqual(counts[k], ceiling, "fewer verbs than the entry: lower it (a ratchet, never raised)")
 
     def test_every_layer_folder_exists(self):
         for layer in LAYERS:

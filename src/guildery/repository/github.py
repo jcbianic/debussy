@@ -1,7 +1,7 @@
 """github: the Guildery's one door to GitHub.
 
-`Github` is the port (six verbs); `GhCli` is the production adapter (the `gh`
-CLI), `repository.github_fake.FakeGithub` the in-memory one. Every caller used to
+`Github` is the port (seven verbs); `GhCli` is the production adapter (the `gh`
+CLI, with three more: `graphql`, `edit`, `comment`), `repository.github_fake.FakeGithub` the in-memory one. Every caller used to
 carry its own `subprocess.run(["gh", ...])` wrapper and its own listing of the
 open PRs; they all go through here, so a timeout, a lock, a failure message and
 a short cache are decided once.
