@@ -1,5 +1,5 @@
 """Un état de Guildery factice (GUILDERY_STATE_HOME) pour toute la session de tests : hermétique, jamais le vivant.
-bin/console est chargé une fois par processus (guildery_gateway.v1) : l'état est donc fixé ici, avant tout import."""
+L'état est fixé ici, avant tout import de la passerelle."""
 import json
 import os
 import sys
@@ -16,8 +16,8 @@ os.environ.pop("GUILDERY_HOME", None)
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 # Les sous-processus des tests importent la passerelle, qui importe le paquet guildery (src/) : comme bin/gateway, src/ est sur le PYTHONPATH.
 os.environ["PYTHONPATH"] = os.pathsep.join(filter(None, [str(Path(__file__).resolve().parents[3] / "src"), os.environ.get("PYTHONPATH", "")]))
-# Jamais un vrai agent : un omp et un claude factices (sortie 1) en tête de PATH, pour bin/console chargé ici (model_text des
-# résumés) comme pour ses sous-processus ; sans eux, un tour des boucles lançait le vrai omp (proposition 2026-11-01-d9).
+# Jamais un vrai agent : un omp et un claude factices (sortie 1) en tête de PATH, pour les sous-processus ; sans eux, un tour des boucles
+# (les résumés de release : une session) lançait le vrai agent (proposition 2026-11-01-d9).
 AGENTS = Path(tempfile.mkdtemp(prefix="gateway-agents-"))
 for _agent in ("omp", "claude"):
     (AGENTS / _agent).write_text("#!/bin/sh\nexit 1\n")
@@ -140,6 +140,36 @@ def write_usage(five: float | None = 12.5, seven: float | None = 40.0, fetched_m
     doc = {"fetched_at": int((NOW - timedelta(minutes=fetched_minutes_ago)).timestamp()),
            "five_hour": win(five, five_in_min) if five is not None else None, "seven_day": win(seven, seven_in_min) if seven is not None else None, **extra}
     put("runtime/usage.json", json.dumps(doc))
+
+
+AUTH_FILE = HOME / "runtime/console.auth"
+
+
+def write_credentials(user: str = "director", pw: str = "correct horse battery", secret: str | None = None) -> dict:
+    """runtime/console.auth comme `passwd` l'écrit : {user, salt, hash (PBKDF2 de guildery.api.access), secret} ; ce qui a été écrit."""
+    import secrets
+
+    from guildery.api import access as rules_api
+    salt = secrets.token_hex(16)
+    doc = {"user": user, "salt": salt, "hash": rules_api._pw_hash(pw, salt), "secret": secret or secrets.token_hex(32)}
+    AUTH_FILE.parent.mkdir(parents=True, exist_ok=True)
+    AUTH_FILE.write_text(json.dumps(doc))
+    return doc
+
+
+def signed_cookie(doc: dict, ttl_s: int = 6 * 3600) -> str:
+    """`<user>.<expiry>.<hmac sha256 du secret>` : le cookie de session, calculé à la main, valable `ttl_s` secondes."""
+    import hashlib
+    import hmac
+    exp = str(int(datetime.now(timezone.utc).timestamp()) + ttl_s)
+    return f"{doc['user']}.{exp}." + hmac.new(bytes.fromhex(doc["secret"]), f"{doc['user']}.{exp}".encode(), hashlib.sha256).hexdigest()
+
+
+def improve_off_msg() -> str:
+    """Le refus tant que operating/NO_IMPROVE tient : le motif est la première ligne du drapeau."""
+    flag = HOME / "operating/NO_IMPROVE"
+    motif = next(iter(flag.read_text().strip().splitlines()), "").strip() if flag.exists() else ""
+    return "auto-amélioration en pause (operating/NO_IMPROVE)" + (f" : {motif}" if motif else "")
 
 
 @pytest.fixture(autouse=True)

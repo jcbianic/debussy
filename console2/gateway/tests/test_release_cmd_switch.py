@@ -12,16 +12,17 @@ from guildery.repository.host_fake import FakeHost
 
 from guildery_gateway import release_cmd_switch as sw
 from guildery_gateway import releases as rel
-from guildery_gateway import switches, v1
+from guildery_gateway import switches
 
 OP = HOME / "operating"
+PAUSE, NO_BUILD, NO_VERIFY, DISCORD_OFF, NO_IMPROVE, BUDGET, RELEASE_OFF = (OP / n for n in ("PAUSE", "NO_BUILD", "NO_VERIFY", "DISCORD_OFF", "NO_IMPROVE", "budget.json", "RELEASE_OFF"))
+HARDSTOP = HOME / "runtime/quota.hardstop"
 FLAGS = {"pause": "operating/PAUSE", "build": "operating/NO_BUILD", "verify": "operating/NO_VERIFY"}
 
 
 @pytest.fixture(autouse=True)
 def fresh(monkeypatch):
     sw._recent.clear()
-    m = v1.load()
     calls = {"quota": 0, "gh": 0}
     monkeypatch.setattr(sw, "HOST", FakeHost())
     monkeypatch.setattr(sw, "_usage_refresh", lambda: calls.__setitem__("quota", calls["quota"] + 1))
@@ -29,11 +30,10 @@ def fresh(monkeypatch):
     monkeypatch.setattr(sw, "_kick_verify", lambda: calls.__setitem__("verify", calls.get("verify", 0) + 1))
     yield calls
     sw._recent.clear()
-    for p in (m.PAUSE, m.NO_BUILD, m.NO_VERIFY, m.DISCORD_OFF, m.HARDSTOP, m.BUDGET, m.NO_IMPROVE, HOME / "runtime/console-gh.json", *(HOME / "runtime/mailboxes/governor").glob("*-drive.md")):
+    for p in (PAUSE, NO_BUILD, NO_VERIFY, DISCORD_OFF, HARDSTOP, BUDGET, NO_IMPROVE, HOME / "runtime/console-gh.json", *(HOME / "runtime/mailboxes/governor").glob("*-drive.md")):
         p.unlink(missing_ok=True)
-    for p in m.RELEASE_OFF.glob("*") if m.RELEASE_OFF.exists() else []:
+    for p in RELEASE_OFF.glob("*") if RELEASE_OFF.exists() else []:
         p.unlink()
-    m.CACHE["gh"] = None
     rel.forget()
 
 
@@ -73,12 +73,11 @@ def test_a_switch_is_cut_and_restored_like_the_v1_page_does(name):
 
 
 def test_resuming_lifts_the_quota_hard_stop_too_and_wakes_the_tick():
-    m = v1.load()
-    m.HARDSTOP.parent.mkdir(parents=True, exist_ok=True)
-    m.HARDSTOP.write_text("quota hebdo à 99 %\n")
+    HARDSTOP.parent.mkdir(parents=True, exist_ok=True)
+    HARDSTOP.write_text("quota hebdo à 99 %\n")
     assert switches.view().dump()["hardstop"]["on"] is True and state()["pause"] is True
     assert cmd("switch-set", name="pause", enabled=True).status_code == 200   # pas de PAUSE mais l'arrêt dur dure : « Reprendre » agit
-    assert not m.HARDSTOP.exists() and sw.HOST.calls == [("start", "guildery-tick.service")]
+    assert not HARDSTOP.exists() and sw.HOST.calls == [("start", "guildery-tick.service")]
 
 
 def test_resuming_the_verify_switch_starts_a_worker(fresh):
@@ -142,11 +141,10 @@ def soon(hours=3):
 
 
 def test_the_budget_is_the_v1_file_and_the_governor_gets_the_instruction():
-    m = v1.load()
     before = set(tree())
     r = cmd("budget-set", week={"mode": "burn", "until": soon(48)}, fiveHour={"mode": "frugal", "until": soon(2), "capPct": 40}, maxWorkers=6, note="  go  ")
     assert r.status_code == 200 and r.json()["task"] == "budget", r.json()
-    doc = json.loads(m.BUDGET.read_text())
+    doc = json.loads(BUDGET.read_text())
     assert doc["week"]["mode"] == "burn" and doc["five_hour"] == {"mode": "frugal", "until": doc["five_hour"]["until"], "cap_pct": 40}
     assert doc["max_workers"] == 6 and doc["note"] == "go" and doc["by"] == "director via console"
     inbox = [p for p in set(tree()) - before if "inbox" in p]
@@ -163,10 +161,9 @@ def test_the_same_budget_twice_in_a_row_is_a_duplicate():
 
 
 def test_all_normal_clears_the_budget_file():
-    m = v1.load()
-    assert cmd("budget-set", week={"mode": "burn", "until": soon(20)}).status_code == 200 and m.BUDGET.exists()
+    assert cmd("budget-set", week={"mode": "burn", "until": soon(20)}).status_code == 200 and BUDGET.exists()
     r = cmd("budget-set")
-    assert r.status_code == 200 and not m.BUDGET.exists() and "budget" not in switches.view().dump()
+    assert r.status_code == 200 and not BUDGET.exists() and "budget" not in switches.view().dump()
 
 
 @pytest.mark.parametrize("raw,field", [
@@ -210,18 +207,17 @@ def line(name="improve"):
 
 
 def test_the_improve_line_is_stopped_and_resumed_like_the_v1_page_does():
-    m = v1.load()
-    m.NO_IMPROVE.parent.mkdir(parents=True, exist_ok=True)
+    NO_IMPROVE.parent.mkdir(parents=True, exist_ok=True)
     r = cmd("line-set", line="improve", enabled=False)
     assert r.status_code == 200 and r.json()["ok"] is True and r.json()["task"] == "improve", r.json()
-    assert m.NO_IMPROVE.read_text().startswith("auto-amélioration en pause par le Director via la console ")
+    assert NO_IMPROVE.read_text().startswith("auto-amélioration en pause par le Director via la console ")
     got = line()
     assert got["enabled"] is False and got["since"] and got["text"].startswith("auto-amélioration en pause par le Director")
     before = tree()
     r = cmd("line-set", line="improve", enabled=False)   # déjà arrêtée : rien n'est réécrit, ni le motif ni l'heure
     assert r.status_code == 409 and "déjà à l'arrêt" in r.json()["error"]["message"] and tree() == before
     assert cmd("line-set", line="improve", enabled=True).status_code == 200
-    assert not m.NO_IMPROVE.exists() and line()["enabled"] is True and "since" not in line()
+    assert not NO_IMPROVE.exists() and line()["enabled"] is True and "since" not in line()
     r = cmd("line-set", line="improve", enabled=True)
     assert r.status_code == 409 and "déjà en marche" in r.json()["error"]["message"]
 
@@ -252,12 +248,11 @@ def open_releases(*versions, **lots):
 
 def test_a_release_line_is_paused_and_resumed_by_the_v1_act():
     open_releases("1.5.2")
-    m = v1.load()
-    flag = m.RELEASE_OFF / "1.5.2"
+    flag = RELEASE_OFF / "1.5.2"
     assert line("release:1.5.2") == {"line": "release:1.5.2", "label": "Release 1.5.2", "enabled": True}
     r = cmd("line-set", line="release:1.5.2", enabled=False)
     assert r.status_code == 200 and r.json()["ok"] is True and r.json()["task"] == "release:1.5.2", r.json()
-    assert flag.read_text().startswith("release 1.5.2 en pause par le Director via la console ") and not m.NO_IMPROVE.exists()
+    assert flag.read_text().startswith("release 1.5.2 en pause par le Director via la console ") and not NO_IMPROVE.exists()
     got = line("release:1.5.2")
     assert got["enabled"] is False and got["since"] and got["text"].startswith("release 1.5.2 en pause par le Director") and line()["enabled"] is True
     before = tree()
@@ -275,7 +270,7 @@ def test_an_unknown_or_merged_release_is_refused_without_writing():
     for v in ("1.4.0", "../1.5.2", "1.5"):
         r = cmd("line-set", line=f"release:{v}", enabled=False)
         assert r.status_code == 400 and r.json()["error"]["field"] == "line" and "release:<version ouverte>" in r.json()["error"]["message"]
-    assert tree() == before and not (v1.load().RELEASE_OFF / "1.4.0").exists()
+    assert tree() == before and not (RELEASE_OFF / "1.4.0").exists()
 
 
 def test_the_lines_list_every_open_version_and_name_the_lots():

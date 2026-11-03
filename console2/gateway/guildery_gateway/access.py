@@ -19,7 +19,8 @@ from guildery.api.access import HOLD_FILE, Refused, Request, Rules, admit
 from guildery.repository.state_store import PARIS, StateStore
 from guildery.service.ledger import Ledger
 
-from . import auth, conf, v1
+from . import auth, conf
+from .paths import state_home
 
 STATE = "runtime/remote.json"   # le panneau : {last, refused, recent, hold}, relu au démarrage et à la prise de main
 EVENT_EVERY_S = 60              # les refus d'une adresse, pour une raison, font un événement par minute (avec leur nombre)
@@ -134,7 +135,7 @@ def audit() -> Audit:
     global _audit
     with _lock:
         if _audit is None:
-            home = v1.state_home()
+            home = state_home()
             store = StateStore(home)
             _audit = Audit(store, Ledger(store, conf.settings(), home=home), auth.rules, home)
         return _audit

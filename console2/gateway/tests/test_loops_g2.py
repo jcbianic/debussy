@@ -1,5 +1,5 @@
 """G2 : les tâches GitHub, archives, quota, portes et résumés tenues par la passerelle (loops.py). Faux `gh` (celui de test_release_cmd_ship), faux `bin/usage`,
-horloge et svc simulés. Rien n'est écrit hors de l'état factice. (GitHub et les archives : ReleaseFlow.refresh ; les portes et les résumés : encore la v1.)"""
+horloge et svc simulés. Rien n'est écrit hors de l'état factice. (GitHub et les archives : ReleaseFlow.refresh ; les portes : release_gates ; les résumés : release_summaries, par une session.)"""
 import json
 import os
 import stat
@@ -13,8 +13,14 @@ from test_release_cmd_ship import VERSION, archive_dir, merged_rel, wait_idle, w
 from test_releases import gh_release
 from test_commands import wakes  # noqa: F401
 
-from conftest import HOME
-from guildery_gateway import loops, v1
+from conftest import HOME, write_usage
+from guildery.repository.agent_fake import FakeAgent
+from guildery.repository.state_store import StateStore
+from guildery.service.sessions import Sessions
+from guildery_gateway import conf, loops
+from guildery_gateway import sessions as sessions_gw
+from guildery_gateway.quota import ledger
+from guildery_gateway.release_gates import Gates
 from guildery_gateway import releases as rel
 from guildery_gateway.loops import Loops, Task
 
@@ -38,8 +44,7 @@ class Clock:
 
 @pytest.fixture()
 def usage(tmp_path, monkeypatch):
-    """bin/usage factice dans l'état (la v1 le cherche sous HOME/bin)."""
-    m = v1.load()
+    """bin/usage factice dans l'état (la passerelle le cherche sous HOME/bin)."""
     d = HOME / "bin"
     d.mkdir(exist_ok=True)
     f = d / "usage"
@@ -144,9 +149,9 @@ def test_pace_calls_bin_usage_every_300_s_only(world, auto, usage):
 
 
 def test_open_gate_calls_gates_pass_and_closed_ones_do_not(world, auto, usage, monkeypatch):
-    m = v1.load()
     seen = []
-    monkeypatch.setattr(m, "gates_pass", lambda recs: seen.append([p.name for p, _ in recs]))
+    monkeypatch.setattr(Gates, "_pass", lambda self, recs: seen.append([f"{v}.release.json" for v, _ in recs]))
+    monkeypatch.setattr(loops, "_services", {})
     clock = Clock()
     lp = gateway_loops(clock)
     lp.step()
@@ -163,48 +168,68 @@ def test_open_gate_calls_gates_pass_and_closed_ones_do_not(world, auto, usage, m
     (archive_dir() / "1.5.9.release.json").unlink()
 
 
-def test_summaries_follow_the_v1_rules(world, auto, usage, monkeypatch):
-    m = v1.load()
-    generated = []
-    monkeypatch.setattr(m, "relsum_generate", lambda v: generated.append(v))
-    rel_ = gh_release("1.7.0")
+class Answering(FakeAgent):
+    """Un agent dont chaque run finit aussitôt, sur un texte de résumé."""
+    def start(self, launch):
+        ref = super().start(launch)
+        self.finish(launch.id, result="Vous pouvez désormais écrire plus vite.", cost=0.01)
+        return ref
+
+
+def test_summaries_follow_the_session_rules(world, auto, usage, monkeypatch):
+    """Un résumé est une session `summary-<version>` (sans outils, modèle éclaireur) : ni en pause, ni en mode frugal, ni au-dessus du rythme de la semaine."""
+    agent = Answering()
+    monkeypatch.setattr(sessions_gw, "service", lambda: Sessions(StateStore(HOME), conf.settings(), agent, ledger(), home=HOME))
     (HOME / "runtime").mkdir(exist_ok=True)
-    (HOME / "runtime/console-gh.json").write_text(json.dumps({"gh": [rel_]}))   # ce que la dernière lecture a écrit : les résumés le relisent
+    (HOME / "runtime/console-gh.json").write_text(json.dumps({"gh": [gh_release("1.7.0")]}))   # ce que la dernière lecture a écrit : les résumés le relisent
     monkeypatch.setattr(rel, "refresh", lambda wait=True: "")     # on n'étudie ici que la règle des résumés
-    monkeypatch.setattr(m, "budget_mode", lambda k: "normal")
+    summaries = HOME / "operating/release-summaries.json"
     clock = Clock()
 
     def fresh_loops():
+        monkeypatch.setattr(loops, "_services", {})   # la conf (budget) se relit
         lp = gateway_loops(clock)
         clock.t += 1
         return lp
 
-    # sous PAUSE : aucun appel
-    m.PAUSE.parent.mkdir(exist_ok=True)
-    m.PAUSE.write_text("")
+    # sous PAUSE : aucun appel, rien d'écrit
+    write_usage()
+    pause = HOME / "operating/PAUSE"
+    pause.parent.mkdir(exist_ok=True)
+    pause.write_text("")
     try:
-        lp = fresh_loops()
-        lp.step()
-        assert generated == []
+        fresh_loops().step()
+        assert agent.launches == [] and not summaries.exists()
     finally:
-        m.PAUSE.unlink()
+        pause.unlink()
     # mode frugal : aucun appel
-    monkeypatch.setattr(m, "budget_mode", lambda k: "frugal")
+    budget = HOME / "operating/budget.json"
+    budget.write_text(json.dumps({"week": {"mode": "frugal", "until": "2099-01-01T00:00:00Z"}}))
+    try:
+        clock.t += 1000
+        fresh_loops().step()
+        assert agent.launches == [] and not summaries.exists()
+    finally:
+        budget.unlink()
+    # au-dessus du rythme de la semaine : aucun appel
+    write_usage(seven=90.0)
     clock.t += 1000
-    lp = fresh_loops(); lp.step()
-    assert generated == []
-    # au-dessus du rythme (bin/usage check échoue) : aucun appel
-    monkeypatch.setattr(m, "budget_mode", lambda k: "normal")
-    monkeypatch.setenv("FAKE_USAGE_CHECK", "1")
+    fresh_loops().step()
+    assert agent.launches == [] and not summaries.exists()
+    # le rythme le permet : un résumé, par une session sans outils
+    write_usage(seven=40.0)
     clock.t += 1000
-    lp = fresh_loops(); lp.step()
-    assert generated == []
-    # le rythme le permet : un résumé
-    monkeypatch.setenv("FAKE_USAGE_CHECK", "0")
-    clock.t += 1000
-    lp = fresh_loops(); lp.step()
+    lp = fresh_loops()
+    lp.step()
     assert lp.errors == {}, lp.errors
-    assert generated == ["1.7.0"]
+    (launch, _), = agent.launches
+    assert launch.tools == "" and "1.7.0" in launch.prompt_file.read_text()
+    entry = json.loads(summaries.read_text())["releases"]["1.7.0"]
+    assert entry["text"] == "Vous pouvez désormais écrire plus vite." and entry["error"] == "" and entry["fingerprint"]
+    assert [r.role for r in Sessions(StateStore(HOME), conf.settings(), agent, ledger(), home=HOME).list() if r.id == launch.id] == ["summary-1.7.0"]
+    summaries.unlink()
+    for p in (HOME / "runtime/sessions").glob(f"{launch.id}*"):   # la session du résumé n'est pas celle d'un autre test
+        p.unlink()
 
 
 def test_github_down_is_in_health_and_keeps_the_cache(world, auto, usage, monkeypatch):

@@ -1,4 +1,4 @@
-"""Les tâches de fond de la v1 (`watcher()` de bin/console), tenues par la passerelle quand la v1 ne tourne plus.
+"""Les tâches de fond de l'ancienne console (`watcher()` de bin/console), tenues par la passerelle quand elle ne tourne plus.
 
 Pourquoi ici : l'audit de l'accès distant (`access.Audit`) vit déjà dans ce processus, et `ship-merge` y appelle déjà `ReleaseFlow.refresh`. Un seul audit,
 un seul verrou de lecture GitHub (celui de `GhSync`, dans le service) : aucune règle n'est recopiée, seules les périodes de `watcher()` le sont.
@@ -15,7 +15,7 @@ ou `remote.reopen` vu sur Discord peut être journalisé deux fois.
 
 Tâches, chacune dans son thread comme dans la v1 pour que GitHub ou le modèle, lents, ne retardent pas l'accès distant :
 remote = Audit.flush ; gh = ReleaseFlow.refresh (et l'archive des releases fusionnées) ; pace = bin/usage ; summaries = relsum_auto et gates = refresh_gates
-(ces deux-là restent ceux de la v1 : voir `_summaries`, `_gates`). Une erreur est gardée dans `/api/health` loops.errors, jamais propagée.
+(release_summaries.py : un appel de modèle par une session ; release_gates.py : les portes d'une release fusionnée). Une erreur est gardée dans `/api/health` loops.errors, jamais propagée.
 
 Aucun thread ne tourne dans les tests ni au démarrage tant que `GATEWAY_LOOPS` n'est pas `auto` (lifespan : `LOOPS.start()` ne fait rien en `off`).
 """
@@ -29,7 +29,15 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Callable
 
-from . import access, journal, releases, v1
+from guildery.repository.github import GhCli
+from guildery.repository.state_store import StateStore
+
+from . import access, conf, journal, releases
+from . import sessions as sessions_gw
+from .paths import CODE_ROOT, state_home
+from .quota import ledger
+from .release_gates import Gates
+from .release_summaries import Summaries
 
 UNIT = "guildery-console"
 TURN_S = 2.0            # un tour de la boucle (Remote.flush : chaque tour, comme watcher())
@@ -67,7 +75,7 @@ def mode() -> str:
 
 def svc_active() -> bool:
     """L'unité de la v1 tourne-t-elle ? `bin/lib/svc is-active --quiet` (0 = oui). Tout doute (introuvable, trop lent, autre code) : oui."""
-    svc = os.environ.get("GATEWAY_LOOPS_SVC") or str(v1.CODE_ROOT / "bin/lib/svc")
+    svc = os.environ.get("GATEWAY_LOOPS_SVC") or str(CODE_ROOT / "bin/lib/svc")
     try:
         r = subprocess.run([svc, "is-active", "--quiet", UNIT], capture_output=True, timeout=SVC_TIMEOUT_S)
     except (OSError, subprocess.SubprocessError):
@@ -104,28 +112,42 @@ def _gh() -> None:
     releases.refresh(wait=False)
 
 
+_services: dict[str, tuple[Gates, Summaries]] = {}   # un couple par état lu : le verrou d'une passe et les versions en cours y vivent
+_services_lock = threading.Lock()
+
+
+def _build() -> tuple[Gates, Summaries]:
+    home, s = state_home(), conf.settings()
+    store, github, repo = StateStore(home), GhCli(s.get("INKLYNE_REPO"), timeout=30, ttl=0), s.get("INKLYNE_REPO")
+    return Gates(store, s, github, ledger(), home=home, repo=repo), Summaries(store, s, github, sessions_gw.service, repo=repo)
+
+
+def _service() -> tuple[Gates, Summaries]:
+    with _services_lock:
+        key = str(state_home())
+        if key not in _services:
+            _services[key] = _build()
+        return _services[key]
+
+
 def _summaries() -> None:
-    """Les résumés de release (appel au modèle), sous les règles de la v1 : ni en pause, ni en mode frugal, ni au-dessus du rythme de la semaine.
-    PAS PORTÉ : `relsum_auto` reste celui de bin/console (aucun service ne porte l'appel d'un modèle seul), sur le cache que ReleaseFlow vient d'écrire."""
-    m = v1.load()
-    m.gh_cache_load()
-    m.relsum_auto()
+    """Les résumés de release (un appel au modèle, par une session), sous les règles de lancement d'une session : ni en pause, ni en mode frugal, ni
+    au-dessus du rythme de la semaine. Sur le cache que ReleaseFlow vient d'écrire."""
+    _service()[1].auto()
     releases.forget()
 
 
 def _pace() -> None:
     """Le quota : `bin/usage` met à jour runtime/usage.json, que quota.py lit (Snapshot.quota). Une erreur de lancement n'est pas une erreur de la boucle."""
     try:
-        subprocess.run([str(v1.state_home() / "bin/usage")], capture_output=True, text=True, timeout=60)
+        subprocess.run([str(state_home() / "bin/usage")], capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.SubprocessError):
         pass
 
 
 def _gates() -> None:
-    """Les portes d'une release fusionnée. PAS PORTÉ : `gates_open` et `refresh_gates` restent ceux de bin/console (la page publiée, le message de la conversation)."""
-    m = v1.load()
-    if recs := m.gates_open():
-        m.refresh_gates(recs)
+    """Les portes d'une release fusionnée : une passe quand l'une est ouverte (release_gates.Gates)."""
+    if _service()[0].refresh():
         releases.forget()
 
 

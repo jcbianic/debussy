@@ -9,14 +9,19 @@ from test_commands import gw, meta, post, restore, signed_in, tree, wakes, writt
 
 from guildery_gateway import mail
 from guildery_gateway import releases as rel
-from guildery_gateway import v1
 
 ASK = "- [ ] 2026-10-30 Garder le cache de 20 s ? — options: A) oui / B) non — context: la liste coûte cher\n"
 THREAD = "dept-product-20261001-101500"
 
 
+def archived(thread: str):
+    """Le drapeau `archived` du fichier de la conversation (None sans fichier)."""
+    p = HOME / f"bridge/conversations/{thread}.json"
+    return json.loads(p.read_text()).get("archived") if p.exists() else None
+
+
 def key_of() -> str:
-    return v1.load().parse_asks()["open"][0]["key"]
+    return mail.service().overview().asks[0].key
 
 
 @pytest.fixture(autouse=True)
@@ -147,9 +152,9 @@ def test_it_joins_the_live_conversation_and_unarchives_the_one_named(wakes):
     assert post(gw(), {"kind": "mail-send", "to": "product", "text": "suite"}).status_code == 200
     assert meta(written()[0])[0]["thread"] == THREAD
     put(f"bridge/conversations/{THREAD}.json", json.dumps({"archived": "2026-10-02T00:00:00Z"}))
-    assert v1.load().conv_settings(THREAD).get("archived")
+    assert archived(THREAD)
     assert post(gw(), {"kind": "mail-send", "to": "product", "text": "encore", "thread": THREAD}).status_code == 200
-    assert not v1.load().conv_settings(THREAD).get("archived")
+    assert not archived(THREAD)
 
 
 def test_a_message_to_the_maestro_can_be_long_and_accented(wakes):

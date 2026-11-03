@@ -1,36 +1,23 @@
-"""Parité v1 / passerelle : chaque `stage` que la v1 peut donner à une carte a une étape du board.
+"""Parité domaine / passerelle : chaque `Stage` du domaine (guildery.domain.stage) a une étape du board.
 
-Un stage ajouté dans bin/console sans entrée dans `STEP_OF_STAGE` faisait répondre 500 à /api/state et /api/card/<id> dès qu'une
-carte l'atteignait (`validate`, 2026-11-02-d1) ; le recalcul échoue alors en silence et la console garde un snapshot de plus en
-plus vieux. Les stages sont des littéraux dans `improvements()` (`stage, why, … = "x", …`) et dans ses aides `ux_gate`
-(`return "x", why, who`) : on les lit dans l'AST, sans état."""
-import ast
-
-from guildery_gateway import v1
+Un stage ajouté sans entrée dans `STEP_OF_STAGE` faisait répondre 500 à /api/state et /api/card/<id> dès qu'une carte l'atteignait (`validate`,
+2026-11-02-d1) ; le recalcul échoue alors en silence et la console garde un snapshot de plus en plus vieux. Les stages sont ceux de l'énumération
+`Stage` ; seuls trois ont une autre route, nommée ici : `go-sent` (séparé de `building` par steps.step_of, d'après les faits de la carte), `landing` et
+`rejected` (une carte d'un contexte de production, étapes de son workflow)."""
+from guildery.domain.stage import Stage
 from guildery_gateway.steps import STEP_OF_STAGE
 
-CONSOLE = ast.parse((v1.CODE_ROOT / "bin/console").read_text())
+OTHER_ROUTE = {"go-sent", "landing", "rejected"}
 
 
-def fn(name: str) -> ast.FunctionDef:
-    return next(n for n in CONSOLE.body if isinstance(n, ast.FunctionDef) and n.name == name)
+def stages() -> set[str]:
+    return {s.value for s in Stage}
 
 
-def v1_stages() -> set[str]:
-    out = set()
-    for n in ast.walk(fn("improvements")):
-        if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Tuple) and isinstance(n.targets[0].elts[0], ast.Name) \
-                and n.targets[0].elts[0].id == "stage" and isinstance(n.value, ast.Tuple):
-            out.add(n.value.elts[0].value)
-    for n in ast.walk(fn("ux_gate")):
-        if isinstance(n, ast.Return) and isinstance(n.value, ast.Tuple):
-            out.add(n.value.elts[0].value)
-    return out
-
-
-def test_the_scan_sees_the_stages_the_v1_documents():
-    assert {"dropped", "framed", "building", "landed", "closed", "validate"} <= v1_stages()
+def test_the_scan_sees_the_stages_the_domain_documents():
+    assert {"dropped", "framed", "building", "landed", "closed", "validate"} <= stages()
 
 
 def test_every_v1_stage_has_a_board_step():
-    assert v1_stages() - set(STEP_OF_STAGE) == set(), "stage de la v1 sans étape : l'ajouter à steps.STEP_OF_STAGE (MAPPING.md § 2)"
+    assert stages() - OTHER_ROUTE - set(STEP_OF_STAGE) == set(), "stage du domaine sans étape : l'ajouter à steps.STEP_OF_STAGE (MAPPING.md § 2)"
+    assert OTHER_ROUTE <= stages() and not OTHER_ROUTE & set(STEP_OF_STAGE)

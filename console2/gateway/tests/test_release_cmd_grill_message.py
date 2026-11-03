@@ -9,7 +9,6 @@ from test_commands import gw, meta, post, restore, signed_in, tree, wakes, writt
 
 from guildery.service.release_flow import ReleaseFlow
 from guildery_gateway import releases as rel
-from guildery_gateway import v1
 
 V = "1.6.0"
 W = "1.6.1"   # le détail lit un grill propre à ce test : celui de 1.6.0 est à d'autres

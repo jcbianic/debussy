@@ -14,7 +14,6 @@ from test_commands import JSON, gw, meta, post, restore, signed_in, tree, wakes,
 from guildery.service.release_flow import KINDS as FLOW_KINDS
 from guildery_gateway import release_commands as rc
 from guildery_gateway import releases as rel
-from guildery_gateway import v1
 
 FAKE_GH = '''#!/usr/bin/env python3
 import json, os, sys

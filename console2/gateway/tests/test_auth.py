@@ -1,16 +1,18 @@
 """Le login de la console v2 côté passerelle (auth.py, POST /api/login, X-Guildery-Session sur /api/access), sur l'état factice.
-Les fonctions de la v1 (auth, pw_hash, session_cookie, cookie_ok) font foi : le fichier runtime/console.auth est écrit comme `passwd`."""
+Le fichier runtime/console.auth est écrit comme `passwd` (conftest.write_credentials), les cookies sont signés à la main (conftest.signed_cookie)."""
+import dataclasses
+import hashlib
+import hmac
 import json
-import secrets
 import threading
 import time
 
 import pytest
-from conftest import HOME
+from conftest import AUTH_FILE, HOME, signed_cookie, write_credentials
 
 from guildery.api import access as rules_api
 
-from guildery_gateway import access, auth, v1
+from guildery_gateway import access, auth, flow
 
 LAN = "192.168.1.42"
 VPN = "192.168.27.99"
@@ -20,21 +22,25 @@ NOTICES: list[str] = []
 
 
 def write_auth(user="director", pw=PW, secret=None):
-    m = v1.load()
-    salt = secrets.token_hex(16)
-    (HOME / "runtime").mkdir(exist_ok=True)
-    m.AUTH_FILE.write_text(json.dumps({"user": user, "salt": salt, "hash": m.pw_hash(pw, salt), "secret": secret or secrets.token_hex(32)}))
+    return write_credentials(user, pw, secret)
+
+
+class Channel:
+    """Le canal du Directeur : garde ce qu'on lui envoie dans NOTICES."""
+    def send(self, raw: str) -> bool:
+        NOTICES.append(raw)
+        return True
 
 
 @pytest.fixture(autouse=True)
 def clean(monkeypatch, capsys):
-    m = v1.load()
     monkeypatch.setattr(auth.time, "sleep", lambda s: None)
     monkeypatch.setattr(auth, "_bind", "0.0.0.0")
     monkeypatch.setattr(auth.session(), "_tries", {})   # chaque test son compteur
-    monkeypatch.setattr(m, "notify_bg", NOTICES.append)       # bin/notify ne part jamais d'un test
+    monkeypatch.setattr(flow, "channel", Channel)             # Discord ne part jamais d'un test
+    monkeypatch.setattr(auth, "_detach", lambda fn: fn())     # l'avis part dans le fil du login
     NOTICES.clear()
-    m.AUTH_FILE.unlink(missing_ok=True)
+    AUTH_FILE.unlink(missing_ok=True)
     access.reset()   # un audit neuf
     files = {p: p.read_bytes() for p in HOME.rglob("*") if p.is_file()}
     yield
@@ -42,7 +48,7 @@ def clean(monkeypatch, capsys):
         p.unlink()
     for p, data in files.items():
         p.write_bytes(data)
-    m.AUTH_FILE.unlink(missing_ok=True)
+    AUTH_FILE.unlink(missing_ok=True)
     access.reset()
 
 
@@ -63,13 +69,15 @@ def level(client, ip, session=None, host=HOST):
     return client.get("/api/access", params={"ip": ip, "host": host}, headers=h).json()
 
 
-def test_login_ok_gives_a_cookie_the_v1_accepts(client, capsys):
+def test_login_ok_gives_a_cookie_the_session_accepts(client, capsys):
     write_auth()
     r = post(client, {"user": "director", "password": PW, "ip": LAN})
     j = r.json()
-    assert r.status_code == 200 and j["ok"] is True and j["maxAge"] == v1.load().SESSION_S == 6 * 3600   # CONSOLE_SESSION_H
+    assert r.status_code == 200 and j["ok"] is True and j["maxAge"] == 6 * 3600   # CONSOLE_SESSION_H
     assert abs(int(j["cookie"].split(".")[1]) - time.time() - 6 * 3600) < 5
-    assert v1.load().cookie_ok(j["cookie"]) and auth.session_ok(j["cookie"])
+    user, exp, sig = j["cookie"].split(".")
+    assert sig == hmac.new(bytes.fromhex(json.loads(AUTH_FILE.read_text())["secret"]), f"{user}.{exp}".encode(), hashlib.sha256).hexdigest()
+    assert auth.session_ok(j["cookie"])
     err = capsys.readouterr().err
     assert "login.ok" in err and PW not in err and j["cookie"] not in err
 
@@ -88,11 +96,9 @@ def test_login_wrong_password_or_user_is_401_and_waits(client, monkeypatch, caps
 
 def test_five_failures_lock_the_address_then_429_without_hash_nor_wait(client, monkeypatch, capsys):
     write_auth()
-    m = v1.load()
     slept, hashed, real = [], [], rules_api._pw_hash
     monkeypatch.setattr(auth.time, "sleep", slept.append)
     monkeypatch.setattr(rules_api, "_pw_hash", lambda pw, salt: hashed.append(1) or real(pw, salt))
-    monkeypatch.setattr(m, "client", lambda ip: (ip, ip == VPN))
     for i in range(5):
         r = post(client, {"user": "director", "password": "devine", "ip": VPN})
         assert r.status_code == 401
@@ -110,9 +116,8 @@ def test_five_failures_lock_the_address_then_429_without_hash_nor_wait(client, m
 
 def test_a_login_ok_clears_the_tries_and_a_remote_one_is_a_quiet_notice(client, monkeypatch):
     write_auth()
-    m = v1.load()
-    monkeypatch.setattr(m, "client", lambda ip: (ip, ip == VPN))
-    monkeypatch.setattr(m, "devices", lambda: {VPN: "tel"})
+    base = auth.rules()
+    monkeypatch.setattr(auth, "rules", lambda: dataclasses.replace(base, file_devices=lambda: {VPN: "tel"}))   # l'appareil autorisé, nommé « tel »
     for _ in range(4):
         assert post(client, {"user": "director", "password": "devine", "ip": VPN}).status_code == 401
     assert post(client, {"user": "director", "password": PW, "ip": VPN}).status_code == 200
@@ -174,9 +179,8 @@ def test_access_reports_login_required_then_ok(client):
 
 def test_forged_tampered_expired_or_too_long_cookie_is_required(client):
     write_auth()
-    m = v1.load()
-    a = m.auth()
-    good = m.session_cookie(a)
+    a = json.loads(AUTH_FILE.read_text())
+    good = signed_cookie(a)
     user, exp, sig = good.split(".")
     signed = lambda e: f"{user}.{e}." + __import__("hmac").new(bytes.fromhex(a["secret"]), f"{user}.{e}".encode(), "sha256").hexdigest()  # noqa: E731
     expired = signed(int(time.time()) - 10)
@@ -197,7 +201,7 @@ def test_password_change_invalidates_the_session(client):
 def test_missing_auth_file_never_validates(client):
     write_auth()
     cookie = post(client, {"user": "director", "password": PW}).json()["cookie"]
-    v1.load().AUTH_FILE.unlink()
+    AUTH_FILE.unlink()
     assert level(client, LAN, cookie)["login"] == "required"
 
 
@@ -222,7 +226,7 @@ def test_session_header_is_not_believed_from_a_non_loopback_peer():
 
     from guildery_gateway.app import app
     write_auth()
-    cookie = v1.load().session_cookie(v1.load().auth())
+    cookie = signed_cookie(json.loads(AUTH_FILE.read_text()))
     c = TestClient(app, base_url="http://127.0.0.1:8910", client=(LAN, 50000))
     r = c.get("/api/access", params={"ip": LAN, "host": HOST}, headers={"x-guildery-session": cookie})
     assert r.status_code == 403 and r.json()["allow"] is False and "login" not in r.json()
@@ -230,7 +234,7 @@ def test_session_header_is_not_believed_from_a_non_loopback_peer():
 
 def test_no_secret_in_responses(client):
     write_auth()
-    a = v1.load().auth()
+    a = json.loads(AUTH_FILE.read_text())
     texts = [post(client, {"user": "director", "password": "mauvais-mdp"}).text, level(client, LAN) and json.dumps(level(client, LAN))]
     for t in texts:
         assert a["secret"] not in t and a["hash"] not in t and a["salt"] not in t

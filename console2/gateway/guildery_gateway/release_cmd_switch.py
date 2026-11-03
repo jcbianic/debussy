@@ -23,7 +23,8 @@ from guildery.domain.limits import FLAG_FILES
 from guildery.repository import host as host_port
 from guildery.repository.state_store import PARIS, StateStore
 
-from . import conf, mail, releases, v1
+from . import conf, mail, releases
+from .paths import state_home
 from .commands import Refused, refusal
 DUPLICATE_S = 30   # la même commande dans ce délai : double clic, refusée (conflict)
 
@@ -57,7 +58,7 @@ HOST: host_port.Host | None = None   # le Host de la machine, construit au premi
 
 
 def _home() -> Path:
-    return v1.state_home()
+    return state_home()
 
 
 def _flag(name: str) -> Path:

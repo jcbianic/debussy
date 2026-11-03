@@ -1,5 +1,5 @@
 """Réglages › Général en lecture (settings.py) : GET /api/settings/schema et /api/settings sur l'état factice (pas d'instance.conf). La valeur
-est celle du bash de la v1 ; la source dit d'où elle vient (core, instance.conf, env de la passerelle) et cite la ligne réelle, jamais un numéro
+est celle du bash ; la source dit d'où elle vient (core, instance.conf, env de la passerelle) et cite la ligne réelle, jamais un numéro
 écrit dans le test."""
 import os
 import re
@@ -10,12 +10,13 @@ import pytest
 
 from conftest import HOME, put
 
-from guildery_gateway import v1
+from guildery_gateway.paths import CODE_ROOT
+
 from guildery_gateway.models import EffectiveSettingsView, SettingKeyView, SettingValueView, SettingsSchemaView
 
 GENERAL = ["INSTANCE_NAME", "INSTANCE_TAGLINE", "PRODUCT_NAME", "PRODUCT_PITCH", "INKLYNE_REPO", "INKLYNE_DIR",
            "RELEASE_NOTES_URL", "ENGINE_REPO", "CONSOLE_PORT", "CONSOLE2_PORT", "CONSOLE2_TLS"]
-CONF = v1.CODE_ROOT / "guildery.conf"
+CONF = CODE_ROOT / "guildery.conf"
 CONTRACT = Path(__file__).resolve().parents[2] / "contract/contract/settings.ts"
 
 

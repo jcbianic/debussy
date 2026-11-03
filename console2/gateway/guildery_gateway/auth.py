@@ -1,10 +1,10 @@
 """Le login de la console v2 (côté passerelle) : les règles sont celles de `guildery.api.access` (hôtes, appareils, coupure, session, essais), construites
-sur guildery.conf et l'état ; rien n'est copié de la v1. Le cookie `guildery_console2` porte la même valeur signée que celui de la v1
+sur guildery.conf et l'état ; les règles ne sont copiées de personne. Le cookie `guildery_console2` porte la valeur signée de l'ancienne console
 (`<user>.<expiry>.<hmac>`, secret de runtime/console.auth) : `bin/console passwd` le fait tourner, donc un mot de passe changé déconnecte tous les
 appareils. La session dure CONSOLE_SESSION_H heures (6 par défaut) ; un cookie signé pour plus longtemps est refusé.
 
 Seule la console Nuxt, depuis cette machine, parle à ces fonctions (app.py : pair loopback exigé) ; le navigateur ne voit que le cookie.
-Reste à la v1 : l'avis au Directeur (`login_notice` : bin/notify détaché).
+L'avis au Directeur d'une connexion (`login_notice`) part par le canal Discord (flow.channel), dans un fil à part : un envoi lent ne retient pas le login.
 """
 from __future__ import annotations
 
@@ -19,11 +19,12 @@ import time
 from guildery.api import access as rules_api
 from guildery.repository.state_store import StateStore
 
-from . import conf, journal, v1
+from . import conf, flow, journal
+from .paths import state_home
 
 _bind: str | None = None
 _lock = threading.Lock()
-_ctx: tuple | None = None   # (Rules, Session) : guildery.conf est lu une fois, comme la v1 (un nom d'hôte ajouté demande un redémarrage)
+_ctx: tuple | None = None   # (Rules, Session) : guildery.conf est lu une fois (un nom d'hôte ajouté demande un redémarrage)
 
 
 class Refused(Exception):
@@ -33,7 +34,7 @@ class Refused(Exception):
 
 
 def _lan_ip() -> str:
-    """L'adresse LAN de cette machine, la source de sa route par défaut ; "" sans (comme `lan_ip()` de la v1)."""
+    """L'adresse LAN de cette machine, la source de sa route par défaut ; "" sans ."""
     try:
         out = subprocess.run(["ip", "-4", "route", "get", "1.1.1.1"], capture_output=True, text=True).stdout
     except OSError:
@@ -46,10 +47,36 @@ def _context() -> tuple:
     global _ctx
     with _lock:
         if _ctx is None:
-            home, state = v1.state_home(), StateStore(v1.state_home())
+            home, state = state_home(), StateStore(state_home())
             rules = rules_api.Rules.from_state(conf.settings(), state, home, hostname=socket.gethostname(), lan_ip=_lan_ip())
             _ctx = (rules, rules_api.Session(rules, state))
         return _ctx
+
+
+def _detach(fn) -> None:
+    """Lance `fn` dans un fil démon (les tests le remplacent par un appel direct)."""
+    threading.Thread(target=fn, daemon=True, name="login-notice").start()
+
+
+def login_notice(outcome: str, ip: str, wait: int = 0) -> None:
+    """Le Directeur apprend chaque login.ok distant (sans ping) et chaque blocage, une fois, au moment où il est posé (avec ping) : les connexions
+    qu'il n'a pas faites se voient. Le message part sur le canal Discord, sans que le login l'attende ni n'en échoue."""
+    addr, remote = rules().client(ip)   # l'adresse du socket telle quelle (::ffff:a.b.c.d) : Rules la ramène à IPv4
+    if outcome == "ok" and remote:
+        name = rules().devices().get(addr, "")
+        text = f"---\nping: false\n---\nConsole : connexion distante depuis {addr}{f' ({name})' if name else ''}."
+    elif outcome == "locked":
+        text = (f"Console : {rules_api.LOGIN_FAILS} logins ratés en {rules_api.LOGIN_WINDOW_S // 60} min depuis {addr}, "
+                f"cette adresse attend {-(-wait // 60)} min (login.locked). Si ce n'est pas toi : REMOTE OFF.")
+    else:
+        return
+
+    def send() -> None:
+        try:
+            flow.channel().send(text)
+        except Exception as e:   # noqa: BLE001 : un avis perdu ne défait pas un login
+            journal.emit("warn", "login", what=f"avis non envoyé : {type(e).__name__}")
+    _detach(send)
 
 
 def ports() -> frozenset[str]:
@@ -77,7 +104,7 @@ def bind() -> str:
 
 
 def exempt(ip: str) -> bool:
-    """Pas de login : un client loopback quand la console n'écoute que sur 127.0.0.1 (comme `authorized()` de la v1)."""
+    """Pas de login : un client loopback quand la console n'écoute que sur 127.0.0.1 ."""
     return rules().exempt(ip)
 
 
@@ -94,8 +121,8 @@ def level(ip: str, session_value: str | None) -> str:
 def login(user: str, password: str, ip: str = "") -> tuple[str, int]:
     """(valeur du cookie, durée en secondes) ; Refused(409) sans fichier d'identifiants, Refused(401) sinon, Refused(429)
     quand l'adresse a raté 5 logins en 15 min (proposition 2026-11-01-d7). Un login vérifié à la fois, l'essai compté avant le hash, effacé au
-    login.ok ; une adresse bloquée est refusée sans hash ni attente, un échec attend 1 s comme la v1.
-    Un login.ok distant et chaque blocage, une fois, préviennent le Directeur (`login_notice` de la v1 : bin/notify détaché)."""
+    login.ok ; une adresse bloquée est refusée sans hash ni attente, un échec attend 1 s.
+    Un login.ok distant et chaque blocage, une fois, préviennent le Directeur (`login_notice`)."""
     s = session()
     if s.credentials() is None:
         raise Refused(409, "Aucun identifiant enregistré : lance bin/console passwd.")
@@ -105,12 +132,12 @@ def login(user: str, password: str, ip: str = "") -> tuple[str, int]:
         raise Refused(429, rules_api.login_refusal(wait))
     if outcome == "ok":
         journal.emit("login.ok", ip=ip or None)
-        v1.load().login_notice(outcome, ip)
+        login_notice(outcome, ip)
         return s.cookie(), rules().session_s
     time.sleep(1)   # LAN, mais pas d'essais gratuits
     journal.emit("login.failed", ip=ip or None)
     if outcome == "locked":
         journal.emit("login.locked", ip=ip or None, wait=wait)
-        v1.load().login_notice(outcome, ip, wait)
+        login_notice(outcome, ip, wait)
         raise Refused(401, "Identifiant ou mot de passe incorrect. " + rules_api.login_refusal(wait))
     raise Refused(401, "Identifiant ou mot de passe incorrect.")

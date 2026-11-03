@@ -2,8 +2,8 @@
 arguments, ne sait faire que `pr merge` et `issue list`, et échoue bruyamment sur tout autre appel), et la lecture de GitHub de ReleaseFlow
 (`GhSync._releases`...) est remplacée par un « monde » factice. Rien n'est écrit hors de l'état factice (conftest).
 
-1. D'ABORD la concurrence (risque O5) : `archive()` de la v1 et celle de ReleaseFlow (GhSync) tournent dans deux processus ; le verrou de fichier `runtime/archive.lock` est commun.
-2. Puis chaque refus de la v1 (aucun merge appelé), le cas nominal (arguments exacts de `gh`, message de trace), l'accès et la session."""
+1. D'ABORD la concurrence (risque O5) : `archive()` de ReleaseFlow (GhSync) tourne dans plusieurs processus (la passerelle, le tick, un autre ReleaseFlow) ; le verrou de fichier `runtime/archive.lock` est commun.
+2. Puis chaque refus du service (aucun merge appelé), le cas nominal (arguments exacts de `gh`, message de trace), l'accès et la session."""
 import json
 import os
 import stat
@@ -20,7 +20,6 @@ from guildery.service._gh_sync import GhSync
 from guildery.service.release_flow import ReleaseFlow
 from guildery_gateway import release_commands as rc
 from guildery_gateway import releases as rel
-from guildery_gateway import v1
 
 FAKE_GH = '''#!/usr/bin/env python3
 import json, os, sys
@@ -47,7 +46,7 @@ TO_MAIN = {"number": 42, "url": "u/42", "title": "release 1.6.0", "draft": False
 
 
 class World:
-    """Ce que GitHub dit, pour la v1 : la release 1.6.0 avec sa PR vers main, ou déjà fusionnée (le faux `gh pr merge` pose un marqueur)."""
+    """Ce que GitHub dit : la release 1.6.0 avec sa PR vers main, ou déjà fusionnée (le faux `gh pr merge` pose un marqueur)."""
 
     def __init__(self, fake: Path):
         self.fake, self.fetches, self.head, self.stale_merged = fake, 0, HEAD, False
@@ -56,9 +55,8 @@ class World:
         self.fetches += 1
         merged = self.stale_merged or (self.fake / "merged").exists()
         r = gh_release(VERSION, head=self.head, to_main=None if merged else dict(TO_MAIN), merged_main=dict(MERGED_MAIN) if merged else None)
-        m = v1.load()
         # comme la vraie : une release rangée n'est plus lue (sauf lecture périmée, faite avant que l'autre processus ne range)
-        if (m.RS.ARCHIVES / f"{VERSION}.release.json").exists() and not self.stale_merged:
+        if (archive_dir() / f"{VERSION}.release.json").exists() and not self.stale_merged:
             return [], []
         return [r], [VERSION]
 
@@ -110,7 +108,7 @@ def archive_dir() -> Path:
 
 
 def ready(monkeypatch, ok=True):
-    """La Livraison est verte (les contrôles eux-mêmes sont ceux de la v1, non testés ici) ou non."""
+    """La Livraison est verte (les contrôles eux-mêmes ne sont pas testés ici) ou non."""
     real = ReleaseFlow._view
 
     def view(self, r, *a, **k):
@@ -125,29 +123,20 @@ def merged_rel() -> dict:
     return gh_release(VERSION, to_main=None, merged_main=dict(MERGED_MAIN))
 
 
-def v1_archive(m):
-    """Le corps de l'archive() de la v1, sans verrou : l'écriture brute (le danger que le verrou de fichier écarte)."""
-    return getattr(m.archive, "unlocked", m.archive)
-
-
-def test_the_hazard_is_real_the_v1_archive_alone_redeposits_a_consumed_post_mortem_request(world, monkeypatch):
-    """Sans la garde : la v1 range la release, son post-mortem consomme `.request`, puis l'autre processus (lecture périmée) range à nouveau :
-    `.request` revient, donc un second post-mortem. C'est ce que la passerelle doit empêcher."""
-    m = v1.load()
-    calls = []
-    monkeypatch.setattr(m, "wake", lambda: calls.append(1))
-    v1_archive(m)(merged_rel())
+def test_a_second_archive_does_not_redeposit_a_consumed_post_mortem_request(world, wakes):
+    """La garde : la release est rangée, son post-mortem consomme `.request`, puis un second rangement (lecture périmée) n'est qu'un constat :
+    `.request` ne revient pas, donc pas de second post-mortem, et un seul `wake`."""
+    sync = rel.flow()._sync
+    sync._archive(merged_rel())
     request = archive_dir() / f"{VERSION}.request"
     assert request.exists()
     request.unlink()   # bin/postmortem l'a consommée
-    v1_archive(m)(merged_rel())
-    assert request.exists() and len(calls) == 2   # le danger
+    sync._archive(merged_rel())
+    assert not request.exists() and len(wakes) == 1
 
 
-def test_the_archive_is_idempotent_against_the_other_process(world, wakes, monkeypatch):
-    m = v1.load()
-    monkeypatch.setattr(m, "wake", lambda: wakes.append(1))
-    v1_archive(m)(merged_rel())            # l'autre processus (la v1) range la release...
+def test_the_archive_is_idempotent_against_the_other_process(world, wakes):
+    rel.flow()._sync._archive(merged_rel())            # l'autre processus range la release...
     (archive_dir() / f"{VERSION}.request").unlink()   # ... son post-mortem consomme la demande...
     record = (archive_dir() / f"{VERSION}.release.json").read_bytes()
     world.stale_merged = True
@@ -188,25 +177,22 @@ def test_two_real_processes_racing_leave_one_valid_record(world):
     assert not list(archive_dir().glob("*.tmp"))
 
 
-def test_a_v1_process_and_a_gateway_process_racing_write_one_archive_and_wake_once(world):
-    """Fenêtre fermée : deux vrais processus v1 (archive() de bin/console) et deux processus passerelle (ReleaseFlow) rangent la même release en même
-    temps, l'écriture élargie (0,4 s) sous le verrou : un seul enregistrement, un seul `wake`, un seul dépôt de `.request`."""
+def test_four_widened_processes_racing_write_one_archive_and_wake_once(world):
+    """Fenêtre fermée : quatre vrais processus (ReleaseFlow dans chacun) rangent la même release en même temps, l'écriture élargie (0,4 s) sous le
+    verrou : un seul enregistrement, un seul `wake`, un seul dépôt de `.request`."""
     import subprocess
     import sys
     gateway = Path(__file__).resolve().parents[1]
-    code = ("import sys, json, time; from guildery_gateway import release_cmd_switch as sw, releases as s, v1\n"
+    code = ("import sys, json, time; from guildery_gateway import release_cmd_switch as sw, releases as s\n"
             "sw._wake = lambda: print('WAKE')\n"
-            "m = v1.load(); m.wake = lambda: print('WAKE')\n"
-            "real = m.release_sessions; m.release_sessions = lambda *a, **k: (time.sleep(0.4), real(*a, **k))[1]\n"
             "sync = s.flow()._sync; sessions = sync._sessions; sync._sessions = lambda: (time.sleep(0.4), sessions())[1]\n"
-            "time.sleep(max(0, float(sys.argv[3]) - time.time()))\n"
-            "rec = json.loads(sys.argv[1])\n"
-            "(m.archive if sys.argv[2] == 'v1' else sync._archive)(rec)\n")
+            "time.sleep(max(0, float(sys.argv[2]) - time.time()))\n"
+            "sync._archive(json.loads(sys.argv[1]))\n")
     env = {**os.environ, "GUILDERY_STATE_HOME": str(HOME), "PYTHONDONTWRITEBYTECODE": "1"}
     env.pop("GUILDERY_HOME", None)
     start = str(time.time() + 3)
-    procs = [subprocess.Popen([sys.executable, "-c", code, json.dumps(merged_rel()), who, start], env=env, cwd=gateway,
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for who in ("v1", "gateway", "v1", "gateway")]
+    procs = [subprocess.Popen([sys.executable, "-c", code, json.dumps(merged_rel()), start], env=env, cwd=gateway,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for _ in range(4)]
     outs = [p.communicate(timeout=120) for p in procs]
     assert [p.returncode for p in procs] == [0, 0, 0, 0], outs
     assert sum(o[0].count("WAKE") for o in outs) == 1
@@ -261,7 +247,7 @@ def test_a_release_that_is_not_all_green_is_refused(world, monkeypatch):
     assert world.merges() == []
 
 
-def test_the_real_ship_checks_of_the_v1_refuse_a_bare_release(world):
+def test_the_real_ship_checks_refuse_a_bare_release(world):
     """Sans surcharge de release_view : une release sans grill, revue ni CI n'est pas prête, et rien n'est fusionné."""
     r = post(gw(), BODY)
     assert r.status_code == 409 and r.json()["error"]["message"].startswith("pas tout vert")

@@ -5,7 +5,6 @@ from collections import Counter
 import pytest
 from conftest import DAY, HOME, session
 
-from guildery_gateway import v1
 from test_commands import signed_in  # noqa: F401  (fixture : les écritures exigent une session)
 from guildery_gateway.state import SOURCE
 
@@ -50,12 +49,11 @@ def test_go_sent_step_declares_its_wait_cause_and_is_between_verdict_and_buildin
 
 
 def test_same_numbers_as_the_v1_building_is_go_sent_plus_building(client):
+    """Les nombres de conftest.build_state : 1 idée (B), 1 cadrée (A), 1 session qui tourne (C), 5 Go sans session qui tourne (F, G, H, I, J), 1 atterrie (D), 1 fermée (E)."""
     mine = Counter(c["step"] for c in client.get("/api/state").json()["cards"])
-    m = v1.load()
-    theirs = Counter(c["stage"] for c in m.improvements(m.messages(), m.sessions()))
-    assert mine["go-sent"] + mine["building"] == theirs["building"]
-    assert (mine["framing"], mine["awaiting-verdict"], mine["delivered"], mine["closed"]) == (theirs["dropped"], theirs["framed"], theirs["landed"], theirs["closed"])
-    assert sum(mine.values()) == sum(theirs.values())
+    assert mine["building"] == 1 and mine["go-sent"] == 5      # `building` de l'ancienne console = les deux : 6
+    assert (mine["framing"], mine["awaiting-verdict"], mine["delivered"], mine["closed"]) == (1, 1, 1, 1)
+    assert sum(mine.values()) == 10
 
 
 @pytest.mark.parametrize("task", [G1, H1, I1, F1, J1])

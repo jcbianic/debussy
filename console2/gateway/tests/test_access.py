@@ -5,7 +5,7 @@ import json
 import pytest
 from conftest import HOME
 
-from guildery_gateway import access, v1
+from guildery_gateway import access
 
 VPN = "192.168.27.99"
 LAN = "192.168.1.42"

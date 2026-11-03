@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import threading
 import time
 from pathlib import Path
@@ -26,7 +25,8 @@ from guildery.repository.state_store import StateStore
 from guildery.service.release_flow import ReleaseFlow, ReleaseRefused
 from guildery.service.sessions import Sessions
 
-from . import production, v1
+from . import conf, production
+from .paths import state_home
 from . import sessions as sessions_gw
 from .clock import now_iso
 from .commands import Refused, refusal
@@ -47,11 +47,11 @@ DIFF_CAP = 2_000_000            # octets de JSON au plus par réponse de diff
 
 
 def gh_file() -> Path:
-    return v1.state_home() / "runtime/console-gh.json"
+    return state_home() / "runtime/console-gh.json"
 
 
 def plan_file() -> Path:
-    return v1.state_home() / "operating/release-plan.json"
+    return state_home() / "operating/release-plan.json"
 
 
 def available() -> bool:
@@ -76,7 +76,7 @@ def _mtime(p: Path) -> float:
 
 def _settings() -> Settings:
     """guildery.conf du code, évalué pour l'état (comme flow.py) : INKLYNE_REPO, INKLYNE_DIR, INSTANCE_DIR, ROSTER."""
-    return Settings.load(v1.CODE_ROOT, environ={**os.environ, "GUILDERY_HOME": str(v1.state_home())})
+    return conf.settings()
 
 
 def _wake() -> None:
@@ -96,7 +96,7 @@ def refresh(wait: bool = True) -> str:
 
 def flow() -> ReleaseFlow:
     """Le ReleaseFlow de l'état courant (un par dossier d'état : sa garde de doublons vit dans l'instance)."""
-    home = v1.state_home()
+    home = state_home()
     key = str(home)
     with _lock:
         if key not in _flows:

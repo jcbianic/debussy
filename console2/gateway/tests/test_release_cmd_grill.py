@@ -9,7 +9,6 @@ from conftest import HOME, put
 from test_commands import JSON, gw, meta, post, restore, signed_in, tree, wakes, written  # noqa: F401
 
 from guildery_gateway import releases as rel
-from guildery_gateway import v1
 
 V = "1.6.0"
 QUESTIONS = {"questions": [
@@ -55,14 +54,14 @@ def test_an_answer_writes_exactly_the_message_the_v1_writes(key, to, head, wakes
 
 
 def test_the_message_is_identical_to_the_one_the_v1_endpoint_builds(wakes):
-    m1 = v1.load()
     answer(gw(), "other", note="autre chose")
     [f] = written()
     got_meta, got_body = meta(f)
-    q = QUESTIONS["questions"][0]
-    exp_meta, exp_body = m1.RS.grill_answer(V, q, "other", "autre chose")
-    assert {k: got_meta[k] for k in exp_meta} == {k: str(v) for k, v in exp_meta.items()}
-    assert got_body.strip() == exp_body.strip()
+    assert {k: got_meta[k] for k in ("from", "via", "to", "grill", "question", "answer", "release", "thread", "channel")} == {
+        "from": "director", "via": "console", "to": "product", "grill": V, "question": "q1", "answer": "other", "release": V, "thread": f"grill-{V}", "channel": "console"}
+    assert got_body == (f"Grill de la release {V} · question q1 (approche) : « On garde l'ancien écran ? »\n\nApproche de la Guildery : Le remplacer\n"
+                        "Recommandation A : moins de risque\n\n**Autrement** : ma note remplace l'approche de la Guildery.\n\nNote : autre chose\n\n"
+                        "Applique-la au plan de la release, puis dis-moi dans ce fil ce que tu as changé.\n\nPorteur de la question : design.\n")
 
 
 def test_other_without_a_note_is_refused_and_writes_nothing(wakes):

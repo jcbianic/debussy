@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from conftest import HOME, stamp
 
-from guildery_gateway import production, v1
+from guildery_gateway import production
 from guildery_gateway.models import FUTURE_FEATURES
 
 SELF_STEPS = ["framing", "awaiting-verdict", "go-sent", "building", "delivered", "closed"]

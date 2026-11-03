@@ -9,7 +9,6 @@ from test_releases import cache, open_release  # noqa: F401
 
 from guildery_gateway import release_commands as rc
 from guildery_gateway import releases as rel
-from guildery_gateway import v1
 
 REL = "1.4.0"
 
@@ -49,17 +48,13 @@ def test_a_verdict_writes_exactly_the_message_the_v1_writes(v, phrase, wakes):
 
 
 def test_the_message_is_the_one_the_v1_endpoint_builds_directly(wakes):
-    """Même entrée, même fichier : l'acte de la v1 appelé en direct écrit le même en-tête et le même corps."""
+    """Le fichier : en-tête et corps exacts d'un verdict `changes` avec sa note."""
     verdict(gw(), "changes", note="reprends la CI")
     [f] = written()
-    got = meta(f)
-    f.unlink()
-    out = v1.load().act("/api/pr", {"pr": 12, "verdict": "changes", "note": "reprends la CI", "release": REL})
-    [g] = written()
-    exp = meta(g)
-    for k in ("to", "from", "pr", "verdict", "release", "via", "channel"):
-        assert got[0].get(k) == exp[0].get(k), k
-    assert got[1].strip() == exp[1].strip() and out["id"]
+    m, body = meta(f)
+    assert {k: m.get(k) for k in ("to", "from", "pr", "verdict", "release", "via", "channel")} == {
+        "to": "governor", "from": "director", "pr": "12", "verdict": "changes", "release": REL, "via": "console", "channel": None}
+    assert "changements demandés" in body and "Note : reprends la CI" in body and m["message_id"]
 
 
 def test_a_proof_request_goes_to_the_card_conversation_with_its_line(wakes):

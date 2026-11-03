@@ -16,7 +16,8 @@ from pydantic import StringConstraints
 from guildery.repository.state_store import PARIS, StateStore
 
 from . import release_cmd_switch as rcs
-from . import releases, v1
+from . import releases
+from .paths import state_home
 from .clock import now_iso
 from .models import View
 from .release_cmd_switch import FLAG_FILES, LINE_LABELS, LINES, SWITCHES, enabled
@@ -134,7 +135,7 @@ def _release_lines() -> list[LineView]:
 
 
 def view() -> SwitchesView:
-    home = v1.state_home()
+    home = state_home()
     rows = []
     for name in SWITCHES:
         off, since, text = _stop(home / rcs.FLAGS[name])

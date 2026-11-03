@@ -19,7 +19,7 @@ from typing import Any
 
 from guildery.service.proposal_flow import FlowRefused
 
-from . import auth, flow, production, v1
+from . import auth, flow, production
 
 CLIENT_IP_HEADER = "x-guildery-client-ip"
 MAX_BODY = 32768                     # octets : un message de 4000 caractères tient dans ce plafond, même échappé en \uXXXX (6 octets chacun)
@@ -63,7 +63,7 @@ def client_ip(peer: str | None, header: str | None) -> str:
         if p.version == 6 and p.ipv4_mapped:
             p = p.ipv4_mapped
     except ValueError:
-        return peer   # pair inconnu : v1.client() le tiendra pour distant
+        return peer   # pair inconnu : Rules.client le tiendra pour distant
     if not p.is_loopback or header is None:
         return str(p)
     try:

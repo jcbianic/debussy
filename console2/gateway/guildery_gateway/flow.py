@@ -6,8 +6,11 @@
 from __future__ import annotations
 
 import os
+import re
 import threading
+from pathlib import Path
 
+from guildery.repository.channel import Discord
 from guildery.repository.git import Git
 from guildery.repository.github import GhCli
 from guildery.repository.settings import Settings
@@ -27,9 +30,32 @@ def settings() -> Settings:
     return Settings.load(CODE_ROOT, environ={**os.environ, "GUILDERY_HOME": str(state_home())})
 
 
+def _env_file(path: str) -> dict[str, str]:
+    """KEY=value of a shell env file (`export` and one pair of quotes tolerated), {} when absent: the bot's env file and the secrets file, which bin/notify sources."""
+    out: dict[str, str] = {}
+    try:
+        text = Path(path).read_text() if path else ""
+    except OSError:
+        return out
+    for line in text.splitlines():
+        if m := re.fullmatch(r"\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=(.*?)\s*", line):
+            v = m[2]
+            out[m[1]] = v[1:-1] if len(v) > 1 and v[0] == v[-1] and v[0] in "\"'" else v
+    return out
+
+
+def channel() -> Discord:
+    """The Director's Discord channel (what bin/notify posts to), built from guildery.conf, the bot's env file and the secrets file: relu à chaque appel."""
+    s, home = settings(), state_home()
+    bot, secrets = _env_file(s.get("DISCORD_BOT_ENV")), _env_file(s.get("SECRETS_FILE"))
+    return Discord(log=Path(s.get("LOGS") or home / "runtime/logs") / "notify.log", off=s.get("DISCORD_OFF_FILE"), modules_off=tuple(s.words("MODULES_OFF")),
+                   bot_token=bot.get("DISCORD_BOT_TOKEN", ""), channel=s.get("DISCORD_CHANNEL_ID"), director=s.get("DISCORD_DIRECTOR_ID"),
+                   webhook=os.environ.get("DISCORD_WEBHOOK_URL") or secrets.get("DISCORD_WEBHOOK_URL", ""))
+
+
 def wake() -> None:
     """Réveille le tick (l'enveloppe unique du réveil : launchctl kickstart ou systemctl --user start guildery-tick.service).
-    Pour l'instant celui de la v1 ; repository/host.py la remplacera."""
+    Celui du Host de la passerelle (release_cmd_switch)."""
     from . import release_cmd_switch   # à l'appel : release_cmd_switch importe des modules qui importent celui-ci
     release_cmd_switch.wake_tick()
 

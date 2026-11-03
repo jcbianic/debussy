@@ -11,7 +11,6 @@ from conftest import HOME, put
 from flow_helpers import finding_answer
 from guildery_gateway import release_commands as rc
 from guildery_gateway import releases as rel
-from guildery_gateway import v1
 
 V = "1.6.0"
 
@@ -52,10 +51,13 @@ def test_each_choice_writes_the_v1_message(verdict, answer):
 
 
 def test_the_message_is_identical_to_the_one_the_v1_writes():
+    """`issue` s'écrit comme `follow-up` : le message exact, à l'identifiant et à l'heure près."""
     assert cmd("issue", note="n").status_code == 200
-    v1.load().act("/api/review/answer", {"version": V, "finding": "f1", "choice": "follow-up", "note": "n"})
-    a, b = inbox_files()
-    assert normal(a) == normal(b)
+    assert normal(inbox_files()[0]) == (
+        "---\nfrom: director\nvia: console\nto: governor\nreview: 1.6.0\nfinding: f1\nanswer: follow-up\nrelease: 1.6.0\nthread: review-1.6.0\nchannel: console\n---\n"
+        "Revue de la release 1.6.0 · constat f1 (blocker, tests) : « Un test manque »\n\nLe cas limite.\nPreuves : a.py:3\nProposition : L'ajouter\n"
+        "Recommandation de la revue : fix\n\n**Issue de suivi.**\n\nNote : n\n\n"
+        "Ouvre une issue pour plus tard (hors de ce milestone) avec ce constat et la proposition, et donne-moi son lien dans ce fil.\n")
 
 
 def test_the_same_answer_twice_within_30_seconds_is_a_conflict_and_writes_nothing(monkeypatch):

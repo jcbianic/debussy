@@ -6,7 +6,7 @@ import time
 import pytest
 
 from conftest import HOME
-from guildery_gateway import access, journal, loops, v1
+from guildery_gateway import access, journal, loops
 from guildery_gateway.loops import Loops, Task, due
 
 REMOTE_HOLD = HOME / "operating/REMOTE_HOLD"
