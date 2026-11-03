@@ -8,8 +8,9 @@ from __future__ import annotations
 import re
 from datetime import datetime, timedelta, timezone
 
-from . import v1
-from .clock import iso
+from guildery.domain.spend import purpose
+
+from .clock import iso, parse
 from .models import ConsumptionRow
 
 DAYS_DEFAULT, DAYS_MAX = 7, 90
@@ -33,7 +34,7 @@ def parse_days(raw: str | None) -> int | None:
 def activity(role: str | None, thread: str | None) -> str:
     """L'activité du contrat d'après le poste de usage_split.purpose (la ventilation du « Coût aujourd'hui » de la v1)."""
     role, thread = role or "", thread or ""
-    poste = v1.load().usage_purpose(role, thread)
+    poste = purpose(role, thread)
     if poste == "auto-guidage":
         return "orchestration"
     if poste == "conversation":
@@ -59,8 +60,7 @@ def _num(x) -> bool:
 def row(s: dict) -> ConsumptionRow | None:
     """La ligne d'une fiche terminée ; None si elle n'est pas terminée ou si début ou fin manquent (la durée est requise)."""
     outcome = OUTCOME.get(s.get("status"))
-    m = v1.load()
-    t0, t1 = m.parse_ts(s.get("started_at")), m.parse_ts(s.get("ended_at"))
+    t0, t1 = parse(s.get("started_at")), parse(s.get("ended_at"))
     if outcome is None or t0 is None or t1 is None or t1 < t0:
         return None
     arrived = iso(t0)
@@ -78,7 +78,6 @@ def row(s: dict) -> ConsumptionRow | None:
 def rows(sess: list[dict], days: int, now: datetime | None = None) -> list[ConsumptionRow]:
     """Les lignes des sessions arrivées depuis `now − days × 24 h`, les plus anciennes d'abord."""
     since = (now or datetime.now(timezone.utc)) - timedelta(days=days)
-    parse = v1.load().parse_ts
     out = []
     for s in sess:
         t0 = parse(s.get("started_at")) if s.get("started_at") else None

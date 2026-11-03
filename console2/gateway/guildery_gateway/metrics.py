@@ -10,7 +10,7 @@ import statistics
 
 from . import diffs
 from . import sessions as sess_mod
-from . import v1
+from .clock import parse
 from .models import MetricView
 
 WINDOW, MIN_CARDS = 20, 5
@@ -48,7 +48,7 @@ def state_of(value: float, ref: float | None) -> str:
 
 def references(cards: list[dict], sessions: list[dict]) -> dict[str, float]:
     """La médiane de chaque mesure sur les 20 dernières cartes livrées, quand au moins 5 la portent."""
-    done = sorted((c for c in cards if c["stage"] == "landed" and c.get("done_at")), key=lambda c: v1.load().parse_ts(c["done_at"]) or 0, reverse=True)[:WINDOW]
+    done = sorted((c for c in cards if c["stage"] == "landed" and c.get("done_at")), key=lambda c: parse(c["done_at"]) or 0, reverse=True)[:WINDOW]
     by_task: dict[str, list[dict]] = {}
     for s in sess_mod.exposed(sessions):
         by_task.setdefault(sess_mod.task_of(s["role"]), []).append(s)
