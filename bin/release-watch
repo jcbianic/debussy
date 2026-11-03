@@ -112,6 +112,7 @@ import factory as F          # noqa: E402
 import release_steps as RS   # noqa: E402
 sys.path.insert(0, str(HOME / "src"))
 from guildery.domain import release_model as RM, verdict as VD   # noqa: E402
+from guildery.repository.git import Git   # noqa: E402
 from guildery.repository.github import GhCli, GithubError   # noqa: E402
 import verify_queue as VQ    # noqa: E402
 
@@ -524,8 +525,7 @@ def epoch(iso) -> float | None:
 def release_refs() -> dict:
     """{x.y.z or provisional name: head sha} of the product's origin/release/* (bin/tick's release sync fetches them)."""
     try:
-        out = RS.git("for-each-ref", "--format=%(refname:strip=4) %(objectname)", "refs/remotes/origin/release/",
-                     cwd=C["INKLYNE_DIR"])
+        out = Git(C["INKLYNE_DIR"]).read("for-each-ref", "--format=%(refname:strip=4) %(objectname)", "refs/remotes/origin/release/")
     except RuntimeError as e:
         print(f"release-watch check: {e}")
         return {}

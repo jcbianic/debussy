@@ -60,6 +60,7 @@ import release_steps as RS   # noqa: E402
 import auto_scope as AS   # noqa: E402  (an objective's file scope: bin/lib/auto_scope.py)
 
 C = RS.conf("INKLYNE_REPO", "INKLYNE_DIR", "AUTO_PATHS")
+from guildery.repository.git import Git   # noqa: E402
 from guildery.repository.github import GhCli   # noqa: E402  (src/ is on sys.path since release_steps)
 GH = GhCli(C["INKLYNE_REPO"], timeout=120)
 ALERT_USD = "5"
@@ -75,14 +76,9 @@ def lot_worktree(version: str, name: str) -> tuple[Path, str]:
     """RS.worktree for auto/<date>: the step's own worktree, detached at the
     branch's head, moved there at each run."""
     branch = f"auto/{LOT.fullmatch(version)[1]}"
-    RS.git("fetch", "-q", "origin", "main", branch, cwd=C["INKLYNE_DIR"])
-    head = RS.git("rev-parse", f"origin/{branch}", cwd=C["INKLYNE_DIR"])
-    wt = Path(C["INKLYNE_DIR"]) / ".claude/worktrees" / name
-    if wt.is_dir():
-        RS.git("checkout", "-q", "--detach", head, cwd=wt)
-    else:
-        RS.git("worktree", "add", "-q", "--detach", str(wt), head, cwd=C["INKLYNE_DIR"])
-    return wt, head
+    Git(C["INKLYNE_DIR"]).fetch("main", branch)
+    head = Git(C["INKLYNE_DIR"]).read("rev-parse", f"origin/{branch}")
+    return Git(C["INKLYNE_DIR"]).worktree(Path(C["INKLYNE_DIR"]) / ".claude/worktrees" / name, head), head
 
 
 def lot_runs(day: str) -> list[str]:
@@ -124,7 +120,7 @@ def start(version: str, prs: list[int] | None = None, preview: tuple | None = No
             wt, head = RS.worktree(C["INKLYNE_DIR"], version, name)
         else:
             wt, head, heads, left = preview or RS.worktree_preview(C["INKLYNE_DIR"], version, name, prs)
-            sim = RS.git("rev-parse", "HEAD", cwd=wt)
+            sim = Git(wt).read("rev-parse", "HEAD")
     except RuntimeError as e:
         (RS.REVIEWS / f"{version}.failed").write_text(str(e)[:500] + "\n")
         req.unlink(missing_ok=True)
@@ -196,7 +192,7 @@ def patch_id(cwd: Path | str, rev: str = "HEAD") -> str:
     origin/main <rev>) <rev> | git patch-id --stable`), read in `cwd` (a
     checkout or a worktree holding the object), "" for no diff: the same for
     the same changes, whatever main or the merges under them."""
-    base = RS.git("merge-base", "origin/main", rev, cwd=cwd)
+    base = Git(cwd).read("merge-base", "origin/main", rev)
     diff = subprocess.run(["git", "-C", str(cwd), "diff", base, rev], capture_output=True, timeout=120)
     out = subprocess.run(["git", "-C", str(cwd), "patch-id", "--stable"], input=diff.stdout,
                          capture_output=True, timeout=120)
@@ -210,7 +206,7 @@ def same_lot_content(day: str, head: str, seen: str) -> bool:
     head its last delivered audit read): the same patch-id of their diffs from
     main. Any failure (git, an object gone): False, a round."""
     try:
-        RS.git("fetch", "-q", "origin", "main", f"auto/{day}", cwd=C["INKLYNE_DIR"])
+        Git(C["INKLYNE_DIR"]).fetch("main", f"auto/{day}")
         return patch_id(C["INKLYNE_DIR"], head) == patch_id(C["INKLYNE_DIR"], seen)
     except (RuntimeError, subprocess.TimeoutExpired) as e:
         print(f"release-review-auto-{day} auto: {e}")
@@ -266,7 +262,7 @@ def auto() -> None:
     AUTO_STAMP.touch()   # before any GitHub call: a pass failing on quota waits its turn
     repo = C["INKLYNE_REPO"]
     try:
-        out = RS.git("ls-remote", "--heads", "origin", "refs/heads/release/*", "refs/heads/auto/*", cwd=C["INKLYNE_DIR"])
+        out = Git(C["INKLYNE_DIR"]).read("ls-remote", "--heads", "origin", "refs/heads/release/*", "refs/heads/auto/*")
         refs = {ref.removeprefix("refs/heads/"): sha for sha, ref in (line.split() for line in out.splitlines())}
         releases = {v: h for b, h in refs.items() if b.startswith("release/") and RS.VERSION.fullmatch(v := b.removeprefix("release/"))
                     and not (RS.ARCHIVES / f"{v}.release.json").exists()}

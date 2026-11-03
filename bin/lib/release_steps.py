@@ -76,6 +76,7 @@ ARCHIVES = HOME / "bridge/archives"        # bin/postmortem: <x.y.z>.release.jso
 # it has no milestone (improve-2026-10-06-d32: bin/tick syncs it on main like a
 # release).
 from guildery.domain.release_model import AUTO_LOT, NATURES, NUMBER, PROVISIONAL, TOPIC, VERSION  # noqa: E402,F401
+from guildery.repository.git import Git, GitError  # noqa: E402
 from guildery.repository.github import GhCli, GithubError  # noqa: E402
 UNSETTLED = ("later", "dig")   # an answer that leaves the question open
 TALK_MAX_CHARS = 60_000
@@ -366,13 +367,6 @@ def running_records() -> list[dict]:
     return out
 
 
-def git(*args, cwd) -> str:
-    out = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True)
-    if out.returncode != 0:
-        raise RuntimeError(f"git {' '.join(args)}: {out.stderr.strip()[:300]}")
-    return out.stdout.strip()
-
-
 def branch(version: str) -> str:
     """A step's branch: auto/<lot> for an auto lot's key auto-<lot>, else release/<version>."""
     m = AUTO_LOT.fullmatch(version)
@@ -384,14 +378,26 @@ def worktree(checkout: str, version: str, name: str) -> tuple[Path, str]:
     (`branch`), at <checkout>/.claude/worktrees/<name>, detached at the
     branch's head, moved there at each run."""
     br = branch(version)
-    git("fetch", "-q", "origin", "main", br, cwd=checkout)
-    head = git("rev-parse", f"origin/{br}", cwd=checkout)
-    wt = Path(checkout) / ".claude/worktrees" / name
-    if wt.is_dir():
-        git("checkout", "-q", "--detach", head, cwd=wt)
-    else:
-        git("worktree", "add", "-q", "--detach", str(wt), head, cwd=checkout)
-    return wt, head
+    g = Git(checkout)
+    g.fetch("main", br)
+    head = g.read("rev-parse", f"origin/{br}")
+    return g.worktree(Path(checkout) / ".claude/worktrees" / name, head), head
+
+
+def _merge_preview(wt, sha: str) -> None:
+    """`git merge --no-ff` of `sha` in the preview worktree: a local commit nobody pushes (repository.git has no merge verb)."""
+    out = subprocess.run(["git", "-C", str(wt), "-c", "user.name=Guildery pre-review", "-c", "user.email=guildery@localhost",
+                          "merge", "-q", "--no-ff", "--no-edit", "--no-verify", sha], capture_output=True, text=True)
+    if out.returncode != 0:
+        raise RuntimeError(f"git merge: {out.stderr.strip()[:300]}")
+
+
+def _out(cwd, *args) -> str:
+    """stdout of a read-only git command, "" when it fails."""
+    try:
+        return Git(cwd).read(*args)
+    except GitError:
+        return ""
 
 
 def worktree_preview(checkout: str, version: str, name: str, prs: list[int]) -> tuple[Path, str, dict, dict]:
@@ -404,17 +410,15 @@ def worktree_preview(checkout: str, version: str, name: str, prs: list[int]) -> 
     heads, left = {}, {}
     for n in sorted(prs):
         try:
-            git("fetch", "-q", "origin", f"pull/{n}/head", cwd=wt)
-            heads[n] = git("rev-parse", "FETCH_HEAD", cwd=wt)
+            Git(wt).fetch(f"pull/{n}/head")
+            heads[n] = Git(wt).read("rev-parse", "FETCH_HEAD")
         except RuntimeError as e:
             left[n] = f"fetch failed: {e}"
             continue
         try:   # no hooks, a fixed identity: a local commit nobody pushes
-            git("-c", "user.name=Guildery pre-review", "-c", "user.email=guildery@localhost",
-                "merge", "-q", "--no-ff", "--no-edit", "--no-verify", heads[n], cwd=wt)
+            _merge_preview(wt, heads[n])
         except RuntimeError as e:
-            files = subprocess.run(["git", "-C", str(wt), "diff", "--name-only", "--diff-filter=U"],
-                                   capture_output=True, text=True).stdout.split()
+            files = _out(wt, "diff", "--name-only", "--diff-filter=U").split()
             subprocess.run(["git", "-C", str(wt), "merge", "--abort"], capture_output=True)
             left[n] = (f"conflicts with the PRs merged before it in {', '.join(files[:20])}" if files
                        else f"does not merge: {e}")
@@ -581,11 +585,7 @@ def notes_issue(i: dict) -> bool:
 
 
 def _igit(checkout, *args, timeout=30) -> str:
-    out = subprocess.run(["git", "-C", str(checkout), *args], capture_output=True, encoding="utf-8", errors="replace",
-                         timeout=timeout)
-    if out.returncode != 0:
-        raise RuntimeError(f"git {args[0]}: {out.stderr.strip()[:200]}")
-    return out.stdout
+    return Git(checkout, timeout=timeout).read(*args, strip=False)
 
 
 def docs_only(paths: list[str]) -> bool:
