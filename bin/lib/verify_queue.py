@@ -1,5 +1,5 @@
 """verify_queue — the verification queue's state, now guildery.service._verify_queue (its one user is
-guildery.service.pull_requests, bin/verify's service). `import verify_queue` still answers, with that very
+guildery.service.verification, bin/verify's service). `import verify_queue` still answers, with that very
 module (not a copy: patching a name here patches it there), for what imports it by this name: bin/console,
 bin/release-watch, bin/lib/factory.py, the gateway, the tests. It goes with them."""
 import sys

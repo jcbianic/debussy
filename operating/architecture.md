@@ -102,7 +102,8 @@ trop gros se découpe en sous-modules privés (`_land_*.py`, `_tick_*.py`) que s
 | `converse.py` | les tours de conversation des agents et ce qu'ils lisent ; comités ; lecteur de demandes | `Converse`: `open`, `current`, `history`, `pending`, `turn`, `committee`, `brief` | `bin/conversation`, `bin/converse`, `bin/committee`, `bin/brief`, `bin/lib/converse-resume.sh` |
 | `notify.py` | un message au Directeur, hors de la boucle | `Notify`: `open`, `channels`, `send` | `bin/notify` |
 | `ledger.py` | ce qui s'est passé et ce que cela a coûté : événements, journal, coûts, quota réel et allure | `Ledger`: `record`, `events`, `journal`, `cost`, `quota`, `for_tree`, `usage`, `stats` | `bin/usage`, les lecteurs de coûts de `bin/console` et de la passerelle |
-| `pull_requests.py` | la vie d'une PR produit : boîte de taille, fusion, vérification, tests ciblés, travaux des chantiers | `PullRequests`: `open`, `chantiers`, `size`, `verify`, `work`, `status`, `run_tests`, `merge` | `bin/pr-size`, `bin/auto-merge`, `bin/release-merge`, `bin/verify`, `bin/testrun`, `bin/ci-prep` |
+| `pull_requests.py` | ce qui est propre à une PR produit : boîte de taille, fusion, tests ciblés, travaux des chantiers | `PullRequests`: `open`, `chantiers`, `size`, `run_tests`, `merge` | `bin/pr-size`, `bin/auto-merge`, `bin/release-merge`, `bin/testrun` |
+| `verification.py` | la file de vérification à un créneau (ci-fast d'une PR, make ci d'une release, d'un lot deps ou auto), son worker et ci-prep | `Verifier`: `open`, `verify`, `work`, `status` | `bin/verify`, `bin/ci-prep`, l'étape `verify` du tick |
 | `release_flow.py` | la vie d'une release produit telle que la console la lit et la pilote : tableau, vue, commandes du Directeur, lecture GitHub | `ReleaseFlow`: `command`, `list`, `view`, `pull`, `refresh`, `forget`, `lines` | une douzaine de modules de la passerelle, `refresh_gh` de `bin/console` |
 | `proposal_flow.py` | la vie d'une carte du board (proposition d'amélioration ou carte de contexte) : lecture, décisions du Directeur, idées | `ProposalFlow`: `board`, `contexts`, `read_context`, `decide`, `idea`, `landings` | `/api/proposal`, `write_inbox`, `improvements()` de `bin/console` |
 | `land.py` | atterrir une branche de la Guildery dans `main`, une à la fois (étapes, événements `land.*`, codes 0 à 5 inchangés) | `Land`: `open`, `land`, `full_suite`, `status` | `bin/land` (ancien bash : `bin/land.bash`) |
@@ -124,7 +125,10 @@ Sous-modules privés d'un module public (préfixe `_`, jamais importés par l'`a
 |---|---|---|
 | `_build.py`, `_work.py` | `PullRequests.chantiers()` (`Chantiers`: `build`, `review`, `sweep`) | `bin/build`, `bin/pr-review`, `bin/sweep` |
 | `_gh_sync.py` | `ReleaseFlow` | la lecture GitHub de la console, le cache `runtime/console-gh.json`, le rangement des fusionnées |
-| `_verify_queue.py` | `PullRequests` | l'état de la file de vérification à un créneau (`runtime/verify/`) |
+| `_verify_queue.py` | `Verifier`, `PullRequests.run_tests` | l'état de la file de vérification à un créneau (`runtime/verify/`), le verrou Postgres, l'échantillon de charge |
+| `_verify_worker.py`, `_verify_prepare.py` | `Verifier` | le worker (kick, dequeue, run, import-full, auto-scan, prefetch) ; git, worktrees des lots et ledger, ci-prep (`_Prep`) |
+| `_pr_merge.py`, `_pr_size.py`, `_pr_testrun.py` | `PullRequests` | les règles et la fusion ; la mesure et la boîte de taille ; l'exécution ciblée et son enregistrement |
+| `_pr_config.py` | `PullRequests`, `Verifier` | `Config`, `Tuning`, `Refused` |
 | `_converse.py` | `Converse` | rendu d'une conversation, mots d'un prompt de tour, règle de non-reprise d'une session lourde |
 | `_followups.py`, `_cloud.py`, `_spawn_queue.py` | `Sessions` | fin d'un run (`Followups`, `Control`), builder dans le cloud de Claude Code, file d'attente des chantiers et pool |
 | `_compact.py` | `Control.compact` | `bin/compact` (journaux, revues quotidienne, hebdomadaire, production) |
@@ -235,12 +239,13 @@ Aucune de ces entorses n'est excusée ; les plafonds de verbes sont verrouillés
 **Plafond de 7 verbes publics dépassé** (méthodes publiques de la classe d'entrée) :
 - `repository/github.py` `GhCli` : 10 (le port `Github` en a 7 ; `graphql`, `edit`, `comment` sont des ajouts de l'adaptateur, non portés par le port).
 - `service/sessions.py` `Sessions` : 9 ; `service/stack_portal.py` `Portal` : 10 ; `service/_followups.py` `Control` : 10 ; `service/_spawn_queue.py` `SpawnQueue` : 10 ;
-  `service/_tick_pass.py` `Pass` : 19 ; `service/ledger.py` `Ledger` : 8 ; `service/pull_requests.py` `PullRequests` : 8 ; `repository/host.py` `Host` : 8.
-- `service/_verify_queue.py` n'a pas d'objet : une trentaine de fonctions publiques de module (`root_free_gib`, `vdir`, `machine_sample`, `take_pg_lock`, `priority`, `snapshot`…), 537 lignes.
+  `service/_tick_pass.py` `Pass` : 19 ; `service/ledger.py` `Ledger` : 8 ; `repository/host.py` `Host` : 8.
+- `service/_verify_queue.py` n'a pas d'objet : une trentaine de fonctions publiques de module (`root_free_gib`, `vdir`, `machine_sample`, `take_pg_lock`, `priority`, `snapshot`…), 564 lignes ; il reste privé (`Verifier` et `PullRequests.run_tests` seuls l'importent, `bin/lib/verify_queue.py` le montre à la console v1).
+- `Verifier` et `PullRequests` sont composés de mixins privés (`_Worker`, `_Prepare` ; `_Merging`, `_Sizing`, `_TestRuns`) qui lisent les attributs de la classe d'entrée : un découpage par cohésion, pas encore des objets à interface propre.
 
 **Couches et privés** :
 - `service/converse.py` ne lit plus les privés de `service/talk.py` : la logique partagée est dans `service/_threads.py` (`Threads`, `real_parts`) ; `tests/test_architecture.py` vérifie par ast qu'aucun module ne lit un `self.<attr>._x` ni un `Module._x` d'un autre (la seule exception : `self._o`, le propriétaire d'un module-assistant privé).
-- `service/pull_requests.py` (1 951 lignes) et `service/release_flow.py` (2 095 lignes) sont des modules de plusieurs milliers de lignes ; `service/_gh_sync.py` (985), `service/proposal_flow.py` (832), `service/sessions.py` (808) suivent.
+- `service/release_flow.py` (2 095 lignes) est un module de plusieurs milliers de lignes (`service/pull_requests.py`, 1 951 lignes, est découpé : 184 lignes + des privés de 140 à 500) ; `service/_gh_sync.py` (985), `service/proposal_flow.py` (832), `service/sessions.py` (808) suivent.
 - `repository/settings.py` (492 lignes) réimplémente en Python l'interprétation de `guildery.conf` (un fichier bash) : les deux doivent rester d'accord, sans test d'équivalence automatique.
 - `repository/agent_runner.py` (731 lignes) porte à la fois le port, `ClaudeCli` et la lecture de flux.
 

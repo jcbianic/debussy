@@ -27,7 +27,7 @@ Design: operating/verify-queue.md. Everything is a file under runtime/verify/:
 A finished run also has inklyne's ledger (the result's `ledger`, logs/ci/runs/<sha>.<mode>
 in the run's worktree): check_<slug>=<STATE>|<seconds> per check, fact_<slug>=<text>.
 
-bin/verify and bin/testrun write this state (through guildery.service.pull_requests, the one user of this
+bin/verify and bin/testrun write this state (through guildery.service.verification and PullRequests.run_tests, the users of this
 module); the console (Usine, Labo) reads it through snapshot(), by way of the bin/lib/verify_queue.py shim
 that re-exports these names until bin/console is gone.
 """

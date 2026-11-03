@@ -172,7 +172,7 @@ def _build(ch: Chantiers, argv: list) -> int:
     if routine:
         if not release.startswith("auto/"):
             raise _Stop(2, f"--routine is for auto/<YYYY-MM-DD> only, not {release}")
-        from guildery.service.pull_requests import _objective, _scope
+        from guildery.service._pr_merge import _objective, _scope
         objective = _objective(cfg.catalogue, routine)
         if objective is None:
             raise _Stop(2, f"no objective `{routine}` in {cfg.catalogue}")

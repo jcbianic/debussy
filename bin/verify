@@ -91,7 +91,7 @@ Mode full (`make ci`) runs only as `verify release` (the release's last gate), `
 `request --mode full` stays refused. A make ci run by hand is only read back from its ledger
 (import-full): mode full, source ledger, requester director, no profile.
 
-A thin launcher: the queue, its worker and its rules are guildery.service.pull_requests (verify, work, status), the arguments, messages and exit code
+A thin launcher: the queue, its worker and its rules are guildery.service.verification (verify, work, status), the arguments, messages and exit code
 guildery.api.cli.verify.
 """
 import sys
