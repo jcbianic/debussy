@@ -113,7 +113,7 @@ def _conflict(message: str) -> ReleaseRefused:
 
 
 class ReleaseFlow:
-    """Public verbs: list, view, pull, command (the kinds it serves are `KINDS`) and forget."""
+    """Public verbs: list, view, pull, lines, command (the kinds it serves are `KINDS`) and forget."""
 
     def __init__(self, store: StateStore, settings: Settings, github: Github, sessions: Sessions, *, home: Path | str, repo: str,
                  policy: Policy, departments: Callable[[], Iterable[str]], wake: Callable[[], None], refresh: Callable[[], str],
@@ -1510,9 +1510,26 @@ class ReleaseFlow:
 
     # -- the release's own line
 
-    def _open_versions(self) -> set[str]:
+    def _open_versions(self) -> dict[str, str]:
+        """The open releases and lots of the GitHub cache (not yet merged into main) -> their kind: `release`, `auto` or `deps`."""
         d = self._store.read("runtime/console-gh.json")
-        return {r["version"] for r in (d.get("gh") if isinstance(d, dict) else None) or [] if isinstance(r, dict) and isinstance(r.get("version"), str)}
+        return {r["version"]: r.get("kind") or "release" for r in (d.get("gh") if isinstance(d, dict) else None) or []
+                if isinstance(r, dict) and isinstance(r.get("version"), str)}
+
+    def lines(self) -> list[dict]:
+        """The production line of each open release or lot, `release:<version>`: {line, label, enabled, since, text}; a line is stopped by
+        its flag operating/RELEASE_OFF/<version> (`since`: the flag's time, UTC; `text`: its first line, the motive)."""
+        out = []
+        for version, kind in self._open_versions().items():
+            flag = self._home / "operating/RELEASE_OFF" / version
+            try:
+                since = datetime.fromtimestamp(flag.stat().st_mtime, timezone.utc).isoformat()
+            except OSError:
+                since = None
+            text = (self._store.read(flag).strip().splitlines() or [""])[0][:300] if since else ""
+            out.append({"line": f"release:{version}", "label": f"{'Lot' if kind in LOT_KINDS else 'Release'} {version}", "enabled": since is None,
+                        "since": since, "text": text or None})
+        return out
 
     def _line_set(self, raw: dict) -> dict:
         """Stop or restart a release's line (`release:<version>` of an open release or lot): the flag operating/RELEASE_OFF/<version>.

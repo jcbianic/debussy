@@ -34,9 +34,8 @@ ALREADY = {
     ("discord", True): "Discord est déjà allumé", ("discord", False): "Discord est déjà éteint",
     ("verify", True): "les Répétitions sont déjà en marche", ("verify", False): "les Répétitions sont déjà à l'arrêt",
 }
-# Les lignes de production (`line-set`) : `improve` (acte /api/improve, drapeau NO_IMPROVE) ou `release:<version>` d'une version ouverte (acte /api/release/line,
-# drapeau operating/RELEASE_OFF/<version>) ; l'acte prend la clé `off` ; line_flag donne le drapeau, line_label le nom, line_already le refus « déjà … ».
-LINE_PREFIX = "release:"
+# Les lignes de production (`line-set`) : `improve` (acte /api/improve, drapeau NO_IMPROVE) ; l'acte prend la clé `off`. Celles des releases
+# (`release:<version>`, drapeau operating/RELEASE_OFF/<version>) sont à ReleaseFlow (`lines`, `line-set`).
 LINES = ("improve",)
 LINE_LABELS = {"improve": "Auto-amélioration"}
 LINE_ALREADY = {("improve", True): "l'auto-amélioration est déjà en marche", ("improve", False): "l'auto-amélioration est déjà à l'arrêt"}
@@ -93,42 +92,6 @@ def halted() -> str | None:
     """« en pause » ou « arrêt de quota » (la même lecture que halt() de la page de la v1), sinon None."""
     h = _home()
     return "en pause" if (h / FLAGS["pause"]).exists() else "arrêt de quota" if (h / FLAG_FILES["HARDSTOP"]).exists() else None
-
-
-def open_versions(m) -> dict[str, str]:
-    """Les versions ouvertes (releases et lots, pas encore fusionnées dans main) du dernier cache GitHub de la v1 -> leur sorte (`release`, `auto`, `deps`)."""
-    m.gh_cache_load()
-    return {r["version"]: r.get("kind") or "release" for r in m.CACHE.get("gh") or [] if isinstance(r, dict) and isinstance(r.get("version"), str)}
-
-
-def release_line(version: str) -> str:
-    return LINE_PREFIX + version
-
-
-def line_version(line: str) -> str | None:
-    """La version d'une ligne `release:<version>`, None pour les autres lignes."""
-    return line[len(LINE_PREFIX):] if line.startswith(LINE_PREFIX) else None
-
-
-def line_flag(m, line: str):
-    return m.RELEASE_OFF / v if (v := line_version(line)) is not None else {"improve": m.NO_IMPROVE}[line]
-
-
-def line_label(m, line: str, kind: str = "release") -> str:
-    v = line_version(line)
-    return LINE_LABELS[line] if v is None else f"{'Lot' if kind in m.LOT_KINDS else 'Release'} {v}"
-
-
-def line_already(line: str, on: bool) -> str:
-    v = line_version(line)
-    if v is None:
-        return LINE_ALREADY[(line, on)]
-    return f"la release {v} tourne déjà" if on else f"la release {v} est déjà en pause"
-
-
-def line_running(m, line: str) -> bool:
-    """La ligne tourne : son drapeau d'arrêt n'est pas posé."""
-    return not line_flag(m, line).exists()
 
 
 def _only(raw: dict, fields: tuple[str, ...]) -> None:
@@ -210,7 +173,7 @@ def line_set(raw: dict) -> dict:
         raise Refused(400, refusal("invalid", "enabled : true ou false", "enabled"))
     with _lock:
         if enabled(line) == on:
-            raise Refused(409, refusal("conflict", line_already(line, on)))
+            raise Refused(409, refusal("conflict", LINE_ALREADY[(line, on)]))
         _write(lambda: _write_flag(line, not on))
     return {"task": line}
 

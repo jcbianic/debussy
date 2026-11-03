@@ -316,7 +316,7 @@ class Kinds(Case):
 
     def test_the_public_interface_stays_small(self):
         public = [n for n in dir(ReleaseFlow) if not n.startswith("_")]
-        self.assertEqual(sorted(public), ["command", "forget", "list", "pull", "view"])
+        self.assertEqual(sorted(public), ["command", "forget", "lines", "list", "pull", "view"])
 
 
 def gh_rel(version=V, **extra):
@@ -515,6 +515,17 @@ class Computed(Cached):
         self.message("d", {"thread": f"grill-{V}", "from": "product"}, "  ", box="bridge/outbox")
         talk = self.flow.view(V)["grill"]["discussion"]
         self.assertEqual([(t["from"], t["text"], t["me"]) for t in talk], [("director", "a", True), ("product", "b", False)])
+
+    def test_the_lines_list_every_open_release_and_lot_with_the_motive_of_a_stopped_one(self):
+        self.cache(gh_rel(), gh_rel("auto-2026-11-02", kind="auto"), gh_rel("deps-2026-11", kind="deps"))
+        self.put(f"operating/RELEASE_OFF/{V}", "release en pause\nsecond line\n")
+        got = {l["line"]: l for l in self.flow.lines()}
+        self.assertEqual(list(got), [f"release:{V}", "release:auto-2026-11-02", "release:deps-2026-11"])
+        self.assertEqual((got[f"release:{V}"]["enabled"], got[f"release:{V}"]["text"], got[f"release:{V}"]["label"]), (False, "release en pause", f"Release {V}"))
+        self.assertTrue(got[f"release:{V}"]["since"].endswith("+00:00"))
+        self.assertEqual((got["release:auto-2026-11-02"]["enabled"], got["release:auto-2026-11-02"]["since"], got["release:auto-2026-11-02"]["label"]),
+                         (True, None, "Lot auto-2026-11-02"))
+        self.assertEqual(got["release:deps-2026-11"]["label"], "Lot deps-2026-11")
 
     def test_a_release_whose_view_fails_is_left_out_and_the_others_stay(self):
         broken = gh_rel("1.5.0")

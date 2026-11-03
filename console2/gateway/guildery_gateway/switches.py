@@ -1,7 +1,7 @@
 """F3 : l'état des interrupteurs de la v1 (GET /api/switches, extension Guildery, contract-guildery/releases.ts `SwitchesView`), lu dans les mêmes
 fichiers-drapeaux que la page de la v1 (`guildery.domain.limits.FLAG_FILES` : pause, arrêt dur, orchestre, Discord, auto-amélioration, plus NO_VERIFY ;
 operating/budget.json), et les lignes de production (`lines` : l'auto-amélioration, operating/NO_IMPROVE, puis chaque release ouverte, operating/RELEASE_OFF/<version>). Lecture seule, sans appel réseau ; ce qu'un drapeau dit (`text`)
-est la première ligne que la v1 y a écrite. Les commandes qui les basculent sont dans release_cmd_switch.py ; `commands` n'annonce que celles qui
+est la première ligne que la v1 y a écrite. Les commandes qui les basculent sont dans release_cmd_switch.py (et ReleaseFlow pour la ligne d'une release) ; `commands` n'annonce que celles qui
 sont enregistrées."""
 from __future__ import annotations
 
@@ -16,10 +16,10 @@ from pydantic import StringConstraints
 from guildery.repository.state_store import PARIS, StateStore
 
 from . import release_cmd_switch as rcs
-from . import v1
+from . import releases, v1
 from .clock import now_iso
 from .models import View
-from .release_cmd_switch import FLAG_FILES, LINE_LABELS, LINES, SWITCHES, enabled, line_flag, line_label, open_versions, release_line
+from .release_cmd_switch import FLAG_FILES, LINE_LABELS, LINES, SWITCHES, enabled
 from .release_commands import HANDLERS
 
 SwitchName = Literal["pause", "build", "discord", "verify"]
@@ -129,14 +129,8 @@ def _budget(home: Path) -> BudgetView | None:
 
 
 def _release_lines() -> list[LineView]:
-    """Les lignes des releases ouvertes : le dernier cache GitHub de la v1 (le propriétaire des vues de release le remplace)."""
-    m = v1.load()
-    lines = []
-    for version, kind in open_versions(m).items():
-        line = release_line(version)
-        off, since, text = _stop(line_flag(m, line))
-        lines.append(LineView(line=line, label=line_label(m, line, kind), enabled=not off, since=since, text=text))
-    return lines
+    """Les lignes des releases ouvertes : ReleaseFlow (le dernier cache GitHub de la v1, les drapeaux operating/RELEASE_OFF/<version>)."""
+    return [LineView(line=r["line"], label=r["label"], enabled=r["enabled"], since=_utc(r["since"]), text=r["text"]) for r in releases.flow().lines()]
 
 
 def view() -> SwitchesView:
