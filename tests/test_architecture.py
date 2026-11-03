@@ -119,7 +119,7 @@ GATEWAY = ROOT / "console2" / "gateway" / "guildery_gateway"
 # remove the entry at 0), never raised, no new file enters.
 GATEWAY_REPOSITORY_REACH = {
     "access.py": 1, "auth.py": 1, "conf.py": 1, "flow.py": 4, "host.py": 1, "loops.py": 2, "mail.py": 2, "quota.py": 3,
-    "release_cmd_switch.py": 2, "releases.py": 3, "sessions.py": 3, "switches.py": 1,
+    "releases.py": 3, "sessions.py": 3,
 }
 
 
