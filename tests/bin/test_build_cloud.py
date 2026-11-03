@@ -393,7 +393,7 @@ class Cloud(unittest.TestCase):
         wt = self.inklyne / ".claude/worktrees" / branch
         self.git(self.inklyne, "worktree", "add", "-q", "-b", branch, str(wt), "main")
         self.git(wt, "push", "-q", "origin", branch, f"main:refs/heads/{base}")
-        (self.fake / "pr-view").write_text(f"{branch} {base}\n")
+        (self.fake / "pr-view").write_text(json.dumps({"headRefName": branch, "baseRefName": base}))
         return wt
 
     def test_review_refuses_a_diverged_worktree_untouched(self):
@@ -442,7 +442,7 @@ class Cloud(unittest.TestCase):
                 self.assertNotIn("Stack floor", prompt.split("## This run", 1)[1])
                 self.assertFalse(marker.exists())
                 lists = [c for c in (self.fake / "gh.calls").read_text().splitlines() if "pr list" in c]
-                self.assertEqual(lists, [f"-R o/inklyne pr list --state open --head {base} --json number --jq .[0].number // empty"]
+                self.assertEqual(lists, [f"pr list -R o/inklyne --head {base} --state open --limit 100 --json number"]
                                  if base.startswith("release/") else [])
 
     def test_gh_failing_is_no_floor(self):

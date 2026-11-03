@@ -17,14 +17,16 @@ class FakeGithub:
         self.calls: list[tuple] = []
         self.merged: list[tuple[int, str]] = []
         self.bodies: dict[int, str] = {}
+        self.comments: list[tuple[int, str]] = []         # `comment` writes: (PR, body)
         self.writes: list[tuple[str, str, dict]] = []   # REST writes: (method, path, fields)
 
-    def prs(self, *, base=None, head=None, state="open", label=None, fields, limit=100):
+    def prs(self, *, base=None, head=None, state="open", label=None, fields, limit=100, author=None):
         self._enter("prs", base, head, state, label)
         rows = [p for p in sorted(self._prs, key=lambda p: (p.get("createdAt") or "", p["number"]), reverse=True)
                 if (base is None or p.get("baseRefName") == base) and (head is None or p.get("headRefName") == head)
                 and (state == "all" or p.get("state", "OPEN").lower() == state)
-                and (label is None or label in [x["name"] for x in p.get("labels") or []])]
+                and (label is None or label in [x["name"] for x in p.get("labels") or []])
+                and (author is None or (p.get("author") or {}).get("login") == author)]
         return [_project(p, fields) for p in rows[:limit]]
 
     def pr(self, ref, fields):
@@ -78,13 +80,34 @@ class FakeGithub:
             raise GithubError(f"gh pr ready: no pull request {n}")
         pr["isDraft"] = False
 
+    def graphql(self, query, **variables):
+        """`rest["graphql"]`: the answer, or a function of (query, variables)."""
+        self._enter("graphql", query, variables)
+        answer = self.rest.get("graphql")
+        return answer(query, variables) if callable(answer) else answer
+
+    def edit(self, n, *, milestone=None, add_labels=(), remove_labels=()):
+        self._enter("edit", n, milestone, tuple(add_labels), tuple(remove_labels))
+        pr = next((p for p in self._prs if p["number"] == n), None)
+        if pr is None:
+            raise GithubError(f"gh pr edit: no pull request {n}")
+        names = [x["name"] for x in pr.get("labels") or [] if x["name"] not in remove_labels]
+        pr["labels"] = [{"name": x} for x in [*names, *(a for a in add_labels if a not in names)]]
+        if milestone:
+            pr["milestone"] = {"title": milestone}
+
+    def comment(self, n, body):
+        self._enter("comment", n)
+        self.comments.append((n, body))
+
     def _enter(self, verb: str, *args) -> None:
         self.calls.append((verb, *args))
         if self.fail:
             raise GithubError(f"gh {_CMD[verb]}: {self.fail}")
 
 
-_CMD = {"prs": "pr list", "pr": "pr view", "issues": "issue list", "api": "api", "merge": "pr merge", "edit_body": "pr edit", "ready": "pr ready"}
+_CMD = {"prs": "pr list", "pr": "pr view", "issues": "issue list", "api": "api", "merge": "pr merge", "edit_body": "pr edit", "ready": "pr ready",
+        "graphql": "api graphql", "edit": "pr edit", "comment": "pr comment"}
 
 
 def _project(row: dict, fields: str) -> dict:

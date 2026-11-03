@@ -19,7 +19,7 @@ import json
 import subprocess
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any, Protocol
 
 GH_LOCK = threading.RLock()   # one gh call at a time per process: they share one rate limit and one token
@@ -31,7 +31,7 @@ class GithubError(RuntimeError):
 
 class Github(Protocol):
     def prs(self, *, base: str | None = None, head: str | None = None, state: str = "open",
-            label: str | None = None, fields: str, limit: int = 100) -> list[dict]:
+            label: str | None = None, fields: str, limit: int = 100, author: str | None = None) -> list[dict]:
         """PRs, newest first; `state` open|closed|merged|all; `fields` gh's --json list."""
 
     def pr(self, ref: int | str, fields: str) -> dict:
@@ -65,9 +65,9 @@ class GhCli:
         self._cache: dict[tuple, tuple[float, Any]] = {}
 
     # -- reads
-    def prs(self, *, base=None, head=None, state="open", label=None, fields, limit=100):
+    def prs(self, *, base=None, head=None, state="open", label=None, fields, limit=100, author=None):
         args = ["pr", "list", "-R", self.repo]
-        for flag, value in (("--base", base), ("--head", head), ("--label", label)):
+        for flag, value in (("--base", base), ("--head", head), ("--label", label), ("--author", author)):
             if value:
                 args += [flag, value]
         return self._json([*args, "--state", state, "--limit", str(limit), "--json", fields])
@@ -101,6 +101,13 @@ class GhCli:
         except ValueError as e:
             raise GithubError(f"gh api {path}: unreadable answer ({e})") from e
 
+    def graphql(self, query, **variables):
+        """`gh api graphql`: an int variable goes typed (-F), any other as a string (-f)."""
+        args = ["api", "graphql"]
+        for k, v in variables.items():
+            args += ["-F" if isinstance(v, int) else "-f", f"{k}={v}"]
+        return self._json([*args, "-f", f"query={query}"])
+
     # -- writes
     def merge(self, n, *, sha):
         self._run(["pr", "merge", str(n), "-R", self.repo, "--squash", "--match-head-commit", sha], cache=False)
@@ -110,6 +117,18 @@ class GhCli:
 
     def ready(self, n):
         self._run(["pr", "ready", str(n), "-R", self.repo], cache=False)
+
+    def edit(self, n, *, milestone=None, add_labels=(), remove_labels=()):
+        args = ["pr", "edit", str(n), "-R", self.repo]
+        for flag, values in (("--add-label", add_labels), ("--remove-label", remove_labels)):
+            for v in values:
+                args += [flag, v]
+        if milestone:
+            args += ["--milestone", milestone]
+        self._run(args, cache=False)
+
+    def comment(self, n, body):
+        self._run(["pr", "comment", str(n), "-R", self.repo, "--body-file", "-"], cache=False, stdin=body)
 
     # -- inside
     def _json(self, args: list[str]):

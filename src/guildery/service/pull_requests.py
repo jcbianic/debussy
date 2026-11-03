@@ -164,7 +164,7 @@ class MergeResult:
 # ---- the service ---------------------------------------------------------------------
 
 class PullRequests:
-    """Public verbs: size, merge, verify, work, status, run_tests."""
+    """Public verbs: size, merge, verify, work, status, run_tests, chantiers."""
 
     def __init__(self, config: Config, *, github: Github, git: Callable[[Path | str], Git], store: StateStore,
                  clock: Callable[[], datetime] | None = None, environ: Mapping[str, str] | None = None,
@@ -210,6 +210,17 @@ class PullRequests:
             return cls(cfg, github=GhCli(""), git=Git, store=StateStore(cfg.home), environ=env, say=say, conf_error=str(e))
         return cls(cfg, github=GhCli(cfg.repo), git=Git, store=StateStore(cfg.home), environ=env, cache_env=settings.cache_env(),
                    say=say)
+
+    # ------------------------------------------------------------------ the chantiers' jobs
+
+    def chantiers(self, settings: Settings | None = None, *, call: Callable[[list], int], out: Callable[[str], None],
+                  err: Callable[[str], None], run: Callable[[list], "tuple[int, str]"] | None = None):
+        """The jobs of bin/pr-review, bin/sweep and bin/build (service/_work.py): `.review(pr, spawn_opts)`, `.sweep()`,
+        `.build(argv)`, each returning its exit code. `call(argv)`: runs a command with the caller's own stdout and stderr (a
+        spawn, the grill gate) and gives its exit code; `run(argv)`: one whose words are kept (default: the service's shell);
+        `out` / `err`: a line for the caller's stdout / stderr. `settings`: guildery.conf of the home (default: read it)."""
+        from guildery.service._work import Chantiers
+        return Chantiers(self, settings or Settings.load(self._cfg.home, self._environ), call=call, out=out, err=err, run=run)
 
     # ------------------------------------------------------------------ size
 
