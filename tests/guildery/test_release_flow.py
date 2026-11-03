@@ -651,5 +651,90 @@ class Ship(Cached):
         self.assertEqual((len(self.github.calls), self.live.refreshed), (before, 0))
 
 
+ASK = "- [ ] 2026-10-30 Garder le cache de 20 s ? — options: A) oui / B) non — context: la liste coûte cher\n"
+
+
+class Mail(Cached):
+    """`ask-answer`, `ask-brief`, `mail-send`: the Director's mail, one message in the inbox or one request file each."""
+
+    def setUp(self):
+        super().setUp()
+        import hashlib
+        self.key = hashlib.sha1(ASK.strip()[len("- [ ] "):][:90].encode()).hexdigest()[:10]
+        self.put("bridge/asks.md", "# Asks\n\n" + ASK + "- [x] 2026-10-01 Vieille question (answered A)\n")
+
+    def sent(self):
+        return [StateStore.frontmatter(p.read_text()) for p in self.inbox()]
+
+    def test_an_answer_is_one_message_in_the_asks_own_conversation(self):
+        self.assertEqual(self.flow.command("ask-answer", {"key": self.key, "choice": "B", "note": "plutôt non"}), {"task": self.key})
+        ((meta, body),) = self.sent()
+        self.assertEqual((meta["ask"], meta["answer"], meta["thread"], meta["channel"]), (self.key, "B", f"ask-{self.key}-20261103-110000", "console"))
+        self.assertIn("Réponse à l'ask du 2026-10-30 : « Garder le cache de 20 s ? »", body)
+        self.assertIn("**B** — non", body)
+        self.assertIn("Note : plutôt non", body)
+        self.assertEqual(len(self.woken), 1)
+
+    def test_an_answer_joins_the_open_conversation_and_skips_an_archived_one(self):
+        self.put("bridge/outbox/o.md", f"---\nthread: ask-{self.key}\nat: 2026-11-02T10:00:00Z\nfrom: governor\n---\nr\n")
+        self.flow.command("ask-answer", {"key": self.key, "choice": "later"})
+        self.assertEqual(self.sent()[0][0]["thread"], f"ask-{self.key}")
+        self.assertIn("**Pas maintenant.**", self.sent()[0][1])
+        self.put(f"bridge/conversations/ask-{self.key}.json", {"archived": "2026-11-02T11:00:00+01:00"})
+        self.mono[0] += 31
+        self.flow.command("ask-answer", {"key": self.key, "choice": "A"})
+        self.assertTrue(any(m["thread"].startswith(f"ask-{self.key}-2026") for m, _ in self.sent()))
+
+    def test_an_answer_refused_writes_nothing(self):
+        for payload, code, field in [({"choice": "other"}, "invalid", "note"), ({"choice": "Z"}, "invalid", "choice"), ({"choice": "C"}, "invalid", "choice"),
+                                     ({"key": "nope"}, "invalid", "key"), ({"key": "0" * 10}, "conflict", None), ({"nope": 1}, "invalid", "nope"),
+                                     ({"note": "x" * 3001}, "invalid", "note"), ({"note": 5}, "invalid", "note")]:
+            with self.subTest(payload=payload):
+                self.assertEqual(self.refused("ask-answer", {"key": self.key, "choice": "A", **payload}, code).field, field)
+
+    def test_the_options_of_the_readers_card_answer_an_ask_without_options(self):
+        self.put("bridge/asks.md", "- [ ] 2026-10-31 Une question sans options\n")
+        import hashlib
+        key = hashlib.sha1("2026-10-31 Une question sans options".encode()).hexdigest()[:10]
+        self.refused("ask-answer", {"key": key, "choice": "A"}, "invalid", "choix inconnu")
+        self.put(f"bridge/briefs/{key}.json", {"key": key, "options": [{"key": "A", "label": "d'accord"}]})
+        self.flow.command("ask-answer", {"key": key, "choice": "A"})
+        self.assertIn("**A** — d'accord", self.sent()[0][1])
+
+    def test_a_remark_to_the_reader_is_a_request_file_asked_once(self):
+        self.assertEqual(self.flow.command("ask-brief", {"key": self.key, "note": "pas clair"}), {"task": self.key})
+        self.assertEqual((self.home / f"bridge/briefs/{self.key}.redo").read_text().strip(), "pas clair")
+        self.mono[0] += 31
+        self.refused("ask-brief", {"key": self.key, "note": "encore"}, "conflict", "relecture déjà demandée")
+        self.refused("ask-brief", {"key": "0" * 10, "note": "x"}, "conflict", "introuvable")
+        self.refused("ask-brief", {"key": self.key, "note": " "}, "invalid", "")
+        self.assertEqual(self.inbox(), [])
+
+    def test_a_message_goes_to_a_department_in_its_latest_conversation(self):
+        self.assertEqual(self.flow.command("mail-send", {"to": "design", "text": " Salut\r\n"})["task"][:8], "console-")
+        ((meta, body),) = self.sent()
+        self.assertEqual((meta["to"], meta["thread"], meta["channel"], body.strip()), ("design", "dept-design-20261103-110000", "console", "Salut"))
+
+    def test_a_message_to_the_governor_in_a_cadrage_goes_to_its_lead_and_the_main_chat_stays_out_of_the_console(self):
+        self.flow.command("mail-send", {"to": "governor", "text": "a", "thread": f"grill-{V}"})
+        self.flow.command("mail-send", {"to": "governor", "text": "b", "thread": "dept-governor"})
+        by = {b.strip(): m for m, b in self.sent()}
+        self.assertEqual((by["a"]["to"], by["a"]["channel"]), ("product", "console"))
+        self.assertEqual((by["b"]["to"], "channel" in by["b"]), ("governor", False))
+
+    def test_writing_in_an_archived_conversation_takes_it_out_of_the_archives(self):
+        self.put("bridge/conversations/dept-design-20261001-101500.json", {"archived": "2026-11-01T10:00:00+01:00", "model": "slow"})
+        self.flow.command("mail-send", {"to": "design", "text": "hop", "thread": "dept-design-20261001-101500"})
+        self.assertEqual(json.loads((self.home / "bridge/conversations/dept-design-20261001-101500.json").read_text()), {"model": "slow"})
+
+    def test_a_message_refused_writes_nothing_and_the_same_one_twice_is_a_conflict(self):
+        for payload, field in [({"to": "nobody"}, "to"), ({"to": "Bad Name"}, "to"), ({"text": " "}, "text"), ({"text": "x" * 4001}, "text"),
+                               ({"thread": "x"}, "thread"), ({"thread": 5}, "thread"), ({"nope": 1}, "nope")]:
+            with self.subTest(payload=payload):
+                self.assertEqual(self.refused("mail-send", {"to": "design", "text": "hi", **payload}, "invalid").field, field)
+        self.flow.command("mail-send", {"to": "design", "text": "hi"})
+        self.refused("mail-send", {"to": "design", "text": "hi"}, "conflict", "vient d'être envoyé")
+
+
 if __name__ == "__main__":
     unittest.main()

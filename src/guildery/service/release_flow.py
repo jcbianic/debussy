@@ -18,6 +18,7 @@ the ports (store, settings, GitHub, sessions, wake, refresh, departments, policy
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import secrets
@@ -57,11 +58,18 @@ _REVIEW_ALIAS = {"issue": "follow-up"}
 PROOF_MAX = 300
 _VERSION_ARG = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$")   # ID of the contract, bounded like one_line(..., 40) of the v1
 _HEAD = re.compile(r"^[0-9a-f]{7,40}$", re.I)
+_ASK_KEY = re.compile(r"^[0-9a-f]{10}$")
+_CHOICE = re.compile(r"^(?:[A-D]|later|other)$")
+_DEPT = re.compile(r"^[a-z][a-z0-9_-]{0,19}$")
+_MAIL_THREAD = re.compile(r"^[a-z][a-z0-9]*-[\w.\-]{1,70}$")
+ASK_NOTE_MAX = 3000
+BRIEF_MAX = 2000       # the remark made to the reader
+MAIL_MAX = 4000        # a message: refusing beats cutting it silently
 VERDICTS = ("approve", "changes", "question", "hold", "proof")
 _PROOF_LINE = re.compile(r"(?im)^[ \t>*_-]*preuve[*_]*[ \t]*:[ \t]*(.*?)[ \t*_]*$")   # the `preuve:` line, emphasis and a list marker tolerated
 _PROOF_AXES = {"thème": ["clair", "sombre"], "langue": ["fr", "en"], "appareil": ["desktop", "mobile"]}   # operating/proofs.json's `axes`, when it has none
 KINDS = ("release-plan-add", "release-plan-order", "release-new", "grill-answer", "grill-visual", "grill-message",
-         "review-answer", "line-set", "pr-verdict", "ship-merge")   # the command kinds `command` serves
+         "review-answer", "line-set", "pr-verdict", "ship-merge", "ask-answer", "ask-brief", "mail-send")   # the command kinds `command` serves
 
 
 class ReleaseRefused(Exception):
@@ -125,6 +133,7 @@ class ReleaseFlow:
             "release-plan-add": self._plan_add, "release-plan-order": self._plan_order, "release-new": self._new,
             "grill-answer": self._grill_answer, "grill-visual": self._grill_visual, "grill-message": self._grill_message,
             "review-answer": self._review_answer, "line-set": self._line_set, "pr-verdict": self._pr_verdict, "ship-merge": self._ship_merge,
+            "ask-answer": self._ask_answer, "ask-brief": self._ask_brief, "mail-send": self._mail_send,
         }
 
     # ------------------------------------------------------------------ verbs
@@ -1345,6 +1354,159 @@ class ReleaseFlow:
             return {"task": version}
         finally:
             self._merging.release()
+
+    # -- the Director's mail: an ask's answer, a remark to its reader, a message to a department
+
+    def _ask_text(self, raw: dict, name: str, limit: int, required: bool = False) -> str:
+        v = raw.get(name, "")
+        if not isinstance(v, str):
+            raise _invalid(f"{name} : texte attendu", name)
+        v = v.strip()
+        if required and not v:
+            raise _invalid("message vide" if name == "text" else f"{name} manquant", name)
+        if len(v) > limit:
+            raise _invalid(f"{name} : {limit} caractères au plus", name)
+        return v.replace("\r", "")
+
+    def _ask_key(self, raw: dict) -> str:
+        key = raw.get("key")
+        if not isinstance(key, str) or not _ASK_KEY.match(key):
+            raise _invalid("clé d'ask invalide", "key")
+        return key
+
+    def _open_asks(self) -> list[dict]:
+        """The open entries of bridge/asks.md (`- [ ] <date> <question> — options: A) … / B) … — context: …` and its indented
+        continuation lines, the grammar of bin/lib/asks.py), each {key, date, question, options}; the key is bin/observe's."""
+        entries, cur = [], None
+        for line in self._store.read("bridge/asks.md").splitlines():
+            m = re.match(r"^- \[( |x)\] (.*)$", line)
+            if m:
+                cur = {"done": m.group(1) == "x", "first": m.group(2).strip(), "lines": [m.group(2)]}
+                entries.append(cur)
+            elif cur and (line.startswith("  ") or not line.strip()):
+                cur["lines"].append(line.strip())
+            else:
+                cur = None
+        out = []
+        for e in entries:
+            if e["done"]:
+                continue
+            first = re.sub(r"\s+", " ", " ".join(x for x in e["lines"] if x).strip())
+            date = first[:10] if re.match(r"\d{4}-\d{2}-\d{2}", first) else ""
+            question, _, tail = first[len(date):].strip().partition(" — options:")
+            options_s, options = tail.partition(" — context:")[0].strip(), []
+            for part in re.split(r"\s+/\s+(?=[A-D](?:\)|\s|$))", options_s) if options_s else []:
+                o = re.match(r"([A-D])\)?\s*[:\-—]?\s*(.*)", part.strip(), re.S)
+                if o:
+                    options.append({"key": o.group(1), "label": o.group(2).strip(" .") or o.group(1)})
+            core = re.sub(r"\s*\(answered[^)]*\)", "", e["first"])
+            out.append({"key": hashlib.sha1(core[:90].encode()).hexdigest()[:10], "date": date, "question": question.strip(), "options": options})
+        return out
+
+    def _open_thread(self, subj: str) -> str:
+        """The conversation to write in: the most recently active, not archived, of the subject; else a new `<subject>-YYYYmmdd-HHMMSS` (Paris)."""
+        last: dict[str, str] = {}
+        for m in self._messages():
+            if m["thread"] and _subject(m["thread"]) == subj:
+                last[m["thread"]] = m["at"]
+        for tid in sorted(last, key=last.get, reverse=True):
+            if not self._thread_settings(tid).get("archived"):
+                return tid
+        return f"{subj}-{self._clock().astimezone(PARIS):%Y%m%d-%H%M%S}"
+
+    def _thread_settings(self, thread: str) -> dict:
+        st = self._store.read(f"bridge/conversations/{thread}.json")
+        return st if isinstance(st, dict) else {}
+
+    def _mailed(self, sig: tuple, send: Callable[[], Any]) -> Any:
+        """The duplicate guard, then `send()`; a refusal or a failed write arms nothing."""
+        with self._lock:
+            self._guard(sig, "ce courrier vient d'être envoyé : le maestro le traite")
+            try:
+                out = send()
+            except OSError as e:
+                raise self._unavailable(e)
+            self._mark(sig)
+        return out
+
+    def _ask_answer(self, raw: dict) -> dict:
+        """`ask-answer` {key, choice, note?}: his answer to an open ask, A to D, `later` (not now) or `other` (a note is required); one
+        message in the ask's own conversation `ask-<key>`, where the governor's reply and the follow-up stay on the card."""
+        self._only(raw, ("key", "choice", "note"))
+        key = self._ask_key(raw)
+        choice = raw.get("choice")
+        if not isinstance(choice, str) or not _CHOICE.match(choice):
+            raise _invalid("choix inconnu : A à D, later ou other", "choice")
+        note = self._ask_text(raw, "note", ASK_NOTE_MAX)
+        if choice == "other" and not note:
+            raise _invalid("une note est requise pour une autre réponse", "note")
+
+        def send() -> dict:
+            a = next((x for x in self._open_asks() if x["key"] == key), None)
+            if not a:
+                raise _conflict("ask introuvable (déjà fermée ?)")
+            opt = next((o for o in a["options"] if o["key"] == choice), None)
+            if not a["options"] and not opt:   # options only in the reader's card
+                brief = self._store.read(f"bridge/briefs/{key}.json")
+                opt = next((o for o in (brief.get("options") if isinstance(brief, dict) and brief.get("key") == key else None) or []
+                            if isinstance(o, dict) and o.get("key") == choice), None)
+            if choice == "later":
+                line = "**Pas maintenant.** Garde l'ask ouverte, sans relancer avant que je revienne dessus."
+            elif choice == "other":
+                line = "**Autre réponse** (voir la note)."
+            elif opt:
+                line = f"**{opt['key']}** — {opt['label']}"
+            else:
+                raise _invalid("choix inconnu", "choice")
+            body = f"Réponse à l'ask du {a['date']} : « {_one_line(a['question'], 300)} »\n\n{line}"
+            if note:
+                body += f"\n\nNote : {note}"
+            body += "\n\nCoche l'ask dans bridge/asks.md avec cette réponse, puis applique-la."
+            return {"id": self._post({"ask": key, "answer": choice, "thread": self._open_thread(f"ask-{key}"), "channel": "console"}, body)}
+        self._mailed(("ask-answer", key, choice, note), send)
+        return {"task": key}
+
+    def _ask_brief(self, raw: dict) -> dict:
+        """`ask-brief` {key, note}: « Pas assez clair »: the reader redoes the ask's card with the remark at the next tick (bridge/briefs/<key>.redo)."""
+        self._only(raw, ("key", "note"))
+        key = self._ask_key(raw)
+        note = self._ask_text(raw, "note", BRIEF_MAX, required=True)
+
+        def send() -> None:
+            if (self._home / f"bridge/briefs/{key}.redo").exists():   # the page does not offer the button once the redo is asked
+                raise _conflict("ask introuvable : relecture déjà demandée")
+            if not any(x["key"] == key for x in self._open_asks()):
+                raise _conflict("ask introuvable (déjà fermée ?)")
+            self._store.write(f"bridge/briefs/{key}.redo", note + "\n")
+        self._mailed(("ask-brief", key, note), send)
+        return {"task": key}
+
+    def _mail_send(self, raw: dict) -> dict:
+        """`mail-send` {to, text, thread?}: a message from the Director to a department (or the governor), in a conversation (the most recent
+        of `dept-<to>` when none is named; writing in an archived one takes it out of the archives). A cadrage or a grill is its lead's."""
+        self._only(raw, ("to", "text", "thread"))
+        to = raw.get("to")
+        if not isinstance(to, str) or not _DEPT.match(to):
+            raise _invalid("destinataire invalide", "to")
+        text = self._ask_text(raw, "text", MAIL_MAX, required=True)
+        thread = raw.get("thread")
+        if thread is not None and (not isinstance(thread, str) or not _MAIL_THREAD.match(thread)):
+            raise _invalid("fil invalide", "thread")
+
+        def send() -> str:
+            if to not in {*self._departments(), "governor"}:
+                raise _invalid("destinataire inconnu", "to")
+            th = thread or self._open_thread(f"dept-{to}")
+            if not re.fullmatch(r"[a-z]+-[\w.\-]{1,60}", th):
+                raise _invalid("fil invalide", "thread")
+            st = self._thread_settings(th)
+            if st.get("archived"):   # writing in it takes it out of the archives (sendConv of the page)
+                self._store.write(f"bridge/conversations/{th}.json", {k: v for k, v in st.items() if v and k not in ("archived", "archive_after_summary")})
+            meta = {"to": (self._policy.holder_for(th) or to) if to == "governor" else to, "thread": th}
+            if _subject(th) != "dept-governor":   # the governor's main chat is the Discord one; every other conversation stays in the console
+                meta["channel"] = "console"
+            return self._post(meta, text)
+        return {"task": self._mailed(("mail-send", to, thread or "", text), send)}
 
     # -- the release's own line
 

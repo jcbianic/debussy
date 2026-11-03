@@ -87,6 +87,11 @@ class Policy:
             return lead
         return GOVERNOR if prefix == "grill-topic" else subj[len(prefix) + 1:]
 
+    def holder_for(self, thread: str) -> str:
+        """The department that holds a conversation whoever spoke first (a cadrage, a grill: `holds`), else ""."""
+        entry = self._thread_of(_TICK_SUFFIX.sub("", thread))[1]
+        return self.dept_for(thread) if entry and entry.holds else ""
+
     def voices_for(self, thread: str) -> Tuple[str, ...]:
         entry = self._thread_of(_TICK_SUFFIX.sub("", thread))[1]
         return entry.voices if entry else ()

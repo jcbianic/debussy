@@ -107,6 +107,17 @@ class DeptFor(unittest.TestCase):
                 Policy.from_docs(bad)
 
 
+class HolderFor(unittest.TestCase):
+    def test_a_cadrage_and_a_grill_are_held_by_their_lead_whoever_spoke_first(self):
+        self.assertEqual(REAL.holder_for("scope-1.3.10"), "product")
+        self.assertEqual(REAL.holder_for("grill-1.3.10-20261102-101500"), "product")
+
+    def test_a_conversation_that_holds_nothing_has_no_holder(self):
+        self.assertEqual(REAL.holder_for("dept-qa"), "")
+        self.assertEqual(REAL.holder_for("issue-12"), "")
+        self.assertEqual(REAL.holder_for(""), "")
+
+
 class RoleScope(unittest.TestCase):
     def test_the_roles_of_tests_test_workflows(self):   # role: (item, dept) for a record without scope nor thread
         for role, (items, dept) in {

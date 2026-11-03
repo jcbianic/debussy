@@ -1,13 +1,14 @@
 """F1 : le courrier du Directeur sur l'état factice. Lecture (GET /api/mail, /api/mail/thread/{id}) et écriture (`ask-answer`, `ask-brief`, `mail-send`)
-par les actes de la v1 en processus : mêmes fichiers, mêmes refus, refus sans écriture, doublon de 30 s, session et accès revérifiés."""
+par ReleaseFlow (les fichiers et les refus de la v1) : refus sans écriture, doublon de 30 s, session et accès revérifiés."""
 import json
+import time
 
 import pytest
 from conftest import HOME, message, put
 from test_commands import gw, meta, post, restore, signed_in, tree, wakes, written  # noqa: F401
 
 from guildery_gateway import mail
-from guildery_gateway import release_cmd_mail as g
+from guildery_gateway import releases as rel
 from guildery_gateway import v1
 
 ASK = "- [ ] 2026-10-30 Garder le cache de 20 s ? — options: A) oui / B) non — context: la liste coûte cher\n"
@@ -24,9 +25,9 @@ def mailbox(restore):   # après `restore` : il retire ensuite tout ce que le te
     kept = roster.read_text() if roster.exists() else None   # un autre test a pu le laisser : rendu tel quel
     put("departments/roster.json", json.dumps({"departments": [{"id": "product", "name": "Product"}, {"id": "tech"}, {"id": "governor"}]}))
     put("bridge/asks.md", "# Asks\n\n" + ASK + "- [x] 2026-10-01 Vieille question (answered A)\n")
-    g._recent.clear()
+    rel.reset()   # une garde de doublons vide
     yield
-    g._recent.clear()
+    rel.reset()
     if kept is not None:
         roster.write_text(kept)
 
@@ -170,7 +171,7 @@ def test_send_refusals_write_nothing(body, field, wakes):
 
 def test_a_duplicate_within_30_seconds_is_refused_once(monkeypatch, wakes):
     t = [1000.0]
-    monkeypatch.setattr(g.time, "monotonic", lambda: t[0])
+    monkeypatch.setattr(time, "monotonic", lambda: t[0])
     send = lambda text="Salut": post(gw(), {"kind": "mail-send", "to": "tech", "text": text})   # noqa: E731
     assert send().status_code == 200
     again = send()

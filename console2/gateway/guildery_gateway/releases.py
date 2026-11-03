@@ -136,11 +136,11 @@ def flow() -> ReleaseFlow:
             settings, store = _settings(), StateStore(home)
             workflows = store.read("operating/workflows.json") or settings.operating("workflows")
             policy = Policy.from_docs(workflows, settings.operating("model-policy") or {}, store.read("operating/proofs.json") or settings.operating("proofs"))
-            roster = store.read(settings.get("ROSTER")) if settings.get("ROSTER") else None
+            roster = lambda: (store.read(settings.get("ROSTER")) if settings.get("ROSTER") else None) or {}   # relu à chaque demande
             _flows[key] = ReleaseFlow(
                 store, settings, GhCli(settings.get("INKLYNE_REPO"), timeout=GH_TIMEOUT_S, ttl=0), sessions_gw.service(), home=home,
                 repo=settings.get("INKLYNE_REPO"), policy=policy,
-                departments=lambda: {d["id"] for d in (roster or {}).get("departments", []) if isinstance(d, dict) and d.get("id")},
+                departments=lambda: {d["id"] for d in roster().get("departments", []) if isinstance(d, dict) and d.get("id")},
                 wake=lambda: v1.load().wake(), refresh=_refresh, monotonic=lambda: time.monotonic())
         return _flows[key]
 
