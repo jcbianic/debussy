@@ -8,7 +8,6 @@ import { knowledge, liveToday, toHistRow, type Knowledge } from "~/utils/consump
 
 export type ConsumptionStatus = "loading" | "ready" | "unsupported" | "error";
 const MAX_DAYS = 90;
-const message = (e: unknown) => (e as { data?: { message?: string } }).data?.message ?? (e as Error).message;
 
 export function useConsumptionLive() {
   const gw = useGateway();
@@ -27,15 +26,14 @@ export function useConsumptionLive() {
     loading.value = true;
     const days = wanted.value;
     try {
-      const body = await $fetch<{ days: number; rows: ConsumptionRow[] }>("/api/consumption", { query: { days } });
+      const body = await gw.get<{ days: number; rows: ConsumptionRow[] }>("/api/consumption", { days });
       raw.value = body.rows;
       askedDays.value = days;
       status.value = "ready";
       error.value = null;
     } catch (e) {
-      const code = (e as { statusCode?: number; status?: number }).statusCode ?? (e as { status?: number }).status;
-      if (code === 404) { status.value = "unsupported"; error.value = null; }
-      else { error.value = message(e); if (!raw.value) status.value = "error"; }
+      if (httpStatus(e) === 404) { status.value = "unsupported"; error.value = null; }
+      else { error.value = httpMessage(e); if (!raw.value) status.value = "error"; }
     } finally {
       loading.value = false;
     }

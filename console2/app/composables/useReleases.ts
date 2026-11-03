@@ -69,13 +69,13 @@ export function useReleases() {
   // Lecture au cœur. Le détail d'une release se relit avec la liste (même cadence) tant que l'écran est ouvert.
   async function refresh() {
     if (!live.value) return;
-    try { list.value = await $fetch<ReleasesView>("/api/releases"); error.value = ""; }
-    catch (e) { error.value = (e as { statusMessage?: string; message?: string }).statusMessage ?? (e as Error).message; }
+    try { list.value = await gw.get<ReleasesView>("/api/releases"); error.value = ""; }
+    catch (e) { error.value = httpMessage(e); }
   }
   async function loadDetail(id: string) {
     if (!live.value) return;
-    try { details.value = { ...details.value, [id]: await $fetch<ReleaseDetailView>(`/api/release/${encodeURIComponent(id)}`) }; detailError.value = { ...detailError.value, [id]: "" }; }
-    catch (e) { detailError.value = { ...detailError.value, [id]: (e as { statusMessage?: string; message?: string }).statusMessage ?? (e as Error).message }; }
+    try { details.value = { ...details.value, [id]: await gw.get<ReleaseDetailView>(`/api/release/${encodeURIComponent(id)}`) }; detailError.value = { ...detailError.value, [id]: "" }; }
+    catch (e) { detailError.value = { ...detailError.value, [id]: httpMessage(e) }; }
   }
 
   // Une commande de release au cœur (le BFF répond toujours par un reçu) ; la liste est relue ensuite, que la commande ait réussi ou non
@@ -85,7 +85,7 @@ export function useReleases() {
   async function sendRelease(command: ReleaseCommand): Promise<Receipt> {
     planBusy.value = true;
     try {
-      const receipt = (await $fetch<Receipt>("/api/command", { method: "POST", body: command, headers: { "X-Guildery": "1" }, ignoreResponseError: true })) as Receipt;
+      const receipt = await gw.send(command);
       planError.value = receipt.ok ? "" : `${L.releases.live.orderFailed} · ${refusal(receipt.error)}`;
       await refresh();
       return receipt;
@@ -103,7 +103,7 @@ export function useReleases() {
     launchBusy.value = true;
     launchMessage.value = "";
     try {
-      const receipt = (await $fetch<Receipt>("/api/command", { method: "POST", body: command, headers: { "X-Guildery": "1" }, ignoreResponseError: true })) as Receipt;
+      const receipt = await gw.send(command);
       launchMessage.value = receipt.ok ? L.releases.live.newRelease.done(command.version) : `${L.releases.live.newRelease.failed} · ${refusal(receipt.error)}`;
       await refresh();
       return receipt;

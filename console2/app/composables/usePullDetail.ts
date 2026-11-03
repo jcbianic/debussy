@@ -1,10 +1,10 @@
 import type { PullDiffView, ReleasePullDetailView } from "../../contract-guildery/releases";
 
 const POLL_MS = 20_000;
-const msg = (e: unknown) => (e as { statusMessage?: string; message?: string }).statusMessage ?? (e as Error).message;
 
 // La fiche d'une PR de la release lue au cœur (lecture seule), relue toutes les 20 s tant que la page est ouverte, et son diff à la demande.
 export function usePullDetail(id: () => string, n: () => string) {
+  const gw = useGateway();
   const detail = ref<ReleasePullDetailView | null>(null);
   const error = ref("");
   const missing = ref(false);
@@ -16,15 +16,15 @@ export function usePullDetail(id: () => string, n: () => string) {
   const base = () => `/api/release/${encodeURIComponent(id())}/pr/${encodeURIComponent(n())}`;
 
   async function load() {
-    try { detail.value = await $fetch<ReleasePullDetailView>(base()); error.value = ""; missing.value = false; }
-    catch (e) { missing.value = (e as { statusCode?: number }).statusCode === 404; error.value = msg(e); }
+    try { detail.value = await gw.get<ReleasePullDetailView>(base()); error.value = ""; missing.value = false; }
+    catch (e) { missing.value = httpStatus(e) === 404; error.value = httpMessage(e); }
     now.value = Date.now();
   }
   async function loadDiff(c?: "3" | "fn" | "all") {
     if (c) ctx.value = c;
     diffBusy.value = true; diffError.value = "";
-    try { diff.value = await $fetch<PullDiffView>(`${base()}/diff`, { query: { ctx: ctx.value } }); }
-    catch (e) { diff.value = null; diffError.value = msg(e); }
+    try { diff.value = await gw.get<PullDiffView>(`${base()}/diff`, { ctx: ctx.value }); }
+    catch (e) { diff.value = null; diffError.value = httpMessage(e); }
     diffBusy.value = false;
   }
   function start(): () => void {

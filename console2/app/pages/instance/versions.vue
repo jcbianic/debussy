@@ -9,10 +9,7 @@ async function run(name: string) {
   const r = await update("core");
   toast.add(r.ok ? { title: `Mise à jour de ${name}`, description: "La nouvelle version est construite à côté ; le cœur et la console basculent quand elle est prête.", icon: "i-lucide-download", color: "info" } : { title: "Mise à jour impossible", description: r.error.message, icon: "i-lucide-triangle-alert", color: "warning" });
 }
-type Bg = { active: { release: string; port: number } | null; candidate?: { release: string; ready: boolean; status: string; step?: string; error?: string } | null; swap?: { release: string } | null; history?: { release: string; at: string; state: string; note?: string }[] };
-const bg = ref<Bg | null>(null);
-async function poll() { try { bg.value = await $fetch<Bg>("/__bg/state", { retry: 0 }); } catch { bg.value = null; } }
-usePoll(poll, 2000);
+const { bg } = useSupervisor();
 const stateLabel = { active: "Sert le trafic", standby: "En attente (retour arrière)", building: "Build en cours", failed: "Échec", "rolled-back": "Bascule annulée" } as const;
 const STEP = { checkout: "récupération du code", "core-deps": "dépendances du cœur", "console-install": "dépendances de la console", "console-build": "build de la console", verify: "vérification à blanc", swap: "bascule" } as Record<string, string>;
 </script>

@@ -4,6 +4,7 @@ import { sendShipMerge } from "~/utils/shipMerge";
 
 export function useShipMerge() {
   const rel = useReleases();
+  const gw = useGateway();
   const busy = useState<string>("ship-merge-busy", () => "");
   const message = useState<string>("ship-merge-message", () => "");
   const failed = useState<boolean>("ship-merge-failed", () => false);
@@ -14,7 +15,7 @@ export function useShipMerge() {
     busy.value = id;
     message.value = L.releases.ship.merging;
     failed.value = false;
-    const receipt = await sendShipMerge((command) => $fetch<unknown>("/api/command", { method: "POST", body: command, headers: { "X-Guildery": "1" }, ignoreResponseError: true }), id, head);
+    const receipt = await sendShipMerge((command) => gw.send(command), id, head);
     busy.value = "";
     failed.value = !receipt.ok;
     message.value = receipt.ok ? L.releases.ship.mergeDone : `${L.releases.ship.mergeFailed} : ${receipt.error.message}`;

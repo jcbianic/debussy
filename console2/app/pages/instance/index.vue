@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import type { EffectiveSettingsView, SettingsSchemaView } from "@contract";
-import type { SettingRow } from "~/utils/settings";
 const { gw, instance } = useConsole();
 const name = computed(() => brandNameOf(gw.snapshot.value));
 useHead({ title: computed(() => `Instance · ${name.value}`) });
@@ -14,19 +12,7 @@ const tab = computed(() => String(route.query.s ?? "general"));
 // `settings-read` (lu au cœur, en lecture seule). Profils de session et extensions viennent de données simulées : on ne les affiche pas.
 const live = computed(() => useState("data-source").value === "live");
 const reads = computed(() => live.value && gw.provides("settings-read"));
-const general = ref<SettingRow[] | null>(null);
-const generalError = ref("");
-async function readGeneral() {
-  try {
-    const [schema, settings] = await Promise.all([$fetch<SettingsSchemaView>("/api/settings/schema"), $fetch<EffectiveSettingsView>("/api/settings")]);
-    general.value = settingRows(schema, settings, "general");
-    generalError.value = "";
-  } catch (e) {
-    general.value = null;
-    generalError.value = (e as { data?: { message?: string } }).data?.message ?? (e as Error).message;
-  }
-}
-onMounted(() => watch(reads, (on) => { if (on) void readGeneral(); }, { immediate: true }));
+const { rows: general, error: generalError } = useGeneralSettings(reads);
 const soon = computed(() => live.value && tab.value !== "skin" && !(tab.value === "general" && reads.value && !generalError.value));
 const soonTitle = computed(() => ({ general: "Général", profiles: "Profils de session", ext: "Extensions" } as Record<string, string>)[tab.value] ?? "Réglages");
 const soonText = computed(() => tab.value === "general" && generalError.value

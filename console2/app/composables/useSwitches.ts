@@ -18,10 +18,10 @@ export function useSwitches() {
   async function read() {
     if (!live.value) return;
     try {
-      view.value = await $fetch<SwitchesView>("/api/switches");
+      view.value = await gw.get<SwitchesView>("/api/switches");
       error.value = "";
     } catch (e) {
-      error.value = (e as { data?: { message?: string } }).data?.message ?? (e as Error).message;
+      error.value = httpMessage(e);
     }
   }
 

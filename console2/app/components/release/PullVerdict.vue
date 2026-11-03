@@ -1,24 +1,15 @@
 <script setup lang="ts">
 // Le verdict du Directeur sur une PR de la release (commande `pr-verdict`, = /api/pr de la v1). Un envoi à la fois ; le reçu d'un refus est
 // affiché tel quel (message de la v1) ; au reçu `ok` la fiche est relue par la page (`done`).
-import { NOTE_REQUIRED, PR_VERDICT_CHOICES, prVerdictCommand, sendPrVerdict, type PrVerdictChoice } from "~/utils/prVerdict";
+import { NOTE_REQUIRED, PR_VERDICT_CHOICES, type PrVerdictChoice } from "~/utils/prVerdict";
 const props = defineProps<{ id: string; pr: number }>();
 const emit = defineEmits<{ done: [] }>();
 const V = L.releases.pull.verdictForm;
 const choice = ref<PrVerdictChoice | null>(null);
 const note = ref("");
-const busy = ref(false);
-const message = ref("");
-const failed = ref(false);
+const { busy, message, failed, submit: send } = usePrVerdict();
 async function submit() {
-  const r = prVerdictCommand(props.id, props.pr, choice.value, note.value);
-  if ("field" in r) { failed.value = true; message.value = r.field === "note" ? V.needNote : V.pick; return; }
-  busy.value = true; failed.value = false; message.value = V.sending;
-  const receipt = await sendPrVerdict((command) => $fetch<unknown>("/api/command", { method: "POST", body: command, headers: { "X-Guildery": "1" }, ignoreResponseError: true }), r.command);
-  busy.value = false;
-  failed.value = !receipt.ok;
-  message.value = receipt.ok ? V.sent : `${V.failed} : ${receipt.error.message}`;
-  if (receipt.ok) { choice.value = null; note.value = ""; emit("done"); }
+  if (await send(props.id, props.pr, choice.value, note.value)) { choice.value = null; note.value = ""; emit("done"); }
 }
 </script>
 

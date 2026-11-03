@@ -2,6 +2,7 @@
 import { parseSnapshot, type Command, type CommandKind, type FutureFeature, type Receipt, type SettingsFeature, type Snapshot } from "@contract";
 import { getCurrentInstance, isReactive, markRaw, toRaw } from "vue";
 
+import type { ReleaseCommand } from "../../contract-guildery/releases";
 import { isDelta, reconcile } from "../../wire/delta";
 import { hasFeature, providesFeature } from "../utils/features";
 import { applyPending, createOptimistic, type Pending } from "../utils/optimistic";
@@ -56,7 +57,7 @@ export function useGateway() {
     try {
       adopt(parseSnapshot(await $fetch("/api/state")));
     } catch (e) {
-      error.value = (e as { data?: { message?: string }; message?: string }).data?.message ?? (e as Error).message;
+      error.value = httpMessage(e);
     }
   }
 
@@ -157,7 +158,7 @@ export function useGateway() {
     };
   }
 
-  async function post(command: Command): Promise<Receipt> {
+  async function post(command: Command | ReleaseCommand): Promise<Receipt> {
     try {
       // Le BFF répond toujours par un reçu, même pour un refus (400, 409, 501, 503).
       return (await $fetch<Receipt>("/api/command", { method: "POST", body: command, headers: { "X-Guildery": "1" }, ignoreResponseError: true })) as Receipt;
@@ -180,10 +181,13 @@ export function useGateway() {
   });
   const sending = (task: string) => pending.value.some((p) => p.task === task);
 
-  async function send(command: Command): Promise<Receipt> {
+  async function send(command: Command | ReleaseCommand): Promise<Receipt> {
     if (command.kind === "verdict" && optimistic) return optimistic.run(command.task, command.verdict, command.note, () => post(command));
     return post(command);
   }
+
+  // Lecture d'une route du BFF (`/api/*`) : le seul point par où le front lit le cœur. Les erreurs sont celles de `$fetch` (`httpStatus`, `httpMessage`).
+  const get = <T>(path: string, query?: Record<string, string | number>): Promise<T> => $fetch<T>(path, query ? { query } : undefined) as Promise<T>;
 
   // Vrai cœur (CONSOLE_CORE_URL) ou démo mock : les écrans simulés n'existent que dans la démo.
   const dataSource = useState<"live" | "mock">("data-source", () => "mock");
@@ -194,5 +198,5 @@ export function useGateway() {
   const provides = (feature: SettingsFeature) => providesFeature(snapshot.value, feature);
   const can = (kind: CommandKind) => !!snapshot.value?.capabilities.includes(kind);
 
-  return { snapshot, status, error, lastAt, live, refresh, connect, send, sending, has, provides, can };
+  return { snapshot, status, error, lastAt, live, refresh, connect, get, send, sending, has, provides, can };
 }

@@ -21,21 +21,20 @@ export function useMail() {
 
   async function refresh() {
     if (!gw.live.value) return;
-    try { view.value = await $fetch<MailView>("/api/mail"); served.value = true; error.value = ""; }
+    try { view.value = await gw.get<MailView>("/api/mail"); served.value = true; error.value = ""; }
     catch (e) {
-      const status = (e as { statusCode?: number }).statusCode;
-      if (status === 404) served.value = false;
-      else error.value = (e as { statusMessage?: string; message?: string }).statusMessage ?? (e as Error).message;
+      if (httpStatus(e) === 404) served.value = false;
+      else error.value = httpMessage(e);
     }
   }
 
   async function loadThread(id: string) {
     if (!gw.live.value || !id) return;
-    try { threads.value = { ...threads.value, [id]: await $fetch<MailThreadView>(`/api/mail/thread/${encodeURIComponent(id)}`) }; threadError.value = ""; }
+    try { threads.value = { ...threads.value, [id]: await gw.get<MailThreadView>(`/api/mail/thread/${encodeURIComponent(id)}`) }; threadError.value = ""; }
     catch (e) {
       // 404 : une conversation à venir (aucun message encore) n'est pas une panne.
-      if ((e as { statusCode?: number }).statusCode === 404) { const { [id]: _gone, ...rest } = threads.value; threads.value = rest; threadError.value = ""; }
-      else threadError.value = (e as { statusMessage?: string; message?: string }).statusMessage ?? (e as Error).message;
+      if (httpStatus(e) === 404) { const { [id]: _gone, ...rest } = threads.value; threads.value = rest; threadError.value = ""; }
+      else threadError.value = httpMessage(e);
     }
   }
 
@@ -43,7 +42,7 @@ export function useMail() {
   async function send(command: ReleaseCommand, thread?: string): Promise<Receipt> {
     busy.value = true;
     try {
-      const receipt = (await $fetch<Receipt>("/api/command", { method: "POST", body: command, headers: { "X-Guildery": "1" }, ignoreResponseError: true })) as Receipt;
+      const receipt = await gw.send(command);
       await Promise.all([refresh(), thread ? loadThread(thread) : Promise.resolve()]);
       return receipt;
     } catch (e) {

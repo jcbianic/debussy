@@ -19,11 +19,11 @@ export function useHost() {
     if (loading.value) return;
     loading.value = true;
     try {
-      sample.value = await $fetch<HostView>("/api/host");
+      sample.value = await gw.get<HostView>("/api/host");
       error.value = null;
     } catch (e) {
       // Un échantillon périmé reste affiché avec son âge ; l'erreur est dite, jamais une valeur inventée.
-      error.value = (e as { data?: { message?: string } }).data?.message ?? (e as Error).message;
+      error.value = httpMessage(e);
     } finally {
       loading.value = false;
     }

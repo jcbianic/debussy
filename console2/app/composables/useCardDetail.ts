@@ -79,7 +79,7 @@ export function useCardDetail(task: Ref<string> | string) {
     const prev = core.value[task];
     core.value = { ...core.value, [task]: { ...prev, at: prev?.at ?? Date.now(), loading: true } };
     try {
-      const view = await $fetch<CardDetailView>(`/api/card/${encodeURIComponent(task)}`);
+      const view = await gw.get<CardDetailView>(`/api/card/${encodeURIComponent(task)}`);
       core.value = { ...core.value, [task]: { view, at: Date.now(), loading: false } };
     } catch (e) {
       const err = e as { data?: { message?: string }; statusMessage?: string; message?: string };
