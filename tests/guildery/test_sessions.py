@@ -17,6 +17,8 @@ sys.path.insert(0, str(ROOT / "src"))
 from guildery.domain.policy import Policy  # noqa: E402
 from guildery.repository.agent_fake import FakeAgent  # noqa: E402
 from guildery.repository.agent_runner import Context  # noqa: E402
+from guildery.repository.github_fake import FakeGithub  # noqa: E402
+from guildery.repository.host_fake import FakeHost  # noqa: E402
 from guildery.repository.settings import Settings  # noqa: E402
 from guildery.repository.state_store import PARIS, StateStore  # noqa: E402
 from guildery.service.ledger import Ledger  # noqa: E402
@@ -31,6 +33,9 @@ BUILD_MODEL="default" BUILD_EFFORT="high" BUILD_ALERT_USD="10" BUILD_HARD_USD="3
 WEEKLY_HARD_PCT="95"
 FIVE_HOUR_HOLD_PCT="90"
 FIVE_HOUR_FRUGAL_PCT="40"
+SPAWN_GAP_S="0"
+DRIVE_VERIFY_QUEUE_MAX="4" DRIVE_LOAD_PER_CORE_MAX="3" DRIVE_CPU_WAIT_MAX="50"
+POOL_MAX="13" IMPROVE_MAX="3"
 '''
 POLICY = {"_doc": "x", "grill": {"model": "slow", "effort": "high"}, "improve": {"model": "default", "effort": "high"},
           "compact": {"effort": "high"}}
@@ -46,6 +51,20 @@ BASH_FINISHED = {
     "result": "Done.", "context_tokens": 48379, "model_id": "claude-sonnet-5-5", "context_window": 1000000}
 
 
+class FakeGit:
+    """A checkout that says its branch and whether it follows origin (`why`: what `follow` answers)."""
+
+    def __init__(self, branch: str = "", why: str = ""):
+        self._branch, self.why, self.followed = branch, why, []
+
+    def branch(self) -> str:
+        return self._branch
+
+    def follow(self, branch: str) -> str:
+        self.followed.append(branch)
+        return self.why
+
+
 class Case(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -53,7 +72,15 @@ class Case(unittest.TestCase):
         self.home = Path(tmp.name)
         self.now = NOW.astimezone(PARIS)
         self.slept = []
+        (self.home / "runtime/verify/queue").mkdir(parents=True)
         self.agent = FakeAgent()
+        self.host = FakeHost()
+        self.github = FakeGithub("o/inklyne")
+        self.live = set()            # the pids that are alive
+        self.shells = []             # the commands of the Guildery the service ran
+        self.shell_answers = {}      # a command's basename -> (code, output)
+        self.warned = []             # what went to the caller's stderr
+        self.branches = {}           # cwd -> FakeGit
         self.build()
 
     def build(self, conf: str = CONF, policy=POLICY):
@@ -66,7 +93,15 @@ class Case(unittest.TestCase):
         ledger = Ledger(store, settings, home=self.home, clock=lambda: self.now)
         self.store = store
         self.svc = Sessions(store, settings, self.agent, ledger, home=self.home, policy=Policy.from_docs({"version": 1, "threads": {}, "roles": [], "topic_owners": [], "issue_gestures": {}}, policy),
-                            clock=lambda: self.now, sleep=self.sleep)
+                            clock=lambda: self.now, sleep=self.sleep, host=self.host, github=self.github, git=self.git,
+                            shell=self.shell, alive=lambda pid: pid in self.live, environ={}, warn=self.warned.append)
+
+    def git(self, cwd):
+        return self.branches.setdefault(cwd, FakeGit())
+
+    def shell(self, argv, env=None):
+        self.shells.append(list(argv))
+        return self.shell_answers.get(Path(argv[0]).name, (0, ""))
 
     def sleep(self, s):
         self.slept.append(s)
@@ -259,7 +294,7 @@ class Settling(Case):
         self.agent.vanish(s.id)
         lost = self.svc.list(status="lost")[0]
         self.assertEqual(lost.id, s.id)
-        self.assertIn("gone without finishing", lost.raw["lost_cause"])
+        self.assertIn("gone without _finish", lost.raw["lost_cause"])
         t = self.svc.open("y", "p")
         self.svc.stop(t.id)
         self.agent.finish(t.id, result="late")
@@ -325,7 +360,7 @@ class Tell(Case):
         self.end(t, result="ok")
         with self.assertRaises(SessionError) as c:   # a PAUSE holds a resume too; the message stays queued
             self.svc.tell(t.id, "hello")
-        self.assertEqual(c.exception.code, 3)
+        self.assertEqual(c.exception.code, 1)   # as bash: the resume failed, the messages stay queued
         self.assertEqual(len(list((self.home / "runtime/tell" / t.id).glob("*.md"))), 1)
 
 

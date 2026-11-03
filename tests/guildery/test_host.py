@@ -78,6 +78,30 @@ class SystemdTest(unittest.TestCase):
         self.assertEqual((m.mem_total, m.swap_total, m.cpu_percent), (0, None, 0.0))
 
 
+class LoadTest(unittest.TestCase):
+    """What the gate of a new chantier reads: load per core and the CPU pressure, and when the machine booted."""
+
+    def test_the_cpu_pressure_is_the_some_line_avg60_and_absent_without_psi(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d)
+            ld = Systemd(proc=p, run=Cmds()).load()
+            self.assertEqual((ld.psi, ld.cpu_wait), (False, None))
+            self.assertIsNotNone(ld.load1)
+            (p / "pressure").mkdir()
+            (p / "pressure/cpu").write_text("some avg10=1.00 avg60=42.50 avg300=3.00 total=1\nfull avg10=0.00 avg60=9.00 avg300=0.00 total=0\n")
+            self.assertEqual((Systemd(proc=p, run=Cmds()).load().psi, Systemd(proc=p, run=Cmds()).load().cpu_wait), (True, 42.5))
+            (p / "pressure/cpu").write_text("garbled\n")
+            self.assertEqual((Systemd(proc=p, run=Cmds()).load().psi, Systemd(proc=p, run=Cmds()).load().cpu_wait), (True, None))
+        self.assertEqual(Launchd(run=Cmds()).load().psi, False)
+
+    def test_boot_time_from_uptime_then_sysctl(self):
+        h = Systemd(run=Cmds({"uptime -s": (0, "2026-11-01 08:30:15\n")}))
+        self.assertEqual(h.boot_time().strftime("%Y-%m-%d %H:%M:%S"), "2026-11-01 08:30:15")
+        mac = Systemd(run=Cmds({"uptime -s": (1, ""), "sysctl -n kern.boottime": (0, "{ sec = 1759700000, usec = 12 } Sun Oct  5 2025\n")}))
+        self.assertEqual(int(mac.boot_time().timestamp()), 1759700000)
+        self.assertIsNone(Systemd(run=Cmds({"uptime -s": (1, ""), "sysctl": (1, "")})).boot_time())
+
+
 class LaunchdTest(unittest.TestCase):
     def test_labels_and_kickstart(self):
         c = Cmds()

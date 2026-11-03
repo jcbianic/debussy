@@ -5,15 +5,18 @@ stays down after a restart); every call is recorded in `calls`. `metrics` answer
 """
 from __future__ import annotations
 
-from guildery.repository.host import Metrics, stack_unit
+from datetime import datetime
+from typing import Optional
+
+from guildery.repository.host import Load, Metrics, stack_unit
 
 IDLE = Metrics(name="fake", os="Fake 1", cores=4, cpu_percent=0.0, load=(0.0, 0.0, 0.0), mem_total=8 * 1024 ** 3,
                mem_available=4 * 1024 ** 3, swap_total=None, swap_free=None, disk_free=100 * 1024 ** 3)
 
 
 class FakeHost:
-    def __init__(self, up=(), broken=(), reading: Metrics = IDLE):
-        self.up, self.broken, self.reading = set(up), set(broken), reading
+    def __init__(self, up=(), broken=(), reading: Metrics = IDLE, load: Load = Load(0.0, 4), boot: Optional[datetime] = None):
+        self.up, self.broken, self.reading, self._load, self.booted = set(up), set(broken), reading, load, boot
         self.calls: "list[tuple]" = []
 
     def start(self, unit: str) -> bool:
@@ -35,6 +38,12 @@ class FakeHost:
 
     def metrics(self) -> Metrics:
         return self.reading
+
+    def load(self) -> Load:
+        return self._load
+
+    def boot_time(self) -> Optional[datetime]:
+        return self.booted
 
     def stack_up(self, release: str) -> bool:
         return stack_unit(release) in self.up

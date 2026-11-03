@@ -4,45 +4,61 @@ One place for what bin/guildery (`spawn`, `tell`, `stop`, `reconcile`, `_finish`
 and its readers (bin/console's /api/session, the gateway, bin/lib/factory.py) each did on their own:
 
   open(role, prompt, ...)   start a session, or resume one (`resume=<id>`): may it start (flag files,
-                            quota), its model and effort by role, its budget and alert, its scope
-                            (items, release, department), its record, then the run
+                            quota, the gap between chantiers and the machine's load, the pool of improve-*
+                            sessions, a release put on hold), its model and effort by role, its budget and
+                            alert, its scope (items, release, department), its record, then the run (on the
+                            machine, or `cloud=True` in Claude Code's cloud); a chantier that must wait goes
+                            into runtime/spawn-queue/ (SessionError 3)
   tell(id, message)         the Director's message to a session: queued while a run of it goes, one
-                            resume with what waits once none does
+                            resume with what waits once none does; a cloud session gets it at once
   output(id)                what it did: the last steps of its transcript (200 in its last 8 MB), its
                             result, what it cost so far
-  stop(id)                  end it now
-  list(status, ...)         the records, newest first, those whose process died settled first
-  wait(id, timeout_s)       until its run is over (settled as it ends)
+  stop(id)                  end it now (a cloud session: its record; the governor is told to archive it)
+  list(status, ...)         the records, newest first, those whose process died settled first (what
+                            `bin/guildery reconcile` did: the ones that vanished are `lost`)
+  wait(id, timeout_s)       until its run is over
 
 A session is `runtime/sessions/<id>.json` (under `<id>.json.lock`, the lock bin/guildery's `update`
 takes): the same fields as the ones bin/guildery writes, so the tick, the console and the gateway read
 either. A resume is a new record (`resumed_from`) on the same Claude session (`session`). The agent
 itself is a port (`repository.agent_runner.AgentRunner`): nothing here knows `claude`'s command line.
 
-A run that ended is *settled* when it is next looked at (output, list, wait): its cost, turns, tokens,
-result and context are copied from the stream into the record, the messages that waited for it are
-delivered; a process that disappeared with no exit code is `lost`. A running record is also where the
-budget alert fires (once: `budget_alert`, one mail to the governor).
+The end of a run is settled by the run's own supervisor, the detached process that waits for claude: it calls
+`control.finish` (cost, turns, tokens, result, `budget_exceeded`, context copied from the stream into the record;
+what the session left running reaped, its place in the pool freed; the messages that waited for it delivered; the
+Director warned of a full context; the tick's follow-up; the review of a finished builder), with no reader needed.
+A reader (output, list, wait) that finds a run over and its record still running settles it the same way: a
+fallback for a supervisor that died; a process that disappeared with no exit code is `lost`. A running record is
+also where the budget alert fires (once: `budget_alert`, one mail to the governor).
 
-Not here, still bash (bin/guildery): the queue of chantiers waiting for SPAWN_GAP_S and the machine,
-the pool of improve-* sessions, cloud sessions, reaping what a session left running, the context
-warning to the Director, the tick's follow-up and the review of a finished builder.
+The private modules beside it hold the rest: `_spawn_queue` (who may start now: gap, machine, queue, pool),
+`_cloud` (the cloud builders and their watcher), `_followups` (what happens when a run ends; `control`, the
+verbs the supervisor and the operator call by name).
 """
 from __future__ import annotations
 
+import json
+import os
 import re
 import time
 import uuid
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Mapping, Optional, Sequence
 
 from guildery.domain import limits
 from guildery.domain.policy import Policy
-from guildery.repository.agent_runner import AgentRunner, Events, Launch, Ref, Step
+from guildery.repository.agent_runner import AgentRunner, ClaudeCli, Events, Launch, Ref, Step
+from guildery.repository.git import Git
+from guildery.repository.github import GhCli, Github
+from guildery.repository.host import Host, for_platform
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import PARIS, StateStore
+from guildery.service._cloud import Cloud
+from guildery.service._followups import Control, Followups, run_shell
+from guildery.service._spawn_queue import SpawnQueue
 from guildery.service.ledger import Ledger
 
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
@@ -126,30 +142,71 @@ class Sessions:
 
     def __init__(self, store: StateStore, settings: Settings, runner: AgentRunner, ledger: Ledger, *,
                  home: Path | str, policy: Policy | None = None,
-                 clock: Callable[[], datetime] | None = None, sleep: Callable[[float], None] = time.sleep):
+                 clock: Callable[[], datetime] | None = None, sleep: Callable[[float], None] = time.sleep,
+                 code: Path | str | None = None, host: Host | None = None, github: Github | None = None, git: Callable[[str], Git] = Git,
+                 shell: Callable[..., "tuple[int, str]"] = run_shell, alive: Callable[[int], bool] | None = None,
+                 environ: Mapping[str, str] | None = None, warn: Callable[[str], None] = lambda text: None):
+        """`home`: the state (runtime/, operating/, bridge/), `code`: the tree whose bin/ holds the scripts; `host`: the machine's load for the gate of a new chantier (none: not read); `github`: the cloud watcher's
+        and the review's reads; `git(cwd)`: a checkout; `shell(argv)`: runs a command of the Guildery (bin/tick,
+        bin/pr-review) for (code, output); `alive(pid)`; `environ`: what a send reads its caller from; `warn`:
+        where the notices meant for the caller's stderr go."""
         self._store, self._settings, self._runner, self._ledger = store, settings, runner, ledger
         self._home = Path(home)
+        self._code = Path(code) if code else self._home   # where bin/ is (the tree), the home being the state
         self._policy = policy
         self._clock = clock or (lambda: datetime.now(PARIS))
         self._sleep = sleep
-        runtime = Path(settings.get("RUNTIME") or self._home / "runtime")
+        self._host, self._github, self._git, self._shell = host, github, git, shell
+        self._alive, self._environ, self._warn = alive or _alive, environ if environ is not None else {}, warn
+        self._runtime = runtime = Path(settings.get("RUNTIME") or self._home / "runtime")
         self._dir = Path(settings.get("SESSIONS") or runtime / "sessions")
+        self._logs = Path(settings.get("LOGS") or runtime / "logs")
         self._tell = runtime / "tell"
         self._mail = Path(settings.get("MAILBOXES") or runtime / "mailboxes")
+        self._inbox = Path(settings.get("INBOX") or self._home / "bridge/inbox")
+        self._outbox = Path(settings.get("OUTBOX") or self._home / "bridge/outbox")
         self._seen: dict[str, tuple[int, int, dict]] = {}   # file -> (mtime_ns, size, the record of a session that ended)
+        self._queue = SpawnQueue(store, settings, host, self._records, runtime=runtime, home=self._home, clock=self._clock, alive=self._alive)
+        self._cloud = Cloud(self)
+        self._followups = Followups(self)
+        self.control = Control(self)
+
+    @classmethod
+    def for_tree(cls, code_root: Path | str, environ: Mapping[str, str] | None = None,
+                 warn: Callable[[str], None] = lambda text: None) -> "Sessions":
+        """The service on the real adapters (bin/guildery's own): guildery.conf of the tree `code_root` (its GUILDERY_HOME
+        the state), `claude` and `gh` of the PATH, git, this machine's host and service manager. The runs it starts call
+        back `<code_root>/bin/guildery` (the supervisor's `_watch` and `_finish`, the cloud watcher)."""
+        env = dict(os.environ if environ is None else environ)
+        code_root = Path(code_root)
+        settings = Settings.load(code_root, env)
+        state = Path(settings.get("GUILDERY_HOME") or code_root)
+        store = StateStore(state)
+        runtime = Path(settings.get("RUNTIME") or state / "runtime")
+        omp = env.get("PI_CODING_AGENT_DIR") or str(Path(env.get("HOME", "~")).expanduser() / ".omp/agent")
+        runner = ClaudeCli(settings.get("LOGS") or runtime / "logs", settings.get("CLAUDE_DIR") or Path("~/.claude").expanduser(),
+                           json.loads(settings.get("MODEL_PRICES") or "{}"), omp_dir=omp, control=[str(code_root / "bin/guildery")])
+        return cls(store, settings, runner, Ledger(store, settings, home=state, git=Git(state, timeout=10)), home=state, code=code_root,
+                   host=for_platform(state), github=GhCli(settings.get("INKLYNE_REPO"), ttl=0), environ=env, warn=warn)
 
     # ------------------------------------------------------------------ open
 
     def open(self, role: str, prompt: str, *, cwd: str = "", model: str = "", effort: str = "",
              budget_usd: float | None = None, alert_usd: float | None = None, tools: str | None = None,
              thread: str = "", items: tuple = (), release: str = "", dept: str = "", resume: str = "",
-             force: bool = False, force_unknown: bool = False) -> Session:
+             force: bool = False, force_unknown: bool = False, cloud: bool = False, queued: str = "",
+             replay: Sequence[str] = ()) -> Session:
         """Start a session of `role` on `prompt`, or, with `resume=<id>`, continue that session in place
         (its cwd, model and scope unless given; refused while a run of it goes: use `tell`).
         `model`: scout | default | slow; `tools`: the tools it may use ("read,write", "": none).
-        Raises SessionError: 2 invalid, 3 refused by the limits (a flag file, the quota, a release
-        put on hold; `force` lifts only the pace, never a PAUSE, a hard stop, an unknown quota or
-        NO_BUILD/NO_IMPROVE), 4 a run of that session goes."""
+        `cloud`: a builder in Claude Code's cloud, from `cwd` (a checkout whose branch is on GitHub): never held by
+        the gap, the machine or the queue, no budget cap. `queued`: the start of a waiting entry of
+        runtime/spawn-queue/ (bin/spawn-drain): held again, it stays there, not queued twice. `replay`: the
+        options (the caller's words) a queued start replays.
+        Raises SessionError: 2 invalid, 3 refused by the limits (a flag file, the quota, a release put on hold, a
+        full pool: its Go is queued; a chantier that must wait for the gap, the machine or the ones before it: it is
+        queued; `force` lifts only the pace and the queue, never a PAUSE, a hard stop, an unknown quota or
+        NO_BUILD/NO_IMPROVE), 4 a run of that session goes (or a cloud session may still work that branch)."""
         if not role or role.startswith("-"):
             raise SessionError("refusing to spawn: role must not start with '-'", 2)
         if effort and effort not in EFFORTS:
@@ -157,13 +214,28 @@ class Sessions:
         if alert_usd is not None and alert_usd < 0:
             raise SessionError(f"invalid alert: {alert_usd}", 2)
         prev = self._record(self._resolve(resume)) if resume else None
-        if prev is not None and prev.get("agent") == "claude-cloud":
-            raise SessionError(f"refusing to resume {prev['id']}: a cloud session, it takes a message instead", 2)
+        if resume and (cloud or (prev or {}).get("agent") == "claude-cloud"):
+            raise SessionError(f"refusing to resume {prev['id']}: a cloud session, it takes a message instead: guildery tell {prev['id']} -- …", 2)
         verdict = limits.allow(limits.Action("spawn", role=role, thread=thread, force=force, force_unknown=force_unknown),
                                self._snapshot())
         if isinstance(verdict, limits.Refused):
             raise SessionError(f"refusing to spawn {role}: {verdict.reason}; wait for it, don't retry", 3, verdict.cause)
+        mark: Optional[Path] = None
+        if role.startswith("improve-"):
+            workers = sum(1 for r in self._records() if r.get("status") == "running" and r.get("worker") is True)
+            mark, why = self._queue.pool_admit(role, workers, os.getpid())
+            if mark is None:
+                raise SessionError(f"refusing to spawn {role}: {why}", 3, "POOL")
+        try:
+            return self._open(role, prompt, cwd, model, effort, budget_usd, alert_usd, tools, thread, items, release, dept,
+                              prev, force, cloud, queued, replay, mark)
+        except BaseException:
+            if mark is not None:
+                mark.unlink(missing_ok=True)
+            raise
 
+    def _open(self, role, prompt, cwd, model, effort, budget_usd, alert_usd, tools, thread, items, release, dept,
+              prev, force, cloud, queued, replay, mark) -> Session:
         policy = self._model_of(role)
         model_role = model or policy[0] or (prev or {}).get("model_role") or "default"
         effort = effort or policy[1]
@@ -174,15 +246,6 @@ class Sessions:
         if prev is not None and not _is_build(role):
             budget = budget if budget is not None else prev.get("budget_usd")
             alert = alert if alert is not None else prev.get("alert_usd")
-        if _is_build(role):
-            alert = self._settings.number("BUILD_ALERT_USD", 0) if self._settings.get("BUILD_ALERT_USD") else None
-            if budget is None and self._settings.get("BUILD_HARD_USD"):
-                budget = self._settings.number("BUILD_HARD_USD")
-        elif alert is None and budget is None and self._settings.get("SESSION_BUDGET_USD"):
-            budget = self._settings.number("SESSION_BUDGET_USD")
-        model_id = self._settings.get(f"MODEL_{model_role}")
-        if not model_id:
-            raise SessionError(f"unknown model role: {model_role}", 2)
 
         key, osession, carry, transcript = "", "", "", None
         if prev is not None:
@@ -195,45 +258,92 @@ class Sessions:
                 osession = key
             else:
                 carry = _carry(prev)
+        # A branch whose cloud session may still be working is not started again: two sessions would write it.
+        if cloud:
+            live = self._cloud.live(cwd)
+            if live:
+                sid, url = live.split(" ", 1)
+                branch = self._git(cwd).branch()
+                raise SessionError(f"refusing to start {branch} in the cloud again: the cloud session of record {sid} may still live and write it "
+                                   f"({url}). guildery tell {sid} -- … to go on with it; or archive it on claude.ai/code, then guildery archived {sid}", 4)
+        if _is_build(role):
+            alert = self._settings.number("BUILD_ALERT_USD", 0) if self._settings.get("BUILD_ALERT_USD") else None
+            if budget is None and self._settings.get("BUILD_HARD_USD"):
+                budget = self._settings.number("BUILD_HARD_USD")
+        elif alert is None and budget is None and self._settings.get("SESSION_BUDGET_USD"):
+            budget = self._settings.number("SESSION_BUDGET_USD")
+        if cloud:   # the account's own model, no cost reading here: no cap, no alert, no effort
+            budget, alert, effort = None, None, ""
+        model_id = self._settings.get(f"MODEL_{model_role}")
+        if not model_id:
+            raise SessionError(f"unknown model role: {model_role}", 2)
         text = (carry + "\n" if carry else "") + prompt
-        if not prompt.strip():
-            raise SessionError("empty prompt", 2)
 
-        scope = self._scope(prev, thread, items, release, dept)
-        rel = scope.get("release") or self._release_of(scope)
-        lane = rel.replace("/", "-") if rel.startswith(("auto/", "deps/")) else rel
-        if lane and not thread and _LANE.fullmatch(lane) and (self._home / "operating/RELEASE_OFF" / lane).is_file():
-            motif = _first_line((self._home / "operating/RELEASE_OFF" / lane).read_text(errors="replace"))
-            raise SessionError(f"refusing to spawn {role}: release {lane} en pause (operating/RELEASE_OFF/{lane})"
-                               + (f" : {motif}" if motif else "") + "; wait for the Director to relaunch it, don't retry", 3, "RELEASE_OFF")
+        gated = not force and not cloud and limits.is_worker(role, thread, self._departments())
+        with (self._queue.hold() if gated else nullcontext()):
+            if gated:
+                self._gate(role, prompt, queued, replay)
+            if not prompt.strip():
+                raise SessionError("empty prompt", 2)
+            scope = self._scope(prev, thread, items, release, dept)
+            rel = scope.get("release") or self._release_of(scope)
+            lane = rel.replace("/", "-") if rel.startswith(("auto/", "deps/")) else rel
+            if lane and not thread and _LANE.fullmatch(lane) and (self._home / "operating/RELEASE_OFF" / lane).is_file():
+                motif = _first_line((self._home / "operating/RELEASE_OFF" / lane).read_text(errors="replace"))
+                raise SessionError(f"refusing to spawn {role}: release {lane} en pause (operating/RELEASE_OFF/{lane})"
+                                   + (f" : {motif}" if motif else "") + "; wait for the Director to relaunch it, don't retry", 3, "RELEASE_OFF")
 
-        run_id = str(uuid.uuid4())
-        prompt_file = self._dir / f"{run_id}.prompt.md"
-        self._store.write(prompt_file, text.rstrip("\n") + "\n")
-        record: dict[str, Any] = {
-            "id": run_id, "role": role, "agent": "claude", "model": model_id, "model_role": model_role, "cwd": cwd,
-            "title": _title(prompt), "scope": scope, "worker": limits.is_worker(role, thread, self._departments()),
-            "budget_usd": budget, "status": "running", "started_at": self._now(), "pid": None,
-            "session": osession or run_id, "transcript": transcript if osession else None}
-        if prev is not None:
-            record["resumed_from"] = prev["id"]
-        if thread:
-            record["thread"] = thread
-        if effort:
-            record["effort"] = effort
-        if rel:
-            record["release"] = rel
-        if alert is not None:
-            record["alert_usd"] = alert
-        self._store.write(self._file(run_id), record)
+            run_id = str(uuid.uuid4())
+            prompt_file = self._dir / f"{run_id}.prompt.md"
+            self._store.write(prompt_file, text.rstrip("\n") + "\n")
+            record: dict[str, Any] = {
+                "id": run_id, "role": role, "agent": "claude-cloud" if cloud else "claude", "model": "cloud" if cloud else model_id,
+                "model_role": model_role, "cwd": cwd, "title": _title(prompt), "scope": scope,
+                "worker": limits.is_worker(role, thread, self._departments()),
+                "budget_usd": budget, "status": "running", "started_at": self._now(), "pid": None,
+                "session": None if cloud else (osession or run_id), "transcript": transcript if osession else None}
+            if prev is not None:
+                record["resumed_from"] = prev["id"]
+            if thread:
+                record["thread"] = thread
+            if effort:
+                record["effort"] = effort
+            if rel:
+                record["release"] = rel
+            if alert is not None:
+                record["alert_usd"] = alert
+            self._store.write(self._file(run_id), record)   # this start is on record: the next gate sees it
+        if cloud:
+            return _session(self._cloud.start(run_id))
         launch = Launch(run_id, prompt_file, cwd, model_id, str(self._home), effort, budget, tools)
         try:
             ref = self._runner.send(osession, launch) if osession else self._runner.start(launch)
         except Exception as e:   # the run did not start: the record ends failed, as bin/guildery's does
             self._update(run_id, lambda r: r.update(status="failed", ended_at=self._now(), result=f"launch failed: {e}"[:400]))
             raise SessionError(f"spawn of {role} failed: {e}", 1) from e
+        if mark is not None and ref.pid:
+            self._queue.pool_adopt(mark, ref.pid)   # the marker names the runner now, whose end frees it
         record = self._update(run_id, lambda r: r.update(pid=ref.pid))
         return _session(record)
+
+    def _gate(self, role: str, prompt: str, queued: str, replay: Sequence[str]) -> None:
+        """A chantier waits its turn: first come, first served; a release-manager-* (its wakes follow a release's
+        failures) skips the queue's depth, not the gate. SessionError 3 when it must wait."""
+        q = self._queue
+        waiting = 0 if (queued or role.startswith("release-manager-")) else q.waiting()
+        why = f"file de démarrage non vide ({waiting} en attente avant lui)" if waiting > 0 else q.gate(role)
+        if not why:
+            return
+        if queued:
+            raise SessionError(f"refusing to spawn {role}: {why}; it stays in runtime/spawn-queue/{queued.rsplit('/', 1)[-1]}", 3, "QUEUED")
+        if not prompt.strip():
+            raise SessionError("empty prompt", 2)
+        try:
+            name = q.enqueue(role, prompt, why, replay, self._environ.get("GUILDERY_SESSION_ID", ""), os.getpid())
+        except OSError:
+            raise SessionError(f"refusing to spawn {role}: {why}, and runtime/spawn-queue/ unwritable", 1) from None
+        raise SessionError(f"spawn of {role} en attente (runtime/spawn-queue/{name}.json): {why}. Le tick le démarre à son tour, "
+                           "le plus ancien d'abord, dès que SPAWN_GAP_S est passé et que la machine suit : ne le relance pas, ne le force pas", 3, "QUEUED")
 
     # ------------------------------------------------------------------ tell
 
@@ -241,14 +351,14 @@ class Sessions:
         """The Director's message to a session (the console's « Écris à cette session »). It waits in
         runtime/tell/<session>/ while a run of that session goes, and is delivered as one resume
         (`open(..., resume=<its last run>, force=True)`) when none does. A conversation turn takes
-        none (SessionError 2); neither does a cloud session (it is still bash's)."""
+        none (SessionError 2); a cloud session takes it at once (queued into it by Claude Code)."""
         rec = self._record(self._resolve(id))
         if not message.strip():
             raise SessionError("empty message", 2)
         if rec.get("thread"):
             raise SessionError("a conversation turn: answer it in its conversation", 2)
         if rec.get("agent") == "claude-cloud":
-            raise SessionError("a cloud session takes its message through bin/guildery tell", 2)
+            return self._cloud.tell(rec, message)
         key = rec.get("session") or rec["id"]
         folder = self._tell / key
         with self._store.lock(self._tell / f"{key}.lock"):
@@ -282,10 +392,12 @@ class Sessions:
     # ------------------------------------------------------------------ stop
 
     def stop(self, id: str) -> Session:
-        """End a session now: its record is `stopped`, its process group gets SIGTERM."""
+        """End a session now: its record is `stopped`, its process group gets SIGTERM. A cloud session goes on on
+        claude.ai/code until archived there: its watcher only is stopped, the governor and `warn` get its URL."""
         rid = self._resolve(id)
         rec = self._update(rid, lambda r: r.update(status="stopped", ended_at=self._now()))
         self._runner.stop(self._ref(rec))
+        self._cloud.notice(rec, "arrêtée par stop")
         return _session(rec)
 
     # ------------------------------------------------------------------ list
@@ -456,7 +568,7 @@ class Sessions:
     def _refresh(self, rec: dict) -> dict:
         """A record that says running, brought up to date: the session and its transcript learnt, the
         alert fired; or, its process gone, settled (its exit code known) or lost."""
-        if rec.get("status") != "running" or rec.get("agent") not in ("claude", "omp"):
+        if rec.get("status") != "running":
             return rec
         ev = self._runner.events(self._ref(rec))
         if ev.alive:
@@ -483,12 +595,33 @@ class Sessions:
             self._alert_governor(rec, ev.summary.cost_est)
         return rec
 
-    def _settle(self, rec: dict, ev: Events) -> dict:
-        """bin/guildery _finish: what the run cost and said goes into the record, then what waited for it is delivered."""
-        s, rc = ev.summary, ev.exit_code
+    def _settle(self, rec: dict, ev: Events, rc: Optional[int] = None) -> dict:
+        """bin/guildery _finish: what the run cost and said goes into the record (a record whose agent is neither claude nor
+        omp only gets its end), then the follow-ups run (`Followups.ended`), by whoever found the record still running."""
+        s = ev.summary
+        rc = ev.exit_code if rc is None else rc
+        ended = []
 
         def apply(r: dict) -> None:
             if r.get("status") != "running":   # stopped (or settled by someone else) meanwhile: left as it is
+                return
+            ended.append(True)
+            if r.get("agent") not in ("claude", "omp"):
+                legacy = self._store.read(self._logs / f"{r['id']}.json")   # a Claude Code run from before the omp cutover (2026-10-02)
+                r["status"], r["ended_at"], r["exit_code"] = ("done" if rc == 0 else "failed"), self._now(), rc
+                if isinstance(legacy, dict):
+                    cost = _num(legacy.get("total_cost_usd")) or 0
+                    if legacy.get("is_error"):
+                        r["status"] = "failed"
+                    r["cost_usd"], r["turns"] = cost, legacy.get("num_turns")
+                    if isinstance(legacy.get("usage"), dict):
+                        u = legacy["usage"]
+                        r["usage"] = {"in": u.get("input_tokens") or 0, "out": u.get("output_tokens") or 0,
+                                      "cacheRead": u.get("cache_read_input_tokens") or 0,
+                                      "cacheWrite": u.get("cache_creation_input_tokens") or 0, "costUsd": cost}
+                        if _num(legacy.get("num_turns")) is not None:
+                            r["usage"]["turns"] = legacy["num_turns"]
+                    r["result"] = (legacy.get("result") or "")[:RESULT_MAX]
                 return
             if s.capped:
                 r["budget_exceeded"] = s.cost
@@ -505,22 +638,52 @@ class Sessions:
             if ev.context:
                 r["context_tokens"], r["model_id"], r["context_window"] = ev.context.tokens, ev.context.model or r.get("model"), ev.context.window
         rec = self._update(rec["id"], apply)
-        self._deliver(rec)
+        if ended:
+            self._followups.ended(rec)
         return rec
 
     def _lose(self, rec: dict, ev: Events) -> dict:
         """bin/guildery reconcile: the process is gone and left no exit code."""
-        pid = rec.get("pid")
-        why = [f"runner pid {pid} gone without finishing (killed: service restart, kill, OOM?)" if pid
-               else "no runner pid recorded: spawn died before starting it",
-               f"last run event {ev.last_event}" if ev.last_event else "the run wrote no event"]
+        cause = self._lost_cause(rec, ev)
 
         def apply(r: dict) -> None:
             if r.get("status") == "running":
-                r["status"], r["ended_at"], r["lost_cause"] = LOST, self._now(), "; ".join(why)
+                r["status"], r["ended_at"], r["lost_cause"] = LOST, self._now(), cause
         rec = self._update(rec["id"], apply)
         self._deliver(rec)
+        self._cloud.notice(rec, "son veilleur a disparu (lost)")
         return rec
+
+    def _lost_cause(self, rec: dict, ev: Events) -> str:
+        """Why a run vanished without finishing (AIR, committee 2026-10-04): facts only, read where the record is
+        settled: the host rebooted after the start, the runner's pid, the last event the run wrote and when, the tail
+        of its stderr."""
+        pid, parts = rec.get("pid"), []
+        started = _instant(rec.get("started_at") or "") or 0
+        boot = self._host.boot_time() if self._host is not None else None
+        if boot is not None and boot.timestamp() > started:
+            parts.append(f"host rebooted at {boot.strftime('%Y-%m-%d %H:%M:%S')} after the start")
+        elif not pid:
+            parts.append("no runner pid recorded: spawn died before starting it")
+        else:
+            parts.append(f"runner pid {pid} gone without _finish (killed: service restart, kill, OOM?)")
+        out, err = self._logs / f"{rec['id']}.jsonl", self._logs / f"{rec['id']}.err"
+        try:
+            size, mtime = out.stat().st_size, out.stat().st_mtime
+        except OSError:
+            size, mtime = 0, 0
+        if size:
+            at = datetime.fromtimestamp(mtime).astimezone().isoformat(timespec="seconds")
+            parts.append(f"last {rec.get('agent') or 'run'} event {ev.last_event or 'unreadable'} at {at}")
+        else:
+            parts.append(f"the run wrote no event ({out.name} empty or missing)")
+        try:
+            tail = " ".join(err.read_text(errors="replace").splitlines()[-2:])[:200]
+        except OSError:
+            tail = ""
+        if tail.strip():
+            parts.append(f"stderr: {tail}")
+        return "; ".join(parts)
 
     def _alert_governor(self, rec: dict, cost: float) -> None:
         """A session past its alert: one mail to the governor, who decides; the run goes on."""
@@ -555,7 +718,10 @@ class Sessions:
         for m in msgs:
             meta, body = self._store.frontmatter(m.read_text(errors="replace"))
             parts.append(f"\n## {meta.get('at', '').split(' ')[0]}\n{body.rstrip(chr(10))}\n")
-        new = self.open(last["role"], "".join(parts), resume=last["id"], force=True)
+        try:
+            new = self.open(last["role"], "".join(parts), resume=last["id"], force=True)
+        except SessionError as e:   # the messages stay queued
+            raise SessionError(f"{e.reason}\nresume of {last['id']} failed: messages stay queued", 1, e.cause) from e
         sent = self._tell / key / "sent"
         for m in msgs:
             self._store.write(sent / m.name, m.read_bytes())
@@ -564,6 +730,19 @@ class Sessions:
 
 
 # ---------------------------------------------------------------- helpers
+
+def _alive(pid: int) -> bool:
+    """Whether a process lives (the default of Sessions' `alive`)."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OverflowError:
+        return False
+    return True
+
 
 def _is_build(role: str) -> bool:
     return role == "build" or role.startswith("build-")

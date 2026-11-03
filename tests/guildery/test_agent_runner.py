@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from guildery.repository.agent_fake import FakeAgent  # noqa: E402
-from guildery.repository.agent_runner import ClaudeCli, Context, Launch, Ref  # noqa: E402
+from guildery.repository.agent_runner import CloudError, ClaudeCli, Context, Launch, Ref  # noqa: E402
 
 SID = "11111111-2222-3333-4444-555555555555"
 PRICES = {"claude-sonnet-5-5": {"in": 2, "out": 10, "cacheRead": 0.1, "cacheWrite5m": 2.5, "cacheWrite1h": 4},
@@ -110,6 +110,99 @@ class ClaudeCliRun(Case):
         self.assertTrue(self.cli.events(ref).alive)
         self.cli.stop(ref)
         self.assertNotEqual(self.run_to_end(ref).exit_code, 0)   # sleep took the TERM and the supervisor recorded it
+
+
+class ClaudeCliControl(Case):
+    """The supervisor settles the end of a run itself: `<control> _watch <id> <claude pid>` next to claude, `<control> _finish
+    <id> <rc> <its pid>` once claude has exited, its `.rc` already written."""
+
+    def setUp(self):
+        super().setUp()
+        self.control = self.tmp / "control"
+        self.control.write_text('#!/bin/sh\nd=$(dirname "$0")\nprintf "%s\\n" "$*" >> "$d/control.calls"\n'
+                                'case $1 in _finish) cat "$d/logs/$2.rc" > "$d/rc.at.finish" ;; esac\n')
+        self.control.chmod(0o755)
+        self.cli = ClaudeCli(self.logs, self.claude_dir, PRICES, claude=str(self.stub), control=[str(self.control)])
+
+    def calls(self) -> list:
+        end = time.monotonic() + 15
+        while time.monotonic() < end:
+            try:
+                lines = (self.tmp / "control.calls").read_text().splitlines()
+            except OSError:
+                lines = []
+            if any(l.startswith("_finish") for l in lines):
+                return lines
+            time.sleep(0.02)
+        self.fail("the supervisor never called _finish")
+
+    def test_a_run_is_watched_and_finished_by_its_own_supervisor(self):
+        self.stub_prints("", rc=3)
+        ref = self.cli.start(self.launch())
+        lines = self.calls()
+        self.assertEqual(sorted(l.split()[0] for l in lines), ["_finish", "_watch"])
+        finish = next(l for l in lines if l.startswith("_finish")).split()
+        self.assertEqual(finish[:3], ["_finish", SID, "3"])
+        self.assertEqual(int(finish[3]), ref.pid)   # the runner's pid, the one the record keeps
+        watch = next(l for l in lines if l.startswith("_watch")).split()
+        self.assertEqual(watch[1], SID)
+        self.assertTrue(watch[2].isdigit() and int(watch[2]) != ref.pid)   # claude's
+        end = time.monotonic() + 15
+        while not (self.tmp / "rc.at.finish").exists() and time.monotonic() < end:
+            time.sleep(0.02)
+        time.sleep(0.1)
+        self.assertEqual((self.tmp / "rc.at.finish").read_text().strip(), "3")
+
+    def test_a_missing_claude_is_still_finished(self):
+        self.cli.start(self.launch())   # no claude at that path
+        self.assertIn(f"_finish {SID} 127", "\n".join(self.calls()))
+
+    def test_without_a_control_command_only_the_exit_code_is_written(self):
+        self.stub_prints("")
+        cli = ClaudeCli(self.logs, self.claude_dir, PRICES, claude=str(self.stub))
+        ref = cli.start(self.launch())
+        end = time.monotonic() + 15
+        while cli.events(ref).exit_code is None and time.monotonic() < end:
+            time.sleep(0.02)
+        self.assertEqual(cli.events(ref).exit_code, 0)
+        self.assertFalse((self.tmp / "control.calls").exists())
+
+    def test_the_cloud_watcher_is_detached_through_the_control_command(self):
+        pid = self.cli.watch_cloud(SID)
+        self.assertGreater(pid, 0)
+        end = time.monotonic() + 15
+        while not (self.tmp / "control.calls").exists() and time.monotonic() < end:
+            time.sleep(0.02)
+        self.assertEqual((self.tmp / "control.calls").read_text().strip(), f"_cloudwatch {SID}")
+        with self.assertRaises(CloudError):
+            ClaudeCli(self.logs, self.claude_dir, PRICES).watch_cloud(SID)
+
+
+class ClaudeCliCloud(Case):
+    def test_a_message_is_queued_into_a_cloud_session_or_refused_with_what_the_cli_said(self):
+        self.stub.write_text('#!/bin/sh\nd=$(dirname "$0")\nprintf "%s\\n" "$@" > "$d/argv"\ncat > "$d/stdin"\n'
+                             'echo \'{"ok":true,"session_id":"s"}\'\n')
+        self.stub.chmod(0o755)
+        self.cli.cloud_send("session_01X", "hello")
+        self.assertEqual((self.tmp / "argv").read_text().split(), ["-p", "--cloud", "session_01X", "--output-format", "json"])
+        self.assertEqual((self.tmp / "stdin").read_text(), "hello")
+        self.stub.write_text('#!/bin/sh\ncat > /dev/null\necho "Error: not logged in" >&2\nexit 1\n')
+        with self.assertRaises(CloudError) as c:
+            self.cli.cloud_send("session_01X", "hello")
+        self.assertIn("message not sent: Error: not logged in", c.exception.why)
+
+    def test_the_launch_without_a_terminal_session_url_is_refused(self):
+        prompt = self.tmp / "p.md"
+        prompt.write_text("task")
+        self.stub.write_text("#!/bin/sh\necho 'Error: cloud sessions are not enabled'\nexit 1\n")
+        self.stub.chmod(0o755)
+        with self.assertRaises(CloudError) as c:
+            self.cli.cloud_launch(SID, str(self.tmp), prompt)
+        self.assertEqual(c.exception.why, "no cloud session URL in the CLI's output")
+        self.assertIn("cloud sessions are not enabled", (self.logs / f"{SID}.err").read_text())
+        self.stub.write_text("#!/bin/sh\nprintf 'View: https://claude.ai/code/session_01Abc?from=cli\\r\\n'\n")
+        self.assertEqual(self.cli.cloud_launch(SID, str(self.tmp), prompt),
+                         ("session_01Abc", "https://claude.ai/code/session_01Abc"))
 
 
 class ClaudeCliReading(Case):

@@ -2,7 +2,8 @@
 Director 2026-10-06, thread dept-security-20261006-102504: « make qa doit être
 systématiquement arrêté quand on n'en a plus besoin »).
 
-bin/guildery's runner calls it once omp has exited, before _finish:
+The logic lives in guildery.repository.agent_runner (ClaudeCli.reap, called by `bin/guildery _finish`); this is its command line
+and the old module's names, for the operator and tests/lib/test_reap.py:
 
     python3 bin/lib/reap.py <session-id> <runner-pid> [role]
 
@@ -21,131 +22,31 @@ after GRACE_S. One session.reaped event per process killed, in
 memory/log/events/<Paris day>.jsonl. Signals go through a pidfd taken while the
 match was checked: a pid reused meanwhile is never hit.
 """
-import json
-import os
-import select
-import signal
 import sys
-import time
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 HOME = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(HOME / "src"))   # the guildery package (src/)
+from guildery.repository import agent_runner  # noqa: E402
 from guildery.repository.state_store import StateStore  # noqa: E402
 
 EVENTS = HOME / "memory/log/events"
 PARIS = ZoneInfo("Europe/Paris")
 GRACE_S = 5
-CMD_HEAD = 200   # characters of the command line an event keeps
-
-
-def _read(path: str) -> bytes | None:
-    try:
-        with open(path, "rb") as f:
-            return f.read()
-    except OSError:
-        return None
-
-
-def _ppid(pid: int) -> int | None:
-    stat = _read(f"/proc/{pid}/stat")
-    if not stat:
-        return None
-    try:
-        return int(stat.rsplit(b")", 1)[1].split()[1])   # after "(comm)": state, ppid
-    except (IndexError, ValueError):
-        return None
-
-
-def _carries(pid: int, var: bytes) -> bool:
-    env = _read(f"/proc/{pid}/environ")
-    return bool(env) and var in env.split(b"\0")
-
-
-def _pids() -> list[int]:
-    return [int(n) for n in os.listdir("/proc") if n.isdigit()]
 
 
 def candidates(sid: str, runner: int) -> list[int]:
-    """Pids carrying the session's id in the runner's cgroup, the runner's
-    lineage (ancestors, itself, descendants) left out. [] when the runner's
-    cgroup can't be read: no reference, no kill."""
-    own = _read(f"/proc/{runner}/cgroup")
-    if not own:
-        return []
-    var = f"GUILDERY_SESSION_ID={sid}".encode()
-    pids = _pids()
-    parent = {p: _ppid(p) for p in pids}
-    spared, p = set(), runner
-    while p and p not in spared:   # the runner and its ancestors
-        spared.add(p)
-        p = parent.get(p) or _ppid(p)
-    out = []
-    for p in pids:
-        if p in spared or not _carries(p, var) or _read(f"/proc/{p}/cgroup") != own:
-            continue
-        q, seen = parent.get(p), set()
-        while q and q not in seen and q != runner:   # a descendant of the runner?
-            seen.add(q)
-            q = parent.get(q)
-        if q != runner:
-            out.append(p)
-    return out
-
-
-def _cmdline(pid: int) -> str:
-    raw = _read(f"/proc/{pid}/cmdline") or b""
-    return raw.replace(b"\0", b" ").decode(errors="replace").strip()[:CMD_HEAD]
-
-
-def _event(sid: str, role: str, pid: int, cmd: str, sig: str) -> None:
-    StateStore(HOME).log("session.reaped", id=sid[:8], session=sid, role=role, pid=pid, cmd=cmd, signal=sig)
+    """Pids carrying the session's id in the runner's cgroup, the runner's lineage left out."""
+    return agent_runner._reap_candidates(sid, runner)
 
 
 def reap(sid: str, runner: int, role: str = "", grace: float = GRACE_S) -> list[dict]:
-    """Stop what the session left behind; one event per process killed, also
-    returned ({pid, cmd, signal})."""
-    var = f"GUILDERY_SESSION_ID={sid}".encode()
-    own = _read(f"/proc/{runner}/cgroup")
-    held = {}   # pid → (pidfd, cmdline)
-    for p in candidates(sid, runner):
-        try:
-            fd = os.pidfd_open(p)
-        except OSError:
-            continue
-        # Still the process that matched (the pid may have been reused).
-        if not _carries(p, var) or _read(f"/proc/{p}/cgroup") != own:
-            os.close(fd)
-            continue
-        cmd = _cmdline(p)
-        try:
-            signal.pidfd_send_signal(fd, signal.SIGTERM)
-        except OSError:
-            os.close(fd)
-            continue
-        held[p] = (fd, cmd)
-    poll = select.poll()
-    for fd, _ in held.values():
-        poll.register(fd, select.POLLIN)   # a pidfd reads ready once its process has exited
-    gone, end = set(), time.monotonic() + grace
-    while len(gone) < len(held) and (left := end - time.monotonic()) > 0:
-        for fd, _ in poll.poll(left * 1000):
-            gone.add(fd)
-            poll.unregister(fd)
-    killed = []
-    for p, (fd, cmd) in held.items():
-        sig = "TERM"
-        if fd not in gone:
-            try:
-                signal.pidfd_send_signal(fd, signal.SIGKILL)
-                sig = "KILL"
-            except OSError:
-                pass   # exited between the poll and now
-        os.close(fd)
-        _event(sid, role, p, cmd, sig)
-        killed.append({"pid": p, "cmd": cmd, "signal": sig})
+    """Stop what the session left behind; one event per process killed, also returned ({pid, cmd, signal})."""
+    killed = agent_runner._reap(sid, runner, grace)
+    for k in killed:
+        StateStore(HOME).log("session.reaped", id=sid[:8], session=sid, role=role, pid=k["pid"], cmd=k["cmd"], signal=k["signal"])
     return killed
 
 

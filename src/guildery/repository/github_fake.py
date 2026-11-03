@@ -71,13 +71,20 @@ class FakeGithub:
             raise GithubError(f"gh pr edit: no pull request {n}")
         pr["body"] = self.bodies[n] = body
 
+    def ready(self, n):
+        self._enter("ready", n)
+        pr = next((p for p in self._prs if p["number"] == n), None)
+        if pr is None:
+            raise GithubError(f"gh pr ready: no pull request {n}")
+        pr["isDraft"] = False
+
     def _enter(self, verb: str, *args) -> None:
         self.calls.append((verb, *args))
         if self.fail:
             raise GithubError(f"gh {_CMD[verb]}: {self.fail}")
 
 
-_CMD = {"prs": "pr list", "pr": "pr view", "issues": "issue list", "api": "api", "merge": "pr merge", "edit_body": "pr edit"}
+_CMD = {"prs": "pr list", "pr": "pr view", "issues": "issue list", "api": "api", "merge": "pr merge", "edit_body": "pr edit", "ready": "pr ready"}
 
 
 def _project(row: dict, fields: str) -> dict:

@@ -51,6 +51,9 @@ class Github(Protocol):
     def edit_body(self, n: int, body: str) -> None:
         """Replace PR `n`'s description."""
 
+    def ready(self, n: int) -> None:
+        """Take PR `n` out of draft."""
+
 
 class GhCli:
     """The `gh` CLI as a Github. `gh` is looked up in PATH unless `exe` says otherwise; reads are
@@ -104,6 +107,9 @@ class GhCli:
 
     def edit_body(self, n, body):
         self._run(["pr", "edit", str(n), "-R", self.repo, "--body-file", "-"], cache=False, stdin=body)
+
+    def ready(self, n):
+        self._run(["pr", "ready", str(n), "-R", self.repo], cache=False)
 
     # -- inside
     def _json(self, args: list[str]):

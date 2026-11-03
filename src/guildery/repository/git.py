@@ -57,6 +57,27 @@ class Git:
         """`git fetch -q origin <refspecs>`."""
         self._run("fetch", "-q", "origin", *refspecs)
 
+    def branch(self) -> str:
+        """The branch checked out here (`symbolic-ref -q --short HEAD`); "" when detached or not a repository."""
+        p = self._run("symbolic-ref", "-q", "--short", "HEAD", check=False)
+        return p.stdout.strip() if p.returncode == 0 else ""
+
+    def follow(self, branch: str) -> str:
+        """Bring this checkout to what was pushed on origin's `branch`, fast-forward only (bin/lib/follow-origin.sh):
+        "" when it is at origin/<branch> or ahead of it, else why not (the fetch failed; the two have diverged; the
+        fast-forward was refused), the checkout untouched. Never resets, never forces."""
+        if self._run("fetch", "-q", "origin", branch, check=False).returncode:
+            return f"{branch}: cannot fetch it from origin"
+        if self._run("merge-base", "--is-ancestor", f"origin/{branch}", "HEAD", check=False).returncode == 0:
+            return ""
+        if self._run("merge-base", "--is-ancestor", "HEAD", f"origin/{branch}", check=False).returncode:
+            return f"{branch}: the worktree and origin/{branch} have diverged"
+        p = self._run("merge", "-q", "--ff-only", f"origin/{branch}", check=False)
+        if p.returncode:
+            text = " ".join((p.stderr or p.stdout).split())[:300]
+            return f"{branch}: fast-forward to origin/{branch} refused ({text})"
+        return ""
+
     def worktree(self, path: str | Path, rev: str, *, branch: bool = False) -> Path:
         """A worktree of this checkout at `path`, detached at `rev` (on the branch `rev` with `branch=True`):
         created, or if it exists moved to `rev` (detached). A stale registration of a deleted folder is pruned.

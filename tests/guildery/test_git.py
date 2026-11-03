@@ -135,6 +135,32 @@ class GitCase(unittest.TestCase):
         self.assertEqual(Git(other).read("rev-parse", "HEAD"), Git(other).read("rev-parse", "origin/release/1.0.0"))
         self.assertEqual(Git(other).read("rev-parse", "--abbrev-ref", "HEAD"), "HEAD")
 
+    def test_branch_is_the_checked_out_one_and_empty_when_detached(self):
+        self.assertEqual(self.g.branch(), "main")
+        self.g.detach("HEAD")
+        self.assertEqual(self.g.branch(), "")
+        self.assertEqual(Git(self.tmp / "nowhere").branch(), "")
+
+    def test_follow_fast_forwards_only_and_says_why_not(self):
+        """A cloud session commits on origin only: the worktree follows it, fast-forward; ahead it is left, diverged refused."""
+        sh(self.co, "checkout", "-q", "-b", "feat")
+        mine = commit(self.co, "f.txt", "feat\n")
+        sh(self.co, "push", "-q", "origin", "feat")
+        self.assertEqual(self.g.follow("feat"), "")                      # at origin/feat
+        theirs = self.tmp / "theirs"
+        subprocess.run(["git", "clone", "-q", "-b", "feat", str(self.tmp / "origin.git"), str(theirs)], check=True, capture_output=True)
+        head = commit(theirs, "cloud.txt", "cloud\n")
+        sh(theirs, "push", "-q", "origin", "feat")
+        self.assertEqual(self.g.follow("feat"), "")
+        self.assertEqual(sh(self.co, "rev-parse", "HEAD"), head)           # fast-forwarded
+        ahead = commit(self.co, "local.txt", "local\n")
+        self.assertEqual((self.g.follow("feat"), sh(self.co, "rev-parse", "HEAD")), ("", ahead))   # ahead: left as is
+        sh(self.co, "reset", "-q", "--hard", mine)
+        commit(self.co, "other.txt", "other\n")
+        why = self.g.follow("feat")
+        self.assertEqual(why, "feat: the worktree and origin/feat have diverged")
+        self.assertEqual(self.g.follow("nope"), "nope: cannot fetch it from origin")
+
 
 if __name__ == "__main__":
     unittest.main()

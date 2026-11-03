@@ -9,7 +9,9 @@ from __future__ import annotations
 
 from typing import Optional
 
-from guildery.repository.agent_runner import Context, Events, Launch, Ref, Step, Summary, TAIL_BYTES
+from pathlib import Path
+
+from guildery.repository.agent_runner import CloudError, Context, Events, Launch, Ref, Step, Summary, TAIL_BYTES
 
 
 class FakeAgent:
@@ -18,6 +20,13 @@ class FakeAgent:
         self._runs: dict[str, dict] = {}
         self.launches: list[tuple[Launch, Optional[str]]] = []   # (launch, the session it resumes, None for a new one)
         self.stopped: list[Ref] = []
+        self.reaped: list[tuple[str, int]] = []          # (run id, runner pid) of each reap
+        self.reap_result: list[dict] = []                # what a reap reports killed
+        self.cloud_launches: list[tuple[str, str, str]] = []   # (run id, cwd, the prompt)
+        self.cloud_start = ("session_01Fake", "https://claude.ai/code/session_01Fake")   # what the next launch answers; None: it fails
+        self.cloud_sent: list[tuple[str, str]] = []      # (cloud session, message)
+        self.cloud_refuses = ""                          # why a cloud send fails, when set
+        self.watchers: list[str] = []                    # run ids whose cloud watcher was detached
 
     def start(self, launch: Launch) -> Ref:
         return self._register(launch, None, launch.id)
@@ -38,6 +47,26 @@ class FakeAgent:
         run = self._runs.get(ref.id)
         if run:
             run["alive"] = False
+
+    def reap(self, id: str, runner_pid: int) -> list[dict]:
+        self.reaped.append((id, runner_pid))
+        return list(self.reap_result)
+
+    def cloud_launch(self, id: str, cwd: str, prompt_file: Path) -> tuple[str, str]:
+        self.cloud_launches.append((id, cwd, Path(prompt_file).read_text()))
+        if self.cloud_start is None:
+            raise CloudError("no cloud session URL in the CLI's output", "Error: cloud sessions are not enabled")
+        return self.cloud_start
+
+    def cloud_send(self, session: str, message: str) -> None:
+        if self.cloud_refuses:
+            raise CloudError(f"cloud session {session}: message not sent: {self.cloud_refuses}")
+        self.cloud_sent.append((session, message))
+
+    def watch_cloud(self, id: str) -> int:
+        self.watchers.append(id)
+        self._pid += 1
+        return self._pid
 
     # ------------------------------------------------------------ the test's script
 

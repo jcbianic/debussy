@@ -25,6 +25,7 @@ import subprocess
 import sys
 import time
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Callable, Optional, Protocol
 
@@ -49,12 +50,25 @@ class Metrics:
     disk_free: Optional[int]
 
 
+@dataclass(frozen=True)
+class Load:
+    """What the gate of a new start reads: the 1 minute load average and the core count (None: unreadable),
+    and the CPU pressure (avg60 of /proc/pressure/cpu's `some` line): `psi` False when the machine has no
+    such file (macOS, a kernel without PSI: ignored), else `cpu_wait` in % (None: the file is unreadable)."""
+    load1: Optional[float]
+    cores: Optional[int]
+    psi: bool = False
+    cpu_wait: Optional[float] = None
+
+
 class Host(Protocol):
     def start(self, unit: str) -> bool: ...
     def restart(self, *units: str, settle: float = 0) -> "list[str]": ...
     def state(self, unit: str) -> str: ...
     def is_active(self, unit: str) -> bool: ...
     def metrics(self) -> Metrics: ...
+    def load(self) -> Load: ...
+    def boot_time(self) -> Optional[datetime]: ...
     def stack_up(self, release: str) -> bool: ...
 
 
@@ -92,6 +106,27 @@ class _Base:
     def stack_up(self, release: str) -> bool:
         return self.is_active(stack_unit(release))
 
+    def load(self) -> Load:
+        try:
+            load1: Optional[float] = os.getloadavg()[0]
+        except OSError:
+            load1 = None
+        return Load(load1, os.cpu_count() or None, *self._pressure())
+
+    def _pressure(self) -> "tuple[bool, Optional[float]]":
+        return False, None
+
+    def boot_time(self) -> Optional[datetime]:
+        """When the machine booted: `uptime -s` (local time), else `sysctl -n kern.boottime` (macOS); None when neither says."""
+        code, out = self._run(["uptime", "-s"])
+        if code == 0:
+            try:
+                return datetime.strptime(out.strip(), "%Y-%m-%d %H:%M:%S").astimezone()
+            except ValueError:
+                pass
+        m = re.match(r"\{ sec = (\d+),", self._run(["sysctl", "-n", "kern.boottime"])[1].strip())
+        return datetime.fromtimestamp(int(m[1])).astimezone() if m else None
+
     def _disk_free(self) -> Optional[int]:
         try:
             return shutil.disk_usage(self._home).free
@@ -128,6 +163,19 @@ class Systemd(_Base):
                        load=(round(load[0], 2), round(load[1], 2), round(load[2], 2)),
                        mem_total=mi.get("MemTotal", 0), mem_available=mi.get("MemAvailable", 0),
                        swap_total=swap, swap_free=mi.get("SwapFree") if swap is not None else None, disk_free=self._disk_free())
+
+    def _pressure(self) -> "tuple[bool, Optional[float]]":
+        path = self._proc / "pressure" / "cpu"
+        if not path.exists():
+            return False, None
+        try:
+            for line in path.read_text().splitlines():
+                parts = line.split()
+                if parts and parts[0] == "some":
+                    return True, next((float(x[6:]) for x in parts[1:] if x.startswith("avg60=")), None)
+        except (OSError, ValueError):
+            pass
+        return True, None
 
     def _text(self, name: str) -> str:
         try:
