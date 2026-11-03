@@ -1,15 +1,21 @@
-"""_pr_merge: the rules and the squash-merge of `PullRequests.merge` (private helper): the refusals of an auto lot and of a
-release, the verdicts and the security reviews a release PR needs, the objectives an auto PR is allowed under, the merge log."""
+"""_pr_merge: `Merger`, the squash-merge of `PullRequests.merge` (private helper): it reads what the rules need (the PR and its
+files from GitHub, the Director's verdicts from the inbox, Security's from the outbox, the queue's results, the objectives'
+scopes), asks the pure rules (guildery.domain.pr_merge) what is broken, then merges and writes the merge log and events.
+Takes the `Github` port, the `StateStore`, the `Config` and a clock; reads nothing of `PullRequests`.
+Also the readers of the objectives' scope that bin/lib/auto_scope and `_build` import from here."""
 from __future__ import annotations
 
 import json
-import re
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import Callable
 
-from guildery.domain import moment, release_model as RM, verdict as VD
+from guildery.domain import pr_merge as rules, release_model as RM
+from guildery.domain.pr_merge import AUTO_BASE, PROTECTED, linked_issues, objective_scope as _scope, under as _under   # noqa: F401  (what bin/lib/auto_scope and _build import from here)
+from guildery.repository.github import Github
 from guildery.repository.state_store import StateStore
+from guildery.service._pr_config import Config
 
 
 @dataclass(frozen=True)
@@ -26,19 +32,6 @@ class MergeResult:
     error: str = ""
 
 
-_AUTO_BASE = re.compile(r"auto/\d{4}-\d{2}-\d{2}(-\d+)?")
-# L5 « Protected paths »: auth, billing, migrations, infra, AI prompts. Matched anywhere in the path,
-# case-insensitive; `author` is not auth. The one definition: bin/lib/auto_scope (the console's scope
-# check) reads it from here.
-PROTECTED = re.compile(r"auth(?!or)|billing|stripe|payment|subscription|migration|alembic"
-                       r"|infra|terraform|docker|(^|/)\.github/|prompt", re.I)
-
-
-def _under(path: str, entries: list[str]) -> bool:
-    """`path` is one of the exact files or under one of the prefixes (`…/`)."""
-    return any(path.startswith(p) if p.endswith("/") else path == p for p in entries)
-
-
 def _objective(catalogue: Path, oid: str) -> dict | None:
     """The objective `oid` of operating/routines.json, None when unknown or the catalogue is unreadable."""
     try:
@@ -46,13 +39,6 @@ def _objective(catalogue: Path, oid: str) -> dict | None:
     except (OSError, ValueError, AttributeError):
         return None
     return next((o for o in cat if isinstance(o, dict) and o.get("id") == oid), None) if isinstance(cat, list) else None
-
-
-def _scope(o: dict) -> list[str]:
-    """The objective's scope as the rules apply it: its string entries, the protected ones dropped
-    (the console never saves one; a hand edit might)."""
-    paths = o.get("paths")
-    return [p for p in paths if isinstance(p, str) and p and not PROTECTED.search(p)] if isinstance(paths, list) else []
 
 
 def _routine_of(runs: Path, pr: int, issues: list[int]) -> str | None:
@@ -92,23 +78,21 @@ def _allowed(catalogue: Path, runs: Path, pr: int, issues: list[int], auto_paths
     return auto_paths + s, f"AUTO_PATHS + the scope of objective `{oid}` ({' '.join(s)})"
 
 
-def _linked_issues(p: dict) -> list[int]:
-    """Issues a PR works on. closingIssuesReferences is only filled for PRs onto the default branch, so also
-    read `Closes #N` in the body and the issue number bin/build puts at the head of the branch name."""
-    nums = {i["number"] for i in p.get("closingIssuesReferences") or []}
-    nums |= {int(n) for n in re.findall(r"(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?|part of)\s+#(\d+)",
-                                         p.get("body") or "")}
-    if m := re.match(r"(\d{3,5})-", p.get("headRefName") or ""):
-        nums.add(int(m.group(1)))
-    return sorted(nums - {p.get("number")})
 
 
-def _ts(s: str) -> float:
-    return datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
+class Merger:
+    """The merge into an auto lot or a release. One verb: `merge`."""
 
+    def __init__(self, config: Config, *, github: Github, store: StateStore, clock: Callable[[], datetime]):
+        """`config`: the inbox, outbox, runtime, logs, objectives' catalogue and the caps; `clock`: stamps the merge logs."""
+        self._cfg, self._github, self._store, self._clock = config, github, store, clock
 
-class _Merging:
-    """The merge into an auto lot or a release. A mixin of `PullRequests` (service/pull_requests.py): it reads the attributes its `__init__` sets."""
+    def merge(self, pr: int | str, *, into: str, check: bool = False) -> MergeResult:
+        """Squash-merge PR `pr` when every mechanical rule holds (guildery.domain.pr_merge), every broken rule listed
+        otherwise. `check`: decide only, write nothing. ValueError when `into` is neither auto nor release."""
+        if into not in ("auto", "release"):
+            raise ValueError(f"merge into {into!r}: auto or release")
+        return (self._merge_release if into == "release" else self._merge_auto)(int(pr), check)
 
     def _merge_release(self, pr: int, check: bool) -> MergeResult:
         base = None
@@ -124,14 +108,14 @@ class _Merging:
         except (RuntimeError, ValueError) as e:
             report(f"error #{pr} → {base}: {e}", [f"error: {e}"])
             return MergeResult("error", pr, base, error=str(e))
-        why = self._release_refusals(pr, view, self._verdicts(pr), self._security(pr), bool(sha) and self._ci_green(pr, sha))
+        why = rules.release_refusals(pr, view, self._verdicts(pr), self._security(pr), bool(sha) and self._ci_green(pr, sha))
         if why:
             line = f"refused #{pr} → {base}: " + "; ".join(why)
             report(line, why)
             return MergeResult("refused", pr, base, tuple(why), head=sha)
         if check:
             return MergeResult("holds", pr, base, head=sha)
-        if not RM.release_of_branch(base or ""):   # _release_refusals refused it already: never reach gh pr merge without it
+        if not RM.release_of_branch(base or ""):   # the rules refused it already: never reach gh pr merge without it
             return MergeResult("error", pr, base, head=sha)
         try:
             self._github.merge(pr, sha=sha)
@@ -154,7 +138,10 @@ class _Merging:
             files = self._github.api(f"repos/{cfg.repo}/pulls/{pr}/files", paginate=True)
         except (RuntimeError, ValueError) as e:
             return MergeResult("error", pr, error=str(e))
-        why = self._auto_refusals(pr, view, files)
+        sha = view.get("headRefOid") or ""
+        entries, scope = _allowed(cfg.catalogue, cfg.routine_runs, pr, linked_issues(view), list(cfg.auto_paths))
+        why = rules.auto_refusals(pr, view, files, entries=entries, scope=scope, max_files=cfg.max_files,
+                                  max_total_loc=cfg.max_total_loc, ci_green=bool(sha) and self._ci_green(pr, sha))
         base = view.get("baseRefName")
         if why:
             if not check:
@@ -162,7 +149,7 @@ class _Merging:
             return MergeResult("refused", pr, base, tuple(why), head=view.get("headRefOid") or "")
         if check:
             return MergeResult("holds", pr, base, head=view.get("headRefOid") or "")
-        if not _AUTO_BASE.fullmatch(base or ""):   # _auto_refusals refused it already: never reach gh pr merge without it
+        if not AUTO_BASE.fullmatch(base or ""):   # the rules refused it already: never reach gh pr merge without it
             return MergeResult("error", pr, base)
         head = view["headRefOid"]
         try:
@@ -172,78 +159,6 @@ class _Merging:
             return MergeResult("error", pr, base, error=str(e), head=head)
         self._append_log("auto-merge.log", f"merged #{pr} → {base} ({head[:8]})")
         return MergeResult("merged", pr, base, sha=head, head=head)
-
-    def _auto_refusals(self, pr: int, view: dict, files: list[dict]) -> list[str]:
-        """Every rule the PR breaks; empty = it may be merged."""
-        cfg, why = self._cfg, []
-        base = view.get("baseRefName") or ""
-        if not _AUTO_BASE.fullmatch(base):
-            why.append(f"base {base or '?'} is not auto/<YYYY-MM-DD>[-<n>] (main is the Director's; release/* merges follow his approve)")
-        if view.get("state") != "OPEN":
-            why.append(f"PR is {str(view.get('state')).lower()}")
-        if view.get("isDraft"):
-            why.append("PR is a draft")
-
-        paths = sorted({p for f in files for p in (f.get("filename"), f.get("previous_filename")) if p})
-        if len(files) != view.get("changedFiles", len(files)):
-            why.append(f"diff incomplete ({len(files)} of {view.get('changedFiles')} files read)")
-        if not files:
-            why.append("empty diff")
-        entries, scope = _allowed(cfg.catalogue, cfg.routine_runs, pr, _linked_issues(view), list(cfg.auto_paths))
-        outside = [p for p in paths if not _under(p, entries)]
-        if outside:
-            why.append(f"{len(outside)} file(s) outside {scope}: {', '.join(outside[:5])}")
-        protected = [p for p in paths if PROTECTED.search(p)]
-        if protected:
-            why.append(f"protected path (L5): {', '.join(protected[:5])}")
-
-        added = sum(int(f.get("additions") or 0) for f in files)
-        if len(files) > cfg.max_files:
-            why.append(f"{len(files)} files > {cfg.max_files}")
-        if added > cfg.max_total_loc:
-            why.append(f"{added} added lines > {cfg.max_total_loc}")
-
-        sha = view.get("headRefOid") or ""
-        if not sha or not self._ci_green(pr, sha):
-            why.append(f"no green ci-fast on {sha[:8] or '?'} (bin/verify request {pr})")
-
-        commits = view.get("commits") or []
-        last_commit = _ts(commits[-1]["committedDate"]) if commits else None
-        v = VD.read_verdict(view.get("comments"))
-        if not v.posted:
-            why.append("no Guildery review")
-        else:
-            if last_commit is not None and _ts(v.at) < last_commit:
-                why.append("Guildery review older than the last commit")
-            # « blocked by base » is not ready either (bin/verify's reading; the stricter of the two copies).
-            if v.state != "ready":
-                why.append("Guildery review verdict is not « ready for Director »")
-            if v.blockers:
-                why.append(f"Guildery review names {v.blockers} blocker line(s)")
-        return why
-
-    def _release_refusals(self, pr: int, view: dict, said: list[dict], sec: list[dict], ci: bool) -> list[str]:
-        """Every rule the PR breaks; empty = it may be merged. `said`: his verdicts; `sec`: Security's;
-        `ci`: a green ci-fast on the head."""
-        why: list[str] = []
-        base = view.get("baseRefName") or ""
-        sha = view.get("headRefOid") or ""
-        if not RM.release_of_branch(base):
-            why.append(f"base {base or '?'} is not release/<x.y.z> nor release/<nature>-<word> "
-                       "(main is the Director's, auto/* is bin/auto-merge's)")
-        if view.get("state") != "OPEN":
-            why.append(f"PR is {str(view.get('state')).lower()}")
-        if view.get("isDraft"):
-            why.append("PR is a draft")
-        if view.get("mergeable") == "CONFLICTING":
-            why.append(f"conflicts with {base or '?'} (rebase it)")
-        if not sha or not ci:
-            why.append(f"no green ci-fast on {sha[:8] or '?'} (bin/verify request {pr})")
-        if sec and sec[-1]["verdict"] == "blocker":
-            b = sec[-1]
-            why.append(f"Sécurité : bloquant de {moment.z_epoch(b['at'])} sur #{pr} @{b['sha']} toujours ouvert "
-                       f"(tête {sha[:8] or '?'}) : son OK dans une réponse plus récente le lève")
-        return why + VD.merge_refusals(said, pr=pr)
 
     def _verdicts(self, pr: int) -> list[dict]:
         """His verdicts on the PR (console /api/pr), oldest first: {verdict, at, file, body}; `at` from
@@ -257,7 +172,7 @@ class _Merging:
             if meta.get("pr") != str(pr) or not meta.get("verdict"):
                 continue
             try:
-                at = _ts(meta["at"])
+                at = rules.epoch_of(meta["at"])
             except (KeyError, ValueError):
                 try:
                     at = f.stat().st_mtime
