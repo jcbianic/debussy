@@ -18,19 +18,16 @@ from collections.abc import Callable, Iterable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from guildery.domain.release_model import PROVISIONAL
 from guildery.repository.git import Git, GitError
 from guildery.repository.github import Github, GithubError
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import StateStore
-from guildery.service._gh_common import ARCHIVES, CACHE_FILE
+from guildery.service._gh_archive import Archive
+from guildery.service._gh_common import ARCHIVES, CACHE_FILE, PARIS
 from guildery.service._gh_diff import Diff
 from guildery.service._gh_facts import Facts
-
-
-PARIS = ZoneInfo("Europe/Paris")
 
 
 DONE_FIELDS = ("number,title,baseRefName,headRefName,headRefOid,mergeCommit,url,additions,deletions,mergedAt,"
@@ -61,9 +58,6 @@ DEPS_BRANCH = re.compile(r"deps/(\d{4}-\d{2})")
 
 
 DEPENDABOT_HEAD = re.compile(r"dependabot/[^/]+/(frontend|backend)/")   # the lot bin/tick deps_wake takes: frontend and backend only
-
-
-LOT_KINDS = ("auto", "deps")
 
 
 PRIORITY = {"critical": 0, "high": 1, "medium": 2, "low": 3}
@@ -320,6 +314,7 @@ class GhSync:
         self._cat: dict = NO_PROOFS
         self._diffr = Diff(self)
         self._facts = Facts(self)
+        self._arch = Archive(self)
 
     def refresh(self, wait: bool = True) -> str:
         """Read GitHub again, park the releases merged into main, rewrite the cache. The error of the read, "" when it succeeded; `wait` off: a read already
@@ -341,7 +336,7 @@ class GhSync:
             rels, versions = self._releases(open_prs)
             for r in rels:
                 if r["merged_main"]:   # merged into main: archived, its post-mortem asked for
-                    self._archive(r)
+                    self._arch.archive(r)
             doc: dict[str, Any] = {"gh": [r for r in rels if not r["merged_main"]], "deps": self._deps_open(open_prs),
                                    "newrel": self._new_release_proposals(versions)}
             try:   # its own failure (label search, rate limit) keeps the last roadmap, not the releases
@@ -497,9 +492,6 @@ class GhSync:
                 if pr["state"] == "OPEN" and not p.get("bad"):
                     pr["demo_due"] = _proof_media(p, self._cat)
 
-    def _archived(self, version: str) -> bool:
-        return (self._home / ARCHIVES / f"{version}.release.json").exists()
-
     def _releases(self, open_prs: list[dict]) -> tuple[list[dict], dict]:
         """Open release branches, their milestone issues and PRs (open + merged), how far the branch stands from main, its PR to main, and the milestone of
         the issues its PRs work on outside its own; a release merged into main comes back from its merged PR (GitHub deletes its branch) until `_archive`
@@ -523,7 +515,7 @@ class GhSync:
         releases: list[dict] = []
         for br in branches:
             ver = br.removeprefix("release/")
-            if self._archived(ver):
+            if self._arch.archived(ver):
                 continue   # parked: the Archives tab shows it from its record
             to_main = next((p for p in open_prs if p["headRefName"] == br and p["baseRefName"] == "main"), None)
             merged_main = None if to_main else shipped.get(br)
@@ -622,7 +614,7 @@ class GhSync:
         lots: dict[str, dict] = {}
         for lid in sorted(ids, key=self._lot_key):
             br, v = f"auto/{lid}", f"auto-{lid}"
-            if self._archived(v):
+            if self._arch.archived(v):
                 continue
             to_main = next((p for p in open_prs if p["headRefName"] == br and p["baseRefName"] == "main"), None)
             merged_main = None if to_main else shipped.get(br)
@@ -676,7 +668,7 @@ class GhSync:
         out = []
         for br in sorted(set(heads) | {b for b in shipped if DEPS_BRANCH.fullmatch(b)}):
             v = "deps-" + br[5:]
-            if self._archived(v):
+            if self._arch.archived(v):
                 continue
             to_main = next((p for p in open_prs if p["headRefName"] == br and p["baseRefName"] == "main"), None)
             merged_main = None if to_main else shipped.get(br)
@@ -732,59 +724,6 @@ class GhSync:
             r["todo"].sort(key=lambda x: (PRIORITY.get(x["priority"], 9), x["number"]))
             r["done"] = sorted(r["done"], key=lambda x: x["closed"] or "", reverse=True)[:10]
         return {"depts": out, "doubles": doubles}
-
-    def _archive(self, rel: dict) -> None:
-        """Park a release merged into main, once: under the runtime/archive.lock flock (also taken by the v1 console), nothing when the record already
-        exists (parked by the other process: no `.request` redeposited, no wake). Its post-mortem request first, then its record (written last: it is the
-        park mark), which bin/postmortem reads. A lot is parked with no post-mortem request, an auto lot with its runs."""
-        v, auto = rel["version"], rel.get("kind") in LOT_KINDS
-        with self._store.lock("runtime/archive.lock"):
-            if self._archived(v):
-                return
-            names = lambda x: [lb["name"] if isinstance(lb, dict) else lb for lb in x.get("labels") or []]   # noqa: E731
-            rec: dict[str, Any] = {"version": v, "branch": rel["branch"], "archived_at": self._clock().astimezone(PARIS).isoformat(timespec="seconds"),
-                                   "note": "", "milestone": rel["milestone"], "merged_main": rel["merged_main"],
-                                   "summary": self._entry("operating/release-summaries.json", v).get("text", ""),
-                                   "priority": self._entry("operating/release-priorities.json", v).get("text", ""),
-                                   "issues": [{"number": i["number"], "title": i["title"], "state": i["state"], "url": i["url"], "labels": names(i)}
-                                              for i in rel["issues"]],
-                                   "prs": [{k: p.get(k) for k in ("number", "title", "url", "state", "merged", "additions", "deletions", "issues",
-                                                                  "milestone", "labels")} for p in rel["prs"]],
-                                   "sessions": self._sessions_of(rel)}
-            if rel.get("kind") == "deps":
-                rec |= {"kind": "deps", "month": rel["month"], "withdrawn": rel.get("withdrawn") or []}
-            elif auto:
-                rec |= {"kind": "auto", "date": rel["date"], "runs": rel.get("runs") or []}
-            else:   # the first of its gates (the gates pass follows the others)
-                rec["gates"] = {"merged": rel["merged_main"]["merged"]}
-            (self._home / ARCHIVES / f"{v}.failed").unlink(missing_ok=True)
-            if not auto:
-                self._store.write(f"{ARCHIVES}/{v}.request", "\n")
-            self._store.write(f"{ARCHIVES}/{v}.release.json", rec)
-        if not auto:
-            self._wake()
-
-    def _entry(self, path: str, version: str) -> dict:
-        d = self._store.read(path)
-        e = ((d or {}).get("releases") or {}).get(version) if isinstance(d, dict) else None
-        return e if isinstance(e, dict) else {}
-
-    def _sessions_of(self, rel: dict) -> dict:
-        """The recorded sessions that worked on a release: scoped to it, to one of its PRs or issues, or to one of its steps."""
-        v = rel["version"]
-        nums = {p["number"] for p in rel["prs"]} | {i["number"] for i in rel["issues"]}
-        keys = {f"{k}-{n}" for k in ("pr", "issue") for n in nums} | {f"{k}-{v}" for k in ("release", "scope", "grill", "review", "straighten")}
-        rows = [s for s in self._sessions()
-                if re.sub(r"^(auto|deps)/", r"\1-", str(s["scope"].get("release") or "").removeprefix("release/")).lstrip("v") == v
-                or keys & set(s["scope"].get("items") or [])]
-        kinds: dict[str, dict] = {}
-        for s in rows:
-            k = kinds.setdefault(re.sub(rf"-({re.escape(v)}|\d+)$", "", s.get("role") or "?"), {"count": 0, "cost_usd": 0.0})
-            k["count"] += 1
-            k["cost_usd"] = round(k["cost_usd"] + (s.get("cost_usd") or 0), 2)
-        starts = sorted(s["started_at"] for s in rows if s.get("started_at"))
-        return {"count": len(rows), "cost_usd": round(sum(s.get("cost_usd") or 0 for s in rows), 2), "by_kind": kinds,
-                "first": starts[0] if starts else None, "last": starts[-1] if starts else None}
 
     def diff(self, n: int, ctx: str) -> dict:
         """PR #n's files and hunks, or {error}: open, its base's tip...its head (stacked, the head of the PR under it); merged, its merge commit against its
