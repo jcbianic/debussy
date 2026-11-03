@@ -32,8 +32,9 @@ from guildery.repository.state_store import StateStore
 from guildery.service._gh_sync import GhSync
 from guildery.service._release_board import Board
 from guildery.service._release_commands import Commands
-from guildery.service._release_common import _Board, _conflict, _invalid, LOT_KINDS, PARIS, ReleaseRefused
+from guildery.service._release_common import _Board, ReleaseRefused
 from guildery.service._release_dialogue import Dialogue
+from guildery.service._release_lines import ProdLines
 from guildery.service._release_pull import Pulls
 from guildery.service._release_sheet import Sheet
 from guildery.service.sessions import Sessions
@@ -80,6 +81,7 @@ class ReleaseFlow:
         self._pulls = Pulls(self)
         self._cmds = Commands(self)
         self._dialogue = Dialogue(self)
+        self._prodlines = ProdLines(self)
         inklyne = settings.get("INKLYNE_DIR")
         self._sync = GhSync(store, settings, github, git if git is not None else Git(inklyne, timeout=90) if inklyne else None, home=self._home,
                             repo=repo, sessions=self._boards.sessions, ci_runs=self._sheets.ci_runs, departments=departments, wake=wake, forget=self.forget,
@@ -88,7 +90,7 @@ class ReleaseFlow:
         self._handlers: dict[str, Callable[[dict], dict]] = {
             "release-plan-add": self._cmds.plan_add, "release-plan-order": self._cmds.plan_order, "release-new": self._cmds.new,
             "grill-answer": self._dialogue.grill_answer, "grill-visual": self._dialogue.grill_visual, "grill-message": self._dialogue.grill_message,
-            "review-answer": self._cmds.review_answer, "line-set": self._line_set, "pr-verdict": self._cmds.pr_verdict, "ship-merge": self._cmds.ship_merge,
+            "review-answer": self._cmds.review_answer, "line-set": self._prodlines.line_set, "pr-verdict": self._cmds.pr_verdict, "ship-merge": self._cmds.ship_merge,
             "ask-answer": self._dialogue.ask_answer, "ask-brief": self._dialogue.ask_brief, "mail-send": self._dialogue.mail_send,
         }
 
@@ -131,47 +133,7 @@ class ReleaseFlow:
         """One release as the page shows it: GitHub's row of it and each step's view (a lot: its review and its Livraison only)."""
         return self._sheets.view(rel, msgs, stks, running, sess, others)
 
-    def _open_versions(self) -> dict[str, str]:
-        """The open releases and lots of the GitHub cache (not yet merged into main) -> their kind: `release`, `auto` or `deps`."""
-        d = self._store.read("runtime/console-gh.json")
-        return {r["version"]: r.get("kind") or "release" for r in (d.get("gh") if isinstance(d, dict) else None) or []
-                if isinstance(r, dict) and isinstance(r.get("version"), str)}
-
     def lines(self) -> list[dict]:
         """The production line of each open release or lot, `release:<version>`: {line, label, enabled, since, text}; a line is stopped by
         its flag operating/RELEASE_OFF/<version> (`since`: the flag's time, UTC; `text`: its first line, the motive)."""
-        out = []
-        for version, kind in self._open_versions().items():
-            flag = self._home / "operating/RELEASE_OFF" / version
-            try:
-                since = datetime.fromtimestamp(flag.stat().st_mtime, timezone.utc).isoformat()
-            except OSError:
-                since = None
-            text = (self._store.read(flag).strip().splitlines() or [""])[0][:300] if since else ""
-            out.append({"line": f"release:{version}", "label": f"{'Lot' if kind in LOT_KINDS else 'Release'} {version}", "enabled": since is None,
-                        "since": since, "text": text or None})
-        return out
-
-    def _line_set(self, raw: dict) -> dict:
-        """Stop or restart a release's line (`release:<version>` of an open release or lot): the flag operating/RELEASE_OFF/<version>.
-        No session of it starts, no step, no Livraison gesture, no prefetch while it is set; its conversations go on."""
-        self._cmds.only(raw, ("line", "enabled"))
-        line, on = raw.get("line"), raw.get("enabled")
-        version = line[len("release:"):] if isinstance(line, str) and line.startswith("release:") else None
-        if version is None or version not in self._open_versions():
-            raise _invalid("line : improve ou release:<version ouverte>", "line")
-        if not isinstance(on, bool):
-            raise _invalid("enabled : true ou false", "enabled")
-        flag = self._home / "operating/RELEASE_OFF" / version
-        with self._lock:
-            if (not flag.exists()) == on:
-                raise _conflict(f"la release {version} tourne déjà" if on else f"la release {version} est déjà en pause")
-            try:
-                if on:
-                    flag.unlink(missing_ok=True)
-                else:
-                    self._store.write(flag, f"release {version} en pause par le Director via la console "
-                                      f"{self._clock().astimezone(PARIS).isoformat(timespec='seconds')}\n")
-            except OSError as e:
-                raise self._cmds.unavailable(e)
-        return {"task": line}
+        return self._prodlines.read()
