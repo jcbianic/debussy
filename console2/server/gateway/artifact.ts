@@ -1,6 +1,7 @@
 // Le relais des artefacts de preuve : le navigateur ne parle qu'au BFF de la console, qui relaie les images du cœur.
 // Logique pure (sans Nitro) pour être testée ; la route `server/api/card/[task]/artifact/[...path].get.ts` n'est qu'une peau.
 import type { ConsoleGateway, Snapshot } from "../../contract/contract.ts";
+import { Unsupported, unreachable } from "./errors.ts";
 
 // Les seuls en-têtes du cœur que l'on transmet : le type, le cache, et ce qui empêche un SVG de s'exécuter.
 export const RELAYED_HEADERS = ["content-type", "cache-control", "content-security-policy", "x-content-type-options"] as const;
@@ -24,7 +25,7 @@ export function isDangerousPath(...candidates: string[]): boolean {
   });
 }
 
-export type RelayResult = { status: 200; headers: Record<string, string>; body: ReadableStream<Uint8Array> | null } | { status: 400 | 404 | 502; message: string };
+export type RelayResult = { status: 200; headers: Record<string, string>; body: ReadableStream<Uint8Array> | null } | { status: 400 | 404 | 501 | 502; message: string };
 
 export async function relayArtifact(gateway: RelayingGateway, task: string, path: string, rawPath = ""): Promise<RelayResult> {
   if (path === "" || task === "" || isDangerousPath(task, path, rawPath)) return { status: 400, message: "Chemin d'artefact refusé" };
@@ -33,7 +34,8 @@ export async function relayArtifact(gateway: RelayingGateway, task: string, path
   try {
     relay = await gateway.relayArtifact(task, path);
   } catch (error) {
-    return { status: 502, message: `Le cœur ne répond pas : ${(error as Error).message}` };
+    if (error instanceof Unsupported) return { status: error.status, message: error.message };
+    return unreachable(error);
   }
   if (!relay) return { status: 404, message: "Artefact introuvable" };
   return { status: 200, headers: relay.headers, body: relay.body };
@@ -46,7 +48,8 @@ export async function relayBrandIcon(gateway: RelayingGateway): Promise<RelayRes
   try {
     relay = await gateway.relayBrandIcon();
   } catch (error) {
-    return { status: 502, message: `Le cœur ne répond pas : ${(error as Error).message}` };
+    if (error instanceof Unsupported) return { status: error.status, message: error.message };
+    return unreachable(error);
   }
   if (!relay) return { status: 404, message: "Aucune icône déclarée par l'instance" };
   return { status: 200, headers: relay.headers, body: relay.body };

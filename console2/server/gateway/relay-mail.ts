@@ -1,6 +1,6 @@
 // Le relais BFF du courrier du Directeur (lot F1, passerelle `GET /api/mail` et `/api/mail/thread/{id}`) : logique pure, sans Nitro.
 // Rien n'est simulé : sans cœur (démo), 404 ; un cœur qui ne sert pas le courrier répond 404 lui-même ; s'il ne répond pas, 502.
-import { relay, type Relayed } from "./relay-releases.ts";
+import { relayUrl as relay, type Relayed } from "./relay.ts";
 
 export const MAIL_THREAD_ID = /^[a-z][a-z0-9]*-[\w.-]{1,70}$/;
 const NO_MAIL = "Cette console n'a pas de courrier réel (données simulées)";

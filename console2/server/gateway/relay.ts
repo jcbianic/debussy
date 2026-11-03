@@ -1,21 +1,36 @@
-// Le relais BFF de la machine et des sessions (ADR 0007) : logique pure (sans Nitro) pour être testée ;
-// les routes `server/api/host.get.ts`, `sessions.get.ts`, `session/[id].get.ts` et `session/[id]/thread.get.ts` n'en sont que la peau.
+// Le relais BFF, en un seul module : le navigateur ne parle qu'à la console, qui relaie le cœur (la passerelle Python) sans rien décider.
+// Deux entrées, une seule forme de réponse (`Relayed`) et une seule façon de dire une panne ou une route absente :
+//  - `relay(read, missing)` : par le seam `ConsoleGateway` (hôte, sessions, consommation, réglages) ;
+//  - `relayUrl(base, path, doFetch, notFound)` : par une URL du cœur (releases, courrier, interrupteurs).
+// Logique pure (sans Nitro) pour être testée ; les routes `server/api/**` n'en sont que la peau.
 import type { ConsoleGateway } from "../../contract/contract.ts";
-import { Unsupported } from "./http-gateway.ts";
+import { Unsupported, routeMissing, unreachable } from "./errors.ts";
 
 // Même forme que celle acceptée par le cœur (`SESSION_ID` de http.ts) : `s-<hex>`, un UUID, ou `<tâche>:<profil>:<n>`.
 export const SESSION_ID = /^[a-z0-9][a-z0-9_:.-]{0,127}$/i;
 
-export type Relayed = { status: 200; body: unknown } | { status: 400 | 404 | 502; message: string };
+export type Relayed = { status: 200; body: unknown } | { status: 400 | 404 | 501 | 502; message: string };
 
-async function relay(read: () => Promise<unknown>, missing: string): Promise<Relayed> {
+export async function relay(read: () => Promise<unknown>, missing: string): Promise<Relayed> {
   try {
     const body = await read();
     return body === undefined ? { status: 404, message: missing } : { status: 200, body };
   } catch (error) {
-    if (error instanceof Unsupported) return { status: 404, message: error.message };
-    const e = error as Error & { cause?: { code?: string } };
-    return { status: 502, message: `Le cœur ne répond pas : ${e.message}${e.cause?.code ? ` (${e.cause.code})` : ""}` };
+    if (error instanceof Unsupported) return { status: error.status === 501 ? 501 : 404, message: error.message };
+    return unreachable(error);
+  }
+}
+
+// Une URL du cœur : 404 = ce cœur ne la sert pas (`notFound`), 405/501 = route non servie (501), autre refus ou silence = 502.
+export async function relayUrl(base: string, path: string, doFetch: typeof fetch, notFound: string): Promise<Relayed> {
+  try {
+    const response = await doFetch(`${base.replace(/\/+$/, "")}${path}`, { headers: { accept: "application/json" } });
+    if (response.status === 404) { await response.body?.cancel(); return { status: 404, message: notFound }; }
+    if (routeMissing(response.status)) { await response.body?.cancel(); return { status: 501, message: `Ce cœur ne sert pas ${path}` }; }
+    if (!response.ok) { await response.body?.cancel(); return { status: 502, message: `Le cœur répond ${response.status} sur ${path}` }; }
+    return { status: 200, body: await response.json() };
+  } catch (error) {
+    return unreachable(error);
   }
 }
 

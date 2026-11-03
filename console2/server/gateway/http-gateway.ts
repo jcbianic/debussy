@@ -3,11 +3,20 @@
 // Le cœur exige un Host 127.0.0.1:<port> et aucun en-tête Origin : l'URL de base doit donc être en 127.0.0.1.
 import { parseSnapshot, type ArtifactFile, type CardDetailView, type Command, type ConsumptionRow, type EffectiveSettingsView, type HostView, type Receipt, type SessionDetailView, type SessionThreadView, type SessionView, type SettingsHistoryEntry, type SettingsSchemaView, type Snapshot } from "../../contract/contract.ts";
 import type { ReleaseCommand } from "../../contract-guildery/releases.ts";
+import { Unsupported, routeMissing } from "./errors.ts";
 import { createLinkLog, type LinkLog } from "./linklog.ts";
 import { RELAYED_HEADERS, type ArtifactRelay, type RelayingGateway, type StreamOptions } from "./artifact.ts";
 
-// Le cœur répond 404 sur une route qu'il ne sert pas (cœur plus ancien que la tranche 5) : ce n'est pas une panne.
-export class Unsupported extends Error {}
+export { Unsupported, routeMissing };
+
+// Le routeur du cœur répond `{"detail":"Not Found"}` à une route qu'il ne connaît pas ; une ressource inconnue sur une route servie répond
+// `{ok:false,error:...}` (NOT_FOUND de la passerelle). Seule la première est une route absente : on ne l'invente pas, on la dit.
+async function routeAbsent(response: Response): Promise<boolean> {
+  if (response.status === 405 || response.status === 501) { await response.body?.cancel(); return true; }
+  if (response.status !== 404) return false;
+  const body = (await response.json().catch(() => undefined)) as { detail?: unknown; error?: unknown } | undefined;
+  return body !== undefined && body !== null && typeof body === "object" && "detail" in body && !("error" in body);
+}
 
 // Le cœur écrit un battement toutes les 15 s : un flux muet depuis `silenceMs` (45 s, trois battements) est rompu, même si la connexion TCP dit le contraire.
 export const STREAM_SILENCE_MS = 45_000;
@@ -35,6 +44,7 @@ export function createHttpGateway(baseUrl: string, options: HttpGatewayOptions =
   async function relayArtifact(task: string, path: string): Promise<ArtifactRelay | undefined> {
     const url = `${base}/api/card/${encodeURIComponent(task)}/artifact/${path.split("/").map(encodeURIComponent).join("/")}`;
     const response = await doFetch(url, { headers: { accept: "image/*" } });
+    if (routeMissing(response.status) && await routeAbsent(response.clone())) { await response.body?.cancel(); throw new Unsupported("Ce cœur ne sert pas les artefacts de preuve", 501); }
     if (response.status === 404) { await response.body?.cancel(); return undefined; }
     if (!response.ok) { await response.body?.cancel(); throw new Error(`le cœur répond ${response.status} sur un artefact`); }
     const headers: Record<string, string> = {};
@@ -83,7 +93,7 @@ export function createHttpGateway(baseUrl: string, options: HttpGatewayOptions =
     // La machine, échantillonnée par le cœur à l'appel. 404 = ce cœur ne la lit pas (`Unsupported`) ; autre réponse invalide = panne (lève).
     async host(): Promise<HostView> {
       const response = await doFetch(`${base}/api/host`, { headers: { accept: "application/json" } });
-      if (response.status === 404) { await response.body?.cancel(); throw new Unsupported("ce cœur ne lit pas la machine"); }
+      if (routeMissing(response.status)) { await response.body?.cancel(); throw new Unsupported("ce cœur ne lit pas la machine", response.status === 404 ? 404 : 501); }
       if (!response.ok) { await response.body?.cancel(); throw new Error(`le cœur répond ${response.status} sur /api/host`); }
       const body = (await response.json()) as Partial<HostView> | null;
       if (typeof body !== "object" || body === null || typeof body.cpu?.percent !== "number" || typeof body.mem?.totalGb !== "number" || typeof body.sessions?.max !== "number") throw new Error("échantillon de machine invalide reçu du cœur");
@@ -93,7 +103,7 @@ export function createHttpGateway(baseUrl: string, options: HttpGatewayOptions =
     // Les sessions récentes. 404 = le cœur ne les liste pas (`Unsupported`) ; autre réponse invalide = panne.
     async sessions(): Promise<SessionView[]> {
       const response = await doFetch(`${base}/api/sessions`, { headers: { accept: "application/json" } });
-      if (response.status === 404) { await response.body?.cancel(); throw new Unsupported("ce cœur ne liste pas les sessions"); }
+      if (routeMissing(response.status)) { await response.body?.cancel(); throw new Unsupported("ce cœur ne liste pas les sessions", response.status === 404 ? 404 : 501); }
       if (!response.ok) { await response.body?.cancel(); throw new Error(`le cœur répond ${response.status} sur /api/sessions`); }
       const body = (await response.json()) as { sessions?: SessionView[] } | null;
       if (typeof body !== "object" || body === null || !Array.isArray(body.sessions)) throw new Error("liste de sessions invalide reçue du cœur");
@@ -103,7 +113,7 @@ export function createHttpGateway(baseUrl: string, options: HttpGatewayOptions =
     // La consommation des `days` derniers jours. 404 = le cœur ne la sert pas (`Unsupported`) ; autre réponse invalide = panne.
     async consumption(days: number): Promise<ConsumptionRow[]> {
       const response = await doFetch(`${base}/api/consumption?days=${days}`, { headers: { accept: "application/json" } });
-      if (response.status === 404) { await response.body?.cancel(); throw new Unsupported("ce cœur ne sert pas la consommation"); }
+      if (routeMissing(response.status)) { await response.body?.cancel(); throw new Unsupported("ce cœur ne sert pas la consommation", response.status === 404 ? 404 : 501); }
       if (!response.ok) { await response.body?.cancel(); throw new Error(`le cœur répond ${response.status} sur /api/consumption`); }
       const body = (await response.json()) as { rows?: ConsumptionRow[] } | null;
       if (typeof body !== "object" || body === null || !Array.isArray(body.rows)) throw new Error("consommation invalide reçue du cœur");
@@ -113,7 +123,7 @@ export function createHttpGateway(baseUrl: string, options: HttpGatewayOptions =
     // Les Réglages en lecture (ADR 0012). 404 = le cœur ne les sert pas (`Unsupported`) ; autre réponse invalide = panne.
     async settings(): Promise<EffectiveSettingsView> {
       const response = await doFetch(`${base}/api/settings`, { headers: { accept: "application/json" } });
-      if (response.status === 404) { await response.body?.cancel(); throw new Unsupported("ce cœur ne sert pas les réglages"); }
+      if (routeMissing(response.status)) { await response.body?.cancel(); throw new Unsupported("ce cœur ne sert pas les réglages", response.status === 404 ? 404 : 501); }
       if (!response.ok) { await response.body?.cancel(); throw new Error(`le cœur répond ${response.status} sur /api/settings`); }
       const body = (await response.json()) as Partial<EffectiveSettingsView> | null;
       if (typeof body !== "object" || body === null || !Array.isArray(body.values) || typeof body.manifest !== "string") throw new Error("réglages invalides reçus du cœur");
@@ -122,7 +132,7 @@ export function createHttpGateway(baseUrl: string, options: HttpGatewayOptions =
 
     async settingsSchema(): Promise<SettingsSchemaView> {
       const response = await doFetch(`${base}/api/settings/schema`, { headers: { accept: "application/json" } });
-      if (response.status === 404) { await response.body?.cancel(); throw new Unsupported("ce cœur ne sert pas le schéma des réglages"); }
+      if (routeMissing(response.status)) { await response.body?.cancel(); throw new Unsupported("ce cœur ne sert pas le schéma des réglages", response.status === 404 ? 404 : 501); }
       if (!response.ok) { await response.body?.cancel(); throw new Error(`le cœur répond ${response.status} sur /api/settings/schema`); }
       const body = (await response.json()) as Partial<SettingsSchemaView> | null;
       if (typeof body !== "object" || body === null || typeof body.schema !== "number" || !Array.isArray(body.keys)) throw new Error("schéma de réglages invalide reçu du cœur");
@@ -131,7 +141,7 @@ export function createHttpGateway(baseUrl: string, options: HttpGatewayOptions =
 
     async settingsHistory(limit: number): Promise<SettingsHistoryEntry[]> {
       const response = await doFetch(`${base}/api/settings/history?limit=${limit}`, { headers: { accept: "application/json" } });
-      if (response.status === 404) { await response.body?.cancel(); throw new Unsupported("ce cœur ne sert pas l'historique des réglages"); }
+      if (routeMissing(response.status)) { await response.body?.cancel(); throw new Unsupported("ce cœur ne sert pas l'historique des réglages", response.status === 404 ? 404 : 501); }
       if (!response.ok) { await response.body?.cancel(); throw new Error(`le cœur répond ${response.status} sur /api/settings/history`); }
       const body = (await response.json()) as { entries?: SettingsHistoryEntry[] } | null;
       if (typeof body !== "object" || body === null || !Array.isArray(body.entries)) throw new Error("historique de réglages invalide reçu du cœur");
