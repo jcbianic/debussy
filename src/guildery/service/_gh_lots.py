@@ -38,7 +38,7 @@ class Lots:
         """The issues of a lot as `issue list` gives a release's (number, title, state, labels, url, body, comments): one GraphQL call, aliases."""
         if not nums:
             return []
-        data = self._o._graphql(" ".join(
+        data = self._o._rels.graphql(" ".join(
             f"n{n}: issueOrPullRequest(number: {n}) {{ ... on Issue {{ number title state url body labels(first: 20) {{ nodes {{ name }} }}"
             f" comments(last: 30) {{ nodes {{ body }} }} }} }}" for n in sorted(nums)[:100]))
         out = [{"number": v["number"], "title": v["title"], "state": v["state"], "labels": v["labels"]["nodes"], "url": v["url"],
@@ -124,9 +124,9 @@ class Lots:
             mark = self._lot_marker(v) or {"direction": "", "routines": []}
             lots[lid] = {"branch": br, "version": v, "kind": "auto", "date": lid[:10],
                          "head": heads.get(br) or (merged_main or {}).get("headRefOid", ""), "milestone": None,
-                         "issues": [], "prs": self._o._stacked_rows(br, open_prs) + [self._o._merged_row(p) for p in merged or []],
-                         "vs_main": self._o._vs_main(br, merged_main) if cut else {"error": "branche pas encore coupée de main : au premier concert du lot"},
-                         **self._o._main_prs(to_main, merged_main), "ship_facts": {}, "foreign": {}, "runs": [],
+                         "issues": [], "prs": self._o._rels.stacked_rows(br, open_prs) + [self._o._rels.merged_row(p) for p in merged or []],
+                         "vs_main": self._o._rels.vs_main(br, merged_main) if cut else {"error": "branche pas encore coupée de main : au premier concert du lot"},
+                         **self._o._rels.main_prs(to_main, merged_main), "ship_facts": {}, "foreign": {}, "runs": [],
                          "direction": mark["direction"], "routines": mark["routines"]}
         archived = {p.name.removesuffix(".release.json") for p in (self._o._home / ARCHIVES).glob("auto-*.release.json")}
         every = sorted(ids | {a[5:] for a in archived if AUTO_VERSION.fullmatch(a)}, key=self._lot_key)
@@ -147,7 +147,7 @@ class Lots:
                 lot["issues"] = self._lot_issues(nums)
             except GithubError:
                 lot["issues"] = []
-            self._o._attach_proofs(lot)
+            self._o._rels.attach_proofs(lot)
         return list(lots.values())
 
     @staticmethod
@@ -175,14 +175,14 @@ class Lots:
             merged_main = None if to_main else shipped.get(br)
             body = (to_main or merged_main or {}).get("body") or ""
             named = {int(n) for n in re.findall(r"(?i)\bremplace\s+#(\d+)", body)}
-            mp = self._o._main_prs(to_main, merged_main)
+            mp = self._o._rels.main_prs(to_main, merged_main)
             if to_main:
                 mp["to_main"] |= {"tldr": _tldr(body), "review": _guildery_review(to_main.get("comments"))}
             # a deps PR has no demo: its proof is its make ci
-            prs = [self._o._open_row(to_main, None) | {"demo_due": False}] if to_main else [self._o._merged_row(merged_main)] if merged_main else []
+            prs = [self._o._rels.open_row(to_main, None) | {"demo_due": False}] if to_main else [self._o._rels.merged_row(merged_main)] if merged_main else []
             out.append({"branch": br, "version": v, "kind": "deps", "month": br[5:],
                         "head": heads.get(br) or (merged_main or {}).get("headRefOid", ""), "milestone": None,
-                        "issues": [], "prs": prs, **mp, "vs_main": self._o._vs_main(br, merged_main),
+                        "issues": [], "prs": prs, **mp, "vs_main": self._o._rels.vs_main(br, merged_main),
                         "dependabot": [{"number": p["number"], "title": p["title"], "url": p["url"], "named": p["number"] in named} for p in bot],
                         "withdrawn": self._withdrawn(body), "ci_runs": self._o._ci_runs(br), "ship_facts": {}, "foreign": {}})
         return out
