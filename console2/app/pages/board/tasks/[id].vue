@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { StepId } from "~/data/types";
+import JournalProto from "~/prototype/journal/JournalProto.vue";   // PROTOTYPE JETABLE 2026-11-03-d3
 
 const route = useRoute();
 const { card: find, closable } = useConsole();
@@ -92,6 +93,8 @@ const hot = (g: { tabs: readonly { id: string }[] }) => g.tabs.some((t) => t.id 
 const nodeCount = computed(() => detail.value.graph.nodes.filter((n) => n.state !== "planned").reduce((t, n) => t + (n.members?.length ?? 1), 0));
 const defaultTab = computed<TabId>(() => mainTab(focus.value ?? card.value!.step));
 const ALIAS: Record<string, TabId> = { preuves: "tests" };
+// PROTOTYPE JETABLE 2026-11-03-d3 : la variante du Journal (?variant=A|B|C), absente hors prototype.
+const protoVariant = computed(() => { const v = String(route.query.variant ?? ""); return ["A", "B", "C"].includes(v) ? v : ""; });
 const tab = computed<TabId>(() => { const v = String(route.query.vue ?? ""); return TABS.value.find((t) => t.id === (ALIAS[v] ?? v))?.id ?? defaultTab.value; });
 
 // Défilement conditionnel : seulement si le panneau n'est pas déjà bien visible (haut sous les éléments collants,
@@ -217,6 +220,8 @@ onBeforeUnmount(() => { ro?.disconnect(); io?.disconnect(); document.documentEle
         <CardPostmortemPane v-else-if="tab === 'postmortem'" :card="card" :detail="detail" />
         <CardOrchestrationPane v-else-if="tab === 'orchestration'" :card="card" :detail="detail" />
         <CardSessionGraph v-else-if="tab === 'sessions'" :detail="detail" :focus="focus" />
+        <!-- PROTOTYPE JETABLE 2026-11-03-d3 : ?variant=A|B|C montre les variantes du Journal ; sans lui, le Journal actuel. -->
+        <JournalProto v-else-if="protoVariant" :detail="detail" :variant="protoVariant" />
         <CardJournalPane v-else :detail="detail" :focus="focus" />
       </div>
     </main>
