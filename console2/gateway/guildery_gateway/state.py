@@ -22,6 +22,7 @@ from . import releases as rel_mod
 from . import sessions as sess_mod
 from . import flow
 from . import mail as mail_mod
+from . import voice as voice_mod
 from .clock import now_iso, parse, utc
 from .paths import state_home
 from .models import (
@@ -263,7 +264,7 @@ class Source:
             versions=Versions(), incidents=[], capabilities=list(CAPABILITIES),
             unavailable=[f for f in FUTURE_FEATURES if f not in produced],
             # Les Réglages ne valent que par déclaration positive (providesFeature) : settings-read est nommé ici, toujours servi (settings.py).
-            features=[*(["releases"] if rel_mod.available() else []), "settings-read"],
+            features=[*(["releases"] if rel_mod.available() else []), "settings-read", *(["voice"] if voice_mod.available() else [])],
             agents=agents_view(), sessionsRunning=shown, sessionsWhere={"local": shown, "cloud": 0},
             quota=quota_mod.quota_view(), stats=stats_mod.stats_view(cards, views, lands), brand=brand_view(),
         )

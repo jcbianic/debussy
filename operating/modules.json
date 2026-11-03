@@ -2,7 +2,10 @@
   "v": 1,
   "modules": [
     {"id": "voix", "label": "Voix", "owner": "guildery",
-     "files": ["bin/voice", "operating/voice-lexicon.tsv"], "switch": null},
+     "files": ["bin/voice", "operating/voice-lexicon.tsv", "src/guildery/domain/speakable.py", "src/guildery/repository/voice.py",
+              "src/guildery/service/voice.py", "console2/gateway/guildery_gateway/voice.py", "console2/server/gateway/relay-voice.ts",
+              "console2/server/api/voice", "console2/server/utils/voice.ts", "console2/app/utils/voice.ts", "console2/app/composables/useVoice.ts",
+              "console2/app/components/VoiceMic.vue", "console2/app/components/VoiceSpeak.vue"], "switch": null},
     {"id": "discord", "label": "Discord", "owner": "guildery",
      "files": ["bin/responder", "bin/notify"], "switch": "discord"},
     {"id": "vpn", "label": "VPN", "owner": "guildery",

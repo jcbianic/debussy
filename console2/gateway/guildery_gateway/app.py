@@ -21,6 +21,7 @@ from . import commands
 from . import release_commands as rc_mod
 from . import consumption as cons_mod
 from . import switches as switches_mod
+from . import voice as voice_mod
 from . import detail as detail_mod
 from . import host as host_mod
 from . import journal
@@ -271,16 +272,39 @@ def card(task: str) -> JSONResponse:
     return respond(detail_mod.card_detail(c, raw.sessions, view, raw.threads.get(task), list(raw.cards.values())).dump()) if c and view else respond(NOT_FOUND, 404)
 
 
-async def read_body(request: Request) -> bytes:
-    """Le corps, jusqu'à MAX_BODY octets : au-delà, refus sans lire le reste."""
-    if int(request.headers.get("content-length") or 0) > commands.MAX_BODY:
-        raise commands.Refused(413, commands.refusal("invalid", f"commande trop grande ({commands.MAX_BODY} octets au plus)"))
+async def read_body(request: Request, limit: int = commands.MAX_BODY, too_big: str = f"commande trop grande ({commands.MAX_BODY} octets au plus)") -> bytes:
+    """Le corps, jusqu'à `limit` octets : au-delà, refus sans lire le reste."""
+    if int(request.headers.get("content-length") or 0) > limit:
+        raise commands.Refused(413, commands.refusal("invalid", too_big))
     body = b""
     async for chunk in request.stream():
         body += chunk
-        if len(body) > commands.MAX_BODY:
-            raise commands.Refused(413, commands.refusal("invalid", f"commande trop grande ({commands.MAX_BODY} octets au plus)"))
+        if len(body) > limit:
+            raise commands.Refused(413, commands.refusal("invalid", too_big))
     return body
+
+
+async def guard_write(request: Request, content_type: str | None = "application/json") -> str:
+    """Les contrôles de toute écriture, avant de lire un corps ; rend l'IP du navigateur. Refused (reçu) au premier qui échoue."""
+    # Protection des POST : un navigateur envoie toujours Origin (même vers 127.0.0.1) et ne peut envoyer du JSON
+    # cross-origin sans préalable (que cette passerelle ne répond pas) ; Host local contre le DNS rebinding.
+    if request.headers.get("origin") is not None:
+        raise commands.Refused(403, commands.refusal("conflict", "requête de navigateur refusée : cette passerelle ne parle qu'à la console (sans Origin)"))
+    if re.sub(r":\d+$", "", request.headers.get("host", "")).lower() not in commands.LOCAL_HOSTS:
+        raise commands.Refused(403, commands.refusal("conflict", "Host non admis : la passerelle ne répond que sur 127.0.0.1"))
+    if content_type and request.headers.get("content-type", "").split(";")[0].strip().lower() != content_type:
+        raise commands.Refused(415, commands.refusal("invalid", f"Content-Type {content_type} attendu"))
+    try:
+        ip = commands.client_ip(request.client.host if request.client else None, request.headers.get(commands.CLIENT_IP_HEADER))
+    except ValueError as e:
+        raise commands.Refused(403, commands.refusal("conflict", str(e)))
+    why = await run_in_threadpool(commands.access, ip)
+    if why:
+        raise commands.Refused(403, commands.refusal("conflict", why))
+    # Le login, revérifié à CHAQUE écriture (le cache de 5 s de la console a pu admettre une session depuis expirée ou révoquée par `passwd`).
+    if await run_in_threadpool(auth_mod.level, ip, request.headers.get(SESSION_HEADER)) != "ok":
+        raise commands.Refused(401, commands.refusal("conflict", "Session absente ou expirée : reconnecte-toi."))
+    return ip
 
 
 @app.post("/api/command")
@@ -288,25 +312,8 @@ async def command(request: Request) -> JSONResponse:
     """Le reçu de contract.ts (`Receipt`) : toujours un corps `{ok, ...}`, le statut HTTP en plus (400, 409, 501, 503 comme
     server/api/command.post.ts ; 403 pour l'accès, 413 pour la taille). Rien n'est écrit tant qu'un contrôle n'est pas passé."""
     try:
-        # Protection des POST : un navigateur envoie toujours Origin (même vers 127.0.0.1) et ne peut envoyer du JSON
-        # cross-origin sans préalable (que cette passerelle ne répond pas) ; Host local contre le DNS rebinding.
-        if request.headers.get("origin") is not None:
-            raise commands.Refused(403, commands.refusal("conflict", "requête de navigateur refusée : cette passerelle ne parle qu'à la console (sans Origin)"))
-        if re.sub(r":\d+$", "", request.headers.get("host", "")).lower() not in commands.LOCAL_HOSTS:
-            raise commands.Refused(403, commands.refusal("conflict", "Host non admis : la passerelle ne répond que sur 127.0.0.1"))
-        if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
-            raise commands.Refused(415, commands.refusal("invalid", "Content-Type application/json attendu"))
+        await guard_write(request)
         body = await read_body(request)
-        try:
-            ip = commands.client_ip(request.client.host if request.client else None, request.headers.get(commands.CLIENT_IP_HEADER))
-        except ValueError as e:
-            raise commands.Refused(403, commands.refusal("conflict", str(e)))
-        why = await run_in_threadpool(commands.access, ip)
-        if why:
-            raise commands.Refused(403, commands.refusal("conflict", why))
-        # Le login, revérifié à CHAQUE écriture (le cache de 5 s de la console a pu admettre une session depuis expirée ou révoquée par `passwd`).
-        if await run_in_threadpool(auth_mod.level, ip, request.headers.get(SESSION_HEADER)) != "ok":
-            raise commands.Refused(401, commands.refusal("conflict", "Session absente ou expirée : reconnecte-toi."))
         raw = commands.decode(body)
         kind = raw.get("kind")
         if rc_mod.is_release(kind):
@@ -325,3 +332,78 @@ async def command(request: Request) -> JSONResponse:
         return respond({"ok": True, "task": task, "rev": snap.rev})
     except commands.Refused as r:
         return respond(r.receipt, r.status)
+
+
+# ------------------------------------------------------------------ extension Voix
+# Mêmes gardes que /api/command (guard_write), mêmes réponses que la v1 : `{error}` et le statut de guildery.service.voice.Refused. Le code est
+# celui du service (workers, verrous, texte lisible) ; ici, le transport seul.
+
+def voice_error(status: int, message: str) -> JSONResponse:
+    return respond({"error": message}, status)
+
+
+async def voice_json(request: Request, limit: int = 4000):
+    """Le corps JSON d'un POST voix (objet, {} si vide), après les gardes. None s'il est illisible. Refused (reçu) sinon."""
+    await guard_write(request)
+    raw = await read_body(request, limit, f"requête trop grande ({limit} octets au plus)")
+    try:
+        return json.loads(raw or b"{}")
+    except ValueError:
+        return None
+
+
+@app.post("/api/voice/transcribe")
+async def voice_transcribe(request: Request, partial: str = "") -> Response:
+    """L'enregistrement (webm/opus de MediaRecorder) en corps : `{text}` pour le brouillon, jamais envoyé de lui-même ; ?partial=1&from=<s> :
+    `{segments, audio_s}` de l'enregistrement jusqu'ici (dictée en direct). Pas de Content-Type imposé : c'est de l'audio."""
+    voice = voice_mod.service()
+    is_partial = partial == "1"
+    from_s = voice.parse_from(is_partial, request.query_params.get("from", "0"))
+    try:
+        await guard_write(request, content_type=None)
+        if from_s < 0:
+            return voice_error(400, "from illisible")
+        audio = await read_body(request, voice_mod.MAX_BYTES, "enregistrement trop gros (4 Mo au plus)")
+        return respond(await run_in_threadpool(voice.transcribe, audio, is_partial, from_s))
+    except commands.Refused as r:
+        return voice_error(r.status, r.receipt["error"]["message"])
+    except voice_mod.Refused as r:
+        return voice_error(r.status, r.msg)
+
+
+@app.post("/api/voice/warm")
+async def voice_warm(request: Request) -> Response:
+    """Le worker de lecture réveillé (voix {voice?}), sans l'attendre : 204 tout de suite."""
+    voice = voice_mod.service()
+    try:
+        d = await voice_json(request)
+        await run_in_threadpool(voice.warm, d.get("voice") if isinstance(d, dict) else "")
+        return Response(status_code=204)
+    except commands.Refused as r:
+        return voice_error(r.status, r.receipt["error"]["message"])
+    except voice_mod.Refused as r:
+        return voice_error(r.status, r.msg)
+
+
+@app.post("/api/voice/speak")
+async def voice_speak(request: Request) -> Response:
+    """{thread, message, voice?} ou {sample: true, voice?} : un WAV en flux, une phrase après l'autre. Le message est relu sur le disque
+    de la console, jamais un texte de la page. Une lecture qui échoue après son premier morceau coupe le flux (la page le voit échouer)."""
+    voice = voice_mod.service()
+    try:
+        d = await voice_json(request)
+        voice_, sample, text = await run_in_threadpool(voice.speak_request, d, voice_mod.message_body)
+        chunks = await run_in_threadpool(voice.speak, voice_, text, sample)
+    except commands.Refused as r:
+        return voice_error(r.status, r.receipt["error"]["message"])
+    except voice_mod.Refused as r:
+        return voice_error(r.status, r.msg)
+
+    async def stream():
+        # Fermer le flux (page partie, flux coupé) ferme le générateur : le worker vide ses trames restantes (Voice.speak).
+        try:
+            while (data := await run_in_threadpool(next, chunks, None)) is not None:
+                yield data
+        finally:
+            await run_in_threadpool(chunks.close)
+    return StreamingResponse(stream(), media_type="audio/wav", headers={"cache-control": "no-store", "x-content-type-options": "nosniff"})

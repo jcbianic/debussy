@@ -76,6 +76,7 @@ trop gros se découpe en sous-modules privés (`_land_*.py`, `_tick_*.py`, `_rel
 | `limits.py` | toutes les questions « cela peut-il démarrer maintenant ? » sur un instantané : drapeaux, quota, arrêt dur, budget | `allow`, `pace`, `is_worker`, `hardstop`, `budget_alert` | les gardes dispersées de `bin/tick`, `bin/guildery`, `bin/usage` |
 | `policy.py` | qui fait le travail d'une session et avec quoi : modèle, département, preuves | `Policy.from_docs` puis `model_for`, `dept_for`, `holder_for`, `voices_for`, `role_scope`, `proofs_for` | les lectures de `model-policy.json`, `workflows.json`, `proofs.json` |
 | `spend.py` | à quoi est allé le coût d'une session | `purpose` | la règle d'objet de coût de la console |
+| `speakable.py` | un message tel qu'on le lit à voix haute : markdown retiré, mots que Piper lit mal dits comme le lexique le dit (extension Voix) | `speakable`, `pronounce`, `lexicon_of` | le texte lisible de `bin/console` |
 | `instance.py` | validité d'une nouvelle instance, son `instance.conf`, la découpe du roster (modèle « fork », déclaré remplacé par Roots, gardé tant qu'il sert) | `check_repo`, `keep_departments`, `instance_conf`, `cut_roster`, `cut_workflows`, `layout`, `plain` | la logique pure de `bin/instance-new` |
 
 ### 3.2 `repository` : ports et adaptateurs
@@ -91,6 +92,7 @@ trop gros se découpe en sous-modules privés (`_land_*.py`, `_tick_*.py`, `_rel
 | `agent_runner.py` | comment la Guildery lance un agent et lit ce qu'il a fait | port `AgentRunner`: `start`, `send`, `events`, `stop`, `reap`, `cloud_launch`, `cloud_send`, `watch_cloud` | réel `ClaudeCli` (`claude -p --output-format stream-json`) ; faux `agent_fake.FakeAgent` (script de jeu : `say`, `finish`, `vanish`) | le lancement et la lecture de flux de `bin/guildery`, `bin/lib/factory.py` |
 | `channel.py` | où sortent les paroles de la Guildery au Directeur | port `Channel`: `send` | réels `Discord` (bot, puis webhook), `WebPush`, `LogOnly` ; faux `channel_fake.FakeChannel` | l'envoi de `bin/notify`, `bin/push` |
 | `command.py` | lancer un programme de la machine et dire ce qu'il a répondu (jamais d'exception : 127 non démarré, 124 délai) | `run`, `race`, `Answer` | un seul | les `subprocess` de service (openssl, launchctl, lsof, uname…) |
+| `voice.py` | la porte vers `bin/voice` (Whisper, Piper), extension Voix : les deux workers résidents, le process d'une lecture, l'en-tête WAV | `DictationWorker`: `ask`, `line`, `stop`, `why` ; `ReadingWorker`: `warm`, `ask`, `frame`, `line`, `stop`, `why` ; `SpeakProcess`: `start`, `read`, `end` ; `wav_header` | les workers de `bin/console` |
 | `_launchd_render.py` | privé : le plist d'un agent launchd à partir du gabarit `ops/launchd/` | `label`, `template`, `render` | n/a | le rendu de `bin/launchd` |
 
 ### 3.3 `service` : cas d'usage
@@ -112,6 +114,7 @@ trop gros se découpe en sous-modules privés (`_land_*.py`, `_tick_*.py`, `_rel
 | `stacks.py` | une pile vivante inklyne par branche `release/*` | `Stacks`: `open`, `up`, `down`, `rm`, `refresh`, `want`, `run` | `bin/stack` |
 | `stack_portal.py` | les piles vues par le Directeur et la connexion à l'une d'elles | `Portal`: `open`, `token`, `bind`, `port`, `stacks`, `listing`, `url`, `tunnel`, `login`, `admit` | `bin/stack-portal` |
 | `demo.py` | les fichiers de démonstration de `bridge/review/` servis en LAN | `Demo`: `root`, `token`, `links`, `allows`, `file` | `bin/serve-demo` |
+| `voice.py` | la dictée et la lecture à voix haute (extension Voix, `operating/modules.json` id `voix`), sans HTTP : verrous (le GPU n'en sert qu'un), replis « un seul coup », événements `voice.*`, le statut de chaque échec | `Voice`: `open`, `parse_from`, `transcribe`, `speak_request`, `speak`, `warm`, `close` (`Refused` avant le premier morceau, `Cut` après) | les routes `/api/transcribe`, `/api/speak`, `/api/voice/warm` de `bin/console` (la v1 garde les siennes) |
 | `tls.py` | l'autorité locale et le certificat serveur de la console | `Tls`: `open`, `issue` | `bin/tls` |
 | `transcripts.py` | déplacer les transcriptions de sessions hors de la partition système, une fois | `Transcripts`: `open`, `relocate` | `bin/relocate-transcripts` |
 | `units.py` | démarrer, redémarrer, interroger un service Guildery quel que soit le gestionnaire | `Units`: `open`, `start`, `restart`, `state` | `bin/lib/svc` |

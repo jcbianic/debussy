@@ -1,0 +1,223 @@
+"""Voice, the Voix extension: dictation and read-aloud (service.voice), its workers (repository.voice) and the speakable text
+(domain.speakable), against a fake bin/voice: its workers fail to start (exit 2, « not set up »), so the one-shot paths answer, as on
+a machine with no GPU."""
+import shutil
+import stat
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src"))
+
+from guildery.domain.speakable import lexicon_of, pronounce, speakable  # noqa: E402
+from guildery.repository.voice import ReadingWorker, SpeakProcess, wav_header  # noqa: E402
+from guildery.service import voice as V  # noqa: E402
+
+FAKE = """#!/bin/sh
+case "$1" in
+  serve|speak-serve) echo "voice: pas installé" >&2; exit 2 ;;
+  transcribe) echo '{"text": "bonjour tout le monde", "audio_s": 1.5}' ;;
+  speak) cat >/dev/null; printf 'RIFFaudio-one'; printf 'audio-two'
+         echo '{"device": "cpu", "audio_s": 2.0}' >&2 ;;
+esac
+"""
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp(prefix="guildery-voice-"))
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.fake = self.dir / "voice"
+        self.write(FAKE)
+        self.lexicon = self.dir / "lexicon.tsv"
+        self.events = []
+        self.voice = V.Voice(self.fake, self.lexicon, tts="fr_FR-tom-medium", device="cpu",
+                             log=lambda kind, **data: self.events.append((kind, data)))
+        self.addCleanup(self.voice.close)
+
+    def write(self, script: str):
+        self.fake.write_text(script)
+        self.fake.chmod(self.fake.stat().st_mode | stat.S_IXUSR)
+
+    def fake_speak(self, speak: str):
+        """The fake bin/voice with another `speak` (its workers still not set up)."""
+        self.write(FAKE.replace(FAKE[FAKE.index("  speak) "):FAKE.index("esac")], f"  speak) {speak} ;;\n"))
+
+
+class Config(Case):
+    def test_unknown_values_are_the_defaults(self):
+        v = V.Voice(self.fake, self.lexicon, tts="nope", device="tpu")
+        self.assertEqual((v.tts, v._device), (V.VOICES[0], "cuda"))
+        self.assertEqual((self.voice.tts, self.voice._device), ("fr_FR-tom-medium", "cpu"))
+
+
+class ParseFrom(unittest.TestCase):
+    def test_range(self):
+        self.assertEqual(V.Voice.parse_from(True, "12.5"), 12.5)
+        self.assertEqual(V.Voice.parse_from(False, "999"), 0.0)   # not a partial pass: ignored
+        for bad in ("abc", "-1", "301"):
+            self.assertEqual(V.Voice.parse_from(True, bad), -1.0, bad)
+
+
+class Transcribe(Case):
+    def test_one_shot_when_the_worker_is_not_set_up(self):
+        self.assertEqual(self.voice.transcribe(b"webm", False, 0.0), {"text": "bonjour tout le monde"})
+        kind, data = self.events[-1]
+        self.assertEqual((kind, data["worker"], data["code"]), ("voice.transcribe", False, 0))
+        self.assertNotIn("bonjour", repr(data))   # never a word of text in the log
+
+    def test_partial_needs_the_worker(self):
+        with self.assertRaises(V.Refused) as e:
+            self.voice.transcribe(b"webm", True, 0.0)
+        self.assertEqual(e.exception.status, 503)
+        self.assertIn("pas installé", e.exception.msg)
+        self.assertEqual(self.events, [])   # only a final is logged
+
+    def test_empty_recording(self):
+        with self.assertRaises(V.Refused) as e:
+            self.voice.transcribe(b"", False, 0.0)
+        self.assertEqual(e.exception.status, 400)
+
+    def test_one_at_a_time(self):
+        with self.voice._dictating:
+            with self.assertRaises(V.Refused) as e:
+                self.voice.transcribe(b"webm", False, 0.0)
+        self.assertEqual(e.exception.status, 429)
+
+    def test_a_failing_one_shot_is_the_status_of_its_code(self):
+        self.write("#!/bin/sh\ncase \"$1\" in serve) exit 2;; transcribe) echo 'voice: GPU pris' >&2; exit 3;; esac\n")
+        with self.assertRaises(V.Refused) as e:
+            self.voice.transcribe(b"webm", False, 0.0)
+        self.assertEqual((e.exception.status, e.exception.msg), (503, "GPU pris"))
+
+    def test_the_audio_is_not_kept(self):
+        made = []
+        real = V.tempfile.mkstemp
+
+        def spy(**k):
+            fd, path = real(**k)
+            made.append(path)
+            return fd, path
+        V.tempfile.mkstemp = spy
+        try:
+            self.voice.transcribe(b"webm", False, 0.0)
+        finally:
+            V.tempfile.mkstemp = real
+        self.assertEqual(len(made), 1)
+        self.assertFalse(Path(made[0]).exists())
+
+
+class Speak(Case):
+    def test_one_shot_streams_the_wav_and_logs_without_text(self):
+        voice, sample, text = self.voice.speak_request({"sample": True, "voice": "fr_FR-upmc-medium"}, lambda *_: None)
+        self.assertEqual((voice, sample, text), ("fr_FR-upmc-medium", True, V.SAMPLE))
+        self.assertEqual(b"".join(self.voice.speak(voice, text, sample)), b"RIFFaudio-oneaudio-two")
+        kind, data = self.events[-1]
+        self.assertEqual((kind, data["code"], data["worker"], data["device"]), ("voice.speak", 0, False, "cpu"))
+        self.assertNotIn("Bonjour", repr(data))
+        self.assertFalse(self.voice._reading.locked())
+
+    def test_closing_the_stream_is_the_page_stopping(self):
+        chunks = self.voice.speak("fr_FR-tom-medium", "Un message.")
+        next(chunks)
+        chunks.close()
+        self.assertEqual(self.events[-1][1]["code"], "stopped")
+        self.assertFalse(self.voice._reading.locked())
+
+    def test_a_failure_before_any_audio_is_refused(self):
+        self.fake_speak('cat >/dev/null; echo "voice: GPU pris" >&2; exit 3')
+        with self.assertRaises(V.Refused) as e:
+            self.voice.speak("fr_FR-tom-medium", "Un message.")
+        self.assertEqual((e.exception.status, e.exception.msg), (500, "GPU pris"))
+        self.assertFalse(self.voice._reading.locked())
+
+    def test_a_failure_after_the_audio_started_cuts_the_stream(self):
+        self.fake_speak('cat >/dev/null; printf "RIFFpartial"; exit 1')
+        chunks = self.voice.speak("fr_FR-tom-medium", "Un message.")
+        self.assertEqual(next(chunks), b"RIFFpartial")
+        with self.assertRaises(V.Cut):
+            next(chunks)
+        self.assertFalse(self.voice._reading.locked())
+
+    def test_one_reading_at_a_time(self):
+        class Busy:
+            def acquire(self, **_):
+                return False
+        self.voice._reading = Busy()
+        with self.assertRaises(V.Refused) as e:
+            self.voice.speak("fr_FR-tom-medium", "Un message.")
+        self.assertEqual(e.exception.status, 429)
+
+
+class SpeakRequest(Case):
+    def body(self, tid, name):
+        return {("t", "m.md"): "# Titre\n\nUn **message** avec [un lien](http://x.y) et un PR."}.get((tid, name))
+
+    def test_message_read_from_the_console_never_from_the_page(self):
+        voice, sample, text = self.voice.speak_request({"thread": "t", "message": "m.md"}, self.body)
+        self.assertEqual((voice, sample), ("fr_FR-tom-medium", False))
+        self.assertEqual(text, "Titre. Un message avec un lien et un P R.")
+
+    def test_the_lexicon_is_read_at_each_reading(self):
+        self.lexicon.write_text("PR\tpiaire\n")
+        self.assertEqual(self.voice.speak_request({"thread": "t", "message": "m.md"}, self.body)[2], "Titre. Un message avec un lien et un piaire.")
+
+    def test_refusals(self):
+        for d, status in ((None, 400), ({"voice": "nope"}, 400), ({"thread": "t", "message": "autre"}, 404)):
+            with self.assertRaises(V.Refused) as e:
+                self.voice.speak_request(d, self.body)
+            self.assertEqual(e.exception.status, status, d)
+        with self.assertRaises(V.Refused) as e:
+            self.voice.speak_request({"thread": "t", "message": "m.md"}, lambda *_: "```code```")
+        self.assertEqual(e.exception.status, 400)   # nothing to read
+
+    def test_warm_refuses_an_unknown_voice(self):
+        with self.assertRaises(V.Refused):
+            self.voice.warm("nope")
+        self.voice.warm(None)   # not set up: never an error, never waited for
+
+
+class Speakable(unittest.TestCase):
+    def test_lexicon_then_acronyms(self):
+        lex = lexicon_of("# commentaire\nGuildery\tGuildri\nAPI\ta pé i\nsans tabulation\n")
+        self.assertEqual(lex, {"Guildery": "Guildri", "API": "a pé i"})
+        self.assertEqual(pronounce("La Guildery et l'API, un PR2 et des GAs.", lex), "La Guildri et l'a pé i, un P R 2 et des G A.")
+
+    def test_no_lexicon_is_not_an_error(self):
+        self.assertEqual(pronounce("un PR", {}), "un P R")
+
+    def test_speakable_drops_markup(self):
+        md = "## Point\n- un\n- deux\n\n```py\nx = 1\n```\n| a | b |\n|---|---|\n| 1 | 2 |\n![img](a.png) fin 🙂"
+        self.assertEqual(speakable(md), "Point. un. deux. a, b. 1, 2. fin.")
+
+
+class Workers(Case):
+    def test_a_worker_not_set_up_is_not_tried_again_at_once(self):
+        w = ReadingWorker(self.fake, "cpu", retry_s=60)
+        self.assertIsNone(w.ask({"voice": "x", "text": "y"}, 5))
+        self.assertIn("pas installé", w.why())
+        self.assertIsNone(w.ask({"voice": "x", "text": "y"}, 5))   # not tried: the fallback answers
+        w.stop()
+
+    def test_the_one_shot_process_streams_then_says_how_it_ended(self):
+        p = SpeakProcess([str(self.fake), "speak"], 30)
+        self.assertTrue(p.start("texte"))
+        data = b""
+        while chunk := p.read():
+            data += chunk
+        code, errs = p.end()
+        self.assertEqual((data, code), (b"RIFFaudio-oneaudio-two", 0))
+        self.assertTrue(any(x.startswith("{") for x in errs))
+
+    def test_a_missing_binary_does_not_start(self):
+        self.assertFalse(SpeakProcess([str(self.dir / "absent")], 5).start("x"))
+
+    def test_the_wav_header_is_a_stream(self):
+        h = wav_header(22050)
+        self.assertEqual((len(h), h[:4], h[8:12]), (44, b"RIFF", b"WAVE"))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -419,6 +419,20 @@ days: `bin/tls renew` and a console restart, nothing to redo on the devices. Nev
 the review, still plain HTTP; the portal link stays `http://`). Either file
 missing = plain HTTP, LAN only. Off the LAN, add `-L 8905:localhost:8905` to
 the `bin/stack tunnel` command.
+**The Voix extension** (`operating/modules.json`, id `voix`; its files are listed there). The voice code of
+the console v2 is one module of the package, with no HTTP in it: `guildery.service.voice` (`Voice`:
+`transcribe`, `speak_request`, `speak`, `warm`; `Refused` carries a status and a message, `Cut` is a
+reading that failed after its first chunk), over `guildery.repository.voice` (the two resident workers, the
+one-shot process of a reading) and `guildery.domain.speakable` (the text read aloud and the lexicon), the door
+to `bin/voice` (setup, Whisper, Piper). The gateway only does the transport:
+`POST /api/voice/transcribe|speak|warm` (same guards as `/api/command`, the BFF relays them, `features`
+names `voice` when `bin/voice` is in the code it reads), and the page has `VoiceMic` and `VoiceSpeak`.
+The same events (`voice.transcribe`, `voice.speak`) and the same workers' rules as below; the gateway's
+process has its own resident workers, each let go of the GPU after 10 min without a request. The v1
+console keeps its own copy of this code (it is retired from the service) until it is removed. The v2 page
+has the plain dictation (record, stop, the text added to the draft) and the reading of a mail thread's
+messages; the live passes, the three voices' choice and the voice mode are the v1's alone for now.
+
 **Dictation** (proposal 2026-10-03-d52, study `departments/ops/voice-study.md`):
 a 🎙 in the corner of every draft textarea (`textarea[data-draft]`). Click =
 record (`MediaRecorder`, `audio/webm;codecs=opus`), click again = stop (3 min
