@@ -34,6 +34,16 @@ class GitError(RuntimeError):
         self.returncode, self.stderr = returncode, stderr
 
 
+class Refusal(str):
+    """What `Git.push` says when git refused: its message, and its exit code as `returncode`."""
+    returncode: int
+
+    def __new__(cls, text: str, returncode: int = 1):
+        self = super().__new__(cls, text)
+        self.returncode = returncode
+        return self
+
+
 @dataclass(frozen=True)
 class Conflict:
     """A rebase that stopped (and was aborted): the files in conflict, git's error."""
@@ -109,13 +119,15 @@ class Git:
         self._run("rebase", "--abort", check=False)
         return Conflict(files, (p.stderr or p.stdout).strip()[:300])
 
-    def push(self, src: str, branch: str, *, expect: str) -> str | None:
+    def push(self, src: str, branch: str, *, expect: str | None) -> str | None:
         """Push `src` to origin's `branch` iff the branch is still at `expect` (--force-with-lease, never a bare
-        force). None when pushed, else git's refusal."""
-        if not expect:
+        force); `expect=None` is the plain push of bin/sync, which a non-fast-forward refuses (never forced either).
+        None when pushed, else git's refusal (a `Refusal`: a str with git's exit code as `returncode`)."""
+        if expect is not None and not expect:
             raise GitError("push: no expected sha for the lease, refused")
-        p = self._run("push", "-q", f"--force-with-lease={branch}:{expect}", "origin", f"{src}:refs/heads/{branch}", check=False)
-        return None if p.returncode == 0 else (p.stderr or p.stdout).strip()[:300]
+        lease = [] if expect is None else [f"--force-with-lease={branch}:{expect}"]
+        p = self._run("push", "-q", *lease, "origin", f"{src}:refs/heads/{branch}", check=False)
+        return None if p.returncode == 0 else Refusal((p.stderr or p.stdout).strip()[:300], p.returncode)
 
     def patch_id(self, rev_range: str) -> str:
         """The stable patch id of `git diff <rev_range>` (`| git patch-id --stable`), what bin/tick compares a
