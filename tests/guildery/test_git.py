@@ -70,6 +70,15 @@ class GitCase(unittest.TestCase):
                 self.g.read(*bad)
         self.assertIn(str(self.co), self.g.read("worktree", "list", "--porcelain"))
 
+    def test_patch_id_is_the_stable_id_of_a_branch_change_and_empty_without_one(self):
+        sh(self.co, "checkout", "-q", "-b", "feat")
+        commit(self.co, "f.txt", "feat\n")
+        want = subprocess.run(f"git -C {self.co} diff main...feat | git patch-id --stable", shell=True, capture_output=True,
+                              text=True, env={**os.environ, **ENV}).stdout.split()[0]
+        self.assertEqual(self.g.patch_id("main...feat"), want)
+        self.assertEqual(self.g.patch_id("main...main"), "")
+        self.assertEqual(self.g.patch_id("main...nope"), "")
+
     def test_read_failure_is_a_typed_error_with_the_return_code(self):
         with self.assertRaises(GitError) as cm:
             self.g.read("rev-parse", "--verify", "-q", "nope")

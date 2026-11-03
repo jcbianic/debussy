@@ -96,6 +96,20 @@ class Git:
         p = self._run("push", "-q", f"--force-with-lease={branch}:{expect}", "origin", f"{src}:refs/heads/{branch}", check=False)
         return None if p.returncode == 0 else (p.stderr or p.stdout).strip()[:300]
 
+    def patch_id(self, rev_range: str) -> str:
+        """The stable patch id of `git diff <rev_range>` (`| git patch-id --stable`), what bin/tick compares a
+        validated branch with; "" when there is no change or git fails."""
+        try:
+            diff = subprocess.run([self.exe, "-C", str(self.cwd), "diff", rev_range], capture_output=True,
+                                  timeout=self.timeout, stdin=subprocess.DEVNULL)
+            if diff.returncode or not diff.stdout:
+                return ""
+            out = subprocess.run([self.exe, "-C", str(self.cwd), "patch-id", "--stable"], input=diff.stdout,
+                                 capture_output=True, timeout=self.timeout)
+        except (OSError, subprocess.TimeoutExpired):
+            return ""
+        return out.stdout.decode(errors="replace").split(" ")[0].strip() if out.returncode == 0 else ""
+
     def _run(self, *args: str, check: bool = True) -> subprocess.CompletedProcess:
         try:
             p = subprocess.run([self.exe, "-C", str(self.cwd), *args], capture_output=True, text=True,
