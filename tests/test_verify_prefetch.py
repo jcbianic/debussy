@@ -15,6 +15,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from tests.gh_listed import Listed
 from tests.support import load_script
 
 import merge_rules
@@ -46,21 +47,13 @@ class Prefetch(unittest.TestCase):
         for name, val in {"RUNTIME": runtime, "QUEUE": self.queue, "RESULTS": self.results,
                           "CURRENT": v / "current.json", "QLOCK": v / "queue.lock",
                           "NO_VERIFY": root / "operating/NO_VERIFY", "EVENTS": self.events,
-                          "INKLYNE": root / "inklyne", "kick_worker": self.kick, "gh_json": self.gh}.items():
+                          "INKLYNE": root / "inklyne", "kick_worker": self.kick, "GH": Listed(self)}.items():
             p = mock.patch.object(V, name, val)
             p.start()
             self.addCleanup(p.stop)
         err = contextlib.redirect_stderr(io.StringIO())
         err.__enter__()
         self.addCleanup(err.__exit__, None, None, None)
-
-    def gh(self, *args):
-        self.gh_calls.append(args)
-        if args[:2] == ("pr", "list"):
-            return self.prs
-        if args[:2] == ("pr", "view"):
-            return self.views.get(int(args[2]))
-        raise AssertionError(f"unexpected gh {args}")
 
     def worktree(self, branch: str, ledger_green: bool = False) -> str:
         """The PR's worktree in inklyne/.claude/worktrees, one commit; `make ci-status` says green

@@ -114,11 +114,13 @@ from guildery.repository.state_store import StateStore  # noqa: E402
 import verify_queue as VQ  # noqa: E402
 sys.path.insert(0, str(HOME / "src"))
 from guildery.domain import release_model as RM, verdict as VD   # noqa: E402
+from guildery.repository.github import GhCli, GithubError   # noqa: E402
 
 CONF_KEYS = ["GUILDERY_HOME", "INKLYNE_DIR", "INKLYNE_REPO", "RUNTIME", "LOGS"]
 _settings = Settings.load(HOME)
 conf = {k: _settings.get(k) for k in CONF_KEYS}
 INKLYNE = Path(conf["INKLYNE_DIR"])
+GH = GhCli(conf["INKLYNE_REPO"])
 RUNTIME, LOGS = Path(conf["RUNTIME"]), Path(conf["LOGS"])
 V = VQ.vdir(RUNTIME)
 QUEUE, RESULTS, RUNLOGS = V / "queue", V / "results", V / "logs"
@@ -261,11 +263,12 @@ def kick_worker() -> None:
 # ---- request -----------------------------------------------------------------
 
 def resolve_pr(pr: str) -> tuple[str, Path]:
-    p = subprocess.run(["gh", "-R", conf["INKLYNE_REPO"], "pr", "view", pr, "--json", "headRefName", "--jq", ".headRefName"],
-                       capture_output=True, text=True)
-    branch = p.stdout.strip()
-    if p.returncode or not branch:
-        refuse(f"cannot resolve PR #{pr}: {p.stderr.strip() or 'no head branch'}")
+    try:
+        branch = (GH.pr(pr, "headRefName").get("headRefName") or "").strip()
+    except GithubError as e:
+        refuse(f"cannot resolve PR #{pr}: {e}")
+    if not branch:
+        refuse(f"cannot resolve PR #{pr}: no head branch")
     wt = INKLYNE / ".claude/worktrees" / branch
     if not wt.is_dir():
         refuse(f"no worktree for {branch} at {wt}")
@@ -386,9 +389,10 @@ def release_paths(v: str) -> tuple[str, Path]:
 
 def open_prs_onto(branch: str) -> list[int] | None:
     """PRs open onto the release branch (its own PR to main has it as head, not base); None: gh failed."""
-    p = subprocess.run(["gh", "-R", conf["INKLYNE_REPO"], "pr", "list", "--base", branch, "--state", "open",
-                        "--json", "number", "--jq", ".[].number"], capture_output=True, text=True)
-    return None if p.returncode else [int(n) for n in p.stdout.split()]
+    try:
+        return [int(p["number"]) for p in GH.prs(base=branch, fields="number", limit=1000)]
+    except GithubError:
+        return None
 
 
 def origin_head(wt: Path, branch: str) -> str | None:
@@ -962,13 +966,12 @@ def cmd_auto_scan(_: argparse.Namespace) -> int:
 def scan_auto_lots() -> int:
     """Queue the make ci auto_due() asks for, each PR auto/<lot> → main (label auto) open. A
     refusal at queue time becomes a `refused` result of that head."""
-    p = subprocess.run(["gh", "-R", conf["INKLYNE_REPO"], "pr", "list", "--base", "main", "--state", "open",
-                        "--label", "auto", "--limit", "50", "--json", "number,headRefName,headRefOid,isDraft,mergeable"],
-                       capture_output=True, text=True)
-    if p.returncode:
-        log(f"auto-scan: cannot list the auto PRs to main (gh): {p.stderr.strip()[:300]}")
+    try:
+        rows = GH.prs(base="main", label="auto", limit=50, fields="number,headRefName,headRefOid,isDraft,mergeable")
+    except GithubError as e:
+        log(f"auto-scan: cannot list the auto PRs to main (gh): {e}")
         return 1
-    prs = [pr | {"lot": m[1]} for pr in json.loads(p.stdout or "[]")
+    prs = [pr | {"lot": m[1]} for pr in rows
            if (m := AUTO_BRANCH.fullmatch(pr.get("headRefName") or ""))]
     if not prs:
         return 0
@@ -1058,16 +1061,12 @@ def review_ready(view: dict) -> tuple[bool, str]:
     return True, "review carried over a rebase" if re.search(r"Guildery review \(reconduite\)", body, re.I) else "review ready"
 
 
-def gh_json(*args: str):
-    """gh's JSON output on inklyne, None when gh fails (said in verify.log)."""
-    p = subprocess.run(["gh", *args, "-R", conf["INKLYNE_REPO"]], capture_output=True, text=True)
-    if p.returncode:
-        log(f"prefetch: gh {' '.join(args[:3])}: {p.stderr.strip()[:300]}")
-        return None
+def gh_read(read, *args, **kw):
+    """A GH read's answer, None when GitHub fails (said in verify.log)."""
     try:
-        return json.loads(p.stdout or "null")
-    except ValueError:
-        log(f"prefetch: gh {' '.join(args[:3])}: unreadable output")
+        return read(*args, **kw)
+    except GithubError as e:
+        log(f"prefetch: {e}")
         return None
 
 
@@ -1079,8 +1078,7 @@ def prefetch() -> int:
     verify.prefetch."""
     if lane_busy():
         return 0
-    prs = gh_json("pr", "list", "--state", "open", "--limit", "100",
-                  "--json", "number,baseRefName,headRefName,headRefOid,isDraft,mergeable,labels")
+    prs = gh_read(GH.prs, fields="number,baseRefName,headRefName,headRefOid,isDraft,mergeable,labels")
     if prs is None:
         return 1
     queued = [r for r in VQ.queued(RUNTIME) + [VQ.read_json(CURRENT)] if isinstance(r, dict)]
@@ -1095,7 +1093,7 @@ def prefetch() -> int:
         wt = INKLYNE / ".claude/worktrees" / branch
         if not branch or not wt.is_dir() or git(wt, "rev-parse", "HEAD").stdout.strip() != head or is_dirty(wt):
             continue   # `request` would run another commit, or refuse
-        view = gh_json("pr", "view", str(n), "--json", "comments,commits")
+        view = gh_read(GH.pr, n, "comments,commits")
         if not isinstance(view, dict):
             continue
         ready, why = review_ready(view)

@@ -18,6 +18,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from tests.gh_listed import Listed
 from tests.support import ROOT, load_script, tmp_home
 from tests.test_doctor import farm, stub
 
@@ -196,7 +197,7 @@ class Verify(unittest.TestCase):
         (root / "inklyne/.claude/worktrees/pr-5").mkdir(parents=True)
         for name, val in {"RUNTIME": root / "runtime", "QUEUE": self.queue, "RESULTS": v / "results",
                           "CURRENT": v / "current.json", "QLOCK": v / "queue.lock", "RELEASE_OFF": self.off,
-                          "INKLYNE": root / "inklyne", "kick_worker": mock.Mock(), "gh_json": self.gh,
+                          "INKLYNE": root / "inklyne", "kick_worker": mock.Mock(), "GH": Listed(self),
                           "lane_busy": lambda: None, "is_dirty": lambda wt: False,
                           "git": lambda wt, *a: subprocess.CompletedProcess(a, 0, self.head + "\n", "")}.items():
             p = mock.patch.object(VERIFY, name, val)
@@ -207,10 +208,6 @@ class Verify(unittest.TestCase):
         self.addCleanup(err.__exit__, None, None, None)
         self.off.mkdir(parents=True)
         (self.off / V).write_text(f"{MOTIF}\n")
-
-    def gh(self, *args):
-        self.gh_calls.append(args)
-        return self.prs if args[:2] == ("pr", "list") else None   # pr view: unreadable, the PR is left
 
     def put(self, rid: str, **req):
         (self.queue / f"{rid}.json").write_text(json.dumps({"id": rid, "sha": "d" * 40, **req}))
@@ -227,10 +224,10 @@ class Verify(unittest.TestCase):
 
     def test_no_prefetch_onto_it(self):
         VERIFY.prefetch()
-        self.assertEqual([a[:2] for a in self.gh_calls], [("pr", "list")], "its PR was not even read")
+        self.assertEqual([c[0] for c in self.gh_calls], ["prs"], "its PR was not even read")
         (self.off / V).unlink()
         VERIFY.prefetch()
-        self.assertIn(("pr", "view", "5", "--json", "comments,commits"), self.gh_calls)
+        self.assertIn(("pr", 5), self.gh_calls)
 
 
 if __name__ == "__main__":
