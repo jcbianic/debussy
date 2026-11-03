@@ -8,8 +8,8 @@ the plan `operating/release-plan.json`, the archives `bridge/archives/*.release.
 (`bridge/inbox`, `bridge/outbox`), the sessions (`Sessions.list`), the step files (`bridge/grills`,
 `bridge/release-reviews`, `bridge/straighten`), the stacks and the make ci queue (`runtime/`). The scans
 themselves (bin/grill, bin/release-review, bin/straighten...) are scripts: this service only reads their files.
-What it cannot do itself, reading GitHub again and archiving what was merged (the console's loop, still bin/console),
-is the `refresh` it is given.
+Reading GitHub again and archiving what was merged is `refresh()` (`_gh_sync.GhSync`: the releases, the auto and deps lots, the roadmap, the
+cache file); `pull(..., diff=ctx)` reads a PR's diff from the product's checkout.
 
 Results are plain JSON-shaped dicts named as the contract's views (the gateway validates them); a refused
 command raises `ReleaseRefused(code, message, field)`, the caller maps the code to its status
@@ -31,9 +31,11 @@ from zoneinfo import ZoneInfo
 
 from guildery.domain.policy import Policy
 from guildery.domain.release_model import AUTO_LOT, NATURES, NUMBER, PROVISIONAL, VERSION, parse_name, pr_facts, pr_stage
+from guildery.repository.git import Git
 from guildery.repository.github import Github, GithubError
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import StateStore
+from guildery.service._gh_sync import GhSync
 from guildery.service.sessions import Session, Sessions
 
 PARIS = ZoneInfo("Europe/Paris")
@@ -113,15 +115,15 @@ def _conflict(message: str) -> ReleaseRefused:
 
 
 class ReleaseFlow:
-    """Public verbs: list, view, pull, lines, command (the kinds it serves are `KINDS`) and forget."""
+    """Public verbs: list, view, pull, lines, command (the kinds it serves are `KINDS`), refresh and forget."""
 
     def __init__(self, store: StateStore, settings: Settings, github: Github, sessions: Sessions, *, home: Path | str, repo: str,
-                 policy: Policy, departments: Callable[[], Iterable[str]], wake: Callable[[], None], refresh: Callable[[], str],
-                 clock: Callable[[], datetime] | None = None, monotonic: Callable[[], float] | None = None):
+                 policy: Policy, departments: Callable[[], Iterable[str]], wake: Callable[[], None], refresh: Callable[[], str] | None = None,
+                 git: Git | None = None, clock: Callable[[], datetime] | None = None, monotonic: Callable[[], float] | None = None):
         self._store, self._settings, self._github, self._sess = store, settings, github, sessions
         self._home, self._repo = Path(home), repo
         self._runtime = self._home / "runtime"
-        self._policy, self._departments, self._wake, self._refresh = policy, departments, wake, refresh
+        self._policy, self._departments, self._wake = policy, departments, wake
         self._clock = clock or (lambda: datetime.now(timezone.utc))
         self._mono = monotonic or _no_clock
         self._memo: dict[tuple, tuple[float, Any]] = {}   # the board (by the cache's and the plan's stamps), a shape gate's reads of GitHub
@@ -129,6 +131,11 @@ class ReleaseFlow:
         self._launch = threading.Lock()       # one launch of a release at a time (GitHub calls can be long)
         self._merging = threading.Lock()      # one merge at a time, and only it: the other commands do not wait for it
         self._recent: dict[tuple, float] = {}
+        inklyne = settings.get("INKLYNE_DIR")
+        self._sync = GhSync(store, settings, github, git if git is not None else Git(inklyne, timeout=90) if inklyne else None, home=self._home,
+                            repo=repo, sessions=self._sessions, ci_runs=self._ci_runs, departments=departments, wake=wake, forget=self.forget,
+                            clock=self._clock, monotonic=monotonic)
+        self._refresh = refresh or self._sync.refresh
         self._handlers: dict[str, Callable[[dict], dict]] = {
             "release-plan-add": self._plan_add, "release-plan-order": self._plan_order, "release-new": self._new,
             "grill-answer": self._grill_answer, "grill-visual": self._grill_visual, "grill-message": self._grill_message,
@@ -169,14 +176,17 @@ class ReleaseFlow:
             return out
         return {"row": row, **self._sections(ident, view, board)}
 
-    def pull(self, ident: str, n: int) -> dict | None:
+    def pull(self, ident: str, n: int, *, diff: str | None = None) -> dict | None:
         """One PR of an open release (None when it is not one of its PRs): the PR, its reason, CI, TL;DR, review,
-        Director's verdict, sessions, demos, stack and the issues it answers."""
+        Director's verdict, sessions, demos, stack and the issues it answers. With `diff` (`3`, `fn` or `all`: the context lines), its patch instead,
+        read from the product's checkout: {n, sha, base, ctx, files: [{path, status, additions, deletions, hunks}]} or {error}."""
         board = self._open()
         view = board.views.get(ident)
         p = next((x for x in (view or {}).get("prs") or [] if x.get("number") == n), None)
         if not p:
             return None
+        if diff is not None:
+            return self._sync.diff(n, diff)
         f = board.pull_facts(p)
         rev = p.get("review") or {}
         v = f.get("verdict")
@@ -199,6 +209,12 @@ class ReleaseFlow:
             "demos": media or None, "stackedOn": p.get("stacked_on") if isinstance(p.get("stacked_on"), int) else None,
             "whyIssues": why or None,
         }
+
+    def refresh(self, wait: bool = True) -> str:
+        """Read GitHub again: the releases, the auto and deps lots, the roadmap; park what was merged into main; rewrite `runtime/console-gh.json`.
+        The error of the read, "" when it succeeded (the last good file is then kept). A read already under way: `wait` makes this one follow it,
+        otherwise it answers "" at once (the loop's read is not queued)."""
+        return self._sync.refresh(wait)
 
     def forget(self) -> None:
         """Forget what was computed (the next read recomputes it): a test, or a write that changes what a read shows."""

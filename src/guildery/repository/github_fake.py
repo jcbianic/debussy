@@ -36,9 +36,10 @@ class FakeGithub:
                 return _project(p, fields)
         raise GithubError(f"gh pr view: no pull request found for {ref}")
 
-    def issues(self, *, milestone, state="open", fields, limit=100):
+    def issues(self, *, milestone=None, state="open", label=None, search=None, fields, limit=100):
         self._enter("issues", milestone, state)
-        rows = [i for i in self._issues if (i.get("milestone") or {}).get("title") == milestone
+        rows = [i for i in self._issues if (milestone is None or (i.get("milestone") or {}).get("title") == milestone)
+                and (label is None or label in [x["name"] for x in i.get("labels") or []])
                 and (state == "all" or i.get("state", "OPEN").lower() == state)]
         return [_project(i, fields) for i in rows[:limit]]
 

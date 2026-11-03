@@ -316,7 +316,7 @@ class Kinds(Case):
 
     def test_the_public_interface_stays_small(self):
         public = [n for n in dir(ReleaseFlow) if not n.startswith("_")]
-        self.assertEqual(sorted(public), ["command", "forget", "lines", "list", "pull", "view"])
+        self.assertEqual(sorted(public), ["command", "forget", "lines", "list", "pull", "refresh", "view"])
 
 
 def gh_rel(version=V, **extra):

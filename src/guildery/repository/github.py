@@ -37,8 +37,9 @@ class Github(Protocol):
     def pr(self, ref: int | str, fields: str) -> dict:
         """One PR by number or head branch."""
 
-    def issues(self, *, milestone: str, state: str = "open", fields: str, limit: int = 100) -> list[dict]:
-        """The issues of a milestone (its title)."""
+    def issues(self, *, milestone: str | None = None, state: str = "open", label: str | None = None, search: str | None = None,
+               fields: str, limit: int = 100) -> list[dict]:
+        """Issues, newest first: those of a milestone (its title), of a label, or matching a GitHub `search` (`sort:updated-desc`)."""
 
     def api(self, path: str, *, paginate: bool = False, method: str = "GET", fields: dict[str, str] | None = None) -> Any:
         """A REST call (`repos/o/r/milestones?state=open`); paginated: one flat list. A write (`method` POST or
@@ -71,9 +72,15 @@ class GhCli:
     def pr(self, ref, fields):
         return self._json(["pr", "view", str(ref), "-R", self.repo, "--json", fields])
 
-    def issues(self, *, milestone, state="open", fields, limit=100):
-        return self._json(["issue", "list", "-R", self.repo, "--milestone", milestone, "--state", state,
-                           "--limit", str(limit), "--json", fields])
+    def issues(self, *, milestone=None, state="open", label=None, search=None, fields, limit=100):
+        args = ["issue", "list", "-R", self.repo]
+        for flag, value in (("--milestone", milestone), ("--label", label)):
+            if value:
+                args += [flag, value]
+        args += ["--state", state, "--limit", str(limit)]
+        if search:
+            args += ["--search", search]
+        return self._json([*args, "--json", fields])
 
     def api(self, path, *, paginate=False, method="GET", fields=None):
         if method != "GET":
