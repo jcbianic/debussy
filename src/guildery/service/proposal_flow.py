@@ -7,7 +7,7 @@ AIOps frames it, the Director answers (Go, later, reframe, close; on a « À val
 refuse), the governor builds, bin/land lands. This module reads that state and writes the Director's side
 of it: the messages of bridge/inbox, runtime/land.valid, the improve.validated event.
 
-    flow = ProposalFlow(home, store, settings, git, lambda repo: GhCli(repo), wake=wake)
+    flow = ProposalFlow.for_tree(home, store, settings, wake=wake)
     flow.board()                          # the cards, newest first
     flow.decide("2026-11-02-d1", "go")    # the id of the message written
     flow.idea("une idée", context="")     # the id of the idea
@@ -33,7 +33,7 @@ from zoneinfo import ZoneInfo
 from ..domain import moment, stage as stg
 from ..domain.stage import CardFacts, PrFacts, RunFacts, Stage, UxFacts, Verdict
 from ..repository.git import Git, GitError
-from ..repository.github import Github, GithubError
+from ..repository.github import GhCli, Github, GithubError
 from ..repository.settings import Settings
 from ..repository.state_store import StateStore
 from .switches import Switches
@@ -176,6 +176,13 @@ class ProposalFlow:
         self._events: dict[Path, tuple[tuple[int, int], dict[str, list[dict]]]] = {}
         self._prs: dict[str, tuple[Pr, ...]] = {}          # context id -> its PRs, from the last read_context
         self._said: set[str] = set()
+
+    @classmethod
+    def for_tree(cls, home: Path | str, store: StateStore, settings: Settings, *, wake: Callable[[], None] = lambda: None,
+                 warn: Callable[..., None] = lambda what, **fields: None, gh_timeout_s: float = 30) -> "ProposalFlow":
+        """The flow on the real adapters of the state `home` (the caller's `store` and `settings`, already built): its git, and for a
+        context's repository the `gh` of the PATH, never cached, `gh_timeout_s` at most per call. `wake` and `warn` are the caller's."""
+        return cls(home, store, settings, Git(home), lambda repo: GhCli(repo, timeout=gh_timeout_s, ttl=0), wake=wake, warn=warn)
 
     # ------------------------------------------------------------------ board
 

@@ -449,5 +449,17 @@ class Contexts(Case):
         self.assertEqual((c["stage"], c["why"], c["who"]), ("building", "construction terminée : la PR vers la base n'est pas ouverte", "governor"))
 
 
+class ForTree(unittest.TestCase):
+    def test_the_real_adapters_read_a_throwaway_state_and_the_callers_warn_is_kept(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home, said = Path(tmp).resolve(), []
+            (home / "contexts").mkdir()
+            (home / "contexts/broken.json").write_text("{")
+            settings = Settings.load(Path(__file__).resolve().parents[2], {"GUILDERY_HOME": str(home), "INSTANCE_DIR": str(home)})
+            flow = ProposalFlow.for_tree(home, StateStore(home), settings, warn=lambda what, **f: said.append(what))
+            self.assertEqual((flow.board(), flow.contexts()), ([], []))
+            self.assertEqual(said, ["context-ignored"])
+
+
 if __name__ == "__main__":
     unittest.main()
