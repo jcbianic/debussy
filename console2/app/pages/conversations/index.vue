@@ -22,6 +22,15 @@ usePoll(() => (mailLive.value ? mail.refresh() : undefined), 20_000);
 usePoll(() => (mailLive.value && activeId.value ? mail.loadThread(activeId.value) : undefined), 10_000);
 
 // Les archivées du courrier, repliées sous la liste ; elles s'ouvrent comme les autres.
+// « Débloquer » d'une carte (utils/unblock.ts) : ?t=unblock-card-… et ?about=<la carte>. Le fil existe : il s'ouvre (archivé compris,
+// y écrire l'en sort). Sinon il naît ici, chez le maestro, avec le premier message du Directeur : ce qui coince.
+const about = computed(() => String(route.query.about ?? ""));
+const started = new Set<string>();   // sent from here: the list may not have it yet, it is no longer to start
+const fresh = computed(() => (isUnblock(activeId.value) && !thread(activeId.value) && !started.has(activeId.value) ? activeId.value : ""));
+watch(fresh, (id, was) => {
+  if (id) { to.value = "governor"; newError.value = ""; composing.value = true; }
+  else if (was && was === activeId.value) composing.value = false;   // the list came and has it: open it
+});
 const archived = computed(() => (mailLive.value ? (mail.view.value?.threads ?? []).filter((r) => r.archived).flatMap((r) => thread(r.id) ?? []) : []));
 
 // Nouvelle conversation : un destinataire, un premier message ; le fil `dept-<destinataire>-<horodatage>` naît avec lui.
@@ -30,21 +39,25 @@ const writable = computed(() => mailLive.value && mail.can("mail-send"));
 const to = ref("governor");
 const first = ref("");
 const newError = ref("");
+onMounted(() => { if (fresh.value) composing.value = true; });
 function compose() {
+  if (fresh.value) activeId.value = "";
   if (!recipients.value.some((r) => r.id === to.value)) to.value = recipients.value[0]?.id ?? "governor";
   newError.value = "";
   composing.value = true;
 }
 async function startConversation() {
   if (mail.busy.value) return;
-  const id = newThreadId(deptSubject(to.value), new Date());
-  const b = sendCommand(to.value, first.value, id, { noteRequired: M.empty, tooLong: M.tooLong, empty: M.empty });
+  const id = fresh.value || newThreadId(deptSubject(to.value), new Date());
+  const text = fresh.value && first.value.trim() ? unblockFirst(about.value || id, first.value) : first.value;
+  const b = sendCommand(fresh.value ? "governor" : to.value, text, id, { noteRequired: M.empty, tooLong: M.tooLong, empty: M.empty });
   if (!b.ok) { newError.value = b.error; return; }
   const r = await mail.send(b.command, id);
   if (!r.ok) { newError.value = `${M.failed} · ${mail.said(r)}`; return; }
-  first.value = ""; newError.value = ""; composing.value = false; activeId.value = id;
+  started.add(id); first.value = ""; newError.value = ""; composing.value = false; activeId.value = id;
 }
 function pick(id: string) { composing.value = false; activeId.value = id; }
+function cancel() { composing.value = false; if (fresh.value) activeId.value = ""; }
 </script>
 
 <template>
@@ -64,13 +77,14 @@ function pick(id: string) { composing.value = false; activeId.value = id; }
       </details>
     </aside>
     <section v-if="composing" class="view" :aria-label="M.newConversation">
-      <header class="vh"><div><h2>{{ M.newConversation }}</h2></div></header>
+      <header class="vh"><div><h2>{{ fresh ? `Débloquer · ${about || fresh}` : M.newConversation }}</h2>
+        <p v-if="fresh">Avec le maestro · dis ce qui coince : il agit dans le même tour, et le fil se ferme d'une ligne de bilan quand la carte avance.</p></div></header>
       <form class="first" @submit.prevent="startConversation">
-        <label>{{ M.to }} <select v-model="to"><option v-for="r in recipients" :key="r.id" :value="r.id">{{ r.name }}</option></select></label>
-        <UTextarea v-model="first" :rows="4" autoresize :maxrows="10" class="w-full" :placeholder="M.write" :aria-label="M.writeLabel" @keydown.meta.enter.prevent="startConversation" @keydown.ctrl.enter.prevent="startConversation" />
+        <label v-if="!fresh">{{ M.to }} <select v-model="to"><option v-for="r in recipients" :key="r.id" :value="r.id">{{ r.name }}</option></select></label>
+        <UTextarea v-model="first" :rows="4" autoresize :maxrows="10" class="w-full" :placeholder="fresh ? 'Ce qui coince sur cette carte…' : M.write" :aria-label="M.writeLabel" @keydown.meta.enter.prevent="startConversation" @keydown.ctrl.enter.prevent="startConversation" />
         <div class="acts">
           <UButton type="submit" size="sm" icon="i-lucide-arrow-up" :label="mail.busy.value ? M.sending : M.send" :disabled="!first.trim() || mail.busy.value" />
-          <UButton type="button" size="sm" color="neutral" variant="ghost" :label="M.cancel" @click="composing = false" />
+          <UButton type="button" size="sm" color="neutral" variant="ghost" :label="M.cancel" @click="cancel" />
         </div>
         <p v-if="newError" class="err" role="alert">{{ newError }}</p>
       </form>

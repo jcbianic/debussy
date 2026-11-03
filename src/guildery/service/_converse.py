@@ -118,6 +118,33 @@ def signals_of(doc: Any, agent: str) -> str:
     return jq_pretty({} if v is None or v is False else v)
 
 
+# A card's unblock thread (proposal 2026-11-03-d2): unblock-card-<kind>-<ref>, opened by the console's « Débloquer » on any card.
+# An issue's or a PR's ref is <N> on the product repo, <context>-<N> on a production context's ($INSTANCE_DIR/contexts/<context>.json).
+CARD_WORDS = {
+    "issue": "issue {repo}#{n} (`gh issue view {n} -R {repo} --comments`)",
+    "pr": "PR {repo}#{n} (`gh pr view {n} -R {repo} --comments`, its review and its checks)",
+    "proposal": "the improvement `{ref}` of the Auto-amélioration board (its framing in `memory/log/proposals/`, its run `improve-{ref}`)",
+    "ask": "the open ask `{ref}` of bridge/asks.md",
+    "release": "release {ref} (branch `release/{ref}`, its milestone, its PRs and its steps)",
+}
+_CARD = re.compile(r"unblock-card-(issue|pr|proposal|ask|release)-([\w.\-]+)")
+_GH_REF = re.compile(r"(?:([a-z][a-z0-9_]*)-)?([0-9]+)")
+
+
+def card_of(subject: str) -> Optional[tuple[str, str]]:
+    """(kind, ref) of an unblock-card-<kind>-<ref> subject (kind: issue, pr, proposal, ask, release), None for any other."""
+    m = _CARD.fullmatch(subject)
+    if not m or (m.group(1) in ("issue", "pr") and not _GH_REF.fullmatch(m.group(2))):
+        return None
+    return m.group(1), m.group(2)
+
+
+def card_context(ref: str) -> tuple[str, str]:
+    """(production context, number) of an issue's or a PR's ref: ("", "41") for 41, ("tempo", "12") for tempo-12."""
+    m = _GH_REF.fullmatch(ref)
+    return (m.group(1) or "", m.group(2)) if m else ("", ref)
+
+
 def about(subject: str, agent: str, name: str, g) -> str:
     """What the conversation is about, for the agent (the `## This conversation` section)."""
     repo, s = g("INKLYNE_REPO"), subject
@@ -160,6 +187,16 @@ def about(subject: str, agent: str, name: str, g) -> str:
         p = s[9:]
         return (f"the improvement `{p}` of the Auto-amélioration board (its framing: `memory/log/proposals/`, the weekly file or `{p}.json`; "
                 f"an idea not framed yet has none: your charter § *Frame an idea*)")
+    if card := card_of(s):
+        kind, ref = card
+        ctx, n = card_context(ref) if kind in ("issue", "pr") else ("", ref)
+        prod = (f". It is a card of the production context `{ctx}` (`$INSTANCE_DIR/contexts/{ctx}.json`): this thread allows no gesture "
+                f"its charter forbids (merge, staging, protected paths): propose it, the Director does it") if ctx else ""
+        words = (f"{'issue' if kind == 'issue' else 'PR'} #{n} of the production context `{ctx}` (its repo: `## The card`)" if ctx
+                 else CARD_WORDS[kind].format(ref=ref, n=n, repo=repo))
+        return (f"one card the Director wants moving again: {words}. "
+                f"He says what is stuck; its live excerpt is the `## The card` section below, recomputed at each turn (governor.md § "
+                f"*Unblocking a card*): act in the turn, and close the thread with its bilan once the card moves{prod}")
     if s.startswith("unblock-"):
         v = s[8:].split("-", 1)[0]
         k = s[len("unblock-") + len(v) + 1:]

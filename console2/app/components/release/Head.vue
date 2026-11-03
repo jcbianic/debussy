@@ -33,6 +33,7 @@ const paceText = computed(() => (!budgeted.value ? R.live.noBudget : b.value.est
         <h1>Release <span class="v">{{ version }}</span><span class="r-tp" :data-t="release.type">{{ R.type[release.type] }}</span>
           <span v-if="release.merged" class="r-pill" data-t="ok">{{ R.status.done }}</span><span v-else class="r-pill" data-t="info"><span class="r-led" />{{ R.branch(version) }}</span></h1>
         <p class="r-dir"><em>{{ R.direction }}</em>{{ s.scope.direction || release.title }}</p>
+        <div><UnblockButton :thread="unblockThread('release', version)" :about="`Release ${version}`" /></div>
       </div>
       <div class="r-vitals" role="group">
         <div class="r-vit"><span>{{ R.cards }}</span><b class="r-mono">{{ gateOf('build').b ? `${gateOf('build').a}/${gateOf('build').b}` : "—" }}</b><small>{{ release.live ? R.live.scopeTickets : s.scope.frozen ? R.deliveredWord : R.scopeOpen }}</small></div>

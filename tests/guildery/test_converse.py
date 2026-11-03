@@ -206,6 +206,85 @@ class Turn(Case):
         self.assertIn("about PR #12 (`gh pr view 12 -R o/inklyne`, its review and its code)", p)
 
 
+class UnblockCard(Case):
+    """A card's « Débloquer » thread unblock-card-<kind>-<ref> (proposal 2026-11-03-d2): the turn says what card it is about and
+    injects its live excerpt, every turn, resumed or not; the release-group thread unblock-<x.y.z>-<key> is left as it was."""
+
+    def setUp(self):
+        super().setUp()
+        from guildery.repository.github_fake import FakeGithub
+        self.gh = FakeGithub("o/inklyne", rest={
+            "repos/o/inklyne/issues/41": {"title": "Export PDF", "state": "open", "labels": [{"name": "status:blocked"}, {"name": "dept:tech"}]},
+            "repos/o/inklyne/issues/41/comments": [
+                {"body": "Attend : 1.3.13 dans main (#2305)", "created_at": "2026-11-01T09:00:00Z"},
+                {"body": "Attend : #40 mergée\nla suite", "created_at": "2026-11-02T09:00:00Z"},
+                {"body": "un autre commentaire", "created_at": "2026-11-02T10:00:00Z"}]},
+            prs=[{"number": 77, "title": "fix: x", "state": "OPEN", "isDraft": True, "headRefName": "b77", "baseRefName": "release/1.0",
+                  "labels": [], "reviewDecision": "", "comments": []}])
+        self.cv._gh = self.gh
+        self.put("memory/journal/2026-11-02.md", "# j\n- 10:00 drive: #41 laissée, attend #40\n- 10:05 #410 sans rapport\n")
+
+    def prompt(self, thread):
+        self.waiting("governor", thread, "ça coince")
+        return Path(self.cv.turn("governor", thread).prompt).read_text()
+
+    def test_an_issue_card_gets_its_state_labels_last_attend_sessions_and_journal_lines(self):
+        self.session("b41", "build-41", "", tt.NOW - timedelta(hours=1), status="failed")
+        p = self.prompt("unblock-card-issue-41")
+        self.assertIn("about one card the Director wants moving again: issue o/inklyne#41 (`gh issue view 41 -R o/inklyne --comments`)", p)
+        self.assertIn("governor.md § *Unblocking a card*", p)
+        card = p.split("## The card (live excerpt, recomputed this turn)\n", 1)[1].split("\n## New messages", 1)[0]
+        self.assertIn("- Issue #41 « Export PDF », open, labels: status:blocked, dept:tech", card)
+        self.assertIn("- Last `Attend :` (2026-11-02): Attend : #40 mergée", card)
+        self.assertIn("`b41` build-41 failed", card)
+        self.assertIn("2026-11-02: - 10:00 drive: #41 laissée, attend #40", card)
+        self.assertNotIn("#410", card)
+        self.assertLess(p.index("## The card"), p.index("## New messages to handle"))
+
+    def test_a_resumed_turn_gets_the_excerpt_again(self):
+        self.previous(thread="unblock-card-pr-77", role="governor")
+        p = self.prompt("unblock-card-pr-77")
+        self.assertTrue(p.startswith("# Next turn of this conversation"), p[:80])
+        self.assertIn("- PR #77 « fix: x », open (draft), `b77` → `release/1.0`, review: aucune, labels: aucun", p)
+        self.assertIn("- No `Attend :` comment", p)
+
+    def test_github_unreadable_is_said_not_fatal(self):
+        self.gh.fail = "boom"
+        self.gh.rest.clear()
+        p = self.prompt("unblock-card-issue-41")
+        self.assertIn("- GitHub unreadable for this card", p)
+        self.assertEqual(len(self.spawned), 1)
+
+    def test_a_proposal_an_ask_and_a_release_card(self):
+        self.put("memory/log/proposals/2026-11-03-d2.json", {"proposals": [{"id": "2026-11-03-d2", "title": "Débloquer", "kind": "ux", "size": "M"}]})
+        self.session("i1", "improve-2026-11-03-d2", "", tt.NOW - timedelta(hours=1), status="running")
+        p = self.prompt("unblock-card-proposal-2026-11-03-d2")
+        self.assertIn("- Framing `memory/log/proposals/2026-11-03-d2.json`: « Débloquer », kind ux, size M", p)
+        self.assertIn("`i1` improve-2026-11-03-d2 running", p)
+        self.assertIn("- Not among the open asks", self.prompt("unblock-card-ask-0123456789"))
+        self.gh._issues.append({"number": 41, "title": "Export PDF", "milestone": {"title": "1.4.0"}, "labels": [{"name": "status:blocked"}]})
+        self.assertIn("- Release 1.4.0: 1 issue(s) `status:blocked` open\n  - #41 Export PDF", self.prompt("unblock-card-release-1.4.0"))
+
+    def test_a_production_context_card_reads_its_repo_and_says_propose_only(self):
+        self.put("contexts/tempo.json", {"id": "tempo", "repo": {"github": "libon/Libon-Tempo"}})
+        self.gh.rest["repos/libon/Libon-Tempo/issues/12"] = {"title": "Staging", "state": "open", "labels": []}
+        self.gh.rest["repos/libon/Libon-Tempo/issues/12/comments"] = []
+        p = self.prompt("unblock-card-issue-tempo-12")
+        self.assertIn("issue #12 of the production context `tempo`", p)
+        self.assertIn("allows no gesture its charter forbids (merge, staging, protected paths): propose it, the Director does it", p)
+        self.assertIn("- Production context `tempo`, repo `libon/Libon-Tempo`", p)
+        self.assertIn("- Issue #12 « Staging », open, labels: aucun", p)
+        self.assertNotIn("repos/o/inklyne/issues/12", str(self.gh.calls))
+
+    def test_the_release_group_thread_is_unchanged_and_gets_no_card(self):
+        p = self.prompt("unblock-1.4.0-main-1.3.13")
+        self.assertIn("the cards of release 1.4.0 blocked on one same thing", p)
+        self.assertNotIn("## The card", p)
+        from guildery.service._converse import card_of
+        self.assertIsNone(card_of("unblock-card-issue-abc"))
+        self.assertEqual(card_of("unblock-card-release-1.4.0"), ("release", "1.4.0"))
+
+
 class Committee(Case):
     def test_the_chair_gets_the_convocation_and_the_rows_of_the_invited(self):
         self.put("runtime/signals.json", {"tech": {"x": 1}})

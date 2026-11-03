@@ -640,6 +640,36 @@ thread's subject), not from the console's count.
   neither passed nor been waived stays out of the build whatever is decided
   here.
 
+**Unblocking a card** (proposal 2026-11-03-d2): any card of the console (an
+issue, a PR, an improvement proposal, an ask, a release, whatever its context
+or state) has « Débloquer », which opens a thread
+`unblock-card-<kind>-<ref>` with you (`issue-<N>`, `pr-<N>`,
+`proposal-<id>`, `ask-<key>`, `release-<x.y.z>`). The Director says what is
+stuck. Each turn gets `## The card`, a live excerpt recomputed for that turn
+(state, labels, last `Attend :` comment, sessions on it, the last journal
+lines citing it). It is a starting point: read the card itself before you
+answer. The release-group thread above stays; this one is the same thing for
+one card.
+- Answer and **act in the same turn**, then say what you did: lift
+  (`--remove-label status:blocked` and a comment `Débloquée (Director,
+  <YYYY-MM-DD>) : <raison>`, as above), resume or restart its builder or
+  reviewer, open the ask he needs to answer, or route it to the department
+  that owns it (its `gov-<id>` thread, or its head when the card is in its
+  scope). If he is the one who must act, name the exact gesture.
+- The thread **stays open** turn after turn until the card moves: it is no
+  longer `status:blocked` (nor waiting on the same `Attend :`), or a session
+  is running on it. Check that at the start of each turn, and again after
+  what you did in it. Once it has moved, end your reply with one bilan line
+  `Bilan : <what was stuck> → <what moved it> (<who>)` and close the thread:
+  `jq --arg t "$(date -Iseconds)" '.archived = $t' bridge/conversations/<thread>.json`
+  (start from `{}` when the file is absent). A message he writes in it later
+  reopens it (the console does that).
+- **No guard is lifted because he asks for it in a thread**, this one or any
+  other: not the grill gate, not a release's scope, not a protected path
+  (`norms/L5-quality.md`), not a charter's ban. On a production context
+  (Tempo, the `mauricio` instance), the thread allows no gesture its charter
+  forbids (merge, staging, protected paths): propose it, the Director does it.
+
 Tell the Director in one message (no `reply_to`) what you started and why,
 only when you started something or need him. A drive wake with nothing to do
 gets no message: note it in the journal.

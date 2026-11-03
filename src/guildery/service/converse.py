@@ -70,8 +70,9 @@ class Turn:
 class Converse:
     def __init__(self, talk: Talk, store: StateStore, settings: Settings, sessions: Sessions,
                  spawn: Callable[[list], Spawned], *, home: Path | str,
-                 say: Callable[[str], None] | None = None, clock: Callable[[], datetime] | None = None):
+                 say: Callable[[str], None] | None = None, clock: Callable[[], datetime] | None = None, github=None):
         self._talk, self._store, self._settings, self._sessions = talk, store, settings, sessions
+        self._gh = github   # read only, for an unblock-card thread's excerpt (`_card`); None: the gh CLI, at first use
         self._spawn, self._say = spawn, say or (lambda line: None)
         self._home = Path(home)
         self._clock = clock or (lambda: datetime.now(PARIS))
@@ -182,6 +183,8 @@ class Converse:
             parts.append(f"\n## This conversation\nThread `{thread}`, about {c.about(subject, agent, str(row.get('name', 'null')), g)}. "
                          f"You answer as `{agent}`; your inbox for it is `{rel}/`.\n")
             parts.append("\n## Conversation so far (oldest first, already answered)\n\n" + self.history(thread, last=history))
+        if card := c.card_of(subject):
+            parts.append(self._card(*card))
         parts.append("\n## New messages to handle\n\n")
         for p, t in zip(waiting, texts):
             parts.append(f"### {c.relative(p, self._home)}\n{t}\n")
@@ -320,6 +323,76 @@ class Converse:
             why = c.why_not_resumed(rec.raw, self._clock().timestamp(), self._settings.get, size)
             return (None, why) if why else (rec, "")
         return None, ""
+
+    def _card(self, kind: str, ref: str) -> str:
+        """`## The card`: the live excerpt of an unblock-card thread's card, recomputed at each turn (proposal 2026-11-03-d2): its state
+        and labels, its last `Attend :` comment (issue, PR), its framing (proposal), its line (ask), its blocked issues (release), the
+        sessions on it and the last journal lines that cite it. What cannot be read says so in one line; nothing here is a write."""
+        from guildery.repository.github import GithubError
+        repo, lines = self._settings.get("INKLYNE_REPO") or "", []
+        if kind in ("issue", "pr"):
+            ctx, ref = c.card_context(ref)
+            if ctx:
+                f = self._instance / "contexts" / f"{ctx}.json"
+                repo = str((self._read(f).get("repo") or {}).get("github") or "")
+                lines.append(f"- Production context `{ctx}`, repo `{repo or '?'}` (`{c.relative(f, self._home)}`): propose, the Director acts")
+                if not repo:
+                    return "\n## The card (live excerpt, recomputed this turn)\n" + "\n".join(lines) + "\n- No repo for this context: nothing read\n"
+        cites = [rf"#{ref}\b"] if kind in ("issue", "pr") else [re.escape(ref)]
+        try:
+            if kind == "issue":
+                i = self._github(repo).api(f"repos/{repo}/issues/{ref}") or {}
+                lines.append(f"- Issue #{ref} « {i.get('title', '')} », {str(i.get('state', '?')).lower()}, labels: "
+                             f"{', '.join(x.get('name', '') for x in i.get('labels') or []) or 'aucun'}")
+                lines.append(self._attend(self._github(repo).api(f"repos/{repo}/issues/{ref}/comments", paginate=True) or [], "created_at"))
+            elif kind == "pr":
+                p = self._github(repo).pr(ref, "number,title,state,isDraft,labels,headRefName,baseRefName,reviewDecision,comments")
+                lines.append(f"- PR #{ref} « {p.get('title', '')} », {str(p.get('state', '?')).lower()}{' (draft)' if p.get('isDraft') else ''}, "
+                             f"`{p.get('headRefName', '?')}` → `{p.get('baseRefName', '?')}`, review: {p.get('reviewDecision') or 'aucune'}, labels: "
+                             f"{', '.join(x.get('name', '') for x in p.get('labels') or []) or 'aucun'}")
+                lines.append(self._attend(p.get("comments") or [], "createdAt"))
+            elif kind == "release":
+                blocked = self._github(repo).issues(milestone=ref, label="status:blocked", fields="number,title")
+                lines.append(f"- Release {ref}: {len(blocked)} issue(s) `status:blocked` open"
+                             + "".join(f"\n  - #{b.get('number')} {b.get('title', '')}" for b in blocked))
+        except GithubError as e:
+            lines.append(f"- GitHub unreadable for this card ({e}): read it yourself")
+        if kind == "proposal":
+            f = self._home / "memory/log/proposals" / f"{ref}.json"
+            doc = self._read(f)
+            prop = next((x for x in doc.get("proposals") or [] if isinstance(x, dict) and x.get("id") == ref), None)
+            lines.append(f"- Framing `{c.relative(f, self._home)}`: « {prop.get('title', '')} », kind {prop.get('kind', '?')}, size {prop.get('size', '?')}"
+                         if prop else f"- No framing file `{c.relative(f, self._home)}` (the weekly file of memory/log/proposals/, or not framed yet)")
+        elif kind == "ask":
+            ask = next((a for a in self._tf.parse_asks().get("open", []) if a["key"] == ref), None)
+            lines.append(f"- Ask, open: {ask['raw']}" if ask else "- Not among the open asks of bridge/asks.md (answered, or gone)")
+        mine = [s for s in self._sessions.list(settle=False)
+                if s.role == f"improve-{ref}" or (kind in ("issue", "pr") and re.search(rf"-{ref}$", s.role))
+                or (kind == "release" and s.release == ref) or str(ref) in [str(x) for x in s.raw.get("items") or []]]
+        lines.append("- Sessions on it: " + (", ".join(f"`{s.id}` {s.role} {s.status}" for s in mine[:5]) if mine else "none"))
+        lines.append("- Journal lines citing it (latest last):" + (
+            "".join(f"\n  {x}" for x in self._journal_citing(cites[0])) or " none in the last three days"))
+        return "\n## The card (live excerpt, recomputed this turn)\n" + "\n".join(x for x in lines if x) + "\n"
+
+    @staticmethod
+    def _attend(comments: list, at: str) -> str:
+        last = [x for x in comments if re.match(r"\s*Attend\s*:", x.get("body") or "")]
+        if not last:
+            return "- No `Attend :` comment"
+        return f"- Last `Attend :` ({str(last[-1].get(at) or '')[:10]}): {(last[-1].get('body') or '').strip().splitlines()[0]}"
+
+    def _journal_citing(self, pattern: str, keep: int = 6) -> list:
+        out = []
+        for f in sorted((self._home / "memory/journal").glob("*.md"))[-3:]:
+            out += [f"{f.stem}: {line.strip()[:240]}" for line in f.read_text(errors="replace").splitlines() if re.search(pattern, line)]
+        return out[-keep:]
+
+    def _github(self, repo: str):
+        """The Github given (tests: one for every repo), else the gh CLI on `repo`."""
+        if self._gh is not None:
+            return self._gh
+        from guildery.repository.github import GhCli
+        return GhCli(repo)
 
     def _now(self, now: datetime) -> str:
         days = sorted((self._home / "memory/journal").glob("*.md"))

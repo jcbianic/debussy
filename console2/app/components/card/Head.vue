@@ -93,6 +93,7 @@ const sinceOf = (c: Card) => (c.step === "delivered" && c.deliveryMin ? L.card.d
         <span class="l2">{{ state.ask }}</span>
       </div>
       <UButton v-if="can.ask && !closed" icon="i-lucide-message-circle-question" label="Où en est-on ?" color="neutral" variant="outline" size="sm" :loading="asking" :disabled="asking" class="self-center" @click="askPoint" />
+      <UnblockButton :thread="cardUnblock(card)" :about="card.task.startsWith('gh-') ? `${card.context} #${card.task.slice(3)}` : `carte ${card.task}`" />
     </div>
     <p v-if="detail.description" class="desc">{{ detail.description }}</p>
     <span class="sr-only" role="status">{{ copied ? `Identifiant ${card.task} copié` : "" }}</span>

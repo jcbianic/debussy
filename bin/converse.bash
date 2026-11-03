@@ -85,6 +85,10 @@ case $subject in
   straighten-*) about="the mise au carré of release ${subject#straighten-} (\`bridge/straighten/${subject#straighten-}.json\`: what bin/straighten put in order and left; branch \`release/${subject#straighten-}\` against main, the milestone's labels, the PR to main)" ;;
   ask-*) about="the open ask \`${subject#ask-}\` of bridge/asks.md" ;;
   proposal-*) about="the improvement \`${subject#proposal-}\` of the Auto-amélioration board (its framing: \`memory/log/proposals/\`, the weekly file or \`${subject#proposal-}.json\`; an idea not framed yet has none: your charter § *Frame an idea*)" ;;
+  unblock-card-issue-*|unblock-card-pr-*|unblock-card-proposal-*|unblock-card-ask-*|unblock-card-release-*)   # issue/pr: <N> or <context>-<N>
+    # one card's « Débloquer » (proposal 2026-11-03-d2); the live excerpt (## The card) is service/converse.py's, not this way back's
+    ubk=${subject#unblock-card-}; ubt=${ubk%%-*}; ubr=${ubk#"$ubt"-}
+    about="one card the Director wants moving again: the $ubt \`$ubr\` (\`gh issue view\` / \`gh pr view $ubr -R $INKLYNE_REPO --comments\`, its framing, its ask line or its release). He says what is stuck; read the card yourself (state, labels, last \`Attend :\` comment, its PR and sessions, the journal lines citing it; governor.md § *Unblocking a card*): act in the turn, and close the thread with its bilan once the card moves" ;;
   unblock-*) # unblock-<x.y.z>-<key>: one blocker of the release's « Bloquée » cards (console blockerOf)
     ubv=${subject#unblock-}; ubv=${ubv%%-*}; ubk=${subject#unblock-"$ubv"-}
     case $ubk in
