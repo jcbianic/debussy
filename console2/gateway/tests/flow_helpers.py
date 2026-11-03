@@ -8,26 +8,20 @@ from conftest import HOME
 
 from guildery.domain.policy import Policy
 from guildery.repository.github_fake import FakeGithub
+from guildery.repository.settings import Settings
 from guildery.repository.state_store import StateStore
-from guildery.service.release_flow import Board, ReleaseFlow
+from guildery.service.release_flow import ReleaseFlow, _Board as Board
 
 IDENT = "0.0.1"
 
 
-class _Live:
-    def __init__(self, views):
-        self.views = views
-
-    def board(self):
-        return Board(views=self.views)
-
-    def refresh(self):
-        pass
-
-
 def flow_of(views: dict) -> ReleaseFlow:
-    return ReleaseFlow(StateStore(HOME), FakeGithub(), _Live(views), home=HOME, repo="o/r", policy=Policy.from_docs({"version": 1, "threads": {}, "roles": [], "topic_owners": [], "issue_gestures": {}}),
-                       departments=lambda: set(), wake=lambda: None, monotonic=time.monotonic)
+    """Un ReleaseFlow à qui l'on donne le tableau calculé (une vue par release) : on ne teste ici que ce qu'il en lit."""
+    flow = ReleaseFlow(StateStore(HOME), Settings.load(HOME, {}), FakeGithub(), SimpleNamespace(list=lambda **kw: []), home=HOME, repo="o/r",
+                       policy=Policy.from_docs({"version": 1, "threads": {}, "roles": [], "topic_owners": [], "issue_gestures": {}}),
+                       departments=lambda: set(), wake=lambda: None, refresh=lambda: "", monotonic=time.monotonic)
+    flow._open = lambda: Board(views=views)
+    return flow
 
 
 def gates_of(view: dict) -> list:

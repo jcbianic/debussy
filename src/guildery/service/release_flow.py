@@ -3,32 +3,37 @@
 One service for what the console's gateway spread over a dozen modules: the board (`list`), one release
 (`view`, `pull`) and the Director's commands on a release (`command`): the plan, a new release, the grill
 (answer, "show me", free message), the review's findings, the release's own line (its switch). The reads
-are assembled from the state files (the GitHub cache `runtime/console-gh.json`, the plan
-`operating/release-plan.json`, the archives `bridge/archives/*.release.json`) and from what a `Live` gives
-(the per-release views the v1 console computes: scope, grill, review, straightening, Livraison). The
-scans themselves (bin/grill, bin/release-review, bin/straighten...) are scripts: this service only reads
-their files.
+are computed from the state files: the GitHub cache `runtime/console-gh.json` (the console's loop writes it),
+the plan `operating/release-plan.json`, the archives `bridge/archives/*.release.json`, the conversation
+(`bridge/inbox`, `bridge/outbox`), the sessions (`Sessions.list`), the step files (`bridge/grills`,
+`bridge/release-reviews`, `bridge/straighten`), the stacks and the make ci queue (`runtime/`). The scans
+themselves (bin/grill, bin/release-review, bin/straighten...) are scripts: this service only reads their files.
+What it cannot do itself, reading GitHub again and archiving what was merged (the console's loop, still bin/console),
+is the `refresh` it is given.
 
 Results are plain JSON-shaped dicts named as the contract's views (the gateway validates them); a refused
 command raises `ReleaseRefused(code, message, field)`, the caller maps the code to its status
 (invalid, conflict, unavailable). Nothing here reads the environment, the system clock or a subprocess:
-the ports (store, GitHub, wake, departments, policy, clocks) are passed in.
+the ports (store, settings, GitHub, sessions, wake, refresh, departments, policy, clocks) are passed in.
 """
 from __future__ import annotations
 
+import json
 import re
 import secrets
 import threading
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Iterable, Protocol
+from typing import Any, Callable, Iterable
 from zoneinfo import ZoneInfo
 
 from guildery.domain.policy import Policy
-from guildery.domain.release_model import AUTO_LOT, PROVISIONAL, VERSION, parse_name
+from guildery.domain.release_model import AUTO_LOT, NATURES, NUMBER, PROVISIONAL, VERSION, parse_name, pr_facts, pr_stage
 from guildery.repository.github import Github, GithubError
+from guildery.repository.settings import Settings
 from guildery.repository.state_store import StateStore
+from guildery.service.sessions import Session, Sessions
 
 PARIS = ZoneInfo("Europe/Paris")
 DUPLICATE_S = 30       # the same command again inside this delay: a double click or a stale tab, refused
@@ -43,6 +48,7 @@ FINDING_ALIAS = {"follow-up": "issue"}                              # one button
 NO_AUTO = "un lot (auto ou deps) n'a ni milestone, ni cadrage, ni grill, ni mise au carré, ni notes de release"
 NATURE_FR = {"patch": "patch", "minor": "mineure", "major": "majeure"}
 SHIP_BASE = "bridge/archives"
+BOARD_TTL_S = 20.0     # a computed board is kept this long (until the cache or the plan changes)
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 _REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$")
 _KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$")
@@ -61,25 +67,15 @@ class ReleaseRefused(Exception):
 
 
 @dataclass
-class Board:
-    """What the v1 console computes per open release, handed over by a `Live`.
-
-    views: the open releases' views (`release_view`), in the v1's order. proposals: the names the next
-    release of each nature would take. talk: the grill's free conversation per release. stage: a PR's
-    stage (its step on the board). pull_facts: what the v1 knows of a PR (stage, reason, verdict, sessions, demos)."""
+class _Board:
+    """What the page needs of the open releases, computed from the state files: `views` the open releases' views (in the
+    cache's order), `proposals` the names the next release of each nature would take, `talk` the grill's free conversation
+    per release, `stage` a PR's step on the board, `pull_facts` what the console knows of a PR (step, reason, verdict, sessions, demos)."""
     views: dict[str, dict] = field(default_factory=dict)
     proposals: dict | None = None
     talk: dict[str, list[dict]] = field(default_factory=dict)
     stage: Callable[[dict], str | None] = lambda p: None
     pull_facts: Callable[[dict], dict] = lambda p: {}
-
-
-class Live(Protocol):
-    def board(self) -> Board:
-        """The board as the v1 console computes it now."""
-
-    def refresh(self) -> None:
-        """Ask the v1 to read GitHub again (after a write that changes it)."""
 
 
 def _one_line(s: Any, n: int = 160) -> str:
@@ -103,16 +99,18 @@ def _conflict(message: str) -> ReleaseRefused:
 
 
 class ReleaseFlow:
-    """Public verbs: list, view, pull, command (the kinds it serves are `KINDS`)."""
+    """Public verbs: list, view, pull, command (the kinds it serves are `KINDS`) and forget."""
 
-    def __init__(self, store: StateStore, github: Github, live: Live, *, home: Path | str, repo: str,
-                 policy: Policy, departments: Callable[[], Iterable[str]], wake: Callable[[], None],
+    def __init__(self, store: StateStore, settings: Settings, github: Github, sessions: Sessions, *, home: Path | str, repo: str,
+                 policy: Policy, departments: Callable[[], Iterable[str]], wake: Callable[[], None], refresh: Callable[[], str],
                  clock: Callable[[], datetime] | None = None, monotonic: Callable[[], float] | None = None):
-        self._store, self._github, self._live = store, github, live
+        self._store, self._settings, self._github, self._sess = store, settings, github, sessions
         self._home, self._repo = Path(home), repo
-        self._policy, self._departments, self._wake = policy, departments, wake
+        self._runtime = self._home / "runtime"
+        self._policy, self._departments, self._wake, self._refresh = policy, departments, wake, refresh
         self._clock = clock or (lambda: datetime.now(timezone.utc))
         self._mono = monotonic or _no_clock
+        self._memo: dict[tuple, tuple[float, Any]] = {}   # the board (by the cache's and the plan's stamps), a shape gate's reads of GitHub
         self._lock = threading.Lock()         # one write at a time, and the duplicate guard with it
         self._launch = threading.Lock()       # one launch of a release at a time (GitHub calls can be long)
         self._recent: dict[tuple, float] = {}
@@ -133,12 +131,12 @@ class ReleaseFlow:
 
     def list(self) -> dict:
         """The board: {base, next, releases}: the shipped (oldest first), the open ones, then the planned."""
-        return self._board(self._live.board())[0]
+        return self._board(self._open())[0]
 
     def view(self, ident: str) -> dict | None:
         """One release: its row and its sections (scope, grill, build, review, straighten, ci, notes, ship, facts);
         a shipped or planned one has no live view (post-mortem and cost from its archive). None: unknown."""
-        board = self._live.board()
+        board = self._open()
         listing, plan = self._board(board)
         row = next((r for r in listing["releases"] if r["id"] == ident), None)
         if not row:
@@ -158,7 +156,7 @@ class ReleaseFlow:
     def pull(self, ident: str, n: int) -> dict | None:
         """One PR of an open release (None when it is not one of its PRs): the PR, its reason, CI, TL;DR, review,
         Director's verdict, sessions, demos, stack and the issues it answers."""
-        board = self._live.board()
+        board = self._open()
         view = board.views.get(ident)
         p = next((x for x in (view or {}).get("prs") or [] if x.get("number") == n), None)
         if not p:
@@ -186,9 +184,333 @@ class ReleaseFlow:
             "whyIssues": why or None,
         }
 
+    def forget(self) -> None:
+        """Forget what was computed (the next read recomputes it): a test, or a write that changes what a read shows."""
+        self._memo.clear()
+
+    # ------------------------------------------------------------- what the console knows
+    # Read from the state files (the v1 console computed them in memory): the board is memoized BOARD_TTL_S (a list computes
+    # every open release's view: the grill of a big release weighs 58 questions), keyed by the GitHub cache's and the plan's stamps.
+
+    def _stamp_of(self, rel: str) -> float:
+        try:
+            return (self._home / rel).stat().st_mtime
+        except OSError:
+            return 0.0
+
+    def _remember(self, key: tuple, ttl: float, make: Callable[[], Any]) -> Any:
+        """`make()`, kept `ttl` seconds under `key`; a None result (a failed read) is not kept."""
+        now = self._clock().timestamp()
+        hit = self._memo.get(key)
+        if hit and now - hit[0] < ttl:
+            return hit[1]
+        val = make()
+        if val is not None:
+            self._memo[key] = (now, val)
+        return val
+
+    def _open(self) -> _Board:
+        key = ("board", self._stamp_of("runtime/console-gh.json"), self._stamp_of("operating/release-plan.json"))
+        for k in [k for k in self._memo if k[0] == "board" and k != key]:
+            del self._memo[k]
+        return self._remember(key, BOARD_TTL_S, self._compute)
+
+    def _compute(self) -> _Board:
+        d = self._store.read("runtime/console-gh.json")
+        raw = d["gh"] if isinstance(d, dict) and isinstance(d.get("gh"), list) else []
+        msgs, sess, stks = self._messages(), self._sessions(), self._stacks()
+        running = {s["role"] for s in sess if s["status"] == "running"}
+        views: dict[str, dict] = {}
+        for rel in raw:
+            try:
+                view = self._view(rel, msgs, stks, running, sess, raw)
+            except Exception:   # a release whose view fails does not remove the others: it is absent, the v1 shows it in error
+                continue
+            views[view["version"]] = view
+        live = [s for s in sess if s["status"] == "running"]
+        verdicts, demos = self._pr_verdicts(msgs), self._demos()
+        return _Board(views=views, proposals=((d.get("newrel") if isinstance(d, dict) else None) or {}).get("proposals") or None,
+                      talk=self._talk(msgs, set(views)), stage=lambda p: pr_stage(p, live, verdicts, demos)[0],
+                      pull_facts=lambda p: pr_facts(p, live, verdicts, demos))
+
+    def _messages(self) -> list[dict]:
+        """Every conversation message, the Director's (inbox) and the Guildery's (outbox), oldest first. An inbox message `from:` a
+        department (one asking another in a thread) is the Guildery's; `inbound` marks what waits for a turn until handled."""
+        inbox, outbox = self._home / "bridge/inbox", self._home / "bridge/outbox"
+        boxes = [(inbox, "director", False), (inbox / "processed", "director", True), (outbox, "guildery", False), (outbox / "sent", "guildery", True)]
+        boxes += [(d, "director", False) for d in sorted(inbox.glob("to-*"))]   # waiting for a head
+        out = []
+        for d, who, handled in boxes:
+            for p in d.glob("*.md") if d.is_dir() else ():
+                try:
+                    mtime = p.stat().st_mtime
+                except OSError:
+                    continue
+                meta, body = StateStore.frontmatter(self._store.read(p))
+                at = _ts(meta["at"]) if meta.get("at") else None
+                inbound, sender = who == "director", who
+                if inbound and meta.get("from", "director") != "director":
+                    sender = "guildery"
+                out.append({"who": sender, "handled": handled, "mtime": mtime, "inbound": inbound, "at": _iso(at.timestamp() if at else mtime),
+                            "thread": meta.get("thread", "") or "dept-governor", "body": body.strip(),
+                            **{k: meta.get(k, "") for k in ("message_id", "reply_to", "pr", "verdict", "proof", "grill", "question", "review",
+                                                            "finding", "scope", "covers", "answer", "to", "from")}})
+        out.sort(key=lambda m: m["mtime"])
+        return out
+
+    def _sessions(self) -> list[dict]:
+        """The sessions' records, newest first, as the page reads them: a record that declared no scope has one guessed from its
+        thread or its role."""
+        out = []
+        for s in self._sess.list(settle=False):
+            sc = dict(s.scope)
+            dept, item = self._policy.role_scope(s.role)
+            if not sc.get("items"):
+                subj = s.thread and _subject(s.thread)
+                sc["items"] = [subj] if subj and not subj.startswith("dept-") else [item] if item else []
+            if not sc.get("dept"):
+                sc["dept"] = dept
+            out.append({"id": s.id, "role": s.role, "status": s.status, "started_at": s.started_at or None, "ended_at": s.ended_at, "cwd": s.cwd,
+                        "release": s.release or None, "cost_usd": s.cost_usd, "worker": s.worker, "scope": sc})
+        return out
+
+    def _stacks(self) -> list[dict]:
+        out = []
+        for env in sorted((self._runtime / "stacks").glob("*/env")):
+            d = env.parent
+            vals = dict(l.partition("=")[::2] for l in self._store.read(env).splitlines() if "=" in l)
+            st = self._store.read(d / "status.json")
+            out.append({"slug": d.name, "release": vals.get("RELEASE"), "branch": vals.get("BRANCH"), "fe_port": vals.get("FE_PORT"),
+                        **(st if isinstance(st, dict) else {"status": "new"}),
+                        "deployed": self._store.read(d / "deployed").strip()[:8], "want": self._store.read(d / "want").strip() or None})
+        return out
+
+    @staticmethod
+    def _pr_verdicts(msgs: list[dict]) -> dict:
+        """His last verdict per PR number (as a string), a proof request apart (it never takes a verdict's place)."""
+        out = {}
+        for m in msgs:   # oldest first: the last one counts
+            if m["pr"] and m["verdict"] and m["verdict"] != "proof":
+                out[m["pr"]] = {"verdict": m["verdict"], "at": m["at"], "handled": m["handled"]}
+        return out
+
+    def _demos(self) -> list[dict]:
+        """The media under bridge/review/ (not their `src-*` build sources), with the PR or issue number their name says."""
+        root, out = self._home / "bridge/review", []
+        for p in root.rglob("*") if root.is_dir() else ():
+            rel = p.relative_to(root)
+            kind = DEMO_EXT.get(p.suffix.lower())
+            if not p.is_file() or not kind or p.name == "README.md" or any(d.startswith(("src-", "__")) for d in rel.parts[:-1]):
+                continue
+            num = re.search(r"(?:^|[-_])(?:pr|issue)-?(\d{3,5})(?=\D|$)", p.stem, re.I)
+            out.append({"path": str(p.relative_to(self._home)), "kind": kind, "num": int(num.group(1)) if num else None})
+        return out
+
+    @staticmethod
+    def _talk(msgs: list[dict], versions: set) -> dict[str, list[dict]]:
+        """The free conversation of each release's grill (threads `grill-<version>[-YYYYmmdd-HHMMSS]`), oldest first."""
+        out: dict[str, list[dict]] = {}
+        for x in msgs:
+            subj = _subject(x.get("thread") or "")
+            if not subj.startswith("grill-") or subj[6:] not in versions:
+                continue
+            body = (x.get("body") or "").split(IDEA_TAIL)[0].strip()
+            if body:
+                me = x.get("who") == "director"
+                out.setdefault(subj[6:], []).append({"from": "director" if me else x.get("from") or x.get("to") or "", "at": x.get("at") or "",
+                                                     "text": body if len(body) <= 2000 else body[:2000].rstrip() + "…", "me": me})
+        return out
+
+    # ------------------------------------------------------------- one release's view
+
+    def _doc(self, folder: str, version: str, items: str) -> dict | None:
+        """A step's document, or None (not written yet, unreadable, or without its `items` list)."""
+        doc = self._store.read(f"{folder}/{version}.json")
+        return doc if isinstance(doc, dict) and isinstance(doc.get(items), list) else None
+
+    def _step_files(self, folder: str, version: str) -> dict:
+        """`requested` (when its request file stands) and `failed` (its text) of a step."""
+        d = self._home / folder
+        return {"requested": self._store.read(d / f"{version}.request").strip() if (d / f"{version}.request").exists() else None,
+                "failed": self._store.read(d / f"{version}.failed").strip()}
+
+    def _queued(self) -> list[dict]:
+        """The make ci requests waiting, in the order the worker takes them (front first, then a release's, a deps lot's, an auto lot's, ci-fast)."""
+        def order(r: dict) -> tuple:
+            ns = str(r.get("id") or "").split("-", 1)[0]
+            at = r.get("front_at")
+            at = at if isinstance(at, int) and at > 0 else 0
+            return (0 if at else 1, -at, next((i for i, k in enumerate(FULL_KINDS) if r.get(k)), len(FULL_KINDS)), int(ns) if ns.isdigit() else 0)
+        rows = (self._store.read(p) for p in (self._runtime / "verify/queue").glob("*.json"))
+        return sorted((r for r in rows if r), key=order)
+
+    def _failed_checks(self, r: dict) -> list[str]:
+        """A finished run's checks in failure: from its ledger, else its own [FAIL] lines, else what the request carries."""
+        led = None
+        try:
+            text = Path(r.get("ledger")).read_text(errors="replace")
+            led = {"result": "", "checks": {}}
+            for line in text.splitlines():
+                k, sep, val = line.partition("=")
+                if sep and k.startswith("check_"):
+                    led["checks"][k[6:]] = val.partition("|")[0]
+                elif sep and k == "result":
+                    led["result"] = val
+        except (OSError, TypeError):
+            pass
+        if led and led["result"] == r.get("status"):
+            return [c for c, state in led["checks"].items() if state == "FAIL"]
+        failed = [f["check"] for f in r.get("failed") or []]
+        if r.get("status") == "red" and not failed and r.get("output_log"):
+            last: dict[str, str] = {}
+            for line in self._store.read(Path(r["output_log"])).splitlines():
+                if m := _STATE_LINE.fullmatch(line):
+                    last[m[2]] = m[1]
+            failed = [re.sub(r"[^a-z0-9]+", "-", n.lower()).rstrip("-") for n, st in last.items() if st == "FAIL"]
+        return failed
+
+    def _ci_runs(self, branch: str) -> list[dict]:
+        """Every full make ci of a release or an auto lot, newest first: the queue's results (`release`/`auto`/`deps` key) and the
+        ledgers import-full copied from that branch."""
+        kind, key = branch.split("/", 1)   # release/<x.y.z> or auto/<date>
+        res = self._runtime / "verify/results"
+        rows = []
+        for p in [*res.glob(f"*-{kind}-{key}-*.json"), *res.glob("full-*.json")]:
+            r = self._store.read(p)
+            if not isinstance(r, dict) or r.get("mode") != "full" or not (r.get(kind) == key or (r.get("source") == "ledger" and r.get("branch") == branch)):
+                continue
+            rows.append({k: r.get(k) for k in ("id", "sha", "status", "source", "finished_at", "wait_s", "duration_s", "reason")}
+                        | {"failed": self._failed_checks(r), "prep": r.get("prep")})
+        return sorted(rows, key=lambda x: _ts(x["finished_at"]) or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
+
+    def _lot_closed(self, v: str) -> dict | None:
+        """The closing of a lot (its .closed marker): {by: seuil|director, at}; None while it is open. An unreadable marker still closes it."""
+        p = self._runtime / f"auto-lots/{v}.closed"
+        if not p.exists():
+            return None
+        try:
+            d = json.loads(self._store.read(p))
+        except ValueError:
+            d = {}
+        d = d if isinstance(d, dict) else {}
+        return {"by": d.get("by") if d.get("by") in ("seuil", "director") else "seuil", "at": str(d.get("at") or "")}
+
+    def _ci_pending(self, rel: dict, lot_sess: list[dict]) -> dict | None:
+        """A lot's make ci under way, {state, since, sha}: `running` in the queue's slot, `queued`, else `builder` while a session of the
+        lot runs and no run is green on the head. None: nothing runs."""
+        kind, key = rel["branch"].split("/", 1)
+        cur = self._store.read("runtime/verify/current.json")
+        if isinstance(cur, dict) and cur.get(kind) == key:
+            return {"state": "running", "since": cur.get("started_at"), "sha": cur.get("sha") or ""}
+        if q := next((r for r in self._queued() if isinstance(r, dict) and r.get(kind) == key), None):
+            return {"state": "queued", "since": q.get("requested_at"), "sha": q.get("sha") or ""}
+        head = rel.get("head") or ""
+        if lot_sess and not any(head and r["sha"] == head and r["status"] == "green" for r in rel.get("ci_runs") or []):
+            return {"state": "builder", "since": min((s.get("started_at") or "" for s in lot_sess), default="") or None, "sha": head}
+        return None
+
+    def _ci_requested(self, rel: dict, runs: list[dict]) -> str | None:
+        """When the release's final make ci was asked for and has not run since: his request on the head he saw, until a run of `runs`
+        finished after it; else when the queue's run of it, waiting or running, was requested."""
+        req = self._store.read(f"bridge/straighten/{rel['version']}.ci.json")
+        at = _ts(req.get("at")) if isinstance(req, dict) and req.get("head") == rel.get("head") else None
+        if at and not any((_ts(r.get("finished_at")) or at) > at for r in runs):
+            return req["at"]
+        cur = self._store.read("runtime/verify/current.json")
+        pending = [r for r in [*self._queued(), cur] if isinstance(r, dict) and r.get("release") == rel["version"]]
+        return pending[0].get("requested_at") if pending else None
+
+    def _final_ci_on(self, v: str, head: str) -> bool:
+        """The release's final make ci asked on `head`: queued, in the slot or answered."""
+        if not head:
+            return False
+        vd = self._runtime / "verify"
+        if any(next((vd / q).glob(f"*-release-{v}-{head[:8]}.json"), None) for q in ("queue", "results")):
+            return True
+        cur = self._store.read(vd / "current.json")
+        return isinstance(cur, dict) and cur.get("release") == v and cur.get("sha") == head
+
+    def _notes_left(self, rel: dict) -> list[dict]:
+        """The commits since the notes' last edit he hasn't said they cover (by PR number, a rebase keeps it, or sha)."""
+        after = ((rel.get("ship_facts") or {}).get("notes") or {}).get("after") or []
+        got = self._store.read("operating/release-notes-ok.json")
+        ok = ((got.get("releases") if isinstance(got, dict) else None) or {}).get(rel["version"]) or {}
+        return [c for c in after if c["pr"] not in (ok.get("prs") or []) and c["sha"] not in (ok.get("shas") or [])]
+
+    def _shape(self, version: str, validated: datetime | None, doc: Any, ans: dict) -> dict:
+        """The shape gate of a release (see `_shape_gate`): the shaper's verdicts, and the milestone's open issues from GitHub."""
+        applies = bool(validated and validated > SHAPE_GATE_SINCE)
+        issues = self._open_issues(version) if applies else None
+        verdicts: dict[int, str] = {}
+        if applies and issues is not None:
+            files = sorted((self._home / "bridge/meetings").glob("*/shape-*.md"), key=lambda p: (p.parent.name, p.stat().st_mtime, p.name))
+            for p in files:
+                for m in GRID_LINE.finditer(self._store.read(p)):
+                    verdicts[int(m[1])] = m[2]
+        return _shape_gate(validated, issues, verdicts, doc, ans)
+
+    def _open_issues(self, version: str) -> list[int] | None:
+        """The open issues of a release's milestone, None when GitHub cannot say (kept MEMO_S seconds)."""
+        def read():
+            try:
+                ms = next((m["title"] for m in self._github.api(f"repos/{self._repo}/milestones?state=all&per_page=100")
+                           if m["title"].lstrip("v") == version), "") if self._repo else ""
+                return sorted(i["number"] for i in self._github.issues(milestone=ms, fields="number", limit=500)) if ms else None
+            except (GithubError, TypeError, KeyError):
+                return None
+        return self._remember(("issues", version), MEMO_S, read)
+
+    def _view(self, rel: dict, msgs: list[dict], stks: list[dict], running: set, sess: list[dict], others: list[dict]) -> dict:
+        """One release as the page shows it: GitHub's row of it and each step's view (a lot: its review and its Livraison only)."""
+        v, now = rel["version"], self._clock()
+        rs = _release_sessions(rel, sess)
+        facts = {"cost_usd": rs["cost_usd"], "count": rs["count"]}
+        if rel.get("kind") == "deps":   # a deps lot: its PR and its Livraison only, its make ci read live
+            rel = rel | {"ci_runs": self._ci_runs(rel["branch"])}
+            rel = rel | {"ci_pending": self._ci_pending(rel, [s for s in sess if s["status"] == "running" and s.get("role") == f"deps-{rel['month']}"])}
+            return rel | {"review": {}, "ship": _deps_ship_view(rel, now), "facts": facts,
+                          "opened_at": next((p["created"] for p in rel["prs"] if p.get("created")), None)}
+        doc = self._doc("bridge/release-reviews", v, "findings")
+        auto = None
+        if rel.get("kind") == "auto" and doc:   # a skipped round of the lot's review
+            try:
+                auto = json.loads(self._store.read(f"bridge/release-reviews/{v}.auto") or "null")
+            except ValueError:
+                pass
+        rv = _review_view(rel, doc, _answers(msgs, "review", v, "finding"), auto) | self._step_files("bridge/release-reviews", v)
+        if rel.get("kind") == "auto":   # a lot: closed by its marker, its make ci read live
+            lot_sess = [s for s in sess if s["status"] == "running" and s.get("release") == rel["branch"]]
+            rel = rel | {"closed": self._lot_closed(v), "ci_runs": self._ci_runs(rel["branch"])}
+            rel = rel | {"ci_pending": self._ci_pending(rel, lot_sess)}
+            return rel | {"review": rv, "ship": _lot_ship_view(rel, rv, running, now), "facts": facts, "opened_at": rel["date"]}
+        stk = next((s for s in stks if s.get("branch") == rel["branch"]), None)
+        gdoc = self._doc("bridge/grills", v, "questions")
+        gans = _answers(msgs, "grill", v, "question")
+        wf = self._home / f"bridge/grills/{v}.waived"
+        waived = (self._store.read(wf).strip() or "levé par le Directeur") if wf.exists() else ""   # his waiver of the grill (his reason)
+        gversion = str((gdoc or {}).get("version") or "")
+        # when he first validated the scope (his later re-validations don't move it)
+        agreed = [t for m in msgs if m.get("scope") == gversion and m["answer"] == "agree" and m["inbound"] and m["who"] == "director" and (t := _ts(m["at"]))]
+        validated = min(agreed, default=None) if VERSION.fullmatch(gversion) else None
+        gate = _grill_gate(gdoc, gans, waived, lambda: self._shape(gversion, validated, gdoc, gans))
+        grill = {"doc": gdoc, "answers": gans, "follow": _follow(msgs, "grill", v), "gate": gate} | self._step_files("bridge/grills", v)
+        straight = _straight_view(rel, stk, rv, lambda: self._final_ci_on(v, rel.get("head") or "")) | self._step_files("bridge/straighten", v)
+        views = {"scope": _scope_view(rel, msgs, others), "grill": grill, "review": rv, "straight": straight}
+        runs = self._ci_runs(rel["branch"])
+        prio = (self._store.read("operating/release-priorities.json") or {}).get("releases") or {}
+        return rel | {"priority": {"text": (prio.get(v) or {}).get("text", ""), "updated_at": (prio.get(v) or {}).get("updated_at")}, **views,
+                      "ship": _ship_view(rel, views, running, self._notes_left(rel), self._settings.get("INKLYNE_DIR"), now),
+                      "ci_runs": runs, "ci_requested": self._ci_requested(rel, runs), "facts": facts, "opened_at": self._opened_at(v, rel, msgs, rs)}
+
+    @staticmethod
+    def _opened_at(v: str, rel: dict, msgs: list[dict], rs: dict) -> str | None:
+        """When a release opened: the first message of its cadrage (scope-<v>), else its first recorded session, else its milestone's creation."""
+        return min((m["at"] for m in msgs if _subject(m["thread"]) == f"scope-{v}"), default=None) or rs["first"] or (rel.get("milestone") or {}).get("created")
+
+
     # ------------------------------------------------------------- the board
 
-    def _board(self, board: Board) -> tuple[dict, dict]:
+    def _board(self, board: _Board) -> tuple[dict, dict]:
         plan = self._plan()
         rows = []
         for ver, view in board.views.items():
@@ -371,7 +693,7 @@ class ReleaseFlow:
             "thread": [{"from": t.get("from") or "", "at": t.get("at") or "", "text": t.get("text") or ""} for t in thread],
             "settled": self._settled(a)}
 
-    def _pull(self, p: dict, board: Board | None) -> dict:
+    def _pull(self, p: dict, board: _Board | None) -> dict:
         st = p.get("state")
         state = "merged" if st == "MERGED" or p.get("merged") else "closed" if st == "CLOSED" else "draft" if p.get("draft") else "open"
         return {"n": p["number"], "title": p.get("title") or "", "url": p.get("url"), "state": state, "additions": p.get("additions"),
@@ -396,7 +718,7 @@ class ReleaseFlow:
                 "priority": i.get("priority"), "pr": i.get("pr") if i.get("pr") in ("merged", "open", "none") else prs.get(i["number"]),
                 "labels": labels or None}
 
-    def _sections(self, ident: str, view: dict, board: Board) -> dict:
+    def _sections(self, ident: str, view: dict, board: _Board) -> dict:
         scope, grill, rev, straight, ship = (view.get(k) or {} for k in ("scope", "grill", "review", "straight", "ship"))
         pr_of = {n: ("merged" if p.get("state") == "MERGED" else "open") for p in view.get("prs") or [] for n in p.get("issues") or []}
         agreed = scope.get("agreed") or {}
@@ -595,7 +917,7 @@ class ReleaseFlow:
                 raise ReleaseRefused("unavailable", f"écriture ou gh impossible : {e.strerror or e}")
             with self._lock:
                 self._mark(sig)
-            self._live.refresh()
+            self._refresh()
             return {"task": version}
         finally:
             self._launch.release()
@@ -904,6 +1226,521 @@ class ReleaseFlow:
             except OSError as e:
                 raise self._unavailable(e)
         return {"task": line}
+
+
+# ====================================================================== the per-release views
+# What the page shows of a release, from the GitHub cache's row of it (`rel`) and from the step files. Pure
+# functions of what they are given (the reads are the class's): the rules are the v1 console's.
+
+PRIORITY = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+UNSETTLED = ("later", "dig")   # an answer that leaves a question open
+STATE_LABELS = {"pr:in-progress", "pr:ready-for-review"}   # an open PR's state (builder.md), stale once merged
+LOT_KINDS = ("auto", "deps")
+SHAPE_GATE_SINCE = datetime(2026, 10, 6, 22, 50, tzinfo=timezone.utc)   # scopes validated after it need a shaper's verdict per open issue
+GRID_LINE = re.compile(r"^[\s*`>-]*GRID #(\d+):\s*(PASS|BLOCKED)\b", re.M)
+DEMO_EXT = {".png": "image", ".jpg": "image", ".jpeg": "image", ".gif": "image", ".webp": "image", ".webm": "video", ".mp4": "video", ".md": "md"}
+IDEA_TAIL = "\n\n— Idée déposée sur le tableau Auto-amélioration"
+MEMO_S = 60            # a shape gate's reading of GitHub: the board asks for every release at each refresh
+METRICS_LEDGER = "docs/architecture/metrics-history.md"
+NOTES_DIR = "frontend/content/release-notes"
+FULL_KINDS = ("release", "deps", "auto")   # the keys of a full make ci request (verify queue)
+_STATE_LINE = re.compile(r"\[(WAITING|RUNNING|SUCCESS|FAIL|WARN|SKIP)\] (.+)")
+
+
+def _ts(s: Any) -> datetime | None:
+    try:
+        d = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+        return d if d.tzinfo else d.replace(tzinfo=PARIS)
+    except ValueError:
+        return None
+
+
+def _iso(ts: float) -> str:
+    return datetime.fromtimestamp(ts, timezone.utc).astimezone(PARIS).isoformat(timespec="seconds")
+
+
+def _subject(thread: str) -> str:
+    """What a conversation is about: its thread id without the -YYYYmmdd-HHMMSS of a second, third... conversation."""
+    return re.sub(r"-\d{8}-\d{6}$", "", thread)
+
+
+def _nature(version: str) -> str:
+    """patch, minor or major: a provisional name's prefix, a number's form; "" otherwise."""
+    if m := PROVISIONAL.fullmatch(str(version or "")):
+        return NATURES[m[1]]
+    t = NUMBER.fullmatch(str(version or "").strip())
+    if not t:
+        return ""
+    x, y, z = map(int, t.groups())
+    return "patch" if z else "minor" if y else "major"
+
+
+def _answers(msgs: list[dict], step: str, version: str, key: str) -> dict:
+    """{item id: {answer, at, handled}}: the Director's latest answer to each question (`step` grill, `key` question) or
+    finding (review, finding). A message without `answer` (a « Montre-moi ») is none. msgs: oldest first."""
+    out = {}
+    for m in msgs:
+        if m.get(step) == version and m.get(key) and m.get("answer"):
+            out[m[key]] = {"answer": m.get("answer", ""), "at": m.get("at", ""), "handled": bool(m.get("handled"))}
+    return out
+
+
+def _follow(msgs: list[dict], step: str, version: str) -> dict:
+    """The department's reply to his last answer to each question: {question: {from, at, text}}, the last message of a
+    department whose reply_to is the message_id of that answer; a reply without that reply_to is not found."""
+    last = {}
+    for m in msgs:
+        if m.get(step) == version and m.get("question") and m.get("answer"):
+            last[m["question"]] = m.get("message_id") or ""
+    of = {mid: q for q, mid in last.items() if mid}
+    out = {}
+    for m in msgs:
+        q = of.get(m.get("reply_to") or "")
+        if q and m.get("who") != "director":
+            out[q] = {"from": m.get("from") or "", "at": m.get("at") or "", "text": (m.get("body") or "")[:600]}
+    return out
+
+
+def _standing(doc: Any, ans: dict | None) -> list[str]:
+    """The review's blockers not resolved by a later round nor accepted by him."""
+    return [f["id"] for f in (doc or {}).get("findings") or []
+            if isinstance(f, dict) and f.get("severity") == "blocker" and f.get("status") != "resolved"
+            and ((ans or {}).get(f.get("id")) or {}).get("answer") != "accept"]
+
+
+def _cites(q: dict, n: int) -> bool:
+    """Whether a grill question is about issue n: in its refs, or #n in its text."""
+    refs = {int(r) for r in q.get("refs") or [] if str(r).isdigit()}
+    text = f"{q.get('question') or ''} {q.get('context') or ''}"
+    return n in refs or re.search(rf"#{n}(?!\d)", text) is not None
+
+
+def _issue_labels(i: dict) -> dict:
+    names = [l["name"] for l in i.get("labels") or []]
+    pick = lambda pre: [n[len(pre):] for n in names if n.startswith(pre)]   # noqa: E731
+    sujets = pick("sujet:")
+    return {"priority": (pick("priority:") or [""])[0], "type": (pick("type:") or [""])[0], "depts": pick("dept:"),
+            "sujet": (sujets or [""])[0]} | ({"sujets": sujets} if len(sujets) > 1 else {})
+
+
+def _scope_view(rel: dict, msgs: list[dict], others: list[dict]) -> dict:
+    """The release's issues by priority; his latest validation of the scope and the numbers that moved since: `added` (in the
+    milestone, not in what he saw), `removed` (he saw it, the milestone no longer has it: found in `others`, the other open
+    releases, if any), `recheck`: the exits (an entry follows a decision already taken: shown with its reason, not put back to him)."""
+    v = rel["version"]
+    merged = {n for p in rel["prs"] if p["state"] == "MERGED" for n in p["issues"]}
+    building = {n for p in rel["prs"] if p["state"] == "OPEN" for n in p["issues"]}
+    rows = [{"number": i["number"], "title": i["title"], "url": i["url"], "state": i["state"], **_issue_labels(i),
+             "pr": "merged" if i["number"] in merged else "open" if i["number"] in building else ""} for i in rel["issues"]]
+    rows.sort(key=lambda r: (r["state"] != "OPEN", PRIORITY.get(r["priority"], 9), r["number"]))
+    agreed = None
+    for m in msgs:
+        if m.get("scope") == v and m.get("answer") == "agree" and m["who"] == "director":
+            agreed = {"at": m["at"], "handled": m["handled"], "covers": [int(x) for x in m.get("covers", "").split(",") if x.strip().isdigit()]}
+    titles = {r["number"]: r["title"] for r in rows}
+    moved = sorted(titles.keys() ^ set(agreed["covers"])) if agreed else []
+    elsewhere = {i["number"]: {"title": i["title"], "milestone": (r.get("milestone") or {}).get("title") or r["version"]}
+                 for r in others if r["version"] != v for i in r["issues"]}
+    added = [{"number": n, "title": titles[n]} for n in moved if n in titles]
+    removed = [{"number": n, **elsewhere.get(n, {"title": "", "milestone": ""})} for n in moved if n not in titles]
+    return {"issues": rows, "agreed": agreed, "moved": moved, "added": added, "removed": removed,
+            "recheck": [n for n in moved if n not in titles]}
+
+
+def _grill_gate(doc: Any, ans: dict, waived: str, shape: Callable[[], dict]) -> dict:
+    """Whether a release may be built: the Director waived its grill, or a grill exists, each high-stakes question has a settling
+    answer Product has handled, and the shapes pass (`shape`: the shape gate, asked only here)."""
+    if waived:
+        return {"open": True, "reason": "", "waived": waived, "unanswered": [], "pending": []}
+    if not doc:
+        return {"open": False, "reason": "pas encore de grill", "unanswered": [], "pending": []}
+    unanswered, pending = [], []
+    for q in doc["questions"]:
+        if not isinstance(q, dict) or q.get("stakes") != "high" or not q.get("id"):
+            continue
+        a = ans.get(q["id"])
+        if not a or a["answer"] in UNSETTLED:
+            unanswered.append(q["id"])
+        elif not a["handled"]:
+            pending.append(q["id"])
+    parts = ([f"sans réponse tranchée : {', '.join(unanswered)}"] if unanswered else []) \
+        + ([f"réponse pas encore appliquée par Product : {', '.join(pending)}"] if pending else [])
+    shape = shape()
+    reason = " ; ".join((["questions à enjeu fort " + " ; ".join(parts)] if parts else []) + ([shape["reason"]] if shape["reason"] else []))
+    return {"open": not reason, "reason": reason, "unanswered": unanswered, "pending": pending,
+            "unshaped": shape["unshaped"], "blocked": shape["blocked"]}
+
+
+def _shape_gate(validated: datetime | None, issues: list[int] | None, verdicts: dict, doc: Any, ans: dict) -> dict:
+    """Whether each open issue of the milestone has been shaped: a `GRID #N: PASS`, or a `GRID #N: BLOCKED` that a grill question citing
+    #N settled. Only for releases whose scope was first validated after SHAPE_GATE_SINCE; open otherwise. `issues` None: GitHub could not say."""
+    out = {"applies": bool(validated and validated > SHAPE_GATE_SINCE), "validated": validated.isoformat() if validated else "",
+           "open": True, "reason": "", "unshaped": [], "blocked": []}
+    if not out["applies"]:
+        return out
+    if issues is None:
+        return out | {"open": False, "reason": "issues ouvertes du milestone illisibles (GitHub)"}
+    unshaped = [n for n in issues if n not in verdicts]
+    blocked = [n for n in issues if verdicts.get(n) == "BLOCKED"]
+    if blocked:
+        qs = [q for q in (doc or {}).get("questions", []) if isinstance(q, dict) and q.get("id")]
+        settled = lambda n: any(_cites(q, n) and (a := ans.get(q["id"])) and a["answer"] not in UNSETTLED and a["handled"] for q in qs)   # noqa: E731
+        blocked = [n for n in blocked if not settled(n)]
+    parts = ([f"sans shape : {', '.join(f'#{n}' for n in unshaped)}"] if unshaped else []) \
+        + ([f"bloquées hors grill : {', '.join(f'#{n}' for n in blocked)}"] if blocked else [])
+    return out | {"open": not parts, "reason": " ; ".join(parts), "unshaped": unshaped, "blocked": blocked}
+
+
+def _review_view(rel: dict, doc: dict | None, ans: dict, auto: Any) -> dict:
+    """The review of a release (or the pre-review while PRs are open: `preview`, merged locally); `stale`: the branch moved past the
+    head it reviewed, or (pre-review) the open PRs or their heads changed; `unchanged` (a lot): its branch moved, its content didn't
+    (`auto`, the lot's `<lot>.auto` file: `same_as`)."""
+    reviewed = (doc or {}).get("reviewed") or {}
+    seen = str(reviewed.get("head") or "")
+    head = rel.get("head") or ""
+    covered = {n for p in rel["prs"] for n in p.get("issues") or []}
+    open_prs = [p["number"] for p in rel["prs"] if p["state"] == "OPEN"]
+    todo = [i["number"] for i in rel["issues"] if i["state"] == "OPEN" and i["number"] not in covered]
+    preview = reviewed.get("mode") == "preview"
+    heads = {str(p["number"]): p.get("sha") or "" for p in rel["prs"] if p["state"] == "OPEN"}
+    seen_prs = {str(k): str(s or "") for k, s in (reviewed.get("pr_heads") or {}).items()}
+    prs_moved = preview and (heads.keys() != seen_prs.keys() or any(len(s) < 7 or not heads[k].startswith(s) for k, s in seen_prs.items()))
+    unchanged = ""
+    if rel.get("kind") == "auto" and doc and head and isinstance(auto, dict) and auto.get("head") == head and auto.get("same_as") == seen:
+        unchanged = seen[:8]
+    return {"doc": doc, "answers": ans,
+            "stale": not unchanged and (bool(doc and head and len(seen) >= 7 and not head.startswith(seen)) or prs_moved),
+            "unchanged": unchanged, "preview": preview, "label": "pré-revue (PR ouvertes simulées fusionnées)" if preview else "",
+            "integrated": bool(rel["prs"]) and not open_prs and not todo, "open_prs": open_prs, "todo": todo}
+
+
+def _straight_view(rel: dict, stk: dict | None, rv: dict, final_ci: Callable[[], bool]) -> dict:
+    """The mise au carré: what stands between the release and a clean merge into main. Each check {id, level ok|info|warn|bad,
+    label, nums, detail}; the ids are the straightener's. `final_ci`: whether its final make ci is asked on the head (asked only when the stack is behind)."""
+    v, ms = rel["version"], (rel.get("milestone") or {}).get("title", "")
+    prs = rel["prs"]
+    merged = [p for p in prs if p["state"] == "MERGED"]
+    open_issues = [i for i in rel["issues"] if i["state"] == "OPEN"]
+    covered = {n for p in merged for n in p["issues"]}
+    checks = []
+    s = lambda n: "s" if n > 1 else ""   # noqa: E731
+
+    def add(cid, level, label, nums=(), detail=""):
+        checks.append({"id": cid, "level": level, "label": label, "nums": sorted(nums), "detail": detail})
+
+    vm = rel.get("vs_main") or {}
+    if vm.get("behind") is None:
+        add("rebase", "warn", "Écart avec main inconnu", detail=vm.get("error", ""))
+    elif vm["behind"]:
+        add("rebase", "bad", f"{vm['behind']} commit{s(vm['behind'])} de main absent{s(vm['behind'])} de la branche : à rebaser",
+            detail=f"{vm.get('ahead')} commits d'avance")
+    else:
+        add("rebase", "ok", "Rebasée sur main", detail=f"{vm.get('ahead')} commits d'avance, aucun de retard")
+    tm = rel.get("to_main")
+    if not tm:
+        add("merge_pr", "warn", "Pas encore de PR vers main")
+    else:
+        st = tm.get("merge_state") or ""
+        if tm.get("mergeable") == "CONFLICTING" or st == "DIRTY":
+            add("merge_pr_state", "bad", "PR vers main en conflit", [tm["number"]])
+        elif st in ("BEHIND", "BLOCKED", "UNSTABLE"):
+            add("merge_pr_state", "warn", {"BEHIND": "PR vers main en retard sur main", "BLOCKED": "PR vers main bloquée (checks ou revue requis)",
+                                           "UNSTABLE": "PR vers main : des checks échouent"}[st], [tm["number"]])
+        elif st in ("CLEAN", "HAS_HOOKS"):
+            add("merge_pr_state", "ok", "PR vers main fusionnable", [tm["number"]])
+        else:
+            add("merge_pr_state", "info", "Fusionnabilité pas encore calculée par GitHub", [tm["number"]])
+        blockers = _standing(rv.get("doc"), rv.get("answers"))
+        if not tm.get("draft"):
+            add("merge_pr_state", "ok", "PR vers main sortie du brouillon", [tm["number"]])
+        elif blockers or not rv.get("doc"):
+            add("merge_pr_state", "info", "PR vers main en brouillon", [tm["number"]],
+                f"elle le reste tant que la revue a {len(blockers)} bloquant{s(len(blockers))} ouvert{s(len(blockers))}" if blockers
+                else "elle le reste jusqu'à la revue de la release")
+        else:
+            add("merge_pr_state", "warn", "PR vers main en brouillon alors que la revue n'a plus de bloquant", [tm["number"]])
+        miss = [i["number"] for i in open_issues if i["number"] not in tm.get("closes", [])]
+        if miss:
+            add("merge_pr_closes", "bad", f"{len(miss)} issue{s(len(miss))} ne se fermer{'ont' if len(miss) > 1 else 'a'} pas au merge : "
+                f"la PR vers main ne {'les' if len(miss) > 1 else 'la'} clôt pas (Closes #N)", miss)
+        elif open_issues:
+            add("merge_pr_closes", "ok", f"Le merge fermera les {len(open_issues)} issues du milestone")
+        silent = [p["number"] for p in merged if p["number"] not in tm.get("mentions", [])]
+        if silent:
+            add("merge_pr_notes", "warn", f"Description de la PR vers main muette sur {len(silent)} PR{s(len(silent))} intégrée{s(len(silent))}", silent)
+        else:
+            add("merge_pr_notes", "ok", "Description de la PR vers main à jour des PRs intégrées")
+    uncov = [i["number"] for i in open_issues if i["number"] not in covered]
+    if uncov:
+        add("issues_covered", "warn", f"{len(uncov)} issue{s(len(uncov))} du milestone sans PR intégrée", uncov)
+    elif open_issues:
+        add("issues_covered", "ok", "Chaque issue ouverte a sa PR intégrée")
+    lab = {i["number"]: _issue_labels(i) for i in rel["issues"]}
+    nodept = [n for n, l in lab.items() if len(l["depts"]) != 1]
+    notype = [n for n, l in lab.items() if not l["type"]]
+    noprio = [n for n, l in lab.items() if not l["priority"]]
+    if nodept:
+        add("issue_labels", "warn", f"{len(nodept)} issue{s(len(nodept))} sans un seul dept:*", nodept)
+    if notype:
+        add("issue_labels", "warn", f"{len(notype)} issue{s(len(notype))} sans type:*", notype)
+    if noprio:
+        add("issue_priority", "info", f"{len(noprio)} issue{s(len(noprio))} sans priority:* (à toi de la donner)", noprio)
+    if rel["issues"] and not (nodept or notype):
+        add("issue_labels", "ok", "Issues étiquetées (type, département)")
+    no_ms = [p["number"] for p in prs if p.get("milestone") != ms]
+    if ms and no_ms:
+        add("pr_milestone", "warn", f"{len(no_ms)} PR{s(len(no_ms))} sans le milestone {ms}", no_ms)
+    elif ms and prs:
+        add("pr_milestone", "ok", f"PRs au milestone {ms}")
+    stale = [p["number"] for p in merged if set(p.get("labels") or []) & STATE_LABELS]
+    if stale:
+        add("pr_state_labels", "warn", f"{len(stale)} PR{s(len(stale))} intégrée{s(len(stale))} garde{'nt' if len(stale) > 1 else ''} une étiquette d'état (pr:in-progress, pr:ready-for-review)", stale)
+    # An issue of another release's milestone: two releases claim the work. One without a milestone: often only cited (Refs #N).
+    foreign = [(p["number"], n, f["milestone"]) for p in prs for n in p["issues"]
+               if (f := (rel.get("foreign") or {}).get(str(n))) and f["milestone"] != ms]
+    for other, level, label in ((True, "warn", "sur une issue d'un autre milestone"), (False, "info", "sur une issue sans milestone")):
+        xs = [x for x in foreign if bool(x[2]) == other]
+        if xs:
+            add("pr_foreign_issue", level, f"{len(xs)} PR{s(len(xs))} travaille{'nt' if len(xs) > 1 else ''} {label}",
+                {p for p, _, _ in xs}, " · ".join(f"#{p} → #{n}" + (f" ({m})" if m else "") for p, n, m in xs))
+    unlinked = [p["number"] for p in prs if not p["issues"]]
+    if unlinked:
+        add("pr_unlinked", "info", f"{len(unlinked)} PR{s(len(unlinked))} sans issue liée", unlinked)
+    head = rel.get("head") or ""
+    if not stk:
+        add("stack", "warn", "Pas de stack live pour cette release")
+    elif stk.get("status") == "building":
+        add("stack", "info", "Stack en déploiement", detail=stk.get("detail", ""))
+    elif stk.get("status") != "up":
+        add("stack", "bad", f"Stack {stk.get('status')}", detail=stk.get("detail", ""))
+    elif stk.get("deployed") and head.startswith(stk["deployed"]):
+        add("stack", "ok", f"Stack à jour ({stk['deployed']})")
+    elif final_ci():   # its make ci final is asked on the head: the redeploy is due now
+        add("stack", "warn", "Stack en retard sur la branche", detail=f"déployée {stk.get('deployed') or '?'}, branche {head[:8]}")
+    else:
+        add("stack", "info", "Stack en retard sur la branche : à la demande, ou au make ci final",
+            detail=f"déployée {stk.get('deployed') or '?'}, branche {head[:8]}")
+    rank = {"ok": 0, "info": 1, "warn": 2, "bad": 3}
+    return {"checks": checks, "level": max((c["level"] for c in checks), key=rank.get, default="ok"),
+            "open": sum(1 for c in checks if c["level"] in ("warn", "bad"))}
+
+
+class _Checks:
+    """The Livraison's checks, {id, level ok|warn|bad, label, detail, step, nums}, in the order they are added."""
+
+    def __init__(self):
+        self.rows: list[dict] = []
+
+    def add(self, cid, level, label, detail="", step="", nums=()):
+        self.rows.append({"id": cid, "level": level, "label": label, "detail": detail, "step": step, "nums": sorted(nums)})
+
+    def result(self, head: str, left: list[dict] | None = None) -> dict:
+        return {"checks": self.rows, "ready": all(c["level"] == "ok" for c in self.rows), "head": head,
+                "notes_left": [{"sha": c["sha"], "pr": c["pr"], "subject": c["subject"]} for c in left or []]}
+
+
+def _s(n: int) -> str:
+    return "s" if n > 1 else ""
+
+
+def _review_check(c: _Checks, v: str, R: dict, running: set) -> None:
+    """The Livraison's review condition, a release's or a lot's: done, without a standing blocker nor a « rethink »."""
+    blockers, doc = _standing(R.get("doc"), R.get("answers")), R.get("doc")
+    name = R["label"][:1].upper() + R["label"][1:] if R.get("preview") else "Revue"
+    if f"release-review-{v}" in running or R.get("requested") is not None:
+        c.add("review", "warn", "Revue en cours", step="review")
+    elif not doc:
+        c.add("review", "warn", "Revue pas encore faite", step="review")
+    elif blockers or doc.get("verdict") == "rethink":
+        c.add("review", "bad", f"{name} : {len(blockers)} bloquant{_s(len(blockers))}" if blockers else f"{name} : à repenser", step="review")
+    else:
+        c.add("review", "ok", f"{name} sans bloquant" + (" (la branche a bougé depuis)" if R.get("stale") else
+                                                         f" (contenu inchangé depuis {R['unchanged']})" if R.get("unchanged") else ""), step="review")
+
+
+def _to_main_check(c: _Checks, tm: Any, step: str, missing: str) -> None:
+    """The PR to main: present, not a draft, mergeable on GitHub's merge state."""
+    if not tm:
+        c.add("to_main", "warn", "Pas encore de PR vers main", missing, step=step)
+    elif tm.get("draft"):
+        c.add("to_main", "warn", f"PR vers main #{tm['number']} en brouillon", step=step)
+    elif tm.get("merge_state") not in ("CLEAN", "HAS_HOOKS"):
+        c.add("to_main", "warn", f"PR vers main #{tm['number']} pas fusionnable ({(tm.get('merge_state') or 'pas encore calculé').lower()})", step=step)
+    else:
+        c.add("to_main", "ok", f"PR vers main #{tm['number']} fusionnable")
+
+
+def _lot_ci_check(c: _Checks, rel: dict, now: datetime) -> None:
+    """A lot's Livraison make ci line: the last full make ci of its head green (rel.ci_runs, newest first); otherwise what is under
+    way (rel.ci_pending) or that nothing runs: the builder and the maestro relaunch it."""
+    head, P = rel["head"], rel.get("ci_pending")
+    hm = lambda s: (_ts(s) or now.astimezone(PARIS)).astimezone(PARIS).strftime("%H:%M")   # noqa: E731
+    run = next((r for r in rel.get("ci_runs") or [] if head and r["sha"] == head), None)
+    if run and run["status"] == "green":
+        return c.add("ci", "ok", f"make ci complet vert sur {head[:8]} ({(run['finished_at'] or '')[:16].replace('T', ' ')})")
+    fact = (f"Dernier make ci complet {run['status']} sur {head[:8]}" if run
+            else f"Aucun make ci complet sur la tête {head[:8]}" if head else "Pas de tête de branche")
+    why = run and (", ".join(run["failed"]) or run.get("reason") or "")
+    level = "bad" if run and run["status"] == "red" else "warn"
+    if not P:
+        return c.add("ci", level, fact, " · ".join(filter(None, [why, "rien ne tourne : demande-le dans la conversation du lot"])))
+    state = {"queued": f"make ci en file depuis {hm(P['since'])} sur {(P.get('sha') or '')[:8]}",
+             "running": f"make ci en cours depuis {hm(P['since'])}",
+             "builder": "le builder du lot le lance après ci-fast"}[P["state"]]
+    c.add("ci", level, state, " · ".join(filter(None, [fact, why])))
+
+
+def _vs_main_check(c: _Checks, rel: dict, rebase: str) -> None:
+    vm = rel.get("vs_main") or {}
+    if vm.get("error"):
+        c.add("vs_main", "warn", "Écart avec main illisible", vm["error"])
+    elif vm.get("behind"):
+        c.add("vs_main", "warn", f"{vm['behind']} commit{_s(vm['behind'])} de main manque{'nt' if vm['behind'] > 1 else ''} à {rel['branch']}", rebase)
+    else:
+        c.add("vs_main", "ok", f"À jour de main ({vm.get('ahead') or 0} commit{_s(vm.get('ahead') or 0)} d'avance)")
+
+
+def _lot_ship_view(rel: dict, R: dict, running: set, now: datetime) -> dict:
+    """The Livraison of an auto lot: a release's conditions that apply to a batch of tests (no cadrage, grill, mise au carré, ledger nor
+    notes): no PR still open on the branch, the review without a standing blocker, the branch up to date with main, its PR to main
+    present, not a draft, mergeable, closing every open issue a PR merged into the lot works on, the last full make ci of its head green."""
+    c = _Checks()
+    br, open_prs = rel["branch"], [p["number"] for p in rel["prs"] if p["state"] == "OPEN"]
+    merged = sum(1 for p in rel["prs"] if p["state"] == "MERGED")
+    if open_prs:
+        c.add("build", "warn", f"Construction : {len(open_prs)} PR{_s(len(open_prs))} encore ouverte{_s(len(open_prs))} sur {br}",
+              "chacune fusionnée par bin/auto-merge si toutes ses règles tiennent, sinon fermée par le maestro", step="build", nums=open_prs)
+    else:
+        c.add("build", "ok", f"Construction intégrée : {merged} PR{_s(merged)} fusionnée{_s(merged)} sur {br}", step="build")
+    _review_check(c, rel["version"], R, running)
+    _vs_main_check(c, rel, "le maestro rebase le lot sur main (norms/L5-quality.md § « Branches auto/<date> » 5)")
+    tm = rel.get("to_main")
+    _to_main_check(c, tm, "",
+                   "le maestro l'ouvre dès que le lot clos n'a plus de PR ouverte (norms/L5-quality.md § « Branches auto/<date> » 5)"
+                   if rel.get("closed") else
+                   f"le maestro l'ouvre à l'échéance, le {rel['date']}, ou dès qu'il est clos et n'a plus de PR ouverte (norms/L5-quality.md § « Branches auto/<date> » 5)")
+    covered = {n for p in rel["prs"] if p["state"] == "MERGED" for n in p["issues"]}
+    open_issues = [i["number"] for i in rel.get("issues") or [] if i["state"] == "OPEN" and i["number"] in covered]
+    if tm and (miss := [n for n in open_issues if n not in tm.get("closes", [])]):
+        c.add("merge_pr_closes", "bad", f"{len(miss)} issue{_s(len(miss))} ne se fermer{'ont' if len(miss) > 1 else 'a'} pas au merge : "
+              f"la PR vers main ne {'les' if len(miss) > 1 else 'la'} clôt pas (Closes #N)",
+              "chacune liée à une PR fusionnée dans le lot (governor.md § Auto validation)", nums=miss)
+    elif tm and open_issues:
+        c.add("merge_pr_closes", "ok", f"Le merge fermera les {len(open_issues)} issue{_s(len(open_issues))} des PRs du lot")
+    _lot_ci_check(c, rel, now)
+    return c.result(rel["head"])
+
+
+def _deps_ship_view(rel: dict, now: datetime) -> dict:
+    """The Livraison of a deps lot: its PR to main present, not a draft, mergeable; its Guildery review without a blocker, on its last
+    commit; the branch up to date with main; the last full `make ci` of its head green."""
+    c = _Checks()
+    tm = rel.get("to_main")
+    _to_main_check(c, tm, "build", f"bin/build --deps {rel['month']} l'ouvre, label deps, une fois le lot vert "
+                   "(norms/L5-quality.md § « Mises à jour de dépendances » 2)")
+    pr = next((p for p in rel["prs"] if tm and p["number"] == tm["number"]), None)
+    rv = (pr or {}).get("review")
+    n = int(m[1]) if rv and (m := re.search(r"(\d+)\s*blockers?\b", rv["verdict"], re.I)) else 0
+    after = rv and pr.get("last_commit") and (_ts(pr["last_commit"]) or datetime.min.replace(tzinfo=timezone.utc)) \
+        > (_ts(rv["at"]) or datetime.max.replace(tzinfo=timezone.utc))
+    if not pr:
+        c.add("review", "warn", "Revue Guildery : pas encore de PR", step="build")
+    elif not rv:
+        c.add("review", "warn", "Revue Guildery pas encore faite", step="build", nums=[pr["number"]])
+    elif n or rv["needs_fixes"] or rv["base_blocked"]:
+        c.add("review", "bad", f"Revue Guildery : {n} bloquant{_s(n)}" if n else "Revue Guildery : corrections demandées",
+              rv["verdict"], step="build", nums=[pr["number"]])
+    elif after:
+        c.add("review", "warn", "Commits poussés depuis la revue Guildery, pas encore revus", rv["verdict"], step="build", nums=[pr["number"]])
+    else:
+        c.add("review", "ok", "Revue Guildery sans bloquant", rv["verdict"], step="build")
+    _vs_main_check(c, rel, "le maestro le rebase sur main, puis relance son make ci complet")
+    _lot_ci_check(c, rel, now)
+    return c.result(rel["head"])
+
+
+def _ship_view(rel: dict, views: dict, running: set, left: list[dict], inklyne_dir: str, now: datetime) -> dict:
+    """The Livraison tab: every condition of his merge into main, each a check; `ready` when all are ok (the merge, re-checked by ship-merge).
+    `left`: the commits since the notes' last edit he hasn't said they cover."""
+    v, tm, f = rel["version"], rel.get("to_main"), rel.get("ship_facts") or {}
+    c = _Checks()
+    P, G, R, X = views["scope"], views["grill"], views["review"], views["straight"]
+    recheck, added = P.get("recheck") or [], [i["number"] for i in P.get("added") or []]
+    if not P.get("agreed"):
+        c.add("scope", "warn", "Cadrage à valider", step="scope")
+    elif recheck:
+        c.add("scope", "warn", f"Cadrage : {len(recheck)} changement{_s(len(recheck))} à revalider depuis ta validation", step="scope", nums=recheck)
+    else:
+        c.add("scope", "ok", f"Cadrage validé à {len(P['agreed']['covers'])} issues"
+              + (f" · +{len(added)} entrée{_s(len(added))} depuis" if added else ""), step="scope", nums=added)
+    gate = G.get("gate") or {}
+    c.add("grill", "ok" if gate.get("open") else "warn",
+          ("Grill levé" if gate.get("waived") else "Grill passé") if gate.get("open") else f"Grill : {gate.get('reason') or 'à faire'}", step="grill")
+    merged = sum(1 for p in rel["prs"] if p["state"] == "MERGED")
+    if R.get("integrated"):
+        c.add("build", "ok", f"Construction : {merged}/{len(rel['prs'])} PRs intégrées", step="build")
+    else:
+        c.add("build", "warn", f"Construction : {len(R.get('open_prs') or [])} PR ouverte(s), {len(R.get('todo') or [])} issue(s) sans PR",
+              step="build", nums=(R.get("open_prs") or []) + (R.get("todo") or []))
+    _review_check(c, v, R, running)
+    if f"straighten-{v}" in running or X.get("requested") is not None:
+        c.add("straight", "warn", "Mise au carré en cours", step="straight")
+    elif X.get("open"):
+        c.add("straight", "bad" if X.get("level") == "bad" else "warn", f"Mise au carré : {X['open']} point{_s(X['open'])} à reprendre", step="straight")
+    else:
+        c.add("straight", "ok", "Mise au carré en ordre", step="straight")
+    _to_main_check(c, tm, "straight", "la mise au carré la crée")
+
+    L = f.get("ledger") or {}
+    redo = "`make ci` sur le dernier commit de la branche, puis un commit du seul ledger (la ligne que le run y écrit)"
+    if not L or L.get("error"):
+        c.add("ledger", "warn", "Ledger illisible", L.get("error", "pas de tête de branche"))
+    elif not (L["only_ledger"] and L["row"]):
+        c.add("ledger", "warn", f"Le dernier commit de la branche n'ajoute pas de ligne au ledger ({METRICS_LEDGER})", redo)
+    elif not L["run"]:
+        c.add("ledger", "warn", f"Ligne « {L['row']} » au ledger, mais aucun `make ci` complet trouvé sur {L['parent'][:8]}",
+              f"le commit d'avant le ledger : pas de logs/ci/runs/{L['parent'][:8]}….full dans les worktrees de {inklyne_dir}. "
+              "Lance `make ci` sur ce commit depuis l'un d'eux, ou refais le run et le commit du ledger sur la tête")
+    elif L["run"]["result"] != "green":
+        c.add("ledger", "bad", f"`make ci` rouge sur {L['parent'][:8]} ({L['run']['failed'] or '?'} échec(s), {L['run']['date']})", redo)
+    elif L["run"]["dirty"]:
+        c.add("ledger", "bad", f"`make ci` vert sur {L['parent'][:8]}, mais l'arbre était modifié", redo)
+    else:
+        c.add("ledger", "ok", f"Ligne « {L['row']} » au ledger sur un `make ci` vert ({L['parent'][:8]}, {L['run']['date'][:16].replace('T', ' ')} UTC)",
+              f"worktree {L['run']['tree']}")
+
+    N = f.get("notes") or {}
+    if not N or N.get("error"):
+        c.add("notes", "warn", "Release notes illisibles", N.get("error", "pas de tête de branche"))
+    elif N["missing"]:
+        c.add("notes", "bad", f"Release notes absentes : {', '.join(N['missing'])}", f"{NOTES_DIR}/, skill /release-notes")
+    elif left:
+        c.add("notes", "warn", f"Release notes plus anciennes que {len(left)} changement{_s(len(left))}",
+              f"dernière édition des notes : {N['last'][:8]} ; les changements depuis, hors docs :", nums=[x["pr"] for x in left if x["pr"]])
+    else:
+        c.add("notes", "ok", "Release notes à jour de la branche"
+              + (f" ({len(N['after'])} changement{_s(len(N['after']))} couvert{_s(len(N['after']))} selon toi)" if N["after"] else ""))
+    hits = N.get("lexicon") or []
+    where = lambda h: f"« {h['term']} » dans {h['file'].removeprefix(NOTES_DIR + '/').removeprefix('frontend/content/')}:{h['line']}"   # noqa: E731
+    if not N or N.get("error") or N.get("lexicon_error"):
+        c.add("copy", "warn", "Lexique hors app illisible", N.get("lexicon_error") or N.get("error", "pas de tête de branche"))
+    elif hits:
+        c.add("copy", "bad", f"Lexique hors app : {where(hits[0])}" + (f" et {len(hits) - 1} autre{_s(len(hits) - 1)}" if len(hits) > 1 else "") + " (grill 1.4.0 q8)",
+              " · ".join(map(where, hits)) + " : à reformuler (Marketing) ; la liste : operating/copy-lexicon.json")
+    else:
+        c.add("copy", "ok", "Notes et landings sans mot interdit")
+    return c.result(rel["head"], left)
+
+
+def _release_sessions(rel: dict, sess: list[dict]) -> dict:
+    """The recorded sessions that worked on a release: scoped to it, to one of its PRs or issues, or to one of its steps."""
+    v = rel["version"]
+    nums = {p["number"] for p in rel["prs"]} | {i["number"] for i in rel["issues"]}
+    keys = {f"{k}-{n}" for k in ("pr", "issue") for n in nums} | {f"{k}-{v}" for k in ("release", "scope", "grill", "review", "straighten")}
+    rows = [s for s in sess if re.sub(r"^(auto|deps)/", r"\1-", str(s["scope"].get("release") or "").removeprefix("release/")).lstrip("v") == v
+            or keys & set(s["scope"].get("items") or [])]
+    starts = sorted(s["started_at"] for s in rows if s.get("started_at"))
+    return {"count": len(rows), "cost_usd": round(sum(s.get("cost_usd") or 0 for s in rows), 2), "first": starts[0] if starts else None}
 
 
 class _NoName:

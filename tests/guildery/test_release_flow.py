@@ -1,6 +1,9 @@
 """service.release_flow: the board, one release, and the Director's commands on a release, played on a temporary
-home, a FakeGithub and a fake Live (the v1's per-release views). No subprocess, no network, no real clock."""
+home, a FakeGithub and a FakeAgent's sessions. The mapping tests hand the service a computed board (`Board_`, a view per
+release as the cache and the step files give it); `Computed` plays the computation itself from the state files.
+No subprocess, no network, no real clock."""
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -13,7 +16,11 @@ from guildery.domain.policy import Policy  # noqa: E402
 from guildery.repository.github import GithubError  # noqa: E402
 from guildery.repository.github_fake import FakeGithub  # noqa: E402
 from guildery.repository.state_store import StateStore  # noqa: E402
-from guildery.service.release_flow import KINDS, Board, ReleaseFlow, ReleaseRefused  # noqa: E402
+from guildery.repository.agent_fake import FakeAgent  # noqa: E402
+from guildery.repository.settings import Settings  # noqa: E402
+from guildery.service.ledger import Ledger  # noqa: E402
+from guildery.service.release_flow import KINDS, ReleaseFlow, ReleaseRefused, _Board as Board  # noqa: E402
+from guildery.service.sessions import Sessions  # noqa: E402
 
 V = "1.6.0"
 WORKFLOWS = {"version": 1, "threads": {"grill": {"lead": "product", "holds": True, "voices": []}}, "roles": [], "topic_owners": [], "issue_gestures": {}}
@@ -23,15 +30,15 @@ QUESTIONS = {"questions": [
 
 
 class FakeLive:
+    """The board a mapping test hands the service (None: the service computes it from the files) and the GitHub reads asked for."""
     def __init__(self):
-        self.board_ = Board()
+        self.board_ = None
         self.refreshed = 0
-
-    def board(self):
-        return self.board_
+        self.error = ""
 
     def refresh(self):
         self.refreshed += 1
+        return self.error
 
 
 class Clock:
@@ -49,9 +56,15 @@ class Case(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name).resolve()
         self.live, self.github, self.clock, self.woken, self.mono = FakeLive(), FakeGithub("o/r"), Clock(), [], [100.0]
-        self.flow = ReleaseFlow(StateStore(self.home), self.github, self.live, home=self.home, repo="o/r",
-                                policy=Policy.from_docs(WORKFLOWS), departments=lambda: {"product", "design", "governor"},
-                                wake=lambda: self.woken.append(1), clock=self.clock, monotonic=lambda: self.mono[0])
+        self.put("guildery.conf", 'INKLYNE_DIR="/work/inklyne"\n')
+        settings, store = Settings.load(self.home, {}), StateStore(self.home)
+        policy = Policy.from_docs(WORKFLOWS)
+        sessions = Sessions(store, settings, FakeAgent(), Ledger(store, settings, home=self.home, clock=self.clock), home=self.home, policy=policy, clock=self.clock)
+        self.flow = ReleaseFlow(store, settings, self.github, sessions, home=self.home, repo="o/r", policy=policy,
+                                departments=lambda: {"product", "design", "governor"}, wake=lambda: self.woken.append(1),
+                                refresh=self.live.refresh, clock=self.clock, monotonic=lambda: self.mono[0])
+        computed = self.flow._open
+        self.flow._open = lambda: self.live.board_ if self.live.board_ is not None else computed()
 
     def put(self, rel, doc):
         p = self.home / rel
@@ -302,7 +315,214 @@ class Kinds(Case):
 
     def test_the_public_interface_stays_small(self):
         public = [n for n in dir(ReleaseFlow) if not n.startswith("_")]
-        self.assertEqual(sorted(public), ["command", "list", "pull", "view"])
+        self.assertEqual(sorted(public), ["command", "forget", "list", "pull", "view"])
+
+
+def gh_rel(version=V, **extra):
+    """A release as the console's GitHub read leaves it in runtime/console-gh.json."""
+    prs = [{"number": 11, "title": "a", "url": "u/11", "state": "MERGED", "draft": False, "issues": [101], "labels": ["pr:in-progress"], "milestone": version},
+           {"number": 12, "title": "b", "url": "u/12", "state": "OPEN", "draft": True, "issues": [102], "labels": [], "milestone": version, "head": "fix-b"}]
+    issues = [{"number": 101, "title": "one", "state": "OPEN", "url": "u/i101", "labels": [{"name": "dept:tech"}, {"name": "type:feature"}, {"name": "priority:high"}]},
+              {"number": 102, "title": "two", "state": "OPEN", "url": "u/i102", "labels": [{"name": "dept:design"}]}]
+    return {"branch": f"release/{version}", "version": version, "head": "a" * 40, "milestone": {"title": version, "created": "2026-10-01T00:00:00Z"},
+            "issues": issues, "prs": prs, "vs_main": {"ahead": 2, "behind": 0}, "to_main": None, "merged_main": None, "ship_facts": {}, "foreign": {}, **extra}
+
+
+class Computed(Case):
+    """The per-release views the v1 console computed in memory, here from the cache file, the messages, the sessions and the step files."""
+
+    def cache(self, *rels, **extra):
+        self.put("runtime/console-gh.json", {"gh": list(rels), "newrel": {"proposals": {"minor": "1.7.0"}}, **extra})
+        self.flow.forget()
+
+    def message(self, name, meta, body="", box="bridge/inbox"):
+        head = "".join(f"{k}: {v}\n" for k, v in meta.items())
+        self.put(f"{box}/{name}.md", f"---\n{head}---\n{body}\n")
+        self.tick = getattr(self, "tick", 1_700_000_000) + 10   # the files are read oldest first: a later message has a later mtime
+        os.utime(self.home / f"{box}/{name}.md", (self.tick, self.tick))
+
+    def checks(self, d=None):
+        return {c["id"]: c for c in (d or self.flow.view(V))["ship"]["checks"]}
+
+    def test_a_release_without_step_files_is_open_to_everything_and_ready_for_nothing(self):
+        self.cache(gh_rel())
+        d = self.flow.view(V)
+        self.assertEqual(d["row"]["counts"], {"issues": 2, "issuesClosed": 0, "prs": 2, "prsMerged": 1})
+        self.assertEqual([t["n"] for t in d["scope"]["tickets"]], [101, 102])
+        self.assertEqual(d["scope"]["tickets"][0]["pr"], "merged")
+        self.assertEqual({k: c["level"] for k, c in self.checks(d).items() if k in ("scope", "grill", "build", "review", "straight", "to_main")},
+                         {"scope": "warn", "grill": "warn", "build": "warn", "review": "warn", "straight": "warn", "to_main": "warn"})
+        self.assertFalse(d["ship"]["ready"])
+        self.assertEqual(self.checks(d)["grill"]["label"], "Grill : pas encore de grill")
+        self.assertEqual(d["facts"], {"costUsd": 0.0, "sessions": 0})
+
+    def test_his_agree_message_validates_the_scope_and_a_moved_number_asks_for_it_again(self):
+        self.cache(gh_rel())
+        self.message("a", {"scope": V, "answer": "agree", "covers": "101,102,103", "at": "2026-11-01T10:00:00Z"})
+        d = self.flow.view(V)
+        self.assertEqual(d["scope"]["agreedAt"], "2026-11-01T11:00:00+01:00")
+        self.assertEqual(d["scope"]["agreed"], [101, 102, 103])
+        self.assertEqual(d["scope"]["recheck"], [103])   # an exit asks for his validation again, an entry does not
+        self.assertEqual(self.checks(d)["scope"]["label"], "Cadrage : 1 changement à revalider depuis ta validation")
+        self.message("b", {"scope": V, "answer": "agree", "covers": "101,102", "at": "2026-11-02T10:00:00Z"}, box="bridge/inbox/processed")
+        self.flow.forget()
+        d = self.flow.view(V)
+        self.assertEqual((d["scope"]["agreed"], d["scope"].get("recheck")), ([101, 102], None))
+        self.assertEqual(self.checks(d)["scope"]["level"], "ok")
+
+    def test_the_grill_gate_waits_for_a_settled_answer_product_handled(self):
+        self.cache(gh_rel())
+        self.put(f"bridge/grills/{V}.json", {"version": V, "questions": [{"id": "q1", "stakes": "high", "question": "Q", "options": [{"key": "A", "label": "x"}]},
+                                                                           {"id": "q2", "stakes": "low"}]})
+        g = self.flow.view(V)["grill"]
+        self.assertEqual((g["open"], g["unanswered"]), (False, ["q1"]))
+        self.assertIn("sans réponse tranchée : q1", g["reason"])
+        self.message("c", {"grill": V, "question": "q1", "answer": "A", "message_id": "m1", "at": "2026-11-02T10:00:00Z"})
+        self.message("d", {"from": "product", "reply_to": "m1", "at": "2026-11-02T11:00:00Z"}, "Appliqué.", box="bridge/outbox")
+        self.flow.forget()
+        g = self.flow.view(V)["grill"]
+        self.assertIn("réponse pas encore appliquée par Product : q1", g["reason"])   # his message waits in the inbox, not handled
+        self.assertEqual(g["questions"][0]["thread"], [{"from": "product", "at": "2026-11-02T12:00:00+01:00", "text": "Appliqué."}])
+        self.message("c", {"grill": V, "question": "q1", "answer": "A", "message_id": "m1", "at": "2026-11-02T10:00:00Z"}, box="bridge/inbox/processed")
+        (self.home / "bridge/inbox/c.md").unlink()
+        self.flow.forget()
+        self.assertTrue(self.flow.view(V)["grill"]["open"])
+        self.put(f"bridge/grills/{V}.waived", "")
+        self.flow.forget()
+        self.assertEqual(self.flow.view(V)["grill"]["waived"], True)
+
+    def test_a_scope_validated_late_needs_a_shaper_verdict_per_open_issue(self):
+        self.cache(gh_rel())
+        self.github.rest["repos/o/r/milestones?state=all&per_page=100"] = [{"title": V, "state": "open"}]
+        self.github._issues[:] = [{"number": 101, "milestone": {"title": V}}, {"number": 102, "milestone": {"title": V}}]
+        self.put(f"bridge/grills/{V}.json", {"version": V, "questions": []})
+        self.message("a", {"scope": V, "answer": "agree", "covers": "101,102", "at": "2026-11-01T10:00:00Z"})
+        self.put("bridge/meetings/2026-11-01/shape-a.md", "GRID #101: PASS\nGRID #102: BLOCKED (le périmètre)\n")
+        g = self.flow.view(V)["grill"]
+        self.assertEqual((g["open"], g["reason"]), (False, "bloquées hors grill : #102"))
+        self.github.fail = "down"
+        self.flow.forget()
+        self.flow._memo.clear()
+        self.assertIn("illisibles (GitHub)", self.flow.view(V)["grill"]["reason"])
+
+    def test_the_review_is_stale_when_the_branch_moved_and_blocks_while_a_blocker_stands(self):
+        self.cache(gh_rel())
+        self.put(f"bridge/release-reviews/{V}.json", {"verdict": "ok", "findings": [{"id": "f1", "severity": "blocker"}, {"id": "f2", "severity": "minor"}],
+                                                       "reviewed": {"head": "b" * 40}})
+        d = self.flow.view(V)
+        self.assertTrue(d["review"]["stale"])
+        self.assertEqual(self.checks(d)["review"]["label"], "Revue : 1 bloquant")
+        self.message("e", {"review": V, "finding": "f1", "answer": "accept"})
+        self.flow.forget()
+        self.assertEqual(self.checks()["review"]["level"], "ok")
+        self.assertIn("(la branche a bougé depuis)", self.checks()["review"]["label"])
+
+    def test_the_straightening_reads_the_pr_to_main_the_labels_and_the_stack(self):
+        tm = {"number": 20, "draft": False, "merge_state": "CLEAN", "closes": [101], "mentions": [11]}
+        self.cache(gh_rel(to_main=tm))
+        self.put("runtime/stacks/s1/env", f"RELEASE={V}\nBRANCH=release/{V}\n")
+        self.put("runtime/stacks/s1/status.json", {"status": "up"})
+        self.put("runtime/stacks/s1/deployed", "deadbeefcafe")
+        d = self.flow.view(V)
+        by = {c["id"]: c for c in d["straighten"]["checks"]}
+        self.assertEqual(by["merge_pr_closes"]["level"], "bad")   # #102 would stay open
+        self.assertEqual(by["stack"]["level"], "info")            # behind its branch, no final make ci asked
+        self.put("runtime/verify/queue/1-release-%s-%s.json" % (V, "a" * 8), {"release": V, "requested_at": "t"})
+        self.flow.forget()
+        self.assertEqual({c["id"]: c for c in self.flow.view(V)["straighten"]["checks"]}["stack"]["level"], "warn")   # now it is due
+        self.assertEqual(d["straighten"]["level"], "bad")
+
+    def test_the_ledger_and_the_notes_gate_the_livraison(self):
+        notes = {"missing": [], "last": "c" * 40, "after": [{"sha": "d" * 40, "pr": 11, "subject": "x"}, {"sha": "e" * 40, "pr": 12, "subject": "y"}], "lexicon": []}
+        self.cache(gh_rel(ship_facts={"notes": notes, "ledger": {"only_ledger": True, "row": "r", "parent": "f" * 40,
+                                                                  "run": {"result": "green", "dirty": False, "date": "2026-11-01T10:00:00", "tree": "wt", "failed": 0}}}))
+        c = self.checks()
+        self.assertEqual((c["ledger"]["level"], c["notes"]["level"]), ("ok", "warn"))
+        self.assertEqual(c["notes"]["nums"], [11, 12])
+        self.put("operating/release-notes-ok.json", {"releases": {V: {"prs": [11], "shas": ["e" * 40]}}})
+        self.flow.forget()
+        self.assertEqual(self.checks()["notes"]["level"], "ok")
+        self.assertIn("(2 changements couverts selon toi)", self.checks()["notes"]["label"])
+
+    def test_the_make_ci_runs_of_the_release_come_from_the_verify_results(self):
+        self.cache(gh_rel())
+        self.put("runtime/verify/results/9-release-%s-aaaaaaaa.json" % V,
+                 {"id": "9-x", "mode": "full", "release": V, "sha": "a" * 40, "status": "red", "finished_at": "2026-11-02T10:00:00+01:00",
+                  "failed": [{"check": "lint", "seconds": 3}]})
+        self.put("runtime/verify/results/8-release-%s-bbbbbbbb.json" % V,
+                 {"id": "8-x", "mode": "full", "release": V, "sha": "b" * 40, "status": "green", "finished_at": "2026-11-01T10:00:00+01:00"})
+        self.put("runtime/verify/results/7-release-other-cccccccc.json", {"id": "7", "mode": "full", "release": "9.9.9", "status": "green"})
+        d = self.flow.view(V)
+        self.assertEqual([(r["state"]) for r in d["ci"]["runs"]], ["fail", "pass"])
+        self.assertEqual(self.flow.list()["releases"][0]["gates"][5]["status"], "active")   # the last full run is red
+        self.assertFalse(d["ci"]["requested"])
+
+    def test_the_cost_and_the_opening_of_a_release_come_from_its_sessions_and_its_cadrage(self):
+        self.cache(gh_rel())
+        self.put("runtime/sessions/s1.json", {"id": "s1", "role": f"grill-{V}", "status": "done", "started_at": "2026-11-02T09:00:00+01:00", "cost_usd": 1.234,
+                                               "scope": {"release": f"release/{V}", "items": [f"grill-{V}"]}})
+        self.put("runtime/sessions/s2.json", {"id": "s2", "role": "build-9", "status": "done", "started_at": "2026-11-02T10:00:00+01:00", "cost_usd": 2,
+                                               "scope": {"release": "release/9.9.9", "items": ["issue-9"]}})
+        self.message("a", {"thread": f"scope-{V}", "at": "2026-11-01T08:00:00Z"}, "go")
+        d = self.flow.view(V)
+        self.assertEqual(d["facts"], {"costUsd": 1.23, "sessions": 1})
+        self.assertEqual(self.flow.list()["releases"][0]["openedAt"], "2026-11-01T09:00:00+01:00")
+
+    def test_a_pr_is_seen_with_his_verdict_the_sessions_on_it_and_its_demos(self):
+        pr = {"number": 112, "title": "b", "url": "u/112", "state": "OPEN", "draft": True, "issues": [102], "labels": [], "milestone": V, "head": "fix-b"}
+        self.cache(gh_rel(prs=[pr]))
+        self.put("runtime/sessions/s1.json", {"id": "s1", "role": "build-102", "status": "running", "worker": True, "started_at": "2026-11-02T09:00:00+01:00",
+                                               "scope": {"items": ["issue-102"]}})
+        self.message("v", {"pr": 112, "verdict": "hold", "at": "2026-11-02T08:00:00Z"})
+        self.put("bridge/review/pr-112-avant.png", "x")
+        self.put("bridge/review/pr-112.md", "note")
+        d = self.flow.pull(V, 112)
+        self.assertEqual((d["verdict"]["kind"], d["reasonKey"], [s["id"] for s in d["sessions"]]), ("hold", "worker_running", ["s1"]))
+        self.assertEqual(d["demos"], [{"path": "bridge/review/pr-112-avant.png", "kind": "image"}])
+        self.assertEqual(d["whyIssues"], [{"n": 102, "title": "two", "reason": []}])
+        self.assertEqual(self.flow.view(V)["build"]["pulls"][0]["stage"], "building")
+        self.assertIsNone(self.flow.pull(V, 99))
+
+    def test_an_auto_lot_and_a_deps_lot_have_their_own_livraison_and_no_steps(self):
+        lot = gh_rel("auto-2026-11-02", kind="auto", date="2026-11-02", branch="auto/2026-11-02")
+        deps = gh_rel("deps-2026-11", kind="deps", month="2026-11", branch="deps/2026-11", to_main={"number": 30, "draft": False, "merge_state": "CLEAN"})
+        deps["prs"] = [{"number": 30, "state": "OPEN", "issues": [], "created": "2026-11-01T00:00:00Z", "last_commit": "2026-11-01T00:00:00Z",
+                        "review": {"verdict": "0 blockers", "at": "2026-11-02T00:00:00Z", "needs_fixes": False, "base_blocked": False}}]
+        self.cache(lot, deps)
+        self.put("runtime/auto-lots/auto-2026-11-02.closed", "{}")
+        a, b = self.flow.view("auto-2026-11-02"), self.flow.view("deps-2026-11")
+        ca = {c["id"]: c for c in a["ship"]["checks"]}
+        self.assertEqual((ca["build"]["level"], ca["to_main"]["label"], ca["ci"]["level"]), ("warn", "Pas encore de PR vers main", "warn"))
+        self.assertIn("rien ne tourne", ca["ci"]["detail"])
+        cb = {c["id"]: c for c in b["ship"]["checks"]}
+        self.assertEqual((cb["to_main"]["level"], cb["review"]["level"]), ("ok", "ok"))
+        self.assertNotIn("grill", a)
+        self.put("runtime/verify/current.json", {"auto": "2026-11-02", "started_at": "2026-11-02T10:00:00+01:00", "sha": "a" * 40})
+        self.flow.forget()
+        self.assertIn("make ci en cours", {c["id"]: c for c in self.flow.view("auto-2026-11-02")["ship"]["checks"]}["ci"]["label"])
+
+    def test_the_grill_talk_groups_the_messages_of_the_release_grill_threads(self):
+        self.cache(gh_rel())
+        self.put(f"bridge/grills/{V}.json", {"version": V, "questions": []})
+        self.message("a", {"thread": f"grill-{V}-20261001-101500", "to": "product", "at": "2026-11-01T08:00:00Z"}, "a")
+        self.message("b", {"thread": f"grill-{V}", "from": "product", "at": "2026-11-01T09:00:00Z"}, "b", box="bridge/outbox")
+        self.message("c", {"thread": "grill-9.9.9"}, "elsewhere")
+        self.message("d", {"thread": f"grill-{V}", "from": "product"}, "  ", box="bridge/outbox")
+        talk = self.flow.view(V)["grill"]["discussion"]
+        self.assertEqual([(t["from"], t["text"], t["me"]) for t in talk], [("director", "a", True), ("product", "b", False)])
+
+    def test_a_release_whose_view_fails_is_left_out_and_the_others_stay(self):
+        broken = gh_rel("1.5.0")
+        del broken["prs"]
+        self.cache(broken, gh_rel())
+        self.assertEqual([r["id"] for r in self.flow.list()["releases"]], [V])
+
+    def test_the_computation_is_kept_until_the_cache_changes_or_it_is_forgotten(self):
+        self.cache(gh_rel())
+        first = self.flow._open()
+        self.assertIs(self.flow._open(), first)
+        self.flow.forget()
+        self.assertIsNot(self.flow._open(), first)
 
 
 if __name__ == "__main__":

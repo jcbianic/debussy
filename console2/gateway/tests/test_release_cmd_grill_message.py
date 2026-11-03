@@ -7,6 +7,7 @@ import pytest
 from conftest import HOME, put
 from test_commands import gw, meta, post, restore, signed_in, tree, wakes, written  # noqa: F401
 
+from guildery.service.release_flow import ReleaseFlow
 from guildery_gateway import releases as rel
 from guildery_gateway import v1
 
@@ -67,12 +68,11 @@ def test_the_thread_is_read_in_the_release_detail(wakes):
 
 
 def test_talk_groups_the_messages_of_the_grill_threads_by_release():
-    m = v1.load()
     msgs = [{"thread": f"grill-{V}-20261001-101500", "who": "director", "body": "a", "at": "1", "to": "product"},
             {"thread": f"grill-{V}", "who": "guildery", "body": "b", "at": "2", "from": "product"},
             {"thread": "grill-9.9.9", "who": "director", "body": "c", "at": "3"}, {"thread": "dept-governor", "who": "director", "body": "d", "at": "4"},
             {"thread": f"grill-{V}", "who": "guildery", "body": "  ", "at": "5"}]
-    assert rel._talk(msgs, {V}, m) == {V: [{"from": "director", "at": "1", "text": "a", "me": True}, {"from": "product", "at": "2", "text": "b", "me": False}]}
+    assert ReleaseFlow._talk(msgs, {V}) == {V: [{"from": "director", "at": "1", "text": "a", "me": True}, {"from": "product", "at": "2", "text": "b", "me": False}]}
 
 
 @pytest.mark.parametrize("raw,status,field", [({"id": "v9", "text": "x"}, 400, "id"), ({"id": "zz zz", "text": "x"}, 400, "id"), ({"id": V, "text": "  "}, 400, "text"),

@@ -64,7 +64,7 @@ def _refuse(e: ValueError) -> Refused:
 
 def pr_verdict(raw: dict) -> dict:
     a = parse(raw)
-    if not releases._pr_row(a["id"], a["pr"]):
+    if releases.flow().pull(a["id"], a["pr"]) is None:
         raise _bad(f"la PR #{a['pr']} n'appartient pas à la release {a['id']}", "pr")
     m = v1.load()
     sig = (a["id"], a["pr"], a["verdict"], a["note"], a["proof"])
