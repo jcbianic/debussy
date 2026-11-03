@@ -17,7 +17,10 @@ class ConverseCharter(unittest.TestCase):
         (h / "bin").mkdir()
         shutil.copy(ROOT / "bin/converse", h / "bin/converse")
         (h / "bin/lib").mkdir()
-        shutil.copy(ROOT / "bin/lib/converse-resume.sh", h / "bin/lib/converse-resume.sh")
+        for lib in ("pyrun", "python312"):   # bin/converse is a launcher: the package runs from src/
+            shutil.copy(ROOT / "bin/lib" / lib, h / "bin/lib" / lib)
+        shutil.copy(ROOT / ".python-version", h / ".python-version")
+        (h / "src").symlink_to(ROOT / "src")
         shutil.copy(ROOT / "guildery.conf", h / "guildery.conf")
         for stub in ("guildery", "conversation"):   # no session started, no history to read
             (h / "bin" / stub).write_text("#!/usr/bin/env bash\nexit 0\n")

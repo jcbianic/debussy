@@ -81,7 +81,10 @@ class Converse(unittest.TestCase):
         self.home = h = tmp_home(self)
         (h / "bin/lib").mkdir(parents=True)
         shutil.copy(ROOT / "bin/converse", h / "bin/converse")
-        shutil.copy(ROOT / "bin/lib/converse-resume.sh", h / "bin/lib/converse-resume.sh")
+        for lib in ("pyrun", "python312", "converse-resume.sh"):   # bin/converse is a launcher: the package runs from src/
+            shutil.copy(ROOT / "bin/lib" / lib, h / "bin/lib" / lib)
+        shutil.copy(ROOT / ".python-version", h / ".python-version")
+        (h / "src").symlink_to(ROOT / "src")
         shutil.copy(ROOT / "guildery.conf", h / "guildery.conf")
         for stub in ("guildery", "conversation"):   # each records its arguments, nothing runs
             (h / "bin" / stub).write_text(f'#!/usr/bin/env bash\nprintf "%s\\n" "$*" >> "$GUILDERY_HOME/{stub}.args"\n')

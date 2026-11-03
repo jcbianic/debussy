@@ -75,6 +75,7 @@ class Message:
     body: str
     attachments: tuple
     meta: Mapping = field(repr=False, compare=False, default_factory=dict)
+    path: str = field(repr=False, compare=False, default="")   # where the file is (the renderer of a thread reads its body there)
 
     def as_dict(self) -> dict:
         m = self.meta
@@ -203,6 +204,27 @@ class Talk:
         self._asks, self._briefs = self._home / "bridge/asks.md", self._home / "bridge/briefs"
         self._off = Path(g("DISCORD_OFF_FILE") or self._home / "operating/DISCORD_OFF")
         self._roster = Path(g("ROSTER") or self._home / "departments/roster.json")
+
+    @classmethod
+    def open(cls, home: Path | str, environ: Mapping[str, str] | None = None, channel: Channel | None = None,
+             push: Channel | None = None) -> "Talk":
+        """The service on the real adapters: guildery.conf of `home` (the code), the files of the home it names
+        (GUILDERY_HOME, the environment's first: the state), its sessions (read only: the agent
+        runner is never started from here). `channel`/`push`: where replies go (none: filed only)."""
+        from guildery.repository.agent_runner import ClaudeCli
+        from guildery.service.ledger import Ledger
+        env = dict(os.environ if environ is None else environ)
+        settings = Settings.load(home, env)
+        home = Path(settings.get("GUILDERY_HOME") or home)
+        store = StateStore(home)
+        try:
+            prices = json.loads(settings.get("MODEL_PRICES") or "{}")
+        except ValueError:
+            prices = {}
+        runner = ClaudeCli(settings.get("LOGS") or Path(home) / "runtime/logs", settings.get("CLAUDE_DIR") or Path.home() / ".claude",
+                           prices if isinstance(prices, dict) else {})
+        sessions = Sessions(store, settings, runner, Ledger(store, settings, home=home), home=home)
+        return cls(store, settings, sessions, channel, home=home, push=push)
 
     # ------------------------------------------------------------------ post
 
@@ -363,7 +385,7 @@ class Talk:
                 out.append(Message(
                     p.name, w, handled, inbound, mtime, _iso(at.timestamp() if at else mtime),
                     meta.get("thread", "") or "dept-governor", meta.get("to", ""), meta.get("from", ""), body.strip(),
-                    tuple(a.strip() for a in meta.get("attachments", "").split(",") if a.strip()), meta))
+                    tuple(a.strip() for a in meta.get("attachments", "").split(",") if a.strip()), meta, str(p)))
         out.sort(key=lambda m: m.mtime)
         return out
 
