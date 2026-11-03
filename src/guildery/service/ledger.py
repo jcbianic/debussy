@@ -8,6 +8,7 @@ the gateway:
   journal(day, kind)                the day's journal (governor), daily review or weekly review text
   cost(days)                        what the finished sessions cost: by model, release, purpose, role, effort, day
   quota()                           the real weekly / 5-hour quota as bin/usage left it, and its pacing
+  usage(source, refresh)            bin/usage: the quota read again when its cache is stale, its pace, check code and summary
   stats(cards, delivery_ms, lands)  the board's 30-day summary (delivered, rejected, reverted, waiting)
 
 Reads only, apart from `record`. It never refreshes the quota (bin/usage and the tick do, over the
@@ -24,6 +25,8 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Optional
 
 from guildery.domain import limits
+from guildery.service import _usage
+from guildery.service._usage import QuotaSource, UsageReport
 from guildery.domain.spend import purpose
 from guildery.repository.git import Git, GitError
 from guildery.repository.settings import Settings
@@ -238,6 +241,44 @@ class Ledger:
         return QuotaStatus(week=week, five_hour=five, fetched_at=_utc(fetched) if fetched is not None else None,
                            week_stale=week_stale, five_hour_stale=five_stale, locked=locked,
                            pace=limits.pace(self._snapshot(week, week_raw, five_raw, fetched, now.timestamp())))
+
+    def usage(self, source: QuotaSource | None = None, *, refresh: bool = False) -> UsageReport:
+        """What `bin/usage` says: the cached reading (runtime/usage.json) fetched again through `source` when it
+        is stale, or at once with `refresh`; then its figures (`--json`), `limits.pace`'s check code and the one-line
+        summary. Without a source nothing is fetched. A failed fetch leaves the cache as it was."""
+        now = self._clock().timestamp()
+        raw = self._store.read("runtime/usage.json")
+        raw = raw if isinstance(raw, dict) else {}
+        fetched = failed = False
+        if source is not None:
+            ttl = self._settings.number("USAGE_TTL_S", 300)
+            try:
+                cached_at = (self._home / "runtime/usage.json").stat().st_mtime
+            except OSError:
+                cached_at = 0.0
+            stale = refresh or not _usage.is_fresh(raw, now, ttl, source.changed_since(cached_at))
+            if stale:
+                got = source.fetch()
+                if isinstance(got, dict):
+                    raw, fetched = _usage.stamp(got, now), True
+                    self._store.write("runtime/usage.json", raw, indent=2)
+                else:
+                    failed = True
+        week_raw, five_raw = _dict(raw.get("seven_day")), _dict(raw.get("five_hour"))
+        week, _ = _window(week_raw, self._clock())
+        fetched_at = raw.get("fetched_at")
+        snap = self._snapshot(week, week_raw, five_raw, float(fetched_at) if _num(fetched_at) else None, now)
+        tick_log = Path(self._settings.get("LOGS") or self._home / "runtime/logs") / "tick.log"
+        try:
+            lines = tick_log.read_text(errors="replace").splitlines()
+        except OSError:
+            lines = []
+        data = _usage.figures(raw, _usage.samples(lines), now, snap)
+        if data is None:
+            return UsageReport(None, 4, "", fetched, failed)
+        note = _usage.budget_note((label, self._settings.get(prefix), _ts(self._settings.get(prefix + "_UNTIL")))
+                                  for label, prefix in (("week", "BUDGET_WEEK"), ("5h", "BUDGET_5H")))
+        return UsageReport(data, limits.pace(snap).rc, _usage.summary(data, note), fetched, failed)
 
     def _snapshot(self, week: Optional[Window], week_raw: dict, five_raw: dict,
                   fetched: Optional[float], now: float) -> limits.Snapshot:
