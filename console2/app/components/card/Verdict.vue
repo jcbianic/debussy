@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Card, CardDetail } from "~/data/types";
+import { VERDICT_STEPS } from "~/utils/home";
 const props = defineProps<{ card: Card; detail: CardDetail }>();
 const emit = defineEmits<{ "open-tab": [tab: "questions"] }>();
 const { gw, verdict, threadFor, closable } = useConsole();
@@ -15,7 +16,9 @@ watch(closeError, (message) => {
   if (message) toast.add({ title: L.card.verdict.closeRefused, description: message, color: "error", icon: "i-lucide-circle-alert" });
 });
 
-const awaiting = computed(() => props.card.step === "awaiting-verdict");
+const awaiting = computed(() => VERDICT_STEPS.includes(props.card.step));
+// À « À valider » (propre à Self) le verdict porte sur l'avant/après d'une carte construite : Valider (le tick atterrit la branche), non un Go.
+const validating = computed(() => props.card.step === "validation");
 const open = computed(() => props.detail.questions.filter((q) => q.status === "open"));
 // Questions du cœur : un go reste possible sans réponse, la recommandation du cadreur fait foi (ADR 0005).
 const fromCore = computed(() => open.value.some((q) => q.asAtVersion !== undefined));
@@ -45,10 +48,11 @@ const qText = computed(() => (fromCore.value ? L.card.verdict.questionsNoAnswer(
   <section class="bar" :data-attn="attn || undefined" :data-stopped="stopped || undefined" :aria-label="L.card.verdict.aria">
     <div class="left">
       <template v-if="awaiting">
-        <p class="ask"><UIcon name="i-lucide-gavel" class="size-5 ic" />{{ L.card.verdict.decide }}</p>
+        <p class="ask"><UIcon name="i-lucide-gavel" class="size-5 ic" />{{ validating ? "À toi : valider l'avant/après" : L.card.verdict.decide }}</p>
         <UButton v-if="open.length" :label="qText" icon="i-lucide-message-circle-question" trailing-icon="i-lucide-arrow-right" color="neutral" variant="outline" size="sm" class="qbtn" @click="emit('open-tab', 'questions')" />
         <p v-if="open.length && fromCore" class="hint">{{ L.card.verdict.recommendation }}</p>
         <p v-else-if="!canVerdict" class="hint">{{ L.card.verdict.noVerdict }}</p>
+        <p v-else-if="validating" class="hint">Après Valider, le tick atterrit la branche. Ajuster la renvoie à sa session avec ta note.</p>
         <p v-else-if="!open.length" class="hint">{{ L.card.verdict.afterGo }}</p>
       </template>
       <template v-else-if="card.blocked?.kind === 'framing'">
@@ -80,7 +84,7 @@ const qText = computed(() => (fromCore.value ? L.card.verdict.questionsNoAnswer(
     <div class="acts">
       <template v-if="awaiting">
         <template v-if="canVerdict">
-        <UButton label="Go" icon="i-lucide-check" size="xl" :loading="sending" :disabled="sending" @click="decide('validate')"><template #trailing><UKbd value="meta" /><UKbd value="enter" /></template></UButton>
+        <UButton :label="validating ? 'Valider' : 'Go'" icon="i-lucide-check" size="xl" :loading="sending" :disabled="sending" @click="decide('validate')"><template #trailing><UKbd value="meta" /><UKbd value="enter" /></template></UButton>
         <UButton label="Ajuster" icon="i-lucide-pencil-line" color="neutral" variant="outline" size="lg" :loading="sending" :disabled="sending" @click="decide('adjust')" />
         <UButton v-if="gw.can('later')" :label="L.card.verdict.later" icon="i-lucide-clock" color="neutral" variant="ghost" size="lg" :disabled="sending" :title="L.card.verdict.laterHint" @click="decide('later')" />
         <UButton label="Rejeter" icon="i-lucide-x" color="error" variant="ghost" size="lg" :disabled="sending" @click="decide('reject')" />

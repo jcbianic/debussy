@@ -41,6 +41,7 @@ const ARTIFACTS: Record<string, { tab: Tab; label: string; icon: string }[]> = {
   framing: [A.cadrage, A.pistes],
   "awaiting-verdict": [A.questions, A.pistes, A.cadrage],
   building: [A.diff, A.tests, A.livraison],
+  validation: [A.ecrans, A.diff, A.tests, A.metriques],
   review: [A.diff, A.tests, A.ecrans, A.metriques, A.livraison],
   landing: [A.postmortem, A.tests, A.livraison],
   delivered: [A.postmortem, A.tests, A.livraison],
