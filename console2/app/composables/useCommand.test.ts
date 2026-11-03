@@ -64,3 +64,48 @@ test("différé : rien ne part avant le délai ; annulé, run rend undefined et 
   assert.equal(sent.length, 1);
   assert.equal(dismissed, 2);
 });
+
+test("optimistic : appliqué avant tout envoi, retiré après la relecture sur un succès", async () => {
+  const order: string[] = [];
+  const bus = createCommand({ send: async () => { order.push("send"); return ok; } });
+  const p = bus.run("mail-send", {}, { optimistic: () => { order.push("apply"); return () => order.push("revert"); }, refresh: () => { order.push("refresh"); } });
+  assert.equal(order[0], "apply", "appliqué de façon synchrone, avant l'envoi");
+  assert.ok(!order.includes("revert"), "pas retiré tant que le cœur n'a pas répondu et que l'état n'est pas relu");
+  await p;
+  assert.deepEqual(order, ["apply", "send", "refresh", "revert"]);
+});
+
+test("optimistic : retiré dès le refus (avant la relecture), et le refus est dit", async () => {
+  const order: string[] = [];
+  const { bus } = setup(refus);
+  await bus.run("mail-send", {}, { optimistic: () => () => order.push("revert"), refresh: () => { order.push("refresh"); } });
+  assert.deepEqual(order, ["revert", "refresh"]);
+  assert.equal(bus.state.error.value, "conflict : Carte déjà fermée");
+});
+
+test("optimistic : une panne de l'envoi retire la surcouche, une seule fois", async () => {
+  let reverts = 0;
+  const bus = createCommand({ send: async () => { throw new Error("réseau coupé"); } });
+  const r = await bus.run("agents", {}, { optimistic: () => () => { reverts += 1; } });
+  assert.equal(r?.ok, false);
+  assert.equal(reverts, 1);
+});
+
+test("optimistic : un geste exclusif refusé n'applique rien", async () => {
+  let applied = 0;
+  const { bus } = setup();
+  const first = bus.run("k", {}, { key: "k", exclusive: true });
+  const second = await bus.run("k", {}, { key: "k", exclusive: true, optimistic: () => { applied += 1; return () => {}; } });
+  assert.equal(second, BUSY_RECEIPT);
+  assert.equal(applied, 0);
+  await first;
+});
+
+test("optimistic : un différé annulé retire la surcouche, sans reçu", async () => {
+  let reverted = false;
+  const { bus, sent } = setup();
+  const r = await bus.run("close", { task: "T" }, { delay: 5, announce: (undo) => { undo(); return () => {}; }, optimistic: () => () => { reverted = true; } });
+  assert.equal(r, undefined);
+  assert.equal(reverted, true);
+  assert.deepEqual(sent, []);
+});

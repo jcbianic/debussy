@@ -23,9 +23,10 @@ async function submit() {
   const t = text.value.trim();
   if (!t || sending.value) return;
   err.value = "";
-  const r = await sendMessage(t);
-  if (!r.ok) { err.value = r.message; toast.add({ title: "Message non envoyé", description: r.message, color: "error", icon: "i-lucide-circle-alert" }); return; }
+  // Optimiste : le message est dans le fil et le champ vide au geste ; refusé, il sort du fil et le texte revient.
   text.value = "";
+  const r = await sendMessage(t);
+  if (!r.ok) { err.value = r.message; if (!text.value) text.value = t; toast.add({ title: "Message non envoyé", description: r.message, color: "error", icon: "i-lucide-circle-alert" }); return; }
   toast.add({ title: "Message envoyé", description: "Lu à la prochaine itération de build", color: "success", icon: "i-lucide-send", duration: 4000 });
 }
 

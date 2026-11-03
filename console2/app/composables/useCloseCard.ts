@@ -12,6 +12,9 @@ type Deps = {
   announce: (task: string, undo: () => void) => () => void;
   // Le refus du cœur, dit en français (`refusal` en production).
   explain: (e: CommandError) => string;
+  // Tient la carte « fermée » à l'écran pendant le délai annulable ; rend de quoi la lever (annulation). Le geste est optimiste : la carte
+  // n'attend pas le délai du toast pour bouger. L'envoi remplace cette surcouche par celle de la commande.
+  hold?: (task: string) => () => void;
   delay?: number;
 };
 
@@ -23,18 +26,19 @@ export function createCloseCard(deps: Deps) {
 
   async function closeCard(task: string): Promise<void> {
     if (closing.value) return;
-    // Une carte fermée quitte l'étape au snapshot suivant ; un refus rend le bouton (`error`).
-    await bus.run("close", { task }, { delay: deps.delay ?? CLOSE_DELAY_MS, announce: (undo) => deps.announce(task, undo) });
+    // La carte passe à « fermée » au geste (surcouche optimiste, MAPPING § 27) ; un refus la rend à son étape et rend le bouton (`error`).
+    await bus.run("close", { task }, { delay: deps.delay ?? CLOSE_DELAY_MS, announce: (undo) => deps.announce(task, undo), ...(deps.hold ? { optimistic: () => deps.hold!(task) } : {}) });
   }
 
   return { closing, error, closeCard };
 }
 
 export function useCloseCard() {
-  const { close } = useConsole();
+  const { close, gw } = useConsole();
   const toast = useToast();
   return createCloseCard({
     close,
+    hold: (task) => gw.hold(task, "close"),
     explain: refusal,
     announce: (task, undo) => {
       const id = `close-${task}-${Date.now()}`;

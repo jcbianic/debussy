@@ -22,15 +22,27 @@ watch(newTask, (open) => {
   const only = route.path.startsWith("/board/production") && prod.value.length === 1 ? prod.value[0] : undefined;
   target.value = (active ?? only)?.id ?? "self";
 });
+// Optimiste : la fenêtre se ferme et le texte part au geste, avec une confirmation immédiate (seul le numéro de la carte attend le cœur, `Ouvrir` le porte
+// quand il arrive). Refusée, la fenêtre rouvre avec le texte et la raison, et la confirmation cède la place à l'erreur.
 async function submit() {
-  if (!text.value.trim() || sending.value) return;
+  const description = text.value;
+  if (!description.trim() || sending.value) return;
   sending.value = true;
   failure.value = "";
-  const receipt = await addProblem(text.value, target.value);
-  sending.value = false;
-  if (!receipt.ok) { failure.value = receipt.error.message; return; }
-  toast.add({ title: `Tâche ${receipt.task} créée`, description: `Une session de cadrage démarre${target.value === "self" ? "" : ` · ${targetLabel.value}`}.`, icon: "i-lucide-check", color: "success", actions: [{ label: "Ouvrir", to: `/board/tasks/${receipt.task}` }] });
+  const where = target.value === "self" ? "" : ` · ${targetLabel.value}`;
+  const pendingId = `new-task-${Date.now()}`;
+  toast.add({ id: pendingId, title: "Tâche envoyée", description: `Une session de cadrage démarre${where}.`, icon: "i-lucide-check", color: "success", duration: 0 });
   text.value = ""; newTask.value = false;
+  const receipt = await addProblem(description, target.value);
+  sending.value = false;
+  toast.remove(pendingId);
+  if (!receipt.ok) {
+    if (!text.value) text.value = description;
+    failure.value = receipt.error.message; newTask.value = true;
+    toast.add({ title: "Tâche non créée", description: receipt.error.message, icon: "i-lucide-circle-alert", color: "error" });
+    return;
+  }
+  toast.add({ title: `Tâche ${receipt.task} créée`, description: `Une session de cadrage démarre${where}.`, icon: "i-lucide-check", color: "success", actions: [{ label: "Ouvrir", to: `/board/tasks/${receipt.task}` }] });
 }
 defineShortcuts({ meta_j: () => canSend.value && (newTask.value = true) });
 </script>

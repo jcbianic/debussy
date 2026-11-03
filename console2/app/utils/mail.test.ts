@@ -85,3 +85,63 @@ test("les messages d'un fil : les miens à droite (« human »), ceux de l'agent
     { id: "m3", from: "agent", author: "ops", atMin: 0, kind: "text", text: "?" },
   ]);
 });
+
+// ─── Mise à jour optimiste ───
+import { PENDING_PREFIX, isPending, withPendingMessage, withoutPendingMessage, withPendingRow, withoutPendingRow, withPendingReply, withoutPendingReply, withRedo } from "./mail.ts";
+
+const NOW = "2026-11-03T10:00:00.000Z";
+const msg = (id: string) => ({ id, at: NOW, me: false, from: "governor", to: "me", text: "x", handled: false, attachments: 0 });
+const tv = (messages = [msg("m1")]) => ({ id: "t", subject: "s", archived: false, agent: "governor", count: messages.length, messages });
+const mark = `${PENDING_PREFIX}1`;
+
+test("optimiste : le message part dans le fil tout de suite, et ne s'en va qu'avec sa marque", () => {
+  const before = { t: tv() };
+  const during = withPendingMessage(before, "t", "governor", "Bonjour", mark, NOW);
+  assert.equal(during.t!.messages.at(-1)!.text, "Bonjour");
+  assert.equal(during.t!.messages.at(-1)!.me, true);
+  assert.equal(during.t!.count, 2);
+  assert.equal(before.t.messages.length, 1, "rien n'est muté");
+  assert.ok(isPending(during.t!.messages.at(-1)!.id));
+  assert.deepEqual(withoutPendingMessage(during, "t", mark), before);
+  // La relecture a remplacé le fil par le vrai : le retrait ne touche à rien.
+  const real = { t: tv([msg("m1"), { ...msg("m2"), me: true }]) };
+  assert.equal(withoutPendingMessage(real, "t", mark), real);
+});
+
+test("optimiste : une nouvelle conversation naît avec son message, et disparaît avec lui s'il est refusé", () => {
+  const during = withPendingMessage({}, "dept-ops-1", "ops", "Salut", mark, NOW);
+  assert.equal(during["dept-ops-1"]!.messages.length, 1);
+  assert.deepEqual(withoutPendingMessage(during, "dept-ops-1", mark), {});
+});
+
+test("optimiste : la ligne de la nouvelle conversation entre en tête ; le retrait ne défait pas la vraie ligne", () => {
+  const view = { threads: [{ id: "a", subject: "a", title: "a", agent: "governor", count: 3, last: NOW, running: false, answered: false, archived: false }] };
+  const during = withPendingRow(view, { id: "b", agent: "ops", title: "b" }, NOW);
+  assert.deepEqual(during.threads.map((r) => r.id), ["b", "a"]);
+  assert.equal(withPendingRow(during, { id: "b", agent: "ops", title: "b" }, NOW), during, "idempotent");
+  assert.deepEqual(withoutPendingRow(during, "b"), view);
+  const real = { threads: [{ ...during.threads[0]!, count: 1 }, ...view.threads] };
+  assert.equal(withoutPendingRow(real, "b"), real);
+});
+
+import type { AskView } from "../../contract-guildery/mail.ts";
+const ask = (over: Partial<AskView> = {}): AskView => ({ key: "k1", date: "", question: "?", context: "", raw: "", options: [], reply: null, redo: false, brief: null, ...over });
+
+test("optimiste : la décision passe à « envoyée » tout de suite ; le retrait défait seulement la sienne", () => {
+  const view = { asks: { open: [ask(), ask({ key: "k2" })] } };
+  const during = withPendingReply(view, "k1", "A", mark);
+  assert.equal(during.asks.open[0]!.reply?.text, "A");
+  assert.equal(during.asks.open[1]!.reply, null);
+  assert.equal(withPendingReply(during, "k1", "B", mark), during, "une ask déjà répondue n'est pas écrasée");
+  assert.deepEqual(withoutPendingReply(during, "k1", mark), view);
+  const real = { asks: { open: [ask({ reply: { at: "2026-11-03 10:00", handled: false, text: "A" } })] } };
+  assert.equal(withoutPendingReply(real, "k1", mark), real);
+});
+
+test("optimiste : « Pas assez clair » demande la relecture tout de suite, et un refus la remet", () => {
+  const view = { asks: { open: [ask()] } };
+  const during = withRedo(view, "k1", true);
+  assert.equal(during.asks.open[0]!.redo, true);
+  assert.deepEqual(withRedo(during, "k1", false), view);
+  assert.equal(withRedo(view, "inconnue", true), view);
+});

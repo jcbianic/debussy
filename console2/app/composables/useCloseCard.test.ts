@@ -58,3 +58,22 @@ test("un refus du cœur garde le message et rend le bouton", async () => {
   assert.equal(c.error.value, "conflict : Carte déjà fermée");
   assert.equal(c.closing.value, false);
 });
+
+test("optimiste : la carte est tenue « fermée » dès le geste, levée à l'annulation", async () => {
+  const held: string[] = [];
+  const lifted: string[] = [];
+  let undo: () => void = () => {};
+  const c = createCloseCard({
+    close: async () => ok,
+    announce: (_t, u) => { undo = u; return () => {}; },
+    hold: (t) => { held.push(t); return () => { lifted.push(t); }; },
+    explain: (e) => e.message,
+    delay: 5,
+  });
+  const p = c.closeCard("T-1");
+  assert.deepEqual(held, ["T-1"], "tenue avant le moindre envoi");
+  assert.deepEqual(lifted, []);
+  undo();
+  await p;
+  assert.deepEqual(lifted, ["T-1"]);
+});

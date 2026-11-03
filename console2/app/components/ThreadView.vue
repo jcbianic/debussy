@@ -23,15 +23,16 @@ watch(() => thread.value?.messages.length, stick, { immediate: true, flush: "pos
 onMounted(stick);
 
 const error = ref("");
-const sending = ref(false);
 watch(() => props.threadId, () => { error.value = ""; });
+// Optimiste : le message part dans le fil et le champ se vide au geste ; si le cœur refuse, le message sort du fil et le texte revient (sans
+// écraser ce qui a été tapé entre-temps).
 async function submit() {
-  if (!thread.value || sending.value || !text.value.trim()) return;
-  sending.value = true;
-  try {
-    error.value = await send(thread.value.id, text.value, isSession.value && mode.value === "intervention" ? "intervention" : "text");
-    if (!error.value) text.value = "";
-  } finally { sending.value = false; }
+  if (!thread.value || !text.value.trim()) return;
+  const draft = text.value;
+  text.value = "";
+  error.value = "";
+  const failure = await send(thread.value.id, draft, isSession.value && mode.value === "intervention" ? "intervention" : "text");
+  if (failure) { error.value = failure; if (!text.value) text.value = draft; }
 }
 const when = (m: Message) => ago(m.atMin);
 const groupedAuthor = (i: number) => i > 0 && thread.value!.messages[i - 1]!.author === thread.value!.messages[i]!.author && thread.value!.messages[i]!.kind !== "event";
@@ -80,7 +81,7 @@ const groupedAuthor = (i: number) => i > 0 && thread.value!.messages[i - 1]!.aut
       />
       <div class="send">
         <span class="hint"><VoiceMic v-model="text" />{{ isSession && mode === "intervention" ? "Injecté dans la session en cours" : "Envoyé à l'agent" }}</span>
-        <UButton type="submit" size="sm" icon="i-lucide-arrow-up" :label="sending ? L.mail.sending : isSession && mode === 'intervention' ? 'Intervenir' : 'Envoyer'" :disabled="!text.trim() || sending">
+        <UButton type="submit" size="sm" icon="i-lucide-arrow-up" :label="isSession && mode === 'intervention' ? 'Intervenir' : 'Envoyer'" :disabled="!text.trim()">
           <template #trailing><UKbd value="meta" /><UKbd value="enter" /></template>
         </UButton>
       </div>

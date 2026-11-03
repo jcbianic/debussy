@@ -9,7 +9,10 @@
 import type { Receipt, Snapshot } from "@contract";
 
 export type VerdictKind = "validate" | "adjust" | "reject" | "later";
-export type Pending = { task: string; verdict: VerdictKind; note?: string; sentAt: string; rev?: number };
+// `close` n'est pas un verdict mais suit la même surcouche : la carte quitte son étape pour « closed » (le cœur interrompt ce qui tourne pour elle).
+// `held` : posée au geste, avant l'envoi (le différé annulable du toast) ; elle n'a ni reçu ni délai, elle sera remplacée par l'envoi ou levée par l'annulation.
+export type OverlayKind = VerdictKind | "close";
+export type Pending = { task: string; verdict: OverlayKind; note?: string; sentAt: string; rev?: number; held?: boolean };
 
 export const SAFETY_MS = 15_000;
 const VERDICT_STEP = "awaiting-verdict";
@@ -20,6 +23,11 @@ type Card = Snapshot["cards"][number];
 
 // La carte telle que le verdict la mettra, ou `undefined` quand le verdict n'est pas applicable à son étape (la passerelle le refusera : rien à montrer).
 function overlaid(card: Card, p: Pending, steps: Snapshot["steps"]): Card | undefined {
+  // Fermer : la carte passe à « closed », son cadrage ne change pas (rien n'est rejeté). Sans objet sur une carte déjà fermée ou livrée.
+  if (p.verdict === "close") {
+    if (!steps.some((s) => s.id === "closed") || card.step === "closed" || card.step === "delivered" || card.step === "rejected") return undefined;
+    return { ...card, step: "closed", since: p.sentAt };
+  }
   if (p.verdict === "adjust") {
     if (card.step !== VERDICT_STEP || !card.framing) return undefined;
     return { ...card, framing: { ...card.framing, status: FRAMING.adjust, ...(p.note ? { note: p.note } : {}) } };
@@ -86,9 +94,19 @@ export function createOptimistic(deps: OptimisticDeps) {
     }, deps.safetyMs ?? SAFETY_MS));
   }
 
-  // Applique tout de suite, envoie, puis réconcilie. Un verdict déjà en vol pour la carte n'est pas doublé.
-  async function run(task: string, verdict: VerdictKind, note: string | undefined, send: () => Promise<Receipt>): Promise<Receipt> {
-    if (pending.some((p) => p.task === task)) return { ok: false, error: { code: "conflict", message: "Un verdict est déjà en cours d'envoi pour cette carte." } };
+  // Pose la surcouche au geste, avant l'envoi (un geste différé : le toast « Annuler »). Rend de quoi la lever ; sans effet si elle a déjà été
+  // remplacée par l'envoi (`run`) ou levée. Rien n'est confirmé ici : pas de reçu, pas de délai.
+  function hold(task: string, verdict: OverlayKind): () => void {
+    if (pending.some((p) => p.task === task)) return () => {};
+    const p: Pending = { task, verdict, sentAt: deps.now(), held: true };
+    set([...pending, p]);
+    return () => { if (pending.includes(p)) set(pending.filter((x) => x !== p)); };
+  }
+
+  // Applique tout de suite, envoie, puis réconcilie. Un verdict déjà en vol pour la carte n'est pas doublé (une surcouche seulement « tenue » est remplacée).
+  async function run(task: string, verdict: OverlayKind, note: string | undefined, send: () => Promise<Receipt>): Promise<Receipt> {
+    if (pending.some((p) => p.task === task && !p.held)) return { ok: false, error: { code: "conflict", message: "Un verdict est déjà en cours d'envoi pour cette carte." } };
+    pending = pending.filter((p) => p.task !== task);
     const p: Pending = { task, verdict, ...(note ? { note } : {}), sentAt: deps.now() };
     set([...pending, p]);
     let receipt: Receipt;
@@ -103,5 +121,5 @@ export function createOptimistic(deps: OptimisticDeps) {
     return receipt;
   }
 
-  return { run, observe, pending: () => pending, isPending: (task: string) => pending.some((p) => p.task === task) };
+  return { run, hold, observe, pending: () => pending, isPending: (task: string) => pending.some((p) => p.task === task) };
 }

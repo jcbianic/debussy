@@ -40,9 +40,11 @@ async function startConversation() {
   const id = newThreadId(deptSubject(to.value), new Date());
   const b = sendCommand(to.value, first.value, id, { noteRequired: M.empty, tooLong: M.tooLong, empty: M.empty });
   if (!b.ok) { newError.value = b.error; return; }
-  const r = await mail.send(b.command, id);
-  if (!r.ok) { newError.value = `${M.failed} · ${mail.said(r)}`; return; }
+  // Optimiste : la conversation s'ouvre au geste, avec son message ; refusée, le formulaire revient avec le texte et le refus dit.
+  const text = first.value, previous = activeId.value;
   first.value = ""; newError.value = ""; composing.value = false; activeId.value = id;
+  const r = await mail.send(b.command, id);
+  if (!r.ok) { first.value = text; newError.value = `${M.failed} · ${mail.said(r)}`; composing.value = true; activeId.value = previous; }
 }
 function pick(id: string) { composing.value = false; activeId.value = id; }
 </script>

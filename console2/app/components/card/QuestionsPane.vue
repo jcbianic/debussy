@@ -47,23 +47,25 @@ async function pick(o: CardQuestion["options"][number]) {
 }
 const free = ref("");
 watch(() => q.value?.id, () => { free.value = ""; });
+// Optimiste : la réponse libre part et le champ se vide au geste (la question passe à « répondue » tout de suite) ; refusée, le texte revient une fois
+// la question rouverte (`nextTick` : le changement de question vide le champ, le texte ne doit pas être écrasé par lui).
 async function sendFree() {
   const t = free.value.trim();
   if (!t || !q.value || sendingAnswer.value) return;
   const cur = q.value;
   err.value = "";
-  const r = await answer(cur.id, { text: t });
-  if (!r.ok) { err.value = r.message; toast.add({ title: "Réponse non prise en compte", description: r.message, color: "error", icon: "i-lucide-circle-alert" }); return; }
   free.value = "";
+  const r = await answer(cur.id, { text: t });
+  if (!r.ok) { err.value = r.message; await nextTick(); if (!free.value) free.value = t; toast.add({ title: "Réponse non prise en compte", description: r.message, color: "error", icon: "i-lucide-circle-alert" }); return; }
   toast.add({ title: full.value ? `Réponse envoyée à ${cur.from}` : "Réponse enregistrée", description: t, color: "success", icon: "i-lucide-send", duration: 5000 });
 }
 async function sendAsk() {
   const t = ask.value.trim();
   if (!t || !q.value || waiting.value && !stalled.value) return;
   err.value = "";
-  const r = await askClarification(q.value.id, t);
-  if (!r.ok) { err.value = r.message; toast.add({ title: "Précision non envoyée", description: r.message, color: "error", icon: "i-lucide-circle-alert" }); return; }
   ask.value = "";
+  const r = await askClarification(q.value.id, t);
+  if (!r.ok) { err.value = r.message; await nextTick(); if (!ask.value) ask.value = t; toast.add({ title: "Précision non envoyée", description: r.message, color: "error", icon: "i-lucide-circle-alert" }); }
 }
 function onKey(e: KeyboardEvent) {
   if (!/^[1-9]$/.test(e.key) || e.metaKey || e.ctrlKey || e.altKey) return;

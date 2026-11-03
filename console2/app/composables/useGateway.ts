@@ -167,7 +167,7 @@ export function useGateway() {
     }
   }
 
-  // Le verdict est optimiste : appliqué tout de suite, annulé si la commande échoue ou si aucun snapshot ne le confirme dans le délai.
+  // Le verdict (et la fermeture) est optimiste : appliqué tout de suite, annulé si la commande échoue ou si aucun snapshot ne le confirme dans le délai.
   // Un refus revient dans le reçu (les appelants l'affichent) ; seul le défaut de confirmation est signalé d'ici.
   if (import.meta.client) toaster();
   if (import.meta.client) optimistic ??= createOptimistic({
@@ -180,9 +180,13 @@ export function useGateway() {
     clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
   });
   const sending = (task: string) => pending.value.some((p) => p.task === task);
+  // Tient la surcouche d'une fermeture pendant le différé annulable : rend de quoi la lever (annulation). L'envoi la remplace.
+  const hold = (task: string, kind: "close"): (() => void) => optimistic?.hold(task, kind) ?? (() => {});
 
   async function send(command: Command | ReleaseCommand): Promise<Receipt> {
     if (command.kind === "verdict" && optimistic) return optimistic.run(command.task, command.verdict, command.note, () => post(command));
+    // Fermer une carte : elle passe à « closed » au geste (le différé du toast « Annuler » la tient déjà, cf. `hold`), le cœur confirme ensuite.
+    if (command.kind === "close" && optimistic) return optimistic.run(command.task, "close", undefined, () => post(command));
     return post(command);
   }
 
@@ -198,5 +202,5 @@ export function useGateway() {
   const provides = (feature: SettingsFeature) => providesFeature(snapshot.value, feature);
   const can = (kind: CommandKind) => !!snapshot.value?.capabilities.includes(kind);
 
-  return { snapshot, status, error, lastAt, live, refresh, connect, get, send, sending, has, provides, can };
+  return { snapshot, status, error, lastAt, live, refresh, connect, get, send, sending, hold, has, provides, can };
 }

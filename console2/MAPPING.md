@@ -472,3 +472,29 @@ Module `voix` de `operating/modules.json` (ses fichiers y sont listés). Le code
 - **Hors du lot** : la dictée en direct (passes partielles), le choix des trois voix, la pastille de lecture, le mode conversation vocale (la v1 seule).
 - **Diagnostic avec un agent** (Réglages › Extensions, quand la voix n'est pas installée) : « Diagnostiquer avec un agent » ouvre une conversation par `mail-send` dans un nouveau fil `dept-<agent>-<horodatage>`, puis ouvre Conversations dessus. L'agent est AIOps (`ops`) s'il est dans les destinataires du courrier, sinon le Maestro (`governor`) : Mauricio n'a que lui (`diagnosisAgent`). Le premier message (`utils/voiceDiagnosis.ts`) porte l'état de `bin/voice status`, le GPU, le dossier et la fin de la sortie de l'installation (journal : `runtime/logs/voice-setup.log`) et demande la cause. Un agent de département lit et conseille, il n'installe rien (`operating/prompts/department.md`) : AIOps rend une carte d'auto-amélioration ou les commandes exactes. Le Maestro lance des sessions : il peut faire corriger, mais pas sans accord pour un téléchargement de plusieurs Go.
 - **Un worker par processus** : la passerelle a ses workers résidents ; chacun lâche le GPU après 10 min sans requête.
+
+## 27. Principe : l'interface est instantanée, tout geste est optimiste (demande du Director, 2026-11-03)
+
+**Règle.** Un geste du Directeur change l'écran **au clic**, jamais à la réponse du cœur. Le cœur confirme ensuite ; s'il refuse (ou tombe), l'écran revient à ce qu'il était et dit pourquoi. Une UI qui attend un aller-retour avant de bouger est un défaut, pas un choix. Toute nouvelle écriture suit cette règle ou nomme ci-dessous son exception.
+
+**Deux mécanismes, pas d'invention locale.**
+- Le **bus de commandes** (`composables/useCommand.ts`) : `run(kind, payload, { optimistic })`. `optimistic()` est appelé de façon synchrone, avant le moindre `await` ; il pose l'effet et rend de quoi le retirer, avec le reçu (`(receipt?) => void`). Retiré **dès le refus ou la panne** (avant la relecture), **après la relecture** sur un succès (l'état réel a pris le relais), et sur un différé annulé. Retiré une seule fois.
+- La **surcouche du snapshot** (`utils/optimistic.ts`, branchée dans `useGateway`) pour ce qui change l'étape d'une carte : verdict (Go, Ajuster, Rejeter) et fermeture (`close`). Posée sur le dernier snapshot, jamais écrite dedans ; elle tient jusqu'à un snapshot de `rev` ≥ celle du reçu. `hold(task, "close")` la tient pendant le différé annulable du toast, l'envoi la remplace, l'annulation la lève.
+
+**Règles d'écriture d'une surcouche.**
+1. Fonction **pure** sur la donnée reçue (`utils/mail.ts`, `utils/cardOptimistic.ts`), testée par `node --test` : rien n'est muté, la même valeur revient quand le geste ne s'applique pas.
+2. Ce qui est ajouté porte une **marque** (`pending:…`) ; le retrait ne défait que ce qui la porte. Là où il n'y a pas de marque (`redo`, la vue de la fiche), le retrait se fait **par identité** ou **sur refus seulement** : une relecture qui a déjà apporté la vraie donnée n'est jamais défaite.
+3. Ce qu'on a saisi (champ, sélection, brouillon) est **vidé au geste et rendu au refus**, sans écraser ce qui a été retapé entre-temps.
+4. On ne montre que ce que le cœur dira : les transitions sont celles de la passerelle (§ 4, `steps.py`).
+
+**Appliqué.** Courrier : message d'un fil, nouvelle conversation (le fil et son message naissent au clic), réponse à une décision (passe à « envoyée »), « Pas assez clair » (relecture demandée). Fiche de carte : réponse à une question, demande de précision, choix d'une piste, retours sur le diff (brouillons → « envoyés »), revue et retours sur une capture, message au fil de la carte. Carte : Go, Ajuster, Rejeter, Fermer. Nouvelle tâche : la fenêtre se ferme et la confirmation est immédiate, seul le numéro de la carte attend le cœur.
+
+**Exceptions, et pourquoi (le retour est instantané quand même : bouton occupé, libellé « … », message « envoi… » posés avant le premier `await`).**
+- **Interrupteur des agents, Interrupteurs** (`useAgentsSwitch`, `useSwitches`) : l'état affiché est celui des fichiers-drapeaux du cœur ; afficher « suspendus » alors que le cœur a refusé serait un mensonge sur une sécurité. Décision du Director (2026-11-03) : retour « en cours » immédiat, état final au cœur.
+- **Fusionner dans main, Mettre à jour, verdict sur une PR de release** : effets forts, parfois irréversibles ; même règle.
+- **Go de l'Accueil** : le décompte et son « Annuler » vivent sur la carte ; la tenir « envoyée » pendant les 5 s la ferait quitter la liste et le décompte avec elle. Le toast est instantané ; l'étape change à l'envoi (verdict optimiste, § ci-dessus).
+- **Relancer** (`retry`) : l'étape d'arrivée dépend du cœur (livraison ou cadrage) ; le bouton est occupé tout de suite, la carte repart au snapshot suivant.
+- **Post-mortem** : le formulaire reste ouvert jusqu'au reçu (la validation est locale, l'écrit est unique et remplaçant) ; bouton occupé tout de suite.
+- **Régénération des captures** : asynchrone côté cœur, relue jusqu'à l'arrivée des nouvelles captures.
+
+Écart avec Debussy : `composables/useCommand.ts`, `useMail.ts`, `useGateway.ts`, `useCloseCard.ts`, `card-detail/actions.ts` et `overlays.ts`, `utils/optimistic.ts`, `utils/mail.ts`, `utils/cardOptimistic.ts` (nouveau), et les composants `ThreadView`, `NewTask`, `card/QuestionsPane`, `card/OrchestrationPane`, `pages/courrier`, `pages/conversations/index`.

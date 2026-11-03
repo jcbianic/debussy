@@ -72,3 +72,54 @@ export function toThread(row: MailThreadRow, view: MailThreadView | undefined, n
     messages: view ? toMessages(view, now, p) : [],
   };
 }
+
+// ─── Mise à jour optimiste du courrier ───────────────────────────────────────────────────────────────────────────────────────────
+// Ce que l'écran montre au geste, avant la réponse du cœur. Fonctions pures (rien n'est muté) ; chacune a son inverse, qui ne retire que ce qui
+// porte la marque « en attente » : une relecture qui a déjà apporté la vraie donnée n'est jamais défaite.
+export const PENDING_PREFIX = "pending:";
+export const isPending = (id: string) => id.startsWith(PENDING_PREFIX);
+
+type Threads = Record<string, MailThreadView>;
+
+// Le message du Directeur, ajouté tout de suite à son fil (le fil est créé s'il n'existe pas encore : une nouvelle conversation).
+export function withPendingMessage(threads: Threads, thread: string, to: string, text: string, marker: string, nowIso: string): Threads {
+  const known = threads[thread];
+  const message = { id: marker, at: nowIso, me: true, from: "me", to, text, handled: false, attachments: 0 };
+  const next: MailThreadView = known
+    ? { ...known, count: known.count + 1, messages: [...known.messages, message] }
+    : { id: thread, subject: thread, archived: false, agent: to, count: 1, messages: [message] };
+  return { ...threads, [thread]: next };
+}
+export function withoutPendingMessage(threads: Threads, thread: string, marker: string): Threads {
+  const known = threads[thread];
+  if (!known?.messages.some((m) => m.id === marker)) return threads;
+  const messages = known.messages.filter((m) => m.id !== marker);
+  // Un fil né de ce seul message disparaît avec lui.
+  if (messages.length === 0) { const { [thread]: _gone, ...rest } = threads; return rest; }
+  return { ...threads, [thread]: { ...known, count: Math.max(0, known.count - 1), messages } };
+}
+
+// Une nouvelle conversation entre tout de suite dans la liste (en tête) : une ligne sans message encore compté par le cœur (`count` 0).
+export function withPendingRow<V extends { threads: MailThreadRow[] }>(view: V, row: Pick<MailThreadRow, "id" | "agent" | "title">, nowIso: string): V {
+  if (view.threads.some((r) => r.id === row.id)) return view;
+  return { ...view, threads: [{ ...row, subject: row.id, count: 0, last: nowIso, running: false, answered: false, archived: false }, ...view.threads] };
+}
+export function withoutPendingRow<V extends { threads: MailThreadRow[] }>(view: V, id: string): V {
+  return view.threads.some((r) => r.id === id && r.count === 0) ? { ...view, threads: view.threads.filter((r) => r.id !== id) } : view;
+}
+
+// La réponse à une décision : l'ask quitte « à trancher » pour « envoyée » (`reply`), comme la lira le cœur.
+export function withPendingReply<V extends { asks: { open: AskView[] } }>(view: V, key: string, text: string, marker: string): V {
+  if (!view.asks.open.some((a) => a.key === key && !a.reply)) return view;
+  return { ...view, asks: { ...view.asks, open: view.asks.open.map((a) => (a.key === key ? { ...a, reply: { at: marker, handled: false, text } } : a)) } };
+}
+export function withoutPendingReply<V extends { asks: { open: AskView[] } }>(view: V, key: string, marker: string): V {
+  if (!view.asks.open.some((a) => a.key === key && a.reply?.at === marker)) return view;
+  return { ...view, asks: { ...view.asks, open: view.asks.open.map((a) => (a.key === key ? { ...a, reply: null } : a)) } };
+}
+
+// « Pas assez clair » : la relecture est demandée tout de suite (`redo`). Seul un refus la défait : sur un succès, la relecture du cœur fait foi.
+export function withRedo<V extends { asks: { open: AskView[] } }>(view: V, key: string, redo: boolean): V {
+  if (!view.asks.open.some((a) => a.key === key && a.redo !== redo)) return view;
+  return { ...view, asks: { ...view.asks, open: view.asks.open.map((a) => (a.key === key ? { ...a, redo } : a)) } };
+}

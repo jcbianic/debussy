@@ -32,9 +32,11 @@ async function submitAsk(a: AskView) {
   const note = drafts[a.key] ?? "";
   const b = choice === "unclear" ? briefCommand(a.key, note, say) : answerCommand(a.key, choice, note, say);
   if (!b.ok) { errors[a.key] = b.error; return; }
+  // Optimiste : la décision passe à « envoyée » au geste ; refusée, elle revient avec sa sélection, sa note et le refus dit.
+  sel[a.key] = null; drafts[a.key] = ""; errors[a.key] = "";
+  notice.value = choice === "unclear" ? M.briefSent : M.answerSent;
   const r = await mail.send(b.command);
-  if (r.ok) { drafts[a.key] = ""; sel[a.key] = null; errors[a.key] = ""; notice.value = choice === "unclear" ? M.briefSent : M.answerSent; }
-  else errors[a.key] = `${M.failed} · ${mail.said(r)}`;
+  if (!r.ok) { sel[a.key] = choice; drafts[a.key] = note; errors[a.key] = `${M.failed} · ${mail.said(r)}`; notice.value = ""; }
 }
 
 const askable = computed(() => mail.can("ask-answer"));

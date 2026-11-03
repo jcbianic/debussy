@@ -15,6 +15,10 @@ export type RunOptions = {
   announce?: (undo: () => void) => () => void;
   // Relu après le reçu, réussi ou non (un refus « l'état a changé » veut justement l'état à jour), avant de rendre la main.
   refresh?: () => unknown;
+  // Mise à jour optimiste : appliquée tout de suite (synchrone, avant le moindre `await`), elle rend de quoi la retirer. Retirée dès le refus
+  // (ou la panne), avec le reçu d'erreur ; sur un succès, retirée une fois la relecture faite, quand l'état réel a pris le relais (le reçu `ok`
+  // permet de ne rien défaire de ce que la relecture a déjà dit). Un différé annulé la retire aussi (sans reçu). Retirée une seule fois.
+  optimistic?: () => (receipt?: Receipt) => void;
 };
 
 export type CommandDeps = {
@@ -37,15 +41,18 @@ export function createCommand(deps: CommandDeps) {
     if (options.exclusive && busy.value[key]) return BUSY_RECEIPT;
     mark(key, true);
     error.value = "";
+    let revert = options.optimistic?.();
+    const undo = (receipt?: Receipt) => { const r = revert; revert = undefined; r?.(receipt); };
     try {
-      if (options.delay !== undefined && !(await wait(options))) return undefined;
+      if (options.delay !== undefined && !(await wait(options))) { undo(); return undefined; }
       let receipt: Receipt;
       try { receipt = await deps.send({ ...payload, kind }); }
       catch (e) { receipt = { ok: false, error: { code: "unavailable", message: (e as Error).message } }; }
-      if (!receipt.ok) error.value = explain(receipt.error);
-      await options.refresh?.();
+      if (!receipt.ok) { error.value = explain(receipt.error); undo(receipt); }
+      try { await options.refresh?.(); } finally { undo(receipt); }
       return receipt;
     } finally {
+      undo();
       mark(key, false);
     }
   }

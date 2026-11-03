@@ -103,3 +103,43 @@ test("Pas maintenant : la carte ne change ni d'étape ni de cadrage (le contrat 
   const out = applyPending(base, [{ task: "a", verdict: "later", sentAt: "T" }]);
   assert.equal(out, base);
 });
+
+// ─── Fermeture (close) et surcouche tenue (hold) ───
+import { applyPending as apply2, createOptimistic as create2, type Pending as P2 } from "./optimistic.ts";
+const stepsC = [{ id: "awaiting-verdict" }, { id: "closed" }, { id: "go-sent" }] as never;
+const snapC = (step: string) => ({ rev: 1, steps: stepsC, cards: [{ task: "T", step, since: "2026-01-01T00:00:00Z" }] }) as never;
+
+test("close : la carte passe à « closed » sans toucher à son cadrage ; sans objet sur une carte fermée ou livrée", () => {
+  const p: P2 = { task: "T", verdict: "close", sentAt: "2026-11-03T10:00:00Z" };
+  const out = apply2(snapC("building"), [p]) as { cards: { step: string; since: string }[] };
+  assert.equal(out.cards[0]!.step, "closed");
+  assert.equal(out.cards[0]!.since, "2026-11-03T10:00:00Z");
+  for (const done of ["closed", "delivered", "rejected"]) { const s = snapC(done); assert.equal(apply2(s, [p]), s); }
+});
+
+test("hold : tenue au geste, levée à l'annulation ; l'envoi la remplace et la levée tardive ne défait pas l'envoi", async () => {
+  const seen: P2[][] = [];
+  const o = create2({ onChange: (n) => seen.push(n), currentRev: () => 0, refresh: async () => {}, onTimeout: () => {}, now: () => "t", setTimer: () => 0, clearTimer: () => {} });
+  const release = o.hold("T", "close");
+  assert.equal(o.isPending("T"), true);
+  release();
+  assert.equal(o.isPending("T"), false);
+
+  const release2 = o.hold("T", "close");
+  const receipt = await o.run("T", "close", undefined, async () => ({ ok: true, rev: 5 }) as never);
+  assert.equal(receipt.ok, true);
+  release2();
+  assert.equal(o.isPending("T"), true, "la surcouche de l'envoi tient jusqu'au snapshot de rev 5");
+});
+
+test("hold : une carte déjà en vol n'est pas tenue une seconde fois ; un second envoi reste refusé", async () => {
+  const o = create2({ onChange: () => {}, currentRev: () => 0, refresh: async () => {}, onTimeout: () => {}, now: () => "t", setTimer: () => 0, clearTimer: () => {} });
+  let resolve: (r: never) => void = () => {};
+  const first = o.run("T", "close", undefined, () => new Promise((r) => { resolve = r as never; }));
+  o.hold("T", "close");
+  const second = await o.run("T", "close", undefined, async () => ({ ok: true, rev: 1 }) as never);
+  assert.equal(second.ok, false);
+  resolve({ ok: false, error: { code: "conflict", message: "x" } } as never);
+  await first;
+  assert.equal(o.isPending("T"), false);
+});

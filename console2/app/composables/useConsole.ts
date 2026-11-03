@@ -104,7 +104,7 @@ export function useConsole() {
   // Ce qui attend l'humain dans le contexte actif : cadrages à trancher et cartes bloquées. Un seul compte pour la sidebar et l'Accueil.
   const waitingYou = computed(() => vCards.value.filter(needsHuman).length);
 
-  // Le verdict passe par le cœur : la carte bouge quand le snapshot suivant arrive, pas avant.
+  // Le verdict passe par le cœur, mais la carte change d'étape au clic (surcouche optimiste de `useGateway`, MAPPING § 27).
   const verdict = (task: string, v: "validate" | "adjust" | "reject" | "later", note = "") => gw.send({ kind: "verdict", task, verdict: v, ...(note.trim() ? { note: note.trim() } : {}) });
 
   // Fermer une carte en cours passe par le cœur, qui interrompt ce qui tourne pour elle ; l'offre suit `capabilities`.

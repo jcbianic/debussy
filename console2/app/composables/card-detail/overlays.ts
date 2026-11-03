@@ -113,9 +113,9 @@ export function useCardOverlays(id: ComputedRef<string>, card: ComputedRef<Card 
   }
 
   // Retours sur le diff : brouillons, puis envoyés d'un coup au fil de la tâche.
-  // Démo mock : tout est local. Vrai cœur : les retours journalisés viennent du détail, seuls les brouillons restent locaux.
+  // Démo mock : tout est local. Vrai cœur : les retours journalisés viennent du détail ; restent locaux les brouillons et les retours envoyés que le cœur n'a pas encore rendus (optimiste).
   const local = computed(() => commentsState.value[id.value] ?? []);
-  const comments = computed<DiffComment[]>(() => (full.value ? local.value : [...(detail.value.comments ?? []), ...local.value.filter((c) => c.status === "draft")]));
+  const comments = computed<DiffComment[]>(() => (full.value ? local.value : [...(detail.value.comments ?? []), ...local.value.filter((c) => c.status === "draft" || c.status === "sent")]));
   const draftCount = computed(() => local.value.filter((c) => c.status === "draft").length);
   const setComments = (l: DiffComment[]) => { commentsState.value = { ...commentsState.value, [id.value]: l }; };
   function addComment(file: string, hunk: number, line: number, text: string) {
