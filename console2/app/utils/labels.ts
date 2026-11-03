@@ -106,13 +106,23 @@ export const L = {
     prev: "Carte précédente", next: "Carte suivante", near: "Cartes proches",
     askNotSent: "Demande de point non envoyée",
     // Barre de verdict
-    verdict: { aria: "Ce qui est attendu de toi", decide: "À toi : trancher", noVerdict: "Ce cœur n'offre pas le verdict à la console.", noteRequired: "Une note est nécessaire", adjustNote: "Dis ce qu'il faut ajuster.", rejectNote: "Dis pourquoi tu rejettes.",
-      notTaken: "Verdict non pris en compte", unconfirmed: "Verdict non confirmé", unconfirmedWhy: "le cœur n'a pas confirmé à temps, la carte est revenue à son état reçu", later: "Pas maintenant", laterHint: "Garde la carte à décider, sans la reproposer tant qu'elle n'a pas expiré (la note est facultative)", deferred: "Mise de côté : pas maintenant", go: "Go donné", adjusted: "Cadrage renvoyé à l'ajustement", rejected: "Cadrage rejeté", closeRefused: "Fermeture refusée",
+    verdict: { aria: "Ce qui est attendu de toi", noVerdict: "Ce cœur n'offre pas le verdict à la console.", noteRequired: "Une note est nécessaire", adjustNote: "Dis ce qu'il faut ajuster.", rejectNote: "Dis pourquoi tu rejettes.",
+      notTaken: "Verdict non pris en compte", unconfirmed: "Verdict non confirmé", unconfirmedWhy: "le cœur n'a pas confirmé à temps, la carte est revenue à son état reçu", later: "Pas maintenant", laterHint: "Garde la carte à décider, sans la reproposer tant qu'elle n'a pas expiré (la note est facultative)", deferred: "Mise de côté : pas maintenant", go: "Go donné", rejected: "Cadrage rejeté", closeRefused: "Fermeture refusée",
       questionsNoAnswer: (n: number) => `${n} ${plural(n, "question sans réponse", "questions sans réponse")}`,
       questionsOpen: (n: number) => `${n} ${plural(n, "question ouverte", "questions ouvertes")}`,
-      recommendation: "La recommandation fait foi : le go reste possible sans réponse.", afterGo: "Après le go, la proposition s'applique sans relecture du diff (ADR 0001).",
+      recommendation: "La recommandation fait foi : le go reste possible sans réponse.",
       framingFailed: (r: string) => `Cadrage en échec : ${r}.`, framingRetry: "Le cœur ne le relance pas seul : « Relancer » refait le cadrage.",
-      deliveryStopped: (c?: string) => `Livraison arrêtée : ${c}. Le cœur ne la relance pas seul.`, deliveryRetry: "« Relancer » redonne un go à la livraison : le plafond d'itérations repart de zéro." },
+      deliveryStopped: (c?: string) => `Livraison arrêtée : ${c}. Le cœur ne la relance pas seul.`, deliveryRetry: "« Relancer » redonne un go à la livraison : le plafond d'itérations repart de zéro.",
+      // Les gestes de la barre, selon l'étape : au cadrage Go / Ajuster ; à « À valider » (propre à Self, revue de l'avant/après) Valider / Renvoyer,
+      // le même verdict `adjust` : la carte retourne à sa session (le builder) avec la note.
+      words: (validating: boolean) => validating
+        ? { ask: "À toi : valider l'avant/après", go: "Valider", adjust: "Renvoyer", adjustIcon: "i-lucide-corner-up-left", adjusted: "Renvoyé à sa session",
+            hint: "Après Valider, le tick atterrit la branche. Renvoyer la renvoie à sa session avec ta note.", placeholder: "Note pour Renvoyer ou Rejeter",
+            noteIgnored: "Valider l'ignorerait. Clique Renvoyer pour l'envoyer à la session, ou vide la note." }
+        : { ask: "À toi : trancher", go: "Go", adjust: "Ajuster", adjustIcon: "i-lucide-pencil-line", adjusted: "Cadrage renvoyé à l'ajustement",
+            hint: "Après le go, la proposition s'applique sans relecture du diff (ADR 0001).", placeholder: "Note pour Ajuster ou Rejeter",
+            noteIgnored: "Valider l'ignorerait. Clique Ajuster pour l'envoyer à la session, ou vide la note." },
+      noteWritten: "Une note est écrite" },
     // Bande d'étapes
     strip: { title: "Étapes de la carte", caption: "Étapes", totals: "Totaux", time: "Temps", humanWait: "attente humaine", tokens: "Tokens", cost: "Coût",
       removeFocus: "Retirer le focus sur cette étape", openStep: (s: string) => `Ouvrir l'étape « ${s} »` },

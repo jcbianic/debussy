@@ -19,6 +19,8 @@ watch(closeError, (message) => {
 const awaiting = computed(() => VERDICT_STEPS.includes(props.card.step));
 // À « À valider » (propre à Self) le verdict porte sur l'avant/après d'une carte construite : Valider (le tick atterrit la branche), non un Go.
 const validating = computed(() => (props.card.step as string) === "validation");   // `validation` est propre à Self : hors du StepId de la démo
+// Ses mots : Valider / Renvoyer (la carte retourne à sa session avec la note, même verdict `adjust`) ; au cadrage, Go / Ajuster.
+const words = computed(() => L.card.verdict.words(validating.value));
 const open = computed(() => props.detail.questions.filter((q) => q.status === "open"));
 // Questions du cœur : un go reste possible sans réponse, la recommandation du cadreur fait foi (ADR 0005).
 const fromCore = computed(() => open.value.some((q) => q.asAtVersion !== undefined));
@@ -30,11 +32,11 @@ const focused = ref(false);
 async function decide(v: "validate" | "adjust" | "reject" | "later") {
   if (sending.value) return;
   if ((v === "adjust" || v === "reject") && !note.value.trim()) { toast.add({ title: L.card.verdict.noteRequired, description: v === "adjust" ? L.card.verdict.adjustNote : L.card.verdict.rejectNote, color: "warning", icon: "i-lucide-pencil-line" }); return; }
-  // Une note écrite n'accompagne que Ajuster ou Rejeter : « Valider » (ou Go) la perdrait, et la carte partirait sans que la note serve.
-  if ((v === "validate") && note.value.trim()) { toast.add({ title: "Une note est écrite", description: "Valider l'ignorerait. Clique Ajuster pour l'envoyer à la session, ou vide la note.", color: "warning", icon: "i-lucide-triangle-alert" }); return; }
+  // Une note écrite n'accompagne que Ajuster (Renvoyer) ou Rejeter : « Valider » (ou Go) la perdrait, et la carte partirait sans que la note serve.
+  if ((v === "validate") && note.value.trim()) { toast.add({ title: L.card.verdict.noteWritten, description: words.value.noteIgnored, color: "warning", icon: "i-lucide-triangle-alert" }); return; }
   const receipt = await verdict(props.card.task, v, note.value.trim());
   if (!receipt.ok) { toast.add({ title: L.card.verdict.notTaken, description: receipt.error.message, color: "error", icon: "i-lucide-circle-alert" }); return; }
-  toast.add({ title: { validate: L.card.verdict.go, adjust: L.card.verdict.adjusted, reject: L.card.verdict.rejected, later: L.card.verdict.deferred }[v], color: "success", icon: "i-lucide-check" });
+  toast.add({ title: { validate: L.card.verdict.go, adjust: words.value.adjusted, reject: L.card.verdict.rejected, later: L.card.verdict.deferred }[v], color: "success", icon: "i-lucide-check" });
   note.value = "";
 }
 defineShortcuts({ meta_enter: () => awaiting.value && canVerdict.value && !note.value.trim() && decide("validate") });
@@ -50,12 +52,11 @@ const qText = computed(() => (fromCore.value ? L.card.verdict.questionsNoAnswer(
   <section class="bar" :data-attn="attn || undefined" :data-stopped="stopped || undefined" :aria-label="L.card.verdict.aria">
     <div class="left">
       <template v-if="awaiting">
-        <p class="ask"><UIcon name="i-lucide-gavel" class="size-5 ic" />{{ validating ? "À toi : valider l'avant/après" : L.card.verdict.decide }}</p>
+        <p class="ask"><UIcon name="i-lucide-gavel" class="size-5 ic" />{{ words.ask }}</p>
         <UButton v-if="open.length" :label="qText" icon="i-lucide-message-circle-question" trailing-icon="i-lucide-arrow-right" color="neutral" variant="outline" size="sm" class="qbtn" @click="emit('open-tab', 'questions')" />
         <p v-if="open.length && fromCore" class="hint">{{ L.card.verdict.recommendation }}</p>
         <p v-else-if="!canVerdict" class="hint">{{ L.card.verdict.noVerdict }}</p>
-        <p v-else-if="validating" class="hint">Après Valider, le tick atterrit la branche. Ajuster la renvoie à sa session avec ta note.</p>
-        <p v-else-if="!open.length" class="hint">{{ L.card.verdict.afterGo }}</p>
+        <p v-else-if="validating || !open.length" class="hint">{{ words.hint }}</p>
       </template>
       <template v-else-if="card.blocked?.kind === 'framing'">
         <p class="ask stop"><UIcon name="i-lucide-triangle-alert" class="size-5 ic" aria-hidden="true" />{{ L.card.verdict.framingFailed(card.blocked.reason) }}</p>
@@ -79,15 +80,15 @@ const qText = computed(() => (fromCore.value ? L.card.verdict.questionsNoAnswer(
     </div>
 
     <div v-if="awaiting && canVerdict" class="note" @focusin="focused = true" @focusout="focused = false">
-      <UTextarea v-model="note" :rows="focused || note ? 3 : 1" autoresize :maxrows="5" placeholder="Note pour Ajuster ou Rejeter" class="w-full" aria-label="Note du verdict" />
+      <UTextarea v-model="note" :rows="focused || note ? 3 : 1" autoresize :maxrows="5" :placeholder="words.placeholder" class="w-full" aria-label="Note du verdict" />
     </div>
     <div v-else class="grow" />
 
     <div class="acts">
       <template v-if="awaiting">
         <template v-if="canVerdict">
-        <UButton :label="validating ? 'Valider' : 'Go'" icon="i-lucide-check" size="xl" :loading="sending" :disabled="sending" @click="decide('validate')"><template #trailing><UKbd value="meta" /><UKbd value="enter" /></template></UButton>
-        <UButton label="Ajuster" icon="i-lucide-pencil-line" color="neutral" variant="outline" size="lg" :loading="sending" :disabled="sending" @click="decide('adjust')" />
+        <UButton :label="words.go" icon="i-lucide-check" size="xl" :loading="sending" :disabled="sending" @click="decide('validate')"><template #trailing><UKbd value="meta" /><UKbd value="enter" /></template></UButton>
+        <UButton :label="words.adjust" :icon="words.adjustIcon" color="neutral" variant="outline" size="lg" :loading="sending" :disabled="sending" @click="decide('adjust')" />
         <UButton v-if="gw.can('later')" :label="L.card.verdict.later" icon="i-lucide-clock" color="neutral" variant="ghost" size="lg" :disabled="sending" :title="L.card.verdict.laterHint" @click="decide('later')" />
         <UButton label="Rejeter" icon="i-lucide-x" color="error" variant="ghost" size="lg" :disabled="sending" @click="decide('reject')" />
         </template>
