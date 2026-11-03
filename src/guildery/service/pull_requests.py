@@ -156,6 +156,133 @@ class PullRequests:
                 done = True
         return SizeReport(block, m, done)
 
+    # ------------------------------------------------------------------ merge
+
+    def merge(self, pr: int | str, *, into: str, check: bool = False) -> MergeResult:
+        """Squash-merge PR `pr` when every mechanical rule holds; every broken rule is listed otherwise.
+        into="auto": an auto/<date> lot (norms/L5-quality.md § Branches auto/<date>): base, paths, protected
+        paths, size, a green ci-fast, the Guildery review. into="release": a release/<x.y.z> branch after the
+        Director's approve (his latest approve stands: guildery.domain.verdict.may_merge, Security's latest
+        verdict not a blocker, a green ci-fast). `check`: decide only, write nothing. The head the rules read
+        is the one merged (GitHub refuses the merge if it moved)."""
+        if into not in ("auto", "release"):
+            raise ValueError(f"merge into {into!r}: auto or release")
+        return (self._merge_release if into == "release" else self._merge_auto)(int(pr), check)
+
+    def _merge_release(self, pr: int, check: bool) -> MergeResult:
+        base = None
+
+        def report(line: str, reasons: list[str]) -> None:
+            if not check:
+                self._log("release-merge.log", line)
+                self._store.log("release.merge.refused", pr=pr, base=base, reasons=reasons)
+
+        try:
+            view = self._github.pr(pr, "number,state,isDraft,mergeable,baseRefName,headRefOid")
+            base, sha = view.get("baseRefName"), view.get("headRefOid") or ""
+        except (RuntimeError, ValueError) as e:
+            report(f"error #{pr} → {base}: {e}", [f"error: {e}"])
+            return MergeResult("error", pr, base, error=str(e))
+        why = self._release_refusals(pr, view, self._verdicts(pr), self._security(pr), bool(sha) and self._ci_green(pr, sha))
+        if why:
+            line = f"refused #{pr} → {base}: " + "; ".join(why)
+            report(line, why)
+            return MergeResult("refused", pr, base, tuple(why), head=sha)
+        if check:
+            return MergeResult("holds", pr, base, head=sha)
+        if not RM.release_of_branch(base or ""):   # _release_refusals refused it already: never reach gh pr merge without it
+            return MergeResult("error", pr, base, head=sha)
+        try:
+            self._github.merge(pr, sha=sha)
+        except RuntimeError as e:
+            self._log("release-merge.log", f"error #{pr} → {base}: merge failed: {e}")
+            self._store.log("release.merge.refused", pr=pr, base=base, reasons=[f"merge failed: {e}"])
+            return MergeResult("error", pr, base, error=str(e), head=sha)
+        try:   # the squash commit on the release branch; the head's sha if GitHub doesn't say yet
+            merged = (self._github.pr(pr, "mergeCommit").get("mergeCommit") or {}).get("oid") or sha
+        except RuntimeError:
+            merged = sha
+        self._log("release-merge.log", f"merged #{pr} → {base} ({merged[:8]}, head {sha[:8]})")
+        self._store.log("release.merge.ok", pr=pr, base=base, sha=merged, head=sha)
+        return MergeResult("merged", pr, base, sha=merged, head=sha)
+
+    def _release_refusals(self, pr: int, view: dict, said: list[dict], sec: list[dict], ci: bool) -> list[str]:
+        """Every rule the PR breaks; empty = it may be merged. `said`: his verdicts; `sec`: Security's;
+        `ci`: a green ci-fast on the head."""
+        why: list[str] = []
+        base = view.get("baseRefName") or ""
+        sha = view.get("headRefOid") or ""
+        if not RM.release_of_branch(base):
+            why.append(f"base {base or '?'} is not release/<x.y.z> nor release/<nature>-<word> "
+                       "(main is the Director's, auto/* is bin/auto-merge's)")
+        if view.get("state") != "OPEN":
+            why.append(f"PR is {str(view.get('state')).lower()}")
+        if view.get("isDraft"):
+            why.append("PR is a draft")
+        if view.get("mergeable") == "CONFLICTING":
+            why.append(f"conflicts with {base or '?'} (rebase it)")
+        if not sha or not ci:
+            why.append(f"no green ci-fast on {sha[:8] or '?'} (bin/verify request {pr})")
+        if sec and sec[-1]["verdict"] == "blocker":
+            b = sec[-1]
+            why.append(f"Sécurité : bloquant de {_iso(b['at'])} sur #{pr} @{b['sha']} toujours ouvert "
+                       f"(tête {sha[:8] or '?'}) : son OK dans une réponse plus récente le lève")
+        return why + VD.merge_refusals(said, pr=pr)
+
+    def _verdicts(self, pr: int) -> list[dict]:
+        """His verdicts on the PR (console /api/pr), oldest first: {verdict, at, file, body}; `at` from
+        the message (its mtime without one)."""
+        inbox, out = self._cfg.inbox, []
+        for f in [*inbox.glob("*.md"), *inbox.glob("to-*/*.md"), *(inbox / "processed").glob("*.md")]:
+            text = self._store.read(f)
+            if f"\npr: {pr}\n" not in text:
+                continue
+            meta, body = StateStore.frontmatter(text)
+            if meta.get("pr") != str(pr) or not meta.get("verdict"):
+                continue
+            try:
+                at = _ts(meta["at"])
+            except (KeyError, ValueError):
+                try:
+                    at = f.stat().st_mtime
+                except OSError:
+                    continue
+            out.append({"verdict": meta["verdict"], "at": at, "file": f.name, "body": body})
+        return sorted(out, key=lambda v: v["at"])
+
+    def _security(self, pr: int) -> list[dict]:
+        """Security's verdicts on the PR, oldest first: {verdict, sha, at, file}, one per
+        `security-<pr>: ok|blocker <sha8>` header line of its answers; `at` is the answer's mtime."""
+        key, out, outbox = f"security-{pr}", [], self._cfg.outbox
+        for f in [*outbox.glob("*.md"), *(outbox / "sent").glob("*.md")]:
+            try:
+                at = f.stat().st_mtime
+            except OSError:
+                continue
+            text = self._store.read(f)
+            if f"\n{key}:" not in text:
+                continue
+            meta, _ = StateStore.frontmatter(text)
+            words = meta.get(key, "").split()
+            if meta.get("from") != "security" or not words or words[0] not in ("ok", "blocker"):
+                continue
+            out.append({"verdict": words[0], "sha": words[1][:8] if len(words) > 1 else "?", "at": at, "file": f.name})
+        return sorted(out, key=lambda v: v["at"])
+
+    def _ci_green(self, pr: int, sha: str) -> bool:
+        """A green `make ci-fast` of `pr` on exactly `sha` in the verification queue's results."""
+        for f in (self._cfg.runtime / "verify" / "results").glob(f"*-pr{pr}-{sha[:8]}.json"):
+            r = self._store.read(f)
+            if isinstance(r, dict) and r.get("pr") == pr and r.get("sha") == sha and r.get("mode") == "fast" and r.get("status") == "green":
+                return True
+        return False
+
+    def _log(self, name: str, line: str) -> None:
+        logs = self._cfg.logs
+        logs.mkdir(parents=True, exist_ok=True)
+        with open(logs / name, "a") as f:
+            f.write(f"{self._clock().astimezone().isoformat(timespec='seconds')} {line}\n")
+
     def _tools(self) -> tuple[Callable, Callable]:
         if self._loc_tools is None:
             sys.path.insert(0, str(self._cfg.inklyne / "scripts" / "loc-history"))
@@ -226,6 +353,14 @@ class PullRequests:
                            "the acceptance criteria need (norms/L5-quality.md)."]
         lines.append(_END)
         return "\n".join(lines)
+
+
+def _ts(s: str) -> float:
+    return datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
+
+
+def _iso(t: float) -> str:
+    return datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 _BEGIN, _END = "<!-- guildery:size -->", "<!-- /guildery:size -->"

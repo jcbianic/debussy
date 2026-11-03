@@ -4,13 +4,18 @@ anything else is refused with every reason, for the governor. gh is stubbed:
 nothing reaches GitHub."""
 import json
 import os
+import sys
 import unittest
 from unittest import mock
 
-from tests.support import load_script, tmp_home
+from tests.support import ROOT, tmp_home
 
-RM = load_script("release-merge")
-from guildery.repository.github_fake import FakeGithub   # noqa: E402  (bin/release-merge put src/ on sys.path)
+sys.path.insert(0, str(ROOT / "src"))
+from guildery.api.cli import release_merge as CLI   # noqa: E402
+from guildery.repository.git import Git   # noqa: E402
+from guildery.repository.github_fake import FakeGithub   # noqa: E402
+from guildery.repository.state_store import StateStore   # noqa: E402
+from guildery.service.pull_requests import Config, PullRequests   # noqa: E402
 
 PR, SHA, OLD = 2350, "0123456789abcdef0123456789abcdef01234567", "fedcba9876543210fedcba9876543210fedcba98"
 APPROVED = "2026-10-08T12:00:00Z"
@@ -19,19 +24,20 @@ APPROVED = "2026-10-08T12:00:00Z"
 class ReleaseMerge(unittest.TestCase):
     def setUp(self):
         self.home = h = tmp_home(self)
-        for g, rel in (("RESULTS", "runtime/verify/results"), ("LOGS", "runtime/logs"),
-                       ("INBOX", "bridge/inbox"), ("OUTBOX", "bridge/outbox"), ("EVENTS", "memory/log/events")):
-            p = mock.patch.object(RM, g, h / rel)
-            p.start()
-            self.addCleanup(p.stop)
         self.view = {"number": PR, "state": "OPEN", "isDraft": False, "mergeable": "MERGEABLE",
                      "baseRefName": "release/1.3.14", "headRefOid": SHA, "mergeCommit": {"oid": "9" * 40}}
         self.fake = FakeGithub("o/inklyne", prs=[self.view])   # the row is the test's: it edits it
-        p = mock.patch.object(RM, "GH", self.fake)
-        p.start()
-        self.addCleanup(p.stop)
+        self.prs = self.service(self.fake)
         self.green(SHA)
         self.says("approve", APPROVED, box="to-governor")
+
+    def service(self, gh) -> PullRequests:
+        h = self.home
+        cfg = Config(home=h, state=h, inklyne=h / "inklyne", repo="o/inklyne", release_branch="release/1.3.14",
+                     runtime=h / "runtime", logs=h / "runtime/logs", inbox=h / "bridge/inbox", outbox=h / "bridge/outbox",
+                     auto_paths=(), max_app_loc=0, max_total_loc=0, max_files=0,
+                     catalogue=h / "operating/routines.json", routine_runs=h / "memory/log/routines.jsonl")
+        return PullRequests(cfg, github=gh, git=Git, store=StateStore(h))
 
     def green(self, sha):
         (self.home / f"runtime/verify/results/1-pr{PR}-{sha[:8]}.json").write_text(
@@ -55,7 +61,7 @@ class ReleaseMerge(unittest.TestCase):
 
     def run_(self, *flags):
         with mock.patch("builtins.print") as out:
-            code = RM.main([str(PR), *flags])
+            code = CLI.main([str(PR), *flags], prs=self.prs)
         return code, " ".join(str(c.args[0]) for c in out.call_args_list)
 
     def merges(self):
@@ -146,8 +152,8 @@ class ReleaseMerge(unittest.TestCase):
         self.assertEqual(self.merges(), [(PR, OLD)])
 
     def test_gh_failure_is_an_error(self):
-        with mock.patch.object(RM, "GH", FakeGithub(fail="HTTP 502")), mock.patch("sys.stderr"):
-            self.assertEqual(RM.main([str(PR)]), 2)
+        with mock.patch("sys.stderr"):
+            self.assertEqual(CLI.main([str(PR)], prs=self.service(FakeGithub(fail="HTTP 502"))), 2)
         [e] = self.events()
         self.assertEqual(e["reasons"], ["error: gh pr view: HTTP 502"])
 
@@ -176,11 +182,9 @@ class ReleaseMerge(unittest.TestCase):
 
     def test_one_answer_on_two_prs_gives_each_its_verdict(self):
         self.security(5, f"security-{PR + 1}: ok {OLD[:8]}", f"security-{PR}: blocker {SHA[:8]}")
-        self.assertEqual([v["verdict"] for v in RM.security(PR)], ["blocker"])
-        self.assertEqual([(v["verdict"], v["sha"]) for v in RM.security(PR + 1)], [("ok", OLD[:8])])
+        # PR's own line is read, not the other's ok.
         self.refused(f"bloquant de 2026-10-08T13:05:00Z sur #{PR} @{SHA[:8]}")
 
     def test_an_answer_without_the_header_line_changes_nothing(self):
         self.security(5)   # « NO-GO #2350 » in prose only: no verdict read
-        self.assertEqual(RM.security(PR), [])
         self.assertEqual(self.run_("--check")[0], 0)
