@@ -74,6 +74,7 @@ from pathlib import Path, PurePosixPath
 from zoneinfo import ZoneInfo
 
 import release_steps as RS
+from guildery.repository.git import Git, GitError   # noqa: E402
 from guildery.repository.github import GhCli   # noqa: E402
 from guildery.domain import verdict as VD   # noqa: E402  (src/ is on sys.path since release_steps)
 from guildery.repository.state_store import StateStore   # RS puts src/ on sys.path
@@ -88,18 +89,25 @@ RANGE_PAIR = re.compile(r"^ {0,3}(?:\d+|-+):\s+[0-9a-f-]+\s+([=!<>])\s+(?:\d+|-+
 
 
 def run(*args, cwd) -> subprocess.CompletedProcess:
+    """The git commands repository.git has no verb for (`branch -f`, `reset --hard`): see the callers."""
     return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True)
 
 
-def rebase(cwd, *args) -> tuple[list[str], str] | None:
-    """`git rebase <args>`: None when it went through; else aborted, and
-    (conflicted files, git's error)."""
-    out = run("rebase", *args, cwd=cwd)
-    if out.returncode == 0:
-        return None
-    files = run("diff", "--name-only", "--diff-filter=U", cwd=cwd).stdout.split()
-    run("rebase", "--abort", cwd=cwd)
-    return files, (out.stderr or out.stdout).strip()[:300]
+def _out(cwd, *args, strip: bool = False) -> str:
+    """stdout of a read-only git command, "" when it fails."""
+    try:
+        return Git(cwd).read(*args, strip=strip)
+    except GitError:
+        return ""
+
+
+def _ok(cwd, *args) -> bool:
+    """Whether a read-only git command exits 0."""
+    try:
+        Git(cwd).read(*args)
+        return True
+    except GitError:
+        return False
 
 
 def alembic_graph(wt, rev: str) -> tuple[dict[str, dict[str, tuple[list[str], str]]], set[str], list[str]]:
@@ -109,14 +117,14 @@ def alembic_graph(wt, rev: str) -> tuple[dict[str, dict[str, tuple[list[str], st
     literals (a tuple: several parents); a file whose aren't is skipped, one
     with no `revision` is not a migration. Nothing is executed."""
     graph, files, unread = {}, set(), []
-    for path in RS.git("ls-tree", "-r", "--name-only", rev, cwd=wt).splitlines():
+    for path in Git(wt).read("ls-tree", "-r", "--name-only", rev).splitlines():
         p = PurePosixPath(path)
         if p.suffix != ".py" or p.parent.name != "versions":
             continue
         files.add(path)
         ids = {}
         try:
-            for n in ast.parse(RS.git("show", f"{rev}:{path}", cwd=wt)).body:
+            for n in ast.parse(Git(wt).read("show", f"{rev}:{path}")).body:
                 target = n.target if isinstance(n, ast.AnnAssign) else n.targets[0] if isinstance(n, ast.Assign) else None
                 if isinstance(target, ast.Name) and target.id in ("revision", "down_revision"):
                     ids[target.id] = ast.literal_eval(n.value)
@@ -194,7 +202,7 @@ def changed_lines(wt, a: str, b: str, path: str) -> list[str]:
     content line that itself starts with `++` or `--` is never taken for a
     header."""
     out, body = [], False
-    for x in run("diff", "-U0", "--no-renames", "--no-color", "--no-ext-diff", a, b, "--", path, cwd=wt).stdout.split("\n"):
+    for x in _out(wt, "diff", "-U0", "--no-renames", "--no-color", "--no-ext-diff", a, b, "--", path).split("\n"):
         if x.startswith("@@"):
             body = True
         elif body and x[:1] in ("+", "-"):
@@ -219,25 +227,24 @@ def reparent_check(wt, old: str, base: str = "origin/main") -> tuple[list[str], 
     checked, its diff to the rebase); no problem: pushable, that HEAD's tree
     and none read later (improve-2026-10-26-d3). The worktree ends at HEAD,
     or at `old` when the rebase conflicts."""
-    if run("status", "--porcelain", "--untracked-files=no", cwd=wt).stdout.strip():
+    if _out(wt, "status", "--porcelain", "--untracked-files=no", strip=True):
         return ["le worktree a des changements non commités"], {}, "", "", ""
-    new = RS.git("rev-parse", "HEAD", cwd=wt)
-    if run("merge-base", "--is-ancestor", base, new, cwd=wt).returncode != 0:
+    new = Git(wt).read("rev-parse", "HEAD")
+    if not _ok(wt, "merge-base", "--is-ancestor", base, new):
         return [f"HEAD ne contient pas {base} : refaire le rebase"], {}, "", "", ""
-    RS.git("checkout", "-q", "--detach", old, cwd=wt)
-    stop = rebase(wt, base)
+    Git(wt).detach(old)
+    stop = Git(wt).rebase(base)
     if stop:
-        files, err = stop
-        return [f"le rebase de {old[:9]} sur {base}, refait par le script, est en conflit ({', '.join(files) or err}) : "
+        return [f"le rebase de {old[:9]} sur {base}, refait par le script, est en conflit ({', '.join(stop.files) or stop.error}) : "
                 "un rebase résolu à la main ne se re-parente pas"], {}, "", "", ""
-    rebased = RS.git("rev-parse", "HEAD", cwd=wt)
-    RS.git("checkout", "-q", "--detach", new, cwd=wt)
+    rebased = Git(wt).read("rev-parse", "HEAD")
+    Git(wt).detach(new)
     before, after = fork(wt, rebased, base), fork(wt, new, base)
     problems, base_files = list(before["problems"]), before["base_files"]
-    names = RS.git("diff", "--name-only", "--no-renames", base, new, cwd=wt).splitlines()
+    names = Git(wt).read("diff", "--name-only", "--no-renames", base, new).splitlines()
     problems += [f"{p} n'est plus celle de {base}, une migration de main" for p in names if p in base_files]
     roots = {before["graph"][d][s["root"]][1]: s for d, s in before["shape"].items()}
-    for path in RS.git("diff", "--name-only", "--no-renames", rebased, new, cwd=wt).splitlines():
+    for path in Git(wt).read("diff", "--name-only", "--no-renames", rebased, new).splitlines():
         if path in base_files:
             if path not in names:   # else said above
                 problems.append(f"{path} : la release édite cette migration de main et HEAD la remet à l'octet de {base}, "
@@ -245,8 +252,8 @@ def reparent_check(wt, old: str, base: str = "origin/main") -> tuple[list[str], 
             continue
         kind, s = "migration", roots.get(path)
         if s is None:
-            kind, body = "test", run("show", f"{new}:{path}", cwd=wt)
-            s = next((s for s in roots.values() if body.returncode == 0 and s["root"] in body.stdout
+            kind, body = "test", _out(wt, "show", f"{new}:{path}")
+            s = next((s for s in roots.values() if s["root"] in body
                       and any("test" in part for part in PurePosixPath(path).parts)), None)
         if s is None:
             problems.append(f"touche {path}, ni la racine des migrations de la release ni son test")
@@ -268,7 +275,7 @@ def reparent_check(wt, old: str, base: str = "origin/main") -> tuple[list[str], 
         base_revs = before["base_graph"].get(d, {})
         s["skipped"] = sorted(ancestors(base_revs, [s["main"]]) - ancestors(base_revs, s["parents"])) if s["main"] else []
     problems += [f"{len(h)} têtes Alembic dans {d} ({', '.join(h)})" for d, h in after["forks"].items()]
-    return problems, before["shape"], rebased, new, run("diff", "--no-color", "--no-ext-diff", rebased, new, cwd=wt).stdout
+    return problems, before["shape"], rebased, new, _out(wt, "diff", "--no-color", "--no-ext-diff", rebased, new)
 
 
 def reparent(version: str, old: str, *, wt) -> dict:
@@ -293,29 +300,29 @@ def reparent(version: str, old: str, *, wt) -> dict:
     read before main; status done with `what` for `done` and `left`, `head`
     the pushed commit."""
     br = RS.branch(version)
-    RS.git("fetch", "-q", "origin", "main", br, cwd=wt)
+    Git(wt).fetch("main", br)
     problems, shape, rebased, checked, diff = reparent_check(wt, old)
     status, new = ("refused" if problems else "done"), rebased
     roots = ", ".join(f"{s['root']} ← {s['main']}" for s in shape.values())
-    if not problems and RS.git("rev-parse", f"{checked}^{{tree}}", cwd=wt) != RS.git("rev-parse", f"{rebased}^{{tree}}", cwd=wt):
-        made = run("commit-tree", f"{checked}^{{tree}}", "-p", rebased, "-m",
-                   f"Re-parent the release's Alembic root on main's head ({roots})\n\n"
-                   f"release_sync.py reparent {version}: old {old}, rebased on origin/main {rebased}", cwd=wt)
-        if made.returncode != 0:
-            status, problems = "failed", [f"commit-tree refusé : {(made.stderr or made.stdout).strip()[:200]}"]
-        new = made.stdout.strip()
+    if not problems and Git(wt).read("rev-parse", f"{checked}^{{tree}}") != Git(wt).read("rev-parse", f"{rebased}^{{tree}}"):
+        try:
+            new = Git(wt).read("commit-tree", f"{checked}^{{tree}}", "-p", rebased, "-m",
+                               f"Re-parent the release's Alembic root on main's head ({roots})\n\n"
+                               f"release_sync.py reparent {version}: old {old}, rebased on origin/main {rebased}")
+        except GitError as e:
+            status, problems, new = "failed", [f"commit-tree refusé : {e.stderr.strip()[:200]}"], ""
     if not problems:
-        push = run("push", "-q", f"--force-with-lease={br}:{old}", "origin", f"{new}:refs/heads/{br}", cwd=wt)
-        if push.returncode != 0:
-            status, problems = "failed", [f"push --force-with-lease refusé : {push.stderr.strip()[:200]}"]
+        refused = Git(wt).push(new, br, expect=old)
+        if refused is not None:
+            status, problems = "failed", [f"push --force-with-lease refusé : {refused[:200]}"]
     if problems:
         why = f"{br} : re-parentage refusé ({' ; '.join(problems)}) ; worktree remis à {old[:9]}, rien poussé"
-        run("checkout", "-q", "--detach", old, cwd=wt)
+        Git(wt).detach(old)
         event("release.reparent", version=version, old=old, new=old, left=[why])
         return {"status": status, "head": old, "why": why}
-    run("checkout", "-q", "--detach", new, cwd=wt)
+    Git(wt).detach(new)
     moved = None
-    if run("show-ref", "--verify", "--quiet", f"refs/heads/{br}", cwd=wt).returncode == 0:
+    if _ok(wt, "show-ref", "--verify", "--quiet", f"refs/heads/{br}"):
         moved = run("branch", "-f", br, new, cwd=wt)
     what = (f"{br} : migration re-parentée ({roots}), contrôle `release_sync.py reparent` passé, push --force-with-lease "
             + ("du rebase refait par le script, tel quel" if new == rebased
@@ -326,7 +333,7 @@ def reparent(version: str, old: str, *, wt) -> dict:
                                      "L5 § Protected paths)", "who": "governor", "refs": []}]
     if moved is not None and moved.returncode != 0:
         msg = (moved.stderr or moved.stdout).strip()[:400]   # git's message names the worktree: cut at 200 it lost that path (French git, /private/var)
-        n = run("cherry", new, br, cwd=wt).stdout.split().count("+")
+        n = _out(wt, "cherry", new, br).split().count("+")
         s = "s" if n > 1 else ""
         left.append({"check": "other", "why": (f"la branche locale {br} porte {n} commit{s} non poussé{s} (git cherry {new[:9]} {br}) "
                                                f"et une autre worktree la tient : ne jamais la pousser par son nom ; {msg}" if n
@@ -403,10 +410,11 @@ def verify(n: int) -> str:
 
 def review_holds(old: str, prev: str, new: str, cur: str, cwd) -> tuple[bool, str]:
     """(`=` on every commit, what range-diff said) between the PR before and after."""
-    out = run("range-diff", f"{old}..{prev}", f"{new}..{cur}", cwd=cwd)
-    if out.returncode != 0:
-        return False, f"range-diff a échoué : {out.stderr.strip()[:200]}"
-    marks = [m[1] for line in out.stdout.splitlines() if (m := RANGE_PAIR.match(line))]
+    try:
+        out = Git(cwd).read("range-diff", f"{old}..{prev}", f"{new}..{cur}")
+    except GitError as e:
+        return False, f"range-diff a échoué : {e.stderr.strip()[:200]}"
+    marks = [m[1] for line in out.splitlines() if (m := RANGE_PAIR.match(line))]
     if all(k == "=" for k in marks):
         return True, f"« = » sur {len(marks)} commit(s)"
     return False, ", ".join(f"{marks.count(k)} « {k} »" for k in "=!<>" if k in marks)
@@ -430,7 +438,7 @@ def watched(files: list[str]) -> list[str]:
 
 def main_sha(wt) -> str:
     """origin/main's sha in the worktree (the one sync() just fetched), "" if none."""
-    return run("rev-parse", "-q", "--verify", "origin/main", cwd=wt).stdout.strip()
+    return _out(wt, "rev-parse", "-q", "--verify", "origin/main", strip=True)
 
 
 def keep_wall(version: str, res: dict) -> None:
@@ -464,8 +472,11 @@ def wall_unchanged(version: str, res: dict, wt) -> str:
     if res.get("status") != "conflict" or res.get("head") != head or sorted(res.get("files") or []) != sorted(files):
         return ""
     now = main_sha(wt)
-    diff = run("diff", "--name-only", main, now, "--", *watched(files), cwd=wt) if now else None
-    if diff is None or diff.returncode != 0 or diff.stdout.strip():
+    try:
+        changed = Git(wt).read("diff", "--name-only", main, now, "--", *watched(files)) if now else None
+    except GitError:
+        changed = None
+    if changed is None or changed:
         return ""
     return (f"mur inchangé depuis {w.get('at') or '?'} : {RS.branch(version)} à {head[:9]}, "
             f"bute sur {', '.join(files)}, que main n'a pas touchés ({main[:9]} → {now[:9]}) ; pas de session")
@@ -475,14 +486,13 @@ def sync_pr(p: dict, br: str, old: str, new: str, checkout: str, done: list, lef
     n, head = p["number"], p.get("headRefName") or ""
     path = Path(checkout) / ".claude/worktrees" / head
     try:
-        RS.git("fetch", "-q", "origin", f"+refs/heads/{head}:refs/remotes/origin/{head}", cwd=checkout)
-        if not path.is_dir():
-            RS.git("worktree", "add", "-q", str(path), head, cwd=checkout)
-        prev, there = RS.git("rev-parse", "HEAD", cwd=path), RS.git("rev-parse", f"origin/{head}", cwd=path)
+        Git(checkout).fetch(f"+refs/heads/{head}:refs/remotes/origin/{head}")
+        Git(checkout).worktree(path, head, branch=True)
+        prev, there = Git(path).read("rev-parse", "HEAD"), Git(path).read("rev-parse", f"origin/{head}")
     except RuntimeError as e:
         left.append({"check": "rebase", "why": f"#{n} ({head}) : worktree indisponible : {e}", "who": "governor", "refs": [n]})
         return False
-    if run("status", "--porcelain", "--untracked-files=no", cwd=path).stdout.strip():
+    if _out(path, "status", "--porcelain", "--untracked-files=no", strip=True):
         left.append({"check": "rebase", "why": f"#{n} : son worktree {path} a des changements non commités, pas rebasée",
                      "who": "governor", "refs": [n]})
         return False
@@ -490,26 +500,25 @@ def sync_pr(p: dict, br: str, old: str, new: str, checkout: str, done: list, lef
         left.append({"check": "rebase", "why": f"#{n} : son worktree est à {prev[:9]}, pas à origin/{head} ({there[:9]}), pas rebasée",
                      "who": "governor", "refs": [n]})
         return False
-    if run("merge-base", "--is-ancestor", new, "HEAD", cwd=path).returncode == 0:
+    if _ok(path, "merge-base", "--is-ancestor", new, "HEAD"):
         done.append({"check": "rebase", "what": f"#{n} ({head}) déjà sur {br} ({new[:9]}), rien poussé", "refs": [n]})
         return False
     try:
-        base = RS.git("merge-base", "HEAD", old, cwd=path)
+        base = Git(path).read("merge-base", "HEAD", old)
     except RuntimeError as e:
         left.append({"check": "rebase", "why": f"#{n} : pas de base commune avec {old[:9]} : {e}", "who": "governor", "refs": [n]})
         return False
-    stop = rebase(path, "--onto", new, base)
+    stop = Git(path).rebase(new, base=base)
     if stop:
-        files, err = stop
-        left.append({"check": "rebase", "why": (f"#{n} : rebase --onto {br} en conflit dans {', '.join(files)} ; abandonné, rien poussé"
-                                                if files else f"#{n} : rebase --onto {br} a échoué : {err}"),
+        left.append({"check": "rebase", "why": (f"#{n} : rebase --onto {br} en conflit dans {', '.join(stop.files)} ; abandonné, rien poussé"
+                                                if stop.files else f"#{n} : rebase --onto {br} a échoué : {stop.error}"),
                      "who": "governor", "refs": [n]})
         return False
-    cur = RS.git("rev-parse", "HEAD", cwd=path)
-    push = run("push", "-q", f"--force-with-lease={head}:{prev}", "origin", f"HEAD:{head}", cwd=path)
-    if push.returncode != 0:
-        run("reset", "-q", "--hard", prev, cwd=path)   # clean at prev before: as found
-        left.append({"check": "rebase", "why": f"#{n} : push --force-with-lease refusé : {push.stderr.strip()[:200]}",
+    cur = Git(path).read("rev-parse", "HEAD")
+    refused = Git(path).push("HEAD", head, expect=prev)
+    if refused is not None:
+        run("reset", "-q", "--hard", prev, cwd=path)   # the branch is checked out here: clean at prev before, as found (no Git verb)
+        left.append({"check": "rebase", "why": f"#{n} : push --force-with-lease refusé : {refused[:200]}",
                      "who": "governor", "refs": [n]})
         return False
     done.append({"check": "rebase", "what": f"#{n} ({head}) rebasée --onto {br}, push --force-with-lease : {prev[:9]} → {cur[:9]}",
@@ -535,17 +544,16 @@ def sync(version: str, old: str, *, wt, checkout: str, repo: str) -> dict:
     the request waits for the next tick)."""
     br = RS.branch(version)
     prs = open_prs(repo, br)
-    RS.git("fetch", "-q", "origin", "main", br, cwd=wt)
-    RS.git("checkout", "-q", "--detach", old, cwd=wt)
-    behind = RS.git("rev-list", "--count", "HEAD..origin/main", cwd=wt)
-    stop = rebase(wt, "origin/main")
+    Git(wt).fetch("main", br)
+    Git(wt).detach(old)
+    behind = Git(wt).read("rev-list", "--count", "HEAD..origin/main")
+    stop = Git(wt).rebase("origin/main")
     if stop:
-        files, err = stop
-        why = (f"{br} : git rebase origin/main en conflit dans {', '.join(files)} ; abandonné, rien poussé, aucune PR touchée"
-               if files else f"{br} : git rebase origin/main a échoué : {err}")
+        why = (f"{br} : git rebase origin/main en conflit dans {', '.join(stop.files)} ; abandonné, rien poussé, aucune PR touchée"
+               if stop.files else f"{br} : git rebase origin/main a échoué : {stop.error}")
         event("release.sync", version=version, old=old, new=old, prs=[], left=[why])
-        return {"status": "conflict" if files else "failed", "head": old, "files": files, "why": why}
-    new = RS.git("rev-parse", "HEAD", cwd=wt)
+        return {"status": "conflict" if stop.files else "failed", "head": old, "files": stop.files, "why": why}
+    new = Git(wt).read("rev-parse", "HEAD")
     if new == old:
         done = [{"check": "rebase", "what": f"{br} déjà à jour sur origin/main, rien poussé", "refs": []}]
     else:
@@ -558,14 +566,14 @@ def sync(version: str, old: str, *, wt, checkout: str, repo: str) -> dict:
                    + (f"pas re-parentable par la session : {' ; '.join(f['problems'])}" if f["problems"]
                       else f"re-parentable ({shape}) par `release_sync.py reparent`")
                    + " ; abandonné, rien poussé, aucune PR touchée")
-            run("checkout", "-q", "--detach", old, cwd=wt)
+            Git(wt).detach(old)
             event("release.sync", version=version, old=old, new=old, prs=[], left=[why])
             return {"status": "conflict", "head": old, "files": f["release"], "why": why}
         unread = f["unread"]
-        push = run("push", "-q", f"--force-with-lease={br}:{old}", "origin", f"HEAD:{br}", cwd=wt)
-        if push.returncode != 0:
-            why = f"{br} : push --force-with-lease refusé ({old[:9]} → {new[:9]}) : {push.stderr.strip()[:200]}"
-            run("checkout", "-q", "--detach", old, cwd=wt)
+        refused = Git(wt).push("HEAD", br, expect=old)
+        if refused is not None:
+            why = f"{br} : push --force-with-lease refusé ({old[:9]} → {new[:9]}) : {refused[:200]}"
+            Git(wt).detach(old)
             event("release.sync", version=version, old=old, new=old, prs=[], left=[why])
             return {"status": "failed", "head": old, "files": [], "why": why}
         done = [{"check": "rebase", "what": f"{br} rebasée sur origin/main ({behind} commit(s) de retard), "

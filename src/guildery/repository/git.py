@@ -62,7 +62,7 @@ class Git:
         created, or if it exists moved to `rev` (detached). A stale registration of a deleted folder is pruned.
         Returns `path`."""
         path = Path(path)
-        if (path / ".git").exists():
+        if path.is_dir():
             if not branch:
                 Git(path, exe=self.exe, timeout=self.timeout).detach(rev)
             return path
