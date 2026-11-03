@@ -329,7 +329,7 @@ class Read(Case):
         ov = self.talk.overview()
         a = ov.asks[0]
         self.assertEqual((a.brief, a.redo, a.reply.text, a.reply.handled), ({"key": ask.key, "title": "T"}, True, "A", False))
-        self.assertEqual(ov.closed, ("2026-10-01 Vieille (answered A)",))
+        self.assertEqual([(c.date, c.raw) for c in ov.closed], [("2026-10-01", "2026-10-01 Vieille (answered A)")])
         self.assertEqual([(r.id, r.name) for r in ov.recipients], [("governor", "Maestro"), ("product", "Produit"), ("tech", "Tech"), ("ops", "AIOps")])
 
     def test_a_card_for_another_key_is_not_believed(self):

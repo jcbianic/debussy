@@ -167,7 +167,7 @@ class Recipient:
 @dataclass(frozen=True)
 class Overview:
     asks: tuple
-    closed: tuple            # the last closed asks' raw text, newest first
+    closed: tuple            # the last 8 closed asks (Ask without reply, card or redo), newest first
     threads: tuple           # ThreadRow, most recently active first
     recipients: tuple
 
@@ -382,7 +382,8 @@ class Talk:
         asks = tuple(Ask(a["key"], a["date"], a["question"], tuple((o["key"], o["label"]) for o in a["options"]), a["context"],
                          a["raw"], answered.get(a["key"]), (self._briefs / f"{a['key']}.redo").exists(), self._card(a["key"]))
                      for a in parsed["open"])
-        return Overview(asks, tuple(a["raw"] for a in parsed["closed"]), self._threads(msgs), tuple(self._recipients()))
+        closed = tuple(Ask(a["key"], a["date"], a["question"], (), a["context"], a["raw"], None, False, None) for a in parsed["closed"])
+        return Overview(asks, closed, self._threads(msgs), tuple(self._recipients()))
 
     def thread(self, id: str) -> Thread | None:
         """The messages of one conversation, oldest first; None for a malformed id or a thread with no
