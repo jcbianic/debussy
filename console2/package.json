@@ -1,5 +1,6 @@
 {
-  "name": "debussy-console-proto",
+  "name": "guildery-console2",
+  "description": "La console Guildery (Nuxt 4, Nuxt UI) : un relais de la passerelle Python, sans règle métier.",
   "private": true,
   "type": "module",
   "scripts": {
