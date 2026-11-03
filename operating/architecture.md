@@ -58,7 +58,7 @@ par lecture de `src/guildery/**`, de `bin/` et de `tests/`. Il remplace `departm
 
 **Le test qui l'impose : `tests/test_architecture.py`.** Il parcourt `src/guildery/**/*.py` avec `ast`, résout les imports relatifs, et
 échoue sur tout import hors de la table ci-dessus ou, pour `domain`, sur tout import non standard
-(`sys.stdlib_module_names`). Il vérifie aussi que les quatre dossiers existent et que sa propre détection voit un import interdit
+(`sys.stdlib_module_names`). Il vérifie aussi que la passerelle de la console v2 (`console2/gateway/guildery_gateway/`, appelant du paquet comme l'`api`) n'importe aucun module privé `_` d'un service et ne touche `repository` que dans la limite d'un cliquet (`GATEWAY_REPOSITORY_REACH`, fichier par fichier, jamais relevé), et que les quatre dossiers existent et que sa propre détection voit un import interdit
 (cinq cas). Il est dans le noyau de `bin/test --fast`. Il contrôle aussi le plafond de 7 verbes publics par classe (tableau explicite `VERB_EXCEPTIONS`, cliquet) et l'accès aux privés d'un autre module.
 
 Convention de profondeur : un module profond a une petite interface (6 à 7 verbes publics) et garde le reste privé (`_`). Un module
@@ -252,6 +252,7 @@ Aucune de ces entorses n'est excusée ; les plafonds de verbes sont verrouillés
 - `Verifier` et `PullRequests` sont composés de mixins privés (`_Worker`, `_Prepare` ; `_Merging`, `_Sizing`, `_TestRuns`) qui lisent les attributs de la classe d'entrée : un découpage par cohésion, pas encore des objets à interface propre.
 
 **Couches et privés** :
+- La passerelle (`console2/gateway/guildery_gateway/`) construit encore elle-même des objets de `repository` (`StateStore`, `Settings`, `GhCli`, `Git`, `ClaudeCli`, `Discord`) dans 14 modules, 30 imports : le cliquet `GATEWAY_REPOSITORY_REACH` de `tests/test_architecture.py` les liste ; la cible est zéro (un service porte la règle et ses ports, la passerelle traduit le contrat).
 - `service/converse.py` ne lit plus les privés de `service/talk.py` : la logique partagée est dans `service/_threads.py` (`Threads`, `real_parts`) ; `tests/test_architecture.py` vérifie par ast qu'aucun module ne lit un `self.<attr>._x` ni un `Module._x` d'un autre (la seule exception : `self._o`, le propriétaire d'un module-assistant privé).
 - `service/proposal_flow.py` (832 lignes) et `service/sessions.py` (808) sont les deux plus gros modules restants. `service/pull_requests.py` (184 lignes, découpé en privés de 140 à 500), `service/release_flow.py` (133) et `service/_gh_sync.py` (187) sont des façades sur des parties privées (aucune ne dépasse 430 lignes) ; les crochets de test de `ReleaseFlow` (`_open`, `_view`) et de `GhSync` (`_releases`, `_archive`…) restent des méthodes de la façade qui délèguent.
 - `repository/settings.py` (492 lignes) réimplémente en Python l'interprétation de `guildery.conf` (un fichier bash) : les deux doivent rester d'accord, sans test d'équivalence automatique.
