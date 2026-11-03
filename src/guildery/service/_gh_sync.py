@@ -10,7 +10,6 @@ processes park a release once), and `runtime/console-gh.json` is rewritten with 
 """
 from __future__ import annotations
 
-import json
 import re
 import threading
 import time
@@ -25,13 +24,10 @@ from guildery.repository.github import Github, GithubError
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import StateStore
 from guildery.service._gh_archive import Archive
-from guildery.service._gh_common import ARCHIVES, CACHE_FILE, PARIS
+from guildery.service._gh_common import CACHE_FILE, DONE_FIELDS, _guildery_review, _linked_issues, _names, _tldr
 from guildery.service._gh_diff import Diff
 from guildery.service._gh_facts import Facts
-
-
-DONE_FIELDS = ("number,title,baseRefName,headRefName,headRefOid,mergeCommit,url,additions,deletions,mergedAt,"
-               "closingIssuesReferences,body,milestone,labels")
+from guildery.service._gh_lots import Lots
 
 
 OPEN_PRS_QUERY = """
@@ -46,21 +42,6 @@ query($q: String!) { search(query: $q, type: ISSUE, first: 100) { nodes { ... on
       ... on StatusContext { context state } } } } } } }
   comments(last: 30) { nodes { body createdAt url } }
 } } } }"""
-
-
-AUTO_BRANCH = re.compile(r"auto/(\d{4}-\d{2}-\d{2}(?:-\d+)?)")
-
-
-AUTO_VERSION = re.compile(r"auto-\d{4}-\d{2}-\d{2}(?:-\d+)?")
-
-
-DEPS_BRANCH = re.compile(r"deps/(\d{4}-\d{2})")
-
-
-DEPENDABOT_HEAD = re.compile(r"dependabot/[^/]+/(frontend|backend)/")   # the lot bin/tick deps_wake takes: frontend and backend only
-
-
-PRIORITY = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 
 
 MOVED_KEEP_S = 3600     # a merged PR that release-moves.json files under another branch is read again after an hour
@@ -88,27 +69,6 @@ def _one_line(s: Any, n: int = 160) -> str:
     return re.sub(r"\s+", " ", str(s or "")).strip()[:n]
 
 
-def _names(p: dict) -> list[str]:
-    return [x["name"] for x in p.get("labels") or [] if x.get("name")]
-
-
-def _ts(s: Any) -> datetime | None:
-    try:
-        d = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return d if d.tzinfo else d.replace(tzinfo=PARIS)
-
-
-def _linked_issues(p: dict) -> list[int]:
-    """Issues a PR works on: closingIssuesReferences (only filled onto the default branch), `Closes #N` in the body, the number at the head of the branch."""
-    nums = {i["number"] for i in p.get("closingIssuesReferences") or []}
-    nums |= {int(n) for n in re.findall(r"(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?|part of)\s+#(\d+)", p.get("body") or "")}
-    if m := re.match(r"(\d{3,5})-", p.get("headRefName") or ""):
-        nums.add(int(m.group(1)))
-    return sorted(nums - {p.get("number")})
-
-
 def _stacked(br: str, open_prs: list[dict]) -> list[tuple[dict, int | None]]:
     """A branch's open PRs, then those stacked on them (base = the head of a PR already here): [(PR, the PR it stacks on or None)]."""
     stack: dict[str, int | None] = {br: None}
@@ -118,25 +78,6 @@ def _stacked(br: str, open_prs: list[dict]) -> list[tuple[dict, int | None]]:
             members[p["number"]] = (p, stack[p["baseRefName"]])
             stack.setdefault(p["headRefName"], p["number"])
     return list(members.values())
-
-
-def _guildery_review(comments: list) -> dict | None:
-    revs = [c for c in comments or [] if re.match(r"^\s*#*\s*Guildery review", c.get("body") or "", re.I)]
-    if not revs:
-        return None
-    c = revs[-1]
-    body = c.get("body") or ""
-    m = re.search(r"^.*verdict.*$", body, re.I | re.M)
-    needs_fixes = bool(re.search(r"verdict.*needs fixes", body, re.I))
-    base = None if needs_fixes else re.search(r"^.*verdict.*blocked by base.*$", body, re.I | re.M)   # « blocked by base — release/x @ <head>, attend #N »
-    wait = re.findall(r"#\d+", base.group(0)) if base else []
-    return {"at": c.get("createdAt"), "needs_fixes": needs_fixes, "base_blocked": bool(base), "base_wait": wait[-1] if wait else "",
-            "verdict": re.sub(r"[*_`#>]+", "", m.group(0)).strip()[:200] if m else "", "url": c.get("url")}
-
-
-def _tldr(body: str) -> str:
-    m = re.search(r"(?:^|\n)[ \t>*_#]*TL;?DR[*_:\s]*(.+?)(?:\n\s*\n|\n#|$)", body or "", re.I | re.S)
-    return re.sub(r"\s+", " ", m.group(1)).strip(" —-:*_")[:400] if m else ""
 
 
 def _size_box(body: str) -> str:
@@ -315,6 +256,7 @@ class GhSync:
         self._diffr = Diff(self)
         self._facts = Facts(self)
         self._arch = Archive(self)
+        self._lotsr = Lots(self)
 
     def refresh(self, wait: bool = True) -> str:
         """Read GitHub again, park the releases merged into main, rewrite the cache. The error of the read, "" when it succeeded; `wait` off: a read already
@@ -388,18 +330,6 @@ class GhSync:
             if v and v.get("number"):
                 out[v["number"]] = {"state": v["state"], "milestone": (v.get("milestone") or {}).get("title", "")}
         return out
-
-    def _lot_issues(self, nums: set[int]) -> list[dict]:
-        """The issues of a lot as `issue list` gives a release's (number, title, state, labels, url, body, comments): one GraphQL call, aliases."""
-        if not nums:
-            return []
-        data = self._graphql(" ".join(
-            f"n{n}: issueOrPullRequest(number: {n}) {{ ... on Issue {{ number title state url body labels(first: 20) {{ nodes {{ name }} }}"
-            f" comments(last: 30) {{ nodes {{ body }} }} }} }}" for n in sorted(nums)[:100]))
-        out = [{"number": v["number"], "title": v["title"], "state": v["state"], "labels": v["labels"]["nodes"], "url": v["url"],
-                "body": v.get("body") or "", "comments": (v.get("comments") or {}).get("nodes") or []}
-               for v in ((data.get("data") or {}).get("repository") or {}).values() if v and v.get("number")]
-        return sorted(out, key=lambda i: i["number"])
 
     def _release_prs(self, br: str, moves: dict) -> list[dict]:
         """The merged PRs of a branch, newest first, read by their base (never a window of the latest created); release-moves.json files merged PRs whose
@@ -541,156 +471,13 @@ class GhSync:
             r["foreign"] = {str(n): foreign[n] for p in r["prs"] for n in p["issues"] if n in foreign}
         # The provisional names after the numbers, the oldest launched first (their milestone's creation).
         releases.sort(key=lambda r: _version_key(r["version"], (r["milestone"] or {}).get("created") or ""))
-        releases += self._lots(open_prs, shipped) + self._deps(open_prs, shipped)
+        releases += self._lotsr.lots(open_prs, shipped) + self._lotsr.deps(open_prs, shipped)
         taken = {b.removeprefix("release/") for b in branches} | {m["title"].lstrip("v") for m in milestones or []}
         return releases, {"taken": sorted(taken)}
 
-    def _lot_key(self, lot: str) -> tuple[str, int]:
-        return lot[:10], int(lot[11:] or 1)
-
-    def _lot_closed(self, version: str) -> bool:
-        return (self._home / f"runtime/auto-lots/{version}.closed").exists()
-
-    def _lot_marker(self, version: str) -> dict | None:
-        """A directed lot's marker {direction, routines, by, at}; None for a default lot. An unreadable marker still makes the lot directed."""
-        p = self._home / f"runtime/auto-lots/{version}.json"
-        if not p.exists():
-            return None
-        d = self._store.read(p)
-        d = d if isinstance(d, dict) else {}
-        ids = d.get("routines") if isinstance(d.get("routines"), list) else []
-        return {"direction": d["direction"] if isinstance(d.get("direction"), str) else "",
-                "routines": [r for r in ids if isinstance(r, str)], "by": str(d.get("by") or ""), "at": str(d.get("at") or "")}
-
-    def _reset_day(self) -> str | None:
-        """The day (Paris) of the coming weekly reset, as bin/tick dates the lots of the week; None while the quota has never been read."""
-        usage = self._store.read("runtime/usage.json")
-        at = _ts(((usage or {}).get("seven_day") or {}).get("resets_at") or "") if isinstance(usage, dict) else None
-        return at.astimezone(PARIS).date().isoformat() if at else None
-
-    def _directed_lots(self, day: str | None) -> dict[str, dict]:
-        """The open directed lots of this week (the reset unknown: dated today or later): lot id -> marker."""
-        today = self._clock().astimezone(PARIS).date().isoformat()
-        out = {}
-        for f in (self._home / "runtime/auto-lots").glob("auto-*.json"):
-            lid = f.name[5:-5]
-            live = (lid[:10] == day if day else lid[:10] >= today) and not self._lot_closed(f"auto-{lid}")
-            if AUTO_BRANCH.fullmatch(f"auto/{lid}") and live:
-                out[lid] = self._lot_marker(f"auto-{lid}") or {"direction": "", "routines": []}
-        return out
-
-    def _routine_runs(self) -> list[dict]:
-        out = []
-        for line in self._store.read("memory/log/routines.jsonl").splitlines():
-            try:
-                r = json.loads(line)
-            except ValueError:
-                continue
-            if isinstance(r, dict) and r.get("date"):
-                out.append(r)
-        return out
-
-    def _run_lot(self, run: dict, pr_day: dict, days: list[str]) -> str | None:
-        """The lot of one routine run: the auto/<lot> its session was spawned on, else the lot holding its PR, else the first lot dated on or after the run's day."""
-        sid = str(run.get("session") or "")
-        if re.fullmatch(r"[0-9a-f]{6,36}", sid):
-            for f in (self._home / "runtime/sessions").glob(f"{sid}*.json"):
-                rec = self._store.read(f)
-                m = AUTO_BRANCH.fullmatch(str((rec or {}).get("release") or "")) if isinstance(rec, dict) else None
-                if m:
-                    return m[1]
-        if run.get("pr") in pr_day:
-            return pr_day[run["pr"]]
-        day = str(run.get("date"))[:10]
-        return next((d for d in days if day <= d[:10]), None)
-
-    def _lots(self, open_prs: list[dict], shipped: dict) -> list[dict]:
-        """The open auto/<date>[-<n>] lots, oldest first, and one merged into main until `_archive` parks it. Its merged PRs come from their own list (the
-        branch's base), its open ones are stacked as for a release. An open directed lot is listed before its branch is cut (0 PR)."""
-        refs = self._github.api(f"repos/{self._repo}/git/matching-refs/heads/auto/")
-        heads = {b: (r.get("object") or {}).get("sha", "") for r in refs or [] if AUTO_BRANCH.fullmatch(b := r["ref"].removeprefix("refs/heads/"))}
-        ids = {AUTO_BRANCH.fullmatch(b)[1] for b in list(heads) + list(shipped) if AUTO_BRANCH.fullmatch(b)}   # type: ignore[index]
-        ids |= set(self._directed_lots(self._reset_day()))
-        lots: dict[str, dict] = {}
-        for lid in sorted(ids, key=self._lot_key):
-            br, v = f"auto/{lid}", f"auto-{lid}"
-            if self._arch.archived(v):
-                continue
-            to_main = next((p for p in open_prs if p["headRefName"] == br and p["baseRefName"] == "main"), None)
-            merged_main = None if to_main else shipped.get(br)
-            cut = br in heads or merged_main
-            merged = self._github.prs(base=br, state="merged", limit=200, fields=DONE_FIELDS) if cut else []
-            mark = self._lot_marker(v) or {"direction": "", "routines": []}
-            lots[lid] = {"branch": br, "version": v, "kind": "auto", "date": lid[:10],
-                         "head": heads.get(br) or (merged_main or {}).get("headRefOid", ""), "milestone": None,
-                         "issues": [], "prs": self._stacked_rows(br, open_prs) + [self._merged_row(p) for p in merged or []],
-                         "vs_main": self._vs_main(br, merged_main) if cut else {"error": "branche pas encore coupée de main : au premier concert du lot"},
-                         **self._main_prs(to_main, merged_main), "ship_facts": {}, "foreign": {}, "runs": [],
-                         "direction": mark["direction"], "routines": mark["routines"]}
-        archived = {p.name.removesuffix(".release.json") for p in (self._home / ARCHIVES).glob("auto-*.release.json")}
-        every = sorted(ids | {a[5:] for a in archived if AUTO_VERSION.fullmatch(a)}, key=self._lot_key)
-        pr_day = {p["number"]: d for d, lot in lots.items() for p in lot["prs"]}
-        for r in self._routine_runs():
-            lot = lots.get(self._run_lot(r, pr_day, every))   # type: ignore[arg-type]
-            if not lot:
-                continue
-            pr = next((p for p in lot["prs"] if p["number"] == r.get("pr")), None)
-            lot["runs"].append({"at": r["date"], "routine": str(r.get("routine") or ""), "target": str(r.get("target") or ""),
-                                "issue": r.get("issue"), "pr": r.get("pr"), "session": str(r.get("session") or ""),
-                                "note": str(r.get("note") or ""),
-                                "state": "none" if not r.get("pr") else pr["state"].lower() if pr else "closed"})
-        for lot in lots.values():
-            lot["runs"].sort(key=lambda r: str(_ts(r["at"]) or r["at"]))
-            nums = {n for p in lot["prs"] for n in p["issues"]} | {r["issue"] for r in lot["runs"] if isinstance(r["issue"], int)}
-            try:
-                lot["issues"] = self._lot_issues(nums)
-            except GithubError:
-                lot["issues"] = []
-            self._attach_proofs(lot)
-        return list(lots.values())
-
-    @staticmethod
-    def _is_dependabot(p: dict) -> bool:
-        return p["baseRefName"] == "main" and bool(DEPENDABOT_HEAD.match(p["headRefName"]))
-
-    @staticmethod
-    def _withdrawn(body: str) -> list[str]:
-        """The items of a deps PR body's « withdrawn » section (each bump kept at its previous version and its issue)."""
-        m = re.search(r"^#+[^\n]*(?:withdrawn|retir)[^\n]*\n(.*?)(?=^#|\Z)", body or "", re.I | re.M | re.S)
-        return [re.sub(r"\s+", " ", ln.strip()[2:]).strip()[:400] for ln in (m[1] if m else "").splitlines() if ln.strip()[:2] in ("- ", "* ")][:20]
-
-    def _deps(self, open_prs: list[dict], shipped: dict) -> list[dict]:
-        """The deps/<YYYY-MM> branches, oldest first, and one merged into main until `_archive` parks it: its PR to main (with its TL;DR and Guildery
-        review), the Dependabot PRs open onto main and its make ci runs."""
-        refs = self._github.api(f"repos/{self._repo}/git/matching-refs/heads/deps/")
-        heads = {b: (r.get("object") or {}).get("sha", "") for r in refs or [] if DEPS_BRANCH.fullmatch(b := r["ref"].removeprefix("refs/heads/"))}
-        bot = sorted(filter(self._is_dependabot, open_prs), key=lambda p: p["number"])
-        out = []
-        for br in sorted(set(heads) | {b for b in shipped if DEPS_BRANCH.fullmatch(b)}):
-            v = "deps-" + br[5:]
-            if self._arch.archived(v):
-                continue
-            to_main = next((p for p in open_prs if p["headRefName"] == br and p["baseRefName"] == "main"), None)
-            merged_main = None if to_main else shipped.get(br)
-            body = (to_main or merged_main or {}).get("body") or ""
-            named = {int(n) for n in re.findall(r"(?i)\bremplace\s+#(\d+)", body)}
-            mp = self._main_prs(to_main, merged_main)
-            if to_main:
-                mp["to_main"] |= {"tldr": _tldr(body), "review": _guildery_review(to_main.get("comments"))}
-            # a deps PR has no demo: its proof is its make ci
-            prs = [self._open_row(to_main, None) | {"demo_due": False}] if to_main else [self._merged_row(merged_main)] if merged_main else []
-            out.append({"branch": br, "version": v, "kind": "deps", "month": br[5:],
-                        "head": heads.get(br) or (merged_main or {}).get("headRefOid", ""), "milestone": None,
-                        "issues": [], "prs": prs, **mp, "vs_main": self._vs_main(br, merged_main),
-                        "dependabot": [{"number": p["number"], "title": p["title"], "url": p["url"], "named": p["number"] in named} for p in bot],
-                        "withdrawn": self._withdrawn(body), "ci_runs": self._ci_runs(br), "ship_facts": {}, "foreign": {}})
-        return out
-
     def _deps_open(self, open_prs: list[dict]) -> list[dict]:
         """What « Lancer un lot de dépendances » reads: the open PRs labelled `deps` and the Dependabot frontend/backend ones, as `pr list` gives them."""
-        return [{"number": p["number"], "title": p["title"], "url": p["url"], "headRefName": p["headRefName"],
-                 "baseRefName": p["baseRefName"], "createdAt": p["createdAt"], "labels": [{"name": n} for n in _names(p)]}
-                for p in open_prs if "deps" in _names(p) or self._is_dependabot(p)]
+        return self._lotsr.deps_open(open_prs)
 
     def _new_release_proposals(self, versions: dict) -> dict:
         """The number each nature would take today, shown beside a provisional release, for information: it is given at the Livraison. A patch follows the
@@ -700,30 +487,7 @@ class GhSync:
     def _roadmap(self, open_prs: list[dict]) -> dict:
         """Per-department roadmap: issues labelled `roadmap` + `dept:<id>` (one call). State is derived: closed = livré, open with an open PR referencing it =
         en cours, else à venir. An issue with two dept:* labels is a double claim."""
-        issues = self._github.issues(label="roadmap", state="all", limit=300, search="sort:updated-desc",
-                                     fields="number,title,state,labels,milestone,url,closedAt")
-        prs_of: dict[int, list[dict]] = {}
-        for p in open_prs:
-            for n in _linked_issues(p):
-                prs_of.setdefault(n, []).append({"number": p["number"], "url": p["url"], "draft": p["isDraft"]})
-        out: dict[str, dict] = {d: {"todo": [], "doing": [], "done": []} for d in self._departments()}
-        doubles = []
-        for i in issues or []:
-            names = [x["name"] for x in i.get("labels") or []]
-            depts = sorted(n[5:] for n in names if n.startswith("dept:"))
-            prio = next((n[9:] for n in names if n.startswith("priority:")), "")
-            item = {"number": i["number"], "title": i["title"], "url": i["url"], "priority": prio,
-                    "milestone": (i.get("milestone") or {}).get("title", ""), "closed": i.get("closedAt"),
-                    "prs": prs_of.get(i["number"], []), "depts": depts}
-            state = "done" if i["state"] == "CLOSED" else "doing" if item["prs"] else "todo"
-            if len(depts) > 1 and state != "done":
-                doubles.append(item)
-            for d in depts:
-                out.setdefault(d, {"todo": [], "doing": [], "done": []})[state].append(item)
-        for r in out.values():
-            r["todo"].sort(key=lambda x: (PRIORITY.get(x["priority"], 9), x["number"]))
-            r["done"] = sorted(r["done"], key=lambda x: x["closed"] or "", reverse=True)[:10]
-        return {"depts": out, "doubles": doubles}
+        return self._lotsr.roadmap(open_prs)
 
     def diff(self, n: int, ctx: str) -> dict:
         """PR #n's files and hunks, or {error}: open, its base's tip...its head (stacked, the head of the PR under it); merged, its merge commit against its
