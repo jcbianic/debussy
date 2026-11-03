@@ -26,12 +26,20 @@ from guildery.repository.git import Git, GitError
 from guildery.repository.github import Github, GithubError
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import StateStore
+from guildery.service._gh_common import CACHE_FILE
+from guildery.service._gh_diff import Diff
+
 
 PARIS = ZoneInfo("Europe/Paris")
-CACHE_FILE = "runtime/console-gh.json"   # the last good read: the board's source, reloaded at start
+
+
 ARCHIVES = "bridge/archives"
+
+
 DONE_FIELDS = ("number,title,baseRefName,headRefName,headRefOid,mergeCommit,url,additions,deletions,mergedAt,"
                "closingIssuesReferences,body,milestone,labels")
+
+
 OPEN_PRS_QUERY = """
 query($q: String!) { search(query: $q, type: ISSUE, first: 100) { nodes { ... on PullRequest {
   number title isDraft mergeable mergeStateStatus baseRefName headRefName headRefOid url additions deletions changedFiles updatedAt createdAt body
@@ -44,25 +52,56 @@ query($q: String!) { search(query: $q, type: ISSUE, first: 100) { nodes { ... on
       ... on StatusContext { context state } } } } } } }
   comments(last: 30) { nodes { body createdAt url } }
 } } } }"""
+
+
 AUTO_BRANCH = re.compile(r"auto/(\d{4}-\d{2}-\d{2}(?:-\d+)?)")
+
+
 AUTO_VERSION = re.compile(r"auto-\d{4}-\d{2}-\d{2}(?:-\d+)?")
+
+
 DEPS_BRANCH = re.compile(r"deps/(\d{4}-\d{2})")
+
+
 DEPENDABOT_HEAD = re.compile(r"dependabot/[^/]+/(frontend|backend)/")   # the lot bin/tick deps_wake takes: frontend and backend only
+
+
 LOT_KINDS = ("auto", "deps")
+
+
 NOTES_DIR = "frontend/content/release-notes"
+
+
 METRICS_LEDGER = "docs/architecture/metrics-history.md"
+
+
 NATURE_ORDER = ("patch", "minor", "major")
+
+
 PRIORITY = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+
+
 MOVED_KEEP_S = 3600     # a merged PR that release-moves.json files under another branch is read again after an hour
-DIFF_CTX = {"3": "-U3", "fn": "--function-context", "all": "-U100000"}
-DIFF_KEEP = 40          # a sha's diff never changes: cached by (n, sha, ctx), the oldest dropped past this
-DIFF_HUNK = re.compile(r"@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@")
+
+
 PROOF_FOR = ("inklyne", "amélioration", "release", "notes")
+
+
 PROOF_LINE = re.compile(r"(?im)^[ \t>*_-]*preuve[*_]*[ \t]*:[ \t]*(.*?)[ \t*_]*$")   # the first `preuve:` line, emphasis and a list marker tolerated
+
+
 WHY_LINE = re.compile(r"\bwhy\b[*_]*\s*:", re.I)
+
+
 GRILL_LINE = re.compile(r"[\s>*_-]*Grill\b.*\(Director\)[*_]*\s*:", re.I)
+
+
 PROBLEM_HEAD = re.compile(r"\s*#+\s*Problem\b", re.I)
+
+
 LETTER = r"[^\W\d_]"
+
+
 NO_PROOFS = {"version": 1, "axes": {}, "defaults": {}, "types": []}   # no usable operating/proofs.json: nothing is asked for
 
 
@@ -300,23 +339,6 @@ def _in_scope(path: str, lex: dict) -> bool:
     return hit("paths") and not hit("exclude")
 
 
-def _diff_hunks(section: list[str]) -> list[dict]:
-    """One file's patch -> its hunks; the lines before the first @@ are its header."""
-    hunks: list[dict] = []
-    old = new = 0
-    for ln in section:
-        if ln.startswith("@@"):
-            m = DIFF_HUNK.match(ln)
-            old, new = (int(m[1]), int(m[2])) if m else (0, 0)
-            hunks.append({"header": ln, "lines": []})
-        elif hunks and ln[:1] in ("+", "-", " "):
-            t = ln[0]
-            hunks[-1]["lines"].append({"t": t, "old": old if t != "+" else None, "new": new if t != "-" else None, "text": ln[1:]})
-            old += t != "+"
-            new += t != "-"
-    return hunks   # "\ No newline at end of file" dropped
-
-
 class GhSync:
     """One reading of GitHub (`refresh`) and the diff of a PR it listed (`diff`). `sessions` lists the session records as `ReleaseFlow._sessions` does
     (a parked release keeps the cost of its sessions), `ci_runs(branch)` the make ci runs of a lot, `departments` the roadmap's columns."""
@@ -334,8 +356,7 @@ class GhSync:
         self._moved: dict[int, tuple[float, dict | None]] = {}         # the rows of the PRs release-moves.json files under another branch
         self._diffs: dict[tuple, dict] = {}
         self._cat: dict = NO_PROOFS
-
-    # ------------------------------------------------------------------ the read
+        self._diffr = Diff(self)
 
     def refresh(self, wait: bool = True) -> str:
         """Read GitHub again, park the releases merged into main, rewrite the cache. The error of the read, "" when it succeeded; `wait` off: a read already
@@ -377,8 +398,6 @@ class GhSync:
             except ValueError:
                 continue
         return NO_PROOFS
-
-    # ---- GitHub
 
     def _open_prs(self) -> list[dict]:
         """Open PRs in the shape `_releases` reads. One GraphQL call: `pr list` with commits and comments exceeds GitHub's node limit."""
@@ -452,8 +471,6 @@ class GhSync:
         except GithubError as e:
             return {"error": str(e)[:200]}
 
-    # ---- rows
-
     def _demo_due(self, p: dict) -> bool:
         """An open PR waits for its demo before « Pour toi » when a media type of the catalogue suggests itself for its title and files."""
         files = [(x or {}).get("path") or "" for x in p.get("files") or []]
@@ -516,8 +533,6 @@ class GhSync:
                 pr["proof"] = p
                 if pr["state"] == "OPEN" and not p.get("bad"):
                     pr["demo_due"] = _proof_media(p, self._cat)
-
-    # ---- the product's checkout
 
     def _igit(self, *args: str) -> str:
         if self._git is None:
@@ -590,8 +605,6 @@ class GhSync:
                 out[key] = {"error": str(e)[:200]}
         return out
 
-    # ---- the releases
-
     def _archived(self, version: str) -> bool:
         return (self._home / ARCHIVES / f"{version}.release.json").exists()
 
@@ -647,8 +660,6 @@ class GhSync:
         releases += self._lots(open_prs, shipped) + self._deps(open_prs, shipped)
         taken = {b.removeprefix("release/") for b in branches} | {m["title"].lstrip("v") for m in milestones or []}
         return releases, {"taken": sorted(taken)}
-
-    # ---- the auto lots
 
     def _lot_key(self, lot: str) -> tuple[str, int]:
         return lot[:10], int(lot[11:] or 1)
@@ -754,8 +765,6 @@ class GhSync:
             self._attach_proofs(lot)
         return list(lots.values())
 
-    # ---- the deps lots
-
     @staticmethod
     def _is_dependabot(p: dict) -> bool:
         return p["baseRefName"] == "main" and bool(DEPENDABOT_HEAD.match(p["headRefName"]))
@@ -798,8 +807,6 @@ class GhSync:
         return [{"number": p["number"], "title": p["title"], "url": p["url"], "headRefName": p["headRefName"],
                  "baseRefName": p["baseRefName"], "createdAt": p["createdAt"], "labels": [{"name": n} for n in _names(p)]}
                 for p in open_prs if "deps" in _names(p) or self._is_dependabot(p)]
-
-    # ---- the rest of the cache
 
     def _new_release_proposals(self, versions: dict) -> dict:
         """The number each nature would take today, shown beside a provisional release, for information: it is given at the Livraison. A patch follows the
@@ -844,8 +851,6 @@ class GhSync:
             r["todo"].sort(key=lambda x: (PRIORITY.get(x["priority"], 9), x["number"]))
             r["done"] = sorted(r["done"], key=lambda x: x["closed"] or "", reverse=True)[:10]
         return {"depts": out, "doubles": doubles}
-
-    # ------------------------------------------------------------------ the park
 
     def _archive(self, rel: dict) -> None:
         """Park a release merged into main, once: under the runtime/archive.lock flock (also taken by the v1 console), nothing when the record already
@@ -900,86 +905,7 @@ class GhSync:
         return {"count": len(rows), "cost_usd": round(sum(s.get("cost_usd") or 0 for s in rows), 2), "by_kind": kinds,
                 "first": starts[0] if starts else None, "last": starts[-1] if starts else None}
 
-    # ------------------------------------------------------------------ a PR's diff
-
-    def _diff_target(self, n: int) -> dict | None:
-        """PR #n in the last GitHub read: the sha and base shown, git's range, the objects it needs in the checkout."""
-        doc = self._store.read(CACHE_FILE)
-        for rel in (doc.get("gh") or []) if isinstance(doc, dict) else []:
-            pr = next((p for p in rel["prs"] if p["number"] == n), None)
-            if not pr:
-                continue
-            if pr["state"] == "MERGED":
-                m = pr.get("merge_sha") or ""
-                return m and {"sha": m, "base": f"{m}^1", "range": [f"{m}^1", m], "need": [m]} or {}
-            on = pr.get("stacked_on")
-            base = next((p["sha"] for p in rel["prs"] if p["number"] == on), "") if on \
-                else "origin/main" if pr.get("head") == rel["branch"] else f"origin/{rel['branch']}"   # a deps lot's PR is its PR to main
-            return base and {"sha": pr["sha"], "base": base, "range": [f"{base}...{pr['sha']}"], "need": [base, pr["sha"]]} or {}
-        return None
-
-    def _has(self, *objs: str) -> bool:
-        try:
-            for o in objs:
-                self._igit("cat-file", "-e", f"{o}^{{commit}}")
-            return True
-        except RuntimeError:
-            return False
-
     def diff(self, n: int, ctx: str) -> dict:
         """PR #n's files and hunks, or {error}: open, its base's tip...its head (stacked, the head of the PR under it); merged, its merge commit against its
         first parent. An object the checkout lacks (a PR pushed from elsewhere): one fetch of pull/<n>/head into FETCH_HEAD, then the same diff."""
-        tg = self._diff_target(n)
-        if tg is None:
-            return {"error": f"PR #{n} absente de la dernière lecture GitHub"}
-        if not tg:
-            return {"error": f"PR #{n} : ni tête ni commit de merge connus (la prochaine lecture GitHub les apporte)"}
-        if self._git is None:
-            return {"error": "INKLYNE_DIR n'est pas réglé : pas de dépôt local où lire le diff"}
-        key = (n, tg["sha"], ctx)
-        if key in self._diffs:
-            return self._diffs[key]
-        if not self._has(*tg["need"]):
-            try:
-                self._git.fetch(f"pull/{n}/head")
-            except GitError:
-                pass
-            if not self._has(*tg["need"]):
-                return {"error": f"{' ou '.join(o[:12] for o in tg['need'])} absent du dépôt local, même après un fetch de pull/{n}/head"}
-        opts = ["diff", "-M", "--no-color", "--no-ext-diff", "--no-textconv"]
-        try:
-            num = self._igit(*opts, "--numstat", "-z", *tg["range"]).split("\0")
-            names = self._igit(*opts, "--name-status", "-z", *tg["range"]).split("\0")
-            patch = self._igit(*opts, DIFF_CTX[ctx], *tg["range"])
-        except RuntimeError as e:
-            return {"error": str(e)[:300]}
-        files: list[dict] = []
-        i = 0
-        while i < len(num) and num[i]:   # "add\tdel\tpath", or "add\tdel\t" then old, new for a rename
-            a, d, path = num[i].split("\t", 2)
-            prev = None
-            if not path:
-                prev, path, i = num[i + 1], num[i + 2], i + 2
-            files.append({"path": path, "previous": prev, "status": "M", "additions": 0 if a == "-" else int(a),
-                          "deletions": 0 if d == "-" else int(d), "binary": a == "-", "hunks": []})
-            i += 1
-        i = k = 0
-        while i < len(names) and names[i] and k < len(files):   # "R100", old, new; else "M", path: in numstat's order
-            files[k]["status"] = names[i][:1]
-            i += 3 if names[i][:1] in "RC" else 2
-            k += 1
-        sections: list[list[str]] = []
-        cur: list[str] | None = None
-        for ln in patch.split("\n"):
-            if ln.startswith("diff --git "):
-                cur = []
-                sections.append(cur)
-            elif cur is not None:
-                cur.append(ln)
-        for f, sec in zip(files, sections):
-            f["hunks"] = _diff_hunks(sec)
-        out = {"n": n, "sha": tg["sha"], "base": tg["base"], "ctx": ctx, "files": files}
-        while len(self._diffs) >= DIFF_KEEP:
-            self._diffs.pop(next(iter(self._diffs)))
-        self._diffs[key] = out
-        return out
+        return self._diffr.one(n, ctx)
