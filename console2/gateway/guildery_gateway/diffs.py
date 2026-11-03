@@ -9,7 +9,8 @@ import re
 import subprocess
 from collections import OrderedDict
 
-from . import landing, v1
+from . import landing
+from .paths import state_home
 from .models import DiffFileView, DiffHunkView, DiffLineView, DiffView
 
 MAX_BYTES, MAX_FILES, MAX_LINES = 200_000, 60, 2000
@@ -21,7 +22,7 @@ _CACHE_MAX = 64
 
 def _git_show(commit: str) -> str | None:
     try:
-        r = subprocess.run(["git", "-C", str(v1.load().HOME), "-c", "core.quotepath=off", "show", "--format=", "--no-color", "--no-ext-diff", "-M", "--unified=3", commit],
+        r = subprocess.run(["git", "-C", str(state_home()), "-c", "core.quotepath=off", "show", "--format=", "--no-color", "--no-ext-diff", "-M", "--unified=3", commit],
                            capture_output=True, text=True, errors="replace", timeout=TIMEOUT_S)
     except (OSError, subprocess.TimeoutExpired):
         return None

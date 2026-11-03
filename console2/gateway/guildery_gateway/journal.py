@@ -18,7 +18,7 @@ import threading
 import time
 from datetime import datetime, timezone
 
-from . import v1
+from .paths import CODE_ROOT
 from .models import CONTRACT_VERSION
 
 SLOW_S = 1.5
@@ -41,7 +41,7 @@ def emit(event: str, head: str = "", **fields) -> None:
 def version() -> str:
     """Le commit du code servi (court), `unknown` hors d'un dépôt git."""
     try:
-        r = subprocess.run(["git", "-C", str(v1.CODE_ROOT), "rev-parse", "--short", "HEAD"], capture_output=True, text=True, timeout=5)
+        r = subprocess.run(["git", "-C", str(CODE_ROOT), "rev-parse", "--short", "HEAD"], capture_output=True, text=True, timeout=5)
         return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else "unknown"
     except (OSError, subprocess.TimeoutExpired):
         return "unknown"
