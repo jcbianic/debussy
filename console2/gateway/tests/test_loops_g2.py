@@ -15,7 +15,6 @@ from test_commands import wakes  # noqa: F401
 
 from conftest import HOME
 from guildery_gateway import loops, v1
-from guildery_gateway import release_cmd_ship as ship
 from guildery_gateway.loops import Loops, Task
 
 USAGE = '''#!/bin/sh
@@ -117,7 +116,8 @@ def test_gh_and_a_concurrent_ship_merge_leave_one_archive(world, auto, usage, mo
         assert not (archive_dir() / f"{VERSION}.release.json").exists() and world.fetches == 0
     finally:
         m.GH_LOCK.release()
-    ship._guard_archive(m)
+    from guildery_gateway import releases as rel
+    rel.guard_archive(m)
     m.refresh_gh()                          # le ship-merge range...
     clock.t += 121
     lp.step()                               # ... la boucle repasse sur une lecture périmée
@@ -281,7 +281,7 @@ def test_two_processes_never_duplicate(world, auto, usage, tmp_path):
     out = tmp_path / "out"
     code = f'''
 import json, sys, time
-from guildery_gateway import v1, loops, release_cmd_ship as s
+from guildery_gateway import v1, loops, releases as s
 m = v1.load()
 m.wake = lambda: print("WAKE", flush=True)
 rel = json.loads({json.dumps(json.dumps(merged_rel()))})

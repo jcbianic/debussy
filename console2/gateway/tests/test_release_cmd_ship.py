@@ -1,4 +1,4 @@
-"""A5 : `ship-merge` (fusion d'une release dans main). Aucun test n'appelle le vrai `gh` : un faux `gh` est posé en tête du PATH (il journalise ses
+"""A5 : `ship-merge` (fusion d'une release dans main) par ReleaseFlow. Aucun test n'appelle le vrai `gh` : un faux `gh` est posé en tête du PATH (il journalise ses
 arguments, ne sait faire que `pr merge` et `issue list`, et échoue bruyamment sur tout autre appel), et la lecture de GitHub de la v1
 (`fetch_releases`...) est remplacée par un « monde » factice. Rien n'est écrit hors de l'état factice (conftest).
 
@@ -16,7 +16,7 @@ from test_commands import JSON, gw, post, restore, signed_in, tree, wakes  # noq
 from test_releases import gh_release
 
 from conftest import HOME
-from guildery_gateway import release_cmd_ship as ship
+from guildery.service.release_flow import ReleaseFlow
 from guildery_gateway import release_commands as rc
 from guildery_gateway import releases as rel
 from guildery_gateway import v1
@@ -89,7 +89,7 @@ def world(tmp_path, monkeypatch, wakes):
     monkeypatch.setitem(m.CACHE, "security_t", time.time())
     monkeypatch.setitem(m.CACHE, "gh", None)
     monkeypatch.setitem(m.CACHE, "gh_error", "")
-    monkeypatch.setattr(ship, "_recent", {})
+    rel.reset()   # une garde de doublons vide
     # la garde d'archive est posée sur le module de la v1 au premier merge : on la retire après le test
     orig = v1_archive(m)
     yield w
@@ -116,13 +116,12 @@ def archive_dir() -> Path:
 
 def ready(monkeypatch, ok=True):
     """La Livraison est verte (les contrôles eux-mêmes sont ceux de la v1, non testés ici) ou non."""
-    m = v1.load()
-    real = m.release_view
+    real = ReleaseFlow._view
 
-    def view(r, *a, **k):
-        v = real(r, *a, **k)
+    def view(self, r, *a, **k):
+        v = real(self, r, *a, **k)
         return v | {"ship": {"ready": ok, "checks": [{"id": "ci", "label": "CI finale", "level": "ok" if ok else "bad"}]}}
-    monkeypatch.setattr(m, "release_view", view)
+    monkeypatch.setattr(ReleaseFlow, "_view", view)
 
 
 # ───────────────────────── 1. concurrence : deux processus, un cache GitHub, une archive ─────────────────────────
@@ -155,7 +154,7 @@ def test_the_guarded_archive_is_idempotent_against_the_other_process(world, monk
     m = v1.load()
     calls = []
     monkeypatch.setattr(m, "wake", lambda: calls.append(1))
-    ship._guard_archive(m)
+    rel.guard_archive(m)
     v1_archive(m)(merged_rel())            # l'autre processus (la v1) range la release...
     (archive_dir() / f"{VERSION}.request").unlink()   # ... son post-mortem consomme la demande...
     record = (archive_dir() / f"{VERSION}.release.json").read_bytes()
@@ -177,7 +176,7 @@ def test_concurrent_archives_in_the_gateway_write_once(world, monkeypatch):
         writes.append(1)
         time.sleep(0.05)   # élargit la fenêtre
         original(rel_)
-    guarded = ship.guard(m, slow)
+    guarded = rel.guard(m, slow)
     threads = [threading.Thread(target=lambda: guarded(merged_rel())) for _ in range(8)]
     for t in threads:
         t.start()
@@ -194,8 +193,8 @@ def test_two_real_processes_racing_leave_one_valid_record(world):
     import subprocess
     import sys
     gateway = Path(__file__).resolve().parents[1]
-    code = ("import sys, json; from guildery_gateway import v1, release_cmd_ship as s\n"
-            "m = v1.load(); m.wake = lambda: print('WAKE'); s._guard_archive(m)\n"
+    code = ("import sys, json; from guildery_gateway import v1, releases as s\n"
+            "m = v1.load(); m.wake = lambda: print('WAKE'); s.guard_archive(m)\n"
             "m.archive(json.loads(sys.argv[1]))\n")
     env = {**os.environ, "GUILDERY_STATE_HOME": str(HOME), "PYTHONDONTWRITEBYTECODE": "1"}
     env.pop("GUILDERY_HOME", None)
@@ -213,10 +212,10 @@ def test_a_v1_process_and_a_gateway_process_racing_write_one_archive_and_wake_on
     import subprocess
     import sys
     gateway = Path(__file__).resolve().parents[1]
-    code = ("import sys, json, time; from guildery_gateway import v1, release_cmd_ship as s\n"
+    code = ("import sys, json, time; from guildery_gateway import v1, releases as s\n"
             "m = v1.load(); m.wake = lambda: print('WAKE')\n"
             "real = m.release_sessions; m.release_sessions = lambda *a, **k: (time.sleep(0.4), real(*a, **k))[1]\n"
-            "if sys.argv[2] == 'gateway': s._guard_archive(m)\n"
+            "if sys.argv[2] == 'gateway': s.guard_archive(m)\n"
             "time.sleep(max(0, float(sys.argv[3]) - time.time()))\n"
             "m.archive(json.loads(sys.argv[1]))\n")
     env = {**os.environ, "GUILDERY_STATE_HOME": str(HOME), "PYTHONDONTWRITEBYTECODE": "1"}
@@ -340,13 +339,13 @@ def test_a_merge_already_in_flight_refuses_the_next_one(world, monkeypatch):
     ready(monkeypatch)
     started, release = threading.Event(), threading.Event()
     m = v1.load()
-    real = m.act
+    real = m.refresh_gh
 
-    def slow(path, d):
+    def slow():
         started.set()
         release.wait(5)
-        return real(path, d)
-    monkeypatch.setattr(m, "act", slow)
+        return real()
+    monkeypatch.setattr(m, "refresh_gh", slow)
     out = {}
     t = threading.Thread(target=lambda: out.update(r=post(gw(), BODY)))
     t.start()
@@ -367,4 +366,4 @@ def test_access_and_session_are_checked_before_anything(world, monkeypatch):
 
 
 def test_the_command_is_announced_by_the_releases_view():
-    assert "ship-merge" in rc.HANDLERS and rc.HANDLERS["ship-merge"] is ship.ship_merge
+    assert "ship-merge" in rc.HANDLERS

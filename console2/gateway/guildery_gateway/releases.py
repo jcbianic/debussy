@@ -12,6 +12,7 @@ Les commandes d'écriture sont servies par release_commands.py (qui pose `served
 """
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import json
 import os
@@ -41,6 +42,8 @@ GH_TIMEOUT_S = 30
 _lock = threading.Lock()
 _memo: dict = {"at": 0.0, "key": None, "list": None}
 _flows: dict[str, ReleaseFlow] = {}
+_archive_threads = threading.Lock()
+_installed = threading.Lock()
 _diff_lock = threading.Lock()   # un diff à la fois : git sur le checkout du produit
 DIFF_CTX = ("3", "fn", "all")  # = DIFF_CTX de bin/console
 DIFF_CAP = 2_000_000            # octets de JSON au plus par réponse de diff
@@ -79,9 +82,45 @@ def _settings() -> Settings:
     return Settings.load(v1.CODE_ROOT, environ={**os.environ, "GUILDERY_HOME": str(v1.state_home())})
 
 
+def guard(m, original):
+    """`original` (l'archive() de la v1) rendue idempotente : verrou de thread + verrou de fichier (runtime/archive.lock, le même que celui de la
+    v1), puis « déjà rangée : rien » (ni `.request` redéposé, ni wake). Deux processus, un cache (risque O5) : la v1 (sa boucle) et cette
+    passerelle lisent et archivent GitHub chacune de son côté, `GH_LOCK` est par processus : celui qui voit la release fusionnée en premier
+    la range, l'autre, sur une lecture faite avant, la rangerait aussi. Reste, hors de portée sans toucher à la v1, la fenêtre de quelques
+    millisecondes où l'autre processus écrit au même instant (tests/test_release_cmd_ship.py)."""
+    original = getattr(original, "unlocked", original)   # l'archive() de la v1 prend déjà ce verrou : ici on le tient, on appelle son corps
+
+    def archive(rel: dict) -> None:
+        lock = m.RUNTIME / "archive.lock"
+        record = m.RS.ARCHIVES / f"{rel['version']}.release.json"
+        with _archive_threads:
+            lock.parent.mkdir(parents=True, exist_ok=True)
+            with open(lock, "a") as fh:
+                fcntl.flock(fh, fcntl.LOCK_EX)
+                try:
+                    if record.exists():   # rangée par l'autre processus (ou par un refresh précédent) : ni `.request` redéposé, ni wake
+                        return
+                    original(rel)
+                finally:
+                    fcntl.flock(fh, fcntl.LOCK_UN)
+
+    archive._ship_guard = True   # type: ignore[attr-defined]
+    archive.__wrapped__ = original   # type: ignore[attr-defined]
+    return archive
+
+
+def guard_archive(m) -> None:
+    """Pose la garde sur `m.archive` (refresh_gh cherche `archive` dans les globales du module à chaque appel). Une seule fois."""
+    with _installed:
+        if not getattr(m.archive, "_ship_guard", False):
+            m.archive = guard(m, m.archive)
+
+
 def _refresh() -> str:
-    """Relire GitHub (la v1 : fetch des releases, archive des fusionnées, cache runtime/console-gh.json) ; l'erreur de la lecture, "" si elle a réussi."""
+    """Relire GitHub (la v1 : fetch des releases, archive des fusionnées sous la garde, cache runtime/console-gh.json) ; l'erreur de la lecture,
+    "" si elle a réussi. `gh_cache_load` n'y est pas : c'est le service qui lit le fichier."""
     m = v1.load()
+    guard_archive(m)
     with m.GH_LOCK:   # une lecture en cours finit d'abord
         pass
     m.refresh_gh()

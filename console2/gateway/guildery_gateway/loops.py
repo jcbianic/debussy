@@ -11,7 +11,7 @@ Pilotage, `GATEWAY_LOOPS` (guildery.conf, défaut `off`) :
   10 s). Un doute (svc muet, en échec, trop lent) vaut « la v1 tourne » : jamais deux écrivains par erreur.
 
 Fenêtre de recouvrement (honnête) : entre le redémarrage de la v1 et le constat suivant de la passerelle (10 s au plus) les deux peuvent tourner.
-Pour GitHub et les archives cela ne duplique rien (`archive()` idempotente, verrou de fichier, voir release_cmd_ship.py) ; un `remote.cut`
+Pour GitHub et les archives cela ne duplique rien (`archive()` idempotente, verrou de fichier, voir releases.guard) ; un `remote.cut`
 ou `remote.reopen` vu sur Discord peut être journalisé deux fois.
 
 Tâches (G1 : remote ; G2 : le reste), chacune dans son thread comme dans la v1 pour que GitHub ou le modèle, lents, ne retardent pas l'accès distant :
@@ -108,9 +108,9 @@ def _remote_tick() -> None:
 def _takeover() -> None:
     """La prise de main : la garde d'archive de ship-merge posée AVANT tout refresh_gh (une seule archive() idempotente dans ce processus,
     la même sous le verrou de fichier que la v1), le cache GitHub relu comme au démarrage de la v1, l'accès distant relu."""
-    from . import release_cmd_ship
+    from . import releases
     m = v1.load()
-    release_cmd_ship._guard_archive(m)
+    releases.guard_archive(m)
     m.gh_cache_load()
     reload_remote(m)
 

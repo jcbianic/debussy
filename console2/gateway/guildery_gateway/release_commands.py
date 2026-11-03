@@ -17,7 +17,7 @@ from typing import Any, Callable
 
 from guildery.service.release_flow import KINDS as FLOW_KINDS
 
-from . import release_cmd_mail, release_cmd_ship, release_cmd_switch, releases
+from . import release_cmd_mail, release_cmd_switch, releases
 from .commands import Refused, refusal
 
 Handler = Callable[[dict], dict]
@@ -51,7 +51,6 @@ def line_set(raw: dict) -> dict:
 # Le registre : kind -> méthode de ReleaseFlow, ou handler de la v1 pour ce qui n'est pas encore porté.
 HANDLERS: dict[str, Handler] = {k: _flow(k) for k in FLOW_KINDS if k != "line-set"}
 HANDLERS["line-set"] = line_set
-HANDLERS["ship-merge"] = release_cmd_ship.ship_merge
 HANDLERS.update(release_cmd_mail.HANDLERS)       # F1 : asks et courrier
 HANDLERS.update({k: h for k, h in release_cmd_switch.HANDLERS.items() if k != "line-set"})   # F3 : pause, orchestre, Discord, Répétitions, wake, relectures, budget
 releases.served = lambda: list(HANDLERS)

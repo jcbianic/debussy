@@ -312,7 +312,7 @@ class Line(Case):
 class Kinds(Case):
     def test_the_kinds_are_the_served_ones_and_another_is_refused(self):
         self.assertEqual(set(KINDS), set(self.flow._handlers))
-        self.refused("ship-merge", {}, "unsupported", "non servie")
+        self.refused("wake", {}, "unsupported", "non servie")
 
     def test_the_public_interface_stays_small(self):
         public = [n for n in dir(ReleaseFlow) if not n.startswith("_")]
@@ -329,8 +329,8 @@ def gh_rel(version=V, **extra):
             "issues": issues, "prs": prs, "vs_main": {"ahead": 2, "behind": 0}, "to_main": None, "merged_main": None, "ship_facts": {}, "foreign": {}, **extra}
 
 
-class Computed(Case):
-    """The per-release views the v1 console computed in memory, here from the cache file, the messages, the sessions and the step files."""
+class Cached(Case):
+    """A case with a GitHub cache, messages and the Livraison's checks to read."""
 
     def cache(self, *rels, **extra):
         self.put("runtime/console-gh.json", {"gh": list(rels), "newrel": {"proposals": {"minor": "1.7.0"}}, **extra})
@@ -344,6 +344,10 @@ class Computed(Case):
 
     def checks(self, d=None):
         return {c["id"]: c for c in (d or self.flow.view(V))["ship"]["checks"]}
+
+
+class Computed(Cached):
+    """The per-release views the v1 console computed in memory, here from the cache file, the messages, the sessions and the step files."""
 
     def test_a_release_without_step_files_is_open_to_everything_and_ready_for_nothing(self):
         self.cache(gh_rel())
@@ -526,7 +530,7 @@ class Computed(Case):
         self.assertIsNot(self.flow._open(), first)
 
 
-class Verdict(Computed):
+class Verdict(Cached):
     """`pr-verdict`: his verdict on a PR of an open release, one message in the inbox."""
 
     def setUp(self):
@@ -577,6 +581,74 @@ class Verdict(Computed):
         self.flow.command("pr-verdict", {"id": V, "pr": 12, "verdict": "hold"})   # another verdict passes
         self.mono[0] += 31
         self.flow.command("pr-verdict", {"id": V, "pr": 12, "verdict": "changes", "note": "ok"})
+
+
+class Ship(Cached):
+    """`ship-merge`: the squash-merge of a release into main, refused unless GitHub answers, the head is the one he saw and every check is green."""
+    HEAD = "a" * 40
+
+    def setUp(self):
+        super().setUp()
+        self.tm = {"number": 42, "draft": False, "merge_state": "CLEAN", "closes": [], "mentions": []}
+        self.github._prs[:] = [{"number": 42, "state": "OPEN", "headRefOid": self.HEAD}]
+        self.cache(gh_rel(to_main=self.tm))
+        self.green(True)
+
+    def green(self, ok):
+        real = ReleaseFlow._view
+        self.flow._view = lambda rel, *a, **k: real(self.flow, rel, *a, **k) | {"ship": {"ready": ok, "checks": [{"id": "ci", "label": "CI finale", "level": "ok" if ok else "bad"}]}}
+
+    def merge(self, **kw):
+        return self.flow.command("ship-merge", {"id": V, "head": self.HEAD, **kw})
+
+    def test_a_green_release_is_merged_on_its_head_and_leaves_a_trace(self):
+        self.assertEqual(self.merge(), {"task": V})
+        self.assertEqual(self.github.merged, [(42, self.HEAD)])
+        (msg,) = self.inbox()
+        meta, body = StateStore.frontmatter(msg.read_text())
+        self.assertEqual((meta["release"], meta["thread"], meta["via"]), (V, f"release-{V}", "console"))
+        self.assertIn("mergée dans main depuis la console (#42, squash", body)
+        self.assertGreaterEqual(self.live.refreshed, 1)   # GitHub read again before the merge (and after, in the background)
+
+    def test_a_lot_is_merged_without_a_post_mortem(self):
+        self.cache(gh_rel("auto-2026-11-02", kind="auto", date="2026-11-02", branch="auto/2026-11-02", to_main=self.tm))
+        self.flow.command("ship-merge", {"id": "auto-2026-11-02", "head": self.HEAD})
+        self.assertIn("Il est archivé, sans post-mortem", self.inbox()[0].read_text())
+
+    def test_each_refusal_merges_and_writes_nothing(self):
+        self.live.error = "rate limit"
+        self.refused("ship-merge", {"id": V, "head": self.HEAD}, "unavailable", "GitHub ne répond pas : rate limit")
+        self.live.error = ""
+        self.refused("ship-merge", {"id": "9.9.9", "head": self.HEAD}, "invalid", "release inconnue")
+        self.refused("ship-merge", {"id": V, "head": "b" * 40}, "conflict", "la branche a bougé (aaaaaaaa)")
+        self.green(False)
+        self.refused("ship-merge", {"id": V, "head": self.HEAD}, "conflict", "pas tout vert : CI finale")
+        self.green(True)
+        self.cache(gh_rel(to_main=None))
+        self.refused("ship-merge", {"id": V, "head": self.HEAD}, "invalid", "sans PR vers main")
+        self.assertEqual(self.github.merged, [])
+
+    def test_a_merge_github_refuses_is_a_conflict_with_its_message_and_a_timeout_is_unavailable(self):
+        self.github._prs[0]["headRefOid"] = "c" * 40
+        self.refused("ship-merge", {"id": V, "head": self.HEAD}, "conflict", "GitHub refuse le merge : gh pr merge")
+        self.github.merge = lambda n, sha: (_ for _ in ()).throw(GithubError("gh pr merge: timed out after 30s"))
+        self.refused("ship-merge", {"id": V, "head": self.HEAD}, "unavailable", "avant de réessayer")
+        self.github.merge = lambda n, sha: (_ for _ in ()).throw(GithubError("gh pr merge: [Errno 2] No such file or directory: 'gh'"))
+        self.refused("ship-merge", {"id": V, "head": self.HEAD}, "unavailable", "gh est inutilisable")
+
+    def test_the_same_merge_again_is_refused_and_a_merge_in_flight_blocks_the_next_one(self):
+        self.merge()
+        self.refused("ship-merge", {"id": V, "head": self.HEAD}, "conflict", "vient d'être demandée")
+        self.flow._merging.acquire()
+        self.refused("ship-merge", {"id": "1.7.0", "head": self.HEAD}, "conflict", "déjà en cours")
+        self.flow._merging.release()
+
+    def test_a_malformed_command_never_reaches_github(self):
+        before = len(self.github.calls)
+        for bad in ({"head": "xyz"}, {"head": ""}, {"id": "../x"}, {"id": 5}, {"extra": 1}):
+            with self.subTest(bad=bad):
+                self.refused("ship-merge", {"id": V, "head": self.HEAD, **bad}, "invalid")
+        self.assertEqual((len(self.github.calls), self.live.refreshed), (before, 0))
 
 
 if __name__ == "__main__":

@@ -55,11 +55,13 @@ _KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$")
 _CTRL = re.compile(r"[\x00-\x1f\x7f]")
 _REVIEW_ALIAS = {"issue": "follow-up"}
 PROOF_MAX = 300
+_VERSION_ARG = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$")   # ID of the contract, bounded like one_line(..., 40) of the v1
+_HEAD = re.compile(r"^[0-9a-f]{7,40}$", re.I)
 VERDICTS = ("approve", "changes", "question", "hold", "proof")
 _PROOF_LINE = re.compile(r"(?im)^[ \t>*_-]*preuve[*_]*[ \t]*:[ \t]*(.*?)[ \t*_]*$")   # the `preuve:` line, emphasis and a list marker tolerated
 _PROOF_AXES = {"thème": ["clair", "sombre"], "langue": ["fr", "en"], "appareil": ["desktop", "mobile"]}   # operating/proofs.json's `axes`, when it has none
 KINDS = ("release-plan-add", "release-plan-order", "release-new", "grill-answer", "grill-visual", "grill-message",
-         "review-answer", "line-set", "pr-verdict")   # the command kinds `command` serves
+         "review-answer", "line-set", "pr-verdict", "ship-merge")   # the command kinds `command` serves
 
 
 class ReleaseRefused(Exception):
@@ -117,11 +119,12 @@ class ReleaseFlow:
         self._memo: dict[tuple, tuple[float, Any]] = {}   # the board (by the cache's and the plan's stamps), a shape gate's reads of GitHub
         self._lock = threading.Lock()         # one write at a time, and the duplicate guard with it
         self._launch = threading.Lock()       # one launch of a release at a time (GitHub calls can be long)
+        self._merging = threading.Lock()      # one merge at a time, and only it: the other commands do not wait for it
         self._recent: dict[tuple, float] = {}
         self._handlers: dict[str, Callable[[dict], dict]] = {
             "release-plan-add": self._plan_add, "release-plan-order": self._plan_order, "release-new": self._new,
             "grill-answer": self._grill_answer, "grill-visual": self._grill_visual, "grill-message": self._grill_message,
-            "review-answer": self._review_answer, "line-set": self._line_set, "pr-verdict": self._pr_verdict,
+            "review-answer": self._review_answer, "line-set": self._line_set, "pr-verdict": self._pr_verdict, "ship-merge": self._ship_merge,
         }
 
     # ------------------------------------------------------------------ verbs
@@ -1287,6 +1290,61 @@ class ReleaseFlow:
                 raise self._unavailable(e)
             self._mark(sig)
         return {"task": ident}
+
+    # -- the merge into main
+
+    def _ship_merge(self, raw: dict) -> dict:
+        """`ship-merge` {id, head}: the squash-merge of a release (or a lot) into main, from its Livraison. It reads GitHub again (`refresh`),
+        refuses when GitHub is silent, the release is unknown or has no PR to main, the head moved since his screen, or a check of the
+        Livraison is not green; then `gh pr merge --squash --match-head-commit <head>`, a trace to the governor, and one more read of GitHub."""
+        self._only(raw, ("id", "head"))
+        for name, rx in (("id", _VERSION_ARG), ("head", _HEAD)):
+            if not isinstance(raw.get(name), str) or not rx.fullmatch(raw[name]):
+                raise _invalid(f"{name} invalide", name)
+        version, head = raw["id"], raw["head"]
+        if not self._merging.acquire(blocking=False):
+            raise _conflict("une fusion est déjà en cours : attends sa fin")
+        try:
+            sig = ("ship-merge", version, head)
+            with self._lock:
+                self._guard(sig, f"la fusion de {version} vient d'être demandée")
+            if error := self._refresh():
+                raise ReleaseRefused("unavailable", f"GitHub ne répond pas : {error}")
+            d = self._store.read("runtime/console-gh.json")
+            raw_rels = d["gh"] if isinstance(d, dict) and isinstance(d.get("gh"), list) else []
+            rel = next((r for r in raw_rels if r.get("version") == version), None)
+            if not rel or not rel.get("to_main"):
+                raise _invalid("release inconnue ou sans PR vers main", "id")
+            if rel["head"] != head:
+                raise _conflict(f"la branche a bougé ({rel['head'][:8]}) depuis ton écran : relis la Livraison")
+            sess = self._sessions()
+            ship = self._view(rel, self._messages(), self._stacks(), {s["role"] for s in sess if s["status"] == "running"}, sess, raw_rels)["ship"]
+            if not ship["ready"]:
+                raise _conflict("pas tout vert : " + " ; ".join(c["label"] for c in ship["checks"] if c["level"] != "ok"))
+            tm = rel["to_main"]
+            try:
+                self._github.merge(tm["number"], sha=rel["head"])
+            except GithubError as e:
+                if "timed out" in str(e):
+                    raise ReleaseRefused("unavailable", "GitHub n'a pas répondu à temps : vérifie l'état de la PR avant de réessayer")
+                if "[Errno" in str(e):   # gh itself could not run
+                    raise ReleaseRefused("unavailable", f"gh est inutilisable : {e}")
+                raise _conflict(f"GitHub refuse le merge : {str(e)[:300]}")
+            lot = rel.get("kind") in LOT_KINDS
+            try:
+                self._post({"release": version, "thread": f"release-{version}", "channel": "console"},
+                           (f"Lot {rel['branch']} mergé dans main depuis la console (#{tm['number']}, squash, tête {rel['head'][:8]}). "
+                            f"Il est archivé, sans post-mortem (onglet Releases › Archives).") if lot else
+                           (f"Release {version} mergée dans main depuis la console (#{tm['number']}, squash, tête {rel['head'][:8]}). "
+                            f"Elle est archivée et son post-mortem démarre (bin/postmortem, onglet Releases › Archives)."))
+            except OSError as e:
+                raise self._unavailable(e)
+            with self._lock:
+                self._mark(sig)
+            threading.Thread(target=self._refresh, daemon=True).start()   # the merged release is archived by that read
+            return {"task": version}
+        finally:
+            self._merging.release()
 
     # -- the release's own line
 
