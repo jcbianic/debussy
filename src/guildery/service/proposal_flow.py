@@ -1,0 +1,832 @@
+"""proposal_flow: the whole life of a card of the console's board.
+
+A card is an improvement proposal of the Guildery itself (memory/log/proposals/*.json, the session
+improve-<id>, the land.* events of bin/land) or of a production context such as Tempo (contexts/<id>.json:
+its workflow, its repository; its product issues and PRs read on GitHub). The Director drops an idea,
+AIOps frames it, the Director answers (Go, later, reframe, close; on a « À valider » card, validate or
+refuse), the governor builds, bin/land lands. This module reads that state and writes the Director's side
+of it: the messages of bridge/inbox, runtime/land.valid, the improve.validated event.
+
+    flow = ProposalFlow(home, store, settings, git, lambda repo: GhCli(repo), wake=wake)
+    flow.board()                          # the cards, newest first
+    flow.decide("2026-11-02-d1", "go")    # the id of the message written
+    flow.idea("une idée", context="")     # the id of the idea
+
+Public interface: ProposalFlow with board, decide, idea, landings, contexts, read_context. A refusal that
+writes nothing is a FlowRefused (kind invalid, conflict or unavailable); the caller turns it into HTTP.
+
+Rules of the board's state machine live in guildery.domain.stage (one copy); the rules of the files
+(what a framing, an answer, a session mean) are here, ported from the v1 console.
+"""
+from __future__ import annotations
+
+import json
+import re
+import secrets
+import threading
+from dataclasses import dataclass, replace
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any, Callable
+from zoneinfo import ZoneInfo
+
+from ..domain import stage as stg
+from ..domain.stage import CardFacts, PrFacts, RunFacts, Stage, UxFacts, Verdict
+from ..repository.git import Git, GitError
+from ..repository.github import Github, GithubError
+from ..repository.settings import Settings
+from ..repository.state_store import StateStore
+
+PARIS = ZoneInfo("Europe/Paris")
+BOARD_KEEP_DAYS = 30   # landed (studies excepted) and closed cards stay this long
+LAND_OK_SINCE = datetime(2026, 10, 3, 16, 38, tzinfo=PARIS)   # bin/land's first commit: no land.ok before
+REPORT_RE = re.compile(r"departments/[^/]+/(?!(?:charter|roadmap)\.md$)[^/]+\.md$")
+IDEA_TAIL = "\n\n— Idée déposée sur le tableau Auto-amélioration"   # the request to AIOps after the idea itself
+DELIVERABLE_KINDS = {".webm": "video", ".mp4": "video", ".png": "image", ".jpg": "image", ".jpeg": "image",
+                     ".gif": "image", ".webp": "image", ".md": "md"}
+LAND_KINDS = ("land.ok", "land.refused", "land.held", "land.approved")
+ID_MAX = 40            # the v1 cuts a card id there: a longer one would name another card
+IDEA_MAX = 4000
+MODULE_OWNERS = ("guildery", "mauricio", "partagé")
+WINDOW_DAYS = 14       # merged / closed PRs of a context: the last 14 days
+MAX_CARDS = 60         # per context
+CONTEXT_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
+REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+BRANCH = re.compile(r"^[A-Za-z0-9._/-]{1,100}$")
+STEP_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
+TRAIN_KINDS = ("work", "pr", "base", "promotion")
+PR_STEP = {"review": "landing", "landing": "landing", "delivered": "delivered", "rejected": "rejected"}   # a PR row's step -> its native card's
+_PR_STATE = {"landing": "open", "delivered": "merged", "rejected": "closed"}
+
+_ANSWERS = {"go": "**Go.** Fais-la appliquer (governor.md § Improvements) et dis-moi ce qui a changé.",
+            "later": "**Pas maintenant.** Ne la repropose pas avant qu'elle expire.",
+            "reframe": "**Recadrer.** Réécris son cadrage avec la note ci-dessous, même id "
+                       "(charte AIOps § Reframe), puis dis-moi en trois lignes ce qui change.",
+            "close": "**Fermer.** Ne la repropose pas.",
+            "refuse": "**Refusée à la validation.** Son avant/après ne fait pas ce que je voulais : reprends sa "
+                      "session improve (son worktree, sa branche) avec la note ci-dessous, puis redépose sa paire "
+                      "avant/après et sa note : elle repasse « à valider », le tick ne la lande pas avant."}
+
+
+class FlowRefused(Exception):
+    """A request refused before anything was written. `kind`: invalid (the request is wrong), conflict (the card's
+    state or a switch forbids it) or unavailable (the state could not be written); `field`: the argument at fault."""
+
+    def __init__(self, kind: str, message: str, field: str | None = None):
+        super().__init__(message)
+        self.kind, self.field = kind, field
+
+
+@dataclass(frozen=True)
+class Card:
+    """A card of the board. `data` is the v1 console's card (id, stage, why, who, done_at, context, source, origin,
+    kind, title, idea, dropped_at, week, framed_at, since, age_h, problem…, reply, run, theme…) and is readable like a
+    mapping (`card["stage"]`, `card.get("run")`). `step` is its step id in its workflow (a production-context card
+    takes its PR's, once the context has been read); `verdicts` the answers it takes now."""
+    data: dict
+    step: str
+    verdicts: frozenset[str]
+
+    def __getitem__(self, key: str) -> Any:
+        return self.data[key]
+
+    def get(self, key: str, default: Any = None) -> Any:
+        return self.data.get(key, default)
+
+    @property
+    def id(self) -> str:
+        return self.data["id"]
+
+
+@dataclass(frozen=True)
+class Context:
+    """A production context declared by the instance (contexts/<id>.json)."""
+    id: str
+    label: str
+    repo: str | None
+    pr_target: str | None
+    steps: tuple[stg.Step, ...]
+    wait_causes: dict[str, str]   # step id -> its waitCause
+    train: tuple[dict, ...]       # [{id, label, kind, manual, reason}]
+    merge: str | None
+
+
+@dataclass(frozen=True)
+class Pr:
+    """A PR of the context read on GitHub, with its branch: what ties a native card to its PR."""
+    task: str     # the card gh-<n> it also makes
+    head: str     # its head branch
+    step: str     # landing (open), delivered (merged) or rejected (closed)
+    at: str       # ISO UTC « Z »
+    url: str | None
+
+
+@dataclass(frozen=True)
+class ExternalCard:
+    """An issue or a PR of the context's repository, as a card (gh-<n>)."""
+    number: int
+    title: str
+    step: str
+    since: str    # ISO UTC « Z »
+    url: str | None
+    pr: bool
+
+
+@dataclass(frozen=True)
+class ContextRead:
+    cards: tuple[ExternalCard, ...]
+    prs: tuple[Pr, ...]
+
+
+@dataclass
+class _Msg:
+    who: str
+    inbound: bool
+    at: str
+    mtime: float
+    idea: str
+    proposal: str
+    answer: str
+    thread: str
+    sender: str
+    screen_context: str
+    screen_context_drawer: str
+    card_context: str
+    body: str
+    handled: bool = False
+
+
+class ProposalFlow:
+    """`home`: the Guildery's checkout whose state is read and written; `github(repo)` a Github for a context's
+    repository; `wake()` asks the tick to run now (never an error); `warn(what, **fields)` says once that a context
+    file is unusable; `clock()` the aware now (default: Paris)."""
+
+    def __init__(self, home: Path | str, store: StateStore, settings: Settings, git: Git, github: Callable[[str], Github], *,
+                 wake: Callable[[], None] = lambda: None, warn: Callable[..., None] = lambda what, **fields: None,
+                 clock: Callable[[], datetime] | None = None):
+        self._home, self._store, self._settings, self._git, self._github = Path(home), store, settings, git, github
+        self._wake, self._warn = wake, warn
+        self._clock = clock or (lambda: datetime.now(PARIS))
+        self._lock = threading.RLock()   # one answer or idea at a time: the guard and the write do not cross
+        self._landed: dict[str, str] = {}                  # improve run id -> its landing time (final)
+        self._unlanded: dict[str, datetime] = {}           # improve run id -> when git last found nothing
+        self._patches: dict[str, tuple[str, str]] = {}     # slug -> (main's and the branch's heads, patch id)
+        self._events: dict[Path, tuple[tuple[int, int], dict[str, list[dict]]]] = {}
+        self._prs: dict[str, tuple[Pr, ...]] = {}          # context id -> its PRs, from the last read_context
+        self._said: set[str] = set()
+
+    # ------------------------------------------------------------------ board
+
+    def board(self, context: str | None = None) -> list[Card]:
+        """The cards, the latest landed or closed and the newest first. `context`: "" or "self" the Guildery's own,
+        a context id that context's, None all."""
+        want = None if context is None else ("" if context == "self" else context)
+        return [c for c, _ in self._cards() if want is None or c["context"] == want]
+
+    def contexts(self) -> list[Context]:
+        """The production contexts declared by `$INSTANCE_DIR/contexts/*.json` (file name order). A file that is not
+        usable is ignored and said once through `warn`; no folder: none."""
+        root = self._instance_dir() / "contexts"
+        try:
+            files = sorted(p for p in root.iterdir() if p.suffix == ".json" and p.is_file())
+        except OSError:
+            return []
+        out: list[Context] = []
+        for p in files:
+            try:
+                ctx = self._context_of(p, json.loads(p.read_text(encoding="utf-8")))
+            except (OSError, ValueError) as e:
+                self._once(f"{p}:read", "context-ignored", file=p.name, why=f"illisible ({type(e).__name__})")
+                continue
+            if ctx and all(ctx.id != x.id for x in out):
+                out.append(ctx)
+        return out
+
+    def read_context(self, context: str) -> ContextRead:
+        """What GitHub says of a declared context now (read only): its open issues (framing), its open PRs to the
+        delivery base (landing, else review), the merged and closed ones of the last 14 days (delivered, rejected);
+        a step the context's workflow lacks gets nothing. The PRs are kept: a native card of the context takes its
+        step from its PR (board). No repository: nothing and no call. GithubError (gh missing, offline…) goes up
+        as FlowRefused("unavailable")."""
+        ctx = next((c for c in self.contexts() if c.id == context), None)
+        if ctx is None:
+            raise FlowRefused("invalid", "contexte inconnu", "context")
+        if not ctx.repo:
+            return ContextRead((), ())
+        gh = self._github(ctx.repo)
+        steps = {s.id for s in ctx.steps}
+        since = (self._clock().astimezone(timezone.utc) - timedelta(days=WINDOW_DAYS)).strftime("%Y-%m-%d")
+        out: list[ExternalCard] = []
+        prs: list[Pr] = []
+
+        def add(step: str, rows, stamp: str, pr: bool) -> None:
+            if step not in steps:
+                return
+            for r in rows or []:
+                if not isinstance(r, dict):
+                    continue
+                at, n, title = _utc(r.get(stamp)), r.get("number"), r.get("title")
+                if not at or not isinstance(n, int) or isinstance(n, bool):
+                    continue
+                if isinstance(title, str):
+                    url = r.get("url") if isinstance(r.get("url"), str) and r["url"].startswith("https://") else None
+                    out.append(ExternalCard(n, title.strip()[:200] or f"#{n}", step, at, url, pr))
+                # The branch of a PR ties to it the native card it made; the target step must be in the workflow.
+                if pr and PR_STEP[step] in steps and isinstance(r.get("headRefName"), str):
+                    prs.append(Pr(f"gh-{n}", r["headRefName"], PR_STEP[step], at, r.get("url")))
+
+        try:
+            issues = [{**r, "url": r.get("html_url"), "createdAt": r.get("created_at")}
+                      for r in (gh.api(f"repos/{ctx.repo}/issues?state=open&per_page={MAX_CARDS}") or []) if isinstance(r, dict) and "pull_request" not in r]
+            add("framing", issues, "createdAt", False)
+            base = ctx.pr_target
+            f = "number,title,url,headRefName,"
+            add("landing" if "landing" in steps else "review", gh.prs(base=base, state="open", fields=f + "createdAt", limit=MAX_CARDS), "createdAt", True)
+            for state, step, stamp in (("merged", "delivered", "mergedAt"), ("closed", "rejected", "closedAt")):
+                rows = [r for r in gh.prs(base=base, state=state, fields=f + stamp, limit=MAX_CARDS) or []
+                        if isinstance(r, dict) and str(r.get(stamp) or "")[:10] >= since]
+                add(step, rows, stamp, True)
+        except GithubError as e:
+            raise FlowRefused("unavailable", f"{type(e).__name__}: {e}"[:160]) from e
+        seen: set[int] = set()
+        uniq = [c for c in out if not (c.number in seen or seen.add(c.number))]   # one card per gh-<n>, the first read
+        with self._lock:
+            self._prs[ctx.id] = tuple(prs)
+        return ContextRead(tuple(sorted(uniq, key=lambda c: c.since, reverse=True)[:MAX_CARDS]), tuple(prs))
+
+    # ---------------------------------------------------------------- writing
+
+    def decide(self, card_id: str, verdict: str, note: str = "") -> str:
+        """The Director's answer to a card: `verdict` go, later, reframe or close (a Go on an « À valider » card
+        validates it; a reframe there refuses it with the note). Writes a message in bridge/inbox for the governor
+        (AIOps for a reframe) in the card's conversation, and returns its id; a validation writes
+        runtime/land.valid/improve-<id> and the event improve.validated instead, and returns the branch's slug.
+        FlowRefused when the card is unknown, already decided, delivered or closed, the note missing, or improvement
+        paused (later and close stay allowed)."""
+        note = _clean(note, 3000)
+        try:
+            v = Verdict(_one_line(verdict, 20))
+        except ValueError:
+            raise FlowRefused("invalid", "réponse inconnue", "verdict") from None
+        with self._lock:
+            found = next(((c, f) for c, f in self._cards() if c.id == card_id), None) if len(card_id) <= ID_MAX else None
+            if found is None:
+                raise FlowRefused("invalid", "amélioration introuvable", "task")
+            card, facts = found
+            to = stg.next(facts, v, note)
+            if isinstance(to, stg.Refused):
+                # Only a missing note is « invalid »: the v1 console answers every other refusal (no pair, no branch…) as a conflict.
+                needs_note = "note est requise" in to.reason
+                raise FlowRefused("invalid" if needs_note else "conflict",
+                                  self._off_msg() if facts.paused and to.reason.startswith("auto-amélioration en pause") else to.reason,
+                                  "note" if needs_note else None)
+            answer = stg.v1_answer(facts, v)
+            try:
+                if answer == "validate":
+                    return self._validate(card, note)
+                return self._post(card, answer, note)
+            except OSError as e:
+                raise FlowRefused("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}") from e
+
+    def idea(self, text: str, context: str = "") -> str:
+        """Drop an idea on the board: AIOps frames it in its own conversation (proposal-<id>), then it waits for the
+        Director's verdict. `context`: "" (the Guildery) or a production context id (the card then belongs to that
+        product). Returns the idea's id (<Paris day>-d<n>). FlowRefused: empty text, an invalid context, improvement
+        paused, or the same idea dropped less than 5 minutes ago (a double click, a stale tab)."""
+        wanted = _clean(text, IDEA_MAX)
+        if not wanted:
+            raise FlowRefused("invalid", "idée vide", "description")
+        if context and (context == "self" or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,39}", context)):
+            raise FlowRefused("invalid", "contexte invalide", "context")
+        if self._paused():
+            raise FlowRefused("conflict", self._off_msg())
+        with self._lock:
+            msgs, now = self._messages(), self._clock()
+            for m in msgs:   # the v1 lets the same idea be dropped twice: refused here
+                at = _parse_ts(m.at)
+                if m.inbound and m.idea and m.body.split(IDEA_TAIL)[0].strip() == wanted and at and (now - at).total_seconds() < self.DUPLICATE_S:
+                    raise FlowRefused("conflict", f"idée déjà déposée à l'instant ({m.idea}) : elle est en cours de cadrage")
+            meta: dict[str, Any] = {"to": "ops", "channel": "console"}
+            where = ""
+            if context:
+                meta["card_context"] = context
+                where = (f"\n\nCette idée vise le produit du contexte « {context} » (`contexts/{context}.json` de l'instance), "
+                         f"pas le Guildery : cadre-la pour ce produit et écris `\"context\": \"{context}\"` dans la proposition.")
+            pid = self._next_idea_id(msgs)
+            body = (f"{wanted}{IDEA_TAIL} ({pid}). Cadre-la (charte AIOps § Frame an idea) : si elle n'est pas claire, "
+                    f"pose-moi tes questions ici ; sinon écris `memory/log/proposals/{pid}.json` et dis-moi en trois "
+                    "lignes ce que tu proposes." + where)
+            try:
+                self._write_inbox(meta | {"thread": f"proposal-{pid}", "idea": pid}, body)
+            except OSError as e:
+                raise FlowRefused("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}") from e
+        return pid
+
+    DUPLICATE_S = 300
+
+    def landings(self, card_id: str | None = None) -> dict[str, list[dict]]:
+        """The land.* events of bin/land (land.ok, land.refused, land.held, land.approved), oldest first, by branch
+        slug (improve-<id of the card>): all of them, or the card's alone. Rien n'est deviné: an event is as written."""
+        out: dict[str, list[dict]] = {}
+        for f in sorted((self._home / "memory/log/events").glob("*.jsonl")):
+            try:
+                st = f.stat()
+            except OSError:
+                continue
+            key = (st.st_mtime_ns, st.st_size)
+            hit = self._events.get(f)
+            if not hit or hit[0] != key:
+                self._events[f] = hit = (key, self._scan(f))
+            for slug, evs in hit[1].items():
+                out.setdefault(slug, []).extend(evs)
+        epoch = datetime.min.replace(tzinfo=timezone.utc)
+        for evs in out.values():
+            evs.sort(key=lambda e: _parse_ts(e["ts"]) or epoch)
+        if card_id is not None:
+            slug = f"improve-{card_id}"
+            return {slug: out.get(slug, [])}
+        return out
+
+    # ------------------------------------------------------------- the board
+
+    def _cards(self) -> list[tuple[Card, CardFacts]]:
+        now = self._clock()
+        msgs, sess = self._messages(), self._sessions()
+        answers, ideas = {}, {}
+        for m in msgs:   # oldest first: his latest answer counts
+            if m.who == "director" and m.proposal:
+                answers[m.proposal] = {"answer": m.answer, "at": m.at, "handled": m.handled, "note": m.body}
+            if m.inbound and m.idea:   # his, or relayed by the maestro or a department
+                ideas.setdefault(m.idea, {"text": m.body.split(IDEA_TAIL)[0].strip(), "at": m.at, "from": m.sender or "director",
+                                          "screen_context": m.screen_context, "screen_context_drawer": m.screen_context_drawer,
+                                          "card_context": m.card_context})
+        dept_ids = {d.get("id") for d in self._roster() if isinstance(d, dict)}
+        framed = {}
+        for f in (self._home / "memory/log/proposals").glob("*.json"):
+            try:
+                mtime = f.stat().st_mtime
+            except OSError:
+                continue
+            doc = self._store.read(f)
+            if not isinstance(doc, dict):
+                continue
+            week = str(doc.get("week_ending") or doc.get("framed_at") or f.stem)[:10]
+            for p in doc.get("proposals") or []:
+                if isinstance(p, dict) and p.get("id"):
+                    framed[str(p["id"])] = p | {"source": doc.get("source") or "retro", "week": week, "framed_at": _iso(mtime)}
+        runs, builds = {}, {}
+        for s in sess:   # newest first: the latest run of each
+            if (m := re.match(r"improve-(.+)$", s.get("role") or "")):
+                runs.setdefault(m[1], s)
+            if (m := re.match(r"build-(\d+)$", s.get("role") or "")):   # a context card's builder: bin/build, by its issue
+                builds.setdefault(int(m[1]), s)
+        themes, assign = self._themes()
+        theme_ids = {t["id"] for t in themes}
+        module_ids = {m["id"] for m in self._modules()}
+        lands = {slug: [e for e in evs if e["kind"] == "land.ok"][-1] for slug, evs in self.landings().items() if any(e["kind"] == "land.ok" for e in evs)}
+        paused = self._paused()
+        ctxs = {c.id: c for c in self.contexts()}
+        out: list[tuple[Card, CardFacts]] = []
+        for pid in framed.keys() | ideas.keys():
+            p, idea, a, run = framed.get(pid) or {}, ideas.get(pid), answers.get(pid), runs.get(pid)
+            # The production context the card belongs to: the idea's, else its framing's; "" = the Guildery itself.
+            ctx = (idea or {}).get("card_context") or (p.get("context") if isinstance(p.get("context"), str) else "") or ""
+            if ctx and not run and type(p.get("issue")) is int:
+                run = builds.get(p["issue"])
+            ans = (a or {}).get("answer")
+            a_at = _parse_ts((a or {}).get("at"))
+            if run and ans == "go" and (a_at or now) > (_parse_ts(run["started_at"]) or now):
+                run = None   # a new Go since that run: the governor applies it again
+            files = [str(x) for x in p.get("files") or [] if isinstance(x, str)]
+            since = idea["at"] if idea else p.get("week", "")[:10] + "T23:59:00"
+            queued = (self._home / "runtime/improve-queue" / pid).is_file()
+            status = run["status"] if run else None
+            # What only a finished, not yet landed improve run of the Guildery needs: its landing, its ux gate.
+            landed_at = None
+            ux = UxFacts()
+            if status == "done" and not ctx and ans != "close" and not queued:
+                landed_at = self._landed_at(pid, run, files, lands)
+                if not landed_at and p.get("kind") == "ux":
+                    ux = self._ux_facts(pid)
+            facts = CardFacts(
+                id=pid, now=now, context=ctx, framed=bool(p), kind=str(p.get("kind") or ""), source=str(p.get("source") or ""),
+                framed_week_end=_parse_ts(p["week"] + "T23:59:00") if p else None, answer=ans or None, answer_at=a_at,
+                run=RunFacts(status, _parse_ts(run.get("started_at")), _parse_ts(run.get("ended_at"))) if run else None,
+                queued=queued, landed=bool(landed_at), ux=ux, paused=paused)
+            st = stg.stage_of(facts)
+            why, who, done_at = self._why(st, facts, run, a, p, landed_at)
+            report = next((f for f in files if REPORT_RE.fullmatch(f)), None)
+            if st in (Stage.LANDED, Stage.CLOSED) and not (st is Stage.LANDED and report) \
+                    and (_parse_ts(done_at) or now) < now - timedelta(days=BOARD_KEEP_DAYS):
+                continue
+            text, source = (idea or {}).get("text", ""), p.get("source") or "director"
+            orig = p.get("origin") if isinstance(p.get("origin"), str) else ""
+            origin = "instance" if source == "instance" else "auto" if source in ("retro", "production", "ux") \
+                else orig if orig in dept_ids else idea["from"] if idea and idea["from"] != "director" else "director"
+            data = {"id": pid, "stage": "building" if st in (Stage.GO_SENT, Stage.BUILDING) else st.value, "why": why, "who": who,
+                    "done_at": done_at, "context": ctx, "source": source, "origin": origin, "kind": p.get("kind") or "process",
+                    "title": p.get("title") or re.sub(r"[*#>_`]", "", text).strip().split("\n")[0][:90] or pid,
+                    "idea": text, "dropped_at": idea and idea["at"], "week": p.get("week") or since[:10],
+                    "screen_context": (idea or {}).get("screen_context", ""),
+                    "screen_context_drawer": (idea or {}).get("screen_context_drawer", ""),
+                    "framed_at": p.get("framed_at"), "since": since,
+                    "age_h": int((now - (_parse_ts(since) or now)).total_seconds() // 3600),
+                    **{k: p.get(k) for k in ("problem", "evidence", "change", "files", "expected_effect", "size", "risk")},
+                    "reply": a, "report": report, **self._proof(pid, p.get("proof"), lands),
+                    **({"pairs": ux.pairs} if st is Stage.VALIDATE else {}),
+                    **({"series": p["series"].strip()[:40]} if isinstance(p.get("series"), str) and p["series"].strip() else {}),
+                    "theme": p["theme"] if isinstance(p.get("theme"), str) and p["theme"] in theme_ids else assign.get(pid, ""),
+                    **_scope(p.get("scope"), module_ids),
+                    "run": run and {k: run.get(k) for k in ("id", "status", "started_at", "ended_at", "cost_usd")},
+                    **self._instance_pr(p.get("pr"))}
+            c = ctxs.get(ctx)
+            pr_facts = tuple(PrFacts(r.head, _PR_STATE[r.step], _parse_ts(r.at) or now) for r in self._prs.get(ctx, ())) if ctx else ()
+            full = replace(facts, prs=pr_facts)
+            out.append((Card(data, self._step_id(stg.stage_of(full), c), frozenset(v.value for v in stg.allowed_verdicts(full))), facts))
+        out.sort(key=lambda cf: cf[0]["done_at"] or cf[0]["since"] or "", reverse=True)
+        return out
+
+    @staticmethod
+    def _step_id(stage: Stage, ctx: Context | None) -> str:
+        try:
+            return stg.step_of(stage, ctx.steps if ctx else stg.SELF_WORKFLOW).id
+        except ValueError:
+            return stg.step_of(stage).id
+
+    @staticmethod
+    def _why(st: Stage, f: CardFacts, run: dict | None, a: dict | None, p: dict, landed_at: str | None) -> tuple[str, str, str | None]:
+        """(why, who, done_at): what the board says of the card's stage."""
+        ans = f.answer
+        if st is Stage.CLOSED:
+            return ("fermée", "", a["at"]) if ans == "close" else ("expirée sans Go", "", p["week"])
+        if st is Stage.BUILDING:
+            return f"application en cours depuis {(run.get('started_at') or '')[11:16]}", "guildery", None
+        if st is Stage.LANDED:
+            return "livrée", "", landed_at
+        if st is Stage.VALIDATE:
+            return "à valider : regarde son avant/après", "director", None
+        if st is Stage.GO_SENT:
+            status = run["status"] if run else None
+            if f.queued:
+                return "Go en file : pool plein", "guildery", None
+            if status == "done" and f.context:
+                return "construction terminée : la PR vers la base n'est pas ouverte", "governor", None
+            if status == "done":
+                if f.kind == "ux":   # « À valider »'s gate, seen from its other side
+                    asked, ended = f.answer_at, f.run.ended_at or f.run.started_at
+                    if ans == "refuse" and asked and ended and asked > ended:
+                        return "refusée : le maestro la renvoie à sa session avec ta note", "governor", None
+                    if not f.ux.proof:
+                        return "appliquée, preuve pas encore déposée : le maestro la demande", "governor", None
+                    if f.ux.patch and f.ux.patch == f.ux.validated_patch:
+                        return "validée : le tick la lande", "guildery", None
+                return "appliquée, pas encore dans main (bin/land) : le maestro vérifie", "governor", None
+            if run:
+                word = {"failed": "échouée", "lost": "perdue", "stopped": "arrêtée"}.get(status, status)
+                return f"application {word} : le maestro reprend", "governor", None
+            return "Go " + ("transmis : le maestro la fait appliquer" if a.get("handled") else "en attente du maestro"), "governor", None
+        if st is Stage.DROPPED:
+            return "AIOps la cadre", "ops", None
+        if ans == "reframe" and (f.answer_at or f.now) >= (_parse_ts(p["framed_at"]) or f.now):
+            return "recadrage demandé à AIOps", "ops", None
+        if ans == "later":
+            return "pas maintenant", "", None
+        return "à décider", "director", None
+
+    # ------------------------------------------------------------ the files
+
+    def _messages(self) -> list[_Msg]:
+        """Every conversation message, oldest first: the Director's (inbox) and the Guildery's (outbox). An inbox message
+        `from:` a department is the Guildery's; `inbound` marks what waits for a turn until handled."""
+        files = []
+        inbox, outbox = self._home / "bridge/inbox", self._home / "bridge/outbox"
+        boxes = [(inbox, "director", False), (inbox / "processed", "director", True), (outbox, "guildery", False), (outbox / "sent", "guildery", True)]
+        boxes += [(d, "director", False) for d in sorted(inbox.glob("to-*"))]
+        for d, who, handled in boxes:
+            if d.is_dir():
+                files += [(p, who, handled) for p in d.glob("*.md")]
+        out = []
+        for p, who, handled in files:
+            try:
+                mtime = p.stat().st_mtime
+            except OSError:
+                continue
+            meta, body = self._store.frontmatter(self._store.read(p) or "")
+            at = _parse_ts(meta["at"]) if meta.get("at") else None
+            inbound = who == "director"
+            if inbound and meta.get("from", "director") != "director":
+                who = "guildery"
+            out.append(_Msg(who, inbound, _iso(at.timestamp()) if at else _iso(mtime), mtime, meta.get("idea", ""),
+                            meta.get("proposal", ""), meta.get("answer", ""), meta.get("thread", "") or "dept-governor",
+                            meta.get("from", ""), meta.get("screen_context", ""), meta.get("screen_context_drawer", ""),
+                            meta.get("card_context", ""), body.strip(), handled))
+        out.sort(key=lambda m: m.mtime)
+        return out
+
+    def _sessions(self) -> list[dict]:
+        """bin/guildery's records, newest first (what the board reads of them: id, role, status, times, cost)."""
+        rows = []
+        for f in (self._home / "runtime/sessions").glob("*.json"):
+            s = self._store.read(f)
+            if isinstance(s, dict):
+                rows.append({k: s.get(k) for k in ("id", "role", "status", "started_at", "ended_at", "cost_usd")})
+        rows.sort(key=lambda s: s.get("started_at") or "", reverse=True)
+        return rows
+
+    def _scan(self, path: Path) -> dict[str, list[dict]]:
+        found: dict[str, list[dict]] = {}
+        for line in (self._store.read(path) or "").splitlines():
+            if '"land.' not in line:
+                continue
+            try:
+                e = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(e, dict) and e.get("kind") in LAND_KINDS and isinstance(e.get("slug"), str) and e.get("ts"):
+                found.setdefault(e["slug"], []).append(e)
+        return found
+
+    def _roster(self) -> list:
+        p = self._instance_dir() / "departments/roster.json"
+        doc = self._store.read(p if p.is_file() else self._home / "departments/roster.json")
+        try:
+            return doc["departments"]
+        except (TypeError, KeyError):
+            return []
+
+    def _instance_dir(self) -> Path:
+        return Path(self._settings.get("INSTANCE_DIR") or self._home)
+
+    def _themes(self) -> tuple[list[dict], dict[str, str]]:
+        """operating/improvement-themes.json: the themes well formed in their order, and `assign` kept to the listed ids."""
+        d = self._store.read("operating/improvement-themes.json")
+        if not isinstance(d, dict):
+            return [], {}
+        themes, seen = [], set()
+        for t in d.get("themes") if isinstance(d.get("themes"), list) else []:
+            if isinstance(t, dict) and isinstance(t.get("id"), str) and t["id"] and t["id"] not in seen \
+                    and isinstance(t.get("label"), str) and t["label"].strip():
+                seen.add(t["id"])
+                themes.append({"id": t["id"], "label": t["label"].strip(), "scope": t["scope"].strip() if isinstance(t.get("scope"), str) else ""})
+        a = d.get("assign") if isinstance(d.get("assign"), dict) else {}
+        return themes, {k: v for k, v in a.items() if isinstance(v, str) and v in seen}
+
+    def _modules(self) -> list[dict]:
+        """operating/modules.json v1: the modules well formed; [] when absent, not JSON or not v1."""
+        d = self._store.read("operating/modules.json")
+        if not isinstance(d, dict) or d.get("v") != 1 or not isinstance(d.get("modules"), list):
+            return []
+        out, seen = [], set()
+        for m in d["modules"]:
+            if isinstance(m, dict) and isinstance(m.get("id"), str) and re.fullmatch(r"[a-z0-9][a-z0-9-]*", m["id"]) \
+                    and m["id"] not in seen and isinstance(m.get("label"), str) and m["label"].strip() \
+                    and m.get("owner") in MODULE_OWNERS and isinstance(m.get("files"), list) \
+                    and all(isinstance(f, str) for f in m["files"]) and (m.get("switch") is None or isinstance(m["switch"], str)):
+                seen.add(m["id"])
+                out.append({"id": m["id"]})
+        return out
+
+    def _proof(self, pid: str, proof, lands: dict) -> dict:
+        """A card's proof: the `proof` it was framed with, what its session delivered in bridge/review (improve-<id>.md and
+        improve-<id>-*), the commits and checks of its last land.ok."""
+        out = {}
+        types = [t for t in proof.get("types") or [] if isinstance(t, str)][:12] if isinstance(proof, dict) else []
+        if types:
+            out["proof"] = {"types": types, "screens": [s for s in proof.get("screens") or [] if isinstance(s, str)][:12]}
+        if re.fullmatch(r"[\w-]+", pid):
+            root, files = self._home / "bridge/review", []
+            for p in [root / f"improve-{pid}.md", *sorted(root.glob(f"improve-{pid}-*"))]:
+                kind = DELIVERABLE_KINDS.get(p.suffix.lower())
+                try:
+                    if kind and p.is_file():
+                        files.append({"path": str(p.relative_to(self._home)), "name": p.name, "kind": kind, "mtime": _iso(p.stat().st_mtime)})
+                except OSError:
+                    continue
+            out["proof_files"] = files
+        e = lands.get(f"improve-{pid}")
+        if e:
+            out["land"] = {"at": e.get("ts"), "commits": [str(c) for c in e.get("commits") or []][:10],
+                           "checks": [str(c) for c in e.get("checks") or []][:30]}
+        return out
+
+    def _instance_pr(self, n) -> dict:
+        """An instance's PR a card reviews (its framing's `pr`): {pr, pr_url, instance}; {} without a positive integer."""
+        if type(n) is not int or n <= 0:
+            return {}
+        repo = self._settings.get("ENGINE_REPO")
+        out = {"pr": n, "pr_url": f"https://github.com/{repo}/pull/{n}" if REPO.fullmatch(repo) else ""}
+        branch = (self._store.read(f"runtime/instance-prs/{n}") or "").strip()
+        name, slash, _ = branch.partition("/")
+        if slash and re.fullmatch(r"[a-z0-9_.-]+", name):
+            out["instance"] = name
+        return out
+
+    # ------------------------------------------------- landing and ux facts
+
+    def _landed_at(self, pid: str, run: dict, files: list[str], lands: dict) -> str | None:
+        """When the card's improve run landed: the land.ok of improve-<pid> at or after the run's start. A held, refused or
+        abandoned branch has none. Before LAND_OK_SINCE there is no land.ok: the first commit on main touching its files
+        since the run started, else the run's end for a card without files."""
+        rid = run["id"]
+        if rid in self._landed:
+            return self._landed[rid]
+        since = _parse_ts(run.get("started_at"))
+        if since and since >= LAND_OK_SINCE:
+            ts = (lands.get(f"improve-{pid}") or {}).get("ts")
+            t = _parse_ts(ts)
+            if t and t >= since:
+                self._landed[rid] = ts
+            return self._landed.get(rid)
+        if not files:
+            return run.get("ended_at")
+        now = self._clock()
+        if (last := self._unlanded.get(rid)) and (now - last).total_seconds() < 60:
+            return None
+        try:
+            out = since and self._git.read("log", "--format=%cI", f"--since={run['started_at']}", "--", *files)
+        except GitError:
+            out = None
+        if out and out.strip():
+            self._landed[rid] = out.split()[-1]
+            return self._landed[rid]
+        self._unlanded[rid] = now
+        return None
+
+    def _ux_facts(self, pid: str) -> UxFacts:
+        proof = (self._home / f"bridge/review/improve-{pid}.md").is_file()
+        patch = self._branch_patch(f"improve-{pid}") if proof else ""
+        valid = (self._store.read(f"runtime/land.valid/improve-{pid}") or "").strip()
+        root = self._home / "bridge/review"
+        try:
+            pairs = sum((root / (p.name[:-len(f"-avant{p.suffix}")] + f"-apres{p.suffix}")).is_file()
+                        for p in root.glob(f"improve-{pid}-*-avant.*") if p.suffix.lower() in DELIVERABLE_KINDS)
+        except OSError:
+            pairs = 0
+        return UxFacts(proof=proof, patch=patch, validated_patch=valid, pairs=pairs)
+
+    def _branch_patch(self, slug: str) -> str:
+        """The patch id of improve-<id>'s change, the one bin/tick compares; "" without a branch or a change."""
+        try:
+            heads = self._git.read("rev-parse", "main", f"refs/heads/{slug}")
+        except GitError:
+            return ""
+        if len(heads.split()) != 2:
+            return ""
+        hit = self._patches.get(slug)
+        if hit and hit[0] == heads:
+            return hit[1]
+        out = self._git.patch_id(f"main...{slug}")
+        self._patches[slug] = (heads, out)
+        return out
+
+    # -------------------------------------------------------------- writing
+
+    def _validate(self, card: Card, note: str) -> str:
+        slug = f"improve-{card.id}"
+        patch = self._branch_patch(slug)
+        self._store.write(f"runtime/land.valid/{slug}", patch + "\n")
+        self._store.log("improve.validated", slug=slug, patch=patch, pairs=card.get("pairs", 0), **({"note": note[:500]} if note else {}))
+        return slug
+
+    def _post(self, card: Card, answer: str, note: str) -> str:
+        pid = card.id
+        origin = {"retro": f"rétro de la semaine du {card['week']}", "ux": f"usage de la console, {card['week']}",
+                  "production": f"analyse de production du {card['week']}",
+                  "instance": f"PR #{card.get('pr', '?')} d'une instance, revue du {card['week']}"}.get(card["source"], f"ton idée du {card['week']}")
+        body = (f"Amélioration {pid} ({origin}) : « {_one_line(card['title'], 200)} »\n\n"
+                + _ANSWERS[answer] + (f"\n\nNote : {note}" if note else ""))
+        meta = {"proposal": pid, "answer": answer, "thread": f"proposal-{pid}", "channel": "console"}
+        if answer == "reframe":
+            meta["to"] = "ops"
+        return self._write_inbox(meta, body)
+
+    def _write_inbox(self, meta: dict, body: str) -> str:
+        """A message of the Director in bridge/inbox, as the console writes it (bin/tick reads *.md only: it is renamed into
+        place whole), then the tick is woken. Returns the message id."""
+        now = self._clock().astimezone(timezone.utc)
+        stamp = now.strftime("%Y%m%dT%H%M%S")
+        mid = f"console-{stamp}-{secrets.token_hex(2)}"
+        head = {"from": "director", "via": "console", "to": "governor", "message_id": mid, "at": now.strftime("%Y-%m-%dT%H:%M:%SZ")} | meta
+        text = "---\n" + "".join(f"{k}: {v}\n" for k, v in head.items() if v not in (None, "")) + "---\n" + body.strip() + "\n"
+        inbox = self._home / "bridge/inbox"
+        final, i = inbox / f"{stamp}-director.md", 1
+        while final.exists():
+            final, i = inbox / f"{stamp}-{i}-director.md", i + 1
+        self._store.write(final, text)
+        self._wake()
+        return mid
+
+    def _next_idea_id(self, msgs: list[_Msg]) -> str:
+        day = self._clock().astimezone(PARIS).date().isoformat()
+        taken = {m.idea for m in msgs if m.idea} | {f.stem for f in (self._home / "memory/log/proposals").glob(f"{day}-d*.json")}
+        n = 1 + max((int(x[len(day) + 2:]) for x in taken if re.fullmatch(rf"{day}-d\d+", x)), default=0)
+        return f"{day}-d{n}"
+
+    def _paused(self) -> bool:
+        return (self._home / "operating/NO_IMPROVE").exists()
+
+    def _off_msg(self) -> str:
+        """The refusal while operating/NO_IMPROVE holds: its motif is the file's first line."""
+        motif = next(iter((self._store.read("operating/NO_IMPROVE") or "").strip().splitlines()), "").strip()
+        return "auto-amélioration en pause (operating/NO_IMPROVE)" + (f" : {motif}" if motif else "")
+
+    # ------------------------------------------------------------- contexts
+
+    def _once(self, key: str, what: str, **fields) -> None:
+        with self._lock:
+            if key in self._said:
+                return
+            self._said.add(key)
+        self._warn(what, **fields)
+
+    def _context_of(self, path: Path, doc) -> Context | None:
+        def bad(why: str):
+            self._once(f"{path}:{why}", "context-ignored", file=path.name, why=why)
+        if not isinstance(doc, dict):
+            return bad("objet attendu")
+        cid, label = doc.get("id"), doc.get("label")
+        if not isinstance(cid, str) or not CONTEXT_ID.match(cid) or cid == "self":
+            return bad("id invalide")
+        if not isinstance(label, str) or not label.strip():
+            return bad("label manquant")
+        wf = doc.get("workflow")
+        raw_steps = wf.get("steps") if isinstance(wf, dict) else None
+        if not isinstance(raw_steps, list) or not raw_steps:
+            return bad("workflow.steps manquant")
+        steps: list[stg.Step] = []
+        waits: dict[str, str] = {}
+        for s in raw_steps:
+            if not isinstance(s, dict) or not isinstance(s.get("id"), str) or not STEP_ID.match(s["id"]) or not isinstance(s.get("label"), str) or not s["label"].strip():
+                return bad("étape invalide")
+            wc = s.get("waitCause")
+            if wc is not None and not isinstance(wc, str):
+                return bad("waitCause invalide")
+            if any(x.id == s["id"] for x in steps):
+                return bad("étape en double")
+            steps.append(stg.Step(s["id"], s["label"].strip()))
+            if wc:
+                waits[s["id"]] = wc
+        repo = (doc.get("repo") or {}).get("github") if isinstance(doc.get("repo"), dict) else None
+        repo = repo if isinstance(repo, str) and REPO.match(repo) else None
+        target = (doc.get("branches") or {}).get("pr_target") if isinstance(doc.get("branches"), dict) else None
+        target = target if isinstance(target, str) and BRANCH.match(target) and not target.startswith("-") else None
+        return Context(cid, label.strip(), repo, target, tuple(steps), waits, self._train(path, target, doc.get("train")),
+                       doc["merge"] if isinstance(doc.get("merge"), str) else None)
+
+    def _train(self, path: Path, target: str | None, raw) -> tuple[dict, ...]:
+        """The context's train: `train` of the file, an ordered list of {id, label, kind: work|pr|base|promotion, manual?, reason?};
+        absent or invalid (said once), a default train without promotion: work, PR to the base, base."""
+        base = target or "base"
+        default = ({"id": "work", "label": "Travail", "kind": "work"}, {"id": "pr", "label": f"PR vers {base}", "kind": "pr"},
+                   {"id": "base", "label": base, "kind": "base"})
+        if raw is None:
+            return default
+        ok = isinstance(raw, list) and raw
+        out: list[dict] = []
+        for x in raw if ok else []:
+            if not (isinstance(x, dict) and isinstance(x.get("id"), str) and STEP_ID.match(x["id"]) and isinstance(x.get("label"), str) and x["label"].strip()
+                    and x.get("kind") in TRAIN_KINDS and all(x["id"] != y["id"] for y in out)):
+                ok = False
+                break
+            out.append({"id": x["id"], "label": x["label"].strip(), "kind": x["kind"], "manual": x.get("manual") is True,
+                        "reason": x["reason"].strip()[:300] if isinstance(x.get("reason"), str) and x["reason"].strip() else None})
+        if not ok:
+            self._once(f"{path}:train", "train-ignored", file=path.name, why="train invalide : train par défaut")
+            return default
+        return tuple(out)
+
+
+# -------------------------------------------------------------------- helpers
+
+def _parse_ts(s) -> datetime | None:
+    try:
+        d = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+        return d if d.tzinfo else d.replace(tzinfo=PARIS)
+    except ValueError:
+        return None
+
+
+def _utc(s) -> str | None:
+    d = _parse_ts(s) if s else None
+    return d.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z") if d else None
+
+
+def _iso(ts: float) -> str:
+    return datetime.fromtimestamp(ts, timezone.utc).astimezone(PARIS).isoformat(timespec="seconds")
+
+
+def _clean(s, n: int = 4000) -> str:
+    return str(s or "").replace("\r", "").strip()[:n]
+
+
+def _one_line(s, n: int = 160) -> str:
+    return re.sub(r"\s+", " ", str(s or "")).strip()[:n]
+
+
+def _scope(s, module_ids: set[str]) -> dict:
+    """{"scope": ...} for a framing's `scope` (instance, core, module:<id> of a listed module), {} when not passed on."""
+    if s in ("instance", "core"):
+        return {"scope": s}
+    if isinstance(s, str) and s.startswith("module:"):
+        return {"scope": s if s[7:] in module_ids else "instance"}
+    return {}
