@@ -14,7 +14,7 @@ import time
 import unittest
 from unittest import mock
 
-from tests.support import load_script, tmp_home
+from tests.support import load_script, tmp_home, ice
 
 CONSOLE = load_script("console")
 
@@ -26,6 +26,7 @@ def stub(path, body: str):
     return path
 
 
+@ice
 class Install(unittest.TestCase):
     def setUp(self):
         self.home = tmp_home(self)

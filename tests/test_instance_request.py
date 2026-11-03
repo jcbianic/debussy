@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tests.support import ROOT
+from tests.support import ROOT, ice
 
 GH = """#!/usr/bin/env python3
 import json, os, sys
@@ -23,6 +23,7 @@ if sys.argv[1:3] == ["issue", "create"]:
 """
 
 
+@ice
 class InstanceRequest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="guildery-test-"))

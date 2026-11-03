@@ -47,6 +47,9 @@ def _body(path: Path) -> str:
 
 
 def instance_prs(p: Pass, x: Ports) -> None:
+    if not p.module_on("instance-prs"):
+        p.step("3' instance-prs: module off")
+        return p.log("no instance-prs: module off (MODULES_OFF)")   # the fork model is on ice (operating/ice.md)
     stamp = p.runtime / "instance-prs.last"
     every = int(p.settings.number("INSTANCE_PRS_EVERY_MIN"))
     seen = p.mtime(stamp)

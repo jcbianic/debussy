@@ -19,6 +19,14 @@ Ce qui est **conservé mais gelé** : le code reste dans le dépôt, rien ne le 
 Chaque script porté garde son ancien bash : `bin/<nom>.bash` (24 fichiers, ≈5 900 lignes), exécutable, référencé par rien. Retour arrière d'un script :
 `cp bin/<nom>.bash bin/<nom>` ; pour un atterrissage : `bin/land.bash <slug>`. À supprimer quand la production sera jugée stable (décision du Directeur).
 
-## Pas gelé
+## Le modèle d'instance « fork » (décidé par le Directeur, 2026-11-03)
 
-Le modèle d'instance « fork » (`bin/instance-new`, `instance-prs`, `instance-request`) : en attente de décision (voir operating/instances.md).
+- **Quoi** : `bin/instance-new`, `bin/instance-prs`, `bin/instance-request` (et leurs services `service/instance_new.py`, `instance_link.py`,
+  `domain/instance.py`), et la page d'installation de la console v1. Leurs tests sont gelés : `tests/test_instance_new.py` (7), `test_instance_prs.py` (8),
+  `test_instance_request.py` (4), `test_install.py` (7) ; `GUILDERY_ICE=1` les rejoue.
+- **Pourquoi** : l'idée du fork est abandonnée. Pour l'instant tout se construit dans un seul dépôt ; à terme le cœur et les extensions seront des
+  dépendances des instances. Le modèle qui reste est « Roots » (`GUILDERY_INSTANCE`, `instances/<id>/`, `operating/instances.md`).
+- **Le tick** : l'étape 3' (`bin/instance-prs` toutes les 15 minutes, qui listait les PR du dépôt moteur) est maintenant un module coupable : `instance-prs`
+  dans `MODULES_OFF`. Il est coupé pour l'instance `mauricio` (`instances/mauricio/instance.conf`). Le rallumer : l'ôter de `MODULES_OFF`.
+- **Pas gelé** : le modèle Roots et l'instance `mauricio` (Libon Tempo), qui font tourner la production ; leurs tests (`test_roots`, `test_instance_conf`,
+  `test_instance_mauricio`) restent actifs.

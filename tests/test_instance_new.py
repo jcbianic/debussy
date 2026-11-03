@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 
 from tests import test_workflows as wf   # a module, so its TestCase is not collected here again
-from tests.support import ROOT, load_script
+from tests.support import ROOT, load_script, ice
 from roster import roster_path   # bin/lib/roster.py: the departments the instance's scripts read
 
 SCRIPT = ROOT / "bin/instance-new"
@@ -42,6 +42,7 @@ SLOW = unittest.skipUnless(os.environ.get("GUILDERY_SLOW"), "slow: set GUILDERY_
 
 @unittest.skipIf(os.environ.get("INSTANCE_NEW_CHECK"), "inside an instance's --check")
 @unittest.skipIf(IS_INSTANCE, "this tree is an instance (operating/NO_BUILD committed): the engine runs these")
+@ice
 class InstanceNew(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="guildery-test-"))

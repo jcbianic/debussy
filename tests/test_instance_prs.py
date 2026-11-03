@@ -13,7 +13,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tests.support import ROOT
+from tests.support import ROOT, ice
 
 GH = """#!/usr/bin/env python3
 import json, os, sys
@@ -35,6 +35,7 @@ def shape(call: list) -> list:
     return call[:2] + [a for a in call[2:3] if a.isdigit()]
 
 
+@ice
 class InstancePrs(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="guildery-test-"))

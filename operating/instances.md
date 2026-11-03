@@ -1,5 +1,8 @@
 # Instances: adopting Debussy, keeping up with it
 
+> **Sur la glace (2026-11-03)** : le modèle « fork » de ce document (`bin/instance-new`, `instance-prs`, `instance-request`) est abandonné et gelé :
+> voir `operating/ice.md`. Reste le modèle Roots (§ Roots) ; à terme, le cœur et les extensions seront des dépendances des instances.
+
 **Debussy** is the engine; the **Guildery** is Inklyne's instance of it, and
 another product runs its own instance, « powered by Debussy »
 (`operating/runtime.md` § Instance). This page sets up an instance and keeps it

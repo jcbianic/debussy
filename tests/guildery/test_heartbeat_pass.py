@@ -141,6 +141,12 @@ class Chores(Pass):
         self.assertEqual(len(self.bg), 2)
         self.assertEqual(self.bg[0][0], ["nohup", str(self.home / "bin/publish"), "scan"])
 
+    def test_instance_prs_module_off_asks_nothing_of_github(self):
+        h = self.beat(conf='MODULES_OFF="instance-prs"\n')
+        h.step("instance-prs")
+        self.assertEqual(self.log(), ["no instance-prs: module off (MODULES_OFF)"])
+        self.assertFalse((self.home / "runtime/instance-prs.last").exists())
+
     def test_publish_module_off(self):
         self.beat(conf='MODULES_OFF="publish"\n').step("publish")
         self.assertEqual(self.log(), ["no publish: module off (MODULES_OFF)"])

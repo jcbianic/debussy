@@ -38,7 +38,7 @@ FLAG_FILES = {
     "REMOTE_HOLD": "operating/REMOTE_HOLD",  # remote console access cut
 }
 # Modules a MODULES_OFF list can switch off (guildery.conf).
-MODULES = ("verify", "release-watch", "stacks", "discord", "publish")
+MODULES = ("verify", "release-watch", "stacks", "discord", "publish", "instance-prs")
 
 WEEK_S = 7 * 24 * 3600
 # Roles that are the Guildery's own upkeep, not chantiers (bin/guildery is_worker).
