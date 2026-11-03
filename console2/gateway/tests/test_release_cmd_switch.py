@@ -1,11 +1,14 @@
-"""F3 : les interrupteurs par les actes de la v1 (/api/pause, /api/build, /api/discord, /api/verify, /api/improve, /api/wake, /api/quota/refresh, /api/refresh,
-/api/budget) sur l'état factice : les mêmes drapeaux de operating/, les refus sans écriture, la garde de doublons, la lecture GET /api/switches. Jamais le vivant."""
+"""F3 : les interrupteurs (pause, orchestre, Discord, Répétitions, auto-amélioration, wake, budget : `limits.FLAG_FILES` et `StateStore`, le tick par le port `Host` ;
+relecture du quota : bin/usage ; de GitHub : l'acte /api/refresh de la v1) sur l'état factice : les mêmes drapeaux de operating/ que la page de la v1, les refus sans
+écriture, la garde de doublons, la lecture GET /api/switches. Jamais le vivant : aucun tick, aucun bin/usage, aucun bin/verify n'est lancé."""
 import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
 from conftest import HOME, put
-from test_commands import gw, post, restore, signed_in, tree, wakes  # noqa: F401
+from test_commands import gw, post, restore, signed_in, tree  # noqa: F401
+
+from guildery.repository.host_fake import FakeHost
 
 from guildery_gateway import release_cmd_switch as sw
 from guildery_gateway import releases as rel
@@ -20,12 +23,13 @@ def fresh(monkeypatch):
     sw._recent.clear()
     m = v1.load()
     calls = {"quota": 0, "gh": 0}
-    monkeypatch.setattr(m, "refresh_pace", lambda force=False: calls.__setitem__("quota", calls["quota"] + 1))
+    monkeypatch.setattr(sw, "HOST", FakeHost())
+    monkeypatch.setattr(sw, "_usage_refresh", lambda: calls.__setitem__("quota", calls["quota"] + 1))
     monkeypatch.setattr(m, "refresh_gh", lambda *a, **k: calls.__setitem__("gh", calls["gh"] + 1))
-    monkeypatch.setattr(m, "start_verify_worker", lambda: calls.__setitem__("verify", calls.get("verify", 0) + 1))
+    monkeypatch.setattr(sw, "_kick_verify", lambda: calls.__setitem__("verify", calls.get("verify", 0) + 1))
     yield calls
     sw._recent.clear()
-    for p in (m.PAUSE, m.NO_BUILD, m.NO_VERIFY, m.DISCORD_OFF, m.HARDSTOP, m.BUDGET, m.NO_IMPROVE, HOME / "runtime/console-gh.json"):
+    for p in (m.PAUSE, m.NO_BUILD, m.NO_VERIFY, m.DISCORD_OFF, m.HARDSTOP, m.BUDGET, m.NO_IMPROVE, HOME / "runtime/console-gh.json", *(HOME / "runtime/mailboxes/governor").glob("*-drive.md")):
         p.unlink(missing_ok=True)
     for p in m.RELEASE_OFF.glob("*") if m.RELEASE_OFF.exists() else []:
         p.unlink()
@@ -55,9 +59,8 @@ def test_a_fresh_state_has_everything_running():
 
 
 @pytest.mark.parametrize("name", ["pause", "build", "discord", "verify"])
-def test_a_switch_is_cut_and_restored_by_the_v1_act(name, wakes):
-    m = v1.load()
-    flag = sw._flag(m, name)
+def test_a_switch_is_cut_and_restored_like_the_v1_page_does(name):
+    flag = sw._flag(name)
     r = cmd("switch-set", name=name, enabled=False)
     assert r.status_code == 200 and r.json()["ok"] is True and r.json()["task"] == name, r.json()
     assert flag.exists() and "by Director via console" in flag.read_text() and state()[name] is False
@@ -69,13 +72,13 @@ def test_a_switch_is_cut_and_restored_by_the_v1_act(name, wakes):
     assert cmd("switch-set", name=name, enabled=True).status_code == 409    # déjà en marche
 
 
-def test_resuming_lifts_the_quota_hard_stop_too_and_wakes_the_tick(wakes):
+def test_resuming_lifts_the_quota_hard_stop_too_and_wakes_the_tick():
     m = v1.load()
     m.HARDSTOP.parent.mkdir(parents=True, exist_ok=True)
     m.HARDSTOP.write_text("quota hebdo à 99 %\n")
     assert switches.view().dump()["hardstop"]["on"] is True and state()["pause"] is True
     assert cmd("switch-set", name="pause", enabled=True).status_code == 200   # pas de PAUSE mais l'arrêt dur dure : « Reprendre » agit
-    assert not m.HARDSTOP.exists() and len(wakes) == 1
+    assert not m.HARDSTOP.exists() and sw.HOST.calls == [("start", "guildery-tick.service")]
 
 
 def test_resuming_the_verify_switch_starts_a_worker(fresh):
@@ -94,20 +97,20 @@ def test_invalid_switch_commands_are_refused_without_writing(raw, field):
     assert r.status_code == 400 and r.json()["error"]["field"] == field and tree() == before
 
 
-def test_wake_writes_the_drive_mail_the_tick_writes(wakes):
+def test_wake_writes_the_drive_mail_the_tick_writes():
     before = set(tree())
     r = cmd("wake")
-    assert r.status_code == 200 and r.json()["task"] == "wake" and len(wakes) == 1
+    assert r.status_code == 200 and r.json()["task"] == "wake" and sw.HOST.calls == [("start", "guildery-tick.service")]
     [new] = set(tree()) - before
     assert new.endswith("-drive.md") and "from: drive" in (HOME / new).read_text()
-    assert cmd("wake").status_code == 409 and len(wakes) == 1   # doublon de 30 s
+    assert cmd("wake").status_code == 409 and len(sw.HOST.calls) == 1   # doublon de 30 s
 
 
-def test_wake_is_refused_while_halted_and_writes_nothing(wakes):
+def test_wake_is_refused_while_halted_and_writes_nothing():
     assert cmd("switch-set", name="pause", enabled=False).status_code == 200
     before = tree()
     r = cmd("wake")
-    assert r.status_code == 409 and "à l'arrêt" in r.json()["error"]["message"] and tree() == before and wakes == []
+    assert r.status_code == 409 and "à l'arrêt" in r.json()["error"]["message"] and tree() == before and sw.HOST.calls == []
 
 
 def test_the_rereads_call_the_v1_acts_once_per_window(fresh):
@@ -119,18 +122,26 @@ def test_the_rereads_call_the_v1_acts_once_per_window(fresh):
 
 
 def test_a_failing_quota_read_is_unavailable(monkeypatch):
-    def boom(force=False):
+    def boom():
         raise OSError("réseau coupé")
-    monkeypatch.setattr(v1.load(), "refresh_pace", boom)
+    monkeypatch.setattr(sw, "_usage_refresh", boom)
     r = cmd("quota-reread")
     assert r.status_code == 503 and r.json()["error"]["code"] == "unavailable"
+
+
+def test_a_failing_bin_usage_is_a_refusal_with_its_message(monkeypatch):
+    def failed():
+        raise ValueError("bin/usage : pas de jeton")
+    monkeypatch.setattr(sw, "_usage_refresh", failed)
+    r = cmd("quota-reread")
+    assert r.status_code == 409 and "pas de jeton" in r.json()["error"]["message"]
 
 
 def soon(hours=3):
     return (datetime.now(timezone.utc) + timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def test_the_budget_is_the_v1_file_and_the_governor_gets_the_instruction(wakes):
+def test_the_budget_is_the_v1_file_and_the_governor_gets_the_instruction():
     m = v1.load()
     before = set(tree())
     r = cmd("budget-set", week={"mode": "burn", "until": soon(48)}, fiveHour={"mode": "frugal", "until": soon(2), "capPct": 40}, maxWorkers=6, note="  go  ")
@@ -139,7 +150,8 @@ def test_the_budget_is_the_v1_file_and_the_governor_gets_the_instruction(wakes):
     assert doc["week"]["mode"] == "burn" and doc["five_hour"] == {"mode": "frugal", "until": doc["five_hour"]["until"], "cap_pct": 40}
     assert doc["max_workers"] == 6 and doc["note"] == "go" and doc["by"] == "director via console"
     inbox = [p for p in set(tree()) - before if "inbox" in p]
-    assert len(inbox) == 1 and "Consigne budget" in (HOME / inbox[0]).read_text()
+    assert len(inbox) == 1 and "Consigne budget" in (HOME / inbox[0]).read_text() and sw.HOST.calls == [("start", "guildery-tick.service")]
+    assert "budget: week=burn five_hour=frugal" in (HOME / inbox[0]).read_text()
     v = switches.view().dump()["budget"]
     assert v["week"]["mode"] == "burn" and v["week"]["active"] is True and v["fiveHour"]["capPct"] == 40 and v["maxWorkers"] == 6 and v["note"] == "go"
 
@@ -197,7 +209,7 @@ def line(name="improve"):
     return [x for x in switches.view().dump()["lines"] if x["line"] == name][0]
 
 
-def test_the_improve_line_is_stopped_and_resumed_by_the_v1_act():
+def test_the_improve_line_is_stopped_and_resumed_like_the_v1_page_does():
     m = v1.load()
     m.NO_IMPROVE.parent.mkdir(parents=True, exist_ok=True)
     r = cmd("line-set", line="improve", enabled=False)

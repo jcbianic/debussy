@@ -1,6 +1,6 @@
 """F3 : l'état des interrupteurs de la v1 (GET /api/switches, extension Guildery, contract-guildery/releases.ts `SwitchesView`), lu dans les mêmes
-fichiers-drapeaux que la page de la v1 (`state()` de bin/console : paused, hardstop, discord_off, build_off, improve_off, verify_off, budget), et
-les lignes de production (`lines` : l'auto-amélioration, operating/NO_IMPROVE, puis chaque release ouverte, operating/RELEASE_OFF/<version>). Lecture seule, sans appel réseau ; ce qu'un drapeau dit (`text`)
+fichiers-drapeaux que la page de la v1 (`guildery.domain.limits.FLAG_FILES` : pause, arrêt dur, orchestre, Discord, auto-amélioration, plus NO_VERIFY ;
+operating/budget.json), et les lignes de production (`lines` : l'auto-amélioration, operating/NO_IMPROVE, puis chaque release ouverte, operating/RELEASE_OFF/<version>). Lecture seule, sans appel réseau ; ce qu'un drapeau dit (`text`)
 est la première ligne que la v1 y a écrite. Les commandes qui les basculent sont dans release_cmd_switch.py ; `commands` n'annonce que celles qui
 sont enregistrées."""
 from __future__ import annotations
@@ -8,14 +8,18 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Annotated, Literal
 
 from pydantic import StringConstraints
 
+from guildery.repository.state_store import PARIS, StateStore
+
+from . import release_cmd_switch as rcs
 from . import v1
-from .clock import now_iso, utc
+from .clock import now_iso
 from .models import View
-from .release_cmd_switch import LINES, SWITCHES, enabled, line_flag, line_label, open_versions, release_line
+from .release_cmd_switch import FLAG_FILES, LINE_LABELS, LINES, SWITCHES, enabled, line_flag, line_label, open_versions, release_line
 from .release_commands import HANDLERS
 
 SwitchName = Literal["pause", "build", "discord", "verify"]
@@ -70,14 +74,25 @@ class SwitchesView(View):
     commands: list[str] | None = None
 
 
-def _stop(path) -> tuple[bool, str | None, str | None]:
+def _utc(s) -> str | None:
+    """Un instant (ISO avec ou sans fuseau ; sans, heure de Paris) en ISO UTC « Z »."""
+    try:
+        d = datetime.fromisoformat(str(s).replace("Z", "+00:00")) if s else None
+    except ValueError:
+        return None
+    if d is None:
+        return None
+    return (d if d.tzinfo else d.replace(tzinfo=PARIS)).astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def _stop(path: Path) -> tuple[bool, str | None, str | None]:
     try:
         mtime = path.stat().st_mtime
     except OSError:
         return False, None, None
-    since = utc(datetime.fromtimestamp(mtime, timezone.utc).isoformat())
+    since = _utc(datetime.fromtimestamp(mtime, timezone.utc).isoformat())
     try:
-        text = (v1.load().read(path).strip().splitlines() or [""])[0][:300]
+        text = (path.read_text(errors="replace").strip().splitlines() or [""])[0][:300]
     except OSError:
         text = ""
     return True, since, text or None
@@ -87,36 +102,57 @@ def _level(lv) -> BudgetLevelView | None:
     if not isinstance(lv, dict) or lv.get("mode") not in ("burn", "frugal", "normal"):
         return None
     cap = lv.get("cap_pct")
-    return BudgetLevelView(mode=lv["mode"], until=utc(lv.get("until")), capPct=cap if isinstance(cap, int) else None, active=bool(lv.get("active")))
+    return BudgetLevelView(mode=lv["mode"], until=_utc(lv.get("until")), capPct=cap if isinstance(cap, int) else None, active=bool(lv.get("active")))
 
 
-def _budget(m) -> BudgetView | None:
-    b = m.budget()
-    if b is None:
+def _budget(home: Path) -> BudgetView | None:
+    """operating/budget.json, chaque niveau (week, five_hour) actif jusqu'à son échéance ; un niveau échu reste affiché comme expiré."""
+    b = StateStore(home).read("operating/budget.json")
+    if not isinstance(b, dict):
         return None
+    now = datetime.now(PARIS)
+
+    def level(k):
+        lv = b.get(k)
+        if not isinstance(lv, dict):
+            return None
+        try:
+            until = datetime.fromisoformat(str(lv.get("until", "")).replace("Z", "+00:00"))
+        except ValueError:
+            until = None
+        if until is not None and until.tzinfo is None:
+            until = until.replace(tzinfo=PARIS)
+        return _level(lv | {"active": bool(until and until > now)})
     mw = b.get("max_workers")
-    return BudgetView(week=_level(b.get("week")), fiveHour=_level(b.get("five_hour")), maxWorkers=mw if isinstance(mw, int) else None,
-                      note=b.get("note") or None, by=b.get("by") or None, at=utc(b.get("at")))
+    return BudgetView(week=level("week"), fiveHour=level("five_hour"), maxWorkers=mw if isinstance(mw, int) else None,
+                      note=b.get("note") or None, by=b.get("by") or None, at=_utc(b.get("at")))
 
 
-def view() -> SwitchesView:
+def _release_lines() -> list[LineView]:
+    """Les lignes des releases ouvertes : le dernier cache GitHub de la v1 (le propriétaire des vues de release le remplace)."""
     m = v1.load()
-    rows = []
-    for name in SWITCHES:
-        flag = {"pause": m.PAUSE, "build": m.NO_BUILD, "discord": m.DISCORD_OFF, "verify": m.NO_VERIFY}[name]
-        off, since, text = _stop(flag)
-        rows.append(SwitchView(name=name, enabled=enabled(m, name), since=since, text=text))
-    hs = _stop(m.HARDSTOP)
     lines = []
-    for line in LINES:
-        off, since, text = _stop(line_flag(m, line))
-        lines.append(LineView(line=line, label=line_label(m, line), enabled=not off, since=since, text=text))
     for version, kind in open_versions(m).items():
         line = release_line(version)
         off, since, text = _stop(line_flag(m, line))
         lines.append(LineView(line=line, label=line_label(m, line, kind), enabled=not off, since=since, text=text))
+    return lines
+
+
+def view() -> SwitchesView:
+    home = v1.state_home()
+    rows = []
+    for name in SWITCHES:
+        off, since, text = _stop(home / rcs.FLAGS[name])
+        rows.append(SwitchView(name=name, enabled=enabled(name), since=since, text=text))
+    hs = _stop(home / FLAG_FILES["HARDSTOP"])
+    lines = []
+    for line in LINES:
+        off, since, text = _stop(home / rcs.FLAGS[line])
+        lines.append(LineView(line=line, label=LINE_LABELS[line], enabled=not off, since=since, text=text))
+    lines += _release_lines()
     body = SwitchesView(rev="", at=now_iso(), switches=rows, hardstop=StopView(on=hs[0], since=hs[1], text=hs[2]),
-                        lines=lines, budget=_budget(m),
+                        lines=lines, budget=_budget(home),
                         commands=[k for k in SWITCH_KINDS if k in HANDLERS] or None)
     body.rev = hashlib.sha1(json.dumps(body.model_dump(mode="json", exclude={"rev", "at"}), sort_keys=True, default=str).encode()).hexdigest()[:12]
     return body
