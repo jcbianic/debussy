@@ -33,7 +33,7 @@ class RelayToGovernor(unittest.TestCase):
         (self.bin / "bin").mkdir()
         shutil.copy2(ROOT / "bin/tick", self.bin / "bin/tick")
         (self.bin / "guildery.conf").symlink_to(ROOT / "guildery.conf")
-        for name in ("guildery", "conversation"):
+        for name in ("guildery", "conversation", "lib"):   # lib: bin/lib/pyrun, which runs the ported steps of the tick
             (self.bin / "bin" / name).symlink_to(ROOT / "bin" / name)
         for name in ("observe", "verify"):
             (self.bin / "bin" / name).write_text("#!/bin/sh\nexit 0\n")

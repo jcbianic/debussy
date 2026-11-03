@@ -127,327 +127,30 @@ fm_add() { # file key value: add a frontmatter line (and the frontmatter if miss
   touch -d "@$m" "$1"
 }
 body() { awk 'NR==1 && /^---[[:space:]]*$/ {fm=1; next} fm && /^---[[:space:]]*$/ {fm=0; next} !fm' "$1"; }
-# The session that wrote a reply: the thread's latest turn of its author
-# (`from:`; a cadrage thread has several voices) started before the file (ops
-# posts: the latest governor run without a thread). Fields: started, id, model,
-# context %, effort; "-" when unknown (tab-separated `read` would collapse
-# empty fields).
-writer() { # thread|"" mtime from
-  local role=""
-  case $3 in governor) role=governor ;; ""|guildery|director|committee) ;; *) role="dept-$3" ;; esac
-  jq -r --arg t "$1" --arg m "$(date -d "@$2" -Iseconds)" --arg r "$role" '
-    select((if $t == "" then .role == "governor" and (.thread == null) else .thread == $t end)
-           and ($r == "" or .role == $r) and .started_at <= $m)
-    | [.started_at, .id, (.model_id // .model),
-       (if (.context_window // 0) > 0 and .status != "running" then ((.context_tokens // 0) * 100 / .context_window | floor | tostring) else "-" end),
-       (.effort // "-")]
-    | @tsv' "$SESSIONS"/*.json 2>/dev/null | sort -r | head -n 1
+# Steps 1 to 3' run in the heartbeat service (src/guildery/service/heartbeat.py: _tick_messages, _tick_land,
+# _tick_quota), in one Python process: 1 reconcile, 1b observe, 1c verify, 2 route, 2b outbox, 2c land and its improve
+# queue, 3 pause (the kill-switch and the quota's hard stop: it ends the pass), 3' build. Their step lines, acts and log
+# lines are the ones the bash wrote (--dry-run prints them); what the bash after them reads (no_build) comes back sourced.
+no_build="" quota_unknown="" pace="" rc=""
+tick_py() { # steps (comma separated): run them in the service; 10 = a step ended the pass
+  local ctl py=0
+  ctl=$(mktemp "${TMPDIR:-/tmp}/tick-ctl.XXXXXX")
+  "$here/lib/pyrun" tick ${followup:+--followup} ${dry:+--dry-run} "at=$tick_at" "bin=$here" "ctl=$ctl" "run=$1" 9>&- || py=$?
+  [ ! -s "$ctl" ] || . "$ctl"
+  rm -f "$ctl"
+  [ "$py" != 10 ] || exit 0
+  [ "$py" = 0 ] || { log "tick $1 failed rc=$py"; exit 1; }
 }
-# A summary the Director asked for gets a line in today's journal, where the
-# governor and the nightly review read.
-journal_summary() { # reply file
-  local s day; s=$(fm "$1" summary); [ -n "$s" ] && [ -f "$GUILDERY_HOME/$s" ] || return 0
-  day="$GUILDERY_HOME/memory/journal/$(TZ=Europe/Paris date +%F).md"
-  printf '\n## %s (Paris %s) — résumé de conversation\n%s · `%s` : %s\n' "$(TZ=Europe/Paris date +%H:%M)" \
-    "$(TZ=Europe/Paris date +%m-%d)" "$(fm "$1" from)" "$(fm "$1" thread)" "$s" >> "$(act -o "$day")"
-  # « Résumer et archiver »: archived once the summary exists.
-  local st; st="$CONVERSATIONS/$(fm "$1" thread).json"
-  if [ -f "$st" ] && jq -e '.archive_after_summary' "$st" >/dev/null 2>&1; then
-    jq --arg t "$(date -Iseconds)" '.archived = $t | del(.archive_after_summary)' "$st" > "$(act -o "$st.tmp")" && act mv "$st.tmp" "$st"
-  fi
+# bin/usage; in a dry run on its cache alone: no credentials file, so no fetch (no curl). The drive (5c') reads it.
+quota() {
+  if [ -z "$dry" ]; then "$here/usage" "$@"; else CLAUDE_CREDENTIALS=/nonexistent/tick-dry-run "$here/usage" "$@"; fi
 }
-
-# A department's answer to the governor goes to its mailbox, which wakes its
-# ops run like any agent mail (step 6; a turn's followup goes on to a full tick
-# on new mail): a head's reply in its permanent thread gov-<id> (governor.md
-# § Departments), or one addressed to the governor in another thread (`to:
-# governor`, or `reply_to:` one of its send --thread messages, id
-# <stamp>-governor-<pid>). Once per reply: `relayed: governor` marks it.
-relay() { # reply file
-  local of th; of=$(fm "$1" from); th=$(fm "$1" thread)
-  case $of in ""|governor|committee) return 0 ;; esac
-  case $ids in *" $of "*) ;; *) return 0 ;; esac
-  [ -z "$(fm "$1" relayed)" ] || return 0
-  [[ $th == gov-* || $(fm "$1" to) == governor || $(fm "$1" reply_to) =~ ^[0-9]{8}T[0-9]{6}-governor- ]] || return 0
-  { printf -- '---\nfrom: %s\nthread: %s\nreply: bridge/outbox/sent/%s\nat: %s\n---\n' "$of" "$th" "${1##*/}" "$(date -Iseconds)"
-    printf '[@%s] réponse dans `%s` :\n\n' "$of" "$th"; body "$1"
-  } > "$(act -o "$MAILBOXES/governor/$(date -u +%Y%m%dT%H%M%S)-answer-${1##*/}")" &&
-    act fm_add "$1" relayed governor && log "relay: $of's answer in $th → governor"
-}
-
-# 1. Registry truth: sessions whose process died → lost.
-step "1 reconcile: always"
-act "$G" reconcile | while read -r l; do log "$l"; done
-
-# 1b. Event log (bin/observe): record what changed since the last pass, PRs
-#     included. In the background (gh takes ~20 s) with its own lock; it keeps
-#     running while paused, so the log shows the pause too. The files at every
-#     tick, the PRs (gh pr list, gh pr view per open release PR) at most once
-#     per SWEEP_MIN_INTERVAL_MIN like bin/sweep: an idle minute calls no GitHub.
-obs_gh="$RUNTIME/observe-gh.last"; obs=(--no-gh)
-if [ ! -e "$obs_gh" ] || [ $(( tick_at - $(stat -c %Y "$obs_gh") )) -ge $(( SWEEP_MIN_INTERVAL_MIN * 60 )) ]; then
-  step "1b observe: files and PRs (the PR pass is due, every $SWEEP_MIN_INTERVAL_MIN min)"
-  act touch -d "@$tick_at" "$obs_gh"; obs=()
-else step "1b observe: files only (the PR pass every $SWEEP_MIN_INTERVAL_MIN min)"; fi
-act -b nohup "$here/observe" "${obs[@]}" >/dev/null 2>>"$observe_log" 9>&-   # 9>&-: not the tick lock
-
-# 1c. Verification queue (bin/verify, operating/verify-queue.md): a worker for
-#     requests that wait with none running (`verify kick`: a transient service
-#     with the Guildery's environment; it exits once the queue is empty; the
-#     flock on runtime/verify/slot.lock makes a second start a no-op), and
-#     the Director's make ci runs read back from inklyne's ledgers for the Labo.
-#     Then auto-scan (improve-2026-10-06-d32): each open PR auto/<lot> → main
-#     (label auto) whose head contains origin/main gets its lot's make ci
-#     (`verify auto <lot>`) once per head, a refused one again after an hour.
-#     Module `verify` (guildery.conf MODULES_OFF).
-if module_on verify; then
-  step "1c verify: module on"
-  act "$here/verify" kick >/dev/null 2>>"$verify_log" 9>&- || log "verify kick failed (see verify.log)"
-  act "$here/verify" import-full 2>>"$verify_log" 9>&- || log "verify import-full failed (see verify.log)"
-  act "$here/verify" auto-scan 2>>"$verify_log" 9>&- || log "verify auto-scan failed (see verify.log)"
-else step "1c verify: module off"; log "no verify: module off (MODULES_OFF)"; fi
-
-# 2. Route every Director message to its agent's box, bridge/inbox/to-<id>/
-#    (`to:` of departments/roster.json, the governor by default, or a steering
-#    committee), and every message a department sent another in a thread
-#    (bin/guildery send --thread). A message without a conversation joins the
-#    agent's current one; `/new` (Discord) opens a new one, and alone it only
-#    opens it.
-step "2 route: each bridge/inbox/*.md to its agent's box"
-ids=" $(jq -r '[.departments[].id] | join(" ")' "$ROSTER" 2>/dev/null) committee "
-for f in "$INBOX"/*.md; do
-  [ -e "$f" ] || continue
-  to=$(fm "$f" to | tr -d "\"'@"); case $ids in *" $to "*) ;; *) to=governor ;; esac
-  # He wrote on Discord: he's back there, so Discord goes back on (his replies
-  # would otherwise only reach the console).
-  if [ -f "$DISCORD_OFF_FILE" ] && [ "$(fm "$f" via)" = discord ]; then
-    act rm -f "$DISCORD_OFF_FILE" && log "discord back on: the Director wrote there"
-  fi
-  if [ "$to" != committee ] && [ -z "$(fm "$f" thread)" ]; then
-    text=$(body "$f" | sed '/./,$!d' | sed -E '1s/^@[A-Za-z]+[[:space:]]+//')
-    if [[ $text =~ ^/new([[:space:]]|$) ]]; then
-      th="dept-$to-$(TZ=Europe/Paris date +%Y%m%d-%H%M%S)"; act fm_add "$f" thread "$th"
-      if [ -z "$(sed -E '1s#^/new##' <<<"$text" | tr -d '[:space:]')" ]; then
-        name=$(jq -r --arg id "$to" '.departments[] | select(.id == $id) | .name' "$ROSTER")
-        printf -- '---\nfrom: guildery\nthread: %s\nreply_to: %s\nping: false\n---\nNouvelle conversation avec %s (modèle %s) : elle repart de zéro.\n' \
-          "$th" "$(fm "$f" message_id)" "$name" "$MODEL_default" > "$(act -o "$OUTBOX/$(date -u +%Y%m%dT%H%M%S)-new-$to.md")"
-        act mv "$f" "$INBOX/processed/" && log "new conversation $th"; continue
-      fi
-    else
-      act fm_add "$f" thread "$("$here/conversation" --current "dept-$to")"
-    fi
-  fi
-  act mkdir -p "$INBOX/to-$to"; act mv "$f" "$INBOX/to-$to/" && log "routed $(basename "$f") → $to"
-done
-
-# 2b. Outbound: flush bridge/outbox/*.md to Discord (works even if paused),
-#     oldest first by mtime (file names are written by models). Each reply is
-#     stamped first: its conversation (an ops post without one joins the
-#     governor's current chat) and the model of the session that wrote it, so
-#     the console and the Discord footer show who answered. A department's
-#     answer to the governor is copied to its mailbox (relay, above). Module
-#     `discord` off (guildery.conf MODULES_OFF): the DISCORD_OFF path, the file
-#     untouched.
-step "2b outbox: each bridge/outbox/*.md, oldest first, to Discord or filed"
-module_on discord || log "no discord: module off (MODULES_OFF)"
-find "$OUTBOX" -maxdepth 1 -type f -name '*.md' -printf '%T@ %p\n' | sort -n | cut -d' ' -f2- |
-while read -r f; do
-  th=$(fm "$f" thread)
-  if [ -z "$(fm "$f" model)" ]; then
-    sid="" model="" ctx="" effort=""
-    IFS=$'\t' read -r _ sid model ctx effort <<<"$(writer "$th" "$(stat -c %Y "$f")" "$(fm "$f" from)")" || true
-    if [ -n "$sid" ]; then
-      act fm_add "$f" session "$sid"; act fm_add "$f" model "$model"
-      [ "$effort" = - ] || act fm_add "$f" effort "$effort"
-      [ "$ctx" = - ] || [ -n "$(fm "$f" context)" ] || act fm_add "$f" context "$ctx"
-      # A second voice contesting Product's proposal in a cadrage or a release
-      # grill (`objection: yes`, operating/prompts/department.md) wakes Product in
-      # the thread for a synthesis turn (proposal 2026-10-07-d11), once: here, at
-      # the stamp. A send_thread from the voice's session, so `from:` is its
-      # department and THREAD_AGENT_MAX holds; Product's synthesis wakes nothing;
-      # a refusal is logged, never blocking.
-      of=$(fm "$f" from)
-      if [ "$(fm "$f" objection)" = yes ] && [[ $th == scope-* || $th == grill-[0-9]* ]]; then
-        case $of in
-          ""|product|governor|guildery) ;;
-          *) if ores=$(act env GUILDERY_SESSION_ID="$sid" "$here/guildery" send product --thread "$th" \
-                         "$of conteste ta proposition (sa réponse est dans le fil) : tour de synthèse." 2>&1); then
-               log "objection: $of in $th, product woken"
-             else log "objection: $of in $th, product not woken: ${ores//$'\n'/ }"; fi ;;
-        esac
-      fi
-    fi
-  fi
-  journal_summary "$f"
-  [ -n "$th" ] || act fm_add "$f" thread "$("$here/conversation" --current dept-governor)"
-  relay "$f" || log "relay: $(basename "$f") failed rc=$?"
-  # A reply in a private console thread (card, department, committee), or any
-  # reply while Discord is off, stays in the console: "sent" once filed. Discord
-  # off, it still goes to the Director's devices (bin/push; bin/notify does it
-  # when Discord is on).
-  if grep -qm1 '^channel:[[:space:]]*console' "$f"; then act mv "$f" "$OUTBOX/sent/" && log "filed $(basename "$f") (console thread)"; continue; fi
-  if [ -f "$DISCORD_OFF_FILE" ] || ! module_on discord; then act "$here/push" < "$f" || true; act mv "$f" "$OUTBOX/sent/" && log "filed $(basename "$f") (discord off)"; continue; fi
-  act "$here/notify" < "$f" && act mv "$f" "$OUTBOX/sent/" && log "sent $(basename "$f")"
-done
-
-# 2c. Landing (improve 2026-10-03-d43): every finished improve-<id> branch goes
-#     into main through bin/land (AGENTS.md § Procedure), no governor wake.
-#     Guildery upkeep, not a chantier and no tokens: before the kill-switch,
-#     whatever PAUSE, NO_BUILD or the quota say; regular ticks only (a followup
-#     stays quick for the Director). One branch per pass, the longest-waiting
-#     first, LAND_LOCK_WAIT_S=0 (a busy lock: next pass). A branch is left alone
-#     while a session of its role runs, if its latest run isn't `done` (failed,
-#     lost, stopped: the governor's), if it has no commit ahead of main, if
-#     runtime/land.hold/<slug> exists (the governor reads it first and lands it
-#     by hand: one `from: land` mail to him per head, which is then written in
-#     the hold file, so the branch moving re-arms it), or if it was refused at
-#     its current head. runtime/land/<slug>
-#     keeps "<code> <head>" of its last refusal: exit 1 is retried next pass;
-#     4 (the home's changes) is one notice to the Director; any other code
-#     (2 conflict, 3 check, 5 reverted) one `from: land` mail to the governor,
-#     which wakes him at step 6. Once per slug, code and head: the branch
-#     moving (a fix, a rebase) re-arms it. A failure here never stops the tick.
-#     Skipped while operating/NO_IMPROVE exists (Director's directive
-#     2026-10-08): nothing lands, no held or proof mail.
-#     A card of kind ux (proposal 2026-11-02-d1) owes its proof whatever its
-#     framing says, and lands only once the Director validated its before/after
-#     pair in the console (« À valider »): runtime/land.valid/<slug> holds the
-#     branch's patch id then (`git diff main...<slug> | git patch-id --stable`,
-#     which a clean rebase keeps); until it matches, no landing and no mail (the
-#     board shows it to him), one log line per head. Refused, his note goes to
-#     the governor, who resumes its session; its new head waits again.
-land_dir="$RUNTIME/land"
-land_improvements() {
-  local -A last=() running=()
-  local r s slug head st out code err kind proof patch
-  local -a ready=()
-  act mkdir -p "$land_dir"
-  # Each improve role's latest run (started_at order) and whether one still runs.
-  while IFS=$'\t' read -r r _ s; do
-    [ -n "$r" ] || continue
-    last[$r]=$s; [ "$s" = running ] && running[$r]=1
-  done < <(jq -r 'select((.role // "") | startswith("improve-")) | [.role, .started_at, .status] | @tsv' \
-             "$SESSIONS"/*.json 2>/dev/null | sort)
-  while read -r slug head; do
-    case $slug in */*) continue ;; esac
-    [ -z "${running[$slug]:-}" ] && [ "${last[$slug]:-}" = done ] || continue
-    [ "$(git -C "$GUILDERY_HOME" rev-list --count "main..$head" 2>/dev/null || echo 0)" -gt 0 ] || continue
-    if [ -e "$RUNTIME/land.hold/$slug" ]; then
-      [ "$(cat "$RUNTIME/land.hold/$slug" 2>/dev/null)" = "$head" ] && continue
-      { printf 'from: land\n\n%s is done, held for your review at %s: `git diff main...%s`, then `bin/land %s` and `rm runtime/land.hold/%s`.\n\n' \
-          "$slug" "${head:0:12}" "$slug" "$slug" "$slug"
-        printf 'The tick does not land it; this mail comes once per head (governor.md § Improvements, land.hold).\n'
-      } > "$(act -o "$MAILBOXES/governor/$(date -u +%Y%m%dT%H%M%S)-held-$slug.md")" \
-        && echo "$head" > "$(act -o "$RUNTIME/land.hold/$slug")" && log "land: held $slug notified"
-      continue
-    fi
-    st=$(cat "$land_dir/$slug" 2>/dev/null || true)
-    [ -n "$st" ] && [ "${st%% *}" != 1 ] && [ "${st#* }" = "$head" ] && continue
-    # Its card (memory/log/proposals): its kind and whether it asks for a proof; none: "".
-    kind= proof=
-    IFS=$'\t' read -r proof kind < <(grep -lF "\"${slug#improve-}\"" "$GUILDERY_HOME"/memory/log/proposals/*.json 2>/dev/null \
-      | xargs -r jq -rn --arg id "${slug#improve-}" \
-          '[inputs | .proposals[]? | select(.id == $id)] | last // empty
-           | [(try ((.proof.types // []) | length > 0) catch false), ((.kind | strings) // "")] | @tsv' 2>/dev/null | tail -n 1) || true
-    # Proof gate (proposal 2026-10-06-d2): a card framed with a `proof` (types), or of kind ux,
-    # lands once bridge/review/<slug>.md, its delivered proof, is in the home; until then one
-    # `from: land` mail per head (runtime/land.proof/<slug>). No valid operating/proofs.json,
-    # no card or no proof: as before.
-    if [ ! -e "$GUILDERY_HOME/bridge/review/$slug.md" ] \
-       && jq -e '.version == 1 and (.types | type) == "array"' "$GUILDERY_HOME/operating/proofs.json" >/dev/null 2>&1 \
-       && { [ "$proof" = true ] || [ "$kind" = ux ]; }; then
-      [ "$(cat "$RUNTIME/land.proof/$slug" 2>/dev/null)" = "$head" ] && continue
-      act mkdir -p "$RUNTIME/land.proof"
-      { printf 'from: land\n\n%s is done, preuve manquante at %s: its card asks for a proof and bridge/review/%s.md is not in the home. Resume its improve session to deliver it, or write the note yourself with the reason (governor.md § Improvements).\n\n' \
-          "$slug" "${head:0:12}" "$slug"
-        printf 'The tick does not land it until the note is there; this mail comes once per head.\n'
-      } > "$(act -o "$MAILBOXES/governor/$(date -u +%Y%m%dT%H%M%S)-proof-$slug.md")" \
-        && echo "$head" > "$(act -o "$RUNTIME/land.proof/$slug")" && log "land: $slug waits for its proof, notified"
-      continue
-    fi
-    # Validation gate (proposal 2026-11-02-d1): a ux card waits for the Director's Valider.
-    if [ "$kind" = ux ]; then
-      patch=$(git -C "$GUILDERY_HOME" diff "main...$head" 2>/dev/null | git -C "$GUILDERY_HOME" patch-id --stable 2>/dev/null | cut -d' ' -f1)
-      if [ -z "$patch" ] || [ "$(cat "$RUNTIME/land.valid/$slug" 2>/dev/null)" != "$patch" ]; then
-        if [ "$(cat "$RUNTIME/land.wait/$slug" 2>/dev/null)" != "$head" ]; then
-          act mkdir -p "$RUNTIME/land.wait"
-          echo "$head" > "$(act -o "$RUNTIME/land.wait/$slug")" && log "land: $slug waits for the Director's validation (À valider)"
-        fi
-        continue
-      fi
-    fi
-    ready+=("$(stat -c %Y "$land_dir/$slug" 2>/dev/null || echo 0) $slug")
-  done < <(git -C "$GUILDERY_HOME" for-each-ref --format='%(refname:short) %(objectname)' 'refs/heads/improve-*')
-  [ ${#ready[@]} -gt 0 ] || return 0
-  slug=$(printf '%s\n' "${ready[@]}" | sort -n | awk 'NR == 1 {print $2}')
-  code=0; out=$(LAND_LOCK_WAIT_S=0 act "$here/land" "$slug" 2>&1 9>&-) || code=$?
-  [ -z "$dry" ] || { log "land: $slug next, $(( ${#ready[@]} - 1 )) more ready"; return 0; }
-  printf '%s\n' "$out" | sed 's/^/    /' >> "$tick_log"
-  head=$(git -C "$GUILDERY_HOME" rev-parse -q --verify "refs/heads/$slug" || true)
-  err=$(grep -m1 ': refused (' <<<"$out" || tail -n 1 <<<"$out")
-  # The state first: whatever happens next, this head is not tried again.
-  if [ "$code" = 0 ]; then act rm -f "$land_dir/$slug" "$RUNTIME/land.valid/$slug" "$RUNTIME/land.wait/$slug"; else echo "$code $head" > "$(act -o "$land_dir/$slug")"; fi
-  case $code in
-    0|1) ;;
-    4) act "$here/notify" "bin/land $slug (amélioration) refusé, code 4 : $err — rien de fusionné (ou le stash est resté dans la home). Nettoie la home, puis bin/land $slug : le tick ne le retente pas tant que la branche n'a pas bougé." 9>&- \
-         || log "land: notify failed for $slug" ;;
-    *) { printf 'from: land\n\n`bin/land %s` refused, exit %s, at %s: %s\n\n' "$slug" "$code" "${head:0:12}" "$err"
-         printf 'The tick leaves this head alone until the branch moves (governor.md § Improvements).\n'
-       } > "$(act -o "$MAILBOXES/governor/$(date -u +%Y%m%dT%H%M%S)-land-$slug.md")" ;;
-  esac
-  log "land: $([ "$code" = 0 ] && echo 1 || echo 0) landed ($slug exit $code), $(( ${#ready[@]} - 1 )) more ready"
-}
-if [ -n "$followup" ]; then step "2c land: skipped (--followup)"
-elif [ -f "$GUILDERY_HOME/operating/NO_IMPROVE" ]; then step "2c land: skipped (operating/NO_IMPROVE)"
-else step "2c land: the longest-waiting ready improve-* branch"; fi
-[ -n "$followup" ] || [ -f "$GUILDERY_HOME/operating/NO_IMPROVE" ] || ( land_improvements ) || log "land step failed rc=$?"
-
-#     Next to it, the improve queue (proposal 2026-10-06-d24): a Go that
-#     bin/guildery spawn refused for a full pool waits in
-#     runtime/improve-queue/<id>; once a place frees (m < IMPROVE_MAX and
-#     w + m < POOL_MAX, guildery.conf pool_counts) the oldest becomes one
-#     `from: improve-queue` mail to the governor, « relance improve-<id> », and
-#     its file is removed. One per regular tick; before the kill-switch, like 2c.
-#     Skipped while operating/NO_IMPROVE exists (no « relance » mail; the
-#     queue stays as it is, though bin/guildery queues nothing then).
-improve_queue() {
-  local w total oldest id since
-  pool_counts
-  [ "$IMPROVE_QUEUED" -gt 0 ] || { step "2c improve-queue: empty"; return 0; }
-  w=$(workers_now); total=$(( w + IMPROVE_RUNNING ))
-  if [ "$IMPROVE_RUNNING" -ge "$IMPROVE_MAX" ] || [ "$total" -ge "$POOL_MAX" ]; then
-    step "2c improve-queue: $IMPROVE_QUEUED waiting, pool full (improve $IMPROVE_RUNNING/$IMPROVE_MAX, total $total/$POOL_MAX)"
-    return 0
-  fi
-  oldest=$(find "$IMPROVE_QUEUE_DIR" -maxdepth 1 -type f -printf '%T@ %f\n' | sort -n | awk 'NR == 1 {print $2}')
-  step "2c improve-queue: relaunch improve-$oldest (improve $IMPROVE_RUNNING/$IMPROVE_MAX, total $total/$POOL_MAX, $IMPROVE_QUEUED waiting)"
-  id=$oldest; since=$(head -c 40 "$IMPROVE_QUEUE_DIR/$id" 2>/dev/null || true)
-  { printf 'from: improve-queue\n\nrelance improve-%s : une place est libre (auto-amélioration %s/%s, total %s/%s).' \
-      "$id" "$IMPROVE_RUNNING" "$IMPROVE_MAX" "$total" "$POOL_MAX"
-    printf ' Son Go attendait depuis %s, refusé pour pool plein ; lance-le maintenant (governor.md § Improvements).\n' "${since:-?}"
-  } > "$(act -o "$MAILBOXES/governor/$(date -u +%Y%m%dT%H%M%S)-improve-queue-$id.md")" \
-    && act rm -f "$IMPROVE_QUEUE_DIR/$id" && log "improve-queue: improve-$id relaunched, $(( IMPROVE_QUEUED - 1 )) more waiting"
-}
-if [ -n "$followup" ]; then :
-elif [ -f "$GUILDERY_HOME/operating/NO_IMPROVE" ]; then step "2c improve-queue: skipped (operating/NO_IMPROVE)"
-else ( improve_queue ) || log "improve-queue step failed rc=$?"; fi
+tick_py reconcile,observe,verify,route,flush,land,improve-queue,pause,build
 
 # What the governor's ops run was woken for. After it ends, only new mail
 # re-wakes it: mail it failed to drain waits for the next regular tick.
 pending() { find "$MAILBOXES/governor" -maxdepth 1 -type f -name '*.md' -printf '%f\n' | sort; }
 snapshot="$RUNTIME/governor.pending"
-
-# 3. Kill-switch, and the weekly quota's hard stop (step 4 writes it): both
-#    stay until the Director resumes (console « Reprendre », Discord RESUME).
-if [ -f "$PAUSE_FILE" ]; then step "3 pause: operating/PAUSE present"; log "paused"; drive_state paused "$(head -c 300 "$PAUSE_FILE")"; exit 0; fi
-if [ -f "$HARDSTOP_FILE" ]; then step "3 pause: runtime/quota.hardstop present"; log "stopped: quota hard-stop"; drive_state hard-stop "$(head -c 300 "$HARDSTOP_FILE")"; exit 0; fi
-step "3 pause: no operating/PAUSE"
-# Usine à l'arrêt (console switch « Chantiers »): steps 1–4b and 6 run, so the
-# Director keeps talking to the departments; no release-step scan (5a'), no
-# drive mail (5c), and bin/guildery refuses any chantier spawn.
-no_build=""
-if [ -f "$GUILDERY_HOME/operating/NO_BUILD" ]; then no_build=1; step "3' build: operating/NO_BUILD present (no release-step scan, no drive mail)"
-else step "3' build: no operating/NO_BUILD"; fi
 
 #     Next to it, the instance PRs (proposal 2026-10-07-d6): bin/instance-prs
 #     every INSTANCE_PRS_EVERY_MIN minutes (30 s slack, like the drive),
@@ -550,108 +253,12 @@ publish_releases() {
 }
 ( publish_releases ) || log "publish step failed rc=$?"
 
-# 4. Weekly pacing on the real quota (bin/usage).
-# bin/usage; in a dry run on its cache alone: no credentials file, so no fetch (no curl).
-quota() {
-  if [ -z "$dry" ]; then "$here/usage" "$@"; else CLAUDE_CREDENTIALS=/nonexistent/tick-dry-run "$here/usage" "$@"; fi
-}
-pace=$(quota 2>&1 || true)
-# One line: a failed fetch's curl error (stderr) stays beside the summary on the
-# snapshot's first line, out of the drive hash, as on a good reading (2026-10-29-d1).
-pace=${pace//$'\n'/ · }
-rc=0; quota check || rc=$?
-step "4 quota: usage check rc=$rc ($pace)"
-quota_unknown=""
-case $rc in
-  3) echo "quota hard-stop: $pace" > "$(act -o "$HARDSTOP_FILE")"
-     act "$here/notify" "⛔ Guildery stopped — weekly quota ≥ $WEEKLY_HARD_PCT%: nothing starts until you resume (console « Reprendre », or RESUME). $pace"
-     log "hard-stop $pace"; drive_state hard-stop "weekly quota ≥ $WEEKLY_HARD_PCT%"; exit 0 ;;
-  2) log "hold: 5h window over its hold threshold ($pace)"
-     drive_state hold "5-hour window over its hold threshold: no new session until it rolls"; exit 0 ;;
-  # Quota unknown (no reading, or one over an hour old): no limit would hold,
-  # so nothing autonomous starts. At most one notice an hour (its stamp under
-  # runtime/drive/). Only what QUOTA_UNKNOWN_ALLOW admits may run: then step 4b
-  # (bin/guildery spawn sorts role by role), and the tick stops there.
-  4) log "quota unknown: no autonomous start ($pace)"
-     drive_state quota-unknown "quota unknown (bin/usage check rc=4): nothing starts until a reading comes back$([ -n "$QUOTA_UNKNOWN_ALLOW" ] && echo "; allowed: $QUOTA_UNKNOWN_ALLOW")"
-     qu_stamp="$drive_dir/quota-unknown.notified"
-     if [ ! -e "$qu_stamp" ] || [ $(( tick_at - $(stat -c %Y "$qu_stamp") )) -ge 3600 ]; then
-       act touch -d "@$tick_at" "$qu_stamp"
-       act "$here/notify" "⏸ Guildery à l'arrêt — quota inconnu (bin/usage check rc=4) : rien ne démarre tant qu'un relevé ne revient pas. $pace" ||
-         log "quota unknown: notify failed"
-     fi
-     [ -n "$QUOTA_UNKNOWN_ALLOW" ] || { step "4 quota-unknown: QUOTA_UNKNOWN_ALLOW empty: stop"; exit 0; }
-     step "4 quota-unknown: QUOTA_UNKNOWN_ALLOW=$QUOTA_UNKNOWN_ALLOW: conversation turns only"
-     quota_unknown=1 ;;
-esac
-
-# 4, spawn queue (improve-2026-10-08-p1-1, proposal 2026-10-27-p1-1; guildery.conf
-#     SPAWN_GAP_S): a chantier bin/guildery spawn held (another started less
-#     than SPAWN_GAP_S ago, or machine_saturation) waits in runtime/spawn-queue/;
-#     bin/spawn-drain starts the oldest, one per call, under the same gates
-#     (NO_BUILD, PAUSE, hard stop, usage rc, spawn_gate <role>) and drops one
-#     whose context is gone. Called here, at the start of the pass, and from
-#     the « skip » branch (top) while a pass runs: the queue moves every minute,
-#     not once per pass. Its dry run is this step's line (id 4).
-if [ -n "$dry" ]; then "$here/spawn-drain" --dry-run | sed 's/^[^ ]/4 &/' >&"$dry_fd" || log "spawn-drain failed rc=$?"
-else step "4 spawn-queue"; "$here/spawn-drain" 9>&- || log "spawn-drain failed rc=$?"; fi
-
-# 4b. Conversation turns (bin/converse): per department, one turn at a time, on
-#     the conversation with the oldest waiting message; the governor, up to
-#     GOVERNOR_TURNS_MAX turns at once on distinct threads, oldest waiting
-#     message first, none while its ops wake runs (proposal 2026-10-07-d5). The
-#     turn's end re-runs this (--followup) for the next. Steering committees:
-#     one at a time (bin/committee). The Director waits on these, so they run
-#     even ahead of pace.
-# converse_turn <thread>: one turn of the loop's agent ($id, box $d) on it; the
-# thread's waiting messages join the agent's seen list ($seen, read from $seen_r).
-converse_turn() {
-  local th=$1 sid
-  if sid=$(act "$here/converse" "$id" "$th" 2>>"$tick_log"); then log "converse $id $th → ${sid##*$'\n'}"; else log "converse $id $th failed rc=$?"; fi
-  { cat "$seen_r"; grep -lx "thread: $th" "$d"*.md || true; } | sort -u | while read -r f; do [ -e "$f" ] && echo "$f"; done > "$(act -o "$seen.tmp")" || true
-  act mv "$seen.tmp" "$seen"
-}
-dispatch() {
-running_roles=$("$G" ps | awk 'NR>1 {print $2}')
-for d in "$INBOX"/to-*/; do
-  [ -d "$d" ] || continue
-  id=${d%/}; id=${id##*/to-}
-  ls "$d"*.md >/dev/null 2>&1 || continue
-  # A turn that ended without filing its messages is not relaunched on the same
-  # ones every tick (no hot loop): only new messages wake it again.
-  seen="$RUNTIME/to-$id.spawned"; act touch "$seen"
-  seen_r=$seen; [ -e "$seen" ] || seen_r=/dev/null   # a dry run touched nothing
-  if [ "$id" = committee ]; then
-    grep -qx committee <<<"$running_roles" && continue
-    first=$(ls -tr "$d"*.md | grep -vxFf "$seen_r" | head -n 1 || true)
-    [ -n "$first" ] || continue
-    if sid=$(act "$here/committee" "$first" 2>>"$tick_log"); then log "committee $(basename "$first") → $sid"; else log "committee $(basename "$first") failed rc=$?"; fi
-    printf '%s\n' "$first" >> "$(act -o "$seen")"
-    continue
-  fi
-  if [ "$id" = governor ]; then
-    # Its running sessions, one `=<thread>` line each (`=` alone: the ops wake).
-    busy=$(jq -r 'select(.status == "running" and .role == "governor") | "=" + (.thread // "")' "$SESSIONS"/*.json 2>/dev/null || true)
-    grep -qx '=' <<<"$busy" && continue
-    n=$(grep -c '^=' <<<"$busy" || true)
-    mapfile -t waiting < <(ls -tr "$d"*.md | grep -vxFf "$seen_r" || true)
-    for f in "${waiting[@]}"; do
-      [ "$n" -lt "$GOVERNOR_TURNS_MAX" ] || break
-      th=$(fm "$f" thread)
-      grep -qxF -- "=$th" <<<"$busy" && continue
-      busy+=$'\n'"=$th"; n=$(( n + 1 ))
-      converse_turn "$th"
-    done
-    continue
-  fi
-  grep -qx "dept-$id" <<<"$running_roles" && continue
-  first=$(ls -tr "$d"*.md | grep -vxFf "$seen_r" | head -n 1 || true)
-  [ -n "$first" ] || continue
-  converse_turn "$(fm "$first" thread)"
-done
-}
-step "4b dispatch: per department, one turn on its oldest waiting message; governor, up to $GOVERNOR_TURNS_MAX on distinct threads"
-dispatch
+# 4 quota (the weekly pacing on the real quota: bin/usage), 4 spawn-queue (bin/spawn-drain's rules: a chantier
+# `bin/guildery spawn` held starts here, one per call), 4b dispatch (the conversation turns: bin/converse, bin/committee):
+# the heartbeat service, one process (src/guildery/service/_tick_quota.py, _tick_turns.py). A hard stop, a 5-hour hold or an
+# unknown quota with nothing allowed ends the pass there (drive_state written); `pace`, `rc` and `quota_unknown` come back
+# sourced, for the drive's state (5c) and the stop after the turns (4c).
+tick_py quota,spawn-queue,dispatch
 # Quota unknown with QUOTA_UNKNOWN_ALLOW set: the conversation turns only.
 [ -z "$quota_unknown" ] || { step "4c quota-unknown: stop after the turns"; exit 0; }
 
@@ -1154,8 +761,7 @@ step "    drive: $drive_note"
 #    conversation turns, step 4b; both are the `governor` role: the ops run
 #    waits for no governor session at all, and no turn starts while it runs.)
 #    A turn may have ended during steps 5: the Director goes first.
-step "6 dispatch: turns whose session ended meanwhile"
-dispatch
+tick_py dispatch-again   # step 6 dispatch: turns whose session ended meanwhile (the 4b loop again)
 mail=$(find "$MAILBOXES/governor" -maxdepth 1 -type f -name '*.md' 2>/dev/null | wc -l)
 running=$("$G" ps | awk 'NR>1 && $2=="governor"' | wc -l)
 step "6 gate: $mail agent mail for the governor, $running governor run"
