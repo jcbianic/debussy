@@ -1,7 +1,8 @@
 """Les tâches de fond de l'ancienne console (`watcher()` de bin/console), tenues par la passerelle quand elle ne tourne plus.
 
 Pourquoi ici : l'audit de l'accès distant (`access.Audit`) vit déjà dans ce processus, et `ship-merge` y appelle déjà `ReleaseFlow.refresh`. Un seul audit,
-un seul verrou de lecture GitHub (celui de `GhSync`, dans le service) : aucune règle n'est recopiée, seules les périodes de `watcher()` le sont.
+un seul verrou de lecture GitHub (celui de `GhSync`, dans le service) : aucune règle n'est recopiée. Les décisions (qui tient la main, quelles tâches, leurs périodes)
+sont celles de `guildery.service.watcher.Watcher` (règles : `guildery.domain.watch`) ; ce module garde les threads, l'horloge et le branchement des tâches.
 
 Pilotage, `GATEWAY_LOOPS` (guildery.conf, défaut `off`) :
 - `off`  : rien ne tourne, aucun thread n'est même créé (état de la v1 seul écrivain, comme avant).
@@ -14,7 +15,7 @@ Pour GitHub et les archives cela ne duplique rien (l'archive est idempotente sou
 ou `remote.reopen` vu sur Discord peut être journalisé deux fois.
 
 Tâches, chacune dans son thread comme dans la v1 pour que GitHub ou le modèle, lents, ne retardent pas l'accès distant :
-remote = Audit.flush ; gh = ReleaseFlow.refresh (et l'archive des releases fusionnées) ; pace = bin/usage ; summaries = relsum_auto et gates = refresh_gates
+remote = Audit.flush ; gh = ReleaseFlow.refresh (et l'archive des releases fusionnées) ; pace = Ledger.usage (ce que fait bin/usage) ; summaries = relsum_auto et gates = refresh_gates
 (release_summaries.py : un appel de modèle par une session ; release_gates.py : les portes d'une release fusionnée). Une erreur est gardée dans `/api/health` loops.errors, jamais propagée.
 
 Aucun thread ne tourne dans les tests ni au démarrage tant que `GATEWAY_LOOPS` n'est pas `auto` (lifespan : `LOOPS.start()` ne fait rien en `off`).
@@ -28,11 +29,11 @@ import time
 from dataclasses import dataclass
 from typing import Callable
 
+from guildery.domain import watch
 from guildery.domain.moment import z_epoch
-from guildery.repository.github import GhCli
-from guildery.repository.state_store import StateStore
+from guildery.service.watcher import Watcher
 
-from . import access, conf, journal, releases
+from . import access, journal, releases
 from . import sessions as sessions_gw
 from .paths import CODE_ROOT, state_home
 from .quota import ledger
@@ -41,46 +42,22 @@ from .release_summaries import Summaries
 
 UNIT = "guildery-console"
 TURN_S = 2.0            # un tour de la boucle (Remote.flush : chaque tour, comme watcher())
-OWNER_TTL_S = 10.0      # âge maximal d'un constat « la v1 tourne-t-elle ? »
-TAKEOVER_READINGS = 2   # constats d'inactivité successifs avant de prendre la main
 SVC_TIMEOUT_S = 5.0
-
-# Les périodes de watcher() (bin/console) : gh 120 s ; résumés juste après une lecture GitHub (moins de 60 s), au plus toutes les 60 s ;
-# quota 300 s ; portes GATES_EVERY (600 s) ; accès distant à chaque tour.
-PERIODS = {"gh": 120.0, "summaries": 60.0, "pace": 300.0, "gates": 600.0}
-SUMMARY_AFTER_GH_S = 60.0
-EVERY_TURN = ("remote",)
-
-
-def due(now: float, last: dict[str, float], gates_every: float = PERIODS["gates"]) -> set[str]:
-    """Les tâches à lancer à l'instant `now`, `last` = le dernier lancement de chacune (absent : jamais, donc due). Pur : l'horloge est un argument.
-    Même logique que watcher() : les résumés suivent une lecture GitHub, y compris celle lancée dans ce même tour."""
-    out = set(EVERY_TURN)
-    if now - last.get("gh", 0.0) > PERIODS["gh"]:
-        out.add("gh")
-    last_gh = now if "gh" in out else last.get("gh", 0.0)
-    if now - last_gh < SUMMARY_AFTER_GH_S and now - last.get("summaries", 0.0) > PERIODS["summaries"]:
-        out.add("summaries")
-    if now - last.get("pace", 0.0) > PERIODS["pace"]:
-        out.add("pace")
-    if now - last.get("gates", 0.0) > gates_every:
-        out.add("gates")
-    return out
 
 
 def mode() -> str:
     """`off` (défaut, et toute valeur inconnue) ou `auto`."""
-    return "auto" if os.environ.get("GATEWAY_LOOPS", "off").strip().lower() == "auto" else "off"
+    return watch.mode_of(os.environ.get("GATEWAY_LOOPS"))
 
 
 def svc_active() -> bool:
-    """L'unité de la v1 tourne-t-elle ? `bin/lib/svc is-active --quiet` (0 = oui). Tout doute (introuvable, trop lent, autre code) : oui."""
+    """L'unité de la v1 tourne-t-elle ? `bin/lib/svc is-active --quiet` (code : `watch.v1_up`). Tout doute (introuvable, trop lent) : oui."""
     svc = os.environ.get("GATEWAY_LOOPS_SVC") or str(CODE_ROOT / "bin/lib/svc")
     try:
         r = subprocess.run([svc, "is-active", "--quiet", UNIT], capture_output=True, timeout=SVC_TIMEOUT_S)
     except (OSError, subprocess.SubprocessError):
         return True
-    return r.returncode != 3   # svc : 0 actif, 3 inactif ; tout autre code (2 : usage, 127...) est un doute
+    return watch.v1_up(r.returncode)
 
 
 @dataclass
@@ -113,8 +90,9 @@ _services_lock = threading.Lock()
 
 
 def _build() -> tuple[Gates, Summaries]:
-    home, s = state_home(), conf.settings()
-    store, github, repo = StateStore(home), GhCli(s.get("INKLYNE_REPO"), timeout=30, ttl=0), s.get("INKLYNE_REPO")
+    home = state_home()
+    store, s, github = releases.ports()
+    repo = s.get("INKLYNE_REPO")
     return Gates(store, s, github, ledger(), home=home, repo=repo), Summaries(store, s, github, sessions_gw.service, repo=repo)
 
 
@@ -134,11 +112,8 @@ def _summaries() -> None:
 
 
 def _pace() -> None:
-    """Le quota : `bin/usage` met à jour runtime/usage.json, que quota.py lit (Snapshot.quota). Une erreur de lancement n'est pas une erreur de la boucle."""
-    try:
-        subprocess.run([str(state_home() / "bin/usage")], capture_output=True, text=True, timeout=60)
-    except (OSError, subprocess.SubprocessError):
-        pass
+    """Le quota : ce que `bin/usage` fait (Ledger.usage, le cache runtime/usage.json relu au réseau quand il est périmé), que quota.py lit (Snapshot.quota)."""
+    ledger().usage(fetch=True)
 
 
 def _gates() -> None:
@@ -153,84 +128,40 @@ def default_tasks() -> dict[str, Task]:
 
 
 class Loops:
+    """Les threads et l'horloge ; les décisions (qui tient la main, quelles tâches, quelles périodes) sont celles de `guildery.service.watcher.Watcher`."""
+
     def __init__(self, clock: Callable[[], float] = time.time, active: Callable[[], bool] = svc_active, tasks: dict[str, Task] | None = None,
-                 on_takeover: list[Callable[[], None]] | None = None, sync: bool = False):
-        self.clock, self.active, self.sync = clock, active, sync
+                 on_takeover: list[Callable[[], None]] | None = None, sync: bool = False, owner_ttl_s: float = watch.OWNER_TTL_S):
+        self.clock, self.sync = clock, sync
         self.tasks = default_tasks() if tasks is None else tasks
         self.on_takeover = [_takeover] if on_takeover is None else on_takeover
-        self.owner = "v1"          # tant qu'on n'a pas constaté le contraire
-        self.quiet = 0             # constats d'inactivité successifs
-        self.checked = float("-inf")
-        self.last: dict[str, float] = {}
-        self.errors: dict[str, str] = {}
-        self.running: set[str] = set()
-        self.lock = threading.Lock()
+        self.watcher = Watcher(active, reading_ttl_s=owner_ttl_s)
         self.stop_event = threading.Event()
         self.thread: threading.Thread | None = None
 
-    # -- qui tient la main ------------------------------------------------
-    def refresh_owner(self, now: float) -> str:
-        if mode() == "off":
-            return self._set_owner("off")
-        if now - self.checked >= OWNER_TTL_S:
-            self.checked = now
-            try:
-                v1_up = self.active()
-            except Exception:   # noqa: BLE001 : un doute vaut « la v1 tourne »
-                v1_up = True
-            self.quiet = 0 if v1_up else self.quiet + 1
-            if v1_up:
-                self._set_owner("v1")
-            elif self.quiet >= TAKEOVER_READINGS:
-                self._set_owner("gateway")
-        elif self.owner == "off":
-            self._set_owner("v1")   # passé de off à auto : v1 jusqu'au premier constat
-        return self.owner
-
-    def _set_owner(self, owner: str) -> str:
-        if owner != self.owner:
-            was, self.owner = self.owner, owner
-            journal.emit("loops", owner=owner, was=was)
-            if owner == "gateway":
-                self.last = {}   # tout est dû au premier tour, comme au démarrage de la v1
-                for hook in self.on_takeover:
-                    self._guarded("takeover", hook)
-        return self.owner
-
-    # -- un tour ----------------------------------------------------------
-    def _guarded(self, name: str, fn: Callable[[], None]) -> None:
+    def _run(self, name: str, fn: Callable[[], None]) -> None:
         try:
             fn()
-            self.errors.pop(name, None)
         except Exception as e:   # noqa: BLE001 : une tâche en panne se lit dans /api/health, elle ne tue ni la boucle ni la passerelle
-            self.errors[name] = f"{type(e).__name__}: {e}"[:200]
-
-    def _run(self, name: str, task: Task) -> None:
-        try:
-            self._guarded(name, task.fn)
-        finally:
-            with self.lock:
-                self.running.discard(name)
+            self.watcher.finished(name, e)
+        else:
+            self.watcher.finished(name)
 
     def step(self, now: float | None = None) -> set[str]:
         """Un tour : qui tient la main ? si c'est la passerelle, les tâches dues sont lancées. Rend celles lancées."""
-        now = self.clock() if now is None else now
-        if self.refresh_owner(now) != "gateway":
-            return set()
-        started = set()
-        for name in sorted(due(now, self.last) & set(self.tasks)):
-            with self.lock:
-                if name in self.running:
-                    continue
-                self.running.add(name)
-            self.last[name] = now
-            started.add(name)
+        turn = self.watcher.turn(self.clock() if now is None else now, mode(), self.tasks)
+        if turn.was is not None:
+            journal.emit("loops", owner=turn.owner, was=turn.was)
+        if turn.took_over:
+            for hook in self.on_takeover:
+                self._run("takeover", hook)
+        for name in turn.launch:
             task = self.tasks[name]
             if task.threaded and not self.sync:
-                threading.Thread(target=self._run, args=(name, task), daemon=True, name=f"loops-{name}").start()
+                threading.Thread(target=self._run, args=(name, task.fn), daemon=True, name=f"loops-{name}").start()
             else:
-                self._run(name, task)
-        return started
+                self._run(name, task.fn)
+        return set(turn.launch)
 
     # -- le thread --------------------------------------------------------
     def start(self) -> bool:
@@ -247,7 +178,7 @@ class Loops:
             try:
                 self.step()
             except Exception as e:   # noqa: BLE001
-                self.errors["loop"] = f"{type(e).__name__}: {e}"[:200]
+                self.watcher.finished("loop", e)
             self.stop_event.wait(TURN_S)
 
     def stop(self) -> None:
@@ -257,7 +188,8 @@ class Loops:
             t.join(timeout=2)
 
     def health(self) -> dict:
-        return {"mode": mode(), "owner": self.owner, "last": {k: z_epoch(v) for k, v in self.last.items()}, "errors": dict(self.errors)}
+        h = self.watcher.health()
+        return {"mode": mode(), "owner": h.owner, "last": {k: z_epoch(v) for k, v in h.last.items()}, "errors": dict(h.errors)}
 
 
 LOOPS = Loops()
