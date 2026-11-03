@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 
 
 PARIS = ZoneInfo("Europe/Paris")
+FINDING_ANSWERS = ("fix", "issue", "follow-up", "accept", "dig")   # the v1's choices (/api/review/answer)
 SHIP_BASE = "bridge/archives"
 
 

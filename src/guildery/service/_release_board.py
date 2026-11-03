@@ -47,7 +47,7 @@ class Board:
                                      "written": (self._o._home / SHIP_BASE / f"{ident}.json").is_file()}
                 out["facts"] = {"costUsd": round(float(sessions.get("cost_usd") or 0), 2), "sessions": int(sessions.get("count") or 0)}
             return out
-        return {"row": row, **self._o._sections(ident, view, board)}
+        return {"row": row, **self._o._pulls.sections(ident, view, board)}
 
     def _stamp_of(self, rel: str) -> float:
         try:
