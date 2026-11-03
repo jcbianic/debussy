@@ -1,5 +1,8 @@
 # Audit d'architecture de la Guildery : modules, couplages, tests, découpage (proposition 2026-10-04-d7)
 
+> **Remplacé par `operating/architecture.md` : cet audit date d'avant la migration (états de fichiers et mesures périmés).**
+> Les modules, les tailles et les couplages décrits plus bas sont ceux du 2026-10-04 ; le texte est gardé tel quel.
+
 Mesuré le 2026-10-04 sur `main` à `8b262b9`, en lecture seule, depuis le worktree
 `guildery-improve-2026-10-04-d7` : `bin/`, `bin/lib/`, `bridge/console/`, `operating/prompts/`,
 `guildery.conf`, `ops/systemd/`, plus `git log` et les événements `land.*` du home
