@@ -6,11 +6,11 @@ from __future__ import annotations
 
 import re
 
-from . import v1
 from .clock import utc
 from .models import ThreadEntryView
 
 TEXT_MAX = 2000
+IDEA_TAIL = "\n\n— Idée déposée sur le tableau Auto-amélioration"   # la requête à AIOps après l'idée elle-même (celle de bin/console, qui l'écrit)
 ANSWER_TEXT = {"go": "Go donné", "reframe": "Recadrage demandé", "later": "Plus tard", "close": "Carte fermée"}
 NOTE = re.compile(r"\n\nNote : (.*)\Z", re.S)
 
@@ -44,7 +44,6 @@ def _clip(text: str) -> str:
 
 
 def entries(msgs: list[dict]) -> list[ThreadEntryView]:
-    tail = v1.load().IDEA_TAIL
     out = []
     for m in msgs:
         at = utc(m.get("at"))
@@ -54,7 +53,7 @@ def entries(msgs: list[dict]) -> list[ThreadEntryView]:
             out.append(ThreadEntryView(id=m["file"], at=at, **{"from": "humain"}, kind="verdict", text=verdict_text(m["answer"], m.get("body"))))
             continue
         human = m.get("who") == "director"
-        body = _clip((m.get("body") or "").split(tail)[0])
+        body = _clip((m.get("body") or "").split(IDEA_TAIL)[0])
         if body:
             out.append(ThreadEntryView(id=m["file"], at=at, **{"from": "humain" if human else "agent"}, kind="message", text=body))
     return sorted(out, key=lambda e: e.at)
