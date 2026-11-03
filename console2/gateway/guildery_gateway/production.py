@@ -5,34 +5,26 @@ le contrat n'a qu'une liste `steps` pour tout le snapshot) et, du dépôt `repo.
 `framing` ; PR ouverte vers `branches.pr_target` -> `review` ; PR fusionnée vers cette base (14 jours) -> `delivered` ; PR fermée non
 fusionnée (14 jours) -> `rejected`. Une carte n'est posée que si son étape figure au workflow du contexte.
 
-Aucune écriture sur GitHub : seulement `gh issue list` et `gh pr list` (v1.load().gh, la fonction de la v1), chacun borné (--limit, délai).
+Aucune écriture sur GitHub : seulement des lectures (ProposalFlow.read_context : `gh api` des issues, `gh pr list`), chacune bornée (--limit, délai).
+Les contextes et la lecture sont ceux du service (guildery.service.proposal_flow) ; ce module en fait des vues (cartes, ligne de la page Releases) et garde le cache.
 La lecture se fait HORS du recalcul du snapshot (un fil, un à la fois) et se garde TTL_S secondes : le snapshot ne lit que le cache.
 gh absent, en erreur, hors ligne : pas de carte de ce contexte et UNE ligne de journal par échec, jamais une exception.
 Un fichier de contexte invalide est ignoré (une ligne de journal), jamais une erreur du snapshot.
 """
 from __future__ import annotations
 
-import json
-import re
 import threading
 import time
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
 
-from . import journal, v1
-from .clock import utc
+from . import flow, journal
 from .models import CardView, Context, StepView
 from .release_models import ProductionLineView, ProductionStepView
 
 TTL_S = 120.0          # durée de vie d'une lecture GitHub (la période de `gh` dans loops.py)
 WINDOW_DAYS = 14       # fusionnées / fermées : les 14 derniers jours
 MAX_CARDS = 60         # par contexte
-GH_TIMEOUT_S = 30
 SYNC = False           # les tests : la lecture GitHub est faite et attendue par l'appelant, jamais en fil
-ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
-REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
-BRANCH = re.compile(r"^[A-Za-z0-9._/-]{1,100}$")
-STEP_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 MARK = ("framing", "review", "landing", "delivered", "rejected")   # les étapes que posent les cartes
 
 
@@ -62,7 +54,6 @@ _cache: dict[str, tuple[float, list[CardView], bool]] = {}   # id du contexte ->
 _prs: dict[str, list[Pr]] = {}                               # id du contexte -> ses PR avec leur branche (même lecture que le cache)
 PR_STEP = {"review": "landing", "landing": "landing", "delivered": "delivered", "rejected": "rejected"}   # étape de la carte gh-<n> -> étape de la carte native
 _busy: set[str] = set()
-_logged: set[str] = set()   # une ligne de journal par fichier invalide (tant qu'il ne change pas)
 _version = 0                # +1 à chaque lecture GitHub terminée : le jeton du snapshot
 
 
@@ -71,98 +62,20 @@ def version() -> int:
 
 
 def forget() -> None:
-    """Les tests : oublier le cache et les journaux déjà dits."""
+    """Les tests : oublier le cache et les journaux déjà dits (le service avec eux)."""
     global _version
+    flow.reset()
     with _lock:
-        _cache.clear(), _prs.clear(), _busy.clear(), _logged.clear()
+        _cache.clear(), _prs.clear(), _busy.clear()
         _version = 0
 
 
-def _once(key: str, what: str, **fields) -> None:
-    with _lock:
-        if key in _logged:
-            return
-        _logged.add(key)
-    journal.emit("warn", "production", what=what, **fields)
-
-
-def _parse(path, doc) -> ProdContext | None:
-    """Un contexte d'un fichier lu, ou None (invalide : dit une fois dans le journal)."""
-    def bad(why: str):
-        _once(f"{path}:{why}", "context-ignored", file=path.name, why=why)
-    if not isinstance(doc, dict):
-        return bad("objet attendu")
-    cid, label = doc.get("id"), doc.get("label")
-    if not isinstance(cid, str) or not ID.match(cid) or cid == "self":
-        return bad("id invalide")
-    if not isinstance(label, str) or not label.strip():
-        return bad("label manquant")
-    wf = doc.get("workflow")
-    raw_steps = wf.get("steps") if isinstance(wf, dict) else None
-    if not isinstance(raw_steps, list) or not raw_steps:
-        return bad("workflow.steps manquant")
-    steps: list[StepView] = []
-    for s in raw_steps:
-        if not isinstance(s, dict) or not isinstance(s.get("id"), str) or not STEP_ID.match(s["id"]) or not isinstance(s.get("label"), str) or not s["label"].strip():
-            return bad("étape invalide")
-        wc = s.get("waitCause")
-        if wc is not None and not isinstance(wc, str):
-            return bad("waitCause invalide")
-        if any(x.id == s["id"] for x in steps):
-            return bad("étape en double")
-        steps.append(StepView(id=s["id"], label=s["label"].strip(), **({"waitCause": wc} if wc else {})))
-    repo = (doc.get("repo") or {}).get("github") if isinstance(doc.get("repo"), dict) else None
-    repo = repo if isinstance(repo, str) and REPO.match(repo) else None
-    target = (doc.get("branches") or {}).get("pr_target") if isinstance(doc.get("branches"), dict) else None
-    target = target if isinstance(target, str) and BRANCH.match(target) and not target.startswith("-") else None
-    ctx = ProdContext(id=cid, label=label.strip(), repo=repo, pr_target=target, steps=steps,
-                      merge=doc["merge"] if isinstance(doc.get("merge"), str) else None)
-    ctx.train = train_of(path, ctx, doc.get("train"))
-    return ctx
-
-
-TRAIN_KINDS = ("work", "pr", "base", "promotion")
-
-
-def train_of(path, ctx: ProdContext, raw) -> list[dict]:
-    """Le train du contexte : `train` du fichier, liste ordonnée d'étapes {id, label, kind: work|pr|base|promotion, manual?, reason?} ; absent ou
-    invalide (dit une fois dans le journal), un train par défaut sans promotion : travail, PR vers la base, base."""
-    base = ctx.pr_target or "base"
-    default = [{"id": "work", "label": "Travail", "kind": "work"}, {"id": "pr", "label": f"PR vers {base}", "kind": "pr"}, {"id": "base", "label": base, "kind": "base"}]
-    if raw is None:
-        return default
-    ok = isinstance(raw, list) and raw
-    out: list[dict] = []
-    for x in raw if ok else []:
-        if not (isinstance(x, dict) and isinstance(x.get("id"), str) and STEP_ID.match(x["id"]) and isinstance(x.get("label"), str) and x["label"].strip()
-                and x.get("kind") in TRAIN_KINDS and all(x["id"] != y["id"] for y in out)):
-            ok = False
-            break
-        out.append({"id": x["id"], "label": x["label"].strip(), "kind": x["kind"], "manual": x.get("manual") is True,
-                    "reason": x["reason"].strip()[:300] if isinstance(x.get("reason"), str) and x["reason"].strip() else None})
-    if not ok:
-        _once(f"{path}:train", "train-ignored", file=path.name, why="train invalide : train par défaut")
-        return default
-    return out
-
-
 def declared() -> list[ProdContext]:
-    """Les contextes déclarés par `$INSTANCE_DIR/contexts/*.json` (ordre des noms de fichier). Sans dossier : []. Un fichier invalide : ignoré."""
-    root = v1.load().INSTANCE_DIR / "contexts"
-    try:
-        files = sorted(p for p in root.iterdir() if p.suffix == ".json" and p.is_file())
-    except OSError:
-        return []
-    out: list[ProdContext] = []
-    for p in files:
-        try:
-            ctx = _parse(p, json.loads(p.read_text(encoding="utf-8")))
-        except (OSError, ValueError) as e:
-            _once(f"{p}:read", "context-ignored", file=p.name, why=f"illisible ({type(e).__name__})")
-            continue
-        if ctx and all(ctx.id != x.id for x in out):
-            out.append(ctx)
-    return out
+    """Les contextes déclarés par `$INSTANCE_DIR/contexts/*.json` (ordre des noms de fichier), lus par le service. Sans dossier : []. Un fichier invalide : ignoré
+    (une ligne de journal)."""
+    return [ProdContext(id=c.id, label=c.label, repo=c.repo, pr_target=c.pr_target, merge=c.merge, train=[dict(t) for t in c.train],
+                        steps=[StepView(id=s.id, label=s.label, **({"waitCause": c.wait_causes[s.id]} if s.id in c.wait_causes else {})) for s in c.steps])
+            for c in flow.get().contexts()]
 
 
 def merge_steps(base: list[StepView], contexts: list[ProdContext]) -> list[StepView]:
@@ -180,47 +93,17 @@ def merge_steps(base: list[StepView], contexts: list[ProdContext]) -> list[StepV
 
 
 # ── lecture de GitHub ──
-def _since(t: str | None) -> str:
-    return utc(t) or ""
-
-
-def _card(ctx: ProdContext, row: dict, step: str, at: str | None, *, pr: bool) -> CardView | None:
-    n = row.get("number")
-    title = row.get("title")
-    if not isinstance(n, int) or isinstance(n, bool) or not isinstance(title, str) or not _since(at):
-        return None
-    url = row.get("url") if isinstance(row.get("url"), str) and row["url"].startswith("https://") else None
-    kind = "PR" if pr else "issue"
-    return CardView(context=ctx.id, task=f"gh-{n}", step=step, since=_since(at), title=title.strip()[:200] or f"#{n}",
-                    description=f"{kind} {ctx.repo}#{n}" + (f" · {url}" if url else ""),
-                    **({"publishPr": {"url": url}} if pr and url else {}))
+def _card(ctx: ProdContext, c) -> CardView:
+    kind = "PR" if c.pr else "issue"
+    return CardView(context=ctx.id, task=f"gh-{c.number}", step=c.step, since=c.since, title=c.title,
+                    description=f"{kind} {ctx.repo}#{c.number}" + (f" · {c.url}" if c.url else ""),
+                    **({"publishPr": {"url": c.url}} if c.pr and c.url else {}))
 
 
 def _fetch(ctx: ProdContext) -> tuple[list[CardView], list[Pr]]:
-    """Les cartes d'un contexte, lues sur GitHub (lecture seule), et ses PR avec leur branche. Lève à la première erreur de gh."""
-    gh = v1.load().gh
-    since = (datetime.now(timezone.utc) - timedelta(days=WINDOW_DAYS)).strftime("%Y-%m-%d")
-    lim = str(MAX_CARDS)
-    steps = {s.id for s in ctx.steps}
-    out: list[CardView] = []
-    prs: list[Pr] = []
-
-    def add(step: str, rows, stamp: str, pr: bool):
-        if step in steps:
-            out.extend(c for r in (rows or []) if isinstance(r, dict) and (c := _card(ctx, r, step, r.get(stamp), pr=pr)))
-            # La branche d'une PR rattache à sa carte l'idée native qui l'a fait naître ; l'étape cible doit être au workflow du contexte.
-            if pr and PR_STEP[step] in steps:
-                prs.extend(Pr(f"gh-{r['number']}", r["headRefName"], PR_STEP[step], _since(r.get(stamp)), r.get("url"))
-                           for r in (rows or []) if isinstance(r, dict) and isinstance(r.get("number"), int) and isinstance(r.get("headRefName"), str) and _since(r.get(stamp)))
-    add("framing", gh("issue", "list", "-R", ctx.repo, "--state", "open", "--limit", lim, "--json", "number,title,createdAt,url", timeout=GH_TIMEOUT_S), "createdAt", False)
-    base = ["--base", ctx.pr_target] if ctx.pr_target else []
-    # Une PR ouverte vers la base est « PR vers staging » (landing) quand le workflow du contexte a cette étape ; sinon « review » comme avant.
-    add("landing" if "landing" in steps else "review", gh("pr", "list", "-R", ctx.repo, "--state", "open", *base, "--limit", lim, "--json", "number,title,createdAt,url,headRefName", timeout=GH_TIMEOUT_S), "createdAt", True)
-    add("delivered", gh("pr", "list", "-R", ctx.repo, "--state", "merged", *base, "--search", f"merged:>={since}", "--limit", lim, "--json", "number,title,mergedAt,url,headRefName", timeout=GH_TIMEOUT_S), "mergedAt", True)
-    add("rejected", gh("pr", "list", "-R", ctx.repo, "--state", "closed", *base, "--search", f"closed:>={since}", "--limit", lim, "--json", "number,title,closedAt,url,headRefName", timeout=GH_TIMEOUT_S), "closedAt", True)
-    seen: set[str] = set()
-    uniq = [c for c in out if not (c.task in seen or seen.add(c.task))]
-    return sorted(uniq, key=lambda c: c.since, reverse=True)[:MAX_CARDS], prs
+    """Les cartes d'un contexte, lues sur GitHub (lecture seule) par le service, et ses PR avec leur branche. Lève à la première erreur de gh."""
+    r = flow.get().read_context(ctx.id)
+    return [_card(ctx, c) for c in r.cards], [Pr(p.task, p.head, p.step, p.at, p.url) for p in r.prs]
 
 
 def _read(ctx: ProdContext) -> None:

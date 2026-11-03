@@ -1,5 +1,5 @@
 """Les contextes de production d'une instance : `$INSTANCE_DIR/contexts/<id>.json` et ce que la passerelle en tire (MAPPING.md § 25).
-gh est un double : jamais de réseau, et toute commande d'écriture ferait échouer le test."""
+gh est le double du PATH (conftest.FakeGh) : jamais de réseau, et toute commande d'écriture ferait échouer le test."""
 import json
 import shutil
 from datetime import datetime, timedelta, timezone
@@ -27,21 +27,6 @@ def iso(days_ago: float) -> str:
     return (datetime.now(timezone.utc) - timedelta(days=days_ago)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-class Gh:
-    """Le double de gh : rend des lignes par type de requête, note chaque appel."""
-    def __init__(self, issues=(), opened=(), merged=(), closed=(), fail: Exception | None = None):
-        self.calls, self.fail = [], fail
-        self.rows = {"issue": list(issues), "open": list(opened), "merged": list(merged), "closed": list(closed)}
-
-    def __call__(self, *args, timeout=60):
-        self.calls.append(args)
-        if self.fail:
-            raise self.fail
-        if args[0] == "issue":
-            return self.rows["issue"]
-        return self.rows[args[args.index("--state") + 1] if args[args.index("--state") + 1] != "open" else "open"]
-
-
 @pytest.fixture(autouse=True)
 def clean():
     shutil.rmtree(DIR, ignore_errors=True)
@@ -52,11 +37,9 @@ def clean():
 
 
 @pytest.fixture()
-def gh(monkeypatch):
+def gh(monkeypatch, fake_gh):
     monkeypatch.setattr(production, "SYNC", True)
-    g = Gh()
-    monkeypatch.setattr(v1.load(), "gh", g)
-    return g
+    return fake_gh
 
 
 def declare(doc=CTX, name="tempo.json", raw: str | None = None):
@@ -109,9 +92,11 @@ def test_a_context_is_produced_with_its_steps_cards_and_capabilities(client, gh)
 def test_gh_is_read_only_and_bounded(client, gh):
     declare()
     state(client)
-    assert gh.calls and all(a[0] in ("issue", "pr") and a[1] == "list" for a in gh.calls)
-    assert all("-R" in a and a[a.index("-R") + 1] == "acme/shop" and "--limit" in a for a in gh.calls)
-    forbidden = {"create", "edit", "merge", "close", "comment", "delete", "reopen", "review", "ready", "lock", "transfer", "-X", "--method", "api"}
+    assert gh.calls and all(a[0] in ("api", "pr") for a in gh.calls)
+    # les issues : un GET REST borné du dépôt ; les PR : une liste bornée (--limit) du dépôt
+    assert [a for a in gh.calls if a[0] == "api"] == [("api", "repos/acme/shop/issues?state=open&per_page=60")]
+    assert all(a[1] == "list" and a[a.index("-R") + 1] == "acme/shop" and "--limit" in a for a in gh.calls if a[0] == "pr")
+    forbidden = {"create", "edit", "merge", "close", "comment", "delete", "reopen", "review", "ready", "lock", "transfer", "-X", "--method"}
     assert not [a for a in gh.calls if forbidden & set(a)]
     # les PR sont bornées à la base déclarée
     assert all(a[a.index("--base") + 1] == "staging" for a in gh.calls if a[0] == "pr")
@@ -148,7 +133,7 @@ def test_a_context_without_repo_has_no_cards_and_calls_nothing(client, gh):
     assert {c["context"] for c in s["cards"]} == {"self"}
 
 
-@pytest.mark.parametrize("fail", [FileNotFoundError("gh"), RuntimeError("gh auth login"), ValueError("sortie illisible"), TimeoutError()])
+@pytest.mark.parametrize("fail", ["gh: not logged in (gh auth login)", "gh: HTTP 502", "garbage"])
 def test_gh_failing_gives_no_card_and_one_log_line(client, gh, capfd, fail):
     gh.fail = fail
     declare()
@@ -158,6 +143,14 @@ def test_gh_failing_gives_no_card_and_one_log_line(client, gh, capfd, fail):
     assert "tempo" in [c["id"] for c in s["contexts"]] and {c["context"] for c in s["cards"]} == {"self"}
     assert capfd.readouterr().err.count("gh-failed") == 1
     assert len(gh.calls) == 1   # la première commande échoue : on n'insiste pas
+
+
+def test_a_missing_gh_gives_no_card_and_one_log_line(client, gh, capfd, monkeypatch, tmp_path):
+    monkeypatch.setenv("PATH", str(tmp_path))   # ni le faux ni le vrai gh : FileNotFoundError
+    declare()
+    r = client.get("/api/state")
+    assert r.status_code == 200 and {c["context"] for c in r.json()["cards"]} == {"self"}
+    assert capfd.readouterr().err.count("gh-failed") == 1
 
 
 def test_the_cap_is_60_cards_per_context(client, gh):
@@ -229,11 +222,11 @@ def test_a_context_gives_one_row_with_its_train_even_without_any_release(client,
     assert (base["status"], base["total"], base["at"][:10]) == ("done", 2, iso(1)[:10]) and "gh-6" in base["reason"]
     assert promo["status"] == "locked" and promo["reason"] == "promotion manuelle par le Director (staging → main)" and promo["done"] == 0
     assert client.get("/api/release/ctx-tempo").status_code == 404   # pas de détail de release pour une ligne de contexte
-    assert not [a for a in gh.calls if a[1] != "list"]
+    assert not [a for a in gh.calls if "-X" in a]
 
 
 def test_the_train_is_locked_with_a_reason_when_gh_fails_and_defaults_when_absent(client, gh, v1cache):
-    gh.fail = RuntimeError("offline")
+    gh.fail = "offline"
     declare(CTX)   # sans `train` : le train par défaut, sans promotion
     (line,) = client.get("/api/releases").json()["production"]
     assert [s["id"] for s in line["steps"]] == ["work", "pr", "base"] and line["steps"][1]["label"] == "PR vers staging"
