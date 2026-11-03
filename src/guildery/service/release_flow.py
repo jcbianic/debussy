@@ -135,7 +135,7 @@ class ReleaseFlow:
         self._sync = GhSync(store, settings, github, git if git is not None else Git(inklyne, timeout=90) if inklyne else None, home=self._home,
                             repo=repo, sessions=self._sessions, ci_runs=self._ci_runs, departments=departments, wake=wake, forget=self.forget,
                             clock=self._clock, monotonic=monotonic)
-        self._refresh = refresh or self._sync.refresh
+        self._refresh = refresh or (lambda: self.refresh())
         self._handlers: dict[str, Callable[[dict], dict]] = {
             "release-plan-add": self._plan_add, "release-plan-order": self._plan_order, "release-new": self._new,
             "grill-answer": self._grill_answer, "grill-visual": self._grill_visual, "grill-message": self._grill_message,
