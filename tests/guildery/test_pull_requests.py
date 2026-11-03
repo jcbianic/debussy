@@ -1,6 +1,7 @@
 """PullRequests: the size box, the merges into a lot or a release, the verification queue and the targeted runs.
 
 Service tier: FakeGithub, a scripted git, a throwaway home; no process, no network, no real clock."""
+import json
 import sys
 import tempfile
 import unittest
@@ -13,7 +14,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from guildery.repository.git import GitError
 from guildery.repository.github_fake import FakeGithub
 from guildery.repository.state_store import StateStore
-from guildery.service.pull_requests import Config, PullRequests, Refused, Tuning
+from guildery.service.pull_requests import Config, PullRequests, Refused, Tuning, Verification
 
 NOW = datetime(2026, 11, 3, 12, 0, 0, tzinfo=timezone.utc)
 SHA = "0123456789abcdef0123456789abcdef01234567"
@@ -278,6 +279,109 @@ class Prep(Case):
     def test_a_folder_that_is_no_worktree_is_refused(self):
         with self.assertRaises(Refused):
             self.service().verify("prep", str(self.home))
+
+
+class Verify(Case):
+    """verify / status: the requests of the single-slot queue, the ledger answer, the refusals; no worker runs."""
+
+    def setUp(self):
+        super().setUp()
+        self.wt = self.home / "inklyne/.claude/worktrees/feat-x"
+        self.wt.mkdir(parents=True)
+        self.gh = FakeGithub("o/inklyne", prs=[{"number": 5, "headRefName": "feat-x", "baseRefName": "release/1.3.14", "headRefOid": SHA}])
+        self.git = FakeGit({("rev-parse", "HEAD"): SHA})
+        self.shell_says = (1, "no ci-status target")   # `make ci-status`: not green
+        self.kicks, self.said, self.slept = [], [], []
+
+    def service(self, **kw) -> PullRequests:
+        kw.setdefault("sleep", lambda s: self.slept.append(s))
+        return super().service(shell=lambda cmd, cwd, env, timeout: self.shell_says, kick=lambda: self.kicks.append(1),
+                               say=lambda tag, text: self.said.append((tag, text)), **kw)
+
+    def queued(self) -> list[dict]:
+        return [json.loads(p.read_text()) for p in sorted((self.home / "runtime/verify/queue").glob("*.json"))]
+
+    def test_a_request_is_queued_and_the_worker_kicked(self):
+        v = self.service().verify("request", "5")
+        self.assertEqual((v.queued["status"], v.queued["depth"], v.queued["sha"], v.answers), ("queued", 1, SHA, ()))
+        [req] = self.queued()
+        self.assertEqual((req["pr"], req["branch"], req["mode"], req["worktree"]), (5, "feat-x", "fast", str(self.wt)))
+        self.assertEqual((v.exit_code, len(self.kicks)), (0, 1))
+
+    def test_the_same_commit_asked_twice_is_one_run(self):
+        svc = self.service()
+        first, second = svc.verify("request", "5"), svc.verify("request", "5")
+        self.assertEqual(first.queued["id"], second.queued["id"])
+        self.assertEqual(len(self.queued()), 1)
+        self.assertTrue(any("already queued" in text for tag, text in self.said))
+
+    def test_a_commit_green_in_the_ledger_is_answered_without_a_run(self):
+        self.shell_says = (0, "green on abc")
+        v = self.service().verify("request", "5")
+        [res] = v.answers
+        self.assertEqual((res["status"], res["source"], res["ledger_note"], v.exit_code), ("green", "ledger", "green on abc", 0))
+        self.assertEqual((self.queued(), self.kicks), ([], []))
+        self.assertTrue((self.home / "runtime/verify/results" / f"{res['id']}.json").exists())
+
+    def test_a_series_is_n_runs_in_a_row_never_answered_from_the_ledger(self):
+        self.shell_says = (0, "green")
+        v = self.service().verify("request", "5", repeat=3)
+        self.assertEqual((v.queued["repeat"], len(v.queued["ids"])), (3, 3))
+        reqs = self.queued()
+        self.assertEqual([r["repeat"]["run"] for r in reqs], [1, 2, 3])
+        self.assertEqual({r["repeat"]["series"] for r in reqs}, {v.queued["ids"][0]})
+
+    def test_waiting_polls_until_the_worker_answers(self):
+        results = self.home / "runtime/verify/results"
+
+        def late(s):    # the worker answers on the third poll
+            self.slept.append(s)
+            if len(self.slept) == 3:
+                rid = self.queued()[0]["id"]
+                (results / f"{rid}.json").write_text(json.dumps({"id": rid, "status": "red", "pr": 5}))
+        v = self.service(sleep=late).verify("request", "5", wait=True)
+        self.assertEqual((v.answers[0]["status"], v.exit_code, len(self.slept)), ("red", 1, 3))
+
+    def test_what_stops_a_request_at_once_is_refused_and_said(self):
+        (self.wt / "x").write_text("")
+        self.git.answers[("status",)] = " M x"
+        cases = {"dirty": (lambda: self.service().verify("request", "5"), "is dirty"),
+                 "mode": (lambda: self.service().verify("request", "5", mode="full"), "mode full is refused"),
+                 "no pr": (lambda: self.service().verify("request", "99"), "cannot resolve PR #99"),
+                 "no wt": (lambda: self.service(config=config(self.home, inklyne=self.home / "elsewhere")).verify("request", "5"), "no worktree for feat-x")}
+        for what, (ask, words) in cases.items():
+            with self.subTest(what), self.assertRaises(Refused) as cm:
+                ask()
+            self.assertIn(words, cm.exception.reason)
+            self.assertIn(("refused", cm.exception.reason), self.said)
+        self.assertEqual(self.queued(), [])
+
+    def test_a_release_deps_or_auto_lot_needs_a_well_formed_name_and_no_open_pr(self):
+        for kind, key, words in (("release", "1.3", "a release is x.y.z"), ("deps", "2026-13", "a deps lot is YYYY-MM"),
+                                 ("auto", "2026-11", "an auto lot is YYYY-MM-DD"),
+                                 ("release", "1.3.14", "PR open onto release/1.3.14: #5")):
+            with self.subTest(kind=kind, key=key), self.assertRaises(Refused) as cm:
+                self.service().verify(kind, key)
+            self.assertIn(words, cm.exception.reason)
+        with self.assertRaises(ValueError):
+            self.service().verify("nonsense", "x")
+
+    def test_status_counts_the_queue_and_says_when_it_is_stopped(self):
+        svc = self.service()
+        svc.verify("request", "5")
+        s = svc.status()
+        self.assertEqual((s["depth"], s["off"], len(s["queued"])), (1, False, 1))
+        (self.home / "operating").mkdir()
+        (self.home / "operating/NO_VERIFY").write_text("")
+        self.assertTrue(svc.status()["off"])
+
+    def test_the_exit_code_of_an_answer(self):
+        def ans(*statuses, **kw):
+            return Verification("request", kw.get("queued"), tuple({"status": s} for s in statuses))
+        self.assertEqual([ans(s).exit_code for s in ("green", "red", "stale", "error", "refused")], [0, 1, 3, 3, 3])
+        series = {"repeat": 2}
+        self.assertEqual([ans(*s, queued=series).exit_code for s in (("green", "green"), ("green", "red"), ("green", "stale"))], [0, 1, 3])
+        self.assertEqual(Verification("prep", answers=({"failed": "yarn"},)).exit_code, 1)
 
 
 if __name__ == "__main__":
