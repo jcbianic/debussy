@@ -1,6 +1,6 @@
 """agent_runner: how the Guildery runs an agent, and reads what it did.
 
-The port (`AgentRunner`, four verbs) and its production adapter, `ClaudeCli`: Claude Code's
+The port (`AgentRunner`, eight verbs) and its production adapter, `ClaudeCli`: Claude Code's
 `claude -p --output-format stream-json --verbose` as bin/guildery spawns it today. The test double
 is `agent_fake.FakeAgent`.
 
@@ -16,13 +16,15 @@ is `agent_fake.FakeAgent`.
 
 What the adapter hides: the stream-json (runtime/logs/<id>.jsonl, stderr in <id>.err), where Claude
 Code keeps transcripts (<CLAUDE_DIR>/projects/<slug>/<session>.jsonl; omp's, for the records
-from before 2026-10-31, under ~/.omp/agent/sessions), the price of a run read off its messages
-(MODEL_PRICES of guildery.conf), the options every session gets, and how a run's end is recorded:
-a small supervisor (this module run with `-m`) waits for claude and writes `<id>.rc` with its exit
+from before 2026-10-31, under ~/.omp/agent/sessions), the options every session gets, and how a run's end is
+recorded: a small supervisor (this module run with `-m`) waits for claude and writes `<id>.rc` with its exit
 code, so that a record whose process is gone and whose `.rc` is missing is a lost one. Given `control`
 (the command that reaches the Guildery's own control plane: bin/guildery), the supervisor also runs
 `<control> _watch <id> <claude pid>` next to claude, and `<control> _finish <id> <rc> <its pid>` once
 claude has exited: the end of a run is settled by the supervisor, with no reader needed.
+
+What a stream and a transcript say (the summary and price of a run, MODEL_PRICES of guildery.conf, its context, its
+steps) is read from their lines by the pure `domain/run_reading`; `Summary`, `Context` and `Step` are its types.
 """
 from __future__ import annotations
 
@@ -39,7 +41,10 @@ import time
 from collections import OrderedDict
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterable, Mapping, Optional, Protocol, Sequence
+from typing import Any, Mapping, Optional, Protocol, Sequence
+
+from guildery.domain import run_reading
+from guildery.domain.run_reading import Context, Step, Summary  # noqa: F401  (crossing the port; Step is imported from here)
 
 CACHE_MAX = 16                # transcripts and streams kept parsed: re-read only when their size or mtime moves
 TAIL_BYTES = 400_000          # what a transcript read keeps by default (bin/lib/factory.py)
@@ -74,36 +79,6 @@ class Ref:
     pid: Optional[int] = None
     session: str = ""
     transcript: Optional[str] = None
-
-
-@dataclass(frozen=True)
-class Summary:
-    """What a run cost and said (bin/guildery run_summary_claude). `cost`: the run's own total once it
-    ended, else what its messages are worth at MODEL_PRICES; `cost_est`: always the latter (the main
-    agent's messages only: a subagent's are not in the stream). `usage`: tokens, per model too; None
-    when no message carries one."""
-    cost: float = 0.0
-    cost_est: float = 0.0
-    turns: int = 0
-    error: bool = False
-    capped: bool = False
-    result: str = ""
-    usage: Optional[dict] = None
-
-
-@dataclass(frozen=True)
-class Context:
-    """How full the context was at the last turn: what the next resume re-reads."""
-    tokens: int
-    model: str
-    window: Optional[int] = None
-
-
-@dataclass(frozen=True)
-class Step:
-    at: Optional[str]
-    kind: str      # prompt | say | tool | result | error
-    text: str
 
 
 @dataclass(frozen=True)
@@ -165,12 +140,12 @@ class ClaudeCli:
         proc = self._procs.get(ref.id)
         alive = proc.poll() is None if proc is not None else _alive(ref.pid)
         summary, context, init, last = self._cached(self._logs / f"{ref.id}.jsonl", (),
-                                                    lambda p: _summarize(_read_lines(p), self._prices))
+                                                    lambda p: run_reading.summarize(_read_lines(p), self._prices))
         session = init or ref.session or ref.id
         transcript = self._transcript(session, ref.transcript)
         return Events(alive=alive, exit_code=self._exit_code(ref.id), session=session, transcript=transcript,
                       summary=summary, context=context, last_event=last,
-                      steps=tuple(self._cached(Path(transcript), (steps, tail_bytes), lambda p: _steps(p, steps, tail_bytes)))
+                      steps=tuple(self._cached(Path(transcript), (steps, tail_bytes), lambda p: run_reading.steps(_tail_lines(p, tail_bytes), steps)))
                       if steps and transcript else ())
 
     def stop(self, ref: Ref) -> None:
@@ -512,7 +487,7 @@ def _reap(sid: str, runner: int, grace: float = 5) -> list[dict]:
     return killed
 
 
-# ---------------------------------------------------------------- reading a run
+# ---------------------------------------------------------------- reading a run (the files: the lines are domain/run_reading)
 
 def _read_lines(path: Path) -> list[str]:
     try:
@@ -521,150 +496,8 @@ def _read_lines(path: Path) -> list[str]:
         return []
 
 
-def _n(x: Any) -> float:
-    return x if isinstance(x, (int, float)) and not isinstance(x, bool) else 0
-
-
-def _price(msg: dict, prices: Mapping[str, Mapping[str, float]]) -> float:
-    model = msg.get("model") or ""
-    q = prices.get(model) or prices.get(re.sub(r"-\d{8}$", "", model)) or prices.get("*") or {}
-    u = msg.get("usage") or {}
-    w1 = _n((u.get("cache_creation") or {}).get("ephemeral_1h_input_tokens"))
-    return (_n(u.get("input_tokens")) * _n(q.get("in")) + _n(u.get("output_tokens")) * _n(q.get("out"))
-            + _n(u.get("cache_read_input_tokens")) * _n(q.get("cacheRead"))
-            + (_n(u.get("cache_creation_input_tokens")) - w1) * _n(q.get("cacheWrite5m"))
-            + w1 * _n(q.get("cacheWrite1h"))) / 1e6
-
-
-def _summarize(lines: Iterable[str], prices: Mapping[str, Mapping[str, float]]):
-    """(Summary, Context | None, the session id of the `system` init event, the last event's type)
-    of a stream-json: bin/guildery's run_summary_claude, context and learn_session."""
-    events = []
-    for line in lines:
-        try:
-            e = json.loads(line)
-        except ValueError:
-            continue
-        if isinstance(e, dict):
-            events.append(e)
-    if events and not any(e.get("type") in ("system", "assistant", "result") for e in events) \
-            and any(e.get("type") in ("session", "message_end", "turn_end") for e in events):
-        return _summarize_omp(events)
-    init = next((e.get("session_id") for e in events if e.get("type") == "system" and e.get("subtype") == "init"
-                 and e.get("session_id")), "")
-    last = events[-1].get("type") or "" if events else ""
-    results = [e for e in events if e.get("type") == "result"]
-    r = results[-1] if results else None
-    # One per API message: stream-json repeats it per content block.
-    by_id: dict = {}
-    for e in events:
-        m = e.get("message") or {}
-        if e.get("type") == "assistant" and isinstance(m.get("usage"), dict) and m.get("model") != "<synthetic>":
-            by_id[m.get("id")] = m
-    msgs = list(by_id.values())
-    est = sum(_price(m, prices) for m in msgs)
-    mains = [e for e in events if e.get("type") == "assistant" and e.get("parent_tool_use_id") is None]
-    mu = (r or {}).get("modelUsage") or {}
-    if r is None:
-        turns, cost = len(msgs), est
-        text = "\n".join(c.get("text", "") for c in ((mains[-1].get("message") or {}).get("content") or [])
-                         if isinstance(c, dict) and c.get("type") == "text") if mains else ""
-    else:
-        turns = 0 if ("modelUsage" in r and not mu) else int(_n(r.get("num_turns")))
-        cost = _n(r.get("total_cost_usd"))
-        text = r.get("result")
-        if text is None:
-            text = "\n".join(str(x) for x in (r.get("errors") or []))
-    usage = None
-    if mu:
-        usage = {"in": sum(_n(v.get("inputTokens")) for v in mu.values()), "out": sum(_n(v.get("outputTokens")) for v in mu.values()),
-                 "cacheRead": sum(_n(v.get("cacheReadInputTokens")) for v in mu.values()),
-                 "cacheWrite": sum(_n(v.get("cacheCreationInputTokens")) for v in mu.values()),
-                 "costUsd": cost, "turns": turns,
-                 "models": {k: {"costUsd": _n(v.get("costUSD")), "in": _n(v.get("inputTokens")), "out": _n(v.get("outputTokens"))}
-                            for k, v in mu.items()}}
-    elif msgs:
-        models: dict = {}
-        for m in msgs:
-            d = models.setdefault(m.get("model"), {"costUsd": 0, "in": 0, "out": 0})
-            d["costUsd"] += _price(m, prices)
-            d["in"] += _n(m["usage"].get("input_tokens"))
-            d["out"] += _n(m["usage"].get("output_tokens"))
-        usage = {"in": sum(_n(m["usage"].get("input_tokens")) for m in msgs), "out": sum(_n(m["usage"].get("output_tokens")) for m in msgs),
-                 "cacheRead": sum(_n(m["usage"].get("cache_read_input_tokens")) for m in msgs),
-                 "cacheWrite": sum(_n(m["usage"].get("cache_creation_input_tokens")) for m in msgs),
-                 "costUsd": cost, "turns": turns, "models": models}
-    summary = Summary(cost=cost, cost_est=est, turns=turns, error=(r or {}).get("is_error") is True,
-                      capped=(r or {}).get("subtype") == "error_max_budget_usd", result=text, usage=usage)
-    return summary, _context(mains, mu), init, last
-
-
-def _summarize_omp(events: list[dict]):
-    """The same, of the json mode of omp (a record started before 2026-10-31, still ended from its events): the
-    main agent's assistant messages. No context (omp's window came from its model catalog)."""
-    msgs = [e["message"] for e in events if e.get("type") == "message_end" and isinstance(e.get("message"), dict)
-            and e["message"].get("role") == "assistant"]
-    last = msgs[-1] if msgs else None
-    cost = sum(_n(((m.get("usage") or {}).get("cost") or {}).get("total")) for m in msgs)
-    turns = sum(1 for e in events if e.get("type") == "turn_end")
-    with_usage = [m for m in msgs if isinstance(m.get("usage"), dict)]
-    error = bool(last) and last.get("stopReason") == "error"
-    if last is None:
-        text = ""
-    elif error:
-        text = last.get("errorMessage") or "error"
-    else:
-        text = "\n".join(c.get("text", "") for c in last.get("content") or [] if isinstance(c, dict) and c.get("type") == "text")
-    usage = None
-    if with_usage:
-        def tot(m: dict, k: str) -> float:
-            return _n((m["usage"]).get(k))
-        usage = {"in": sum(tot(m, "input") for m in with_usage), "out": sum(tot(m, "output") for m in with_usage),
-                 "cacheRead": sum(tot(m, "cacheRead") for m in with_usage), "cacheWrite": sum(tot(m, "cacheWrite") for m in with_usage),
-                 "costUsd": cost, "turns": turns}
-        models: dict = {}
-        for m in with_usage:
-            if isinstance(m.get("model"), str):
-                d = models.setdefault(m["model"], {"costUsd": 0, "in": 0, "out": 0})
-                d["costUsd"] += _n(((m["usage"]).get("cost") or {}).get("total"))
-                d["in"] += tot(m, "input")
-                d["out"] += tot(m, "output")
-        if models:
-            usage["models"] = models
-    sid = next((e.get("id") for e in events if e.get("type") == "session" and e.get("id")), "")
-    last_type = events[-1].get("type") or "" if events else ""
-    return Summary(cost=cost, cost_est=cost, turns=turns, error=error, capped=False, result=text, usage=usage), None, sid, last_type
-
-
-def _context(mains: list[dict], mu: dict) -> Optional[Context]:
-    ms = [e["message"] for e in mains if isinstance(e.get("message"), dict) and e["message"].get("model") != "<synthetic>"
-          and isinstance(e["message"].get("usage"), dict)]
-    if not ms:
-        return None
-    m = ms[-1]
-    u, mid = m["usage"], m.get("model") or ""
-    tokens = int(sum(_n(u.get(k)) for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens")))
-    window = (mu.get(mid) or {}).get("contextWindow")
-    if window is None:
-        window = next((v.get("contextWindow") for k, v in mu.items() if k.startswith(mid) or mid.startswith(k)), None)
-    return Context(tokens, mid, int(window) if isinstance(window, (int, float)) else None)
-
-
-def _one_line(s: Any, n: int = 200) -> str:
-    return re.sub(r"\s+", " ", str(s or "")).strip()[:n]
-
-
-def _tool_text(name: str, inp: Any) -> str:
-    inp = inp if isinstance(inp, dict) else {}
-    for k in ("description", "i", "command", "file_path", "path", "pattern", "prompt", "url", "query"):
-        if inp.get(k):
-            return f"{name}: {_one_line(inp[k], 160)}"
-    return name
-
-
-def _steps(path: Path, limit: int, tail_bytes: int) -> list[Step]:
-    """The last `limit` meaningful steps of a transcript read from its last `tail_bytes`: what the
-    model said, each tool call and a short form of its result (bin/lib/factory.py events)."""
+def _tail_lines(path: Path, tail_bytes: int) -> list[str]:
+    """The lines of the last `tail_bytes` of a transcript, the first of them dropped when it is cut."""
     try:
         with path.open("rb") as f:
             f.seek(0, 2)
@@ -673,58 +506,8 @@ def _steps(path: Path, limit: int, tail_bytes: int) -> list[Step]:
             raw = f.read().decode(errors="replace").splitlines()
     except OSError:
         return []
-    if size > tail_bytes:
-        raw = raw[1:]   # the first line is cut
-    out: list[Step] = []
-    for line in raw:
-        try:
-            e = json.loads(line)
-        except ValueError:
-            continue
-        if not isinstance(e, dict):
-            continue
-        typ, at = e.get("type"), e.get("timestamp")
-        if typ == "message":   # omp: role user | assistant | toolResult | developer
-            out += _omp_steps(e.get("message") or {}, at)
-            continue
-        content = (e.get("message") or {}).get("content")
-        if typ not in ("assistant", "user") or content is None:
-            continue
-        if isinstance(content, str):
-            if typ == "user" and not e.get("isMeta"):
-                out.append(Step(at, "prompt", _one_line(content, 400)))
-            continue
-        for c in content:
-            k = c.get("type")
-            if k == "text" and c.get("text", "").strip():
-                out.append(Step(at, "say" if typ == "assistant" else "prompt", _one_line(c["text"], 400)))
-            elif k == "tool_use":
-                out.append(Step(at, "tool", _tool_text(c.get("name", "?"), c.get("input"))))
-            elif k == "tool_result":
-                r = c.get("content")
-                if isinstance(r, list):
-                    r = " ".join(x.get("text", "") for x in r if isinstance(x, dict))
-                out.append(Step(at, "error" if c.get("is_error") else "result", _one_line(r, 160)))
-    return out[-limit:]
+    return raw[1:] if size > tail_bytes else raw   # the first line is cut
 
-
-def _omp_steps(m: dict, at: Any) -> list[Step]:
-    role, content = m.get("role"), m.get("content")
-    if isinstance(content, str):
-        content = [{"type": "text", "text": content}]
-    if role not in ("user", "assistant", "toolResult") or not isinstance(content, list):
-        return []
-    if role == "toolResult":
-        r = " ".join(c.get("text", "") for c in content if isinstance(c, dict))
-        return [Step(at, "error" if m.get("isError") else "result", _one_line(r, 160))]
-    out = []
-    for c in content:
-        k = c.get("type")
-        if k == "text" and c.get("text", "").strip():
-            out.append(Step(at, "say" if role == "assistant" else "prompt", _one_line(c["text"], 400)))
-        elif k == "toolCall":
-            out.append(Step(at, "tool", _tool_text(c.get("name", "?"), c.get("arguments"))))
-    return out
 
 
 if __name__ == "__main__":
