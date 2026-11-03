@@ -7,7 +7,6 @@ const route = useRoute();
 const toast = useToast();
 const onCard = useCardRoute(); // sur une page de carte, le bouton vit dans la sidebar
 const text = ref("");
-const sending = ref(false);
 const failure = ref("");
 const canSend = computed(() => gw.can("problem"));
 // Où naît la tâche : un contexte de production déclaré par l'instance (Tempo…), ou Self (l'auto-amélioration du Guildery).
@@ -16,22 +15,31 @@ const target = ref("self");
 const options = computed(() => [{ label: "Auto-amélioration (Guildery)", value: "self" }, ...prod.value.map((c) => ({ label: c.label, value: c.id }))]);
 const targetLabel = computed(() => options.value.find((o) => o.value === target.value)?.label ?? "");
 // À l'ouverture : le contexte actif s'il est de production, sinon l'unique contexte de production quand on est sur le board de production, sinon Self.
+// Rouverte après un échec : le produit choisi reste (`kept`).
+let kept = false;
 watch(newTask, (open) => {
-  if (!open) return;
+  if (!open || kept) { kept = false; return; }
   const active = prod.value.find((c) => c.id === context.value);
   const only = route.path.startsWith("/board/production") && prod.value.length === 1 ? prod.value[0] : undefined;
   target.value = (active ?? only)?.id ?? "self";
 });
-async function submit() {
-  if (!text.value.trim() || sending.value) return;
-  sending.value = true;
-  failure.value = "";
-  const receipt = await addProblem(text.value, target.value);
-  sending.value = false;
-  if (!receipt.ok) { failure.value = receipt.error.message; return; }
-  toast.add({ title: `Tâche ${receipt.task} créée`, description: `Une session de cadrage démarre${target.value === "self" ? "" : ` · ${targetLabel.value}`}.`, icon: "i-lucide-check", color: "success", actions: [{ label: "Ouvrir", to: `/board/tasks/${receipt.task}` }] });
-  text.value = ""; newTask.value = false;
-}
+// Optimiste : la modale se ferme au clic, le toast « Envoi au cadrage… » devient « Tâche <id> créée » au reçu ;
+// un refus ou une panne rouvre la modale avec le texte saisi (ajouté devant ce qui a été tapé depuis) et l'alerte.
+const { sending, submit: send } = createNewTaskSubmit({
+  send: (description, to) => addProblem(description, to),
+  close: () => { failure.value = ""; text.value = ""; newTask.value = false; },
+  restore: (typed, to, error) => { text.value = text.value.trim() ? `${typed}\n\n${text.value}` : typed; failure.value = error; if (!newTask.value) { kept = true; target.value = to; newTask.value = true; } },
+  pending: (to) => {
+    const where = to === "self" ? "" : ` · ${options.value.find((o) => o.value === to)?.label ?? to}`;
+    const id = `new-task-${Date.now()}`;
+    toast.add({ id, title: "Envoi au cadrage…", description: `La tâche part au cœur${where}.`, icon: "i-lucide-loader-circle", color: "neutral", duration: 0, close: false, progress: false, ui: { icon: "animate-spin" } });
+    return {
+      created: (task) => toast.update(id, { title: task ? `Tâche ${task} créée` : "Tâche créée", description: `Une session de cadrage démarre${where}.`, icon: "i-lucide-check", color: "success", close: true, progress: true, ui: { icon: "" }, ...(task ? { actions: [{ label: "Ouvrir", to: `/board/tasks/${task}` }] } : {}) }),
+      dismiss: () => toast.remove(id),
+    };
+  },
+});
+const submit = () => send(text.value, target.value);
 defineShortcuts({ meta_j: () => canSend.value && (newTask.value = true) });
 </script>
 
