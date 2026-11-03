@@ -58,6 +58,11 @@ class BlockedView(View):
     at: str
 
 
+class LandingView(View):
+    phase: Literal["queued", "running"]
+    since: str
+
+
 class CardView(View):
     context: str
     task: str
@@ -77,6 +82,7 @@ class CardView(View):
     rev: str | None = None
     stopped: StoppedView | None = None
     blocked: BlockedView | None = None
+    landing: LandingView | None = None   # écart local n° 3 (contract/LOCAL-PATCHES.md) : bin/land en file ou en cours pour cette carte
     # testQueue : aucune source dans Guildery, jamais produit.
 
 

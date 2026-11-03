@@ -87,12 +87,15 @@ export function stacksOf(stepIds: string[], config: Stack[] = DEFAULT_STACKS): S
   return [...stacks, ...stepIds.filter((id) => !placed.has(id)).map((id) => [id])];
 }
 
-// Ce que fait une carte, en trois états qu'on ne confond pas : elle attend l'humain, elle tourne (une session consomme du
-// quota), ou elle est à l'arrêt (étape active sans session). `known: false` = le cœur ne dit pas ses sessions : jamais « à l'arrêt ».
-export type Activity = "needs-you" | "live" | "idle" | "done" | "unknown";
-export function activityOf(card: { step: string; blocker?: string }, live: boolean, known: boolean, isTerminal: (step: string) => boolean): Activity {
+// Ce que fait une carte, en quatre états qu'on ne confond pas : elle attend l'humain, elle atterrit (bin/land, en file ou en
+// cours : ce n'est pas une session), elle tourne (une session consomme du quota), ou elle est à l'arrêt (étape active sans
+// session). `known: false` = le cœur ne dit pas ses sessions : jamais « à l'arrêt ». Le cœur dit « atterrissage » de lui-même
+// (`landing`) : une preuve positive, valable même quand ses sessions sont inconnues.
+export type Activity = "needs-you" | "landing" | "live" | "idle" | "done" | "unknown";
+export function activityOf(card: { step: string; blocker?: string; landing?: { phase: "queued" | "running" } }, live: boolean, known: boolean, isTerminal: (step: string) => boolean): Activity {
   if (isTerminal(card.step)) return "done";
   if (card.step === "awaiting-verdict" || card.step === "validation" || card.blocker) return "needs-you";
+  if (card.landing) return "landing";
   if (live) return "live";
   return known ? "idle" : "unknown";
 }

@@ -66,6 +66,18 @@ test("trois états distincts : à toi, en cours, à l'arrêt", () => {
   assert.equal(activityOf({ step: "delivered" }, true, true, done), "done");
 });
 
+test("une carte en atterrissage (bin/land, en file ou en cours) n'est ni « à l'arrêt » ni « en cours »", () => {
+  const done = (s: string) => s === "delivered";
+  for (const phase of ["queued", "running"] as const) {
+    assert.equal(activityOf({ step: "building", landing: { phase } }, false, true, done), "landing");
+    assert.equal(activityOf({ step: "building", landing: { phase } }, false, false, done), "landing");   // preuve positive : même sans les sessions
+    assert.equal(activityOf({ step: "building", landing: { phase } }, true, true, done), "landing");
+  }
+  assert.equal(activityOf({ step: "awaiting-verdict", landing: { phase: "running" } }, false, true, done), "needs-you");
+  assert.equal(activityOf({ step: "delivered", landing: { phase: "running" } }, false, true, done), "done");
+  assert.equal(activityOf({ step: "building" }, false, true, done), "idle");   // sans marqueur : comme avant
+});
+
 test("les 12 dernières cartes passent à plat, la plus récente d'abord ; le reste va à l'archive", () => {
   const cards = Array.from({ length: 15 }, (_, i) => ({ task: `t${i}`, sinceMin: ((i * 7) % 15) * 10 + i }));
   const { recent, archive } = splitRecent(cards);

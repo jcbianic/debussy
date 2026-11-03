@@ -23,10 +23,11 @@ from . import sessions as sess_mod
 from . import flow
 from . import mail as mail_mod
 from . import voice as voice_mod
+from guildery.service import _land_marker as land_marker
 from .clock import now_iso, parse, utc
 from .paths import state_home
 from .models import (
-    FUTURE_FEATURES, AgentsView, BlockedView, BrandView, CardView, Context, FramingView, Snapshot, Versions,
+    FUTURE_FEATURES, AgentsView, BlockedView, BrandView, CardView, Context, FramingView, LandingView, Snapshot, Versions,
 )
 from .steps import STEPS, entered_at, pr_of, step_of
 
@@ -75,7 +76,7 @@ def _framing(c: dict, reframes: int, themes: dict[str, str]) -> FramingView | No
 
 
 def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, list[dict]] | None = None,
-              threads: dict[str, list[dict]] | None = None) -> CardView:
+              threads: dict[str, list[dict]] | None = None, landing_marks: dict[str, dict] | None = None) -> CardView:
     run, reply = c.get("run"), c.get("reply") or {}
     out = dict(
         context=c.get("context") or SELF, task=c["id"], step=step_of(c), since=entered_at(c), title=c["title"],
@@ -98,10 +99,13 @@ def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, l
             out["awaitingMerge"] = True
     if (stop := landing.blocked_of(c, (lands or {}).get(f"improve-{c['id']}", []))):
         out["blocked"] = BlockedView(kind="delivery", reason=stop[0], at=stop[1])
+    if (mark := (landing_marks or {}).get(f"improve-{c['id']}")) and step_of(c) not in ("delivered", "closed", "rejected"):
+        out["landing"] = LandingView(phase=mark["phase"], since=utc(mark["since"]))   # bin/land en file ou en cours pour cette carte (runtime/landing/<slug>)
     # rev : l'empreinte du contenu de la carte (jamais l'horloge : `age_h` en est exclu).
     # Ce que le détail tire d'ailleurs (atterrissages, fil) y entre aussi : un nouvel événement relit la fiche.
     stable = {k: v for k, v in c.items() if k != "age_h"} | {
         "_land": [(e["ts"], e["kind"]) for e in (lands or {}).get(f"improve-{c['id']}", [])],
+        "_landing": (landing_marks or {}).get(f"improve-{c['id']}"),
         "_thread": thread_mod.fingerprint((threads or {}).get(c["id"], [])),
         "_pr": (p.step, p.at, p.url) if (p := pr_of(c)) else None}
     out["rev"] = hashlib.sha1(json.dumps(stable, sort_keys=True, default=str).encode()).hexdigest()[:16]
@@ -220,7 +224,7 @@ class Source:
         for part in (_scan(home / "bridge/inbox", True), _scan(home / "bridge/outbox", True), _scan(home / "runtime/sessions"),
                      _scan(home / "memory/log/proposals"), _scan(home / "memory/log/events"),
                      _scan(home / "runtime/improve-queue"), _scan(home / "bridge/review"), _scan(home / "departments", only_dirs=True),
-                     _scan(home / "operating"), _stat(home / "runtime/usage.json"), _scan(instance_dir / "contexts"),
+                     _scan(home / "operating"), _scan(home / "runtime/landing"), _stat(home / "runtime/usage.json"), _scan(instance_dir / "contexts"),
                      production.version()):
             h.update(repr(part).encode())
         return h.hexdigest()
@@ -258,7 +262,8 @@ class Source:
         prod = production.declared()
         natives = {c["id"] for c in cards if c.get("context")}
         prod_cards = [v for p in prod for v in production.cards_of(p, wait=self.ttl <= 0) if not production.adopts(v.task, natives)]
-        views = {c["id"]: card_view(c, reframes.get(c["id"], 0), themes, lands, threads) for c in cards}
+        marks = land_marker.active(state_home())
+        views = {c["id"]: card_view(c, reframes.get(c["id"], 0), themes, lands, threads, marks) for c in cards}
         produced = PRODUCED | ({"contexts", "production-board"} if prod else set())
         body = dict(
             contexts=[Context(id=SELF, label="Self"), *production.context_views(prod)], steps=production.merge_steps(STEPS, prod),

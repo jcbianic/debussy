@@ -66,6 +66,9 @@ export const L = {
     copyId: (id: string) => `Copier ${id}`, copyIdAria: (id: string) => `Copier l'identifiant ${id}`, copied: (id: string) => `Identifiant ${id} copié`,
     expand: "Déplier la carte", fold: "Replier la carte", close: "Fermer", closeCard: (id: string) => `Fermer la carte ${id}`,
     running: "En cours", idle: "À l'arrêt · aucune session", idleShort: "à l'arrêt", idleHint: "Étape active, aucune session ne tourne",
+    landingRunning: "Atterrissage en cours", landingQueued: "Atterrissage en file", landingShort: "atterrissage",
+    landingRunningHint: "bin/land fait atterrir la carte dans main : ce n'est pas une session, rien ne consomme de quota",
+    landingQueuedHint: "bin/land attend le verrou : un autre atterrissage est en cours, la carte passe ensuite",
     activeSession: "Session active", sessionActive: "session active", sessionWaiting: "session en attente",
     toYou: "À toi", toYouAsk: (a: string) => `À toi : ${a}`, answer: "répondre", decide: "trancher",
     stopped: "arrêtée", framingFailed: "cadrage en échec", awaitingMerge: "en attente de fusion", awaitingPublish: "en attente de publication",
@@ -98,7 +101,7 @@ export const L = {
     postmortem: { readOnly: "Aucun post-mortem n'est écrit : ce cœur ne sait pas en recevoir. Ce qu'il mesure est ci-dessus." },
     missing: { diff: "diff", visual: "écrans", metrics: "métriques", pistes: "pistes", questions: "questions", postmortem: "post-mortem", comments: "commentaires", thread: "fil de discussion", usage: "tokens et coût" },
     // Tête de fiche
-    status: { rejected: "Rejeté", delivered: "Livré", stopped: "Livraison arrêtée", nothing: "Rien à faire", running: "En cours — rien à faire", decide: "À toi : trancher", answer: "À toi : répondre" },
+    status: { rejected: "Rejeté", delivered: "Livré", stopped: "Livraison arrêtée", landingRunning: "Atterrissage en cours", landingQueued: "Atterrissage en file", landingAsk: "Rien à faire : bin/land fait atterrir la carte dans main (ce n'est pas une session).", landingQueuedAsk: "Rien à faire : bin/land attend le verrou, un autre atterrissage est en cours.", nothing: "Rien à faire", running: "En cours — rien à faire", decide: "À toi : trancher", answer: "À toi : répondre" },
     since: (t: string) => `depuis ${t}`, inMin: (d: string) => `en ${d}`, deliveredIn: (d: string) => `livré en ${d}`,
     prev: "Carte précédente", next: "Carte suivante", near: "Cartes proches",
     askNotSent: "Demande de point non envoyée",
