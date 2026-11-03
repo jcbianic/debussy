@@ -2,7 +2,7 @@
 l'instance, les onze clés de GENERAL et elles seules, chacune avec sa valeur effective et d'où elle vient. Rien n'est écrit (l'écriture,
 `settings-write`, est la tranche 2) ; aucune de ces clés n'est un secret.
 
-Valeur : `v1.conf` (le même bash que la v1 : guildery.conf du code, l'état pour GUILDERY_HOME, l'environnement de la passerelle).
+Valeur : `flow.settings()` (guildery.conf du code évalué pour l état, l environnement de la passerelle).
 Source, de la couche la plus forte à la plus faible, dans l'ordre où guildery.conf les applique :
 - `instance` « instance.conf:<ligne> » : instance.conf de la v1 (`instance_conf()`, sourcé en dernier) pose la clé, à sa dernière ligne ;
 - `env` « env <CLÉ> » : la ligne de guildery.conf est en `${CLÉ:-…}` et l'environnement de la PASSERELLE la pose, non vide ;
@@ -12,8 +12,10 @@ from __future__ import annotations
 
 import os
 import re
+from pathlib import Path
 
-from . import v1
+from . import flow
+from .paths import CODE_ROOT, state_home
 from .models import EffectiveSettingsView, SettingKeyView, SettingsSchemaView, SettingValueView
 
 SCHEMA_VERSION = 1
@@ -50,20 +52,34 @@ def schema() -> SettingsSchemaView:
 def _core_lines() -> dict[str, tuple[int, str]]:
     """La première ligne `^CLÉ=` de chaque clé dans le guildery.conf du code : (numéro, texte)."""
     found: dict[str, tuple[int, str]] = {}
-    for n, line in enumerate((v1.CODE_ROOT / "guildery.conf").read_text().splitlines(), 1):
+    for n, line in enumerate((CODE_ROOT / "guildery.conf").read_text().splitlines(), 1):
         key, eq, _ = line.partition("=")
         if eq and key in _TYPES and key not in found:
             found[key] = (n, line)
     return found
 
 
-def _instance_lines(m) -> dict[str, int]:
-    """La dernière ligne de instance.conf qui pose chaque clé : celle que bash garde, comme `instance_conf()`."""
-    out: dict[str, int] = {}
-    for n, line in enumerate(m.read(m.INSTANCE_CONF).splitlines(), 1):
-        if hit := re.match(r"\s*([A-Za-z_]\w*)=", line):
-            out[hit[1]] = n
-    return out
+_ASSIGN = re.compile(r"""\s*([A-Za-z_]\w*)=(?:"([^"]*)"|'([^']*)'|([^\s#"']*))""")
+
+
+def _instance_text() -> str:
+    """instance.conf de l'instance (INSTANCE_DIR de guildery.conf, à défaut l'état) ; vide s'il manque."""
+    s = flow.settings()
+    try:
+        return (Path(s.get("INSTANCE_DIR") or state_home()) / "instance.conf").read_text(errors="replace")
+    except OSError:
+        return ""
+
+
+def _instance_lines(text: str) -> tuple[dict[str, str], dict[str, int]]:
+    """Les affectations d'instance.conf (comme `instance_conf()` de la v1) et la dernière ligne qui pose chaque clé : celle que bash garde."""
+    values: dict[str, str] = {}
+    lines: dict[str, int] = {}
+    for n, line in enumerate(text.splitlines(), 1):
+        if hit := _ASSIGN.match(line):
+            values[hit[1]] = next(v for v in hit.groups()[1:] if v is not None)
+            lines[hit[1]] = n
+    return values, lines
 
 
 def _from_env(key: str, line: str) -> bool:
@@ -75,9 +91,10 @@ def _typed(key: str, raw: str):
 
 
 def values() -> EffectiveSettingsView:
-    m = v1.load()
-    effective = v1.conf(*KEYS)
-    inst, inst_at, core = m.instance_conf(), _instance_lines(m), _core_lines()
+    s = flow.settings()
+    effective = {k: s.get(k) for k in KEYS}
+    inst, inst_at = _instance_lines(_instance_text())
+    core = _core_lines()
     rows, env = [], []
     for key in KEYS:
         if key in inst:

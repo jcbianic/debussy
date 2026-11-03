@@ -14,22 +14,33 @@ from guildery.repository.settings import Settings
 from guildery.repository.state_store import StateStore
 from guildery.service.proposal_flow import ProposalFlow
 
-from . import journal, v1
+from . import journal
+from .paths import CODE_ROOT, state_home
 
 GH_TIMEOUT_S = 30
 _lock = threading.Lock()
 _flow: ProposalFlow | None = None
 
 
+def settings() -> Settings:
+    """guildery.conf du code, évalué pour l'état (INSTANCE_DIR, ENGINE_REPO, workers.json…), relu à chaque appel."""
+    return Settings.load(CODE_ROOT, environ={**os.environ, "GUILDERY_HOME": str(state_home())})
+
+
+def wake() -> None:
+    """Réveille le tick (l'enveloppe unique du réveil : launchctl kickstart ou systemctl --user start guildery-tick.service).
+    Pour l'instant celui de la v1 ; repository/host.py la remplacera."""
+    from . import v1
+    v1.load().wake()
+
+
 def get() -> ProposalFlow:
     global _flow
     with _lock:
         if _flow is None:
-            home = v1.state_home()
-            # guildery.conf du code, évalué pour l'état (comme v1.conf) : INSTANCE_DIR, ENGINE_REPO.
-            settings = Settings.load(v1.CODE_ROOT, environ={**os.environ, "GUILDERY_HOME": str(home)})
-            _flow = ProposalFlow(home, StateStore(home), settings, Git(home), lambda repo: GhCli(repo, timeout=GH_TIMEOUT_S, ttl=0),
-                                 wake=lambda: v1.load().wake(), warn=lambda what, **f: journal.emit("warn", "production", what=what, **f))
+            home = state_home()
+            _flow = ProposalFlow(home, StateStore(home), settings(), Git(home), lambda repo: GhCli(repo, timeout=GH_TIMEOUT_S, ttl=0),
+                                 wake=lambda: wake(), warn=lambda what, **f: journal.emit("warn", "production", what=what, **f))
         return _flow
 
 
