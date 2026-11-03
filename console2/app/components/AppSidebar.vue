@@ -29,7 +29,7 @@ usePoll(mailNav.refresh, 30_000);
 const waitingReply = computed(() => vThreads.value.filter((t) => t.state === "waiting-you").length);
 
 // Les releases en cours, sous le lien Releases : repliées par défaut (état retenu par navigateur), dépliées d'office sur une page /releases/<id>.
-const relOpen = useCookie<boolean>("debussy-sidebar-releases", { default: () => false, maxAge: 60 * 60 * 24 * 365 });
+const relOpen = usePref<boolean>("debussy-sidebar-releases", false);
 const relHereId = computed(() => { const m = /^\/releases\/([^/]+)/.exec(route.path); return m ? decodeURIComponent(m[1]!) : null; });
 const relForced = ref(false);
 watch(relHereId, (id) => { relForced.value = !!id; }, { immediate: true });

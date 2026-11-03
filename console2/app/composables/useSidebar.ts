@@ -1,7 +1,6 @@
 export const useSidebar = () => {
-  const collapsed = useCookie<boolean>("debussy-sidebar-collapsed", { default: () => false, maxAge: 60 * 60 * 24 * 365 });
-  const q = useRoute().query.sidebar; // lien de démonstration, comme ?skin=
-  if (q === "collapsed" || q === "open") collapsed.value = q === "collapsed";
+  // ?sidebar= : lien de démonstration, comme ?skin=
+  const collapsed = usePref<boolean>("debussy-sidebar-collapsed", false, { key: "sidebar", accept: (q) => (q === "collapsed" || q === "open" ? q === "collapsed" : undefined) });
   return { collapsed, toggle: () => (collapsed.value = !collapsed.value) };
 };
 

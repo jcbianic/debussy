@@ -14,7 +14,7 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 export function useControl() {
   const c = useConsole();
   const toast = useToast();
-  const groupBy = useCookie<GroupBy>("debussy-group-by", { default: () => "activity", maxAge: 60 * 60 * 24 * 365 });
+  const groupBy = usePref<GroupBy>("debussy-group-by", "activity");
   const levers = useState<Levers>("levers", () => defaultLevers(c.instance.quota.maxRunning));
   // Même clé que useConsole : la liste locale des sessions simulées (celle que les actions modifient).
   const store = useState<Session[]>("sessions");

@@ -16,7 +16,7 @@ const scope = computed(() => (kind === "self" ? L.brand.selfScope(brandName.valu
 const { newTask } = useOverlays();
 const filter = ref<"all" | "you" | "live">("all");
 // Regroupement par sujet : les colonnes restent celles du board, chaque étape se range en groupes. Mémorisé.
-const bySubject = useCookie<boolean>("debussy-board-subjects", { default: () => false, maxAge: 60 * 60 * 24 * 365 });
+const bySubject = usePref<boolean>("debussy-board-subjects", false);
 const items = [
   { label: L.board.all, value: "all" },
   { label: L.board.mine, value: "you" },
