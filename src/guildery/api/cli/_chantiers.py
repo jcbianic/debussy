@@ -7,7 +7,6 @@ import subprocess
 from pathlib import Path
 from typing import Mapping, TextIO
 
-from guildery.repository.settings import Settings
 from guildery.service.pull_requests import PullRequests
 
 
@@ -20,5 +19,5 @@ def open_chantiers(home: Path | str, environ: Mapping[str, str] | None, out: Tex
         return subprocess.run(argv, env=env).returncode
 
     prs = pull_requests or PullRequests.open(home, env)
-    return prs.chantiers(Settings.load(Path(home), env), call=call or run_inherited,
+    return prs.chantiers(call=call or run_inherited,
                          out=lambda text: out.write(text + "\n"), err=lambda text: err.write(text + "\n"))

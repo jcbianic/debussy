@@ -18,6 +18,7 @@ The $ of a session are the API-equivalent it reports, not quota %.
 from __future__ import annotations
 
 import json
+import os
 import statistics
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
@@ -242,11 +243,27 @@ class Ledger:
                            week_stale=week_stale, five_hour_stale=five_stale, locked=locked,
                            pace=limits.pace(self._snapshot(week, week_raw, five_raw, fetched, now.timestamp())))
 
-    def usage(self, source: QuotaSource | None = None, *, refresh: bool = False) -> UsageReport:
+    @classmethod
+    def for_tree(cls, code_root: Path | str, environ: Mapping[str, str] | None = None) -> "Ledger":
+        """The ledger on the real files: guildery.conf of the tree `code_root` (its GUILDERY_HOME the state)."""
+        import os
+        env = dict(os.environ if environ is None else environ)
+        settings = Settings.load(Path(code_root), env)
+        state = Path(settings.get("GUILDERY_HOME") or code_root)
+        Path(settings.get("RUNTIME") or state / "runtime").mkdir(parents=True, exist_ok=True)
+        ledger = cls(StateStore(state), settings, home=state, git=Git(state, timeout=10))
+        ledger._env = env
+        return ledger
+
+    def usage(self, source: QuotaSource | None = None, *, refresh: bool = False, fetch: bool = False) -> UsageReport:
         """What `bin/usage` says: the cached reading (runtime/usage.json) fetched again through `source` when it
         is stale, or at once with `refresh`; then its figures (`--json`), `limits.pace`'s check code and the one-line
-        summary. Without a source nothing is fetched. A failed fetch leaves the cache as it was."""
+        summary. Without a source nothing is fetched (`fetch`: the real one, the account's own: CLAUDE_CREDENTIALS or the
+        Keychain, then the endpoint). A failed fetch leaves the cache as it was."""
         now = self._clock().timestamp()
+        if source is None and fetch:
+            env = getattr(self, "_env", None) or dict(os.environ)
+            source = _usage.real_source(Path(self._settings.get("CLAUDE_CREDENTIALS") or "~/.claude/.credentials.json").expanduser(), env)
         raw = self._store.read("runtime/usage.json")
         raw = raw if isinstance(raw, dict) else {}
         fetched = failed = False

@@ -13,20 +13,11 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
-import subprocess
 import sys
 from pathlib import Path
-from typing import Mapping, Optional, Sequence, TextIO
+from typing import Mapping, Sequence, TextIO
 
-from guildery.repository.git import Git
-from guildery.repository.settings import Settings
-from guildery.repository.state_store import StateStore
-from guildery.service._usage import QuotaSource
-from guildery.service.ledger import Ledger
-
-ENDPOINT = "https://api.anthropic.com/api/oauth/usage"
-
+from guildery.service.ledger import Ledger, QuotaSource
 
 def main(argv: Sequence[str], *, home: Path | str, environ: Mapping[str, str] | None = None, out: TextIO | None = None,
          err: TextIO | None = None, ledger: Ledger | None = None, source: QuotaSource | None = None) -> int:
@@ -37,14 +28,9 @@ def main(argv: Sequence[str], *, home: Path | str, environ: Mapping[str, str] | 
         err.write("usage: usage [refresh|--json|check]\n")
         return 2
     env = dict(os.environ if environ is None else environ)
-    if ledger is None:
-        settings = Settings.load(Path(home), env)
-        state = Path(settings.get("GUILDERY_HOME") or home)
-        (Path(settings.get("RUNTIME") or state / "runtime")).mkdir(parents=True, exist_ok=True)
-        ledger = Ledger(StateStore(state), settings, home=state, git=Git(state, timeout=10))
-        creds = Path(settings.get("CLAUDE_CREDENTIALS") or "~/.claude/.credentials.json").expanduser()
-        source = source or _real_source(creds, env)
-    r = ledger.usage(source, refresh=verb == "refresh")
+    real = ledger is None   # a test's own ledger never reaches the account
+    ledger = ledger or Ledger.for_tree(Path(home), env)
+    r = ledger.usage(source, refresh=verb == "refresh", fetch=real)
     if verb == "refresh" and r.fetch_failed:
         err.write("quota fetch failed (no credentials or endpoint unreachable)\n")
         return 4
@@ -70,43 +56,3 @@ def _plain(x):
     if isinstance(x, dict):
         return {k: _plain(v) for k, v in x.items()}
     return x
-
-
-def _real_source(creds: Path, env: Mapping[str, str]) -> QuotaSource:
-    def changed_since(epoch: float) -> bool:
-        try:
-            return creds.stat().st_mtime > epoch
-        except OSError:
-            return False
-
-    def token() -> Optional[str]:
-        try:
-            if creds.exists():
-                text = creds.read_text()
-            elif shutil.which("security", path=env.get("PATH")):
-                p = subprocess.run(["security", "find-generic-password", "-s", "Claude Code-credentials", "-w"],
-                                   capture_output=True, text=True, env=dict(env), timeout=30)
-                if p.returncode:
-                    return None
-                text = p.stdout
-            else:
-                return None
-            tok = json.loads(text)["claudeAiOauth"]["accessToken"]
-            return tok if isinstance(tok, str) and tok else None
-        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
-            return None
-
-    def fetch() -> Optional[dict]:
-        tok = token()
-        if not tok:
-            return None
-        try:
-            p = subprocess.run(["curl", "-fsS", "-m", "15", ENDPOINT, "-H", f"Authorization: Bearer {tok}",
-                                "-H", "anthropic-beta: oauth-2025-04-20"],
-                               capture_output=True, text=True, env=dict(env), timeout=30, stdin=subprocess.DEVNULL)
-            got = json.loads(p.stdout) if p.returncode == 0 else None
-        except (OSError, ValueError, subprocess.SubprocessError):
-            return None
-        return got if isinstance(got, dict) else None
-
-    return QuotaSource(fetch=fetch, changed_since=changed_since)

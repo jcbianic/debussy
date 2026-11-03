@@ -6,11 +6,15 @@ tick's own log, and the figures of `usage --json` and of its one-line summary. T
 """
 from __future__ import annotations
 
+import json
 import math
 import re
+import shutil
+import subprocess
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Callable, Iterable, Optional
+from pathlib import Path
+from typing import Any, Callable, Iterable, Mapping, Optional
 from zoneinfo import ZoneInfo
 
 from guildery.domain import limits
@@ -174,3 +178,48 @@ def _unbounded(lim: limits.Limits) -> limits.Limits:
     """The same limits with no staleness: the figures of a reading are given however old it is."""
     return limits.Limits(weekly_hard_pct=lim.weekly_hard_pct, five_hour_hold_pct=lim.five_hour_hold_pct,
                          five_hour_frugal_pct=lim.five_hour_frugal_pct, stale_s=math.inf, pace_until=lim.pace_until)
+
+
+ENDPOINT = "https://api.anthropic.com/api/oauth/usage"
+
+
+def real_source(creds: Path, env: Mapping[str, str]) -> QuotaSource:
+    """The account's quota from the OAuth usage endpoint Claude Code's /usage reads, with the token Claude Code keeps in `creds` or,
+    no such file (macOS), in the Keychain entry « Claude Code-credentials » (read with `security`). Through curl and security, as ever."""
+    def changed_since(epoch: float) -> bool:
+        try:
+            return creds.stat().st_mtime > epoch
+        except OSError:
+            return False
+
+    def token() -> Optional[str]:
+        try:
+            if creds.exists():
+                text = creds.read_text()
+            elif shutil.which("security", path=env.get("PATH")):
+                p = subprocess.run(["security", "find-generic-password", "-s", "Claude Code-credentials", "-w"],
+                                   capture_output=True, text=True, env=dict(env), timeout=30)
+                if p.returncode:
+                    return None
+                text = p.stdout
+            else:
+                return None
+            tok = json.loads(text)["claudeAiOauth"]["accessToken"]
+            return tok if isinstance(tok, str) and tok else None
+        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+            return None
+
+    def fetch() -> Optional[dict]:
+        tok = token()
+        if not tok:
+            return None
+        try:
+            p = subprocess.run(["curl", "-fsS", "-m", "15", ENDPOINT, "-H", f"Authorization: Bearer {tok}",
+                                "-H", "anthropic-beta: oauth-2025-04-20"],
+                               capture_output=True, text=True, env=dict(env), timeout=30, stdin=subprocess.DEVNULL)
+            got = json.loads(p.stdout) if p.returncode == 0 else None
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return None
+        return got if isinstance(got, dict) else None
+
+    return QuotaSource(fetch=fetch, changed_since=changed_since)
