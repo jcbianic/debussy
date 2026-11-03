@@ -81,7 +81,7 @@ class StageOf(unittest.TestCase):
 
 class StepOf(unittest.TestCase):
     def test_self_workflow(self):
-        for stage, want in [(St.DROPPED, "framing"), (St.FRAMED, "awaiting-verdict"), (St.VALIDATE, "awaiting-verdict"),
+        for stage, want in [(St.DROPPED, "framing"), (St.FRAMED, "awaiting-verdict"), (St.VALIDATE, "validation"),
                             (St.GO_SENT, "go-sent"), (St.BUILDING, "building"), (St.LANDED, "delivered"), (St.CLOSED, "closed")]:
             with self.subTest(stage):
                 self.assertEqual(S.step_of(stage).id, want)

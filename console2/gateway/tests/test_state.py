@@ -17,7 +17,7 @@ def tree() -> dict[str, str]:
 def test_steps_and_cards_follow_the_v1_stages(client):
     s = client.get("/api/state").json()
     assert s["v"] == 1 and s["contexts"] == [{"id": "self", "label": "Self"}]
-    assert [x["id"] for x in s["steps"]] == ["framing", "awaiting-verdict", "go-sent", "building", "delivered", "closed"]
+    assert [x["id"] for x in s["steps"]] == ["framing", "awaiting-verdict", "go-sent", "building", "validation", "delivered", "closed"]
     assert next(x for x in s["steps"] if x["id"] == "go-sent")["label"] == "Go transmis"
     assert next(x for x in s["steps"] if x["id"] == "awaiting-verdict")["waitCause"] == "verdict"
     by = {c["task"]: c for c in s["cards"]}

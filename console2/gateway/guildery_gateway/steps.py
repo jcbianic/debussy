@@ -14,12 +14,12 @@ from . import production
 from .clock import utc
 from .models import StepView
 
-FRAMING, VERDICT, GO_SENT, BUILDING, DELIVERED, CLOSED = "framing", "awaiting-verdict", "go-sent", "building", "delivered", "closed"
+FRAMING, VERDICT, GO_SENT, BUILDING, VALIDATION, DELIVERED, CLOSED = "framing", "awaiting-verdict", "go-sent", "building", "validation", "delivered", "closed"
 LANDING = "landing"   # une carte d'un contexte de production dont la PR vers la base est ouverte (étape du workflow du contexte, pas de self)
 # Les ids de Debussy sont ceux que la console connaît (boardModel.ts DEFAULT_STACKS) ; `go-sent` est propre à Guildery
 # (la console le range dans la colonne de `building`, boardModel.ts).
 # Les étapes de « self » sont celles du domaine (guildery.domain.stage) ; la passerelle y ajoute ce que la console attend d'elles.
-WAIT_CAUSE = {VERDICT: "verdict", GO_SENT: "governor"}
+WAIT_CAUSE = {VERDICT: "verdict", VALIDATION: "verdict", GO_SENT: "governor"}
 STEPS = [StepView(id=s.id, label=s.label, **({"waitCause": WAIT_CAUSE[s.id]} if s.id in WAIT_CAUSE else {})) for s in SELF_WORKFLOW]
 STEP_LABEL = {s.id: s.label for s in STEPS}
 # `validate` : une carte ux dont la session est finie, qui attend le Valider/Refuser du Director sur son avant/après (bin/console ux_gate).
@@ -55,9 +55,10 @@ def entered_at(c: dict) -> str:
         t = (run or {}).get("started_at") or reply.get("at")
     elif step == GO_SENT:
         t = (run or {}).get("ended_at") or reply.get("at") or (run or {}).get("started_at")
+    elif step == VALIDATION:
+        t = (run or {}).get("ended_at") or reply.get("at")
     elif step == VERDICT:
-        t = (run or {}).get("ended_at") if c["stage"] == "validate" else None
-        t = t or c.get("framed_at")
+        t = c.get("framed_at")
     else:
         t = c.get("dropped_at")
     return utc(t or c.get("since")) or utc(c.get("since")) or ""

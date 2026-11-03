@@ -13,10 +13,12 @@ export type WaitItem = {
 };
 
 const MIN = 60_000;
-export const toVerdict = (c: HCard) => c.step === "awaiting-verdict" && !c.blocked;
+// Les deux étapes où l'humain tranche : le cadrage (`awaiting-verdict`) et, pour une carte ux dont la session est finie, son avant/après (`validation`, propre à Self).
+export const VERDICT_STEPS = ["awaiting-verdict", "validation"];
+export const toVerdict = (c: HCard) => VERDICT_STEPS.includes(c.step) && !c.blocked;
 
 // Ce qui attend l'humain : un cadrage à trancher, ou une carte bloquée jusqu'à une action (relançable).
-export const needsHuman = (c: Pick<Card, "step" | "blocked">): boolean => c.step === "awaiting-verdict" || !!c.blocked;
+export const needsHuman = (c: Pick<Card, "step" | "blocked">): boolean => VERDICT_STEPS.includes(c.step) || !!c.blocked;
 // « all » = aucun filtre ; un contexte filtre strictement (Self n'est pas ajouté d'office).
 export const inContext = (c: Pick<Card, "context">, ctx: string): boolean => ctx === "all" || c.context === ctx;
 

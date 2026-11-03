@@ -62,7 +62,7 @@ class Step:
 
 
 SELF_WORKFLOW = (Step("framing", "Cadrage"), Step("awaiting-verdict", "Attente du verdict"), Step("go-sent", "Go transmis"),
-                 Step("building", "Construction"), Step("delivered", "Livrée"), Step("closed", "Fermée"))
+                 Step("building", "Construction"), Step("validation", "À valider"), Step("delivered", "Livrée"), Step("closed", "Fermée"))
 
 
 @dataclass(frozen=True)
@@ -161,7 +161,7 @@ def stage_of(f: CardFacts) -> Stage:
 
 
 _STEP_IDS = {
-    Stage.DROPPED: ("framing",), Stage.FRAMED: ("awaiting-verdict",), Stage.VALIDATE: ("awaiting-verdict",),
+    Stage.DROPPED: ("framing",), Stage.FRAMED: ("awaiting-verdict",), Stage.VALIDATE: ("validation", "awaiting-verdict"),
     Stage.GO_SENT: ("go-sent", "building"), Stage.BUILDING: ("building",), Stage.LANDING: ("landing", "review"),
     Stage.LANDED: ("delivered",), Stage.CLOSED: ("closed", "rejected"), Stage.REJECTED: ("rejected", "closed"),
 }

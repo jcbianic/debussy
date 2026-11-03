@@ -16,11 +16,11 @@ from .models import (
     BuildIterationView, CardDetailView, CardJournalEntryView, CardSessionsView, CardStepView, CardUsageView, CardView, DeliveryDetailView,
     ModelUsageView, SessionNodeView, PostmortemView, StepPassView, StoppedDetailView, UsageView,
 )
-from .steps import BUILDING, CLOSED, DELIVERED, FRAMING, GO_SENT, STEP_LABEL, STEPS, VERDICT, entered_at, step_of
+from .steps import BUILDING, CLOSED, DELIVERED, FRAMING, GO_SENT, STEP_LABEL, STEPS, VALIDATION, VERDICT, entered_at, step_of
 
 PROOF_MAX = 12
 PROOF_KIND = {"image": "image", "video": "vidéo", "md": "note"}
-FLOW = [FRAMING, VERDICT, GO_SENT, BUILDING, DELIVERED]
+FLOW = [FRAMING, VERDICT, GO_SENT, BUILDING, VALIDATION, DELIVERED]
 
 
 def _t(s):
@@ -58,6 +58,8 @@ def _passes(c: dict, runs: list[dict], cur: str, now: datetime) -> dict[str, lis
         cursor = t1 if r["status"] != "running" else None
     if cur == GO_SENT and cursor is not None:
         add(GO_SENT, cursor, None)
+    elif cur == VALIDATION and cursor is not None:
+        add(VALIDATION, cursor, None)   # the session is done, the Director's look at its before/after is what is awaited
     elif c["stage"] == "landed" and cursor is not None and t_done and t_done > cursor:
         add(GO_SENT, cursor, t_done)   # appliquée, pas encore dans main : « le maestro vérifie »
     if c["stage"] == "landed" and t_done:

@@ -79,7 +79,7 @@ export const burnOf = (live: Map<string, Live[]>): Burn => {
 // Colonnes empilées (bloc `board.columns` du workflow, commit 01f3168) : chaque colonne du board porte une ou plusieurs
 // étapes, empilées verticalement. Les étapes que la configuration oublie gardent leur propre colonne, à la fin.
 export type Stack = string[];
-export const DEFAULT_STACKS: Stack[] = [["framing", "awaiting-verdict"], ["go-sent", "building", "review"], ["landing", "delivered", "closed", "rejected"]];
+export const DEFAULT_STACKS: Stack[] = [["framing", "awaiting-verdict"], ["go-sent", "building", "validation", "review"], ["landing", "delivered", "closed", "rejected"]];
 export function stacksOf(stepIds: string[], config: Stack[] = DEFAULT_STACKS): Stack[] {
   const known = new Set(stepIds);
   const stacks = config.map((s) => s.filter((id) => known.has(id))).filter((s) => s.length);
@@ -92,7 +92,7 @@ export function stacksOf(stepIds: string[], config: Stack[] = DEFAULT_STACKS): S
 export type Activity = "needs-you" | "live" | "idle" | "done" | "unknown";
 export function activityOf(card: { step: string; blocker?: string }, live: boolean, known: boolean, isTerminal: (step: string) => boolean): Activity {
   if (isTerminal(card.step)) return "done";
-  if (card.step === "awaiting-verdict" || card.blocker) return "needs-you";
+  if (card.step === "awaiting-verdict" || card.step === "validation" || card.blocker) return "needs-you";
   if (live) return "live";
   return known ? "idle" : "unknown";
 }

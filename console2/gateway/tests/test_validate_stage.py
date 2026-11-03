@@ -1,5 +1,5 @@
 """Une carte ux `validate` (session finie, avant/après à valider par le Director, bin/console ux_gate) est à l'étape
-« Attente du verdict » : avant, `STEP_OF_STAGE['validate']` manquait et /api/card/<id> comme /api/state répondaient 500."""
+« À valider » (étape propre à Self) : avant, `STEP_OF_STAGE['validate']` manquait et /api/card/<id> comme /api/state répondaient 500."""
 from guildery_gateway import state, steps
 
 CARD = {"id": "2026-11-02-d1", "title": "t", "stage": "validate", "framed_at": "2026-11-02T10:00:00Z",
@@ -7,7 +7,7 @@ CARD = {"id": "2026-11-02-d1", "title": "t", "stage": "validate", "framed_at": "
 
 
 def test_a_validate_card_waits_for_the_verdict_since_its_session_ended():
-    assert steps.step_of(CARD) == steps.VERDICT
+    assert steps.step_of(CARD) == steps.VALIDATION
     assert steps.entered_at(CARD) == "2026-11-02T12:00:00Z"
 
 

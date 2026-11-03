@@ -13,6 +13,7 @@ export type Pending = { task: string; verdict: VerdictKind; note?: string; sentA
 
 export const SAFETY_MS = 15_000;
 const VERDICT_STEP = "awaiting-verdict";
+const VALIDATION_STEP = "validation";   // Valider y est la validation de l'avant/après (la v1 : land.valid), pas un Go
 const TARGET: Record<"validate" | "reject", string> = { validate: "go-sent", reject: "closed" };
 const FRAMING: Record<Exclude<VerdictKind, "later">, "validated" | "adjusting" | "rejected"> = { validate: "validated", adjust: "adjusting", reject: "rejected" };
 
@@ -29,7 +30,7 @@ function overlaid(card: Card, p: Pending, steps: Snapshot["steps"]): Card | unde
   if (p.verdict === "later") return undefined;
   const step = TARGET[p.verdict as "validate" | "reject"];
   if (!steps.some((s) => s.id === step)) return undefined;
-  if (p.verdict === "validate" && card.step !== VERDICT_STEP) return undefined;
+  if (p.verdict === "validate" && card.step !== VERDICT_STEP && card.step !== VALIDATION_STEP) return undefined;
   if (p.verdict === "reject" && (card.step === "closed" || card.step === "delivered")) return undefined;
   return { ...card, step, since: p.sentAt, framing: card.framing && { ...card.framing, status: FRAMING[p.verdict as Exclude<VerdictKind, "later">], ...(p.note ? { note: p.note } : {}) } };
 }

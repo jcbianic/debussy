@@ -3,13 +3,13 @@ snapshot (KeyError), donc « Cœur injoignable » dans la console (2026-11-02, s
 import re
 from pathlib import Path
 
-from guildery_gateway.steps import STEP_OF_STAGE, VERDICT, step_of
+from guildery_gateway.steps import STEP_OF_STAGE, VALIDATION, step_of
 
 V1 = Path(__file__).resolve().parents[3] / "bin/console"
 
 
 def test_validate_awaits_the_director():
-    assert step_of({"stage": "validate"}) == VERDICT
+    assert step_of({"stage": "validate"}) == VALIDATION
 
 
 def test_every_stage_the_v1_returns_has_a_step():
