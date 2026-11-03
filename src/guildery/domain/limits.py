@@ -42,7 +42,7 @@ MODULES = ("verify", "release-watch", "stacks", "discord", "publish")
 
 WEEK_S = 7 * 24 * 3600
 # Roles that are the Guildery's own upkeep, not chantiers (bin/guildery is_worker).
-_UPKEEP_PREFIXES = ("brief-", "compact-", "improve-")
+_UPKEEP_PREFIXES = ("brief-", "compact-", "improve-", "summary-")   # summary-<v>: the console's release summaries, never queued behind a chantier
 _UPKEEP_ROLES = ("governor", "committee")
 
 

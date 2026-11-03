@@ -298,5 +298,12 @@ class Names(unittest.TestCase):
         self.assertEqual(set(FLAG_FILES), {"PAUSE", "HARDSTOP", "NO_BUILD", "NO_IMPROVE", "DISCORD_OFF", "REMOTE_HOLD"})
 
 
+class SummaryIsUpkeep(unittest.TestCase):
+    def test_a_release_summary_session_is_not_a_chantier(self):
+        from guildery.domain import limits
+        self.assertFalse(limits.is_worker("summary-1.7.0", "", ()))
+        self.assertTrue(limits.is_worker("build-12", "", ()))
+
+
 if __name__ == "__main__":
     unittest.main()
