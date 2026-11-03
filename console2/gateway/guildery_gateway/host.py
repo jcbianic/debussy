@@ -5,13 +5,11 @@ guildery.conf (POOL_MAX, dont IMPROVE_MAX réservés à improve-*) vient de `Set
 """
 from __future__ import annotations
 
-import os
 from datetime import datetime, timezone
 
 from guildery.repository import host as host_port
-from guildery.repository.settings import Settings
 
-from . import v1
+from . import conf, v1
 from .models import HostCpu, HostMem, HostSessions, HostView
 
 GIB = 1024 ** 3
@@ -19,8 +17,7 @@ GIB = 1024 ** 3
 
 def sessions_view(running: int) -> HostSessions:
     """Le pool de Guildery (guildery.conf : POOL_MAX, dont IMPROVE_MAX réservés à improve-*), jamais deviné."""
-    # le guildery.conf du code, évalué pour l'état (operating/workers.json, budget.json) : ce que faisait v1.conf
-    s = Settings.load(v1.CODE_ROOT, {**os.environ, "GUILDERY_HOME": str(v1.state_home())})
+    s = conf.settings()   # le guildery.conf du code, évalué pour l'état (operating/workers.json, budget.json) : ce que faisait v1.conf
     pool, reserved = int(s.get("POOL_MAX")), int(s.get("IMPROVE_MAX"))
     return HostSessions(running=running, shared=pool - reserved, reserved=reserved, max=pool)
 

@@ -17,10 +17,9 @@ import threading
 import time
 
 from guildery.api import access as rules_api
-from guildery.repository.settings import Settings
 from guildery.repository.state_store import StateStore
 
-from . import journal, v1
+from . import conf, journal, v1
 
 _bind: str | None = None
 _lock = threading.Lock()
@@ -43,17 +42,12 @@ def _lan_ip() -> str:
     return m.group(1) if m else ""
 
 
-def _settings() -> Settings:
-    """Le guildery.conf du code, évalué pour l'état (ce que faisait `v1.conf`)."""
-    return Settings.load(v1.CODE_ROOT, {**os.environ, "GUILDERY_HOME": str(v1.state_home())})
-
-
 def _context() -> tuple:
     global _ctx
     with _lock:
         if _ctx is None:
             home, state = v1.state_home(), StateStore(v1.state_home())
-            rules = rules_api.Rules.from_state(_settings(), state, home, hostname=socket.gethostname(), lan_ip=_lan_ip())
+            rules = rules_api.Rules.from_state(conf.settings(), state, home, hostname=socket.gethostname(), lan_ip=_lan_ip())
             _ctx = (rules, rules_api.Session(rules, state))
         return _ctx
 
@@ -78,7 +72,7 @@ def bind() -> str:
     global _bind
     with _lock:
         if _bind is None:
-            _bind = (os.environ.get("CONSOLE2_BIND") or _settings().get("CONSOLE2_BIND") or "0.0.0.0").strip()
+            _bind = (os.environ.get("CONSOLE2_BIND") or conf.settings().get("CONSOLE2_BIND") or "0.0.0.0").strip()
         return _bind
 
 
