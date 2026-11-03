@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
-from guildery.repository.channel import Discord, LogOnly  # noqa: E402
+from guildery.repository.channel import Discord, LogOnly, WebPush  # noqa: E402
 from guildery.repository.channel_fake import FakeChannel  # noqa: E402
 from guildery.repository.state_store import PARIS  # noqa: E402
 
@@ -102,6 +102,17 @@ class Others(Case):
         c.fail = True
         self.assertFalse(c.send("b"))
         self.assertEqual(c.sent, ["a"])
+
+
+class WebPushScript(Case):
+    def test_the_message_goes_to_the_script_as_it_is_and_a_failure_never_blocks(self):
+        seen = []
+        self.assertTrue(WebPush("/x/bin/push", lambda cmd, text: seen.append((cmd, text))).send("---\nping: false\n---\nhi\n"))
+        self.assertEqual(seen, [(["/x/bin/push"], "---\nping: false\n---\nhi\n")])
+
+        def boom(cmd, text):
+            raise OSError("no script")
+        self.assertTrue(WebPush("/x/bin/push", boom).send("hi"))
 
 
 if __name__ == "__main__":

@@ -12,12 +12,15 @@
   FakeChannel   (channel_fake.py) keeps what it was given, for tests.
 
 Every log line is `<ISO time> [notify:<why>] <text cut at 200>` in runtime/logs/notify.log, as bin/notify's.
-The Web Push of bin/push stays a script: it is not an adapter here.
+  WebPush       bin/push: the Director's subscribed devices (Web Push, RFC 8291), through the script, which
+                keeps the `cryptography` package out of this one (it never blocks: a failure is only a False
+                nobody reads, as bin/notify's `|| true`).
 """
 from __future__ import annotations
 
 import json
 import re
+import subprocess
 import urllib.request
 from datetime import datetime
 from pathlib import Path
@@ -53,6 +56,16 @@ def _line(fm: str, key: str, pattern: str) -> str:
 def _post(url: str, headers: dict, body: dict) -> None:
     req = urllib.request.Request(url, json.dumps(body).encode(), {"Content-Type": "application/json", **headers})
     urllib.request.urlopen(req, timeout=30).close()
+
+
+def curl_post(url: str, headers: dict, body: dict) -> None:
+    """`_post` through `curl -fsS`, as bin/notify posted (a `curl` first on PATH is the tests' stand-in:
+    nothing leaves the machine); raises OSError on a failure."""
+    cmd = ["curl", "-fsS", *[a for k, v in {**headers, "Content-Type": "application/json"}.items() for a in ("-H", f"{k}: {v}")],
+           "-d", "@-", url]
+    r = subprocess.run(cmd, input=json.dumps(body, ensure_ascii=False).encode(), capture_output=True)
+    if r.returncode:
+        raise OSError(r.stderr.decode(errors="replace").strip() or f"curl rc={r.returncode}")
 
 
 class _Journal:
@@ -132,3 +145,19 @@ class Discord:
             return True
         except Exception:
             return False
+
+
+class WebPush:
+    """bin/push as a channel: the message goes to the script's stdin, as bin/notify gave it. `run(cmd, text)`
+    runs it (subprocess by default); whatever it does, `send` is True: Web Push never blocks a post."""
+
+    def __init__(self, script: Path | str, run: Optional[Callable[[list, str], object]] = None):
+        self._script = str(script)
+        self._run = run or (lambda cmd, text: subprocess.run(cmd, input=text, text=True, capture_output=True, timeout=60))
+
+    def send(self, raw: str) -> bool:
+        try:
+            self._run([self._script], raw)
+        except Exception:
+            pass
+        return True
