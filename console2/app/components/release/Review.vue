@@ -7,6 +7,7 @@ const props = defineProps<{ release: Release }>();
 const R = L.releases.review;
 const s = computed(() => props.release.state);
 const rel = useReleases();
+const sendRelease = useGrillWrite();
 const ro = computed(() => !!props.release.live && !rel.canRelease("review-answer"));   // en direct, les boutons n'existent que si la passerelle sert `review-answer`
 const liveMode = computed(() => !!props.release.live && !ro.value);
 const locked = computed(() => gateLocked(props.release, "review", !buildDone(s.value)));
@@ -27,7 +28,7 @@ const pressed = (v: Verdict) => (liveMode.value ? (sel.value ?? f.value?.verdict
 async function sendAnswer() {
   if (!f.value || !sel.value || busy.value) return;
   busy.value = true; failure.value = "";
-  const r = await rel.gw.send(reviewAnswerCommand(props.release.id, f.value.id, sel.value, note.value) as never);
+  const r = await sendRelease(reviewAnswerCommand(props.release.id, f.value.id, sel.value, note.value));
   busy.value = false;
   if (!r.ok) { failure.value = r.error.message; return; }
   sel.value = null; note.value = "";

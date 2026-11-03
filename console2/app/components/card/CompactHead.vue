@@ -2,7 +2,7 @@
 import type { Card, CardDetail, StepId, Tokens } from "~/data/types";
 const props = defineProps<{ card: Card; detail: CardDetail; siblings: { prev?: Card; next?: Card; index: number; list: Card[] }; shown: boolean; totals?: { tokens: Tokens; cost: number } }>();
 // Tokens et coût : seulement si le cœur les produit et que la carte en a consommé.
-const gateway = useGateway();   // dans setup() : un `useGateway()` dans un computed s'exécute hors composant (avertissement inject())
+const gateway = useCapabilities();   // dans setup() : un `useCapabilities()` dans un computed s'exécute hors composant (avertissement inject())
 const usage = computed(() => (gateway.has("card-usage") && props.totals && (props.totals.tokens.in + props.totals.tokens.out > 0 || props.totals.cost > 0) ? props.totals : undefined));
 const focus = defineModel<StepId | null>("focus", { default: null });
 

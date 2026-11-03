@@ -7,7 +7,7 @@ import { failedTests } from "~/utils/cardView";
 
 const props = defineProps<{ card: Card; detail: CardDetail }>();
 const delivery = computed(() => props.detail.core?.delivery);
-const gw = useGateway();
+const gw = useCapabilities();
 const snapshot = gw.snapshot;
 // « Relancer » n'existe que si le cœur offre la commande `retry` : le texte dit la vérité des deux cas.
 const canRetry = computed(() => gw.can("retry"));

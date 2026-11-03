@@ -9,7 +9,7 @@ const running = computed(() => runs.value.filter((r) => r.state === "running"));
 const rerun = (id: string) => cd.rerun?.(id);
 // Détail réel du cœur : un résumé par itération de build (pas de commit, de fichier ni de trace), sans relance possible.
 const real = computed(() => !!props.detail.core);
-const gateway = useGateway();   // dans setup() : un `useGateway()` dans un computed s'exécute hors composant (avertissement inject())
+const gateway = useCapabilities();   // dans setup() : un `useCapabilities()` dans un computed s'exécute hors composant (avertissement inject())
 const summaryOnly = computed(() => !gateway.has("card-runs"));
 
 const plural = (n: number, s: string, p = s + "s") => `${n} ${n > 1 ? p : s}`;

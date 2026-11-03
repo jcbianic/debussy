@@ -7,13 +7,13 @@ const { card: find, closable } = useConsole();
 const taskId = computed(() => String(route.params.id));
 const snapCard = computed(() => find(taskId.value));
 // Sans snapshot, le layout affiche l'état de liaison : « introuvable » n'a de sens que sur des données reçues.
-const { snapshot } = useGateway();
+const { snapshot } = useCapabilities();
 if (!snapCard.value && snapshot.value) throw createError({ statusCode: 404, statusMessage: L.card.notFound, fatal: true });
 useHead({ title: computed(() => `${snapCard.value?.task} · ${brandNameOf(snapshot.value)}`) });
 
 const cd = useCardDetail(taskId);
 const { detail, status, loadError, reload, openQuestions, siblings, totals, draftCount, full } = cd;
-const { has, can } = useGateway();
+const { has, can } = useCapabilities();
 // Le délai de livraison d'une carte livrée : celui du snapshot, sinon celui du détail du cœur.
 const card = computed(() => {
   const c = snapCard.value;

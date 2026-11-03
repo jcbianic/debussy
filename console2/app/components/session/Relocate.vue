@@ -8,7 +8,8 @@ const { gw } = useConsole();
 const { sample, error, refresh } = useHost();
 const toast = useToast();
 const open = ref(false);
-const busy = ref(false);
+const bus = useCommand("relocate");
+const busy = computed(() => bus.state.busy.value.relocate === true);
 
 const to = computed(() => (props.session.where === "cloud" ? "local" : "cloud"));
 const offered = computed(() => gw.live.value && gw.can("relocate") && props.session.state === "running" && props.session.role === "build");
@@ -23,11 +24,9 @@ const share = computed(() => {
 
 async function go() {
   if (busy.value) return;
-  busy.value = true;
-  const receipt = await gw.send({ kind: "relocate", session: props.session.id, to: to.value });
-  busy.value = false;
-  if (!receipt.ok) {
-    toast.add({ title: "Le cœur n'a pas déplacé la session", description: receipt.error.message, icon: "i-lucide-triangle-alert", color: "warning" });
+  const receipt = await bus.run("relocate", { session: props.session.id, to: to.value }, { exclusive: true });
+  if (!receipt?.ok) {
+    toast.add({ title: "Le cœur n'a pas déplacé la session", description: receipt?.ok === false ? receipt.error.message : "", icon: "i-lucide-triangle-alert", color: "warning" });
     return;
   }
   open.value = false;

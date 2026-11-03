@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { verdictKey } from "~/utils/home";
 
-const { snapshot } = useGateway();
+const { snapshot } = useCapabilities();
 const name = computed(() => brandNameOf(snapshot.value));
 useHead({ title: computed(() => `Accueil · ${name.value}`) });
 const { waiting, fresh, elsewhere, hasSessions, waitingYou, sessions, health, groups, resume, lastDone, contextLabel, hasContexts, contextPaused, canRetry, showAll } = useHome();
