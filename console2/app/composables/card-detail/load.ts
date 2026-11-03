@@ -1,0 +1,79 @@
+// Le chargement du détail d'une carte : LA décision démo / cœur (`full`), le détail lu au cœur (`/api/card/<tâche>`, ADR 0004), son état
+// (`status`, `reload`) et le détail de base qui en découle. Aucune écriture ici.
+import type { ComputedRef, Ref } from "vue";
+import { detailFor } from "~/data/detail";
+import type { CardDetailView } from "@contract";
+import { reducedDetail } from "~/utils/cardGuard";
+import { toCardDetail } from "~/utils/cardView";
+import type { Card, CardDetail, Step } from "~/data/types";
+
+const CLOSED = ["delivered", "rejected"];
+const emptyDetail = (task: string): CardDetail => ({
+  task, description: "", steps: [], questions: [], runs: [], evidence: { tests: [], captures: [], journal: [] }, graph: { nodes: [], edges: [] }, journal: [],
+});
+
+// Fonctionnalités de la fiche : toutes disponibles = démo mock (fiche complète simulée).
+const CARD_FEATURES = ["card-usage", "card-diff", "card-runs", "card-metrics", "card-questions", "card-comments", "card-thread", "card-pistes", "card-visual", "card-postmortem"] as const;
+export type CoreEntry = { view?: CardDetailView; at: number; loading: boolean; error?: string };
+const inflight = new Set<string>();
+let clockTimer: ReturnType<typeof setInterval> | undefined;
+
+export function useCardLoad(id: ComputedRef<string>, card: ComputedRef<Card | undefined>, steps: Readonly<Ref<Step[]>>, gw: ReturnType<typeof useGateway>) {
+  // LA décision : sur un vrai cœur, le détail vient de /api/card/<tâche> (ADR 0004) ; la démo mock (rien d'indisponible) garde la fiche
+  // complète simulée. `full` vrai = démo ; faux = cœur, où seules les sections que le cœur produit existent.
+  // Un cœur qui produit toutes les sections (tranche 5 : le post-mortem aussi) n'est pas pour autant la démo : seul le mock (pas de CONSOLE_CORE_URL) est simulé.
+  const full = computed(() => !gw.live.value && CARD_FEATURES.every((f) => gw.has(f)));
+
+  // Détail du cœur, par tâche. Une erreur du détail ne casse ni le cadrage ni le verdict (ils viennent du snapshot).
+  const core = useState<Record<string, CoreEntry>>("card-core", () => ({}));
+  const clock = useState("card-clock", () => Date.now());
+  if (import.meta.client && !clockTimer) clockTimer = setInterval(() => { clock.value = Date.now(); }, 30_000);
+  const entry = computed(() => core.value[id.value]);
+  const status = computed<"mock" | "loading" | "error" | "ready">(() => {
+    if (full.value) return "mock";
+    const e = entry.value;
+    if (e?.error && (!e.view || e.view.rev !== card.value?.rev)) return "error";
+    return e?.view ? "ready" : "loading";
+  });
+  const refreshing = computed(() => !!entry.value?.loading && !!entry.value.view);
+  async function load(task: string, rev: string | undefined) {
+    const key = `${task}:${rev ?? ""}`;
+    if (inflight.has(key)) return;
+    inflight.add(key);
+    const prev = core.value[task];
+    core.value = { ...core.value, [task]: { ...prev, at: prev?.at ?? Date.now(), loading: true } };
+    try {
+      const view = await gw.get<CardDetailView>(`/api/card/${encodeURIComponent(task)}`);
+      core.value = { ...core.value, [task]: { view, at: Date.now(), loading: false } };
+    } catch (e) {
+      const err = e as { data?: { message?: string }; statusMessage?: string; message?: string };
+      core.value = { ...core.value, [task]: { ...(core.value[task] ?? { at: Date.now() }), loading: false, error: err.data?.message ?? err.statusMessage ?? err.message ?? "détail indisponible" } };
+    } finally {
+      inflight.delete(key);
+    }
+  }
+  const reload = () => load(id.value, card.value?.rev);
+  // Après une action : relit le détail tout de suite (clé unique : jamais dédoublonné avec un chargement en vol), sans attendre le flux.
+  const reloadNow = () => load(id.value, `maj-${Date.now()}`);
+  const closed = computed(() => CLOSED.includes(card.value?.step ?? ""));
+  // Recharge quand la carte change (son `rev` dans le snapshot), jamais sur la seule horloge.
+  if (import.meta.client) {
+    watch([id, () => card.value?.rev, full], ([task, rev, isFull]) => {
+      if (isFull || !card.value) return;
+      const have = core.value[task]?.view;
+      if (have && (rev === undefined || have.rev === rev)) return;
+      load(task, rev);
+    }, { immediate: true });
+  }
+
+  const baseDetail = computed(() => {
+    const c = card.value;
+    if (!c) return emptyDetail(id.value);
+    if (full.value) return detailFor(c);
+    const e = entry.value;
+    if (!e?.view) return reducedDetail(c, steps.value.map((s) => s.id));
+    const d = toCardDetail(e.view, Math.max(clock.value, e.at), { closed: closed.value });
+    return d.description ? d : { ...d, description: c.description ?? "" };
+  });
+  return { full, core, entry, status, refreshing, reload, reloadNow, closed, baseDetail };
+}
