@@ -110,7 +110,6 @@ from roster import prompt_path   # noqa: E402
 import asks as A             # noqa: E402
 import factory as F          # noqa: E402
 import release_steps as RS   # noqa: E402
-sys.path.insert(0, str(HOME / "src"))
 from guildery.domain import release_model as RM, verdict as VD   # noqa: E402
 from guildery.repository.git import Git, GitError   # noqa: E402
 from guildery.repository.github import GhCli, GithubError   # noqa: E402

@@ -112,7 +112,6 @@ sys.path.insert(0, str(HOME / "src"))   # the guildery package (src/)
 from guildery.repository.settings import Settings  # noqa: E402
 from guildery.repository.state_store import StateStore  # noqa: E402
 import verify_queue as VQ  # noqa: E402
-sys.path.insert(0, str(HOME / "src"))
 from guildery.domain import release_model as RM, verdict as VD   # noqa: E402
 from guildery.repository.github import GhCli, GithubError   # noqa: E402
 

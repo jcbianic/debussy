@@ -30,7 +30,6 @@ MAX_APP, MAX_TOTAL, MAX_FILES = (int(conf[k]) for k in ("PR_MAX_APP_LOC", "PR_MA
 
 sys.path.insert(0, str(Path(conf["INKLYNE_DIR"]) / "scripts" / "loc-history"))
 from collect_loc_history import classify  # noqa: E402
-sys.path.insert(0, str(HOME / "src"))
 from guildery.repository.github import GhCli  # noqa: E402
 from pr_metrics import _comment_counter  # noqa: E402
 
