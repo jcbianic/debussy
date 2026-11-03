@@ -1,5 +1,5 @@
 """The queue's limit counts the make alone, from the moment the worker holds the test Postgres
-lock (proposal 2026-10-27-d6): the worker (PullRequests.work("worker")) takes it first (at most
+lock (proposal 2026-10-27-d6): the worker (Verifier.work("worker")) takes it first (at most
 lock_wait_max_s), then runs make under run_timeout_s, make inheriting the lock's fd. A
 throwaway worktree, a fake `make` first in PATH and a PG_LOCK in a tmp: never the live lock,
 queue, worker nor Postgres. No bound here is a delay the machine must keep: each test waits for
@@ -26,7 +26,8 @@ from guildery.repository.git import Git  # noqa: E402
 from guildery.repository.github_fake import FakeGithub  # noqa: E402
 from guildery.repository.state_store import StateStore  # noqa: E402
 from guildery.service import _verify_queue as VQ  # noqa: E402  (the lock's wait is observed where it is taken)
-from guildery.service.pull_requests import Config, PullRequests, Tuning  # noqa: E402
+from guildery.service._pr_config import Config, Tuning  # noqa: E402
+from guildery.service.verification import Verifier  # noqa: E402
 
 FD_DIR = "/proc/self/fd" if os.path.isdir("/proc/self/fd") else "/dev/fd"   # macOS has no /proc
 
@@ -84,14 +85,14 @@ class LockWait(unittest.TestCase):
         self.env = {**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}", "FAKE_DIR": str(root),
                     "FAKE_PG_LOCK": self.lock, "FAKE_MAKE_DO": "exit 0"}
 
-    def service(self, **tuning) -> PullRequests:
+    def service(self, **tuning) -> Verifier:
         t = Tuning(**{"run_timeout_s": {"fast": 2, "full": 2}, "lock_wait_max_s": 30, "kill_grace_s": 1, "pg_lock": self.lock,
                       "root_free_gib": lambda: 100.0, **tuning})
         cfg = Config(home=self.root, state=self.root, inklyne=self.root / "inklyne", repo="o/inklyne", release_branch="release/1.0.0",
                      runtime=self.root / "runtime", logs=self.root / "runtime/logs", inbox=self.root, outbox=self.root, auto_paths=(),
                      max_app_loc=0, max_total_loc=0, max_files=0, catalogue=self.root / "c.json", routine_runs=self.root / "r.jsonl",
                      tuning=t)
-        return PullRequests(cfg, github=FakeGithub("o/inklyne"), git=Git, store=StateStore(self.root), environ=self.env)
+        return Verifier(cfg, github=FakeGithub("o/inklyne"), git=Git, store=StateStore(self.root), environ=self.env)
 
     def hold(self, s: float, from_wait: bool = False):
         """Another holder (a testrun, a ci-fast) has the lock now and lets it go `s` s later,

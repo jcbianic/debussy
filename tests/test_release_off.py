@@ -26,7 +26,8 @@ from tests.test_doctor import farm, stub
 
 sys.path.insert(0, str(ROOT / "src"))
 from guildery.repository.state_store import StateStore  # noqa: E402
-from guildery.service.pull_requests import Config, PullRequests  # noqa: E402
+from guildery.service._pr_config import Config  # noqa: E402
+from guildery.service.verification import Verifier  # noqa: E402
 
 CONSOLE = load_script("console")
 RW = load_script("release-watch")
@@ -196,7 +197,7 @@ class HeadGit:
 
 
 class Verify(unittest.TestCase):
-    """The queue's worker (PullRequests.work): a release en pause's requests wait in the queue; no prefetch onto it."""
+    """The queue's worker (Verifier.work): a release en pause's requests wait in the queue; no prefetch onto it."""
 
     def setUp(self):
         root = Path(tempfile.mkdtemp(prefix="guildery-test-"))
@@ -214,7 +215,7 @@ class Verify(unittest.TestCase):
         cfg = Config(home=root, state=root, inklyne=root / "inklyne", repo="o/inklyne", release_branch=f"release/{V}",
                      runtime=root / "runtime", logs=root / "runtime/logs", inbox=root / "bridge/inbox", outbox=root / "bridge/outbox",
                      auto_paths=(), max_app_loc=0, max_total_loc=0, max_files=0, catalogue=root / "c.json", routine_runs=root / "r.jsonl")
-        self.service = PullRequests(cfg, github=Listed(self), git=lambda cwd: HeadGit(self.head), store=StateStore(root),
+        self.service = Verifier(cfg, github=Listed(self), git=lambda cwd: HeadGit(self.head), store=StateStore(root),
                                     kick=mock.Mock())
         self.off.mkdir(parents=True)
         (self.off / V).write_text(f"{MOTIF}\n")

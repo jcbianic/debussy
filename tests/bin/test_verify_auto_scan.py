@@ -1,4 +1,4 @@
-"""PullRequests.work("auto-scan")'s decision: an open PR auto/<lot> → main gets its lot's make ci once per head
+"""Verifier.work("auto-scan")'s decision: an open PR auto/<lot> → main gets its lot's make ci once per head
 that contains origin/main; a red stays an issue, a refusal is asked again after the retry delay on the same head.
 A due lot is asked for, and said so in the queue's log (`auto-scan: #<pr> auto/<lot>: <why>`); a lot not due is
 not mentioned. Its worktree cannot be prepared here (nothing to fetch): the ask ends as a `refused` result."""
@@ -15,7 +15,8 @@ sys.path.insert(0, str(ROOT / "src"))
 from guildery.repository.git import GitError  # noqa: E402
 from guildery.repository.github_fake import FakeGithub  # noqa: E402
 from guildery.repository.state_store import StateStore  # noqa: E402
-from guildery.service.pull_requests import Config, PullRequests, Tuning  # noqa: E402
+from guildery.service._pr_config import Config, Tuning  # noqa: E402
+from guildery.service.verification import Verifier  # noqa: E402
 
 LOT, HEAD, OLD = "2026-10-05", "a" * 40, "b" * 40
 NOW = datetime(2026, 10, 6, 15, 0, tzinfo=timezone.utc)
@@ -65,7 +66,7 @@ class AutoDue(unittest.TestCase):
         for i, req in enumerate(queued):
             (self.v / "queue" / f"{i + 10}-x.json").write_text(json.dumps({"id": f"{i + 10}-x", **req}))
         said: list[str] = []
-        PullRequests(cfg, github=FakeGithub("o/inklyne", prs=[row]), git=lambda cwd: NoOrigin(has_main), store=StateStore(h),
+        Verifier(cfg, github=FakeGithub("o/inklyne", prs=[row]), git=lambda cwd: NoOrigin(has_main), store=StateStore(h),
                      clock=lambda: NOW, kick=lambda: None, say=lambda tag, text: said.append(text)).work("auto-scan")
         return any(text.startswith("auto-scan: #2208 auto/") for text in said)
 

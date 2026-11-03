@@ -535,3 +535,30 @@ def snapshot(runtime: Path) -> dict:
             "recent": {"results": rows, "history": HISTORY, "fast": len(fast), "runs": len(runs), "red": red,
                        "red_rate": round(red / len(runs), 2) if runs else None,
                        "top_failing": {"check": top[0][0], "count": top[0][1]} if top else None}}
+
+
+# ---- helpers the queue, its worker and the targeted runs share (they were in service/pull_requests.py)
+
+def tail_of(p: Path, lines: int = 80, chars: int = 8000) -> str | None:
+    try:
+        text = "\n".join(p.read_text(errors="replace").splitlines()[-lines:])
+    except OSError:
+        return None
+    return text[-chars:] or None
+
+
+def ledger_path(wt: Path, sha: str, mode: str = "fast") -> str | None:
+    p = wt / "logs/ci/runs" / f"{sha}.{mode}"
+    return str(p) if p.exists() else None
+
+
+FULL_ONLY = ("mode full runs only as `verify release <x.y.z>`, `verify deps <YYYY-MM>` or "
+              "`verify auto <YYYY-MM-DD>`")
+
+
+def run_shell(cmd: list[str], cwd: Path, env: dict, timeout: float) -> tuple[int, str]:
+    try:
+        p = subprocess.run(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired as e:
+        raise TimeoutError(str(e)) from e
+    return p.returncode, p.stdout + p.stderr

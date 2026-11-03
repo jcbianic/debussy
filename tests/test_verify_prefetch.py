@@ -1,4 +1,4 @@
-"""PullRequests.work("auto-scan")'s prefetch (improve-2026-10-29-p1-1): the lane idle (no request
+"""Verifier.work("auto-scan")'s prefetch (improve-2026-10-29-p1-1): the lane idle (no request
 waiting or running, no worker alive, no operating/NO_VERIFY), the ci-fast of one open PR
 onto release/<v> whose latest Guildery review (or the one bin/sweep carried over a rebase)
 says ready for Director, newer than its last commit, and whose head has no ci-fast yet: queued
@@ -20,7 +20,8 @@ from tests.support import ROOT
 sys.path.insert(0, str(ROOT / "src"))
 from guildery.repository.git import Git  # noqa: E402
 from guildery.repository.state_store import StateStore  # noqa: E402
-from guildery.service.pull_requests import Config, PullRequests  # noqa: E402
+from guildery.service._pr_config import Config  # noqa: E402
+from guildery.service.verification import Verifier  # noqa: E402
 
 REL = "release/1.6.0"
 REVIEWED, COMMITTED = "2026-10-28T22:00:00Z", "2026-10-28T21:00:00Z"
@@ -48,7 +49,7 @@ class Prefetch(unittest.TestCase):
         cfg = Config(home=root, state=root, inklyne=root / "inklyne", repo="o/inklyne", release_branch=REL,
                      runtime=runtime, logs=runtime / "logs", inbox=root / "bridge/inbox", outbox=root / "bridge/outbox",
                      auto_paths=(), max_app_loc=0, max_total_loc=0, max_files=0, catalogue=root / "c.json", routine_runs=root / "r.jsonl")
-        self.service = PullRequests(cfg, github=Listed(self), git=Git, store=StateStore(root), environ=dict(os.environ), kick=self.kick)
+        self.service = Verifier(cfg, github=Listed(self), git=Git, store=StateStore(root), environ=dict(os.environ), kick=self.kick)
 
     def worktree(self, branch: str, ledger_green: bool = False) -> str:
         """The PR's worktree in inklyne/.claude/worktrees, one commit; `make ci-status` says green

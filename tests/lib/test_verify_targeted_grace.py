@@ -1,4 +1,4 @@
-"""The grace after a targeted run (proposal 2026-10-27-d2): a targeted run (PullRequests.run_tests, bin/testrun),
+"""The grace after a targeted run (proposal 2026-10-27-d2): a targeted run (Verifier.run_tests, bin/testrun),
 once it lets the Postgres lock go and whatever its exit code, touches runtime/verify/targeted.last; the queue's
 worker holds a ci-fast while that file is younger than the grace (targeted_grace_s), under the same cap per
 request (yield_max_s) and the same return to the queue before a higher priority. The ci-fast requests here are on
@@ -22,7 +22,9 @@ sys.path.insert(0, str(ROOT / "src"))
 from guildery.repository.git import Git  # noqa: E402
 from guildery.repository.github_fake import FakeGithub  # noqa: E402
 from guildery.repository.state_store import StateStore  # noqa: E402
-from guildery.service.pull_requests import Config, PullRequests, Tuning  # noqa: E402
+from guildery.service._pr_config import Config, Tuning  # noqa: E402
+from guildery.service.pull_requests import PullRequests
+from guildery.service.verification import Verifier  # noqa: E402
 
 GRACE, YIELD_MAX = Tuning().targeted_grace_s, Tuning().yield_max_s
 BOUND_S = 60   # a hang's guard, never a delay to keep
@@ -41,12 +43,19 @@ class Grace(unittest.TestCase):
         for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
             self.addCleanup(signal.signal, sig, signal.getsignal(sig))
 
-    def service(self, **tuning) -> PullRequests:
+    def config(self, **tuning) -> Config:
         t = Tuning(**{"poll_s": 0.05, "pg_lock": str(self.root / "pg.lock"), **tuning})
         cfg = Config(home=self.root, state=self.root, inklyne=self.root, repo="", release_branch="", runtime=self.rt,
                      logs=self.root / "logs", inbox=self.root, outbox=self.root, auto_paths=(), max_app_loc=0, max_total_loc=0,
                      max_files=0, catalogue=self.root, routine_runs=self.root, tuning=t)
-        return PullRequests(cfg, github=FakeGithub(), git=Git, store=StateStore(self.root), environ=dict(os.environ),
+        return cfg
+
+    def service(self, **tuning) -> Verifier:
+        return Verifier(self.config(**tuning), github=FakeGithub(), git=Git, store=StateStore(self.root), environ=dict(os.environ),
+                        say=lambda tag, text: self.said.append(text))
+
+    def runner(self, **tuning) -> PullRequests:
+        return PullRequests(self.config(**tuning), github=FakeGithub(), git=Git, store=StateStore(self.root), environ=dict(os.environ),
                             say=lambda tag, text: self.said.append(text))
 
     def done_ago(self, s: float) -> None:
@@ -76,7 +85,7 @@ class Grace(unittest.TestCase):
     # -- run_tests marks -----------------------------------------------------------
 
     def run_it(self, script: str, take: bool) -> int:
-        return self.service().run_tests(["bash", "-c", ("# pytest\n" if take else "") + script], cwd=self.root)
+        return self.runner().run_tests(["bash", "-c", ("# pytest\n" if take else "") + script], cwd=self.root)
 
     def test_a_run_with_the_lock_marks_done_after_letting_it_go_whatever_its_code(self):
         for script, code in (("exit 0", 0), ("exit 3", 3)):

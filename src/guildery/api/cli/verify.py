@@ -1,7 +1,7 @@
 """bin/verify's entry point: the single-slot verification queue (design: operating/verify-queue.md).
 
 Parses the subcommands (request, release, deps, auto, worker, kick, status, import-full, auto-scan), calls
-guildery.service.pull_requests and prints what bin/verify always printed (the receipt or the answer as JSON,
+guildery.service.verification and prints what bin/verify always printed (the receipt or the answer as JSON,
 `verify status`'s lines, the queue's log lines on stderr). Exit codes of `request`, `release`, `deps` and
 `auto`: 0 green · 1 red · 2 refused at once · 3 not verified (stale commit, worker error, timeout); with
 --repeat: 0 all green · 1 one red at least · 3 otherwise one not verified.
@@ -14,7 +14,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from guildery.service.pull_requests import PullRequests, Refused
+from guildery.service.verification import Refused, Verifier
 
 DESCRIPTION = "verify — the single-slot verification queue (design: operating/verify-queue.md)."
 FULL_KINDS = ("release", "deps", "auto")   # the keys of a make ci request, in the queue's order
@@ -79,8 +79,8 @@ def _parser() -> argparse.ArgumentParser:
     return ap
 
 
-def _status(prs: PullRequests, as_json: bool) -> int:
-    s = prs.status()   # queued in priority order: the worker's and the console's
+def _status(verifier: Verifier, as_json: bool) -> int:
+    s = verifier.status()   # queued in priority order: the worker's and the console's
     if as_json:
         print(json.dumps(s, indent=2))
         return 0
@@ -95,18 +95,18 @@ def _status(prs: PullRequests, as_json: bool) -> int:
     return 0
 
 
-def main(argv: list[str], *, prs: PullRequests | None = None, home: Path | str | None = None) -> int:
+def main(argv: list[str], *, verifier: Verifier | None = None, home: Path | str | None = None) -> int:
     a = _parser().parse_args(argv)
-    prs = prs or PullRequests.open(home, say=say)
+    verifier = verifier or Verifier.open(home, say=say)
     if a.cmd == "status":
-        return _status(prs, a.json)
+        return _status(verifier, a.json)
     if a.cmd in ("worker", "kick", "import-full", "auto-scan"):
-        return prs.work(a.cmd)
+        return verifier.work(a.cmd)
     try:
         if a.cmd == "request":
-            v = prs.verify("request", a.pr, wait=a.wait, repeat=a.repeat, mode=a.mode)
+            v = verifier.verify("request", a.pr, wait=a.wait, repeat=a.repeat, mode=a.mode)
         else:
-            v = prs.verify(a.cmd, getattr(a, _KEY[a.cmd]), wait=a.wait)
+            v = verifier.verify(a.cmd, getattr(a, _KEY[a.cmd]), wait=a.wait)
     except Refused:
         return 2   # said on stderr at once (the "refused" tag)
     if not v.answers:

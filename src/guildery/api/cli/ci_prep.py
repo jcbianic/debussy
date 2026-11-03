@@ -9,7 +9,7 @@ import json
 import sys
 from pathlib import Path
 
-from guildery.service.pull_requests import PullRequests, Refused
+from guildery.service.verification import Refused, Verifier
 
 USAGE = """  ci-prep <worktree>"""
 
@@ -18,12 +18,12 @@ def say(tag: str, text: str) -> None:
     print(text if tag == "echo" else f"[{tag}] {text}", file=sys.stderr, flush=True)
 
 
-def main(argv: list[str], *, prs: PullRequests | None = None, home: Path | str | None = None) -> int:
+def main(argv: list[str], *, verifier: Verifier | None = None, home: Path | str | None = None) -> int:
     if len(argv) != 1 or argv[0] in ("-h", "--help"):
         print(USAGE, file=sys.stderr)
         return 2
     try:
-        r = (prs or PullRequests.open(home, say=say)).verify("prep", argv[0])
+        r = (verifier or Verifier.open(home, say=say)).verify("prep", argv[0])
     except Refused as e:
         print(f"ci-prep: {e.reason}", file=sys.stderr)
         return 2

@@ -20,7 +20,8 @@ sys.path.insert(0, str(ROOT / "src"))
 from guildery.repository.git import Git  # noqa: E402
 from guildery.repository.github_fake import FakeGithub  # noqa: E402
 from guildery.repository.state_store import StateStore  # noqa: E402
-from guildery.service.pull_requests import Config, PullRequests, Refused  # noqa: E402
+from guildery.service._pr_config import Config, Refused  # noqa: E402
+from guildery.service.verification import Verifier  # noqa: E402
 
 REL = "1.3.14"
 BR = f"release/{REL}"
@@ -54,7 +55,7 @@ class Heal(unittest.TestCase):
         cfg = Config(home=root, state=root, inklyne=self.co, repo="o/inklyne", release_branch=BR, runtime=root / "runtime",
                      logs=root / "runtime/logs", inbox=root / "bridge/inbox", outbox=root / "bridge/outbox", auto_paths=(),
                      max_app_loc=0, max_total_loc=0, max_files=0, catalogue=root / "c.json", routine_runs=root / "r.jsonl")
-        self.service = PullRequests(cfg, github=FakeGithub("o/inklyne"), git=Git, store=StateStore(root), kick=lambda: None)
+        self.service = Verifier(cfg, github=FakeGithub("o/inklyne"), git=Git, store=StateStore(root), kick=lambda: None)
         self.wt = self.co / ".claude/worktrees" / f"release-{REL}"
 
     def prepare(self) -> str:

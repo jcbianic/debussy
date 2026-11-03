@@ -1,4 +1,4 @@
-"""The queue worker's kick (PullRequests.work("kick"), bin/verify kick) from a session: the worker it starts outlives that
+"""The queue worker's kick (Verifier.work("kick"), bin/verify kick) from a session: the worker it starts outlives that
 session's reaper (bin/lib/reap.py), since it runs as a transient service of its
 own; its make ci takes 30 min to 2 h, far past the turn that asked for it. And it
 takes the Guildery's environment, not the session's (Director 2026-10-18, ask
@@ -22,8 +22,8 @@ import reap
 # The session's side: the service on this tree's guildery.conf (GUILDERY_HOME is the test's home), kick, exit.
 KICK = """import sys
 sys.path.insert(0, sys.argv[1] + "/src")
-from guildery.service.pull_requests import PullRequests
-PullRequests.open(sys.argv[1]).work("kick")
+from guildery.service.verification import Verifier
+Verifier.open(sys.argv[1]).work("kick")
 """
 
 

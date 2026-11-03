@@ -15,7 +15,7 @@ tick goes on or stops there (bin/tick's `exit 0` in the middle of a pass).
 
 The steps, by group (a private module each): `_tick_messages` (reconcile 1, observe 1b, verify 1c, route 2, flush 2b),
 `_tick_land` (land 2c, improve-queue 2c), `_tick_quota` (pause 3, build 3', quota 4), `_tick_turns` (spawn-queue 4, dispatch
-4b). Each calls the services (Sessions, Talk, Converse, Ledger, PullRequests, Notify), never a script that has one.
+4b). Each calls the services (Sessions, Talk, Converse, Ledger, PullRequests, Verifier, Notify), never a script that has one.
 
 A step that fails never stops the tick: the exception is one tick.log line, and the next step runs. Under `dry` (the tick's
 --dry-run: bin/tick's header) nothing is written, no child that acts runs, no gh, curl or fetch; the output is one line per step
@@ -113,16 +113,17 @@ class Heartbeat:
         def get_prs():
             if not prs:
                 from guildery.service.pull_requests import PullRequests
-
-                def say(tag: str, text: str) -> None:
-                    p.logs.mkdir(parents=True, exist_ok=True)
-                    with open(p.logs / "verify.log", "a", encoding="utf-8") as f:
-                        f.write((f"{p.iso()} [verify] {text}" if tag == "verify" else f"verify: refused: {text}") + "\n")
-                prs.append(PullRequests.open(code, env, say=say))
+                prs.append(PullRequests.open(code, env))
             return prs[0]
 
         def verify(task: str) -> int:
-            return get_prs().work(task)
+            from guildery.service.verification import Verifier
+
+            def say(tag: str, text: str) -> None:
+                p.logs.mkdir(parents=True, exist_ok=True)
+                with open(p.logs / "verify.log", "a", encoding="utf-8") as f:
+                    f.write((f"{p.iso()} [verify] {text}" if tag == "verify" else f"verify: refused: {text}") + "\n")
+            return Verifier.open(code, env, say=say).work(task)
 
         def child(argv: list) -> "tuple[int, str, str]":
             try:

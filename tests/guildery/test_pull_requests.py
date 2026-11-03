@@ -14,7 +14,9 @@ sys.path.insert(0, str(ROOT / "src"))
 from guildery.repository.git import GitError
 from guildery.repository.github_fake import FakeGithub
 from guildery.repository.state_store import StateStore
-from guildery.service.pull_requests import Config, PullRequests, Refused, Tuning, Verification
+from guildery.service._pr_config import Config, Refused, Tuning
+from guildery.service.pull_requests import PullRequests
+from guildery.service.verification import Verification, Verifier
 
 NOW = datetime(2026, 11, 3, 12, 0, 0, tzinfo=timezone.utc)
 SHA = "0123456789abcdef0123456789abcdef01234567"
@@ -58,9 +60,11 @@ class Case(unittest.TestCase):
         self.git = FakeGit()
         self.gh = FakeGithub("o/inklyne")
 
-    def service(self, **kw) -> PullRequests:
+    Service = PullRequests
+
+    def service(self, **kw):
         cfg = kw.pop("config", None) or config(self.home)
-        return PullRequests(cfg, github=self.gh, git=lambda cwd: self.git, store=StateStore(self.home, clock=lambda: NOW),
+        return self.Service(cfg, github=self.gh, git=lambda cwd: self.git, store=StateStore(self.home, clock=lambda: NOW),
                             clock=lambda: NOW, **kw)
 
     def events(self) -> list[dict]:
@@ -208,6 +212,8 @@ class Merge(Case):
 class Prep(Case):
     """verify("prep", worktree): bin/ci-prep's steps, the commands run through an injected shell."""
 
+    Service = Verifier
+
     def setUp(self):
         super().setUp()
         self.wt = self.home / "wt"
@@ -228,7 +234,7 @@ class Prep(Case):
 
     def prep(self, **kw):
         cfg = config(self.home, tuning=Tuning(min_free_gib=0))
-        svc = PullRequests(cfg, github=self.gh, git=lambda cwd: self.git, store=StateStore(self.home), environ=self.env,
+        svc = Verifier(cfg, github=self.gh, git=lambda cwd: self.git, store=StateStore(self.home), environ=self.env,
                            shell=self.shell, say=lambda tag, text: self.said.append((tag, text)), **kw)
         return svc.verify("prep", str(self.wt))
 
@@ -270,7 +276,7 @@ class Prep(Case):
 
     def test_a_low_disk_stops_before_any_command(self):
         cfg = config(self.home, tuning=Tuning(min_free_gib=10 ** 9))
-        svc = PullRequests(cfg, github=self.gh, git=lambda cwd: self.git, store=StateStore(self.home), environ={}, shell=self.shell)
+        svc = Verifier(cfg, github=self.gh, git=lambda cwd: self.git, store=StateStore(self.home), environ={}, shell=self.shell)
         r = svc.verify("prep", str(self.wt))
         self.assertEqual(r.answers[0]["failed"], "disque")
         self.assertIn("la purge reste ta décision", r.answers[0]["detail"])
@@ -284,6 +290,8 @@ class Prep(Case):
 class Verify(Case):
     """verify / status: the requests of the single-slot queue, the ledger answer, the refusals; no worker runs."""
 
+    Service = Verifier
+
     def setUp(self):
         super().setUp()
         self.wt = self.home / "inklyne/.claude/worktrees/feat-x"
@@ -293,7 +301,7 @@ class Verify(Case):
         self.shell_says = (1, "no ci-status target")   # `make ci-status`: not green
         self.kicks, self.said, self.slept = [], [], []
 
-    def service(self, **kw) -> PullRequests:
+    def service(self, **kw):
         kw.setdefault("sleep", lambda s: self.slept.append(s))
         return super().service(shell=lambda cmd, cwd, env, timeout: self.shell_says, kick=lambda: self.kicks.append(1),
                                say=lambda tag, text: self.said.append((tag, text)), **kw)
