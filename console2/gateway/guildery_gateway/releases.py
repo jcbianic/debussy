@@ -94,18 +94,25 @@ def refresh(wait: bool = True) -> str:
         forget()
 
 
+def ports() -> tuple[StateStore, Settings, GhCli]:
+    """Les ports de l'état lu sur lesquels les services de release sont construits : son stockage, guildery.conf et le GitHub du produit (jamais en cache : ttl 0).
+    Les boucles (loops.py) en bâtissent les portes et les résumés."""
+    settings = _settings()
+    return StateStore(state_home()), settings, GhCli(settings.get("INKLYNE_REPO"), timeout=GH_TIMEOUT_S, ttl=0)
+
+
 def flow() -> ReleaseFlow:
     """Le ReleaseFlow de l'état courant (un par dossier d'état : sa garde de doublons vit dans l'instance)."""
     home = state_home()
     key = str(home)
     with _lock:
         if key not in _flows:
-            settings, store = _settings(), StateStore(home)
+            store, settings, github = ports()
             workflows = store.read("operating/workflows.json") or settings.operating("workflows")
             policy = Policy.from_docs(workflows, settings.operating("model-policy") or {}, store.read("operating/proofs.json") or settings.operating("proofs"))
             roster = lambda: (store.read(settings.get("ROSTER")) if settings.get("ROSTER") else None) or {}   # relu à chaque demande
             _flows[key] = ReleaseFlow(
-                store, settings, GhCli(settings.get("INKLYNE_REPO"), timeout=GH_TIMEOUT_S, ttl=0), sessions_gw.service(), home=home,
+                store, settings, github, sessions_gw.service(), home=home,
                 repo=settings.get("INKLYNE_REPO"), policy=policy,
                 departments=lambda: {d["id"] for d in roster().get("departments", []) if isinstance(d, dict) and d.get("id")},
                 wake=_wake, monotonic=lambda: time.monotonic())

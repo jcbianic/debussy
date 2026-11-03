@@ -7,7 +7,7 @@ import pytest
 
 from conftest import HOME
 from guildery_gateway import access, journal, loops
-from guildery_gateway.loops import Loops, Task, due
+from guildery_gateway.loops import Loops, Task
 
 REMOTE_HOLD = HOME / "operating/REMOTE_HOLD"
 EVENTS = HOME / "memory/log/events"
@@ -36,25 +36,12 @@ def auto(monkeypatch):
     monkeypatch.setenv("GATEWAY_LOOPS", "auto")
 
 
+def owner(lp):
+    return lp.health()["owner"]
+
+
 def mk(svc, clock, ticks, **kw):
     return Loops(clock=clock, active=svc, tasks={"remote": Task(lambda: ticks.append(clock()))}, on_takeover=[], sync=True, **kw)
-
-
-def test_due_every_period():
-    assert due(1000.0, {}) == {"remote", "gh", "summaries", "pace", "gates"}   # rien lancé encore : tout est dû (comme au démarrage de la v1)
-    last = {"gh": 1000.0, "summaries": 1000.0, "pace": 1000.0, "gates": 1000.0}
-    assert due(1002.0, last) == {"remote"}
-    assert "gh" not in due(1120.0, last) and "gh" in due(1120.5, last)
-    assert "pace" not in due(1300.0, last) and "pace" in due(1301.0, last)
-    assert "gates" not in due(1600.0, last) and "gates" in due(1601.0, last)
-
-
-def test_summaries_follow_a_github_read():
-    last = {"gh": 1000.0, "summaries": 900.0, "pace": 1000.0, "gates": 1000.0}
-    assert "summaries" in due(1030.0, last)            # moins de 60 s après la lecture, et le dernier résumé date de plus de 60 s
-    assert "summaries" not in due(1061.0, last | {"summaries": 1000.0})
-    assert "summaries" not in due(1070.0, last | {"gh": 1000.0})   # plus de 60 s après la lecture : attend la prochaine
-    assert "summaries" in due(1200.0, {"gh": 1000.0, "summaries": 0.0, "pace": 1200.0, "gates": 1200.0})   # gh dû dans ce tour : la suit aussitôt
 
 
 def test_off_runs_nothing(monkeypatch):
@@ -79,17 +66,18 @@ def test_auto_with_v1_up_changes_nothing(auto):
     for _ in range(10):
         clock.t += 11
         assert lp.step() == set()
-    assert ticks == [] and lp.owner == "v1"
+    assert ticks == [] and owner(lp) == "v1"
 
 
 def test_takeover_needs_two_readings_and_handback_is_prompt(auto):
+    """Le câblage : les tours de la passerelle suivent la main (les règles fines, le service : tests/guildery/test_watcher.py)."""
     ticks, svc, clock = [], Svc(up=False), Clock()
     lp = mk(svc, clock, ticks)
-    assert lp.step() == set() and lp.owner == "v1"        # un constat : pas encore
+    assert lp.step() == set() and owner(lp) == "v1"        # un constat : pas encore
     clock.t += 3
     assert lp.step() == set() and svc.calls == 1           # le constat est gardé 10 s (pas d'appel de plus)
     clock.t += 8                                           # 11 s après le premier constat
-    assert lp.step() == {"remote"} and lp.owner == "gateway"
+    assert lp.step() == {"remote"} and owner(lp) == "gateway"
     clock.t += 2
     lp.step()
     assert len(ticks) == 2
@@ -98,7 +86,7 @@ def test_takeover_needs_two_readings_and_handback_is_prompt(auto):
     lp.step()
     assert len(ticks) == 3                                 # constat encore en cache : un dernier tour (fenêtre de 10 s, documentée)
     clock.t += 9
-    assert lp.step() == set() and lp.owner == "v1"
+    assert lp.step() == set() and owner(lp) == "v1"
     clock.t += 2
     lp.step()
     assert len(ticks) == 3                                 # plus rien : un seul écrivain à la fois
@@ -107,7 +95,7 @@ def test_takeover_needs_two_readings_and_handback_is_prompt(auto):
     clock.t += 11
     lp.step()
     clock.t += 11
-    assert lp.step() == {"remote"} and lp.owner == "gateway"
+    assert lp.step() == {"remote"} and owner(lp) == "gateway"
 
 
 def test_doubt_means_v1_runs(auto):
@@ -118,7 +106,7 @@ def test_doubt_means_v1_runs(auto):
     for _ in range(5):
         clock.t += 11
         lp.step()
-    assert ticks == [] and lp.owner == "v1"
+    assert ticks == [] and owner(lp) == "v1"
 
 
 def test_svc_exit_codes(auto, tmp_path, monkeypatch):
@@ -140,7 +128,7 @@ def test_a_failing_task_is_kept_in_health(auto):
         raise ValueError("boum")
     lp = Loops(clock=clock, active=svc, tasks={"remote": Task(bad)}, on_takeover=[], sync=True)
     lp.step(); clock.t += 11; lp.step(); clock.t += 2; lp.step()
-    assert lp.errors == {"remote": "ValueError: boum"} and len(n) == 2   # la boucle continue
+    assert lp.health()["errors"] == {"remote": "ValueError: boum"} and len(n) == 2   # la boucle continue
     assert lp.health()["errors"]["remote"] == "ValueError: boum"
 
 
@@ -191,7 +179,7 @@ def takeover():
     clock, svc = Clock(time.time()), Svc(up=False)
     lp = Loops(clock=clock, active=svc, sync=True, tasks={"remote": loops.default_tasks()["remote"]}, on_takeover=[loops._takeover])
     lp.step(); clock.t += 11
-    assert lp.step() == {"remote"} and lp.owner == "gateway"
+    assert lp.step() == {"remote"} and owner(lp) == "gateway"
     return lp, clock
 
 

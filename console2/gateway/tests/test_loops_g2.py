@@ -1,4 +1,4 @@
-"""G2 : les tâches GitHub, archives, quota, portes et résumés tenues par la passerelle (loops.py). Faux `gh` (celui de test_release_cmd_ship), faux `bin/usage`,
+"""G2 : les tâches GitHub, archives, quota, portes et résumés tenues par la passerelle (loops.py). Faux `gh` (celui de test_release_cmd_ship), faux `Ledger.usage`,
 horloge et svc simulés. Rien n'est écrit hors de l'état factice. (GitHub et les archives : ReleaseFlow.refresh ; les portes : release_gates ; les résumés : release_summaries, par une session.)"""
 import json
 import os
@@ -16,6 +16,7 @@ from test_commands import wakes  # noqa: F401
 from conftest import HOME, write_usage
 from guildery.repository.agent_fake import FakeAgent
 from guildery.repository.state_store import StateStore
+from guildery.service.ledger import Ledger
 from guildery.service.sessions import Sessions
 from guildery_gateway import conf, loops
 from guildery_gateway import sessions as sessions_gw
@@ -23,16 +24,6 @@ from guildery_gateway.quota import ledger
 from guildery_gateway.release_gates import Gates
 from guildery_gateway import releases as rel
 from guildery_gateway.loops import Loops, Task
-
-USAGE = '''#!/bin/sh
-echo "$@" >> "$FAKE_USAGE_LOG"
-case "$1" in
-  check) exit ${FAKE_USAGE_CHECK:-0} ;;
-  --json) echo '{"lost_at_reset": 0.5}' ;;
-  *) echo "pace ok" ;;
-esac
-'''
-
 
 class Clock:
     def __init__(self, t=2_000_000.0):
@@ -43,17 +34,11 @@ class Clock:
 
 
 @pytest.fixture()
-def usage(tmp_path, monkeypatch):
-    """bin/usage factice dans l'état (la passerelle le cherche sous HOME/bin)."""
-    d = HOME / "bin"
-    d.mkdir(exist_ok=True)
-    f = d / "usage"
-    f.write_text(USAGE)
-    f.chmod(f.stat().st_mode | stat.S_IXUSR)
-    log = tmp_path / "usage.log"
-    monkeypatch.setenv("FAKE_USAGE_LOG", str(log))
-    yield log
-    f.unlink()
+def usage(monkeypatch):
+    """Ledger.usage factice (la tâche `pace` : jamais le réseau, jamais le vrai compte) : la liste de ses appels."""
+    calls = []
+    monkeypatch.setattr(Ledger, "usage", lambda self, source=None, **kw: calls.append(kw))
+    return calls
 
 
 def gateway_loops(clock, **kw):
@@ -82,16 +67,12 @@ def auto(monkeypatch):
     monkeypatch.setenv("GATEWAY_LOOPS", "auto")
 
 
-def runs(log):
-    return log.read_text().splitlines() if log.exists() else []
-
-
 def test_gh_archives_a_merged_release_once_and_rewrites_the_cache(world, auto, usage):
     (world.fake / "merged").write_text("1")                    # GitHub dit : fusionnée dans main
     clock = Clock()
     lp = gateway_loops(clock)
     started = lp.step()
-    assert {"remote", "gh"} <= started and lp.errors == {}
+    assert {"remote", "gh"} <= started and lp.health()["errors"] == {}
     assert (archive_dir() / f"{VERSION}.release.json").exists()
     assert (archive_dir() / f"{VERSION}.request").read_text() == "\n"
     assert (HOME / "runtime/console-gh.json").exists()
@@ -133,39 +114,48 @@ def test_list_of_releases_follows_the_cache(world, auto, usage, client):
     assert r.status_code == 200
 
 
-def test_pace_calls_bin_usage_every_300_s_only(world, auto, usage):
+def test_pace_refreshes_the_quota_every_300_s_only(world, auto, usage):
     clock = Clock()
     lp = gateway_loops(clock)
     lp.step()
-    n = len([l for l in runs(usage) if l == ""])
-    assert n == 1                                    # premier passage : dû
+    assert usage == [{"fetch": True}]                # premier passage : dû ; Ledger.usage, ce que fait bin/usage (le cache relu au réseau s'il est périmé)
     for dt in (60, 120, 100):                        # 280 s au total
-        clock.t += dt if dt != 100 else 100
+        clock.t += dt
         lp.step()
-    assert len([l for l in runs(usage) if l == ""]) == 1
+    assert len(usage) == 1
     clock.t += 21                                    # > 300 s depuis le dernier
     lp.step()
-    assert len([l for l in runs(usage) if l == ""]) == 2
+    assert len(usage) == 2
 
 
-def test_open_gate_calls_gates_pass_and_closed_ones_do_not(world, auto, usage, monkeypatch):
-    seen = []
-    monkeypatch.setattr(Gates, "_pass", lambda self, recs: seen.append([f"{v}.release.json" for v, _ in recs]))
+def test_gates_pass_runs_every_600_s(world, auto, usage, monkeypatch):
+    """La tâche `gates` : Gates.refresh au premier tour, puis toutes les 600 s (ce que la passe fait : test_release_gates)."""
+    passes = []
+    monkeypatch.setattr(Gates, "refresh", lambda self: passes.append(1) or False)
     monkeypatch.setattr(loops, "_services", {})
     clock = Clock()
     lp = gateway_loops(clock)
     lp.step()
-    assert seen == []                                # aucune archive : rien à passer
-    (archive_dir()).mkdir(parents=True, exist_ok=True)
-    rec = {"version": "1.5.9", "merged_main": {"merged": "2026-10-30T10:00:00Z"}, "gates": {"merged": True}}
-    (archive_dir() / "1.5.9.release.json").write_text(json.dumps(rec))
-    clock.t += 601
-    lp.step()
-    assert seen == [["1.5.9.release.json"]]
+    assert len(passes) == 1                          # dû au premier tour
     clock.t += 10
     lp.step()
-    assert len(seen) == 1                            # pas avant GATES_EVERY
-    (archive_dir() / "1.5.9.release.json").unlink()
+    assert len(passes) == 1                          # pas avant 600 s
+    clock.t += 601
+    lp.step()
+    assert len(passes) == 2
+
+
+def test_a_gates_pass_that_moved_something_forgets_the_served_list(world, monkeypatch):
+    forgot, moved = [], []
+    monkeypatch.setattr(Gates, "refresh", lambda self: moved[-1])
+    monkeypatch.setattr(rel, "forget", lambda: forgot.append(1))
+    monkeypatch.setattr(loops, "_services", {})
+    moved.append(False)
+    loops._gates()
+    assert forgot == []                              # rien n'a bougé
+    moved.append(True)
+    loops._gates()
+    assert forgot == [1]
 
 
 class Answering(FakeAgent):
@@ -221,7 +211,7 @@ def test_summaries_follow_the_session_rules(world, auto, usage, monkeypatch):
     clock.t += 1000
     lp = fresh_loops()
     lp.step()
-    assert lp.errors == {}, lp.errors
+    assert lp.health()["errors"] == {}, lp.health()["errors"]
     (launch, _), = agent.launches
     assert launch.tools == "" and "1.7.0" in launch.prompt_file.read_text()
     entry = json.loads(summaries.read_text())["releases"]["1.7.0"]
@@ -246,7 +236,7 @@ def test_github_down_is_in_health_and_keeps_the_cache(world, auto, usage, monkey
     lp.step()
     wait_idle()
     assert (HOME / "runtime/console-gh.json").read_text() == good and "502" in rel.refresh()
-    assert lp.errors == {}      # ReleaseFlow.refresh garde son erreur (celle du cache) : la boucle n'a pas échoué
+    assert lp.health()["errors"] == {}      # ReleaseFlow.refresh garde son erreur (celle du cache) : la boucle n'a pas échoué
 
 
 def test_a_task_that_raises_lands_in_health_errors(auto, monkeypatch):
@@ -267,7 +257,7 @@ def test_off_starts_nothing_even_with_everything_due(world, usage, monkeypatch):
     for _ in range(3):
         clock.t += 200
         assert lp.step() == set()
-    assert not (HOME / "runtime/console-gh.json").exists() and runs(usage) == []
+    assert not (HOME / "runtime/console-gh.json").exists() and usage == []
 
 
 def test_slow_task_runs_in_its_own_thread_and_does_not_double_start(auto):
@@ -283,11 +273,14 @@ def test_slow_task_runs_in_its_own_thread_and_does_not_double_start(auto):
     clock.t += 130                                   # gh dû à nouveau mais le précédent tourne encore
     assert "gh" not in lp.step() and len(started) == 1
     release.set()
-    for _ in range(100):
-        if not lp.running:
+    for _ in range(100):                             # le tour fini, la tâche peut repartir (elle ne tourne plus)
+        clock.t += 130
+        if "gh" in lp.step():
             break
         time.sleep(0.02)
-    assert lp.running == set()
+    else:
+        raise AssertionError("gh ne repart pas après sa fin")
+    assert len(started) == 2
 
 
 # --- deux vrais processus, une seule exécution -------------------------------------------------------------------------------------
@@ -313,13 +306,13 @@ GhSync._open_prs = lambda self: []
 GhSync._deps_open = lambda self, prs: []
 GhSync._new_release_proposals = lambda self, v: None
 GhSync._roadmap = lambda self, prs: None
-loops.OWNER_TTL_S = 0.2
 loops.TURN_S = 0.1
-lp = loops.Loops(tasks={{"gh": loops.Task(loops._gh), "remote": loops.Task(lambda: None)}})
+lp = loops.Loops(tasks={{"gh": loops.Task(loops._gh), "remote": loops.Task(lambda: None)}}, owner_ttl_s=0.2)
 lp.start()
 time.sleep(6)
 lp.stop()
-print("OWNER", lp.owner, "ERR", lp.errors, flush=True)
+h = lp.health()
+print("OWNER", h["owner"], "ERR", h["errors"], flush=True)
 '''
     env = {**os.environ, "GUILDERY_STATE_HOME": str(HOME), "PYTHONDONTWRITEBYTECODE": "1", "GATEWAY_LOOPS": "auto", "GATEWAY_LOOPS_SVC": str(svc),
            "PATH": os.environ["PATH"]}
