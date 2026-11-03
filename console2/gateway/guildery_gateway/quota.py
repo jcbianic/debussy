@@ -17,6 +17,7 @@ import json
 import os
 import re
 import threading
+import subprocess
 import time
 from datetime import datetime, timezone
 
@@ -25,7 +26,7 @@ from guildery.repository.settings import Settings
 from guildery.repository.state_store import StateStore
 from guildery.service.ledger import Ledger
 
-from . import v1
+from .paths import state_home
 from .models import QuotaAccountView, QuotaLimitView, QuotaView, QuotaWindowView
 
 SHOW_EMAIL = os.environ.get("GATEWAY_SHOW_EMAIL") == "1"   # <- l'interrupteur : "1" montre l'email en clair à tout le LAN
@@ -49,9 +50,20 @@ def shown(s: str | None) -> str | None:
     return s if SHOW_EMAIL else mask_email(s)
 
 
+def _run(args: list[str], timeout: int) -> tuple[int | None, str, str]:
+    """(code de sortie, stdout, erreur) d'un CLI, stdin fermé ; l'erreur, sans sa sortie, quand il n'a pas pu tourner."""
+    try:
+        r = subprocess.run(args, capture_output=True, text=True, timeout=timeout, cwd=state_home(), stdin=subprocess.DEVNULL)
+        return r.returncode, r.stdout, ""
+    except FileNotFoundError:
+        return None, "", f"{args[0]} introuvable sur le PATH de la console"
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return None, "", f"{' '.join(args[:3])} : {type(e).__name__}"
+
+
 def fetch_account_cli() -> dict:
-    """`claude auth status --json`, lu par conn_run de la v1 (30 s au plus, stdin fermé). {"error": ...} sans détail de sortie."""
-    rc, out, err = v1.load().conn_run(["claude", "auth", "status", "--json"], 30)
+    """`claude auth status --json` (30 s au plus, stdin fermé). {"error": ...} sans détail de sortie."""
+    rc, out, err = _run(["claude", "auth", "status", "--json"], 30)
     try:
         d = json.loads(out) if out.strip() else None
     except ValueError:
@@ -93,7 +105,7 @@ def account_view() -> QuotaAccountView:
 
 def ledger() -> Ledger:
     """Le grand livre de l'état lu (guildery.service.ledger) : quota, statistiques ; reconstruit à chaque appel, la conf et les budgets se relisent."""
-    home = v1.state_home()
+    home = state_home()
     return Ledger(StateStore(home), Settings.load(home), home=home, git=Git(home, timeout=10))
 
 

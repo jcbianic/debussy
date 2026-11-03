@@ -127,18 +127,16 @@ def test_rev_moves_when_the_quota_moves(client):
     assert b["rev"] == a["rev"] + 1
 
 
-def test_fetch_account_keeps_four_fields_and_runs_the_cli_through_the_v1(monkeypatch):
-    from guildery_gateway import v1
+def test_fetch_account_keeps_four_fields_and_runs_the_cli(monkeypatch):
     seen = []
     out = json.dumps({"loggedIn": True, "authMethod": "claude.ai", "orgId": "x", "orgName": "O", "email": "a@b.fr", "subscriptionType": "pro", "token": "t"})
-    monkeypatch.setattr(v1.load(), "conn_run", lambda args, timeout: (seen.append(args), (0, out, ""))[1])
+    monkeypatch.setattr(quota_mod, "_run", lambda args, timeout: (seen.append(args), (0, out, ""))[1])
     assert quota_mod.fetch_account_cli() == {"loggedIn": True, "subscriptionType": "pro", "orgName": "O", "email": "a@b.fr"}
     assert seen == [["claude", "auth", "status", "--json"]]   # status : ni login, ni logout
 
 
 def test_fetch_account_errors_carry_no_cli_output(monkeypatch):
-    from guildery_gateway import v1
     for rc, out, err in ((1, "token=SECRET", "boom SECRET"), (0, "pas du json SECRET", ""), (0, '{"x": 1}', "")):
-        monkeypatch.setattr(v1.load(), "conn_run", lambda args, timeout, r=(rc, out, err): r)
+        monkeypatch.setattr(quota_mod, "_run", lambda args, timeout, r=(rc, out, err): r)
         got = quota_mod.fetch_account_cli()
         assert list(got) == ["error"] and "SECRET" not in got["error"]
