@@ -1,6 +1,7 @@
-import { ref } from "vue";
+import { computed } from "vue";
 import type { CommandError, Receipt } from "@contract";
 import { refusal } from "../utils/refusal.ts";
+import { createCommand } from "./useCommand.ts";
 
 // Délai pendant lequel le toast permet d'annuler, avant que le cœur ne reçoive « close ».
 export const CLOSE_DELAY_MS = 6000;
@@ -16,30 +17,14 @@ type Deps = {
 
 // Fermer une carte : toast annulable, comme le Go de l'Accueil (`useDeferredGo`) : le minuteur de la console fait foi, le toast Nuxt UI suspendant le sien au survol (d'où `duration: 0`), puis close(task), états « closing » et « error ».
 export function createCloseCard(deps: Deps) {
-  const closing = ref(false);
-  const error = ref("");
+  const bus = createCommand({ send: (command) => deps.close(command.task as string), explain: deps.explain });
+  const closing = computed(() => bus.state.busy.value.close === true);
+  const error = bus.state.error;
 
-  function closeCard(task: string): Promise<void> {
-    if (closing.value) return Promise.resolve();
-    closing.value = true;
-    error.value = "";
-    return new Promise<void>((resolve) => {
-      let dismiss = () => {};
-      const timer = setTimeout(async () => {
-        dismiss();
-        const receipt = await deps.close(task);
-        // Une carte fermée quitte l'étape au snapshot suivant ; un refus rend le bouton.
-        if (!receipt.ok) error.value = deps.explain(receipt.error);
-        closing.value = false;
-        resolve();
-      }, deps.delay ?? CLOSE_DELAY_MS);
-      dismiss = deps.announce(task, () => {
-        clearTimeout(timer);
-        dismiss();
-        closing.value = false;
-        resolve();
-      });
-    });
+  async function closeCard(task: string): Promise<void> {
+    if (closing.value) return;
+    // Une carte fermée quitte l'étape au snapshot suivant ; un refus rend le bouton (`error`).
+    await bus.run("close", { task }, { delay: deps.delay ?? CLOSE_DELAY_MS, announce: (undo) => deps.announce(task, undo) });
   }
 
   return { closing, error, closeCard };

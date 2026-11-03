@@ -13,7 +13,8 @@ export function useMail() {
   const error = useState("mail-error", () => "");
   const threads = useState<Record<string, MailThreadView>>("mail-threads", () => ({}));
   const threadError = useState("mail-thread-error", () => "");
-  const busy = useState("mail-busy", () => false);
+  const bus = useCommand("mail");
+  const busy = computed(() => bus.state.busy.value.mail === true);
 
   const available = computed(() => gw.live.value && served.value);
   const can = (kind: ReleaseCommandKind) => available.value && (view.value?.commands ?? []).includes(kind);
@@ -40,14 +41,8 @@ export function useMail() {
 
   // Une commande du courrier au cœur (le BFF répond toujours par un reçu). Le courrier est relu ensuite, réussie ou non.
   async function send(command: ReleaseCommand, thread?: string): Promise<Receipt> {
-    busy.value = true;
-    try {
-      const receipt = await gw.send(command);
-      await Promise.all([refresh(), thread ? loadThread(thread) : Promise.resolve()]);
-      return receipt;
-    } catch (e) {
-      return { ok: false, error: { code: "unavailable", message: (e as Error).message } };
-    } finally { busy.value = false; }
+    const { kind, ...payload } = command;
+    return (await bus.run(kind, payload, { key: "mail", refresh: () => Promise.all([refresh(), thread ? loadThread(thread) : Promise.resolve()]) })) as Receipt;
   }
   const said = (r: Receipt) => (r.ok ? "" : refusal(r.error));
 

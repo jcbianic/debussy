@@ -1,11 +1,12 @@
 // Le verdict du Directeur sur une PR de la release (commande `pr-verdict`) : valide le formulaire, envoie, dit le résultat. Un envoi à la fois.
 // Le composant PullVerdict ne fait que lire cet état et poser ses champs : aucun appel au cœur n'est fait dans la présentation.
-import { prVerdictCommand, sendPrVerdict, type PrVerdictChoice } from "~/utils/prVerdict";
+import type { Receipt } from "@contract";
+import { prVerdictCommand, type PrVerdictChoice } from "~/utils/prVerdict";
 
 export function usePrVerdict() {
-  const gw = useGateway();
+  const bus = useCommand("pr-verdict");
   const V = L.releases.pull.verdictForm;
-  const busy = ref(false);
+  const busy = computed(() => bus.state.busy.value["pr-verdict"] === true);
   const message = ref("");
   const failed = ref(false);
 
@@ -13,9 +14,9 @@ export function usePrVerdict() {
   async function submit(id: string, pr: number, choice: PrVerdictChoice | null, note: string): Promise<boolean> {
     const r = prVerdictCommand(id, pr, choice, note);
     if ("field" in r) { failed.value = true; message.value = r.field === "note" ? V.needNote : V.pick; return false; }
-    busy.value = true; failed.value = false; message.value = V.sending;
-    const receipt = await sendPrVerdict((command) => gw.send(command), r.command);
-    busy.value = false;
+    failed.value = false; message.value = V.sending;
+    const { kind, ...payload } = r.command;
+    const receipt = (await bus.run(kind, payload)) as Receipt;
     failed.value = !receipt.ok;
     message.value = receipt.ok ? V.sent : `${V.failed} : ${receipt.error.message}`;
     return receipt.ok;

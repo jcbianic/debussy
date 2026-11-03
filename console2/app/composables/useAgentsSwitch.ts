@@ -10,7 +10,8 @@ export function useAgentsSwitch() {
 
   const localOn = useState("agents-on", () => true);
   const localSince = useState<string | null>("agents-off-since", () => null);
-  const agentsBusy = useState("agents-busy", () => false);
+  const bus = useCommand("agents");
+  const agentsBusy = computed(() => bus.state.busy.value.global === true);
   const agentsOn = computed(() => (gw.live.value ? snap.value?.agents?.state !== "suspended" : localOn.value));
   const agentsOffSince = computed(() => (gw.live.value ? clock(snap.value?.agents?.since) : localSince.value));
   const agentsReason = computed(() => (gw.live.value ? snap.value?.agents?.reason : undefined));
@@ -23,38 +24,23 @@ export function useAgentsSwitch() {
       return undefined;
     }
     if (agentsBusy.value) return undefined;
-    agentsBusy.value = true;
-    try {
-      const receipt = await gw.send({ kind: "agents", state: on ? "active" : "suspended", ...(!on && reason?.trim() ? { reason: reason.trim() } : {}) });
-      // L'état affiché est celui du cœur : on le relit tout de suite, sans attendre le flux.
-      await gw.refresh();
-      return receipt;
-    } finally {
-      agentsBusy.value = false;
-    }
+    // L'état affiché est celui du cœur : on le relit tout de suite, sans attendre le flux.
+    return bus.run("agents", { state: on ? "active" : "suspended", ...(!on && reason?.trim() ? { reason: reason.trim() } : {}) }, { key: "global", exclusive: true, refresh: gw.refresh });
   }
   // Interrupteur par contexte (`self` compris), à côté du global. Un contexte est à l'arrêt par son propre état (`ownOff`) ; il l'est aussi
   // quand l'instance l'est (`off`), mais on ne le relance alors qu'en relançant l'instance. Démo : état local simulé.
   const localContextOff = useState<Record<string, boolean>>("agents-context-off", () => ({}));
-  const contextBusy = useState<Record<string, boolean>>("agents-context-busy", () => ({}));
   const contextAgents = (id: string) => {
     const ownOff = gw.live.value ? snap.value?.agents?.contexts?.[id]?.state === "suspended" : localContextOff.value[id] === true;
-    return { ownOff, off: ownOff || !agentsOn.value, busy: contextBusy.value[id] === true };
+    return { ownOff, off: ownOff || !agentsOn.value, busy: bus.state.busy.value[`ctx:${id}`] === true };
   };
   async function setContextAgents(id: string, on: boolean, reason?: string): Promise<Receipt | undefined> {
     if (!gw.live.value) {
       localContextOff.value = { ...localContextOff.value, [id]: !on };
       return undefined;
     }
-    if (contextBusy.value[id]) return undefined;
-    contextBusy.value = { ...contextBusy.value, [id]: true };
-    try {
-      const receipt = await gw.send({ kind: "agents", state: on ? "active" : "suspended", context: id, ...(!on && reason?.trim() ? { reason: reason.trim() } : {}) });
-      await gw.refresh();
-      return receipt;
-    } finally {
-      contextBusy.value = { ...contextBusy.value, [id]: false };
-    }
+    if (bus.state.busy.value[`ctx:${id}`]) return undefined;
+    return bus.run("agents", { state: on ? "active" : "suspended", context: id, ...(!on && reason?.trim() ? { reason: reason.trim() } : {}) }, { key: `ctx:${id}`, exclusive: true, refresh: gw.refresh });
   }
   return { agentsOn, agentsOffSince, agentsReason, agentsBusy, agentsSwitch, setAgents, contextAgents, setContextAgents };
 }

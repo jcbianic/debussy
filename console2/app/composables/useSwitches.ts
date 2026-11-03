@@ -8,10 +8,10 @@ export const SWITCHES_POLL_MS = 15_000;
 
 export function useSwitches() {
   const gw = useGateway();
-  const send = useGrillWrite();
+  const bus = useCommand("switches");
   const view = useState<SwitchesView | null>("switches-view", () => null);
   const error = useState("switches-error", () => "");
-  const busy = useState<Record<string, boolean>>("switches-busy", () => ({}));
+  const busy = bus.state.busy;
   const live = computed(() => gw.live.value);
   const can = (kind: ReleaseCommandKind) => live.value && (view.value?.commands ?? []).includes(kind);
 
@@ -27,14 +27,8 @@ export function useSwitches() {
 
   // Un geste : `key` désigne le bouton occupé ; le reçu revient tel quel (un refus du cœur aussi), l'état est relu dans tous les cas.
   async function act(key: string, command: ReleaseCommand): Promise<Receipt> {
-    if (busy.value[key]) return { ok: false, error: { code: "conflict", message: "geste déjà en cours" } };
-    busy.value = { ...busy.value, [key]: true };
-    try {
-      return await send(command);
-    } finally {
-      busy.value = { ...busy.value, [key]: false };
-      await read();
-    }
+    const { kind, ...payload } = command;
+    return (await bus.run(kind, payload, { key, exclusive: true, refresh: read })) as Receipt;
   }
 
   usePoll(read, SWITCHES_POLL_MS);

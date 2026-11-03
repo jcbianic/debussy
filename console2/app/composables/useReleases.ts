@@ -3,7 +3,6 @@ import { dropPlanned, firstGate, gatesFor, isPlanned, movePlanned, releaseVersio
 import { addIncident, addObjective, sayInGrill, publishTick, runCi } from "~/utils/releaseOps";
 import { detailToState, rowToRelease } from "~/utils/releaseLive";
 import { droppedIds, movedIds } from "~/utils/releasePlan";
-import { refusal } from "~/utils/refusal";
 import type { Receipt } from "@contract";
 import type { ReleaseCommand, ReleaseCommandKind, ReleaseDetailView, ReleasesView } from "../../contract-guildery/releases";
 
@@ -81,36 +80,25 @@ export function useReleases() {
   // Une commande de release au cœur (le BFF répond toujours par un reçu) ; la liste est relue ensuite, que la commande ait réussi ou non
   // (un refus « la file a changé » veut justement la file à jour).
   const planError = useState("releases-plan-error", () => "");
-  const planBusy = useState("releases-plan-busy", () => false);
+  const bus = useCommand("releases");
+  const planBusy = computed(() => bus.state.busy.value.plan === true);
   async function sendRelease(command: ReleaseCommand): Promise<Receipt> {
-    planBusy.value = true;
-    try {
-      const receipt = await gw.send(command);
-      planError.value = receipt.ok ? "" : `${L.releases.live.orderFailed} · ${refusal(receipt.error)}`;
-      await refresh();
-      return receipt;
-    } catch (e) {
-      planError.value = `${L.releases.live.orderFailed} · ${(e as Error).message}`;
-      return { ok: false, error: { code: "unavailable", message: (e as Error).message } };
-    } finally { planBusy.value = false; }
+    const { kind, ...payload } = command;
+    const receipt = (await bus.run(kind, payload, { key: "plan", refresh })) as Receipt;
+    planError.value = receipt.ok ? "" : `${L.releases.live.orderFailed} · ${bus.state.error.value}`;
+    return receipt;
   }
   const planAdd = (command: Extract<ReleaseCommand, { kind: "release-plan-add" }>) => sendRelease(command);
   // « Nouvelle release » : sa propre pastille de travail et son propre message (un lancement dure quelques secondes : branche et milestone sur GitHub).
-  const launchBusy = useState("releases-launch-busy", () => false);
+  const launchBusy = computed(() => bus.state.busy.value.launch === true);
   const launchMessage = useState("releases-launch-message", () => "");
   async function launchRelease(command: Extract<ReleaseCommand, { kind: "release-new" }>): Promise<Receipt> {
     if (launchBusy.value) return { ok: false, error: { code: "conflict", message: L.releases.live.newRelease.sending } };
-    launchBusy.value = true;
     launchMessage.value = "";
-    try {
-      const receipt = await gw.send(command);
-      launchMessage.value = receipt.ok ? L.releases.live.newRelease.done(command.version) : `${L.releases.live.newRelease.failed} · ${refusal(receipt.error)}`;
-      await refresh();
-      return receipt;
-    } catch (e) {
-      launchMessage.value = `${L.releases.live.newRelease.failed} · ${(e as Error).message}`;
-      return { ok: false, error: { code: "unavailable", message: (e as Error).message } };
-    } finally { launchBusy.value = false; }
+    const { kind, ...payload } = command;
+    const receipt = (await bus.run(kind, payload, { key: "launch", exclusive: true, refresh })) as Receipt;
+    launchMessage.value = receipt.ok ? L.releases.live.newRelease.done(command.version) : `${L.releases.live.newRelease.failed} · ${bus.state.error.value}`;
+    return receipt;
   }
   const ordering = computed(() => live.value && canRelease("release-plan-order"));
   const order = (ids: string[] | null) => { if (ids && !planBusy.value) void sendRelease({ kind: "release-plan-order", ids }); };
