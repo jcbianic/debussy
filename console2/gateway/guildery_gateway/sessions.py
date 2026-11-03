@@ -12,6 +12,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 
+from guildery.domain.policy import Policy
 from guildery.repository.agent_runner import ClaudeCli
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import PARIS, StateStore
@@ -68,6 +69,56 @@ def service() -> Sessions:
     runner = ClaudeCli(settings.get("LOGS") or home / "runtime/logs", settings.get("CLAUDE_DIR") or Path.home() / ".claude", _prices(settings),
                        omp_dir=os.environ.get("PI_CODING_AGENT_DIR") or Path.home() / ".omp/agent")
     return Sessions(StateStore(home), settings, runner, ledger(), home=home)
+
+
+_FIELDS = ("id", "role", "status", "model", "model_id", "cost_usd", "turns", "started_at", "ended_at", "cwd", "resumed_from", "thread",
+           "context_tokens", "context_window", "effort", "title", "agent", "session", "transcript", "budget_usd", "alert_usd",
+           "budget_alert", "release")
+
+
+def records() -> list[dict]:
+    """Les enregistrements de session, récents d'abord, tels que la v1 les rend (`sessions()`) : les champs listés, `result` borné à 700,
+    `scope` (celui de l'enregistrement, sinon ce que le rôle et le fil disent : items, dept), `worker` et `queued` (les messages que
+    `bin/guildery tell` retient). Sans rien régler (`settle=False`)."""
+    home = state_home()
+    svc = service()
+    policy = _policy(home)
+    queued: dict[str, int] = {}
+    tell = home / "runtime/tell"
+    if tell.is_dir():
+        queued = {d.name: sum(1 for _ in d.glob("*.md")) for d in tell.iterdir() if d.is_dir()}
+    rows = []
+    for s in svc.list(settle=False):
+        r = s.raw
+        key = r.get("session") if r.get("agent") else r.get("id")
+        rows.append({k: r.get(k) for k in _FIELDS} | {"result": (r.get("result") or "")[:700], "scope": _scope_of(r, policy),
+                                                       "worker": bool(r.get("worker")), "queued": queued.get(key, 0) if key else 0})
+    return rows
+
+
+def _policy(home: Path) -> Policy:
+    """La politique de operating/workflows.json ; sans lui (ou mal formé), aucun rôle ne nomme de département ni d'item."""
+    doc = Settings.load(home).operating("workflows")
+    try:
+        return Policy.from_docs(doc if isinstance(doc, dict) else {"version": 1, "threads": {}, "roles": [], "topic_owners": [], "issue_gestures": {}})
+    except ValueError:
+        return Policy.from_docs({"version": 1, "threads": {}, "roles": [], "topic_owners": [], "issue_gestures": {}})
+
+
+def _scope_of(r: dict, policy: Policy) -> dict:
+    """`scope_of` de la v1 : le périmètre enregistré, complété par le fil (son sujet, hors dept-*) et par les rôles de workflows.json."""
+    sc = dict(r.get("scope") or {})
+    role, thread = r.get("role") or "", r.get("thread") or ""
+    dept, item = policy.role_scope(role)
+    if not sc.get("items"):
+        subj = _TICK.sub("", thread)
+        sc["items"] = [subj] if subj and not subj.startswith("dept-") else ([item] if item else [])
+    if not sc.get("dept"):
+        sc["dept"] = dept
+    return sc
+
+
+_TICK = re.compile(r"-\d{8}-\d{6}$")
 
 
 def _prices(settings: Settings) -> dict:

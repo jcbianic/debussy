@@ -20,8 +20,10 @@ from . import quota as quota_mod
 from . import stats as stats_mod
 from . import releases as rel_mod
 from . import sessions as sess_mod
-from . import v1
-from .clock import now_iso, utc
+from . import flow
+from . import mail as mail_mod
+from .clock import now_iso, parse, utc
+from .paths import state_home
 from .models import (
     FUTURE_FEATURES, AgentsView, BlockedView, BrandView, CardView, Context, FramingView, Snapshot, Versions,
 )
@@ -52,7 +54,7 @@ def _framing(c: dict, reframes: int, themes: dict[str, str]) -> FramingView | No
         status = "validated"
     elif c["stage"] == "closed":
         status = "rejected" if ans == "close" else "awaiting-verdict"
-    elif ans == "reframe" and (v1.load().parse_ts(reply.get("at")) or 0) >= (v1.load().parse_ts(c["framed_at"]) or 0):
+    elif ans == "reframe" and (parse(reply.get("at")) or 0) >= (parse(c["framed_at"]) or 0):
         status = "adjusting"
     else:
         status = "awaiting-verdict"
@@ -83,7 +85,7 @@ def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, l
             out["where"] = "local"
     if c["stage"] == "landed" and c.get("done_at"):
         go = reply.get("at") if reply.get("answer") == "go" else None
-        t0, t1 = v1.load().parse_ts(go or (run or {}).get("started_at")), v1.load().parse_ts(c["done_at"])
+        t0, t1 = parse(go or (run or {}).get("started_at")), parse(c["done_at"])
         if t0 and t1 and t1 >= t0:
             out["deliveryMs"] = int((t1 - t0).total_seconds() * 1000)
     if (p := pr_of(c)):   # la PR de la carte (contexte de production) : lien, et « en attente de fusion » tant qu'elle est ouverte
@@ -103,9 +105,23 @@ def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, l
     return CardView(**out)
 
 
+def _themes() -> dict[str, str]:
+    """{id: label} des thèmes bien formés de operating/improvement-themes.json (id texte, unique ; libellé non vide)."""
+    try:
+        d = json.loads((state_home() / "operating/improvement-themes.json").read_text())
+    except (OSError, ValueError):
+        return {}
+    out: dict[str, str] = {}
+    for t in d.get("themes") if isinstance(d, dict) and isinstance(d.get("themes"), list) else []:
+        if isinstance(t, dict) and isinstance(t.get("id"), str) and t["id"] and t["id"] not in out \
+                and isinstance(t.get("label"), str) and t["label"].strip():
+            out[t["id"]] = t["label"].strip()
+    return out
+
+
 def agents_view() -> AgentsView:
     """PAUSE (le kill-switch de Guildery : aucune session ne démarre) est l'interrupteur des agents."""
-    p = v1.load().PAUSE
+    p = state_home() / "operating/PAUSE"
     try:
         return AgentsView(state="suspended", since=utc(datetime.fromtimestamp(p.stat().st_mtime, timezone.utc).isoformat()))
     except OSError:
@@ -114,7 +130,9 @@ def agents_view() -> AgentsView:
 
 def logo() -> Path | None:
     """Le logo de la v1, image("logo") (celui de CONSOLE_IMAGERY, sinon bridge/console/logo.png), s'il se lit et est un PNG ; sinon None."""
-    f = v1.load().image("logo")
+    home = state_home()
+    imagery = home / (flow.settings().get("CONSOLE_IMAGERY") or "operating/imagery")
+    f = next((b / "logo.png" for b in (imagery, home / "bridge/console") if (b / "logo.png").is_file()), None)
     if f is None:
         return None
     try:
@@ -126,7 +144,7 @@ def logo() -> Path | None:
 
 def brand_view() -> BrandView:
     """La marque de la v1 : INSTANCE_NAME (guildery.conf, surchargé par instance.conf) et son logo ; sans logo lisible, l'icône de Debussy."""
-    return BrandView(name=v1.load().C["INSTANCE_NAME"], icon=BRAND_ICON if logo() else DEFAULT_ICON)
+    return BrandView(name=flow.settings().get("INSTANCE_NAME"), icon=BRAND_ICON if logo() else DEFAULT_ICON)
 
 
 class Raw:
@@ -193,11 +211,13 @@ class Source:
         """L'empreinte des sources lues par compute() : messages (bridge/inbox, outbox), sessions, cadrages, journal des événements,
         file d'attente des Go, preuves déposées, rapports d'étude, contextes de production (contexts/*.json, lectures GitHub faites), et les fichiers de operating/ (PAUSE, NO_IMPROVE, REMOTE_*, thèmes,
         modules, workflows…) et runtime/ (usage.json)."""
-        m = v1.load()
+        home = state_home()
+        instance_dir = Path(flow.settings().get("INSTANCE_DIR") or home)
         h = hashlib.sha1()
-        for part in (_scan(m.INBOX, True), _scan(m.OUTBOX, True), _scan(m.SESSIONS), _scan(m.LOG / "proposals"), _scan(m.LOG / "events"),
-                     _scan(m.IMPROVE_QUEUE), _scan(m.HOME / "bridge/review"), _scan(m.HOME / "departments", only_dirs=True),
-                     _scan(m.HOME / "operating"), _stat(m.HOME / "runtime/usage.json"), _scan(m.INSTANCE_DIR / "contexts"),
+        for part in (_scan(home / "bridge/inbox", True), _scan(home / "bridge/outbox", True), _scan(home / "runtime/sessions"),
+                     _scan(home / "memory/log/proposals"), _scan(home / "memory/log/events"),
+                     _scan(home / "runtime/improve-queue"), _scan(home / "bridge/review"), _scan(home / "departments", only_dirs=True),
+                     _scan(home / "operating"), _stat(home / "runtime/usage.json"), _scan(instance_dir / "contexts"),
                      production.version()):
             h.update(repr(part).encode())
         return h.hexdigest()
@@ -218,10 +238,10 @@ class Source:
             self.waiting -= 1
 
     def _compute(self) -> Raw:
-        m = v1.load()
-        msgs, sess = m.messages(), m.sessions()
-        cards = m.improvements(msgs, sess)
-        themes = {t["id"]: t["label"] for t in m.read_themes()[0]}
+        msgs = [x.as_dict() for x in mail_mod.service().messages()]
+        sess = sess_mod.records()
+        cards = [c.data for c in flow.get().board()]
+        themes = _themes()
         reframes: dict[str, int] = {}
         for x in msgs:
             if x["who"] == "director" and x["proposal"] and x["answer"] == "reframe":
