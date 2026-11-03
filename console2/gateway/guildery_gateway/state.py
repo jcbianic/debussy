@@ -51,7 +51,9 @@ def _framing(c: dict, reframes: int, themes: dict[str, str]) -> FramingView | No
         return None
     reply = c.get("reply") or {}
     ans = reply.get("answer")
-    if c["stage"] in ("building", "validate", "landed"):
+    if c["stage"] == "building" and ans == "refuse":
+        status = "adjusting"   # refused at « À valider »: his note went back to the card's session, which redeposits its before/after
+    elif c["stage"] in ("building", "validate", "landed"):
         status = "validated"
     elif c["stage"] == "closed":
         status = "rejected" if ans == "close" else "awaiting-verdict"
@@ -68,7 +70,7 @@ def _framing(c: dict, reframes: int, themes: dict[str, str]) -> FramingView | No
     }
     fields = {k: t for k, v in fields.items() if (t := _text(v).strip())}
     m = re.search(r"\n\nNote : (.*)\Z", reply.get("note") or "", re.S)
-    note = m[1].strip() if m and reply.get("answer") in ("reframe", "later", "close") else None
+    note = m[1].strip() if m and reply.get("answer") in ("reframe", "later", "close", "refuse") else None
     return FramingView(version=1 + reframes, status=status, fields=fields, note=note or None)
 
 

@@ -22,6 +22,7 @@ type Card = Snapshot["cards"][number];
 // La carte telle que le verdict la mettra, ou `undefined` quand le verdict n'est pas applicable à son étape (la passerelle le refusera : rien à montrer).
 function overlaid(card: Card, p: Pending, steps: Snapshot["steps"]): Card | undefined {
   if (p.verdict === "adjust") {
+    if (card.step === VALIDATION_STEP && card.framing) return { ...card, step: "go-sent", since: p.sentAt, framing: { ...card.framing, status: FRAMING.adjust, ...(p.note ? { note: p.note } : {}) } };   // refusée à la validation : repart à sa session
     if (card.step !== VERDICT_STEP || !card.framing) return undefined;
     return { ...card, framing: { ...card.framing, status: FRAMING.adjust, ...(p.note ? { note: p.note } : {}) } };
   }

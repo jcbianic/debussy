@@ -23,6 +23,12 @@ const state = computed(() => {
   const since = L.card.since(short(c.sinceMin));
   // Livraison arrêtée sans reprise : une carte bloquée ne se présente jamais comme saine ni comme un verdict à donner.
   if (dstatus.value.kind === "stopped") return { label: L.card.status.stopped, since: dstatus.value.sinceMin === undefined ? "" : L.card.since(short(dstatus.value.sinceMin)), ask: dstatus.value.cause ?? "", tone: "blocked", icon: "i-lucide-triangle-alert" };
+  // Refusée à « À valider » (Ajuster) : sa note est repartie à la session de la carte, qui redépose son avant/après.
+  if (c.framing?.status === "adjusting" && c.step !== "awaiting-verdict") {
+    const n = ((c.framing as { note?: string }).note ?? "").trim();
+    return { label: "Recalée", since, ask: `Ta note est repartie à sa session${n ? ` : « ${n.length > 140 ? `${n.slice(0, 140)}…` : n} »` : ""}. Elle redépose son avant/après, puis revient à valider.`, tone: "calm", icon: "i-lucide-pencil-line" };
+  }
+  if ((c.step as string) === "validation") return { label: stepLabel(c.step), since, ask: "À toi : valider l'avant/après", tone: c.sinceMin >= 60 ? "late" : "human", icon: "i-lucide-gavel" };
   if (c.step === "awaiting-verdict") return { label: stepLabel(c.step), since, ask: L.card.status.decide, tone: c.sinceMin >= 60 ? "late" : "human", icon: "i-lucide-gavel" };
   if (c.blocker || openQ.value) return { label: stepLabel(c.step), since, ask: L.card.status.answer, tone: "human", icon: "i-lucide-hand" };
   return { label: stepLabel(c.step), since, ask: L.card.status.running, tone: "calm", icon: "i-lucide-loader-circle" };

@@ -103,3 +103,10 @@ test("Pas maintenant : la carte ne change ni d'étape ni de cadrage (le contrat 
   const out = applyPending(base, [{ task: "a", verdict: "later", sentAt: "T" }]);
   assert.equal(out, base);
 });
+
+test("à « À valider » : Ajuster renvoie la carte à sa session (Go transmis, cadrage en ajustement avec la note), Valider la valide", () => {
+  const s = snap(100, [card("a", "validation")]);
+  const adj = applyPending(s, [{ task: "a", verdict: "adjust", sentAt: "T", note: "viser la v2" }]);
+  assert.equal(step(adj, "a"), "go-sent"); assert.equal(adj!.cards[0]!.framing!.status, "adjusting"); assert.equal(adj!.cards[0]!.framing!.note, "viser la v2");
+  assert.equal(step(applyPending(s, [{ task: "a", verdict: "validate", sentAt: "T" }]), "a"), "go-sent");
+});

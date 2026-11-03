@@ -30,12 +30,14 @@ const focused = ref(false);
 async function decide(v: "validate" | "adjust" | "reject" | "later") {
   if (sending.value) return;
   if ((v === "adjust" || v === "reject") && !note.value.trim()) { toast.add({ title: L.card.verdict.noteRequired, description: v === "adjust" ? L.card.verdict.adjustNote : L.card.verdict.rejectNote, color: "warning", icon: "i-lucide-pencil-line" }); return; }
+  // Une note écrite n'accompagne que Ajuster ou Rejeter : « Valider » (ou Go) la perdrait, et la carte partirait sans que la note serve.
+  if ((v === "validate") && note.value.trim()) { toast.add({ title: "Une note est écrite", description: "Valider l'ignorerait. Clique Ajuster pour l'envoyer à la session, ou vide la note.", color: "warning", icon: "i-lucide-triangle-alert" }); return; }
   const receipt = await verdict(props.card.task, v, note.value.trim());
   if (!receipt.ok) { toast.add({ title: L.card.verdict.notTaken, description: receipt.error.message, color: "error", icon: "i-lucide-circle-alert" }); return; }
   toast.add({ title: { validate: L.card.verdict.go, adjust: L.card.verdict.adjusted, reject: L.card.verdict.rejected, later: L.card.verdict.deferred }[v], color: "success", icon: "i-lucide-check" });
   note.value = "";
 }
-defineShortcuts({ meta_enter: () => awaiting.value && canVerdict.value && decide("validate") });
+defineShortcuts({ meta_enter: () => awaiting.value && canVerdict.value && !note.value.trim() && decide("validate") });
 const dstatus = computed(() => cardDeliveryStatus(props.card, props.detail.core?.delivery));
 const stopped = computed(() => dstatus.value.kind === "stopped");
 const nowMs = useState<number>("now", () => Date.now());
