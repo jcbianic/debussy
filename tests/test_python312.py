@@ -26,7 +26,9 @@ class Python312(unittest.TestCase):
     def test_bin_test_and_bin_land_use_it_not_the_bare_python3(self):
         self.assertIn("bin/lib/python312", (ROOT / "bin/test").read_text())
         land = (ROOT / "bin/land").read_text()
-        self.assertIn("bin/lib/python312", land)
+        # ported: the launcher goes through pyrun, which takes its interpreter from python312
+        self.assertTrue("bin/lib/python312" in land or "lib/pyrun" in land)
+        self.assertIn("bin/lib/python312", (ROOT / "bin/lib/pyrun").read_text())
         self.assertNotIn("$(python3 -m py_compile", land)
 
 
