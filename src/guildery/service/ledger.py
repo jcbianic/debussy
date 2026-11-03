@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Optional
 
 from guildery.domain import limits
+from guildery.domain.spend import purpose
 from guildery.repository.git import Git, GitError
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import EVENTS_DIR, PARIS, StateStore
@@ -212,7 +213,7 @@ class Ledger:
         return {"end": b, "day": b.astimezone(PARIS).date().isoformat(), "dur": max(0.0, (b - a).total_seconds()),
                 "cost": cost if isinstance(cost, (int, float)) and not isinstance(cost, bool) else None,
                 "model": fam if fam in MODEL_FAMILIES else "autre", "effort": s.get("effort") or EFFORT_DEFAULT,
-                "purpose": _purpose(role, s.get("thread")), "role": role.split("-")[0] or role or "?",
+                "purpose": purpose(role, s.get("thread")), "role": role.split("-")[0] or role or "?",
                 "release": s.get("release") or NO_RELEASE}
 
     # ------------------------------------------------------------- quota
@@ -362,32 +363,6 @@ def _family(m: Any) -> str:
     """'claude-sonnet-5-5' and 'sonnet' are one family; the raw id when it is none of them."""
     m = str(m or "").lower()
     return next((f for f in MODEL_FAMILIES if f in m), m or "?")
-
-
-# What a session's cost went to, the rules of bin/lib/usage_split.py (kept in step by tests/guildery/test_ledger.py,
-# which runs that module's TABLE through here). First that matches wins; "autre" is shown, never hidden.
-_RELEASE_THREADS = ("scope-", "grill-", "release-", "review-", "pr-")
-_RELEASE_ROLES = ("build", "review", "shaper", "grill", "release-review", "rebase", "straighten",
-                  "shots", "demo", "split", "bench", "stack", "verify")
-
-
-def _is_family(role: str, *names: str) -> bool:
-    return any(role == n or role.startswith(n + "-") for n in names)
-
-
-def _purpose(role: Optional[str], thread: Optional[str]) -> str:
-    role, thread = role or "", thread or ""
-    if role.startswith("improve-") or thread.startswith("proposal-"):
-        return "auto-amélioration"
-    if (role == "governor" and not thread) or role == "committee" or role.startswith(("compact", "postmortem-")):
-        return "auto-guidage"
-    if thread.startswith(_RELEASE_THREADS):
-        return "release"
-    if _is_family(role, "dept", "governor") or role.startswith("brief-"):
-        return "conversation"
-    if _is_family(role, *_RELEASE_ROLES):
-        return "release"
-    return "autre"
 
 
 def _row(key: str, rs: list[dict]) -> Row:
