@@ -263,7 +263,7 @@ class Sessions:
             live = self._cloud.live(cwd)
             if live:
                 sid, url = live.split(" ", 1)
-                branch = self._git(cwd).branch()
+                branch = self._git(cwd).read("branch", "--show-current")
                 raise SessionError(f"refusing to start {branch} in the cloud again: the cloud session of record {sid} may still live and write it "
                                    f"({url}). guildery tell {sid} -- … to go on with it; or archive it on claude.ai/code, then guildery archived {sid}", 4)
         if _is_build(role):

@@ -51,11 +51,8 @@ class FakeGit:
         raise AssertionError(args)
 
     def worktree(self, path, rev, *, branch=False, scrub=False):
-        self.calls.append(("worktree", str(path), rev, scrub))
+        self.calls.append(("drop", str(path)) if rev is None else ("worktree", str(path), rev, scrub))
         return Path(path)
-
-    def drop(self, path):
-        self.calls.append(("drop", str(path)))
 
 
 class FakeGithub:

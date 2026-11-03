@@ -261,7 +261,7 @@ class Stacks:
         wt = Path(env.get("WORKTREE", ""))
         try:
             if env.get("WORKTREE") and wt.is_dir():
-                self._git.drop(wt)
+                self._git.worktree(wt, None)
         except GitError as e:
             return Result(1, err=f"{e}\n")
         if not self._psql(f"DROP DATABASE IF EXISTS {env.get('DB', '')} WITH (FORCE)"):

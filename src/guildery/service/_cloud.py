@@ -39,7 +39,7 @@ class Cloud:
         (a running record, or one that `stop`, the timeout or a lost watcher closed, or one a tell woke up again:
         cloud_open, until `archived`); "" when none."""
         o = self._o
-        branch = o._git(cwd).branch()
+        branch = o._git(cwd).read("branch", "--show-current")
         if not branch:
             return ""
         for r in o._records():
@@ -52,7 +52,7 @@ class Cloud:
         that started nothing ends the record failed (SessionError 1)."""
         o = self._o
         rec = o._record(id)
-        branch = o._git(rec["cwd"]).branch()
+        branch = o._git(rec["cwd"]).read("branch", "--show-current")
         try:
             session, url = o._runner.cloud_launch(id, rec["cwd"], o._dir / f"{id}.prompt.md")
         except CloudError as e:

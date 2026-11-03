@@ -1,6 +1,7 @@
 """git: the Guildery's one door to git, for the scripts that rebase and push release branches.
 
-A `Git` is bound to one checkout (or worktree); ten verbs (over the ceiling of seven: see tests/test_architecture.py). Reads go through `read`, which
+A `Git` is bound to one checkout (or worktree); eight verbs (over the ceiling of seven: `detach` and `patch_id` stay apart while
+service/_tick_land.py and service/pull_requests.py still call them; see tests/test_architecture.py). Reads go through `read`, which
 only runs the read-only subcommands below; every other command is a named verb that
 cannot do harm by construction: `push` only ever pushes with an explicit
 `--force-with-lease=<branch>:<expected>` (never a bare force, never to a ref the caller
@@ -57,8 +58,13 @@ class Git:
         self.cwd, self.exe, self.timeout = Path(cwd), exe, timeout
 
     def read(self, *args: str, strip: bool = True) -> str:
-        """stdout of a read-only subcommand (`worktree list` included); GitError on failure or on any other subcommand."""
+        """stdout of a read-only subcommand (`worktree list` included); GitError on failure or on any other subcommand.
+        `read("branch", "--show-current")` is the branch checked out here: "" when detached or not a repository, never an
+        error (no other form of `branch` is readable: git branch can delete)."""
         sub = args[0] if args else ""
+        if args == ("branch", "--show-current"):
+            p = self._run(*args, check=False)
+            return p.stdout.strip() if p.returncode == 0 else ""
         if sub not in READ_ONLY and args[:2] != ("worktree", "list"):
             raise GitError(f"git {sub}: not a read-only command (use a verb of Git)")
         out = self._run(*args).stdout
@@ -67,11 +73,6 @@ class Git:
     def fetch(self, *refspecs: str, prune: bool = False) -> None:
         """`git fetch -q origin <refspecs>` (`--prune`: the remote-tracking refs of branches gone from origin go too)."""
         self._run("fetch", "-q", *(("--prune",) if prune else ()), "origin", *refspecs)
-
-    def branch(self) -> str:
-        """The branch checked out here (`symbolic-ref -q --short HEAD`); "" when detached or not a repository."""
-        p = self._run("symbolic-ref", "-q", "--short", "HEAD", check=False)
-        return p.stdout.strip() if p.returncode == 0 else ""
 
     def follow(self, branch: str) -> str:
         """Bring this checkout to what was pushed on origin's `branch`, fast-forward only (bin/lib/follow-origin.sh):
@@ -89,13 +90,18 @@ class Git:
             return f"{branch}: fast-forward to origin/{branch} refused ({text})"
         return ""
 
-    def worktree(self, path: str | Path, rev: str, *, branch: bool = False, scrub: bool = False) -> Path:
+    def worktree(self, path: str | Path, rev: str | None, *, branch: bool = False, scrub: bool = False) -> Path:
         """A worktree of this checkout at `path`, detached at `rev` (on the branch `rev` with `branch=True`):
         created, or if it exists moved to `rev` (detached). A stale registration of a deleted folder is pruned.
         `scrub` (a deploy's throwaway worktree, never a developer's): an existing one is forced to `rev` and cleaned of
         what git does not track (`checkout -f`, `clean -fdq`); a folder without a `.git` of its own is not a worktree
-        (git would reach the checkout around it): it is dropped and made again. Returns `path`."""
+        (git would reach the checkout around it): it is dropped and made again. Returns `path`.
+        `rev=None` removes the worktree instead (`git worktree remove --force <path>`: it and what is in it, gone; a
+        deploy's, which holds nothing of anyone's)."""
         path = Path(path)
+        if rev is None:
+            self._run("worktree", "remove", "--force", str(path))
+            return path
         if scrub and path.is_dir() and not (path / ".git").exists():
             shutil.rmtree(path)
         if path.is_dir():
@@ -113,11 +119,6 @@ class Git:
             self._run("worktree", "prune")   # a registration whose folder was deleted
             self._run(*add)
         return path
-
-    def drop(self, path: str | Path) -> None:
-        """`git worktree remove --force <path>`: a worktree of this checkout and what is in it, gone (a deploy's, which
-        holds nothing of anyone's)."""
-        self._run("worktree", "remove", "--force", str(path))
 
     def detach(self, rev: str) -> None:
         """`git checkout -q --detach <rev>`."""

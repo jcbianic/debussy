@@ -57,7 +57,8 @@ class FakeGit:
     def __init__(self, branch: str = "", why: str = ""):
         self._branch, self.why, self.followed = branch, why, []
 
-    def branch(self) -> str:
+    def read(self, *args: str) -> str:
+        assert args == ("branch", "--show-current"), args
         return self._branch
 
     def follow(self, branch: str) -> str:

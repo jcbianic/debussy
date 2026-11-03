@@ -136,10 +136,20 @@ class GitCase(unittest.TestCase):
         self.assertEqual(Git(other).read("rev-parse", "--abbrev-ref", "HEAD"), "HEAD")
 
     def test_branch_is_the_checked_out_one_and_empty_when_detached(self):
-        self.assertEqual(self.g.branch(), "main")
+        self.assertEqual(self.g.read("branch", "--show-current"), "main")
         self.g.detach("HEAD")
-        self.assertEqual(self.g.branch(), "")
-        self.assertEqual(Git(self.tmp / "nowhere").branch(), "")
+        self.assertEqual(self.g.read("branch", "--show-current"), "")
+        self.assertEqual(Git(self.tmp / "nowhere").read("branch", "--show-current"), "")
+
+    def test_worktree_without_a_rev_removes_it(self):
+        wt = self.g.worktree(self.tmp / "gone", "origin/release/1.0.0")
+        self.assertTrue(wt.is_dir())
+        self.assertEqual(self.g.worktree(wt, None), wt)
+        self.assertFalse(wt.exists())
+
+    def test_branch_is_readable_only_in_its_show_current_form(self):
+        with self.assertRaises(GitError):
+            self.g.read("branch", "-D", "main")
 
     def test_follow_fast_forwards_only_and_says_why_not(self):
         """A cloud session commits on origin only: the worktree follows it, fast-forward; ahead it is left, diverged refused."""
