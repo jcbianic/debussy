@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { stacksOf } from "~/utils/boardModel";
+import { stacksFor } from "~/utils/boardModel";
 import { needsHuman } from "~/utils/home";
 import { hhmmLocal, readBanner } from "~/utils/cards";
 const route = useRoute();
@@ -33,7 +33,7 @@ const visible = computed(() =>
 );
 // Colonnes empilées : plusieurs étapes dans une même colonne, pour donner de la largeur aux cartes. Même disposition pour les deux boards
 // (DEFAULT_STACKS) ; seules les étapes changent (celles du workflow du contexte pour la production).
-const stacks = computed(() => stacksOf(columns.value.map((s) => s.id)).map((ids) => ids.map((id) => visible.value.find((c) => c.id === id)!).map((c) => ({ step: { id: c.id, label: c.label, hint: c.hint }, cards: c.cards }))));
+const stacks = computed(() => stacksFor(kind, columns.value.map((s) => s.id)).map((ids) => ids.map((id) => visible.value.find((c) => c.id === id)!).map((c) => ({ step: { id: c.id, label: c.label, hint: c.hint }, cards: c.cards }))));
 const delivered = computed(() => snap.value?.stats?.delivered);
 const medianMin = computed(() => (delivered.value?.medianMs == null ? null : delivered.value.medianMs / 60000));
 // La cible est celle du cœur, jamais une valeur par défaut d'ici : sans `stats` il n'y a ni résumé ni retard.

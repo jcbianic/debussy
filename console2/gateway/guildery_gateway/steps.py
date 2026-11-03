@@ -2,25 +2,37 @@
 
 Le `stage` `building` de la v1 couvre trois choses : une session `running`, ou un Go qui n'a pas (encore) de session qui tourne
 (transmis au governor, en file « pool plein », session échouée/perdue « le maestro reprend », appliquée pas encore dans main).
-Le board v2 les sépare : `building` = une vraie session en cours ; `go-sent` (« Go transmis ») = tout le reste.
-Les nombres de la v1 se retrouvent : building v1 = go-sent + building v2.
+Le board v2 les sépare : `building` = une vraie session en cours ; `landing` (« En atterrissage », proposition 2026-11-03-d13) = une
+carte de self dont la session est finie et dont la branche improve-<id>, en avance sur main, attend bin/land (prête, en file, en cours,
+retenue par land.hold ou refusée et reprise par le governor) ; `go-sent` (« Go transmis ») = tout le reste (Go sans session ni branche prête).
+Les nombres de la v1 se retrouvent : building v1 = go-sent + building + landing v2.
 """
 from __future__ import annotations
+
+import time
 
 from guildery.domain.stage import SELF_WORKFLOW, Stage
 from guildery.domain.stage import step_of as _step
 
-from . import production
-from .clock import utc
+from guildery.service import land
+
+from . import diffs, production
+from .clock import parse, utc
+from .paths import state_home
 from .models import StepView
 
 FRAMING, VERDICT, GO_SENT, BUILDING, VALIDATION, DELIVERED, CLOSED = "framing", "awaiting-verdict", "go-sent", "building", "validation", "delivered", "closed"
-LANDING = "landing"   # une carte d'un contexte de production dont la PR vers la base est ouverte (étape du workflow du contexte, pas de self)
+# `landing` : pour self, une branche finie qui attend bin/land (ready_to_land) ; pour un contexte de production, sa PR ouverte vers la base.
+LANDING = "landing"
 # Les ids de Debussy sont ceux que la console connaît (boardModel.ts DEFAULT_STACKS) ; `go-sent` est propre à Guildery
 # (la console le range dans la colonne de `building`, boardModel.ts).
 # Les étapes de « self » sont celles du domaine (guildery.domain.stage) ; la passerelle y ajoute ce que la console attend d'elles.
 WAIT_CAUSE = {VERDICT: "verdict", VALIDATION: "verdict", GO_SENT: "governor"}
-STEPS = [StepView(id=s.id, label=s.label, **({"waitCause": WAIT_CAUSE[s.id]} if s.id in WAIT_CAUSE else {})) for s in SELF_WORKFLOW]
+# Self a son étape d'atterrissage, après « À valider » : son libellé est celui des boards (un contexte qui déclare `landing`, « PR vers
+# staging », garde l'id ; production.merge_steps garde le libellé de self).
+_SELF = [*((s.id, s.label) for s in SELF_WORKFLOW)]
+_SELF.insert(next(i + 1 for i, (sid, _) in enumerate(_SELF) if sid == VALIDATION), (LANDING, "En atterrissage"))
+STEPS = [StepView(id=sid, label=label, **({"waitCause": WAIT_CAUSE[sid]} if sid in WAIT_CAUSE else {})) for sid, label in _SELF]
 STEP_LABEL = {s.id: s.label for s in STEPS}
 # `validate` : une carte ux dont la session est finie, qui attend le Valider/Refuser du Director sur son avant/après (bin/console ux_gate).
 # Les stages de la v1 : `building` y couvre aussi go-sent (step_of ci-dessous les sépare).
@@ -28,13 +40,53 @@ STEP_OF_STAGE = {x.value: _step(x).id for x in (Stage.DROPPED, Stage.FRAMED, Sta
 
 
 def step_of(c: dict) -> str:
-    """L'étape d'une carte de improvements() : `building` seulement pour une session `running` (la 1re branche de la v1).
-    Une carte d'un contexte de production dont la PR est sur GitHub prend l'étape de cette PR (landing, delivered, rejected), sauf fermée."""
+    """L'étape d'une carte de improvements() : `building` seulement pour une session `running` (la 1re branche de la v1), `landing`
+    pour une carte de self prête à atterrir (ready_to_land). Une carte d'un contexte de production dont la PR est sur GitHub prend
+    l'étape de cette PR (landing, delivered, rejected), sauf fermée."""
     if (p := pr_of(c)):
         return p.step
     if c["stage"] == "building" and (c.get("run") or {}).get("status") != "running":
-        return _step(Stage.GO_SENT).id
+        return LANDING if ready_to_land(c) else _step(Stage.GO_SENT).id
     return STEP_OF_STAGE[c["stage"]]
+
+
+AHEAD_TTL_S = 2.0   # un recalcul du snapshot lit l'étape d'une carte plusieurs fois (vue, entrée dans l'étape) : un seul appel à git
+_AHEAD: dict[str, tuple[float, bool]] = {}
+
+
+def _ahead(slug: str) -> bool:
+    """La branche a des commits que main n'a pas (`main..<slug>`), comme bin/tick le demande avant de la lander ; absente : non."""
+    hit = _AHEAD.get(slug)
+    if hit and time.monotonic() - hit[0] < AHEAD_TTL_S:
+        return hit[1]
+    n = (diffs._git("rev-list", "--count", f"refs/heads/{diffs.MAIN}..refs/heads/{slug}") or "").strip()
+    out = n.isdigit() and int(n) > 0
+    _AHEAD[slug] = (time.monotonic(), out)
+    return out
+
+
+def ready_to_land(c: dict) -> bool:
+    """Une carte de self dont la session est finie et dont la branche attend bin/land, les portes du tick (bin/tick 2c) passées : en
+    file ou en cours d'atterrissage (runtime/landing/<slug>), ou bien ni renvoyée à sa session (Refuser à « À valider »), ni en file de
+    Go (runtime/improve-queue), ni en attente de sa preuve (bridge/review/<slug>.md), et sa branche en avance sur main. Retenue
+    (land.hold) ou refusée par bin/land, elle y reste : la branche ne bouge pas, seule une fusion (land.ok, livrée) l'en sort.
+    Une carte ux non validée est « À valider » (stage validate), jamais ici."""
+    run, pid = c.get("run") or {}, str(c.get("id") or "")
+    if c.get("context") or c.get("stage") != "building" or run.get("status") != "done" or not diffs.PID.fullmatch(pid):
+        return False
+    slug = diffs.branch_of(pid)
+    if slug in land.active_landings(state_home()):
+        return True   # bin/land la tient : sa branche peut être au niveau de main entre la fusion et land.ok
+    reply = c.get("reply") or {}
+    asked, ended = parse(reply.get("at")), parse(run.get("ended_at") or run.get("started_at"))
+    if reply.get("answer") == "refuse" and asked and ended and asked > ended:
+        return False   # refusée à la validation : le maestro la renvoie à sa session
+    if (state_home() / "runtime/improve-queue" / pid).is_file():
+        return False
+    needs_proof = bool((c.get("proof") or {}).get("types")) or c.get("kind") == "ux"
+    if needs_proof and not any(f.get("name") == f"{slug}.md" for f in c.get("proof_files") or []):
+        return False   # le tick attend sa note de preuve : le maestro la demande
+    return _ahead(slug)
 
 
 def pr_of(c: dict):
@@ -53,7 +105,7 @@ def entered_at(c: dict) -> str:
         t = c.get("done_at")
     elif step == BUILDING:
         t = (run or {}).get("started_at") or reply.get("at")
-    elif step == GO_SENT:
+    elif step in (GO_SENT, LANDING):
         t = (run or {}).get("ended_at") or reply.get("at") or (run or {}).get("started_at")
     elif step == VALIDATION:
         t = (run or {}).get("ended_at") or reply.get("at")

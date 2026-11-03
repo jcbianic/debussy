@@ -3,6 +3,7 @@
 // cartes d'un groupe en lignes (le nom d'abord, l'identifiant dans le détail). Les colonnes restent celles du board.
 import type { Card, Step } from "~/data/types";
 import { lanesOf, NO_SUBJECT, splitRecent } from "~/utils/boardModel";
+import { VERDICT_STEPS } from "~/utils/home";
 const props = defineProps<{ sections: { step: Step; cards: Card[] }[]; bySubject?: boolean }>();
 const { isLive: live } = useBoardLive();
 
@@ -49,7 +50,7 @@ const first = computed(() => props.sections[0]!.step);
 
 <template>
   <section class="col" :data-step="first.id" :data-stack="sections.length > 1 || undefined" :aria-label="sections.map((s) => s.step.label).join(' et ')">
-    <section v-for="s in sections" :key="s.step.id" class="sec" :data-step="s.step.id" :data-emphasis="s.step.id === 'awaiting-verdict' || undefined" :aria-labelledby="`col-${s.step.id}`">
+    <section v-for="s in sections" :key="s.step.id" class="sec" :data-step="s.step.id" :data-emphasis="VERDICT_STEPS.includes(s.step.id) || undefined" :aria-labelledby="`col-${s.step.id}`">
       <header class="head" :data-add="canAdd(s.step) || undefined">
         <h2 :id="`col-${s.step.id}`">{{ s.step.label }}</h2>
         <span class="count num">{{ s.cards.length }}</span>

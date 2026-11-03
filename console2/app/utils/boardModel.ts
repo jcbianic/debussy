@@ -80,6 +80,10 @@ export const burnOf = (live: Map<string, Live[]>): Burn => {
 // étapes, empilées verticalement. Les étapes que la configuration oublie gardent leur propre colonne, à la fin.
 export type Stack = string[];
 export const DEFAULT_STACKS: Stack[] = [["framing", "awaiting-verdict"], ["go-sent", "building", "validation", "review"], ["landing", "delivered", "closed", "rejected"]];
+// Le board d'auto-amélioration (proposition 2026-11-03-d13) : la 3e colonne s'ouvre sur ce qui attend le Director (« À valider »), puis ce
+// qui atterrit sans lui (« En atterrissage » : branche prête, bin/land), puis l'historique. Les boards de production gardent DEFAULT_STACKS.
+export const SELF_STACKS: Stack[] = [["framing", "awaiting-verdict"], ["go-sent", "building", "review"], ["validation", "landing", "delivered", "closed", "rejected"]];
+export const stacksFor = (kind: "self" | "production", stepIds: string[]): Stack[] => stacksOf(stepIds, kind === "self" ? SELF_STACKS : DEFAULT_STACKS);
 export function stacksOf(stepIds: string[], config: Stack[] = DEFAULT_STACKS): Stack[] {
   const known = new Set(stepIds);
   const stacks = config.map((s) => s.filter((id) => known.has(id))).filter((s) => s.length);

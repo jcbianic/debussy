@@ -162,7 +162,7 @@ def test_card_detail_of_a_building_card(client):
     card = next(c for c in client.get("/api/state").json()["cards"] if c["task"] == C1)
     assert d["task"] == C1 and d["rev"] == card["rev"] and re.fullmatch(r"[0-9a-f]{16}", d["rev"])
     assert d["description"] == f"problème de {C1}"
-    assert [s["id"] for s in d["steps"]] == ["framing", "awaiting-verdict", "go-sent", "building", "validation", "delivered"]
+    assert [s["id"] for s in d["steps"]] == ["framing", "awaiting-verdict", "go-sent", "building", "validation", "landing", "delivered"]
     st = steps(d)
     assert st["building"]["status"] == "now" and st["building"]["passes"][0].keys() == {"enteredAt"}   # ouvert : sans sortie
     assert st["go-sent"]["status"] == "done" and st["go-sent"]["waitCause"] == "governor"
@@ -196,7 +196,7 @@ def test_card_detail_of_a_delivered_card_has_delivery_ms_and_no_open_step(client
 def test_card_detail_of_awaiting_closed_and_framing_cards(client):
     a = detail(client, f"{DAY}-a1")
     assert steps(a)["awaiting-verdict"]["status"] == "now" and steps(a)["awaiting-verdict"]["humanWaitMs"] == steps(a)["awaiting-verdict"]["ms"]
-    assert [s["id"] for s in a["steps"]][-3:] == ["building", "validation", "delivered"] and steps(a)["building"]["status"] == "planned"
+    assert [s["id"] for s in a["steps"]][-4:] == ["building", "validation", "landing", "delivered"] and steps(a)["building"]["status"] == "planned"
     e = detail(client, f"{DAY}-e1")
     assert [s["id"] for s in e["steps"]] == ["framing", "awaiting-verdict", "closed"] and steps(e)["closed"]["status"] == "done"
     assert [x["text"] for x in e["journal"] if x["kind"] == "verdict"] == ["Carte fermée : pas utile"]

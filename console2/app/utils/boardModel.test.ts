@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { activityOf, burnOf, lanesOf, splitRecent, stacksOf, liveByTask, NO_SUBJECT, subjectOf } from "./boardModel.ts";
+import { activityOf, burnOf, DEFAULT_STACKS, lanesOf, splitRecent, stacksFor, stacksOf, liveByTask, NO_SUBJECT, subjectOf } from "./boardModel.ts";
 
 test("le thème du cœur l'emporte, et n'est pas déduit", () => {
   assert.deepEqual(subjectOf({ task: "a", title: "Fermer une carte", theme: "Chartes" }), { name: "Chartes", inferred: false });
@@ -54,6 +54,14 @@ test("les colonnes empilées suivent la config, ignorent les étapes inconnues e
   // L'étape « Go transmis » de Guildery se range dans la colonne de la construction, pas dans une colonne à elle.
   assert.deepEqual(stacksOf(["framing", "awaiting-verdict", "go-sent", "building", "delivered", "closed"]), [["framing", "awaiting-verdict"], ["go-sent", "building"], ["delivered", "closed"]]);
   assert.deepEqual(stacksOf(["building", "review"], [["building", "ghost"], ["review"]]), [["building"], ["review"]]);
+});
+
+test("board self : « À valider » en tête de la 3e colonne, puis « En atterrissage », puis Livré / Fermé / Rejeté ; la production garde ses colonnes", () => {
+  // Les étapes du snapshot : celles de self, plus celles d'un contexte de production (review, rejected).
+  const ids = ["framing", "awaiting-verdict", "go-sent", "building", "review", "validation", "landing", "delivered", "rejected", "closed"];
+  assert.deepEqual(stacksFor("self", ids), [["framing", "awaiting-verdict"], ["go-sent", "building", "review"], ["validation", "landing", "delivered", "closed", "rejected"]]);
+  assert.deepEqual(stacksFor("production", ids), stacksOf(ids, DEFAULT_STACKS));
+  assert.deepEqual(stacksFor("production", ids)[2], ["landing", "delivered", "closed", "rejected"]);
 });
 
 test("trois états distincts : à toi, en cours, à l'arrêt", () => {

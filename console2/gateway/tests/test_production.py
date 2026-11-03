@@ -10,7 +10,7 @@ from conftest import HOME, stamp
 from guildery_gateway import production
 from guildery_gateway.models import FUTURE_FEATURES
 
-SELF_STEPS = ["framing", "awaiting-verdict", "go-sent", "building", "validation", "delivered", "closed"]
+SELF_STEPS = ["framing", "awaiting-verdict", "go-sent", "building", "validation", "landing", "delivered", "closed"]
 # Ce que la passerelle disait avant les contextes : tout FUTURE_FEATURES sauf ce qu'elle produit.
 UNAVAILABLE_NO_CONTEXT = ["conversations", "contexts", "agents-switch", "production-board", "instance-version", "card-runs", "card-questions",
                           "card-pistes", "settings-levers", "settings-write", "settings-assistant", "roles-models",
@@ -56,7 +56,7 @@ def test_without_contexts_folder_the_snapshot_is_what_it_was(client, gh):
     s = state(client)
     assert s["contexts"] == [{"id": "self", "label": "Self"}]
     assert [x["id"] for x in s["steps"]] == SELF_STEPS
-    assert [x["label"] for x in s["steps"]] == ["Cadrage", "Attente du verdict", "Go transmis", "Construction", "À valider", "Livrée", "Fermée"]
+    assert [x["label"] for x in s["steps"]] == ["Cadrage", "Attente du verdict", "Go transmis", "Construction", "À valider", "En atterrissage", "Livrée", "Fermée"]
     assert sorted(s["unavailable"]) == sorted(UNAVAILABLE_NO_CONTEXT)
     assert [f for f in s["features"] if f not in ("voice", "extensions-registry")] in (["settings-read"], ["releases", "settings-read"])   # voice : l'extension Voix, test_voice.py
     assert {c["context"] for c in s["cards"]} == {"self"}
@@ -82,8 +82,10 @@ def test_a_context_is_produced_with_its_steps_cards_and_capabilities(client, gh)
     # les étapes du workflow du contexte, avec ses libellés : les colonnes de son board
     assert [(x["id"], x["label"]) for x in tempo["steps"]] == [(x["id"], x["label"]) for x in CTX["workflow"]["steps"]]
     assert tempo["read"]["state"] == "ok" and tempo["read"]["at"] and "reason" not in tempo["read"]
-    assert [x["id"] for x in s["steps"]] == ["framing", "awaiting-verdict", "go-sent", "building", "review", "landing", "validation", "delivered", "rejected", "closed"]
+    assert [x["id"] for x in s["steps"]] == ["framing", "awaiting-verdict", "go-sent", "building", "review", "validation", "landing", "delivered", "rejected", "closed"]
     assert {x["id"]: x["label"] for x in s["steps"]}["delivered"] == "Livrée"   # une étape connue garde son libellé
+    # self a son `landing` (2026-11-03-d13) : « PR vers staging » de Tempo garde l'id, le libellé est celui de self
+    assert {x["id"]: x["label"] for x in s["steps"]}["landing"] == "En atterrissage"
     assert "contexts" not in s["unavailable"] and "production-board" not in s["unavailable"]
     assert sorted(s["unavailable"] + ["contexts", "production-board"]) == sorted(UNAVAILABLE_NO_CONTEXT)
     cards = {c["task"]: c for c in s["cards"] if c["context"] == "tempo"}

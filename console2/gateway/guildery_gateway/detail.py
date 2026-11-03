@@ -19,11 +19,11 @@ from .models import (
     BuildIterationView, CardDetailView, CardJournalEntryView, CardSessionsView, CardStepView, CardUsageView, CardView, DeliveryDetailView,
     ModelUsageView, ProofKeyView, ProofVariantView, SessionNodeView, PostmortemView, StepPassView, StoppedDetailView, UsageView, VisualView,
 )
-from .steps import BUILDING, CLOSED, DELIVERED, FRAMING, GO_SENT, STEP_LABEL, STEPS, VALIDATION, VERDICT, entered_at, step_of
+from .steps import BUILDING, CLOSED, DELIVERED, FRAMING, GO_SENT, LANDING, STEP_LABEL, STEPS, VALIDATION, VERDICT, entered_at, step_of
 
 PROOF_MAX = 12
 PROOF_KIND = {"image": "image", "video": "vidéo", "md": "note"}
-FLOW = [FRAMING, VERDICT, GO_SENT, BUILDING, VALIDATION, DELIVERED]
+FLOW = [FRAMING, VERDICT, GO_SENT, BUILDING, VALIDATION, LANDING, DELIVERED]
 PRE_LANDING = ("building", "validate")   # les `stage` de la v1 dont la branche improve-<id> est le diff : Go transmis, construction, « À valider »
 
 
@@ -64,8 +64,10 @@ def _passes(c: dict, runs: list[dict], cur: str, now: datetime) -> dict[str, lis
         add(GO_SENT, cursor, None)
     elif cur == VALIDATION and cursor is not None:
         add(VALIDATION, cursor, None)   # the session is done, the Director's look at its before/after is what is awaited
+    elif cur == LANDING and cursor is not None:
+        add(LANDING, cursor, None)   # la session est finie, sa branche attend bin/land (steps.ready_to_land)
     elif c["stage"] == "landed" and cursor is not None and t_done and t_done > cursor:
-        add(GO_SENT, cursor, t_done)   # appliquée, pas encore dans main : « le maestro vérifie »
+        add(LANDING, cursor, t_done)   # appliquée, pas encore dans main : l'atterrissage
     if c["stage"] == "landed" and t_done:
         add(DELIVERED, t_done, t_done)
     if c["stage"] == "closed" and t_done:
@@ -116,7 +118,7 @@ def _journal(c: dict, runs: list[dict], cur: str, evs: list[dict]) -> list[CardJ
             rows.append((utc(r["ended_at"]), "session", sess_mod.PROFILE, f"Session {word}" + (f" · {ct}" if (ct := sess_mod.cost_text(r)) else ""), BUILDING, r["id"]))
     for e in evs:   # les atterrissages refusés ou retenus (le réussi est dit par `done_at`, ci-dessous)
         if not landing.is_success(e):
-            rows.append((utc(e["ts"]), "landing", "moteur", f"Atterrissage {landing.why(e)}", GO_SENT, str((e.get("commits") or [None])[0] or "") or None))
+            rows.append((utc(e["ts"]), "landing", "moteur", f"Atterrissage {landing.why(e)}", LANDING, str((e.get("commits") or [None])[0] or "") or None))
     # Les preuves que la session a déposées (bridge/review/improve-<id>*) : une ligne par fichier, la note et les médias ; pas de galerie
     # (le contrat des écrans veut appareil, langue, thème et commit de capture, que ces fichiers ne disent pas).
     proofs = sorted((f for f in c.get("proof_files") or [] if utc(f.get("mtime"))), key=lambda f: f["mtime"])
@@ -130,9 +132,9 @@ def _journal(c: dict, runs: list[dict], cur: str, evs: list[dict]) -> list[CardJ
         rows.append((utc(c["done_at"]), "landing", "moteur", "Atterrie dans main", DELIVERED, None))
     if c["stage"] == "closed" and c.get("done_at") and reply.get("answer") != "close":
         rows.append((utc(c["done_at"]), "other", "moteur", str(c.get("why") or "fermée"), CLOSED, None))
-    refused = cur == GO_SENT and (stop := landing.stop_of(evs, None)) is not None and landing.blocked_of(c, evs) == stop
+    refused = cur in (GO_SENT, LANDING) and (stop := landing.stop_of(evs, None)) is not None and landing.blocked_of(c, evs) == stop
     # Le `why` de la v1 pour une branche refusée à l'atterrissage (« le maestro vérifie ») serait faux : la ligne d'atterrissage le dit.
-    if cur in (GO_SENT, BUILDING) and c.get("why") and not refused:
+    if cur in (GO_SENT, BUILDING, LANDING) and c.get("why") and not refused:
         # Le `why` de la v1 pour l'étape courante, tel quel (« Go en file : pool plein »…) : le contrat n'a pas de champ par carte.
         rows.append((entered_at(c), "other", "moteur", str(c["why"]), cur, None))
     rows = sorted((r for r in rows if r[0]), key=lambda r: r[0])
