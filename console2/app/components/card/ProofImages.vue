@@ -41,6 +41,11 @@ const isNew = computed(() => !!variant.value && variant.value.beforeUrl === unde
 const pick = (axis: keyof ProofSelection, value: string) => { if (key.value) sel.value = select(key.value, sel.value, axis, value); };
 const axes = computed(() => (key.value ? ([["device", "Appareil", key.value.devices], ["lang", "Langue", key.value.langs], ["theme", "Thème de l'écran", key.value.themes]] as const) : []));
 const alt = (side: "Avant" | "Après", v = variant.value) => (key.value && v ? `${side} : ${key.value.name}, ${cfgLabel(v)}` : side);
+// Les captures de l'écran clé, toutes configurations, avant puis après : ← / → les parcourent dans la visionneuse (ProofImage).
+const gallery = computed(() => (key.value?.variants ?? []).flatMap((v) => [
+  ...(v.beforeUrl ? [{ src: v.beforeUrl, alt: alt("Avant", v) }] : []),
+  { src: v.afterUrl, alt: alt("Après", v) },
+]));
 
 // Commentaires de cette configuration : ceux du cœur, puis les brouillons locaux. Les repères sont numérotés dans cet ordre.
 type Row = { id: string; text: string; cfg: string; x?: number; y?: number; n: number; here: boolean; status: string; tone: "draft" | "sent" | "considered"; draft: boolean };
@@ -166,11 +171,11 @@ const ageOf = (min?: number) => (min === undefined ? "" : ` · ${min < 1 ? "à l
         <p v-if="isNew" class="newtag"><UIcon name="i-lucide-sparkles" class="ic" />Nouvel écran : pas de capture « avant ».</p>
         <div v-if="mode === 'side' || isNew" class="pair" :data-device="sel.device">
           <figure v-if="variant.beforeUrl">
-            <CardProofImage :src="variant.beforeUrl" :alt="alt('Avant')" :ratio="ratio(sel.device)" :stale="stale" />
+            <CardProofImage :src="variant.beforeUrl" :alt="alt('Avant')" :ratio="ratio(sel.device)" :stale="stale" :gallery="gallery" />
             <figcaption><b>Avant</b></figcaption>
           </figure>
           <figure>
-            <CardProofImage :src="variant.afterUrl" :alt="alt('Après')" :ratio="ratio(sel.device)" :stale="stale" :pinning="commenting && !stale" @pin="onPin">
+            <CardProofImage :src="variant.afterUrl" :alt="alt('Après')" :ratio="ratio(sel.device)" :stale="stale" :gallery="gallery" :pinning="commenting && !stale" @pin="onPin">
               <button v-for="p in pins" :key="p.id" type="button" class="pin" :style="{ left: `${p.x}%`, top: `${p.y}%` }" :aria-label="`Repère ${p.n} : ${p.text}`" :title="p.text" @click.stop>{{ p.n }}</button>
             </CardProofImage>
             <figcaption><b>Après</b> · <span class="mono">{{ key.shortCommit }}</span></figcaption>
@@ -178,8 +183,8 @@ const ageOf = (min?: number) => (min === undefined ? "" : ` · ${min < 1 ? "à l
         </div>
         <figure v-else class="one" :data-device="sel.device">
           <div class="slider">
-            <CardProofImage :src="variant.beforeUrl!" :alt="alt('Avant')" :ratio="ratio(sel.device)" :stale="stale" />
-            <div class="top" :style="{ clipPath: `inset(0 0 0 ${pct}%)` }"><CardProofImage :src="variant.afterUrl" :alt="alt('Après')" :ratio="ratio(sel.device)" :pinning="commenting && !stale" @pin="onPin" /></div>
+            <CardProofImage :src="variant.beforeUrl!" :alt="alt('Avant')" :ratio="ratio(sel.device)" :stale="stale" :gallery="gallery" />
+            <div class="top" :style="{ clipPath: `inset(0 0 0 ${pct}%)` }"><CardProofImage :src="variant.afterUrl" :alt="alt('Après')" :ratio="ratio(sel.device)" :gallery="gallery" :pinning="commenting && !stale" @pin="onPin" /></div>
             <span class="handle" :style="{ left: `${pct}%` }" aria-hidden="true" />
             <button v-for="p in pins" :key="p.id" type="button" class="pin" :style="{ left: `${p.x}%`, top: `${p.y}%` }" :aria-label="`Repère ${p.n} : ${p.text}`" :title="p.text" @click.stop>{{ p.n }}</button>
           </div>

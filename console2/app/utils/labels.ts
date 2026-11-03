@@ -126,6 +126,11 @@ export const L = {
     // Bande d'étapes
     strip: { title: "Étapes de la carte", caption: "Étapes", totals: "Totaux", time: "Temps", humanWait: "attente humaine", tokens: "Tokens", cost: "Coût",
       removeFocus: "Retirer le focus sur cette étape", openStep: (s: string) => `Ouvrir l'étape « ${s} »` },
+    // Visionneuse des captures de preuve (proposition 2026-11-03-d9) : l'image à sa taille naturelle, zoom et déplacement.
+    zoom: { open: (alt: string) => `Agrandir : ${alt}`, magnifier: "Agrandir la capture", title: "Visionneuse de capture",
+      zoomIn: "Zoomer", zoomOut: "Dézoomer", fit: "Ajuster", fitHint: "L'image entière dans la fenêtre", actual: "Taille réelle", close: "Fermer la visionneuse",
+      prev: "Capture précédente", next: "Capture suivante", count: (i: number, n: number) => `${i} sur ${n}`,
+      hint: (many: boolean) => `Glisser pour se déplacer · molette ou + / − pour zoomer${many ? " · ← / → capture suivante" : ""} · Échap pour fermer` },
   },
   // Releases : liste, portes et leurs écrans. Les libellés qui viennent des données (titres, directions, constats) restent ceux de la source.
   // Le courrier du Directeur (lot F1) : les conversations avec le maestro et les départements (page Conversations). Les libellés sont ceux de la console v1 ;
