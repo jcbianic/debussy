@@ -703,7 +703,7 @@ function paceTitle(p) {
 }
 function paceSelector() {
   const now = paceNow(), dis = busy.pause ? "disabled" : "";
-  return `<span class="pace ${now}" role="radiogroup" aria-label="Rythme de la Guildery"
+  return `<span class="pace" data-pace="${now}" role="radiogroup" aria-label="Rythme de la Guildery"
       title="${now === "custom" ? "Consigne de budget sur mesure (Réglages › Budget) : choisis un rythme pour la remplacer" : ""}">
     ${PACE.map(([k, l]) => `<button role="radio" class="pc-${k}" aria-checked="${now === k}" aria-label="${l}" ${dis} onclick="setPace('${k}')"
       title="${esc(paceTitle(k))}">${ico(k)}<span class="hide-m">${k === "pause" && now === "pause" && halt() ? esc(halt().label) : l}</span></button>`).join("")}

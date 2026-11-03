@@ -130,7 +130,7 @@ button.bnew:hover{filter:brightness(.96)}
 .pace .pc-pause[aria-checked="true"]{background:var(--bad-soft);color:var(--bad)}
 .pace .pc-play[aria-checked="true"]{background:var(--ok-soft);color:var(--ok)}
 .pace .pc-ff[aria-checked="true"]{background:var(--warn-soft);color:var(--warn)}
-.pace.custom{border-style:dashed}
+.pace[data-pace="custom"]{border-style:dashed}
 .statepanel{position:fixed;z-index:15;top:calc(var(--hdrh, 60px) + 8px);right:max(12px,calc((100% - 1400px) / 2 + 16px));width:min(420px,calc(100% - 24px));
   padding:8px 16px 16px;box-shadow:var(--shadow-2);max-height:calc(100vh - var(--hdrh, 60px) - 24px);overflow-y:auto}
 .panel.statepanel{background:var(--glass-top)}
