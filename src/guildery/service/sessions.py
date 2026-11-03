@@ -60,6 +60,7 @@ from guildery.service._cloud import Cloud
 from guildery.service._followups import Control, Followups, run_shell
 from guildery.service._spawn_queue import SpawnQueue
 from guildery.service.ledger import Ledger
+from guildery.service.switches import Switches
 
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 STEPS = 200                 # /api/session?id= of bin/console: the last 200 steps...
@@ -549,8 +550,7 @@ class Sessions:
     def _snapshot(self) -> limits.Snapshot:
         """What the limits read: the flag files, the quota (as Ledger reads it), guildery.conf's lists."""
         s = self._settings
-        flags = {name: _first_line((self._home / rel).read_text(errors="replace"))
-                 for name, rel in limits.FLAG_FILES.items() if (self._home / rel).is_file()}
+        flags = Switches(self._home, s, self._runtime).flags()
         q = self._ledger.quota()
         reading = None
         if q.week is not None and q.fetched_at is not None:

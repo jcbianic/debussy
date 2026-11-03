@@ -55,7 +55,7 @@ def instance_prs(p: Pass, x: Ports) -> None:
     seen = p.mtime(stamp)
     if p.followup:
         return p.step("3' instance-prs: skipped (--followup)")
-    if (p.home / "operating/NO_IMPROVE").exists():
+    if p.switches.on("NO_IMPROVE"):
         return p.step("3' instance-prs: skipped (operating/NO_IMPROVE)")
     if seen is None or p.tick_at - seen >= every * 60 - 30:
         p.step(f"3' instance-prs: due (every {every} min)")

@@ -35,6 +35,7 @@ from typing import Callable, Iterator, Optional, Sequence
 from guildery.repository.host import Host
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import StateStore
+from guildery.service.switches import Switches
 
 _NUM = re.compile(r"[0-9]+([.][0-9]+)?")
 _DIGITS = re.compile(r"[0-9]+")
@@ -276,14 +277,10 @@ def _drain(q: "SpawnQueue", *, dry: bool, usage_rc: Callable[[], int], spawn: Ca
         def held(why_held: str) -> None:
             step(f"{n} waiting, {role} held ({waited} min): {why_held}")
 
-        pause = Path(q._settings.get("PAUSE_FILE") or q._home / "operating/PAUSE")
-        hard = Path(q._settings.get("HARDSTOP_FILE") or q._runtime / "quota.hardstop")
-        if (q._home / "operating/NO_BUILD").exists():
-            return held("chantiers off (operating/NO_BUILD)")
-        if pause.exists():
-            return held("operating/PAUSE")
-        if hard.exists():
-            return held("quota hard-stop (runtime/quota.hardstop)")
+        sw = Switches(q._home, q._settings, q._runtime)
+        for flag in ("NO_BUILD", "PAUSE", "HARDSTOP"):
+            if sw.on(flag):
+                return held(sw.refusal(flag))
         rc = usage_rc()
         if rc != 0:
             return held(f"usage check rc={rc}")

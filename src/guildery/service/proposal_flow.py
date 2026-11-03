@@ -36,6 +36,7 @@ from ..repository.git import Git, GitError
 from ..repository.github import Github, GithubError
 from ..repository.settings import Settings
 from ..repository.state_store import StateStore
+from .switches import Switches
 
 PARIS = ZoneInfo("Europe/Paris")
 BOARD_KEEP_DAYS = 30   # landed (studies excepted) and closed cards stay this long
@@ -166,6 +167,7 @@ class ProposalFlow:
                  clock: Callable[[], datetime] | None = None):
         self._home, self._store, self._settings, self._git, self._github = Path(home), store, settings, git, github
         self._wake, self._warn = wake, warn
+        self._switches = Switches(self._home, settings)
         self._clock = clock or (lambda: datetime.now(PARIS))
         self._lock = threading.RLock()   # one answer or idea at a time: the guard and the write do not cross
         self._landed: dict[str, str] = {}                  # improve run id -> its landing time (final)
@@ -723,12 +725,11 @@ class ProposalFlow:
         return f"{day}-d{n}"
 
     def _paused(self) -> bool:
-        return (self._home / "operating/NO_IMPROVE").exists()
+        return self._switches.on("NO_IMPROVE")
 
     def _off_msg(self) -> str:
         """The refusal while operating/NO_IMPROVE holds: its motif is the file's first line."""
-        motif = next(iter((self._store.read("operating/NO_IMPROVE") or "").strip().splitlines()), "").strip()
-        return "auto-amélioration en pause (operating/NO_IMPROVE)" + (f" : {motif}" if motif else "")
+        return self._switches.refusal("NO_IMPROVE")
 
     # ------------------------------------------------------------- contexts
 

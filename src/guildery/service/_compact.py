@@ -26,6 +26,7 @@ from typing import Callable
 from zoneinfo import ZoneInfo
 
 from guildery.repository.github import GithubError
+from guildery.service.switches import Switches
 
 PARIS = ZoneInfo("Europe/Paris")
 MODES = ("daily", "weekly", "production")
@@ -210,14 +211,13 @@ class Compact:
         operating/NO_IMPROVE the weekly and production passes write proposals, so they run none (daily, a review with no
         proposal, is unchanged); the production analyst's timer pass also follows its cadence."""
         skip = ""
-        if Path(self._s.get("HARDSTOP_FILE") or self.runtime / "quota.hardstop").exists():
+        sw = Switches(self._state, self._s, self.runtime)
+        if sw.on("HARDSTOP"):
             skip = "quota hard-stop"
-        if Path(self._s.get("PAUSE_FILE") or self._state / "operating/PAUSE").exists():
+        if sw.on("PAUSE"):
             skip = "paused"
-        no_improve = self._state / "operating/NO_IMPROVE"
-        if not skip and no_improve.exists() and mode in ("weekly", "production"):
-            motive = next((ln.strip() for ln in no_improve.read_text(errors="replace").splitlines() if ln.strip()), "")
-            skip = "auto-amélioration en pause (operating/NO_IMPROVE)" + (f" : {motive}" if motive else "")
+        if not skip and sw.on("NO_IMPROVE") and mode in ("weekly", "production"):
+            skip = sw.refusal("NO_IMPROVE")
         if not skip and mode == "production" and not manual:
             skip = self._cadence()
         return skip

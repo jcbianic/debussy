@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Callable
 
 from guildery.domain.limits import FLAG_FILES
+from guildery.service.switches import Switches
 from guildery.repository import host as host_port
 from guildery.repository.state_store import PARIS, StateStore
 
@@ -96,8 +97,8 @@ def enabled(name: str) -> bool:
 
 def halted() -> str | None:
     """« en pause » ou « arrêt de quota » (la même lecture que halt() de la page de la v1), sinon None."""
-    h = _home()
-    return "en pause" if (h / FLAGS["pause"]).exists() else "arrêt de quota" if (h / FLAG_FILES["HARDSTOP"]).exists() else None
+    sw = Switches(_home())
+    return "en pause" if sw.on("PAUSE") else "arrêt de quota" if sw.on("HARDSTOP") else None
 
 
 def _only(raw: dict, fields: tuple[str, ...]) -> None:
@@ -153,7 +154,7 @@ def switch_set(raw: dict) -> dict:
         raise Refused(400, refusal("invalid", "enabled : true ou false", "enabled"))
     with _lock:
         # Un geste déjà fait n'écrit rien (la v1 réécrirait le drapeau et son horodatage). « Reprendre » a un effet tant que l'arrêt de quota dure.
-        if enabled(name) == on and not (name == "pause" and on and (_home() / FLAG_FILES["HARDSTOP"]).exists()):
+        if enabled(name) == on and not (name == "pause" and on and Switches(_home()).on("HARDSTOP")):
             raise Refused(409, refusal("conflict", ALREADY[(name, on)]))
         _write(lambda: _set_switch(name, on))
     return {"task": name}
@@ -162,7 +163,7 @@ def switch_set(raw: dict) -> dict:
 def _set_switch(name: str, on: bool) -> None:
     _write_flag(name, not on)
     if name == "pause" and on:   # « Reprendre » lève aussi l'arrêt dur du quota (bin/tick l'a posé)
-        (_home() / FLAG_FILES["HARDSTOP"]).unlink(missing_ok=True)
+        Switches(_home()).path("HARDSTOP").unlink(missing_ok=True)
         _wake()
     elif name == "verify" and on:
         _kick_verify()

@@ -26,6 +26,7 @@ from typing import Any, Callable, Mapping, TextIO
 
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import PARIS, StateStore
+from guildery.service.switches import Switches
 
 STEP_SLOW_S = 30
 _STAMP = re.compile(r"[0-9]{8}T[0-9]{6}")
@@ -45,6 +46,7 @@ class Pass:
         self.inbox = Path(g("INBOX") or self.home / "bridge/inbox")
         self.outbox = Path(g("OUTBOX") or self.home / "bridge/outbox")
         self.mailboxes = Path(g("MAILBOXES") or self.runtime / "mailboxes")
+        self.switches = Switches(self.home, settings, self.runtime)
         self.exported: dict[str, str] = {}
         self._step_clock = self.runtime / "tick.step"
 

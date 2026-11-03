@@ -49,14 +49,13 @@ def drive_state(p: Pass, x: Ports, decision: str, reason: str, drive: str = "", 
 
 
 def pause(p: Pass, x: Ports) -> bool:
-    pause_file = Path(p.settings.get("PAUSE_FILE") or p.home / "operating/PAUSE")
-    hardstop = Path(p.settings.get("HARDSTOP_FILE") or p.runtime / "quota.hardstop")
-    if pause_file.exists():
+    pause_file, hardstop = p.switches.path("PAUSE"), p.switches.path("HARDSTOP")
+    if p.switches.on("PAUSE"):
         p.step("3 pause: operating/PAUSE present")
         p.log("paused")
         drive_state(p, x, "paused", p.head(pause_file))
         return True
-    if hardstop.exists():
+    if p.switches.on("HARDSTOP"):
         p.step("3 pause: runtime/quota.hardstop present")
         p.log("stopped: quota hard-stop")
         drive_state(p, x, "hard-stop", p.head(hardstop))
@@ -66,7 +65,7 @@ def pause(p: Pass, x: Ports) -> bool:
 
 
 def build(p: Pass, x: Ports) -> None:
-    if (p.home / "operating/NO_BUILD").exists():
+    if p.switches.on("NO_BUILD"):
         p.export(no_build=1)
         return p.step("3' build: operating/NO_BUILD present (no release-step scan, no drive mail)")
     p.step("3' build: no operating/NO_BUILD")
@@ -83,7 +82,7 @@ def quota(p: Pass, x: Ports) -> bool:
     p.step(f"4 quota: usage check rc={rc} ({pace})")
     hard_pct = p.settings.get("WEEKLY_HARD_PCT")
     if rc == 3:
-        p.write(Path(p.settings.get("HARDSTOP_FILE") or p.runtime / "quota.hardstop"), f"quota hard-stop: {pace}\n")
+        p.write(p.switches.path("HARDSTOP"), f"quota hard-stop: {pace}\n")
         _notify(p, x, f"⛔ Guildery stopped — weekly quota ≥ {hard_pct}%: nothing starts until you resume "
                       f"(console « Reprendre », or RESUME). {pace}", "hard-stop: notify failed")
         p.log(f"hard-stop {pace}")

@@ -16,6 +16,8 @@ instruction, the lists of guildery.conf, the time) and asks:
       runtime/quota.hardstop then.
   budget_alert(cost_usd, alert_usd, alerted) -> bool
       a session past its alert amount, told once (bin/guildery's watcher).
+  flag_refusal(flag, motif) -> Refused
+      the refusal a held flag file gives (the one text every caller logs or answers).
 
 Where the rules come from (bash, to be ported onto this): bin/tick steps 3-4,
 bin/spawn-drain, bin/guildery spawn, bin/usage check, guildery.conf (budget
@@ -237,29 +239,43 @@ def _listed(allow_list, role: str, thread: str) -> bool:
     return any(role.startswith(p) or (p == "thread" and bool(thread)) for p in allow_list)
 
 
+_FLAG_REASONS = {
+    "PAUSE": "operating/PAUSE",
+    "HARDSTOP": "quota hard-stop (runtime/quota.hardstop)",
+    "NO_BUILD": "chantiers off (operating/NO_BUILD)",
+    "NO_IMPROVE": "auto-amélioration en pause (operating/NO_IMPROVE)",   # + " : <motif>"
+    "DISCORD_OFF": "Discord off (operating/DISCORD_OFF)",
+    "REMOTE_HOLD": "remote access cut (operating/REMOTE_HOLD)",
+}
+
+
+def flag_refusal(flag: str, motif: str = "") -> Refused:
+    """The refusal a held flag gives (FLAG_FILES name); NO_IMPROVE carries the file's motif."""
+    reason = _FLAG_REASONS[flag]
+    motif = motif.strip()
+    if flag == "NO_IMPROVE" and motif:
+        reason += f" : {motif}"
+    return Refused(reason, flag)
+
+
+def _held(snap: Snapshot, flag: str) -> Optional[Refused]:
+    return flag_refusal(flag, snap.flags[flag]) if flag in snap.flags else None
+
+
 def _improve_off(snap: Snapshot) -> Optional[Refused]:
-    if "NO_IMPROVE" not in snap.flags:
-        return None
-    motif = snap.flags["NO_IMPROVE"].strip()
-    return Refused("auto-amélioration en pause (operating/NO_IMPROVE)" + (f" : {motif}" if motif else ""), "NO_IMPROVE")
+    return _held(snap, "NO_IMPROVE")
 
 
 def _build_off(snap: Snapshot) -> Optional[Refused]:
-    if "NO_BUILD" in snap.flags:
-        return Refused("chantiers off (operating/NO_BUILD)", "NO_BUILD")
-    return None
+    return _held(snap, "NO_BUILD")
 
 
 def _paused(snap: Snapshot) -> Optional[Refused]:
-    if "PAUSE" in snap.flags:
-        return Refused("operating/PAUSE", "PAUSE")
-    return None
+    return _held(snap, "PAUSE")
 
 
 def _hardstop_file(snap: Snapshot) -> Optional[Refused]:
-    if "HARDSTOP" in snap.flags:
-        return Refused("quota hard-stop (runtime/quota.hardstop)", "HARDSTOP")
-    return None
+    return _held(snap, "HARDSTOP")
 
 
 def _quota(p: Pace) -> Optional[Refused]:
@@ -284,7 +300,7 @@ def _spawn(a: Action, snap: Snapshot) -> Optional[Refused]:
         if r:
             return r
     if "PAUSE" in snap.flags and (a.queued or not _listed(snap.pause_allow, a.role, a.thread)):
-        return Refused("operating/PAUSE", "PAUSE")
+        return _paused(snap)
     r = _hardstop_file(snap)
     if r:
         return r
@@ -331,15 +347,14 @@ def _module(a: Action, snap: Snapshot) -> Optional[Refused]:
 
 
 def _discord(a: Action, snap: Snapshot) -> Optional[Refused]:
-    if "DISCORD_OFF" in snap.flags:
-        return Refused("Discord off (operating/DISCORD_OFF)", "DISCORD_OFF")
+    r = _held(snap, "DISCORD_OFF")
+    if r:
+        return r
     return _module(Action("module", name="discord"), snap)
 
 
 def _remote(a: Action, snap: Snapshot) -> Optional[Refused]:
-    if "REMOTE_HOLD" in snap.flags:
-        return Refused("remote access cut (operating/REMOTE_HOLD)", "REMOTE_HOLD")
-    return None
+    return _held(snap, "REMOTE_HOLD")
 
 
 def _unknown_kind(a: Action, snap: Snapshot) -> Optional[Refused]:

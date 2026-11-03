@@ -14,6 +14,7 @@ from typing import Annotated, Literal
 from pydantic import StringConstraints
 
 from guildery.repository.state_store import PARIS, StateStore
+from guildery.service.switches import Switches
 
 from . import release_cmd_switch as rcs
 from . import releases
@@ -86,17 +87,25 @@ def _utc(s) -> str | None:
     return (d if d.tzinfo else d.replace(tzinfo=PARIS)).astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
-def _stop(path: Path) -> tuple[bool, str | None, str | None]:
-    try:
-        mtime = path.stat().st_mtime
-    except OSError:
+def _stop(home: Path, rel: str) -> tuple[bool, str | None, str | None]:
+    """(coupé, depuis, motif) du drapeau `rel` : la lecture des interrupteurs (`Switches`) quand `limits.FLAG_FILES` le connaît,
+    le fichier lu à la main pour NO_VERIFY, que la limite ne connaît pas."""
+    flag = next((n for n, r in FLAG_FILES.items() if r == rel), None)
+    if flag is not None:
+        h = Switches(home).held(flag)
+        mtime, text = (h.since, h.motif[:300]) if h is not None else (None, "")
+    else:
+        try:
+            mtime = (home / rel).stat().st_mtime
+        except OSError:
+            mtime = None
+        try:
+            text = ((home / rel).read_text(errors="replace").strip().splitlines() or [""])[0][:300] if mtime is not None else ""
+        except OSError:
+            text = ""
+    if mtime is None:
         return False, None, None
-    since = _utc(datetime.fromtimestamp(mtime, timezone.utc).isoformat())
-    try:
-        text = (path.read_text(errors="replace").strip().splitlines() or [""])[0][:300]
-    except OSError:
-        text = ""
-    return True, since, text or None
+    return True, _utc(datetime.fromtimestamp(mtime, timezone.utc).isoformat()), text or None
 
 
 def _level(lv) -> BudgetLevelView | None:
@@ -138,12 +147,12 @@ def view() -> SwitchesView:
     home = state_home()
     rows = []
     for name in SWITCHES:
-        off, since, text = _stop(home / rcs.FLAGS[name])
+        off, since, text = _stop(home, rcs.FLAGS[name])
         rows.append(SwitchView(name=name, enabled=enabled(name), since=since, text=text))
-    hs = _stop(home / FLAG_FILES["HARDSTOP"])
+    hs = _stop(home, FLAG_FILES["HARDSTOP"])
     lines = []
     for line in LINES:
-        off, since, text = _stop(home / rcs.FLAGS[line])
+        off, since, text = _stop(home, rcs.FLAGS[line])
         lines.append(LineView(line=line, label=LINE_LABELS[line], enabled=not off, since=since, text=text))
     lines += _release_lines()
     body = SwitchesView(rev="", at=now_iso(), switches=rows, hardstop=StopView(on=hs[0], since=hs[1], text=hs[2]),

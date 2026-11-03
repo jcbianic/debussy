@@ -40,7 +40,7 @@ from guildery.service._tick_pass import Pass, Ports
 def land(p: Pass, x: Ports) -> None:
     if p.followup:
         return p.step("2c land: skipped (--followup)")
-    if (p.home / "operating/NO_IMPROVE").exists():
+    if p.switches.on("NO_IMPROVE"):
         return p.step("2c land: skipped (operating/NO_IMPROVE)")
     p.step("2c land: the longest-waiting ready improve-* branch")
     _land_improvements(p, x)
@@ -191,7 +191,7 @@ def _land_improvements(p: Pass, x: Ports) -> None:
 def improve_queue(p: Pass, x: Ports) -> None:
     if p.followup:
         return
-    if (p.home / "operating/NO_IMPROVE").exists():
+    if p.switches.on("NO_IMPROVE"):
         return p.step("2c improve-queue: skipped (operating/NO_IMPROVE)")
     pool = x.sessions.pool()
     if pool.queued <= 0:

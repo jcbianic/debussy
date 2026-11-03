@@ -45,6 +45,7 @@ PARIS = ZoneInfo("Europe/Paris")
 TREE = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(TREE / "src"))
 from guildery.domain.limits import FLAG_FILES   # noqa: E402  (where each flag file lives)
+from guildery.service.switches import Switches   # noqa: E402  (what the flag files say)
 TEMPLATE_REL = "departments/ops/prototypes/plomberie.html"
 AMBER_S = 3600                       # a queue whose oldest item waits longer: amber
 FIELDS = ("from", "to", "thread", "at", "via")
@@ -460,10 +461,10 @@ def dry_run(home: Path) -> dict:
 # ---------------------------------------------------------------- the snapshot
 
 FLAGS = (
-    ("PAUSE", FLAG_FILES["PAUSE"], "le tick s'arrête à l'étape 3 : aucun tour, aucun chantier"),
-    ("quota.hardstop", FLAG_FILES["HARDSTOP"], "arrêt dur du quota hebdo : le tick s'arrête à l'étape 3"),
-    ("NO_BUILD", FLAG_FILES["NO_BUILD"], "chantiers à l'arrêt : pas d'étape 5a', pas de drive (5c)"),
-    ("NO_IMPROVE", FLAG_FILES["NO_IMPROVE"], "auto-amélioration en pause : 2c sautée, rien n'atterrit"),
+    ("PAUSE", "PAUSE", "le tick s'arrête à l'étape 3 : aucun tour, aucun chantier"),
+    ("quota.hardstop", "HARDSTOP", "arrêt dur du quota hebdo : le tick s'arrête à l'étape 3"),
+    ("NO_BUILD", "NO_BUILD", "chantiers à l'arrêt : pas d'étape 5a', pas de drive (5c)"),
+    ("NO_IMPROVE", "NO_IMPROVE", "auto-amélioration en pause : 2c sautée, rien n'atterrit"),
 )
 
 
@@ -475,9 +476,11 @@ def snapshot(home: Path, now: float | None = None, dry: bool = True, systemd: bo
     lock = lock_holders(home / "runtime/tick.lock")
     sd = systemd_view(home, now) if systemd else {"read": False, "why": "--no-systemd"}
     flags = []
-    for fid, rel, effect in FLAGS:
-        t = mtime(home / rel)
-        flags.append({"id": fid, "path": rel, "present": t is not None, "since": iso(t), "effect": effect})
+    switches = Switches(home)
+    for fid, name, effect in FLAGS:
+        held = switches.held(name)
+        t = held.since if held is not None else None
+        flags.append({"id": fid, "path": FLAG_FILES[name], "present": t is not None, "since": iso(t), "effect": effect})
     flags.append({"id": "tick.lock", "path": "runtime/tick.lock", "present": bool(lock.get("held")),
                   "since": None, "pid": lock.get("pid"), "waiting": lock.get("waiting", 0),
                   "effect": "un passage tient le verrou : un tick régulier saute, un followup attend jusqu'à 5 min"})
