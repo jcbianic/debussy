@@ -9,7 +9,9 @@ A command that cannot start (not installed, not executable) is code 127 with an 
 from __future__ import annotations
 
 import subprocess
+import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Mapping, Optional
 
 
@@ -25,13 +27,47 @@ class Answer:
 
 
 def run(argv: "list[str]", *, input: Optional[str] = None, timeout: Optional[float] = None, cwd: Optional[str] = None,
-        env: Optional[Mapping[str, str]] = None) -> Answer:
-    """`argv` run with its stdin closed (or `input`), stdout and stderr captured as text."""
+        env: Optional[Mapping[str, str]] = None, log: "Path | str | None" = None, capture: bool = True) -> Answer:
+    """`argv` run with its stdin closed (or `input`), stdout and stderr captured as text. `log`: both appended to that file
+    instead (the answer's text is empty). `capture=False`: they go to the caller's own (the answer holds the code only)."""
+    handle = None
+    out = err = None
     try:
-        p = subprocess.run(argv, capture_output=True, text=True, errors="replace", input=input, timeout=timeout, cwd=cwd,
+        if log is not None:
+            handle = open(log, "a")
+            out, err = handle, subprocess.STDOUT
+        elif capture:
+            out = err = subprocess.PIPE
+        p = subprocess.run(argv, stdout=out, stderr=err, text=True, errors="replace", input=input, timeout=timeout, cwd=cwd,
                            env=None if env is None else dict(env), stdin=None if input is not None else subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
         return Answer(124)
     except OSError:
         return Answer(127)
+    finally:
+        if handle:
+            handle.close()
     return Answer(p.returncode, p.stdout or "", p.stderr or "")
+
+
+def race(argvs: "list[dict]", *, log: "Path | str", poll: float = 0.5) -> int:
+    """Start every command (each `{"argv", "cwd", "env"}`, its output appended to `log`) and wait for the FIRST to end: the
+    others are then stopped, and the exit code is 1 (what a unit of two processes means: either one dying fails the unit)."""
+    procs = []
+    with open(log, "a") as out:
+        try:
+            for spec in argvs:
+                procs.append(subprocess.Popen(spec["argv"], cwd=spec.get("cwd"), env=dict(spec["env"]) if spec.get("env") else None,
+                                              stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT))
+            while all(p.poll() is None for p in procs):
+                time.sleep(poll)
+        finally:
+            for p in procs:
+                if p.poll() is None:
+                    p.terminate()
+            for p in procs:
+                try:
+                    p.wait(10)
+                except subprocess.TimeoutExpired:
+                    p.kill()
+    return 1

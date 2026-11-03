@@ -3,12 +3,15 @@ checks of what is pushed, the events. No network, no notification (the Director'
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-from guildery.api.cli import sync as cli
 from .support import ROOT
+
+sys.path.insert(0, str(ROOT / "src"))
+from guildery.api.cli import sync as cli  # noqa: E402
 
 ENV = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
 

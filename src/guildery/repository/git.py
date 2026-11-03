@@ -16,6 +16,7 @@ only move detached heads. Nothing here runs `reset --hard`. Every failure is a `
 """
 from __future__ import annotations
 
+import shutil
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -63,9 +64,9 @@ class Git:
         out = self._run(*args).stdout
         return out.strip() if strip else out
 
-    def fetch(self, *refspecs: str) -> None:
-        """`git fetch -q origin <refspecs>`."""
-        self._run("fetch", "-q", "origin", *refspecs)
+    def fetch(self, *refspecs: str, prune: bool = False) -> None:
+        """`git fetch -q origin <refspecs>` (`--prune`: the remote-tracking refs of branches gone from origin go too)."""
+        self._run("fetch", "-q", *(("--prune",) if prune else ()), "origin", *refspecs)
 
     def branch(self) -> str:
         """The branch checked out here (`symbolic-ref -q --short HEAD`); "" when detached or not a repository."""
@@ -88,13 +89,21 @@ class Git:
             return f"{branch}: fast-forward to origin/{branch} refused ({text})"
         return ""
 
-    def worktree(self, path: str | Path, rev: str, *, branch: bool = False) -> Path:
+    def worktree(self, path: str | Path, rev: str, *, branch: bool = False, scrub: bool = False) -> Path:
         """A worktree of this checkout at `path`, detached at `rev` (on the branch `rev` with `branch=True`):
         created, or if it exists moved to `rev` (detached). A stale registration of a deleted folder is pruned.
-        Returns `path`."""
+        `scrub` (a deploy's throwaway worktree, never a developer's): an existing one is forced to `rev` and cleaned of
+        what git does not track (`checkout -f`, `clean -fdq`); a folder without a `.git` of its own is not a worktree
+        (git would reach the checkout around it): it is dropped and made again. Returns `path`."""
         path = Path(path)
+        if scrub and path.is_dir() and not (path / ".git").exists():
+            shutil.rmtree(path)
         if path.is_dir():
-            if not branch:
+            if scrub:
+                inner = Git(path, exe=self.exe, timeout=self.timeout)
+                inner._run("checkout", "-q", "--detach", "-f", rev)
+                inner._run("clean", "-fdq")
+            elif not branch:
                 Git(path, exe=self.exe, timeout=self.timeout).detach(rev)
             return path
         add = ["worktree", "add", "-q", *(() if branch else ("--detach",)), str(path), rev]
@@ -104,6 +113,11 @@ class Git:
             self._run("worktree", "prune")   # a registration whose folder was deleted
             self._run(*add)
         return path
+
+    def drop(self, path: str | Path) -> None:
+        """`git worktree remove --force <path>`: a worktree of this checkout and what is in it, gone (a deploy's, which
+        holds nothing of anyone's)."""
+        self._run("worktree", "remove", "--force", str(path))
 
     def detach(self, rev: str) -> None:
         """`git checkout -q --detach <rev>`."""
