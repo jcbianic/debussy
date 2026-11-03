@@ -7,6 +7,11 @@ GitHub, a `Git` on the product's checkout for the heads, the notes, the ledger a
 One read is: the open PRs (one GraphQL query), the release branches with their milestone, issues and PRs (open, merged, stacked), the auto lots and
 the deps lots, the roadmap; the merged ones are parked (`bridge/archives/<v>.release.json`, under the `runtime/archive.lock` flock, so two
 processes park a release once), and `runtime/console-gh.json` is rewritten with the others. A failed read keeps the last file and returns the error.
+
+`GhSync` keeps the read itself (`refresh`, `_read`, the proofs catalogue) and the hooks the tests replace (`_releases`, `_open_prs`, `_deps_open`,
+`_roadmap`, `_new_release_proposals`, `diff`); the work is in private parts that hold it as their owner (`self._o`): `_gh_releases` (open PRs and
+release branches), `_gh_lots` (auto and deps lots, roadmap), `_gh_facts` (heads, ledger, notes, proposals), `_gh_archive` (parking a merged
+release), `_gh_diff` (a PR's patch); `_gh_common` holds what they share.
 """
 from __future__ import annotations
 
@@ -34,10 +39,6 @@ PROOF_FOR = ("inklyne", "amélioration", "release", "notes")
 
 
 NO_PROOFS = {"version": 1, "axes": {}, "defaults": {}, "types": []}   # no usable operating/proofs.json: nothing is asked for
-
-
-def _one_line(s: Any, n: int = 160) -> str:
-    return re.sub(r"\s+", " ", str(s or "")).strip()[:n]
 
 
 def _proofs_check(d: Any) -> dict:
