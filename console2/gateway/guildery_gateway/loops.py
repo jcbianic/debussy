@@ -1,8 +1,7 @@
 """Les tâches de fond de la v1 (`watcher()` de bin/console), tenues par la passerelle quand la v1 ne tourne plus.
 
-Pourquoi ici : l'accès distant (`Remote`, `REMOTE.admit()`) vit déjà dans ce processus, et `ship-merge` y appelle déjà `refresh_gh`. Un seul
-objet `Remote`, un seul `GH_LOCK` (celui du module bin/console chargé une fois, v1.load()) : aucune règle n'est recopiée, seules les périodes
-de `watcher()` le sont.
+Pourquoi ici : l'audit de l'accès distant (`access.Audit`) vit déjà dans ce processus, et `ship-merge` y appelle déjà `ReleaseFlow.refresh`. Un seul audit,
+un seul verrou de lecture GitHub (celui de `GhSync`, dans le service) : aucune règle n'est recopiée, seules les périodes de `watcher()` le sont.
 
 Pilotage, `GATEWAY_LOOPS` (guildery.conf, défaut `off`) :
 - `off`  : rien ne tourne, aucun thread n'est même créé (état de la v1 seul écrivain, comme avant).
@@ -11,12 +10,12 @@ Pilotage, `GATEWAY_LOOPS` (guildery.conf, défaut `off`) :
   10 s). Un doute (svc muet, en échec, trop lent) vaut « la v1 tourne » : jamais deux écrivains par erreur.
 
 Fenêtre de recouvrement (honnête) : entre le redémarrage de la v1 et le constat suivant de la passerelle (10 s au plus) les deux peuvent tourner.
-Pour GitHub et les archives cela ne duplique rien (`archive()` idempotente, verrou de fichier, voir releases.guard) ; un `remote.cut`
+Pour GitHub et les archives cela ne duplique rien (l'archive est idempotente sous le flock `runtime/archive.lock`, celui de la v1 aussi) ; un `remote.cut`
 ou `remote.reopen` vu sur Discord peut être journalisé deux fois.
 
-Tâches (G1 : remote ; G2 : le reste), chacune dans son thread comme dans la v1 pour que GitHub ou le modèle, lents, ne retardent pas l'accès distant :
-remote = Remote.flush ; gh = refresh_gh (et archive() des releases fusionnées) ; summaries = relsum_auto ; pace = refresh_pace (bin/usage) ;
-gates = refresh_gates (portes d'une release fusionnée). Une erreur est gardée dans `/api/health` loops.errors, jamais propagée.
+Tâches, chacune dans son thread comme dans la v1 pour que GitHub ou le modèle, lents, ne retardent pas l'accès distant :
+remote = Audit.flush ; gh = ReleaseFlow.refresh (et l'archive des releases fusionnées) ; pace = bin/usage ; summaries = relsum_auto et gates = refresh_gates
+(ces deux-là restent ceux de la v1 : voir `_summaries`, `_gates`). Une erreur est gardée dans `/api/health` loops.errors, jamais propagée.
 
 Aucun thread ne tourne dans les tests ni au démarrage tant que `GATEWAY_LOOPS` n'est pas `auto` (lifespan : `LOOPS.start()` ne fait rien en `off`).
 """
@@ -30,7 +29,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Callable
 
-from . import journal, v1
+from . import access, journal, releases, v1
 
 UNIT = "guildery-console"
 TURN_S = 2.0            # un tour de la boucle (Remote.flush : chaque tour, comme watcher())
@@ -86,57 +85,44 @@ def _iso(t: float) -> str:
     return datetime.fromtimestamp(t, timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
-def reload_remote(m) -> None:
-    """À la prise de main : l'objet Remote de la passerelle a été construit au démarrage, la v1 a pu écrire runtime/remote.json depuis. On relit
-    le fichier DANS le même objet (un seul Remote, un seul verrou) ; l'usage compté ici (`admit`) pendant que la v1 tenait la main est gardé."""
-    fresh = m.Remote()
-    r = m.REMOTE
-    with r.lock:
-        mine = dict(r.last)
-        r.refused, r.recent, r.hold = fresh.refused, fresh.recent, fresh.hold
-        r.last = {n: max(fresh.last.get(n, 0), mine.get(n, 0)) for n in {*fresh.last, *mine}}
-        r.dirty = True   # le fusionné est réécrit au premier tour
-
-
 def _remote_tick() -> None:
     try:
-        v1.load().REMOTE.flush()
+        access.audit().flush()
     except OSError as e:   # comme watcher() : un disque plein ne tue pas la boucle
         raise RuntimeError(f"accès distant : {e}") from e
 
 
 def _takeover() -> None:
-    """La prise de main : la garde d'archive de ship-merge posée AVANT tout refresh_gh (une seule archive() idempotente dans ce processus,
-    la même sous le verrou de fichier que la v1), le cache GitHub relu comme au démarrage de la v1, l'accès distant relu."""
-    from . import releases
-    m = v1.load()
-    releases.guard_archive(m)
-    m.gh_cache_load()
-    reload_remote(m)
+    """La prise de main : le cache GitHub de la v1 n'est plus lu (ReleaseFlow écrit `runtime/console-gh.json` et le relit), l'audit de l'accès distant
+    relit `runtime/remote.json` (la v1 a pu l'écrire depuis le démarrage de la passerelle)."""
+    access.audit().reload()
 
 
 def _gh() -> None:
-    """Une lecture de GitHub (archive() des releases fusionnées, cache runtime/console-gh.json). `GH_LOCK` est celui de ship-merge : une lecture
-    en cours rend la suivante muette (refresh_gh ne bloque jamais)."""
-    from . import releases
-    v1.load().refresh_gh()
-    releases.forget()
+    """Une lecture de GitHub (ReleaseFlow.refresh : releases, lots, feuille de route, archive des fusionnées, cache runtime/console-gh.json). Une lecture en cours
+    (celle de ship-merge, d'« Actualiser ») rend la suivante muette ; l'erreur de GitHub est celle du cache (`gh_error` de la v1), pas celle de la boucle."""
+    releases.refresh(wait=False)
 
 
 def _summaries() -> None:
-    """Les résumés de release (appel au modèle), sous les règles de la v1 : ni en pause, ni en mode frugal, ni au-dessus du rythme de la semaine."""
-    from . import releases
-    v1.load().relsum_auto()
+    """Les résumés de release (appel au modèle), sous les règles de la v1 : ni en pause, ni en mode frugal, ni au-dessus du rythme de la semaine.
+    PAS PORTÉ : `relsum_auto` reste celui de bin/console (aucun service ne porte l'appel d'un modèle seul), sur le cache que ReleaseFlow vient d'écrire."""
+    m = v1.load()
+    m.gh_cache_load()
+    m.relsum_auto()
     releases.forget()
 
 
 def _pace() -> None:
-    """Le quota : `bin/usage` met à jour runtime/usage.json, que quota.py lit (Snapshot.quota)."""
-    v1.load().refresh_pace()
+    """Le quota : `bin/usage` met à jour runtime/usage.json, que quota.py lit (Snapshot.quota). Une erreur de lancement n'est pas une erreur de la boucle."""
+    try:
+        subprocess.run([str(v1.state_home() / "bin/usage")], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        pass
 
 
 def _gates() -> None:
-    from . import releases
+    """Les portes d'une release fusionnée. PAS PORTÉ : `gates_open` et `refresh_gates` restent ceux de bin/console (la page publiée, le message de la conversation)."""
     m = v1.load()
     if recs := m.gates_open():
         m.refresh_gates(recs)

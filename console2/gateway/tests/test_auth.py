@@ -35,15 +35,15 @@ def clean(monkeypatch, capsys):
     monkeypatch.setattr(m, "notify_bg", NOTICES.append)       # bin/notify ne part jamais d'un test
     NOTICES.clear()
     m.AUTH_FILE.unlink(missing_ok=True)
-    saved = (dict(m.REMOTE.last), list(m.REMOTE.recent), dict(m.REMOTE.refused), dict(m.REMOTE.pending))
+    access.reset()   # un audit neuf
     files = {p: p.read_bytes() for p in HOME.rglob("*") if p.is_file()}
     yield
-    for p in [p for p in HOME.rglob("*") if p.is_file() and p not in files]:   # l'audit remote.refused de la v1 : rendu tel quel
+    for p in [p for p in HOME.rglob("*") if p.is_file() and p not in files]:   # l'audit remote.refused : rendu tel quel
         p.unlink()
     for p, data in files.items():
         p.write_bytes(data)
     m.AUTH_FILE.unlink(missing_ok=True)
-    m.REMOTE.last, m.REMOTE.recent, m.REMOTE.refused, m.REMOTE.pending = saved
+    access.reset()
 
 
 @pytest.fixture()

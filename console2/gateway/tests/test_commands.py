@@ -36,9 +36,10 @@ def restore():
 
 @pytest.fixture()
 def wakes(monkeypatch):
-    """wake() lance guildery-tick.service : ici, il compte seulement."""
+    """wake_tick() lance guildery-tick.service par le Host de la passerelle : ici, il compte seulement."""
+    from guildery_gateway import release_cmd_switch
     calls = []
-    monkeypatch.setattr(v1.load(), "wake", lambda: calls.append(1))
+    monkeypatch.setattr(release_cmd_switch, "_wake", lambda: calls.append(1))
     return calls
 
 
@@ -298,11 +299,11 @@ def test_authorised_device_writes_unless_the_access_is_cut(client):
     assert len(written()) == 1
 
 
-def test_access_checks_the_v1_functions_without_counting_use():
-    m = v1.load()
+def test_access_checks_the_rules_without_counting_use():
+    from guildery_gateway import access
     assert commands.access("127.0.0.1") == "" and commands.access("::1") == "" and commands.access("::ffff:192.168.1.5") == ""
     assert commands.access("10.9.9.9") != ""
-    assert m.REMOTE.refused == {} and m.REMOTE.recent == []   # admit() aurait compté et journalisé
+    assert access.audit().refused == {} and access.audit().recent == []   # admit() aurait compté et journalisé
 
 
 def test_client_ip_rules():

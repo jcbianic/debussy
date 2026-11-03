@@ -1,6 +1,6 @@
 """Le ProposalFlow de la passerelle (guildery.service.proposal_flow) : un par état lu, construit sur les ports du dépôt.
 
-`gh` est celui du PATH (GhCli) ; le réveil du tick et le journal des contextes inutilisables sont ceux de la passerelle.
+`gh` est celui du PATH (GhCli) ; le réveil du tick (le Host de la passerelle) et le journal des contextes inutilisables sont ceux de la passerelle.
 `reset()` oublie l'instance (les caches d'événements et de PR avec elle) : les tests.
 """
 from __future__ import annotations
@@ -30,8 +30,8 @@ def settings() -> Settings:
 def wake() -> None:
     """Réveille le tick (l'enveloppe unique du réveil : launchctl kickstart ou systemctl --user start guildery-tick.service).
     Pour l'instant celui de la v1 ; repository/host.py la remplacera."""
-    from . import v1
-    v1.load().wake()
+    from . import release_cmd_switch   # à l'appel : release_cmd_switch importe des modules qui importent celui-ci
+    release_cmd_switch.wake_tick()
 
 
 def get() -> ProposalFlow:

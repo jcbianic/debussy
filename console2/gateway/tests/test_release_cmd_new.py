@@ -57,9 +57,9 @@ def fake(tmp_path, monkeypatch, wakes):
     monkeypatch.setenv("FAKE_GH_DIR", str(d))
     import shutil
     assert shutil.which("gh") == str(gh)
-    m = v1.load()
+    from guildery.service.release_flow import ReleaseFlow
     refreshed = []
-    monkeypatch.setattr(m, "refresh_gh", lambda: refreshed.append(1))
+    monkeypatch.setattr(ReleaseFlow, "refresh", lambda self, wait=True: refreshed.append(1) or "")
     rel.reset()
     rel.forget()
     yield type("F", (), {"dir": d, "refreshed": refreshed, "set": lambda self, name, v: (d / name).write_text(json.dumps(v)),

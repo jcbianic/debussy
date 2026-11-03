@@ -157,6 +157,14 @@ def account(monkeypatch):
     (HOME / "runtime/usage.json").unlink(missing_ok=True)
 
 
+@pytest.fixture(autouse=True)
+def no_real_tick(monkeypatch):
+    """Jamais le vrai tick : le Host de la passerelle (release_cmd_switch.host(), d'où part `wake_tick`) est un faux, ses appels dans `.calls`."""
+    from guildery.repository.host_fake import FakeHost
+    from guildery_gateway import release_cmd_switch
+    monkeypatch.setattr(release_cmd_switch, "HOST", FakeHost())
+
+
 @pytest.fixture(scope="session")
 def state_home() -> Path:
     return HOME

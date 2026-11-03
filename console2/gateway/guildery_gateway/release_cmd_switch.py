@@ -23,7 +23,7 @@ from guildery.domain.limits import FLAG_FILES
 from guildery.repository import host as host_port
 from guildery.repository.state_store import PARIS, StateStore
 
-from . import conf, mail, v1
+from . import conf, mail, releases, v1
 from .commands import Refused, refusal
 DUPLICATE_S = 30   # la même commande dans ce délai : double clic, refusée (conflict)
 
@@ -74,6 +74,11 @@ def host() -> host_port.Host:
 def _wake() -> None:
     """Le tick maintenant, par son service (systemd ou launchd), sans attendre ; jamais une erreur pour l'écriture qui le demande."""
     host().start("guildery-tick.service")
+
+
+def wake_tick() -> None:
+    """Le tick maintenant, pour les autres modules de la passerelle (releases, flow, loops) : le même Host que les interrupteurs."""
+    _wake()
 
 
 def _write_flag(name: str, off: bool) -> None:
@@ -211,8 +216,8 @@ def _refresh(task: str, label: str, run: Callable[[], None]) -> Callable[[dict],
 
 
 def _gh_refresh() -> None:
-    """La relecture de GitHub : l'acte de la v1 (le cache des releases, en fil détaché)."""
-    v1.load().act("/api/refresh", {})
+    """La relecture de GitHub : ReleaseFlow.refresh (le cache des releases), en fil détaché ; une lecture déjà en cours la laisse muette, comme dans la v1."""
+    threading.Thread(target=lambda: releases.refresh(wait=False), daemon=True).start()
 
 
 def _level(raw, key: str) -> dict:

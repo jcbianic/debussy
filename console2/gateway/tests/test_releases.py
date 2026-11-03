@@ -231,18 +231,18 @@ def test_the_diff_validates_ctx_checks_the_release_and_reports_a_missing_diff(cl
     r = client.get("/api/release/1.4.0/pr/12/diff")   # pas de dépôt local dans l'état factice : le diff est absent
     assert r.status_code == 404 and "error" in r.json()
     calls = []
-    from guildery_gateway import v1
-    monkeypatch.setattr(v1.load(), "pr_diff", lambda n, ctx: calls.append((n, ctx)) or {"n": n, "ctx": ctx, "files": [{"path": "a", "hunks": []}]})
+    from guildery.service._gh_sync import GhSync
+    monkeypatch.setattr(GhSync, "diff", lambda self, n, ctx: calls.append((n, ctx)) or {"n": n, "ctx": ctx, "files": [{"path": "a", "hunks": []}]})
     ok = client.get("/api/release/1.4.0/pr/12/diff?ctx=fn")
     assert ok.status_code == 200 and ok.json()["files"][0]["path"] == "a" and calls == [(12, "fn")]
 
 
 def test_a_huge_diff_is_capped(client, cache, monkeypatch):
-    from guildery_gateway import v1
+    from guildery.service._gh_sync import GhSync
     cache([open_release()])
     monkeypatch.setattr(rel, "DIFF_CAP", 300)
     files = [{"path": f"f{i}", "hunks": [{"header": "@@", "lines": [{"t": "+", "text": "x" * 100}]}]} for i in range(5)]
-    monkeypatch.setattr(v1.load(), "pr_diff", lambda n, ctx: {"n": n, "ctx": ctx, "files": files})
+    monkeypatch.setattr(GhSync, "diff", lambda self, n, ctx: {"n": n, "ctx": ctx, "files": files})
     d = client.get("/api/release/1.4.0/pr/12/diff").json()
     assert d["truncated"] is True and 1 <= len(d["files"]) < 5 and d["omitted"] == 5 - len(d["files"])
 

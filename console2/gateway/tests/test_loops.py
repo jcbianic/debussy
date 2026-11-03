@@ -6,7 +6,7 @@ import time
 import pytest
 
 from conftest import HOME
-from guildery_gateway import journal, loops, v1
+from guildery_gateway import access, journal, loops, v1
 from guildery_gateway.loops import Loops, Task, due
 
 REMOTE_HOLD = HOME / "operating/REMOTE_HOLD"
@@ -153,23 +153,30 @@ def test_owner_change_is_journaled_once(auto, capfd):
     assert len(lines) == 1 and lines[0].endswith("owner=gateway was=v1")
 
 
-# --- l'accès distant, sur l'état factice, avec le vrai Remote de la v1 ------------------------------------------------------------------
+# --- l'accès distant, sur l'état factice, avec le vrai Audit de la passerelle -------------------------------------------------------------
+
+TEL = "192.168.27.99"      # un appareil autorisé (operating/remote-devices.json) : hors LAN_NET, donc distant
+STRANGER = "203.0.113.9"
+STATE = HOME / "runtime/remote.json"
+
 
 @pytest.fixture()
 def remote(auto, monkeypatch):
-    m = v1.load()
-    for p in (m.REMOTE_HOLD, m.REMOTE_STATE, HOME / "operating/remote-devices.json"):
+    access.reset()
+    for p in (REMOTE_HOLD, STATE, HOME / "operating/remote-devices.json"):
         p.unlink(missing_ok=True)
-    r = m.REMOTE
-    saved = (dict(r.last), r.hold, r.dirty, dict(r.refused), list(r.recent), dict(r.pending))
-    r.hold, r.last, r.dirty, r.refused, r.recent, r.pending = None, {}, False, {}, [], {}
-    monkeypatch.setattr(m, "devices", lambda: {"10.8.0.2": "tel"})
-    monkeypatch.setattr(m, "client", lambda ip: (ip, not ip.startswith("192.168.1.")))
+    (HOME / "operating").mkdir(exist_ok=True)
+    (HOME / "operating/remote-devices.json").write_text(json.dumps({TEL: "tel"}))
     (HOME / "memory/log/events").mkdir(parents=True, exist_ok=True)
-    yield m
-    for p in (m.REMOTE_HOLD, m.REMOTE_STATE):
+    journal_before = {p: p.read_bytes() for p in EVENTS.glob("*.jsonl")}
+    yield access.audit()
+    for p in (REMOTE_HOLD, STATE, HOME / "operating/remote-devices.json"):
         p.unlink(missing_ok=True)
-    r.last, r.hold, r.dirty, r.refused, r.recent, r.pending = saved
+    for p in EVENTS.glob("*.jsonl"):   # le journal rendu tel quel (les événements d'accès ne sont pas ceux des autres tests)
+        p.unlink()
+    for p, data in journal_before.items():
+        p.write_bytes(data)
+    access.reset()
 
 
 def events(kind):
@@ -179,58 +186,54 @@ def events(kind):
     return out
 
 
-def takeover(m):
-    """Une passerelle qui vient de prendre la main, avec les vraies tâches (Remote.flush) et le vrai rechargement de l'état."""
+def takeover():
+    """Une passerelle qui vient de prendre la main, avec les vraies tâches (Audit.flush) et le vrai rechargement de l'état."""
     clock, svc = Clock(time.time()), Svc(up=False)
-    lp = Loops(clock=clock, active=svc, sync=True, tasks={"remote": loops.default_tasks()["remote"]}, on_takeover=[lambda: loops.reload_remote(v1.load())])
+    lp = Loops(clock=clock, active=svc, sync=True, tasks={"remote": loops.default_tasks()["remote"]}, on_takeover=[loops._takeover])
     lp.step(); clock.t += 11
     assert lp.step() == {"remote"} and lp.owner == "gateway"
     return lp, clock
 
 
 def test_a_cut_made_on_discord_is_logged_once_and_state_is_saved(remote):
-    m = remote
     REMOTE_HOLD.parent.mkdir(exist_ok=True)
     REMOTE_HOLD.write_text("remote off by Director via Discord\n")   # REMOTE OFF, la v1 arrêtée
     before = len(events("remote.cut"))
-    lp, clock = takeover(m)
+    lp, clock = takeover()
     assert len(events("remote.cut")) == before + 1 and events("remote.cut")[-1]["by"] == "discord"
-    assert m.REMOTE_STATE.exists() and json.loads(m.REMOTE_STATE.read_text())["hold"]["by"] == "discord"
-    assert m.REMOTE.admit("10.8.0.2") == "closed"
+    assert STATE.exists() and json.loads(STATE.read_text())["hold"]["by"] == "discord"
+    assert remote.admit(TEL) == "closed"
     clock.t += 2
     lp.step(); clock.t += 2; lp.step()
     assert len(events("remote.cut")) == before + 1     # une seule fois
     REMOTE_HOLD.unlink()   # REMOTE ON
     clock.t += 2; lp.step()
-    assert events("remote.reopen")[-1]["by"] == "discord" and m.REMOTE.admit("10.8.0.2") == ""
+    assert events("remote.reopen")[-1]["by"] == "discord" and remote.admit(TEL) == ""
 
 
 def test_a_device_in_use_is_saved_by_the_loop(remote):
-    m = remote
-    assert m.REMOTE.admit("10.8.0.2") == ""     # /api/access : l'appareil entre sans ouverture, l'usage est compté dans ce processus
-    takeover(m)
-    saved = json.loads(m.REMOTE_STATE.read_text())
+    assert remote.admit(TEL) == ""     # /api/access : l'appareil entre sans ouverture, l'usage est compté dans ce processus
+    takeover()
+    saved = json.loads(STATE.read_text())
     assert saved["last"]["tel"] > time.time() - 60   # et enfin écrit (admit() ne fait que marquer)
 
 
 def test_takeover_rereads_what_the_v1_wrote_meanwhile(remote):
-    m = remote
-    m.REMOTE_STATE.parent.mkdir(exist_ok=True)
-    m.REMOTE_STATE.write_text(json.dumps({"last": {"tel": time.time()}, "refused": {"1.2.3.4": {"count": 3, "last": "x"}}, "recent": [], "hold": None}))
-    takeover(m)
-    assert m.REMOTE.refused["1.2.3.4"]["count"] == 3 and m.REMOTE.last["tel"] > time.time() - 60
+    STATE.parent.mkdir(exist_ok=True)
+    STATE.write_text(json.dumps({"last": {"tel": time.time()}, "refused": {"1.2.3.4": {"count": 3, "last": "x"}}, "recent": [], "hold": None}))
+    takeover()
+    assert remote.refused["1.2.3.4"]["count"] == 3 and remote.last["tel"] > time.time() - 60
 
 
-def test_refusals_due_are_written_by_the_loop(remote, monkeypatch):
-    m = remote
+def test_refusals_due_are_written_by_the_loop(remote):
     t0 = time.time()
-    monkeypatch.setattr(m.time, "time", lambda: t0)
-    assert m.REMOTE.admit("203.0.113.9") == "unknown" and m.REMOTE.admit("203.0.113.9") == "unknown"
-    before = [e["count"] for e in events("remote.refused") if e["ip"] == "203.0.113.9"]
+    remote._clock = lambda: t0
+    assert remote.admit(STRANGER) == "unknown" and remote.admit(STRANGER) == "unknown"
+    before = [e["count"] for e in events("remote.refused") if e["ip"] == STRANGER]
     assert before[-1:] == [1]   # la première tout de suite, la seconde attend la minute
-    monkeypatch.setattr(m.time, "time", lambda: t0 + 61)
-    takeover(m)
-    assert [e["count"] for e in events("remote.refused") if e["ip"] == "203.0.113.9"] == before + [1]
+    remote._clock = lambda: t0 + 61
+    takeover()
+    assert [e["count"] for e in events("remote.refused") if e["ip"] == STRANGER] == before + [1]
 
 
 def test_loop_thread_does_not_delay_startup(monkeypatch):

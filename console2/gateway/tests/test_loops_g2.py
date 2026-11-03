@@ -1,5 +1,5 @@
 """G2 : les tâches GitHub, archives, quota, portes et résumés tenues par la passerelle (loops.py). Faux `gh` (celui de test_release_cmd_ship), faux `bin/usage`,
-horloge et svc simulés. Rien n'est écrit hors de l'état factice."""
+horloge et svc simulés. Rien n'est écrit hors de l'état factice. (GitHub et les archives : ReleaseFlow.refresh ; les portes et les résumés : encore la v1.)"""
 import json
 import os
 import stat
@@ -15,6 +15,7 @@ from test_commands import wakes  # noqa: F401
 
 from conftest import HOME
 from guildery_gateway import loops, v1
+from guildery_gateway import releases as rel
 from guildery_gateway.loops import Loops, Task
 
 USAGE = '''#!/bin/sh
@@ -81,7 +82,6 @@ def runs(log):
 
 
 def test_gh_archives_a_merged_release_once_and_rewrites_the_cache(world, auto, usage):
-    m = v1.load()
     (world.fake / "merged").write_text("1")                    # GitHub dit : fusionnée dans main
     clock = Clock()
     lp = gateway_loops(clock)
@@ -90,7 +90,6 @@ def test_gh_archives_a_merged_release_once_and_rewrites_the_cache(world, auto, u
     assert (archive_dir() / f"{VERSION}.release.json").exists()
     assert (archive_dir() / f"{VERSION}.request").read_text() == "\n"
     assert (HOME / "runtime/console-gh.json").exists()
-    assert getattr(m.archive, "_ship_guard", False)             # la garde de ship-merge, posée avant le premier refresh_gh
     first = (archive_dir() / f"{VERSION}.release.json").read_bytes()
     (archive_dir() / f"{VERSION}.request").unlink()             # le post-mortem a consommé la demande
     for _ in range(3):                                          # d'autres passages, dont un sur une lecture périmée
@@ -101,27 +100,22 @@ def test_gh_archives_a_merged_release_once_and_rewrites_the_cache(world, auto, u
     assert (archive_dir() / f"{VERSION}.release.json").read_bytes() == first
 
 
-def test_gh_and_a_concurrent_ship_merge_leave_one_archive(world, auto, usage, monkeypatch):
-    """Le verrou GitHub est partagé : un refresh de la boucle pendant un merge est muet (GH_LOCK pris), puis une seule archive."""
-    m = v1.load()
+def test_gh_and_a_concurrent_ship_merge_leave_one_archive(world, auto, usage, wakes):
+    """Le verrou de lecture est partagé : un refresh de la boucle pendant un merge est muet (verrou pris), puis une seule archive."""
     clock = Clock()
     lp = gateway_loops(clock)
-    calls = []
-    monkeypatch.setattr(m, "wake", lambda: calls.append(1))
     world.stale_merged = True
-    assert m.GH_LOCK is v1.load().GH_LOCK
-    m.GH_LOCK.acquire()                     # un ship-merge est en train de lire GitHub
+    busy = rel.flow()._sync._busy
+    busy.acquire()                           # un ship-merge est en train de lire GitHub
     try:
         lp.step()
         assert not (archive_dir() / f"{VERSION}.release.json").exists() and world.fetches == 0
     finally:
-        m.GH_LOCK.release()
-    from guildery_gateway import releases as rel
-    rel.guard_archive(m)
-    m.refresh_gh()                          # le ship-merge range...
+        busy.release()
+    assert rel.refresh() == ""               # le ship-merge range...
     clock.t += 121
-    lp.step()                               # ... la boucle repasse sur une lecture périmée
-    assert calls == [1] and (archive_dir() / f"{VERSION}.release.json").exists()
+    lp.step()                                # ... la boucle repasse sur une lecture périmée
+    assert wakes == [1] and (archive_dir() / f"{VERSION}.release.json").exists()
 
 
 def test_list_of_releases_follows_the_cache(world, auto, usage, client):
@@ -138,16 +132,15 @@ def test_pace_calls_bin_usage_every_300_s_only(world, auto, usage):
     clock = Clock()
     lp = gateway_loops(clock)
     lp.step()
-    n = len([l for l in runs(usage) if l == "--json"])
+    n = len([l for l in runs(usage) if l == ""])
     assert n == 1                                    # premier passage : dû
     for dt in (60, 120, 100):                        # 280 s au total
         clock.t += dt if dt != 100 else 100
         lp.step()
-    assert len([l for l in runs(usage) if l == "--json"]) == 1
+    assert len([l for l in runs(usage) if l == ""]) == 1
     clock.t += 21                                    # > 300 s depuis le dernier
     lp.step()
-    assert len([l for l in runs(usage) if l == "--json"]) == 2
-    assert v1.load().CACHE["pace"] == "pace ok"
+    assert len([l for l in runs(usage) if l == ""]) == 2
 
 
 def test_open_gate_calls_gates_pass_and_closed_ones_do_not(world, auto, usage, monkeypatch):
@@ -175,8 +168,9 @@ def test_summaries_follow_the_v1_rules(world, auto, usage, monkeypatch):
     generated = []
     monkeypatch.setattr(m, "relsum_generate", lambda v: generated.append(v))
     rel_ = gh_release("1.7.0")
-    monkeypatch.setitem(m.CACHE, "gh", [rel_])
-    monkeypatch.setattr(m, "refresh_gh", lambda: None)     # on n'étudie ici que la règle des résumés
+    (HOME / "runtime").mkdir(exist_ok=True)
+    (HOME / "runtime/console-gh.json").write_text(json.dumps({"gh": [rel_]}))   # ce que la dernière lecture a écrit : les résumés le relisent
+    monkeypatch.setattr(rel, "refresh", lambda wait=True: "")     # on n'étudie ici que la règle des résumés
     monkeypatch.setattr(m, "budget_mode", lambda k: "normal")
     clock = Clock()
 
@@ -214,16 +208,20 @@ def test_summaries_follow_the_v1_rules(world, auto, usage, monkeypatch):
 
 
 def test_github_down_is_in_health_and_keeps_the_cache(world, auto, usage, monkeypatch):
-    m = v1.load()
-    monkeypatch.setitem(m.CACHE, "gh", [gh_release("1.7.0")])
-    def down(open_prs):
+    from guildery.service._gh_sync import GhSync
+    good = json.dumps({"gh": [gh_release("1.7.0")]})
+    (HOME / "runtime").mkdir(exist_ok=True)
+    (HOME / "runtime/console-gh.json").write_text(good)
+
+    def down(self, open_prs):
         raise RuntimeError("gh: HTTP 502")
-    monkeypatch.setattr(m, "fetch_releases", down)
+    monkeypatch.setattr(GhSync, "_releases", down)
     clock = Clock()
     lp = gateway_loops(clock)
     lp.step()
-    assert m.CACHE["gh"] == [gh_release("1.7.0")] and "502" in m.CACHE["gh_error"]
-    assert lp.errors == {}      # refresh_gh garde son erreur (CACHE) : la boucle n'a pas échoué
+    wait_idle()
+    assert (HOME / "runtime/console-gh.json").read_text() == good and "502" in rel.refresh()
+    assert lp.errors == {}      # ReleaseFlow.refresh garde son erreur (celle du cache) : la boucle n'a pas échoué
 
 
 def test_a_task_that_raises_lands_in_health_errors(auto, monkeypatch):
@@ -271,7 +269,7 @@ def test_slow_task_runs_in_its_own_thread_and_does_not_double_start(auto):
 
 def test_two_processes_never_duplicate(world, auto, usage, tmp_path):
     """Deux passerelles (deux vrais processus, mêmes fichiers) en `auto` + un faux `svc` partagé : tant que la « v1 » est active aucune n'écrit ;
-    la v1 arrêtée, les deux voient « inactive », et chacune lance sa boucle : le verrou de fichier d'archive() et le GH_LOCK de chaque processus
+    la v1 arrêtée, les deux voient « inactive », et chacune lance sa boucle : le verrou de fichier de l'archive et le verrou de lecture de chaque processus
     font qu'il n'y a qu'un enregistrement, une seule demande de post-mortem, un seul `wake`."""
     svc = tmp_path / "svc"
     state = tmp_path / "svc.code"
@@ -281,20 +279,18 @@ def test_two_processes_never_duplicate(world, auto, usage, tmp_path):
     out = tmp_path / "out"
     code = f'''
 import json, sys, time
-from guildery_gateway import v1, loops, releases as s
-m = v1.load()
-m.wake = lambda: print("WAKE", flush=True)
+from guildery.service._gh_sync import GhSync
+from guildery_gateway import loops, release_cmd_switch as sw
+sw._wake = lambda: print("WAKE", flush=True)
 rel = json.loads({json.dumps(json.dumps(merged_rel()))})
-m.fetch_releases = lambda open_prs: ([rel], ["{VERSION}"])
-m.open_release_prs = lambda: []
-m.deps_open = lambda prs: []
-m.new_release_proposals = lambda v: None
-m.fetch_roadmap = lambda prs: None
-m.CACHE["security_t"] = time.time()
+GhSync._releases = lambda self, open_prs: ([rel], {{"taken": ["{VERSION}"]}})
+GhSync._open_prs = lambda self: []
+GhSync._deps_open = lambda self, prs: []
+GhSync._new_release_proposals = lambda self, v: None
+GhSync._roadmap = lambda self, prs: None
 loops.OWNER_TTL_S = 0.2
 loops.TURN_S = 0.1
 lp = loops.Loops(tasks={{"gh": loops.Task(loops._gh), "remote": loops.Task(lambda: None)}})
-lp.on_takeover = [loops._takeover]
 lp.start()
 time.sleep(6)
 lp.stop()

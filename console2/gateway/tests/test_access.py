@@ -5,7 +5,7 @@ import json
 import pytest
 from conftest import HOME
 
-from guildery_gateway import v1
+from guildery_gateway import access, v1
 
 VPN = "192.168.27.99"
 LAN = "192.168.1.42"
@@ -18,16 +18,15 @@ def tree() -> dict[str, str]:
 
 @pytest.fixture(autouse=True)
 def clean():
-    m = v1.load()
+    access.reset()   # un audit neuf (il relit runtime/remote.json)
     before = tree()
     contents = {p: p.read_bytes() for p in HOME.rglob("*") if p.is_file()}
-    saved = (dict(m.REMOTE.last), list(m.REMOTE.recent), dict(m.REMOTE.refused), dict(m.REMOTE.pending))
     yield
     for rel in set(tree()) - set(before):
         (HOME / rel).unlink()
-    for p, data in contents.items():   # le journal du jour reçoit `remote.refused` (l'audit de la v1) : rendu tel quel
+    for p, data in contents.items():   # le journal du jour reçoit `remote.refused` (l'audit) : rendu tel quel
         p.write_bytes(data)
-    m.REMOTE.last, m.REMOTE.recent, m.REMOTE.refused, m.REMOTE.pending = saved
+    access.reset()
 
 
 @pytest.fixture()
@@ -55,11 +54,11 @@ def events() -> str:
 
 def test_loopback_and_lan_are_allowed_without_any_write(client):
     before = tree()
-    m = v1.load()
+    a = access.audit()
     for ip in ("127.0.0.1", "::1", "::ffff:127.0.0.1", LAN):
         r = ask(client, ip)
         assert r.status_code == 200 and r.json()["allow"] is True and r.json()["remote"] is False, ip
-    assert tree() == before and m.REMOTE.last == {} and m.REMOTE.recent == []   # ni audit ni usage pour le LAN
+    assert tree() == before and a.last == {} and a.recent == []   # ni audit ni usage pour le LAN
 
 
 def test_vpn_client_not_listed_is_refused_and_audited(client):
@@ -67,7 +66,7 @@ def test_vpn_client_not_listed_is_refused_and_audited(client):
     j = r.json()
     assert r.status_code == 200 and j["allow"] is False and j["status"] == 403 and j["reason"] == "unknown"
     assert f"Appareil non autorisé ({VPN})" in j["message"]
-    assert "remote.refused" in events()   # l'audit normal de la v1 (admit)
+    assert "remote.refused" in events()   # l'audit normal (Audit.admit)
 
 
 def test_vpn_client_listed_is_allowed_without_any_opening_and_counted(client):
@@ -75,7 +74,7 @@ def test_vpn_client_listed_is_allowed_without_any_opening_and_counted(client):
     assert not (HOME / "operating/REMOTE_ON").exists()
     j = ask(client, VPN).json()
     assert j["allow"] is True and j["remote"] is True and j["login"] == "required"   # puis le login, comme la v1
-    assert "telephone" in v1.load().REMOTE.last   # l'usage de l'appareil est compté, comme dans la v1
+    assert "telephone" in access.audit().last   # l'usage de l'appareil est compté, comme dans la v1
 
 
 def test_remote_hold_cuts_a_listed_device_until_removed(client):

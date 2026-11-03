@@ -25,7 +25,7 @@ def fresh(monkeypatch):
     calls = {"quota": 0, "gh": 0}
     monkeypatch.setattr(sw, "HOST", FakeHost())
     monkeypatch.setattr(sw, "_usage_refresh", lambda: calls.__setitem__("quota", calls["quota"] + 1))
-    monkeypatch.setattr(m, "refresh_gh", lambda *a, **k: calls.__setitem__("gh", calls["gh"] + 1))
+    monkeypatch.setattr(sw, "_gh_refresh", lambda: calls.__setitem__("gh", calls["gh"] + 1))
     monkeypatch.setattr(sw, "_kick_verify", lambda: calls.__setitem__("verify", calls.get("verify", 0) + 1))
     yield calls
     sw._recent.clear()
@@ -113,7 +113,7 @@ def test_wake_is_refused_while_halted_and_writes_nothing():
     assert r.status_code == 409 and "à l'arrêt" in r.json()["error"]["message"] and tree() == before and sw.HOST.calls == []
 
 
-def test_the_rereads_call_the_v1_acts_once_per_window(fresh):
+def test_the_rereads_are_done_once_per_window(fresh):
     assert cmd("quota-reread").status_code == 200 and fresh["quota"] == 1
     assert cmd("quota-reread").status_code == 409 and fresh["quota"] == 1
     assert cmd("gh-refresh").status_code == 200 and fresh["gh"] == 1
