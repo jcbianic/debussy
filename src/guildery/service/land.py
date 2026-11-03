@@ -306,7 +306,7 @@ class Land:
         rc, out, t0 = 0, "", 0.0
         for attempt in (1, 2):
             t0 = self._monotonic()
-            rc, out = run_merged([str(exe), "--fast", *files], wt)
+            rc, out = run_merged([str(exe), "--fast", *files], wt, {**self._env, "GUILDERY_TEST_PRIORITY": "land"})
             if not (rc > 128 and attempt == 1):
                 break
             ld.warn(f"bin/test killed by a signal (exit {rc}), running it again")

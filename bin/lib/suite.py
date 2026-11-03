@@ -42,6 +42,9 @@ import time
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import testqueue  # noqa: E402
+
 ROOT = Path.cwd()
 DURATIONS = ROOT / "bin/lib/test-durations.json"
 IMPACT = ROOT / "tests/impact.json"
@@ -206,7 +209,7 @@ def run_unit(u, tmp_root):
     if stopping.is_set():
         return u
     tmp = tempfile.mkdtemp(prefix="gt", dir=tmp_root)
-    env = dict(os.environ, TMPDIR=tmp)
+    env = dict(os.environ, TMPDIR=tmp, GUILDERY_TEST_QUEUE="off")   # a nested bin/test already runs inside this run's slot
     t0 = time.monotonic()
     p = subprocess.Popen(u.cmd(), cwd=ROOT, env=env, stdin=subprocess.DEVNULL,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
@@ -318,11 +321,15 @@ def main():
             fast_note = f"bin/test: fast run, {len(picked)} of {len(units)} units ({len(files)} file(s) touched)"
             units = picked
     units.sort(key=lambda u: -u.est)
+    slot = testqueue.acquire(testqueue.priority_of())   # one run at a time on the machine; the wait is not the run's time
+    t0 = time.monotonic()
     tmp_root = tempfile.mkdtemp(prefix="gts")
     try:
         schedule(units, a.jobs, tmp_root)
     finally:
         shutil.rmtree(tmp_root, True)
+        if slot:
+            slot.release()
     secs = time.monotonic() - t0
 
     done = [u for u in units if u.rc is not None]

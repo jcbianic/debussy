@@ -37,10 +37,10 @@ def signal_aware(code: int) -> int:
     return 128 - code if code < 0 else code
 
 
-def run_merged(argv: "list[str]", cwd: "Path | str") -> "tuple[int, str]":
+def run_merged(argv: "list[str]", cwd: "Path | str", env: "dict[str, str] | None" = None) -> "tuple[int, str]":
     """Run a command with stderr into stdout (what `2>&1` captured): (shell-style exit code, the text)."""
     try:
-        p = subprocess.run(argv, cwd=str(cwd), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        p = subprocess.run(argv, cwd=str(cwd), env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                            text=True, errors="replace")
     except OSError as e:
         return 127, str(e)

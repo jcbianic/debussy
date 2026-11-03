@@ -43,7 +43,7 @@ def run_full(ld: Landing, sha: str, monotonic: Callable[[], float] = time.monoto
         rc, out, t0 = 0, "", monotonic()
         for attempt in (1, 2):
             t0 = monotonic()
-            rc, out = run_merged([str(dirp / "bin/test")], dirp)
+            rc, out = run_merged([str(dirp / "bin/test")], dirp, {**ld.env, "GUILDERY_TEST_PRIORITY": "full"})
             log.write_text(out)
             if not (rc > 128 and attempt == 1):
                 break
