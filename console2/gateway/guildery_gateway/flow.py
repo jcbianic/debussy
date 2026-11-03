@@ -13,21 +13,16 @@ from pathlib import Path
 from guildery.repository.channel import Discord
 from guildery.repository.git import Git
 from guildery.repository.github import GhCli
-from guildery.repository.settings import Settings
 from guildery.repository.state_store import StateStore
 from guildery.service.proposal_flow import ProposalFlow
 
 from . import journal
-from .paths import CODE_ROOT, state_home
+from .conf import settings   # noqa: F401 (re-exported: callers say flow.settings())
+from .paths import state_home
 
 GH_TIMEOUT_S = 30
 _lock = threading.Lock()
 _flow: ProposalFlow | None = None
-
-
-def settings() -> Settings:
-    """guildery.conf du code, évalué pour l'état (INSTANCE_DIR, ENGINE_REPO, workers.json…), relu à chaque appel."""
-    return Settings.load(CODE_ROOT, environ={**os.environ, "GUILDERY_HOME": str(state_home())})
 
 
 def _env_file(path: str) -> dict[str, str]:
