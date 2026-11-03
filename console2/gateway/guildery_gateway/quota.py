@@ -1,7 +1,7 @@
 """Snapshot.quota (contract/instance.ts QuotaView) : lecture de caches, jamais d'actualisation.
 
 Sources (MAPPING.md § 9) :
-- la mesure : `quota()` de la v1, c'est-à-dire `runtime/usage.json` tel que `bin/usage` l'a laissé. Ce module n'appelle PAS `bin/usage`
+- la mesure : `Ledger.quota()` (guildery.service.ledger), c'est-à-dire `runtime/usage.json` tel que `bin/usage` l'a laissé. Ce module n'appelle PAS `bin/usage`
   (même sans `refresh`, il va chercher la mesure au réseau quand son cache est périmé) : c'est la v1 (watcher) ou le tick qui le fait, ou,
   avec GATEWAY_LOOPS=auto et la v1 arrêtée, loops.py (tâche `pace`, toutes les 300 s) ;
 - le compte : `claude auth status --json` (le compte local de Claude Code, un seul), lancé par `conn_run` de la v1,
@@ -19,6 +19,11 @@ import re
 import threading
 import time
 from datetime import datetime, timezone
+
+from guildery.repository.git import Git
+from guildery.repository.settings import Settings
+from guildery.repository.state_store import StateStore
+from guildery.service.ledger import Ledger
 
 from . import v1
 from .models import QuotaAccountView, QuotaLimitView, QuotaView, QuotaWindowView
@@ -86,38 +91,28 @@ def account_view() -> QuotaAccountView:
                             organization=shown(one(d.get("orgName"), 200)), subscription=one(d.get("subscriptionType"), 40))
 
 
-def _iso(epoch) -> str | None:
-    return datetime.fromtimestamp(epoch, timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z") if isinstance(epoch, (int, float)) else None
+def ledger() -> Ledger:
+    """Le grand livre de l'état lu (guildery.service.ledger) : quota, statistiques ; reconstruit à chaque appel, la conf et les budgets se relisent."""
+    home = v1.state_home()
+    return Ledger(StateStore(home), Settings.load(home), home=home, git=Git(home, timeout=10))
 
 
-def _window(w: dict) -> tuple[QuotaWindowView | None, bool]:
-    """(la fenêtre, périmée ?) d'après le cache de la v1. Une fenêtre dont la réinitialisation est passée ne dit plus rien
-    (bin/usage `fresh` la tient pour périmée de même) ; une fenêtre sans date de réinitialisation n'a pas commencé."""
-    u, at = w.get("utilization"), v1.load().parse_ts(w.get("resets_at")) if w.get("resets_at") else None
-    if not isinstance(u, (int, float)) or isinstance(u, bool):
-        return None, False
-    if at is None:
-        return None, False
-    if at <= datetime.now(timezone.utc):
-        return None, True
-    return QuotaWindowView(percent=round(float(u), 1), resetsAt=at.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")), False
+def _iso(d: datetime | None) -> str | None:
+    return d.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z") if d is not None else None
 
 
 def quota_view() -> QuotaView | None:
     """None quand ni la mesure ni le compte ne sont connus (la console annonce alors que le cœur ne mesure pas le quota)."""
-    q = v1.load().quota()
+    q = ledger().quota()
     acct = account_view()
-    five, five_stale = _window(q.get("five_hour") or {})
-    week, week_stale = _window(q.get("week") or {})
-    probed = _iso(q.get("fetched_at"))
+    probed = _iso(q.fetched_at)
     error = None
     if probed is None:
         error = "aucune mesure du quota en cache (runtime/usage.json)"
-    elif five_stale or week_stale:
+    elif q.five_hour_stale or q.week_stale:
         error = "mesure périmée : une fenêtre a été réinitialisée depuis la dernière sonde"
     if probed is None and not acct.known:
         return None
-    pairs = ((q.get("week") or {}, week), (q.get("five_hour") or {}, five))
-    raw, win = next(((r, v) for r, v in pairs if isinstance(r.get("locked_reason"), str) and r["locked_reason"].strip()), ({}, None))
-    limit = QuotaLimitView(message=raw["locked_reason"].strip()[:300], resetsAt=win.resetsAt if win else None) if raw else None
-    return QuotaView(account=acct, fiveHour=five, sevenDay=week, probedAt=probed, error=error, limit=limit)
+    window = lambda w: QuotaWindowView(percent=w.percent, resetsAt=_iso(w.resets_at)) if w else None   # noqa: E731
+    limit = QuotaLimitView(message=q.locked.message, resetsAt=_iso(q.locked.resets_at)) if q.locked else None
+    return QuotaView(account=acct, fiveHour=window(q.five_hour), sevenDay=window(q.week), probedAt=probed, error=error, limit=limit)
