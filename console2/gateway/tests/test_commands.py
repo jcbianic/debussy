@@ -415,10 +415,9 @@ def test_problem_context_self_is_accepted_and_trimmed(client):
     assert r.status_code == 200 and meta(written()[0])[1].startswith("une idée") and card(client, r.json()["task"])["title"] == "une idée"
 
 
-def test_problem_in_a_declared_context_tags_the_idea_and_the_card(client, wakes, monkeypatch):
+def test_problem_in_a_declared_context_tags_the_idea_and_the_card(client, wakes, fake_gh):
     import shutil
     from guildery_gateway import production
-    monkeypatch.setattr(v1.load(), "gh", lambda *a, timeout=60: [])
     (HOME / "contexts").mkdir()
     (HOME / "contexts/tempo.json").write_text(json.dumps({"id": "tempo", "label": "Tempo", "repo": {"github": "acme/shop"}, "branches": {"pr_target": "staging"},
                                                           "workflow": {"steps": [{"id": "framing", "label": "Cadrage"}]}}))
@@ -460,8 +459,9 @@ def test_problem_twice_in_a_row_is_a_conflict_and_writes_once(client):
 
 
 def test_an_old_identical_idea_is_not_a_duplicate(client, monkeypatch):
+    from guildery.service.proposal_flow import ProposalFlow
     assert problem(client).status_code == 200
-    monkeypatch.setattr(commands, "DUPLICATE_IDEA_S", 0)
+    monkeypatch.setattr(ProposalFlow, "DUPLICATE_S", 0)
     assert problem(client).status_code == 200
     assert len(written()) == 2
 
@@ -484,9 +484,11 @@ def test_problem_off_lan_is_403_and_writes_nothing(client):
 
 
 def test_problem_unwritable_inbox_is_unavailable(client, monkeypatch):
-    def boom(path, d):
+    from guildery.repository.state_store import StateStore
+
+    def boom(self, path, doc, **kw):
         raise PermissionError(13, "Permission denied")
-    monkeypatch.setattr(v1.load(), "act", boom)
+    monkeypatch.setattr(StateStore, "write", boom)
     r = problem(client)
     assert r.status_code == 503 and r.json()["error"]["code"] == "unavailable"
 
@@ -522,39 +524,39 @@ def test_session_is_checked_after_access_and_loopback_is_exempt_when_bound_local
 
 
 # ── une carte d'un contexte de production (production.py) : lue sur GitHub, aucune commande ne l'atteint ──
-def test_commands_on_a_production_context_card_are_refused_and_create_nothing(client, wakes, monkeypatch):
+def test_commands_on_a_production_context_card_are_refused_and_create_nothing(client, wakes, fake_gh):
     import shutil
     from guildery_gateway import production
-    calls = []
-    monkeypatch.setattr(v1.load(), "gh", lambda *a, timeout=60: calls.append(a) or ([{"number": 8, "title": "PR", "createdAt": "2026-10-30T10:00:00Z", "url": "https://github.com/acme/shop/pull/8"}] if a[:2] == ("pr", "list") and "open" in a else []))
+    fake_gh.rows["open"] = [{"number": 8, "title": "PR", "createdAt": "2026-10-30T10:00:00Z", "url": "https://github.com/acme/shop/pull/8"}]
+    calls = fake_gh.calls
     (HOME / "contexts").mkdir()
     (HOME / "contexts/tempo.json").write_text(json.dumps({"id": "tempo", "label": "Tempo", "repo": {"github": "acme/shop"}, "branches": {"pr_target": "staging"},
                                                           "workflow": {"steps": [{"id": "framing", "label": "Cadrage"}, {"id": "review", "label": "Review"}]}}))
     production.forget()
     try:
         assert card(client, "gh-8")["step"] == "review"
-        n, before = len(calls), tree()
+        n, before = len(fake_gh.calls), tree()
         for body in ({"kind": "verdict", "task": "gh-8", "verdict": "validate"}, {"kind": "verdict", "task": "gh-8", "verdict": "reject"},
                      {"kind": "close", "task": "gh-8"}, {"kind": "retry", "task": "gh-8"}):
             r = post(client, body)
             assert r.json()["ok"] is False and r.json()["error"]["code"] in ("unsupported", "invalid"), (body, r.text)
         assert client.get("/api/card/gh-8").status_code == 404
-        assert len(calls) == n and written() == [] and tree() == before
-        assert not [a for a in calls if a[:2] not in (("issue", "list"), ("pr", "list"))]
+        assert len(fake_gh.calls) == n and written() == [] and tree() == before
+        assert not [a for a in fake_gh.calls if a[0] not in ("api", "pr") or "-X" in a]
     finally:
         shutil.rmtree(HOME / "contexts", ignore_errors=True)
         production.forget()
 
 
 # ── la fin du build d'une carte d'un contexte de production : sa PR sur GitHub lui donne son étape ──
-def test_a_context_card_takes_its_step_from_its_pr_and_the_pr_is_not_shown_twice(client, wakes, monkeypatch):
+def test_a_context_card_takes_its_step_from_its_pr_and_the_pr_is_not_shown_twice(client, wakes, fake_gh):
     import shutil
+    from datetime import datetime, timedelta, timezone
     from guildery_gateway import production
-    prs: list[dict] = []
+    day = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%d")   # la fenêtre des PR fusionnées est de 14 jours, depuis maintenant
 
-    def gh(*a, timeout=60):
-        return [r for r in prs if r["_state"] == a[a.index("--state") + 1]] if a[:2] == ("pr", "list") else []
-    monkeypatch.setattr(v1.load(), "gh", gh)
+    def prs(**rows):
+        fake_gh.rows.update({"open": [], "merged": [], "closed": [], **rows})
     (HOME / "contexts").mkdir()
     (HOME / "contexts/tempo.json").write_text(json.dumps({"id": "tempo", "label": "Tempo", "repo": {"github": "acme/shop"}, "branches": {"pr_target": "staging"},
         "workflow": {"steps": [{"id": s, "label": s} for s in ("framing", "review", "landing", "delivered", "rejected")]}}))
@@ -562,17 +564,17 @@ def test_a_context_card_takes_its_step_from_its_pr_and_the_pr_is_not_shown_twice
     try:
         pid = problem(client, "Le formulaire HealthLite est trop long", extra={"context": "tempo"}).json()["task"]
         assert card(client, pid)["step"] == "framing"
-        row = {"number": 42, "title": "HealthLite en une page", "createdAt": "2026-11-02T10:00:00Z", "mergedAt": "2026-11-02T12:00:00Z",
-               "closedAt": "2026-11-02T12:00:00Z", "url": "https://github.com/acme/shop/pull/42", "headRefName": f"{pid}-single-page"}
-        prs[:] = [dict(row, _state="open"), {"number": 43, "title": "Autre", "createdAt": "2026-11-02T09:00:00Z", "url": "https://github.com/acme/shop/pull/43",
-                                            "headRefName": "renovate/eslint", "_state": "open"}]
+        row = {"number": 42, "title": "HealthLite en une page", "createdAt": f"{day}T10:00:00Z", "mergedAt": f"{day}T12:00:00Z",
+               "closedAt": f"{day}T12:00:00Z", "url": "https://github.com/acme/shop/pull/42", "headRefName": f"{pid}-single-page"}
+        prs(open=[row, {"number": 43, "title": "Autre", "createdAt": f"{day}T09:00:00Z", "url": "https://github.com/acme/shop/pull/43",
+                        "headRefName": "renovate/eslint"}])
         production.forget()
         cards = client.get("/api/state").json()["cards"]
         c = next(x for x in cards if x["task"] == pid)
         assert c["step"] == "landing" and c["context"] == "tempo" and c["publishPr"] == {"url": row["url"]} and c["awaitingMerge"] is True
         assert [x["task"] for x in cards if x["task"].startswith("gh-")] == ["gh-43"]   # gh-42 is this card, shown once
         # fusionnée : livrée, plus « en attente de fusion »
-        prs[:] = [dict(row, _state="merged")]
+        prs(merged=[row])
         production.forget()
         c = card(client, pid)
         assert c["step"] == "delivered" and "awaitingMerge" not in c and c["publishPr"] == {"url": row["url"]}

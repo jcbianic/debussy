@@ -1,35 +1,44 @@
-"""Sur une carte « À valider » (stage `validate` de la v1), le verdict Valider de la console est la réponse `validate` de la v1, pas un `go` :
-un Go ne valide rien, la carte repartait « Go transmis » sans `land.valid` et n'avançait plus (2026-11-02-d1) ; Ajuster est un `refuse`."""
+"""Les verdicts de la console vont au ProposalFlow tels que la v1 les nomme (validate -> go, adjust -> reframe, reject et close -> close, later -> later) ;
+sur une carte « À valider » (stage `validate`), le Valider est une validation et l'Ajuster un refus, pas un `go` ni un `reframe` : un Go ne valide rien,
+la carte repartait « Go transmis » sans `land.valid` et n'avançait plus (2026-11-02-d1). Cette règle est celle du service (tests/guildery/test_proposal_flow.py,
+la classe Ux, et le domaine stage) : ici, ce que la passerelle lui passe et ce qu'elle rend d'un refus."""
 import pytest
 
-from guildery_gateway import commands, v1
+from guildery.service.proposal_flow import FlowRefused
+from guildery_gateway import commands, flow
 
 
-class V1:
-    def __init__(self, stage):
-        self.stage, self.sent = stage, []
+class Flow:
+    def __init__(self, refuse: FlowRefused | None = None):
+        self.refuse, self.sent = refuse, []
 
-    def messages(self): return []
-    def sessions(self): return []
-    def improvements(self, msgs, sess): return [{"id": "t1", "stage": self.stage, "run": None}]
+    def decide(self, card_id, verdict, note=""):
+        if self.refuse:
+            raise self.refuse
+        self.sent.append((card_id, verdict, note))
+        return "improve-t1" if verdict == "validate" else "m1"
 
-    def act(self, path, body):
-        self.sent.append(body["answer"])
-        return {"validated": "improve-t1"} if body["answer"] == "validate" else {"id": "m1"}
-
-
-def send(monkeypatch, stage, answer):
-    m = V1(stage)
-    monkeypatch.setattr(v1, "load", lambda: m)
-    commands.send_verdict("t1", answer, "une note")
-    return m.sent
+    def idea(self, text, context=""):
+        if self.refuse:
+            raise self.refuse
+        return "d1"
 
 
-@pytest.mark.parametrize("answer, sent", [("go", "validate"), ("reframe", "refuse"), ("close", "close")])
-def test_a_validate_card_takes_the_validation_answers(monkeypatch, answer, sent):
-    assert send(monkeypatch, "validate", answer) == [sent]
+@pytest.mark.parametrize("verdict, sent", [("validate", "go"), ("adjust", "reframe"), ("reject", "close"), ("later", "later")])
+def test_the_contract_verdicts_are_sent_as_the_v1_answers(monkeypatch, verdict, sent):
+    f = Flow()
+    monkeypatch.setattr(flow, "get", lambda: f)
+    task, answer, note = commands.parse_verdict({"kind": "verdict", "task": "t1", "verdict": verdict, "note": "une note"})
+    assert commands.send_verdict(task, answer, note) == "m1"
+    assert f.sent == [("t1", sent, "une note")]
 
 
-@pytest.mark.parametrize("answer", ["go", "reframe"])
-def test_a_framed_card_keeps_its_verdicts(monkeypatch, answer):
-    assert send(monkeypatch, "framed", answer) == [answer]
+@pytest.mark.parametrize("kind, status, code, field", [("invalid", 400, "invalid", "note"), ("conflict", 409, "conflict", None), ("unavailable", 503, "unavailable", None)])
+def test_a_refusal_of_the_service_is_a_receipt_with_its_kind(monkeypatch, kind, status, code, field):
+    monkeypatch.setattr(flow, "get", lambda: Flow(FlowRefused(kind, "pourquoi", field)))
+    with pytest.raises(commands.Refused) as e:
+        commands.send_verdict("t1", "go", "")
+    assert e.value.status == status and e.value.receipt == commands.refusal(code, "pourquoi", field)
+    with pytest.raises(commands.Refused) as e:
+        commands.send_idea("x")
+    assert e.value.status == status
