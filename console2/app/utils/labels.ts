@@ -119,7 +119,8 @@ export const L = {
   // L'extension Voix (guildery.service.voice) : dictée et lecture à voix haute.
   voice: { dictate: "Dicter", dictateStop: "Arrêter la dictée", transcribing: "Transcription…", listen: "Écouter ce message", listenStop: "Arrêter la lecture", preparing: "Préparation…",
     micDenied: "Micro refusé : autorise-le pour ce site dans le navigateur.", noMic: "Pas de micro (ou page non sécurisée : HTTPS ou localhost seulement).", empty: "Rien entendu.",
-    failed: "Voix en panne" },
+    failed: "Voix en panne", diagnose: "Diagnostiquer avec un agent",
+    diagnoseHint: "Ouvre une conversation avec AIOps, avec l'état et la sortie de l'installation. Il cherche la cause et propose le correctif (une carte à trancher, ou les commandes à lancer) : il n'installe rien lui-même." },
 
   mail: {
     nav: "Décisions", navSub: "Asks à trancher", title: "Décisions",

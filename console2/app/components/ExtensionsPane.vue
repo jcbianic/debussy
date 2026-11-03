@@ -1,7 +1,28 @@
 <script setup lang="ts">
 import type { ExtensionView } from "../../contract-guildery/extensions";
+import { deptSubject, newThreadId, sendCommand } from "~/utils/mail";
+import { voiceDiagnosis } from "~/utils/voiceDiagnosis";
 // Réglages › Extensions : les modules de l'instance lus au cœur, chacun allumé ou non. La voix dit ce qui est installé et lance son installation.
 const { view, error, canInstall, installing, install } = useExtensions();
+const mail = useMail();
+const router = useRouter();
+onMounted(() => { void mail.refresh(); });
+// Le diagnostic : une conversation avec AIOps (`ops`, qui tient la console et le tableau d'auto-amélioration), ouverte avec ce que la page sait.
+const AGENT = "ops";
+const canDiagnose = computed(() => mail.can("mail-send") && (mail.view.value?.recipients ?? []).some((r) => r.id === AGENT));
+const diagnosing = ref(false);
+async function diagnose(e: ExtensionView) {
+  if (!e.voice || diagnosing.value) return;
+  diagnosing.value = true;
+  failure.value = "";
+  const id = newThreadId(deptSubject(AGENT), new Date());
+  const b = sendCommand(AGENT, voiceDiagnosis(e.voice), id, { noteRequired: L.mail.empty, tooLong: L.mail.tooLong, empty: L.mail.empty });
+  const r = b.ok ? await mail.send(b.command, id) : null;
+  diagnosing.value = false;
+  if (!b.ok) failure.value = b.error;
+  else if (r && !r.ok) failure.value = `${L.mail.failed} · ${mail.said(r)}`;
+  else await router.push({ path: "/conversations", query: { t: id } });
+}
 const confirming = ref(false);
 const failure = ref("");
 const voix = (e: ExtensionView) => e.voice;
@@ -37,6 +58,10 @@ const mark = (ok: boolean) => (ok ? "installée" : "non installée");
             <UButton label="Annuler" color="neutral" variant="ghost" @click="confirming = false" />
           </template>
         </div>
+        <div v-if="canDiagnose && !(voix(e)!.dictation && voix(e)!.reading) && voix(e)!.setup.state !== 'running'" class="act">
+          <UButton :label="L.voice.diagnose" icon="i-lucide-message-square-more" color="neutral" variant="subtle" :loading="diagnosing" @click="diagnose(e)" />
+          <small class="note">{{ L.voice.diagnoseHint }}</small>
+        </div>
         <p v-if="failure" class="err" role="alert">{{ failure }}</p>
 
         <div v-if="voix(e)!.setup.state !== 'idle'" class="run" role="status">
@@ -58,7 +83,7 @@ const mark = (ok: boolean) => (ok ? "installée" : "non installée");
 .voice { display: flex; flex-direction: column; gap: 8px; max-width: 80ch; }
 .st { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13.5px; } .st b { color: var(--sk-ink3); } .st b[data-ok] { color: var(--sk-ok, #1a7f4b); }
 .note { margin: 0; font-size: 12.5px; color: var(--sk-ink3); } code { font-size: 12.5px; color: var(--sk-ink2); }
-.act { display: flex; gap: 8px; }
+.act { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .err { margin: 0; font-size: 12.5px; color: var(--sk-bad, #b3261e); }
 .run pre { margin: 6px 0 0; padding: 10px 12px; max-height: 220px; overflow: auto; background: var(--sk-sunk); border-radius: var(--sk-radius); font-size: 12px; white-space: pre-wrap; word-break: break-word; }
 </style>
