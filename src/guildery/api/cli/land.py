@@ -3,7 +3,9 @@ steps, the messages and the exit codes are bin/land.bash's, kept for a way back)
 
   bin/land <slug>                 the branch <slug> and its worktree (.worktrees/<slug>, found by branch name)
   bin/land --status               the last landing events, the lock, the whole suites running
-  bin/land --full-suite <slug> <sha>   step 8, started by a landing, never by hand
+  bin/land --full-suite <slug> <sha>   step 8, started by a landing or by --due, never by hand
+  bin/land --due                  start the whole suite if 5 landings (LAND_FULL_BATCH) wait or the oldest waits 20 min
+                                  (LAND_FULL_MAX_WAIT_S): idempotent, for the tick or a cron
 
 The home is the repository's main worktree, whichever worktree this runs from; the judge is always the home's bin/land: run
 from anywhere else, this hands over to it (before importing anything of the package, so a branch that broke the package
@@ -30,8 +32,9 @@ def main(argv: Sequence[str], *, home: "Path | str", land=None, execv: Callable[
     args = list(argv)
     full = args[:1] == ["--full-suite"] and len(args) == 3
     status = args == ["--status"]
-    slug = args[1] if full else ("" if status else (args[0] if args else ""))
-    if not (full or status) and (len(args) != 1 or not slug):
+    due = args == ["--due"]
+    slug = args[1] if full else ("" if status or due else (args[0] if args else ""))
+    if not (full or status or due) and (len(args) != 1 or not slug):
         print("usage: bin/land <slug>", file=sys.stderr)
         return 1
     tree = Path(home)
@@ -56,4 +59,6 @@ def main(argv: Sequence[str], *, home: "Path | str", land=None, execv: Callable[
         import json
         print(json.dumps(land.status(), ensure_ascii=False, indent=1, default=str))
         return 0
+    if due:
+        return land.due()
     return land.full_suite(slug, args[2]) if full else land.land(slug)

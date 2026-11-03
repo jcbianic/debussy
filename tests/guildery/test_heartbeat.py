@@ -91,6 +91,7 @@ class Beat(Case):
         self.out = io.StringIO()
         self.git_ = FakeGit()
         self.conv = FakeConverse()
+        self.due_runs = []
         self.runs, self.bg, self.notices, self.verified, self.woken, self.drained = [], [], [], [], [], []
         self.run_answer, self.notify_ok, self.report = (0, "landed\n"), True, UsageReport({"x": 1}, 0, "10 % utilisés")
         self.verify_rc = 0
@@ -109,6 +110,9 @@ class Beat(Case):
         self.pass_ = p
 
         def run(argv, extra=None):
+            if argv[1:] == ["--due"]:      # step 2c's `bin/land --due`, before any landing: counted apart
+                self.due_runs.append(argv)
+                return 0, ""
             self.runs.append((argv, extra))
             return self.run_answer
 
@@ -255,6 +259,13 @@ class Land(Beat):
         hb = self.beat(**kw)
         hb.step("land")
         return hb
+
+    def test_every_pass_asks_for_the_whole_suite_due_except_a_dry_run_or_a_followup(self):
+        self.land()
+        self.assertEqual(self.due_runs, [[str(self.home / "bin/land"), "--due"]])
+        self.land(dry=True)
+        self.land(followup=True)
+        self.assertEqual(len(self.due_runs), 1)
 
     def test_a_done_branch_ahead_of_main_lands_with_no_lock_wait_and_leaves_no_state(self):
         self.put(f"runtime/land/{self.SLUG}", f"3 {'b' * 40}\n")

@@ -46,7 +46,7 @@ class LandCase(unittest.TestCase):
         cls.env.update(HOME=cls.template, PYTHONPATH=str(ROOT / "src"),   # bin/lib/svc is a launcher on the package
                        GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
                        GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
-                       GIT_COMMITTER_EMAIL="t@t", LAND_SETTLE_S="0", LAND_LOCK_WAIT_S="5",
+                       GIT_COMMITTER_EMAIL="t@t", LAND_SETTLE_S="0", LAND_LOCK_WAIT_S="5", LAND_FULL_BATCH="1",   # a whole suite after every landing
                        # A commit's detached `gc --auto` / `maintenance run --auto` writes gc.pid and
                        # objects/maintenance.lock in the template's .git while a test copies it.
                        GIT_CONFIG_COUNT="2", GIT_CONFIG_KEY_0="gc.auto", GIT_CONFIG_VALUE_0="0",

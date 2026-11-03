@@ -159,7 +159,7 @@ Sous-modules privés d'un module public (préfixe `_`, jamais importés par l'`a
 | `_compact.py` | `Control.compact` | `bin/compact` (journaux, revues quotidienne, hebdomadaire, production) |
 | `_usage.py` | `Ledger` | lecture du quota réel, fraîcheur, rythme des 24 h, chiffres de `usage --json` |
 | `_stack_layout.py` | `Stacks`, `Portal` | où vit une pile et ce qu'on en sait |
-| `_land_ctx.py`, `_land_checks.py`, `_land_merge.py`, `_land_deploy.py`, `_land_full.py`, `_land_services.py` | `Land` | contexte partagé, contrôles de syntaxe et décompte des tests, travail non commité du home, build console v2 / services à relancer / revert, suite complète en arrière-plan, vrai gestionnaire de services |
+| `_land_ctx.py`, `_land_checks.py`, `_land_merge.py`, `_land_deploy.py`, `_land_full.py`, `_land_batch.py`, `_land_services.py` | `Land` | contexte partagé, contrôles de syntaxe et décompte des tests, travail non commité du home, build console v2 / services à relancer / revert, suite complète en arrière-plan, atterrissages non vérifiés (runtime/land-unverified.json: 5 ou 20 min, une suite pour le lot), vrai gestionnaire de services |
 | `_tick_pass.py`, `_tick_messages.py`, `_tick_land.py`, `_tick_quota.py`, `_tick_turns.py` | `Heartbeat` | une passe (horloge, dry run, actes), puis un groupe de pas chacun |
 
 ### 3.4 `api` : points d'entrée

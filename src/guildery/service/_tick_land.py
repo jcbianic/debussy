@@ -38,6 +38,8 @@ from guildery.service._tick_pass import Pass, Ports
 
 
 def land(p: Pass, x: Ports) -> None:
+    if not (p.dry or p.followup):
+        x.run([str(p.bin / "land"), "--due"], {})   # idempotent: a whole suite for the landings waiting 5 or 20 min (service.land)
     if p.followup:
         return p.step("2c land: skipped (--followup)")
     if p.switches.on("NO_IMPROVE"):

@@ -72,7 +72,8 @@ class LandCase(unittest.TestCase):
         self.home = gitfix.clone_tree(self.template, self.tmp / "home")
         self.services = FakeServices()
         self.spawned, self.out, self.err = [], io.StringIO(), io.StringIO()
-        self.env = {"LAND_SETTLE_S": "0", "LAND_LOCK_WAIT_S": "0", "LAND_FULL_SUITE": "1"}
+        self.env = {"LAND_SETTLE_S": "0", "LAND_LOCK_WAIT_S": "0", "LAND_FULL_SUITE": "1",
+                    "LAND_FULL_BATCH": "1"}   # a whole suite per landing; Batched sets its own
 
     def land_obj(self, **kw):
         return Land(self.home, services=lambda: self.services, sleep=lambda s: None, env=kw.pop("env", self.env),
@@ -264,6 +265,130 @@ class FullSuite(LandCase):
         self.assertIn("FAIL: test_fail", ev["detail"])
         self.assertIn("la suite complète a échoué", told.read_text())
         self.assertEqual(self.git("rev-parse", "main"), landed)
+
+
+class Batched(LandCase):
+    """The whole suite waits for 5 landings (LAND_FULL_BATCH) or 20 min (LAND_FULL_MAX_WAIT_S), then runs once on main's tip."""
+
+    def setUp(self):
+        super().setUp()
+        self.env = {k: v for k, v in self.env.items() if k != "LAND_FULL_BATCH"}
+        self.now = 1_000_000.0
+        (self.home / "bin/test").write_text(STUB_TEST.replace('[ ! -e tests/fail ] ||', '[ "${1:-}" = --fast ] || [ ! -e tests/fail ] ||'))
+        self.git("commit", "-qam", "stub")
+
+    def land_obj(self, **kw):
+        return super().land_obj(clock=lambda: self.now, **kw)
+
+    def land_n(self, *slugs):
+        for slug in slugs:
+            self.branch(slug, {f"{slug}.txt": slug + "\n"})
+            self.assertEqual(self.land_obj().land(slug), 0, self.err.getvalue())
+
+    def waiting(self):
+        return [e["slug"] for e in json.loads((self.home / "runtime/land-unverified.json").read_text())]
+
+    def run_spawned(self):
+        slug, sha = self.spawned[-1]
+        return self.land_obj().full_suite(slug, sha)
+
+    def test_nothing_runs_before_the_fifth_landing_then_one_suite_covers_all_five(self):
+        self.land_n("a", "b", "c", "d")
+        self.assertEqual(self.spawned, [])
+        self.assertEqual(self.waiting(), ["a", "b", "c", "d"])
+        self.land_n("e")
+        self.assertEqual(self.spawned, [("e", self.git("rev-parse", "main"))])
+        self.run_spawned()
+        fulls = [e for e in self.events() if e["kind"].startswith("land.full_")]
+        self.assertEqual([e["kind"] for e in fulls], ["land.full_ok"])
+        self.assertEqual(len(fulls[0]["commits"]), 5)
+        self.assertEqual(json.loads((self.home / "runtime/land-unverified.json").read_text()), [])
+
+    def test_the_batch_size_and_the_wait_are_read_from_the_env(self):
+        self.env["LAND_FULL_BATCH"] = "2"
+        self.land_n("a")
+        self.assertEqual(self.spawned, [])
+        self.land_n("b")
+        self.assertEqual(len(self.spawned), 1)
+
+    def test_the_oldest_landing_waiting_20_minutes_makes_it_due_and_due_is_idempotent_until_then(self):
+        self.land_n("a", "b")
+        self.assertEqual(self.land_obj().due(), 0)
+        self.now += 20 * 60 - 1
+        self.land_obj().due()
+        self.assertEqual(self.spawned, [])
+        self.now += 1
+        self.land_obj().due()
+        self.assertEqual(self.spawned, [("b", self.git("rev-parse", "main"))])
+        self.run_spawned()
+        self.assertEqual(self.events()[-1]["kind"], "land.full_ok")
+        self.land_obj().due()             # nothing waits any more
+        self.assertEqual(len(self.spawned), 1)
+
+    def test_a_duplicate_start_finds_nothing_waiting_and_runs_no_second_suite(self):
+        self.land_n("a")
+        self.env["LAND_FULL_MAX_WAIT_S"] = "0"
+        self.land_obj().due()
+        self.run_spawned()
+        self.run_spawned()
+        self.assertEqual([e["kind"] for e in self.events() if e["kind"].startswith("land.full_")], ["land.full_ok"])
+
+    def test_a_red_suite_names_the_suspects_keeps_them_and_is_not_rerun_by_due(self):
+        told = self.tmp / "told"
+        (self.home / "bin/notify").write_text(f'#!/bin/sh\necho "$*" >> "{told}"\n')
+        (self.home / "bin/notify").chmod(0o755)
+        self.git("add", "bin/notify")
+        self.git("commit", "-qm", "notify")
+        self.env["LAND_FULL_BATCH"] = "3"
+        self.land_n("a", "b")
+        self.branch("c", {"tests/fail": "1\n"})
+        self.assertEqual(self.land_obj().land("c"), 0, self.err.getvalue())
+        self.run_spawned()
+        ev = self.events()[-1]
+        self.assertEqual((ev["kind"], ev["reason"]), ("land.full_failed", "test"))
+        for slug in ("a", "b", "c"):
+            self.assertIn(f"{slug}@", ev["detail"])
+        self.assertEqual(len(ev["commits"]), 3)
+        self.assertIn("a@", told.read_text())
+        self.assertEqual(self.waiting(), ["a", "b", "c"])
+        self.now += 3600
+        self.land_obj().due()
+        self.assertEqual(len(self.spawned), 1)   # tried: no full at every tick
+        # the next landings add to the suspects; the next green empties all of them
+        (self.home / "tests/fail").unlink()
+        self.git("rm", "-q", "tests/fail")
+        self.git("commit", "-qm", "fix")
+        self.env["LAND_FULL_BATCH"] = "1"
+        self.land_n("d")
+        self.assertEqual(self.waiting(), ["a", "b", "c", "d"])
+        self.run_spawned()
+        self.assertEqual(self.events()[-1]["kind"], "land.full_ok")
+        self.assertEqual(self.waiting(), [])
+
+    def test_a_landing_during_a_full_stays_listed_for_the_next_one(self):
+        self.env["LAND_FULL_BATCH"] = "1"
+        self.land_n("a")
+        slug, sha = self.spawned[-1]
+        self.branch("b", {"b.txt": "b\n"})
+
+        def suite_runs(argv, cwd, env=None):
+            # b lands while the suite runs (runtime/land-full.lock held): no second suite is spawned, b is recorded
+            self.assertEqual(self.land_obj().land("b"), 0, self.err.getvalue())
+            return 0, "Ran 3 tests in 0.1s\n"
+        with mock.patch("guildery.service._land_full.run_merged", suite_runs):
+            self.land_obj().full_suite(slug, sha)
+        self.assertEqual(len(self.spawned), 1)
+        self.assertEqual(self.events()[-1]["kind"], "land.full_ok")
+        self.assertEqual(self.waiting(), ["b"])
+        self.land_obj().due()                 # b is due (batch 1): the next suite
+        self.assertEqual(len(self.spawned), 2)
+
+    def test_the_suite_off_records_and_starts_nothing(self):
+        self.env["LAND_FULL_SUITE"] = "0"
+        self.land_n("a")
+        self.land_obj().due()
+        self.assertEqual(self.spawned, [])
+        self.assertFalse((self.home / "runtime/land-unverified.json").exists())
 
 
 class Door(LandCase):

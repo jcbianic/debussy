@@ -4,7 +4,8 @@
     land = Land.open(home)
     code = land.land("improve-42")      # 0 landed · 1 refused before anything · 2 rebase conflict · 3 a check failed · 4 the
                                         # home's work clashes · 5 a unit inactive after the restart: reverted
-    land.full_suite("improve-42", sha)  # step 8, started by a landing: the whole suite on what landed
+    land.full_suite("improve-42", sha)  # step 8, started by a landing or by due(): the whole suite on main's tip
+    land.due()                          # bin/land --due: starts it when the waiting landings are due (the tick calls it)
     land.status()                       # the last landing events, the lock, the suites waiting
 
 The steps of `land(slug)`:
@@ -17,7 +18,9 @@ The steps of `land(slug)`:
   5. the new build in place (the old kept as .output.old), the units that run the changed code restarted (console, responder,
      gateway, console2), LAND_SETTLE_S (3) later judged active; one inactive: the landing reverted by a new commit, the old
      build back, restarted again (5). A unit not running before the merge is neither restarted nor judged.
-  6. the worktree and the branch removed  7. event land.ok / land.refused  8. a fast test run: the whole suite in the background
+  6. the worktree and the branch removed  7. event land.ok / land.refused  8. a fast test run: the landing joins runtime/land-unverified.json; the whole suite runs once in the background on
+     main's tip when LAND_FULL_BATCH (5) landings wait or the oldest has waited LAND_FULL_MAX_WAIT_S (1200 s), green empties the
+     list, red keeps it (its suspects named in land.full_failed); LAND_FULL_SUITE=0: never
 
 Never resets, never forces (`repository.checkout` refuses it). The ports: `git` (Checkout), `store` (events and locks),
 `services` (the host's units), `sleep`, `monotonic`, `spawn` (the background suite), `env` (LAND_* settings).
@@ -33,6 +36,7 @@ from typing import Callable, Mapping, Optional, TextIO
 
 from guildery.repository.checkout import Checkout
 from guildery.repository.state_store import EVENTS_DIR, StateStore
+from guildery.service import _land_batch as batch
 from guildery.service import _land_deploy as deploy
 from guildery.service._land_checks import check_files, failure_lines, one_line, tests_counted
 from guildery.service._land_ctx import Landing, Refused, Services, busy, flat, held, run_merged
@@ -74,14 +78,14 @@ class Land:
 
     def __init__(self, home: "Path | str", *, git: Optional[Checkout] = None, store: Optional[StateStore] = None,
                  services: "Optional[Callable[[], Services]]" = None, sleep: Callable[[float], None] = time.sleep,
-                 monotonic: Callable[[], float] = time.monotonic, spawn: "Optional[Callable[[str, str], None]]" = None,
+                 monotonic: Callable[[], float] = time.monotonic, clock: Callable[[], float] = time.time, spawn: "Optional[Callable[[str, str], None]]" = None,
                  env: "Optional[Mapping[str, str]]" = None, out: Optional[TextIO] = None, err: Optional[TextIO] = None):
         import os
         self.home = Path(home)
         self._git = git or Checkout(self.home)
         self._store = store or StateStore(self.home)
         self._services = services or UnitsServices
-        self._sleep, self._monotonic = sleep, monotonic
+        self._sleep, self._monotonic, self._clock = sleep, monotonic, clock
         self._spawn = spawn or (lambda slug, sha: _spawn_detached(self.home, slug, sha))
         self._env = dict(os.environ if env is None else env)
         self._out, self._err = out, err
@@ -104,6 +108,15 @@ class Land:
         run_full(self._landing(slug), sha, self._monotonic)
         return 0
 
+    def due(self) -> int:
+        """`bin/land --due`, idempotent (the tick may call it every pass): starts the whole suite in the background when
+        LAND_FULL_BATCH landings wait or the oldest has waited LAND_FULL_MAX_WAIT_S, and none runs. Always 0."""
+        if self._env.get("LAND_FULL_SUITE", "1") != "0":
+            ld = self._landing("batch")
+            if self._start_full_if_due(ld):
+                ld.say("a whole suite is due: it runs in the background (runtime/land-full/, event land.full_ok or land.full_failed)")
+        return 0
+
     def status(self) -> dict:
         """What is going on: `lock` (a landing holds runtime/land.lock), `last` (the last land.ok / land.refused / land.full_*
         events, one each), `full_suites` (the worktrees of whole suites still running)."""
@@ -119,7 +132,7 @@ class Land:
                         last[ev["kind"]] = ev
         with self._store.lock("runtime/land.lock", wait=False) as free:
             pass
-        return {"lock": not free, "last": last,
+        return {"lock": not free, "last": last, "unverified": batch.load(self._store),
                 "full_suites": sorted(p.name for p in (self.home / ".worktrees").glob("land-full-*"))}
 
     # ----------------------------------------------------------------- private
@@ -285,12 +298,30 @@ class Land:
         ld.event("land.ok", "", cleanup)
         ld.say(f"landed {flat(ld.commits)}")
 
-        # 8. A fast test run: the whole suite on what landed, in the background, in a session of its own.
+        # 8. A fast test run: the landing waits for a whole suite, started by this landing when it makes one due.
         if fast and self._env.get("LAND_FULL_SUITE", "1") != "0":
-            (home / "runtime/land-full").mkdir(parents=True, exist_ok=True)
-            self._spawn(slug, new)
-            ld.say("the whole suite runs in the background (runtime/land-full/, event land.full_ok or land.full_failed)")
+            if batch.update(self._store, lambda es: [*es, {"slug": slug, "sha": new, "landed_at": self._clock()}],
+                            self._sleep, self._monotonic) is None:
+                ld.warn("could not record the landing in runtime/land-unverified.json (lock): runtime/land-unverified.lock")
+            elif self._start_full_if_due(ld):
+                ld.say("the whole suite runs in the background (runtime/land-full/, event land.full_ok or land.full_failed)")
+            else:
+                ld.say("the whole suite waits for more landings (runtime/land-unverified.json)")
         return 0
+
+    def _start_full_if_due(self, ld: Landing) -> bool:
+        """Spawn the whole suite on main's tip if the waiting landings make one due and none runs now (the lock check is a
+        courtesy: a duplicate that gets through finds nothing waiting and stops)."""
+        size, wait = batch.thresholds(self._env)
+        entries = batch.peek(self._store, self._sleep, self._monotonic)
+        if not entries or not batch.is_due(entries, self._clock(), size, wait):
+            return False
+        with self._store.lock(batch.FULL_LOCK, wait=False) as free:
+            if not free:
+                return False
+        (self.home / "runtime/land-full").mkdir(parents=True, exist_ok=True)
+        self._spawn(entries[-1].get("slug", ld.slug), self._git.out("rev-parse", "main") or entries[-1]["sha"])
+        return True
 
     def _worktree_of(self, slug: str) -> Optional[Path]:
         path = None
