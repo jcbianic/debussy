@@ -46,7 +46,7 @@ test("un contexte de production garde les étapes de son workflow (avec leur aid
   const [tempo] = contextsOf([{ id: "tempo", label: "Tempo", steps: [{ id: "landing", label: "PR vers staging" }], read: { state: "stale", at: "2026-11-03T12:30:00Z" } }] as never);
   assert.deepEqual(tempo, {
     id: "tempo", label: "Tempo", hint: "", color: "var(--sk-human)",
-    steps: [{ id: "landing", label: "PR vers staging", hint: "PR de la carte : rebase, tests, fusion" }], read: { state: "stale", at: "2026-11-03T12:30:00Z" },
+    steps: [{ id: "landing", label: "PR vers staging", hint: "Branche prête ou PR ouverte : rebase, tests, fusion" }], read: { state: "stale", at: "2026-11-03T12:30:00Z" },
   });
 });
 
