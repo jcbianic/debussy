@@ -56,6 +56,10 @@ class Notify:
                           http=curl_post)
         return cls(discord, WebPush(Path(home) / "bin/push"))
 
+    def channels(self) -> "tuple[Channel, Channel]":
+        """(Discord, push): what `Talk` gives a reply when it flushes the outbox."""
+        return self._discord, self._push
+
     def send(self, raw: str) -> bool:
         self._push.send(raw)   # his devices, Discord on or off; never blocking
         return self._discord.send(raw)

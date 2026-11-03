@@ -241,7 +241,7 @@ class Flush(Case):
         self.assertEqual(mail.name, "20261103T120000-answer-r.md")
         meta, body = StateStore.frontmatter(mail.read_text())
         self.assertEqual(meta, {"from": "tech", "thread": "gov-tech", "reply": "bridge/outbox/sent/r.md", "at": "2026-11-03T13:00:00+01:00"})
-        self.assertEqual(body, "[@tech] réponse dans `gov-tech` :\n\nfait\n\n")
+        self.assertEqual(body, "[@tech] réponse dans `gov-tech` :\n\nfait\n")
         self.assertEqual(StateStore.frontmatter(self.text("bridge/outbox/sent/r.md"))[0]["relayed"], "governor")
         self.channel.fail = True   # a reply that is tried again is not copied twice
         self.reply("r2.md", {"from": "tech", "thread": "gov-tech", "model": "m", "relayed": "governor"})

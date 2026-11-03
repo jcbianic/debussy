@@ -204,6 +204,8 @@ class Talk:
         self._asks, self._briefs = self._home / "bridge/asks.md", self._home / "bridge/briefs"
         self._off = Path(g("DISCORD_OFF_FILE") or self._home / "operating/DISCORD_OFF")
         self._roster = Path(g("ROSTER") or self._home / "departments/roster.json")
+        self._act: Optional[Callable[..., None]] = None   # the tick's dry run: acts reported, nothing written
+        self._note: Callable[[str], None] = lambda text: None   # the tick's log lines
 
     @classmethod
     def open(cls, home: Path | str, environ: Mapping[str, str] | None = None, channel: Channel | None = None,
@@ -269,12 +271,21 @@ class Talk:
 
     # ----------------------------------------------------------------- route
 
-    def route(self) -> list[Routed]:
+    def route(self, *, act: Optional[Callable[..., None]] = None, log: Optional[Callable[[str], None]] = None) -> list[Routed]:
         """bin/tick step 2: every `bridge/inbox/*.md` to `bridge/inbox/to-<id>/`. `to:` outside the roster
         (and `committee`) is the governor's. A Director message written on Discord turns Discord back on
         (the flag file goes). With no `thread:` it joins its agent's current conversation (`dept-<id>`);
         `/new` as its first word opens `dept-<id>-<Paris stamp>`, and alone it only opens it: the
-        message is filed processed and a note goes to the outbox."""
+        message is filed processed and a note goes to the outbox. `log(line)`: what the tick writes in its log for each
+        message (`routed <file> → <to>`, `new conversation <thread>`, `discord back on: the Director wrote there`);
+        `act(*words)`: a dry run, nothing is written, each act is given as the words bin/tick's `act` prints."""
+        self._act, self._note = act, log or (lambda text: None)
+        try:
+            return self._route()
+        finally:
+            self._act, self._note = None, (lambda text: None)
+
+    def _route(self) -> list[Routed]:
         ids = {r.id for r in self._recipients()} - {"governor"} | {"governor", "committee"}
         out = []
         for f in sorted(self._inbox.glob("*.md")):
@@ -283,7 +294,11 @@ class Talk:
             if to not in ids:
                 to = "governor"
             if meta.get("via") == "discord" and self._off.exists():
-                self._off.unlink(missing_ok=True)
+                if self._act:
+                    self._act("rm", "-f", self._off)
+                else:
+                    self._off.unlink(missing_ok=True)
+                self._note("discord back on: the Director wrote there")
             thread, new = meta.get("thread", ""), False
             if to != "committee" and not thread:
                 text = re.sub(r"^@[A-Za-z]+[ \t]+", "", body.lstrip("\n"), count=1)
@@ -293,25 +308,37 @@ class Talk:
                     if not re.sub(r"^/new", "", text, count=1).strip():
                         self._opened(to, thread, meta.get("message_id", ""))
                         self._move(f, self._inbox / "processed")
+                        self._note(f"new conversation {thread}")
                         out.append(Routed(f.name, to, thread, True))
                         continue
                 else:
                     thread = self._current(f"dept-{to}")
                     self._fm_add(f, "thread", thread)
-            self._move(f, self._inbox / f"to-{to}")
+            self._move(f, self._inbox / f"to-{to}", mkdir=True)
+            self._note(f"routed {f.name} → {to}")
             out.append(Routed(f.name, to, thread))
         return out
 
     # ----------------------------------------------------------------- flush
 
-    def flush(self) -> Flushed:
+    def flush(self, *, act: Optional[Callable[..., None]] = None, log: Optional[Callable[[str], None]] = None,
+              wake: Optional[Callable[[str, str, str], None]] = None) -> Flushed:
         """bin/tick step 2b: `bridge/outbox/*.md` oldest first (by mtime: the names are written by models).
         Each reply is stamped when it has no `model:` (`session`, `model`, `effort`, `context` of the turn of its
         author in its thread that started before the file), a reply without a thread joins the governor's
         current conversation, a department's answer to the governor goes to its mailbox once (`relayed:`),
         and then: a console thread (`channel: console`) is filed; so is every reply while Discord is off
         (flag file or module), after the push; else it is pushed, sent and filed (sent: the channel
-        accepted it, else it stays for the next flush)."""
+        accepted it, else it stays for the next flush). `log(line)`: the tick's log lines (`relay: …`, `filed <file> (…)`,
+        `sent <file>`); `act(*words)`: a dry run (nothing is written or sent, acts reported as in `route`); `wake(department,
+        thread, session)`: called, once the reply is stamped, for each objection: the caller wakes Product."""
+        self._act, self._note = act, log or (lambda text: None)
+        try:
+            return self._flush(wake)
+        finally:
+            self._act, self._note = None, (lambda text: None)
+
+    def _flush(self, wake: Optional[Callable[[str, str, str], None]]) -> Flushed:
         ids = {r.id for r in self._recipients()}
         deliveries, relayed, objections = [], [], []
         files = sorted(self._outbox.glob("*.md"), key=lambda p: p.stat().st_mtime_ns)
@@ -333,27 +360,35 @@ class Talk:
                     author = meta.get("from", "")
                     if meta.get("objection") == "yes" and _OBJECTION_THREAD.fullmatch(thread) and author not in ("", "product", "governor", "guildery"):
                         objections.append((author, thread))
+                        if wake:
+                            wake(author, thread, sid)
             meta, body = self._parse(f)
             self._journal_summary(meta, f)
             if not thread:
                 thread = self._current("dept-governor")
                 self._fm_add(f, "thread", thread)
-                meta, body = self._parse(f)
+                meta, body = ({**meta, "thread": thread}, body) if self._act else self._parse(f)
             if (r := self._relay(f, meta, body, ids)):
                 relayed.append(r)
             sent = self._outbox / "sent"
             raw = f.read_text(errors="replace")
             if re.search(r"^channel:[ \t]*console", raw, re.M):
                 self._move(f, sent)
+                self._note(f"filed {f.name} (console thread)")
                 deliveries.append(Delivery(f.name, "console"))
                 continue
-            if self._push is not None:
+            off = self._off.exists() or "discord" in self._settings.words("MODULES_OFF") or self._channel is None
+            if self._act:   # a dry run: what would go out, nothing sent
+                self._act("bin/push" if off else "bin/notify")
+            elif self._push is not None:
                 self._push.send(raw)
-            if self._off.exists() or "discord" in self._settings.words("MODULES_OFF") or self._channel is None:
+            if off:
                 self._move(f, sent)
+                self._note(f"filed {f.name} (discord off)")
                 deliveries.append(Delivery(f.name, "off"))
-            elif self._channel.send(raw):
+            elif self._act or self._channel.send(raw):
                 self._move(f, sent)
+                self._note(f"sent {f.name}")
                 deliveries.append(Delivery(f.name, "discord"))
             else:
                 deliveries.append(Delivery(f.name, "kept"))
@@ -428,6 +463,9 @@ class Talk:
     def _fm_add(self, p: Path, key: str, value: str) -> None:
         """bin/tick's fm_add: a frontmatter line right after the opening `---` (the frontmatter itself when
         missing), the file's mtime kept: it orders conversations."""
+        if self._act:
+            self._act("fm_add", p, key, value)
+            return
         st = p.stat()
         text = p.read_text(errors="replace")
         first, nl, rest = text.partition("\n")
@@ -435,9 +473,21 @@ class Talk:
         self._store.write(p, text)
         os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
 
-    def _move(self, p: Path, folder: Path) -> None:
+    def _move(self, p: Path, folder: Path, mkdir: bool = False) -> None:
+        if self._act:
+            if mkdir:
+                self._act("mkdir", "-p", folder)
+            self._act("mv", p, f"{folder}/")
+            return
         folder.mkdir(parents=True, exist_ok=True)
         os.replace(p, folder / p.name)
+
+    def _put(self, path: Path, doc: Any, **kw) -> None:
+        """Write a file (a dry run only says so)."""
+        if self._act:
+            self._act("write", path)
+        else:
+            self._store.write(path, doc, **kw)
 
     def _recipients(self) -> list[Recipient]:
         out = [Recipient("governor", "Maestro")]
@@ -450,8 +500,8 @@ class Talk:
     def _opened(self, to: str, thread: str, message_id: str) -> None:
         name = next((r.name for r in self._recipients() if r.id == to), "")
         stamp = self._clock().astimezone(timezone.utc).strftime("%Y%m%dT%H%M%S")
-        self._store.write(self._outbox / f"{stamp}-new-{to}.md",
-                          f"---\nfrom: guildery\nthread: {thread}\nreply_to: {message_id}\nping: false\n---\n"
+        self._put(self._outbox / f"{stamp}-new-{to}.md",
+                  f"---\nfrom: guildery\nthread: {thread}\nreply_to: {message_id}\nping: false\n---\n"
                           f"Nouvelle conversation avec {name} (modèle {self._settings.get('MODEL_default')}) : elle repart de zéro.\n")
 
     # bin/conversation --current: the latest conversation of a subject with activity, archived ones skipped.
@@ -511,13 +561,17 @@ class Talk:
         now = self._clock().astimezone(PARIS)
         day = self._home / "memory/journal" / f"{now.strftime('%Y-%m-%d')}.md"
         old = day.read_text(errors="replace") if day.exists() else ""
-        self._store.write(day, old + f"\n## {now.strftime('%H:%M')} (Paris {now.strftime('%m-%d')}) — résumé de conversation\n"
+        self._put(day, old + f"\n## {now.strftime('%H:%M')} (Paris {now.strftime('%m-%d')}) — résumé de conversation\n"
                                      f"{meta.get('from', '')} · `{meta.get('thread', '')}` : {s}\n")
         st = self._settings_of(meta.get("thread", ""))
         if st.get("archive_after_summary"):   # « Résumer et archiver »: archived once the summary exists
             st["archived"] = now.isoformat(timespec="seconds")
             del st["archive_after_summary"]
-            self._store.write(self._conv / f"{meta['thread']}.json", st, indent=None)
+            if self._act:
+                self._act("write", f"{self._conv / meta['thread']}.json.tmp")
+                self._act("mv", f"{self._conv / meta['thread']}.json.tmp", self._conv / f"{meta['thread']}.json")
+            else:
+                self._store.write(self._conv / f"{meta['thread']}.json", st, indent=None)
 
     def _relay(self, f: Path, meta: dict, body: str, ids: set) -> tuple | None:
         """A department's answer to the governor goes to its mailbox (it wakes its ops run), once."""
@@ -528,10 +582,11 @@ class Talk:
             return None
         now = self._clock()
         stamp = now.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%S")
-        self._store.write(self._mail / "governor" / f"{stamp}-answer-{f.name}",
-                          f"---\nfrom: {of}\nthread: {th}\nreply: bridge/outbox/sent/{f.name}\nat: {now.isoformat(timespec='seconds')}\n---\n"
-                          f"[@{of}] réponse dans `{th}` :\n\n{body}\n")
+        self._put(self._mail / "governor" / f"{stamp}-answer-{f.name}",
+                  f"---\nfrom: {of}\nthread: {th}\nreply: bridge/outbox/sent/{f.name}\nat: {now.isoformat(timespec='seconds')}\n---\n"
+                          f"[@{of}] réponse dans `{th}` :\n\n{body}{'' if body.endswith(chr(10)) or not body else chr(10)}")
         self._fm_add(f, "relayed", "governor")
+        self._note(f"relay: {of}'s answer in {th} → governor")
         return of, th
 
     # --- conversations (bin/console thread_index) and who leads them (operating/workflows.json)

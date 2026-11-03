@@ -347,11 +347,8 @@ def _send(svc: Sessions, args: list, out: TextIO, err: TextIO, env, code_root) -
 
 
 def _reconcile(svc: Sessions, args: list, out: TextIO, err: TextIO, env, code_root) -> int:
-    before = {s.id for s in svc.list(settle=False, status="running")}
-    svc.list()   # settles what died
-    for s in sorted(svc.list(settle=False, status="lost"), key=lambda s: s.id):
-        if s.id in before:
-            out.write(f"lost {s.id}\n")
+    for sid in svc.reconcile():
+        out.write(f"lost {sid}\n")
     return 0
 
 

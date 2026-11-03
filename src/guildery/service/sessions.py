@@ -417,6 +417,16 @@ class Sessions:
         out.sort(key=lambda r: (r.get("started_at") or "", r.get("id") or ""), reverse=True)
         return [_session(r) for r in (out[:limit] if limit else out)]
 
+    def reconcile(self) -> list[str]:
+        """`bin/guildery reconcile`: settle the sessions whose process died; the ids of the ones that turned out `lost`."""
+        before = {s.id for s in self.list(settle=False, status="running")}
+        self.list()
+        return [s.id for s in sorted(self.list(settle=False, status="lost"), key=lambda s: s.id) if s.id in before]
+
+    def pool(self):
+        """guildery.conf's pool_counts: the improve-* running, the Go waiting, and the chantiers' cap that follows."""
+        return self._queue.pool()
+
     # ------------------------------------------------------------------ wait
 
     def wait(self, id: str, *, timeout_s: float | None = None, poll_s: float = 1.0) -> Session:
