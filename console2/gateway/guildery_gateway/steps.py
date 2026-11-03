@@ -7,6 +7,9 @@ Les nombres de la v1 se retrouvent : building v1 = go-sent + building v2.
 """
 from __future__ import annotations
 
+from guildery.domain.stage import SELF_WORKFLOW, Stage
+from guildery.domain.stage import step_of as _step
+
 from . import production
 from .clock import utc
 from .models import StepView
@@ -15,17 +18,13 @@ FRAMING, VERDICT, GO_SENT, BUILDING, DELIVERED, CLOSED = "framing", "awaiting-ve
 LANDING = "landing"   # une carte d'un contexte de production dont la PR vers la base est ouverte (étape du workflow du contexte, pas de self)
 # Les ids de Debussy sont ceux que la console connaît (boardModel.ts DEFAULT_STACKS) ; `go-sent` est propre à Guildery
 # (la console le range dans la colonne de `building`, boardModel.ts).
-STEPS = [
-    StepView(id=FRAMING, label="Cadrage"),
-    StepView(id=VERDICT, label="Attente du verdict", waitCause="verdict"),
-    StepView(id=GO_SENT, label="Go transmis", waitCause="governor"),
-    StepView(id=BUILDING, label="Construction"),
-    StepView(id=DELIVERED, label="Livrée"),
-    StepView(id=CLOSED, label="Fermée"),
-]
+# Les étapes de « self » sont celles du domaine (guildery.domain.stage) ; la passerelle y ajoute ce que la console attend d'elles.
+WAIT_CAUSE = {VERDICT: "verdict", GO_SENT: "governor"}
+STEPS = [StepView(id=s.id, label=s.label, **({"waitCause": WAIT_CAUSE[s.id]} if s.id in WAIT_CAUSE else {})) for s in SELF_WORKFLOW]
 STEP_LABEL = {s.id: s.label for s in STEPS}
-# `validate` (v1, « À valider » : une carte ux appliquée dont le Directeur doit voir l'avant/après) attend le Directeur : c'est un verdict.
-STEP_OF_STAGE = {"dropped": FRAMING, "framed": VERDICT, "validate": VERDICT, "building": BUILDING, "landed": DELIVERED, "closed": CLOSED}
+# `validate` : une carte ux dont la session est finie, qui attend le Valider/Refuser du Director sur son avant/après (bin/console ux_gate).
+# Les stages de la v1 : `building` y couvre aussi go-sent (step_of ci-dessous les sépare).
+STEP_OF_STAGE = {x.value: _step(x).id for x in (Stage.DROPPED, Stage.FRAMED, Stage.VALIDATE, Stage.BUILDING, Stage.LANDED, Stage.CLOSED)}
 
 
 def step_of(c: dict) -> str:
@@ -33,8 +32,8 @@ def step_of(c: dict) -> str:
     Une carte d'un contexte de production dont la PR est sur GitHub prend l'étape de cette PR (landing, delivered, rejected), sauf fermée."""
     if (p := pr_of(c)):
         return p.step
-    if c["stage"] == "building":
-        return BUILDING if (c.get("run") or {}).get("status") == "running" else GO_SENT
+    if c["stage"] == "building" and (c.get("run") or {}).get("status") != "running":
+        return _step(Stage.GO_SENT).id
     return STEP_OF_STAGE[c["stage"]]
 
 
