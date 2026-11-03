@@ -13,74 +13,26 @@ Lecture seule. Ce que Guildery ne sait pas mesurer reste absent ; aucune valeur 
 """
 from __future__ import annotations
 
-import json
-import statistics
-import subprocess
-from datetime import datetime, timedelta, timezone
+from guildery.service.ledger import DEFAULT_TARGET_MIN, STATS_WINDOW_DAYS
 
-from . import landing, v1
 from .models import StatsDelivered, StatsView
+from .quota import ledger
 
-WINDOW_DAYS = 30
-DEFAULT_TARGET_MIN = 120   # 2 h : voir MAPPING.md § 13
-MAX_TARGET_MIN = 60 * 24 * 30
-CONFIG_KEY = "delivery_target_min"
+WINDOW_DAYS = STATS_WINDOW_DAYS
 
 
 def target_min() -> int:
-    """La cible de délai de l'instance (minutes) : `delivery_target_min` de operating/improvement-themes.json si c'est un nombre
-    entier positif et raisonnable, sinon la valeur par défaut (même tolérance que les autres lecteurs de ce fichier dans la v1)."""
-    try:
-        d = json.loads(v1.load().THEMES.read_text())
-    except (OSError, ValueError):
-        return DEFAULT_TARGET_MIN
-    v = d.get(CONFIG_KEY) if isinstance(d, dict) else None
-    return v if isinstance(v, int) and not isinstance(v, bool) and 0 < v <= MAX_TARGET_MIN else DEFAULT_TARGET_MIN
+    """La cible de délai de l'instance (minutes) : `delivery_target_min` de operating/improvement-themes.json (voir guildery.service.ledger)."""
+    return ledger().stats([], {}, {}).target_ms // 60_000
 
 
-def _unpublished_commits() -> set[str] | None:
-    """Les commits de main absents de origin/main (références locales) ; None quand git ne peut pas le dire."""
-    try:
-        r = subprocess.run(["git", "-C", str(v1.load().HOME), "rev-list", "main", "^origin/main"], capture_output=True, text=True, timeout=10)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    return set(r.stdout.split()) if r.returncode == 0 else None
-
-
-def _is_revert(e: dict) -> bool:
-    return e.get("kind") == "land.refused" and e.get("reason") == "inactive" and "reverted by" in str(e.get("detail") or "")
-
-
-def stats_view(cards: list[dict], views: dict, lands: dict[str, list[dict]], now: datetime | None = None) -> StatsView:
-    """`cards` : improvements() de la v1 ; `views` : {id: CardView} ; `lands` : landing.by_slug()."""
-    t = v1.load().parse_ts
-    now = now or datetime.now(timezone.utc)
-    since = now - timedelta(days=WINDOW_DAYS)
-    inside = lambda s: (d := t(s)) is not None and since <= d <= now   # noqa: E731
-    delivered, rejected, waits, shipped = [], 0, 0, []
-    wait_seen = False
-    for c in cards:
-        reply = c.get("reply") or {}
-        if c["stage"] == "landed" and inside(c.get("done_at")):
-            v = views.get(c["id"])
-            delivered.append(v.deliveryMs if v is not None else None)
-            shipped.append(c["id"])
-        elif c["stage"] == "closed" and reply.get("answer") == "close" and inside(c.get("done_at")):
-            rejected += 1
-        a, f = t(reply.get("at")), t(c.get("framed_at"))
-        if a and f and a >= f and inside(reply.get("at")):
-            waits, wait_seen = waits + int((a - f).total_seconds() * 1000), True
-    measured = [ms for ms in delivered if ms is not None]
-    reverted = sum(1 for evs in lands.values() for e in evs if _is_revert(e) and inside(e.get("ts")))
-    out = dict(
-        windowDays=WINDOW_DAYS,
-        delivered=StatsDelivered(count=len(delivered), meanMs=int(statistics.fmean(measured)) if measured else None,
-                                 medianMs=int(statistics.median(measured)) if measured else None),
-        targetDeliveryMs=target_min() * 60_000, rejected=rejected, reverted=reverted,
-        waitingMs={"verdict": waits} if wait_seen else {},
-    )
-    if (unpub := _unpublished_commits()) is not None:
-        out["unpublished"] = sum(
-            1 for pid in shipped
-            if any(c in unpub for e in lands.get(f"improve-{pid}", []) if landing.is_success(e) for c in (e.get("commits") or []) if isinstance(c, str)))
+def stats_view(cards: list[dict], views: dict, lands: dict[str, list[dict]]) -> StatsView:
+    """`cards` : improvements() de la v1 ; `views` : {id: CardView} ; `lands` : landing.by_slug(). Le calcul est celui du grand livre."""
+    d = ledger().stats(cards, {cid: v.deliveryMs for cid, v in views.items() if v is not None}, lands)
+    out = dict(windowDays=d.window_days,
+               delivered=StatsDelivered(count=d.delivered, meanMs=d.delivered_mean_ms, medianMs=d.delivered_median_ms),
+               targetDeliveryMs=d.target_ms, rejected=d.rejected, reverted=d.reverted,
+               waitingMs={} if d.waiting_verdict_ms is None else {"verdict": d.waiting_verdict_ms})
+    if d.unpublished is not None:
+        out["unpublished"] = d.unpublished
     return StatsView(**out)
