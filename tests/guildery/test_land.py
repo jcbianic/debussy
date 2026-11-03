@@ -235,6 +235,26 @@ class ExitCodes(LandCase):
         self.assertEqual(self.events()[-1]["restarted"], ["guildery-console", "guildery-responder", "guildery-console2"])
 
 
+class Restamp(LandCase):
+    def run_cli(self, *args):
+        return cli.main(list(args), home=self.home, land=self.land_obj())
+
+    def test_a_validation_follows_a_change_made_after_it_and_is_never_created(self):
+        wt = self.branch("improve-d9", {"a.txt": "one\n"})
+        valid = self.home / "runtime/land.valid/improve-d9"
+        with mock.patch("sys.stderr", self.err):
+            self.assertEqual(self.run_cli("--restamp", "improve-d9"), 1)   # never validated: nothing to keep
+        self.assertFalse(valid.exists())
+        valid.parent.mkdir(parents=True)
+        valid.write_text("stale\n")
+        self.commit(wt, {"b.txt": "two\n"}, "a fix after the validation")
+        with mock.patch("sys.stdout", self.out):
+            self.assertEqual(self.run_cli("--restamp", "improve-d9"), 0)
+        diff = self.git("diff", "main...improve-d9") + "\n"
+        pid = subprocess.run(["git", "patch-id", "--stable"], input=diff, capture_output=True, text=True).stdout.split()[0]
+        self.assertEqual(valid.read_text().strip(), pid)
+
+
 class FullSuite(LandCase):
     def test_the_whole_suite_runs_in_a_detached_worktree_and_leaves_none_behind(self):
         self.branch("w", {"lib.txt": "w\n"})
