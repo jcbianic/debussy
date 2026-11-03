@@ -15,11 +15,18 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from tests.support import load_script
+import sys
+
+from tests.support import ROOT, load_script
 import verify_queue as VQ
 
+sys.path.insert(0, str(ROOT / "src"))
+from guildery.repository.git import Git  # noqa: E402
+from guildery.repository.github_fake import FakeGithub  # noqa: E402
+from guildery.repository.state_store import StateStore  # noqa: E402
+from guildery.service.pull_requests import Config, PullRequests, Tuning  # noqa: E402
+
 V = load_script("verify")
-T = load_script("testrun")
 
 
 class Grace(unittest.TestCase):
@@ -62,8 +69,11 @@ class Grace(unittest.TestCase):
     # -- bin/testrun marks ---------------------------------------------------------
 
     def run_it(self, script: str, take: bool) -> int:
-        run = {"status": "error", "reason": None, "exit_code": None, "profile": None, "wait_s": 0, "duration_s": 0, "started_at": None}
-        return T.run_it(["bash", "-c", script], dict(os.environ), take, self.rt, str(self.root / "out.log"), run)
+        cfg = Config(home=self.root, state=self.root, inklyne=self.root, repo="", release_branch="", runtime=self.rt,
+                     logs=self.root / "logs", inbox=self.root, outbox=self.root, auto_paths=(), max_app_loc=0, max_total_loc=0,
+                     max_files=0, catalogue=self.root, routine_runs=self.root, tuning=Tuning(pg_lock=str(self.root / "pg.lock")))
+        svc = PullRequests(cfg, github=FakeGithub(), git=Git, store=StateStore(self.root), environ=dict(os.environ))
+        return svc.run_tests(["bash", "-c", ("# pytest\n" if take else "") + script], cwd=self.root)
 
     def test_a_run_with_the_lock_marks_done_after_letting_it_go_whatever_its_code(self):
         for script, code in (("exit 0", 0), ("exit 3", 3)):
