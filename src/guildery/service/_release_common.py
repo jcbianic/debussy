@@ -59,6 +59,11 @@ def _ts(s: Any) -> datetime | None:
         return None
 
 
+def _subject(thread: str) -> str:
+    """What a conversation is about: its thread id without the -YYYYmmdd-HHMMSS of a second, third... conversation."""
+    return re.sub(r"-\d{8}-\d{6}$", "", thread)
+
+
 def _issue_labels(i: dict) -> dict:
     names = [l["name"] for l in i.get("labels") or []]
     pick = lambda pre: [n[len(pre):] for n in names if n.startswith(pre)]   # noqa: E731
