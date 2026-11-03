@@ -11,7 +11,6 @@ from . import diffs, landing
 from . import metrics as metrics_mod
 from . import thread as thread_mod
 from . import sessions as sess_mod
-from . import v1
 from .clock import iso, utc
 from .models import (
     BuildIterationView, CardDetailView, CardJournalEntryView, CardSessionsView, CardStepView, CardUsageView, CardView, DeliveryDetailView,
@@ -25,7 +24,7 @@ FLOW = [FRAMING, VERDICT, GO_SENT, BUILDING, DELIVERED]
 
 
 def _t(s):
-    return v1.load().parse_ts(s) if s else None
+    return landing.ts(s) if s else None
 
 
 def _passes(c: dict, runs: list[dict], cur: str, now: datetime) -> dict[str, list[tuple[datetime, datetime | None]]]:
@@ -145,7 +144,7 @@ def _delivery(c: dict, runs: list[dict], evs: list[dict]) -> DeliveryDetailView 
     reply = c.get("reply") or {}
     if not (reply.get("answer") == "go" or runs or evs):
         return None
-    t = v1.load().parse_ts
+    t = landing.ts
     its = []
     for n, r in enumerate(runs, 1):
         prev_end = t(runs[n - 2].get("ended_at")) if n > 1 else None
@@ -197,7 +196,7 @@ def card_detail(raw: dict, sess: list[dict], card: CardView, msgs: list[dict] | 
     """`raw` : la carte de improvements() ; `sess` : sessions() de la même lecture ; `card` : sa CardView du snapshot (rev, deliveryMs)."""
     now = datetime.now(timezone.utc)
     cur = step_of(raw)
-    runs = sorted((s for s in sess_mod.exposed(sess) if sess_mod.task_of(s["role"]) == raw["id"]), key=lambda s: v1.load().parse_ts(s.get("started_at")) or now)
+    runs = sorted((s for s in sess_mod.exposed(sess) if sess_mod.task_of(s["role"]) == raw["id"]), key=lambda s: landing.ts(s.get("started_at")) or now)
     evs = landing.events_of(raw["id"])
     nodes = [SessionNodeView(id=s["id"], kind="session", label=STEP_LABEL[BUILDING], profile=sess_mod.PROFILE, sessionId=s["id"], step=BUILDING,
                              state=(v := sess_mod.session_view(s)).state, startedAt=v.startedAt, finishedAt=v.finishedAt, durationMs=v.durationMs,
