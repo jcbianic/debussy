@@ -232,13 +232,13 @@ def reparent_check(wt, old: str, base: str = "origin/main") -> tuple[list[str], 
     new = Git(wt).read("rev-parse", "HEAD")
     if not _ok(wt, "merge-base", "--is-ancestor", base, new):
         return [f"HEAD ne contient pas {base} : refaire le rebase"], {}, "", "", ""
-    Git(wt).detach(old)
+    Git(wt).worktree(wt, old)
     stop = Git(wt).rebase(base)
     if stop:
         return [f"le rebase de {old[:9]} sur {base}, refait par le script, est en conflit ({', '.join(stop.files) or stop.error}) : "
                 "un rebase résolu à la main ne se re-parente pas"], {}, "", "", ""
     rebased = Git(wt).read("rev-parse", "HEAD")
-    Git(wt).detach(new)
+    Git(wt).worktree(wt, new)
     before, after = fork(wt, rebased, base), fork(wt, new, base)
     problems, base_files = list(before["problems"]), before["base_files"]
     names = Git(wt).read("diff", "--name-only", "--no-renames", base, new).splitlines()
@@ -317,10 +317,10 @@ def reparent(version: str, old: str, *, wt) -> dict:
             status, problems = "failed", [f"push --force-with-lease refusé : {refused[:200]}"]
     if problems:
         why = f"{br} : re-parentage refusé ({' ; '.join(problems)}) ; worktree remis à {old[:9]}, rien poussé"
-        Git(wt).detach(old)
+        Git(wt).worktree(wt, old)
         event("release.reparent", version=version, old=old, new=old, left=[why])
         return {"status": status, "head": old, "why": why}
-    Git(wt).detach(new)
+    Git(wt).worktree(wt, new)
     moved = None
     if _ok(wt, "show-ref", "--verify", "--quiet", f"refs/heads/{br}"):
         moved = run("branch", "-f", br, new, cwd=wt)
@@ -545,7 +545,7 @@ def sync(version: str, old: str, *, wt, checkout: str, repo: str) -> dict:
     br = RS.branch(version)
     prs = open_prs(repo, br)
     Git(wt).fetch("main", br)
-    Git(wt).detach(old)
+    Git(wt).worktree(wt, old)
     behind = Git(wt).read("rev-list", "--count", "HEAD..origin/main")
     stop = Git(wt).rebase("origin/main")
     if stop:
@@ -566,14 +566,14 @@ def sync(version: str, old: str, *, wt, checkout: str, repo: str) -> dict:
                    + (f"pas re-parentable par la session : {' ; '.join(f['problems'])}" if f["problems"]
                       else f"re-parentable ({shape}) par `release_sync.py reparent`")
                    + " ; abandonné, rien poussé, aucune PR touchée")
-            Git(wt).detach(old)
+            Git(wt).worktree(wt, old)
             event("release.sync", version=version, old=old, new=old, prs=[], left=[why])
             return {"status": "conflict", "head": old, "files": f["release"], "why": why}
         unread = f["unread"]
         refused = Git(wt).push("HEAD", br, expect=old)
         if refused is not None:
             why = f"{br} : push --force-with-lease refusé ({old[:9]} → {new[:9]}) : {refused[:200]}"
-            Git(wt).detach(old)
+            Git(wt).worktree(wt, old)
             event("release.sync", version=version, old=old, new=old, prs=[], left=[why])
             return {"status": "failed", "head": old, "files": [], "why": why}
         done = [{"check": "rebase", "what": f"{br} rebasée sur origin/main ({behind} commit(s) de retard), "

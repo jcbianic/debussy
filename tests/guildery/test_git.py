@@ -75,9 +75,9 @@ class GitCase(unittest.TestCase):
         commit(self.co, "f.txt", "feat\n")
         want = subprocess.run(f"git -C {self.co} diff main...feat | git patch-id --stable", shell=True, capture_output=True,
                               text=True, env={**os.environ, **ENV}).stdout.split()[0]
-        self.assertEqual(self.g.patch_id("main...feat"), want)
-        self.assertEqual(self.g.patch_id("main...main"), "")
-        self.assertEqual(self.g.patch_id("main...nope"), "")
+        self.assertEqual(self.g.read("patch-id", "main...feat"), want)
+        self.assertEqual(self.g.read("patch-id", "main...main"), "")
+        self.assertEqual(self.g.read("patch-id", "main...nope"), "")
 
     def test_read_failure_is_a_typed_error_with_the_return_code(self):
         with self.assertRaises(GitError) as cm:
@@ -131,13 +131,13 @@ class GitCase(unittest.TestCase):
         subprocess.run(["git", "clone", "-q", str(self.tmp / "origin.git"), str(other)], check=True, capture_output=True)
         Git(other).fetch("main")
         Git(other).fetch("release/1.0.0")
-        Git(other).detach("origin/release/1.0.0")
+        Git(other).worktree(other, "origin/release/1.0.0")
         self.assertEqual(Git(other).read("rev-parse", "HEAD"), Git(other).read("rev-parse", "origin/release/1.0.0"))
         self.assertEqual(Git(other).read("rev-parse", "--abbrev-ref", "HEAD"), "HEAD")
 
     def test_branch_is_the_checked_out_one_and_empty_when_detached(self):
         self.assertEqual(self.g.read("branch", "--show-current"), "main")
-        self.g.detach("HEAD")
+        self.g.worktree(self.co, "HEAD")
         self.assertEqual(self.g.read("branch", "--show-current"), "")
         self.assertEqual(Git(self.tmp / "nowhere").read("branch", "--show-current"), "")
 

@@ -46,10 +46,9 @@ class FakeGit:
             if slug not in self.heads:
                 raise GitError("no ref")
             return self.heads[slug]
+        if args[0] == "patch-id":
+            return self.patch
         raise GitError(args[0])
-
-    def patch_id(self, rng: str) -> str:
-        return self.patch
 
 
 class FakeConverse:

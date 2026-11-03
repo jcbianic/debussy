@@ -233,7 +233,6 @@ Restent hors port : `bin/tick` (partiel, 3.5), `bin/console2`, `bin/gateway`, `b
 Aucune de ces entorses n'est excusée ; les plafonds de verbes sont verrouillés par `VERB_EXCEPTIONS`, le reste n'est vérifié par aucun test.
 
 **Plafond de 7 verbes publics dépassé** (méthodes publiques de la classe d'entrée) :
-- `repository/git.py` `Git` : 8 verbes (`read`, `fetch`, `follow`, `worktree`, `detach`, `rebase`, `push`, `patch_id`) ; `branch` est devenu `read("branch", "--show-current")` et `drop` `worktree(path, None)` ; `detach` et `patch_id` restent tant que `service/pull_requests.py` et `service/_tick_land.py` les appellent.
 - `repository/github.py` `GhCli` : 10 (le port `Github` en a 7 ; `graphql`, `edit`, `comment` sont des ajouts de l'adaptateur, non portés par le port).
 - `service/sessions.py` `Sessions` : 9 ; `service/stack_portal.py` `Portal` : 10 ; `service/_followups.py` `Control` : 10 ; `service/_spawn_queue.py` `SpawnQueue` : 10 ;
   `service/_tick_pass.py` `Pass` : 19 ; `service/ledger.py` `Ledger` : 8 ; `service/pull_requests.py` `PullRequests` : 8 ; `repository/host.py` `Host` : 8.

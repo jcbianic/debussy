@@ -1,12 +1,11 @@
 """git: the Guildery's one door to git, for the scripts that rebase and push release branches.
 
-A `Git` is bound to one checkout (or worktree); eight verbs (over the ceiling of seven: `detach` and `patch_id` stay apart while
-service/_tick_land.py and service/pull_requests.py still call them; see tests/test_architecture.py). Reads go through `read`, which
-only runs the read-only subcommands below; every other command is a named verb that
-cannot do harm by construction: `push` only ever pushes with an explicit
+A `Git` is bound to one checkout (or worktree); seven verbs. Reads go through `read`, which
+only runs the read-only subcommands below (and two named forms, `branch --show-current` and `patch-id <range>`); every
+other command is a named verb that cannot do harm by construction: `push` only ever pushes with an explicit
 `--force-with-lease=<branch>:<expected>` (never a bare force, never to a ref the caller
-did not read first), `rebase` aborts itself on a conflict, `worktree` and `detach`
-only move detached heads. Nothing here runs `reset --hard`. Every failure is a `GitError`.
+did not read first), `rebase` aborts itself on a conflict, `worktree` only creates, moves
+detached heads or removes a throwaway. Nothing here runs `reset --hard`. Every failure is a `GitError`.
 
     g = Git("/path/to/checkout")
     wt = Git(g.worktree(path, "origin/release/1.2.3"))
@@ -60,8 +59,12 @@ class Git:
     def read(self, *args: str, strip: bool = True) -> str:
         """stdout of a read-only subcommand (`worktree list` included); GitError on failure or on any other subcommand.
         `read("branch", "--show-current")` is the branch checked out here: "" when detached or not a repository, never an
-        error (no other form of `branch` is readable: git branch can delete)."""
+        error (no other form of `branch` is readable: git branch can delete). `read("patch-id", "main...feat")` is the stable
+        patch id of `git diff <range>` (`| git patch-id --stable`), what bin/tick compares a validated branch with: "" when
+        there is no change or git fails, never an error."""
         sub = args[0] if args else ""
+        if sub == "patch-id" and len(args) == 2:
+            return self._patch_id(args[1])
         if args == ("branch", "--show-current"):
             p = self._run(*args, check=False)
             return p.stdout.strip() if p.returncode == 0 else ""
@@ -92,7 +95,7 @@ class Git:
 
     def worktree(self, path: str | Path, rev: str | None, *, branch: bool = False, scrub: bool = False) -> Path:
         """A worktree of this checkout at `path`, detached at `rev` (on the branch `rev` with `branch=True`):
-        created, or if it exists moved to `rev` (detached). A stale registration of a deleted folder is pruned.
+        created, or if it exists moved to `rev` (detached: `worktree(path, "HEAD")` detaches a worktree where it is). A stale registration of a deleted folder is pruned.
         `scrub` (a deploy's throwaway worktree, never a developer's): an existing one is forced to `rev` and cleaned of
         what git does not track (`checkout -f`, `clean -fdq`); a folder without a `.git` of its own is not a worktree
         (git would reach the checkout around it): it is dropped and made again. Returns `path`.
@@ -110,7 +113,7 @@ class Git:
                 inner._run("checkout", "-q", "--detach", "-f", rev)
                 inner._run("clean", "-fdq")
             elif not branch:
-                Git(path, exe=self.exe, timeout=self.timeout).detach(rev)
+                Git(path, exe=self.exe, timeout=self.timeout)._run("checkout", "-q", "--detach", rev)
             return path
         add = ["worktree", "add", "-q", *(() if branch else ("--detach",)), str(path), rev]
         try:
@@ -119,10 +122,6 @@ class Git:
             self._run("worktree", "prune")   # a registration whose folder was deleted
             self._run(*add)
         return path
-
-    def detach(self, rev: str) -> None:
-        """`git checkout -q --detach <rev>`."""
-        self._run("checkout", "-q", "--detach", rev)
 
     def rebase(self, onto: str, *, base: str | None = None) -> Conflict | None:
         """`git rebase <onto>` (`--onto <onto> <base>` with a base). None when it went through; else the rebase is
@@ -144,9 +143,7 @@ class Git:
         p = self._run("push", "-q", *lease, "origin", f"{src}:refs/heads/{branch}", check=False)
         return None if p.returncode == 0 else Refusal((p.stderr or p.stdout).strip()[:300], p.returncode)
 
-    def patch_id(self, rev_range: str) -> str:
-        """The stable patch id of `git diff <rev_range>` (`| git patch-id --stable`), what bin/tick compares a
-        validated branch with; "" when there is no change or git fails."""
+    def _patch_id(self, rev_range: str) -> str:
         try:
             diff = subprocess.run([self.exe, "-C", str(self.cwd), "diff", rev_range], capture_output=True,
                                   timeout=self.timeout, stdin=subprocess.DEVNULL)

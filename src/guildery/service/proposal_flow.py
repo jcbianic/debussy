@@ -675,7 +675,7 @@ class ProposalFlow:
         hit = self._patches.get(slug)
         if hit and hit[0] == heads:
             return hit[1]
-        out = self._git.patch_id(f"main...{slug}")
+        out = self._git.read("patch-id", f"main...{slug}")
         self._patches[slug] = (heads, out)
         return out
 

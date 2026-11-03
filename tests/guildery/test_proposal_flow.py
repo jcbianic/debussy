@@ -34,12 +34,11 @@ class FakeGit:
         self.patch = patch
 
     def read(self, *args, strip=True):
+        if args[0] == "patch-id":
+            return self.patch
         if args[0] == "rev-parse" and self.patch:
             return "aaa bbb"
         raise GitError("no branch")
-
-    def patch_id(self, rev_range):
-        return self.patch
 
 
 class Case(unittest.TestCase):

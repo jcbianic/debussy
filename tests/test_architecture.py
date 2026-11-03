@@ -59,7 +59,6 @@ VERB_CEILING = 7
 # The explicit exceptions to the ceiling: "<layer>/<module>.py:<Class>" -> its current number of public verbs. A ratchet: a
 # ceiling is only ever lowered (the test fails when a class has fewer verbs than its entry: lower the entry), never raised.
 VERB_EXCEPTIONS = {
-    "repository/git.py:Git": 8,
     "repository/github.py:GhCli": 10,
     "repository/agent_runner.py:AgentRunner": 8,
     "repository/agent_runner.py:ClaudeCli": 8,

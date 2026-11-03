@@ -150,7 +150,7 @@ def _land_improvements(p: Pass, x: Ports) -> None:
             continue
         # Validation gate: a ux card waits for the Director's Valider.
         if kind == "ux":
-            patch = x.git.patch_id(f"main...{head}")
+            patch = x.git.read("patch-id", f"main...{head}")
             if not patch or _read(p.runtime / "land.valid" / slug) != patch:
                 if _read(p.runtime / "land.wait" / slug) != head:
                     p.mkdir(p.runtime / "land.wait")

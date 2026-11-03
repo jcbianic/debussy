@@ -549,7 +549,7 @@ class PullRequests:
             return
         at = self._out(other, "rev-parse", "HEAD")
         try:
-            self._git_for(other).detach("HEAD")
+            self._git_for(other).worktree(other, "HEAD")
         except GitError:
             return
         self._log(f"release {v}: {branch} held by {other} (clean, nothing missing from origin): detached there at {at[:8]}")
