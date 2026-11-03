@@ -7,7 +7,7 @@ import os
 import unittest
 from unittest import mock
 
-from tests.support import load_script, tmp_home
+from tests.support import load_script, tmp_home, ice
 
 CONSOLE = load_script("console")
 
@@ -16,6 +16,7 @@ def skin(name, bg, accent):
     return f"/* Skin: {name} — {name.lower()} */\n:root{{--bg:{bg};--accent:{accent}}}\n"
 
 
+@ice
 class Skins(unittest.TestCase):
     def setUp(self):
         home = tmp_home(self)

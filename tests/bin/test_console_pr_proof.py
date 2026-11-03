@@ -5,11 +5,12 @@ like a question, sent in the card's conversation so the answer lands in its draw
 import unittest
 from unittest import mock
 
-from tests.support import load_script, tmp_home
+from tests.support import load_script, tmp_home, ice
 
 CONSOLE = load_script("console")
 
 
+@ice
 class PrProof(unittest.TestCase):
     def setUp(self):
         self.home = home = tmp_home(self)

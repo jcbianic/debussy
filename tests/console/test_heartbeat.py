@@ -6,11 +6,12 @@ import sys
 import unittest
 from unittest import mock
 
-from tests.support import load_script, tmp_home
+from tests.support import load_script, tmp_home, ice
 
 CONSOLE = load_script("console")
 
 
+@ice
 class Heartbeat(unittest.TestCase):
     def setUp(self):
         self.runtime = tmp_home(self) / "runtime"

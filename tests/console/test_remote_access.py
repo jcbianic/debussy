@@ -8,12 +8,13 @@ import threading
 import unittest
 from unittest import mock
 
-from tests.support import load_script, tmp_home
+from tests.support import load_script, tmp_home, ice
 
 CONSOLE = load_script("console")
 PHONE, STRANGER = "10.8.0.2", "203.0.113.9"
 
 
+@ice
 class RemoteAccess(unittest.TestCase):
     def setUp(self):
         self.home = tmp_home(self)

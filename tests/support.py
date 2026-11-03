@@ -7,10 +7,12 @@ at import (HOME, ASKS, DIR, …: audit § 3, « Pièges ») into it for the test
 duration: a test never reads or writes the live home.
 """
 import importlib.machinery
+import os
 import importlib.util
 import shutil
 import sys
 import tempfile
+import unittest
 from pathlib import Path
 from unittest import mock
 
@@ -119,3 +121,12 @@ def systemd_run_shim(case, manager_env: dict) -> tuple[Path, Path]:
     (d / "systemd-run").write_text(SYSTEMD_RUN.format(python=sys.executable, env=dict(manager_env), calls=str(calls)))
     (d / "systemd-run").chmod(0o755)
     return d, calls
+
+
+ICE = os.environ.get("GUILDERY_ICE") == "1"
+
+
+def ice(cls):
+    """Frozen (on ice): the console v1 (bin/console, bridge/console) is no longer served; its tests are kept, counted
+    (skipped, so bin/land still sees them) and run again with GUILDERY_ICE=1. See operating/ice.md."""
+    return unittest.skipUnless(ICE, "console v1 is on ice: GUILDERY_ICE=1 runs it (operating/ice.md)")(cls)

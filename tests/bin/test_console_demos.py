@@ -8,11 +8,12 @@ improve-2026-10-19-d3: each media's subject and variant, read on its pair key.""
 import unittest
 from unittest import mock
 
-from tests.support import load_script, tmp_home
+from tests.support import load_script, tmp_home, ice
 
 CONSOLE = load_script("console")
 
 
+@ice
 class DemoPairs(unittest.TestCase):
     def setUp(self):
         self.home = tmp_home(self)

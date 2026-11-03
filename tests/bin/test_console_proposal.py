@@ -6,12 +6,13 @@ from datetime import date
 import unittest
 from unittest import mock
 
-from tests.support import load_script, tmp_home
+from tests.support import load_script, tmp_home, ice
 
 CONSOLE = load_script("console")
 PID = "2026-10-08-d99"
 
 
+@ice
 class ProposalThread(unittest.TestCase):
     def setUp(self):
         self.home = home = tmp_home(self)

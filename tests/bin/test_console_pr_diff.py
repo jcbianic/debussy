@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from tests.support import load_script
+from tests.support import load_script, ice
 
 CONSOLE = load_script("console")
 ENV = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
@@ -21,6 +21,7 @@ def git(cwd, *args) -> str:
     return subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True, text=True, env=ENV).stdout.strip()
 
 
+@ice
 class PrDiff(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

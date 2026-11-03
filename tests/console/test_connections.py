@@ -10,7 +10,7 @@ import threading
 import unittest
 from unittest import mock
 
-from tests.support import load_script, tmp_home
+from tests.support import load_script, tmp_home, ice
 
 CONSOLE = load_script("console")
 URL = "https://claude.example/oauth/authorize?code=true&client_id=abc&state=S3CR3T-STATE"
@@ -65,6 +65,7 @@ esac
 """.replace("@URL@", OMP_URL).replace("@CODE@", OMP_CODE).replace("@OMP_EMAIL@", OMP_EMAIL).replace("@ID@", OMP_ID)
 
 
+@ice
 class Connections(unittest.TestCase):
     def setUp(self):
         self.home = tmp_home(self)

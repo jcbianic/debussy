@@ -5,11 +5,12 @@ import unittest
 from datetime import datetime, timedelta
 from unittest import mock
 
-from tests.support import load_script, tmp_home
+from tests.support import load_script, tmp_home, ice
 
 CONSOLE = load_script("console")
 
 
+@ice
 class Deliverable(unittest.TestCase):
     def setUp(self):
         self.home = tmp_home(self)
@@ -48,6 +49,7 @@ class Deliverable(unittest.TestCase):
         self.assertTrue(CONSOLE.deliverable("bridge/review/promo/v3.mp4", "../x")["ok"])
 
 
+@ice
 class DeptWorkFiles(unittest.TestCase):
     def setUp(self):
         self.home = tmp_home(self)

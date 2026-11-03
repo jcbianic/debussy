@@ -7,7 +7,7 @@ import unittest
 from datetime import datetime, timedelta
 from unittest import mock
 
-from tests.support import load_script, tmp_home
+from tests.support import load_script, tmp_home, ice
 
 CONSOLE = load_script("console")
 V, HEAD = "1.3.13", "a" * 40
@@ -15,6 +15,7 @@ REL = {"version": V, "branch": f"release/{V}", "head": HEAD, "kind": "release"}
 LOT = {"version": "auto-2026-10-05", "branch": "auto/2026-10-05", "head": "b" * 40, "kind": "auto"}
 
 
+@ice
 class CiRequest(unittest.TestCase):
     def setUp(self):
         self.home = tmp_home(self)

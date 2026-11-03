@@ -9,11 +9,12 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from tests.support import ROOT, load_script, tmp_home
+from tests.support import ROOT, load_script, tmp_home, ice
 
 CONSOLE = load_script("console")
 
 
+@ice
 class Signature(unittest.TestCase):
     def setUp(self):
         home = tmp_home(self)
@@ -84,6 +85,7 @@ class Signature(unittest.TestCase):
         self.assertNotEqual(CONSOLE.watched_signature()[2], tr)
 
 
+@ice
 class Turn(unittest.TestCase):
     def setUp(self):
         self.watch = CONSOLE.Watch()

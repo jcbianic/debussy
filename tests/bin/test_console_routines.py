@@ -4,11 +4,12 @@ import json
 import unittest
 from unittest import mock
 
-from tests.support import load_script, tmp_home
+from tests.support import load_script, tmp_home, ice
 
 CONSOLE = load_script("console")
 
 
+@ice
 class RoutineScope(unittest.TestCase):
     def setUp(self):
         self.cat = tmp_home(self) / "operating/routines.json"

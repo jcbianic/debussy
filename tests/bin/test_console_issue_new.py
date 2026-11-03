@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from tests.support import load_script, tmp_home
+from tests.support import load_script, tmp_home, ice
 
 CONSOLE = load_script("console")
 
@@ -32,6 +32,7 @@ RELEASES = [
 ]
 
 
+@ice
 class IssueNew(unittest.TestCase):
     def setUp(self):
         self.home = home = tmp_home(self)

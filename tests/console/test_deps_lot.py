@@ -11,7 +11,7 @@ import re
 import unittest
 from unittest import mock
 
-from tests.support import load_script, tmp_home
+from tests.support import load_script, tmp_home, ice
 
 CONSOLE = load_script("console")
 HEAD, OLD = "5" * 40, "8" * 40
@@ -53,6 +53,7 @@ BOT = [pr(1981, "dependabot/npm_and_yarn/frontend/frontend-7668", createdAt="202
        pr(1990, "dependabot/github_actions/actions-1234", createdAt="2026-10-02T06:00:00Z")]   # infra: never in the lot
 
 
+@ice
 class Base(unittest.TestCase):
     def setUp(self):
         self.home = tmp_home(self)

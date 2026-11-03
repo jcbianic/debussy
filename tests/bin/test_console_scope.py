@@ -4,7 +4,7 @@ groups the milestone by: the first one as `sujet`, all of them in `sujets`
 only when there are several (the « deux sujets » chip)."""
 import unittest
 
-from tests.support import load_script
+from tests.support import load_script, ice
 
 CONSOLE = load_script("console")
 
@@ -13,6 +13,7 @@ def labels(*names: str) -> dict:
     return CONSOLE.issue_labels({"labels": [{"name": n} for n in names]})
 
 
+@ice
 class IssueSujet(unittest.TestCase):
     def test_no_sujet_label_is_an_empty_subject(self):
         got = labels("priority:high", "type:bug", "dept:tech", "domain:sharing")

@@ -8,11 +8,12 @@ from datetime import date
 import unittest
 from unittest import mock
 
-from tests.support import load_script, tmp_home
+from tests.support import load_script, tmp_home, ice
 
 CONSOLE = load_script("console")
 
 
+@ice
 class IdeaScreen(unittest.TestCase):
     def setUp(self):
         home = tmp_home(self)
@@ -58,6 +59,7 @@ class IdeaScreen(unittest.TestCase):
         self.assertIn("Déposée depuis l'écran « Boîte » (#inbox) : le contexte", m["body"])
 
 
+@ice
 class IdeaOrigin(unittest.TestCase):
     def setUp(self):
         self.home = home = tmp_home(self)

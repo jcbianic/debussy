@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta
 from html.parser import HTMLParser
 from unittest import mock
 
-from tests.support import ROOT, load_script, tmp_home
+from tests.support import ROOT, load_script, tmp_home, ice
 
 SERVER = load_script("console")   # bin/console, for its KPI
 CONSOLE = ROOT / "bridge/console"
@@ -43,6 +43,7 @@ class Shell(HTMLParser):
             self.inline.append(data.strip()[:80])
 
 
+@ice
 class Page(unittest.TestCase):
     def setUp(self):
         self.page = Shell()
@@ -108,6 +109,7 @@ Exécutée le 2026-10-13
 """
 
 
+@ice
 class KpiSources(unittest.TestCase):
     def test_success_counts_ended_sessions_per_family_and_poste(self):
         since = (datetime.now(SERVER.PARIS) - timedelta(days=6)).date().isoformat()
@@ -179,6 +181,7 @@ class KpiSources(unittest.TestCase):
         self.assertEqual(SERVER.ratio(1, 0), "1/0")   # a revert with no merged PR in the window still shows
 
 
+@ice
 class Kpis(unittest.TestCase):
     """kpis_compute end to end on a throwaway home: inklyne's git, the events, the review results."""
     def setUp(self):

@@ -25,7 +25,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from tests.support import ROOT, load_script
+from tests.support import ROOT, load_script, ice
 
 CONSOLE = load_script("console")
 DISPATCH = ("act", "remote_act", "push_act", "install_act", "connection_act")
@@ -81,6 +81,7 @@ def lan_only(path: str) -> bool:
     return path in CONSOLE.REMOTE_LAN_ONLY or path.startswith(("/api/install/", "/api/connections/")) or path == "/api/instance"
 
 
+@ice
 class RouteGuard(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

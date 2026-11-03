@@ -5,7 +5,7 @@ import json
 import unittest
 from unittest import mock
 
-from tests.support import load_script, tmp_home
+from tests.support import load_script, tmp_home, ice
 
 CONSOLE = load_script("console")
 
@@ -16,6 +16,7 @@ SAVE = {"pool": "6", "improve": "2", "drive_every_min": "15", "auto": "on", "aut
         "model": "default", "effort": "high", "alert_usd": "20", "hard_usd": ""}
 
 
+@ice
 class WorkersWhere(unittest.TestCase):
     def setUp(self):
         self.file = tmp_home(self) / "operating/workers.json"

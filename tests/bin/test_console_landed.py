@@ -7,12 +7,13 @@ import subprocess
 import unittest
 from unittest import mock
 
-from tests.support import load_script, tmp_home
+from tests.support import load_script, tmp_home, ice
 
 CONSOLE = load_script("console")
 START = "2026-10-08T10:00:00+02:00"
 
 
+@ice
 class CardLanded(unittest.TestCase):
     def setUp(self):
         self.home = tmp_home(self)

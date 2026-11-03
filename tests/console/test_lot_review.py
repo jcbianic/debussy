@@ -7,7 +7,7 @@ Livraison's review line « contenu inchangé depuis <sha8> ». Anything else (no
 import json
 import unittest
 
-from tests.support import load_script, tmp_home
+from tests.support import load_script, tmp_home, ice
 
 CONSOLE = load_script("console")
 RS = CONSOLE.RS
@@ -15,6 +15,7 @@ V = "auto-2026-10-26"
 SEEN, HEAD, OTHER = "995d3278" + "a" * 32, "dd054722" + "b" * 32, "ca0a2221" + "c" * 32
 
 
+@ice
 class LotReview(unittest.TestCase):
     def setUp(self):
         tmp_home(self)

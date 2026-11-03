@@ -4,12 +4,13 @@ bridge/console/<slot>.png; only the closed list of slots and real PNGs are writt
 import unittest
 from unittest import mock
 
-from tests.support import load_script, tmp_home
+from tests.support import load_script, tmp_home, ice
 
 CONSOLE = load_script("console")
 PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 32
 
 
+@ice
 class Imagery(unittest.TestCase):
     def setUp(self):
         home = tmp_home(self)
