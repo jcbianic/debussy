@@ -20,18 +20,19 @@ production lines); `_release_common` holds what they share.
 Results are plain JSON-shaped dicts named as the contract's views (the gateway validates them); a refused
 command raises `ReleaseRefused(code, message, field)`, the caller maps the code to its status
 (invalid, conflict, unavailable). Nothing here reads the environment, the system clock or a subprocess:
-the ports (store, settings, GitHub, sessions, wake, refresh, departments, policy, clocks) are passed in.
+the ports (store, settings, GitHub, sessions, wake, refresh, departments, policy, clocks) are passed in (`for_tree` is the one place that builds the real ones).
 """
 from __future__ import annotations
 
 import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from guildery.domain.policy import Policy
 from guildery.repository.git import Git
-from guildery.repository.github import Github
+from guildery.repository.github import GhCli, Github
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import StateStore
 from guildery.service._gh_sync import GhSync
@@ -87,6 +88,21 @@ class ReleaseFlow:
             "review-answer": self._cmds.review_answer, "line-set": self._prodlines.line_set, "pr-verdict": self._cmds.pr_verdict, "ship-merge": self._cmds.ship_merge,
             "ask-answer": self._dialogue.ask_answer, "ask-brief": self._dialogue.ask_brief, "mail-send": self._dialogue.mail_send,
         }
+
+    @classmethod
+    def for_tree(cls, store: StateStore, settings: Settings, sessions: Sessions, *, home: Path | str, wake: Callable[[], None],
+                 gh_timeout_s: float = 30) -> "ReleaseFlow":
+        """The service on the real adapters of the state `home` (the caller's `store` and `settings`, already built): the product's
+        repository (INKLYNE_REPO) by `gh` of the PATH, never cached, and its checkout (INKLYNE_DIR) by git; the policy
+        (operating/workflows.json, model-policy.json, proofs.json), the departments (the ROSTER, read again at each ask) and the
+        monotonic clock are the state's own. `wake` asks the tick to run now; `sessions` is the caller's."""
+        workflows = store.read("operating/workflows.json") or settings.operating("workflows")
+        policy = Policy.from_docs(workflows, settings.operating("model-policy") or {}, store.read("operating/proofs.json") or settings.operating("proofs"))
+        roster = lambda: (store.read(settings.get("ROSTER")) if settings.get("ROSTER") else None) or {}   # noqa: E731  read again at each ask
+        repo = settings.get("INKLYNE_REPO")
+        return cls(store, settings, GhCli(repo, timeout=gh_timeout_s, ttl=0), sessions, home=home, repo=repo, policy=policy,
+                   departments=lambda: {d["id"] for d in roster().get("departments", []) if isinstance(d, dict) and d.get("id")},
+                   wake=wake, monotonic=lambda: time.monotonic())
 
     def command(self, kind: str, payload: dict) -> dict:
         """Run one release command; the receipt's fields (`task`). Raises ReleaseRefused, writing nothing."""

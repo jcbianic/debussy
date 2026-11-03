@@ -90,10 +90,8 @@ _services_lock = threading.Lock()
 
 
 def _build() -> tuple[Gates, Summaries]:
-    home = state_home()
-    store, s, github = releases.ports()
-    repo = s.get("INKLYNE_REPO")
-    return Gates(store, s, github, ledger(), home=home, repo=repo), Summaries(store, s, github, sessions_gw.service, repo=repo)
+    env = {**os.environ, "GUILDERY_HOME": str(state_home())}
+    return Gates.for_tree(CODE_ROOT, env), Summaries.for_tree(CODE_ROOT, env, sessions=sessions_gw.service)
 
 
 def _service() -> tuple[Gates, Summaries]:
