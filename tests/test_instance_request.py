@@ -35,12 +35,12 @@ class InstanceRequest(unittest.TestCase):
         drop = ("GUILDERY_HOME", "GUILDERY_INSTANCE_CONF", "INSTANCE_NAME", "ENGINE_REPO")
         self.env = {k: v for k, v in os.environ.items() if k not in drop}
         self.env.update(PATH=f"{stubs}:{os.environ['PATH']}", GH_LOG=str(self.log),
-                        GUILDERY_CACHE=str(self.tmp / "absent/cache"), SECRETS_FILE=str(self.tmp / "absent.env"),
+                        PYTHONPATH=str(ROOT / "src"), GUILDERY_CACHE=str(self.tmp / "absent/cache"), SECRETS_FILE=str(self.tmp / "absent.env"),
                         GIT_AUTHOR_NAME="test", GIT_AUTHOR_EMAIL="test@example.invalid",
                         GIT_COMMITTER_NAME="test", GIT_COMMITTER_EMAIL="test@example.invalid")
 
         self.home = self.tmp / "mauricio"
-        for rel in ("bin/instance-request", "guildery.conf", "operating/modules.json"):
+        for rel in (*("bin/instance-request", "guildery.conf", "operating/modules.json"), "bin/lib/pyrun", "bin/lib/python312"): # the launcher and what it runs through
             (self.home / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / rel, self.home / rel)
         self.upstream = self.tmp / "engine.git"

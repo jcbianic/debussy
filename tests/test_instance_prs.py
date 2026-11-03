@@ -48,11 +48,11 @@ class InstancePrs(unittest.TestCase):
         drop = ("GUILDERY_HOME", "GUILDERY_INSTANCE_CONF", "INSTANCE_NAME", "ENGINE_REPO", "GH_FAIL")
         self.env = {k: v for k, v in os.environ.items() if k not in drop}
         self.env.update(PATH=f"{stubs}:{os.environ['PATH']}", GH_LOG=str(self.log), GH_PRS=str(self.prs),
-                        GUILDERY_CACHE=str(self.tmp / "absent/cache"), SECRETS_FILE=str(self.tmp / "absent.env"),
+                        PYTHONPATH=str(ROOT / "src"), GUILDERY_CACHE=str(self.tmp / "absent/cache"), SECRETS_FILE=str(self.tmp / "absent.env"),
                         GIT_AUTHOR_NAME="test", GIT_AUTHOR_EMAIL="test@example.invalid",
                         GIT_COMMITTER_NAME="test", GIT_COMMITTER_EMAIL="test@example.invalid")
         self.home = self.tmp / "home"
-        for rel in ("bin/instance-prs", "guildery.conf"):
+        for rel in (*("bin/instance-prs", "guildery.conf"), "bin/lib/pyrun", "bin/lib/python312"): # the launcher and what it runs through
             (self.home / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / rel, self.home / rel)
         self.git("init", "-q", "-b", "main")
