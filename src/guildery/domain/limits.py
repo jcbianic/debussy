@@ -9,6 +9,8 @@ instruction, the lists of guildery.conf, the time) and asks:
       module's step, a Discord post, a remote login)?
   pace(snapshot) -> Pace
       the weekly pacing on the real quota, what `bin/usage check` answers (Pace.rc).
+  is_worker(role, thread, departments) -> bool
+      a chantier, not the Guildery's own upkeep.
   hardstop(snapshot) -> bool
       the weekly quota is at or over its hard threshold: bin/tick writes
       runtime/quota.hardstop then.
@@ -173,6 +175,11 @@ def pace(snap: Snapshot) -> Pace:
     if eff.no_pace:
         return Pace("ok", **base)
     return Pace("ahead" if q.week_used > allowance else "ok", **base)
+
+
+def is_worker(role: str, thread: str, departments) -> bool:
+    """A chantier (worker): what the drive caps; the record's `worker` (bin/guildery is_worker)."""
+    return _is_worker(role, thread, departments)
 
 
 def hardstop(snap: Snapshot) -> bool:
