@@ -29,125 +29,16 @@ Rules, all checked (every refusal is listed):
 
 Exit: 0 merged (--check: would merge) · 1 refused, the PR stays open (the
 digest lists it) · 2 error. Each decision is a line in runtime/logs/auto-merge.log.
-"""
-from __future__ import annotations
 
-import json
-import re
+A thin launcher: the rules and the merge are guildery.service.pull_requests (merge, into="auto"), the arguments, messages and exit code
+guildery.api.cli.auto_merge.
+"""
 import sys
-from datetime import datetime
 from pathlib import Path
 
 HOME = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(HOME / "bin/lib"))
-import auto_scope as AS   # noqa: E402  (AUTO_PATHS + an objective's scope, the protected paths)
-from merge_rules import ci_green, conf as read_conf, ts   # noqa: E402  (shared with bin/release-merge)
-from release_steps import linked_issues   # noqa: E402  (the issues a PR works on)
-sys.path.insert(0, str(HOME / "src"))
-from guildery.domain import verdict as VD   # noqa: E402
-from guildery.repository.github import GhCli   # noqa: E402
-
-CONF_KEYS = ["INKLYNE_REPO", "RUNTIME", "LOGS", "AUTO_PATHS", "PR_MAX_FILES", "PR_MAX_TOTAL_LOC"]
-conf = read_conf(HOME, CONF_KEYS)
-REPO = conf["INKLYNE_REPO"]
-GH = GhCli(REPO)
-AUTO_PATHS = conf["AUTO_PATHS"].split()
-MAX_FILES, MAX_TOTAL = int(conf["PR_MAX_FILES"]), int(conf["PR_MAX_TOTAL_LOC"])
-RESULTS = Path(conf["RUNTIME"]) / "verify" / "results"
-
-AUTO_BASE = re.compile(r"auto/\d{4}-\d{2}-\d{2}(-\d+)?")
-
-
-def decide(pr: int, view: dict, files: list[dict]) -> list[str]:
-    """Every rule the PR breaks; empty = it may be merged."""
-    why: list[str] = []
-    base = view.get("baseRefName") or ""
-    if not AUTO_BASE.fullmatch(base):
-        why.append(f"base {base or '?'} is not auto/<YYYY-MM-DD>[-<n>] (main is the Director's; release/* merges follow his approve)")
-    if view.get("state") != "OPEN":
-        why.append(f"PR is {str(view.get('state')).lower()}")
-    if view.get("isDraft"):
-        why.append("PR is a draft")
-
-    paths = sorted({p for f in files for p in (f.get("filename"), f.get("previous_filename")) if p})
-    if len(files) != view.get("changedFiles", len(files)):
-        why.append(f"diff incomplete ({len(files)} of {view.get('changedFiles')} files read)")
-    if not files:
-        why.append("empty diff")
-    entries, scope = AS.allowed(pr, linked_issues(view), AUTO_PATHS)
-    outside = [p for p in paths if not AS.under(p, entries)]
-    if outside:
-        why.append(f"{len(outside)} file(s) outside {scope}: {', '.join(outside[:5])}")
-    protected = [p for p in paths if AS.PROTECTED.search(p)]
-    if protected:
-        why.append(f"protected path (L5): {', '.join(protected[:5])}")
-
-    added = sum(int(f.get("additions") or 0) for f in files)
-    if len(files) > MAX_FILES:
-        why.append(f"{len(files)} files > {MAX_FILES}")
-    if added > MAX_TOTAL:
-        why.append(f"{added} added lines > {MAX_TOTAL}")
-
-    sha = view.get("headRefOid") or ""
-    if not sha or not ci_green(RESULTS, pr, sha):
-        why.append(f"no green ci-fast on {sha[:8] or '?'} (bin/verify request {pr})")
-
-    commits = view.get("commits") or []
-    last_commit = ts(commits[-1]["committedDate"]) if commits else None
-    v = VD.read_verdict(view.get("comments"))
-    if not v.posted:
-        why.append("no Guildery review")
-    else:
-        if last_commit is not None and ts(v.at) < last_commit:
-            why.append("Guildery review older than the last commit")
-        # « blocked by base » is not ready either (bin/verify's reading; the stricter of the two copies).
-        if v.state != "ready":
-            why.append("Guildery review verdict is not « ready for Director »")
-        if v.blockers:
-            why.append(f"Guildery review names {v.blockers} blocker line(s)")
-    return why
-
-
-def log(line: str) -> None:
-    logs = Path(conf["LOGS"])
-    logs.mkdir(parents=True, exist_ok=True)
-    with open(logs / "auto-merge.log", "a") as f:
-        f.write(f"{datetime.now().astimezone().isoformat(timespec='seconds')} {line}\n")
-
-
-def main(argv: list[str]) -> int:
-    if not argv or not argv[0].isdigit() or argv[1:] not in ([], ["--check"]):
-        print(__doc__.strip().split("\n\n")[1], file=sys.stderr)
-        return 2
-    pr, check = int(argv[0]), argv[1:] == ["--check"]
-    try:
-        view = GH.pr(pr, "number,state,isDraft,baseRefName,headRefName,headRefOid,changedFiles,commits,comments,body,closingIssuesReferences")
-        files = GH.api(f"repos/{REPO}/pulls/{pr}/files", paginate=True)
-    except (RuntimeError, ValueError) as e:
-        print(f"auto-merge #{pr}: {e}", file=sys.stderr)
-        return 2
-    why = decide(pr, view, files)
-    base = view.get("baseRefName")
-    if why:
-        print(f"refused #{pr} → {base}: " + "; ".join(why))
-        if not check:
-            log(f"refused #{pr} → {base}: " + "; ".join(why))
-        return 1
-    if check:
-        print(f"#{pr} → {base}: every rule holds (--check, not merged)")
-        return 0
-    if not AUTO_BASE.fullmatch(base or ""):   # decide() refused it already: never reach gh pr merge without it
-        return 2
-    try:
-        GH.merge(pr, sha=view["headRefOid"])
-    except RuntimeError as e:
-        print(f"auto-merge #{pr}: {e}", file=sys.stderr)
-        log(f"merge failed #{pr} → {base}: {e}")
-        return 2
-    log(f"merged #{pr} → {base} ({view['headRefOid'][:8]})")
-    print(f"merged #{pr} → {base} (squash)")
-    return 0
-
+sys.path.insert(0, str(HOME / "src"))   # the guildery package (src/)
+from guildery.api.cli.auto_merge import main   # noqa: E402
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], home=HOME))

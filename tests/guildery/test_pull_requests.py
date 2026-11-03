@@ -142,5 +142,67 @@ class Size(Case):
             self.service(loc_tools=self.TOOLS).size(None)
 
 
+class Merge(Case):
+    """merge: the PR is read from FakeGithub, the queue's answer from runtime/verify/results, his verdicts from the inbox."""
+
+    def setUp(self):
+        super().setUp()
+        self.row = {"number": 9, "state": "OPEN", "isDraft": False, "mergeable": "MERGEABLE", "baseRefName": "release/1.3.14",
+                    "headRefName": "b", "headRefOid": SHA, "changedFiles": 1, "commits": [{"committedDate": "2026-11-03T10:00:00Z"}],
+                    "comments": [{"createdAt": "2026-11-03T11:00:00Z", "body": "## Guildery review\nVerdict: ready for Director\n0 blockers"}],
+                    "body": "", "mergeCommit": {"oid": "9" * 40}}
+        self.gh = FakeGithub("o/inklyne", prs=[self.row], rest={"repos/o/inklyne/pulls/9/files": [{"filename": "backend/tests/a.py", "additions": 2}]})
+        (self.home / "runtime/verify/results").mkdir(parents=True)
+        (self.home / "runtime/verify/results" / f"1-pr9-{SHA[:8]}.json").write_text(
+            '{"pr": 9, "sha": "%s", "mode": "fast", "status": "green"}' % SHA)
+        inbox = self.home / "bridge/inbox"
+        inbox.mkdir(parents=True)
+        (inbox / "a.md").write_text("---\nat: 2026-11-03T12:00:00Z\npr: 9\nverdict: approve\n---\nok\n")
+
+    def test_release_merges_the_checked_head_and_says_so_in_its_log_and_events(self):
+        r = self.service().merge(9, into="release")
+        self.assertEqual((r.status, r.sha, r.head), ("merged", "9" * 40, SHA))
+        self.assertEqual(self.gh.merged, [(9, SHA)])
+        self.assertEqual([e["kind"] for e in self.events()], ["release.merge.ok"])
+        self.assertIn("merged #9 → release/1.3.14 (99999999, head 01234567)", (self.home / "runtime/logs/release-merge.log").read_text())
+
+    def test_release_check_writes_nothing_and_a_refusal_lists_every_reason(self):
+        self.row.update(isDraft=True, baseRefName="main")
+        r = self.service().merge(9, into="release", check=True)
+        self.assertEqual(r.status, "refused")
+        self.assertEqual(len(r.reasons), 2)
+        self.assertEqual((self.gh.merged, self.events()), ([], []))
+        self.assertFalse((self.home / "runtime/logs").exists())
+
+    def test_release_stops_on_the_directors_later_hold(self):
+        (self.home / "bridge/inbox/b.md").write_text("---\nat: 2026-11-03T13:00:00Z\npr: 9\nverdict: hold\n---\n")
+        r = self.service().merge(9, into="release", check=True)
+        self.assertTrue(any("his hold" in why for why in r.reasons), r.reasons)
+
+    def test_a_failed_read_or_merge_is_an_error_not_a_refusal(self):
+        r = self.service().merge(77, into="release")
+        self.assertEqual(r.status, "error")
+        self.assertIn("no pull request found", r.error)
+        self.assertEqual([e["reasons"][0][:6] for e in self.events()], ["error:"])
+
+    def test_auto_merges_into_a_lot_when_the_rules_hold(self):
+        self.row["baseRefName"] = "auto/2026-11-03"
+        r = self.service().merge(9, into="auto")
+        self.assertEqual((r.status, r.sha), ("merged", SHA))
+        self.assertIn("merged #9 → auto/2026-11-03 (01234567)", (self.home / "runtime/logs/auto-merge.log").read_text())
+        self.assertEqual(self.events(), [])       # the auto lot has no event, only its log
+
+    def test_auto_refuses_a_release_base_and_a_path_outside_the_scope(self):
+        self.gh.rest["repos/o/inklyne/pulls/9/files"] = [{"filename": "backend/app/core.py", "additions": 2}]
+        r = self.service().merge(9, into="auto", check=True)
+        self.assertEqual(r.status, "refused")
+        self.assertTrue(any("is not auto/<YYYY-MM-DD>" in why for why in r.reasons))
+        self.assertTrue(any("outside AUTO_PATHS" in why for why in r.reasons))
+
+    def test_an_unknown_target_is_a_programming_error(self):
+        with self.assertRaises(ValueError):
+            self.service().merge(9, into="main")
+
+
 if __name__ == "__main__":
     unittest.main()

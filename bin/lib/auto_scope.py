@@ -16,27 +16,27 @@ through `scope` below.
 """
 from __future__ import annotations
 
-import json
 import re
 import sys
 from pathlib import Path
 
 HOME = Path(__file__).resolve().parent.parent.parent
+sys.path.insert(0, str(HOME / "src"))   # the guildery package (src/)
+from guildery.service.pull_requests import PROTECTED, _allowed, _objective, _routine_of, _scope, _under   # noqa: E402,F401
+
 # The objectives (bin/console routines_save), under INSTANCE_DIR as guildery.conf
 # § Instance sets it: instance/ when instance/instance.conf exists, else the home.
 CATALOGUE = (HOME / "instance" if (HOME / "instance/instance.conf").exists() else HOME) / "operating/routines.json"
 RUNS = HOME / "memory/log/routines.jsonl"      # one line per auto run: date, routine, target, session, issue, pr
-
-# L5 « Protected paths »: auth, billing, migrations, infra, AI prompts. Matched
-# anywhere in the path, case-insensitive; `author` is not auth.
-PROTECTED = re.compile(r"auth(?!or)|billing|stripe|payment|subscription|migration|alembic"
-                       r"|infra|terraform|docker|(^|/)\.github/|prompt", re.I)
 SCOPE_MAX, ENTRY_MAX = 20, 200   # entries per objective, characters per entry
+# The rules themselves (PROTECTED, which files an objective's scope allows) are
+# guildery.service.pull_requests, bin/auto-merge's service: what is left here is what bin/console, bin/build
+# and bin/tick read through this module, over this module's CATALOGUE and RUNS.
 
 
 def under(path: str, entries: list[str]) -> bool:
     """`path` is one of the exact files or under one of the prefixes (`…/`)."""
-    return any(path.startswith(p) if p.endswith("/") else path == p for p in entries)
+    return _under(path, entries)
 
 
 def clean_scope(raw) -> list[str]:
@@ -69,56 +69,26 @@ def clean_scope(raw) -> list[str]:
 def objective(oid: str) -> dict | None:
     """The objective `oid` of operating/routines.json, None when unknown or the
     catalogue is unreadable."""
-    try:
-        cat = json.loads(CATALOGUE.read_text()).get("routines")
-    except (OSError, ValueError, AttributeError):
-        return None
-    return next((o for o in cat if isinstance(o, dict) and o.get("id") == oid), None) if isinstance(cat, list) else None
+    return _objective(CATALOGUE, oid)
 
 
 def scope(o: dict) -> list[str]:
     """The objective's scope as the rules apply it: its string entries, the
     protected ones dropped (bin/console never saves one; a hand edit might)."""
-    paths = o.get("paths")
-    return [p for p in paths if isinstance(p, str) and p and not PROTECTED.search(p)] if isinstance(paths, list) else []
+    return _scope(o)
 
 
 def routine_of(pr: int, issues: list[int]) -> str | None:
     """The objective a PR serves, from memory/log/routines.jsonl: the latest
     line naming this PR, else the latest naming one of its issues; None when
     no line does."""
-    by_pr = by_issue = None
-    try:
-        lines = RUNS.read_text().splitlines()
-    except OSError:
-        return None
-    for line in lines:
-        try:
-            r = json.loads(line)
-        except ValueError:
-            continue
-        if not isinstance(r, dict) or not r.get("routine"):
-            continue
-        if r.get("pr") == pr:
-            by_pr = str(r["routine"])
-        elif r.get("issue") in issues:
-            by_issue = str(r["routine"])
-    return by_pr or by_issue
+    return _routine_of(RUNS, pr, issues)
 
 
 def allowed(pr: int, issues: list[int], auto_paths: list[str]) -> tuple[list[str], str]:
     """The entries a PR's files must fall under (AUTO_PATHS + its objective's
     scope) and the words naming them in a refusal."""
-    oid = routine_of(pr, issues)
-    if oid is None:
-        return auto_paths, f"AUTO_PATHS (no routines.jsonl line for #{pr} or its issues)"
-    o = objective(oid)
-    if o is None:
-        return auto_paths, f"AUTO_PATHS (objective `{oid}` unknown to operating/routines.json)"
-    s = scope(o)
-    if not s:
-        return auto_paths, f"AUTO_PATHS (objective `{oid}` has no file scope)"
-    return auto_paths + s, f"AUTO_PATHS + the scope of objective `{oid}` ({' '.join(s)})"
+    return _allowed(CATALOGUE, RUNS, pr, issues, auto_paths)
 
 
 if __name__ == "__main__":
