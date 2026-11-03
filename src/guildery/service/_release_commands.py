@@ -286,7 +286,7 @@ class Commands:
             body += f"Recommandation de la revue : {_one_line(f['recommendation'], 20)}\n"
         body += f"\n{line}" + (f"\n\nNote : {note}" if note else "") + f"\n\n{tail}"
         self.post({"review": version, "finding": fid, "answer": choice, "release": version,
-                    "thread": self._o._thread(version, "review"), "channel": "console"}, body)
+                    "thread": self._o._dialogue.thread(version, "review"), "channel": "console"}, body)
 
     def _proof_line(self, text: str) -> str | None:
         """A `preuve: <id>[, <id>...] [· thèmes ...] [· langues ...] [· appareils ...]` line read against the catalogue (the types
