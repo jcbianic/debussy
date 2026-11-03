@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from guildery.repository.git import GitError
 from guildery.repository.github_fake import FakeGithub
 from guildery.repository.state_store import StateStore
-from guildery.service.pull_requests import Config, PullRequests
+from guildery.service.pull_requests import Config, PullRequests, Refused, Tuning
 
 NOW = datetime(2026, 11, 3, 12, 0, 0, tzinfo=timezone.utc)
 SHA = "0123456789abcdef0123456789abcdef01234567"
@@ -202,6 +202,82 @@ class Merge(Case):
     def test_an_unknown_target_is_a_programming_error(self):
         with self.assertRaises(ValueError):
             self.service().merge(9, into="main")
+
+
+class Prep(Case):
+    """verify("prep", worktree): bin/ci-prep's steps, the commands run through an injected shell."""
+
+    def setUp(self):
+        super().setUp()
+        self.wt = self.home / "wt"
+        (self.wt / "frontend").mkdir(parents=True)
+        (self.wt / "frontend/package.json").write_text("{}")
+        (self.wt / "scripts").mkdir()
+        (self.wt / "scripts/ci.sh").write_text("")
+        self.chromium = self.home / "chromium"
+        self.chromium.write_text("")
+        self.env = {"PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH": str(self.chromium), "YARN_CACHE_FOLDER": "/cache/yarn"}
+        self.cmds: list[list[str]] = []
+        self.answers: list[tuple[int, str]] = []   # what the next commands answer; (0, "") when empty
+        self.said: list[tuple[str, str]] = []
+
+    def shell(self, cmd, cwd, env, timeout):
+        self.cmds.append(cmd)
+        return self.answers.pop(0) if self.answers else (0, "")
+
+    def prep(self, **kw):
+        cfg = config(self.home, tuning=Tuning(min_free_gib=0))
+        svc = PullRequests(cfg, github=self.gh, git=lambda cwd: self.git, store=StateStore(self.home), environ=self.env,
+                           shell=self.shell, say=lambda tag, text: self.said.append((tag, text)), **kw)
+        return svc.verify("prep", str(self.wt))
+
+    def test_every_step_ok_is_exit_0_and_the_summary(self):
+        r = self.prep()
+        self.assertEqual(r.answers[0], {"prep": {"disque": "ok", "yarn": "ok", "postgres": "ok", "playwright": "ok", "port 3100": "ok"},
+                                        "failed": None, "detail": None})
+        self.assertEqual(r.exit_code, 0)
+        self.assertEqual(self.cmds[0], ["yarn", "install", "--frozen-lockfile", "--ignore-engines", "--mutex", "file:/cache/yarn/.mutex"])
+        self.assertIn(("ci-prep", "yarn : ok"), self.said)
+
+    def test_a_corrupt_archive_of_the_cache_is_cleaned_and_retried_once(self):
+        self.answers = [(1, "error https://registry.yarnpkg.com/@shikijs/themes/-/themes-4.4.3.tgz: Extracting tar content of undefined failed, the file appears to be corrupt\n"),
+                        (0, ""), (0, "")]
+        r = self.prep()
+        self.assertEqual(r.answers[0]["prep"]["yarn"], "réparé")
+        self.assertEqual(self.cmds[1][:5], ["yarn", "cache", "clean", "@shikijs/themes", "--mutex"])
+        self.assertEqual(self.cmds[2][:2], ["yarn", "install"])
+
+    def test_the_first_failing_step_stops_the_rest(self):
+        self.answers = [(0, ""), (3, "x\nno database\n")]
+        r = self.prep()
+        self.assertEqual((r.answers[0]["failed"], r.exit_code), ("postgres", 1))
+        self.assertEqual(r.answers[0]["detail"], "scripts/ensure-db.sh exited 3: no database")
+        self.assertNotIn("playwright", r.answers[0]["prep"])
+        self.assertEqual(r.answers[0]["prep"]["postgres"], "échec")
+
+    def test_a_yarn_failure_without_a_corrupt_archive_is_not_retried(self):
+        self.answers = [(1, "error something else\n")]
+        r = self.prep()
+        self.assertEqual((r.answers[0]["failed"], len(self.cmds)), ("yarn", 1))
+
+    def test_a_command_that_runs_too_long_fails_its_step(self):
+        def slow(cmd, cwd, env, timeout):
+            raise TimeoutError
+        self.shell = slow
+        r = self.prep()
+        self.assertIn("still running after 1800 s", r.answers[0]["detail"])
+
+    def test_a_low_disk_stops_before_any_command(self):
+        cfg = config(self.home, tuning=Tuning(min_free_gib=10 ** 9))
+        svc = PullRequests(cfg, github=self.gh, git=lambda cwd: self.git, store=StateStore(self.home), environ={}, shell=self.shell)
+        r = svc.verify("prep", str(self.wt))
+        self.assertEqual(r.answers[0]["failed"], "disque")
+        self.assertIn("la purge reste ta décision", r.answers[0]["detail"])
+        self.assertEqual(self.cmds, [])
+
+    def test_a_folder_that_is_no_worktree_is_refused(self):
+        with self.assertRaises(Refused):
+            self.service().verify("prep", str(self.home))
 
 
 if __name__ == "__main__":

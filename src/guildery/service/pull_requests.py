@@ -23,12 +23,15 @@ calls; so do the git writes `Git` deliberately has no verb for (heal, ledger com
 from __future__ import annotations
 
 import json
+import os
 import re
+import subprocess
 import sys
-from dataclasses import dataclass, field, replace
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable
+from typing import Callable
 
 from guildery.domain import release_model as RM
 from guildery.domain import verdict as VD
@@ -44,6 +47,24 @@ class Refused(Exception):
     def __init__(self, reason: str):
         super().__init__(reason)
         self.reason = reason
+
+
+@dataclass(frozen=True)
+class Tuning:
+    """The queue's timings and thresholds (the values bin/verify, bin/testrun and bin/ci-prep always had);
+    a test gives smaller ones."""
+    run_timeout_s: dict = field(default_factory=lambda: {"fast": 3600, "full": 7200})   # the make alone, from the Postgres lock on
+    lock_wait_max_s: float = 7200      # the wait for the test Postgres lock before a make, at most
+    poll_s: float = 3
+    yield_max_s: float = 300           # a ci-fast held back for a targeted run, at most
+    targeted_grace_s: float = 60       # ...and this long after one let the lock go
+    kick_every_s: float = 30
+    hold_max_s: float = 600            # the longest a targeted run holds the Postgres lock
+    kill_grace_s: float = 5
+    min_free_gib: float = 8            # free on / for a run to start
+    keep_days: int = 30                # import-full does not bring back a ledger older than bin/compact keeps
+    auto_full_retry_min: int = 60      # auto-scan: a lot's make ci not verified on a head is asked again after this
+    pg_lock: str = ""                  # the test Postgres lock file; "" = _verify_queue.PG_LOCK
 
 
 @dataclass(frozen=True)
@@ -67,7 +88,7 @@ class Config:
     max_files: int
     catalogue: Path        # operating/routines.json (the Director's objectives)
     routine_runs: Path     # memory/log/routines.jsonl (one line per auto run)
-    extra: dict = field(default_factory=dict)
+    tuning: Tuning = field(default_factory=Tuning)
 
     @classmethod
     def read(cls, settings: Settings, home: Path | str) -> "Config":
@@ -85,6 +106,29 @@ class Config:
 
 
 # ---- results -------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Verification:
+    """What `verify` answers. `queued`: the receipt of a request left in the queue ({id, status: queued, depth,
+    sha, result} or, for a series, {ids, status, repeat, depth, sha, results}); `answers`: the final answers
+    (the queue's result files; one per run of a series; a ledger answer when inklyne already had the commit
+    green; for kind prep the summary {prep, failed, detail}). Both empty never happens."""
+    kind: str
+    queued: dict | None = None
+    answers: tuple[dict, ...] = ()
+
+    @property
+    def exit_code(self) -> int:
+        """0 green · 1 red · 3 not verified (a prep: 0 ready, 1 a step failed); a queued request is 0."""
+        if self.kind == "prep":
+            return 1 if self.answers[0]["failed"] else 0
+        if not self.answers:
+            return 0
+        statuses = [a["status"] for a in self.answers]
+        if len(statuses) > 1 or (self.queued or {}).get("repeat"):
+            return 1 if "red" in statuses else 0 if all(x == "green" for x in statuses) else 3
+        return {"green": 0, "red": 1}.get(statuses[0], 3)
+
 
 @dataclass(frozen=True)
 class SizeReport:
@@ -114,18 +158,29 @@ class PullRequests:
     """Public verbs: size, merge, verify, work, status, run_tests."""
 
     def __init__(self, config: Config, *, github: Github, git: Callable[[Path | str], Git], store: StateStore,
-                 clock: Callable[[], datetime] | None = None, loc_tools: tuple[Callable, Callable] | None = None):
+                 clock: Callable[[], datetime] | None = None, environ: Mapping[str, str] | None = None,
+                 shell: Callable | None = None, say: Callable[[str, str], None] | None = None,
+                 loc_tools: tuple[Callable, Callable] | None = None):
+        """`environ`: the environment the runs get (default: none beyond guildery.conf's caches); `shell`:
+        runs a command (argv, cwd, env, timeout) -> (exit code, output), TimeoutError when it ran too long
+        (default: subprocess); `say(tag, text)`: where progress goes (tags verify, ci-prep, echo, testrun:
+        the caller formats them; default: nowhere)."""
         self._cfg, self._github, self._git_for, self._store = config, github, git, store
         self._clock = clock or (lambda: datetime.now(timezone.utc))
+        self._environ = dict(environ or {})
+        self._shell = shell or _run_shell
+        self._say = say or (lambda tag, text: None)
         self._loc_tools = loc_tools   # (classify, comment_counter) of inklyne's scripts/loc-history, loaded on first use
 
     @classmethod
-    def open(cls, home: Path | str, environ: dict | None = None) -> "PullRequests":
+    def open(cls, home: Path | str, environ: dict | None = None, say: Callable[[str, str], None] | None = None) -> "PullRequests":
         """The service on the real adapters: guildery.conf of `home`, the `gh` CLI, git, the home's files."""
         from guildery.repository.github import GhCli
-        settings = Settings.load(home, environ)
+        env = dict(os.environ if environ is None else environ)
+        settings = Settings.load(home, env)
         cfg = Config.read(settings, home)
-        return cls(cfg, github=GhCli(cfg.repo), git=Git, store=StateStore(cfg.home))
+        return cls(cfg, github=GhCli(cfg.repo), git=Git, store=StateStore(cfg.home), environ={**env, **settings.cache_env()},
+                   say=say)
 
     # ------------------------------------------------------------------ size
 
@@ -155,6 +210,21 @@ class PullRequests:
                 self._github.edit_body(int(pr), new)
                 done = True
         return SizeReport(block, m, done)
+
+    # ------------------------------------------------------------------ verify
+
+    def verify(self, kind: str, key: str, *, wait: bool = False, repeat: int | None = None) -> Verification:
+        """Ask for a verification. kind prep: bin/ci-prep on the worktree `key` (a path): disk, yarn, the test
+        Postgres, Playwright's browsers, :3100 free; the summary is the answer. Refused (an exception) when
+        `key` is no inklyne worktree."""
+        if kind == "prep":
+            return Verification("prep", answers=(self._prep(Path(key).resolve(), self._say),))
+        raise ValueError(f"verify {kind!r}: prep")
+
+    def _prep(self, wt: Path, say: Callable[[str, str], None]) -> dict:
+        if not (wt / "frontend/package.json").is_file() or not (wt / "scripts/ci.sh").is_file():
+            raise Refused(f"{wt} is not an inklyne worktree")
+        return _Prep(wt, self._environ, self._shell, say, self._cfg.tuning.min_free_gib).run()
 
     # ------------------------------------------------------------------ merge
 
@@ -515,11 +585,20 @@ def _iso(t: float) -> str:
     return datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+_GIB = 1024 ** 3
 _BEGIN, _END = "<!-- guildery:size -->", "<!-- /guildery:size -->"
 _HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 _APP = {"backend_app": "backend", "frontend_app": "frontend", "mcp_app": "mcp"}
 _TESTS = {"backend_test", "frontend_test", "mcp_test"}
 _TLDR = re.compile(r"^\s*(?:[>*_#\s]*)TL;?DR", re.I | re.M)
+
+
+def _run_shell(cmd: list[str], cwd: Path, env: dict, timeout: float) -> tuple[int, str]:
+    try:
+        p = subprocess.run(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired as e:
+        raise TimeoutError(str(e)) from e
+    return p.returncode, p.stdout + p.stderr
 
 
 def _show(git: Git, rev: str, path: str) -> str:
@@ -557,3 +636,142 @@ def _upsert(body: str, block: str) -> str:
     tldr = body[m.start():para_end].strip("\n")
     rest = (body[:m.start()].rstrip("\n") + "\n\n" + body[para_end:].lstrip("\n")).strip("\n")
     return tldr + "\n\n" + block + ("\n\n" + rest if rest else "") + "\n"
+
+
+# ---- ci-prep: a worktree ready for make ci -----------------------------------------------
+
+class _PrepFailed(Exception):
+    pass
+
+
+_CORRUPT_LINE = re.compile(r"^error .*(corrupt|Extracting tar content|[Ii]ntegrity|EINTEGRITY)")
+_URL_PKG = re.compile(r"https?://\S+?/((?:@[^/\s]+/)?[^/\s@]+)/-/")
+_QUOTED_PKG = re.compile(r'[Ii]ntegrity check failed for "((?:@[^/"]+/)?[^"@]+)')
+_PORT = 3100
+_PW_OVERRIDE = "/opt/pw-browsers/chromium"
+
+
+class _Prep:
+    """bin/ci-prep's steps, in order, stopping at the first failure: disque (MIN_FREE_GIB free on /, on the
+    worktree's volume and on the cache's), yarn (install; a corrupt archive of the shared cache cleaned and
+    retried once: réparé), postgres (the test database answers), playwright (the browsers it needs), port 3100
+    (nothing listens). Nothing scripts/ci.sh does itself is redone here."""
+
+    def __init__(self, wt: Path, env: dict, shell: Callable, say: Callable[[str, str], None], min_free_gib: float):
+        self.wt, self.env, self.shell, self._say, self.min_free = wt, env, shell, say, min_free_gib
+
+    def run(self) -> dict:
+        steps = [("disque", self._disk), ("yarn", self._yarn), ("postgres", self._postgres),
+                 ("playwright", self._playwright), (f"port {_PORT}", self._port)]
+        prep: dict[str, str] = {}
+        failed = detail = None
+        for name, fn in steps:
+            self.say(f"{name}…")
+            try:
+                prep[name] = fn()
+            except _PrepFailed as e:
+                prep[name], failed, detail = "échec", name, str(e)
+                self.say(f"{name} : échec : {detail}")
+                break
+            self.say(f"{name} : {prep[name]}")
+        return {"prep": prep, "failed": failed, "detail": detail}
+
+    def say(self, msg: str) -> None:
+        self._say("ci-prep", msg)
+
+    def _sh(self, cmd: list[str], cwd: Path, timeout: int) -> tuple[int, str]:
+        """Run, echo its output (the run's log), return (exit code, output)."""
+        try:
+            rc, text = self.shell(cmd, cwd, self.env, timeout)
+        except TimeoutError:
+            raise _PrepFailed(f"`{' '.join(cmd[:3])}` still running after {timeout} s")
+        except OSError as e:
+            raise _PrepFailed(f"`{cmd[0]}`: {e}")
+        if text.strip():
+            self._say("echo", text.rstrip())
+        return rc, text
+
+    def _disk(self) -> str:
+        seen, low = set(), []
+        for path in ("/", str(self.wt), self.env.get("GUILDERY_CACHE") or ""):
+            if not path or not os.path.isdir(path):
+                continue
+            st = os.stat(path)
+            if st.st_dev in seen:
+                continue
+            seen.add(st.st_dev)
+            vfs = os.statvfs(path)
+            free = vfs.f_bavail * vfs.f_frsize / _GIB
+            self.say(f"disque : {path} {free:.1f} Gio libres")
+            if free < self.min_free:
+                low.append(f"{path} {free:.1f} Gio libres")
+        if low:
+            raise _PrepFailed(f"{', '.join(low)} (< {self.min_free:g} Gio) : la purge reste ta décision")
+        return "ok"
+
+    @staticmethod
+    def _corrupt_packages(output: str) -> list[str]:
+        pkgs = []
+        for line in output.splitlines():
+            if _CORRUPT_LINE.search(line) and (m := _URL_PKG.search(line) or _QUOTED_PKG.search(line)) and m[1] not in pkgs:
+                pkgs.append(m[1])
+        return pkgs
+
+    def _yarn(self) -> str:
+        fe = self.wt / "frontend"
+        cache = self.env.get("YARN_CACHE_FOLDER")
+        mutex = ["--mutex", f"file:{cache}/.mutex"] if cache else []
+        # --ignore-engines as bin/stack: jsdoc-type-pratt-parser 9.2.1 wants node >=24.15, host 24.12; yarn 1 refuses it.
+        install = ["yarn", "install", "--frozen-lockfile", "--ignore-engines", *mutex]
+        rc, out = self._sh(install, fe, 1800)
+        if rc == 0:
+            return "ok"
+        pkgs = self._corrupt_packages(out)
+        if not pkgs:
+            raise _PrepFailed(f"yarn install exited {rc}: {(out.strip().splitlines() or ['?'])[-1][:300]}")
+        self.say(f"yarn : archive corrompue dans le cache ({', '.join(pkgs)}) : yarn cache clean, puis un nouvel essai")
+        rc, out = self._sh(["yarn", "cache", "clean", *pkgs, *mutex], fe, 300)
+        if rc:
+            raise _PrepFailed(f"yarn cache clean {' '.join(pkgs)} exited {rc}")
+        rc, out = self._sh(install, fe, 1800)
+        if rc:
+            raise _PrepFailed(f"yarn install exited {rc} after cleaning {', '.join(pkgs)}: "
+                              f"{(out.strip().splitlines() or ['?'])[-1][:300]}")
+        return "réparé"
+
+    def _postgres(self) -> str:
+        rc, out = self._sh(["bash", "scripts/ensure-db.sh"], self.wt, 180)
+        if rc:
+            raise _PrepFailed(f"scripts/ensure-db.sh exited {rc}: {(out.strip().splitlines() or ['?'])[-1][:300]}")
+        return "ok"
+
+    def _playwright(self) -> str:
+        exe = self.env.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH") or (_PW_OVERRIDE if os.path.exists(_PW_OVERRIDE) else "")
+        if exe:   # scripts/ci.sh points Playwright at it: nothing else is used
+            if not os.path.exists(exe):
+                raise _PrepFailed(f"PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH={exe} n'existe pas")
+            return "ok"
+        pw = self.wt / "frontend/node_modules/.bin/playwright"
+        if not pw.exists():
+            raise _PrepFailed(f"{pw} absent (yarn install incomplet ?)")
+        rc, out = self._sh([str(pw), "install", "--dry-run", "chromium"], self.wt / "frontend", 120)
+        places = sorted(set(re.findall(r"Install location:\s+(\S+)", out)))
+        if rc or not places:
+            raise _PrepFailed(f"`playwright install --dry-run chromium` exited {rc} without install locations")
+        missing = [p for p in places if not os.path.exists(os.path.join(p, "INSTALLATION_COMPLETE"))]
+        if missing:
+            raise _PrepFailed(f"navigateurs absents : {', '.join(missing)} (`npx playwright install chromium` dans frontend/)")
+        return "ok"
+
+    def _port(self) -> str:
+        """Read-only: a LISTEN socket (state 0A) on the port in /proc/net/tcp{,6}."""
+        for table in ("/proc/net/tcp", "/proc/net/tcp6"):
+            try:
+                rows = Path(table).read_text().splitlines()[1:]
+            except OSError:
+                continue
+            for row in rows:
+                f = row.split()
+                if len(f) > 3 and f[3] == "0A" and int(f[1].rsplit(":", 1)[1], 16) == _PORT:
+                    raise _PrepFailed(f"un processus écoute déjà sur :{_PORT} (un autre make ci ? `ss -ltnp 'sport = :{_PORT}'`)")
+        return "ok"
