@@ -64,8 +64,12 @@ esac
 class SweepStalled(unittest.TestCase):
     def setUp(self):
         self.home = h = tmp_home(self)
-        (h / "bin").mkdir()
+        (h / "bin/lib").mkdir(parents=True)
+        for lib in ("pyrun", "python312"):
+            shutil.copy(ROOT / "bin/lib" / lib, h / "bin/lib" / lib)
         shutil.copy(ROOT / "bin/sweep", h / "bin/sweep")
+        shutil.copy(ROOT / ".python-version", h / ".python-version")
+        (h / "src").symlink_to(ROOT / "src")
         shutil.copy(ROOT / "guildery.conf", h / "guildery.conf")
         self.fake = h / "fake"
         (self.fake / "path").mkdir(parents=True)
