@@ -58,7 +58,7 @@ class Diff:
     def _has(self, *objs: str) -> bool:
         try:
             for o in objs:
-                self._o._igit("cat-file", "-e", f"{o}^{{commit}}")
+                self._o._facts.igit("cat-file", "-e", f"{o}^{{commit}}")
             return True
         except RuntimeError:
             return False
@@ -85,9 +85,9 @@ class Diff:
                 return {"error": f"{' ou '.join(o[:12] for o in tg['need'])} absent du dépôt local, même après un fetch de pull/{n}/head"}
         opts = ["diff", "-M", "--no-color", "--no-ext-diff", "--no-textconv"]
         try:
-            num = self._o._igit(*opts, "--numstat", "-z", *tg["range"]).split("\0")
-            names = self._o._igit(*opts, "--name-status", "-z", *tg["range"]).split("\0")
-            patch = self._o._igit(*opts, DIFF_CTX[ctx], *tg["range"])
+            num = self._o._facts.igit(*opts, "--numstat", "-z", *tg["range"]).split("\0")
+            names = self._o._facts.igit(*opts, "--name-status", "-z", *tg["range"]).split("\0")
+            patch = self._o._facts.igit(*opts, DIFF_CTX[ctx], *tg["range"])
         except RuntimeError as e:
             return {"error": str(e)[:300]}
         files: list[dict] = []

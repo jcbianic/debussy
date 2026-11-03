@@ -4,3 +4,4 @@ from __future__ import annotations
 
 
 CACHE_FILE = "runtime/console-gh.json"   # the last good read: the board's source, reloaded at start
+ARCHIVES = "bridge/archives"
