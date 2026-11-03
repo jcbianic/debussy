@@ -1,6 +1,7 @@
 """bin/serve-demo: the demo links the Director was sent keep working after the
 server restarts (stable token, Director 2026-10-07), and a missing or empty
 token never lets a request in."""
+import os
 import shutil
 import socket
 import subprocess
@@ -9,6 +10,8 @@ import time
 import unittest
 import urllib.error
 import urllib.request
+
+from pathlib import Path
 
 from tests.support import ROOT, tmp_home
 
@@ -23,7 +26,9 @@ class ServeDemo(unittest.TestCase):
     def setUp(self):
         self.home = tmp_home(self)
         (self.home / "bin").mkdir()
-        shutil.copy2(ROOT / "bin/serve-demo", self.home / "bin/serve-demo")
+        (self.home / "bin/lib").mkdir()
+        for name in ("serve-demo", "lib/pyrun", "lib/python312"):   # the launcher, and what it runs through
+            shutil.copy2(ROOT / "bin" / name, self.home / "bin" / name)
         shutil.copytree(ROOT / "src", self.home / "src", ignore=shutil.ignore_patterns("__pycache__"))   # the guildery package it imports
         review = self.home / "bridge/review"
         review.mkdir(parents=True)
@@ -31,15 +36,15 @@ class ServeDemo(unittest.TestCase):
         (review / "sub").mkdir()
         (review / "sub/hidden.md").write_text("no\n")
         self.port = free_port()
-        self.env = {"DEMO_PORT": str(self.port), "PATH": "/usr/bin:/bin"}
+        self.env = {"DEMO_PORT": str(self.port), "PATH": f"{Path(sys.executable).parent}:/usr/bin:/bin", "HOME": os.environ["HOME"]}
         self.token_file = self.home / "runtime/serve-demo.token"
 
     def run_script(self, *args) -> str:
-        return subprocess.run([sys.executable, str(self.home / "bin/serve-demo"), *args], env=self.env,
+        return subprocess.run([str(self.home / "bin/serve-demo"), *args], env=self.env,
                               capture_output=True, text=True, timeout=20, check=True).stdout
 
     def start(self):
-        p = subprocess.Popen([sys.executable, str(self.home / "bin/serve-demo")], env=self.env,
+        p = subprocess.Popen([str(self.home / "bin/serve-demo")], env=self.env,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.addCleanup(p.wait, 5)
         self.addCleanup(p.terminate)

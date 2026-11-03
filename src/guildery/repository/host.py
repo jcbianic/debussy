@@ -254,3 +254,17 @@ def _ident() -> "tuple[str, str]":
 def for_platform(home: "Path | str | None" = None, *, platform: Optional[str] = None, **kw) -> Host:
     """The adapter of this OS (or of `platform`, a `sys.platform` value), measuring the disk of `home`."""
     return (Launchd if (platform or sys.platform) == "darwin" else Systemd)(home, **kw)
+
+
+def lan_ip() -> str:
+    """The address this machine has on its LAN (the one a UDP socket toward a private address would leave from); loopback
+    when it has none."""
+    import socket
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("10.255.255.255", 1))
+        return s.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
+    finally:
+        s.close()
