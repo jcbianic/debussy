@@ -10,6 +10,7 @@ here="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 export GUILDERY_HOME="${GUILDERY_HOME:-$here}"
 export GUILDERY_STATE_HOME="${GUILDERY_STATE_HOME:-$GUILDERY_HOME}"
 export PYTHONDONTWRITEBYTECODE=1
+export PYTHONPATH="$here/src${PYTHONPATH:+:$PYTHONPATH}"   # le paquet guildery (src/guildery), importé en processus par la passerelle
 # shellcheck disable=SC1091
 . "$here/guildery.conf"   # caches (UV_CACHE_DIR…) hors de la partition système
 export GATEWAY_LOOPS   # off (défaut) | auto : voir guildery.conf
