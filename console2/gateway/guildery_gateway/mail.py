@@ -1,10 +1,6 @@
 """Le courrier du Directeur (lot F1) : les asks de `bridge/asks.md`, les conversations et leurs messages, lus par `guildery.service.talk`.
 
 Lecture seule ; l'écriture est `ReleaseFlow` (`ask-answer`, `ask-brief`, `mail-send`). Aucune règle n'est recopiée : les asks, la carte du lecteur, les conversations et leurs messages sont ceux de `Talk.overview()` et `Talk.thread()`.
-||||||| parent of 1b7d53b (gateway: release_commands and mail docstrings say what ReleaseFlow now serves)
-Lecture seule ; l'écriture est `ReleaseFlow` (`ask-answer`, `ask-brief`, `mail-send`). Aucune règle n'est recopiée : les asks sont celles de
-`parse_asks()`, la carte du lecteur celle de `read_brief()`, les conversations celles de `thread_index()` et `messages()` de bin/console.
-Tailles bornées : 60 conversations, 200 messages par fil, 8000 caractères par message, 2000 par champ de la carte du lecteur.
 """
 from __future__ import annotations
 
