@@ -573,6 +573,7 @@
    "tests/lib/test_framing_check.py"
   ],
   "bin/lib/host.py": [
+   "tests/lib/test_host.py",
    "tests/bin/test_console_deliverables.py",
    "tests/bin/test_console_demos.py",
    "tests/bin/test_console_idea.py",

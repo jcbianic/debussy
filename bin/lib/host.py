@@ -42,7 +42,7 @@ def now_iso() -> str:
 
 HOST_TTL, GPU_TTL = 10, 60   # s between two readings (nvidia-smi costs ~100 ms)
 HOST_LIMITS = {   # (warn, bad), None: no such level. To recalibrate after a week of use.
-    "cpu": (50, 80),         # CPU pressure: % of the time some task waits for a CPU (avg60)
+    "cpu": (50, 80),         # the higher of CPU pressure (% of the time some task waits for a CPU, avg60) and load / cores, %
     "mem": (15, 5),          # RAM available, % of the total: below is worse
     "swap": (80, None),      # swap used, %
     "disk": (90, 95),        # disk used, % (df's: of what a user can fill)
@@ -81,10 +81,12 @@ def _host_cpu() -> list[dict]:
     raw = read(Path("/proc/loadavg"))
     load = float(raw.split()[0]) if raw else os.getloadavg()[0]   # no /proc/loadavg (macOS): the kernel's
     cores, p = os.cpu_count() or 1, _psi("cpu", "some")
-    return [{"key": "cpu", "label": "CPU", "load": load, "cores": cores, "pressure": p,
-             "value": f"charge {_dec(load, 2)} / {cores} cœurs" + (f" · {p:.0f} % en attente" if p is not None else ""),
-             "short": f"CPU {p:.0f} % en attente" if p is not None else f"CPU charge {_dec(load, 2)} / {cores}",
-             "level": host_level("cpu", p) if p is not None else "ok"}]
+    lp = 100 * load / cores   # the load as a % of the cores: what PSI misses (absent on macOS or in a container, 0 under load)
+    by_load = p is None or lp > p
+    return [{"key": "cpu", "label": "CPU", "load": load, "cores": cores, "pressure": p, "load_pct": round(lp, 1),
+             "value": f"charge {_dec(load, 2)} / {cores} cœurs ({lp:.0f} %)" + (f" · {p:.0f} % en attente" if p is not None else ""),
+             "short": f"CPU charge {lp:.0f} %" if by_load else f"CPU {p:.0f} % en attente",
+             "level": host_level("cpu", lp if by_load else p)}]
 
 
 def _host_mem() -> list[dict]:
