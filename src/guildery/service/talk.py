@@ -28,7 +28,6 @@ commands write them with `post(meta=...)`). The channel is a port (`repository.c
 """
 from __future__ import annotations
 
-import json
 import os
 import re
 import secrets
@@ -40,11 +39,11 @@ from typing import Any, Callable, Mapping, Optional
 from guildery.repository.channel import Channel
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import PARIS, StateStore
+from guildery.service._threads import Threads, read_message, real_parts
 from guildery.service.sessions import Sessions
 
 THREAD_RE = re.compile(r"[a-z]+-[\w.\-]{1,60}")
 _STAMP_SUFFIX = re.compile(r"-\d{8}-\d{6}$")
-_ASK_LINE = re.compile(r"^- \[( |x)\] (.*)$")
 _OBJECTION_THREAD = re.compile(r"scope-.*|grill-[0-9].*")
 _RELAY_REPLY_TO = re.compile(r"[0-9]{8}T[0-9]{6}-governor-")
 BUILTIN_THREADS = {
@@ -194,6 +193,7 @@ class Talk:
         self._channel, self._push = channel, push
         self._home = Path(home)
         self._clock = clock or (lambda: datetime.now(PARIS))
+        self._tf = Threads(store, settings, home=home, clock=self._clock)
         g = settings.get
         runtime = Path(g("RUNTIME") or self._home / "runtime")
         self._inbox = Path(g("INBOX") or self._home / "bridge/inbox")
@@ -213,19 +213,7 @@ class Talk:
         """The service on the real adapters: guildery.conf of `home` (the code), the files of the home it names
         (GUILDERY_HOME, the environment's first: the state), its sessions (read only: the agent
         runner is never started from here). `channel`/`push`: where replies go (none: filed only)."""
-        from guildery.repository.agent_runner import ClaudeCli
-        from guildery.service.ledger import Ledger
-        env = dict(os.environ if environ is None else environ)
-        settings = Settings.load(home, env)
-        home = Path(settings.get("GUILDERY_HOME") or home)
-        store = StateStore(home)
-        try:
-            prices = json.loads(settings.get("MODEL_PRICES") or "{}")
-        except ValueError:
-            prices = {}
-        runner = ClaudeCli(settings.get("LOGS") or Path(home) / "runtime/logs", settings.get("CLAUDE_DIR") or Path.home() / ".claude",
-                           prices if isinstance(prices, dict) else {})
-        sessions = Sessions(store, settings, runner, Ledger(store, settings, home=home), home=home)
+        store, settings, sessions, home = real_parts(home, environ)
         return cls(store, settings, sessions, channel, home=home, push=push)
 
     # ------------------------------------------------------------------ post
@@ -289,7 +277,7 @@ class Talk:
         ids = {r.id for r in self._recipients()} - {"governor"} | {"governor", "committee"}
         out = []
         for f in sorted(self._inbox.glob("*.md")):
-            meta, body = self._parse(f)
+            meta, body = read_message(f)
             to = meta.get("to", "").replace('"', "").replace("'", "").replace("@", "")
             if to not in ids:
                 to = "governor"
@@ -312,7 +300,7 @@ class Talk:
                         out.append(Routed(f.name, to, thread, True))
                         continue
                 else:
-                    thread = self._current(f"dept-{to}")
+                    thread = self._tf.current(f"dept-{to}")
                     self._fm_add(f, "thread", thread)
             self._move(f, self._inbox / f"to-{to}", mkdir=True)
             self._note(f"routed {f.name} → {to}")
@@ -345,7 +333,7 @@ class Talk:
         for f in files:
             if not f.exists():
                 continue
-            meta, _ = self._parse(f)
+            meta, _ = read_message(f)
             thread = meta.get("thread", "")
             if not meta.get("model"):
                 sid, model, ctx, effort = self._writer(thread, f.stat().st_mtime, meta.get("from", ""))
@@ -362,12 +350,12 @@ class Talk:
                         objections.append((author, thread))
                         if wake:
                             wake(author, thread, sid)
-            meta, body = self._parse(f)
+            meta, body = read_message(f)
             self._journal_summary(meta, f)
             if not thread:
-                thread = self._current("dept-governor")
+                thread = self._tf.current("dept-governor")
                 self._fm_add(f, "thread", thread)
-                meta, body = ({**meta, "thread": thread}, body) if self._act else self._parse(f)
+                meta, body = ({**meta, "thread": thread}, body) if self._act else read_message(f)
             if (r := self._relay(f, meta, body, ids)):
                 relayed.append(r)
             sent = self._outbox / "sent"
@@ -413,7 +401,7 @@ class Talk:
                     mtime = p.stat().st_mtime
                 except OSError:
                     continue
-                meta, body = self._parse(p)
+                meta, body = read_message(p)
                 inbound = who == "director"
                 w = "guildery" if inbound and meta.get("from", "director") != "director" else who
                 at = _ts(meta["at"]) if meta.get("at") else None
@@ -431,13 +419,13 @@ class Talk:
         closed ones, the conversations (most recently active first: `thread_index` of bin/console) and
         who can be written to."""
         msgs = self.messages()
-        parsed = self._parse_asks()
+        parsed = self._tf.parse_asks()
         answered: dict[str, Reply] = {}
         for m in msgs:
             if m.meta.get("ask"):
                 answered[m.meta["ask"]] = Reply(m.at, m.handled, m.body)
         asks = tuple(Ask(a["key"], a["date"], a["question"], tuple((o["key"], o["label"]) for o in a["options"]), a["context"],
-                         a["raw"], answered.get(a["key"]), (self._briefs / f"{a['key']}.redo").exists(), self._card(a["key"]))
+                         a["raw"], answered.get(a["key"]), (self._briefs / f"{a['key']}.redo").exists(), self._tf.card(a["key"]))
                      for a in parsed["open"])
         closed = tuple(Ask(a["key"], a["date"], a["question"], (), a["context"], a["raw"], None, False, None) for a in parsed["closed"])
         return Overview(asks, closed, self._threads(msgs), tuple(self._recipients()))
@@ -450,15 +438,9 @@ class Talk:
         msgs = tuple(m for m in self.messages() if m.thread == id)
         if not msgs:
             return None
-        return Thread(id, _subject(id), self._agent(_subject(id), msgs[0].to), bool(self._settings_of(id).get("archived")), msgs)
+        return Thread(id, _subject(id), self._agent(_subject(id), msgs[0].to), bool(self._tf.settings_of(id).get("archived")), msgs)
 
     # -------------------------------------------------------------- internal
-
-    def _parse(self, p: Path) -> tuple[dict, str]:
-        try:
-            return StateStore.frontmatter(p.read_text(errors="replace"))
-        except OSError:
-            return {}, ""
 
     def _fm_add(self, p: Path, key: str, value: str) -> None:
         """bin/tick's fm_add: a frontmatter line right after the opening `---` (the frontmatter itself when
@@ -504,31 +486,6 @@ class Talk:
                   f"---\nfrom: guildery\nthread: {thread}\nreply_to: {message_id}\nping: false\n---\n"
                           f"Nouvelle conversation avec {name} (modèle {self._settings.get('MODEL_default')}) : elle repart de zéro.\n")
 
-    # bin/conversation --current: the latest conversation of a subject with activity, archived ones skipped.
-    def _current(self, subject: str) -> str:
-        boxes = [self._inbox / "processed", self._outbox / "sent", self._outbox, self._inbox, *sorted(self._inbox.glob("to-*"))]
-        files = []
-        for d in boxes:
-            for p in d.glob("*.md") if d.is_dir() else ():
-                try:
-                    files.append((p.stat().st_mtime_ns, str(p), p))
-                except OSError:
-                    pass
-        pat = re.compile(rf"{re.escape(subject)}(-[0-9]{{8}}-[0-9]{{6}})?")
-        for _, _, p in sorted(files, reverse=True):
-            th = self._parse(p)[0].get("thread", "")
-            if th and pat.fullmatch(th) and not self._archived(th):
-                return th
-        return f"{subject}-{self._clock().astimezone(PARIS).strftime('%Y%m%d-%H%M%S')}" if self._archived(subject) else subject
-
-    def _settings_of(self, thread: str) -> dict:
-        doc = self._store.read(self._conv / f"{thread}.json")
-        return doc if isinstance(doc, dict) else {}
-
-    def _archived(self, thread: str) -> bool:
-        st = self._settings_of(thread)
-        return bool(st.get("archived") or st.get("deleted"))
-
     # bin/tick writer(): the session that wrote a reply.
     def _writer(self, thread: str, mtime: float, author: str) -> tuple[str, str, str, str]:
         role = "governor" if author == "governor" else "" if author in ("", "guildery", "director", "committee") else f"dept-{author}"
@@ -563,7 +520,7 @@ class Talk:
         old = day.read_text(errors="replace") if day.exists() else ""
         self._put(day, old + f"\n## {now.strftime('%H:%M')} (Paris {now.strftime('%m-%d')}) — résumé de conversation\n"
                                      f"{meta.get('from', '')} · `{meta.get('thread', '')}` : {s}\n")
-        st = self._settings_of(meta.get("thread", ""))
+        st = self._tf.settings_of(meta.get("thread", ""))
         if st.get("archive_after_summary"):   # « Résumer et archiver »: archived once the summary exists
             st["archived"] = now.isoformat(timespec="seconds")
             del st["archive_after_summary"]
@@ -637,7 +594,7 @@ class Talk:
             ts = turns.get(t["id"], [])
             running = any(s.running for s in ts)
             done = next((s for s in ts if not s.running and s.raw.get("context_window")), None)
-            st = self._settings_of(t["id"])
+            st = self._tf.settings_of(t["id"])
             window = done.raw["context_window"] if done else None
             tokens = (done.raw.get("context_tokens") or 0) if done else None
             out.append(ThreadRow(
@@ -649,45 +606,6 @@ class Talk:
                 int(tokens * 100 / window) if done else None,
                 f"memory/log/conversations/{t['id']}.md" if (self._summaries / f"{t['id']}.md").exists() else ""))
         return tuple(out)
-
-    # --- asks (bin/lib/asks.py)
-
-    def _card(self, key: str) -> dict | None:
-        b = self._store.read(self._briefs / f"{key}.json")
-        return b if isinstance(b, dict) and b.get("key") == key else None
-
-    def _parse_asks(self) -> dict:
-        """asks.md entries: `- [ ] <date> <question> — options: A) … / B) … — context: …`, indented lines
-        continuing them. The key is bin/lib/asks.py's `ask_key` (the first 90 characters, sha1)."""
-        import hashlib
-        entries, cur = [], None
-        for line in self._store.read(self._asks).splitlines():
-            m = _ASK_LINE.match(line)
-            if m:
-                cur = {"done": m.group(1) == "x", "first": m.group(2).strip(), "lines": [m.group(2)]}
-                entries.append(cur)
-            elif cur and (line.startswith("  ") or not line.strip()):
-                cur["lines"].append(line.strip())
-            else:
-                cur = None
-        out: dict[str, list] = {"open": [], "closed": []}
-        for e in entries:
-            first = re.sub(r"\s+", " ", " ".join(x for x in e["lines"] if x).strip())
-            date = first[:10] if re.match(r"\d{4}-\d{2}-\d{2}", first) else ""
-            question, _, tail = first[len(date):].strip().partition(" — options:")
-            options_s, _, context = tail.partition(" — context:")
-            options = []
-            if options_s.strip():
-                for part in re.split(r"\s+/\s+(?=[A-D](?:\)|\s|$))", options_s.strip()):
-                    m = re.match(r"([A-D])\)?\s*[:\-—]?\s*(.*)", part.strip(), re.S)
-                    if m:
-                        options.append({"key": m.group(1), "label": m.group(2).strip(" .") or m.group(1)})
-            core = re.sub(r"\s*\(answered[^)]*\)", "", e["first"])
-            out["closed" if e["done"] else "open"].append({
-                "key": hashlib.sha1(core[:90].encode()).hexdigest()[:10], "date": date, "question": question.strip(),
-                "options": options, "context": context.strip(), "raw": first})
-        out["closed"] = out["closed"][-8:][::-1]
-        return out
 
 
 def _subject(thread: str) -> str:

@@ -233,7 +233,7 @@ class Brief(Case):
     ASKS = "- [ ] 2026-11-03 Quel jalon ? — options: A) 1.2 / B) 1.3 — context: urgent\n"
 
     def key(self):
-        return self.cv._talk._parse_asks()["open"][0]["key"]
+        return self.cv._tf.parse_asks()["open"][0]["key"]
 
     def test_a_scan_starts_a_reader_on_an_open_ask_without_a_card_once_per_try(self):
         self.put("bridge/asks.md", self.ASKS)

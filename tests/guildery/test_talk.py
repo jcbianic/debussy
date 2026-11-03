@@ -351,7 +351,7 @@ class Compatibility(Case):
             want = asks.parse_asks()
         finally:
             asks.ASKS = old
-        got = self.talk._parse_asks()
+        got = self.talk._tf.parse_asks()
         self.assertEqual(got, want)
         self.assertEqual(len(got["open"]), 3)
 

@@ -31,6 +31,7 @@ from typing import Callable, Optional
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import PARIS, StateStore
 from guildery.service import _converse as c
+from guildery.service._threads import Threads, real_parts
 from guildery.service.sessions import Sessions
 from guildery.service.talk import Talk
 
@@ -82,19 +83,20 @@ class Converse:
         self._summaries = Path(g("SUMMARIES") or self._home / "memory/log/conversations")
         self._roster = Path(g("ROSTER") or self._home / "departments/roster.json")
         self._instance = Path(g("INSTANCE_DIR") or self._home)
+        self._tf = Threads(store, settings, home=self._home, clock=self._clock)
 
     @classmethod
     def open(cls, home: Path | str, spawn: Callable[[list], Spawned], environ: dict | None = None,
              say: Callable[[str], None] | None = None) -> "Converse":
         """The service on the real adapters (`Talk.open`'s)."""
-        talk = Talk.open(home, environ)
-        return cls(talk, talk._store, talk._settings, talk._sessions, spawn, home=talk._home, say=say)
+        store, settings, sessions, home = real_parts(home, environ)
+        return cls(Talk(store, settings, sessions, home=home), store, settings, sessions, spawn, home=home, say=say)
 
     # --------------------------------------------------------------- reading
 
     def current(self, subject: str) -> str:
         """The latest conversation of `subject` with activity, archived ones skipped; none left: a new one."""
-        return self._talk._current(subject)
+        return self._tf.current(subject)
 
     def history(self, thread: str, *, last: int = 12, since: Optional[float] = None, agent: str = "") -> str:
         """The messages of `thread` already handled (replies, the Director's processed ones), oldest first, as text.
@@ -235,7 +237,7 @@ class Converse:
         one now. ConverseError 1: no such open ask, or the reader did not start."""
         briefs = self._home / "bridge/briefs"
         briefs.mkdir(parents=True, exist_ok=True)
-        opens = self._talk._parse_asks()["open"]
+        opens = self._tf.parse_asks()["open"]
         if key:
             ask = next((a for a in opens if a["key"] == key), None)
             if ask is None:
@@ -264,7 +266,7 @@ class Converse:
             return False
         if (self._home / f"bridge/briefs/{k}.redo").exists():
             return True
-        return self._talk._card(k) is None and self._tries(k) < MAX_TRIES
+        return self._tf.card(k) is None and self._tries(k) < MAX_TRIES
 
     def _tries(self, key: str) -> int:
         try:
@@ -280,7 +282,7 @@ class Converse:
                  f"- GUILDERY_HOME: {self._home} (your working directory)", f"- Product repo: {self._settings.get('INKLYNE_REPO')}",
                  f"- Ask key: `{key}` → write `bridge/briefs/{key}.json`", "\n## The ask, as the governor wrote it\n", ask["raw"]]
         if note:
-            prev = self._talk._card(key)
+            prev = self._tf.card(key)
             lines += ["\n## Re-read asked by the Director", "He read your previous card and wrote:\n", f"> {note}",
                       "\nYour previous card (fix what he points at; don't grow it past the budget unless his note asks for more):\n",
                       "```json", json.dumps(prev, ensure_ascii=False, indent=1), "```"]
