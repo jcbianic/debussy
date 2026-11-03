@@ -2,7 +2,8 @@
 
 One service for what bin/pr-size, bin/auto-merge, bin/release-merge and bin/testrun each carried on their own (the scripts are
 thin launchers now, through `guildery.api.cli`). The verification queue (bin/verify, bin/ci-prep) is `service/verification.py`.
-Four verbs:
+Each verb is one collaborator built from the ports it needs (`Sizer`, `Merger`, `TargetedRuns`: private modules, no shared
+state); the pure rules are the domain's (`pr_size`, `pr_merge`, `testrun`). Five verbs:
 
     size(pr)                the PR's real size, as a box for its body (and the body updated)
     merge(pr, into=...)     decide, then squash-merge into an auto lot or a release: every rule is
@@ -17,25 +18,24 @@ the test Postgres lock the verification queue's worker takes (`_verify_queue`).
 from __future__ import annotations
 
 import os
-import tempfile
 from collections.abc import Mapping
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
-from guildery.repository.git import Git, GitError
+from guildery.repository.git import Git
 from guildery.repository.github import Github
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import StateStore
 from guildery.service import _verify_queue as _vq
 from guildery.service._pr_config import Config, Refused, Tuning   # noqa: F401  (Refused, Tuning: what callers import from here)
-from guildery.service._pr_merge import MergeResult, _Merging
-from guildery.service._pr_size import SizeReport, _Sizing, _upsert
-from guildery.service._pr_testrun import _TestRuns, _Lookup, _NODE_HEAP, _heavy
+from guildery.service._pr_merge import MergeResult, Merger
+from guildery.service._pr_size import SizeReport, Sizer
+from guildery.service._pr_testrun import TargetedRuns
 
 
-class PullRequests(_Merging, _Sizing, _TestRuns):
-    """Public verbs: size, merge, run_tests, chantiers."""
+class PullRequests:
+    """Public verbs: size, merge, run_tests, chantiers (and the `open` factory)."""
 
     def __init__(self, config: Config, *, github: Github, git: Callable[[Path | str], Git], store: StateStore,
                  clock: Callable[[], datetime] | None = None, environ: Mapping[str, str] | None = None,
@@ -47,10 +47,13 @@ class PullRequests(_Merging, _Sizing, _TestRuns):
         nowhere)."""
         self._cfg, self._github, self._git_for, self._store = config, github, git, store
         self._clock = clock or (lambda: datetime.now(timezone.utc))
-        self._environ, self._conf_error = dict(environ or {}), conf_error
-        self._shell = shell or _vq.run_shell
-        self._say = say or (lambda tag, text: None)
-        self._loc_tools = loc_tools   # (classify, comment_counter) of inklyne's scripts/loc-history, loaded on first use
+        self._environ = dict(environ or {})
+        self._shell = shell or _vq.run_shell   # the chantiers' commands (service/_work.py)
+        self._sizer = Sizer(github=github, git=git, inklyne=config.inklyne, release_branch=config.release_branch,
+                            max_app_loc=config.max_app_loc, max_total_loc=config.max_total_loc, max_files=config.max_files,
+                            loc_tools=loc_tools)
+        self._merger = Merger(config, github=github, store=store, clock=self._clock)
+        self._runs = TargetedRuns(config, github=github, git=git, environ=self._environ, say=say, conf_error=conf_error)
 
     @classmethod
     def open(cls, home: Path | str, environ: dict | None = None, say: Callable[[str, str], None] | None = None,
@@ -82,7 +85,8 @@ class PullRequests(_Merging, _Sizing, _TestRuns):
         spawn, the grill gate) and gives its exit code; `run(argv)`: one whose words are kept (default: the service's shell);
         `out` / `err`: a line for the caller's stdout / stderr. `settings`: guildery.conf of the home (default: read it)."""
         from guildery.service._work import Chantiers
-        return Chantiers(self, settings or Settings.load(self._cfg.home, self._environ), call=call, out=out, err=err, run=run)
+        return Chantiers(self._cfg, github=self._github, store=self._store, shell=self._shell, environ=self._environ, clock=self._clock,
+                         settings=settings or Settings.load(self._cfg.home, self._environ), call=call, out=out, err=err, run=run)
 
     def size(self, pr: int | str | None = None, *, update: bool = False, base: str | None = None,
              repo: Path | str | None = None) -> SizeReport:
@@ -90,43 +94,7 @@ class PullRequests(_Merging, _Sizing, _TestRuns):
         caps from PR_MAX_*), as a box. `update`: upsert the box into the PR's body, under its TL;DR.
         `pr` None: the checkout `repo`'s HEAD against origin/<base> (default RELEASE_BRANCH), for a builder
         checking before pushing. GitError when git fails."""
-        if pr is None:
-            git = self._git_for(repo or Path.cwd())
-            base_branch = base or self._cfg.release_branch
-            git.fetch(base_branch)
-            merge_base = git.read("merge-base", f"origin/{base_branch}", "HEAD")
-            m = self._measure(git, merge_base, "HEAD")
-            return SizeReport(self._box(m), m)
-        info = self._github.pr(pr, "baseRefName,headRefOid,body")
-        git = self._git_for(self._cfg.inklyne)
-        git.fetch(info["baseRefName"], f"pull/{pr}/head")
-        merge_base = git.read("merge-base", f"origin/{info['baseRefName']}", info["headRefOid"])
-        m = self._measure(git, merge_base, info["headRefOid"])
-        block = self._box(m)
-        done = False
-        if update:
-            new = _upsert(info["body"] or "", block)
-            if new != info["body"]:
-                self._github.edit_body(int(pr), new)
-                done = True
-        return SizeReport(block, m, done)
-
-    # -- request
-
-    # -- git, as the queue needs it (reads through the Git port; the writes it has no verb for stay local)
-
-    # -- release, deps and auto lots
-
-    # -- the worker
-
-    # -- import-full
-
-    # -- auto-scan
-
-    # -- prefetch (auto-scan)
-    # A release PR reviewed « ready » (or its review carried over a rebase by bin/sweep) whose head has no
-    # ci-fast: its approve would be refused by bin/release-merge (« no green ci-fast »), its merge left waiting
-    # on a run, while the lane sits empty (improve-2026-10-29-p1-1).
+        return self._sizer.size(pr, update=update, base=base, repo=repo)
 
     def run_tests(self, argv: list[str], *, cwd: Path | str | None = None) -> int:
         """Run a targeted test command in `cwd` (default: the current directory), its output shown as it comes,
@@ -138,39 +106,7 @@ class PullRequests(_Merging, _Sizing, _TestRuns):
         while it waits it leaves runtime/verify/waiting/<pid>, and once it lets go it touches
         targeted.last: the queue's worker holds a ci-fast back meanwhile (see yield_to_targeted).
         Recording never changes the exit code: a failure to record is only a warning (tag testrun)."""
-        cwd = Path(cwd) if cwd else Path.cwd()
-        cfg, t = self._cfg, self._cfg.tuning
-        git = self._git_for(cwd)
-
-        def head(*args: str) -> str:
-            try:
-                return git.read(*args)
-            except GitError:
-                return ""
-        ctx = {"requested_at": _vq.now_iso(), "branch": head("rev-parse", "--abbrev-ref", "HEAD"), "sha": head("rev-parse", "HEAD")}
-        recording = str(cfg.runtime) not in ("", ".")
-        if self._conf_error:
-            self._say("testrun", f"cannot read guildery.conf ({self._conf_error}): this run is not recorded")
-        pr = _Lookup(self._github, ctx["branch"]) if cfg.repo and ctx["branch"] not in ("", "HEAD") else None
-        big = _heavy(argv)
-        env = dict(self._environ)
-        if big and "--max-old-space-size" not in env.get("NODE_OPTIONS", ""):
-            env["NODE_OPTIONS"] = f"{env.get('NODE_OPTIONS', '')} {_NODE_HEAP}".strip()
-        pg_lock = t.pg_lock or _vq.PG_LOCK
-        ctx["locked"] = big and pg_lock not in " ".join(argv)   # a command naming the lock takes it itself
-        fd, log = tempfile.mkstemp(prefix="testrun-", suffix=".log")
-        os.close(fd)
-        run = {"status": "error", "reason": None, "exit_code": None, "profile": None, "wait_s": 0, "duration_s": 0, "started_at": None}
-        try:
-            code = self._targeted_run(argv, env, ctx["locked"], cwd, cfg.runtime if recording else None, log, run, pg_lock)
-            if recording and not run.get("skip"):
-                try:
-                    self._record_targeted(argv, cwd, ctx, run, log, pr)
-                except Exception as e:   # the record never changes the run's outcome
-                    self._say("testrun", f"cannot record this run: {e!r}")
-            return code
-        finally:
-            Path(log).unlink(missing_ok=True)
+        return self._runs.run(argv, cwd=cwd)
 
     def merge(self, pr: int | str, *, into: str, check: bool = False) -> MergeResult:
         """Squash-merge PR `pr` when every mechanical rule holds; every broken rule is listed otherwise.
@@ -179,6 +115,4 @@ class PullRequests(_Merging, _Sizing, _TestRuns):
         Director's approve (his latest approve stands: guildery.domain.verdict.may_merge, Security's latest
         verdict not a blocker, a green ci-fast). `check`: decide only, write nothing. The head the rules read
         is the one merged (GitHub refuses the merge if it moved)."""
-        if into not in ("auto", "release"):
-            raise ValueError(f"merge into {into!r}: auto or release")
-        return (self._merge_release if into == "release" else self._merge_auto)(int(pr), check)
+        return self._merger.merge(pr, into=into, check=check)
