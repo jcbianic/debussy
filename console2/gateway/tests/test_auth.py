@@ -12,7 +12,7 @@ from conftest import AUTH_FILE, HOME, signed_cookie, write_credentials
 
 from guildery.api import access as rules_api
 
-from guildery_gateway import access, auth, flow
+from guildery_gateway import access, auth
 
 LAN = "192.168.1.42"
 VPN = "192.168.27.99"
@@ -37,7 +37,7 @@ def clean(monkeypatch, capsys):
     monkeypatch.setattr(auth.time, "sleep", lambda s: None)
     monkeypatch.setattr(auth, "_bind", "0.0.0.0")
     monkeypatch.setattr(auth.session(), "_tries", {})   # chaque test son compteur
-    monkeypatch.setattr(flow, "channel", Channel)             # Discord ne part jamais d'un test
+    monkeypatch.setattr(auth, "director_channel", Channel)           # Discord ne part jamais d'un test
     monkeypatch.setattr(auth, "_detach", lambda fn: fn())     # l'avis part dans le fil du login
     NOTICES.clear()
     AUTH_FILE.unlink(missing_ok=True)
