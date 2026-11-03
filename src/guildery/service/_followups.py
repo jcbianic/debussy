@@ -244,6 +244,16 @@ class Control:
         o._queue.drain(dry=dry, usage_rc=usage_rc, spawn=spawn, github=o._github, repo=o._settings.get("INKLYNE_REPO"),
                        say=say, sleep=sleep)
 
+    def compact(self, mode: str, day: str = "", *, run: Callable[[list], "tuple[int, str]"], stdout: Callable[[list], "tuple[int, str]"],
+                spawn: Callable[[list], "tuple[int, str]"], out: Callable[[str], None], err: Callable[[str], None]) -> int:
+        """`bin/compact daily|weekly|production [day]` (see `_compact`): the event log flushed, the purges, then the review's
+        session started through `spawn` (`guildery spawn`'s arguments). `run`: a command with its stdout and stderr kept;
+        `stdout`: one with its stdout alone. Returns bin/compact's exit code."""
+        from guildery.service._compact import Compact
+        o = self._o
+        return Compact(store=o._store, settings=o._settings, github=o._github, git=o._git, home=o._code, state=o._home,
+                       clock=o._clock, run=run, stdout=stdout, spawn=spawn, out=out, err=err).run(mode, day)
+
     def stderr_tail(self, id: str, lines: int = 50) -> str:
         """The last lines of the run's stderr file (`guildery logs`); "" when it is empty or absent."""
         try:

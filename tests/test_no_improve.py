@@ -7,6 +7,7 @@ no session; each says the file's first line as the motif. The console's
 tick's skipped steps are in tests/test_tick_dry.py."""
 import json
 import os
+import shutil
 import subprocess
 import time
 import unittest
@@ -175,7 +176,11 @@ class Compact(unittest.TestCase):
         (self.home / "runtime/logs").mkdir(parents=True)
         # A copy of bin/compact beside a stub bin/observe: the real observe writes into its own
         # tree (runtime/, memory/log/events/), never GUILDERY_HOME, so it must not run from ROOT.
-        (self.home / "bin").mkdir(exist_ok=True)
+        (self.home / "bin/lib").mkdir(parents=True, exist_ok=True)
+        for lib in ("pyrun", "python312"):   # the launcher runs the package of this tree: src/, linked
+            shutil.copy(ROOT / "bin/lib" / lib, self.home / "bin/lib" / lib)
+        shutil.copy(ROOT / ".python-version", self.home / ".python-version")
+        (self.home / "src").symlink_to(ROOT / "src")
         (self.home / "guildery.conf").write_text((ROOT / "guildery.conf").read_text())
         self.script = self.home / "bin/compact"
         self.script.write_text((ROOT / "bin/compact").read_text())
