@@ -112,7 +112,7 @@ import factory as F          # noqa: E402
 import release_steps as RS   # noqa: E402
 sys.path.insert(0, str(HOME / "src"))
 from guildery.domain import release_model as RM, verdict as VD   # noqa: E402
-from guildery.repository.git import Git   # noqa: E402
+from guildery.repository.git import Git, GitError   # noqa: E402
 from guildery.repository.github import GhCli, GithubError   # noqa: E402
 import verify_queue as VQ    # noqa: E402
 
@@ -305,9 +305,11 @@ def close_results(v: str) -> tuple[list[dict], list[dict]]:
 
 def behind_main(head: str) -> bool | None:
     """Whether origin/main has commits the head lacks (the tick's sync fetched both); None: git can't say."""
-    p = subprocess.run(["git", "-C", C["INKLYNE_DIR"], "merge-base", "--is-ancestor", "origin/main", head],
-                       capture_output=True, text=True, timeout=60)
-    return {0: False, 1: True}.get(p.returncode)
+    try:
+        Git(C["INKLYNE_DIR"], timeout=60).read("merge-base", "--is-ancestor", "origin/main", head)
+    except GitError as e:
+        return {1: True}.get(e.returncode)
+    return False
 
 
 def close_facts(v: str, pr: dict | None, head: str, msgs: list[dict]) -> dict:
