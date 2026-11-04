@@ -125,11 +125,17 @@ class StateStore:
         (O_APPEND), so concurrent writers never interleave. `when`: the event's own time."""
         d = (when or self._clock()).astimezone(PARIS)
         line = json.dumps({"ts": d.isoformat(timespec="seconds"), "kind": kind, **data}, ensure_ascii=False) + "\n"
-        day = self._root / EVENTS_DIR / f"{d.date().isoformat()}.jsonl"
-        day.parent.mkdir(parents=True, exist_ok=True)
-        fd = os.open(day, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o666)
+        self.append(self._root / EVENTS_DIR / f"{d.date().isoformat()}.jsonl", line)
+
+    def append(self, path: Path | str, text: str) -> None:
+        """Add `text` at the end of `path` (created with its folder if need be) in ONE write (O_APPEND), so two writers
+        never interleave their lines; the caller ends `text` with its newline. A reader may meet the file mid-write only
+        if the disk splits a write: it skips a partial last line."""
+        p = self._path(path)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(p, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o666)
         try:
-            os.write(fd, line.encode())
+            os.write(fd, text.encode())
         finally:
             os.close(fd)
 

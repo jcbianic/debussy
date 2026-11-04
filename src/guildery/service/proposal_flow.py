@@ -32,11 +32,13 @@ from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
 from ..domain import moment, stage as stg
+from ..domain.card_log import Journal
 from ..domain.stage import CardFacts, PrFacts, RunFacts, Stage, UxFacts, Verdict
 from ..repository.git import Git, GitError
 from ..repository.github import GhCli, Github, GithubError
 from ..repository.settings import Settings
 from ..repository.state_store import StateStore
+from .card_journal import DELIVERABLE_KINDS, CardJournal
 from .switches import Switches
 
 PARIS = ZoneInfo("Europe/Paris")
@@ -44,8 +46,6 @@ BOARD_KEEP_DAYS = 30   # landed (studies excepted) and closed cards stay this lo
 LAND_OK_SINCE = datetime(2026, 10, 3, 16, 38, tzinfo=PARIS)   # bin/land's first commit: no land.ok before
 REPORT_RE = re.compile(r"departments/[^/]+/(?!(?:charter|roadmap)\.md$)[^/]+\.md$")
 IDEA_TAIL = "\n\n— Idée déposée sur le tableau Auto-amélioration"   # the request to AIOps after the idea itself
-DELIVERABLE_KINDS = {".webm": "video", ".mp4": "video", ".png": "image", ".jpg": "image", ".jpeg": "image",
-                     ".gif": "image", ".webp": "image", ".md": "md"}
 LAND_KINDS = ("land.ok", "land.refused", "land.held", "land.approved")
 ID_MAX = 40            # the v1 cuts a card id there: a longer one would name another card
 IDEA_MAX = 4000
@@ -247,6 +247,7 @@ class ProposalFlow:
         self._wake, self._warn = wake, warn
         self._switches = Switches(self._home, settings)
         self._clock = clock or (lambda: datetime.now(PARIS))
+        self._journal = CardJournal(self._home, store, settings, git, clock=self._clock)   # an orchestrated card's journal
         self._lock = threading.RLock()   # one answer or idea at a time: the guard and the write do not cross
         self._landed: dict[str, str] = {}                  # improve run id -> its landing time (final)
         self._unlanded: dict[str, datetime] = {}           # improve run id -> when git last found nothing
@@ -561,10 +562,12 @@ class ProposalFlow:
             for p in doc.get("proposals") or []:
                 if isinstance(p, dict) and p.get("id"):
                     framed[str(p["id"])] = p | {"source": doc.get("source") or "retro", "week": week, "framed_at": moment.paris_epoch(mtime)}
-        runs, builds = {}, {}
+        runs, builds, orchs = {}, {}, {}
         for s in sess:   # newest first: the latest run of each
             if (m := re.match(r"improve-(.+)$", s.get("role") or "")):
                 runs.setdefault(m[1], s)
+            if (m := re.match(r"card-(.+)$", s.get("role") or "")):   # an orchestrated card's orchestrator
+                orchs.setdefault(m[1], s)
             if (m := re.match(r"build-(\d+)$", s.get("role") or "")):   # a context card's builder: bin/build, by its issue
                 builds.setdefault(int(m[1]), s)
         themes, assign = self._themes()
@@ -573,16 +576,23 @@ class ProposalFlow:
         lands = {slug: [e for e in evs if e["kind"] == "land.ok"][-1] for slug, evs in self.landings().items() if any(e["kind"] == "land.ok" for e in evs)}
         paused = self._paused()
         ctxs = {c.id: c for c in self.contexts()}
+        journals = {k: j for k, j in self._journal.journals().items() if j.mode == "orchestrated"}   # the cards run through their journal
         out: list[tuple[Card, CardFacts]] = []
-        for pid in framed.keys() | ideas.keys():
+        for pid in framed.keys() | ideas.keys() | journals.keys():
             p, idea, a, run = framed.get(pid) or {}, ideas.get(pid), answers.get(pid), runs.get(pid)
+            j = journals.get(pid)
+            if j:   # its idea, its context, its Go and its run come from the journal: the inbox's words about it are not read
+                idea = {"text": j.idea, "at": moment.paris_epoch(j.armed_at.timestamp()), "from": "director", "screen_context": "",
+                        "screen_context_drawer": "", "card_context": j.context}
+                a = {"answer": j.verdict, "at": moment.paris_epoch(j.verdict_at.timestamp()), "handled": True, "note": ""} if j.verdict else None
+                run = orchs.get(pid)
             # The production context the card belongs to: the idea's, else its framing's; "" = the Guildery itself.
             ctx = (idea or {}).get("card_context") or (p.get("context") if isinstance(p.get("context"), str) else "") or ""
             if ctx and not run and type(p.get("issue")) is int:
                 run = builds.get(p["issue"])
             ans = (a or {}).get("answer")
             a_at = moment.parse((a or {}).get("at"))
-            if run and ans == "go" and (a_at or now) > (moment.parse(run["started_at"]) or now):
+            if run and ans == "go" and (a_at or now) > (moment.parse(run["started_at"]) or now) and not j:
                 run = None   # a new Go since that run: the governor applies it again
             # A context card's builder that ended on AWAITING-VERDICT, with no verdict of the Director on its scope since: the scope waits.
             scope = None
@@ -598,22 +608,30 @@ class ProposalFlow:
             # What only a finished, not yet landed improve run of the Guildery needs: its landing, its ux gate.
             landed_at = None
             ux = UxFacts()
-            if status == "done" and not ctx and ans != "close" and not queued:
+            if j:   # landed: bin/land's land.ok of improve-<id> after the build; « à valider » looks at the proof of a ux card
+                t = moment.parse((lands.get(f"improve-{pid}") or {}).get("ts"))
+                landed_at = lands[f"improve-{pid}"]["ts"] if t and j.built_at and t >= j.built_at else None
+                if p.get("kind") == "ux" and j.validating:
+                    ux = self._ux_facts(pid)
+            elif status == "done" and not ctx and ans != "close" and not queued:
                 landed_at = self._landed_at(pid, run, files, lands)
                 if not landed_at and p.get("kind") == "ux":
                     ux = self._ux_facts(pid)
+            seen = RunFacts(status, moment.parse(run.get("started_at")), moment.parse(run.get("ended_at"))) if run else None
             facts = CardFacts(
                 id=pid, now=now, context=ctx, framed=bool(p), kind=str(p.get("kind") or ""), source=str(p.get("source") or ""),
                 framed_week_end=moment.parse(p["week"] + "T23:59:00") if p else None, answer=ans or None, answer_at=a_at,
-                run=RunFacts(status, moment.parse(run.get("started_at")), moment.parse(run.get("ended_at"))) if run else None,
-                queued=queued, landed=bool(landed_at), ux=ux, paused=paused, scope=scope is not None)
+                run=None if j else seen, queued=queued, landed=bool(landed_at), ux=ux, paused=paused, scope=scope is not None,
+                **({"mode": "orchestrated", "awaiting": j.awaiting, "validating": j.validating, "ready": j.ready, "orchestrator": seen} if j else {}))
             st = stg.stage_of(facts)
             # An idea whose latest message in its thread is still the Director's, or the maestro's « I could not reach AIOps »
             # (AIOps has not answered, not even to ask him something), with no session of AIOps on it: stalled. `tries`: the sends beyond the first.
             m = last.get(f"proposal-{pid}")
-            stall = {"since": m.at, "tries": tries.get(pid, 1) - 1} if st is Stage.DROPPED and m and (m.inbound or m.sender == "governor") \
+            stall = {"since": m.at, "tries": tries.get(pid, 1) - 1} if st is Stage.DROPPED and not j and m and (m.inbound or m.sender == "governor") \
                 and now.timestamp() - m.mtime >= FRAMING_GRACE_S and not self._framing_runs(pid, sess) else None
-            why, who, done_at = self._why(st, facts, run, a, p, landed_at)
+            why, who, done_at = self._orch_why(st, facts, j) if j else self._why(st, facts, run, a, p, landed_at)
+            if j and st is Stage.LANDED:
+                done_at = landed_at
             report = next((f for f in files if REPORT_RE.fullmatch(f)), None)
             if st in (Stage.LANDED, Stage.CLOSED) and not (st is Stage.LANDED and report) \
                     and (moment.parse(done_at) or now) < now - timedelta(days=BOARD_KEEP_DAYS):
@@ -645,7 +663,7 @@ class ProposalFlow:
             full = replace(facts, prs=pr_facts)
             # A production-context card's Go the maestro never started (no session, not queued, no PR; the Guildery's own cards have « play »): quiet for GO_GRACE_S in the card's threads, it is stalled.
             quiet = max([x.mtime for x in (last.get(f"proposal-{pid}"), last.get(f"unblock-card-proposal-{pid}")) if x] + [a_at.timestamp() if a_at else 0])
-            go_stall = {"since": a_at.isoformat(timespec="seconds"), "tries": nudges.get(pid, 0)} if ctx and a_at and ans == "go" and not run and not queued \
+            go_stall = {"since": a_at.isoformat(timespec="seconds"), "tries": nudges.get(pid, 0)} if ctx and a_at and ans == "go" and not run and not queued and not j \
                 and not paused and not pr_facts and stg.stage_of(full) is Stage.GO_SENT and now.timestamp() - quiet >= GO_GRACE_S else None
             data["go_stall"] = go_stall
             data["scope_wait"] = scope
@@ -659,6 +677,32 @@ class ProposalFlow:
             return stg.step_of(stage, ctx.steps if ctx else stg.SELF_WORKFLOW).id
         except ValueError:
             return stg.step_of(stage).id
+
+    @staticmethod
+    def _orch_why(st: Stage, f: CardFacts, j: Journal) -> tuple[str, str, str | None]:
+        """(why, who, done_at) of an orchestrated card: what its journal and its orchestrator say of its stage."""
+        alive = f.orchestrator is not None and f.orchestrator.status == "running"
+        if st is Stage.CLOSED:
+            return "fermée", "", moment.paris_epoch(j.verdict_at.timestamp()) if j.verdict_at else None
+        if st is Stage.LANDED:
+            return "livrée", "", None
+        if st is Stage.DROPPED:
+            if f.awaiting:
+                return "question posée", "director", None
+            return ("Cadrage : l'orchestrateur la cadre", "guildery", None) if alive else ("cadrage calé : l'orchestrateur ne tourne plus", "governor", None)
+        if st is Stage.FRAMED:
+            if f.awaiting:
+                return "à décider", "director", None
+            return ("pas maintenant", "", None) if j.verdict == "later" else ("recadrage demandé à l'orchestrateur", "guildery", None)
+        if st is Stage.VALIDATE:
+            return "à valider : le changement livré, sa preuve", "director", None
+        if st is Stage.BUILDING:
+            if f.awaiting:
+                return "question posée", "director", None
+            return "construction : " + j.phase if j.phase else "construction", "guildery", None
+        if f.ready:
+            return "prête : le tick la lande (bin/land)", "guildery", None
+        return "calée : l'orchestrateur ne tourne plus" + (f" ({j.blocked})" if j.blocked else ""), "governor", None
 
     @staticmethod
     def _why(st: Stage, f: CardFacts, run: dict | None, a: dict | None, p: dict, landed_at: str | None) -> tuple[str, str, str | None]:

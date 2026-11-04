@@ -1,0 +1,181 @@
+"""guildery.service.proposal_flow reads an orchestrated card from its journal; the classic cards of the same home do not change."""
+import json
+import sys
+import unittest
+from datetime import timedelta
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+from guildery.repository.settings import Settings  # noqa: E402
+from guildery.repository.state_store import StateStore  # noqa: E402
+from guildery.service.card_journal import CardJournal  # noqa: E402
+from tests.guildery.test_card_journal import FakeGit as JournalGit  # noqa: E402
+from tests.guildery.test_proposal_flow import DAY, NOW, Case as FlowCase, ago  # noqa: E402
+
+ID = "o1"
+
+
+class Case(FlowCase):
+    def setUp(self):
+        super().setUp()
+        self.at = NOW - timedelta(hours=3)
+        self.journal = CardJournal(self.home, StateStore(self.home, clock=lambda: self.at), Settings.load(self.home, environ={}), JournalGit(),
+                                   clock=lambda: self.at)
+
+    def step(self, minutes=10):
+        self.at += timedelta(minutes=minutes)
+
+    def write(self, kind, sender="orchestrator", pid=ID, **f):
+        self.step()
+        return self.journal.record(pid, kind, sender=sender, **f)
+
+    def arm(self, pid=ID, idea="Une idée orchestrée\nsur deux lignes", mode="orchestrated"):
+        return self.write("armed", "engine", pid=pid, mode=mode, idea=idea, context="")
+
+    def frame(self, pid=ID, **extra):
+        self.step()
+        self.proposal(pid, **extra)   # what `card frame` writes: the proposal file (the board reads the file; the line is the journal's)
+        return self.write("frame", pid=pid, file=f"memory/log/proposals/{pid}.json", title="Une amélioration", questions=[])
+
+    def go(self, pid=ID):
+        return self.write("answer", "director", pid=pid, verdict="go")
+
+    def card(self, pid=ID):
+        return super().card(pid)
+
+
+class Reading(Case):
+    def test_an_armed_card_alone_is_dropped_and_titled_by_its_idea(self):
+        self.arm()
+        c = self.card()
+        self.assertEqual((c["stage"], c["why"], c["title"], c["idea"], c["framing_stall"]), ("dropped", "cadrage calé : l'orchestrateur ne tourne plus", "Une idée orchestrée", "Une idée orchestrée\nsur deux lignes", None))
+        self.assertEqual(c.verdicts, {"close"})
+
+    def test_a_running_orchestrator_without_a_framing_is_framing(self):
+        self.arm()
+        self.session("s1", f"card-{ID}", "running", started=170)
+        c = self.card()
+        self.assertEqual((c["stage"], c["why"], c["who"], c["framing_stall"], c["run"]["id"]), ("dropped", "Cadrage : l'orchestrateur la cadre", "guildery", None, "s1"))
+        self.write("ask", id="q1", text="?", options=[{"id": "a", "label": "A"}, {"id": "b", "label": "B"}], recommendation={"option": "a", "why": "w"}, validate=False)
+        self.assertEqual(self.card()["why"], "question posée")
+
+    def test_a_framed_card_with_a_question_waits_for_the_director(self):
+        self.arm()
+        self.frame()
+        self.write("ask", id="q1", text="?", options=[{"id": "a", "label": "A"}, {"id": "b", "label": "B"}], recommendation={"option": "a", "why": "w"}, validate=False)
+        c = self.card()
+        self.assertEqual((c["stage"], c["why"], c["who"], c.step), ("framed", "à décider", "director", "awaiting-verdict"))
+        self.assertEqual(c.verdicts, {"go", "later", "reframe", "close"})
+        self.assertEqual(c["title"], "Une amélioration")
+
+    def test_a_go_in_the_inbox_is_ignored_the_journal_decides(self):
+        self.arm()
+        self.frame()
+        self.answer(ID, "go")
+        self.session("s1", f"card-{ID}", "running", started=100)
+        c = self.card()
+        self.assertEqual(c["stage"], "framed")
+        self.assertEqual(c["reply"], None)
+        self.go()
+        c = self.card()
+        self.assertEqual((c["stage"], c["why"], c.step, c["who"]), ("building", "construction", "building", "guildery"))
+        self.assertEqual(c.verdicts, {"close"})
+        self.write("phase", label="les tests")
+        self.assertEqual(self.card()["why"], "construction : les tests")
+        self.assertEqual(self.card()["reply"]["answer"], "go")
+
+    def test_a_dead_orchestrator_after_a_go_stalls_the_card(self):
+        self.arm()
+        self.frame()
+        self.go()
+        self.session("s1", f"card-{ID}", "failed", started=100, ended=90)
+        self.assertEqual((self.card()["stage"], self.card()["why"]), ("building", "calée : l'orchestrateur ne tourne plus"))
+        self.write("blocked", why="pas de réseau")
+        self.assertEqual(self.card()["why"], "calée : l'orchestrateur ne tourne plus (pas de réseau)")
+
+    def test_a_proof_and_a_validation_request_is_to_validate_a_ux_card_without_a_pair(self):
+        self.arm()
+        self.frame(kind="ux")
+        self.go()
+        self.session("s1", f"card-{ID}", "running", started=100)
+        self.journal.build(ID)
+        self.step()
+        self.journal.proof(ID, self.put("src.md", "note"), note=True)
+        self.write("ask", id="q1", text="valide ?", options=[{"id": "a", "label": "valider"}, {"id": "b", "label": "refuser"}],
+                   recommendation={"option": "a", "why": "w"}, validate=True)
+        c = self.card()
+        self.assertEqual((c["stage"], c["who"], c.step), ("validate", "director", "validation"))
+        self.assertEqual(c["pairs"], 0)
+        self.assertEqual(c["proof_files"][0]["name"], f"improve-{ID}.md")
+        self.assertEqual(c.verdicts, {"close", "later", "reframe"})   # kind ux: no go without a before/after pair
+
+    def test_a_process_card_validates_with_a_go_and_no_pair(self):
+        self.arm()
+        self.frame()
+        self.go()
+        self.session("s1", f"card-{ID}", "running", started=100)
+        self.journal.build(ID)
+        self.step()
+        self.journal.proof(ID, self.put("src.md", "note"), note=True)
+        self.write("ask", id="q1", text="valide ?", options=[{"id": "a", "label": "valider"}, {"id": "b", "label": "refuser"}],
+                   recommendation={"option": "a", "why": "w"}, validate=True)
+        c = self.card()
+        self.assertEqual((c["stage"], "go" in c.verdicts), ("validate", True))
+
+    def test_ready_is_go_sent_then_landed_by_a_land_ok_after_the_build(self):
+        self.arm()
+        self.frame()
+        self.go()
+        self.session("s1", f"card-{ID}", "done", started=100, ended=5)
+        self.journal.build(ID)
+        self.write("ready")
+        c = self.card()
+        self.assertEqual((c["stage"], c["why"], c.step, c["who"]), ("building", "prête : le tick la lande (bin/land)", "go-sent", "guildery"))
+        self.put(f"memory/log/events/{DAY}.jsonl", json.dumps({"ts": ago(hours=6), "kind": "land.ok", "slug": f"improve-{ID}", "commits": ["x"], "checks": []}) + "\n")
+        self.assertEqual(self.card()["stage"], "building")   # a landing before the build is not this card's
+        self.put(f"memory/log/events/{DAY}.jsonl", json.dumps({"ts": ago(minutes=20), "kind": "land.ok", "slug": f"improve-{ID}", "commits": ["x"], "checks": []}) + "\n")
+        c = self.card()
+        self.assertEqual((c["stage"], c["why"], c.step, c["done_at"]), ("landed", "livrée", "delivered", ago(minutes=20)))
+
+    def test_a_closed_card_with_an_open_question_does_not_break_the_board(self):
+        self.arm()
+        self.frame()
+        self.write("ask", id="q1", text="?", options=[{"id": "a", "label": "A"}, {"id": "b", "label": "B"}], recommendation={"option": "a", "why": "w"}, validate=False)
+        self.write("answer", "director", verdict="close")
+        c = self.card()
+        self.assertEqual((c["stage"], c["why"]), ("closed", "fermée"))
+
+    def test_the_board_without_a_cards_folder_and_with_a_classic_journal(self):
+        self.assertFalse((self.home / "memory/log/cards").exists())
+        self.proposal("a1")
+        self.assertEqual([c.id for c in self.flow.board()], ["a1"])
+        self.arm("c1", mode="classic")   # a classic card's armed line adds no card
+        self.assertEqual([c.id for c in self.flow.board()], ["a1"])
+
+
+class ClassicUnchanged(Case):
+    def build_home(self):
+        self.idea("d1", "Une idée\nsur deux lignes")
+        self.proposal("a1", problem="p", files=["x.md"])
+        self.proposal("a2", kind="ux")
+        self.answer("a2", "go", at=ago(hours=3))
+        self.session("s1", "improve-a2", "done", started=60, ended=50)
+        self.proposal("a3")
+        self.answer("a3", "go")
+        self.session("s2", "improve-a3", "running", started=10)
+
+    def test_the_same_home_with_and_without_journals_gives_the_same_classic_cards(self):
+        self.build_home()
+        before = {c.id: (dict(c.data), c.step, c.verdicts) for c in self.flow.board()}
+        self.arm("o1")
+        self.frame("o1")
+        self.arm("c1", mode="classic")
+        self.write("say", pid="o1", type="update", text="x")
+        after = {c.id: (dict(c.data), c.step, c.verdicts) for c in self.flow.board()}
+        self.assertEqual(sorted(after), sorted([*before, "o1"]))
+        for k, v in before.items():
+            self.assertEqual(after[k], v, k)
+
+
+if __name__ == "__main__":
+    unittest.main()
