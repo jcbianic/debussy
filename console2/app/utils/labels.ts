@@ -95,10 +95,11 @@ export const L = {
     awaitingMergeHint: "La PR attend une fusion humaine (fusion automatique désactivée)",
     awaitingPublishHint: "PR fusionnée, pas encore dans le cœur en marche : mettre à jour le cœur",
     groups: { framing: "Cadrage", review: "Review", delivery: "Livraison", observability: "Observabilité" },
-    tabs: { cadrage: "Cadrage", pistes: "Pistes", questions: "Questions", diff: "Diff", tests: "Tests", ecrans: "Écrans", metriques: "Métriques",
+    tabs: { cadrage: "Cadrage", pistes: "Pistes", questions: "Questions", prototype: "Prototype", diff: "Diff", tests: "Tests", ecrans: "Écrans", metriques: "Métriques",
       livraison: "Livraison", postmortem: "Post-mortem", sessions: "Sessions", orchestration: "Orchestration", journal: "Journal", thread: "Fil de la tâche" },
     thread: { intro: "Le fil de la tâche : tes messages, tes réponses et ce que le moteur en a fait.", introReadOnly: "Le fil de la tâche : l'idée, les réponses du cadreur et tes verdicts. Il se lit ici ; ce cœur ne reçoit pas de message sur une carte." },
     postmortem: { readOnly: "Aucun post-mortem n'est écrit : ce cœur ne sait pas en recevoir. Ce qu'il mesure est ci-dessus." },
+    proto: { intro: "Les écrans proposés, avant le Go : ce que la carte doit donner à voir.", alt: (name: string) => `Prototype : ${name}` },
     missing: { diff: "diff", visual: "écrans", metrics: "métriques", pistes: "pistes", questions: "questions", postmortem: "post-mortem", comments: "commentaires", thread: "fil de discussion", usage: "tokens et coût" },
     // Tête de fiche
     status: { rejected: "Rejeté", delivered: "Livré", stopped: "Livraison arrêtée", landingRunning: "Atterrissage en cours", landingQueued: "Atterrissage en file", landingAsk: "Rien à faire : bin/land fait atterrir la carte dans main (ce n'est pas une session).", landingQueuedAsk: "Rien à faire : bin/land attend le verrou, un autre atterrissage est en cours.", nothing: "Rien à faire", running: "En cours — rien à faire", decide: "À toi : trancher", answer: "À toi : répondre" },

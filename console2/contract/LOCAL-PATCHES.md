@@ -75,3 +75,23 @@ Fichier : `console2/contract/contract/card.ts` (première ligne, `CardView.landi
 @@ CardView, après testQueue
 +  landing?: { phase: "queued" | "running"; since: string };
 ```
+
+## 4. Le prototype d'une carte (`card-proto`, `CardDetailView.proto`), 2026-11-04, idée du Director (proposition 2026-11-04-d3)
+
+Le groupe Cadrage de la fiche n'était que du texte : une carte UX recevait son Go sans qu'aucun écran soit visible. La passerelle sert
+les images `bridge/review/improve-<id>-proto-<écran>.<ext>` de la carte (route `artifact`, sous la seule tâche de la carte), une par écran, la
+légende étant le `.txt` du même nom ; la fiche les montre dans l'onglet « Prototype » du groupe Cadrage, qui n'existe que s'il y en a.
+Additif : une fonctionnalité et un champ optionnel ; un cœur qui ne les sert pas les omet (ou nomme `card-proto` dans `unavailable`).
+
+Fichier : `console2/contract/contract/features.ts` (première ligne, `FUTURE_FEATURES` : `card-proto`). Additif.
+Fichier : `console2/contract/contract/detail.ts` (première ligne, `ProtoScreenView`, `ProtoView`, `CardDetailView.proto`). Additif.
+
+```diff
+@@ contract/features.ts, FUTURE_FEATURES, après card-postmortem
++  "card-proto",
+@@ contract/detail.ts
++export type ProtoScreenView = { id: string; name: string; url: string; caption?: string; capturedAt: string };
++export type ProtoView = { screens: ProtoScreenView[] };
+@@ CardDetailView, après visual
++  proto?: ProtoView;
+```

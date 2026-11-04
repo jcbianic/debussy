@@ -15,6 +15,7 @@ SETTINGS_FEATURES = ("settings-read", "settings-levers", "settings-write", "sett
 FUTURE_FEATURES = (
     "sessions", "conversations", "host", "contexts", "agents-switch", "themes", "production-board", "instance-version",
     "card-usage", "card-diff", "card-runs", "card-metrics", "card-questions", "card-comments", "card-thread", "card-pistes", "card-visual", "card-postmortem",
+    "card-proto",
     "consumption",
     *SETTINGS_FEATURES,
 )
@@ -527,6 +528,19 @@ class VisualView(View):
     keys: list[ProofKeyView]
 
 
+class ProtoScreenView(View):
+    """Un écran du prototype d'une carte (`card-proto`, LOCAL-PATCHES.md n° 4) : bridge/review/improve-<id>-proto-<écran>.<ext>, sa légende le .txt du même nom."""
+    id: str
+    name: str
+    url: str
+    caption: str | None = None
+    capturedAt: str
+
+
+class ProtoView(View):
+    screens: list[ProtoScreenView]
+
+
 class CardDetailView(View):
     task: str
     rev: str
@@ -541,6 +555,7 @@ class CardDetailView(View):
     comments: list[DiffCommentView] | None = None
     metrics: list[MetricView] | None = None
     visual: VisualView | None = None
+    proto: ProtoView | None = None
     postmortem: PostmortemView | None = None
     thread: list[ThreadEntryView] | None = None
     questions: list[CardQuestionView] | None = None

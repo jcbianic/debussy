@@ -3,8 +3,8 @@ tirés des instants de improvements() et des sessions `improve-<id>`), la descri
 et un journal des faits datés (dont le `why` de la v1 pour l'étape courante). `usage` : les jetons et le coût des sessions qui
 les ont dans leur enregistrement (MAPPING.md § 10, ligne 25). `diff` : celui de la branche de la carte tant qu'elle se construit ou attend
 sa validation, celui des commits atterris une fois livrée (diffs.py) ; `comments` : les retours envoyés sur ce diff (MAPPING.md § 12, lignes
-19 et 29) ; `questions` : celles du fichier de cadrage, leur réponse lue du fil de la carte (MAPPING.md § 12, ligne 28). Absent : pistes,
-preuves (`unavailable` le dit).
+19 et 29) ; `questions` : celles du fichier de cadrage, leur réponse lue du fil de la carte (MAPPING.md § 12, ligne 28) ; `proto` : les écrans
+du prototype déposés avant le Go (bridge/review/improve-<id>-proto-<écran>.png, `card-proto`). Absent : pistes, preuves (`unavailable` le dit).
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from .clock import iso, utc
 from .paths import CODE_ROOT, state_home
 from .models import (
     BuildIterationView, CardDetailView, CardQuestionView, QuestionAnswerView, QuestionOptionView, QuestionRecommendationView, CardJournalEntryView, CardSessionsView, CardStepView, CardUsageView, CardView, DeliveryDetailView,
-    ModelUsageView, ProofKeyView, ProofVariantView, SessionNodeView, PostmortemView, StepPassView, StoppedDetailView, UsageView, VisualView,
+    ModelUsageView, ProofKeyView, ProofVariantView, ProtoScreenView, ProtoView, SessionNodeView, PostmortemView, StepPassView, StoppedDetailView, UsageView, VisualView,
 )
 from .steps import BUILDING, CLOSED, DELIVERED, FRAMING, GO_SENT, LANDING, STEP_LABEL, STEPS, VALIDATION, VERDICT, entered_at, step_of
 
@@ -125,7 +125,8 @@ def _journal(c: dict, runs: list[dict], cur: str, evs: list[dict]) -> list[CardJ
             rows.append((utc(e["ts"]), "landing", "moteur", f"Atterrissage {landing.why(e)}", LANDING, str((e.get("commits") or [None])[0] or "") or None))
     # Les preuves que la session a déposées (bridge/review/improve-<id>*) : une ligne par fichier, la note et les médias ; pas de galerie
     # (le contrat des écrans veut appareil, langue, thème et commit de capture, que ces fichiers ne disent pas).
-    proofs = sorted((f for f in c.get("proof_files") or [] if utc(f.get("mtime"))), key=lambda f: f["mtime"])
+    # Un écran du prototype (improve-<id>-proto-…) n'est pas une preuve : il a son onglet, pas de ligne ici.
+    proofs = sorted((f for f in c.get("proof_files") or [] if utc(f.get("mtime")) and not _is_proto(c["id"], f)), key=lambda f: f["mtime"])
     for f in proofs[:PROOF_MAX]:
         rows.append((utc(f["mtime"]), "other", sess_mod.PROFILE, f"Preuve déposée : {f['name']} ({PROOF_KIND.get(f['kind'], f['kind'])})", BUILDING, f["path"]))
     if len(proofs) > PROOF_MAX:
@@ -255,6 +256,35 @@ def questions_of(task: str, msgs: list[dict], version: int) -> list[CardQuestion
     return out or None
 
 
+_PROTO = r"-proto-(?P<screen>[a-z0-9][a-z0-9-]*)\.[a-z0-9]+$"
+CAPTION_MAX = 300   # la légende d'un écran, comme l'attendu d'une paire (operating/proofs.json, capture-console)
+
+
+def _is_proto(pid: str, f: dict) -> bool:
+    return (f.get("name") or "").startswith(f"improve-{pid}-proto-")
+
+
+def proto_of(raw: dict) -> ProtoView | None:
+    """Le prototype d'une carte (`card-proto`) : les images bridge/review/improve-<id>-proto-<écran>.<ext> de ses `proof_files`, une par écran,
+    dans l'ordre des noms ; la légende est le .txt du même nom (CAPTION_MAX caractères au plus), absente sans fichier. None sans écran."""
+    pid = raw["id"]
+    shot = re.compile(f"^improve-{re.escape(pid)}{_PROTO}")
+    root = (state_home() / "bridge/review").resolve()
+    screens = []
+    for f in sorted(raw.get("proof_files") or [], key=lambda f: f.get("name") or ""):
+        m = shot.match(f.get("name") or "")
+        if not m or f.get("kind") != "image" or any(s.id == m["screen"] for s in screens):
+            continue
+        txt = root / f"improve-{pid}-proto-{m['screen']}.txt"
+        try:
+            caption = txt.read_text(encoding="utf-8")[:CAPTION_MAX].strip() if txt.is_file() and not txt.is_symlink() else ""
+        except (OSError, ValueError):
+            caption = ""
+        screens.append(ProtoScreenView(id=m["screen"], name=m["screen"].replace("-", " ").capitalize(), url=f"/api/card/{pid}/artifact/{f['name']}",
+                                       caption=caption or None, capturedAt=utc(f.get("mtime")) or ""))
+    return ProtoView(screens=screens) if screens else None
+
+
 _SHOT = r"-(?P<screen>[a-z0-9][a-z0-9-]*?)(?:-(?P<device>mobile|desktop))?-(?P<side>avant|apres)\.[a-z0-9]+$"
 
 
@@ -266,7 +296,7 @@ def visual_of(raw: dict) -> VisualView | None:
     shot = re.compile(f"^improve-{re.escape(pid)}{_SHOT}")
     for f in raw.get("proof_files") or []:
         m = shot.match(f.get("name") or "")
-        if not m or f.get("kind") != "image":
+        if not m or f.get("kind") != "image" or _is_proto(pid, f):   # un écran du prototype n'est jamais la moitié d'une paire
             continue
         pairs.setdefault((m["screen"], m["device"] or "desktop"), {})[m["side"]] = f
     screens: dict[str, list[ProofVariantView]] = {}
@@ -299,6 +329,6 @@ def card_detail(raw: dict, sess: list[dict], card: CardView, msgs: list[dict] | 
         steps=steps, journal=_journal(raw, runs, cur, evs), delivery=_delivery(raw, runs, evs),
         thread=thread_mod.entries(msgs or []) or None,
         questions=questions_of(raw["id"], msgs or [], card.framing.version if card.framing else 1),
-        diff=diff, comments=diffs.comments_of(raw["id"], runs), metrics=metrics_mod.metrics_of(raw, runs, diff if diff and diff.source == "landed" else None, cards or [raw], sess), visual=visual_of(raw), postmortem=_postmortem(raw, runs, card),
+        diff=diff, comments=diffs.comments_of(raw["id"], runs), metrics=metrics_mod.metrics_of(raw, runs, diff if diff and diff.source == "landed" else None, cards or [raw], sess), visual=visual_of(raw), proto=proto_of(raw), postmortem=_postmortem(raw, runs, card),
         sessions=CardSessionsView(nodes=nodes, edges=[]), usage=usage,
     )

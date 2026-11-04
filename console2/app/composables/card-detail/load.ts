@@ -4,7 +4,7 @@ import type { ComputedRef, Ref } from "vue";
 import { detailFor } from "~/data/detail";
 import type { CardDetailView } from "@contract";
 import { reducedDetail } from "~/utils/cardGuard";
-import { toCardDetail } from "~/utils/cardView";
+import { proofUrl, toCardDetail } from "~/utils/cardView";
 import type { Card, CardDetail, Step } from "~/data/types";
 
 const CLOSED = ["delivered", "rejected"];
@@ -76,4 +76,15 @@ export function useCardLoad(id: ComputedRef<string>, card: ComputedRef<Card | un
     return d.description ? d : { ...d, description: c.description ?? "" };
   });
   return { full, core, entry, status, refreshing, reload, reloadNow, closed, baseDetail };
+}
+
+// Le prototype d'une carte (`card-proto`) : les écrans que le cœur sert avant le Go, lus du détail déjà chargé (même état que useCardLoad).
+// Une URL hors de la route `artifact` de la carte est écartée (proofUrl) ; [] en démo mock ou sans écran : l'onglet n'existe pas.
+export type ProtoScreen = { id: string; name: string; src: string; caption?: string };
+export function useCardProto(id: ComputedRef<string>) {
+  const core = useState<Record<string, CoreEntry>>("card-core", () => ({}));
+  return computed<ProtoScreen[]>(() => (core.value[id.value]?.view?.proto?.screens ?? []).flatMap((s) => {
+    const src = proofUrl(s.url, id.value);
+    return src ? [{ id: s.id, name: s.name, src, ...(s.caption ? { caption: s.caption } : {}) }] : [];
+  }));
 }

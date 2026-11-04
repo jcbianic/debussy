@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { StepId } from "~/data/types";
 import JournalProto from "~/prototype/journal/JournalProto.vue";   // PROTOTYPE JETABLE 2026-11-03-d3
+import { useCardProto } from "~/composables/card-detail/load";
 
 const route = useRoute();
 const { card: find, closable } = useConsole();
@@ -15,6 +16,8 @@ useHead({ title: computed(() => `${snapCard.value?.task} · ${brandNameOf(snapsh
 const cd = useCardDetail(taskId);
 const { detail, status, loadError, reload, openQuestions, siblings, totals, draftCount, full } = cd;
 const { has, can } = useCapabilities();
+// Le prototype (`card-proto`) : les écrans servis par le cœur avant le Go ; l'onglet n'existe que s'il y en a.
+const proto = useCardProto(taskId);
 // Le délai de livraison d'une carte livrée : celui du snapshot, sinon celui du détail du cœur.
 const card = computed(() => {
   const c = snapCard.value;
@@ -44,7 +47,7 @@ watch(taskId, (id) => rememberCard(id), { immediate: true });
 // Navigation verticale groupée ; l'actif vit dans ?vue=. Un onglet n'apparaît que si sa donnée existe vraiment :
 // sur un vrai cœur, ce que le cœur ne produit pas est masqué (jamais simulé) ; la démo mock garde tout.
 const GROUPS = [
-  { name: L.card.groups.framing, pip: "framing", tabs: [{ id: "cadrage", label: L.card.tabs.cadrage }, { id: "pistes", label: L.card.tabs.pistes }, { id: "questions", label: L.card.tabs.questions }] },
+  { name: L.card.groups.framing, pip: "framing", tabs: [{ id: "cadrage", label: L.card.tabs.cadrage }, { id: "pistes", label: L.card.tabs.pistes }, { id: "questions", label: L.card.tabs.questions }, { id: "prototype", label: L.card.tabs.prototype }] },
   { name: L.card.groups.review, pip: "review", tabs: [{ id: "diff", label: L.card.tabs.diff }, { id: "tests", label: L.card.tabs.tests }, { id: "ecrans", label: L.card.tabs.ecrans }, { id: "metriques", label: L.card.tabs.metriques }] },
   { name: L.card.groups.delivery, pip: "delivered", tabs: [{ id: "livraison", label: L.card.tabs.livraison }, { id: "postmortem", label: L.card.tabs.postmortem }] },
   { name: L.card.groups.observability, pip: "", tabs: [{ id: "sessions", label: L.card.tabs.sessions }, { id: "orchestration", label: L.card.tabs.orchestration }, { id: "journal", label: L.card.tabs.journal }] },
@@ -58,6 +61,8 @@ const hasTab = (id: TabId): boolean => {
     // Vrai cœur : un onglet n'existe que si le cœur a produit sa section (un cadrage sans question ni piste n'en a pas).
     case "pistes": return full.value ? has("card-pistes") : !!d.pistes;
     case "questions": return full.value ? has("card-questions") : d.questions.length > 0;
+    // Le prototype n'est jamais simulé : seulement les écrans que le cœur sert (`card-proto`).
+    case "prototype": return has("card-proto") && proto.value.length > 0;
     // Démo mock : fiche complète simulée. Vrai cœur : l'onglet existe dès que la section est servie (le diff peut manquer pour une carte précise).
     case "diff": return full.value ? has("card-diff") : !!d.diff;
     case "tests": return d.runs.length > 0 || has("card-runs");
@@ -134,6 +139,7 @@ const staleKeys = computed(() => (detail.value.proofs ? detail.value.proofs.keys
 const counts = computed<Partial<Record<TabId, number>>>(() => ({
   questions: openQuestions.value.length,
   pistes: detail.value.pistes?.pistes.length ?? 0,
+  prototype: proto.value.length,
   tests: runs.value.length,
   ecrans: keys.value.length,
   metriques: metricsAlert.value,
@@ -212,6 +218,7 @@ onBeforeUnmount(() => { ro?.disconnect(); io?.disconnect(); document.documentEle
         <CardFramingPane v-if="tab === 'cadrage'" :card="card" :detail="detail" />
         <CardPistesPane v-else-if="tab === 'pistes'" :card="card" :detail="detail" />
         <CardQuestionsPane v-else-if="tab === 'questions'" :card="card" :detail="detail" />
+        <CardPrototypePane v-else-if="tab === 'prototype'" :screens="proto" />
         <CardDiffPane v-else-if="tab === 'diff'" :detail="detail" />
         <CardTestsPane v-else-if="tab === 'tests'" :detail="detail" />
         <CardDeliveryPane v-else-if="tab === 'livraison'" :card="card" :detail="detail" />

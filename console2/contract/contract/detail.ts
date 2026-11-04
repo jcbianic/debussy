@@ -1,4 +1,4 @@
-// Copié de debussy@791c1b0 (src/gateway/contract/detail.ts), ne pas éditer ici.
+// Copié de debussy@791c1b0 (src/gateway/contract/detail.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (n° 4, `proto`).
 import type { CardTestQueue } from "./card.ts";
 import type { UsageView } from "./consumption.ts";
 import type { CardQuestionView, DiffCommentView, PistesView, ThreadEntryView } from "./interactions.ts";
@@ -10,6 +10,10 @@ import type { VisualView } from "./proof.ts";
 // quand sa section est présente. Les durées « en cours » sont arrêtées à `at` ; la console ajoute le temps écoulé.
 
 export type StepPassView = { enteredAt: string; leftAt?: string };
+
+// ÉCART LOCAL Guildery (LOCAL-PATCHES.md n° 4) : un écran du prototype d'une carte, montré avant le Go (`card-proto`).
+export type ProtoScreenView = { id: string; name: string; url: string; caption?: string; capturedAt: string };
+export type ProtoView = { screens: ProtoScreenView[] };
 
 export type CardStepView = {
   id: string;
@@ -163,6 +167,8 @@ export type CardDetailView = {
   thread?: ThreadEntryView[];
   // Les preuves visuelles (`card-visual`) : présentes seulement quand une capture existe.
   visual?: VisualView;
+  // ÉCART LOCAL Guildery (LOCAL-PATCHES.md n° 4) : le prototype (`card-proto`), présent seulement quand un écran est déposé.
+  proto?: ProtoView;
   // Le post-mortem (`card-postmortem`) : présent pour toute carte livrée.
   postmortem?: PostmortemView;
   // L'état de la file de tests, identique à `CardView.testQueue`.
