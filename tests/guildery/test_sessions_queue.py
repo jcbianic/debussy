@@ -178,6 +178,28 @@ class Pool(Case):
             self.put(f"runtime/sessions/w{i}.json", {"id": f"w{i}", "role": "build", "status": "running", "worker": True, "started_at": "2026-11-03T10:00:00+01:00"})
         self.assertIn("(0/3, total 13/13)", str(self.refused()))
 
+    def test_a_card_at_the_cap_is_refused_as_pool_and_writes_nothing_in_the_improve_queue(self):
+        self.live |= {101, 102, 103}
+        for pid in self.live:
+            self.mark(pid)
+        with self.assertRaises(SessionError) as c:
+            self.svc.open("card-d1", "Go.")
+        self.assertEqual((c.exception.code, c.exception.cause), (3, "POOL"))
+        self.assertIn("la carte orchestrée repart à la passe suivante du tick", str(c.exception))
+        self.assertFalse((self.home / "runtime/improve-queue").exists() and list((self.home / "runtime/improve-queue").glob("*")))
+
+    def test_a_card_admitted_takes_a_place_in_the_pool(self):
+        s = self.svc.open("card-d1", "Go.")
+        self.assertEqual([p.name for p in (self.home / "runtime/pool/improve").glob("*")], ["4001"])
+        self.assertEqual(s.role, "card-d1")
+
+    def test_an_improve_at_the_cap_still_queues_its_go_beside_a_card(self):
+        self.live |= {101, 102, 103}
+        for pid in self.live:
+            self.mark(pid)
+        self.refused()
+        self.assertTrue((self.home / "runtime/improve-queue/d1").exists())
+
     def test_a_refused_start_leaves_no_marker_behind(self):
         self.put("operating/RELEASE_OFF/v1.4", "paused\n")
         with self.assertRaises(SessionError):

@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from guildery.domain.limits import (FLAG_FILES, MODULES, WEEK_S, Action, Allowed, Budget, Level, Limits, Quota,  # noqa: E402
-                                    Refused, Snapshot, allow, budget_alert, hardstop, pace)
+                                    Refused, Snapshot, allow, budget_alert, hardstop, is_worker, pace)
 
 RESET = 1_800_000_000.0
 START = RESET - WEEK_S
@@ -296,6 +296,24 @@ class Names(unittest.TestCase):
         self.assertEqual(FLAG_FILES["PAUSE"], "operating/PAUSE")
         self.assertEqual(FLAG_FILES["HARDSTOP"], "runtime/quota.hardstop")
         self.assertEqual(set(FLAG_FILES), {"PAUSE", "HARDSTOP", "NO_BUILD", "NO_IMPROVE", "DISCORD_OFF", "REMOTE_HOLD"})
+
+
+class CardIsUpkeep(unittest.TestCase):
+    """card-<id>: an orchestrated card's session, upkeep like improve-*: no chantier, held by NO_IMPROVE, not by NO_BUILD."""
+    ID = "card-2026-11-04-d3"
+
+    def test_it_is_not_a_chantier(self):
+        self.assertFalse(is_worker(self.ID, "", ()))
+
+    def test_no_improve_refuses_it_even_forced(self):
+        r = allow(spawn(self.ID, force=True, force_unknown=True), snap(flags={"NO_IMPROVE": "motif"}))
+        self.assertEqual(cause(r), "NO_IMPROVE")
+
+    def test_no_build_alone_does_not_stop_it(self):
+        self.assertEqual(allow(spawn(self.ID), snap(flags={"NO_BUILD": ""})), Allowed())
+
+    def test_pause_stops_it_unless_pause_allow_lists_it(self):
+        self.assertEqual(cause(allow(spawn(self.ID), snap(flags={"PAUSE": ""}, pause_allow=()))), "PAUSE")
 
 
 class SummaryIsUpkeep(unittest.TestCase):

@@ -44,7 +44,7 @@ MODULES = ("verify", "release-watch", "stacks", "discord", "publish", "instance-
 
 WEEK_S = 7 * 24 * 3600
 # Roles that are the Guildery's own upkeep, not chantiers (bin/guildery is_worker).
-_UPKEEP_PREFIXES = ("brief-", "compact-", "improve-", "summary-")   # summary-<v>: the console's release summaries, never queued behind a chantier
+_UPKEEP_PREFIXES = ("brief-", "card-", "compact-", "improve-", "summary-")   # summary-<v>: the console's release summaries, never queued behind a chantier
 _UPKEEP_ROLES = ("governor", "committee")
 
 
@@ -228,7 +228,7 @@ def _effective(snap: Snapshot) -> _Effective:
 
 def _is_worker(role: str, thread: str, departments) -> bool:
     """A chantier: everything but the Guildery's upkeep (conversation turns, governor, department
-    heads, committee, briefs, compaction, improve-*). bin/guildery is_worker."""
+    heads, committee, briefs, compaction, improve-*, card-*). bin/guildery is_worker."""
     if thread or role in _UPKEEP_ROLES or role.startswith(_UPKEEP_PREFIXES):
         return False
     return not (role.startswith("dept-") and role[5:] in departments)
@@ -289,13 +289,16 @@ def _quota(p: Pace) -> Optional[Refused]:
     return None
 
 
+_SELF_PREFIXES = ("improve-", "card-")   # the Guildery improving itself: held by NO_IMPROVE (card-<id>: an orchestrated card's session)
+
+
 def _spawn(a: Action, snap: Snapshot) -> Optional[Refused]:
     worker = _is_worker(a.role, a.thread, snap.departments)
     if worker:
         r = _build_off(snap)
         if r:
             return r
-    if a.role.startswith("improve-"):
+    if a.role.startswith(_SELF_PREFIXES):
         r = _improve_off(snap)
         if r:
             return r

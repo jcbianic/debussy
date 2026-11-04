@@ -5,7 +5,7 @@ and its readers (bin/console's /api/session, the gateway, bin/lib/factory.py) ea
 
   open(role, prompt, ...)   start a session, or resume one (`resume=<id>`): may it start (flag files,
                             quota, the gap between chantiers and the machine's load, the pool of improve-*
-                            sessions, a release put on hold), its model and effort by role, its budget and
+                            and card-* sessions, a release put on hold), its model and effort by role, its budget and
                             alert, its scope (items, release, department), its record, then the run (on the
                             machine, or `cloud=True` in Claude Code's cloud); a chantier that must wait goes
                             into runtime/spawn-queue/ (SessionError 3)
@@ -241,7 +241,7 @@ class Sessions:
         if isinstance(verdict, limits.Refused):
             raise SessionError(f"refusing to spawn {role}: {verdict.reason}; wait for it, don't retry", 3, verdict.cause)
         mark: Optional[Path] = None
-        if role.startswith("improve-"):
+        if role.startswith(("improve-", "card-")):
             workers = sum(1 for r in self._records() if r.get("status") == "running" and r.get("worker") is True)
             mark, why = self._queue.pool_admit(role, workers, os.getpid())
             if mark is None:

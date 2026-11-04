@@ -6,6 +6,7 @@ from datetime import timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+from guildery.service.proposal_flow import FlowRefused  # noqa: E402
 from guildery.repository.settings import Settings  # noqa: E402
 from guildery.repository.state_store import StateStore  # noqa: E402
 from guildery.service.card_journal import CardJournal  # noqa: E402
@@ -175,6 +176,75 @@ class ClassicUnchanged(Case):
         self.assertEqual(sorted(after), sorted([*before, "o1"]))
         for k, v in before.items():
             self.assertEqual(after[k], v, k)
+
+
+class Arming(Case):
+    """In card_mode orchestrated, an idea of the Guildery's board arms a card (a journal line) instead of writing to AIOps."""
+
+    def mode(self, value="orchestrated", **more):
+        self.put("operating/workers.json", {"card_mode": value, **more})
+
+    def lines(self, pid):
+        return [json.loads(x) for x in (self.home / f"memory/log/cards/{pid}.jsonl").read_text().splitlines()]
+
+    def test_an_orchestrated_idea_is_an_armed_line_and_wakes_the_tick(self):
+        self.mode()
+        pid = self.flow.idea("x")
+        self.assertEqual(pid, f"{DAY}-d1")
+        (line,) = self.lines(pid)
+        self.assertEqual((line["from"], line["kind"], line["mode"], line["idea"], line["context"]), ("engine", "armed", "orchestrated", "x", ""))
+        self.assertEqual(self.inbox(), [])
+        self.assertEqual(self.woke, [1])
+        self.assertEqual(self.card(pid)["stage"], "dropped")
+
+    def test_a_declared_context_stays_classic(self):
+        self.mode()
+        pid = self.flow.idea("x", context="tempo")
+        (f,) = self.inbox()
+        self.assertEqual(StateStore.frontmatter(f.read_text())[0]["to"], "ops")
+        self.assertFalse((self.home / f"memory/log/cards/{pid}.jsonl").exists())
+
+    def test_classic_or_absent_mode_sends_the_idea_to_aiops(self):
+        for value in (None, "classic"):
+            with self.subTest(value=value):
+                if value:
+                    self.mode(value)
+                self.flow.idea(f"idée {value}")
+                self.assertEqual(len(self.inbox()), 1)
+                for f in self.inbox():
+                    f.unlink()
+        self.assertFalse((self.home / "memory/log/cards").exists())
+
+    def test_ids_count_the_journals_and_a_classic_idea_after_an_orchestrated_one_takes_the_next(self):
+        self.mode()
+        self.assertEqual((self.flow.idea("a"), self.flow.idea("b")), (f"{DAY}-d1", f"{DAY}-d2"))
+        self.mode("classic")
+        self.assertEqual(self.flow.idea("c"), f"{DAY}-d3")
+
+    def test_the_same_orchestrated_idea_twice_within_five_minutes_is_refused(self):
+        self.mode()
+        self.flow.idea("x")
+        with self.assertRaises(FlowRefused) as e:
+            self.flow.idea("x")
+        self.assertEqual(e.exception.kind, "conflict")
+        self.assertEqual(len(list((self.home / "memory/log/cards").glob("*.jsonl"))), 1)
+
+    def test_no_improve_refuses_without_a_journal(self):
+        self.mode()
+        self.put("operating/NO_IMPROVE", "pause\n")
+        with self.assertRaises(FlowRefused) as e:
+            self.flow.idea("x")
+        self.assertEqual(e.exception.kind, "conflict")
+        self.assertFalse((self.home / "memory/log/cards").exists())
+
+    def test_the_board_mode_reads_card_mode_and_setting_the_place_keeps_it(self):
+        self.assertEqual(self.flow.modes.get("self").cards, "classic")
+        self.mode(improve_where="local")
+        self.assertEqual(self.flow.modes.get("self").cards, "orchestrated")
+        self.flow.modes.set("self", "both", "cloud")
+        doc = json.loads((self.home / "operating/workers.json").read_text())
+        self.assertEqual((doc["card_mode"], doc["improve_where"], doc["improve_both"]), ("orchestrated", "cloud", True))
+        self.assertEqual(self.flow.modes.get("self").cards, "orchestrated")
 
 
 if __name__ == "__main__":

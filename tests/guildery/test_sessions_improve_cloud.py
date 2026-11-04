@@ -119,6 +119,21 @@ class Setting(ImproveCase):
         self.assertIn("local or cloud", err)
         self.assertEqual((self.home / "operating/workers.json").read_text(), before)
 
+    def test_card_mode_reads_classic_by_default_and_is_set_keeping_the_rest_of_the_file(self):
+        self.assertEqual(self.cli("card-mode"), (0, "classic\n", ""))
+        self.put("operating/workers.json", {"pool": 6, "improve_where": "cloud"})
+        self.assertEqual(self.cli("card-mode", "orchestrated"), (0, "orchestrated\n", ""))
+        doc = json.loads((self.home / "operating/workers.json").read_text())
+        self.assertEqual((doc["card_mode"], doc["pool"], doc["improve_where"]), ("orchestrated", 6, "cloud"))
+        self.assertEqual(self.cli("card-mode"), (0, "orchestrated\n", ""))
+        self.assertEqual(self.cli("card-mode", "classic"), (0, "classic\n", ""))
+
+    def test_card_mode_refuses_another_value(self):
+        code, out, err = self.cli("card-mode", "x")
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("card_mode", err)
+        self.assertEqual(self.cli("card-mode", "a", "b")[0], 1)
+
     def test_a_stray_value_in_the_file_reads_local(self):
         self.where("elsewhere")
         self.assertEqual(self.cli("improve-where"), (0, "local\n", ""))

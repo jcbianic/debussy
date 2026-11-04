@@ -1,5 +1,5 @@
 """_spawn_queue — who may start now: the gap between chantiers, the machine, the queue of the ones that wait, and the
-pool of improve-* sessions (what Sessions.open asks before it writes a record).
+pool of improve-* and card-* sessions (what Sessions.open asks before it writes a record).
 
   Spaced chantier starts (guildery.conf SPAWN_GAP_S): a chantier, a resume included, starts only when no chantier
   started within SPAWN_GAP_S and the machine keeps up; otherwise it waits in runtime/spawn-queue/
@@ -160,13 +160,17 @@ class SpawnQueue:
         return Pool(running, queued, max(free, 0))
 
     def pool_admit(self, role: str, workers: int, pid: int) -> tuple[Optional[Path], str]:
-        """An improve-*: (its marker, "") when it may start, else (None, why), its Go put in the queue. One check
-        at a time (runtime/pool/improve.lock)."""
+        """An improve-* or a card-*: (its marker, "") when it may start, else (None, why), an improve-*'s Go put in the queue (a
+        card-*'s waits for the tick's next pass, nothing written). One check at a time (runtime/pool/improve.lock)."""
         pool_max, improve_max = int(self._settings.number("POOL_MAX", 0)), int(self._settings.number("IMPROVE_MAX", 0))
+        card = role.startswith("card-")   # an orchestrated card: no file in the queue, the tick's chore is its queue
         go = self.improve_dir / role.removeprefix("improve-")
         with self._store.lock(Path(str(self.pool_dir) + ".lock")):
             p = self.pool()
             if p.running >= improve_max or workers + p.running >= pool_max:
+                if card:
+                    return None, (f"pool plein pour l'auto-amélioration ({p.running}/{improve_max}, total {workers + p.running}/{pool_max})"
+                                  " : la carte orchestrée repart à la passe suivante du tick")
                 if not go.exists():
                     self._store.write(go, self._clock().isoformat(timespec="seconds") + "\n")
                 return None, (f"pool plein pour l'auto-amélioration ({p.running}/{improve_max}, total {workers + p.running}/{pool_max})"

@@ -38,7 +38,7 @@ from ..repository.git import Git, GitError
 from ..repository.github import GhCli, Github, GithubError
 from ..repository.settings import Settings
 from ..repository.state_store import StateStore
-from .card_journal import DELIVERABLE_KINDS, CardJournal
+from .card_journal import DELIVERABLE_KINDS, CardJournal, CardRefused
 from .switches import Switches
 
 PARIS = ZoneInfo("Europe/Paris")
@@ -181,6 +181,7 @@ class BoardMode:
     context: str
     mode: str
     default: str
+    cards: str = "classic"   # how a new idea is run: classic (AIOps frames it, a builder builds) or orchestrated (one session, its journal)
 
     @property
     def choices(self) -> tuple[str, ...]:
@@ -415,7 +416,9 @@ class ProposalFlow:
         """Drop an idea on the board: AIOps frames it in its own conversation (proposal-<id>), then it waits for the
         Director's verdict. `context`: "" (the Guildery) or a production context id (the card then belongs to that
         product). Returns the idea's id (<Paris day>-d<n>). FlowRefused: empty text, an invalid context, improvement
-        paused, or the same idea dropped less than 5 minutes ago (a double click, a stale tab)."""
+        paused, or the same idea dropped less than 5 minutes ago (a double click, a stale tab). With the Guildery's board in
+        card_mode orchestrated, an idea without context is not sent to AIOps: it arms a card (`armed` in its journal) and
+        wakes the tick, which starts the card's session."""
         wanted = _clean(text, IDEA_MAX)
         if not wanted:
             raise FlowRefused("invalid", "idée vide", "description")
@@ -429,14 +432,30 @@ class ProposalFlow:
                 at = moment.parse(m.at)
                 if m.inbound and m.idea and m.body.split(IDEA_TAIL)[0].strip() == wanted and at and (now - at).total_seconds() < self.DUPLICATE_S:
                     raise FlowRefused("conflict", f"idée déjà déposée à l'instant ({m.idea}) : elle est en cours de cadrage")
-            pid = self._next_idea_id(msgs)
+            journals = self._journal.journals()
+            for cid, j in journals.items():
+                if j.idea == wanted and j.armed_at and 0 <= (now - j.armed_at).total_seconds() < self.DUPLICATE_S:
+                    raise FlowRefused("conflict", f"idée déjà déposée à l'instant ({cid}) : elle est en cours de cadrage")
+            pid = self._next_idea_id(msgs, set(journals))
             try:
-                self._send_idea(pid, wanted, context)
+                if not context and self.modes.get("self").cards == "orchestrated":
+                    self._arm(pid, wanted)
+                else:
+                    self._send_idea(pid, wanted, context)
             except OSError as e:
                 raise FlowRefused("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}") from e
         return pid
 
     DUPLICATE_S = 300
+
+    def _arm(self, pid: str, wanted: str) -> str:
+        """Arm the orchestrated card `pid` on idea `wanted`: its journal's first line, then the tick is woken to start its session."""
+        try:
+            self._journal.record(pid, "armed", "engine", mode="orchestrated", idea=wanted, context="")
+        except CardRefused as e:
+            raise FlowRefused({4: "unavailable", 3: "conflict"}.get(e.code, "invalid"), str(e)) from e
+        self._wake()
+        return pid
 
     def _send_idea(self, pid: str, wanted: str, context: str, lead: str = "") -> str:
         """The request to AIOps to frame idea `pid` in its conversation (a first send, or a re-send: the same thread)."""
@@ -993,9 +1012,9 @@ class ProposalFlow:
         self._wake()
         return mid
 
-    def _next_idea_id(self, msgs: list[_Msg]) -> str:
+    def _next_idea_id(self, msgs: list[_Msg], armed: set[str] = frozenset()) -> str:
         day = self._clock().astimezone(PARIS).date().isoformat()
-        taken = {m.idea for m in msgs if m.idea} | {f.stem for f in (self._home / "memory/log/proposals").glob(f"{day}-d*.json")}
+        taken = {m.idea for m in msgs if m.idea} | set(armed) | {f.stem for f in (self._home / "memory/log/proposals").glob(f"{day}-d*.json")}
         n = 1 + max((int(x[len(day) + 2:]) for x in taken if re.fullmatch(rf"{day}-d\d+", x)), default=0)
         return f"{day}-d{n}"
 
@@ -1106,7 +1125,8 @@ _MODE_SAID = {"local": "« Local seulement »", "cloud": "« Cloud seulement »"
 class BoardModes:
     """The boards' modes (ProposalFlow.modes): where a board's Go starts its session. A first slice: the Guildery's own board
     (`self`), kept in operating/workers.json as the engine reads it, `improve_where` (the default: where a session the Go does
-    not place goes, `bin/guildery improve-where`) and `improve_both` (true: a Go may name the other place). The production
+    not place goes, `bin/guildery improve-where`) and `improve_both` (true: a Go may name the other place), and how a new idea
+    is run, `card_mode` (`bin/guildery card-mode`: classic, or orchestrated: BoardMode.cards). The production
     contexts have none yet (None)."""
 
     def __init__(self, flow: ProposalFlow):
@@ -1119,7 +1139,8 @@ class BoardModes:
             return None
         doc = self._doc()
         default = "cloud" if doc.get("improve_where") == "cloud" else "local"
-        return BoardMode("self", "both" if doc.get("improve_both") is True else default, default)
+        cards = "orchestrated" if doc.get("card_mode") == "orchestrated" else "classic"
+        return BoardMode("self", "both" if doc.get("improve_both") is True else default, default, cards)
 
     def set(self, context: str, mode: str, default: str | None = None) -> BoardMode:
         """Board `context`'s mode set: `mode` local or cloud (that place only) or both, with its `default` (local when None);

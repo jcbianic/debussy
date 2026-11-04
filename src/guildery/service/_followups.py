@@ -270,6 +270,22 @@ class Control:
         sessions already started stay where they are. SessionError 2 for another value."""
         return self._o._cloud.improve_where(value)
 
+    def card_mode(self, value: str = "") -> str:
+        """How a new idea of the Guildery's board is run, `classic` or `orchestrated` (operating/workers.json card_mode, classic when
+        absent; `value` sets it, every other key kept). SessionError 2 for another value."""
+        from guildery.domain.card_log import MODES
+        from guildery.service.sessions import SessionError
+        o = self._o
+        path = Path(o._settings.get("WORKERS_FILE") or o._home / "operating/workers.json")
+        doc = o._store.read(path)
+        doc = doc if isinstance(doc, dict) else {}
+        if value:
+            if value not in MODES:
+                raise SessionError(f"card_mode: {' or '.join(MODES)}, not « {value} »", 2)
+            doc["card_mode"] = value
+            o._store.write(path, doc)
+        return "orchestrated" if doc.get("card_mode") == "orchestrated" else "classic"
+
     def archived(self, id: str) -> str:
         """The full id of the record archived."""
         o = self._o
