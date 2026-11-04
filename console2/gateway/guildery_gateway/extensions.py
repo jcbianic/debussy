@@ -7,7 +7,7 @@ from __future__ import annotations
 import hashlib
 import json
 
-from . import voice
+from . import sidebar, voice
 from .clock import now_iso
 from .conf import settings
 from .paths import CODE_ROOT, state_home
@@ -25,7 +25,7 @@ def _modules() -> list[dict]:
 
 
 def view() -> dict:
-    """`{rev, at, extensions: [{id, label, owner, on, switchable, voice?}], commands}`. `on` : sans interrupteur, toujours ; sinon l'interrupteur
+    """`{rev, at, extensions: [{id, label, owner, on, switchable, voice?}], commands, sidebar?}`. `on` : sans interrupteur, toujours ; sinon l'interrupteur
     n'est pas dans MODULES_OFF. `voice` (sur `voix`) : `Voice.status()`. `commands` : ce que la passerelle sait déclencher."""
     off = set(settings().words("MODULES_OFF"))
     rows = []
@@ -37,5 +37,7 @@ def view() -> dict:
             row["voice"] = voice.service().status()
         rows.append(row)
     body = {"extensions": rows, "commands": ["voice-setup"] if voice.available() else []}
+    if (bar := sidebar.view()):   # la section de barre de l'instance (sidebar.py) : absente sans fichier valable
+        body["sidebar"] = bar
     rev = hashlib.sha1(json.dumps(body, sort_keys=True).encode()).hexdigest()[:12]
     return {"rev": rev, "at": now_iso(), **body}

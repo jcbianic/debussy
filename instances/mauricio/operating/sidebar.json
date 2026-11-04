@@ -1,0 +1,8 @@
+{
+ "_doc": "La section de la barre de la console v2 que déclare l'instance (proposition 2026-11-04-d1, console2/MAPPING.md § 27), lue par la passerelle (console2/gateway/guildery_gateway/sidebar.py) et affichée dépliable à la place de « Releases ». title : le titre de la section ; icon : une icône Lucide (i-lucide-…, défaut i-lucide-factory) ; links : 1 à 12 liens, chacun {label, context} (le board de production ouvert sur ce contexte de contexts/<id>.json) ou {label, to} (une page de la console, /…). Un lien vers un contexte non déclaré est écarté ; un fichier invalide ou sans lien valable n'est pas servi : la barre reste celle d'avant. Ajouter Data = une ligne dans links.",
+ "title": "Production",
+ "icon": "i-lucide-factory",
+ "links": [
+  {"label": "Tempo", "context": "tempo"}
+ ]
+}

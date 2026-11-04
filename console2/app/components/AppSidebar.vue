@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { featuredOf } from "~/utils/home";
+import type { ExtensionsView, SidebarLinkView, SidebarView } from "../../contract-guildery/extensions";
+import { providesFeature } from "~/utils/features";
+import { featuredOf, needsHuman } from "~/utils/home";
 import { isRunning, releasePipeline } from "~/utils/releases";
 const { newTask } = useOverlays();
 const cardId = useCardRoute();
-const { gw, cards, context: ctxFilter, card, pipeline, waitingSelf, waitingYou, runningSessions, vThreads, mailLive, drift } = useConsole();
+const { gw, cards, contexts, context: ctxFilter, card, pipeline, waitingSelf, waitingYou, runningSessions, vThreads, mailLive, drift } = useConsole();
 const name = computed(() => brandNameOf(gw.snapshot.value));
 const NuxtLinkC = resolveComponent("NuxtLink");
 const { collapsed: wide, toggle } = useSidebar();
@@ -41,10 +43,10 @@ const relRunning = computed(() => releasesNav.releases.value.filter(isRunning)
   .sort((a, b) => a.version.localeCompare(b.version, undefined, { numeric: true })));
 
 // Le flux : les releases (la production de la Guildery), l'auto-amélioration (l'usine qui s'améliore), les conversations.
-// Le board de production (/board/production) reste une route, hors barre. La page Décisions (/courrier) est débranchée (proposition
+// Le board de production (/board/production) n'y est que par la section de l'instance (plus bas), qui prend alors la place de Releases. La page Décisions (/courrier) est débranchée (proposition
 // 2026-11-03-d7) : on parle au maestro dans Conversations ; une ask n'y est pas lisible sans son fil, son nombre ne fait donc pas badge ici.
 const flow = computed(() => [
-  ...(releasesNav.available.value ? [{ label: L.releases.nav, sub: L.releases.navSub, icon: "i-lucide-rocket", to: "/releases", soon: false, flow: releasePipeline(releasesNav.releases.value), badge: releasesNav.totalWaiting.value, tone: "human", hint: L.sidebar.toDecideOrAnswer(releasesNav.totalWaiting.value), fold: true }] : []),
+  ...(releasesNav.available.value && !section.value ? [{ label: L.releases.nav, sub: L.releases.navSub, icon: "i-lucide-rocket", to: "/releases", soon: false, flow: releasePipeline(releasesNav.releases.value), badge: releasesNav.totalWaiting.value, tone: "human", hint: L.sidebar.toDecideOrAnswer(releasesNav.totalWaiting.value), fold: true }] : []),
   { label: L.boards.self, sub: L.brand.self(name.value), icon: "i-lucide-infinity", to: "/board/self", flow: pipeline("self"), badge: waitingSelf.value, tone: "human", hint: L.sidebar.toDecideOrAnswer(waitingSelf.value) },
   { label: L.sidebar.conversations, sub: "", icon: "i-lucide-messages-square", to: "/conversations", soon: !gw.has("conversations") && !mailLive.value, badge: waitingReply.value, tone: "human", hint: L.sidebar.waitingReply(waitingReply.value) },
 ]);
@@ -59,6 +61,27 @@ const waitingTotal = waitingYou;
 const on = (to: string) => route.path === to || route.path.startsWith(to + "/");
 const inControl = computed(() => on("/control") || on("/sessions"));
 const inSettings = computed(() => on("/instance"));
+
+// La section que déclare l'instance (son operating/sidebar.json, MAPPING.md § 27) : titre, icône, liens. Lue une fois quand le cœur
+// l'annonce (`features` : sidebar), elle prend la place de « Releases » ; sans elle (pas de fichier, fichier invalide), la barre d'avant.
+const section = useState<SidebarView | null>("sidebar-section", () => null);
+watch(() => providesFeature(gw.snapshot.value, "sidebar"), async (served) => {
+  if (!served) { section.value = null; return; }
+  if (!import.meta.client) return;
+  try { section.value = (await gw.get<ExtensionsView>("/api/extensions")).sidebar ?? null; } catch { section.value = null; }
+}, { immediate: true });
+// Dépliée par défaut, état retenu par navigateur ; dépliée d'office sur la page d'un de ses liens.
+const secOpen = usePref<boolean>("debussy-sidebar-section", true);
+// Un lien de contexte est « ici » sur le board de production filtré par ce contexte ; un lien de page, sur sa page.
+const secHere = (l: SidebarLinkView) => (l.context ? route.path === "/board/production" && ctxFilter.value === l.context : on(l.to.split("?")[0]!));
+const secIn = computed(() => section.value?.links.some(secHere) ?? false);
+const secForced = ref(false);
+watch(secIn, (v) => { secForced.value = v; }, { immediate: true });
+const secShown = computed(() => secOpen.value || secForced.value);
+const secToggle = () => { const open = !secShown.value; secOpen.value = open; secForced.value = false; };
+const secDot = (id: string) => contexts.value.find((c) => c.id === id)?.color ?? "var(--sk-rail-ink2)";
+// Le badge d'un lien de contexte : ses cartes qui attendent l'humain, comme ceux des boards.
+const secWaiting = (id: string) => cards.value.filter((c) => c.context === id && needsHuman(c)).length;
 </script>
 
 <template>
@@ -102,6 +125,28 @@ const inSettings = computed(() => on("/instance"));
       <UTooltip v-else-if="nextShown" :text="L.sidebar.nextToDecideTitle(nextShown.title)" :content="{ side: 'right' }" :disabled="!collapsed">
         <NuxtLink :to="`/board/tasks/${nextShown.task}`" class="next"><UIcon name="i-lucide-gavel" class="size-4" /><span v-if="!collapsed">{{ L.sidebar.nextToDecide }}</span><UIcon v-if="!collapsed" name="i-lucide-arrow-right" class="size-4 ml-auto" /></NuxtLink>
       </UTooltip>
+      <template v-if="section">
+      <div class="row">
+      <UTooltip :text="section.title" :content="{ side: 'right' }" :disabled="!collapsed">
+        <NuxtLink v-if="collapsed" :to="section.links[0]!.to" class="link" :aria-current="secIn ? 'page' : undefined" :aria-label="section.title">
+          <UIcon :name="section.icon" class="size-[18px] ico" />
+        </NuxtLink>
+        <button v-else type="button" class="link sec" :aria-expanded="secShown" aria-controls="rail-section" @click="secToggle">
+          <UIcon :name="section.icon" class="size-[18px] ico" />
+          <span class="txt"><b>{{ section.title }}</b></span>
+          <UIcon name="i-lucide-chevron-down" class="size-4 chev" :data-open="secShown || undefined" />
+        </button>
+      </UTooltip>
+      </div>
+      <ul v-if="secShown && !collapsed" id="rail-section" class="kids">
+        <li v-for="l in section.links" :key="l.to">
+          <NuxtLink :to="l.to" class="child" :aria-current="secHere(l) ? 'page' : undefined">
+            <i v-if="l.context" class="dot" :style="{ background: secDot(l.context) }" aria-hidden="true" /><span class="tt">{{ l.label }}</span>
+            <span v-if="l.context && secWaiting(l.context)" class="badge" data-tone="human"><span aria-hidden="true">{{ secWaiting(l.context) }}</span><span class="sr-only">{{ L.sidebar.toDecideOrAnswer(secWaiting(l.context)) }}</span></span>
+          </NuxtLink>
+        </li>
+      </ul>
+      </template>
       <template v-for="l in flow" :key="l.to">
       <div class="row">
       <UTooltip :text="`${l.label} · ${l.hint}`" :content="{ side: 'right' }" :disabled="!collapsed">
@@ -213,6 +258,8 @@ const inSettings = computed(() => on("/instance"));
 .kids { list-style: none; margin: 0; padding: 0; }
 .kids .child { color: var(--sk-rail-ink2); } .kids .child[aria-current] { background: var(--sk-rail-on); color: var(--sk-rail-ink); font-weight: 600; }
 .kids .sep { color: var(--sk-rail-ink2); flex: none; } .kids .badge { flex: none; }
+.sec { background: none; border: 0; width: 100%; font: inherit; text-align: left; cursor: pointer; } .sec .chev { margin-left: auto; flex: none; }
+.kids .dot { flex: none; width: 8px; height: 8px; border-radius: 99px; }
 .child.none { cursor: default; opacity: .8; } .child.none:hover { background: none; }
 .calm { font-size: 13px; } .calm.none { cursor: default; opacity: .8; } .calm.none:hover { background: none; color: var(--sk-rail-ink2); }
 .tr { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

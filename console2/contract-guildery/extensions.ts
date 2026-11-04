@@ -10,4 +10,8 @@ export type VoiceExtView = {
   setup: { state: VoiceSetupState; tail: string[] };   // l'installation : jamais lancée, en cours, finie, en échec ; les dernières lignes de sa sortie
 };
 export type ExtensionView = { id: string; label: string; owner: string; on: boolean; switchable: boolean; voice?: VoiceExtView };
-export type ExtensionsView = { rev: string; at: string; extensions: ExtensionView[]; commands: "voice-setup"[] };
+// La section de la barre déclarée par l'instance (`operating/sidebar.json` de l'instance, sidebar.py ; annoncée par `Snapshot.features` « sidebar ») :
+// son titre, son icône Lucide et ses liens. Un lien de contexte vise `/board/production?context=<id>` et porte `context` ; un lien de page, sa route.
+export type SidebarLinkView = { label: string; to: string; context?: string };
+export type SidebarView = { title: string; icon: string; links: SidebarLinkView[] };
+export type ExtensionsView = { rev: string; at: string; extensions: ExtensionView[]; commands: "voice-setup"[]; sidebar?: SidebarView };

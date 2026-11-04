@@ -22,6 +22,7 @@ from . import releases as rel_mod
 from . import sessions as sess_mod
 from . import flow
 from . import mail as mail_mod
+from . import sidebar as sidebar_mod
 from . import voice as voice_mod
 from guildery.service import land
 from .clock import now_iso, parse, utc
@@ -218,7 +219,7 @@ class Source:
 
     def token(self) -> str:
         """L'empreinte des sources lues par compute() : messages (bridge/inbox, outbox), sessions, cadrages, journal des événements,
-        file d'attente des Go, preuves déposées, rapports d'étude, contextes de production (contexts/*.json, lectures GitHub faites), et les fichiers de operating/ (PAUSE, NO_IMPROVE, REMOTE_*, thèmes,
+        file d'attente des Go, preuves déposées, rapports d'étude, contextes de production (contexts/*.json, lectures GitHub faites), la barre de l'instance (operating/sidebar.json), et les fichiers de operating/ (PAUSE, NO_IMPROVE, REMOTE_*, thèmes,
         modules, workflows…) et runtime/ (usage.json)."""
         home = state_home()
         instance_dir = Path(flow.settings().get("INSTANCE_DIR") or home)
@@ -227,6 +228,7 @@ class Source:
                      _scan(home / "memory/log/proposals"), _scan(home / "memory/log/events"),
                      _scan(home / "runtime/improve-queue"), _scan(home / "bridge/review"), _scan(home / "departments", only_dirs=True),
                      _scan(home / "operating"), _scan(home / "runtime/landing"), _stat(home / "runtime/usage.json"), _scan(instance_dir / "contexts"),
+                     _stat(instance_dir / sidebar_mod.FILE),
                      production.version()):
             h.update(repr(part).encode())
         return h.hexdigest()
@@ -273,7 +275,9 @@ class Source:
             versions=Versions(), incidents=[], capabilities=list(CAPABILITIES),
             unavailable=[f for f in FUTURE_FEATURES if f not in produced],
             # Les Réglages ne valent que par déclaration positive (providesFeature) : settings-read est nommé ici, toujours servi (settings.py).
-            features=[*(["releases"] if rel_mod.available() else []), "settings-read", "extensions-registry", *(["voice"] if voice_mod.available() else [])],
+            # `sidebar` : l'instance déclare une section de barre valable (sidebar.py), servie par GET /api/extensions.
+            features=[*(["releases"] if rel_mod.available() else []), "settings-read", "extensions-registry", *(["voice"] if voice_mod.available() else []),
+                      *(["sidebar"] if sidebar_mod.view([p.id for p in prod]) else [])],
             agents=agents_view(), sessionsRunning=shown, sessionsWhere={"local": shown, "cloud": 0},
             quota=quota_mod.quota_view(), stats=stats_mod.stats_view(cards, views, lands), brand=brand_view(),
         )

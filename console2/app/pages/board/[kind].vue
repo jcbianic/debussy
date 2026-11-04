@@ -4,7 +4,16 @@ import { needsHuman } from "~/utils/home";
 import { hhmmLocal, readBanner } from "~/utils/cards";
 const route = useRoute();
 const kind = String(route.params.kind) === "self" ? "self" : "production";
-const { gw, snap, contexts, columnsFor, waitingSelf, waitingProd, contextInfo, density, folded, hasThemes } = useConsole();
+const { gw, snap, contexts, context: ctxFilter, columnsFor, waitingSelf, waitingProd, contextInfo, density, folded, hasThemes } = useConsole();
+// Le contexte dans l'URL (`?context=tempo`, un lien de la section de la barre, MAPPING.md § 27) : le board de production s'ouvre filtré sur lui,
+// dès que le snapshot le connaît, et à chaque lien suivi ; changé au sélecteur, l'URL le suit, un rechargement garde le même board.
+const router = useRouter();
+watch([() => route.query.context, contexts], ([q, list]) => {
+  if (kind === "production" && typeof q === "string" && list.some((c) => c.id === q) && ctxFilter.value !== q) ctxFilter.value = q;
+}, { immediate: true });
+watch(ctxFilter, (c) => {
+  if (kind === "production" && typeof route.query.context === "string" && route.query.context !== c) void router.replace({ query: { ...route.query, context: c } });
+});
 useSessions();
 const { burn, isLive } = useBoardLive();
 const waitingYou = computed(() => (kind === "self" ? waitingSelf.value : waitingProd.value));
