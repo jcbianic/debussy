@@ -998,6 +998,15 @@ quoting the directive: « auto-amélioration en pause (operating/NO_IMPROVE) :
 in your box is not acted on, you only tell the Director it waits. `later` and
 `close` answers go on as usual.
 
+**Orchestrated cards** (`card_mode: orchestrated`; a card with a `memory/log/cards/<id>.jsonl`
+that was armed `orchestrated`) are held by their own session `card-<id>`, which the tick
+starts and restarts: they are not yours. You never spawn `improve-<id>` for one, you do not
+answer for the Director and you never land one by hand (the tick lands its branch once
+its journal says `ready`, same gates). A mail `from: cards` (blocked, restarts spent,
+budget) says why and gives the run id: `bin/guildery tell <id> -- "…"` to unblock it, or
+tell the Director the gesture that is his (« Relancer »). The `from: land` mails of these
+cards go to their session, not to you. While `operating/NO_IMPROVE` exists, nothing.
+
 The console's *Auto-amélioration* board holds small changes to the Guildery
 itself, as JSON in `memory/log/proposals/`: from the weekly retro
 (`bin/compact weekly` → `<day>.json`, ids `<YYYY-MM-DD>-<n>`), from the

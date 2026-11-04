@@ -25,6 +25,12 @@ once bridge/review/<slug>.md, its delivered proof, is in the home; until then on
 valider »): runtime/land.valid/<slug> holds the branch's patch id then (`git diff main...<slug> | git patch-id --stable`,
 which a clean rebase keeps); until it matches, no landing and no mail (the board shows it to him), one log line per head.
 
+An orchestrated card (memory/log/cards/<id>.jsonl armed orchestrated, guildery.service.card_journal) builds in the same worktree and
+branch, improve-<id>, but its readiness is its journal's, not a session's end: its branch is taken once the journal says `ready`
+and no run of its session card-<id> goes, whether or not an improve-<id> session ever ran. The gates are the same; what the land
+mails say goes to its session by Sessions.tell (the last run of card-<id>), to the governor only if no such run exists. A landing
+(exit 0) is told to the session too, for its last `say update`. The hold and the code 4 keep their path.
+
 Next to it, the improve queue (proposal 2026-10-06-d24): a Go that bin/guildery spawn refused for a full pool waits in
 runtime/improve-queue/<id>; once a place frees (m < IMPROVE_MAX and w + m < POOL_MAX) the oldest becomes one `from:
 improve-queue` mail to the governor, « relance improve-<id> », and its file is removed. One per regular tick.
@@ -37,6 +43,7 @@ from pathlib import Path
 
 from guildery.repository.git import GitError
 from guildery.service._tick_pass import Pass, Ports
+from guildery.service.sessions import SessionError
 
 
 LAND_RETRIES = 2   # extra runs of a branch whose tests failed (exit 3) at the same head, before the governor is woken
@@ -108,6 +115,30 @@ def _read(path: Path) -> str:
         return ""
 
 
+def _orchestrated(x: Ports) -> dict[str, tuple[object, str | None, bool]]:
+    """improve-<id> -> (the journal, the id of the latest run of card-<id> or None, whether a run of it goes), for each orchestrated card."""
+    journals = x.cards.journals() if x.cards is not None else {}
+    rows = sorted((str(r.raw.get("started_at") or ""), r.role, r.id, str(r.raw.get("status") or ""))
+                  for r in x.sessions.list(settle=False) if str(r.raw.get("role") or "").startswith("card-"))
+    last: dict[str, tuple[str, str]] = {}
+    for _, role, rid, status in rows:
+        last[role] = (rid, status)
+    return {f"improve-{k}": (j, last.get(f"card-{k}", (None, ""))[0], last.get(f"card-{k}", (None, ""))[1] == "running")
+            for k, j in journals.items() if j.mode == "orchestrated"}
+
+
+def _say(p: Pass, x: Ports, slug: str, key: str, text: str, owner: str | None) -> None:
+    """What bin/land or the gates have to say about `slug`: told to its orchestrator's last run (`owner`, Sessions.tell: queued on disk
+    even when no resume is possible) or, with no such run, a `from: land` mail to the governor."""
+    if owner is None:
+        return p.post("governor", key, f"from: land\n\n{text}\n")
+    try:
+        x.sessions.tell(owner, f"Engine relay (bin/land, the tick), not typed in this session: {text}")
+        p.log(f"land: {slug} told to {owner}")
+    except SessionError as e:   # the message is already queued unless it was invalid (2)
+        p.log(f"land: tell {slug} to {owner} {'held' if e.code == 3 else 'failed'} ({e.code}): {e.reason}")
+
+
 def _land_improvements(p: Pass, x: Ports) -> None:
     land_dir = p.runtime / "land"
     p.mkdir(land_dir)
@@ -120,13 +151,18 @@ def _land_improvements(p: Pass, x: Ports) -> None:
         last[role] = status
         if status == "running":
             running.add(role)
+    orch = _orchestrated(x)
     ready: list[tuple[int, str]] = []
     refs = _git(x, "for-each-ref", "--format=%(refname:short) %(objectname)", "refs/heads/improve-*")
     for line in refs.splitlines():
         slug, _, head = line.partition(" ")
         if not slug or "/" in slug:
             continue
-        if slug in running or last.get(slug) != "done":
+        journal, owner, goes = orch.get(slug, (None, None, False))
+        if journal is not None:   # an orchestrated card: its journal says ready and its session is not at work (a last commit may come)
+            if goes or not journal.ready or slug in running:
+                continue
+        elif slug in running or last.get(slug) != "done":
             continue
         ahead = _git(x, "rev-list", "--count", f"main..{head}")
         if not ahead.isdigit() or int(ahead) <= 0:
@@ -151,11 +187,11 @@ def _land_improvements(p: Pass, x: Ports) -> None:
             if _read(p.runtime / "land.proof" / slug) == head:
                 continue
             p.mkdir(p.runtime / "land.proof")
-            p.post("governor", f"proof-{slug}",
-                   f"from: land\n\n{slug} is done, preuve manquante at {head[:12]}: its card asks for a proof and "
-                   f"bridge/review/{slug}.md is not in the home. Resume its improve session to deliver it, or write the note "
-                   "yourself with the reason (governor.md § Improvements).\n\n"
-                   "The tick does not land it until the note is there; this mail comes once per head.\n")
+            _say(p, x, slug, f"proof-{slug}",
+                 f"{slug} is done, preuve manquante at {head[:12]}: its card asks for a proof and bridge/review/{slug}.md is not in the home. "
+                 + (f"Deposit the note with `bin/guildery card {slug.removeprefix('improve-')} proof <file> --note`: the journal says ready, the tick lands it then."
+                    if journal is not None else "Resume its improve session to deliver it, or write the note yourself with the reason (governor.md § Improvements).")
+                 + f"\n\nThe tick does not land it until the note is there; this {'comes' if journal is not None else 'mail comes'} once per head.", owner)
             p.write(p.runtime / "land.proof" / slug, head + "\n")
             p.log(f"land: {slug} waits for its proof, notified")
             continue
@@ -183,8 +219,11 @@ def _land_improvements(p: Pass, x: Ports) -> None:
     lines = out.split("\n")
     err = next((line for line in lines if ": refused (" in line), lines[-1])
     # The state first: whatever happens next, this head is not tried again.
+    journal, owner, _ = orch.get(slug, (None, None, False))
     if code == 0:
         p.remove(land_dir / slug, p.runtime / "land.valid" / slug, p.runtime / "land.wait" / slug)
+        if journal is not None:
+            _say(p, x, slug, f"landed-{slug}", f"bin/land {slug} landed (exit 0): post your last `say update`.", owner)
     else:
         _, at, tries = _refusal(_read(land_dir / slug))
         tries = tries + 1 if code == 3 and at == head else 0
@@ -197,9 +236,10 @@ def _land_improvements(p: Pass, x: Ports) -> None:
         if not x.notify(text):
             p.log(f"land: notify failed for {slug}")
     elif code not in (0, 1):
-        p.post("governor", f"land-{slug}",
-               f"from: land\n\n`bin/land {slug}` refused, exit {code}, at {head[:12]}: {err}\n\n"
-               "The tick leaves this head alone until the branch moves (governor.md § Improvements).\n")
+        _say(p, x, slug, f"land-{slug}",
+             f"`bin/land {slug}` refused, exit {code}, at {head[:12]}: {err}\n\n"
+             + ("Rebase or fix the branch in its worktree and commit: the tick leaves this head alone until the branch moves, then lands the new one."
+                if journal is not None else "The tick leaves this head alone until the branch moves (governor.md § Improvements)."), owner)
     p.log(f"land: {1 if code == 0 else 0} landed ({slug} exit {code}), {more} more ready")
 
 

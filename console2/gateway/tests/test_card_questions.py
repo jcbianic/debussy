@@ -192,3 +192,70 @@ def test_an_adjust_already_reframed_keeps_its_note_and_a_later_answer_drops_it(c
     os.utime(HOME / f"memory/log/proposals/{Q1}.json", (t, t))
     c = state_card(client)
     assert c["step"] == "framing" and c["framing"]["status"] == "adjusting" and "note" not in c["framing"]
+
+
+# ── une carte orchestrée : la réponse va dans son journal, pas dans bridge/inbox ──
+QO = f"{DAY}-q7"
+
+
+@pytest.fixture()
+def events_kept():
+    """Le journal écrit son événement card.answer dans memory/log/events du jour : le fichier, partagé, est remis comme il était."""
+    f = next(iter((HOME / "memory/log/events").glob("*.jsonl")), None) if (HOME / "memory/log/events").is_dir() else None
+    before = f.read_bytes() if f else None
+    yield
+    for g in (HOME / "memory/log/events").glob("*.jsonl") if (HOME / "memory/log/events").is_dir() else ():
+        if g == f:
+            g.write_bytes(before)
+        elif f is None:
+            g.unlink()
+
+
+def orchestrated_card():
+    """Une carte armée, cadrée avec deux questions, qui attend le Director : memory/log/cards/<id>.jsonl, le cadrage de QUESTIONS."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    now = datetime.now(ZoneInfo("Europe/Paris")).replace(microsecond=0)
+    f = put(f"memory/log/proposals/{QO}.json", json.dumps({"framed_at": DAY, "source": "director", "proposals": [{
+        "id": QO, "kind": "process", "title": "Carte orchestrée", "problem": "p", "evidence": ["e1", "e2"], "change": "c", "files": ["x"],
+        "expected_effect": "x", "size": "S", "risk": "r", "theme": "t1", "questions": QUESTIONS}]}))
+    os.utime(f, (time.time() - 600, time.time() - 600))
+    lines = [{"at": (now.replace(second=0)).isoformat(), "from": "engine", "kind": "armed", "mode": "orchestrated", "idea": "Idée orchestrée", "context": ""},
+             {"at": now.isoformat(), "from": "orchestrator", "kind": "frame", "file": f"memory/log/proposals/{QO}.json", "title": "Carte orchestrée",
+              "questions": ["portee", "ordre"]}]
+    put(f"memory/log/cards/{QO}.jsonl", "".join(json.dumps(x) + "\n" for x in lines))
+
+
+def orchestrated_answer(c, question="portee", **kw):
+    return post(c, {"kind": "answer", "task": QO, "question": question, **kw})
+
+
+def journal_lines():
+    return [json.loads(x) for x in (HOME / f"memory/log/cards/{QO}.jsonl").read_text().splitlines()]
+
+
+def test_an_orchestrated_cards_answer_is_a_journal_line_and_nothing_goes_to_the_inbox(client, wakes, events_kept):   # noqa: F811
+    orchestrated_card()
+    r = orchestrated_answer(client, optionId="cadrage")
+    assert r.status_code == 200 and r.json()["ok"] is True and r.json()["task"] == QO, r.text
+    a = journal_lines()[-1]
+    assert (a["kind"], a["from"], a["question"], a["option"]) == ("answer", "director", "portee", "cadrage") and "text" not in a
+    assert written() == [] and wakes == [1]
+    assert orchestrated_answer(client, "ordre", text="en bas de la fiche").status_code == 200
+    b = journal_lines()[-1]
+    assert (b["question"], b["text"]) == ("ordre", "en bas de la fiche") and "option" not in b and written() == []
+
+
+def test_an_orchestrated_question_already_answered_in_the_journal_is_a_conflict(client, wakes, events_kept):   # noqa: F811
+    orchestrated_card()
+    assert orchestrated_answer(client, optionId="cadrage").status_code == 200
+    before = journal_lines()
+    r = orchestrated_answer(client, optionId="toutes")
+    assert r.status_code == 409 and r.json()["error"]["code"] == "conflict" and journal_lines() == before and wakes == [1]
+
+
+def test_a_classic_card_still_answers_through_a_message_to_aiops(client):
+    orchestrated_card()
+    assert answer(client, optionId="cadrage").status_code == 200
+    (f,) = written()
+    assert meta(f)[0]["to"] == "ops" and not (HOME / f"memory/log/cards/{Q1}.jsonl").exists()

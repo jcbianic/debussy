@@ -6,7 +6,9 @@ Debussy vers le service et son refus vers un reçu.
 Mapping (MAPPING.md §§ 4, 12, 14 et 19) : validate -> go, adjust -> reframe (note obligatoire), reject et close -> close, later -> later (note facultative) ; problem -> ProposalFlow.idea ;
 comment -> `bin/guildery tell <dernière session improve-<id>>` (en file si elle tourne, sinon une reprise), les retours en bloquants, puis gardés (diffs.record_comments).
 `retry` (le « play » d'une carte) -> ProposalFlow.advance : une idée que personne ne cadre repart chez AIOps, un Go sans session est confié au maestro.
-`answer` (une question du cadrage, d'un clic) -> un message `to: ops` dans le fil proposal-<id> (`question`, `answer`), AIOps recadre (MAPPING.md § 14c).
+`answer` (une question du cadrage, d'un clic) -> un message `to: ops` dans le fil proposal-<id> (`question`, `answer`), AIOps recadre (MAPPING.md § 14c) ;
+pour une carte orchestrée (`mode` de sa fiche), une ligne `answer` de son journal (ProposalFlow.journal : `question`, `option`, `text`, du Director), que le tick
+livre à sa session, sans message dans bridge/inbox.
 Un Go du board Auto-amélioration peut dire où part sa session (`where`, local ou cloud, permis par le mode du board) ; `board-mode` règle
 ce mode depuis l'en-tête du board -> ProposalFlow.modes.set (MAPPING.md § 10, proposition 2026-11-04-d16) ; `board-cards` règle le mode des
 nouvelles cartes (classic ou orchestrated, `card_mode`) -> ProposalFlow.modes.set_cards (MAPPING.md § 29).
@@ -31,6 +33,7 @@ import threading
 from datetime import datetime, timezone
 from typing import Any
 
+from guildery.service.card_journal import CardRefused
 from guildery.service.proposal_flow import BOARD_MODES, CARD_MODES, INTAKE_REF, WHERE, FlowRefused
 
 from guildery.repository.state_store import StateStore
@@ -254,7 +257,8 @@ def answer_message(task: str, q: dict, option: str | None, text: str | None) -> 
 def send_answer(task: str, qid: str, option: str | None, text: str | None, card: dict | None) -> str:
     """La réponse du Director à une question du cadrage, remise à AIOps dans le fil de la carte ; rend l'id du message. Refusée avant toute
     écriture : carte inconnue, auto-amélioration en pause, carte qui n'attend plus son verdict, question ou option inconnue, question déjà
-    répondue (lue du fil, relu à l'instant)."""
+    répondue (lue du fil, relu à l'instant). Une carte orchestrée : la réponse est écrite dans son journal (le journal fait foi, la question
+    doit y être encore ouverte) et le tick est réveillé ; rend `card-<id>@<instant>`."""
     if card is None:
         raise Refused(400, refusal("invalid", "amélioration introuvable", "task"))
     if (state_home() / "operating/NO_IMPROVE").exists():
@@ -266,6 +270,16 @@ def send_answer(task: str, qid: str, option: str | None, text: str | None, card:
         raise Refused(400, refusal("invalid", "question introuvable (le cadrage a changé ?) : recharge la fiche", "question"))
     if option is not None and option not in {o["id"] for o in q["options"]}:
         raise Refused(400, refusal("invalid", "option inconnue pour cette question", "optionId"))
+    if card.get("mode") == "orchestrated":
+        fields = {"question": qid, **({"option": option} if option else {}), **({"text": text} if text else {})}
+        try:
+            with _answer_lock:
+                entry = flow.get().journal.record(task, "answer", "director", **fields)
+        except CardRefused as e:
+            raise Refused({1: 400, 2: 400, 3: 409}.get(e.code, 503), refusal({1: "invalid", 2: "invalid", 3: "conflict"}.get(e.code, "unavailable"), str(e),
+                                                                           "question" if e.code in (1, 2) else None))
+        flow.wake()
+        return f"card-{task}@{entry['at']}"
     with _answer_lock:
         msgs = thread_mod.index([m.as_dict() for m in mail_mod.service().messages()]).get(task, [])
         if qid in detail.answers_of(msgs):

@@ -178,6 +178,147 @@ class ClassicUnchanged(Case):
             self.assertEqual(after[k], v, k)
 
 
+class Gestures(Case):
+    """The Director's verdicts and « Relancer » on an orchestrated card go to its journal and wake the tick: never to bridge/inbox."""
+
+    def lines(self, pid=ID):
+        return [json.loads(x) for x in (self.home / f"memory/log/cards/{pid}.jsonl").read_text().splitlines()]
+
+    def answers(self, pid=ID):
+        return [e for e in self.lines(pid) if e["kind"] == "answer"]
+
+    def events(self, kind):
+        return [e for f in sorted((self.home / "memory/log/events").glob("*.jsonl")) for e in map(json.loads, f.read_text().splitlines()) if e["kind"] == kind]
+
+    def validating(self, kind):
+        self.arm()
+        self.frame(kind=kind)
+        self.go()
+        self.session("s1", f"card-{ID}", "running", started=100)
+        self.journal.build(ID)
+        self.step()
+        self.journal.proof(ID, self.put("src.md", "note"), note=True)
+        self.write("ask", id="v1", text="valide ?", options=[{"id": "a", "label": "valider"}, {"id": "b", "label": "refuser"}],
+                   recommendation={"option": "a", "why": "w"}, validate=True)
+        self.put("bridge/review/improve-o1-home-avant.png", "a")
+        self.put("bridge/review/improve-o1-home-apres.png", "b")
+        self.git.patch = "p1"
+        self.woke.clear()
+
+    def test_a_go_is_an_answer_line_from_the_director_and_wakes_the_tick(self):
+        self.arm()
+        self.frame()
+        self.woke.clear()
+        out = self.flow.decide(ID, "go")
+        (a,) = self.answers()
+        self.assertEqual((a["from"], a["verdict"], "text" in a), ("director", "go", False))
+        self.assertEqual(out, f"card-{ID}@{a['at']}")
+        self.assertEqual((self.inbox(), self.woke), ([], [1]))
+        self.assertEqual(self.card()["stage"], "building")
+
+    def test_a_reframe_needs_its_note_and_carries_it_as_text(self):
+        self.arm()
+        self.frame()
+        with self.assertRaises(FlowRefused) as e:
+            self.flow.decide(ID, "reframe")
+        self.assertEqual((e.exception.kind, e.exception.field), ("invalid", "note"))
+        self.assertEqual(self.answers(), [])
+        self.flow.decide(ID, "reframe", "plus petit")
+        (a,) = self.answers()
+        self.assertEqual((a["verdict"], a["text"]), ("reframe", "plus petit"))
+        self.assertEqual(self.inbox(), [])
+
+    def test_where_cloud_is_refused_local_or_absent_accepted_and_the_boards_mode_is_not_read(self):
+        self.arm()
+        self.frame()
+        self.put("operating/workers.json", {"improve_where": "cloud", "improve_both": False})   # a cloud-only board: a classic local Go would be refused
+        with self.assertRaises(FlowRefused) as e:
+            self.flow.decide(ID, "go", where="cloud")
+        self.assertEqual((e.exception.kind, e.exception.field), ("invalid", "where"))
+        self.assertEqual(self.answers(), [])
+        self.flow.decide(ID, "go", where="local")
+        self.assertEqual([a["verdict"] for a in self.answers()], ["go"])
+        self.arm("o2")
+        self.frame("o2")
+        self.flow.decide("o2", "go")
+        self.assertEqual([a["verdict"] for a in self.answers("o2")], ["go"])
+
+    def test_validating_a_ux_card_writes_land_valid_the_event_and_the_answer(self):
+        self.validating("ux")
+        out = self.flow.decide(ID, "go", "bien")
+        (a,) = [x for x in self.answers() if x["verdict"] == "validate"]
+        self.assertEqual((a["text"], out), ("bien", f"card-{ID}@{a['at']}"))
+        self.assertEqual((self.home / f"runtime/land.valid/improve-{ID}").read_text(), "p1\n")
+        self.assertEqual([e["slug"] for e in self.events("improve.validated")], [f"improve-{ID}"])
+        self.assertEqual((self.inbox(), self.woke), ([], [1]))
+
+    def test_validating_a_process_card_is_the_answer_alone(self):
+        self.validating("process")
+        self.flow.decide(ID, "go")
+        self.assertEqual([x["verdict"] for x in self.answers()], ["go", "validate"])
+        self.assertFalse((self.home / f"runtime/land.valid/improve-{ID}").exists())
+        self.assertEqual(self.events("improve.validated"), [])
+
+    def test_a_reframe_on_a_validation_is_a_refusal(self):
+        self.validating("process")
+        self.flow.decide(ID, "reframe", "le tri est faux")
+        self.assertEqual([(x["verdict"], x.get("text")) for x in self.answers()][-1], ("refuse", "le tri est faux"))
+        self.assertEqual(self.inbox(), [])
+
+    def test_no_improve_refuses_a_go_and_takes_a_close(self):
+        self.arm()
+        self.frame()
+        self.put("operating/NO_IMPROVE", "pause\n")
+        with self.assertRaises(FlowRefused) as e:
+            self.flow.decide(ID, "go")
+        self.assertEqual(e.exception.kind, "conflict")
+        self.assertEqual(self.answers(), [])
+        self.flow.decide(ID, "close")
+        self.assertEqual([a["verdict"] for a in self.answers()], ["close"])
+
+    def test_play_on_a_dead_orchestrator_asks_the_engine_to_resume_it(self):
+        self.arm()
+        self.frame()
+        self.go()
+        self.session("s1", f"card-{ID}", "failed", started=100, ended=50)
+        self.woke.clear()
+        out = self.flow.advance(ID)
+        self.assertEqual(out, f"card-{ID}")
+        self.assertTrue((self.home / f"runtime/cards/{ID}.retry").is_file())
+        (e,) = self.events("incident.card")
+        self.assertEqual((e["card"], e["by"], e["unblocked"], e["message"]), (ID, "director", "card session resume asked", f"card-{ID}"))
+        self.assertEqual((self.inbox(), self.woke), ([], [1]))
+        self.assertEqual(len(self.lines()), 3)   # armed, frame, answer: nothing written for it in the journal
+
+    def test_play_is_refused_while_the_session_runs_the_card_waits_or_is_ready_or_over(self):
+        self.arm()
+        self.frame()
+        self.go()
+        self.session("s1", f"card-{ID}", "running", started=100)
+        for setup, word in ((None, "tourne"), ("ask", "verdict"), ("close", "fermée")):
+            with self.subTest(word):
+                if setup == "ask":
+                    self.session("s1", f"card-{ID}", "failed", started=100, ended=50)
+                    self.write("ask", id="q1", text="?", options=[{"id": "a", "label": "A"}, {"id": "b", "label": "B"}],
+                               recommendation={"option": "a", "why": "w"}, validate=False)
+                if setup == "close":
+                    self.write("answer", "director", verdict="close")
+                with self.assertRaises(FlowRefused) as e:
+                    self.flow.advance(ID)
+                self.assertEqual(e.exception.kind, "conflict")
+                self.assertIn(word, str(e.exception))
+        self.assertEqual((self.inbox(), list((self.home / "runtime/cards").glob("*.retry"))), ([], []))
+
+    def test_only_an_orchestrated_card_has_a_mode_and_the_journal_is_the_homes(self):
+        self.proposal("a1")
+        self.arm()
+        self.frame()
+        cards = {c.id: c for c in self.flow.board()}
+        self.assertEqual((cards[ID]["mode"], "mode" in cards["a1"].data), ("orchestrated", False))
+        self.assertIsInstance(self.flow.journal, CardJournal)
+        self.assertEqual([e["kind"] for e in self.flow.journal.thread(ID)], ["armed", "frame"])
+
+
 class Arming(Case):
     """In card_mode orchestrated, an idea of the Guildery's board arms a card (a journal line) instead of writing to AIOps."""
 

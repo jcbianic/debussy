@@ -116,6 +116,18 @@ class Recording(Case):
         self.assertEqual(self.refused(self.j.record, ID, "ask", **q).code, 3)
         self.j.record(ID, "say", type="update", text="still free")   # say stays open on a closed card
 
+    def test_the_directors_answer_must_name_an_open_question_and_a_closed_card_takes_none(self):
+        self.arm()
+        q = dict(text="?", options=[{"id": "a", "label": "A"}, {"id": "b", "label": "B"}], recommendation={"option": "a", "why": "w"}, validate=False)
+        self.j.record(ID, "ask", **q)
+        self.j.record(ID, "answer", sender="director", question="q1", option="a")
+        self.assertEqual(self.refused(self.j.record, ID, "answer", sender="director", question="q1", option="b").code, 3)   # answered
+        self.assertEqual(self.refused(self.j.record, ID, "answer", sender="director", question="q9", option="b").code, 3)    # unknown
+        self.assertEqual(self.j.record(ID, "answer", sender="director", text="fais plutôt ainsi")["text"], "fais plutôt ainsi")   # his own message
+        self.assertEqual(self.refused(self.j.record, ID, "answer", sender="director").code, 2)   # nothing to say
+        self.j.record(ID, "answer", sender="director", verdict="close")
+        self.assertEqual(self.refused(self.j.record, ID, "answer", sender="director", text="encore").code, 3)
+
 
 class Framing(Case):
     def test_frame_writes_the_proposal_in_place_and_the_line(self):

@@ -1,6 +1,7 @@
 """guildery.domain.card_log: the journal's line rules, its fold, and the refusals."""
 import sys
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
@@ -63,9 +64,13 @@ class EntryFaults(unittest.TestCase):
         one = Lines().ask().rows[0] | {"options": [{"id": "a", "label": "A"}]}
         self.assertIn("options: a list of 2 to 4 objects", L.entry_faults(one))
         ans = {"at": base["at"], "from": "director", "kind": "answer"}
-        self.assertEqual(L.entry_faults(ans), ["answer: a verdict or a question"])
+        self.assertEqual(L.entry_faults(ans), ["answer: a verdict, a question or a text"])
         self.assertEqual(L.entry_faults(ans | {"verdict": "maybe"}), [f"verdict: one of {'|'.join(L.VERDICTS)}"])
         self.assertEqual(L.entry_faults(ans | {"question": "q1", "option": "a"}), [])
+        self.assertEqual(L.entry_faults(ans | {"text": "fais plutôt ainsi"}), [])   # the Director's own message
+        self.assertEqual(L.entry_faults(ans | {"text": "  "}), ["text: empty"])
+        self.assertEqual(L.entry_faults(ans | {"text": "t" * 3001}), ["text: 3001 > 3000"])
+        self.assertEqual(L.entry_faults(ans | {"verdict": "go", "text": ""}), [])   # a verdict may carry an empty note
 
 
 class Fold(unittest.TestCase):
@@ -88,6 +93,14 @@ class Fold(unittest.TestCase):
         j = Lines().armed().frame("q1").answer(question="q1", option="a").fold()
         self.assertEqual(j.open_questions, ())
         self.assertEqual((j.awaiting, j.verdict), ("director", None))   # the verdict is still awaited
+
+    def test_a_text_alone_raises_nothing(self):
+        for r in (Lines().armed().frame("q1"), Lines().armed().frame().go().build(), Lines().armed().frame().go().proof().ask("v", validate=True)):
+            before = r.fold()
+            after = r.answer(text="fais plutôt ainsi").fold()
+            self.assertEqual(after, replace(before, last_at=after.last_at))
+        j = Lines().armed().answer(text="bonjour").fold()
+        self.assertEqual((j.mode, j.awaiting, j.verdict, j.open_questions), ("orchestrated", "", None, ()))
 
     def test_go_lifts_everything(self):
         j = Lines().armed().frame("q1", "q2").go().fold()
@@ -164,6 +177,23 @@ class Refusal(unittest.TestCase):
         r = Lines().armed().frame().go()
         self.assertEqual(L.refusal(r.fold(), "validate"), "pas de preuve déposée depuis le Go")
         self.assertIsNone(L.refusal(r.proof().fold(), "validate"))
+
+
+class AnswerRefusal(unittest.TestCase):
+    def test_an_open_question_is_answerable_an_answered_or_unknown_one_is_not(self):
+        r = Lines().armed().frame("q1").ask("q2")
+        for q in ("", "q1", "q2"):
+            self.assertIsNone(L.refusal(r.fold(), "answer", question=q), q)
+        r.answer(question="q1", option="a")
+        self.assertEqual(L.refusal(r.fold(), "answer", question="q1"), "question déjà répondue ou inconnue")
+        self.assertEqual(L.refusal(r.fold(), "answer", question="nope"), "question déjà répondue ou inconnue")
+        self.assertIsNone(L.refusal(r.fold(), "answer", question="q2"))
+        self.assertIsNone(L.refusal(r.fold(), "answer"))   # a verdict or a text: no question to check
+
+    def test_a_closed_card_takes_no_answer_and_an_unknown_one_neither(self):
+        self.assertEqual(L.refusal(Lines().armed().frame("q1").answer(verdict="close").fold(), "answer", question="q1"), "carte fermée")
+        self.assertEqual(L.refusal(Lines().fold(), "answer"), "carte inconnue")
+        self.assertIn("pas d'orchestrateur", L.refusal(Lines().armed("classic").fold(), "answer"))
 
 
 class QuestionId(unittest.TestCase):

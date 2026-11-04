@@ -46,7 +46,7 @@ ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}")
 DELIVERABLE_KINDS = {".webm": "video", ".mp4": "video", ".png": "image", ".jpg": "image", ".jpeg": "image",
                      ".gif": "image", ".webp": "image", ".md": "md"}   # what bridge/review serves of a card's proof
 PROOF_SUFFIXES = (*DELIVERABLE_KINDS, ".txt")
-_VERB_OF = {"say": "say", "phase": "phase", "blocked": "blocked", "proof": "proof", "build": "build", "ready": "ready", "frame": "frame"}
+_VERB_OF = {"answer": "answer", "say": "say", "phase": "phase", "blocked": "blocked", "proof": "proof", "build": "build", "ready": "ready", "frame": "frame"}
 _SENDER = {"armed": "engine", "answer": "director"}   # who writes these lines; every other line is the orchestrator's
 _EVENT_FIELDS = {"armed": ("mode",), "say": ("type",), "phase": ("label",), "answer": ("verdict", "question"), "ask": ("id",),
                  "frame": ("title",), "proof": ("note",), "build": ("branch",), "blocked": ("why",)}
@@ -189,7 +189,7 @@ class CardJournal:
                 entries = self._entries(cid)
                 j = card_log.fold(entries)
                 if kind != "armed":
-                    self._guard(j, self._verb(kind, fields), kind=kind, cid=cid)
+                    self._guard(j, self._verb(kind, fields), kind=kind, cid=cid, fields=fields)
                 fields = {k: v.strip() if isinstance(v, str) else v for k, v in fields.items()}
                 if kind == "ask" and not fields.get("id"):
                     fields["id"] = card_log.question_id(entries)
@@ -212,10 +212,13 @@ class CardJournal:
     def _verb(kind: str, fields: dict) -> str | None:
         if kind == "ask":
             return "validate" if fields.get("validate") is True else "ask"
-        return _VERB_OF.get(kind)   # armed and answer have no verb: the card must exist and be orchestrated
+        return _VERB_OF.get(kind)   # armed has no verb: the card must exist and be orchestrated
 
-    def _guard(self, j: Journal, verb: str | None, *, kind: str = "", cid: str = "") -> None:
-        why = card_log.refusal(j, verb or "thread", **(self._proof_facts(cid) if verb == "ready" else {}))
+    def _guard(self, j: Journal, verb: str | None, *, kind: str = "", cid: str = "", fields: dict | None = None) -> None:
+        extra = self._proof_facts(cid) if verb == "ready" else {}
+        if verb == "answer":
+            extra = {"question": str((fields or {}).get("question") or "").strip()}
+        why = card_log.refusal(j, verb or "thread", **extra)
         if why:
             raise CardRefused(1 if why == "carte inconnue" else 3, why)
 

@@ -11,7 +11,8 @@ engine), `kind` one of KINDS, then the fields of that kind:
 - frame (orchestrator): file, title (<= 80), questions [question id]. Puts the card to the Director's verdict.
 - ask (orchestrator): id, text (<= 300), options [{id a..d, label <= 120}] (2 to 4), recommendation {option, why <= 220},
   validate (true: a request to validate the delivered change, fixed options valider/refuser).
-- answer (director): verdict go|later|reframe|close|validate|refuse and/or question + option, text (<= 3000).
+- answer (director): verdict go|later|reframe|close|validate|refuse and/or question + option, text (<= 3000); at least
+  one of verdict, question or text. A text alone (no verdict, no question) is the Director's own message: it raises nothing.
 - phase (orchestrator): label (<= 80), display only. proof: file, note, caption (<= 300). build: worktree, branch.
   ready: nothing more. blocked: why (1 to 500).
 
@@ -93,8 +94,10 @@ def _ask_faults(e: dict) -> list[str]:
 
 def _answer_faults(e: dict) -> list[str]:
     out = []
+    if e.get("verdict") is None and e.get("question") is None and e.get("text") is None:
+        return ["answer: a verdict, a question or a text"]
     if e.get("verdict") is None and e.get("question") is None:
-        return ["answer: a verdict or a question"]
+        return [_text(e["text"], 3000, "text")] if _text(e["text"], 3000, "text") else []   # a text alone: the Director's own message
     if e.get("verdict") is not None and e["verdict"] not in VERDICTS:
         out.append(f"verdict: one of {'|'.join(VERDICTS)}")
     if e.get("question") is not None and (not isinstance(e["question"], str) or not ITEM_ID.fullmatch(e["question"])):
@@ -220,8 +223,9 @@ def fold(entries: Iterable[dict]) -> Journal:
         blocked=why if last_work and last_work[0] == "blocked" else "", phase=phase, open_questions=open_qs, last_at=last_at)
 
 
-def refusal(j: Journal, verb: str, *, proof_needed: bool = False, proof_there: bool = False) -> str | None:
-    """Why `verb` (frame, ask, validate, say, phase, proof, build, ready, blocked, thread) is refused on a card in state `j`, else None.
+def refusal(j: Journal, verb: str, *, proof_needed: bool = False, proof_there: bool = False, question: str = "") -> str | None:
+    """Why `verb` (frame, ask, validate, say, phase, proof, build, ready, blocked, thread, answer) is refused on a card in state `j`, else None.
+    `answer` is the Director's reply: refused on a closed card, or when the `question` given is not open any more.
     `ask` is the plain question, `validate` the request to validate (ask --validate). `proof_needed` and `proof_there`: the
     card's framing asks for a delivered proof, and bridge/review/improve-<id>.md exists."""
     if not j.mode:
@@ -233,6 +237,8 @@ def refusal(j: Journal, verb: str, *, proof_needed: bool = False, proof_there: b
     went = j.verdict == "go"
     if j.verdict == "close":
         return "carte fermée"
+    if verb == "answer":
+        return "question déjà répondue ou inconnue" if question and question not in j.open_questions else None
     if verb == "frame":
         return "déjà tranchée : le Go est donné, le cadrage ne bouge plus" if went else None
     if verb == "ask":

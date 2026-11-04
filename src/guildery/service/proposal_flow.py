@@ -274,6 +274,11 @@ class ProposalFlow:
         want = None if context is None else ("" if context == "self" else context)
         return [c for c, _ in self._cards() if want is None or c["context"] == want]
 
+    @property
+    def journal(self) -> CardJournal:
+        """The journal of the orchestrated cards of the home (memory/log/cards): where the Director's gestures on such a card are written."""
+        return self._journal
+
     def contexts(self) -> list[Context]:
         """The production contexts declared by `$INSTANCE_DIR/contexts/*.json` (file name order). A file that is not
         usable is ignored and said once through `warn`; no folder: none."""
@@ -366,7 +371,9 @@ class ProposalFlow:
 
     def decide(self, card_id: str, verdict: str, note: str = "", where: str | None = None) -> str:
         """The Director's answer to a card: `verdict` go, later, reframe or close (a Go on an « À valider » card
-        validates it; a reframe there refuses it with the note). Writes a message in bridge/inbox for the governor
+        validates it; a reframe there refuses it with the note). An orchestrated card takes it as an `answer` line of its journal
+        (from director; the engine delivers it to its session, `where` cloud refused) and the tick is woken: no message at all,
+        and the id returned is `card-<id>@<instant>`. Writes a message in bridge/inbox for the governor
         (AIOps for a reframe) in the card's conversation, and returns its id; a validation writes
         runtime/land.valid/improve-<id> and the event improve.validated instead, and returns the branch's slug.
         A Go on a card of the Guildery's own board says where its session starts (`where: local|cloud` in the message,
@@ -400,6 +407,8 @@ class ProposalFlow:
                 except OSError as e:
                     raise FlowRefused("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}") from e
             answer = stg.v1_answer(facts, v)
+            if facts.mode == "orchestrated":   # its journal is the truth: the answer is written there, never to bridge/inbox
+                return self._answer(card, facts, answer, note, where)
             if where is not None and (answer != "go" or card["context"]):
                 raise FlowRefused("invalid", "« où » ne vaut que pour le Go d'une carte du board Auto-amélioration", "where")
             if answer == "go" and not card["context"]:
@@ -485,6 +494,8 @@ class ProposalFlow:
             if facts.paused:
                 raise FlowRefused("conflict", self._off_msg())
             st = stg.stage_of(facts)
+            if facts.mode == "orchestrated":   # its session is the engine's: ask the tick to resume it, never the maestro
+                return self._resume(card, facts, st, auto)
             try:
                 if st is Stage.DROPPED:
                     if self._framing_runs(card_id):
@@ -513,6 +524,28 @@ class ProposalFlow:
                 Stage.FRAMED: "elle attend ton verdict", Stage.VALIDATE: "elle attend ton verdict",
                 Stage.BUILDING: "une session y travaille déjà", Stage.GO_SENT: "elle est dans la file d'attente du pool, ou sa session a déjà tourné et attend sa PR : rien à relancer ici",
             }.get(st, "elle n'a plus rien à avancer"))
+
+    def _resume(self, card: Card, facts: CardFacts, st: Stage, auto: bool) -> str:
+        """« Relancer » on an orchestrated card: runtime/cards/<id>.retry (the tick's chore zeroes its tries and resumes the session
+        card-<id>), the incident and a wake. Refused while its session runs, while it waits for the Director, once ready, delivered,
+        closed or put off. Returns `card-<id>`."""
+        why = ("elle est livrée ou fermée : rien à relancer" if st in (Stage.LANDED, Stage.CLOSED)
+               else "elle attend ton verdict" if facts.awaiting
+               else "sa session tourne déjà" if facts.orchestrator is not None and facts.orchestrator.status == "running"
+               else "elle est prête : le tick la lande" if facts.ready
+               else "elle est remise à plus tard" if facts.answer == "later" else "")
+        if why:
+            raise FlowRefused("conflict", why)
+        role = f"card-{card.id}"
+        try:
+            self._store.write(f"runtime/cards/{card.id}.retry", self._clock().isoformat(timespec="seconds") + "\n")
+        except OSError as e:
+            raise FlowRefused("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}") from e
+        o = facts.orchestrator
+        since = (o.ended_at or o.started_at) if o else None
+        self._incident(card, since.isoformat(timespec="seconds") if since else None, auto, "card session resume asked", role)
+        self._wake()
+        return role
 
     def _incident(self, card: Card, since: str | None, auto: bool, unblocked: str, mid: str, **extra: Any) -> None:
         """The event incident.card of a stalled card set moving again (proposal 2026-11-03-d14): the card, its step, how long it
@@ -665,6 +698,7 @@ class ProposalFlow:
                 why, who = "périmètre à valider : le builder attend ton verdict avant de coder", "director"
             data = {"id": pid, "stage": "building" if st in (Stage.GO_SENT, Stage.BUILDING) else st.value, "why": why, "who": who,
                     "done_at": done_at, "context": ctx, "source": source, "origin": origin, "kind": p.get("kind") or "process",
+                    **({"mode": "orchestrated"} if j else {}),
                     "title": p.get("title") or re.sub(r"[*#>_`]", "", text).strip().split("\n")[0][:90] or pid,
                     "idea": text, "dropped_at": idea and idea["at"], "week": p.get("week") or since[:10],
                     "screen_context": (idea or {}).get("screen_context", ""),
@@ -966,6 +1000,23 @@ class ProposalFlow:
         self._store.write(f"runtime/land.valid/{slug}", patch + "\n")
         self._store.log("improve.validated", slug=slug, patch=patch, pairs=card.get("pairs", 0), **({"note": note[:500]} if note else {}))
         return slug
+
+    def _answer(self, card: Card, facts: CardFacts, answer: str, note: str, where: str | None) -> str:
+        """The Director's verdict on an orchestrated card, written in its journal (`answer`, from director, the note as `text`) and the
+        tick woken to deliver it; on a ux card's validation, runtime/land.valid is written first (the gate bin/land reads). `where`:
+        its session runs here, in local: cloud is refused. Returns `card-<id>@<instant>`."""
+        if where not in (None, "local"):
+            raise FlowRefused("invalid", "carte orchestrée : la session tourne en local", "where")
+        try:
+            if answer == "validate" and facts.kind == "ux":
+                self._validate(card, note)
+            entry = self._journal.record(card.id, "answer", "director", verdict=answer, **({"text": note} if note else {}))
+        except CardRefused as e:
+            raise FlowRefused({1: "invalid", 2: "invalid", 4: "unavailable"}.get(e.code, "conflict"), str(e)) from e
+        except OSError as e:
+            raise FlowRefused("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}") from e
+        self._wake()
+        return f"card-{card.id}@{entry['at']}"
 
     def _post(self, card: Card, answer: str, note: str, where: str | None = None) -> str:
         pid = card.id

@@ -80,6 +80,7 @@ the previous run but the journal.
 | `answer` `later` | `say update` « mise de côté, je ne fais rien », end |
 | `answer` `close` | `say update` « carte fermée », end, touch nothing |
 | `answer` with `question` + `option` or `text` | § 4 again: that question is settled, drop it (keep the others open) |
+| `answer` with a `text` alone (no verdict, no question) | the Director's own message (no verdict): read it and do what it asks, within the rules; if it needs an answer, `say update`, then end |
 | `answer` `validate` | § 8 `ready` |
 | `answer` `refuse` + note | fix as the note says, redeposit the proofs, `ask --validate` again, end |
 | an `ask` of yours, no answer after it | nothing to do, end |
