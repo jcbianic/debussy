@@ -307,6 +307,29 @@ class Decide(Case):
             self.assertEqual((e.exception.kind, e.exception.field), ("invalid", field))
         self.assertEqual(self.flow.modes.get("self").mode, "local")
 
+    def test_the_card_mode_lives_in_workers_json_beside_the_where_mode(self):
+        """`card_mode` (the engine's key, `bin/guildery card-mode`) is how new ideas are run; set_cards keeps every other key, set
+        keeps card_mode; orchestrated needs the orchestrator's prompt installed."""
+        modes = self.flow.modes
+        self.assertEqual(modes.get("self").cards, "classic")
+        self.put("operating/workers.json", {"max_workers": 4, "improve_where": "cloud", "improve_both": True})
+        with self.assertRaises(FlowRefused) as e:
+            modes.set_cards("self", "orchestrated")
+        self.assertEqual((e.exception.kind, e.exception.field), ("conflict", "cards"))
+        self.assertEqual(json.loads((self.home / "operating/workers.json").read_text()), {"max_workers": 4, "improve_where": "cloud", "improve_both": True})
+        self.put("operating/prompts/orchestrator.md", "# orchestrator\n")
+        self.assertEqual(modes.set_cards("self", "orchestrated").cards, "orchestrated")
+        self.assertEqual(json.loads((self.home / "operating/workers.json").read_text()),
+                         {"max_workers": 4, "improve_where": "cloud", "improve_both": True, "card_mode": "orchestrated"})
+        modes.set("self", "local")
+        self.assertEqual((modes.get("self").cards, modes.get("self").mode), ("orchestrated", "local"))
+        self.assertEqual(modes.set_cards("", "classic").cards, "classic")   # leaving orchestrated needs nothing
+        for ctx, cards, field in (("tempo", "classic", "context"), ("self", "auto", "cards")):
+            with self.subTest(ctx=ctx, cards=cards), self.assertRaises(FlowRefused) as e:
+                modes.set_cards(ctx, cards)
+            self.assertEqual((e.exception.kind, e.exception.field), ("invalid", field))
+        self.assertIsNone(modes.get("tempo"))
+
     def test_reframe_goes_to_ops_and_needs_a_note(self):
         self.proposal("a1")
         with self.assertRaises(FlowRefused) as e:

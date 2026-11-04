@@ -13,7 +13,7 @@ of it: the messages of bridge/inbox, runtime/land.valid, the improve.validated e
     flow.idea("une idée", context="")     # the id of the idea
 
 Public interface: ProposalFlow with board, decide, idea, landings, contexts, read_context, its intakes (ContextIntakes:
-items, go) and its modes (BoardModes: get, set, where a board's Go starts its session). A refusal that
+items, go) and its modes (BoardModes: get, set, set_cards, where a board's Go starts its session). A refusal that
 writes nothing is a FlowRefused (kind invalid, conflict or unavailable); the caller turns it into HTTP.
 
 Rules of the board's state machine live in guildery.domain.stage (one copy); the rules of the files
@@ -72,6 +72,8 @@ PR_STEP = {"review": "landing", "landing": "landing", "delivered": "delivered", 
 _PR_STATE = {"landing": "open", "delivered": "merged", "rejected": "closed"}
 WHERE = ("local", "cloud")                       # where a Go starts its session: this machine, or Claude Code's cloud
 BOARD_MODES = ("local", "cloud", "both")          # a board's mode: one place only, or both (its default first)
+CARD_MODES = ("classic", "orchestrated")           # how a new idea is run (BoardMode.cards, `card_mode` of workers.json)
+ORCHESTRATOR = "operating/prompts/orchestrator.md"   # the orchestrator's prompt: orchestrated cards need it installed
 WORKERS = "operating/workers.json"               # improve_where (the default, the engine's own: _improve_cloud) and improve_both
 _WHERE_SAID = {"local": "en local, sur la machine (`bin/guildery spawn … --cwd \"$GUILDERY_HOME\"`)",
                "cloud": "dans le cloud de Claude Code (`bin/guildery spawn … --cloud`)"}
@@ -1156,6 +1158,25 @@ class BoardModes:
         with self._o._lock:
             doc = self._doc()
             doc["improve_where"], doc["improve_both"] = where, mode == "both"
+            try:
+                self._o._store.write(self._o._home / WORKERS, doc)
+            except OSError as e:
+                raise FlowRefused("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}") from e
+        return self.get("self")
+
+    def set_cards(self, context: str, cards: str) -> BoardMode:
+        """Board `context`'s card mode set: `cards` classic or orchestrated (`card_mode` of the file, as `bin/guildery card-mode`
+        writes it); every other key kept. Returns the mode in force. FlowRefused: another board or an unknown mode (invalid),
+        orchestrated while the orchestrator's prompt is not installed (conflict), the file unwritable (unavailable)."""
+        if context not in ("self", ""):
+            raise FlowRefused("invalid", "seul le board Auto-amélioration a un mode pour l'instant", "context")
+        if cards not in CARD_MODES:
+            raise FlowRefused("invalid", "mode des cartes : classic ou orchestrated", "cards")
+        if cards == "orchestrated" and not (self._o._home / ORCHESTRATOR).is_file():
+            raise FlowRefused("conflict", f"le moteur orchestré n'est pas installé ({ORCHESTRATOR} absent)", "cards")
+        with self._o._lock:
+            doc = self._doc()
+            doc["card_mode"] = cards
             try:
                 self._o._store.write(self._o._home / WORKERS, doc)
             except OSError as e:

@@ -133,6 +133,7 @@ class Context(View):
     steps: list[StepView] | None = None      # un contexte de production : les étapes de son workflow (les colonnes de son board)
     read: ContextReadView | None = None      # un contexte de production avec dépôt : l'état de sa lecture GitHub
     where: BoardWhereView | None = None      # le board a un mode d'exécution (ProposalFlow.modes) : « self » seul pour l'instant
+    cards: Literal["classic", "orchestrated"] | None = None   # comment naissent ses nouvelles cartes (ProposalFlow.modes, card_mode) : « self » seul
 
 
 class Versions(View):

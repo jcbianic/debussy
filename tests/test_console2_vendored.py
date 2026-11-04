@@ -24,7 +24,8 @@ class Console2Vendored(unittest.TestCase):
         self.assertIn('export type VerdictKind = "validate" | "adjust" | "reject" | "later";', text)
         self.assertIn('export type CommandKind = Command["kind"] | "later";', text)
         self.assertIn('| { kind: "board-mode"; context: string; mode: "local" | "cloud" | "both"; default?: "local" | "cloud" }', text)   # n° 6
-        self.assertEqual(text.count("ÉCART LOCAL Guildery"), 6)
+        self.assertIn('| { kind: "board-cards"; context: string; cards: "classic" | "orchestrated" }', text)   # n° 8
+        self.assertEqual(text.count("ÉCART LOCAL Guildery"), 7)
 
     def test_labels_file_exists(self):
         self.assertTrue((ROOT / "console2" / "app" / "utils" / "labels.ts").is_file())

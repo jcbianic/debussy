@@ -1,4 +1,4 @@
-// Copié de debussy@791c1b0 (src/gateway/contract.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (verdict `later`, n° 1 ; fil de session, n° 2 ; Go `where` et `board-mode`, n° 6).
+// Copié de debussy@791c1b0 (src/gateway/contract.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (verdict `later`, n° 1 ; fil de session, n° 2 ; Go `where` et `board-mode`, n° 6 ; mode des cartes `board-cards`, n° 8).
 // Le contrat entre le cœur et la console : la seule chose que les deux côtés connaissent.
 // Aucune dépendance, aucun HTML, aucun type interne du cœur (ni JournalEvent, ni WorkflowDefinition).
 // Il évolue par ajout de champs optionnels ou de variantes de commande ; une rupture incrémente CONTRACT_VERSION.
@@ -78,6 +78,8 @@ export type Command =
   // ÉCART LOCAL Guildery : `where` (un Go seul) dit où part la session ; `board-mode` règle le mode d'exécution d'un board (LOCAL-PATCHES.md n° 6).
   | { kind: "verdict"; task: string; verdict: VerdictKind; note?: string; where?: "local" | "cloud" }
   | { kind: "board-mode"; context: string; mode: "local" | "cloud" | "both"; default?: "local" | "cloud" }
+  // ÉCART LOCAL Guildery : `board-cards` règle comment naissent les nouvelles cartes d'un board, classique ou orchestrée (LOCAL-PATCHES.md n° 8).
+  | { kind: "board-cards"; context: string; cards: "classic" | "orchestrated" }
   // `context` : un contexte déclaré par l'instance ; absent, la carte est dans « self ». Un contexte de production a son propre
   // workflow et son dépôt : la carte y est posée.
   | { kind: "problem"; description: string; context?: string }
@@ -331,6 +333,12 @@ export function parseCommand(raw: unknown): Command {
       if (c.mode !== "local" && c.mode !== "cloud" && c.mode !== "both") throw new ContractError("mode : local, cloud ou both", "mode");
       if (c.default !== undefined && c.default !== "local" && c.default !== "cloud") throw new ContractError("default : local ou cloud", "default");
       return { kind: "board-mode", context: c.context, mode: c.mode, ...(c.default === undefined ? {} : { default: c.default }) };
+    }
+    case "board-cards": {
+      only(["kind", "context", "cards"]);
+      if (typeof c.context !== "string" || c.context === "") throw new ContractError("contexte invalide", "context");
+      if (c.cards !== "classic" && c.cards !== "orchestrated") throw new ContractError("cards : classic ou orchestrated", "cards");
+      return { kind: "board-cards", context: c.context, cards: c.cards };
     }
     case "problem": {
       only(["kind", "description", "context"]);

@@ -150,3 +150,20 @@ Une carte d'un contexte de production dont le builder a fini sa session sur `AWA
 @@ CardView, après landing
 +  scopeWait?: { session: string; since: string; text: string };
 ```
+
+## 8. Le mode des cartes d'un board (`board-cards`), 2026-11-05 (lot 5 des cartes orchestrées)
+
+Le moteur sait faire naître une carte « orchestrée » (une session par carte, du cadrage à la livraison, son journal) à côté de la carte
+classique (AIOps cadre, le maestro construit) ; le réglage est `card_mode` de `operating/workers.json` (`bin/guildery card-mode`), mais rien
+dans la console ne le choisissait. Le board Auto-amélioration porte ce mode dans son en-tête (« Classique », « Orchestrée »), servi dans
+`Snapshot.contexts` (champ Guildery `cards`, `contract-guildery/production.ts`) ; une carte déjà déposée garde son mode. Additif : une
+variante de commande ; un cœur qui ne la sert pas répond `unsupported`, et une console sans `cards` sur le contexte n'offre pas de sélecteur.
+
+Fichier : `console2/contract/contract.ts` (première ligne, `Command` : `board-cards` ; `parseCommand` case `board-cards`). Additif.
+
+```diff
+@@ Command
++  | { kind: "board-cards"; context: string; cards: "classic" | "orchestrated" }
+@@ parseCommand, case "board-cards" (nouveau)
++    case "board-cards": { … context non vide, cards classic | orchestrated … }
+```

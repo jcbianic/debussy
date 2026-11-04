@@ -8,7 +8,8 @@ comment -> `bin/guildery tell <dernière session improve-<id>>` (en file si elle
 `retry` (le « play » d'une carte) -> ProposalFlow.advance : une idée que personne ne cadre repart chez AIOps, un Go sans session est confié au maestro.
 `answer` (une question du cadrage, d'un clic) -> un message `to: ops` dans le fil proposal-<id> (`question`, `answer`), AIOps recadre (MAPPING.md § 14c).
 Un Go du board Auto-amélioration peut dire où part sa session (`where`, local ou cloud, permis par le mode du board) ; `board-mode` règle
-ce mode depuis l'en-tête du board -> ProposalFlow.modes.set (MAPPING.md § 10, proposition 2026-11-04-d16).
+ce mode depuis l'en-tête du board -> ProposalFlow.modes.set (MAPPING.md § 10, proposition 2026-11-04-d16) ; `board-cards` règle le mode des
+nouvelles cartes (classic ou orchestrated, `card_mode`) -> ProposalFlow.modes.set_cards (MAPPING.md § 29).
 Le Go d'une entrée d'un contexte (la modale « Entrées » du board) est un `problem` dont la description est la référence de l'entrée,
 <propriétaire>/<dépôt>#<n>, et le contexte celui qui a des entrées -> ContextIntakes.go (MAPPING.md § 28).
 Hors de ce périmètre (`clarify` compris), « unsupported » (toute autre commande).
@@ -30,7 +31,7 @@ import threading
 from datetime import datetime, timezone
 from typing import Any
 
-from guildery.service.proposal_flow import BOARD_MODES, INTAKE_REF, WHERE, FlowRefused
+from guildery.service.proposal_flow import BOARD_MODES, CARD_MODES, INTAKE_REF, WHERE, FlowRefused
 
 from guildery.repository.state_store import StateStore
 
@@ -153,6 +154,29 @@ def send_board_mode(context: str, mode: str, default: str | None) -> dict:
     except FlowRefused as e:
         raise flow_refusal(e)
     return {"mode": m.mode, "default": m.default}
+
+
+def parse_board_cards(raw: dict) -> tuple[str, str]:
+    """(contexte, mode des cartes) d'une commande `board-cards` : comment naissent les nouvelles cartes d'un board, réglé dans son en-tête."""
+    extra = sorted(set(raw) - {"kind", "context", "cards"})
+    if extra:
+        raise Refused(400, refusal("invalid", f"champ inconnu : {extra[0]}", extra[0]))
+    ctx, cards = raw.get("context"), raw.get("cards")
+    if not isinstance(ctx, str) or not ctx:
+        raise Refused(400, refusal("invalid", "contexte manquant", "context"))
+    if cards not in CARD_MODES:
+        raise Refused(400, refusal("invalid", "cards : classic ou orchestrated", "cards"))
+    return ctx, cards
+
+
+def send_board_cards(context: str, cards: str) -> dict:
+    """Le mode des cartes du board écrit par le service ; rend celui en vigueur, {cards}. Refused sinon (autre board ; orchestrated sans
+    le prompt de l'orchestrateur : 409). Pas de NO_IMPROVE ici : régler comment naîtront les cartes n'en lance aucune."""
+    try:
+        m = flow.get().modes.set_cards(context, cards)
+    except FlowRefused as e:
+        raise flow_refusal(e)
+    return {"cards": m.cards}
 
 
 def _task(raw: dict) -> str:

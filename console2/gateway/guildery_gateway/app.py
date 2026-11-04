@@ -376,6 +376,10 @@ async def command(request: Request) -> JSONResponse:
             mode = await run_in_threadpool(commands.send_board_mode, *commands.parse_board_mode(raw))
             snap = await run_in_threadpool(SOURCE.fresh)
             return respond({"ok": True, **mode, "rev": snap.rev})
+        if kind == "board-cards":
+            mode = await run_in_threadpool(commands.send_board_cards, *commands.parse_board_cards(raw))
+            snap = await run_in_threadpool(SOURCE.fresh)
+            return respond({"ok": True, **mode, "rev": snap.rev})
         if kind not in ("verdict", "close"):
             raise commands.Refused(501, commands.refusal("unsupported", "commande non prise en charge : cette passerelle sert verdict, close, problem, comment, retry et answer"))
         task, answer, note = commands.parse_verdict(raw) if kind == "verdict" else (commands.parse_close(raw), "close", "")

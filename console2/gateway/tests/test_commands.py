@@ -711,3 +711,58 @@ def test_a_go_where_the_mode_does_not_allow_or_where_on_another_verdict_is_refus
     assert (r.status_code, r.json()["error"]["field"]) == (400, "where")
     assert tree() == before
     (HOME / "operating/workers.json").unlink()
+
+
+# ── le mode des nouvelles cartes du board (lot 5 des cartes orchestrées) ──
+def self_cards(c):
+    return next(x for x in c.get("/api/state").json()["contexts"] if x["id"] == "self")["cards"]
+
+
+def board_cards(c, **body):
+    return post(c, {"kind": "board-cards", "context": "self", **body})
+
+
+def test_board_cards_sets_the_card_mode_and_keeps_the_other_keys(client):
+    workers, prompt = HOME / "operating/workers.json", HOME / "operating/prompts/orchestrator.md"
+    assert self_cards(client) == "classic"   # pas de workers.json : cartes classiques
+    board_mode(client, mode="both", default="cloud")
+    prompt.parent.mkdir(parents=True, exist_ok=True)
+    prompt.write_text("# orchestrateur\n")
+    try:
+        r = board_cards(client, cards="orchestrated")
+        assert r.status_code == 200 and r.json()["ok"] and r.json()["cards"] == "orchestrated"
+        assert self_cards(client) == "orchestrated" and self_where(client) == {"mode": "both", "default": "cloud"}
+        assert json.loads(workers.read_text()) == {"improve_where": "cloud", "improve_both": True, "card_mode": "orchestrated"}   # ce que lit le moteur
+        assert board_cards(client, cards="classic").json()["cards"] == "classic"
+        assert self_cards(client) == "classic"
+    finally:
+        prompt.unlink()
+        workers.unlink()
+
+
+def test_board_cards_orchestrated_waits_for_the_orchestrators_prompt(client):
+    before = tree()
+    r = board_cards(client, cards="orchestrated")
+    assert (r.status_code, r.json()["error"]["field"]) == (409, "cards")
+    assert tree() == before
+
+
+def test_board_cards_is_allowed_under_no_improve(client):
+    flag = HOME / "operating/NO_IMPROVE"
+    flag.write_text("pause\n")
+    try:
+        r = board_cards(client, cards="classic")
+        assert r.status_code == 200 and r.json()["cards"] == "classic"
+    finally:
+        flag.unlink()
+        (HOME / "operating/workers.json").unlink(missing_ok=True)
+
+
+@pytest.mark.parametrize("body,field", [
+    ({"cards": "auto"}, "cards"), ({"cards": "classic", "extra": 1}, "extra"), ({"cards": "classic", "context": "tempo"}, "context"), ({}, "cards"),
+])
+def test_a_malformed_board_cards_is_refused_and_writes_nothing(client, body, field):
+    before = tree()
+    r = board_cards(client, **body)
+    assert (r.status_code, r.json()["error"]["field"]) == (400, field)
+    assert tree() == before

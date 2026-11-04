@@ -45,6 +45,11 @@ def board_where() -> BoardWhereView:
     il dit où part un Go (MAPPING.md § 10)."""
     m = flow.get().modes.get(SELF)
     return BoardWhereView(mode=m.mode, default=m.default)
+
+
+def board_cards() -> str:
+    """Le mode des nouvelles cartes du board Auto-amélioration (`card_mode` de operating/workers.json) : classic ou orchestrated."""
+    return flow.get().modes.get(SELF).cards
 DEFAULT_ICON = "/debussy.svg"    # servi par la console : l'icône de Debussy
 PNG = b"\x89PNG\r\n\x1a\n"
 
@@ -286,7 +291,7 @@ class Source:
         views = {c["id"]: card_view(c, reframes.get(c["id"], 0), themes, lands, threads, marks) for c in cards}
         produced = PRODUCED | ({"contexts", "production-board"} if prod else set())
         body = dict(
-            contexts=[Context(id=SELF, label="Self", where=board_where()), *production.context_views(prod)], steps=production.merge_steps(STEPS, prod),
+            contexts=[Context(id=SELF, label="Self", where=board_where(), cards=board_cards()), *production.context_views(prod)], steps=production.merge_steps(STEPS, prod),
             cards=[*(views[c["id"]] for c in cards), *prod_cards],
             versions=Versions(), incidents=[], capabilities=list(CAPABILITIES),
             unavailable=[f for f in FUTURE_FEATURES if f not in produced],
