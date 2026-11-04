@@ -1,6 +1,7 @@
 """Sessions.open's gate: the gap between chantiers, the machine, the queue of the starts that wait (runtime/spawn-queue/,
 the files bin/spawn-drain reads) and the pool of improve-* sessions (runtime/pool/improve/, runtime/improve-queue/)."""
 import json
+import shutil
 import sys
 import unittest
 from datetime import timedelta
@@ -130,6 +131,12 @@ class Gate(Case):
         self.now += timedelta(seconds=200)
         self.host._load = Load(99.0, 4)
         self.assertIn("file de vérif à l'arrêt, charge 24.8/cœur", str(self.refused("build-9")))
+
+
+    def test_a_verify_queue_never_created_is_an_empty_one_not_an_unknown_one(self):
+        self.last_start(600)
+        shutil.rmtree(self.home / "runtime/verify", ignore_errors=True)   # the verify module is off: the folder was never made
+        self.assertTrue(self.svc.open("build-8", "x").running)
 
 
 class Pool(Case):

@@ -105,6 +105,8 @@ class SpawnQueue:
         qdir = self._runtime / "verify" / "queue"
         try:
             q: Optional[int] = len([p for p in qdir.iterdir() if p.is_file() and p.suffix == ".json"])
+        except FileNotFoundError:
+            q = 0   # no verify queue was ever created (module off): nothing waits; an unreadable one stays unknown (fail safe)
         except OSError:
             q = None
         ld = self._host.load()
