@@ -120,6 +120,7 @@ class Context:
     repos: tuple[str, ...] = ()   # every repository of the context (`repo.github`, one or a list); `repo` is the first
     issues: bool = True           # its open issues are framing cards; False (`board.issues`): an issue enters only by the intake's Go
     mine: str | None = None       # `board.prs_of`: only the PRs this login authored or is assigned
+    prs: bool = True              # its PRs are cards by themselves; False (`board.prs: false`): one is a card only through a native card (its branch)
     intake: "Intake | None" = None
 
 
@@ -268,7 +269,7 @@ class ProposalFlow:
         """What GitHub says of a declared context now (read only), for each of its repositories: its open issues (framing,
         unless the context says `board.issues: false`: they enter by the intake), its open PRs to the delivery base
         (landing, else review), the merged and closed ones of the last 14 days (delivered, rejected); with `board.prs_of`,
-        only the PRs that login authored or is assigned. A step the context's workflow lacks gets nothing. The PRs are
+        only the PRs that login authored or is assigned; with `board.prs: false`, none is a card (they are still kept, below). A step the context's workflow lacks gets nothing. The PRs are
         kept: a native card of the context takes its step from its PR (board). No repository: nothing and no call.
         GithubError (gh missing, offline…) goes up as FlowRefused("unavailable")."""
         ctx = next((c for c in self.contexts() if c.id == context), None)
@@ -293,7 +294,7 @@ class ProposalFlow:
                 if pr and ctx.mine and not _involves(r, ctx.mine):
                     continue
                 task = _gh_task(ctx, repo, n)
-                if isinstance(title, str):
+                if isinstance(title, str) and (ctx.prs or not pr):
                     url = r.get("url") if isinstance(r.get("url"), str) and r["url"].startswith("https://") else None
                     out.append(ExternalCard(n, title.strip()[:200] or f"#{n}", step, at, url, pr, repo, task))
                 # The branch of a PR ties to it the native card it made; the target step must be in the workflow.
@@ -913,7 +914,7 @@ class ProposalFlow:
         mine = board.get("prs_of") if isinstance(board.get("prs_of"), str) and LOGIN.match(board["prs_of"]) else None
         return Context(cid, label.strip(), repos[0] if repos else None, target, tuple(steps), waits, self._train(path, target, doc.get("train")),
                        doc["merge"] if isinstance(doc.get("merge"), str) else None, repos, board.get("issues") is not False, mine,
-                       self._intake(path, doc.get("intake")))
+                       board.get("prs") is not False, self._intake(path, doc.get("intake")))
 
     def _intake(self, path: Path, raw) -> Intake | None:
         """`intake` of a context file: {project: "<owner>/<number>", assignee, groups: [{id, label, go, statuses: [..], resume?}]} (1 to 4 groups,
@@ -1005,6 +1006,7 @@ class ContextIntakes:
         except GithubError as e:
             raise FlowRefused("unavailable", f"{type(e).__name__}: {e}"[:300]) from e
         launched = self._launched(ctx.id)
+        own = self._build_issues(ctx)
         out: dict[str, IntakeItem] = {}
         for n in nodes:
             repo, num, title = (n.get("repository") or {}).get("nameWithOwner"), n.get("number"), n.get("title")
@@ -1018,6 +1020,8 @@ class ContextIntakes:
             if status not in group:
                 continue
             ref = f"{repo}#{num}"
+            if ref in own:   # the issue the governor opened for a card of this context: that card's own, never an entry
+                continue
             url = n.get("url") if isinstance(n.get("url"), str) and n["url"].startswith("https://") else None
             out[ref] = IntakeItem(ref, repo, num, title.strip()[:200] or f"#{num}", url, status, group[status],
                                   moment.z_of(n.get("updatedAt")) or "", launched.get(ref))
@@ -1052,6 +1056,16 @@ class ContextIntakes:
         if ctx.intake is None or not ctx.repos:
             raise FlowRefused("invalid", f"le contexte {ctx.label} n'a pas d'entrées (intake)", "context")
         return ctx
+
+    def _build_issues(self, ctx: Context) -> set[str]:
+        """The refs of the issues the governor opened (or took) for the framed cards of this context: the proposal's `issue`, in the context's repository."""
+        out: set[str] = set()
+        for f in (self._o._home / "memory/log/proposals").glob("*.json"):
+            doc = self._o._store.read(f)
+            for p in (doc.get("proposals") or []) if isinstance(doc, dict) else []:
+                if isinstance(p, dict) and p.get("context") == ctx.id and type(p.get("issue")) is int:
+                    out.add(f"{ctx.repos[0]}#{p['issue']}")
+        return out
 
     def _launched(self, context: str) -> dict[str, str]:
         """The intake items a Go already made a card of: ref -> the idea's id (the first)."""

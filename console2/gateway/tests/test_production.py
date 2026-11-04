@@ -336,6 +336,14 @@ def test_a_context_on_two_repositories_shows_no_issue_only_my_prs_and_ids_carry_
     assert d["description"].startswith("PR acme/analysis#8")
 
 
+def test_board_prs_false_shows_no_pr_card_and_the_workflow_keeps_go_sent_and_validation_columns(client, gh):
+    gh.rows.update(open=[{"number": 8, "title": "La mienne", "createdAt": iso(2), "author": {"login": "me"}, "assignees": []}])
+    declare({**DATA, "board": {**DATA["board"], "prs": False}}, "data.json")
+    s = state(client)
+    assert [c for c in s["cards"] if c["context"] == "data"] == []   # une PR n'entre que par une carte native
+    assert {x["id"] for x in s["steps"]} >= {"go-sent", "validation"}
+
+
 def test_the_intake_is_served_by_group_with_its_count_and_404_without_one(client, gh, monkeypatch):
     from guildery.service.proposal_flow import ContextIntakes, IntakeItem
     declare(DATA, "data.json")

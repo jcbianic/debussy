@@ -16,7 +16,8 @@
   "merge": "manual",
   "board": {
     "issues": false,
-    "prs_of": "jcbianic"
+    "prs_of": "jcbianic",
+    "prs": false
   },
   "intake": {
     "project": "libon/48",
@@ -30,13 +31,15 @@
     "steps": [
       { "id": "framing", "label": "Cadrage" },
       { "id": "awaiting-verdict", "label": "Attente du verdict", "waitCause": "verdict" },
+      { "id": "go-sent", "label": "Go transmis", "waitCause": "governor" },
       { "id": "building", "label": "Construction" },
       { "id": "review", "label": "Review" },
+      { "id": "validation", "label": "À valider", "waitCause": "verdict" },
       { "id": "landing", "label": "PR vers master" },
       { "id": "delivered", "label": "Fusionné dans master" },
       { "id": "rejected", "label": "Rejeté" }
     ],
-    "board": [["framing"], ["awaiting-verdict"], ["building", "review"], ["landing"], ["delivered"], ["rejected"]]
+    "board": [["framing"], ["awaiting-verdict", "go-sent"], ["building", "review"], ["validation"], ["landing"], ["delivered"], ["rejected"]]
   },
   "train": [
     { "id": "work", "label": "Branche de travail", "kind": "work" },

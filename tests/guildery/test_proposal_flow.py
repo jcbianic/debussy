@@ -710,6 +710,12 @@ class IntakeWithoutProject(Case):
         (call,) = [x for x in self.gh.calls if x[0] == "api"]
         self.assertNotIn("projectItems", str(self.gh.queries) + str(call))
 
+    def test_the_issue_a_card_of_the_context_was_built_from_is_never_an_entry(self):
+        self.put("memory/log/proposals/w.json", {"proposals": [{"id": "2026-11-04-d9", "context": "tempo", "issue": 2},
+                                                              {"id": "2026-11-04-d8", "context": "other", "issue": 3}]})
+        self.gh.nodes = [plain("acme/shop", 1), plain("acme/shop", 2), plain("acme/shop", 3)]
+        self.assertEqual([i.ref for i in self.flow.intakes.items("tempo")], ["acme/shop#1", "acme/shop#3"])
+
     def test_the_board_reads_no_issue_and_a_go_makes_one_card_in_framing(self):
         self.gh._prs.append({"number": 9, "title": "PR 9", "state": "OPEN", "baseRefName": "staging", "createdAt": ago(hours=1), "headRefName": "b9"})
         r = self.flow.read_context("tempo")
