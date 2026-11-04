@@ -679,6 +679,65 @@ class DataContext(Case):
         self.assertEqual([w for w, _ in self.warned], ["intake-ignored"])
 
 
+TEMPO_INTAKE = {**TEMPO, "board": {"issues": False}, "intake": {"groups": [{"id": "frame", "label": "À cadrer", "go": "Partir au cadrage"}]}}
+
+
+def plain(repo, n, who="me", kind="User", title=None):
+    """An issue of the search without a project: no projectItems, its author."""
+    return {"number": n, "title": title or f"Issue {n}", "url": f"https://github.com/{repo}/issues/{n}", "updatedAt": ago(hours=n),
+            "repository": {"nameWithOwner": repo}, "author": {"__typename": kind, "login": who}}
+
+
+class IntakeWithoutProject(Case):
+    """Tempo: no project, no assignee; every open issue of its repository but a bot's enters by « Entrées » (proposal 2026-11-04-d11)."""
+    def setUp(self):
+        super().setUp()
+        self.gh = ProjectGithub("acme/shop")
+        self.flow = ProposalFlow(self.home, StateStore(self.home, clock=lambda: NOW), Settings.load(self.home, environ={}), self.git, lambda repo: self.gh,
+                                 wake=lambda: self.woke.append(1), warn=lambda what, **f: self.warned.append((what, f)), clock=lambda: NOW)
+        self.put("contexts/tempo.json", TEMPO_INTAKE)
+
+    def test_one_group_every_open_issue_but_a_bots_without_status_nor_project_scope(self):
+        (c,) = self.flow.contexts()
+        self.assertEqual((c.issues, c.mine, c.intake.project, c.intake.assignee, [(g.id, g.statuses) for g in c.intake.groups]),
+                         (False, None, "", None, [("frame", ())]))
+        self.gh.nodes = [plain("acme/shop", 1), plain("acme/shop", 2, who="someone"), plain("acme/shop", 5, who="renovate", kind="Bot"),
+                         plain("acme/shop", 6, who="dependabot[bot]"), plain("acme/other", 7)]
+        items = self.flow.intakes.items("tempo")
+        self.assertEqual([(i.ref, i.group, i.status) for i in items], [("acme/shop#1", "frame", ""), ("acme/shop#2", "frame", "")])
+        (q,) = self.gh.queries
+        self.assertEqual(q["q"], "is:issue is:open repo:acme/shop")
+        (call,) = [x for x in self.gh.calls if x[0] == "api"]
+        self.assertNotIn("projectItems", str(self.gh.queries) + str(call))
+
+    def test_the_board_reads_no_issue_and_a_go_makes_one_card_in_framing(self):
+        self.gh._prs.append({"number": 9, "title": "PR 9", "state": "OPEN", "baseRefName": "staging", "createdAt": ago(hours=1), "headRefName": "b9"})
+        r = self.flow.read_context("tempo")
+        self.assertEqual([(x.task, x.step) for x in r.cards], [("gh-9", "landing")])
+        self.assertEqual([x for x in self.gh.calls if x[0] == "api"], [])   # no issue read: they enter by the intake
+        self.gh.nodes = [plain("acme/shop", 3, title="Exporter les heures")]
+        pid = self.flow.intakes.go("tempo", "acme/shop#3")
+        _, body = StateStore.frontmatter(self.inbox()[0].read_text())
+        self.assertTrue(body.startswith("Exporter les heures\n\nEntrée du contexte tempo : acme/shop#3 (« À cadrer », Go « Partir au cadrage »)"))
+        self.assertNotIn("projet", body.split("\n")[2])
+        c = self.card(pid)
+        self.assertEqual((c["context"], c.step), ("tempo", "framing"))
+        self.assertEqual([(i.ref, i.card) for i in self.flow.intakes.items("tempo")], [("acme/shop#3", pid)])
+
+    def test_a_projectless_intake_takes_one_group_and_no_status(self):
+        for bad in ({"groups": [{"id": "a", "label": "A", "go": "Go"}, {"id": "b", "label": "B", "go": "Go"}]},
+                    {"groups": [{"id": "a", "label": "A", "go": "Go", "statuses": ["Todo"]}]},
+                    {"project": "acme/48", "groups": [{"id": "a", "label": "A", "go": "Go", "statuses": ["Todo"]}]}):   # a project needs its assignee
+            self.warned.clear()
+            self.put("contexts/tempo.json", {**TEMPO_INTAKE, "intake": bad})
+            (c,) = self.flow.contexts()
+            self.assertIsNone(c.intake, bad)
+        self.put("contexts/tempo.json", {**TEMPO_INTAKE, "intake": {"assignee": "me", "groups": TEMPO_INTAKE["intake"]["groups"]}})
+        self.gh.nodes = []
+        self.flow.intakes.items("tempo")
+        self.assertEqual(self.gh.queries[-1]["q"], "is:issue is:open assignee:me repo:acme/shop")
+
+
 class ForTree(unittest.TestCase):
     def test_the_real_adapters_read_a_throwaway_state_and_the_callers_warn_is_kept(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -360,6 +360,23 @@ def test_the_intake_is_served_by_group_with_its_count_and_404_without_one(client
         assert client.get(path).status_code == 404
 
 
+def test_an_intake_without_project_is_one_group_without_status_and_the_board_has_no_issue(client, gh, monkeypatch):
+    from guildery.service.proposal_flow import ContextIntakes, IntakeItem
+    gh.rows.update(issue=[{"number": 7, "title": "Une issue", "createdAt": iso(1)}],
+                   open=[{"number": 8, "title": "Une PR", "createdAt": iso(2), "headRefName": "b8"}])
+    declare({**CTX, "board": {"issues": False}, "intake": {"groups": [{"id": "frame", "label": "À cadrer", "go": "Partir au cadrage"}]}})
+    s = state(client)
+    assert [(c["task"], c["step"]) for c in s["cards"] if c["context"] == "tempo"] == [("gh-8", "landing")]
+    items = (IntakeItem("acme/shop#3", "acme/shop", 3, "Exporter", None, "", "frame", iso(1)),)
+    monkeypatch.setattr(ContextIntakes, "items", lambda self, ctx: items)
+    r = client.get("/api/context/tempo/intake")
+    assert r.status_code == 200   # sans projet ni assigné, le contexte a ses entrées
+    v = r.json()
+    assert (v["project"], v["pending"]) == ("", 1)
+    assert [(g["label"], g["go"], g["statuses"], [(i["ref"], i["status"]) for i in g["items"]]) for g in v["groups"]] == [
+        ("À cadrer", "Partir au cadrage", [], [("acme/shop#3", "")])]
+
+
 def test_an_intake_github_cannot_read_says_why_and_keeps_the_last_items(client, gh, monkeypatch, capfd):
     from guildery.service.proposal_flow import ContextIntakes, FlowRefused, IntakeItem
     declare(DATA, "data.json")

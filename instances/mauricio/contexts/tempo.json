@@ -1,5 +1,5 @@
 {
-  "_doc": "The Tempo delivery context of the Mauricio instance, as DATA. Declared, not wired for delivery: the product repository and checkout settings stay empty in instance.conf, so no session touches the product's repository. The console v2 gateway reads this file read-only (console2/MAPPING.md § 25): the context, its workflow steps and, through gh list reads of repo.github, its board cards. Taken from the former Mauricio's contexts.json/profiles/workflows (branch wip/feat-contexte-tempo of jcbianic/mauricio) and from Tempo's own CLAUDE.md § Branch workflow and docs/DEPLOY.md.",
+  "_doc": "The Tempo delivery context of the Mauricio instance, as DATA. Declared, not wired for delivery: the product repository and checkout settings stay empty in instance.conf, so no session touches the product's repository. The console v2 gateway reads this file read-only (console2/MAPPING.md § 25): the context, its workflow steps and, through gh list reads of repo.github, its board cards. board.issues false: no issue is a card by itself (proposal 2026-11-04-d11); its PRs all are. intake without project nor assignee: every open issue of repo.github but a bot's (Renovate's Dependency Dashboard), in one group « À cadrer » (the Entrées modal of the Tempo board); a Go makes one an idea of this context, which follows the self flow (framing by AIOps, then the verdict). Taken from the former Mauricio's contexts.json/profiles/workflows (branch wip/feat-contexte-tempo of jcbianic/mauricio) and from Tempo's own CLAUDE.md § Branch workflow and docs/DEPLOY.md.",
   "id": "tempo",
   "label": "Tempo",
   "status": "declared-not-wired",
@@ -14,6 +14,14 @@
     "pr_style": "rebase the branch onto staging, squash-merge"
   },
   "merge": "manual",
+  "board": {
+    "issues": false
+  },
+  "intake": {
+    "groups": [
+      { "id": "frame", "label": "À cadrer", "go": "Partir au cadrage" }
+    ]
+  },
   "promotion": "staging to main is human only: a merge commit with the admin bypass, never squash, never rebase",
   "prepare": ["bash", "-c", "(cd backend && uv sync) && (cd frontend && npm ci)"],
   "test": ["bash", "-c", "set -e; (cd backend && uv run ruff check && uv run pytest); (cd frontend && npm run lint && npm run stylelint && npm test)"],

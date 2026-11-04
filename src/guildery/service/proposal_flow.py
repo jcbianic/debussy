@@ -125,7 +125,7 @@ class Context:
 
 @dataclass(frozen=True)
 class IntakeGroup:
-    """A section of a context's intake: the project statuses it gathers and the label of its Go."""
+    """A section of a context's intake: the project statuses it gathers (none without a project) and the label of its Go."""
     id: str
     label: str
     go: str
@@ -136,11 +136,17 @@ class IntakeGroup:
 @dataclass(frozen=True)
 class Intake:
     """`intake` of a context file: the open issues of the context's repositories assigned to `assignee` on the GitHub project
-    `owner`/`number`, gathered by their project status; an issue whose status no group names stays out."""
-    owner: str
-    number: int
-    assignee: str
+    `owner`/`number`, gathered by their project status; an issue whose status no group names stays out. Without a project
+    (`owner` None): every open issue of the repositories but a bot's (of `assignee` if it says one), in its one group."""
+    owner: str | None
+    number: int | None
+    assignee: str | None
     groups: tuple[IntakeGroup, ...]
+
+    @property
+    def project(self) -> str:
+        """<owner>/<number> of its GitHub project, "" without one."""
+        return f"{self.owner}/{self.number}" if self.owner else ""
 
 
 @dataclass(frozen=True)
@@ -151,7 +157,7 @@ class IntakeItem:
     number: int
     title: str
     url: str | None
-    status: str
+    status: str           # its project status, "" without a project
     group: str
     updated: str
     card: str | None = None
@@ -911,19 +917,25 @@ class ProposalFlow:
 
     def _intake(self, path: Path, raw) -> Intake | None:
         """`intake` of a context file: {project: "<owner>/<number>", assignee, groups: [{id, label, go, statuses: [..], resume?}]} (1 to 4 groups,
-        a status in one group only). Absent: None; invalid: None, said once."""
+        a status in one group only), or without a project {assignee?, groups: [{id, label, go, resume?}]} (one group, no status).
+        Absent: None; invalid: None, said once."""
         if raw is None:
             return None
         try:
-            owner, num = str(raw["project"]).split("/")
+            project = "project" in raw   # without one: every open issue of the repositories, one group, no status
+            owner, num = str(raw["project"]).split("/") if project else (None, None)
+            who = raw.get("assignee")
             groups, taken = [], set()
             for g in raw["groups"]:
-                sts = tuple(str(x).strip() for x in g["statuses"])
+                assert project or "statuses" not in g
+                sts = tuple(str(x).strip() for x in g["statuses"]) if project else ()
                 assert STEP_ID.match(g["id"]) and all(sts) and not taken & set(sts) and all(isinstance(g[k], str) and g[k].strip() for k in ("label", "go"))
                 taken |= set(sts)
                 groups.append(IntakeGroup(g["id"], g["label"].strip()[:40], g["go"].strip()[:40], sts, g.get("resume") is True))
-            assert LOGIN.match(owner) and num.isdigit() and LOGIN.match(raw["assignee"]) and 1 <= len(groups) <= 4 and len({g.id for g in groups}) == len(groups)
-            return Intake(owner, int(num), raw["assignee"], tuple(groups))
+            assert (LOGIN.match(owner) and num.isdigit() and 1 <= len(groups) <= 4) if project else len(groups) == 1
+            assert (who is None and not project) or (isinstance(who, str) and LOGIN.match(who))
+            assert len({g.id for g in groups}) == len(groups)
+            return Intake(owner, int(num) if project else None, who, tuple(groups))
         except (AssertionError, KeyError, TypeError, ValueError, AttributeError):
             self._once(f"{path}:intake", "intake-ignored", file=path.name, why="intake invalide : pas d'entrées")
             return None
@@ -962,16 +974,20 @@ class ContextIntakes:
         """The intake of a declared context, read on GitHub now (read only): the open issues of its repositories assigned to
         `intake.assignee` on the project `intake.owner`/`intake.number`, each in the group its project status names (an issue
         whose status no group names, or without status, stays out), the newest updated first; `card` is the card a Go already
-        made of it. FlowRefused: unknown context or one without intake (invalid), GitHub unreadable (unavailable: gh missing,
-        offline, or a token without the read:project scope)."""
+        made of it. Without a project: every open issue of its repositories (of `intake.assignee` if it names one) but a bot's,
+        in its one group, without status (and without the read:project scope). FlowRefused: unknown context or one without
+        intake (invalid), GitHub unreadable (unavailable: gh missing, offline, or a token without the read:project scope)."""
         ctx = self._intake_ctx(context)
         it = ctx.intake
-        group = {st: g.id for g in it.groups for st in g.statuses}
-        q = " ".join([f"is:issue is:open assignee:{it.assignee} project:{it.owner}/{it.number}", *(f"repo:{r}" for r in ctx.repos)])
+        group = {st: g.id for g in it.groups for st in g.statuses} if it.owner else {"": it.groups[0].id}
+        q = " ".join(["is:issue is:open", *([f"assignee:{it.assignee}"] if it.assignee else []), *([f"project:{it.project}"] if it.owner else []),
+                      *(f"repo:{r}" for r in ctx.repos)])
         query = ("query($q: String!, $after: String) { search(query: $q, type: ISSUE, first: 100, after: $after) { "
                  "pageInfo { hasNextPage endCursor } nodes { ... on Issue { number title url updatedAt repository { nameWithOwner } "
-                 "projectItems(first: 20) { nodes { project { number owner { ... on Organization { login } ... on User { login } } } "
-                 "status: fieldValueByName(name: \"Status\") { ... on ProjectV2ItemFieldSingleSelectValue { name } } } } } } } }")
+                 "author { __typename login } "
+                 + ("projectItems(first: 20) { nodes { project { number owner { ... on Organization { login } ... on User { login } } } "
+                    "status: fieldValueByName(name: \"Status\") { ... on ProjectV2ItemFieldSingleSelectValue { name } } } } " if it.owner else "")
+                 + "} } } }")
         gh = self._github(ctx.repos[0])
         nodes: list = []
         after: str | None = None
@@ -994,7 +1010,9 @@ class ContextIntakes:
             repo, num, title = (n.get("repository") or {}).get("nameWithOwner"), n.get("number"), n.get("title")
             if not isinstance(repo, str) or repo not in ctx.repos or not isinstance(num, int) or isinstance(num, bool) or not isinstance(title, str):
                 continue
-            status = next((((x.get("status") or {}).get("name")) for x in (n.get("projectItems") or {}).get("nodes") or []
+            if not it.owner and _bot(n.get("author")):   # a project's issues are chosen (assigned): a bot's included
+                continue
+            status = "" if not it.owner else next((((x.get("status") or {}).get("name")) for x in (n.get("projectItems") or {}).get("nodes") or []
                            if isinstance(x, dict) and (x.get("project") or {}).get("number") == it.number
                            and ((x.get("project") or {}).get("owner") or {}).get("login", "").lower() == it.owner.lower()), None)
             if status not in group:
@@ -1020,8 +1038,8 @@ class ContextIntakes:
         if item.card:
             raise FlowRefused("conflict", f"{ref} est déjà lancée : carte {item.card}")
         g = next(g for g in ctx.intake.groups if g.id == item.group)
-        text = (f"{item.title}\n\n{INTAKE_MARK} {ctx.id} : {item.ref} ({item.status} au projet {ctx.intake.owner}/{ctx.intake.number}, "
-                f"« {g.label} », Go « {g.go} »)" + (f" · {item.url}" if item.url else "") + "\n\n"
+        where = f"{item.status} au projet {ctx.intake.project}, " if ctx.intake.owner else ""
+        text = (f"{item.title}\n\n{INTAKE_MARK} {ctx.id} : {item.ref} ({where}« {g.label} », Go « {g.go} »)" + (f" · {item.url}" if item.url else "") + "\n\n"
                 + ("Ce travail est déjà commencé : récupère-le (l'issue, sa branche et sa PR s'il y en a) plutôt que de repartir de zéro, "
                    "et cadre ce qui reste à faire." if g.resume else
                    "Lis l'issue (gh issue view) et cadre ce travail pour ce produit."))
@@ -1049,6 +1067,11 @@ class ContextIntakes:
 
 def _clean(s, n: int = 4000) -> str:
     return str(s or "").replace("\r", "").strip()[:n]
+
+
+def _bot(author) -> bool:
+    """An issue a bot opened (Renovate's Dependency Dashboard, Dependabot…): GraphQL says Bot, or the login ends in [bot]."""
+    return isinstance(author, dict) and (author.get("__typename") == "Bot" or str(author.get("login") or "").endswith("[bot]"))
 
 
 def _gh_task(ctx: Context, repo: str, n: int) -> str:

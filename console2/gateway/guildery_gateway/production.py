@@ -76,7 +76,7 @@ class IntakeGroupView(View):
 class ContextIntakeView(View):
     context: str
     label: str
-    project: str             # <propriétaire>/<numéro> du projet GitHub
+    project: str             # <propriétaire>/<numéro> du projet GitHub, "" sans projet (toutes les issues ouvertes des dépôts, hors bots)
     read: ContextReadView    # ok, ou en échec (`stale` : les entrées sont celles de `at` ; `failed` : aucune) et pourquoi
     pending: int             # les entrées qu'aucun Go n'a encore lancées : le (n) du bouton
     groups: list[IntakeGroupView]
@@ -339,7 +339,7 @@ def intake_view(context: str, fresh: bool = False) -> ContextIntakeView | None:
                               items=[IntakeItemView(ref=i.ref, repo=i.repo, number=i.number, title=i.title, url=i.url, status=i.status,
                                                     updatedAt=i.updated, card=i.card) for i in items if i.group == g.id])
               for g in ctx.intake.groups]
-    return ContextIntakeView(context=ctx.id, label=ctx.label, project=f"{ctx.intake.owner}/{ctx.intake.number}", read=read,
+    return ContextIntakeView(context=ctx.id, label=ctx.label, project=ctx.intake.project, read=read,
                              pending=sum(1 for i in items if not i.card), groups=groups)
 
 

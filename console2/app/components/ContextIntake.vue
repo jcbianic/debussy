@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Les entrées d'un contexte de production (MAPPING.md § 28) : un bouton « Entrées (n) » sur son board et la modale qui les liste, groupées par
-// leur statut au projet GitHub (« À cadrer », « À reprendre »). Aucune n'est une carte avant son Go : la commande `problem` du contrat,
+// leur statut au projet GitHub (« À cadrer », « À reprendre ») ; sans projet (`project` vide, Tempo), toutes les issues ouvertes de ses dépôts
+// hors bots, en un seul groupe, sans statut. Aucune n'est une carte avant son Go : la commande `problem` du contrat,
 // `description` = la référence de l'entrée, `context` = ce contexte ; le cœur en fait une idée qui suit le flow de self (Cadrage d'abord).
 // Lues au cœur à l'ouverture du board (`GET /api/context/<id>/intake`) ; un contexte sans entrées répond 404 : ni bouton ni modale.
 import type { ContextIntakeView, IntakeGroupView, IntakeItemView } from "../../contract-guildery/production.ts";
@@ -39,6 +40,8 @@ const readText = computed(() => {
 });
 const repoName = (repo: string) => repo.split("/").pop() ?? repo;
 const pendingOf = (g: IntakeGroupView) => g.items.filter((i) => !i.card).length;
+const source = computed(() => (view.value?.project ? `Tes issues du projet ${view.value.project}` : `Les issues ouvertes de ${view.value?.label ?? ""}`));
+const where = computed(() => (view.value?.project ? `Projet ${view.value.project}` : "Issues ouvertes"));   // « hors bots » : dans le chapeau (le titre tient à 390 px)
 
 async function go(group: IntakeGroupView, item: IntakeItemView) {
   if (going.value) return;
@@ -61,22 +64,22 @@ async function go(group: IntakeGroupView, item: IntakeItemView) {
 
 <template>
   <template v-if="view">
-    <UTooltip :text="`Tes issues du projet ${view.project} : un Go en fait une carte`">
+    <UTooltip :text="`${source} : un Go en fait une carte`">
       <UButton icon="i-lucide-inbox" :label="`Entrées (${view.pending})`" color="neutral" variant="soft" data-testid="intake-open" @click="open = true" />
     </UTooltip>
-    <UModal v-model:open="open" :title="`Entrées · ${view.label}`" :description="`Projet ${view.project} · un Go = une carte en Cadrage`" :ui="{ content: 'sm:max-w-2xl' }">
+    <UModal v-model:open="open" :title="`Entrées · ${view.label}`" :description="`${where} · un Go = une carte en Cadrage`" :ui="{ content: 'sm:max-w-2xl' }">
       <template #body>
         <div class="intake">
-          <p class="lead">Tes issues ouvertes de {{ view.project }}, par statut. Aucune n'est sur le board avant ton Go.</p>
+          <p class="lead">{{ view.project ? `Tes issues ouvertes de ${view.project}, par statut.` : `Les issues ouvertes de ${view.label}, hors bots.` }} Aucune n'est sur le board avant ton Go.</p>
           <UAlert v-if="readText" color="warning" variant="subtle" icon="i-lucide-cloud-off" :description="readText" />
           <UAlert v-if="failure" color="error" variant="subtle" icon="i-lucide-triangle-alert" :description="failure" />
           <section v-for="g in view.groups" :key="g.id" :aria-labelledby="`intake-${g.id}`">
-            <h3 :id="`intake-${g.id}`">{{ g.label }} <span class="num">{{ pendingOf(g) }}</span><small>{{ g.statuses.join(" · ") }}</small></h3>
-            <p v-if="!g.items.length" class="empty">Aucune issue {{ g.statuses.join(" ou ") }}.</p>
+            <h3 :id="`intake-${g.id}`">{{ g.label }} <span class="num">{{ pendingOf(g) }}</span><small v-if="g.statuses.length">{{ g.statuses.join(" · ") }}</small></h3>
+            <p v-if="!g.items.length" class="empty">Aucune issue {{ g.statuses.length ? g.statuses.join(" ou ") : "ouverte" }}.</p>
             <ul>
               <li v-for="i in g.items" :key="i.ref" :data-launched="i.card ? '' : undefined">
                 <div class="what">
-                  <p class="ref"><a v-if="i.url" :href="i.url" target="_blank" rel="noopener">{{ repoName(i.repo) }}#{{ i.number }}</a><span v-else>{{ repoName(i.repo) }}#{{ i.number }}</span><span class="st">{{ i.status }}</span></p>
+                  <p class="ref"><a v-if="i.url" :href="i.url" target="_blank" rel="noopener">{{ repoName(i.repo) }}#{{ i.number }}</a><span v-else>{{ repoName(i.repo) }}#{{ i.number }}</span><span v-if="i.status" class="st">{{ i.status }}</span></p>
                   <p class="title">{{ i.title }}</p>
                 </div>
                 <UButton v-if="i.card" :to="`/board/tasks/${i.card}`" size="sm" color="neutral" variant="ghost" icon="i-lucide-arrow-up-right" :label="`Carte ${i.card}`" />
