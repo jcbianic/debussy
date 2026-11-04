@@ -1,12 +1,17 @@
 """Le journal des coupures (journal.py) et /api/health enrichi : une ligne par événement, jamais le contenu d'une requête."""
 import asyncio
+import json
 import re
+from datetime import datetime, timezone
 
+import pytest
 from fastapi.testclient import TestClient
 
 from guildery_gateway import journal, stream
 from guildery_gateway.app import app
 from guildery_gateway.state import SOURCE, Source
+
+from conftest import HOME
 
 STAMP = r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z"
 
@@ -84,3 +89,54 @@ def test_threads_waiting_for_the_snapshot_are_counted():
     src._lock.release()
     t.join(10)
     assert seen == [1] and src.waiting == 0
+
+
+
+@pytest.fixture()
+def events(tmp_path, monkeypatch):
+    """Les incident.core écrits pendant le test, dans un état à lui (jamais l'état partagé de la session), dans l'ordre écrit."""
+    monkeypatch.setattr(journal, "state_home", lambda: tmp_path)
+    return lambda: [e for f in sorted((tmp_path / "memory/log/events").glob("*.jsonl"))
+                    for e in map(json.loads, f.read_text().splitlines()) if e.get("kind") == "incident.core"]
+
+
+def test_slow_requests_over_five_seconds_are_one_incident_core_per_minute_and_path_once_the_minute_is_over(events):
+    t = datetime(2026, 11, 4, 8, 14, 3, tzinfo=timezone.utc).timestamp()
+    box = journal.Incidents()
+    box.add("GET", "/api/host", 11.2, t)
+    box.add("GET", "/api/host", 6.0, t + 20)
+    box.add("GET", "/api/state", 5.5, t + 30)
+    box.flush(t + 40)   # la minute n'est pas finie : rien encore
+    assert events() == []
+    box.add("GET", "/api/host", 7.0, t + 60)   # la minute suivante
+    box.flush(t + 61)
+    got = events()
+    assert [(e["method"], e["path"], e["ms"], e["count"]) for e in got] == [("GET", "/api/host", 11200, 2), ("GET", "/api/state", 5500, 1)]
+    assert got[0]["ts"] == "2026-11-04T09:14:03+01:00"
+    box.flush(None)   # la passerelle s'arrête : la minute ouverte aussi
+    assert [(e["path"], e["count"]) for e in events()[2:]] == [("/api/host", 1)]
+
+
+def test_a_request_over_the_incident_threshold_is_written_when_a_later_request_closes_its_minute(events, monkeypatch):
+    async def ok(scope, receive, send):   # le middleware seul, sur une application minimale : rien du snapshot
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b"{}"})
+    client = TestClient(journal.Journal(ok, source=type("S", (), {"last_compute_s": None, "waiting": 0})()))
+    t = datetime(2026, 11, 4, 9, 0, 0, tzinfo=timezone.utc).timestamp()
+    clock = iter([t, t + 100])
+    monkeypatch.setattr(journal, "INCIDENT_S", 0)
+    monkeypatch.setattr(journal, "clock", lambda: next(clock))
+    client.get("/api/host?secret=hunter2")
+    assert events() == []
+    monkeypatch.setattr(journal, "INCIDENT_S", 1e9)   # la requête suivante est rapide : elle ne fait que clore la minute
+    client.get("/api/health")
+    (e,) = events()
+    assert (e["method"], e["path"], e["count"]) == ("GET", "/api/host", 1) and e["ms"] >= 0 and "hunter2" not in json.dumps(e)
+
+
+def test_an_unwritable_ledger_is_a_warn_line_never_an_error(capsys, monkeypatch):
+    monkeypatch.setattr(journal, "state_home", lambda: HOME / "nope" / "\0")
+    box = journal.Incidents()
+    box.add("GET", "/api/host", 6.0, 0)
+    box.flush(None)
+    assert any(" warn incident what=incident.core non écrit" in l for l in lines(capsys))

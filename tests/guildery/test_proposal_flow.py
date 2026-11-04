@@ -440,6 +440,41 @@ class Advance(Case):
         with self.assertRaises(FlowRefused):
             self.flow.advance("d1", auto=True)
 
+    def incidents(self):
+        f = self.home / f"memory/log/events/{DAY}.jsonl"
+        return [e for e in map(json.loads, f.read_text().splitlines())] if f.exists() else []
+
+    def test_play_on_a_stalled_idea_is_an_incident_card_event_the_ledger_still_reads(self):
+        self.old_idea("d1", minutes=30)
+        mid = self.flow.advance("d1")
+        (e,) = self.incidents()
+        self.assertEqual(e, {"ts": NOW.isoformat(timespec="seconds"), "kind": "incident.card", "card": "d1", "step": "framing",
+                             "since": self.card("d1")["dropped_at"], "wait_s": 3600, "by": "director", "unblocked": "idea re-sent to AIOps",
+                             "message": mid, "tries": 1})
+        self.assertEqual(self.flow.landings(), {})   # an incident is not a landing, and reading the events does not trip on it
+        self.assertEqual(self.card("d1")["stage"], "dropped")
+
+    def test_the_ticks_relaunch_of_a_go_nobody_works_on_waits_since_its_failed_run(self):
+        self.proposal("d2")
+        self.answer("d2", "go", at=ago(minutes=70))
+        self.session("s2", "improve-d2", "failed", started=60, ended=50)
+        self.flow.advance("d2", auto=True)
+        (e,) = self.incidents()
+        self.assertEqual((e["card"], e["step"], e["wait_s"], e["by"], e["unblocked"]), ("d2", "go-sent", 3000, "tick", "maestro told"))
+        self.assertNotIn("tries", e)
+
+    def test_a_refused_play_is_no_incident_and_an_unwritable_ledger_keeps_the_message(self):
+        self.old_idea("d1", minutes=30)
+        self.put("runtime/sessions/s1.json", {"id": "s1", "role": "dept-ops", "status": "running", "thread": "proposal-d1", "started_at": ago(minutes=2)})
+        with self.assertRaises(FlowRefused):
+            self.flow.advance("d1")
+        self.assertEqual(self.incidents(), [])
+        self.old_idea("d5", minutes=30)
+        self.put("memory/log/events", "not a folder")   # the event cannot be written
+        mid = self.flow.advance("d5")
+        self.assertEqual([m["message_id"] for m, _ in self.sent()], [mid])
+        self.assertEqual([w[0] for w in self.warned], ["incident.card not written"])
+
 
 class Landings(Case):
     def test_events_by_branch_oldest_first_and_only_land_kinds(self):

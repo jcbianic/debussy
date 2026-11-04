@@ -20,7 +20,7 @@ Write only the two files named under *Week*.
 ## The week in numbers
 <the stats that matter: cost by session family and its share, cost per merged
 PR, review rounds per PR, governor wakes per Director message, reply latency,
-quota used vs allowed, holds, failures>
+quota used vs allowed, holds, failures, incidents by cause (incident.*)>
 
 ## What worked
 <2–4 bullets, with evidence>
@@ -90,6 +90,16 @@ grounds the proposal; `proof` is the change's own.
   under *Earlier proposals*, all sources, with the Director's answers):
   dropped, framed or building, or closed / put on hold by him,
   unless the evidence is new — then say what is new.
+- **Incidents.** The events `incident.*` are the week's blockages:
+  `incident.card` (a stalled card set moving again: `card`, `step`, `wait_s`,
+  `by` tick or director, `unblocked`) and `incident.core` (requests of the
+  console's gateway over 5 s, one event per minute and path: `method`,
+  `path`, `ms` the worst, `count`). Count them by cause (`incident.card` by
+  `step` and `by`, `incident.core` by `path`) in the review's numbers. A cause
+  that comes back (seen on ≥ 2 days, or ≥ 5 events) earns **one proposal**
+  among the 1–4, its counts as evidence, the mechanism read in the code
+  (the step that stalls, the endpoint that is slow), unless the board already
+  holds it. No `incident.*` this week: say so in one line.
 - **Console usage.** *Console usage (computed)* shows how the Director uses the
   console (views and dwell time, bounces, rage clicks, API errors,
   back-and-forth between tabs). When it earns it, you may add **at most one**

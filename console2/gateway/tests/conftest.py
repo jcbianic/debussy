@@ -210,6 +210,15 @@ def no_real_tick(monkeypatch):
     monkeypatch.setattr(release_cmd_switch, "HOST", FakeHost())
 
 
+@pytest.fixture(autouse=True)
+def no_core_incident(monkeypatch):
+    """Jamais d'incident.core dans l'état partagé : une requête de plus de 5 s sous la charge d'un bin/test, mise en attente par le
+    journal, était écrite à la requête suivante, celle d'un autre test, dont l'état devait rester intact. test_journal les teste à part."""
+    from guildery_gateway import journal
+    monkeypatch.setattr(journal, "INCIDENT_S", float("inf"))
+    monkeypatch.setattr(journal, "INCIDENTS", journal.Incidents())
+
+
 @pytest.fixture(scope="session")
 def state_home() -> Path:
     return HOME

@@ -109,6 +109,26 @@ class Chores(Pass):
         self.beat(dry=True, followup=True).step("framing")
         self.assertEqual(self.dry_lines(), ["3'' framing: skipped (--followup)"])
 
+    def test_the_ticks_relaunch_of_a_stalled_idea_is_an_incident_card_and_stops_after_three_tries(self):
+        from guildery.repository.git import Git
+        from guildery.repository.settings import Settings
+        from guildery.service.heartbeat import relaunch_stalled
+        from guildery.service.proposal_flow import ProposalFlow
+        self.beat()
+        for pid, sends in (("2026-11-03-d1", 1), ("2026-11-03-d2", 4)):   # d2: sent once, re-sent three times already
+            for i in range(sends):
+                at = (NOW - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+                f = self.home / f"bridge/inbox/processed/idea-{pid}-{i}.md"
+                f.write_text(f"---\nfrom: director\nat: {at}\nidea: {pid}\nthread: proposal-{pid}\n---\nMon idée\n")
+                os.utime(f, (NOW.timestamp() - 1800 + i, NOW.timestamp() - 1800 + i))
+        flow = ProposalFlow(self.home, self.store, Settings.load(self.home, {}, now=NOW.timestamp()), Git(self.home), lambda repo: None,
+                            clock=lambda: NOW)
+        self.assertEqual(relaunch_stalled(flow), ["2026-11-03-d1"])
+        events = [json.loads(l) for l in (self.home / "memory/log/events/2026-11-03.jsonl").read_text().splitlines()]
+        (e,) = [x for x in events if x["kind"] == "incident.card"]
+        self.assertEqual({k: e[k] for k in ("card", "step", "wait_s", "by", "unblocked", "tries")},
+                         {"card": "2026-11-03-d1", "step": "framing", "wait_s": 3600, "by": "tick", "unblocked": "idea re-sent to AIOps", "tries": 1})
+
     def approve(self, name="ap.md", **meta):
         m = {"verdict": "approve", "pr": "12", "thread": "t1", "message_id": "m1", **meta}
         head = "".join(f"{k}: {v}\n" for k, v in m.items())

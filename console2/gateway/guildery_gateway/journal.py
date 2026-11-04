@@ -8,6 +8,12 @@ le contenu d'une requête (ni corps, ni en-têtes, ni chaîne de requête : mét
 
 Le contexte de chaque ligne (`recompute_ms`, `waiting`, `threads`) est celui du snapshot au moment de l'événement : si le cœur « n'est pas
 joignable » pendant qu'un recalcul de plusieurs secondes tient le verrou, on le voit d'ici.
+
+Au-delà de INCIDENT_S (5 s), une requête est aussi un incident du cœur (proposition 2026-11-03-d14) : un événement `incident.core` dans
+memory/log/events de l'état servi, que la rétro hebdomadaire lit. Regroupé par minute : un événement par minute et par chemin (le premier
+instant, `count`, la pire durée `ms`), écrit quand la minute est passée (à la requête suivante) ou à l'arrêt.
+
+    {"ts": "2026-11-04T09:14:03+01:00", "kind": "incident.core", "method": "GET", "path": "/api/host", "ms": 11204, "count": 3}
 """
 from __future__ import annotations
 
@@ -18,10 +24,14 @@ import threading
 import time
 from datetime import datetime, timezone
 
-from .paths import CODE_ROOT
+from guildery.repository.state_store import StateStore
+
+from .paths import CODE_ROOT, state_home
 from .models import CONTRACT_VERSION
 
 SLOW_S = 1.5
+INCIDENT_S = 5.0
+clock = time.time   # l'horloge des minutes d'incident (epoch s)
 STARTED = time.monotonic()
 
 
@@ -58,7 +68,39 @@ def started(source) -> None:
 
 
 def stopped(source) -> None:
+    INCIDENTS.flush(None)
     emit("stop", pid=os.getpid(), version=version(), contract=CONTRACT_VERSION, uptime_s=round(time.monotonic() - STARTED), **context(source))
+
+
+class Incidents:
+    """Les requêtes au-delà de INCIDENT_S, regroupées par minute et par chemin, en attente de leur événement incident.core. `flush(now)`
+    écrit les minutes passées avant `now` (epoch s ; None : toutes). Jamais une exception : un événement non écrit est une ligne `warn`."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._open: dict[tuple[int, str, str], list] = {}   # (minute, méthode, chemin) -> [premier instant, nombre, pire ms]
+
+    def add(self, method: str, path: str, took_s: float, now: float) -> None:
+        with self._lock:
+            hit = self._open.setdefault((int(now // 60), method, path), [now, 0, 0])
+            hit[1] += 1
+            hit[2] = max(hit[2], round(took_s * 1000))
+
+    def flush(self, now: float | None) -> None:
+        with self._lock:
+            due = [k for k in self._open if now is None or k[0] < int(now // 60)]
+            done = [(k, self._open.pop(k)) for k in sorted(due)]
+        if not done:
+            return
+        try:
+            store = StateStore(state_home())
+            for (_, method, path), (first, count, ms) in done:
+                store.log("incident.core", when=datetime.fromtimestamp(first, timezone.utc), method=method, path=path, ms=ms, count=count)
+        except Exception as e:   # noqa: BLE001
+            emit("warn", "incident", what=f"incident.core non écrit : {type(e).__name__}: {e}"[:200])
+
+
+INCIDENTS = Incidents()
 
 
 class Journal:
@@ -90,3 +132,7 @@ class Journal:
         took = first[0] if first and scope["path"] == self.STREAM else time.monotonic() - t0
         if took > SLOW_S:
             emit("slow", what, status=status[0] or None, ms=round(took * 1000), **context(self.source))
+        now = clock()
+        if took > INCIDENT_S:
+            INCIDENTS.add(scope["method"], scope["path"], took, now)
+        INCIDENTS.flush(now)

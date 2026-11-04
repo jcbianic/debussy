@@ -342,8 +342,8 @@ class ProposalFlow:
     def advance(self, card_id: str, *, auto: bool = False) -> str:
         """The Director wants this card to move (« play »; `auto`: the tick says so for a stalled idea). Idea not framed and nobody framing it: re-sent to AIOps. Go given,
         no session on it (a failed run, a branch held): the maestro is told in the card's unblock thread. Returns the
-        message id. FlowRefused when the card is unknown, paused, or has nothing to advance (waits for his verdict, a session
-        runs, queued for the pool, a production-context card, over)."""
+        message id; each restart is an incident.card event (_incident). FlowRefused when the card is unknown, paused, or has
+        nothing to advance (waits for his verdict, a session runs, queued for the pool, a production-context card, over)."""
         with self._lock:
             found = next(((c, f) for c, f in self._cards() if c.id == card_id), None) if len(card_id) <= ID_MAX else None
             if found is None:
@@ -356,17 +356,36 @@ class ProposalFlow:
                 if st is Stage.DROPPED:
                     if self._framing_runs(card_id):
                         raise FlowRefused("conflict", "AIOps cadre déjà cette idée : une session y travaille")
-                    return self._send_idea(card_id, card["idea"], card["context"], lead=f"(Relancée par {'le tick' if auto else 'le Directeur'} : aucune session de cadrage n'a abouti.)\n\n")
+                    mid = self._send_idea(card_id, card["idea"], card["context"], lead=f"(Relancée par {'le tick' if auto else 'le Directeur'} : aucune session de cadrage n'a abouti.)\n\n")
+                    stall = card.get("framing_stall")
+                    self._incident(card, (stall or {}).get("since") or card.get("dropped_at") or card["since"], auto, "idea re-sent to AIOps", mid,
+                                   **({"tries": stall["tries"] + 1} if stall else {}))
+                    return mid
                 if st is Stage.GO_SENT and not card["context"] and not facts.queued:
-                    return self._write_inbox({"to": "governor", "channel": "console", "thread": f"unblock-card-proposal-{card_id}"},
-                                             f"[Débloquer · {card_id}] Je veux que cette carte avance : elle a son Go et aucune session n'y travaille. "
-                                             "Regarde ce qui la retient et relance-la, ou dis-moi le geste qui est à moi.")
+                    mid = self._write_inbox({"to": "governor", "channel": "console", "thread": f"unblock-card-proposal-{card_id}"},
+                                            f"[Débloquer · {card_id}] Je veux que cette carte avance : elle a son Go et aucune session n'y travaille. "
+                                            "Regarde ce qui la retient et relance-la, ou dis-moi le geste qui est à moi.")
+                    since = max(filter(None, (facts.answer_at, facts.run and facts.run.ended_at)), default=None)   # its last move
+                    self._incident(card, since.isoformat(timespec="seconds") if since else None, auto, "maestro told", mid)
+                    return mid
             except OSError as e:
                 raise FlowRefused("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}") from e
             raise FlowRefused("conflict", {
                 Stage.FRAMED: "elle attend ton verdict", Stage.VALIDATE: "elle attend ton verdict",
                 Stage.BUILDING: "une session y travaille déjà", Stage.GO_SENT: "elle est dans la file d'attente du pool, ou d'un contexte de production : rien à relancer ici",
             }.get(st, "elle n'a plus rien à avancer"))
+
+    def _incident(self, card: Card, since: str | None, auto: bool, unblocked: str, mid: str, **extra: Any) -> None:
+        """The event incident.card of a stalled card set moving again (proposal 2026-11-03-d14): the card, its step, how long it
+        waited (`wait_s` from `since`, its last move), who restarted it (`by`: tick or director) and how (`unblocked`), the message
+        written. The weekly retro reads incident.*; an event that cannot be written never undoes the message already sent."""
+        at = moment.parse(since) if since else None
+        wait = max(0, int((self._clock() - at).total_seconds())) if at else None
+        try:
+            self._store.log("incident.card", card=card.id, step=card.step, since=since, wait_s=wait, by="tick" if auto else "director",
+                            unblocked=unblocked, message=mid, **extra)
+        except (OSError, TypeError, ValueError) as e:
+            self._warn("incident.card not written", card=card.id, error=str(getattr(e, "strerror", None) or e))
 
     def landings(self, card_id: str | None = None) -> dict[str, list[dict]]:
         """The land.* events of bin/land (land.ok, land.refused, land.held, land.approved), oldest first, by branch

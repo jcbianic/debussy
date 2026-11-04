@@ -36,7 +36,7 @@ from guildery.service import (_tick_chores, _tick_drive, _tick_gate, _tick_land,
                               _tick_turns)
 from guildery.service._tick_pass import STOP, Pass, Ports
 
-__all__ = ["Heartbeat", "STOP"]
+__all__ = ["Heartbeat", "STOP", "relaunch_stalled"]
 
 _STEPS: dict[str, Callable] = {
     "reconcile": _tick_messages.reconcile, "observe": _tick_messages.observe, "verify": _tick_messages.verify,
@@ -142,17 +142,8 @@ class Heartbeat:
             return InstanceLink.open(code, env).review_prs()
 
         def framing() -> list:
-            from guildery.service.proposal_flow import FRAMING_AUTO_TRIES, FlowRefused, ProposalFlow
-            flow = ProposalFlow.for_tree(home, store, settings, warn=lambda what, **f: warn(f"{what} {f}"))
-            sent = []
-            for card in flow.board():
-                if (stall := card.get("framing_stall")) and stall["tries"] < FRAMING_AUTO_TRIES:
-                    try:
-                        flow.advance(card.id, auto=True)
-                    except FlowRefused:   # improvement paused, or a session of AIOps started since
-                        continue
-                    sent.append(card.id)
-            return sent
+            from guildery.service.proposal_flow import ProposalFlow
+            return relaunch_stalled(ProposalFlow.for_tree(home, store, settings, warn=lambda what, **f: warn(f"{what} {f}")))
 
         def stacks():
             from guildery.service.stacks import Stacks
@@ -240,6 +231,21 @@ class Heartbeat:
 
     def exports(self) -> str:
         return self._p.shell_vars()
+
+
+def relaunch_stalled(flow) -> list[str]:
+    """Step 3'' framing: each idea of the board stalled at framing, re-sent fewer than FRAMING_AUTO_TRIES times, goes back to
+    AIOps (ProposalFlow.advance, auto); each re-send is an incident.card event (by: tick). Returns the ids re-sent."""
+    from guildery.service.proposal_flow import FRAMING_AUTO_TRIES, FlowRefused
+    sent = []
+    for card in flow.board():
+        if (stall := card.get("framing_stall")) and stall["tries"] < FRAMING_AUTO_TRIES:
+            try:
+                flow.advance(card.id, auto=True)
+            except FlowRefused:   # improvement paused, or a session of AIOps started since
+                continue
+            sent.append(card.id)
+    return sent
 
 
 def _git(home: Path):
