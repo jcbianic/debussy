@@ -20,6 +20,7 @@ from . import quota as quota_mod
 from . import stats as stats_mod
 from . import releases as rel_mod
 from . import sessions as sess_mod
+from . import exchanges as exchanges_mod
 from . import flow
 from . import mail as mail_mod
 from . import sidebar as sidebar_mod
@@ -35,7 +36,7 @@ from .steps import STEPS, adjusting, entered_at, pr_of, step_of
 SELF = "self"
 UNSORTED = "À classer"   # le mot de la v1 pour une carte sans thème (bridge/console/selfimprove.js) ; sans lui, la console devine un sujet d'après le titre
 # Ce que cette passerelle sert (le reste de FUTURE_FEATURES est `unavailable`). A4 y ajoute ce qu'il sert.
-PRODUCED: set[str] = {"themes", "host", "sessions", "card-diff", "card-comments", "card-thread", "card-metrics", "card-visual", "card-proto", "card-deliverables", "card-postmortem", "card-usage", "card-questions", "consumption", "settings-read"}
+PRODUCED: set[str] = {"themes", "host", "sessions", "card-diff", "card-comments", "card-thread", "card-metrics", "card-visual", "card-proto", "card-deliverables", "card-exchanges", "card-postmortem", "card-usage", "card-questions", "consumption", "settings-read"}
 CAPABILITIES: list[str] = list(commands.SERVED)   # ce que commands.py sert (verdict, close, problem, later, comment, retry, answer) ; tout autre kind répond « unsupported »
 BRAND_ICON = "/api/brand/icon"   # servi par app.py : le logo de la v1
 
@@ -130,6 +131,7 @@ def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, l
     stable = {k: v for k, v in c.items() if k != "age_h"} | {
         "_land": [(e["ts"], e["kind"]) for e in (lands or {}).get(f"improve-{c['id']}", [])],
         "_landing": (landing_marks or {}).get(f"improve-{c['id']}"),
+        "_journal": exchanges_mod.fingerprint(c["id"]),
         "_thread": thread_mod.fingerprint((threads or {}).get(c["id"], [])),
         "_pr": (p.step, p.at, p.url) if (p := pr_of(c)) else None}
     out["rev"] = hashlib.sha1(json.dumps(stable, sort_keys=True, default=str).encode()).hexdigest()[:16]
@@ -246,7 +248,7 @@ class Source:
         instance_dir = Path(flow.settings().get("INSTANCE_DIR") or home)
         h = hashlib.sha1()
         for part in (_scan(home / "bridge/inbox", True), _scan(home / "bridge/outbox", True), _scan(home / "runtime/sessions"),
-                     _scan(home / "memory/log/proposals"), _scan(home / "memory/log/events"),
+                     _scan(home / "memory/log/proposals"), _scan(home / "memory/log/cards"), _scan(home / "memory/log/events"),
                      _scan(home / "runtime/improve-queue"), _scan(home / "bridge/review"), _scan(home / "departments", only_dirs=True),
                      _scan(home / "operating"), _scan(home / "runtime/landing"), _stat(home / "runtime/usage.json"), _scan(instance_dir / "contexts"),
                      _stat(instance_dir / sidebar_mod.FILE),

@@ -1,4 +1,4 @@
-import type { CardTestQueue, DeliveryDetailView, DiffLineView, FollowupKind, MetricView, PostmortemOutcome, ProofVariantView, QuestionOptionView } from "@contract";
+import type { CardTestQueue, DeliveryDetailView, ExchangesView, DiffLineView, FollowupKind, MetricView, PostmortemOutcome, ProofVariantView, QuestionOptionView } from "@contract";
 export type Context = string;
 export type StepId = "framing" | "awaiting-verdict" | "building" | "review" | "landing" | "delivered" | "rejected" | "closed";
 export type Step = { id: StepId; label: string; hint: string };
@@ -217,6 +217,7 @@ export type CardDetail = {
     delivery?: DeliveryDetailView;        // itérations de build, review, atterrissage, arrêt
     deliveryMin?: number;                 // délai de livraison de la carte (du go à l'atterrissage)
     postmortem?: PostmortemDisplay;       // présent pour toute carte livrée (`card-postmortem`)
+    exchanges?: ExchangesView;            // le fil d'une carte orchestrée (`card-exchanges`) ; absent pour toute autre
   };
   steps: StepMetric[];                    // toutes les étapes du flux, dans l'ordre (hors « rejected »)
   questions: CardQuestion[];

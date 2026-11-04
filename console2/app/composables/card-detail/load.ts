@@ -5,6 +5,7 @@ import { detailFor } from "~/data/detail";
 import type { CardDetailView } from "@contract";
 import { reducedDetail } from "~/utils/cardGuard";
 import { proofUrl, toCardDetail } from "~/utils/cardView";
+import { rowsOf, type ExchangeRow } from "~/utils/exchanges";
 import type { Card, CardDetail, Step } from "~/data/types";
 
 const CLOSED = ["delivered", "rejected"];
@@ -98,4 +99,11 @@ export function useCardDeliverables(id: ComputedRef<string>) {
     const src = proofUrl(f.url, id.value);
     return src ? [{ id: f.id, name: f.name, kind: f.kind, source: f.source, src, at: f.at }] : [];
   }));
+}
+
+// Les échanges d'une carte orchestrée (`card-exchanges`) : son journal, lu du détail déjà chargé (même état que useCardLoad). Une URL de preuve hors
+// de la route `artifact` de la carte est écartée (rowsOf) ; [] en démo mock, pour une carte classique ou sans journal : pas d'onglet.
+export function useCardExchanges(id: ComputedRef<string>) {
+  const core = useState<Record<string, CoreEntry>>("card-core", () => ({}));
+  return computed<ExchangeRow[]>(() => rowsOf(core.value[id.value]?.view?.exchanges, id.value));
 }

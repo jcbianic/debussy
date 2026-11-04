@@ -5,7 +5,7 @@ les ont dans leur enregistrement (MAPPING.md § 10, ligne 25). `diff` : celui de
 sa validation, celui des commits atterris une fois livrée (diffs.py) ; `comments` : les retours envoyés sur ce diff (MAPPING.md § 12, lignes
 19 et 29) ; `questions` : celles du fichier de cadrage, leur réponse lue du fil de la carte, et les répondues que le recadrage a retirées, lues du fil (MAPPING.md § 12, ligne 28) ; `proto` : les écrans
 du prototype déposés avant le Go (bridge/review/improve-<id>-proto-<écran>.png, `card-proto`) ; `deliverables` : ce que sa session a déposé hors
-paires, prototype et légendes, sa note de preuve et le rapport de l'étude (`card-deliverables`). Absent : pistes, preuves (`unavailable` le dit).
+paires, prototype et légendes, sa note de preuve et le rapport de l'étude (`card-deliverables`) ; `exchanges` : le fil du journal d'une carte orchestrée (exchanges.py, `card-exchanges`). Absent : pistes, preuves (`unavailable` le dit).
 """
 from __future__ import annotations
 
@@ -267,10 +267,10 @@ def answered_in_thread(msgs: list[dict]) -> dict[str, dict]:
     return out
 
 
-def questions_of(task: str, msgs: list[dict], version: int) -> list[CardQuestionView] | None:
+def questions_of(task: str, msgs: list[dict], version: int, answers: dict[str, dict] | None = None) -> list[CardQuestionView] | None:
     """Les questions du cadrage, chacune « answered » dès qu'une réponse du Director est dans le fil, puis celles que le recadrage a retirées,
     répondues, lues du fil ; None sans question."""
-    got = answers_of(msgs)
+    got = answers if answers is not None else answers_of(msgs)   # carte orchestrée : les réponses sont celles du journal
     out = []
     for q in framed_questions(task):
         a = got.get(q["id"])
@@ -407,7 +407,10 @@ def deliverables_of(raw: dict) -> DeliverablesView | None:
 
 def card_detail(raw: dict, sess: list[dict], card: CardView, msgs: list[dict] | None = None, cards: list[dict] | None = None) -> CardDetailView:
     """`raw` : la carte de improvements() ; `sess` : sessions() de la même lecture ; `card` : sa CardView du snapshot (rev, deliveryMs)."""
+    from . import exchanges as exchanges_mod   # exchanges lit detail (cadrage, types de livrables) : import tardif
     now = datetime.now(timezone.utc)
+    exchanges_view = exchanges_mod.exchanges_of(raw["id"])
+    answers = exchanges_mod.journal_answers(exchanges_mod.thread_of(raw["id"]) or []) if exchanges_view else None
     cur = step_of(raw, msgs)
     adj = adjusting(raw, msgs) if cur == FRAMING else None
     runs = sorted((s for s in sess_mod.exposed(sess) if sess_mod.task_of(s["role"]) == raw["id"]), key=lambda s: landing.ts(s.get("started_at")) or now)
@@ -422,7 +425,7 @@ def card_detail(raw: dict, sess: list[dict], card: CardView, msgs: list[dict] | 
         task=raw["id"], rev=card.rev or "", at=iso(now), description=card.description, deliveryMs=card.deliveryMs,
         steps=steps, journal=_journal(raw, runs, cur, evs), delivery=_delivery(raw, runs, evs),
         thread=thread_mod.entries(msgs or []) or None,
-        questions=questions_of(raw["id"], msgs or [], card.framing.version if card.framing else 1),
-        diff=diff, comments=diffs.comments_of(raw["id"], runs), metrics=metrics_mod.metrics_of(raw, runs, diff if diff and diff.source == "landed" else None, cards or [raw], sess), visual=visual_of(raw), proto=proto_of(raw), deliverables=deliverables_of(raw), postmortem=_postmortem(raw, runs, card),
+        questions=questions_of(raw["id"], msgs or [], card.framing.version if card.framing else 1, answers),
+        diff=diff, comments=diffs.comments_of(raw["id"], runs), metrics=metrics_mod.metrics_of(raw, runs, diff if diff and diff.source == "landed" else None, cards or [raw], sess), visual=visual_of(raw), proto=proto_of(raw), deliverables=deliverables_of(raw), exchanges=exchanges_view, postmortem=_postmortem(raw, runs, card),
         sessions=CardSessionsView(nodes=nodes, edges=[]), usage=usage,
     )

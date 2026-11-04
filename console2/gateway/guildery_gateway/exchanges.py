@@ -1,0 +1,134 @@
+"""Les échanges d'une carte orchestrée (`card-exchanges`, LOCAL-PATCHES.md n° 9) : son journal, memory/log/cards/<id>.jsonl, lu en
+lecture seule par guildery.service.card_journal.CardJournal (`journals`, `thread` : jamais `record`), et servi en `CardDetailView.exchanges`.
+Une ligne du journal donne une `ExchangeView`, dans l'ordre du fichier. Rien ici n'écrit : les gestes du Director passent par la session de la carte."""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+from guildery.domain.card_log import Journal
+from guildery.service.card_journal import CARDS_DIR, CardJournal, CardRefused
+
+from . import detail
+from .models import (
+    ExchangeAnswerView, ExchangeAskView, ExchangeOptionView, ExchangeProofView, ExchangesView, ExchangeView, QuestionRecommendationView,
+)
+from .paths import CODE_ROOT, state_home
+
+ENTRIES_MAX = 400   # les plus récentes : le fil d'une longue carte reste léger
+NOTE = "note"       # la note de preuve, sous la route `artifact` de la carte (detail.NOTE)
+VERDICT_WORD = {"go": "Go", "reframe": "Ajuster", "close": "Rejeter", "later": "Pas maintenant", "validate": "Valider", "refuse": "Refuser"}
+
+
+def service() -> CardJournal:
+    """Le journal de l'état lu, reconstruit à chaque appel (la conf se relit), comme sessions.service()."""
+    home = state_home()
+    return CardJournal.for_tree(CODE_ROOT, {**os.environ, "GUILDERY_HOME": str(home)})
+
+
+def orchestrated() -> dict[str, Journal]:
+    """Les cartes dont le journal est en mode orchestrated ; {} sur toute erreur (la fiche reste lisible)."""
+    try:
+        return {k: j for k, j in service().journals().items() if j.mode == "orchestrated"}
+    except Exception:
+        return {}
+
+
+def thread_of(task: str) -> list[dict] | None:
+    try:
+        return service().thread(task)
+    except (CardRefused, OSError):
+        return None
+
+
+def fingerprint(task: str) -> tuple | None:
+    """(mtime_ns, taille) du journal : une ligne de plus change le `rev` de la carte, la fiche se relit."""
+    try:
+        st = (state_home() / CARDS_DIR / f"{task}.jsonl").stat()
+    except OSError:
+        return None
+    return (st.st_mtime_ns, st.st_size)
+
+
+def journal_answers(entries: list[dict]) -> dict[str, dict]:
+    """La dernière réponse du Director à chaque question (cadrage ou ask), lue des lignes `answer{question}` : {qid: {optionId?, text?, at}}."""
+    out: dict[str, dict] = {}
+    for e in entries:
+        if e.get("kind") == "answer" and e.get("question"):
+            out[e["question"]] = {"optionId": e.get("option"), "text": e.get("text") or None, "at": e["at"]}
+    return out
+
+
+def _answer(e: dict) -> ExchangeAnswerView:
+    return ExchangeAnswerView(verdict=e.get("verdict"), question=e.get("question"), optionId=e.get("option"), text=e.get("text") or None, at=e["at"])
+
+
+def _proof(task: str, e: dict) -> ExchangeProofView | None:
+    name = str(e["file"]).rsplit("/", 1)[-1]
+    kind = detail.DELIVERABLE_KIND.get(Path(name).suffix.lower())
+    if not kind:
+        return None
+    return ExchangeProofView(name=name, url=f"/api/card/{task}/artifact/{NOTE if e['note'] else name}", kind=kind, note=e["note"], caption=e.get("caption") or None)
+
+
+def _ask(e: dict, later: list[dict]) -> ExchangeAskView:
+    """Une `ask` : ouverte tant qu'aucune réponse ne la suit (`answer{question}`, ou `answer{verdict validate|refuse}` pour une validation)."""
+    hit = next((a for a in later if a.get("kind") == "answer" and (a.get("verdict") in ("validate", "refuse") if e["validate"] else a.get("question") == e["id"])), None)
+    rec = e["recommendation"]
+    return ExchangeAskView(
+        id=e["id"], text=e["text"], options=[ExchangeOptionView(id=o["id"], label=o["label"]) for o in e["options"]],
+        recommendation=QuestionRecommendationView(optionId=rec["option"], why=rec["why"]), validate_=e["validate"],
+        status="answered" if hit else "open", answer=_answer(hit) if hit else None)
+
+
+def _frame_asks(task: str, e: dict, answers: dict[str, dict]) -> list[ExchangeAskView]:
+    out = []
+    for q in detail.framed_questions(task):
+        if q["id"] not in e["questions"]:
+            continue
+        a = answers.get(q["id"])
+        out.append(ExchangeAskView(
+            id=q["id"], text=q["text"].strip(), context=(q.get("context") or "").strip() or None,
+            options=[ExchangeOptionView(id=o["id"], label=o["label"].strip()) for o in q["options"]],
+            recommendation=QuestionRecommendationView(optionId=q["recommendation"]["option"], why=q["recommendation"]["why"].strip()),
+            status="answered" if a else "open",
+            answer=ExchangeAnswerView(question=q["id"], optionId=a["optionId"], text=a["text"], at=a["at"]) if a else None))
+    return out
+
+
+def _view(task: str, rank: int, e: dict, later: list[dict], answers: dict[str, dict]) -> ExchangeView | None:
+    kind = e["kind"]
+    out = dict(id=f"{e['at']}:{rank}", at=e["at"], kind=kind, **{"from": e["from"]})
+    if kind == "armed":
+        out["text"] = e["idea"]
+    elif kind == "say":
+        out |= {"say": e["type"], "text": e["text"]}
+    elif kind == "frame":
+        out |= {"title": e["title"], "asks": _frame_asks(task, e, answers)}
+    elif kind == "ask":
+        out["ask"] = _ask(e, later)
+    elif kind == "answer":
+        out["answer"] = _answer(e)
+    elif kind == "phase":
+        out["label"] = e["label"]
+    elif kind == "proof":
+        if not (proof := _proof(task, e)):
+            return None
+        out["proof"] = proof
+    elif kind == "build":
+        out["text"] = e["worktree"]
+    elif kind == "blocked":
+        out["text"] = e["why"]
+    return ExchangeView(**out)
+
+
+def exchanges_of(task: str) -> ExchangesView | None:
+    """Le fil de la carte ; None sans journal, en mode classic, ou refusé (CardRefused)."""
+    j = orchestrated().get(task)
+    entries = thread_of(task) if j else None
+    if j is None or entries is None:
+        return None
+    answers = journal_answers(entries)
+    rows = [v for n, e in enumerate(entries) if (v := _view(task, n, e, entries[n + 1:], answers))]
+    return ExchangesView(phase=j.phase or None, awaiting=j.awaiting == "director", validating=j.validating, ready=j.ready,
+                         blocked=j.blocked or None, openQuestions=list(j.open_questions), entries=rows[-ENTRIES_MAX:])

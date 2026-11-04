@@ -17,6 +17,7 @@ FUTURE_FEATURES = (
     "card-usage", "card-diff", "card-runs", "card-metrics", "card-questions", "card-comments", "card-thread", "card-pistes", "card-visual", "card-postmortem",
     "card-proto",
     "card-deliverables",
+    "card-exchanges",
     "consumption",
     *SETTINGS_FEATURES,
 )
@@ -572,6 +573,66 @@ class DeliverablesView(View):
     files: list[DeliverableView]
 
 
+class ExchangeOptionView(View):
+    id: str
+    label: str
+
+
+class ExchangeAnswerView(View):
+    """Ce que le Director a répondu (une ligne `answer` du journal) : un verdict, une option d'une question, un texte."""
+    verdict: Literal["go", "later", "reframe", "close", "validate", "refuse"] | None = None
+    question: str | None = None
+    optionId: str | None = None
+    text: str | None = None
+    at: str
+
+
+class ExchangeAskView(View):
+    id: str
+    text: str
+    context: str | None = None
+    options: list[ExchangeOptionView]
+    recommendation: QuestionRecommendationView | None = None
+    validate_: bool = Field(False, alias="validate")   # `validate` masquerait BaseModel.validate
+    status: Literal["open", "answered"]
+    answer: ExchangeAnswerView | None = None
+
+
+class ExchangeProofView(View):
+    name: str
+    url: str
+    kind: Literal["image", "video", "text"]
+    note: bool
+    caption: str | None = None
+
+
+class ExchangeView(View):
+    """Une ligne du journal de la carte (memory/log/cards/<id>.jsonl), dans l'ordre du fichier. `id` : `<at>:<rang>`."""
+    id: str
+    at: str
+    kind: Literal["armed", "say", "frame", "ask", "answer", "phase", "proof", "build", "ready", "blocked"]
+    from_: Literal["orchestrator", "director", "engine"] = Field(alias="from")   # `from` est un mot réservé de Python
+    say: Literal["update", "plan", "cadrage"] | None = None
+    text: str | None = None
+    title: str | None = None
+    asks: list[ExchangeAskView] | None = None
+    ask: ExchangeAskView | None = None
+    answer: ExchangeAnswerView | None = None
+    label: str | None = None
+    proof: ExchangeProofView | None = None
+
+
+class ExchangesView(View):
+    """Le fil d'une carte orchestrée (`card-exchanges`, LOCAL-PATCHES.md n° 9) : le journal lu, jamais écrit ici."""
+    phase: str | None = None
+    awaiting: bool
+    validating: bool
+    ready: bool
+    blocked: str | None = None
+    openQuestions: list[str]
+    entries: list[ExchangeView]
+
+
 class CardDetailView(View):
     task: str
     rev: str
@@ -588,6 +649,7 @@ class CardDetailView(View):
     visual: VisualView | None = None
     proto: ProtoView | None = None
     deliverables: DeliverablesView | None = None
+    exchanges: ExchangesView | None = None
     postmortem: PostmortemView | None = None
     thread: list[ThreadEntryView] | None = None
     questions: list[CardQuestionView] | None = None

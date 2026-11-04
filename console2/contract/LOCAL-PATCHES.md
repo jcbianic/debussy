@@ -167,3 +167,28 @@ Fichier : `console2/contract/contract.ts` (première ligne, `Command` : `board-c
 @@ parseCommand, case "board-cards" (nouveau)
 +    case "board-cards": { … context non vide, cards classic | orchestrated … }
 ```
+
+## 9. Les échanges d'une carte orchestrée (`card-exchanges`, `CardDetailView.exchanges`), 2026-11-05 (lot 5 des cartes orchestrées)
+
+Une carte orchestrée parle au Director par son journal (`memory/log/cards/<id>.jsonl` : avancement, plan, cadrage déposé et ses questions,
+questions à options, demandes de validation, preuves, réponses, phases), qu'aucun onglet ne montrait. La passerelle le lit en lecture seule
+(`CardJournal`) et le sert en `exchanges`, une entrée par ligne, dans l'ordre du fichier ; la fiche l'affiche dans l'onglet « Échanges », qui
+n'existe que pour une carte dont le journal est en mode orchestrated. Additif : une fonctionnalité et un champ optionnel ; un cœur qui ne les
+sert pas les omet (ou nomme `card-exchanges` dans `unavailable`).
+
+Fichier : `console2/contract/contract/features.ts` (première ligne, `FUTURE_FEATURES` : `card-exchanges`). Additif.
+Fichier : `console2/contract/contract/detail.ts` (première ligne, `Exchange*View`, `ExchangesView`, `CardDetailView.exchanges`). Additif.
+
+```diff
+@@ contract/features.ts, FUTURE_FEATURES, après card-deliverables
++  "card-exchanges",
+@@ contract/detail.ts
++export type ExchangeOptionView = { id: string; label: string };
++export type ExchangeAnswerView = { verdict?: "go" | "later" | "reframe" | "close" | "validate" | "refuse"; question?: string; optionId?: string; text?: string; at: string };
++export type ExchangeAskView = { id: string; text: string; context?: string; options: ExchangeOptionView[]; recommendation?: { optionId: string; why: string }; validate: boolean; status: "open" | "answered"; answer?: ExchangeAnswerView };
++export type ExchangeProofView = { name: string; url: string; kind: "image" | "video" | "text"; note: boolean; caption?: string };
++export type ExchangeView = { id: string; at: string; from: "orchestrator" | "director" | "engine"; kind: "armed" | "say" | "frame" | "ask" | "answer" | "phase" | "proof" | "build" | "ready" | "blocked"; say?: "update" | "plan" | "cadrage"; text?: string; title?: string; asks?: ExchangeAskView[]; ask?: ExchangeAskView; answer?: ExchangeAnswerView; label?: string; proof?: ExchangeProofView };
++export type ExchangesView = { phase?: string; awaiting: boolean; validating: boolean; ready: boolean; blocked?: string; openQuestions: string[]; entries: ExchangeView[] };
+@@ CardDetailView, après deliverables
++  exchanges?: ExchangesView;
+```

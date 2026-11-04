@@ -1,4 +1,4 @@
-// Copié de debussy@791c1b0 (src/gateway/contract/detail.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (n° 4, `proto` ; n° 5, `deliverables`).
+// Copié de debussy@791c1b0 (src/gateway/contract/detail.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (n° 4, `proto` ; n° 5, `deliverables` ; n° 9, `exchanges`).
 import type { CardTestQueue } from "./card.ts";
 import type { UsageView } from "./consumption.ts";
 import type { CardQuestionView, DiffCommentView, PistesView, ThreadEntryView } from "./interactions.ts";
@@ -19,6 +19,37 @@ export type ProtoView = { screens: ProtoScreenView[] };
 // déposé, sa note de preuve ou le rapport de l'étude ; `kind` : une image, une vidéo, ou du texte brut (.md, .txt, .log), jamais rendu en HTML.
 export type DeliverableView = { id: string; name: string; kind: "image" | "video" | "text"; source: "session" | "note" | "report"; url: string; at: string };
 export type DeliverablesView = { files: DeliverableView[] };
+
+// ÉCART LOCAL Guildery (LOCAL-PATCHES.md n° 9) : le fil d'une carte orchestrée (`card-exchanges`), son journal lu en lecture seule, une entrée par
+// ligne, dans l'ordre du fichier (`id` : `<at>:<rang>`). `ask.validate` : une demande de validation du changement livré.
+export type ExchangeOptionView = { id: string; label: string };
+export type ExchangeAnswerView = { verdict?: "go" | "later" | "reframe" | "close" | "validate" | "refuse"; question?: string; optionId?: string; text?: string; at: string };
+export type ExchangeAskView = {
+  id: string;
+  text: string;
+  context?: string;
+  options: ExchangeOptionView[];
+  recommendation?: { optionId: string; why: string };
+  validate: boolean;
+  status: "open" | "answered";
+  answer?: ExchangeAnswerView;
+};
+export type ExchangeProofView = { name: string; url: string; kind: "image" | "video" | "text"; note: boolean; caption?: string };
+export type ExchangeView = {
+  id: string;
+  at: string;
+  from: "orchestrator" | "director" | "engine";
+  kind: "armed" | "say" | "frame" | "ask" | "answer" | "phase" | "proof" | "build" | "ready" | "blocked";
+  say?: "update" | "plan" | "cadrage";
+  text?: string;
+  title?: string;
+  asks?: ExchangeAskView[];
+  ask?: ExchangeAskView;
+  answer?: ExchangeAnswerView;
+  label?: string;
+  proof?: ExchangeProofView;
+};
+export type ExchangesView = { phase?: string; awaiting: boolean; validating: boolean; ready: boolean; blocked?: string; openQuestions: string[]; entries: ExchangeView[] };
 
 export type CardStepView = {
   id: string;
@@ -176,6 +207,8 @@ export type CardDetailView = {
   proto?: ProtoView;
   // ÉCART LOCAL Guildery (LOCAL-PATCHES.md n° 5) : les livrables (`card-deliverables`), présents seulement quand la carte en a.
   deliverables?: DeliverablesView;
+  // ÉCART LOCAL Guildery (LOCAL-PATCHES.md n° 9) : le fil d'une carte orchestrée (`card-exchanges`), présent seulement pour elle.
+  exchanges?: ExchangesView;
   // Le post-mortem (`card-postmortem`) : présent pour toute carte livrée.
   postmortem?: PostmortemView;
   // L'état de la file de tests, identique à `CardView.testQueue`.

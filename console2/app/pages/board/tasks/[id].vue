@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { StepId } from "~/data/types";
 import JournalProto from "~/prototype/journal/JournalProto.vue";   // PROTOTYPE JETABLE 2026-11-03-d3
-import { useCardDeliverables, useCardProto } from "~/composables/card-detail/load";
+import { openAsks } from "~/utils/exchanges";
+import { useCardDeliverables, useCardExchanges, useCardProto } from "~/composables/card-detail/load";
 
 const route = useRoute();
 const { card: find, closable } = useConsole();
@@ -20,6 +21,8 @@ const { has, can } = useCapabilities();
 const proto = useCardProto(taskId);
 // Les livrables (`card-deliverables`) : ce que la carte a déposé hors paires et prototype ; l'onglet n'existe que s'il y en a.
 const deliverables = useCardDeliverables(taskId);
+// Les échanges (`card-exchanges`) : le journal d'une carte orchestrée ; l'onglet n'existe que pour elle.
+const exchanges = useCardExchanges(taskId);
 // Le délai de livraison d'une carte livrée : celui du snapshot, sinon celui du détail du cœur.
 const card = computed(() => {
   const c = snapCard.value;
@@ -49,6 +52,7 @@ watch(taskId, (id) => rememberCard(id), { immediate: true });
 // Navigation verticale groupée ; l'actif vit dans ?vue=. Un onglet n'apparaît que si sa donnée existe vraiment :
 // sur un vrai cœur, ce que le cœur ne produit pas est masqué (jamais simulé) ; la démo mock garde tout.
 const GROUPS = [
+  { name: L.card.groups.exchanges, pip: "", tabs: [{ id: "echanges", label: L.card.tabs.echanges }] },
   { name: L.card.groups.framing, pip: "framing", tabs: [{ id: "cadrage", label: L.card.tabs.cadrage }, { id: "pistes", label: L.card.tabs.pistes }, { id: "questions", label: L.card.tabs.questions }, { id: "prototype", label: L.card.tabs.prototype }] },
   { name: L.card.groups.review, pip: "review", tabs: [{ id: "diff", label: L.card.tabs.diff }, { id: "tests", label: L.card.tabs.tests }, { id: "ecrans", label: L.card.tabs.ecrans }, { id: "metriques", label: L.card.tabs.metriques }] },
   { name: L.card.groups.delivery, pip: "delivered", tabs: [{ id: "livraison", label: L.card.tabs.livraison }, { id: "livrables", label: L.card.tabs.livrables }, { id: "postmortem", label: L.card.tabs.postmortem }] },
@@ -59,6 +63,8 @@ type Group = { name: string; pip: string; tabs: { id: TabId; label: string }[] }
 const hasTab = (id: TabId): boolean => {
   const d = detail.value;
   switch (id) {
+    // Le fil du journal : seulement pour une carte dont le journal est en mode orchestrated (le cœur ne sert `exchanges` que pour elle).
+    case "echanges": return has("card-exchanges") && !!d.core?.exchanges;
     case "cadrage": return true;
     // Vrai cœur : un onglet n'existe que si le cœur a produit sa section (un cadrage sans question ni piste n'en a pas).
     case "pistes": return full.value ? has("card-pistes") : !!d.pistes;
@@ -77,7 +83,7 @@ const hasTab = (id: TabId): boolean => {
     case "livrables": return has("card-deliverables") && deliverables.value.length > 0;
     case "sessions": return d.graph.nodes.length > 0;
     // Le fil n'existe qu'après le premier message humain : le cœur offre `message`, donc l'onglet sert à écrire le premier.
-    case "orchestration": return full.value ? has("card-thread") : d.thread !== undefined || can("message") || can("ask");
+    case "orchestration": return d.core?.exchanges ? false : full.value ? has("card-thread") : d.thread !== undefined || can("message") || can("ask");
     case "journal": return d.journal.length > 0 || !!d.core?.journal;
   }
 };
@@ -90,7 +96,7 @@ const MISSING: [Parameters<typeof has>[0], string][] = [["card-diff", L.card.mis
 const missing = computed(() => MISSING.filter(([f]) => !has(f)).map(([, label]) => label));
 // Onglet par défaut d'une étape (clic sur l'étape, et onglet initial de la page) : le premier disponible.
 const PREFER: Record<string, TabId[]> = {
-  framing: ["cadrage"], "awaiting-verdict": ["questions", "cadrage"], building: ["sessions", "livraison", "journal"], "go-sent": ["journal", "sessions"], validation: ["ecrans", "diff", "tests", "metriques"],
+  framing: ["echanges", "cadrage"], "awaiting-verdict": ["echanges", "questions", "cadrage"], building: ["echanges", "sessions", "livraison", "journal"], "go-sent": ["echanges", "journal", "sessions"], validation: ["echanges", "ecrans", "diff", "tests", "metriques"],
   review: ["diff", "tests", "livraison", "sessions"], landing: ["postmortem", "livraison", "tests"], delivered: ["postmortem", "livraison", "tests"],
 };
 // Une livraison arrêtée s'ouvre sur son onglet Livraison : c'est là que l'arrêt et sa cause se lisent.
@@ -141,6 +147,7 @@ const running = computed(() => runningCount.value > 0 || runs.value.some((r) => 
 const lastFail = computed(() => runs.value.length > 0 && runs.value[0]!.state === "fail");
 const staleKeys = computed(() => (detail.value.proofs ? detail.value.proofs.keys.some((k) => k.freshness === "stale") : (detail.value.visual?.keys ?? []).some((k) => k.commit !== detail.value.visual?.head)));
 const counts = computed<Partial<Record<TabId, number>>>(() => ({
+  echanges: openAsks(exchanges.value).length,
   questions: openQuestions.value.length,
   pistes: detail.value.pistes?.pistes.length ?? 0,
   prototype: proto.value.length,
@@ -214,6 +221,7 @@ onBeforeUnmount(() => { ro?.disconnect(); io?.disconnect(); document.documentEle
             @click="setTab(t.id)" @keydown="onKey($event, TABS.findIndex((x) => x.id === t.id))"
           >
             <span class="tl">{{ labelOf(t) }}</span>
+            <span v-if="t.id === 'echanges' && detail.core?.exchanges?.awaiting" class="dot" :aria-label="L.card.exchanges.awaiting" />
             <span v-if="t.id === 'questions' && openQuestions.length" class="dot" aria-label="à traiter" />
             <span v-if="t.id === 'pistes' && detail.pistes && !detail.pistes.chosen" class="dot" aria-label="piste à choisir" />
             <span v-if="t.id === 'ecrans' && staleKeys" class="dot warn" aria-label="captures périmées" />
@@ -228,7 +236,8 @@ onBeforeUnmount(() => { ro?.disconnect(); io?.disconnect(); document.documentEle
         <p v-if="missing.length" class="later">{{ L.card.comingWhen }} : {{ missing.join(", ") }}.</p>
       </div>
       <div :id="`panel-${tab}`" ref="panelEl" class="panel" role="tabpanel" :aria-labelledby="`tab-${tab}`" tabindex="0">
-        <CardFramingPane v-if="tab === 'cadrage'" :card="card" :detail="detail" />
+        <CardExchangesPane v-if="tab === 'echanges'" :card="card" :detail="detail" :rows="exchanges" />
+        <CardFramingPane v-else-if="tab === 'cadrage'" :card="card" :detail="detail" />
         <CardPistesPane v-else-if="tab === 'pistes'" :card="card" :detail="detail" />
         <CardQuestionsPane v-else-if="tab === 'questions'" :card="card" :detail="detail" />
         <CardPrototypePane v-else-if="tab === 'prototype'" :screens="proto" />
