@@ -160,13 +160,20 @@ function onKey(e: KeyboardEvent, i: number) {
   nextTick(() => tabEls.value[to]?.focus());
 }
 
-// Hauteur de la barre d'action : réserve de défilement en bas.
+// Hauteur de la barre d'action : réserve de défilement en bas, pour ce qui prend le focus au-dessus d'elle.
+// Le focus dans la barre (sa note, ses boutons) n'a pas de réserve : la barre est collante, donc toujours visible. Avec la réserve,
+// le curseur de la note tombait dans la zone réservée et le navigateur défilait la page jusqu'en bas pour le « montrer », au focus
+// puis à chaque touche (proposition 2026-11-04-d7). La barre grandit ainsi vers le haut, par-dessus le contenu, sans défilement.
 let ro: ResizeObserver | undefined;
 let io: IntersectionObserver | undefined;
 onMounted(() => {
   const bar = pageEl.value?.querySelector<HTMLElement>("section.bar");
-  const apply = () => { const h = (bar?.offsetHeight ?? 76) + 16; pageEl.value?.style.setProperty("--bar-h", `${h}px`); document.documentElement.style.scrollPaddingBottom = `${h}px`; };
+  let inBar = false;
+  const apply = () => { const h = (bar?.offsetHeight ?? 76) + 16; pageEl.value?.style.setProperty("--bar-h", `${h}px`); document.documentElement.style.scrollPaddingBottom = inBar ? "" : `${h}px`; };
   apply();
+  // focusout : relatedTarget est ce qui reçoit le focus ; d'un contrôle de la barre à un autre, la réserve reste levée.
+  bar?.addEventListener("focusin", () => { inBar = true; apply(); });
+  bar?.addEventListener("focusout", (e) => { inBar = e.relatedTarget instanceof Node && bar.contains(e.relatedTarget); apply(); });
   if (bar && "ResizeObserver" in window) { ro = new ResizeObserver(apply); ro.observe(bar); }
   if (headEl.value && "IntersectionObserver" in window) {
     io = new IntersectionObserver(([e]) => { compact.value = !!e && !e.isIntersecting && e.boundingClientRect.bottom < STICKY; }, { rootMargin: `-${52}px 0px 0px 0px` });
