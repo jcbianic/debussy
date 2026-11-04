@@ -3,7 +3,7 @@ tirés des instants de improvements() et des sessions `improve-<id>`), la descri
 et un journal des faits datés (dont le `why` de la v1 pour l'étape courante). `usage` : les jetons et le coût des sessions qui
 les ont dans leur enregistrement (MAPPING.md § 10, ligne 25). `diff` : celui de la branche de la carte tant qu'elle se construit ou attend
 sa validation, celui des commits atterris une fois livrée (diffs.py) ; `comments` : les retours envoyés sur ce diff (MAPPING.md § 12, lignes
-19 et 29) ; `questions` : celles du fichier de cadrage, leur réponse lue du fil de la carte (MAPPING.md § 12, ligne 28) ; `proto` : les écrans
+19 et 29) ; `questions` : celles du fichier de cadrage, leur réponse lue du fil de la carte, et les répondues que le recadrage a retirées, lues du fil (MAPPING.md § 12, ligne 28) ; `proto` : les écrans
 du prototype déposés avant le Go (bridge/review/improve-<id>-proto-<écran>.png, `card-proto`). Absent : pistes, preuves (`unavailable` le dit).
 """
 from __future__ import annotations
@@ -242,8 +242,26 @@ def answers_of(msgs: list[dict]) -> dict[str, dict]:
     return out
 
 
+ASKED = re.compile(r"\A.*?question « (?P<text>.*?) » \(")   # la question, citée en tête du message (commands.answer_message)
+PICKED = re.compile(r"^→ (?P<label>.*) \(option (?P<id>[^)]+)\)$", re.M)   # l'option choisie et son libellé
+
+
+def answered_in_thread(msgs: list[dict]) -> dict[str, dict]:
+    """Ce que le fil garde d'une question répondue, même retirée du cadrage par le recadrage (proposition 2026-11-04-d6) : son texte et le
+    libellé de l'option choisie, cités dans la réponse du Director (commands.answer_message). {question: {text, label?}}."""
+    out: dict[str, dict] = {}
+    for m in msgs:
+        if m.get("who") != "director" or m.get("proposal") or not m.get("question"):
+            continue
+        body = m.get("body") or ""
+        q, o = ASKED.search(body), PICKED.search(body)
+        out[m["question"]] = {"text": (q["text"].strip() if q else "") or m["question"], "label": o["label"].strip() if o and o["id"] == m.get("answer") else None}
+    return out
+
+
 def questions_of(task: str, msgs: list[dict], version: int) -> list[CardQuestionView] | None:
-    """Les questions du cadrage, chacune « answered » dès qu'une réponse du Director est dans le fil ; None sans question."""
+    """Les questions du cadrage, chacune « answered » dès qu'une réponse du Director est dans le fil, puis celles que le recadrage a retirées,
+    répondues, lues du fil ; None sans question."""
     got = answers_of(msgs)
     out = []
     for q in framed_questions(task):
@@ -253,6 +271,18 @@ def questions_of(task: str, msgs: list[dict], version: int) -> list[CardQuestion
             options=[QuestionOptionView(id=o["id"], label=o["label"].strip(), hint=(o.get("hint") or "").strip() or None) for o in q["options"]],
             recommendation=QuestionRecommendationView(optionId=q["recommendation"]["option"], why=q["recommendation"]["why"].strip()),
             status="answered" if a else "open", answer=QuestionAnswerView(**a) if a else None, asAtVersion=version))
+    # Recadrée, la question tranchée est retirée du cadrage : l'onglet la garde, avec la réponse, telle que le fil la cite. Le contrat veut une
+    # recommandation : celle du cadrage n'est plus écrite nulle part, la réponse du Director tient lieu de ce que la carte retient.
+    kept, framed = answered_in_thread(msgs), {x.id for x in out}
+    for qid, a in sorted(got.items(), key=lambda kv: kv[1]["at"]):
+        if qid in framed or qid not in kept:
+            continue
+        pick = a["optionId"] or "text"
+        label = kept[qid]["label"] or a["text"] or pick
+        out.append(CardQuestionView(
+            id=qid, text=kept[qid]["text"], options=[QuestionOptionView(id=pick, label=label)],
+            recommendation=QuestionRecommendationView(optionId=pick, why="Ta réponse, retenue par le recadrage."),
+            status="answered", answer=QuestionAnswerView(**a), asAtVersion=version))
     return out or None
 
 

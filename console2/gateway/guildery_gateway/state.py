@@ -48,18 +48,30 @@ def _text(x) -> str:
     return "" if x is None else str(x)
 
 
-def _framing(c: dict, reframes: int, themes: dict[str, str]) -> FramingView | None:
+def answered_at(msgs: list[dict]):
+    """L'instant de la dernière réponse du Director à une question du cadrage (un message `question:` sans `proposal`, commands.send_answer)
+    dans le fil de la carte ; None sans réponse."""
+    ts = [t for m in msgs if m.get("who") == "director" and not m.get("proposal") and m.get("question") and (t := parse(m.get("at")))]
+    return max(ts) if ts else None
+
+
+def _framing(c: dict, reframes: int, themes: dict[str, str], msgs: list[dict] | None = None) -> FramingView | None:
     if not c.get("framed_at"):   # idée pas encore cadrée : pas de cadrage
         return None
     reply = c.get("reply") or {}
     ans = reply.get("answer")
+    t_framed, t_reply, t_answer = parse(c["framed_at"]), parse(reply.get("at")), answered_at(msgs or [])
+    # Une réponse à une question plus récente que le cadrage : AIOps recadre avec elle (proposition 2026-11-04-d6), la carte attend ce recadrage.
+    # Plus récente aussi que le dernier verdict, l'ajustement en cours est le sien : la note d'un Ajuster déjà recadré n'est plus la sienne.
+    by_answer = (c["stage"] == "framed" and t_answer is not None and (t_framed is None or t_answer >= t_framed)
+                 and (t_reply is None or t_answer >= t_reply))
     if c["stage"] == "building" and ans == "refuse":
         status = "adjusting"   # refused at « À valider »: his note went back to the card's session, which redeposits its before/after
     elif c["stage"] in ("building", "validate", "landed"):
         status = "validated"
     elif c["stage"] == "closed":
         status = "rejected" if ans == "close" else "awaiting-verdict"
-    elif ans == "reframe" and (parse(reply.get("at")) or 0) >= (parse(c["framed_at"]) or 0):
+    elif ans == "reframe" and (parse(reply.get("at")) or 0) >= (parse(c["framed_at"]) or 0) or by_answer:
         status = "adjusting"
     else:
         status = "awaiting-verdict"
@@ -72,7 +84,7 @@ def _framing(c: dict, reframes: int, themes: dict[str, str]) -> FramingView | No
     }
     fields = {k: t for k, v in fields.items() if (t := _text(v).strip())}
     m = re.search(r"\n\nNote : (.*)\Z", reply.get("note") or "", re.S)
-    note = m[1].strip() if m and reply.get("answer") in ("reframe", "later", "close", "refuse") else None
+    note = m[1].strip() if m and reply.get("answer") in ("reframe", "later", "close", "refuse") and not by_answer else None
     return FramingView(version=1 + reframes, status=status, fields=fields, note=note or None)
 
 
@@ -82,7 +94,7 @@ def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, l
     out = dict(
         context=c.get("context") or SELF, task=c["id"], step=step_of(c), since=entered_at(c), title=c["title"],
         description=(c.get("problem") or c.get("idea") or None),
-        framing=_framing(c, reframes, themes), theme=themes.get(c.get("theme") or "") or UNSORTED,
+        framing=_framing(c, reframes, themes, (threads or {}).get(c["id"], [])), theme=themes.get(c.get("theme") or "") or UNSORTED,
     )
     if run:
         out["session"] = run["id"]

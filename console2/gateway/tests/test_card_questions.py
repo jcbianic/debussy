@@ -1,6 +1,10 @@
 """Proposition 2026-11-03-d11 : les questions à options d'un cadrage (memory/log/proposals/<id>.json, `questions[]`) servies dans le détail
-de la carte, et `answer` : la réponse d'un clic part à AIOps dans le fil proposal-<id>, qui recadre. Chaque test rend l'état tel qu'il l'a trouvé."""
+de la carte, et `answer` : la réponse d'un clic part à AIOps dans le fil proposal-<id>, qui recadre. Proposition 2026-11-04-d6 : une réponse
+plus récente que le cadrage le met « en ajustement » jusqu'au recadrage, et la question tranchée, retirée par lui, reste dans l'onglet,
+lue du fil. Chaque test rend l'état tel qu'il l'a trouvé."""
 import json
+import os
+import time
 
 import pytest
 from conftest import DAY, HOME, message, put, stamp
@@ -20,10 +24,14 @@ QUESTIONS = [
 ]
 
 
-def framing(questions):
-    put(f"memory/log/proposals/{Q1}.json", json.dumps({"framed_at": DAY, "source": "director", "proposals": [{
+def framing(questions, ahead_s=0):
+    """Le cadrage de la carte ; `ahead_s` : sa date (mtime, le framed_at de la v1) poussée de tant de secondes, un recadrage venu après."""
+    f = put(f"memory/log/proposals/{Q1}.json", json.dumps({"framed_at": DAY, "source": "director", "proposals": [{
         "id": Q1, "kind": "ux", "title": "Carte à questions", "problem": "p", "evidence": ["e1", "e2"], "change": "c", "files": ["console2/x"],
-        "expected_effect": "x", "size": "S", "risk": "r", "theme": "t1", "questions": questions}]}))
+        "expected_effect": "x", "size": "S", "risk": "r", "theme": "t1", **({"questions": questions} if questions else {})}]}))
+    if ahead_s:
+        t = time.time() + ahead_s
+        os.utime(f, (t, t))
 
 
 @pytest.fixture()
@@ -67,7 +75,8 @@ def test_one_click_sends_the_answer_to_aiops_in_the_card_thread_and_the_question
     assert q["portee"]["status"] == "answered" and q["portee"]["answer"]["optionId"] == "cadrage" and q["portee"]["answer"]["at"]
     assert q["ordre"]["status"] == "open"
     c = next(x for x in client.get("/api/state").json()["cards"] if x["task"] == Q1)
-    assert c["step"] == "awaiting-verdict" and c["framing"]["version"] == 1 and c["framing"]["status"] == "awaiting-verdict"
+    # la réponse est plus récente que le cadrage : la carte attend le recadrage d'AIOps (proposition 2026-11-04-d6), toujours à trancher ensuite
+    assert c["step"] == "awaiting-verdict" and c["framing"]["version"] == 1 and c["framing"]["status"] == "adjusting"
 
 
 def test_a_free_text_answer_is_read_back_from_the_thread(client):
@@ -139,3 +148,42 @@ def test_framing_check_rules():
     p = {"id": Q1, "problem": "p", "evidence": ["e1", "e2"], "change": "c", "expected_effect": "x", "risk": "r", "questions": [long]}
     assert f.faults(p) == ["questions[1].text: 301 > 300"] and f.faults({**p, "questions": QUESTIONS}) == []
     assert HOME.is_dir()
+
+
+def state_card(c):
+    return next(x for x in c.get("/api/state").json()["cards"] if x["task"] == Q1)
+
+
+def test_after_the_answer_the_card_waits_for_the_reframe_then_keeps_the_answered_question(client):
+    assert state_card(client)["framing"]["status"] == "awaiting-verdict"   # questions ouvertes : à trancher (Go reste possible)
+    assert answer(client, optionId="cadrage").status_code == 200
+    assert answer(client, "ordre", text="en bas de la fiche").status_code == 200
+    c = state_card(client)
+    assert c["step"] == "awaiting-verdict" and c["framing"]["status"] == "adjusting" and "note" not in c["framing"]   # attends le recadrage
+    # AIOps recadre : la question tranchée est retirée du cadrage, plus récent que les réponses
+    framing([QUESTIONS[1]], ahead_s=5)
+    c = state_card(client)
+    assert c["step"] == "awaiting-verdict" and c["framing"]["status"] == "awaiting-verdict"   # recadrée : Go ou Ajuster
+    q = {x["id"]: x for x in card_detail(client)["questions"]}
+    assert list(q) == ["ordre", "portee"] and all(x["status"] == "answered" for x in q.values())
+    kept = q["portee"]   # gardée, lue du fil : son texte et l'option choisie, avec la réponse
+    assert kept["text"] == QUESTIONS[0]["text"] and kept["options"] == [{"id": "cadrage", "label": "Seulement en Cadrage"}]
+    assert kept["answer"]["optionId"] == "cadrage" and kept["answer"]["at"] and kept["recommendation"]["optionId"] == "cadrage"
+    framing(None, ahead_s=10)   # recadrée encore, plus aucune question au cadrage : les deux restent, avec leur réponse
+    q = {x["id"]: x for x in card_detail(client)["questions"]}
+    assert set(q) == {"portee", "ordre"} and q["ordre"]["answer"]["text"] == "en bas de la fiche"
+    assert q["ordre"]["text"] == QUESTIONS[1]["text"] and q["ordre"]["options"][0]["id"] == "text"
+
+
+def test_an_adjust_already_reframed_keeps_its_note_and_a_later_answer_drops_it(client):
+    assert post(client, {"kind": "verdict", "task": Q1, "verdict": "adjust", "note": "plus court"}).status_code == 200
+    c = state_card(client)
+    assert c["framing"]["status"] == "adjusting" and c["framing"]["note"] == "plus court"
+    framing(QUESTIONS, ahead_s=5)   # recadré après l'Ajuster
+    c = state_card(client)
+    assert c["framing"]["status"] == "awaiting-verdict" and c["framing"]["note"] == "plus court"
+    assert answer(client, optionId="cadrage").status_code == 200   # l'ajustement en cours est maintenant celui de la réponse : sans la note d'avant
+    t = time.time() - 60   # le cadrage, recadré avant la réponse
+    os.utime(HOME / f"memory/log/proposals/{Q1}.json", (t, t))
+    c = state_card(client)
+    assert c["framing"]["status"] == "adjusting" and "note" not in c["framing"]

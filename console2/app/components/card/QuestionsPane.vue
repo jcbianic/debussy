@@ -18,7 +18,10 @@ watch(() => open.value.length, (n) => { if (pos.value >= n) pos.value = Math.max
 const q = computed<CardQuestion | undefined>(() => open.value[pos.value]);
 const ask = ref("");
 watch(() => q.value?.id, () => { ask.value = ""; });
-const showDone = ref(false);
+// Plus rien d'ouvert : les questions répondues (gardées après le recadrage, lues du fil) se montrent d'emblée.
+const showDone = ref(open.value.length === 0);
+// Ta réponse plus récente que le cadrage (la passerelle le met « en ajustement ») : AIOps recadre avec elle.
+const reframing = computed(() => !full.value && props.card.framing?.status === "adjusting" && done.value.some((x) => (x.answer?.atMin ?? Infinity) <= props.card.sinceMin));
 const openThreads = ref<Set<string>>(new Set());
 
 const rec = computed(() => (q.value?.recommendation ? q.value.options.find((o) => o.id === q.value!.recommendation!.optionId) : undefined));
@@ -43,7 +46,7 @@ async function pick(o: CardQuestion["options"][number]) {
   err.value = "";
   const r = await answer(cur.id, { optionId: o.id });
   if (!r.ok) { err.value = r.message; toast.add({ title: "Réponse non prise en compte", description: r.message, color: "error", icon: "i-lucide-circle-alert" }); return; }
-  toast.add({ title: full.value ? `Réponse envoyée à ${cur.from}` : "Réponse enregistrée", description: full.value ? o.label : `${o.label} · lue à la prochaine itération de build`, color: "success", icon: "i-lucide-send", duration: 5000 });
+  toast.add({ title: full.value ? `Réponse envoyée à ${cur.from}` : "Réponse enregistrée", description: full.value ? o.label : `${o.label} · AIOps recadre la carte avec elle`, color: "success", icon: "i-lucide-send", duration: 5000 });
 }
 const free = ref("");
 watch(() => q.value?.id, () => { free.value = ""; });
@@ -79,7 +82,7 @@ function toggle(id: string) { const s = new Set(openThreads.value); s.has(id) ? 
 
 <template>
   <div class="pane">
-    <p v-if="!q" class="clear"><UIcon name="i-lucide-check-check" class="ic ok" />Rien ne t'attend ici. <span v-if="!done.length" class="mute">Aucune question n'a été posée sur cette carte.</span></p>
+    <p v-if="!q" class="clear"><UIcon name="i-lucide-check-check" class="ic ok" />Rien ne t'attend ici. <span v-if="!done.length" class="mute">Aucune question n'a été posée sur cette carte.</span><span v-else-if="reframing" class="mute">AIOps recadre la carte avec ta réponse : Go et Ajuster reviennent avec le recadrage.</span></p>
 
     <section v-else :key="q.id" class="q" aria-live="polite">
       <div class="stepper">
@@ -114,7 +117,7 @@ function toggle(id: string) { const s = new Set(openThreads.value); s.has(id) ? 
       </form>
 
       <p v-if="sendingAnswer" class="note" role="status"><UIcon name="i-lucide-loader-circle" class="ic spin" />Envoi de la réponse…</p>
-      <p v-else-if="!full" class="note">Sans réponse, la recommandation fait foi. Ta réponse est lue à la prochaine itération de build : elle ne bloque ni ne relance rien.</p>
+      <p v-else-if="!full" class="note">Sans réponse, la recommandation fait foi. Ta réponse part à AIOps, qui recadre la carte : attends ce recadrage pour trancher.</p>
       <p v-if="err" class="err" role="alert"><UIcon name="i-lucide-circle-alert" class="ic" />{{ err }}</p>
 
       <div class="clar">
@@ -161,7 +164,7 @@ function toggle(id: string) { const s = new Set(openThreads.value); s.has(id) ? 
 .pane { display: flex; flex-direction: column; gap: 32px; max-width: 780px; }
 .ic { width: 15px; height: 15px; flex: none; color: var(--sk-ink3); } .ic.ok { color: var(--sk-ok); width: 18px; height: 18px; }
 .spin { animation: sp 1s linear infinite; } @keyframes sp { to { transform: rotate(360deg); } }
-.clear { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 500; padding: 18px 0; }
+.clear { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;font-size: 15px; font-weight: 500; padding: 18px 0; }
 .mute { color: var(--sk-ink3); font-weight: 400; font-size: 13.5px; }
 .q { display: flex; flex-direction: column; gap: 12px; }
 .stepper { display: flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--sk-ink2); margin-left: -6px; }

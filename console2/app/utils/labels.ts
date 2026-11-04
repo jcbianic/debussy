@@ -111,7 +111,11 @@ export const L = {
       notTaken: "Verdict non pris en compte", unconfirmed: "Verdict non confirmé", unconfirmedWhy: "le cœur n'a pas confirmé à temps, la carte est revenue à son état reçu", later: "Pas maintenant", laterHint: "Garde la carte à décider, sans la reproposer tant qu'elle n'a pas expiré (la note est facultative)", deferred: "Mise de côté : pas maintenant", go: "Go donné", rejected: "Cadrage rejeté", closeRefused: "Fermeture refusée",
       questionsNoAnswer: (n: number) => `${n} ${plural(n, "question sans réponse", "questions sans réponse")}`,
       questionsOpen: (n: number) => `${n} ${plural(n, "question ouverte", "questions ouvertes")}`,
-      recommendation: "La recommandation fait foi : le go reste possible sans réponse.",
+      // Les questions du cadrage, chaque moment sa seule chose à faire (proposition 2026-11-04-d6) : répondre, attendre le recadrage, trancher.
+      answerOrGo: "Réponds, ou Go : la recommandation fait foi",
+      reframing: "Attends : AIOps recadre avec ta réponse",
+      reframingHint: "Go et Ajuster reviennent avec le cadrage recadré. Rien à renvoyer : ta réponse est déjà chez AIOps.",
+      reframed: (n: number) => `Recadrée avec ${n > 1 ? `tes ${n} réponses` : "ta réponse"} : Go si ça te va, Ajuster sinon`,
       framingFailed: (r: string) => `Cadrage en échec : ${r}.`, framingRetry: "Le cœur ne le relance pas seul : « Relancer » refait le cadrage.",
       deliveryStopped: (c?: string) => `Livraison arrêtée : ${c}. Le cœur ne la relance pas seul.`, deliveryRetry: "« Relancer » redonne un go à la livraison : le plafond d'itérations repart de zéro.",
       // Les gestes de la barre, selon l'étape : au cadrage Go / Ajuster ; à « À valider » (propre à Self, revue de l'avant/après) Valider / Renvoyer,

@@ -25,6 +25,12 @@ const words = computed(() => L.card.verdict.words(validating.value));
 const open = computed(() => props.detail.questions.filter((q) => q.status === "open"));
 // Questions du cœur : un go reste possible sans réponse, la recommandation du cadreur fait foi (ADR 0005).
 const fromCore = computed(() => open.value.some((q) => q.asAtVersion !== undefined));
+// Une réponse plus récente que le cadrage (le cadrage date l'entrée dans l'étape : sinceMin) le met « en ajustement » (la passerelle) :
+// AIOps recadre avec elle, Go et Ajuster attendent le recadrage. Un Ajuster après des réponses déjà recadrées garde ses boutons.
+const answered = computed(() => props.detail.questions.filter((q) => q.status === "answered" && q.asAtVersion !== undefined));
+const reframing = computed(() => awaiting.value && !validating.value && props.card.framing?.status === "adjusting"
+  && answered.value.some((q) => (q.answer?.atMin ?? Infinity) <= props.card.sinceMin));
+const reframed = computed(() => awaiting.value && !validating.value && props.card.framing?.status === "awaiting-verdict" && !open.value.length && answered.value.length > 0);
 const next = computed(() => props.detail.steps.find((s) => s.status === "planned"));
 const thread = computed(() => threadFor(props.card.task) ?? threadFor(props.card.session ?? ""));
 const note = ref("");
@@ -45,23 +51,26 @@ async function decide(v: "validate" | "adjust" | "reject" | "later") {
   // Une rafale de Go : la fiche ouvre aussitôt la suivante qui attend le même verdict sur le même tableau ; aucune, retour au tableau.
   if (v === "validate") { const { next, board } = after(column, decided); await navigateTo(next ? `/board/tasks/${next.task}` : board); }
 }
-defineShortcuts({ meta_enter: () => awaiting.value && canVerdict.value && !note.value.trim() && decide("validate") });
+defineShortcuts({ meta_enter: () => awaiting.value && !reframing.value && canVerdict.value && !note.value.trim() && decide("validate") });
 const dstatus = computed(() => cardDeliveryStatus(props.card, props.detail.core?.delivery));
 const stopped = computed(() => dstatus.value.kind === "stopped");
 const nowMs = useState<number>("now", () => Date.now());
 const queueLine = computed(() => (props.card.testQueue ? testQueueLine(props.card.testQueue, nowMs.value) : ""));
-const attn = computed(() => awaiting.value || open.value.length > 0);
+const attn = computed(() => !reframing.value && (awaiting.value || open.value.length > 0));   // le recadrage attendu n'est pas son tour
 const qText = computed(() => (fromCore.value ? L.card.verdict.questionsNoAnswer(open.value.length) : L.card.verdict.questionsOpen(open.value.length)));
 </script>
 
 <template>
   <section class="bar" :data-attn="attn || undefined" :data-stopped="stopped || undefined" :aria-label="L.card.verdict.aria">
     <div class="left">
-      <template v-if="awaiting">
-        <p class="ask"><UIcon name="i-lucide-gavel" class="size-5 ic" />{{ words.ask }}</p>
+      <template v-if="reframing">
+        <p class="ask"><UIcon name="i-lucide-hourglass" class="size-5 ic" />{{ L.card.verdict.reframing }}</p>
+        <p class="hint wide">{{ L.card.verdict.reframingHint }}</p>
+      </template>
+      <template v-else-if="awaiting">
+        <p class="ask"><UIcon name="i-lucide-gavel" class="size-5 ic" />{{ open.length && fromCore && !validating ? L.card.verdict.answerOrGo : reframed ? L.card.verdict.reframed(answered.length) : words.ask }}</p>
         <UButton v-if="open.length" :label="qText" icon="i-lucide-message-circle-question" trailing-icon="i-lucide-arrow-right" color="neutral" variant="outline" size="sm" class="qbtn" @click="emit('open-tab', 'questions')" />
-        <p v-if="open.length && fromCore" class="hint">{{ L.card.verdict.recommendation }}</p>
-        <p v-else-if="!canVerdict" class="hint">{{ L.card.verdict.noVerdict }}</p>
+        <p v-if="!canVerdict" class="hint">{{ L.card.verdict.noVerdict }}</p>
         <p v-else-if="validating || !open.length" class="hint">{{ words.hint }}</p>
       </template>
       <template v-else-if="card.blocked?.kind === 'framing'">
@@ -85,14 +94,14 @@ const qText = computed(() => (fromCore.value ? L.card.verdict.questionsNoAnswer(
       </template>
     </div>
 
-    <div v-if="awaiting && canVerdict" class="note" @focusin="focused = true" @focusout="focused = false">
+    <div v-if="awaiting && !reframing && canVerdict" class="note" @focusin="focused = true" @focusout="focused = false">
       <UTextarea v-model="note" :rows="focused || note ? 3 : 1" autoresize :maxrows="5" :placeholder="words.placeholder" class="w-full" aria-label="Note du verdict" />
     </div>
     <div v-else class="grow" />
 
     <div class="acts">
       <template v-if="awaiting">
-        <template v-if="canVerdict">
+        <template v-if="canVerdict && !reframing">
         <UButton :label="words.go" icon="i-lucide-check" size="xl" :loading="sending" :disabled="sending" @click="decide('validate')"><template #trailing><UKbd value="meta" /><UKbd value="enter" /></template></UButton>
         <UButton :label="words.adjust" :icon="words.adjustIcon" color="neutral" variant="outline" size="lg" :loading="sending" :disabled="sending" @click="decide('adjust')" />
         <UButton v-if="gw.can('later')" :label="L.card.verdict.later" icon="i-lucide-clock" color="neutral" variant="ghost" size="lg" :disabled="sending" :title="L.card.verdict.laterHint" @click="decide('later')" />
