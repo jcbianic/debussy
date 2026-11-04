@@ -421,7 +421,7 @@ class Compatibility(Case):
     """The tick, the console and the gateway read bin/guildery's records and this service's alike."""
 
     FINISHED_KEYS = set(BASH_FINISHED)
-    OPTIONAL = {"effort", "resumed_from", "thread", "release", "alert_usd", "budget_alert", "budget_exceeded"}
+    OPTIONAL = {"effort", "resumed_from", "thread", "release", "alert_usd", "budget_alert", "budget_exceeded", "status_note"}
 
     def test_a_record_bin_guildery_wrote_is_read(self):
         self.put(f"runtime/sessions/{BASH_FINISHED['id']}.json", BASH_FINISHED)
