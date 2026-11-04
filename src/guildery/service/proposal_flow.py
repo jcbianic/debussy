@@ -463,10 +463,10 @@ class ProposalFlow:
                 run=RunFacts(status, moment.parse(run.get("started_at")), moment.parse(run.get("ended_at"))) if run else None,
                 queued=queued, landed=bool(landed_at), ux=ux, paused=paused)
             st = stg.stage_of(facts)
-            # An idea whose latest message in its thread is still the Director's (AIOps has not answered, not even to ask
-            # him something), with no session of AIOps on it: stalled. `tries`: the sends beyond the first.
+            # An idea whose latest message in its thread is still the Director's, or the maestro's « I could not reach AIOps »
+            # (AIOps has not answered, not even to ask him something), with no session of AIOps on it: stalled. `tries`: the sends beyond the first.
             m = last.get(f"proposal-{pid}")
-            stall = {"since": m.at, "tries": tries.get(pid, 1) - 1} if st is Stage.DROPPED and m and m.inbound \
+            stall = {"since": m.at, "tries": tries.get(pid, 1) - 1} if st is Stage.DROPPED and m and (m.inbound or m.sender == "governor") \
                 and now.timestamp() - m.mtime >= FRAMING_GRACE_S and not self._framing_runs(pid, sess) else None
             why, who, done_at = self._why(st, facts, run, a, p, landed_at)
             report = next((f for f in files if REPORT_RE.fullmatch(f)), None)

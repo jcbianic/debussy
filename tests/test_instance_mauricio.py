@@ -43,7 +43,7 @@ class Mauricio(unittest.TestCase):
         self.assertEqual(inst, f"{self.home}/instances/mauricio")
         self.assertEqual(roster, f"{self.home}/instances/mauricio/departments/roster.json")
         self.assertTrue(off.split())
-        self.assertEqual([d["id"] for d in json.load(open(roster))["departments"]], ["governor"])
+        self.assertEqual([d["id"] for d in json.load(open(roster))["departments"]], ["governor", "ops"])   # ops: AIOps frames the ideas of the board
         self.assertTrue((self.home / "instances/mauricio/departments/governor/charter.md").is_file())
 
     def test_no_product_name_in_the_instance(self):

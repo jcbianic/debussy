@@ -13,6 +13,21 @@
         "wakes",
         "running"
       ]
+    },
+    {
+      "id": "ops",
+      "name": "AIOps",
+      "executes": "runs the governor, alignment ritual, the self-improvement board",
+      "stewards": "budget/pacing, cadence, review dashboard (the console and its UX), metrics, self-improvement (framing ideas, the board)",
+      "kpi": "tokens/release, releases/week, Director minutes/release, improvements landed/week, console friction",
+      "signals": [
+        "improvements",
+        "quota",
+        "cost",
+        "wakes",
+        "holds",
+        "host"
+      ]
     }
   ]
 }

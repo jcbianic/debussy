@@ -383,6 +383,13 @@ class Advance(Case):
         os.utime(self.home / "bridge/outbox/sent/ops-question.md", (t, t))
         self.assertIsNone(self.card("d1")["framing_stall"])
 
+    def test_the_maestros_could_not_reach_aiops_reply_does_not_unstall_the_idea(self):
+        self.old_idea("d1", minutes=30)
+        self.message("gov-reply", {"from": "governor", "thread": "proposal-d1"}, "unknown agent: ops", box="bridge/outbox/sent")
+        t = NOW.timestamp() - 1200
+        os.utime(self.home / "bridge/outbox/sent/gov-reply.md", (t, t))
+        self.assertEqual(self.card("d1")["framing_stall"]["tries"], 0)
+
     def test_play_on_a_stalled_idea_resends_it_to_aiops_in_its_thread(self):
         self.old_idea("d1", minutes=30, card_context="tempo")
         mid = self.flow.advance("d1")
