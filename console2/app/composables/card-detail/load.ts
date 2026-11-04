@@ -88,3 +88,14 @@ export function useCardProto(id: ComputedRef<string>) {
     return src ? [{ id: s.id, name: s.name, src, ...(s.caption ? { caption: s.caption } : {}) }] : [];
   }));
 }
+
+// Les livrables d'une carte (`card-deliverables`) : ce que sa session a déposé hors paires et prototype, sa note de preuve, le rapport de l'étude,
+// lus du détail déjà chargé. Une URL hors de la route `artifact` de la carte est écartée (proofUrl) ; [] en démo mock ou sans livrable : pas d'onglet.
+export type Deliverable = { id: string; name: string; kind: "image" | "video" | "text"; source: "session" | "note" | "report"; src: string; at: string };
+export function useCardDeliverables(id: ComputedRef<string>) {
+  const core = useState<Record<string, CoreEntry>>("card-core", () => ({}));
+  return computed<Deliverable[]>(() => (core.value[id.value]?.view?.deliverables?.files ?? []).flatMap((f) => {
+    const src = proofUrl(f.url, id.value);
+    return src ? [{ id: f.id, name: f.name, kind: f.kind, source: f.source, src, at: f.at }] : [];
+  }));
+}

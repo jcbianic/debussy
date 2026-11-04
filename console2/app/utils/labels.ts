@@ -96,10 +96,17 @@ export const L = {
     awaitingPublishHint: "PR fusionnée, pas encore dans le cœur en marche : mettre à jour le cœur",
     groups: { framing: "Cadrage", review: "Review", delivery: "Livraison", observability: "Observabilité" },
     tabs: { cadrage: "Cadrage", pistes: "Pistes", questions: "Questions", prototype: "Prototype", diff: "Diff", tests: "Tests", ecrans: "Écrans", metriques: "Métriques",
-      livraison: "Livraison", postmortem: "Post-mortem", sessions: "Sessions", orchestration: "Orchestration", journal: "Journal", thread: "Fil de la tâche" },
+      livraison: "Livraison", livrables: "Livrables", postmortem: "Post-mortem", sessions: "Sessions", orchestration: "Orchestration", journal: "Journal", thread: "Fil de la tâche" },
     thread: { intro: "Le fil de la tâche : tes messages, tes réponses et ce que le moteur en a fait.", introReadOnly: "Le fil de la tâche : l'idée, les réponses du cadreur et tes verdicts. Il se lit ici ; ce cœur ne reçoit pas de message sur une carte." },
     postmortem: { readOnly: "Aucun post-mortem n'est écrit : ce cœur ne sait pas en recevoir. Ce qu'il mesure est ci-dessus." },
     proto: { intro: "Les écrans proposés, avant le Go : ce que la carte doit donner à voir.", alt: (name: string) => `Prototype : ${name}` },
+    deliverables: {
+      intro: "Ce que la carte a déposé : la note de preuve, les fichiers de sa session hors paires avant/après et prototype, le rapport d'étude. En lecture seule.",
+      source: { note: "Note de preuve", session: "Session", report: "Rapport d'étude" } as Record<string, string>,
+      kind: { image: "image", video: "vidéo", text: "texte" } as Record<string, string>,
+      open: "Ouvrir le fichier", loading: "Lecture…", failed: "Fichier illisible", truncated: "Tronqué ici : ouvrir le fichier pour la suite.",
+      alt: (name: string) => `Livrable : ${name}`,
+    },
     missing: { diff: "diff", visual: "écrans", metrics: "métriques", pistes: "pistes", questions: "questions", postmortem: "post-mortem", comments: "commentaires", thread: "fil de discussion", usage: "tokens et coût" },
     // Tête de fiche
     status: { rejected: "Rejeté", delivered: "Livré", stopped: "Livraison arrêtée", landingRunning: "Atterrissage en cours", landingQueued: "Atterrissage en file", landingAsk: "Rien à faire : bin/land fait atterrir la carte dans main (ce n'est pas une session).", landingQueuedAsk: "Rien à faire : bin/land attend le verrou, un autre atterrissage est en cours.", nothing: "Rien à faire", running: "En cours — rien à faire", decide: "À toi : trancher", answer: "À toi : répondre" },

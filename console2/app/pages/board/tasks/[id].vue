@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { StepId } from "~/data/types";
 import JournalProto from "~/prototype/journal/JournalProto.vue";   // PROTOTYPE JETABLE 2026-11-03-d3
-import { useCardProto } from "~/composables/card-detail/load";
+import { useCardDeliverables, useCardProto } from "~/composables/card-detail/load";
 
 const route = useRoute();
 const { card: find, closable } = useConsole();
@@ -18,6 +18,8 @@ const { detail, status, loadError, reload, openQuestions, siblings, totals, draf
 const { has, can } = useCapabilities();
 // Le prototype (`card-proto`) : les écrans servis par le cœur avant le Go ; l'onglet n'existe que s'il y en a.
 const proto = useCardProto(taskId);
+// Les livrables (`card-deliverables`) : ce que la carte a déposé hors paires et prototype ; l'onglet n'existe que s'il y en a.
+const deliverables = useCardDeliverables(taskId);
 // Le délai de livraison d'une carte livrée : celui du snapshot, sinon celui du détail du cœur.
 const card = computed(() => {
   const c = snapCard.value;
@@ -49,7 +51,7 @@ watch(taskId, (id) => rememberCard(id), { immediate: true });
 const GROUPS = [
   { name: L.card.groups.framing, pip: "framing", tabs: [{ id: "cadrage", label: L.card.tabs.cadrage }, { id: "pistes", label: L.card.tabs.pistes }, { id: "questions", label: L.card.tabs.questions }, { id: "prototype", label: L.card.tabs.prototype }] },
   { name: L.card.groups.review, pip: "review", tabs: [{ id: "diff", label: L.card.tabs.diff }, { id: "tests", label: L.card.tabs.tests }, { id: "ecrans", label: L.card.tabs.ecrans }, { id: "metriques", label: L.card.tabs.metriques }] },
-  { name: L.card.groups.delivery, pip: "delivered", tabs: [{ id: "livraison", label: L.card.tabs.livraison }, { id: "postmortem", label: L.card.tabs.postmortem }] },
+  { name: L.card.groups.delivery, pip: "delivered", tabs: [{ id: "livraison", label: L.card.tabs.livraison }, { id: "livrables", label: L.card.tabs.livrables }, { id: "postmortem", label: L.card.tabs.postmortem }] },
   { name: L.card.groups.observability, pip: "", tabs: [{ id: "sessions", label: L.card.tabs.sessions }, { id: "orchestration", label: L.card.tabs.orchestration }, { id: "journal", label: L.card.tabs.journal }] },
 ] as const;
 type TabId = (typeof GROUPS)[number]["tabs"][number]["id"];
@@ -71,6 +73,8 @@ const hasTab = (id: TabId): boolean => {
     // Démo mock : toujours l'onglet. Cœur : seulement pour une carte livrée (le cœur sert alors le post-mortem, « à écrire » ou « écrit »).
     case "postmortem": return full.value ? has("card-postmortem") : !!d.core?.postmortem;
     case "livraison": return !!d.core?.delivery;
+    // Les livrables ne sont jamais simulés : seulement ceux que le cœur sert (`card-deliverables`).
+    case "livrables": return has("card-deliverables") && deliverables.value.length > 0;
     case "sessions": return d.graph.nodes.length > 0;
     // Le fil n'existe qu'après le premier message humain : le cœur offre `message`, donc l'onglet sert à écrire le premier.
     case "orchestration": return full.value ? has("card-thread") : d.thread !== undefined || can("message") || can("ask");
@@ -146,6 +150,7 @@ const counts = computed<Partial<Record<TabId, number>>>(() => ({
   diff: detail.value.diff?.files.length ?? 0,
   sessions: nodeCount.value,
   livraison: detail.value.core?.delivery?.iterations.length ?? 0,
+  livrables: deliverables.value.length,
   journal: detail.value.journal.length,
 }));
 // Entrées sans contenu : visibles mais atténuées.
@@ -229,6 +234,7 @@ onBeforeUnmount(() => { ro?.disconnect(); io?.disconnect(); document.documentEle
         <CardDiffPane v-else-if="tab === 'diff'" :detail="detail" />
         <CardTestsPane v-else-if="tab === 'tests'" :detail="detail" />
         <CardDeliveryPane v-else-if="tab === 'livraison'" :card="card" :detail="detail" />
+        <CardDeliverablesPane v-else-if="tab === 'livrables'" :files="deliverables" />
         <CardScreensPane v-else-if="tab === 'ecrans'" :detail="detail" />
         <CardMetricsPane v-else-if="tab === 'metriques'" :detail="detail" />
         <CardPostmortemPane v-else-if="tab === 'postmortem'" :card="card" :detail="detail" />

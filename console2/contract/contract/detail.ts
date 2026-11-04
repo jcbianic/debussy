@@ -1,4 +1,4 @@
-// Copié de debussy@791c1b0 (src/gateway/contract/detail.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (n° 4, `proto`).
+// Copié de debussy@791c1b0 (src/gateway/contract/detail.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (n° 4, `proto` ; n° 5, `deliverables`).
 import type { CardTestQueue } from "./card.ts";
 import type { UsageView } from "./consumption.ts";
 import type { CardQuestionView, DiffCommentView, PistesView, ThreadEntryView } from "./interactions.ts";
@@ -14,6 +14,11 @@ export type StepPassView = { enteredAt: string; leftAt?: string };
 // ÉCART LOCAL Guildery (LOCAL-PATCHES.md n° 4) : un écran du prototype d'une carte, montré avant le Go (`card-proto`).
 export type ProtoScreenView = { id: string; name: string; url: string; caption?: string; capturedAt: string };
 export type ProtoView = { screens: ProtoScreenView[] };
+
+// ÉCART LOCAL Guildery (LOCAL-PATCHES.md n° 5) : un livrable d'une carte (`card-deliverables`), en lecture seule. `source` : ce que sa session a
+// déposé, sa note de preuve ou le rapport de l'étude ; `kind` : une image, une vidéo, ou du texte brut (.md, .txt, .log), jamais rendu en HTML.
+export type DeliverableView = { id: string; name: string; kind: "image" | "video" | "text"; source: "session" | "note" | "report"; url: string; at: string };
+export type DeliverablesView = { files: DeliverableView[] };
 
 export type CardStepView = {
   id: string;
@@ -169,6 +174,8 @@ export type CardDetailView = {
   visual?: VisualView;
   // ÉCART LOCAL Guildery (LOCAL-PATCHES.md n° 4) : le prototype (`card-proto`), présent seulement quand un écran est déposé.
   proto?: ProtoView;
+  // ÉCART LOCAL Guildery (LOCAL-PATCHES.md n° 5) : les livrables (`card-deliverables`), présents seulement quand la carte en a.
+  deliverables?: DeliverablesView;
   // Le post-mortem (`card-postmortem`) : présent pour toute carte livrée.
   postmortem?: PostmortemView;
   // L'état de la file de tests, identique à `CardView.testQueue`.

@@ -275,12 +275,14 @@ def review_media(path: str = "") -> Response:
 
 @app.get("/api/card/{task}/artifact/{name}")
 def card_artifact(task: str, name: str) -> Response:
-    """Une capture avant/après de la carte (detail.visual_of) : bridge/review/improve-<tâche>-…, par la liste blanche de media.resolve ; le nom
-    doit commencer par la tâche, jamais celui d'une autre carte. Tout refus : 404."""
-    if not re.fullmatch(r"[\w-]+", task) or not name.startswith(f"improve-{task}-"):
+    """Un fichier de la carte : une capture avant/après (detail.visual_of), un écran du prototype (detail.proto_of) ou un livrable
+    (detail.deliverables_of : image, vidéo ou texte brut ; `note`, sa note de preuve ; `rapport`, le rapport de l'étude), par les listes
+    blanches de media.py ; le nom doit commencer par la tâche, jamais celui d'une autre carte. Tout refus : 404."""
+    if not re.fullmatch(r"[\w-]+", task) or not (name.startswith(f"improve-{task}-") or name in (detail_mod.NOTE, detail_mod.REPORT)):
         return respond(NOT_FOUND, 404)
-    hit = media_mod.resolve(media_mod.PREFIX + name)
-    if not hit or not hit[1].startswith("image/"):
+    c = SOURCE.pair().cards.get(task) if name == detail_mod.REPORT else {"id": task}
+    hit = detail_mod.deliverable_file(c, name) if c else None
+    if not hit:
         return respond(NOT_FOUND, 404)
     return FileResponse(hit[0], media_type=hit[1], headers={"cache-control": "private, no-cache", "x-content-type-options": "nosniff",
                                                           "content-disposition": "inline", "content-security-policy": "sandbox"})

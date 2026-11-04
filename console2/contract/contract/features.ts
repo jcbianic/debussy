@@ -1,4 +1,4 @@
-// Copié de debussy@791c1b0 (src/gateway/contract/features.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (n° 4, `card-proto`).
+// Copié de debussy@791c1b0 (src/gateway/contract/features.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (n° 4, `card-proto` ; n° 5, `card-deliverables`).
 // Les fonctionnalités que la console connaît et que le cœur peut ne pas produire (`Snapshot.unavailable`).
 
 import { SETTINGS_FEATURES } from "./settings.ts";
@@ -16,6 +16,8 @@ export const FUTURE_FEATURES = ["sessions", "conversations", "host", "contexts",
   "card-usage", "card-diff", "card-runs", "card-metrics", "card-questions", "card-comments", "card-thread", "card-pistes", "card-visual", "card-postmortem",
   // ÉCART LOCAL Guildery (LOCAL-PATCHES.md n° 4) : le prototype d'une carte, ses écrans avant le Go (`CardDetailView.proto`).
   "card-proto",
+  // ÉCART LOCAL Guildery (LOCAL-PATCHES.md n° 5) : les livrables d'une carte, ce que sa session a déposé hors paires et prototype (`CardDetailView.deliverables`).
+  "card-deliverables",
   // L'historique de consommation par jour (quota, coût, placement, modèles, échecs), distinct de « sessions » (ce qui tourne maintenant) :
   // `GET /api/consumption` (ADR 0009). Produite par ce cœur ; un cœur plus ancien la laisse indisponible.
   "consumption",

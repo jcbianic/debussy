@@ -4,23 +4,27 @@ et un journal des faits datés (dont le `why` de la v1 pour l'étape courante). 
 les ont dans leur enregistrement (MAPPING.md § 10, ligne 25). `diff` : celui de la branche de la carte tant qu'elle se construit ou attend
 sa validation, celui des commits atterris une fois livrée (diffs.py) ; `comments` : les retours envoyés sur ce diff (MAPPING.md § 12, lignes
 19 et 29) ; `questions` : celles du fichier de cadrage, leur réponse lue du fil de la carte, et les répondues que le recadrage a retirées, lues du fil (MAPPING.md § 12, ligne 28) ; `proto` : les écrans
-du prototype déposés avant le Go (bridge/review/improve-<id>-proto-<écran>.png, `card-proto`). Absent : pistes, preuves (`unavailable` le dit).
+du prototype déposés avant le Go (bridge/review/improve-<id>-proto-<écran>.png, `card-proto`) ; `deliverables` : ce que sa session a déposé hors
+paires, prototype et légendes, sa note de preuve et le rapport de l'étude (`card-deliverables`). Absent : pistes, preuves (`unavailable` le dit).
 """
 from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import re
 from datetime import datetime, timezone
+from pathlib import Path
 
 from . import diffs, landing
+from . import media as media_mod
 from . import metrics as metrics_mod
 from . import thread as thread_mod
 from . import sessions as sess_mod
 from .clock import iso, utc
 from .paths import CODE_ROOT, state_home
 from .models import (
-    BuildIterationView, CardDetailView, CardQuestionView, QuestionAnswerView, QuestionOptionView, QuestionRecommendationView, CardJournalEntryView, CardSessionsView, CardStepView, CardUsageView, CardView, DeliveryDetailView,
+    BuildIterationView, CardDetailView, DeliverableView, DeliverablesView, CardQuestionView, QuestionAnswerView, QuestionOptionView, QuestionRecommendationView, CardJournalEntryView, CardSessionsView, CardStepView, CardUsageView, CardView, DeliveryDetailView,
     ModelUsageView, ProofKeyView, ProofVariantView, ProtoScreenView, ProtoView, SessionNodeView, PostmortemView, StepPassView, StoppedDetailView, UsageView, VisualView,
 )
 from .steps import BUILDING, CLOSED, DELIVERED, FRAMING, GO_SENT, LANDING, STEP_LABEL, STEPS, VALIDATION, VERDICT, adjusting, entered_at, step_of
@@ -346,6 +350,61 @@ def visual_of(raw: dict) -> VisualView | None:
     return VisualView(keys=keys) if keys else None
 
 
+DELIVERABLE_KIND = {".png": "image", ".jpg": "image", ".jpeg": "image", ".gif": "image", ".webp": "image", ".webm": "video", ".mp4": "video",
+                    ".md": "text", ".txt": "text", ".log": "text"}   # ni PDF, ni SVG : rien d'autre n'est un livrable
+DELIVERABLES_MAX = 60
+NOTE, REPORT = "note", "rapport"   # la note de preuve et le rapport d'étude, sous la route `artifact` de la carte (app.card_artifact)
+
+
+def deliverable_file(raw: dict, name: str) -> tuple[Path, str] | None:
+    """(fichier, type) d'un livrable servi par la route `artifact` de la carte : `note` (bridge/review/improve-<id>.md), `rapport` (le champ
+    `report` de la carte, departments/<dept>/<nom>.md), ou un fichier improve-<id>-* de bridge/review (image, vidéo, texte brut) ; sinon None."""
+    pid = raw["id"]
+    if name == NOTE:
+        return media_mod.resolve(f"{media_mod.PREFIX}improve-{pid}.md", text=True)
+    if name == REPORT:
+        return media_mod.resolve_report(raw.get("report") or "")
+    return media_mod.resolve(media_mod.PREFIX + name, text=True) if name.startswith(f"improve-{pid}-") else None
+
+
+def deliverables_of(raw: dict) -> DeliverablesView | None:
+    """Les livrables d'une carte (`card-deliverables`, proposition 2026-11-04-d18), lus de bridge/review et non des `proof_files` de la v1 (sans
+    .txt ni .log) : sa note de preuve improve-<id>.md, puis ce que sa session a déposé (improve-<id>-*, dans l'ordre des noms) hors paires
+    avant/après (Écrans), prototype (Prototype) et légendes (le .txt d'une paire ou d'un écran du prototype), puis le rapport de l'étude.
+    Chacun passe la liste blanche de media.py (pas de lien symbolique, extensions fixes) : listé = servable. None sans livrable."""
+    pid = raw["id"]
+    if not re.fullmatch(r"[\w-]+", pid):
+        return None
+    head = f"improve-{pid}-"
+    try:
+        with os.scandir(state_home() / "bridge/review") as it:
+            names = sorted(e.name for e in it if e.name.startswith(head))
+    except OSError:
+        names = []
+    pair = re.compile(f"^improve-{re.escape(pid)}{_SHOT}")
+    stems = {n.rsplit(".", 1)[0] for n in names}
+    out: list[DeliverableView] = []
+
+    def add(ident: str, name: str, source: str) -> None:
+        hit = deliverable_file(raw, ident)
+        kind = DELIVERABLE_KIND.get(Path(name).suffix.lower())
+        if not hit or not kind or len(out) >= DELIVERABLES_MAX:
+            return
+        at = datetime.fromtimestamp(hit[0].stat().st_mtime, timezone.utc)
+        out.append(DeliverableView(id=ident, name=name, kind=kind, source=source, url=f"/api/card/{pid}/artifact/{ident}", at=iso(at)))
+
+    add(NOTE, f"improve-{pid}.md", "note")
+    for n in names:
+        stem = n.rsplit(".", 1)[0]
+        legend = n.endswith(".txt") and (f"{stem}-avant" in stems or f"{stem}-apres" in stems)
+        if pair.match(n) or n.startswith(f"{head}proto-") or legend:
+            continue
+        add(n, n, "session")
+    if raw.get("report"):
+        add(REPORT, str(raw["report"]).rsplit("/", 1)[-1], "report")
+    return DeliverablesView(files=out) if out else None
+
+
 def card_detail(raw: dict, sess: list[dict], card: CardView, msgs: list[dict] | None = None, cards: list[dict] | None = None) -> CardDetailView:
     """`raw` : la carte de improvements() ; `sess` : sessions() de la même lecture ; `card` : sa CardView du snapshot (rev, deliveryMs)."""
     now = datetime.now(timezone.utc)
@@ -364,6 +423,6 @@ def card_detail(raw: dict, sess: list[dict], card: CardView, msgs: list[dict] | 
         steps=steps, journal=_journal(raw, runs, cur, evs), delivery=_delivery(raw, runs, evs),
         thread=thread_mod.entries(msgs or []) or None,
         questions=questions_of(raw["id"], msgs or [], card.framing.version if card.framing else 1),
-        diff=diff, comments=diffs.comments_of(raw["id"], runs), metrics=metrics_mod.metrics_of(raw, runs, diff if diff and diff.source == "landed" else None, cards or [raw], sess), visual=visual_of(raw), proto=proto_of(raw), postmortem=_postmortem(raw, runs, card),
+        diff=diff, comments=diffs.comments_of(raw["id"], runs), metrics=metrics_mod.metrics_of(raw, runs, diff if diff and diff.source == "landed" else None, cards or [raw], sess), visual=visual_of(raw), proto=proto_of(raw), deliverables=deliverables_of(raw), postmortem=_postmortem(raw, runs, card),
         sessions=CardSessionsView(nodes=nodes, edges=[]), usage=usage,
     )

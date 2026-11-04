@@ -16,6 +16,7 @@ FUTURE_FEATURES = (
     "sessions", "conversations", "host", "contexts", "agents-switch", "themes", "production-board", "instance-version",
     "card-usage", "card-diff", "card-runs", "card-metrics", "card-questions", "card-comments", "card-thread", "card-pistes", "card-visual", "card-postmortem",
     "card-proto",
+    "card-deliverables",
     "consumption",
     *SETTINGS_FEATURES,
 )
@@ -541,6 +542,21 @@ class ProtoView(View):
     screens: list[ProtoScreenView]
 
 
+class DeliverableView(View):
+    """Un livrable d'une carte (`card-deliverables`, LOCAL-PATCHES.md n° 5) : un fichier que sa session a déposé (bridge/review/improve-<id>-*,
+    ni une paire avant/après, ni le prototype, ni une légende), sa note de preuve (improve-<id>.md) ou le rapport de l'étude. Lecture seule."""
+    id: str
+    name: str
+    kind: Literal["image", "video", "text"]
+    source: Literal["session", "note", "report"]
+    url: str
+    at: str
+
+
+class DeliverablesView(View):
+    files: list[DeliverableView]
+
+
 class CardDetailView(View):
     task: str
     rev: str
@@ -556,6 +572,7 @@ class CardDetailView(View):
     metrics: list[MetricView] | None = None
     visual: VisualView | None = None
     proto: ProtoView | None = None
+    deliverables: DeliverablesView | None = None
     postmortem: PostmortemView | None = None
     thread: list[ThreadEntryView] | None = None
     questions: list[CardQuestionView] | None = None

@@ -95,3 +95,24 @@ Fichier : `console2/contract/contract/detail.ts` (première ligne, `ProtoScreenV
 @@ CardDetailView, après visual
 +  proto?: ProtoView;
 ```
+
+## 5. Les livrables d'une carte (`card-deliverables`, `CardDetailView.deliverables`), 2026-11-04 (proposition 2026-11-04-d18)
+
+Ce qu'une session improve-* dépose hors paires avant/après et prototype (captures, logs, .txt), sa note de preuve `improve-<id>.md` et le rapport
+d'une étude (`departments/<dept>/<nom>.md`) n'étaient qu'une ligne du Journal, sans moyen de les ouvrir. La passerelle les sert sous la route
+`artifact` de la carte (le nom du fichier, `note` pour la note, `rapport` pour le rapport), en lecture seule : images et vidéos telles quelles,
+.md, .txt, .log en texte brut (`text/plain`) ; ni PDF, ni SVG. La fiche les montre dans l'onglet « Livrables » du groupe Livraison, qui n'existe
+que s'il y en a. Additif : une fonctionnalité et un champ optionnel ; un cœur qui ne les sert pas les omet (ou nomme `card-deliverables` dans `unavailable`).
+
+Fichier : `console2/contract/contract/features.ts` (première ligne, `FUTURE_FEATURES` : `card-deliverables`). Additif.
+Fichier : `console2/contract/contract/detail.ts` (première ligne, `DeliverableView`, `DeliverablesView`, `CardDetailView.deliverables`). Additif.
+
+```diff
+@@ contract/features.ts, FUTURE_FEATURES, après card-proto
++  "card-deliverables",
+@@ contract/detail.ts
++export type DeliverableView = { id: string; name: string; kind: "image" | "video" | "text"; source: "session" | "note" | "report"; url: string; at: string };
++export type DeliverablesView = { files: DeliverableView[] };
+@@ CardDetailView, après proto
++  deliverables?: DeliverablesView;
+```
