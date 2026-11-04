@@ -39,7 +39,6 @@ from guildery.service.proposal_flow import BOARD_MODES, CARD_MODES, INTAKE_REF, 
 from guildery.repository.state_store import StateStore
 
 from . import auth, detail, diffs, flow, journal, production
-from . import exchanges as exchanges_mod
 from . import mail as mail_mod
 from . import sessions as sess_mod
 from . import thread as thread_mod
@@ -262,8 +261,6 @@ def send_answer(task: str, qid: str, option: str | None, text: str | None, card:
     doit y être encore ouverte) et le tick est réveillé ; rend `card-<id>@<instant>`."""
     if card is None:
         raise Refused(400, refusal("invalid", "amélioration introuvable", "task"))
-    if card["id"] in exchanges_mod.orchestrated():   # la réponse d'une carte orchestrée passera par sa session (lot suivant) : jamais AIOps
-        raise Refused(409, refusal("conflict", "carte orchestrée : la réponse passe par sa session, pas encore servie par cette passerelle"))
     if (state_home() / "operating/NO_IMPROVE").exists():
         raise Refused(409, refusal("conflict", "auto-amélioration en pause (operating/NO_IMPROVE) : aucun recadrage"))
     if card.get("stage") != "framed":

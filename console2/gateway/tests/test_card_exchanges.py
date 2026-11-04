@@ -119,8 +119,8 @@ def test_the_questions_of_the_card_read_the_journal_answers(client):
     assert qs["f1"]["status"] == "answered" and qs["f1"]["answer"]["optionId"] == "b" and qs["f2"]["status"] == "open"
 
 
-def test_answering_an_orchestrated_card_is_refused_and_writes_nothing(wakes):   # noqa: F811
-    full()
+def test_a_framing_answer_on_an_orchestrated_card_past_its_framing_is_refused_and_writes_nothing(wakes):   # noqa: F811
+    full()   # its stage is validation: the framing no longer waits for an answer
     inbox = HOME / "bridge/inbox"
     before = sorted(p.name for p in inbox.rglob("*") if p.is_file())
     r = post(gw(), {"kind": "answer", "task": ID, "question": "f2", "optionId": "a"})
