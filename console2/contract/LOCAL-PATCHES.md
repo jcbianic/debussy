@@ -116,3 +116,27 @@ Fichier : `console2/contract/contract/detail.ts` (première ligne, `DeliverableV
 @@ CardDetailView, après proto
 +  deliverables?: DeliverablesView;
 ```
+
+## 6. Le Go au choix et le mode d'exécution d'un board (`where`, `board-mode`), 2026-11-04, idée du Director (proposition 2026-11-04-d16)
+
+Le moteur sait lancer une session improve-* dans le cloud de Claude Code (proposition 2026-10-22-d3), mais rien dans la console ne le
+réglait ni ne le choisissait : 0 session cloud. Le board Auto-amélioration porte un mode (« Local seulement », « Cloud seulement », « Les
+deux » avec un défaut), servi dans `Snapshot.contexts` (champ Guildery `where`, `contract-guildery/production.ts`) ; en « Les deux », la
+barre de verdict offre un second Go vers l'autre lieu. Le levier `placement` du contrat (un lieu pour toute l'instance) ne dit ni le board,
+ni « les deux », ni un défaut : il reste non servi. Additif : un champ optionnel du verdict et une variante de commande ; un cœur qui ne les
+sert pas répond `invalid` (champ inconnu) ou `unsupported`, et une console sans `where` sur le contexte n'offre ni sélecteur ni second Go.
+
+Fichier : `console2/contract/contract.ts` (première ligne, `Command` : `verdict.where`, `board-mode` ; `parseCommand` cases `verdict` et `board-mode`). Additif.
+
+```diff
+@@ Command
+-  | { kind: "verdict"; task: string; verdict: VerdictKind; note?: string }
++  | { kind: "verdict"; task: string; verdict: VerdictKind; note?: string; where?: "local" | "cloud" }
++  | { kind: "board-mode"; context: string; mode: "local" | "cloud" | "both"; default?: "local" | "cloud" }
+@@ parseCommand, case "verdict"
+-      only(["kind", "task", "verdict", "note"]);
++      only(["kind", "task", "verdict", "note", "where"]);
++      if (c.where !== undefined && ((c.where !== "local" && c.where !== "cloud") || c.verdict !== "validate")) throw new ContractError("where : local ou cloud, avec un Go", "where");
+@@ parseCommand, case "board-mode" (nouveau)
++    case "board-mode": { … context non vide, mode local | cloud | both, default local | cloud facultatif … }
+```

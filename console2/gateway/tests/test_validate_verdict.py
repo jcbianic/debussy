@@ -12,7 +12,7 @@ class Flow:
     def __init__(self, refuse: FlowRefused | None = None):
         self.refuse, self.sent = refuse, []
 
-    def decide(self, card_id, verdict, note=""):
+    def decide(self, card_id, verdict, note="", where=None):
         if self.refuse:
             raise self.refuse
         self.sent.append((card_id, verdict, note))

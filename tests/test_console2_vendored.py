@@ -23,7 +23,8 @@ class Console2Vendored(unittest.TestCase):
         text = (CONTRACT / "contract.ts").read_text(encoding="utf-8")
         self.assertIn('export type VerdictKind = "validate" | "adjust" | "reject" | "later";', text)
         self.assertIn('export type CommandKind = Command["kind"] | "later";', text)
-        self.assertEqual(text.count("ÉCART LOCAL Guildery"), 4)
+        self.assertIn('| { kind: "board-mode"; context: string; mode: "local" | "cloud" | "both"; default?: "local" | "cloud" }', text)   # n° 6
+        self.assertEqual(text.count("ÉCART LOCAL Guildery"), 6)
 
     def test_labels_file_exists(self):
         self.assertTrue((ROOT / "console2" / "app" / "utils" / "labels.ts").is_file())

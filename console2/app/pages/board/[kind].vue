@@ -3,6 +3,7 @@ import { stacksFor } from "~/utils/boardModel";
 import { needsHuman } from "~/utils/home";
 import { hhmmLocal, readBanner } from "~/utils/cards";
 import { boardContext } from "~/utils/newTask";
+import type { BoardWhereView, ProductionContextView } from "../../../contract-guildery/production";
 const route = useRoute();
 const kind = String(route.params.kind) === "self" ? "self" : "production";
 const { gw, snap, contexts, context: ctxFilter, columnsFor, waitingSelf, waitingProd, contextInfo, density, folded, hasThemes } = useConsole();
@@ -53,6 +54,32 @@ const targetMin = computed(() => (snap.value?.stats ? snap.value.stats.targetDel
 const slow = computed(() => medianMin.value !== null && targetMin.value !== null && medianMin.value > targetMin.value);
 const soon = computed(() => kind === "production" && !gw.has("production-board"));
 // GitHub ne répond pas pour un contexte du board : un bandeau dit depuis quand les cartes sont celles affichées, et pourquoi.
+// Le mode d'exécution du board (proposition 2026-11-04-d16) : où part un Go. Servi pour Auto-amélioration seulement (`where` du contexte
+// « self ») ; sans lui, pas de sélecteur. Les deux valeurs « Les deux » portent leur défaut : là où part « Go », l'autre lieu a son bouton.
+const toast = useToast();
+const where = computed(() => (kind === "self" ? ((snap.value?.contexts ?? []) as ProductionContextView[]).find((c) => c.id === "self")?.where : undefined));
+const MODES = [
+  { value: "local", label: "Local seulement", icon: "i-lucide-laptop", mode: "local", default: "local" },
+  { value: "both-local", label: "Les deux · défaut local", icon: "i-lucide-split", mode: "both", default: "local" },
+  { value: "both-cloud", label: "Les deux · défaut cloud", icon: "i-lucide-split", mode: "both", default: "cloud" },
+  { value: "cloud", label: "Cloud seulement", icon: "i-lucide-cloud", mode: "cloud", default: "cloud" },
+] as const;
+type ModeValue = (typeof MODES)[number]["value"];
+const modeValue = (w: BoardWhereView): ModeValue => (w.mode === "both" ? `both-${w.default}` : w.mode);
+const modeBusy = ref(false);
+const mode = computed<ModeValue | undefined>({
+  get: () => (where.value ? modeValue(where.value) : undefined),
+  set: async (value: ModeValue | undefined) => {
+    const m = MODES.find((x) => x.value === value);
+    if (!m || modeBusy.value || value === mode.value) return;
+    modeBusy.value = true;
+    const receipt = await gw.send({ kind: "board-mode", context: "self", mode: m.mode, ...(m.mode === "both" ? { default: m.default } : {}) });
+    modeBusy.value = false;
+    if (!receipt.ok) toast.add({ title: "Mode non changé", description: receipt.error.message, color: "error", icon: "i-lucide-circle-alert" });
+    else toast.add({ title: `Mode du board : ${m.label}`, description: m.mode === "both" ? `Go part en ${m.default}, l'autre lieu a son bouton sur la carte.` : `Chaque Go part en ${m.mode}.`, color: "success", icon: m.icon });
+  },
+});
+const modeIcon = computed(() => MODES.find((x) => x.value === mode.value)?.icon ?? "i-lucide-laptop");
 const banners = computed(() => {
   if (kind !== "production") return [];
   const prod = contexts.value.filter((c) => c.id !== "self" && (!contextInfo.value || contextInfo.value.id === "self" || c.id === contextInfo.value.id));
@@ -81,6 +108,10 @@ const banners = computed(() => {
           <UTooltip :text="L.board.compact"><button type="button" :aria-pressed="density === 'compact'" :aria-label="L.board.compact" @click="density = 'compact'; folded = {}"><UIcon name="i-lucide-align-justify" class="size-4" /></button></UTooltip>
         </div>
         <UTabs v-model="filter" :items="items" :content="false" size="sm" variant="pill" color="neutral" class="w-auto" />
+        <!-- Où partent les Go de ce board (MAPPING.md § 10) : local, cloud, ou les deux avec un défaut. -->
+        <UTooltip v-if="where" text="Où partent les sessions des Go de ce board : sur la machine, dans le cloud de Claude Code, ou les deux (Go part au défaut, la carte offre l'autre lieu)">
+          <USelect v-model="mode" :items="[...MODES]" value-key="value" :icon="modeIcon" :loading="modeBusy" :disabled="modeBusy" size="md" color="neutral" variant="outline" class="where" :ui="{ content: 'min-w-60' }" aria-label="Mode d'exécution du board" />
+        </UTooltip>
         <!-- Les entrées du contexte affiché (MAPPING.md § 28) : un contexte sans entrées ne montre rien. -->
         <ContextIntake v-if="kind === 'production' && contextInfo && contextInfo.id !== 'self'" :context="contextInfo.id" />
         <UButton icon="i-lucide-plus" :label="L.board.newTask" @click="addHere" />
@@ -118,6 +149,7 @@ h1 { margin: 0; font: var(--sk-title-weight) 26px/1.1 var(--sk-font-display); le
 .dens button { display: grid; place-items: center; width: 30px; height: 28px; border: 0; border-radius: calc(var(--sk-radius) - 1px); background: none; color: var(--sk-ink2); cursor: pointer; }
 .dens button[aria-pressed="true"] { background: var(--sk-raised); color: var(--sk-ink); box-shadow: 0 1px 2px rgb(0 0 0 / .15); }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.where { min-width: 196px; }
 .burnbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 12px; border-radius: var(--sk-radius); background: color-mix(in oklab, var(--sk-ok) 12%, transparent); color: var(--sk-ink2); font-size: 13px; }
 .burnbar b { color: var(--sk-ink); }
 .burnbar .led { width: 7px; height: 7px; border-radius: 99px; background: var(--sk-ok); animation: breathe 2s ease-in-out infinite; }

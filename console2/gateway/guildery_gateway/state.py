@@ -28,7 +28,7 @@ from guildery.service import land
 from .clock import now_iso, parse, utc
 from .paths import state_home
 from .models import (
-    FUTURE_FEATURES, AgentsView, BlockedView, BrandView, CardView, Context, FramingView, LandingView, Snapshot, Versions,
+    FUTURE_FEATURES, AgentsView, BlockedView, BoardWhereView, BrandView, CardView, Context, FramingView, LandingView, Snapshot, Versions,
 )
 from .steps import STEPS, adjusting, entered_at, pr_of, step_of
 
@@ -38,6 +38,13 @@ UNSORTED = "À classer"   # le mot de la v1 pour une carte sans thème (bridge/c
 PRODUCED: set[str] = {"themes", "host", "sessions", "card-diff", "card-comments", "card-thread", "card-metrics", "card-visual", "card-proto", "card-deliverables", "card-postmortem", "card-usage", "card-questions", "consumption", "settings-read"}
 CAPABILITIES: list[str] = list(commands.SERVED)   # ce que commands.py sert (verdict, close, problem, later, comment, retry, answer) ; tout autre kind répond « unsupported »
 BRAND_ICON = "/api/brand/icon"   # servi par app.py : le logo de la v1
+
+
+def board_where() -> BoardWhereView:
+    """Le mode d'exécution du board Auto-amélioration (ProposalFlow.modes, operating/workers.json) : réglé dans l'en-tête du board,
+    il dit où part un Go (MAPPING.md § 10)."""
+    m = flow.get().modes.get(SELF)
+    return BoardWhereView(mode=m.mode, default=m.default)
 DEFAULT_ICON = "/debussy.svg"    # servi par la console : l'icône de Debussy
 PNG = b"\x89PNG\r\n\x1a\n"
 
@@ -275,7 +282,7 @@ class Source:
         views = {c["id"]: card_view(c, reframes.get(c["id"], 0), themes, lands, threads, marks) for c in cards}
         produced = PRODUCED | ({"contexts", "production-board"} if prod else set())
         body = dict(
-            contexts=[Context(id=SELF, label="Self"), *production.context_views(prod)], steps=production.merge_steps(STEPS, prod),
+            contexts=[Context(id=SELF, label="Self", where=board_where()), *production.context_views(prod)], steps=production.merge_steps(STEPS, prod),
             cards=[*(views[c["id"]] for c in cards), *prod_cards],
             versions=Versions(), incidents=[], capabilities=list(CAPABILITIES),
             unavailable=[f for f in FUTURE_FEATURES if f not in produced],

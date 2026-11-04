@@ -244,13 +244,68 @@ class Decide(Case):
         (f,) = self.inbox()
         meta, body = StateStore.frontmatter(f.read_text())
         self.assertEqual(meta, {"from": "director", "via": "console", "to": "governor", "message_id": mid, "at": meta["at"], "proposal": "a1",
-                                "answer": "go", "thread": "proposal-a1", "channel": "console"})
+                                "answer": "go", "thread": "proposal-a1", "channel": "console", "where": "local"})
         self.assertTrue(mid.startswith("console-20261103T11"))
         self.assertTrue(body.startswith("Amélioration a1 (ton idée du 2026-11-03) : « Mon titre »\n\n**Go.**"))
+        self.assertIn("**Où :** en local, sur la machine", body)   # no workers.json: « Local seulement », the Go says so
         self.assertTrue(body.strip().endswith("Note : vas-y"))
         self.assertEqual(self.woke, [1])
         self.assertEqual(self.card("a1")["reply"]["answer"], "go")   # read back: the board sees its own message (unhandled)
         self.assertEqual(self.card("a1")["why"], "Go en attente du maestro")
+
+    def go_where(self, pid, where=None):
+        self.proposal(pid)
+        self.flow.decide(pid, "go", where=where)
+        (meta, body), = (m for m in (StateStore.frontmatter(f.read_text()) for f in self.inbox()) if m[0]["proposal"] == pid)
+        return meta.get("where"), body
+
+    def test_a_go_says_where_by_the_boards_mode_and_its_default(self):
+        """Proposal 2026-11-04-d16: « Les deux » takes a Go to the default and a Go naming the other place; one place only refuses
+        the other, writing nothing."""
+        modes = self.flow.modes
+        self.assertEqual(modes.set("self", "both", "local"), modes.get("self"))
+        self.assertEqual(modes.get("self").choices, ("local", "cloud"))
+        self.assertEqual(self.go_where("b1")[0], "local")
+        where, body = self.go_where("b2", "cloud")
+        self.assertEqual(where, "cloud")
+        self.assertIn("**Où :** dans le cloud de Claude Code (`bin/guildery spawn … --cloud`).", body)
+        modes.set("self", "both", "cloud")
+        self.assertEqual((self.go_where("b3")[0], self.go_where("b4", "local")[0]), ("cloud", "local"))
+        modes.set("self", "cloud")
+        self.assertEqual(self.go_where("b5")[0], "cloud")
+        self.proposal("b6")
+        n = len(self.inbox())
+        with self.assertRaises(FlowRefused) as e:
+            self.flow.decide("b6", "go", where="local")
+        self.assertEqual((e.exception.kind, e.exception.field, str(e.exception)), ("invalid", "where", "le board est en mode « Cloud seulement » : pas de Go local"))
+        self.assertEqual(len(self.inbox()), n)
+
+    def test_where_goes_only_with_a_go_on_the_guilderys_board(self):
+        self.proposal("c1")
+        for verdict, note in (("later", ""), ("reframe", "plus petit"), ("close", "")):
+            with self.subTest(verdict), self.assertRaises(FlowRefused) as e:
+                self.flow.decide("c1", verdict, note, where="cloud")
+            self.assertEqual((e.exception.kind, e.exception.field), ("invalid", "where"))
+        self.assertEqual(self.inbox(), [])
+
+    def test_the_mode_lives_in_workers_json_as_the_engine_reads_it(self):
+        """improve_where is the default (_improve_cloud routes a Go that names no place there), improve_both the second place;
+        the other keys of the file are kept. Absent: « Local seulement »."""
+        self.assertEqual(self.flow.modes.get("self"), self.flow.modes.get(""))
+        self.assertEqual((self.flow.modes.get("self").mode, self.flow.modes.get("self").default), ("local", "local"))
+        self.put("operating/workers.json", {"max_workers": 4, "improve_where": "cloud"})   # set by `bin/guildery improve-where cloud`
+        self.assertEqual((self.flow.modes.get("self").mode, self.flow.modes.get("self").choices), ("cloud", ("cloud",)))
+        self.flow.modes.set("self", "both", "cloud")
+        self.assertEqual(json.loads((self.home / "operating/workers.json").read_text()), {"max_workers": 4, "improve_where": "cloud", "improve_both": True})
+        self.flow.modes.set("self", "local")
+        self.assertEqual(json.loads((self.home / "operating/workers.json").read_text()), {"max_workers": 4, "improve_where": "local", "improve_both": False})
+        self.assertIsNone(self.flow.modes.get("tempo"))
+        cases = [("tempo", "both", None, "context"), ("self", "partout", None, "mode"), ("self", "both", "lune", "default"), ("self", "local", "cloud", "default")]
+        for ctx, mode, default, field in cases:
+            with self.subTest(ctx=ctx, mode=mode, default=default), self.assertRaises(FlowRefused) as e:
+                self.flow.modes.set(ctx, mode, default)
+            self.assertEqual((e.exception.kind, e.exception.field), ("invalid", field))
+        self.assertEqual(self.flow.modes.get("self").mode, "local")
 
     def test_reframe_goes_to_ops_and_needs_a_note(self):
         self.proposal("a1")

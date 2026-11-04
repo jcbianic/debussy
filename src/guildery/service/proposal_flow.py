@@ -12,8 +12,8 @@ of it: the messages of bridge/inbox, runtime/land.valid, the improve.validated e
     flow.decide("2026-11-02-d1", "go")    # the id of the message written
     flow.idea("une idée", context="")     # the id of the idea
 
-Public interface: ProposalFlow with board, decide, idea, landings, contexts, read_context, and its intakes (ContextIntakes:
-items, go). A refusal that
+Public interface: ProposalFlow with board, decide, idea, landings, contexts, read_context, its intakes (ContextIntakes:
+items, go) and its modes (BoardModes: get, set, where a board's Go starts its session). A refusal that
 writes nothing is a FlowRefused (kind invalid, conflict or unavailable); the caller turns it into HTTP.
 
 Rules of the board's state machine live in guildery.domain.stage (one copy); the rules of the files
@@ -65,6 +65,11 @@ STEP_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 TRAIN_KINDS = ("work", "pr", "base", "promotion")
 PR_STEP = {"review": "landing", "landing": "landing", "delivered": "delivered", "rejected": "rejected"}   # a PR row's step -> its native card's
 _PR_STATE = {"landing": "open", "delivered": "merged", "rejected": "closed"}
+WHERE = ("local", "cloud")                       # where a Go starts its session: this machine, or Claude Code's cloud
+BOARD_MODES = ("local", "cloud", "both")          # a board's mode: one place only, or both (its default first)
+WORKERS = "operating/workers.json"               # improve_where (the default, the engine's own: _improve_cloud) and improve_both
+_WHERE_SAID = {"local": "en local, sur la machine (`bin/guildery spawn … --cwd \"$GUILDERY_HOME\"`)",
+               "cloud": "dans le cloud de Claude Code (`bin/guildery spawn … --cloud`)"}
 
 _ANSWERS = {"go": "**Go.** Fais-la appliquer (governor.md § Improvements) et dis-moi ce qui a changé.",
             "later": "**Pas maintenant.** Ne la repropose pas avant qu'elle expire.",
@@ -162,6 +167,19 @@ class IntakeItem:
     group: str
     updated: str
     card: str | None = None
+
+
+@dataclass(frozen=True)
+class BoardMode:
+    """Where a board's Go starts its session (proposal 2026-11-04-d16): `mode` local or cloud only, or both; `default` where a
+    plain Go goes (the one place when the mode is not both). `choices`: the places a Go may name, the default first."""
+    context: str
+    mode: str
+    default: str
+
+    @property
+    def choices(self) -> tuple[str, ...]:
+        return (self.default, *(w for w in WHERE if w != self.default)) if self.mode == "both" else (self.default,)
 
 
 @dataclass(frozen=True)
@@ -329,20 +347,29 @@ class ProposalFlow:
         """The intakes of the declared contexts (ContextIntakes): what each offers now, and the Go that makes an item an idea."""
         return ContextIntakes(self, self._github)
 
+    @property
+    def modes(self) -> "BoardModes":
+        """The boards' modes (BoardModes): where a Go starts its session, read and set from the board's header."""
+        return BoardModes(self)
+
     # ---------------------------------------------------------------- writing
 
-    def decide(self, card_id: str, verdict: str, note: str = "") -> str:
+    def decide(self, card_id: str, verdict: str, note: str = "", where: str | None = None) -> str:
         """The Director's answer to a card: `verdict` go, later, reframe or close (a Go on an « À valider » card
         validates it; a reframe there refuses it with the note). Writes a message in bridge/inbox for the governor
         (AIOps for a reframe) in the card's conversation, and returns its id; a validation writes
         runtime/land.valid/improve-<id> and the event improve.validated instead, and returns the branch's slug.
-        FlowRefused when the card is unknown, already decided, delivered or closed, the note missing, or improvement
-        paused (later and close stay allowed)."""
+        A Go on a card of the Guildery's own board says where its session starts (`where: local|cloud` in the message,
+        and a line of its body): `where`, one of the board mode's choices, or its default when None.
+        FlowRefused when the card is unknown, already decided, delivered or closed, the note missing, `where` not
+        allowed (on another verdict, or by the board's mode), or improvement paused (later and close stay allowed)."""
         note = _clean(note, 3000)
         try:
             v = Verdict(_one_line(verdict, 20))
         except ValueError:
             raise FlowRefused("invalid", "réponse inconnue", "verdict") from None
+        if where is not None and v is not Verdict.GO:
+            raise FlowRefused("invalid", "« où » ne va qu'avec un Go", "where")
         with self._lock:
             found = next(((c, f) for c, f in self._cards() if c.id == card_id), None) if len(card_id) <= ID_MAX else None
             if found is None:
@@ -356,10 +383,17 @@ class ProposalFlow:
                                   self._off_msg() if facts.paused and to.reason.startswith("auto-amélioration en pause") else to.reason,
                                   "note" if needs_note else None)
             answer = stg.v1_answer(facts, v)
+            if where is not None and (answer != "go" or card["context"]):
+                raise FlowRefused("invalid", "« où » ne vaut que pour le Go d'une carte du board Auto-amélioration", "where")
+            if answer == "go" and not card["context"]:
+                mode = self.modes.get("self")
+                where = where or mode.default
+                if where not in mode.choices:
+                    raise FlowRefused("invalid", f"le board est en mode {_MODE_SAID[mode.mode]} : pas de Go {where}", "where")
             try:
                 if answer == "validate":
                     return self._validate(card, note)
-                return self._post(card, answer, note)
+                return self._post(card, answer, note, where)
             except OSError as e:
                 raise FlowRefused("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}") from e
 
@@ -829,14 +863,16 @@ class ProposalFlow:
         self._store.log("improve.validated", slug=slug, patch=patch, pairs=card.get("pairs", 0), **({"note": note[:500]} if note else {}))
         return slug
 
-    def _post(self, card: Card, answer: str, note: str) -> str:
+    def _post(self, card: Card, answer: str, note: str, where: str | None = None) -> str:
         pid = card.id
         origin = {"retro": f"rétro de la semaine du {card['week']}", "ux": f"usage de la console, {card['week']}",
                   "production": f"analyse de production du {card['week']}",
                   "instance": f"PR #{card.get('pr', '?')} d'une instance, revue du {card['week']}"}.get(card["source"], f"ton idée du {card['week']}")
         body = (f"Amélioration {pid} ({origin}) : « {_one_line(card['title'], 200)} »\n\n"
-                + _ANSWERS[answer] + (f"\n\nNote : {note}" if note else ""))
+                + _ANSWERS[answer] + (f"\n\n**Où :** {_WHERE_SAID[where]}." if where else "") + (f"\n\nNote : {note}" if note else ""))
         meta = {"proposal": pid, "answer": answer, "thread": f"proposal-{pid}", "channel": "console"}
+        if where:
+            meta["where"] = where
         if answer == "reframe":
             meta["to"] = "ops"
         return self._write_inbox(meta, body)
@@ -962,6 +998,52 @@ class ProposalFlow:
             self._once(f"{path}:train", "train-ignored", file=path.name, why="train invalide : train par défaut")
             return default
         return tuple(out)
+
+
+_MODE_SAID = {"local": "« Local seulement »", "cloud": "« Cloud seulement »", "both": "« Les deux »"}
+
+
+class BoardModes:
+    """The boards' modes (ProposalFlow.modes): where a board's Go starts its session. A first slice: the Guildery's own board
+    (`self`), kept in operating/workers.json as the engine reads it, `improve_where` (the default: where a session the Go does
+    not place goes, `bin/guildery improve-where`) and `improve_both` (true: a Go may name the other place). The production
+    contexts have none yet (None)."""
+
+    def __init__(self, flow: ProposalFlow):
+        self._o = flow
+
+    def get(self, context: str = "self") -> BoardMode | None:
+        """The mode of board `context` ("self" or "": the Guildery's own); None for any other. A missing file or key reads
+        « Local seulement », as the engine does."""
+        if context not in ("self", ""):
+            return None
+        doc = self._doc()
+        default = "cloud" if doc.get("improve_where") == "cloud" else "local"
+        return BoardMode("self", "both" if doc.get("improve_both") is True else default, default)
+
+    def set(self, context: str, mode: str, default: str | None = None) -> BoardMode:
+        """Board `context`'s mode set: `mode` local or cloud (that place only) or both, with its `default` (local when None);
+        every other key of the file kept. Returns the mode in force. FlowRefused: another board, an unknown mode or default, a
+        default with a single place that is not that place (invalid), the file unwritable (unavailable)."""
+        if context not in ("self", ""):
+            raise FlowRefused("invalid", "seul le board Auto-amélioration a un mode pour l'instant", "context")
+        if mode not in BOARD_MODES:
+            raise FlowRefused("invalid", "mode : local, cloud ou both", "mode")
+        if default is not None and (default not in WHERE or (mode != "both" and default != mode)):
+            raise FlowRefused("invalid", "défaut : local ou cloud, le lieu même du mode quand il n'y en a qu'un", "default")
+        where = mode if mode != "both" else (default or "local")
+        with self._o._lock:
+            doc = self._doc()
+            doc["improve_where"], doc["improve_both"] = where, mode == "both"
+            try:
+                self._o._store.write(self._o._home / WORKERS, doc)
+            except OSError as e:
+                raise FlowRefused("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}") from e
+        return self.get("self")
+
+    def _doc(self) -> dict:
+        doc = self._o._store.read(self._o._home / WORKERS)
+        return doc if isinstance(doc, dict) else {}
 
 
 class ContextIntakes:

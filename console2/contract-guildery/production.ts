@@ -14,9 +14,14 @@ export type ContextReadView = {
   reason?: string;
 };
 
+// Le mode d'exécution d'un board (proposition 2026-11-04-d16) : où part un Go. `local` ou `cloud` seulement, ou `both` (Go part au `default`,
+// un second Go à l'autre lieu). Servi pour « self » seulement (ProposalFlow.modes) ; réglé par la commande `board-mode`.
+export type BoardWhereView = { mode: "local" | "cloud" | "both"; default: "local" | "cloud" };
+
 export type ProductionContextView = {
   id: string;
   label: string;
+  where?: BoardWhereView;    // absent : le board n'a pas de mode (un contexte de production, ou un cœur qui ne le sert pas)
   steps?: StepView[];        // les étapes du workflow du contexte, avec ses libellés : les colonnes de son board
   read?: ContextReadView;    // absent : pas de dépôt déclaré, rien à lire
 };

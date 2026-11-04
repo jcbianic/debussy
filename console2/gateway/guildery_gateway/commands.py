@@ -7,6 +7,8 @@ Mapping (MAPPING.md §§ 4, 12, 14 et 19) : validate -> go, adjust -> reframe (n
 comment -> `bin/guildery tell <dernière session improve-<id>>` (en file si elle tourne, sinon une reprise), les retours en bloquants, puis gardés (diffs.record_comments).
 `retry` (le « play » d'une carte) -> ProposalFlow.advance : une idée que personne ne cadre repart chez AIOps, un Go sans session est confié au maestro.
 `answer` (une question du cadrage, d'un clic) -> un message `to: ops` dans le fil proposal-<id> (`question`, `answer`), AIOps recadre (MAPPING.md § 14c).
+Un Go du board Auto-amélioration peut dire où part sa session (`where`, local ou cloud, permis par le mode du board) ; `board-mode` règle
+ce mode depuis l'en-tête du board -> ProposalFlow.modes.set (MAPPING.md § 10, proposition 2026-11-04-d16).
 Le Go d'une entrée d'un contexte (la modale « Entrées » du board) est un `problem` dont la description est la référence de l'entrée,
 <propriétaire>/<dépôt>#<n>, et le contexte celui qui a des entrées -> ContextIntakes.go (MAPPING.md § 28).
 Hors de ce périmètre (`clarify` compris), « unsupported » (toute autre commande).
@@ -28,7 +30,7 @@ import threading
 from datetime import datetime, timezone
 from typing import Any
 
-from guildery.service.proposal_flow import INTAKE_REF, FlowRefused
+from guildery.service.proposal_flow import BOARD_MODES, INTAKE_REF, WHERE, FlowRefused
 
 from guildery.repository.state_store import StateStore
 
@@ -101,8 +103,8 @@ def access(ip: str) -> str:
 
 
 def parse_verdict(raw: Any) -> tuple[str, str, str]:
-    """(task, answer v1, note) d'une commande déjà reconnue comme un verdict ; Refused sinon."""
-    extra = sorted(set(raw) - {"kind", "task", "verdict", "note"})
+    """(task, answer v1, note) d'une commande déjà reconnue comme un verdict ; Refused sinon. Son `where` : parse_where."""
+    extra = sorted(set(raw) - {"kind", "task", "verdict", "note", "where"})
     if extra:
         raise Refused(400, refusal("invalid", f"champ inconnu : {extra[0]}", extra[0]))
     task = _task(raw)
@@ -113,6 +115,44 @@ def parse_verdict(raw: Any) -> tuple[str, str, str]:
     if not isinstance(note, str) or len(note) > MAX_NOTE:
         raise Refused(400, refusal("invalid", f"note : texte de {MAX_NOTE} caractères au plus", "note"))
     return task, VERDICTS[verdict], note
+
+
+def parse_where(raw: dict) -> str | None:
+    """Le `where` d'un verdict (local ou cloud), None sans lui ; seul un Go (`validate`) le porte. Le mode du board, lui, est jugé par
+    ProposalFlow.decide."""
+    where = raw.get("where")
+    if where is None:
+        return None
+    if where not in WHERE:
+        raise Refused(400, refusal("invalid", "where : local ou cloud", "where"))
+    if raw.get("verdict") != "validate":
+        raise Refused(400, refusal("invalid", "where ne va qu'avec un Go", "where"))
+    return where
+
+
+def parse_board_mode(raw: dict) -> tuple[str, str, str | None]:
+    """(contexte, mode, défaut) d'une commande `board-mode` : le mode d'exécution d'un board, réglé dans son en-tête."""
+    extra = sorted(set(raw) - {"kind", "context", "mode", "default"})
+    if extra:
+        raise Refused(400, refusal("invalid", f"champ inconnu : {extra[0]}", extra[0]))
+    ctx, mode, default = raw.get("context"), raw.get("mode"), raw.get("default")
+    if not isinstance(ctx, str) or not ctx:
+        raise Refused(400, refusal("invalid", "contexte manquant", "context"))
+    if mode not in BOARD_MODES:
+        raise Refused(400, refusal("invalid", "mode : local, cloud ou both", "mode"))
+    if default is not None and default not in WHERE:
+        raise Refused(400, refusal("invalid", "default : local ou cloud", "default"))
+    return ctx, mode, default
+
+
+def send_board_mode(context: str, mode: str, default: str | None) -> dict:
+    """Le mode du board écrit par le service ; rend celui en vigueur, {mode, default}. Refused sinon (autre board, défaut incohérent).
+    Pas de NO_IMPROVE ici : régler où partiront les Go n'en lance aucun."""
+    try:
+        m = flow.get().modes.set(context, mode, default)
+    except FlowRefused as e:
+        raise flow_refusal(e)
+    return {"mode": m.mode, "default": m.default}
 
 
 def _task(raw: dict) -> str:
@@ -235,10 +275,11 @@ def flow_refusal(e: FlowRefused) -> Refused:
     return Refused(STATUS[e.kind], refusal(e.kind, str(e), e.field))
 
 
-def send_verdict(task: str, answer: str, note: str) -> str:
-    """Le verdict par le service ; rend l'id du message écrit dans bridge/inbox (ou, pour une validation, le slug validé). Refused sinon."""
+def send_verdict(task: str, answer: str, note: str, where: str | None = None) -> str:
+    """Le verdict par le service ; rend l'id du message écrit dans bridge/inbox (ou, pour une validation, le slug validé). Refused sinon.
+    `where` : où part la session d'un Go (le défaut du mode du board sans lui)."""
     try:
-        return flow.get().decide(task, answer, note)
+        return flow.get().decide(task, answer, note, where)
     except FlowRefused as e:
         raise flow_refusal(e)
 

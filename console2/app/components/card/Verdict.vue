@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Card, CardDetail } from "~/data/types";
 import { VERDICT_STEPS } from "~/utils/home";
+import type { ProductionContextView } from "../../../contract-guildery/production";
 const props = defineProps<{ card: Card; detail: CardDetail }>();
 const emit = defineEmits<{ "open-tab": [tab: "questions"] }>();
 const { gw, verdict, threadFor, closable } = useConsole();
@@ -41,11 +42,16 @@ const reframingText = computed(() => byNote.value
   : { ask: L.card.verdict.reframing, hint: L.card.verdict.reframingHint });
 const reframed = computed(() => awaiting.value && !validating.value && props.card.framing?.status === "awaiting-verdict" && !open.value.length && answered.value.length > 0);
 const next = computed(() => props.detail.steps.find((s) => s.status === "planned"));
+// Le mode du board (proposition 2026-11-04-d16) : en « Les deux », Go part au défaut et un second Go part à l'autre lieu. Le board
+// Auto-amélioration seul en a un (le `where` du contexte « self ») ; une carte « À valider » n'a plus de session à placer.
+const boardWhere = computed(() => (props.card.context === "self" ? ((gw.snapshot.value?.contexts ?? []) as ProductionContextView[]).find((c) => c.id === "self")?.where : undefined));
+const other = computed(() => (boardWhere.value?.mode === "both" && !validating.value ? (boardWhere.value.default === "local" ? "cloud" : "local") : null));
+const placeOf = (w: "local" | "cloud") => (w === "cloud" ? "dans le cloud de Claude Code" : "sur la machine");
 const thread = computed(() => threadFor(props.card.task) ?? threadFor(props.card.session ?? ""));
 const note = ref("");
 const focused = ref(false);
 
-async function decide(v: "validate" | "adjust" | "reject" | "later") {
+async function decide(v: "validate" | "adjust" | "reject" | "later", where?: "local" | "cloud") {
   if (sending.value) return;
   if ((v === "adjust" || v === "reject") && !note.value.trim()) { toast.add({ title: L.card.verdict.noteRequired, description: v === "adjust" ? L.card.verdict.adjustNote : L.card.verdict.rejectNote, color: "warning", icon: "i-lucide-pencil-line" }); return; }
   // Une note écrite n'accompagne que Ajuster (Renvoyer) ou Rejeter : « Valider » (ou Go) la perdrait, et la carte partirait sans que la note serve.
@@ -53,9 +59,9 @@ async function decide(v: "validate" | "adjust" | "reject" | "later") {
   // Go ou Valider : la colonne est relevée avant l'envoi, le verdict déplaçant la carte décidée sans attendre le snapshot.
   const decided = props.card;
   const column = v === "validate" ? columnOf(decided) : [];
-  const receipt = await verdict(decided.task, v, note.value.trim());
+  const receipt = where ? await gw.send({ kind: "verdict", task: decided.task, verdict: "validate", where }) : await verdict(decided.task, v, note.value.trim());
   if (!receipt.ok) { toast.add({ title: L.card.verdict.notTaken, description: receipt.error.message, color: "error", icon: "i-lucide-circle-alert" }); return; }
-  toast.add({ title: { validate: L.card.verdict.go, adjust: words.value.adjusted, reject: L.card.verdict.rejected, later: L.card.verdict.deferred }[v], ...(v === "validate" ? { description: `${decided.task} · ${decided.title}` } : {}), color: "success", icon: "i-lucide-check" });
+  toast.add({ title: where ? `${L.card.verdict.go} : ${where}` : { validate: L.card.verdict.go, adjust: words.value.adjusted, reject: L.card.verdict.rejected, later: L.card.verdict.deferred }[v], ...(v === "validate" ? { description: `${decided.task} · ${decided.title}` } : {}), color: "success", icon: "i-lucide-check" });
   note.value = "";
   // Une rafale de Go : la fiche ouvre aussitôt la suivante qui attend le même verdict sur le même tableau ; aucune, retour au tableau.
   if (v === "validate") { const { next, board } = after(column, decided); await navigateTo(next ? `/board/tasks/${next.task}` : board); }
@@ -111,7 +117,8 @@ const qText = computed(() => (fromCore.value ? L.card.verdict.questionsNoAnswer(
     <div class="acts">
       <template v-if="awaiting">
         <template v-if="canVerdict && !reframing">
-        <UButton :label="words.go" icon="i-lucide-check" size="xl" :loading="sending" :disabled="sending" @click="decide('validate')"><template #trailing><UKbd value="meta" /><UKbd value="enter" /></template></UButton>
+        <UButton :label="words.go" icon="i-lucide-check" size="xl" :loading="sending" :disabled="sending" :title="boardWhere && !validating ? `La session part ${placeOf(boardWhere.default)}` : undefined" @click="decide('validate')"><template #trailing><UKbd value="meta" /><UKbd value="enter" /></template></UButton>
+        <UButton v-if="other" :label="`Go ${other}`" :icon="other === 'cloud' ? 'i-lucide-cloud' : 'i-lucide-laptop'" color="primary" variant="soft" size="lg" :loading="sending" :disabled="sending" :title="`La session part ${placeOf(other)}`" @click="decide('validate', other)" />
         <UButton :label="words.adjust" :icon="words.adjustIcon" color="neutral" variant="outline" size="lg" :loading="sending" :disabled="sending" @click="decide('adjust')" />
         <UButton v-if="gw.can('later')" :label="L.card.verdict.later" icon="i-lucide-clock" color="neutral" variant="ghost" size="lg" :disabled="sending" :title="L.card.verdict.laterHint" @click="decide('later')" />
         <UButton label="Rejeter" icon="i-lucide-x" color="error" variant="ghost" size="lg" :disabled="sending" @click="decide('reject')" />

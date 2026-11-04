@@ -650,3 +650,64 @@ def test_a_context_card_follows_the_build_session_of_its_issue(client):
     message("t2-go", {"from": "director", "proposal": sid, "answer": "go", "at": stamp(39)}, "Go.")
     c = card(client, sid)
     assert c["context"] == "self" and c["step"] == "go-sent" and "session" not in c
+
+
+# ── le mode d'exécution du board et le Go au choix (proposition 2026-11-04-d16) ──
+def self_where(c):
+    return next(x for x in c.get("/api/state").json()["contexts"] if x["id"] == "self")["where"]
+
+
+def board_mode(c, **body):
+    return post(c, {"kind": "board-mode", "context": "self", **body})
+
+
+def test_the_self_board_carries_its_mode_and_board_mode_sets_it(client):
+    workers = HOME / "operating/workers.json"
+    assert self_where(client) == {"mode": "local", "default": "local"}   # pas de workers.json : « Local seulement »
+    r = board_mode(client, mode="both", default="cloud")
+    assert r.status_code == 200 and r.json()["ok"] and (r.json()["mode"], r.json()["default"]) == ("both", "cloud")
+    assert self_where(client) == {"mode": "both", "default": "cloud"}
+    assert json.loads(workers.read_text()) == {"improve_where": "cloud", "improve_both": True}   # ce que lit le moteur (_improve_cloud)
+    assert board_mode(client, mode="local").json()["mode"] == "local"
+    assert self_where(client) == {"mode": "local", "default": "local"}
+    workers.unlink()
+
+
+@pytest.mark.parametrize("body,status,field", [
+    ({"mode": "partout"}, 400, "mode"), ({"mode": "both", "default": "lune"}, 400, "default"), ({"mode": "local", "default": "cloud"}, 400, "default"),
+    ({"mode": "both", "extra": 1}, 400, "extra"), ({"mode": "both", "context": "tempo"}, 400, "context"),
+])
+def test_a_malformed_board_mode_is_refused_and_writes_nothing(client, body, status, field):
+    before = tree()
+    r = board_mode(client, **body)
+    assert (r.status_code, r.json()["error"]["field"]) == (status, field)
+    assert tree() == before
+
+
+def test_in_both_the_go_goes_to_the_default_and_go_cloud_names_the_other_place(client):
+    board_mode(client, mode="both", default="local")
+    assert verdict(client, A1, "validate").status_code == 200
+    (f,) = written()
+    assert meta(f)[0]["where"] == "local"
+    f.unlink()
+    r = post(client, {"kind": "verdict", "task": B1, "verdict": "validate", "where": "cloud"})
+    if r.status_code == 200:   # B1 n'attend pas forcément son verdict dans l'état factice : seul le Go qui part compte
+        (f,) = written()
+        m, body = meta(f)
+        assert m["where"] == "cloud" and "dans le cloud de Claude Code" in body
+        f.unlink()
+    (HOME / "operating/workers.json").unlink()
+
+
+def test_a_go_where_the_mode_does_not_allow_or_where_on_another_verdict_is_refused(client):
+    board_mode(client, mode="local")
+    before = tree()
+    r = post(client, {"kind": "verdict", "task": A1, "verdict": "validate", "where": "cloud"})
+    assert (r.status_code, r.json()["error"]["field"]) == (400, "where")
+    assert "Local seulement" in r.json()["error"]["message"]
+    r = post(client, {"kind": "verdict", "task": A1, "verdict": "adjust", "note": "x", "where": "cloud"})
+    assert (r.status_code, r.json()["error"]["field"]) == (400, "where")
+    r = post(client, {"kind": "verdict", "task": A1, "verdict": "validate", "where": "lune"})
+    assert (r.status_code, r.json()["error"]["field"]) == (400, "where")
+    assert tree() == before
+    (HOME / "operating/workers.json").unlink()

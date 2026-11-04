@@ -1,4 +1,4 @@
-// Copié de debussy@791c1b0 (src/gateway/contract.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (verdict `later`, n° 1 ; fil de session, n° 2).
+// Copié de debussy@791c1b0 (src/gateway/contract.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (verdict `later`, n° 1 ; fil de session, n° 2 ; Go `where` et `board-mode`, n° 6).
 // Le contrat entre le cœur et la console : la seule chose que les deux côtés connaissent.
 // Aucune dépendance, aucun HTML, aucun type interne du cœur (ni JournalEvent, ni WorkflowDefinition).
 // Il évolue par ajout de champs optionnels ou de variantes de commande ; une rupture incrémente CONTRACT_VERSION.
@@ -75,7 +75,9 @@ export type VerdictKind = "validate" | "adjust" | "reject" | "later";
 export type DiffCommentInput = { file: string; hunk: number; line: number; text: string };
 
 export type Command =
-  | { kind: "verdict"; task: string; verdict: VerdictKind; note?: string }
+  // ÉCART LOCAL Guildery : `where` (un Go seul) dit où part la session ; `board-mode` règle le mode d'exécution d'un board (LOCAL-PATCHES.md n° 6).
+  | { kind: "verdict"; task: string; verdict: VerdictKind; note?: string; where?: "local" | "cloud" }
+  | { kind: "board-mode"; context: string; mode: "local" | "cloud" | "both"; default?: "local" | "cloud" }
   // `context` : un contexte déclaré par l'instance ; absent, la carte est dans « self ». Un contexte de production a son propre
   // workflow et son dépôt : la carte y est posée.
   | { kind: "problem"; description: string; context?: string }
@@ -314,12 +316,21 @@ export function parseCommand(raw: unknown): Command {
   };
   switch (c.kind) {
     case "verdict": {
-      only(["kind", "task", "verdict", "note"]);
+      only(["kind", "task", "verdict", "note", "where"]);
       if (typeof c.task !== "string" || !TASK.test(c.task)) throw new ContractError("identifiant de tâche invalide", "task");
       // ÉCART LOCAL Guildery : `later` accepté (LOCAL-PATCHES.md).
       if (c.verdict !== "validate" && c.verdict !== "adjust" && c.verdict !== "reject" && c.verdict !== "later") throw new ContractError("verdict manquant ou inconnu", "verdict");
       if (c.note !== undefined && (typeof c.note !== "string" || c.note.length > MAX_DESCRIPTION)) throw new ContractError(`note : texte de ${MAX_DESCRIPTION} caractères au plus`, "note");
-      return { kind: "verdict", task: c.task, verdict: c.verdict, ...(c.note === undefined ? {} : { note: c.note }) };
+      // ÉCART LOCAL Guildery : `where` (local ou cloud), un Go seul (LOCAL-PATCHES.md n° 6).
+      if (c.where !== undefined && ((c.where !== "local" && c.where !== "cloud") || c.verdict !== "validate")) throw new ContractError("where : local ou cloud, avec un Go", "where");
+      return { kind: "verdict", task: c.task, verdict: c.verdict, ...(c.note === undefined ? {} : { note: c.note }), ...(c.where === undefined ? {} : { where: c.where }) };
+    }
+    case "board-mode": {
+      only(["kind", "context", "mode", "default"]);
+      if (typeof c.context !== "string" || c.context === "") throw new ContractError("contexte invalide", "context");
+      if (c.mode !== "local" && c.mode !== "cloud" && c.mode !== "both") throw new ContractError("mode : local, cloud ou both", "mode");
+      if (c.default !== undefined && c.default !== "local" && c.default !== "cloud") throw new ContractError("default : local ou cloud", "default");
+      return { kind: "board-mode", context: c.context, mode: c.mode, ...(c.default === undefined ? {} : { default: c.default }) };
     }
     case "problem": {
       only(["kind", "description", "context"]);

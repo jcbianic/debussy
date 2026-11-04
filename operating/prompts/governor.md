@@ -1052,8 +1052,16 @@ get the other answers, in the card's conversation (thread `proposal-<id>`,
   frees, the tick sends you one `from: improve-queue` mail « relance
   improve-<id> : une place est libre »: that mail is the signal; spawn it then,
   with the same command and prompt as its Go above.
-- **Where an improvement runs** (`operating/workers.json` `improve_where`, set with `bin/guildery improve-where
-  [local|cloud]`; absent: local). With `cloud`, the same `bin/guildery spawn improve-<id> …` (same command, same prompt)
+- **Where an improvement runs: the Go says it** (proposal 2026-11-04-d16). A Go from the console's Auto-amélioration
+  board carries `where: local` or `where: cloud` in its header (and « **Où :** … » in its body), chosen by the board's mode
+  (« Local seulement », « Cloud seulement », « Les deux » with a default, set in the board's header; kept in
+  `operating/workers.json` as `improve_where`, the default, and `improve_both`). Follow it, whatever the default is:
+  `where: cloud` → add `--cloud` to the spawn of its Go (above); `where: local` → add `--cwd "$GUILDERY_HOME"` (a given
+  `--cwd` keeps it on the machine even when `improve_where` is `cloud`). Keep that flag on every later start of the same Go
+  (a queued Go's relaunch, a « Débloquer » restart). A Go without `where` (an older message, a card of a production
+  context) is spawned as before. The same rules as below hold once it runs in the cloud.
+- **Where an improvement runs by default** (`operating/workers.json` `improve_where`, set with `bin/guildery improve-where
+  [local|cloud]` or by the board's mode; absent: local). With `cloud`, the same `bin/guildery spawn improve-<id> …` (same command, same prompt)
   makes the worktree `.worktrees/improve-<id>` and its branch itself, pushes that branch and starts the session in Claude
   Code's cloud (the session's tests run in its VM, `bin/land` stays here): the record's `where` is `cloud`, its URL in
   `result`. Only what you do after changes: a cloud session is never resumed (`spawn --resume`: exit 2), so every « resume

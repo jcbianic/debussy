@@ -114,11 +114,18 @@ class ContextReadView(View):
     reason: str | None = None
 
 
+class BoardWhereView(View):
+    """Le mode d'exécution d'un board (proposition 2026-11-04-d16) : `local` ou `cloud` seulement, ou `both` ; `default`, où part un Go."""
+    mode: Literal["local", "cloud", "both"]
+    default: Literal["local", "cloud"]
+
+
 class Context(View):
     id: str
     label: str
     steps: list[StepView] | None = None      # un contexte de production : les étapes de son workflow (les colonnes de son board)
     read: ContextReadView | None = None      # un contexte de production avec dépôt : l'état de sa lecture GitHub
+    where: BoardWhereView | None = None      # le board a un mode d'exécution (ProposalFlow.modes) : « self » seul pour l'instant
 
 
 class Versions(View):
