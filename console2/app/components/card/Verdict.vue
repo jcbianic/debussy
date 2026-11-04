@@ -11,6 +11,7 @@ const sending = computed(() => gw.sending(props.card.task));
 const { closing, error: closeError, closeCard } = useCloseCard();
 const dock = useChatDock();
 const toast = useToast();
+const { columnOf, after } = useNextDecision();
 // Le refus du cœur s'affichait sous la fiche (.close-row, masquée quand la barre porte Fermer) : il passe en toast.
 watch(closeError, (message) => {
   if (message) toast.add({ title: L.card.verdict.closeRefused, description: message, color: "error", icon: "i-lucide-circle-alert" });
@@ -34,10 +35,15 @@ async function decide(v: "validate" | "adjust" | "reject" | "later") {
   if ((v === "adjust" || v === "reject") && !note.value.trim()) { toast.add({ title: L.card.verdict.noteRequired, description: v === "adjust" ? L.card.verdict.adjustNote : L.card.verdict.rejectNote, color: "warning", icon: "i-lucide-pencil-line" }); return; }
   // Une note écrite n'accompagne que Ajuster (Renvoyer) ou Rejeter : « Valider » (ou Go) la perdrait, et la carte partirait sans que la note serve.
   if ((v === "validate") && note.value.trim()) { toast.add({ title: L.card.verdict.noteWritten, description: words.value.noteIgnored, color: "warning", icon: "i-lucide-triangle-alert" }); return; }
-  const receipt = await verdict(props.card.task, v, note.value.trim());
+  // Go ou Valider : la colonne est relevée avant l'envoi, le verdict déplaçant la carte décidée sans attendre le snapshot.
+  const decided = props.card;
+  const column = v === "validate" ? columnOf(decided) : [];
+  const receipt = await verdict(decided.task, v, note.value.trim());
   if (!receipt.ok) { toast.add({ title: L.card.verdict.notTaken, description: receipt.error.message, color: "error", icon: "i-lucide-circle-alert" }); return; }
-  toast.add({ title: { validate: L.card.verdict.go, adjust: words.value.adjusted, reject: L.card.verdict.rejected, later: L.card.verdict.deferred }[v], color: "success", icon: "i-lucide-check" });
+  toast.add({ title: { validate: L.card.verdict.go, adjust: words.value.adjusted, reject: L.card.verdict.rejected, later: L.card.verdict.deferred }[v], ...(v === "validate" ? { description: `${decided.task} · ${decided.title}` } : {}), color: "success", icon: "i-lucide-check" });
   note.value = "";
+  // Une rafale de Go : la fiche ouvre aussitôt la suivante qui attend le même verdict sur le même tableau ; aucune, retour au tableau.
+  if (v === "validate") { const { next, board } = after(column, decided); await navigateTo(next ? `/board/tasks/${next.task}` : board); }
 }
 defineShortcuts({ meta_enter: () => awaiting.value && canVerdict.value && !note.value.trim() && decide("validate") });
 const dstatus = computed(() => cardDeliveryStatus(props.card, props.detail.core?.delivery));

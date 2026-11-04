@@ -3,6 +3,7 @@ import type { Card, Tokens } from "~/data/types";
 import { useCardActions } from "./card-detail/actions";
 import { useCardLoad } from "./card-detail/load";
 import { useCardOverlays } from "./card-detail/overlays";
+import { boardOf, nextDecision } from "~/utils/nextDecision";
 
 export type { ActionResult, ProofDraft } from "./card-detail/actions";
 // Au-delà, une précision sans tour d'agent est dite en panne (l'effet du cœur est asynchrone et peut ne rien produire).
@@ -54,4 +55,16 @@ export function useCardDetail(task: Ref<string> | string) {
     rerun: o.rerun, runningCount: o.runningCount, artComments: o.artComments, artDraftCount: o.artDraftCount, addArtComment: o.addArtComment, removeArtComment: o.removeArtComment, sendArtComments: o.sendArtComments,
     regenShots: o.regenShots, shotReview: o.shotReview, setShotReview: o.setShotReview,
   };
+}
+
+// Après un Go ou un Valider sur la fiche (proposition 2026-11-04-d8) : la colonne de la carte sur son tableau, relevée avant l'envoi
+// (le verdict la déplace aussitôt), puis la suivante qui attend le même verdict, relue sur l'état courant des cartes.
+export function useNextDecision() {
+  const { columnsFor, card: cardOf } = useConsole();
+  const columnOf = (c: Card): Card[] => [...(columnsFor(boardOf(c)).find((s) => s.id === c.step)?.cards ?? [c])];
+  const after = (column: Card[], decided: Card): { next?: Card; board: string } => {
+    const now = column.flatMap((x) => (x.task === decided.task ? [x] : (cardOf(x.task) ? [cardOf(x.task)!] : [])));
+    return { next: nextDecision(now, decided.task, decided.step), board: `/board/${boardOf(decided)}` };
+  };
+  return { columnOf, after };
 }
