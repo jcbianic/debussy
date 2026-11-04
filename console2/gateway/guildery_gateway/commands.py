@@ -7,6 +7,8 @@ Mapping (MAPPING.md §§ 4, 12, 14 et 19) : validate -> go, adjust -> reframe (n
 comment -> `bin/guildery tell <dernière session improve-<id>>` (en file si elle tourne, sinon une reprise), les retours en bloquants, puis gardés (diffs.record_comments).
 `retry` (le « play » d'une carte) -> ProposalFlow.advance : une idée que personne ne cadre repart chez AIOps, un Go sans session est confié au maestro.
 `answer` (une question du cadrage, d'un clic) -> un message `to: ops` dans le fil proposal-<id> (`question`, `answer`), AIOps recadre (MAPPING.md § 14c).
+Le Go d'une entrée d'un contexte (la modale « Entrées » du board) est un `problem` dont la description est la référence de l'entrée,
+<propriétaire>/<dépôt>#<n>, et le contexte celui qui a des entrées -> ProposalFlow.intake_go (MAPPING.md § 28).
 Hors de ce périmètre (`clarify` compris), « unsupported » (toute autre commande).
 
 Contrôle d'accès : l'IP du client RÉEL (relayée par la console Nuxt dans X-Guildery-Client-Ip, crue seulement si le pair
@@ -26,7 +28,7 @@ import threading
 from datetime import datetime, timezone
 from typing import Any
 
-from guildery.service.proposal_flow import FlowRefused
+from guildery.service.proposal_flow import INTAKE_REF, FlowRefused
 
 from guildery.repository.state_store import StateStore
 
@@ -250,8 +252,14 @@ def send_retry(task: str) -> str:
 
 
 def send_idea(text: str, context: str = "") -> str:
-    """L'idée déposée par le service ; rend son id. Refused sinon. Rien n'est écrit en cas de refus (NO_IMPROVE et idée vide sont refusés avant toute écriture)."""
+    """L'idée déposée par le service ; rend son id. Refused sinon. Rien n'est écrit en cas de refus (NO_IMPROVE et idée vide sont refusés avant toute écriture).
+    Dans un contexte qui a des entrées, une description qui n'est que la référence d'une issue (<propriétaire>/<dépôt>#<n>) est le Go de cette
+    entrée : ProposalFlow.intake_go (l'entrée relue sur GitHub, refusée si elle n'en est plus une ou si elle est déjà lancée)."""
     try:
+        if context and INTAKE_REF.match(text) and production.has_intake(context):
+            pid = flow.get().intake_go(context, text)
+            production.forget_intake(context)
+            return pid
         return flow.get().idea(text, context)
     except FlowRefused as e:
         raise flow_refusal(e)

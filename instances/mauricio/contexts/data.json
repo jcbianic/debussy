@@ -1,0 +1,53 @@
+{
+  "_doc": "The Data delivery context of the Mauricio instance, as DATA (proposal 2026-11-04-d4). Declared, not wired for delivery: no clone, no builder prompt, no session touches its repositories. The console v2 gateway reads it read-only (console2/MAPPING.md §§ 25 and 28). repo.github: its two repositories (a card of either is gh-<repo>-<n>: the same number exists in both). board.issues false: no issue is a card by itself; board.prs_of: only the PRs to master that login opened or is assigned. intake: the open issues assigned to that login on the GitHub project libon/48, by their project status (the Entrées modal of the Data board); a Go makes one an idea of this context, which follows the self flow (framing by AIOps, then the verdict). A status no group names (Done, none) stays out. Reading the project needs the read:project scope of gh.",
+  "id": "data",
+  "label": "Data",
+  "status": "declared-not-wired",
+  "repo": {
+    "github": ["libon/datamining-flows-gcp", "libon/datamining-analysis"],
+    "clone": "a dedicated clone of each repository, never edited, to be made at activation (not the Director's working checkouts)"
+  },
+  "branches": {
+    "from": "master",
+    "pr_target": "master",
+    "production": "master",
+    "pr_style": "a branch from master, a PR to master"
+  },
+  "merge": "manual",
+  "board": {
+    "issues": false,
+    "prs_of": "jcbianic"
+  },
+  "intake": {
+    "project": "libon/48",
+    "assignee": "jcbianic",
+    "groups": [
+      { "id": "frame", "label": "À cadrer", "go": "Partir au cadrage", "statuses": ["Planned", "Selected"] },
+      { "id": "resume", "label": "À reprendre", "go": "Récupérer", "statuses": ["In Progress", "In Review"], "resume": true }
+    ]
+  },
+  "workflow": {
+    "steps": [
+      { "id": "framing", "label": "Cadrage" },
+      { "id": "awaiting-verdict", "label": "Attente du verdict", "waitCause": "verdict" },
+      { "id": "building", "label": "Construction" },
+      { "id": "review", "label": "Review" },
+      { "id": "landing", "label": "PR vers master" },
+      { "id": "delivered", "label": "Fusionné dans master" },
+      { "id": "rejected", "label": "Rejeté" }
+    ],
+    "board": [["framing"], ["awaiting-verdict"], ["building", "review"], ["landing"], ["delivered"], ["rejected"]]
+  },
+  "train": [
+    { "id": "work", "label": "Branche de travail", "kind": "work" },
+    { "id": "pr", "label": "PR vers master", "kind": "pr", "manual": true },
+    { "id": "base", "label": "master", "kind": "base" }
+  ],
+  "never": ["git push", "gh pr merge", "gcloud", "bq"],
+  "activation_requires": [
+    "a dedicated clone of datamining-flows-gcp and datamining-analysis",
+    "a GitHub identity for the engine without admin rights",
+    "Data-specific builder prompts (dbt, Airflow DAGs, notebooks; never a query on production data)",
+    "a way to read the PR's checks instead of the local verify ledger"
+  ]
+}

@@ -28,6 +28,7 @@ from . import host as host_mod
 from . import journal
 from . import loops as loops_mod
 from . import mail as mail_mod
+from . import production as prod_mod
 from . import media as media_mod
 from . import releases as rel_mod
 from .models import CONTRACT_VERSION
@@ -283,6 +284,14 @@ def card_artifact(task: str, name: str) -> Response:
         return respond(NOT_FOUND, 404)
     return FileResponse(hit[0], media_type=hit[1], headers={"cache-control": "private, no-cache", "x-content-type-options": "nosniff",
                                                           "content-disposition": "inline", "content-security-policy": "sandbox"})
+
+
+@app.get("/api/context/{ident}/intake")
+def context_intake(ident: str, fresh: str = "") -> JSONResponse:
+    """Les entrées d'un contexte de production (production.intake_view, MAPPING.md § 28) : ses issues à faire entrer dans le flow, groupées par
+    leur statut au projet GitHub. Lues sur GitHub à la demande (gardées TTL_S, `fresh=1` relit). 404 : contexte inconnu ou sans entrées."""
+    view = prod_mod.intake_view(ident, fresh=fresh == "1") if re.fullmatch(r"[a-z0-9][a-z0-9-]{0,31}", ident) else None
+    return respond(view.dump()) if view else respond(NOT_FOUND, 404)
 
 
 @app.get("/api/card/{task}")

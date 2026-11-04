@@ -12,6 +12,12 @@ Une lecture qui échoue sur un délai, un 5xx ou le réseau est retentée une fo
 lues avec succès (périmées) et UNE ligne de journal par échec, jamais une exception. L'état de la lecture (ok, périmé depuis, en échec et sa
 raison) est servi avec le contexte (`read`), et ses étapes (`steps`) avec lui : le board de production les prend pour colonnes.
 Un fichier de contexte invalide est ignoré (une ligne de journal), jamais une erreur du snapshot.
+
+Un contexte peut avoir plusieurs dépôts (`repo.github` une liste : une carte y est gh-<dépôt>-<n>), ne poser aucune issue sur son board
+(`board.issues: false`) et n'y garder que les PR d'un login (`board.prs_of`). Ses issues entrent alors par ses ENTRÉES (`intake`, MAPPING.md § 28) :
+les issues ouvertes qui lui sont assignées sur un projet GitHub, rangées par leur statut au projet, lues à la demande (`intake_view`, la modale
+« Entrées » du board, GET /api/context/<id>/intake) et gardées TTL_S secondes ; un Go (commande `problem` dont la description est la référence
+<propriétaire>/<dépôt>#<n> de l'entrée, commands.send_idea) en fait une idée du contexte (ProposalFlow.intake_go), qui suit le flow de self.
 """
 from __future__ import annotations
 
@@ -22,7 +28,9 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
 from . import flow, journal
-from .models import CardView, Context, ContextReadView, StepView
+from guildery.service.proposal_flow import FlowRefused
+
+from .models import CardView, Context, ContextReadView, StepView, View
 from .release_models import ProductionLineView, ProductionStepView
 
 TTL_S = 120.0          # durée de vie d'une lecture GitHub (la période de `gh` dans loops.py)
@@ -42,6 +50,36 @@ class ProdContext:
     steps: list[StepView]
     train: list[dict] = field(default_factory=list)   # [{id, label, kind, manual?, reason?}] : voir train_of
     merge: str | None = None
+    intake: bool = False                               # le contexte a des entrées (`intake`) : le bouton « Entrées » de son board
+
+
+# ── les entrées d'un contexte (contract-guildery/production.ts : ContextIntakeView) ──
+class IntakeItemView(View):
+    ref: str                 # <propriétaire>/<dépôt>#<n> : l'id de l'entrée, ce qu'envoie son Go
+    repo: str
+    number: int
+    title: str
+    url: str | None = None
+    status: str              # son statut au projet
+    updatedAt: str
+    card: str | None = None  # la carte qu'un Go en a déjà faite
+
+
+class IntakeGroupView(View):
+    id: str
+    label: str               # « À cadrer », « À reprendre »
+    go: str                  # le libellé de son Go
+    statuses: list[str]
+    items: list[IntakeItemView]
+
+
+class ContextIntakeView(View):
+    context: str
+    label: str
+    project: str             # <propriétaire>/<numéro> du projet GitHub
+    read: ContextReadView    # ok, ou en échec (`stale` : les entrées sont celles de `at` ; `failed` : aucune) et pourquoi
+    pending: int             # les entrées qu'aucun Go n'a encore lancées : le (n) du bouton
+    groups: list[IntakeGroupView]
 
 
 @dataclass(frozen=True)
@@ -60,6 +98,7 @@ _state: dict[str, ContextReadView] = {}                      # id du contexte ->
 _prs: dict[str, list[Pr]] = {}                               # id du contexte -> ses PR avec leur branche (même lecture que le cache)
 PR_STEP = {"review": "landing", "landing": "landing", "delivered": "delivered", "rejected": "rejected"}   # étape de la carte gh-<n> -> étape de la carte native
 _busy: set[str] = set()
+_intake: dict[str, tuple[float, list, ContextReadView]] = {}   # id du contexte -> (instant de la lecture, entrées lues, état de la lecture)
 _version = 0                # +1 à chaque lecture GitHub terminée : le jeton du snapshot
 
 
@@ -72,14 +111,14 @@ def forget() -> None:
     global _version
     flow.reset()
     with _lock:
-        _cache.clear(), _prs.clear(), _busy.clear(), _state.clear()
+        _cache.clear(), _prs.clear(), _busy.clear(), _state.clear(), _intake.clear()
         _version = 0
 
 
 def declared() -> list[ProdContext]:
     """Les contextes déclarés par `$INSTANCE_DIR/contexts/*.json` (ordre des noms de fichier), lus par le service. Sans dossier : []. Un fichier invalide : ignoré
     (une ligne de journal)."""
-    return [ProdContext(id=c.id, label=c.label, repo=c.repo, pr_target=c.pr_target, merge=c.merge, train=[dict(t) for t in c.train],
+    return [ProdContext(id=c.id, label=c.label, repo=c.repo, pr_target=c.pr_target, merge=c.merge, train=[dict(t) for t in c.train], intake=c.intake is not None,
                         steps=[StepView(id=s.id, label=s.label, **({"waitCause": c.wait_causes[s.id]} if s.id in c.wait_causes else {})) for s in c.steps])
             for c in flow.get().contexts()]
 
@@ -101,8 +140,8 @@ def merge_steps(base: list[StepView], contexts: list[ProdContext]) -> list[StepV
 # ── lecture de GitHub ──
 def _card(ctx: ProdContext, c) -> CardView:
     kind = "PR" if c.pr else "issue"
-    return CardView(context=ctx.id, task=f"gh-{c.number}", step=c.step, since=c.since, title=c.title,
-                    description=f"{kind} {ctx.repo}#{c.number}" + (f" · {c.url}" if c.url else ""),
+    return CardView(context=ctx.id, task=c.task or f"gh-{c.number}", step=c.step, since=c.since, title=c.title,
+                    description=f"{kind} {c.repo or ctx.repo}#{c.number}" + (f" · {c.url}" if c.url else ""),
                     **({"publishPr": {"url": c.url}} if c.pr and c.url else {}))
 
 
@@ -119,6 +158,8 @@ def _now() -> str:
 def reason_of(e: Exception) -> str:
     """Pourquoi la lecture a échoué, en quelques mots pour le bandeau du board (le détail est dans la ligne de journal)."""
     text = str(e)
+    if "read:project" in text:   # avant « HTTP 4xx » : gh le dit dans une réponse 403 ou une erreur GraphQL
+        return "gh n'a pas le scope read:project (gh auth refresh -s read:project)"
     if isinstance(e, FileNotFoundError) or "No such file" in text:
         return "gh introuvable sur cette machine"
     if m := re.search(r"HTTP (\d{3})", text):   # avant le délai : « HTTP 504: Gateway Timeout » est une réponse de GitHub
@@ -270,3 +311,43 @@ def line_of(ctx: ProdContext, wait: bool = False) -> ProductionLineView:
 def context_views(contexts: list[ProdContext]) -> list[Context]:
     """Chaque contexte avec les étapes de son workflow (les colonnes de son board) et l'état de sa lecture GitHub."""
     return [Context(id=c.id, label=c.label, steps=c.steps, read=read_view(c)) for c in contexts]
+
+
+# ── les entrées d'un contexte (MAPPING.md § 28) ──
+def intake_view(context: str, fresh: bool = False) -> ContextIntakeView | None:
+    """Les entrées d'un contexte déclaré, groupées comme le dit son `intake` : relues sur GitHub (ProposalFlow.intake) quand la lecture a plus
+    de TTL_S secondes ou si `fresh`, sinon celles du cache. En échec : les dernières lues (périmées) et une ligne de journal, jamais une
+    exception. None : contexte inconnu ou sans entrées."""
+    ctx = next((c for c in flow.get().contexts() if c.id == context), None)
+    if ctx is None or ctx.intake is None or not ctx.repos:
+        return None
+    with _lock:
+        hit = _intake.get(context)
+    if fresh or hit is None or time.monotonic() - hit[0] >= TTL_S:
+        try:
+            items = list(flow.get().intake(context))
+            hit = (time.monotonic(), items, ContextReadView(state="ok", at=_now()))
+        except FlowRefused as e:
+            last = hit[2] if hit else None
+            ok_at = last.at if last is not None else None
+            hit = (time.monotonic(), hit[1] if hit else [], ContextReadView(state="stale" if ok_at else "failed", at=ok_at, failedAt=_now(), reason=reason_of(e)))
+            journal.emit("warn", "production", what="intake-failed", context=context, exc=str(e)[:160])
+        with _lock:
+            _intake[context] = hit
+    _, items, read = hit
+    groups = [IntakeGroupView(id=g.id, label=g.label, go=g.go, statuses=list(g.statuses),
+                              items=[IntakeItemView(ref=i.ref, repo=i.repo, number=i.number, title=i.title, url=i.url, status=i.status,
+                                                    updatedAt=i.updated, card=i.card) for i in items if i.group == g.id])
+              for g in ctx.intake.groups]
+    return ContextIntakeView(context=ctx.id, label=ctx.label, project=f"{ctx.intake.owner}/{ctx.intake.number}", read=read,
+                             pending=sum(1 for i in items if not i.card), groups=groups)
+
+
+def has_intake(context: str) -> bool:
+    return any(c.id == context and c.intake for c in declared())
+
+
+def forget_intake(context: str) -> None:
+    """Après un Go : la prochaine lecture des entrées repasse par GitHub (l'entrée lancée y porte sa carte)."""
+    with _lock:
+        _intake.pop(context, None)

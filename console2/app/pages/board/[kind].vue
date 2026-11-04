@@ -78,6 +78,8 @@ const banners = computed(() => {
           <UTooltip :text="L.board.compact"><button type="button" :aria-pressed="density === 'compact'" :aria-label="L.board.compact" @click="density = 'compact'; folded = {}"><UIcon name="i-lucide-align-justify" class="size-4" /></button></UTooltip>
         </div>
         <UTabs v-model="filter" :items="items" :content="false" size="sm" variant="pill" color="neutral" class="w-auto" />
+        <!-- Les entrées du contexte affiché (MAPPING.md § 28) : un contexte sans entrées ne montre rien. -->
+        <ContextIntake v-if="kind === 'production' && contextInfo && contextInfo.id !== 'self'" :context="contextInfo.id" />
         <UButton icon="i-lucide-plus" :label="L.board.newTask" @click="newTask = true" />
       </div>
     </div>
@@ -110,7 +112,7 @@ h1 { margin: 0; font: var(--sk-title-weight) 26px/1.1 var(--sk-font-display); le
 .dens { display: inline-flex; padding: 2px; border-radius: var(--sk-radius); background: var(--sk-sunk); }
 .dens button { display: grid; place-items: center; width: 30px; height: 28px; border: 0; border-radius: calc(var(--sk-radius) - 1px); background: none; color: var(--sk-ink2); cursor: pointer; }
 .dens button[aria-pressed="true"] { background: var(--sk-raised); color: var(--sk-ink); box-shadow: 0 1px 2px rgb(0 0 0 / .15); }
-.actions { display: flex; align-items: center; gap: 10px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .burnbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 12px; border-radius: var(--sk-radius); background: color-mix(in oklab, var(--sk-ok) 12%, transparent); color: var(--sk-ink2); font-size: 13px; }
 .burnbar b { color: var(--sk-ink); }
 .burnbar .led { width: 7px; height: 7px; border-radius: 99px; background: var(--sk-ok); animation: breathe 2s ease-in-out infinite; }

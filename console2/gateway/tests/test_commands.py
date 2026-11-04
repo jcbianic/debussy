@@ -442,6 +442,47 @@ def test_problem_in_a_declared_context_tags_the_idea_and_the_card(client, wakes,
         production.forget()
 
 
+DATA = {"id": "data", "label": "Data", "repo": {"github": ["acme/flows", "acme/analysis"]}, "branches": {"pr_target": "master"},
+        "board": {"issues": False, "prs_of": "me"},
+        "intake": {"project": "acme/48", "assignee": "me", "groups": [
+            {"id": "frame", "label": "À cadrer", "go": "Partir au cadrage", "statuses": ["Selected"]},
+            {"id": "resume", "label": "À reprendre", "go": "Récupérer", "statuses": ["In Progress"], "resume": True}]},
+        "workflow": {"steps": [{"id": "framing", "label": "Cadrage"}, {"id": "landing", "label": "PR vers master"}]}}
+
+
+def test_the_go_of_an_intake_item_is_a_problem_naming_it_and_makes_one_card_in_framing(client, wakes, fake_gh, monkeypatch):
+    import shutil
+    from guildery.service.proposal_flow import IntakeItem
+    from guildery_gateway import flow, production
+    (HOME / "contexts").mkdir()
+    (HOME / "contexts/data.json").write_text(json.dumps(DATA))
+    production.forget()
+    items = (IntakeItem("acme/flows#7", "acme/flows", 7, "Un chantier Data", "https://github.com/acme/flows/issues/7", "Selected", "frame", "2026-11-03T10:00:00Z"),)
+    monkeypatch.setattr(flow.get(), "intake", lambda ctx: items)
+    forgot = []
+    monkeypatch.setattr(production, "forget_intake", forgot.append)
+    try:
+        r = problem(client, "acme/flows#7", extra={"context": "data"})
+        assert r.status_code == 200, r.json()
+        pid = r.json()["task"]
+        (f,) = written()
+        head, body = meta(f)
+        assert head["card_context"] == "data" and head["idea"] == pid and head["to"] == "ops"
+        assert body.startswith("Un chantier Data\n\nEntrée du contexte data : acme/flows#7 (Selected au projet acme/48")
+        c = card(client, pid)
+        assert (c["context"], c["step"], c["title"]) == ("data", "framing", "Un chantier Data")
+        assert forgot == ["data"] and wakes == [1]
+        assert problem(client, "acme/flows#7", extra={"context": "data"}).status_code == 409           # déjà lancée (même idée à l'instant)
+        bad = problem(client, "acme/flows#8", extra={"context": "data"})                              # pas une entrée
+        assert bad.status_code == 400 and bad.json()["error"]["field"] == "description"
+        assert len(written()) == 1
+        plain = problem(client, "Une idée Data sans issue", extra={"context": "data"})                # un texte : une idée du contexte, comme avant
+        assert plain.status_code == 200 and card(client, plain.json()["task"])["context"] == "data"
+    finally:
+        shutil.rmtree(HOME / "contexts", ignore_errors=True)
+        production.forget()
+
+
 @pytest.mark.parametrize("command", [
     {"kind": "problem"}, {"kind": "problem", "description": ""}, {"kind": "problem", "description": "   "}, {"kind": "problem", "description": 3},
     {"kind": "problem", "description": "x" * 2001}, {"kind": "problem", "description": "x", "context": "production"},

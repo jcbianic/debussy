@@ -3,6 +3,7 @@
  "title": "Production",
  "icon": "i-lucide-factory",
  "links": [
-  {"label": "Tempo", "context": "tempo"}
+  {"label": "Tempo", "context": "tempo"},
+  {"label": "Data", "context": "data"}
  ]
 }

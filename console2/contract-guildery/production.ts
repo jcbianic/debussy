@@ -20,3 +20,35 @@ export type ProductionContextView = {
   steps?: StepView[];        // les étapes du workflow du contexte, avec ses libellés : les colonnes de son board
   read?: ContextReadView;    // absent : pas de dépôt déclaré, rien à lire
 };
+
+// Les ENTRÉES d'un contexte (MAPPING.md § 28) : `GET /api/context/<id>/intake`, servi seulement pour un contexte qui déclare `intake` (sinon 404).
+// Ses issues ouvertes assignées sur un projet GitHub, rangées par leur statut au projet en groupes (« À cadrer », « À reprendre ») ; aucune
+// n'est une carte tant qu'on ne lui a pas donné son Go : la commande `problem` du contrat, `description` = la `ref` de l'entrée et `context`
+// = le contexte. Implémenté par console2/gateway/guildery_gateway/production.py (`intake_view`).
+export type IntakeItemView = {
+  ref: string;               // <propriétaire>/<dépôt>#<n> : l'id de l'entrée (le dépôt en fait partie : un même numéro existe dans deux dépôts)
+  repo: string;
+  number: number;
+  title: string;
+  url?: string;
+  status: string;            // son statut au projet
+  updatedAt: string;
+  card?: string;             // la carte qu'un Go en a déjà faite
+};
+
+export type IntakeGroupView = {
+  id: string;
+  label: string;             // « À cadrer »
+  go: string;                // le libellé de son Go : « Partir au cadrage »
+  statuses: string[];
+  items: IntakeItemView[];
+};
+
+export type ContextIntakeView = {
+  context: string;
+  label: string;
+  project: string;           // <propriétaire>/<numéro> du projet GitHub
+  read: ContextReadView;     // `failed` : aucune entrée lue (reason dit pourquoi, un scope read:project manquant compris) ; `stale` : celles de `at`
+  pending: number;           // les entrées sans carte : le (n) du bouton « Entrées »
+  groups: IntakeGroupView[];
+};

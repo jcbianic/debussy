@@ -311,3 +311,72 @@ def test_an_invalid_train_falls_back_to_the_default(client, gh, v1cache):
     declare({**CTX, "train": [{"id": "x", "label": "X", "kind": "magic"}]})
     (line,) = client.get("/api/releases").json()["production"]
     assert [s["id"] for s in line["steps"]] == ["work", "pr", "base"]
+
+
+DATA = {"id": "data", "label": "Data", "repo": {"github": ["acme/flows", "acme/analysis"]}, "branches": {"pr_target": "master"},
+        "board": {"issues": False, "prs_of": "me"},
+        "intake": {"project": "acme/48", "assignee": "me", "groups": [
+            {"id": "frame", "label": "À cadrer", "go": "Partir au cadrage", "statuses": ["Planned", "Selected"]},
+            {"id": "resume", "label": "À reprendre", "go": "Récupérer", "statuses": ["In Progress", "In Review"], "resume": True}]},
+        "workflow": CTX["workflow"]}
+
+
+def test_a_context_on_two_repositories_shows_no_issue_only_my_prs_and_ids_carry_the_repository(client, gh):
+    gh.rows.update(issue=[{"number": 7, "title": "Une issue", "createdAt": iso(1)}],
+                   open=[{"number": 8, "title": "La mienne", "createdAt": iso(2), "author": {"login": "me"}, "assignees": []},
+                         {"number": 9, "title": "Assignée", "createdAt": iso(2), "author": {"login": "x"}, "assignees": [{"login": "me"}]},
+                         {"number": 10, "title": "D'un autre", "createdAt": iso(2), "author": {"login": "x"}, "assignees": []}])
+    declare(DATA, "data.json")
+    s = state(client)
+    assert sorted(c["task"] for c in s["cards"] if c["context"] == "data") == ["gh-analysis-8", "gh-analysis-9", "gh-flows-8", "gh-flows-9"]
+    assert {c["step"] for c in s["cards"] if c["context"] == "data"} == {"landing"}
+    assert not [c for c in gh.calls if c[0] == "api"]   # aucune issue lue : elles entrent par les entrées
+    assert {c[c.index("-R") + 1] for c in gh.calls} == {"acme/flows", "acme/analysis"}
+    d = next(c for c in s["cards"] if c["task"] == "gh-analysis-8")
+    assert d["description"].startswith("PR acme/analysis#8")
+
+
+def test_the_intake_is_served_by_group_with_its_count_and_404_without_one(client, gh, monkeypatch):
+    from guildery.service.proposal_flow import IntakeItem
+    from guildery_gateway import flow
+    declare(DATA, "data.json")
+    declare(name="tempo.json")
+    items = (IntakeItem("acme/flows#1", "acme/flows", 1, "Un", "https://github.com/acme/flows/issues/1", "Selected", "frame", iso(1), None),
+             IntakeItem("acme/analysis#1", "acme/analysis", 1, "Deux", None, "In Review", "resume", iso(2), "2026-11-04-d9"),
+             IntakeItem("acme/flows#2", "acme/flows", 2, "Trois", None, "Planned", "frame", iso(3), None))
+    reads = []
+    monkeypatch.setattr(flow.get(), "intake", lambda ctx: reads.append(ctx) or items)
+    r = client.get("/api/context/data/intake")
+    assert r.status_code == 200
+    v = r.json()
+    assert (v["context"], v["label"], v["project"], v["pending"], v["read"]["state"]) == ("data", "Data", "acme/48", 2, "ok")
+    assert [(g["id"], g["label"], g["go"], [i["ref"] for i in g["items"]]) for g in v["groups"]] == [
+        ("frame", "À cadrer", "Partir au cadrage", ["acme/flows#1", "acme/flows#2"]), ("resume", "À reprendre", "Récupérer", ["acme/analysis#1"])]
+    assert v["groups"][1]["items"][0]["card"] == "2026-11-04-d9"
+    client.get("/api/context/data/intake")
+    assert reads == ["data"]                              # gardées TTL_S
+    client.get("/api/context/data/intake?fresh=1")
+    assert reads == ["data", "data"]
+    for path in ("/api/context/tempo/intake", "/api/context/nope/intake", "/api/context/Bad..id/intake"):
+        assert client.get(path).status_code == 404
+
+
+def test_an_intake_github_cannot_read_says_why_and_keeps_the_last_items(client, gh, monkeypatch, capfd):
+    from guildery.service.proposal_flow import FlowRefused, IntakeItem
+    from guildery_gateway import flow
+    declare(DATA, "data.json")
+    answer = {"fail": "GithubError: gh api graphql: Your token has not been granted the required scopes to execute this query. The 'id' field requires one of the following scopes: ['read:project']"}
+
+    def read(ctx):
+        if answer["fail"]:
+            raise FlowRefused("unavailable", answer["fail"])
+        return (IntakeItem("acme/flows#1", "acme/flows", 1, "Un", None, "Selected", "frame", iso(1)),)
+    monkeypatch.setattr(flow.get(), "intake", read)
+    v = client.get("/api/context/data/intake").json()
+    assert (v["read"]["state"], v["read"]["reason"], v["pending"]) == ("failed", "gh n'a pas le scope read:project (gh auth refresh -s read:project)", 0)
+    assert "intake-failed" in capfd.readouterr().err
+    answer["fail"] = ""
+    assert client.get("/api/context/data/intake?fresh=1").json()["pending"] == 1
+    answer["fail"] = "GithubError: gh api graphql: HTTP 502"
+    v = client.get("/api/context/data/intake?fresh=1").json()
+    assert (v["read"]["state"], v["pending"], v["read"]["reason"]) == ("stale", 1, "GitHub répond 502")

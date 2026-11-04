@@ -571,6 +571,114 @@ class Contexts(Case):
         self.assertEqual((c["stage"], c["why"], c["who"]), ("building", "construction terminée : la PR vers la base n'est pas ouverte", "governor"))
 
 
+DATA = {"id": "data", "label": "Data", "repo": {"github": ["acme/flows", "acme/analysis"]}, "branches": {"pr_target": "master"},
+        "board": {"issues": False, "prs_of": "me"},
+        "intake": {"project": "acme/48", "assignee": "me", "groups": [
+            {"id": "frame", "label": "À cadrer", "go": "Partir au cadrage", "statuses": ["Planned", "Selected"]},
+            {"id": "resume", "label": "À reprendre", "go": "Récupérer", "statuses": ["In Progress", "In Review"], "resume": True}]},
+        "workflow": TEMPO["workflow"]}
+
+
+class ProjectGithub(FakeGithub):
+    """FakeGithub plus `graphql`: the project search answers `search` (nodes), one page; `queries` records the variables."""
+    def __init__(self, repo, nodes=()):
+        super().__init__(repo)
+        self.nodes, self.queries = list(nodes), []
+
+    def graphql(self, query, **variables):
+        self._enter("api", "graphql", variables.get("q"))
+        self.queries.append(variables)
+        return {"data": {"search": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": self.nodes}}}
+
+
+def issue(repo, n, status, project=48, owner="acme", title=None):
+    return {"number": n, "title": title or f"Issue {n}", "url": f"https://github.com/{repo}/issues/{n}", "updatedAt": ago(hours=n % 24),
+            "repository": {"nameWithOwner": repo},
+            "projectItems": {"nodes": [{"project": {"number": project, "owner": {"login": owner}}, "status": status and {"name": status}}]}}
+
+
+class DataContext(Case):
+    """A context on two repositories whose issues enter only by its intake (proposal 2026-11-04-d4)."""
+    def setUp(self):
+        super().setUp()
+        self.ghs = {r: ProjectGithub(r) for r in ("acme/flows", "acme/analysis")}
+        self.flow = ProposalFlow(self.home, StateStore(self.home, clock=lambda: NOW), Settings.load(self.home, environ={}), self.git, lambda repo: self.ghs[repo],
+                                 wake=lambda: self.woke.append(1), warn=lambda what, **f: self.warned.append((what, f)), clock=lambda: NOW)
+        self.put("contexts/data.json", DATA)
+
+    def pr(self, repo, n, who, assignees=(), state="OPEN", **extra):
+        self.ghs[repo]._prs.append({"number": n, "title": f"PR {n}", "state": state, "baseRefName": "master", "createdAt": ago(hours=n),
+                                    "headRefName": f"b{n}", "author": {"login": who}, "assignees": [{"login": a} for a in assignees], **extra})
+
+    def test_two_repositories_no_issue_only_my_prs_and_the_id_carries_the_repository(self):
+        (c,) = self.flow.contexts()
+        self.assertEqual((c.repo, c.repos, c.issues, c.mine, [g.id for g in c.intake.groups]), ("acme/flows", ("acme/flows", "acme/analysis"), False, "me", ["frame", "resume"]))
+        self.pr("acme/flows", 7, "me")
+        self.pr("acme/flows", 8, "someone")
+        self.pr("acme/flows", 9, "someone", assignees=["me"])
+        self.pr("acme/analysis", 7, "me")
+        self.pr("acme/analysis", 5, "me", state="MERGED", mergedAt=ago(days=1))
+        r = self.flow.read_context("data")
+        self.assertEqual(sorted((x.task, x.step, x.repo) for x in r.cards), [
+            ("gh-analysis-5", "delivered", "acme/analysis"), ("gh-analysis-7", "landing", "acme/analysis"),
+            ("gh-flows-7", "landing", "acme/flows"), ("gh-flows-9", "landing", "acme/flows")])
+        self.assertEqual({p.task for p in r.prs}, {"gh-flows-7", "gh-flows-9", "gh-analysis-7", "gh-analysis-5"})
+        self.assertEqual([x for g in self.ghs.values() for x in g.calls if x[0] == "api"], [])   # no issue read
+
+    def test_the_intake_groups_my_project_issues_by_status_and_leaves_the_rest_out(self):
+        self.ghs["acme/flows"].nodes = [issue("acme/flows", 1, "Selected"), issue("acme/flows", 2, "Planned"), issue("acme/analysis", 1, "In Review"),
+                                        issue("acme/flows", 3, "Done"), issue("acme/flows", 4, None), issue("acme/flows", 5, "Selected", project=12),
+                                        issue("acme/other", 6, "Selected"), {"broken": True}]
+        items = self.flow.intake("data")
+        self.assertEqual(sorted((i.ref, i.group, i.status, i.card) for i in items), [
+            ("acme/analysis#1", "resume", "In Review", None), ("acme/flows#1", "frame", "Selected", None), ("acme/flows#2", "frame", "Planned", None)])
+        (q,) = self.ghs["acme/flows"].queries
+        self.assertEqual(q["q"], "is:issue is:open assignee:me project:acme/48 repo:acme/flows repo:acme/analysis")
+
+    def test_a_go_makes_one_card_in_framing_on_the_data_board_and_the_item_is_launched(self):
+        self.ghs["acme/flows"].nodes = [issue("acme/flows", 1, "Selected", title="Un chantier"), issue("acme/analysis", 1, "In Progress")]
+        pid = self.flow.intake_go("data", "acme/flows#1")
+        meta, body = StateStore.frontmatter(self.inbox()[0].read_text())
+        self.assertEqual((meta["card_context"], meta["idea"], meta["to"]), ("data", pid, "ops"))
+        self.assertTrue(body.startswith("Un chantier\n\nEntrée du contexte data : acme/flows#1 (Selected au projet acme/48"))
+        self.assertIn("cadre ce travail", body)
+        c = self.card(pid)
+        self.assertEqual((c["context"], c["stage"], c.step, c["title"]), ("data", "dropped", "framing", "Un chantier"))
+        self.assertEqual({i.ref: i.card for i in self.flow.intake("data")}, {"acme/flows#1": pid, "acme/analysis#1": None})
+        with self.assertRaises(FlowRefused) as e:
+            self.flow.intake_go("data", "acme/flows#1")
+        self.assertEqual(e.exception.kind, "conflict")
+        other = self.flow.intake_go("data", "acme/analysis#1")
+        bodies = {StateStore.frontmatter(f.read_text())[0]["idea"]: StateStore.frontmatter(f.read_text())[1] for f in self.inbox()}
+        self.assertIn("récupère-le", bodies[other])
+        self.assertNotIn("récupère-le", bodies[pid])
+        self.assertNotEqual(other, pid)
+
+    def test_refusals_write_nothing(self):
+        self.ghs["acme/flows"].nodes = [issue("acme/flows", 1, "Done")]
+        for ctx, ref, kind in (("data", "acme/flows#1", "invalid"), ("data", "not a ref", "invalid"), ("nope", "acme/flows#1", "invalid")):
+            with self.assertRaises(FlowRefused) as e:
+                self.flow.intake_go(ctx, ref)
+            self.assertEqual(e.exception.kind, kind)
+        self.put("contexts/tempo.json", TEMPO)
+        with self.assertRaises(FlowRefused) as e:
+            self.flow.intake("tempo")
+        self.assertEqual((e.exception.kind, e.exception.field), ("invalid", "context"))
+        self.ghs["acme/flows"].fail = "HTTP 403: Your token has not been granted the required scopes: read:project"
+        with self.assertRaises(FlowRefused) as e:
+            self.flow.intake("data")
+        self.assertEqual(e.exception.kind, "unavailable")
+        self.assertIn("read:project", str(e.exception))
+        self.assertEqual(self.inbox(), [])
+
+    def test_an_invalid_intake_is_said_once_and_the_context_stays(self):
+        self.put("contexts/data.json", {**DATA, "intake": {"project": "acme", "assignee": "me", "groups": []}})
+        for _ in range(2):
+            (c,) = self.flow.contexts()
+            self.assertIsNone(c.intake)
+        self.assertEqual([w for w, _ in self.warned], ["intake-ignored"])
+
+
 class ForTree(unittest.TestCase):
     def test_the_real_adapters_read_a_throwaway_state_and_the_callers_warn_is_kept(self):
         with tempfile.TemporaryDirectory() as tmp:
