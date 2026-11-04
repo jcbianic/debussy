@@ -59,7 +59,8 @@ const blockedTitle = computed(() => (props.card.blocked?.kind === "framing" ? `C
 const queueLine = computed(() => (props.card.testQueue ? testQueueLine(props.card.testQueue, nowMs.value) : undefined));
 const canRetry = computed(() => !!props.card.blocked || !!props.card.testQueue?.retryable);
 // « Faire avancer » : une carte du Guildery sans session au cadrage ou après son Go (bloquée, c'est « Relancer » qui parle).
-const canPlay = computed(() => !canRetry.value && props.card.context === "self" && ["framing", "go-sent"].includes(props.card.step));
+// Masqué tant qu'une session tourne pour elle (AIOps qui la cadre, servie par la passerelle) : le cœur refuserait « AIOps cadre déjà ».
+const canPlay = computed(() => !canRetry.value && !live.value.length && props.card.context === "self" && ["framing", "go-sent"].includes(props.card.step));
 const retryWhy = computed(() => stopCause_.value ?? queueLine.value);
 const ask = computed(() => (props.card.blocker ? L.tile.answer : L.tile.decide));
 const prLabel = computed(() => (props.card.pr ? `#${props.card.pr.n}` : null));

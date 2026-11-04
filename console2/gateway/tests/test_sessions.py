@@ -79,6 +79,48 @@ def test_unknown_or_non_improve_sessions_are_404(client):
     assert client.get("/api/card/nope").status_code == 404
 
 
+# ── la session de cadrage d'une carte (proposition 2026-11-04-d5) ──
+def framing_session(sid: str, role: str, status: str, thread: str | None, started: int, ended: int | None = None):
+    session(sid, role, status, started, ended)
+    path = HOME / f"runtime/sessions/{sid}.json"
+    path.write_text(json.dumps({**json.loads(path.read_text()), **({"thread": thread} if thread else {})}))
+
+
+def test_a_running_framing_session_is_the_card_s_cadrage_session_and_only_while_it_runs(client):
+    B1 = f"{DAY}-b1"
+    framing_session("s-fr", "dept-ops", "running", f"proposal-{B1}", 2)
+    framing_session("s-frgov", "governor", "running", f"proposal-{DAY}-a1-20261104-165300", 1)   # suffixe de tick ôté
+    framing_session("s-frdone", "dept-ops", "done", f"proposal-{B1}", 30, 29)   # un cadrage fini n'est pas servi
+    framing_session("s-other", "dept-ops", "running", "dept-ops-20261104-165000", 3)   # un autre fil : jamais rattaché
+    framing_session("s-nothread", "dept-ops", "running", None, 3)
+    try:
+        by = {r["id"]: r for r in sessions(client)}
+        fr = by["s-fr"]
+        assert fr["task"] == B1 and fr["role"] == "cadrage" and fr["profile"] == "cadrage" and fr["state"] == "running"
+        assert fr["stepAtStart"] == "framing" and fr["context"] == "self"
+        assert by["s-frgov"]["task"] == f"{DAY}-a1" and by["s-frgov"]["role"] == "cadrage"
+        assert not {"s-frdone", "s-other", "s-nothread", "s-gov"} & set(by)
+        assert by["s-c1"]["role"] == "build" and by["s-c1"]["task"] == C1   # la construction ne change pas
+        snap = client.get("/api/state").json()
+        assert snap["sessionsRunning"] == sum(r["state"] == "running" for r in by.values()) == 3   # le compteur suit la liste
+        assert client.get("/api/session/s-fr").json()["role"] == "cadrage"
+        for sid in ("s-frdone", "s-other", "s-nothread"):
+            assert client.get(f"/api/session/{sid}").status_code == 404
+        assert [n["id"] for n in detail(client, B1)["sessions"]["nodes"]] == []   # pas un nœud de construction
+    finally:
+        for n in ("s-fr", "s-frgov", "s-frdone", "s-other", "s-nothread"):
+            (HOME / f"runtime/sessions/{n}.json").unlink()
+
+
+def test_an_improve_session_stays_build_whatever_its_thread(client):
+    framing_session("s-imp", f"improve-{DAY}-zz9", "running", f"proposal-{DAY}-b1", 4)
+    try:
+        r = next(r for r in sessions(client) if r["id"] == "s-imp")
+        assert r["task"] == f"{DAY}-zz9" and r["role"] == "build" and r["stepAtStart"] == "building"
+    finally:
+        (HOME / "runtime/sessions/s-imp.json").unlink()
+
+
 # ── le fil d'une session (écart local n° 2) ──
 T_ID, T_GOV = "0b5e7a1c-0000-4000-8000-00000000d015", "0b5e7a1c-0000-4000-8000-0000000060f0"
 

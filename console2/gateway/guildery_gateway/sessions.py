@@ -1,6 +1,7 @@
 """GET /api/sessions, /api/session/:id et /api/session/:id/thread (contract/sessions.ts). Décision du Director (2026-10-30) : on n'expose
 d'abord que les sessions `improve-<id>` (rôle du contrat `build`, `task` = l'id de la proposition) ; governor, dept-* et le reste restent HORS
-liste, sans être simulés. Source : `sessions()` de la v1 (runtime/sessions/*.json). Seul ce que le journal sait : début, fin,
+liste, sans être simulés. Proposition 2026-11-04-d5 : la session qui TOURNE sur un fil `proposal-<id>` (AIOps qui cadre, rôles
+dept-ops ou governor) est servie comme session de la carte <id>, rôle `cadrage`, tant qu'elle tourne seulement ; finie, elle sort de la liste. Source : `sessions()` de la v1 (runtime/sessions/*.json). Seul ce que le journal sait : début, fin,
 coût, et `usage` (jetons et coût) quand bin/guildery _finish l'a écrit dans l'enregistrement ; absent pour les sessions d'avant.
 Le fil (écart local n° 2) et l'usage : lus par Sessions.output (guildery.service.sessions), qui remplace factory.transcript et factory.events de la v1.
 """
@@ -23,17 +24,35 @@ LIST_MAX = 50   # contract.ts : « 50 au plus, plus récentes d'abord »
 STATE_OF = {"running": "running", "done": "done", "failed": "failed", "lost": "failed", "stopped": "failed"}
 ENDED_WORD = {"done": "terminée", "failed": "échouée", "lost": "perdue", "stopped": "arrêtée"}
 PROFILE = "improve"
+FRAMING_PROFILE = "cadrage"
 SELF = "self"
 
 
 def task_of(role) -> str | None:
+    """La carte que construit une session `improve-<id>` (son rôle) ; None pour tout autre rôle, une session de cadrage comprise."""
     m = re.fullmatch(r"improve-(.+)", role or "")
     return m[1] if m else None
 
 
+def framing_of(s: dict) -> str | None:
+    """La carte <id> que cadre une session qui tourne sur le fil `proposal-<id>` (le suffixe de tick ôté) ; None si elle ne tourne pas,
+    si c'est une session improve-<id>, ou si son fil est un autre (une session dept-ops d'un autre fil ne se rattache à aucune carte)."""
+    if s.get("status") != "running" or task_of(s.get("role")):
+        return None
+    m = re.fullmatch(r"proposal-(.+)", _TICK.sub("", s.get("thread") or ""))
+    return m[1] if m else None
+
+
+def card_of(s: dict) -> str | None:
+    """La carte d'une session exposée : celle qu'elle construit (improve-<id>), sinon celle qu'elle cadre en ce moment (proposal-<id>)."""
+    return task_of(s.get("role")) or framing_of(s)
+
+
 def exposed(sess: list[dict]) -> list[dict]:
-    """Les sessions `improve-<id>` d'une lecture de sessions() (récentes d'abord, comme la v1) dont l'état se laisse dire."""
-    return [s for s in sess if task_of(s.get("role")) and s.get("id") and s.get("status") in STATE_OF]
+    """Les sessions `improve-<id>`, et celles qui cadrent une carte tant qu'elles tournent, d'une lecture de sessions() (récentes d'abord,
+    comme la v1) dont l'état se laisse dire. Les appelants qui filtrent par `task_of(role)` (fil de retours, nœuds de construction,
+    métriques) n'y voient toujours que les sessions de construction."""
+    return [s for s in sess if card_of(s) and s.get("id") and s.get("status") in STATE_OF]
 
 
 def listed(sess: list[dict]) -> list[dict]:
@@ -115,8 +134,10 @@ _TICK = re.compile(r"-\d{8}-\d{6}$")
 
 def session_view(s: dict) -> SessionView:
     t0, t1 = parse(s.get("started_at")), parse(s.get("ended_at"))
-    out = dict(id=s["id"], task=task_of(s["role"]), role="build", profile=PROFILE, state=STATE_OF[s["status"]], where="local",
-               startedAt=utc(s.get("started_at")) or "", stepAtStart="building", context=SELF, usage=usage_of(s))
+    build = task_of(s["role"]) is not None
+    out = dict(id=s["id"], task=card_of(s), role="build" if build else "cadrage", profile=PROFILE if build else FRAMING_PROFILE,
+               state=STATE_OF[s["status"]], where="local", startedAt=utc(s.get("started_at")) or "",
+               stepAtStart="building" if build else "framing", context=SELF, usage=usage_of(s))
     if s["status"] != "running" and t1:
         out["finishedAt"] = utc(s["ended_at"])
         if t0 and t1 >= t0:
