@@ -17,7 +17,10 @@ workflow (step_of). Rules:
 - GO_SENT, BUILDING and LANDING are already decided: only close is taken (the v1 console's
   gateway guard, which the v1 itself lets through);
 - DROPPED (not framed yet) takes close only; LANDED, CLOSED and REJECTED take nothing;
-- with improvement paused (operating/NO_IMPROVE) go, reframe and the validation answers are refused.
+- with improvement paused (operating/NO_IMPROVE) go, reframe and the validation answers are refused;
+- an orchestrated card (mode "orchestrated": one session, card-<id>, talks to the Director through the card's journal,
+  guildery.domain.card_log) takes its stage from `_orchestrated_stage`, from the journal's facts (answer, awaiting,
+  validating, ready) and its orchestrator's run; a classic card ignores those facts.
 
 Public interface: Verdict, Refused, stage_of, step_of, allowed_verdicts, next, v1_answer.
 """
@@ -107,6 +110,11 @@ class CardFacts:
     prs: tuple[PrFacts, ...] = ()     # the context's PRs
     paused: bool = False              # operating/NO_IMPROVE exists
     scope: bool = False               # a context card's builder stopped on AWAITING-VERDICT: its scope waits for the Director
+    mode: str = "classic"             # "orchestrated": run by one session through the card's journal (the facts below apply)
+    awaiting: str = ""                # orchestrated: "director" while the journal holds an open question, verdict or validation
+    validating: bool = False          # orchestrated: the open request is a validation of the delivered change
+    ready: bool = False               # orchestrated: the orchestrator declared the change ready (the tick lands it)
+    orchestrator: RunFacts | None = None   # orchestrated: the latest session card-<id>
 
 
 def _matches(head: str, task: str) -> bool:
@@ -122,7 +130,27 @@ def _ux_gate(f: CardFacts, run: RunFacts) -> Stage:
     return Stage.GO_SENT if f.ux.validated_patch == f.ux.patch else Stage.VALIDATE   # validated: the tick lands it
 
 
+def _orchestrated_stage(f: CardFacts) -> Stage:
+    """The stage of an orchestrated card. Its Go comes from the journal only (f.answer); alive = its orchestrator runs."""
+    alive = f.orchestrator is not None and f.orchestrator.status == "running"
+    if f.answer == "close":
+        return Stage.CLOSED
+    if f.landed:
+        return Stage.LANDED
+    if not f.framed:
+        return Stage.DROPPED   # being framed, or the orchestrator died before: no verdict to take either way
+    if f.answer != "go":
+        return Stage.FRAMED    # awaiting the verdict, a reframe or « plus tard »
+    if f.ready:
+        return Stage.GO_SENT   # the tick lands it (bin/land)
+    if f.awaiting == "director" and f.validating:
+        return Stage.VALIDATE
+    return Stage.BUILDING if alive else Stage.GO_SENT   # not alive: stalled, nothing runs it
+
+
 def _own_stage(f: CardFacts) -> Stage:
+    if f.mode == "orchestrated":
+        return _orchestrated_stage(f)
     run, now = f.run, f.now
     if run and f.answer == "go" and (f.answer_at or now) > (run.started_at or now):
         run = None   # a new Go since that run: the governor applies it again
@@ -205,7 +233,7 @@ def next(f: CardFacts, verdict: Verdict, note: str = "") -> Stage | Refused:
             return Refused("une note est requise pour recadrer" if stage is Stage.FRAMED
                            else "une note est requise pour refuser : ce qui ne va pas, pour sa session", "invalid")
         return stage if stage is Stage.FRAMED else Stage.GO_SENT
-    if stage is Stage.VALIDATE:   # Go
+    if stage is Stage.VALIDATE and not (f.mode == "orchestrated" and f.kind != "ux"):   # Go (a process card has no before/after to look at)
         if not f.ux.pairs:
             return Refused("pas de paire avant/après déposée : refuse-la pour la renvoyer à sa session", "invalid")
         if not f.ux.patch:

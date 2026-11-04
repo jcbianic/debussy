@@ -1,0 +1,179 @@
+"""guildery.domain.card_log: the journal's line rules, its fold, and the refusals."""
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+from guildery.domain import card_log as L  # noqa: E402
+from guildery.domain.framing import ITEM_ID  # noqa: E402
+
+
+class Lines:
+    """Builds journal lines, one minute apart."""
+    def __init__(self):
+        self.n = 0
+        self.rows = []
+
+    def add(self, kind, sender="orchestrator", **f):
+        self.n += 1
+        self.rows.append({"at": f"2026-11-04T10:{self.n:02d}:00+01:00", "from": sender, "kind": kind, **f})
+        return self
+
+    def armed(self, mode="orchestrated", idea="une idée"):
+        return self.add("armed", "engine", mode=mode, idea=idea, context="")
+
+    def frame(self, *qs):
+        return self.add("frame", file="memory/log/proposals/x.json", title="t", questions=list(qs))
+
+    def ask(self, qid="q1", validate=False):
+        return self.add("ask", id=qid, text="?", options=[{"id": "a", "label": "A"}, {"id": "b", "label": "B"}],
+                        recommendation={"option": "a", "why": "w"}, validate=validate)
+
+    def answer(self, **f):
+        return self.add("answer", "director", **f)
+
+    def go(self):
+        return self.answer(verdict="go")
+
+    def proof(self):
+        return self.add("proof", file="bridge/review/improve-x.md", note=True)
+
+    def build(self):
+        return self.add("build", worktree=".worktrees/improve-x", branch="improve-x")
+
+    def fold(self):
+        return L.fold(self.rows)
+
+
+class EntryFaults(unittest.TestCase):
+    def test_valid_lines(self):
+        for r in Lines().armed().frame().ask().go().proof().build().add("ready").add("blocked", why="w").add("phase", label="l").add(
+                "say", type="plan", text="t").rows:
+            self.assertEqual(L.entry_faults(r), [], r)
+
+    def test_faults(self):
+        base = {"at": "2026-11-04T10:00:00+01:00", "from": "engine", "kind": "armed", "mode": "orchestrated", "idea": "i", "context": ""}
+        for over, word in (({"kind": "nope"}, "kind"), ({"from": "bot"}, "from"), ({"at": None}, "at"), ({"at": "yesterday"}, "at"),
+                           ({"mode": "x"}, "mode")):
+            self.assertTrue(any(f.startswith(word) for f in L.entry_faults(base | over)), over)
+        self.assertEqual(L.entry_faults("x"), ["entry: not an object"])
+        say = {"at": base["at"], "from": "orchestrator", "kind": "say", "type": "chat", "text": "t"}
+        self.assertEqual(len(L.entry_faults(say)), 1)
+        self.assertEqual(L.entry_faults(say | {"type": "update", "text": ""}), ["text: empty"])
+        one = Lines().ask().rows[0] | {"options": [{"id": "a", "label": "A"}]}
+        self.assertIn("options: a list of 2 to 4 objects", L.entry_faults(one))
+        ans = {"at": base["at"], "from": "director", "kind": "answer"}
+        self.assertEqual(L.entry_faults(ans), ["answer: a verdict or a question"])
+        self.assertEqual(L.entry_faults(ans | {"verdict": "maybe"}), [f"verdict: one of {'|'.join(L.VERDICTS)}"])
+        self.assertEqual(L.entry_faults(ans | {"question": "q1", "option": "a"}), [])
+
+
+class Fold(unittest.TestCase):
+    def test_empty_and_unarmed(self):
+        self.assertEqual(L.fold([]), L.Journal())
+        self.assertEqual(L.fold(Lines().add("say", type="update", text="x").rows).mode, "")
+
+    def test_armed_sets_mode_last_wins(self):
+        j = Lines().armed("orchestrated", "a").fold()
+        self.assertEqual((j.mode, j.idea), ("orchestrated", "a"))
+        self.assertEqual(Lines().armed("classic").armed("orchestrated", "b").fold().idea, "b")
+        self.assertEqual(Lines().armed("orchestrated").armed("classic").fold().mode, "classic")
+
+    def test_frame_with_questions_awaits(self):
+        j = Lines().armed().frame("q1", "q2").fold()
+        self.assertEqual((j.awaiting, j.open_questions), ("director", ("q1", "q2")))
+        self.assertEqual(Lines().armed().frame().fold().awaiting, "director")   # the verdict itself is awaited
+
+    def test_answer_question_lifts_question_not_verdict(self):
+        j = Lines().armed().frame("q1").answer(question="q1", option="a").fold()
+        self.assertEqual(j.open_questions, ())
+        self.assertEqual((j.awaiting, j.verdict), ("director", None))   # the verdict is still awaited
+
+    def test_go_lifts_everything(self):
+        j = Lines().armed().frame("q1", "q2").go().fold()
+        self.assertEqual((j.awaiting, j.open_questions, j.verdict), ("", (), "go"))
+        self.assertIsNotNone(j.go_at)
+        for v in ("reframe", "close"):
+            self.assertEqual(Lines().armed().frame("q1").answer(verdict=v).fold().awaiting, "")
+        self.assertEqual(Lines().armed().frame().answer(verdict="later").fold().awaiting, "director")
+
+    def test_ask_stays_open_until_answered(self):
+        r = Lines().armed().frame().go().ask("q2")
+        self.assertEqual((r.fold().awaiting, r.fold().open_questions), ("director", ("q2",)))
+        self.assertEqual(r.answer(question="q2", option="a").fold().awaiting, "")
+
+    def test_validate_ask_after_proof(self):
+        r = Lines().armed().frame().go().proof().ask("v1", validate=True)
+        j = r.fold()
+        self.assertEqual((j.validating, j.awaiting, j.proofs, j.open_questions), (True, "director", 1, ()))
+        self.assertEqual(r.answer(verdict="validate").fold().validating, False)
+        r2 = Lines().armed().frame().go().proof().ask("v1", validate=True).answer(verdict="refuse")
+        self.assertEqual((r2.fold().validating, r2.fold().awaiting), (False, ""))
+
+    def test_ready_blocked_refused(self):
+        r = Lines().armed().frame().go().build()
+        self.assertEqual((r.fold().ready, r.fold().built_at is not None), (False, True))
+        self.assertTrue(r.add("ready").fold().ready)
+        self.assertEqual((r.add("blocked", why="coincée").fold().ready, r.fold().blocked), (False, "coincée"))
+        r2 = Lines().armed().frame().go().build().add("ready").answer(verdict="refuse")
+        self.assertEqual((r2.fold().ready, r2.fold().blocked), (False, ""))
+        r3 = Lines().armed().frame().go().build().add("ready").answer(verdict="reframe")
+        self.assertFalse(r3.fold().ready)
+
+    def test_ready_before_go_does_not_count(self):
+        self.assertFalse(Lines().armed().build().add("ready").go().fold().ready)
+        self.assertEqual(Lines().armed().proof().go().fold().proofs, 0)
+        self.assertIsNone(Lines().armed().build().go().fold().built_at)
+
+    def test_phase_last_at_and_invalid_lines_ignored(self):
+        r = Lines().armed().add("phase", label="un").add("phase", label="deux")
+        rows = r.rows + [{"at": "x", "kind": "say"}, {"truncated": True}, "junk"]
+        j = L.fold(rows)
+        self.assertEqual((j.phase, j.last_at), ("deux", L.moment.parse(r.rows[-1]["at"])))
+
+
+class Refusal(unittest.TestCase):
+    def test_unknown_and_classic(self):
+        self.assertEqual(L.refusal(L.Journal(), "say"), "carte inconnue")
+        self.assertIn("classic", L.refusal(Lines().armed("classic").fold(), "say"))
+
+    def test_free_verbs(self):
+        j = Lines().armed().fold()
+        for v in ("say", "phase", "blocked", "thread", "frame", "ask"):
+            self.assertIsNone(L.refusal(j, v), v)
+
+    def test_needs_a_go(self):
+        j = Lines().armed().frame().fold()
+        for v in ("build", "ready", "proof", "validate"):
+            self.assertEqual(L.refusal(j, v), "pas de Go dans le journal", v)
+
+    def test_ready_needs_build_and_proof(self):
+        r = Lines().armed().frame().go()
+        self.assertEqual(L.refusal(r.fold(), "ready"), "pas de build depuis le Go")
+        r.build()
+        self.assertIsNone(L.refusal(r.fold(), "ready"))
+        self.assertEqual(L.refusal(r.fold(), "ready", proof_needed=True), "preuve manquante")
+        self.assertIsNone(L.refusal(r.fold(), "ready", proof_needed=True, proof_there=True))
+
+    def test_frame_after_go_or_close(self):
+        self.assertIn("Go", L.refusal(Lines().armed().frame().go().fold(), "frame"))
+        self.assertEqual(L.refusal(Lines().armed().frame().answer(verdict="close").fold(), "frame"), "carte fermée")
+        self.assertEqual(L.refusal(Lines().armed().frame().answer(verdict="close").fold(), "ask"), "carte fermée")
+
+    def test_validate_needs_proof_since_go(self):
+        r = Lines().armed().frame().go()
+        self.assertEqual(L.refusal(r.fold(), "validate"), "pas de preuve déposée depuis le Go")
+        self.assertIsNone(L.refusal(r.proof().fold(), "validate"))
+
+
+class QuestionId(unittest.TestCase):
+    def test_free_id_never_reused(self):
+        self.assertEqual(L.question_id([]), "q1")
+        r = Lines().armed().frame("q1", "q2").ask("q3")
+        self.assertEqual(L.question_id(r.rows), "q4")
+        self.assertTrue(ITEM_ID.fullmatch(L.question_id(r.rows)))
+        self.assertEqual(L.question_id(Lines().ask("q2").rows), "q1")
+
+
+if __name__ == "__main__":
+    unittest.main()

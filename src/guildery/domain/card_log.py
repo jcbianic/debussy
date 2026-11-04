@@ -1,0 +1,268 @@
+"""guildery.domain.card_log: the rules of an orchestrated card's journal (memory/log/cards/<id>.jsonl), pure.
+
+An orchestrated card is run by one session, its orchestrator, which talks to the Director through the card's
+journal: one JSON object per line, appended, never rewritten. Each line is
+`{at, from, kind, ...}`: `at` an ISO instant (Paris, to the second), `from` who wrote it (orchestrator, director,
+engine), `kind` one of KINDS, then the fields of that kind:
+
+- armed (engine): mode classic|orchestrated, idea (<= 4000), context ('' or a context id). The only line a new
+  journal may start with; the last one sets the mode.
+- say (orchestrator): type update|plan|cadrage, text (1 to 4000).
+- frame (orchestrator): file, title (<= 80), questions [question id]. Puts the card to the Director's verdict.
+- ask (orchestrator): id, text (<= 300), options [{id a..d, label <= 120}] (2 to 4), recommendation {option, why <= 220},
+  validate (true: a request to validate the delivered change, fixed options valider/refuser).
+- answer (director): verdict go|later|reframe|close|validate|refuse and/or question + option, text (<= 3000).
+- phase (orchestrator): label (<= 80), display only. proof: file, note, caption (<= 300). build: worktree, branch.
+  ready: nothing more. blocked: why (1 to 500).
+
+`fold` reads the lines in file order into one Journal; a line that fails `entry_faults` is skipped (a reader may meet
+a half-written one). `refusal` says why a verb is refused in a given state. No I/O, no clock: the caller passes the lines.
+"""
+from __future__ import annotations
+
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import datetime
+
+from . import moment
+from .framing import ITEM_ID
+
+KINDS = ("armed", "say", "frame", "ask", "answer", "phase", "proof", "build", "ready", "blocked")
+SENDERS = ("orchestrator", "director", "engine")
+SAY_TYPES = ("update", "plan", "cadrage")
+VERDICTS = ("go", "later", "reframe", "close", "validate", "refuse")
+MODES = ("classic", "orchestrated")
+OPTION_IDS = ("a", "b", "c", "d")
+_DECIDING = ("go", "later", "reframe", "close")   # the verdicts that set the card's course (the others answer a validation)
+
+
+@dataclass(frozen=True)
+class Journal:
+    mode: str = ""                      # classic | orchestrated ('' = no armed line: no such card)
+    idea: str = ""
+    context: str = ""
+    armed_at: datetime | None = None
+    verdict: str | None = None          # the last go|later|reframe|close
+    verdict_at: datetime | None = None
+    go_at: datetime | None = None       # the last go
+    awaiting: str = ""                  # 'director' while a verdict, a question or a validation is open
+    validating: bool = False            # a validation request is open
+    ready: bool = False                 # the orchestrator says the change is ready (build done, nothing refused since)
+    built_at: datetime | None = None    # the last build since the Go
+    proofs: int = 0                     # proofs deposited since the Go
+    blocked: str = ""                   # why, while the last of build/ready/blocked is blocked
+    phase: str = ""
+    open_questions: tuple[str, ...] = ()
+    last_at: datetime | None = None
+
+
+def _text(v, limit: int, field: str, *, empty: bool = False) -> str | None:
+    if not isinstance(v, str):
+        return f"{field}: not text"
+    if not empty and not v.strip():
+        return f"{field}: empty"
+    if len(v) > limit:
+        return f"{field}: {len(v)} > {limit}"
+    return None
+
+
+def _ask_faults(e: dict) -> list[str]:
+    out = []
+    if not isinstance(e.get("id"), str) or not ITEM_ID.fullmatch(e["id"]):
+        out.append("id: not [a-z0-9][a-z0-9_-]{0,31}")
+    out.append(_text(e.get("text"), 300, "text"))
+    opts = e.get("options")
+    if not isinstance(opts, list) or not 2 <= len(opts) <= 4 or not all(isinstance(o, dict) for o in opts):
+        out.append("options: a list of 2 to 4 objects")
+        opts = []
+    ids = [o.get("id") for o in opts]
+    if any(i not in OPTION_IDS for i in ids) or len(set(ids)) != len(ids):
+        out.append("options: ids must be distinct, among a, b, c, d")
+    out += [_text(o.get("label"), 120, f"options[{n}].label") for n, o in enumerate(opts, 1)]
+    rec = e.get("recommendation")
+    if not isinstance(rec, dict):
+        out.append("recommendation: missing")
+    else:
+        if rec.get("option") not in ids:
+            out.append("recommendation.option: not one of the options")
+        out.append(_text(rec.get("why"), 220, "recommendation.why"))
+    if not isinstance(e.get("validate"), bool):
+        out.append("validate: not a boolean")
+    return out
+
+
+def _answer_faults(e: dict) -> list[str]:
+    out = []
+    if e.get("verdict") is None and e.get("question") is None:
+        return ["answer: a verdict or a question"]
+    if e.get("verdict") is not None and e["verdict"] not in VERDICTS:
+        out.append(f"verdict: one of {'|'.join(VERDICTS)}")
+    if e.get("question") is not None and (not isinstance(e["question"], str) or not ITEM_ID.fullmatch(e["question"])):
+        out.append("question: not a question id")
+    if e.get("option") is not None and not isinstance(e["option"], str):
+        out.append("option: not text")
+    if e.get("text") is not None:
+        out.append(_text(e["text"], 3000, "text", empty=True))
+    return out
+
+
+def entry_faults(entry: dict) -> list[str]:
+    """The faults of one journal line, `<field>: <what>`; [] when it is well formed."""
+    if not isinstance(entry, dict):
+        return ["entry: not an object"]
+    out = []
+    if not isinstance(entry.get("at"), str) or moment.parse(entry["at"]) is None:
+        out.append("at: missing or not an instant")
+    if entry.get("from") not in SENDERS:
+        out.append(f"from: one of {'|'.join(SENDERS)}")
+    kind = entry.get("kind")
+    if kind not in KINDS:
+        return out + [f"kind: one of {'|'.join(KINDS)}"]
+    if kind == "armed":
+        if entry.get("mode") not in MODES:
+            out.append(f"mode: one of {'|'.join(MODES)}")
+        out.append(_text(entry.get("idea"), 4000, "idea"))
+        out.append(_text(entry.get("context"), 80, "context", empty=True))
+    elif kind == "say":
+        if entry.get("type") not in SAY_TYPES:
+            out.append(f"type: one of {'|'.join(SAY_TYPES)}")
+        out.append(_text(entry.get("text"), 4000, "text"))
+    elif kind == "frame":
+        out.append(_text(entry.get("file"), 200, "file"))
+        out.append(_text(entry.get("title"), 80, "title"))
+        qs = entry.get("questions")
+        if not isinstance(qs, list) or not all(isinstance(q, str) for q in qs):
+            out.append("questions: a list of question ids")
+    elif kind == "ask":
+        out += _ask_faults(entry)
+    elif kind == "answer":
+        out += _answer_faults(entry)
+    elif kind == "phase":
+        out.append(_text(entry.get("label"), 80, "label"))
+    elif kind == "proof":
+        out.append(_text(entry.get("file"), 200, "file"))
+        if not isinstance(entry.get("note"), bool):
+            out.append("note: not a boolean")
+        if entry.get("caption") is not None:
+            out.append(_text(entry["caption"], 300, "caption", empty=True))
+    elif kind == "build":
+        out.append(_text(entry.get("worktree"), 200, "worktree"))
+        out.append(_text(entry.get("branch"), 200, "branch"))
+    elif kind == "blocked":
+        out.append(_text(entry.get("why"), 500, "why"))
+    return [f for f in out if f]
+
+
+def fold(entries: Iterable[dict]) -> Journal:
+    """The journal's state from its lines, in file order; invalid lines are ignored."""
+    mode = idea = context = ""
+    armed_at = verdict_at = go_at = last_at = None
+    verdict = None
+    go_i = refused_i = -1                 # position of the last go, of the last refuse or reframe
+    verdict_pending = False               # a frame waits for a go|reframe|close
+    frame_qs: list[str] = []              # the open questions of the last frame
+    asks: list[str] = []                  # the open asks (not validations)
+    validating = False
+    last_work: tuple[str, int] | None = None   # (kind, position) of the last build|ready|blocked
+    why = phase = ""
+    last_build: tuple[int, datetime] | None = None
+    proof_at: list[int] = []
+    for i, e in enumerate(entries):
+        if entry_faults(e):
+            continue
+        at, kind = moment.parse(e["at"]), e["kind"]
+        last_at = at
+        if kind == "armed":
+            mode, idea, context, armed_at = e["mode"], e["idea"], e["context"], at
+        elif kind == "frame":
+            verdict_pending, frame_qs = True, [q for q in e["questions"]]
+        elif kind == "ask":
+            if e["validate"]:
+                validating = True
+            else:
+                asks.append(e["id"])
+        elif kind == "answer":
+            v, q = e.get("verdict"), e.get("question")
+            if q is not None:
+                frame_qs = [x for x in frame_qs if x != q]
+                asks = [x for x in asks if x != q]
+            if v in _DECIDING:
+                verdict, verdict_at = v, at
+                if v == "go":
+                    go_at, go_i = at, i
+                if v in ("go", "reframe", "close"):
+                    verdict_pending, frame_qs = False, []
+                if v == "reframe":
+                    refused_i = i
+            elif v in ("validate", "refuse"):
+                validating = False
+                if v == "refuse":
+                    refused_i = i
+        elif kind == "phase":
+            phase = e["label"]
+        elif kind == "proof":
+            proof_at.append(i)
+        elif kind == "build":
+            last_work, last_build = ("build", i), (i, at)
+        elif kind == "ready":
+            last_work = ("ready", i)
+        elif kind == "blocked":
+            last_work, why = ("blocked", i), e["why"]
+    if mode == "":
+        return Journal()
+    open_qs = tuple(frame_qs + asks)
+    ready = bool(last_work and last_work[0] == "ready" and last_work[1] > go_i and last_work[1] > refused_i and go_i >= 0)
+    return Journal(
+        mode=mode, idea=idea, context=context, armed_at=armed_at, verdict=verdict, verdict_at=verdict_at, go_at=go_at,
+        awaiting="director" if verdict_pending or open_qs or validating else "", validating=validating, ready=ready,
+        built_at=last_build[1] if last_build and last_build[0] > go_i >= 0 else None,
+        proofs=sum(1 for p in proof_at if p > go_i) if go_i >= 0 else 0,
+        blocked=why if last_work and last_work[0] == "blocked" else "", phase=phase, open_questions=open_qs, last_at=last_at)
+
+
+def refusal(j: Journal, verb: str, *, proof_needed: bool = False, proof_there: bool = False) -> str | None:
+    """Why `verb` (frame, ask, validate, say, phase, proof, build, ready, blocked, thread) is refused on a card in state `j`, else None.
+    `ask` is the plain question, `validate` the request to validate (ask --validate). `proof_needed` and `proof_there`: the
+    card's framing asks for a delivered proof, and bridge/review/improve-<id>.md exists."""
+    if not j.mode:
+        return "carte inconnue"
+    if j.mode != "orchestrated":
+        return f"carte en mode {j.mode} : pas d'orchestrateur"
+    if verb in ("say", "phase", "blocked", "thread"):
+        return None
+    went = j.verdict == "go"
+    if j.verdict == "close":
+        return "carte fermée"
+    if verb == "frame":
+        return "déjà tranchée : le Go est donné, le cadrage ne bouge plus" if went else None
+    if verb == "ask":
+        return None
+    if not went:
+        return "pas de Go dans le journal"
+    if verb == "validate":
+        return None if j.proofs else "pas de preuve déposée depuis le Go"
+    if verb == "proof":
+        return None
+    if verb == "build":
+        return None
+    if verb == "ready":
+        if j.built_at is None:
+            return "pas de build depuis le Go"
+        if proof_needed and not proof_there:
+            return "preuve manquante"
+        return None
+    return f"verbe inconnu : {verb}"
+
+
+def question_id(entries: Iterable[dict]) -> str:
+    """The first free `q<n>`: not an `ask` id nor a question of a `frame` of the journal (an id is never reused)."""
+    used = set()
+    for e in entries:
+        if isinstance(e, dict) and e.get("kind") == "ask" and isinstance(e.get("id"), str):
+            used.add(e["id"])
+        if isinstance(e, dict) and e.get("kind") == "frame" and isinstance(e.get("questions"), list):
+            used.update(q for q in e["questions"] if isinstance(q, str))
+    n = 1
+    while f"q{n}" in used:
+        n += 1
+    return f"q{n}"
