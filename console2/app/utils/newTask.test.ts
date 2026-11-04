@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Receipt } from "@contract";
-import { createNewTaskSubmit } from "./newTask.ts";
+import { boardContext, createNewTaskSubmit, newTaskContext, screenContext } from "./newTask.ts";
 
 function setup(answer: () => Promise<Receipt>) {
   const log: string[] = [];
@@ -55,4 +55,50 @@ test("un second envoi pendant le premier est ignoré, un texte vide n'envoie rie
   release();
   await p;
   assert.equal(log.filter((l) => l.startsWith("send")).length, 1);
+});
+
+// L'onglet choisi à l'ouverture, selon l'origine (proposition 2026-11-04-d17).
+const known = ["self", "data", "tempo"];
+
+test("le FAB ouvre toujours sur Self, même si le dernier envoi était Tempo et l'écran une carte Data", () => {
+  assert.equal(newTaskContext({ from: "fab" }, { known, screen: "data", last: "tempo" }), "self");
+});
+
+test("le « + » d'un board ouvre sur son contexte, quel que soit le dernier envoyé", () => {
+  assert.equal(newTaskContext({ from: "board", context: "tempo" }, { known, last: "data" }), "tempo");
+  assert.equal(newTaskContext({ from: "board", context: "self" }, { known, last: "tempo" }), "self");
+});
+
+test("le « + » du board de production non filtré : le dernier envoyé s'il est de production, sinon le premier contexte de production", () => {
+  assert.equal(newTaskContext({ from: "board" }, { known, last: "tempo" }), "tempo");
+  assert.equal(newTaskContext({ from: "board" }, { known, last: "self" }), "data");
+  assert.equal(newTaskContext({ from: "board" }, { known }), "data");
+  assert.equal(newTaskContext({ from: "board" }, { known: ["self"] }), "self");
+});
+
+test("sidebar et ⌘J : le contexte de l'écran l'emporte, sinon le dernier envoyé, sinon Self", () => {
+  assert.equal(newTaskContext({ from: "screen" }, { known, screen: "data", last: "tempo" }), "data");
+  assert.equal(newTaskContext({ from: "screen" }, { known, last: "tempo" }), "tempo");
+  assert.equal(newTaskContext({ from: "screen" }, { known }), "self");
+});
+
+test("un contexte que l'instance ne déclare plus n'est jamais choisi", () => {
+  assert.equal(newTaskContext({ from: "screen" }, { known, screen: "gone", last: "old" }), "self");
+  assert.equal(newTaskContext({ from: "board", context: "gone" }, { known, last: "old" }), "data");
+});
+
+test("le contexte d'un board : Self, le filtre de la production, aucun sans filtre", () => {
+  assert.equal(boardContext("self", "tempo"), "self");
+  assert.equal(boardContext("production", "tempo"), "tempo");
+  assert.equal(boardContext("production", "all"), undefined);
+  assert.equal(boardContext("production", "self"), undefined);
+});
+
+test("le contexte de l'écran : la carte affichée, sinon le board filtré, sinon aucun", () => {
+  assert.equal(screenContext({ path: "/board/tasks/2026-11-04-d4", card: "data", filter: "tempo" }), "data");
+  assert.equal(screenContext({ path: "/board/production", filter: "tempo" }), "tempo");
+  assert.equal(screenContext({ path: "/board/production", filter: "all" }), undefined);
+  assert.equal(screenContext({ path: "/board/self", filter: "tempo" }), "self");
+  assert.equal(screenContext({ path: "/", filter: "tempo" }), undefined);
+  assert.equal(screenContext({ path: "/board/selfish", filter: "all" }), undefined);
 });

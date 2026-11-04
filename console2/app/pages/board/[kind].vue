@@ -2,6 +2,7 @@
 import { stacksFor } from "~/utils/boardModel";
 import { needsHuman } from "~/utils/home";
 import { hhmmLocal, readBanner } from "~/utils/cards";
+import { boardContext } from "~/utils/newTask";
 const route = useRoute();
 const kind = String(route.params.kind) === "self" ? "self" : "production";
 const { gw, snap, contexts, context: ctxFilter, columnsFor, waitingSelf, waitingProd, contextInfo, density, folded, hasThemes } = useConsole();
@@ -23,7 +24,9 @@ useHead({ title: computed(() => `${kind === "self" ? L.boards.self : L.boards.pr
 // Le board de production prend la couleur de son contexte ; l'auto-amélioration garde celle de l'instance.
 const accent = computed(() => (kind === "self" ? "var(--sk-accent)" : contextInfo.value && contextInfo.value.id !== "self" ? contextInfo.value.color : "var(--sk-ink3)"));
 const scope = computed(() => (kind === "self" ? L.brand.selfScope(brandName.value) : contextInfo.value && contextInfo.value.id !== "self" ? L.sidebar.context_(contextInfo.value.label) : "Data et Tempo"));
-const { newTask } = useOverlays();
+// « Nouvelle tâche » de l'en-tête : la modale s'ouvre sur le contexte du board (utils/newTask.ts).
+const { openNewTask } = useOverlays();
+const addHere = () => openNewTask({ from: "board", context: boardContext(kind, ctxFilter.value) });
 const filter = ref<"all" | "you" | "live">("all");
 // Regroupement par sujet : les colonnes restent celles du board, chaque étape se range en groupes. Mémorisé.
 const bySubject = usePref<boolean>("debussy-board-subjects", false);
@@ -80,7 +83,7 @@ const banners = computed(() => {
         <UTabs v-model="filter" :items="items" :content="false" size="sm" variant="pill" color="neutral" class="w-auto" />
         <!-- Les entrées du contexte affiché (MAPPING.md § 28) : un contexte sans entrées ne montre rien. -->
         <ContextIntake v-if="kind === 'production' && contextInfo && contextInfo.id !== 'self'" :context="contextInfo.id" />
-        <UButton icon="i-lucide-plus" :label="L.board.newTask" @click="newTask = true" />
+        <UButton icon="i-lucide-plus" :label="L.board.newTask" @click="addHere" />
       </div>
     </div>
 

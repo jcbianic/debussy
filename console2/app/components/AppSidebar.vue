@@ -3,7 +3,7 @@ import type { ExtensionsView, SidebarLinkView, SidebarView } from "../../contrac
 import { providesFeature } from "~/utils/features";
 import { featuredOf, needsHuman } from "~/utils/home";
 import { isRunning, releasePipeline } from "~/utils/releases";
-const { newTask } = useOverlays();
+const { openNewTask } = useOverlays();
 const cardId = useCardRoute();
 const { gw, cards, contexts, context: ctxFilter, card, pipeline, waitingSelf, waitingYou, runningSessions, vThreads, mailLive, drift } = useConsole();
 const name = computed(() => brandNameOf(gw.snapshot.value));
@@ -180,7 +180,7 @@ const secWaiting = (id: string) => cards.value.filter((c) => c.context === id &&
 
     <div class="foot">
       <UTooltip v-if="cardId && gw.can('problem')" :text="L.sidebar.newTask" :kbds="['meta', 'J']" :content="{ side: 'right' }" :disabled="!collapsed">
-        <button type="button" class="newbtn" :aria-label="L.sidebar.newTask" @click="newTask = true">
+        <button type="button" class="newbtn" :aria-label="L.sidebar.newTask" @click="openNewTask({ from: 'screen' })">
           <UIcon name="i-lucide-plus" class="size-[18px]" />
           <template v-if="!collapsed"><span class="nl">{{ L.sidebar.newTask }}</span><UKbd value="meta" /><UKbd value="J" /></template>
         </button>

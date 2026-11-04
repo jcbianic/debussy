@@ -4,6 +4,7 @@
 import type { Card, Step } from "~/data/types";
 import { lanesOf, NO_SUBJECT, splitRecent } from "~/utils/boardModel";
 import { VERDICT_STEPS } from "~/utils/home";
+import { boardContext } from "~/utils/newTask";
 const props = defineProps<{ sections: { step: Step; cards: Card[] }[]; bySubject?: boolean }>();
 const { isLive: live } = useBoardLive();
 
@@ -32,9 +33,11 @@ const key = (step: string, subject: string) => `${step}:${subject}`;
 const groups = (s: { step: Step; cards: Card[] }) => lanesOf(s.cards, (c) => live(c.task), (c) => isTerminal(c.step));
 const isOpen = (step: Step, g: { subject: string; cards: Card[] }) => open.value[key(step.id, g.subject)] ?? (!isTerminal(step.id) || g.cards.length <= 2);
 const liveIn = (g: { cards: Card[] }) => g.cards.filter((c) => live(c.task)).length;
-// Cadrage est l'entrée du flux : un « + » dans son en-tête ouvre la modale NewTask (même droit que le FAB et ⌘J).
-const { newTask } = useOverlays();
-const { gw } = useConsole();
+// Cadrage est l'entrée du flux : un « + » dans son en-tête ouvre la modale NewTask (même droit que le FAB et ⌘J), sur le contexte du board.
+const { openNewTask } = useOverlays();
+const { gw, context } = useConsole();
+const route = useRoute();
+const addHere = () => openNewTask({ from: "board", context: boardContext(String(route.params.kind), context.value) });
 const canAdd = (step: Step) => step.id === "framing" && gw.can("problem");
 // Livré : les 12 dernières à plat, le reste sous une archive repliable (fermée par défaut, mémorisée comme les groupes).
 const ARCHIVE = "debussy-board-archive";
@@ -58,7 +61,7 @@ const first = computed(() => props.sections[0]!.step);
           <button type="button" class="grp" :aria-pressed="grouped(s.step)" :aria-label="L.board.groupStep(s.step.label)" @click="setGrouped(s.step)"><UIcon name="i-lucide-layers" class="size-4" /></button>
         </UTooltip>
         <UTooltip v-if="canAdd(s.step)" :text="L.board.newTask" :kbds="['meta', 'J']">
-          <button type="button" class="add" :aria-label="L.board.newTask" @click="newTask = true"><UIcon name="i-lucide-plus" class="size-4" /></button>
+          <button type="button" class="add" :aria-label="L.board.newTask" @click="addHere"><UIcon name="i-lucide-plus" class="size-4" /></button>
         </UTooltip>
         <p v-if="sections.length === 1" class="hint">{{ s.step.hint }}</p>
       </header>

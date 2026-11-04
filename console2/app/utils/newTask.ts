@@ -33,3 +33,31 @@ export function createNewTaskSubmit(deps: Deps) {
   }
   return { sending, submit };
 }
+
+// D'où s'ouvre la modale (proposition 2026-11-04-d17) : le « + » d'un board (son contexte ; absent sur le board de production non filtré),
+// le FAB, ou l'écran (le bouton de la sidebar sur une carte, ⌘J), qui lit le contexte de ce qu'il montre.
+export type NewTaskOrigin = { from: "board"; context?: string } | { from: "fab" } | { from: "screen" };
+
+// Le contexte d'un board : Self pour l'auto-amélioration, le contexte filtré pour la production, aucun quand elle montre tous ses contextes.
+export const boardContext = (kind: string, filter: string): string | undefined =>
+  kind === "self" ? "self" : filter !== "all" && filter !== "self" ? filter : undefined;
+
+// Le contexte de l'écran : celui de la carte affichée, sinon celui du board (filtré), sinon aucun (l'Accueil, une release, les conversations…).
+export function screenContext(s: { path: string; card?: string; filter: string }): string | undefined {
+  if (s.card) return s.card;
+  const m = /^\/board\/(self|production)(?:[/?#]|$)/.exec(s.path);
+  return m ? boardContext(m[1]!, s.filter) : undefined;
+}
+
+// L'onglet actif à l'ouverture. « + » d'un board → son contexte (production non filtrée : le dernier envoyé s'il est de production, sinon
+// le premier contexte de production) ; FAB → Self ; sidebar et ⌘J → le contexte de l'écran, sinon le dernier envoyé, sinon Self.
+// `known` : les contextes de l'instance (Self compris) ; un contexte qu'elle ne déclare plus ne se choisit pas.
+export function newTaskContext(origin: NewTaskOrigin, s: { known: string[]; screen?: string; last?: string }): string {
+  const ok = (c?: string) => (c && (c === "self" || s.known.includes(c)) ? c : undefined);
+  if (origin.from === "fab") return "self";
+  if (origin.from === "board") {
+    const last = ok(s.last);
+    return ok(origin.context) ?? (last && last !== "self" ? last : s.known.find((c) => c !== "self")) ?? "self";
+  }
+  return ok(s.screen) ?? ok(s.last) ?? "self";
+}
