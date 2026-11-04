@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { parseReleaseCommand } from "../../contract-guildery/releases.ts";
-import { PACES, PACE_ORDER, SWITCHES, SWITCH_ORDER, budgetCommand, budgetForm, buildHalt, haltOf, isoToParis, paceCommand, paceTitle, parisToIso, switchCommand } from "./switches.ts";
+import { PACES, PACE_ORDER, SWITCHES, pacePick, SWITCH_ORDER, budgetCommand, budgetForm, buildHalt, haltOf, isoToParis, paceCommand, paceTitle, parisToIso, switchCommand } from "./switches.ts";
 
 const view = (pause: boolean, hard = false) => ({ switches: [{ name: "pause" as const, enabled: pause, text: "paused by Director" }], hardstop: { on: hard, text: "quota" } });
 
@@ -80,4 +81,25 @@ test("l'orchestre à l'arrêt se dit sur les boards, son motif avec ; en marche 
   assert.equal(buildHalt(v(true)), null);
   assert.equal(buildHalt(null), null);
   assert.equal(buildHalt({ switches: [] }), null);
+});
+
+// La panne de la proposition 2026-11-04-d25 : les segments étaient le déclencheur du UPopover. Un clic sur Avance rapide (ou Pause) posait la
+// question, Vue rendait la bulle ouverte entre les deux écouteurs du même clic, puis le clic du déclencheur la refermait (open = !open) : la
+// confirmation était démontée 6 ms après son ouverture, Confirmer n'était jamais cliquable, aucun pace-set ne partait.
+test("un segment demande la confirmation ou envoie ; le segment en vigueur et un envoi en cours ne font rien", () => {
+  assert.equal(pacePick("ff", "play", false), "ask");
+  assert.equal(pacePick("pause", "play", false), "ask");
+  assert.equal(pacePick("play", "ff", false), "send");
+  assert.equal(pacePick("ff", "custom", false), "ask");
+  assert.equal(pacePick("ff", "ff", false), null);
+  assert.equal(pacePick("pause", "play", true), null);
+});
+
+test("les segments ne sont pas le déclencheur de la confirmation : elle est ancrée au sélecteur, ouverte par la seule question posée", () => {
+  const src = readFileSync(new URL("../components/PaceSelector.vue", import.meta.url), "utf8");
+  const inner = src.match(/<UPopover[^\n]*\n([\s\S]*?)<\/UPopover>/)?.[1];   // la balise ouvrante tient sur sa ligne (son @update:open contient « => »)
+  assert.ok(inner, "un UPopover");
+  const body = inner.replace(/<template #content>[\s\S]*?<\/template>/, "");
+  assert.match(body, /^\s*<template #anchor>[\s\S]*role="radiogroup"[\s\S]*<\/template>\s*$/, "le sélecteur dans #anchor, rien dans le slot par défaut (le déclencheur)");
+  assert.match(src, /<UPopover[^\n]*:open="asking !== null"/);
 });

@@ -44,6 +44,12 @@ export const PACES: Record<PaceName, PaceMeta> = {
 export const PACE_ORDER: PaceName[] = ["pause", "play", "ff"];
 export const PACE_CUSTOM = "Consigne de budget sur mesure (Réglages › Interrupteurs) : choisis un rythme pour la remplacer.";
 export const paceCommand = (pace: PaceName): ReleaseCommand => ({ kind: "pace-set", pace });
+// Un clic sur un segment : « ask » ouvre la confirmation (Pause, Avance rapide), « send » part tout de suite (Lecture) ; le segment en vigueur
+// et un clic pendant un envoi ne font rien (le sélecteur est alors grisé, data-busy).
+export function pacePick(p: PaceName, now: PaceView, sending: boolean): "ask" | "send" | null {
+  if (sending || p === now) return null;
+  return PACES[p].confirm ? "ask" : "send";
+}
 // Ce que dit le segment en vigueur : l'arrêt de quota se nomme, l'avance rapide donne ses échéances.
 export function paceTitle(p: PaceName, view: Pick<SwitchesView, "switches" | "hardstop" | "budget"> & { pace?: PaceView }, when: (iso: string) => string): string {
   const h = haltOf(view);
