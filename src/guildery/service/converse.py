@@ -70,9 +70,10 @@ class Turn:
 class Converse:
     def __init__(self, talk: Talk, store: StateStore, settings: Settings, sessions: Sessions,
                  spawn: Callable[[list], Spawned], *, home: Path | str,
-                 say: Callable[[str], None] | None = None, clock: Callable[[], datetime] | None = None, github=None):
+                 say: Callable[[str], None] | None = None, clock: Callable[[], datetime] | None = None, github=None, flow=None):
         self._talk, self._store, self._settings, self._sessions = talk, store, settings, sessions
         self._gh = github   # read only, for an unblock-card thread's excerpt (`_card`); None: the gh CLI, at first use
+        self._flow = flow   # read only, a ProposalFlow for a board thread's frozen state (`_board`); None: the home's, at first use
         self._spawn, self._say = spawn, say or (lambda line: None)
         self._home = Path(home)
         self._clock = clock or (lambda: datetime.now(PARIS))
@@ -185,6 +186,8 @@ class Converse:
             parts.append("\n## Conversation so far (oldest first, already answered)\n\n" + self.history(thread, last=history))
         if card := c.card_of(subject):
             parts.append(self._card(*card))
+        elif board := c.board_of(subject):
+            parts.append(self._board(thread, board))
         parts.append("\n## New messages to handle\n\n")
         for p, t in zip(waiting, texts):
             parts.append(f"### {c.relative(p, self._home)}\n{t}\n")
@@ -373,6 +376,61 @@ class Converse:
         lines.append("- Journal lines citing it (latest last):" + (
             "".join(f"\n  {x}" for x in self._journal_citing(cites[0])) or " none in the last three days"))
         return "\n## The card (live excerpt, recomputed this turn)\n" + "\n".join(x for x in lines if x) + "\n"
+
+    def _board(self, thread: str, kind: str) -> str:
+        """`## This board's state`: the board's state frozen at the discussion's first turn (proposal 2026-11-04-d24), kept with the thread
+        (bridge/conversations/<thread>.board.md) and served as is at every later turn: dated, with the order to check again before any
+        state answer, at most BOARD_LINES lines. A board that cannot be read is said in one line and not frozen: the next turn reads again."""
+        kept = self._conv / f"{thread}.board.md"
+        try:
+            return kept.read_text(errors="replace")
+        except OSError:
+            pass
+        now = self._clock()
+        try:
+            lines = self._board_lines(kind)
+        except Exception as e:   # noqa: BLE001 — a board that cannot be read is said, never a failed turn
+            return f"\n## This board's state (unreadable, {c.paris_stamp(now.timestamp())} Paris)\n- Not read ({type(e).__name__}: {e}): read it yourself\n"
+        head = [f"\n## This board's state (frozen when this discussion opened, {c.paris_stamp(now.timestamp())} Paris)",
+                "Served as is at each turn, never recomputed: cards have moved since. Check the live sources again before any answer about "
+                "a card's state."]
+        room = c.BOARD_LINES - len(head)
+        if len(lines) > room:
+            lines = lines[:room - 1] + [f"- (… {len(lines) - room + 1} more lines cut: read the board yourself)"]
+        text = "\n".join(head + lines) + "\n"
+        self._write(kept, text)
+        return text
+
+    def _board_lines(self, kind: str) -> list:
+        """The board's columns (a count per step), its cards in progress with their session, its cards awaiting the Director's verdict,
+        its execution mode. Only `self` for now (c.BOARDS)."""
+        from guildery.domain.stage import SELF_WORKFLOW
+        if self._flow is None:
+            from guildery.service.proposal_flow import ProposalFlow
+            self._flow = ProposalFlow.for_tree(self._home, self._store, self._settings)
+        cards = self._flow.board(kind)
+        label = {s.id: s.label for s in SELF_WORKFLOW}
+        count = {s.id: 0 for s in SELF_WORKFLOW}
+        for x in cards:
+            count[x.step] = count.get(x.step, 0) + 1
+        mode = self._flow.modes.get(kind)
+        where = ("unknown" if mode is None else f"{mode.mode} only" if mode.mode != "both" else f"both, a plain Go goes {mode.default}")
+        out = [f"- Execution mode (where a Go starts its session): {where}",
+               "- Columns: " + " · ".join(f"{label.get(k, k)} {n}" for k, n in count.items())]
+
+        def line(x) -> str:
+            run = x.get("run") or {}
+            sess = (f", session `{str(run.get('id') or '?')[:8]}` {run.get('status') or '?'} since {str(run.get('started_at') or '?')[11:16]}"
+                    if run else ", no session")
+            return f"  - `{x.id}` « {c.one_line(x.get('title') or '', 100)} » ({label.get(x.step, x.step)}{sess})"
+        live = [x for x in cards if x.step in ("go-sent", "building") or (x.get("run") or {}).get("status") == "running"]
+        busy = {x.id for x in live}
+        decide = [x for x in cards if x.step in ("awaiting-verdict", "validation") and x.id not in busy]
+        out.append(f"- In progress ({len(live)}):" + ("" if live else " none"))
+        out += [line(x) for x in live]
+        out.append(f"- Awaiting the Director's verdict ({len(decide)}):" + ("" if decide else " none"))
+        out += [line(x) for x in decide]
+        return out
 
     @staticmethod
     def _attend(comments: list, at: str) -> str:

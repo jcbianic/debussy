@@ -1,8 +1,10 @@
 <script setup lang="ts">
-defineProps<{ activeId?: string | null }>();
+import { inScope } from "~/composables/useChatDock";
+// `scope` : seulement les fils dont l'identifiant commence ainsi (ceux d'un board) ; absent, tous.
+const props = defineProps<{ activeId?: string | null; scope?: string | null }>();
 const emit = defineEmits<{ select: [id: string] }>();
 const { vThreads: threads } = useConsole();
-const sorted = computed(() => [...threads.value].sort((a, b) => (a.state === "waiting-you" ? -1 : 0) - (b.state === "waiting-you" ? -1 : 0) || a.lastMin - b.lastMin));
+const sorted = computed(() => inScope(threads.value, props.scope ?? null).sort((a, b) => (a.state === "waiting-you" ? -1 : 0) - (b.state === "waiting-you" ? -1 : 0) || a.lastMin - b.lastMin));
 const kind = { card: "Carte", session: "Session", direct: "Direct" } as const;
 </script>
 

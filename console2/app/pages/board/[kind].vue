@@ -6,7 +6,7 @@ import { boardContext } from "~/utils/newTask";
 import type { BoardWhereView, ProductionContextView } from "../../../contract-guildery/production";
 const route = useRoute();
 const kind = String(route.params.kind) === "self" ? "self" : "production";
-const { gw, snap, contexts, context: ctxFilter, columnsFor, waitingSelf, waitingProd, contextInfo, density, folded, hasThemes } = useConsole();
+const { gw, snap, contexts, context: ctxFilter, columnsFor, waitingSelf, waitingProd, contextInfo, density, folded, hasThemes, mailLive } = useConsole();
 // Le contexte dans l'URL (`?context=tempo`, un lien de la section de la barre, MAPPING.md § 27) : le board de production s'ouvre filtré sur lui,
 // dès que le snapshot le connaît, et à chaque lien suivi ; changé au sélecteur, l'URL le suit, un rechargement garde le même board.
 const router = useRouter();
@@ -28,6 +28,10 @@ const scope = computed(() => (kind === "self" ? L.brand.selfScope(brandName.valu
 // « Nouvelle tâche » de l'en-tête : la modale s'ouvre sur le contexte du board (utils/newTask.ts).
 const { openNewTask } = useOverlays();
 const addHere = () => openNewTask({ from: "board", context: boardContext(kind, ctxFilter.value) });
+// « Discuter » (proposition 2026-11-04-d24) : le dock limité aux discussions de ce board, et « Nouvelle discussion » avec AIOps. Auto-amélioration
+// seulement, sur un cœur qui sert le courrier ; le board de production aura les siennes (carte suivante).
+const dock = useChatDock();
+const canTalk = computed(() => kind === "self" && mailLive.value);
 const filter = ref<"all" | "you" | "live">("all");
 // Regroupement par sujet : les colonnes restent celles du board, chaque étape se range en groupes. Mémorisé.
 const bySubject = usePref<boolean>("debussy-board-subjects", false);
@@ -114,6 +118,7 @@ const banners = computed(() => {
         </UTooltip>
         <!-- Les entrées du contexte affiché (MAPPING.md § 28) : un contexte sans entrées ne montre rien. -->
         <ContextIntake v-if="kind === 'production' && contextInfo && contextInfo.id !== 'self'" :context="contextInfo.id" />
+        <UTooltip v-if="canTalk" text="Les discussions ouvertes depuis ce board, et une nouvelle avec AIOps, l'état du board joint"><UButton icon="i-lucide-messages-square" label="Discuter" color="neutral" variant="outline" :aria-pressed="dock.open.value && dock.scope.value === 'board-self-'" @click="dock.showBoard('self')" /></UTooltip>
         <UButton icon="i-lucide-plus" :label="L.board.newTask" @click="addHere" />
       </div>
     </div>

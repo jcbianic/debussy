@@ -145,6 +145,24 @@ def card_context(ref: str) -> tuple[str, str]:
     return (m.group(1) or "", m.group(2)) if m else ("", ref)
 
 
+# A board's discussion (proposal 2026-11-04-d24): board-<kind>-<stamp>, opened by the console's « Discuter » on a board's header, with AIOps.
+# Only the Auto-amélioration board (`self`) for now; the production boards are a second card.
+BOARDS = {"self": "the Auto-amélioration board (the Guildery's own improvements, `memory/log/proposals/`, their runs `improve-<id>`)"}
+BOARD_LINES = 40   # the frozen excerpt's length at most, its heading included
+
+
+def one_line(text: str, n: int) -> str:
+    """`text` on one line, cut at `n` characters."""
+    t = " ".join(str(text).split())
+    return t if len(t) <= n else t[:n - 1] + "…"
+
+
+def board_of(subject: str) -> Optional[str]:
+    """The board kind of a board-<kind> subject (`self`), None for any other."""
+    kind = subject.removeprefix("board-") if subject.startswith("board-") else ""
+    return kind if kind in BOARDS else None
+
+
 def about(subject: str, agent: str, name: str, g) -> str:
     """What the conversation is about, for the agent (the `## This conversation` section)."""
     repo, s = g("INKLYNE_REPO"), subject
@@ -197,6 +215,11 @@ def about(subject: str, agent: str, name: str, g) -> str:
         return (f"one card the Director wants moving again: {words}. "
                 f"He says what is stuck; its live excerpt is the `## The card` section below, recomputed at each turn (governor.md § "
                 f"*Unblocking a card*): act in the turn, and close the thread with its bilan once the card moves{prod}")
+    if board := board_of(s):
+        return (f"{BOARDS[board]} as a whole, not one card: the Director opened this discussion from the board's header. Its state when the "
+                f"discussion opened is the `## This board's state` section below, frozen once and dated, served as is at each turn: cards have moved "
+                f"since, so check the live sources again (the framing, `runtime/sessions/`, the card's thread) before any answer about a "
+                f"card's state, and name the cards you speak of by their id")
     if s.startswith("unblock-"):
         v = s[8:].split("-", 1)[0]
         k = s[len("unblock-") + len(v) + 1:]
