@@ -87,6 +87,8 @@ const banners = computed(() => {
       </div>
     </div>
 
+    <BuildHalt />
+
     <p v-for="b in banners" :key="b.text" class="readbar" :data-tone="b.tone" role="status"><UIcon :name="b.tone === 'warn' ? 'i-lucide-cloud-off' : 'i-lucide-loader'" class="size-4" />{{ b.text }}</p>
 
     <div v-if="burn.sessions" class="burnbar" role="status">

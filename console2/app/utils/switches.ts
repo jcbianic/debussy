@@ -22,6 +22,12 @@ export function haltOf(view: Pick<SwitchesView, "switches" | "hardstop">): { lab
   return null;
 }
 
+// L'orchestre à l'arrêt (operating/NO_BUILD) : rien ne démarre sur les boards tant qu'il l'est, alors que le header ne montre que le rythme. Les boards le disent et le relancent.
+export function buildHalt(view: Pick<SwitchesView, "switches"> | null | undefined): { text?: string; since?: string } | null {
+  const b = view?.switches.find((s) => s.name === "build");
+  return b && !b.enabled ? { text: b.text, since: b.since } : null;
+}
+
 // La commande d'un interrupteur : `enabled` dit l'état voulu. « Reprendre » (pause) reste offert tant que l'arrêt dur dure.
 export const switchCommand = (name: SwitchName, enabled: boolean): ReleaseCommand => ({ kind: "switch-set", name, enabled });
 

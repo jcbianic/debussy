@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseReleaseCommand } from "../../contract-guildery/releases.ts";
-import { PACES, PACE_ORDER, SWITCHES, SWITCH_ORDER, budgetCommand, budgetForm, haltOf, isoToParis, paceCommand, paceTitle, parisToIso, switchCommand } from "./switches.ts";
+import { PACES, PACE_ORDER, SWITCHES, SWITCH_ORDER, budgetCommand, budgetForm, buildHalt, haltOf, isoToParis, paceCommand, paceTitle, parisToIso, switchCommand } from "./switches.ts";
 
 const view = (pause: boolean, hard = false) => ({ switches: [{ name: "pause" as const, enabled: pause, text: "paused by Director" }], hardstop: { on: hard, text: "quota" } });
 
@@ -72,4 +72,12 @@ test("le titre du segment en vigueur : l'arrêt de quota se nomme, l'avance rapi
   assert.equal(paceTitle("play", ff, when), PACES.play.hint);
   const stop = { switches: [{ name: "pause" as const, enabled: true }], hardstop: { on: true, text: "quota 95 %" }, pace: "pause" as const };
   assert.equal(paceTitle("pause", stop, when), "Arrêt de quota (quota 95 %)");
+});
+
+test("l'orchestre à l'arrêt se dit sur les boards, son motif avec ; en marche ou inconnu, rien", () => {
+  const v = (enabled: boolean) => ({ switches: [{ name: "build" as const, enabled, text: "chantiers à l'arrêt", since: "2026-11-02T14:20:00Z" }] });
+  assert.deepEqual(buildHalt(v(false)), { text: "chantiers à l'arrêt", since: "2026-11-02T14:20:00Z" });
+  assert.equal(buildHalt(v(true)), null);
+  assert.equal(buildHalt(null), null);
+  assert.equal(buildHalt({ switches: [] }), null);
 });
