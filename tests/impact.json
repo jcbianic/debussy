@@ -1396,6 +1396,9 @@
   "operating/prompts/builder.md": [
    "tests/bin/test_delivery_base.py"
   ],
+  "operating/prompts/orchestrator.md": ["tests/test_card_crew.py"],
+  ".claude/agents/": ["tests/test_card_crew.py"],
+  ".claude/skills/card-journal/": ["tests/test_card_crew.py"],
   "operating/prompts/governor.md": [
    "tests/test_auto_lots.py",
    "tests/test_instance_new.py",

@@ -1,0 +1,159 @@
+"""The crew of an orchestrated card: operating/prompts/orchestrator.md, .claude/agents/card-*.md and the skill
+.claude/skills/card-journal. Files of prompts, read by models: the test pins what the engine and the Director's rules rely on
+(models, tools, skills that load, the absolute path of every command, every verb of the CLI documented)."""
+import re
+import sys
+import unittest
+from pathlib import Path
+
+from tests.support import ROOT
+
+import layers
+
+sys.path.insert(0, str(ROOT / "src"))
+from guildery.api.cli.guildery import CARD_USAGE  # noqa: E402
+
+AGENTS = ROOT / ".claude/agents"
+NAMES = ("po", "architect", "planner", "implementer", "reviewer", "prover")
+MODELS = {"po": "sonnet", "architect": "opus", "planner": "opus", "implementer": "sonnet", "reviewer": "sonnet", "prover": "sonnet"}
+SKILLS = {"po": ["domain-modeling"], "architect": ["codebase-design", "domain-modeling"], "planner": ["codebase-design", "tdd"],
+          "implementer": ["tdd"], "reviewer": [], "prover": []}
+TOOLS_MAX = {"po": {"Read", "Grep", "Glob"}, "architect": {"Read", "Grep", "Glob"}, "planner": {"Read", "Grep", "Glob"},
+             "reviewer": {"Read", "Grep", "Glob", "Bash"}, "prover": {"Read", "Bash", "Write", "Grep", "Glob"}}
+FORBIDDEN_SKILLS = {"grilling", "code-review"}   # they ask the user, or start sub-agents: neither is possible in a flat sub-agent
+
+def verbs() -> list[str]:
+    """The verbs CARD_USAGE documents: the words after `guildery card <id> <verb>` and the indented lines that open with one."""
+    words = [m.group(1) for m in re.finditer(r"^    (frame|ask|say|build|phase|proof|ready|blocked|thread)\b", CARD_USAGE, re.M)]
+    return words
+
+
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def frontmatter(path: Path) -> dict:
+    text = read(path)
+    m = re.match(r"---\n(.*?)\n---\n", text, re.S)
+    if not m:
+        raise AssertionError(f"{path}: no frontmatter")
+    out: dict = {}
+    key = None
+    for line in m.group(1).splitlines():
+        if line.startswith("  - ") and key:
+            out[key].append(line[4:].strip())
+        elif ":" in line:
+            key, _, value = line.partition(":")
+            value = value.strip()
+            if value == "[]":
+                out[key] = []
+            elif value == "":
+                out[key] = []
+            else:
+                out[key] = value
+    return out
+
+
+class Agents(unittest.TestCase):
+    def test_the_six_files_exist_and_are_named_after_themselves(self):
+        for n in NAMES:
+            path = AGENTS / f"card-{n}.md"
+            self.assertTrue(path.is_file(), path)
+            fm = frontmatter(path)
+            self.assertEqual(fm.get("name"), f"card-{n}")
+            self.assertTrue(fm.get("description"), path)
+
+    def test_models(self):
+        for n in NAMES:
+            self.assertEqual(frontmatter(AGENTS / f"card-{n}.md").get("model"), MODELS[n], n)
+        self.assertNotEqual(frontmatter(AGENTS / "card-implementer.md")["model"], "opus")
+
+    def test_tools(self):
+        def tools(n: str) -> set[str]:
+            return {t.strip() for t in frontmatter(AGENTS / f"card-{n}.md")["tools"].split(",") if t.strip()}
+        for n, allowed in TOOLS_MAX.items():
+            self.assertTrue(tools(n) <= allowed, (n, tools(n) - allowed))
+        self.assertTrue({"Read", "Edit", "Write", "Bash"} <= tools("implementer"))
+        for n in NAMES:
+            self.assertFalse(tools(n) & {"Agent", "Task"}, n)
+
+    def test_skills_load(self):
+        for n in NAMES:
+            skills = frontmatter(AGENTS / f"card-{n}.md").get("skills", [])
+            self.assertEqual(skills, SKILLS[n], n)
+            for s in skills:
+                self.assertNotIn(s, FORBIDDEN_SKILLS)
+                path = ROOT / ".claude/skills" / s / "SKILL.md"
+                self.assertTrue(path.is_file(), path)
+                self.assertNotIn("disable-model-invocation: true", read(path), path)
+
+    def test_a_sub_agent_never_calls_agent_nor_writes_the_journal(self):
+        for n in NAMES:
+            body = read(AGENTS / f"card-{n}.md")
+            self.assertIn("never call `Agent`", body, n)
+            self.assertIn("journal", body, n)
+            self.assertIn("AGENTS.md", body, n)
+            self.assertIn("bin/console", body, n)   # the v1 on ice
+
+    def test_the_implementer_stays_in_the_worktree(self):
+        body = read(AGENTS / "card-implementer.md")
+        for word in ("cd <worktree> &&", "bin/land", "git push", "reset --hard", "operating/NO_"):
+            self.assertIn(word, body)
+
+
+class Orchestrator(unittest.TestCase):
+    text = read(ROOT / "operating/prompts/orchestrator.md")
+
+    def test_the_cli_documents_its_nine_verbs(self):
+        self.assertEqual(sorted(verbs()), sorted(["frame", "ask", "say", "build", "phase", "proof", "ready", "blocked", "thread"]))
+
+    def test_every_verb_is_written_with_the_absolute_home(self):
+        for v in verbs():
+            self.assertIn("{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} " + v, self.text, v)
+
+    def test_no_command_without_the_home(self):
+        for m in re.finditer(r"bin/guildery card", self.text):
+            self.assertEqual(self.text[max(0, m.start() - len("{{GUILDERY_HOME}}/")):m.start()], "{{GUILDERY_HOME}}/", self.text[m.start() - 30:m.start() + 30])
+        self.assertNotIn(" card-{{CARD_ID}}/bin", self.text)
+
+    def test_the_rules_are_there(self):
+        for needle in ("operating/NO_IMPROVE", "ask --validate", "bin/guildery spawn", "card-po", "card-architect", "card-planner",
+                       "card-implementer", "card-reviewer", "card-prover", "bin/console", "improve-{{CARD_ID}}", "end the run",
+                       "departments/ops/charter.md", "operating/proofs.json", "operating/improvement-themes.json", "AGENTS.md"):
+            self.assertIn(needle, self.text, needle)
+
+    def test_no_other_token(self):
+        self.assertEqual(sorted(set(re.findall(r"\{\{[A-Z_]+\}\}", self.text))), ["{{CARD_ID}}", "{{GUILDERY_HOME}}"])
+
+
+class Skill(unittest.TestCase):
+    def test_it_is_a_real_folder_and_cites_every_verb_and_every_code(self):
+        folder = ROOT / ".claude/skills/card-journal"
+        self.assertTrue(folder.is_dir() and not folder.is_symlink())
+        text = read(folder / "SKILL.md")
+        self.assertEqual(frontmatter(folder / "SKILL.md")["name"], "card-journal")
+        for v in verbs():
+            self.assertRegex(text, rf"`{v}\b", v)
+            self.assertIn(f"card ID {v}", text, v)
+        for code in "01234":
+            self.assertIn(f"**{code}**", text, code)
+        for needle in ("departments/ops/charter.md", "improve-ID.md", "-avant.png", "-apres.png"):
+            self.assertIn(needle, text, needle)
+
+    def test_no_bare_command(self):
+        text = read(ROOT / ".claude/skills/card-journal/SKILL.md")
+        for m in re.finditer(r"bin/guildery card", text):
+            self.assertIn(text[m.start() - 1:m.start()], ("/",))
+
+
+class Layer(unittest.TestCase):
+    def test_the_agents_are_engine(self):
+        rs = layers.load(ROOT)
+        for n in NAMES:
+            self.assertEqual(layers.classify(f".claude/agents/card-{n}.md", rs, {}), "engine")
+        self.assertEqual(layers.classify(".claude/skills/card-journal/SKILL.md", rs, {}), "engine")
+        self.assertEqual(layers.classify("operating/prompts/orchestrator.md", rs, {}), "engine")
+
+
+if __name__ == "__main__":
+    unittest.main()
