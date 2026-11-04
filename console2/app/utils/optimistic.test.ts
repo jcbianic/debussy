@@ -22,14 +22,17 @@ const ok = (rev: number): Receipt => ({ ok: true, rev });
 const refused: Receipt = { ok: false, error: { code: "conflict", message: "carte déjà tranchée" } };
 const step = (s: Snapshot | null, t: string) => s!.cards.find((c) => c.task === t)!.step;
 
-test("application immédiate : Go -> Go transmis, Rejeter -> Fermée, Ajuster : la carte reste, son cadrage s'ajuste", () => {
+test("application immédiate : Go -> Go transmis, Rejeter -> Fermée, Ajuster -> Cadrage, son cadrage s'ajuste", () => {
   const s = snap(100);
   const go = applyPending(s, [{ task: "a", verdict: "validate", sentAt: "T" }]);
   assert.equal(step(go, "a"), "go-sent"); assert.equal(go!.cards[0]!.since, "T"); assert.equal(go!.cards[0]!.framing!.status, "validated");
   assert.equal(step(go, "b"), "awaiting-verdict"); assert.equal(go!.cards[1], s.cards[1]);   // les autres cartes gardent leur identité
   assert.equal(step(applyPending(s, [{ task: "a", verdict: "reject", sentAt: "T", note: "non" }]), "a"), "closed");
   const adj = applyPending(s, [{ task: "a", verdict: "adjust", sentAt: "T", note: "plus court" }]);
-  assert.equal(step(adj, "a"), "awaiting-verdict"); assert.equal(adj!.cards[0]!.framing!.status, "adjusting"); assert.equal(adj!.cards[0]!.framing!.note, "plus court");
+  // AIOps recadre avec la note : la carte repasse en « Cadrage » depuis l'envoi, plus « à toi » (proposition 2026-11-04-d12)
+  assert.equal(step(adj, "a"), "framing"); assert.equal(adj!.cards[0]!.since, "T"); assert.equal(adj!.cards[0]!.framing!.status, "adjusting"); assert.equal(adj!.cards[0]!.framing!.note, "plus court");
+  const bare = { ...s, steps: s.steps.filter((x) => x.id !== "framing") };   // un board sans « Cadrage » : la carte reste où elle est
+  assert.equal(step(applyPending(bare, [{ task: "a", verdict: "adjust", sentAt: "T", note: "x" }]), "a"), "awaiting-verdict");
   assert.equal(applyPending(s, []), s); assert.equal(applyPending(null, [{ task: "a", verdict: "validate", sentAt: "T" }]), null);
 });
 

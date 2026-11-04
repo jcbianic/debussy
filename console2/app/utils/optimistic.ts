@@ -5,7 +5,8 @@
 // de `rev` >= celui du reçu de la commande arrive (un snapshot déjà en vol, plus ancien, ne remet donc pas la carte à l'ancienne étape).
 // Erreur de la commande : la surcouche est retirée. Aucun snapshot confirmant dans le délai : elle est retirée et on le signale.
 // Les transitions sont celles de la passerelle Guildery (MAPPING.md § 4 et steps.py) : Go -> « go-sent » (Go transmis), Rejeter -> « closed »,
-// Ajuster -> la carte reste à l'étape du verdict, son cadrage passe à « adjusting » (la v1 : « recadrage demandé à AIOps »).
+// Ajuster -> la carte repasse en « Cadrage » (framing), son cadrage à « adjusting » : AIOps recadre avec ta note (la v1 : « recadrage demandé à
+// AIOps ») ; elle revient à l'étape du verdict au cadrage réécrit (proposition 2026-11-04-d12).
 import type { Receipt, Snapshot } from "@contract";
 
 export type VerdictKind = "validate" | "adjust" | "reject" | "later";
@@ -13,6 +14,7 @@ export type Pending = { task: string; verdict: VerdictKind; note?: string; sentA
 
 export const SAFETY_MS = 15_000;
 const VERDICT_STEP = "awaiting-verdict";
+const REFRAMING_STEP = "framing";   // AIOps recadre : rien n'est à toi (steps.adjusting dans la passerelle)
 const VALIDATION_STEP = "validation";   // Valider y est la validation de l'avant/après (la v1 : land.valid), pas un Go
 const TARGET: Record<"validate" | "reject", string> = { validate: "go-sent", reject: "closed" };
 const FRAMING: Record<Exclude<VerdictKind, "later">, "validated" | "adjusting" | "rejected"> = { validate: "validated", adjust: "adjusting", reject: "rejected" };
@@ -24,7 +26,8 @@ function overlaid(card: Card, p: Pending, steps: Snapshot["steps"]): Card | unde
   if (p.verdict === "adjust") {
     if (card.step === VALIDATION_STEP && card.framing) return { ...card, step: "go-sent", since: p.sentAt, framing: { ...card.framing, status: FRAMING.adjust, ...(p.note ? { note: p.note } : {}) } };   // refusée à la validation : repart à sa session
     if (card.step !== VERDICT_STEP || !card.framing) return undefined;
-    return { ...card, framing: { ...card.framing, status: FRAMING.adjust, ...(p.note ? { note: p.note } : {}) } };
+    const framing = { ...card.framing, status: FRAMING.adjust, ...(p.note ? { note: p.note } : {}) };
+    return steps.some((s) => s.id === REFRAMING_STEP) ? { ...card, step: REFRAMING_STEP, since: p.sentAt, framing } : { ...card, framing };
   }
   // « Pas maintenant » : la carte reste à décider, le contrat n'a aucun champ « reportée » à lui poser (LOCAL-PATCHES.md) : rien à montrer d'avance,
   // la confirmation est un toast (Verdict.vue) ; la surcouche ne sert qu'à garder les boutons occupés jusqu'au snapshot.

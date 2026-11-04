@@ -25,11 +25,20 @@ const words = computed(() => L.card.verdict.words(validating.value));
 const open = computed(() => props.detail.questions.filter((q) => q.status === "open"));
 // Questions du cœur : un go reste possible sans réponse, la recommandation du cadreur fait foi (ADR 0005).
 const fromCore = computed(() => open.value.some((q) => q.asAtVersion !== undefined));
-// Une réponse plus récente que le cadrage (le cadrage date l'entrée dans l'étape : sinceMin) le met « en ajustement » (la passerelle) :
-// AIOps recadre avec elle, Go et Ajuster attendent le recadrage. Un Ajuster après des réponses déjà recadrées garde ses boutons.
+// Une réponse ou un Ajuster plus récents que le cadrage le mettent « en ajustement » et la carte repasse en « Cadrage » (la passerelle,
+// proposition 2026-11-04-d12) : AIOps recadre, Go et Ajuster reviennent avec le cadrage réécrit, à « À trancher ».
 const answered = computed(() => props.detail.questions.filter((q) => q.status === "answered" && q.asAtVersion !== undefined));
-const reframing = computed(() => awaiting.value && !validating.value && props.card.framing?.status === "adjusting"
-  && answered.value.some((q) => (q.answer?.atMin ?? Infinity) <= props.card.sinceMin));
+const reframing = computed(() => props.card.step === "framing" && props.card.framing?.status === "adjusting");
+// Recadrée sur un Ajuster plus récent que ta dernière réponse : c'est ta note qu'AIOps a (la règle de la passerelle, steps.adjusting ; la
+// carte du client ne porte pas la note, toCard la laisse). Réponses et journal de la fiche sont datés à la même horloge.
+const latest = (mins: number[]) => (mins.length ? Math.min(...mins) : Infinity);
+const byNote = computed(() => {
+  const answer = latest(props.detail.questions.flatMap((q) => (q.status === "answered" && q.answer ? [q.answer.atMin] : [])));
+  return !(answer < Infinity && answer <= latest(props.detail.journal.filter((e) => e.kind === "verdict" && e.text.startsWith("Recadrage demandé")).map((e) => e.atMin)));
+});
+const reframingText = computed(() => byNote.value
+  ? { ask: "Attends : AIOps recadre avec ta note", hint: "Go et Ajuster reviennent avec le cadrage réécrit. Rien à renvoyer : ta note est déjà chez AIOps." }
+  : { ask: L.card.verdict.reframing, hint: L.card.verdict.reframingHint });
 const reframed = computed(() => awaiting.value && !validating.value && props.card.framing?.status === "awaiting-verdict" && !open.value.length && answered.value.length > 0);
 const next = computed(() => props.detail.steps.find((s) => s.status === "planned"));
 const thread = computed(() => threadFor(props.card.task) ?? threadFor(props.card.session ?? ""));
@@ -64,8 +73,8 @@ const qText = computed(() => (fromCore.value ? L.card.verdict.questionsNoAnswer(
   <section class="bar" :data-attn="attn || undefined" :data-stopped="stopped || undefined" :aria-label="L.card.verdict.aria">
     <div class="left">
       <template v-if="reframing">
-        <p class="ask"><UIcon name="i-lucide-hourglass" class="size-5 ic" />{{ L.card.verdict.reframing }}</p>
-        <p class="hint wide">{{ L.card.verdict.reframingHint }}</p>
+        <p class="ask"><UIcon name="i-lucide-hourglass" class="size-5 ic" />{{ reframingText.ask }}</p>
+        <p class="hint wide">{{ reframingText.hint }}</p>
       </template>
       <template v-else-if="awaiting">
         <p class="ask"><UIcon name="i-lucide-gavel" class="size-5 ic" />{{ open.length && fromCore && !validating ? L.card.verdict.answerOrGo : reframed ? L.card.verdict.reframed(answered.length) : words.ask }}</p>
@@ -112,7 +121,7 @@ const qText = computed(() => (fromCore.value ? L.card.verdict.questionsNoAnswer(
         <CardRetryButton :task="card.task" size="lg" />
         <UButton v-if="closable(card) && (stopped || card.blocked)" label="Fermer" icon="i-lucide-circle-x" color="neutral" variant="outline" size="lg" :disabled="closing" :aria-label="`Fermer la carte ${card.task}`" @click="closeCard(card.task)" />
       </template>
-      <UButton v-else-if="open.length" label="Voir la question" size="lg" icon="i-lucide-message-circle-question" @click="emit('open-tab', 'questions')" />
+      <UButton v-else-if="open.length && !reframing" label="Voir la question" size="lg" icon="i-lucide-message-circle-question" @click="emit('open-tab', 'questions')" />
       <UButton v-if="thread" label="Orchestration" icon="i-lucide-messages-square" color="neutral" variant="outline" :aria-label="`Orchestration${thread.unread ? `, ${thread.unread} non lus` : ''}`" @click="dock.show(thread.id)">
         <template v-if="thread.unread" #trailing><span class="badge num">{{ thread.unread }}</span></template>
       </UButton>

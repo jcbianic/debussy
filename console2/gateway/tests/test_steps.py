@@ -139,3 +139,39 @@ def test_a_queued_landing_does_not_flip_back_to_go_sent_when_main_catches_up(hom
 def test_a_production_card_never_takes_the_self_landing(home):
     _ahead(home)
     assert steps.step_of(_card(context="tempo")) == GO_SENT
+
+
+# Proposition 2026-11-04-d12 : une carte cadrée qu'AIOps recadre (une réponse à une question ou un Ajuster plus récents que son cadrage)
+# est en « Cadrage », plus « À trancher » : rien n'est à toi ; elle y revient au cadrage réécrit.
+FRAMED = {"id": PID, "context": "", "stage": "framed", "framed_at": "2026-11-04T10:00:00+01:00", "dropped_at": "2026-11-04T09:00:00+01:00"}
+
+
+def _answer(at):
+    return {"who": "director", "proposal": "", "question": "portee", "answer": "cadrage", "at": at}
+
+
+def test_an_answer_newer_than_the_framing_puts_the_card_back_in_framing():
+    assert steps.step_of(FRAMED) == steps.VERDICT
+    msgs = [_answer("2026-11-04T10:05:00+01:00")]
+    assert steps.step_of(FRAMED, msgs) == steps.FRAMING
+    assert steps.entered_at(FRAMED, msgs) == "2026-11-04T09:05:00Z"   # depuis la réponse, pas depuis le dépôt de l'idée
+    # recadrée après la réponse (le fichier de cadrage réécrit) : à trancher de nouveau, depuis le nouveau cadrage
+    again = {**FRAMED, "framed_at": "2026-11-04T10:20:00+01:00"}
+    assert steps.step_of(again, msgs) == steps.VERDICT and steps.entered_at(again, msgs) == "2026-11-04T09:20:00Z"
+
+
+def test_an_adjust_newer_than_the_framing_is_framing_until_reframed():
+    adj = {**FRAMED, "reply": {"answer": "reframe", "at": "2026-11-04T10:10:00+01:00", "note": "x"}}
+    assert steps.step_of(adj) == steps.FRAMING and steps.entered_at(adj) == "2026-11-04T09:10:00Z"
+    assert steps.step_of({**adj, "framed_at": "2026-11-04T10:30:00+01:00"}) == steps.VERDICT
+    # « Pas maintenant » n'est pas un recadrage : la carte reste à trancher
+    assert steps.step_of({**FRAMED, "reply": {"answer": "later", "at": "2026-11-04T10:10:00+01:00"}}) == steps.VERDICT
+
+
+def test_only_a_framed_card_is_reframing():
+    msgs = [_answer("2026-11-04T10:05:00+01:00")]
+    other = [{"who": "governor", "question": "portee", "at": "2026-11-04T10:05:00+01:00"},          # pas le Director
+             {"who": "director", "proposal": PID, "question": "x", "at": "2026-11-04T10:05:00+01:00"}]  # un verdict, pas une réponse
+    assert steps.step_of(FRAMED, other) == steps.VERDICT
+    assert steps.step_of({**FRAMED, "stage": "closed"}, msgs) == "closed"
+    assert steps.step_of({**FRAMED, "stage": "dropped", "framed_at": None}, msgs) == steps.FRAMING

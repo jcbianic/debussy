@@ -23,6 +23,15 @@ const state = computed(() => {
   const since = L.card.since(short(c.sinceMin));
   // Livraison arrêtée sans reprise : une carte bloquée ne se présente jamais comme saine ni comme un verdict à donner.
   if (dstatus.value.kind === "stopped") return { label: L.card.status.stopped, since: dstatus.value.sinceMin === undefined ? "" : L.card.since(short(dstatus.value.sinceMin)), ask: dstatus.value.cause ?? "", tone: "blocked", icon: "i-lucide-triangle-alert" };
+  // AIOps recadre avec ta réponse ou ta note (Ajuster) : la carte est en « Cadrage », rien n'est à toi ; elle revient à « À trancher » au
+  // cadrage réécrit (proposition 2026-11-04-d12).
+  // Sur un Ajuster plus récent que ta dernière réponse, c'est ta note (la règle de la passerelle, steps.adjusting) ; sinon ta réponse.
+  if (c.framing?.status === "adjusting" && c.step === "framing") {
+    const latest = (mins: number[]) => (mins.length ? Math.min(...mins) : Infinity);
+    const answer = latest(props.detail.questions.flatMap((q) => (q.status === "answered" && q.answer ? [q.answer.atMin] : [])));
+    const byNote = !(answer < Infinity && answer <= latest(props.detail.journal.filter((e) => e.kind === "verdict" && e.text.startsWith("Recadrage demandé")).map((e) => e.atMin)));
+    return { label: stepLabel(c.step), since, ask: `Rien à faire : AIOps recadre avec ${byNote ? "ta note" : "ta réponse"}`, tone: "calm", icon: "i-lucide-hourglass" };
+  }
   // Refusée à « À valider » (Ajuster) : sa note est repartie à la session de la carte, qui redépose son avant/après.
   if (c.framing?.status === "adjusting" && c.step !== "awaiting-verdict") {
     const n = ((c.framing as { note?: string }).note ?? "").trim();

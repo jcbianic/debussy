@@ -23,7 +23,7 @@ from .models import (
     BuildIterationView, CardDetailView, CardQuestionView, QuestionAnswerView, QuestionOptionView, QuestionRecommendationView, CardJournalEntryView, CardSessionsView, CardStepView, CardUsageView, CardView, DeliveryDetailView,
     ModelUsageView, ProofKeyView, ProofVariantView, ProtoScreenView, ProtoView, SessionNodeView, PostmortemView, StepPassView, StoppedDetailView, UsageView, VisualView,
 )
-from .steps import BUILDING, CLOSED, DELIVERED, FRAMING, GO_SENT, LANDING, STEP_LABEL, STEPS, VALIDATION, VERDICT, entered_at, step_of
+from .steps import BUILDING, CLOSED, DELIVERED, FRAMING, GO_SENT, LANDING, STEP_LABEL, STEPS, VALIDATION, VERDICT, adjusting, entered_at, step_of
 
 PROOF_MAX = 12
 PROOF_KIND = {"image": "image", "video": "vidéo", "md": "note"}
@@ -35,9 +35,10 @@ def _t(s):
     return landing.ts(s) if s else None
 
 
-def _passes(c: dict, runs: list[dict], cur: str, now: datetime) -> dict[str, list[tuple[datetime, datetime | None]]]:
+def _passes(c: dict, runs: list[dict], cur: str, now: datetime, reframe_at: datetime | None = None) -> dict[str, list[tuple[datetime, datetime | None]]]:
     """Les passages par étape : (entrée, sortie) ; sortie None = en cours. Rien d'estimé : un passage sans ses deux bornes
-    connues n'est ouvert que s'il est l'étape courante."""
+    connues n'est ouvert que s'il est l'étape courante. `reframe_at` : l'instant où AIOps a été chargé de recadrer la carte (steps.adjusting),
+    qui ferme l'attente du verdict et rouvre le cadrage."""
     out: dict[str, list[tuple[datetime, datetime | None]]] = {}
     reply = c.get("reply") or {}
     ans, t_ans = reply.get("answer"), _t(reply.get("at"))
@@ -50,7 +51,10 @@ def _passes(c: dict, runs: list[dict], cur: str, now: datetime) -> dict[str, lis
 
     if t_drop:
         add(FRAMING, t_drop, t_framed if c.get("framed_at") else t_done)
-    if t_framed:
+    if t_framed and cur == FRAMING and reframe_at is not None:
+        add(VERDICT, t_framed, reframe_at)
+        add(FRAMING, reframe_at, None)   # AIOps recadre avec ta réponse ou ta note : la carte revient à « À trancher » au cadrage réécrit
+    elif t_framed:
         left = t_ans if ans in ("go", "close") and t_ans and t_ans >= t_framed else (t_done if c["stage"] == "closed" and ans != "close" else None)
         add(VERDICT, t_framed, left)
     t_go = t_ans if ans == "go" else None
@@ -79,8 +83,8 @@ def _passes(c: dict, runs: list[dict], cur: str, now: datetime) -> dict[str, lis
     return out
 
 
-def _steps(c: dict, runs: list[dict], cur: str, now: datetime) -> list[CardStepView]:
-    passes = _passes(c, runs, cur, now)
+def _steps(c: dict, runs: list[dict], cur: str, now: datetime, reframe_at: datetime | None = None) -> list[CardStepView]:
+    passes = _passes(c, runs, cur, now, reframe_at)
     order = [s.id for s in STEPS]
     flow = [s for s in order if s in FLOW or s == CLOSED]
     keep = []
@@ -345,14 +349,15 @@ def visual_of(raw: dict) -> VisualView | None:
 def card_detail(raw: dict, sess: list[dict], card: CardView, msgs: list[dict] | None = None, cards: list[dict] | None = None) -> CardDetailView:
     """`raw` : la carte de improvements() ; `sess` : sessions() de la même lecture ; `card` : sa CardView du snapshot (rev, deliveryMs)."""
     now = datetime.now(timezone.utc)
-    cur = step_of(raw)
+    cur = step_of(raw, msgs)
+    adj = adjusting(raw, msgs) if cur == FRAMING else None
     runs = sorted((s for s in sess_mod.exposed(sess) if sess_mod.task_of(s["role"]) == raw["id"]), key=lambda s: landing.ts(s.get("started_at")) or now)
     evs = landing.events_of(raw["id"])
     nodes = [SessionNodeView(id=s["id"], kind="session", label=STEP_LABEL[BUILDING], profile=sess_mod.PROFILE, sessionId=s["id"], step=BUILDING,
                              state=(v := sess_mod.session_view(s)).state, startedAt=v.startedAt, finishedAt=v.finishedAt, durationMs=v.durationMs,
                              error=v.error, usage=v.usage) for s in runs]
     diff = diffs.landed_diff(raw["id"]) if raw["stage"] == "landed" else diffs.branch_diff(raw["id"]) if raw["stage"] in PRE_LANDING else None
-    steps = _steps(raw, runs, cur, now)
+    steps = _steps(raw, runs, cur, now, adj[1] if adj else None)
     usage = _usage(nodes, steps)
     return CardDetailView(
         task=raw["id"], rev=card.rev or "", at=iso(now), description=card.description, deliveryMs=card.deliveryMs,

@@ -30,7 +30,7 @@ from .paths import state_home
 from .models import (
     FUTURE_FEATURES, AgentsView, BlockedView, BrandView, CardView, Context, FramingView, LandingView, Snapshot, Versions,
 )
-from .steps import STEPS, entered_at, pr_of, step_of
+from .steps import STEPS, adjusting, entered_at, pr_of, step_of
 
 SELF = "self"
 UNSORTED = "À classer"   # le mot de la v1 pour une carte sans thème (bridge/console/selfimprove.js) ; sans lui, la console devine un sujet d'après le titre
@@ -48,30 +48,22 @@ def _text(x) -> str:
     return "" if x is None else str(x)
 
 
-def answered_at(msgs: list[dict]):
-    """L'instant de la dernière réponse du Director à une question du cadrage (un message `question:` sans `proposal`, commands.send_answer)
-    dans le fil de la carte ; None sans réponse."""
-    ts = [t for m in msgs if m.get("who") == "director" and not m.get("proposal") and m.get("question") and (t := parse(m.get("at")))]
-    return max(ts) if ts else None
-
-
 def _framing(c: dict, reframes: int, themes: dict[str, str], msgs: list[dict] | None = None) -> FramingView | None:
     if not c.get("framed_at"):   # idée pas encore cadrée : pas de cadrage
         return None
     reply = c.get("reply") or {}
     ans = reply.get("answer")
-    t_framed, t_reply, t_answer = parse(c["framed_at"]), parse(reply.get("at")), answered_at(msgs or [])
-    # Une réponse à une question plus récente que le cadrage : AIOps recadre avec elle (proposition 2026-11-04-d6), la carte attend ce recadrage.
-    # Plus récente aussi que le dernier verdict, l'ajustement en cours est le sien : la note d'un Ajuster déjà recadré n'est plus la sienne.
-    by_answer = (c["stage"] == "framed" and t_answer is not None and (t_framed is None or t_answer >= t_framed)
-                 and (t_reply is None or t_answer >= t_reply))
+    # Une réponse à une question ou un Ajuster plus récents que le cadrage : AIOps recadre (steps.adjusting), la carte est en « Cadrage »
+    # (proposition 2026-11-04-d12). L'ajustement d'une réponse est le sien : la note d'un Ajuster déjà recadré n'est plus la sienne.
+    adj = adjusting(c, msgs)
+    by_answer = bool(adj) and adj[0] == "answer"
     if c["stage"] == "building" and ans == "refuse":
         status = "adjusting"   # refused at « À valider »: his note went back to the card's session, which redeposits its before/after
     elif c["stage"] in ("building", "validate", "landed"):
         status = "validated"
     elif c["stage"] == "closed":
         status = "rejected" if ans == "close" else "awaiting-verdict"
-    elif ans == "reframe" and (parse(reply.get("at")) or 0) >= (parse(c["framed_at"]) or 0) or by_answer:
+    elif adj:
         status = "adjusting"
     else:
         status = "awaiting-verdict"
@@ -91,10 +83,11 @@ def _framing(c: dict, reframes: int, themes: dict[str, str], msgs: list[dict] | 
 def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, list[dict]] | None = None,
               threads: dict[str, list[dict]] | None = None, landing_marks: dict[str, dict] | None = None) -> CardView:
     run, reply = c.get("run"), c.get("reply") or {}
+    msgs = (threads or {}).get(c["id"], [])
     out = dict(
-        context=c.get("context") or SELF, task=c["id"], step=step_of(c), since=entered_at(c), title=c["title"],
+        context=c.get("context") or SELF, task=c["id"], step=step_of(c, msgs), since=entered_at(c, msgs), title=c["title"],
         description=(c.get("problem") or c.get("idea") or None),
-        framing=_framing(c, reframes, themes, (threads or {}).get(c["id"], [])), theme=themes.get(c.get("theme") or "") or UNSORTED,
+        framing=_framing(c, reframes, themes, msgs), theme=themes.get(c.get("theme") or "") or UNSORTED,
     )
     if run:
         out["session"] = run["id"]
@@ -114,7 +107,7 @@ def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, l
         out["blocked"] = BlockedView(kind="delivery", reason=stop[0], at=stop[1])
     if (stall := c.get("framing_stall")):   # une idée qu'AIOps n'a pas reprise, sans session : « Relancer » la renvoie chez lui
         out["blocked"] = BlockedView(kind="framing", reason="aucune session ne la cadre : AIOps n'a pas répondu", at=utc(stall["since"]) or "")
-    if (mark := (landing_marks or {}).get(f"improve-{c['id']}")) and step_of(c) not in ("delivered", "closed", "rejected"):
+    if (mark := (landing_marks or {}).get(f"improve-{c['id']}")) and out["step"] not in ("delivered", "closed", "rejected"):
         out["landing"] = LandingView(phase=mark["phase"], since=utc(mark["since"]))   # bin/land en file ou en cours pour cette carte (runtime/landing/<slug>)
     # rev : l'empreinte du contenu de la carte (jamais l'horloge : `age_h` en est exclu).
     # Ce que le détail tire d'ailleurs (atterrissages, fil) y entre aussi : un nouvel événement relit la fiche.

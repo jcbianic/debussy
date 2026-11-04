@@ -6,6 +6,8 @@ Le board v2 les sépare : `building` = une vraie session en cours ; `landing` (�
 carte de self dont la session est finie et dont la branche improve-<id>, en avance sur main, attend bin/land (prête, en file, en cours,
 retenue par land.hold ou refusée et reprise par le governor) ; `go-sent` (« Go transmis ») = tout le reste (Go sans session ni branche prête).
 Les nombres de la v1 se retrouvent : building v1 = go-sent + building + landing v2.
+Une carte cadrée (`framed`) qu'AIOps recadre, depuis une réponse du Director à une question ou un Ajuster plus récents que son cadrage,
+est en `framing` (« Cadrage ») jusqu'au cadrage réécrit (proposition 2026-11-04-d12) : framed v1 = awaiting-verdict + framing recadrées.
 """
 from __future__ import annotations
 
@@ -17,7 +19,7 @@ from guildery.domain.stage import step_of as _step
 from guildery.service import land
 
 from . import diffs, production
-from .clock import parse, utc
+from .clock import iso, parse, utc
 from .paths import state_home
 from .models import StepView
 
@@ -39,12 +41,38 @@ STEP_LABEL = {s.id: s.label for s in STEPS}
 STEP_OF_STAGE = {x.value: _step(x).id for x in (Stage.DROPPED, Stage.FRAMED, Stage.VALIDATE, Stage.BUILDING, Stage.LANDED, Stage.CLOSED)}
 
 
-def step_of(c: dict) -> str:
+def answered_at(msgs: list[dict]):
+    """L'instant de la dernière réponse du Director à une question du cadrage (un message `question:` sans `proposal`, commands.send_answer)
+    dans le fil de la carte ; None sans réponse."""
+    ts = [t for m in msgs if m.get("who") == "director" and not m.get("proposal") and m.get("question") and (t := parse(m.get("at")))]
+    return max(ts) if ts else None
+
+
+def adjusting(c: dict, msgs: list[dict] | None = None):
+    """Une carte cadrée qu'AIOps recadre : (« answer », t) pour une réponse à une question plus récente que le cadrage et que le dernier
+    verdict (proposition 2026-11-04-d6 : plus récente que le verdict, l'ajustement en cours est le sien), (« reframe », t) pour un Ajuster
+    plus récent que le cadrage ; `t` l'instant où le recadrage a été demandé. None sinon : pas cadrée, déjà tranchée, ou recadrée depuis.
+    `msgs` : le fil de la carte (thread.index)."""
+    if c.get("stage") != "framed" or not c.get("framed_at"):
+        return None
+    reply = c.get("reply") or {}
+    t_framed, t_reply, t_answer = parse(c["framed_at"]), parse(reply.get("at")), answered_at(msgs or [])
+    if t_answer is not None and (t_framed is None or t_answer >= t_framed) and (t_reply is None or t_answer >= t_reply):
+        return "answer", t_answer
+    if reply.get("answer") == "reframe" and t_reply is not None and (t_framed is None or t_reply >= t_framed):
+        return "reframe", t_reply
+    return None
+
+
+def step_of(c: dict, msgs: list[dict] | None = None) -> str:
     """L'étape d'une carte de improvements() : `building` seulement pour une session `running` (la 1re branche de la v1), `landing`
-    pour une carte de self prête à atterrir (ready_to_land). Une carte d'un contexte de production dont la PR est sur GitHub prend
-    l'étape de cette PR (landing, delivered, rejected), sauf fermée."""
+    pour une carte de self prête à atterrir (ready_to_land), `framing` pour une carte cadrée qu'AIOps recadre (adjusting, d'après
+    `msgs`, le fil de la carte : sans lui, une réponse à une question n'est pas vue). Une carte d'un contexte de production dont la PR
+    est sur GitHub prend l'étape de cette PR (landing, delivered, rejected), sauf fermée."""
     if (p := pr_of(c)):
         return p.step
+    if c["stage"] == "framed" and adjusting(c, msgs):
+        return FRAMING
     if c["stage"] == "building" and (c.get("run") or {}).get("status") != "running":
         return LANDING if ready_to_land(c) else _step(Stage.GO_SENT).id
     return STEP_OF_STAGE[c["stage"]]
@@ -95,12 +123,14 @@ def pr_of(c: dict):
     return production.adopted(c["id"], ctx) if ctx and c.get("stage") != "closed" else None
 
 
-def entered_at(c: dict) -> str:
-    """Quand la carte est entrée dans son étape courante (ISO UTC « Z »)."""
+def entered_at(c: dict, msgs: list[dict] | None = None) -> str:
+    """Quand la carte est entrée dans son étape courante (ISO UTC « Z ») ; recadrée, l'instant de la réponse ou de l'Ajuster."""
     if (p := pr_of(c)):
         return p.at
     run, reply = c.get("run"), c.get("reply") or {}
-    step = step_of(c)
+    step = step_of(c, msgs)
+    if step == FRAMING and (adj := adjusting(c, msgs)):
+        return iso(adj[1])
     if step in (DELIVERED, CLOSED):
         t = c.get("done_at")
     elif step == BUILDING:

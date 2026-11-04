@@ -1,7 +1,8 @@
 """Proposition 2026-11-03-d11 : les questions à options d'un cadrage (memory/log/proposals/<id>.json, `questions[]`) servies dans le détail
 de la carte, et `answer` : la réponse d'un clic part à AIOps dans le fil proposal-<id>, qui recadre. Proposition 2026-11-04-d6 : une réponse
 plus récente que le cadrage le met « en ajustement » jusqu'au recadrage, et la question tranchée, retirée par lui, reste dans l'onglet,
-lue du fil. Chaque test rend l'état tel qu'il l'a trouvé."""
+lue du fil. Proposition 2026-11-04-d12 : pendant ce recadrage (réponse ou Ajuster), la carte est en « Cadrage », plus « À trancher ».
+Chaque test rend l'état tel qu'il l'a trouvé."""
 import json
 import os
 import time
@@ -75,8 +76,12 @@ def test_one_click_sends_the_answer_to_aiops_in_the_card_thread_and_the_question
     assert q["portee"]["status"] == "answered" and q["portee"]["answer"]["optionId"] == "cadrage" and q["portee"]["answer"]["at"]
     assert q["ordre"]["status"] == "open"
     c = next(x for x in client.get("/api/state").json()["cards"] if x["task"] == Q1)
-    # la réponse est plus récente que le cadrage : la carte attend le recadrage d'AIOps (proposition 2026-11-04-d6), toujours à trancher ensuite
-    assert c["step"] == "awaiting-verdict" and c["framing"]["version"] == 1 and c["framing"]["status"] == "adjusting"
+    # la réponse est plus récente que le cadrage : AIOps recadre (proposition 2026-11-04-d6), la carte est en « Cadrage » depuis la réponse (d12)
+    assert c["step"] == "framing" and c["framing"]["version"] == 1 and c["framing"]["status"] == "adjusting"
+    assert c["since"] == q["portee"]["answer"]["at"]
+    st = {x["id"]: x for x in d["steps"]}   # l'attente du verdict close à la réponse, le cadrage rouvert
+    assert st["framing"]["status"] == "now" and "leftAt" not in st["framing"]["passes"][-1]
+    assert st["awaiting-verdict"]["status"] == "done" and st["awaiting-verdict"]["passes"][-1]["leftAt"] == st["framing"]["passes"][-1]["enteredAt"]
 
 
 def test_a_free_text_answer_is_read_back_from_the_thread(client):
@@ -159,7 +164,7 @@ def test_after_the_answer_the_card_waits_for_the_reframe_then_keeps_the_answered
     assert answer(client, optionId="cadrage").status_code == 200
     assert answer(client, "ordre", text="en bas de la fiche").status_code == 200
     c = state_card(client)
-    assert c["step"] == "awaiting-verdict" and c["framing"]["status"] == "adjusting" and "note" not in c["framing"]   # attends le recadrage
+    assert c["step"] == "framing" and c["framing"]["status"] == "adjusting" and "note" not in c["framing"]   # attends le recadrage, en « Cadrage »
     # AIOps recadre : la question tranchée est retirée du cadrage, plus récent que les réponses
     framing([QUESTIONS[1]], ahead_s=5)
     c = state_card(client)
@@ -178,12 +183,12 @@ def test_after_the_answer_the_card_waits_for_the_reframe_then_keeps_the_answered
 def test_an_adjust_already_reframed_keeps_its_note_and_a_later_answer_drops_it(client):
     assert post(client, {"kind": "verdict", "task": Q1, "verdict": "adjust", "note": "plus court"}).status_code == 200
     c = state_card(client)
-    assert c["framing"]["status"] == "adjusting" and c["framing"]["note"] == "plus court"
-    framing(QUESTIONS, ahead_s=5)   # recadré après l'Ajuster
+    assert c["step"] == "framing" and c["framing"]["status"] == "adjusting" and c["framing"]["note"] == "plus court"
+    framing(QUESTIONS, ahead_s=5)   # recadré après l'Ajuster : à trancher de nouveau
     c = state_card(client)
-    assert c["framing"]["status"] == "awaiting-verdict" and c["framing"]["note"] == "plus court"
+    assert c["step"] == "awaiting-verdict" and c["framing"]["status"] == "awaiting-verdict" and c["framing"]["note"] == "plus court"
     assert answer(client, optionId="cadrage").status_code == 200   # l'ajustement en cours est maintenant celui de la réponse : sans la note d'avant
     t = time.time() - 60   # le cadrage, recadré avant la réponse
     os.utime(HOME / f"memory/log/proposals/{Q1}.json", (t, t))
     c = state_card(client)
-    assert c["framing"]["status"] == "adjusting" and "note" not in c["framing"]
+    assert c["step"] == "framing" and c["framing"]["status"] == "adjusting" and "note" not in c["framing"]
