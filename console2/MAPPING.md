@@ -267,6 +267,15 @@ Séries de cartes (`series`, groupe et navigation « ‹ n / N › »), origine 
 
 **Console** (`console2/app`) : la tuile « livré en … » est « en retard » au-delà de `stats.targetDeliveryMs` (déjà conditionnée par le lot 5, rien à remettre dans `Head.vue` : l'en-tête de fiche n'a jamais eu de teinte de retard sur la livraison) ; le résumé du board (`pages/board/[kind].vue`) lisait la cible de Debussy (900 000 ms) à défaut de `stats` et affichait les durées en minutes (« 1839 min ») : il ne prend plus que la cible du cœur, et dit les durées en h/j (`fmtDuration`), comme la tuile.
 
+## 14b. `retry` servi : le « play » d'une carte (2026-11-04)
+
+`retry` -> `ProposalFlow.advance` (§ 14 disait « non servi » : la v1 n'avait aucun geste de relance ; il y en a un maintenant). Une idée
+que personne ne cadre (dernier message du fil `proposal-<id>` encore celui du Directeur, depuis 10 min, aucune session AIOps dessus) est
+renvoyée à AIOps dans son fil ; un Go sans session (hors file du pool) est confié au maestro dans le fil `unblock-card-proposal-<id>` ;
+toute autre carte : conflit, avec la raison (attend ton verdict, une session y travaille…). La carte à cadrage arrêté porte
+`blocked: {kind: "framing"}` (le bouton « Relancer » existant), les cartes `framing` et `go-sent` du self un bouton « Faire avancer »
+(`card/PlayButton.vue`). Le tick fait la même chose seul (étape `3'' framing`, `_tick_chores.framing`), trois fois par idée au plus.
+
 ## 14. Commandes `close`, `problem`, et pourquoi pas `retry` (2026-10-30)
 
 Même circuit que le verdict (§§ 4 et 8) : `POST /api/command` ; mêmes protections (Origin, Host, Content-Type, 4 Ko, IP du client réel et appareils autorisés, jamais `admit()`), un refus n'écrit rien, un verrou pour la garde et l'écriture, les fonctions de la v1 appelées en processus (aucune règle réécrite), `Snapshot.capabilities = ["verdict", "close", "problem"]`.

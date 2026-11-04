@@ -5,7 +5,8 @@ Debussy vers le service et son refus vers un reçu.
 
 Mapping (MAPPING.md §§ 4, 12, 14 et 19) : validate -> go, adjust -> reframe (note obligatoire), reject et close -> close, later -> later (note facultative) ; problem -> ProposalFlow.idea ;
 comment -> `bin/guildery tell <dernière session improve-<id>>` (en file si elle tourne, sinon une reprise), les retours en bloquants, puis gardés (diffs.record_comments).
-Hors de ce périmètre, « unsupported » (toute autre commande, dont `retry` que la v1 ne sait pas faire).
+`retry` (le « play » d'une carte) -> ProposalFlow.advance : une idée que personne ne cadre repart chez AIOps, un Go sans session est confié au maestro.
+Hors de ce périmètre, « unsupported » (toute autre commande).
 
 Contrôle d'accès : l'IP du client RÉEL (relayée par la console Nuxt dans X-Guildery-Client-Ip, crue seulement si le pair
 direct est loopback) doit être locale (loopback ou LAN_NET) ou un appareil autorisé quand l'accès distant est ouvert
@@ -34,7 +35,7 @@ from .paths import state_home
 CLIENT_IP_HEADER = "x-guildery-client-ip"
 MAX_BODY = 32768                     # octets : un message de 4000 caractères tient dans ce plafond, même échappé en \uXXXX (6 octets chacun)
 MAX_NOTE = 2000                      # contract.ts MAX_DESCRIPTION (la description d'une idée a le même plafond)
-SERVED = ("verdict", "close", "problem", "later", "comment")   # Snapshot.capabilities
+SERVED = ("verdict", "close", "problem", "later", "comment", "retry")   # Snapshot.capabilities
 MAX_COMMENTS, MAX_FILE, MAX_HUNK, MAX_LINE = 50, 512, 10_000, 100_000   # contract.ts (un lot de retours sur le diff)
 TELL_TIMEOUT_S = 60
 TASK = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$", re.I)   # contract.ts TASK
@@ -121,6 +122,14 @@ def parse_close(raw: dict) -> str:
     return _task(raw)
 
 
+def parse_retry(raw: dict) -> str:
+    """La tâche d'une commande `retry` (« play » : que cette carte avance)."""
+    extra = sorted(set(raw) - {"kind", "task"})
+    if extra:
+        raise Refused(400, refusal("invalid", f"champ inconnu : {extra[0]}", extra[0]))
+    return _task(raw)
+
+
 def parse_problem(raw: dict) -> str:
     """La description et le contexte d'une commande `problem` (contract.ts : texte non vide, 2000 caractères au plus, rogné).
     Le contexte est `self` (rendu `""`) ou un contexte de production déclaré par l'instance (contexts/<id>.json)."""
@@ -166,6 +175,14 @@ def send_verdict(task: str, answer: str, note: str) -> str:
     """Le verdict par le service ; rend l'id du message écrit dans bridge/inbox (ou, pour une validation, le slug validé). Refused sinon."""
     try:
         return flow.get().decide(task, answer, note)
+    except FlowRefused as e:
+        raise flow_refusal(e)
+
+
+def send_retry(task: str) -> str:
+    """Le « play » par le service ; rend l'id du message écrit. Refused si la carte n'a rien à avancer."""
+    try:
+        return flow.get().advance(task)
     except FlowRefused as e:
         raise flow_refusal(e)
 

@@ -43,7 +43,7 @@ _STEPS: dict[str, Callable] = {
     "route": _tick_messages.route, "flush": _tick_messages.flush,
     "land": _tick_land.land, "improve-queue": _tick_land.improve_queue,
     "pause": _tick_quota.pause, "build": _tick_quota.build, "quota": _tick_quota.quota,
-    "instance-prs": _tick_chores.instance_prs, "release-merge": _tick_chores.release_merge, "publish": _tick_chores.publish,
+    "instance-prs": _tick_chores.instance_prs, "framing": _tick_chores.framing, "release-merge": _tick_chores.release_merge, "publish": _tick_chores.publish,
     "spawn-queue": _tick_turns.spawn_queue, "dispatch": _tick_turns.dispatch, "follow": _tick_chores.follow,
     "sweep": _tick_chores.sweep, "disk": _tick_chores.disk, "brief": _tick_chores.brief,
     "release-steps": _tick_release.release_steps, "stacks": _tick_release.stacks, "drive": _tick_drive.drive,
@@ -51,7 +51,7 @@ _STEPS: dict[str, Callable] = {
 }
 
 # bin/tick's pass, in order. Each step may end it (the kill-switch, a hard stop, an idle pass...).
-PASS = ("reconcile", "observe", "verify", "route", "flush", "land", "improve-queue", "pause", "build", "instance-prs", "release-merge",
+PASS = ("reconcile", "observe", "verify", "route", "flush", "land", "improve-queue", "pause", "build", "instance-prs", "framing", "release-merge",
         "publish", "quota", "spawn-queue", "dispatch", "follow", "sweep", "disk", "brief", "release-steps", "stacks", "drive",
         "dispatch-again", "gate")
 
@@ -141,6 +141,19 @@ class Heartbeat:
             from guildery.service.instance_link import InstanceLink
             return InstanceLink.open(code, env).review_prs()
 
+        def framing() -> list:
+            from guildery.service.proposal_flow import FRAMING_AUTO_TRIES, FlowRefused, ProposalFlow
+            flow = ProposalFlow.for_tree(home, store, settings, warn=lambda what, **f: warn(f"{what} {f}"))
+            sent = []
+            for card in flow.board():
+                if (stall := card.get("framing_stall")) and stall["tries"] < FRAMING_AUTO_TRIES:
+                    try:
+                        flow.advance(card.id, auto=True)
+                    except FlowRefused:   # improvement paused, or a session of AIOps started since
+                        continue
+                    sent.append(card.id)
+            return sent
+
         def stacks():
             from guildery.service.stacks import Stacks
             return Stacks.open(code, env).refresh()
@@ -162,7 +175,7 @@ class Heartbeat:
         ports = Ports(sessions=sessions, talk=talk, converse=converse, git=_git(home), run=run, background=background,
                       verify=verify, notify=notify.send, usage=lambda: ledger.usage(fetch=not dry), wake=wake, drain=drain,
                       github=GhCli(settings.get("INKLYNE_REPO"), ttl=0), inklyne=Git(settings.get("INKLYNE_DIR") or code, timeout=120),
-                      instance_prs=instance_prs, merge=lambda pr: get_prs().merge(pr, into="release"), stacks=stacks,
+                      instance_prs=instance_prs, framing=framing, merge=lambda pr: get_prs().merge(pr, into="release"), stacks=stacks,
                       stack_listing=stack_listing, sweep=sweep, child=child)
         return cls(p, ports)
 

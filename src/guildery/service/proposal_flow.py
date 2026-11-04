@@ -48,6 +48,8 @@ DELIVERABLE_KINDS = {".webm": "video", ".mp4": "video", ".png": "image", ".jpg":
 LAND_KINDS = ("land.ok", "land.refused", "land.held", "land.approved")
 ID_MAX = 40            # the v1 cuts a card id there: a longer one would name another card
 IDEA_MAX = 4000
+FRAMING_GRACE_S = 600  # an idea AIOps has not answered for this long, with no session of his on it, is stalled
+FRAMING_AUTO_TRIES = 3  # how many times the tick re-sends a stalled idea by itself (the Director's « play » is not counted)
 MODULE_OWNERS = ("guildery", "mauricio", "partagé")
 WINDOW_DAYS = 14       # merged / closed PRs of a context: the last 14 days
 MAX_CARDS = 60         # per context
@@ -315,23 +317,56 @@ class ProposalFlow:
                 at = moment.parse(m.at)
                 if m.inbound and m.idea and m.body.split(IDEA_TAIL)[0].strip() == wanted and at and (now - at).total_seconds() < self.DUPLICATE_S:
                     raise FlowRefused("conflict", f"idée déjà déposée à l'instant ({m.idea}) : elle est en cours de cadrage")
-            meta: dict[str, Any] = {"to": "ops", "channel": "console"}
-            where = ""
-            if context:
-                meta["card_context"] = context
-                where = (f"\n\nCette idée vise le produit du contexte « {context} » (`contexts/{context}.json` de l'instance), "
-                         f"pas le Guildery : cadre-la pour ce produit et écris `\"context\": \"{context}\"` dans la proposition.")
             pid = self._next_idea_id(msgs)
-            body = (f"{wanted}{IDEA_TAIL} ({pid}). Cadre-la (charte AIOps § Frame an idea) : si elle n'est pas claire, "
-                    f"pose-moi tes questions ici ; sinon écris `memory/log/proposals/{pid}.json` et dis-moi en trois "
-                    "lignes ce que tu proposes." + where)
             try:
-                self._write_inbox(meta | {"thread": f"proposal-{pid}", "idea": pid}, body)
+                self._send_idea(pid, wanted, context)
             except OSError as e:
                 raise FlowRefused("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}") from e
         return pid
 
     DUPLICATE_S = 300
+
+    def _send_idea(self, pid: str, wanted: str, context: str, lead: str = "") -> str:
+        """The request to AIOps to frame idea `pid` in its conversation (a first send, or a re-send: the same thread)."""
+        meta: dict[str, Any] = {"to": "ops", "channel": "console"}
+        where = ""
+        if context:
+            meta["card_context"] = context
+            where = (f"\n\nCette idée vise le produit du contexte « {context} » (`contexts/{context}.json` de l'instance), "
+                     f"pas le Guildery : cadre-la pour ce produit et écris `\"context\": \"{context}\"` dans la proposition.")
+        body = (f"{lead}{wanted}{IDEA_TAIL} ({pid}). Cadre-la (charte AIOps § Frame an idea) : si elle n'est pas claire, "
+                f"pose-moi tes questions ici ; sinon écris `memory/log/proposals/{pid}.json` et dis-moi en trois "
+                "lignes ce que tu proposes." + where)
+        return self._write_inbox(meta | {"thread": f"proposal-{pid}", "idea": pid}, body)
+
+    def advance(self, card_id: str, *, auto: bool = False) -> str:
+        """The Director wants this card to move (« play »; `auto`: the tick says so for a stalled idea). Idea not framed and nobody framing it: re-sent to AIOps. Go given,
+        no session on it (a failed run, a branch held): the maestro is told in the card's unblock thread. Returns the
+        message id. FlowRefused when the card is unknown, paused, or has nothing to advance (waits for his verdict, a session
+        runs, queued for the pool, a production-context card, over)."""
+        with self._lock:
+            found = next(((c, f) for c, f in self._cards() if c.id == card_id), None) if len(card_id) <= ID_MAX else None
+            if found is None:
+                raise FlowRefused("invalid", "amélioration introuvable", "task")
+            card, facts = found
+            if facts.paused:
+                raise FlowRefused("conflict", self._off_msg())
+            st = stg.stage_of(facts)
+            try:
+                if st is Stage.DROPPED:
+                    if self._framing_runs(card_id):
+                        raise FlowRefused("conflict", "AIOps cadre déjà cette idée : une session y travaille")
+                    return self._send_idea(card_id, card["idea"], card["context"], lead=f"(Relancée par {'le tick' if auto else 'le Directeur'} : aucune session de cadrage n'a abouti.)\n\n")
+                if st is Stage.GO_SENT and not card["context"] and not facts.queued:
+                    return self._write_inbox({"to": "governor", "channel": "console", "thread": f"unblock-card-proposal-{card_id}"},
+                                             f"[Débloquer · {card_id}] Je veux que cette carte avance : elle a son Go et aucune session n'y travaille. "
+                                             "Regarde ce qui la retient et relance-la, ou dis-moi le geste qui est à moi.")
+            except OSError as e:
+                raise FlowRefused("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}") from e
+            raise FlowRefused("conflict", {
+                Stage.FRAMED: "elle attend ton verdict", Stage.VALIDATE: "elle attend ton verdict",
+                Stage.BUILDING: "une session y travaille déjà", Stage.GO_SENT: "elle est dans la file d'attente du pool, ou d'un contexte de production : rien à relancer ici",
+            }.get(st, "elle n'a plus rien à avancer"))
 
     def landings(self, card_id: str | None = None) -> dict[str, list[dict]]:
         """The land.* events of bin/land (land.ok, land.refused, land.held, land.approved), oldest first, by branch
@@ -369,6 +404,11 @@ class ProposalFlow:
                 ideas.setdefault(m.idea, {"text": m.body.split(IDEA_TAIL)[0].strip(), "at": m.at, "from": m.sender or "director",
                                           "screen_context": m.screen_context, "screen_context_drawer": m.screen_context_drawer,
                                           "card_context": m.card_context})
+        last, tries = {}, {}   # the latest message of each thread; how many times each idea was sent to AIOps
+        for m in msgs:
+            last[m.thread] = m
+            if m.inbound and m.idea:
+                tries[m.idea] = tries.get(m.idea, 0) + 1
         dept_ids = {d.get("id") for d in self._roster() if isinstance(d, dict)}
         framed = {}
         for f in (self._home / "memory/log/proposals").glob("*.json"):
@@ -423,6 +463,11 @@ class ProposalFlow:
                 run=RunFacts(status, moment.parse(run.get("started_at")), moment.parse(run.get("ended_at"))) if run else None,
                 queued=queued, landed=bool(landed_at), ux=ux, paused=paused)
             st = stg.stage_of(facts)
+            # An idea whose latest message in its thread is still the Director's (AIOps has not answered, not even to ask
+            # him something), with no session of AIOps on it: stalled. `tries`: the sends beyond the first.
+            m = last.get(f"proposal-{pid}")
+            stall = {"since": m.at, "tries": tries.get(pid, 1) - 1} if st is Stage.DROPPED and m and m.inbound \
+                and now.timestamp() - m.mtime >= FRAMING_GRACE_S and not self._framing_runs(pid, sess) else None
             why, who, done_at = self._why(st, facts, run, a, p, landed_at)
             report = next((f for f in files if REPORT_RE.fullmatch(f)), None)
             if st in (Stage.LANDED, Stage.CLOSED) and not (st is Stage.LANDED and report) \
@@ -438,7 +483,7 @@ class ProposalFlow:
                     "idea": text, "dropped_at": idea and idea["at"], "week": p.get("week") or since[:10],
                     "screen_context": (idea or {}).get("screen_context", ""),
                     "screen_context_drawer": (idea or {}).get("screen_context_drawer", ""),
-                    "framed_at": p.get("framed_at"), "since": since,
+                    "framed_at": p.get("framed_at"), "since": since, "framing_stall": stall,
                     "age_h": int((now - (moment.parse(since) or now)).total_seconds() // 3600),
                     **{k: p.get(k) for k in ("problem", "evidence", "change", "files", "expected_effect", "size", "risk")},
                     "reply": a, "report": report, **self._proof(pid, p.get("proof"), lands),
@@ -532,13 +577,17 @@ class ProposalFlow:
         out.sort(key=lambda m: m.mtime)
         return out
 
+    def _framing_runs(self, pid: str, sess: list[dict] | None = None) -> bool:
+        """A session of AIOps is running in the idea's conversation."""
+        return any(s.get("thread") == f"proposal-{pid}" and s.get("status") == "running" for s in (self._sessions() if sess is None else sess))
+
     def _sessions(self) -> list[dict]:
         """bin/guildery's records, newest first (what the board reads of them: id, role, status, times, cost)."""
         rows = []
         for f in (self._home / "runtime/sessions").glob("*.json"):
             s = self._store.read(f)
             if isinstance(s, dict):
-                rows.append({k: s.get(k) for k in ("id", "role", "status", "started_at", "ended_at", "cost_usd")})
+                rows.append({k: s.get(k) for k in ("id", "role", "status", "started_at", "ended_at", "cost_usd", "thread")})
         rows.sort(key=lambda s: s.get("started_at") or "", reverse=True)
         return rows
 

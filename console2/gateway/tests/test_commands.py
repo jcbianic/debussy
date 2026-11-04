@@ -131,7 +131,7 @@ def test_reject_is_close(client):
 
 # ── ce que la passerelle ne sert pas ──
 @pytest.mark.parametrize("command", [
-    {"kind": "retry", "task": A1}, {"kind": "message", "task": A1, "text": "t"},
+    {"kind": "message", "task": A1, "text": "t"},
     {"kind": "answer", "task": A1, "question": "q", "text": "t"}, {"kind": "quota-refresh"}, {"kind": "nimportequoi"}, {},
 ])
 def test_any_other_command_is_unsupported(client, command):
@@ -242,10 +242,18 @@ def test_no_improve_refuses_go_and_reframe_but_accepts_close(client):
     flag.unlink()
 
 
+def test_retry_names_one_task_and_an_unknown_one_is_refused_without_writing(client):
+    assert post(client, {"kind": "retry", "task": A1, "x": 1}).status_code == 400
+    assert post(client, {"kind": "retry"}).status_code == 400
+    r = post(client, {"kind": "retry", "task": "2099-01-01-d9"})
+    assert r.status_code == 400 and r.json()["error"]["field"] == "task"
+    assert written() == []
+
+
 # ── accès ──
 def test_capabilities_announce_what_is_served_and_only_that(client):
     caps = client.get("/api/state").json()["capabilities"]
-    assert caps == ["verdict", "close", "problem", "later", "comment"] and "retry" not in caps   # la v1 ne sait pas relancer : pas annoncé
+    assert caps == ["verdict", "close", "problem", "later", "comment", "retry"]
 
 
 def test_lan_client_through_the_console_is_allowed(client):
@@ -328,7 +336,7 @@ def test_browser_requests_content_type_and_host_are_refused(client):
     assert post(client, ok, headers={"content-type": "text/plain"}).status_code == 415
     assert post(client, ok, headers={"x-autre": "1"}).status_code == 415
     assert post(gw(host="evil.example:8910"), ok).status_code == 403
-    assert post(gw(host="localhost:8910"), json.dumps({"kind": "retry", "task": A1})).status_code == 501   # localhost est admis
+    assert post(gw(host="localhost:8910"), json.dumps({"kind": "quota-refresh"})).status_code == 501   # localhost est admis
     assert written() == []
 
 

@@ -58,6 +58,8 @@ const blockedTitle = computed(() => (props.card.blocked?.kind === "framing" ? `C
 // La file de tests du cœur : une ligne d'état, et « Relancer » quand la suite est coincée (la carte n'est pas bloquée pour autant).
 const queueLine = computed(() => (props.card.testQueue ? testQueueLine(props.card.testQueue, nowMs.value) : undefined));
 const canRetry = computed(() => !!props.card.blocked || !!props.card.testQueue?.retryable);
+// « Faire avancer » : une carte du Guildery sans session au cadrage ou après son Go (bloquée, c'est « Relancer » qui parle).
+const canPlay = computed(() => !canRetry.value && props.card.context === "self" && ["framing", "go-sent"].includes(props.card.step));
 const retryWhy = computed(() => stopCause_.value ?? queueLine.value);
 const ask = computed(() => (props.card.blocker ? L.tile.answer : L.tile.decide));
 const prLabel = computed(() => (props.card.pr ? `#${props.card.pr.n}` : null));
@@ -110,6 +112,7 @@ const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", 
       </footer>
 
       <div v-if="canRetry" class="retry"><CardRetryButton :task="card.task" size="xs" /><UButton v-if="closable(card) && card.blocked" :label="L.tile.close" icon="i-lucide-circle-x" color="neutral" variant="outline" size="xs" :disabled="closing" :aria-label="L.tile.closeCard(card.task)" @click="closeCard(card.task)" /><span class="why">{{ retryWhy }}</span></div>
+      <div v-if="canPlay" class="retry"><CardPlayButton :task="card.task" /></div>
       <button v-if="closable(card) && !card.blocked" type="button" class="close" :disabled="closing" :aria-label="L.tile.closeCard(card.task)" @click="closeCard(card.task)"><UIcon name="i-lucide-circle-x" class="size-3.5" />{{ L.tile.close }}</button>
 
       <div v-if="needsYou" class="ask"><UIcon :name="card.blocker ? 'i-lucide-hand' : 'i-lucide-gavel'" class="size-4" /><span>{{ L.tile.toYouAsk(ask) }}</span><UIcon name="i-lucide-arrow-right" class="size-4 go" /></div>

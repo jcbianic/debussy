@@ -53,6 +53,7 @@ class Pass(hb.Beat):
         self.ink = x.inklyne = FakeInklyne()
         self.calls = []
         x.instance_prs = lambda: NS(out="pr out\n", err="")
+        x.framing = lambda: []
         x.merge = lambda pr: self.merged
         x.stacks = lambda: NS(code=0, out="", err="")
         x.stack_listing = lambda: "1.0.0 up\n"
@@ -99,6 +100,14 @@ class Chores(Pass):
         self.out.truncate(0)
         self.beat(dry=True, followup=True).step("instance-prs")
         self.assertEqual(self.dry_lines(), ["3' instance-prs: skipped (--followup)"])
+
+    def test_a_stalled_idea_re_sent_is_one_log_line_and_a_followup_skips_it(self):
+        h = self.beat()
+        h._ports.framing = lambda: ["2026-11-03-d1"]
+        h.step("framing")
+        self.assertIn("framing: idea 2026-11-03-d1 re-sent to AIOps", (self.home / "runtime/logs/tick.log").read_text())
+        self.beat(dry=True, followup=True).step("framing")
+        self.assertEqual(self.dry_lines(), ["3'' framing: skipped (--followup)"])
 
     def approve(self, name="ap.md", **meta):
         m = {"verdict": "approve", "pr": "12", "thread": "t1", "message_id": "m1", **meta}

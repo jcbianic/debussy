@@ -45,7 +45,7 @@ def test_the_budget_command_says_why_it_will_not_be_served():
 
 
 def test_other_kinds_keep_their_answer_and_release_kinds_are_checked_after_access_and_session(monkeypatch):
-    assert post(gw(), {"kind": "retry", "task": "x"}).status_code == 501    # le message générique d'avant
+    assert post(gw(), {"kind": "quota-refresh"}).status_code == 501    # le message générique d'avant
     assert post(gw(session=False), {"kind": "ship-merge", **SAMPLES["ship-merge"]}).status_code == 401
     assert post(gw("203.0.113.9"), {"kind": "ship-merge", **SAMPLES["ship-merge"]}).status_code == 403
 

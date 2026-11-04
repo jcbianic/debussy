@@ -357,6 +357,83 @@ class Idea(Case):
         self.assertEqual(self.flow.idea("une"), f"{DAY}-d2")
 
 
+class Advance(Case):
+    """« Play » (the Director) and the tick's relaunch: an idea nobody frames goes back to AIOps; a Go nobody works on, to the maestro."""
+    def old_idea(self, pid, minutes=30, **meta):
+        self.idea(pid, **meta)
+        t = NOW.timestamp() - minutes * 60
+        os.utime(self.home / f"bridge/inbox/processed/idea-{pid}.md", (t, t))
+
+    def sent(self):
+        return [StateStore.frontmatter(f.read_text()) for f in self.inbox()]
+
+    def test_an_idea_unanswered_for_ten_minutes_with_no_session_is_stalled_a_young_one_or_one_with_a_session_is_not(self):
+        self.old_idea("d1", minutes=30)
+        self.old_idea("d2", minutes=5)
+        self.old_idea("d3", minutes=30)
+        self.put("runtime/sessions/s3.json", {"id": "s3", "role": "dept-ops", "status": "running", "thread": "proposal-d3", "started_at": ago(minutes=2)})
+        self.assertEqual(self.card("d1")["framing_stall"], {"since": self.card("d1")["dropped_at"], "tries": 0})
+        self.assertIsNone(self.card("d2")["framing_stall"])
+        self.assertIsNone(self.card("d3")["framing_stall"])
+
+    def test_an_idea_aiops_answered_is_waiting_for_the_director_not_stalled(self):
+        self.old_idea("d1", minutes=30)
+        self.message("ops-question", {"from": "ops", "thread": "proposal-d1"}, "Quelle page ?", box="bridge/outbox/sent")
+        t = NOW.timestamp() - 600 + 60   # after the idea
+        os.utime(self.home / "bridge/outbox/sent/ops-question.md", (t, t))
+        self.assertIsNone(self.card("d1")["framing_stall"])
+
+    def test_play_on_a_stalled_idea_resends_it_to_aiops_in_its_thread(self):
+        self.old_idea("d1", minutes=30, card_context="tempo")
+        mid = self.flow.advance("d1")
+        (meta, body), = [x for x in self.sent()]
+        self.assertEqual((meta["to"], meta["thread"], meta["idea"], meta["card_context"], meta["message_id"]), ("ops", "proposal-d1", "d1", "tempo", mid))
+        self.assertIn("Mon idée", body)
+        self.assertIn("memory/log/proposals/d1.json", body)
+        self.assertEqual(self.woke, [1])
+        self.assertEqual(self.card("d1")["idea"], "Mon idée")   # the card still reads the first message
+
+    def test_play_refuses_what_has_nothing_to_advance_and_writes_nothing(self):
+        self.old_idea("d1")
+        self.put("runtime/sessions/s1.json", {"id": "s1", "role": "dept-ops", "status": "running", "thread": "proposal-d1", "started_at": ago(minutes=2)})
+        self.proposal("d2")
+        self.proposal("d3")
+        self.answer("d3", "go")
+        self.session("s3", "improve-d3", "running", started=10)
+        self.proposal("d4")
+        self.answer("d4", "go")
+        self.put("runtime/improve-queue/d4", "")
+        for pid, why in (("d1", "une session y travaille"), ("d2", "attend ton verdict"), ("d3", "une session y travaille déjà"),
+                         ("d4", "file d'attente"), ("nope", "introuvable")):
+            with self.assertRaises(FlowRefused, msg=pid) as cm:
+                self.flow.advance(pid)
+            self.assertIn(why, str(cm.exception))
+        self.assertEqual(self.sent(), [])
+
+    def test_play_on_a_go_nobody_works_on_asks_the_maestro_in_the_cards_unblock_thread(self):
+        self.proposal("d2")
+        self.answer("d2", "go")
+        self.session("s2", "improve-d2", "failed", started=60, ended=50)
+        self.flow.advance("d2")
+        (meta, body), = self.sent()
+        self.assertEqual((meta["to"], meta["thread"]), ("governor", "unblock-card-proposal-d2"))
+        self.assertTrue(body.startswith("[Débloquer · d2] "))
+
+    def test_play_is_refused_while_improvement_is_paused(self):
+        self.old_idea("d1")
+        self.put("operating/NO_IMPROVE", "pause\n")
+        with self.assertRaises(FlowRefused):
+            self.flow.advance("d1")
+
+    def test_the_ticks_play_says_so_and_a_paused_flow_refuses_it(self):
+        self.old_idea("d1", minutes=30)
+        self.flow.advance("d1", auto=True)
+        self.assertIn("Relancée par le tick", self.sent()[0][1])
+        self.put("operating/NO_IMPROVE", "pause\n")
+        with self.assertRaises(FlowRefused):
+            self.flow.advance("d1", auto=True)
+
+
 class Landings(Case):
     def test_events_by_branch_oldest_first_and_only_land_kinds(self):
         lines = [{"ts": ago(minutes=5), "kind": "land.ok", "slug": "improve-a1"}, {"ts": ago(minutes=9), "kind": "land.refused", "slug": "improve-a1", "reason": "test"},

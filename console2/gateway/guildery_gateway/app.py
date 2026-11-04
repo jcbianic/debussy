@@ -350,8 +350,13 @@ async def command(request: Request) -> JSONResponse:
             await run_in_threadpool(commands.send_comments, task, items, pair.cards.get(task), pair.sessions)
             snap = await run_in_threadpool(SOURCE.fresh)
             return respond({"ok": True, "task": task, "rev": snap.rev})
+        if kind == "retry":
+            task = commands.parse_retry(raw)
+            await run_in_threadpool(commands.send_retry, task)
+            snap = await run_in_threadpool(SOURCE.fresh)
+            return respond({"ok": True, "task": task, "rev": snap.rev})
         if kind not in ("verdict", "close"):
-            raise commands.Refused(501, commands.refusal("unsupported", "commande non prise en charge : cette passerelle sert verdict, close, problem et comment"))
+            raise commands.Refused(501, commands.refusal("unsupported", "commande non prise en charge : cette passerelle sert verdict, close, problem, comment et retry"))
         task, answer, note = commands.parse_verdict(raw) if kind == "verdict" else (commands.parse_close(raw), "close", "")
         await run_in_threadpool(commands.send_verdict, task, answer, note)
         snap = await run_in_threadpool(SOURCE.fresh)
