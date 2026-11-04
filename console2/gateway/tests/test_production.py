@@ -403,3 +403,20 @@ def test_an_intake_github_cannot_read_says_why_and_keeps_the_last_items(client, 
     answer["fail"] = "GithubError: gh api graphql: HTTP 502"
     v = client.get("/api/context/data/intake?fresh=1").json()
     assert (v["read"]["state"], v["pending"], v["read"]["reason"]) == ("stale", 1, "GitHub répond 502")
+
+
+def test_a_context_card_whose_go_no_session_took_is_blocked_so_that_relancer_is_offered(client, gh):
+    import os
+    import time
+    from conftest import message, proposal, stamp
+    declare()
+    proposal("2026-11-04-z1", "Un chantier Tempo", context="tempo", issue=379)
+    message("z1-go", {"proposal": "2026-11-04-z1", "answer": "go", "at": stamp(180), "thread": "proposal-2026-11-04-z1"}, "Go.")
+    old = time.time() - 3 * 3600   # la quiétude se lit à la date du fichier
+    os.utime(HOME / "bridge/inbox/processed/z1-go.md", (old, old))
+    try:
+        c = next(c for c in state(client)["cards"] if c["task"] == "2026-11-04-z1")
+        assert c["step"] == "go-sent" and c["blocked"]["kind"] == "delivery" and "aucune session" in c["blocked"]["reason"]
+    finally:   # le dossier d'état est partagé par les tests du module : la carte ne reste pas
+        for f in (HOME / "memory/log/proposals/2026-11-04-z1.json", HOME / "bridge/inbox/processed/z1-go.md"):
+            f.unlink(missing_ok=True)

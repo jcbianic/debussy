@@ -105,7 +105,7 @@ class Chores(Pass):
         h = self.beat()
         h._ports.framing = lambda: ["2026-11-03-d1"]
         h.step("framing")
-        self.assertIn("framing: idea 2026-11-03-d1 re-sent to AIOps", (self.home / "runtime/logs/tick.log").read_text())
+        self.assertIn("framing: card 2026-11-03-d1 restarted", (self.home / "runtime/logs/tick.log").read_text())
         self.beat(dry=True, followup=True).step("framing")
         self.assertEqual(self.dry_lines(), ["3'' framing: skipped (--followup)"])
 

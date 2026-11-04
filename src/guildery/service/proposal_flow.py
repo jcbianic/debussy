@@ -51,6 +51,9 @@ ID_MAX = 40            # the v1 cuts a card id there: a longer one would name an
 IDEA_MAX = 4000
 FRAMING_GRACE_S = 600  # an idea AIOps has not answered for this long, with no session of his on it, is stalled
 FRAMING_AUTO_TRIES = 3  # how many times the tick re-sends a stalled idea by itself (the Director's « play » is not counted)
+GO_GRACE_S = 600  # a Go with no session on it, and no word in its threads for this long, is stalled (the build never started: operating/NO_BUILD, a refusal)
+GO_AUTO_TRIES = 2  # how many times the tick nudges the maestro for such a card by itself (the Director's « play » is not counted)
+GO_AUTO_LEAD = "(Relancée par le tick : "  # opens the body of the tick's nudge; counted to cap it
 MODULE_OWNERS = ("guildery", "mauricio", "partagé")
 WINDOW_DAYS = 14       # merged / closed PRs of a context: the last 14 days
 MAX_CARDS = 60         # per context
@@ -459,9 +462,15 @@ class ProposalFlow:
                     self._incident(card, (stall or {}).get("since") or card.get("dropped_at") or card["since"], auto, "idea re-sent to AIOps", mid,
                                    **({"tries": stall["tries"] + 1} if stall else {}))
                     return mid
-                if st is Stage.GO_SENT and not card["context"] and not facts.queued:
+                ctx = card["context"]
+                # A production-context card is nudged only while no session ever ran for it (a done run waits for its PR, a running one works).
+                if st is Stage.GO_SENT and not facts.queued and (not ctx or facts.run is None or facts.run.status not in ("running", "done")):
+                    if ctx and self._switches.on("NO_BUILD"):
+                        raise FlowRefused("conflict", "l'orchestre est à l'arrêt (operating/NO_BUILD) : relance-le d'abord, aucun chantier ne démarre sinon")
+                    lead = f"{GO_AUTO_LEAD}le Go date de plus de {GO_GRACE_S // 60} min et aucune session n'y travaille.) " if auto else ""
+                    where = f" (contexte « {ctx} » : relance son build)" if ctx else ""
                     mid = self._write_inbox({"to": "governor", "channel": "console", "thread": f"unblock-card-proposal-{card_id}"},
-                                            f"[Débloquer · {card_id}] Je veux que cette carte avance : elle a son Go et aucune session n'y travaille. "
+                                            f"[Débloquer · {card_id}] {lead}Je veux que cette carte{where} avance : elle a son Go et aucune session n'y travaille. "
                                             "Regarde ce qui la retient et relance-la, ou dis-moi le geste qui est à moi.")
                     since = max(filter(None, (facts.answer_at, facts.run and facts.run.ended_at)), default=None)   # its last move
                     self._incident(card, since.isoformat(timespec="seconds") if since else None, auto, "maestro told", mid)
@@ -470,7 +479,7 @@ class ProposalFlow:
                 raise FlowRefused("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}") from e
             raise FlowRefused("conflict", {
                 Stage.FRAMED: "elle attend ton verdict", Stage.VALIDATE: "elle attend ton verdict",
-                Stage.BUILDING: "une session y travaille déjà", Stage.GO_SENT: "elle est dans la file d'attente du pool, ou d'un contexte de production : rien à relancer ici",
+                Stage.BUILDING: "une session y travaille déjà", Stage.GO_SENT: "elle est dans la file d'attente du pool, ou sa session a déjà tourné et attend sa PR : rien à relancer ici",
             }.get(st, "elle n'a plus rien à avancer"))
 
     def _incident(self, card: Card, since: str | None, auto: bool, unblocked: str, mid: str, **extra: Any) -> None:
@@ -521,9 +530,11 @@ class ProposalFlow:
                 ideas.setdefault(m.idea, {"text": m.body.split(IDEA_TAIL)[0].strip(), "at": m.at, "from": m.sender or "director",
                                           "screen_context": m.screen_context, "screen_context_drawer": m.screen_context_drawer,
                                           "card_context": m.card_context})
-        last, tries = {}, {}   # the latest message of each thread; how many times each idea was sent to AIOps
+        last, tries, nudges = {}, {}, {}   # the latest message of each thread; how many times each idea was sent to AIOps; the tick's nudges of the maestro, by card
         for m in msgs:
             last[m.thread] = m
+            if m.inbound and m.thread.startswith("unblock-card-proposal-") and GO_AUTO_LEAD in m.body:
+                nudges[m.thread.removeprefix("unblock-card-proposal-")] = nudges.get(m.thread.removeprefix("unblock-card-proposal-"), 0) + 1
             if m.inbound and m.idea:
                 tries[m.idea] = tries.get(m.idea, 0) + 1
         dept_ids = {d.get("id") for d in self._roster() if isinstance(d, dict)}
@@ -613,6 +624,11 @@ class ProposalFlow:
             c = ctxs.get(ctx)
             pr_facts = tuple(PrFacts(r.head, _PR_STATE[r.step], moment.parse(r.at) or now) for r in self._prs.get(ctx, ())) if ctx else ()
             full = replace(facts, prs=pr_facts)
+            # A production-context card's Go the maestro never started (no session, not queued, no PR; the Guildery's own cards have « play »): quiet for GO_GRACE_S in the card's threads, it is stalled.
+            quiet = max([x.mtime for x in (last.get(f"proposal-{pid}"), last.get(f"unblock-card-proposal-{pid}")) if x] + [a_at.timestamp() if a_at else 0])
+            go_stall = {"since": a_at.isoformat(timespec="seconds"), "tries": nudges.get(pid, 0)} if ctx and a_at and ans == "go" and not run and not queued \
+                and not paused and not pr_facts and stg.stage_of(full) is Stage.GO_SENT and now.timestamp() - quiet >= GO_GRACE_S else None
+            data["go_stall"] = go_stall
             out.append((Card(data, self._step_id(stg.stage_of(full), c), frozenset(v.value for v in stg.allowed_verdicts(full))), facts))
         out.sort(key=lambda cf: cf[0]["done_at"] or cf[0]["since"] or "", reverse=True)
         return out

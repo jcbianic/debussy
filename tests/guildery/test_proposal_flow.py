@@ -481,6 +481,57 @@ class Advance(Case):
         self.assertEqual((meta["to"], meta["thread"]), ("governor", "unblock-card-proposal-d2"))
         self.assertTrue(body.startswith("[Débloquer · d2] "))
 
+    def old_go(self, pid, minutes=30, **extra):
+        """A framed card with its Go given `minutes` ago, the Go message and the maestro's reply old enough to be quiet."""
+        self.proposal(pid, **extra)
+        self.message(f"{pid}-go", {"proposal": pid, "answer": "go", "at": ago(minutes=minutes), "thread": f"proposal-{pid}"})
+        t = NOW.timestamp() - minutes * 60
+        os.utime(self.home / f"bridge/inbox/processed/{pid}-go.md", (t, t))
+
+    def test_a_go_no_session_works_on_is_stalled_once_its_threads_are_quiet_a_card_with_a_session_or_a_young_go_is_not(self):
+        self.old_go("d1", context="tempo")
+        self.old_go("d2", minutes=3, context="tempo")
+        self.old_go("d3", context="tempo")
+        self.session("s3", "improve-d3", "running", started=10)
+        self.old_go("d5")   # a Guildery card: « play » is its gesture, no stall
+        self.old_go("d4", context="tempo")
+        self.put("runtime/improve-queue/d4", "")
+        self.assertEqual(self.card("d1")["go_stall"], {"since": self.card("d1")["reply"]["at"], "tries": 0})
+        for pid in ("d2", "d3", "d4", "d5"):
+            self.assertIsNone(self.card(pid)["go_stall"], pid)
+
+    def test_play_on_a_production_context_go_asks_the_maestro_and_is_refused_while_the_orchestra_is_stopped(self):
+        self.old_go("d1", context="tempo", issue=379)
+        self.put("operating/NO_BUILD", "chantiers à l'arrêt\n")
+        with self.assertRaises(FlowRefused) as cm:
+            self.flow.advance("d1")
+        self.assertIn("NO_BUILD", str(cm.exception))
+        self.assertEqual(self.sent(), [])
+        (self.home / "operating/NO_BUILD").unlink()
+        self.flow.advance("d1")
+        (meta, body), = self.sent()
+        self.assertEqual((meta["to"], meta["thread"]), ("governor", "unblock-card-proposal-d1"))
+        self.assertIn("contexte « tempo »", body)
+        self.assertNotIn("Relancée par le tick", body)
+
+    def test_play_on_a_production_context_card_whose_session_ran_or_runs_has_nothing_to_relaunch(self):
+        self.old_go("d1", context="tempo", issue=379)
+        self.session("s1", "build-379", "done", started=20, ended=10)
+        with self.assertRaises(FlowRefused):
+            self.flow.advance("d1")
+        self.assertIsNone(self.card("d1")["go_stall"])
+
+    def test_the_ticks_nudge_of_a_stalled_go_is_marked_counted_and_a_nudge_quiets_the_card_for_the_grace(self):
+        self.old_go("d1", context="tempo")
+        self.flow.advance("d1", auto=True)
+        (meta, body), = self.sent()
+        self.assertIn("Relancée par le tick", body)
+        self.assertIsNone(self.card("d1")["go_stall"])   # the nudge is a fresh word in the card's threads
+        t = NOW.timestamp() - 1800
+        for f in self.inbox():
+            os.utime(f, (t, t))
+        self.assertEqual(self.card("d1")["go_stall"]["tries"], 1)
+
     def test_play_is_refused_while_improvement_is_paused(self):
         self.old_idea("d1")
         self.put("operating/NO_IMPROVE", "pause\n")

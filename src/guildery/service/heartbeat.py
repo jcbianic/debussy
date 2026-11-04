@@ -235,16 +235,20 @@ class Heartbeat:
 
 def relaunch_stalled(flow) -> list[str]:
     """Step 3'' framing: each idea of the board stalled at framing, re-sent fewer than FRAMING_AUTO_TRIES times, goes back to
-    AIOps (ProposalFlow.advance, auto); each re-send is an incident.card event (by: tick). Returns the ids re-sent."""
-    from guildery.service.proposal_flow import FRAMING_AUTO_TRIES, FlowRefused
+    AIOps (ProposalFlow.advance, auto); each Go the maestro never started (`go_stall`: no session on it for GO_GRACE_S), nudged fewer
+    than GO_AUTO_TRIES times, tells him again (a production-context card is refused while operating/NO_BUILD holds: it restarts by itself
+    once the orchestra runs). Each restart is an incident.card event (by: tick). Returns the ids restarted."""
+    from guildery.service.proposal_flow import FRAMING_AUTO_TRIES, GO_AUTO_TRIES, FlowRefused
     sent = []
     for card in flow.board():
-        if (stall := card.get("framing_stall")) and stall["tries"] < FRAMING_AUTO_TRIES:
-            try:
-                flow.advance(card.id, auto=True)
-            except FlowRefused:   # improvement paused, or a session of AIOps started since
-                continue
-            sent.append(card.id)
+        stall, go = card.get("framing_stall"), card.get("go_stall")
+        if not ((stall and stall["tries"] < FRAMING_AUTO_TRIES) or (go and go["tries"] < GO_AUTO_TRIES)):
+            continue
+        try:
+            flow.advance(card.id, auto=True)
+        except FlowRefused:   # improvement paused, a session started since, or the orchestra stopped
+            continue
+        sent.append(card.id)
     return sent
 
 

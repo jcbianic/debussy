@@ -114,6 +114,8 @@ def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, l
         out["blocked"] = BlockedView(kind="delivery", reason=stop[0], at=stop[1])
     if (stall := c.get("framing_stall")):   # une idée qu'AIOps n'a pas reprise, sans session : « Relancer » la renvoie chez lui
         out["blocked"] = BlockedView(kind="framing", reason="aucune session ne la cadre : AIOps n'a pas répondu", at=utc(stall["since"]) or "")
+    if (go := c.get("go_stall")) and not out.get("blocked"):   # un Go qu'aucune session n'a repris (orchestre arrêté, refus) : « Relancer » le redit au maestro
+        out["blocked"] = BlockedView(kind="delivery", reason="le Go est donné et aucune session n'y travaille", at=utc(go["since"]) or "")
     if (mark := (landing_marks or {}).get(f"improve-{c['id']}")) and out["step"] not in ("delivered", "closed", "rejected"):
         out["landing"] = LandingView(phase=mark["phase"], since=utc(mark["since"]))   # bin/land en file ou en cours pour cette carte (runtime/landing/<slug>)
     # rev : l'empreinte du contenu de la carte (jamais l'horloge : `age_h` en est exclu).
