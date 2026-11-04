@@ -116,6 +116,22 @@ class Ends(Case):
         self.assertEqual(self.agent.launches[-1][1], s.id)
         self.assertIn("one more thing", self.agent.launches[-1][0].prompt_file.read_text())
 
+    def test_deliver_serves_a_queue_no_end_will_serve_as_one_resume_or_leaves_it_while_a_run_goes(self):
+        s = self.svc.open("dept-qa", "go")
+        self.agent.progress(s.id, cost_est=0, transcript="/t/a.jsonl")
+        self.finish(s, result="ok")
+        for n in (1, 2):
+            self.put(f"runtime/tell/{s.id}/2026110312000{n}.md", f"---\nfrom: director\nat: 2026-11-03 12:00:0{n}\nto: {s.id}\n---\nmessage {n}\n")
+        told = self.svc.control.deliver(s.id)
+        self.assertEqual((told.outcome, len(self.agent.launches)), ("resumed", 2))
+        prompt = self.agent.launches[-1][0].prompt_file.read_text()
+        self.assertTrue("message 1" in prompt and "message 2" in prompt)
+        self.assertEqual(list((self.home / f"runtime/tell/{s.id}").glob("*.md")), [])
+        self.assertEqual(len(list((self.home / f"runtime/tell/{s.id}/sent").glob("*.md"))), 2)
+        self.put(f"runtime/tell/{s.id}/20261103120009.md", "---\nfrom: director\nat: 2026-11-03 12:00:09\nto: x\n---\nlate\n")
+        self.assertEqual(self.svc.control.deliver(s.id).outcome, "queued")   # the resume's run goes: it stays
+        self.assertEqual(len(list((self.home / f"runtime/tell/{s.id}").glob("*.md"))), 1)
+
     # ------------------------------------------------------------------ the review of a builder
 
     def builder(self, branch="7-fix", **rec):

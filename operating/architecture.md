@@ -163,7 +163,7 @@ Sous-modules privés d'un module public (préfixe `_`, jamais importés par l'`a
 | `_usage.py` | `Ledger` | lecture du quota réel, fraîcheur, rythme des 24 h, chiffres de `usage --json` |
 | `_stack_layout.py` | `Stacks`, `Portal` | où vit une pile et ce qu'on en sait |
 | `_land_ctx.py`, `_land_checks.py`, `_land_merge.py`, `_land_deploy.py`, `_land_full.py`, `_land_batch.py`, `_land_services.py` | `Land` | contexte partagé, contrôles de syntaxe et décompte des tests, travail non commité du home, build console v2 / services à relancer / revert, suite complète en arrière-plan, atterrissages non vérifiés (runtime/land-unverified.json: 5 ou 20 min, une suite pour le lot), vrai gestionnaire de services |
-| `_tick_pass.py`, `_tick_messages.py`, `_tick_land.py`, `_tick_quota.py`, `_tick_turns.py` | `Heartbeat` | une passe (horloge, dry run, actes), puis un groupe de pas chacun |
+| `_tick_pass.py`, `_tick_messages.py`, `_tick_land.py`, `_tick_quota.py`, `_tick_turns.py`, `_tick_cards.py` | `Heartbeat` | une passe (horloge, dry run, actes), puis un groupe de pas chacun ; `_tick_cards` : la corvée des cartes orchestrées (pas `cards`, 3'') lance `card-<id>`, lui livre par `Sessions.tell` les réponses du Directeur écrites dans le journal (curseur `runtime/cards/<id>.engine.json`), la reprend (2 fois au plus) puis prévient le governor |
 
 ### 3.4 `api` : points d'entrée
 
@@ -189,7 +189,7 @@ Sous-modules privés d'un module public (préfixe `_`, jamais importés par l'`a
 `bin/tick` (830 lignes ; l'ancien script de 1 224 lignes est gardé en `bin/tick.bash`) n'est PAS entièrement porté. Dans `main` :
 
 - Portés (`service/heartbeat.py`, groupes `_tick_*`, entrée `api/cli/tick.py`) : reconcile (1), observe (1b), verify (1c), route (2), flush (2b),
-  land (2c) et improve-queue, pause (3), build (3'), quota (4), spawn-queue (4), dispatch (4b). Deux démarrages Python par passe.
+  land (2c) et improve-queue, pause (3), build (3'), cards (3'', corvée des cartes orchestrées), quota (4), spawn-queue (4), dispatch (4b). Deux démarrages Python par passe.
 - Restent en bash dans `bin/tick` : le déroulé de la passe, le verrou, `--dry-run` côté bash, les pas 5 (sweep, brief, étapes de
   release, publish, drive…) et 6 (garde du gouverneur et son run d'ops). Le port est en cours de finalisation par un autre agent ;
   relire `bin/tick` et `service/heartbeat.py` avant de s'appuyer sur ce paragraphe.
@@ -266,7 +266,7 @@ Aucune de ces entorses n'est excusée ; les plafonds de verbes sont verrouillés
 
 **Plafond de 7 verbes publics dépassé** (méthodes publiques de la classe d'entrée) :
 - `repository/github.py` `GhCli` : 10 (le port `Github` en a 7 ; `graphql`, `edit`, `comment` sont des ajouts de l'adaptateur, non portés par le port).
-- `service/sessions.py` `Sessions` : 9 ; `repository/host.py` `Host` : 8 (les deux de `VERB_EXCEPTIONS`). Le cliquet ne mesure que les modules publics ; mesurés avec sa règle, les helpers privés dépassent aussi : `service/_tick_pass.py` `Pass` : 20, `_release_commands.py` `Commands` : 11, `_stack_layout.py` `Layout` : 10, `_spawn_queue.py` `SpawnQueue` : 10, `_followups.py` `Control` : 11, `_gh_releases.py` `Releases` : 9, `_release_board.py` `Board` : 8 (`Portal` et `Ledger` sont à 7 ou moins).
+- `service/sessions.py` `Sessions` : 9 ; `repository/host.py` `Host` : 8 (les deux de `VERB_EXCEPTIONS`). Le cliquet ne mesure que les modules publics ; mesurés avec sa règle, les helpers privés dépassent aussi : `service/_tick_pass.py` `Pass` : 20, `_release_commands.py` `Commands` : 11, `_stack_layout.py` `Layout` : 10, `_spawn_queue.py` `SpawnQueue` : 10, `_followups.py` `Control` : 13 (dont `deliver`, qui sert une file de `tell` coincée), `_gh_releases.py` `Releases` : 9, `_release_board.py` `Board` : 8 (`Portal` et `Ledger` sont à 7 ou moins).
 - `service/_verify_queue.py` : `VerifyQueue` (25 verbes) et `service/_verify_prepare.py` : `Worktrees` (15 verbes) sont larges, chaque appelant n'en utilise que 3 à 12 ; le couplage par héritage a disparu (voir ci-dessous), la profondeur reste à gagner, par exemple en séparant le côté lecteur du côté worker. Le plafond de 7 verbes ne mesure pas les modules privés. `_verify_queue` reste privé (`bin/lib/verify_queue.py` le montre à la console v1).
 - `Verifier` (`Worker`, `Feeder`, `Admission`, `Worktrees`) et `PullRequests` (`Merger`, `Sizer`, `TargetedRuns`, `Chantiers`) sont composés d'objets à dépendances explicites : plus de mixins qui lisent la classe d'entrée (2026-11-03, rapprochés de l'ancien code sur des milliers de cas, ou par les 146 tests existants pour la file de vérification).
 

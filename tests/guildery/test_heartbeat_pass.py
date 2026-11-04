@@ -484,6 +484,12 @@ class Tick(Pass):
         self.assertEqual(len(self.drained), 1)
         self.assertFalse(self.drained[0]["dry"])
 
+    def test_the_cards_step_is_in_the_pass_right_after_framing(self):
+        from guildery.service.heartbeat import PASS
+        h = self.beat()
+        self.assertIn("cards", h.steps())
+        self.assertEqual(PASS[PASS.index("framing") + 1], "cards")
+
     def test_the_whole_dry_pass_lists_every_step_in_order(self):
         self.put("operating/PAUSE", "x\n")
         h = self.beat(dry=True)

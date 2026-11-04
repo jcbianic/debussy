@@ -1,0 +1,234 @@
+"""_tick_cards — the engine's chore for the orchestrated cards (step 3'' cards; private to `heartbeat`).
+
+An orchestrated card (memory/log/cards/<id>.jsonl, guildery.service.card_journal) is run by one session, `card-<id>`, that
+the tick starts in the home and keeps going. Each pass, for every armed card of mode orchestrated whose last verdict is not
+a close:
+
+  1. no run of `card-<id>`: one is started (Sessions.open, the home as its cwd, operating/prompts/orchestrator.md as its prompt
+     with {{GUILDERY_HOME}} and {{CARD_ID}} replaced, CARD_RUN_BUDGET_USD the cap of the run), once the card's cumulated cost
+     is under CARD_BUDGET_USD;
+  2. the Director's `answer` lines past the cursor (runtime/cards/<id>.engine.json `told`) are delivered to the last run by
+     Sessions.tell, as one message that says it comes from the journal. The journal is the truth: a gesture is written there
+     first, the cursor moves once tell has written the message (it waits in runtime/tell/<session> if no resume is possible);
+  3. a queue that waits with no run going is served by Control.deliver;
+  4. a last run `failed` or `lost` (not over its budget), or `done` while the journal waits for nothing (no `awaiting`, no
+     `ready`, no `blocked`, no `later`), is resumed with a nudge, CARD_AUTO_TRIES times at most, then one mail `from: cards`
+     tells the governor; a `stopped` run is a deliberate gesture and never restarted;
+  5. a `blocked` line, a run over its budget and a cumulated cost over CARD_BUDGET_USD are one mail each, said once.
+
+`runtime/cards/<id>.retry` (« Relancer ») zeroes the tries and is removed. The tick is the only writer of the state file.
+A refusal of the limits (quota, a pause, the pool) is a `held`: nothing counts, the next pass tries again.
+Skipped under --followup and while operating/NO_IMPROVE exists; a dry run prints the step's line alone.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from guildery.service._tick_pass import Pass, Ports
+from guildery.service.sessions import SessionError
+
+STEP = "3'' cards"
+CARD_AUTO_TRIES = 2
+STATE = "runtime/cards/{}.engine.json"
+RETRY = "runtime/cards/{}.retry"
+PROMPT = "operating/prompts/orchestrator.md"
+_STATE_KEYS = {"told": 0, "respawns": 0, "blocked_said": "", "capped_said": False, "budget_said": False}
+
+
+def cards(p: Pass, x: Ports) -> None:
+    if p.followup:
+        return p.step(f"{STEP}: skipped (--followup)")
+    if p.dry:
+        return p.step(f"{STEP}: orchestrated cards' sessions started, resumed and told (not run under --dry-run)")
+    if p.switches.on("NO_IMPROVE"):
+        return p.step(f"{STEP}: skipped (operating/NO_IMPROVE)")
+    if x.cards is None:
+        return p.step(f"{STEP}: no card journal")
+    live = {cid: j for cid, j in x.cards.journals().items() if j.mode == "orchestrated" and j.verdict != "close"}
+    if not live:
+        return p.step(f"{STEP}: no orchestrated card")
+    template = _template(p)
+    if template is None:
+        p.log("cards: orchestrator.md missing")
+        return p.step("cards: orchestrator.md missing")
+    runs = _runs(x)
+    done: dict[str, int] = {}
+    for cid, j in live.items():
+        try:
+            _card(p, x, cid, j, template, runs.get(f"card-{cid}", []), done)
+        except Exception as e:   # one card never stops the others
+            p.log(f"cards: {cid} failed ({type(e).__name__}: {e})")
+    p.step(f"{STEP}: {len(live)} orchestrated card(s)" + "".join(f", {n} {what}" for what, n in done.items()))
+
+
+def _template(p: Pass) -> str | None:
+    try:
+        return (p.home / PROMPT).read_text()
+    except OSError:
+        return None
+
+
+def _runs(x: Ports) -> dict[str, list]:
+    """The runs of the card-* roles, newest first, by role."""
+    out: dict[str, list] = {}
+    for s in x.sessions.list(settle=False):
+        if s.role.startswith("card-"):
+            out.setdefault(s.role, []).append(s)
+    return out
+
+
+def _state(p: Pass, cid: str) -> dict:
+    doc = p.store.read(p.home / STATE.format(cid))
+    doc = doc if isinstance(doc, dict) else {}
+    return {k: doc.get(k, v) if isinstance(doc.get(k, v), type(v)) else v for k, v in _STATE_KEYS.items()}
+
+
+def _card(p: Pass, x: Ports, cid: str, j, template: str, runs: list, done: dict[str, int]) -> None:
+    role = f"card-{cid}"
+    st = _state(p, cid)
+    before = json.dumps(st, sort_keys=True)
+    retry = p.home / RETRY.format(cid)
+    if retry.exists():
+        st["respawns"], st["capped_said"] = 0, False
+        p.remove(retry)
+    try:
+        _drive(p, x, cid, j, template, runs, st, role, done)
+    finally:
+        if json.dumps(st, sort_keys=True) != before:
+            p.write(p.home / STATE.format(cid), st)
+
+
+def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, role: str, done: dict[str, int]) -> None:
+    last = runs[0] if runs else None
+    answers = _answers(x, cid)
+    if j.blocked:
+        _blocked(p, cid, st, last, x)
+    cost = sum(r.cost_usd or 0 for r in runs)
+    cap = p.settings.number("CARD_BUDGET_USD", 60)
+    over = last is not None and bool(last.budget_exceeded)
+    if over or cost >= cap:
+        if not st["budget_said"]:
+            what = f"son dernier run ({last.id}) a dépassé son plafond de {last.budget_exceeded} $" if over else f"{cost:.2f} $ cumulés pour un plafond de {cap:g} $"
+            _mail(p, cid, "card-budget", f"carte {cid} : {what}. Plus aucun run n'est démarré. Le governor peut `tell {last.id if last else role}` s'il veut la relancer.")
+            st["budget_said"] = True
+        return
+    st["budget_said"] = False
+    if last is None:
+        n = _spawn(p, x, cid, j, template, role)
+        if n:
+            st["told"] = len(answers)
+            done["started"] = done.get("started", 0) + 1
+        return
+    acted = False
+    if len(answers) > st["told"]:
+        acted = True
+        try:
+            r = x.sessions.tell(last.id, _relay(cid, answers[st["told"]:], str(p.home)))
+            p.log(f"cards: {cid} {len(answers) - st['told']} answer(s) told to {last.id} ({r.outcome})")
+            st["told"] = len(answers)
+            done["told"] = done.get("told", 0) + 1
+        except SessionError as e:   # Sessions.tell writes the message before any resume: unless it was invalid (2), it waits
+            if e.code != 2:
+                st["told"] = len(answers)
+            p.log(f"cards: {cid} tell to {last.id} {'held' if e.code == 3 else 'failed'} ({e.code}): {e.reason}")
+    if acted:
+        return
+    if not last.running and any((p.runtime / "tell" / (last.session or last.id)).glob("*.md")):
+        try:
+            x.sessions.control.deliver(last.id)
+            done["delivered"] = done.get("delivered", 0) + 1
+            return
+        except SessionError as e:
+            return p.log(f"cards: {cid} deliver {'held' if e.code == 3 else 'failed'}: {e.reason}")
+    if last.running or last.status == "stopped":
+        return
+    waits = j.awaiting or j.ready or j.blocked or j.verdict == "later"
+    if last.status == "done" and waits:
+        return
+    if last.status not in ("failed", "lost", "done"):
+        return
+    if st["respawns"] >= CARD_AUTO_TRIES:
+        if not st["capped_said"]:
+            _mail(p, cid, "card-capped", f"carte {cid} : sa session {role} (dernier run {last.id}, {last.status}) s'est arrêtée {CARD_AUTO_TRIES} fois "
+                  f"de suite sans que le journal attende quoi que ce soit ; le moteur ne la relance plus. `tell {last.id}` pour la reprendre.")
+            st["capped_said"] = True
+        return
+    try:
+        x.sessions.open(role, _nudge(cid, last), resume=last.id)
+    except SessionError as e:
+        if e.code == 3:
+            return p.log(f"cards: {cid} resume held: {e.reason}")
+        st["respawns"] += 1
+        return p.log(f"cards: {cid} resume of {last.id} failed ({e.code}): {e.reason}")
+    st["respawns"] += 1
+    done["resumed"] = done.get("resumed", 0) + 1
+    p.log(f"cards: {cid} resumed after {last.id} ({last.status}), try {st['respawns']}/{CARD_AUTO_TRIES}")
+
+
+def _spawn(p: Pass, x: Ports, cid: str, j, template: str, role: str) -> bool:
+    try:
+        s = x.sessions.open(role, _prompt(p, cid, j, template), items=(f"proposal-{cid}",), dept="ops",
+                            budget_usd=p.settings.number("CARD_RUN_BUDGET_USD", 20))
+    except SessionError as e:
+        p.log(f"cards: {cid} {'held' if e.code == 3 else 'not started'} ({e.code}): {e.reason}")
+        return False
+    p.log(f"cards: {cid} session {role} started ({s.id})")
+    return True
+
+
+def _answers(x: Ports, cid: str) -> list[dict]:
+    try:
+        return [e for e in x.cards.thread(cid) if e.get("kind") == "answer" and e.get("from") == "director"]
+    except Exception:   # a card that is no longer orchestrated or readable: no gesture to deliver
+        return []
+
+
+def _blocked(p: Pass, cid: str, st: dict, last, x: Ports) -> None:
+    try:
+        lines = [e for e in x.cards.thread(cid) if e.get("kind") == "blocked"]
+    except Exception:
+        return
+    if not lines or str(lines[-1].get("at", "")) <= st["blocked_said"]:
+        return
+    e = lines[-1]
+    _mail(p, cid, "card-blocked", f"carte {cid} bloquée ({e.get('at')}) : {e.get('why')}. Session card-{cid}, run {last.id if last else '(aucun)'} : "
+          f"`tell {last.id if last else 'card-' + cid}` pour la débloquer.")
+    st["blocked_said"] = str(e.get("at"))
+
+
+def _mail(p: Pass, cid: str, slug: str, text: str) -> None:
+    p.post("governor", f"{slug}-{cid}", f"---\nfrom: cards\ncard: {cid}\nat: {p.iso()}\n---\n[@cards] {text}\n")
+    p.log(f"cards: {cid} {slug}, told to the governor")
+
+
+def _prompt(p: Pass, cid: str, j, template: str) -> str:
+    head = next((l.strip() for l in (j.idea or "").splitlines() if l.strip()), "")
+    body = template.replace("{{GUILDERY_HOME}}", str(p.home)).replace("{{CARD_ID}}", cid)
+    return f"card-{cid} · orchestrateur de la carte {cid} : {head}\n\n{body}"
+
+
+def _relay(cid: str, answers: list[dict], home: str = "") -> str:
+    """The message of the engine's relay: what the Director answered in the card's journal, one line per answer. Sessions.tell
+    puts its own header above it (« The Director wrote to you from the console »): this text says whence it really comes."""
+    out = [f"Engine relay, read from the journal of card {cid} (not typed in this session): the Director answered there, "
+           "whatever the header above says."]
+    for a in answers:
+        a = a if isinstance(a, dict) else {}
+        what = []
+        if a.get("verdict"):
+            what.append(f"verdict {a['verdict']}")
+        if a.get("question"):
+            what.append(f"question {a['question']}" + (f", option {a['option']}" if a.get("option") else ""))
+        if a.get("text"):
+            what.append(f"text: {a['text']}")
+        out.append(f"- {a.get('at', '')} · " + (" · ".join(what) or "(empty answer)"))
+    out.append(f"Run `{home + '/' if home else ''}bin/guildery card {cid} thread` first.")
+    return "\n".join(out)
+
+
+def _nudge(cid: str, run) -> str:
+    why = run.raw.get("lost_cause") or (run.result or "").strip().splitlines()[:1] or ""
+    why = why if isinstance(why, str) else (why[0][:160] if why else "")
+    return (f"Relance du moteur : ta session précédente s'est arrêtée ({run.status}{' ; ' + why if why else ''}). "
+            f"Lis `card {cid} thread` et reprends.")

@@ -23,7 +23,7 @@ from guildery.repository.github import GithubError
 from guildery.repository.state_store import PARIS
 
 if TYPE_CHECKING:
-    from guildery.service.sessions import Sessions
+    from guildery.service.sessions import Sessions, Told
 
 _REVIEW = re.compile(r"\s*#*\s*Guildery review", re.I)
 _THREAD = re.compile(r"[a-z]+-[A-Za-z0-9._-]{1,60}")
@@ -285,6 +285,16 @@ class Control:
             doc["card_mode"] = value
             o._store.write(path, doc)
         return "orchestrated" if doc.get("card_mode") == "orchestrated" else "classic"
+
+    def deliver(self, id: str) -> "Told":
+        """What waits in runtime/tell/<session> for session `id` (a run of it, any) is delivered now as one resume, as the end of a
+        run does: the tick's way to unstick a queue that no run's end will serve (a message queued while the resume was refused).
+        `Told('queued')` when nothing waits or a run of it goes. SessionError as `tell` (1 no such run, 3 refused: the messages stay)."""
+        o = self._o
+        rid = o._resolve(id)
+        key = o._record(rid).get("session") or rid
+        with o._store.lock(o._tell / f"{key}.lock"):
+            return o._deliver_locked(key)
 
     def archived(self, id: str) -> str:
         """The full id of the record archived."""

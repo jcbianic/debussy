@@ -29,6 +29,20 @@ meurt à sa fin. Les étapes sont celles du tableau self
 Couleurs du diagramme : bleu le tick, violet le gouverneur, orange le
 Directeur, vert `bin/land`. Le chiffre rouge d'une étape : ses cartes calées.
 
+## Le chemin orchestré (`card_mode: orchestrated`)
+
+Quand `operating/workers.json` a `card_mode: orchestrated` (`bin/guildery card-mode`), une idée du board self n'écrit pas à
+AIOps : elle écrit une ligne `armed` dans le journal de la carte (`memory/log/cards/<id>.jsonl`), et **une seule session**,
+`card-<id>`, la mène de bout en bout : `armed` → `card-<id>` (tick, étape **3'' cards**, `_tick_cards.py`) → `frame` / `ask`
+→ `answer` du Directeur → `tell` → `build` → `ready` → `land` (2c, mêmes portes).
+
+| Qui | Quoi | Où ça cale, qui relance |
+|---|---|---|
+| le **tick**, 3'' cards | lance `card-<id>` dans le home (`Sessions.open`, budget `CARD_RUN_BUDGET_USD` par run, `CARD_BUDGET_USD` par carte) pour toute carte armée sans run | refus des limites (quota, pause, pool) : « held », la passe suivante réessaie ; `NO_IMPROVE` : rien ne part |
+| le **tick**, 3'' cards | livre à la session les `answer` du Directeur écrits dans le journal, par `Sessions.tell`, avec un curseur (`runtime/cards/<id>.engine.json`, `told`) ; une file de `tell` coincée est servie par `Control.deliver` | latence d'une passe de tick au plus |
+| le **tick**, 3'' cards | reprend un run `failed`, `lost`, ou `done` alors que le journal n'attend rien (ni verdict, ni `ready`, ni `blocked`, ni « plus tard »), 2 fois au plus (`CARD_AUTO_TRIES`) | puis un courrier `from: cards` au governor (`tell card-<id>` pour la reprendre) ; un run `stopped` n'est jamais relancé ; « Relancer » pose `runtime/cards/<id>.retry` et remet les essais à zéro |
+| le **tick**, 3'' cards | un courrier `from: cards` au governor, une fois chacun : une entrée `blocked`, un run au-delà de son plafond, un cumul au-delà de `CARD_BUDGET_USD` | le governor peut `tell card-<id>` : l'id du run est dans le courrier |
+
 ## Les cartes calées, par étape
 
 Fenêtre de 14 j au 2026-11-04 14:30 (Paris) ; les événements de la home ne

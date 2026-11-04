@@ -1,0 +1,286 @@
+"""Step 3'' cards: the orchestrated cards' session started in the home, the Director's journal answers delivered to it by
+tell with a cursor, a lost run resumed twice at most, blocked and budget said once. The Beat fixture of test_heartbeat
+(FakeAgent, a throwaway home); the journals are written by hand."""
+import json
+import sys
+import unittest
+from datetime import timedelta
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src"))
+
+from guildery.service._tick_cards import _relay  # noqa: E402
+from guildery.service.card_journal import CardJournal  # noqa: E402
+from guildery.service.sessions import SessionError  # noqa: E402
+from tests.guildery import test_heartbeat as hb  # noqa: E402
+
+PROMPT = "You run card {{CARD_ID}}.\nUse {{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} thread.\n"
+
+
+class Cards(hb.Beat):
+    def setUp(self):
+        super().setUp()
+        self.put("operating/prompts/orchestrator.md", PROMPT)
+        self.n = 0
+
+    def beat(self, **kw):
+        h = super().beat(**kw)
+        h._ports.cards = CardJournal(self.home, self.store, self.svc._settings, self.git_, clock=lambda: self.now)
+        return h
+
+    def line(self, cid, kind, sender="orchestrator", **f):
+        self.n += 1
+        at = (self.now + timedelta(seconds=self.n)).isoformat(timespec="seconds")
+        p = self.home / f"memory/log/cards/{cid}.jsonl"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with open(p, "a") as fh:
+            fh.write(json.dumps({"at": at, "from": sender, "kind": kind, **f}) + "\n")
+
+    def armed(self, cid="d1", mode="orchestrated", idea="Make the thing\nbetter"):
+        self.line(cid, "armed", "engine", mode=mode, idea=idea, context="")
+
+    def answer(self, cid="d1", **f):
+        self.line(cid, "answer", "director", **({"verdict": "go"} | f))
+
+    def put_run(self, cid="d1", id="r1", status="done", age=600, **kw):
+        self.session(id, f"card-{cid}", "", self.now - timedelta(seconds=age), status=status, **kw)
+
+    def step(self, **kw):
+        h = self.beat(**kw)
+        h.step("cards")
+        return h
+
+    def state(self, cid="d1"):
+        return json.loads((self.home / f"runtime/cards/{cid}.engine.json").read_text())
+
+    def opens(self):
+        return [(l, r) for l, r in self.agent.launches]
+
+    def tells(self, key="r1"):
+        return sorted((self.home / "runtime/tell" / key).glob("*.md"))
+
+    def cards_log(self):
+        return [l for l in self.log() if l.startswith("cards:")]
+
+
+class Spawn(Cards):
+    def test_an_armed_orchestrated_card_without_a_run_starts_card_id_in_the_home(self):
+        self.armed()
+        self.step()
+        [(launch, resumes)] = self.opens()
+        self.assertIsNone(resumes)
+        rec = self.record(launch.id)
+        self.assertEqual((rec["role"], rec["scope"], rec["cwd"], launch.budget_usd), ("card-d1", {"items": ["proposal-d1"], "dept": "ops"}, str(self.home), 20))
+        prompt = launch.prompt_file.read_text()
+        self.assertNotIn("{{", prompt)
+        self.assertTrue(prompt.startswith("card-d1 · orchestrateur de la carte d1 : Make the thing\n"))
+        self.assertIn(f"{self.home}/bin/guildery card d1 thread", prompt)
+
+    def test_answers_older_than_the_session_are_in_the_thread_not_told_again(self):
+        self.armed()
+        self.answer()
+        self.step()
+        self.assertEqual(self.state()["told"], 1)
+        self.step()
+        self.assertEqual(len(self.opens()), 1)
+
+    def test_a_classic_or_closed_card_starts_nothing(self):
+        self.armed("c1", mode="classic")
+        self.armed("c2")
+        self.answer("c2", verdict="close")
+        self.step()
+        self.assertEqual(self.opens(), [])
+
+    def test_no_improve_starts_nothing_and_says_so(self):
+        self.armed()
+        self.put("operating/NO_IMPROVE", "pause\n")
+        h = self.beat(dry=False)
+        h.step("cards")
+        self.assertEqual(self.opens(), [])
+        h = self.beat(dry=True)
+        h.step("cards")
+        self.assertEqual(self.opens(), [])
+
+    def test_a_pause_is_a_held_not_a_try_and_the_next_pass_starts_it(self):
+        self.armed()
+        h = self.beat()
+        h._ports.sessions.open = lambda *a, **k: (_ for _ in ()).throw(SessionError("refusing to spawn: PAUSE", 3, "PAUSE"))
+        h.step("cards")
+        self.assertEqual(self.opens(), [])
+        self.assertTrue(any("held" in l for l in self.cards_log()))
+        self.assertFalse((self.home / "runtime/cards/d1.engine.json").exists() and self.state()["respawns"])
+        self.step()
+        self.assertEqual(len(self.opens()), 1)
+
+    def test_a_missing_orchestrator_prompt_is_one_step_line_and_launches_nothing(self):
+        self.armed()
+        (self.home / "operating/prompts/orchestrator.md").unlink()
+        self.step()
+        self.assertEqual(self.opens(), [])
+        self.assertEqual([l for l in self.log() if "orchestrator.md missing" in l], ["cards: orchestrator.md missing"])
+
+    def test_dry_run_and_followup_write_nothing(self):
+        self.armed()
+        h = self.beat(dry=True)
+        h.step("cards")
+        self.assertEqual(self.dry_lines(), ["3'' cards: orchestrated cards' sessions started, resumed and told (not run under --dry-run)"])
+        self.assertEqual(self.opens(), [])
+        h = self.beat(followup=True)
+        h.step("cards")
+        self.assertEqual(self.opens(), [])
+        self.assertFalse((self.home / "runtime/cards/d1.engine.json").exists())
+
+    def test_ports_without_a_journal_do_not_raise(self):
+        h = self.beat()
+        h._ports.cards = None
+        h.step("cards")
+
+
+class Told(Cards):
+    def test_an_answer_goes_to_the_running_session_once(self):
+        self.armed()
+        self.put_run(status="running")
+        self.answer(verdict="go", text="vas-y")
+        self.step()
+        [m] = self.tells()
+        body = m.read_text()
+        self.assertIn("verdict go", body)
+        self.assertIn("vas-y", body)
+        self.assertEqual(self.state()["told"], 1)
+        self.step()
+        self.assertEqual(len(self.tells()), 1)
+
+    def test_an_answer_after_a_finished_run_resumes_it(self):
+        self.armed()
+        self.line("d1", "frame", file="f", title="t", questions=[])
+        self.put_run(status="done")
+        self.answer()
+        self.step()
+        [(launch, _)] = self.opens()
+        self.assertEqual(self.record(launch.id)["resumed_from"], "r1")
+        self.assertIn("verdict go", launch.prompt_file.read_text())
+        self.assertEqual(self.state()["told"], 1)
+
+    def test_the_relay_says_it_comes_from_the_journal_and_tolerates_a_text_only_answer(self):
+        out = _relay("d1", [{"at": "t1", "verdict": "later", "text": "plus tard"}, {"at": "t2", "question": "q1", "option": "b"},
+                            {"at": "t3", "text": "juste un mot"}, {}], "/h")
+        self.assertIn("journal of card d1", out)
+        self.assertIn("verdict later · text: plus tard", out)
+        self.assertIn("question q1, option b", out)
+        self.assertIn("text: juste un mot", out)
+        self.assertIn("/h/bin/guildery card d1 thread", out)
+
+    def test_a_queue_stuck_with_no_run_going_is_served_by_deliver(self):
+        self.armed()
+        self.line("d1", "frame", file="f", title="t", questions=[])
+        self.put_run(status="done")
+        self.answer()
+        self.put("runtime/tell/r1/20261103T120000000000000.md", "---\nfrom: director\nat: 2026-11-03 12:00:00\nto: r1\n---\nstuck\n")
+        self.step()   # the answer is told first (it resumes the run and takes the queue with it)
+        self.assertEqual(len(self.opens()), 1)
+        self.assertEqual(self.tells(), [])
+        self.assertIn("stuck", self.opens()[0][0].prompt_file.read_text())
+
+    def test_deliver_alone(self):
+        self.armed()
+        self.line("d1", "frame", file="f", title="t", questions=[])
+        self.put_run(status="done")
+        self.put("runtime/tell/r1/20261103T120000000000000.md", "---\nfrom: director\nat: 2026-11-03 12:00:00\nto: r1\n---\nstuck\n")
+        self.step()
+        self.assertEqual(len(self.opens()), 1)
+        self.assertEqual(self.tells(), [])
+        self.assertTrue((self.home / "runtime/tell/r1/sent/20261103T120000000000000.md").exists())
+
+
+class Supervise(Cards):
+    def test_a_lost_run_is_resumed_with_a_nudge_twice_then_one_mail(self):
+        self.armed()
+        self.put_run(status="lost", lost_cause="process gone")
+        self.step()
+        [(launch, _)] = self.opens()
+        self.assertEqual(self.record(launch.id)["resumed_from"], "r1")
+        self.assertIn("Relance du moteur", launch.prompt_file.read_text())
+        self.assertIn("process gone", launch.prompt_file.read_text())
+        self.assertEqual(self.state()["respawns"], 1)
+        # the resume itself is lost, twice more
+        self.session("r2", "card-d1", "", self.now + timedelta(seconds=5), status="lost")
+        self.session("r1", "card-d1", "", self.now - timedelta(seconds=600), status="lost")
+        for rid in [s.id for s in self.svc.list(settle=False) if s.status == "running"]:
+            self.put(f"runtime/sessions/{rid}.json", {**self.record(rid), "status": "lost"})
+        self.step()
+        self.assertEqual(self.state()["respawns"], 2)
+        for rid in [s.id for s in self.svc.list(settle=False) if s.status == "running"]:
+            self.put(f"runtime/sessions/{rid}.json", {**self.record(rid), "status": "lost"})
+        self.step()
+        self.step()
+        self.assertEqual(len(self.opens()), 2)
+        self.assertEqual(len(self.mails()), 1)
+        [(name, text)] = self.mails().items()
+        self.assertIn("from: cards", text)
+        self.assertIn("card-capped", self.cards_log()[-1])
+
+    def test_a_done_run_the_journal_waits_on_is_left(self):
+        self.armed()
+        self.line("d1", "frame", file="f", title="t", questions=[])
+        self.put_run(status="done")
+        self.step()
+        self.assertEqual(self.opens(), [])
+
+    def test_a_done_run_waiting_on_nothing_is_resumed(self):
+        self.armed()
+        self.put_run(status="done")
+        self.step()
+        self.assertEqual(len(self.opens()), 1)
+
+    def test_a_stopped_run_is_never_restarted(self):
+        self.armed()
+        self.put_run(status="stopped")
+        self.step()
+        self.assertEqual(self.opens(), [])
+
+    def test_a_run_over_its_budget_is_one_mail_and_no_start(self):
+        self.armed()
+        self.put_run(status="failed", budget_exceeded=20.4, cost_usd=20.4)
+        self.step()
+        self.step()
+        self.assertEqual(self.opens(), [])
+        self.assertEqual(len(self.mails()), 1)
+
+    def test_a_cumulated_cost_over_the_card_budget_is_one_mail_and_no_start(self):
+        self.armed()
+        self.put_run(id="r1", status="done", cost_usd=35, age=900)
+        self.put_run(id="r2", status="lost", cost_usd=26, age=600)
+        self.step()
+        self.step()
+        self.assertEqual(self.opens(), [])
+        self.assertEqual(len(self.mails()), 1)
+        self.assertIn("61.00", list(self.mails().values())[0])
+
+    def test_blocked_is_one_mail_naming_the_run_and_a_new_blocked_is_a_new_mail(self):
+        self.armed()
+        self.put_run(status="running")
+        self.line("d1", "blocked", why="no network")
+        self.step()
+        self.step()
+        self.assertEqual(len(self.mails()), 1)
+        self.assertIn("r1", list(self.mails().values())[0])
+        self.assertIn("no network", list(self.mails().values())[0])
+        self.now += timedelta(minutes=1)
+        self.line("d1", "blocked", why="still no network")
+        self.step()
+        self.assertEqual(len(list((self.home / "runtime/mailboxes/governor").glob("*.md"))), 2)
+
+    def test_the_retry_flag_zeroes_the_tries_and_is_removed(self):
+        self.armed()
+        self.put_run(status="lost")
+        self.put("runtime/cards/d1.engine.json", {"told": 0, "respawns": 2, "capped_said": True})
+        self.put("runtime/cards/d1.retry", "")
+        self.step()
+        self.assertFalse((self.home / "runtime/cards/d1.retry").exists())
+        self.assertEqual(len(self.opens()), 1)
+        self.assertEqual(self.state()["respawns"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
