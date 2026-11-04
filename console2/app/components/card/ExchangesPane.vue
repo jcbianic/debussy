@@ -1,12 +1,17 @@
 <script setup lang="ts">
 // L'onglet Échanges (groupe Échanges, `card-exchanges`) : le fil du journal d'une carte orchestrée, dans l'ordre. L'orchestrateur à gauche, le Director
 // à droite, le moteur au centre en petit. Ce qui attend le Director (question ouverte, demande de validation, cadrage à trancher) est marqué « à toi » ;
-// ce qui est passé reste lisible, sans le bruit. Lecture seule : la zone de réponse et les options sont montrées, désactivées, tant que la passerelle
-// ne reçoit pas ces gestes. Les verdicts Go / Ajuster / Rejeter restent ceux de la barre du bas.
+// ce qui est passé reste lisible, sans le bruit. Les gestes : une option d'une question ouverte (commande `answer`, cadrage ou question posée en
+// construction), Valider / Refuser sur une demande de validation (le verdict de la barre du bas), un message libre (`message`). Tous s'écrivent dans
+// le journal de la carte ; l'orchestrateur les lit à sa prochaine reprise. Les verdicts Go / Ajuster / Rejeter restent ceux de la barre du bas.
+import type { ExchangeAskView } from "@contract";
 import type { ExchangeRow } from "~/utils/exchanges";
 import type { Card, CardDetail } from "~/data/types";
 
 const props = defineProps<{ card: Card; detail: CardDetail; rows: ExchangeRow[] }>();
+const { gw, verdict } = useConsole();
+const { answer, sendMessage, can, isSending, closed } = useCardDetail(props.card.task);
+const toast = useToast();
 const x = computed(() => props.detail.core?.exchanges);
 const E = L.card.exchanges;
 const when = (iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -25,6 +30,48 @@ const label = (r: ExchangeRow): string => {
   }
 };
 const verdictWord = (v?: string) => ({ go: "Go", reframe: "Ajuster", close: "Rejeter", later: "Pas maintenant", validate: "Valider", refuse: "Refuser" } as Record<string, string>)[v ?? ""];
+const sentToast = (description?: string) => toast.add({ title: E.sent, description: description ? `${description} · ${E.sentWhy}` : E.sentWhy, color: "success", icon: "i-lucide-send", duration: 5000 });
+const failToast = (message: string) => toast.add({ title: E.notSent, description: message, color: "error", icon: "i-lucide-circle-alert" });
+// Une option d'une question ouverte (hors demande de validation) : la commande `answer`.
+const canPick = (a: ExchangeAskView, r: ExchangeRow) => a.status === "open" && !r.closed.includes(a.id) && !a.validate && can.value.answer && !isSending(`answer:${a.id}`);
+async function pick(a: ExchangeAskView, row: ExchangeRow, o: { id: string; label: string }) {
+  if (!canPick(a, row)) return;
+  const r = await answer(a.id, { optionId: o.id });
+  if (!r.ok) failToast(r.message);
+  else sentToast(o.label);
+}
+// Une demande de validation : Valider est le verdict `validate` de la barre du bas ; Refuser est `adjust`, qui demande sa note.
+const sending = computed(() => gw.sending(props.card.task));
+const canVerdict = computed(() => gw.can("verdict") && !sending.value);
+const refusing = ref<string | null>(null);
+const refuseNote = ref("");
+async function validate() {
+  if (!canVerdict.value) return;
+  const r = await verdict(props.card.task, "validate");
+  if (!r.ok) toast.add({ title: E.notSent, description: r.error.message, color: "error", icon: "i-lucide-circle-alert" });
+  else toast.add({ title: E.validated, description: E.sentWhy, color: "success", icon: "i-lucide-check", duration: 5000 });
+}
+async function refuse() {
+  const note = refuseNote.value.trim();
+  if (!canVerdict.value || !note) return;
+  const r = await verdict(props.card.task, "adjust", note);
+  if (!r.ok) { toast.add({ title: E.notSent, description: r.error.message, color: "error", icon: "i-lucide-circle-alert" }); return; }
+  refusing.value = null;
+  refuseNote.value = "";
+  toast.add({ title: E.refused, description: E.sentWhy, color: "success", icon: "i-lucide-check", duration: 5000 });
+}
+// Le message libre : la commande `message`, une ligne de texte seul du journal.
+const reply = ref("");
+const replySending = computed(() => isSending("message"));
+const canReply = computed(() => can.value.message && !closed.value);
+async function sendReply() {
+  const t = reply.value.trim();
+  if (!t || !canReply.value || replySending.value) return;
+  const r = await sendMessage(t);
+  if (!r.ok) { failToast(r.message); return; }
+  reply.value = "";
+  sentToast();
+}
 const textOf = (r: ExchangeRow): string => {
   if (r.kind !== "answer" || !r.answer) return r.text ?? "";
   return [verdictWord(r.answer.verdict), r.about?.label, r.answer.text].filter(Boolean).join(" · ");
@@ -54,16 +101,34 @@ const textOf = (r: ExchangeRow): string => {
           <p v-if="textOf(r)" class="text">{{ textOf(r) }}</p>
           <p v-if="r.about" class="about">{{ r.about.text }}</p>
           <ul v-if="r.asks.length" class="asks">
-            <li v-for="a in r.asks" :key="a.id" class="ask" :data-open="a.status === 'open' || undefined">
-              <p class="q">{{ a.text }} <span v-if="a.status === 'answered'" class="chip">{{ E.answered }}</span></p>
+            <li v-for="a in r.asks" :key="a.id" class="ask" :data-open="(a.status === 'open' && !r.closed.includes(a.id)) || undefined">
+              <p class="q">{{ a.text }} <span v-if="a.status === 'answered'" class="chip">{{ E.answered }}</span><span v-else-if="r.closed.includes(a.id)" class="chip">{{ E.closedAsk }}</span></p>
               <p v-if="a.context" class="ctx">{{ a.context }}</p>
               <ul class="opts">
                 <li v-for="o in a.options" :key="o.id">
-                  <button type="button" class="opt" disabled :data-picked="a.answer?.optionId === o.id || undefined" :data-reco="a.recommendation?.optionId === o.id || undefined" :title="a.validate ? E.validateHint : E.replyHint">
+                  <button
+                    v-if="!a.validate" type="button" class="opt" :disabled="!canPick(a, r)" :data-picked="a.answer?.optionId === o.id || undefined"
+                    :data-reco="a.recommendation?.optionId === o.id || undefined" :data-ask="a.id" :data-option="o.id" @click="pick(a, r, o)"
+                  >
                     {{ o.label }}<span v-if="a.recommendation?.optionId === o.id" class="reco">{{ E.recommended }}</span>
                   </button>
                 </li>
               </ul>
+              <div v-if="a.validate && a.status === 'open'" class="validate" data-validate>
+                <p v-if="a.options.length" class="ctx">{{ a.options.map((o) => o.label).join(" · ") }}</p>
+                <div class="vbtns">
+                  <button type="button" class="opt vok" data-act="validate" :disabled="!canVerdict" :title="E.validateHint" @click="validate">{{ E.validateBtn }}</button>
+                  <button type="button" class="opt vno" data-act="refuse" :disabled="!canVerdict" :aria-expanded="refusing === a.id" @click="refusing = refusing === a.id ? null : a.id">{{ E.refuse }}</button>
+                </div>
+                <form v-if="refusing === a.id" class="refuse" @submit.prevent="refuse">
+                  <label :for="`refuse-${a.id}`" class="rl">{{ E.refuseNote }}</label>
+                  <textarea :id="`refuse-${a.id}`" v-model="refuseNote" rows="2" maxlength="2000" />
+                  <div class="vbtns">
+                    <button type="submit" class="opt vno" data-act="refuse-confirm" :disabled="!canVerdict || !refuseNote.trim()">{{ E.refuseConfirm }}</button>
+                    <button type="button" class="opt" @click="refusing = null">{{ E.cancel }}</button>
+                  </div>
+                </form>
+              </div>
               <p v-if="a.recommendation" class="why">{{ a.recommendation.why }}</p>
             </li>
           </ul>
@@ -77,10 +142,10 @@ const textOf = (r: ExchangeRow): string => {
         </div>
       </li>
     </ol>
-    <form class="reply" @submit.prevent>
+    <form class="reply" @submit.prevent="sendReply">
       <label for="exchanges-reply" class="rl">{{ E.replyLabel }}</label>
-      <textarea id="exchanges-reply" rows="3" maxlength="3000" disabled :placeholder="E.replyHint" />
-      <button type="submit" class="send" disabled>{{ E.send }}</button>
+      <textarea id="exchanges-reply" v-model="reply" rows="3" maxlength="2000" :disabled="!canReply" :placeholder="closed ? E.replyClosed : canReply ? E.replyHint : E.replyOff" @keydown.meta.enter.prevent="sendReply" @keydown.ctrl.enter.prevent="sendReply" />
+      <button type="submit" class="send" :disabled="!canReply || !reply.trim() || replySending">{{ E.send }}</button>
     </form>
   </div>
 </template>
@@ -118,6 +183,14 @@ const textOf = (r: ExchangeRow): string => {
 .opts { flex-direction: row; flex-wrap: wrap; gap: 6px; }
 .opt { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 10px; min-height: 36px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: none; color: var(--sk-ink); font: inherit; font-size: 13px; text-align: left; }
 .opt:disabled { opacity: .75; cursor: not-allowed; }
+.validate { display: flex; flex-direction: column; gap: 6px; }
+.vbtns { display: flex; flex-wrap: wrap; gap: 6px; }
+.vok { background: var(--sk-accent); color: var(--sk-ground); border-color: var(--sk-accent); font-weight: 600; }
+.vok:disabled { color: var(--sk-ground); }
+.refuse { display: flex; flex-direction: column; gap: 6px; }
+.refuse textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-sunk); color: var(--sk-ink); font: inherit; font-size: 13px; resize: vertical; }
+.opt:not(:disabled) { cursor: pointer; }
+.opt:not(:disabled):hover { background: var(--sk-sunk); }
 .opt[data-reco] { border-color: var(--sk-accent); }
 .opt[data-picked] { background: var(--sk-sunk); border-color: var(--sk-ink3); font-weight: 600; opacity: 1; }
 .reco { font-size: 11px; color: var(--sk-accent); }

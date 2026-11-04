@@ -83,7 +83,7 @@ const hasTab = (id: TabId): boolean => {
     case "livrables": return has("card-deliverables") && deliverables.value.length > 0;
     case "sessions": return d.graph.nodes.length > 0;
     // Le fil n'existe qu'après le premier message humain : le cœur offre `message`, donc l'onglet sert à écrire le premier.
-    case "orchestration": return d.core?.exchanges ? false : full.value ? has("card-thread") : d.thread !== undefined || can("message") || can("ask");
+    case "orchestration": return d.core?.exchanges ? false : full.value ? has("card-thread") : d.thread !== undefined || cd.can.value.message || can("ask");
     case "journal": return d.journal.length > 0 || !!d.core?.journal;
   }
 };

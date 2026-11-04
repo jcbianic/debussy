@@ -192,3 +192,20 @@ Fichier : `console2/contract/contract/detail.ts` (première ligne, `Exchange*Vie
 @@ CardDetailView, après deliverables
 +  exchanges?: ExchangesView;
 ```
+
+## 10. Une carte orchestrée sur le board (`CardView.orchestrated`), et `message` servi pour elle seule, 2026-11-05 (lot 5 des cartes orchestrées)
+
+Le board et la fiche ne savaient pas qu'une carte est orchestrée : ni son mode, ni la phase de son journal, ni pourquoi elle attend. `CardView.orchestrated` (absent
+pour une carte classique) porte `phase` (la dernière `phase` du journal), `why` et `who` (ce que le moteur dit de son état, `ProposalFlow._orch_why`), `awaiting` (le
+Director est attendu : question ouverte, cadrage à trancher) et `validating` (une demande de validation est ouverte). L'étape d'une carte orchestrée est celle du moteur
+(`Card.step`) ; son journal `ready` la range à « En atterrissage ». Additif : un champ optionnel. La commande `message` (déjà dans le contrat vendu) est annoncée
+dans `Snapshot.capabilities` ; la passerelle la refuse en 409 sur une carte classique, et la console ne l'offre que pour une carte qui sert `exchanges`.
+
+Fichier : `console2/contract/contract/card.ts` (première ligne, `CardView.orchestrated`). Additif : aucun champ existant n'est modifié.
+
+```diff
+@@ contract/card.ts, première ligne
++ ÉCART LOCAL Guildery : … (n° 10, `orchestrated`).
+@@ CardView, après scopeWait
++  orchestrated?: { phase?: string; why: string; who: string; awaiting?: true; validating?: true };
+```

@@ -79,3 +79,9 @@ test("libellé et teinte d'une étape : un identifiant inconnu est rendu tel que
   assert.equal(stepLabel("inconnue"), "inconnue");
   assert.equal(stepTint("review"), "var(--st-review)");
 });
+
+test("une carte orchestrée garde sa phase, sa raison et ce qu'elle attend ; une carte classique n'a rien de tel", () => {
+  const o = { phase: "relecture", why: "construction : relecture", who: "guildery", awaiting: true as const };
+  assert.deepEqual(toCard({ ...view, orchestrated: o }, NOW).orchestrated, o);
+  assert.equal(toCard(view, NOW).orchestrated, undefined);
+});

@@ -29,7 +29,7 @@ from guildery.service import land
 from .clock import now_iso, parse, utc
 from .paths import state_home
 from .models import (
-    FUTURE_FEATURES, AgentsView, BlockedView, BoardWhereView, BrandView, CardView, Context, FramingView, LandingView, ScopeWaitView, Snapshot, Versions,
+    FUTURE_FEATURES, AgentsView, BlockedView, BoardWhereView, BrandView, CardView, Context, FramingView, LandingView, OrchestratedView, ScopeWaitView, Snapshot, Versions,
 )
 from .steps import STEPS, adjusting, entered_at, pr_of, step_of
 
@@ -122,6 +122,11 @@ def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, l
         out["blocked"] = BlockedView(kind="framing", reason="aucune session ne la cadre : AIOps n'a pas répondu", at=utc(stall["since"]) or "")
     if (go := c.get("go_stall")) and not out.get("blocked"):   # un Go qu'aucune session n'a repris (orchestre arrêté, refus) : « Relancer » le redit au maestro
         out["blocked"] = BlockedView(kind="delivery", reason="le Go est donné et aucune session n'y travaille", at=utc(go["since"]) or "")
+    if c.get("orch_step"):   # une carte orchestrée : son mode et sa phase (écart local n° 10), ce que dit déjà le moteur de son état
+        out["orchestrated"] = OrchestratedView(phase=c["orch_phase"] or None, why=c["why"], who=c["who"],
+                                               awaiting=True if c["orch_awaiting"] else None, validating=True if c["orch_validating"] else None)
+        if c["who"] == "governor" and not out.get("blocked") and out["step"] not in ("delivered", "closed", "rejected"):   # calée : son orchestrateur ne tourne plus, « Relancer » le reprend
+            out["blocked"] = BlockedView(kind="framing" if out["step"] == "framing" else "delivery", reason=c["why"], at=utc(c["since"]) or "")
     if (w := c.get("scope_wait")):   # le builder a écrit son périmètre et s'est arrêté (AWAITING-VERDICT) : la fiche le montre, la barre de verdict le tranche
         out["scopeWait"] = ScopeWaitView(session=w["session"], since=utc(w["at"]) or "", text=w["text"])
     if (mark := (landing_marks or {}).get(f"improve-{c['id']}")) and out["step"] not in ("delivered", "closed", "rejected"):
@@ -274,7 +279,11 @@ class Source:
     def _compute(self) -> Raw:
         msgs = [x.as_dict() for x in mail_mod.service().messages()]
         sess = sess_mod.records()
-        cards = [c.data for c in flow.get().board()]
+        orch = exchanges_mod.orchestrated()
+        # Une carte orchestrée : son étape est celle du moteur (stage_of), son journal donne la phase et ce qu'elle attend du Director.
+        cards = [c.data | ({"orch_step": c.step, "orch_ready": orch[c.id].ready, "orch_phase": orch[c.id].phase or "",
+                            "orch_awaiting": orch[c.id].awaiting == "director", "orch_validating": orch[c.id].validating} if c.id in orch else {})
+                 for c in flow.get().board()]
         themes = _themes()
         reframes: dict[str, int] = {}
         for x in msgs:

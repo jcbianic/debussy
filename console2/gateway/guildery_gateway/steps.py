@@ -71,6 +71,8 @@ def step_of(c: dict, msgs: list[dict] | None = None) -> str:
     est sur GitHub prend l'étape de cette PR (landing, delivered, rejected), sauf fermée."""
     if (p := pr_of(c)):
         return p.step
+    if (s := c.get("orch_step")):   # une carte orchestrée : l'étape du moteur ; son journal `ready` : le tick la lande
+        return LANDING if s == GO_SENT and c.get("orch_ready") else s
     if c["stage"] == "framed" and adjusting(c, msgs):
         return FRAMING
     if c["stage"] == "building" and (c.get("run") or {}).get("status") != "running":

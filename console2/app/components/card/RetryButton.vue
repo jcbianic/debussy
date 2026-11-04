@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const props = defineProps<{ task: string; size?: "xs" | "sm" | "lg" }>();
+const props = defineProps<{ task: string; orchestrated?: boolean; size?: "xs" | "sm" | "lg" }>();
 const { retry, gw } = useConsole();
 const toast = useToast();
 const busy = ref(false);
@@ -10,7 +10,7 @@ async function relancer() {
   const receipt = await retry(props.task);
   busy.value = false;
   if (!receipt.ok) { toast.add({ title: "Relance refusée", description: receipt.error.message, color: "error", icon: "i-lucide-circle-alert" }); return; }
-  toast.add({ title: "Carte relancée", description: props.task, color: "success", icon: "i-lucide-rotate-cw" });
+  toast.add({ title: "Carte relancée", description: props.orchestrated ? L.card.exchanges.resumeWhy : props.task, color: "success", icon: "i-lucide-rotate-cw" });
 }
 </script>
 

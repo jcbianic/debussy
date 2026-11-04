@@ -122,7 +122,8 @@ export function useCardActions(id: ComputedRef<string>, gw: ReturnType<typeof us
   // Ce que l'interface peut offrir : tout en démo mock ; sur un cœur, seulement ce que `capabilities` annonce (`clarify` demande l'effet).
   const can = computed(() => ({
     answer: full.value || gw.can("answer"), clarify: full.value || gw.can("clarify"), piste: full.value || gw.can("choose-piste"),
-    comment: full.value || gw.can("comment"), message: !full.value && gw.can("message"), ask: !full.value && gw.can("ask"), postmortem: !full.value && gw.can("postmortem"),
+    comment: full.value || gw.can("comment"), message: !full.value && gw.can("message") && !!core.value[id.value]?.view?.exchanges,   // propre à la carte : l'orchestrateur d'une carte orchestrée seulement
+    ask: !full.value && gw.can("ask"), postmortem: !full.value && gw.can("postmortem"),
     proofReview: !full.value && gw.can("proof-review"), proofComment: !full.value && gw.can("proof-comment"), proofRegenerate: !full.value && gw.can("proof-regenerate"),
   }));
 

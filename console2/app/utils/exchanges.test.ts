@@ -47,3 +47,13 @@ test("openAsks ne compte que les ouvertes ; canAnswer demande un geste servi", (
   assert.equal(canAnswer({ ...base, awaiting: true, entries: [] }, true), true);
   assert.equal(canAnswer(undefined, true), false);
 });
+
+test("les questions d'un cadrage tranché par le Go ne se répondent plus : fermées, pas « à toi » ; celles d'une ask restent ouvertes", () => {
+  const rows = rowsOf({ ...base, awaiting: true, openQuestions: ["q1"], entries: [
+    e(0, "orchestrator", "frame", { title: "C", asks: [ask("f1", "open")] }), e(1, "director", "answer", { answer: { verdict: "go", at: "x" } }), e(2, "orchestrator", "ask", { ask: ask("q1", "open") })] }, T);
+  assert.deepEqual(rows[0]!.closed, ["f1"]);
+  assert.equal(rows[0]!.awaiting, false);
+  assert.deepEqual(rows[2]!.closed, []);
+  assert.equal(rows[2]!.awaiting, true);
+  assert.deepEqual(openAsks(rows).map((a) => a.id), ["q1"]);
+});

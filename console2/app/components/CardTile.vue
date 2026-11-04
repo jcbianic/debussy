@@ -94,6 +94,11 @@ const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", 
       <div v-else-if="act === 'landing'" class="state landing" role="status" :data-phase="card.landing?.phase" :title="landingHint"><UIcon name="i-lucide-plane-landing" class="size-3.5" /><b>{{ landingLabel }}</b></div>
       <div v-else-if="act === 'idle'" class="state idle"><UIcon name="i-lucide-pause" class="size-3.5" /><span>{{ L.tile.idle }}</span></div>
       <h3 class="title"><NuxtLink :to="`/board/tasks/${card.task}`" class="stretch" :title="card.title">{{ card.title }}</NuxtLink></h3>
+      <p v-if="card.orchestrated" class="orch" :title="card.orchestrated.why">
+        <span class="mode" :title="L.tile.orchestratedHint"><UIcon name="i-lucide-workflow" class="size-3" aria-hidden="true" />{{ L.tile.orchestrated }}</span>
+        <span v-if="card.orchestrated.phase" class="phase">{{ L.tile.phase(card.orchestrated.phase) }}</span>
+        <span v-else class="phase why">{{ card.orchestrated.why }}</span>
+      </p>
 
       <header class="top">
         <button type="button" class="id mono" :title="L.tile.copyId(card.task)" :aria-label="L.tile.copyIdAria(card.task)" @click="copyId"><span>{{ card.task }}</span><UIcon :name="copied ? 'i-lucide-check' : 'i-lucide-copy'" class="size-3 cp" /></button>
@@ -112,8 +117,8 @@ const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", 
         <span v-if="card.unread" class="m unread" :title="L.tile.unread(card.unread)"><UIcon name="i-lucide-message-circle" class="size-3.5" />{{ card.unread }}</span>
       </footer>
 
-      <div v-if="canRetry" class="retry"><CardRetryButton :task="card.task" size="xs" /><UButton v-if="closable(card) && card.blocked" :label="L.tile.close" icon="i-lucide-circle-x" color="neutral" variant="outline" size="xs" :disabled="closing" :aria-label="L.tile.closeCard(card.task)" @click="closeCard(card.task)" /><span class="why">{{ retryWhy }}</span></div>
-      <div v-if="canPlay" class="retry"><CardPlayButton :task="card.task" /></div>
+      <div v-if="canRetry" class="retry"><CardRetryButton :task="card.task" size="xs" :orchestrated="!!card.orchestrated" /><UButton v-if="closable(card) && card.blocked" :label="L.tile.close" icon="i-lucide-circle-x" color="neutral" variant="outline" size="xs" :disabled="closing" :aria-label="L.tile.closeCard(card.task)" @click="closeCard(card.task)" /><span class="why">{{ retryWhy }}</span></div>
+      <div v-if="canPlay" class="retry"><CardPlayButton :task="card.task" :orchestrated="!!card.orchestrated" /></div>
       <button v-if="closable(card) && !card.blocked" type="button" class="close" :disabled="closing" :aria-label="L.tile.closeCard(card.task)" @click="closeCard(card.task)"><UIcon name="i-lucide-circle-x" class="size-3.5" />{{ L.tile.close }}</button>
 
       <div v-if="needsYou" class="ask"><UIcon :name="card.blocker ? 'i-lucide-hand' : 'i-lucide-gavel'" class="size-4" /><span>{{ L.tile.toYouAsk(ask) }}</span><UIcon name="i-lucide-arrow-right" class="size-4 go" /></div>
@@ -123,6 +128,9 @@ const checkIcon = computed(() => ({ pass: "i-lucide-check", fail: "i-lucide-x", 
 </template>
 
 <style scoped>
+.orch { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 11.5px; color: var(--sk-ink2); min-width: 0; }
+.orch .mode { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px; background: var(--sk-sunk); color: var(--sk-ink); font-weight: 600; font-size: 11px; white-space: nowrap; }
+.orch .phase { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .card { position: relative; display: flex; gap: 10px; padding: 10px 12px; color: var(--sk-ink); transition: transform .18s cubic-bezier(.2, .8, .2, 1), box-shadow .18s; }
 .body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 7px; }
 .top { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--sk-ink2); }

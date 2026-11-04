@@ -49,7 +49,7 @@ const reframed = computed(() => awaiting.value && !validating.value && props.car
 const next = computed(() => props.detail.steps.find((s) => s.status === "planned"));
 // Le mode du board (proposition 2026-11-04-d16) : en « Les deux », Go part au défaut et un second Go part à l'autre lieu. Le board
 // Auto-amélioration seul en a un (le `where` du contexte « self ») ; une carte « À valider » n'a plus de session à placer.
-const boardWhere = computed(() => (props.card.context === "self" ? ((gw.snapshot.value?.contexts ?? []) as ProductionContextView[]).find((c) => c.id === "self")?.where : undefined));
+const boardWhere = computed(() => (props.card.context === "self" && !props.card.orchestrated ? ((gw.snapshot.value?.contexts ?? []) as ProductionContextView[]).find((c) => c.id === "self")?.where : undefined));
 const other = computed(() => (boardWhere.value?.mode === "both" && !validating.value ? (boardWhere.value.default === "local" ? "cloud" : "local") : null));
 const placeOf = (w: "local" | "cloud") => (w === "cloud" ? "dans le cloud de Claude Code" : "sur la machine");
 const thread = computed(() => threadFor(props.card.task) ?? threadFor(props.card.session ?? ""));
@@ -130,7 +130,7 @@ const qText = computed(() => (fromCore.value ? L.card.verdict.questionsNoAnswer(
         </template>
       </template>
       <template v-else-if="stopped || card.blocked || card.testQueue?.retryable">
-        <CardRetryButton :task="card.task" size="lg" />
+        <CardRetryButton :task="card.task" size="lg" :orchestrated="!!card.orchestrated" />
         <UButton v-if="closable(card) && (stopped || card.blocked)" label="Fermer" icon="i-lucide-circle-x" color="neutral" variant="outline" size="lg" :disabled="closing" :aria-label="`Fermer la carte ${card.task}`" @click="closeCard(card.task)" />
       </template>
       <UButton v-else-if="open.length && !reframing" label="Voir la question" size="lg" icon="i-lucide-message-circle-question" @click="emit('open-tab', 'questions')" />

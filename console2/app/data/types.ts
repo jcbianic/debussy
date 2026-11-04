@@ -58,6 +58,7 @@ export type Card = {
   publishPr?: { url: string }; // la PR de la carte (ADR 0011), dès qu'elle est ouverte
   landing?: { phase: "queued" | "running"; since: string }; // bin/land en file ou en cours pour la carte (`CardView.landing`) : pas une session
   scopeWait?: { session: string; since: string; text: string }; // le périmètre du builder qui attend ton verdict (`CardView.scopeWait`)
+  orchestrated?: { phase?: string; why: string; who: string; awaiting?: true; validating?: true }; // une carte orchestrée : sa phase, ce que le moteur dit d'elle (`CardView.orchestrated`, patch n° 10)
   testQueue?: CardTestQueue;  // sa suite de tests attend son tour ou s'exécute (`CardView.testQueue`)
   awaitingMerge?: true;       // à l'atterrissage, la PR attend une fusion humaine (fusion automatique désactivée)
   rev?: string;               // empreinte du contenu : le détail se recharge quand elle change

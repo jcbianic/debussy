@@ -72,6 +72,16 @@ class LandingView(View):
     since: str
 
 
+class OrchestratedView(View):
+    """Écart local n° 10 (contract/LOCAL-PATCHES.md) : une carte dont le journal est en mode orchestrated ; `phase` : la dernière du journal ; `why`, `who` :
+    ce que le moteur dit de son état ; `awaiting` : le Director est attendu (question, cadrage à trancher) ; `validating` : une demande de validation est ouverte."""
+    phase: str | None = None
+    why: str
+    who: str
+    awaiting: Literal[True] | None = None
+    validating: Literal[True] | None = None
+
+
 class CardView(View):
     context: str
     task: str
@@ -93,6 +103,7 @@ class CardView(View):
     blocked: BlockedView | None = None
     landing: LandingView | None = None   # écart local n° 3 (contract/LOCAL-PATCHES.md) : bin/land en file ou en cours pour cette carte
     scopeWait: ScopeWaitView | None = None   # écart local n° 7 (contract/LOCAL-PATCHES.md) : le périmètre que le builder d'une carte de contexte a écrit et qui attend le verdict
+    orchestrated: OrchestratedView | None = None   # écart local n° 10 (contract/LOCAL-PATCHES.md) : une carte orchestrée (mode, phase, raison)
     # testQueue : aucune source dans Guildery, jamais produit.
 
 

@@ -41,7 +41,7 @@ const state = computed(() => {
   if (c.step === "awaiting-verdict") return { label: stepLabel(c.step), since, ask: L.card.status.decide, tone: c.sinceMin >= 60 ? "late" : "human", icon: "i-lucide-gavel" };
   if (c.blocker || openQ.value) return { label: stepLabel(c.step), since, ask: L.card.status.answer, tone: "human", icon: "i-lucide-hand" };
   if (c.landing) return { label: c.landing.phase === "queued" ? L.card.status.landingQueued : L.card.status.landingRunning, since: L.card.since(short(Math.max(0, (clock.value - Date.parse(c.landing.since)) / 60_000) || 0)), ask: c.landing.phase === "queued" ? L.card.status.landingQueuedAsk : L.card.status.landingAsk, tone: "calm", icon: "i-lucide-plane-landing" };
-  return { label: stepLabel(c.step), since, ask: L.card.status.running, tone: "calm", icon: "i-lucide-loader-circle" };
+  return { label: stepLabel(c.step), since, ask: c.orchestrated?.why ?? L.card.status.running, tone: "calm", icon: "i-lucide-loader-circle" };
 });
 
 // « Où en est-on ? » : ouvre le fil de la tâche et y pose la demande de point ; la réponse de l'agent s'y affiche.
@@ -69,6 +69,8 @@ const sinceOf = (c: Card) => (c.step === "delivered" && c.deliveryMin ? L.card.d
       <button type="button" class="id mono" :title="L.tile.copyId(card.task)" :aria-label="L.tile.copyIdAria(card.task)" @click="copyId"><span>{{ card.task }}</span><UIcon :name="copied ? 'i-lucide-check' : 'i-lucide-copy'" class="size-3 cp" /></button>
       <ContextChip :context="card.context" size="md" />
       <span v-if="card.theme" class="ctx">{{ card.theme }}</span>
+      <span v-if="card.orchestrated" class="mode" :title="L.tile.orchestratedHint"><UIcon name="i-lucide-workflow" class="size-3.5" aria-hidden="true" />{{ L.tile.orchestrated }}</span>
+      <span v-if="card.orchestrated?.phase" class="phase">{{ L.tile.phase(card.orchestrated.phase) }}</span>
 
       <nav v-if="near" class="nav" :aria-label="L.card.near">
         <UTooltip :text="L.card.prev" :kbds="['k']"><UButton icon="i-lucide-chevron-left" color="neutral" variant="ghost" size="xs" :aria-label="L.card.prev" :disabled="!siblings.prev" @click="go(siblings.prev)" /></UTooltip>
@@ -113,6 +115,8 @@ const sinceOf = (c: Card) => (c.step === "delivered" && c.deliveryMin ? L.card.d
 .head { display: flex; flex-direction: column; gap: 12px; }
 .idrow { display: flex; align-items: center; gap: 12px; font-size: 12.5px; color: var(--sk-ink2); min-height: 28px; }
 .id { display: inline-flex; align-items: center; gap: 5px; padding: 1px 6px; border: 0; border-radius: 3px; background: var(--sk-ink); color: var(--sk-ground); font-size: 12px; font-weight: 600; letter-spacing: .04em; cursor: copy; }
+.mode { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; background: var(--sk-sunk); color: var(--sk-ink); font-weight: 600; font-size: 12px; white-space: nowrap; }
+.phase { color: var(--sk-ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .id .cp { opacity: .55; } .id:hover .cp, .id:focus-visible .cp { opacity: 1; }
 html[data-skin="partition"] .id { background: transparent; color: var(--sk-ink2); padding: 0 2px; }
 .nav { margin-left: auto; display: flex; align-items: center; gap: 2px; }

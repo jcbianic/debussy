@@ -17,6 +17,7 @@ export type ExchangeRow = {
   answer?: ExchangeAnswerView;
   about?: { text: string; label?: string };   // pour une réponse : la question posée et le libellé de l'option choisie
   proof?: ExchangeProofRow;
+  closed: string[];   // les questions d'un cadrage restées sans réponse, que le Go a tranché (ou qu'un nouveau cadrage remplace) : aucun geste
   awaiting: boolean;   // ce qui attend le Director : une question ouverte, une demande de validation, un cadrage à trancher
 };
 
@@ -40,17 +41,19 @@ export function rowsOf(x: ExchangesView | undefined, task: string): ExchangeRow[
     let about: ExchangeRow["about"];
     const q = e.answer?.question ? asked.get(e.answer.question) : undefined;
     if (q) about = { text: q.text, ...(e.answer?.optionId ? { label: q.options.find((o) => o.id === e.answer!.optionId)?.label } : {}) };
-    const awaiting = asks.some((a) => a.status === "open") || (e.kind === "frame" && i === lastFrame && x.awaiting && !decided);
+    // Les questions d'un cadrage que le Go (ou un Ajuster, un Rejeter) a tranché, ou qu'un cadrage plus récent remplace, ne se répondent plus.
+    const closed = e.kind === "frame" && (decided || i < lastFrame) ? asks.filter((a) => a.status === "open").map((a) => a.id) : [];
+    const awaiting = asks.some((a) => a.status === "open" && !closed.includes(a.id)) || (e.kind === "frame" && i === lastFrame && x.awaiting && !decided);
     return [{
       id: e.id, at: e.at, side: SIDE[e.from], from: e.from, kind: e.kind,
       ...(e.say ? { say: e.say } : {}), ...(e.title ? { title: e.title } : {}),
       ...(e.text ? { text: e.text } : e.label ? { text: e.label } : {}),
-      asks, ...(e.answer ? { answer: e.answer } : {}), ...(about ? { about } : {}), ...(proof ? { proof } : {}), awaiting,
+      asks, closed, ...(e.answer ? { answer: e.answer } : {}), ...(about ? { about } : {}), ...(proof ? { proof } : {}), awaiting,
     }];
   });
 }
 
 // Les questions encore ouvertes, validations comprises.
-export const openAsks = (rows: ExchangeRow[]): ExchangeAskView[] => rows.flatMap((r) => r.asks).filter((a) => a.status === "open");
+export const openAsks = (rows: ExchangeRow[]): ExchangeAskView[] => rows.flatMap((r) => r.asks.filter((a) => a.status === "open" && !r.closed.includes(a.id)));
 // La zone de réponse libre : ouverte seulement si la carte attend le Director ET que la passerelle sait recevoir le geste (commit suivant).
 export const canAnswer = (x: ExchangesView | undefined, served: boolean): boolean => !!x && x.awaiting && served;

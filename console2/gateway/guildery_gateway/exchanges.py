@@ -50,6 +50,17 @@ def fingerprint(task: str) -> tuple | None:
     return (st.st_mtime_ns, st.st_size)
 
 
+def options_of(task: str, qid: str) -> set[str] | None:
+    """Les options de la question `qid` d'une carte orchestrée : celles de sa dernière `ask` (hors demande de validation), sinon celles de sa question du
+    cadrage ; None si aucune ne la connaît (le journal la refusera)."""
+    entries = thread_of(task) or []
+    asks = [e for e in entries if e.get("kind") == "ask" and e.get("id") == qid and not e.get("validate")]
+    if asks:
+        return {o["id"] for o in asks[-1]["options"]}
+    q = next((x for x in detail.framed_questions(task) if x["id"] == qid), None)
+    return {o["id"] for o in q["options"]} if q else None
+
+
 def journal_answers(entries: list[dict]) -> dict[str, dict]:
     """La dernière réponse du Director à chaque question (cadrage ou ask), lue des lignes `answer{question}` : {qid: {optionId?, text?, at}}."""
     out: dict[str, dict] = {}

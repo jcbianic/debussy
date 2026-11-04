@@ -131,7 +131,6 @@ def test_reject_is_close(client):
 
 # ── ce que la passerelle ne sert pas ──
 @pytest.mark.parametrize("command", [
-    {"kind": "message", "task": A1, "text": "t"},
     {"kind": "clarify", "task": A1, "question": "q", "text": "t"}, {"kind": "quota-refresh"}, {"kind": "nimportequoi"}, {},
 ])
 def test_any_other_command_is_unsupported(client, command):
@@ -253,7 +252,7 @@ def test_retry_names_one_task_and_an_unknown_one_is_refused_without_writing(clie
 # ── accès ──
 def test_capabilities_announce_what_is_served_and_only_that(client):
     caps = client.get("/api/state").json()["capabilities"]
-    assert caps == ["verdict", "close", "problem", "later", "comment", "retry", "answer"]
+    assert caps == ["verdict", "close", "problem", "later", "comment", "retry", "answer", "message"]
 
 
 def test_lan_client_through_the_console_is_allowed(client):

@@ -1,0 +1,149 @@
+"""Les gestes du Director sur une carte orchestrée (MAPPING.md § 29) : la réponse à une question ouverte (cadrage ou `card ask` en construction),
+le verdict d'une demande de validation, le message libre (`message`), tous écrits dans le journal de la carte ; `message` refusé sur une carte classique."""
+import json
+
+import pytest
+from conftest import DAY, HOME, proposal
+from test_card_exchanges import ID, CLASSIC, JOURNAL, QUESTIONS, ask, full, line, write   # noqa: F401 (fixtures)
+from test_commands import gw, post, signed_in, tree, wakes, written   # noqa: F401 (fixtures)
+
+
+@pytest.fixture(autouse=True)
+def cards():
+    proposal(ID, "Carte orchestrée", questions=QUESTIONS)
+    proposal(CLASSIC, "Carte classique")
+    yield
+    for p in (JOURNAL, HOME / f"runtime/cards/{ID}.retry", HOME / "memory/log/cards" / f"{CLASSIC}.jsonl", HOME / f"memory/log/proposals/{ID}.json", HOME / f"memory/log/proposals/{CLASSIC}.json"):
+        p.unlink(missing_ok=True)
+
+
+def lines():
+    return [json.loads(x) for x in JOURNAL.read_text().splitlines()]
+
+
+def framed():
+    write(line(0, "armed", "engine", mode="orchestrated", idea="Une idée", context=""),
+          line(2, "frame", file=f"memory/log/proposals/{ID}.json", title="Cadrage", questions=["f1", "f2"]))
+
+
+def building_with_ask(validate=False):
+    write(line(0, "armed", "engine", mode="orchestrated", idea="Une idée", context=""),
+          line(2, "frame", file=f"memory/log/proposals/{ID}.json", title="Cadrage", questions=["f1", "f2"]),
+          line(3, "answer", "director", verdict="go"),
+          line(4, "ask", **ask("q1", validate)))
+
+
+def test_the_option_of_a_framing_question_is_a_journal_line(wakes):   # noqa: F811
+    framed()
+    r = post(gw(), {"kind": "answer", "task": ID, "question": "f1", "optionId": "b"})
+    assert r.status_code == 200, r.text
+    assert {k: lines()[-1][k] for k in ("kind", "from", "question", "option")} == {"kind": "answer", "from": "director", "question": "f1", "option": "b"}
+    assert written() == [] and wakes == [1]
+
+
+def test_the_option_of_an_ask_during_the_build_is_a_journal_line_at_any_stage(wakes):   # noqa: F811
+    building_with_ask()
+    r = post(gw(), {"kind": "answer", "task": ID, "question": "q1", "optionId": "b"})
+    assert r.status_code == 200, r.text
+    assert (lines()[-1]["question"], lines()[-1]["option"]) == ("q1", "b") and written() == [] and wakes == [1]
+    again = post(gw(), {"kind": "answer", "task": ID, "question": "q1", "optionId": "a"})
+    assert again.status_code == 409 and len(lines()) == 5   # déjà répondue : le journal le dit, rien d'écrit
+
+
+def test_an_unknown_question_or_option_of_an_orchestrated_card_is_refused_and_writes_nothing(wakes):   # noqa: F811
+    building_with_ask()
+    n = len(lines())
+    assert post(gw(), {"kind": "answer", "task": ID, "question": "q9", "optionId": "a"}).status_code in (400, 409)
+    r = post(gw(), {"kind": "answer", "task": ID, "question": "q1", "optionId": "zzz"})
+    assert r.status_code == 400 and r.json()["error"]["field"] == "optionId" and len(lines()) == n and wakes == []
+
+
+def test_a_validation_request_is_answered_by_the_verdict_gesture(wakes):   # noqa: F811
+    building_with_ask(validate=True)
+    r = post(gw(), {"kind": "verdict", "task": ID, "verdict": "validate"})
+    assert r.status_code == 200, r.text
+    assert lines()[-1]["verdict"] == "validate" and lines()[-1]["from"] == "director" and written() == []
+
+
+def test_a_validation_refused_needs_its_note(wakes):   # noqa: F811
+    building_with_ask(validate=True)
+    assert post(gw(), {"kind": "verdict", "task": ID, "verdict": "adjust"}).status_code == 400
+    r = post(gw(), {"kind": "verdict", "task": ID, "verdict": "adjust", "note": "le texte déborde"})
+    assert r.status_code == 200, r.text
+    assert (lines()[-1]["verdict"], lines()[-1]["text"]) == ("refuse", "le texte déborde")
+
+
+def test_a_free_message_is_a_text_only_answer_line(wakes):   # noqa: F811
+    full()
+    r = post(gw(), {"kind": "message", "task": ID, "text": "  Regarde aussi le mobile.  "})
+    assert r.status_code == 200 and r.json()["task"] == ID, r.text
+    last = lines()[-1]
+    assert (last["kind"], last["from"], last["text"]) == ("answer", "director", "Regarde aussi le mobile.")
+    assert not {"verdict", "question", "option"} & set(last) and written() == [] and wakes == [1]
+
+
+def test_a_message_on_a_classic_card_is_a_conflict_and_writes_nothing(wakes):   # noqa: F811
+    r = post(gw(), {"kind": "message", "task": CLASSIC, "text": "bonjour"})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "conflict"
+    assert written() == [] and not (HOME / "memory/log/cards" / f"{CLASSIC}.jsonl").exists() and wakes == []
+
+
+def test_a_message_is_checked_before_any_write(wakes):   # noqa: F811
+    full()
+    n = len(lines())
+    assert post(gw(), {"kind": "message", "task": ID, "text": "  "}).status_code == 400
+    assert post(gw(), {"kind": "message", "task": ID, "text": "x" * 3001}).status_code == 400
+    assert post(gw(), {"kind": "message", "task": ID, "text": "ok", "extra": 1}).status_code == 400
+    assert post(gw(), {"kind": "message", "task": "inconnue-1", "text": "ok"}).status_code == 400
+    assert len(lines()) == n and wakes == []
+
+
+def test_a_message_on_a_closed_card_is_a_conflict(wakes):   # noqa: F811
+    full()
+    with JOURNAL.open("a") as f:
+        f.write(line(20, "answer", "director", verdict="close") + "\n")
+    n = len(lines())
+    assert post(gw(), {"kind": "message", "task": ID, "text": "trop tard"}).status_code == 409 and len(lines()) == n
+
+
+def test_the_message_capability_is_served(client):
+    assert "message" in client.get("/api/state").json()["capabilities"]
+
+
+def view(task):
+    return next(c for c in gw().get("/api/state").json()["cards"] if c["task"] == task)
+
+
+def test_an_orchestrated_card_says_its_mode_phase_and_reason_and_a_classic_one_does_not(wakes):   # noqa: F811
+    full()
+    v = view(ID)
+    assert v["orchestrated"]["phase"] == "Preuves" and v["orchestrated"]["why"] and v["orchestrated"]["who"]
+    assert "validating" not in v["orchestrated"]
+    assert "orchestrated" not in view(CLASSIC)
+
+
+def test_a_validation_request_marks_the_card_validating(wakes):   # noqa: F811
+    building_with_ask(validate=True)
+    v = view(ID)
+    assert v["orchestrated"]["validating"] is True and v["step"] == "validation"
+
+
+def test_the_step_of_an_orchestrated_card_is_the_engines_and_ready_means_landing(wakes):   # noqa: F811
+    building_with_ask()
+    assert view(ID)["step"] in ("building", "go-sent")
+    write(line(0, "armed", "engine", mode="orchestrated", idea="Une idée", context=""),
+          line(3, "answer", "director", verdict="go"),
+          line(4, "build", worktree=".worktrees/improve-x", branch="improve-x"),
+          line(5, "ready"))
+    assert view(ID)["step"] == "landing"
+
+
+def test_a_stalled_orchestrated_card_is_blocked_so_that_relancer_shows_and_it_asks_the_tick(wakes):   # noqa: F811
+    building_with_ask()
+    write(line(0, "armed", "engine", mode="orchestrated", idea="Une idée", context=""),
+          line(3, "answer", "director", verdict="go"))   # a Go and no session of card-<id>: stalled
+    v = view(ID)
+    assert v["blocked"]["reason"].startswith("calée") and v["blocked"]["kind"] == "delivery"
+    r = post(gw(), {"kind": "retry", "task": ID})
+    assert r.status_code == 200, r.text
+    assert (HOME / f"runtime/cards/{ID}.retry").is_file() and written() == [] and wakes == [1]

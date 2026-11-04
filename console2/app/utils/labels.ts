@@ -63,6 +63,7 @@ export const L = {
   },
 
   tile: {
+    orchestrated: "Orchestrée", orchestratedHint: "Carte orchestrée : une seule session, l'orchestrateur, la conduit et te parle dans l'onglet Échanges", phase: (p: string) => `Phase : ${p}`,
     copyId: (id: string) => `Copier ${id}`, copyIdAria: (id: string) => `Copier l'identifiant ${id}`, copied: (id: string) => `Identifiant ${id} copié`,
     expand: "Déplier la carte", fold: "Replier la carte", close: "Fermer", closeCard: (id: string) => `Fermer la carte ${id}`,
     running: "En cours", idle: "À l'arrêt · aucune session", idleShort: "à l'arrêt", idleHint: "Étape active, aucune session ne tourne",
@@ -100,15 +101,19 @@ export const L = {
     thread: { intro: "Le fil de la tâche : tes messages, tes réponses et ce que le moteur en a fait.", introReadOnly: "Le fil de la tâche : l'idée, les réponses du cadreur et tes verdicts. Il se lit ici ; ce cœur ne reçoit pas de message sur une carte." },
     postmortem: { readOnly: "Aucun post-mortem n'est écrit : ce cœur ne sait pas en recevoir. Ce qu'il mesure est ci-dessus." },
     exchanges: {
-      intro: "Le fil de la carte : ce que son orchestrateur te dit et te demande, ce que tu as répondu, les preuves déposées. Il se lit ici.",
+      intro: "Le fil de la carte : ce que son orchestrateur te dit et te demande, ce que tu as répondu, les preuves déposées. Tu y réponds aussi, d'un clic ou par écrit.",
       say: { update: "Avancement", plan: "Plan", cadrage: "Cadrage" } as Record<string, string>,
       from: { orchestrator: "Orchestrateur", director: "Toi", engine: "Moteur" } as Record<string, string>,
-      armed: "Idée reçue", framed: "Cadrage déposé", ask: "Question", validate: "Demande de validation", recommended: "recommandé", answered: "répondu",
+      armed: "Idée reçue", framed: "Cadrage déposé", ask: "Question", validate: "Demande de validation", recommended: "recommandé", answered: "répondu", closedAsk: "tranchée par le Go",
       awaiting: "à toi", awaitingFrame: "Ton verdict est attendu : Go, Ajuster ou Rejeter dans la barre du bas.", answerOf: "Ta réponse",
       phase: "Phase", ready: "Prête : le tick la lande", blocked: "Bloquée", build: "Worktree créé", proof: "Preuve déposée", note: "Note de preuve",
       noPhase: "Aucune phase", openProof: "Ouvrir", alt: (name: string) => `Preuve : ${name}`, none: "Le journal de la carte est vide.",
-      replyLabel: "Répondre à l'orchestrateur", replyHint: "La réponse libre et les réponses en un clic arrivent avec la passerelle des cartes orchestrées : pour l'instant, le fil se lit seulement.",
-      send: "Envoyer", precise: "Préciser", validateHint: "Valider ou refuser se fera ici ; en attendant, les verdicts sont dans la barre du bas.",
+      replyLabel: "Écrire à l'orchestrateur", replyHint: "Choisis une option ci-dessus, ou écris-lui librement : il te lit à sa prochaine reprise.",
+      replyClosed: "La carte est fermée : l'orchestrateur ne lit plus rien.", replyOff: "Ce cœur ne reçoit pas de message pour cette carte.",
+      send: "Envoyer", precise: "Préciser", validateHint: "Valide ou refuse le changement livré.",
+      validateBtn: "Valider", refuse: "Refuser", refuseNote: "Dis pourquoi tu refuses (l'orchestrateur le reçoit).", refuseConfirm: "Confirmer le refus", cancel: "Annuler",
+      sent: "Envoyé à l'orchestrateur", sentWhy: "il reprend à la prochaine passe du tick (au plus une minute)", notSent: "Non envoyé",
+      resumeWhy: "L'orchestrateur reprend à la prochaine passe du tick (au plus une minute)", validated: "Validation donnée", refused: "Refus envoyé",
     },
     proto: { intro: "Les écrans proposés, avant le Go : ce que la carte doit donner à voir.", alt: (name: string) => `Prototype : ${name}` },
     deliverables: {
