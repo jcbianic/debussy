@@ -96,8 +96,12 @@ department's relayed by the maestro (its `from:`), with a request to frame it.
 1. Read the idea, then what grounds it: the event log (`memory/log/events/`),
    journals and `daily/` `weekly/` reviews, `python3 bin/lib/ux.py stats <today> 7`
    for a console idea, and the files it would touch.
-2. **Unclear?** Ask your clarifying questions in the thread and stop; he answers
-   there and you resume. Don't frame a guess.
+2. **Unclear?** When the doubt is a choice between a few readings (scope, where
+   on the screen, which of two behaviours), frame your recommended reading and
+   put the choice in `questions` (below): he answers it in one click on the
+   card, and you reframe. Ask in prose in the thread and stop only when you
+   cannot frame any reading at all (the idea is too vague to name its files).
+   Don't frame a guess without saying it is one: a guess is a question.
 3. Otherwise write `memory/log/proposals/<id>.json`, valid JSON, **exactly one**
    proposal, the same id:
 ```json
@@ -117,9 +121,19 @@ department's relayed by the maestro (its `from:`), with a request to frame it.
    "theme": "<required: the id of one theme of operating/improvement-themes.json>",
    "scope": "instance | core | module:<id>",
    "origin": "<only for a department's idea: its id in departments/roster.json>",
-   "proof": {"types": ["tests-guildery", "smoke"], "screens": []}
+   "proof": {"types": ["tests-guildery", "smoke"], "screens": []},
+   "questions": [{"id": "portee", "text": "<the question, ≤ 300 chars>", "context": "<optional, ≤ 300>",
+                  "options": [{"id": "a", "label": "<≤ 120>", "hint": "<optional, ≤ 200>"}, {"id": "b", "label": "…"}],
+                  "recommendation": {"option": "a", "why": "<≤ 220 chars>"}}]
  }]}
 ```
+   `questions` (optional): 1 to 3, each with 2 to 4 options and your
+   recommendation, which is the reading the rest of the card frames (a Go
+   without an answer takes it). Ids `[a-z0-9][a-z0-9_-]{0,31}`, never reused
+   for another question of the same card. Only in an idea's own file
+   (`<id>.json`): the console serves them from there, the answer arriving
+   in the thread (§ Answer to a question). A free-text worry with no options
+   is not a question: say it in `risk`, or ask in the thread.
    `kind: "ux"` = a change to the console v2 (`console2/`, its gateway
    `console2/gateway/`), else `process`. The v1 (`bin/console`,
    `bridge/console/`) is on ice: never in `files`, unless the Director asked
@@ -168,8 +182,9 @@ department's relayed by the maestro (its `from:`), with a request to frame it.
    `change` says what changes, not how: the how is the Go session's, which
    reads the files. Before you reply, `python3 bin/lib/framing_check.py
    <file>` exits 0 (problem ≤ 300, 2 to 4 evidence lines ≤ 220, change ≤ 400,
-   expected_effect ≤ 200, risk ≤ 250 characters); exit 1 prints the fields to
-   shorten: shorten them and run it again.
+   expected_effect ≤ 200, risk ≤ 250 characters; `questions` as above); exit 1
+   prints the fields to fix: fix them and run it again. A malformed
+   `questions` is never shown on the card.
    `origin`: an idea that comes from a department, relayed by the maestro or
    not, carries `"origin": "<id>"`, that department's id in
    `departments/roster.json` (`air`, `marketing`…), even when `source` stays
@@ -191,6 +206,16 @@ your proposal (in a weekly file, no line with its id; the other proposals
 stay as they are). Reply in the
 thread, in French, ≤ 3 lines: what changed. Still unclear: ask in the thread.
 Valid JSON or nothing: re-read the file after writing.
+
+## Answer to a question
+A message `to: ops`, `thread: proposal-<id>`, `question: <qid>`, `answer:
+<option id>` (or `answer: text`, his words after « Précision : ») is the
+Director's answer to one of the card's `questions`, given on the card. It is
+not a verdict: the card still waits for his. **Reframe in place, same id**, as
+§ Reframe says: every field redone to follow his answer, that question removed
+from `questions` (the others stay, open), `framed_at` today, `framing_check.py`
+green. Reply in the thread, in French, ≤ 3 lines: what his answer changed.
+His answer opens a new doubt: a new question, a new id.
 
 ## Revue d'une PR d'instance
 A message `from: instance-prs`, `to: ops`, `thread: proposal-<YYYY-MM-DD>-pr<N>`,

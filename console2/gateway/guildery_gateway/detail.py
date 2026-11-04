@@ -3,10 +3,13 @@ tirés des instants de improvements() et des sessions `improve-<id>`), la descri
 et un journal des faits datés (dont le `why` de la v1 pour l'étape courante). `usage` : les jetons et le coût des sessions qui
 les ont dans leur enregistrement (MAPPING.md § 10, ligne 25). `diff` : celui de la branche de la carte tant qu'elle se construit ou attend
 sa validation, celui des commits atterris une fois livrée (diffs.py) ; `comments` : les retours envoyés sur ce diff (MAPPING.md § 12, lignes
-19 et 29). Absent : questions, pistes, preuves (`unavailable` le dit).
+19 et 29) ; `questions` : celles du fichier de cadrage, leur réponse lue du fil de la carte (MAPPING.md § 12, ligne 28). Absent : pistes,
+preuves (`unavailable` le dit).
 """
 from __future__ import annotations
 
+import importlib.util
+import json
 import re
 from datetime import datetime, timezone
 
@@ -15,8 +18,9 @@ from . import metrics as metrics_mod
 from . import thread as thread_mod
 from . import sessions as sess_mod
 from .clock import iso, utc
+from .paths import CODE_ROOT, state_home
 from .models import (
-    BuildIterationView, CardDetailView, CardJournalEntryView, CardSessionsView, CardStepView, CardUsageView, CardView, DeliveryDetailView,
+    BuildIterationView, CardDetailView, CardQuestionView, QuestionAnswerView, QuestionOptionView, QuestionRecommendationView, CardJournalEntryView, CardSessionsView, CardStepView, CardUsageView, CardView, DeliveryDetailView,
     ModelUsageView, ProofKeyView, ProofVariantView, SessionNodeView, PostmortemView, StepPassView, StoppedDetailView, UsageView, VisualView,
 )
 from .steps import BUILDING, CLOSED, DELIVERED, FRAMING, GO_SENT, LANDING, STEP_LABEL, STEPS, VALIDATION, VERDICT, entered_at, step_of
@@ -200,6 +204,57 @@ def _usage(nodes: list[SessionNodeView], steps: list[CardStepView]) -> CardUsage
     return CardUsageView(total=_sum(list(by.values())), bySession=by)
 
 
+def _framing_check():
+    """bin/lib/framing_check.py, la seule règle d'une `questions` bien formée (AIOps la passe avant d'écrire son cadrage)."""
+    spec = importlib.util.spec_from_file_location("framing_check", CODE_ROOT / "bin/lib/framing_check.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+FRAMING_CHECK = _framing_check()
+PRECISION = re.compile(r"\n\nPrécision : (.*)\Z", re.S)   # le texte libre du Director, en fin de message (commands.answer_message)
+
+
+def framed_questions(task: str) -> list[dict]:
+    """Les `questions` du cadrage de la carte (memory/log/proposals/<id>.json, le fichier d'une idée), telles qu'écrites ; [] sans fichier,
+    sans questions ou si framing_check les refuse (une question mal formée n'est jamais servie : la fiche reste lisible)."""
+    try:
+        doc = json.loads((state_home() / "memory/log/proposals" / f"{task}.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    p = next((x for x in (doc.get("proposals") or [] if isinstance(doc, dict) else []) if isinstance(x, dict) and x.get("id") == task), None)
+    qs = (p or {}).get("questions")
+    return qs if qs and not FRAMING_CHECK.question_faults(qs) else []
+
+
+def answers_of(msgs: list[dict]) -> dict[str, dict]:
+    """La dernière réponse du Director à chaque question, lue du fil de la carte : un message `question: <id>`, `answer: <option>|text`
+    (commands.send_answer). {question: {optionId?, text?, at}}."""
+    out: dict[str, dict] = {}
+    for m in msgs:
+        if m.get("who") != "director" or m.get("proposal") or not m.get("question") or not (at := utc(m.get("at"))):
+            continue
+        hit = PRECISION.search(m.get("body") or "")
+        out[m["question"]] = {"optionId": m["answer"] if m.get("answer") and m["answer"] != "text" else None,
+                              "text": hit[1].strip() if hit and hit[1].strip() else None, "at": at}
+    return out
+
+
+def questions_of(task: str, msgs: list[dict], version: int) -> list[CardQuestionView] | None:
+    """Les questions du cadrage, chacune « answered » dès qu'une réponse du Director est dans le fil ; None sans question."""
+    got = answers_of(msgs)
+    out = []
+    for q in framed_questions(task):
+        a = got.get(q["id"])
+        out.append(CardQuestionView(
+            id=q["id"], text=q["text"].strip(), context=(q.get("context") or "").strip() or None,
+            options=[QuestionOptionView(id=o["id"], label=o["label"].strip(), hint=(o.get("hint") or "").strip() or None) for o in q["options"]],
+            recommendation=QuestionRecommendationView(optionId=q["recommendation"]["option"], why=q["recommendation"]["why"].strip()),
+            status="answered" if a else "open", answer=QuestionAnswerView(**a) if a else None, asAtVersion=version))
+    return out or None
+
+
 _SHOT = r"-(?P<screen>[a-z0-9][a-z0-9-]*?)(?:-(?P<device>mobile|desktop))?-(?P<side>avant|apres)\.[a-z0-9]+$"
 
 
@@ -243,6 +298,7 @@ def card_detail(raw: dict, sess: list[dict], card: CardView, msgs: list[dict] | 
         task=raw["id"], rev=card.rev or "", at=iso(now), description=card.description, deliveryMs=card.deliveryMs,
         steps=steps, journal=_journal(raw, runs, cur, evs), delivery=_delivery(raw, runs, evs),
         thread=thread_mod.entries(msgs or []) or None,
+        questions=questions_of(raw["id"], msgs or [], card.framing.version if card.framing else 1),
         diff=diff, comments=diffs.comments_of(raw["id"], runs), metrics=metrics_mod.metrics_of(raw, runs, diff if diff and diff.source == "landed" else None, cards or [raw], sess), visual=visual_of(raw), postmortem=_postmortem(raw, runs, card),
         sessions=CardSessionsView(nodes=nodes, edges=[]), usage=usage,
     )

@@ -40,10 +40,10 @@ def test_steps_and_cards_follow_the_v1_stages(client):
 
 def test_nothing_absent_is_made_up(client):
     s = client.get("/api/state").json()
-    assert s["capabilities"] == ["verdict", "close", "problem", "later", "comment", "retry"]   # commands.SERVED
+    assert s["capabilities"] == ["verdict", "close", "problem", "later", "comment", "retry", "answer"]   # commands.SERVED
     assert s["sessionsRunning"] == 1 and s["sessionsWhere"] == {"local": 1, "cloud": 0}   # la session du governor n'est pas comptée
     assert "sessions" not in s["unavailable"]
-    for k in ("conversations", "contexts", "agents-switch", "card-questions", "settings-write"):
+    for k in ("conversations", "contexts", "agents-switch", "card-pistes", "settings-write"):
         assert k in s["unavailable"]
     # Une fonctionnalité des Réglages ne vaut que nommée dans `features` (providesFeature) : settings-read l'est, et n'est plus indisponible.
     assert "settings-read" in s["features"] and "settings-read" not in s["unavailable"]

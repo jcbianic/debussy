@@ -34,8 +34,8 @@ from .steps import STEPS, entered_at, pr_of, step_of
 SELF = "self"
 UNSORTED = "À classer"   # le mot de la v1 pour une carte sans thème (bridge/console/selfimprove.js) ; sans lui, la console devine un sujet d'après le titre
 # Ce que cette passerelle sert (le reste de FUTURE_FEATURES est `unavailable`). A4 y ajoute ce qu'il sert.
-PRODUCED: set[str] = {"themes", "host", "sessions", "card-diff", "card-comments", "card-thread", "card-metrics", "card-visual", "card-postmortem", "card-usage", "consumption", "settings-read"}
-CAPABILITIES: list[str] = list(commands.SERVED)   # ce que commands.py sert (verdict, close, problem, later, comment, retry) ; tout autre kind répond « unsupported »
+PRODUCED: set[str] = {"themes", "host", "sessions", "card-diff", "card-comments", "card-thread", "card-metrics", "card-visual", "card-postmortem", "card-usage", "card-questions", "consumption", "settings-read"}
+CAPABILITIES: list[str] = list(commands.SERVED)   # ce que commands.py sert (verdict, close, problem, later, comment, retry, answer) ; tout autre kind répond « unsupported »
 BRAND_ICON = "/api/brand/icon"   # servi par app.py : le logo de la v1
 DEFAULT_ICON = "/debussy.svg"    # servi par la console : l'icône de Debussy
 PNG = b"\x89PNG\r\n\x1a\n"

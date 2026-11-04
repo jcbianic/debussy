@@ -442,6 +442,36 @@ class DiffCommentView(View):
     consumedIteration: int | None = None
 
 
+class QuestionOptionView(View):
+    """contract/interactions.ts QuestionOptionView : une option du cadrage (`origin` : jamais, la v1 n'a pas de tour de discussion)."""
+    id: str
+    label: str
+    hint: str | None = None
+
+
+class QuestionRecommendationView(View):
+    optionId: str
+    why: str
+
+
+class QuestionAnswerView(View):
+    optionId: str | None = None
+    text: str | None = None
+    at: str
+
+
+class CardQuestionView(View):
+    """contract/interactions.ts CardQuestionView : une question du cadrage (detail.questions_of). `turns` : pas servi (`clarify` ne l'est pas)."""
+    id: str
+    text: str
+    context: str | None = None
+    options: list[QuestionOptionView]
+    recommendation: QuestionRecommendationView
+    status: Literal["open", "answered"]
+    answer: QuestionAnswerView | None = None
+    asAtVersion: int
+
+
 class ThreadEntryView(View):
     id: str
     at: str
@@ -513,6 +543,7 @@ class CardDetailView(View):
     visual: VisualView | None = None
     postmortem: PostmortemView | None = None
     thread: list[ThreadEntryView] | None = None
+    questions: list[CardQuestionView] | None = None
     usage: CardUsageView | None = None
 
 

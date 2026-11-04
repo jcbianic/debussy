@@ -6,7 +6,8 @@ Debussy vers le service et son refus vers un reçu.
 Mapping (MAPPING.md §§ 4, 12, 14 et 19) : validate -> go, adjust -> reframe (note obligatoire), reject et close -> close, later -> later (note facultative) ; problem -> ProposalFlow.idea ;
 comment -> `bin/guildery tell <dernière session improve-<id>>` (en file si elle tourne, sinon une reprise), les retours en bloquants, puis gardés (diffs.record_comments).
 `retry` (le « play » d'une carte) -> ProposalFlow.advance : une idée que personne ne cadre repart chez AIOps, un Go sans session est confié au maestro.
-Hors de ce périmètre, « unsupported » (toute autre commande).
+`answer` (une question du cadrage, d'un clic) -> un message `to: ops` dans le fil proposal-<id> (`question`, `answer`), AIOps recadre (MAPPING.md § 14c).
+Hors de ce périmètre (`clarify` compris), « unsupported » (toute autre commande).
 
 Contrôle d'accès : l'IP du client RÉEL (relayée par la console Nuxt dans X-Guildery-Client-Ip, crue seulement si le pair
 direct est loopback) doit être locale (loopback ou LAN_NET) ou un appareil autorisé quand l'accès distant est ouvert
@@ -21,6 +22,7 @@ import os
 import re
 import secrets
 import subprocess
+import threading
 from datetime import datetime, timezone
 from typing import Any
 
@@ -28,19 +30,23 @@ from guildery.service.proposal_flow import FlowRefused
 
 from guildery.repository.state_store import StateStore
 
-from . import auth, diffs, flow, journal, production
+from . import auth, detail, diffs, flow, journal, production
+from . import mail as mail_mod
 from . import sessions as sess_mod
+from . import thread as thread_mod
 from .paths import state_home
 
 CLIENT_IP_HEADER = "x-guildery-client-ip"
 MAX_BODY = 32768                     # octets : un message de 4000 caractères tient dans ce plafond, même échappé en \uXXXX (6 octets chacun)
 MAX_NOTE = 2000                      # contract.ts MAX_DESCRIPTION (la description d'une idée a le même plafond)
-SERVED = ("verdict", "close", "problem", "later", "comment", "retry")   # Snapshot.capabilities
+SERVED = ("verdict", "close", "problem", "later", "comment", "retry", "answer")   # Snapshot.capabilities
 MAX_COMMENTS, MAX_FILE, MAX_HUNK, MAX_LINE = 50, 512, 10_000, 100_000   # contract.ts (un lot de retours sur le diff)
 TELL_TIMEOUT_S = 60
 TASK = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$", re.I)   # contract.ts TASK
 VERDICTS = {"validate": "go", "adjust": "reframe", "reject": "close", "later": "later"}   # `later` : écart local du contrat (contract/LOCAL-PATCHES.md)
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
+ITEM = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$", re.I)   # contract.ts ITEM (une question, une option)
+_answer_lock = threading.Lock()   # la garde « déjà répondue » et l'écriture, d'un tenant : un double clic n'écrit qu'une fois
 
 # Les refus de act() de la v1 sont des ValueError dont le message est celui de la v1 (affiché tel quel) : les commandes `release-*` passent encore par elle.
 V1_REFUSALS = (   # (début du message, code, champ)
@@ -147,6 +153,62 @@ def parse_problem(raw: dict) -> str:
     if not isinstance(ctx, str) or ctx not in {c.id for c in production.declared()}:
         raise Refused(400, refusal("invalid", "contexte inconnu : « self » ou un contexte déclaré par l'instance (contexts/<id>.json)", "context"))
     return text.strip(), ctx
+
+
+def parse_answer(raw: dict) -> tuple[str, str, str | None, str | None]:
+    """(tâche, question, option, texte) d'une commande `answer`, validée comme contract.ts : une option, un texte, ou les deux."""
+    extra = sorted(set(raw) - {"kind", "task", "question", "optionId", "text"})
+    if extra:
+        raise Refused(400, refusal("invalid", f"champ inconnu : {extra[0]}", extra[0]))
+    task = _task(raw)
+    for name in ("question", "optionId"):
+        v = raw.get(name)
+        if (name == "question" or v is not None) and (not isinstance(v, str) or not ITEM.match(v)):
+            raise Refused(400, refusal("invalid", f"{name} : identifiant invalide", name))
+    text = raw.get("text")
+    if text is not None and (not isinstance(text, str) or not text.strip()):
+        raise Refused(400, refusal("invalid", "text : texte vide", "text"))
+    if text is not None and len(text.strip()) > MAX_NOTE:
+        raise Refused(400, refusal("invalid", f"text : texte de {MAX_NOTE} caractères au plus", "text"))
+    if raw.get("optionId") is None and text is None:
+        raise Refused(400, refusal("invalid", "une réponse demande une option ou un texte", "optionId"))
+    return task, raw["question"], raw.get("optionId"), text.strip() if text else None
+
+
+def answer_message(task: str, q: dict, option: str | None, text: str | None) -> str:
+    """Le message à AIOps : la question, l'option choisie, la consigne ; le texte libre en dernier (detail.PRECISION le relit)."""
+    label = next((o["label"].strip() for o in q["options"] if o["id"] == option), None)
+    parts = [f"Réponse du Director à ta question « {q['text'].strip()} » ({q['id']}, carte {task}) :",
+             f"→ {label} (option {option})" if label else "→ aucune option : sa réponse est ci-dessous",
+             "Recadre la carte avec cette réponse (charte AIOps § Answer to a question) : même id, la question tranchée retirée "
+             "de `questions`, framing_check vert, puis dis-moi en trois lignes ce qui change."]
+    return "\n\n".join(parts + ([f"Précision : {text}"] if text else []))
+
+
+def send_answer(task: str, qid: str, option: str | None, text: str | None, card: dict | None) -> str:
+    """La réponse du Director à une question du cadrage, remise à AIOps dans le fil de la carte ; rend l'id du message. Refusée avant toute
+    écriture : carte inconnue, auto-amélioration en pause, carte qui n'attend plus son verdict, question ou option inconnue, question déjà
+    répondue (lue du fil, relu à l'instant)."""
+    if card is None:
+        raise Refused(400, refusal("invalid", "amélioration introuvable", "task"))
+    if (state_home() / "operating/NO_IMPROVE").exists():
+        raise Refused(409, refusal("conflict", "auto-amélioration en pause (operating/NO_IMPROVE) : aucun recadrage"))
+    if card.get("stage") != "framed":
+        raise Refused(409, refusal("conflict", "la carte n'attend plus de réponse à son cadrage : son verdict est donné ou elle n'est pas cadrée"))
+    q = next((x for x in detail.framed_questions(task) if x["id"] == qid), None)
+    if q is None:
+        raise Refused(400, refusal("invalid", "question introuvable (le cadrage a changé ?) : recharge la fiche", "question"))
+    if option is not None and option not in {o["id"] for o in q["options"]}:
+        raise Refused(400, refusal("invalid", "option inconnue pour cette question", "optionId"))
+    with _answer_lock:
+        msgs = thread_mod.index([m.as_dict() for m in mail_mod.service().messages()]).get(task, [])
+        if qid in detail.answers_of(msgs):
+            raise Refused(409, refusal("conflict", "question déjà répondue : AIOps recadre la carte avec ta réponse"))
+        meta = {"to": "ops", "thread": f"proposal-{task}", "question": qid, "answer": option or "text", "channel": "console"}
+        try:
+            return flow.get()._write_inbox(meta, answer_message(task, q, option, text))   # le seul écrivain de bridge/inbox (réveille le tick)
+        except OSError as e:
+            raise Refused(503, refusal("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}"))
 
 
 def decode(body: bytes) -> dict:

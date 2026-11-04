@@ -72,7 +72,7 @@ Refus faits par appel, pas par copie : la v1 (`act("/api/proposal", …)`) refus
 
 Ajouts propres à la passerelle (hors règle v1) : (1) garde « déjà tranchée » : go/reframe sur une carte déjà `building` -> `conflict` (la v1 l'accepte et dupliquerait le message au governor : double clic, onglet périmé) ; `close` reste possible ; (2) id de plus de 40 caractères -> carte inconnue (la v1 tronque l'id à 40) ; (3) un verdict à la fois (verrou) ; (4) les limites de § 8 (taille, Origin, Host, Content-Type).
 
-Hors périmètre, `unsupported` (501) : toute autre `kind` (answer, retry, message…), et le verdict `later` (absent du contrat). Depuis le 2026-10-30 la passerelle sert aussi `close` et `problem` (§ 14) ; `retry` n'est PAS servi, et pourquoi y est dit.
+Hors périmètre, `unsupported` (501) : toute autre `kind` (clarify, message… ; `retry` et `answer` servis depuis, §§ 14b, 14c), et le verdict `later` (absent du contrat). Depuis le 2026-10-30 la passerelle sert aussi `close` et `problem` (§ 14) ; `retry` n'est PAS servi, et pourquoi y est dit.
 
 `Snapshot.capabilities = ["verdict", "close", "problem"]` (depuis § 14 ; `commands.SERVED`) décrit la passerelle, pas le client : le snapshot est partagé (cache de la passerelle, flux unique du hub Nuxt pour tous les onglets) et ne sait pas qui le lit. Un client refusé voit donc les boutons et reçoit le refus à la commande (toast « Verdict non pris en compte » avec le message). L'UI (`CardVerdict`) n'offre Go/Ajuster/Rejeter que si `capabilities` contient `verdict` (sinon une phrase, `L.card.verdict.noVerdict`) ; le Go de l'Accueil l'avait déjà.
 
@@ -206,7 +206,7 @@ Référence : la console de Debussy (`proto/console`, base vendue 791c1b0 ; son 
 | 25 | Usage et jetons (`card-usage`) | ~~D~~ B (2026-10-31-d13) | `bin/guildery _finish` écrit `.usage` (`UsageView` : `in/out/cacheRead/cacheWrite`, `costUsd`, `turns`, `models`) depuis les événements omp ; la fiche sert `usage` `{total, bySession}` et l'`usage` de chaque nœud. Les sessions d'avant n'ont que `cost_usd` et `turns` (pas de rattrapage) : leur carte n'a pas d'`usage`, jamais des jetons à zéro |
 | 26 | Métriques (`card-metrics`) | B/M | déterministes sur ce que la carte a (délai de livraison, attente du verdict, sessions, coût, tentatives d'atterrissage), référence = médiane des 20 dernières livrées (≥ 5), seuils du contrat |
 | 27 | Post-mortem (`card-postmortem`) | B/S + C/S | `à écrire` avec ce qui est déterministe (effet attendu du cadrage, délai, coût) ; Guildery n'a aucun lieu où un humain l'écrit : C/S, le formulaire n'est offert que si `postmortem` est une capacité |
-| 28 | Questions, pistes | D | un cadrage Guildery n'a ni question ni option recommandée (champs : id, title, problem, evidence, change, files, expected_effect, size, risk, kind, theme, scope, proof, series, origin, pr) ; les réponses du Director sont du texte libre |
+| 28 | Questions, pistes | A (questions) / D (pistes) | **questions servies depuis 2026-11-03-d11** (§ 14c) : `questions[]` du fichier de cadrage d'une idée (`memory/log/proposals/<id>.json`, validé par `framing_check.question_faults`), la réponse lue du fil `proposal-<id>` ; `answer` servi, `clarify` non (pas de `turns`). Pistes : un cadrage Guildery n'en a pas |
 | 29 | Retours sur le diff, retours sur captures | B/M (diff), D (captures) | **Diff, depuis 2026-11-03-d10** : commande `comment` `{task, comments: [{file, hunk, line, text}]}` (1 à 50, bornes de contract.ts), `card-comments` servi. Chaque retour est ancré sur le diff de branche du moment (sinon 409, rien d'envoyé) et le lot est remis, ligne citée, comme **bloquant**, à la dernière session `improve-<id>` par `bin/guildery tell` (en file si elle tourne, sinon une reprise : la passerelle ne lance rien elle-même), puis gardé (`runtime/diff-comments/improve-<id>.jsonl`, événement `improve.comments`) et servi en `comments` : « envoyé », puis « pris en compte » (itération n) quand une session de la carte partie après le lot est finie. Refusé (409, rien d'écrit) : carte livrée (un retour ouvre un correctif, pas une reprise ; DiffPane la laisse en lecture seule), hors construction, sans diff de branche, sans session, `NO_IMPROVE` ; `tell` en échec : 503. Captures : aucun mécanisme (le Director répond par Valider/Renvoyer + note) |
 | 30 | Écrans / preuves (`card-visual` : clés, appareil × langue × thème, avant/après, revue) | D (partiel B) | les preuves Guildery sont des fichiers libres `bridge/review/improve-<id>*` (note .md, images, vidéos) et un `proof.types/screens` du cadrage : aucun appareil/langue/thème ni commit de capture, `ProofVariantView` les exige. Le contrat n'a pas de galerie libre. B/M possible : entrées de journal et liste dans la fiche (lot 6) |
 | 31 | Rapport d'étude (`report`, REPORT_RE) | B/S | cartes dont un fichier `departments/<d>/<n>.md` est livré : une entrée de journal (lot 6) |
@@ -240,7 +240,7 @@ Séries de cartes (`series`, groupe et navigation « ‹ n / N › »), origine 
 
 ### Ajouts de passerelle (lots 1 à 6), pour mémoire
 
-- `Snapshot.unavailable` ne contient plus `card-diff`, `card-thread`, `card-metrics`, `card-postmortem`, ni `card-usage` (2026-10-31-d13) ; restent `card-runs`, `card-questions`, `card-pistes`, `card-visual` (`card-comments` servi depuis 2026-11-03-d10, ligne 29). Un onglet n'existe que si la section du détail existe pour CETTE carte (diff : carte livrée avec commits, ou branche en avance avant l'atterrissage ; fil : au moins un message ; métriques : un diff ou un coût).
+- `Snapshot.unavailable` ne contient plus `card-diff`, `card-thread`, `card-metrics`, `card-postmortem`, ni `card-usage` (2026-10-31-d13) ; restent `card-runs`, `card-pistes`, `card-visual` (`card-questions` servi depuis 2026-11-03-d11, ligne 28) (`card-comments` servi depuis 2026-11-03-d10, ligne 29). Un onglet n'existe que si la section du détail existe pour CETTE carte (diff : carte livrée avec commits, ou branche en avance avant l'atterrissage ; fil : au moins un message ; métriques : un diff ou un coût).
 - `CardView.rev` inclut maintenant les événements d'atterrissage et le fil de la carte : un nouvel événement relit la fiche.
 - Tous les accès sont en lecture : `memory/log/events` (cache par fichier et mtime), `git show` dans le dépôt de l'état, `messages()` de la v1. Aucune commande ajoutée : `capabilities` reste `["verdict"]`.
 - Piège connu : `bin/land` écrit `land.held`/`land.approved` dans le même fichier de jour ; `land.approved` avec `landed: false` est un échec (ex. nombre de tests en baisse) : compté comme refus.
@@ -266,6 +266,23 @@ Séries de cartes (`series`, groupe et navigation « ‹ n / N › »), origine 
 `framed_at` est la date du fichier de cadrage (§ 10) : l'attente du verdict est une borne haute pour un cadrage recadré. Le dernier verdict seul est connu de la v1 (`reply`).
 
 **Console** (`console2/app`) : la tuile « livré en … » est « en retard » au-delà de `stats.targetDeliveryMs` (déjà conditionnée par le lot 5, rien à remettre dans `Head.vue` : l'en-tête de fiche n'a jamais eu de teinte de retard sur la livraison) ; le résumé du board (`pages/board/[kind].vue`) lisait la cible de Debussy (900 000 ms) à défaut de `stats` et affichait les durées en minutes (« 1839 min ») : il ne prend plus que la cible du cœur, et dit les durées en h/j (`fmtDuration`), comme la tuile.
+
+## 14c. `answer` servi : les questions à options d'un cadrage (2026-11-03-d11)
+
+AIOps pose ses questions dans le cadrage (`questions[]` de `memory/log/proposals/<id>.json` : id, text, context?, 2 à 4 options {id, label,
+hint?}, recommendation {option, why} ; 1 à 3 questions ; charte AIOps § Frame an idea), plus en prose dans le fil. `bin/lib/framing_check.py`
+les refuse mal formées, et le détail ne sert alors aucune question (`detail.framed_questions` applique la même règle) : la fiche reste lisible.
+
+- **Détail** : `questions` = `CardQuestionView[]` (contract/interactions.ts), `asAtVersion` = la version du cadrage (`framing.version`),
+  `status` `answered` dès qu'un message du Director du fil `proposal-<id>` porte `question: <qid>` (`answer.optionId` = son `answer:`,
+  `answer.text` = ce qui suit « Précision : »), sinon `open`. Pas de `turns` (`clarify` n'est pas servi).
+- **`answer` `{task, question, optionId?, text?}`** : un message `bridge/inbox` `to: ops`, `thread: proposal-<id>`, `question: <qid>`,
+  `answer: <option>|text` (jamais `proposal:` : ce n'est pas un verdict, la carte attend toujours le sien), écrit par l'écrivain du
+  ProposalFlow (`_write_inbox`, qui réveille le tick) ; AIOps recadre (charte § Answer to a question), la question tranchée retirée.
+  Reçu `{ok, task, rev}`. Refus sans écriture : champ inconnu, id invalide, ni option ni texte, texte vide ou > 2000, carte inconnue,
+  question ou option inconnue : 400 `invalid` (+ `field`) ; carte pas à « à décider » (idée pas cadrée, Go donné, fermée), question déjà
+  répondue (fil relu à l'instant, sous un verrou), `NO_IMPROVE` : 409 `conflict` ; écriture impossible : 503.
+- **Reste** : `clarify` (les tours de précision d'une question), `unsupported` comme toute autre commande.
 
 ## 14b. `retry` servi : le « play » d'une carte (2026-11-04)
 

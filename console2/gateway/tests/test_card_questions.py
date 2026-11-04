@@ -1,0 +1,141 @@
+"""Proposition 2026-11-03-d11 : les questions à options d'un cadrage (memory/log/proposals/<id>.json, `questions[]`) servies dans le détail
+de la carte, et `answer` : la réponse d'un clic part à AIOps dans le fil proposal-<id>, qui recadre. Chaque test rend l'état tel qu'il l'a trouvé."""
+import json
+
+import pytest
+from conftest import DAY, HOME, message, put, stamp
+
+from guildery_gateway import detail
+from test_commands import JSON, gw, meta, post, restore, signed_in, tree, wakes, written   # noqa: F401 (fixtures)
+
+Q1 = f"{DAY}-q1"
+A1, B1 = f"{DAY}-a1", f"{DAY}-b1"
+QUESTIONS = [
+    {"id": "portee", "text": "Le bouton vise-t-il toutes les cartes ou seulement celles en Cadrage ?", "context": "La fiche n'a qu'un bouton.",
+     "options": [{"id": "toutes", "label": "Toutes les cartes"}, {"id": "cadrage", "label": "Seulement en Cadrage", "hint": "le plus petit"}],
+     "recommendation": {"option": "cadrage", "why": "c'est là que la friction est mesurée"}},
+    {"id": "ordre", "text": "Les questions avant ou après le cadrage ?",
+     "options": [{"id": "avant", "label": "Avant"}, {"id": "apres", "label": "Après"}, {"id": "onglet", "label": "Dans un onglet"}],
+     "recommendation": {"option": "onglet", "why": "la console a déjà l'onglet Questions"}},
+]
+
+
+def framing(questions):
+    put(f"memory/log/proposals/{Q1}.json", json.dumps({"framed_at": DAY, "source": "director", "proposals": [{
+        "id": Q1, "kind": "ux", "title": "Carte à questions", "problem": "p", "evidence": ["e1", "e2"], "change": "c", "files": ["console2/x"],
+        "expected_effect": "x", "size": "S", "risk": "r", "theme": "t1", "questions": questions}]}))
+
+
+@pytest.fixture()
+def client(wakes):   # noqa: F811
+    message("q-idea", {"from": "director", "idea": Q1, "thread": f"proposal-{Q1}", "to": "ops", "at": stamp(30)}, "Idée Q, floue.")
+    framing(QUESTIONS)
+    return gw()
+
+
+def card_detail(c, task=Q1):
+    r = c.get(f"/api/card/{task}")
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def answer(c, question="portee", **kw):
+    return post(c, {"kind": "answer", "task": Q1, "question": question, **kw})
+
+
+def test_the_framing_questions_are_served_open_with_their_options(client):
+    s = client.get("/api/state").json()
+    assert "card-questions" not in s["unavailable"] and "answer" in s["capabilities"] and "clarify" not in s["capabilities"]
+    q = card_detail(client)["questions"]
+    assert [x["id"] for x in q] == ["portee", "ordre"] and all(x["status"] == "open" and "answer" not in x for x in q)
+    assert q[0]["options"] == [{"id": "toutes", "label": "Toutes les cartes"}, {"id": "cadrage", "label": "Seulement en Cadrage", "hint": "le plus petit"}]
+    assert q[0]["recommendation"] == {"optionId": "cadrage", "why": "c'est là que la friction est mesurée"}
+    assert q[0]["context"] == "La fiche n'a qu'un bouton." and "context" not in q[1] and q[0]["asAtVersion"] == 1
+
+
+def test_one_click_sends_the_answer_to_aiops_in_the_card_thread_and_the_question_reads_answered(client, wakes):   # noqa: F811
+    r = answer(client, optionId="cadrage")
+    assert r.status_code == 200 and r.json()["ok"] is True and r.json()["task"] == Q1
+    (f,) = written()
+    m, body = meta(f)
+    assert m["to"] == "ops" and m["thread"] == f"proposal-{Q1}" and m["question"] == "portee" and m["answer"] == "cadrage"
+    assert m["from"] == "director" and "proposal" not in m   # pas un verdict : la carte attend toujours le sien
+    assert "Seulement en Cadrage" in body and "Le bouton vise-t-il" in body and "Recadre la carte" in body
+    assert wakes == [1]
+    d = card_detail(client)
+    q = {x["id"]: x for x in d["questions"]}
+    assert q["portee"]["status"] == "answered" and q["portee"]["answer"]["optionId"] == "cadrage" and q["portee"]["answer"]["at"]
+    assert q["ordre"]["status"] == "open"
+    c = next(x for x in client.get("/api/state").json()["cards"] if x["task"] == Q1)
+    assert c["step"] == "awaiting-verdict" and c["framing"]["version"] == 1 and c["framing"]["status"] == "awaiting-verdict"
+
+
+def test_a_free_text_answer_is_read_back_from_the_thread(client):
+    assert answer(client, "ordre", text="  ni l'un ni l'autre : en bas de la fiche  ").status_code == 200
+    (f,) = written()
+    assert meta(f)[0]["answer"] == "text"
+    a = next(x for x in card_detail(client)["questions"] if x["id"] == "ordre")["answer"]
+    assert a["text"] == "ni l'un ni l'autre : en bas de la fiche" and "optionId" not in a
+
+
+def test_an_answered_question_is_not_answered_twice(client):
+    assert answer(client, optionId="toutes").status_code == 200
+    r = answer(client, optionId="cadrage")
+    assert r.status_code == 409 and r.json()["error"]["code"] == "conflict" and len(written()) == 1
+
+
+@pytest.mark.parametrize("body, field", [
+    ({"question": "inconnue", "optionId": "toutes"}, "question"),
+    ({"question": "portee", "optionId": "avant"}, "optionId"),      # l'option d'une autre question
+    ({"question": "portee"}, "optionId"),                            # ni option ni texte
+    ({"question": "portee", "text": "   "}, "text"),
+    ({"question": "portee", "optionId": "toutes", "x": 1}, "x"),
+    ({"question": "pas une id !", "optionId": "toutes"}, "question"),
+])
+def test_a_wrong_answer_is_refused_and_writes_nothing(client, body, field):
+    before = tree()
+    r = post(client, {"kind": "answer", "task": Q1, **body})
+    assert r.status_code == 400 and r.json()["error"]["field"] == field, r.text
+    assert written() == [] and tree() == before
+
+
+def test_a_card_that_no_longer_waits_or_is_not_framed_refuses_the_answer(client):
+    assert post(client, {"kind": "answer", "task": B1, "question": "portee", "optionId": "toutes"}).status_code == 409   # idée pas cadrée
+    assert post(client, {"kind": "answer", "task": A1, "question": "portee", "optionId": "toutes"}).status_code == 400   # cadrage sans questions
+    assert post(client, {"kind": "verdict", "task": Q1, "verdict": "validate"}).status_code == 200
+    n = len(written())
+    assert answer(client, optionId="toutes").status_code == 409 and len(written()) == n   # le Go est donné
+    assert post(client, {"kind": "answer", "task": "2099-01-01-d9", "question": "portee", "optionId": "toutes"}).status_code == 400
+
+
+def test_paused_improvement_refuses_the_answer(client):
+    put("operating/NO_IMPROVE", "en pause\n")
+    r = answer(client, optionId="toutes")
+    assert r.status_code == 409 and "NO_IMPROVE" in r.json()["error"]["message"] and written() == []
+
+
+def test_malformed_questions_are_refused_by_framing_check_and_ignored_by_the_detail(client):
+    bad = [{**QUESTIONS[0], "options": [{"id": "seule", "label": "Une seule option"}],
+            "recommendation": {"option": "autre", "why": "w"}}]
+    assert detail.FRAMING_CHECK.question_faults(bad) == ["questions[1].options: a list of 2 to 4 objects",
+                                                        "questions[1].recommendation.option: not one of the options"]
+    framing(bad)
+    d = card_detail(client)
+    assert "questions" not in d and d["task"] == Q1   # la fiche reste lisible
+    assert answer(client, optionId="seule").status_code == 400 and written() == []
+
+
+def test_framing_check_rules():
+    f = detail.FRAMING_CHECK
+    assert f.question_faults(QUESTIONS) == []
+    assert f.question_faults([]) == ["questions: a list of 1 to 3 objects"]
+    assert f.question_faults([QUESTIONS[0]] * 4) == ["questions: a list of 1 to 3 objects"]
+    assert "questions[2].id: portee twice" in f.question_faults([QUESTIONS[0], QUESTIONS[0]])
+    five = {**QUESTIONS[1], "options": [{"id": f"o{i}", "label": "l"} for i in range(5)], "recommendation": {"option": "o1", "why": "w"}}
+    assert f.question_faults([five]) == ["questions[1].options: a list of 2 to 4 objects", "questions[1].recommendation.option: not one of the options"]
+    long = {**QUESTIONS[1], "text": "t" * 301}
+    assert f.question_faults([long]) == ["questions[1].text: 301 > 300"]
+    # le fichier de cadrage entier : framing_check le refuse (code 1), une ligne par défaut
+    p = {"id": Q1, "problem": "p", "evidence": ["e1", "e2"], "change": "c", "expected_effect": "x", "risk": "r", "questions": [long]}
+    assert f.faults(p) == ["questions[1].text: 301 > 300"] and f.faults({**p, "questions": QUESTIONS}) == []
+    assert HOME.is_dir()
