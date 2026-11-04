@@ -7,7 +7,8 @@ is `agent_fake.FakeAgent`.
   start(launch)         a new session (`--session-id <launch.id>`), detached, in its own process group
   send(session, launch) a message to an existing session: a new run of it (`--resume <session>`)
   events(ref, steps)    where the run stands: alive, exit code, the session and its transcript, what
-                        it cost and said so far, how full its context is, its last `steps` steps
+                        it cost and said so far, how full its context is, its last `steps` steps and
+                        its native subagents (<session>/subagents/, via domain/run_reading.subagent)
   stop(ref)             SIGTERM the run's process group
   reap(id, runner_pid)  stop what the session left running once its run is over
   cloud_launch(...)     a builder in Claude Code's cloud (`claude --cloud`, under a pty): its session and URL
@@ -24,7 +25,7 @@ code, so that a record whose process is gone and whose `.rc` is missing is a los
 claude has exited: the end of a run is settled by the supervisor, with no reader needed.
 
 What a stream and a transcript say (the summary and price of a run, MODEL_PRICES of guildery.conf, its context, its
-steps) is read from their lines by the pure `domain/run_reading`; `Summary`, `Context` and `Step` are its types.
+steps) is read from their lines by the pure `domain/run_reading`; `Summary`, `Context`, `Step` and `Subagent` are its types.
 """
 from __future__ import annotations
 
@@ -44,15 +45,18 @@ from pathlib import Path
 from typing import Any, Mapping, Optional, Protocol, Sequence
 
 from guildery.domain import run_reading
-from guildery.domain.run_reading import Context, Step, Summary  # noqa: F401  (crossing the port; Step is imported from here)
+from guildery.domain.run_reading import Context, Step, Subagent, Summary  # noqa: F401  (crossing the port; Step is imported from here)
 
-CACHE_MAX = 16                # transcripts and streams kept parsed: re-read only when their size or mtime moves
+CACHE_MAX = 128               # transcripts and streams kept parsed: re-read only when their size or mtime moves
+SUBAGENTS_MAX = 50            # subagents of a session kept (the latest started)
+SUBAGENT_STEPS = 20           # steps kept per subagent, at most
+SUBAGENT_BYTES = 8_000_000    # a subagent's file read whole up to this, else its head and tail
 TAIL_BYTES = 400_000          # what a transcript read keeps by default (bin/lib/factory.py)
 SESSION_ID = re.compile(r"[0-9a-f-]{36}")
 # The Claude Code settings every session gets: no auto-memory, no hook (the project's own included).
 SETTINGS = '{"autoMemoryEnabled": false, "disableAllHooks": true}'
 _TOOL_NAMES = {"read": "Read", "write": "Write", "edit": "Edit", "bash": "Bash", "grep": "Grep", "find": "Glob",
-               "glob": "Glob", "fetch": "WebFetch", "web_search": "WebSearch", "task": "Task"}
+               "glob": "Glob", "fetch": "WebFetch", "web_search": "WebSearch", "agent": "Agent", "task": "Task"}
 
 
 # ---------------------------------------------------------------- what crosses the port
@@ -91,6 +95,7 @@ class Events:
     context: Optional[Context] = None
     last_event: str = ""                 # the type of the last stream-json event written
     steps: tuple = ()
+    subagents: tuple = ()                # one Subagent per Agent call, from <session>/subagents/ (only when steps > 0)
 
 
 class CloudError(Exception):
@@ -146,7 +151,8 @@ class ClaudeCli:
         return Events(alive=alive, exit_code=self._exit_code(ref.id), session=session, transcript=transcript,
                       summary=summary, context=context, last_event=last,
                       steps=tuple(self._cached(Path(transcript), (steps, tail_bytes), lambda p: run_reading.steps(_tail_lines(p, tail_bytes), steps)))
-                      if steps and transcript else ())
+                      if steps and transcript else (),
+                      subagents=self._subagents(transcript, min(steps, SUBAGENT_STEPS)) if steps and transcript else ())
 
     def stop(self, ref: Ref) -> None:
         if ref.pid:
@@ -237,6 +243,38 @@ class ClaudeCli:
             while len(self._cache) > CACHE_MAX:
                 self._cache.popitem(last=False)
         return value
+
+    def _subagents(self, transcript: str, n: int) -> tuple:
+        """The native subagents of a session: <transcript without .jsonl>/subagents/agent-<id>.{jsonl,meta.json}.
+        Never raises: no folder, no subagents."""
+        try:
+            d = Path(transcript).with_suffix("") / "subagents"
+            if not d.is_dir():
+                return ()
+            ids = {m.group(1) for f in d.iterdir() if (m := re.fullmatch(r"agent-(.+?)\.(?:meta\.json|jsonl)", f.name))}
+            found = []
+            for aid in ids:
+                meta, msig = {}, None
+                try:
+                    mp = d / f"agent-{aid}.meta.json"
+                    st = mp.stat()
+                    msig = (st.st_size, st.st_mtime_ns)
+                    loaded = json.loads(mp.read_text(errors="replace"))
+                    meta = loaded if isinstance(loaded, dict) else {}
+                except (OSError, ValueError):
+                    pass
+                jp = d / f"agent-{aid}.jsonl"
+                if jp.is_file():
+                    def read(p: Path, aid=aid, meta=meta) -> Subagent:
+                        lines, partial = _head_and_tail(p, SUBAGENT_BYTES)
+                        return run_reading.subagent(aid, meta, lines, n, partial=partial)
+                    found.append(self._cached(jp, (n, SUBAGENT_BYTES, msig), read))
+                else:
+                    found.append(run_reading.subagent(aid, meta, [], n))
+            found.sort(key=lambda a: (a.started_at is None, a.started_at or "", a.agent_id))
+            return tuple(found[-SUBAGENTS_MAX:])
+        except OSError:
+            return ()
 
     def _exit_code(self, run_id: str) -> Optional[int]:
         try:
@@ -508,6 +546,20 @@ def _tail_lines(path: Path, tail_bytes: int) -> list[str]:
         return []
     return raw[1:] if size > tail_bytes else raw   # the first line is cut
 
+
+
+def _head_and_tail(path: Path, max_bytes: int) -> tuple[list[str], bool]:
+    """The lines of a file up to `max_bytes`; beyond, its first line and the lines of its last `max_bytes`
+    (their cut first line dropped), and True: the middle was not read."""
+    try:
+        size = path.stat().st_size
+        if size <= max_bytes:
+            return _read_lines(path), False
+        with path.open("rb") as f:
+            head = f.readline().decode(errors="replace").rstrip("\r\n")
+        return [head] + _tail_lines(path, max_bytes), True
+    except OSError:
+        return [], False
 
 
 if __name__ == "__main__":

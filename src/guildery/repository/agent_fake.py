@@ -11,7 +11,7 @@ from typing import Optional
 
 from pathlib import Path
 
-from guildery.repository.agent_runner import CloudError, Context, Events, Launch, Ref, Step, Summary, TAIL_BYTES
+from guildery.repository.agent_runner import CloudError, Context, Events, Launch, Ref, Step, Subagent, Summary, TAIL_BYTES
 
 
 class FakeAgent:
@@ -40,7 +40,8 @@ class FakeAgent:
             return Events(alive=False, session=ref.session or ref.id, transcript=ref.transcript)
         return Events(alive=run["alive"], exit_code=run["rc"], session=run["session"], transcript=run["transcript"],
                       summary=run["summary"], context=run["context"], last_event=run["last"],
-                      steps=tuple(run["steps"][-steps:]) if steps else ())
+                      steps=tuple(run["steps"][-steps:]) if steps else (),
+                      subagents=tuple(run["subagents"]) if steps else ())
 
     def stop(self, ref: Ref) -> None:
         self.stopped.append(ref)
@@ -74,6 +75,9 @@ class FakeAgent:
         self._runs[run_id]["steps"].append(Step(at, kind, text))
         self._runs[run_id]["last"] = "assistant"
 
+    def subagent(self, run_id: str, sub: Subagent) -> None:
+        self._runs[run_id]["subagents"].append(sub)
+
     def finish(self, run_id: str, *, result: str = "", cost: float = 0.0, turns: int = 1, rc: int = 0,
                error: bool = False, capped: bool = False, usage: Optional[dict] = None,
                context: Optional[Context] = None) -> None:
@@ -97,5 +101,5 @@ class FakeAgent:
         self._pid += 1
         self.launches.append((launch, resumes))
         self._runs[launch.id] = {"alive": True, "rc": None, "session": session, "transcript": None, "summary": Summary(),
-                                 "context": None, "last": "", "steps": []}
+                                 "context": None, "last": "", "steps": [], "subagents": []}
         return Ref(launch.id, self._pid, session, None)

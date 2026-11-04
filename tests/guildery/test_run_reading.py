@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
-from guildery.domain.run_reading import Context, Step, steps, summarize  # noqa: E402
+from guildery.domain.run_reading import Context, Step, Subagent, steps, subagent, summarize  # noqa: E402
 
 PRICES = {"claude-sonnet-5-5": {"in": 2, "out": 10, "cacheRead": 0.1, "cacheWrite5m": 2.5, "cacheWrite1h": 4},
           "*": {"in": 4, "out": 20, "cacheRead": 0.2, "cacheWrite5m": 5, "cacheWrite1h": 8}}
@@ -192,6 +192,95 @@ class Steps(unittest.TestCase):
                    {"type": "message", "message": {"role": "user", "content": 5}})
         self.assertEqual(steps(lines, 50), [Step("t1", "prompt", "go"), Step("t2", "say", "ok"), Step("t2", "tool", "bash: ls"),
                                             Step("t3", "result", "a b"), Step("t4", "error", "no")])
+
+
+def tool_use(name, tid, **inp):
+    return {"type": "assistant", "timestamp": "t1", "message": {"role": "assistant", "content": [{"type": "tool_use", "name": name, "id": tid, "input": inp}]}}
+
+
+class AgentSteps(unittest.TestCase):
+    def test_an_agent_or_task_call_carries_its_tool_use_id_as_ref(self):
+        for name in ("Agent", "Task"):
+            lines = [json.dumps(tool_use(name, "toolu_1", description="Read data.txt", subagent_type="x", prompt="..."))]
+            self.assertEqual(steps(lines, 5), [Step("t1", "tool", f"{name}: Read data.txt", "toolu_1")])
+
+    def test_another_tool_has_no_ref(self):
+        self.assertEqual(steps([json.dumps(tool_use("Bash", "toolu_2", command="ls"))], 5), [Step("t1", "tool", "Bash: ls", "")])
+
+
+SUB = "a1"
+
+
+def side(typ, content, ts=None, **kw):
+    d = {"type": typ, "isSidechain": True, "agentId": SUB, "sessionId": "S",
+         "message": {"role": typ, "id": kw.pop("id", None), "content": content}}
+    if ts:
+        d["timestamp"] = ts
+    d.update(kw)
+    return json.dumps(d)
+
+
+def fixture():
+    use_b = side("assistant", [{"type": "tool_use", "name": "Bash", "id": "toolu_B", "input": {"command": "ls"}}], "2026-11-04T21:02:47.000Z", id="msg2")
+    return [
+        side("user", "Read data.txt and report", "2026-11-04T21:02:45.977Z"),
+        json.dumps({"type": "attachment"}),
+        json.dumps({"type": "api-request-blob", "agentId": SUB, "message": {"content": [{"type": "tool_use", "name": "Read", "id": "toolu_R"}]}}),
+        side("assistant", [{"type": "thinking", "thinking": "hmm"}], "2026-11-04T21:02:46.000Z", id="msg1"),
+        side("assistant", [{"type": "tool_use", "name": "Read", "id": "toolu_R", "input": {"file_path": "data.txt"}}], "2026-11-04T21:02:46.500Z", id="msg1"),
+        side("user", [{"type": "tool_result", "tool_use_id": "toolu_R", "content": "x"}], "2026-11-04T21:02:46.700Z"),
+        use_b,
+        use_b,
+        side("assistant", [{"type": "text", "text": "done"}], "2026-11-04T21:02:49.184Z", id="msg3"),
+    ]
+
+
+class Subagents(unittest.TestCase):
+    def test_the_meta_fields_are_taken(self):
+        m = {"agentType": "spike-reader", "description": "Read it", "toolUseId": "toolu_x", "model": "m", "spawnDepth": 2, "finished": True}
+        a = subagent(SUB, m, [], 5)
+        self.assertEqual((a.agent_id, a.agent_type, a.description, a.tool_use_id, a.model, a.spawn_depth, a.finished),
+                         (SUB, "spike-reader", "Read it", "toolu_x", "m", 2, True))
+
+    def test_finished_is_true_false_or_unknown_and_depth_defaults_to_1(self):
+        self.assertEqual([subagent(SUB, {"finished": f}, [], 5).finished for f in (True, False, None, "yes")], [True, False, None, None])
+        self.assertEqual(subagent(SUB, {"spawnDepth": "2"}, [], 5).spawn_depth, 1)
+        self.assertEqual(subagent(SUB, {}, [], 5), Subagent(SUB))
+
+    def test_the_tools_are_counted_once_per_id_most_called_first_and_foreign_lines_are_ignored(self):
+        a = subagent(SUB, {}, fixture(), 50)
+        self.assertEqual(a.tools, (("Bash", 1), ("Read", 1)))
+        lines = [side("assistant", [{"type": "tool_use", "name": n, "id": i}], id="m") for n, i in (("Grep", "1"), ("Read", "2"), ("Read", "3"))]
+        self.assertEqual(subagent(SUB, {}, lines, 5).tools, (("Read", 2), ("Grep", 1)))
+        noid = side("assistant", [{"type": "tool_use", "name": "Read"}])
+        self.assertEqual(subagent(SUB, {}, [noid, noid], 5).tools, (("Read", 2),))
+
+    def test_the_prompt_is_the_first_plain_user_text(self):
+        lines = [side("user", "meta", isMeta=True), side("user", "  the   task\nnow "), side("user", "later")]
+        self.assertEqual(subagent(SUB, {}, lines, 5).prompt, "the task now")
+        self.assertEqual(subagent(SUB, {}, fixture(), 5).prompt, "Read data.txt and report")
+
+    def test_the_steps_are_the_last_ones(self):
+        a = subagent(SUB, {}, fixture(), 2)
+        self.assertEqual([s.kind for s in a.steps], ["tool", "say"])
+        self.assertEqual(a.steps[-1].text, "done")
+
+    def test_the_times_and_the_duration_come_from_the_messages(self):
+        a = subagent(SUB, {}, fixture(), 5)
+        self.assertEqual((a.started_at, a.ended_at), ("2026-11-04T21:02:45.977Z", "2026-11-04T21:02:49.184Z"))
+        self.assertAlmostEqual(a.duration_s, 3.207, places=3)
+
+    def test_an_unreadable_or_missing_timestamp_gives_no_duration(self):
+        self.assertIsNone(subagent(SUB, {}, [side("user", "p", "garbage"), side("assistant", [], "also bad")], 5).duration_s)
+        self.assertIsNone(subagent(SUB, {}, [side("user", "p")], 5).duration_s)
+
+    def test_empty_or_unreadable_lines_give_nothing(self):
+        a = subagent(SUB, {}, ["", "{", "[1]", "null"], 5)
+        self.assertEqual((a.tools, a.steps, a.prompt, a.started_at), ((), (), "", None))
+
+    def test_partial_is_passed_on_and_lines_may_be_a_generator(self):
+        self.assertTrue(subagent(SUB, {}, iter(fixture()), 5, partial=True).partial)
+        self.assertFalse(subagent(SUB, {}, [], 5).partial)
 
 
 if __name__ == "__main__":

@@ -6,6 +6,9 @@ the prices, it reads no file and no clock. Reading the files, and finding which 
     summarize(lines, prices)   a stream's `Stream`: what the run cost and said (`Summary`), how full its context is
                                (`Context`), its session id, the type of its last event
     steps(lines, limit)        the last `limit` `Step`s of a transcript: what the model said, its tool calls, their results
+    subagent(id, meta, lines, limit)
+                               one native subagent (an `Agent` call) from its `agent-<id>.meta.json` and the lines of its
+                               `agent-<id>.jsonl`: type, task, tool counts, duration, last steps (`Subagent`)
 
 Both read Claude Code's lines and, for the records started before 2026-10-31, those of omp (a stream with no `system`,
 `assistant` or `result` event but a `session`, `message_end` or `turn_end` one; a transcript's `message` lines). A price
@@ -16,14 +19,17 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Iterable, Mapping, NamedTuple, Optional
+
+AGENT_TOOLS = ("Agent", "Task")   # the tool that starts a native subagent (`Task` before it was renamed)
 
 
 @dataclass(frozen=True)
 class Summary:
     """What a run cost and said (bin/guildery run_summary_claude). `cost`: the run's own total once it
     ended, else what its messages are worth at MODEL_PRICES; `cost_est`: always the latter (the main
-    agent's messages only: a subagent's are not in the stream). `usage`: tokens, per model too; None
+    agent's and its subagents' messages: the stream carries both, the latter with a parent_tool_use_id). `usage`: tokens, per model too; None
     when no message carries one."""
     cost: float = 0.0
     cost_est: float = 0.0
@@ -48,6 +54,27 @@ class Step:
     at: Optional[str]
     kind: str      # prompt | say | tool | result | error
     text: str
+    ref: str = ""  # the tool_use id of an Agent/Task call (its Subagent's toolUseId), "" for any other step
+
+
+@dataclass(frozen=True)
+class Subagent:
+    """What a native subagent did, read from its own files. `tools`: ((name, count), ...), most called first;
+    `steps`: its last steps; `partial`: only its head and tail were read (a very large file)."""
+    agent_id: str
+    tool_use_id: str = ""
+    agent_type: str = ""
+    description: str = ""
+    model: str = ""
+    spawn_depth: int = 1
+    finished: Optional[bool] = None
+    prompt: str = ""
+    tools: tuple = ()
+    started_at: Optional[str] = None
+    ended_at: Optional[str] = None
+    duration_s: Optional[float] = None
+    steps: tuple = ()
+    partial: bool = False
 
 
 class Stream(NamedTuple):
@@ -232,7 +259,9 @@ def steps(lines: Iterable[str], limit: int) -> list[Step]:
             if k == "text" and c.get("text", "").strip():
                 out.append(Step(at, "say" if typ == "assistant" else "prompt", _one_line(c["text"], 400)))
             elif k == "tool_use":
-                out.append(Step(at, "tool", _tool_text(c.get("name", "?"), c.get("input"))))
+                name = c.get("name", "?")
+                out.append(Step(at, "tool", _tool_text(name, c.get("input")),
+                                (c.get("id") or "") if name in AGENT_TOOLS else ""))
             elif k == "tool_result":
                 r = c.get("content")
                 if isinstance(r, list):
@@ -258,3 +287,63 @@ def _omp_steps(m: dict, at: Any) -> list[Step]:
         elif k == "toolCall":
             out.append(Step(at, "tool", _tool_text(c.get("name", "?"), c.get("arguments"))))
     return out
+
+
+def subagent(agent_id: str, meta: Mapping, lines: Iterable[str], limit: int, *, partial: bool = False) -> Subagent:
+    """A native subagent from its meta.json (`meta`) and the lines of its jsonl. Tolerant: a missing key is its
+    default, a line that is not a JSON object is skipped, no lines is no tools, no steps, no prompt."""
+    lines = list(lines)
+    meta = meta if isinstance(meta, Mapping) else {}
+    events = []
+    for line in lines:
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(e, dict) and e.get("type") in ("user", "assistant"):
+            events.append(e)
+    prompt = ""
+    for e in events:
+        c = (e.get("message") or {}).get("content") if isinstance(e.get("message"), dict) else None
+        if e["type"] == "user" and not e.get("isMeta") and isinstance(c, str):
+            prompt = _one_line(c, 400)
+            break
+    counts: dict = {}
+    seen: set = set()
+    for e in events:
+        c = (e.get("message") or {}).get("content") if isinstance(e.get("message"), dict) else None
+        if e["type"] != "assistant" or not isinstance(c, list):
+            continue
+        for b in c:
+            if not isinstance(b, dict) or b.get("type") != "tool_use":
+                continue
+            bid = b.get("id")
+            if bid:
+                if bid in seen:
+                    continue
+                seen.add(bid)
+            name = b.get("name") or "?"
+            counts[name] = counts.get(name, 0) + 1
+    stamps = [e["timestamp"] for e in events if isinstance(e.get("timestamp"), str)]
+    started, ended = (stamps[0], stamps[-1]) if stamps else (None, None)
+    duration = None
+    if started and ended:
+        try:
+            duration = (datetime.fromisoformat(ended) - datetime.fromisoformat(started)).total_seconds()
+        except (ValueError, TypeError):
+            duration = None
+    depth = meta.get("spawnDepth")
+    fin = meta.get("finished")
+    return Subagent(
+        agent_id=agent_id,
+        tool_use_id=str(meta.get("toolUseId") or ""),
+        agent_type=str(meta.get("agentType") or ""),
+        description=str(meta.get("description") or ""),
+        model=str(meta.get("model") or ""),
+        spawn_depth=depth if isinstance(depth, int) and not isinstance(depth, bool) else 1,
+        finished=fin if isinstance(fin, bool) else None,
+        prompt=prompt,
+        tools=tuple(sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))),
+        started_at=started, ended_at=ended, duration_s=duration,
+        steps=tuple(steps(lines, limit)),
+        partial=partial)

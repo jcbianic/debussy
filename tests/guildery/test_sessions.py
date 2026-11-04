@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from guildery.domain.policy import Policy  # noqa: E402
 from guildery.repository.agent_fake import FakeAgent  # noqa: E402
-from guildery.repository.agent_runner import Context  # noqa: E402
+from guildery.repository.agent_runner import Context, Subagent  # noqa: E402
 from guildery.repository.github_fake import FakeGithub  # noqa: E402
 from guildery.repository.host_fake import FakeHost  # noqa: E402
 from guildery.repository.settings import Settings  # noqa: E402
@@ -378,6 +378,14 @@ class Reading(Case):
         self.assertEqual((done.live, [t.text for t in done.steps], done.result, done.cost_usd, done.turns, done.session.status),
                          (False, ["one", "two"], "final", 0.42, 3, "done"))
         self.assertEqual(self.svc.output(s.id, steps=0).steps, ())
+
+    def test_output_carries_the_subagents_while_running_and_after(self):
+        s = self.svc.open("x", "p")
+        self.agent.subagent(s.id, Subagent("a1", agent_type="builder"))
+        self.assertEqual(self.svc.output(s.id).subagents[0].agent_type, "builder")
+        self.agent.finish(s.id, result="r", cost=0.1)
+        self.assertEqual(self.svc.output(s.id).subagents[0].agent_type, "builder")
+        self.assertEqual(self.svc.output(s.id, steps=0).subagents, ())
 
     def test_a_reader_that_only_watches_changes_nothing(self):
         s = self.svc.open("x", "p")

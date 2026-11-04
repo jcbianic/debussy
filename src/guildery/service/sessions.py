@@ -12,7 +12,8 @@ and its readers (bin/console's /api/session, the gateway, bin/lib/factory.py) ea
   tell(id, message)         the Director's message to a session: queued while a run of it goes, one
                             resume with what waits once none does; a cloud session gets it at once
   output(id)                what it did: the last steps of its transcript (200 in its last 8 MB), its
-                            result, what it cost so far
+                            result, what it cost so far,
+                            and its subagents (one per Agent call: type, task, tool counts, duration, last steps)
   stop(id)                  end it now (a cloud session: its record; the governor is told to archive it)
   list(status, ...)         the records, newest first, those whose process died settled first (what
                             `bin/guildery reconcile` did: the ones that vanished are `lost`)
@@ -127,6 +128,7 @@ class Output:
     result: str
     cost_usd: Optional[float]
     turns: Optional[int]
+    subagents: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -411,9 +413,10 @@ class Sessions:
         running = rec["status"] == "running"
         ev = self._runner.events(self._ref(rec), steps=steps, tail_bytes=tail_bytes) if running or steps > 0 else None
         found = tuple(ev.steps) if ev else ()
+        subs = tuple(ev.subagents) if ev else ()
         if running:
-            return Output(_session(rec), True, found, "", ev.summary.cost_est, ev.summary.turns or None)
-        return Output(_session(rec), False, found, rec.get("result") or "", rec.get("cost_usd"), rec.get("turns"))
+            return Output(_session(rec), True, found, "", ev.summary.cost_est, ev.summary.turns or None, subs)
+        return Output(_session(rec), False, found, rec.get("result") or "", rec.get("cost_usd"), rec.get("turns"), subs)
 
     # ------------------------------------------------------------------ stop
 

@@ -9,13 +9,15 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
+from guildery.repository import agent_runner  # noqa: E402
 from guildery.repository.agent_fake import FakeAgent  # noqa: E402
-from guildery.repository.agent_runner import CloudError, ClaudeCli, Context, Launch, Ref  # noqa: E402
+from guildery.repository.agent_runner import CloudError, ClaudeCli, Context, Launch, Ref, Subagent  # noqa: E402
 
 SID = "11111111-2222-3333-4444-555555555555"
 PRICES = {"claude-sonnet-5-5": {"in": 2, "out": 10, "cacheRead": 0.1, "cacheWrite5m": 2.5, "cacheWrite1h": 4},
@@ -291,7 +293,100 @@ class ClaudeCliReading(Case):
         self.assertEqual((ev.transcript, ev.steps[0].text), (str(other), "hello"))
 
 
+class ClaudeCliSubagents(Case):
+    def _side(self, typ, content, ts, aid="a1", **kw):
+        return {"type": typ, "isSidechain": True, "agentId": aid, "sessionId": SID, "timestamp": ts,
+                "message": {"role": typ, "id": kw.get("id"), "content": content}}
+
+    def subagent_files(self, aid: str, ts: str, tool_use_id: str, n_tools: int = 1, **meta):
+        """<SID>/subagents/agent-<aid>.{jsonl,meta.json} next to a transcript (created when missing)."""
+        t = self.claude_dir / "projects" / "-slug" / f"{SID}.jsonl"
+        t.parent.mkdir(parents=True, exist_ok=True)
+        t.touch()
+        d = t.with_suffix("") / "subagents"
+        d.mkdir(parents=True, exist_ok=True)
+        docs = [self._side("user", f"task {aid}", ts, aid)]
+        docs += [self._side("assistant", [{"type": "tool_use", "name": "Read", "id": f"{aid}-{i}", "input": {"file_path": "f"}}], ts, aid, id=f"m{i}")
+                 for i in range(n_tools)]
+        (d / f"agent-{aid}.jsonl").write_text(jl(*docs))
+        (d / f"agent-{aid}.meta.json").write_text(json.dumps({"agentType": "reader", "toolUseId": tool_use_id, "finished": False, **meta}))
+        return d
+
+    def test_the_agent_tool_names_are_passed_to_claude(self):
+        self.stub_prints(jl({"type": "result", "result": "x"}))
+        self.cli.start(self.launch(tools="read,agent,task"))
+        self.run_to_end(Ref(SID, None, SID))
+        argv = (self.tmp / "argv").read_text().split("\n")
+        self.assertEqual(argv[argv.index("--tools") + 1], "Read,Agent,Task")
+
+    def test_the_subagents_of_a_session_are_read_in_the_order_they_started(self):
+        self.subagent_files("b2", "2026-11-04T10:00:05Z", "toolu_b")
+        self.subagent_files("a1", "2026-11-04T10:00:01Z", "toolu_a")
+        subs = self.cli.events(Ref(SID, None, SID), steps=50).subagents
+        self.assertEqual([(s.agent_id, s.tool_use_id, s.agent_type, s.tools) for s in subs],
+                         [("a1", "toolu_a", "reader", (("Read", 1),)), ("b2", "toolu_b", "reader", (("Read", 1),))])
+        self.assertIsInstance(subs[0], Subagent)
+
+    def test_no_subagents_folder_no_subagents(self):
+        t = self.claude_dir / "projects" / "-slug" / f"{SID}.jsonl"
+        t.parent.mkdir(parents=True)
+        t.write_text(jl({"type": "user", "message": {"content": "p"}}))
+        self.assertEqual(self.cli.events(Ref(SID, None, SID), steps=50).subagents, ())
+
+    def test_without_steps_the_subagents_are_not_read(self):
+        self.subagent_files("a1", "2026-11-04T10:00:01Z", "toolu_a")
+        self.assertEqual(self.cli.events(Ref(SID, None, SID)).subagents, ())
+
+    def test_a_transcript_given_elsewhere_has_no_subagents_and_no_error(self):
+        other = self.tmp / "else" / "t.jsonl"
+        other.parent.mkdir()
+        other.write_text(jl({"type": "user", "message": {"content": "p"}}))
+        self.assertEqual(self.cli.events(Ref(SID, None, SID, str(other)), steps=5).subagents, ())
+
+    def test_a_meta_alone_is_a_subagent_with_nothing_read(self):
+        d = self.subagent_files("a1", "2026-11-04T10:00:01Z", "toolu_a")
+        (d / "agent-a1.jsonl").unlink()
+        (sub,) = self.cli.events(Ref(SID, None, SID), steps=5).subagents
+        self.assertEqual((sub.agent_id, sub.tool_use_id, sub.steps, sub.tools, sub.finished), ("a1", "toolu_a", (), (), False))
+
+    def test_a_meta_rewritten_under_an_unchanged_file_is_read_again(self):
+        d = self.subagent_files("a1", "2026-11-04T10:00:01Z", "toolu_a")
+        self.assertIs(self.cli.events(Ref(SID, None, SID), steps=5).subagents[0].finished, False)
+        (d / "agent-a1.meta.json").write_text(json.dumps({"agentType": "reader", "toolUseId": "toolu_a", "finished": True, "model": "sonnet"}))
+        self.assertIs(self.cli.events(Ref(SID, None, SID), steps=5).subagents[0].finished, True)
+
+    def test_an_unreadable_meta_gives_empty_meta_fields(self):
+        d = self.subagent_files("a1", "2026-11-04T10:00:01Z", "toolu_a")
+        (d / "agent-a1.meta.json").write_text("{")
+        (sub,) = self.cli.events(Ref(SID, None, SID), steps=5).subagents
+        self.assertEqual((sub.agent_type, sub.tool_use_id, sub.finished, sub.prompt, sub.tools), ("", "", None, "task a1", (("Read", 1),)))
+
+    def test_a_huge_file_is_read_by_its_head_and_tail(self):
+        d = self.subagent_files("a1", "2026-11-04T10:00:01Z", "toolu_a", n_tools=400)
+        size = (d / "agent-a1.jsonl").stat().st_size
+        with mock.patch.object(agent_runner, "SUBAGENT_BYTES", size // 4):
+            (sub,) = self.cli.events(Ref(SID, None, SID), steps=5).subagents
+        self.assertTrue(sub.partial)
+        self.assertEqual(sub.prompt, "task a1")
+        self.assertIn("Read", sub.steps[-1].text)
+        self.assertLess(sub.tools[0][1], 400)
+        (sub2,) = self.cli.events(Ref(SID, None, SID), steps=5).subagents
+        self.assertFalse(sub2.partial)
+
+    def test_a_subagents_steps_are_capped(self):
+        self.subagent_files("a1", "2026-11-04T10:00:01Z", "toolu_a", n_tools=60)
+        self.assertEqual(len(self.cli.events(Ref(SID, None, SID), steps=500).subagents[0].steps), agent_runner.SUBAGENT_STEPS)
+        self.assertEqual(len(self.cli.events(Ref(SID, None, SID), steps=3).subagents[0].steps), 3)
+
+
 class Fake(unittest.TestCase):
+    def test_the_fake_plays_subagents(self):
+        agent = FakeAgent()
+        ref = agent.start(Launch("r1", Path("/p"), "/cwd", "m", "/h"))
+        agent.subagent("r1", Subagent("a1", tool_use_id="t"))
+        self.assertEqual(agent.events(ref, steps=5).subagents, (Subagent("a1", tool_use_id="t"),))
+        self.assertEqual(agent.events(ref).subagents, ())
+
     def test_the_fake_plays_a_script_through_the_port(self):
         agent, launch = FakeAgent(), Launch("r1", Path("/p"), "/cwd", "m", "/h")
         ref = agent.start(launch)
