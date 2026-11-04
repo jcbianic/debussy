@@ -629,7 +629,7 @@ class DataContext(Case):
         self.ghs["acme/flows"].nodes = [issue("acme/flows", 1, "Selected"), issue("acme/flows", 2, "Planned"), issue("acme/analysis", 1, "In Review"),
                                         issue("acme/flows", 3, "Done"), issue("acme/flows", 4, None), issue("acme/flows", 5, "Selected", project=12),
                                         issue("acme/other", 6, "Selected"), {"broken": True}]
-        items = self.flow.intake("data")
+        items = self.flow.intakes.items("data")
         self.assertEqual(sorted((i.ref, i.group, i.status, i.card) for i in items), [
             ("acme/analysis#1", "resume", "In Review", None), ("acme/flows#1", "frame", "Selected", None), ("acme/flows#2", "frame", "Planned", None)])
         (q,) = self.ghs["acme/flows"].queries
@@ -637,18 +637,18 @@ class DataContext(Case):
 
     def test_a_go_makes_one_card_in_framing_on_the_data_board_and_the_item_is_launched(self):
         self.ghs["acme/flows"].nodes = [issue("acme/flows", 1, "Selected", title="Un chantier"), issue("acme/analysis", 1, "In Progress")]
-        pid = self.flow.intake_go("data", "acme/flows#1")
+        pid = self.flow.intakes.go("data", "acme/flows#1")
         meta, body = StateStore.frontmatter(self.inbox()[0].read_text())
         self.assertEqual((meta["card_context"], meta["idea"], meta["to"]), ("data", pid, "ops"))
         self.assertTrue(body.startswith("Un chantier\n\nEntrée du contexte data : acme/flows#1 (Selected au projet acme/48"))
         self.assertIn("cadre ce travail", body)
         c = self.card(pid)
         self.assertEqual((c["context"], c["stage"], c.step, c["title"]), ("data", "dropped", "framing", "Un chantier"))
-        self.assertEqual({i.ref: i.card for i in self.flow.intake("data")}, {"acme/flows#1": pid, "acme/analysis#1": None})
+        self.assertEqual({i.ref: i.card for i in self.flow.intakes.items("data")}, {"acme/flows#1": pid, "acme/analysis#1": None})
         with self.assertRaises(FlowRefused) as e:
-            self.flow.intake_go("data", "acme/flows#1")
+            self.flow.intakes.go("data", "acme/flows#1")
         self.assertEqual(e.exception.kind, "conflict")
-        other = self.flow.intake_go("data", "acme/analysis#1")
+        other = self.flow.intakes.go("data", "acme/analysis#1")
         bodies = {StateStore.frontmatter(f.read_text())[0]["idea"]: StateStore.frontmatter(f.read_text())[1] for f in self.inbox()}
         self.assertIn("récupère-le", bodies[other])
         self.assertNotIn("récupère-le", bodies[pid])
@@ -658,15 +658,15 @@ class DataContext(Case):
         self.ghs["acme/flows"].nodes = [issue("acme/flows", 1, "Done")]
         for ctx, ref, kind in (("data", "acme/flows#1", "invalid"), ("data", "not a ref", "invalid"), ("nope", "acme/flows#1", "invalid")):
             with self.assertRaises(FlowRefused) as e:
-                self.flow.intake_go(ctx, ref)
+                self.flow.intakes.go(ctx, ref)
             self.assertEqual(e.exception.kind, kind)
         self.put("contexts/tempo.json", TEMPO)
         with self.assertRaises(FlowRefused) as e:
-            self.flow.intake("tempo")
+            self.flow.intakes.items("tempo")
         self.assertEqual((e.exception.kind, e.exception.field), ("invalid", "context"))
         self.ghs["acme/flows"].fail = "HTTP 403: Your token has not been granted the required scopes: read:project"
         with self.assertRaises(FlowRefused) as e:
-            self.flow.intake("data")
+            self.flow.intakes.items("data")
         self.assertEqual(e.exception.kind, "unavailable")
         self.assertIn("read:project", str(e.exception))
         self.assertEqual(self.inbox(), [])

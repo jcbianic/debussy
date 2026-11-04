@@ -452,13 +452,13 @@ DATA = {"id": "data", "label": "Data", "repo": {"github": ["acme/flows", "acme/a
 
 def test_the_go_of_an_intake_item_is_a_problem_naming_it_and_makes_one_card_in_framing(client, wakes, fake_gh, monkeypatch):
     import shutil
-    from guildery.service.proposal_flow import IntakeItem
-    from guildery_gateway import flow, production
+    from guildery.service.proposal_flow import ContextIntakes, IntakeItem
+    from guildery_gateway import production
     (HOME / "contexts").mkdir()
     (HOME / "contexts/data.json").write_text(json.dumps(DATA))
     production.forget()
     items = (IntakeItem("acme/flows#7", "acme/flows", 7, "Un chantier Data", "https://github.com/acme/flows/issues/7", "Selected", "frame", "2026-11-03T10:00:00Z"),)
-    monkeypatch.setattr(flow.get(), "intake", lambda ctx: items)
+    monkeypatch.setattr(ContextIntakes, "items", lambda self, ctx: items)
     forgot = []
     monkeypatch.setattr(production, "forget_intake", forgot.append)
     try:

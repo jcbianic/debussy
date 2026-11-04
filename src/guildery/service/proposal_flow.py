@@ -12,7 +12,8 @@ of it: the messages of bridge/inbox, runtime/land.valid, the improve.validated e
     flow.decide("2026-11-02-d1", "go")    # the id of the message written
     flow.idea("une idée", context="")     # the id of the idea
 
-Public interface: ProposalFlow with board, decide, idea, landings, contexts, read_context, intake, intake_go. A refusal that
+Public interface: ProposalFlow with board, decide, idea, landings, contexts, read_context, and its intakes (ContextIntakes:
+items, go). A refusal that
 writes nothing is a FlowRefused (kind invalid, conflict or unavailable); the caller turns it into HTTP.
 
 Rules of the board's state machine live in guildery.domain.stage (one copy); the rules of the files
@@ -316,91 +317,10 @@ class ProposalFlow:
             self._prs[ctx.id] = tuple(prs)
         return ContextRead(tuple(sorted(uniq, key=lambda c: c.since, reverse=True)[:MAX_CARDS]), tuple(prs))
 
-    def intake(self, context: str) -> tuple[IntakeItem, ...]:
-        """The intake of a declared context, read on GitHub now (read only): the open issues of its repositories assigned to
-        `intake.assignee` on the project `intake.owner`/`intake.number`, each in the group its project status names (an issue
-        whose status no group names, or without status, stays out), the newest updated first; `card` is the card a Go already
-        made of it. FlowRefused: unknown context or one without intake (invalid), GitHub unreadable (unavailable: gh missing,
-        offline, or a token without the read:project scope)."""
-        ctx = self._intake_ctx(context)
-        it = ctx.intake
-        group = {st: g.id for g in it.groups for st in g.statuses}
-        q = " ".join([f"is:issue is:open assignee:{it.assignee} project:{it.owner}/{it.number}", *(f"repo:{r}" for r in ctx.repos)])
-        query = ("query($q: String!, $after: String) { search(query: $q, type: ISSUE, first: 100, after: $after) { "
-                 "pageInfo { hasNextPage endCursor } nodes { ... on Issue { number title url updatedAt repository { nameWithOwner } "
-                 "projectItems(first: 20) { nodes { project { number owner { ... on Organization { login } ... on User { login } } } "
-                 "status: fieldValueByName(name: \"Status\") { ... on ProjectV2ItemFieldSingleSelectValue { name } } } } } } } }")
-        gh = self._github(ctx.repos[0])
-        nodes: list = []
-        after: str | None = None
-        try:
-            for _ in range(INTAKE_PAGES):
-                doc = gh.graphql(query, q=q, **({"after": after} if after else {}))
-                found = ((doc or {}).get("data") or {}).get("search") if isinstance(doc, dict) else None
-                if not isinstance(found, dict):
-                    raise GithubError(f"gh api graphql: unreadable answer ({str((doc or {}).get('errors') if isinstance(doc, dict) else doc)[:120]})")
-                nodes += [n for n in found.get("nodes") or [] if isinstance(n, dict)]
-                page = found.get("pageInfo") or {}
-                if not page.get("hasNextPage") or not isinstance(page.get("endCursor"), str):
-                    break
-                after = page["endCursor"]
-        except GithubError as e:
-            raise FlowRefused("unavailable", f"{type(e).__name__}: {e}"[:300]) from e
-        launched = self._launched(ctx.id)
-        out: dict[str, IntakeItem] = {}
-        for n in nodes:
-            repo, num, title = (n.get("repository") or {}).get("nameWithOwner"), n.get("number"), n.get("title")
-            if not isinstance(repo, str) or repo not in ctx.repos or not isinstance(num, int) or isinstance(num, bool) or not isinstance(title, str):
-                continue
-            status = next((((x.get("status") or {}).get("name")) for x in (n.get("projectItems") or {}).get("nodes") or []
-                           if isinstance(x, dict) and (x.get("project") or {}).get("number") == it.number
-                           and ((x.get("project") or {}).get("owner") or {}).get("login", "").lower() == it.owner.lower()), None)
-            if status not in group:
-                continue
-            ref = f"{repo}#{num}"
-            url = n.get("url") if isinstance(n.get("url"), str) and n["url"].startswith("https://") else None
-            out[ref] = IntakeItem(ref, repo, num, title.strip()[:200] or f"#{num}", url, status, group[status],
-                                  moment.z_of(n.get("updatedAt")) or "", launched.get(ref))
-        return tuple(sorted(out.values(), key=lambda i: i.updated, reverse=True))
-
-    def intake_go(self, context: str, ref: str) -> str:
-        """The Director's Go on an intake item: the issue becomes an idea of the context (idea(), the same flow as the
-        Guildery's own: AIOps frames it, then the verdict), its text naming the issue and, for a group whose statuses say
-        the work has started, asking to take it over rather than start again. Returns the idea's id. FlowRefused: an
-        unknown context or one without intake, a ref the intake does not offer now (invalid), an item already launched
-        (conflict), GitHub unreadable (unavailable), and whatever idea() refuses (paused, duplicate)."""
-        if not isinstance(ref, str) or not INTAKE_REF.match(ref):
-            raise FlowRefused("invalid", "entrée invalide : <propriétaire>/<dépôt>#<numéro>", "description")
-        ctx = self._intake_ctx(context)
-        item = next((i for i in self.intake(context) if i.ref == ref), None)
-        if item is None:
-            raise FlowRefused("invalid", f"{ref} n'est pas une entrée de {ctx.label} (fermée, réassignée ou d'un autre statut ?) : recharge la liste", "description")
-        if item.card:
-            raise FlowRefused("conflict", f"{ref} est déjà lancée : carte {item.card}")
-        g = next(g for g in ctx.intake.groups if g.id == item.group)
-        text = (f"{item.title}\n\n{INTAKE_MARK} {ctx.id} : {item.ref} ({item.status} au projet {ctx.intake.owner}/{ctx.intake.number}, "
-                f"« {g.label} », Go « {g.go} »)" + (f" · {item.url}" if item.url else "") + "\n\n"
-                + ("Ce travail est déjà commencé : récupère-le (l'issue, sa branche et sa PR s'il y en a) plutôt que de repartir de zéro, "
-                   "et cadre ce qui reste à faire." if g.resume else
-                   "Lis l'issue (gh issue view) et cadre ce travail pour ce produit."))
-        return self.idea(text, ctx.id)
-
-    def _intake_ctx(self, context: str) -> Context:
-        ctx = next((c for c in self.contexts() if c.id == context), None)
-        if ctx is None:
-            raise FlowRefused("invalid", "contexte inconnu", "context")
-        if ctx.intake is None or not ctx.repos:
-            raise FlowRefused("invalid", f"le contexte {ctx.label} n'a pas d'entrées (intake)", "context")
-        return ctx
-
-    def _launched(self, context: str) -> dict[str, str]:
-        """The intake items a Go already made a card of: ref -> the idea's id (the first)."""
-        mark = re.compile(rf"^{re.escape(INTAKE_MARK)} {re.escape(context)} : (\S+#\d+) ", re.M)
-        out: dict[str, str] = {}
-        for m in self._messages():
-            if m.inbound and m.idea and m.card_context == context and (x := mark.search(m.body)):
-                out.setdefault(x[1], m.idea)
-        return out
+    @property
+    def intakes(self) -> "ContextIntakes":
+        """The intakes of the declared contexts (ContextIntakes): what each offers now, and the Go that makes an item an idea."""
+        return ContextIntakes(self, self._github)
 
     # ---------------------------------------------------------------- writing
 
@@ -1029,6 +949,100 @@ class ProposalFlow:
             self._once(f"{path}:train", "train-ignored", file=path.name, why="train invalide : train par défaut")
             return default
         return tuple(out)
+
+
+class ContextIntakes:
+    """The intakes of a flow's contexts (`intake` of a context file, ProposalFlow.intakes): the issues that enter the flow only by
+    the Director's Go. `items` reads what a context offers now (read only), `go` makes one an idea of the context."""
+
+    def __init__(self, flow: ProposalFlow, github: Callable[[str], Github]):
+        self._o, self._github = flow, github
+
+    def items(self, context: str) -> tuple[IntakeItem, ...]:
+        """The intake of a declared context, read on GitHub now (read only): the open issues of its repositories assigned to
+        `intake.assignee` on the project `intake.owner`/`intake.number`, each in the group its project status names (an issue
+        whose status no group names, or without status, stays out), the newest updated first; `card` is the card a Go already
+        made of it. FlowRefused: unknown context or one without intake (invalid), GitHub unreadable (unavailable: gh missing,
+        offline, or a token without the read:project scope)."""
+        ctx = self._intake_ctx(context)
+        it = ctx.intake
+        group = {st: g.id for g in it.groups for st in g.statuses}
+        q = " ".join([f"is:issue is:open assignee:{it.assignee} project:{it.owner}/{it.number}", *(f"repo:{r}" for r in ctx.repos)])
+        query = ("query($q: String!, $after: String) { search(query: $q, type: ISSUE, first: 100, after: $after) { "
+                 "pageInfo { hasNextPage endCursor } nodes { ... on Issue { number title url updatedAt repository { nameWithOwner } "
+                 "projectItems(first: 20) { nodes { project { number owner { ... on Organization { login } ... on User { login } } } "
+                 "status: fieldValueByName(name: \"Status\") { ... on ProjectV2ItemFieldSingleSelectValue { name } } } } } } } }")
+        gh = self._github(ctx.repos[0])
+        nodes: list = []
+        after: str | None = None
+        try:
+            for _ in range(INTAKE_PAGES):
+                doc = gh.graphql(query, q=q, **({"after": after} if after else {}))
+                found = ((doc or {}).get("data") or {}).get("search") if isinstance(doc, dict) else None
+                if not isinstance(found, dict):
+                    raise GithubError(f"gh api graphql: unreadable answer ({str((doc or {}).get('errors') if isinstance(doc, dict) else doc)[:120]})")
+                nodes += [n for n in found.get("nodes") or [] if isinstance(n, dict)]
+                page = found.get("pageInfo") or {}
+                if not page.get("hasNextPage") or not isinstance(page.get("endCursor"), str):
+                    break
+                after = page["endCursor"]
+        except GithubError as e:
+            raise FlowRefused("unavailable", f"{type(e).__name__}: {e}"[:300]) from e
+        launched = self._launched(ctx.id)
+        out: dict[str, IntakeItem] = {}
+        for n in nodes:
+            repo, num, title = (n.get("repository") or {}).get("nameWithOwner"), n.get("number"), n.get("title")
+            if not isinstance(repo, str) or repo not in ctx.repos or not isinstance(num, int) or isinstance(num, bool) or not isinstance(title, str):
+                continue
+            status = next((((x.get("status") or {}).get("name")) for x in (n.get("projectItems") or {}).get("nodes") or []
+                           if isinstance(x, dict) and (x.get("project") or {}).get("number") == it.number
+                           and ((x.get("project") or {}).get("owner") or {}).get("login", "").lower() == it.owner.lower()), None)
+            if status not in group:
+                continue
+            ref = f"{repo}#{num}"
+            url = n.get("url") if isinstance(n.get("url"), str) and n["url"].startswith("https://") else None
+            out[ref] = IntakeItem(ref, repo, num, title.strip()[:200] or f"#{num}", url, status, group[status],
+                                  moment.z_of(n.get("updatedAt")) or "", launched.get(ref))
+        return tuple(sorted(out.values(), key=lambda i: i.updated, reverse=True))
+
+    def go(self, context: str, ref: str) -> str:
+        """The Director's Go on an intake item: the issue becomes an idea of the context (ProposalFlow.idea, the same flow as
+        the Guildery's own: AIOps frames it, then the verdict), its text naming the issue and, for a group whose statuses say
+        the work has started, asking to take it over rather than start again. Returns the idea's id. FlowRefused: an
+        unknown context or one without intake, a ref the intake does not offer now (invalid), an item already launched
+        (conflict), GitHub unreadable (unavailable), and whatever idea() refuses (paused, duplicate)."""
+        if not isinstance(ref, str) or not INTAKE_REF.match(ref):
+            raise FlowRefused("invalid", "entrée invalide : <propriétaire>/<dépôt>#<numéro>", "description")
+        ctx = self._intake_ctx(context)
+        item = next((i for i in self.items(context) if i.ref == ref), None)
+        if item is None:
+            raise FlowRefused("invalid", f"{ref} n'est pas une entrée de {ctx.label} (fermée, réassignée ou d'un autre statut ?) : recharge la liste", "description")
+        if item.card:
+            raise FlowRefused("conflict", f"{ref} est déjà lancée : carte {item.card}")
+        g = next(g for g in ctx.intake.groups if g.id == item.group)
+        text = (f"{item.title}\n\n{INTAKE_MARK} {ctx.id} : {item.ref} ({item.status} au projet {ctx.intake.owner}/{ctx.intake.number}, "
+                f"« {g.label} », Go « {g.go} »)" + (f" · {item.url}" if item.url else "") + "\n\n"
+                + ("Ce travail est déjà commencé : récupère-le (l'issue, sa branche et sa PR s'il y en a) plutôt que de repartir de zéro, "
+                   "et cadre ce qui reste à faire." if g.resume else
+                   "Lis l'issue (gh issue view) et cadre ce travail pour ce produit."))
+        return self._o.idea(text, ctx.id)
+
+    def _intake_ctx(self, context: str) -> Context:
+        ctx = next((c for c in self._o.contexts() if c.id == context), None)
+        if ctx is None:
+            raise FlowRefused("invalid", "contexte inconnu", "context")
+        if ctx.intake is None or not ctx.repos:
+            raise FlowRefused("invalid", f"le contexte {ctx.label} n'a pas d'entrées (intake)", "context")
+        return ctx
+
+    def _launched(self, context: str) -> dict[str, str]:
+        """The intake items a Go already made a card of: ref -> the idea's id (the first)."""
+        mark = re.compile(rf"^{re.escape(INTAKE_MARK)} {re.escape(context)} : (\S+#\d+) ", re.M)
+        out: dict[str, str] = {}
+        for m in self._o._messages():
+            if m.inbound and m.idea and m.card_context == context and (x := mark.search(m.body)):
+                out.setdefault(x[1], m.idea)
+        return out
 
 
 # -------------------------------------------------------------------- helpers

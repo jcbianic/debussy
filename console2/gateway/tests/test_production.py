@@ -337,15 +337,14 @@ def test_a_context_on_two_repositories_shows_no_issue_only_my_prs_and_ids_carry_
 
 
 def test_the_intake_is_served_by_group_with_its_count_and_404_without_one(client, gh, monkeypatch):
-    from guildery.service.proposal_flow import IntakeItem
-    from guildery_gateway import flow
+    from guildery.service.proposal_flow import ContextIntakes, IntakeItem
     declare(DATA, "data.json")
     declare(name="tempo.json")
     items = (IntakeItem("acme/flows#1", "acme/flows", 1, "Un", "https://github.com/acme/flows/issues/1", "Selected", "frame", iso(1), None),
              IntakeItem("acme/analysis#1", "acme/analysis", 1, "Deux", None, "In Review", "resume", iso(2), "2026-11-04-d9"),
              IntakeItem("acme/flows#2", "acme/flows", 2, "Trois", None, "Planned", "frame", iso(3), None))
     reads = []
-    monkeypatch.setattr(flow.get(), "intake", lambda ctx: reads.append(ctx) or items)
+    monkeypatch.setattr(ContextIntakes, "items", lambda self, ctx: reads.append(ctx) or items)
     r = client.get("/api/context/data/intake")
     assert r.status_code == 200
     v = r.json()
@@ -362,8 +361,7 @@ def test_the_intake_is_served_by_group_with_its_count_and_404_without_one(client
 
 
 def test_an_intake_github_cannot_read_says_why_and_keeps_the_last_items(client, gh, monkeypatch, capfd):
-    from guildery.service.proposal_flow import FlowRefused, IntakeItem
-    from guildery_gateway import flow
+    from guildery.service.proposal_flow import ContextIntakes, FlowRefused, IntakeItem
     declare(DATA, "data.json")
     answer = {"fail": "GithubError: gh api graphql: Your token has not been granted the required scopes to execute this query. The 'id' field requires one of the following scopes: ['read:project']"}
 
@@ -371,7 +369,7 @@ def test_an_intake_github_cannot_read_says_why_and_keeps_the_last_items(client, 
         if answer["fail"]:
             raise FlowRefused("unavailable", answer["fail"])
         return (IntakeItem("acme/flows#1", "acme/flows", 1, "Un", None, "Selected", "frame", iso(1)),)
-    monkeypatch.setattr(flow.get(), "intake", read)
+    monkeypatch.setattr(ContextIntakes, "items", lambda self, ctx: read(ctx))
     v = client.get("/api/context/data/intake").json()
     assert (v["read"]["state"], v["read"]["reason"], v["pending"]) == ("failed", "gh n'a pas le scope read:project (gh auth refresh -s read:project)", 0)
     assert "intake-failed" in capfd.readouterr().err

@@ -17,7 +17,7 @@ Un contexte peut avoir plusieurs dépôts (`repo.github` une liste : une carte y
 (`board.issues: false`) et n'y garder que les PR d'un login (`board.prs_of`). Ses issues entrent alors par ses ENTRÉES (`intake`, MAPPING.md § 28) :
 les issues ouvertes qui lui sont assignées sur un projet GitHub, rangées par leur statut au projet, lues à la demande (`intake_view`, la modale
 « Entrées » du board, GET /api/context/<id>/intake) et gardées TTL_S secondes ; un Go (commande `problem` dont la description est la référence
-<propriétaire>/<dépôt>#<n> de l'entrée, commands.send_idea) en fait une idée du contexte (ProposalFlow.intake_go), qui suit le flow de self.
+<propriétaire>/<dépôt>#<n> de l'entrée, commands.send_idea) en fait une idée du contexte (ContextIntakes.go), qui suit le flow de self.
 """
 from __future__ import annotations
 
@@ -315,7 +315,7 @@ def context_views(contexts: list[ProdContext]) -> list[Context]:
 
 # ── les entrées d'un contexte (MAPPING.md § 28) ──
 def intake_view(context: str, fresh: bool = False) -> ContextIntakeView | None:
-    """Les entrées d'un contexte déclaré, groupées comme le dit son `intake` : relues sur GitHub (ProposalFlow.intake) quand la lecture a plus
+    """Les entrées d'un contexte déclaré, groupées comme le dit son `intake` : relues sur GitHub (ContextIntakes.items) quand la lecture a plus
     de TTL_S secondes ou si `fresh`, sinon celles du cache. En échec : les dernières lues (périmées) et une ligne de journal, jamais une
     exception. None : contexte inconnu ou sans entrées."""
     ctx = next((c for c in flow.get().contexts() if c.id == context), None)
@@ -325,7 +325,7 @@ def intake_view(context: str, fresh: bool = False) -> ContextIntakeView | None:
         hit = _intake.get(context)
     if fresh or hit is None or time.monotonic() - hit[0] >= TTL_S:
         try:
-            items = list(flow.get().intake(context))
+            items = list(flow.get().intakes.items(context))
             hit = (time.monotonic(), items, ContextReadView(state="ok", at=_now()))
         except FlowRefused as e:
             last = hit[2] if hit else None
