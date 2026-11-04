@@ -60,6 +60,12 @@ class BlockedView(View):
     at: str
 
 
+class ScopeWaitView(View):
+    session: str
+    since: str
+    text: str
+
+
 class LandingView(View):
     phase: Literal["queued", "running"]
     since: str
@@ -85,6 +91,7 @@ class CardView(View):
     stopped: StoppedView | None = None
     blocked: BlockedView | None = None
     landing: LandingView | None = None   # écart local n° 3 (contract/LOCAL-PATCHES.md) : bin/land en file ou en cours pour cette carte
+    scopeWait: ScopeWaitView | None = None   # écart local n° 7 (contract/LOCAL-PATCHES.md) : le périmètre que le builder d'une carte de contexte a écrit et qui attend le verdict
     # testQueue : aucune source dans Guildery, jamais produit.
 
 

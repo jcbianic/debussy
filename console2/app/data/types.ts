@@ -57,6 +57,7 @@ export type Card = {
   unpublished?: true;         // livrée (PR fusionnée), mais le commit de fusion n'est pas encore dans le cœur en marche
   publishPr?: { url: string }; // la PR de la carte (ADR 0011), dès qu'elle est ouverte
   landing?: { phase: "queued" | "running"; since: string }; // bin/land en file ou en cours pour la carte (`CardView.landing`) : pas une session
+  scopeWait?: { session: string; since: string; text: string }; // le périmètre du builder qui attend ton verdict (`CardView.scopeWait`)
   testQueue?: CardTestQueue;  // sa suite de tests attend son tour ou s'exécute (`CardView.testQueue`)
   awaitingMerge?: true;       // à l'atterrissage, la PR attend une fusion humaine (fusion automatique désactivée)
   rev?: string;               // empreinte du contenu : le détail se recharge quand elle change

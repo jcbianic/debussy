@@ -54,6 +54,8 @@ FRAMING_AUTO_TRIES = 3  # how many times the tick re-sends a stalled idea by its
 GO_GRACE_S = 600  # a Go with no session on it, and no word in its threads for this long, is stalled (the build never started: operating/NO_BUILD, a refusal)
 GO_AUTO_TRIES = 2  # how many times the tick nudges the maestro for such a card by itself (the Director's « play » is not counted)
 GO_AUTO_LEAD = "(Relancée par le tick : "  # opens the body of the tick's nudge; counted to cap it
+SCOPE_MARK = "AWAITING-VERDICT:"  # how a context card's builder ends its run at the scope step (instance builder prompt): its scope waits for the Director
+SCOPE_MAX = 6000
 MODULE_OWNERS = ("guildery", "mauricio", "partagé")
 WINDOW_DAYS = 14       # merged / closed PRs of a context: the last 14 days
 MAX_CARDS = 60         # per context
@@ -230,6 +232,7 @@ class _Msg:
     card_context: str
     body: str
     handled: bool = False
+    scope: str = ""   # the Director's verdict on a builder's scope (approved, changes, rejected), written by decide()
 
 
 class ProposalFlow:
@@ -385,6 +388,13 @@ class ProposalFlow:
                 raise FlowRefused("invalid" if needs_note else "conflict",
                                   self._off_msg() if facts.paused and to.reason.startswith("auto-amélioration en pause") else to.reason,
                                   "note" if needs_note else None)
+            if facts.scope and v is not Verdict.LATER:
+                if where is not None:
+                    raise FlowRefused("invalid", "« où » ne vaut que pour le Go d'une carte du board Auto-amélioration", "where")
+                try:
+                    return self._post_scope(card, v, note)
+                except OSError as e:
+                    raise FlowRefused("unavailable", f"écriture impossible dans l'état de Guildery : {e.strerror or e}") from e
             answer = stg.v1_answer(facts, v)
             if where is not None and (answer != "go" or card["context"]):
                 raise FlowRefused("invalid", "« où » ne vaut que pour le Go d'une carte du board Auto-amélioration", "where")
@@ -574,6 +584,13 @@ class ProposalFlow:
             a_at = moment.parse((a or {}).get("at"))
             if run and ans == "go" and (a_at or now) > (moment.parse(run["started_at"]) or now):
                 run = None   # a new Go since that run: the governor applies it again
+            # A context card's builder that ended on AWAITING-VERDICT, with no verdict of the Director on its scope since: the scope waits.
+            scope = None
+            if ctx and run and run.get("status") == "done" and (run.get("result") or "").startswith(SCOPE_MARK):
+                ended = moment.parse(run.get("ended_at"))
+                given = max((m.mtime for m in msgs if m.scope and m.thread == f"proposal-{pid}"), default=0)
+                if ended and given < ended.timestamp():
+                    scope = {"session": run["id"], "at": run["ended_at"], "text": run["result"]}
             files = [str(x) for x in p.get("files") or [] if isinstance(x, str)]
             since = idea["at"] if idea else p.get("week", "")[:10] + "T23:59:00"
             queued = (self._home / "runtime/improve-queue" / pid).is_file()
@@ -589,7 +606,7 @@ class ProposalFlow:
                 id=pid, now=now, context=ctx, framed=bool(p), kind=str(p.get("kind") or ""), source=str(p.get("source") or ""),
                 framed_week_end=moment.parse(p["week"] + "T23:59:00") if p else None, answer=ans or None, answer_at=a_at,
                 run=RunFacts(status, moment.parse(run.get("started_at")), moment.parse(run.get("ended_at"))) if run else None,
-                queued=queued, landed=bool(landed_at), ux=ux, paused=paused)
+                queued=queued, landed=bool(landed_at), ux=ux, paused=paused, scope=scope is not None)
             st = stg.stage_of(facts)
             # An idea whose latest message in its thread is still the Director's, or the maestro's « I could not reach AIOps »
             # (AIOps has not answered, not even to ask him something), with no session of AIOps on it: stalled. `tries`: the sends beyond the first.
@@ -605,6 +622,8 @@ class ProposalFlow:
             orig = p.get("origin") if isinstance(p.get("origin"), str) else ""
             origin = "instance" if source == "instance" else "auto" if source in ("retro", "production", "ux") \
                 else orig if orig in dept_ids else idea["from"] if idea and idea["from"] != "director" else "director"
+            if scope:
+                why, who = "périmètre à valider : le builder attend ton verdict avant de coder", "director"
             data = {"id": pid, "stage": "building" if st in (Stage.GO_SENT, Stage.BUILDING) else st.value, "why": why, "who": who,
                     "done_at": done_at, "context": ctx, "source": source, "origin": origin, "kind": p.get("kind") or "process",
                     "title": p.get("title") or re.sub(r"[*#>_`]", "", text).strip().split("\n")[0][:90] or pid,
@@ -629,6 +648,7 @@ class ProposalFlow:
             go_stall = {"since": a_at.isoformat(timespec="seconds"), "tries": nudges.get(pid, 0)} if ctx and a_at and ans == "go" and not run and not queued \
                 and not paused and not pr_facts and stg.stage_of(full) is Stage.GO_SENT and now.timestamp() - quiet >= GO_GRACE_S else None
             data["go_stall"] = go_stall
+            data["scope_wait"] = scope
             out.append((Card(data, self._step_id(stg.stage_of(full), c), frozenset(v.value for v in stg.allowed_verdicts(full))), facts))
         out.sort(key=lambda cf: cf[0]["done_at"] or cf[0]["since"] or "", reverse=True)
         return out
@@ -706,7 +726,7 @@ class ProposalFlow:
             out.append(_Msg(who, inbound, moment.paris_epoch(at.timestamp()) if at else moment.paris_epoch(mtime), mtime, meta.get("idea", ""),
                             meta.get("proposal", ""), meta.get("answer", ""), meta.get("thread", "") or "dept-governor",
                             meta.get("from", ""), meta.get("screen_context", ""), meta.get("screen_context_drawer", ""),
-                            meta.get("card_context", ""), body.strip(), handled))
+                            meta.get("card_context", ""), body.strip(), handled, meta.get("scope_verdict", "")))
         out.sort(key=lambda m: m.mtime)
         return out
 
@@ -720,7 +740,10 @@ class ProposalFlow:
         for f in (self._home / "runtime/sessions").glob("*.json"):
             s = self._store.read(f)
             if isinstance(s, dict):
-                rows.append({k: s.get(k) for k in ("id", "role", "status", "started_at", "ended_at", "cost_usd", "thread")})
+                row = {k: s.get(k) for k in ("id", "role", "status", "started_at", "ended_at", "cost_usd", "thread")}
+                if isinstance(res := s.get("result"), str) and res.startswith(SCOPE_MARK):   # a builder's scope waits for his verdict
+                    row["result"] = res[:SCOPE_MAX]
+                rows.append(row)
         rows.sort(key=lambda s: s.get("started_at") or "", reverse=True)
         return rows
 
@@ -891,6 +914,23 @@ class ProposalFlow:
             meta["where"] = where
         if answer == "reframe":
             meta["to"] = "ops"
+        return self._write_inbox(meta, body)
+
+    _SCOPE_SAID = {Verdict.GO: ("approved", "**approuvé**. Reprends la session du builder avec `approved`."),
+                   Verdict.REFRAME: ("changes", "**à modifier**. Reprends la session du builder avec `changes: <la note ci-dessous>`."),
+                   Verdict.CLOSE: ("rejected", "**rejeté** (la carte est fermée). Reprends la session du builder avec `rejected`.")}
+
+    def _post_scope(self, card: Card, v: Verdict, note: str) -> str:
+        """The Director's verdict on the scope its builder wrote (`card["scope_wait"]`): a message for the governor, who resumes that
+        builder session with `approved`, `changes: <note>` or `rejected` (instance builder prompt, step 3). Not an `answer`:
+        a Go here opens no issue and starts no build; only a rejection closes the card (answer close, as any close)."""
+        pid, scope = card.id, card["scope_wait"]
+        word, said = self._SCOPE_SAID[v]
+        body = (f"Périmètre de la carte {pid} (« {_one_line(card['title'], 200)} »), écrit par la session `{scope['session']}` : {said}"
+                + (f"\n\nNote : {note}" if note else ""))
+        meta = {"scope_verdict": word, "session": scope["session"], "thread": f"proposal-{pid}", "channel": "console"}
+        if v is Verdict.CLOSE:
+            meta |= {"proposal": pid, "answer": "close"}
         return self._write_inbox(meta, body)
 
     def _write_inbox(self, meta: dict, body: str) -> str:

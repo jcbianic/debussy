@@ -1,4 +1,4 @@
-// Copié de debussy@791c1b0 (src/gateway/contract/card.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (n° 3, `landing`).
+// Copié de debussy@791c1b0 (src/gateway/contract/card.ts), ne pas éditer ici. ÉCART LOCAL Guildery : voir LOCAL-PATCHES.md (n° 3, `landing` ; n° 7, `scopeWait`).
 // Les cartes du tableau : l'étape, le cadrage, la file de tests, et la ligne de carte du snapshot.
 
 export type StepView = { id: string; label: string; waitCause?: string };
@@ -64,4 +64,5 @@ export type CardView = {
   // Écart local n° 3 (LOCAL-PATCHES.md, à proposer à Debussy) : bin/land est en file (« queued », il attend le verrou) ou en cours
   // (« running ») pour cette carte ; `since` : début de la phase, ISO. Absent sinon. Ce n'est pas une session : rien n'y consomme de quota.
   landing?: { phase: "queued" | "running"; since: string };
+  scopeWait?: { session: string; since: string; text: string };
 };

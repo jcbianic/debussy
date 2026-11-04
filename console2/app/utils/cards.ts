@@ -36,6 +36,7 @@ export const toCard = (c: CardView, nowMs: number): Card => ({
   blocked: c.blocked,
   testQueue: c.testQueue,
   landing: c.landing,
+  scopeWait: c.scopeWait,
   deliveryMin: c.deliveryMs === undefined ? undefined : Math.round(c.deliveryMs / MIN),
   ...stoppedProp(c),
 });

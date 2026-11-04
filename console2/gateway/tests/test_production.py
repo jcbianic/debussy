@@ -420,3 +420,26 @@ def test_a_context_card_whose_go_no_session_took_is_blocked_so_that_relancer_is_
     finally:   # le dossier d'état est partagé par les tests du module : la carte ne reste pas
         for f in (HOME / "memory/log/proposals/2026-11-04-z1.json", HOME / "bridge/inbox/processed/z1-go.md"):
             f.unlink(missing_ok=True)
+
+
+def test_a_context_card_whose_builder_awaits_a_scope_verdict_is_to_validate_with_its_scope_and_takes_the_verdict(client, gh):
+    import os
+    import time
+    from conftest import message, proposal, put, session, stamp
+    declare()
+    proposal("2026-11-04-z2", "Un chantier Tempo", context="tempo", issue=380)
+    message("z2-go", {"proposal": "2026-11-04-z2", "answer": "go", "at": stamp(180), "thread": "proposal-2026-11-04-z2"}, "Go.")
+    session("s-z2", "build-380", "done", 20, 10)
+    rec = HOME / "runtime/sessions/s-z2.json"
+    doc = json.loads(rec.read_text())
+    rec.write_text(json.dumps(doc | {"result": "AWAITING-VERDICT: .scopes/scope-z2.md\n\n**Intent**: un petit changement."}))
+    old = time.time() - 3 * 3600
+    os.utime(HOME / "bridge/inbox/processed/z2-go.md", (old, old))
+    try:
+        c = next(c for c in state(client)["cards"] if c["task"] == "2026-11-04-z2")
+        assert c["step"] == "validation" and "blocked" not in c or not c.get("blocked")
+        assert c["scopeWait"]["session"] == "s-z2" and "Intent" in c["scopeWait"]["text"]
+        assert client.get("/api/card/2026-11-04-z2").status_code == 200
+    finally:   # le dossier d'état est partagé par les tests du module : la carte ne reste pas
+        for f in (HOME / "memory/log/proposals/2026-11-04-z2.json", HOME / "bridge/inbox/processed/z2-go.md", HOME / "runtime/sessions/s-z2.json"):
+            f.unlink(missing_ok=True)

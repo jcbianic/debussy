@@ -532,6 +532,59 @@ class Advance(Case):
             os.utime(f, (t, t))
         self.assertEqual(self.card("d1")["go_stall"]["tries"], 1)
 
+    def scope_card(self, pid="d1"):
+        """A production-context card whose builder ended on AWAITING-VERDICT: its scope waits for the Director."""
+        self.old_go(pid, context="tempo", issue=379)
+        self.put("runtime/sessions/b1.json", {"id": "b1", "role": "build-379", "status": "done", "started_at": ago(minutes=20), "ended_at": ago(minutes=10),
+                                              "result": "AWAITING-VERDICT: .scopes/scope-x.md\n\n**Intent**: un petit changement."})
+
+    def test_a_builder_that_ended_on_awaiting_verdict_leaves_its_scope_to_validate_not_go_sent(self):
+        self.scope_card()
+        c = self.card("d1")
+        self.assertEqual((c["stage"], c.step, c["who"]), ("validate", "validation", "director"))
+        self.assertEqual((c["scope_wait"]["session"], "Intent" in c["scope_wait"]["text"]), ("b1", True))
+        self.assertIsNone(c["go_stall"])
+        self.assertEqual(set(c.verdicts), {"go", "reframe", "close", "later"})
+        with self.assertRaises(FlowRefused):
+            self.flow.advance("d1")   # it waits for his verdict
+
+    def test_a_done_run_without_the_marker_stays_go_sent_and_a_guildery_card_never_waits_on_a_scope(self):
+        self.scope_card()
+        self.put("runtime/sessions/b1.json", {"id": "b1", "role": "build-379", "status": "done", "started_at": ago(minutes=20), "ended_at": ago(minutes=10), "result": "PR ouverte"})
+        self.assertEqual((self.card("d1")["stage"], self.card("d1")["scope_wait"]), ("building", None))
+        self.old_go("d2")
+        self.put("runtime/sessions/b2.json", {"id": "b2", "role": "improve-d2", "status": "done", "started_at": ago(minutes=20), "ended_at": ago(minutes=10), "result": "AWAITING-VERDICT: x"})
+        self.assertIsNone(self.card("d2")["scope_wait"])
+
+    def test_a_go_on_a_scope_tells_the_governor_to_resume_the_builder_and_opens_no_build(self):
+        self.scope_card()
+        self.flow.decide("d1", "go")
+        (meta, body), = self.sent()
+        self.assertEqual((meta["scope_verdict"], meta["session"], meta["thread"], meta.get("answer"), meta.get("proposal")), ("approved", "b1", "proposal-d1", None, None))
+        self.assertIn("`approved`", body)
+        c = self.card("d1")
+        self.assertIsNone(c["scope_wait"])   # his verdict is newer than the run's end: nothing waits any more
+        self.assertEqual(c["stage"], "building")
+
+    def test_changes_on_a_scope_need_a_note_and_carry_it_a_rejection_closes_the_card(self):
+        self.scope_card()
+        with self.assertRaises(FlowRefused) as cm:
+            self.flow.decide("d1", "reframe")
+        self.assertEqual(cm.exception.kind, "invalid")
+        self.assertEqual(self.sent(), [])
+        self.flow.decide("d1", "reframe", "Exclure le téléphone.")
+        (meta, body), = self.sent()
+        self.assertEqual(meta["scope_verdict"], "changes")
+        self.assertIn("Exclure le téléphone.", body)
+        for f in self.inbox():
+            f.unlink()
+        self.scope_card("d2")
+        self.put("runtime/sessions/b1.json", {"id": "b1", "role": "build-379", "status": "done", "started_at": ago(minutes=20), "ended_at": ago(minutes=10),
+                                              "result": "AWAITING-VERDICT: .scopes/scope-x.md\n\nx"})
+        self.flow.decide("d2", "close")
+        (meta, _), = self.sent()
+        self.assertEqual((meta["scope_verdict"], meta["answer"], meta["proposal"]), ("rejected", "close", "d2"))
+
     def test_play_is_refused_while_improvement_is_paused(self):
         self.old_idea("d1")
         self.put("operating/NO_IMPROVE", "pause\n")

@@ -203,6 +203,7 @@ onBeforeUnmount(() => { ro?.disconnect(); io?.disconnect(); document.documentEle
     <CardStepStrip v-model:focus="focus" :card="card" :detail="detail" :totals="totals" />
     <CardStepSummary :card="card" :detail="detail" :focus="focus" :tabs="TABS.map((t) => t.id)" @open-tab="setTab" />
 
+    <CardScopeWait v-if="card.scopeWait" :scope="card.scopeWait" />
     <main class="main">
       <div class="rail" role="tablist" :aria-label="L.card.content" aria-orientation="vertical">
         <div v-for="g in SHOWN" :key="g.name" class="grp" :data-hot="hot(g) || undefined">

@@ -28,7 +28,7 @@ from guildery.service import land
 from .clock import now_iso, parse, utc
 from .paths import state_home
 from .models import (
-    FUTURE_FEATURES, AgentsView, BlockedView, BoardWhereView, BrandView, CardView, Context, FramingView, LandingView, Snapshot, Versions,
+    FUTURE_FEATURES, AgentsView, BlockedView, BoardWhereView, BrandView, CardView, Context, FramingView, LandingView, ScopeWaitView, Snapshot, Versions,
 )
 from .steps import STEPS, adjusting, entered_at, pr_of, step_of
 
@@ -116,6 +116,8 @@ def card_view(c: dict, reframes: int, themes: dict[str, str], lands: dict[str, l
         out["blocked"] = BlockedView(kind="framing", reason="aucune session ne la cadre : AIOps n'a pas répondu", at=utc(stall["since"]) or "")
     if (go := c.get("go_stall")) and not out.get("blocked"):   # un Go qu'aucune session n'a repris (orchestre arrêté, refus) : « Relancer » le redit au maestro
         out["blocked"] = BlockedView(kind="delivery", reason="le Go est donné et aucune session n'y travaille", at=utc(go["since"]) or "")
+    if (w := c.get("scope_wait")):   # le builder a écrit son périmètre et s'est arrêté (AWAITING-VERDICT) : la fiche le montre, la barre de verdict le tranche
+        out["scopeWait"] = ScopeWaitView(session=w["session"], since=utc(w["at"]) or "", text=w["text"])
     if (mark := (landing_marks or {}).get(f"improve-{c['id']}")) and out["step"] not in ("delivered", "closed", "rejected"):
         out["landing"] = LandingView(phase=mark["phase"], since=utc(mark["since"]))   # bin/land en file ou en cours pour cette carte (runtime/landing/<slug>)
     # rev : l'empreinte du contenu de la carte (jamais l'horloge : `age_h` en est exclu).

@@ -1043,6 +1043,18 @@ get the other answers, in the card's conversation (thread `proposal-<id>`,
      (`<repo.github>#<N>`) and that a builder is on it. The card then moves by itself: its PR open is « PR vers
      staging », merged is « Livré » (the console reads GitHub). There is no `bin/land` for these cards and no
      landing to announce; relay the PR's link when it opens.
+- **The scope of a production-context card's builder** (proposal « périmètre à valider »): the builder (instance
+  `builder.md`, step 3) writes `.scopes/scope-<branch>.md`, then ends its run on `AWAITING-VERDICT: <path>` and waits
+  for the Director. The console shows the card « À valider » with that scope; he answers on the card, and you get a
+  message in the card's conversation (`thread: proposal-<id>`) with `scope_verdict: approved | changes | rejected` and
+  `session: <the builder's session id>` in its header (no `answer`: it is **not** a Go, open no issue, start no second
+  build). Resume that builder session with the verdict as its prompt, exactly: `bin/guildery spawn build-<N> --item
+  issue-<N> --release <the context's pr_target> --dept tech --resume <session> -- "approved"` (`<N>` is the proposal's
+  `issue`; the record's cwd and model are kept), or `"changes: <the message's note, verbatim>"` (the builder rewrites
+  its scope and ends on `AWAITING-VERDICT` again), or `"rejected"` (a rejection also carries `answer: close`: the card
+  is closed; the builder ends with `REJECTED`). Tell the Director in the card's conversation that it is resumed;
+  never read silence as approval and never resume with `approved` on your own. `operating/NO_BUILD` refuses the
+  resume (exit 3): say so, the Director lifts it.
 - **The global pool** (proposal 2026-10-06-d24): improve-* sessions have their
   own share of the machine's pool (`guildery.conf` POOL_MAX, IMPROVE_MAX). A
   spawn of `improve-<id>` (a resume or a tell included) refused with exit 3

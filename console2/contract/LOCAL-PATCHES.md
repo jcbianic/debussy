@@ -140,3 +140,13 @@ Fichier : `console2/contract/contract.ts` (première ligne, `Command` : `verdict
 @@ parseCommand, case "board-mode" (nouveau)
 +    case "board-mode": { … context non vide, mode local | cloud | both, default local | cloud facultatif … }
 ```
+
+## 7. Le périmètre qu'un builder attend qu'on valide (`CardView.scopeWait`), 2026-11-05
+Une carte d'un contexte de production dont le builder a fini sa session sur `AWAITING-VERDICT: .scopes/scope-<branche>.md` (règle du builder de l'instance, étape 3) attend le verdict du Directeur sur ce périmètre avant tout code : la carte est « À valider » (`validation`) et porte `scopeWait`, la session, l'heure de sa fin et son texte (intention, critères, questions, 6000 caractères au plus). Valider, Renvoyer (avec une note) et Rejeter sont les verdicts `validate`, `adjust` et `reject` de cette étape : ils écrivent un message au gouverneur qui reprend la session du builder avec `approved`, `changes: <note>` ou `rejected`.
+
+```diff
+@@ contract/card.ts, première ligne
++ ÉCART LOCAL Guildery : … (n° 7, `scopeWait`).
+@@ CardView, après landing
++  scopeWait?: { session: string; since: string; text: string };
+```

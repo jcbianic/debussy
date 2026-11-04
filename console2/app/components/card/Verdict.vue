@@ -22,7 +22,12 @@ const awaiting = computed(() => VERDICT_STEPS.includes(props.card.step));
 // À « À valider » (propre à Self) le verdict porte sur l'avant/après d'une carte construite : Valider (le tick atterrit la branche), non un Go.
 const validating = computed(() => (props.card.step as string) === "validation");   // `validation` est propre à Self : hors du StepId de la démo
 // Ses mots : Valider / Renvoyer (la carte retourne à sa session avec la note, même verdict `adjust`) ; au cadrage, Go / Ajuster.
-const words = computed(() => L.card.verdict.words(validating.value));
+// Un périmètre de builder à trancher (`scopeWait`) a ses propres mots : Valider le laisse coder, Renvoyer lui rend ta note, Rejeter ferme la carte.
+const words = computed(() => props.card.scopeWait
+  ? { ...L.card.verdict.words(true), ask: "À toi : valider le périmètre", adjusted: "Périmètre renvoyé au builder",
+      hint: "Après Valider, le builder code dans ce périmètre. Renvoyer lui rend ta note pour qu'il le réécrive ; Rejeter ferme la carte.",
+      noteIgnored: "Valider l'ignorerait. Clique Renvoyer pour l'envoyer au builder, ou vide la note." }
+  : L.card.verdict.words(validating.value));
 const open = computed(() => props.detail.questions.filter((q) => q.status === "open"));
 // Questions du cœur : un go reste possible sans réponse, la recommandation du cadreur fait foi (ADR 0005).
 const fromCore = computed(() => open.value.some((q) => q.asAtVersion !== undefined));

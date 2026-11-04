@@ -106,6 +106,7 @@ class CardFacts:
     ux: UxFacts = field(default_factory=UxFacts)
     prs: tuple[PrFacts, ...] = ()     # the context's PRs
     paused: bool = False              # operating/NO_IMPROVE exists
+    scope: bool = False               # a context card's builder stopped on AWAITING-VERDICT: its scope waits for the Director
 
 
 def _matches(head: str, task: str) -> bool:
@@ -132,6 +133,8 @@ def _own_stage(f: CardFacts) -> Stage:
     if f.queued:
         return Stage.GO_SENT
     if run and run.status == "done":
+        if f.context and f.scope:
+            return Stage.VALIDATE   # the builder wrote its scope and stopped: « À valider », the Director's go / changes / reject
         if f.context:
             return Stage.GO_SENT   # a context card is never landed by bin/land: only its PR moves it
         if f.landed:
@@ -191,6 +194,10 @@ def next(f: CardFacts, verdict: Verdict, note: str = "") -> Stage | Refused:
         return Refused("pas encore cadrée : AIOps la cadre d'abord")
     if verdict is Verdict.LATER:
         return stage
+    if stage is Stage.VALIDATE and f.scope:   # a scope: Go approves it, a reframe asks for changes (with its note), close rejects it; NO_IMPROVE concerns the Guildery's own board
+        if verdict is Verdict.REFRAME and not note.strip():
+            return Refused("une note est requise pour demander des changements : ce que le périmètre doit corriger", "invalid")
+        return Stage.GO_SENT
     if f.paused:
         return Refused("auto-amélioration en pause (operating/NO_IMPROVE)")
     if verdict is Verdict.REFRAME:
