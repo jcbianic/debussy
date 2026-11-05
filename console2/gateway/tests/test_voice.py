@@ -104,7 +104,7 @@ def test_the_extensions_page_lists_the_modules_and_the_voice_state():
     assert {"voix", "discord", "vpn"} <= set(rows)
     assert rows["voix"]["on"] and not rows["voix"]["switchable"]
     assert rows["voix"]["voice"] == {"dir": "/v", "dictation": False, "reading": False, "gpu": "", "setup": {"state": "idle", "tail": []}}
-    assert "voice" not in rows["discord"] and d["commands"] == ["voice-setup"] and d["rev"]
+    assert "voice" not in rows["discord"] and d["commands"] == ["voice-setup", "switch-set"] and d["rev"]
     assert "extensions-registry" in gw().get("/api/state").json()["features"]
 
 
@@ -113,6 +113,40 @@ def test_a_module_with_a_switch_is_off_when_guildery_conf_says_so(monkeypatch):
     monkeypatch.setattr(extensions, "settings", lambda: type("S", (), {"words": lambda self, k: ["discord"]})())
     rows = {e["id"]: e for e in extensions.view()["extensions"]}
     assert (rows["discord"]["on"], rows["discord"]["switchable"], rows["vpn"]["on"]) == (False, True, True)
+
+
+def _discord_row(monkeypatch, conf_off=()):
+    from guildery_gateway import extensions
+    monkeypatch.setattr(extensions, "settings", lambda: type("S", (), {"words": lambda self, k: list(conf_off)})())
+    d = extensions.view()
+    return {e["id"]: e for e in d["extensions"]}["discord"], d
+
+
+def test_discord_is_cut_by_the_flag_or_by_the_conf_and_the_row_says_which(monkeypatch):
+    from guildery_gateway.paths import state_home
+    flag = state_home() / "operating/DISCORD_OFF"
+    row, d = _discord_row(monkeypatch)
+    assert (row["on"], row.get("cut")) == (True, None) and "switch-set" in d["commands"]
+    flag.parent.mkdir(parents=True, exist_ok=True)
+    flag.write_text("discord off by Director via console\n")
+    try:
+        assert (lambda r: (r["on"], r["cut"]))(_discord_row(monkeypatch)[0]) == (False, "flag")
+        assert (lambda r: (r["on"], r["cut"]))(_discord_row(monkeypatch, ["discord"])[0]) == (False, "conf")   # les deux : seul guildery.conf rallume
+    finally:
+        flag.unlink(missing_ok=True)
+    assert (lambda r: (r["on"], r["cut"]))(_discord_row(monkeypatch, ["discord"])[0]) == (False, "conf")
+
+
+def test_the_extensions_route_shows_discord_cut_by_its_flag():
+    from guildery_gateway.paths import state_home
+    flag = state_home() / "operating/DISCORD_OFF"
+    flag.parent.mkdir(parents=True, exist_ok=True)
+    flag.write_text("discord off by Director via console\n")
+    try:
+        rows = {e["id"]: e for e in gw().get("/api/extensions").json()["extensions"]}
+    finally:
+        flag.unlink(missing_ok=True)
+    assert (rows["discord"]["on"], rows["discord"]["cut"]) == (False, "flag")
 
 
 def test_the_setup_starts_in_the_background_once():

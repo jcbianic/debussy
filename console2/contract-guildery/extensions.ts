@@ -9,9 +9,13 @@ export type VoiceExtView = {
   error?: string;            // bin/voice n'a pas répondu
   setup: { state: VoiceSetupState; tail: string[] };   // l'installation : jamais lancée, en cours, finie, en échec ; les dernières lignes de sa sortie
 };
-export type ExtensionView = { id: string; label: string; owner: string; on: boolean; switchable: boolean; voice?: VoiceExtView };
+// `cut` (modules à interrupteur) : ce qui coupe l'extension. "flag" : le drapeau de operating/ (la console le rallume par `switch-set`) ;
+// "conf" : MODULES_OFF de guildery.conf (seul guildery.conf rallume, même si le drapeau tient aussi) ; null : rien.
+export type ExtensionCut = "flag" | "conf" | null;
+export type ExtensionView = { id: string; label: string; owner: string; on: boolean; switchable: boolean; cut?: ExtensionCut; voice?: VoiceExtView };
+export type ExtensionCommand = "voice-setup" | "switch-set";
 // La section de la barre déclarée par l'instance (`operating/sidebar.json` de l'instance, sidebar.py ; annoncée par `Snapshot.features` « sidebar ») :
 // son titre, son icône Lucide et ses liens. Un lien de contexte vise `/board/production?context=<id>` et porte `context` ; un lien de page, sa route.
 export type SidebarLinkView = { label: string; to: string; context?: string };
 export type SidebarView = { title: string; icon: string; links: SidebarLinkView[] };
-export type ExtensionsView = { rev: string; at: string; extensions: ExtensionView[]; commands: "voice-setup"[]; sidebar?: SidebarView };
+export type ExtensionsView = { rev: string; at: string; extensions: ExtensionView[]; commands: ExtensionCommand[]; sidebar?: SidebarView };
