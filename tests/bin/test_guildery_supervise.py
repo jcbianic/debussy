@@ -194,4 +194,8 @@ class SuperviseVerbs(Verbs):
         code, _, err = self.cli("stop", "c1", "--run", "R-none", environ=self.bm)
         self.assertEqual(code, 3)
         self.assertIn("task-master", err)
-        self.assertEqual(self.cli("aside", "c1", "--", "q?")[0], 2)
+
+    def test_an_aside_prints_the_answer(self):
+        self.card()
+        self.assertEqual(self.cli("aside", "c1", "--", "Pourquoi", "?"), (0, "fake answer\n", ""))
+        self.assertEqual(self.asker.asks[0].question.rstrip().splitlines()[-1], "Pourquoi ?")

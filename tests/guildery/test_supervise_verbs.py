@@ -13,6 +13,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from guildery.repository.settings import Settings as Conf  # noqa: E402
+from guildery.repository.side_ask import Answer  # noqa: E402
+from guildery.repository.side_ask_fake import FakeAsk  # noqa: E402
 from guildery.repository.state_store import PARIS  # noqa: E402
 from guildery.service.card_journal import CardJournal  # noqa: E402
 from guildery.service.custody import Custody  # noqa: E402
@@ -29,6 +31,7 @@ class Verbs(Sup):
 
     def setUp(self):
         super().setUp()
+        self.asker = FakeAsk()
         self.tm = self.caller("S-tm", "tm-self-1")
         self.bm = self.caller("S-bm", "boardmaster")
         self.registry("tm-self-1", "c1")
@@ -58,6 +61,7 @@ class Verbs(Sup):
         settings = Conf.load(self.home, {}, now=NOW.timestamp())
         cards = CardJournal(self.home, self.store, settings, FakeGit(), clock=lambda: self.now,
                             signer=lambda cid: (env and self.signer(env, cid)) or None, environ=env)
+        kw.setdefault("asker", self.asker)
         return SupervisorVerbs(self.home, self.store, settings, self.sup(environ=env), cards, self.svc,
                                Custody(self.home, self.store, clock=lambda: self.now), clock=lambda: self.now, environ=env, **kw)
 
@@ -155,11 +159,9 @@ class Look(Verbs):
         self.assertEqual(self.ledger(), [])
 
     def test_a_verb_still_to_come_says_so(self):
-        for verb, card in (("propose", ""), ("aside", "c1")):
-            with self.subTest(verb=verb):
-                done = self.call(verb, self.bm, card=card, text="x")
-                self.assertEqual(done.code, 2)
-                self.assertIn("not yet", done.reason)
+        done = self.call("propose", self.bm, text="x")
+        self.assertEqual(done.code, 2)
+        self.assertIn("not yet", done.reason)
         self.assertEqual(self.ledger(), [])
 
 
@@ -528,6 +530,157 @@ class BoardMaster(Verbs):
         self.refused("reassign", card="c1", to="new")
         self.refused("report", text="x")
         self.refused("tell-director", text="x")
+
+
+class Aside(Verbs):
+    """aside <card> -- "question": a side question on the card, answered by a no-tools turn (SideAsk) that never reaches the
+    run; the answer goes to the caller and to memory/log/supervision/asides.jsonl, never through Sessions.tell or the journal."""
+    ASIDES = "memory/log/supervision/asides.jsonl"
+
+    def asides(self):
+        p = self.home / self.ASIDES
+        return [json.loads(l) for l in p.read_text().splitlines()] if p.exists() else []
+
+    def test_the_real_file_sets_the_aside_settings(self):
+        s = Conf.load(ROOT, {})
+        self.assertEqual((s.number("SUP_ASIDE_USD"), s.get("SUP_ASIDE_FORK"), s.number("SUP_ASIDE_TIMEOUT_S")), (0.5, "off", 180))
+
+    def test_an_aside_answers_the_caller_on_a_digest_of_the_card(self):
+        run = self.card()
+        self.agent.say(run.id, "Je relance bin/test, le port 8910 était pris.", kind="say")
+        self.asker = FakeAsk(Answer(0, "Il relance bin/test : un port pris.", 0.031))
+        done = self.call("aside", card="c1", text="Pourquoi relance-t-il bin/test ?")
+        self.assertEqual(done, type(done)(0, "Il relance bin/test : un port pris.\n"))
+        [ask] = self.asker.asks
+        self.assertEqual((ask.model, ask.budget_usd, ask.resume, ask.timeout_s), ("claude-haiku-4-5", 0.5, "", 180))
+        self.assertIn("Je relance bin/test, le port 8910 était pris.", ask.question)
+        self.assertIn("Pourquoi relance-t-il bin/test ?", ask.question)
+        self.assertIn("NO tools", ask.question)
+
+    def test_the_question_and_answer_are_one_line_of_asides_jsonl_and_the_ledger_says_its_cost(self):
+        run = self.card()
+        self.asker = FakeAsk(Answer(0, "Parce que.", 0.031))
+        self.call("aside", card="c1", text="Pourquoi ?")
+        self.assertEqual(self.asides(), [{"at": "2026-11-03T13:00:00+01:00", "by": "tm-self-1", "card": "c1", "run": run.id,
+                                          "q": "Pourquoi ?", "a": "Parce que.", "tier": "digest", "cost_usd": 0.031}])
+        [line] = self.ledger()
+        self.assertEqual((line["verb"], line["result"], line["cost_usd"], line["run"]), ("aside", "ok digest", 0.031, run.id))
+
+    def test_an_aside_never_touches_the_gesture_channel(self):
+        run = self.card()
+        journal = (self.home / "memory/log/cards/c1.jsonl").read_bytes()
+        launches = list(self.agent.launches)
+        self.assertEqual(self.call("aside", card="c1", text="q").code, 0)
+        self.assertEqual((self.home / "memory/log/cards/c1.jsonl").read_bytes(), journal)
+        self.assertEqual(self.agent.launches, launches)
+        tell = self.home / "runtime/tell"
+        self.assertEqual([p for p in tell.rglob("*") if p.is_file()] if tell.exists() else [], [])
+        self.assertEqual(self.record(run.id)["status"], "running")
+
+    def test_the_board_master_asks_too(self):
+        self.card("c2")
+        self.assertEqual(self.call("aside", self.bm, card="c2", text="q").code, 0)
+        self.assertEqual(self.asides()[0]["by"], "boardmaster")
+
+    def test_a_failed_turn_is_1_its_cost_in_the_ledger_nothing_in_asides(self):
+        self.card()
+        self.asker = FakeAsk(Answer(1, "", 0.07, capped=True), Answer(124))
+        done = self.call("aside", card="c1", text="q")
+        self.assertEqual(done.code, 1)
+        self.assertEqual(self.call("aside", card="c1", text="q").code, 1)
+        self.assertEqual([(l["result"].split(":")[0], l["cost_usd"]) for l in self.ledger()], [("failed", 0.07), ("failed", 0.5)])
+        self.assertEqual(self.asides(), [])
+
+    def test_refusals_hold_as_for_every_verb(self):
+        self.card()
+        self.card("c2")
+        self.assertIn("custody", self.refused("aside", card="c2", text="q").reason)
+        self.refused("aside", self.caller("S-dis", "dispatch-self"), card="c1", text="q")
+        self.refused("aside", card="nope", text="q")
+        self.put("operating/NO_IMPROVE", "pause\n")
+        self.assertIn("NO_IMPROVE", self.refused("aside", card="c1", text="q").reason)
+        self.assertEqual(self.asker.asks, [])
+
+    def test_three_asides_per_card_per_day_the_board_master_s_counted(self):
+        self.card()
+        self.assertEqual(self.call("aside", self.bm, card="c1", text="q0").code, 0)
+        for n in (1, 2):
+            self.assertEqual(self.call("aside", card="c1", text=f"q{n}").code, 0)
+        self.assertIn("3 per card per day", self.refused("aside", card="c1", text="q3").reason)
+        self.assertEqual(self.call("aside", self.bm, card="c1", text="q4").code, 0)
+        self.now += timedelta(hours=12)        # 01:00 in Paris the next day
+        self.assertEqual(self.call("aside", card="c1", text="q5").code, 0)
+
+    def test_an_aside_the_family_s_day_cannot_pay_is_refused(self):
+        self.card()
+        self.put("runtime/sessions/S-old.json", {"id": "S-old", "role": "tm-self-2", "agent": "claude", "status": "done",
+                                                 "session": "S-old", "started_at": "2026-11-03T09:00:00+01:00", "scope": {},
+                                                 "cwd": "/x", "cost_usd": 4.6})
+        done = self.refused("aside", card="c1", text="q")          # 4.6 spent + 0.5 > 5 (SUP_TM_DAY_USD)
+        self.assertIn("tm-self", done.reason)
+        self.assertEqual(self.asker.asks, [])
+        self.assertEqual(self.call("aside", self.bm, card="c1", text="q").code, 0)   # the Board Master's own cap
+
+    def forking(self, flag="idle", status="done", **rec):
+        """SUP_ASIDE_FORK=`flag` and MODEL_PRICES in the home's conf; card-c1's last run R-fork a Claude Code run whose session,
+        transcript and folder are there, 40k tokens of context."""
+        with open(self.home / "guildery.conf", "a") as f:
+            f.write(f'SUP_ASIDE_FORK="{flag}"\nMODEL_PRICES=\'{{"claude-sonnet-5-5": {{"in": 3, "out": 15}}}}\'\n')
+        self.card(run=False)
+        wt = self.home / "wt"
+        wt.mkdir()
+        (wt / "t.jsonl").write_text("{}\n")
+        self.put("runtime/sessions/R-fork.json", {"id": "R-fork", "role": "card-c1", "agent": "claude", "status": status,
+                                                  "session": "sess-1", "transcript": str(wt / "t.jsonl"), "cwd": str(wt),
+                                                  "model": "claude-sonnet-5-5", "context_tokens": 40000, "scope": {},
+                                                  "started_at": "2026-11-03T12:00:00+01:00", **rec})
+        return wt
+
+    def test_with_the_fork_allowed_an_ended_run_s_session_is_forked(self):
+        wt = self.forking()
+        self.asker = FakeAsk(Answer(0, "J'attendais le rebase.", 0.14))
+        self.assertEqual(self.call("aside", card="c1", text="Qu'attends-tu ?").out, "J'attendais le rebase.\n")
+        [ask] = self.asker.asks
+        self.assertEqual((ask.resume, ask.cwd, ask.model, ask.budget_usd), ("sess-1", str(wt), "claude-sonnet-5-5", 0.5))
+        self.assertIn("NO tools", ask.question)
+        self.assertTrue(ask.question.rstrip().endswith("Qu'attends-tu ?"))
+        self.assertNotIn("## The card", ask.question)
+        self.assertEqual((self.asides()[0]["tier"], self.asides()[0]["run"]), ("fork", "R-fork"))
+        self.assertEqual((self.ledger()[-1]["result"], self.ledger()[-1]["cost_usd"]), ("ok fork", 0.14))
+
+    def test_a_fork_that_fails_having_spent_nothing_falls_back_once_to_the_digest(self):
+        self.forking()
+        self.asker = FakeAsk(Answer(1, "No conversation found", None), Answer(0, "Sur le condensé.", 0.02))
+        self.assertEqual(self.call("aside", card="c1", text="q").code, 0)
+        self.assertEqual([a.resume for a in self.asker.asks], ["sess-1", ""])
+        self.assertEqual(self.asides()[0]["tier"], "digest")
+
+    def test_a_fork_that_fails_having_spent_is_a_failure(self):
+        self.forking()
+        self.asker = FakeAsk(Answer(1, "", 0.3, capped=True))
+        self.assertEqual(self.call("aside", card="c1", text="q").code, 1)
+        self.assertEqual(len(self.asker.asks), 1)
+        self.assertEqual(self.ledger()[-1]["cost_usd"], 0.3)
+
+    def test_a_running_run_is_forked_only_when_the_flag_is_live(self):
+        self.forking("idle", status="running", pid=999999)
+        self.call("aside", card="c1", text="q")
+        self.assertEqual(self.asker.asks[-1].resume, "")
+        with open(self.home / "guildery.conf", "a") as f:
+            f.write('SUP_ASIDE_FORK="live"\n')
+        self.call("aside", card="c1", text="q")
+        self.assertEqual(self.asker.asks[-1].resume, "sess-1")
+
+    def test_the_flag_off_keeps_the_digest(self):
+        self.forking("off")
+        self.call("aside", card="c1", text="q")
+        self.assertEqual((self.asker.asks[-1].resume, self.asides()[-1]["tier"]), ("", "digest"))
+
+    def test_an_aside_needs_its_question_at_most_1000_characters(self):
+        self.card()
+        self.assertEqual(self.call("aside", card="c1").code, 2)
+        self.assertEqual(self.call("aside", card="c1", text="x" * 1001).code, 2)
+        self.assertEqual(self.ledger(), [])
 
 
 if __name__ == "__main__":
