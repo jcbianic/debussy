@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chipsOf, custody, filterBoard, panelHead, selectionOf, selectionQuery, tabCounts, ticketsOf, tileSupervision } from "./supervisionBoard.ts";
-import { at, fixtureView, S0, S1, S2, S3, T0 } from "./supervisionBoard.fixture.ts";
+import { actionRows, chipsOf, custody, filterBoard, panelHead, spendLine, selectionOf, selectionQuery, tabCounts, ticketsOf, tileSupervision } from "./supervisionBoard.ts";
+import { at, fixtureDetail, fixtureView, S0, S1, S2, S3, T0 } from "./supervisionBoard.fixture.ts";
 
 const paris = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" });
 const line = (c: { lines: string[] }) => c.lines.join(" · ");
@@ -141,4 +141,23 @@ test("tabCounts : ce que chaque onglet compte, de la vue (et des incidents ou ge
   assert.deepEqual(tabCounts(fixtureView(), "tm-self-1"), { tickets: "2 + 1 finie", incidents: "1 ouvert", parler: "1 en attente" });
   assert.deepEqual(tabCounts(fixtureView(), "tm-self-1", { incidents: 2, actions: 12 }), { tickets: "2 + 1 finie", incidents: "2 · 1 ouvert", actions: "12", parler: "1 en attente" });
   assert.deepEqual(tabCounts(fixtureView(), "tm-self-3"), { tickets: "5 finies", postmortem: "retiré" });
+});
+
+test("actionRows « gestes » : heure, verbe, carte, run, épisode court, coût, résultat ; un refus porte sa raison", () => {
+  const t = actionRows(fixtureDetail(), "gestes", paris);
+  assert.deepEqual(t.cols, ["Heure", "Verbe", "Carte", "Run", "Épisode", "Coût", "Résultat"]);
+  assert.deepEqual(t.rows.map((r) => r.cells[1]), ["memo", "escalate", "nudge", "aside"]);
+  assert.deepEqual(t.rows[0]!.cells, ["14:58", "memo", "—", "w-tm1", "—", "—", "ok"]);
+  assert.deepEqual(t.rows[3]!.cells, ["14:34", "aside", S1, "r1", "s1:run-silent:20261105T1413", "0,03 $", "ok"]);
+  assert.equal(t.rows[2]!.cells[6], "refusé");
+  assert.equal(t.rows[2]!.why, "nudge: run-silent takes a stop, not a nudge");
+  assert.equal(t.rows[2]!.tone, "refused");
+});
+
+test("actionRows : les notes, les questions de côté, les réveils (raison et coût) ; spendLine dit le jour contre le plafond", () => {
+  const d = fixtureDetail();
+  assert.deepEqual(actionRows(d, "notes", paris).rows.map((r) => r.cells), [["14:40", S1, "escaladé", "port 8910 : un nettoyage."]]);
+  assert.deepEqual(actionRows(d, "asides", paris).rows[0]!.cells, ["14:25", S1, "Et le sous-agent ?", "Fini.", "0,02 $"]);
+  assert.deepEqual(actionRows(d, "wakes", paris).rows.map((r) => r.cells), [["14:30", "14:59", "fini", "0,42 $", `changed: ${S1} run-silent`], ["12:20", "12:28", "fini", "0,15 $", "—"]]);
+  assert.equal(spendLine(d), "Aujourd'hui : réveils 0,57 $ + questions 0,03 $");
 });

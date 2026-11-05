@@ -1,7 +1,7 @@
 // Les superviseurs sur le board (SUP-16) : le bandeau (une puce par superviseur), le filtre du kanban sur la garde d'un task-master, la
 // ligne de supervision d'une tuile, la fiche à onglets au-dessus du kanban. Fonctions pures sur la vue de GET /api/supervision (le cœur
 // ne sert que des instants : les âges se calculent ici d'un `nowMs` passé) ; rien ici ne lit ni n'agit.
-import type { SupervisionInstanceView, SupervisionView } from "../../contract-guildery/supervision.ts";
+import type { SupervisionInstanceView, SupervisionView, SupervisorDetailView } from "../../contract-guildery/supervision.ts";
 import { ATTENTION, classLabel, costLine, durOf } from "./supervision.ts";
 
 export const SLOTS = 5;                  // les places d'une instance quand elle ne dit pas les siennes (SUP_TM_SLOTS, SUP-17)
@@ -223,3 +223,33 @@ export function tabCounts(view: SupervisionView | null | undefined, id: string, 
   if (i.retiredAt) out.postmortem = "retiré";
   return out;
 }
+
+// ── L'onglet Actions (GET /api/supervision/instances/{id}) : ses gestes, ses notes, ses questions de côté, ses réveils ──
+export type ActionKind = "gestes" | "notes" | "asides" | "wakes";
+export type ActionTable = { cols: string[]; rows: { key: string; cells: string[]; tone?: "refused" | "failed" | "pending"; why?: string }[] };
+const usd = (n: number | undefined) => (n === undefined || n === null ? "—" : `${n.toFixed(2).replace(".", ",")} $`);
+const dash = (s: string | undefined) => s || "—";
+const shortEpisode = (e: string | undefined) => (e ? e.replace(/^\d{4}-\d{2}-\d{2}-/, "") : "—");
+const NOTE_TOPIC: Record<string, string> = { diagnosis: "diagnostic", escalated: "escaladé", flag: "signal", act: "geste" };
+
+function verdict(result: string): { text: string; tone?: "refused" | "failed" | "pending"; why?: string } {
+  if (result.startsWith("refused")) return { text: "refusé", tone: "refused", why: result.replace(/^refused:\s*/, "") };
+  if (result.startsWith("failed")) return { text: "échec", tone: "failed", why: result.replace(/^failed:\s*/, "") };
+  if (result.startsWith("pending")) return { text: "en attente", tone: "pending" };
+  return { text: "ok" };
+}
+
+export function actionRows(d: SupervisorDetailView, kind: ActionKind, hhmm: (iso: string) => string): ActionTable {
+  if (kind === "notes") return { cols: ["Heure", "Carte", "Sujet", "Texte"], rows: d.notes.map((n, k) => ({ key: `n${k}`, cells: [hhmm(n.at), n.card, NOTE_TOPIC[n.topic] ?? n.topic, n.text] })) };
+  if (kind === "asides") return { cols: ["Heure", "Carte", "Question", "Réponse", "Coût"], rows: d.asides.map((a, k) => ({ key: `q${k}`, cells: [hhmm(a.at), a.card, a.q, a.a, usd(a.costUsd)] })) };
+  if (kind === "wakes") return { cols: ["Début", "Fin", "État", "Coût", "Raison"], rows: d.wakes.map((w) => ({ key: w.run, cells: [w.startedAt ? hhmm(w.startedAt) : "—", w.endedAt ? hhmm(w.endedAt) : "—", WAKE[w.status] ?? w.status, usd(w.costUsd), dash(w.reason)], ...(w.status === "failed" || w.status === "lost" ? { tone: "failed" as const } : {}) })) };
+  return {
+    cols: ["Heure", "Verbe", "Carte", "Run", "Épisode", "Coût", "Résultat"],
+    rows: d.actions.map((a, k) => {
+      const v = verdict(a.result);
+      return { key: `a${k}`, cells: [hhmm(a.at), a.verb, dash(a.card), dash(a.run), shortEpisode(a.episode), usd(a.costUsd), v.text], ...(v.tone ? { tone: v.tone } : {}), ...(v.why ? { why: v.why } : {}) };
+    }),
+  };
+}
+
+export const spendLine = (d: SupervisorDetailView) => `Aujourd'hui : réveils ${usd(d.spentToday.wakesUsd)} + questions ${usd(d.spentToday.asidesUsd)}`;
