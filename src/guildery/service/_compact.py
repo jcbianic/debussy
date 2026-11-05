@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Callable
 from zoneinfo import ZoneInfo
 
-from guildery.domain import card_log, supervise_caps
+from guildery.domain import card_log, postmortem, supervise_caps
 from guildery.repository.github import GithubError
 from guildery.service import supervision
 from guildery.service.switches import Switches
@@ -310,6 +310,34 @@ class Compact:
     def _bm_cards(self) -> str:
         """The Board Master's open cards by cause (SUP-13): its proposals (memory/log/supervision/proposals.jsonl) whose card is
         armed, not closed (card_log.fold of its journal) and not landed (land.ok): the retro proposes nothing on those causes."""
+        open_, titles = self._bm_open()
+        if not open_:
+            return "(none)\n"
+        return ("Do not propose on these causes: the Board Master's card holds each.\n"
+                + "".join(f"- {cause}: " + ", ".join(f"{c} « {titles.get(c, '')} »" for c in cs) + "\n" for cause, cs in sorted(open_.items())))
+
+    def _postmortems(self, day: str) -> str:
+        """SUP-17: the post-mortems of the 7 days ending `day` in two layers (guildery.domain.postmortem.aggregate): the
+        roll-ups sealed then, with their own numbers, then the task-master reports no roll-up covers; a suggestion whose cause
+        has an open Board Master card is `covered_by` it (the same map as _bm_cards). JSON, or (none)."""
+        docs = []
+        for f in sorted((self.logdir / "supervision/postmortems").glob("*.json")):
+            try:
+                d = json.loads(f.read_text(errors="replace"))
+            except (OSError, ValueError):
+                continue
+            if isinstance(d, dict) and d.get("id") == f.stem:
+                docs.append(d)
+        end = datetime.combine(date.fromisoformat(day) + timedelta(days=1), datetime.min.time(), PARIS)
+        open_, _ = self._bm_open() if docs else ({}, {})
+        agg = postmortem.aggregate([d for d in docs if d.get("kind") == "tm"], [d for d in docs if d.get("kind") == "bm"],
+                                   end - timedelta(days=7), end, open_causes={c: cs[0] for c, cs in open_.items() if cs})
+        if not agg["rollups"] and not agg["uncovered"]:
+            return "(none)\n"
+        return "```json\n" + json.dumps(agg, ensure_ascii=False, indent=1) + "\n```\n"
+
+    def _bm_open(self) -> tuple[dict, dict]:
+        """({cause: [open card]}, {card: title}) of the Board Master's proposals (_bm_cards' doc)."""
         lines = supervision.proposals(self._state)
         cards = {d["card"] for d in lines}
         journals = {}
@@ -329,11 +357,7 @@ class Compact:
             journals[c] = card_log.fold(rows)
         since = min((str(d.get("at") or "")[:10] for d in lines), default="")
         open_ = supervise_caps.open_cards(lines, journals, supervision.landed_cards(self._state, cards, since))
-        titles = {d["card"]: str(d.get("title") or "") for d in lines}
-        if not open_:
-            return "(none)\n"
-        return ("Do not propose on these causes: the Board Master's card holds each.\n"
-                + "".join(f"- {cause}: " + ", ".join(f"{c} « {titles.get(c, '')} »" for c in cs) + "\n" for cause, cs in sorted(open_.items())))
+        return open_, {d["card"]: str(d.get("title") or "") for d in lines}
 
     def _latest(self, folder: Path, day: str, except_: Path | None = None) -> str:
         """The newest .md there dated on or before `day` (by name), its text, or ""."""
@@ -375,6 +399,7 @@ class Compact:
                     + "\n```\n\n## Daily reviews\n" + reviews
                     + "\n\n## Earlier proposals and the Director's answers\nThe whole board: every proposal file touched in the last 35 days, all sources.\n"
                     + self._board() + "\n## Board Master cards (open, by cause)\n" + self._bm_cards()
+                    + "\n## Post-mortems (computed, trust these numbers)\n" + self._postmortems(day)
                     + "\n## Events (JSON lines, oldest first, may be trimmed)\n```\n" + events + "```\n")
             model, budget = "slow", 5
         else:

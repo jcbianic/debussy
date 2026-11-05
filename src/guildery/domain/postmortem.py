@@ -24,6 +24,11 @@ retiring task-master may then add its judgment (`supervise postmortem`); a repor
         covered_by the open Board Master card of that cause), proposals and bm (its wakes and acts) within the period
   uncovered(tm_docs, bm_docs, every) -> the groups of `every` sealed task-master reports no roll-up covers, oldest sealed first
         (a last group short of `every` waits)
+  aggregate(tm_docs, bm_docs, since, until, open_causes=) -> the weekly retro's block, two layers: the roll-ups sealed in
+        [since, until] with their own numbers, then the task-master reports sealed then that no roll-up covers (a covered report
+        is never counted twice); {instances, cards, landed, episodes, rollups, uncovered, recurring (the roll-ups' recurring
+        themes plus the uncovered reports' worked_less themes, in >= 2 instances), suggestions (covered_by the open Board Master
+        card of their cause)}
   render(doc) -> the report as markdown (a task-master report or a roll-up)
 
 `incidents`: raw incident events or incidents.Incident (deduplicated on their episode); `actions`: the lines of
@@ -366,6 +371,58 @@ def rollup(id: str, tm_docs: Iterable[Mapping], proposals: Iterable[Mapping], bm
     return {"v": V, "kind": "bm", "id": id, "covers": covers, "period": [_iso(start), _iso(end)], "status": "facts", "facts_at": _iso(now), "judged_at": None,
             "sealed_at": None, "metrics": metrics, "recurring": recurring, "suggestions": list(merged.values()), "bm": bm,
             "proposals": props, "judgment": None, "index": {"causes": causes, "outcomes": outcomes, "period": [_iso(start), _iso(end)]}}
+
+
+def _themes(doc: Mapping) -> set[str]:
+    """The worked_less themes of a task-master report (as rollup names them)."""
+    out = set()
+    for f in doc.get("findings") or []:
+        if f.get("kind") == "worked_less":
+            ev = [str(e) for e in f.get("evidence") or []]
+            cause = _episode_cause(ev[0]) if ev else None
+            out.add(f"{f.get('rule')} {cause}" if cause else str(f.get("rule")))
+    return out
+
+
+def aggregate(tm_docs: Iterable[Mapping], bm_docs: Iterable[Mapping], since: datetime, until: datetime,
+              open_causes: Mapping[str, str] | None = None) -> dict:
+    """The weekly retro's two layers (the module's doc)."""
+    def sealed_in(d: Mapping) -> bool:
+        t = _at(d.get("sealed_at"))
+        return t is not None and since <= t <= until
+
+    bms = sorted((b for b in bm_docs if b.get("kind") == "bm" and sealed_in(b)), key=_sealed_key)
+    covered = {str(c) for b in bm_docs for c in (b.get("covers") or [])}
+    free = sorted((d for d in tm_docs if d.get("kind") == "tm" and sealed_in(d) and d.get("id") not in covered), key=_sealed_key)
+    themes: dict[str, list[str]] = {}
+    for b in bms:
+        for r in b.get("recurring") or []:
+            themes.setdefault(str(r.get("theme")), []).extend(str(i) for i in r.get("instances") or [])
+    for d in free:
+        for t in _themes(d):
+            themes.setdefault(t, []).append(str(d.get("id")))
+    recurring = sorted(({"theme": t, "n": len(set(ids)), "instances": sorted(set(ids))} for t, ids in themes.items() if len(set(ids)) >= 2),
+                       key=lambda r: (-r["n"], r["theme"]))
+    sugg = [{"text": s.get("text"), "cause": s.get("cause"), "from": list(s.get("from") or [b.get("id")]),
+             "covered_by": (open_causes or {}).get(str(s.get("cause")))} for b in bms for s in b.get("suggestions") or []]
+    for d in free:
+        j = d.get("judgment") if isinstance(d.get("judgment"), Mapping) else {}
+        sugg += [{"text": s.get("text"), "cause": s.get("cause") or "other", "from": [str(d.get("id"))],
+                  "covered_by": (open_causes or {}).get(str(s.get("cause")))} for s in j.get("suggestions") or []]
+
+    def m(d: Mapping, k: str) -> int:
+        return int(_num((d.get("metrics") or {}).get(k)))
+
+    rows = [{"id": b.get("id"), "covers": list(b.get("covers") or []), "status": b.get("status"),
+             **{k: m(b, k) for k in ("cards", "landed", "closed", "reassigned", "episodes")},
+             "remedied_pct": (b.get("metrics") or {}).get("remedied_pct"), "by_cause": (b.get("metrics") or {}).get("by_cause") or {},
+             "judged": isinstance(b.get("judgment"), Mapping)} for b in bms]
+    loose = [{"id": d.get("id"), "status": d.get("status"), **{k: m(d, k) for k in ("cards", "landed", "closed", "reassigned", "episodes")},
+              "remedied_pct": (d.get("metrics") or {}).get("remedied_pct"), "by_cause": (d.get("metrics") or {}).get("by_cause") or {},
+              "judged": isinstance(d.get("judgment"), Mapping)} for d in free]
+    return {"instances": sum(len(r["covers"]) for r in rows) + len(loose),
+            **{k: sum(r[k] for r in rows + loose) for k in ("cards", "landed", "episodes")},
+            "rollups": rows, "uncovered": loose, "recurring": recurring, "suggestions": sugg}
 
 
 # ------------------------------------------------------------------ markdown
