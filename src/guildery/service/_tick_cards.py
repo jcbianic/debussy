@@ -195,17 +195,19 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
             st["told"] = len(answers)
             done["started"] = done.get("started", 0) + 1
         return
+    held = _held_go(j, answers, st["told"]) if _focus(p) else None
+    cut = len(answers) if held is None else held
     acted = False
-    if len(answers) > st["told"]:
+    if cut > st["told"]:
         acted = True
         try:
-            r = x.sessions.tell(last.id, _relay(cid, answers[st["told"]:], str(p.home)), sender="engine")
-            p.log(f"cards: {cid} {len(answers) - st['told']} answer(s) told to {last.id} ({r.outcome})")
-            st["told"] = len(answers)
+            r = x.sessions.tell(last.id, _relay(cid, answers[st["told"]:cut], str(p.home)), sender="engine")
+            p.log(f"cards: {cid} {cut - st['told']} answer(s) told to {last.id} ({r.outcome})")
+            st["told"] = cut
             done["told"] = done.get("told", 0) + 1
         except SessionError as e:   # Sessions.tell writes the message before any resume: unless it was invalid (2), it waits
             if e.code != 2:
-                st["told"] = len(answers)
+                st["told"] = cut
             p.log(f"cards: {cid} tell to {last.id} {'held' if e.code == 3 else 'failed'} ({e.code}): {e.reason}")
     if acted:
         return
@@ -245,6 +247,20 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
         p.log(f"cards: {cid} resume not in the action ledger ({e})")
     done["resumed"] = done.get("resumed", 0) + 1
     p.log(f"cards: {cid} resumed after {last.id} ({last.status}), try {st['respawns']}/{CARD_AUTO_TRIES}")
+
+
+def _focus(p: Pass) -> bool:
+    """Mode présence: operating/workers.json `card_focus`, read on every pass (the Director's switch)."""
+    doc = p.store.read(Path(p.settings.get("WORKERS_FILE") or p.home / "operating/workers.json"))
+    return isinstance(doc, dict) and doc.get("card_focus") is True
+
+
+def _held_go(j, answers: list[dict], told: int) -> int | None:
+    """The index of the first `go` answer at or after the cursor, while the card's course is still that Go (`j.verdict`: a later
+    reframe, later or close supersedes it); None when no Go waits. It is what Mode présence keeps in the journal, untold."""
+    if j.verdict != "go":
+        return None
+    return next((i for i in range(told, len(answers)) if answers[i].get("verdict") == "go"), None)
 
 
 def _spawn(p: Pass, x: Ports, cid: str, j, template: str, role: str, st: dict) -> bool:

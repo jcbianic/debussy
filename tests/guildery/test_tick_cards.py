@@ -57,7 +57,8 @@ class Cards(hb.Beat):
         return h
 
     def state(self, cid="d1"):
-        return json.loads((self.home / f"runtime/cards/{cid}.engine.json").read_text())
+        f = self.home / f"runtime/cards/{cid}.engine.json"
+        return json.loads(f.read_text()) if f.exists() else {"told": 0, "respawns": 0}   # the tick writes the file only when it changes
 
     def opens(self):
         return [(l, r) for l, r in self.agent.launches]
@@ -762,6 +763,65 @@ class Forwarded(RoutedCase):
         self.step()
         self.assertEqual((self.mails(), self.bm_inbox()), (before, []))
         self.assertEqual(list(before), ["card-blocked-d1.md"])
+
+
+class Focus(Cards):
+    """Mode présence: operating/workers.json card_focus holds the Go not yet told to the session; nothing else is held."""
+
+    def focus(self, on=True):
+        self.put("operating/workers.json", {"card_focus": on})
+
+    def framed_and_done(self):
+        self.armed()
+        self.line("d1", "frame", file="f", title="t", questions=["q1"])
+        self.put_run(status="done")
+
+    def test_a_go_is_not_told_while_focus_is_on_and_goes_out_the_first_pass_after_it_is_off(self):
+        self.armed()
+        self.line("d1", "frame", file="f", title="t", questions=["q1"])
+        self.put_run(status="running")
+        self.answer()
+        self.focus(True)
+        self.step()
+        self.assertEqual(self.tells(), [])
+        self.assertEqual(self.opens(), [])
+        self.assertEqual(self.state()["told"], 0)
+        self.focus(False)
+        self.step()
+        [m] = self.tells()
+        self.assertIn("verdict go", m.read_text())
+        self.assertEqual(self.state()["told"], 1)
+
+    def test_a_question_answer_is_told_while_focus_is_on(self):
+        self.framed_and_done()
+        self.focus(True)
+        self.answer(verdict=None, question="q1", option="a")
+        self.step()
+        [(launch, _)] = self.opens()
+        self.assertIn("question q1, option a", launch.prompt_file.read_text())
+        self.assertEqual(self.state()["told"], 1)
+
+    def test_a_text_only_answer_is_told_while_focus_is_on(self):
+        self.armed()
+        self.put_run(status="running")
+        self.focus(True)
+        self.answer(verdict=None, text="un mot")
+        self.step()
+        [m] = self.tells()
+        self.assertIn("un mot", m.read_text())
+        self.assertEqual(self.state()["told"], 1)
+
+    def test_only_the_go_of_a_batch_is_held(self):
+        self.framed_and_done()
+        self.focus(True)
+        self.answer(verdict=None, question="q1", option="a")
+        self.answer()
+        self.step()
+        [(launch, _)] = self.opens()
+        text = launch.prompt_file.read_text()
+        self.assertIn("question q1, option a", text)
+        self.assertNotIn("verdict go", text)
+        self.assertEqual(self.state()["told"], 1)
 
 
 if __name__ == "__main__":
