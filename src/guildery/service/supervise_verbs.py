@@ -26,12 +26,15 @@ message in the Board Master's inbox, Supervision.post); nudge (Sessions.tell to 
 resume, it costs a run) and rebase (a nudge whose text is REBASE); retry (runtime/cards/<id>.retry {at, by, run}: the tick
 zeroes the tries and resumes the run it names); stop (under the card's lock, the named run still the last and running:
 Sessions.stop and a .retry naming it, the tick resumes it once); grant (CARD_RUN_BUDGET_USD more in
-runtime/cards/<id>.grant.json, its why the text).
+runtime/cards/<id>.grant.json, its why the text). The Board Master's: reassign (Custody.reassign), report
+(runtime/supervision/board.json report and report_at), tell-director (a line of its outbox, Supervision.reply). propose and aside
+answer 2, not yet (SUP-13, SUP-10).
 """
 from __future__ import annotations
 
 import json
 import os
+import re
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -39,22 +42,25 @@ from typing import Callable, Mapping
 
 from guildery.domain import supervise_caps
 from guildery.domain.card_log import NOTE_TOPICS
+from guildery.domain.custody import CustodyRefused
 from guildery.domain.moment import PARIS
 from guildery.domain.supervision import CardClass
 from guildery.repository.settings import Settings
 from guildery.repository.state_store import StateStore
-from guildery.service.card_journal import ID, CardJournal, CardRefused
 from guildery.service._tick_cards import GRANT, RETRY
+from guildery.service.card_journal import ID, CardJournal, CardRefused
 from guildery.service.custody import Custody
 from guildery.service.sessions import SessionError, Sessions
 from guildery.service.supervision import ACTIONS, ENGINE, MEMO, Scan, Supervision
 from guildery.service.switches import Switches, supervisor_caller
 
 LOCK = "runtime/supervision/verbs.lock"
+BOARD = "runtime/supervision/board.json"
 CARD_LOCK = "runtime/cards/{}.lock"   # the card's lock, card_journal's
 STEPS = 40
 REBASE = "card-implementer: rebase improve-{card} on main in the worktree, resolve, commit, then go on"
 VERBS = tuple(supervise_caps.RULES)   # the verbs of `call`; NOT_YET answer 2
+_INSTANCE = re.compile(r"tm-[a-z0-9]+-[0-9]+")
 NOT_YET = {"propose": "propose: not yet (SUP-13)", "aside": "aside: not yet (SUP-10)"}
 
 
@@ -249,6 +255,25 @@ class SupervisorVerbs:
             self._store.write(path, {"grants": [*grants, {"usd": usd, "by": who, "at": at, "why": c.text.strip()}]})
         return f"grant {c.card}: {usd:g} $ more, the tick lifts its budget at its next pass\n", f"{usd:g} $"
 
+    def _reassign(self, c: Call, who: str, scan: Scan) -> tuple[str, str]:
+        try:
+            dst = self._custody.reassign(c.card, c.to, by=who)
+        except CustodyRefused as e:
+            raise _Refused(f"reassign: {e}") from e
+        return f"reassign {c.card}: held by {dst}\n", f"to {dst}"
+
+    def _report(self, c: Call, who: str, scan: None) -> tuple[str, str]:
+        """runtime/supervision/board.json's report and report_at (the console shows it), its other keys kept."""
+        path = self._home / BOARD
+        doc = self._store.read(path)
+        doc = doc if isinstance(doc, dict) else {}
+        self._store.write(path, {**doc, "report": c.text.strip(), "report_at": self._clock().astimezone(PARIS).isoformat(timespec="seconds")})
+        return f"report {BOARD}\n", ""
+
+    def _tell_director(self, c: Call, who: str, scan: None) -> tuple[str, str]:
+        self._sup.reply(who, c.text.strip())
+        return "told the Director (runtime/supervision/outbox/boardmaster.jsonl)\n", ""
+
     # ------------------------------------------------------------------ internal
 
     def _retry_doc(self, who: str, run: str) -> dict:
@@ -283,6 +308,8 @@ def _faults(c: Call, rule: supervise_caps.Rule) -> str:
         return f"{c.verb}: takes no {', '.join(extra)}"
     if c.topic and c.topic not in NOTE_TOPICS:
         return f"{c.verb}: topic one of {'|'.join(NOTE_TOPICS)}"
+    if c.to and c.to != "new" and not _INSTANCE.fullmatch(c.to):
+        return f"{c.verb}: --to new or tm-<board>-<n>"
     if c.card and not ID.fullmatch(c.card):
         return f"{c.verb}: invalid card id {c.card!r}"
     if rule.chars and len(c.text.strip()) > rule.chars:

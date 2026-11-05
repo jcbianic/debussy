@@ -483,6 +483,53 @@ class Grant(Verbs):
         self.refused("grant", self.bm, card="c1", text="w")
 
 
+class BoardMaster(Verbs):
+    BOARD = "runtime/supervision/board.json"
+
+    def test_a_reassign_moves_the_card_to_a_new_instance(self):
+        self.card()
+        done = self.call("reassign", self.bm, card="c1", to="new")
+        self.assertEqual(done.code, 0, done)
+        self.assertEqual(Custody(self.home, self.store).holder("c1"), "tm-self-3")
+        self.assertIn("tm-self-3", done.out)
+
+    def test_a_refused_move_is_3_and_moves_nothing(self):
+        self.card()
+        self.assertIn("no such instance", self.refused("reassign", self.bm, card="c1", to="tm-self-9").reason)
+        self.assertEqual(Custody(self.home, self.store).holder("c1"), "tm-self-1")
+
+    def test_three_reassigns_a_day(self):
+        self.card()
+        for _ in range(3):
+            self.assertEqual(self.call("reassign", self.bm, card="c1", to="new").code, 0)
+        self.assertIn("3 per day", self.refused("reassign", self.bm, card="c1", to="new").reason)
+
+    def test_a_bad_destination_is_2(self):
+        self.card()
+        self.assertEqual(self.call("reassign", self.bm, card="c1", to="../x").code, 2)
+
+    def test_a_report_is_the_board_s_and_one_per_wake(self):
+        self.put(self.BOARD, {"last_digest": "abc"})
+        self.assertEqual(self.call("report", self.bm, text="3 cartes, une bloquée.").code, 0)
+        self.assertEqual(json.loads((self.home / self.BOARD).read_text()),
+                         {"last_digest": "abc", "report": "3 cartes, une bloquée.", "report_at": "2026-11-03T13:00:00+01:00"})
+        self.refused("report", self.bm, text="again")
+        self.assertEqual(self.call("report", self.bm, text="x" * 1501).code, 2)
+
+    def test_tell_director_is_a_line_of_the_board_master_s_outbox_three_a_day(self):
+        for n in range(3):
+            self.assertEqual(self.call("tell-director", self.bm, text=f"t{n}").code, 0)
+        self.refused("tell-director", self.bm, text="t3")
+        rows = [json.loads(l) for l in (self.home / "runtime/supervision/outbox/boardmaster.jsonl").read_text().splitlines()]
+        self.assertEqual([r["text"] for r in rows], ["t0", "t1", "t2"])
+
+    def test_a_task_master_has_none_of_them(self):
+        self.card()
+        self.refused("reassign", card="c1", to="new")
+        self.refused("report", text="x")
+        self.refused("tell-director", text="x")
+
+
 if __name__ == "__main__":
     import unittest
     unittest.main()
