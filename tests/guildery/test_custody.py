@@ -201,6 +201,43 @@ class Faults(unittest.TestCase):
             "tm-self-2: retired with c1 live", "tm-self-2: id twice", "c1: live in tm-self-1, tm-self-2, tm-self-2"])
 
 
+class Capacity(unittest.TestCase):
+    """SUP-17: each instance records its own slot count at its spawn (SUP_TM_SLOTS then); a file without one reads as 5."""
+
+    def test_with_three_slots_the_fourth_card_goes_to_tm_self_2(self):
+        p = custody.plan(EMPTY, going("c1", "c2", "c3", "c4"), t(10), capacity=3)
+        self.assertEqual(held(p.registry), {"tm-self-1": ["c1", "c2", "c3"], "tm-self-2": ["c4"]})
+        self.assertEqual([i.capacity for i in p.registry.instances], [3, 3])
+        q = custody.plan(p.registry, ended(going("c1", "c2", "c3", "c4"), "c1", "c2", "c3"), t(20), capacity=3)
+        self.assertEqual(q.retired, ("tm-self-1",))
+
+    def test_lowering_the_setting_leaves_a_live_instance_its_own_five(self):
+        p = custody.plan(EMPTY, going(*FIVE[:4]), t(10))
+        q = custody.plan(p.registry, going(*FIVE), t(20), capacity=3)
+        self.assertEqual((held(q.registry), q.spawned), ({"tm-self-1": list(FIVE)}, ()))
+        self.assertEqual(custody.faults(q.registry), [])
+        r = custody.plan(q.registry, going(*FIVE, "c6"), t(30), capacity=3)
+        self.assertEqual((r.spawned, r.registry.instances[1].capacity), (("tm-self-2",), 3))
+
+    def test_faults_and_reassign_use_each_instance_s_own_capacity(self):
+        small = custody.Instance("tm-self-1", "self", t(0), slots=tuple(custody.Slot(f"c{n}", t(0)) for n in range(4)), capacity=3)
+        self.assertEqual(custody.faults(Registry((small,))), ["tm-self-1: 4 slots, over 3"])
+        p = custody.plan(EMPTY, going("c1", "c2", "c3"), t(10), capacity=2)
+        with self.assertRaises(custody.CustodyRefused):
+            custody.reassign(p.registry, "c3", "tm-self-1", t(20))
+        moved = custody.reassign(p.registry, "c1", "new", t(20), capacity=4)
+        self.assertEqual((moved.spawned, moved.registry.instances[-1].capacity), (("tm-self-3",), 4))
+
+    def test_an_old_file_reads_as_five_and_a_recorded_count_round_trips(self):
+        doc = {"id": "tm-self-1", "board": "self", "created_at": "2026-11-05T10:00:00+01:00", "slots": [], "failures": 0}
+        self.assertEqual(custody.of_doc(doc).capacity, 5)
+        self.assertNotIn("capacity", custody.to_doc(custody.of_doc(doc)))
+        three = doc | {"capacity": 3}
+        self.assertEqual((custody.of_doc(three).capacity, custody.to_doc(custody.of_doc(three))), (3, three))
+        for bad in (0, -1, "3", True):
+            self.assertIsNone(custody.of_doc(doc | {"capacity": bad}), bad)
+
+
 class Property(unittest.TestCase):
     """200 seeded random histories (Go, end, reassign, absent from a read), a plan after each step: the invariants hold at every step."""
 

@@ -313,11 +313,35 @@ class Mark(Case):
         self.assertEqual(self.doc("tm-self-1")["wake"], self.WAKE)
 
 
+class Slots(Case):
+    """SUP-17: the slots of a new instance come from SUP_TM_SLOTS, recorded in its file; an old file holds its 5."""
+
+    def test_three_slots_give_the_fourth_card_to_tm_self_2_recorded_in_its_file(self):
+        c = Custody(self.home, self.store, clock=lambda: self.now, slots=3)
+        c.settle({f"c{n}": journal(n) for n in range(1, 5)}, [])
+        self.assertEqual((self.doc("tm-self-1")["capacity"], len(self.doc("tm-self-1")["slots"])), (3, 3))
+        self.assertEqual([s["card"] for s in self.doc("tm-self-2")["slots"]], ["c4"])
+
+    def test_lowered_to_three_an_old_file_holding_five_raises_no_fault_and_keeps_them(self):
+        self.c.settle({f"c{n}": journal(n) for n in range(1, 5)}, [])
+        c = Custody(self.home, self.store, clock=lambda: self.now, slots=3)
+        p = c.settle({f"c{n}": journal(n) for n in range(1, 6)}, [])
+        self.assertEqual((p.faults, p.assigned, self.events("custody.refused")), ((), (("c5", "tm-self-1"),), []))
+        self.assertNotIn("capacity", self.doc("tm-self-1"))
+        self.assertEqual(len(self.doc("tm-self-1")["slots"]), 5)
+
+
 class ForTree(unittest.TestCase):
     def test_the_state_is_the_trees_guildery_home(self):
         home = tmp_home(self)
         Custody(home, StateStore(home), clock=lambda: t(10)).settle({"c1": journal(1)}, [])
         self.assertEqual(Custody.for_tree(home, {"GUILDERY_HOME": str(home)}).holder("c1"), "tm-self-1")
+
+    def test_the_slots_come_from_sup_tm_slots(self):
+        home = tmp_home(self)
+        c = Custody.for_tree(home, {"GUILDERY_HOME": str(home), "SUP_TM_SLOTS": "2"})
+        c.settle({f"c{n}": journal(n) for n in range(1, 4)}, [], dry=False)
+        self.assertEqual(c.holder("c3"), "tm-self-2")
 
 
 if __name__ == "__main__":

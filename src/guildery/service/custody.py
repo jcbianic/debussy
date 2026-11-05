@@ -1,6 +1,6 @@
 """custody: the task-masters' registry, runtime/supervision/tm/<instance>.json, read and written (SUP-8, design § 7, § 8.3).
 
-    c = Custody.for_tree(code_root)
+    c = Custody.for_tree(code_root)          # slots=: a new instance's slot count (SUP_TM_SLOTS, 5), recorded in its file
     c.settle(journals, classes, dry=False)    # the tick, each pass: assign, release, spawn, retire (guildery.domain.custody.plan)
     c.registry()                              # Registry: every instance, the retired ones too
     c.holder("a1")                            # the instance holding the card, None when none does
@@ -45,18 +45,22 @@ REFUSED = "runtime/supervision/custody-refused.json"   # the faults of settle's 
 
 
 class Custody:
-    """`home`: the state (GUILDERY_HOME), `store` its files; `clock()` the aware now."""
+    """`home`: the state (GUILDERY_HOME), `store` its files; `clock()` the aware now; `slots`: the slots of an instance spawned
+    from now on (an existing one keeps its own)."""
 
-    def __init__(self, home: Path | str, store: StateStore, *, clock: Callable[[], datetime] | None = None):
+    def __init__(self, home: Path | str, store: StateStore, *, clock: Callable[[], datetime] | None = None,
+                 slots: int = custody.CAPACITY):
         self._home, self._store = Path(home), store
+        self._slots = slots
         self._clock = clock or (lambda: datetime.now(PARIS))
 
     @classmethod
     def for_tree(cls, code_root: Path | str, environ: Mapping[str, str] | None = None) -> "Custody":
         """The service on the real adapters: the state is the GUILDERY_HOME of the tree `code_root`'s guildery.conf."""
         env = dict(os.environ if environ is None else environ)
-        state = Path(Settings.load(code_root, env).get("GUILDERY_HOME") or code_root)
-        return cls(state, StateStore(state))
+        settings = Settings.load(code_root, env)
+        state = Path(settings.get("GUILDERY_HOME") or code_root)
+        return cls(state, StateStore(state), slots=slots_of(settings))
 
     def registry(self) -> Registry:
         """Every instance whose file reads as one, by board and number."""
@@ -74,11 +78,11 @@ class Custody:
         cards = custody.facts(journals, classes)
         if dry:
             reg, _, bad = self._read()
-            return custody.plan(reg, cards, self._clock(), hidden=self._hidden(bad))
+            return custody.plan(reg, cards, self._clock(), hidden=self._hidden(bad), capacity=self._slots)
         with self._store.lock(LOCK):
             reg, docs, bad = self._read()
             now = self._clock()
-            p = custody.plan(reg, cards, now, hidden=self._hidden(bad))
+            p = custody.plan(reg, cards, now, hidden=self._hidden(bad), capacity=self._slots)
             broken = custody.faults(p.registry)
             faults = sorted(bad + broken)
             said = self._refused(faults, now, p.orphans if not broken else ()) if faults else ()
@@ -107,7 +111,7 @@ class Custody:
             if bad:
                 raise CustodyRefused(f"the registry has a file that is no instance: {', '.join(bad)}")
             now = self._clock()
-            p = custody.reassign(reg, card, to, now)
+            p = custody.reassign(reg, card, to, now, capacity=self._slots)
             if refused := custody.faults(p.registry):
                 raise CustodyRefused("; ".join(refused))
             self._write(p.registry, docs)
@@ -201,6 +205,12 @@ class Custody:
         lead = "" if not before else "\n" if before.endswith("\n") else "\n\n"
         self._store.append(path, f"{lead}## Retired {_iso(inst.retired_at)}\n\n| card | assigned | ended | outcome |\n"
                                  f"| --- | --- | --- | --- |\n{rows}")
+
+
+def slots_of(settings: Settings) -> int:
+    """SUP_TM_SLOTS as a whole number of at least 1, else CAPACITY (5)."""
+    n = settings.number("SUP_TM_SLOTS", custody.CAPACITY)
+    return n if isinstance(n, int) and n >= 1 else custody.CAPACITY
 
 
 def _iso(d: datetime | None) -> str:

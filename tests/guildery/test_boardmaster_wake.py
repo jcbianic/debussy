@@ -135,6 +135,11 @@ class Brief(unittest.TestCase):
         self.assertIn("Your last report (13:01): « all calm »", lines)
         self.assertIn("Your proposals 7 d: 2026-11-04-d3 run-silent open", lines)
 
+    def test_an_instance_shows_its_own_slot_count(self):
+        reg = Registry((Instance("tm-self-2", "self", ago(600), (Slot("d11", ago(300)),), capacity=3),))
+        self.assertIn("Task-masters: tm-self-2 1/3 (d11) · failures 0 · 0 wakes 0 $",
+                      brief([], [], [], reg, {}, None, {}, [], NOW).splitlines())
+
     def test_an_empty_board_says_none_in_each_section(self):
         text = brief([], [], [], Registry(), {}, None, {}, [], NOW)
         for line in ("## The board · acts off · proposals today 0/2", "Flow now: no live card", "Stalls by step 24 h | 7 d: none",

@@ -65,7 +65,7 @@ from guildery.repository.side_ask import Answer, Ask, ClaudeAsk, SideAsk
 from guildery.repository.state_store import StateStore
 from guildery.service._tick_cards import GRANT, RETRY, VERBS_LOCK
 from guildery.service.card_journal import ID, CardJournal, CardRefused
-from guildery.service.custody import Custody
+from guildery.service.custody import Custody, slots_of
 from guildery.service.proposal_flow import FlowRefused, ProposalFlow
 from guildery.service.sessions import Session, SessionError, Sessions
 from guildery.service.supervision import (ACTIONS, ASIDES, ENGINE, MEMO, PROPOSALS, SUP, WAKE_LOCK, Scan, Supervision, landed_cards,
@@ -166,7 +166,7 @@ class SupervisorVerbs:
             except FlowRefused as e:
                 raise ValueError(str(e)) from e
         return cls(state, store, settings, Supervision(state, store, settings, cards, sessions, environ=env), cards, sessions,
-                   Custody(state, store), environ=env, ideas=ideas)
+                   Custody(state, store, slots=slots_of(settings)), environ=env, ideas=ideas)
 
     def call(self, c: Call) -> Done:
         """The verb `c`, its guards first (the module's doc): Done 0, 2 invalid, 3 refused (one ledger line), 1 failed."""
