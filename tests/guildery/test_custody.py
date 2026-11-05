@@ -120,6 +120,45 @@ class Release(unittest.TestCase):
         self.assertEqual((p.spawned, custody.holder(p.registry, "c11")), (("tm-self-3",), "tm-self-3"))
 
 
+class Reassign(unittest.TestCase):
+    def setUp(self):
+        self.cards = going(*FIVE, "c6")
+        self.reg = custody.plan(EMPTY, self.cards, t(10)).registry
+
+    def test_to_new_ends_the_slot_and_spawns_a_fresh_instance(self):
+        p = custody.reassign(self.reg, "c3", "new", t(20))
+        tm1 = p.registry.instances[0]
+        self.assertEqual(tm1.slots[2], custody.Slot("c3", t(10), t(20), "reassigned"))
+        self.assertEqual(len(tm1.slots), 5)   # the freed slot still counts: 5 for its lifetime
+        self.assertEqual((p.spawned, p.assigned, p.released), (("tm-self-3",), (("c3", "tm-self-3"),), (("c3", "tm-self-1", "reassigned"),)))
+        self.assertEqual(held(p.registry)["tm-self-3"], ["c3"])
+        self.assertEqual(custody.plan(p.registry, self.cards, t(30)).registry, p.registry)   # the next pass leaves it there
+
+    def test_to_an_instance_with_a_free_slot_moves_the_card(self):
+        p = custody.reassign(self.reg, "c3", "tm-self-2", t(20))
+        self.assertEqual((custody.holder(p.registry, "c3"), p.spawned), ("tm-self-2", ()))
+        self.assertEqual(held(p.registry), {"tm-self-1": ["c1", "c2", "c4", "c5"], "tm-self-2": ["c6", "c3"]})
+
+    def test_a_full_retired_or_unknown_target_or_a_card_in_no_custody_is_refused(self):
+        retired = custody.plan(self.reg, ended(self.cards, *FIVE), t(20)).registry
+        for reg, card, to in ((self.reg, "c6", "tm-self-1"), (retired, "c6", "tm-self-1"), (self.reg, "c3", "tm-self-9"),
+                              (self.reg, "c3", "nope"), (self.reg, "c9", "new"), (retired, "c1", "new"), (self.reg, "c3", "tm-self-1")):
+            with self.assertRaises(custody.CustodyRefused, msg=(card, to)):
+                custody.reassign(reg, card, to, t(30))
+
+
+class WakeEnded(unittest.TestCase):
+    def test_failed_lost_or_over_budget_counts_a_failure_and_done_resets(self):
+        inst = custody.Instance("tm-self-1", "self", t(0))
+        for n, status in enumerate(("failed", "lost", "over-budget"), 1):
+            inst = custody.wake_ended(inst, status, t(n))
+            self.assertEqual((inst.failures, inst.last_failure_at), (n, t(n)))
+        self.assertEqual(custody.wake_ended(inst, "stopped", t(9)), inst)
+        done = custody.wake_ended(inst, "done", t(10))
+        self.assertEqual((done.failures, done.last_failure_at), (0, t(3)))
+        self.assertEqual(custody.FAIL_STATUSES, ("failed", "lost", "over-budget"))
+
+
 class Faults(unittest.TestCase):
     def test_a_sound_registry_has_none(self):
         self.assertEqual(custody.faults(custody.plan(EMPTY, going(*FIVE, "c6"), t(10)).registry), [])
@@ -134,7 +173,7 @@ class Faults(unittest.TestCase):
 
 
 class Property(unittest.TestCase):
-    """200 seeded random histories (Go, end, absent from a read), a plan after each step: the invariants hold at every step."""
+    """200 seeded random histories (Go, end, reassign, absent from a read), a plan after each step: the invariants hold at every step."""
 
     def check(self, before: Registry, after: Registry):
         self.assertEqual(custody.faults(after), [])
@@ -169,6 +208,17 @@ class Property(unittest.TestCase):
                 elif roll < 0.65 and waiting:
                     cid = rng.choice(waiting)
                     cards[cid] = Card(t(minute), None)
+                elif roll < 0.8 and live:
+                    cid = rng.choice(live)
+                    to = rng.choice(["new"] + [i.id for i in reg.instances])
+                    try:
+                        moved = custody.reassign(reg, cid, to, t(minute)).registry
+                    except custody.CustodyRefused:
+                        moved = reg
+                    else:
+                        self.assertEqual(custody.holder(moved, cid), to if to != "new" else moved.instances[-1].id)
+                    self.check(reg, moved)
+                    reg = moved
                 elif live:
                     cid = rng.choice(live)
                     cards[cid] = Card(cards[cid].go_at, rng.choice(("landed", "close")))
