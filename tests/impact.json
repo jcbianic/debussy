@@ -169,6 +169,7 @@
    "tests/test_release_off.py",
    "tests/test_verify_prefetch.py"
   ],
+  "src/guildery/domain/postmortem.py": ["tests/guildery/test_postmortem.py", "tests/test_architecture.py"],
   "src/guildery/domain/custody.py": ["tests/guildery/test_custody.py", "tests/guildery/test_custody_registry.py", "tests/test_architecture.py"],
   "src/guildery/service/custody.py": ["tests/guildery/test_custody_registry.py", "tests/guildery/test_supervision_board.py", "tests/guildery/test_tick_supervise.py", "tests/guildery/test_card_journal.py", "tests/test_architecture.py"],
   "src/guildery/domain/supervision.py": ["tests/guildery/test_supervision.py", "tests/guildery/test_supervision_scan.py", "tests/test_architecture.py", "tests/guildery/test_episodes.py"],
