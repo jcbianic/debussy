@@ -22,6 +22,7 @@ seven verbs and Custody its writer's methods: it reads the registry through Cust
                its last report (runtime/supervision/board.json, shown even while absent), its word to the Director (its outbox,
                newest first), its memo and thread
   asides       the side questions (memory/log/supervision/asides.jsonl), newest first, 20 at most
+  custody_faults  the registry's files that are no instance (Registry.unreadable): custody sets them aside until repaired
 """
 from __future__ import annotations
 
@@ -75,14 +76,15 @@ class SupervisionBoard:
         runs = list(self._runs())
         switches = Switches(self._home, self._settings)
         paused = next((f for f in ("NO_IMPROVE", "PAUSE") if switches.on(f)), None)
-        reg = self._custody.registry().instances
+        registry = self._custody.registry()
+        reg = registry.instances
         instances = [self._instance(i, runs, now) for i in reg]
         bm = self._board_master(runs)
         down = [i["id"] for i in instances if i["down"]] + (["boardmaster"] if bm["state"] == "down" else [])
         families = [f"tm-{b}" for b in sorted({i.board for i in reg} or {"self"})] + ["boardmaster"]
         return {"at": now, "mode": rules.mode(self._settings.get("SUP_WAKE")), "paused": paused, "down": down,
                 "costs": [self._cost(f, runs, now) for f in families], "instances": instances, "board_master": bm,
-                "asides": self._asides()}
+                "asides": self._asides(), "custody_faults": list(registry.unreadable)}
 
     # ------------------------------------------------------------------ parts
 

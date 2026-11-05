@@ -120,6 +120,29 @@ class Release(unittest.TestCase):
         self.assertEqual((p.spawned, custody.holder(p.registry, "c11")), (("tm-self-3",), "tm-self-3"))
 
 
+class Hidden(unittest.TestCase):
+    """Review 3 S3.2: an instance file that cannot be read is set aside, not the registry: the readable instances go on; a card
+    is assigned only when it cannot be in the unreadable file (its Go later than that file's last write), else it waits
+    unassigned (an orphan) until the file is repaired; the unreadable ids keep their numbers."""
+
+    def setUp(self):
+        self.cards = going(*FIVE, "c6")
+        self.reg = custody.plan(EMPTY, self.cards, t(10)).registry
+        self.tm2 = Registry(tuple(i for i in self.reg.instances if i.id == "tm-self-2"))   # tm-self-1 unreadable
+
+    def test_a_card_given_its_go_after_the_unreadable_file_s_last_write_is_assigned_the_others_wait(self):
+        cards = ended(self.cards, "c6") | going("c7", at=16) | going("c9", at=12)
+        p = custody.plan(self.tm2, cards, t(20), hidden={"tm-self-1": t(15)})
+        self.assertEqual(held(p.registry), {"tm-self-2": ["c7"]})
+        self.assertEqual((p.assigned, p.released, p.orphans), ((("c7", "tm-self-2"),), (("c6", "tm-self-2", "landed"),), ("c1", "c2", "c3", "c4", "c5", "c9")))
+        self.assertEqual(custody.faults(p.registry), [])
+
+    def test_an_unreadable_newest_instance_keeps_its_number_and_a_new_card_goes_to_a_fresh_one(self):
+        tm1 = Registry(tuple(i for i in self.reg.instances if i.id == "tm-self-1"))   # tm-self-2 unreadable
+        p = custody.plan(tm1, self.cards | going("c7", at=16), t(20), hidden={"tm-self-2": t(15)})
+        self.assertEqual((p.spawned, p.assigned, p.orphans), (("tm-self-3",), (("c7", "tm-self-3"),), ("c6",)))
+
+
 class Reassign(unittest.TestCase):
     def setUp(self):
         self.cards = going(*FIVE, "c6")
@@ -150,13 +173,19 @@ class Reassign(unittest.TestCase):
 class WakeEnded(unittest.TestCase):
     def test_failed_lost_or_over_budget_counts_a_failure_and_done_resets(self):
         inst = custody.Instance("tm-self-1", "self", t(0))
-        for n, status in enumerate(("failed", "lost", "over-budget"), 1):
+        for n, status in enumerate(("failed", "lost", "over-budget", "timed-out"), 1):
             inst = custody.wake_ended(inst, status, t(n))
             self.assertEqual((inst.failures, inst.last_failure_at), (n, t(n)))
         self.assertEqual(custody.wake_ended(inst, "stopped", t(9)), inst)
         done = custody.wake_ended(inst, "done", t(10))
-        self.assertEqual((done.failures, done.last_failure_at), (0, t(3)))
-        self.assertEqual(custody.FAIL_STATUSES, ("failed", "lost", "over-budget"))
+        self.assertEqual((done.failures, done.last_failure_at), (0, t(4)))
+        self.assertEqual(custody.FAIL_STATUSES, ("failed", "lost", "over-budget", "timed-out"))
+
+    def test_a_stopped_wake_counts_as_timed_out_only_when_the_tick_stopped_it_for_its_time(self):
+        # review 3 S3.3: the tick's stop after SUP_WAKE_MAX_MIN is a failed wake, a person's stop is not
+        self.assertEqual([custody.ended_as("stopped", over_budget=False, timed_out=t_) for t_ in (False, True)], ["stopped", "timed-out"])
+        self.assertEqual(custody.ended_as("done", over_budget=False, timed_out=True), "done")
+        self.assertEqual(custody.ended_as("stopped", over_budget=True, timed_out=True), "over-budget")
 
 
 class Faults(unittest.TestCase):

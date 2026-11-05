@@ -5,14 +5,19 @@ journal line) and its episodes move (guildery.domain.episodes.step): one opens w
 when it closes the tick writes ONE incident.card v2 in the event log (memory/log/events/<day>.jsonl), its remedies the card's
 lines of the action ledger runtime/supervision/actions.jsonl within the episode. Never one incident per tick.
 
-  runtime/supervision/cards/<id>.json   {class, key, since, episodes: {<cause>: episode}}: the tick is its only writer, and
-                                        writes it only when it changes; a card that closed, landed or left the scan has its
-                                        episodes closed (outcome `closed`) and its file removed
+  runtime/supervision/cards/<id>.json   {class, key, since, episodes: {<cause>: episode}, claimed}: the tick is its only
+                                        writer, and writes it only when it changes; a card that closed, landed or left the scan
+                                        has its episodes closed (outcome `closed`) and its file removed. `claimed`: the until of
+                                        its last closed episode: the next one's remedies start after it (episodes.incident),
+                                        so a ledger line is the remedy of one incident at most
   dedup                                 an episode already in the log (Supervision.incidents of the last 2 days) is not
                                         written again: a tick killed between the write and the state replays into nothing
 
 SUP-11 (design § 7, § 8.4, § 12), in this order after the episodes:
-  custody     Custody.settle: the cards from their Go assigned to a task-master instance, the ended ones released
+  custody     Custody.settle: the cards from their Go assigned to a task-master instance, the ended ones released; an
+              unreadable instance file set aside (its possible cards wait), said once in tick.log with its incident.board
+  hung        a supervisor run (tm-*, boardmaster, dispatch-*) running for more than SUP_WAKE_MAX_MIN (default 15) is
+              stopped, said once in tick.log, and its wake counted as failed (timed-out) by the liveness below (hung)
   liveness    each instance's last wake (runtime/supervision/wakes/<id>.json, whoever started it), once ended, counted once in
               its file runtime/supervision/tm/<id>.json (`wake`: digest, seen, flagged, run, status, counted, day; `pending`
               while it runs): done or stopped commits what it was shown; the 2nd failure in a row is one incident.board
@@ -35,7 +40,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from guildery.domain import custody, episodes, taskmaster_wake
+from guildery.domain import custody, episodes, limits, moment, taskmaster_wake
 from guildery.domain.supervision import Thresholds
 from guildery.repository.state_store import PARIS
 from guildery.service._tick_boardmaster import boardmaster
@@ -74,9 +79,16 @@ def supervise(p: Pass, x: Ports) -> None:
             p.log(f"supervise: {cid} failed ({type(e).__name__}: {e})")
     if not idle and x.custody is not None and x.cards is not None:
         try:
-            x.custody.settle(x.cards.journals(), [s.card_class for s in scans.values()], dry=p.dry)
+            plan = x.custody.settle(x.cards.journals(), [s.card_class for s in scans.values()], dry=p.dry)
+            if plan.faults:   # said once per distinct set (custody-refused.json), its incident.board custody-orphan logged
+                p.log(f"supervise: custody: {'; '.join(plan.faults)} (set aside, not repaired; waiting: "
+                      f"{', '.join(plan.orphans) or 'none'})")
         except Exception as e:   # custody never stops the step
             p.log(f"supervise: custody failed ({type(e).__name__}: {e})")
+    try:
+        hung(p, x, now)
+    except Exception as e:   # the time limit never stops the step
+        p.log(f"supervise: hung wakes failed ({type(e).__name__}: {e})")
     tail = _taskmasters(p, x, scans, now, seen)
     try:
         bm = boardmaster(p, x, scans, now, seen)
@@ -150,7 +162,7 @@ def _liveness(p: Pass, x: Ports, inst, runs: _Runs, now: datetime) -> bool:
     doc = dict(doc) if isinstance(doc, dict) else {}
     if p.dry or (doc.get("run") == run_id and doc.get("counted")):
         return False
-    status = "over-budget" if rec.budget_exceeded else rec.status
+    status = custody.ended_as(rec.status, over_budget=rec.budget_exceeded, timed_out=wf.get("timed_out") == run_id)
     pending = doc.pop("pending", None) if doc.get("run") == run_id else None
     doc.pop("pending", None)
     if status in ("done", "stopped") and isinstance(pending, dict):
@@ -164,6 +176,29 @@ def _liveness(p: Pass, x: Ports, inst, runs: _Runs, now: datetime) -> bool:
         _say_failed(p, x, inst, run_id, status, failures, now)
     x.supervision.settle(inst.id)
     return False
+
+
+def hung(p: Pass, x: Ports, now: datetime) -> None:
+    """Every supervisor run (limits.is_supervisor: tm-*, boardmaster, dispatch-*) running for more than SUP_WAKE_MAX_MIN,
+    whoever started it, is stopped (Sessions.stop) and said once in tick.log; a wake's file (wakes/<role>.json naming that run)
+    gets `timed_out` first, so its liveness counts it as a failed wake (custody.TIMED_OUT), never as a deliberate stop. A hung
+    wake no longer holds its instance nor a SUP_CONCURRENT seat for ever. A dry run says `act: stop <run>` and stops nothing."""
+    limit = p.settings.number("SUP_WAKE_MAX_MIN", 15)
+    if limit <= 0 or x.sessions is None:
+        return
+    for r in x.sessions.list(settle=False):
+        started = moment.parse(r.started_at) if r.running and limits.is_supervisor(r.role) else None
+        age = (now - started).total_seconds() if started is not None else 0
+        if age <= limit * 60:
+            continue
+        if p.dry:
+            p.act("stop", r.id, f"({r.role}, {int(age // 60)} min)")
+            continue
+        wf = p.store.read(p.home / WAKES.format(r.role))
+        if isinstance(wf, dict) and wf.get("run") == r.id:
+            p.write(p.home / WAKES.format(r.role), {**wf, "timed_out": r.id})
+        x.sessions.stop(r.id)
+        p.log(f"supervise: wake {r.id} of {r.role} stopped after {int(age // 60)} min (SUP_WAKE_MAX_MIN {limit:g})")
 
 
 def _say_failed(p: Pass, x: Ports, inst, run: str, status: str, failures: int, now: datetime) -> None:
@@ -290,9 +325,11 @@ def _card(p: Pass, cid: str, scan, th: Thresholds, now, seen: _Seen) -> int:
     prev = prev if isinstance(prev, dict) else {}
     c, sig = (scan.card_class, scan.signals) if scan is not None else (None, None)
     open_, ended = episodes.step(episodes.load(prev.get("episodes")), c, sig, th, now)
+    claimed = moment.parse(prev.get("claimed")) if isinstance(prev.get("claimed"), str) else None
     n = 0
-    for e in ended:
-        doc = episodes.incident(e, seen.actions())
+    for e in sorted(ended, key=lambda e: e.episode.since):
+        doc = episodes.incident(e, seen.actions(), after=claimed)
+        claimed = e.until if claimed is None else max(claimed, e.until)
         if doc["episode"] in seen.logged():
             continue
         seen.logged().add(doc["episode"])
@@ -305,7 +342,8 @@ def _card(p: Pass, cid: str, scan, th: Thresholds, now, seen: _Seen) -> int:
         if path.exists():
             p.remove(path)
         return n
-    state = {"class": c.cls, "key": c.key, "since": c.since.isoformat() if c.since else None, "episodes": episodes.dump(open_)}
+    state = {"class": c.cls, "key": c.key, "since": c.since.isoformat() if c.since else None, "episodes": episodes.dump(open_),
+             **({"claimed": claimed.isoformat()} if claimed is not None else {})}
     if state != prev:
         p.write(path, state)
     return n

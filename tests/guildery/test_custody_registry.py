@@ -2,6 +2,7 @@
 classes, reassigned by the Board Master, its failures counted after each wake (SUP-8, design § 7, § 8.3). A throwaway home, an
 injected clock; every write under runtime/supervision/registry.lock."""
 import json
+import os
 import sys
 import threading
 import time
@@ -142,9 +143,41 @@ class Settle(Case):
         self.assertEqual((self.stamps(), p.assigned, self.c.holder("c7")), (before, (), None))
         self.assertEqual(self.events("custody.refused")[-1]["faults"], ["c1: live in tm-self-1, tm-self-2"])
         self.put("tm-self-2", "{not json")
+        os.utime(self.home / TM / "tm-self-2.json", (t(20).timestamp(),) * 2)   # written after c7's Go: c6 and c7 may be in it
         p = self.c.settle(self.six | {"c7": journal(7)}, [])
-        self.assertEqual((p.assigned, self.events("custody.refused")[-1]["faults"]), ((), ["tm-self-2.json: unreadable"]))
+        self.assertEqual((p.assigned, p.orphans, self.events("custody.refused")[-1]["faults"]), ((), ("c6", "c7"), ["tm-self-2.json: unreadable"]))
         self.assertEqual([i.id for i in self.c.registry().instances], ["tm-self-1"])   # a reader skips it
+
+    def test_an_unreadable_instance_is_set_aside_said_once_and_the_others_go_on_until_it_is_repaired(self):
+        # review 3 S3.2: one corrupt tm file froze the whole registry (29 h with no card taken into custody), said by one
+        # custody.refused and nothing else; now the readable instances go on, a card that cannot be in the file is assigned,
+        # the others wait, and one incident.board custody-orphan says it
+        self.c.settle(self.six, [])
+        good = (self.home / TM / "tm-self-1.json").read_text()
+        self.put("tm-self-1", "{garbage")
+        os.utime(self.home / TM / "tm-self-1.json", (t(15).timestamp(),) * 2)   # its last write
+        cards = self.six | {"c6": journal(6, "close"), "c7": journal(16), "c9": journal(12)}
+        for k in range(3):
+            self.now = t(20 + k)
+            p = self.c.settle(cards, [])
+            if k == 0:
+                self.assertEqual((p.assigned, p.released, p.orphans), ((("c7", "tm-self-2"),), (("c6", "tm-self-2", "close"),),
+                                                                       ("c1", "c2", "c3", "c4", "c5", "c9")))
+                self.assertEqual(p.faults, ("tm-self-1.json: unreadable",))
+            else:
+                self.assertEqual(p.faults, ())
+        self.assertEqual((self.c.holder("c7"), self.c.holder("c9"), self.c.holder("c1")), ("tm-self-2", None, None))
+        [i] = self.events("incident.board")
+        self.assertEqual((i["cause"], i["detail"], i["cards"]), ("custody-orphan", "tm-self-1.json: unreadable",
+                                                                 ["c1", "c2", "c3", "c4", "c5", "c9"]))
+        self.assertEqual(self.c.registry().unreadable, ("tm-self-1.json",))
+        (self.home / TM / "tm-self-1.json").write_text(good)                    # the Director repairs it
+        self.now = t(30)
+        p = self.c.settle(cards, [])
+        self.assertEqual((p.assigned, p.orphans, p.faults), ((("c9", "tm-self-2"),), (), ()))
+        self.assertEqual((self.c.holder("c1"), self.c.registry().unreadable), ("tm-self-1", ()))
+        self.assertFalse((self.home / "runtime/supervision/custody-refused.json").exists())
+        self.assertEqual(len(self.events("incident.board")), 1)
 
     def test_the_same_faults_are_logged_once_not_every_pass(self):
         # one corrupt file left there: one custody.refused, not one a minute (review X5); a new fault, or the same after a

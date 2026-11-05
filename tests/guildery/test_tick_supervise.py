@@ -121,12 +121,45 @@ class Episodes(Supervise):
         self.go()
         (self.home / "runtime/supervision").mkdir(parents=True, exist_ok=True)
         (self.home / "runtime/supervision/actions.jsonl").write_text(
-            json.dumps({"at": self.t0.isoformat(), "by": "tick", "verb": "resume", "card": "d1", "run": "R1"}) + "\n")
+            json.dumps({"at": (self.t0 + timedelta(minutes=1)).isoformat(), "by": "tick", "verb": "resume", "card": "d1", "run": "R1"})
+            + "\n")   # after the episode's since: its start is exclusive (review 3 S3.1)
         self.at(30)
         self.touch(self.now)
         self.go()
         [i] = self.incidents()
         self.assertEqual((i["outcome"], [r["act"] for r in i["remedies"]]), ("moved", ["resume"]))
+
+    def test_a_stop_and_nudge_then_a_new_silence_count_each_ledger_line_in_one_incident(self):
+        # review 3 S3.1: the nudged run starts at the instant of episode 1's gestures; when it goes silent too, episode 2's
+        # window opened at that instant and claimed episode 1's lines a second time
+        def act(verb, run, episode=None, **f):
+            line = {"at": self.now.isoformat(), "by": "tm-self-1" if episode else "tick", "verb": verb, "card": "d1", "run": run,
+                    **({"episode": episode, "result": "ok"} if episode else {}), **f}
+            with open(self.home / "runtime/supervision/actions.jsonl", "a") as fh:
+                fh.write(json.dumps(line) + "\n")
+        self.at(25)
+        self.go()                                                    # R1 silent: episode 1
+        self.at(26)
+        act("stop", "R1", "d1:run-silent:R1")
+        act("nudge", "R1", "d1:stopped:R1")
+        act("resume", "R2")                                          # no episode id: by its time
+        self.session("R1", "card-d1", "", self.t0 - timedelta(hours=1), status="stopped")
+        self.session("R2", "card-d1", "", self.now, status="running")
+        self.stream = self.home / "runtime/logs/R2.jsonl"
+        self.stream.write_text("{}\n")
+        self.touch(self.now)
+        act("aside", "R2", "d1:moving:R2")                           # on the new run, while it moves: no incident's
+        self.go()                                                    # R2 moving: episode 1 ends
+        self.at(50)
+        self.go()                                                    # R2 silent since 26: episode 2, since = the gestures
+        self.at(51)
+        act("stop", "R2", "d1:run-silent:R2")
+        self.at(52)
+        self.touch(self.now)
+        self.go()
+        i1, i2 = self.incidents()
+        self.assertEqual([r["act"] for r in i1["remedies"]], ["stop", "nudge", "resume"])
+        self.assertEqual([(r["act"], r["run"]) for r in i2["remedies"]], [("stop", "R2")])
 
     def test_a_crash_between_the_write_and_the_state_replays_into_no_second_line(self):
         self.at(25)
@@ -184,6 +217,23 @@ class Custody(Supervise):
         doc = json.loads((self.home / "runtime/supervision/tm/tm-self-1.json").read_text())
         self.assertEqual([s["card"] for s in doc["slots"]], ["d1"])
         self.assertEqual(self.agent.launches, [])
+
+    def test_an_unreadable_instance_file_is_said_once_in_tick_log_and_a_new_card_still_gets_custody(self):
+        # review 3 S3.2: the corrupt file froze custody with no line in tick.log
+        self.armed()
+        self.go()
+        f = self.home / "runtime/supervision/tm/tm-self-1.json"
+        f.write_text("{garbage")
+        os.utime(f, (self.now.timestamp(),) * 2)
+        self.now += timedelta(minutes=5)
+        self.armed("d2")
+        for _ in range(3):
+            self.go()
+            self.now += timedelta(minutes=1)
+        said = [l for l in self.log() if "custody" in l]
+        self.assertEqual(said, ["supervise: custody: tm-self-1.json: unreadable (set aside, not repaired; waiting: d1)"])
+        doc = json.loads((self.home / "runtime/supervision/tm/tm-self-2.json").read_text())
+        self.assertEqual([s["card"] for s in doc["slots"]], ["d2"])
 
     def test_a_dry_run_writes_no_registry(self):
         self.armed()
@@ -383,6 +433,33 @@ class Liveness(WakeCase):
             self.tick(23)
         self.tick(24)
         self.assertEqual((len(self.boards()), len(self.inbox("boardmaster"))), (1, 1))
+
+    def test_a_wake_running_16_min_is_stopped_counted_once_as_a_failure_and_the_next_pass_wakes_again(self):
+        # review 3 S3.3: a hung wake held its instance (and a SUP_CONCURRENT seat) for ever, with no incident
+        self.tick(0)
+        self.tick(21)
+        [wake] = self.launches()
+        self.tick(31)                    # 10 min: untouched
+        self.assertEqual((self.record(wake.id)["status"], self.tm()["failures"]), ("running", 0))
+        self.tick(37)                    # 16 min: stopped, one failure, said once; the same change tried once more
+        self.assertEqual((self.record(wake.id)["status"], self.tm()["failures"], len(self.launches())), ("stopped", 1, 2))
+        said = [l for l in self.log() if "SUP_WAKE_MAX_MIN" in l]
+        self.assertEqual(said, [f"supervise: wake {wake.id} of tm-self-1 stopped after 16 min (SUP_WAKE_MAX_MIN 15)"])
+        self.tick(38)
+        failures = []
+        for f in sorted((self.home / "memory/log/events").glob("*.jsonl")):
+            failures += [e for e in map(json.loads, f.read_text().splitlines()) if e.get("kind") == "custody.failure"]
+        self.assertEqual([(e["run"], e["status"]) for e in failures], [(wake.id, "timed-out")])
+        self.assertEqual((len(self.launches()), self.tm()["failures"]), (2, 1))
+        self.assertEqual(len([l for l in self.log() if "SUP_WAKE_MAX_MIN" in l]), 1)
+
+    def test_two_hung_supervisor_runs_no_longer_hold_the_concurrent_seats(self):
+        for role in ("boardmaster", "dispatch-self"):   # started by hand at t0, never ending
+            self.svc.open(role, "x")
+        self.tick(0)
+        self.tick(21)                    # run-silent; the two hung runs are 21 min old: stopped, the seats free
+        self.assertEqual([self.record(l.id)["role"] for l in self.launches()], ["tm-self-1"])
+        self.assertEqual(len([l for l in self.log() if "SUP_WAKE_MAX_MIN" in l]), 2)
 
     def test_a_wake_over_its_budget_is_a_failure(self):
         self.tick(0)
@@ -622,6 +699,18 @@ class BoardMasterLiveness(BoardMasterCase):
         self.assertEqual((self.inbox(), len(self.inbox("forwarded")), len(self.inbox("done"))), ([], 1, 1))
         self.tick(2)
         self.assertEqual(len(sorted((self.home / "runtime/mailboxes/governor").glob("*.md"))), 1)
+
+    def test_a_board_master_wake_running_16_min_is_stopped_and_counted_as_a_failure(self):
+        self.tick(0)
+        [bm] = self.bms()
+        self.tick(10)
+        self.assertEqual(self.record(bm.id)["status"], "running")
+        self.tick(16)                    # stopped, one failure; the same change tried once more
+        self.assertEqual((self.record(bm.id)["status"], self.state()["failures"], len(self.bms())), ("stopped", 1, 2))
+        self.assertEqual(self.down(), None)
+        self.tick(32)                    # the second one hangs too: two in a row, the incident and the flag
+        self.assertEqual((self.state()["failures"], [e["status"] for e in self.boards()]), (2, ["timed-out"]))
+        self.assertEqual(self.down()["status"], "timed-out")
 
     def test_two_failed_wakes_raise_one_incident_and_the_down_flag_then_a_done_wake_clears_it(self):
         self.tick(0)

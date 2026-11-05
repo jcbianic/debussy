@@ -68,6 +68,14 @@ def test_the_board_master_is_off_under_the_default_sup_bm_and_says_its_mode(clie
     assert (bm["state"], bm["mode"]) == ("idle", "dry")
 
 
+def test_an_unreadable_registry_file_is_served_in_custody_faults(client):
+    # revue 3 S3.2 : le fichier que la garde met de côté est dit à la console
+    assert client.get("/api/supervision").json()["custodyFaults"] == []
+    (HOME / "runtime/supervision/tm/tm-self-3.json").write_text("{garbage")
+    body = client.get("/api/supervision").json()
+    assert body["custodyFaults"] == ["tm-self-3.json"] and [i["id"] for i in body["instances"]] == ["tm-self-1", "tm-self-2"]
+
+
 def test_reading_writes_nothing(client):
     before = tree()
     assert client.get("/api/supervision").status_code == 200
