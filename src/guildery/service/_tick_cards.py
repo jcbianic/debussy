@@ -133,7 +133,7 @@ def _drive(p: Pass, x: Ports, cid: str, j, template: str, runs: list, st: dict, 
     if len(answers) > st["told"]:
         acted = True
         try:
-            r = x.sessions.tell(last.id, _relay(cid, answers[st["told"]:], str(p.home)))
+            r = x.sessions.tell(last.id, _relay(cid, answers[st["told"]:], str(p.home)), sender="engine")
             p.log(f"cards: {cid} {len(answers) - st['told']} answer(s) told to {last.id} ({r.outcome})")
             st["told"] = len(answers)
             done["told"] = done.get("told", 0) + 1
@@ -218,10 +218,10 @@ def _prompt(p: Pass, cid: str, j, template: str) -> str:
 
 
 def _relay(cid: str, answers: list[dict], home: str = "") -> str:
-    """The message of the engine's relay: what the Director answered in the card's journal, one line per answer. Sessions.tell
-    puts its own header above it (« The Director wrote to you from the console »): this text says whence it really comes."""
-    out = [f"Engine relay, read from the journal of card {cid} (not typed in this session): the Director answered there, "
-           "whatever the header above says."]
+    """The message of the engine's relay: what the Director answered in the card's journal, one line per answer. Told with
+    sender `engine`, so Sessions.tell's header says it is a relay; only the Director's `answer` lines are relayed, never a
+    supervisor's `note`."""
+    out = [f"Read from the journal of card {cid} (not typed in this session): the Director answered there."]
     for a in answers:
         a = a if isinstance(a, dict) else {}
         what = []

@@ -151,6 +151,18 @@ class Told(Cards):
         self.step()
         self.assertEqual(len(self.tells()), 1)
 
+    def test_a_relayed_answer_is_the_engines_and_a_supervisor_note_is_never_relayed(self):
+        self.armed()
+        self.put_run(status="running")
+        self.answer(verdict="go")
+        self.step()
+        [m] = self.tells()
+        self.assertTrue(m.read_text().startswith("---\nfrom: engine\n"), m.read_text())
+        self.assertNotIn("whatever the header", m.read_text())
+        self.line("d1", "note", "taskmaster", text="il tourne en rond", topic="flag", by="boardmaster")
+        self.step()
+        self.assertEqual((len(self.tells()), self.state()["told"]), (1, 1))
+
     def test_an_answer_after_a_finished_run_resumes_it(self):
         self.armed()
         self.line("d1", "frame", file="f", title="t", questions=[])
