@@ -19,6 +19,8 @@ in the home checkout (`<home>` itself is the live Guildery: nothing of this card
 ## What you do
 1. Read `<worktree>/AGENTS.md` and `<worktree>/operating/architecture.md`, the files of the framing, and the tests that
    already cover them (`<worktree>/tests/`, and `tests/impact.json` for which test a path runs).
+   When `<home>/runtime/cards/<id>/conception/brief.md` exists, read it too: it holds the Director's design choices (the
+   variant he chose, his words, the screens' file names). Carry them in the slices that build those screens.
 2. Cut the change into **slices**, each one a small commit that leaves `bin/test --fast <files>` green: the test first
    (red for the right reason), then the code, then the refactor. A slice touches only the framing's `files` (plus its
    tests and `tests/impact.json` when a new test needs a line). Order them so the first one is the walking skeleton.

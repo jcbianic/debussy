@@ -109,6 +109,11 @@ class Agents(unittest.TestCase):
             self.assertIn(needle, body, needle)
 
 
+class Planner(unittest.TestCase):
+    def test_it_reads_the_directors_design_choices_when_there_are_some(self):
+        self.assertIn("conception/brief.md", read(AGENTS / "card-planner.md").split("---\n", 2)[2])
+
+
 class Orchestrator(unittest.TestCase):
     text = read(ROOT / "operating/prompts/orchestrator.md")
 
@@ -138,6 +143,16 @@ class Orchestrator(unittest.TestCase):
     def test_no_other_token(self):
         self.assertEqual(sorted(set(re.findall(r"\{\{[A-Z_]+\}\}", self.text))), ["{{CARD_ID}}", "{{GUILDERY_HOME}}"])
 
+    def test_the_conception_step_runs_between_build_and_plan_when_the_framing_says_design(self):
+        for needle in ("card-designer", "design: true", "--topic conception", "Aucune", "2 rounds at most",
+                       "{{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/conception/brief.md"):
+            self.assertIn(needle, self.text, needle)
+        self.assertLess(self.text.index('phase "conception"'), self.text.index('phase "plan"'))
+        self.assertIn("--topic conception", self.text[self.text.index("## 6."):])
+
+    def test_a_go_does_not_carry_the_answers(self):
+        self.assertNotIn("may carry answers", self.text)
+
 
 class Skill(unittest.TestCase):
     def test_it_is_a_real_folder_and_cites_every_verb_and_every_code(self):
@@ -152,6 +167,12 @@ class Skill(unittest.TestCase):
             self.assertIn(f"**{code}**", text, code)
         for needle in ("departments/ops/charter.md", "improve-ID.md", "-avant.png", "-apres.png"):
             self.assertIn(needle, text, needle)
+
+    def test_it_documents_the_conception_topic_and_that_protos_are_no_proofs(self):
+        text = read(ROOT / ".claude/skills/card-journal/SKILL.md")
+        self.assertIn("--topic conception", text)
+        self.assertIn("improve-ID-proto-", text)
+        self.assertRegex(text, r"(?s)improve-ID-proto-.{0,400}(do not count|not a proof|no proof)")
 
     def test_no_bare_command(self):
         text = read(ROOT / ".claude/skills/card-journal/SKILL.md")

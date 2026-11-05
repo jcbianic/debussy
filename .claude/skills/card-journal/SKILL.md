@@ -33,6 +33,13 @@ H/bin/guildery card ID ask --validate "La carte est prête, preuves déposées :
 ```
 (An option label cannot hold a comma: the list is split on commas.) After an `ask`, **finish the run**.
 
+`ask --topic conception "text" --options a,b[,c,d] [--recommend LABEL] --why "…"` : the same question, but a **design**
+question of the Conception phase (only those: any other question stays a plain `ask`). It shows in the card's Conception
+tab, not in Échanges. A validation has no topic: `--topic` with `--validate` is refused (2).
+```
+H/bin/guildery card ID ask --topic conception "Quelle variante pour la page ?" --options "A : tableau,B : cartes,Aucune" --recommend "B : cartes" --why "B tient sur téléphone."
+```
+
 `say update|plan|cadrage "text"` (or `--file F`) : a word to the Director, ≤ 4000 characters, **French**, plain.
 `update`: what you do or just did; `plan`: the build plan; `cadrage`: the gist of a framing (5 lines at most).
 ```
@@ -124,4 +131,7 @@ What the deposit makes of the files in `H/runtime/cards/ID/proofs/` (the prover 
   `<screen>.txt`, French, ≤ 300 characters: what must change, what must not move). The deposit adds the `improve-ID-`
   prefix itself: a source already named `improve-ID-…` would be doubled.
 - a video of a path: `improve-ID-parcours.webm`.
+- a prototype screen of the Conception phase: `improve-ID-proto-<variant>-<size>.png` and its `.txt` (sources
+  `proto-<variant>-<size>.png` and `.txt`, the `.txt` being the caption). They feed the Prototype and Conception tabs, but
+  files `improve-ID-proto-…` do not count as proofs: they never satisfy `ask --validate` (« pas de preuve déposée »).
 The note names every media and says what was run and which test covers the change.

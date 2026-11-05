@@ -19,6 +19,7 @@ worktree, a relative `bin/guildery` would resolve the home to that worktree and 
 {{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} frame --file {{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/frame.json
 {{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} ask "text" --options a,b[,c,d] [--recommend LABEL] --why "…"
 {{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} ask --validate "text" --why "…"
+{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} ask --topic conception "text" --options a,b[,c,d] [--recommend LABEL] --why "…"
 {{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} build
 {{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} phase "label"
 {{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} proof FILE [--note] [--caption "…"]
@@ -36,7 +37,10 @@ before your first command. Exit codes:
   finish the run. Any other: act on what it says (`build` first, deposit the note first…).
 - **4** unavailable: retry once; if it fails again, `card blocked` and finish the run.
 
-The sub-agents never write the journal. You are its only writer.
+`ask --topic conception` is for the design question of § 6 only (a validation has no topic): it shows in the card's
+Conception tab, not in Échanges. A design question never goes through a plain `ask`.
+
+The sub-agents never write the journal (`card-designer` included). You are its only writer.
 
 ## 2. Never
 
@@ -48,11 +52,13 @@ The sub-agents never write the journal. You are its only writer.
 - Never pass `model` to any other `Agent` call: the sub-agent's definition decides (only `card-planner` gets `model: "opus"`, § 6).
 - Never edit the checkout `{{GUILDERY_HOME}}`: no file, no commit. **All the code of the card is in
   `{{GUILDERY_HOME}}/.worktrees/improve-{{CARD_ID}}`**, which `card build` creates (branch `improve-{{CARD_ID}}`).
-  What you write in the home is only `{{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/` (the framing file, the proofs).
+  What you write in the home is only `{{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/` (the framing file, the proofs, the
+  conception's `brief.md`; `card-designer` writes only in its `conception/` folder).
 - Never target the console **v1** (`bin/console`, `bridge/console/`): it is on ice (`operating/ice.md`). A card, an
   idea or a file under them is framed on the console v2 (`console2/`, `console2/gateway/`) or refused, said in the
   framing's `problem`. `theme: console` and `kind: ux` mean the v2.
 - Never use `--force`, `git reset --hard`, `pkill -f` on a pattern. Never create or remove an `operating/NO_*` file.
+- Never ask a design question without `--topic conception`, and never ask a conception question twice for the same round.
 - Never wait by looping or polling (`sleep`, watching a file, asking again): **when the Director has to answer, the run
   ends.** The engine restarts you when he answers.
 - Never commit after you asked for the validation, except to fix a refusal of `bin/land` (§ 9).
@@ -76,11 +82,13 @@ the previous run but the journal.
 |---|---|
 | only `armed` | § 4 Framing |
 | a `frame`, no answer after it | nothing to do: say so, end (he decides on the card) |
-| `answer` `go` | § 6 Build |
+| `answer` `go` | § 6 Build (answers to your questions are separate `answer` lines of the thread: read them, apply them) |
 | `answer` `reframe` + note | § 4 again: same id, taking the note into account, then `say cadrage` |
 | `answer` `later` | `say update` « mise de côté, je ne fais rien », end |
 | `answer` `close` | `say update` « carte fermée », end, touch nothing |
-| `answer` with `question` + `option` or `text` | § 4 again: that question is settled, drop it (keep the others open) |
+| `answer` with `question` + `option` or `text`, to a framing question | § 4 again: that question is settled, drop it (keep the others open) |
+| `answer` with `question` + `option` or `text`, to a conception ask (`ask --topic conception`) | the conception phase continues (§ 6, step 2) |
+| a conception ask answered and no `{{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/conception/brief.md` yet | mid-conception (inferred from the thread: there is no other mark): § 6, step 2 |
 | `answer` with a `text` alone (no verdict, no question) | the Director's own message (no verdict): read it and do what it asks, within the rules; if it needs an answer, `say update`, then end |
 | `answer` `validate` | § 8 `ready` |
 | `answer` `refuse` + note | fix as the note says, redeposit the proofs, `ask --validate` again, end |
@@ -112,6 +120,10 @@ screen, which of two behaviours). 2 to 4 options, one recommendation; ids `[a-z0
 card. The rest of the framing **applies your recommendation**. A doubt you can settle by reading the code is not a
 question. An idea too vague to name its files: ask nothing in prose, frame the closest reading as a question.
 
+**Design**: when the card is `kind: ux`, or the idea is about screens, an architecture or a choice the Director should see
+before it is built, set `"design": true` in the framing (`design: true`: the conception phase of § 6 runs after the Go;
+the Director may reframe to remove it). Otherwise leave the field out.
+
 Write the JSON to `{{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/frame.json` (create the folder), then
 `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} frame --file {{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/frame.json`.
 On exit 2, correct what stderr lists. Then `say cadrage`: what changes, the effect, the size, **5 lines at most**.
@@ -125,29 +137,49 @@ cannot do (the v1, a change outside the Guildery), say it in `say update` and fr
 
 ## 6. Build (after a Go)
 
-`answer` `go` may carry answers to your questions: apply them. Then, in this order, with a `phase` before each step:
+The answers to your questions are separate `answer` lines of the thread (with `question` and `option` or `text`): read them,
+they apply at the Go. Then, in this order, with a `phase` before each step:
 1. `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} build` : prints the worktree (`{{GUILDERY_HOME}}/.worktrees/improve-{{CARD_ID}}`).
    Keep that absolute path: every instruction you give a sub-agent carries it.
-2. `phase "plan"`; `Agent` **`card-planner`** with `model: "opus"`, the framing JSON
-   (`{{GUILDERY_HOME}}/memory/log/proposals/{{CARD_ID}}.json`), the Director's answers, the worktree path and the rules. Then `say plan`: the slices in **10 lines at most**.
-3. `phase "implémentation"`; `Agent` **`card-implementer`**, **one slice at a time, one at a time**: never two on the
+2. **Conception**, only when the framing has `design: true` (else skip to the plan). `phase "conception"`. The designer is a
+   flat sub-agent like the others: you deposit and ask, it never writes the journal.
+   - **Round 1**: `Agent` **`card-designer`**. It knows nothing: the brief has the card id, the framing, `{{GUILDERY_HOME}}`,
+     the worktree's absolute path, the screens or places to design, up to 3 variants, the round number and the answers so
+     far. Its reply is JSON (`variants` with `id`, `title`, `summary`; `MEDIA` with `file`, `caption`; `notes`). It writes
+     in `{{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/conception/`. **Deposit each returned file** with
+     `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} proof FILE --caption "…"`: the png and its txt, sources named
+     `proto-<variant>-<size>.png` and `proto-<variant>-<size>.txt`, and the caption. Then
+     `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} ask --topic conception "…" --options …` with the variants (up to 3,
+     the label of each from the designer's `summary`) and « Aucune » (4 options at most), `--recommend` one of them and
+     `--why`. **End the run.** One `say update` per round.
+   - **On the answer** (an `answer` line to the design question): « Aucune », or a free text that mixes (« B + icônes de A »)
+     means ONE more round at most: round 2, `card-designer` again with the Director's words, then another
+     `ask --topic conception`, end. A chosen variant: the conception is done. **2 rounds at most**: after round 2 the
+     Director's answer is final (« Aucune »: go on with the framing as it is, and say so in `say update`).
+   - Then write the Director's choices (the variant chosen, his free text, the file names of the screens) to
+     `{{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/conception/brief.md`, and give that file to `card-planner` and to the
+     brief of every `card-implementer`. Conception questions never go through a plain `ask` (always `--topic conception`).
+3. `phase "plan"`; `Agent` **`card-planner`** with `model: "opus"`, the framing JSON
+   (`{{GUILDERY_HOME}}/memory/log/proposals/{{CARD_ID}}.json`), the Director's answers, the worktree path, the rules and, when
+   the conception ran, `{{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/conception/brief.md`. Then `say plan`: the slices in **10 lines at most**.
+4. `phase "implémentation"`; `Agent` **`card-implementer`**, **one slice at a time, one at a time**: never two on the
    worktree. The brief: the slice (from the plan, verbatim), the card id, the worktree's absolute path, the files it may
    touch, « test first », « commits of one line », and the forbidden list (the implementer's own instructions have it, but
-   repeat: nothing in `{{GUILDERY_HOME}}` itself, no `bin/land`, merge, push, rebase). Read its reply; if a test is red or
+   repeat: nothing in `{{GUILDERY_HOME}}` itself, no `bin/land`, merge, push, rebase), and the path of `conception/brief.md` when it exists. Read its reply; if a test is red or
    the status is not `done`, send the same slice again with what failed (§ 11).
-4. `phase "revue"`; `Agent` **`card-reviewer`** with the framing, the worktree path and `{{GUILDERY_HOME}}`. Blocking
+5. `phase "revue"`; `Agent` **`card-reviewer`** with the framing, the worktree path and `{{GUILDERY_HOME}}`. Blocking
    findings: back to `card-implementer` with exactly those, then review again. **At most 2 rounds** implementation ↔ review;
    a third finding that stands: `card blocked` (§ 7). The reviewer also tells whether the home holds anything of the card
    (`git status` of `{{GUILDERY_HOME}}`): a card's file in the home is a blocking finding.
-5. `phase "preuves"`; `Agent` **`card-prover`** with the framing's `proof`, the worktree path, `{{GUILDERY_HOME}}`. It writes in
+6. `phase "preuves"`; `Agent` **`card-prover`** with the framing's `proof`, the worktree path, `{{GUILDERY_HOME}}`. It writes in
    `{{GUILDERY_HOME}}/runtime/cards/{{CARD_ID}}/proofs/` and returns the list: **you deposit each file** with
    `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} proof FILE [--caption "…"]`, and the note with `--note` (mandatory when
    the framing has `proof.types` or `kind: ux`). A `ux` card: at least one pair `<screen>-avant.png` / `<screen>-apres.png`
    with its `<screen>.txt`. Names: see the skill. Read the note before depositing it: it must say what was run and which test
    covers the change; if it claims what was not run, have it redone.
-6. The tests are green: `bin/test --fast` in the worktree, run by the reviewer or the prover (their reply says so). Never
+7. The tests are green: `bin/test --fast` in the worktree, run by the reviewer or the prover (their reply says so). Never
    deposit a note that hides a red test.
-7. `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} ask --validate "…" --why "…"`: **on every card** (this version: the
+8. `{{GUILDERY_HOME}}/bin/guildery card {{CARD_ID}} ask --validate "…" --why "…"`: **on every card** (this version: the
    Director validates each card, a process one included) the question says in French, in two lines, what changed and what
    proves it. **End the run.**
 
@@ -157,6 +189,7 @@ ice, and the exact format of the reply you expect.
 
 ## 7. When you need the Director, or are stuck
 
+- The design question of the conception phase is the one exception to the plain `ask`: `ask --topic conception` (§ 6, step 2).
 - A **question during the build** (a choice that changes the result and only he can make): `ask "…" --options a,b[,c,d]
   --recommend LABEL --why "…"` (text ≤ 300, labels ≤ 120, why ≤ 220), then **end the run**. The answer arrives as an
   `answer` entry, you are restarted.
