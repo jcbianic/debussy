@@ -2,6 +2,7 @@
 
 plan(registry, cards, now) assigns the cards from their Go on to the newest instance with a free slot (5 for its lifetime),
 spawns a new one when there is none, releases a slot when its card ends and retires an instance whose cards all ended."""
+import random
 import sys
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -65,6 +66,123 @@ class Assign(unittest.TestCase):
         p = custody.plan(EMPTY, going("c1", "c2"), t(10))
         q = custody.plan(p.registry, going("c1", "c2"), t(20))
         self.assertEqual((q.registry, q.assigned, q.spawned, q.released, q.retired), (p.registry, (), (), (), ()))
+
+
+FIVE = ("c1", "c2", "c3", "c4", "c5")
+
+
+def ended(cards: dict[str, Card], *ids: str, outcome: str = "landed") -> dict[str, Card]:
+    return cards | {cid: Card(cards[cid].go_at, outcome) for cid in ids}
+
+
+class Release(unittest.TestCase):
+    def setUp(self):
+        self.cards = going(*FIVE, "c6")
+        self.reg = custody.plan(EMPTY, self.cards, t(10)).registry
+
+    def test_an_ended_card_ends_its_slot_and_a_new_card_never_goes_back_to_the_full_instance(self):
+        cards = ended(self.cards, "c1") | going("c7", at=8)
+        p = custody.plan(self.reg, cards, t(20))
+        tm1 = p.registry.instances[0]
+        self.assertEqual(tm1.slots[0], custody.Slot("c1", t(10), t(20), "landed"))
+        self.assertEqual(len(tm1.slots), 5)
+        self.assertEqual((p.released, p.assigned, p.spawned), ((("c1", "tm-self-1", "landed"),), (("c7", "tm-self-2"),), ()))
+        self.assertEqual(held(p.registry), {"tm-self-1": ["c2", "c3", "c4", "c5"], "tm-self-2": ["c6", "c7"]})
+        self.assertIsNone(custody.holder(p.registry, "c1"))
+
+    def test_the_instance_retires_once_its_five_cards_ended(self):
+        p = custody.plan(self.reg, ended(self.cards, "c1", "c2", "c3", "c4"), t(20))
+        self.assertEqual((p.registry.instances[0].retired_at, p.retired), (None, ()))
+        q = custody.plan(p.registry, ended(self.cards, *FIVE, outcome="close"), t(30))
+        tm1 = q.registry.instances[0]
+        self.assertEqual((tm1.retired_at, q.retired, q.released), (t(30), ("tm-self-1",), (("c5", "tm-self-1", "close"),)))
+        self.assertEqual([s.outcome for s in tm1.slots], ["landed"] * 4 + ["close"])
+        r = custody.plan(q.registry, ended(self.cards, *FIVE, outcome="close"), t(40))
+        self.assertEqual((r.registry, r.retired), (q.registry, ()))
+
+    def test_the_newest_instance_does_not_retire_with_free_slots(self):
+        p = custody.plan(self.reg, ended(self.cards, "c6"), t(20))
+        self.assertEqual(p.registry.instances[1].retired_at, None)
+        q = custody.plan(p.registry, ended(self.cards, "c6") | going("c8", at=9), t(30))
+        self.assertEqual(held(q.registry)["tm-self-2"], ["c8"])
+
+    def test_a_card_absent_from_the_facts_keeps_its_slot(self):
+        cards = {k: v for k, v in self.cards.items() if k != "c3"}
+        p = custody.plan(self.reg, cards, t(20))
+        self.assertEqual((p.registry, custody.holder(p.registry, "c3")), (self.reg, "tm-self-1"))
+
+    def test_a_new_instance_takes_the_n_after_every_instance_retired_included(self):
+        ten = going(*(f"c{n}" for n in range(1, 11)))
+        reg = custody.plan(EMPTY, ten, t(10)).registry
+        reg = custody.plan(reg, ended(ten, *ten), t(20)).registry
+        self.assertEqual([(i.id, i.retired_at) for i in reg.instances], [("tm-self-1", t(20)), ("tm-self-2", t(20))])
+        p = custody.plan(reg, ended(ten, *ten) | going("c11", at=11), t(30))
+        self.assertEqual((p.spawned, custody.holder(p.registry, "c11")), (("tm-self-3",), "tm-self-3"))
+
+
+class Faults(unittest.TestCase):
+    def test_a_sound_registry_has_none(self):
+        self.assertEqual(custody.faults(custody.plan(EMPTY, going(*FIVE, "c6"), t(10)).registry), [])
+
+    def test_each_broken_rule_is_named(self):
+        s = custody.Slot("c1", t(0))
+        a = custody.Instance("tm-self-1", "self", t(0), slots=(s,) * 6)
+        b = custody.Instance("tm-self-2", "self", t(0), slots=(custody.Slot("c1", t(0)),), retired_at=t(1))
+        self.assertEqual(custody.faults(Registry((a, b, b))), [
+            "tm-self-1: 6 slots, over 5", "tm-self-1: c1 live in 6 slots", "tm-self-2: retired with c1 live",
+            "tm-self-2: retired with c1 live", "tm-self-2: id twice", "c1: live in tm-self-1, tm-self-2, tm-self-2"])
+
+
+class Property(unittest.TestCase):
+    """200 seeded random histories (Go, end, absent from a read), a plan after each step: the invariants hold at every step."""
+
+    def check(self, before: Registry, after: Registry):
+        self.assertEqual(custody.faults(after), [])
+        ids = [i.id for i in after.instances]
+        self.assertEqual(ids[:len(before.instances)], [i.id for i in before.instances])   # never removed, never reordered
+        newest = max(ids, key=custody.number, default=None)
+        for old, new in zip(before.instances, after.instances):
+            self.assertEqual([s.card for s in new.slots[:len(old.slots)]], [s.card for s in old.slots])   # slots never removed
+            for o, s in zip(old.slots, new.slots):
+                if o.ended_at:
+                    self.assertEqual(s, o)   # an ended slot never changes again
+            if old.retired_at:
+                self.assertEqual(new, old)
+        for inst in after.instances:
+            self.assertLessEqual(len(inst.slots), custody.CAPACITY)
+            if inst.retired_at:
+                self.assertTrue(all(s.ended_at for s in inst.slots), inst)
+                self.assertTrue(len(inst.slots) == custody.CAPACITY or inst.id != newest, inst)
+        self.assertEqual([custody.number(i) for i in ids], list(range(1, len(ids) + 1)))   # ids never reused
+
+    def test_two_hundred_random_histories_keep_the_invariants(self):
+        for seed in range(200):
+            rng = random.Random(seed)
+            reg, cards, n = EMPTY, {}, 0
+            for minute in range(rng.randint(5, 60)):
+                roll = rng.random()
+                waiting = [c for c, f in cards.items() if f.go_at is None]
+                live = [c for c, f in cards.items() if f.go_at and f.outcome is None]
+                if roll < 0.3:
+                    n += 1
+                    cards[f"c{n}"] = Card(None, None)
+                elif roll < 0.65 and waiting:
+                    cid = rng.choice(waiting)
+                    cards[cid] = Card(t(minute), None)
+                elif live:
+                    cid = rng.choice(live)
+                    cards[cid] = Card(cards[cid].go_at, rng.choice(("landed", "close")))
+                seen = {c: f for c, f in cards.items() if rng.random() > 0.1}   # a read glitch hides a card now and then
+                before, reg = reg, custody.plan(reg, seen, t(minute)).registry
+                try:
+                    self.check(before, reg)
+                    for cid, f in seen.items():
+                        if f.go_at and f.outcome is None:
+                            self.assertIsNotNone(custody.holder(reg, cid))   # every live card with a Go is held
+                        elif f.outcome:
+                            self.assertIsNone(custody.holder(reg, cid))
+                except AssertionError as e:
+                    raise AssertionError(f"seed {seed}, step {minute}: {e}") from None
 
 
 class Facts(unittest.TestCase):
