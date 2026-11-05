@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { CardDagView, DagLane } from "../../contract-guildery/orchestrated.ts";
 import { dagFixture as FIX } from "./sessionDag.fixture.ts";
-import { edgeKind, layout, nextIndex, stats, stepAt, H, LH, TOP, W, X0 } from "./sessionDag.ts";
+import { edgeKind, layout, nextIndex, readable, stats, stepAt, H, LH, TOP, W, X0 } from "./sessionDag.ts";
 
 const at = (id: string) => layout(FIX).nodes.find((n) => n.node.id === id)!;
 const idx = (id: string) => FIX.nodes.findIndex((n) => n.id === id);
@@ -123,4 +123,26 @@ test("stats : durée, agents, attente, runs, outils, coût dits comme la maquett
   const one = { ...FIX, stats: { durationMs: 90_000, agents: 0, agentMs: 0, waitMs: 0, runs: 1, tools: 0 } };
   assert.deepEqual(stats(one).map((s) => s.value), ["2 min", "0", "< 1 min", "1", "0"]);
   assert.equal(H, 34);
+});
+
+test("readable : un objet JSON devient des champs, statut, commits, tests d'abord, puis les autres clés dans l'ordre", () => {
+  const raw = '{"note":"x","tests":{"cardTabs":"Red first: …"},"status":"done","commits":["2b9f4b2 console2 TabRail: …"]}';
+  assert.deepEqual(readable(raw), [
+    { key: "status", kind: "text", text: "done" },
+    { key: "commits", kind: "list", items: ["2b9f4b2 console2 TabRail: …"] },
+    { key: "tests", kind: "pairs", pairs: [["cardTabs", "Red first: …"]] },
+    { key: "note", kind: "text", text: "x" },
+  ]);
+  assert.deepEqual(readable('{"n":3,"ok":true,"l":[1,{"a":1}],"p":{"a":2,"b":{"c":3}},"o":{"x":[1]}}'), [
+    { key: "n", kind: "text", text: "3" },
+    { key: "ok", kind: "text", text: "true" },
+    { key: "l", kind: "list", items: ["1", '{"a":1}'] },
+    { key: "p", kind: "pairs", pairs: [["a", "2"], ["b", '{"c":3}']] },
+    { key: "o", kind: "pairs", pairs: [["x", "[1]"]] },
+  ]);
+});
+
+test("readable : texte simple, JSON tronqué, tableau, scalaire, objet vide → null (le panneau garde le texte brut)", () => {
+  for (const t of ["Garde le besoin…", '{"status":"done","commits":["2b9', '["a"]', '"done"', "42", "{}"]) assert.equal(readable(t), null, t);
+  assert.deepEqual(readable(' {"status":"done"}\n'), [{ key: "status", kind: "text", text: "done" }]);
 });

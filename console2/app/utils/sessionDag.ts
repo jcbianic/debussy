@@ -103,3 +103,31 @@ export function stats(dag: CardDagView): DagStat[] {
   if (s.costUsd !== undefined) out.push({ key: "cost", value: `$${s.costUsd.toFixed(2)}` });
   return out;
 }
+
+// Le résumé d'un agent est parfois un objet JSON : des champs lisibles (statut, commits, tests d'abord, puis les autres clés dans l'ordre),
+// sans libellés ni DOM, le panneau les dit. null quand ce n'est pas un objet JSON non vide (texte, JSON tronqué, tableau, scalaire) : il garde le texte brut.
+export type ReadableField = { key: string } & (
+  | { kind: "text"; text: string }
+  | { kind: "list"; items: string[] }
+  | { kind: "pairs"; pairs: [string, string][] }
+);
+const FIRST = ["status", "commits", "tests"];
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+// Un scalaire se dit tel quel ; tout autre imbriqué, en JSON compact.
+const flat = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v));
+
+export function readable(text: string): ReadableField[] | null {
+  const t = text.trim();
+  if (!t.startsWith("{")) return null;
+  let obj: unknown;
+  try { obj = JSON.parse(t); } catch { return null; }
+  if (!isObject(obj)) return null;
+  const keys = Object.keys(obj);
+  if (!keys.length) return null;
+  return [...FIRST.filter((k) => k in obj), ...keys.filter((k) => !FIRST.includes(k))].map((key): ReadableField => {
+    const v = obj[key];
+    if (Array.isArray(v)) return { key, kind: "list", items: v.map(flat) };
+    if (isObject(v)) return { key, kind: "pairs", pairs: Object.entries(v).map(([k, x]): [string, string] => [k, flat(x)]) };
+    return { key, kind: "text", text: flat(v) };
+  });
+}
