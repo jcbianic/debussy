@@ -142,7 +142,11 @@ export const L = {
     exchanges: {
       intro: "Le fil de la carte : ce que son orchestrateur te dit et te demande, ce que tu as répondu, les preuves déposées. Tu y réponds aussi, d'un clic ou par écrit.",
       say: { update: "Avancement", plan: "Plan", cadrage: "Cadrage" } as Record<string, string>,
-      from: { orchestrator: "Orchestrateur", director: "Toi", engine: "Moteur" } as Record<string, string>,
+      from: { orchestrator: "Orchestrateur", director: "Toi", engine: "Moteur", taskmaster: "Superviseur de carte" } as Record<string, string>,
+      // La note d'un superviseur de carte (SUP-6) : un avis à l'orchestrateur, pas une question pour toi.
+      noteTopic: { flag: "Signal", diagnosis: "Diagnostic", act: "Correctif appliqué", escalated: "Remonté" } as Record<string, string>,
+      noteOf: "Note", signedBy: (by: string) => `signée ${by}`,
+      showNotes: (n: number) => `Afficher les notes du superviseur (${n})`, hideNotes: "Masquer les notes du superviseur",
       armed: "Idée reçue", framed: "Cadrage déposé", ask: "Question", validate: "Demande de validation", recommended: "recommandé", answered: "répondu", closedAsk: "tranchée par le Go",
       awaiting: "à toi", awaitingFrame: "Ton verdict est attendu : Go, Ajuster ou Rejeter dans la barre du bas.", answerOf: "Ta réponse",
       phase: "Phase", ready: "Prête : le tick la lande", blocked: "Bloquée", build: "Worktree créé", proof: "Preuve déposée", note: "Note de preuve",
