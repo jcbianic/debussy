@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { ExtensionView } from "../../contract-guildery/extensions.ts";
+import type { ExtensionView, VoiceExtView } from "../../contract-guildery/extensions.ts";
 import { rowActions } from "./extensions.ts";
 
 const discord = (over: Partial<ExtensionView> = {}): ExtensionView => ({ id: "discord", label: "Discord", owner: "guildery", on: true, switchable: true, cut: null, ...over });
@@ -55,4 +55,29 @@ test("rowActions : sans voice-state dans les commandes du cœur, la voix n'offre
 test("rowActions : la voix n'emprunte pas le switch-set de Discord", () => {
   assert.equal(rowActions(voix(), ["switch-set", "voice-state"]).switch, undefined);
   assert.equal(rowActions(discord(), ["voice-state"]).voice, undefined);
+});
+
+const installed = (over: Partial<VoiceExtView> = {}): VoiceExtView => ({ dir: "/data/voice", dictation: true, reading: true, gpu: "", setup: { state: "done", tail: [] }, ...over });
+const CMDS = ["voice-setup", "voice-state", "voice-remove", "switch-set"] as const;
+
+test("rowActions : la voix installée offre « Désinstaller la voix », avec une confirmation qui nomme le dossier et plusieurs Go", () => {
+  const a = rowActions(voix({ voice: installed() }), CMDS);
+  assert.equal(a.remove?.label, "Désinstaller la voix");
+  assert.match(a.remove?.confirm ?? "", /\/data\/voice/);
+  assert.match(a.remove?.confirm ?? "", /plusieurs Go/);
+  assert.deepEqual(a.voice, { enabled: false, label: "Couper la voix" });   // la désinstallation s'ajoute à la coupure
+});
+
+test("rowActions : la dictée seule ou la lecture seule suffit à offrir la désinstallation, voix coupée comprise", () => {
+  assert.ok(rowActions(voix({ voice: installed({ reading: false }) }), CMDS).remove);
+  assert.ok(rowActions(voix({ voice: installed({ dictation: false }) }), CMDS).remove);
+  assert.ok(rowActions(voix({ on: false, cut: "flag", voice: installed() }), CMDS).remove);
+});
+
+test("rowActions : rien d'installé, installation en cours, ou pas de voice-remove : pas de désinstallation", () => {
+  assert.equal(rowActions(voix({ voice: installed({ dictation: false, reading: false }) }), CMDS).remove, undefined);
+  assert.equal(rowActions(voix({ voice: installed({ setup: { state: "running", tail: [] } }) }), CMDS).remove, undefined);
+  assert.equal(rowActions(voix({ voice: installed() }), ["voice-setup", "voice-state"]).remove, undefined);
+  assert.equal(rowActions(voix(), CMDS).remove, undefined);   // la passerelle n'a rien dit de l'installation
+  assert.equal(rowActions(discord(), CMDS).remove, undefined);
 });

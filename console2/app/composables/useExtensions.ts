@@ -1,6 +1,6 @@
 // Les extensions de l'instance (Réglages › Extensions) : lues au cœur (`GET /api/extensions`), jamais gardées en local. Pour la voix, l'état de
 // l'installation (`bin/voice status`, la sortie de `bin/voice setup`) ; l'installation se lance par `POST /api/voice/setup` et se suit à la relecture.
-// Discord se coupe et se rallume par `switch-set` (le même interrupteur que Réglages › Interrupteurs) ; la voix, par `POST /api/voice/state`.
+// Discord se coupe et se rallume par `switch-set` (le même interrupteur que Réglages › Interrupteurs) ; la voix, par `POST /api/voice/state` ; elle se désinstalle par `POST /api/voice/remove`.
 import type { Receipt } from "@contract";
 import type { ExtensionsView } from "../../contract-guildery/extensions";
 import { switchCommand } from "../utils/switches";
@@ -15,6 +15,7 @@ export function useExtensions() {
   const error = useState("extensions-error", () => "");
   const installing = useState("extensions-installing", () => false);
   const switching = useState("extensions-voice-switching", () => false);
+  const removing = useState("extensions-voice-removing", () => false);
   const live = computed(() => gw.live.value);
   const canInstall = computed(() => live.value && (view.value?.commands ?? []).includes("voice-setup"));
 
@@ -63,6 +64,21 @@ export function useExtensions() {
     }
   }
 
+  // Désinstaller la voix (`bin/voice remove` : plusieurs Go effacés, la passerelle attend la fin) : le refus (installation, dictée ou lecture en
+  // cours, autre bin/voice) vient dit en français ; la page est relue dans tous les cas, la ligne dit alors « non installée ».
+  async function removeVoice(): Promise<string> {
+    removing.value = true;
+    try {
+      const response = await fetch("/api/voice/remove", { method: "POST", headers: { "X-Guildery": "1", "Content-Type": "application/json" }, body: "{}" });
+      return response.ok ? "" : await voiceFailure(response);
+    } catch (e) {
+      return (e as Error).message;
+    } finally {
+      removing.value = false;
+      await read();
+    }
+  }
+
   usePoll(read, EXTENSIONS_POLL_MS);
-  return { view, error, live, canInstall, installing, switching, busy: bus.state.busy, read, install, setDiscord, setVoice };
+  return { view, error, live, canInstall, installing, switching, removing, busy: bus.state.busy, read, install, setDiscord, setVoice, removeVoice };
 }

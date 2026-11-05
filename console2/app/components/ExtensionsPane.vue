@@ -5,8 +5,8 @@ import { rowActions } from "~/utils/extensions";
 import { SWITCHES } from "~/utils/switches";
 import { diagnosisAgent, voiceDiagnosis } from "~/utils/voiceDiagnosis";
 // Réglages › Extensions : les modules de l'instance lus au cœur, chacun allumé ou non. Discord se coupe et se rallume sur sa ligne ; la voix dit
-// ce qui est installé et lance son installation, et se coupe et se rallume (rien n'est effacé).
-const { view, error, canInstall, installing, switching, busy, install, setDiscord, setVoice } = useExtensions();
+// ce qui est installé, lance son installation ou la désinstalle (après confirmation), et se coupe et se rallume (rien n'est effacé).
+const { view, error, canInstall, installing, switching, removing, busy, install, setDiscord, setVoice, removeVoice } = useExtensions();
 const toast = useToast();
 const actions = (e: ExtensionView) => rowActions(e, view.value?.commands ?? []);
 async function toggle(enabled: boolean) {
@@ -37,11 +37,16 @@ async function diagnose(e: ExtensionView) {
   else await router.push({ path: "/conversations", query: { t: id } });
 }
 const confirming = ref(false);
+const confirmingRemove = ref(false);
 const failure = ref("");
 const voix = (e: ExtensionView) => e.voice;
 async function go() {
   confirming.value = false;
   failure.value = await install();
+}
+async function goRemove() {
+  confirmingRemove.value = false;
+  failure.value = await removeVoice();
 }
 const SETUP_LABEL = { idle: "", running: "Installation en cours…", done: "Installation terminée.", failed: "Installation en échec." };
 const mark = (ok: boolean) => (ok ? "installée" : "non installée");
@@ -49,7 +54,7 @@ const mark = (ok: boolean) => (ok ? "installée" : "non installée");
 
 <template>
   <section class="sec" aria-label="Extensions">
-    <p class="lead">Les extensions de cette instance. Discord s'éteint et se rallume ici ; un module coupé par <code>MODULES_OFF</code> de guildery.conf ne se rallume que dans ce fichier. La voix s'installe, se coupe et se rallume ici.</p>
+    <p class="lead">Les extensions de cette instance. Discord s'éteint et se rallume ici ; un module coupé par <code>MODULES_OFF</code> de guildery.conf ne se rallume que dans ce fichier. La voix s'installe, se désinstalle, se coupe et se rallume ici.</p>
     <p v-if="error" class="err" role="alert">Les extensions n'ont pas pu être lues : {{ error }}</p>
     <p v-else-if="!view" class="lead">Lecture des extensions…</p>
     <div v-for="e in view?.extensions ?? []" :key="e.id" class="ext">
@@ -74,6 +79,14 @@ const mark = (ok: boolean) => (ok ? "installée" : "non installée");
           <template v-else>
             <UButton label="Confirmer : lancer l'installation" icon="i-lucide-check" color="warning" @click="go" />
             <UButton label="Annuler" color="neutral" variant="ghost" @click="confirming = false" />
+          </template>
+        </div>
+        <div v-if="actions(e).remove" class="act">
+          <UButton v-if="!confirmingRemove" :label="actions(e).remove!.label" icon="i-lucide-trash-2" color="neutral" variant="outline" :loading="removing" @click="confirmingRemove = true" />
+          <template v-else>
+            <p class="note" role="alert">{{ actions(e).remove!.confirm }}</p>
+            <UButton label="Confirmer : désinstaller la voix" icon="i-lucide-trash-2" color="error" @click="goRemove" />
+            <UButton label="Annuler" color="neutral" variant="ghost" @click="confirmingRemove = false" />
           </template>
         </div>
         <div v-if="canDiagnose && !(voix(e)!.dictation && voix(e)!.reading) && voix(e)!.setup.state !== 'running'" class="act">

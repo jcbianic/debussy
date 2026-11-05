@@ -8,6 +8,8 @@ export type RowActions = {
   switch?: { enabled: boolean; label: string; command: ReleaseCommand };
   // Couper ou rallumer la voix (`voice-state`) : `enabled` est l'état voulu, `label` le mot du bouton. Pas de confirmation : rien n'est effacé.
   voice?: { enabled: boolean; label: string };
+  // Désinstaller la voix (`voice-remove`) : `label` le mot du bouton, `confirm` ce que la confirmation dit (le dossier et plusieurs Go effacés).
+  remove?: { label: string; confirm: string };
   // `false` : la ligne n'offre pas l'installation (la voix est coupée : la rallumer d'abord).
   install?: false;
   // Pourquoi la ligne n'offre rien alors qu'elle est coupée : ce qui la tient et où le lever.
@@ -25,7 +27,14 @@ export function rowActions(row: ExtensionView, commands: readonly ExtensionComma
 }
 
 function voiceActions(row: ExtensionView, commands: readonly ExtensionCommand[]): RowActions {
-  if (!commands.includes("voice-state")) return {};
+  if (!commands.includes("voice-state")) return removeAction(row, commands);
   const enabled = row.cut === "flag";
-  return { voice: { enabled, label: enabled ? "Rallumer la voix" : "Couper la voix" }, ...(enabled ? { install: false as const } : {}) };
+  return { voice: { enabled, label: enabled ? "Rallumer la voix" : "Couper la voix" }, ...(enabled ? { install: false as const } : {}), ...removeAction(row, commands) };
+}
+
+// La désinstallation : offerte si quelque chose est installé (dictée ou lecture) et qu'aucune installation ne tourne ; voix allumée ou coupée.
+function removeAction(row: ExtensionView, commands: readonly ExtensionCommand[]): Pick<RowActions, "remove"> {
+  const v = row.voice;
+  if (!v || !commands.includes("voice-remove") || !(v.dictation || v.reading) || v.setup.state === "running") return {};
+  return { remove: { label: "Désinstaller la voix", confirm: `Supprimer ce que la voix a installé dans ${v.dir || "VOICE_DIR"} : environnement Python, modèle Whisper et voix Piper, plusieurs Go. Il faudra réinstaller la voix pour dicter ou écouter de nouveau.` } };
 }
