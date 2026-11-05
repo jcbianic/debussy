@@ -123,6 +123,41 @@ class Reading(Case):
         c = self.card()
         self.assertEqual((c["stage"], "go" in c.verdicts), ("validate", True))
 
+    def validated_card(self):
+        self.arm()
+        self.frame()
+        self.go()
+        self.session("s1", f"card-{ID}", "done", started=100, ended=5)
+        self.journal.build(ID)
+        self.step()
+        self.journal.proof(ID, self.put("src.md", "note"), note=True)
+        self.write("ask", id="q1", text="valide ?", options=[{"id": "a", "label": "valider"}, {"id": "b", "label": "refuser"}],
+                   recommendation={"option": "a", "why": "w"}, validate=True)
+        self.write("answer", "director", verdict="validate")
+
+    def test_a_validated_card_with_no_ready_yet_is_the_engines_not_stalled(self):
+        self.validated_card()
+        c = self.card()
+        self.assertEqual((c["stage"], c["why"], c["who"]), ("building", "validée : l'orchestrateur la prépare pour l'atterrissage", "guildery"))
+
+    def test_a_validated_card_that_is_ready_is_left_to_the_tick(self):
+        self.validated_card()
+        self.write("ready")
+        c = self.card()
+        self.assertEqual((c["why"], c["who"]), ("prête : le tick la lande (bin/land)", "guildery"))
+
+    def test_a_validated_card_the_orchestrator_blocked_says_why(self):
+        self.validated_card()
+        self.write("blocked", why="pas de réseau")
+        c = self.card()
+        self.assertEqual((c["why"], c["who"]), ("calée : l'orchestrateur ne tourne plus (pas de réseau)", "governor"))
+
+    def test_a_card_refused_after_a_validation_is_stalled_again(self):
+        self.validated_card()
+        self.write("answer", "director", verdict="refuse")
+        c = self.card()
+        self.assertEqual((c["why"], c["who"]), ("calée : l'orchestrateur ne tourne plus", "governor"))
+
     def test_ready_is_go_sent_then_landed_by_a_land_ok_after_the_build(self):
         self.arm()
         self.frame()
