@@ -23,7 +23,7 @@ def t(n: float) -> datetime:
 
 def going(*ids: str, at: int = 1) -> dict[str, Card]:
     """Cards with a Go at t(at), t(at+1), … in that order, not ended."""
-    return {cid: Card(go_at=t(at + i), outcome=None) for i, cid in enumerate(ids)}
+    return {cid: Card(since=t(at + i), outcome=None) for i, cid in enumerate(ids)}
 
 
 def held(reg: Registry) -> dict[str, list[str]]:
@@ -39,7 +39,7 @@ def journal(*verdicts: str) -> card_log.Journal:
 
 class Assign(unittest.TestCase):
     def test_six_cards_with_a_go_fill_tm_self_1_then_spawn_tm_self_2(self):
-        cards = {f"c{n}": Card(go_at=t(n), outcome=None) for n in (6, 3, 1, 5, 2, 4)}   # oldest Go first, not the dict's order
+        cards = {f"c{n}": Card(since=t(n), outcome=None) for n in (6, 3, 1, 5, 2, 4)}   # oldest Go first, not the dict's order
         p = custody.plan(EMPTY, cards, t(10))
         self.assertEqual(held(p.registry), {"tm-self-1": ["c1", "c2", "c3", "c4", "c5"], "tm-self-2": ["c6"]})
         self.assertEqual(p.spawned, ("tm-self-1", "tm-self-2"))
@@ -49,16 +49,24 @@ class Assign(unittest.TestCase):
         self.assertEqual((tm1.board, tm1.created_at, tm1.slots[0].assigned_at, tm1.retired_at), ("self", t(10), t(10), None))
         self.assertEqual(custody.holder(p.registry, "c6"), "tm-self-2")
 
-    def test_a_card_with_no_go_gets_no_custody(self):
-        p = custody.plan(EMPTY, {"c1": Card(go_at=None, outcome=None)}, t(10))
+    def test_a_card_with_no_journal_start_gets_no_custody(self):
+        p = custody.plan(EMPTY, {"c1": Card(since=None, outcome=None)}, t(10))
         self.assertEqual((p.registry, p.spawned, p.assigned), (EMPTY, (), ()))
         self.assertIsNone(custody.holder(p.registry, "c1"))
+
+    def test_an_armed_card_is_held_before_its_go(self):
+        facts = custody.facts({"c1": journal()}, [])
+        self.assertEqual(facts["c1"], Card(since=t(0), outcome=None))
+        p = custody.plan(EMPTY, facts, t(10))
+        self.assertEqual(custody.holder(p.registry, "c1"), "tm-self-1")
+        later = custody.facts({"c1": journal("go")}, [])   # the Go then moves nothing: the card keeps its slot
+        self.assertEqual(custody.plan(p.registry, later, t(20)).registry, p.registry)
 
     def test_a_go_then_later_keeps_the_custody(self):
         facts = custody.facts({"c1": journal("go")}, [])
         p = custody.plan(EMPTY, facts, t(10))
         later = custody.facts({"c1": journal("go", "later")}, [])
-        self.assertEqual(later["c1"], Card(go_at=t(1), outcome=None))
+        self.assertEqual(later["c1"], Card(since=t(1), outcome=None))
         q = custody.plan(p.registry, later, t(20))
         self.assertEqual((custody.holder(q.registry, "c1"), q.registry), ("tm-self-1", p.registry))
 
@@ -72,7 +80,7 @@ FIVE = ("c1", "c2", "c3", "c4", "c5")
 
 
 def ended(cards: dict[str, Card], *ids: str, outcome: str = "landed") -> dict[str, Card]:
-    return cards | {cid: Card(cards[cid].go_at, outcome) for cid in ids}
+    return cards | {cid: Card(cards[cid].since, outcome) for cid in ids}
 
 
 class Release(unittest.TestCase):
@@ -266,8 +274,8 @@ class Property(unittest.TestCase):
             reg, cards, n = EMPTY, {}, 0
             for minute in range(rng.randint(5, 60)):
                 roll = rng.random()
-                waiting = [c for c, f in cards.items() if f.go_at is None]
-                live = [c for c, f in cards.items() if f.go_at and f.outcome is None]
+                waiting = [c for c, f in cards.items() if f.since is None]
+                live = [c for c, f in cards.items() if f.since and f.outcome is None]
                 if roll < 0.3:
                     n += 1
                     cards[f"c{n}"] = Card(None, None)
@@ -287,13 +295,13 @@ class Property(unittest.TestCase):
                     reg = moved
                 elif live:
                     cid = rng.choice(live)
-                    cards[cid] = Card(cards[cid].go_at, rng.choice(("landed", "close")))
+                    cards[cid] = Card(cards[cid].since, rng.choice(("landed", "close")))
                 seen = {c: f for c, f in cards.items() if rng.random() > 0.1}   # a read glitch hides a card now and then
                 before, reg = reg, custody.plan(reg, seen, t(minute)).registry
                 try:
                     self.check(before, reg)
                     for cid, f in seen.items():
-                        if f.go_at and f.outcome is None:
+                        if f.since and f.outcome is None:
                             self.assertIsNotNone(custody.holder(reg, cid))   # every live card with a Go is held
                         elif f.outcome:
                             self.assertIsNone(custody.holder(reg, cid))
@@ -302,13 +310,13 @@ class Property(unittest.TestCase):
 
 
 class Facts(unittest.TestCase):
-    def test_the_go_and_the_end_come_from_the_journal_and_the_class(self):
+    def test_the_start_and_the_end_come_from_the_journal_and_the_class(self):
         js = {"c1": journal("go"), "c2": journal("go", "close"), "c3": journal("go"), "c4": journal("reframe"),
               "k1": card_log.fold([{"at": t(0).isoformat(), "from": "engine", "kind": "armed", "mode": "classic", "idea": "x",
                                     "context": ""}, {"at": t(1).isoformat(), "from": "director", "kind": "answer", "verdict": "go"}])}
         classes = [CardClass("c3", "closed", "landed", None, False), CardClass("c1", "moving", "", None, False)]
         self.assertEqual(custody.facts(js, classes), {
-            "c1": Card(t(1), None), "c2": Card(t(1), "close"), "c3": Card(t(1), "landed"), "c4": Card(None, None)})
+            "c1": Card(t(1), None), "c2": Card(t(1), "close"), "c3": Card(t(1), "landed"), "c4": Card(t(0), None)})
 
 
 class Docs(unittest.TestCase):

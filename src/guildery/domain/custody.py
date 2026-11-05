@@ -6,7 +6,7 @@ ended (never removed, never refilled) when the card ends. No I/O, no clock: the 
 and `now`.
 
   plan(reg, cards, now, hidden=, capacity=)  one pass: the slots of the ended cards ended (landed | close; a card absent from `cards`
-                          keeps its slot), the cards from their Go on, oldest Go first, to the newest instance of the board with
+                          keeps its slot), the cards from their arming on (their Go counts when it came), oldest first, to the newest instance of the board with
                           an unused slot, else a new instance (n = 1 + the highest n ever, retired ones included); an instance
                           whose slots all ended retires when it is full or no longer the newest (it would never get a card
                           again). `hidden`: the unreadable instances, set aside (plan's doc), their possible cards `orphans`
@@ -16,7 +16,7 @@ and `now`.
   ended_as(status, over_budget=, timed_out=)  the status a wake's end counts as (over-budget, timed-out, else the record's)
   faults(reg)             what breaks the rules (over its own capacity, a card live twice, a retired instance with a live card, an id twice)
   holder(reg, card)       the instance with a live slot for the card, None when the card is in no custody
-  facts(journals, classes) the cards' facts: their Go (Journal.go_at) and their end (verdict close, or the class closed/landed)
+  facts(journals, classes) the cards' facts: their start (their Go, else the arming of their journal) and their end (verdict close, or the class closed/landed)
   of_doc / to_doc         an instance from/to its file runtime/supervision/tm/<id>.json; unknown keys (other writers': the
                           last digest, the last wake, the day's spend) ride along in `extra`, untouched
 """
@@ -68,8 +68,9 @@ class Registry:
 
 @dataclass(frozen=True)
 class Card:
-    """What custody needs of a card: its Go (None: never given, no custody) and its end (landed | close, None while live)."""
-    go_at: datetime | None
+    """What custody needs of a card: when its custody starts (the Go, else the arming of its journal: a task-master holds a card from
+    its framing; None: no journal, no custody) and its end (landed | close, None while live)."""
+    since: datetime | None
     outcome: str | None
 
 
@@ -118,7 +119,7 @@ def _spawn(instances: list[Instance], board: str, now: datetime, hidden: Iterabl
 def plan(reg: Registry, cards: Mapping[str, Card], now: datetime, board: str = "self",
          hidden: Mapping[str, datetime] | None = None, capacity: int = CAPACITY) -> Plan:
     """One pass over the registry: end the slots of the cards that ended (a card absent from `cards` is left as it is: a read
-    that missed it must not free its slot), assign the cards that have a Go, are not ended and are in no custody, then retire
+    that missed it must not free its slot), assign the cards that are armed (Go or not), are not ended and are in no custody, then retire
     the board's instances whose slots all ended and that are full or no longer the newest.
 
     `hidden`: the instances whose file cannot be read ({id: the file's last write}): what they hold is unknown, so the
@@ -140,8 +141,8 @@ def plan(reg: Registry, cards: Mapping[str, Card], now: datetime, board: str = "
                 released.append((s.card, inst.id, out))
         instances[k] = replace(inst, slots=tuple(slots))
     assigned, spawned = [], []
-    waiting = sorted((c.go_at, cid) for cid, c in cards.items()
-                     if c.go_at is not None and c.outcome is None and holder(Registry(tuple(instances)), cid) is None)
+    waiting = sorted((c.since, cid) for cid, c in cards.items()
+                     if c.since is not None and c.outcome is None and holder(Registry(tuple(instances)), cid) is None)
     orphans = tuple(cid for go, cid in waiting if blind is not None and go <= blind)
     for _, cid in waiting:
         if cid in orphans:
@@ -236,13 +237,13 @@ def faults(reg: Registry) -> list[str]:
 
 
 def facts(journals: Mapping[str, Journal], classes: Iterable[CardClass]) -> dict[str, Card]:
-    """The facts of every orchestrated card: its last Go, and `close` (verdict close) or `landed` (class closed, key landed)."""
+    """The facts of every orchestrated card: its start (the last Go, else the arming), and `close` (verdict close) or `landed` (class closed, key landed)."""
     landed = {c.card for c in classes if c.cls == "closed" and c.key == "landed"}
     out = {}
     for cid, j in journals.items():
         if j.mode != "orchestrated":
             continue
-        out[cid] = Card(j.go_at, "close" if j.verdict == "close" else "landed" if cid in landed else None)
+        out[cid] = Card(j.go_at or j.armed_at, "close" if j.verdict == "close" else "landed" if cid in landed else None)
     return out
 
 

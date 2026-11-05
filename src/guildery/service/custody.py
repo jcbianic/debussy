@@ -13,7 +13,7 @@ One file per instance: {id, board, created_at, retired_at?, slots: [{card, assig
 last_failure_at?}. Its other keys (`wake`: the tick's, written by `mark`) are carried: read and written back as they are. Every write holds runtime/supervision/registry.lock and reads the registry again inside it; only the files that changed
 are written. A file that is not an instance is set aside, never repaired (the Director's): the registry is the readable
 instances (Registry.unreadable names the others), settle goes on with them and leaves unassigned the cards the unreadable
-file may hold (custody.plan's `hidden`: a card is assigned only if its Go is later than that file's last write); reassign
+file may hold (custody.plan's `hidden`: a card is assigned only if its start is later than that file's last write); reassign
 refuses while one is there. A plan that breaks custody's rules is refused whole: nothing written. Both are said by a
 `custody.refused` event and an incident.board custody-orphan (settle's: once per distinct set of faults, kept in
 runtime/supervision/custody-refused.json until a clean pass). `settle` takes the journals, not only the classes: a closed card has no class (the scan leaves it out),
