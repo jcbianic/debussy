@@ -185,6 +185,8 @@
   "src/guildery/domain/supervise_caps.py": ["tests/guildery/test_supervise_caps.py", "tests/guildery/test_supervise_verbs.py", "tests/bin/test_guildery_supervise.py", "tests/test_architecture.py"],
   "src/guildery/service/supervise_verbs.py": ["tests/guildery/test_supervise_verbs.py", "tests/bin/test_guildery_supervise.py", "tests/test_architecture.py"],
   "tests/spike/aside_fork.py": ["tests/guildery/test_spike_aside.py"],
+  "src/guildery/repository/side_ask.py": ["tests/guildery/test_side_ask.py", "tests/guildery/test_supervise_verbs.py", "tests/bin/test_guildery_supervise.py", "tests/test_architecture.py"],
+  "src/guildery/repository/side_ask_fake.py": ["tests/guildery/test_side_ask.py", "tests/guildery/test_supervise_verbs.py", "tests/bin/test_guildery_supervise.py"],
   "src/guildery/domain/testrun.py": [
    "tests/bin/test_auto_merge.py",
    "tests/bin/test_release_merge.py",
