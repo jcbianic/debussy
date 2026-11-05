@@ -58,7 +58,7 @@ const coreCache = useState<Record<string, { view?: { delivery?: Parameters<typeo
 // Le snapshot du cœur porte `blocked` (livraison arrêtée ou cadrage en échec) : lisible sans ouvrir la fiche.
 const stopCause_ = computed(() => {
   const b = props.card.blocked;
-  if (b) return b.kind === "framing" ? `cadrage en échec : ${b.reason}` : stopCause(b.reason);
+  if (b) return b.pool ? `${L.tile.waitingSlot} : ${blockedHead(b).cause}` : b.kind === "framing" ? `cadrage en échec : ${b.reason}` : stopCause(b.reason);
   const d = cardDeliveryStatus(props.card, coreCache.value[props.card.task]?.view?.delivery);
   return d.kind === "stopped" ? d.cause : undefined;
 });
