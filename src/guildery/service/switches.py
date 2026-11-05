@@ -56,7 +56,12 @@ def supervisor_caller(home: Path | str, environ: Mapping[str, str] | None, setti
     """The supervisor whose session calls (GUILDERY_SESSION_ID naming a record of runtime/sessions/, guildery.conf's SESSIONS or
     RUNTIME when `settings` moves it, whose role is a tm-*, boardmaster or dispatch-*), else "". The id is the caller's
     `environ`'s, then every ancestor process's (`ancestors()`, default this process's from /proc, none without it): a supervisor's
-    Bash that unsets or forges the variable still runs under its claude process, which carries the real one."""
+    Bash that unsets or forges the variable still runs under its claude process, which carries the real one.
+
+    It identifies the CALLING SESSION; it is NOT a security boundary against a hostile supervisor, which runs as the same unix
+    user as the Guildery and can rewrite its own session record's role, detach a process (setsid, a double fork) so the
+    ancestor walk finds nothing, or write the state files directly. The guard keeps an honest supervisor to its verbs and caps;
+    the real isolation would be a separate unix user for the supervisors (a follow-up, not done)."""
     return next((r for r in _caller_roles(home, environ, settings, ancestors) if limits.is_supervisor(r)), "")
 
 
