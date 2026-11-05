@@ -9,7 +9,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
-from guildery.domain.boardmaster_wake import Decision, State, board_digest, decide, state_of  # noqa: E402
+from guildery.domain import incidents  # noqa: E402
+from guildery.domain.boardmaster_wake import Decision, Row, State, board_digest, brief, decide, flow, state_of  # noqa: E402
+from guildery.domain.custody import Instance, Registry, Slot  # noqa: E402
+from guildery.domain.episodes import Episode  # noqa: E402
 
 NOW = datetime(2026, 11, 5, 14, 30, tzinfo=timezone.utc)   # 15:30 in Paris
 HOUR = 3600
@@ -77,6 +80,67 @@ class StateOf(unittest.TestCase):
     def test_anything_malformed_reads_as_nothing_judged(self):
         self.assertEqual(state_of({"digest": 3, "at": "soon"}), State())
         self.assertEqual(state_of(None), State())
+
+
+def inc(episode, cause, step, minutes_ago, duration_min, card="d1"):
+    ts = ago(minutes_ago)
+    return incidents.normalize({"ts": ts.isoformat(), "kind": "incident.card", "v": 2, "episode": episode, "board": "self",
+                                "card": card, "cause": cause, "detail": "", "step": step, "since": ts.isoformat(),
+                                "until": ts.isoformat(), "duration_s": duration_min * 60, "detected_by": "tick", "remedies": [],
+                                "outcome": "cleared"})
+
+
+ROWS = [Row("d14", "blocked", ago(52), "build", True), Row("d11", "moving", ago(10), "build", False),
+        Row("d16", "director-overdue", ago(190), "verdict", True), Row("d09", "land-stuck", ago(41), "landing", True),
+        Row("d17", "held", ago(75), "build", False, "pace ahead")]
+INCIDENTS = [inc("d12:blocked:20261101T101500", "blocked", "build", 4 * 24 * 60, 31),
+             inc("d14:blocked:20261103T101500", "blocked", "build", 2 * 24 * 60, 125),
+             inc("d14:run-silent:20261105T120000", "run-silent", "build", 90, 34)]
+
+
+class Flow(unittest.TestCase):
+    def test_now_per_step_and_the_history_of_closed_episodes_by_step_and_cause(self):
+        f = flow(ROWS, INCIDENTS, NOW)
+        self.assertEqual(f["now"]["build"], {"live": 3, "judgment": 1, "oldest": ("d14", "blocked", 52 * 60)})
+        self.assertEqual(f["now"]["landing"], {"live": 1, "judgment": 1, "oldest": ("d09", "land-stuck", 41 * 60)})
+        self.assertEqual(f["steps"]["build"], {"24h": {"n": 1, "p50_s": 34 * 60, "p90_s": 34 * 60},
+                                               "7d": {"n": 3, "p50_s": 34 * 60, "p90_s": 125 * 60}})
+        self.assertEqual(f["causes"]["blocked"], {"24h": 0, "7d": 2, "episodes": ["d12:blocked:20261101T101500",
+                                                                                  "d14:blocked:20261103T101500"]})
+
+
+class Brief(unittest.TestCase):
+    def test_every_section_of_the_board_in_its_literal_lines(self):
+        reg = Registry((Instance("tm-self-1", "self", ago(600), tuple(Slot(c, ago(300)) for c in ("d11", "d14", "d16", "d17")),
+                                 extra={"wake": {"day": {"date": "2026-11-05", "wakes": 3, "cost_usd": 0.31}}}),))
+        ep = Episode("d14:blocked:20261105T130600", "d14", "blocked", "k", ago(84), ago(84), "build", "pas de droit")
+        acts = [{"at": ago(80).isoformat(), "by": "tm-self-1", "verb": "note", "card": "d14", "result": "ok"},
+                {"at": ago(32).isoformat(), "by": "tm-self-1", "verb": "escalate", "card": "d14", "result": "ok"}]
+        text = brief(ROWS, INCIDENTS, [ep], reg, {"tm-self-1": "watch d14"}, ("all calm", ago(149)),
+                     {"tm-self": (0.31, 5), "boardmaster": (1.4, 6)},
+                     [{"at": ago(60 * 24).isoformat(), "card": "2026-11-04-d3", "cause": "run-silent", "state": "open"}], NOW,
+                     acts_flag="talk", actions=acts)
+        lines = text.splitlines()
+        self.assertEqual(lines[0], "## The board · acts talk · proposals today 0/2")
+        self.assertIn("Flow now: build 3 live (1 judgment; oldest d14 blocked 52 min) · landing 1 live (1 judgment; oldest d09 "
+                      "land-stuck 41 min) · verdict 1 live (1 judgment; oldest d16 director-overdue 3 h 10)", lines)
+        self.assertIn("Stalls by step 24 h | 7 d: build n1 p50 34 min p90 34 min | n3 p50 34 min p90 2 h 05", lines)
+        self.assertIn("By cause 24 h | 7 d: blocked 0 | 2 (d12:blocked:20261101T101500, d14:blocked:20261103T101500) · "
+                      "run-silent 1 | 1 (d14:run-silent:20261105T120000)", lines)
+        self.assertIn("Open episodes: d14 blocked since 14:06 « pas de droit » · acts: note by tm-self-1 14:10, escalate by "
+                      "tm-self-1 14:58", lines)
+        self.assertIn("Held: d17 75 min (limits: pace ahead)", lines)
+        self.assertIn("Task-masters: tm-self-1 4/5 (d11 d14 d16 d17) · failures 0 · 3 wakes 0.31 $ · memo « watch d14 »", lines)
+        self.assertIn("Costs today: tm-self 0.31/5 $ · boardmaster 1.4/6 $", lines)
+        self.assertIn("Your last report (13:01): « all calm »", lines)
+        self.assertIn("Your proposals 7 d: 2026-11-04-d3 run-silent open", lines)
+
+    def test_an_empty_board_says_none_in_each_section(self):
+        text = brief([], [], [], Registry(), {}, None, {}, [], NOW)
+        for line in ("## The board · acts off · proposals today 0/2", "Flow now: no live card", "Stalls by step 24 h | 7 d: none",
+                     "By cause 24 h | 7 d: none", "Open episodes: none", "Held: none", "Task-masters: none",
+                     "Your last report: none", "Your proposals 7 d: none"):
+            self.assertIn(line, text.splitlines())
 
 
 if __name__ == "__main__":

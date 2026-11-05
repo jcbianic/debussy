@@ -20,9 +20,12 @@ A dry run (--dry-run) prints `act: wake boardmaster (<reason>)` and writes nothi
 """
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta
+from pathlib import Path
 
-from guildery.domain import boardmaster_wake, custody, moment
+from guildery.domain import boardmaster_wake, custody, episodes, moment, supervise_caps
+from guildery.domain.custody import Registry
 from guildery.repository.state_store import PARIS
 from guildery.service._tick_pass import Pass, Ports
 
@@ -32,6 +35,11 @@ WAKE = "runtime/supervision/wakes/boardmaster.json"
 DOWN = "runtime/supervision/boardmaster-down.json"
 INBOX = "runtime/supervision/inbox/boardmaster"
 BRIEF = "runtime/supervision/briefs/boardmaster.md"
+CARDS = "runtime/supervision/cards"
+BOARD = "runtime/supervision/board.json"
+MEMO = "memory/log/supervision/{}.md"
+PROPOSALS = "memory/log/supervision/proposals.jsonl"   # the Board Master's proposals {at, card, cause, episodes, title} (SUP-13)
+EVENTS = "memory/log/events"
 
 
 def _mode(p: Pass) -> str:
@@ -50,7 +58,8 @@ def boardmaster(p: Pass, x: Ports, scans: dict, now: datetime, seen) -> str:
     running = _liveness(p, x, doc, now)
     if mode == "off":
         return ""
-    rows = sorted((cid, s.card_class.cls) for cid, s in scans.items() if s.card_class.cls != "closed")
+    live = {cid: s for cid, s in scans.items() if s.card_class.cls != "closed"}
+    rows = sorted((cid, s.card_class.cls) for cid, s in live.items())
     inbox = _names(p)
     incidents = _incidents(x)
     last = next((i.episode for i in reversed(incidents) if i.episode), "")
@@ -71,7 +80,9 @@ def boardmaster(p: Pass, x: Ports, scans: dict, now: datetime, seen) -> str:
     if p.dry:
         p.act("wake", BM, f"({d.reason})")
         return "boardmaster would wake" if mode == "dry" else "boardmaster 1 woken"
-    text = _brief(p, x, scans, now, seen)
+    text = _brief(p, x, [boardmaster_wake.Row(cid, s.card_class.cls, s.card_class.since, episodes.step_id(s.signals, now),
+                                              s.card_class.judgment, s.signals.held_why) for cid, s in sorted(live.items())],
+                  incidents, now, seen)
     if mode == "dry":   # said and kept for the Director to read, taken as judged: the next change waits the interval
         p.log(f"supervise: would wake {BM} ({d.reason})")
         p.write(p.home / BRIEF, f"## Wake {BM} · {_iso(now)} · reason: {d.reason}\n{text}")
@@ -153,13 +164,90 @@ def _day(doc: dict, now: datetime) -> dict:
     return {"date": date, "wakes": 0, "cost_usd": 0.0}
 
 
-def _brief(p: Pass, x: Ports, scans: dict, now: datetime, seen) -> str:
-    return "## The board\n(the board's brief comes with SUP-13 slice 3)\n"
+def _brief(p: Pass, x: Ports, rows: list, incidents: list, now: datetime, seen) -> str:
+    """boardmaster_wake.brief on what the tick gathers: the closed episodes of 7 days, the open ones (runtime/supervision/cards/),
+    the registry and the task-masters' memos, its last report (board.json), the families' spend of the day, its proposals."""
+    open_ = []
+    for f in _glob(p.home / CARDS, "*.json"):
+        doc = p.store.read(f)
+        open_ += list(episodes.load(doc.get("episodes")).values()) if isinstance(doc, dict) else []
+    reg = Registry()
+    if x.custody is not None:
+        try:
+            reg = x.custody.registry()
+        except Exception:
+            pass
+    memos = {i.id: _read(p.home / MEMO.format(i.id)) for i in reg.instances if i.retired_at is None}
+    board = p.store.read(p.home / BOARD)
+    board = board if isinstance(board, dict) else {}
+    report = (str(board.get("report") or ""), _at(board.get("report_at"))) if board.get("report") else None
+    runs = [(r.role, r.started_at, (r.budget_usd if r.running else r.cost_usd) or 0.0) for r in x.sessions.list(settle=False)]
+    costs = {fam: (supervise_caps.spent(fam, runs, seen.actions(), now=now, tz=PARIS), p.settings.number(cap, 0))
+             for fam, cap in (("tm-self", "SUP_TM_DAY_USD"), (BM, "SUP_BM_DAY_USD"))}
+    return boardmaster_wake.brief(rows, incidents, open_, reg, memos, report, costs, _proposals(p, x), now,
+                                  acts_flag=_acts_flag(p), actions=seen.actions())
+
+
+def _acts_flag(p: Pass) -> str:
+    """SUP_BM_ACTS: off (default, and any unknown word), talk or on."""
+    m = (p.settings.get("SUP_BM_ACTS") or "off").strip()
+    return m if m in ("off", "talk", "on") else "off"
+
+
+def _proposals(p: Pass, x: Ports) -> list[dict]:
+    """memory/log/supervision/proposals.jsonl, each line with its card's state: open (armed, not closed, not landed), closed or
+    landed (bin/land's land.ok of improve-<card>)."""
+    lines = []
+    try:
+        text = (p.home / PROPOSALS).read_text(errors="replace")
+    except OSError:
+        return []
+    for line in text.splitlines():
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(d, dict) and isinstance(d.get("card"), str):
+            lines.append(d)
+    if not lines:
+        return []
+    try:
+        journals = x.cards.journals() if x.cards is not None else {}
+    except Exception:
+        journals = {}
+    landed = _landed(p, {d["card"] for d in lines}, min(str(d.get("at") or "")[:10] for d in lines))
+    for d in lines:
+        j = journals.get(d["card"])
+        d["state"] = "landed" if d["card"] in landed else "closed" if j is None or j.verdict == "close" else "open"
+    return lines
+
+
+def _landed(p: Pass, cards: set[str], since: str) -> set[str]:
+    """The cards among `cards` whose improve-<card> has a land.ok in the event log, from the day `since` on."""
+    slugs = {f"improve-{c}": c for c in cards}
+    out = set()
+    for f in _glob(p.home / EVENTS, "*.jsonl"):
+        if f.stem < since:
+            continue
+        try:
+            text = f.read_text(errors="replace")
+        except OSError:
+            continue
+        for line in text.splitlines():
+            if '"land.ok"' not in line:
+                continue
+            try:
+                e = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(e, dict) and e.get("kind") == "land.ok" and e.get("slug") in slugs:
+                out.add(slugs[e["slug"]])
+    return out
 
 
 def _incidents(x: Ports) -> list:
     try:
-        return x.supervision.incidents(2)
+        return x.supervision.incidents(7)
     except Exception:
         return []
 
@@ -187,3 +275,17 @@ def _at(v) -> datetime | None:
 
 def _iso(t: datetime) -> str:
     return t.astimezone(PARIS).isoformat(timespec="seconds")
+
+
+def _read(path: Path) -> str:
+    try:
+        return path.read_text(errors="replace")
+    except OSError:
+        return ""
+
+
+def _glob(d: Path, pattern: str) -> list[Path]:
+    try:
+        return sorted(d.glob(pattern))
+    except OSError:
+        return []
