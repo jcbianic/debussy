@@ -26,9 +26,9 @@ class Lines:
     def frame(self, *qs):
         return self.add("frame", file="memory/log/proposals/x.json", title="t", questions=list(qs))
 
-    def ask(self, qid="q1", validate=False):
+    def ask(self, qid="q1", validate=False, **extra):
         return self.add("ask", id=qid, text="?", options=[{"id": "a", "label": "A"}, {"id": "b", "label": "B"}],
-                        recommendation={"option": "a", "why": "w"}, validate=validate)
+                        recommendation={"option": "a", "why": "w"}, validate=validate, **extra)
 
     def answer(self, **f):
         return self.add("answer", "director", **f)
@@ -71,6 +71,37 @@ class EntryFaults(unittest.TestCase):
         self.assertEqual(L.entry_faults(ans | {"text": "  "}), ["text: empty"])
         self.assertEqual(L.entry_faults(ans | {"text": "t" * 3001}), ["text: 3001 > 3000"])
         self.assertEqual(L.entry_faults(ans | {"verdict": "go", "text": ""}), [])   # a verdict may carry an empty note
+
+
+class DesignAsk(unittest.TestCase):
+    def test_a_design_question_has_no_faults_another_topic_or_a_validation_with_one_does(self):
+        self.assertEqual(L.TOPICS, ("conception",))
+        self.assertEqual(L.entry_faults(Lines().ask(topic="conception").rows[0]), [])
+        self.assertEqual(L.entry_faults(Lines().ask(topic="autre").rows[0]), ["topic: one of conception"])
+        self.assertEqual(len(L.entry_faults(Lines().ask(validate=True, topic="conception").rows[0])), 1)
+        self.assertEqual(L.entry_faults(Lines().ask().rows[0]), [])
+
+    def test_a_design_question_stays_open_and_awaits_the_director(self):
+        j = Lines().armed().frame().ask("q1", topic="conception").fold()
+        self.assertEqual((j.open_questions, j.awaiting), (("q1",), "director"))
+        self.assertEqual(Lines().armed().frame().ask("q1", topic="conception").answer(question="q1", option="a").fold().open_questions, ())
+
+
+class DesignFiles(unittest.TestCase):
+    def test_is_design_file_is_the_basename_improve_star_proto_star(self):
+        for p in ("bridge/review/improve-x-proto-a.png", "improve-x-proto-a.txt", "/h/bridge/review/improve-2026-11-05-d3-proto-liste.webp"):
+            self.assertTrue(L.is_design_file(p), p)
+        for p in ("bridge/review/improve-x.md", "bridge/review/improve-x-avant.png", "bridge/proto-a.png", "bridge/improve-x/proto-a.png", ""):
+            self.assertFalse(L.is_design_file(p), p)
+
+    def test_proto_screens_are_no_proof(self):
+        for name in ("improve-x-proto-a.png", "improve-x-proto-a.txt"):
+            r = Lines().armed().frame().go().add("proof", file=f"bridge/review/{name}", note=False)
+            self.assertEqual(r.fold().proofs, 0, name)
+            self.assertEqual(L.refusal(r.fold(), "validate"), "pas de preuve déposée depuis le Go", name)
+        r = Lines().armed().frame().go().add("proof", file="bridge/review/improve-x-proto-a.png", note=False).add("proof", file="bridge/review/improve-x.md", note=True)
+        self.assertEqual(r.fold().proofs, 1)
+        self.assertEqual(Lines().armed().frame().go().add("proof", file="bridge/review/improve-x-avant.png", note=False).fold().proofs, 1)
 
 
 class Fold(unittest.TestCase):

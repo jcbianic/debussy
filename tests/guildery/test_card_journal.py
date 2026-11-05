@@ -116,6 +116,15 @@ class Recording(Case):
         self.assertEqual(self.refused(self.j.record, ID, "ask", **q).code, 3)
         self.j.record(ID, "say", type="update", text="still free")   # say stays open on a closed card
 
+    def test_a_design_question_carries_its_topic_in_the_line_and_the_event(self):
+        self.arm()
+        q = dict(text="?", options=[{"id": "a", "label": "A"}, {"id": "b", "label": "B"}], recommendation={"option": "a", "why": "w"}, validate=False)
+        self.assertEqual(self.j.record(ID, "ask", topic="conception", **q)["topic"], "conception")
+        self.assertEqual(self.lines()[-1]["topic"], "conception")
+        self.assertEqual(self.events()[-1]["topic"], "conception")
+        self.assertEqual(self.refused(self.j.record, ID, "ask", topic="autre", **q).code, 2)
+        self.assertNotIn("topic", self.j.record(ID, "ask", **q))
+
     def test_the_directors_answer_must_name_an_open_question_and_a_closed_card_takes_none(self):
         self.arm()
         q = dict(text="?", options=[{"id": "a", "label": "A"}, {"id": "b", "label": "B"}], recommendation={"option": "a", "why": "w"}, validate=False)
@@ -192,6 +201,16 @@ class Proofs(Case):
         l = self.lines()
         self.assertEqual((l[-2]["note"], l[-2]["caption"], l[-1]["note"], l[-1]["file"]), (True, "la note", False, "bridge/review/improve-d1-cran-avant-1.png"))
         self.assertEqual(self.j.journals()[ID].proofs, 2)
+
+    def test_a_proto_screen_is_no_proof_so_a_validation_request_is_refused(self):
+        self.arm()
+        self.go()
+        dest = self.j.proof(ID, self.sample("proto-a.png"))
+        self.assertEqual(dest.name, "improve-d1-proto-a.png")
+        self.assertEqual(self.j.journals()[ID].proofs, 0)
+        e = self.refused(self.j.record, ID, "ask", text="?", options=[{"id": "a", "label": "A"}, {"id": "b", "label": "B"}],
+                         recommendation={"option": "a", "why": "w"}, validate=True)
+        self.assertEqual((e.code, str(e)), (3, "pas de preuve déposée depuis le Go"))
 
     def test_invalid_proofs(self):
         self.arm()

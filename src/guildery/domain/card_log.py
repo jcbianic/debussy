@@ -10,11 +10,13 @@ engine), `kind` one of KINDS, then the fields of that kind:
 - say (orchestrator): type update|plan|cadrage, text (1 to 4000).
 - frame (orchestrator): file, title (<= 80), questions [question id]. Puts the card to the Director's verdict.
 - ask (orchestrator): id, text (<= 300), options [{id a..d, label <= 120}] (2 to 4), recommendation {option, why <= 220},
-  validate (true: a request to validate the delivered change, fixed options valider/refuser).
+  validate (true: a request to validate the delivered change, fixed options valider/refuser), topic (optional, one of
+  TOPICS: `conception` marks a question of the design phase; a validation has none).
 - answer (director): verdict go|later|reframe|close|validate|refuse and/or question + option, text (<= 3000); at least
   one of verdict, question or text. A text alone (no verdict, no question) is the Director's own message: it raises nothing.
 - phase (orchestrator): label (<= 80), display only. proof: file, note, caption (<= 300). build: worktree, branch.
   ready: nothing more. blocked: why (1 to 500).
+  A proof whose file is a prototype screen of the design phase (`is_design_file`) is no proof of the delivered change.
 
 `fold` reads the lines in file order into one Journal; a line that fails `entry_faults` is skipped (a reader may meet
 a half-written one). `board_mode` is the mode a new idea gets: orchestrated unless "classic" is asked or the orchestrator prompt is missing.
@@ -36,6 +38,7 @@ VERDICTS = ("go", "later", "reframe", "close", "validate", "refuse")
 MODES = ("classic", "orchestrated")
 ORCHESTRATOR = "operating/prompts/orchestrator.md"   # the orchestrator's prompt: orchestrated cards need it installed
 OPTION_IDS = ("a", "b", "c", "d")
+TOPICS = ("conception",)   # the topics a question may carry: the optional design phase's
 _DECIDING = ("go", "later", "reframe", "close")   # the verdicts that set the card's course (the others answer a validation)
 
 
@@ -62,6 +65,12 @@ class Journal:
     phase: str = ""
     open_questions: tuple[str, ...] = ()
     last_at: datetime | None = None
+
+
+def is_design_file(path: str) -> bool:
+    """True when `path`'s basename is a prototype screen of the design phase, `improve-<id>-proto-<screen>.<ext>` (its .txt caption too)."""
+    name = str(path).replace("\\", "/").rsplit("/", 1)[-1]
+    return name.startswith("improve-") and "-proto-" in name[len("improve-"):]
 
 
 def _text(v, limit: int, field: str, *, empty: bool = False) -> str | None:
@@ -96,6 +105,8 @@ def _ask_faults(e: dict) -> list[str]:
         out.append(_text(rec.get("why"), 220, "recommendation.why"))
     if not isinstance(e.get("validate"), bool):
         out.append("validate: not a boolean")
+    if e.get("topic") is not None and (e["topic"] not in TOPICS or e.get("validate") is True):
+        out.append(f"topic: one of {'|'.join(TOPICS)}" if e["topic"] not in TOPICS else "topic: a validation has none")
     return out
 
 
@@ -211,7 +222,8 @@ def fold(entries: Iterable[dict]) -> Journal:
         elif kind == "phase":
             phase = e["label"]
         elif kind == "proof":
-            proof_at.append(i)
+            if not is_design_file(e["file"]):
+                proof_at.append(i)
         elif kind == "build":
             last_work, last_build = ("build", i), (i, at)
         elif kind == "ready":

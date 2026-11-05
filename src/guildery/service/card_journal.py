@@ -48,7 +48,7 @@ DELIVERABLE_KINDS = {".webm": "video", ".mp4": "video", ".png": "image", ".jpg":
 PROOF_SUFFIXES = (*DELIVERABLE_KINDS, ".txt")
 _VERB_OF = {"answer": "answer", "say": "say", "phase": "phase", "blocked": "blocked", "proof": "proof", "build": "build", "ready": "ready", "frame": "frame"}
 _SENDER = {"armed": "engine", "answer": "director"}   # who writes these lines; every other line is the orchestrator's
-_EVENT_FIELDS = {"armed": ("mode",), "say": ("type",), "phase": ("label",), "answer": ("verdict", "question"), "ask": ("id",),
+_EVENT_FIELDS = {"armed": ("mode",), "say": ("type",), "phase": ("label",), "answer": ("verdict", "question"), "ask": ("id", "topic"),
                  "frame": ("title",), "proof": ("note",), "build": ("branch",), "blocked": ("why",)}
 
 
