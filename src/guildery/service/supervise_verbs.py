@@ -63,7 +63,7 @@ from guildery.domain.supervision import CardClass
 from guildery.repository.settings import Settings
 from guildery.repository.side_ask import Answer, Ask, ClaudeAsk, SideAsk
 from guildery.repository.state_store import StateStore
-from guildery.service._tick_cards import GRANT, RETRY
+from guildery.service._tick_cards import GRANT, RETRY, VERBS_LOCK
 from guildery.service.card_journal import ID, CardJournal, CardRefused
 from guildery.service.custody import Custody
 from guildery.service.proposal_flow import FlowRefused, ProposalFlow
@@ -72,7 +72,7 @@ from guildery.service.supervision import (ACTIONS, ASIDES, ENGINE, MEMO, PROPOSA
                                          proposals)
 from guildery.service.switches import Switches, supervisor_caller
 
-LOCK = "runtime/supervision/verbs.lock"
+LOCK = VERBS_LOCK   # runtime/supervision/verbs.lock: the tick reads a .retry under it too
 BOARD = "runtime/supervision/board.json"
 CARD_LOCK = "runtime/cards/{}.lock"   # the card's lock, card_journal's
 STEPS = 40
