@@ -28,6 +28,18 @@ class BoardmasterPrompt(unittest.TestCase):
             with self.subTest(needle=needle):
                 self.assertIn(needle, self.text)
 
+    def test_it_says_what_to_do_with_the_tick_s_escalations(self):
+        for needle in ("[escalation", "SUP_BM_ESCALATE_MIN", "forwarded"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, self.text)
+
+    def test_the_governor_leaves_them_to_the_board_master(self):
+        governor = (ROOT / "operating/prompts/governor.md").read_text()
+        for needle in ("the Board Master's", "forwarded: boardmaster", "operating/NO_IMPROVE", "« Relancer »"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, governor)
+        self.assertNotIn("cards go to their session, not to you", governor)
+
     def test_its_verbs_are_exactly_the_board_master_s(self):
         named = set(re.findall(r"supervise ([a-z-]+)", self.text))
         self.assertEqual(named, {v for v, r in RULES.items() if BM in r.who})
