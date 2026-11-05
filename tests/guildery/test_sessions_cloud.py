@@ -117,6 +117,14 @@ class Tell(CloudCase):
         self.assertEqual(sent.read_text(), f"---\nfrom: director\nat: 2026-11-03T13:00:00+01:00\nto: {s.id}\n---\nRebase sur la release.\n")
         self.assertEqual(len(sent.stem), len("20261103T130000") + 9)
 
+    def test_an_engine_relay_says_whence_it_comes_in_the_text_and_the_copy(self):
+        s = self.start()
+        self.svc.tell(s.id, "Le Go est donné.", sender="engine")
+        [(_, text)] = self.agent.cloud_sent
+        self.assertTrue(text.startswith("Engine relay, not the Director (2026-11-03T13:00:00+01:00)"), text)
+        [sent] = (self.home / "runtime/tell/session_01Fake/sent").glob("*.md")
+        self.assertTrue(sent.read_text().startswith("---\nfrom: engine\n"))
+
     def test_a_message_that_was_not_taken_fails_and_changes_nothing(self):
         s = self.start()
         self.agent.cloud_refuses = "not logged in"
